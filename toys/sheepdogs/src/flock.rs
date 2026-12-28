@@ -119,6 +119,8 @@ pub struct Flock {
     near: Vec<(f64, usize)>,
     /// each dog's plan, remade a few times a second when it is its own
     replan: [f64; 2],
+    /// which dog steps first this step
+    turn: bool,
 }
 
 fn add(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
@@ -175,6 +177,7 @@ impl Flock {
             rng: Rng::new(seed),
             near: Vec::with_capacity(SHEEP),
             replan: [0.0; 2],
+            turn: false,
         };
         f.gather();
         f
@@ -197,6 +200,20 @@ impl Flock {
                 fright: 0.0,
                 black: i == 4,
             });
+        }
+        // fair to both ends: the knot's middle on the field's middle, and turned end for end (and side for
+        // side) at a toss, so neither pen is nearer the flock in any round
+        let n = self.sheep.len().max(1) as f64;
+        let m = self
+            .sheep
+            .iter()
+            .fold([0.0, 0.0], |a, s| add(a, mul(s.p, 1.0 / n)));
+        let flip = [
+            if self.rng.unit() < 0.5 { -1.0 } else { 1.0 },
+            if self.rng.unit() < 0.5 { -1.0 } else { 1.0 },
+        ];
+        for s in &mut self.sheep {
+            s.p = [(s.p[0] - m[0]) * flip[0], (s.p[1] - m[1]) * flip[1]];
         }
         for k in 0..2 {
             let d = &mut self.dogs[k];
@@ -338,7 +355,10 @@ impl Flock {
             return;
         }
         let dt = dt.min(0.05);
-        for k in 0..2 {
+        // (in turn, first one dog then the other, so neither always moves first)
+        self.turn = !self.turn;
+        for j in 0..2 {
+            let k = if self.turn { j } else { 1 - j };
             self.dog_step(k, dt, fingers[k], mine[k], free);
         }
         self.sheep_step(dt);
@@ -621,9 +641,14 @@ impl Flock {
             let ([x0, y0, x1, y1], face) = self.field.pen(k);
             let front = if face > 0.0 { y1 } else { y0 };
             let out = (p[1] - front) * face;
-            if p[0].abs() < GATE * 0.5 + 1.2 && out > -0.2 && out < 3.2 {
-                let inside = [(x0 + x1) * 0.5, (y0 + y1) * 0.5];
-                return mul(unit(sub(inside, p)), 1.6);
+            if p[0].abs() < PEN_W * 0.5 + 0.8 && out > -0.2 && out < 3.4 {
+                // beside the gate (against the pen's front): along it to the gap first; in line, inside
+                let to = if p[0].abs() > GATE * 0.5 - BODY {
+                    [0.0, front + face * 0.9]
+                } else {
+                    [(x0 + x1) * 0.5, (y0 + y1) * 0.5]
+                };
+                return mul(unit(sub(to, p)), 2.0);
             }
         }
         [0.0, 0.0]

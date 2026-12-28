@@ -162,7 +162,7 @@ fn pace() {
         ("ipad side", Field { hw: 10.3, hl: 17.0 }),
     ] {
         for player in [false, true] {
-            let rs: Vec<_> = (1..=24)
+            let rs: Vec<_> = (1..=96)
                 .map(|s| a_round(field, s, player, WHISTLE))
                 .collect();
             let mut firsts: Vec<f64> = rs
@@ -175,8 +175,8 @@ fn pace() {
             let wins0 = rs.iter().filter(|r| r.2[0] > r.2[1]).count();
             let none = rs.iter().filter(|r| r.2 == [0, 0]).count();
             eprintln!(
-                "{name:9} player {player:5}: first pen median {:.1} s (q3 {:.1}), majority before whistle {early}/24, decided {decided}/24, seat0 wins {wins0}, empty {none}",
-                firsts[12], firsts[18]
+                "{name:9} player {player:5}: first pen median {:.1} s (q3 {:.1}), majority before whistle {early}/96, decided {decided}/96, seat0 wins {wins0}, empty {none}",
+                firsts[48], firsts[72]
             );
         }
     }
@@ -208,4 +208,68 @@ fn game_alone() {
             );
         }
     }
+}
+
+#[test]
+#[ignore = "a whole match, one player against the dog left to itself: cargo test -p sheepdogs --lib a_match -- --ignored --nocapture"]
+fn a_match() {
+    use toy_kit::{Phase, PointerEvent};
+    let mut g = crate::game::Game::new([393.0, 852.0]);
+    let (mut t, dt) = (0.0, 1.0 / 24.0);
+    let ev = |phase, p: [f64; 2], t| PointerEvent {
+        id: 1,
+        phase,
+        x: p[0],
+        y: p[1],
+        t,
+    };
+    let mut last = String::new();
+    for i in 0..(24 * 120) {
+        t += dt;
+        if i == 12 {
+            g.pointer(&ev(Phase::Down, [196.0, 760.0], t));
+            g.pointer(&ev(Phase::Up, [196.0, 760.0], t));
+        }
+        if i == 80 {
+            g.pointer(&ev(Phase::Down, [196.0, 760.0], t));
+        }
+        if i > 80 && i % 7 == 0 {
+            let a = g.flock.plan(0);
+            g.pointer(&ev(Phase::Move, g.place.pt(a), t));
+        }
+        g.update(t, dt);
+        let now = format!(
+            "{:?} {:?}",
+            g.m.scores(),
+            std::mem::discriminant(&g.m.stage())
+        );
+        if now != last {
+            eprintln!(
+                "{t:.1} s: {now} pens {} {}",
+                g.flock.penned(0),
+                g.flock.penned(1)
+            );
+            last = now;
+        }
+    }
+}
+
+#[test]
+fn two_dogs_left_to_themselves_are_even_and_pen_early() {
+    let rs: Vec<_> = (1..=48)
+        .map(|s| a_round(field(), s, false, WHISTLE))
+        .collect();
+    let wins0 = rs.iter().filter(|r| r.2[0] > r.2[1]).count();
+    let wins1 = rs.iter().filter(|r| r.2[1] > r.2[0]).count();
+    let mut firsts: Vec<f64> = rs
+        .iter()
+        .map(|r| if r.0.is_nan() { 99.0 } else { r.0 })
+        .collect();
+    firsts.sort_by(f64::total_cmp);
+    assert!(wins0.abs_diff(wins1) <= 12, "{wins0} to {wins1}");
+    assert!(
+        firsts[24] < 15.0,
+        "the first sheep penned at {:.1} s",
+        firsts[24]
+    );
 }
