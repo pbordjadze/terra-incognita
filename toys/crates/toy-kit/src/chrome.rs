@@ -509,7 +509,8 @@ impl<T: Toy> Host<T> {
         if let Some(share) = self.toy.take_share() {
             match share.link() {
                 Some(link) => {
-                    crate::check::shared(&link);
+                    #[cfg(not(target_arch = "wasm32"))]
+                    crate::gift::shared(&link);
                     out.push(Out::Share {
                         url: format!("{}#{link}", crate::gift::BASE),
                         link,
@@ -530,7 +531,10 @@ impl<T: Toy> Host<T> {
     pub fn gift(&mut self, link: &str) {
         let taken = crate::gift::open(link).is_some_and(|g| self.toy.received(&mut self.ctx, g));
         if !taken {
-            crate::log(&format!("a gift's link that couldn't be read ({} characters)", link.len()));
+            crate::log(&format!(
+                "a gift's link that couldn't be read ({} characters)",
+                link.len()
+            ));
         }
     }
 }

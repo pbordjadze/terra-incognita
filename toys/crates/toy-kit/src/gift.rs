@@ -160,15 +160,100 @@ static LATER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0
 pub fn now() -> f64 {
     #[cfg(not(target_arch = "wasm32"))]
     if crate::clock::is_check() {
-        return CHECK_DAY + f64::from_bits(LATER.load(std::sync::atomic::Ordering::Relaxed)) * 86_400.0;
+        return CHECK_DAY
+            + f64::from_bits(LATER.load(std::sync::atomic::Ordering::Relaxed)) * 86_400.0;
     }
     crate::wall_clock()
 }
 
 /// Moves the headless check's day on (a plan's `"days_later"`), counted from `CHECK_DAY`.
 pub fn set_days_later(days: f64) {
-    let d = if days.is_finite() { days.clamp(0.0, 36_500.0) } else { 0.0 };
+    let d = if days.is_finite() {
+        days.clamp(0.0, 36_500.0)
+    } else {
+        0.0
+    };
     LATER.store(d.to_bits(), std::sync::atomic::Ordering::Relaxed);
+}
+
+// ---- the check's side: what a toy shared, and a plan's friend opening it
+#[cfg(not(target_arch = "wasm32"))]
+pub use check_side::*;
+
+#[cfg(not(target_arch = "wasm32"))]
+mod check_side {
+    use super::BASE;
+
+    /// Every gift's link the toy shared this run (`Toy::take_share`), for a plan's `"gift": "last"` and `shares.txt`.
+    static SHARES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+    /// A gift was shared (`chrome::Host::take_events`).
+    pub(crate) fn shared(link: &str) {
+        // (only a check keeps them: on a phone the link went to the share sheet)
+        if !crate::clock::is_check() {
+            return;
+        }
+        if let Ok(mut s) = SHARES.lock() {
+            s.push(link.to_owned());
+            // (a monkey shares as often as it likes: keep the last few)
+            if s.len() > 64 {
+                s.remove(0);
+            }
+        }
+    }
+
+    /// A run's start: the check's own day, nothing shared.
+    pub(crate) fn forget_shares() {
+        super::set_days_later(0.0);
+        if let Ok(mut s) = SHARES.lock() {
+            s.clear();
+        }
+    }
+
+    /// The last gift's link shared this run.
+    pub fn last_share() -> Option<String> {
+        SHARES.lock().ok()?.last().cloned()
+    }
+
+    /// What the toy shared in a plan, as `<out>/shares.txt` (a link a line), and a line of the log saying so.
+    pub(crate) fn write_shares(out: &std::path::Path, log: &mut dyn std::io::Write) {
+        let shares = SHARES.lock().map(|s| s.clone()).unwrap_or_default();
+        if shares.is_empty() {
+            return;
+        }
+        let p = out.join("shares.txt");
+        let text: String = shares.iter().map(|l| format!("{BASE}#{l}\n")).collect();
+        match std::fs::write(&p, text) {
+            Ok(()) => writeln!(log, "shares {} ({})", p.display(), shares.len()),
+            Err(e) => writeln!(log, "shares {}: {e}", p.display()),
+        }
+        .ok();
+    }
+
+    /// A plan's `days_later` and `gift`: the day moved on, then a friend's link opened, or the last one the toy
+    /// shared (`"last"`).
+    pub(crate) fn play<T: crate::Toy>(
+        host: &mut crate::Host<T>,
+        e: &crate::check::Event,
+    ) -> anyhow::Result<()> {
+        if let Some(days) = e.days_later {
+            super::set_days_later(days);
+        }
+        let Some(link) = e.gift.clone() else {
+            return Ok(());
+        };
+        let link = match link.as_str() {
+            "last" => last_share().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "event at t={}: gift \"last\": the toy shared nothing yet",
+                    e.t
+                )
+            })?,
+            _ => link,
+        };
+        host.gift(&link);
+        Ok(())
+    }
 }
 
 /// Little-endian writing and reading for a toy's gift bytes, which a toy reads back however they came: every
@@ -191,7 +276,11 @@ impl Writer {
     }
     /// A number in `lo..hi` kept to 16 bits (out of range: clamped; not a number: `lo`).
     pub fn unit(&mut self, v: f64, lo: f64, hi: f64) -> &mut Self {
-        let f = if v.is_finite() { ((v - lo) / (hi - lo)).clamp(0.0, 1.0) } else { 0.0 };
+        let f = if v.is_finite() {
+            ((v - lo) / (hi - lo)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         self.u16((f * 65_535.0).round() as u16)
     }
 }
@@ -238,12 +327,25 @@ mod tests {
     fn a_gift_comes_back_whole_and_a_changed_one_not_at_all() {
         for n in [0usize, 1, 2, 3, 4, 5, 64, MOST] {
             let bytes: Vec<u8> = (0..n).map(|i| (i * 37 + 11) as u8).collect();
-            let s = Share { toy: "bottle".into(), bytes: bytes.clone(), words: String::new() };
+            let s = Share {
+                toy: "bottle".into(),
+                bytes: bytes.clone(),
+                words: String::new(),
+            };
             let link = s.link().unwrap();
             let url = format!("{BASE}#{link}");
             assert!(url.len() < 1500, "{}", url.len());
-            assert_eq!(open(&link), Some(Gift { toy: "bottle".into(), bytes: bytes.clone() }));
-            assert_eq!(open(&format!("{url}.")).map(|g| g.bytes), Some(bytes.clone()));
+            assert_eq!(
+                open(&link),
+                Some(Gift {
+                    toy: "bottle".into(),
+                    bytes: bytes.clone()
+                })
+            );
+            assert_eq!(
+                open(&format!("{url}.")).map(|g| g.bytes),
+                Some(bytes.clone())
+            );
             // cut, or a letter changed
             let packed = link.split_once("/~").unwrap().1;
             if packed.len() > 4 {
@@ -253,8 +355,23 @@ mod tests {
             changed[1] = if changed[1] == b'A' { b'B' } else { b'A' };
             assert_eq!(unpack(std::str::from_utf8(&changed).unwrap()), None);
         }
-        assert!(Share { toy: "bottle".into(), bytes: vec![0; MOST + 1], words: String::new() }.link().is_none());
-        for junk in ["", "bottle", "bottle/~", "bottle/~!!!!", "BOTTLE/~AQID", "/~AQID", "a/b/~é", "bottle/kmrt"] {
+        assert!(Share {
+            toy: "bottle".into(),
+            bytes: vec![0; MOST + 1],
+            words: String::new()
+        }
+        .link()
+        .is_none());
+        for junk in [
+            "",
+            "bottle",
+            "bottle/~",
+            "bottle/~!!!!",
+            "BOTTLE/~AQID",
+            "/~AQID",
+            "a/b/~é",
+            "bottle/kmrt",
+        ] {
             assert_eq!(open(junk), None, "{junk}");
         }
     }
@@ -262,7 +379,11 @@ mod tests {
     #[test]
     fn a_reader_reads_what_a_writer_wrote_and_nothing_past_it() {
         let mut w = Writer::default();
-        w.u8(7).u16(300).u32(70_000).unit(0.25, 0.0, 1.0).unit(f64::NAN, -1.0, 1.0);
+        w.u8(7)
+            .u16(300)
+            .u32(70_000)
+            .unit(0.25, 0.0, 1.0)
+            .unit(f64::NAN, -1.0, 1.0);
         let mut r = Reader::new(&w.0);
         assert_eq!(r.u8(), Some(7));
         assert_eq!(r.u16(), Some(300));

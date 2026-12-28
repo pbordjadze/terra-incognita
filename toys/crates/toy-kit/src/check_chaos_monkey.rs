@@ -92,7 +92,7 @@ impl<T: Toy> Monkey<T> {
         size: ([u32; 2], f64),
         seed: u64,
     ) -> Monkey<T> {
-        crate::check::forget_gifts();
+        crate::gift::forget_shares();
         Monkey {
             host,
             target,
@@ -299,7 +299,7 @@ impl<T: Toy> Monkey<T> {
     /// Friends' links (`gift.rs`), now and then: the last gift the toy shared, whole, with its bytes changed or cut
     /// (packed again, so the toy itself must refuse them), cut on the way, or junk; and the day moving on.
     pub(super) fn gifts(&mut self, dt: f64) {
-        if crate::check::last_share().is_none() {
+        if crate::gift::last_share().is_none() {
             return;
         }
         if self.gift_rng.every(0.02, dt) {
@@ -311,7 +311,7 @@ impl<T: Toy> Monkey<T> {
             return;
         }
         // (only a toy that has shared a gift: the others take none, and play as they always did)
-        let Some(last) = crate::check::last_share().and_then(|l| crate::gift::open(&l)) else {
+        let Some(last) = crate::gift::last_share().and_then(|l| crate::gift::open(&l)) else {
             return;
         };
         let toy = last.toy;
@@ -326,7 +326,11 @@ impl<T: Toy> Monkey<T> {
                 }
             }
             2 => bytes.truncate(self.gift_rng.below(bytes.len() + 1)),
-            _ => bytes = (0..self.gift_rng.below(300)).map(|_| self.gift_rng.next() as u8).collect(),
+            _ => {
+                bytes = (0..self.gift_rng.below(300))
+                    .map(|_| self.gift_rng.next() as u8)
+                    .collect()
+            }
         }
         let mut link = format!("{toy}/~{}", crate::gift::pack(&bytes));
         if how == 4 {

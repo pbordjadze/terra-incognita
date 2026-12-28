@@ -712,7 +712,9 @@ impl Toy for Terra {
     }
 
     fn take_share(&mut self) -> Option<toy_kit::gift::Share> {
-        self.inside().then(|| self.room.as_mut()?.take_share()).flatten()
+        self.inside()
+            .then(|| self.room.as_mut()?.take_share())
+            .flatten()
     }
 
     fn received(&mut self, _ctx: &mut Ctx, gift: toy_kit::gift::Gift) -> bool {

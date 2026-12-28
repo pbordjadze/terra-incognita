@@ -25,9 +25,9 @@ pub mod field;
 pub mod film;
 mod first;
 pub mod frame;
+pub mod gift;
 #[cfg(feature = "globe")]
 pub mod globe;
-pub mod gift;
 pub mod gpu;
 pub mod heap;
 pub mod info;
