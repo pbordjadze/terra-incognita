@@ -114,6 +114,8 @@ pub struct Run {
     pub lurch: f64,
     /// screen time now
     pub t: f64,
+    /// when this go left the bank (screen s)
+    pub started: f64,
 }
 
 impl Run {
@@ -134,6 +136,7 @@ impl Run {
             events: Vec::with_capacity(16),
             lurch: 0.0,
             t: 0.0,
+            started: -100.0,
         }
     }
 
@@ -187,6 +190,7 @@ impl Run {
                 // the first step leaves the bank: a full one
                 self.stage = Stage::Run;
                 self.last_t = t - 0.6 * closes(0.0);
+                self.started = t;
             }
             Stage::Run => {}
             _ => return false,

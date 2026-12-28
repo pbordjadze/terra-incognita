@@ -35,6 +35,8 @@ pub struct Pose {
     /// seconds since the stage began (under and across)
     pub since: f64,
     pub close: f64,
+    /// seconds since it left the bank
+    pub off: f64,
 }
 
 impl Pose {
@@ -56,6 +58,7 @@ impl Pose {
             stage,
             since,
             close: closes(r.x),
+            off: r.t - r.started,
         }
     }
     /// How big the puppet is against the creek.
@@ -217,6 +220,13 @@ pub fn lizard(h: &mut Hand, p: &Pose) {
     }
     // the body: a hip, a chest, the belly and the pale stripe along the side
     h.piece(hip, shoulder, 0.0165 * k, SKIN);
+    // the lamp's light on the puppet's back, up and to the left
+    h.piece(
+        at(hip, lean + 1.3, 0.007 * k),
+        at(shoulder, lean + 1.6, 0.007 * k),
+        0.0075 * k,
+        shade(SKIN, 1.22),
+    );
     h.piece(
         at(hip, lean - 0.4, 0.008 * k),
         at(shoulder, lean - 1.3, 0.006 * k),
@@ -274,6 +284,12 @@ fn head(h: &mut Hand, p: &Pose, shoulder: [f64; 2], lean: f64, k: f64) {
     let snout = at(neck, tilt - 0.15, 0.03 * k);
     h.piece(shoulder, neck, 0.0125 * k, SKIN);
     h.piece(neck, snout, 0.0088 * k, SKIN);
+    h.piece(
+        at(neck, tilt + 1.4, 0.004 * k),
+        at(snout, tilt + 1.9, 0.003 * k),
+        0.004 * k,
+        shade(SKIN, 1.22),
+    );
     // the jaw's pale line, the eye with its gold ring, the head's lobe behind
     h.piece(
         at(neck, tilt - 0.9, 0.006 * k),
@@ -323,7 +339,13 @@ pub fn camera(p: &Pose, size: [f64; 2], best: f64) -> (f64, [f64; 2]) {
         _ => 0.0,
     };
     let s = (s_close.ln() * (1.0 - e) + s_wide.ln() * e).exp();
-    let follow = if p.stage == 0 { p.x - 0.04 } else { p.x + 0.1 };
+    // on the bank the egret is in the picture; the camera catches up with the lizard as it runs off
+    let off = smooth((p.off / 0.9).clamp(0.0, 1.0));
+    let follow = match p.stage {
+        0 => -0.1,
+        1 => -0.1 * (1.0 - off) + (p.x + 0.1) * off,
+        _ => p.x + 0.1,
+    };
     let cx = follow * (1.0 - e) + (reach - 0.9) * 0.5 * e;
     // the surface sits a little below the middle
     let cy = 0.08 * size[1] / s;
@@ -332,4 +354,62 @@ pub fn camera(p: &Pose, size: [f64; 2], best: f64) -> (f64, [f64; 2]) {
 
 fn smooth(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
+}
+
+/// The egret on the near bank it is running from: a white card bird on stilt legs. When the lizard leaves
+/// the bank its neck shoots out at where it was, and misses.
+pub fn egret(h: &mut Hand, p: &Pose) {
+    let white = [0.96, 0.96, 0.93];
+    let leg = [0.2, 0.18, 0.12];
+    let g = 0.62;
+    let foot = [-0.25, 0.03];
+    let body = [-0.26, 0.03 + 0.3 * g];
+    for dx in [-0.015, 0.02] {
+        h.piece(
+            [foot[0] + dx * g, foot[1]],
+            [body[0] + dx * 0.5 * g, body[1] - 0.04 * g],
+            0.003 * g,
+            leg,
+        );
+    }
+    // the body, a tilted teardrop of card, and the wing's edge
+    h.piece(
+        [body[0] - 0.07 * g, body[1] + 0.02 * g],
+        [body[0] + 0.03 * g, body[1] - 0.01 * g],
+        0.045 * g,
+        white,
+    );
+    h.piece(
+        [body[0] - 0.09 * g, body[1] + 0.035 * g],
+        [body[0], body[1] + 0.02 * g],
+        0.02 * g,
+        shade(white, 0.9),
+    );
+    // the neck: folded while it waits, shot out at the lizard's old place when it runs
+    let strike = if p.stage == 0 {
+        0.0
+    } else {
+        let a = (p.off / 0.18).clamp(0.0, 1.0);
+        let back = ((p.off - 0.5) / 0.6).clamp(0.0, 1.0);
+        (a * (1.0 - back)).max(0.0)
+    };
+    let base = [body[0] + 0.03 * g, body[1] + 0.02 * g];
+    let kink = [
+        base[0] + (0.03 + 0.1 * strike) * g,
+        base[1] + (0.09 - 0.12 * strike) * g,
+    ];
+    let head = [
+        kink[0] + (-0.03 + 0.12 * strike) * g,
+        kink[1] + (0.05 - 0.2 * strike) * g,
+    ];
+    h.piece(base, kink, 0.011 * g, white);
+    h.piece(kink, head, 0.009 * g, white);
+    h.disc(head, 0.016 * g, white);
+    let dir = if strike > 0.5 { -0.9 } else { 0.0 };
+    let bill = [
+        head[0] + 0.07 * g * f64::cos(dir),
+        head[1] + 0.07 * g * f64::sin(dir),
+    ];
+    h.piece(head, bill, 0.004 * g, [0.93, 0.75, 0.2]);
+    h.disc([head[0] + 0.005 * g, head[1] + 0.004 * g], 0.003 * g, DARK);
 }

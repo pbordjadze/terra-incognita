@@ -223,20 +223,34 @@ pub fn creek(h: &mut Hand) {
     // the banks: low ledges of ochre card, a darker lip where each meets the water, roots trailing in
     for (edge, flip) in [(-0.08, 1.0), (CREEK + 0.08, -1.0)] {
         let far = edge - flip * 40.0;
-        h.piece([far, -0.02], [edge, -0.02], 0.05, card::EARTH);
-        h.piece([far, -1.6], [edge - flip * 1.62, -1.6], 1.5, card::EARTH);
+        // stacked layers of card, each stepping back from the water, so the bank slopes in
+        for j in 0..9 {
+            let y = -0.02 - 0.055 * j as f64;
+            let end = edge - flip * (0.03 + 0.03 * j as f64);
+            let col = if j % 2 == 0 {
+                card::EARTH
+            } else {
+                shade(card::EARTH, 0.93)
+            };
+            h.piece([far, y], [end, y], 0.05, col);
+        }
+        h.piece([far, -2.0], [edge - flip * 2.4, -2.0], 1.7, card::EARTH);
         h.piece(
+            [edge - flip * 0.06, -0.01],
             [edge - flip * 0.02, -0.05],
-            [edge - flip * 0.2, -0.4],
-            0.05,
-            card::EARTH,
-        );
-        h.piece(
-            [edge, -0.005],
-            [edge + flip * 0.04, -0.06],
             0.012,
             card::EARTH2,
         );
+        // grass on its top
+        for g in 0..6 {
+            let x = edge - flip * (0.03 + 0.07 * g as f64);
+            h.piece(
+                [x, 0.025],
+                [x + 0.012, 0.06 + 0.012 * (g % 3) as f64],
+                0.003,
+                card::LEAF2,
+            );
+        }
         for k in 0..3 {
             let x = edge - flip * (0.05 + 0.06 * k as f64);
             h.piece(

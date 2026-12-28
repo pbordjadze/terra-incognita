@@ -127,6 +127,7 @@ impl Basilisk {
             set::far(&mut h, follow);
             set::creek(&mut h);
             set::flag(&mut h, best, 1.0);
+            puppet::egret(&mut h, &pose);
             set::marks(&mut h, &self.run.marks, pose.t, k);
             puppet::pockets(&mut h, &pose);
             puppet::bubbles(&mut h, &pose);
