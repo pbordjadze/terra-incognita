@@ -541,34 +541,34 @@ pub fn foam(p: &mut Painter, v: &View, at: [f64; 2], grow: f64, seed: u64) {
     let l = light(x, 1.0, z);
     let s = v.s(z);
     let o = v.at(x, 0.0, z);
-    let size = 1.0 * grow.sqrt();
+    let size = 0.75 * grow.sqrt();
     let px = |dx: f64, dy: f64| [o[0] + (dx * s) as f32, o[1] - (dy * s) as f32];
-    p.line(
-        px(-size * 0.75, size * 0.25),
-        px(size * 0.75, size * 0.25),
-        (size * 0.45 * s) as f32,
-        (0.3 * s) as f32 + 0.6,
-        grey(0.5 * l),
+    // the dome's shadowed body, then the bubbles on it, each a thin bright skin
+    p.disc(
+        px(0.0, size * 0.3),
+        (size * 0.62 * s) as f32,
+        (0.35 * size * s) as f32 + 0.6,
+        grey(0.3 * l),
     );
-    let n = (8.0 + 22.0 * grow) as u64;
+    let n = (10.0 + 26.0 * grow) as u64;
     for k in 0..n {
         let a = h1(seed * 13 + k) * std::f64::consts::PI;
         let rr = h1(seed * 13 + k + 400).sqrt() * size;
-        let b = px(rr * a.cos(), rr * a.sin() * 0.55 + 0.1);
-        let br = (0.05 + 0.08 * h1(seed * 13 + k + 800)) * s;
-        p.disc(b, br as f32, 0.6, grey(0.78 * l));
+        let b = px(rr * a.cos(), rr * a.sin() * 0.75);
+        let br = (0.04 + 0.07 * h1(seed * 13 + k + 800)) * s;
+        p.disc(b, br as f32, 0.6, grey(0.55 * l));
         p.ring(
             b,
-            (br * 0.8) as f32,
-            (br * 0.3) as f32 + 0.4,
-            0.5,
+            (br * 0.85) as f32,
+            (br * 0.25) as f32 + 0.35,
+            0.45,
             grey(0.95 * l),
         );
         p.disc(
             [b[0] - (br * 0.35) as f32, b[1] - (br * 0.35) as f32],
-            (br * 0.22) as f32 + 0.3,
-            0.5,
-            grey(1.3 * l),
+            (br * 0.2) as f32 + 0.3,
+            0.45,
+            grey(1.4 * l),
         );
     }
 }
@@ -577,64 +577,104 @@ pub fn foam(p: &mut Painter, v: &View, at: [f64; 2], grow: f64, seed: u64) {
 pub fn nest_at(c: [f64; 2], k: usize) -> [f64; 2] {
     let side = if k.is_multiple_of(2) { -1.0 } else { 1.0 };
     let row = (k / 2) as f64;
-    [c[0] + side * (1.5 + 1.2 * row), c[1] + 2.2 + 1.3 * row]
+    [c[0] + side * (1.3 + 1.0 * row), c[1] + 3.4 + 1.4 * row]
 }
 
 /// The fringe-lipped bat: its body, the big ears, the wings at `flap` (radians) in the flash.
 pub fn bat(p: &mut Painter, v: &View, at: [f64; 3], flap: f64, phase: Phase) {
     let [x, y, z] = at;
-    let l = (light(x, y, z) * 1.6).min(1.2);
-    let s = v.s(z);
+    // (beyond the flash's reach it is only just there: the edge of the light, a pale wing)
+    let l = (light(x, y, z) * 1.6).clamp(0.25, 1.2);
+    // (never drawn larger than a near frog: close to the lens it would fill the plate)
+    let s = (v.s(z) * 0.7).min(v.s(16.0) * 0.42);
     let o = v.at(x, y, z);
     let px = |dx: f64, dy: f64| [o[0] + (dx * s) as f32, o[1] - (dy * s) as f32];
     let lift = flap.sin();
-    let span = if phase == Phase::Stalk { 9.0 } else { 10.0 };
+    let span = if phase == Phase::Stalk { 7.0 } else { 7.5 };
+    let skin = greya(0.42 * l, 0.75);
+    let bone = grey(0.62 * l);
     for side in [-1.0, 1.0] {
-        let wrist = px(side * span * 0.45, 1.5 + lift * 3.5);
-        let shoulder = px(side * 0.6, 0.6);
-        // the membrane: thin skin the flash shows through
-        for t in 0..6 {
-            let u = t as f64 / 5.0;
-            let tip = px(
-                side * span * (0.65 + 0.35 * u),
-                lift * 5.0 * (1.0 - 0.5 * u) - 2.0 * u,
-            );
-            let mid = [
-                (shoulder[0] + wrist[0]) * 0.5 * (1.0 - u as f32) + o[0] * u as f32,
-                (shoulder[1] + wrist[1]) * 0.5 * (1.0 - u as f32)
-                    + (o[1] + (1.5 * s) as f32) * u as f32,
+        let shoulder = [0.45 * side, 0.5];
+        let wrist = [side * span * 0.42, 1.2 + lift * 3.0];
+        // the fingers fan from the wrist; the skin between them is cut in scallops
+        let fingers = [
+            [side * span, lift * 3.6 + 0.4],
+            [side * span * 0.82, lift * 1.6 - 1.6],
+            [side * span * 0.58, lift * 0.6 - 2.4],
+        ];
+        let hip = [0.35 * side, -0.9];
+        let mut edge = vec![fingers[0]];
+        for w in fingers.windows(2) {
+            let m = [(w[0][0] + w[1][0]) * 0.5, (w[0][1] + w[1][1]) * 0.5];
+            edge.push([m[0] * 0.92 + wrist[0] * 0.08, m[1] * 0.92 + wrist[1] * 0.08]);
+            edge.push(w[1]);
+        }
+        edge.push([
+            (fingers[2][0] + hip[0]) * 0.5,
+            (fingers[2][1] + hip[1]) * 0.5 + 0.5,
+        ]);
+        edge.push(hip);
+        // the membrane, filled as a fan of soft strokes from the arm to its edge
+        let n = 22;
+        for i in 0..=n {
+            let u = i as f64 / n as f64 * (edge.len() - 1) as f64;
+            let k = (u as usize).min(edge.len() - 2);
+            let f = u - k as f64;
+            let e = [
+                edge[k][0] + (edge[k + 1][0] - edge[k][0]) * f,
+                edge[k][1] + (edge[k + 1][1] - edge[k][1]) * f,
+            ];
+            let g = i as f64 / n as f64;
+            let root = [
+                wrist[0] + (shoulder[0] - wrist[0]) * g,
+                wrist[1] + (shoulder[1] - wrist[1]) * g,
             ];
             p.line(
-                mid,
-                tip,
-                (0.8 * s) as f32,
-                (1.0 * s) as f32 + 0.6,
-                greya(0.32 * l, 0.5),
+                px(root[0], root[1]),
+                px(e[0], e[1]),
+                (0.35 * s) as f32,
+                0.8,
+                skin,
             );
-            p.line(wrist, tip, (0.07 * s) as f32 + 0.4, 0.6, grey(0.55 * l));
         }
-        p.line(shoulder, wrist, (0.18 * s) as f32 + 0.4, 0.6, grey(0.6 * l));
+        p.line(
+            px(shoulder[0], shoulder[1]),
+            px(wrist[0], wrist[1]),
+            (0.12 * s) as f32 + 0.4,
+            0.6,
+            bone,
+        );
+        for f in fingers {
+            p.line(
+                px(wrist[0], wrist[1]),
+                px(f[0], f[1]),
+                (0.05 * s) as f32 + 0.3,
+                0.6,
+                bone,
+            );
+        }
+        // the ears, short and pointed, leaning out
+        p.line(
+            px(0.18 * side, 1.4),
+            px(0.42 * side, 1.8),
+            (0.12 * s) as f32 + 0.3,
+            0.6,
+            grey(0.55 * l),
+        );
     }
     p.line(
-        px(0.0, 1.0),
-        px(0.0, -1.4),
-        (0.9 * s) as f32,
-        (0.3 * s) as f32 + 0.6,
+        px(0.0, 0.5),
+        px(0.0, -0.7),
+        (0.42 * s) as f32,
+        (0.25 * s) as f32 + 0.6,
         grey(0.5 * l),
     );
-    p.disc(px(0.0, 1.4), (0.75 * s) as f32, 0.6, grey(0.55 * l));
+    p.disc(px(0.0, 1.05), (0.4 * s) as f32, 0.6, grey(0.55 * l));
     for side in [-1.0, 1.0] {
-        p.line(
-            px(0.3 * side, 1.8),
-            px(0.75 * side, 3.4),
-            (0.3 * s) as f32,
-            0.6,
-            grey(0.6 * l),
-        );
         p.disc(
-            px(0.25 * side, 1.55),
-            (0.1 * s) as f32 + 0.4,
-            0.5,
+            px(0.15 * side, 1.12),
+            (0.06 * s) as f32 + 0.4,
+            0.4,
             grey(1.2 * l),
         );
     }

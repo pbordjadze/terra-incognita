@@ -196,7 +196,7 @@ impl Look {
             let c = r.at.unwrap_or_else(|| v.place(view_of(r.slot, me)));
             let age = now - r.born;
             if age >= 0.0 {
-                let amp = r.amp * (-age / 1.0).exp();
+                let amp = r.amp * (-age / 0.75).exp();
                 scene::ring(p, v, c, 0.4 + SPREAD * age, amp);
                 if r.at.is_none() {
                     scene::ring(p, v, c, 0.2 + SPREAD * 0.7 * age, amp * 0.6);
