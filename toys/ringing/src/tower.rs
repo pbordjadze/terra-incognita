@@ -132,7 +132,7 @@ fn rnd(seed: &mut u64) -> f64 {
 /// The plain hunt's next row: odd steps cross the pairs from the front, even ones from second place.
 pub fn hunt_step(r: &Row, step: usize) -> Row {
     let mut o = *r;
-    let start = if step % 2 == 1 { 0 } else { 1 };
+    let start = if !step.is_multiple_of(2) { 0 } else { 1 };
     let mut i = start;
     while i + 1 < N {
         o.swap(i, i + 1);
@@ -216,7 +216,11 @@ impl Tower {
             ROUNDS
         };
         // a new row begins a beat after the last blow of the one before, and a beat more before a handstroke
-        let gap = if r % 2 == 0 && self.on[GAP] { 1.0 } else { 0.0 };
+        let gap = if r.is_multiple_of(2) && self.on[GAP] {
+            1.0
+        } else {
+            0.0
+        };
         let begins = start + (N as f64 + gap) * BEAT;
         self.rows.push((row, begins));
         if self.stand_at.is_none() {
@@ -264,7 +268,7 @@ impl Tower {
         if bell.standing {
             return (0.0, 0.0);
         }
-        let to = if bell.row % 2 == 0 { 0.0 } else { 1.0 };
+        let to = if bell.row.is_multiple_of(2) { 0.0 } else { 1.0 };
         if (bell.from - to).abs() < 1e-9 || !self.ringing {
             return (to, 0.0);
         }
@@ -316,9 +320,7 @@ impl Tower {
             .any(|(i, o)| i != b && (t - o.struck).abs() < CLASH)
             && err.abs() > GOOD * 0.6;
         let bell = &mut self.bells[b];
-        bell.from = if bell.standing {
-            0.0
-        } else if bell.row % 2 == 0 {
+        bell.from = if bell.standing || bell.row.is_multiple_of(2) {
             0.0
         } else {
             1.0
