@@ -22,14 +22,15 @@ const SEMIBOLD: [u16; 95] = [
     262, 900, 612, 609, 624, 624, 397, 549, 353, 612, 587, 839, 569, 588, 566, 455, 359, 455, 673,
 ];
 /// Widths measured in Inter, set in the platforms' own faces: SF is near it, a desktop browser's may be wider.
-const MARGIN: f64 = 1.0;
+const MARGIN: f64 = 1.03;
 
 /// The heading (the toy's name) and the two lines under it, points at the default text size, and the space
 /// between the heading and the place: the largest of the frames' (the web's `#label .h` 1.25rem at 1.3, `.s`
-/// .9375rem at 1.35; the iPhone's title 3 and subheadline; Android's title medium and body medium).
+/// .9375rem at 1.35; the iPhone's title 3 and subheadline, 25 and 20 a line with 2 between; Android's title medium
+/// and body medium). One point between: the iPhone's 2 less the point its heading's line is shorter than the web's.
 const HEAD: (f64, f64) = (20.0, 26.0);
 const LINE: (f64, f64) = (15.0, 20.25);
-const GAP: f64 = 2.0;
+const GAP: f64 = 1.0;
 
 /// One character's width, ems (an accented letter as its letter; anything else as wide as an `m` and a bit).
 fn em(c: char, bold: bool) -> f64 {
@@ -77,7 +78,12 @@ pub fn rows(text: &str, width: f64, size: f64, bold: bool) -> usize {
 
 /// The height one card's words take in `width` points at the reader's text size `text` (1 the default).
 pub fn height(words: [&str; 3], width: f64, text: f64) -> f64 {
-    let s = text.max(1.0);
+    // (the frames cap the text at 1.7; a size past any frame's, or none, is taken as the largest)
+    let s = if text.is_finite() {
+        text.clamp(1.0, 1.7)
+    } else {
+        1.7
+    };
     rows(words[0], width, HEAD.0 * s, true) as f64 * HEAD.1 * s
         + GAP
         + (rows(words[1], width, LINE.0 * s, false) + rows(words[2], width, LINE.0 * s, false))

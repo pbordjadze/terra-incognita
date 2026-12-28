@@ -52,7 +52,7 @@ const NARROWEST: f64 = 280.0;
 pub fn shape(points: [f64; 2], text: f64) -> Shape {
     let [w, h] = points;
     let pad = 10.0;
-    // the words' room before they wrap, which sets the card's width as it always has
+    // the words' room before they wrap, which sets the card as it always was
     let base = 20.0 + 88.0 * text.max(1.0);
     // the widest card whose height fits between `top` and `foot`
     let fits = |top: f64, foot: f64| ((h - top - foot - pad - base) / 0.6).floor();
@@ -70,6 +70,13 @@ pub fn shape(points: [f64; 2], text: f64) -> Shape {
         (cw, w - 60.0 - cw, h - 16.0, TOP)
     } else {
         let cw = (w - 32.0).min(400.0).min(fits(TOP + OPEN, FOOT)).max(160.0);
+        // (a short screen narrows the card for its words' room: where they need more, the picture gives way instead,
+        // so the card is never narrowed past a postcard's width for them)
+        let cw = if words_h(cw) > base {
+            cw.max((w - 32.0).min(NARROWEST))
+        } else {
+            cw
+        };
         // (`open` leaves 60 points at the top and 40 above the card; and the chosen light, brought up as far as the
         // whole Earth lets it, 0.85 of its radius from the middle (`atlas::within`, the kit's `View::layout`), stays
         // clear above it: 36 points, as Waitomo's, at 38° S, comes up only to 18 short of that)
@@ -77,15 +84,22 @@ pub fn shape(points: [f64; 2], text: f64) -> Shape {
         (cw, (w - cw) / 2.0, h - FOOT, (100.0 + OPEN_PART).max(reach))
     };
     let words_h = words_h(cw);
-    let pic_h = (cw * 0.6)
-        .round()
-        .min((y1 - top - pad - words_h).floor())
-        .max(STRIP);
-    let y0 = (y1 - (pad + pic_h + words_h)).max(if beside { TOP } else { f64::MIN });
+    // the card as it would be with its words' old room: what they need more takes the room above it, down to `top`
+    // over the Earth (never lower than it was) or to the marks beside it, then the picture's height
+    let pic0 = (cw * 0.6).round();
+    let was = y1 - (pad + pic0 + base);
+    let limit = if beside { TOP } else { top.min(was) };
+    let pic_h = pic0
+        .min((y1 - limit - pad - words_h).floor())
+        .max(STRIP.min(pic0));
+    // never above the marks: on a short screen at the largest text the words are given what is left (and on a
+    // screen too small for a card under them, the card keeps the right way up)
+    let y0 = (y1 - (pad + pic_h + words_h)).max(TOP.min(y1 - (pad + pic_h + 20.0)));
+    let foot = (y1 - 8.0).max(y0 + pad + pic_h + 12.0);
     Shape {
-        card: [x0, y0, x0 + cw, y1],
+        card: [x0, y0, x0 + cw, y1.max(foot + 8.0)],
         pic: [x0 + pad, y0 + pad, x0 + cw - pad, y0 + pad + pic_h],
-        words: [x0 + 18.0, y0 + pad + pic_h + 12.0, x0 + cw - 18.0, y1 - 8.0],
+        words: [x0 + 18.0, y0 + pad + pic_h + 12.0, x0 + cw - 18.0, foot],
     }
 }
 
@@ -207,7 +221,7 @@ mod tests {
     }
 
     /// Phones upright and on their side, small and large, an iPad both ways, a laptop's window.
-    const SCREENS: [[f64; 2]; 11] = [
+    const SCREENS: [[f64; 2]; 17] = [
         [375.0, 667.0],
         [360.0, 640.0],
         [390.0, 844.0],
@@ -219,6 +233,13 @@ mod tests {
         [1024.0, 1366.0],
         [1366.0, 1024.0],
         [1440.0, 900.0],
+        // short windows (a browser's, an old SE), upright and on their side (the fresh reviewer's)
+        [320.0, 568.0],
+        [390.0, 500.0],
+        [412.0, 450.0],
+        [450.0, 412.0],
+        [1280.0, 600.0],
+        [800.0, 600.0],
     ];
 
     #[test]
@@ -228,34 +249,58 @@ mod tests {
         for pts in SCREENS {
             for text in [1.0, 1.2, 1.4, 1.7] {
                 let s = shape(pts, text);
+                let what = format!("{pts:?} at {text}: {s:?}");
                 let (w, h) = (s.words[2] - s.words[0], s.words[3] - s.words[1]);
                 let need = crate::card_words::need(w, text);
-                // (a phone on its side at the largest sizes can't hold them under the marks: filed for Paul, steam
-                // press LOG; there the card reaches the marks and keeps only a strip of picture)
-                if pts[1] < 380.0 && text > 1.3 && h < need - 1e-9 {
-                    assert!(s.card[1] <= TOP + 1.0, "{pts:?} at {text}: {s:?}");
-                    assert_eq!(s.pic[3] - s.pic[1], STRIP, "{pts:?} at {text}");
+                // on the screen, under the marks, the right way up, a picture and words in order
+                assert!(
+                    s.card[1] >= TOP - 1e-9 && s.card[3] <= pts[1] - 16.0,
+                    "{what}"
+                );
+                assert!(s.card[0] >= 16.0 && s.card[2] <= pts[0] - 16.0, "{what}");
+                assert!(
+                    s.pic[3] - s.pic[1] >= STRIP && s.pic[3] < s.words[1],
+                    "{what}"
+                );
+                // (a screen 450 points tall or less, past the default size, can't hold the longest words under the
+                // marks: filed for Paul, steam press LOG; there the card reaches the marks with a strip of picture)
+                if pts[1] <= 450.0 && text > 1.1 && h < need - 1e-9 {
+                    assert!(s.card[1] <= TOP + 1.0, "{what}");
+                    assert_eq!(s.pic[3] - s.pic[1], STRIP, "{what}");
                     continue;
                 }
                 assert!(
                     h >= need - 1e-9,
-                    "{pts:?} at {text}: words {w} wide, {h} tall, need {need}"
+                    "{what}: words {w} wide, {h} tall, need {need}"
                 );
             }
         }
     }
 
     #[test]
-    fn at_the_default_size_the_card_is_as_it_was() {
-        // (its words had room for every toy's at the default size, so nothing gives way; they get a point more, for
-        // the web's line heights)
-        for pts in SCREENS {
-            let s = shape(pts, 1.0);
-            let (cw, pic) = (s.card[2] - s.card[0], s.pic[3] - s.pic[1]);
-            if pts[0] < pts[1] || pts[0] > 1000.0 {
-                assert_eq!(pic, (cw * 0.6).round(), "{pts:?}: {s:?}");
+    fn at_the_default_size_an_upright_card_is_as_it_was() {
+        // (its words had room for every toy's at the default size, so nothing gives way: main's shape before
+        // access 5, its upright branch)
+        for pts in SCREENS.into_iter().chain([[300.0, 410.0], [500.0, 600.0]]) {
+            let [w, h] = pts;
+            let fits = ((h - TOP - OPEN - FOOT - 10.0 - 108.0) / 0.6).floor();
+            if w > h && fits < NARROWEST {
+                continue;
             }
-            assert!(s.words[3] - s.words[1] >= 88.0, "{pts:?}");
+            let cw = (w - 32.0).min(400.0).min(fits).max(160.0);
+            let pic = (cw * 0.6).round();
+            let y0 = h - FOOT - (10.0 + pic + 108.0);
+            // (where the words wrap past the old room even at the default size, a narrow card, they get it)
+            if crate::card_words::need(cw - 36.0, 1.0) > 88.0 {
+                continue;
+            }
+            let s = shape(pts, 1.0);
+            assert_eq!(
+                s.card,
+                [(w - cw) / 2.0, y0, (w + cw) / 2.0, h - FOOT],
+                "{pts:?}"
+            );
+            assert_eq!(s.pic[3] - s.pic[1], pic, "{pts:?}");
         }
     }
 
