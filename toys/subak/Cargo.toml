@@ -1,0 +1,23 @@
+[package]
+name = "subak"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Subak (a working title): the Jatiluwih terraces in Tabanan, Bali, on Lansing and Kremer's model of the subaks: plant neighbours together and the pests starve, plant everyone at once and the bottom of the canal runs dry. Drawn as prasi, lines cut into lontar palm leaf with a knife and blackened with burnt candlenut."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "subak-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
