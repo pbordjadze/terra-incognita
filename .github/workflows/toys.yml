@@ -230,7 +230,7 @@ jobs:
           for i in 1 2; do
             timeout 300 sudo apt-get update -qq "${APT[@]}" || true
             timeout 600 sudo apt-get install -y -qq --no-install-recommends "${APT[@]}" mesa-vulkan-drivers > /dev/null && break
-            sleep 10
+            echo "::warning::apt attempt $i for the Vulkan driver failed or timed out"; sleep 10
           done
           ls /usr/share/vulkan/icd.d/lvp_icd*.json > /dev/null
           python3 tools/toys/assets.py terra --link
