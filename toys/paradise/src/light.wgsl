@@ -106,7 +106,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let sc = u.p1.x;
   // the spot's pool: brightest on the court and the perch
   let uv = px / u.size;
-  let pool = exp(-pow(length((uv - vec2<f32>(0.47, 0.68)) * vec2<f32>(1.0, 1.2)), 2.0) * 2.2);
+  let pool = exp(-dot((uv - vec2<f32>(0.47, 0.68)) * vec2<f32>(1.0, 1.2), (uv - vec2<f32>(0.47, 0.68)) * vec2<f32>(1.0, 1.2)) * 2.2);
   let flick = u.p1.y;
   var gw = vec3<f32>(0.0, -99.0, 0.0);
   var h0 = g.r;
@@ -177,13 +177,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     // the light the shield answers: the spot, coming nearly from the lens's side of the set
     let Hk = normalize(normalize(vec3<f32>(-0.22, -0.4, 0.89)) + V);
     let th = acos(clamp(dot(n, Hk), -1.0, 1.0));
-    let yel = exp(-pow(th / 0.26, 2.0));
-    let blu = exp(-pow((th - 0.52) / 0.14, 2.0));
+    let yel = exp(-(th / 0.26) * (th / 0.26));
+    let blu = exp(-((th - 0.52) / 0.14) * ((th - 0.52) / 0.14));
     // the canopy's light from above, in its mirrors too
     let Hs = normalize(vec3<f32>(0.0, -0.8, 0.6) + V);
     let ths = acos(clamp(dot(n, Hs), -1.0, 1.0));
-    let ys = exp(-pow(ths / 0.25, 2.0)) * 0.35;
-    let bs = exp(-pow((ths - 0.52) / 0.16, 2.0)) * 0.35;
+    let ys = exp(-(ths / 0.25) * (ths / 0.25)) * 0.35;
+    let bs = exp(-((ths - 0.52) / 0.16) * ((ths - 0.52) / 0.16)) * 0.35;
     let gain = 1.5 * shadow * (0.5 + 0.75 * pool);
     col = vec3<f32>(0.03, 0.06, 0.03)
         + (yel * gain + ys) * vec3<f32>(0.98, 0.74, 0.16)
