@@ -11,13 +11,17 @@
 //   the projector: its arc's fall-off at the corners
 //   the iris: a 1910s transition, a black circle closing on the fish and opening again (center, scale px)
 //   time: a catch's bloom, the exposure a touch fuller for a few frames (kept small: flashes.rs)
-// p1.z: pixels a point; p1.w: 1 for Reduce Motion (no weave, no flicker).
+//   the evening: as the round's sun goes down the print is dyed from amber towards the orange-rose the period
+//     gave sunsets, and printed a little darker (a dye bath changing within one shot is ours)
+// p1.z: pixels a point; p1.w: 1 for Reduce Motion (no weave, no flicker), plus twice the evening in 255ths.
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let size = u.size;
   let ppp = max(u.p1.z, 1.0);
   let e = u.p0.w;
-  let still = u.p1.w;
+  let q2 = floor(u.p1.w * 0.5 + 0.01);
+  let still = clamp(u.p1.w - 2.0 * q2, 0.0, 1.0);
+  let dusk = clamp(q2 / 255.0, 0.0, 1.0);
   let weave = (vec2<f32>(hash2(vec2<f32>(e, 1.7)), hash2(vec2<f32>(e, 5.3))) - 0.5) * 1.1 * ppp * (1.0 - still);
   let c = size * 0.5;
   let q = px + weave - c;
@@ -66,14 +70,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the projector
   let uv = px / size;
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.72)) * 1.3;
-  lum = lum * (1.0 - 0.36 * vig * vig * vig);
+  lum = lum * (1.0 - (0.36 + 0.2 * dusk) * vig * vig * vig) * (1.0 - 0.14 * dusk);
 
   // the iris
   let ir = length(px - u.center) - u.scale;
   lum = lum * clamp(1.0 - ir / (3.0 * ppp), 0.0, 1.0);
 
   // the dye: amber in the whites, the silver's black untouched
-  let amber = vec3<f32>(1.0, 0.8, 0.5);
+  let amber = mix(vec3<f32>(1.0, 0.8, 0.5), vec3<f32>(1.0, 0.65, 0.42), dusk);
   let col = mix(vec3<f32>(lum * 0.9), amber * lum, 0.85) + vec3<f32>(0.01, 0.008, 0.004);
   return vec4<f32>(col, 1.0);
 }

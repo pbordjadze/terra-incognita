@@ -130,6 +130,8 @@ pub enum Event {
     Sip { x: f64 },
     /// a swallow saw the fish and pulled up
     Flare { x: f64 },
+    /// the jaws shut on nothing at the top of a leap (where the mouth was)
+    Snap { x: f64, y: f64 },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -144,6 +146,8 @@ pub struct Ripple {
     pub x: f64,
     pub age: f64,
     pub size: f64,
+    /// a belly flop's rings spreading on the surface, not a clean entry's
+    pub rings: bool,
 }
 
 pub struct Hunt {
@@ -381,6 +385,7 @@ impl Hunt {
                         x: s.p[0],
                         age: 0.0,
                         size: 0.5,
+                        rings: false,
                     });
                 }
             } else if s.p[1] > 0.25 {
@@ -452,11 +457,26 @@ impl Hunt {
                 self.v[1] -= G * dt;
                 self.p[0] += self.v[0] * dt;
                 self.p[1] += self.v[1] * dt;
-                self.angle = self.v[1].atan2(self.v[0]);
                 self.face = if self.v[0] >= 0.0 { 1.0 } else { -1.0 };
+                if !caught && self.v[1] < 0.0 {
+                    if was[1] >= 0.0 && self.v[1] + G * dt >= 0.0 {
+                        // the top of the leap with nothing in its mouth: the jaws shut on air
+                        let m = self.mouth();
+                        self.events.push(Event::Snap { x: m[0], y: m[1] });
+                    }
+                    // and it comes down flat on its side, a belly flop
+                    let flat = if self.face > 0.0 {
+                        0.0
+                    } else {
+                        std::f64::consts::PI
+                    };
+                    self.angle += wrap(flat - self.angle) * (dt * 9.0).min(1.0);
+                } else {
+                    self.angle = self.v[1].atan2(self.v[0]);
+                }
                 if was[1] < 0.0 && self.p[1] >= 0.0 {
                     self.events.push(Event::Breach { x: self.p[0] });
-                    self.splash(self.p[0], 0.6, 8);
+                    self.splash(self.p[0], 0.6, 8, false);
                 }
                 if !caught {
                     self.bite(mouth0);
@@ -471,7 +491,12 @@ impl Hunt {
                         self.events.push(Event::Miss { x });
                         self.tease(x);
                     }
-                    self.splash(x, if caught { 1.0 } else { 1.3 }, 16);
+                    if caught {
+                        // in clean, head first, with its bird
+                        self.splash(x, 0.7, 7, false);
+                    } else {
+                        self.splash(x, 1.3, 18, true);
+                    }
                     self.fish = Fish::Sink;
                     self.since = 0.0;
                     self.aim_x = x.clamp(-self.half * 0.9, self.half * 0.9);
@@ -548,12 +573,14 @@ impl Hunt {
         }
     }
 
-    fn splash(&mut self, x: f64, big: f64, n: usize) {
+    fn splash(&mut self, x: f64, big: f64, n: usize, flat: bool) {
+        // a flop throws its water out sideways and low; a clean entry up in a column
+        let spread = if flat { 1.25 } else { 0.55 };
         for _ in 0..n {
             if self.drops.len() >= 96 {
                 break;
             }
-            let a = std::f64::consts::FRAC_PI_2 + self.rng.signed() * 0.9;
+            let a = std::f64::consts::FRAC_PI_2 + self.rng.signed() * spread;
             let sp = (1.6 + 2.4 * self.rng.unit()) * big;
             self.drops.push(Drop {
                 p: [x + self.rng.signed() * 0.12, 0.02],
@@ -566,6 +593,7 @@ impl Hunt {
                 x,
                 age: 0.0,
                 size: big,
+                rings: flat,
             });
         }
     }

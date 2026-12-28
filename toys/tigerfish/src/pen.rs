@@ -71,7 +71,7 @@ impl<'a> Pen<'a> {
             painter,
             rng: Rng::new(seed),
             sheet,
-            wobble: 0.5,
+            wobble: 1.5,
             weight: 1.0,
             tone: 0.97,
             white: false,
@@ -262,7 +262,7 @@ impl<'a> Pen<'a> {
     /// A freehand ring, centre and radius in the world, `turns` of a full circle from `from` (rad).
     pub fn arc(&mut self, c: [f64; 2], r: [f64; 2], from: f64, turns: f64, w: f64) {
         let n =
-            ((r[0].max(r[1]) * self.sheet.s) / (3.0 * self.sheet.ppp)).clamp(10.0, 48.0) as usize;
+            ((r[0].max(r[1]) * self.sheet.s) / (3.0 * self.sheet.ppp)).clamp(20.0, 48.0) as usize;
         let pts: Vec<[f64; 2]> = (0..=n)
             .map(|k| {
                 let a = from + k as f64 / n as f64 * std::f64::consts::TAU * turns;

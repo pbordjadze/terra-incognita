@@ -78,7 +78,9 @@ out.
   1916"; "a sophisticated drawtoon about an artist who draws a beautiful woman in a park"; "Between 1917 and
   1920, IW Schlesinger's African Film Productions produced five more animated shorts".
 - Wikipedia, *Animation industry in South Africa* (https://en.wikipedia.org/wiki/Animation_industry_in_South_Africa):
-  "a blend of animation and live action"; Winsor McCay's style a major influence (marked "citation needed").
+  "a blend of animation and live action"; Winsor McCay's style a major influence (marked "citation needed");
+  "In 1915, Harold M. Shaw first created his first animated film called _An Artist's Dream._" (fetched again
+  December 28, 2026: the museum card's link, a page that names the film).
 - Wikipedia, *Denis Santry* (https://en.wikipedia.org/wiki/Denis_Santry): a cartoonist "for the Sunday Times
   and The Rand Daily Mail in Johannesburg", who "became a pioneer of animated cartoons in South Africa".
 - Screening the Past, Harold Shaw's filmography (https://www.screeningthepast.com/?p=6767): "the vast majority
@@ -93,9 +95,13 @@ each sheet, so every line boils), shot on a hand-cranked camera (each exposure a
 the film weaving in the gate), and a print dyed amber, as day scenes were tinted in the 1910s (the dye is our
 reading of the period's practice, not of this film). The ruled panel, the cartoon sun and clouds, the
 speed lines and the burst of strokes on a catch are a cartoonist's conventions of the time as we read them;
-the iris that closes on the fish at a round's end is the period's transition. The swallow's rufous throat and
-the fish's red tail are inked black, as red came out black on the period's orthochromatic stock. The tally in
-the sky's corner is ours: the round's catches in ink, the best in pencil.
+the iris is the period's transition (ours: that it closes on the tally board and holds there while the marks
+are counted). The swallow's rufous throat and the fish's red tail are inked black, as red came out black on
+the period's orthochromatic stock. Ours as well: the tally board on a post in the dam (the round's catches
+in ink over the best round's in pencil), the catch's held beat and star of ink, the stroke that flies from
+the catch to the board, the snap and belly flop of a miss, the other tigerfish crosshatched in the deep, the
+sky ruled over and the print's dye turning from amber towards orange as the sun sets (the period tinted
+a sunset scene orange or red, one dye bath to a scene; a dye that changes within the shot is our liberty).
 
 ## The sound
 
@@ -114,5 +120,6 @@ buzzy; the buttons' clack and the bellows' breath; a reed starved of air sagging
 plays it: the tune quickens with the round from 104 to 160 beats a minute, lifts an octave on a streak of
 three, a leap is a run up the buttons, a catch a chord squeezed hard (a step higher with each catch in a row),
 a swallow drinking two grace notes at the top (its "witt-witt"), one pulling up a "splee-plink". The
-splashes are the hall's effects man, gravel in a tray and water in a bucket (the period's practice as we read
-it). All through the hall: a short echo off its back wall and the dull top of a full room.
+splashes are the hall's effects man, gravel in a tray and water in a bucket, and so are the slapstick's crack
+on a catch, the woodblock's tok as the jaws shut on nothing and the swanee whistle sliding down after a miss
+(the period's practice as we read it, the instruments ours to choose). All through the hall: a short echo off its back wall and the dull top of a full room.

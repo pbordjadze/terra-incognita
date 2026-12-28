@@ -2,9 +2,11 @@
 //! leap out of the lake and take barn swallows skimming it to drink (O'Brien et al., 2014, the first time a
 //! freshwater fish was filmed doing it). You are the fish. A tap is where you mean to meet a swallow: the fish
 //! leaves its lie on the arc that tops out there, so the bird has to be led (`game.rs`). Before a touch the
-//! fish hunts by itself; the first touch starts a round, which lasts until the sun is on the hills, its
-//! catches tallied in ink in the sky's corner and the best ever in pencil under them; then the iris closes on
-//! the fish and opens on a new sheet.
+//! fish hunts by itself; the first touch starts a round, which lasts until the sun is on the hills. A catch
+//! holds a beat: the fish hangs in the air with the bird in its jaws inside a star of ink, then a stroke flies
+//! from it to the tally board on its post in the dam, inked over the best round's pencilled marks (`marks.rs`).
+//! A miss snaps shut on air and belly-flops. At the round's end the iris closes on the board while its marks
+//! are counted, then shuts and opens on a new sheet.
 //!
 //! It is drawn as South Africa's first cartoon, *The Artist's Dream* (African Film Productions,
 //! Johannesburg, 1916), was made, as far as the period's practice says: drawings in pen and India ink on
@@ -14,12 +16,14 @@
 //! (`sound.rs`).
 
 pub mod game;
+pub mod marks;
 pub mod pen;
 pub mod rng;
 pub mod scene;
 pub mod sound;
 
 use game::{Event, Fish, Hunt, ROUND};
+use marks::Board;
 use pen::{Pen, Sheet};
 use rng::Rng;
 use scene::{Bird, Pose};
@@ -34,8 +38,13 @@ pub const PLACE: (f64, f64) = (29.27, -22.21);
 
 /// Drawings a second, each photographed once (a hand-cranked camera at sixteen).
 const DRAWINGS: f64 = 16.0;
-/// The iris: closing, shut, opening (s).
-const IRIS: [f64; 3] = [0.8, 0.25, 0.8];
+/// The iris: closing on the tally board, held there while the marks are counted, closing, shut, opening
+/// on a new sheet (s).
+const IRIS: [f64; 5] = [0.7, 1.7, 0.3, 0.25, 0.8];
+/// A catch's held beat: the fish hangs in the air with its bird while the star stands (s).
+const HOLD: f64 = 0.34;
+/// The mark's flight from the catch to the board (s).
+const FLY: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Mode {
@@ -72,6 +81,14 @@ pub struct Tigerfish {
     rng: Rng,
     /// a catch's bloom on the print
     bloom: f64,
+    /// the catch's held beat still to run (s)
+    hold: f64,
+    /// a mark flying to the board: from where, when it left, how many marks it carries
+    flier: Option<([f64; 2], f64, u32)>,
+    /// the jaws' snap on nothing: where, and when
+    snap: Option<([f64; 2], f64)>,
+    /// marks counted out under the iris so far
+    counted: u32,
 }
 
 const PRINT: &str = include_str!("print.wgsl");
@@ -108,10 +125,11 @@ impl Tigerfish {
         let h = &self.hunt;
         let sun = match self.mode {
             Mode::Play { .. } => 1.0 - self.progress(),
-            Mode::Iris { .. } => 0.0,
-            Mode::Attract => 0.8,
+            Mode::Iris { start } if self.t - start < IRIS[0] + IRIS[1] + IRIS[2] + IRIS[3] => 0.0,
+            Mode::Iris { .. } | Mode::Attract => 0.8,
         };
         let airborne = matches!(h.fish, Fish::Leap { .. });
+        let pending = self.flier.map_or(0, |f| f.2);
         Pose {
             birds: h
                 .swallows
@@ -130,12 +148,30 @@ impl Tigerfish {
             gape: if airborne && h.v[1] > 0.0 { 1.0 } else { 0.15 },
             drops: h.drops.clone(),
             ripples: h.ripples.clone(),
-            score: self.score,
+            score: self.score.saturating_sub(pending),
             best: self.best,
             sun,
             burst: self.burst.map(|(p, at)| (p, self.t - at)),
             streak: h.streak,
             speed: (h.v[0] * h.v[0] + h.v[1] * h.v[1]).sqrt(),
+            hold: HOLD,
+            flier: self
+                .flier
+                .and_then(|(from, at, _)| (self.t >= at).then(|| (from, (self.t - at) / FLY))),
+            snap: self.snap.map(|(p, at)| (p, self.t - at)),
+            dusk: 1.0 - sun,
+            t: self.t,
+        }
+    }
+
+    /// The flying mark lands on the board.
+    fn run_flier(&mut self, ctx: &mut Ctx) {
+        if let Some((_, at, _)) = self.flier {
+            if self.t >= at + FLY {
+                self.flier = None;
+                self.sound.hit(Hit::Mark);
+                ctx.feel(Haptic::Tick);
+            }
         }
     }
 
@@ -190,9 +226,15 @@ impl Tigerfish {
                 }),
                 Event::Catch { x, y, streak } => {
                     if playing {
-                        self.score += 1 + u32::from(streak >= 3);
+                        let n = 1 + u32::from(streak >= 3);
+                        // a mark still in the air lands at once
+                        self.flier = None;
+                        self.score += n;
+                        self.flier = Some(([x, y], self.t + HOLD, n));
                     }
                     self.burst = Some(([x, y], self.t));
+                    self.snap = None;
+                    self.hold = HOLD;
                     self.bloom = 1.0;
                     self.sound.hit(Hit::Catch {
                         streak: streak as f32,
@@ -219,6 +261,10 @@ impl Tigerfish {
                 Event::Flare { x } => self.sound.hit(Hit::Flare {
                     pan: (x / w) as f32,
                 }),
+                Event::Snap { x, y } => {
+                    self.snap = Some(([x, y], self.t));
+                    self.sound.hit(Hit::Snap);
+                }
             }
         }
         self.hunt.events.clear();
@@ -229,19 +275,38 @@ impl Tigerfish {
             Mode::Play { start } => {
                 if self.t - start >= ROUND && !matches!(self.hunt.fish, Fish::Leap { .. }) {
                     self.mode = Mode::Iris { start: self.t };
-                    self.best = self.best.max(self.score);
+                    self.counted = 0;
                     self.sound.hit(Hit::Cadence);
                     ctx.feel(Haptic::Thud);
                 }
             }
             Mode::Iris { start } => {
                 let k = self.t - start;
-                if k > IRIS[0] && self.hunt.hard > 0.0 {
+                // held on the board, its marks counted out one by one, the best then pencilled in
+                let n = self.score.min(Board::of(&self.layout()).holds());
+                let step = (1.2 / n.max(1) as f64).min(0.12);
+                let due = if k < IRIS[0] + 0.15 {
+                    0
+                } else {
+                    (((k - IRIS[0] - 0.15) / step) as u32 + 1).min(n)
+                };
+                while self.counted < due {
+                    self.sound.hit(Hit::Count {
+                        n: self.counted as f32,
+                    });
+                    self.counted += 1;
+                }
+                if k > IRIS[0] + IRIS[1] - 0.2 && self.best < self.score {
+                    self.best = self.score;
+                    self.sound.hit(Hit::Best);
+                    ctx.feel(Haptic::Firm);
+                }
+                if k > IRIS[0] + IRIS[1] + IRIS[2] && self.hunt.hard > 0.0 {
                     // shut: a new sheet behind it
                     self.hunt.reset();
                     self.hunt.p = [0.0, -self.hunt.lie()];
                 }
-                if k > IRIS[0] + IRIS[1] + IRIS[2] {
+                if k > IRIS.iter().sum::<f64>() {
                     self.mode = Mode::Attract;
                     self.wait = 1.5;
                 }
@@ -250,23 +315,34 @@ impl Tigerfish {
         }
     }
 
-    /// The iris's radius now (px), wide open when there is none.
-    fn iris(&self) -> f64 {
-        let open = (self.size[0] as f64).hypot(self.size[1] as f64);
-        match self.mode {
+    /// The iris now: its centre and radius (px), wide open when there is none. It closes on the tally
+    /// board, holds the board in a ring while the marks are counted, shuts, and opens on a new sheet.
+    fn iris(&self) -> ([f64; 2], f64) {
+        let sheet = self.layout();
+        let b = Board::of(&sheet);
+        let c = sheet.px(b.centre());
+        let ring = 0.62 * sheet.s * (b.hi[0] - b.lo[0]).hypot(b.hi[1] - b.lo[1]);
+        let open = 2.0 * (self.size[0] as f64).hypot(self.size[1] as f64);
+        let r = match self.mode {
             Mode::Iris { start } => {
                 let k = self.t - start;
-                let u = if k < IRIS[0] {
-                    1.0 - k / IRIS[0]
-                } else if k < IRIS[0] + IRIS[1] {
+                let [a, h, s, z, o] = IRIS;
+                let ease = |u: f64| u * u * (3.0 - 2.0 * u);
+                if k < a {
+                    open + (ring - open) * ease(k / a).sqrt()
+                } else if k < a + h {
+                    ring
+                } else if k < a + h + s {
+                    ring * (1.0 - (k - a - h) / s)
+                } else if k < a + h + s + z {
                     0.0
                 } else {
-                    ((k - IRIS[0] - IRIS[1]) / IRIS[2]).min(1.0)
-                };
-                open * u * u
+                    open * ease(((k - a - h - s - z) / o).min(1.0)).powi(2)
+                }
             }
             _ => open,
-        }
+        };
+        (c, r)
     }
 }
 
@@ -300,6 +376,10 @@ impl Toy for Tigerfish {
             wait: 0.8,
             rng: Rng::new(11),
             bloom: 0.0,
+            hold: 0.0,
+            flier: None,
+            snap: None,
+            counted: 0,
         };
         me.hunt.half = me.layout().inner();
         me.pose = me.pose_now();
@@ -345,11 +425,17 @@ impl Toy for Tigerfish {
             Mode::Play { .. } => self.progress(),
             _ => 0.0,
         };
-        if self.mode == Mode::Attract {
-            self.hunt_alone(dt);
+        if self.hold > 0.0 {
+            // the held beat: the fish hangs with its bird, the swallows stopped round it, the star standing
+            self.hold -= dt;
+        } else {
+            if self.mode == Mode::Attract {
+                self.hunt_alone(dt);
+            }
+            self.hunt.run(dt);
         }
-        self.hunt.run(dt);
         self.take_events(ctx);
+        self.run_flier(ctx);
         self.run_mode(ctx);
         self.bloom = (self.bloom - dt * 4.0).max(0.0);
         let (bpm, level) = match self.mode {
@@ -382,11 +468,12 @@ impl Toy for Tigerfish {
         let turn = r.signed() * 0.001 * k;
         // a hand-cranked camera: each exposure a little different
         let flicker = 1.0 + 0.045 * r.signed() * k;
-        let fish = self.layout().px(self.hunt.p);
+        let (centre, radius) = self.iris();
+        let dusk = (1.0 - self.pose.sun).clamp(0.0, 1.0);
         let params = BackdropParams {
             time: self.bloom as f32,
-            scale: self.iris() as f32,
-            center: [fish[0] as f32, fish[1] as f32],
+            scale: radius as f32,
+            center: [centre[0] as f32, centre[1] as f32],
             p: [
                 reg[0] as f32,
                 reg[1] as f32,
@@ -395,7 +482,8 @@ impl Toy for Tigerfish {
                 (self.drawing.rem_euclid(997)) as f32 * 0.37,
                 flicker as f32,
                 self.ppp as f32,
-                if self.still { 1.0 } else { 0.0 },
+                // (Reduce Motion in the ones, the evening in steps of 1/255 above them)
+                if self.still { 1.0 } else { 0.0 } + 2.0 * (dusk * 255.0).round() as f32,
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -463,7 +551,7 @@ impl Toy for Tigerfish {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Schroda Dam in Limpopo, swallows skim the lake to drink, and tigerfish leap out and take them in flight.",
-            "Struck from deep water, about one try in three works: the bird never sees the fish. From a chase at the surface, one in seven.",
+            "The fish that strike from deep water, unseen, took about one swallow in three tries. The ones chasing at the surface, one in seven.",
             "The rules are above.",
             "Tap where a swallow will be: the fish leaps to meet that spot. A round lasts until the sun is on the hills.",
         ]))
@@ -487,8 +575,8 @@ impl Toy for Tigerfish {
                 "South Africa's first cartoon: a cartoonist's drawings come to life. It seems lost. Here, pen and ink, a new drawing every frame.",
             )
             .see(
-                "Read about the studio",
-                "https://en.wikipedia.org/wiki/Killarney_Film_Studios",
+                "Read about South Africa's animation",
+                "https://en.wikipedia.org/wiki/Animation_industry_in_South_Africa",
             ),
             Exhibit::sound(
                 "Boeremusiek",
