@@ -54,6 +54,8 @@ pub struct Cairn {
     /// the hill's walkers dropped so far, and the steps the last one has had to settle
     built: usize,
     settling: usize,
+    /// the extra moments given at the end for the heap to come still (bounded: a stone may rock for ever)
+    extra: u32,
     clock: f64,
     t: f64,
     layout: Layout,
@@ -113,8 +115,10 @@ impl Cairn {
             self.settling -= 1;
             if self.built == stones::walkers().len()
                 && self.settling == 0
+                && self.extra < 20
                 && !self.heap.world.settled()
             {
+                self.extra += 1;
                 self.settling = 60;
             }
             let spent = start.zip(toy_kit::work_clock()).map(|(a, now)| now - a);
@@ -405,6 +409,7 @@ impl Toy for Cairn {
             sound: sound::Sound::default(),
             built: 0,
             settling: 0,
+            extra: 0,
             clock: 0.0,
             t: 0.0,
             layout: Layout::new(size, ctx.ppp),
