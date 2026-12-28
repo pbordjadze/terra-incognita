@@ -114,6 +114,7 @@ impl Bruny {
                 penguins::Ev::Bray { pan } => Hit::Bray { pan },
                 penguins::Ev::Alarm { pan } => Hit::Alarm { pan },
                 penguins::Ev::Call { pan } => Hit::Call { pan },
+                penguins::Ev::Splash { pan } => Hit::Splash { pan },
             });
         }
         let l = world::light(self.tau);
@@ -195,6 +196,19 @@ impl Bruny {
         }
     }
 
+    /// Where the penguins crossing the beach are (points), the nearest of them to the dune.
+    fn crossing_pt(&self) -> Option<[f64; 2]> {
+        let v = self.view();
+        let q = self
+            .pens
+            .p
+            .iter()
+            .filter(|q| q.s == Walk::Cross)
+            .min_by(|a, b| a.d.total_cmp(&b.d))?;
+        let p = v.px([q.x, q.d, world::ground(q.d) + 0.2]).0;
+        Some([p[0] / self.ppp, p[1] / self.ppp])
+    }
+
     /// Where the penguins waiting are (points): the gathered first, else the raft, else the beach.
     fn group_pt(&self) -> [f64; 2] {
         let v = self.view();
@@ -248,11 +262,12 @@ impl Toy for Bruny {
     // the opening's run-ahead, a second at a time, and the screen's pipeline made off the frame
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         if self.ahead < AHEAD {
-            let n = (1.0 / STEP) as usize;
-            for _ in 0..n {
+            // a fifth of a second of the evening each slice, well inside a frame's budget
+            const N: usize = 6;
+            for _ in 0..N {
                 self.run(STEP);
             }
-            self.ahead += 1.0;
+            self.ahead += N as f64 * STEP;
             if self.ahead >= AHEAD {
                 self.tau = world::OPEN;
                 let e = self.env();
@@ -358,12 +373,15 @@ impl Toy for Bruny {
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let g = self.group_pt();
+        let c = self.crossing_pt().unwrap_or(g);
         vec![
             ("group".into(), g),
+            // just short of the nearest penguin on its way up the beach
             (
                 "ahead".into(),
-                [g[0], g[1] + self.size[1] as f64 * 0.06 / self.ppp],
+                [c[0], c[1] + self.size[1] as f64 * 0.07 / self.ppp],
             ),
+            ("crossing".into(), c),
             ("beach".into(), self.pts(0.5, 0.72)),
             ("sky".into(), self.pts(0.5, 0.25)),
             ("dune".into(), self.pts(0.5, 0.92)),

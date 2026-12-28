@@ -91,13 +91,16 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
   // by hand, and the pink band's lamp through the slot above that card's edge
   let cut = 0.006 * sin(xm * 5.3 + 0.7) + 0.004 * (vnoise(vec2(xm * 9.0, 2.0)) - 0.5);
   let ye = yh - edge + cut;
-  let under = smoothstep(ye - 0.02, ye + 0.02, y);
+  // one graded wash, laid wet: the deep blue at the top paling toward the horizon, the rose rising into
+  // it with no edge of its own, the Earth's shadow a cooler grey-violet blended in below
+  let under = smoothstep(ye - 0.035, ye + 0.035, y);
   let low = smoothstep(0.0, yh, y);
-  c += sky * L0 * mix(1.0, 0.62, under) * (0.75 + 0.25 * low);
-  c += sky * L1 * band * under * 0.16;
-  let top = ye - 0.12 + 0.01 * sin(xm * 3.1 + 2.0);
-  let slot = smoothstep(top, top + 0.07, y) * (1.0 - smoothstep(ye - 0.02, ye + 0.01, y));
-  c += sky * L1 * slot * band;
+  c += sky * L0 * mix(1.0, 0.66, under) * (0.62 + 0.5 * low * low);
+  c += sky * L1 * band * under * 0.18;
+  let ry = (y - (ye - 0.05)) / 0.085;
+  let rose = exp(-ry * ry) * (1.0 - smoothstep(ye - 0.01, ye + 0.04, y) * 0.75);
+  c += sky * L1 * rose * band;
+  c += sky * L1 * band * 0.12 * low;
   c += sky * (L2 * 0.26 + L3 * 0.16);
   // pinholes in the night's card
   let cell = floor(px / (14.0 * ppp));
@@ -152,11 +155,19 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
     // the beam lies along the sand, so its pool is wider than it is deep, hottest in the middle
     let tv = (px - u.v[2].xy) / tr;
     let td = length(vec2(tv.x * 0.8, tv.y * 1.35));
-    let pool = (1.0 - smoothstep(0.5, 1.05, td)) * (0.45 + 0.55 * exp(-td * td * 2.2));
-    let halo = exp(-td * td * 0.9) * 0.3;
+    // no lens edge: a glow through the cloth, hot at its heart and spreading wide and faint
+    let pool = exp(-td * td * 1.8) * 0.85;
+    let halo = exp(-td * td * 0.25) * 0.28;
     // what the torch shows is what its light falls on: the sand's ribs, the swells, the dune's ripples
-    let under_t = beach * ribs * grain + sea * (0.35 + 0.9 * slats) + dune * ripple * grain + sky * 0.5;
-    c += col(4) * u.v[8].w * s4 * (pool + halo) * under_t;
+    let under_t = beach * ribs * grain + sea * (0.35 + 0.9 * slats) + dune * ripple * grain + sky * 0.6;
+    let on = u.v[8].w;
+    c += col(4) * on * s4 * (pool + halo) * under_t;
+    // the light round the cards' edges that face the lamp: a gold rim where the card is dark and its
+    // neighbour toward the torch is lit
+    let toward = normalize(u.v[2].xy - px + vec2(0.001, 0.0)) * 2.5 * ppp / size;
+    let lit_there = textureSampleLevel(sh4, samp, i.uv + toward, 0.0).r;
+    let rim = max(lit_there - s4, 0.0) * exp(-td * td * 0.5);
+    c += col(4) * on * rim * 1.3;
   }
 
   // the cloth: a fine plain weave the light comes through, and the room's dark round the frame

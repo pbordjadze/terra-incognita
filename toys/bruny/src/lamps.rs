@@ -20,9 +20,11 @@ pub const SEA: usize = 2;
 pub const SAND: usize = 3;
 pub const TORCH: usize = 4;
 
-const SHADOW: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-/// The shadow pictures' size, at most this on their long side.
-const SHADOW_MAX: f64 = 1100.0;
+/// One channel is all a shadow picture needs: how much of its lamp's light gets through.
+const SHADOW: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
+/// The shadow pictures' size, at most this on their long side: near the screen's own, so a card's edge is
+/// crisp, and five of them still small on the GPU (R8, about 1.5 MB each on a phone).
+const SHADOW_MAX: f64 = 1800.0;
 
 /// One lamp as the frame has it: where its foot is on the screen (px), how large its bulb (the shadows'
 /// softness a unit of `k`, px), how bright, and its gel's colour.
@@ -157,7 +159,7 @@ impl Lamps {
 
     fn sized(&mut self, gpu: &Gpu, size: [u32; 2]) -> &Sized {
         if self.sized.as_ref().map(|s| s.size) != Some(size) {
-            let sc = (SHADOW_MAX / size[0].max(size[1]) as f64).min(0.5);
+            let sc = (SHADOW_MAX / size[0].max(size[1]) as f64).min(1.0);
             let small = [
                 ((size[0] as f64 * sc).round() as u32).max(1),
                 ((size[1] as f64 * sc).round() as u32).max(1),
@@ -231,10 +233,10 @@ impl Lamps {
         for (i, lamp) in f.lamps.iter().enumerate() {
             let busy = i != TORCH || f.torch[2] > 0.0;
             if busy {
-                shadows(&mut self.painter, lamp, pieces, sc);
+                shadows(&mut self.painter, lamp, i, pieces, sc);
                 if i == SAND || i == TORCH {
-                    // the burrows are hollows in the dark, not cut holes: a third of the light
-                    shadows(&mut self.painter, lamp, mouths, sc);
+                    // the burrows are hollows in the dark, not cut holes: some of the light
+                    shadows(&mut self.painter, lamp, BAND, mouths, sc);
                 }
             }
             let view = &self.sized.as_ref().expect("sized").views[i];
@@ -270,21 +272,39 @@ impl Lamps {
     }
 }
 
-/// One lamp's shadows of the cards, into the painter (shadow-picture pixels: `sc` of the screen's).
-fn shadows(p: &mut Painter, lamp: &Lamp, pieces: &[Piece], sc: f64) {
+/// How far each lamp throws its own shadow of a card off the card: the sky's and the sand's lamps (and the
+/// torch) stand well off to the side and throw one crisp shadow each onto the screen behind the figure; the
+/// band's and the sea's stand square behind, their shadows hidden under the card.
+const CAST: [f64; LAMPS] = [1.0, 0.0, 0.0, 1.0, 1.0];
+
+/// One lamp's shadows of the cards, into the painter (shadow-picture pixels: `sc` of the screen's): the
+/// card itself, crisp, where no lamp's light gets through, and the lamp's cast shadow of it, offset away
+/// from the lamp's foot as far as the card is held from the screen, the other lamps' colours filling it.
+fn shadows(p: &mut Painter, lamp: &Lamp, i: usize, pieces: &[Piece], sc: f64) {
     let l = lamp.foot;
-    for c in pieces {
-        let m = 1.0 + c.k;
+    let mut one = |c: &Piece, m: f64, soft: f64| {
         let pa = [l[0] + (c.a[0] - l[0]) * m, l[1] + (c.a[1] - l[1]) * m];
         let pb = [l[0] + (c.b[0] - l[0]) * m, l[1] + (c.b[1] - l[1]) * m];
-        let soft = 0.9 + 0.6 * lamp.size * (c.k - FLAT).max(0.0);
         p.line(
             [(pa[0] * sc) as f32, (pa[1] * sc) as f32],
             [(pb[0] * sc) as f32, (pb[1] * sc) as f32],
             (c.r * m * sc).max(0.35) as f32,
-            (soft * sc) as f32,
+            (soft * sc).max(0.5) as f32,
             [0.0, 0.0, 0.0, c.o as f32],
         );
+    };
+    if CAST[i] > 0.0 {
+        for c in pieces {
+            // a hair softer the further back the card is held
+            one(
+                c,
+                1.0 + c.k * CAST[i],
+                0.8 + 0.01 * lamp.size * (c.k - FLAT).max(0.0),
+            );
+        }
+    }
+    for c in pieces {
+        one(c, 1.0, 0.7);
     }
 }
 

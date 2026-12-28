@@ -10,7 +10,7 @@
 //! (D / (D - z) - 1); `lamps.rs` paints them once for each lamp.
 
 use crate::birds::{self, Bird, Birds, State as Fly};
-use crate::penguins::{Penguin, Penguins, State as Walk, TURN};
+use crate::penguins::{Penguin, Penguins, State as Walk, SPLASH, TURN};
 use crate::world::{self, Rng, View};
 
 /// One stroke of a card, in screen pixels: from `a` to `b`, half as thick as `r`, held `k` back.
@@ -33,7 +33,7 @@ const PEN: f64 = 2.4;
 const STAND: f64 = 0.022;
 
 /// The furthest back toward the lamps a card is held (its `k` over `FLAT`).
-const KMAX: f64 = 0.08;
+const KMAX: f64 = 0.03;
 
 /// Held flat to the screen: the ground's things.
 pub const FLAT: f64 = 0.006;
@@ -50,6 +50,7 @@ pub struct Tuft {
 pub fn tufts() -> Vec<Tuft> {
     let mut r = Rng(0x0070_550C);
     let mut out = Vec::new();
+    let holes = birds::burrows();
     for i in 0..34 {
         // a line of them along the dune's foot, the rest scattered up its face
         let d = if i < 16 {
@@ -62,11 +63,15 @@ pub fn tufts() -> Vec<Tuft> {
         let blades = (0..n)
             .map(|_| (r.s() * 0.45, tall * r.range(0.6, 1.0)))
             .collect();
-        out.push(Tuft {
-            xf: r.range(-1.05, 1.05),
-            d,
-            blades,
-        });
+        let xf = r.range(-1.05, 1.05);
+        // bare sand round each burrow's mouth, so a bird down there shows against it
+        if holes
+            .iter()
+            .any(|b| (b.xf - xf).abs() < 0.07 && (b.d - d).abs() < 1.2)
+        {
+            continue;
+        }
+        out.push(Tuft { xf, d, blades });
     }
     out
 }
@@ -123,12 +128,15 @@ impl Cards {
                 b: [q[0] + w, q[1]],
                 r: 0.045 * s,
                 k: 0.0,
-                o: 0.32,
+                o: 0.22,
             });
         }
         self.rafts(v, t, light);
         for q in &pens.p {
             self.penguin(v, t, q);
+        }
+        for s in &pens.splash {
+            self.splash(v, t, *s);
         }
         for b in &birds.b {
             match b.s {
@@ -189,8 +197,7 @@ impl Cards {
         }
         // one too near the eye to be a card at all is flown past, gone over the top of the screen
         let span = 0.9 * s;
-        let fade = ((0.3 * v.h - span) / (0.12 * v.h)).clamp(0.0, 1.0);
-        if fade <= 0.0 {
+        if span > 0.3 * v.h {
             return;
         }
         let above = p[2] - world::ground(p[1]);
@@ -198,8 +205,11 @@ impl Cards {
         // held back toward the lamps, but never closer than this: the cards' rail
         let back = (near * near).min(KMAX) * ((above - 0.2) / 1.5).clamp(0.0, 1.0);
         let k = FLAT + back;
-        self.o = (1.0 - 0.45 * back / KMAX) * fade;
-        let at = |o: [f64; 3]| v.px(add(p, o)).0;
+        self.o = 1.0;
+        // a near one is cut small, as a card held near the lamps would be cut, so it never fills the sky
+        let small = (0.065 * v.h / span).min(1.0);
+        let s = s * small;
+        let at = |o: [f64; 3]| v.px(add(p, scale(o, small))).0;
         // the body: head to tail
         self.put(at(scale(f, 0.2)), at(scale(f, -0.2)), 0.055 * s, k);
         self.put(at(scale(f, 0.24)), at(scale(f, 0.24)), 0.035 * s, k);
@@ -221,6 +231,8 @@ impl Cards {
     fn landed(&mut self, v: &View, t: f64, b: &Bird) {
         let wob = (t * 9.0 + b.p[0] * 3.0).sin() * 0.025;
         let (q, s) = v.px([b.p[0], b.p[1], b.p[2] + 0.07]);
+        // a little larger than life, as the penguins are, to read in the dune
+        let s = s * 1.4;
         // which way it faces, its own
         let f = if (b.p[0] * 7.3).sin() > 0.0 {
             1.0
@@ -264,20 +276,21 @@ impl Cards {
         let (foot, s) = v.px([q.x, q.d, g]);
         let s = s * PEN;
         let pi = std::f64::consts::PI;
-        // startled: a jump and a spin about on the spot, then leaning hard into the run
+        // startled: it stops dead, turns about to face the sea, and waddles back hard
         let fleeing = q.s == Walk::Flee;
         let turning = fleeing && q.t < TURN;
+        let spin = ((q.t - 0.3) / (TURN - 0.3)).clamp(0.0, 1.0);
         let rock = if turning {
             0.0
         } else if fleeing {
-            q.side() * 0.3 + 0.12 * (q.step * pi).sin()
+            q.side() * 0.1 + 0.2 * (q.step * pi).sin()
         } else if q.walking {
             0.16 * (q.step * pi).sin()
         } else {
             0.03 * (t * 0.7 + q.seed).sin()
         };
         let hop = if turning {
-            0.07 * (q.t / TURN * pi).sin()
+            0.04 * (spin * pi).sin()
         } else if q.walking {
             0.012 * (q.step * std::f64::consts::TAU).sin().abs()
         } else {
@@ -285,7 +298,7 @@ impl Cards {
         };
         // the spin: seen edge-on halfway round, so narrowed
         let wide = if turning {
-            0.35 + 0.65 * (q.t / TURN * pi).cos().abs()
+            0.35 + 0.65 * (spin * pi).cos().abs()
         } else {
             1.0
         };
@@ -308,7 +321,7 @@ impl Cards {
             q.side()
         } else if turning {
             // round it comes: the bill swings from one side to the other
-            if q.t < TURN * 0.5 {
+            if spin < 0.5 {
                 1.0
             } else {
                 q.side()
@@ -333,6 +346,22 @@ impl Cards {
                 STAND,
             );
             self.put(at(f * 0.035, 0.01), at(f * 0.07, 0.0), 0.016 * s, STAND);
+        }
+    }
+
+    /// A penguin back into the sea: a spray of drops thrown up and falling, gone in a moment.
+    fn splash(&mut self, v: &View, t: f64, s: [f64; 3]) {
+        let a = ((t - s[2]) / SPLASH).clamp(0.0, 1.0);
+        let (c, sc) = v.px([s[0], s[1], 0.0]);
+        let sc = sc * PEN;
+        for i in 0..7 {
+            let u = i as f64 / 6.0 - 0.5;
+            let up = 0.28 * (1.0 - u.abs()) + 0.08;
+            let x = u * 0.4 * a;
+            let y = up * 4.0 * a * (1.0 - a);
+            let r = 0.018 * (1.0 - 0.6 * a);
+            let p = [c[0] + x * sc, c[1] - y * sc];
+            self.put(p, p, r * sc, STAND);
         }
     }
 

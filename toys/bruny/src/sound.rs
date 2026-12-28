@@ -11,7 +11,7 @@
 //! - shearwaters wheeling at dusk, calling to each other: a reed note and a principal a step above it,
 //!   with the tremulant;
 //! - penguins calling from the water before they come in: a low reed's three short notes;
-//! - a wave turning on the beach: the bellows' sigh;
+//! - a wave turning on the beach: the bellows' sigh; a penguin back into it, a puff and two high pips;
 //! - the torch: a high principal over a flute a fourth below, keys held while the finger is down, the
 //!   chord pressed anew when the finger moves up or down the screen.
 
@@ -40,6 +40,7 @@ pub enum Hit {
     Off { pan: f32 },
     Cry { pan: f32 },
     Call { pan: f32 },
+    Splash { pan: f32 },
     Wave,
 }
 
@@ -351,6 +352,12 @@ impl Organ {
                         (Stop::Reed, 8, 0.2),
                     ];
                     self.run(&notes, 0.1, 0.08, pan * 0.9, false);
+                }
+                Hit::Splash { pan } => {
+                    // a puff of the bellows and two high pips falling
+                    self.wave = self.wave.max(0.8);
+                    let notes = [(Stop::Flute, 21, 0.04), (Stop::Flute, 19, 0.06)];
+                    self.run(&notes, 0.05, 0.14, pan, false);
                 }
                 Hit::Wave => self.wave = 1.0,
             }

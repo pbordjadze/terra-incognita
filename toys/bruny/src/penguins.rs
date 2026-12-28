@@ -39,6 +39,8 @@ pub struct Penguin {
     pub walking: bool,
     /// time before it may try the beach again
     shy: f64,
+    /// back in the water (its splash made)
+    wet: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +53,8 @@ pub enum Ev {
     Alarm { pan: f32 },
     /// one calling from the water to the others
     Call { pan: f32 },
+    /// one back into the sea
+    Splash { pan: f32 },
 }
 
 pub struct Penguins {
@@ -63,6 +67,8 @@ pub struct Penguins {
     gap: f64,
     call: f64,
     together: bool,
+    /// the splashes of the ones running back into the sea: across, distance, when (s)
+    pub splash: Vec<[f64; 3]>,
 }
 
 impl Default for Penguins {
@@ -83,6 +89,7 @@ impl Penguins {
             gap: 0.0,
             call: 0.0,
             together: true,
+            splash: Vec::with_capacity(16),
         }
     }
 
@@ -100,6 +107,7 @@ impl Penguins {
             step: self.rng.f(),
             walking: false,
             shy: 0.0,
+            wet: false,
         }
     }
 
@@ -135,6 +143,8 @@ impl Penguins {
     pub fn run(&mut self, e: &Env, burrows: &[Burrow], together: bool, dt: f64) {
         self.ev.clear();
         self.together = together;
+        self.splash
+            .retain(|s| (0.0..SPLASH).contains(&(e.t - s[2])));
         if dt <= 0.0 {
             return;
         }
@@ -161,7 +171,7 @@ impl Penguins {
             let keep = self.step(&mut q, e, burrows, dark && world::evening(tau), &ready, dt);
             if q.walking && matches!(q.s, State::Cross | State::Down | State::Flee) {
                 let before = q.step;
-                q.step += dt * if q.s == State::Flee { 5.5 } else { 2.6 };
+                q.step += dt * if q.s == State::Flee { 4.5 } else { 2.6 };
                 if q.step.floor() != before.floor() {
                     let (s, _) = e.view.px([q.x, q.d, 0.0]);
                     stepped[0] += (s[0] / e.view.w * 2.0 - 1.0) as f32;
@@ -230,6 +240,7 @@ impl Penguins {
             });
             q.s = State::Flee;
             q.t = 0.0;
+            q.wet = false;
         }
         match q.s {
             State::Swim => {
@@ -256,9 +267,20 @@ impl Penguins {
             }
             State::Cross => return self.cross(q, e, burrows, p3, dt),
             State::Flee => {
-                // an about-face on the spot, then a scurry down the beach, slanting off to one side
+                // it stops, turns about to face the sea, and waddles back down the beach as fast as it
+                // can, into the water with a splash
                 if q.t > TURN {
-                    walk(q, [q.x + q.side() * 0.8, q.d + 2.0], 2.3, dt);
+                    walk(q, [q.x + q.side() * 0.3, q.d + 2.0], 1.6, dt);
+                }
+                if q.d > edge && !q.wet {
+                    q.wet = true;
+                    if self.splash.len() < 16 {
+                        self.splash.push([q.x, edge, e.t]);
+                    }
+                    let (s, _) = e.view.px([q.x, edge, 0.0]);
+                    self.ev.push(Ev::Splash {
+                        pan: ((s[0] / e.view.w) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32,
+                    });
                 }
                 if q.d > edge + 1.5 {
                     q.s = State::Swim;
@@ -356,7 +378,9 @@ impl Penguins {
 }
 
 /// How long a startled penguin takes to turn about before it runs (s).
-pub const TURN: f64 = 0.35;
+pub const TURN: f64 = 0.75;
+/// How long a splash hangs in the air (s).
+pub const SPLASH: f64 = 0.8;
 
 impl Penguin {
     /// Which way it slants when it runs back to the sea: -1 or 1, its own.
