@@ -3,8 +3,7 @@
 // Durable Object (`ROOMS`) that holds only its open sockets, hibernating between texts; it keeps nothing, and
 // nothing names a person or a device. The address a socket came from is used only by the rate limit (`LIMIT`).
 //
-// Deploy: the Cloudflare API (workers/scripts/terra-together, this file and room.mjs as modules, with the
-// bindings and migration in tools/together/README.md).
+// Deploy: the Cloudflare API (README.md here: the script, its bindings and its migration).
 
 import { address, Room } from './room.mjs';
 
@@ -25,16 +24,23 @@ export default {
 export class Rooms {
   constructor(state) {
     this.state = state;
+    // A phone's ping is answered without waking the room; its time is each socket's last word.
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 
   /** The room as its sockets say (each holds its seat): rebuilt on each wake, since a hibernated room forgets. */
   room() {
-    const room = new Room((ws, text) => { try { ws.send(text); } catch { /* gone */ } });
+    const room = new Room(
+      (ws, text) => { try { ws.send(text); } catch { /* gone */ } },
+      (ws) => { try { ws.serializeAttachment({}); ws.close(1001, 'gone quiet'); } catch { /* closed */ } },
+    );
     for (const ws of this.state.getWebSockets()) {
       const a = ws.deserializeAttachment();
       if (a && Number.isInteger(a.seat)) {
         room.seats.set(a.seat, ws);
         room.most = a.most;
+        const pinged = this.state.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
+        room.heard.set(a.seat, Math.max(a.at ?? 0, pinged));
       }
     }
     return room;
@@ -46,9 +52,10 @@ export class Rooms {
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server);
     const room = this.room();
-    const seat = room.arrive(server, at.most);
+    const now = Date.now();
+    const seat = room.arrive(server, at.most, now);
     if (seat === null) server.close(1008, 'full');
-    else server.serializeAttachment({ seat, most: room.most, second: 0, n: 0 });
+    else server.serializeAttachment({ seat, most: room.most, second: 0, n: 0, at: now });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -58,9 +65,10 @@ export class Rooms {
     const room = this.room();
     // (the rate is kept on the socket: a woken room's own is new)
     room.rate.set(a.seat, { second: a.second, n: a.n });
-    room.text(a.seat, text, Date.now());
+    const now = Date.now();
+    room.text(a.seat, ws, text, now);
     const r = room.rate.get(a.seat);
-    if (r) ws.serializeAttachment({ ...a, second: r.second, n: r.n });
+    if (r) ws.serializeAttachment({ ...a, second: r.second, n: r.n, at: now });
   }
 
   async webSocketClose(ws) {
@@ -75,9 +83,9 @@ export class Rooms {
     const a = ws.deserializeAttachment();
     const room = this.room();
     if (a && Number.isInteger(a.seat)) {
-      // (the closing socket may still be listed)
-      room.seats.delete(a.seat);
-      if (room.seats.size) room.tell(null, JSON.stringify({ here: room.here() }));
+      // (the closing socket may still be listed; a seat given to another since stays theirs)
+      if (room.seats.get(a.seat) === ws) room.leave(a.seat, ws);
+      else if (!room.seats.has(a.seat) && room.seats.size) room.tell(null, JSON.stringify({ here: room.here() }));
     }
     try { ws.close(1000, 'bye'); } catch { /* closed */ }
   }

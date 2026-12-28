@@ -1,0 +1,45 @@
+# Terra's relay for toys played together
+
+Toys that friends play on separate phones (toy-kit's `together.rs`, `Toy::together`) meet through this relay: a
+phone opens a WebSocket to `/v1/<game>/<code>?most=<n>` and is in that room with whoever else has the code. It
+is the second thing Terra sends anywhere (the owner's choice, Dec 28 2026; CLAUDE.md › Rules), and only once
+the reader starts or joins a game. It keeps nothing: a room is its open sockets, gone when the last one leaves.
+Nothing names a person or a device; the address a socket came from is used only by the rate limit.
+
+## The rules (`room.mjs`, the same in `toy-kit`'s `together_relay.rs`)
+
+- A code is four of `BCDFGHJKLMNPQRSTVWXZ`; a game is `[a-z0-9-]{1,32}`; `most` is 2 to 8 (default 2).
+- Seats count from 0, the lowest free seat first. On joining a phone hears `{"you":n,"here":[..]}`; everyone
+  hears `{"here":[..]}` when someone comes or goes; a full room answers `{"full":true}` and closes.
+- A phone sends raw text up to 1024 bytes; the others hear `{"from":n,"m":"<text>"}`. Nobody hears their own.
+- 40 texts a second per socket; past that they are dropped. New sockets: 60 a minute per address.
+
+## Where it runs
+
+The Cloudflare Worker `terra-together` on the owner's account (free plan), at
+`wss://terra-together.paul-bordjadze.workers.dev` (the frames' default; the web page takes `?relay=ws://…` for
+a local relay only). Each room is a Durable Object (`Rooms`, SQLite-backed as the free plan needs) using the
+WebSocket Hibernation API, so an idle room costs nothing. The free plan refuses past its daily limits (100,000
+requests; WebSocket messages count 20 to 1) rather than billing.
+
+Deploy (a redeploy drops live rooms): `PUT accounts/<id>/workers/scripts/terra-together` as multipart, with
+`worker.js` and `room.mjs` as `application/javascript+module` and this metadata, then
+`POST …/scripts/terra-together/subdomain` with `{"enabled":true}` once:
+
+```json
+{"main_module":"worker.js","compatibility_date":"2026-12-01",
+ "bindings":[{"type":"durable_object_namespace","name":"ROOMS","class_name":"Rooms"},
+             {"type":"ratelimit","name":"LIMIT","namespace_id":"7101","simple":{"limit":60,"period":60}}],
+ "migrations":{"new_tag":"v1","new_sqlite_classes":["Rooms"]}}
+```
+
+A later deploy leaves `migrations` out unless a class changes.
+
+## Checking it
+
+- `node tools/together/relay.mjs [--port 8787] [--lag 0.1]`: the same relay on this machine, no dependencies.
+- `node tools/together/relay_check.mjs [ws://127.0.0.1:8787]`: three sockets through a running relay (seats, a
+  full room, texts, the flood limit, leaving and coming back, a bad code). Against the Worker from a cloud
+  session: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=~/.ccr/ca-bundle.crt node tools/together/relay_check.mjs
+  wss://terra-together.paul-bordjadze.workers.dev`.
+- A toy's own check plays a second phone through an in-memory relay (`"friend"` in a plan; docs/kit.md).
