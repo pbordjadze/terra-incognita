@@ -271,7 +271,7 @@ fn message(r: &mut Rng, t: f64) -> String {
 }
 
 /// Where a `null` may stand in the chrome's JSON (an absent optional part); anywhere else is a number lost.
-const NULLABLE: [&str; 14] = [
+const NULLABLE: [&str; 15] = [
     ".about",
     ".sheet",
     ".caption",
@@ -286,6 +286,7 @@ const NULLABLE: [&str; 14] = [
     ".reaction.feel",
     ".together",
     ".together.code",
+    ".together.join",
 ];
 
 fn nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
