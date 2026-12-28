@@ -399,7 +399,7 @@ impl Organ {
         }
         self.beat -= 1.0;
         self.step += 1;
-        if self.step % 4 == 0 {
+        if self.step.is_multiple_of(4) {
             self.bar = (self.bar + 1) % CHORDS.len();
             let c = CHORDS[self.bar];
             let bass = semi(G * 0.5, c[0] - 12.0 * f32::from(c[0] > 5.0));
@@ -461,7 +461,7 @@ impl Synth for Organ {
         let _ = rate;
         if let Ok(mut s) = self.shared.try_lock() {
             self.hits.clear();
-            self.hits.extend(s.hits.drain(..));
+            self.hits.append(&mut s.hits);
             self.run = s.run[0].max(s.run[1]);
             self.fright = s.fright;
             self.playing = s.playing;

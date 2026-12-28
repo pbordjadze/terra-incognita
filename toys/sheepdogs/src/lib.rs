@@ -182,7 +182,8 @@ impl Sheepdogs {
     }
 
     fn hear(&mut self, ctx: &mut Ctx) {
-        let cues: Vec<Cue> = self.game.cues.drain(..).collect();
+        // (the list handed back emptied, so its room is kept)
+        let mut cues = std::mem::take(&mut self.game.cues);
         for c in &cues {
             match c {
                 Cue::Match(Event::Point(Outcome::Seat(_))) | Cue::Match(Event::Won(_)) => {
@@ -195,6 +196,8 @@ impl Sheepdogs {
             }
             self.sound.hear(c);
         }
+        cues.clear();
+        self.game.cues = cues;
         let f = &self.game.flock;
         let run = [0, 1].map(|k| flock::len_of(f.dogs[k].v) as f32);
         let flank = [0, 1].map(|k| f.dogs[k].flank as f32);

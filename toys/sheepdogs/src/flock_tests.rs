@@ -3,7 +3,7 @@
 use super::*;
 
 fn field() -> Field {
-    Field { hw: 12.0, hl: 26.0 }
+    Field { hw: 9.0, hl: 19.5 }
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn nothing_escapes_or_goes_nan() {
     for i in 0..6000 {
         let fing = [
             Some([r.signed() * 40.0, r.signed() * 60.0]),
-            (i % 3 == 0).then(|| [f64::NAN, 1e300]),
+            (i % 3 == 0).then_some([f64::NAN, 1e300]),
         ];
         f.step(1.0 / 60.0, fing, [true, i % 2 == 0], i % 500 > 30);
         if i % 997 == 0 {
@@ -102,4 +102,32 @@ fn nothing_escapes_or_goes_nan() {
         assert!(s.p[0].is_finite() && s.p[1].is_finite());
         assert!(s.p[0].abs() <= f.field.hw && s.p[1].abs() <= f.field.hl);
     }
+}
+
+#[test]
+fn a_player_who_works_like_a_trial_dog_beats_the_dog_left_to_itself() {
+    // the player's finger goes where the paper's shepherd would (drive or collect), at a finger's speed
+    let mut wins = [0, 0];
+    for seed in 1..9 {
+        let mut f = Flock::new(field(), seed);
+        let mut t = 0.0;
+        let mut aim = f.field.post(0);
+        let mut i = 0;
+        while t < WHISTLE && f.penned(0) < MAJORITY && f.penned(1) < MAJORITY {
+            if i % 18 == 0 {
+                aim = f.plan(0);
+            }
+            f.step(1.0 / 60.0, [Some(aim), None], [true, false], true);
+            t += 1.0 / 60.0;
+            i += 1;
+        }
+        let p = [f.penned(0), f.penned(1)];
+        if p[0] > p[1] {
+            wins[0] += 1;
+        } else if p[1] > p[0] {
+            wins[1] += 1;
+        }
+        eprintln!("seed {seed}: {t:.1} s, pens {p:?}");
+    }
+    assert!(wins[0] > wins[1], "{wins:?}");
 }
