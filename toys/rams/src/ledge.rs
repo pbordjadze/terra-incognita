@@ -1,0 +1,521 @@
+//! The ledge and the two rams on it: the clash as the textbook has it. Each ram backs away up its end of the
+//! ledge while it is held (rearing as it goes), and runs at the other when let go, gaining speed with every
+//! metre of run-up (v² = 2ad, up to a bighorn's 20 mph charge). When the horns meet, the two lock and move as
+//! one body: what is left of their momentum (m₀v₀ − m₁v₁, over both masses) carries the pair toward the
+//! weaker, and the hooves' grip on the rock (friction, μg) stops them. A ram whose hind feet go over its end
+//! of the ledge has lost the round: it scrabbles down the scree and climbs back.
+//!
+//! Distances are metres. Each ram's `d` is how far its horns are from its own end of the ledge (its brink),
+//! so "toward the middle" is +d for both; on the ledge's one axis `s` (from seat 0's end, −`BRINK`, to seat
+//! 1's, +`BRINK`) ram 0's horns are at `−BRINK + d` and ram 1's at `BRINK − d`.
+
+/// From the ledge's middle to either brink (m).
+pub const BRINK: f64 = 4.0;
+/// From the horns' front to the hind feet (m): a ram whose `d` falls below this has its hind feet over.
+pub const BODY: f64 = 1.3;
+/// How near its brink a ram will back (m from the brink to its horns): a body and a little.
+pub const NEAREST: f64 = BODY + 0.3;
+/// Where each ram stands when a round is counted in.
+pub const START: f64 = 2.6;
+/// Backing up, a walk (m/s).
+const BACK_SPEED: f64 = 1.25;
+/// A charge's acceleration (m/s²) and its top speed: about 20 mph.
+const ACCEL: f64 = 8.5;
+pub const TOP: f64 = 9.0;
+/// With the run-up switched off, every charge goes at this speed whatever its run.
+const FLAT: f64 = 4.2;
+/// A ram (kg; a grown Ram Mountain ram in the rut).
+pub const MASS: f64 = 110.0;
+const G: f64 = 9.81;
+/// The hooves' grip on the rock: the friction that stops a shove. Off, they slide as on ice.
+const MU: f64 = 0.42;
+const MU_ICE: f64 = 0.07;
+/// After a clash both stand, heads up, turning them to show their horns (s).
+const REEL: f64 = 0.75;
+/// How long a fallen ram takes to come back up its end (s).
+const DOWN: f64 = 2.4;
+
+/// The real rules, in the sheet's switches.
+pub const RULES: [&str; 4] = [
+    "Momentum shoves",
+    "The run-up builds speed",
+    "Hooves grip the rock",
+    "The valley echoes",
+];
+pub const MOMENTUM: usize = 0;
+pub const RUNUP: usize = 1;
+pub const GRIP: usize = 2;
+pub const ECHO: usize = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Act {
+    /// Standing, head up.
+    Stand,
+    /// Held: backing away up its end, rearing.
+    Back,
+    /// Let go: charging.
+    Run,
+    /// Horns locked, the pair sliding together.
+    Locked,
+    /// After the blow: standing, showing its horns.
+    Reel,
+    /// Over its brink and down the scree.
+    Fall,
+    /// Walking to a place (the count-in), forward or back.
+    Walk,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Ram {
+    /// Horns from its own brink (m).
+    pub d: f64,
+    /// Speed toward the middle (m/s; negative backing).
+    pub v: f64,
+    pub act: Act,
+    /// Seconds in this act.
+    pub since: f64,
+    /// How far up on its hind legs (0 down, 1 reared).
+    pub rear: f64,
+    /// Head lowered for the blow (0 up, 1 down).
+    pub duck: f64,
+    /// Held back (by a finger, or its own mind).
+    pub held: bool,
+    /// The gait's phase (strides).
+    pub stride: f64,
+    /// Where `Walk` takes it.
+    pub to: f64,
+    /// How far down the drop (m), when fallen.
+    pub down: f64,
+    /// The speed it hit at last (m/s), for the drawing's dust and the sound.
+    pub hit: f64,
+}
+
+impl Ram {
+    fn new() -> Ram {
+        Ram {
+            d: START,
+            v: 0.0,
+            act: Act::Stand,
+            since: 0.0,
+            rear: 0.0,
+            duck: 0.0,
+            held: false,
+            stride: 0.0,
+            to: START,
+            down: 0.0,
+            hit: 0.0,
+        }
+    }
+
+    fn set(&mut self, act: Act) {
+        if self.act != act {
+            self.act = act;
+            self.since = 0.0;
+        }
+    }
+
+    /// One step of what it is doing.
+    fn act_step(&mut self, dt: f64, flat: bool) {
+        match self.act {
+            Act::Stand | Act::Reel => {
+                self.v *= (-dt / 0.15).exp();
+                self.d += self.v * dt;
+                self.rear = ease_to(self.rear, 0.0, dt, 0.2);
+                self.duck = ease_to(self.duck, 0.0, dt, 0.25);
+                if self.act == Act::Reel && self.since > REEL {
+                    self.set(Act::Stand);
+                }
+                if self.held && (self.act == Act::Stand || self.since > REEL * 0.5) {
+                    self.set(Act::Back);
+                }
+            }
+            Act::Back => {
+                self.v = ease_to(self.v, -BACK_SPEED, dt, 0.12);
+                self.d += self.v * dt;
+                if self.d <= NEAREST {
+                    self.d = NEAREST;
+                    self.v = 0.0;
+                }
+                self.rear = ease_to(
+                    self.rear,
+                    if self.since > 0.25 { 1.0 } else { 0.25 },
+                    dt,
+                    0.3,
+                );
+                self.duck = ease_to(self.duck, 0.0, dt, 0.2);
+                if !self.held {
+                    self.v = if flat { FLAT } else { 0.4 };
+                    self.set(Act::Run);
+                }
+            }
+            Act::Run => {
+                self.v = if flat {
+                    FLAT
+                } else {
+                    (self.v.max(0.0) + ACCEL * dt).min(TOP)
+                };
+                self.d += self.v * dt;
+                // up on the hind legs for the run, dropping the head into the blow
+                self.rear = ease_to(self.rear, 0.7, dt, 0.15);
+                self.duck = ease_to(self.duck, 1.0, dt, 0.18);
+            }
+            Act::Locked => {
+                self.rear = ease_to(self.rear, 0.0, dt, 0.08);
+                self.duck = 1.0;
+            }
+            Act::Fall => {
+                // down the scree, then back up it (only out of play: see `places`)
+                if self.since < DOWN * 0.5 {
+                    self.down += 4.0 * dt;
+                    self.d -= 0.8 * dt;
+                } else {
+                    self.down = (self.down - 4.0 * dt).max(0.0);
+                }
+                self.rear = 0.0;
+                self.duck = 0.0;
+            }
+            Act::Walk => {
+                let go = self.to - self.d;
+                self.v = ease_to(self.v, go.signum() * 1.3, dt, 0.15);
+                if go.abs() < 0.04 {
+                    self.d = self.to;
+                    self.v = 0.0;
+                    self.set(Act::Stand);
+                } else {
+                    self.d += self.v.abs().min(go.abs() / dt) * go.signum() * dt;
+                }
+                self.rear = ease_to(self.rear, 0.0, dt, 0.2);
+                self.duck = ease_to(self.duck, 0.0, dt, 0.2);
+            }
+        }
+    }
+
+    /// Whether it can be told anything (not locked, fallen or walked).
+    pub fn free(&self) -> bool {
+        matches!(self.act, Act::Stand | Act::Back | Act::Run | Act::Reel)
+    }
+
+    pub fn fallen(&self) -> bool {
+        self.act == Act::Fall
+    }
+}
+
+/// What happened this step, for the sound, the haptics and the match.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ev {
+    /// The horns met: the closing speed (m/s), the speed the pair slid at (+ toward seat 1), where (s).
+    Clash { closing: f64, slide: f64, at: f64 },
+    /// A hoof on the rock: which ram, how hard (0..1).
+    Step { ram: usize, hard: f64 },
+    /// Pushed to its brink: stones go over.
+    Scree { ram: usize, amount: f64 },
+    /// Over the brink: the round's lost.
+    Fell { ram: usize },
+    /// A rear onto the hind legs.
+    Rear { ram: usize },
+}
+
+pub struct Ledge {
+    pub rams: [Ram; 2],
+    pub on: [bool; 4],
+    pub events: Vec<Ev>,
+    /// The pair's common speed while locked (+ toward seat 1).
+    slide: f64,
+}
+
+impl Default for Ledge {
+    fn default() -> Self {
+        Ledge::new()
+    }
+}
+
+impl Ledge {
+    pub fn new() -> Ledge {
+        Ledge {
+            rams: [Ram::new(), Ram::new()],
+            on: [true; 4],
+            events: Vec::new(),
+            slide: 0.0,
+        }
+    }
+
+    /// Ram `i`'s horns on the ledge's axis (m, + toward seat 1).
+    pub fn s(&self, i: usize) -> f64 {
+        let d = self.rams[i].d;
+        if i == 0 {
+            -BRINK + d
+        } else {
+            BRINK - d
+        }
+    }
+
+    /// The gap between the horns (m).
+    pub fn gap(&self) -> f64 {
+        2.0 * BRINK - self.rams[0].d - self.rams[1].d
+    }
+
+    /// Both walk to their places for a round (a fallen one climbs back first).
+    pub fn places(&mut self) {
+        for r in &mut self.rams {
+            r.held = false;
+            if r.act != Act::Fall {
+                r.to = START;
+                r.set(Act::Walk);
+            }
+        }
+    }
+
+    /// Whether both stand in their places.
+    pub fn placed(&self) -> bool {
+        self.rams
+            .iter()
+            .all(|r| r.act != Act::Fall && r.act != Act::Walk)
+    }
+
+    /// One step of `dt` seconds. `falls` says whether a ram over its brink is out (in play), or only
+    /// stopped at it (counted in, a result standing).
+    pub fn step(&mut self, dt: f64, falls: bool) {
+        let dt = dt.clamp(0.0, 0.05);
+        for i in 0..2 {
+            self.move_ram(i, dt);
+        }
+        self.slide_locked(dt);
+        self.meet();
+        for i in 0..2 {
+            let r = &mut self.rams[i];
+            if r.act == Act::Fall || r.act == Act::Walk {
+                continue;
+            }
+            if r.d < BODY + 0.25 && r.act == Act::Locked && self.slide.abs() > 0.05 {
+                self.events.push(Ev::Scree {
+                    ram: i,
+                    amount: self.slide.abs().min(3.0) / 3.0,
+                });
+            }
+            if r.d < BODY - 0.1 {
+                if falls {
+                    r.held = false;
+                    r.v = -1.0;
+                    r.set(Act::Fall);
+                    self.events.push(Ev::Fell { ram: i });
+                    // the other stops where it is
+                    let o = &mut self.rams[1 - i];
+                    if o.act == Act::Locked {
+                        o.v = 0.0;
+                        o.set(Act::Reel);
+                    }
+                    self.slide = 0.0;
+                } else {
+                    r.d = BODY - 0.1;
+                }
+            }
+        }
+    }
+
+    fn move_ram(&mut self, i: usize, dt: f64) {
+        let flat = !self.on[RUNUP];
+        let r = &mut self.rams[i];
+        r.since += dt;
+        let was_rear = r.rear;
+        r.act_step(dt, flat);
+        if r.rear > 0.6 && was_rear <= 0.6 {
+            self.events.push(Ev::Rear { ram: i });
+        }
+        // the gait: strides as far as it goes, a hoof down every half stride
+        let pace = if r.act == Act::Run { 1.6 } else { 0.9 };
+        let before = (r.stride * 2.0).floor();
+        r.stride += r.v.abs() * dt / pace;
+        if (r.stride * 2.0).floor() != before {
+            let hard = (r.v.abs() / TOP).clamp(0.15, 1.0);
+            self.events.push(Ev::Step { ram: i, hard });
+        }
+    }
+
+    /// A fallen ram, out of play, climbs back up its end when the round is over.
+    pub fn climb(&mut self, dt: f64) {
+        for r in &mut self.rams {
+            if r.act == Act::Fall && r.since > DOWN {
+                r.down = 0.0;
+                r.d = r.d.max(BODY);
+                r.to = START;
+                r.set(Act::Walk);
+            }
+            let _ = dt;
+        }
+    }
+
+    fn slide_locked(&mut self, dt: f64) {
+        let [a, b] = &mut self.rams;
+        if a.act != Act::Locked || b.act != Act::Locked {
+            return;
+        }
+        let mu = if self.on[GRIP] { MU } else { MU_ICE };
+        let u = self.slide;
+        // ram 0's d grows with the pair's travel toward seat 1, ram 1's shrinks
+        a.d += u * dt;
+        b.d -= u * dt;
+        a.v = u;
+        b.v = -u;
+        let slow = mu * G * dt;
+        self.slide = if u.abs() <= slow {
+            0.0
+        } else {
+            u - slow * u.signum()
+        };
+        let held_long = a.since > 0.18;
+        if self.slide == 0.0 && held_long {
+            for r in [a, b] {
+                r.v = -0.35;
+                r.set(Act::Reel);
+            }
+        }
+    }
+
+    /// The horns meet.
+    fn meet(&mut self) {
+        let gap = self.gap();
+        if gap > 0.0 {
+            return;
+        }
+        let [a, b] = &self.rams;
+        let free = |r: &Ram| matches!(r.act, Act::Stand | Act::Back | Act::Run | Act::Reel);
+        if !free(a) || !free(b) {
+            // locked already: hold them horn to horn
+            if a.act == Act::Locked && b.act == Act::Locked {
+                let over = -gap * 0.5;
+                self.rams[0].d -= over;
+                self.rams[1].d -= over;
+            }
+            return;
+        }
+        let (va, vb) = (a.v, b.v);
+        let closing = va + vb;
+        let at = self.s(0) - gap * 0.5;
+        // horn to horn
+        let over = -gap * 0.5;
+        self.rams[0].d -= over;
+        self.rams[1].d -= over;
+        if closing < 0.6 {
+            // only touching: they push and stand
+            for r in &mut self.rams {
+                r.v = -0.3;
+                r.set(Act::Reel);
+            }
+            return;
+        }
+        let slide = if self.on[MOMENTUM] {
+            (MASS * va - MASS * vb) / (2.0 * MASS)
+        } else {
+            0.0
+        };
+        self.slide = slide;
+        for r in &mut self.rams {
+            r.hit = r.v.max(0.0);
+            r.held = false;
+            r.set(Act::Locked);
+        }
+        self.events.push(Ev::Clash { closing, slide, at });
+    }
+
+    /// Takes a saved ledge's numbers (the rams' places), never anything outside the ledge.
+    pub fn restore(&mut self, d: [f64; 2]) {
+        for (r, d) in self.rams.iter_mut().zip(d) {
+            if d.is_finite() {
+                *r = Ram::new();
+                r.d = d.clamp(NEAREST, START + 1.0);
+            }
+        }
+        // two placed horn to horn or past each other are put back in their places
+        if self.gap() < 0.2 {
+            for r in &mut self.rams {
+                r.d = START;
+            }
+        }
+    }
+}
+
+/// Eases `x` toward `to` with time constant `tau` (s).
+fn ease_to(x: f64, to: f64, dt: f64, tau: f64) -> f64 {
+    to + (x - to) * (-dt / tau.max(1e-3)).exp()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(l: &mut Ledge, secs: f64) {
+        let n = (secs / 0.01) as usize;
+        for _ in 0..n {
+            l.step(0.01, true);
+        }
+    }
+
+    #[test]
+    fn the_longer_run_shoves_the_other_back() {
+        let mut l = Ledge::new();
+        l.rams[0].held = true;
+        run(&mut l, 1.2);
+        l.rams[0].held = false;
+        run(&mut l, 3.0);
+        let clash = l
+            .events
+            .iter()
+            .find_map(|e| match e {
+                Ev::Clash { slide, .. } => Some(*slide),
+                _ => None,
+            })
+            .expect("a clash");
+        assert!(
+            clash > 0.5,
+            "ram 0 ran, ram 1 stood: the pair goes toward seat 1 ({clash})"
+        );
+        assert!(
+            l.rams[1].d < START - 0.5,
+            "ram 1 shoved back: {}",
+            l.rams[1].d
+        );
+    }
+
+    #[test]
+    fn equal_charges_stand_their_ground() {
+        let mut l = Ledge::new();
+        l.rams[0].held = true;
+        l.rams[1].held = true;
+        run(&mut l, 1.0);
+        l.rams[0].held = false;
+        l.rams[1].held = false;
+        run(&mut l, 3.0);
+        assert!((l.rams[0].d - l.rams[1].d).abs() < 0.05);
+    }
+
+    #[test]
+    fn shoved_from_near_the_brink_falls() {
+        let mut l = Ledge::new();
+        l.rams[1].d = NEAREST;
+        l.rams[0].d = 2.0 * BRINK - NEAREST - 3.4;
+        l.rams[0].held = true;
+        run(&mut l, 0.3);
+        l.rams[0].held = false;
+        run(&mut l, 3.0);
+        assert!(l.events.contains(&Ev::Fell { ram: 1 }));
+    }
+
+    #[test]
+    fn without_momentum_no_one_is_shoved() {
+        let mut l = Ledge::new();
+        l.on[MOMENTUM] = false;
+        l.rams[0].held = true;
+        run(&mut l, 1.2);
+        l.rams[0].held = false;
+        run(&mut l, 3.0);
+        assert!(l.rams[1].d > START - 0.6);
+    }
+
+    #[test]
+    fn garbage_restores_to_places() {
+        let mut l = Ledge::new();
+        l.restore([f64::NAN, 1e9]);
+        assert!(l.rams.iter().all(|r| r.d.is_finite() && r.d <= START + 1.0));
+        assert!(l.gap() > 0.0);
+    }
+}
