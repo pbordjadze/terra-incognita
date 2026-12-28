@@ -412,10 +412,10 @@ impl Toy for Olives {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "One olive tree in the groves round Jaén, in Andalusia. Which olives let go first?",
-            "The black ones: as an olive ripens, its stalk holds it less. Green ones need a harder shake.",
-            "The rules are above. Shake the phone to shake the tree, then tip it to roll the olives into the crate. Or rub the tree, and drag the net.",
-            "Then pass the phone: each crate is one player's tree.",
+            "An olive tree in the groves round Jaén, in Andalusia. Which olives let go first?",
+            "The black ones: as an olive ripens, its stalk holds it less. Green ones take a harder shake.",
+            "The rules are above. Shake the phone to shake the tree; tip it to roll the olives into the crate. Or rub the tree and drag the net.",
+            "Pass the phone: each crate is one player's tree.",
         ]))
     }
 
@@ -472,7 +472,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::look(
             "Garbancito de la Mancha",
             "Arturo Moreno and José María Blay, Balet y Blay, Barcelona, 1945",
-            "Europe's first cel-animated feature. Its cels were celluloid scraped clean of old X-ray plates; it was shot in Dufaycolor.",
+            "Europe's first cel-animated feature: some 400,000 celluloid sheets from Switzerland, coloured by twenty women, shot in Dufaycolor.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Garbancito_de_la_Mancha"),
         Exhibit::sound(

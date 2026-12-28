@@ -8,8 +8,8 @@
 //   the réseau: each point of the picture is seen through one filter only, so up close it is a mosaic of
 //     red, green and blue; the filters' colours overlap broadly, so every colour comes out softened, and
 //     they swallow most of the lamp's light (the projector must be very bright)
-//   the cels: recycled celluloid, the emulsion scraped off old X-ray plates, so every sheet carries its
-//     own faint scratches (new with every frame's set of cels, p1.y)
+//   the cels: sheets handled over and over carry faint scratches, each sheet its own (new with every
+//     frame's set of cels, p1.y)
 //   the film: the reversal stock's curve, its grain new every frame, a speck of dust now and then; the
 //     film weaving a little in the gate, the lamp's flicker (p1.x)
 // p0: x the walk along the row (m, for the background's parallax), y the frame, z pixels a point, w 1 for
@@ -157,7 +157,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let cel = textureSample(tex, samp, q / size);
   var scene = paper(q) * (1.0 - cel.a) + cel.rgb;
 
-  // the scraped X-ray celluloid: fine scratches along the scraping, faint, new with each set of cels
+  // the cels' faint scratches, new with each set of cels
   let sd = u.p1.y;
   let sq = vec2<f32>(q.x * 0.9 + q.y * 0.2, q.y) / ppp;
   let lane = floor(sq.y * 0.7 + noise2(vec2<f32>(sq.x * 0.004, sd)) * 6.0);

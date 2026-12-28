@@ -57,7 +57,9 @@ large to fetch, so not quoted) puts the oil harvest there from December 8 into F
 (Universitat Politècnica de València, https://riunet.upv.es/bitstream/10251/14877/1/1053-2283-1-SM.pdf):
 "el primer largometraje animado en color europeo, Garbancito de la Mancha, un risueño film de 85 minutos
 inopinadamente producido en Barcelona"; its makers "se emplean laboriosamente en el raspado de la emulsión de
-placas de rayos X ... para reciclar el valioso celuloide"; "cerca de 80 dibujantes de ambos sexos"; "toneladas
+placas de rayos X ... para reciclar el valioso celuloide que se utilizó para el casting de los cerca de 80
+dibujantes de ambos sexos" (so the scraped X-ray celluloid was for the artists' trials; the film's own sheets
+came from Switzerland); "toneladas
 de celuloide adquirido en Suiza –aproximadamente 400.000 planchas–"; "la estampa de veinte señoritas, al mando
 de las cuales se situaba Ana María Melero, coloreando 350.000 imágenes durante 427 días de un trabajo iniciado
 en 1943"; and the rolls shot in Barcelona were developed "en un Londres asediado por la aviación alemana donde se
@@ -84,9 +86,8 @@ ruled at 23° (a thinner red line, then a row of green and blue squares, about 3
 point exposing only its own filter's share on a black-and-white reversal stock with grain new each frame; the
 projector shines back through the same filter. Seen from a seat, part of each point's colour comes from its
 neighbours through the other filters (the shader mixes a third of the mosaic with the merged colour), so up close
-the picture is a mosaic and from arm's length a soft, muted colour. The scraped X-ray celluloid leaves faint
-scratches, new with each frame's cels. Invented: the scratches' look (the sources say only that the plates were
-scraped), the filters' exact colours (flat, overlapping), the gate's weave and the lamp's flicker. The figures'
+the picture is a mosaic and from arm's length a soft, muted colour. Invented: the cels' faint scratches, the
+filters' exact colours (flat, overlapping), the gate's weave and the lamp's flicker. The figures'
 design (round, inked, glossy, after the Disney features the film followed) is drawn, not copied from any frame.
 
 ## The sound
