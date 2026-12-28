@@ -50,9 +50,10 @@ def ideals(bell: int) -> list[float]:
 
 
 def taps(bell: int, lean: float, upto: float, every: int = 1) -> list[dict]:
+    """A finger down on the rope at each blow (a pull), held a little as a hand stays on the sally."""
     anchor = f"bell-{bell + 1}"
     return [
-        {"t": round(t + lean, 3), "tap": anchor}
+        {"t": round(t + lean, 3), "hold": anchor, "dur": 0.7}
         for k, t in enumerate(ideals(bell))
         if t < upto and k % every == 0
     ]
@@ -67,8 +68,9 @@ def main() -> None:
     plan = {
         "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band and ring them through "
         "the plain hunt, each a little early or late in their own way; the band rings the other five.",
-        "size": [2064, 2752],
-        "ppp": 2,
+        "size": [1032, 1376],
+        "ppp": 1,
+        "film": {"from": 8.0, "to": 16.0, "every": 0.041666667, "fingers": True},
         "seconds": 62,
         "fps": 24,
         "events": party,

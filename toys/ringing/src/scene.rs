@@ -21,6 +21,8 @@ pub const LIFT: f32 = 0.95;
 pub const SALLY: [f32; 2] = [0.8, 1.4];
 /// Where the ringers' hands are (m).
 pub const HAND_Z: f32 = 1.06;
+/// The top of the walls' dado (m).
+const DADO: f32 = 1.62;
 /// The rose's radius on the ceiling (m).
 pub const ROSE: f32 = 1.05;
 /// Ropes, sallies and hands are drawn fatter than life, as a cut-out has to be to read.
@@ -52,6 +54,9 @@ pub struct Pose {
     /// petals gilded, and the newest one's gilding (0..1)
     pub petals: u32,
     pub gilding: f32,
+    /// gold leaf falling from the rose as a petal is gilded (0..1 through the fall, 0 none), and how much
+    pub flecks: f32,
+    pub fleck_n: u32,
     /// a placement's own small offsets: no piece is laid twice in quite the same place
     pub seed: u32,
 }
@@ -156,6 +161,25 @@ pub fn set(st: &mut Stand, v: &View) {
             Look::wash(col, 10.0 + k as f32)
                 .kind(Kind::Plaster)
                 .wet(0.4),
+        );
+    }
+    // the dado: the walls' lower part painted a darker green, an ink line along its top
+    for (k, &(axis, at, _)) in walls.iter().enumerate() {
+        let q = on_wall(v, axis, at, [-a, a], [zl, DADO]);
+        st.painted(
+            &q,
+            q[3],
+            0.0,
+            Look::wash([0.42, 0.5, 0.36], 15.0 + k as f32)
+                .wet(0.7)
+                .ink(0.0),
+        );
+        let (p0, p1) = (q[3], q[2]);
+        st.painted(
+            &bar(p0, p1, 1.6 * v.ppp),
+            p0,
+            0.0,
+            Look::wash(INK, 16.0).kind(Kind::Ink).ink(0.0),
         );
     }
     // the corners' ink lines, where wall meets wall
@@ -283,8 +307,21 @@ fn clock(st: &mut Stand, v: &View, axis: usize, at: f32) {
         0.0,
         Look::wash([0.93, 0.9, 0.8], 31.0).ink(1.3).wet(0.2),
     );
+    // the hours' marks
+    for k in 0..12 {
+        let a = TAU * k as f32 / 12.0;
+        let (r0, r1) = (if k % 3 == 0 { 0.22 } else { 0.26 }, 0.29);
+        let p0 = v.at(c3(r0 * a.cos(), 2.0 + r0 * a.sin()));
+        let p1 = v.at(c3(r1 * a.cos(), 2.0 + r1 * a.sin()));
+        st.painted(
+            &bar(p0, p1, 1.2 * v.ppp),
+            p0,
+            0.0,
+            Look::wash(INK, 33.0).kind(Kind::Ink).ink(0.0),
+        );
+    }
     let c = v.at(c3(0.0, 2.0));
-    for (len, ang, w) in [(0.2, 2.1f32, 1.6), (0.27, -0.5, 1.1)] {
+    for (len, ang, w) in [(0.15, 2.4f32, 2.0), (0.24, -1.2, 1.3)] {
         let tip = v.at(c3(len * ang.cos(), 2.0 + len * ang.sin()));
         st.painted(
             &bar(c, tip, w * v.ppp),
@@ -428,6 +465,45 @@ pub fn moving(st: &mut Stand, v: &View, pose: &Pose, work: &mut Vec<[f32; 2]>) {
         if bp.hand > 0.01 {
             crate::hands::hands(st, v, b, bp);
         }
+    }
+    flecks(st, v, pose);
+}
+
+/// Gold leaf brushed off the rose as it is gilded: flakes drifting down towards the floor, turning over as
+/// they fall, larger as they come nearer.
+fn flecks(st: &mut Stand, v: &View, pose: &Pose) {
+    let u = pose.flecks;
+    if u <= 0.0 || u >= 1.0 {
+        return;
+    }
+    let h = crate::cut::hash;
+    for k in 0..pose.fleck_n.min(64) {
+        let kf = k as f32;
+        let a = TAU * h(kf, 1.0);
+        let r0 = ROSE * (0.2 + 0.8 * h(kf, 2.0));
+        let speed = 0.6 + 0.6 * h(kf, 3.0);
+        let fall = (u * speed).min(1.0);
+        let z = HC - 0.05 - (HC - 0.75) * fall * fall;
+        let drift = 0.35 * fall * (h(kf, 4.0) - 0.5);
+        let p = [r0 * a.cos() + drift, r0 * a.sin() - drift, z];
+        let c = v.at(p);
+        let s = v.width(0.035, z);
+        let spin = TAU * (u * (1.5 + h(kf, 5.0)) + h(kf, 6.0));
+        let w = s * spin.cos().abs().max(0.15);
+        let o = [
+            [c[0] - w, c[1] - s],
+            [c[0] + w, c[1] - s * 0.8],
+            [c[0] + w * 0.9, c[1] + s],
+            [c[0] - w * 0.8, c[1] + s * 0.9],
+        ];
+        st.painted(
+            &o,
+            c,
+            spin,
+            Look::wash([0.86, 0.68, 0.28], 140.0 + kf)
+                .kind(Kind::Gilt)
+                .ink(0.0),
+        );
     }
 }
 

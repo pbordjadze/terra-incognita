@@ -37,6 +37,8 @@ pub const PLACE: (f64, f64) = (0.93531, 51.28929);
 const FINGERS: usize = 16;
 /// How long the gilding of a petal takes (s).
 const GILD_S: f64 = 1.4;
+/// How long the gold leaf takes to fall (s).
+const FALL_S: f64 = 3.0;
 
 pub struct Ringing {
     tower: Tower,
@@ -155,6 +157,15 @@ impl Ringing {
             pose.petals = N as u32;
         }
         pose.gilding = ((t - self.gilded_at) / GILD_S).clamp(0.0, 1.0) as f32;
+        let fall = (t - self.gilded_at) / FALL_S;
+        if (0.0..1.0).contains(&fall) {
+            pose.flecks = fall.max(1e-3) as f32;
+            pose.fleck_n = if self.round.phase() == Round::Won {
+                60
+            } else {
+                24
+            };
+        }
         for b in 0..N {
             let (phi, jerk) = self.tower.rope(b, t);
             let bell = self.tower.bells[b];

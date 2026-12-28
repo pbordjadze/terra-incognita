@@ -6,6 +6,7 @@
 
 use crate::cut::{Stand, Vert};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::later::Later;
 use toy_kit::layer::Layer;
 use toy_kit::Gpu;
 
@@ -16,7 +17,7 @@ pub const MOVES: f64 = 12.0;
 const PRINT: &str = include_str!("print.wgsl");
 
 pub struct Camera {
-    pipe: wgpu::RenderPipeline,
+    pipe: Later<wgpu::RenderPipeline>,
     ubuf: wgpu::Buffer,
     bind: wgpu::BindGroup,
     vbuf: Option<(wgpu::Buffer, usize)>,
@@ -37,44 +38,19 @@ fn buffer(gpu: &Gpu, label: &str, bytes: usize, usage: wgpu::BufferUsages) -> wg
     })
 }
 
-impl Camera {
-    /// Whether the print's pipeline is made (it is made on a thread of its own: `toy_kit::backdrop`).
-    pub fn ready(&mut self) -> bool {
-        self.print.ready()
-    }
-
-    pub fn new(gpu: &Gpu, size: [u32; 2], ppp: f32) -> Camera {
-        let dev = &gpu.device;
-        let shader = gpu.shader("ringing card", include_str!("card.wgsl"));
-        let ubuf = buffer(gpu, "card u", 16, wgpu::BufferUsages::UNIFORM);
-        let bgl = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+fn card_pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+    let shader = gpu.shader("ringing card", include_str!("card.wgsl"));
+    let layout = gpu
+        .device
+        .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("card"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
-        });
-        let bind = dev.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("card"),
-            layout: &bgl,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: ubuf.as_entire_binding(),
-            }],
-        });
-        let layout = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("card"),
-            bind_group_layouts: &[Some(&bgl)],
+            bind_group_layouts: &[Some(bgl)],
             immediate_size: 0,
         });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4];
-        let pipe = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+    let attrs =
+        wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4];
+    gpu.device
+        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("card"),
             layout: Some(&layout),
             vertex: wgpu::VertexState {
@@ -102,7 +78,44 @@ impl Camera {
             }),
             multiview_mask: None,
             cache: None,
+        })
+}
+
+impl Camera {
+    /// Whether the print's pipeline is made (it is made on a thread of its own: `toy_kit::backdrop`).
+    pub fn ready(&mut self) -> bool {
+        self.print.ready() & self.pipe.ready()
+    }
+
+    pub fn new(gpu: &Gpu, size: [u32; 2], ppp: f32) -> Camera {
+        let dev = &gpu.device;
+        let ubuf = buffer(gpu, "card u", 16, wgpu::BufferUsages::UNIFORM);
+        let bgl = dev.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("card"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
         });
+        let bind = dev.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("card"),
+            layout: &bgl,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: ubuf.as_entire_binding(),
+            }],
+        });
+        // the card's pipeline is made on a thread of its own (the driver's compile is the slow part of opening)
+        let pipe = {
+            let (gpu, bgl) = (gpu.clone(), bgl.clone());
+            Later::new(move || card_pipeline(&gpu, &bgl))
+        };
         let layer = Layer::new(gpu, size);
         let print = Backdrop::textured(gpu, "ringing print", PRINT, &layer.view);
         Camera {
@@ -182,7 +195,7 @@ impl Camera {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            rp.set_pipeline(&self.pipe);
+            rp.set_pipeline(self.pipe.wait());
             rp.set_bind_group(0, &self.bind, &[]);
             rp.set_vertex_buffer(0, v.slice(..vbytes as u64));
             rp.set_index_buffer(i.slice(..ibytes as u64), wgpu::IndexFormat::Uint32);
