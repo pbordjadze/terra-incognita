@@ -84,7 +84,7 @@ pub struct Bottle {
     card: Card,
     stage: Stage,
     /// the sea, and its coast encoded for the shaders
-    loading: Option<Later<anyhow::Result<(Sea, Vec<u8>)>>>,
+    loading: Option<Loading>,
     sea: Option<Sea>,
     fleet: Fleet,
     sound: Sound,
@@ -110,7 +110,10 @@ pub struct Bottle {
     paused: bool,
 }
 
-fn load(ctx: &Ctx) -> Later<anyhow::Result<(Sea, Vec<u8>)>> {
+/// The sea loading off the frame, with its coast encoded for the shaders.
+type Loading = Later<anyhow::Result<(Sea, Vec<u8>)>>;
+
+fn load(ctx: &Ctx) -> Loading {
     let currents = ctx.assets.read("OceanCurrents.png");
     let geo = ctx.assets.read("geo.png");
     Later::new(move || {
