@@ -12,7 +12,9 @@ fn main() {
         .nth(1)
         .and_then(|a| a.parse().ok())
         .unwrap_or(200);
-    let cases: [(&str, [bool; 3], bool); 7] = [
+    let cases: [(&str, [bool; 3], bool); 9] = [
+        ("hands off, clear", [true, true, false], false),
+        ("hands off, cloud", [true, true, false], true),
         ("clear sky, every rule", [true; 3], false),
         ("under cloud", [true; 3], true),
         ("clear, no stealing", [true, true, false], false),
@@ -22,6 +24,8 @@ fn main() {
         ("no dance, no stealing", [true, false, false], false),
     ];
     for (name, on, cloudy) in cases {
+        // (hands off: no one steers, as the beetles roll in the study)
+        let alone = name.starts_with("hands off");
         let (mut time, mut wander, mut fights, mut dances, mut done) =
             (0.0, 0.0, 0usize, 0u32, 0usize);
         for r in 0..rounds {
@@ -29,6 +33,12 @@ fn main() {
             g.on = on;
             g.next_cloud = 1e9;
             g.go();
+            if alone {
+                for b in g.beetles.iter_mut() {
+                    b.human = true;
+                    b.idle = -1e9;
+                }
+            }
             let start = [g.balls[0].p, g.balls[1].p];
             let mut path = [0.0f64; 2];
             let mut last = start;

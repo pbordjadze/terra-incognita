@@ -58,10 +58,11 @@ impl Game {
             if let Some(rb) = self.rival_ball(i) {
                 let behind = self.to_go(i) - self.to_go(1 - i);
                 let near = dist(p, rb) < 160.0 * self.u;
-                if near
-                    && ((self.beetles[i].raider && behind > -20.0 * self.u)
-                        || behind > 40.0 * self.u)
-                {
+                let keen =
+                    (self.beetles[i].raider && behind > -20.0 * self.u) || behind > 40.0 * self.u;
+                if near && keen && self.beetles[i].raids > 0 && self.rand() < 0.35 {
+                    self.beetles[i].raids -= 1;
+                    self.beetles[i].raid = true;
                     return Some(rb);
                 }
             }
@@ -75,9 +76,11 @@ impl Game {
     fn run_aim(&mut self, i: usize) -> [f64; 2] {
         let p = self.beetles[i].p;
         let fetch = self.fetch(i);
-        if self.on[STEAL] {
+        if self.on[STEAL] && self.beetles[i].raids > 0 {
             if let Some(rb) = self.rival_ball(i) {
-                if dist(p, rb) < dist(p, fetch) * 0.8 {
+                if dist(p, rb) < dist(p, fetch) * 0.6 {
+                    self.beetles[i].raids -= 1;
+                    self.beetles[i].raid = true;
                     return rb;
                 }
             }

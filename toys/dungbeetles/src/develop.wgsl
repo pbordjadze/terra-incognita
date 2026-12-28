@@ -40,7 +40,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var sky = packed / (1.0 - packed);
   let c = cloud(px);
   // the cloud hid the sky's light; its underside caught a little of the town's
-  let lit = 0.08 + 0.22 * noise2(px / (34.0 * u.p1.y)) * noise2(px / (11.0 * u.p1.y) + 7.0);
+  let lit = 0.04 + 0.16 * (0.65 * noise2(px / (46.0 * u.p1.y)) + 0.35 * noise2(px / (19.0 * u.p1.y) + 7.0));
   sky = sky * (1.0 - c * 0.93) + c * lit;
   let e = sky + t.g * 1.6 + t.b * 7.0 + reseau(px) * 0.8;
   var d = density(e);

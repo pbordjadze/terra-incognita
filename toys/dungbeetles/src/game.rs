@@ -28,13 +28,15 @@ pub const BALL_R: f64 = 11.0;
 pub const HOME: f64 = 70.0;
 /// Rolling and running speeds (units a second).
 pub const ROLL: f64 = 64.0;
-pub const RUN: f64 = 120.0;
+pub const RUN: f64 = 150.0;
 /// How fast a bearing turns toward a finger (radians a second).
 pub const TURN: f64 = 2.8;
 /// The compass's drift (radians a √second) under the Milky Way and under cloud: under cloud a crossing
 /// takes about three times as long (SOURCES.md).
 pub const DRIFT_CLEAR: f64 = 0.16;
 pub const DRIFT_CLOUD: f64 = 1.25;
+/// How fast a beetle that can't hold its line still turns where it is steered (a share of `TURN`).
+pub const HAZY: f64 = 0.35;
 /// A drift past this sets a beetle dancing again (radians).
 pub const LOST: f64 = 0.55;
 /// A dance (seconds): the real ones at the pile last about 5.7 s, here shortened for a game.
@@ -220,6 +222,7 @@ impl Game {
             let b = &mut self.beetles[i];
             *b = Beetle {
                 raider,
+                raids: if raider { 2 } else { 1 },
                 ball: Some(i),
                 bearing: away,
                 heading: away,
@@ -269,10 +272,10 @@ impl Game {
             self.beetles[i].doing = Doing::Dancing { left: DANCE_S };
             self.heard.dance[i] += 1;
         } else {
-            // no dance, no bearing taken from the sky: it sets off a little off its line and stays off
+            // no dance, no bearing taken from the sky: it sets off as it happens to face
             let e = self.gauss() * 0.9;
             let b = &mut self.beetles[i];
-            b.err = turn(0.0, b.err + e);
+            b.heading = turn(0.0, b.heading + e);
             b.doing = if b.ball.is_some() {
                 Doing::Rolling
             } else {
@@ -288,6 +291,11 @@ impl Game {
         }
         let c = self.cover.clamp(0.0, 1.0);
         DRIFT_CLEAR + (DRIFT_CLOUD - DRIFT_CLEAR) * c * c.sqrt()
+    }
+
+    /// Whether a beetle can hold its line now: it sees the Milky Way, and dances to take its bearing from it.
+    pub fn holds(&self) -> bool {
+        self.sky_readable() && self.on[DANCE]
     }
 
     /// Whether a dance now can read the sky: the Milky Way showing and its rule on.

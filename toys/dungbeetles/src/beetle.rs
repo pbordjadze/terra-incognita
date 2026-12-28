@@ -1,8 +1,8 @@
 //! A beetle and its ball, and what a beetle does in a step: shape, dance, roll, run, wrestle, lie dazed.
 
 use crate::game::{
-    angle_to, dir, dist, turn, Game, Wrestle, BALL_R, DAZE_S, LOST, PILE_R, ROLL, RUN, TAP_PUSH,
-    TURN, WRESTLE_S,
+    angle_to, dir, dist, turn, Game, Wrestle, BALL_R, DAZE_S, HAZY, LOST, PILE_R, ROLL, RUN,
+    TAP_PUSH, TURN, WRESTLE_S,
 };
 
 /// A ball of dung.
@@ -90,6 +90,10 @@ pub struct Beetle {
     pub next_tap: f64,
     /// The veld's player goes for the other's ball this round whenever it is near.
     pub raider: bool,
+    /// It has left its own ball to steal the other's.
+    pub raid: bool,
+    /// Raids the veld's player has left this round.
+    pub raids: u8,
 }
 
 impl Default for Beetle {
@@ -111,6 +115,8 @@ impl Default for Beetle {
             think: 0.0,
             next_tap: 0.2,
             raider: false,
+            raid: false,
+            raids: 1,
         }
     }
 }
@@ -126,7 +132,8 @@ impl Beetle {
 
     /// Where it steers: its player's finger, else the veld's player's aim.
     pub fn target(&self) -> Option<[f64; 2]> {
-        if self.human {
+        // (on a raid it runs for the other's ball, whoever steers)
+        if self.human && !self.raid {
             self.finger
         } else {
             self.aim
@@ -182,8 +189,12 @@ impl Game {
         let e = self.gauss();
         let b = &mut self.beetles[i];
         b.err = if readable { e * 0.06 } else { e * 0.8 };
-        if let Some(t) = b.target() {
-            let from = ball.map(|x| x.p).unwrap_or(b.p);
+        b.err = turn(0.0, b.err);
+        let from = ball.map(|x| x.p).unwrap_or(b.p);
+        // with no one steering, a beetle on a ball takes its bearing for home
+        let to = b.target().or_else(|| ball.map(|_| self.home_of(i, from)));
+        let b = &mut self.beetles[i];
+        if let Some(t) = to {
             b.bearing = angle_to(from, t);
         }
         b.heading = b.bearing + b.err;
@@ -197,21 +208,27 @@ impl Game {
         }
     }
 
-    /// The bearing turned toward where it steers, and the compass's drift, this step.
+    /// This step's turn: the compass's drift knocks the heading about, and the beetle turns it back toward
+    /// where it is steered, or, left alone, toward the bearing it took in its dance. It can hold a line only
+    /// while it sees the Milky Way and has danced to take its bearing from it: otherwise it turns slowly
+    /// and, left alone, not back at all, and wanders.
     fn steer(&mut self, i: usize, from: [f64; 2], dt: f64) {
         let drift = self.drift() * dt.sqrt() * self.gauss();
+        let holds = self.holds();
+        let near = 14.0 * self.u;
         let b = &mut self.beetles[i];
-        if let Some(t) = b.target() {
-            if dist(from, t) > 14.0 * self.u {
-                let want = angle_to(from, t);
-                let d = turn(b.bearing, want);
-                b.bearing += d.clamp(-TURN * dt, TURN * dt);
+        b.heading = turn(0.0, b.heading + drift);
+        let rate = if holds { TURN } else { TURN * HAZY };
+        match b.target() {
+            Some(t) if dist(from, t) > near => {
+                b.bearing = angle_to(from, t);
+                b.heading += turn(b.heading, b.bearing).clamp(-rate * dt, rate * dt);
             }
+            Some(_) => {}
+            None if holds => b.heading += turn(b.heading, b.bearing).clamp(-rate * dt, rate * dt),
+            None => {}
         }
-        b.err += drift;
-        // (an error past a whole turn is the same way round)
-        b.err = turn(0.0, b.err);
-        b.heading = b.bearing + b.err;
+        b.err = turn(b.bearing, b.heading);
     }
 
     fn rolling(&mut self, i: usize, dt: f64) {
@@ -220,6 +237,9 @@ impl Game {
             return;
         };
         let from = self.balls[k].p;
+        if self.raiding(i, k) {
+            return;
+        }
         self.steer(i, from, dt);
         let h = self.beetles[i].heading;
         let d = dir(h);
@@ -241,7 +261,7 @@ impl Game {
         // screen's side): it stops to dance
         let sees = self.sky_readable();
         let b = &mut self.beetles[i];
-        if hit || (sees && b.err.abs() > LOST) {
+        if hit || (sees && b.target().is_none() && b.err.abs() > LOST) {
             if hit {
                 // it turns along the side it met
                 b.err = 0.0;
@@ -258,8 +278,57 @@ impl Game {
         }
     }
 
+    /// Steered onto the other's ball (a finger on it, or the veld's player's raid), a beetle leaves its own
+    /// ball where it is and runs to steal the other's. True if it left.
+    fn raiding(&mut self, i: usize, k: usize) -> bool {
+        let r = 1 - i;
+        if !self.on[crate::game::STEAL] || self.cooldown > 0.0 {
+            return false;
+        }
+        let Some(rk) = self.beetles[r].ball else {
+            return false;
+        };
+        let Some(rb) = self.balls.get(rk).copied() else {
+            return false;
+        };
+        let b = &self.beetles[i];
+        let on_it = match (b.human, b.target()) {
+            (true, Some(t)) => dist(t, rb.p) < rb.r + 30.0 * self.u,
+            (false, _) => b.raid,
+            _ => false,
+        };
+        if !on_it {
+            return false;
+        }
+        self.balls[k].roller = None;
+        let b = &mut self.beetles[i];
+        b.ball = None;
+        b.raid = true;
+        b.doing = Doing::Running;
+        b.bearing = angle_to(b.p, rb.p);
+        b.heading = b.bearing;
+        self.heard.took += 1;
+        true
+    }
+
     fn running(&mut self, i: usize, dt: f64) {
         let from = self.beetles[i].p;
+        // a raid runs for the other's ball while there is one to steal
+        let raid_on = self.beetles[i].raid
+            && self.beetles[1 - i].ball.is_some()
+            && matches!(
+                self.beetles[1 - i].doing,
+                Doing::Rolling | Doing::Dancing { .. }
+            );
+        if !raid_on {
+            self.beetles[i].raid = false;
+        }
+        if raid_on {
+            let rk = self.beetles[1 - i].ball.unwrap_or(0);
+            if let Some(rb) = self.balls.get(rk) {
+                self.beetles[i].aim = Some(rb.p);
+            }
+        }
         if self.beetles[i].target().is_none() {
             let t = self.fetch(i);
             self.beetles[i].bearing = angle_to(from, t);
@@ -275,14 +344,16 @@ impl Game {
         ];
         b.facing = b.heading;
         b.gait += dt * 16.0;
-        b.err *= (-2.0 * dt).exp();
         let p = b.p;
-        // a loose ball under it is its own now
-        if let Some(k) = self
-            .balls
-            .iter()
-            .position(|x| x.roller.is_none() && !x.home && dist(x.p, p) < x.r + 7.0 * self.u)
-        {
+        // a loose ball under it is its own now (not on a raid: it has just left one)
+        let found = if raid_on {
+            None
+        } else {
+            self.balls
+                .iter()
+                .position(|x| x.roller.is_none() && !x.home && dist(x.p, p) < x.r + 7.0 * self.u)
+        };
+        if let Some(k) = found {
             self.balls[k].roller = Some(i);
             self.balls[k].v = [0.0, 0.0];
             self.beetles[i].ball = Some(k);
@@ -291,7 +362,7 @@ impl Game {
             return;
         }
         // at the pile it makes another
-        if dist(p, self.middle()) < (PILE_R + 6.0) * self.u {
+        if !raid_on && dist(p, self.middle()) < (PILE_R + 6.0) * self.u {
             self.new_ball(i);
             if self.beetles[i].ball.is_some() {
                 self.start_dance(i);
@@ -330,7 +401,7 @@ impl Game {
         let (k0, k1) = (ball(b0.ball), ball(b1.ball));
         let mut fought = None;
         if let Some((k, b)) = k1 {
-            if near(b0.p, b.p, b.r + 7.0 * u)
+            if near(b0.p, b.p, b.r + 10.0 * u)
                 || k0.is_some_and(|(_, a)| near(a.p, b.p, a.r + b.r + 1.0 * u))
             {
                 fought = Some(k);
@@ -338,12 +409,12 @@ impl Game {
         }
         if fought.is_none() {
             if let Some((k, b)) = k0 {
-                if near(b1.p, b.p, b.r + 7.0 * u) {
+                if near(b1.p, b.p, b.r + 10.0 * u) {
                     fought = Some(k);
                 }
             }
         }
-        if fought.is_none() && near(b0.p, b1.p, 12.0 * u) {
+        if fought.is_none() && near(b0.p, b1.p, 16.0 * u) {
             fought = k0.or(k1).map(|(k, _)| k);
         }
         let Some(k) = fought else {
@@ -374,7 +445,23 @@ impl Game {
             return false;
         };
         w.push += if i == 0 { TAP_PUSH } else { -TAP_PUSH };
+        let k = w.ball;
         self.heard.clack[i] += 1;
+        // each heave hauls the ball, and both on it, a little toward the one heaving
+        if let Some(b) = self.balls.get(k).copied() {
+            let a = angle_to(b.p, self.beetles[i].p);
+            let s = 2.2 * self.u;
+            let d = [a.cos() * s, a.sin() * s];
+            let (w, h) = (self.size[0], self.size[1]);
+            let ball = &mut self.balls[k];
+            ball.p = [ball.p[0] + d[0], ball.p[1] + d[1]];
+            ball.clamp(w, h);
+            ball.spin += 0.4;
+            for x in self.beetles.iter_mut() {
+                x.p = [x.p[0] + d[0], x.p[1] + d[1]];
+                x.gait += 0.8;
+            }
+        }
         true
     }
 
@@ -413,6 +500,8 @@ impl Game {
     fn settle(&mut self, k: usize, w: usize) {
         let l = 1 - w;
         self.wrestle = None;
+        self.beetles[0].raid = false;
+        self.beetles[1].raid = false;
         self.cooldown = 2.5;
         self.heard.flung += 1;
         let u = self.u;
