@@ -24,12 +24,13 @@ impl super::Meander {
         }
         // the river has been running a while when the toy opens: its bends are already growing
         // (a few years a slice)
-        for _ in 0..RUN_AHEAD_SLICE.min(self.run_ahead) {
-            self.river.advance(1.0);
-            self.stamp();
-            self.run_ahead -= 1;
-        }
+        // (a slice of its own, apart from the first drawing, which is a slice's worth alone)
         if self.run_ahead > 0 {
+            for _ in 0..RUN_AHEAD_SLICE.min(self.run_ahead) {
+                self.river.advance(1.0);
+                self.stamp();
+                self.run_ahead -= 1;
+            }
             return false;
         }
         self.cuts_seen = self.river.cuts.len();

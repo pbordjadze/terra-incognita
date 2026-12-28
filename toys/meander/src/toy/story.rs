@@ -12,15 +12,18 @@ impl super::Meander {
     /// the sand shared over the next few (each a millisecond or two; together they would make one frame
     /// slow).
     pub(super) fn drawing_due(&mut self, ctx: &Ctx) {
-        // the hand's work for the last drawing, a share a frame
+        let d = (self.t * crate::sand::FRAMES_HZ).floor() as i64;
+        let due = self.drawn != Some(d) && self.pixels.is_some();
+        // the hand's work for the last drawing, a share a frame; two shares when the next drawing is
+        // already due (slow frames, under 60 a second), which then starts the frame after
         if let Some(g) = self.glass.as_mut().filter(|g| g.busy()) {
-            if g.work() {
+            let done = g.work() || (due && g.work());
+            if done {
                 self.sent = false;
             }
             return;
         }
-        let d = (self.t * crate::sand::FRAMES_HZ).floor() as i64;
-        if self.drawn == Some(d) || self.pixels.is_none() {
+        if !due {
             return;
         }
         self.drawn = Some(d);
@@ -36,7 +39,7 @@ impl super::Meander {
         let now = (self.river.year - self.epoch) as f32;
         for (y, &i) in self.years.iter_mut().zip(&self.dep_cell) {
             *y = if i == u32::MAX {
-                board::NEVER_YEAR - 1.0
+                board::NEVER_YEAR * 2.0
             } else {
                 self.dep[i as usize]
             };
@@ -149,6 +152,7 @@ impl super::Meander {
             if let (Some(g), Some(from), Some(to)) = (glass.as_deref_mut(), self.pellets[j], cell) {
                 if from != to {
                     g.carry(from, to, board::PELLET as u16);
+                    self.sent = false;
                 }
             }
             self.pellets[j] = cell;

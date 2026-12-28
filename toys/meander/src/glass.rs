@@ -188,7 +188,8 @@ impl Glass {
             .worked
             .iter()
             .any(|&c| self.grains[c as usize] < self.lo[c as usize]);
-        self.stage = if self.worked.is_empty() { 0 } else { 1 };
+        // (with nothing out of its band, only the sweep)
+        self.stage = if self.worked.is_empty() { 4 } else { 1 };
     }
 
     /// The strokes of one kind from (or to) every cell worked.
@@ -246,7 +247,7 @@ impl Glass {
     fn sweep(&mut self) {
         let (w, h) = (self.w, self.h);
         let rows = h.div_ceil(SWEEP_DRAWINGS);
-        let y0 = (self.swept * rows) % h.max(1);
+        let y0 = self.swept.wrapping_mul(rows) % h.max(1);
         self.swept = self.swept.wrapping_add(1);
         for y in y0..(y0 + rows).min(h) {
             for x in 0..w {
