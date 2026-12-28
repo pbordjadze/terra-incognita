@@ -125,14 +125,18 @@ impl Notes {
             self.card = None;
             self.asked = None;
         }
+        // (how it was found was this toy's: the next card is found by its light unless said)
+        self.found = Found::default();
         self.push(Note::Trouble {
             toy: toy.into(),
             what: what.into(),
         });
     }
 
-    /// The app was put away at `now`: the time in front ends (a card up stays up, and is noted when it goes).
+    /// The app was put away at `now`: the time in front ends, and a card up is noted as passed over (gone in
+    /// after the return, the toy counts as opened then, with no card of its own).
     pub fn away(&mut self, now: f64) {
+        self.card_gone(now);
         let s = std::mem::take(&mut self.session);
         if let Some(start) = s.start {
             self.push(Note::Session {

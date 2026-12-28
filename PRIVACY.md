@@ -17,8 +17,9 @@ Each time you leave a toy, the app sends one note:
 - your reaction to it, if you chose one from the heart button: Love it, Meh, or Feels laggy;
 - how you left it (the back button, a pinch, or putting the app away) and how long it took to open;
 - how it was played, as counts: how long until your first touch, how many touches, whether you opened its
-  rules, switches, museum card or demo (and whether you cut the demo short), how many switches you flipped,
-  and, in games, how many rounds you played, the best score and how many players;
+  rules, switches, museum card or demo (and whether you cut the demo short), how many switches you flipped and
+  how many you left off, and, in games, how many rounds you played, the best score, how many players, and
+  whether you started or joined a game with a friend by link (and whether that failed);
 - how smoothly it ran: the frame rate you saw and the share of slow frames.
 
 The app also sends three other kinds of note:
@@ -27,15 +28,19 @@ The app also sends three other kinds of note:
   screen reader or from a link, how long the card was up, whether you went in, and how long the toy took to
   load;
 - each time you put the app away: how long it was open, how many cards you raised and toys you opened,
-  whether it was the very first time you opened the app, and the Earth's frame rate;
-- if a toy can't open on your device: which toy, and whether your device's graphics couldn't make it.
+  whether it was the very first time you opened the app, how many times you touched the Earth itself, and the
+  Earth's frame rate;
+- if a toy can't open on your device: which toy, and whether your device's graphics couldn't make it or it
+  failed some other way.
 
-Every note also says the platform (iPhone or iPad, Android, or web), the app's build number and the major
-version of the system (iOS 18, Android 15; not on the web), and whether the screen is phone-sized or larger.
+Every note also says the platform (iPhone or iPad, Android, or web), the app's build number and the system's
+version (iOS's major version, such as 18, or Android's API level, such as 35; not on the web). The notes about a
+toy and about the app being open also say whether the screen is phone-sized or larger.
 
 That is all. The notes carry no name, account, email address, advertising identifier or any identifier of
 you or your device, and no location, no time of day, and nothing of where on the screen you touched. Nothing in them can be
-linked to you, and we don't try: two notes can't even be told to come from the same phone. Apple's labels for
+linked to you, and we don't try. Notes sent together (say, as you put the app away) arrive together, but
+nothing in them says which phone or which person sent them. Apple's labels for
 this are "Product Interaction" and "Performance Data", collected for analytics, not linked to you and not used
 to track you; the app's privacy manifest declares the same.
 

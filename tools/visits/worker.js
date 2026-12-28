@@ -22,7 +22,8 @@ function cors(request) {
 }
 
 // Each field a row may carry: how it is read (a value off the list, a whole number up to a most, a yes/no), and
-// whether a row without it is refused. A field not listed is dropped; a listed one out of its range refuses the row.
+// whether a row without it is refused. A field not listed is dropped; a needed one out of its range refuses the
+// row, an optional one out of range is kept as NULL.
 const int = (most, min = 0) => ({ int: [min, most] });
 const one = (...of) => ({ of: new Set(of) });
 const BOOL = { bool: true };
@@ -79,12 +80,15 @@ function field(spec, v) {
 /** A row as sent, checked field by field: its table and its columns, or null if anything is off. */
 export function read(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-  const kind = KINDS[v.kind ?? 'visit'];
-  if (!kind) return null;
+  const k = v.kind ?? 'visit';
+  if (typeof k !== 'string' || !Object.hasOwn(KINDS, k)) return null;
+  const kind = KINDS[k];
   const row = {};
   for (const [name, spec] of Object.entries(kind.fields)) {
-    const x = field(spec, v[name]);
-    if (x === undefined || (spec.need && x === null)) return null;
+    let x = field(spec, v[name]);
+    // (a needed field that is off refuses the row; an optional one is kept as unknown, the rest of the row with it)
+    if (spec.need && (x === undefined || x === null)) return null;
+    if (x === undefined) x = null;
     row[spec.as ?? name] = x;
   }
   return { table: kind.table, row };

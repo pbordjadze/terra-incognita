@@ -18,14 +18,17 @@ object Visits {
     /** Sends that failed, kept (in memory, at most 16) and tried with the next; touched only on [one]. */
     private val waiting = ArrayList<JSONObject>()
 
-    fun send(context: Context, visit: JSONObject) {
+    /** One frame's visits and notes, as the kit wrote them, in one send. */
+    fun send(context: Context, rows: List<JSONObject>) {
         val build = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
-        val v = JSONObject(visit.toString())
-            .put("platform", "android")
-            .put("build", build)
-            .put("os", Build.VERSION.SDK_INT.toString())
+        val vs = rows.map {
+            JSONObject(it.toString())
+                .put("platform", "android")
+                .put("build", build)
+                .put("os", Build.VERSION.SDK_INT.toString())
+        }
         one.execute {
-            waiting.add(v)
+            waiting.addAll(vs)
             while (waiting.size > 16) waiting.removeAt(0)
             val batch = waiting.toList()
             val code = runCatching {

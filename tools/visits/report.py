@@ -79,6 +79,20 @@ def bar(v, most, label, title):
             f'<span style="width:{w:.1f}%"></span></td>')
 
 
+def badly(row):
+    """Why a toy runs badly, if it does."""
+    why = []
+    if row.get('fps') is not None and row['fps'] < FPS_LOW:
+        why.append(f"{row['fps']:.0f} fps")
+    if row.get('slow') is not None and row['slow'] > SLOW_HIGH:
+        why.append(f"{row['slow']:.0f}% slow frames")
+    if not row['few'] and row['laggy_pct'] / 100 >= LAGGY_HIGH:
+        why.append(f"{row['laggy_pct']:.0f}% marked laggy")
+    if row['troubles']:
+        why.append(f"{row['troubles']} couldn't open")
+    return why
+
+
 def rows_of(r):
     """Each toy's numbers, joined with its cards, and its verdicts."""
     cards = {c['toy']: c for c in r.get('cards', [])}
@@ -102,16 +116,7 @@ def rows_of(r):
             troubles=troubles.get(t['toy'], 0),
             few=n < FEW,
         )
-        why = []
-        if t.get('fps') is not None and t['fps'] < FPS_LOW:
-            why.append(f"{t['fps']:.0f} fps")
-        if t.get('slow') is not None and t['slow'] > SLOW_HIGH:
-            why.append(f"{t['slow']:.0f}% slow frames")
-        if n >= FEW and row['laggy_pct'] / 100 >= LAGGY_HIGH:
-            why.append(f"{row['laggy_pct']:.0f}% marked laggy")
-        if row['troubles']:
-            why.append(f"{row['troubles']} couldn't open")
-        row['badly'] = why
+        row['badly'] = badly(row)
         out.append(row)
     return out
 
@@ -135,75 +140,104 @@ def name(r):
     return f'<b>{e(r["toy"])}</b>{few}'
 
 
-def page(r, since, made_up=False):
-    rows = rows_of(r)
-    enough = [x for x in rows if not x['few']]
+def tiles_of(rows, sess):
     visits = sum(x['visits'] for x in rows)
     minutes = sum(x['minutes'] or 0 for x in rows)
-    sess = r.get('sessions', [])
     n_sess = sum(s['n'] for s in sess)
     first = sum(s['first'] or 0 for s in sess)
-    most_min = max([x['minutes'] or 0 for x in rows] or [0])
-
-    loved = sorted(enough, key=lambda x: (-x['love'], -(x['minutes'] or 0)))
-    quick = sorted(enough, key=lambda x: -x['quick_pct'])
-    badly = sorted([x for x in rows if x['badly']], key=lambda x: (x['fps'] or 999))
-    passed = sorted([x for x in rows if x['opened_pct'] is not None and x['raised'] >= FEW],
-                    key=lambda x: x['opened_pct'])
-
-    tiles = ''.join(f'<div class="tile"><div class="v">{e(v)}</div><div class="k">{e(k)}</div></div>' for k, v in [
+    return ''.join(f'<div class="tile"><div class="v">{e(v)}</div><div class="k">{e(k)}</div></div>' for k, v in [
         ('visits to toys', f'{visits:,}'), ('hours in toys', f'{minutes / 60:,.1f}'),
         ('times the app was opened', f'{n_sess:,}'), ('of them first launches', f'{first:,}')])
 
-    sections = [
-        table('Loved', 'Love it minus Meh, as a share of visits; then the minutes spent.', loved, [
-            ('Toy', False, name),
-            ('Love − Meh', True, lambda x: bar(max(x['love'], 0), 100, f"{x['love']:+.0f}%",
-                                                f"{x['loves']} loved, {x['mehs']} meh of {x['visits']} visits")),
-            ('Minutes', True, lambda x: bar(x['minutes'] or 0, most_min, f"{x['minutes'] or 0:,.0f}",
-                                            f"{x['visits']} visits, {x['avg_s'] or 0:.0f} s each on average")),
-            ('Came back', False, lambda x: f"{pct(x['returns'] or 0, x['visits']):.0f}%"),
-        ]),
-        table('Left quickly', f'Visits shorter than {QUICK} seconds, visits with no touch at all, and how long the '
-              'first touch took.', quick, [
-            ('Toy', False, name),
-            (f'Under {QUICK} s', True, lambda x: bar(x['quick_pct'], 100, f"{x['quick_pct']:.0f}%",
-                                                     f"{x['quick']} of {x['visits']}")),
-            ('Never touched', False, lambda x: '–' if x['untouched_pct'] is None else f"{x['untouched_pct']:.0f}%"),
-            ('First touch', False, lambda x: '–' if x['first_touch_ms'] is None else f"{x['first_touch_ms'] / 1000:.1f} s"),
-            ('Demo cut short', False, lambda x: f"{x['demo_cut'] or 0} of {x['demos'] or 0}"),
-        ]),
-        table('Runs badly', f'Under {FPS_LOW} frames a second, more than {SLOW_HIGH:.0f}% of frames slow, marked '
-              f'laggy on {LAGGY_HIGH:.0%} of visits, or a phone that couldn\'t open it.', badly, [
-            ('Toy', False, name),
-            ('Why', False, lambda x: '<span class="flag">▲ ' + e(', '.join(x['badly'])) + '</span>'),
-            ('Frames a second', False, lambda x: '–' if x['fps'] is None else f"{x['fps']:.0f}"),
-            ('Toy made in', False, lambda x: '–' if x['warm_ms'] is None else f"{x['warm_ms'] / 1000:.1f} s"),
-        ]),
-        table('Passed over on the Earth', 'Cards raised, and how often the reader went in.', passed, [
-            ('Toy', False, name),
-            ('Went in', True, lambda x: bar(x['opened_pct'], 100, f"{x['opened_pct']:.0f}%",
-                                            f"{x['raised']} cards raised")),
-            ('Cards', False, lambda x: f"{x['raised']}"),
-        ]),
-        table('Each platform', 'One row a time the app was in front, launch to put away.', sess, [
-            ('Platform', False, lambda s: e(s['platform'])),
-            ('Opened', False, lambda s: f"{s['n']:,}"),
-            ('First launches', False, lambda s: f"{s['first'] or 0:,}"),
-            ('Minutes each', False, lambda s: f"{(s['avg_s'] or 0) / 60:.1f}"),
-            ('Toys opened each', False, lambda s: f"{s['opened'] or 0}"),
-            ('Opened none', False, lambda s: f"{pct(s['none_opened'] or 0, s['n']):.0f}%"),
-            ('Earth fps', False, lambda s: '–' if s['fps'] is None else f"{s['fps']:.0f}"),
-        ]),
-        table('Frame rate by device', 'Toys with three visits or more on a platform and screen size.',
-              sorted(r.get('perf', []), key=lambda p: p['fps'])[:30], [
-            ('Toy', False, lambda p: f'<b>{e(p["toy"])}</b>'),
-            ('Where', False, lambda p: f"{e(p['platform'])}, {e(p['screen'] or '?')} screen"),
-            ('Frames a second', False, lambda p: f"{p['fps']:.0f}"),
-            ('Slow frames', False, lambda p: f"{p['slow']:.0f}%"),
-            ('Visits', False, lambda p: f"{p['n']}"),
-        ]),
-    ]
+
+def loved_t(loved, most_min):
+    return table('Loved', 'Love it minus Meh, as a share of visits; then the minutes spent.', loved, [
+        ('Toy', False, name),
+        ('Love − Meh', True, lambda x: bar(max(x['love'], 0), 100, f"{x['love']:+.0f}%",
+                                            f"{x['loves']} loved, {x['mehs']} meh of {x['visits']} visits")),
+        ('Minutes', True, lambda x: bar(x['minutes'] or 0, most_min, f"{x['minutes'] or 0:,.0f}",
+                                        f"{x['visits']} visits, {x['avg_s'] or 0:.0f} s each on average")),
+        ('Came back', False, lambda x: f"{pct(x['returns'] or 0, x['visits']):.0f}%"),
+    ])
+
+
+def quick_t(quick):
+    return table('Left quickly', f'Visits shorter than {QUICK} seconds, visits with no touch at all, and how long the '
+          'first touch took.', quick, [
+        ('Toy', False, name),
+        (f'Under {QUICK} s', True, lambda x: bar(x['quick_pct'], 100, f"{x['quick_pct']:.0f}%",
+                                                 f"{x['quick']} of {x['visits']}")),
+        ('Never touched', False, lambda x: '–' if x['untouched_pct'] is None else f"{x['untouched_pct']:.0f}%"),
+        ('First touch', False, lambda x: '–' if x['first_touch_ms'] is None else f"{x['first_touch_ms'] / 1000:.1f} s"),
+        ('Demo cut short', False, lambda x: f"{x['demo_cut'] or 0} of {x['demos'] or 0}"),
+    ])
+
+
+def bad_t(bad):
+    return table('Runs badly', f'Under {FPS_LOW} frames a second, more than {SLOW_HIGH:.0f}% of frames slow, marked '
+          f'laggy on {LAGGY_HIGH:.0%} of visits, or a phone that couldn\'t open it.', bad, [
+        ('Toy', False, name),
+        ('Why', False, lambda x: '<span class="flag">▲ ' + e(', '.join(x['badly'])) + '</span>'),
+        ('Frames a second', False, lambda x: '–' if x['fps'] is None else f"{x['fps']:.0f}"),
+        ('Toy made in', False, lambda x: '–' if x['warm_ms'] is None else f"{x['warm_ms'] / 1000:.1f} s"),
+    ])
+
+
+def passed_t(passed):
+    return table('Passed over on the Earth', 'Cards raised, and how often the reader went in.', passed, [
+        ('Toy', False, name),
+        ('Went in', True, lambda x: bar(x['opened_pct'], 100, f"{x['opened_pct']:.0f}%",
+                                        f"{x['raised']} cards raised")),
+        ('Cards', False, lambda x: f"{x['raised']}"),
+    ])
+
+
+def platform_t(sess):
+    return table('Each platform', 'One row a time the app was in front, launch to put away.', sess, [
+        ('Platform', False, lambda s: e(s['platform'])),
+        ('Opened', False, lambda s: f"{s['n']:,}"),
+        ('First launches', False, lambda s: f"{s['first'] or 0:,}"),
+        ('Minutes each', False, lambda s: f"{(s['avg_s'] or 0) / 60:.1f}"),
+        ('Toys opened each', False, lambda s: f"{s['opened'] or 0}"),
+        ('Opened none', False, lambda s: f"{pct(s['none_opened'] or 0, s['n']):.0f}%"),
+        ('Earth fps', False, lambda s: '–' if s['fps'] is None else f"{s['fps']:.0f}"),
+    ])
+
+
+def perf_t(r):
+    return table('Frame rate by device', 'Toys with three visits or more on a platform and screen size.',
+          sorted(r.get('perf', []), key=lambda p: p['fps'])[:30], [
+        ('Toy', False, lambda p: f'<b>{e(p["toy"])}</b>'),
+        ('Where', False, lambda p: f"{e(p['platform'])}, {e(p['screen'] or '?')} screen"),
+        ('Frames a second', False, lambda p: f"{p['fps']:.0f}"),
+        ('Slow frames', False, lambda p: f"{p['slow']:.0f}%"),
+        ('Visits', False, lambda p: f"{p['n']}"),
+    ])
+
+
+def sections_of(rows, r):
+    enough = [x for x in rows if not x['few']]
+    sess = r.get('sessions', [])
+    most_min = max([x['minutes'] or 0 for x in rows] or [0])
+    loved = sorted(enough, key=lambda x: (-x['love'], -(x['minutes'] or 0)))
+    quick = sorted(enough, key=lambda x: -x['quick_pct'])
+    bad = sorted([x for x in rows if x['badly']], key=lambda x: (x['fps'] or 999))
+    passed = sorted([x for x in rows if x['opened_pct'] is not None and x['raised'] >= FEW],
+                    key=lambda x: x['opened_pct'])
+    return ''.join([
+        loved_t(loved, most_min),
+        quick_t(quick),
+        bad_t(bad),
+        passed_t(passed),
+        platform_t(sess),
+        perf_t(r),
+    ])
+
+
+def page(r, since, made_up=False):
+    rows = rows_of(r)
+    tiles = tiles_of(rows, r.get('sessions', []))
+    sections = sections_of(rows, r)
     days = r.get('days', [])
     most_day = max([d['visits'] for d in days] or [1])
     spark = ''.join(f'<span title="{e(d["day"])}: {d["visits"]} visits, {d["minutes"]:.0f} minutes" '
@@ -253,7 +287,7 @@ the data tells one person from another, so "loved" means visits that left it lov
 {banner}
 <div class="tiles">{tiles}</div>
 <div class="spark" role="img" aria-label="Visits each day">{spark}</div>
-{''.join(sections)}
+{sections}
 </div></body></html>
 '''
 

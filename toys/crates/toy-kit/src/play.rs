@@ -14,8 +14,12 @@ use serde::{Deserialize, Serialize};
 const SLOW: f64 = 0.05;
 /// A gap longer than this is the app away or the clock jumping, not a frame.
 const AWAY: f64 = 5.0;
-/// The most a count goes to (a monkey or a stuck finger can't send a number worth reading).
+/// The most a count goes to (a monkey or a stuck finger can't send a number worth reading), and the most of a
+/// score, of players and of frames a second: what the visits endpoint keeps (tools/visits/worker.js).
 const MOST: u32 = 9_999;
+const BEST: i64 = 1_000_000_000_000;
+const PLAYERS: u32 = 64;
+const FPS: u32 = 240;
 
 /// What only a game knows (`Ctx::round_over`, `Ctx::linked`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,9 +110,10 @@ impl Play {
             Moment::Round { score, players } => {
                 up(&mut self.rounds);
                 if let Some(s) = score {
+                    let s = s.clamp(-BEST, BEST);
                     self.best = Some(self.best.map_or(s, |b| b.max(s)));
                 }
-                self.players = self.players.max(players as u32);
+                self.players = self.players.max((players as u32).min(PLAYERS));
             }
             Moment::Link(Link::Hosted) => up(&mut self.hosted),
             Moment::Link(Link::Joined) => up(&mut self.joined),
@@ -167,7 +172,7 @@ impl Stretch {
     pub fn finish(&mut self) -> Play {
         let mut p = std::mem::take(&mut self.play);
         if self.frames >= 10 && self.seconds > 0.0 {
-            p.fps = Some((self.frames as f64 / self.seconds).round() as u32);
+            p.fps = Some(((self.frames as f64 / self.seconds).round() as u32).min(FPS));
             p.slow = Some((self.slow as u64 * 100 / self.frames as u64) as u32);
         }
         *self = Stretch {
@@ -184,6 +189,9 @@ pub struct Measure {
     pub inside: Stretch,
     pub outside: Stretch,
     was_inside: bool,
+    /// The app went away since the last frame: a time inside goes on afresh (what came before was its visit,
+    /// or too short to be one).
+    paused: bool,
 }
 
 impl Measure {
@@ -199,9 +207,10 @@ impl Measure {
     /// A frame at `t`, `inside` or not: a time inside that just began starts afresh (anything from before it,
     /// a demo on the host's own screen, is not its).
     pub fn frame(&mut self, t: f64, inside: bool) {
-        if inside && !self.was_inside {
+        if inside && (!self.was_inside || self.paused) {
             self.inside = Stretch::default();
         }
+        self.paused = false;
         // (a stretch's frames are timed from its own last: the gap at the change is neither's)
         if !inside && self.was_inside {
             self.outside.last = None;
@@ -213,6 +222,7 @@ impl Measure {
     pub fn pause(&mut self) {
         self.inside.pause();
         self.outside.pause();
+        self.paused = true;
     }
 }
 
@@ -257,7 +267,7 @@ pub enum Note {
     },
     /// One time the app was in front, ended (put away): its seconds, the cards raised, the toys opened,
     /// and whether it was before the reader's first touch ever (a first launch). The host's own screen's
-    /// frame rate and touches ride in `play`, the screen's kind in `screen`.
+    /// touches and frame rate (and nothing else of `Play`) ride in `play`, the screen's kind in `screen`.
     Session {
         seconds: u32,
         cards: u32,
@@ -358,7 +368,14 @@ impl<T: crate::Toy> crate::Host<T> {
             play, screen: s, ..
         } = &mut n
         {
-            *play = self.play.outside.finish();
+            // (the Earth's own: its touches and its frame rate, nothing else of its stretch)
+            let earth = self.play.outside.finish();
+            *play = Play {
+                touches: earth.touches,
+                fps: earth.fps,
+                slow: earth.slow,
+                ..Default::default()
+            };
             *s = Some(screen(self.ctx.points()).into());
         }
         n
@@ -424,6 +441,19 @@ mod tests {
             serde_json::to_string(&p).unwrap(),
             r#"{"touches":3,"demo":"cut"}"#
         );
+    }
+
+    #[test]
+    fn a_time_inside_goes_on_afresh_after_the_app_was_away() {
+        let mut m = Measure::default();
+        m.frame(1.0, true);
+        m.now().touch(1.5);
+        // (too short a time to be a visit: nothing took it before the app went away)
+        m.pause();
+        m.frame(90.0, true);
+        m.now().touch(91.0);
+        let p = m.inside.finish();
+        assert_eq!((p.touches, p.first_touch_ms), (1, Some(1000)));
     }
 
     #[test]
