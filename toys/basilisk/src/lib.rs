@@ -417,12 +417,12 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::real(
             "Running on water",
             "S. Tonia Hsieh and George Lauder, Harvard, 2004",
-            "They filmed young basilisks on a water track. Each step is a slap, a stroke and a recovery, the foot out before its air pocket collapses.",
+            "They filmed young basilisks running across water. Each step is a slap, a stroke and a recovery, the foot out before its air pocket collapses.",
         )
         .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC534722"),
         Exhibit::place(
             "Corcovado National Park, Osa Peninsula, Costa Rica",
-            "The Sirena ranger station, between its river mouths",
+            "The Sirena ranger station, on the coastal track",
             "Every visitor goes with a certified guide. Walk a creek bank quietly and watch the water.",
         )
         .see(
