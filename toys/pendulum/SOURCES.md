@@ -39,17 +39,26 @@ wire.
 **What the toy keeps and what it bends.** `swing.rs`: the plane keeps its direction while the floor turns
 under it (anticlockwise seen from above, as the northern hemisphere's floor turns, so the swing seems to turn
 clockwise); the wire is 67 m, the bob swings 6 m from the middle and rises on its arc as a 67 m pendulum's
-does. Bent, for a game: the swing is about five and a half times faster than the real one (a 3 s period, not
-16.4 s), and the Earth's turn about 640 times faster (2° a second, so an hour passes in about six seconds and
-the Earth alone clears the ring in about a minute and a half). Invented: the ring's size (24 pegs 5.4 m out,
-each a degree or two off even, as if set by hand), the bob's and pegs' sizes, how a knocked peg falls, the
-rounds and their marks. The swing never dies away: as at Griffith, something keeps it going. A switch holds
-the plane to the floor instead, as if the wire were clamped to a building that turned with it: then the bob
-swings over the same two places and no peg falls, which is what Foucault's free suspension was for.
+does. Bent, for a game: the swing is about six times faster than the real one (a 2.6 s period, not 16.4 s), and
+the Earth's turn about 640 times faster (2° a second, so an hour passes in about six seconds and the Earth
+alone clears the ring in about a minute and a half). The floor carries a tick for every hour of the turn at
+Paris (11.3° apart, so the last gap, past the 31st hour, is short: a turn takes 31.8 hours). Invented: the
+ring's size (20 pegs 6.3 m out, just beyond the bob's middle at the end of its swing, each a degree or two off
+even, as if set by hand), so a peg falls only if the plane is within about 5° of it as the bob arrives; the
+bob's and pegs' sizes, how a knocked peg falls and the sand it throws, the rounds and their marks. The swing
+never dies away: as at Griffith, something keeps it going. A switch holds the plane to the floor instead, as
+if the wire were clamped to a building that turned with it: then the bob swings over the same two places and
+no peg falls, which is what Foucault's free suspension was for. A player's round with no peg down for 20 s is
+let go, and the Earth plays on alone.
 
 **The phone.** The phone is the floor: its compass heading (`Sensors::heading`) turns the floor by as much
-as the phone turns, so the swing stays where it was in the room. Without a compass, a finger dragged round
-the ring turns the floor (and the picture with it).
+as the phone turns, so the swing stays where it was in the room. A round is the player's once the phone has
+turned 6° from where it has lately rested (a compass's wander never gets that far). Without a compass, a
+finger dragged round the ring turns the floor (and the picture with it). The game is in timing: the quickest
+round turns a peg's width at each swing, so a standing peg is under the bob as it comes; spinning the phone
+flat out sends the bob down between pegs and on fallen ones (`swing.rs`'s tuning table: an aiming player
+clears it in about 10 swings; steady turns at speeds from -20° to 40° a second take 20 at the median, a
+lucky few 11, and some never clear before the round is let go; the Earth alone takes about 30).
 
 ## The look
 
@@ -69,16 +78,24 @@ made with it "le générique, resté longtemps fameux, de la société de distri
 The brief named *Fumées* (1952) as totalisation; Wikipedia's table lists *Fumées* as pinscreen. The toy
 follows the process, not that film.
 
-**As built** (`scene.rs`, `plate.rs`, `print.wgsl`): the hall is dark; only lights and what they light leave
-anything. Every frame of the film (24 a second) is one exposure of 1.2 s of swing time onto a float plate, so
-light adds up as on an emulsion: the bob's lamp leaves a band along its path, brightest where it lingers at
-the ends, and the wire lit along its length leaves a translucent wedge, the "solid". A peg toppling during an
-exposure leaves its fall as a fan. The print rolls the brightest light off toward white (1 - e^-x), spreads a
-little of it into the emulsion (halation), keeps the film's own black, and draws fresh grain, a fraction of a
-pixel of weave in the gate and a percent of the lamp's breath on every frame. Invented: the lamp brought up
-on a dimmer through each exposure, so the path fades in behind the bob (the sources don't say how they lit
-theirs), the coloured gels for the players, the sand catching the light, and the marks as small plates. How
-long their exposures were, and what their rigs were, the fetched pages don't say.
+**As built** (`scene.rs`, `hall.rs`, `plates.rs`, `plate.rs`, `print.wgsl`): the hall is dark; only lights
+and what they light leave anything. Every frame of the film (24 a second) is one exposure of 1.2 s of swing
+time onto a float plate, so light adds up as on an emulsion: the bob's lamp leaves a band along its path,
+brightest where it lingers at the ends, and the wire lit along its length leaves a translucent wedge, the
+"solid". The hall is drawn the same way, by a lamp carried along its lines while the shutter is open: the
+floor's marble rings and square, the compass rose under the swing, the hour ticks round the ring, the N, and
+the colonnade's columns and cornice on the far side, their edges fading as they rise. Standing pegs stand in a
+spot's full light; a knocked one leaves its fall as a fan, throws up sand that streaks through the exposure
+and settles in a ring, and lies in shadow. The stylus's line at each swing stays on the floor all round, so
+the round's rosette piles up and is lifted, when the ring is down, onto the player's plate. The print rolls
+the brightest light off toward white (1 - e^-x), spreads a little of it into the emulsion (halation), keeps
+the film's own black, and draws fresh grain, a fraction of a pixel of weave in the gate and a percent of the
+lamp's breath on every frame. Invented: the lamp brought up on a dimmer through each exposure, so the path
+fades in behind the bob (the sources don't say how they lit theirs), the bob's lamp flaring at a strike, the
+coloured gels for the players, the sand catching the light, the hall's lines (the Panthéon's own paving and
+colonnade are not measured here, only suggested), and the marks as small plates, each player's in their
+colour's place with a tally of its swings scratched under it in fives. How long their exposures were, and
+what their rigs were, the fetched pages don't say.
 
 ## The sound
 
@@ -94,8 +111,8 @@ ratios". The closed groove (a disc's groove cut back into itself, so a sound com
 told only by a secondary page in search results; we take it as the studio's, unconfirmed.
 
 **As built** (`sound.rs`): what the hall gives, made live from the swing: the bob's rush of air (noise through
-a band rising with its speed, panned where it is), each peg's knock as the modes of a small wooden block and
-its landing on stone, and stone grinding while the floor is turned by hand or phone. The knocks are cut into
+a band rising with its speed, panned where it is), each peg's knock as the modes of a small wooden block, struck hard and
+close, and its landing on stone, and stone grinding while the floor is turned by hand or phone. The knocks are cut into
 a closed groove one turn of a 78 rpm disc long, so each comes round every 0.77 s, duller each time, and a
 round's knocks pile up into a rhythm. Each peg's knock plays at one of six fixed speeds (1, 9/8, 5/4, 3/2,
 27/16, 2), so the ring is a scale. All of it is heard as the disc plays it: a band from about 110 Hz to

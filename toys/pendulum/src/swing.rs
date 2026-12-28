@@ -6,6 +6,11 @@
 //! peg the bob touches is knocked over in the way the bob was going. A ring knocked down is a round: if
 //! someone was playing it, its time and its swings are kept as a mark (up to four, one colour each), and the
 //! ring stands again a little later.
+//!
+//! The pegs stand just beyond the swing's reach, so the bob only touches one at the very end of a swing,
+//! where it slows: a peg falls only if the plane is on it as the bob arrives. Spinning the floor flat out
+//! sends the bob between pegs and over fallen ones; the quickest round puts a standing peg under each end of
+//! the swing in turn, one swing after another.
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -14,16 +19,17 @@ pub const WIRE: f32 = 67.0;
 pub const REAL_PERIOD: f32 = 16.4;
 /// The toy's swing: a period five and a half times shorter than the real one, so a round fits in under a
 /// minute.
-pub const PERIOD: f64 = 3.0;
+pub const PERIOD: f64 = 2.6;
 /// How far the bob swings from the middle (m): Foucault's was about 6 m.
 pub const AMP: f32 = 6.0;
-/// The ring of pegs: how many, and how far out they stand (m), just inside the swing's reach.
-pub const PEGS: usize = 24;
-pub const RING: f32 = 5.4;
+/// The ring of pegs: how many, and how far out they stand (m), just beyond the bob's middle at the end of
+/// its swing, so the bob's edge reaches a peg only when the plane lies within about 4° of it.
+pub const PEGS: usize = 20;
+pub const RING: f32 = 6.3;
 /// The bob's radius and a peg's (m): the bob knocks a peg when they touch.
-pub const BOB: f32 = 0.5;
-pub const PEG_R: f32 = 0.26;
-pub const PEG_H: f32 = 0.55;
+pub const BOB: f32 = 0.45;
+pub const PEG_R: f32 = 0.22;
+pub const PEG_H: f32 = 0.8;
 /// Paris's latitude, and the Earth's turn under a pendulum there: 15° an hour times sin(latitude), 11.3°.
 pub const LATITUDE: f32 = 48.85;
 pub const REAL_DEG_PER_HOUR: f32 = 11.3;
@@ -36,6 +42,8 @@ pub const RISE: f32 = 0.7;
 const JITTER: [f32; 7] = [0.0, 1.6, -1.1, 2.3, -2.0, 0.7, -1.7];
 /// The most marks kept: one for each of four players.
 pub const MARKS: usize = 4;
+/// A player's round with no peg down for this long (s) is let go (no mark): the Earth carries on alone.
+pub const LAPSE: f64 = 20.0;
 /// The most swings a mark keeps (more than any round takes).
 const MOST_SWINGS: usize = 96;
 
@@ -55,6 +63,8 @@ pub struct Peg {
     pub hit: bool,
     /// Landed (the sound has had its thud).
     pub landed: bool,
+    /// When it was knocked (swing time): the sand it throws up.
+    pub at: f64,
 }
 
 /// A round's result: how long the player took, the plane's angle at each swing, and the player's colour.
@@ -72,8 +82,8 @@ pub enum Event {
     Knock(usize, f32),
     /// A peg landing on the floor.
     Land(usize, f32),
-    /// The ring is down.
-    Cleared,
+    /// The ring is down (true: by a player, whose mark it leaves).
+    Cleared(bool),
     /// The ring stands again.
     Stood,
     /// A player's round began.
@@ -104,11 +114,14 @@ pub struct Swing {
     pub marks: Vec<Mark>,
     /// The colour of the next player.
     pub colour: usize,
-    /// A mark just made, still lifting from the floor (its index and when).
+    /// A mark just made, still lifting from the floor (its index in `marks` and when).
     pub lifted: Option<(usize, f64)>,
     pub events: Vec<Event>,
     /// When the pegs began to rise.
     pub risen: f64,
+    /// When the last peg went down (swing time), and when the round last heard of one (its start, or a peg).
+    pub struck: f64,
+    pub last_knock: f64,
 }
 
 pub fn omega() -> f64 {
@@ -138,12 +151,15 @@ impl Swing {
             lifted: None,
             events: Vec::with_capacity(32),
             risen: -10.0,
+            struck: -10.0,
+            last_knock: 0.0,
         };
         s.stand(alpha + 0.01);
         s.pegs[0].hit = true;
         s.pegs[0].fall = 0.32;
         s.pegs[0].spin = 2.4;
         s.pegs[0].dir = alpha;
+        s.pegs[0].at = s.t - 0.2;
         s
     }
 
@@ -161,6 +177,7 @@ impl Swing {
                 dir: 0.0,
                 hit: false,
                 landed: false,
+                at: -10.0,
             });
         }
     }
@@ -181,6 +198,8 @@ impl Swing {
             p.fall = -f.max(0.0001); // negative: rising, by the share left
         }
         self.risen = now;
+        // the mark has long since lifted into its place
+        self.lifted = None;
         self.phase = Phase::Playing;
         self.started = None;
         self.trace.clear();
@@ -196,13 +215,21 @@ impl Swing {
             self.reset(now);
         }
         self.started = Some(now);
+        self.last_knock = now;
         self.trace.clear();
         self.events.push(Event::Began);
     }
 
     /// The colour the bob's light has now: the player's while a round is theirs.
     pub fn playing(&self) -> Option<usize> {
-        self.started.map(|_| self.colour)
+        // (once the ring is down the colour has moved on to the next player, whose round it isn't yet)
+        match self.phase {
+            Phase::Playing => self.started.map(|_| self.colour),
+            Phase::Lying(_) => self
+                .lifted
+                .and_then(|(i, _)| self.marks.get(i))
+                .map(|m| m.colour),
+        }
     }
 
     /// Steps the swing on by `dt` seconds while the floor turns by `turn` radians (phone and finger, beyond
@@ -254,6 +281,9 @@ impl Swing {
                 let speed = v.abs().clamp(0.15, 1.0);
                 p.spin = 1.2 + 2.2 * speed;
                 p.fall = 0.001;
+                p.at = self.t;
+                self.last_knock = self.t;
+                self.struck = self.t;
                 self.events.push(Event::Knock(i, speed));
             }
         }
@@ -290,19 +320,34 @@ impl Swing {
     fn round(&mut self) {
         match self.phase {
             Phase::Playing => {
+                if self
+                    .started
+                    .is_some_and(|_| self.t - self.last_knock > LAPSE)
+                {
+                    // nothing down for a long while: the round is let go, the Earth plays on alone
+                    self.started = None;
+                }
                 if self.pegs.iter().all(|p| p.hit) {
                     self.phase = Phase::Lying(self.t);
-                    self.events.push(Event::Cleared);
+                    self.events.push(Event::Cleared(self.started.is_some()));
                     if let Some(s) = self.started {
-                        if self.marks.len() >= MARKS {
-                            self.marks.remove(0);
-                        }
-                        self.marks.push(Mark {
+                        // each colour keeps one plate: a player's new round takes the place of their last
+                        let mark = Mark {
                             seconds: (self.t - s) as f32,
                             swings: self.trace.clone(),
                             colour: self.colour,
-                        });
-                        self.lifted = Some((self.marks.len() - 1, self.t));
+                        };
+                        let at = match self.marks.iter().position(|m| m.colour == self.colour) {
+                            Some(i) => {
+                                self.marks[i] = mark;
+                                i
+                            }
+                            None => {
+                                self.marks.push(mark);
+                                self.marks.len() - 1
+                            }
+                        };
+                        self.lifted = Some((at, self.t));
                         self.colour = (self.colour + 1) % MARKS;
                     }
                 }
@@ -343,6 +388,9 @@ impl Swing {
             if v.len() < 2 || v[0] < 0.0 || v[0] >= MARKS as f32 {
                 continue;
             }
+            if marks.iter().any(|m: &Mark| m.colour == v[0] as usize) {
+                continue;
+            }
             marks.push(Mark {
                 colour: v[0] as usize,
                 seconds: v[1].clamp(0.0, 3600.0),
@@ -361,6 +409,24 @@ impl Default for Swing {
     }
 }
 
+/// A player who aims: each half-swing the floor is turned to bring the nearest standing peg under the end
+/// the bob is going to, no faster than `most` radians a second (for the tests and the tuning table).
+pub fn aim(s: &Swing, dt: f32, most: f32) -> f32 {
+    let going_out = -(omega() * s.t).sin() >= 0.0;
+    let end = if going_out { s.alpha } else { s.alpha + PI };
+    let Some(e) = s
+        .pegs
+        .iter()
+        .filter(|p| !p.hit)
+        .map(|p| wrap(end - p.psi))
+        .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+    else {
+        return 0.0;
+    };
+    let earth = if s.on[0] { EARTH * dt } else { 0.0 };
+    (e - earth).clamp(-most * dt, most * dt)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -372,37 +438,47 @@ mod tests {
         }
     }
 
+    fn clear(s: &mut Swing, most: f64, mut turn: impl FnMut(&Swing, f32) -> f32) -> f64 {
+        let dt = 1.0 / 60.0;
+        let mut secs = 0.0;
+        while s.marks.is_empty() && secs < most {
+            let t = turn(s, dt as f32);
+            s.step(dt, t, 0.0);
+            secs += dt;
+        }
+        secs
+    }
+
     #[test]
     fn the_earth_alone_clears_the_ring_in_a_minute_and_a_half() {
         let mut s = Swing::new();
-        run(&mut s, 100.0, 0.0);
-        assert!(
-            s.pegs.iter().all(|p| p.hit) || matches!(s.phase, Phase::Lying(_)) || s.risen > 0.0
-        );
+        run(&mut s, 110.0, 0.0);
+        assert!(s.risen > 0.0, "the ring stood again");
         assert!(s.marks.is_empty(), "the Earth alone leaves no mark");
     }
 
     #[test]
-    fn a_player_turning_steadily_clears_it_faster_and_leaves_a_mark() {
+    fn aiming_beats_spinning_and_leaves_a_mark() {
         let mut s = Swing::new();
         s.begin(s.t);
-        // a steady turn with the Earth, 3° a second
-        let mut secs = 0.0;
-        while s.marks.is_empty() && secs < 120.0 {
-            run(&mut s, 0.5, 3.0f32.to_radians());
-            secs += 0.5;
-        }
+        let aimed = clear(&mut s, 120.0, |s, dt| aim(s, dt, 2.0));
         assert_eq!(s.marks.len(), 1);
-        assert!(s.marks[0].seconds < 45.0, "{}", s.marks[0].seconds);
         assert_eq!(s.colour, 1);
+        assert!(aimed < 40.0, "{aimed}");
+        let mut u = Swing::new();
+        u.begin(u.t);
+        let spun = clear(&mut u, 120.0, |_, dt| 90f32.to_radians() * dt);
+        assert!(spun > aimed * 1.3, "spun {spun} aimed {aimed}");
     }
 
     #[test]
-    fn a_held_plane_knocks_nothing() {
+    fn a_held_plane_knocks_nothing_and_the_round_lets_go() {
         let mut s = Swing::new();
         s.on[1] = false;
+        s.begin(s.t);
         run(&mut s, 30.0, 0.0);
         assert!(s.pegs.iter().filter(|p| p.hit).count() <= 3);
+        assert!(s.started.is_none(), "the round was let go");
     }
 
     #[test]
@@ -423,23 +499,40 @@ mod tests {
 mod tune {
     use super::*;
 
-    /// How long a steady turn (with the Earth) takes to clear the ring, by its speed: prints the table.
-    /// `cargo test --release -p pendulum --lib tune -- --nocapture`
+    /// How long a steady turn (with the Earth) takes to clear the ring, by its speed, and an aiming player:
+    /// prints the table. `cargo test --release -p pendulum --lib tune -- --nocapture`
     #[test]
     fn clear_times_by_turn() {
-        for deg in [
-            0.0f32, 1.0, 2.0, 3.0, 4.0, 5.0, 5.5, 6.0, 6.5, 7.0, 8.0, 10.0, 14.0, 20.0,
-        ] {
+        let dt = 1.0 / 60.0;
+        let mut worst: f32 = 0.0;
+        for k in 0..=80 {
+            let deg = -20.0 + k as f32 * 0.75;
             let mut s = Swing::new();
             s.begin(s.t);
-            let dt = 1.0 / 60.0;
             let mut secs = 0.0;
-            while s.marks.is_empty() && secs < 200.0 {
+            while s.marks.is_empty() && s.started.is_some() && secs < 200.0 {
                 s.step(dt, deg.to_radians() * dt as f32, 0.0);
                 secs += dt;
             }
             let left = s.pegs.iter().filter(|p| !p.hit).count();
-            println!("{deg:>5}°/s: cleared in {secs:6.1} s (left {left})");
+            worst = worst.max(secs as f32);
+            println!(
+                "{deg:>6.2}°/s: {secs:6.1} s (left {left}, swings {})",
+                s.trace.len()
+            );
         }
+        for most in [0.5f32, 1.0, 2.0, 4.0] {
+            let mut s = Swing::new();
+            s.begin(s.t);
+            let mut secs = 0.0;
+            while s.marks.is_empty() && secs < 200.0 {
+                let t = aim(&s, dt as f32, most);
+                s.step(dt, t, 0.0);
+                secs += dt;
+            }
+            let swings = s.marks.first().map_or(0, |m| m.swings.len());
+            println!("aimed ≤{most} rad/s: {secs:6.1} s, {swings} swings");
+        }
+        println!("worst steady: {worst:.1} s");
     }
 }

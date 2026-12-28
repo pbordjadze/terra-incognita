@@ -8,7 +8,11 @@
 //! Drawn as Alexeieff and Parker's totalisation (Paris, from 1947): in the dark, a light on a pendulum filmed
 //! with the shutter held open, so its path is a solid of light on every frame (`scene.rs`, `plate.rs`).
 
+#[cfg(test)]
+mod aimed;
+mod hall;
 pub mod plate;
+mod plates;
 pub mod scene;
 mod sound;
 pub mod swing;
@@ -23,8 +27,11 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 
 /// Where it is: the Panthéon, Paris (lon, lat).
 pub const PLACE: (f64, f64) = (2.3463, 48.8462);
-/// How far the phone must turn (degrees) before a round is the player's.
+/// How far the phone must turn (degrees) from where it has lately rested before a round is the player's.
 const START_TURN: f32 = 6.0;
+/// How quickly "where it has lately rested" follows the phone (s): a compass's slow wander or jitter never
+/// gets 6° from it, a hand's turn does.
+const REST: f32 = 2.5;
 /// The compass eased this quickly (s): its readings jitter.
 const SETTLE: f32 = 0.12;
 
@@ -38,7 +45,7 @@ pub struct Pendulum {
     heading: Option<f32>,
     eased: f32,
     wanted: f32,
-    turned: f32,
+    rest: f32,
     /// The finger on the ring: its id and the floor angle it holds.
     finger: Option<(u64, f32)>,
     finger_turn: f32,
@@ -65,15 +72,15 @@ impl Pendulum {
                     let pan = self.pan_of(i);
                     self.ears.hit(Hit::Land { vel: v, pan });
                 }
-                Event::Cleared => {
+                Event::Cleared(marked) => {
                     self.ears.hit(Hit::Lift);
-                    if self.swing.lifted.is_some() {
+                    if marked {
                         ctx.feel(Haptic::Thud);
                     }
                 }
                 Event::Stood => {
                     self.ears.hit(Hit::Drop);
-                    self.turned = 0.0;
+                    self.rest = self.eased;
                 }
                 Event::Began => {}
             }
@@ -97,6 +104,7 @@ impl Pendulum {
             .filter(|h| h.is_finite())
         else {
             self.heading = None;
+            self.rest = self.eased;
             return 0.0;
         };
         if let Some(last) = self.heading {
@@ -110,7 +118,7 @@ impl Pendulum {
         let k = 1.0 - (-dt / SETTLE).exp();
         let step = (self.wanted - self.eased) * k;
         self.eased += step;
-        self.turned += step.abs();
+        self.rest += (self.eased - self.rest) * (1.0 - (-dt / REST).exp());
         // the top of the phone turned clockwise (seen from above) turns the floor clockwise
         -step.to_radians()
     }
@@ -119,7 +127,7 @@ impl Pendulum {
 impl Toy for Pendulum {
     fn senses(&self) -> toy_kit::Senses {
         toy_kit::Senses {
-            shake: true,
+            shake: false,
             gravity: false,
             field: false,
             heading: true,
@@ -137,7 +145,7 @@ impl Toy for Pendulum {
             heading: None,
             eased: 0.0,
             wanted: 0.0,
-            turned: 0.0,
+            rest: 0.0,
             finger: None,
             finger_turn: 0.0,
             t: 0.0,
@@ -193,7 +201,7 @@ impl Toy for Pendulum {
         self.t = t;
         let dts = (dt as f32).clamp(0.0, 0.1);
         let phone = self.phone(ctx, dts);
-        if self.turned > START_TURN {
+        if (self.eased - self.rest).abs() > START_TURN {
             self.swing.begin(self.swing.t);
         }
         let by_touch = std::mem::take(&mut self.finger_turn);
@@ -232,8 +240,6 @@ impl Toy for Pendulum {
         self.plate
             .print(&ctx.gpu, target, size, ctx.ppp as f32, frame, expose);
     }
-
-    fn shaken(&mut self, _ctx: &mut Ctx) {}
 
     fn save(&self) -> Option<String> {
         Some(self.swing.save())
@@ -319,8 +325,8 @@ impl Toy for Pendulum {
         Some(info::Rules::new(
             &[
                 "The Panthéon, Paris, 1851: a 28 kg bob on a 67 m wire. Why does its swing turn?",
-                "It doesn't: the Earth turns the floor under it, 11° an hour at Paris. Here an hour takes six seconds. The rules are above.",
-                "Turn the phone, or drag round the ring, and the floor turns faster. Clear the pegs, then pass it on.",
+                "It doesn't: the Earth turns the floor under it, 11° an hour at Paris, a tick on the floor. Here an hour takes six seconds. The rules are above.",
+                "Turn the phone, or drag the ring, to bring a standing peg under each swing as it comes. Spin it and the bob falls between them. Fewest swings, then pass it on.",
             ],
             "",
         ))

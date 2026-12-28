@@ -301,7 +301,7 @@ impl Sound {
         };
         let mut parts = [Partial::default(); 4];
         for (p, (m, a, tau)) in parts.iter_mut().zip(modes) {
-            *p = Partial::new(f * m, a * vel * 0.24, tau, rate);
+            *p = Partial::new(f * m, a * vel * 0.45, tau, rate);
         }
         if self.wood.len() >= MAX_WOOD {
             let old = (0..self.wood.len())
@@ -312,7 +312,7 @@ impl Sound {
         self.wood.push(Wood {
             parts,
             pan,
-            click: 0.12 * vel,
+            click: 0.3 * vel,
             age: 0.0,
         });
     }
@@ -359,7 +359,7 @@ impl Sound {
             .air
             .tick(n, 180.0 + 520.0 * speed.abs(), 0.9, rate)
             .band;
-        let air = air * self.level[0] * 1.1;
+        let air = air * self.level[0] * 0.5;
         // the floor turned: stone grinding on its bearing
         let grind = self
             .grind

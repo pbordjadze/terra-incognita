@@ -6,9 +6,10 @@
 //!
 //! The camera: a pinhole on the gallery, above and south of the ring, looking down into it (metres).
 
-use crate::swing::{self, Swing, AMP, BOB, PEGS, PEG_H, PEG_R, RING, WIRE};
+use crate::swing::{self, Swing, AMP, BOB, RING, WIRE};
+use crate::{hall, plates};
 use std::collections::VecDeque;
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::TAU;
 use toy_kit::paint::Painter;
 
 /// How long the shutter stays open for each frame (s, swing time): more than half of a swing's half.
@@ -65,7 +66,7 @@ impl Cam {
         let up = cross(right, fwd);
         let (w, h) = (size[0].max(1.0), size[1].max(1.0));
         let d = dot(sub([0.0, 0.0, 0.0], eye), fwd);
-        let f = (0.46 * w * d / (AMP + 0.7)).min(0.36 * h * d / (AMP + 0.7));
+        let f = (0.47 * w * d / (RING + 0.9)).min(0.36 * h * d / (RING + 0.9));
         let mut cam = Cam {
             eye,
             right,
@@ -126,7 +127,7 @@ pub fn sand(seed: u32) -> Vec<([f32; 2], f32)> {
         .map(|_| {
             let a = rnd() * TAU;
             // a ridge: most grains near its crest, a few strewn
-            let r = RING + 0.62 + (rnd() + rnd() + rnd() - 1.5) * 0.22;
+            let r = AMP - 0.3 + (rnd() + rnd() + rnd() - 1.5) * 0.22;
             ([r * a.cos(), r * a.sin()], rnd().powi(3))
         })
         .collect()
@@ -177,7 +178,7 @@ impl History {
     }
 }
 
-fn gel(c: [f32; 3], k: f32) -> [f32; 4] {
+pub fn gel(c: [f32; 3], k: f32) -> [f32; 4] {
     [c[0], c[1], c[2], k]
 }
 
@@ -196,86 +197,10 @@ pub struct Look<'a> {
 pub fn expose(p: &mut Painter, s: &Swing, l: &Look) {
     let rot = s.touch;
     let light = s.playing().map_or(PLAIN, |c| GELS[c]);
-    floor(p, s, l, rot, light);
-    pegs(p, s, l, rot);
+    hall::floor(p, s, l, rot, light);
+    hall::pegs(p, s, l, rot);
     sail(p, s, l, light);
-    marks(p, s, l);
-}
-
-fn turned(q: [f32; 2], rot: f32) -> [f32; 2] {
-    let (sn, cs) = rot.sin_cos();
-    [q[0] * cs - q[1] * sn, q[0] * sn + q[1] * cs]
-}
-
-fn floor(p: &mut Painter, s: &Swing, l: &Look, rot: f32, light: [f32; 3]) {
-    let cam = l.cam;
-    // the sand ridge, each grain a glint of the raking light
-    for &(q, k) in l.sand {
-        let w = turned(q, rot);
-        let at = cam.project([w[0], w[1], 0.0]);
-        let r = (0.025 * cam.scale([w[0], w[1], 0.0])).max(0.6 * l.ppp);
-        p.glow(at, at, r, r, [0.85, 0.74, 0.58, 0.05 + 0.28 * k]);
-    }
-    // the stylus's line across the floor at every swing this round, fainter the longer ago
-    let n = s.trace.len();
-    for (i, &a) in s.trace.iter().enumerate() {
-        let age = (n - i) as f32;
-        let k = 0.10 * (0.45 + 0.55 * (-age / 30.0).exp());
-        line_across(p, cam, a + rot, AMP, gel(light, k), 0.012, l.ppp);
-    }
-}
-
-fn line_across(p: &mut Painter, cam: &Cam, a: f32, r: f32, c: [f32; 4], wide: f32, ppp: f32) {
-    let (sn, cs) = a.sin_cos();
-    let mut last = cam.project([-r * cs, -r * sn, 0.0]);
-    for k in 1..=6 {
-        let x = -r + 2.0 * r * k as f32 / 6.0;
-        let q = [x * cs, x * sn, 0.0];
-        let at = cam.project(q);
-        let w = (wide * cam.scale(q)).max(0.5 * ppp);
-        p.glow(last, at, w, w * 1.5, c);
-        last = at;
-    }
-}
-
-fn pegs(p: &mut Painter, s: &Swing, l: &Look, rot: f32) {
-    let cam = l.cam;
-    for peg in &s.pegs {
-        let base = turned([RING * peg.psi.cos(), RING * peg.psi.sin()], rot);
-        let dir = turned([peg.dir.cos(), peg.dir.sin()], rot);
-        // a peg falling through the exposure leaves its fall as a fan: a few of its places
-        let (lo, hi, n) = if peg.fall > 0.0 && peg.fall < FRAC_PI_2 {
-            let back = (peg.spin.abs() * EXPOSURE as f32 * 0.5).min(peg.fall);
-            (peg.fall - back, peg.fall, 7)
-        } else {
-            (peg.fall.abs(), peg.fall.abs(), 1)
-        };
-        // a rising peg is drawn by how far it has still to rise
-        let lit = if peg.fall < 0.0 || !peg.hit {
-            0.9
-        } else {
-            0.9 - 0.45 * (peg.fall / FRAC_PI_2)
-        };
-        for k in 0..n {
-            let f = if n == 1 {
-                hi
-            } else {
-                lo + (hi - lo) * k as f32 / (n - 1) as f32
-            };
-            let top = [
-                base[0] + dir[0] * PEG_H * f.sin(),
-                base[1] + dir[1] * PEG_H * f.sin(),
-                PEG_H * f.cos() + PEG_R * f.sin(),
-            ];
-            let foot = [base[0], base[1], PEG_R * f.sin()];
-            let (a, b) = (cam.project(foot), cam.project(top));
-            let w = PEG_R * cam.scale(foot) * 0.8;
-            let k_light = lit / n as f32 * if n > 1 { 2.2 } else { 1.0 };
-            p.glow(a, b, w, w * 0.5, [1.0, 0.86, 0.66, 0.55 * k_light]);
-            // the lamp's catch on its cap
-            p.glow(b, b, w * 0.7, w, [1.0, 0.95, 0.85, 0.35 * k_light]);
-        }
-    }
+    plates::marks(p, s, l);
 }
 
 fn sail(p: &mut Painter, s: &Swing, l: &Look, light: [f32; 3]) {
@@ -315,55 +240,12 @@ fn sail(p: &mut Painter, s: &Swing, l: &Look, light: [f32; 3]) {
         last = Some(at);
         if i == STEPS {
             p.glow(at, at, br * 0.9, br * 1.6, gel(light, 0.22));
-        }
-    }
-}
-
-/// Where mark `i` of `n` hangs (px) and its radius: a row along the foot of the screen.
-pub fn mark_at(i: usize, size: [f32; 2], ppp: f32) -> ([f32; 2], f32) {
-    let r = 32.0 * ppp;
-    let gap = r * 2.75;
-    let row = swing::MARKS as f32;
-    let x0 = size[0] * 0.5 - gap * (row - 1.0) * 0.5;
-    ([x0 + gap * i as f32, size[1] - 92.0 * ppp], r)
-}
-
-fn marks(p: &mut Painter, s: &Swing, l: &Look) {
-    for (i, m) in s.marks.iter().enumerate() {
-        let (mut c, mut r) = mark_at(i, l.size, l.ppp);
-        let mut k = 1.0;
-        if let Some((j, at)) = s.lifted {
-            // a mark just made lifts from the floor's ring into its place
-            let u = ((s.t - at) / 1.4).clamp(0.0, 1.0) as f32;
-            if j == i && u < 1.0 {
-                let e = u * u * (3.0 - 2.0 * u);
-                let o = l.cam.project([0.0, 0.0, 0.0]);
-                let ring = (l.cam.project([AMP, 0.0, 0.0])[0] - o[0]).abs();
-                c = [o[0] + (c[0] - o[0]) * e, o[1] + (c[1] - o[1]) * e];
-                r = ring + (r - ring) * e;
-                k = 0.5 + 0.5 * e;
+            // the bob's lamp flares where it strikes a peg
+            let struck = s.struck - l.t;
+            let flare = (1.0 + struck as f32 / 0.35).clamp(0.0, 1.0);
+            if struck <= 0.0 && flare > 0.0 {
+                p.glow(at, at, br * 1.4, br * 2.6, [1.0, 0.95, 0.85, 0.6 * flare]);
             }
-        }
-        let gelc = GELS[m.colour % GELS.len()];
-        // the plate's rim
-        p.glow_ring(c, r, 0.9 * l.ppp, 1.0 * l.ppp, gel(gelc, 0.35 * k));
-        // a line through it for every swing the round took: the fewer, the quicker
-        for &a in &m.swings {
-            let (sn, cs) = a.sin_cos();
-            let d = [cs * r * 0.86, -sn * r * 0.86];
-            p.glow(
-                [c[0] - d[0], c[1] - d[1]],
-                [c[0] + d[0], c[1] + d[1]],
-                0.7 * l.ppp,
-                0.8 * l.ppp,
-                gel(gelc, 0.55 * k),
-            );
-        }
-        // its pegs, lying round it
-        for j in 0..PEGS {
-            let a = j as f32 * TAU / PEGS as f32;
-            let q = [c[0] + a.cos() * r * 1.12, c[1] - a.sin() * r * 1.12];
-            p.glow(q, q, 0.9 * l.ppp, 0.7 * l.ppp, gel(gelc, 0.4 * k));
         }
     }
 }
