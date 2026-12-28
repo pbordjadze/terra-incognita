@@ -44,3 +44,27 @@ median seed) | Ship: yes, for the coordinator's look
 Maker's answer: left. The arc is the lamp's honest picture of water standing up against the reef, and
 the round turned up only polish. · Conductor: done, three rounds (the cap). A fresh critic is still owed;
 the feel of a finger and the sound on a phone's speaker are unjudged.
+
+## Fresh round 1 · 2026-12-03 ET · build 519679ae · critic: a fresh agent, from the evidence only
+First: shimmering silver water moving at once, two speckled shells, the dotted rays curling round the
+upper shell for the first seconds (the film's best moment), then a grey grid like cobblestones in which
+the swell's heading is lost | Weakest: the open sea is already a checkerboard of crossed waves, so the
+lee's crossing is nothing special; mid-grey and soft where a projected ripple tank is dark with hard bright
+lines | Change, ranked: one clean train of parallel crests in the open sea, the crossing only behind the
+shells; a dark field with thin sharp bright crests; the notches; the rays back after each touch or turn,
+not once only; a dark band down the left edge | Earlier open point: the upstream arc and notch still
+show, worse: hard black blobs with white rims, flickering | Sound: one low thump every 1.1 s at about
+−19 dB, unchanged by a drag; a clock, not a sea | Works: a dragged shell's curved wake rings |
+Couldn't judge: the feel of a finger, a phone's frame rate and speaker, a new shell being set down |
+Ship: no
+Maker's answer: taken. The scatter was measured against a bare tank (`tests/tank.rs`,
+`what_a_shell_scatters`): upstream of a shell 0.39 rms of a unit swell, the reef's lossy rim throwing
+back more than it took. The rim is gone; away from the shoals the water is drawn gently back to the bare
+swell, least in a wedge behind each island (upstream 0.14 now), so the crests run straight and cross only
+in the lee; the edges make the swell the grid carries, so they throw nothing back. The paper is dark with
+the crests bright and thin; the heaped water by a shell bends the light a little less, a fold's light is
+held smoothly, and the light is a pixel or two soft, so the flat slabs at the shells' edges are gone
+(a little sawtooth is left in the brightest folds right against a shell). The rays run round each shell
+in turn whenever the last have faded and the water is left alone. The bar's stroke is as hard as the
+sea running out of the far side, and a dragged shell washes. No band down the left edge was found in the
+columns' mean light. · Conductor: continue (round 2 owed)
