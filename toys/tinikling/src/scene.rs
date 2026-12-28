@@ -48,6 +48,8 @@ pub struct Pose {
     pub resting: bool,
     /// a perfect step's landing marks (1 just landed, fading to 0)
     pub spark: f64,
+    /// which way she's hopping, as much as she is (−1 left .. 1 right)
+    pub travel: f64,
     /// any step's dust (1 just landed, fading to 0)
     pub dust: f64,
 }
@@ -193,7 +195,7 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
     let bounce = if caught {
         (pose.caught * TAU * 2.4).sin().abs() * 0.1
     } else {
-        pose.up * 0.26
+        pose.up * (0.22 + 0.12 * pose.travel.abs().min(1.0) / pose.up.max(0.05))
     };
     let base = v(x, bounce, 0.0);
     let ground = v(x, 0.0, 0.0);
@@ -208,9 +210,11 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
         &|q| ((q[0] - ground[0]) / sh_r).powi(2) + ((q[1] - ground[1]) / 0.06).powi(2) < 1.0,
         &|_| 0.4,
     );
-    let waist = [base[0], base[1] + 0.9];
-    let sh = [base[0], base[1] + 1.2];
-    let head_c = [base[0], base[1] + 1.43];
+    // she leans into the way she's hopping, and her skirt swings behind
+    let lean = 0.11 * pose.travel;
+    let waist = [base[0] + lean * 0.4, base[1] + 0.9];
+    let sh = [base[0] + lean, base[1] + 1.2];
+    let head_c = [base[0] + lean * 1.25, base[1] + 1.43];
     let hem = base[1] + 0.4 + 0.04 * pose.up;
     let down = if pose.left_foot { -1.0 } else { 1.0 };
     let lift = 0.12 + 0.22 * pose.up + if caught { 0.3 } else { 0.0 };
@@ -222,6 +226,8 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
         down,
         lift,
         hw: 0.27 + 0.05 + 0.14 * pose.up,
+        swing: -0.08 * pose.travel,
+        up: pose.up,
     };
     legs(p, &b);
     skirt(p, &b, pose);
@@ -238,24 +244,31 @@ struct Body {
     /// the foot she's on (−1 left, 1 right), how high the other is lifted
     down: f64,
     lift: f64,
-    /// the skirt's half-width at the hem
+    /// the skirt's half-width at the hem, and how far its hem swings across
     hw: f64,
+    swing: f64,
+    /// how high in her hop (0..1): both knees tuck at the top
+    up: f64,
 }
 
 fn legs(p: &mut Pencil, b: &Body) {
-    let (base, hem, down, lift) = (b.base, b.hem, b.down, b.lift);
-    // the legs: the foot she's on straight down, the other bent up behind
+    let (base, hem, down, lift) = (b.base, b.base[1] + 0.44, b.down, b.lift);
+    let _ = b.hem;
+    let tuck = 0.13 * b.up;
+    let hx = base[0] + b.swing * 0.5;
+    // the legs: the foot she's on straight down (tucked up a little at the top of a hop), the other
+    // bent up behind
     figure::leg(
         p,
-        [base[0] + down * 0.07, hem + 0.05],
-        [base[0] + down * 0.1, base[1] + 0.2],
-        [base[0] + down * 0.08, base[1] + 0.02],
+        [hx + down * 0.07, hem + 0.05],
+        [base[0] + down * 0.12 - b.swing, base[1] + 0.2 + tuck],
+        [base[0] + down * 0.08, base[1] + 0.02 + tuck],
         down,
         0.05,
     );
     figure::leg(
         p,
-        [base[0] - down * 0.07, hem + 0.05],
+        [hx - down * 0.07, hem + 0.05],
         [base[0] - down * 0.2, base[1] + 0.12 + lift * 0.6],
         [base[0] - down * 0.12, base[1] + lift],
         -down,
@@ -264,19 +277,23 @@ fn legs(p: &mut Pencil, b: &Body) {
 }
 
 fn skirt(p: &mut Pencil, b: &Body, pose: &Pose) {
-    let (base, waist, hem, hw) = (b.base, b.waist, b.hem, b.hw);
-    // the patadyong: a wrapped skirt to below the knee, flaring as she hops, its plaid hatched both ways
+    let (waist, hem, hw) = (b.waist, b.hem, b.hw);
+    // the patadyong: a wrapped skirt to below the knee, flaring as she hops and swinging behind her,
+    // its plaid hatched both ways
+    let hc = b.base[0] + b.swing;
+    let mid = move |u: f64| hc + (waist[0] - hc) * u;
     let inside = move |q: [f64; 2]| {
         let u = (q[1] - hem) / (waist[1] - hem);
         let half = hw + (0.16 - hw) * u;
-        (0.0..=1.0).contains(&u) && (q[0] - base[0]).abs() < half
+        (0.0..=1.0).contains(&u) && (q[0] - mid(u)).abs() < half
     };
     for k in 0..4 {
         let u = k as f64 / 3.0;
         let y = hem + (waist[1] - hem) * u;
         let half = hw + (0.16 - hw) * u;
-        p.paper_band([base[0] - half * 0.8, y], [base[0] + half * 0.8, y], 0.12);
+        p.paper_band([mid(u) - half * 0.8, y], [mid(u) + half * 0.8, y], 0.12);
     }
+    let base = [hc, b.base[1]];
     p.curve(
         [base[0] - hw, hem],
         [base[0], hem - 0.05 - 0.04 * pose.up],
@@ -325,7 +342,10 @@ fn top(p: &mut Pencil, b: &Body, pose: &Pose) {
         } else {
             (
                 [a[0] + side * 0.2, a[1] - 0.16],
-                [base[0] + side * (hw + 0.02), hem + 0.15],
+                [
+                    base[0] + b.swing + side * (hw + 0.02),
+                    hem + 0.15 + 0.12 * b.up,
+                ],
             )
         };
         figure::arm(p, a, e, h, 0.04);

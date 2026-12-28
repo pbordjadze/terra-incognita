@@ -80,7 +80,7 @@ impl Tinikling {
         let t = self.t;
         let d = &self.dance;
         let (open, lift) = d.poles(t);
-        let (x, up, foot) = d.dancer(t);
+        let (x, up, foot, travel) = d.dancer(t);
         let caught = if d.mode == Mode::Caught {
             t - d.since
         } else {
@@ -95,6 +95,7 @@ impl Tinikling {
             x,
             up,
             left_foot: scene::left(foot),
+            travel,
             caught,
             cheer,
             pulse,

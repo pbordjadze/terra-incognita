@@ -363,19 +363,22 @@ impl Dance {
                     return (1.0, lift);
                 }
                 let last = beats - 1.0;
-                let open = if p < last - 0.55 {
+                // they slide together over the beat before the clap and meet just after it (a frame at
+                // sixteen a second), so a step out on the beat is seen clearing them
+                let (from, to) = (last - 0.32, last + 0.12);
+                let open = if p < from {
                     1.0
-                } else if p < last {
-                    let k = (p - (last - 0.55)) / 0.55;
+                } else if p < to {
+                    let k = (p - from) / (to - from);
                     1.0 - k * k * (3.0 - 2.0 * k)
-                } else if p < last + 0.12 {
+                } else if p < to + 0.12 {
                     0.0
                 } else {
-                    let k = ((p - last - 0.12) / 0.6).min(1.0);
+                    let k = ((p - to - 0.12) / 0.5).min(1.0);
                     k * k * (3.0 - 2.0 * k)
                 };
                 // closing, they slide along the ground rather than lifting
-                let lift = if p > last - 0.55 && p < last + 0.3 {
+                let lift = if p > from && p < to + 0.2 {
                     lift * 0.25
                 } else {
                     lift
@@ -640,18 +643,20 @@ impl Dance {
     }
 
     /// The dancer's place at `t`: x across the poles (−1 out left, 0 between, 1 out right), how high
-    /// her hop has her (0..1), and which foot is down.
-    pub fn dancer(&self, t: f64) -> (f64, f64, Side) {
+    /// her hop has her (0..1), which foot is down, and which way she's travelling (−1..1).
+    pub fn dancer(&self, t: f64) -> (f64, f64, Side, f64) {
         let x = |p: Place| match p {
             Place::In => 0.0,
             Place::Out(s) => s.sign(),
         };
         let h = self.hop;
         let u = ((t - h.at) / h.air).clamp(0.0, 1.0);
-        let e = u * u * (3.0 - 2.0 * u);
+        // away at once, settling as she lands: over the poles before they meet
+        let e = 1.0 - (1.0 - u) * (1.0 - u);
         let xs = x(h.from) + (x(h.to) - x(h.from)) * e;
         let up = (std::f64::consts::PI * u).sin();
-        (xs, up, h.foot)
+        let travel = (x(h.to) - x(h.from)).clamp(-1.0, 1.0) * up;
+        (xs, up, h.foot, travel)
     }
 
     /// For the plans and the demo: when the next beat of the dance falls (s), and its place in the bar.
