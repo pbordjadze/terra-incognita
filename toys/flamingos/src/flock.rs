@@ -23,13 +23,16 @@ pub const TOGETHER: usize = 0;
 pub const STEP: usize = 1;
 pub const FLAG: usize = 2;
 
-/// The ranks, nearest first (birds in each; fives and fours, so each rank stands in the gaps of the next).
-const RANKS: [usize; 4] = [5, 4, 5, 4];
-const MARCHERS: usize = 18;
+/// The ranks, nearest first (birds in each; threes and twos, so each rank stands in the gaps of the next):
+/// a short, deep block, so it can cross a phone's narrow view and stay in it.
+const RANKS: [usize; 6] = [3, 2, 3, 2, 3, 2];
+const MARCHERS: usize = 15;
 pub const BIRDS: usize = 64;
 /// Places apart along the march and between ranks (m).
 const ALONG: f32 = 0.64;
-const ACROSS: f32 = 0.46;
+/// Half the block's length and a body more (m).
+const HALF_BLOCK: f32 = ALONG + 0.4;
+const ACROSS: f32 = 0.42;
 /// A body's width apart (m), between a marcher and a feeder (m), the reach of a neighbour (m).
 const SPACE: f32 = 0.36;
 const APART: f32 = 0.75;
@@ -73,8 +76,7 @@ pub struct Bird {
     /// a feeder's wander, and its bill's sweep
     wander: f32,
     pub sweep: f32,
-    /// what draws it (0 brush, 1 wash), its size and a seed
-    pub kind: u8,
+    /// its size and a seed
     pub size: f32,
     pub seed: u32,
 }
@@ -105,6 +107,8 @@ pub struct Bounds {
     pub z1: f32,
     /// half the view's width a metre away (the view widens with distance)
     pub spread: f32,
+    /// the view's true half width (m) at `z` on the water: `half[0] + half[1] * z`
+    pub half: [f32; 2],
 }
 
 impl Bounds {
@@ -116,9 +120,11 @@ impl Bounds {
     fn mid(&self) -> f32 {
         (self.z0 + self.z1) * 0.5
     }
-    /// How far across the group's middle walks before it halts and turns about (m).
+    /// How far across the group's middle walks before it halts and turns about (m): the view's half
+    /// width at its nearest rank, less the block's half length and a body, so no one walks out of view.
     fn reach(&self, z: f32) -> f32 {
-        (self.spread * z * 0.85).max(0.3)
+        let near = z - ACROSS * (RANKS.len() as f32 - 1.0) * 0.5;
+        (self.half[0] + self.half[1] * near - HALF_BLOCK).max(0.25)
     }
 }
 
@@ -138,11 +144,6 @@ fn place(slot: usize) -> ([f32; 2], usize) {
         s -= n;
     }
     ([0.0, 0.0], 0)
-}
-
-/// Who draws a place: brush and wash, alternately.
-fn manner(slot: usize) -> u8 {
-    ((slot + place(slot).1) % 2) as u8
 }
 
 pub struct Flock {
@@ -195,7 +196,7 @@ impl Flock {
         let mut rng = Rng::new(seed);
         let z = bounds.mid();
         // the group comes on from the left, walking right, a little out from the shore
-        let anchor = [-bounds.reach(z) * 1.25, z];
+        let anchor = [-bounds.reach(z), z];
         let heading = 0.06;
         let mut birds = Vec::with_capacity(BIRDS);
         for i in 0..BIRDS {
@@ -228,11 +229,6 @@ impl Flock {
                 salute: 0.0,
                 wander: rng.signed(),
                 sweep: rng.unit() * TAU,
-                kind: if march {
-                    manner(i)
-                } else {
-                    (rng.unit() * 2.0) as u8 % 2
-                },
                 size: 0.9 + 0.2 * rng.unit(),
                 seed: (rng.unit() * 1e6) as u32,
             });
@@ -331,7 +327,7 @@ impl Flock {
         }
         let m = self.bounds.mid();
         self.anchor[1] = self.anchor[1].clamp(m - 0.45, m + 0.45);
-        let edge = self.bounds.reach(self.anchor[1]) * 1.3;
+        let edge = self.bounds.reach(self.anchor[1]) + 0.1;
         self.anchor[0] = self.anchor[0].clamp(-edge, edge);
         self.bout_t -= dt;
         if self.bout_t <= 0.0 {
@@ -400,7 +396,6 @@ impl Flock {
                     let b = &mut self.birds[i];
                     b.mode = Mode::March;
                     b.slot = s as u8;
-                    b.kind = manner(s);
                     b.flag = 0.6;
                 }
             }
@@ -662,6 +657,7 @@ mod tests {
             z0: 3.0,
             z1: 9.5,
             spread: 0.45,
+            half: [0.4, 0.5],
         }
     }
 
@@ -671,7 +667,7 @@ mod tests {
         for _ in 0..60 * 40 {
             f.step(1.0 / 60.0);
         }
-        assert!(f.marching > 14, "{}", f.marching);
+        assert!(f.marching > 10, "{}", f.marching);
         assert!(f.order > 0.8, "order {}", f.order);
         // it walks out to the view's sides before turning about, but no further, and keeps to the near water
         let c = f.centre().unwrap();

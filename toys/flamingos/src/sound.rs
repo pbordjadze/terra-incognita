@@ -2,6 +2,7 @@
 //! about 7 kHz, a faint hiss of grain), mixed from a few close-miked parts. The flock is the band:
 //! - every turn of a flagging head is a call, a nasal goose-like honk (formants on a buzzing reed), and
 //!   and the whole lake chatters with honks from everywhere, the far flocks a murmur like surf;
+//! - a finger wading in splashes, and the birds it parts honk as they go;
 //! - the marchers' feet slosh in the shallows, as one when they are in step, a scatter when not;
 //! - a plucked string walks with them, a note on each stride while the group marches (Karplus and
 //!   Strong's string: a burst of noise in a short delay that loses its highs each time round);
@@ -30,6 +31,8 @@ pub struct Ears {
     pub going: Ear,
     /// where the group is across the screen (-1..1)
     pub across: Ear,
+    /// 1 while a finger wades among the birds, 0 not
+    pub wading: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -210,6 +213,18 @@ impl Voice {
             for k in 0..3 {
                 self.burst(0.09, 0.25, 900.0 + 300.0 * k as f32, across);
             }
+            // the splash of someone wading in
+            self.burst(0.35, 1.0, 1100.0, across);
+        }
+        // while the finger wades: the water splashing round it, the nearest birds honking as they part
+        self.pending[2] += secs * 9.0 * e.wading.get().clamp(0.0, 1.0);
+        while self.pending[2] >= 1.0 {
+            self.pending[2] -= 1.0;
+            let loud = 0.8 + 0.2 * self.noise.uniform();
+            self.honk(loud, across);
+            let hz = 1300.0 + 600.0 * self.noise.uniform();
+            self.burst(0.1, 0.8, hz, across);
+            self.burst(0.16, 0.9, 520.0, across);
         }
         let steps = e.steps.take();
         let order = e.order.get();

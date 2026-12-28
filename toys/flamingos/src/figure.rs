@@ -1,10 +1,10 @@
 //! A lesser flamingo, drawn: its pose worked out from what the bird is doing (walking, flagging, feeding,
-//! saluting), then drawn in one of two ways, as Larkin drew each walker of *Walking* in its own manner:
-//! a calligraphic brush in carmine, or a flat pool of pink wash. Everything is in metres on the
+//! saluting), then drawn one way, as one of Larkin's walkers in *Walking*: a pale wash flooded for the body
+//! and calligraphic strokes of a carmine brush over it. Everything is in metres on the
 //! bird (x forward, y up from its feet), then put on the paper where it stands.
 
 use crate::flock::{Bird, Mode};
-use crate::hand::{bezier, Hand, INK};
+use crate::hand::{bezier, Hand};
 use std::f32::consts::PI;
 
 /// The pigments (absorbance, red green blue): the bird's rose, its legs' deeper rose, the carmine of
@@ -13,11 +13,11 @@ const ROSE: [f32; 3] = [0.06, 0.62, 0.42];
 const LEG: [f32; 3] = [0.08, 0.95, 0.62];
 const COVERT: [f32; 3] = [0.1, 1.5, 0.95];
 /// The flight feathers' dark crimson, flicked on with the brush.
-const FLIGHT: [f32; 4] = [0.4, 0.05, 0.13, 0.85];
-/// The bill's dark tip (absorbance).
-const TIP: [f32; 3] = [1.3, 1.3, 1.2];
+const FLIGHT: [f32; 4] = [0.55, 0.07, 0.18, 1.0];
+/// The bill's dark crimson, brushed.
+const BILL: [f32; 4] = [0.3, 0.04, 0.1, 1.0];
 /// The brush's carmine (a straight colour laid over).
-const CARMINE: [f32; 4] = [0.78, 0.22, 0.36, 0.9];
+const CARMINE: [f32; 4] = [0.8, 0.25, 0.38, 1.0];
 
 /// The bird in its own metres.
 struct Pose {
@@ -147,7 +147,9 @@ fn wings(h: &mut Hand, pl: &Place, ps: &Pose) {
         let m = pl.p(mid);
         h.pool(&[a, m], 0.04 * pl.k, COVERT);
         let t = pl.p([tip[0] - 0.03, tip[1] - 0.02]);
-        h.brush(&[m, t], 0.018 * pl.k, 0.003 * pl.k, FLIGHT);
+        // broad and short, inside the coverts' reach: a flick, never a quill line
+        let t = [m[0] + (t[0] - m[0]) * 0.6, m[1] + (t[1] - m[1]) * 0.6];
+        h.brush(&[m, t], 0.034 * pl.k, 0.022 * pl.k, FLIGHT);
     }
 }
 
@@ -155,51 +157,11 @@ fn neck_pts(pl: &Place, ps: &Pose) -> Vec<[f32; 2]> {
     bezier(ps.neck, 10).map(|q| pl.p(q)).collect()
 }
 
-/// The wash: the body, neck and head one pool of rose, the legs a deeper rose, black where black.
-fn wash(h: &mut Hand, pl: &Place, ps: &Pose) {
-    let k = pl.k;
-    h.pool(
-        &[pl.p(ps.tail), pl.p(lerp(ps.tail, ps.chest, 0.5))],
-        ps.belly * k * 0.6,
-        ROSE,
-    );
-    h.pool(
-        &[
-            pl.p(lerp(ps.tail, ps.chest, 0.4)),
-            pl.p(lerp(ps.tail, ps.chest, 0.75)),
-        ],
-        ps.belly * k * 1.05,
-        ROSE,
-    );
-    let n = neck_pts(pl, ps);
-    let mut prev = n[0];
-    for (i, q) in n.iter().enumerate().skip(1) {
-        let w = (0.024 - 0.008 * i as f32 / 10.0) * k;
-        h.pool(&[prev, *q], w, ROSE);
-        prev = *q;
-    }
-    h.pool(&[pl.p(ps.head)], 0.03 * k, ROSE);
-    h.pool(&[pl.p(ps.bill[1]), pl.p(ps.bill[2])], 0.0055 * k, TIP);
-    h.pool(
-        &[pl.p(ps.bill[0]), pl.p(ps.bill[1])],
-        0.0075 * k,
-        [0.3, 1.6, 1.3],
-    );
-    for i in 0..2 {
-        h.pool(
-            &[pl.p(ps.hip), pl.p(ps.knees[i]), pl.p(ps.feet[i])],
-            0.0085 * k,
-            LEG,
-        );
-    }
-    wings(h, pl, ps);
-}
-
 /// The brush: carmine strokes, each laid once (the neck one sweep thinning to the head, the back one broad
 /// stroke), thin legs with a knot at the joint, the bill in ink; a pale wash flooded under it, off register.
 fn brush(h: &mut Hand, pl: &Place, ps: &Pose) {
     let k = pl.k;
-    let off = [h.rng.signed() * 0.02, h.rng.signed() * 0.015];
+    let off = [h.rng.signed() * 0.008, h.rng.signed() * 0.006];
     let sh = |q: [f32; 2]| [q[0] + off[0], q[1] + off[1]];
     h.pool(
         &[pl.p(sh(ps.tail)), pl.p(sh(ps.chest))],
@@ -215,20 +177,9 @@ fn brush(h: &mut Hand, pl: &Place, ps: &Pose) {
         pl.p(ps.chest),
     ];
     h.brush(&back, 0.03 * k, 0.05 * k, CARMINE);
-    let belly = [
-        pl.p([ps.tail[0] + 0.04, ps.tail[1] - 0.05]),
-        pl.p([ps.chest[0] - 0.02, ps.chest[1] - 0.05]),
-    ];
-    h.brush(
-        &belly,
-        0.02 * k,
-        0.012 * k,
-        [CARMINE[0], CARMINE[1], CARMINE[2], 0.55],
-    );
     for i in 0..2 {
         let leg = [pl.p(ps.hip), pl.p(ps.knees[i]), pl.p(ps.feet[i])];
-        h.brush(&leg, 0.006 * k, 0.0045 * k, [0.72, 0.18, 0.3, 0.95]);
-        h.dot(leg[1], 0.008 * k, 0.5);
+        h.brush(&leg, 0.008 * k, 0.006 * k, [0.72, 0.18, 0.3, 1.0]);
     }
     h.brush(
         &[pl.p(ps.head), pl.p(ps.bill[0])],
@@ -238,9 +189,9 @@ fn brush(h: &mut Hand, pl: &Place, ps: &Pose) {
     );
     h.brush(
         &[pl.p(ps.bill[0]), pl.p(ps.bill[1]), pl.p(ps.bill[2])],
-        0.006 * k,
-        0.0025 * k,
-        [INK[0], INK[1], INK[2], 0.85],
+        0.009 * k,
+        0.005 * k,
+        BILL,
     );
     wings(h, pl, ps);
 }
@@ -293,8 +244,5 @@ pub fn draw(h: &mut Hand, b: &Bird, at: [f32; 2], k: f32, heading_x: f32) {
     let sx = if heading_x >= 0.0 { 1.0 } else { -1.0 } * heading_x.abs().max(0.3);
     let pl = Place { at, k, sx };
     reflection(h, &pl, &ps);
-    match b.kind {
-        0 => brush(h, &pl, &ps),
-        _ => wash(h, &pl, &ps),
-    }
+    brush(h, &pl, &ps);
 }

@@ -25,9 +25,9 @@ const HILL: [f32; 3] = [0.3, 0.24, 0.17];
 const SAND: [f32; 3] = [0.025, 0.06, 0.14];
 const POOL: [f32; 3] = [0.13, 0.05, 0.03];
 const RUST: [f32; 3] = [0.02, 0.1, 0.2];
-const STEAM: [f32; 3] = [0.05, 0.045, 0.035];
+const STEAM: [f32; 3] = [0.1, 0.085, 0.06];
 /// The spray and the column's water: a pale blue-grey.
-const SPRAY: [f32; 3] = [0.16, 0.1, 0.06];
+const SPRAY: [f32; 3] = [0.38, 0.24, 0.13];
 
 /// The escarpment's top above the horizon at a screen fraction across (px up, for the view's focal length).
 fn ridge(u: f32, f: f32) -> f32 {
@@ -186,7 +186,7 @@ pub fn springs(h: &mut Hand, s: &Springs) {
     for d in &s.drops {
         if let Some(p) = v.px(d.p) {
             let k = v.scale(d.p);
-            h.pool(&[p], 0.014 * k, SPRAY);
+            h.pool(&[p], 0.02 * k, SPRAY);
         }
     }
     // the steam: each puff a few pale washes, broken, so the paper shows between
@@ -223,14 +223,14 @@ fn ellipse(h: &mut Hand, c: [f32; 2], rx: f32, rz: f32, ab: [f32; 3]) {
     }
 }
 
-/// A geyser's column: a pale wash shot up with a few quick strokes of white along it.
+/// A geyser's column: a pale wash shot up with a few quick strokes of blue-grey along it.
 fn column(h: &mut Hand, c: [f32; 2], top: f32) {
     let v = h.view;
     let (Some(a), Some(b)) = (v.px([c[0], 0.0, c[1]]), v.px([c[0], top, c[1]])) else {
         return;
     };
     let k = v.scale([c[0], 0.0, c[1]]);
-    let water = [0.17, 0.11, 0.08];
+    let water = [0.3, 0.19, 0.11];
     h.pool(&[a, lerp(a, b, 0.7)], 0.06 * k, water);
     h.pool(&[lerp(a, b, 0.55), b], 0.11 * k, water);
     h.pool(&[b], 0.2 * k, STEAM);
@@ -254,7 +254,7 @@ fn column(h: &mut Hand, c: [f32; 2], top: f32) {
             ],
             0.012 * k,
             0.004 * k,
-            [0.86, 0.9, 0.94, 0.6],
+            [0.6, 0.7, 0.8, 0.75],
         );
     }
     let _ = INK;

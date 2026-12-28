@@ -6,7 +6,7 @@
 //! over them (`springs.rs`).
 //!
 //! Drawn as Ryan Larkin drew *Walking* (National Film Board of Canada, 1968): figures on white paper,
-//! each walker in its own manner, here colour wash and brush (`figure.rs`), every drawing made
+//! each walker in its own manner, here a wash with a brush over it (`figure.rs`), every drawing made
 //! anew and shot a frame at a time under the animation camera (`camera.wgsl`). The washes are pigment
 //! pooled on the sheet and dried there (`wash.rs`, `paper.wgsl`); the brush and pen lie over them
 //! (`hand.rs`). The setting is held, light, behind (`scene.rs`).
@@ -96,6 +96,7 @@ fn bounds(v: &View) -> Bounds {
         z0: 2.0,
         z1: 4.1,
         spread: (v.half_width(6.0) / 6.0 * 0.82).clamp(0.2, 1.6),
+        half: [v.half_width(0.0), v.half_width(1.0) - v.half_width(0.0)],
     }
 }
 
@@ -225,8 +226,9 @@ impl Flamingos {
         };
         e.flagging.set(flag);
         e.order.set(f.order);
-        e.marching.set(f.marching as f32 / 18.0);
+        e.marching.set(f.marching as f32 / 15.0);
         e.going.set(f.going);
+        e.wading.set(if f.wader.is_some() { 1.0 } else { 0.0 });
         e.roar.set(self.springs.roar);
         let across = f
             .centre()

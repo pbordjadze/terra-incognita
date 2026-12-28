@@ -99,3 +99,25 @@ washes. (3) The folded wing's black is gone. (4) The pen birds are dropped: ever
 the way: it crosses, halts at the far side, turns about and crosses back. Sound: the whole lake chatters,
 honks from everywhere at five to fourteen a second, more while the group flags, and more head turns honk.
 Loudness -14.3 LUFS, peak -5.8 dBFS. Words: the rules now point up to the switches.
+
+## Fresh critic, round 3 · 2026-12-03 ET · build e3dbb74 · start and wade films, stills
+
+- **Weakest:** (1) still two drawing systems in the front birds: solid wash bodies with thick red brush
+  legs beside birds of two stacked oval outlines, thin brown legs and outlined necks; (2) the march spreads
+  and drifts off the right edge before coming back; (3) thin black quill lines still stick out of the wing
+  flash; (4) the spray and shore steam are too faint against the paper; (5) a push isn't heard: the start
+  and wade spectrograms are nearly identical.
+
+**Maker:** (1) The "outline" birds were the wash manner: two pools for the body (each with the paper's
+darkened rim) and a neck of short pools that beaded, on thin wash legs. Every bird is now drawn one way: one
+pale wash body, and opaque carmine brush strokes for neck, back, legs and bill (strokes no longer lighten
+under steam or at a dry end, which beaded them into outlines too); checked in full-size frames of the start
+film at 6.5 s and the wade film at 2 s. (2) Fifteen marchers in six short ranks (three and two), turning
+about where the view's true half width at the nearest rank, less the block's half length and a body, runs
+out, so the block stays in the frame for its whole crossing. (3) The flight feathers are one broad, short
+crimson flick inside the coverts' reach. (4) Spray drops, column and steam are about twice as strong.
+(5) A finger wading in splashes (a burst on touch, then a splash and a loud honk under the finger about
+nine times a second).
+
+**Conductor (maker):** done after three rounds: the critic's points are fixed and checked in full-size
+frames; no fourth round is allowed by the brief.

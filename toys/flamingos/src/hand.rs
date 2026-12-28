@@ -59,13 +59,14 @@ impl<'a> Hand<'a> {
         if n < 2 {
             return;
         }
-        let a = col[3] * (1.0 - 0.4 * self.veil);
+        // opaque, so a stroke's overlapping segments never bead; the steam drawn over it veils it
+        let a = col[3];
         let dry = self.rng.unit();
         for k in 1..n {
             let u = k as f32 / (n - 1) as f32;
-            let r = (r0 + (r1 - r0) * u).max(self.hair());
-            // a dry brush skips a little toward its end
-            let skip = if u > 0.7 && dry > 0.6 { 0.75 } else { 1.0 };
+            // a dry brush thins a little toward its end
+            let thin = if u > 0.7 && dry > 0.6 { 0.8 } else { 1.0 };
+            let r = ((r0 + (r1 - r0) * u) * thin).max(self.hair());
             self.ink.shapes_over.push(toy_kit::paint::Shape {
                 a: pts[k - 1],
                 b: pts[k],
@@ -73,7 +74,7 @@ impl<'a> Hand<'a> {
                 ring: 0.0,
                 soft: 0.7 * self.view.ppp.sqrt(),
                 _pad: 0.0,
-                color: pm([col[0], col[1], col[2], a * skip]),
+                color: pm([col[0], col[1], col[2], a]),
             });
         }
     }
