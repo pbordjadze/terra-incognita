@@ -94,9 +94,15 @@ gauge, whether it was black and white, its speed. Ours: each frame of the toy is
 photographed (`camera.rs`): the salt crust is the table's ground (`salt.wgsl`), the ant a model, the dead
 fly, and a school pencil (for the film's title, the return to school) that the reader turns and that draws
 in graphite; whatever a hand moved between two frames lands a little off (`stage.rs`, `View::jig`), what no
-one touched stays put; the film is black and white reversal at 18 frames a second, amateur film's silent
-speed, each frame its own exposure, grain and place in the gate, with the lamp's hot middle and the odd
+one touched stays put; the objects are moved on twos (a setup photographed for two frames, as most hand
+animation was), the table itself knocked a little between setups and the ant's legs set in a few poses;
+the film is black and white reversal at 18 frames a second, amateur film's silent speed, each frame its own exposure, grain and place in the gate, with the lamp's hot middle and the odd
 speck of dust (`camera.wgsl`). Reduce Motion holds the grain, the weave and the misplacing still.
+
+The board round the nest after each run (`table.rs`) is ours, not the experimenters': rings scratched in
+the crust at 1, 2, 4, 8 and 16 m, a cotton thread pinned from the hole to where the reader's line ended,
+and that mark ringed in pencil when it came as near as the ant's own vector (or within the first metre).
+The field studies did measure where each run ended against the nest, on the grid painted on the salt.
 
 ## The sound
 
@@ -110,8 +116,10 @@ speck of dust (`camera.wgsl`). Reduce Motion holds the grain, the weave and the 
   projector at the club's showing. Each stride the ant counts is a tap on the naqqarat, the two drums in
   turn; the pencil is the 'ud 'arbi (a plucked string, Karplus–Strong), a note for every sixth of a quarter
   turn, the note set by where it points (the whole way round is two octaves of one mode, so one direction
-  always sounds the same note); the find, the setting off and the homecoming are short phrases on it; each
-  mark the tar; the pencil's line is graphite on the crust; under it all the projector's motor and its gate
+  always sounds the same note); the find and the setting off are short phrases on it; each
+  mark the tar; the pencil's line is the plectrum's tremolo on the way's note over a faint graphite; the
+  guess's answer, once the thread is laid, a phrase as long as the guess was near (as good as the ant: up
+  the mode to its fifth, and a roll on the tar), always ending on the mode's first note; under it all the projector's motor and its gate
   at 18 frames a second. The mode (steps of 0, 1.5, 3, 5, 7, 8 and 10 semitones from D, a Bayati-like
   scale with its second three quarters of a tone up) and every timbre are our choices, not a transcription
   of malouf.
