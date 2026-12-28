@@ -270,7 +270,7 @@ impl Penguins {
                 // it stops, turns about to face the sea, and waddles back down the beach as fast as it
                 // can, into the water with a splash
                 if q.t > TURN {
-                    walk(q, [q.x + q.side() * 0.3, q.d + 2.0], 1.6, dt);
+                    walk(q, [q.x + q.side() * 0.3, q.d + 2.0], 2.2, dt);
                 }
                 if q.d > edge && !q.wet {
                     q.wet = true;

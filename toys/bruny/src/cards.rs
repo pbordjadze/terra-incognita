@@ -354,12 +354,12 @@ impl Cards {
         let a = ((t - s[2]) / SPLASH).clamp(0.0, 1.0);
         let (c, sc) = v.px([s[0], s[1], 0.0]);
         let sc = sc * PEN;
-        for i in 0..7 {
-            let u = i as f64 / 6.0 - 0.5;
-            let up = 0.28 * (1.0 - u.abs()) + 0.08;
-            let x = u * 0.4 * a;
+        for i in 0..9 {
+            let u = i as f64 / 8.0 - 0.5;
+            let up = 0.45 * (1.0 - u.abs()) + 0.12;
+            let x = u * 0.7 * a;
             let y = up * 4.0 * a * (1.0 - a);
-            let r = 0.018 * (1.0 - 0.6 * a);
+            let r = 0.032 * (1.0 - 0.5 * a);
             let p = [c[0] + x * sc, c[1] - y * sc];
             self.put(p, p, r * sc, STAND);
         }
