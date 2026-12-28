@@ -29,7 +29,7 @@ const TICK_M: f64 = 450.0;
 /// The fingertip in the sand: the furrow it ploughs, points across its half.
 const FINGER_PT: f64 = 9.0;
 /// Grains a second a hard push ploughs (the sound's loudest).
-const GRAINS_HARD: f64 = 120_000.0;
+const GRAINS_HARD: f64 = 300_000.0;
 /// With other fingers down, how far a finger carries its reach before letting it go: about a bend's width, points.
 const LET_GO_PT: f64 = 90.0;
 /// The same for a bend pushed in toward its middle, which would flatten it.

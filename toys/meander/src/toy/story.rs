@@ -119,7 +119,9 @@ impl super::Meander {
                 rr = rr.max(r * (1.0 + 0.35 * f));
                 depth = depth.min(board::FILM * (1.0 - f));
             }
-            board::stroke(t, view, w[0], w[1], rr, 1.3, depth, 1.0);
+            // a shoulder of thin sand along each bank, then the channel itself
+            board::stroke(t, view, w[0], w[1], rr + 1.6, 1.0, board::SHOULDER, 1.0);
+            board::stroke(t, view, w[0], w[1], rr, 1.0, depth, 1.0);
         }
         // the current: pellets of sand pinched along the water, a cell or two a drawing
         let len = self.river.length();
