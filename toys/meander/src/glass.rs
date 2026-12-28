@@ -17,13 +17,15 @@
 /// Grains deep enough that the lamp barely shows through: past this the camera sees no difference, so
 /// the hand leaves the sand as it lies (as much as `SLACK` more heaped on it).
 pub const OPAQUE: u16 = 30;
-const SLACK: u16 = 34;
+const SLACK: u16 = 22;
 /// The most grains the hand moves from a cell in one push, and the pushes a drawing.
 const REACH: u16 = 6;
 const PASSES: usize = 2;
 /// A stroke's longest reach, cells, and the most grains it carries.
-const STROKE: u16 = 14;
-const LOAD: u16 = 24;
+const STROKE: u16 = 30;
+const LOAD: u16 = 30;
+/// The least room (or spare sand) a place must have for a stroke to go to it.
+const ROOMY: u16 = 4;
 /// The chance a push, finding no neighbour to work with, sprinkles or sweeps instead.
 const STUCK: f32 = 0.45;
 /// The steepest step from a cell to its neighbour that sand stands at, grains.
@@ -66,6 +68,12 @@ pub struct Glass {
     /// The nearest cell of each that has room for more (or sand to spare), and how far (the strokes').
     far: Vec<u16>,
     from: Vec<u32>,
+    /// The drawing's work under way: the cells being worked, whether any has too much or too little,
+    /// and how far it has got (0: none under way).
+    worked: Vec<u32>,
+    over: bool,
+    under: bool,
+    stage: u8,
     /// The pile beside the glass: grains swept off it, or to be sprinkled from it.
     pub pile: i64,
     /// Grains moved since it was last read: by the hand, and by a finger (the sound's).
@@ -97,6 +105,10 @@ impl Glass {
             stamp: 0,
             rng: seed | 1,
             pile: 0,
+            worked: Vec::new(),
+            over: false,
+            under: false,
+            stage: 0,
             far: vec![0; w * h],
             from: vec![0; w * h],
             by_hand: 0,
@@ -135,8 +147,20 @@ impl Glass {
 
     /// One drawing's work under the camera: the sand moved toward the board, a few grains at a time,
     /// then any slope too steep let slide. The cells out of their band are found first, and only they
-    /// and the cells they touch are worked (most of the glass is left as it lies).
+    /// and the cells they touch are worked (most of the glass is left as it lies). All at once (`begin`
+    /// and `work` share it out over frames).
     pub fn draw_toward(&mut self, board: &[f32]) {
+        self.begin(board);
+        while !self.work() {}
+    }
+
+    /// Whether a drawing's work is under way (`work` has more to do).
+    pub fn busy(&self) -> bool {
+        self.stage != 0
+    }
+
+    /// The drawing's work begun: each cell's band from the board, and the cells out of it.
+    pub fn begin(&mut self, board: &[f32]) {
         let n = self.w * self.h;
         self.stamp = self.stamp.wrapping_add(1);
         self.next.clear();
@@ -150,34 +174,66 @@ impl Glass {
                 self.list(c);
             }
         }
-        let mut worked: Vec<u32> = std::mem::take(&mut self.next);
-        // the long strokes first: sand too deep carried straight to the nearest place that wants more
-        // (so a bank cut away builds the bar across the channel, as the river itself does), then to
-        // the nearest with room for it; sand too thin filled from the nearest place with some to spare
-        let over = worked
+        self.worked = std::mem::take(&mut self.next);
+        self.over = self
+            .worked
             .iter()
             .any(|&c| self.grains[c as usize] > self.hi[c as usize]);
-        let under = worked
+        self.under = self
+            .worked
             .iter()
             .any(|&c| self.grains[c as usize] < self.lo[c as usize]);
-        if over && under {
-            self.nearest(Want::Short);
-            for &c in &worked {
-                self.stroke(c as usize, true);
+        self.stage = if self.worked.is_empty() { 0 } else { 1 };
+    }
+
+    /// The strokes of one kind from (or to) every cell worked.
+    fn strokes(&mut self, want: Want) {
+        let over = !matches!(want, Want::Spare);
+        if (over && !self.over) || (!over && !self.under) {
+            return;
+        }
+        self.nearest(want);
+        let worked = std::mem::take(&mut self.worked);
+        for &c in &worked {
+            self.stroke(c as usize, over);
+        }
+        self.worked = worked;
+    }
+
+    /// The next piece of the drawing's work (a frame's share, two sweeps of the glass at most); true
+    /// once the drawing is done. The long strokes first: sand too deep carried straight to the nearest
+    /// place that wants more (so a bank cut away builds the bar across the channel, as the river itself
+    /// does), then to the nearest with room for it; sand too thin filled from the nearest place with
+    /// some to spare; each twice (a place that took its fill the first time is passed over the second).
+    /// Then the hand's small pushes, and the slopes it left let slide.
+    pub fn work(&mut self) -> bool {
+        match self.stage {
+            0 => return true,
+            1 => {
+                if self.under {
+                    self.strokes(Want::Short);
+                }
+                self.strokes(Want::Room);
+            }
+            2 => {
+                self.strokes(Want::Spare);
+                self.strokes(Want::Room);
+            }
+            _ => {
+                self.strokes(Want::Spare);
+                self.finish();
+                self.stage = 0;
+                return true;
             }
         }
-        if over {
-            self.nearest(Want::Room);
-            for &c in &worked {
-                self.stroke(c as usize, true);
-            }
-        }
-        if under {
-            self.nearest(Want::Spare);
-            for &c in &worked {
-                self.stroke(c as usize, false);
-            }
-        }
+        self.stage += 1;
+        false
+    }
+
+    /// The hand's small pushes at what is still out of its band, then the slides.
+    fn finish(&mut self) {
+        let mut worked = std::mem::take(&mut self.worked);
+        self.stamp = self.stamp.wrapping_add(1);
         self.next.clear();
         for &c in &worked {
             let (g, c) = (self.grains[c as usize], c as usize);
@@ -206,6 +262,8 @@ impl Glass {
         for &c in &worked {
             self.slide(c as usize);
         }
+        worked.clear();
+        self.worked = worked;
     }
 
     /// For every cell, the nearest cell that wants more sand, has room for more, or has some to spare, and
@@ -215,9 +273,9 @@ impl Glass {
         let (w, h) = (self.w, self.h);
         for c in 0..w * h {
             let ok = match want {
-                Want::Short => self.grains[c] < self.lo[c],
-                Want::Room => self.grains[c] < self.hi[c],
-                Want::Spare => self.grains[c] > self.lo[c],
+                Want::Short => self.grains[c] + ROOMY <= self.lo[c],
+                Want::Room => self.grains[c] + ROOMY <= self.hi[c],
+                Want::Spare => self.grains[c] >= self.lo[c] + ROOMY,
             };
             self.far[c] = if ok { 0 } else { INF };
             self.from[c] = c as u32;
@@ -320,9 +378,9 @@ impl Glass {
             // nothing beside it to take from or give to (a wide flat of too little or too much): a
             // pinch sprinkled from the pile beside the glass, or a brush of it swept off to the pile
             let m = if over {
-                -((g - hi).min(6))
+                -((g - hi).min(10))
             } else {
-                (lo - g).min(6)
+                (lo - g).min(10)
             };
             self.grains[c] = (g + m) as u16;
             self.pile -= m as i64;
@@ -428,8 +486,8 @@ impl Glass {
                 }
                 let c = y as usize * self.w + x as usize;
                 let to = qy as usize * self.w + qx as usize;
-                // a fingertip leaves a film of a grain or two on the glass
-                let k = self.grains[c].saturating_sub((self.rand() * 2.0) as u16);
+                // a fingertip moves most of what it presses, not all (some slips under it)
+                let k = (self.grains[c] as f32 * 0.5) as u16;
                 self.carry(c, to, k);
                 self.by_finger += k as u32;
             }
@@ -500,11 +558,16 @@ mod tests {
 
     #[test]
     fn the_finger_clears_a_furrow() {
+        // (half of what it presses: a fingertip, not a blade)
         let (w, h) = (40, 40);
         let board = flat(w, h, 36.0);
         let mut g = Glass::poured(w, h, &board, 9);
         g.plough([20.0, 20.0], [1.0, 0.0], 3.0);
-        assert!(g.grains[20 * w + 20] <= 2);
+        assert!(
+            g.grains[20 * w + 20] <= 18,
+            "left {}",
+            g.grains[20 * w + 20]
+        );
         assert!(g.by_finger > 0);
     }
 }

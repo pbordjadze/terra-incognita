@@ -9,14 +9,14 @@ use toy_kit::Ctx;
 
 impl super::Meander {
     /// Makes a new drawing if one is due (twelve a second): the board one frame, the hand's work at
-    /// the sand the next (each a couple of milliseconds; together they would make one frame slow).
+    /// the sand shared over the next few (each a millisecond or two; together they would make one frame
+    /// slow).
     pub(super) fn drawing_due(&mut self, ctx: &Ctx) {
-        if self.hand_due {
-            self.hand_due = false;
-            if let Some(g) = &mut self.glass {
-                g.draw_toward(&self.board);
+        // the hand's work for the last drawing, a share a frame
+        if let Some(g) = self.glass.as_mut().filter(|g| g.busy()) {
+            if g.work() {
+                self.sent = false;
             }
-            self.sent = false;
             return;
         }
         let d = (self.t * crate::sand::FRAMES_HZ).floor() as i64;
@@ -182,6 +182,8 @@ impl super::Meander {
             self.sent = false;
         }
         self.storyboard(&view, true);
-        self.hand_due = true;
+        if let Some(g) = &mut self.glass {
+            g.begin(&self.board);
+        }
     }
 }

@@ -29,36 +29,50 @@ fn vnoise(q: vec2<f32>) -> f32 {
 fn count(q: vec2<f32>) -> f32 {
   let s = q / (u.cell * 1.7);
   let off = (vec2<f32>(vnoise(s), vnoise(s + vec2<f32>(17.0, 3.0))) - 0.5) * u.cell * 1.2;
-  return textureSampleLevel(grains, lin, (q + off) / (u.grid * u.cell), 0.0).r * 255.0;
+  // a smooth (cubic B-spline) read between the cells' centres, four filtered taps: a plain filtered
+  // read leaves the cells' squares in a heap's slope
+  let t = (q + off) / u.cell - 0.5;
+  let i = floor(t);
+  let f = t - i;
+  let w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+  let w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0;
+  let w2 = (1.0 + 3.0 * f + 3.0 * f * f - 3.0 * f * f * f) / 6.0;
+  let w3 = f * f * f / 6.0;
+  let g0 = w0 + w1;
+  let g1 = w2 + w3;
+  let h0 = (i - 1.0 + w1 / g0 + 0.5) / u.grid;
+  let h1 = (i + 1.0 + w3 / g1 + 0.5) / u.grid;
+  let a = textureSampleLevel(grains, lin, vec2<f32>(h0.x, h0.y), 0.0).r;
+  let b = textureSampleLevel(grains, lin, vec2<f32>(h1.x, h0.y), 0.0).r;
+  let c = textureSampleLevel(grains, lin, vec2<f32>(h0.x, h1.y), 0.0).r;
+  let d = textureSampleLevel(grains, lin, vec2<f32>(h1.x, h1.y), 0.0).r;
+  return (g0.y * (g0.x * a + g1.x * b) + g1.y * (g0.x * c + g1.x * d)) * 255.0;
 }
 
-// the lamp let through the grains over a spot of glass: a grain is about a point and a half across; each
-// spot holds none, one or a few of the cell's grains (twelve grains a cell put one on each spot of a
-// lattice, on average, each spot taking its next grain at its own share of the count, so grains arrive
-// one by one); two lattices half a spot apart, so no grid shows; and the grains lie in clumps, as poured
-// sand does, more of them where a clump is
+// the lamp let through the grains over a point of the glass: thin sand is single grains of more than one
+// size lying where they fell (the glass between them clear), deeper sand evens out as the grains under
+// the top ones fill the gaps, and the grains lie in clumps, as poured sand does
 fn lamp_through(q: vec2<f32>, n: f32) -> f32 {
   let px = u.px;
-  let size = 4.0 * px;
-  let clump = 0.6 + 0.8 * vnoise(q / (9.0 * px));
-  var kk = 0.0;
-  for (var l = 0; l < 2; l++) {
-    let o = vec2<f32>(f32(l) * 0.5, f32(l) * 0.37) * size;
-    let spot = floor((q + o) / size);
-    let s0 = spot + vec2<f32>(f32(l) * 113.0, 0.0);
-    let h1 = hash(s0);
-    let h2 = hash(s0 + vec2<f32>(31.7, 11.3));
-    let h3 = hash(s0 + vec2<f32>(5.1, 77.9));
-    let k = floor(n * clump / 12.0 + h1);
-    // the grain is round, not square, and lies a little off the spot's middle
-    let f = fract((q + o) / size) - 0.5 - (vec2<f32>(h2, h3) - 0.5) * 0.5;
-    let body = 1.0 - smoothstep(0.2, 0.55, length(f));
-    kk += k * (0.25 + 1.1 * body);
+  // cleared glass: the odd grain left is too few to see
+  if (n < 0.8) {
+    return 1.0;
   }
-  // (deeper sand evens out: the grains under the top ones fill the gaps between them)
-  kk = mix(kk, n / 6.0, smoothstep(1.5, 5.0, n / 6.0));
-  // each grain lets through more than half the lamp, some more, some less (quartz, a darker mineral)
-  let a = 0.56 + 0.14 * hash(floor(q / size) + vec2<f32>(31.7, 11.3));
+  // (each noise read turned to its own angle, so no lattice lines up into a grid)
+  let r1 = mat2x2<f32>(0.866, 0.5, -0.5, 0.866);
+  let r2 = mat2x2<f32>(0.259, 0.966, -0.966, 0.259);
+  let clump = 0.6 + 0.8 * vnoise(r1 * q / (9.0 * px));
+  // where grains lie: blobs of two sizes, the larger fewer
+  let g = vnoise(r2 * q / (1.7 * px)) * 0.55 + vnoise(r1 * q / (4.3 * px) + vec2<f32>(7.0, 2.0)) * 0.45;
+  let depth = n * clump / 6.0;
+  // the share of the glass the grains cover (all of it, past two or three grains deep); a spot is
+  // covered if its g is among the highest that share, and its grains pile there
+  let p = clamp(depth * 0.4, 0.0, 1.0);
+  let edge = mix(0.85, 0.12, p);
+  let cover = smoothstep(edge - 0.14, edge + 0.14, g);
+  let kk = mix(mix(cover * depth / max(p, 0.08), depth, 0.35), depth, smoothstep(2.5, 4.0, depth));
+  // each grain lets through more than half the lamp (quartz, a darker mineral here and there)
+  let a = 0.56 + 0.14 * vnoise(r2 * q / (2.5 * px) + vec2<f32>(3.0, 9.0));
   // and deep sand stops the light faster than its grains one by one would: what gets past the top
   // grains is scattered back and forth in the deeper ones
   return exp(log(a) * kk - max(kk - 3.0, 0.0) * 0.55);

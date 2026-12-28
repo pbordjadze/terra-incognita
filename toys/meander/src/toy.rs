@@ -27,9 +27,9 @@ const VIEW_M: f64 = 13000.0;
 const BRUSH_PT: f64 = 38.0;
 const TICK_M: f64 = 450.0;
 /// The fingertip in the sand: the furrow it ploughs, points across its half.
-const FINGER_PT: f64 = 9.0;
+const FINGER_PT: f64 = 4.0;
 /// Grains a second a hard push ploughs (the sound's loudest).
-const GRAINS_HARD: f64 = 300_000.0;
+const GRAINS_HARD: f64 = 20_000.0;
 /// With other fingers down, how far a finger carries its reach before letting it go: about a bend's width, points.
 const LET_GO_PT: f64 = 90.0;
 /// The same for a bend pushed in toward its middle, which would flatten it.
@@ -84,8 +84,6 @@ pub struct Meander {
     dep_cell: Vec<u32>,
     years: Vec<f32>,
     noise: Vec<f32>,
-    /// The board is made; the hand works the sand next frame.
-    hand_due: bool,
     glass: Option<Glass>,
     /// The drawing last made, and whether the glass changed since it was sent.
     drawn: Option<i64>,
@@ -264,7 +262,6 @@ impl Toy for Meander {
             dep_cell: Vec::new(),
             years: Vec::new(),
             noise: Vec::new(),
-            hand_due: false,
             glass: None,
             drawn: None,
             sent: false,

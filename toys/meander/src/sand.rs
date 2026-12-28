@@ -17,7 +17,7 @@ pub const STYLE: toy_kit::info::Style = toy_kit::info::Style {
 };
 
 /// Cells of sand across the screen's short side.
-pub const CELLS: f64 = 180.0;
+pub const CELLS: f64 = 210.0;
 /// Drawings a second (each photographed twice at 24 frames a second).
 pub const FRAMES_HZ: f64 = 12.0;
 

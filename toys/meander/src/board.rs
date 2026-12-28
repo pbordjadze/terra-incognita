@@ -177,10 +177,18 @@ pub fn deposits(t: &mut [f32], now: f32, years: &[f32], noise: &[f32]) {
 /// A year before any the river has had (where it has never been).
 pub const NEVER_YEAR: f32 = -1.0e8;
 
-/// The unevenness of the sand a cell: a little noise, in clumps of three cells.
+/// The unevenness of the sand a cell: a little noise, smooth over four cells or so.
 pub fn noise(view: &View) -> Vec<f32> {
     (0..view.w * view.h)
-        .map(|c| hash((c % view.w) / 3, (c / view.w) / 3))
+        .map(|c| {
+            let (x, y) = ((c % view.w) as f32 / 4.0, (c / view.w) as f32 / 4.0);
+            let (ix, iy) = (x.floor() as usize, y.floor() as usize);
+            let (fx, fy) = (x.fract(), y.fract());
+            let (fx, fy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+            let a = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * fx;
+            let b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * fx;
+            a + (b - a) * fy
+        })
         .collect()
 }
 
