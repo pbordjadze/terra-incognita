@@ -30,6 +30,9 @@ use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
+/// How much of the swarm hangs on the mount, its flight (to which box, how long), and a new one arriving.
+type Shape = (f64, Option<(Option<usize>, f64)>, Option<f64>);
+
 /// Where it is: Appledore Island, the Isles of Shoals, off Maine (lon, lat).
 pub const PLACE: (f64, f64) = (-70.6145, 42.9875);
 
@@ -231,7 +234,7 @@ impl Swarm {
     }
 
     /// The swarm's state for drawing: how much hangs on the mount, its flight, a new one arriving.
-    fn view_state(&self) -> (f64, Option<(Option<usize>, f64)>, Option<f64>) {
+    fn view_state(&self) -> Shape {
         match self.hive.swarm {
             Flight::Flying { site, since } => {
                 let form = match site {

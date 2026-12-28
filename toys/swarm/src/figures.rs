@@ -285,7 +285,11 @@ fn dancer(b: &mut Brush, v: &View, at: [f64; 2], site: usize, circuits: u8, left
         }
     } else {
         let k = (u - 0.5) / 0.5;
-        let sgn = if circuits % 2 == 0 { 1.0 } else { -1.0 };
+        let sgn = if circuits.is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
         let a = PI * k;
         let o = [
             dir[0] * (0.5 * run * a.cos()) + side[0] * sgn * 0.45 * run * a.sin(),
