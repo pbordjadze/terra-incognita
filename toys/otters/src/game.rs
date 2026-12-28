@@ -307,7 +307,8 @@ impl Game {
         }
         let u = (self.tide / ROUND_S).clamp(0.0, 1.0) as f32;
         // strongest early, slackening to the turn
-        let f = (std::f32::consts::FRAC_PI_2 * u).cos();
+        // (held at 0: at the turn the cosine dips a hair below, and a power of that is NaN)
+        let f = (std::f32::consts::FRAC_PI_2 * u).cos().max(0.0);
         f.powf(0.7) * self.flow_dir
     }
 
@@ -630,6 +631,16 @@ mod tests {
         g.set(STEAL, false);
         g.swipe(0);
         assert!(g.otters[0].reach.is_none());
+    }
+
+    #[test]
+    fn the_current_is_a_number_through_the_turn() {
+        let mut g = Game::new(9);
+        g.mode = Mode::Play;
+        for k in 0..=2000 {
+            g.tide = ROUND_S * 1.2 * k as f64 / 2000.0;
+            assert!(g.flow().is_finite(), "at {}", g.tide);
+        }
     }
 
     #[test]

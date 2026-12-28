@@ -257,7 +257,7 @@ impl Band {
     fn take(&mut self) {
         if let Ok(mut e) = self.ears.try_lock() {
             self.cues.extend(e.cues.drain(..).take(MAX_CUES));
-            self.flow = e.flow;
+            self.flow = if e.flow.is_finite() { e.flow } else { 0.0 };
             self.band = e.band;
         }
     }
