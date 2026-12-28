@@ -30,25 +30,28 @@ fn hill_top(x: f32, y0: f32, amp: f32, seed: f32) -> f32 {
 // The olive trees on a hill in rows: (cell size px, how far down the hill from its top px) -> (crown,
 // shadow) coverage. Rows run with the hill's contour, closer together toward its top, each row set half a
 // tree along from the last (the groves are planted in a staggered grid), a tree missing here and there.
-fn grove(p: vec2<f32>, top: f32, cell: f32, seed: f32) -> vec2<f32> {
+fn grove(p: vec2<f32>, top: f32, cell: f32, seed: f32) -> vec3<f32> {
   let down = p.y - top;
-  if (down < cell * 0.2) { return vec2<f32>(0.0); }
+  if (down < cell * 0.2) { return vec3<f32>(0.0); }
   let ry = down / (cell * 0.7);
   let row = floor(ry);
   let x = p.x / cell + select(0.0, 0.5, fract(row * 0.5) > 0.25);
   let i = vec2<f32>(floor(x), row);
-  if (hash2(i + seed + 9.0) < 0.07) { return vec2<f32>(0.0); }
+  if (hash2(i + seed + 9.0) < 0.07) { return vec3<f32>(0.0); }
   let f = vec2<f32>(fract(x), fract(ry)) - vec2<f32>(0.5, 0.45);
   let j = (vec2<f32>(hash2(i + seed), hash2(i + seed + 7.0)) - 0.5) * 0.16;
-  // a crown: a lumpy round a little wider than tall
+  // a crown: dabbed on with a round brush, a lumpy round a little wider than tall, its edge ragged
+  // where the bristles ran dry; the sunny upper left dabbed again in a lighter green
   let q = (f - j) * vec2<f32>(1.0, 1.25);
-  let lump = 0.04 * sin(atan2(q.y, q.x) * 5.0 + hash2(i) * 6.0);
-  let r = 0.27 + 0.05 * hash2(i + seed + 3.0) + lump;
-  let crown = sat((r - length(q)) * cell * 0.6);
+  let lump = 0.05 * sin(atan2(q.y, q.x) * 5.0 + hash2(i) * 6.0) + 0.05 * (noise2(p / (cell * 0.12)) - 0.5);
+  let r = 0.28 + 0.05 * hash2(i + seed + 3.0) + lump;
+  let crown = sat((r - length(q)) * cell * 0.9);
+  let lq = q + vec2<f32>(0.08, 0.09);
+  let lit = sat((r * 0.62 - length(lq)) * cell * 0.9);
   // its shadow on the earth, down and to the right of it
   let sq = (f - j - vec2<f32>(0.1, 0.16)) * vec2<f32>(0.9, 1.9);
   let shadow = sat((0.3 - length(sq)) * cell * 0.4);
-  return vec2<f32>(crown, shadow);
+  return vec3<f32>(crown, shadow, lit);
 }
 
 // The painted background: a winter morning over the Sierra Mágina, hills of olive groves in rows on
@@ -58,23 +61,25 @@ fn paper(px: vec2<f32>) -> vec3<f32> {
   let walk = u.p0.x * u.p1.w;
   let ground = u.p1.z;
   let y = px.y;
+  // the horizon's heights are set from the tree's foot (the grove's ground line)
+  let gy = ground / size.y;
   // brush and paper: the gouache lies a little unevenly, in horizontal strokes
   let brush = (noise2(vec2<f32>(px.x * 0.004, px.y * 0.05)) - 0.5) * 0.05 + (noise2(px * 0.03) - 0.5) * 0.025;
-  let sky_t = sat(y / (size.y * 0.42));
+  let sky_t = sat(y / (size.y * (gy - 0.18)));
   var col = mix(vec3<f32>(0.50, 0.66, 0.88), vec3<f32>(0.97, 0.88, 0.72), sky_t * sky_t);
   // a few long winter clouds
-  let cl = noise2(vec2<f32>((px.x + walk * 0.05) * 0.0025, y * 0.012)) * sat(1.0 - y / (size.y * 0.3));
+  let cl = noise2(vec2<f32>((px.x + walk * 0.05) * 0.0025, y * 0.012)) * sat(1.0 - y / (size.y * (gy - 0.3)));
   col = mix(col, vec3<f32>(0.97, 0.95, 0.9), sat((cl - 0.55) * 4.0) * 0.7);
   // the sierra, far and blue
   let sx = px.x + walk * 0.08;
-  let sierra = size.y * 0.335 - size.y * 0.035 * (noise2(vec2<f32>(sx * 0.003, 1.0)) * 0.7 + noise2(vec2<f32>(sx * 0.011, 2.0)) * 0.3);
+  let sierra = size.y * (gy - 0.265) - size.y * 0.035 * (noise2(vec2<f32>(sx * 0.003, 1.0)) * 0.7 + noise2(vec2<f32>(sx * 0.011, 2.0)) * 0.3);
   if (y > sierra) {
     col = mix(vec3<f32>(0.56, 0.62, 0.72), vec3<f32>(0.66, 0.68, 0.72), sat((y - sierra) / (size.y * 0.04)));
   }
   // three bands of hills, far to near, each its own groves
-  let tops = array<f32, 3>(0.37, 0.43, 0.505);
+  let tops = array<f32, 3>(gy - 0.23, gy - 0.17, gy - 0.095);
   let par = array<f32, 3>(0.16, 0.3, 0.5);
-  let cell = array<f32, 3>(0.016, 0.028, 0.05);
+  let cell = array<f32, 3>(0.022, 0.038, 0.066);
   let earth = array<vec3<f32>, 3>(vec3<f32>(0.80, 0.70, 0.55), vec3<f32>(0.82, 0.66, 0.46), vec3<f32>(0.80, 0.60, 0.40));
   let haze = array<f32, 3>(0.45, 0.25, 0.08);
   for (var k = 0; k < 3; k = k + 1) {
@@ -84,7 +89,7 @@ fn paper(px: vec2<f32>) -> vec3<f32> {
       let c = size.x * cell[k];
       let gt = grove(vec2<f32>(hx, y), top, c, f32(k) * 11.0);
       // the crowns lit from the upper left, silvery there
-      let tree = mix(vec3<f32>(0.25, 0.32, 0.2), vec3<f32>(0.42, 0.48, 0.33), sat(noise2(vec2<f32>(hx, y) / (c * 0.18)) * 0.6));
+      let tree = mix(vec3<f32>(0.24, 0.31, 0.19), vec3<f32>(0.45, 0.52, 0.36), gt.z);
       var e = mix(earth[k], earth[k] * 0.72, gt.y * 0.7);
       e = mix(e, tree, gt.x);
       col = mix(e, vec3<f32>(0.78, 0.80, 0.82), haze[k]);
@@ -99,12 +104,13 @@ fn paper(px: vec2<f32>) -> vec3<f32> {
     var g = mix(vec3<f32>(0.76, 0.52, 0.30), vec3<f32>(0.66, 0.43, 0.25), fur * 0.35);
     g = g * (1.0 - 0.1 * noise2(vec2<f32>(gx * 0.02, y * 0.04)));
     col = mix(col, g, sat((y - gtop) / (u.p1.w * 0.12)));
-    // the cart track along the row, where the full crates wait: two ruts, packed paler between them
+    // the cart track along the row, where the cart waits for the crates (cart.rs: its wheels touch
+    // 2.45 + 0.12 + 0.84 m below the tree's foot): two ruts, packed paler between them
     let m = u.p1.w;
-    let my = ground + 2.45 * m;
+    let my = ground + 3.41 * m;
     let wob = sin(gx * 0.004) * m * 0.04;
-    let rut = sat(1.0 - abs(y - (my + 0.08 * m) - wob) / (0.07 * m)) + sat(1.0 - abs(y - (my + 0.62 * m) - wob) / (0.09 * m));
-    let packed = sat(1.0 - abs(y - (my + 0.35 * m) - wob) / (0.3 * m));
+    let rut = sat(1.0 - abs(y - (my - 0.55 * m) - wob) / (0.07 * m)) + sat(1.0 - abs(y - (my + 0.02 * m) - wob) / (0.09 * m));
+    let packed = sat(1.0 - abs(y - (my - 0.27 * m) - wob) / (0.4 * m));
     col = mix(col, col * 1.08 + vec3<f32>(0.03), packed * 0.5);
     col = mix(col, col * 0.72, rut * 0.8);
     // stones and dry tufts in the near earth
@@ -112,7 +118,7 @@ fn paper(px: vec2<f32>) -> vec3<f32> {
     let ci = floor(cellp);
     let cf = fract(cellp) - 0.5;
     let hk = hash2(ci + vec2<f32>(3.1, 9.7));
-    if (y > ground + 0.95 * m && hk > 0.72) {
+    if (y > ground + 1.1 * m && abs(y - my + 0.27 * m) > 0.55 * m && hk > 0.72) {
       let off = (hash2(ci + 2.7) - 0.5) * 0.5;
       let blade = sat(1.0 - abs(fract((cf.x - off) * 5.0) - 0.5) * 6.0) * sat(0.25 - abs(cf.x - off)) * 6.0 * sat(-cf.y * 4.0 + 0.6) * sat(cf.y + 0.45);
       col = mix(col, vec3<f32>(0.62, 0.58, 0.34), sat(blade));
@@ -181,7 +187,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let g = stock(dot(scene, GREEN_T) / 1.20 + gr * 0.03);
   let b = stock(dot(scene, BLUE_T) / 1.22 + gr * 0.03);
   let merged = (r * RED_T + g * GREEN_T + b * BLUE_T) / vec3<f32>(1.14, 1.22, 1.24);
-  var col = mix(merged, mosaic, 0.32) * lamp;
+  var col = mix(merged, mosaic, 0.16) * lamp;
 
   // dust on the film: a dark speck in some frames
   let h = hash2(vec2<f32>(e * 0.37, 4.1));

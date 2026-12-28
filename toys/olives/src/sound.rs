@@ -22,8 +22,12 @@ pub enum Ev {
     Clack { x: f32 },
     /// olives tumbling into the crate
     Crate { n: f32 },
-    /// a player's crate set down at the end of the row
+    /// a player's crate set down on the cart
     Strum,
+    /// a stroke of chalk on its board, a kilo
+    Chalk,
+    /// the sprig laid on the fullest crate
+    Best,
 }
 
 const MAX_EVS: usize = 48;
@@ -65,7 +69,7 @@ struct Gut {
 
 /// The longest string's delay (the low E at the highest rate a device asks for).
 const LINE: usize = 4096;
-const STRINGS: usize = 8;
+const STRINGS: usize = 12;
 const THUMPS: usize = 16;
 
 #[derive(Default, Clone, Copy)]
@@ -104,15 +108,18 @@ pub struct Sound {
     rattle: f32,
     rattle_f: Svf,
     track: [Track; 2],
-    clock: f32,
     /// the last string plucked (seconds ago), so a shower of olives is a run, not a chord at once
     since: f32,
     pending: u32,
     pending_hi: u8,
     pending_x: f32,
-    strum: Option<(f32, usize)>,
+    /// the strum going on: its clock, the strings struck so far, how many strums are left after it
+    strum: Option<(f32, usize, u8)>,
     evs: Vec<Ev>,
     step: usize,
+    /// the guitarist's own slow arpeggio under it all: the next note's time and its place in the bar
+    arp_at: f32,
+    arp: usize,
 }
 
 impl Sound {
@@ -144,7 +151,6 @@ impl Sound {
             rattle: 0.0,
             rattle_f: Svf::default(),
             track: [Track::new(6500.0, 0.004), Track::new(6500.0, 0.004)],
-            clock: 0.0,
             since: 1.0,
             pending: 0,
             pending_hi: 0,
@@ -152,6 +158,8 @@ impl Sound {
             strum: None,
             evs: Vec::with_capacity(MAX_EVS),
             step: 0,
+            arp_at: 0.0,
+            arp: 0,
         }
     }
 
@@ -217,7 +225,14 @@ impl Sound {
                     self.rustle_lvl = self.rustle_lvl.max(1.2);
                 }
                 Ev::Crate { n } => self.rattle = (self.rattle + 0.25 * n).min(1.5),
-                Ev::Strum => self.strum = Some((0.0, 0)),
+                Ev::Strum => self.strum = Some((0.0, 0, 0)),
+                Ev::Chalk => {
+                    // chalk on rough pine: a short dry scratch
+                    let hz = 3200.0 + self.noise.uniform() * 900.0;
+                    self.thump(hz, 0.22, -0.2, 0.035);
+                }
+                // a rasgueado on E, four strums: the cadence home
+                Ev::Best => self.strum = Some((0.0, 0, 3)),
             }
         }
     }
@@ -226,7 +241,7 @@ impl Sound {
     fn play_notes(&mut self, dt: f32) {
         self.since += dt;
         if self.pending > 0 && self.since > 0.085 {
-            let chord = CHORDS[((self.clock / BAR) as usize) % 4];
+            let chord = CHORDS[(self.arp / 6) % 4];
             // black low (the first notes), green high
             let base = self.pending_hi as usize;
             let k = (base + self.step % 3).min(4);
@@ -239,19 +254,35 @@ impl Sound {
             }
             self.since = 0.0;
         }
-        if let Some((t, n)) = self.strum {
-            // a down-strum across six strings on E
+        if let Some((t, n, more)) = self.strum {
+            // a strum across six strings on E, down then up
             const E: [f32; 6] = [82.41, 123.47, 164.81, 207.65, 246.94, 329.63];
-            if t >= n as f32 * 0.028 {
+            if t >= n as f32 * 0.024 {
                 if n < 6 {
-                    self.pluck(E[n], 0.7, (n as f32 - 2.5) * 0.1);
-                    self.strum = Some((t + dt, n + 1));
-                } else {
+                    let s = if more % 2 == 1 { 5 - n } else { n };
+                    self.pluck(E[s], 0.7, (s as f32 - 2.5) * 0.1);
+                    self.strum = Some((t + dt, n + 1, more));
+                } else if more > 0 && t >= 0.2 {
+                    self.strum = Some((0.0, 0, more - 1));
+                } else if more == 0 {
                     self.strum = None;
+                } else {
+                    self.strum = Some((t + dt, n, more));
                 }
             } else {
-                self.strum = Some((t + dt, n));
+                self.strum = Some((t + dt, n, more));
             }
+        }
+        // under it all, the guitarist picks the cadence softly, bass then the chord's notes
+        self.arp_at -= dt;
+        if self.arp_at <= 0.0 {
+            const PICK: [usize; 6] = [0, 2, 3, 4, 3, 2];
+            let chord = CHORDS[(self.arp / 6) % 4];
+            let k = PICK[self.arp % 6];
+            let vel = if k == 0 { 0.2 } else { 0.12 };
+            self.pluck(chord[k], vel, -0.3 + 0.12 * k as f32);
+            self.arp += 1;
+            self.arp_at += BAR / 6.0;
         }
     }
 
@@ -316,10 +347,7 @@ impl Synth for Sound {
             self.prepare(rate);
         }
         let sr = self.rate;
-        let frames = out.len() / channels.max(1);
-        let dt = frames as f32 / sr;
         self.take();
-        self.clock += dt;
         let shake = self.ears.shaking.get().clamp(0.0, 4.0);
         let roll = (self.ears.rolling.get() * 0.05).clamp(0.0, 1.0);
         for frame in out.chunks_mut(channels.max(1)) {

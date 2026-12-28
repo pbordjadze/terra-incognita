@@ -1,10 +1,1 @@
-{ "audio": true, "_": "A player's round, the phone held back as on a sofa: a gentle shake brings the black olives down, a hard one the purple and some green; tipped to the right, the net rolls them into the crate, which goes to the end of the row in red; the next tree comes in for the next player, who shakes only gently.", "size": [1179, 2556], "ppp": 3, "seconds": 44, "fps": 24,
-  "events": [ { "t": 0.0, "gravity": [0, -0.7, -0.71] },
-    { "t": 1.0, "shaking": 1.2, "for": 4 },
-    { "t": 6.0, "shaking": 2.6, "for": 5 },
-    { "t": 12.5, "gravity": [0.25, -0.68, -0.69], "for": 1.0 },
-    { "t": 19.0, "gravity": [0, -0.7, -0.71], "for": 1.0 },
-    { "t": 29.0, "shaking": 1.0, "for": 4 },
-    { "t": 34.5, "gravity": [0.22, -0.68, -0.7], "for": 1.0 } ],
-  "film": { "from": 0, "to": 44, "every": 0.041666667 },
-  "shots": [0.5, 3.0, 8.0, 11.5, 14.0, 22.0, 26.0, 32.0, 36.0, 43.5] }
+{"audio": true, "_": "A player's round, the phone held back as on a sofa: a gentle shake brings the black olives down, a hard one the purple and some green; tipped to the right, the net inclines and rolls them into the crate, which is carried down to the cart in red and its kilos chalked on it, the sprig laid on it; the cart rolls on to the next tree for the next player, who shakes only gently: a poorer crate in blue beside the red.", "size": [1179, 2556], "ppp": 3, "seconds": 46, "fps": 24, "events": [{"t": 0.0, "gravity": [0, -0.7, -0.71]}, {"t": 1.0, "shaking": 1.2, "for": 4}, {"t": 6.0, "shaking": 2.6, "for": 5}, {"t": 12.0, "gravity": [0.25, -0.68, -0.69], "for": 1.0}, {"t": 18.0, "gravity": [0, -0.7, -0.71], "for": 1.0}, {"t": 30.0, "shaking": 1.0, "for": 3.5}, {"t": 35.0, "gravity": [0.22, -0.68, -0.7], "for": 1.0}], "film": {"from": 0, "to": 46, "every": 0.041666667}, "shots": [0.5, 3.0, 8.0, 11.5, 13.5, 22.0, 24.5, 27.0, 33.0, 37.0, 45.5]}
