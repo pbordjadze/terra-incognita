@@ -95,13 +95,20 @@ impl Otters {
                 Event::Started(_) => self.game.new_round(),
                 Event::Beat(n) => {
                     self.bell = 0.0;
+                    self.now = true;
                     self.cues.push(Cue::Beat(n));
                 }
                 Event::Go => {
+                    // the go is drawn at once, before anyone has moved
                     self.bell = 0.0;
+                    self.now = true;
+                    self.game.go();
                     self.cues.push(Cue::Go);
                 }
-                Event::Point(o) => self.cues.push(Cue::Point(seat_of(o))),
+                Event::Point(o) => {
+                    self.now = true;
+                    self.cues.push(Cue::Point(seat_of(o)));
+                }
                 Event::Won(o) => {
                     self.cues.push(Cue::Won(seat_of(o)));
                     // the next match: each half plays itself again until touched
@@ -247,7 +254,12 @@ impl Otters {
         camera.set_bank((at.bank * ctx.ppp) as f32);
         Otters {
             game,
-            m: Match::new(Rules::duel()),
+            m: Match::new(Rules {
+                // the round's winner stands long enough to be seen holding its shell up
+                point_pause: 3.0,
+                won_pause: 3.0,
+                ..Rules::duel()
+            }),
             seats,
             at,
             camera,

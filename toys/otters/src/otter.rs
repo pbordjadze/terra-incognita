@@ -86,9 +86,20 @@ pub struct Mood {
     pub glum: bool,
     /// The stone is on the chest (the first switch).
     pub stone: bool,
+    /// Won the whole match: the bigger bounce, the shell held higher.
+    pub champ: bool,
+    /// The player's own colour (its stone's tint and its score's paint).
+    pub mark: Rgb,
 }
 
 pub fn draw(c: &mut Cels, pen: Pen, o: &Otter, coat: &Coat, mood: Mood) {
+    if mood.joy {
+        // the winner up on the surface whatever it was at, bouncing
+        return body(c, bounce(pen, mood), coat, false, mood, Some(o));
+    }
+    if mood.glum {
+        return body(c, pen, coat, false, mood, Some(o));
+    }
     match o.doing {
         Doing::Diving { for_s } => return under(c, pen, coat, (for_s / DIVE_S) as f32),
         Doing::Rolling { for_s } => {
@@ -107,6 +118,31 @@ pub fn draw(c: &mut Cels, pen: Pen, o: &Otter, coat: &Coat, mood: Mood) {
         _ => {}
     }
     body(c, pen, coat, false, mood, Some(o));
+}
+
+/// The ComiColor bounce, on the band's beat (two a second): squashed flat as it lands, stretched long and
+/// lifted toward the middle as it springs, each a whole new drawing. The match's winner bounces higher.
+pub fn bounce(pen: Pen, mood: Mood) -> Pen {
+    let big = if mood.champ { 1.6 } else { 1.0 };
+    let p = (mood.t * 2.0).fract();
+    let (stretch, hop) = if p < 0.18 {
+        // the squash on landing
+        (-0.09 * (1.0 - p / 0.18), 0.0)
+    } else {
+        let u = (p - 0.18) / 0.82;
+        let up = (PI * u).sin();
+        (0.08 * up * (1.0 - u), up)
+    };
+    let s = 1.0 + stretch * big;
+    Pen {
+        k: pen.k * s as f64,
+        sx: pen.sx / (s * s),
+        origin: [
+            pen.origin[0],
+            pen.origin[1] + (0.12 * big * hop - 1.5 * (s - 1.0)) as f64 * pen.k,
+        ],
+        ..pen
+    }
 }
 
 /// The otter's shadow in the water and its ripple, under everything.
@@ -183,7 +219,7 @@ fn body(c: &mut Cels, pen: Pen, coat: &Coat, face_down: bool, mood: Mood, o: Opt
         return;
     };
     if mood.stone {
-        stone(c, pen, o);
+        stone(c, pen, o, mood.mark);
     }
     hands(c, pen, coat, o, mood);
 }
@@ -226,7 +262,21 @@ fn head(c: &mut Cels, pen: Pen, coat: &Coat, face_down: bool, mood: Mood, o: Opt
     let robbed = o.is_some_and(|o| o.robbed < 1.4);
     // the mouth: open on a bite
     let open = chewing && o.is_some_and(|o| o.chew < 0.12 || (mood.t * 6.0).fract() < 0.5);
-    if open {
+    if mood.joy {
+        // a wide grin, open, the cartoon's laugh
+        let grin: Vec<[f32; 2]> = (0..=10)
+            .map(|i| {
+                let a = PI * i as f32 / 10.0;
+                pen.p(-0.17 * a.cos(), hy - 0.2 - 0.13 * a.sin())
+            })
+            .collect();
+        c.shape(&grin, [0.45, 0.1, 0.08]);
+    } else if mood.glum {
+        let a = pen.p(-0.1, hy - 0.28);
+        let b = pen.p(0.0, hy - 0.22);
+        let d = pen.p(0.1, hy - 0.28);
+        c.ink(&[a, b, d], false, 1.4);
+    } else if open {
         let mo = pen.oval([0.0, hy - 0.25], [0.08, 0.05], 10, 0.0);
         c.shape(&mo, [0.45, 0.1, 0.08]);
     } else {
@@ -240,6 +290,17 @@ fn head(c: &mut Cels, pen: Pen, coat: &Coat, face_down: bool, mood: Mood, o: Opt
     for s in [-1.0f32, 1.0] {
         let ex = 0.17 * s;
         let ey = hy + 0.1;
+        if mood.joy {
+            // eyes squeezed shut with delight: arcs bowed up
+            let arc: Vec<[f32; 2]> = (0..=6)
+                .map(|i| {
+                    let a = PI * i as f32 / 6.0;
+                    pen.p(ex - 0.08 * a.cos(), ey - 0.03 + 0.07 * a.sin())
+                })
+                .collect();
+            c.ink(&arc, false, 2.0);
+            continue;
+        }
         if blink || mood.glum {
             let a = pen.p(ex - 0.06, ey);
             let b = pen.p(ex + 0.06, ey);
@@ -263,11 +324,12 @@ fn head(c: &mut Cels, pen: Pen, coat: &Coat, face_down: bool, mood: Mood, o: Opt
     }
 }
 
-fn stone(c: &mut Cels, pen: Pen, o: &Otter) {
+fn stone(c: &mut Cels, pen: Pen, o: &Otter, mark: Rgb) {
     // squashed a little by a hard blow
     let squash = 1.0 - 0.12 * o.hit;
     let s = pen.oval([0.0, 1.5], [0.3 / squash, 0.21 * squash], 18, 0.08);
-    c.shape(&s, STONE);
+    // each player's stone carries a wash of their colour, the colour of their score
+    c.shape(&s, mix(STONE, mark, 0.45));
     let a = pen.p(-0.12, 1.47);
     let b = pen.p(0.02, 1.55);
     c.ink(&[a, b], false, 0.8);
@@ -318,16 +380,21 @@ fn hands(c: &mut Cels, pen: Pen, coat: &Coat, o: &Otter, mood: Mood) {
         return;
     }
     if mood.joy {
-        // paws up, clapping
-        let clap = (mood.t * 4.0).fract() < 0.5;
-        let gap = if clap { 0.06 } else { 0.22 };
-        for s in [-1.0f32, 1.0] {
-            let a = pen.p(0.36 * s, 2.15);
-            let m = pen.p(0.5 * s, 2.55);
-            let b = pen.p(gap * s, 3.05);
-            hose(c, pen, &[a, m, b], coat.fur);
-            c.shape(&pen.oval([gap * s, 3.08], [0.09, 0.09], 10, 0.0), PAW);
-        }
+        // the prize held up to the sky (toward the camera above: bigger), open and full, in both paws
+        let (at, scale) = if mood.champ {
+            ([0.0, 1.9], 1.9)
+        } else {
+            ([0.0, 1.85], 1.6)
+        };
+        let sh = pen.oval([0.1, 1.72], [0.36, 0.2], 16, 0.0);
+        c.paint(&sh, [0.1, 0.06, 0.04], 0.35);
+        shell_at(c, pen, o.prey, at, 2.0, scale, 0.0);
+        grip(c, pen, coat, [at[0], at[1] + 0.1], scale * 1.25);
+        return;
+    }
+    if mood.glum {
+        // empty paws folded: nothing to show
+        paws_on_chest(c, pen, coat);
         return;
     }
     let (at, scale, open) = match o.doing {
@@ -452,43 +519,82 @@ pub fn shell_at(
     }
 }
 
-/// Under the water: a dark shape going down, then bubbles, then a ring where it comes up.
+/// Under the water: the otter seen through it, face down, a clear shape a shade deeper with each moment
+/// down and paler again coming up, its outline in the water's own deep blue; bubbles over it, and a splash
+/// where it breaks the surface again.
 fn under(c: &mut Cels, pen: Pen, coat: &Coat, u: f32) {
-    let water = [0.15, 0.3, 0.5];
-    if u < 0.35 {
-        // going down, head first: the tail and flippers last above water
-        let v = u / 0.35;
-        let s = pen.oval(
-            [0.0, 1.5 + v * 0.4],
-            [0.45 * (1.0 - 0.5 * v), 1.2 * (1.0 - 0.4 * v)],
-            22,
-            0.0,
-        );
-        c.paint(&s, mix(coat.fur, water, 0.4 + 0.5 * v), 1.0);
-        let tail = pen.oval([0.0, 0.3 + v * 0.6], [0.16, 0.36], 12, 0.0);
-        c.shape(&tail, coat.back);
-    } else {
-        let s = pen.oval([0.15 * (u * 9.0).sin(), 1.7], [0.3, 0.8], 18, 0.2);
-        c.paint(&s, water, 0.55);
+    let deep = (PI * u.clamp(0.0, 1.0)).sin();
+    let pen = Pen {
+        k: pen.k * (1.0 - 0.12 * deep) as f64,
+        origin: [pen.origin[0], pen.origin[1] + 0.18 * deep as f64 * pen.k],
+        ..pen
+    };
+    // seen through the water: the coat paled toward the sky's blue on the surface, never a black blob
+    let veil: Rgb = [0.42, 0.62, 0.8];
+    let fur = mix(coat.fur, veil, 0.35 + 0.25 * deep);
+    let line: Rgb = [0.1, 0.2, 0.36];
+    let w = c.ink_pt;
+    let fill_line = |c: &mut Cels, pts: &[[f32; 2]], col: Rgb| {
+        c.paint(pts, col, 1.0);
+        c.line(pts, true, w, line, 0.9);
+    };
+    let tail = pen.all(&[
+        [-0.13, 0.62],
+        [-0.17, 0.3],
+        [-0.12, 0.05],
+        [0.0, -0.02],
+        [0.12, 0.05],
+        [0.17, 0.3],
+        [0.13, 0.62],
+    ]);
+    fill_line(c, &tail, fur);
+    for s in [-1.0f32, 1.0] {
+        let f = pen.oval([0.3 * s, 0.62], [0.15, 0.3], 14, 0.55 * s);
+        fill_line(c, &f, mix(PAW, veil, 0.4 + 0.25 * deep));
+    }
+    let mut out = Vec::with_capacity(34);
+    for i in 0..=16 {
+        let y = 0.45 + 1.95 * i as f32 / 16.0;
+        out.push([girth(y), y]);
+    }
+    for i in (0..=16).rev() {
+        let y = 0.45 + 1.95 * i as f32 / 16.0;
+        out.push([-girth(y), y]);
+    }
+    fill_line(c, &pen.all(&out), fur);
+    for s in [-1.0f32, 1.0] {
+        let ear = pen.oval([0.38 * s, 2.92], [0.1, 0.09], 10, 0.0);
+        fill_line(c, &ear, fur);
+    }
+    fill_line(c, &pen.oval([0.0, 2.62], [0.47, 0.43], 26, 0.0), fur);
+    // the water's surface over it: two long highlights across the back
+    for (j, y) in [1.2f32, 2.2].iter().enumerate() {
+        let arc: Vec<[f32; 2]> = (0..7)
+            .map(|i| {
+                let x = (i as f32 / 6.0 - 0.5) * 1.1;
+                pen.p(x, y + 0.05 * (x * 6.0 + u * 9.0 + j as f32).sin())
+            })
+            .collect();
+        c.line(&arc, false, 1.6, [0.88, 0.92, 0.96], 0.7 * deep);
     }
     // bubbles
     for k in 0..5 {
         let ph = (u * 2.5 + k as f32 * 0.21).fract();
-        let q = pen.p(0.25 * ((k * 37 % 7) as f32 / 3.5 - 1.0), 1.0 + 1.2 * ph);
+        let q = pen.p(0.25 * ((k * 37 % 7) as f32 / 3.5 - 1.0), 1.6 + 1.2 * ph);
         let r = pen.px(0.04 + 0.03 * ph);
         let ring = crate::cel::ellipse(q, [r, r], 10, 0.0);
         c.line(&ring, true, 1.1, [0.85, 0.9, 0.86], 0.8 * (1.0 - ph));
     }
-    if u > 0.8 {
-        // coming up: a splash of strokes out from where it breaks the surface
-        let v = (u - 0.8) / 0.2;
+    if u > 0.75 {
+        // coming up: a splash of strokes out from where the head breaks the surface
+        let v = (u - 0.75) / 0.25;
         for k in 0..9 {
             let a = TAU * k as f32 / 9.0 + 0.3;
             let (x, y) = (a.cos(), a.sin());
-            let r0 = 0.35 + 0.25 * v;
+            let r0 = 0.5 + 0.2 * v;
             let r1 = r0 + 0.18;
-            let a0 = pen.p(x * r0, 1.8 + y * r0 * 1.3);
-            let b = pen.p(x * r1, 1.8 + y * r1 * 1.3);
+            let a0 = pen.p(x * r0, 2.62 + y * r0);
+            let b = pen.p(x * r1, 2.62 + y * r1);
             c.line(&[a0, b], false, 2.0, WHITE, 0.9 * (1.0 - v * 0.5));
         }
     }

@@ -37,7 +37,7 @@ pub const FIRST_TO: u32 = 3;
 pub const REACH_S: f64 = 0.42;
 /// A wash's roll and a dive, seconds.
 pub const ROLL_S: f64 = 0.6;
-pub const DIVE_S: f64 = 0.85;
+pub const DIVE_S: f64 = 0.5;
 /// Bites to eat a shell, and how often the otter bites by itself.
 pub const BITES: u32 = 4;
 const SELF_BITE_S: f64 = 0.8;
@@ -166,6 +166,8 @@ pub struct Otter {
     pub hit: f32,
     /// Seconds since this otter was last robbed (for its face).
     pub robbed: f64,
+    /// Seconds since it last finished a shell (the empty halves dropped, sinking).
+    pub dropped: f64,
     /// Played by itself.
     pub alone: bool,
     next: f64,
@@ -184,6 +186,7 @@ impl Otter {
             eaten: 0,
             hit: 0.0,
             robbed: 9.0,
+            dropped: 9.0,
             alone: true,
             next: 0.3,
         }
@@ -285,6 +288,13 @@ impl Game {
         }
     }
 
+    /// The go: the otters playing themselves wait a moment after it, so the go is seen before anyone moves.
+    pub fn go(&mut self) {
+        for (i, o) in self.otters.iter_mut().enumerate() {
+            o.next = o.next.max(0.45 + 0.2 * i as f64);
+        }
+    }
+
     /// A fresh tide: every otter up with a new shell, nothing eaten, the current the other way.
     pub fn new_round(&mut self) {
         self.tide = 0.0;
@@ -381,6 +391,7 @@ impl Game {
             return;
         }
         o.eaten += 1;
+        o.dropped = 0.0;
         if stolen {
             // back to its own shell, which it kept hold of
             o.doing = Doing::Pounding;
@@ -429,14 +440,17 @@ impl Game {
     }
 
     fn step_otter(&mut self, i: usize, dt: f64) {
+        // never both under at once: a washing otter keeps rolling until the other is up
+        let other_under = matches!(self.otters[1 - i.min(1)].doing, Doing::Diving { .. });
         let o = &mut self.otters[i];
         o.since += dt;
         o.chew += dt;
         o.robbed += dt;
+        o.dropped += dt;
         o.lost = (o.lost - dt).max(0.0);
         o.hit = (o.hit - dt as f32 * 4.0).max(0.0);
         match o.doing {
-            Doing::Rolling { for_s } if for_s + dt >= ROLL_S => {
+            Doing::Rolling { for_s } if for_s + dt >= ROLL_S && !other_under => {
                 o.doing = Doing::Diving { for_s: 0.0 };
                 self.push(Ev::Dive { who: i });
             }

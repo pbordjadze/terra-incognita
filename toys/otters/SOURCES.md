@@ -43,7 +43,7 @@ day, then innkeeper worms and crabs (a NOAA repository report, 2006–2009 forag
 **What the toy takes and what it invents.** Taken: the stone on the chest as an anvil; pounding at two blows a
 second; tools opening harder shells; otters stealing from each other; the roll in the water after eating (otters
 roll to clean their fur, common knowledge, not quoted); the tidal slough. Invented for a game: a shell opens
-in 3 to 6 full blows, not 35; a dive takes under a second, not 55; a blow's worth against the paws' height
+in 3 to 6 full blows, not 35; a dive takes half a second, not 55, and the two never dive at once (a washing otter rolls on until the other is up); a blow's worth against the paws' height
 (nothing below a fifth of the way up, all of it at the top, so two a second beats hammering; `game.rs` tests
 this); the three shells (bay mussel, gaper clam, Washington clam) and their hardnesses; the reach's speed
 (0.42 s across); without the stone a blow does a third as much; the bites; a round lasting one tide of
@@ -93,6 +93,14 @@ was:
    records are offset by a fraction of a pixel, as a bipack's two films and a duplitized print's two sides
    never quite registered, so edges carry a faint fringe of one dye. Grain new at each of the 24 exposures a
    second, a lamp a little uneven to the corners, a weave in the gate, dust.
+
+The cartoon's conventions, drawn as new cels each time (invented in their details): an otter under water is
+the same drawing painted paler toward the water's blue and outlined in deep blue, not in ink; a round's
+winner holds its opened shell up to the camera and bounces on the band's beat, squashed as it lands and
+stretched as it springs; the match's winner bounces higher inside a slowly turning burst of painted rays
+(the rays only turn, they never flash); the loser shuts its eyes and frowns. Each player's colour is one of
+the print's two dyes, red-orange for the near player and blue-green for the far, washed on their otter's
+stone and painted on their score's shells.
 
 Invented: the dyes' absorption numbers and the print's curve (tuned by eye to the *Summertime* frames); the
 otters' and the slough's designs (no ComiColor cartoon has a sea otter); the plan view from above (the

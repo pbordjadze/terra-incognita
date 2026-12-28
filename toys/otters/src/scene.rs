@@ -1,13 +1,19 @@
 //! What one drawing's cels hold, from the water's moving marks up to the score: streaks running with the
 //! current, eelgrass leaning in it, the two channel buoys leaning too (a buoy in a tidal channel leans
 //! downstream, and stands up at slack water: the round's clock), each otter's shadow and ripple, the
-//! shells already eaten floating beside it, the otters, a paw reaching across, and each player's score
-//! as clam shells along their edge (`toy_kit::rounds::tally`).
+//! count-in's rings between the two heads, the empty halves of a shell just eaten sinking, each player's
+//! score as three big clam shells beside their own otter in their own colour, the otters, and a paw
+//! reaching across.
 
 use crate::cel::{ellipse, Cels, Rgb, INK};
-use crate::game::{Game, Prey};
+use crate::game::Game;
 use crate::otter::{self, Mood, Pen, COATS};
-use toy_kit::rounds::{self, Match, Outcome, Stage};
+use std::f32::consts::TAU;
+use toy_kit::rounds::{Match, Outcome, Stage};
+
+/// Each player's colour, the two dyes of the print: the near one's red-orange, the far one's blue-green.
+/// Their stones are washed with it and their score is painted in it.
+pub const MARKS: [Rgb; 2] = [[0.93, 0.42, 0.18], [0.45, 0.86, 0.78]];
 use toy_kit::seats::Seats;
 
 /// Where things fall, in points.
@@ -124,23 +130,98 @@ impl Shot<'_> {
             otter::wake(c, pens[i], &self.game.otters[i], self.t + 0.37 * i as f32);
         }
         self.buoys(c);
+        self.count_in(c, &pens);
         for i in 0..2 {
-            self.floating(c, pens[i], self.game.otters[i].eaten, i);
+            sinking(c, pens[i], self.game.otters[i].dropped as f32, i);
         }
         let (joy, glum) = self.moods();
+        let champ = matches!(self.m.stage(), Stage::Won { .. });
+        for i in 0..2 {
+            if joy[i] && champ {
+                self.rays(c, pens[i]);
+            }
+        }
+        self.tally(c, &pens);
         for i in 0..2 {
             let mood = Mood {
-                t: self.t + 1.3 * i as f32,
+                t: self.t + if joy[i] { 0.0 } else { 1.3 * i as f32 },
                 joy: joy[i],
                 glum: glum[i],
                 stone: self.game.on[crate::game::STONE],
+                champ,
+                mark: MARKS[i],
             };
             otter::draw(c, pens[i], &self.game.otters[i], &COATS[i], mood);
         }
         for i in 0..2 {
             self.reach(c, &pens, i);
         }
-        self.tally(c);
+    }
+
+    /// The count-in between the two heads, where they meet: as many rings on the water as beats to come,
+    /// the newest swelling out on its bell; and at the go, a splash out to both banks, drawn on the go's own
+    /// drawing, before either otter has moved.
+    fn count_in(&self, c: &mut Cels, pens: &[Pen; 2]) {
+        let a = pens[0].p(0.0, 3.05);
+        let b = pens[1].p(0.0, 3.05);
+        let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+        let k = pens[0].px(1.0);
+        let swell = (1.0 - self.bell / 0.4).max(0.0);
+        match self.m.stage() {
+            Stage::Countdown { left } => {
+                let n = left.ceil().clamp(0.0, 5.0) as usize;
+                for j in 0..n {
+                    let grow = if j + 1 == n { 0.12 * swell } else { 0.0 };
+                    let rr = k * (0.72 + 0.3 * j as f32 + grow);
+                    let ring = ellipse(mid, [rr, rr], 36, 0.0);
+                    c.line(&ring, true, 4.4, INK, 0.85);
+                    c.line(&ring, true, 2.6, [0.97, 0.94, 0.85], 1.0);
+                }
+            }
+            Stage::Playing { for_s } if for_s < 0.6 => {
+                let v = (for_s / 0.6) as f32;
+                let up = self.at.up();
+                let side = [-up[1], up[0]];
+                // the splash runs out sideways, toward the banks, clear of the two otters
+                for s in [-1.0f32, 1.0] {
+                    for j in 0..7 {
+                        let ang = (j as f32 / 6.0 - 0.5) * 1.4;
+                        let (sn, co) = ang.sin_cos();
+                        let d = [side[0] * s * co + up[0] * sn, side[1] * s * co + up[1] * sn];
+                        let r0 = k * (0.55 + 0.6 * v);
+                        let r1 = r0 + k * 0.35 * (1.0 - v * 0.5);
+                        let p0 = [mid[0] + d[0] * r0, mid[1] + d[1] * r0];
+                        let p1 = [mid[0] + d[0] * r1, mid[1] + d[1] * r1];
+                        c.line(&[p0, p1], false, 4.0, INK, 0.8 * (1.0 - v));
+                        c.line(&[p0, p1], false, 2.4, [0.97, 0.94, 0.85], 1.0 - v);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Round the match's winner, the period's glory: long rays out from it into the water, turning slowly
+    /// (no flash: they hold their paint, only turn), on its own side, clear of the other otter.
+    fn rays(&self, c: &mut Cels, pen: Pen) {
+        let spin = self.t * 0.35;
+        for j in 0..16 {
+            let a = spin + TAU * j as f32 / 16.0;
+            let (x, y) = (a.cos(), a.sin());
+            // only the rays that point away from the middle (local -y) or across
+            if y > 0.3 {
+                continue;
+            }
+            // a long wedge, wide at its root, as a cartoon's burst of glory is cut
+            let at = |r: f32, w: f32| pen.p(x * r - y * w, 1.6 + (y * r + x * w) * 1.1);
+            let wedge = [
+                at(1.15, -0.13),
+                at(1.75, -0.05),
+                at(1.75, 0.05),
+                at(1.15, 0.13),
+            ];
+            c.shape(&wedge, [0.98, 0.9, 0.62]);
+        }
     }
 
     /// Who is pleased and who isn't: the round's winner claps, the loser hangs its head; at the match's
@@ -227,11 +308,6 @@ impl Shot<'_> {
         } else {
             0.0
         };
-        // the count-in, standing: as many rings round each buoy as beats to come
-        let count = match self.m.stage() {
-            Stage::Countdown { left } => left.ceil().clamp(0.0, 5.0) as usize,
-            _ => 0,
-        };
         for (j, p) in self.at.buoys().into_iter().enumerate() {
             let col: Rgb = if j == 0 {
                 [0.86, 0.26, 0.14]
@@ -269,30 +345,6 @@ impl Shot<'_> {
                     [0.15, 0.25, 0.15]
                 },
             );
-            for k in 0..count {
-                let rr = r * (1.5 + 0.55 * k as f32);
-                let ring = ellipse(top, [rr, rr], 24, 0.0);
-                c.line(&ring, true, 2.4, [0.96, 0.93, 0.85], 0.9);
-            }
-            if bob > 0.0 {
-                // the bell's ring, out from the buoy
-                for k in 1..3 {
-                    let rr = r * (1.4 + 0.7 * k as f32 + 1.6 * (1.0 - bob));
-                    let ring = ellipse(top, [rr, rr], 24, 0.0);
-                    c.line(&ring, true, 2.2, INK, bob * 0.9);
-                }
-            }
-        }
-    }
-
-    fn floating(&self, c: &mut Cels, pen: Pen, eaten: u32, i: usize) {
-        for j in 0..eaten.min(8) {
-            let s = if j % 2 == 0 { 1.0 } else { -1.0 };
-            let row = (j / 2) as f32;
-            let bobv = (self.t * 2.0 + j as f32 + i as f32).sin() * 0.03;
-            let at = [s * (0.85 + 0.06 * row), 0.55 + 0.5 * row + bobv];
-            let prey = [Prey::Gaper, Prey::Mussel, Prey::Butter][(j as usize + i) % 3];
-            otter::shell_at(c, pen, prey, at, 1.0, 0.85, 0.0);
         }
     }
 
@@ -348,24 +400,59 @@ impl Shot<'_> {
         c.shape(&paw, [0.22, 0.14, 0.10]);
     }
 
-    /// Each player's score: clam shells along their edge, open and painted once won.
-    fn tally(&self, c: &mut Cels) {
-        let px = self.at.ppp;
-        let r = (12.0 * self.at.k / 110.0).clamp(8.0, 16.0);
-        for i in 0..2 {
-            let seat = self.seats.seat(i);
+    /// Each player's score: three big clam shells in a column on the water at their otter's side (its
+    /// left, clear of the reaching arm), nearest the player first, painted in the player's colour once won;
+    /// the newest pops in with a bounce on the result's beat.
+    fn tally(&self, c: &mut Cels, pens: &[Pen; 2]) {
+        let first = self.m.rules().first_to.clamp(1, 5);
+        // a fresh point: how long since (the newest mark's pop)
+        let since = match self.m.stage() {
+            Stage::Point { left, .. } => Some((self.m.rules().point_pause - left) as f32),
+            Stage::Won { for_s, .. } => Some(for_s as f32),
+            _ => None,
+        };
+        let (joy, _) = self.moods();
+        for (i, pen) in pens.iter().enumerate() {
             let score = self.m.scores().get(i).copied().unwrap_or(0);
-            let first = self.m.rules().first_to;
-            for mark in rounds::tally(seat, score, first, 2.4 * r, 3.2 * r) {
-                let p = [mark.at[0] as f32 * px, mark.at[1] as f32 * px];
-                scallop(c, p, r as f32 * px, mark.angle as f32, mark.won);
+            let [a, _] = pen.seat.size();
+            let room = ((a * 0.5 - self.at.bank) / pen.k) as f32;
+            let x = -(room - 0.32).clamp(0.75, 1.02);
+            let turn = pen.seat.angle() as f32;
+            for k in 0..first {
+                let y = 0.55 + 0.68 * k as f32;
+                let won = k < score;
+                let mut r = pen.px(0.27);
+                if won && k + 1 == score && joy[i] {
+                    if let Some(s) = since {
+                        // the pop: big at once, settling in a few bounces
+                        r *= 1.0 + 0.55 * (-3.0 * s).exp() * (9.0 * s).cos().abs();
+                    }
+                }
+                scallop(c, pen.p(x, y), r, turn, won.then_some(MARKS[i]));
             }
         }
     }
 }
 
+/// The empty halves of the shell just eaten, dropped beside the otter, sinking and gone in a moment (they
+/// are litter, not a score).
+fn sinking(c: &mut Cels, pen: Pen, since: f32, i: usize) {
+    if since > 1.6 {
+        return;
+    }
+    let u = since / 1.6;
+    let x = if i == 0 { 0.82 } else { 0.85 } + 0.1 * u;
+    let y = 1.0 - 0.25 * u;
+    let r = pen.px(0.17 * (1.0 - 0.4 * u));
+    for s in [-1.0f32, 1.0] {
+        let q = pen.p(x + s * 0.11, y);
+        let v = ellipse(q, [r, r * 0.7], 14, s * 0.5);
+        c.paint(&v, [0.95, 0.9, 0.8], 0.75 * (1.0 - u));
+    }
+}
+
 /// A clam shell (a fan of ribs from its hinge), upright for its player (`turn`, clockwise), painted if won.
-fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, won: bool) {
+fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, won: Option<Rgb>) {
     let (s, co) = turn.sin_cos();
     let rot = |x: f32, y: f32| [p[0] + co * x - s * y, p[1] + s * x + co * y];
     let mut out = Vec::with_capacity(16);
@@ -377,8 +464,8 @@ fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, won: bool) {
         let rr = r * (1.0 + if k % 2 == 0 { 0.0 } else { 0.06 });
         out.push(rot(rr * a.cos(), -rr * a.sin() + 0.1 * r));
     }
-    if won {
-        c.shape(&out, [0.95, 0.72, 0.5]);
+    if let Some(col) = won {
+        c.shape(&out, col);
         for k in 1..6 {
             let a = std::f32::consts::PI * (0.1 + 0.8 * k as f32 / 6.0);
             let a0 = rot(0.0, 0.45 * r);
@@ -386,8 +473,8 @@ fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, won: bool) {
             c.ink(&[a0, b], false, 1.0);
         }
     } else {
-        c.paint(&out, [0.08, 0.18, 0.38], 0.35);
-        let w = c.ink_pt;
-        c.line(&out, true, w, [0.85, 0.9, 0.95], 0.8);
+        c.paint(&out, [0.08, 0.18, 0.38], 0.4);
+        let w = c.ink_pt * 1.3;
+        c.line(&out, true, w, [0.9, 0.93, 0.96], 0.85);
     }
 }
