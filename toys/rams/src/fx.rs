@@ -131,20 +131,29 @@ impl Fx {
     pub fn paint(&self, h: &mut Hand, v: &View) {
         let dust = hex(0xd8c9a8);
         let chip = hex(0x8e8270);
-        h.rag = 0.8;
-        h.dry = 0.6;
         for b in &self.bits {
             let u = b.age / b.life;
             if b.dust {
+                // dust scumbled on with a dry brush, dragged the way it drifts
+                h.rag = 1.0;
+                h.dry = 0.9;
                 let c = v.up(b.p[0], b.p[1], b.p[2]);
-                h.dab(
-                    c,
-                    v.len(b.size),
-                    v.along,
+                let sp = (b.v[0] * b.v[0] + b.v[1] * b.v[1]).sqrt().max(1e-3);
+                let d = [
+                    v.along[0] * b.v[0] / sp + v.across[0] * b.v[1] / sp,
+                    v.along[1] * b.v[0] / sp + v.across[1] * b.v[1] / sp,
+                ];
+                let l = v.len(b.size) * 1.4;
+                h.stroke(
+                    [c[0] - d[0] * l, c[1] - d[1] * l],
+                    [c[0] + d[0] * l, c[1] + d[1] * l],
+                    v.len(b.size) * 0.45,
                     mix(dust, hex(0xefe5cf), u),
-                    (1.0 - u) * 0.75,
+                    (1.0 - u) * 0.55,
                 );
             } else {
+                h.rag = 0.5;
+                h.dry = 0.0;
                 // below the bench, the chip shrinks as it falls away from the camera
                 let far = if b.p[2] < 0.0 {
                     1.0 / (1.0 - b.p[2] * 0.3)

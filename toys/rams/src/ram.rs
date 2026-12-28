@@ -218,9 +218,9 @@ struct Coat {
 
 fn coat(which: u8) -> Coat {
     let (lit, shade) = if which == 0 {
-        (hex(0xa77a50), hex(0x5c4130))
+        (hex(0xb88a5c), hex(0x4f3627))
     } else {
-        (hex(0x9a7c5c), hex(0x54443a))
+        (hex(0xab8d6c), hex(0x4a3c33))
     };
     Coat {
         lit,
@@ -364,7 +364,7 @@ fn sunward(a: [f64; 2], b: [f64; 2], r: f64, at: [f64; 2], sun: [f64; 2]) -> f64
     let c = [a[0] + d[0] * t, a[1] + d[1] * t];
     let o = [(at[0] - c[0]) / r.max(1e-3), (at[1] - c[1]) / r.max(1e-3)];
     let k = o[0] * sun[0] + o[1] * sun[1];
-    (0.55 + 0.55 * k).clamp(0.0, 1.0)
+    (0.5 + 0.75 * k).clamp(0.0, 1.0)
 }
 
 /// A capsule's outline as the printer's thin line.

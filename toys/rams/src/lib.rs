@@ -13,6 +13,7 @@
 
 pub mod brush;
 pub mod duel;
+pub mod eagle;
 pub mod fx;
 pub mod ground;
 pub mod ledge;
@@ -172,10 +173,14 @@ impl Rams {
         self.hand.shift = [self.hand.rng.signed() * k, self.hand.rng.signed() * k];
         self.hand.strokes.clear();
         self.paint_tally(&v);
+        eagle::paint(&mut self.hand, &v, self.t, |s, x| {
+            s.abs() < ledge::BRINK + 0.45 && x > ground::west(s) - 0.1 && x < ground::east(s) + 0.1
+        });
+        // what flies is painted first, so the rams stand in their dust
+        self.fx.paint(&mut self.hand, &v);
         for i in 0..2 {
             ram::paint(&mut self.hand, &v, &self.poses[i]);
         }
-        self.fx.paint(&mut self.hand, &v);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         enc.copy_texture_to_texture(
             self.ground.tex.as_image_copy(),

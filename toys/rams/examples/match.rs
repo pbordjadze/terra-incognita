@@ -38,6 +38,17 @@ fn main() {
             next = t + if down { hold } else { 1.2 };
         }
         let told = d.step(t, dt);
+        if std::env::var("TRACE").is_ok() && (t * 4.0).fract() < dt * 4.0 {
+            let r = &d.ledge.rams;
+            println!(
+                "{t:6.2} {:?} d {:.2} {:?} | d {:.2} {:?}",
+                d.m.stage(),
+                r[0].d,
+                r[0].act,
+                r[1].d,
+                r[1].act
+            );
+        }
         for e in &told.ledge {
             match e {
                 Ev::Clash { closing, slide, .. } => {

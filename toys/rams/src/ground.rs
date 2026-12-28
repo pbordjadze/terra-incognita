@@ -284,7 +284,7 @@ fn marks(h: &mut Hand, v: &View) {
         } else {
             hex(0xbdbf86)
         };
-        h.dab(v.px(s, x), v.len(r.range(0.03, 0.07)), v.along, c, 0.9);
+        h.dab(v.px(s, x), v.len(r.range(0.015, 0.04)), v.along, c, 0.85);
     }
     for side in [0, 1] {
         for _ in 0..70 {
@@ -310,13 +310,14 @@ fn marks(h: &mut Hand, v: &View) {
         if (x - LANE).abs() < 0.5 {
             continue;
         }
-        let size = r.range(0.04, 0.11);
-        h.dab(
-            v.px(s, x + size * 1.2),
-            v.len(size * 1.1),
-            v.across,
-            hex(0x5c5d78),
-            0.75,
+        let size = r.range(0.03, 0.08);
+        // its shadow, a thin crescent laid east
+        h.stroke(
+            v.px(s - size * 0.6, x + size * 0.9),
+            v.px(s + size * 0.6, x + size * 0.9),
+            v.len(size * 0.35),
+            hex(0x857a80),
+            0.9,
         );
         h.dab(
             v.px(s, x),
