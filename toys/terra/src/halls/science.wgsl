@@ -1,0 +1,82 @@
+// The Science wing's Earth: a cyanotype (SOURCES.md › The wings' globes › Science), the blueprint
+// process John Herschel found in 1842 and Anna Atkins made the first book of scientific photographs
+// with: paper brushed with ferric ammonium citrate and potassium ferricyanide, dried in the dark, the
+// specimen laid on it under glass and the sun let through; washed in water, where light reached it the
+// paper turns Prussian blue, and under the specimen it stays white, paler blue wherever the specimen
+// is thin enough to let some light by. Here the specimen is the Earth itself, laid on the paper as
+// Atkins laid her algae: the land as a pressed frond (its rivers its veins, its mountains its thick
+// parts), the sea a thinner film than the sky round it.
+
+const BLUE = 0x163f85u;       // full exposure: deep Prussian blue
+const BLUE_D = 0x0d2a63u;     // over-exposed, in the brush's heaviest coat
+const PAPER = 0xeef1efu;      // the washed paper where no light came
+const BRONZE = 0x5b6a4cu;     // the bronzing of the deepest blue, in raking light
+
+fn ex(e: f32, coat: f32) -> vec3f {
+    // the print's colour from its exposure 0..1 and the sensitiser's coat there (Prussian blue forms
+    // in proportion; a thin coat never gets as deep)
+    let deep = mix(hex(BLUE), hex(BLUE_D), smoothstep(0.85, 1.25, e * coat));
+    return mix(hex(PAPER), deep, clamp(1.0 - exp(-2.6 * e * coat), 0.0, 1.0));
+}
+
+@fragment fn fs_main(in: FsIn) -> @location(0) vec4f {
+    let pix = in.position.xy;
+    let k = U.frame.z;
+    let ps = pix / k;
+    let alpha = H.a.y;
+    let G = ground_at(U, pix);
+    let F = facts(G);
+    let inside = 1.0 - smoothstep(-0.5, 0.5, rim_px(G));
+    let zoom = U.disc.w;
+
+    // ---- the sensitiser, brushed on: long horizontal strokes, the coat heavier where a stroke began
+    let sz = U.frame.xy / k;
+    let stroke_n = floor(ps.y / 38.0 + 0.3 * vnoise(vec2f(ps.x / 200.0, 1.0)));
+    let along = ps.x / sz.x + hash2(vec2f(stroke_n, 3.0)) * 0.3;
+    var coat = 0.92 + 0.12 * vnoise(vec2f(ps.x / 7.0, ps.y / 2.2)) + 0.10 * (1.0 - smoothstep(0.0, 0.5, along));
+    coat *= 0.95 + 0.1 * hash2(vec2f(stroke_n, 9.0));
+    // the paper's fibres: a fine tooth where blue sits in the hollows
+    let fibre = vnoise(ps * 1.6) * 0.5 + vnoise(ps * vec2f(4.0, 0.9) + 5.0) * 0.5;
+
+    // ---- the specimen: how much light each part of the Earth let through to the paper
+    // the land: a frond, thick and opaque where it is high, thinner in the lowlands, its rivers letting
+    // light through as a leaf's veins do; its edge lifted off the paper a little in places, so the
+    // light crept under it and the edge is soft there, sharp where the glass pressed it flat
+    let lift = smoothstep(0.35, 0.8, vnoise3(G.g * 11.0)) * 2.6 + 0.5;
+    let dpx = F.d / F.fwD;
+    let land = smoothstep(-lift, lift, dpx);
+    let thick = 0.62 + 0.30 * smoothstep(200.0, 2500.0, F.height) + 0.18 * F.hill * 0.5;
+    let vein = (1.0 - smoothstep(0.4, 1.4, abs(F.river) / F.fwR)) * smoothstep(0.6, 2.0, zoom * 1.3);
+    var through_land = clamp(1.0 - thick, 0.02, 0.6);
+    through_land = mix(through_land, 0.55, vein * 0.8);
+    // the frond's own cells: the light comes through unevenly
+    through_land *= 0.7 + 0.6 * vnoise3(G.g * 90.0);
+    // the ice: opaque, the whitest
+    through_land = mix(through_land, 0.0, F.snow);
+    // the sea: a thin film, darker over the deep water; the shelves paler, as a frond's margins are
+    let through_sea = 0.72 + 0.16 * smoothstep(150.0, 3500.0, F.depth) - 0.25 * F.snow;
+    var e = mix(through_sea, through_land, land);
+    // the sphere is not flat on the paper: toward the limb it stood off the glass, and the light
+    // reached under it (a soft paler-blue rim), and its edge cast a hard white line where it touched
+    let rim = 1.0 - G.v.z;
+    e = mix(e, 0.95, smoothstep(0.55, 1.0, rim) * 0.35);
+    let edge_line = 1.0 - smoothstep(0.0, 2.2 * k / 3.0, abs(rim_px(G) + 1.2 * k));
+    // the washing: the water ran off downward, carrying a little loose blue in long tide marks
+    let wash = smoothstep(0.62, 0.9, vnoise(vec2f(ps.x / 60.0, ps.y / 400.0))) * 0.12;
+    var col = ex(e * (0.95 + 0.1 * fibre), coat);
+    col = mix(col, ex(1.0, coat), wash * (1.0 - land));
+    col = mix(col, hex(PAPER), edge_line * 0.85);
+
+    // ---- round the Earth: the paper's full exposure, with the sensitiser's ragged brushed edge
+    // showing white paper at the screen's margin, and the bronzing of the heaviest coat
+    let margin = min(min(ps.x, sz.x - ps.x), min(ps.y, sz.y - ps.y));
+    let ragged = 10.0 + 9.0 * vnoise(vec2f(ps.x + ps.y, ps.y - ps.x) / 23.0);
+    let coated = smoothstep(ragged - 1.0, ragged + 1.0, margin);
+    var bg = ex(1.0 * (0.92 + 0.12 * fibre), coat);
+    let bronze = smoothstep(1.05, 1.2, coat) * smoothstep(0.5, 0.9, fibre);
+    bg = mix(bg, hex(BRONZE), bronze * 0.25);
+    bg = mix(hex(PAPER) * (0.94 + 0.06 * fibre), bg, coated);
+
+    let out = mix(bg, col, inside);
+    return vec4f(out * alpha, alpha);
+}

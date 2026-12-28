@@ -30,6 +30,9 @@ pub struct Door {
     /// Its note when touched (a pentatonic degree).
     pub degree: i32,
     pub open: Opener,
+    /// Its toy's museum card (`<toy>::museum`, as `Toy::museum` gives it), for the wings' globes: each label
+    /// says where its work comes from (`Exhibit::at`), and in that wing the light stands there.
+    pub museum: fn() -> Vec<toy_kit::info::Exhibit>,
 }
 
 /// Lights that would come closer than this many of their sizes gather into one.
@@ -56,6 +59,9 @@ pub enum Hit {
 /// Lights closer than this many degrees of arc stay gathered even at the nearest the Earth comes (a toy's
 /// light 15 km from another's), so their gathering hands out their cards in turn instead of coming nearer.
 const NEIGHBOURS: f64 = 1.0;
+/// In a wing of the museum, lights this close are one city's (a film studio's, a lab's, a city's makers): their
+/// gathering hands out its cards in turn as the toys of one place do, never parting however near the Earth comes.
+const ONE_CITY: f64 = 2.5;
 
 /// The lights' life: their glints, a touch's stir, a bare tap's ring.
 pub struct Life {
@@ -70,6 +76,12 @@ pub struct Life {
     new: Vec<bool>,
     /// Toys known before, which this build's map no longer holds (kept in the saved list).
     away: Vec<String>,
+    /// The museum's wing shown, and each light's place in every wing (`Kind::ALL`'s order) and now.
+    pub halls: crate::halls::Halls,
+    pub wings: Vec<[[f64; 2]; 4]>,
+    now: Vec<[f64; 2]>,
+    /// Each light's card's words in every wing (`halls::words`).
+    words: Vec<[[&'static str; 3]; 4]>,
 }
 
 impl Default for Life {
@@ -87,7 +99,22 @@ impl Life {
     pub fn new() -> Life {
         let doors = doors();
         let n = doors.len();
+        let (wings, words) = doors
+            .iter()
+            .map(|d| {
+                let m = (d.museum)();
+                let all = toy_kit::info::Kind::ALL;
+                (
+                    all.map(|k| crate::halls::spot(d, &m, k)),
+                    all.map(|k| crate::halls::words(d, &m, k)),
+                )
+            })
+            .unzip();
         Life {
+            words,
+            now: doors.iter().map(|d| d.at).collect(),
+            halls: Default::default(),
+            wings,
             doors,
             glint_at: (0..n).map(|i| 1.5 + i as f64 * 1.37).collect(),
             stir_at: vec![-100.0; n],
@@ -100,6 +127,10 @@ impl Life {
 
     pub fn update(&mut self, t: f64, _dt: f64) {
         self.rings.retain(|r| t - r.1 < 1.6);
+        let n = self.doors.len();
+        for (i, w) in self.wings.iter().enumerate() {
+            self.now[i] = self.halls.now(t, i, n, w);
+        }
         for (i, g) in self.glint_at.iter_mut().enumerate() {
             if t > *g + 1.4 {
                 *g = t + 8.0 + (i as f64 * 1.9) % 5.0;
@@ -119,10 +150,33 @@ impl Life {
         self.rings.push((at, t));
     }
 
+    /// Where light `i` is on the Earth now (longitude, latitude): its toy's place, or in a wing of the museum
+    /// where its label there comes from (`halls`), or on its way between.
+    pub fn at(&self, i: usize) -> [f64; 2] {
+        self.now[i]
+    }
+
+    /// How close lights are to stay gathered however near the Earth comes (`NEIGHBOURS`; `ONE_CITY` in a wing).
+    fn neighbours(&self) -> f64 {
+        if self.halls.kind == toy_kit::info::Kind::Place {
+            NEIGHBOURS
+        } else {
+            ONE_CITY
+        }
+    }
+
+    /// Light `i`'s card's words in the wing shown (its name, place and line in Place).
+    pub fn words(&self, i: usize) -> [&'static str; 3] {
+        let w = toy_kit::info::Kind::ALL
+            .iter()
+            .position(|&k| k == self.halls.kind);
+        self.words[i][w.unwrap_or(3)]
+    }
+
     /// Where light `i` is on screen (points) and how far it faces the reader.
     pub fn spot(&self, globe: &Globe, i: usize) -> ([f64; 2], f64) {
-        let d = &self.doors[i];
-        globe.project(LonLat::new(d.at[0], d.at[1]))
+        let d = self.at(i);
+        globe.project(LonLat::new(d[0], d[1]))
     }
 
     /// The light's size, points: grows a little as the reader comes closer, and with the screen (the reading
@@ -192,7 +246,7 @@ impl Life {
             return Some(Hit::Door(s.doors[0]));
         }
         let arc = |a: usize, b: usize| {
-            let (p, q) = (&self.doors[a].at, &self.doors[b].at);
+            let (p, q) = (self.at(a), self.at(b));
             let (p, q) = (
                 LonLat::new(p[0], p[1]).to_xyz(),
                 LonLat::new(q[0], q[1]).to_xyz(),
@@ -204,7 +258,7 @@ impl Life {
         };
         if s.doors
             .iter()
-            .all(|&a| s.doors.iter().all(|&b| arc(a, b) < NEIGHBOURS))
+            .all(|&a| s.doors.iter().all(|&b| arc(a, b) < self.neighbours()))
         {
             let mut all = s.doors.clone();
             all.sort_unstable();

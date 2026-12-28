@@ -225,7 +225,7 @@ impl Terra {
         if p[0] > o[0] && p[0] < o[2] && p[1] > o[1] && p[1] < o[3] && rim < 0.7 {
             return;
         }
-        let at = self.life.doors[i].at;
+        let at = self.life.at(i);
         let to = aim(d, self.globe.camera.zoom, at, within(d, o, want));
         self.fly_to(to, t);
     }

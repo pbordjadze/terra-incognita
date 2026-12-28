@@ -17,6 +17,7 @@ pub mod doors;
 mod earth;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod finger_tests;
+mod halls;
 mod keep;
 mod mixer;
 mod passage;
@@ -258,6 +259,8 @@ impl Terra {
             });
             self.globe.draw(&mut rp);
         }
+        let (g, t, rm) = (&self.globe, self.t, self.reduce_motion);
+        self.life.halls.draw(&ctx.gpu, &mut enc, g, t, rm, target);
         let chosen = self.card.map(|_| self.door);
         self.life.paint(
             &mut self.painter,
@@ -439,6 +442,7 @@ impl Toy for Terra {
             self.globe.camera = held;
         }
         self.life.update(t, dt);
+        self.halls_step(t);
         self.warm_room(t, false);
         self.raise_held_card(ctx, t);
         if let Some(r) = self.room.as_mut() {
@@ -596,7 +600,6 @@ impl Toy for Terra {
         let (g, rise) = self.growth();
         let s = card::shape(ctx.points(), self.text);
         let dy = (1.0 - ease(rise)) * (ctx.points()[1] - s.card[1] + 24.0);
-        let d = &self.life.doors[self.door];
         Some(Label {
             at: [
                 s.words[0],
@@ -607,7 +610,7 @@ impl Toy for Terra {
             alpha: (1.0 - ease(g / 0.25)) * ease((rise - 0.5) / 0.5),
             // (white on the card's dark glass)
             dark: false,
-            lines: vec![d.name.into(), d.place.into(), d.line.into()],
+            lines: self.life.words(self.door).map(String::from).to_vec(),
         })
     }
 
@@ -687,6 +690,14 @@ impl Toy for Terra {
     fn reaction(&self) -> Option<toy_kit::Reaction> {
         matches!(self.state, State::Inside)
             .then(|| self.tally.reaction(self.life.doors[self.door].id))
+    }
+
+    fn halls(&self) -> Option<toy_kit::chrome::Halls> {
+        self.halls_offer()
+    }
+
+    fn hall(&mut self, kind: toy_kit::info::Kind) {
+        self.go_hall(kind);
     }
 
     fn react(&mut self, r: toy_kit::Reaction) {
