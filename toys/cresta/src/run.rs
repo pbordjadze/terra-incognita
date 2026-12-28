@@ -28,8 +28,10 @@ const DRAG: f64 = 1.0e-3;
 /// across it (m/s², 1/s).
 const STEER: f64 = 8.5;
 const BITE: f64 = 5.5;
-/// The rakes dragged at full (m/s²): they "wouldn't stop me".
+/// The rakes dragged at full (m/s²), at and above `RAKE_V` (m/s): they "wouldn't stop me". Slower, their
+/// spikes bite less, so a rider raking hard on the gentlest slope still slides on at about 9 m/s.
 const RAKE: f64 = 2.6;
+const RAKE_V: f64 = 22.0;
 
 /// The corners in order (`at` and `len` in m from Top, `turn` in degrees, + left): drawn to the real order
 /// and the real totals (SOURCES.md says which is which).
@@ -343,7 +345,7 @@ impl Ride {
         let rake = if flying || self.s < 0.0 {
             0.0
         } else {
-            RAKE * self.hands.rake
+            RAKE * self.hands.rake * (self.v / RAKE_V).min(1.0)
         };
         let past = if self.time.is_some() { 3.0 } else { 0.0 };
         let drag = if c.on[1] { DRAG } else { 0.0 };
