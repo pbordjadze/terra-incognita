@@ -34,6 +34,8 @@ pub struct Scene {
     pub wipe: f32,
     pub sea: f32,
     pub motion: f32,
+    /// Where a finger leads, while it does.
+    pub aim: Option<[f32; 2]>,
 }
 
 pub struct Glass {
@@ -159,6 +161,13 @@ impl Glass {
                 r * 0.6,
                 [0.3, 0.26, 0.24, 0.12 * a],
             );
+        }
+        // where a finger leads: a dab of chalk on the sand
+        if let Some(at) = s.aim {
+            let (px, k) = view.px(at);
+            let r = view.figure(k) * 0.6;
+            self.painter
+                .ring(px, r, r * 0.16, r * 0.25, [0.98, 0.95, 0.86, 0.7]);
         }
         for f in figures {
             paint_figure(&mut self.painter, view, f);

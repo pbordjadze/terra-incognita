@@ -237,7 +237,9 @@ impl Tides {
 
 impl Toy for Tides {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let age = tide::moon_age(toy_kit::wall_clock());
+        // to the hour: the tide's range doesn't move in an hour, and a toy opened twice the
+        // same hour plays the same
+        let age = (tide::moon_age(toy_kit::wall_clock()) * 24.0).floor() / 24.0;
         Ok(Tides {
             game: Game::new(age, 1),
             glass: Glass::new(ctx),
@@ -335,6 +337,7 @@ impl Toy for Tides {
             self.glass.upload(&ctx.gpu, &self.game.bay);
             let g = &self.game;
             let ebb = g.part == tide::Part::Ebb;
+            let leading = self.fingers.iter().any(|f| matches!(f.grip, Grip::Lead));
             let scene = Scene {
                 drawing: d as f32,
                 moon: (g.age / tide::MONTH) as f32,
@@ -343,6 +346,7 @@ impl Toy for Tides {
                     + if missed >= 8 { 1.0 } else { 0.0 },
                 sea: g.sea(),
                 motion: if self.motion { 1.0 } else { 0.0 },
+                aim: g.mine.target.filter(|_| leading),
             };
             let figures = self.figures();
             let prints = self.prints();
