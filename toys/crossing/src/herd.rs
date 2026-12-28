@@ -12,20 +12,23 @@
 
 use std::f64::consts::PI;
 
+mod crocs;
+mod water;
+
 /// The far bank's foot, at the water (z), and its lip at the top of the cut.
 pub const Z_FOOT: f64 = 43.0;
 pub const Z_LIP: f64 = 44.6;
 /// The far bank stands this high above the water.
 pub const H_FAR: f64 = 6.0;
 /// The near bank: its foot at the water, the top of the ramp, its height.
-pub const Z_NEAR: f64 = 24.0;
-pub const Z_TOP: f64 = 19.0;
+pub const Z_NEAR: f64 = 18.0;
+pub const Z_TOP: f64 = 13.5;
 pub const H_NEAR: f64 = 2.5;
 /// The worn slide down the far bank (x) and its half width; the ramp up the near bank and its half width.
 pub const GULLY: f64 = -3.4;
 pub const GULLY_W: f64 = 1.8;
-pub const RAMP: f64 = 2.2;
-pub const RAMP_W: f64 = 3.4;
+pub const RAMP: f64 = 1.2;
+pub const RAMP_W: f64 = 4.2;
 /// Where the arrivals come from, and the herd's reach along the river.
 pub const BACK: f64 = 95.0;
 pub const REACH: f64 = 15.0;
@@ -178,13 +181,31 @@ pub struct Croc {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Event {
     /// a beast hit the water (`big`: off the cut)
-    Splash { x: f64, z: f64, big: bool },
+    Splash {
+        x: f64,
+        z: f64,
+        big: bool,
+    },
     /// one went down the bank; `first` when it started a crossing
-    Jump { x: f64, z: f64, first: bool },
-    Grunt { x: f64, z: f64, near: bool },
-    Bark { x: f64, z: f64 },
+    Jump {
+        x: f64,
+        z: f64,
+        first: bool,
+    },
+    Grunt {
+        x: f64,
+        z: f64,
+        near: bool,
+    },
+    Bark {
+        x: f64,
+        z: f64,
+    },
     /// a crocodile took one
-    Take { x: f64, z: f64 },
+    Take {
+        x: f64,
+        z: f64,
+    },
     /// the herd shied back from the edge
     Spook,
 }
@@ -197,7 +218,7 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
-    pub fn next(&mut self) -> u64 {
+    pub fn bits(&mut self) -> u64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
@@ -205,7 +226,7 @@ impl Rng {
     }
     /// 0..1
     pub fn f(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+        (self.bits() >> 11) as f64 / (1u64 << 53) as f64
     }
     /// -1..1
     pub fn s(&mut self) -> f64 {
@@ -256,16 +277,20 @@ impl Herd {
         let mut rng = Rng::new(seed);
         let mut b = Vec::with_capacity(MOST);
         for i in 0..MOST {
-            let kind = if rng.f() < 0.09 { Kind::Zebra } else { Kind::Gnu };
-            let mut a = Beast::new(rng.next() as u32, kind);
+            let kind = if rng.f() < 0.09 {
+                Kind::Zebra
+            } else {
+                Kind::Gnu
+            };
+            let mut a = Beast::new(rng.bits() as u32, kind);
             a.bold = 0.5 + rng.f();
             b.push(a);
             let _ = i;
         }
         let crocs = [
             Croc::at([GULLY + 6.5, 36.5]),
-            Croc::at([GULLY + 10.5, 30.0]),
-            Croc::at([GULLY + 2.0, 27.0]),
+            Croc::at([GULLY + 10.5, 31.0]),
+            Croc::at([GULLY + 3.0, 23.0]),
         ];
         let mut h = Herd {
             b,
@@ -303,8 +328,8 @@ impl Herd {
                 a.z = Z_LIP + 12.0 + self.rng.f() * (BACK - Z_LIP - 12.0);
                 a.state = State::Plain;
             } else if i < 216 {
-                a.x = RAMP + self.rng.s() * 6.0;
-                a.z = Z_TOP - 1.0 - self.rng.f() * 8.0;
+                a.z = Z_TOP - 0.3 - self.rng.f() * 3.5;
+                a.x = self.rng.s() * 0.3 * a.z;
                 a.state = State::Away;
                 a.t = 4.0 + 6.0 * r;
                 a.face = -PI / 2.0 + 0.8 * self.rng.s();
@@ -397,7 +422,7 @@ impl Herd {
         a.rim += (target - a.rim) * (dt / 0.8).min(1.0);
         let sp = a.speed();
         a.gait += dt * (0.35 + 0.9 * sp).min(3.2);
-        if sp > 0.15 {
+        if sp > 0.15 && a.state != State::Down {
             let want = a.vz.atan2(a.vx);
             a.face += wrap(want - a.face) * (dt * 4.0).min(1.0);
         }
@@ -444,20 +469,16 @@ impl Herd {
         let near = (-((a.x - GULLY).abs() - GULLY_W).max(0.0) / 4.0).exp();
         // the nerve: the press behind, the jumping near, a finger
         if at_lip {
-            let pushed = if a.hold { 0.75 } else { 0.0 };
-            // alone, the press takes most of them only part way: only the boldest go by themselves
-            let cap = 0.7 + 0.32 * (a.bold - 0.5);
-            let alone = if a.nerve < cap {
-                a.bold * (0.004 + 0.005 * press)
-            } else {
-                0.0
-            };
-            a.nerve += dt * (alone + 1.1 * social * near + pushed);
+            a.nerve += dt * nerve_rate(a, press, social, near);
         } else if !crossing {
             a.nerve = a.nerve.min(0.6);
         }
         // where it heads: on toward the lip, and along it to the gully while the herd is going
-        let toward = if a.hold || crossing { 1.6 } else { 0.45 * a.bold };
+        let toward = if a.hold || crossing {
+            1.6
+        } else {
+            0.45 * a.bold
+        };
         let mut want_z = -(a.z - (Z_LIP + 0.35)).clamp(0.0, 1.0) * toward;
         if a.z > Z_LIP + 10.0 {
             want_z = -1.3;
@@ -502,9 +523,13 @@ impl Herd {
         let a = &mut self.b[i];
         a.leap = (a.x - GULLY).abs() > GULLY_W * 0.8 || leap_r < 0.25;
         a.from = [a.x, a.z, a.y];
-        let out = if a.leap { 2.4 } else { 1.2 };
-        a.to = [a.x + 0.5 * (GULLY - a.x).signum(), Z_FOOT - out, 0.0];
-        a.dur = if a.leap { 0.85 } else { 1.5 };
+        let out = if a.leap { 3.0 } else { 1.0 };
+        // down and along: off the cut outward and sideways, or down the slide on a slant, downstream
+        let dir = if a.seed.is_multiple_of(4) { -1.0 } else { 1.0 };
+        let along = if a.leap { 1.6 } else { 2.6 };
+        a.to = [a.x + along * dir, Z_FOOT - out, 0.0];
+        a.face = (-0.55f64).atan2(dir);
+        a.dur = if a.leap { 1.0 } else { 1.8 };
         a.nerve = 0.0;
         a.head = 0.0;
         a.enter(State::Down);
@@ -543,173 +568,6 @@ impl Herd {
         }
     }
 
-    fn swim(&mut self, i: usize, dt: f64) {
-        let flow = if self.on[FLOW] { current(self.b[i].z) } else { 0.0 };
-        let a = &mut self.b[i];
-        let pace = match a.who {
-            Who::Wild => 1.0 + 0.3 * a.bold,
-            _ if a.hold => 1.55,
-            _ => 0.5,
-        };
-        // aim upstream of the ramp, so the current carries it on to it
-        let aim = RAMP - 1.5 - 2.0 * flow;
-        let (dx, dz) = (aim - a.x, Z_NEAR - 0.6 - a.z);
-        let d = dx.hypot(dz).max(1e-3);
-        let (wx, wz) = (dx / d * pace + flow, dz / d * pace);
-        a.vx += (wx - a.vx) * (dt * 1.5).min(1.0);
-        a.vz += (wz - a.vz) * (dt * 1.5).min(1.0);
-        a.x += a.vx * dt;
-        a.z = (a.z + a.vz * dt).clamp(Z_NEAR + 0.2, Z_FOOT - 0.4);
-        a.y = 0.0;
-        if a.z <= Z_NEAR + 0.4 && (a.x - RAMP).abs() < RAMP_W {
-            a.enter(State::Climb);
-        } else if a.x > REACH + 3.0 {
-            // swept past the picture: a person's lands downstream and comes back up the near side; the
-            // herd's own is lost to the river
-            if a.person() {
-                a.x = RAMP + RAMP_W;
-                a.z = Z_NEAR;
-                a.enter(State::Climb);
-            } else {
-                a.enter(State::Gone);
-            }
-        }
-    }
-
-    fn climb(&mut self, i: usize, dt: f64) {
-        let a = &mut self.b[i];
-        let u = ((Z_NEAR - a.z) / (Z_NEAR - Z_TOP)).clamp(0.0, 1.0);
-        a.vz += (-1.6 - a.vz) * (dt * 3.0).min(1.0);
-        a.vx += ((RAMP - a.x) * 0.3 - a.vx) * (dt * 2.0).min(1.0);
-        a.x += a.vx * dt;
-        a.z += a.vz * dt;
-        a.y = H_NEAR * u.sqrt();
-        if a.z <= Z_TOP {
-            a.y = H_NEAR;
-            a.enter(State::Away);
-        }
-    }
-
-    fn away(&mut self, i: usize, dt: f64) {
-        let r = self.rng.s();
-        let a = &mut self.b[i];
-        // it runs a few seconds clear of the river, then walks on, grazing
-        let run = (1.0 - a.t / 4.0).clamp(0.0, 1.0);
-        let pace = 0.45 + 2.6 * run;
-        let side = ((a.seed % 7) as f64 - 3.0) * 0.12;
-        let (wx, wz) = (side * pace + 0.3 * r, -pace);
-        a.vx += (wx - a.vx) * (dt * 1.5).min(1.0);
-        a.vz += (wz - a.vz) * (dt * 1.5).min(1.0);
-        a.x += a.vx * dt;
-        a.z += a.vz * dt;
-        a.y = H_NEAR;
-        let g = if run <= 0.0 && (a.seed >> 3) % 3 == 0 {
-            1.0
-        } else {
-            0.0
-        };
-        a.head += (g - a.head) * (dt * 0.6).min(1.0);
-        if a.z < 7.5 || a.x.abs() > 9.0 {
-            a.enter(State::Gone);
-        }
-    }
-
-    /// Bodies don't overlap: a soft push apart between neighbours on the bank and in the water.
-    fn separate(&mut self, dt: f64) {
-        for c in 0..self.grid.len() {
-            for k in 0..self.grid[c].len() {
-                let i = self.grid[c][k] as usize;
-                let (x, z) = (self.b[i].x, self.b[i].z);
-                let mut push = [0.0, 0.0];
-                self.around(x, z, 1.5, |j, o| {
-                    if j != i && o.state == self.b[i].state {
-                        let (dx, dz) = (x - o.x, (z - o.z) * 1.6);
-                        let d = dx.hypot(dz).max(0.05);
-                        let k = (1.5 - d) / d;
-                        push[0] += dx * k;
-                        push[1] += dz * k * 0.6;
-                    }
-                });
-                let a = &mut self.b[i];
-                a.x += push[0] * dt * 0.9;
-                let lip = if a.state == State::Plain {
-                    Z_LIP + 0.3
-                } else {
-                    Z_NEAR + 0.2
-                };
-                a.z = (a.z + push[1] * dt * 0.9).max(lip);
-            }
-        }
-    }
-
-    fn crocs_run(&mut self, dt: f64) {
-        for k in 0..self.crocs.len() {
-            if self.crocs[k].under > 0.0 {
-                self.crocs[k].under -= dt;
-                continue;
-            }
-            let c = self.crocs[k];
-            let prey = self.nearest(c.x, c.z, |a| a.state == State::Swim);
-            let mut tx = c.home[0];
-            let mut tz = c.home[1];
-            if let Some(p) = prey {
-                let a = self.b[p];
-                let d = (a.x - c.x).hypot(a.z - c.z);
-                if d < 7.0 {
-                    tx = a.x;
-                    tz = a.z;
-                }
-                let ready = self.t - self.last_take > 45.0 && self.on[CROCS];
-                if d < 1.0 && ready && !a.person() && self.rng.f() < dt * 0.5 {
-                    self.take(k, p);
-                    continue;
-                }
-            }
-            let c = &mut self.crocs[k];
-            let (dx, dz) = (tx - c.x, tz - c.z);
-            let d = dx.hypot(dz).max(1e-3);
-            let sp = (d * 0.25).min(0.65);
-            c.vx = dx / d * sp;
-            c.x += c.vx * dt;
-            c.z = (c.z + dz / d * sp * dt).clamp(Z_NEAR + 1.0, Z_FOOT - 1.0);
-            if sp > 0.05 {
-                c.face += wrap(dz.atan2(dx) - c.face) * (dt * 1.5).min(1.0);
-            }
-        }
-    }
-
-    fn take(&mut self, k: usize, p: usize) {
-        self.last_take = self.t;
-        let a = &mut self.b[p];
-        a.enter(State::Under);
-        let (x, z) = (a.x, a.z);
-        let c = &mut self.crocs[k];
-        c.under = 14.0;
-        c.x = c.home[0];
-        c.z = c.home[1];
-        self.events.push(Event::Take { x, z });
-        // the ones still on the bank may shy back from the edge
-        if self.rng.f() < 0.5 {
-            self.spook();
-        }
-    }
-
-    /// The herd shies back from the edge: the crossing stops, the front steps back.
-    pub fn spook(&mut self) {
-        if !self.crossing {
-            return;
-        }
-        self.crossing = false;
-        self.since = 0.0;
-        self.excite = 0.0;
-        for a in &mut self.b {
-            if a.state == State::Plain && a.z < Z_LIP + 6.0 && !a.hold {
-                a.nerve = -0.4 - 0.4 * ((a.seed % 11) as f64 / 10.0);
-            }
-        }
-        self.events.push(Event::Spook);
-    }
-
     /// The crossing begins (a shared world's keeper says so): the herd's excitement as if one had just gone.
     pub fn start(&mut self) {
         if !self.crossing {
@@ -741,11 +599,7 @@ impl Herd {
 
     /// The gone come back as new arrivals at the back, while the bank has room.
     fn arrive(&mut self, dt: f64) {
-        let standing = self
-            .b
-            .iter()
-            .filter(|a| a.state == State::Plain)
-            .count();
+        let standing = self.b.iter().filter(|a| a.state == State::Plain).count();
         if standing >= CRUSH || self.rng.f() > dt * 3.0 {
             return;
         }
@@ -770,7 +624,7 @@ impl Herd {
     fn voices(&mut self, dt: f64) {
         let rate = 1.5 + 6.0 * self.excite.min(1.5);
         if self.rng.f() < dt * rate {
-            let i = (self.rng.next() % self.b.len() as u64) as usize;
+            let i = (self.rng.bits() % self.b.len() as u64) as usize;
             let a = self.b[i];
             if a.state != State::Gone && a.state != State::Under {
                 if a.kind == Kind::Zebra {
@@ -821,19 +675,6 @@ impl Herd {
     }
 }
 
-impl Croc {
-    fn at(home: [f64; 2]) -> Croc {
-        Croc {
-            x: home[0],
-            z: home[1],
-            home,
-            vx: 0.0,
-            under: 0.0,
-            face: PI,
-        }
-    }
-}
-
 fn cell(x: f64, z: f64) -> Option<usize> {
     cell_at((x / CELL).floor() as i64, (z / CELL).floor() as i64)
 }
@@ -847,92 +688,23 @@ fn cell_at(cx: i64, cz: i64) -> Option<usize> {
     Some(cz as usize * GX + gx as usize)
 }
 
+/// How fast a beast at the lip gathers its nerve: the press behind, the jumping near, a finger.
+fn nerve_rate(a: &Beast, press: f64, social: f64, near: f64) -> f64 {
+    let pushed = if a.hold { 0.75 } else { 0.0 };
+    // alone, the press takes most of them only part way: only the boldest go by themselves
+    let cap = 0.7 + 0.32 * (a.bold - 0.5);
+    let alone = if a.nerve < cap {
+        a.bold * (0.004 + 0.005 * press)
+    } else {
+        0.0
+    };
+    alone + 1.1 * social * near + pushed
+}
+
 /// An angle brought into -π..π.
 pub fn wrap(a: f64) -> f64 {
     (a + PI).rem_euclid(2.0 * PI) - PI
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn count(h: &Herd, s: State) -> usize {
-        h.b.iter().filter(|a| a.state == s).count()
-    }
-
-    #[test]
-    fn left_alone_it_crosses_and_waits_again() {
-        let mut h = Herd::new(3);
-        let mut crossed = 0;
-        let mut waits = 0;
-        let mut was = h.crossing;
-        for _ in 0..(180 * 60) {
-            h.run(1.0 / 60.0);
-            for e in h.events.drain(..) {
-                if let Event::Jump { .. } = e {
-                    crossed += 1;
-                }
-            }
-            if was && !h.crossing {
-                waits += 1;
-            }
-            was = h.crossing;
-            for a in &h.b {
-                assert!(a.x.is_finite() && a.z.is_finite() && a.y.is_finite());
-            }
-        }
-        assert!(crossed > 40, "only {crossed} went down in three minutes");
-        assert!(waits >= 1, "it never stopped to wait");
-        assert!(h.crossings >= 2, "{} crossings", h.crossings);
-        assert!(count(&h, State::Plain) > 40);
-    }
-
-    #[test]
-    fn with_no_following_only_a_few_go() {
-        let mut h = Herd::new(5);
-        h.on[FOLLOW] = false;
-        let mut went = 0;
-        for _ in 0..(60 * 60) {
-            h.run(1.0 / 60.0);
-            went += h
-                .events
-                .drain(..)
-                .filter(|e| matches!(e, Event::Jump { .. }))
-                .count();
-        }
-        let mut f = Herd::new(5);
-        let mut went_f = 0;
-        for _ in 0..(60 * 60) {
-            f.run(1.0 / 60.0);
-            went_f += f
-                .events
-                .drain(..)
-                .filter(|e| matches!(e, Event::Jump { .. }))
-                .count();
-        }
-        assert!(went * 3 < went_f, "{went} alone against {went_f} following");
-    }
-
-    #[test]
-    fn a_held_finger_jumps_and_swims_across() {
-        let mut h = Herd::new(7);
-        let me = h.me().unwrap();
-        h.hold(true);
-        let mut states = Vec::new();
-        for _ in 0..(40 * 60) {
-            h.run(1.0 / 60.0);
-            h.events.clear();
-            let Some(m) = h.me() else { break };
-            if m != me {
-                break;
-            }
-            let s = h.b[m].state;
-            if states.last() != Some(&s) {
-                states.push(s);
-            }
-        }
-        assert!(states.contains(&State::Down), "{states:?}");
-        assert!(states.contains(&State::Swim), "{states:?}");
-        assert!(states.contains(&State::Away), "{states:?}");
-    }
-}
+mod tests;

@@ -4,51 +4,9 @@
 
 use super::*;
 use crate::herd::Rng;
-use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 
-#[derive(Default)]
-struct Hub {
-    boxes: BTreeMap<u32, VecDeque<(u32, String)>>,
-    /// every message sent: (seat, time, its kind)
-    log: Vec<(u32, f64, char)>,
-    now: f64,
-}
-
-struct Port {
-    hub: Arc<Mutex<Hub>>,
-    seat: u32,
-}
-
-impl Net for Port {
-    fn me(&self) -> u32 {
-        self.seat
-    }
-    fn here(&self) -> Vec<u32> {
-        self.hub.lock().unwrap().boxes.keys().copied().collect()
-    }
-    fn keeper(&self) -> bool {
-        self.here().first() == Some(&self.seat)
-    }
-    fn send(&mut self, text: String) {
-        let mut h = self.hub.lock().unwrap();
-        let kind = if text.contains("\"w\"") { 'w' } else { 'p' };
-        let now = h.now;
-        h.log.push((self.seat, now, kind));
-        for (s, b) in h.boxes.iter_mut() {
-            if *s != self.seat {
-                b.push_back((self.seat, text.clone()));
-            }
-        }
-    }
-    fn take(&mut self) -> Vec<(u32, String)> {
-        let mut h = self.hub.lock().unwrap();
-        h.boxes
-            .get_mut(&self.seat)
-            .map(|b| b.drain(..).collect())
-            .unwrap_or_default()
-    }
-}
+use crate::crowd::{Hub, Port};
 
 struct Phone {
     seat: u32,
@@ -59,11 +17,7 @@ struct Phone {
 }
 
 fn join(hub: &Arc<Mutex<Hub>>, seat: u32, now: f64) -> Phone {
-    hub.lock().unwrap().boxes.insert(seat, VecDeque::new());
-    let net = Port {
-        hub: hub.clone(),
-        seat,
-    };
+    let net = Port::join(hub, seat);
     Phone {
         seat,
         herd: Herd::new(seat as u64 + 11),
@@ -106,7 +60,7 @@ fn forty_strangers_share_one_crossing() {
         hub.lock().unwrap().now = now;
         // people come and go; at 120 s the keeper leaves
         if rng.f() < dt * 0.15 {
-            let k = 1 + (rng.next() % (phones.len() as u64 - 1)) as usize;
+            let k = 1 + (rng.bits() % (phones.len() as u64 - 1)) as usize;
             let seat = phones[k].seat;
             leave(&hub, &mut phones, seat);
         }
@@ -126,7 +80,10 @@ fn forty_strangers_share_one_crossing() {
             for (s, b) in h.boxes.iter_mut() {
                 if *s != seat {
                     b.push_back((seat, junk.clone()));
-                    b.push_back((seat, "{\"k\":\"p\",\"q\":1,\"x\":0,\"z\":450,\"s\":0,\"h\":1}".into()));
+                    b.push_back((
+                        seat,
+                        "{\"k\":\"p\",\"q\":1,\"x\":0,\"z\":450,\"s\":0,\"h\":1}".into(),
+                    ));
                 }
             }
         }
@@ -172,7 +129,11 @@ fn rates(log: &[(u32, f64, char)], secs: f64) {
     }
     for ((seat, kind), ts) in &by {
         for w in ts.windows(3) {
-            assert!(w[2] - w[0] >= 1.0 - 1e-9, "seat {seat} sent three {kind} in {:.2} s", w[2] - w[0]);
+            assert!(
+                w[2] - w[0] >= 1.0 - 1e-9,
+                "seat {seat} sent three {kind} in {:.2} s",
+                w[2] - w[0]
+            );
         }
         if *kind == 'p' {
             let span = (ts.last().unwrap() - ts.first().unwrap()).max(secs.min(30.0));

@@ -1,0 +1,298 @@
+//! The land in paint: laid whole once on a fresh canvas (`prime`), then, every frame, the parts the herd and
+//! the river move over painted again (`refresh`), so the canvas keeps the traces of the frames before.
+
+use crate::herd::{Rng, GULLY, GULLY_W, H_FAR, H_NEAR, RAMP, RAMP_W, Z_FOOT, Z_LIP, Z_NEAR};
+use crate::scene::{cover, ground, paint, rows, surface, Pen, Surface, View};
+
+/// The trees on the far plain: (x, z, height m, crown m). Desert dates and acacias on the plain behind
+/// the herd, out of its way.
+const TREES: [(f64, f64, f64, f64); 5] = [
+    (-26.0, 140.0, 7.0, 7.0),
+    (9.0, 115.0, 6.0, 5.5),
+    (31.0, 190.0, 8.0, 8.0),
+    (-60.0, 260.0, 7.0, 9.0),
+    (18.0, 300.0, 9.0, 9.0),
+];
+
+/// The clouds: centre (fraction of width, fraction of the sky's height), size (fraction of width).
+const CLOUDS: [(f32, f32, f32); 4] = [
+    (0.18, 0.28, 0.22),
+    (0.62, 0.18, 0.3),
+    (0.88, 0.52, 0.16),
+    (0.42, 0.62, 0.12),
+];
+
+/// Lays the whole land on a fresh canvas.
+pub fn prime(pen: &mut Pen, v: &View) {
+    let (w, h) = (v.w as f32, v.h as f32);
+    pen.dry = 0.0;
+    cover(pen, v, [0.0, 0.0, w, h], 1.0, 0.0);
+    pen.dry = 0.25;
+    // and again, broken, so the ground isn't flat: the second coat lets the first show through
+    cover(pen, v, [0.0, 0.0, w, h], 0.45, 0.0);
+    clouds(pen, v);
+    hills(pen, v);
+    for t in TREES {
+        tree(pen, v, t);
+    }
+    cut(pen, v);
+    near_bank(pen, v);
+    near_grass(pen, v, 1.0);
+}
+
+/// Paints again what moves: the plain the herd stands on, the river, and its banks' edges.
+pub fn refresh(pen: &mut Pen, v: &View, t: f64) {
+    let r = rows(v);
+    let back = v.px(0.0, 120.0, H_FAR)[1];
+    cover(
+        pen,
+        v,
+        [0.0, back, v.w as f32, r[0] + 0.25 * v.scale(Z_LIP) as f32],
+        0.72,
+        0.0,
+    );
+    cover(
+        pen,
+        v,
+        [0.0, r[1] - 2.0, v.w as f32, r[2] + 2.0],
+        0.7,
+        t * 0.9,
+    );
+    lip(pen, v);
+    current_marks(pen, v, t);
+}
+
+fn clouds(pen: &mut Pen, v: &View) {
+    let sky = v.hz as f32;
+    for (k, (cx, cy, size)) in CLOUDS.iter().enumerate() {
+        let (cx, cy, size) = (cx * v.w as f32, cy * sky, size * v.w as f32);
+        let mut rng = Rng::new(31 + k as u64);
+        for _ in 0..40 {
+            let dx = (rng.s() as f32) * size * 0.5;
+            let dy = (rng.s() as f32).abs() * -size * 0.22 + size * 0.06;
+            let low = (dy / (size * 0.1)).clamp(0.0, 1.0);
+            let col = mix3(paint::CLOUD, paint::CLOUD_BELLY, low as f64 * 0.8);
+            let len = size * (0.18 + 0.12 * rng.f() as f32);
+            pen.dab([cx + dx, cy + dy], 0.0, len, size * 0.07, col, 0.85);
+        }
+    }
+}
+
+fn hills(pen: &mut Pen, v: &View) {
+    // the far side's low hills, blue with distance: a long ridge laid in flat strokes
+    let base = v.px(0.0, 2500.0, H_FAR)[1];
+    let mut rng = Rng::new(5);
+    let p = v.ppp as f32;
+    let w = v.w as f32;
+    for k in 0..3 {
+        let mut x = -30.0;
+        while x < w + 30.0 {
+            let u = x / w;
+            let hgt = (10.0 + 7.0 * (u * 4.2 + k as f32).sin() + 5.0 * (u * 11.0).sin())
+                * p
+                * (1.0 - 0.3 * k as f32);
+            let y = base - hgt * (0.3 + 0.35 * k as f32);
+            let col = mix3(
+                paint::HILLS,
+                paint::SKY_LOW,
+                0.15 * k as f64 + 0.2 * rng.f(),
+            );
+            pen.dab([x, y], 0.0, 26.0 * p, hgt * 0.4 + 2.0 * p, col, 0.75);
+            x += 15.0 * p;
+        }
+    }
+}
+
+fn tree(pen: &mut Pen, v: &View, (x, z, hgt, crown): (f64, f64, f64, f64)) {
+    let s = v.scale(z) as f32;
+    let foot = v.px(x, z, H_FAR);
+    let top = v.px(x, z, H_FAR + hgt * 0.75);
+    pen.line(foot, top, 0.25 * s, [0.22, 0.17, 0.13], 1.0, 0.2);
+    let mut rng = Rng::new((x * 7.0 + z) as u64);
+    for _ in 0..26 {
+        let dx = rng.s() * crown * 0.5;
+        let dy = hgt * 0.78 + rng.f() * hgt * 0.25 * (1.0 - (dx / crown).abs() * 1.4).max(0.2);
+        let p = v.px(x + dx, z, H_FAR + dy);
+        let col = mix3(paint::BUSH, [0.36, 0.42, 0.2], rng.f() * 0.6);
+        pen.dab(p, 0.0, 0.9 * s, 0.35 * s, col, 0.95);
+    }
+}
+
+/// The far bank's cut: dark strata, the pale worn slide where they go down, scored by hooves.
+fn cut(pen: &mut Pen, v: &View) {
+    let mut rng = Rng::new(9);
+    let reach = v.w * 0.5 * Z_LIP / v.f + 2.0;
+    let mut x = -reach;
+    while x < reach {
+        let top = v.px(x, Z_LIP, H_FAR);
+        let foot = v.px(x + 0.2 * rng.s(), Z_FOOT, 0.0);
+        let s = v.scale(Z_LIP) as f32;
+        let gully = ((x - GULLY).abs() < GULLY_W) as u8 as f64;
+        // the runnels the rain cut down the face
+        let col = mix3(paint::CUT_DARK, paint::CUT, rng.f() * 0.5 + 0.2 * gully);
+        if gully == 0.0 && rng.f() < 0.18 {
+            let mid = [
+                (top[0] + foot[0]) * 0.5 + 0.1 * s * rng.s() as f32,
+                (top[1] + foot[1]) * 0.5,
+            ];
+            pen.curve([top, mid, foot], 0.06 * s, col, 0.45, 0.8);
+        }
+        x += 0.35;
+    }
+    // the strata: bands of paler and darker earth along the face
+    for band in 0..9 {
+        let u = 0.08 + 0.1 * band as f64 + 0.03 * rng.s();
+        let col = if band % 2 == 0 {
+            paint::CUT_PALE
+        } else {
+            paint::CUT_DARK
+        };
+        let mut x = -reach;
+        while x < reach {
+            if (x - GULLY).abs() > GULLY_W {
+                let p = v.px(x, Z_FOOT + 1.6 * u, H_FAR * u);
+                let s = v.scale(Z_LIP) as f32;
+                pen.dab(p, 0.03 * rng.s() as f32, 1.4 * s, 0.05 * s, col, 0.35);
+            }
+            x += 0.9 + 0.6 * rng.f();
+        }
+    }
+    // hoof-scored mud down the slide
+    for _ in 0..30 {
+        let x = GULLY + rng.s() * GULLY_W * 0.8;
+        let u = rng.f();
+        let p = v.px(x, Z_FOOT + 1.6 * u, H_FAR * u);
+        let s = v.scale(Z_LIP) as f32;
+        pen.dab(
+            p,
+            1.4 + 0.3 * rng.s() as f32,
+            0.5 * s,
+            0.06 * s,
+            paint::MUD,
+            0.7,
+        );
+    }
+}
+
+/// The lip: the overhang of grass and the thicket at its ends, painted again each frame over the herd's
+/// trampling (always the same strokes, so it holds still).
+fn lip(pen: &mut Pen, v: &View) {
+    let mut rng = Rng::new(17);
+    let reach = v.w * 0.5 * Z_LIP / v.f + 2.0;
+    let s = v.scale(Z_LIP) as f32;
+    let mut x = -reach;
+    while x < reach {
+        let gap = (x - GULLY).abs() < GULLY_W + 2.5 || (x - GULLY).abs() < 7.0 && rng.f() < 0.7;
+        let p = v.px(x, Z_LIP, H_FAR - 0.1);
+        let r = rng.f();
+        if !gap {
+            let col = mix3(paint::GRASS, paint::GRASS_DRY, r);
+            pen.dab(p, 0.1 * rng.s() as f32, 0.7 * s, 0.09 * s, col, 0.9);
+        }
+        // the thicket's dark bushes far from the crossing
+        if (x - GULLY).abs() > 10.0 && r < 0.5 {
+            let q = v.px(x, Z_LIP + 0.3, H_FAR + 0.6 + 0.6 * rng.f());
+            pen.dab(
+                q,
+                0.0,
+                1.0 * s,
+                0.4 * s,
+                mix3(paint::BUSH, paint::GRASS_GREEN, rng.f() * 0.4),
+                0.95,
+            );
+        }
+        x += 0.45;
+    }
+}
+
+/// The current's marks on the water: lighter streaks drifting downstream, faster mid-river.
+fn current_marks(pen: &mut Pen, v: &View, t: f64) {
+    let mut rng = Rng::new(23);
+    for _ in 0..70 {
+        let z = Z_NEAR + 0.5 + rng.f() * (Z_FOOT - Z_NEAR - 1.0);
+        let reach = v.w * 0.5 * z / v.f + 3.0;
+        let speed = crate::herd::current(z);
+        let x = (rng.s() * reach + t * speed).rem_euclid(2.0 * reach) - reach;
+        let s = v.scale(z) as f32;
+        let p = v.px(x, z, 0.0);
+        let r = rng.f();
+        let col = mix3(paint::WATER_GLINT, paint::WATER, 0.3 + 0.4 * r);
+        pen.dab(p, 0.0, (0.9 + 1.4 * r as f32) * s, 0.04 * s + 0.6, col, 0.5);
+    }
+}
+
+/// The near bank: the dark cut and the ramp the herd has trodden into it.
+fn near_bank(pen: &mut Pen, v: &View) {
+    let mut rng = Rng::new(29);
+    let reach = v.w * 0.5 * Z_NEAR / v.f + 2.0;
+    let mut x = -reach;
+    while x < reach {
+        if (x - RAMP).abs() > RAMP_W {
+            let foot = v.px(x, Z_NEAR, 0.0);
+            let top = v.px(x + 0.1 * rng.s(), Z_NEAR - 0.9, H_NEAR);
+            let s = v.scale(Z_NEAR) as f32;
+            let col = mix3(paint::CUT_DARK, paint::MUD, rng.f() * 0.5);
+            pen.line(foot, top, 0.22 * s, col, 0.9, 0.3);
+            // the grass hanging over its top
+            let q = v.px(x, Z_NEAR - 1.0, H_NEAR + 0.1);
+            pen.dab(
+                q,
+                0.0,
+                0.6 * s,
+                0.08 * s,
+                mix3(paint::NEAR, paint::GRASS_DRY, rng.f()),
+                0.9,
+            );
+        }
+        x += 0.3;
+    }
+    for _ in 0..140 {
+        let x = RAMP + rng.s() * RAMP_W;
+        let u = rng.f();
+        let z = Z_NEAR - 5.0 * u;
+        let p = v.px(x, z, H_NEAR * u.sqrt());
+        let s = v.scale(z) as f32;
+        let col = mix3(paint::MUD, paint::CUT_DARK, rng.f() * 0.6);
+        pen.dab(p, 1.2 + 0.5 * rng.s() as f32, 0.35 * s, 0.05 * s, col, 0.7);
+    }
+}
+
+/// The grass at our feet: tall blades, laid last over everything near.
+pub fn near_grass(pen: &mut Pen, v: &View, alpha: f32) {
+    let mut rng = Rng::new(41);
+    let bottom = v.h as f32;
+    for _ in 0..160 {
+        let sx = rng.f() as f32 * v.w as f32;
+        let sy = bottom - (rng.f() as f32).powi(2) * 0.09 * v.h as f32;
+        let tall = (0.04 + 0.05 * rng.f() as f32) * v.h as f32;
+        let lean = rng.s() as f32 * 0.35 * tall;
+        let col = mix3(paint::NEAR, paint::GRASS_DRY, rng.f());
+        let col = mix3(col, paint::NEAR_GREEN, rng.f() * 0.5);
+        pen.curve(
+            [
+                [sx, sy],
+                [sx + lean * 0.3, sy - tall * 0.6],
+                [sx + lean, sy - tall],
+            ],
+            (1.2 + 1.6 * rng.f() as f32) * v.ppp as f32,
+            col,
+            alpha,
+            0.55,
+        );
+    }
+}
+
+fn mix3(a: [f32; 3], b: [f32; 3], t: f64) -> [f32; 3] {
+    let t = t.clamp(0.0, 1.0) as f32;
+    [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+    ]
+}
+
+/// The ground's paint at a canvas point (for painting out a moved animal).
+pub fn behind(v: &View, p: [f32; 2], r: f64) -> [f32; 3] {
+    let s: Surface = surface(v, p[0] as f64, p[1] as f64);
+    ground(s, v, p[1] as f64, r)
+}

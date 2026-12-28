@@ -38,6 +38,8 @@ pub trait Net {
     fn send(&mut self, text: String);
     /// (from seat, text)
     fn take(&mut self) -> Vec<(u32, String)>;
+    /// The toy's clock, each step before the rest (a simulated world steps its strangers here).
+    fn tick(&mut self, _now: f64) {}
 }
 
 /// No one else: seat 0, the keeper, and what is sent goes nowhere.
@@ -71,7 +73,13 @@ const SILENT: f64 = 15.0;
 #[serde(tag = "k", deny_unknown_fields)]
 pub enum Msg {
     #[serde(rename = "p")]
-    Part { q: u32, x: i16, z: i16, s: u8, h: u8 },
+    Part {
+        q: u32,
+        x: i16,
+        z: i16,
+        s: u8,
+        h: u8,
+    },
     #[serde(rename = "w")]
     World { q: u32, c: u8, n: u16, e: u16 },
 }
@@ -181,6 +189,7 @@ impl Link {
 
     /// One step: read what came, let go of whoever left, say what changed, and as keeper, the world.
     pub fn step(&mut self, herd: &mut Herd, now: f64, dt: f64) {
+        self.net.tick(now);
         let here = self.net.here();
         let me = self.net.me();
         for (from, text) in self.net.take() {
@@ -188,7 +197,9 @@ impl Link {
                 continue;
             }
             match decode(&text) {
-                Some(Msg::Part { q, x, z, s, h }) => self.heard_part(herd, from, q, [x, z, s.into(), h.into()], now),
+                Some(Msg::Part { q, x, z, s, h }) => {
+                    self.heard_part(herd, from, q, [x, z, s.into(), h.into()], now)
+                }
                 Some(Msg::World { q, c, n: _, e }) => self.heard_world(herd, &here, from, q, c, e),
                 None => {}
             }
@@ -312,7 +323,13 @@ impl Link {
         if (changed || now - self.said_at >= STILL_HERE) && self.pacer.ready(now) {
             self.q += 1;
             let (x, z, s, h) = now_said;
-            self.net.send(encode(&Msg::Part { q: self.q, x, z, s, h }));
+            self.net.send(encode(&Msg::Part {
+                q: self.q,
+                x,
+                z,
+                s,
+                h,
+            }));
             self.sent += 1;
             self.said = Some(now_said);
             self.said_at = now;
