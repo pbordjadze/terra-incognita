@@ -6,8 +6,10 @@
 //! tea. Left alone, the storm plays its own rounds. Drawn as cut-outs on a batik (`cloth.rs`, `cuts.rs`),
 //! heard on a Kipsigis lyre (`sound.rs`).
 
+pub mod air;
 pub mod cloth;
 pub mod cuts;
+pub mod show;
 mod sound;
 pub mod storm;
 mod words;
@@ -53,6 +55,14 @@ pub struct Hail {
     t: f64,
     origin: Option<f64>,
     ears: Arc<sound::Ears>,
+    /// The strips of paper the storm's air carries, stepped on twos.
+    air: air::Air,
+    /// How far the cloud's billows have risen (km), and when the stone's last ring began (toy s).
+    churn: f64,
+    ring_at: f64,
+    rings_seen: u32,
+    /// Rings shown so far on a landed stone's cut face.
+    revealed: usize,
 }
 
 impl Hail {
@@ -63,7 +73,8 @@ impl Hail {
             let n = *self.neutral.get_or_insert(now);
             self.neutral = Some(n + (now - n) * (1.0 - (-dt / NEUTRAL_EASE).exp()));
             self.lean = now - n;
-            if self.lean.abs() > TREMBLE {
+            // a finger down always wins over the lean; a lean takes over once it lifts
+            if self.lean.abs() > TREMBLE && self.finger.is_none() {
                 s.claim();
                 self.target = None;
             }
@@ -95,7 +106,27 @@ impl Hail {
             // a lean held from the round just played is not a new player's: what moves from here is
             self.neutral = ctx.sensors.downhill().map(|g| g[0]);
             self.lean = 0.0;
+            self.revealed = 0;
             ctx.feel(Haptic::Thud);
+        }
+        if s.rings_begun != self.rings_seen {
+            self.rings_seen = s.rings_begun;
+            self.ring_at = self.t;
+            if s.player.is_some() {
+                ctx.feel(Haptic::Tick);
+            }
+        }
+        if let Phase::Landed(at) = s.phase {
+            let k = s.t - at;
+            let n = show::shown_rings(k, s.rings.n);
+            if n > self.revealed {
+                // each ring shown on the cut face is plucked
+                self.revealed = n;
+                if n == 1 {
+                    ctx.feel(Haptic::Soft);
+                }
+                self.strum();
+            }
         }
     }
 
@@ -152,7 +183,13 @@ impl Toy for Hail {
             ppp: ctx.ppp,
         };
         let shown = view.at(storm.x, storm.z);
+        let air = air::Air::new(SEED ^ 0xA1, &storm);
         Ok(Hail {
+            air,
+            churn: 0.0,
+            ring_at: -9.0,
+            rings_seen: storm.rings_begun,
+            revealed: 0,
             round: storm.round,
             landed: storm.landed,
             storm,
@@ -184,8 +221,11 @@ impl Toy for Hail {
         match e.phase {
             Touch::Down => {
                 self.finger = Some((e.id, x));
-                if matches!(self.storm.phase, Phase::Landed(_)) {
-                    self.storm.begin();
+                // a touch on a landed stone starts the next round, once the stone is cut open
+                if let Phase::Landed(at) = self.storm.phase {
+                    if self.storm.t - at > show::CUT {
+                        self.storm.begin();
+                    }
                 }
                 self.storm.claim();
                 self.target = Some(x);
@@ -223,14 +263,17 @@ impl Toy for Hail {
         if was_free && self.storm.player.is_some() {
             self.strum();
         }
-        // a lean while a stone lies on the tea starts the next round at once
+        // a lean once the stone on the tea has been shown cut open starts the next round at once
         if let Phase::Landed(at) = self.storm.phase {
-            if self.storm.t - at > 1.0 && self.lean.abs() > TREMBLE * 1.5 {
+            if self.storm.t - at > show::HELD && self.lean.abs() > TREMBLE * 1.5 {
                 self.storm.begin();
                 self.storm.claim();
             }
         }
         self.storm.step(dt, steer);
+        // the billows rise with the updraft (km, a third of its speed)
+        self.churn =
+            (self.churn + dt * storm::PRESS * self.storm.strength() * 0.33 / 1000.0) % 1000.0;
         self.events(ctx);
         self.hear();
     }
@@ -244,6 +287,7 @@ impl Toy for Hail {
             let j = ((d as f64 * 1.37).sin() * 0.6, (d as f64 * 2.11).cos() * 0.6);
             let at = self.view.at(s.x, s.z);
             self.shown = [at[0] + j.0, at[1] + j.1];
+            self.air.step(&self.storm, 1.0 / DRAWINGS_HZ);
         }
         let size = [ctx.width, ctx.height];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -255,9 +299,22 @@ impl Toy for Hail {
             target,
             size,
             self.t,
-            [s.core as f32, grown, top, storm::HALF as f32],
+            [
+                s.core as f32,
+                grown,
+                top,
+                storm::HALF as f32,
+                self.churn as f32,
+            ],
         );
-        cuts::draw(&mut self.painter, &self.view, s, self.shown, self.jitter);
+        self.air.draw(&mut self.painter, &self.view, self.jitter);
+        let frame = cuts::Frame {
+            at: self.shown,
+            jitter: self.jitter,
+            since_ring: self.t - self.ring_at,
+            t: self.t,
+        };
+        cuts::draw(&mut self.painter, &self.view, s, &frame);
         self.painter.render(&ctx.gpu, &mut enc, target, size, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }

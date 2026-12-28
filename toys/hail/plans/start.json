@@ -1,3 +1,21 @@
-{ "audio": true, "film": {"from": 0, "to": 32, "every": 0.0333}, "_": "Opens mid-storm, the stone already ringed, the phone held as people hold it. A lean to the left and back keeps it in the drifting updraft (the round is now this player's, its card madder); the dying storm lets it fall on the tea, where it is cut open and laid in its place; the next round begins in the core.", "size": [1179, 2556], "ppp": 3, "seconds": 32, "fps": 30,
-  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] }, { "t": 2.0, "gravity": [-0.14, -0.6, -0.79], "for": 0.8 }, { "t": 5.0, "gravity": [0.1, -0.6, -0.79], "for": 1.0 }, { "t": 9.0, "gravity": [0.0, -0.6, -0.8], "for": 1.0 }, { "t": 13.0, "gravity": [-0.12, -0.6, -0.79], "for": 1.0 } ],
-  "shots": [0.1, 4.0, 12.0, 24.0, 30.0] }
+{"audio": true, "film": {"from": 0, "to": 60, "every": 0.0333}, "size": [590, 1278], "ppp": 1.5, "seconds": 60, "fps": 30, "events": [
+    {"t": 0.0, "gravity": [0, -0.6, -0.8]},
+    {"t": 2.0, "gravity": [-0.14, -0.6, -0.79], "for": 0.5},
+    {"t": 3.0, "gravity": [0, -0.6, -0.8], "for": 0.5},
+    {"t": 6.0, "gravity": [0.12, -0.6, -0.79], "for": 0.5},
+    {"t": 7.0, "gravity": [0, -0.6, -0.8], "for": 0.5},
+    {"t": 20.0, "gravity": [0.12, -0.6, -0.79], "for": 0.4},
+    {"t": 20.8, "gravity": [0, -0.6, -0.8], "for": 0.4},
+    {"t": 25.0, "gravity": [-0.12, -0.6, -0.79], "for": 0.4},
+    {"t": 25.8, "gravity": [0, -0.6, -0.8], "for": 0.4},
+    {"t": 30.0, "gravity": [-0.12, -0.6, -0.79], "for": 0.4},
+    {"t": 30.8, "gravity": [0, -0.6, -0.8], "for": 0.4},
+    {"t": 35.0, "gravity": [0.12, -0.6, -0.79], "for": 0.4},
+    {"t": 35.8, "gravity": [0, -0.6, -0.8], "for": 0.4},
+    {"t": 40.0, "gravity": [0.12, -0.6, -0.79], "for": 0.4},
+    {"t": 40.8, "gravity": [0, -0.6, -0.8], "for": 0.4}], "shots": [
+    {"t": 4.0, "name": "updraft"},
+    {"t": 11.0, "name": "falling"},
+    {"t": 16.0, "name": "cut-open"},
+    {"t": 45.0, "name": "growing"},
+    {"t": 53.0, "name": "second"}], "_": "A real round played by tilting, from the opening. The stone is already ringed in the core; a lean claims it for the first player (madder) and keeps it in the wandering updraft, the paper strips streaming up the core; the dying storm lets it fall, slivers streaming off it, onto the tea, where it is lifted, cut across and shown ring by ring beside the coin it is as big as, then laid in madder's place. The next round is the next player's (saffron), steered by small leans after the core until it too falls, is cut open and kept."}

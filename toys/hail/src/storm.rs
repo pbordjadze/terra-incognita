@@ -18,7 +18,7 @@ pub const HALF: f64 = 2.4;
 /// Seconds of the storm a second of the toy (a cell's half hour in under a minute).
 pub const PRESS: f64 = 45.0;
 /// The stone's growth sped up again, beyond the time pressed, so a round shows a stone (the toy's own).
-const GROW: f64 = 1.0;
+const GROW: f64 = 2.0;
 /// The updraft core's width (km, a Gaussian's) and its strongest (m/s).
 const SIGMA: f64 = 0.85;
 const W_MAX: f64 = 26.0;
@@ -29,11 +29,11 @@ const STEER: f64 = 14.0;
 const T_GROUND: f64 = 21.0;
 const LAPSE: f64 = 6.5;
 /// The cloud's base, km.
-const BASE: f64 = 4.0;
+pub const BASE: f64 = 4.0;
 /// A stone's first size (cm): an embryo of graupel.
 pub const EMBRYO: f64 = 0.5;
 /// How long a stone lies on the tea before the next round (s).
-pub const LIE: f64 = 2.6;
+pub const LIE: f64 = 5.4;
 /// Rings a stone keeps (more are merged into their neighbours).
 pub const RINGS: usize = 24;
 /// Players whose stones are kept.
@@ -285,6 +285,16 @@ impl Storm {
         self.strength() * h * g - SINK * (1.0 - g) * smooth(GROUND, BASE, z)
     }
 
+    /// How fast the stone rises (m/s; falls, below 0): the updraft where it is, less its fall speed.
+    pub fn net(&self) -> f64 {
+        let vt = if self.on[0] {
+            fall_speed(self.d)
+        } else {
+            fall_speed(EMBRYO)
+        };
+        self.updraft(self.x, self.z) - vt
+    }
+
     /// The supercooled water (g/m³) at (x, z): thickest in the core, from the freezing level up to
     /// about -40 °C.
     pub fn water(&self, x: f64, z: f64) -> f64 {
@@ -300,7 +310,7 @@ impl Storm {
     }
 
     /// The air blown out sideways at the top, under the anvil (m/s, outward from the core).
-    fn outflow(&self, x: f64, z: f64) -> f64 {
+    pub fn outflow(&self, x: f64, z: f64) -> f64 {
         (x - self.core).signum() * 9.0 * smooth(10.8, 12.8, z)
     }
 
@@ -318,7 +328,21 @@ impl Storm {
     /// The storm `dt` seconds on (the toy's), the stone steered across by `steer` (-1 left .. 1 right).
     /// Says whether a round ended on the tea (the stone landed this step).
     pub fn step(&mut self, dt: f64, steer: f64) -> bool {
-        let dt = dt.clamp(0.0, 0.1);
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
+        let steer = if steer.is_finite() { steer } else { 0.0 };
+        if !(self.x.is_finite()
+            && self.z.is_finite()
+            && self.d.is_finite()
+            && self.core.is_finite())
+        {
+            // nothing a frame can give should get here; if it does, a new pellet, not a NaN storm
+            self.core = 0.0;
+            self.begin();
+        }
         self.t += dt;
         self.wander(dt);
         self.drops(dt);
@@ -335,15 +359,12 @@ impl Storm {
 
     fn fly(&mut self, dt: f64, steer: f64) -> bool {
         let real = dt * PRESS;
-        let vt = if self.on[0] {
-            fall_speed(self.d)
-        } else {
-            fall_speed(EMBRYO)
-        };
-        let w = self.updraft(self.x, self.z);
+        let net = self.net();
         let u = steer * STEER + self.outflow(self.x, self.z);
         self.x = (self.x + u * real / 1000.0).clamp(-HALF * 1.05, HALF * 1.05);
-        self.z = (self.z + (w - vt) * real / 1000.0).min(TOP);
+        // under the cloud, falling, nothing more happens to it but melting: that fall is pressed again
+        let drop = if self.z < BASE && net < 0.0 { 2.0 } else { 1.0 };
+        self.z = (self.z + net * real * drop / 1000.0).min(TOP);
         let t = temperature(self.z);
         let l = self.water(self.x, self.z);
         self.growing = false;

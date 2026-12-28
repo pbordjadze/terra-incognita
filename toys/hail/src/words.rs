@@ -9,7 +9,7 @@ pub const RULES_TEXT: [&str; 4] = [
     "Kericho's tea grows under thunderstorms on more than 200 days a year, and nine in ten carry hail.",
     "A stone stays up only while the updraft rises faster than it falls. The bigger it grows, the faster it falls.",
     "What makes its rings? Not trips up and down: the cloud it crosses. Wet cloud freezes on clear, colder cloud white.",
-    "The rules are above. Tilt to steer your stone into the updraft, or drag. Then hand the phone on.",
+    "The rules are above. Tilt to steer your stone into the updraft, or drag. Pass it on: each stone is kept in its player's colour.",
 ];
 
 pub fn style() -> info::Style {

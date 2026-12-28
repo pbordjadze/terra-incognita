@@ -13,7 +13,7 @@ use toy_kit::film::Film;
 /// Threads across the screen's short side.
 pub const THREADS: f32 = 330.0;
 /// Cloths a second.
-pub const CLOTHS_HZ: f64 = 4.0;
+pub const CLOTHS_HZ: f64 = 6.0;
 
 pub struct Cloth {
     pub film: Film,
@@ -41,7 +41,7 @@ impl Cloth {
     }
 
     /// Dyes a new cloth if one is due (the storm's core across, its strength 0..1, the cloud's top, the
-    /// picture's half width, km) and shows the cloth into `target`.
+    /// picture's half width, km, how far its billows have risen, km) and shows the cloth into `target`.
     pub fn draw(
         &mut self,
         gpu: &toy_kit::Gpu,
@@ -49,7 +49,7 @@ impl Cloth {
         target: &wgpu::TextureView,
         size: [u32; 2],
         t: f64,
-        storm: [f32; 4],
+        storm: [f32; 5],
     ) {
         self.film.resize(gpu, size);
         if let Some(d) = self.film.due(t) {
@@ -57,7 +57,9 @@ impl Cloth {
                 time: 0.0,
                 scale: 1.0,
                 center: [0.0, 0.0],
-                p: [storm[0], storm[1], storm[2], storm[3], 0.0, 0.0, 0.0, 0.0],
+                p: [
+                    storm[0], storm[1], storm[2], storm[3], storm[4], 0.0, 0.0, 0.0,
+                ],
             };
             let scene = self.film.scene.clone();
             self.scene.render(gpu, enc, &scene, size, &params);
