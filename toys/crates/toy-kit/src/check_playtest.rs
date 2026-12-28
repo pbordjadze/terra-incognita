@@ -257,7 +257,9 @@ fn probe<T: Toy>(gpu: &Gpu, name: &str, s: ([u32; 2], f64), g: Gesture) -> anyho
         // (every frame for the first third of a second, for the latency; then ten a second)
         if i < 20 || i % 6 == 0 || i + 1 == after {
             let d = diff(&a.frame(), &b.frame(), dims, ppp, Some(g.at(s_in)));
-            if ans.latency_ms.is_none() && (d.share > threshold || d.near > 0.05) {
+            if ans.latency_ms.is_none()
+                && (d.share > threshold || (d.near > 0.05 && ans.baseline < 0.002))
+            {
                 ans.latency_ms = Some(s_in * 1000.0);
             }
             if d.share > ans.peak {
@@ -407,9 +409,9 @@ fn feel_flags(r: &mut Report) {
         if a.sound_3s < 1e-3 {
             r.flags.push("silent for the first 3 s".into());
         }
-        let late = a.later_motion.last().map(|m| m[1]).unwrap_or(0.0);
+        let late = a.later_motion.last().map(|m| m[1]).unwrap_or(1.0);
         let drift = a.drift.iter().map(|d| d[1]).fold(0.0, f64::max);
-        if late < 0.001 && drift < 0.01 {
+        if !a.later_motion.is_empty() && late < 0.001 && drift < 0.01 {
             r.flags
                 .push("goes still when left alone (nothing moves or changes by 2 min)".into());
         }
@@ -431,7 +433,7 @@ fn feel_flags(r: &mut Report) {
             ));
         } else if a.latency_ms.unwrap_or(0.0) > 150.0 {
             r.flags.push(format!(
-                "the {} answered only after {:.0} ms (a thumb feels past 100)",
+                "the {} answered only after {:.0} ms (a thumb feels past 150)",
                 a.gesture,
                 a.latency_ms.unwrap_or(0.0)
             ));

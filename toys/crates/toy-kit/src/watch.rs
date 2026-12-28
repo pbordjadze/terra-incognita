@@ -4,7 +4,8 @@
 //! A game says what happened with [`note`], a short word and a number: `watch::note("start", 0.0)` as a run
 //! or a round begins, `watch::note("near", 1.0)`, `watch::note("hit", metres)` or `watch::note("end", score)`
 //! as it ends, `watch::note("solved", moves)`. The playtest counts and times them (a run is from its `"start"`
-//! to its `"hit"` or `"end"`). A game on [`crate::rounds::Match`] needs none: its match is watched by itself
+//! to its `"hit"`, `"end"`, `"won"` or `"lost"`: send one of those per go, not two). A game on
+//! [`crate::rounds::Match`] needs none: its match is watched by itself
 //! (`rounds::watch`).
 
 use std::cell::{Cell, RefCell};

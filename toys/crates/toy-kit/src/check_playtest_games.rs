@@ -301,7 +301,6 @@ fn tally(thumbs: &[Option<Thumb>], seed: u64, seen: &[Seen], end: f64) -> Bout {
         ..Bout::default()
     };
     let mut playing_since: Option<f64> = None;
-    let mut last_result = None::<f64>;
     for w in seen {
         match w.stage {
             Kind::Playing => {
@@ -322,7 +321,6 @@ fn tally(thumbs: &[Option<Thumb>], seed: u64, seen: &[Seen], end: f64) -> Bout {
                 if matches!(w.stage, Kind::Won(_)) {
                     b.matches += 1;
                 }
-                last_result = Some(w.t);
             }
             _ => {}
         }
@@ -333,7 +331,6 @@ fn tally(thumbs: &[Option<Thumb>], seed: u64, seen: &[Seen], end: f64) -> Bout {
     }
     let longest = b.lengths.iter().cloned().fold(0.0, f64::max);
     b.longest_open = b.longest_open.max(longest);
-    let _ = last_result;
     b
 }
 
@@ -528,7 +525,6 @@ fn median(v: &mut [f64]) -> Option<f64> {
 
 fn judge(p: &Played, play: Play) -> Vec<String> {
     let mut f = Vec::new();
-    let mut lengths: Vec<f64> = p.bouts.iter().flat_map(|b| b.lengths.clone()).collect();
     let rounds: usize = p.bouts.iter().map(|b| b.rounds).sum();
     if rounds == 0 {
         f.push(
@@ -536,6 +532,19 @@ fn judge(p: &Played, play: Play) -> Vec<String> {
         );
         return f;
     }
+    judge_lengths(p, &mut f);
+    if play == Play::Together {
+        judge_together(p, &mut f);
+    } else {
+        judge_vs_toy(p, &mut f);
+        judge_sides(p, &mut f);
+    }
+    f
+}
+
+/// Rounds over too fast, dragging, or stuck open.
+fn judge_lengths(p: &Played, f: &mut Vec<String>) {
+    let mut lengths: Vec<f64> = p.bouts.iter().flat_map(|b| b.lengths.clone()).collect();
     if let Some(m) = median(&mut lengths) {
         if m < 2.0 {
             f.push(format!("rounds are over fast: median {m:.1} s"));
@@ -543,39 +552,42 @@ fn judge(p: &Played, play: Play) -> Vec<String> {
             f.push(format!("rounds drag: median {m:.0} s"));
         }
     }
-    for b in &p.bouts {
-        if b.longest_open > 90.0 {
+    for b in p.bouts.iter().filter(|b| b.longest_open > 90.0) {
+        f.push(format!(
+            "{} (seed {}): a round open {:.0} s",
+            label(&b.thumbs),
+            b.seed,
+            b.longest_open
+        ));
+    }
+}
+
+/// The table against the game: how long it holds, and whether it ever loses.
+fn judge_together(p: &Played, f: &mut Vec<String>) {
+    let runs: Vec<String> = p
+        .bouts
+        .iter()
+        .map(|b| format!("{} best {}", label(&b.thumbs[..1]), b.best_run))
+        .collect();
+    f.push(format!(
+        "together, the most held in a row: {}",
+        runs.join(", ")
+    ));
+    if p.bouts.iter().all(|b| b.lost == 0 && b.held > 0) {
+        f.push("no thumb ever lost a round, idle included: it doesn't get hard".into());
+    }
+    if let Some(b) = p.bouts.iter().find(|b| b.thumbs[0] == Some(Thumb::Idle)) {
+        if b.held > 0 {
             f.push(format!(
-                "{} (seed {}): a round open {:.0} s",
-                label(&b.thumbs),
-                b.seed,
-                b.longest_open
+                "an idle table held {} rounds: holding needs no one",
+                b.held
             ));
         }
     }
-    if play == Play::Together {
-        let runs: Vec<String> = p
-            .bouts
-            .iter()
-            .map(|b| format!("{} best {}", label(&b.thumbs[..1]), b.best_run))
-            .collect();
-        f.push(format!(
-            "together, the most held in a row: {}",
-            runs.join(", ")
-        ));
-        if p.bouts.iter().all(|b| b.lost == 0 && b.held > 0) {
-            f.push("no thumb ever lost a round, idle included: it doesn't get hard".into());
-        }
-        if let Some(b) = p.bouts.iter().find(|b| b.thumbs[0] == Some(Thumb::Idle)) {
-            if b.held > 0 {
-                f.push(format!(
-                    "an idle table held {} rounds: holding needs no one",
-                    b.held
-                ));
-            }
-        }
-        return f;
-    }
+}
+
+/// Each thumb against the toy's own sides: idle winning, a dumb thumb carrying it, every thumb alike.
+fn judge_vs_toy(p: &Played, f: &mut Vec<String>) {
     if let Some((s, n)) = share_vs_toy(p, Thumb::Idle) {
         if s >= 0.25 {
             f.push(format!(
@@ -601,27 +613,29 @@ fn judge(p: &Played, play: Play) -> Vec<String> {
             ));
         }
     }
-    if shares.len() >= 3 {
-        let (lo, hi) = shares
-            .iter()
-            .fold((1.0f64, 0.0f64), |(l, h), x| (l.min(x.1), h.max(x.1)));
-        if hi == 0.0 {
-            f.push("no bot thumb ever beat the toy's side: winning needs aim (fine for a game of skill; a person should check the first win comes soon enough)".into());
-        } else if hi - lo < 0.15 {
-            f.push(format!(
-                "every thumb wins about as often ({:.0}-{:.0}%): what you do barely changes who wins",
-                lo * 100.0,
-                hi * 100.0
-            ));
-        }
+    if shares.len() < 3 {
+        return;
     }
-    // a side ahead: the same thumb in every seat
-    let (mut w0, mut all) = (0usize, 0usize);
-    for b in p
-        .bouts
+    let (lo, hi) = shares
         .iter()
-        .filter(|b| b.thumbs.iter().all(|t| t.is_some() && *t == b.thumbs[0]) && b.thumbs.len() > 1)
-    {
+        .fold((1.0f64, 0.0f64), |(l, h), x| (l.min(x.1), h.max(x.1)));
+    if hi == 0.0 {
+        f.push("no bot thumb ever beat the toy's side: winning needs aim (fine for a game of skill; a person should check the first win comes soon enough)".into());
+    } else if hi - lo < 0.15 {
+        f.push(format!(
+            "every thumb wins about as often ({:.0}-{:.0}%): what you do barely changes who wins",
+            lo * 100.0,
+            hi * 100.0
+        ));
+    }
+}
+
+/// A seat ahead with the same thumb in every seat, and an idle seat beating a flailing one.
+fn judge_sides(p: &Played, f: &mut Vec<String>) {
+    let (mut w0, mut all) = (0usize, 0usize);
+    let mirrored =
+        |b: &&Bout| b.thumbs.len() > 1 && b.thumbs.iter().all(|t| t.is_some() && *t == b.thumbs[0]);
+    for b in p.bouts.iter().filter(mirrored) {
         w0 += b.won[0];
         all += b.won.iter().sum::<usize>();
     }
@@ -636,7 +650,18 @@ fn judge(p: &Played, play: Play) -> Vec<String> {
             ));
         }
     }
-    f
+    let (mut idle, mut flail) = (0usize, 0usize);
+    for b in p.bouts.iter().filter(|b| {
+        b.thumbs.first() == Some(&Some(Thumb::Idle)) && b.thumbs.last() == Some(&Some(Thumb::Flail))
+    }) {
+        idle += b.won[0];
+        flail += b.won.last().copied().unwrap_or(0);
+    }
+    if idle + flail >= 6 && idle > flail * 2 {
+        f.push(format!(
+            "an idle seat beats a flailing one {idle}-{flail}: a newcomer trying things loses to one who stops"
+        ));
+    }
 }
 
 pub(super) fn say(p: &Played) {
