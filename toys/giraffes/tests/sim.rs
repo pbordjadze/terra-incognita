@@ -18,6 +18,9 @@ fn run(on: [bool; 3], seconds: f64) -> (u32, u32, u32, u32) {
             match h {
                 Heard::Blow { power, .. } => {
                     blows += 1;
+                    if std::env::var("POWERS").is_ok() {
+                        print!("{power:.2} ");
+                    }
                     if power >= 1.0 {
                         good += 1;
                     }

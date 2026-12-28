@@ -25,10 +25,10 @@ pub const DODGE: usize = 2;
 /// Blows a bull takes before it gives up (a good blow is one; a weak one a part).
 pub const ENOUGH: f64 = 3.0;
 /// The neck's reach: upright to leaning away, and toward (radians).
-pub const BACK: f64 = -0.78;
+pub const BACK: f64 = -0.42;
 pub const FORE: f64 = 0.62;
 /// The arc's speed (radians a second) of a heavy skull that makes one good blow.
-const GOOD_OMEGA: f64 = 2.6;
+const GOOD_OMEGA: f64 = 2.3;
 /// The neck's length, in units of the bull's drawing (`enamel.wgsl`'s NECK): Tingatinga's giraffes are
 /// mostly neck.
 pub const NECK: f64 = 0.95;
@@ -195,7 +195,7 @@ impl Bull {
         self.aim = match self.plan {
             Plan::Lean => {
                 if dodge {
-                    BACK * 0.8
+                    BACK * 0.9
                 } else {
                     0.0
                 }

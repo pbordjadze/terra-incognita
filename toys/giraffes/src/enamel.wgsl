@@ -169,23 +169,29 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
   let n = rot(b.th);
   let tip = n * NECK;
   let neck = cone(q, vec2<f32>(0.02, -0.02), tip, 0.05, 0.024);
-  // the head, pointing on from the neck's top
+  // the head, pointing on from the neck's top: a round skull, a long muzzle, the jaw under it
   let hd = rot(b.th + 1.85);
-  let head = cone(q, tip, tip + hd * 0.15, 0.036, 0.02);
-  // the ossicones: heavy knobs on a bull, thin tufted ones on a light skull
-  let back = rot(b.th - 0.45);
-  let ol = mix(0.034, 0.05, b.heavy);
-  let o1 = cone(q, tip + hd * 0.012, tip + hd * 0.012 + back * ol, 0.008, mix(0.006, 0.016, b.heavy));
-  let o2 = cone(q, tip - hd * 0.012, tip - hd * 0.012 + back * ol * 0.92, 0.008, mix(0.006, 0.015, b.heavy));
-  let ossi = min(o1, o2);
-  let ear = cone(q, tip - hd * 0.005 + back * 0.01, tip - hd * 0.06 + back * 0.02, 0.006, 0.014);
+  let up = rot(b.th + 0.28);
+  let skull = tip + hd * 0.015 + up * 0.006;
+  let head = min(cone(q, skull, tip + hd * 0.165 - up * 0.004, 0.04, 0.021),
+                 cone(q, tip + hd * 0.03 - up * 0.02, tip + hd * 0.14 - up * 0.014, 0.02, 0.014));
+  // the ossicones: stalks of the head's own colour ending in heavy black knobs on a bull (thin with black
+  // tufts on a light skull), and the ear behind them
+  let back = rot(b.th - 0.35);
+  let ol = mix(0.042, 0.055, b.heavy);
+  let o1a = skull + up * 0.03 + hd * 0.012;
+  let o2a = skull + up * 0.03 - hd * 0.016;
+  let stalks = min(cone(q, o1a, o1a + back * ol, 0.011, 0.009), cone(q, o2a, o2a + back * ol * 0.9, 0.011, 0.009));
+  let kr = mix(0.008, 0.017, b.heavy);
+  let ossi = min(length(q - (o1a + back * ol)) - kr, length(q - (o2a + back * ol * 0.9)) - kr);
+  let ear = cone(q, skull + up * 0.018 - hd * 0.03, skull + up * 0.01 - hd * 0.085, 0.009, 0.016);
   let tail = cone(q, vec2<f32>(-0.29, -0.06), vec2<f32>(-0.31 + sin(s * 0.7) * 0.01, -0.22), 0.006, 0.004);
   let tuft = cone(q, vec2<f32>(-0.31, -0.2), vec2<f32>(-0.312, -0.25), 0.006, 0.014);
   let hooves = min(min(seg(q, vec2<f32>(0.035 + spread + swing1, gy), vec2<f32>(0.035 + spread + swing1, gy)).x,
                        seg(q, vec2<f32>(-0.04 - spread * 0.4 + swing2, gy), vec2<f32>(-0.04 - spread * 0.4 + swing2, gy)).x),
                    min(seg(q, vec2<f32>(-0.22 + swing2, gy), vec2<f32>(-0.22 + swing2, gy)).x,
                        seg(q, vec2<f32>(-0.29 - spread * 0.3 + swing1, gy), vec2<f32>(-0.29 - spread * 0.3 + swing1, gy)).x)) - 0.014;
-  let fig = min(min(min(legs, body), min(neck, head)), min(min(ear, tail), tuft));
+  let fig = min(min(min(legs, body), min(neck, head)), min(min(ear, tail), min(tuft, stalks)));
   let whole = min(min(fig, ossi), hooves);
   // the black outline first (Tingatinga's figures sit on a black line laid wider than the fill)
   let line = 2.2 + 0.0035 * ppu;
@@ -215,15 +221,24 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
   }
   p = lay(p, min(ossi, hooves) * ppu, TIN_BLACK, 1.2);
   // the eye: white, then black
-  let eye = length(q - (tip + hd * 0.045 + n * 0.008));
-  p = lay(p, (eye - 0.012) * ppu, TIN_WHITE, 0.6);
-  p = lay(p, (eye - 0.006) * ppu, TIN_BLACK, 0.6);
+  let eye = length(q - (skull + hd * 0.035 + up * 0.012));
+  p = lay(p, (eye - 0.013) * ppu, TIN_WHITE, 0.6);
+  p = lay(p, (eye - 0.007) * ppu, TIN_BLACK, 0.6);
+  // the nostril
+  p = lay(p, (length(q - (tip + hd * 0.15 + up * 0.004)) - 0.004) * ppu, TIN_BLACK, 0.5);
   // the white dots down the mane's edge, the brush's last touch
   let along = dot(q, n);
-  let k = floor(along / 0.05);
-  if (k >= 1.0 && k <= 16.0) {
-    let dp = vec2<f32>(0.02, -0.02) + n * (k + 0.5) * 0.05 - vec2<f32>(n.y, -n.x) * mix(0.054, 0.032, (k + 0.5) / 19.0);
-    p = lay(p, (length(q - dp) - 0.0075) * ppu, TIN_WHITE, 0.5);
+  let k0 = floor(along / 0.05 - 0.5);
+  var dd = 1.0;
+  for (var j = 0; j < 2; j++) {
+    let k = k0 + f32(j);
+    if (k >= 1.0 && k <= 16.0) {
+      let dp = vec2<f32>(0.02, -0.02) + n * (k + 0.5) * 0.05 - vec2<f32>(n.y, -n.x) * mix(0.046, 0.026, (k + 0.5) / 19.0);
+      dd = min(dd, length(q - dp) - 0.0075);
+    }
+  }
+  if (head > 0.01) {
+    p = lay(p, dd * ppu, TIN_WHITE, 0.5);
   }
   return p;
 }

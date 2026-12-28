@@ -41,12 +41,13 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
         let walking = (b.walk_to - b.walk).abs() > 0.01;
         let facing = if b.walk_to < b.walk - 0.01 { -1.0 } else { 1.0 };
         let hurt = (b.hurt / ENOUGH).clamp(0.0, 1.0);
+        // front legs spread wide to brace, or stood together
         let spread = if walking {
             0.0
         } else if g.duel.on[BRACE] {
-            0.05 + 0.015 * hurt
+            0.09 + 0.02 * hurt
         } else {
-            0.0
+            -0.025
         };
         let k = 4 + i * 8;
         s[k] = [f(o[0] * ppp), f(o[1] * ppp), f(ax[0]), f(ax[1])];
