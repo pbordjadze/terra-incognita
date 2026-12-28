@@ -6,7 +6,7 @@ use toy_kit::info::{self, Exhibit};
 pub const DEMO: &str = "A hailstone over Kericho's tea. Tilt to steer it, or drag.";
 
 pub const RULES_TEXT: [&str; 4] = [
-    "Kericho's tea grows under thunderstorms on more than 200 days a year, and nine in ten of them bring hail.",
+    "Kericho's tea grows under thunderstorms on more than 200 days a year, and nine in ten carry hail.",
     "A stone stays up only while the updraft rises faster than it falls. The bigger it grows, the faster it falls.",
     "What makes its rings? Not trips up and down: the cloud it crosses. Wet cloud freezes on clear, colder cloud white.",
     "The rules are above. Tilt to steer your stone into the updraft, or drag. Then hand the phone on.",
@@ -37,14 +37,14 @@ pub fn museum() -> Vec<Exhibit> {
         .see("Listen at the International Library of African Music", "https://digitalarchives.ru.ac.za/s/ilam/item/72981"),
         Exhibit::real(
             "Hail",
-            "Thunderstorms everywhere; most often over Kericho",
+            "Thunderstorms everywhere; few places more often than Kericho",
             "A stone falls when the updraft can no longer hold it. Its clear and cloudy layers are the cloud it grew in.",
         )
         .see("Read NOAA's guide to hail", "https://www.nssl.noaa.gov/education/svrwx101/hail/"),
         Exhibit::place(
             "Kericho, Kenya",
             "Afternoons, in any month",
-            "Mornings are mostly clear. By two the cumulus over the hills has grown, and it moves west over the tea.",
+            "Mornings are mostly clear. By two the clouds over the hills have grown, and they move west over the tea.",
         )
         .see("Read about Kericho", "https://en.wikipedia.org/wiki/Kericho"),
     ]

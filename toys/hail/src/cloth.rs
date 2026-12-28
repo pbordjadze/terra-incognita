@@ -35,8 +35,9 @@ impl Cloth {
         }
     }
 
+    /// (one pipeline a warming slice: in a browser each is made at its first poll)
     pub fn ready(&mut self) -> bool {
-        self.film.ready() & self.scene.ready()
+        self.film.ready() && self.scene.ready()
     }
 
     /// Dyes a new cloth if one is due (the storm's core across, its strength 0..1, the cloud's top, the
