@@ -100,7 +100,7 @@ impl Shape {
             cx += (a[0] + b[0]) * c;
             cy += (a[1] + b[1]) * c;
         }
-        if !(area > 1e-6) {
+        if area.is_nan() || area <= 1e-6 {
             return None;
         }
         let centre = [cx / (6.0 * area), cy / (6.0 * area)];

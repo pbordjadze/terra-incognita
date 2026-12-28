@@ -198,7 +198,7 @@ pub fn events(from: i64, to: i64, most: usize) -> Vec<Event> {
         if w.freeze_thaw() {
             frosts.push(Event::Frost {
                 day: d,
-                pick: Rng::new(d as u64 ^ 0xF7057).next(),
+                pick: Rng::new(d as u64 ^ 0xF7057).u64(),
             });
         }
     }

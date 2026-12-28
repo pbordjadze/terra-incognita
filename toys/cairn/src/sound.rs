@@ -198,7 +198,7 @@ impl Synth for Voice {
         let target = self.sound.wind.get().clamp(0.0, 1.0) * on;
         let wrate = Glide::rate(0.4, sr);
         for frame in out.chunks_mut(channels.max(1)) {
-            if self.n % 64 == 0 {
+            if self.n.is_multiple_of(64) {
                 self.retune();
             }
             self.n = self.n.wrapping_add(1);

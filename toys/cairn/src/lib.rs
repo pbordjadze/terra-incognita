@@ -153,7 +153,7 @@ impl Cairn {
             (h.v[1] * 0.3).clamp(-0.5, 0.2),
         ];
         self.heap.world.bodies[i].v = v;
-        self.next = (self.rng.next() & 0xffff) as u16;
+        self.next = (self.rng.u64() & 0xffff) as u16;
         self.left_for_you = None;
         ctx.haptic();
     }
@@ -519,7 +519,7 @@ impl Toy for Cairn {
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         let s = saved.trim();
-        if s.len() % 2 != 0 || s.len() > 4 * gift::MOST {
+        if !s.len().is_multiple_of(2) || s.len() > 4 * gift::MOST {
             return;
         }
         let bytes: Option<Vec<u8>> = (0..s.len() / 2)

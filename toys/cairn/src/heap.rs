@@ -294,7 +294,7 @@ mod tests {
     fn junk_never_panics() {
         let mut r = stones::Rng::new(3);
         for n in 0..400 {
-            let bytes: Vec<u8> = (0..(n % 300)).map(|_| r.next() as u8).collect();
+            let bytes: Vec<u8> = (0..(n % 300)).map(|_| r.u64() as u8).collect();
             let _ = Heap::decode(&bytes, EPOCH_2026 + 1e7);
             let mut b = bytes.clone();
             if !b.is_empty() {

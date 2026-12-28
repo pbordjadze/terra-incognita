@@ -15,7 +15,7 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed ^ 0x9E37_79B9_7F4A_7C15)
     }
-    pub fn next(&mut self) -> u64 {
+    pub fn u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -24,7 +24,7 @@ impl Rng {
     }
     /// 0..1
     pub fn f(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+        (self.u64() >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn range(&mut self, lo: f64, hi: f64) -> f64 {
         lo + (hi - lo) * self.f()
@@ -72,7 +72,7 @@ pub fn stone(seed: u16) -> (Shape, f64) {
 
 /// A lump `w` by `h` half-sizes with corners jittered by `jag`, and its depth.
 fn outline(r: &mut Rng, w: f64, h: f64, jag: f64) -> Option<(Shape, f64)> {
-    let n = 5 + (r.next() % 4) as usize;
+    let n = 5 + (r.u64() % 4) as usize;
     let skew = r.range(-0.25, 0.25);
     let pts: Vec<V2> = (0..n)
         .map(|i| {
@@ -138,7 +138,7 @@ fn make_hill() -> Vec<(Body, Meta)> {
     let mut out = Vec::new();
     let mut r = Rng::new(1843);
     let old = |r: &mut Rng| Meta {
-        seed: (r.next() & 0xffff) as u16,
+        seed: (r.u64() & 0xffff) as u16,
         // laid by 1960 (a link counts from 1950: older is older still): the core wears its lichen
         day: (r.range(0.0, 10.0) * 365.25) as u16,
         who: Who::Hill,
@@ -322,7 +322,7 @@ pub fn walkers() -> Vec<(Meta, f64, f64)> {
     (0..16)
         .map(|k| {
             let m = Meta {
-                seed: (r.next() & 0xffff) as u16,
+                seed: (r.u64() & 0xffff) as u16,
                 // laid between 1985 and late 2026, the newest last
                 day: ((35.0 + 41.8 * (k as f64 / 15.0).powf(0.6)) * 365.25) as u16,
                 who: Who::Walker,
