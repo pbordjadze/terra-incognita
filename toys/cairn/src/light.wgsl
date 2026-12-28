@@ -69,7 +69,9 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   let s = u.weather.x;
   if (s > 0.002) {
     let lee = 1.0 + 1.4 * smoothstep(0.0, -1.0, w.x) * smoothstep(-3.2, -1.2, w.x);
-    let cover = s * lee * 12.0 - rim * c.y * 0.3 + 0.3 * fbm(p * 0.7) - 0.2;
+    // the tallest blocks stand out of it, their tops blown clear
+    let tall = smoothstep(0.68, 0.8, c.y) * smoothstep(0.05, 0.2, c.x);
+    let cover = s * lee * 12.0 - 0.75 * tall - rim * c.y * 0.15 + 0.3 * fbm(p * 0.7) - 0.2;
     let white = smoothstep(0.0, 0.1, cover);
     // the snow wind-carved into ridges across the wind, each lit on its sunward side
     let sg = vec2<f32>(g.x * 2.2 + 0.4 * fbm(g * 0.8), g.y * 7.0);
