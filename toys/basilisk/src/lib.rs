@@ -249,7 +249,7 @@ impl Toy for Basilisk {
             self.sound.level(1.0);
         }
         if let Some(over) = self.run.ended() {
-            if over < 0.6 {
+            if over < 1.0 {
                 return;
             }
             self.again();
@@ -420,8 +420,8 @@ fn museum() -> Vec<info::Exhibit> {
         .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC534722"),
         Exhibit::place(
             "Corcovado National Park, Osa Peninsula, Costa Rica",
-            "Sirena ranger station, on the Pacific",
-            "Common basilisks live along its rivers and streams. Walk a creek bank quietly and watch one run.",
+            "The Sirena ranger station, between its river mouths",
+            "Every visitor goes with a certified guide. Walk a creek bank quietly and watch the water.",
         )
         .see(
             "Read about the park",

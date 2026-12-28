@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes Basilisk's scripted plans (toys/basilisk/plans/start.json): a run of taps, left and
+"""Writes Basilisk's scripted plans (toys/basilisk/plans/start.json, switches.json): a run of taps, left and
 right in turn, timed as a good player would time them against the pocket's closing (run.rs `closes`), with
 a step left too late, a stumble and the end where the finger stops, so the plan shows hits and misses.
 
@@ -43,6 +43,15 @@ def main() -> None:
         'shots': [2.0, 6.0, 9.0, 13.0, 18.0, 23.0, 27.0], 'audio': True,
     }
     (PLANS / 'start.json').write_text(json.dumps(start) + '\n')
+    switches = {
+        '_': 'The rules\' switches: with the stroke switched off each foot only slaps, and the same good rhythm that crossed the creek sinks it within a few metres.',
+        'size': [1170, 2532], 'ppp': 3, 'seconds': 14, 'fps': 20,
+        'events': [{'t': 1.5, 'tap': 'switches'}, {'t': 1.8, 'switch': [0, False]}, {'t': 2.6, 'tap': [195, 250], 'inert': True}]
+        + taps(3.5, 7, set(), set()),
+        'shots': [{'t': 1.7, 'name': 'open'}, {'t': 4.5, 'name': 'slaps'}, {'t': 7.0, 'name': 'sinking'}, {'t': 11.0, 'name': 'under'}],
+        'audio': True,
+    }
+    (PLANS / 'switches.json').write_text(json.dumps(switches) + '\n')
 
 
 if __name__ == '__main__':
