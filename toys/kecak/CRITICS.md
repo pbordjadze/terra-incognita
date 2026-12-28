@@ -6,4 +6,6 @@ this build; each round's evidence is in the party-toys evidence folder and the t
 
 ## Round 1
 
-Ready for a critic (evidence: pitch.png, start.mp4, three.mp4 and the stills beside them).
+Ready for a critic. Evidence, all from one build: pitch.png (three people near the top, iPad), start.mp4 (the
+first 20 s on a phone, with sound), three.mp4 (three people to the top and the Cut, iPad, fingers shown, with
+sound), three-fingers.png, top.png (arms up) and lying.png (the men lying back after the Cut).
