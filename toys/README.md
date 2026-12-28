@@ -137,6 +137,14 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     an instrument. Built on `toy_kit::voice` (`docs/kit.md`); the toy's SOURCES.md says under "The sound"
     what is attested and what is drawn; a plan records it (`"audio": true`), near -16 LUFS;
     `tools/toys/voices_check.py` (in `ci/lint.sh`) fails a globe toy without them.
+  - Games for several people on one screen (Dec 28, 2026): `seats` lays one to six seats round the screen's
+    edges (`Seats::facing`: two face each other across the middle, more go round a phone flat on a table), each
+    with its own frame the right way up for its player (`Seat::to_local`/`to_screen`), and keeps each finger in
+    the seat it came down in (`Seats::finger`); `rounds` is a match (`Match`: one touch starts it, a count-in,
+    rounds won by a seat, drawn, or held by the whole table, turns and elimination, first to `first_to`, one
+    touch plays again) whose `Event`s the toy sounds and feels, and `rounds::tally` places each player's score
+    marks along their edge, drawn in the toy's own style (no words on the screen; `Match::say` is the screen
+    reader's). A saved match carries on after a relaunch's new clock (`Match::restored`).
   - `field` (field.rs): a grid of four numbers a cell the toy writes on the CPU, uploaded as half floats and
     drawn by a full-screen fragment of its own (the backdrop's, with `fld(cell)` to sample it):
     Bubblers' sand, Barchans' heights.
