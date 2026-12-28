@@ -1,4 +1,1 @@
-{"_": "Left alone: the water already running into the driest garden; the shadow lengthens, each athar the watcher raises his hand and the clock's cymbal strikes; the other gardens brown and one goes dry, its gold dust blowing; then the next go begins.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 20,
- "events": [],
- "film": {"from": 0.0, "to": 40.0, "every": 0.05},
- "shots": [0.1, 2.0, 8.0, 16.0, 24.0, 30.0, 36.0], "audio": true}
+{"_": "Left alone: the water already running into the driest garden; the shadow lengthens, each athar the watcher raises his hand and the clock's cymbal strikes; the other gardens brown and one goes dry, its gold dust blowing; then the next go begins.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 20, "events": [], "film": {"from": 0.0, "to": 30.0, "every": 0.05}, "shots": [0.1, 2.0, 8.0, 14.0, 20.0, 24.0, 29.0], "audio": true}
