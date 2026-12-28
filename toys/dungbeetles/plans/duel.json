@@ -1,0 +1,6 @@
+{ "_": "Two players at once: a touch starts the match and the count-in pats the balls into shape; the bottom player steers for home while the top one cuts across to the bottom ball, the two wrestle with taps hammering in each half, and the loser is thrown off, its ball knocked loose.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [ { "t": 0.8, "tap": "near" },
+              { "t": 4.1, "drag": ["near", "near-home"], "for": 6.0 },
+              { "t": 4.1, "drag": ["far", [230, 520]], "for": 2.5 },
+              { "t": 7.0, "tap": [300, 200] }, { "t": 7.15, "tap": [300, 210] }, { "t": 7.3, "tap": [290, 200] }, { "t": 7.45, "tap": [300, 190] }, { "t": 7.6, "tap": [300, 200] }, { "t": 7.75, "tap": [310, 200] }, { "t": 7.9, "tap": [300, 205] }, { "t": 8.05, "tap": [300, 200] } ],
+  "film": {"from": 0.0, "to": 16.0, "every": 0.0833, "fingers": true}, "shots": [0.7, 2.5, 5.5, 7.0, 8.2, 10.0, 15.0], "audio": true }
