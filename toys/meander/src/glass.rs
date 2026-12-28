@@ -21,6 +21,8 @@ const SLACK: u16 = 22;
 /// The most grains the hand moves from a cell in one push, and the pushes a drawing.
 const REACH: u16 = 6;
 const PASSES: usize = 2;
+/// Drawings a sweep of the whole glass takes.
+const SWEEP_DRAWINGS: usize = 12;
 /// A stroke's longest reach, cells, and the most grains it carries.
 const STROKE: u16 = 30;
 const LOAD: u16 = 30;
@@ -74,6 +76,8 @@ pub struct Glass {
     over: bool,
     under: bool,
     stage: u8,
+    /// Drawings swept so far (`sweep` works on the next band of rows each one).
+    swept: usize,
     /// The pile beside the glass: grains swept off it, or to be sprinkled from it.
     pub pile: i64,
     /// Grains moved since it was last read: by the hand, and by a finger (the sound's).
@@ -109,6 +113,7 @@ impl Glass {
             over: false,
             under: false,
             stage: 0,
+            swept: 0,
             far: vec![0; w * h],
             from: vec![0; w * h],
             by_hand: 0,
@@ -200,12 +205,12 @@ impl Glass {
         self.worked = worked;
     }
 
-    /// The next piece of the drawing's work (a frame's share, two sweeps of the glass at most); true
+    /// The next piece of the drawing's work (a frame's share, two passes over the glass at most); true
     /// once the drawing is done. The long strokes first: sand too deep carried straight to the nearest
     /// place that wants more (so a bank cut away builds the bar across the channel, as the river itself
     /// does), then to the nearest with room for it; sand too thin filled from the nearest place with
     /// some to spare; each twice (a place that took its fill the first time is passed over the second).
-    /// Then the hand's small pushes, and the slopes it left let slide.
+    /// Then the hand's small pushes, the slopes it left let slide, and a band of the glass swept.
     pub fn work(&mut self) -> bool {
         match self.stage {
             0 => return true,
@@ -219,15 +224,59 @@ impl Glass {
                 self.strokes(Want::Spare);
                 self.strokes(Want::Room);
             }
-            _ => {
+            3 => {
                 self.strokes(Want::Spare);
                 self.finish();
+            }
+            _ => {
+                self.sweep();
                 self.stage = 0;
                 return true;
             }
         }
         self.stage += 1;
         false
+    }
+
+    /// The hand sweeping the sand smooth, a band of rows a drawing (all of the glass about once a
+    /// second): where the camera can see it, sand a little too deep is brushed to a neighbour a little
+    /// too thin, a grain at a time, and what is still too deep or too thin with nothing beside it to
+    /// share is brushed to (or sprinkled from) the pile; so the traces an old course leaves within the
+    /// hand's band fade over a few seconds, and no grain is made or lost. `board` is the drawing's.
+    fn sweep(&mut self) {
+        let (w, h) = (self.w, self.h);
+        let rows = h.div_ceil(SWEEP_DRAWINGS);
+        let y0 = (self.swept * rows) % h.max(1);
+        self.swept = self.swept.wrapping_add(1);
+        for y in y0..(y0 + rows).min(h) {
+            for x in 0..w {
+                let c = y * w + x;
+                if self.hi[c] > OPAQUE + 1 && self.lo[c] >= OPAQUE {
+                    continue; // deep enough to stop the lamp: the camera can't see it
+                }
+                let mid = (self.lo[c] as i32 + self.hi[c] as i32) / 2;
+                let e = self.grains[c] as i32 - mid;
+                let mut shared = false;
+                for nb in [c + 1, c + w] {
+                    if (nb == c + 1 && x + 1 >= w) || nb >= w * h {
+                        continue;
+                    }
+                    let en = self.grains[nb] as i32 - (self.lo[nb] as i32 + self.hi[nb] as i32) / 2;
+                    if e - en >= 2 {
+                        self.carry(c, nb, 1);
+                        shared = true;
+                    } else if en - e >= 2 {
+                        self.carry(nb, c, 1);
+                        shared = true;
+                    }
+                }
+                if !shared && e.abs() >= 2 && self.rand() < 0.5 {
+                    let m = -e.signum();
+                    self.grains[c] = (self.grains[c] as i32 + m) as u16;
+                    self.pile -= m as i64;
+                }
+            }
+        }
     }
 
     /// The hand's small pushes at what is still out of its band, then the slides.

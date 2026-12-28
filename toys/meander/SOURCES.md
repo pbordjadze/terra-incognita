@@ -73,12 +73,15 @@ What is measured, what is modelled, what is drawn (painting-company row 218).
   bar thin; the lines of old banks scratched in, as with a small tool), and the hand moves the sand
   toward it: sand where the river is cutting is carried in a stroke to the nearest place that wants more
   (so a cut bank builds the bar across the channel), else heaped on the bank; a course given up is filled
-  from the heaps beside it; and a slope steeper than sand stands at slides. Where the sand is already
+  from the heaps beside it; and a slope steeper than sand stands at slides; a band of the glass is swept smooth each drawing
+  (all of it about once a second), so what an old course leaves fades over a few seconds. Where the sand is already
   deep enough to stop the lamp, a little more or less is left as it lies, as the camera can't see it.
   A finger on the screen ploughs a furrow through the sand, heaped ahead of it, which the hand smooths
   back over the drawings after. The lamp's light through each grain-sized spot of the glass is dimmed by
   the grains that came to rest there; the lamp is hot in the middle of the box; the print is black and
   white, as her film was. The camera never moves.
+- **The look before** (a shader that read a colour picture of the floodplain as a depth of sand, `src/plain.wgsl`
+  and `src/sand.wgsl` on toy_kit::film) is whole at commit 0e9152f, main before Dec 28, 2026.
 - **Drawn, not sourced:** the grains' size and how much light each lets through, the depths, how far a
   stroke reaches and how much it carries, the angle the sand stands at, the pinch sprinkled from (or
   brushed off to) a pile beside the glass where a stretch has nothing beside it to work with, the lamp's
