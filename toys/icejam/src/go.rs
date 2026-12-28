@@ -240,7 +240,14 @@ impl Go {
         let flood = matches!(self.phase, Phase::Flood { .. });
         if self.backwater && self.held > 0.6 {
             let rise = dt / self.river.hard.flood_s * ((self.held - 0.6) / 0.3).min(1.0);
-            self.level += rise * if flood { 0.25 } else { 1.0 };
+            // with no charge left nothing can free the jam: the water comes up three times as fast, so a
+            // lost spring isn't a long wait for what is already settled
+            let spent = if self.charges == 0 && self.throws.is_empty() {
+                3.0
+            } else {
+                1.0
+            };
+            self.level += rise * if flood { 0.25 } else { spent };
         } else if self.grace <= 0.0 {
             let fall = dt * (0.04 + 0.2 * (1.0 - self.held));
             self.level -= fall.min(self.level);
@@ -286,7 +293,7 @@ impl Go {
             self.strand();
         }
         if t > 6.0 && t - dt <= 6.0 {
-            // the head of water behind it breaks the jam: the most loaded floes crushed
+            // the head of water behind it breaks the jam: the big loaded floes crushed, the field first
             for _ in 0..3 {
                 let most = self
                     .ice
@@ -294,8 +301,9 @@ impl Go {
                     .iter()
                     .enumerate()
                     .filter(|(_, f)| !f.stranded)
-                    .max_by(|a, b| a.1.load.total_cmp(&b.1.load))
-                    .map(|(i, f)| (i, f.p, f.r));
+                    .map(|(i, f)| (i, f.p, f.r, f.r * f.r * (1.0 + f.load)))
+                    .max_by(|a, b| a.3.total_cmp(&b.3))
+                    .map(|(i, p, r, _)| (i, p, r));
                 if let Some((i, p, r)) = most {
                     self.ice.crack(i);
                     self.blasts.push((p, 0.0, r));

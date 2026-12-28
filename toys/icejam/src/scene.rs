@@ -290,8 +290,9 @@ fn floes(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
         blob(c, rp, n, f.turn, f.seed, 0.32, &mut s.a);
         // a floe under load greys, as a loaded disc of photoelastic plastic lights up: the chain shows
         let share = (f.shown_load / most).clamp(0.0, 1.0);
+        // a floe left in the street is dirty grey against the silver of the flood round it
         let tone = if f.stranded {
-            0.9
+            0.58
         } else {
             0.96 - 0.34 * share * share
         };
