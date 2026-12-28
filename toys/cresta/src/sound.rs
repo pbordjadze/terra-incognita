@@ -3,12 +3,15 @@
 //! from the ride and go through a tape stage as a Nagra of the period's would put them down (Kudelski's
 //! portable recorder, made at Cheseaux-sur-Lausanne): its wow and flutter, its soft saturation, its hiss.
 //!
-//! The runners' knives on the ice, a hiss whose pitch rises with the speed and a steel ring in it; the
-//! ice rumbling under the rider's face; the air, louder as the square of the speed; the rakes' scratch and
+//! The runners' knives on the ice, a hiss whose pitch and loudness rise with the speed; the ice rumbling
+//! under the rider's face, harder up a bank; the air, louder as the square of the speed, and cut by each
+//! pole at the lips as it flicks past; the rakes' scratch and
 //! crackle; a thud where the toboggan strikes a bank's lip, a clack when it lands after a leap; footsteps
 //! in the snow and the dive onto the toboggan at Top; the whoosh out over Shuttlecock and the crump into
-//! the hay. At the board, the brush's swish on the glass as the time is written, a struck glass for each
-//! figure, a wood knock for a shuttlecock.
+//! the hay. The watchers (`crowd.rs`): their murmur where they stand, their call when a rider comes into
+//! Shuttlecock too fast, their clapping for a faller who waves and at the finish. At the board, the brush's
+//! swish on the glass as the time is written, a struck glass for each figure, a chord of them for the
+//! board's best, a wood knock for a shuttlecock.
 
 use std::sync::Arc;
 use toy_kit::voice::{fall, pan, put, rest, soft, Ear, Glide, Noise, OnePole, Pink, Strike, Svf};
@@ -25,6 +28,10 @@ pub struct Ears {
     pub air: Ear,
     pub lean: Ear,
     pub brush: Ear,
+    /// a crowd near (0..1), the watchers calling out (0..1), clapping (0..1)
+    pub crowd: Ear,
+    pub warn: Ear,
+    pub cheer: Ear,
     /// what struck since the sound last listened: a lip (how hard), a landing, the flight out, the hay,
     /// a footstep, the dive, a figure written (its value + 1), a shuttlecock
     pub bang: Ear,
@@ -35,6 +42,9 @@ pub struct Ears {
     pub dive: Ear,
     pub figure: Ear,
     pub knock: Ear,
+    /// a pole passed (how fast, 0..1), the board's best (a chord)
+    pub pass: Ear,
+    pub chord: Ear,
 }
 
 /// The glass's notes for the figures 0 to 9: a pentatonic scale on A (Hz).
@@ -50,7 +60,7 @@ pub struct Sound {
     pink: Pink,
     pink2: Pink,
     hiss: Svf,
-    sing: Svf,
+    hiss2: Svf,
     rumble: OnePole,
     rumble2: OnePole,
     wind: Svf,
@@ -76,7 +86,13 @@ pub struct Sound {
     knock: Strike,
     knock_f: Svf,
     swish: Svf,
-    lv: [Glide; 6],
+    lv: [Glide; 9],
+    crowd: crate::crowd::Crowd,
+    pass: Strike,
+    pass_amp: f32,
+    pass_f: [Svf; 2],
+    chord: [Strike; 3],
+    chord_ph: [f32; 3],
     /// the tape: a delay line read a little late, wavering
     tape: Vec<f32>,
     w: usize,
@@ -97,7 +113,7 @@ impl Sound {
             pink: Pink::default(),
             pink2: Pink::default(),
             hiss: Svf::default(),
-            sing: Svf::default(),
+            hiss2: Svf::default(),
             rumble: OnePole::default(),
             rumble2: OnePole::default(),
             wind: Svf::default(),
@@ -123,7 +139,13 @@ impl Sound {
             knock: Strike::default(),
             knock_f: Svf::default(),
             swish: Svf::default(),
-            lv: [Glide::default(); 6],
+            lv: [Glide::default(); 9],
+            crowd: crate::crowd::Crowd::new(),
+            pass: Strike::default(),
+            pass_amp: 0.0,
+            pass_f: [Svf::default(), Svf::default()],
+            chord: [Strike::default(); 3],
+            chord_ph: [0.0; 3],
             tape: vec![0.0; TAPE],
             w: 0,
             wow: 0.0,
@@ -171,27 +193,38 @@ impl Sound {
         if e.knock.take() > 0.0 {
             self.knock.start(0.001, 0.18);
         }
+        let pass = e.pass.take();
+        if pass > 0.0 {
+            self.pass.start(0.004, 0.07);
+            self.pass_amp = pass.min(1.3);
+        }
+        if e.chord.take() > 0.0 {
+            for (i, c) in self.chord.iter_mut().enumerate() {
+                c.start(0.003 + 0.04 * i as f32, 2.4);
+            }
+        }
     }
 
     /// One sample of the ride: the knives, the ice, the air, the rakes (mono, and the lean's pan).
     fn ride(&mut self, sr: f32) -> (f32, f32) {
-        let [speed, rake, wall, air, lean, _] = self.lv.map(|l| l.v);
+        let [speed, rake, wall, air, lean, ..] = self.lv.map(|l| l.v);
         let v = (speed / 32.0).clamp(0.0, 1.4);
         let on = 1.0 - air;
         let white = self.noise.white();
-        let hz = (700.0 + 95.0 * speed) * (1.0 + 0.45 * wall);
-        let hiss = self.hiss.tick(white, hz, 0.9, sr).band * v.powf(1.2) * 0.5 * on;
-        let sing = self.sing.tick(white, 2650.0 + 30.0 * speed, 0.03, sr).band * v * 0.05 * on;
+        // the knives: a hiss that climbs with the speed, and a higher edge to it at the fastest
+        let hz = (480.0 + 120.0 * speed) * (1.0 + 0.45 * wall);
+        let hiss = self.hiss.tick(white, hz, 0.8, sr).band * v * v * 0.75 * on;
+        let edge = self.hiss2.tick(white, hz * 2.1, 1.4, sr).band * (v * v * v) * 0.22 * on;
         let p = self.pink.tick(white);
         let rum = self.rumble.low(p, 70.0 + 4.0 * speed, sr);
-        let rum = self.rumble2.low(rum, 160.0, sr) * v * (1.3 + wall) * on * 2.2;
+        let rum = self.rumble2.low(rum, 160.0, sr) * v * (1.0 + 3.0 * wall) * on * 2.2;
         self.gust = rest(self.gust + (self.noise.uniform() - 0.5) * 0.002 - self.gust * 0.0002);
         let p2 = self.pink2.tick(self.noise.white());
         let wind = self.wind.tick(p2, 240.0 + 22.0 * speed, 1.1, sr).band
             * v
             * v
             * (0.55 + self.gust.clamp(-0.3, 0.3))
-            * 0.9;
+            * 1.1;
         // the rakes: a harsh scratch, and the crackle of ice chips
         let scratch = self.rake.tick(white, 3400.0, 0.7, sr).high * rake * v.min(1.0) * 0.5;
         let chip = if self.noise.uniform() < 0.004 * rake * v {
@@ -200,9 +233,14 @@ impl Sound {
             0.0
         };
         let crack = self.crackle.tick(chip, 2200.0, 0.2, sr).band * 1.6;
-        let mono = hiss + sing + rum + scratch + crack;
+        let mono = hiss + edge + rum + scratch + crack;
         let (l, r) = pan(lean * 0.5);
-        (mono * l + wind, mono * r + wind)
+        // a pole flicking past: the air it cuts, a little apart on each side
+        let ps = self.pass.tick(sr) * self.pass_amp;
+        let w2 = self.noise.white();
+        let pl = self.pass_f[0].tick(white, 1500.0, 0.9, sr).band * ps * 0.5;
+        let pr = self.pass_f[1].tick(w2, 1700.0, 0.9, sr).band * ps * 0.5;
+        (mono * l + wind + pl, mono * r + wind + pr)
     }
 
     /// One sample of what strikes: the lip, the landing, the flight and the hay, the steps, the board.
@@ -215,9 +253,9 @@ impl Sound {
         let c = self.clack.tick(sr);
         let clack = self.clack_f.tick(white, 1300.0, 0.35, sr).band * c * 1.4;
         let w = self.whoosh.tick(sr);
-        let whoosh = self.whoosh_f.tick(white, 300.0 + 900.0 * w, 0.8, sr).band * w * 0.6;
+        let whoosh = self.whoosh_f.tick(white, 300.0 + 1100.0 * w, 0.8, sr).band * w * 1.1;
         let cr = self.crump.tick(sr);
-        let crump = self.crump_f.low(white, 500.0, sr) * cr * 1.4;
+        let crump = self.crump_f.low(white, 380.0, sr) * cr * 2.6;
         let ru = self.rustle.tick(sr);
         let dry = if self.noise.uniform() < 0.02 * ru {
             white * 4.0
@@ -253,7 +291,16 @@ impl Sound {
         let knock = self.knock_f.tick(white, 1450.0, 0.08, sr).band * k * 0.8;
         let brush = self.lv[5].v;
         let swish = self.swish.tick(white, 2800.0, 1.2, sr).band * brush * 0.08;
-        thud + clack + whoosh + crump + rustle + foot + glass + knock + swish
+        // the best's chord: three glasses, A, E and the A above
+        let mut chord = 0.0;
+        for (i, hz) in [440.0f32, 660.0, 880.0].iter().enumerate() {
+            let g = self.chord[i].tick(sr);
+            if g > 0.0 {
+                self.chord_ph[i] = (self.chord_ph[i] + hz / sr).fract();
+                chord += g * (self.chord_ph[i] * std::f32::consts::TAU).sin() * 0.1;
+            }
+        }
+        thud + clack + whoosh + crump + rustle + foot + glass + knock + swish + chord
     }
 
     /// The tape: wow (a slow waver) and flutter (a fast one) by reading the line a little late, the
@@ -308,6 +355,9 @@ impl Synth for Sound {
             e.air.get(),
             e.lean.get(),
             e.brush.get(),
+            e.crowd.get(),
+            e.warn.get(),
+            e.cheer.get(),
         ];
         let g = Glide::rate(0.03, sr);
         for frame in out.chunks_mut(channels.max(1)) {
@@ -316,7 +366,9 @@ impl Synth for Sound {
             }
             let (l, r) = self.ride(sr);
             let s = self.struck(sr);
-            let y = self.tape([l + s, r + s], sr);
+            let [near, warn, cheer] = [self.lv[6].v, self.lv[7].v, self.lv[8].v];
+            let (cl, cr) = self.crowd.tick(&mut self.noise, near, warn, cheer, sr);
+            let y = self.tape([l + s + cl, r + s + cr], sr);
             let mut o = [0.0; 2];
             for c in 0..2 {
                 // a gentle high-pass at about 5 Hz: the rumble's drift kept off the centre
@@ -341,6 +393,11 @@ mod tests {
         ears.bang.add(2.0);
         ears.figure.add(5.0);
         ears.hay.add(1.0);
+        ears.crowd.set(1.0);
+        ears.warn.set(1.0);
+        ears.cheer.set(1.0);
+        ears.pass.add(1.0);
+        ears.chord.add(1.0);
         let mut s = Sound::new(ears);
         s.prepare(48_000.0);
         let mut out = vec![0.0f32; 2 * 48_000];

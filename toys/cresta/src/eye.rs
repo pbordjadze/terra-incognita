@@ -89,6 +89,27 @@ impl Eye {
         }
     }
 
+    /// The same eye with a wider (`k` < 1) or narrower lens.
+    pub fn lens(mut self, k: f64) -> Eye {
+        self.focal *= k;
+        self
+    }
+
+    /// Part way (`k`, 0..1) from `a` to `b`: the camera moved and turned between them, level.
+    pub fn between(a: &Eye, b: &Eye, k: f64) -> Eye {
+        let k = k.clamp(0.0, 1.0);
+        let pos = add(a.pos, mul(sub(b.pos, a.pos), k));
+        let fwd = norm(add(mul(a.fwd, 1.0 - k), mul(b.fwd, k)));
+        let mut e = Eye::look(
+            pos,
+            add(pos, fwd),
+            0.0,
+            [a.centre[0] * 2.0, a.centre[1] / 0.42],
+        );
+        e.focal = a.focal + (b.focal - a.focal) * k;
+        e
+    }
+
     /// A point on the sheet and how far ahead it is (m), if it is ahead of the eye.
     pub fn see(&self, p: [f64; 3]) -> Option<([f32; 2], f64)> {
         let d = sub(p, self.pos);

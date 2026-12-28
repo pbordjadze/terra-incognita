@@ -4,11 +4,15 @@
 //! run rides (`run::pilot`), and leaves no mark.
 //!
 //! The phone is the rider's body: rolled to a side it leans that way; its top pulled back toward you it
-//! drags the rakes. Both are measured from how the phone was held when the round started (people hold a
-//! phone tipped well back, not flat), and that rest eases slowly after, so a long hold doesn't drift.
+//! drags the rakes. Both are measured from how the phone was held just before the move that started the
+//! round (people hold a phone tipped well back, not flat): on the board and while the toy rides itself
+//! the rest follows the phone within a second or two, so only a plain lean starts a round; from then on
+//! it eases slowly, so a long hold doesn't drift.
 //! A finger does the same: dragged sideways it leans, pulled down it rakes.
 
-use crate::run::{pilot, Course, Events, Hands, Ride, LENGTH};
+use crate::run::{
+    pilot, Course, Events, Hands, Ride, CORNERS, LENGTH, SHUTTLECOCK, SHUTTLECOCK_HOLDS,
+};
 use serde::{Deserialize, Serialize};
 
 /// The players' sands, as the light comes through them (rust, ultramarine, ochre, green).
@@ -30,9 +34,13 @@ const PULL_REST: f64 = 0.06;
 const PULL: f64 = 0.2;
 /// How long after the round is over before the board (s): a finish, a flight into the hay.
 const AFTER_FINISH: f64 = 1.2;
-pub const AFTER_OUT: f64 = 4.2;
+pub const AFTER_OUT: f64 = 6.0;
 /// The board left alone this long, and the toy rides a round of its own (s).
 const IDLE: f64 = 10.0;
+/// How quickly the rest follows the phone before the dive (on the board, the toy's own ride, the run-up)
+/// and after it (s).
+const REST_QUICK: f64 = 1.2;
+const REST_SLOW: f64 = 20.0;
 /// A round the toy began itself is still yours to take over until this far in (s); after, a lean starts
 /// a round of your own.
 const TAKE_OVER: f64 = 4.0;
@@ -74,18 +82,23 @@ pub struct Game {
     pub marks: Vec<Mark>,
     /// this round's line so far
     pub line: Vec<f32>,
-    /// the phone at rest: as held when the round started, eased slowly after
+    /// the phone at rest: followed quickly until a round of ours starts, slowly after
     rest: Option<[f64; 3]>,
-    /// the phone eased quickly (the board's sense of how it is held now)
-    held: Option<[f64; 3]>,
     pub hands: Hands,
     /// a round's mark just made (for the board to write)
     pub fresh: Option<usize>,
+    /// the watchers at Shuttlecock waving the rider down: coming in faster than it holds (0..1, eased)
+    pub warn: f32,
     acc: f64,
 }
 
 fn pitch(g: [f64; 3]) -> f64 {
     (-g[1]).atan2(-g[2])
+}
+
+/// An angle's difference brought into -π..π (a phone tipped past its back doesn't jump a whole turn).
+fn wrap(a: f64) -> f64 {
+    a.sin().atan2(a.cos())
 }
 
 fn ease(a: &mut Option<[f64; 3]>, g: [f64; 3], k: f64) {
@@ -105,9 +118,9 @@ impl Game {
             marks: Vec::new(),
             line: Vec::with_capacity(LINE_N),
             rest: None,
-            held: None,
             hands: Hands::default(),
             fresh: None,
+            warn: 0.0,
             acc: 0.0,
         }
     }
@@ -117,7 +130,7 @@ impl Game {
         let mut h = Hands::default();
         if let (Some(g), Some(r)) = (i.gravity, self.rest) {
             h.lean = (g[0] - r[0]) / ROLL;
-            h.rake = (pitch(g) - pitch(r) - PULL_REST) / PULL;
+            h.rake = (wrap(pitch(g) - pitch(r)) - PULL_REST) / PULL;
         }
         if let Some(d) = i.drag {
             h.lean += d[0] / FINGER;
@@ -135,7 +148,7 @@ impl Game {
         i.touched || i.drag.is_some() || h.lean.abs() > 0.4 || h.rake > 0.4
     }
 
-    /// A new round from Top: `player`'s, or the toy's own. The rest is how the phone was held before.
+    /// A new round from Top: `player`'s, or the toy's own. The rest is as the phone was held before.
     pub fn start(&mut self, player: Option<u8>) {
         self.ride = Ride::new();
         self.stage = Stage::Ride;
@@ -144,7 +157,6 @@ impl Game {
             self.next = (p + 1) % PLAYERS as u8;
         }
         self.line.clear();
-        self.rest = self.held;
         self.acc = 0.0;
     }
 
@@ -165,14 +177,15 @@ impl Game {
     /// One frame: the reader's input, `dt` seconds. The events of the ride's steps, gathered.
     pub fn update(&mut self, c: &Course, i: &Input, dt: f64) -> Events {
         let dt = dt.clamp(0.0, 0.1);
-        if let Some(g) = i.gravity {
-            ease(&mut self.held, g, 1.0 - (-dt / 0.6).exp());
-            if self.rest.is_none() {
-                self.rest = Some(g);
-            }
-        }
         let h = self.read(i);
         let acting = self.acting(i, h);
+        if let Some(g) = i.gravity {
+            // on the board and whenever the toy rides itself the rest follows the phone within a second
+            // or so; from the move that starts a round, over about twenty
+            let ours = self.player.is_some() && matches!(self.stage, Stage::Ride);
+            let tau = if ours { REST_SLOW } else { REST_QUICK };
+            ease(&mut self.rest, g, 1.0 - (-dt / tau).exp());
+        }
         let mut ev = Events::default();
         match self.stage {
             Stage::Ride => {
@@ -184,18 +197,21 @@ impl Game {
                         self.start(Some(self.next));
                     }
                 }
-                if let (Some(g), Some(_)) = (i.gravity, self.player) {
-                    // the rest follows the phone over about twenty seconds
-                    ease(&mut self.rest, g, 1.0 - (-dt / 20.0).exp());
-                }
                 self.hands = if self.player.is_some() {
                     h
                 } else {
                     pilot(c, &self.ride)
                 };
                 ev = self.ride_on(c, dt);
+                let r = &self.ride;
+                let before = CORNERS[SHUTTLECOCK].1 + 12.0 - r.s;
+                let fast =
+                    r.out.is_none() && (0.0..170.0).contains(&before) && r.v > SHUTTLECOCK_HOLDS;
+                let k = (1.0 - (-dt / 0.35).exp()) as f32;
+                self.warn += (f32::from(u8::from(fast)) - self.warn) * k;
             }
             Stage::After(a) => {
+                self.warn *= 0.9;
                 self.ride.step(c, dt, Hands::default());
                 let wait = if self.ride.out.is_some() {
                     AFTER_OUT
@@ -210,6 +226,9 @@ impl Game {
                 };
             }
             Stage::Board(b) => {
+                // the next rider at the top answers the phone (or the finger) before setting off
+                self.hands = h;
+                self.warn = 0.0;
                 self.stage = Stage::Board(b + dt);
                 if b > 1.2 && acting {
                     self.start(Some(self.next));
@@ -263,7 +282,21 @@ impl Game {
 
     /// The marks as saved (`Toy::save`), and given back (garbage leaves them as they are).
     pub fn save(&self) -> String {
-        serde_json::to_string(&(&self.marks, self.next)).unwrap_or_default()
+        // (JSON has no NaN: a non-finite number would be written as null, and the whole save refused)
+        let marks: Vec<Mark> = self
+            .marks
+            .iter()
+            .map(|m| Mark {
+                player: m.player,
+                time: m.time.filter(|t| t.is_finite()),
+                line: m
+                    .line
+                    .iter()
+                    .map(|u| if u.is_finite() { *u } else { 0.0 })
+                    .collect(),
+            })
+            .collect();
+        serde_json::to_string(&(&marks, self.next)).unwrap_or_default()
     }
 
     pub fn restore(&mut self, s: &str) {
@@ -302,4 +335,86 @@ pub fn line_at(line: &[f32], s: f64) -> Option<f64> {
     }
     let k = (f - i as f64) as f32;
     Some((line[i] + (line[i + 1] - line[i]) * k) as f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(g: [f64; 3]) -> Input {
+        Input {
+            gravity: Some(g),
+            ..Input::default()
+        }
+    }
+
+    #[test]
+    fn a_phone_held_its_own_way_neither_starts_nor_leans_a_round() {
+        let c = Course::new();
+        let mut game = Game::new();
+        // tipped back, then laid flat slowly over five seconds while the toy rides: no round of ours
+        for k in 0..600 {
+            let f = (k as f64 / 300.0).min(1.0);
+            let g = [0.0, -0.57 * (1.0 - f), -0.82 - 0.18 * f];
+            game.update(&c, &input(g), 1.0 / 60.0);
+        }
+        assert!(game.player.is_none(), "a slow change took over");
+        // a plain lean takes over, and once the rider is on, the rest is how the phone is held
+        let lean = [0.3, 0.0, -0.95];
+        for _ in 0..240 {
+            game.update(&c, &input(lean), 1.0 / 60.0);
+        }
+        assert!(game.player.is_some());
+        let back = [0.0, 0.0, -1.0];
+        for _ in 0..30 {
+            game.update(&c, &input(back), 1.0 / 60.0);
+        }
+        assert!(game.hands.rake < 0.5, "rake {}", game.hands.rake);
+    }
+
+    #[test]
+    fn the_board_waits_for_a_plain_move() {
+        let c = Course::new();
+        let mut game = Game::new();
+        game.update(&c, &input([0.0, -0.57, -0.82]), 1.0 / 60.0);
+        game.stage = Stage::Board(0.0);
+        // held another way for good: the board follows it and doesn't start
+        for _ in 0..300 {
+            game.update(&c, &input([0.0, -0.2, -0.98]), 1.0 / 60.0);
+        }
+        assert!(matches!(game.stage, Stage::Board(_)));
+        game.update(&c, &input([0.35, -0.2, -0.92]), 0.1);
+        assert!(matches!(game.stage, Stage::Ride));
+    }
+
+    #[test]
+    fn raking_hard_all_the_way_still_reaches_the_finish_or_slides_on() {
+        let c = Course::new();
+        let mut r = Ride::new();
+        let h = Hands {
+            lean: 0.0,
+            rake: 1.0,
+        };
+        for _ in 0..(240 * 200) {
+            r.step(&c, 1.0 / 240.0, h);
+            if !r.going() {
+                break;
+            }
+        }
+        assert!(r.time.is_some() || r.out.is_some(), "stalled at {} m", r.s);
+    }
+
+    #[test]
+    fn a_save_with_a_nan_still_restores() {
+        let mut game = Game::new();
+        game.marks.push(Mark {
+            player: 1,
+            time: Some(52.0),
+            line: vec![0.0, f32::NAN, 0.1],
+        });
+        let s = game.save();
+        let mut back = Game::new();
+        back.restore(&s);
+        assert_eq!(back.marks.len(), 1);
+    }
 }

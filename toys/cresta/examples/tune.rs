@@ -1,7 +1,8 @@
 //! A ride printed second by second, to tune the run: where the rider is, how fast, how far across, and
-//! how it ended. `cd toys && cargo run --release -p cresta --example tune -- [pilot|hands|plan <plan.json>]`:
-//! the run's own pilot, no hands at all, or a plan's tilts (its `gravity` events, eased as the check eases
-//! them) played through the rounds as the toy plays them.
+//! how it ended. `cd toys && cargo run --release -p cresta --example tune -- [pilot|hands|cock|plan <plan.json>]`:
+//! the run's own pilot, no hands at all, the pilot's line into Shuttlecock at speeds from 18 to 32 m/s
+//! (which it holds, which fly out: `run::SHUTTLECOCK_HOLDS`), or a plan's tilts (its `gravity` events,
+//! eased as the check eases them) played through the rounds as the toy plays them.
 use cresta::game::{Game, Input, Stage};
 use cresta::run::{pilot, Course, Hands, Ride, CORNERS};
 
@@ -65,6 +66,9 @@ fn plan(path: &str) {
 
 fn main() {
     let how = std::env::args().nth(1).unwrap_or_else(|| "pilot".into());
+    if how == "cock" {
+        return cock();
+    }
     if how == "plan" {
         return plan(&std::env::args().nth(2).expect("a plan"));
     }
@@ -96,4 +100,28 @@ fn main() {
         }
     }
     println!("time {:?} out {:?} widest {most_up:.2}", r.time, r.out);
+}
+
+/// The pilot's line, raking to `v` m/s before Shuttlecock and then hands off the rakes: in or out.
+fn cock() {
+    let c = Course::new();
+    let at = CORNERS[cresta::run::SHUTTLECOCK].1;
+    for k in 0..15 {
+        let want = 18.0 + k as f64;
+        let mut r = Ride::new();
+        while r.going() && r.s < at + 120.0 && r.age < 200.0 {
+            let mut h = pilot(&c, &r);
+            h.rake = if r.s > at - 150.0 && r.s < at - 10.0 && r.v > want {
+                1.0
+            } else {
+                0.0
+            };
+            r.step(&c, 1.0 / 240.0, h);
+        }
+        let entry = r.v;
+        println!(
+            "raked to {want:4.1}: out {:?} (v at end {entry:.1})",
+            r.out.map(|o| o.2)
+        );
+    }
 }

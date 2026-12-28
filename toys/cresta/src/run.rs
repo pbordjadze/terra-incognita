@@ -28,8 +28,10 @@ const DRAG: f64 = 1.0e-3;
 /// across it (m/s², 1/s).
 const STEER: f64 = 8.5;
 const BITE: f64 = 5.5;
-/// The rakes dragged at full (m/s²): they "wouldn't stop me".
+/// The rakes dragged at full (m/s²), at and above `RAKE_V` (m/s): they "wouldn't stop me". Slower, their
+/// spikes bite less, so a rider raking hard on the gentlest slope still slides on at about 9 m/s.
 const RAKE: f64 = 2.6;
+const RAKE_V: f64 = 22.0;
 
 /// The corners in order (`at` and `len` in m from Top, `turn` in degrees, + left): drawn to the real order
 /// and the real totals (SOURCES.md says which is which).
@@ -46,8 +48,10 @@ pub const CORNERS: [(&str, f64, f64, f64, f64); 9] = [
 ];
 /// How many of `CORNERS` are bends.
 pub const BENDS: usize = 9;
-/// The bend riders fly out of.
+/// The bend riders fly out of, and about the fastest it holds on a good line (m/s, `examples/tune.rs cock`:
+/// 26 flies out).
 pub const SHUTTLECOCK: usize = 4;
+pub const SHUTTLECOCK_HOLDS: f64 = 25.0;
 /// The leaps: where the ice drops away steeply (m from Top, length).
 pub const LEAPS: [(f64, f64); 2] = [(138.0, 22.0), (1128.0, 26.0)];
 /// The two bridges over the run near the bottom, and Junction, the lower start (m from Top).
@@ -266,8 +270,9 @@ pub struct Ride {
     /// height in the air over a leap (m) and its upward speed
     pub air: f64,
     pub dair: f64,
-    /// the finish time, once over the line
+    /// the finish time, once over the line, and seconds since
     pub time: Option<f64>,
+    pub after: f64,
     /// out at Shuttlecock: seconds since, and where (m from Top, m/s along and across as it left)
     pub out: Option<(f64, f64, f64, f64)>,
     /// the controls as last given, eased
@@ -291,6 +296,7 @@ impl Ride {
             air: 0.0,
             dair: 0.0,
             time: None,
+            after: 0.0,
             out: None,
             hands: Hands::default(),
             tilt: 0.0,
@@ -322,6 +328,9 @@ impl Ride {
         if self.s >= 0.0 && self.time.is_none() {
             self.clock += dt;
         }
+        if self.time.is_some() {
+            self.after += dt;
+        }
         let fall = c.fall(self.s);
         let kappa = c.kappa(self.s);
         let (_, alpha) = c.section(self.s, self.u);
@@ -343,7 +352,7 @@ impl Ride {
         let rake = if flying || self.s < 0.0 {
             0.0
         } else {
-            RAKE * self.hands.rake
+            RAKE * self.hands.rake * (self.v / RAKE_V).min(1.0)
         };
         let past = if self.time.is_some() { 3.0 } else { 0.0 };
         let drag = if c.on[1] { DRAG } else { 0.0 };
