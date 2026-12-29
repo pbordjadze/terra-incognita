@@ -152,8 +152,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   if (r < 1.0) {
     // four looks a pixel: the peen's cups are a few pixels across, and one look a pixel steps at their edges
     let h = 0.25 / ppw;
-    col = 0.25 * (pan_face(w + vec2<f32>(-h, -h), true) + pan_face(w + vec2<f32>(h, -h), true)
-      + pan_face(w + vec2<f32>(-h, h), true) + pan_face(w + vec2<f32>(h, h), true));
+    var sum = vec3<f32>(0.0);
+    for (var k = 0; k < 4; k++) {
+      let o = vec2<f32>(select(-h, h, (k & 1) == 1), select(-h, h, k >= 2));
+      sum += pan_face(w + o, true);
+    }
+    col = 0.25 * sum;
   } else if (r < 1.06) {
     // the rolled rim: a torus, bright where it turns to the bulb
     let k = (r - 1.0) / 0.06;
