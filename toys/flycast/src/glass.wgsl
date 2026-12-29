@@ -14,6 +14,8 @@ struct U {
   more: vec4<f32>,
   // where the water's lines meet (paint px), how far off that is (m), the plan's middle across (m), paint px a point
   depth: vec4<f32>,
+  // how far dusk has fallen (0..1)
+  eve: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var ta: texture_2d<f32>;
@@ -122,6 +124,14 @@ fn wish_water(p: vec2<f32>, q: vec2<f32>, bed: vec3<f32>, t: f32, light: f32) ->
   if (q.y > hedge + u.screen.w * 0.03 && p.x > near_edge(p.y) && p.x < far_edge(p.y)) {
     c = wish_water(p, q, ground, t, light);
   }
+  // dusk: the painter works the whole glass down toward the evening's blues, the sky last to go, a band
+  // of afterglow left over the willows
+  let dk = u.eve.x;
+  let up = clamp(q.y / max(hedge, 1.0), 0.0, 1.0);
+  let sky_dusk = mix(vec3<f32>(0.30, 0.32, 0.48), vec3<f32>(0.92, 0.56, 0.32), sq(up)) * (0.6 + 0.4 * c);
+  let land_dusk = c * vec3<f32>(0.52, 0.54, 0.68) + vec3<f32>(0.015, 0.02, 0.05);
+  let is_sky = select(0.0, smoothstep(0.42, 0.66, dot(c, vec3<f32>(0.33))), q.y < hedge);
+  c = mix(c, mix(land_dusk, sky_dusk, is_sky), dk);
   return vec4<f32>(lin(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);
 }
 

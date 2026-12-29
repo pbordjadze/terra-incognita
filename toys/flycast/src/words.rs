@@ -1,15 +1,16 @@
 //! What the toy says (in the narrator's voice; SOURCES.md holds every fact), and what it keeps.
 
-use crate::round::{Game, Mark, PLAYERS};
+use crate::round::{Game, Mark, KEPT, PLAYERS};
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Mayflies on the Test. Flick back, then forward. Or flick a finger.";
+pub const DEMO: &str =
+    "Mayflies on the Test. Flick the phone back, then forward. Or flick a finger.";
 
 pub const RULES_TEXT: [&str; 4] = [
-    "The mayfly hatch on the River Test at Stockbridge. Trout rise to what the current brings.",
-    "Flick back, wait for the line to straighten, flick forward: harder casts farther. Land the fly just above a rise.",
-    "Why does a trout refuse a fly? Drag: faster water pulls the line and the fly skates. A line landing on a trout scares it.",
-    "When it takes, wait a breath, then flick to strike. The rules are above. Pass the phone on: each trout is kept.",
+    "Trout rise to mayflies on the Test at Stockbridge.",
+    "Flick the phone or a finger back, then forward, to land the fly just above a rise.",
+    "They refuse a fly the current pulls by its line. When one takes, count one, then flick.",
+    "Dusk ends your turn: pass the phone. The rules are above.",
 ];
 
 pub fn style() -> info::Style {
@@ -59,7 +60,7 @@ struct Kept {
 /// The anglers' trout, as a string.
 pub fn save(g: &Game) -> String {
     serde_json::to_string(&Kept {
-        marks: g.marks.iter().flatten().copied().collect(),
+        marks: g.marks.iter().flatten().cloned().collect(),
         next: g.next,
     })
     .unwrap_or_default()
@@ -73,11 +74,13 @@ pub fn restore(g: &mut Game, saved: &str) {
     g.clear_marks();
     g.next = k.next % PLAYERS;
     for m in k.marks.into_iter().take(PLAYERS) {
-        let fine = m
-            .size
-            .is_none_or(|s| s.is_finite() && (0.1..=1.0).contains(&s));
+        let fine = m.trout.len() <= KEPT
+            && m.trout
+                .iter()
+                .all(|s| s.is_finite() && (0.1..=1.0).contains(s));
         if m.player < PLAYERS && fine {
-            g.marks[m.player] = Some(m);
+            let i = m.player;
+            g.marks[i] = Some(m);
         }
     }
 }
@@ -91,11 +94,11 @@ mod tests {
         let mut g = Game::new(1);
         g.marks[2] = Some(Mark {
             player: 2,
-            size: Some(0.41),
+            trout: vec![0.41, 0.3],
         });
         g.marks[0] = Some(Mark {
             player: 0,
-            size: None,
+            trout: Vec::new(),
         });
         g.next = 3;
         let kept = save(&g);
@@ -107,7 +110,7 @@ mod tests {
             "",
             "{",
             "null",
-            r#"{"marks":[{"player":9,"size":0.3},{"player":1,"size":1e309}],"next":99}"#,
+            r#"{"marks":[{"player":9,"trout":[0.3]},{"player":1,"trout":[1e309]}],"next":99}"#,
         ] {
             restore(&mut h, junk);
         }

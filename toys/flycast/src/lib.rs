@@ -307,6 +307,7 @@ impl Toy for Flycast {
             let pen = scene::Pen {
                 view: self.view,
                 k: glass::Glass::scale(pts),
+                dim: (1.0 - 0.5 * self.game.dusk) as f32,
             };
             scene::draw(&mut self.glass.painter, &pen, &self.game);
             show::draw(&mut self.glass.painter, &pen, &self.game);
@@ -318,8 +319,9 @@ impl Toy for Flycast {
             s: v.s,
             horizon: v.horizon,
             t: self.game.t,
-            light: 0.75 + 0.25 * self.game.hatch(),
+            light: (0.75 + 0.25 * self.game.hatch()) * (1.0 - 0.6 * self.game.dusk),
             thread: self.game.on[0],
+            dusk: self.game.dusk,
         };
         self.glass
             .draw(&ctx.gpu, target, [ctx.width, ctx.height], pts, frame, &sc);
@@ -378,7 +380,8 @@ mod tests {
 
     /// A plan's helper: `FLYCAST_STROKES="1.0:0.3,1.8:0.5" cargo test --release -p flycast timeline --
     /// --ignored --nocapture` plays strokes (seconds after the opening: power) on the opening's river and
-    /// prints what happens, to time a plan's flicks.
+    /// prints what happens, to time a plan's flicks. `FLYCAST_BOT=1` plays the reader's round after the
+    /// first stroke as the angler would, printing each stroke as a plan's event.
     #[test]
     #[ignore]
     fn timeline() {
@@ -405,18 +408,36 @@ mod tests {
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(30.0);
+        let bot = std::env::var("FLYCAST_BOT").is_ok();
         let mut last = String::new();
         for k in 0..(seconds / dt) as usize {
             let t = k as f64 * dt;
+            if bot && game.player.is_some() {
+                let before = game.counts.strokes;
+                let power = |g: &Game| g.stroke_power;
+                game.ghost(true);
+                if game.counts.strokes != before {
+                    let p = power(&game);
+                    // a plan's hand stroke is told three frames after it starts, at its peak
+                    let level = (FLICK * (FULL / FLICK).powf(p) / 0.87).max(0.85);
+                    let at = ((t - 0.1) * 30.0).round() / 30.0 - 0.002;
+                    println!("{t:6.2} BOT {p:.2} plan {{\"t\": {at:.4}, \"shaking\": {level:.3}, \"for\": 0.25}},");
+                }
+            }
             while let Some(&(at, p)) = strokes.first() {
                 if at > t {
                     break;
                 }
                 strokes.remove(0);
                 game.stroke(p, true);
-                println!("{t:6.2} STROKE {p:.2} -> next {:?}", game.cast.next());
+                println!(
+                    "{t:6.2} STROKE {p:.2} -> next {:?} at {:.4}",
+                    game.cast.next(),
+                    game.t
+                );
             }
-            game.step(dt);
+            // the toy's first frame steps no time (the kit's first dt is 0)
+            game.step(if k == 0 { 0.0 } else { dt });
             let f = game.cast.fly();
             let fish: Vec<String> = game
                 .fish

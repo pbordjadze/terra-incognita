@@ -4,7 +4,7 @@
 
 use crate::cast::{self, N};
 use crate::river::{View, ANGLER, HAND};
-use crate::round::{Game, Phase};
+use crate::round::{Game, Phase, NET};
 use crate::trout::{Fish, RINGS};
 use toy_kit::paint::Painter;
 
@@ -32,9 +32,16 @@ pub fn oil(c: [f32; 3], a: f32) -> [f32; 4] {
 pub struct Pen {
     pub view: View,
     pub k: f64,
+    /// The light on the river (1 the evening's, lower at dusk).
+    pub dim: f32,
 }
 
 impl Pen {
+    /// `oil`, in the river's light now.
+    pub fn oil(&self, c: [f32; 3], a: f32) -> [f32; 4] {
+        let d = self.dim;
+        oil([c[0] * d, c[1] * d, c[2] * (0.15 + 0.85 * d)], a)
+    }
     pub fn at(&self, p: [f64; 3]) -> [f32; 2] {
         let q = self.view.at(p);
         [(q[0] * self.k) as f32, (q[1] * self.k) as f32]
@@ -64,12 +71,12 @@ pub fn draw(p: &mut Painter, pen: &Pen, g: &Game) {
 fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
     for (i, f) in g.fish.iter().enumerate() {
         let (alpha, lift) = match f.state {
-            Fish::Caught => continue,
+            Fish::Caught { .. } => continue,
             Fish::Spooked { .. } => (0.28, 0.0),
             Fish::Hooked => (0.9, 0.6),
             _ => (0.82, g.risen(i)),
         };
-        if matches!(g.phase, Phase::Ended { fish: Some(k), .. } if k == i) {
+        if matches!(g.phase, Phase::Landing { fish, .. } if fish == i) {
             continue;
         }
         let len = f.size * FISH_SCALE;
@@ -83,7 +90,7 @@ fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
             len,
             sway,
             sh,
-            oil([0.16, 0.17, 0.10], 0.30 * alpha),
+            pen.oil([0.16, 0.17, 0.10], 0.30 * alpha),
             1.25,
         );
         // a brown trout's olive-bronze back through the water, golder as it lifts to the surface
@@ -99,7 +106,7 @@ fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
             len * (1.0 + 0.12 * lift),
             sway,
             [0.0, 0.0],
-            oil(tone, alpha),
+            pen.oil(tone, alpha),
             1.0,
         );
         if lift > 0.6 {
@@ -109,7 +116,7 @@ fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
                 nose,
                 pen.m(0.07 * len / 0.5),
                 pen.pt(1.2),
-                oil([0.85, 0.82, 0.70], ((lift - 0.6) * 2.0) as f32),
+                pen.oil([0.85, 0.82, 0.70], ((lift - 0.6) * 2.0) as f32),
             );
         }
     }
@@ -171,7 +178,7 @@ fn rings(p: &mut Painter, pen: &Pen, g: &Game) {
                 rad,
                 pen.pt(1.1),
                 pen.pt(0.9),
-                oil([0.95, 0.93, 0.85], 0.8 * fade * (1.0 - 0.25 * k as f32)),
+                pen.oil([0.95, 0.93, 0.85], 0.8 * fade * (1.0 - 0.25 * k as f32)),
             );
         }
         if age < 0.4 {
@@ -180,7 +187,7 @@ fn rings(p: &mut Painter, pen: &Pen, g: &Game) {
                 c,
                 pen.m(0.06 + 0.2 * r.size),
                 pen.pt(1.5),
-                oil([0.98, 0.96, 0.9], (0.8 * (1.0 - age / 0.4)) as f32),
+                pen.oil([0.98, 0.96, 0.9], (0.8 * (1.0 - age / 0.4)) as f32),
             );
         }
     }
@@ -195,7 +202,7 @@ fn duns(p: &mut Painter, pen: &Pen, g: &Game) {
                 pen.at([d.pos[0], d.pos[1], 0.0]),
                 pen.pt(1.0),
                 pen.pt(1.0),
-                oil([0.1, 0.12, 0.08], 0.25),
+                pen.oil([0.1, 0.12, 0.08], 0.25),
             );
         }
         // the dun's upright wings, dusky yellow, and its body on the film
@@ -205,13 +212,13 @@ fn duns(p: &mut Painter, pen: &Pen, g: &Game) {
             up,
             pen.pt(1.1 * s),
             pen.pt(0.6),
-            oil([0.80, 0.78, 0.55], 0.95),
+            pen.oil([0.80, 0.78, 0.55], 0.95),
         );
         p.disc(
             base,
             pen.pt(1.0 * s),
             pen.pt(0.5),
-            oil([0.55, 0.48, 0.25], 0.9),
+            pen.oil([0.55, 0.48, 0.25], 0.9),
         );
     }
 }
@@ -231,7 +238,7 @@ fn line(p: &mut Painter, pen: &Pen, g: &Game) {
             pen.at([b[0], b[1], 0.0]),
             pen.pt(0.9),
             pen.pt(1.6),
-            oil([0.12, 0.14, 0.10], 0.22),
+            pen.oil([0.12, 0.14, 0.10], 0.22),
         );
     }
     // the silk line, ivory, edged dark so it reads on the bright water and on the dark alike
@@ -240,10 +247,10 @@ fn line(p: &mut Painter, pen: &Pen, g: &Game) {
         for (i, b) in c.beads.iter().enumerate().skip(1) {
             let gut = i + leader >= N;
             let (w, col) = match (pass, gut) {
-                (0, false) => (1.7, oil([0.14, 0.12, 0.07], 0.45)),
-                (0, true) => (1.0, oil([0.14, 0.12, 0.07], 0.25)),
-                (_, false) => (1.05, oil([0.96, 0.88, 0.62], 1.0)),
-                (_, true) => (0.6, oil([0.90, 0.90, 0.84], 0.85)),
+                (0, false) => (1.7, pen.oil([0.14, 0.12, 0.07], 0.45)),
+                (0, true) => (1.0, pen.oil([0.14, 0.12, 0.07], 0.25)),
+                (_, false) => (1.05, pen.oil([0.96, 0.88, 0.62], 1.0)),
+                (_, true) => (0.6, pen.oil([0.90, 0.90, 0.84], 0.85)),
             };
             p.line(pen.at(from), pen.at(*b), pen.pt(w), pen.pt(0.5), col);
             from = *b;
@@ -264,84 +271,138 @@ fn fly(p: &mut Painter, pen: &Pen, g: &Game) {
         let a = ((c.skate - 0.08) * 4.0).clamp(0.0, 0.9) as f32;
         for side in [-1.0, 1.0] {
             let end = pen.at([f[0] + side * 0.28, f[1] + 0.6, 0.0]);
-            p.line(at, end, pen.pt(0.8), pen.pt(0.8), oil([0.96, 0.95, 0.9], a));
+            p.line(
+                at,
+                end,
+                pen.pt(0.8),
+                pen.pt(0.8),
+                pen.oil([0.96, 0.95, 0.9], a),
+            );
         }
     }
-    p.disc(at, pen.pt(2.6), pen.pt(0.8), oil(hackle, 0.95));
+    p.disc(at, pen.pt(2.6), pen.pt(0.8), pen.oil(hackle, 0.95));
     let up = [at[0], at[1] - pen.pt(5.0)];
     p.line(
         at,
         up,
         pen.pt(1.5),
         pen.pt(0.6),
-        oil([0.82, 0.80, 0.62], 1.0),
+        pen.oil([0.82, 0.80, 0.62], 1.0),
     );
 }
 
+/// The angler from behind and above, facing up the stream: waders, a tweed coat, the creel on its strap,
+/// the rod arm out to the butt and the other hand at the line, and the hat in its angler's colour (the
+/// same hat lies by each angler's row of trout on the bank). The landing net lies by them, goes into the
+/// water as a played trout comes in, and comes up with it.
 fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
-    let c = &g.cast;
-    let feet = [ANGLER[0], ANGLER[1], 0.0];
+    let f = |x: f64, y: f64, z: f64| pen.at([ANGLER[0] + x * FIGURE, ANGLER[1] + y, z]);
     let colour = g.player.map(|i| COLOURS[i % 4]).unwrap_or(NOBODY);
-    // the landing net laid on the bank
-    let net = pen.at([-1.6, -0.5, 0.0]);
+    let tweed = [0.46, 0.41, 0.28];
+    let w = |m: f64| pen.m(m * FIGURE);
+    net(p, pen, g);
+    // the shadow, down the bank toward us from the sun low upstream
+    p.disc(
+        f(0.15, -0.9, 0.0),
+        w(0.34),
+        pen.pt(5.0),
+        pen.oil([0.10, 0.14, 0.06], 0.4),
+    );
     p.line(
-        net,
-        pen.at([-1.9, -1.6, 0.0]),
-        pen.pt(0.9),
-        pen.pt(0.5),
-        oil([0.40, 0.30, 0.16], 0.9),
-    );
-    p.ring(
-        net,
-        pen.m(0.25 * FIGURE),
-        pen.pt(1.0),
-        pen.pt(0.6),
-        oil([0.40, 0.30, 0.16], 0.9),
-    );
-    p.disc(
-        net,
-        pen.m(0.22 * FIGURE),
-        pen.pt(1.0),
-        oil([0.55, 0.55, 0.45], 0.35),
-    );
-    // the angler from behind and above: shadow, tweed shoulders, the arm to the rod's butt, the hat
-    p.disc(
-        pen.at([feet[0] + 0.25, feet[1] - 0.5, 0.0]),
-        pen.m(0.42 * FIGURE),
+        f(0.0, -0.1, 0.0),
+        f(0.1, -1.4, 0.0),
+        w(0.2),
         pen.pt(4.0),
-        oil([0.10, 0.14, 0.06], 0.35),
+        pen.oil([0.10, 0.14, 0.06], 0.3),
     );
-    let sh = pen.at([feet[0], feet[1], 1.35]);
+    // waders, the two legs apart on the grass
+    for side in [-1.0, 1.0] {
+        p.line(
+            f(side * 0.1, 0.0, 0.0),
+            f(side * 0.08, 0.0, 0.85),
+            w(0.1),
+            pen.pt(0.8),
+            pen.oil([0.20, 0.22, 0.14], 1.0),
+        );
+    }
+    // the coat, the creel at the hip and its strap across the back
     p.line(
-        [sh[0] - pen.m(0.24 * FIGURE), sh[1]],
-        [sh[0] + pen.m(0.24 * FIGURE), sh[1]],
-        pen.m(0.16 * FIGURE),
-        pen.pt(1.2),
-        oil([0.38, 0.35, 0.24], 1.0),
+        f(0.0, 0.0, 0.8),
+        f(0.0, 0.0, 1.38),
+        w(0.3),
+        pen.pt(1.0),
+        pen.oil(tweed, 1.0),
     );
+    p.line(
+        f(-0.15, 0.0, 1.36),
+        f(0.15, 0.0, 1.36),
+        w(0.15),
+        pen.pt(1.0),
+        pen.oil(tweed, 1.0),
+    );
+    p.line(
+        f(-0.24, 0.0, 0.92),
+        f(-0.12, 0.0, 0.92),
+        w(0.12),
+        pen.pt(1.0),
+        pen.oil([0.66, 0.54, 0.32], 1.0),
+    );
+    p.line(
+        f(-0.18, 0.0, 0.98),
+        f(0.12, 0.0, 1.38),
+        w(0.025),
+        pen.pt(0.5),
+        pen.oil([0.28, 0.18, 0.10], 1.0),
+    );
+    // the rod arm out to the butt, the other hand at the line
     let hand = pen.at(HAND);
     p.line(
-        [sh[0] + pen.m(0.2 * FIGURE), sh[1]],
+        f(0.16, 0.0, 1.34),
         hand,
-        pen.m(0.06 * FIGURE),
+        w(0.07),
         pen.pt(1.0),
-        oil([0.36, 0.33, 0.22], 1.0),
+        pen.oil([0.40, 0.36, 0.24], 1.0),
     );
-    let head = pen.at([feet[0], feet[1] + 0.05, 1.7]);
-    p.disc(
-        head,
-        pen.m(0.2 * FIGURE),
+    let left = left_hand(g);
+    p.line(
+        f(-0.16, 0.0, 1.32),
+        pen.at(left),
+        w(0.065),
         pen.pt(1.0),
-        oil([0.45, 0.40, 0.26], 1.0),
+        pen.oil([0.40, 0.36, 0.24], 1.0),
+    );
+    // the head, and the hat: its brim, its crown, a darker band
+    p.disc(
+        f(0.0, 0.02, 1.58),
+        w(0.1),
+        pen.pt(0.8),
+        pen.oil([0.62, 0.48, 0.36], 1.0),
+    );
+    p.disc(
+        f(0.0, 0.04, 1.7),
+        w(0.19),
+        pen.pt(0.8),
+        pen.oil(darker(colour, 0.8), 1.0),
+    );
+    p.disc(
+        f(0.0, 0.04, 1.78),
+        w(0.11),
+        pen.pt(0.8),
+        pen.oil(colour, 1.0),
     );
     p.ring(
-        head,
-        pen.m(0.14 * FIGURE),
-        pen.m(0.035 * FIGURE),
-        pen.pt(0.6),
-        oil(colour, 0.95),
+        f(0.0, 0.04, 1.74),
+        w(0.11),
+        w(0.02),
+        pen.pt(0.5),
+        pen.oil(darker(colour, 0.55), 1.0),
     );
-    // the rod, bent toward the line's pull
+    rod(p, pen, g);
+}
+
+/// The rod, bent toward the line's pull.
+fn rod(p: &mut Painter, pen: &Pen, g: &Game) {
+    let c = &g.cast;
     let tip = c.tip();
     let pull = if c.held.is_some() {
         0.55
@@ -368,8 +429,57 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
             pen.at(q),
             pen.pt(2.0 - 1.2 * u),
             pen.pt(0.5),
-            oil([0.62, 0.45, 0.22], 1.0),
+            pen.oil([0.62, 0.45, 0.22], 1.0),
         );
         prev = q;
     }
+}
+
+fn darker(c: [f32; 3], k: f32) -> [f32; 3] {
+    [c[0] * k, c[1] * k, c[2] * k]
+}
+
+/// Where the angler's other hand is: at the line by the reel, or out holding the net's handle.
+fn left_hand(g: &Game) -> [f64; 3] {
+    match net_at(g) {
+        Some((_, handle)) => handle,
+        None => [ANGLER[0] - 0.05, ANGLER[1] + 0.35, 1.05],
+    }
+}
+
+/// The net's hoop and the end of its handle in the angler's hand (m, with heights), when it is out of
+/// the grass: in the water under a trout being drawn in, or up with one in it.
+pub fn net_at(g: &Game) -> Option<([f64; 3], [f64; 3])> {
+    let hoop = match g.phase {
+        Phase::Playing { fish, at } => {
+            let k = (g.t - at) / Game::fight(g.fish[fish].size);
+            if k < 0.6 {
+                return None;
+            }
+            let u = ((k - 0.6) / 0.25).min(1.0);
+            [NET[0] - 0.4 * (1.0 - u), NET[1] - 0.25, -0.05 * u]
+        }
+        Phase::Landing { fish, at } => {
+            let j = g.in_net(fish, g.t - at);
+            [j[0], j[1] - 0.15, j[2] - 0.2]
+        }
+        _ => return None,
+    };
+    let handle = [ANGLER[0] + 0.1, ANGLER[1] + 0.35, 1.0];
+    Some((hoop, handle))
+}
+
+/// The landing net: laid on the grass, or out in the angler's hand.
+fn net(p: &mut Painter, pen: &Pen, g: &Game) {
+    let wood = pen.oil([0.40, 0.30, 0.16], 0.95);
+    let (hoop, handle) = net_at(g).unwrap_or(([-1.6, -0.5, 0.0], [-1.9, -1.6, 0.0]));
+    let q = pen.at(hoop);
+    p.line(q, pen.at(handle), pen.pt(1.2), pen.pt(0.5), wood);
+    p.disc(
+        q,
+        pen.m(0.22 * FIGURE),
+        pen.pt(1.0),
+        pen.oil([0.55, 0.55, 0.45], 0.35),
+    );
+    p.ring(q, pen.m(0.25 * FIGURE), pen.pt(1.1), pen.pt(0.6), wood);
 }

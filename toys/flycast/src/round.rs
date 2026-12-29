@@ -1,36 +1,44 @@
-//! A round: one hatch (`HATCH` seconds) of mayflies on the stretch, and one angler's casts to its rising
-//! trout. A stroke is a back cast, or a forward cast once a back cast is in the air, or a strike once a
-//! trout has the fly. Struck too soon the fly comes away; too late the trout has spat it out. A trout
-//! hooked is played to the bank and netted, lifted for a moment for all to see, then laid in its angler's
-//! place on the bank. Left alone, the angler casts by itself, and what it catches is put back.
+//! A round: one evening's hatch (`HATCH` seconds) of mayflies on the stretch, and one angler's casts to its
+//! rising trout, as many as they can take before dusk. A stroke is a back cast, or a forward cast once a
+//! back cast is in the air, or a strike once a trout has the fly. Struck too soon the fly comes away; too
+//! late the trout has spat it out. A trout hooked is played along the line to the net, lifted in it, and
+//! laid in its angler's row on the bank; its lie is soon taken by another. Dusk falls as the hatch ends,
+//! and the evening's row is shown. Left alone, the angler casts by itself, and what it catches is put back.
 
 use crate::cast::{self, Cast, Ev, Kind};
 use crate::river::{self, HAND};
 use crate::trout::{Fish, Trout, Water, SIP};
 
-/// How long a hatch lasts (s), how many anglers' trout are kept.
-pub const HATCH: f64 = 45.0;
+/// How long a hatch lasts (s), how many anglers' rows are kept, and how many trout a row holds.
+pub const HATCH: f64 = 40.0;
 pub const PLAYERS: usize = 4;
+pub const KEPT: usize = 8;
 /// The strike's window after the trout's mouth closes on the fly (s).
 pub const STRIKE_FROM: f64 = 0.3;
 pub const STRIKE_TO: f64 = 2.0;
-/// The show after a round (s from its end): the trout lifted, held, laid down; and the pause before the
-/// angler fishes on by itself.
-pub const SHOWN: f64 = 5.2;
-pub const IDLE: f64 = 7.0;
+/// A trout netted (s from the net's lift): lifted, held up, laid in the row.
+pub const LIFTED: f64 = 0.6;
+pub const HELD: f64 = 1.5;
+pub const LANDED: f64 = 2.5;
+/// The show after a round (s from its end, at dusk); and the pause before the angler fishes on by itself.
+pub const SHOWN: f64 = 4.5;
+pub const IDLE: f64 = 6.0;
+/// The dusk's fall over a hatch's last seconds, and how fast the next evening's light comes back (/s).
+const DUSK: f64 = 8.0;
+const DAWN: f64 = 0.45;
 
 /// The rules the river follows, as the sheet's switches.
 pub const RULES: [&str; 3] = [
     "Faster water mid-stream",
-    "Drag puts trout off",
+    "Trout refuse a pulled fly",
     "A line over a trout scares it",
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mark {
     pub player: usize,
-    /// The trout's length (m), or None: the hatch ended with none.
-    pub size: Option<f64>,
+    /// The trout's lengths (m), in the order netted; none, a blank evening.
+    pub trout: Vec<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,10 +54,14 @@ pub enum Phase {
         fish: usize,
         at: f64,
     },
-    /// The round ended at `at`: a trout netted, or none.
+    /// Trout `fish` in the net since `at`: lifted, then laid on the bank.
+    Landing {
+        fish: usize,
+        at: f64,
+    },
+    /// The hatch ended at `at`, at dusk.
     Ended {
         at: f64,
-        fish: Option<usize>,
     },
     /// No one's round: waiting for the next angler since `at`.
     Waiting {
@@ -92,8 +104,11 @@ pub struct Game {
     /// The last rise's place and the last stroke's power, for the sound.
     pub rise_at: [f64; 2],
     pub stroke_power: f64,
+    /// How far dusk has fallen (0 the evening's light .. 1 dusk).
+    pub dusk: f64,
     ghost_at: f64,
     ghost_wait: f64,
+    luck: u64,
 }
 
 /// Where a hooked trout is netted, at the angler's feet (m).
@@ -106,7 +121,7 @@ impl Game {
             start: 0.0,
             player: None,
             next: 0,
-            marks: [None; PLAYERS],
+            marks: Default::default(),
             cast: Cast::new(),
             fish: [Trout::new(0), Trout::new(1), Trout::new(2)],
             water: Water::new(seed),
@@ -117,8 +132,10 @@ impl Game {
             counts: Counts::default(),
             rise_at: [0.0, 0.0],
             stroke_power: 0.0,
+            dusk: 0.0,
             ghost_at: 0.0,
             ghost_wait: 0.6,
+            luck: seed.rotate_left(17) | 1,
         }
     }
 
@@ -139,14 +156,17 @@ impl Game {
         if self.cast.held.is_some() {
             self.cast.reset();
         }
-        if player.is_some() {
+        if let Some(p) = player {
             self.cast.settle();
+            // this angler's row, begun bare: the evening's trout are laid in it as they are netted
+            self.marks[p] = Some(Mark {
+                player: p,
+                trout: Vec::new(),
+            });
         }
-        for (i, f) in self.fish.iter_mut().enumerate() {
-            if !matches!(f.state, Fish::Holding | Fish::Rising { .. }) {
-                // a good lie is soon taken again
-                *f = Trout::new(i);
-                f.last_rise = self.t - 1.0;
+        for i in 0..3 {
+            if !matches!(self.fish[i].state, Fish::Holding | Fish::Rising { .. }) {
+                self.restock(i);
             }
         }
         self.ghost_at = self.t + 0.8;
@@ -156,7 +176,7 @@ impl Game {
     fn opens(&self) -> bool {
         match self.phase {
             Phase::Waiting { .. } => true,
-            Phase::Ended { at, .. } => self.t - at > SHOWN - 1.0,
+            Phase::Ended { at } => self.t - at > SHOWN - 1.5,
             _ => self.player.is_none(),
         }
     }
@@ -165,10 +185,13 @@ impl Game {
     pub fn stroke(&mut self, power: f64, player: bool) {
         if player && self.opens() {
             // the angler's own trout, if one was rising to its fly or on, is let go
-            if let Phase::Take { fish, .. } | Phase::Playing { fish, .. } = self.phase {
+            if let Phase::Take { fish, .. }
+            | Phase::Playing { fish, .. }
+            | Phase::Landing { fish, .. } = self.phase
+            {
                 self.fish[fish].state = Fish::Holding;
-                self.cast.held = None;
-                if matches!(self.phase, Phase::Playing { .. }) {
+                self.fish[fish].pos = self.fish[fish].lie;
+                if self.cast.held.take().is_some() {
                     self.cast.reset();
                 }
                 self.phase = Phase::Fishing;
@@ -239,31 +262,77 @@ impl Game {
         };
         self.t += dt;
         self.cast.thread = self.on[0];
-        if let Phase::Playing { fish, at } = self.phase {
-            let p = self.played(fish, self.t - at);
-            self.fish[fish].pos = p;
-            self.cast.held = Some([p[0], p[1], 0.0]);
+        match self.phase {
+            Phase::Playing { fish, at } => {
+                let p = self.played(fish, self.t - at);
+                self.fish[fish].pos = p;
+                self.cast.held = Some([p[0], p[1], 0.0]);
+            }
+            Phase::Landing { fish, at } => {
+                // the line still to its jaw as the net comes up with it
+                self.cast.held = Some(self.in_net(fish, self.t - at));
+            }
+            _ => {}
         }
         self.cast.step(dt);
         self.line_events();
         let hatch = self.hatch() * if self.fishing_time() { 1.0 } else { 0.5 };
         self.water.step(self.t, dt, hatch, self.on[0]);
-        for f in self.fish.iter_mut() {
-            f.step(self.t, dt);
+        for i in 0..3 {
+            if matches!(self.fish[i].state, Fish::Caught { until } if self.t > until) {
+                self.restock(i);
+            }
+            self.fish[i].step(self.t, dt);
         }
+        self.evening(dt);
         self.rises();
         self.takes();
         self.rounds();
         if self.player.is_none() {
-            self.ghost();
+            self.ghost(false);
         }
     }
 
     fn fishing_time(&self) -> bool {
         matches!(
             self.phase,
-            Phase::Fishing | Phase::Take { .. } | Phase::Playing { .. }
+            Phase::Fishing | Phase::Take { .. } | Phase::Playing { .. } | Phase::Landing { .. }
         )
+    }
+
+    /// A new trout on lie `i` (a good lie is soon taken again), a little bigger or smaller than the last.
+    fn restock(&mut self, i: usize) {
+        let k = 0.86 + 0.28 * self.water.rand();
+        self.fish[i] = Trout::new(i);
+        self.fish[i].size = (crate::trout::LIES[i].1 * k).clamp(0.2, 0.7);
+        self.fish[i].last_rise = self.t - 1.0;
+    }
+
+    /// Dusk falls over the hatch's last seconds and holds through its end; the next evening's light comes
+    /// back when a new hatch begins.
+    fn evening(&mut self, dt: f64) {
+        let k = self.t - self.start;
+        let want = match self.phase {
+            Phase::Ended { .. } => 1.0,
+            Phase::Waiting { .. } => 0.0,
+            _ => {
+                let e = ((k - (HATCH - DUSK)) / DUSK).clamp(0.0, 1.0);
+                e * e * (3.0 - 2.0 * e)
+            }
+        };
+        if want >= self.dusk {
+            self.dusk = want;
+        } else {
+            self.dusk = (self.dusk - DAWN * dt).max(want);
+        }
+    }
+
+    /// Where trout `fish`'s jaw is (m, with its height) `k` s after the net came up under it: lifted
+    /// out at the angler's side and held there.
+    pub fn in_net(&self, _fish: usize, k: f64) -> [f64; 3] {
+        let u = (k / LIFTED).clamp(0.0, 1.0);
+        let u = u * (2.0 - u);
+        [NET[0] - 0.55 * u, NET[1] - 0.5 * u, 1.1 * u]
     }
 
     /// The line's landings: the fly coming down (a slap scares the trout near it) and the line itself
@@ -393,23 +462,41 @@ impl Game {
         3.2 + 9.0 * (size - 0.25).max(0.0)
     }
 
-    /// Rounds end: a trout netted, or the hatch over; then the show, the wait, the angler's own.
+    /// A trout is netted and laid on the bank; the hatch ends at dusk; then the show, the wait, the
+    /// angler's own.
     fn rounds(&mut self) {
+        let over = self.t - self.start > HATCH;
         match self.phase {
             Phase::Playing { fish, at } => {
                 if self.t - at > Self::fight(self.fish[fish].size) {
-                    self.fish[fish].state = Fish::Caught;
-                    self.cast.held = None;
-                    self.cast.reset();
-                    self.end(Some(fish));
+                    self.phase = Phase::Landing { fish, at: self.t };
                     self.counts.netted += 1;
                 }
             }
-            Phase::Fishing if self.t - self.start > HATCH => {
-                self.end(None);
-                self.counts.blank += 1;
+            Phase::Landing { fish, at } if self.t - at > LANDED => {
+                let size = self.fish[fish].size;
+                self.fish[fish].state = Fish::Caught {
+                    until: self.t + 3.0,
+                };
+                self.cast.held = None;
+                self.cast.reset();
+                if let Some(m) = self.player.and_then(|p| self.marks[p].as_mut()) {
+                    if m.trout.len() < KEPT {
+                        m.trout.push(size);
+                    }
+                }
+                self.phase = Phase::Fishing;
+                if over {
+                    self.end();
+                }
             }
-            Phase::Ended { at, .. } if self.t - at > SHOWN => {
+            Phase::Fishing | Phase::Take { .. } if over => {
+                if let Phase::Take { fish, .. } = self.phase {
+                    self.fish[fish].state = Fish::Holding;
+                }
+                self.end();
+            }
+            Phase::Ended { at } if self.t - at > SHOWN => {
                 if self.player.is_some() {
                     self.player = None;
                     self.phase = Phase::Waiting { at: self.t };
@@ -422,28 +509,43 @@ impl Game {
         }
     }
 
-    fn end(&mut self, fish: Option<usize>) {
-        self.phase = Phase::Ended { at: self.t, fish };
-        if let Some(p) = self.player {
-            self.marks[p] = Some(Mark {
-                player: p,
-                size: fish.map(|f| self.fish[f].size),
-            });
+    fn end(&mut self) {
+        self.phase = Phase::Ended { at: self.t };
+        let blank = self
+            .player
+            .and_then(|p| self.marks[p].as_ref())
+            .is_some_and(|m| m.trout.is_empty());
+        if blank {
+            self.counts.blank += 1;
         }
     }
 
+    /// The trout this round has laid on the bank so far.
+    pub fn caught(&self) -> usize {
+        self.player
+            .and_then(|p| self.marks[p].as_ref())
+            .map_or(0, |m| m.trout.len())
+    }
+
     /// The angler's own casting, when no one plays: to the last rise, as a fair angler would.
-    fn ghost(&mut self) {
+    /// The angler's own casting, when no one plays; `player` true plays it as a reader would (a plan's
+    /// helper, `lib.rs` `timeline`). Its chances are its own, so a reader's river runs the same with it
+    /// or without.
+    pub fn ghost(&mut self, player: bool) {
         if self.t < self.ghost_at {
             return;
         }
         let wait = self.ghost_wait;
-        let noise = self.water.rand();
+        let noise = self.luck();
         match self.phase {
             Phase::Take { at, .. } => {
-                let when = if noise < 0.15 { 0.1 } else { 0.5 + wait * 0.6 };
+                let when = if noise < 0.15 && !player {
+                    0.1
+                } else {
+                    0.5 + wait * 0.6
+                };
                 if self.t > at + SIP + when {
-                    self.stroke(0.4, false);
+                    self.stroke(0.4, player);
                     self.later(0.8);
                 }
             }
@@ -454,7 +556,7 @@ impl Game {
                         let aim = self.aim();
                         let d = (aim[0] - HAND[0]).hypot(aim[1] - HAND[1]);
                         let p = cast::power_for(d) + (noise - 0.5) * 0.14;
-                        self.stroke(p, false);
+                        self.stroke(p, player);
                         self.later(1.2);
                     }
                     return;
@@ -471,7 +573,7 @@ impl Game {
                 let grass = !river::wet(fly[0], fly[1]);
                 let tired = grass || self.cast.dragging > 0.4 || past;
                 if idle && rose && tired {
-                    self.stroke(0.5, false);
+                    self.stroke(0.5, player);
                     self.later(0.3);
                 }
             }
@@ -481,11 +583,19 @@ impl Game {
 
     fn later(&mut self, s: f64) {
         self.ghost_at = self.t + s;
-        self.ghost_wait = self.water.rand();
+        self.ghost_wait = self.luck();
+    }
+
+    fn luck(&mut self) -> f64 {
+        // xorshift64*
+        self.luck ^= self.luck >> 12;
+        self.luck ^= self.luck << 25;
+        self.luck ^= self.luck >> 27;
+        (self.luck.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
     }
 
     pub fn clear_marks(&mut self) {
-        self.marks = [None; PLAYERS];
+        self.marks = Default::default();
         self.next = 0;
     }
 
@@ -504,7 +614,10 @@ impl Game {
     /// Whether the fly is on the water where it can be seen (not in a trout's mouth).
     pub fn fly_shown(&self) -> bool {
         !matches!(self.phase, Phase::Take { at, .. } if self.t > at + SIP)
-            && !matches!(self.phase, Phase::Playing { .. } | Phase::Ended { .. })
+            && !matches!(
+                self.phase,
+                Phase::Playing { .. } | Phase::Landing { .. } | Phase::Ended { .. }
+            )
     }
 
     /// A plan point's water speed, for the picture.
@@ -542,7 +655,7 @@ mod tests {
             g.marks[0],
             Some(Mark {
                 player: 0,
-                size: None
+                trout: Vec::new()
             })
         );
         g.stroke(0.3, true);

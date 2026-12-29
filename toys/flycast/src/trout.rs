@@ -40,9 +40,11 @@ pub enum Fish {
         at: f64,
         until: f64,
     },
-    /// On the line, and caught (gone for the round).
+    /// On the line, and caught: its lie empty until `until`.
     Hooked,
-    Caught,
+    Caught {
+        until: f64,
+    },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -89,7 +91,7 @@ impl Trout {
     pub fn spook(&mut self, t: f64) {
         if matches!(
             self.state,
-            Fish::Hooked | Fish::Caught | Fish::Spooked { .. }
+            Fish::Hooked | Fish::Caught { .. } | Fish::Spooked { .. }
         ) {
             return;
         }

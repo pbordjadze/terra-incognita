@@ -25,6 +25,7 @@ struct U {
     view: [f32; 4],
     more: [f32; 4],
     depth: [f32; 4],
+    eve: [f32; 4],
 }
 
 struct Pipes {
@@ -72,6 +73,8 @@ pub struct Scene {
     pub t: f64,
     pub light: f64,
     pub thread: bool,
+    /// How far dusk has fallen (0..1).
+    pub dusk: f64,
 }
 
 impl Glass {
@@ -275,6 +278,7 @@ impl Glass {
                 crate::river::MID as f32,
                 k as f32,
             ],
+            eve: [scene.dusk.clamp(0.0, 1.0) as f32, 0.0, 0.0, 0.0],
         };
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
