@@ -240,7 +240,10 @@ impl<'a> Printer<'a> {
         let k = self.k();
         let mut keep = Rng::new(id);
         // the hand's sway along the pull (the same each print), and this print's slight difference
-        let phase = [keep.unit() * 6.28, keep.unit() * 6.28];
+        let phase = [
+            keep.unit() * std::f64::consts::TAU,
+            keep.unit() * std::f64::consts::TAU,
+        ];
         let lean = keep.signed() * 0.6;
         let now = Rng::new(hash(id, self.drawing)).signed() * 0.25;
         let step = 2.5;

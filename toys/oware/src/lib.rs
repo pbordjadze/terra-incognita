@@ -326,7 +326,7 @@ impl Toy for Oware {
             "Oware abapa, as Kumasi plays it. The seeds of a house are sown one by one, counter-clockwise.",
             "A last seed making two or three on the far side takes them, and the houses behind while they hold two or three. 25 wins.",
             "The rules are above.",
-            "Touch your side to play the toy, or a friend across the table. Its square of knots sets how wise it plays.",
+            "Touch your side to play the toy, or a friend across the table. Tap the toy's square to make it wiser.",
         ]))
     }
 

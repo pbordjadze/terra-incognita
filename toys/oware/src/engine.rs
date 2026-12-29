@@ -233,7 +233,7 @@ impl Search {
             .zip(self.order.iter().copied())
             .collect();
         // (stable: of equal scores, the one searched first stays first)
-        pairs.sort_by(|a, b| b.0.cmp(&a.0));
+        pairs.sort_by_key(|p| std::cmp::Reverse(p.0));
         self.order = pairs.iter().map(|p| p.1).collect();
         self.best = self.order.first().copied();
         let solved = pairs.first().is_some_and(|p| p.0.abs() > WON / 2);

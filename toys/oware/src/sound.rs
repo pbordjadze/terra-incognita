@@ -331,7 +331,7 @@ impl Voice {
                 }
                 let (bass, chord) = ROUND[mv as usize % 4];
                 let k = nth as usize;
-                if k % 2 == 0 {
+                if k.is_multiple_of(2) {
                     self.pluck(bass[(k / 2) % 2], 0.55, true, x * 0.3);
                 }
                 // the fingers walk up the chord as the seeds go round, and back down
@@ -387,7 +387,7 @@ impl Voice {
         let n = line[i.min(5)];
         if n > 0.0 {
             self.pluck(n, 0.4, false, 0.0);
-            if i % 2 == 0 {
+            if i.is_multiple_of(2) {
                 self.pluck(n - 24.0, 0.45, true, 0.0);
             }
         }

@@ -48,7 +48,7 @@ impl Default for Rules {
 }
 
 /// One move: a house of the mover's, 0 to 5 from their left.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Move(pub u8);
 
 impl Move {
@@ -250,7 +250,7 @@ impl Board {
         let mut h = last;
         while side_of(h) != me && matches!(self.houses[h], 2 | 3) {
             run.push(h);
-            if !rules.chain || h % 6 == 0 {
+            if !rules.chain || h.is_multiple_of(6) {
                 break;
             }
             h -= 1;
@@ -372,12 +372,6 @@ impl IntoIterator for Run {
 pub struct Moves {
     m: [Move; 6],
     n: usize,
-}
-
-impl Default for Move {
-    fn default() -> Move {
-        Move(0)
-    }
 }
 
 impl Moves {

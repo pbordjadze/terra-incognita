@@ -2,7 +2,7 @@
 //! against itself, in slices of the size the toy uses. `cd toys && cargo run --release -p oware --example think`
 use oware::engine::{Search, STRENGTHS};
 use oware::game::{Game, Rules, Status};
-use std::time::Instant;
+use std::time::Instant; // wasm-ok: a tool run natively, never in the toy
 
 fn main() {
     for (i, s) in STRENGTHS.iter().enumerate() {
