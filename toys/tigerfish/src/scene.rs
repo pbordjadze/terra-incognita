@@ -48,6 +48,8 @@ pub struct Pose {
     pub snap: Option<([f64; 2], f64)>,
     /// the evening: 0 the sun high, 1 on the hills
     pub dusk: f64,
+    /// no round running: the tally's marks are the last round's
+    pub ghost: bool,
     /// the fish winded after a miss: how much of its rest is still to come (0..1)
     pub winded: f64,
     /// the film's clock (s), for what drifts: the clouds, the fish deep down
@@ -85,7 +87,7 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
     sun(pen, pose.sun, half);
     clouds(pen, half, pose.t);
     far_bank(pen, half);
-    tally.draw(pen, pose.score, pose.best);
+    tally.draw(pen, pose.score, pose.best, pose.ghost);
     let bottom = sh.world([0.0, h - m])[1];
     // (the lake's close rows traced with a steadier hand: boiling as hard as the rest, they would flicker)
     let hand = pen.wobble;
@@ -131,7 +133,7 @@ fn evening(pen: &mut Pen, pose: &Pose, half: f64, top: f64) {
         return;
     }
     let low = top - pose.dusk * (top - 1.5);
-    let sun = [half * 0.18, 0.25 + pose.sun * 2.0];
+    let sun = sun_at(pose.sun, half);
     let gap = 12.0 - 4.0 * pose.dusk;
     pen.hatch([-half, low], [half, top], 0.0, gap, 0.45, &|p| {
         let broken = ((p[0] * 7.3 + p[1] * 31.0).sin() + (p[0] * 2.1 - p[1] * 13.0).sin()) > -1.1;
@@ -183,11 +185,36 @@ fn deep(pen: &mut Pen, t: f64, half: f64, bottom: f64) {
     }
 }
 
+/// The sun's radius, and its centre for its height (0 on the hills, 1 high; m). It sets between the koppie
+/// and the baobab, behind neither, and at the end of the round it is going down behind the far bank, only
+/// its top showing.
+const SUN_R: f64 = 0.2;
+fn sun_at(sun: f64, half: f64) -> [f64; 2] {
+    let x = half * 0.18;
+    [x, bank(x) + 0.08 - SUN_R + sun * 2.1]
+}
+
 fn sun(pen: &mut Pen, sun: f64, half: f64) {
-    // (setting between the koppie and the baobab, behind neither)
-    let c = [half * 0.18, 0.25 + sun * 2.0];
-    let r = 0.2;
-    pen.arc(c, [r, r], 0.3, 1.04, 1.2);
+    let c = sun_at(sun, half);
+    let r = SUN_R;
+    // its disc traced round, and what the bank hides of it not drawn: the hills stand in front
+    let n = 40;
+    let mut run: Vec<[f64; 2]> = Vec::with_capacity(n + 1);
+    for k in 0..=n {
+        let a = 0.3 + k as f64 / n as f64 * TAU * 1.04;
+        let p = [c[0] + r * a.cos(), c[1] + r * a.sin()];
+        if p[1] > bank(p[0]) + 0.012 {
+            run.push(p);
+        } else {
+            if run.len() > 1 {
+                pen.nib(&run, 1.2);
+            }
+            run.clear();
+        }
+    }
+    if run.len() > 1 {
+        pen.nib(&run, 1.2);
+    }
     // rays, the cartoonist's dashes
     let n = 14;
     for k in 0..n {
@@ -195,7 +222,7 @@ fn sun(pen: &mut Pen, sun: f64, half: f64) {
         let (r0, r1) = (r + 0.06, r + 0.14 + 0.07 * ((k % 2) as f64));
         let p0 = [c[0] + a.cos() * r0, c[1] + a.sin() * r0];
         let p1 = [c[0] + a.cos() * r1, c[1] + a.sin() * r1];
-        if p0[1] > bank(p0[0]) + 0.04 {
+        if p0[1] > bank(p0[0]) + 0.04 && p1[1] > bank(p1[0]) + 0.02 {
             pen.line(p0, p1, 0.9);
         }
     }

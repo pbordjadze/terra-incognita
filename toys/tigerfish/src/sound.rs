@@ -26,6 +26,8 @@ pub enum Hit {
     Catch {
         streak: f32,
     },
+    /// the fish hunting alone, before a round, takes one: quiet, two buttons, nothing scored
+    Take,
     Miss,
     /// the fish breaking the water (how big: 0..1, and where left-right)
     Splash {
@@ -288,6 +290,10 @@ impl Voice {
                 self.tok_ph = 0.0;
                 self.whistle = [1500.0, 0.5, 0.0];
                 self.duck = self.duck.max(0.6);
+            }
+            Hit::Take => {
+                self.press_at(12.0 + lift, 0.22, 0.08, 0.0);
+                self.press_at(16.0 + lift, 0.2, 0.1, 0.06);
             }
             Hit::Mark => {
                 self.splash(0.12, -0.6, true);

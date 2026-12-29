@@ -337,6 +337,11 @@ impl Hunt {
 
     /// Where the fish should aim now to meet a swallow, if any can be met (the attract mode's fish).
     pub fn intercept(&self) -> Option<[f64; 2]> {
+        self.meet(0.06)
+    }
+
+    /// The spot where a leap now would come nearest to meeting a swallow on time, if within `slack` (s).
+    pub fn meet(&self, slack: f64) -> Option<[f64; 2]> {
         let mut best: Option<([f64; 2], f64)> = None;
         for s in &self.swallows {
             for k in 0..14 {
@@ -348,7 +353,7 @@ impl Hunt {
                 let (_, tt) = throw(self.p, [q[0], q[1].max(0.3)]);
                 let err = (tt - t).abs();
                 let dx = (q[0] - self.p[0]).abs();
-                if err < 0.06 && dx < 2.2 && best.is_none_or(|b| err < b.1) {
+                if err < slack && dx < 2.2 && best.is_none_or(|b| err < b.1) {
                     best = Some((q, err));
                 }
             }

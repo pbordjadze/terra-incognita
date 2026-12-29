@@ -7,7 +7,7 @@
 //     film a little differently in the gate
 //   the print: a hard, contrasty positive (line drawings were shot for black and white, nothing between),
 //     its grain new every frame, then dyed: the whites amber, the blacks left black
-//   the print's wear: dust in some frames, a scratch running down through many
+//   the print's wear: dust in a few frames (over the sky only), a scratch running down through many
 //   the projector: its arc's fall-off at the corners
 //   the iris: a 1910s transition, a black circle closing on the fish and opening again (center, scale px)
 //   time: a catch's bloom, the exposure a touch fuller for a few frames (kept small: flashes.rs)
@@ -53,10 +53,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // dust: a white speck (dirt on the negative prints white) or a dark one (on the print), in some frames
   for (var i = 0; i < 3; i = i + 1) {
     let h = hash2(vec2<f32>(e * 0.37, f32(i) * 13.1));
-    let at = vec2<f32>(hash2(vec2<f32>(e, f32(i) + 2.0)), hash2(vec2<f32>(f32(i) + 4.0, e))) * size;
+    // (only over the sky and the bank: a speck on the lake read as a drop or a bird)
+    let at = vec2<f32>(hash2(vec2<f32>(e, f32(i) + 2.0)), 0.56 * hash2(vec2<f32>(f32(i) + 4.0, e))) * size;
     let rad = (1.0 + 2.5 * hash2(vec2<f32>(e, f32(i) * 7.0))) * ppp;
     let d = length(px - at) / rad;
-    let on = select(0.0, 1.0, h > 0.8) * (1.0 - still);
+    let on = select(0.0, 1.0, h > 0.9) * (1.0 - still);
     let spot = on * clamp(1.5 - d, 0.0, 1.0);
     lum = select(mix(lum, lum * 0.2, spot), mix(lum, 1.0, spot), i == 1);
   }

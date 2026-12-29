@@ -1,10 +1,1 @@
-{ "_": "Left alone, the tigerfish hunts by itself under the swallows, catching some; then a finger plays a round: taps led ahead of the swallows take them, one tap where no bird will be misses (the swallow loops the loop), and when the sun is on the hills the iris closes on the fish and opens on a new sheet, the best kept in pencil.", "size": [1179, 2556], "ppp": 3, "seconds": 50, "fps": 24,
-  "events": [
-    {"t": 6.0, "tap": "lead"}, {"t": 8.0, "tap": "lead"}, {"t": 10.1, "tap": "lead"}, {"t": 12.3, "tap": "wide"},
-    {"t": 14.4, "tap": "lead"}, {"t": 16.4, "tap": "lead"}, {"t": 18.5, "tap": "lead"}, {"t": 20.6, "tap": "lead"},
-    {"t": 22.8, "tap": "wide"}, {"t": 25.0, "tap": "lead"}, {"t": 27.1, "tap": "lead"}, {"t": 29.2, "tap": "lead"},
-    {"t": 31.3, "tap": "lead"}, {"t": 33.5, "tap": "lead"}, {"t": 35.6, "tap": "lead"}, {"t": 37.8, "tap": "lead"},
-    {"t": 40.0, "tap": "lead"}, {"t": 42.1, "tap": "lead"}
-  ],
-  "film": { "from": 0.0, "to": 50.0, "every": 0.041666667, "fingers": true },
-  "shots": [1.0, 3.5, 6.3, 12.8, 20.0, 30.0, 40.0, 46.4, 47.0, 49.5], "audio": true }
+{"_": "Left alone, the tigerfish hunts by itself under the swallows, catching some; then a finger plays a round: taps led ahead of the swallows take them, one tap where no bird will be misses (the swallow loops the loop), and when the sun is on the hills the iris closes on the fish and opens on a new sheet, the best kept in pencil.", "size": [1179, 2556], "ppp": 3, "seconds": 50, "fps": 24, "events": [{"t": 6.5, "tap": "lead"}, {"t": 8.0, "tap": "lead"}, {"t": 9.8, "tap": "lead"}, {"t": 11.3, "tap": "wide"}, {"t": 14.3, "tap": "lead"}, {"t": 16.1, "tap": "lead"}, {"t": 18.3, "tap": "lead"}, {"t": 20.3, "tap": "lead"}, {"t": 22.2, "tap": "wide"}, {"t": 24.9, "tap": "lead"}, {"t": 26.4, "tap": "lead"}, {"t": 27.8, "tap": "lead"}, {"t": 29.4, "tap": "lead"}, {"t": 31.3, "tap": "lead"}, {"t": 33.2, "tap": "lead"}, {"t": 34.8, "tap": "lead"}, {"t": 36.5, "tap": "lead"}, {"t": 38.1, "tap": "lead"}, {"t": 39.8, "tap": "lead"}, {"t": 41.7, "tap": "lead"}, {"t": 44.2, "tap": "lead"}], "film": {"from": 0.0, "to": 50.0, "every": 0.041666667, "fingers": true}, "shots": [1.0, 3.5, 6.3, 12.8, 20.0, 30.0, 40.0, 46.4, 47.0, 49.5], "audio": true}

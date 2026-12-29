@@ -89,6 +89,9 @@ pub struct Tigerfish {
     snap: Option<([f64; 2], f64)>,
     /// marks counted out under the iris so far
     counted: u32,
+    /// TIGERFISH_TRACE set: every touch and hunt event to stderr, for timing the plans'
+    /// taps (`tools/toys/tigerfish/plan_times.py`)
+    trace: bool,
 }
 
 const PRINT: &str = include_str!("print.wgsl");
@@ -160,6 +163,7 @@ impl Tigerfish {
                 .and_then(|(from, at, _)| (self.t >= at).then(|| (from, (self.t - at) / FLY))),
             snap: self.snap.map(|(p, at)| (p, self.t - at)),
             dusk: 1.0 - sun,
+            ghost: self.mode == Mode::Attract,
             winded: if h.winded {
                 (h.rest / game::SPENT).clamp(0.0, 1.0)
             } else {
@@ -185,7 +189,7 @@ impl Tigerfish {
         let seed = if self.still { 7 } else { d as u64 };
         let mut pen = Pen::new(&mut self.painter, sheet, seed);
         // a new drawing: the nib a little heavier or lighter than the last one's
-        pen.weight = 1.0 + 0.07 * pen.rng.signed();
+        pen.weight = 1.0 + 0.1 * pen.rng.signed();
         scene::draw(&mut pen, &self.pose);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -223,6 +227,9 @@ impl Tigerfish {
         let w = self.layout().half().max(0.5);
         let playing = matches!(self.mode, Mode::Play { .. });
         for i in 0..self.hunt.events.len() {
+            if self.trace {
+                eprintln!("trace {:.3} {:?}", self.t, self.hunt.events[i]);
+            }
             match self.hunt.events[i] {
                 Event::Leap { high, .. } => self.sound.hit(Hit::Leap {
                     high: (high as f32).clamp(0.0, 1.0),
@@ -231,14 +238,18 @@ impl Tigerfish {
                     big: 0.5,
                     pan: (x / w) as f32,
                 }),
+                Event::Catch { .. } if !playing => {
+                    // the fish hunting alone, before a round: it takes the bird, but it is no round's
+                    // catch, so none of a catch's fanfare (no held beat, no star, no mark), a quiet pluck
+                    self.snap = None;
+                    self.sound.hit(Hit::Take);
+                }
                 Event::Catch { x, y, streak } => {
-                    if playing {
-                        let n = 1 + u32::from(streak >= 3);
-                        // a mark still in the air lands at once
-                        self.flier = None;
-                        self.score += n;
-                        self.flier = Some(([x, y], self.t + HOLD, n));
-                    }
+                    let n = 1 + u32::from(streak >= 3);
+                    // a mark still in the air lands at once
+                    self.flier = None;
+                    self.score += n;
+                    self.flier = Some(([x, y], self.t + HOLD, n));
                     self.burst = Some(([x, y], self.t));
                     self.snap = None;
                     self.hold = HOLD;
@@ -386,6 +397,7 @@ impl Toy for Tigerfish {
             flier: None,
             snap: None,
             counted: 0,
+            trace: std::env::var_os("TIGERFISH_TRACE").is_some(),
         };
         me.hunt.half = me.layout().inner();
         me.pose = me.pose_now();
@@ -419,6 +431,9 @@ impl Toy for Tigerfish {
                 self.sound.hit(Hit::Start);
             }
             Mode::Play { .. } => {}
+        }
+        if self.trace {
+            eprintln!("trace {:.3} Tap {{ ready: {} }}", self.t, self.hunt.ready());
         }
         if self.hunt.leap(w, true) {
             ctx.feel(Haptic::Tick);
@@ -524,7 +539,7 @@ impl Toy for Tigerfish {
         ];
         // where the fish would meet each swallow now, if it leapt (the plans' scripted good taps)
         let drink = self.hunt.on[game::DRINK];
-        let lead = self.hunt.intercept().or_else(|| {
+        let lead = self.hunt.meet(0.2).or_else(|| {
             let s = self.hunt.swallows.first()?;
             Some(s.ahead(0.5, drink))
         });
@@ -590,7 +605,7 @@ impl Toy for Tigerfish {
             Exhibit::sound(
                 "Boeremusiek",
                 "South Africa's dance bands",
-                "The concertina leads most of its bands. Here one plays a vastrap of its own under the picture, quicker as the sun sets.",
+                "Bands of concertinas, accordions, guitars and pianos, from European roots. Here a concertina plays a vastrap of its own under the picture, quicker as the sun sets.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Boeremusiek"),
             Exhibit::real(

@@ -108,7 +108,8 @@ impl Tally {
         ]
     }
 
-    pub fn draw(&self, pen: &mut Pen, score: u32, best: u32) {
+    /// `ghost`: between rounds, the last round's marks, washed out so they don't read as a score being made.
+    pub fn draw(&self, pen: &mut Pen, score: u32, best: u32, ghost: bool) {
         let crown = self.hi[1] + 0.12;
         self.limbs(pen, crown);
         // the trunk: paper over what lies behind it, both edges inked, from the water up to the fork
@@ -167,10 +168,13 @@ impl Tally {
             }
             pen.tone = 0.97;
         }
+        let (tone, w) = if ghost { (0.6, 2.0) } else { (0.97, 3.0) };
+        pen.tone = tone;
         for i in 0..score.min(n) {
             let (a, b) = self.slot(i);
-            pen.plain(a, b, 3.0);
+            pen.plain(a, b, w);
         }
+        pen.tone = 0.97;
     }
 
     /// The dead limbs: two thick boughs from the fork, one up and over the sky, one out to the left, each
