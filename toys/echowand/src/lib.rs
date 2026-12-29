@@ -222,6 +222,10 @@ impl Toy for Echowand {
             Phase::Down => {
                 self.play.down(&self.sound, e.id, y, t);
                 ctx.haptic();
+                // the animator poses him for a touch at once, in an exposure of its own: the horn most of
+                // the way up to his lips in it, and the note's first sound leaving the bell
+                self.pose.raise += (1.0 - self.pose.raise) * 0.75;
+                self.photographed = None;
             }
             Phase::Move => self.play.moved(&self.sound, e.id, y, t),
             Phase::Up | Phase::Cancel => self.play.up(&self.sound, e.id, t),
@@ -239,9 +243,11 @@ impl Toy for Echowand {
             .last()
             .is_some_and(|n| n.off.is_none_or(|o| t - o < 0.9));
         let k = 1.0 - (-dt.clamp(0.0, 0.5) / 0.12).exp();
-        let raise = if recent { 1.0 } else { 0.0 };
-        self.pose.raise += (raise - self.pose.raise) * k * 0.7;
         let kb = 1.0 - (-dt.clamp(0.0, 0.5) / 0.05).exp();
+        let raise = if recent { 1.0 } else { 0.0 };
+        // (up quickly to play, down slowly to listen)
+        let kr = if sounding { kb } else { k * 0.7 };
+        self.pose.raise += (raise - self.pose.raise) * kr;
         self.pose.blow += (f64::from(u8::from(sounding)) - self.pose.blow) * kb;
         let tilt = self
             .play
