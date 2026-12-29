@@ -51,7 +51,11 @@ they "predominantly nest in the vacant rooms of sociable weaver nests", and "the
 the latter alone, though they do occasionally catch and eat nestlings". The toy's falcon sits on the
 thatch's top, looks one way and the other, and every half minute or so swoops onto a lizard on the sand
 (`falcon.rs`); a little under half the time the lizard runs first and gets away. Invented: the lizard's
-kind (none is named), how often it hunts, and the odds.
+kind (none is named), how often it hunts, and the odds. The same page: "Adult pygmy falcons are 20 cm in
+length", against the weaver's 14 cm, so the falcon is drawn a third bigger than a colony bird and a little
+more, to read on a phone; it stoops nose down along its dive, with a drawtoon's speed lines, and the sand
+kicks up where it strikes. Invented: the colony's birds out on the sand or near the perch diving for their
+chambers when it stoops (no source says the weavers flee their lodger), a cartoonist's beat to show the stoop.
 
 **The place.** Wikipedia, "Kgalagadi Transfrontier Park"
 (https://en.wikipedia.org/wiki/Kgalagadi_Transfrontier_Park): "red dunes, sparse vegetation, occasional

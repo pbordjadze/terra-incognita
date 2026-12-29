@@ -243,6 +243,24 @@ impl Bird {
         }
     }
 
+    /// Up off the sand and into its chamber at once, the straw dropped: a falcon is stooping. In again
+    /// after `wait` seconds, when the colony gives it something to do.
+    pub fn flush(&mut self, wait: f64) {
+        if self.inside {
+            return;
+        }
+        self.legs.clear();
+        self.next.clear();
+        self.u = 1.0;
+        self.straws = 0;
+        self.push(Leg::Fly {
+            to: self.home,
+            ret: false,
+        });
+        self.push(Leg::Enter);
+        self.push(Leg::Wait { s: wait });
+    }
+
     /// Lines its chamber from inside (at night): a straw tugged in at its mouth.
     pub fn line(&mut self, cell: usize) {
         if self.legs.len() < 4 {
@@ -405,6 +423,19 @@ impl Colony {
             birds.push(b);
         }
         Colony { birds, rng }
+    }
+
+    /// A falcon stooping from `perch`: every bird of the colony out under the nest (on the sand, or flying
+    /// low) and every one sitting near the perch dives for its chamber, the colony's alarm. Others' birds
+    /// and yours are their phones' and your finger's, and keep on.
+    pub fn scatter(&mut self, perch: [f64; 2]) {
+        for b in self.birds.iter_mut() {
+            let near = (b.pos[0] - perch[0]).hypot(b.pos[1] - perch[1]) < 1.2;
+            if b.pos[1] < 3.2 || near {
+                let wait = 3.0 + 3.0 * self.rng.unit();
+                b.flush(wait);
+            }
+        }
     }
 
     /// Gives each idle bird something to do: thatch a gap (or a cell that only wants tending), rest, or go

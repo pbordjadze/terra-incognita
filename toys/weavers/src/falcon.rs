@@ -149,6 +149,23 @@ impl Falcon {
         }
     }
 
+    /// How far through what it's doing (0..1).
+    pub fn progress(&self) -> f64 {
+        self.u
+    }
+
+    /// How steeply it's diving (rad below the level, its nose down), on the stoop's path.
+    pub fn dive(&self) -> f64 {
+        match self.doing {
+            Doing::Stoop { from, to } => {
+                let dx = (to[0] - from[0]) * 2.0 * self.u;
+                let dy = (to[1] - from[1]) * 2.0 * self.u + 0.5 * (1.0 - 2.0 * self.u);
+                (-dy).atan2(dx.abs()).clamp(-0.4, 1.2)
+            }
+            _ => 0.0,
+        }
+    }
+
     pub fn flying(&self) -> bool {
         matches!(self.doing, Doing::Stoop { .. } | Doing::Back { .. })
     }
@@ -226,6 +243,10 @@ impl Default for Falcon {
     }
 }
 
+/// The falcon's size on the sheet: a pygmy falcon is a third longer than a weaver (SOURCES.md), and drawn a
+/// little bigger again so its stoop reads on a phone.
+const FALCON: f64 = 2.75;
+
 fn hand(k: f64) -> Hand {
     Hand {
         ink: Ink::Black,
@@ -239,13 +260,34 @@ impl Cel<'_> {
     /// The falcon: a tiny falcon sitting up straight, white below, its back and crown hatched grey.
     pub fn falcon(&mut self, fl: &Falcon) {
         let flap = self.drawing % 2 == 0;
-        let mut s = Sketch::new(self, fl.pos, fl.face, hand(2.2), 0xFA1C);
+        let mut s = Sketch::new(self, fl.pos, fl.face, hand(FALCON), 0xFA1C);
+        let u = fl.progress();
         match fl.doing {
-            Doing::Stoop { .. } => flying(&mut s, false, fl.prey > 0.0),
+            Doing::Stoop { .. } => {
+                // wings half shut, nose down the line of the dive, and the drawtoon's speed lines behind
+                s.lean = fl.dive();
+                flying(&mut s, false, fl.prey > 0.0);
+                let len = 0.08 + 0.22 * u;
+                for (y, w) in [(0.06, 0.45), (0.03, 0.6), (0.0, 0.45)] {
+                    let x0 = -0.19 - 0.02 * y / 0.03;
+                    s.pen(&[[x0, y], [x0 - len, y]], w);
+                }
+            }
             Doing::Back { .. } => flying(&mut s, flap, fl.prey > 0.0),
             Doing::Pounce => {
                 s.lean = 0.55;
                 perched(&mut s, true);
+                // the sand kicked up where it struck, settling
+                s.lean = 0.0;
+                let k = 1.0 - u;
+                for side in [-1.0, 1.0] {
+                    for (a, r) in [(0.25f64, 0.11), (0.6, 0.09), (1.0, 0.07)] {
+                        let (sa, ca) = a.sin_cos();
+                        let p0 = [side * 0.05 * ca, 0.05 * sa * 0.5];
+                        let p1 = [side * (0.05 + r * k) * ca, (0.05 + r * k) * sa * 0.6];
+                        s.pen(&[p0, p1], 0.4 + 0.3 * k);
+                    }
+                }
             }
             Doing::Perched => {
                 perched(&mut s, false);

@@ -279,6 +279,9 @@ impl Play {
             self.falcon.run(dt, &mut self.lizard);
             if self.falcon.called {
                 self.sound.hit(Hit::Falcon);
+                if matches!(self.falcon.doing, crate::falcon::Doing::Stoop { .. }) {
+                    self.colony.scatter(self.falcon.perch);
+                }
             }
         }
         for d in did {
