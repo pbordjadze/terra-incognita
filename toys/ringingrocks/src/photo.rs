@@ -6,9 +6,11 @@
 //! struck rock shiver as it rings).
 
 use crate::field::{dot, hash, norm, unit, Field, Rock, EYE, WOODS};
+use crate::skin;
 
-/// The sun: high on the left, a little behind the camera (toward the sun).
-pub const SUN: [f32; 3] = [-0.56, 0.70, -0.44];
+/// The sun: well up on the left and a little behind the camera (toward the sun), so it rakes across the
+/// stones' faces and every block throws its shadow to the right.
+pub const SUN: [f32; 3] = [-0.74, 0.58, -0.2];
 
 /// The grid that finds the rocks near a point (cells of `CELL` m).
 const CELL: f32 = 2.0;
@@ -31,7 +33,7 @@ pub struct Photo {
 
 /// A slice's work, in ray tests (`find`'s, and `SHADE` a pixel shaded): a few milliseconds on a phone.
 pub const WORK: usize = 22_000;
-const SHADE: usize = 12;
+const SHADE: usize = 26;
 
 impl Photo {
     pub fn new(field: &Field, size: [u32; 2]) -> Photo {
@@ -163,44 +165,42 @@ impl Photo {
         tests
     }
 
-    /// The exposure of a point on a boulder.
-    fn stone(&self, field: &Field, r: &Rock, me: u32, p: [f32; 3], on: u32) -> f32 {
-        let n = Field::normal(r, p, on);
+    /// The exposure of a point on a boulder: one hard sun, the blue sky's fill, the stone's own marks.
+    fn stone(&self, field: &Field, r: &Rock, me: u32, p: [f32; 3], _on: u32) -> f32 {
+        let m = Field::grain(r, p);
+        // the rounded block's normal, tilted by its warped and pitted surface
+        let n0 = Field::rounded(r, p);
+        let g = skin::bump(r, m);
+        let (s, c) = (r.cs[0], r.cs[1]);
+        let gw = [c * g[0] + s * g[2], g[1], -s * g[0] + c * g[2]];
+        let along = dot(gw, n0);
+        let n = norm([
+            n0[0] - (gw[0] - along * n0[0]),
+            n0[1] - (gw[1] - along * n0[1]),
+            n0[2] - (gw[2] - along * n0[2]),
+        ]);
         let l = norm(SUN);
         let lit = dot(n, l).max(0.0);
-        let sun = if lit > 0.0 && self.shaded(field, me, p) {
-            0.0
-        } else {
+        let sun = if lit > 0.0 && dot(n0, l) > 0.0 && !self.shaded(field, me, p) {
             lit
+        } else {
+            0.0
         };
-        // the stone: fresh diabase nearly black in blue light, its rind rusty (darker) or bleached by the
-        // weather (paler), grey-green lichen in patches, a pale bruise where the hammers have been
-        let lo = crate::field::Field::local(r, p);
-        let speck = value3([lo[0] * 9.0, lo[1] * 9.0, lo[2] * 9.0], r.seed);
-        let patch = value3([lo[0] * 2.2, lo[1] * 2.2, lo[2] * 2.2], r.seed ^ 0x11C);
-        let pit = value3([lo[0] * 26.0, lo[1] * 26.0, lo[2] * 26.0], r.seed ^ 0x3D);
-        let mut albedo = 0.1 + 0.07 * r.rind + 0.09 * (speck - 0.5) + 0.06 * (pit - 0.5);
-        if patch > 0.64 {
-            albedo += 0.05 * ((patch - 0.64) / 0.1).min(1.0);
-        }
+        let mut albedo = skin::albedo(r, m, n0[1]);
         if r.ringer {
             // the rocks that ring are the ones people strike: pocked pale on their tops
-            let pock = value3([lo[0] * 14.0, lo[1] * 14.0, lo[2] * 14.0], r.seed ^ 0xB0);
-            if pock > 0.86 && n[1] > 0.5 {
-                albedo += 0.07;
+            let pock = value3([m[0] * 14.0, m[1] * 14.0, m[2] * 14.0], r.seed ^ 0xB0);
+            if pock > 0.84 && n0[1] > 0.5 {
+                albedo = albedo.max(0.2);
             }
         }
-        // the skylight is mostly blue, so the film sees it nearly as strongly as the sun; the lowest
+        // the skylight is mostly blue, so the film sees it, but the sun is the one hard light; the lowest
         // sides and the gaps get little of either
         let up = 0.5 + 0.5 * n[1];
-        let low = ((p[1] + 0.25) / 1.4).clamp(0.12, 1.0);
+        let low = ((p[1] + 0.25) / 1.4).clamp(0.1, 1.0);
         let near = self.crowd(field, me, p);
-        let sky = 0.62 * up * low * near;
-        // the stone's edges turn away from the lens and darken: its roundness
-        let to_eye = norm([-p[0], EYE - p[1], -p[2]]);
-        let facing = dot(n, to_eye).clamp(0.0, 1.0);
-        let rim = 0.55 + 0.45 * facing.sqrt();
-        albedo * (1.25 * sun + sky) * 2.4 * rim
+        let sky = 0.4 * up * low * near;
+        albedo * (1.55 * sun + sky) * 2.6
     }
 
     /// Whether another boulder stands between a point and the sun.

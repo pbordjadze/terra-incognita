@@ -55,7 +55,9 @@ impl Player {
         let mut stands = Vec::new();
         // boulders in the middle distance, in view on any screen, with several ringers round them
         for (i, r) in field.rocks.iter().enumerate() {
-            if !(5.5..10.5).contains(&r.c[2]) || r.c[0].abs() > 0.24 * r.c[2] || r.r[1] < 0.25 {
+            // (from the middle of the field to its right: the near left is left clear for your own strokes)
+            let x = r.c[0] / r.c[2];
+            if !(8.5..12.5).contains(&r.c[2]) || !(0.0..0.2).contains(&x) || r.r[1] < 0.25 {
                 continue;
             }
             let reach: Vec<usize> = field
@@ -222,7 +224,7 @@ mod tests {
         for s in &p.stands {
             assert!(s.reach.len() >= 2);
             let z = f.rocks[s.rock].c[2];
-            assert!((5.5..10.5).contains(&z));
+            assert!((8.5..12.5).contains(&z));
         }
     }
 }

@@ -26,7 +26,11 @@ impl Visitors {
         let mut v: Vec<Visitor> = Vec::new();
         let mut rng = Rng(0x00F1_E1D5);
         for (i, r) in field.rocks.iter().enumerate() {
-            if v.len() >= 3 || !(15.0..28.0).contains(&r.c[2]) || r.c[0].abs() > 0.2 * r.c[2] {
+            // (left of the middle: the horn stands in the top right)
+            if v.len() >= 3
+                || !(15.0..28.0).contains(&r.c[2])
+                || !(-0.24..-0.03).contains(&(r.c[0] / r.c[2]))
+            {
                 continue;
             }
             if rng.f() > 0.08 {

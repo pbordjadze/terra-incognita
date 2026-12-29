@@ -16,6 +16,7 @@ pub mod modes;
 pub mod overlay;
 pub mod photo;
 pub mod player;
+pub mod skin;
 pub mod sound;
 pub mod visitors;
 
@@ -581,7 +582,11 @@ impl Toy for RingingRocks {
         let mut r = field::Rng(field::hash(self.frame as u32 ^ 0x6A7E));
         let k = if self.still { 0.0 } else { 1.0 };
         let weave = [r.range(-0.6, 0.6) * k, r.range(-0.9, 0.9) * k];
-        let density = 1.0 + 0.03 * r.range(-1.0, 1.0) * k;
+        // the exposure breathes: the Kinetograph's shutter and the printer's light were never even, so the
+        // print drifts lighter and darker over a second or two and a little frame to frame (kept slow and
+        // small: a flicker, never a flash)
+        let drift = 0.035 * (f * 0.13).sin() + 0.02 * (f * 0.051 + 1.3).sin();
+        let density = 1.0 + (drift as f32 + 0.015 * r.range(-1.0, 1.0)) * k;
         // the splice crosses over the first frames of the loop
         let splice = if in_loop < 3.0 && k > 0.0 {
             1.0 - in_loop / 3.0

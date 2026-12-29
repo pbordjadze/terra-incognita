@@ -322,36 +322,57 @@ pub fn bruises(p: &mut Painter, v: &View, b: &[Bruise]) {
 }
 
 /// The recording horn reaching into the top corner, its bell toward the field as Dickson's was toward
-/// his violin: a cone of tinned sheet, rolled and soldered, its mouth an ellipse seen from the side.
+/// his violin: a cone of tinned sheet rolled and soldered in sections, flaring to its bell, seen from the
+/// side so its taper reads, its throat narrowing into the corner and the tube to the recorder off the frame.
 pub fn horn(p: &mut Painter, v: &View) {
     let (w, h) = (v.size[0], v.size[1]);
     let u = w.min(h * 0.6);
-    let axis = [-0.72_f32, 0.69_f32];
+    // from the throat to the bell: down and to the left
+    let axis = [-0.8_f32, 0.6_f32];
     let side = [-axis[1], axis[0]];
-    let mouth = [w - 0.2 * u, 0.055 * h + 0.12 * u];
-    let len = 1.5 * u;
-    let big = 0.17 * u;
-    // the cone, from its narrow end off the screen to the mouth; its near side catching the sun
+    let len = 0.52 * u;
+    let mouth = [w - 0.4 * u, 0.012 * h + 0.3 * u];
+    let throat = [mouth[0] - axis[0] * len, mouth[1] - axis[1] * len];
+    let big = 0.095 * u;
+    let small = 0.01 * u;
+    // the tube from the throat up out of the frame
+    p.line(
+        throat,
+        [throat[0] + 0.05 * u, throat[1] - 0.3 * u],
+        small * 1.6,
+        1.0,
+        grey(0.06, 1.0),
+    );
     let n = 40;
-    for i in 0..n {
-        let k = i as f32 / (n - 1) as f32;
-        let c = [
-            mouth[0] - axis[0] * len * (1.0 - k),
-            mouth[1] - axis[1] * len * (1.0 - k),
-        ];
-        let r = 0.01 * u + (big - 0.01 * u) * k.powf(1.6);
-        p.disc(c, r, 1.2, grey(0.2, 1.0));
-        p.disc(
-            [c[0] + side[0] * r * 0.5, c[1] + side[1] * r * 0.5],
-            r * 0.32,
-            r * 0.3,
-            grey(0.62, 0.7),
-        );
+    let radius = |k: f32| small + (big - small) * k.powf(2.8);
+    let at = |k: f32, a: f32| {
+        let r = radius(k);
+        [
+            throat[0] + axis[0] * len * k + side[0] * r * a,
+            throat[1] + axis[1] * len * k + side[1] * r * a,
+        ]
+    };
+    // along the cone in bands: its upper side (toward the sun) bright tin, its under side dark
+    let bands = 14;
+    for j in 0..bands {
+        let mid = -1.0 + 2.0 * (j as f32 + 0.5) / bands as f32;
+        let lit = 0.1 + 0.55 * (0.5 - 0.5 * mid).powf(1.4);
+        for i in 0..n {
+            let (k0, k1) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+            let wide = radius(0.5 * (k0 + k1)) * 2.0 / bands as f32 * 1.2 + 0.6;
+            // a soldered seam where two sections meet
+            let seam = [0.4_f32, 0.7]
+                .iter()
+                .any(|s| (k0 - s).abs() < 0.5 / n as f32);
+            let g = if seam { lit * 0.4 } else { lit };
+            p.line(at(k0, mid), at(k1, mid), wide, 0.8, grey(g, 1.0));
+        }
     }
-    // the mouth: its dark inside, filled with chords, and the rolled rim round it
-    let minor = big * 0.38;
-    for i in 0..14 {
-        let s = -1.0 + 2.0 * (i as f32 + 0.5) / 14.0;
+    // the bell's mouth seen a little from the side: its dark inside, then the rolled rim round it
+    let minor = big * 0.3;
+    let rows = 14;
+    for i in 0..rows {
+        let s = -1.0 + 2.0 * (i as f32 + 0.5) / rows as f32;
         let half = (1.0 - s * s).max(0.0).sqrt() * big;
         let c = [
             mouth[0] + axis[0] * minor * s,
@@ -360,19 +381,19 @@ pub fn horn(p: &mut Painter, v: &View) {
         p.line(
             [c[0] - side[0] * half, c[1] - side[1] * half],
             [c[0] + side[0] * half, c[1] + side[1] * half],
-            minor / 7.0 + 1.0,
+            minor * 2.0 / rows as f32 + 1.0,
             1.0,
             grey(0.03, 1.0),
         );
     }
-    for i in 0..200 {
-        let a = i as f32 / 200.0 * std::f32::consts::TAU;
+    for i in 0..120 {
+        let a = i as f32 / 120.0 * std::f32::consts::TAU;
         let q = [
             mouth[0] + side[0] * big * a.cos() + axis[0] * minor * a.sin(),
             mouth[1] + side[1] * big * a.cos() + axis[1] * minor * a.sin(),
         ];
-        let lit = 0.45 + 0.35 * a.cos().max(0.0);
-        p.disc(q, 0.008 * u, 1.2, grey(lit, 1.0));
+        let lit = 0.3 + 0.45 * (-a.cos()).max(0.0);
+        p.disc(q, 0.009 * u, 1.0, grey(lit, 1.0));
     }
     let _ = EYE;
 }

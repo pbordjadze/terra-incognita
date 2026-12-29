@@ -224,6 +224,50 @@ impl Field {
         norm([c * n[0] + s * n[2], n[1], -s * n[0] + c * n[2]])
     }
 
+    /// The surface's normal rounded where faces meet: the block is the intersection of its skin and its
+    /// joint faces, and the weather rounds each edge, so the normal is a smooth maximum of theirs (each
+    /// weighted by how near the point lies to it), never a knife edge between two flat planes.
+    pub fn rounded(r: &Rock, p: [f32; 3]) -> [f32; 3] {
+        let lo = Self::local(r, p);
+        let len = dot(lo, lo).sqrt().max(1e-6);
+        // the edge's radius in the unit frame (two or three centimetres on a metre-wide block)
+        const S: f32 = 0.025;
+        let skin = len - 1.0;
+        let mut f = [0.0f32; FACES as usize + 1];
+        f[FACES as usize] = skin;
+        let mut top = skin;
+        for k in 0..FACES {
+            let (n, d) = Self::face(r, k);
+            f[k as usize] = dot(n, lo) - d;
+            top = top.max(f[k as usize]);
+        }
+        let mut g = [0.0f32; 3];
+        for (k, &fk) in f.iter().enumerate() {
+            let w = ((fk - top) / S).exp();
+            if w < 1e-3 {
+                continue;
+            }
+            let n = if k == FACES as usize {
+                [lo[0] / len, lo[1] / len, lo[2] / len]
+            } else {
+                Self::face(r, k as u32).0
+            };
+            for i in 0..3 {
+                g[i] += w * n[i];
+            }
+        }
+        let n = [g[0] / r.r[0], g[1] / r.r[1], g[2] / r.r[2]];
+        let (s, c) = (r.cs[0], r.cs[1]);
+        norm([c * n[0] + s * n[2], n[1], -s * n[0] + c * n[2]])
+    }
+
+    /// A point in the rock's own frame in metres (turned with it, unscaled): where its stone's marks sit.
+    pub fn grain(r: &Rock, p: [f32; 3]) -> [f32; 3] {
+        let d = [p[0] - r.c[0], p[1] - r.c[1], p[2] - r.c[2]];
+        let (s, c) = (r.cs[0], r.cs[1]);
+        [c * d[0] - s * d[2], d[1], s * d[0] + c * d[2]]
+    }
+
     /// The camera's ray through a point on the screen (`u` 0..1 across, `v` 0..1 down), for an aspect
     /// (width / height): from the eye, its unit direction.
     pub fn ray(u: f32, v: f32, aspect: f32) -> [f32; 3] {
