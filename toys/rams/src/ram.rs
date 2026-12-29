@@ -218,10 +218,11 @@ fn horns(parts: &mut Vec<Part>, skull: [f64; 3], head_pitch: f64, turn: f64) {
 fn world(p: &Pose, q: [f64; 3]) -> [f64; 3] {
     // fallen: over the brink and down the scree off the bench's west side, into the sunlit valley and
     // clear of the score at the ledge's end, smaller with the drop
-    let back = (p.down * 0.12).min(0.3);
+    // (it goes on toward the middle a little as it slides off sideways, so its rump never reaches the end)
+    let back = -(p.down * 0.15).min(0.35);
     [
         p.s + p.facing * (q[0] - back),
-        LANE + p.facing * q[1] - p.down * 0.5,
+        LANE + p.facing * q[1] - p.down * 0.65,
         q[2] - p.down,
     ]
 }
