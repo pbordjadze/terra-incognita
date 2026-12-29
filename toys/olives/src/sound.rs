@@ -330,7 +330,7 @@ impl Sound {
         if let Some(t) = self.trem {
             let note = (t / CALL_NOTE) as usize;
             let next = t + dt;
-            if note >= CALL.len() + 1 {
+            if note > CALL.len() {
                 self.trem = None;
             } else {
                 // a stroke of the plectrum each time the tremolo comes round; the last note held longer

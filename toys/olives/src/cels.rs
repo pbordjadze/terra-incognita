@@ -153,7 +153,7 @@ impl Cel<'_> {
                 }
             }
             self.xs.sort_unstable_by(f32::total_cmp);
-            for pair in self.xs.chunks_exact(2) {
+            for pair in self.xs.as_chunks::<2>().0 {
                 let (x0, x1) = (pair[0] + r * 0.55, pair[1] - r * 0.55);
                 let (x0, x1) = if x1 > x0 {
                     (x0, x1)
