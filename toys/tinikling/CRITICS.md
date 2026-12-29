@@ -46,3 +46,31 @@ verdicts before it. Under each verdict, what the maker changed.
 - **Left:** "shade the foot that should move next": the footprints show where to land, and which half of the
   screen is taken is only which foot she lands on, never wrong, so shading a foot would teach a rule the
   game doesn't have. The far crowd and the strings are unchanged.
+
+## Round 2 (a fresh critic, from the film and stills)
+
+- **Verdict (ship: no, close):** the poles on the ground, the holders clear, a mark every step, the
+  words fixed, the score in the world. Weakest: her feet still couldn't be read against the gap: a big
+  dancer with stub legs standing behind the far pole, the poles a small ladder at her feet, no frame
+  where she plainly hops in and out. Then: bolder footprints; the clap standing out from the two
+  ground strikes; a cue after a miss that one touch starts again; the best score readable (the small
+  star unclear); rules line 2 read as a body instruction; the museum repeated "the dance"; a step's
+  note couldn't be told from the band's.
+- **Fixed, the weakest first:** the dance turned to run away from us (a little to the right) and drawn
+  in a steeper perspective of its own, its lines running toward a point high over the plaza, so the
+  poles lie on the ground going away and she hops across them left and right, the way the reader taps.
+  The poles are longer (3.9 m, the near end low on the sheet, the far clapper up the poles clear of
+  her), the gap wider, she a size down with longer legs, a narrower skirt, bigger feet, and both feet
+  down when she lands: between the rails on one and two, outside on three. Each step's mark is thrown
+  where she lands, not where she left. The footprints are pressed dark, their balls shaded. The clap's
+  smack is bigger at the middle and both ends, the plaza's dust jumping off either side. After a catch
+  (from 0.8 s) and while the poles rest, the footprints where a round starts pulse: a touch begins
+  again; the knock's star at her ankle is bigger and held a second. The score: tallies thicker and
+  taller in the dust right of the near end, fifteen to a row; the best round's are ghosted darker with
+  a paper flag on a stick after the last, standing taller once passed. Sound: each step has a voice
+  the band doesn't, the tikling's whistled call (a quick rising glide: two on a perfect step, one on a
+  good, a sagging one on a rough), the guitar stepping back under it a tenth of a second; a catch slides
+  the call all the way down. Words: rules line 2 says to tap either half once a beat; the Palo label no
+  longer repeats the dance.
+- **Left:** the near clapper is big in the steeper perspective, his back over the poles' near end, as a
+  kneeling man there would be; the far crowd and the strings unchanged.
