@@ -11,6 +11,7 @@
 
 pub mod drums;
 pub mod game;
+pub mod glyphs;
 pub mod print;
 pub mod scene;
 mod words;
@@ -37,8 +38,8 @@ const LOOK: f64 = 0.12;
 pub const RULES: [&str; 4] = [
     "The ji keeps time",
     "The phrase grows",
-    "Two heads",
-    "Dry hide",
+    "The far head rings too",
+    "A dry day",
 ];
 
 pub struct Taiko {
@@ -96,7 +97,11 @@ impl Taiko {
         let q = frame.local(p);
         let d = [(q[0] - c[0]) / r, (q[1] - c[1]) / r];
         let dist = (d[0] * d[0] + d[1] * d[1]).sqrt();
-        let kind = if dist < 0.78 { Kind::Don } else { Kind::Ka };
+        let kind = if dist < scene::KA_FROM {
+            Kind::Don
+        } else {
+            Kind::Ka
+        };
         let s = match kind {
             Kind::Don => 1.0,
             Kind::Ka => 0.97 / dist.max(1e-6),
@@ -217,7 +222,7 @@ impl Taiko {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The red seals, one for each clean answer, stamped down the right margin under the page's row.
+    /// The red seals, one for each clean answer, stamped in a line from the right over the page's row.
     fn stamp_seals(&mut self) {
         let l = &self.lesson;
         let n = if matches!(l.bar.part, Part::Rest) && l.score == 0 {
@@ -233,11 +238,12 @@ impl Taiko {
             .filter(|(at, ok)| *ok && self.t - at < 0.25)
             .is_some();
         for k in 0..n.min(40) {
-            let col = (k / 12) as f64;
-            let row = (k % 12) as f64;
+            let line = (k / 16) as f64;
+            let along = (k % 16) as f64;
+            let lay = &self.layout;
             let c = [
-                w * 0.5 - 14.0 - col * (side + 5.0),
-                26.0 + row * (side + 6.0),
+                w * 0.5 - 18.0 - along * (side + 5.0),
+                lay.row_v + lay.row_h + 11.0 + line * (side + 4.0),
             ];
             let p = f.px(c);
             let r = (side * 0.5 * f.ppp) as f32;
@@ -275,7 +281,7 @@ impl Taiko {
         );
         let ka = pt(
             &l.big,
-            [l.big_c[0] + l.big_r * 0.66, l.big_c[1] + l.big_r * 0.66],
+            [l.big_c[0] + l.big_r * 0.83, l.big_c[1] + l.big_r * 0.83],
         );
         let shime = pt(&l.small, l.small_c);
         (don, ka, shime)
@@ -350,6 +356,11 @@ impl Toy for Taiko {
                 self.lesson.strike(e.t, kind, spot, 0.9)
             }
         };
+        // the bachi on the side the finger struck moves (near the centre, the hands alternate)
+        let mut s = s;
+        if s.spot[0].abs() > 0.3 {
+            s.hand = if s.spot[0] > 0.0 { 0 } else { 1 };
+        }
         // a finger's stroke sounds at once, in the next block
         self.send(&s, None);
         self.seen.push(s);
@@ -382,10 +393,18 @@ impl Toy for Taiko {
             self.cut_sheet(ctx);
             self.drawn = Some(key);
         }
-        let mut r = game::Rng(self.impression.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+        // each tint laid against its kento by hand: off the key block by a point or two and a half, a new
+        // way each impression (under Reduce Motion one impression, so the page holds still)
         let k = if self.still { 0.0 } else { 1.0 };
-        let mut reg = || ((r.f() - 0.5) * 2.4 * self.ppp * k) as f32;
-        let p0 = [reg(), reg(), reg(), reg()];
+        let pull = if self.still { 1 } else { self.impression };
+        let mut r = game::Rng(pull.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+        let mut slip = || {
+            let a = r.f() * std::f64::consts::TAU;
+            let m = (1.2 + 1.4 * r.f()) * self.ppp;
+            [(a.cos() * m) as f32, (a.sin() * m) as f32]
+        };
+        let (g, f) = (slip(), slip());
+        let p0 = [g[0], g[1], f[0], f[1]];
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,

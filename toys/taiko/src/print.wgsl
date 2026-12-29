@@ -6,16 +6,21 @@
 //   the registration: the sheet is laid on each block against its kento marks by hand, so each tint lands
 //     a little off the key block (p0.xy grey, p0.zw flesh, px)
 //   the inking: water-based colour brushed on the block, the wood's grain showing in the flats, and
-//     the pigment speckled where it sat thin (goma-zuri); sumi is denser and evener
+//     the pigment speckled where it sat thin (goma-zuri); the sumi denser, pooling at a line's edges and
+//     thinner inside a broad black
 //   the baren: rubbed by hand in circles, so the pressure, and the colour, wanders across the sheet
 //   the paper: kozo washi, warm white, its long fibres faint
 // The colours lie on the paper as water-based pigments do, each laid over the last (multiplied).
-// p1.x: this impression's seed; p1.y: pixels a point; p1.z: 1 for Reduce Motion.
+// p1.x: this impression's seed; p1.y: pixels a point.
 
 fn grain(q: vec2<f32>, seed: f32) -> f32 {
-  // the block's wood: rings along the plank (its long side down the page), wavering
-  let w = q.x * 0.11 + noise2(q * vec2<f32>(0.004, 0.02) + vec2<f32>(seed, 0.0)) * 9.0;
-  return 0.5 + 0.5 * sin(w * 6.2831);
+  // the block's wood: the cherry plank's figure (its long side down the page), the rings wavering round
+  // the knots, sharp-edged where the late wood stands proud and takes more colour
+  let warp = noise2(q * vec2<f32>(0.012, 0.004) + vec2<f32>(seed, 0.0)) * 14.0
+           + noise2(q * vec2<f32>(0.05, 0.012) + vec2<f32>(4.0, seed)) * 3.0;
+  let w = q.x * 0.16 + warp;
+  let ring = 0.5 + 0.5 * sin(w * 6.2831);
+  return smoothstep(0.35, 0.85, ring);
 }
 
 fn cut(c: f32, q: vec2<f32>, seed: f32) -> f32 {
@@ -29,12 +34,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let ppp = max(u.p1.y, 1.0);
   let seed = u.p1.x;
   let q = px / ppp;
-  let still = u.p1.z;
 
   // the blocks, each where the sheet met it
   let kc = textureSample(tex, samp, px / size).r;
-  let gc = textureSample(tex, samp, (px - u.p0.xy * (1.0 - still)) / size).g;
-  let fc = textureSample(tex, samp, (px - u.p0.zw * (1.0 - still)) / size).b;
+  let gc = textureSample(tex, samp, (px - u.p0.xy) / size).g;
+  let fc = textureSample(tex, samp, (px - u.p0.zw) / size).b;
 
   // the baren's pressure, wandering in slow circles over the sheet
   let baren = 0.86 + 0.14 * noise2(q * 0.018 + vec2<f32>(seed * 0.7, 2.0));
@@ -43,10 +47,19 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let speck2 = noise2(q * 2.3 + vec2<f32>(3.0, seed * 7.0));
 
   let k = cut(kc, q, seed) * (0.9 + 0.1 * baren) * (0.93 + 0.07 * speck2);
+  // the sumi pooled at the line's edges and in its thin strokes; a broad black thinner in its middle,
+  // where the baren pressed the paper into a film of ink (how far into the cut shape: kc rises inward)
+  let o = 2.2 * ppp;
+  let around = min(
+    min(textureSample(tex, samp, (px + vec2<f32>(o, 0.0)) / size).r,
+        textureSample(tex, samp, (px - vec2<f32>(o, 0.0)) / size).r),
+    min(textureSample(tex, samp, (px + vec2<f32>(0.0, o)) / size).r,
+        textureSample(tex, samp, (px - vec2<f32>(0.0, o)) / size).r));
+  let inner = smoothstep(0.4, 0.75, around);
   let g = cut(gc, q, seed + 1.0) * clamp(gc * 1.6, 0.0, 1.0)
-        * (0.72 + 0.16 * grain(q, seed) + 0.12 * speck) * baren;
+        * (0.66 + 0.24 * grain(q, seed) + 0.1 * speck) * baren;
   let f = cut(fc, q, seed + 2.0) * clamp(fc * 1.4, 0.0, 1.0)
-        * (0.8 + 0.1 * grain(q + vec2<f32>(40.0, 0.0), seed + 3.0) + 0.1 * speck2) * baren;
+        * (0.74 + 0.2 * grain(q * vec2<f32>(1.0, 0.8) + vec2<f32>(40.0, 0.0), seed + 3.0) + 0.06 * speck2) * baren;
 
   // the washi: warm, its fibres long and faint
   let fib = noise2(q * vec2<f32>(0.6, 0.06) + vec2<f32>(seed * 0.0, 7.0)) * 0.6
@@ -60,6 +73,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var col = paper;
   col = col * mix(vec3<f32>(1.0), flesh, f);
   col = col * mix(vec3<f32>(1.0), grey, g);
-  col = mix(col, sumi * (0.9 + 0.2 * fib), k);
+  let thin = vec3<f32>(0.25, 0.235, 0.22);
+  let ink = mix(sumi * (0.85 + 0.2 * fib), thin, inner * (0.35 + 0.65 * speck) * baren);
+  col = mix(col, ink, k);
   return vec4<f32>(col, 1.0);
 }

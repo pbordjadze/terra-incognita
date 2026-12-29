@@ -95,11 +95,53 @@ impl Cut<'_> {
         (pt * self.f.ppp) as f32
     }
 
-    /// A line `width` points across, round at its ends.
+    /// A line `width` points across, round at its ends. In the key block it is cut as the carver followed
+    /// the drawing's brush line (`knife`); a tint's edge is the block's plain edge.
     pub fn line(&mut self, b: Block, a: [f64; 2], c: [f64; 2], width: f64, amount: f32) {
+        if b == Block::Key {
+            self.knife(a, c, width, amount);
+        } else {
+            self.straight(b, a, c, width, amount);
+        }
+    }
+
+    fn straight(&mut self, b: Block, a: [f64; 2], c: [f64; 2], width: f64, amount: f32) {
         let (pa, pc) = (self.f.px(a), self.f.px(c));
         let r = self.w(width * 0.5);
         self.p.glow(pa, pc, r, 0.7, b.colour(amount));
+    }
+
+    /// A key-block line as the carver left it from Hokusai's brush drawing: its weight swelling and
+    /// thinning along its length as the brush's pressure did, a slight waver, and the ink pooled where the
+    /// brush came down and lifted (a fuller end). Its wobble is fixed by where it lies, so a line that
+    /// doesn't move is cut the same way each impression.
+    fn knife(&mut self, a: [f64; 2], c: [f64; 2], width: f64, amount: f32) {
+        let d = [c[0] - a[0], c[1] - a[1]];
+        let len = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        let seed = hash(a[0] * 0.37 + c[1] * 0.11, a[1] * 0.29 - c[0] * 0.07);
+        if len < 4.0 {
+            let w = width * (0.9 + 0.25 * seed);
+            self.straight(Block::Key, a, c, w, amount);
+            return;
+        }
+        let n = (len / 4.0).ceil().clamp(2.0, 40.0) as usize;
+        let nrm = [-d[1] / len, d[0] / len];
+        let at = |k: f64| {
+            // the waver: a slow sway across the line, a fraction of its weight
+            let sway = (wave(seed * 17.0 + k * len / 23.0) - 0.5) * width * 0.35;
+            [
+                a[0] + d[0] * k + nrm[0] * sway,
+                a[1] + d[1] * k + nrm[1] * sway,
+            ]
+        };
+        for i in 0..n {
+            let (k0, k1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+            let km = (k0 + k1) * 0.5;
+            // the brush's pressure along the line, and its fuller ends
+            let press = 0.62 + 0.7 * wave(seed * 31.0 + km * len / 15.0);
+            let ends = if km < 0.12 || km > 0.88 { 1.3 } else { 1.0 };
+            self.straight(Block::Key, at(k0), at(k1), width * press * ends, amount);
+        }
     }
 
     /// A line that swells in the middle, as a brush line cut into the block does (thin, full, thin).
@@ -129,7 +171,28 @@ impl Cut<'_> {
             .glow(pc, pc, self.w(r), self.w(soft), b.colour(amount));
     }
 
+    /// A ring. In the key block it is a brush's circle, cut: swelling where the brush pressed, thinner
+    /// where it ran on, its two ends overlapping a little where the stroke closed.
     pub fn ring(&mut self, b: Block, c: [f64; 2], r: f64, width: f64, amount: f32) {
+        if b == Block::Key && r > 3.0 {
+            let seed = hash(c[0] * 0.13 + r, c[1] * 0.17 - r * 0.5);
+            let start = seed * std::f64::consts::TAU;
+            let n = (r * std::f64::consts::TAU / 5.0).ceil().clamp(10.0, 120.0) as usize;
+            let at = |k: f64| {
+                let a = start + k * std::f64::consts::TAU * 1.03;
+                let rr = r + (wave(seed * 9.0 + k * 5.0) - 0.5) * width * 0.4;
+                [c[0] + rr * a.cos(), c[1] + rr * a.sin()]
+            };
+            for i in 0..n {
+                let (k0, k1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+                let km = (k0 + k1) * 0.5;
+                // pressed down at the start, running thinner, pressed again where it closes
+                let press =
+                    0.6 + 0.45 * (1.0 - km * 2.2).max(0.0) + 0.5 * wave(seed * 23.0 + km * 7.0);
+                self.straight(Block::Key, at(k0), at(k1), width * press, amount);
+            }
+            return;
+        }
         let pc = self.f.px(c);
         self.p
             .glow_ring(pc, self.w(r), self.w(width), 0.7, b.colour(amount));
@@ -147,10 +210,28 @@ impl Cut<'_> {
     ) {
         let n = ((a1 - a0).abs() * r / 6.0).ceil().clamp(2.0, 48.0) as usize;
         let at = |a: f64| [c[0] + r * a.cos(), c[1] + r * a.sin()];
+        let seed = hash(c[0] * 0.21 + r, c[1] * 0.19 + a0);
         for i in 0..n {
             let t0 = a0 + (a1 - a0) * i as f64 / n as f64;
             let t1 = a0 + (a1 - a0) * (i + 1) as f64 / n as f64;
-            self.line(b, at(t0), at(t1), width, amount);
+            // a key line's weight swells and thins along the arc, as one brush stroke's
+            let w = if b == Block::Key {
+                width * (0.6 + 0.7 * wave(seed * 13.0 + (i as f64 + 0.5) / n as f64 * 4.0))
+            } else {
+                width
+            };
+            self.straight(b, at(t0), at(t1), w, amount);
         }
     }
+}
+
+/// A number 0..1 from a place, the same each time.
+fn hash(x: f64, y: f64) -> f64 {
+    let h = (x * 127.1 + y * 311.7).sin() * 43758.545;
+    h - h.floor()
+}
+
+/// A smooth wave 0..1 along `x`, never quite repeating (two incommensurate sines).
+fn wave(x: f64) -> f64 {
+    0.5 + 0.3 * (x * 1.7).sin() + 0.2 * (x * 0.61 + 1.3).sin()
 }

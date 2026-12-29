@@ -317,10 +317,19 @@ impl Lesson {
 
     fn stroke(&mut self, at: f64, kind: Kind, vel: f32, who: Who) -> Stroke {
         self.hand ^= 1;
-        let a = self.rng.f() * std::f64::consts::TAU;
-        let r = match kind {
-            Kind::Don => 0.12 + 0.18 * self.rng.f(),
-            Kind::Ka => 0.97,
+        let (a, r) = match kind {
+            Kind::Don => (
+                self.rng.f() * std::f64::consts::TAU,
+                0.12 + 0.18 * self.rng.f(),
+            ),
+            // the rim at the drum's far shoulders, on the striking hand's side, where カ is cut
+            Kind::Ka => {
+                let side = if self.hand == 0 { -1.0 } else { 1.0 };
+                (
+                    std::f64::consts::FRAC_PI_2 + side * (0.75 + 0.6 * self.rng.f()),
+                    0.97,
+                )
+            }
         };
         Stroke {
             at,
