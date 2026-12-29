@@ -125,6 +125,15 @@ impl Life {
         }
     }
 
+    /// The lights' own lists made to fit `doors` again (a test that adds lights: `scale_tests.rs`).
+    #[cfg(test)]
+    pub(crate) fn fit(&mut self) {
+        let n = self.doors.len();
+        self.glint_at = (0..n).map(|i| 1.5 + i as f64 * 1.37).collect();
+        self.stir_at = vec![-100.0; n];
+        self.new = vec![false; n];
+    }
+
     pub fn update(&mut self, t: f64, _dt: f64) {
         self.rings.retain(|r| t - r.1 < 1.6);
         let n = self.doors.len();

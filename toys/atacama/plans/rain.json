@@ -1,0 +1,4 @@
+{ "_": "A finger held on the bare plain: a cloud comes over and rains there at once (a roll on the drum), the sand darkens, and within seconds the seeds wake, the añañucas' bulbs first, and the patch blooms outward from the wettest middle, each flower that opens a flute.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 1.0, "hold": "bare", "for": 5.0 } ],
+  "film": { "from": 0.5, "to": 14.0, "every": 0.1, "fingers": true },
+  "shots": [0.9, 2.5, 4.5, 6.5, 9.0, 12.0, 14.0], "audio": true }

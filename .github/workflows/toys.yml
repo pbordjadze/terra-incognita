@@ -3,16 +3,20 @@ name: Toys
 # The toys (toys/README.md). Terra is the only toy app: a toy it holds is built as Terra (ci_plan.py), and a toy
 # it doesn't hold is checked on Linux but never built for the phone.
 #   plan    which toys this push touches (tools/toys/ci_plan.py).
-#   check   Linux, a toy at a time: built, tested, every plan in toys/<toy>/plans played headless on Mesa's
+#   check   Linux, a toy at a time: built, tested, its plans in toys/<toy>/plans played headless on Mesa's
 #           software Vulkan; the shots, films (MP4 and contact sheet) and sound are the `<toy>-check`
-#           artifact: look at them. Terra's ~60 plans are dealt across several jobs (ci_plan.py SHARDS), each
-#           playing and flash-checking its share, the first also testing and running the monkeys; its
-#           artifacts are `terra-check-<n>`.
+#           artifact: look at them. Terra's plans (one a toy, and more) are dealt across a job for every ten
+#           (ci_plan.py PLANS_A_JOB), each playing and flash-checking its share, the first also testing and running
+#           the monkeys; its artifacts are `terra-check-<n>`. On a branch that changed only toys Terra holds,
+#           Terra plays its own plans and those toys', not every toy's (ci_plan.py terra_focus).
 #   ipa     macOS (the five runners are shared with every app): Terra's IPA only, on main when Terra or a
 #           toy it holds changed, on a branch when the commit's first line says `[toys-ipa terra]` (or
 #           a toy it holds); then opened in the iOS Simulator with Metal's validation on
 #           (tools/toys/sim_launch.sh), failing if it closes. On main it is released as `terra-build-<n>` (the five newest kept);
 #           on a branch it is the `terra-ipa` artifact.
+#   tour    Linux, on main once Terra is checked (or by hand, or a commit saying `[tour]`): a long session, every toy
+#           opened from its light and left, twice round, failing when the second lap holds more memory than the
+#           first (toys/terra/src/bin/frame_times.rs); its table is the `terra-tour` artifact.
 #   publish on main after a release: the SideStore source regenerated with every app (ci/sidestore_publish.sh).
 #   apk     Linux, whenever Terra is checked: Terra for Android (toys/android/build.sh: the Rust library for arm64 and
 #           the emulator's x86_64, the Kotlin frame, Gradle), opened in an emulator (tools/toys/android_launch.sh),
@@ -85,17 +89,25 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      # this job's share of the plans (all of them unless the toy is dealt across jobs), and whether it is the
-      # first, which also tests and runs the launch check and the monkeys
+      # which of its toy's jobs this is (the first also tests and runs the launch check and the monkeys), and the
+      # plans it plays, by name, as ci_plan.py dealt them
       SHARD: ${{ matrix.shard }}
       OF: ${{ matrix.of }}
+      DEALT: ${{ matrix.plans }}
     steps:
       - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - name: Rust (the version rust-toolchain.toml names)
         run: bash ci/rust.sh
+      # one cache for every toy's check: it holds only the crates.io dependencies (rust-cache leaves the workspace's
+      # own crates out), which are the same for every toy and Terra's are all of them; one a toy (243 MB each, 15 GB for
+      # 62 toys, Dec 2026) is past the repository's 10 GB, so they evicted each other and half the jobs built cold. Written by Terra's
+      # first job on main, read by every job on every branch.
       - uses: Swatinem/rust-cache@v2
-        with: { workspaces: toys, key: '${{ matrix.toy }}' }
+        with:
+          workspaces: toys
+          shared-key: toy-check
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.toy == 'terra' && matrix.shard == 1 }}
       - name: Software Vulkan, ffmpeg and the data
         run: |
           # (a fresh runner's own apt-daily / unattended-upgrades can hold the package lock for half an hour,
@@ -132,8 +144,8 @@ jobs:
         env: { KIT_TAP_CHECK: '1' }
         run: |
           mkdir -p build/out
-          # this job's share: every OF-th plan from the SHARD-th (all of them when OF is 1)
-          printf '%s\n' ${{ matrix.toy }}/plans/*.json | awk -v s="$SHARD" -v n="$OF" '(NR - 1) % n == s - 1' > build/plans.txt
+          # this job's share, as ci_plan.py dealt them (every OF-th plan from the SHARD-th of those this push plays)
+          for n in $DEALT; do echo "${{ matrix.toy }}/plans/$n.json"; done > build/plans.txt
           mapfile -t PLANS < build/plans.txt
           test "${#PLANS[@]}" -gt 0
           for p in "${PLANS[@]}"; do
@@ -196,6 +208,45 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.toy }}-check${{ matrix.part }}', path: toys/build/out, if-no-files-found: error }
+
+  tour:
+    needs: [plan, check]
+    # on main (and by hand, or a commit saying [tour]): a long session's memory, which no one toy's check sees
+    if: ${{ !cancelled() && contains(fromJSON(needs.plan.outputs.check), 'terra') && needs.check.result == 'success' && (github.ref_name == 'main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[tour]')) }}
+    name: Terra's long session (every toy opened and left, twice)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - name: Rust (the version rust-toolchain.toml names)
+        run: bash ci/rust.sh
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: toys, shared-key: toy-check, save-if: false }
+      - name: Software Vulkan and the data
+        run: |
+          sudo systemctl stop apt-daily.timer apt-daily-upgrade.timer apt-daily.service apt-daily-upgrade.service unattended-upgrades 2> /dev/null || true
+          APT=(-o DPkg::Lock::Timeout=240 -o Acquire::http::Timeout=30 -o Acquire::Retries=3)
+          for i in 1 2; do
+            timeout 300 sudo apt-get update -qq "${APT[@]}" || true
+            timeout 600 sudo apt-get install -y -qq --no-install-recommends "${APT[@]}" mesa-vulkan-drivers > /dev/null && break
+            echo "::warning::apt attempt $i for the Vulkan driver failed or timed out"; sleep 10
+          done
+          ls /usr/share/vulkan/icd.d/lvp_icd*.json > /dev/null
+          python3 tools/toys/assets.py terra --link
+      - name: Every toy, twice round (terra-frame-times --laps 2)
+        working-directory: toys
+        # Terra opens each toy it holds from its light, plays it, leaves it, and puts its card away, then again;
+        # fails when the second lap ends holding more GPU or heap memory than the first (a toy left behind and
+        # not let go: on a phone, a session that grows until the system closes the app). A quarter-size screen:
+        # the memory is what is judged, and lavapipe's drawing of the Earth between toys is most of the time.
+        run: |
+          mkdir -p build/out
+          cargo build -q --release -p terra --bin terra-frame-times
+          ./target/release/terra-frame-times --ppp 0.5 --seconds 1 --laps 2 --draw-every 4 | tee build/out/tour.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: terra-tour, path: toys/build/out, if-no-files-found: warn }
 
   web:
     needs: [plan, check]
