@@ -1,0 +1,25 @@
+[package]
+name = "gates"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Gates (a working title): the sunrise walking along the eastern ridge at Lalibela through the year, lingering at the solstices, and the highland weather; drawn as Larry Jordan's collage animation, engravings cut out and moved under the camera."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "gates-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
