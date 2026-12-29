@@ -1,6 +1,8 @@
 //! Fingers Terra must not lose or mistake: a two-finger touch on the Earth is never a tap, and a toy without a
-//! globe is let go of every finger still on it when it goes back into its card. Needs a GPU (Mesa's lavapipe
-//! will do) and Terra's data (`python3 tools/toys/assets.py terra --link`).
+//! globe is let go of every finger still on it when it goes back into its card; a touch on a toy this GPU
+//! can't make, its work left to a `Later`, raises no card that stays (reading 3); lights hopped fast change the
+//! card in place, at most every `card::RAISE_GAP` (access 4). Needs a GPU (Mesa's lavapipe will do) and Terra's
+//! data (`python3 tools/toys/assets.py terra --link`).
 use super::*;
 
 fn terra() -> (Terra, Ctx) {
@@ -125,4 +127,108 @@ fn the_earth_left_alone_shows_a_tagline_a_touch_takes_it_down_and_the_next_comes
     frames(&mut terra, &mut ctx, t, 1.5);
     let next = terra.title().expect("a tagline again, left alone");
     assert_ne!(next, first, "the next one, not the same again");
+}
+
+/// A toy whose setup, left to a `Later`, raises what this GPU can't make (a shader that isn't WGSL).
+struct CantBuild(toy_kit::later::Later<()>);
+
+impl toy_kit::Toy for CantBuild {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let gpu = ctx.gpu.clone();
+        Ok(CantBuild(toy_kit::later::Later::new(move || {
+            let _ = gpu
+                .device
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("broken on purpose"),
+                    source: wgpu::ShaderSource::Wgsl("fn this is not wgsl".into()),
+                });
+        })))
+    }
+    fn warm(&mut self, _: &mut Ctx) -> bool {
+        self.0.ready()
+    }
+    fn pointer(&mut self, _: &mut Ctx, _: PointerEvent) {}
+    fn update(&mut self, _: &mut Ctx, _: f64, _: f64) {}
+    fn draw(&mut self, _: &mut Ctx, _: &wgpu::TextureView) {}
+}
+
+/// A pipeline a toy's `Later` thread can't make, after its touch has returned, is refused out loud as one
+/// the toy's own making can't (the card goes, "can't run on this device"), not opened black (reading 3).
+#[test]
+fn a_toy_whose_later_setup_cant_be_made_is_refused() {
+    let (mut terra, mut ctx) = terra();
+    ctx.gpu.strict = false; // a device's: the error refuses the toy rather than failing the check
+                            // (not the light held last, 0 at the start: the refusal must name the toy touched)
+    let i = terra.life.doors.len() - 1;
+    assert_ne!(i, terra.door);
+    terra.life.doors[i].open = rooms::open::<CantBuild>;
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
+    terra.raise_card(&mut ctx, i, t);
+    for _ in 0..200 {
+        if terra.room.is_none() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        t = frames(&mut terra, &mut ctx, t, 1.0 / 30.0);
+    }
+    assert!(terra.room.is_none(), "the toy that can't be made was kept");
+    assert!(terra.card.is_none(), "its card stayed up");
+    assert_eq!(
+        terra.refusal().as_deref(),
+        Some(format!("{} can't run on this device.", terra.life.doors[i].name).as_str())
+    );
+}
+
+/// Lights hopped faster than `card::RAISE_GAP` don't flash the screen (access 4: Marsh and Calving touched
+/// three times a second, the card falling halfway and rising at each, four flashes a second): a light touched
+/// too soon rings at once and its card comes once the time is up, the card staying where it is; the Earth
+/// touched meanwhile puts it away and the held card never comes. `terra/plans/hop.json` is the flash check's.
+#[test]
+fn lights_hopped_fast_change_the_card_in_place_at_most_every_raise_gap() {
+    let (mut terra, mut ctx) = terra();
+    let (a, b) = (0, terra.life.doors.len() - 1);
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 0.5);
+    terra.raise_card(&mut ctx, a, t);
+    let first = terra.card.expect("a's card").t0;
+    t = frames(&mut terra, &mut ctx, t, 0.1);
+    terra.raise_card(&mut ctx, b, t);
+    assert_eq!(terra.door, a, "b's card came sooner than the gap");
+    t = frames(&mut terra, &mut ctx, t, card::RAISE_GAP);
+    assert_eq!(terra.door, b, "b's card never came");
+    assert_eq!(
+        terra.card.map(|c| (c.t0, c.gone)),
+        Some((first, None)),
+        "the card fell and rose again to change toys"
+    );
+    // a touch held back, then the Earth touched: put away, and the held card doesn't come after
+    terra.raise_card(&mut ctx, a, t);
+    terra.put_card_away(t + 0.02);
+    t = frames(&mut terra, &mut ctx, t, card::RAISE_GAP + 0.2);
+    assert_eq!(terra.door, b);
+    assert!(
+        terra.card.is_none_or(|c| c.gone.is_some()),
+        "a card held back came after the Earth was touched"
+    );
+    // a touch on the card shown, with another light held back: the card shown is chosen, the held one dropped
+    t = frames(&mut terra, &mut ctx, t, 1.0);
+    terra.raise_card(&mut ctx, a, t);
+    terra.raise_card(&mut ctx, b, t + 0.05);
+    terra.open_card(t + 0.1);
+    assert_eq!(
+        terra.raised.1, None,
+        "a light held back outlived a touch on the card shown"
+    );
+    assert_eq!(terra.door, a);
+    t = frames(&mut terra, &mut ctx, t, 3.0);
+    if matches!(terra.state, State::Inside) {
+        terra.leave(&mut ctx, t);
+    }
+    t = frames(&mut terra, &mut ctx, t, 2.0);
+    terra.put_card_away(t);
+    t = frames(&mut terra, &mut ctx, t, 1.0);
+    // a clock gone back counts as the time being up
+    t = frames(&mut terra, &mut ctx, t, 1.0);
+    terra.raise_card(&mut ctx, a, t);
+    terra.raise_card(&mut ctx, b, t - 30.0);
+    assert_eq!(terra.door, b);
 }

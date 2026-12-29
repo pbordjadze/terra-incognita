@@ -139,6 +139,7 @@ impl Acqua {
             eprintln!(
                 "stage {} {:.1} ms",
                 self.stage,
+                // wall-ok: ACQUA_TIME's print, read by hand natively (work_clock is None in the headless check)
                 (toy_kit::wall_clock() - t0) * 1e3
             );
         }

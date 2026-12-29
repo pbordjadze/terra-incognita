@@ -3,8 +3,8 @@
   "name": "The Delta",
   "bundleIdentifier": "com.pbordjadze.toy.delta",
   "perf": {
-    "frame_ms": 24,
-    "spike_ms": 100,
-    "why": "measured Dec 1, 2026 by the monkey (seeds 1 to 3, 30 s): on CI's Linux runner 10 to 12 ms 1 in 100 and 19 to 64 ms slowest; on a 4-core cloud machine 14 to 15 ms and 22 to 82 ms, all CPU (its water). Its slow frames are 1/30 s frames and hitches, which run two to six steps at once. Brought down from 40 and 130 (steam press, chaos 2)."
+    "frame_ms": 20,
+    "spike_ms": 70,
+    "why": "measured Dec 1, 2026 by the monkey (seeds 1 to 3, 30 s): on CI's Linux runner 10 to 12 ms 1 in 100 and 19 to 64 ms slowest; on a 4-core cloud machine 14 to 15 ms and 22 to 82 ms, all CPU (its water). Its slow frames are 1/30 s frames and hitches, which run two to six steps at once. Brought down from 40 and 130 (steam press, chaos 2). Brought down to 20 and 70 on Dec 17 (steam press, perf 4): main's last four green runs measured the median seed at 8.3 to 11.6 ms 1 in 100 and 20 to 45 ms slowest (tools/toys/ci_monkey_numbers.py), a 4-core cloud machine 15.7 and 38."
   }
 }
