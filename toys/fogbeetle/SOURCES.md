@@ -30,7 +30,8 @@ What the toy follows and what it draws. It loads no data: the dune and the beetl
   fog-basking position after 114.5 ± 9.28 sec."; after two hours *O. unguicularis* "had collected
   0.16 ± 0.03 (mean ± SE) ... ml of water". Its elytra are smooth with regular grooves (the same study),
   so the puppet's wing cases are carved with grooves, not bumps. `dune::STUDIED` is the 23°; the pilot
-  (the beetle left alone) stands near it.
+  (the beetle left alone) stands timidly, its head only a little down, and bows near it only now and then,
+  so a reader who holds it there drinks several times more (`dune::tests`).
 - Wikipedia, "Onymacris unguicularis" (https://en.wikipedia.org/wiki/Onymacris_unguicularis): in fog
   "these beetles climb sand dunes and stand on their forelegs to collect water droplets"; they position
   themselves against the wind; "a fully black beetle, with a fused elytra and no wings"; some gain little
@@ -45,6 +46,8 @@ What the toy follows and what it draws. It loads no data: the dune and the beetl
     stay dry as the sun climbs;
   - its hold on the crest: 36° in still air, less in a gust; held past it, it slips and tumbles down the
     slip face, losing its beads, and climbs back;
+  - the wind drags each bead toward the tail, as if the back were tipped about 9° the other way (more in a
+    gust): a back held level or nearly so has its beads blown off its tail into the sand;
   - the night pressed into a round of about 45 s; the wind and its gusts invented.
   The switches: "Drops run downhill" off, beads never move and it drinks nothing; "The wind gusts" off, a
   steady wind; "Too steep, it tumbles" off, it never falls.
@@ -62,16 +65,20 @@ What the toy follows and what it draws. It loads no data: the dune and the beetl
 - How the Trnka studio's puppets were made and shot, from the search summaries of several pages (not
   fetched whole, so held loosely): figures of wood and cloth with fixed painted faces, character carried by
   gesture, framing and light; moved slightly between exposures, about twenty-four photographs for a second.
-- **As built:** a set photographed one picture at a time, 24 a second (`PHOTOGRAPHS_HZ`): nothing moves
+- **As built:** a set photographed one picture at a time, 12 a second, each held for two of the film's 24
+  frames ("on twos", stop motion's common economy; no fetched source says how this film was shot)
+  (`PHOTOGRAPHS_HZ`), so the puppet moves in small visible steps: nothing moves
   between photographs, and each photograph the hand that moved the puppet is a little off (a fraction of a
   degree, a fraction of a pixel), the gate weaves, the lamps differ a little and the stock's grain is new.
-  The beetle is a carved puppet lacquered black: ellipsoids for its wing cases (grooved), belly, shield
-  and head, lit by a key lamp that is the sun, low from the right, and a cool fill; its legs are lacquered
+  The beetle is a carved wooden puppet: ellipsoids for its wing cases (grooved), belly, shield and head,
+  cut in small flat chisel planes, painted black with a brush along its length over the wood, varnished,
+  the wood's brown showing at the planes' worn edges; its belly swells as it drinks, its plates parting on
+  pale, wet joints; lit by a key lamp that is the sun, low from the right, and a cool fill; its legs are lacquered
   rods on wooden ball joints, its feet set on the sand by two-rod reach. The sky is a painted cloth with the
   sun a lamp behind it; the far dunes are painted card flats; the near dune is real sand piled on the table
   (its grains a fine dither, the wind's ripples drawn in it, the slip face at the angle of repose); the fog
-  is gauze hung in front and slid a little each photograph, and its drops on the wind are streaks as the
-  shutter caught them; the beads on its back are glass. Each player's beetle carries an enamel paint dot,
+  is gauze hung in front and slid a little each photograph, with soft tufts like cotton wool (invented)
+  carried on the wind in banks, parting round the beetle; the beads on its back are glass. Each player's beetle carries an enamel paint dot,
   as field workers mark beetles. **Invented:** all of the set's details: no fetched source shows how
   *The Lion and the Song*'s desert, haze or lighting were made, and the film is not quoted or copied.
 - The Namib's own animation: no Namibian animated film with a documented technique was found (the searches

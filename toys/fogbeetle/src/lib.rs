@@ -23,8 +23,9 @@ use toy_kit::{info, Ctx, Phase as Touch, PointerEvent, Toy};
 /// Where it is: Gobabeb, Namibia (lon, lat).
 pub const PLACE: (f64, f64) = (15.042, -23.561);
 pub const SEED: u64 = 0xF06_BEE7;
-/// Photographs a second: the puppet is moved, and the set photographed, this often (on ones).
-const PHOTOGRAPHS_HZ: f64 = 24.0;
+/// Photographs a second: the puppet is moved, and the set photographed, this often (on twos, as the
+/// Prague studio's puppet films mostly were).
+const PHOTOGRAPHS_HZ: f64 = 12.0;
 /// The beetle's angle (degrees) for each degree the phone is tipped: a small tilt is enough.
 const GAIN: f64 = 1.7;
 /// A tip of the phone smaller than this (degrees of the beetle) is a hand's tremble, not a player.
@@ -49,6 +50,9 @@ struct Shot {
     sun: f64,
     blown: f64,
     slip: f64,
+    catching: f64,
+    sip: f64,
+    sip_drops: f64,
     number: i64,
 }
 
@@ -206,6 +210,9 @@ impl FogBeetle {
             sun: d.sun(),
             blown: d.blown,
             slip: d.slip,
+            catching: d.catching,
+            sip: d.sip,
+            sip_drops: d.sip_drops,
             number: n,
         });
     }
@@ -364,9 +371,12 @@ impl Toy for FogBeetle {
         let view = self.view;
         // on the crest its feet are on the dune; brought forward, on the near sand under it
         let front = matches!(self.dune.phase, Phase::Show(_));
-        let floor = pose.at[1] + dune::STANCE * pose.length;
+        let floor = pose.at[1] + (dune::STANCE + 0.22 * pose.belly) * pose.length;
         puppet::legs(p, pose, |x| if front { floor } else { view.dune_y(x) });
         puppet::beads(p, pose, &s.beads);
+        if self.dune.standing() {
+            puppet::drinking(p, pose, s.catching, s.air.fog, s.sip, s.sip_drops);
+        }
         puppet::trickle(p, &view, pose, s.slip, s.number);
         puppet::mark_dot(p, pose, self.dune.player, self.dune.next);
         // the beetles kept at the dune's foot, and the next player's empty place
@@ -390,7 +400,7 @@ impl Toy for FogBeetle {
             view.stand(),
             view.dune_y(view.stand()) - self.dune.lift() * view.length(),
         ];
-        puppet::motes(p, &view, middle, &s.air, &s.motes);
+        puppet::motes(p, &view, middle, &s.air, &s.motes, s.blown);
         p.render(&ctx.gpu, &mut enc, target, size, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }

@@ -107,6 +107,32 @@ fn part(q: vec2<f32>, c: vec2<f32>, r: vec2<f32>) -> vec3<f32> {
   return vec3<f32>(p, 1.0 - length(p));
 }
 
+// The chisel's planes over the body: a cell of a Voronoi pattern each (its id) and how near its edge.
+fn facet(q: vec2<f32>) -> vec3<f32> {
+  let sp = q * vec2<f32>(8.0, 11.0);
+  let i = floor(sp);
+  let f = fract(sp);
+  var best = 9.0;
+  var second = 9.0;
+  var id = vec2<f32>(0.0);
+  for (var y: i32 = -1; y <= 1; y = y + 1) {
+    for (var x: i32 = -1; x <= 1; x = x + 1) {
+      let o = vec2<f32>(f32(x), f32(y));
+      let cell = i + o;
+      let r = o + vec2<f32>(hash2(cell), hash2(cell + 17.0)) - f;
+      let d = dot(r, r);
+      if (d < best) {
+        second = best;
+        best = d;
+        id = cell;
+      } else if (d < second) {
+        second = d;
+      }
+    }
+  }
+  return vec3<f32>(id, (sqrt(second) - sqrt(best)) / 8.0);
+}
+
 fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   let L = u.scale;
   let d = (px - u.center) / L;
@@ -116,13 +142,13 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   let wx = d.x;
   let wy = -d.y;
   let q = vec2<f32>(wx * cs + wy * sn, -wx * sn + wy * cs);
-  if (abs(q.x) > 0.75 || abs(q.y) > 0.45) {
+  if (abs(q.x) > 0.75 || q.y > 0.45 || q.y < -0.7) {
     return vec4<f32>(0.0);
   }
   let px_l = 1.0 / L;
   // the wing cases: the top half of an ellipse; the belly: the bottom half of another, fuller as it drinks
   let el = part(q, vec2<f32>(0.0, 0.0), vec2<f32>(0.5, 0.26));
-  let bl = part(q, vec2<f32>(0.03, 0.0), vec2<f32>(0.43, 0.09 + 0.22 * belly));
+  let bl = part(q, vec2<f32>(0.03, 0.0), vec2<f32>(0.43 + 0.06 * belly, 0.05 + 0.5 * belly));
   let pr = part(q, vec2<f32>(-0.5, 0.01), vec2<f32>(0.12, 0.13));
   let hd = part(q, vec2<f32>(-0.63, -0.03), vec2<f32>(0.08, 0.075));
   var cover = 0.0;
@@ -137,7 +163,7 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
       cover = k;
       n = vec3<f32>(bl.x * 0.7, bl.y, sqrt(max(1.0 - dot(bl.xy, bl.xy), 0.0)));
       // the belly's pale joints show between its plates as it fills
-      membrane = min(belly * 1.4, 1.0) * smoothstep(0.7, 1.0, abs(sin(q.x * 30.0))) * smoothstep(0.05, 0.4, -bl.y);
+      membrane = min(belly * 1.1, 0.8) * smoothstep(0.8, 1.0, abs(sin(q.x * 19.0))) * smoothstep(0.05, 0.4, -bl.y);
     }
   }
   if (q.y >= -0.012) {
@@ -163,6 +189,9 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   if (cover <= 0.0) {
     return vec4<f32>(0.0);
   }
+  // the carver's chisel: the wood cut in small flat planes, each turned a little its own way
+  let fc = facet(q);
+  n = vec3<f32>(n.xy + (vec2<f32>(hash2(fc.xy), hash2(fc.xy + 31.0)) - 0.5) * 0.35, n.z);
   // its normal back to the screen's frame (x right, y up, z to the camera)
   let nn = normalize(vec3<f32>(n.x * cs - n.y * sn, n.x * sn + n.y * cs, n.z));
   // the key lamp is the sun's, low from the right; a cool fill from the left; the camera's eye
@@ -173,16 +202,21 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   let diff = max(dot(nn, key), 0.0) * (0.25 + 0.75 * lit) + max(dot(nn, fill), 0.0) * 0.25;
   let hk = normalize(key + eye);
   let hf = normalize(fill + eye);
-  // lacquer: a hard, bright highlight over a black that keeps a little of the wood's brown
-  let grain = fbm(vec2<f32>(q.x * 30.0, q.y * 6.0)) * 0.5;
-  let spec = pow(max(dot(nn, hk), 0.0), 60.0) * (0.9 + 0.6 * lit) + pow(max(dot(nn, hf), 0.0), 30.0) * 0.25;
-  var c = vec3<f32>(0.035, 0.028, 0.024) * (0.6 + diff + grain * 0.3);
+  // black paint brushed on along the body over the wood, and varnish over it: a soft sheen on each plane,
+  // broken where the brush left its ridges, and the wood's brown showing at the planes' worn edges
+  let brush = fbm(vec2<f32>(q.x * 5.0, q.y * 70.0));
+  let wear = smoothstep(0.012, 0.0, fc.z) * smoothstep(0.0, 0.15, el.z + kp + kh);
+  let spec = (pow(max(dot(nn, hk), 0.0), 18.0) * (0.35 + 0.35 * lit) + pow(max(dot(nn, hf), 0.0), 12.0) * 0.12) * (0.55 + 0.9 * brush);
+  var c = vec3<f32>(0.05, 0.04, 0.034) * (0.6 + diff) * (0.85 + 0.3 * brush);
+  c = mix(c, vec3<f32>(0.34, 0.22, 0.13) * (0.5 + diff), wear * 0.55);
   c += vec3<f32>(1.0, 0.93, 0.82) * spec * (1.0 - groove);
   c *= 1.0 - groove * 0.7;
-  // the belly's plates, browner than the cases, and the pale joints between them
+  // the belly's plates, browner than the cases, and between them the joints stretched pale and wet
   let under = select(0.0, smoothstep(-0.01, -0.05, q.y) * (1.0 - kp) * (1.0 - kh), q.y < 0.0);
   c = mix(c, vec3<f32>(0.1, 0.065, 0.045) * (0.7 + diff), under * 0.8);
-  c = mix(c, vec3<f32>(0.55, 0.4, 0.28) * (0.5 + 0.5 * diff), membrane);
+  c = mix(c, vec3<f32>(0.62, 0.48, 0.36) * (0.5 + 0.5 * diff), membrane);
+  let wet = pow(max(dot(nn, hk), 0.0), 40.0) * under * min(belly * 1.3, 1.0);
+  c += vec3<f32>(1.0, 0.97, 0.9) * wet * 1.2;
   return vec4<f32>(c, cover);
 }
 

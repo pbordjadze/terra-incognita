@@ -9,3 +9,18 @@ Compared against the brief and wave one's lessons: the fog wind is drawn (streak
 gauze sliding), a tilt or drag tips the puppet within one photograph and creaks, beads gather and run
 down its back, a tumble throws it down the slip face, and the payoff brings it forward with its belly
 filling before it is kept at the foot. Left open: the kept bellies are small to compare at a glance.
+
+## Round 1 (wave two), 2026-12-29 ET
+
+Verdict: beautiful, but you can't see the drinking the game is about; ship as is: no. The 23 degrees is
+never on screen, the drops are a few pixels and never visibly reach the mouth, a played round looks like an
+untouched one, the kept beetles look alike, the fog reads as dashes, the glossy body reads as CG.
+
+What round 2 changed: the beetle left alone now stands timidly (its beads sit and blow off its tail) and
+drinks about a quarter of what a reader holding it near 23° does (`dune::tests`); the wind drags beads
+toward the tail, so the stance has to beat it; beads are drawn three times bigger, leave a wet trail as
+they run, and the last one is carried over the head into the mouth, which glistens; the belly swells as it
+drinks (its plates parting on pale joints) and the body rides up on it, and the kept beetles at the foot
+show it big; fog as soft banks drifting and parting round the body; the puppet cut in chisel planes,
+brush-painted over wood with worn edges, photographed on twos; the beetle larger in the picture; the
+rules cut to 44 words, "tilt left" said, the number gone.

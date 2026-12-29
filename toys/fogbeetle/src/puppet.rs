@@ -14,8 +14,7 @@ pub const COLOURS: [[f32; 3]; PLAYERS] = [
 ];
 /// Where the crest is down the screen, as the set has it (`set.wgsl` CREST).
 pub const CREST: f64 = 0.5;
-/// The most it drinks that the belly is drawn for (percent of its weight).
-pub const FULL: f64 = 36.0;
+pub use dune::FULL;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -26,7 +25,7 @@ pub struct View {
 impl View {
     /// The beetle's length (px).
     pub fn length(&self) -> f64 {
-        (self.size[0] * 0.42).min(self.size[1] * 0.2).max(1.0)
+        (self.size[0] * 0.5).min(self.size[1] * 0.24).max(1.0)
     }
     /// The near dune's height (px down) at x: as `set.wgsl` dune_y.
     pub fn dune_y(&self, x: f64) -> f64 {
@@ -43,8 +42,8 @@ impl View {
     /// Where the kept beetle of `player` stands (px, its middle) and its length.
     pub fn slot(&self, player: usize) -> ([f64; 2], f64) {
         let [w, h] = self.size;
-        let l = self.length() * 0.5;
-        ([w * (0.17 + 0.22 * player as f64), h * 0.9 - l * 0.2], l)
+        let l = (self.length() * 0.5).min(w * 0.17);
+        ([w * (0.17 + 0.22 * player as f64), h * 0.88 - l * 0.2], l)
     }
 }
 
@@ -217,88 +216,179 @@ pub fn mark_dot(p: &mut Painter, pose: &Pose, player: Option<usize>, next: usize
     }
 }
 
-/// The beads of fog water on its back, each a glass bead as big as it holds.
+/// The beads of fog water on its back, each a glass bead as big as it holds, a running one leaving a wet
+/// trail behind it up the back.
 pub fn beads(p: &mut Painter, pose: &Pose, beads: &[Bead]) {
     let l = pose.length;
+    let on_back = |u: f64, lift: f64| {
+        let x = dune::along(u.clamp(0.0, 1.0));
+        pose.to_screen([x, dune::back_at(x) + lift])
+    };
     for b in beads.iter().filter(|b| b.v > 0.0) {
-        let x = dune::along(b.u);
         let size = dune::BEAD * b.v.cbrt();
-        let at = pose.to_screen([x, dune::back_at(x) + size * 0.45]);
-        let r = (size * 0.75 * l).max(1.8) as f32;
-        let at = f(at);
-        p.disc(at, r, 0.9, [0.7, 0.8, 0.86, 0.45]);
-        p.ring(at, r * 0.85, r * 0.3, 0.9, [0.15, 0.18, 0.2, 0.35]);
+        let r = (size * 1.15 * l).max(2.5) as f32;
+        if b.run > 0.02 {
+            // the wet trail: the lacquer darkened and shining where it has run
+            let tail = (b.run * 0.8).min(0.3);
+            let mut a = on_back(b.u, 0.005);
+            for k in 1..=4 {
+                let c = on_back(b.u + tail * k as f64 / 4.0, 0.005);
+                let fade = 1.0 - k as f32 / 5.0;
+                p.line(
+                    f(a),
+                    f(c),
+                    r * 0.5 * fade,
+                    0.8,
+                    [0.85, 0.92, 0.96, 0.6 * fade],
+                );
+                a = c;
+            }
+        }
+        let at = f(on_back(b.u, size * 0.5));
+        p.disc(at, r, 0.9, [0.7, 0.8, 0.86, 0.5]);
+        p.ring(at, r * 0.85, r * 0.3, 0.9, [0.15, 0.18, 0.2, 0.4]);
         p.disc(
             [at[0] - r * 0.35, at[1] - r * 0.4],
             r * 0.3,
             0.8,
-            [1.0, 1.0, 1.0, 0.9],
+            [1.0, 1.0, 1.0, 0.95],
         );
     }
 }
 
-/// The fog's drops on the wind, each a short streak as the shutter caught it.
-pub fn motes(p: &mut Painter, view: &View, middle: [f64; 2], air: &Air, motes: &[Mote]) {
+/// Fog settling thick on a back turned well into the wind (`catching` 0..1), and the last gulp: the
+/// drop that ran off the front of the back carried over the head into its mouth (`sip` s ago).
+pub fn drinking(p: &mut Painter, pose: &Pose, catching: f64, fog: f64, sip: f64, drops: f64) {
+    let l = pose.length;
+    let a = (catching.clamp(0.0, 1.2) * fog.clamp(0.0, 1.0)) as f32;
+    if a > 0.02 {
+        for k in 0..7 {
+            let u = k as f64 / 6.0;
+            let x = dune::along(u);
+            let at = pose.to_screen([x, dune::back_at(x) + 0.03]);
+            let r = (l * (0.07 + 0.03 * (k % 3) as f64)) as f32;
+            p.disc(f(at), r, r * 0.9, [0.93, 0.95, 0.97, 0.22 * a]);
+        }
+    }
+    const GULP: f64 = 0.5;
+    if sip < GULP {
+        let k = sip / GULP;
+        let from = pose.to_screen([dune::along(0.0), dune::back_at(dune::along(0.0))]);
+        let mouth = pose.to_screen([-0.7, -0.05]);
+        let go = smooth(0.0, 0.7, k);
+        let at = lerp2(from, mouth, go);
+        let r =
+            (dune::BEAD * drops.max(1.0).cbrt() * 1.15 * l).max(2.5) * (1.0 - smooth(0.6, 1.0, k));
+        let r = r as f32;
+        p.disc(f(at), r, 0.9, [0.7, 0.8, 0.86, 0.55]);
+        p.disc(
+            [at[0] as f32 - r * 0.35, at[1] as f32 - r * 0.4],
+            r * 0.3,
+            0.8,
+            [1.0, 1.0, 1.0, 0.95],
+        );
+        // and the mouth glistens as it swallows
+        let shine = (smooth(0.6, 0.8, k) * (1.0 - smooth(0.8, 1.0, k))) as f32;
+        p.disc(
+            f(mouth),
+            (l * 0.03) as f32,
+            (l * 0.03) as f32,
+            [1.0, 1.0, 0.95, 0.8 * shine],
+        );
+    }
+}
+
+/// The fog on the wind: soft banks of it drifting across, thicker in some places than others, each with
+/// the glint of its drops, bending round the beetle as the air does (the drops that meet it are caught).
+pub fn motes(
+    p: &mut Painter,
+    view: &View,
+    middle: [f64; 2],
+    air: &Air,
+    motes: &[Mote],
+    blown: f64,
+) {
     let l = view.length();
-    let streak = (air.wind * l / 24.0 * 0.9).clamp(2.0, l * 0.3);
-    let a = (0.3 + 0.3 * air.gust) * air.fog.clamp(0.0, 1.0);
+    let a = (0.6 + 0.4 * air.gust) * air.fog.clamp(0.0, 1.0);
     if a <= 0.01 {
         return;
     }
-    let r = (l * 0.0045).max(0.8) as f32;
-    for m in motes.iter().filter(|m| m.alive) {
+    // the air parts round its body, a body's length across
+    let r2 = 0.45 * 0.45;
+    let speck = (l * 0.006).max(0.9) as f32;
+    for (k, m) in motes.iter().enumerate().filter(|(_, m)| m.alive) {
+        let y = m.y - 0.1;
+        let dy = y * r2 / (m.x * m.x + y * y + 0.12);
         let x = middle[0] + m.x * l;
-        let y = middle[1] - m.y * l;
-        p.line(
-            [(x - streak) as f32, y as f32],
+        let y = middle[1] - (m.y + dy) * l;
+        // where it came from on the wind, so a bank keeps together as it drifts
+        let s = m.x - blown;
+        let bank = (0.5 + 0.5 * (s * 0.9).sin() * (s * 0.37 + m.y * 0.8).cos()).powi(2);
+        let h = ((k as f64 * 0.618_034).fract() * 0.8 + 0.6) * l;
+        let r = (h * 0.3) as f32;
+        p.disc(
             [x as f32, y as f32],
             r,
-            r * 1.4,
-            [0.95, 0.96, 0.98, a as f32],
+            r,
+            [0.93, 0.94, 0.96, (0.02 + 0.07 * bank) as f32 * a as f32],
+        );
+        p.disc(
+            [x as f32, y as f32],
+            speck,
+            0.8,
+            [1.0, 1.0, 1.0, (0.25 + 0.35 * bank) as f32 * a as f32],
         );
     }
 }
 
-/// A kept beetle, small, at its place by the dune's foot: its belly as full as it drank, its paint mark.
+/// A kept beetle at its place by the dune's foot, its paint mark on its back and its belly as full as it
+/// drank: swollen round and shining with water if it drank well, a thin black wafer if it didn't.
 pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, lamps: f64) {
     let s = lamps.clamp(0.0, 1.0) as f32;
     let belly = (drank / FULL).clamp(0.0, 1.25);
     let c = [LACQUER[0] * s, LACQUER[1] * s, LACQUER[2] * s, 1.0];
-    let y = at[1];
-    // the shadow on the sand
+    let ground = at[1] + l * 0.26;
+    let br = l * (0.04 + 0.42 * belly);
+    // the body rides up on a full belly
+    let y = ground - l * 0.16 - br * 1.1;
     p.disc(
-        [at[0] as f32, (y + l * 0.2) as f32],
-        (l * 0.45) as f32,
-        (l * 0.2) as f32,
+        [at[0] as f32, ground as f32],
+        (l * 0.5) as f32,
+        (l * 0.15) as f32,
         [0.1, 0.05, 0.02, 0.35 * s],
     );
-    // legs
     for k in 0..3 {
         let hx = at[0] + (k as f64 - 1.0) * l * 0.22;
-        let fx = hx + (k as f64 - 1.0) * l * 0.12;
+        let fx = hx + (k as f64 - 1.0) * l * 0.14;
         p.line(
             f([hx, y]),
-            f([fx, y + l * 0.26]),
-            (l * 0.025).max(0.8) as f32,
+            f([fx, ground]),
+            (l * 0.03).max(0.8) as f32,
             0.8,
             c,
         );
     }
-    // the belly under, then the wing cases, the shield and head
     // the belly: its plates pushed apart as it fills, the pale joints between them showing
-    let br = l * (0.05 + 0.27 * belly);
-    let bc = [at[0] + l * 0.03, y + br * 0.45];
-    p.disc(f(bc), br as f32, 0.9, [0.4 * s, 0.28 * s, 0.18 * s, 1.0]);
+    let bc = [at[0] + l * 0.05, y + br * 0.35];
+    p.disc(f(bc), br as f32, 0.9, [0.17 * s, 0.11 * s, 0.08 * s, 1.0]);
     for k in 0..3 {
-        let dy = (k as f64 - 1.0) * br * 0.45;
+        let dy = (k as f64 - 1.0) * br * 0.42;
         p.line(
-            f([bc[0] - br * 0.8, bc[1] + dy]),
-            f([bc[0] + br * 0.8, bc[1] + dy]),
-            (br * 0.13) as f32,
+            f([bc[0] - br * 0.75, bc[1] + dy]),
+            f([bc[0] + br * 0.75, bc[1] + dy]),
+            (br * 0.06) as f32,
             0.9,
-            [0.09 * s, 0.07 * s, 0.05 * s, 1.0],
+            [0.66 * s, 0.53 * s, 0.4 * s, belly.min(1.0) as f32],
         );
     }
+    // the water in it shining through the stretched joints
+    p.disc(
+        [(bc[0] - br * 0.35) as f32, (bc[1] - br * 0.3) as f32],
+        (br * 0.28) as f32,
+        (br * 0.2) as f32,
+        [1.0, 0.97, 0.9, 0.7 * s * belly.min(1.0) as f32],
+    );
+    // the wing cases, the shield and head
     p.line(
         f([at[0] - l * 0.22, y]),
         f([at[0] + l * 0.2, y]),
@@ -318,18 +408,17 @@ pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, la
         0.9,
         c,
     );
-    // the lacquer's highlight
     p.line(
         f([at[0] - l * 0.15, y - l * 0.14]),
         f([at[0] + l * 0.12, y - l * 0.15]),
         (l * 0.03) as f32,
         1.5,
-        [1.0, 0.92, 0.8, 0.5 * s],
+        [1.0, 0.92, 0.8, 0.45 * s],
     );
     let k = COLOURS[player % PLAYERS];
     p.disc(
         f([at[0] + l * 0.05, y - l * 0.12]),
-        (l * 0.06) as f32,
+        (l * 0.07) as f32,
         1.0,
         [k[0] * s, k[1] * s, k[2] * s, 1.0],
     );
@@ -359,7 +448,7 @@ pub fn pose(view: &View, d: &Dune, shown_angle: f64) -> Pose {
     let l = view.length();
     let [w, h] = view.size;
     let crest = [view.stand(), view.dune_y(view.stand())];
-    let belly = (d.drank / FULL).clamp(0.0, 1.25);
+    let belly = d.belly();
     let standing = |angle: f64| Pose {
         at: [crest[0], crest[1] - d.lift() * l],
         length: l,
@@ -403,8 +492,8 @@ pub fn pose(view: &View, d: &Dune, shown_angle: f64) -> Pose {
         },
         Phase::Show(at) => {
             let k = d.t - at;
-            let front = [w * 0.56, h * 0.68];
-            let big = l * 1.45;
+            let big = (l * 1.45).min(w * 0.55);
+            let front = [w * 0.6, h * 0.66];
             let come = smooth(0.0, 1.6, k);
             // its belly filled up before you as the tune is played, a note a tenth
             let fill = smooth(0.5, 0.6 + 0.16 * (belly * 10.0).clamp(1.0, 10.0), k);

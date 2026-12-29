@@ -3,13 +3,12 @@
 use crate::dune::{Dune, Mark, PLAYERS};
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "A beetle drinking fog. Tilt to stand it on its head, or drag up.";
+pub const DEMO: &str = "A beetle drinking fog. Tilt left to tip its head down, or drag up.";
 
-pub const RULES_TEXT: [&str; 4] = [
-    "Before dawn at Gobabeb, in the Namib, fog blows in and a beetle climbs a dune to meet it.",
-    "How does it drink? It stands on its head into the wind, about 23 degrees. Fog gathers on its back and runs to its mouth.",
-    "Too steep in a gust and it tumbles. The fog lifts a few hours after sunrise.",
-    "The rules are above. Tilt to tip it, or drag up and hold. Pass it on: each beetle is kept, as full as it drank.",
+pub const RULES_TEXT: [&str; 3] = [
+    "Before dawn in the Namib, a beetle stands on its head in the fog.",
+    "Fog beads on its back and runs to its mouth. Too steep in a gust, it tumbles.",
+    "The rules are above. Tilt left or drag up to tip it. Pass it on.",
 ];
 
 pub fn style() -> info::Style {

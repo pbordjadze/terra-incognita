@@ -2,8 +2,8 @@
 //! (SOURCES.md). Before dawn at Gobabeb the fog blows in off the sea, and the fog-basking beetle stands on
 //! the crest with its back to the wind, head down, at about 23° (Nørgaard and Dacke, 2010). The fog's drops
 //! are carried on the wind (`Mote`); those that meet its back stay there as beads (`Bead`), and a bead runs
-//! down the back to its mouth once the back is steep enough to move it, a big bead sooner than a small one.
-//! A back held level keeps its beads until the sun dries them. Too steep, and a gust (which makes the hold
+//! down the back to its mouth once the back is steep enough to move it against the wind's drag, a big bead
+//! sooner than a small one. A back held level has its beads blown off its tail, or dried by the sun. Too steep, and a gust (which makes the hold
 //! harder) tips it over and it tumbles down the slip face, its beads thrown off, and climbs back. The sun
 //! rises and the fog lifts: the round is that one morning. Left alone, the beetle plays its own mornings.
 
@@ -40,7 +40,15 @@ const FOG_RATE: f64 = 95.0;
 pub const BEAD: f64 = 0.03;
 /// How much of its weight one drop is (percent): calibrated so a morning played well drinks about a third
 /// of its weight, as the best in the field did (SOURCES.md).
-pub const PERCENT_A_DROP: f64 = 0.17;
+pub const PERCENT_A_DROP: f64 = 0.22;
+/// The most it drinks that the belly is drawn for (percent of its weight).
+pub const FULL: f64 = 36.0;
+/// Drops a second its back catches stood well in thick fog (for `catching`).
+const CATCH_WELL: f64 = 9.0;
+/// How much the wind's drag on a bead counts against the back's slope (degrees, in the steady wind).
+const WIND_PUSH: f64 = 9.0;
+/// How often (s) the beetle left alone bows its head for a moment.
+const PILOT_EVERY: f64 = 11.0;
 
 pub const RULES: [&str; 3] = [
     "Drops run downhill",
@@ -64,6 +72,8 @@ pub enum Phase {
 pub struct Bead {
     pub u: f64,
     pub v: f64,
+    /// How fast it is running down the back now (backs a second), for the wet trail it leaves.
+    pub run: f64,
 }
 
 /// A drop of fog in the wind, in lengths from the beetle's middle (x right, y up), and its life.
@@ -124,6 +134,11 @@ pub struct Dune {
     pub caught: u32,
     pub gulps: u32,
     pub tumbles: u32,
+    /// How thickly the fog is settling on its back now (0..1), and the last gulp: how long ago (s) and
+    /// how many drops it was.
+    pub catching: f64,
+    pub sip: f64,
+    pub sip_drops: f64,
 }
 
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
@@ -174,6 +189,9 @@ impl Dune {
             caught: 0,
             gulps: 0,
             tumbles: 0,
+            catching: 0.0,
+            sip: 9.0,
+            sip_drops: 0.0,
         };
         // the air already full of fog
         for k in 0..MOTES / 2 {
@@ -195,6 +213,8 @@ impl Dune {
         self.tumble = None;
         self.drank = 0.0;
         self.player = None;
+        self.catching = 0.0;
+        self.sip = 9.0;
         self.gust_at = 2.5 + self.rng.uniform() * 3.0;
     }
 
@@ -269,6 +289,7 @@ impl Dune {
         }
         let dt = dt.min(0.1);
         self.t += dt;
+        self.sip += dt;
         self.gusts(dt);
         self.blown = (self.blown + self.wind() * dt) % 10_000.0;
         match self.phase {
@@ -350,6 +371,7 @@ impl Dune {
         let standing = self.standing();
         let (s, c) = self.angle.to_radians().sin_cos();
         let lift = self.lift();
+        let before = self.caught;
         for k in 0..MOTES {
             let m = self.motes[k];
             if !m.alive {
@@ -383,11 +405,19 @@ impl Dune {
             }
         }
         self.spawn = self.spawn.min(4.0);
+        // drops caught a second, as a part of what a back turned well into thick fog catches
+        let rate = f64::from(self.caught.wrapping_sub(before)) / dt / CATCH_WELL;
+        self.catching += (rate.min(1.5) - self.catching) * (1.0 - (-dt / 0.5).exp());
     }
 
     /// How high its middle stands (lengths): its hind legs straighten as it tips.
     pub fn lift(&self) -> f64 {
-        STANCE + 0.12 * self.angle.to_radians().sin().max(0.0)
+        STANCE + 0.12 * self.angle.to_radians().sin().max(0.0) + 0.22 * self.belly()
+    }
+
+    /// How full its belly is (0 empty .. 1 full, a little past at the most).
+    pub fn belly(&self) -> f64 {
+        (self.drank / FULL).clamp(0.0, 1.25)
     }
 
     fn catch(&mut self, u: f64) {
@@ -403,7 +433,11 @@ impl Dune {
             return;
         }
         if let Some(b) = self.beads.iter_mut().find(|b| b.v <= 0.0) {
-            *b = Bead { u, v: 1.0 };
+            *b = Bead {
+                u,
+                v: 1.0,
+                run: 0.0,
+            };
         } else if let Some(b) = self.beads.iter_mut().min_by(|a, b| a.v.total_cmp(&b.v)) {
             b.v += 1.0;
         }
@@ -411,6 +445,8 @@ impl Dune {
 
     fn drink(&mut self, drops: f64) {
         self.drank += drops * PERCENT_A_DROP;
+        self.sip = 0.0;
+        self.sip_drops = drops;
         self.gulps = self.gulps.wrapping_add(1);
     }
 
@@ -420,6 +456,8 @@ impl Dune {
         let dry = dt * (0.004 + 0.05 * smooth(2.0, 18.0, self.sun()));
         let running = self.on[0];
         let angle = self.angle;
+        // the wind drags each bead toward its tail, as if the back were tipped that much the other way
+        let push = WIND_PUSH * self.wind() / WIND;
         let mut drunk = 0.0;
         for b in self.beads.iter_mut() {
             if b.v <= 0.0 {
@@ -435,13 +473,16 @@ impl Dune {
             }
             // the incline toward its head here: its tilt, and the back's own curve
             let x = along(b.u);
-            let incline = angle + 0.25 * back_slope(x).atan().to_degrees();
+            let incline = angle + 0.25 * back_slope(x).atan().to_degrees() - push;
             // a bead holds until the slope beats its grip, sooner the bigger it is
             let grip = 17.0 - 9.0 * ((b.v - 1.0) / 8.0).clamp(0.0, 1.0);
             let over = incline.abs() - grip;
             if over > 0.0 {
                 let speed = 0.9 * (incline.abs().to_radians().sin() - grip.to_radians().sin());
                 b.u -= incline.signum() * speed * dt;
+                b.run = speed;
+            } else {
+                b.run *= (-dt / 0.15).exp();
             }
             if b.u <= 0.0 {
                 drunk += b.v;
@@ -470,6 +511,7 @@ impl Dune {
                     self.beads[i] = Bead {
                         u: (a.u * a.v + b.u * b.v) / v,
                         v,
+                        run: a.run.max(b.run),
                     };
                     self.beads[j] = Bead::default();
                 }
@@ -477,9 +519,14 @@ impl Dune {
         }
     }
 
-    /// The beetle left alone: it stands near the studied angle and eases off in the gusts.
+    /// The beetle left alone: a half-hearted stance, its head only a little down, so its beads mostly sit;
+    /// now and then it stands near the studied angle for a moment and a few run to its mouth. A reader
+    /// who holds it there drinks several times more.
     pub fn pilot(&self) -> f64 {
-        STUDIED + 4.0 - 14.0 * self.gust + (self.t * 0.7).sin() * 2.0
+        let k = (self.t / PILOT_EVERY).fract();
+        let bow = smooth(0.62, 0.67, k) * (1.0 - smooth(0.75, 0.8, k));
+        let timid = (self.t * 0.7).sin() * 1.5;
+        timid + (STUDIED - 6.0 - 6.0 * self.gust - timid) * bow
     }
 }
 
@@ -523,13 +570,19 @@ mod tests {
 
     #[test]
     fn standing_well_drinks_far_more_than_standing_level() {
-        let level = morning(3, |_| 0.0).0;
-        let good = morning(3, |d| d.pilot()).0;
-        let steep = morning(3, |_| 55.0);
-        assert!(good > 20.0 && good < 45.0, "good {good}");
-        assert!(level < good * 0.2, "level {level} good {good}");
-        assert!(steep.1 > 2, "a beetle stood too steep tumbles");
-        assert!(steep.0 < good * 0.6, "steep {} good {good}", steep.0);
+        for seed in 1..6 {
+            let level = morning(seed, |_| 0.0).0;
+            let good = morning(seed, |d| STUDIED + 4.0 - 14.0 * d.gust).0;
+            let held = morning(seed, |_| 25.0).0;
+            let alone = morning(seed, |d| d.pilot()).0;
+            let steep = morning(seed, |_| 55.0);
+            eprintln!("level {level:.1} alone {alone:.1} held {held:.1} good {good:.1}");
+            assert!(alone < good * 0.35, "left alone {alone} good {good}");
+            assert!(good > 20.0 && good < 45.0, "good {good}");
+            assert!(level < good * 0.2, "level {level} good {good}");
+            assert!(steep.1 > 2, "a beetle stood too steep tumbles");
+            assert!(steep.0 < good * 0.6, "steep {} good {good}", steep.0);
+        }
     }
 
     #[test]
