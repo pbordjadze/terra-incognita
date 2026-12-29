@@ -79,7 +79,9 @@ phone or tablet. Every page below was fetched on December 28, 2026; quotations a
 How it is done here, the long way: each sheet is two layers laid by hand (the kit's painter): the wax (white
 paraffin, or a wax crayon's colour) and the ink. The print shader puts a sheet of rough paper under them: wax
 catches on the tooth's peaks first, so a light rubbing leaves the hollows bare; then the dark ink soaks the bare
-paper, pools in the hollows, gathers at a wash's edge, and runs off the wax. The background is one painting,
+paper, pools in the hollows, gathers at a wash's edge, and runs off the wax to pool in a dark ring round each
+stroke; a crayon pressed hard fills the tooth solid, and only a light rubbing or a stroke's edge catches on the
+peaks. The background is one painting,
 made once (again when a comb is filled). The figures are a new sheet for each drawing, twelve a second on twos,
 and the camera exposes them over the background at less than full strength, adding their light, so they are
 semi-transparent where they are dark. The print has Eastmancolor's warmth and a print's grain, weave and
@@ -87,14 +89,21 @@ flicker, all slight. The paper's grain is a couple of points across, so the cray
 of that size; the heath is crayon strokes pressed hard, leaning with the wind, with bare paper between them
 that the ink takes; a wash dries with tide lines. The figures' sheet is washed black unevenly, so its own
 brushwork lies faintly over the whole frame, as the second exposure carries it. Invented: the Hubleys' palette
-for a summer day on the island (Moonbird is set at night); the dark crayon under each dancer (the bees making
-room for her), her figure-eight drawn in her box's colour, the landing boards with their fifteen places, the
+for a summer day on the island (Moonbird is set at night); the dark crayon under each dancer's figure (the bees
+making room for her), the figure-eight drawn in her box's colour with a line on to the box, the landing boards with their fifteen places, the
 honeycombs and each seat's colour along its shore: the game's, not the film's.
 
 The waggle dance's figure (`figures.rs`, `eight`): a run straight ahead, waggling, then a loop back to its start
 round one side, the next run, the loop round the other; the run's direction on the comb points the way to the
 site. On a swarm's surface the dance is the same figure (Seeley, Visscher and Passino 2006, as above). Here the
-run aims at the box on the screen, as if the screen were the sky.
+run aims at the box on the screen, as if the screen were the sky. Drawn, not measured: each loop is most of a
+circle beside the run, so the figure reads as an eight with the run across its waist; what she has run of this
+circuit is pressed hard and the rest of the figure lighter, so it moves with her; a figure is drawn only where it
+has room among the others (the rest dance without one), and a new dance takes the emptiest of a few places on
+the cluster.
+
+The match won: the winner's scouts' piping as a chord (the piping's ~200 Hz, its fifth and its third, coming in
+one by one), drawn on the piping, not heard on a swarm.
 
 ## The sound (`sound.rs`)
 

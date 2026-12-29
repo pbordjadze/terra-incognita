@@ -51,7 +51,7 @@ const FILL: (f64, f64) = (4.6, 7.4);
 const WON: (f64, f64, f64) = (6.6, 10.0, 13.5);
 /// Two taps on one side closer than this are one touch reported twice; every other finger counts.
 const TAP_GAP: f64 = 0.04;
-/// Seconds after a seat's last touch that it still counts as playing.
+/// Seconds after a finger last danced for a seat that it still counts as playing.
 const IDLE: f64 = 40.0;
 /// How near a finger must come to a rival dancer to butt her (points; at least a bee and a third).
 const REACH: f64 = 30.0;
@@ -72,6 +72,8 @@ pub struct Swarm {
     dances: Vec<Shown>,
     butts: Vec<Butt>,
     last_tap: [f64; SITES],
+    /// when a finger last danced for each seat (a butt alone doesn't make a seat a player)
+    played: [f64; SITES],
     t: f64,
     size: [u32; 2],
     ppp: f64,
@@ -193,6 +195,7 @@ impl Swarm {
         }
         let at = self.dance_at(p);
         self.hive.finger_dance(seat);
+        self.played[seat] = t;
         push(
             &mut self.dances,
             Shown {
@@ -279,7 +282,7 @@ impl Swarm {
         };
         // who is playing: a seat touched in the last while; when anyone is, the others' things go faint
         let t = self.t;
-        let playing = self.last_tap.map(|l| l >= 0.0 && t - l < IDLE);
+        let playing = self.played.map(|l| l >= 0.0 && t - l < IDLE);
         let anyone = playing.iter().any(|p| *p);
         let idle = playing.map(|p| anyone && !p);
         if let (Some(w), None) = (winner, self.shown_winner) {
@@ -496,6 +499,7 @@ impl Toy for Swarm {
             dances: Vec::with_capacity(48),
             butts: Vec::with_capacity(48),
             last_tap: [-1.0; SITES],
+            played: [-1.0; SITES],
             t: 0.0,
             size,
             ppp: ctx.ppp,

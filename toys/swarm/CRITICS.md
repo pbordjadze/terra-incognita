@@ -2,9 +2,10 @@
 
 The log of a fresh critic's verdicts, judged from screenshots and a clip only.
 
-Round 2's evidence: `plans/start.json`'s film (left alone, a phone, 30 s), `plans/table.json`'s (three players
+Round 3's evidence: `plans/start.json`'s film (left alone, a phone, 30 s), `plans/table.json`'s (three players
 round an iPad, 34 s: the boards filling, a split liftoff that settles again), `plans/match.json`'s (the end of a
-whole match: the third swarm, the third honeycomb, the winner shown big) and `plans/fingers.json` (five fingers
+whole match: the third swarm, the third honeycomb, the winner shown big with its piping chord; the middle
+minute's taps are played again to reach it) and `plans/fingers.json` (five fingers
 held at once). Films are made with `tools/toys/swarm/evidence.sh`.
 
 ## Round 0, the maker's own looking (not a critic)
@@ -47,3 +48,33 @@ What the maker changed for round 2:
 5. Each seat's colour runs along its own stretch of the shore, its lane of dashes from the swarm and its board;
    white is gone (rose, blue, turquoise, violet). On the swarm, a finger belongs to the side facing its box.
 Words: the rules say a honeycomb fills beside the box, and "Three honeycombs win"; "The rules are above." stays.
+
+## Round 2 (a fresh critic, from the round-2 stills and films): ship no, "next round should be mostly polish"
+
+Fixed since round 1: the score (boards and combs), the win moment. What it found, ranked:
+1. Each dance should be a clear moving figure-eight with a waggle line pointing at its box; they read as eggs or
+   eyes and barely trace a loop.
+2. Fade or hide the boxes of seats nobody is playing, so the table sees who is playing; on the phone make the
+   side boards readable, not thin rails.
+3. Spread out or thin the dancers in the centre so a finger can pick out its own or a rival's.
+4. The wax resist: heavier crayon strokes with ink pooled round them, not an even speckle on every edge.
+5. The win its own sound: a tonal accent when the match is won.
+Words: "Here the swarm itself is the recording, on the same kind of tape" was muddled.
+
+What the maker changed for round 3:
+1. Each loop is most of a circle beside the run, so the two make an eight with the waggle run across its waist,
+   and the run carries on past the loops as a line with an arrow's head toward the box. What she has run of this
+   circuit is pressed hard and the rest lighter, so the figure moves with her; the dark disc under her (the egg)
+   is gone, dark crayon runs only under the figure's lines.
+2. A seat nobody has danced for in 40 s, while someone else has, is rubbed lightly (its shore, lane, board, box
+   and combs), so the table sees who is playing; with nobody playing, all four stay bright. Board places are at
+   least 26 points, so a phone's long sides get boards to count.
+3. A new dance takes the emptiest of eight places on the cluster, and a figure is drawn only where it has room
+   (a finger's first): the rest dance without one, smaller, so the middle is a few figures, not a tangle. The
+   bees' own head-butts no longer scatter a figure's crayon (only a finger's does).
+4. A crayon pressed hard fills the paper's tooth solid; the ink that runs off the wax pools in a dark ring round
+   each stroke; the heath's hatching is pressed harder and wider, and fewer strokes.
+5. When the match is won, the winner's scouts' piping comes as a chord, note by note (its ~200 Hz, fifth and
+   third), as the winner's combs stand big.
+Words: the sound's museum card now says "Their film's sound is their two sons at play, taped at bedtime. Here
+the swarm makes the sound: wings, waggle buzzes and piping, taped the way theirs was."

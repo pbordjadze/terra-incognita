@@ -212,7 +212,7 @@ impl Tape {
                 kind: Kind::Chord,
                 dur: 3.4,
                 f: 200.0 * (1.0 + 0.06 * site as f32),
-                amp: 0.15,
+                amp: 0.3,
                 pan: PAN[site % 4] * 0.6,
                 ..OFF
             },
