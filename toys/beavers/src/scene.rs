@@ -3,7 +3,7 @@
 //! lodge in the pond and the winters' stumps on the near banks.
 
 use crate::beaver::LODGE_Z;
-use crate::go::Go;
+use crate::go::{End, Go, POND_BED};
 use crate::rng::Rng;
 use crate::table::{blade, stump, twig, Table};
 
@@ -153,72 +153,177 @@ fn hfill(t: &mut Table, edge: &[[f32; 2]], side: f32, lift: f32, dark: f32) {
     }
 }
 
-/// The lodge: a dome of sticks and mud standing in the pond, its door at the foot on the dam's side.
+/// The lodge: a dome of sticks and mud standing in the pond, its door a hole through the mud on the dam's
+/// side (so the lamp shines through it while it is dry), a stick over it. The pond's surface crosses it
+/// as a bright line, and under that line the dome is seen through the water, grey: the line climbing the
+/// door is the go.
+/// The lodge's dome as drawn: its depth, the pond's floor, its top and its half width at the foot (m).
+struct Dome {
+    z: f64,
+    bed: f64,
+    top: f64,
+    wide: f64,
+}
+
+impl Dome {
+    fn at(&self, t: &Table, x: f64, y: f64) -> [f32; 2] {
+        t.at(x, Go::lifted(y, self.z), self.z)
+    }
+    /// Its half width at height `y`.
+    fn half(&self, y: f64) -> f64 {
+        let u = ((y - self.bed) / (self.top - self.bed)).clamp(0.0, 1.0);
+        self.wide * (1.0 - u * u).sqrt()
+    }
+}
+
 pub fn lodge(t: &mut Table, go: &Go, frost: f32) {
-    let z = LODGE_Z;
-    let bed = 0.3;
-    let wide = 1.5;
-    let tall = 1.65;
-    let m = t.v.m(z) as f32;
-    let foot = t.at(0.0, bed, z);
-    // the mud body: horizontal strokes narrowing to the top
-    let rows = 14;
+    let d = Dome {
+        z: LODGE_Z,
+        bed: POND_BED,
+        // (they build it up as the pond rises: it always stands out of the water)
+        top: 1.15f64.max(go.stream.level + 0.3),
+        wide: 1.9,
+    };
+    let m = t.v.m(d.z) as f32;
+    dome(t, go, &d, m);
+    door(t, go, &d, m);
+    waterline(t, go, &d);
+    ending(t, go, &d, frost);
+}
+
+/// The mud body and its sticks.
+fn dome(t: &mut Table, go: &Go, d: &Dome, m: f32) {
+    let (bed, top) = (d.bed, d.top);
+    // the mud body: horizontal strokes narrowing to the top; what is under the water is seen paler
+    // through it, paler the deeper it lies
+    let level = go.stream.level;
+    let rows = 18;
+    let span = d.at(t, 0.0, bed)[1] - d.at(t, 0.0, top)[1];
     for k in 0..rows {
-        let u = (k as f32 + 0.5) / rows as f32;
-        let half = wide as f32 * m * (1.0 - u * u).sqrt();
-        let y = foot[1] - u * tall as f32 * m * 0.96;
+        let y = bed + (d.top - bed) * (k as f64 + 0.5) / rows as f64;
+        let h = d.half(y);
         let nd = t.nudge(0.3);
+        let (l, r) = (d.at(t, -h, y), d.at(t, h, y));
+        // (fainter the deeper it is: more water between it and the glass)
+        let dark = if y < level {
+            0.32 * ((y - bed) / (level - bed)).clamp(0.15, 1.0) as f32
+        } else {
+            0.93
+        };
         t.shade(
-            [foot[0] - half + nd[0], y],
-            [foot[0] + half + nd[0], y],
-            tall as f32 * m / rows as f32 * 0.75,
+            [l[0] + nd[0], l[1]],
+            [r[0] + nd[0], r[1]],
+            span / rows as f32 * 0.7,
             5.0,
-            0.93,
+            dark,
         );
     }
     // its sticks, poking out every way
     let mut g = Rng::new(go.seed ^ 0x10D6E);
-    for k in 0..34 {
-        let a = std::f32::consts::PI * (0.05 + 0.9 * g.unit() as f32);
-        let rr = 0.75 + 0.35 * g.unit() as f32;
-        let c = [
-            foot[0] + a.cos() * wide as f32 * m * rr,
-            foot[1] - a.sin() * tall as f32 * m * 0.96 * rr,
-        ];
-        let len = m * (0.5 + 0.5 * g.unit() as f32);
-        let ang = a + (g.signed() as f32) * 0.9;
+    for k in 0..40 {
+        let y = bed + (d.top - bed) * (0.05 + 0.95 * g.unit());
+        let x = d.half(y) * (0.6 + 0.45 * g.unit()) * g.signed().signum();
+        let (len_u, ang_u) = (g.unit() as f32, g.signed() as f32);
+        // under the water they are part of the pale dome
+        if y < level {
+            continue;
+        }
+        let c = d.at(t, x, y);
+        let len = m * (0.5 + 0.6 * len_u);
+        let ang = ang_u * 1.2 + if x < 0.0 { 0.3 } else { -0.3 };
         let d = [ang.cos() * len * 0.5, -ang.sin() * len * 0.5];
         twig(
             t,
             [c[0] - d[0], c[1] - d[1]],
             [c[0] + d[0], c[1] + d[1]],
-            m * 0.022,
+            m * 0.03,
             5.0,
             go.seed + k,
         );
     }
-    // the door: a hole through the mud, so the lamp's light comes through it
-    let top = go.door;
-    let low = bed + 0.08;
-    let level = go.stream.level;
-    let dw = 0.2 * m;
-    let a = t.at(0.0, low + 0.1, z - 1.0);
-    let b = t.at(0.0, top - 0.1, z - 1.0);
-    let wet = t.at(0.0, level.clamp(low + 0.1, top - 0.1), z - 1.0);
-    let x = foot[0];
-    // above the water the door shines; under it, only a little light gets down to it
-    t.glow([x, wet[1]], [x, b[1]], dw, 5.0, 0.95);
-    t.glow([x, a[1]], [x, wet[1]], dw, 5.0, 0.16);
+}
+
+/// The door: a hole through the mud, rounded at its top, and the stick laid over it.
+fn door(t: &mut Table, go: &Go, d: &Dome, m: f32) {
+    let (bed, level) = (d.bed, go.stream.level);
+    let low = bed + 0.06;
+    let door = go.door;
+    let dw = (d.at(t, 0.3, low)[0] - d.at(t, 0.0, low)[0]).abs();
+    let x = d.at(t, 0.0, low)[0];
+    let foot = d.at(t, 0.0, low)[1] - dw;
+    let crown = d.at(t, 0.0, door)[1] + dw;
+    let wet = d.at(t, 0.0, level.clamp(low, door))[1].clamp(crown, foot);
+    // above the water the door shines; under it only a little light gets down to it
+    if wet > crown {
+        t.glow([x, wet], [x, crown], dw, 2.0, 1.1);
+    }
+    t.glow([x, foot], [x, wet], dw, 2.0, 0.14);
+    let lintel = d.at(t, 0.0, door + 0.05)[1];
+    twig(
+        t,
+        [x - dw * 2.0, lintel + dw * 0.2],
+        [x + dw * 2.1, lintel - dw * 0.1],
+        m * 0.045,
+        2.0,
+        go.seed ^ 0xD00,
+    );
+}
+
+fn waterline(t: &mut Table, go: &Go, d: &Dome) {
+    let (bed, top, level) = (d.bed, d.top, go.stream.level);
+    let closed = ((go.ice - 0.9) / 0.1).clamp(0.0, 1.0) as f32;
+    // the pond's surface across the dome: under it the dome is seen through the water, grey, and the
+    // line itself catches the lamp
+    if level > bed && closed < 1.0 {
+        let wl = level.min(top);
+        let n = 8;
+        let row = (d.at(t, 0.0, bed)[1] - d.at(t, 0.0, wl)[1]) / n as f32;
+        for k in 0..n {
+            let y = bed + (wl - bed) * (k as f64 + 0.5) / n as f64;
+            let h = d.half(y) + 0.05;
+            t.glow(
+                d.at(t, -h, y),
+                d.at(t, h, y),
+                row * 0.75,
+                1.0,
+                0.2 * (1.0 - closed),
+            );
+        }
+        let h = d.half(wl) + 0.3;
+        let (l, r) = (d.at(t, -h, level), d.at(t, h, level));
+        t.glow(l, r, 1.4 * t.ppp, 0.8, 1.1);
+        t.shade(
+            [l[0], l[1] + 2.5 * t.ppp],
+            [r[0], r[1] + 2.5 * t.ppp],
+            0.8 * t.ppp,
+            0.6,
+            0.4,
+        );
+    }
+}
+
+/// The ending's marks on the lodge.
+fn ending(t: &mut Table, go: &Go, d: &Dome, frost: f32) {
+    let (bed, z, level) = (d.bed, d.z, go.stream.level);
+    let mut g = Rng::new(go.seed ^ 0xF205);
+    // won: the beavers going in at the door under the water, ring after ring spreading from it
+    if let Some((End::Won, at_t)) = go.end {
+        let since = (go.t - at_t) as f32;
+        for k in 0..4 {
+            let age = since - 0.45 * k as f32;
+            if (0.0..2.2).contains(&age) {
+                let r = 0.2 + 0.8 * age as f64;
+                let y = go.surf(z - 0.3);
+                crate::water::ring(t, 0.0, y, z - 0.3, r, 1.6 * (1.0 - age as f64 / 2.2));
+            }
+        }
+    }
     // frost: salt crystals sprinkled on the dome when the ice has closed over a dry door
     if frost > 0.0 {
-        for _ in 0..(90.0 * frost) as usize {
-            let a = std::f32::consts::PI * g.unit() as f32;
-            let rr = g.unit().sqrt() as f32;
-            let c = [
-                foot[0] + a.cos() * wide as f32 * m * rr,
-                foot[1] - a.sin() * tall as f32 * m * 0.96 * rr,
-            ];
-            t.glow(c, c, (0.6 + g.unit() as f32) * t.ppp, 0.5, 0.6 * frost);
+        for _ in 0..(120.0 * frost) as usize {
+            let y = level.max(bed) + (d.top - level.max(bed)) * g.unit();
+            let c = d.at(t, d.half(y) * g.signed(), y);
+            t.glow(c, c, (0.6 + g.unit() as f32) * t.ppp, 0.5, 0.7 * frost);
         }
     }
 }

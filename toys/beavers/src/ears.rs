@@ -4,7 +4,7 @@
 //! rises past a mark, a chord when the door goes under, and the ending's own.
 
 use crate::go::{End, Go};
-use crate::sim::{Cell, Event, ROWS};
+use crate::sim::{Cell, Event, Leak, ROWS};
 use crate::sound::{Hit, Sound, Trickle, VOICES};
 
 /// The Lydian mode on D (Hz), our choice: D E F♯ G♯ A B C♯.
@@ -25,6 +25,18 @@ pub struct Ears {
 fn step(k: i64) -> f32 {
     let k = k.clamp(0, 20);
     SCALE[(k % 7) as usize] * 2f32.powi((k / 7) as i32 - 1)
+}
+
+/// A leak as heard: its bubbles' rate and loudness from how far it falls, their size from its flow.
+pub fn trickle(l: &Leak) -> Trickle {
+    if l.loud <= 0.0 {
+        return Trickle::default();
+    }
+    Trickle {
+        rate: (l.loud * 12000.0).min(80.0) as f32,
+        radius: (1.2 + 40.0 * l.q.sqrt()) as f32,
+        level: (0.1 + 0.45 * l.fall.sqrt()).min(0.55) as f32,
+    }
 }
 
 impl Ears {
@@ -101,6 +113,7 @@ impl Ears {
                 }
                 End::Froze => {
                     sound.hit(Hit::Ice(1.0));
+                    sound.hit(Hit::Crack(1.0));
                     self.after(
                         t,
                         &[
@@ -149,11 +162,7 @@ impl Ears {
                     rush += l.q * (l.fall + 0.05);
                     continue;
                 }
-                let t = Trickle {
-                    rate: (l.loud * 12000.0).min(80.0) as f32,
-                    radius: (1.2 + 40.0 * l.q.sqrt()) as f32,
-                    level: (0.1 + 0.45 * l.fall.sqrt()).min(0.55) as f32,
-                };
+                let t = trickle(&l);
                 // keep the loudest
                 if let Some(slot) = heard
                     .iter_mut()

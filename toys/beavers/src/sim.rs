@@ -33,9 +33,9 @@ const ERODE_K: f64 = 9.0;
 
 /// The rules, as their switches name them.
 pub const RULES: [&str; 3] = [
-    "Build where it sounds",
-    "Seep through bare sticks",
-    "Freeze from the banks",
+    "Beavers mend what they hear",
+    "Bare sticks let water through",
+    "Ice closes in from the banks",
 ];
 pub const HEAR: usize = 0;
 pub const SEEP: usize = 1;

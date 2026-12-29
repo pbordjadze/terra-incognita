@@ -8,26 +8,27 @@ use crate::go::{End, Go};
 use crate::rng::Rng;
 use crate::table::Table;
 
-/// The pond's surface from the dam to its far bank, its edges, the net of light on it, the inflow.
+/// The pond's surface from the dam to its far bank, its edges, the net of light on it, the inflow. The
+/// water lies on the glass a little darker than the paper, so the ice, which is brighter, can be told
+/// from it, and the net of light on it moves.
 pub fn pond(t: &mut Table, go: &Go, clock: f64) {
     let l = go.stream.level;
     if l < 0.03 {
         return;
     }
-    let half = go.half();
     let far = go.far();
-    let n = 9;
-    let mut top = [[0.0f32; 2]; 9];
-    let mut bottom = [[0.0f32; 2]; 9];
-    for i in 0..n {
-        let u = i as f64 / (n - 1) as f64 * 2.0 - 1.0;
-        top[i] = t.at(u * go.half_at(far), l, far);
-        bottom[i] = t.at(u * half, l, 0.0);
-    }
-    t.band(&top, &bottom, 1.0, 0.2, false);
+    surface(
+        t,
+        go,
+        far,
+        |z| (-go.half_at(z), go.half_at(z)),
+        1.0,
+        0.34,
+        false,
+    );
     // the net of light: the surface's wavelets each bending the lamp's light into a short bright curve,
     // drifting with the current toward the dam
-    net(t, go, l, (0.1, far), clock, 0.08, go.seed);
+    net(t, go, None, (0.1, far), clock, 0.08, go.seed);
     // the stream coming in at the far end: churning brighter in a spate
     let spate = (go.stream.inflow / go.stream.base.max(1e-6) - 1.0).max(0.0) as f32;
     let m = t.v.m(far) as f32;
@@ -35,7 +36,7 @@ pub fn pond(t: &mut Table, go: &Go, clock: f64) {
     for _ in 0..(4.0 + 10.0 * spate.min(3.0)) as usize {
         let x = 0.35 * g.signed();
         let z = far - 0.6 * g.unit();
-        let p = t.at(x, l, z);
+        let p = t.at(x, go.surf(z), z);
         let len = m * (0.1 + 0.2 * g.unit() as f32) * (1.0 + spate);
         t.glow(
             p,
@@ -47,9 +48,37 @@ pub fn pond(t: &mut Table, go: &Go, clock: f64) {
     }
 }
 
+/// A band over the pond's surface from depth `far` to the dam, between the edges `xs(z)` gives (m),
+/// laid in two pieces, far to the lodge and the lodge to the dam, since the surface is drawn raised
+/// toward the back (`Go::lifted`).
+fn surface(
+    t: &mut Table,
+    go: &Go,
+    far: f64,
+    xs: impl Fn(f64) -> (f64, f64),
+    lift: f32,
+    k: f32,
+    light: bool,
+) {
+    let mid = LODGE_Z.min(far);
+    for (za, zb) in [(far, mid), (mid, 0.0)] {
+        if za - zb < 1e-3 {
+            continue;
+        }
+        let (a0, a1) = xs(za);
+        let (b0, b1) = xs(zb);
+        let ya = go.surf(za) + 0.01;
+        let yb = go.surf(zb) + 0.01;
+        let top = [t.at(a0, ya, za), t.at(a1, ya, za)];
+        let bottom = [t.at(b0, yb, zb), t.at(b1, yb, zb)];
+        t.band(&top, &bottom, lift, k, light);
+    }
+}
+
 /// The water's net of light between depths `zs` (m) at height `y`: short bright curves where the
-/// wavelets gather the light, each drifting at `drift` m/s (negative: toward you) and turning as it goes.
-fn net(t: &mut Table, go: &Go, y: f64, zs: (f64, f64), clock: f64, drift: f64, seed: u64) {
+/// wavelets gather the light, each drifting at `drift` m/s (negative: toward you) and turning as it goes;
+/// at height `y`, or on the pond's surface (None). Where the ice has come in, none.
+fn net(t: &mut Table, go: &Go, y: Option<f64>, zs: (f64, f64), clock: f64, drift: f64, seed: u64) {
     let mut g = Rng::new(seed);
     let span = zs.1 - zs.0;
     for _ in 0..56 {
@@ -61,6 +90,10 @@ fn net(t: &mut Table, go: &Go, y: f64, zs: (f64, f64), clock: f64, drift: f64, s
             0.9 + 0.3 * (-z)
         };
         let x = half * 0.92 * g.signed();
+        if y.is_none() && x.abs() > half * (1.0 - go.ice) {
+            continue;
+        }
+        let y = y.unwrap_or_else(|| go.surf(z));
         let ph = g.unit() * 6.3 + clock * (0.8 + g.unit());
         let len = 0.12 + 0.12 * g.unit();
         let ang = ph.sin() * 1.2;
@@ -79,76 +112,117 @@ fn net(t: &mut Table, go: &Go, y: f64, zs: (f64, f64), clock: f64, drift: f64, s
     }
 }
 
-/// The ice: frosted glass slid in from both banks over the pond, its edge feathered with crystals.
+/// The ice: frosted glass slid in from both banks over the pond, brighter than the water (it scatters the
+/// lamp's light), its edge a dark line where the glass's edge bends the light away, then needles of ice
+/// reaching out over the open water.
 pub fn ice(t: &mut Table, go: &Go) {
     let ice = go.ice;
     if ice <= 0.001 || go.stream.level < 0.03 {
         return;
     }
-    let l = go.stream.level;
-    let half = go.half();
     let far = go.far();
     let mut g = Rng::new(go.seed ^ 0x1CE);
-    let hf = go.half_at(far);
     for side in [-1.0, 1.0] {
-        let n = 6;
-        let mut top = [[0.0f32; 2]; 6];
-        let mut bottom = [[0.0f32; 2]; 6];
-        for i in 0..n {
-            let u = i as f64 / (n - 1) as f64 * ice;
-            top[i] = t.at(side * hf * (1.0 - u), l + 0.01, far);
-            bottom[i] = t.at(side * half * (1.0 - u), l + 0.01, 0.0);
-        }
-        // frosted glass: it scatters the lamp's light, so it lies milky over the darker water
-        t.band(&top, &bottom, 1.2, 0.1, false);
-        t.band(&top, &bottom, 1.2, 0.3, true);
-        // frost ferns grown across it, as crystals on frosted glass catch the lamp
-        let ferns = (26.0 * ice).ceil() as usize;
+        let edge = |z: f64| side * go.half_at(z) * (1.0 - ice);
+        surface(
+            t,
+            go,
+            far,
+            |z| (side * go.half_at(z), edge(z)),
+            1.2,
+            0.62,
+            true,
+        );
+        // frost ferns grown across it: the crystals' edges bend the light away, fine dark hairlines
+        let ferns = (30.0 * ice).ceil() as usize;
         for _ in 0..ferns {
             let z = far * g.unit().powf(0.8);
             let u = g.unit() * ice;
             let x = side * go.half_at(z) * (1.0 - u);
-            let a = t.at(x, l, z);
+            let a = t.at(x, go.surf(z), z);
             let len = t.v.m(z) as f32 * (0.15 + 0.25 * g.unit() as f32);
             let ang = (g.signed() * 1.4) as f32;
             let d = [ang.cos() * len, ang.sin() * len * 0.35];
             let b = [a[0] + d[0], a[1] + d[1]];
-            t.glow(a, b, 0.5 * t.ppp, 1.0, 0.5);
+            t.shade(a, b, 0.45 * t.ppp, 0.6, 0.4);
             for k in 1..4 {
                 let v = k as f32 / 4.0;
                 let p = [a[0] + d[0] * v, a[1] + d[1] * v];
                 let q = [p[0] - d[1] * 0.4 + d[0] * 0.15, p[1] + d[0] * 0.14];
-                t.glow(p, q, 0.45 * t.ppp, 1.0, 0.4);
+                t.shade(p, q, 0.4 * t.ppp, 0.6, 0.3);
             }
         }
+        if ice >= 0.999 {
+            continue;
+        }
+        // the glass's edge, front to back through the lodge's depth
+        let zs = [0.0, LODGE_Z.min(far) * 0.5, LODGE_Z.min(far), far];
+        for w in zs.windows(2) {
+            let a = t.at(edge(w[0]), go.surf(w[0]), w[0]);
+            let b = t.at(edge(w[1]), go.surf(w[1]), w[1]);
+            t.shade(a, b, 1.1 * t.ppp, 0.4, 0.75);
+            let o = side as f32 * 1.6 * t.ppp;
+            t.glow([a[0] + o, a[1]], [b[0] + o, b[1]], 0.9 * t.ppp, 0.6, 0.8);
+        }
         // the growing edge: needles of ice reaching out over the open water
-        if ice < 0.999 {
-            for k in 0..10 {
-                let z = far * (k as f64 + g.unit()) / 10.0;
-                let x = side * go.half_at(z) * (1.0 - ice);
-                let a = t.at(x, l, z);
-                let reach = t.v.m(z) as f32
-                    * (0.04 + 0.2 * (g.unit() as f32).powi(2))
-                    * (ice * 6.0).min(1.0) as f32;
-                let ang = (g.signed() * 0.9) as f32;
-                let b = [
-                    a[0] - side as f32 * reach * ang.cos(),
-                    a[1] + reach * ang.sin() * 0.4,
-                ];
-                t.glow(a, b, 0.6 * t.ppp, 1.0, 0.45);
-                // a needle branches
-                let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-                t.glow(
-                    mid,
-                    [mid[0] - side as f32 * reach * 0.3, mid[1] - reach * 0.12],
-                    0.5 * t.ppp,
-                    1.0,
-                    0.35,
-                );
-            }
-            let a = t.at(side * half * (1.0 - ice), l, 0.0);
-            let b = t.at(side * hf * (1.0 - ice), l, far);
-            t.glow(a, b, 0.7 * t.ppp, 1.0, 0.25);
+        for k in 0..14 {
+            let z = far * (k as f64 + g.unit()) / 14.0;
+            let a = t.at(edge(z), go.surf(z), z);
+            let reach = t.v.m(z) as f32
+                * (0.06 + 0.24 * (g.unit() as f32).powi(2))
+                * (ice * 6.0).min(1.0) as f32;
+            let ang = (g.signed() * 0.9) as f32;
+            let b = [
+                a[0] - side as f32 * reach * ang.cos(),
+                a[1] + reach * ang.sin() * 0.4,
+            ];
+            t.glow(a, b, 0.7 * t.ppp, 1.0, 0.6);
+            // a needle branches
+            let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+            t.glow(
+                mid,
+                [mid[0] - side as f32 * reach * 0.3, mid[1] - reach * 0.12],
+                0.5 * t.ppp,
+                1.0,
+                0.45,
+            );
+        }
+    }
+}
+
+/// The ice shut over a dry door: the seam where the two sheets met flashing white, then cracks running
+/// out from it as the sheet settles.
+pub fn seam(t: &mut Table, go: &Go) {
+    let Some((End::Froze, at)) = go.end else {
+        return;
+    };
+    let since = (go.t - at) as f32;
+    let far = go.far();
+    let k = 0.35 + 1.2 * (1.0 - since / 1.2).max(0.0);
+    let zs = [0.0, LODGE_Z.min(far) * 0.5, LODGE_Z.min(far), far];
+    for w in zs.windows(2) {
+        let a = t.at(0.0, go.surf(w[0]), w[0]);
+        let b = t.at(0.0, go.surf(w[1]), w[1]);
+        t.glow(a, b, 1.6 * t.ppp, 0.6, k);
+    }
+    let mut g = Rng::new(go.seed ^ 0xC2AC);
+    let grow = (since / 1.5).min(1.0);
+    for _ in 0..12 {
+        let z = far * g.unit();
+        let mut p = t.at(0.0, go.surf(z), z);
+        let m = t.v.m(z) as f32;
+        let mut ang = (g.signed() * 0.5) as f32
+            + if g.unit() < 0.5 {
+                0.0
+            } else {
+                std::f32::consts::PI
+            };
+        for _ in 0..4 {
+            let len = m * 0.25 * grow;
+            let q = [p[0] + ang.cos() * len, p[1] + ang.sin() * len * 0.3];
+            t.shade(p, q, 0.6 * t.ppp, 0.4, 0.6);
+            p = q;
+            ang += (g.signed() * 0.6) as f32;
         }
     }
 }
@@ -167,21 +241,25 @@ pub fn tail(t: &mut Table, go: &Go, clock: f64) {
     }
     t.band(&top, &bottom, 1.0, 0.16, false);
     let speed = 0.25 + 18.0 * go.stream.out.min(0.1);
-    net(t, go, y, (-1.8, 0.0), clock, -speed, 77);
+    net(t, go, Some(y), (-1.8, 0.0), clock, -speed, 77);
 }
 
 /// The beavers: a head and back above the water and a wake behind, or a soft shape under it; at the end of
 /// a lost go, sitting on the lodge.
 pub fn beavers(t: &mut Table, go: &Go, fx: &Fx, clock: f64) {
-    let l = go.stream.level;
     let dry = matches!(go.end, Some((End::Froze | End::Broke | End::Passed, _)));
     for (i, b) in go.colony.b.iter().enumerate() {
         if on_dam(b).is_some() {
             continue;
         }
-        let m = t.v.m(b.z) as f32;
+        // cut out a little larger than life, so they can be followed at a phone's size
+        let m = t.v.m(b.z) as f32 * 1.5;
         let sit = dry && matches!(b.doing, Doing::Still) && (b.z - LODGE_Z).abs() < 0.3;
-        let y = if sit { 1.55 + 0.05 * i as f64 } else { l };
+        let y = if sit {
+            Go::lifted(1.14 + 0.03 * i as f64, b.z)
+        } else {
+            go.surf(b.z)
+        };
         let at = t.at(b.x * if sit { 0.8 } else { 1.0 }, y, b.z);
         let under = if sit { 0.0 } else { b.under as f32 };
         let dark = 0.95 * (1.0 - 0.72 * under);
@@ -242,7 +320,14 @@ pub fn beavers(t: &mut Table, go: &Go, fx: &Fx, clock: f64) {
         }
     }
     for r in &fx.ripples {
-        ring(t, r.x, l, r.z, r.age * 0.55, r.k * (1.0 - r.age / 2.4));
+        ring(
+            t,
+            r.x,
+            go.surf(r.z),
+            r.z,
+            r.age * 0.55,
+            r.k * (1.0 - r.age / 2.4),
+        );
     }
 }
 

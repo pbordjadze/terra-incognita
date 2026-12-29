@@ -41,7 +41,9 @@ centimetre takes longer. A cell with water pouring over it at speed erodes, a st
 down while the pond stands well above it is a breach. The freeze is a clock, not weather: ice creeps from both
 banks over a go's 80–94 seconds, and the falling alder leaves count the autumn down. A beaver's trip (fetch, carry,
 dive and work) takes seconds, not the hours it would. The valley, the alders and the stone are drawn, not
-surveyed.
+surveyed. The lodge, its door and the pond's far reach are drawn more than twice as tall as they are
+(`Go::lifted`), so that the waterline climbing the door can be seen at a phone's size; the beavers are cut
+out half again larger than life. The lodge grows with the pond so that it always stands out of the water.
 
 ## The look
 
@@ -90,4 +92,4 @@ a single bubble in water at standard pressure" the frequency times the radius is
 releases bubbles at a rate set by how loud it is, their radius by its flow, so a wide gap gurgles low and a
 thin seep ticks high; a leak under the tailwater makes none. Water over the crest is a rush of filtered pink noise,
 the stream coming in a far babble. A stick knocks, mud squelches, a diving beaver splashes, a tail slaps the water
-(the alarm), ice rings like thin glass, and a torn stick tumbles.
+(the alarm), ice rings like thin glass, and a torn stick tumbles. When the ice shuts over the pond it booms an
