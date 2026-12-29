@@ -37,12 +37,20 @@ const AMBLE: f64 = 0.5;
 /// A dog's top speed (m/s) under a finger, and left to itself.
 const DOG_RUN: f64 = 12.0;
 const DOG_SELF: f64 = 7.8;
+/// A young dog's (the toy's side in a match nobody plays against it): slower, and slow to read its sheep.
+const DOG_YOUNG: f64 = 4.2;
+/// How often a dog left to itself looks again at its sheep (s), and a young one.
+const REPLAN: f64 = 0.3;
+const REPLAN_YOUNG: f64 = 1.4;
 /// How near a dog comes to a sheep when it keeps off (3 r_a in the paper).
 const KEEP: f64 = 2.8;
 /// A sheep's body radius for walls (m).
 const BODY: f64 = 0.45;
 /// The longest round (s): then the whistle goes and the pen with more wins.
 pub const WHISTLE: f64 = 30.0;
+/// After a level whistle the next sheep penned wins; if none is by this (s), the judge gives the round to
+/// the dog that has worked its sheep longer (`Flock::worked`).
+pub const LAST: f64 = 40.0;
 
 pub use crate::field::{left, Field, GATE, PEN_BACK, PEN_D, PEN_W};
 
@@ -121,6 +129,13 @@ pub struct Flock {
     replan: [f64; 2],
     /// which dog steps first this step
     turn: bool,
+    /// each dog left to itself that is a young one (the toy's side when a player has taken the other)
+    pub young: [bool; 2],
+    /// each pen's gate held open by its handler (shut, no sheep goes in)
+    pub open: [bool; 2],
+    /// how long each dog has worked its sheep this round (s: on its feet within a flight distance of one),
+    /// the judge's points at the last whistle
+    pub worked: [f64; 2],
 }
 
 fn add(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
@@ -178,6 +193,9 @@ impl Flock {
             near: Vec::with_capacity(SHEEP),
             replan: [0.0; 2],
             turn: false,
+            young: [false; 2],
+            open: [true; 2],
+            worked: [0.0; 2],
         };
         f.gather();
         f
@@ -215,6 +233,7 @@ impl Flock {
         for s in &mut self.sheep {
             s.p = [(s.p[0] - m[0]) * flip[0], (s.p[1] - m[1]) * flip[1]];
         }
+        self.worked = [0.0; 2];
         for k in 0..2 {
             let d = &mut self.dogs[k];
             d.p = self.field.post(k);
@@ -368,28 +387,72 @@ impl Flock {
         }
     }
 
-    fn dog_step(&mut self, k: usize, dt: f64, finger: Option<[f64; 2]>, mine: bool, free: bool) {
+    /// Where seat k's dog is going this step: its finger, or (left to itself) its own plan, looked at
+    /// again a few times a second; nowhere while it may not run.
+    fn goal(
+        &mut self,
+        k: usize,
+        dt: f64,
+        finger: Option<[f64; 2]>,
+        mine: bool,
+        free: bool,
+    ) -> Option<[f64; 2]> {
         self.replan[k] -= dt;
-        let goal = if !free {
-            None
-        } else if mine {
-            finger
-        } else {
-            if self.replan[k] <= 0.0 {
-                self.replan[k] = 0.3 + 0.1 * self.rng.unit();
-                let g = self.plan(k);
-                let (hw, hl) = (self.field.hw - 0.8, self.field.hl - 0.8);
-                self.dogs[k].goal = [g[0].clamp(-hw, hw), g[1].clamp(-hl, hl)];
-            }
-            Some(self.dogs[k].goal)
-        };
+        if !free {
+            return None;
+        }
+        if mine {
+            return finger;
+        }
+        if self.replan[k] <= 0.0 {
+            let (every, err) = if self.young[k] {
+                (REPLAN_YOUNG, 3.0)
+            } else {
+                (REPLAN, 0.0)
+            };
+            self.replan[k] = every * (1.0 + 0.33 * self.rng.unit());
+            let g = self.plan(k);
+            // (a young dog reads its sheep roughly)
+            let g = [
+                g[0] + err * self.rng.signed(),
+                g[1] + err * self.rng.signed(),
+            ];
+            let (hw, hl) = (self.field.hw - 0.8, self.field.hl - 0.8);
+            self.dogs[k].goal = [g[0].clamp(-hw, hw), g[1].clamp(-hl, hl)];
+        }
+        Some(self.dogs[k].goal)
+    }
+
+    /// Seat k's dog has worked its sheep for `dt` more if it is on its feet within a flight distance of one.
+    fn count_work(&mut self, k: usize, dt: f64, free: bool) {
+        let d = &self.dogs[k];
+        let p = d.p;
+        let working = !d.down
+            && free
+            && self
+                .sheep
+                .iter()
+                .any(|s| s.penned.is_none() && len(sub(s.p, p)) < FLIGHT);
+        if working {
+            self.worked[k] += dt;
+        }
+    }
+
+    fn dog_step(&mut self, k: usize, dt: f64, finger: Option<[f64; 2]>, mine: bool, free: bool) {
+        let goal = self.goal(k, dt, finger, mine, free);
         let keep_off = self.on[1];
         // the nearest loose sheep, and the flock's middle (for swinging round it)
         let mid = self.middle();
         let d = &self.dogs[k];
         let mut want = [0.0, 0.0];
         // (the flock's middle and reach, for swinging round it)
-        let top = if mine { DOG_RUN } else { DOG_SELF };
+        let top = if mine {
+            DOG_RUN
+        } else if self.young[k] {
+            DOG_YOUNG
+        } else {
+            DOG_SELF
+        };
         if let Some(g) = goal {
             // round a pen, not into its hurdles
             let g = self.field.route(d.p, g);
@@ -436,8 +499,13 @@ impl Flock {
             d.face = unit(add(mul(d.face, 0.9), mul(to, 0.1)));
         }
         d.flank *= (-dt / 0.6).exp();
-        let p = d.p;
-        let pushed = self.out_of_hurdles(p, 0.5);
+        self.count_work(k, dt, free);
+        let p = self.dogs[k].p;
+        // a dog is never in a pen: it works them in from outside the gate
+        let p = (0..2)
+            .find(|&j| self.field.inside(j, p, -0.4))
+            .map_or(p, |j| self.field.gate(j));
+        let pushed = self.out_of_hurdles(p, 0.5, [true, true]);
         self.dogs[k].p = pushed;
     }
 
@@ -477,12 +545,24 @@ impl Flock {
         Some((mul(unit(add(tangent, outward)), speed), side))
     }
 
-    /// `p` moved out of any hurdle it is closer to than `r`.
-    fn out_of_hurdles(&self, mut p: [f64; 2], r: f64) -> [f64; 2] {
-        for (i, h) in self.field.barriers().into_iter().enumerate() {
-            let k = i / 7;
+    /// `p` moved out of any hurdle it is closer to than `r`, and of each gate shut across its pen's mouth
+    /// (`gates`).
+    fn out_of_hurdles(&self, mut p: [f64; 2], r: f64, gates: [bool; 2]) -> [f64; 2] {
+        let mut all = [[0.0; 4]; 16];
+        all[..14].copy_from_slice(&self.field.barriers());
+        for k in 0..2 {
+            let (front, _) = self.field.front(k);
+            // (a gap's width of nothing when the gate stands open)
+            all[14 + k] = if gates[k] {
+                [-GATE * 0.5, front, GATE * 0.5, front]
+            } else {
+                [1e6, 1e6, 1e6, 1e6]
+            };
+        }
+        for (i, h) in all.into_iter().enumerate() {
+            let k = if i >= 14 { i - 14 } else { i / 7 };
             // (a wing is a stone wall, thicker than a hurdle)
-            let r = if i % 7 >= 5 {
+            let r = if i < 14 && i % 7 >= 5 {
                 r + crate::field::WALL
             } else {
                 r
@@ -624,10 +704,11 @@ impl Flock {
                 x,
             });
         }
-        let q = self.out_of_hurdles(self.sheep[i].p, BODY);
+        let shut = [!self.open[0], !self.open[1]];
+        let q = self.out_of_hurdles(self.sheep[i].p, BODY, shut);
         self.sheep[i].p = q;
         for k in 0..2 {
-            if self.field.inside(k, q, BODY * 0.6) {
+            if self.open[k] && self.field.inside(k, q, BODY * 0.6) {
                 self.sheep[i].penned = Some(k);
                 let count = self.penned(k);
                 self.events.push(Event::Penned { seat: k, count });
@@ -637,7 +718,7 @@ impl Flock {
 
     /// At a pen's mouth the handler, holding the gate open, turns a sheep in.
     fn mouth(&self, p: [f64; 2]) -> [f64; 2] {
-        for k in 0..2 {
+        for k in (0..2).filter(|&k| self.open[k]) {
             let ([x0, y0, x1, y1], face) = self.field.pen(k);
             let front = if face > 0.0 { y1 } else { y0 };
             let out = (p[1] - front) * face;

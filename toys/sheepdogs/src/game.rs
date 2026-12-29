@@ -1,15 +1,17 @@
 //! The match: two seats on one screen, each a handler whose finger is their dog, one flock, first to three
 //! rounds. A round is won by the first to pen more than half the flock, or, when the whistle goes, by the
-//! pen holding more. Before the first touch (and in Terra's card) both dogs work by themselves; a seat
-//! whose player has gone quiet is worked by its own dog again until a finger comes back to it.
+//! pen holding more; level at the whistle, the next sheep penned wins, and at the last whistle the dog
+//! that worked its sheep longer. Before the first touch (and in Terra's card) both dogs work by themselves. In a match,
+//! a seat a finger has touched is that player's to the match's end: lifted, their dog lies down and their
+//! gate is shut. A seat no finger has touched in the match is the toy's young dog, slower than a player's.
 
-use crate::flock::{Event as FlockEvent, Field, Flock, MAJORITY, WHISTLE};
+use crate::flock::{Event as FlockEvent, Field, Flock, LAST, MAJORITY, WHISTLE};
 use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
 use toy_kit::seats::Seats;
 use toy_kit::{Phase, PointerEvent};
 
-/// How long a seat stays its player's after their finger lifts (s): the dog lies down and waits.
-const QUIET: f64 = 9.0;
+/// How long a handler holds his gate open after his player's finger lifts (s).
+const HOLD_GATE: f64 = 1.0;
 /// Before a match, how long a decided round stands before the flock is let out again (s).
 const READY_PAUSE: f64 = 2.5;
 
@@ -69,6 +71,10 @@ impl Place {
     }
 }
 
+fn sub2(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
 /// What the toy hears from a step of the game (beyond the match's own events).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cue {
@@ -88,6 +94,8 @@ pub struct Game {
     pub finger: [Option<(u64, [f64; 2])>; 2],
     /// when each seat was last touched (the toy's clock)
     pub touched: [f64; 2],
+    /// each seat a finger has played in this match (its player's until the match ends)
+    pub played: [bool; 2],
     /// before a match: when the last round was decided, to let the flock out again
     decided: Option<f64>,
     ready_for: f64,
@@ -97,15 +105,21 @@ pub struct Game {
 
 impl Game {
     pub fn new(points: [f64; 2]) -> Game {
+        Game::seeded(points, 1925)
+    }
+
+    /// A game whose flock is let out by `seed` (the tests' many matches).
+    pub fn seeded(points: [f64; 2], seed: u64) -> Game {
         let seats = Seats::facing(2, points);
         let place = Place::new(&seats);
         Game {
-            flock: Flock::new(place.field(), 1925),
+            flock: Flock::new(place.field(), seed),
             seats,
             m: Match::new(rules()),
             place,
             finger: [None, None],
             touched: [f64::NEG_INFINITY; 2],
+            played: [false; 2],
             decided: None,
             ready_for: 0.0,
             t: 0.0,
@@ -121,8 +135,13 @@ impl Game {
 
     /// Whether seat k's dog is its player's now (else it works by itself).
     pub fn mine(&self, k: usize) -> bool {
-        self.m.stage() != Stage::Ready
-            && (self.finger[k].is_some() || self.t - self.touched[k] < QUIET)
+        self.m.stage() != Stage::Ready && self.played[k]
+    }
+
+    /// Whether seat k's gate is held open: always by a dog's own handler, and by a player's while their
+    /// finger is on their dog (and a moment after).
+    pub fn open(&self, k: usize) -> bool {
+        !self.mine(k) || self.finger[k].is_some() || self.t - self.touched[k] < HOLD_GATE
     }
 
     pub fn pointer(&mut self, e: &PointerEvent) {
@@ -138,7 +157,17 @@ impl Game {
         match e.phase {
             Phase::Down => {
                 self.touched[k] = e.t;
-                if self.m.touch(e.t) {
+                let was = self.m.stage();
+                let took = self.m.touch(e.t);
+                let now = self.m.stage();
+                if matches!(was, Stage::Ready | Stage::Won { .. }) && now != was {
+                    // a new match: no one has played a seat in it yet
+                    self.played = [false; 2];
+                }
+                if now != Stage::Ready {
+                    self.played[k] = true;
+                }
+                if took {
                     return;
                 }
                 self.finger[k] = Some((e.id, at));
@@ -183,6 +212,9 @@ impl Game {
         let free = matches!(stage, Stage::Ready | Stage::Playing { .. });
         let fingers = [0, 1].map(|k| self.finger[k].map(|(_, p)| p));
         let mine = [self.mine(0), self.mine(1)];
+        let in_match = stage != Stage::Ready;
+        self.flock.young = [0, 1].map(|k| in_match && !mine[k]);
+        self.flock.open = [0, 1].map(|k| self.open(k));
         let dt = dt.clamp(0.0, 0.25);
         let n = (dt / (1.0 / 60.0)).ceil().max(1.0) as usize;
         for _ in 0..n {
@@ -201,19 +233,40 @@ impl Game {
         }
     }
 
-    /// A round being played: the first to more than half the flock, or the whistle.
+    /// A round being played: the first to more than half the flock, or at the whistle the pen holding more;
+    /// level, the next sheep penned; and at the last whistle, the dog that has worked its sheep longer.
     fn judge(&mut self, for_s: f64) {
         let p = [self.flock.penned(0), self.flock.penned(1)];
         if p[0] >= MAJORITY || p[1] >= MAJORITY {
             self.m
                 .point(Outcome::Seat(if p[0] >= MAJORITY { 0 } else { 1 }));
-        } else if for_s >= WHISTLE {
-            self.m.point(match p[0].cmp(&p[1]) {
-                std::cmp::Ordering::Greater => Outcome::Seat(0),
-                std::cmp::Ordering::Less => Outcome::Seat(1),
-                std::cmp::Ordering::Equal => Outcome::Draw,
+        } else if for_s >= WHISTLE && p[0] != p[1] {
+            self.m.point(Outcome::Seat(usize::from(p[1] > p[0])));
+        } else if for_s >= LAST {
+            // the judge's points: the dog that has worked its sheep longer
+            let w = self.flock.worked;
+            self.m.point(if w[0] > w[1] {
+                Outcome::Seat(0)
+            } else if w[1] > w[0] {
+                Outcome::Seat(1)
+            } else {
+                // (neither has worked: the dog nearer the flock)
+                let m = self.flock.middle().map_or([0.0, 0.0], |(m, _)| m);
+                let d = [0, 1].map(|k| crate::flock::len_of(sub2(self.flock.dogs[k].p, m)));
+                if d[0] < d[1] {
+                    Outcome::Seat(0)
+                } else if d[1] < d[0] {
+                    Outcome::Seat(1)
+                } else {
+                    Outcome::Draw
+                }
             });
         }
+    }
+
+    /// Whether the round being played is past its whistle, level: the next sheep penned wins.
+    pub fn sudden(&self) -> bool {
+        matches!(self.m.stage(), Stage::Playing { for_s } if for_s >= WHISTLE)
     }
 
     /// Before a match, the two dogs work by themselves, round after round.
@@ -252,3 +305,7 @@ impl Game {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "duel_tests.rs"]
+mod duel_tests;
