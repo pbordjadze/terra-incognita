@@ -10,7 +10,7 @@ pub fn rules() -> info::Rules {
         &[
             "October dawns here: cold air drains south down the valley, the wind above it north.",
             "So a balloon steers by height, and hot air lifts late. The rules are above.",
-            "Grab the key off the pole: tilt forward to burn, back to vent, or hold. Pass the phone.",
+            "Grab the key off the pole before the sun is up: tilt forward to burn, back to vent, or hold. Pass the phone.",
         ],
         "",
     )

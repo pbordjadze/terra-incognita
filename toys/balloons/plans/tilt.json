@@ -1,17 +1,19 @@
-{"_": "Played by tilt, from how the phone is held (50 degrees back). Red tilts forward and the burner roars; late, the balloon climbs out of the cold air into the wind above, which carries it back north. Tilted back, it vents and sinks into the drainage wind again, south toward the pole; a last burn, early, brings the basket up to the key, and red takes it. The phone passed on, blue tilts nothing, sinks under the key, and a blue cross stays where it came nearest.", "size": [1179, 2556], "ppp": 3, "seconds": 56, "fps": 24, "events": [
-    {"t": 0.1, "gravity": [0, -0.766, -0.643]}, 
-    {"t": 2.0, "gravity": [0, -0.574, -0.819], "for": 0.3}, 
-    {"t": 10.0, "gravity": [0, -0.766, -0.643], "for": 0.3}, 
-    {"t": 14.0, "gravity": [0, -0.906, -0.423], "for": 0.3}, 
-    {"t": 18.0, "gravity": [0, -0.766, -0.643], "for": 0.3}, 
-    {"t": 26.0, "gravity": [0, -0.574, -0.819], "for": 0.3}, 
-    {"t": 27.5, "gravity": [0, -0.766, -0.643], "for": 0.3}, 
-    {"t": 40.0, "gravity": [0, -0.866, -0.5], "for": 0.8}
-  ], "film": {"from": 0.0, "to": 56.0, "every": 0.041666667}, "shots": [
-    {"t": 5.0, "name": "burn"}, 
-    {"t": 11.0, "name": "climb"}, 
-    {"t": 17.0, "name": "north"}, 
-    {"t": 27.0, "name": "south"}, 
-    {"t": 36.2, "name": "grab"}, 
-    {"t": 37.5, "name": "cheer"}, 
+{"_": "Played by tilt, from how the phone is held (50 degrees back). Red tilts forward and the burner roars; late, the balloon climbs out of the cold air into the wind above, which carries it back north. Tilted back, it vents and sinks into the drainage wind again, south toward the pole; a last burn, read off the dotted line ahead, brings the basket up to the key, and red takes it. The phone passed on, a nudge starts blue's morning; blue tilts forward for under two seconds and takes the key on the first pass, the sun lower than it was for red.", "size": [1179, 2556], "ppp": 3, "seconds": 56, "fps": 24, "events": [
+    {"t": 0.1, "gravity": [0, -0.766, -0.643]},
+    {"t": 0.5, "gravity": [0, -0.574, -0.819], "for": 0.2},
+    {"t": 6.5, "gravity": [0, -0.766, -0.643], "for": 0.2},
+    {"t": 14.0, "gravity": [0, -0.906, -0.423], "for": 0.2},
+    {"t": 17.0, "gravity": [0, -0.766, -0.643], "for": 0.2},
+    {"t": 22.0, "gravity": [0, -0.574, -0.819], "for": 0.2},
+    {"t": 24.0, "gravity": [0, -0.766, -0.643], "for": 0.2},
+    {"t": 36.0, "gravity": [0, -0.643, -0.766], "for": 0.2},
+    {"t": 36.4, "gravity": [0, -0.766, -0.643], "for": 0.2},
+    {"t": 37.5, "gravity": [0, -0.574, -0.819], "for": 0.2},
+    {"t": 39.25, "gravity": [0, -0.766, -0.643], "for": 0.2}
+  ], "shots": [
+    {"t": 5.0, "name": "burn"},
+    {"t": 17.0, "name": "north"},
+    {"t": 27.0, "name": "south"},
+    {"t": 35.0, "name": "grab"},
+    {"t": 44.0, "name": "first pass"},
     {"t": 55.5, "name": "marks"}], "audio": true}

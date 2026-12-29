@@ -12,3 +12,12 @@ standing out from the others | Also: ~60 words where ~40 would do; "each colour'
 film should show big climbs and descents riding both winds | Ship: no
 Code review: HIGH, the held angle goes stale (40 s ease: a phone picked up off a table vents all morning;
 a handover takes the angle mid-handover); the tilt angle wraps at ±180°.
+
+## Round 2 · 2026-12-28 ET · build f5a6706 · critic: a fresh subagent started by the batch's coordinator
+First: it reads now: two winds, loops, the grab, tracks, a ghost to beat | Weakest: the pole and key still
+about a fortieth of the screen, lost among background balloons in the low band; the round's end and score
+unclear: dawn is the only clock, unmarked | Change: the pole and key twice the size, the balloons near it
+washed out; each player's time in the world; the low wind's arrows brighter; the handover marked in the
+world, not a cut | Also: ~45 words, fine; north and south against left and right minor | Ship: not yet
+Playtest (touch bots, round-1 build): input barely changed a round's length (22–30 s for every bot); a good
+player should do visibly better, and an untouched balloon should score nothing.
