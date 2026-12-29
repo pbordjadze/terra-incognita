@@ -41,3 +41,38 @@ The critic's five fixes, ranked, and what changed for round 2:
    tasselled ties.
 5. *Stray marks.* The brown boat oval is gone, and so are the white rings and the fish's arc-shaped leaps.
 - The warming polls one pipeline at a time, so in a browser each compiles in a slice of its own.
+
+## Round 2 · 2026-12-29 ET · verdict: not yet
+
+The critic saw a crimson proscenium, a painted coast and blue bay, oil lamps along the bottom, dark shark
+shapes drifting below the surface and spotted heads breaking it: a theatre, pretty, but the sharks are the
+subject and read as murk and stamps. Its fixes, ranked, and what changed for round 3:
+
+1. *The submerged sharks merge into one grey-blue smear with splayed fins; the heads don't join the bodies.*
+   Ten sharks on the whole cloth, not thirteen, and two (not three) at the opening's eggs, well apart. They
+   keep room on the screen as well as in the sea: a far shark whose body would lie over a nearer one's
+   turns away along the cloth. Under the water a nearer body hides a farther one (the farther no longer
+   darkens it), with a pale edge of water between, so two never thicken into one mass. Each body is
+   darkest just under the surface where it meets its head and fin, its fins fainter than its body, its
+   spots' ghost showing; the pectoral fin and the tail's lobes are smaller and swept back. The spawn's
+   slick is laid under the bodies now, so a feeding shark's body shows through it, joined to its head.
+2. *Spots and heads are stamped vector shapes.* The spots are dabs of a round brush, each its own size,
+   turn and stretch, some missing, the hairs across them, laid loosely so they don't line up; the back is
+   painted in strokes along the body, the belly brushed in, the card's edge ragged with the brush's hairs.
+   The head is rounder and the open mouth a gape at its front, not a wedge.
+3. *Ships, forts, town and lamps are flat; a fort floats on a green stalk.* The small brush's pieces are
+   laid on with a brush: their outlines uneven, their flats dragged with hairs, then strokes over them
+   each one colour taken from the piece. The furled sails are shaded bundles with folds; the forts'
+   stone is lit on one face. High Knoll is a broad hill now, its fort crowning it. The lamps' brass and
+   glass are brushed, their outlines a little uneven.
+4. *The cliffs' evenly spaced dark bands; three near-identical stacks.* The bands were the gullies' noise
+   on its lattice: the gullies wander now, each its own width. Flagstaff is a broad rounded hill,
+   Sugarloaf a thin steep pinnacle with a shoulder; James Valley's head no longer shows as a pale strip
+   in the far peaks.
+5. *The footlight pools read as cool cyan haze.* Each pool is round at the cloth's foot and spreads as it
+   rises; the light warms what it lights (an oil lamp's yellow added as well as multiplied), so on the
+   blue sea it reads golden.
+- *The tuna are grey pills:* they are fish, a spindle body with a forked tail, dark back and silver belly.
+- *Sound: peaks at -0.3 dBFS; the hiss tires.* The hall has a ceiling: untouched to a knee, then bent
+  softly to 0.6 (the plans peak at -5.5 dBFS). The sea machine's peas are sparser, lower and quieter: a
+  rustle, not a hiss.

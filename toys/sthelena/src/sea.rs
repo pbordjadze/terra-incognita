@@ -14,8 +14,9 @@ pub const RULES: [&str; 3] = [
     "Keep to the lee",
 ];
 
-/// The sharks in the whole length of the cloth (about a hundred are round the island at once).
-pub const SHARKS: usize = 13;
+/// The sharks in the whole length of the cloth (about a hundred are round the island at once; a few
+/// figures, each one clear, tell it better than a crowd).
+pub const SHARKS: usize = 10;
 /// Patches of spawn alive at once.
 pub const PATCHES: usize = 4;
 /// The cloth's length in cloth heights, and the stretch the sharks keep to.
@@ -141,8 +142,8 @@ impl Sea {
                 ..Shark::default()
             };
         }
-        // a few males courting: each follows the female beside it
-        for i in [1usize, 5, 9] {
+        // the males courting: each follows the female beside it
+        for i in [5usize, 9] {
             sharks[i].follows = Some(i - 1);
         }
         let mut sea = Sea {
@@ -167,12 +168,8 @@ impl Sea {
             p.radius = 6.0;
             p.boil = 0.9;
         }
-        let place = [
-            (0, -0.07, 36.0, 0.3),
-            (3, 0.04, 31.0, 2.9),
-            (2, 0.16, 46.0, 3.3),
-        ];
-        for (i, dx, z, h) in place {
+        // two at the eggs, well apart
+        for (i, dx, z, h) in [(0, -0.09, 38.0, 0.3), (2, 0.12, 30.0, 2.9)] {
             let s = &mut self.sharks[i];
             s.x = px + dx;
             s.z = z;
@@ -181,16 +178,24 @@ impl Sea {
         }
         // the courting pair crossing the near water
         let (f, m) = (4, 5);
-        self.sharks[f].x = home + 0.17;
-        self.sharks[f].z = 24.0;
+        self.sharks[f].x = home + 0.2;
+        self.sharks[f].z = 22.0;
         self.sharks[f].heading = 2.9;
         self.sharks[f].depth = 0.5;
-        self.sharks[m].x = home + 0.30;
-        self.sharks[m].z = 26.0;
+        self.sharks[m].x = home + 0.36;
+        self.sharks[m].z = 23.0;
         self.sharks[m].heading = 3.0;
-        self.sharks[m].depth = 0.9;
-        self.sharks[1].follows = Some(0);
+        self.sharks[m].depth = 0.8;
+        self.sharks[1].follows = None;
+        self.sharks[3].follows = None;
         self.sharks[5].follows = Some(4);
+        // the two on their own, out along the coast
+        for (i, x, z, h) in [(1, 0.7, 60.0, 0.2), (3, 1.45, 55.0, 3.0)] {
+            let s = &mut self.sharks[i];
+            s.x = x;
+            s.z = z;
+            s.heading = h;
+        }
         // and along the coast, for the crank to find: the tuna spawning off Sugarloaf with sharks at it,
         // and a pair under Ladder Hill
         let (sx, sz) = (0.43, 44.0);
@@ -200,25 +205,21 @@ impl Sea {
             p.radius = 7.0;
             p.boil = 0.6;
         }
-        for (i, dx, z, h) in [
-            (6, -0.03, 45.0, 0.2),
-            (7, 0.05, 40.0, 3.0),
-            (8, 0.12, 30.0, 3.1),
-        ] {
+        for (i, dx, z, h) in [(6, -0.05, 46.0, 0.2), (7, 0.08, 34.0, 3.0)] {
             let s = &mut self.sharks[i];
             s.x = sx + dx;
             s.z = z;
             s.heading = h;
             s.depth = 0.15;
         }
-        for (i, x, z) in [(10, 1.2, 28.0), (11, 1.27, 33.0)] {
+        for (i, x, z) in [(8, 1.2, 28.0), (9, 1.3, 30.0)] {
             let s = &mut self.sharks[i];
             s.x = x;
             s.z = z;
             s.heading = 0.1;
             s.depth = 0.4;
         }
-        self.sharks[11].follows = Some(10);
+        self.sharks[9].follows = Some(8);
     }
 
     /// Skipjack tuna spawn at a place on the sea: a boil of fish, and their eggs spreading on the surface.
@@ -370,20 +371,35 @@ impl Sea {
         (h, 0.8 + 0.2 * s.seed, false)
     }
 
-    /// The bearing away from the nearest shark that is too close, and how close (0..1).
+    /// The bearing away from the nearest shark that is too close, and how close (0..1): too close in the
+    /// sea, or on the screen, where a far shark's body seen down through the water would lie over a nearer
+    /// one's (then away along the cloth, so the two figures stand clear of each other).
     fn crowd(&self, l: &Layout, i: usize) -> Option<(f32, f32)> {
         let s = &self.sharks[i];
         let mut best: Option<(f32, f32)> = None;
+        let mut take = |b: f32, close: f32| {
+            if best.is_none_or(|o: (f32, f32)| close > o.1) {
+                best = Some((b, close));
+            }
+        };
         for (j, o) in self.sharks.iter().enumerate() {
-            if j == i || s.follows == Some(j) {
+            if j == i || s.follows == Some(j) || o.follows == Some(i) {
                 continue;
             }
             let dx = (o.x - s.x) * metres_per_x(l, s.z);
             let dz = o.z - s.z;
             let room = 0.55 * (s.length + o.length);
             let d = dx.hypot(dz);
-            if d < room && best.is_none_or(|b| 1.0 - d / room > b.1) {
-                best = Some(((-dz).atan2(-dx), 1.0 - d / room));
+            if d < room {
+                take((-dz).atan2(-dx), 1.0 - d / room);
+            }
+            let (ls, lo) = (s.length * l.f / s.z, o.length * l.f / o.z);
+            let dxp = (o.x - s.x) * l.hc;
+            let dyp = l.f * crate::stage::EYE * (1.0 / o.z - 1.0 / s.z);
+            let wide = 0.6 * (ls + lo);
+            if dxp.abs() < wide && dyp.abs() < 0.3 * (ls + lo) {
+                let away = if dxp > 0.0 { std::f32::consts::PI } else { 0.0 };
+                take(away, 1.0 - dxp.abs() / wide);
             }
         }
         best

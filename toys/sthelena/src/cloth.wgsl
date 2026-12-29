@@ -13,7 +13,7 @@ struct BU { v: array<vec4<f32>, 4> };
 struct Stroke { at: vec2<f32>, cover: f32, hair: f32, shade: f32, edge: f32 };
 
 // A layer of strokes on a jittered grid turned to `ang`, each about `len` long and `wid` wide; of the
-// strokes reaching `p`, the one laid last. Each is turned up to `turn` (radians) its own way. `keep` picks the strokes by the region their brush came down in.
+// strokes reaching `p`, the one laid last. Each is turned up to `turn` (radians) its own way. `keep` picks the strokes by the region their brush came down in (below 0, all of them).
 fn strokes(p: vec2<f32>, ang: f32, turn: f32, len: f32, wid: f32, seed: f32, keep: i32) -> Stroke {
   let d = vec2<f32>(cos(ang), sin(ang));
   let n = vec2<f32>(-d.y, d.x);
@@ -45,7 +45,7 @@ fn strokes(p: vec2<f32>, ang: f32, turn: f32, len: f32, wid: f32, seed: f32, kee
       let order = hash2(id + seed + 5.1);
       if (cov > 0.02 && order > top) {
         let at = c.x * len * d + c.y * wid * n;
-        if (region(at) == keep || (keep == 9 && region(at) >= 2 && region(at) <= 3)) {
+        if (keep < 0 || region(at) == keep || (keep == 9 && region(at) >= 2 && region(at) <= 3)) {
           top = order;
           best = Stroke(at, cov, hair, h2.x * 2.0 - 1.0, e);
         }
@@ -120,11 +120,13 @@ fn cliffs(p: vec2<f32>) -> vec3<f32> {
   }
   // the faces turned to the light, the gullies in shadow running down, the grey-green scrub on the tops
   let face = clamp(-slope * 0.8, -1.0, 1.0);
-  let gully = ss(0.62, 0.8, noise2(vec2<f32>(p.x * 90.0, p.y * 7.0)));
+  // the gullies wander down the faces, each its own width, none on a ruled spacing
+  let gx = p.x * 75.0 + 2.6 * noise2(p * vec2<f32>(18.0, 11.0)) + 1.3 * noise2(p * vec2<f32>(60.0, 25.0));
+  let gully = ss(0.68, 0.86, noise2(vec2<f32>(gx, p.y * 5.0 + 0.4 * gx))) * (0.4 + 0.6 * noise2(p * vec2<f32>(25.0, 4.0)));
   // the Barn's dark basalt, ribbed with upright grooves; Flagstaff green higher up its rounded top
   let barn = 1.0 - ss(0.16, 0.22, p.x);
   rock = mix(rock, vec3<f32>(0.3, 0.26, 0.26) * (0.8 + 0.4 * noise2(vec2<f32>(p.x * 160.0, p.y * 4.0))), barn * 0.8);
-  var c = rock * (1.0 + 0.22 * face) * (1.0 - 0.3 * gully);
+  var c = rock * (1.0 + 0.22 * face) * (1.0 - 0.24 * gully);
   let green = 0.3 * bump(p.x, 0.29, 0.07);
   let scrub = ss(0.78 - green, 0.92 - green, up + 0.1 * (noise2(p * 90.0) - 0.5));
   c = mix(c, mix(vec3<f32>(0.5, 0.52, 0.36), vec3<f32>(0.64, 0.6, 0.42), noise2(p * 50.0)), scrub);
@@ -207,27 +209,51 @@ fn lay(c: vec3<f32>, s: Stroke, k: f32) -> vec3<f32> {
   return mix(c, paint, s.cover);
 }
 
-fn details(p: vec2<f32>, c0: vec3<f32>) -> vec3<f32> {
-  var c = c0;
+// What the small brush paints over the design (the town, the forts, the battery, the ships, the boat,
+// Egg Island): (colour, coverage).
+fn details(p: vec2<f32>) -> vec4<f32> {
+  var c = vec4<f32>(0.0);
   let up = HZ - p.y;
   if (up > 0.0) {
-    let tw = town(p);
-    c = mix(c, tw.rgb, tw.a);
-    let l = ladder(p);
-    c = mix(c, l.rgb, l.a);
-    let kf = knoll_fort(p);
-    c = mix(c, kf.rgb, kf.a);
+    c = over(c, town(p));
+    c = over(c, ladder(p));
+    c = over(c, knoll_fort(p));
   }
-  let m = munden(p);
-  c = mix(c, m.rgb, m.a);
-  let e = egg_island(p);
-  c = mix(c, e.rgb, e.a);
-  let brig = ship(p, vec2<f32>(1.42, 0.432), 0.45, 2);
-  c = mix(c, brig.rgb, brig.a);
-  let whaler = ship(p, vec2<f32>(0.76, 0.456), 1.0, 3);
-  c = mix(c, whaler.rgb, whaler.a);
-  let wb = whaleboat(p, vec2<f32>(1.1, 0.468), 1.0);
-  c = mix(c, wb.rgb, wb.a);
+  c = over(c, munden(p));
+  c = over(c, egg_island(p));
+  c = over(c, ship(p, vec2<f32>(1.42, 0.432), 0.45, 2));
+  c = over(c, ship(p, vec2<f32>(0.76, 0.456), 1.0, 3));
+  c = over(c, whaleboat(p, vec2<f32>(1.1, 0.468), 1.0));
+  return c;
+}
+fn over(c: vec4<f32>, x: vec4<f32>) -> vec4<f32> {
+  return vec4<f32>(mix(c.rgb, x.rgb, x.a), max(c.a, x.a));
+}
+
+// The small brush's work: a thin underpainting of the pieces, then two layers of short strokes, each of
+// one colour taken from the piece where its brush came down, so the edges are a brush's edges and the
+// flat colours break into strokes.
+fn small_brush(p: vec2<f32>, c0: vec3<f32>) -> vec3<f32> {
+  // (the pieces all lie in this stretch of the cloth)
+  if (p.x < 0.48 || p.x > 1.65 || p.y < 0.165 || p.y > 0.49) {
+    return c0;
+  }
+  // the piece's outline as a brush leaves it, a little uneven
+  let pj = p + (vec2<f32>(noise2(p * 2600.0), noise2(p * 2600.0 + 9.0)) - 0.5) * 0.0011;
+  let d0 = details(pj);
+  if (d0.a <= 0.0) {
+    return c0;
+  }
+  // laid on with a loaded brush, its hairs dragging along the stroke
+  let hair = bristle(p, vec2<f32>(1.0, 0.2), 0.006, 0.0009);
+  var c = mix(c0, d0.rgb * (0.88 + 0.22 * hair), d0.a);
+  // then strokes over it, each one colour taken from the piece where its brush came down
+  let s = strokes(p, 0.15, 0.5, 0.009, 0.0022, 6.0, -1);
+  if (s.cover > 0.0) {
+    let d = details(s.at);
+    let paint = d.rgb * (1.0 + 0.1 * s.shade) * (0.9 + 0.14 * s.hair);
+    c = mix(c, paint, s.cover * d.a * d0.a * 0.55);
+  }
   return c;
 }
 
@@ -243,9 +269,7 @@ fn details(p: vec2<f32>, c0: vec3<f32>) -> vec3<f32> {
     c = lay(c, strokes(p, 0.0, 0.04, 0.06, 0.007, 5.0, 4), 0.6);
   }
   // the small brush's work, its strokes showing too
-  let fine = details(p, c);
-  let touched = step(0.002, length(fine - c));
-  c = mix(c, fine * (0.88 + 0.24 * bristle(p, vec2<f32>(1.0, 0.25), 0.012, 0.0015)), touched);
+  c = small_brush(p, c);
   // the distemper's chalk: pale, matte, a little uneven in its density
   c = mix(c, vec3<f32>(0.9, 0.88, 0.82), 0.04 + 0.05 * fbm(p * 18.0));
   // what years of touring did: brown stains, the creases where it was rolled, a sewn seam

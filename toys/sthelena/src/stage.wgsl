@@ -28,11 +28,13 @@ fn footlight(px: vec2<f32>, t: f32, flick: f32) -> vec3<f32> {
   let n = max(floor(w / (LAMP_GAP * hc)), 1.0);
   for (var i = 0.0; i < n; i = i + 1.0) {
     let x = lamp_x(i, hc, w);
-    let q = vec2<f32>((px.x - x) / (hc * 0.09), up / 0.3);
-    warm = warm + 0.5 * exp(-dot(q, q)) * flame(i, t, flick);
+    // each lamp's pool: round where it is thrown on the cloth's foot, spreading and fading as it rises
+    let q = vec2<f32>((px.x - x) / (hc * (0.05 + 0.09 * min(up, 0.6))), up / 0.24);
+    warm = warm + 0.6 * exp(-dot(q, q)) * flame(i, t, flick);
   }
-  warm = warm + 0.22 * exp(-up / 0.12) + 0.12 * exp(-up / 0.45);
-  return vec3<f32>(0.78, 0.79, 0.82) + vec3<f32>(1.0, 0.7, 0.36) * warm;
+  warm = warm + 0.22 * exp(-up / 0.1) + 0.1 * exp(-up / 0.5);
+  // the lamps' light is the yellow of an oil flame
+  return vec3<f32>(0.78, 0.79, 0.82) + vec3<f32>(0.75, 0.42, 0.1) * warm;
 }
 
 // A side curtain of the proscenium, gathered to a tie and falling to the stage: (colour, coverage).
@@ -98,14 +100,17 @@ fn footboard(px: vec2<f32>, t: f32, flick: f32) -> vec4<f32> {
   let n = max(floor(w / (LAMP_GAP * hc)), 1.0);
   let i = clamp(floor(px.x / (w / n)), 0.0, n - 1.0);
   let x = lamp_x(i, hc, w);
-  let q = vec2<f32>((px.x - x) / hc, (px.y - yf) / hc);
+  // painted with a small brush, as the cloth is: the outlines a little uneven, the strokes showing
+  let jit = (vec2<f32>(noise2(px * 0.09), noise2(px * 0.09 + 5.0)) - 0.5) * 0.0016;
+  let q = vec2<f32>((px.x - x) / hc, (px.y - yf) / hc) + jit;
+  let hair = bristle(px, vec2<f32>(0.1, 1.0), 9.0, 1.4);
   // the brass font and the chimney's swell
   let font = abs(q.x) < 0.017 - q.y * 0.2 && q.y > -0.004 && q.y < 0.016;
   let sw = (q.y + 0.017) / 0.008;
   let r = 0.0085 + 0.004 * exp(-sw * sw);
   let glass = abs(q.x) < r && q.y > -0.045 && q.y <= -0.004;
   if (font) {
-    c = vec4<f32>(vec3<f32>(0.62, 0.46, 0.22) * (0.8 + 0.4 * ss(0.017, -0.01, q.x)), 1.0);
+    c = vec4<f32>(vec3<f32>(0.62, 0.46, 0.22) * (0.8 + 0.4 * ss(0.017, -0.01, q.x)) * (0.82 + 0.3 * hair), 1.0);
   }
   if (glass) {
     let f = flame(i, t, flick);
@@ -113,7 +118,7 @@ fn footboard(px: vec2<f32>, t: f32, flick: f32) -> vec4<f32> {
     let fz = (q.y + 0.016) / 0.008;
     let flame = exp(-fx * fx - fz * fz) * f;
     let g = mix(vec3<f32>(0.95, 0.78, 0.5), vec3<f32>(1.0, 0.97, 0.85), flame);
-    c = vec4<f32>(g * (0.85 + 0.15 * abs(q.x) / r), 0.85 + 0.15 * flame);
+    c = vec4<f32>(g * (0.8 + 0.15 * abs(q.x) / r) * (0.9 + 0.16 * hair), 0.85 + 0.15 * flame);
   }
   return c;
 }
@@ -154,15 +159,23 @@ fn inside_box(px: vec2<f32>, k: i32) -> bool {
   c = c * (0.94 + 0.07 * mix(weft, warp, over) + 0.03 * (slub - 0.5));
   let under = c;
   if (px.y > yh - hc * 0.3 && px.y < yf + hc * 0.01) {
-    for (var k = 0; k < SHARKS; k = k + 1) {
-      if (inside_box(px, k)) {
-        let body = shark(px, k, c, false);
-        c = mix(c, body.rgb, body.a);
-      }
-    }
+    // the tuna's spawn on the water; then the bodies under it, far to near, seen through the slick as
+    // through the sea: a nearer one hides a farther one, with the water between the two showing as a
+    // pale edge, so two figures never darken into one mass
     for (var k = 0; k < PATCHES; k = k + 1) {
       let p = spawn_patch(px, k, t, under);
       c = mix(c, p.rgb, p.a);
+    }
+    let water = c;
+    var seen = 0.0;
+    for (var k = 0; k < SHARKS; k = k + 1) {
+      if (inside_box(px, k)) {
+        let body = shark(px, k, water, false);
+        let edge = 4.0 * body.a * (1.0 - body.a) * seen;
+        c = mix(c, body.rgb, body.a);
+        c = mix(c, water * 1.04, edge * 0.7);
+        seen = max(seen, body.a);
+      }
     }
     for (var k = 0; k < SHARKS; k = k + 1) {
       if (inside_box(px, k)) {
@@ -175,7 +188,10 @@ fn inside_box(px: vec2<f32>, k: i32) -> bool {
   let slack = 1.0 + 0.03 * sin(px.x / size.x * 9.42 + 0.4 * sin(t * 0.37)) * (0.6 + 0.4 * sin(px.y / hc * 5.0));
   c = c * slack;
   // lit by the footlights from below, shadowed by the valance above
-  c = c * footlight(px, t, flick);
+  let lit = footlight(px, t, flick);
+  // (and it warms what it lights as well as brightening it: an oil lamp's glow on blue water reads
+  // golden, not pale)
+  c = c * lit + vec3<f32>(0.3, 0.17, 0.03) * max(lit.r - 0.78, 0.0) / 0.75;
   c = c * (1.0 - 0.35 * exp(-max(px.y - yv, 0.0) / (hc * 0.05)));
   let board = footboard(px, t, flick);
   c = mix(c, board.rgb, board.a);

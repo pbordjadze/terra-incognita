@@ -20,9 +20,11 @@ fn seg_d(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
 // The near cliffs and hills.
 fn main_h(x: f32) -> f32 {
   let barn = 0.25 * plateau(x, -0.3, 0.17, 0.05) + 0.012 * sin(x * 41.0) * plateau(x, -0.3, 0.14, 0.04);
-  let fb = bump(x, 0.29, 0.1);
-  let flag = 0.2 * fb * fb + 0.02 * bump(x, 0.29, 0.03);
-  let sugar = 0.205 * pow(max(1.0 - abs(x - 0.43) / 0.075, 0.0), 0.85);
+  // Flagstaff's broad rounded hill; Sugarloaf's steep thin pinnacle with a shoulder on its seaward side
+  let fu = (x - 0.285) / 0.135;
+  let flag = 0.185 * pow(max(1.0 - fu * fu, 0.0), 0.42) + 0.008 * sin(x * 70.0) * step(abs(fu), 1.0);
+  let su = abs(x - 0.435) / 0.07;
+  let sugar = 0.225 * pow(max(1.0 - su, 0.0), 1.7) + 0.06 * bump(x, 0.46, 0.03);
   let munden = (0.12 + 0.018 * sin(x * 23.0)) * plateau(x, 0.55, 0.84, 0.05);
   let ladder = (0.2 + 0.004 * sin(x * 60.0)) * plateau(x, 0.985, 1.24, 0.012);
   let west = (0.17 - 0.13 * max(x - 1.3, 0.0)) * plateau(x, 1.2, 1.9, 0.06);
@@ -38,9 +40,9 @@ fn main_h(x: f32) -> f32 {
 }
 // What shows inside the valleys and over the cliffs: the valleys' heads climbing inland, and High Knoll.
 fn back_h(x: f32) -> f32 {
-  let james = (0.1 + 0.12 * ss(0.88, 1.0, x)) * plateau(x, 0.86, 1.0, 0.05);
+  let james = (0.1 + 0.05 * ss(0.88, 1.0, x)) * plateau(x, 0.86, 1.0, 0.05);
   let rupert = 0.09 * plateau(x, 0.49, 0.56, 0.03);
-  let knoll = 0.24 * bump(x, 1.12, 0.07);
+  let knoll = 0.245 * bump(x, 1.12, 0.2);
   let lemon = 0.1 * plateau(x, 1.5, 1.56, 0.03);
   return max(max(james, rupert), max(knoll, lemon));
 }
@@ -119,7 +121,9 @@ fn ladder(p: vec2<f32>) -> vec4<f32> {
   }
   let fort = p.x > 1.019 && p.x < 1.06 && p.y > 0.208 && p.y < 0.224 && (p.y > 0.212 || fract(p.x * 260.0) > 0.4);
   if (fort) {
-    c = vec4<f32>(0.8, 0.76, 0.68, 1.0);
+    // whitewashed stone, the light from the east: the left face lit, the right in shade
+    let stone = vec3<f32>(0.82, 0.78, 0.7) * (0.88 + 0.2 * noise2(p * vec2<f32>(900.0, 1500.0)));
+    c = vec4<f32>(mix(stone, stone * 0.72, ss(1.04, 1.058, p.x) + 0.25 * step(p.y, 0.212)), 1.0);
   }
   if (abs(p.x - 1.052) < 0.0007 && p.y > 0.178 && p.y < 0.21) {
     c = vec4<f32>(0.25, 0.2, 0.18, 1.0);
@@ -139,8 +143,9 @@ fn knoll_fort(p: vec2<f32>) -> vec4<f32> {
   let wall = abs(p.x - 1.12) < 0.028 && up > top - 0.014 && up < top + 0.006;
   let crenel = up < top + 0.003 || fract(p.x * 220.0) > 0.45;
   if (wall && crenel) {
-    let shade = 0.85 + 0.15 * step(1.12, p.x);
-    return vec4<f32>(vec3<f32>(0.78, 0.74, 0.66) * shade, 1.0);
+    let shade = 0.78 + 0.22 * ss(1.13, 1.1, p.x);
+    let stone = 0.88 + 0.2 * noise2(p * vec2<f32>(900.0, 1500.0));
+    return vec4<f32>(vec3<f32>(0.8, 0.76, 0.68) * shade * stone, 1.0);
   }
   return vec4<f32>(0.0);
 }
@@ -196,8 +201,14 @@ fn ship(p: vec2<f32>, at: vec2<f32>, k: f32, masts_n: i32) -> vec4<f32> {
     for (var j = 1; j < 4; j = j + 1) {
       let yy = -m.y * (0.28 + 0.22 * f32(j));
       let w = m.z * (1.15 - 0.2 * f32(j));
-      if (abs(q.y - yy) < 0.0022 && abs(q.x - m.x) < w) {
-        c = vec4<f32>(0.86, 0.82, 0.72, 1.0);
+      // the sail furled on its yard: a bundle of canvas fattest in the middle, lit above, its folds
+      let fx = (q.x - m.x) / w;
+      let hh = 0.0024 * (1.0 - 0.5 * fx * fx);
+      if (abs(q.y - yy) < hh && abs(fx) < 1.0) {
+        let v = (q.y - yy) / hh;
+        let fold = 0.9 + 0.1 * sin(q.x * 1400.0 + f32(j) * 2.0 + 3.0 * v);
+        let canvas = mix(vec3<f32>(0.95, 0.91, 0.8), vec3<f32>(0.6, 0.55, 0.5), ss(-0.7, 0.9, v)) * fold;
+        c = vec4<f32>(select(canvas, vec3<f32>(0.3, 0.24, 0.2), v < -0.75), 1.0);
       }
     }
   }

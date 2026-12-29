@@ -170,6 +170,20 @@ impl Echo {
     }
 }
 
+/// The hall's ceiling: untouched up to a knee, then bent softly toward a peak of 0.6 (about -4.4 dBFS,
+/// so that even an encoder's overshoot stays under -3).
+fn limit(x: f32) -> f32 {
+    const KNEE: f32 = 0.4;
+    const CEIL: f32 = 0.6;
+    let a = soft(x).abs();
+    let y = if a < KNEE {
+        a
+    } else {
+        KNEE + (CEIL - KNEE) * soft((a - KNEE) / (CEIL - KNEE))
+    };
+    y.copysign(x)
+}
+
 struct Hall {
     shared: Arc<Mutex<Levels>>,
     now: Levels,
@@ -262,15 +276,16 @@ impl Hall {
         let w = self.noise.white();
         // the sea machine: peas rolled one way then back in a drum, a granular wash
         let roll = 0.5 + 0.5 * (self.t * 0.9).sin() * (self.t * 0.23).sin();
-        let rate = (120.0 + 900.0 * roll + 900.0 * self.now.boil) / sr;
+        // (a soft rustle, not a hiss: sparse grains, low in the drum's band)
+        let rate = (80.0 + 420.0 * roll + 700.0 * self.now.boil) / sr;
         let grain = if self.noise.uniform() < rate {
             self.noise.white()
         } else {
             0.0
         };
-        let peas = self.peas.tick(grain, 2600.0, 1.2, sr).band;
+        let peas = self.peas.tick(grain, 1500.0, 1.0, sr).band;
         let body = self.body.low(self.pink.tick(w), 380.0, sr);
-        let sea = peas * (0.18 + 0.2 * self.now.boil) + body * (0.05 + 0.04 * roll);
+        let sea = peas * (0.11 + 0.15 * self.now.boil) + body * (0.05 + 0.04 * roll);
         // tuna breaking the surface
         if self.noise.uniform() < self.now.boil * 4.0 / sr {
             self.splash
@@ -351,8 +366,8 @@ impl Synth for Hall {
             r += er;
             let (wl, wr) = self.echo.tick(l, r);
             let gain = 0.9;
-            let fl = settled(soft((l + 0.16 * wl) * gain));
-            let fr = settled(soft((r + 0.16 * wr) * gain));
+            let fl = settled(limit((l + 0.16 * wl) * gain));
+            let fr = settled(limit((r + 0.16 * wr) * gain));
             put(&mut out[f * ch..f * ch + ch], fl, fr);
         }
     }

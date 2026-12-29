@@ -12,9 +12,10 @@ use toy_kit::Gpu;
 pub const V_HORIZON: f32 = 0.42;
 pub const EYE: f32 = 11.0;
 const MOST: f32 = 4096.0;
-/// vec4s in the show's uniform: a header, four a shark, two a patch.
+/// vec4s in the show's uniform: a header, four a shark, two a patch (the shader's array is 64 long).
 const HEAD: usize = 4;
-const SLOTS: usize = HEAD + SHARKS * 4 + PATCHES * 2;
+const SLOTS: usize = 64;
+const _: () = assert!(HEAD + SHARKS * 4 + PATCHES * 2 <= SLOTS);
 
 /// Where things are on the screen, in pixels.
 #[derive(Clone, Copy, Debug)]
@@ -341,10 +342,10 @@ fn pack(l: &Layout, sea: &Sea, s: &Show) -> Vec<[f32; 4]> {
         d[at + 1] = [depth, sh.tail, sh.mouth, sh.tilt];
         d[at + 2] = [(sh.depth / 3.0).min(1.0), sh.seed, sh.speed, 0.0];
         d[at + 3] = [
-            sx - len * 0.62,
+            sx - len * 0.7 - 12.0,
             sy - len * 0.32,
-            sx + len * 0.62,
-            sy + depth + len * (0.3 + 0.8 * sh.tilt),
+            sx + len * 0.7 + 12.0,
+            sy + depth + len * (0.38 + 0.8 * sh.tilt) + 12.0,
         ];
     }
     let base = HEAD + SHARKS * 4;
