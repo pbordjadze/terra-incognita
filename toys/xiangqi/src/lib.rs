@@ -63,13 +63,13 @@ pub fn museum() -> Vec<info::Exhibit> {
         Exhibit::real(
             "The laws of xiangqi",
             "Asian and World Xiangqi Federations",
-            "Mate or stalemate the general. Who loses a repetition? The side that checked, or chased, every move.",
+            "Mate or stalemate the general. In a repetition, the side that checked or chased with every move loses.",
         )
         .see("Read the rules", "https://arxiv.org/html/2412.17334v1"),
         Exhibit::place(
             "The Long Corridor, Temple of Heaven, Beijing",
             "Seventy-two rooms opened into one gallery in 1937",
-            "Come after the morning's exercises. The games are on the benches, and on mats on the stone.",
+            "Come before nine in the morning: the retired regulars play cards and chess along its red frames.",
         )
         .see(
             "Read about it",
@@ -337,7 +337,7 @@ impl Toy for Xiangqi {
         let half = self.lay.strip(Side::Red, 0.5, self.lay.strip_depth() * 0.3);
         let (a, b) = (self.lay.point(7 + 2 * 9), self.lay.point(4 + 2 * 9));
         Some(info::Demo::new(
-            "Chinese chess in a Beijing park. Lift a disc; set it down.",
+            "Beijing's park chess. Lift a disc; set it down.",
             vec![
                 info::Stroke::tap(0.3, half),
                 info::Stroke::drag(1.7, 1.0, a, b),

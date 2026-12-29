@@ -314,7 +314,7 @@ impl Lay<'_> {
     }
 
     pub fn lamp_at(&self, side: Side) -> [f64; 2] {
-        self.lay.strip(side, 0.86, self.lay.strip_depth() * 0.36)
+        self.lay.strip(side, 0.73, self.lay.strip_depth() * 0.36)
     }
 
     /// The match's score: each player's medallions along their edge, dyed as they win.
