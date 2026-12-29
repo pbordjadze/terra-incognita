@@ -46,12 +46,12 @@ fn sky(b: &mut Brush, half: usize) {
     let (x0, x1) = b.st.x_range();
     let (_, y1) = b.st.y_range();
     let top = y1 + 0.5;
-    let mid = 0.5 * (HORIZON - 0.6 + top);
-    let (from, to) = if half == 0 {
-        (HORIZON - 0.6, mid)
-    } else {
-        (mid, top)
-    };
+    // in one sheet of strokes (a seam between two would show the flat body under them): the second part
+    // lays nothing
+    if half == 1 {
+        return;
+    }
+    let (from, to) = (HORIZON - 0.6, top);
     // the sky in loaded strokes laid slanting across, wet into wet: darker toward the top, and in broad
     // patches darker or lighter where the brush was reloaded
     let poly = [
@@ -107,13 +107,13 @@ fn far_dunes(b: &mut Brush, r: usize) {
     for w in crest.windows(2) {
         let (p, q) = (w[0], w[1]);
         let fall = p[1] - q[1];
-        if fall > 0.0 {
-            let k = (fall / 0.06 * 2.5).min(1.0);
+        let k = (fall / 0.06 * 2.5).min(1.0);
+        if k > 0.15 {
             b.daub(
                 [p[0], p[1] - 0.02],
                 [q[0], q[1] - 0.03 - 0.25 * u * k],
                 2.0 + 6.0 * u * k,
-                mix(lit, shade, 0.5 + 0.5 * k),
+                mix(mix(lit, SAND_SHADE, 0.05), shade, k),
                 0.03,
             );
         }
@@ -231,11 +231,11 @@ fn near_detail(b: &mut Brush) {
     // the surface itself, inked
     b.ink(&top, 1.8);
     // low tufts on the saddle and the right dune's flank
-    for i in 0..7 {
+    for i in 0..6 {
         let x = if i < 4 {
             2.95 + i as f64 * 0.22
         } else {
-            -3.65 + (i - 4) as f64 * 0.3
+            -3.55 + (i - 4) as f64 * 0.35
         } + b.rng.signed() * 0.06;
         let g = ground(x);
         for k in 0..5 {

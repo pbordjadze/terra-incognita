@@ -122,7 +122,7 @@ impl Lagoon {
         for (k, d) in drifts.iter_mut().enumerate() {
             *d = -2.0 + 4.9 * (k as f64 + 0.2 + 0.6 * rng.unit()) / 6.0;
         }
-        for i in 0..44 {
+        for i in 0..34 {
             let x = if i % 5 == 4 {
                 -2.2 + 5.0 * rng.unit()
             } else {

@@ -4,12 +4,12 @@
 //! the brush's), and the background painter's brush (short loaded strokes of gouache on paper, each a
 //! little lighter or darker than the last, so a large area shows the hand that painted it).
 //!
-//! Colours are the drawings' own: the film never saw them (`camera.wgsl` photographs them on black-and-white
+//! Colours are given straight (the kit's painter premultiplies them). Colours are the drawings' own: the film never saw them (`camera.wgsl` photographs them on black-and-white
 //! stock), but it is the paint's colour that sets each grey it records.
 
 use crate::sim::Rng;
 use crate::stage::Stage;
-use toy_kit::paint::{pm, Painter};
+use toy_kit::paint::Painter;
 
 /// India ink: never quite black.
 pub const INK: [f32; 3] = [0.07, 0.06, 0.07];
@@ -124,7 +124,7 @@ impl<'a> Brush<'a> {
                 [q[0] as f32, q[1] as f32],
                 r,
                 0.6,
-                pm([col[0], col[1], col[2], alpha]),
+                [col[0], col[1], col[2], alpha],
             );
             last = q;
         }
@@ -220,16 +220,7 @@ impl<'a> Brush<'a> {
             }
             let (mid, lo, hi) = (runs(poly, y), runs(poly, y - half), runs(poly, y + half));
             spans.clear();
-            for &(a, b) in &mid {
-                let mut span = (a, b);
-                for side in [&lo, &hi] {
-                    match side.iter().find(|&&(c, d)| c < span.1 && d > span.0) {
-                        Some(&(c, d)) => span = (span.0.max(c), span.1.min(d)),
-                        None => span = (0.0, -1.0),
-                    }
-                }
-                spans.push(span);
-            }
+            spans.extend(meet(&meet(&mid, &lo), &hi));
             for &(a, b) in &spans {
                 let (a, b) = (a + inset, b - inset);
                 if b <= a {
@@ -254,7 +245,7 @@ impl<'a> Brush<'a> {
                         [q[0] as f32, q[1] as f32],
                         r,
                         soft,
-                        pm([c[0], c[1], c[2], 0.9]),
+                        [c[0], c[1], c[2], 0.9],
                     );
                 }
             }
@@ -277,7 +268,7 @@ impl<'a> Brush<'a> {
             [pb[0] as f32, pb[1] as f32],
             r,
             (0.35 * r).max(0.8),
-            pm([c[0], c[1], c[2], 0.92]),
+            [c[0], c[1], c[2], 0.92],
         );
     }
 
@@ -288,9 +279,23 @@ impl<'a> Brush<'a> {
             [p[0] as f32, p[1] as f32],
             self.pxw(r),
             0.7,
-            pm([col[0], col[1], col[2], alpha]),
+            [col[0], col[1], col[2], alpha],
         );
     }
+}
+
+/// Where two sets of runs along a row overlap.
+fn meet(p: &[(f64, f64)], q: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut out = Vec::with_capacity(p.len());
+    for &(a, b) in p {
+        for &(c, d) in q {
+            let (l, r) = (a.max(c), b.min(d));
+            if r > l {
+                out.push((l, r));
+            }
+        }
+    }
+    out
 }
 
 /// Where a polygon crosses the level `y`: the runs inside it, left to right.
@@ -324,7 +329,7 @@ pub fn fill_px(painter: &mut Painter, px: &[[f64; 2]], col: [f32; 3], ppp: f64) 
     }
     let step = ppp.max(1.5);
     let r = (step * 0.62) as f32;
-    let colour = pm([col[0], col[1], col[2], 1.0]);
+    let colour = [col[0], col[1], col[2], 1.0];
     let mut xs: Vec<f64> = Vec::with_capacity(16);
     let mut y = y0 + step * 0.5;
     while y < y1 {

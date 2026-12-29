@@ -16,7 +16,7 @@ pub const WATER_DEEP: [f32; 3] = [0.02, 0.07, 0.13];
 pub const WET_SAND: [f32; 3] = [0.90, 0.86, 0.76];
 pub const SILVER: [f32; 3] = [0.80, 0.84, 0.86];
 pub const OLIVE: [f32; 3] = [0.54, 0.50, 0.30];
-pub const EGG: [f32; 3] = [0.30, 0.18, 0.10];
+pub const EGG: [f32; 3] = [0.52, 0.36, 0.22];
 pub const FLEA: [f32; 3] = [0.93, 0.82, 0.60];
 const CLOUD: [f32; 3] = [0.98, 0.98, 0.97];
 const CLOUD_DARK: [f32; 3] = [0.62, 0.64, 0.70];
@@ -217,7 +217,7 @@ fn eggs(b: &mut Brush, l: &Lagoon) {
 
 pub fn egg(b: &mut Brush, p: [f64; 2], seed: u64) {
     let mut r = crate::sim::Rng::new(seed);
-    let s = 0.05 + 0.04 * r.unit();
+    let s = 0.04 + 0.035 * r.unit();
     let long = 1.25 + 0.6 * r.unit();
     let tilt = r.signed() * 0.7;
     // a saddle: one side rounder than the other, its back a little hollowed

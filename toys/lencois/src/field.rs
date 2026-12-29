@@ -131,9 +131,10 @@ impl Field {
             let u = nearness(r);
             let far = 1.0 - u;
             let water = mix3(FAR_WATER, SKY_LOW, (far * 0.35) as f32);
-            let wet = mix3(WET_SAND, SKY_LOW, (far * 0.3) as f32);
+            // the sand it wetted: darker than the dry, drying back to it as the dry season goes on
             let lit = mix3(crate::background::SAND, SKY_LOW, (0.2 + far * 0.4) as f32);
-            let wet = mix3(wet, lit, (0.2 + 0.8 * dry_season) as f32);
+            let wet = mix3(lit, mix3(WET_SAND, [0.6, 0.6, 0.62], 0.5), 0.45);
+            let wet = mix3(wet, lit, (0.15 + 0.85 * dry_season) as f32);
             let (front, crest) = (&self.front[r], &self.crest[r]);
             for (k, (low_i, floor)) in self.troughs(r).into_iter().enumerate() {
                 let low = front[low_i];

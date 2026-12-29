@@ -29,3 +29,40 @@ year, a frame every quarter second) and a 30 s `start.json`. The wet sand round 
 with no one edge; the clouds' puffs are filled and outlined finely enough that their outlines show no steps.
 
 Round 2's evidence: `toy-batch-ten/lencois/r2/` (the start film, the year's time-lapse, the pitch and four stills).
+
+## Round 2 (run by the thread)
+
+Verdict: strong graphic punch (near-white dunes, black lagoon, grey sky, rain from the first frame; the lagoon
+fills; wide-eyed fleas), but not ready: it doesn't read as Lençóis, and the dune field never comes alive. The
+geometry was a diagram of a funnel (tall needle dunes, a spike in the middle, a V-shaped well on the right),
+not a wide rolling white sea; the clouds compass circles. Weakest: the far field's black ovals looked pasted
+on and stayed the same all year, so the place's phenomenon, thousands of pools rising together, didn't
+happen. Fixes ranked: the far pools fill and dry with the season, shaped by the dunes; dunes broad and low,
+the lagoon a wide shallow sheet, no needle or funnel pocket; the ink live from drawing to drawing and the
+clouds by hand; vary the eggs (one sprite strung like rivets); the artefacts (lighter stepped columns beside
+the lagoon, fine horizontal streaks on the dunes like video banding, the clay-off cracks like a glitch, the
+foot a heavy dark strip). Words: the artist's name everywhere the same; the colour drawings and the twelve
+years checked against SOURCES.md, what isn't sourced cut.
+
+Changed: the dune field is rows of broad, low dunes standing apart (`field.rs`), and its pools are cels drawn
+each drawing: each lies in a dip of the crest in front, its far shore the water's level, filling from the
+lowest floors first, spreading along its dip and brimming into the next, following the near lagoon a little
+behind, and leaving darker wet sand as it falls that dries back through the dry season; by December the
+field is dry. The near hollow is a broad low dune, a wide flat floor and a low saddle, the river a broad
+channel running off the screen's edge; the clay is lighter and only a band at the foot. The pen's hand
+wanders about twice as far, so each drawing's line differs; each cloud puff is drawn round by hand, never a
+circle, its belly flat. Each egg has its own size, length, lie and shade, one or two eggs showing, lying in
+drifts at different depths. The artefacts had two causes, both fixed: the brush premultiplied its paint and
+the painter did again, so every half-opaque stroke printed darker than its paint (the streaks and the stepped
+columns); and a wash's strokes overhung their shape's level edges. The wet sand is one glaze that fades to
+the dry sand with no edge; a fill's edge is traced so a slope shows no steps; the sky is one sheet (its seam
+showed). The clay-off cracks wander, fork and thin as they go down, each its own. Words: the name agrees
+everywhere (Anélio Latini Filho, `lib.rs`, `SOURCES.md`, `docs/voices.md`); "the original drawings were in
+color" and "Twelve years after collection, ephippia ... still yield abundant specimens" are both quoted in
+`SOURCES.md`; the eggs' label now says what the paper says (mud gathered from the pools, wetted twelve years
+later), the sound's exhibit is "Jabuti" as the sources name it (not "Chorinho Jabuti"), the six years are
+"nearly six", and the place's subtitle is the sources' own (white dunes and rain lagoons in Maranhão) instead
+of an unsourced "east of São Luís".
+
+Round 3's evidence: `toy-batch-ten/lencois/r3/` (the same set: the start film, the year's time-lapse, the
+pitch and four stills; the films 1080 wide).
