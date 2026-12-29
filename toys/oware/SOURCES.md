@@ -138,9 +138,16 @@ Ghana, Ntɔnso"; "Ntonso ... about 15 km north of Kumasi" (Wikipedia, "Ntonso").
   with a dull shine, drying in about a second; the gourd's uneven face leaves bare pits and blotches new in
   every print; dye sits on the threads' crowns and wicks a little along them.
 - The cloth: plain-woven cotton, unbleached, strips sewn edge to edge with their stitches.
-- The game's things in the style: seeds are a carved nicker stamp; a house is a square with a printed ring;
-  the turn is shown by small diamonds at the houses that may be sown; the toy's strength is one, two or three
-  mate masie in its square; the winner's square is printed with adinkrahene.
+- The game's things in the style: seeds are a carved nicker stamp; a house is a long panel (a square wide,
+  2.6 deep, so the game fills a phone) with a printed long ring, as houses are carved long in many boards;
+  the turn is printed into the cloth: the mover's half with a fresh dip of the comb and stamps, the other
+  half faded, plus small diamonds at the houses a person may sow; the seeds being sown are printed large,
+  held up over the houses with the dent of their shadow, one falling into each house; captured seeds fly
+  to the captor's store and land with a dry stamp's dent; the toy's player is a figure printed seated on a
+  stool (an Asante stool's shape: the curved seat, the middle post, the base; the society's history quoted
+  above has boards "in the shape of a stool") with one, two or three mate masie (wisdom) over its head for
+  its strength; a person's seat is the stool alone; at a game's end the winner's half is printed over with
+  adinkrahene, the chief, square by square out from their store, and their store framed by the comb.
 
 **Invented.** The seed stamp, the house ring and how the game's marks are used are ours. The symbols are cut
 after published pictures, simplified to what a gouge leaves in our three shapes; nothing restricted is used.
@@ -165,13 +172,15 @@ picking". A search's summary of reissue notes (not fetched) dates the Trio's "Am
 8 June 1928, Kingsway Hall. A scholarly source quoted in search results calls the major diatonic "the scale of
 mainline, dagomba and fireman", the earlier palm-wine styles.
 
-How the toy plays it: the sowing is the guitarist. Each fallen seed is plucked: the thumb's bass on every other
-seed, alternating root and fifth; the fingers walk up the chord's tones and back as the seeds go round; each
-move is the next chord of a I–IV–I–V round in C; a capture is strummed, a house a strum; a won game ends on
+How the toy plays it: the sowing is the guitarist, in time. Seeds fall an eighth note apart (0.22 s, about
+136 beats a minute; a sowing of more than twelve in sixteenths), and each is the next note of a tune in
+thirds, the two fingers together as palm-wine is picked, the thumb's bass on every other seed, alternating
+root and fifth; each move is the next bar of a I–IV–I–V round in C, so a game plays the song through;
+captured seeds landing in a store are a soft stamp's thud on padded cloth and a strum; a won game ends on
 a V–I cadence. The strings are Karplus and Strong's plucked string (Kevin Karplus and Alex Strong, "Digital
 Synthesis of Plucked-String and Drum Timbres", *Computer Music Journal* 7:2, 1983), heard as the 1928 shellac
-disc would carry it: a band of about 140 Hz to 4.2 kHz and the surface's hiss while it plays. The patterns are
-ours, in the style; no recording is quoted.
+disc would carry it: a band of about 110 Hz to 5 kHz and the surface's hiss while it plays. The patterns are
+ours (the tune too), in the style; no recording is quoted.
 
 ## The computer's player
 
