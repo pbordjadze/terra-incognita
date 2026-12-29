@@ -266,7 +266,8 @@ fn rounds_won(c: &Colony, show: &Show, s: usize, places: &mut Vec<[f64; 2]>, out
 fn flag(c: &Colony, show: &Show, f: &Flag, places: &mut Vec<[f64; 2]>, out: &mut Vec<Solid>) {
     let u = c.u;
     let seat = show.seats.seat(f.seat);
-    game::pebbles(game::mark(f.seat), 1.5 * u, 0.85 * u, places);
+    // wide enough to show round the fingertip that laid it
+    game::pebbles(game::mark(f.seat), 2.3 * u, 1.0 * u, places);
     let n = places.len() as f64;
     let laid = ((show.t - f.born) / FLAG_LAY).clamp(0.0, 1.0);
     let lifted = f
