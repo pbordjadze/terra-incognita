@@ -96,8 +96,10 @@ struct Head {
 
 impl Head {
     fn new(lift: f32) -> Head {
-        let base = lerp2([0.38, -0.66], [0.34, -0.75], lift);
-        let ang = (-14.0 + 70.0 * lift).to_radians();
+        // (resting, the head is carried low, the skull at the shoulder's height and the nose a little down,
+        // as a wolf stands; howling, it is thrown back over the shoulders)
+        let base = lerp2([0.37, -0.525], [0.32, -0.76], lift);
+        let ang = (-28.0 + 86.0 * lift).to_radians();
         let dir = [ang.cos(), -ang.sin()];
         Head {
             base,
@@ -138,8 +140,11 @@ pub fn wolf(
     half_light(&mut pen, &head, coat);
     moonlight(&mut pen, &head, coat);
     fur(&mut pen, &head, lift);
-    pen.p(head.at(0.235, -0.01))
+    pen.p(head.at(MUZZLE + 0.01, -0.012))
 }
+
+/// The muzzle's length from the skull's back (figure units): short and blunt, a wolf's, not a horse's.
+const MUZZLE: f32 = 0.175;
 
 /// The dark mass: far legs, tail, body, near legs, ruff and head, in bone black and umber.
 fn block_in(pen: &mut Pen, h: &Head, sw: f32) {
@@ -147,11 +152,11 @@ fn block_in(pen: &mut Pen, h: &Head, sw: f32) {
     legs(pen, far, -0.045, sw);
     // the tail, thick and hung low, a brush of fur at its tip
     let tail = [
-        ([-0.37, -0.55], 0.065),
-        ([-0.46, -0.49], 0.075),
-        ([-0.51, -0.38], 0.078),
-        ([-0.53, -0.27], 0.065),
-        ([-0.52, -0.18], 0.042),
+        ([-0.37, -0.57], 0.055),
+        ([-0.47, -0.535], 0.075),
+        ([-0.555, -0.45], 0.088),
+        ([-0.595, -0.34], 0.082),
+        ([-0.60, -0.25], 0.05),
     ];
     for (i, w) in tail.windows(2).enumerate() {
         pen.at(
@@ -167,50 +172,65 @@ fn block_in(pen: &mut Pen, h: &Head, sw: f32) {
     // haunch, barrel and the deep chest, the belly tucked up behind it
     pen.at([-0.31, -0.50], [-0.18, -0.50], 0.115, UMBER, 1.3, 1.0, 0.5);
     pen.at([-0.20, -0.49], [0.10, -0.50], 0.12, UMBER, 1.3, 1.1, 0.5);
-    pen.at([0.10, -0.50], [0.24, -0.45], 0.135, UMBER, 1.3, 1.2, 0.5);
-    pen.at([-0.17, -0.41], [0.06, -0.38], 0.07, UMBER, 1.2, 1.3, 0.6);
+    pen.at([0.10, -0.50], [0.24, -0.44], 0.15, UMBER, 1.3, 1.2, 0.5);
+    pen.at([0.10, -0.42], [0.24, -0.40], 0.07, UMBER, 1.2, 1.25, 0.6);
+    pen.at([-0.18, -0.45], [0.06, -0.41], 0.055, UMBER, 1.2, 1.3, 0.6);
     legs(pen, UMBER, 0.0, -sw);
     // the neck under its ruff, the ruff standing out round it
     pen.at(
         [0.13, -0.56],
         h.at(-0.02, -0.01),
-        0.125,
+        0.15,
         UMBER,
         1.3,
         1.4,
         0.7,
     );
-    for i in 0..6 {
-        let k = i as f32 / 5.0;
-        let from = lerp2([0.10, -0.62], h.at(-0.05, 0.02), k);
-        let tuft = add(add(from, h.up, 0.07 - 0.02 * k), h.dir, -0.08);
-        pen.at(from, tuft, 0.04, UMBER, 1.1, 1.5 + k, 0.9);
+    for i in 0..7 {
+        let k = i as f32 / 6.0;
+        let from = lerp2([0.06, -0.62], h.at(-0.06, 0.02), k);
+        let tuft = add(add(from, h.up, 0.06 - 0.03 * k), h.dir, -0.10);
+        pen.at(from, tuft, 0.05, UMBER, 1.1, 1.5 + k, 0.9);
     }
-    // the throat's ruff under the jaw
-    pen.at(h.at(0.0, -0.06), [0.30, -0.52], 0.09, UMBER, 1.2, 1.8, 0.8);
+    // the throat's ruff under the jaw, hanging in a bib, and the cheeks' fur standing out behind it
+    pen.at(h.at(0.0, -0.06), [0.30, -0.49], 0.11, UMBER, 1.2, 1.8, 0.8);
+    pen.at(
+        h.at(-0.03, -0.03),
+        h.at(-0.06, -0.09),
+        0.07,
+        UMBER,
+        1.1,
+        1.85,
+        0.9,
+    );
+    head(pen, h);
+}
+
+/// The head: the skull, the short muzzle tapering to its nose, the jaw and the ears.
+fn head(pen: &mut Pen, h: &Head) {
     // the skull, the long muzzle tapering to its nose, the jaw
     pen.at(
         h.at(-0.02, 0.0),
-        h.at(0.07, 0.0),
-        0.078,
+        h.at(0.06, -0.004),
+        0.085,
         UMBER,
         1.3,
         2.0,
         0.5,
     );
     pen.at(
-        h.at(0.07, -0.005),
-        h.at(0.17, -0.012),
-        0.048,
+        h.at(0.06, -0.008),
+        h.at(0.13, -0.014),
+        0.05,
         UMBER,
         1.3,
         2.1,
         0.4,
     );
     pen.at(
-        h.at(0.17, -0.012),
-        h.at(0.225, -0.012),
-        0.03,
+        h.at(0.13, -0.014),
+        h.at(MUZZLE, -0.016),
+        0.034,
         UMBER,
         1.3,
         2.2,
@@ -218,18 +238,27 @@ fn block_in(pen: &mut Pen, h: &Head, sw: f32) {
     );
     let open = (h.dir[1] < -0.5) as u8 as f32;
     pen.at(
-        h.at(0.06, -0.035),
-        h.at(0.17, -0.045 - 0.04 * open),
-        0.022,
+        h.at(0.05, -0.04),
+        h.at(0.14, -0.05 - 0.04 * open),
+        0.024,
         UMBER,
         1.2,
         2.3,
         0.4,
     );
-    // the ears: pricked when it listens, laid back when it howls
+    // the ears, short and pointed: pricked when it listens, laid back when it howls
     let back = -h.dir[1].min(0.0);
-    let tip = lerp2(h.at(-0.02, 0.135), h.at(-0.10, 0.085), back);
-    pen.at(h.at(0.0, 0.05), tip, 0.03, UMBER, 1.2, 2.4, 0.3);
+    let tip = lerp2(h.at(-0.01, 0.14), h.at(-0.10, 0.08), back);
+    pen.at(h.at(0.0, 0.045), tip, 0.032, UMBER, 1.2, 2.4, 0.3);
+    pen.at(
+        h.at(-0.035, 0.045),
+        add(tip, h.dir, -0.03),
+        0.026,
+        UMBER,
+        1.2,
+        2.45,
+        0.3,
+    );
 }
 
 /// The legs of one side (`dx` along, `c` their colour), the hind and the fore, swung by `sw`.
@@ -238,19 +267,27 @@ fn legs(pen: &mut Pen, c: [f32; 3], dx: f32, sw: f32) {
     let stifle = [-0.19 + dx, -0.29];
     let hock = [-0.32 + dx + sw, -0.13];
     let hpaw = [-0.29 + dx + 1.4 * sw, -0.012];
-    pen.at(hip, stifle, 0.085, c, 1.3, 0.1 + dx, 0.5);
-    pen.at(stifle, hock, 0.048, c, 1.3, 0.2 + dx, 0.4);
-    pen.at(hock, hpaw, 0.034, c, 1.3, 0.25 + dx, 0.3);
-    pen.at(hpaw, [hpaw[0] + 0.06, -0.01], 0.032, c, 1.2, 0.27 + dx, 0.3);
+    pen.at(hip, stifle, 0.075, c, 1.3, 0.1 + dx, 0.5);
+    pen.at(stifle, hock, 0.04, c, 1.3, 0.2 + dx, 0.4);
+    pen.at(hock, hpaw, 0.026, c, 1.3, 0.25 + dx, 0.3);
+    pen.at(
+        hpaw,
+        [hpaw[0] + 0.055, -0.01],
+        0.026,
+        c,
+        1.2,
+        0.27 + dx,
+        0.3,
+    );
     let sh = [0.21 + dx, -0.44];
     let elbow = [0.22 + dx, -0.28];
     let wrist = [0.21 + dx - sw, -0.07];
-    pen.at(sh, elbow, 0.068, c, 1.3, 0.3 + dx, 0.5);
-    pen.at(elbow, wrist, 0.036, c, 1.3, 0.4 + dx, 0.3);
+    pen.at(sh, elbow, 0.062, c, 1.3, 0.3 + dx, 0.5);
+    pen.at(elbow, wrist, 0.028, c, 1.3, 0.4 + dx, 0.3);
     pen.at(
         wrist,
-        [wrist[0] + 0.06, -0.012],
-        0.034,
+        [wrist[0] + 0.055, -0.012],
+        0.027,
         c,
         1.2,
         0.45 + dx,
@@ -270,15 +307,7 @@ fn half_light(pen: &mut Pen, h: &Head, coat: Coat) {
     pen.at([0.18, -0.55], [0.22, -0.42], 0.06, mid, a * 0.7, 2.9, 1.0);
     pen.at([-0.30, -0.56], [0.12, -0.58], 0.07, mid, a, 3.0, 1.0);
     pen.at([0.12, -0.60], h.at(-0.03, 0.02), 0.075, mid, a, 3.1, 1.0);
-    pen.at(
-        [-0.47, -0.50],
-        [-0.51, -0.30],
-        0.045,
-        mid,
-        a * 0.8,
-        3.2,
-        1.0,
-    );
+    pen.at([-0.50, -0.51], [-0.59, -0.32], 0.05, mid, a * 0.8, 3.2, 1.0);
     pen.at([0.27, -0.55], [0.29, -0.42], 0.05, mid, a * 0.7, 3.3, 1.0);
     pen.at(
         h.at(0.0, 0.025),
@@ -287,6 +316,26 @@ fn half_light(pen: &mut Pen, h: &Head, coat: Coat) {
         mid,
         a * 0.8,
         3.4,
+        1.0,
+    );
+    // the pale cheeks, muzzle and throat of an eastern wolf, which set the head off from the dark ruff
+    let pale = mix3(mid, CREAM, 0.45);
+    pen.at(
+        h.at(0.0, -0.03),
+        h.at(0.12, -0.03),
+        0.03,
+        pale,
+        a * 0.85,
+        3.5,
+        1.0,
+    );
+    pen.at(
+        h.at(-0.01, -0.07),
+        [0.29, -0.50],
+        0.04,
+        pale,
+        a * 0.55,
+        3.6,
         1.0,
     );
 }
@@ -307,30 +356,56 @@ fn moonlight(pen: &mut Pen, h: &Head, coat: Coat) {
     for (i, w) in back.windows(2).enumerate() {
         pen.at(w[0], w[1], 0.022, lit, a, 4.0 + i as f32 * 0.1, 1.0);
     }
-    pen.at([0.10, -0.66], h.at(-0.06, 0.07), 0.024, lit, a, 4.4, 1.0);
+    // the ruff's crest, lit where it stands over the shoulders; the head below it lit on its own
     pen.at(
-        h.at(-0.03, 0.055),
-        h.at(0.12, 0.028),
-        0.018,
+        [0.10, -0.655],
+        lerp2([0.10, -0.655], h.at(-0.06, 0.06), 0.55),
+        0.024,
+        lit,
+        a,
+        4.4,
+        1.0,
+    );
+    pen.at(
+        h.at(-0.02, 0.10),
+        h.at(0.0, 0.05),
+        0.014,
+        lit,
+        a * 0.8,
+        4.45,
+        0.8,
+    );
+    pen.at(
+        h.at(-0.03, 0.05),
+        h.at(0.05, 0.035),
+        0.016,
         lit,
         a,
         4.5,
         0.9,
     );
+    // (the nose's bridge only touched, so the head doesn't read as striped)
     pen.at(
-        h.at(0.12, 0.028),
-        h.at(0.22, 0.008),
-        0.012,
+        h.at(0.11, 0.018),
+        h.at(MUZZLE - 0.01, 0.006),
+        0.008,
         lit,
-        a * 0.9,
+        a * 0.6,
         4.6,
         0.8,
     );
     // the chest's front and the forelegs' fronts
-    pen.at([0.34, -0.53], [0.33, -0.40], 0.02, lit, a * 0.8, 4.7, 1.0);
-    pen.at([0.26, -0.30], [0.245, -0.10], 0.011, lit, a * 0.6, 4.8, 1.0);
+    pen.at([0.32, -0.50], [0.30, -0.44], 0.014, lit, a * 0.45, 4.7, 1.0);
     // the tail's top
-    pen.at([-0.43, -0.55], [-0.52, -0.46], 0.02, lit, a * 0.7, 4.9, 1.0);
+    pen.at(
+        [-0.42, -0.575],
+        [-0.56, -0.48],
+        0.022,
+        lit,
+        a * 0.7,
+        4.9,
+        1.0,
+    );
 }
 
 /// The fur scraped in with the brush's handle: the ruff's long hair, the flank's, and a howling wolf's
@@ -346,11 +421,13 @@ fn fur(pen: &mut Pen, h: &Head, lift: f32) {
         let x = -0.26 + 0.09 * i as f32;
         pen.scrape([x, -0.57], [x - 0.05, -0.47], 0.005, 0.55, 7.0 + i as f32);
     }
-    pen.scrape([-0.50, -0.42], [-0.52, -0.25], 0.006, 0.5, 8.0);
+    pen.scrape([-0.57, -0.42], [-0.61, -0.27], 0.006, 0.5, 8.0);
+    // the tail's long guard hairs
+    pen.scrape([-0.53, -0.48], [-0.58, -0.27], 0.006, 0.5, 8.3);
     if lift > 0.45 {
         pen.scrape(
-            h.at(0.08, -0.025),
-            h.at(0.17, -0.035 - 0.02 * lift),
+            h.at(0.07, -0.028),
+            h.at(0.14, -0.04 - 0.02 * lift),
             0.008,
             lift,
             9.0,
