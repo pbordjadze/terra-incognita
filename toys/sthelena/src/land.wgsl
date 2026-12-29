@@ -20,7 +20,8 @@ fn seg_d(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
 // The near cliffs and hills.
 fn main_h(x: f32) -> f32 {
   let barn = 0.25 * plateau(x, -0.3, 0.17, 0.05) + 0.012 * sin(x * 41.0) * plateau(x, -0.3, 0.14, 0.04);
-  let flag = 0.2 * pow(bump(x, 0.29, 0.1), 2.0) + 0.02 * bump(x, 0.29, 0.03);
+  let fb = bump(x, 0.29, 0.1);
+  let flag = 0.2 * fb * fb + 0.02 * bump(x, 0.29, 0.03);
   let sugar = 0.205 * pow(max(1.0 - abs(x - 0.43) / 0.075, 0.0), 0.85);
   let munden = (0.12 + 0.018 * sin(x * 23.0)) * plateau(x, 0.55, 0.84, 0.05);
   let ladder = (0.2 + 0.004 * sin(x * 60.0)) * plateau(x, 0.985, 1.24, 0.012);
