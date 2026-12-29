@@ -225,32 +225,71 @@ impl Valley {
 /// How many knocks sound at once.
 const VOICES: usize = 16;
 /// The whole mix, into the limiter, to about -16 LUFS.
-const GAIN: f32 = 8.6;
-/// The limiter's ceiling (about -1 dBFS) and how fast it lets go (s).
-const CEILING: f32 = 0.89;
+const GAIN: f32 = 9.8;
+/// The limiter's ceiling (about -1.5 dBFS, so a peak between the samples stays under -1) and how fast it
+/// lets go (s).
+const CEILING: f32 = 0.74;
 const RELEASE: f32 = 0.12;
+/// How far ahead the limiter hears (samples, at most): about 2 ms, so it turns down before a crack.
+const AHEAD: usize = 128;
 
-/// A peak limiter, as the mix goes to tape: the gain drops at once to keep a peak under the ceiling, and
-/// comes back slowly, so a crack is as loud as the tape allows and never clips.
+/// A peak limiter that hears a little ahead, as a mastering limiter does: the mix is delayed by about two
+/// milliseconds while the gain is eased down to meet a coming peak, so the crack's front isn't squared off
+/// (a squared front overshoots between the samples), and comes back slowly after it.
 #[derive(Clone, Copy)]
 struct Limiter {
     gain: f32,
+    /// the delay line (left, right), where it writes, and how long it is at this rate
+    line: [[f32; 2]; AHEAD],
+    at: usize,
+    len: usize,
+    /// the loudest peak within the line, and how many samples it has left in it
+    hold: f32,
+    left: usize,
 }
 
 impl Limiter {
+    fn new(rate: f32) -> Limiter {
+        Limiter {
+            gain: 1.0,
+            line: [[0.0; 2]; AHEAD],
+            at: 0,
+            len: ((rate * 0.002) as usize).clamp(8, AHEAD),
+            hold: 0.0,
+            left: 0,
+        }
+    }
+
     #[inline]
     fn tick(&mut self, l: f32, r: f32, rate: f32) -> (f32, f32) {
         let (l, r) = (toy_kit::voice::settled(l), toy_kit::voice::settled(r));
         let peak = l.abs().max(r.abs());
-        let back = 1.0 - (-1.0 / (RELEASE * rate.max(1000.0))).exp();
-        self.gain = rest(self.gain + (1.0 - self.gain) * back).min(1.0);
-        if peak * self.gain > CEILING {
-            self.gain = CEILING / peak;
+        if peak >= self.hold || self.left == 0 {
+            self.hold = peak;
+            self.left = self.len;
+        } else {
+            self.left -= 1;
         }
+        let want = if self.hold * self.gain > CEILING || self.hold > CEILING {
+            (CEILING / self.hold.max(1e-6)).min(1.0)
+        } else {
+            1.0
+        };
+        if want < self.gain {
+            // down within the line's length, so the gain has met the peak by the time it comes out
+            let k = 1.0 - (-4.0 / self.len as f32).exp();
+            self.gain += (want - self.gain) * k;
+        } else {
+            let back = 1.0 - (-1.0 / (RELEASE * rate.max(1000.0))).exp();
+            self.gain = rest(self.gain + (want - self.gain) * back).min(1.0);
+        }
+        let out = self.line[self.at];
+        self.line[self.at] = [l, r];
+        self.at = (self.at + 1) % self.len;
         let g = self.gain;
         (
-            (l * g).clamp(-CEILING, CEILING),
-            (r * g).clamp(-CEILING, CEILING),
+            (out[0] * g).clamp(-CEILING, CEILING),
+            (out[1] * g).clamp(-CEILING, CEILING),
         )
     }
 }
@@ -284,7 +323,7 @@ impl Voice {
             wind: Svf::default(),
             river: OnePole::default(),
             gust: 0.0,
-            limit: Limiter { gain: 1.0 },
+            limit: Limiter::new(rate),
             t: 0.0,
             pending: [None; MAX_HITS],
         }
@@ -434,6 +473,7 @@ impl Synth for Voice {
             self.rate = rate;
             self.valley = Valley::new(rate);
             self.knocks = [Knock::default(); VOICES];
+            self.limit = Limiter::new(rate);
         }
     }
 
