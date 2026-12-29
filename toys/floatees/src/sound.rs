@@ -17,7 +17,7 @@ pub const VOICES: usize = 30;
 const TABLE: usize = 2048;
 const NOTES: usize = 24;
 const QUEUE: usize = 32;
-const GAIN: f32 = 1.5;
+const GAIN: f32 = 2.4;
 
 /// Something struck: a note (Hz, how loud, where left to right), a splash, the storm.
 #[derive(Clone, Copy, Debug)]
@@ -135,6 +135,7 @@ struct Splash {
     vel: f32,
     pan: f32,
     f: Svf,
+    g: Svf,
     plop: f32,
     plop_hz: f32,
 }
@@ -150,6 +151,9 @@ struct Voice {
     storm_f: Svf,
     noise: Noise,
     rate: f32,
+    bus: [f32; 2],
+    /// the limiter's gain, falling at once on a peak and coming back over a quarter of a second
+    gain: f32,
 }
 
 impl Voice {
@@ -165,6 +169,8 @@ impl Voice {
             storm_f: Svf::default(),
             noise: Noise::new(0xF1047),
             rate: 48_000.0,
+            bus: [0.0; 2],
+            gain: 1.0,
         }
     }
 
@@ -184,7 +190,10 @@ impl Voice {
                 for k in 0..6 {
                     let f = (hz * RATIO[k]).min(sr * 0.45);
                     let w = TAU * f / sr;
-                    let a = vel * [0.55, 0.3 * bright, 0.17 * bright, 0.1 * bright, 0.06, 0.04][k];
+                    // (no partial above 5 kHz: a crowd's high plinks would glitter like a whine)
+                    let a = vel
+                        * [0.55, 0.3 * bright, 0.17 * bright, 0.1 * bright, 0.06, 0.04][k]
+                        * if f > 5000.0 { 0.0 } else { 1.0 };
                     let tau = [1.8, 1.0, 0.6, 0.4, 0.25, 0.15][k];
                     n.re[k] = 0.0;
                     n.im[k] = a;
@@ -202,6 +211,7 @@ impl Voice {
                         vel,
                         pan,
                         f: Svf::default(),
+                        g: Svf::default(),
                         plop: 1.0,
                         plop_hz: 420.0,
                     });
@@ -227,7 +237,7 @@ impl Voice {
 
     fn frame(&mut self) -> (f32, f32) {
         let sr = self.rate;
-        let (mut l, mut r) = (0.0f32, 0.0f32);
+        let (mut dl, mut dr) = (0.0f32, 0.0f32);
         let len = TABLE as f32;
         for d in &mut self.drones {
             if d.amp < 1e-5 {
@@ -238,9 +248,15 @@ impl Voice {
             let s = self.table[i0] + (self.table[(i0 + 1) % TABLE] - self.table[i0]) * fr;
             d.phase = (d.phase + d.hz / sr).fract();
             let v = s * d.amp;
-            l += v * (0.5 - 0.5 * d.pan);
-            r += v * (0.5 + 0.5 * d.pan);
+            dl += v * (0.5 - 0.5 * d.pan);
+            dr += v * (0.5 + 0.5 * d.pan);
         }
+        // the voices' bus through one pole near 2.4 kHz: the stored wave's top harmonics, gliding as the voices
+        // settle, would otherwise fan out into a whine
+        let k = 1.0 - (-TAU * 2400.0 / sr).exp();
+        self.bus[0] += (dl - self.bus[0]) * k;
+        self.bus[1] += (dr - self.bus[1]) * k;
+        let (mut l, mut r) = (self.bus[0], self.bus[1]);
         for n in &mut self.notes {
             if !n.on {
                 continue;
@@ -265,12 +281,15 @@ impl Voice {
             if let Some(s) = slot {
                 s.left -= 1.0 / sr;
                 let env = (s.left / 0.5).clamp(0.0, 1.0);
+                // the water closing over it: noise through two low-pass poles, dark and falling, under the plop
                 let w = self.noise.white();
-                let band = s.f.tick(w, 900.0 + 2600.0 * env, 1.4, sr).band;
+                let cut = 260.0 + 1500.0 * env * env;
+                let low = s.f.tick(w, cut, 0.8, sr).low;
+                let wash = s.g.tick(low, cut, 0.7, sr).low;
                 s.plop = rest(s.plop * (-1.0 / (0.09 * sr)).exp());
                 s.plop_hz = rest(s.plop_hz * (-1.0 / (0.12 * sr)).exp());
                 let plop = (TAU * s.plop_hz * (0.5 - s.left)).sin() * s.plop * 0.5;
-                let v = (band * env * env * 0.6 + plop) * s.vel;
+                let v = (wash * env * env * 0.9 + plop) * s.vel;
                 l += v * (0.5 - 0.5 * s.pan);
                 r += v * (0.5 + 0.5 * s.pan);
                 if s.left <= 0.0 {
@@ -317,9 +336,22 @@ impl Synth for Voice {
             d.pan = rest(d.pan + (pan - d.pan) * 0.02);
         }
         let ch = channels.max(1);
+        let back = 1.0 - (-1.0 / (0.25 * self.rate)).exp();
         for f in out.chunks_mut(ch) {
             let (l, r) = self.frame();
-            let (l, r) = (soft(l * GAIN), soft(r * GAIN));
+            let (l, r) = (finite(l * GAIN), finite(r * GAIN));
+            // the limiter: never past CEILING, its gain recovering slowly so a crowd's notes don't pump
+            let peak = l.abs().max(r.abs());
+            let want = if peak * self.gain > CEILING {
+                CEILING / peak
+            } else {
+                self.gain + (1.0 - self.gain) * back
+            };
+            self.gain = rest(want.min(1.0)).max(0.05);
+            let (l, r) = (
+                (l * self.gain).clamp(-CEILING, CEILING),
+                (r * self.gain).clamp(-CEILING, CEILING),
+            );
             if ch == 1 {
                 f[0] = 0.5 * (l + r);
             } else {
@@ -333,9 +365,12 @@ impl Synth for Voice {
     }
 }
 
-fn soft(x: f32) -> f32 {
+/// The loudest a sample may be: -1.2 dBFS.
+const CEILING: f32 = 0.87;
+
+fn finite(x: f32) -> f32 {
     if x.is_finite() {
-        x.clamp(-3.0, 3.0).tanh() * 0.98
+        x.clamp(-8.0, 8.0)
     } else {
         0.0
     }

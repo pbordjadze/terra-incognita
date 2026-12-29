@@ -3,7 +3,10 @@
 //! ejection cone at a mean speed and variance, pulled back by gravity along parabolas, their colour cooling as
 //! they age, and killed when their lifetime runs out or they fall below the surface. A toy dropped in throws one
 //! up; each of the people's toys, a parent system, keeps a thin one going behind it, its wake; two that meet
-//! throw one together. All are in the frame's own seconds (not the sea's), on a globe of radius 1.
+//! throw one together. A drop also sends out rings as the Genesis Demo's wall of fire was made (section 3): a
+//! top-level system at the drop whose particles are themselves small splashes, spaced at random round
+//! concentric rings, each ring's as many as its circumference holds, each starting when the ring's distance
+//! from the drop says. All are in the frame's own seconds (not the sea's), on a globe of radius 1.
 
 use crate::drift::unit;
 
@@ -26,6 +29,47 @@ pub struct Spark {
 pub struct Sparks {
     pub all: Vec<Spark>,
     seed: u32,
+    /// the second-level systems waiting to start: when (this clock), where, what
+    waiting: Vec<(f32, f32, f32, Burst)>,
+    clock: f32,
+}
+
+/// The most second-level systems waiting at once.
+const WAITING_MOST: usize = 800;
+
+/// A wall of rings: how many rings, the outermost's radius (globe radii), how fast the wall spreads (radii a
+/// second), how far apart its systems sit round a ring (radii), and each system's splash.
+#[derive(Clone, Copy)]
+pub struct Rings {
+    pub rings: usize,
+    pub reach: f32,
+    pub speed: f32,
+    pub spacing: f32,
+    pub each: Burst,
+}
+
+impl Rings {
+    /// The rings a drop sends out across the water.
+    pub fn drop(colour: [f32; 3]) -> Rings {
+        Rings {
+            rings: 5,
+            reach: 0.07,
+            speed: 0.035,
+            spacing: 0.005,
+            each: Burst {
+                n: 7,
+                radius: 0.002,
+                speed: 0.05,
+                speed_var: 0.015,
+                cone: 0.5,
+                life: 1.2,
+                size: 2.0,
+                colour,
+                colour_var: 0.12,
+                cool: false,
+            },
+        }
+    }
 }
 
 /// A place on the unit sphere (x towards 0 E on the equator, y towards 90 E, z north).
@@ -64,16 +108,16 @@ pub struct Burst {
 }
 
 impl Burst {
-    /// A toy dropped into the sea.
+    /// A toy dropped into the sea: a tall column of spray.
     pub fn splash(colour: [f32; 3]) -> Burst {
         Burst {
-            n: 120,
-            radius: 0.003,
-            speed: 0.13,
-            speed_var: 0.06,
-            cone: 0.45,
-            life: 2.2,
-            size: 1.4,
+            n: 220,
+            radius: 0.004,
+            speed: 0.17,
+            speed_var: 0.07,
+            cone: 0.4,
+            life: 3.0,
+            size: 1.6,
             colour,
             colour_var: 0.15,
             cool: false,
@@ -115,6 +159,36 @@ impl Burst {
 const G: f32 = 0.22;
 
 impl Sparks {
+    /// A wall of rings round (lon, lat): its second-level systems spaced at random round each ring, started
+    /// as the wall reaches them.
+    pub fn rings(&mut self, lon: f32, lat: f32, w: Rings) {
+        if !(lon.is_finite() && lat.is_finite()) {
+            return;
+        }
+        let c = lat.to_radians().cos().max(0.05);
+        for k in 1..=w.rings {
+            let r = w.reach * k as f32 / w.rings as f32;
+            let n = ((std::f32::consts::TAU * r / w.spacing).ceil() as usize).max(3);
+            for _ in 0..n {
+                if self.waiting.len() >= WAITING_MOST {
+                    return;
+                }
+                self.seed = self.seed.wrapping_add(1);
+                let a = std::f32::consts::PI * unit(self.seed, 21);
+                let rr = r * (1.0 + 0.08 * unit(self.seed, 22));
+                let (dl, da) = ((rr * a.cos()).to_degrees() / c, (rr * a.sin()).to_degrees());
+                let due = self.clock + rr / w.speed;
+                let mut b = w.each;
+                // (the outer rings fainter: the wall dies as it goes)
+                b.colour = b
+                    .colour
+                    .map(|x| x * (1.0 - 0.4 * k as f32 / w.rings as f32));
+                self.waiting
+                    .push((due, lon + dl, (lat + da).clamp(-85.0, 85.0), b));
+            }
+        }
+    }
+
     pub fn burst(&mut self, lon: f32, lat: f32, b: Burst) {
         if !(lon.is_finite() && lat.is_finite()) {
             return;
@@ -165,6 +239,18 @@ impl Sparks {
 
     /// The sparks' flight over `dt` seconds: up and back down along parabolas, the storm's green and blue cooling first.
     pub fn step(&mut self, dt: f32) {
+        self.clock += dt;
+        let now = self.clock;
+        let due: Vec<(f32, f32, f32, Burst)> = self
+            .waiting
+            .iter()
+            .filter(|w| w.0 <= now)
+            .copied()
+            .collect();
+        self.waiting.retain(|w| w.0 > now);
+        for (_, lon, lat, b) in due {
+            self.burst(lon, lat, b);
+        }
         self.all.retain_mut(|s| {
             s.age += dt;
             let r = (s.p[0] * s.p[0] + s.p[1] * s.p[1] + s.p[2] * s.p[2]).sqrt();

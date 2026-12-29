@@ -1,5 +1,5 @@
-//! The one sea everyone shares. Each person with the toy open has one toy in it (their seat's kind: a duck,
-//! turtle, frog or beaver), dropped in at once among the 1992 toys and moved wherever they tap. The keeper (the
+//! The one sea everyone shares. Each person with the toy open may have one toy in it (their seat's kind: a
+//! duck, turtle, frog or beaver), dropped in where they first tap and moved wherever they tap again. The keeper (the
 //! lowest seat) owns every person's toy: it drifts them all on the sea, pairs those that meet, and sends the
 //! whole world twice a second; everyone else sends only where they drop theirs, and a "still here" when they
 //! have said nothing for five seconds. Nothing is kept: when the last person leaves, the world ends, and the
@@ -231,7 +231,6 @@ pub struct World {
     /// each seat's last drop, for the keeper's own limit on strangers
     drops: Vec<(u32, f64)>,
     pub events: Vec<Event>,
-    seed: u32,
     /// how many messages and bytes I sent (for the tests and the report)
     pub sent: (usize, usize),
 }
@@ -258,7 +257,6 @@ impl World {
             heard_from: None,
             drops: Vec::new(),
             events: Vec::new(),
-            seed: 0x51DE,
             sent: (0, 0),
         }
     }
@@ -330,9 +328,8 @@ impl World {
     }
 
     /// A frame of the shared sea: what came in, who came and went, the toys' drift over `days` of the sea's
-    /// time at `month`, and what goes out. `spill` is the keeper's calendar to send (cycle, day); `arrive`
-    /// gives a place among the 1992 toys for a newcomer's toy.
-    #[allow(clippy::too_many_arguments)] // the frame's state, each part needed once
+    /// time at `month`, and what goes out. `spill` is the keeper's calendar to send (cycle, day). A person's
+    /// toy is in the sea only once they have dropped it: a newcomer arrives with their first splash.
     pub fn tick(
         &mut self,
         net: &mut dyn Net,
@@ -341,7 +338,6 @@ impl World {
         days: f32,
         month: f32,
         spill: (u32, f64),
-        arrive: &mut dyn FnMut(u32) -> (f32, f32),
     ) {
         let here = net.here();
         let (me, keeper) = (net.me(), net.keeper());
@@ -360,14 +356,6 @@ impl World {
             }
         }
         self.presence(&here, now);
-        if keeper {
-            for &s in here.iter().take(MOST + 1) {
-                if self.find(s).is_none() {
-                    let (lon, lat) = arrive(s);
-                    self.place(s, lon, lat, now, s == me);
-                }
-            }
-        }
         self.drift(sea, days, month, keeper);
         if keeper {
             self.meet(me);
@@ -652,18 +640,6 @@ impl World {
             }
             p.pop();
         }
-    }
-
-    /// A newcomer's place among the 1992 toys, chosen by the keeper: one afloat, picked at random.
-    pub fn among(&mut self, spill: &drift::Spill) -> (f32, f32) {
-        for _ in 0..64 {
-            self.seed = drift::hash(self.seed, 0xF10A7);
-            let i = self.seed as usize % drift::COUNT;
-            if spill.state[i] == drift::State::Afloat {
-                return (spill.lon[i], spill.lat[i]);
-            }
-        }
-        drift::SPILL
     }
 }
 

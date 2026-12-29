@@ -57,6 +57,8 @@ struct Player {
     world: World,
     spill: drift::Spill,
     day: f64,
+    /// whether this person has dropped their toy yet (until then it isn't in the sea)
+    dropped: bool,
 }
 
 fn rng(s: &mut u32) -> f32 {
@@ -145,6 +147,7 @@ impl Room {
             world: World::new(),
             spill: drift::Spill::new(),
             day: 0.0,
+            dropped: false,
         });
     }
 
@@ -200,13 +203,12 @@ impl Room {
                 let lon = -170.0 + 40.0 * rng(&mut self.seed);
                 let lat = -40.0 + 80.0 * rng(&mut self.seed);
                 p.world.drop_mine(&p.net, lon, lat, now);
+                p.dropped = true;
             }
             let days = (dt * 7.6) as f32;
             p.day += days as f64;
-            let mut among = |_s: u32| (-150.0, 10.0);
             let sync = (p.spill.cycle, p.day % drift::CYCLE);
-            p.world
-                .tick(&mut p.net, sea, now, days, 1.0, sync, &mut among);
+            p.world.tick(&mut p.net, sea, now, days, 1.0, sync);
             assert!(p.world.toys.len() <= MOST + 1);
             assert!(p.world.events.len() <= 64);
             p.world.events.clear();
@@ -254,12 +256,19 @@ fn check_agreement(players: &[Player]) {
         .iter()
         .filter(|t| t.gone.is_none())
         .collect();
+    let dropped = players.iter().filter(|p| p.dropped).count();
     assert!(
-        live.len() >= players.len().min(MOST + 1) - 1,
-        "{} toys, {} people",
+        live.len() + 1 >= dropped.min(MOST + 1) && live.len() <= dropped,
+        "{} toys, {dropped} people who dropped one",
         live.len(),
-        players.len()
     );
+    for p in players.iter().filter(|p| !p.dropped) {
+        assert!(
+            live.iter().all(|t| t.seat != p.net.me),
+            "seat {}: a toy it never dropped",
+            p.net.me
+        );
+    }
     for p in players {
         let near = live
             .iter()

@@ -1,8 +1,8 @@
 // Floatees' picture, as the Genesis Demo's elements were composited: the stars, then the planet (its own
 // render, lit by a key light and by a strong local light over each of the people's toys, as Tom Duff lit the
 // planet under the ring of fire), then the particles, each a point light source whose colour is added, never
-// matted, into the frame buffer and clamped there, motion-blurred as an antialiased line from where it was at
-// the frame's start to where it was halfway through.
+// matted, into the frame buffer and clamped there, motion-blurred as an antialiased line from where it was as
+// the shutter opened to where it is, brightest at its head.
 
 struct U {
     eye: vec4<f32>,     // xyz the eye (globe radii), w the focal length (px)
@@ -117,8 +117,8 @@ fn fs_main(in: Full) -> @location(0) vec4<f32> {
 // ---- the particles ----
 
 struct Inst {
-    @location(0) a: vec4<f32>,   // xyz where it was at the frame's start, w its size (points)
-    @location(1) b: vec4<f32>,   // xyz where it was halfway through; w 0: a and b are (lon, lat) on the surface
+    @location(0) a: vec4<f32>,   // xyz where it was as the shutter opened (its tail), w its size (points)
+    @location(1) b: vec4<f32>,   // xyz where it is now (its head); w 0: a and b are (lon, lat) on the surface
     @location(2) c: vec4<f32>,   // rgb its light
 };
 
@@ -202,5 +202,7 @@ fn fs_part(in: Out) -> @location(0) vec4<f32> {
     // antialiased: full inside the radius, falling to nothing over a pixel and a half beyond
     let cov = clamp((in.r + 0.75 - d) / 1.5, 0.0, 1.0);
     let core = exp(-d * d / max(in.r * in.r, 0.25)) * 0.6;
-    return vec4<f32>(in.c * (cov * 0.7 + core), 0.0);
+    // a streak is brightest at its head, where the particle is now, and dies away to its tail
+    let tail = mix(1.0, mix(0.25, 1.0, h), smoothstep(1.0, 4.0, length(ab)));
+    return vec4<f32>(in.c * (cov * 0.7 + core) * tail, 0.0);
 }
