@@ -28,6 +28,8 @@ pub struct Cuts {
     pub sweep: Shape,
     pub flag: Shape,
     pub wave: Shape,
+    /// The near bank under its crowd: one long strip, so the crowd's tiles never show their joins.
+    pub ground: Shape,
     pub hill: Shape,
     pub willow: Shape,
     pub crown: Shape,
@@ -556,7 +558,7 @@ fn band() -> Vec<[f32; 2]> {
 
 impl Cuts {
     pub fn cut(s: &mut Shapes) -> Cuts {
-        let near = s.add(&crowd(0.9, 7, 1.6));
+        let near = s.add(&crowd(0.9, 7, 0.2));
         Cuts {
             hull: s.add(&hull()),
             head: s.add(&head()),
@@ -576,6 +578,12 @@ impl Cuts {
             sweep: s.add(&capsule(2.6, 0.04)),
             flag: s.add(&flag()),
             wave: s.add(&water(0.85)),
+            ground: s.add(&[
+                [WATER_FROM, -12.0],
+                [WATER_TO, -12.0],
+                [WATER_TO, 0.0],
+                [WATER_FROM, 0.0],
+            ]),
             hill: s.add(&hill()),
             willow: s.add(&willow()),
             crown: s.add(&crown()),

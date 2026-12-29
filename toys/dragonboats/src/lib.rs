@@ -208,7 +208,13 @@ impl Dragonboats {
             );
         }
         let (a, b) = (self.race.boats[0].x, self.race.boats[1].x);
-        let goal = 0.5 * (a + b) - figures::HULL as f64 * 0.5 + 1.0;
+        // upright, the view holds the bows: the drums, the dragons and the front benches
+        let bows = if self.size[1] > self.size[0] {
+            4.2
+        } else {
+            1.0
+        };
+        let goal = 0.5 * (a + b) - figures::HULL as f64 * 0.5 + bows;
         let k = if self.still {
             1.0
         } else {

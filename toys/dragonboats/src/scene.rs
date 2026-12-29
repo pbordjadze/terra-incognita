@@ -41,12 +41,13 @@ pub struct View {
 impl View {
     pub fn new(w: f32, h: f32, cam: f32) -> View {
         let portrait = h > w;
+        // upright, the picture comes in close on the boats' bows, the drums and the dragons
         let s = if portrait {
-            w / 13.5
+            w / 7.5
         } else {
             (w / 21.0).min(h / 9.5)
         };
-        let far = if portrait { h * 0.43 } else { h * 0.535 };
+        let far = if portrait { h * 0.5 } else { h * 0.535 };
         View {
             w,
             h,
@@ -377,6 +378,9 @@ pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
     tiles(t, c.crowd, v, 0.85, bank + 0.08 * s, s * 0.95, &far, &bob);
     let near = Look::new(BLACK).rim(0.0);
     let ny = v.lanes[1] + 1.75 * s;
+    // the near bank's stone, carved through as the sets' balustrades are
+    let stone = Look::new([0.5, 0.32, 0.2]).cut(Cut::Lattice, 0.3).rim(0.03);
+    t.lay(c.ground, [v.x(0.0, 1.15), ny + 0.1 * s], 0.0, s, &stone);
     tiles(t, c.near_crowd, v, 1.15, ny, s * 0.9, &near, &bob);
     parasols(t, c, v, 1.15, ny - 0.3 * s, s * 1.2, 0.0, &bob);
     // the course: a pole every 50 m, the finish's two poles and banner
