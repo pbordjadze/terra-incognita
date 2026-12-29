@@ -65,3 +65,42 @@ From the film and stills only:
   so it no longer has to. The stray dark dot is the print's dirt (`camera.wgsl`: dust on the print is black,
   now and then), as intended. The cel process is unchanged: held drawings on twos, the paint off its ink and
   the card's gouache are already there, and a still can't show the twos.
+
+## Round 2 (a fresh critic, from the film and stills)
+
+- **Verdict:** ship no, but close ("a framing and readability pass, not a rebuild"). Fixed since round 1:
+  the skip's sunburst and beat, the catch held (the run back along the floats the best moment), the flags,
+  the frigatebird a threat, the words. **Weakest: you can't see what to time against**, the crests only
+  slightly paler bands on low swells. Ranked: (1) bold, readable crests ahead of the fish; (2) the action
+  and horizon up (it was at about 43%), the dark bottom given a job (the dolphinfish's shadow rising);
+  (3) the rules' boat never seen in the film: show it or cut the line; (4) the frigatebird flying through
+  the bunting; (5) something specific to Speightstown. Words: the switch said taxi, the rules skim; the
+  outline pennants at a new round didn't read as the best to beat.
+- **Fixed, weakest first:**
+  - *Crests to time against* (`crests.rs`). The wind sea the tail is timed to is now one wave every 15 m
+    (it was the 34 m swell, longer than the picture, so a crest was never seen coming), and a little
+    steeper; a long 38 m swell heaves under it. Each crest has a whitecap cut from white paper on its peak,
+    its lip curling forward with the sea and the spindrift blown off it, and the zone where the tail
+    counts as on a crest is a bright shoulder of lit water streaked with foam, deepest under the peak. Over
+    one, a white ring goes round the fish's shadow: drop the tail in now. The fish sits further left
+    (42–60% across, not 55–80%), so the next crest shows ahead.
+  - *Reframed.* The sea line at 49% down (60% before), the horizon at about 36% (43%), the world 10 m
+    across (8.5) with the animals drawn larger so they keep their size. The deep band starts higher and
+    has a job: while the fish is in the air the dolphinfish follows 4.8 m deeper, its paint dulled toward
+    the deep water, and rises for the take as the fish comes down (the shadow rising); a second layer of
+    the shoal lies at the picture's foot, the sun's shafts reach further down.
+  - *The boat seen.* The film starts from a kept best of 110 m (`"restore"`), so the four pennants in
+    outline, the gold flag and the boat at its spot are on screen from the first frame, and the round
+    passes the boat (the fisherman waves, the pennants past it gold).
+  - *The best to beat reads.* The outline pennants now end at the fisherman's own gold flag hung on the
+    line, waving once passed; the rules say "The empty ones up to the gold flag are your best to beat; a
+    boat flying that flag waits at the spot."
+  - *The frigatebird* rides at 7 m, not 9.5, under the pennants' line.
+  - *Speightstown:* a row of chattel houses (small gabled wooden houses, each its own colour) either side
+    of St Peter's, by the jetty.
+  - *Words:* the switch is "Skim on the tail", the verb of the demo and rules; "white crest", not "pale".
+- **Left, and why:** the bottom quarter is still mostly dark water with the shoal and the following
+  dolphinfish (the picture is tall and the sea must be deep enough for the follow to read); filling it
+  more would crowd the one thing to read, the crest line. The hit's held beat stays at 0.13 s (the
+  critic found it landed). There is no words check script on this base (`tools/toys/words_check.py` is
+  absent); the lines were held to its limits by hand.
