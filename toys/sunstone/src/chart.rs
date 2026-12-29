@@ -89,10 +89,10 @@ pub fn lay(stand: &mut Stand, size: [f32; 2], ppp: f32, v: &Voyage, grow: f32, d
             let e = 1.0 - (1.0 - drop).powi(3);
             (
                 [mid[0] + (at[0] - mid[0]) * e, mid[1] + (at[1] - mid[1]) * e],
-                (60.0 - 46.0 * e) * ppp,
+                (70.0 - 48.0 * e) * ppp,
             )
         } else {
-            (at, 14.0 * ppp)
+            (at, 18.0 * ppp)
         };
         sign(stand, p, r, m.who, ppp);
         if now && drop >= 1.0 {
@@ -131,9 +131,9 @@ fn lands(stand: &mut Stand, map: &Map) {
         clip_rect(&pts, map.rect, &mut cut);
         if cut.len() >= 3 {
             let look = if k == 0 {
-                paper(300.0)
+                grey(0.52, 300.0)
             } else {
-                grey(0.72, 301.0 + k as f32)
+                grey(0.4, 301.0 + k as f32)
             };
             stand.wobble = 0.6;
             stand.piece(&cut, cut[0], 0.0, look);

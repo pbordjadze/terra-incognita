@@ -29,15 +29,20 @@ pub const SPEED: f64 = 57.0;
 /// How near the stone's line must lie to the sun's (degrees), and for how long (s), for a sighting.
 pub const WINDOW: f64 = 5.0;
 pub const HOLD: f64 = 0.5;
+/// Degrees off the sun's line the stone must have been since the last sighting: each is a fresh search
+/// for the line, never a glance along a course that happens to lie on it.
+pub const SWEEP: f64 = 10.0;
 /// A sighting's reach: the course drawn from it fades over this long (s), to a ghost of itself.
 pub const FRESH: f64 = 11.0;
 /// The swell's veering: how fast (degrees a second, typical) and how long a veer lasts (s).
-const VEER: f64 = 0.3;
+const VEER: f64 = 0.2;
 const VEER_TAU: f64 = 6.0;
 /// After the ship comes ashore: the chart is laid (s), and the next round may begin (s), or begins by itself.
 pub const CHART: f64 = 2.4;
 pub const READY: f64 = 4.5;
 pub const ALONE: f64 = 13.0;
+/// The voyage's own step, s.
+pub const TICK: f64 = 1.0 / 60.0;
 /// Track points kept a round.
 const TRACK: usize = 96;
 
@@ -104,6 +109,9 @@ pub struct Voyage {
     pub swell: f64,
     pub keep: f64,
     veer: f64,
+    /// The way the swell sets for the whole crossing (degrees a second): the same way the departure's
+    /// guess was out, so a ship no one navigates drifts further off, never back by luck.
+    set: f64,
     pub yaw: f64,
     /// The stone's two images (0..1) and how near a sighting the hold is (0..1).
     pub images: [f64; 2],
@@ -123,6 +131,9 @@ pub struct Voyage {
     pub player: usize,
     pub rounds: u64,
     rng: u64,
+    acc: f64,
+    /// The stone has been SWEEP off the sun's line since the last sighting.
+    swept: bool,
     pub events: Vec<Event>,
 }
 
@@ -137,6 +148,7 @@ impl Voyage {
             swell: 0.0,
             keep: 0.0,
             veer: 0.0,
+            set: 0.0,
             yaw: 0.0,
             images: [0.5; 2],
             hold: 0.0,
@@ -153,6 +165,8 @@ impl Voyage {
             player: 0,
             rounds: 0,
             rng: seed | 1,
+            acc: 0.0,
+            swept: false,
             events: Vec::with_capacity(8),
         };
         v.begin();
@@ -182,10 +196,12 @@ impl Voyage {
         self.keep = wrap(guess - self.swell);
         self.heading = guess;
         self.veer = VEER * self.gauss();
+        self.set = side * (0.25 + 0.15 * self.rand());
         self.yaw = 0.0;
         self.hold = 0.0;
         self.hold_err = 0.0;
         self.cool = 0.0;
+        self.swept = false;
         self.sighted = None;
         self.track.clear();
         self.track.push([self.pos[0] as f32, self.pos[1] as f32]);
@@ -229,11 +245,32 @@ impl Voyage {
         ([0.5 + 0.42 * s, 0.5 - 0.42 * s], off)
     }
 
+    /// Runs the voyage on by `dt` in fixed steps of `TICK`, so it plays the same at any frame rate (and
+    /// the plans worked out against it land their sightings in the check).
     pub fn step(&mut self, dt: f64, hands: &Hands) {
         if !(dt.is_finite() && dt > 0.0) {
             return;
         }
-        let dt = dt.min(0.1);
+        self.acc = (self.acc + dt.min(0.1)).min(0.2);
+        let mut h = *hands;
+        while self.acc >= TICK - 1e-9 {
+            self.acc -= TICK;
+            let rounds = self.rounds;
+            self.tick(TICK, &h);
+            h.next = false;
+            if self.rounds != rounds {
+                // a new crossing began: the old hands are the last navigator's, not the next one's
+                h = Hands {
+                    facing: None,
+                    turning: 0.0,
+                    played: false,
+                    next: false,
+                };
+            }
+        }
+    }
+
+    fn tick(&mut self, dt: f64, hands: &Hands) {
         self.t += dt;
         match self.phase {
             Phase::Sail => self.sail(dt, hands),
@@ -258,7 +295,7 @@ impl Voyage {
             let k = (-dt / VEER_TAU).exp();
             let g = self.gauss();
             self.veer = self.veer * k + VEER * (1.0 - k * k).sqrt() * g;
-            self.swell = (self.swell + self.veer * dt).rem_euclid(360.0);
+            self.swell = (self.swell + (self.veer + self.set) * dt).rem_euclid(360.0);
         }
         // the steersman: onto the course, with the sea's small yaw
         let g = self.gauss();
@@ -280,7 +317,11 @@ impl Voyage {
         self.images = images;
         self.cool = (self.cool - dt).max(0.0);
         let steady = turning.abs() < 25.0;
-        if self.on[POLARISED] && off.abs() < WINDOW && steady && self.cool == 0.0 {
+        self.swept |= off.abs() > SWEEP;
+        // (a sighting is a navigator's: the stone only counts once someone has turned it this crossing,
+        // and searched again since the last: a glance along the course is no sighting)
+        let fresh = self.played && self.swept;
+        if self.on[POLARISED] && fresh && off.abs() < WINDOW && steady && self.cool == 0.0 {
             self.hold += dt / HOLD;
             self.hold_err += off * dt;
         } else {
@@ -303,6 +344,7 @@ impl Voyage {
             self.hold = 0.0;
             self.hold_err = 0.0;
             self.cool = 1.5;
+            self.swept = false;
         }
     }
 
@@ -456,10 +498,16 @@ mod tests {
         let mut facing = 270.0;
         let mut aiming = false;
         while v.phase == Phase::Sail {
+            let mut sweep = 0.0;
             if every > 0.0 && v.t > next && !aiming {
+                // a fresh search: swung past the line first
                 aiming = true;
+                sweep = 20.0;
             }
-            if aiming {
+            if !aiming {
+                // between sightings, the eye on the course
+                facing = v.course();
+            } else {
                 // face the sun's line, the nearer end, a little off by the navigator's slop
                 let (az, _) = v.sun();
                 let near = if wrap(facing - az).abs() <= 90.0 {
@@ -467,7 +515,7 @@ mod tests {
                 } else {
                     az + 180.0
                 };
-                facing = near + slop;
+                facing = near + slop + sweep;
                 if v.sighted.is_some_and(|(t, _, _)| v.t - t < 0.1) {
                     aiming = false;
                     next = v.t + every;
@@ -495,6 +543,10 @@ mod tests {
         let careful = mean(5.0, 0.5);
         let careless = mean(15.0, 3.5);
         let none = mean(0.0, 0.0);
+        let least = (1..=24)
+            .map(|s| sail(s * 7919, 0.0, 0.0))
+            .fold(9e9, f64::min);
+        eprintln!("none at least {least:.0} km");
         eprintln!("careful {careful:.0} km, careless {careless:.0} km, none {none:.0} km");
         assert!(careful < 120.0, "{careful}");
         assert!(careful * 1.5 < careless, "{careful} {careless}");

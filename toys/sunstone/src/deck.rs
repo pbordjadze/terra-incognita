@@ -154,7 +154,7 @@ fn lands(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         if eye.rel(b).abs() > 0.5 * FOV + 20.0 {
             continue;
         }
-        let top = (up / d * TALLER).atan().to_degrees() as f32;
+        let top = ((up / d * TALLER).atan().to_degrees() as f32).min(5.0);
         let half = (0.5 * h.wide / d).atan().to_degrees();
         let ice = h.land >= 2;
         let mut pts = Vec::with_capacity(8);

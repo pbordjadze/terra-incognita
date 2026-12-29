@@ -44,11 +44,15 @@ What the toy rests on, what is measured and what is drawn. Every page below was 
   that hour. The latitude is 61° N, near Száz and Horváth's (their 60°22′ passes over Shetland, which the
   directions keep to the south).
 - **The swell and the steersman.** The steersman holds the course by the angle of the swell; the swell
-  veers by a random walk (a typical 0.3° a second, each veer lasting about 6 seconds); the ship yaws a
-  degree or two. A course begins a few degrees off (the departure's guess). All invented, tuned so that
-  a navigator who sights every five seconds within half a degree lands about 30 km from the landing, one
-  who sights every fifteen within 3.5° about 60 km, and a ship no one navigates nearly 200 km off
-  (`voyage.rs`'s test, 24 crossings each).
+  veers by a random walk (a typical 0.2° a second, each veer lasting about 6 seconds) and is set one way
+  for the whole crossing (0.25° to 0.4° a second, the same way as the departure's guess is out, 6° to
+  14°); the ship yaws a degree or two. A sighting is the stone held within 5° of the sun's line, nearly
+  still, for half a second, after it has been at least 10° off the line since the last: each is a fresh
+  search, never a glance along a course that happens to lie on it, and none counts until the stone has
+  been turned this crossing. All invented, tuned so that a navigator who sights every five seconds within
+  half a degree lands about 60 km from the landing, one who sights every fifteen within 3.5° about
+  120 km, and a ship no one navigates about 870 km off, never nearer than about 390 km (`voyage.rs`'s
+  test, 24 crossings each).
 - **The coasts** (`geo.rs`) are drawn by hand from the charts to a few kilometres; heights are the named
   summits and glaciers', drawn eight times their height over the horizon; the chart is stretched north to
   south in its upper strip. The ship is a knarr of about 16 m, its shape drawn, not measured. The

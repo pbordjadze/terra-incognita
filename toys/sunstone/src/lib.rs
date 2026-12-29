@@ -15,6 +15,7 @@ pub mod cut;
 pub mod deck;
 pub mod eye;
 pub mod geo;
+pub mod helm;
 mod ship;
 mod sound;
 pub mod voyage;
@@ -27,19 +28,16 @@ use cut::Stand;
 use deck::{Cloud, Scene};
 use eye::{Eye, FOV};
 use geo::wrap;
+use helm::Helm;
 use sound::Ears;
 use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Haptic, Phase as Touch, PointerEvent, Toy};
-use voyage::{Event, Hands, Phase, Voyage, CHART, RULES};
+use voyage::{Event, Phase, Voyage, CHART, RULES};
 
 /// Where it is: the open Atlantic on the route, between the Faroes and Greenland, south of Iceland (lon,
 /// lat).
 pub const PLACE: (f64, f64) = (-22.0, 61.0);
 pub const SEED: u64 = 0x5005_70ED;
-/// The compass's jitter eased over this long (s).
-const SETTLE: f64 = 0.08;
-/// A turn this far (degrees) past where the phone lay ashore asks for the next crossing.
-const NEXT_TURN: f64 = 25.0;
 
 pub struct Sunstone {
     voyage: Voyage,
@@ -47,17 +45,10 @@ pub struct Sunstone {
     stand: Stand,
     ears: Arc<Ears>,
     clouds: Vec<Cloud>,
-    /// Where the navigator faces (degrees), the phone's last heading, the turn read but not yet eased in.
-    facing: f64,
-    heading: Option<f64>,
-    wanted: f64,
-    turning: f64,
-    /// The turn made this round (degrees, any way) and where the phone lay when the ship came ashore.
-    turned: f64,
-    ashore_turn: Option<f64>,
+    /// The reader's hands on the stone: the compass eased in, a finger's drag.
+    helm: Helm,
     /// The finger on the glass: its id and last x (points).
     finger: Option<(u64, f64)>,
-    next: bool,
     sea: f64,
     t: f64,
     size: [f32; 2],
@@ -67,58 +58,13 @@ pub struct Sunstone {
 }
 
 impl Sunstone {
-    /// The phone's turn this frame, eased, in degrees (a jump no hand makes is the compass settling).
-    fn phone(&mut self, ctx: &Ctx, dt: f64) -> f64 {
-        let Some(h) = ctx.sensors.heading.filter(|h| h.is_finite()) else {
-            self.heading = None;
-            self.wanted = 0.0;
-            return 0.0;
-        };
-        if let Some(last) = self.heading {
-            let d = wrap(h - last);
-            if d.abs() < 60.0 {
-                self.wanted += d;
-            }
-        }
-        self.heading = Some(h);
-        let k = 1.0 - (-dt / SETTLE).exp();
-        let step = self.wanted * k;
-        self.wanted -= step;
-        step
-    }
-
-    fn hands(&mut self, ctx: &Ctx, dt: f64) -> Hands {
-        let phone = self.phone(ctx, dt);
-        // a finger always wins over the compass while it is down
-        let turn = if self.finger.is_some() { 0.0 } else { phone };
-        self.facing = (self.facing + turn).rem_euclid(360.0);
-        self.turned += turn.abs();
-        let rate = if dt > 0.0 { turn.abs() / dt } else { 0.0 };
-        self.turning += (rate - self.turning) * (1.0 - (-dt / 0.15).exp());
-        if let Phase::Ashore(_) = self.voyage.phase {
-            let at = *self.ashore_turn.get_or_insert(self.turned);
-            if self.turned - at > NEXT_TURN {
-                self.next = true;
-            }
-        } else {
-            self.ashore_turn = None;
-        }
-        Hands {
-            facing: Some(self.facing),
-            turning: self.turning,
-            played: self.turned > 10.0,
-            next: std::mem::take(&mut self.next),
-        }
-    }
-
     fn react(&mut self, ctx: &mut Ctx) {
         let events = std::mem::take(&mut self.voyage.events);
         for e in &events {
             match *e {
                 Event::Began => {
                     // the next navigator takes the phone: they face the bow, however they hold it
-                    self.facing = self.voyage.heading;
-                    self.turned = 0.0;
+                    self.helm.began(self.voyage.heading);
                     self.ears.began.add(1.0);
                     if self.voyage.rounds > 1 {
                         ctx.feel(Haptic::Tick);
@@ -151,7 +97,7 @@ impl Sunstone {
         let im = self.voyage.images;
         e.diff.set((im[0] - im[1]) as f32);
         e.hold.set(self.voyage.hold as f32);
-        e.turning.set(self.turning as f32);
+        e.turning.set(self.helm.turning as f32);
         e.sailing.set(if self.voyage.phase == Phase::Sail {
             1.0
         } else {
@@ -174,7 +120,7 @@ impl Sunstone {
         Eye::new(
             self.size,
             self.ppp as f32,
-            self.facing,
+            self.helm.facing,
             v.heading,
             bob,
             roll,
@@ -195,7 +141,7 @@ impl Toy for Sunstone {
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let voyage = Voyage::new(SEED);
-        let facing = voyage.heading;
+        let helm = Helm::new(voyage.heading);
         Ok(Sunstone {
             voyage,
             camera: Camera::new(
@@ -206,14 +152,8 @@ impl Toy for Sunstone {
             stand: Stand::new(ctx.ppp as f32),
             ears: Arc::default(),
             clouds: deck::clouds(0x51A7),
-            facing,
-            heading: None,
-            wanted: 0.0,
-            turning: 0.0,
-            turned: 0.0,
-            ashore_turn: None,
+            helm,
             finger: None,
-            next: false,
             sea: 0.0,
             t: 0.0,
             size: [ctx.width.max(1) as f32, ctx.height.max(1) as f32],
@@ -253,8 +193,9 @@ impl Toy for Sunstone {
             Touch::Down => {
                 if self.finger.is_none() {
                     self.finger = Some((e.id, e.x));
+                    self.helm.finger = true;
                     if let Phase::Ashore(_) = self.voyage.phase {
-                        self.next = true;
+                        self.helm.next = true;
                     }
                     ctx.feel(Haptic::Tick);
                 }
@@ -264,16 +205,14 @@ impl Toy for Sunstone {
                     // the scene follows the finger: drag it left and the eye turns right
                     let w = (self.size[0] as f64 / self.ppp).max(1.0);
                     let d = ((x - e.x) * FOV as f64 / w).clamp(-30.0, 30.0);
-                    self.facing = (self.facing + d).rem_euclid(360.0);
-                    self.turned += d.abs();
-                    self.turning = (d.abs() * 60.0).min(400.0);
+                    self.helm.drag(d);
                     self.finger = Some((id, e.x));
                 }
             }
             _ => {
                 if self.finger.is_some_and(|f| f.0 == e.id) {
                     self.finger = None;
-                    self.turning = 0.0;
+                    self.helm.lift();
                 }
             }
         }
@@ -281,7 +220,7 @@ impl Toy for Sunstone {
 
     fn shaken(&mut self, _ctx: &mut Ctx) {
         if let Phase::Ashore(_) = self.voyage.phase {
-            self.next = true;
+            self.helm.next = true;
         }
     }
 
@@ -293,11 +232,8 @@ impl Toy for Sunstone {
         };
         self.t += dt;
         self.size = [ctx.width.max(1) as f32, ctx.height.max(1) as f32];
-        let hands = self.hands(ctx, dt);
-        // while a finger holds the scene still, its turning is the finger's
-        if self.finger.is_some() {
-            self.turning *= (-dt / 0.1).exp();
-        }
+        let heading = ctx.sensors.heading;
+        let hands = self.helm.hands(heading, self.voyage.phase, dt);
         self.voyage.step(dt, &hands);
         if !self.voyage.sane() {
             let (marks, player, rounds) = (
