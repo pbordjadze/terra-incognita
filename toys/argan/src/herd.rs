@@ -1,6 +1,7 @@
 //! The goats and what they eat. A goat on bare ground climbs: up the trunk in a leap, then branch to
-//! branch in hops, to the fruit; it rears on its hind legs for what hangs above it, eats, and moves on.
-//! Full, it comes down, lies in the shade and chews the cud, spitting out the stones as it does (Delibes
+//! branch in hops, out to where it stands against the sky, to the fruit; it stretches its neck for what
+//! hangs above it, eats, and moves on. Full, it comes down, walks out onto the ground in front of the tree
+//! (lower on the screen is nearer), lies and chews the cud, spitting out the stones as it does (Delibes
 //! et al. 2017); a spat stone that lands well may come up as a seedling. With grass below, goats stay on
 //! the ground and graze. The rules a reader can switch: `RULES`.
 
@@ -13,13 +14,15 @@ pub const RIPENS: usize = 1;
 pub const SPIT: usize = 2;
 
 /// The ground goats walk on, either side of the trunk (m).
-pub const GROUND: (f64, f64) = (-2.5, 2.5);
+pub const GROUND: (f64, f64) = (-2.1, 2.1);
 /// Fruit hangs only where the screen shows it (m either side of the trunk).
 const SEEN: f64 = 2.55;
 const MAX_FRUIT: usize = 40;
 const MAX_DROPS: usize = 24;
 const MAX_NUTS: usize = 24;
 const MAX_SEEDLINGS: usize = 6;
+/// The ground in front of the tree where goats lie and graze: lower on the screen is nearer (m).
+pub const FIELD: (f64, f64) = (-1.7, -0.45);
 /// A leap's reach between branches (m).
 pub(crate) const REACH: f64 = 1.35;
 const G: f64 = 9.8;
@@ -83,6 +86,8 @@ pub struct Goat {
     pub at: At,
     /// where its hooves are (m)
     pub pos: [f64; 2],
+    /// how near it walks on the ground (m, 0 at the trunk's foot, below it nearer)
+    pub lane: f64,
     pub act: Act,
     pub route: Vec<Step>,
     pub face: f64,
@@ -117,6 +122,8 @@ pub struct Fall {
     pub id: u32,
     pub p: [f64; 2],
     pub v: [f64; 2],
+    /// the ground it lands on (m)
+    pub floor: f64,
     pub landed: Option<f64>,
     pub claimed: bool,
 }
@@ -124,18 +131,40 @@ pub struct Fall {
 #[derive(Clone, Copy, Debug)]
 pub struct Seedling {
     pub x: f64,
+    pub y: f64,
     pub born: f64,
 }
 
 /// What happened this step, for the sound.
 #[derive(Clone, Copy, Debug)]
 pub enum Ev {
-    Land { x: f64, y: f64, big: f64 },
-    Bite { x: f64 },
-    Spit { x: f64 },
-    Ripen { x: f64, y: f64, n: u32 },
-    Bleat { x: f64, kid: bool },
-    Sprout { x: f64 },
+    Land {
+        x: f64,
+        y: f64,
+        big: f64,
+    },
+    Bite {
+        x: f64,
+    },
+    Spit {
+        x: f64,
+    },
+    Ripen {
+        x: f64,
+        y: f64,
+        n: u32,
+    },
+    Bleat {
+        x: f64,
+        kid: bool,
+    },
+    Sprout {
+        x: f64,
+    },
+    /// a fruit hitting the ground
+    Thud {
+        x: f64,
+    },
 }
 
 pub struct Herd {
@@ -153,31 +182,30 @@ pub struct Herd {
     next_fruit: f64,
     ids: u32,
     pub(crate) scratch: Vec<usize>,
+    /// the open perches, where a goat shows against the sky
+    pub(crate) perch: Vec<usize>,
 }
-
-/// Fed this many fruit, a goat comes down to lie and chew.
 
 impl Herd {
     pub fn new(tree: &Tree) -> Herd {
         let rng = Rng::new(31);
-        // nine goats: three with long horns, four does, two kids
+        // seven goats: three billies with long horns, three does, a kid
         let kinds = [
-            (1.0, 2u8),
-            (0.95, 1),
-            (1.0, 2),
-            (0.9, 1),
-            (0.95, 1),
-            (1.05, 2),
-            (0.9, 1),
-            (0.62, 0),
-            (0.6, 0),
+            (0.86, 2u8),
+            (0.8, 1),
+            (0.84, 2),
+            (0.78, 1),
+            (0.88, 2),
+            (0.56, 0),
+            (0.8, 1),
         ];
         let goats = kinds
             .iter()
             .enumerate()
             .map(|(i, &(size, horns))| Goat {
                 at: At::Ground,
-                pos: [GROUND.0 + 5.0 * (i as f64 + 0.5) / 9.0, 0.0],
+                pos: [GROUND.0 + 5.0 * (i as f64 + 0.5) / 7.0, -1.0],
+                lane: -1.0,
                 act: Act::Stand { until: 0.0 },
                 route: Vec::with_capacity(32),
                 face: if i % 2 == 0 { 1.0 } else { -1.0 },
@@ -197,7 +225,19 @@ impl Herd {
             fruit: Vec::with_capacity(MAX_FRUIT),
             drops: Vec::with_capacity(MAX_DROPS),
             nuts: Vec::with_capacity(MAX_NUTS),
-            seedlings: Vec::with_capacity(MAX_SEEDLINGS),
+            // two of last year's stones already up
+            seedlings: vec![
+                Seedling {
+                    x: -1.75,
+                    y: -1.2,
+                    born: -40.0,
+                },
+                Seedling {
+                    x: 2.05,
+                    y: -0.75,
+                    born: -9.0,
+                },
+            ],
             on: [true; 3],
             grass: 0.0,
             events: Vec::with_capacity(64),
@@ -206,27 +246,37 @@ impl Herd {
             next_fruit: 0.0,
             ids: 0,
             scratch: Vec::with_capacity(64),
+            perch: Vec::new(),
         };
+        h.perch = h.perches(tree);
         for _ in 0..18 {
             h.grow_fruit(tree, None, 1.0);
         }
-        // the opening: most already up the tree, one lying chewing below
-        // one goat to a limb, out where it shows against the sky
-        let perches: Vec<usize> = (0..5)
-            .filter_map(|l| {
-                h.perches(tree)
-                    .into_iter()
-                    .filter(|&n| tree.nodes[n].limb == l)
-                    .min_by(|&a, &b| {
-                        (tree.nodes[a].out - 0.6)
-                            .abs()
-                            .total_cmp(&(tree.nodes[b].out - 0.6).abs())
-                    })
-            })
-            .collect();
+        h.opening(tree);
+        h
+    }
+
+    /// The opening: four up the tree, each on its own limb and out against the sky, apart; one lying
+    /// chewing in front, a kid and a doe about the ground.
+    fn opening(&mut self, tree: &Tree) {
+        let h = self;
+        let mut perches: Vec<usize> = Vec::with_capacity(4);
+        for l in [0, 4, 1, 3] {
+            let best = h
+                .perch
+                .iter()
+                .copied()
+                .filter(|&n| tree.nodes[n].limb == l)
+                .filter(|&n| perches.iter().all(|&m| apart(tree.at(m), tree.at(n))))
+                .min_by(|&a, &b| {
+                    (tree.nodes[a].out - 0.65)
+                        .abs()
+                        .total_cmp(&(tree.nodes[b].out - 0.65).abs())
+                });
+            perches.extend(best);
+        }
         for (i, g) in h.goats.iter_mut().enumerate() {
-            if i < 5 && i < perches.len() {
-                let n = perches[i];
+            if let Some(&n) = perches.get(i) {
                 g.at = At::Node(n);
                 g.pos = tree.at(n);
                 g.act = Act::Stand {
@@ -234,15 +284,21 @@ impl Herd {
                 };
             } else if i == 6 {
                 g.act = Act::Lie {
-                    until: 25.0,
-                    spit: 1.2,
+                    until: 30.0,
+                    spit: 0.4,
                 };
-                g.stones = 4;
-                g.pos = [1.7, 0.0];
-                g.face = -1.0;
+                g.stones = 5;
+                g.pos = [0.95, -1.2];
+                g.lane = -1.2;
+                g.face = 1.0;
+            } else if i == 5 {
+                g.pos = [-0.95, -1.55];
+                g.lane = -1.55;
+            } else if i == 4 {
+                g.pos = [-1.9, -0.7];
+                g.lane = -0.7;
             }
         }
-        h
     }
 
     fn id(&mut self) -> u32 {
@@ -255,7 +311,7 @@ impl Herd {
         (FORK..tree.nodes.len())
             .filter(|&i| {
                 let n = &tree.nodes[i];
-                n.rest[0].abs() < SEEN - 0.4 && n.w > 0.06 && n.out > 0.25
+                n.rest[0].abs() < SEEN - 0.4 && tree.open[i]
             })
             .collect()
     }
@@ -270,11 +326,9 @@ impl Herd {
         if self.fruit.len() >= MAX_FRUIT {
             return None;
         }
-        let tips = tree
-            .nodes
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| n.tip && n.rest[0].abs() < SEEN);
+        let tips = tree.nodes.iter().enumerate().filter(|(i, n)| {
+            n.tip && n.rest[0].abs() < SEEN && self.stand_near(tree, *i).is_some()
+        });
         let node = match near {
             Some(p) => tips
                 .min_by(|a, b| dist(a.1.rest, p).total_cmp(&dist(b.1.rest, p)))
@@ -387,11 +441,13 @@ impl Herd {
                 self.fruit.remove(i);
                 if self.drops.len() < MAX_DROPS {
                     let v = [self.rng.signed() * 0.7, self.rng.range(-0.2, 0.8)];
+                    let floor = self.rng.range(FIELD.0, 0.0);
                     let id = self.id();
                     self.drops.push(Fall {
                         id,
                         p,
                         v,
+                        floor,
                         landed: None,
                         claimed: false,
                     });
@@ -433,11 +489,13 @@ impl Herd {
                 let f = self.fruit.remove(i);
                 let p = self.fruit_pos(tree, &f);
                 if self.drops.len() < MAX_DROPS {
+                    let floor = self.rng.range(FIELD.0, 0.0);
                     let id = self.id();
                     self.drops.push(Fall {
                         id,
                         p,
                         v: [0.0, 0.0],
+                        floor,
                         landed: None,
                         claimed: false,
                     });
@@ -448,14 +506,18 @@ impl Herd {
 
     fn fall(&mut self, dt: f64) {
         let t = self.t;
-        for d in self.drops.iter_mut().chain(self.nuts.iter_mut()) {
+        let fruit = self.drops.iter_mut().map(|d| (true, d));
+        for (thud, d) in fruit.chain(self.nuts.iter_mut().map(|d| (false, d))) {
             if d.landed.is_none() {
                 d.v[1] -= G * dt;
                 d.p[0] += d.v[0] * dt;
                 d.p[1] += d.v[1] * dt;
-                if d.p[1] <= 0.0 {
-                    d.p[1] = 0.0;
+                if d.p[1] <= d.floor {
+                    d.p[1] = d.floor;
                     d.landed = Some(t);
+                    if thud && self.events.len() < 64 {
+                        self.events.push(Ev::Thud { x: d.p[0] });
+                    }
                 }
             }
         }
@@ -476,7 +538,11 @@ impl Herd {
                     if self.seedlings.len() >= MAX_SEEDLINGS {
                         self.seedlings.remove(0);
                     }
-                    self.seedlings.push(Seedling { x: n.p[0], born: t });
+                    self.seedlings.push(Seedling {
+                        x: n.p[0],
+                        y: n.p[1],
+                        born: t,
+                    });
                     self.events.push(Ev::Sprout { x: n.p[0] });
                 }
             } else {
@@ -547,7 +613,7 @@ impl Herd {
             Act::Lie { until, spit } => self.lie(i, until, spit),
             Act::Graze { until } => {
                 let g = &mut self.goats[i];
-                g.reach = Some([g.pos[0] + g.face * 0.6 * g.size, 0.04]);
+                g.reach = Some([g.pos[0] + g.face * 0.6 * g.size, g.pos[1] + 0.04]);
                 if t >= until || self.grass < 0.3 {
                     g.reach = None;
                     g.act = Act::Stand { until: t + 0.3 };
@@ -556,20 +622,25 @@ impl Herd {
         }
     }
 
+    /// A walk on the ground: across to `to`, and nearer or farther to its lane as it goes.
     fn walk(&mut self, tree: &Tree, i: usize, to: f64, dt: f64) {
         let g = &mut self.goats[i];
         let d = to - g.pos[0];
-        let speed = 0.8 * g.size.sqrt();
+        let dy = g.lane - g.pos[1];
+        let step = 0.8 * g.size.sqrt() * dt;
         if d.abs() > 1e-3 {
             g.face = d.signum();
         }
         g.gait += dt * 2.0 / g.size.sqrt();
-        if d.abs() <= speed * dt {
+        g.pos[1] += dy.clamp(-0.6 * step, 0.6 * step);
+        if d.abs() <= step {
             g.pos[0] = to;
-            g.act = Act::Stand { until: self.t };
-            self.next(tree, i);
+            if dy.abs() <= 0.6 * step {
+                g.act = Act::Stand { until: self.t };
+                self.next(tree, i);
+            }
         } else {
-            g.pos[0] += speed * dt * d.signum();
+            g.pos[0] += step * d.signum();
         }
     }
 
@@ -578,6 +649,7 @@ impl Herd {
         let t = self.t;
         let end = match to {
             At::Node(n) => tree.at(n),
+            // a leap down lands by the trunk's foot; the goat walks out to its lane after
             At::Ground => [x, 0.0],
         };
         let k = ((t - t0) / dur).clamp(0.0, 1.0);
@@ -651,8 +723,9 @@ impl Herd {
         let g = &mut self.goats[i];
         if on && t >= spit && g.stones > 0 {
             g.stones -= 1;
-            let mouth = [g.pos[0] + g.face * 0.62 * g.size, 0.4 * g.size];
+            let mouth = [g.pos[0] + g.face * 0.62 * g.size, g.pos[1] + 0.4 * g.size];
             let v = [g.face * g.rng.range(1.2, 2.1), g.rng.range(1.3, 2.1)];
+            let floor = (g.pos[1] + g.rng.signed() * 0.2).clamp(FIELD.0, -0.2);
             g.act = Act::Lie {
                 until,
                 spit: t + g.rng.range(1.6, 3.2),
@@ -665,6 +738,7 @@ impl Herd {
                 id,
                 p: mouth,
                 v,
+                floor,
                 landed: None,
                 claimed: false,
             });
@@ -674,6 +748,11 @@ impl Herd {
             g.act = Act::Stand { until: t + 0.5 };
         }
     }
+}
+
+/// Two goats this far apart don't run together into one shadow.
+pub fn apart(a: [f64; 2], b: [f64; 2]) -> bool {
+    (a[0] - b[0]).abs() > 1.05 || (a[1] - b[1]).abs() > 0.85
 }
 
 pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {

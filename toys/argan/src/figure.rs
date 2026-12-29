@@ -1,12 +1,15 @@
 //! A goat as a shadow-theatre figure: a zinc plate for its body and neck, one for its head (with its
 //! horns, ears and beard cut in the same piece), and two pieces for each leg, pinned at hip and knee as
-//! articulated shadow figures were, so a goat can stand on a sloping branch, rear for fruit above it,
-//! tuck its legs in a leap and fold them to lie down. Shapes are in metres for a goat of size 1, x
+//! articulated shadow figures were, so a goat can stand on a sloping branch with its hooves on the wood,
+//! stretch its neck for fruit above it, tuck its legs in a leap and fold them to lie down. Shapes are in metres for a goat of size 1, x
 //! forward, y up; `View` puts them on the screen.
 
 use crate::herd::{Act, At, Goat};
 use crate::tree::Tree;
 use crate::zinc::{Plane, Zinc};
+
+/// How far down the screen the trunk's foot stands: the bare earth in front of the tree fills the rest.
+pub const GROUND_AT: f64 = 0.74;
 
 /// Where the world is on the screen: pixels a metre and the trunk's foot, in pixels.
 #[derive(Clone, Copy, Debug)]
@@ -48,7 +51,9 @@ const TORSO: [[f64; 2]; 17] = [
 ];
 /// Where the head is pinned to the neck.
 const POLL: [f64; 2] = [0.45, 0.40];
-const HEAD: [[f64; 2]; 13] = [
+/// The head in profile: poll, forehead, the long straight face, muzzle, chin, and the beard hanging
+/// from the chin in a point.
+const HEAD: [[f64; 2]; 14] = [
     [-0.06, 0.05],
     [0.02, 0.085],
     [0.11, 0.06],
@@ -56,12 +61,21 @@ const HEAD: [[f64; 2]; 13] = [
     [0.32, -0.065],
     [0.335, -0.1],
     [0.29, -0.125],
-    [0.2, -0.12],
-    [0.175, -0.2],
-    [0.145, -0.215],
-    [0.12, -0.125],
+    [0.215, -0.125],
+    [0.205, -0.2],
+    [0.18, -0.285],
+    [0.155, -0.235],
+    [0.12, -0.14],
     [0.03, -0.1],
     [-0.06, -0.05],
+];
+/// The tail: short, carried up, a goat's and not a sheep's.
+const TAIL: [[f64; 2]; 5] = [
+    [-0.47, 0.09],
+    [-0.535, 0.19],
+    [-0.575, 0.29],
+    [-0.525, 0.275],
+    [-0.44, 0.145],
 ];
 const LONG_HORN: [[f64; 2]; 7] = [
     [-0.01, 0.06],
@@ -86,7 +100,7 @@ const EAR: [[f64; 2]; 4] = [
     [-0.05, -0.035],
 ];
 /// The legs' hips (front far, front near, hind far, hind near), and their two lengths.
-const HIPS: [[f64; 2]; 4] = [[0.20, -0.09], [0.27, -0.08], [-0.32, -0.05], [-0.38, -0.03]];
+const HIPS: [[f64; 2]; 4] = [[0.20, -0.06], [0.27, -0.05], [-0.32, -0.04], [-0.38, -0.03]];
 const L1: f64 = 0.21;
 const L2: f64 = 0.23;
 
@@ -103,20 +117,6 @@ struct Pose {
 fn rot(v: [f64; 2], a: f64) -> [f64; 2] {
     let (s, c) = a.sin_cos();
     [v[0] * c - v[1] * s, v[0] * s + v[1] * c]
-}
-
-/// The slope of the branch at node `n` (rad, rising to the right).
-fn slope(tree: &Tree, n: usize) -> f64 {
-    let node = &tree.nodes[n];
-    let Some(p) = node.parent else { return 0.0 };
-    let (a, b) = (tree.at(p), tree.at(n));
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let s = if dx.abs() < 1e-6 {
-        0.0
-    } else {
-        (dy / dx).atan()
-    };
-    s.clamp(-0.4, 0.4)
 }
 
 pub struct Figure<'a> {
@@ -143,33 +143,50 @@ impl Figure<'_> {
         [pin[0] + v[0], pin[1] + v[1]]
     }
 
+    /// The line its hooves stand on: the top of the branch under it, or the ground; a point and a direction.
+    fn footing(&self) -> ([f64; 2], [f64; 2]) {
+        let g = self.g;
+        match g.at {
+            At::Node(n) if !matches!(g.act, Act::Hop { .. }) => {
+                let w = self.tree.nodes[n].w;
+                let y = |x: f64| {
+                    self.tree
+                        .surface(n, x, g.pos[1])
+                        .unwrap_or(g.pos[1] + 0.42 * w)
+                };
+                let half = 0.3 * g.size;
+                let (y0, y1) = (y(g.pos[0] - half), y(g.pos[0] + half));
+                let a = ((y1 - y0) / (2.0 * half)).atan().clamp(-0.4, 0.4);
+                ([g.pos[0], 0.5 * (y0 + y1)], [a.cos(), a.sin()])
+            }
+            _ => (g.pos, [1.0, 0.0]),
+        }
+    }
+
+    /// How far through its leap it is, 0 to 1, if it is leaping.
+    fn leap(&self) -> Option<f64> {
+        match self.g.act {
+            Act::Hop { t: t0, dur, .. } => Some(((self.t - t0) / dur).clamp(0.0, 1.0)),
+            _ => None,
+        }
+    }
+
     fn pose(&self) -> Pose {
         let g = self.g;
         let s = g.size;
-        let ground_dir = [1.0, 0.0];
-        let (slope, dir) = match g.at {
-            At::Node(n) if !matches!(g.act, Act::Hop { .. }) => {
-                let a = slope(self.tree, n);
-                (a, [a.cos(), a.sin()])
-            }
-            _ => (0.0, ground_dir),
-        };
-        let lift = |tilt: f64| -> [f64; 2] { rot([0.0, 0.41 * s], tilt) };
-        let rear = g.reach.is_some_and(|r| r[1] - g.pos[1] > 0.95 * s);
+        let (foot, dir) = self.footing();
+        let slope = dir[1].atan2(dir[0]);
         let mut tilt = slope * g.face;
         let idle = (self.t * 0.7 + g.gait * 9.0).sin() * 0.12;
         let mut head = -0.45 + idle;
-        let mut c = {
-            let l = lift(slope);
-            [g.pos[0] + l[0], g.pos[1] + l[1]]
-        };
+        // standing: legs nearly straight under it
+        let l = rot([0.0, 0.45 * s], slope);
+        let mut c = [foot[0] + l[0], foot[1] + l[1]];
         match g.act {
-            Act::Hop {
-                from, t: t0, dur, ..
-            } => {
-                let k = ((self.t - t0) / dur).clamp(0.0, 1.0);
+            Act::Hop { from, .. } => {
+                let k = self.leap().unwrap_or(0.0);
                 let up = g.pos[1] - from[1];
-                tilt = (0.6 - 1.2 * k) * up.signum().max(-0.5) * 0.8;
+                tilt = (0.5 - 1.0 * k) * up.signum().max(-0.5) * 0.8;
                 head = -0.2;
                 c = [g.pos[0], g.pos[1] + 0.38 * s];
             }
@@ -182,49 +199,51 @@ impl Figure<'_> {
             Act::Graze { .. } => head = -1.35 + 0.05 * (self.t * 5.0).sin(),
             _ => {}
         }
-        if rear {
-            // up on its hind legs, the hind feet where they were
-            tilt = 0.5;
-            let hip = rot([-0.36 * g.face * s, -0.04 * s], tilt * g.face);
-            c = [g.pos[0] - hip[0], g.pos[1] + 0.37 * s - hip[1]];
-        }
         let mut p = Pose {
             c,
             tilt,
             head,
-            foot: g.pos,
+            foot,
             dir,
         };
         if let Some(r) = g.reach {
-            // the head turns to what it reaches for
+            // the head turns to what it reaches for, the neck stretched
             let pin = self.body(&p, POLL);
             let to = [(r[0] - pin[0]) * g.face, r[1] - pin[1]];
             let want = to[1].atan2(to[0].max(0.05)) - tilt - 0.35;
-            // a goat's neck stretches up, its nose never past three o'clock and a half
-            p.head = want.clamp(-1.5, 0.75 - tilt) + 0.06 * (self.t * 9.0).sin();
+            p.head = want.clamp(-1.5, 0.7 - tilt) + 0.06 * (self.t * 9.0).sin();
         }
         p
     }
 
-    /// Where leg `k`'s hoof goes in this pose.
+    /// Where leg `k`'s hoof goes in this pose: on the branch or the ground, folded lying down, and in a
+    /// leap reaching out at the start and the end and tucked up only in the middle of it.
     fn hoof(&self, p: &Pose, k: usize, hip: [f64; 2]) -> [f64; 2] {
         let g = self.g;
         let s = g.size;
         let front = k < 2;
-        let rear = g.reach.is_some_and(|r| r[1] - g.pos[1] > 0.95 * s);
-        let tuck = |dx: f64, dy: f64| self.body(p, [HIPS[k][0] + dx, HIPS[k][1] + dy]);
-        match g.act {
-            Act::Hop { .. } => return tuck(if front { 0.12 } else { -0.12 }, -0.3),
-            Act::Lie { .. } => return tuck(if front { 0.2 } else { -0.05 }, -0.17),
-            _ => {}
+        let at = |dx: f64, dy: f64| self.body(p, [HIPS[k][0] + dx, HIPS[k][1] + dy]);
+        if let Some(t) = self.leap() {
+            let tuck = (std::f64::consts::PI * t).sin();
+            let (a, b) = if front {
+                (at(0.2, -0.38), at(0.12, -0.28))
+            } else {
+                (at(-0.24, -0.36), at(-0.1, -0.28))
+            };
+            return [a[0] + (b[0] - a[0]) * tuck, a[1] + (b[1] - a[1]) * tuck];
         }
-        if rear && front {
-            return tuck(0.16, -0.22);
+        if matches!(g.act, Act::Lie { .. }) {
+            return at(if front { 0.2 } else { -0.05 }, -0.17);
         }
-        // on its line: below the hip, along the branch
+        // on its line, below the hip: on the branch's top where the branch is
         let rel = [hip[0] - p.foot[0], hip[1] - p.foot[1]];
         let along = rel[0] * p.dir[0] + rel[1] * p.dir[1];
         let mut f = [p.foot[0] + p.dir[0] * along, p.foot[1] + p.dir[1] * along];
+        if let At::Node(n) = g.at {
+            if let Some(y) = self.tree.surface(n, f[0], p.foot[1]) {
+                f[1] = y;
+            }
+        }
         if matches!(g.act, Act::Walk { .. }) {
             let ph = g.gait * std::f64::consts::TAU + [0.0, 3.1, 1.6, 4.7][k];
             f[0] += ph.sin() * 0.11 * s * g.face;
@@ -247,17 +266,15 @@ impl Figure<'_> {
             *o = px(self.body(&p, *l));
         }
         z.plate(&pts, plane, feather, 1.0);
-        let tail = [self.body(&p, [-0.5, 0.11]), self.body(&p, [-0.59, 0.23])];
-        let w = (v.s * s) as f32;
-        z.strip(
-            px(tail[0]),
-            px(tail[1]),
-            0.06 * w,
-            0.025 * w,
-            plane,
-            feather,
-        );
-        let mut head = [[0.0f32; 2]; 13];
+        // the tail flicks now and then
+        let flick = 0.04 * (self.t * 5.0 + g.gait * 7.0).sin().max(0.0);
+        let mut tail = [[0.0f32; 2]; 5];
+        for (o, l) in tail.iter_mut().zip(TAIL.iter()) {
+            let up = (l[1] - 0.09).max(0.0);
+            *o = px(self.body(&p, [l[0] + flick * up * 4.0, l[1]]));
+        }
+        z.plate(&tail, plane, feather, 1.0);
+        let mut head = [[0.0f32; 2]; 14];
         for (o, l) in head.iter_mut().zip(HEAD.iter()) {
             *o = px(self.head_pt(&p, *l));
         }

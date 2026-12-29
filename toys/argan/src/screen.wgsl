@@ -8,7 +8,9 @@
 //   the flame: it flickers (p0.y) and is brightest at the middle of the screen, falling off at the edges
 //   the zinc: black at the screen, greyer and softer farther back (the soft rims are cut into `tex`)
 //   the cloth: a faint weave
-// p0.z: pixels a point; p0.w: 1 for Reduce Motion. p1.x: the horizon (px), p1.y: time (s).
+// p0.z: pixels a point; p0.w: 1 for Reduce Motion. p1.x: the horizon (px), p1.y: time (s), p1.z: the
+// ground line at the trunk's foot (px): below it the glass is painted as the bare red earth in front of
+// the tree, where the goats lie.
 
 fn sky(day: f32, y: f32) -> vec3<f32> {
   // y: 0 at the top of the screen, 1 at the horizon
@@ -79,15 +81,27 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     c += vec3<f32>(1.0, 0.92, 0.75) * star * night * 1.4;
   }
 
-  // the sea below the horizon: a darker band, painted in streaks, the sky's light on it
-  if (px.y > hor) {
+  // the sea below the horizon, painted wet into the sky's last stroke so no hard line divides them
+  let ground = u.p1.z;
+  let sea_k = smoothstep(hor - 0.006 * size.y, hor + 0.03 * size.y, px.y);
+  if (sea_k > 0.0) {
     let depth = clamp((px.y - hor) / (size.y * 0.1), 0.0, 1.0);
-    let seac = mix(sky(day, 1.0) * vec3<f32>(0.62, 0.72, 0.85), sky(day, 0.2) * vec3<f32>(0.5, 0.6, 0.7), depth);
+    let seac = mix(sky(day, 1.0) * vec3<f32>(0.78, 0.82, 0.9), sky(day, 0.35) * vec3<f32>(0.62, 0.7, 0.8), depth);
     let streak = noise2(vec2<f32>(q.x * 0.012, q.y * 0.18));
-    c = seac * (0.88 + 0.22 * streak);
+    var sea = seac * (0.92 + 0.14 * streak);
     // the sun's road on the water
     let road = exp(-abs(px.x - sp.x) / (size.x * 0.05)) * sun_on * smoothstep(0.35, 0.6, k) * step(0.55, streak);
-    c += suncol * road * 0.5;
+    sea += suncol * road * 0.4;
+    c = mix(c, sea, sea_k);
+  }
+  // the earth in front of the tree: red-brown, dry, scuffed, lit as the sky is lit, darker nearer
+  if (ground > 0.0 && px.y > ground - 2.0 * ppp) {
+    let near = clamp((px.y - ground) / max(size.y - ground, 1.0), 0.0, 1.0);
+    let lit = sky(day, 1.0);
+    let earth = lit * mix(vec3<f32>(0.78, 0.52, 0.34), vec3<f32>(0.5, 0.3, 0.2), near);
+    let scuff = noise2(vec2<f32>(q.x * 0.02, q.y * 0.09)) * 0.6 + noise2(q * 0.06) * 0.4;
+    let ek = smoothstep(ground - 2.0 * ppp, ground + 1.0 * ppp, px.y);
+    c = mix(c, earth * (0.86 + 0.24 * scuff), ek);
   }
 
   // the flame behind: brightest mid-screen, falling to the edges, and flickering
@@ -101,12 +115,18 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
 
   // the zinc
   let z = textureSample(tex, samp, uv);
+  // the crown's plate is written half middle, half far: where the two are even, it is leaves
+  let leaf = clamp(2.0 * min(z.g, z.b), 0.0, 1.0) * (1.0 - clamp(abs(z.g - z.b) * 4.0, 0.0, 1.0));
   let dark = clamp(z.r * 0.97 + z.g * 0.55 + z.b * 0.4, 0.0, 1.0);
   let gel = clamp(z.a - z.r - z.g - z.b, 0.0, 1.0);
   var out = light * (1.0 - dark);
   // a little of the lamp's red comes through the thin far plates' edges
-  out += light * vec3<f32>(0.05, 0.0, -0.02) * z.b;
-  let gelc = vec3<f32>(1.0, 0.8, 0.26) * (0.75 + 0.45 * lamp);
+  out += light * vec3<f32>(0.05, 0.0, -0.02) * z.b * (1.0 - leaf);
+  // the leaves: a dense dark evergreen, the light through them the sky's, greened
+  let leafc = light * vec3<f32>(0.2, 0.27, 0.19);
+  out = mix(out, leafc, leaf);
+  // a window of gel: the light behind, coloured by the gel (the fruit's yellow-green)
+  let gelc = light * vec3<f32>(0.98, 0.86, 0.36);
   out = mix(out, gelc, gel);
   return vec4<f32>(out, 1.0);
 }

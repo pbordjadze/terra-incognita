@@ -25,6 +25,8 @@ const LIMBS: usize = 5;
 
 pub struct Tree {
     pub nodes: Vec<Node>,
+    /// the nodes a goat can stand on with nothing of the crown above it: out against the sky
+    pub open: Vec<bool>,
     /// each limb's sway (m at its tip) and its speed
     sway: [f64; LIMBS],
     vel: [f64; LIMBS],
@@ -74,6 +76,7 @@ impl Tree {
             branch(&mut nodes, &mut r, FORK, li, a, len, 0.2, 0.15, 0);
         }
         Tree {
+            open: open(&nodes),
             nodes,
             sway: [0.0; LIMBS],
             vel: [0.0; LIMBS],
@@ -130,6 +133,39 @@ impl Tree {
         }
     }
 
+    /// The top of the wood under `x` near node `n` (m): the branches through `n` and its parent, raised by
+    /// half their thickness; of those that span `x`, the one nearest `y`. Where a hoof stands.
+    pub fn surface(&self, n: usize, x: f64, y: f64) -> Option<f64> {
+        let n = n.min(self.nodes.len() - 1);
+        let mut best: Option<(f64, f64)> = None;
+        let mut seg = |a: usize, b: usize| {
+            let (pa, pb) = (self.at(a), self.at(b));
+            let (lo, hi) = (pa[0].min(pb[0]), pa[0].max(pb[0]));
+            if hi - lo < 0.04 || x < lo - 0.03 || x > hi + 0.03 {
+                return;
+            }
+            let k = ((x - pa[0]) / (pb[0] - pa[0])).clamp(0.0, 1.0);
+            let w = self.nodes[a].w + (self.nodes[b].w - self.nodes[a].w) * k;
+            let top = pa[1] + (pb[1] - pa[1]) * k + 0.42 * w;
+            let d = (top - y).abs();
+            if d < 0.5 && best.is_none_or(|b| d < b.0) {
+                best = Some((d, top));
+            }
+        };
+        if let Some(p) = self.nodes[n].parent {
+            seg(p, n);
+            if let Some(pp) = self.nodes[p].parent {
+                seg(pp, p);
+            }
+        }
+        for (c, node) in self.nodes.iter().enumerate() {
+            if node.parent == Some(n) {
+                seg(n, c);
+            }
+        }
+        best.map(|b| b.1)
+    }
+
     /// The nodes from `a` to `b` along the branches, `a` left out and `b` last.
     pub fn path(&self, a: usize, b: usize, out: &mut Vec<usize>) {
         out.clear();
@@ -156,6 +192,23 @@ impl Tree {
         let down: Vec<usize> = ub.iter().copied().take_while(|&x| x != meet).collect();
         out.extend(down.iter().rev());
     }
+}
+
+/// Which nodes are open: out in the crown, with no other leafy node where a goat standing there would
+/// have its body, so it shows against the sky and not against the leaves. (Goats stand on twigs; any
+/// branch bears one.)
+fn open(nodes: &[Node]) -> Vec<bool> {
+    nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| {
+            n.out > 0.3
+                && !nodes.iter().enumerate().any(|(j, m)| {
+                    let (dx, dy) = (m.rest[0] - n.rest[0], m.rest[1] - n.rest[1]);
+                    j != i && m.out > 0.35 && dx.abs() < 0.4 && dy > 0.3 && dy < 1.0
+                })
+        })
+        .collect()
 }
 
 /// Grows one branch from `from`: a few gnarled segments, side branches, and a drooping thorny tip.

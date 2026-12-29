@@ -17,6 +17,9 @@ pub enum Plane {
     Near,
     Mid,
     Far,
+    /// the argan's crown, its own plate between the middle runner and the near one: half middle, half far
+    /// in the picture, which the screen's shader reads as leaves
+    Leaf,
     Gel,
 }
 
@@ -26,6 +29,7 @@ impl Plane {
             Plane::Near => [1.0, 0.0, 0.0],
             Plane::Mid => [0.0, 1.0, 0.0],
             Plane::Far => [0.0, 0.0, 1.0],
+            Plane::Leaf => [0.0, 0.5, 0.5],
             Plane::Gel => [0.0, 0.0, 0.0],
         }
     }

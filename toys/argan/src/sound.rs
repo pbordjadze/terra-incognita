@@ -3,7 +3,8 @@
 //! from behind the screen. Here an upright piano, its three strings a note never quite in tune with each
 //! other, the hammers' thump, played by the goats: each leap lands on a note (higher up the tree, higher),
 //! each bite is a soft staccato, a spat stone a grace note; a finger's fruit is a rolled chord; a shaken
-//! tree a tremolo in the bass and the leaves' rustle. Under it the pianist vamps slow chords that change
+//! tree a few notes in the bass and the leaves' patter, thinning as the tree comes to rest, and each fruit
+//! that falls a soft thud on the earth. Under it the pianist vamps slow chords that change
 //! with the glass of the sky. A goat's bleat is a voice from behind the screen, as the plays' voices were.
 //! Everything goes through a small, low, smoky room.
 
@@ -22,8 +23,10 @@ pub enum Hit {
     },
     /// a goat's bleat from behind the screen
     Bleat { kid: bool, pan: f32 },
-    /// leaves rustling and the frame's runners rattling, as hard as `vel`
+    /// leaves pattering against each other, as hard as `vel`
     Rustle { vel: f32 },
+    /// a fruit landing on dry earth
+    Thud { vel: f32, pan: f32 },
 }
 
 const MAX_HITS: usize = 64;
@@ -177,6 +180,10 @@ struct Voice {
     bleats: Vec<Bleat>,
     rustle: f32,
     rustle_f: [Biquad; 2],
+    /// the leaf now pattering, and the thud now sounding, each a fading burst; the thud's pan
+    tick: f32,
+    thud: f32,
+    thud_pan: f32,
     room: Option<Room>,
     rate: f32,
     seed: u32,
@@ -191,6 +198,9 @@ impl Voice {
             bleats: Vec::with_capacity(4),
             rustle: 0.0,
             rustle_f: [Biquad::default(); 2],
+            tick: 0.0,
+            thud: 0.0,
+            thud_pan: 0.0,
             room: None,
             rate: 0.0,
             seed: 0x0A26_A115,
@@ -277,7 +287,11 @@ impl Voice {
                         });
                     }
                 }
-                Hit::Rustle { vel } => self.rustle = (self.rustle + vel).min(1.5),
+                Hit::Rustle { vel } => self.rustle = (self.rustle + vel).min(1.2),
+                Hit::Thud { vel, pan } => {
+                    self.thud = self.thud.max(vel);
+                    self.thud_pan = pan;
+                }
             }
         }
         self.pending.clear();
@@ -311,14 +325,35 @@ impl Voice {
     }
 }
 
+impl Voice {
+    /// The leaves: not a wash of noise but single leaves ticking against each other, many at first and
+    /// fewer as the tree comes to rest; and a fallen fruit's thud, low and short.
+    fn patter(&mut self, dt: f32) -> (f32, f32) {
+        self.rustle *= 1.0 - 1.6 * dt;
+        let chance = self.rustle * 90.0 * dt;
+        let roll = 0.5 + 0.5 * self.noise();
+        if roll < chance {
+            let size = 0.5 + 0.5 * self.noise().abs();
+            self.tick = self.tick.max(size * self.rustle.sqrt());
+        }
+        let n = self.noise();
+        let leaves = self.rustle_f[0].run(n * self.tick) * 0.6;
+        self.tick *= 1.0 - dt / 0.006;
+        let m = self.noise();
+        let thud = self.rustle_f[1].run(m * self.thud) * 1.6;
+        self.thud *= 1.0 - dt / 0.03;
+        (leaves, thud)
+    }
+}
+
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         if (self.rate - rate as f32).abs() > 1.0 {
             self.rate = rate as f32;
             self.room = Some(Room::new(self.rate));
             self.rustle_f = [
-                Biquad::bandpass(3200.0, 0.8, self.rate),
-                Biquad::bandpass(420.0, 3.0, self.rate),
+                Biquad::bandpass(1900.0, 1.3, self.rate),
+                Biquad::bandpass(170.0, 1.4, self.rate),
             ];
         }
         self.take_hits();
@@ -338,26 +373,17 @@ impl Synth for Voice {
                 r += s * (0.5 + 0.3 * note.pan);
             }
             let b = self.bleat(dt);
-            // the leaves' rustle, and the frame's runners knocking as the tree is worked
-            let n = self.noise();
-            self.rustle *= 1.0 - 2.5 * dt;
-            let leaves = self.rustle_f[0].run(n) * self.rustle * 0.35;
-            let knock = if self.noise() > 0.9993 - 0.002 * self.rustle {
-                self.rustle
-            } else {
-                0.0
-            };
-            let wood = self.rustle_f[1].run(knock) * 0.6;
+            let (leaves, thud) = self.patter(dt);
             let dry = [
-                l + b[0] + leaves * 0.8 + wood,
-                r + b[1] + leaves * 1.2 + wood,
+                l + b[0] + leaves * 0.8 + thud * (0.5 - 0.3 * self.thud_pan),
+                r + b[1] + leaves * 1.2 + thud * (0.5 + 0.3 * self.thud_pan),
             ];
             let wet = self
                 .room
                 .as_mut()
                 .map_or(0.0, |rm| rm.tick(0.5 * (dry[0] + dry[1])));
             // the house's level: loud enough to fill the room
-            let o = [(dry[0] + wet * 0.55) * 2.8, (dry[1] + wet * 0.55) * 2.8];
+            let o = [(dry[0] + wet * 0.55) * 3.4, (dry[1] + wet * 0.55) * 3.4];
             let o = [o[0] / (1.0 + o[0].abs()), o[1] / (1.0 + o[1].abs())];
             if channels >= 2 {
                 out[f * channels] = o[0];

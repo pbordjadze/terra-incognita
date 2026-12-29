@@ -171,6 +171,10 @@ impl Music {
                 }
             }
             Ev::Bleat { x, kid } => sound.hit(Hit::Bleat { kid, pan: pan(x) }),
+            Ev::Thud { x } => sound.hit(Hit::Thud {
+                vel: 0.5,
+                pan: pan(x),
+            }),
             Ev::Sprout { x } => {
                 sound.hit(Hit::Key {
                     freq: midi(g.scale[4] + 12.0),
@@ -182,24 +186,24 @@ impl Music {
         }
     }
 
-    /// A shaken tree: the leaves, and a tremolo low on the piano as hard as the shake.
+    /// A shaken tree: the leaves' patter, and a few low notes on the piano as hard as the shake.
     pub fn shake(&mut self, sound: &Sound, t: f64, day: f64, hard: f64) {
         let g = &GLASSES[glass(day)];
         sound.hit(Hit::Rustle {
-            vel: (0.22 * hard) as f32,
+            vel: (0.3 * hard) as f32,
         });
         let ch = g.chords[0];
-        for k in 0..6 {
+        for k in 0..3 {
             let n = if k % 2 == 0 {
                 ch[0] + 12.0
             } else {
                 ch[0] + 19.0
             };
             self.later(
-                t + 0.08 * k as f64,
+                t + 0.16 * k as f64,
                 Hit::Key {
                     freq: midi(n),
-                    vel: (0.14 + 0.08 * hard.min(1.5)) as f32,
+                    vel: (0.12 + 0.06 * hard.min(1.5)) as f32,
                     pan: 0.0,
                     ring: 0.8,
                 },

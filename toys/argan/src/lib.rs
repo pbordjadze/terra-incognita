@@ -1,6 +1,6 @@
 //! Argan (a working title): goats in an argan tree in the woodland near Essaouira, Morocco. By late summer
-//! and autumn the ground is bare, and the goats climb: a leap onto the trunk, then branch to branch to the
-//! fruit, rearing on their hind legs for what hangs above them (`herd.rs`). Full, they come down, lie and
+//! and autumn the ground is bare, and the goats climb: a leap onto the trunk, then branch to branch, out
+//! to the fruit (`herd.rs`). Full, they come down, lie and
 //! chew the cud, spitting out the stones, and some of the stones come up as seedlings. A finger taps a
 //! branch and its fruit ripens; the nearest goats come. A drag across the tree shakes it.
 //!
@@ -62,6 +62,8 @@ pub struct Argan {
     still: bool,
     /// the day's clock, apart from the toy's (a restore sets it)
     day: f64,
+    /// the goats in the order they are drawn
+    order: Vec<usize>,
 }
 
 const SCREEN: &str = include_str!("screen.wgsl");
@@ -72,7 +74,7 @@ impl Argan {
         let s = (w / 4.8).min(h / 10.0);
         View {
             s,
-            o: [w * 0.5, h - (h * 0.13).max(0.7 * s)],
+            o: [w * 0.5, h * figure::GROUND_AT],
         }
     }
 
@@ -104,7 +106,7 @@ impl Argan {
     fn tap(&mut self, ctx: &mut Ctx, w: [f64; 2]) {
         if let Some(i) = self.herd.goat_at(w) {
             self.herd.bleat(i);
-        } else {
+        } else if w[1] > 0.8 {
             self.herd.ripen(&self.tree, w);
         }
         ctx.haptic();
@@ -145,6 +147,7 @@ impl Toy for Argan {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             day: 0.0,
+            order: Vec::with_capacity(8),
         })
     }
 
@@ -230,9 +233,23 @@ impl Toy for Argan {
             .draw_back(&mut self.zinc, &v, &self.tree, &self.herd, self.t, ppp);
         self.crown
             .draw_fruit(&mut self.zinc, &v, &self.tree, &self.herd, ppp);
-        for g in &self.herd.goats {
+        // nearer goats (lower on the ground) in front of farther ones
+        self.order.clear();
+        self.order.extend(0..self.herd.goats.len());
+        let goats = &self.herd.goats;
+        self.order.sort_by(|&a, &b| {
+            let key = |g: &herd::Goat| {
+                if g.at == herd::At::Ground {
+                    -g.pos[1]
+                } else {
+                    -9.0
+                }
+            };
+            key(&goats[a]).total_cmp(&key(&goats[b]))
+        });
+        for &i in &self.order {
             let fig = Figure {
-                g,
+                g: &self.herd.goats[i],
                 tree: &self.tree,
                 t: self.t,
             };
@@ -260,7 +277,7 @@ impl Toy for Argan {
                 if self.still { 1.0 } else { 0.0 },
                 horizon as f32,
                 (t % 1000.0) as f32,
-                0.0,
+                v.o[1] as f32,
                 0.0,
             ],
         };

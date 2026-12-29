@@ -2,8 +2,8 @@
 //! branches to the nearest fruit no other goat is after (spreading through the tree), down again when it
 //! is full or when there is grass below, out to fruit that has fallen, or a while browsing the leaves.
 
-use crate::herd::{dist, Act, At, Herd, Step, BARE, GROUND, REACH};
-use crate::tree::{Tree, FORK};
+use crate::herd::{apart, dist, Act, At, Herd, Step, BARE, FIELD, GROUND, REACH};
+use crate::tree::Tree;
 
 impl Herd {
     /// What goat `i` does next: the rest of its route, or a new plan.
@@ -21,8 +21,9 @@ impl Herd {
             let x = self.lie_spot(i);
             self.goats[i].route.extend([Step::Walk(x), Step::Lie]);
         } else if !in_tree && !self.on[BARE] {
+            let (x, lane) = self.ground_spot(i, 0.9);
             let g = &mut self.goats[i];
-            let x = (g.pos[0] + g.rng.signed() * 0.9).clamp(GROUND.0, GROUND.1);
+            g.lane = lane;
             g.route.extend([Step::Walk(x), Step::Graze]);
         } else if (in_tree || !self.plan_pick(i)) && !self.plan_fruit(tree, i) {
             self.idle(tree, i);
@@ -36,8 +37,8 @@ impl Herd {
     fn idle(&mut self, tree: &Tree, i: usize) {
         let t = self.t;
         if let At::Node(n) = self.goats[i].at {
-            let crowd = self.crowd(tree.at(n), i);
-            if crowd == 0 && self.goats[i].rng.unit() < 0.6 {
+            let crowded = self.taken(tree, tree.at(n), i);
+            if !crowded && self.goats[i].rng.unit() < 0.6 {
                 let g = &mut self.goats[i];
                 let until = t + g.rng.range(1.0, 2.5);
                 g.act = Act::Leaves { node: n, until };
@@ -54,42 +55,86 @@ impl Herd {
                 return;
             }
         }
+        if self.goats[i].at == At::Ground && self.goats[i].rng.unit() < 0.4 {
+            // nothing to climb for: a few steps about the ground
+            let (x, lane) = self.ground_spot(i, 0.6);
+            let g = &mut self.goats[i];
+            g.lane = lane;
+            g.act = Act::Walk { to: x };
+            return;
+        }
         let g = &mut self.goats[i];
         g.act = Act::Stand {
-            until: t + g.rng.range(0.6, 1.6),
+            until: t + g.rng.range(0.6, 2.4),
         };
     }
 
-    /// How many other goats are within a metre of `p`.
-    fn crowd(&self, p: [f64; 2], me: usize) -> usize {
-        self.goats
-            .iter()
-            .enumerate()
-            .filter(|&(j, g)| j != me && dist(g.pos, p) < 1.0)
-            .count()
+    /// Whether another goat is at `p`, or on its way there: two would run together into one shadow.
+    pub(crate) fn taken(&self, tree: &Tree, p: [f64; 2], me: usize) -> bool {
+        self.goats.iter().enumerate().any(|(j, g)| {
+            if j == me {
+                return false;
+            }
+            let bound = match g.act {
+                Act::Hop {
+                    to: At::Node(_), x, ..
+                } => Some(x),
+                _ => None,
+            };
+            let dest = g.route.iter().rev().find_map(|s| match s {
+                Step::Node(n) => Some(*n),
+                _ => None,
+            });
+            !apart(g.pos, p)
+                || bound.is_some_and(|x| (x - p[0]).abs() < 1.05 && (g.pos[1] - p[1]).abs() < 1.2)
+                || dest.is_some_and(|n| !apart(tree.at(n), p))
+        })
     }
 
-    /// Of a few perches picked at random, the one with fewest goats about it.
+    /// Of a few open perches picked at random, one no other goat is at or bound for.
     fn quiet_perch(&mut self, tree: &Tree, i: usize) -> Option<usize> {
-        let mut best: Option<(usize, usize)> = None;
-        for _ in 0..5 {
-            let n = FORK + (self.goats[i].rng.bits() as usize) % (tree.nodes.len() - FORK);
-            let node = &tree.nodes[n];
-            if node.w < 0.06 || node.rest[0].abs() > 2.2 || node.out < 0.25 {
-                continue;
-            }
-            let c = self.crowd(tree.at(n), i);
-            if best.is_none_or(|b| c < b.1) {
-                best = Some((n, c));
+        if self.perch.is_empty() {
+            return None;
+        }
+        for _ in 0..6 {
+            let n = self.perch[(self.goats[i].rng.bits() as usize) % self.perch.len()];
+            if !self.taken(tree, tree.at(n), i) {
+                return Some(n);
             }
         }
-        best.map(|b| b.0)
+        None
+    }
+
+    /// A place on the ground in front of the tree, near `x`'s side, away from the other goats there.
+    fn ground_spot(&mut self, i: usize, spread: f64) -> (f64, f64) {
+        let mut best = ([0.0, 0.0], -1.0);
+        for _ in 0..8 {
+            let g = &mut self.goats[i];
+            let x =
+                (g.pos[0] + g.rng.signed() * 2.0 * spread).clamp(GROUND.0 + 0.5, GROUND.1 - 0.5);
+            let p = [x, g.rng.range(FIELD.0, FIELD.1)];
+            let room = self
+                .goats
+                .iter()
+                .enumerate()
+                .filter(|&(j, o)| j != i && o.at == At::Ground)
+                .map(|(_, o)| {
+                    let dx = (o.pos[0] - p[0]).abs();
+                    let dy = (o.lane - p[1]).abs().min((o.pos[1] - p[1]).abs());
+                    (dx / 1.1).max(dy / 0.6)
+                })
+                .fold(f64::MAX, f64::min);
+            if room > best.1 {
+                best = (p, room);
+            }
+        }
+        (best.0[0], best.0[1])
     }
 
     fn lie_spot(&mut self, i: usize) -> f64 {
-        let g = &mut self.goats[i];
-        let side = if g.pos[0] >= 0.0 { 1.0 } else { -1.0 };
-        side * g.rng.range(1.0, 2.2)
+        let (x, lane) = self.ground_spot(i, 1.2);
+        self.goats[i].lane = lane;
+        x
     }
 
     /// Down to the ground: along the branches to the trunk, a leap down, then lie or graze.
@@ -117,12 +162,13 @@ impl Herd {
         let best = self
             .drops
             .iter_mut()
-            .filter(|d| d.landed.is_some() && !d.claimed && d.p[0].abs() < GROUND.1)
+            .filter(|d| d.landed.is_some() && !d.claimed && d.p[0].abs() < GROUND.1 - 0.4)
             .min_by(|a, b| (a.p[0] - x).abs().total_cmp(&(b.p[0] - x).abs()));
         let Some(d) = best else { return false };
         d.claimed = true;
-        let (id, dx) = (d.id, d.p[0]);
+        let (id, dx, floor) = (d.id, d.p[0], d.floor);
         let g = &mut self.goats[i];
+        g.lane = floor;
         let side = if dx >= x { -1.0 } else { 1.0 };
         g.route
             .extend([Step::Walk(dx + side * 0.6 * g.size), Step::Pick(id)]);
@@ -138,23 +184,26 @@ impl Herd {
             .iter()
             .enumerate()
             .filter(|(_, f)| !f.claimed && f.ripe > 0.9 && (!kid || tree.nodes[f.node].out < 0.8))
-            .map(|(k, f)| {
-                // nearest, but not where other goats already are: they spread through the tree
-                let q = tree.at(f.node);
-                let crowd = self.goats.iter().filter(|g| dist(g.pos, q) < 1.0).count() as f64;
-                (dist(q, p) + 2.5 * crowd, k)
+            .filter_map(|(k, f)| {
+                // nearest, but only where no other goat is or is going: they spread through the tree
+                let n = self.stand_near(tree, f.node)?;
+                let q = tree.at(n);
+                let mine = self.goats[i].at == At::Node(n);
+                (mine || !self.taken(tree, q, i)).then(|| (dist(q, p), k, n))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
-        let Some((_, k)) = best else { return false };
+        let Some((_, k, target)) = best else {
+            return false;
+        };
         self.fruit[k].claimed = true;
         let id = self.fruit[k].id;
-        let target = self.stand_for(tree, self.fruit[k].node, i);
         let mut path = std::mem::take(&mut self.scratch);
         let g = &mut self.goats[i];
         match g.at {
             At::Node(n) => tree.path(n, target, &mut path),
             At::Ground => {
                 let side = if g.pos[0] >= 0.0 { 1.0 } else { -1.0 };
+                g.lane = 0.0;
                 g.route.extend([Step::Walk(0.55 * side), Step::Node(1)]);
                 tree.path(1, target, &mut path);
             }
@@ -165,27 +214,15 @@ impl Herd {
         true
     }
 
-    /// Where to stand for fruit on `node`: a branch that bears a goat, nearer the trunk if another is there.
-    fn stand_for(&self, tree: &Tree, node: usize, me: usize) -> usize {
-        let mut n = node;
-        while tree.nodes[n].w < 0.06 {
-            match tree.nodes[n].parent {
-                Some(p) => n = p,
-                None => break,
-            }
-        }
-        for _ in 0..2 {
-            let taken = self
-                .goats
-                .iter()
-                .enumerate()
-                .any(|(j, g)| j != me && g.at == At::Node(n));
-            match tree.nodes[n].parent {
-                Some(p) if taken && p > FORK => n = p,
-                _ => break,
-            }
-        }
-        n
+    /// Where to stand for fruit on twig `node`: the open perch nearest it, within a neck's reach.
+    pub(crate) fn stand_near(&self, tree: &Tree, node: usize) -> Option<usize> {
+        let f = tree.nodes[node].rest;
+        self.perch
+            .iter()
+            .map(|&n| (dist(tree.nodes[n].rest, f), n))
+            .filter(|&(d, _)| d < 1.0)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, n)| n)
     }
 
     /// Starts one step of a route.
