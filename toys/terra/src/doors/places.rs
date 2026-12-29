@@ -667,6 +667,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [gates::PLACE.0, gates::PLACE.1],
             tint: [0.96, 0.72, 0.34],
             degree: 0,
+            museum: gates::museum,
             open: rooms::open::<gates::Gates>,
         },
         Door {
@@ -677,6 +678,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [atacama::PLACE.0, atacama::PLACE.1],
             tint: [0.92, 0.46, 0.70],
             degree: 3,
+            museum: atacama::museum,
             open: rooms::open::<atacama::Atacama>,
         },
         Door {
@@ -687,6 +689,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [aral::PLACE.0, aral::PLACE.1],
             tint: [0.44, 0.74, 0.80],
             degree: 5,
+            museum: aral::museum,
             open: rooms::open::<aral::Aral>,
         },
         Door {
@@ -697,6 +700,7 @@ fn deserts_and_rain() -> Vec<Door> {
             at: [uluru::PLACE.0, uluru::PLACE.1],
             tint: [0.86, 0.40, 0.24],
             degree: 7,
+            museum: uluru::museum,
             open: rooms::open::<uluru::Uluru>,
         },
     ]
@@ -713,6 +717,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [floods::PLACE.0, floods::PLACE.1],
             tint: [0.40, 0.62, 0.92],
             degree: 2,
+            museum: floods::museum,
             open: rooms::open::<floods::Floods>,
         },
         Door {
@@ -723,6 +728,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [ijen::PLACE.0, ijen::PLACE.1],
             tint: [0.36, 0.56, 1.00],
             degree: 4,
+            museum: ijen::museum,
             open: rooms::open::<ijen::Ijen>,
         },
         Door {
@@ -733,6 +739,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [paradise::PLACE.0, paradise::PLACE.1],
             tint: [0.74, 0.90, 0.30],
             degree: 6,
+            museum: paradise::museum,
             open: rooms::open::<paradise::Paradise>,
         },
         Door {
@@ -743,6 +750,7 @@ fn fire_and_reef() -> Vec<Door> {
             at: [fakarava::PLACE.0, fakarava::PLACE.1],
             tint: [0.30, 0.86, 0.78],
             degree: 8,
+            museum: fakarava::museum,
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]

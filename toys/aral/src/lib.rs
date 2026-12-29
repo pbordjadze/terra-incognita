@@ -364,26 +364,27 @@ impl Toy for Aral {
     }
 }
 
-fn museum() -> Vec<toy_kit::info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
             "Story of a Crime",
             "Fyodor Khitruk and Sergei Alimov, Soyuzmultfilm, Moscow, 1962",
             "Eccentric shapes, flat perspective, spare movement: graphic design set in motion. Here the sea is cut again each time its shore moves.",
-        )
+        ).at(37.62, 55.75)
         .see("Read about Khitruk at the BFI", "https://www.bfi.org.uk/sight-and-sound/news/fyodor-khitruk-1917-2012"),
         Exhibit::sound(
             "The kobyz and the dombra",
             "Karakalpak zhyraus and Kazakh dombra kuy, on an optical track of the 1960s",
             "The southern sea is a bowed horsehair drone that thins as the water goes. The northern one is a dombra, heard while Aralsk's boats are out.",
-        )
+        ).here()
         .see("Watch the kobyz played at UNESCO", "https://ich.unesco.org/en/USL/art-of-crafting-and-playing-kobyz-02329"),
         Exhibit::real(
             "World of Change: Shrinking Aral Sea",
             "NASA Earth Observatory, from the Terra satellite, 2000 to 2018",
             "A picture a year. In 2014 the eastern lobe of the southern sea was gone; behind the Kok-Aral dike, the northern one held.",
-        )
+        ).at(-76.85, 38.99)
         .see("See the pictures at NASA", "https://science.nasa.gov/earth/earth-observatory/world-of-change/aral-sea"),
         Exhibit::place(
             "Moynaq, Karakalpakstan",
