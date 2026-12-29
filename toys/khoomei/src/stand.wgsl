@@ -328,7 +328,7 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     s = horse(s, p, vec2<f32>(x0 + w * 0.86, hz + 0.075), 0.075);
     s = rug(s, p, vec2<f32>(x0 + w * 0.58, 0.945), w * 0.4);
     s = singer(s, p, vec2<f32>(x0 + w * 0.8, 0.94), 0.15, 50.0, u.p1.y);
-    s = singer(s, p, vec2<f32>(x0 + w * 0.42, 0.952), 0.2, 45.0, u.p1.x);
+    s = singer(s, p, vec2<f32>(x0 + w * 0.4, 0.955), 0.23, 45.0, u.p1.x);
     // grass at the foot of the frame, a new cut-out every other frame as the wind leans it
     let lean_g = 0.004 * sin(floor(u.time * 12.0) * 0.4) * (0.5 + 0.5 * sin(u.time * 0.11));
     let gx = p.x + lean_g * (0.985 - p.y) * 60.0;
