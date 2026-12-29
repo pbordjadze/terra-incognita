@@ -53,3 +53,11 @@ no finger), a miss, random taps, four players.
   through the count-in and its first pulses, finds her pulses, lets one go (a miss), and the piece is held.
 
 **Left:** the rest between pieces (2 s, the match's pause) is quiet water: true to a group between pieces.
+
+**Gates after round 1:** lint clean but for the iOS clippy step this machine can't run (an ellipse's two
+radii made one argument for clippy's argument limit); chaos ok (open 4–5 ms warm, frames 0.05 ms 1 in 100;
+a cold first run opened in 291 ms, the disk's first read); flashes ok on every plan; listen ok (peak 0.50,
+block 0.5 ms at worst of 5.3); play-all 6 of 6. Playtest: tap, drag and hold answer in sight and sound in
+the first frame (17 ms); the Together game flags that no bot holds a piece, idle or busy alike: they don't
+listen for the cue, and doing nothing never beats trying. The film and stills were rendered from this
+start plan (the finger's ring visible from 4 s).
