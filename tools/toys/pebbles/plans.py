@@ -3,7 +3,7 @@ play per player, so the drags land on the nests where the toy lays them out.
 
     python3 tools/toys/pebbles/plans.py
 
-The nests (pt, on a 393 x 852 pt phone): the toy puts each 9.2 stones' sizes in from its seat's edge
+The nests (pt, on a 393 x 852 pt phone): the toy puts each 10 stones' sizes in from its seat's edge
 (a stone's size is the screen's short side / 35), at the middle of the seat (toy_kit::seats' four seats:
 bottom, right, top and left). Change NEST_IN here if `colony.rs` changes it.
 """
@@ -13,7 +13,7 @@ from pathlib import Path
 
 W, H = 393.0, 852.0
 U = min(W, H) / 35.0
-NEST_IN = 9.2 * U
+NEST_IN = 10.0 * U
 NESTS = {
     "bottom": (W / 2, H - NEST_IN),
     "right": (W - NEST_IN, H / 2),
@@ -51,17 +51,26 @@ def toward(a: tuple[float, float], b: tuple[float, float], k: float) -> tuple[fl
 
 
 def party() -> dict:
-    """Three players (bottom, left, right) for a whole round: out for stones, raids on each other, the
-    left one guarding, through the melt to the dry nest's iris and its first mark of a round won."""
+    """Three players (bottom, left, right) for a round and into the next: out for stones, raids on each
+    other, the left one guarding, through the melt to the dry nest's iris and its first mark of a round
+    won, then playing on in the second round with that mark still lit at its edge."""
     p = Plan()
     mid = (W / 2, H / 2)
     b, l, r, top = NESTS["bottom"], NESTS["left"], NESTS["right"], NESTS["top"]
     p.tap(1.0, b, 1)  # the touch that starts the match
+    # the other two take their edges at once, each a finger on their own nest
+    p.tap(1.05, l, 2, hold=0.9)
+    p.tap(1.1, r, 3, hold=0.9)
     # where the moraine's drifts tend to lie: the open table between the nests
     spots = [(W * x, H * y) for x, y in ((0.3, 0.33), (0.7, 0.35), (0.5, 0.42), (0.3, 0.62), (0.7, 0.6), (0.5, 0.7))]
     t = 2.6
     k = 0
-    while t < 55.0:
+    while t < 79.0:
+        if 55.0 < t < 68.5:
+            # the melt, the iris and the next deal: hands off
+            t += 2.1
+            k += 1
+            continue
         # each player a drag every two seconds or so: to the moraine, now and then at a rival's nest
         p.drag(t, toward(b, mid, 0.3), spots[(k * 5 + 3) % 6] if k % 5 != 4 else toward(b, r, 0.95), 1)
         lt = t + 0.7
@@ -79,21 +88,24 @@ def party() -> dict:
         "_": "Three players round the phone (bottom, left and right; the top nest is the colony's): one touch "
         "starts the match, each sends their bird out for stones or at a rival's nest, the left one holds "
         "theirs to guard it and the right one's raids on it are beaten back; then the melt, the iris on the "
-        "dry nest and its first mark of a round won laid in white at its edge.",
+        "dry nest and its first mark of a round won laid in white at its edge, and on into the second round.",
         "size": [1179, 2556],
         "ppp": 3,
-        "seconds": 66,
+        "seconds": 80,
         "fps": 24,
         "events": p.sorted(),
-        "film": {"from": 0.0, "to": 20.0, "every": 0.041666667, "fingers": True},
+        "film": {"from": 0.0, "to": 30.0, "every": 0.041666667, "fingers": True},
         "shots": [
             {"t": 2.2, "name": "dealt"},
-            {"t": 8.0, "name": "three"},
-            {"t": 14.0, "name": "fight"},
+            {"t": 1.17, "name": "three"},
+            {"t": 7.4, "name": "fight"},
+            {"t": 36.2, "name": "fight2"},
             {"t": 30.0, "name": "mounds"},
+            {"t": 38.5, "name": "coming"},
             {"t": 50.0, "name": "melt"},
             {"t": 60.5, "name": "dry"},
             {"t": 62.5, "name": "won"},
+            {"t": 77.0, "name": "later"},
         ],
         "audio": True,
     }

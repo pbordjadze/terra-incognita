@@ -6,6 +6,8 @@
 //     the table mirrored in it and broken by ripples new in every drawing; the edge wet
 //   the iris: as a round's result stands the lamp is drawn in to a pool over the dry nest (p0.w, p1.x its
 //     middle in px; p1.y its radius; p1.z how far closed), the rest of the table sinking into the dark
+//   the coming melt: before the water rises, a wash creeping in from the table's edges (p1.w, how far in,
+//     px), shallow, filling the grit's hollows first, dark and wet with its own shine
 // p0.y: a stone's size in px; p0.z: the drawing.
 
 const LAMP: vec3<f32> = vec3<f32>(-0.5, -0.62, 0.45);
@@ -57,7 +59,10 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
 
   // the melt water: still and dark over what it covers, the lamp lying on it in a broad soft light,
   // shivered by small ripples new each exposure; a wet dark edge where it has just been
-  let level = u.p0.x;
+  let edge = min(min(px.x, size.x - px.x), min(px.y, size.y - px.y));
+  let front = u.p1.w - edge;
+  let washed = select(-1.0e4, mix(-0.4, 0.55, clamp(front / (3.0 * un), 0.0, 1.0)) * un, front > 0.0);
+  let level = max(u.p0.x, washed);
   let deep = level - h;
   if (deep > 0.0) {
     let k = clamp(deep / (1.5 * un), 0.0, 1.0);
@@ -79,6 +84,8 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   } else if (deep > -0.3 * un && level > -1.5 * un) {
     lum = lum * 0.8;
   }
+  // the wash soaks the grit it has crept over: darker the further in from its front
+  lum = lum * (1.0 - 0.22 * clamp(front / (2.5 * un), 0.0, 1.0) * step(h, 0.6 * un));
 
   // the iris over the dry nest: a soft pool of the lamp's light, the rest of the table dark
   let close = clamp(u.p1.z, 0.0, 1.0);

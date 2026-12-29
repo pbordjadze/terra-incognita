@@ -48,6 +48,12 @@ What is ours, not the paper's:
 - The melt. Real melt comes over weeks of incubation; here it comes at the end of a minute, rises over the
   ground's hollows first, then over the nests until only the highest is dry. Where the water stands is chosen
   so that the highest nest stays dry; the ground is flat but for a stone's height of hollows.
+- The tug. At a watched nest the owner and the thief both take hold of the top stone and tug at it for a
+  moment before one comes away with it; the paper's failed attempts are the owner's threats, pecks and
+  flipper strokes, not a tug of war. Drawn so a fight reads across a table as two birds and one stone.
+- The wash. For the fourteen seconds before the melt, wet ground creeps in from the table's edges, so the
+  coming melt is seen before it comes; real melt water gathers in the colony's low ground, not at a
+  table's edge.
 - The ecstatic display (head and bill straight up, flippers beating, braying) is a real Adélie display;
   that the driest bird makes it at the end of the round is ours.
 - The number of stones (seven a nest at the start, fifteen a seat loose on the moraine, at most seventy-one

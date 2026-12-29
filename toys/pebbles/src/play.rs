@@ -1,7 +1,9 @@
 //! The colony's step: the birds walking, taking and defending, the computer's birds choosing, and the
 //! melt rising at the end of a round.
 
-use crate::colony::{dist, height, Colony, Doing, Event, Prize, Where, MELT, MOST, RISEN, ROUND};
+use crate::colony::{
+    dist, height, Colony, Doing, Event, Prize, Where, MELT, MOST, RISEN, ROUND, TUG,
+};
 
 /// A penguin's walk (pt a second, in stones' sizes) and its stride.
 const PACE: f64 = 25.0;
@@ -128,6 +130,10 @@ impl Colony {
             }
             self.birds[s].doing = Doing::Home;
         }
+        if let Doing::Tugging(r, until, wins) = doing {
+            self.tugging(s, r, until, wins);
+            return;
+        }
         if let Doing::Taking(prize, until) = doing {
             if self.clock >= until || self.clock <= 0.0 {
                 self.take(s, prize);
@@ -198,27 +204,49 @@ impl Colony {
         } else {
             1.0
         };
-        if self.rng.unit() < odds {
-            self.birds[s].doing = Doing::Taking(Prize::Nest(r), self.clock + 0.4);
-        } else {
-            // the owner rises at it with its bill and flippers, and the thief goes home with nothing
-            self.birds[r].struck = self.clock;
-            self.birds[r].alert = true;
-            self.birds[r].face = [
-                self.birds[s].p[0] - self.centre[r][0],
-                self.birds[s].p[1] - self.centre[r][1],
-            ];
-            // the thief is shoved straight back from the nest and goes over
+        let wins = self.rng.unit() < odds;
+        // an owner on its nest that is watching, or wakes, takes hold of the same stone: the two tug
+        if owner_home && self.on[0] && (self.watched(r) || !wins) {
             let c = self.centre[r];
             let m = self.body(s);
-            let d = [m[0] - c[0], m[1] - c[1]];
+            let d = [c[0] - m[0], c[1] - m[1]];
             let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
-            let shove = 14.0 * self.u;
-            self.birds[s].knock = [d[0] / l * shove, d[1] / l * shove];
-            self.birds[s].tumble = self.clock;
-            self.birds[s].doing = Doing::Beaten(self.clock + BEATEN);
+            self.birds[s].face = [d[0] / l, d[1] / l];
+            self.birds[r].alert = true;
+            self.birds[r].face = [-d[0] / l, -d[1] / l];
+            self.birds[s].doing = Doing::Tugging(r, self.clock + TUG, wins);
             self.events.push(Event::Struck { seat: r });
+        } else {
+            self.birds[s].doing = Doing::Taking(Prize::Nest(r), self.clock + 0.4);
         }
+    }
+
+    /// A tug's end: the owner let go (sent out) and the thief has it; or the tug is over, and the stone
+    /// goes to whichever was to have it.
+    fn tugging(&mut self, s: usize, r: usize, until: f64, wins: bool) {
+        let left = !self.birds[r].home();
+        if left || self.clock >= until || self.clock <= 0.0 {
+            if (wins || left) && !self.nests[r].is_empty() {
+                self.take(s, Prize::Nest(r));
+            } else {
+                self.beaten(s, r);
+            }
+        }
+    }
+
+    /// The owner has kept its stone: it rises at the thief with its bill and flippers, and the thief is
+    /// shoved straight back from the nest, goes over, and goes home with nothing.
+    fn beaten(&mut self, s: usize, r: usize) {
+        self.birds[r].struck = self.clock;
+        let c = self.centre[r];
+        let m = self.body(s);
+        let d = [m[0] - c[0], m[1] - c[1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
+        let shove = 14.0 * self.u;
+        self.birds[s].knock = [d[0] / l * shove, d[1] / l * shove];
+        self.birds[s].tumble = self.clock;
+        self.birds[s].doing = Doing::Beaten(self.clock + BEATEN);
+        self.events.push(Event::Struck { seat: r });
     }
 
     /// Birds out walking keep a body's width apart, so two never lie over each other as one shape.
@@ -289,6 +317,7 @@ impl Colony {
                 Prize::Nest(r) => {
                     let top = self.nests[r].pop();
                     if top.is_some() {
+                        self.robbed[r] = self.clock;
                         self.events.push(Event::Stolen { from: r, by: s });
                     }
                     top

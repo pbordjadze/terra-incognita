@@ -30,6 +30,9 @@ pub const RULES: [&str; 3] = [
     "One stone at a time",
 ];
 
+/// How long a thief and an owner tug at one stone (s).
+pub const TUG: f64 = 1.3;
+
 /// How much larger than a stone's size a figure's unit is.
 pub const FIGURE: f64 = 1.25;
 /// How far a standing figure's middle (its hip) is from its feet, in figure units.
@@ -82,6 +85,9 @@ pub enum Doing {
     Taking(Prize, f64),
     /// walking home, with or without a stone
     Home,
+    /// at a watched nest: the thief and the owner both have the top stone in their bills and tug at it
+    /// (the nest, until, whether the thief comes away with it)
+    Tugging(usize, f64, bool),
     /// driven off by a nest's owner: flinching (until), then home
     Beaten(f64),
     /// the melt has come: standing in the water, or (the driest) in the ecstatic display
@@ -156,6 +162,8 @@ pub struct Colony {
     /// the water's height (pt; under the ground when below 0)
     pub water: f64,
     pub flooded: Vec<bool>,
+    /// when each nest last lost a stone (the round's clock, s)
+    pub robbed: Vec<f64>,
     pub on: [bool; 3],
     pub events: Vec<Event>,
     pub rng: Rng,
@@ -171,7 +179,7 @@ pub fn unit(size: [f64; 2]) -> f64 {
 }
 
 /// A tier's height, in stones' sizes: each ring laid on the one below.
-pub const STEP: f64 = 0.72;
+pub const STEP: f64 = 0.95;
 
 /// A nest's height (pt) for its count of stones: its full tiers, and the share of the one being laid.
 pub fn height(n: usize, u: f64) -> f64 {
@@ -219,6 +227,7 @@ impl Colony {
             size,
             water: -10.0,
             flooded: vec![false; n],
+            robbed: vec![-10.0; n],
             on: [true; 3],
             events: Vec::new(),
             rng: Rng::new(seed),
@@ -278,7 +287,7 @@ impl Colony {
                 let [across, deep] = s.size();
                 // near the player's edge, past their row of rounds won: clear of the home bar and the
                 // back swipe, and never more than halfway into the seat
-                let inset = (9.2 * u).min(0.55 * deep);
+                let inset = (10.0 * u).min(0.55 * deep);
                 s.to_screen([across * 0.5, inset])
             })
             .collect();
@@ -387,6 +396,7 @@ impl Colony {
             b.tumble = -10.0;
         }
         self.flooded = vec![false; n];
+        self.robbed = vec![-10.0; n];
         self.clock = 0.0;
         if now {
             for i in 0..self.stones.len() {
@@ -452,6 +462,20 @@ impl Colony {
         let up = self.up(s);
         let k = HIP * FIGURE * self.u;
         [b.p[0] + up[0] * k, b.p[1] + up[1] * k]
+    }
+
+    /// The thief tugging at nest `r`'s top stone with its owner, if one is, and how far the tug has gone
+    /// (0..1).
+    pub fn tug(&self, r: usize) -> Option<(usize, f64)> {
+        self.birds
+            .iter()
+            .enumerate()
+            .find_map(|(s, b)| match b.doing {
+                Doing::Tugging(n, until, _) if n == r => {
+                    Some((s, (1.0 - (until - self.clock) / TUG).clamp(0.0, 1.0)))
+                }
+                _ => None,
+            })
     }
 
     pub fn watched(&self, s: usize) -> bool {

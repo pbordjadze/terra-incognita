@@ -5,7 +5,8 @@
 //! heights and lays the melt water at its level; the camera (`camera.wgsl`) is the film.
 //!
 //! The camera hangs over the table, so a stone higher up is a little larger and further from the middle,
-//! as an overhead lens sees it.
+//! as an overhead lens sees it; and it leans a little off the vertical (`lamp.w`, the tilt), so what
+//! stands higher shows a little further up the picture: a tall mound's top is lifted off its foot.
 
 use bytemuck::{Pod, Zeroable};
 use toy_kit::later::Later;
@@ -50,6 +51,7 @@ fn noise2(p: vec2<f32>) -> f32 {
   let top = s.at.z + s.radii.z;
   let mid = u.size * 0.5;
   p = mid + (p - mid) * (u.lens / max(u.lens - top, 1.0));
+  p.y = p.y - top * u.lamp.w;
   var o: O;
   o.pos = vec4<f32>(p.x / u.size.x * 2.0 - 1.0, 1.0 - p.y / u.size.y * 2.0, 0.5, 1.0);
   o.q = q; o.at = s.at; o.radii = s.radii; o.more = s.more;
@@ -220,14 +222,15 @@ impl Set {
         self.pipeline.ready() & self.ground.ready()
     }
 
-    /// Lays the solids on the table and photographs them into the set's picture.
+    /// Lays the solids on the table and photographs them into the set's picture (`lamp.w`: the camera's
+    /// tilt, how far up the picture a height shows).
     #[allow(clippy::too_many_arguments)] // the table, its stones, its lamp, its lens and a stone's size
     pub fn render(
         &mut self,
         gpu: &Gpu,
         enc: &mut wgpu::CommandEncoder,
         solids: &[Solid],
-        lamp: [f32; 3],
+        lamp: [f32; 4],
         lens: f32,
         un: f32,
     ) {
@@ -239,7 +242,7 @@ impl Set {
             lamp[0],
             lamp[1],
             lamp[2],
-            0.0,
+            lamp[3],
         ];
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));

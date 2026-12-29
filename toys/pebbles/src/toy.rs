@@ -1,6 +1,6 @@
 //! The toy: fingers to seats and orders, the rounds, the drawings and the camera.
 
-use crate::colony::{dist, Colony, Event, ROUND};
+use crate::colony::{dist, Colony, Event, MELT, ROUND};
 use crate::game::{self, Match, MatchEvent, Seats, Stage, SEATS};
 use crate::scene::{self, Cast, Flag, Show, FLAG_LAY};
 use crate::set::{Set, Solid};
@@ -14,6 +14,8 @@ const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
 /// The lamp over the table (toward it, from the table).
 const LAMP: [f32; 3] = [-0.5, -0.62, 0.45];
+/// The camera's lean off the vertical: how far up the picture a height shows (of the height).
+const TILT: f32 = 0.55;
 /// Seconds without a touch before a seat goes back to the colony.
 const IDLE: f64 = 35.0;
 /// How long the colony's own round's result stands, with nobody playing (s).
@@ -56,6 +58,8 @@ pub struct Pebbles {
     rested: Option<(Option<usize>, f64)>,
     /// the iris over the dry nest: where (pt) and how far closed (0 open .. 1)
     iris: ([f64; 2], f64),
+    /// the wash creeping in from the edges before the melt (pt)
+    wash: f64,
     /// the music box: where the cylinder is (notes) and how wound its spring is (0..1)
     cylinder: f64,
     spring: f64,
@@ -345,6 +349,19 @@ impl Pebbles {
             self.spring = (self.spring - dt * 0.12).max(0.0);
         }
         self.close_iris(dt);
+        self.creep(dt);
+    }
+
+    /// The coming melt: from 14 s before it a wash creeps in at the table's edges, and goes on creeping
+    /// as the water rises; dried off again (a little at a time) when the next round is dealt.
+    fn creep(&mut self, dt: f64) {
+        let (u, t) = (self.colony.u, self.colony.clock);
+        let k = ((t - (MELT - 14.0)) / 14.0).clamp(0.0, 1.0);
+        let want = (k * k * (3.0 - 2.0 * k) * 3.6 + ((t - MELT) / 15.0).clamp(0.0, 1.0) * 2.0) * u;
+        self.wash += (want - self.wash) * (dt * 1.5).min(1.0);
+        if !self.wash.is_finite() {
+            self.wash = 0.0;
+        }
     }
 
     /// Nobody playing: the colony plays its own rounds, its result standing a while at the end of each.
@@ -456,8 +473,9 @@ impl Pebbles {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let lens = 1.1 * self.size[0].max(self.size[1]) as f32;
         let un = (self.colony.u * self.ppp) as f32;
+        let lamp = [LAMP[0], LAMP[1], LAMP[2], TILT];
         self.set
-            .render(&ctx.gpu, &mut enc, &self.solids, LAMP, lens, un);
+            .render(&ctx.gpu, &mut enc, &self.solids, lamp, lens, un);
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,
@@ -470,7 +488,7 @@ impl Pebbles {
                 (self.iris.0[1] * self.ppp) as f32,
                 (11.0 * self.colony.u * self.ppp) as f32,
                 self.iris.1 as f32,
-                self.ppp as f32,
+                (self.wash * self.ppp) as f32,
             ],
         };
         self.print
@@ -514,6 +532,7 @@ impl Pebbles {
             still: ctx.reduce_motion,
             rested: None,
             iris: ([0.0, 0.0], 0.0),
+            wash: 0.0,
             cylinder: 0.0,
             spring: 0.8,
         }
