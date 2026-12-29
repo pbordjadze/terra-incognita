@@ -69,13 +69,15 @@ pub struct Foot {
     pub stroke: f64,
 }
 
-/// A mark the run left on the water: a fleck of foam where a foot struck (bigger for a sweet one), a
-/// swirl where one dragged.
+/// A mark the run left on the water: what each step was (0 a slap alone, 1 a full stroke, 2 a sweet one,
+/// 3 a foot caught, 4 where it went under), so the run's trail reads as how it was run.
 #[derive(Clone, Copy, Debug)]
 pub struct Mark {
     pub x: f64,
     pub t: f64,
     pub kind: u8,
+    /// the streak of sweet steps when it was made
+    pub n: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -112,6 +114,10 @@ pub struct Run {
     pub events: Vec<Event>,
     /// a stumble's or a drag's lurch (decays), for the picture
     pub lurch: f64,
+    /// when each foot was last caught by its closing pocket (screen s), for the picture's drag
+    pub caught: [f64; 2],
+    /// when the flag last moved to a new furthest (screen s)
+    pub best_t: f64,
     /// screen time now
     pub t: f64,
     /// when this go left the bank (screen s)
@@ -135,6 +141,8 @@ impl Run {
             marks: Vec::with_capacity(MAX_MARKS),
             events: Vec::with_capacity(16),
             lurch: 0.0,
+            caught: [-100.0; 2],
+            best_t: -100.0,
             t: 0.0,
             started: -100.0,
         }
@@ -151,6 +159,7 @@ impl Run {
         self.streak = 0;
         self.marks.clear();
         self.lurch = 0.0;
+        self.caught = [-100.0; 2];
     }
 
     pub fn adult(&self) -> bool {
@@ -179,6 +188,7 @@ impl Run {
             x: self.x,
             t: self.t,
             kind,
+            n: self.streak,
         });
     }
 
@@ -247,7 +257,8 @@ impl Run {
         });
         self.mark(match q {
             Quality::Sweet => 2,
-            _ => 1,
+            Quality::Good => 1,
+            Quality::Soon => 0,
         });
         true
     }
@@ -296,6 +307,7 @@ impl Run {
                 // left in too long: the pocket closed over it and the water holds the foot
                 foot.down = false;
                 self.events.push(Event::Caught { foot: f });
+                self.caught[f] = t;
                 self.h -= 0.3;
                 self.streak = 0;
                 self.lurch = 1.0;
@@ -308,12 +320,18 @@ impl Run {
         if self.goal >= CREEK {
             self.stage = Stage::Across { at: t };
             self.x = self.x.min(CREEK);
+            if self.best < CREEK {
+                self.best_t = t;
+            }
             self.best = CREEK;
             self.events.push(Event::Home);
         } else if self.h <= 0.0 {
             self.h = 0.0;
             self.stage = Stage::Under { at: t, x: self.x };
-            self.best = self.best.max(self.x);
+            if self.x > self.best {
+                self.best = self.x;
+                self.best_t = t;
+            }
             self.events.push(Event::Sink { x: self.x });
             self.mark(4);
         }

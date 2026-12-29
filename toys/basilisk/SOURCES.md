@@ -65,8 +65,15 @@ hand that moves it leaves each a hair off between exposures; the set is a few ch
 (`set.rs`: a sun, hanging leaves, a band of far trees, the banks, the water and its bed) in front of a white
 paper sweep; the lamps throw the card's soft shadow on the sweep, and each frame's exposure differs a little
 and sits a little differently in the gate, on a warm colour print with its grain (`camera.wgsl`). It is shot
-on ones (24 exposures a second; ours: the shorts' rate is not given). The crane's pull back over the creek
-when a go ends is ours, after the credit for a camera crane. Not his: the lizard, the creek, every design;
+on twos (12 exposures a second, each held for two frames of film; ours: the shorts' rate is not given),
+and a step is shot the frame it lands, a sweet one held for three frames (five on every fifth in a row):
+the animator's hold on a hit, ours. The crane's ease back when a go ends is ours,
+after the credit for a camera crane. The comic strip's language, from his own words for the shorts, is
+ours in every detail (`hits.rs`, `strip.rs`): a sweet step's star of yellow card petals in an ink edge
+with the splash's crown in front, the drops of sweat and the wide eye when a step goes wrong, and the
+crossing in one panel hung above the creek, bank to bank, with the run's trail and the red flag at the
+furthest. The feet painted orange (left) and lime (right) are ours, so the two taps are told apart; the
+real fringes are pale. The gold rim on the pocket at its widest, the cue for the next foot, is ours. Not his: the lizard, the creek, every design;
 no frame of his is copied.
 
 ## The sound
@@ -84,7 +91,9 @@ As built (`sound.rs`, `music.rs`): the two feet are two players, the left the ba
 I–IV–V–I, moving every eight steps), the right the melody, a step up the scale for each sweet step in a row,
 two mallets a third apart on a long streak; the bars' three partials (1, 3.93, 9.6 times), their ring and
 the charleo's buzz on the loud part of each swing are ours; the slap of each foot on the water, a mallet's
-dry knock for a step too soon or a stumble, a falling glug for a foot caught and a sinking, the melody
+dry knock for a step too soon or a stumble, a falling glug and two bars a semitone apart
+for a foot caught, a falling glug for a sinking, a drop's rising plip for a sweet step and the top bars
+on every fifth in a row, the melody
 running down as it goes under, a roll up the bars across. The creek's water is filtered noise under it, and
 everything goes through one channel of a 35 mm optical track (its highs and grain hiss: `voice::optical`).
 The tune and the harmony are ours.

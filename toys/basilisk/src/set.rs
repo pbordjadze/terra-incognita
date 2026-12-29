@@ -7,7 +7,7 @@
 //! (`toy_kit::paint`); a piece is touched by the animator's hand between exposures, so it sits a little
 //! differently in each one (`Hand`).
 
-use crate::run::{Mark, CREEK};
+use crate::run::CREEK;
 use toy_kit::paint::Painter;
 
 /// Card colours, as a 1979 Eastmancolor print shows them: warm, a little faded.
@@ -201,7 +201,7 @@ pub fn creek(h: &mut Hand) {
     let left = h.v.world([0.0, 0.0])[0] - 1.0;
     let right = h.v.world([h.v.size[0], 0.0])[0] + 1.0;
     let bottom = h.v.world([0.0, h.v.size[1]])[1] - 0.5;
-    // the water, a sheet of blue card, deeper blue toward the floor
+    // the water, a sheet of blue card, deeper blue over the bed
     let depth = -bottom;
     h.piece(
         [left, -depth * 0.5],
@@ -210,16 +210,23 @@ pub fn creek(h: &mut Hand) {
         card::WATER,
     );
     h.piece(
-        [left, bottom * 0.75],
-        [right, bottom * 0.75],
-        -bottom * 0.25 + 0.01,
-        card::DEEP,
+        [left, FLOOR + 0.03],
+        [right, FLOOR + 0.03],
+        0.03,
+        shade(card::DEEP, 1.2),
+    );
+    // under the bed, the creek's own earth, so a wider shot shows a creek and not a sea
+    let top = FLOOR + 0.004;
+    h.piece(
+        [left, (top + bottom) * 0.5],
+        [right, (top + bottom) * 0.5],
+        ((top - bottom) * 0.5).max(0.01),
+        shade(card::EARTH2, 0.8),
     );
     bed(h, left, right);
     // the surface, a pale strip
     let skin = 0.006;
     h.piece([left, -0.002], [right, -0.002], skin, card::SKIN);
-    // the banks: ochre mounds of card
     // the banks: low ledges of ochre card, a darker lip where each meets the water, roots trailing in
     for (edge, flip) in [(-0.08, 1.0), (CREEK + 0.08, -1.0)] {
         let far = edge - flip * 40.0;
@@ -263,72 +270,33 @@ pub fn creek(h: &mut Hand) {
     }
 }
 
-/// The marks of the run left on the water, and what the last steps threw up. `t` is screen time.
-pub fn marks(h: &mut Hand, marks: &[Mark], t: f64, k: f64) {
-    for m in marks {
-        let r = match m.kind {
-            2 => 0.0065,
-            3 | 4 => 0.009,
-            _ => 0.0045,
-        };
-        // a sweet step leaves a yellow petal of card, so a streak is a yellow chain along the water
-        let col = match m.kind {
-            2 => card::SUN,
-            3 | 4 => card::SKIN,
-            _ => card::FOAM,
-        };
-        h.dot(
-            [m.x, -0.003],
-            r * k.sqrt(),
-            if m.kind == 2 { 2.2 } else { 1.5 },
-            col,
-        );
-        let age = t - m.t;
-        if (0.0..0.4).contains(&age) {
-            splash(h, m, age, k);
-        }
-    }
-}
-
-/// A splash's drops on their arcs (`age` s since the foot struck).
-fn splash(h: &mut Hand, m: &Mark, age: f64, k: f64) {
-    let (n, up) = match m.kind {
-        2 => (9, 1.6),
-        3 => (6, 0.8),
-        4 => (12, 2.2),
-        _ => (5, 1.0),
-    };
-    let mut r = Rng::new((m.t * 1000.0) as u64 ^ 0x5EA);
-    for _ in 0..n {
-        let a = 0.5 + 2.1 * r.unit();
-        let sp = (0.25 + 0.3 * r.unit()) * up * k.sqrt();
-        let x = m.x + a.cos() * sp * age * 0.6;
-        let y = a.sin() * sp * age - 2.2 * age * age;
-        if y > -0.004 {
-            h.disc([x, y], (0.0035 + 0.002 * r.unit()) * k.sqrt(), card::FOAM);
-        }
-    }
-}
-
 /// The red flag on its stick at the best run yet, stuck in the water.
 pub fn flag(h: &mut Hand, at: f64, k: f64) {
     if at < 0.2 {
         return;
     }
     // never smaller than a finger's width on the glass, however far the camera pulls back
-    let k = k.max(((44.0 * h.v.ppp) / (0.16 * h.v.s)).powi(2));
-    let tall = 0.16 * k.sqrt();
+    let k = k.max(((44.0 * h.v.ppp) / (0.1 * h.v.s)).powi(2));
+    let tall = 0.1 * k.sqrt();
     h.piece([at, -0.03], [at, tall], 0.0025 * k.sqrt(), card::STICK);
     for j in 0..4 {
-        let y = tall - 0.008 * k.sqrt() * j as f64;
-        let len = 0.06 * k.sqrt() * (1.0 - j as f64 / 4.5);
-        h.piece([at, y], [at + len, y - 0.004], 0.006 * k.sqrt(), card::FLAG);
+        let y = tall - 0.006 * k.sqrt() * j as f64;
+        let len = 0.04 * k.sqrt() * (1.0 - j as f64 / 4.5);
+        h.piece(
+            [at, y],
+            [at + len, y - 0.004],
+            0.0045 * k.sqrt(),
+            card::FLAG,
+        );
     }
 }
 
+/// How deep the creek is where it runs (m): its bed.
+pub const FLOOR: f64 = -0.27;
+
 /// The creek's bed, seen through the glass: pebbles of card and a few weeds, so the run is seen to move.
 fn bed(h: &mut Hand, left: f64, right: f64) {
-    let floor = -0.34;
+    let floor = FLOOR;
     let step = 0.06;
     let first = (left / step).floor() as i64;
     let last = ((right / step).ceil() as i64).min(first + 4000);

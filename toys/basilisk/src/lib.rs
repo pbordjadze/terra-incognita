@@ -12,11 +12,13 @@
 //! and the camera photographs it under the lamps (`camera.wgsl`). The sound is a marimba the feet play
 //! (`music.rs`, `sound.rs`).
 
+pub mod hits;
 pub mod music;
 pub mod puppet;
 pub mod run;
 pub mod set;
 pub mod sound;
+pub mod strip;
 
 use puppet::Pose;
 use run::{closes, Event, Quality, Run, Stage};
@@ -29,8 +31,13 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 /// Where it is: the mouth of the Río Sirena, Corcovado National Park (lon, lat).
 pub const PLACE: (f64, f64) = (-83.595, 8.479);
 
-/// Exposures a second: action shot on ones, every frame a new exposure.
-const EXPOSURES: f64 = 24.0;
+/// Exposures a second: the puppet moved on twos, every exposure held for two frames of film, as most
+/// stop motion is shot; a step is shot at once, the frame it lands (the animator's key pose).
+const EXPOSURES: f64 = 12.0;
+/// How long a sweet step's exposure is held (s): three frames of film, the hit's beat; five on every
+/// fifth sweet step in a row.
+const HOLD: f64 = 3.0 / 24.0;
+const HOLD_FIFTH: f64 = 5.0 / 24.0;
 /// Seconds without a touch before it runs by itself again.
 const IDLE: f64 = 9.0;
 
@@ -97,6 +104,10 @@ pub struct Basilisk {
     pose: Pose,
     drawn: Option<i64>,
     exposure: i64,
+    /// when the next exposure is taken (s)
+    next_exposure: f64,
+    /// a step happened since the last exposure: Some(how long to hold its exposure)
+    cue: Option<f64>,
     t: f64,
     size: [u32; 2],
     ppp: f64,
@@ -106,7 +117,7 @@ pub struct Basilisk {
 impl Basilisk {
     fn view(&self) -> View {
         let size = [self.size[0] as f64, self.size[1] as f64];
-        let (s, c) = puppet::camera(&self.pose, size, self.run.best);
+        let (s, c) = puppet::camera(&self.pose, size);
         View {
             s,
             c,
@@ -117,7 +128,7 @@ impl Basilisk {
 
     fn draw_sheet(&mut self, ctx: &mut Ctx, e: i64) {
         let v = self.view();
-        let nudge = if self.still { 0.0 } else { 0.55 * self.ppp };
+        let nudge = if self.still { 0.0 } else { 0.9 * self.ppp };
         let pose = self.pose;
         let k = pose.k();
         let best = self.run.best;
@@ -125,10 +136,11 @@ impl Basilisk {
         {
             let mut h = Hand::new(&mut self.painter, v, e as u64, nudge);
             set::far(&mut h, follow);
+            strip::strip(&mut h, &pose, &self.run.marks, best, self.run.best_t);
             set::creek(&mut h);
             set::flag(&mut h, best, 1.0);
             puppet::egret(&mut h, &pose);
-            set::marks(&mut h, &self.run.marks, pose.t, k);
+            hits::marks(&mut h, &self.run.marks, pose.t, k);
             puppet::pockets(&mut h, &pose);
             puppet::bubbles(&mut h, &pose);
             puppet::lizard(&mut h, &pose);
@@ -149,8 +161,23 @@ impl Basilisk {
         self.music.play(&self.sound, &self.run.events);
         let mine = self.auto.is_none();
         for e in &self.run.events {
+            let hold = match e {
+                Event::Step {
+                    q: Quality::Sweet,
+                    streak,
+                    ..
+                } => {
+                    let h = if streak % 5 == 0 { HOLD_FIFTH } else { HOLD };
+                    Some(h.min(0.5 * closes(self.run.x)))
+                }
+                Event::Step { .. } | Event::Stumble { .. } | Event::Caught { .. } => Some(0.0),
+                _ => None,
+            };
+            if let Some(hold) = hold {
+                self.cue = Some(self.cue.unwrap_or(0.0).max(hold));
+            }
             if !mine {
-                break;
+                continue;
             }
             match e {
                 Event::Step {
@@ -220,6 +247,8 @@ impl Toy for Basilisk {
             pose,
             drawn: None,
             exposure: 0,
+            next_exposure: 0.0,
+            cue: None,
             t: 0.0,
             size,
             ppp: ctx.ppp,
@@ -283,10 +312,14 @@ impl Toy for Basilisk {
         self.run.tick(t, dt);
         self.answer(ctx);
         let rate = if self.still { 6.0 } else { EXPOSURES };
-        let e = (t * rate).floor() as i64;
-        if e != self.exposure || self.drawn.is_none() {
-            self.exposure = e;
+        let cue = self.cue.take();
+        let due = t >= self.next_exposure || self.next_exposure - t > 1.0;
+        if cue.is_some() || due || self.drawn.is_none() {
+            // a step is shot the frame it lands, and a sweet one held; otherwise on the beat of twos
+            self.exposure = self.exposure.wrapping_add(1);
             self.pose = Pose::of(&self.run);
+            let beat = 1.0 / rate;
+            self.next_exposure = t + cue.unwrap_or(0.0).max(beat);
         }
     }
 
@@ -365,10 +398,11 @@ impl Toy for Basilisk {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "A young basilisk crosses a creek at Corcovado, in Costa Rica, on the water. How does it stay up?",
+            "A young basilisk runs across a creek at Corcovado, in Costa Rica, on top of the water. How does it stay up?",
             "Each foot slaps the surface, strokes down to open a pocket of air, and comes out before the pocket closes on it.",
+            "Tap left for the orange foot, right for the lime, in turn. Step when the pocket's rim shows gold: that step is sweet.",
+            "The strip above is the creek bank to bank. The red flag on it marks your furthest run.",
             "The rules are above.",
-            "Tap left and right in turn, in time. The red flag is your furthest.",
         ]))
     }
 
@@ -423,7 +457,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "Corcovado National Park, Osa Peninsula, Costa Rica",
             "The Sirena ranger station, on the coastal track",
-            "Every visitor goes with a certified guide. Walk a creek bank quietly and watch the water.",
+            "Every visitor goes with a certified guide. On this Pacific coast the common basilisk keeps near rivers and streams.",
         )
         .see(
             "Read about the park",

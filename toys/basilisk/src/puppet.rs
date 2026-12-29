@@ -8,7 +8,7 @@
 //! legs held up; the fringes of scales on the toes of its hind feet spread on the water; a grown male has
 //! the tall crests of head, back and tail. The proportions are ours.
 
-use crate::run::{closes, Foot, Run, Stage, CREEK};
+use crate::run::{closes, Foot, Run, Stage};
 use crate::set::{card, shade, Hand};
 use std::f64::consts::PI;
 
@@ -18,6 +18,11 @@ const STRIPE: [f32; 3] = [0.95, 0.88, 0.6];
 const BAND: [f32; 3] = [0.32, 0.26, 0.1];
 const EYE: [f32; 3] = [0.98, 0.86, 0.3];
 const DARK: [f32; 3] = [0.06, 0.05, 0.04];
+/// The feet painted apart, so the left tap and the right are seen: the left (the far leg) orange, the
+/// right lime. A puppet's feet painted by its maker; the real fringes are pale.
+pub const FEET: [[f32; 3]; 2] = [[0.97, 0.52, 0.16], [0.68, 0.86, 0.22]];
+/// A comic strip's drops of sweat, thrown off the head when a step goes wrong.
+const SWEAT: [f32; 3] = [0.55, 0.78, 0.96];
 
 /// Where the puppet is posed for one exposure.
 #[derive(Clone, Copy, Debug, Default)]
@@ -37,6 +42,10 @@ pub struct Pose {
     pub close: f64,
     /// seconds since it left the bank
     pub off: f64,
+    /// sweet steps in a row
+    pub streak: u32,
+    /// when each foot was last caught (screen s)
+    pub caught: [f64; 2],
 }
 
 impl Pose {
@@ -59,6 +68,8 @@ impl Pose {
             since,
             close: closes(r.x),
             off: r.t - r.started,
+            streak: r.streak,
+            caught: r.caught,
         }
     }
     /// How big the puppet is against the creek.
@@ -105,6 +116,15 @@ fn foot_goal(p: &Pose, f: usize, k: f64) -> ([f64; 2], bool) {
         };
         return ([x + side * k, y], true);
     }
+    let drag = p.t - p.caught[f];
+    if (0.0..0.35).contains(&drag) {
+        // caught: the pocket closed on it and the water holds the foot down and behind
+        let a = drag / 0.35;
+        return (
+            [p.x - (0.02 + 0.05 * a) * k, -0.05 * k * (1.0 - 0.5 * a)],
+            true,
+        );
+    }
     if foot.down {
         // slap at the surface ahead, then the stroke down and back through the water
         let s = foot.stroke;
@@ -125,21 +145,22 @@ fn leg(h: &mut Hand, p: &Pose, hip: [f64; 2], f: usize, k: f64, far: bool) {
     let (goal, flat) = foot_goal(p, f, k);
     let (kn, ankle) = knee(hip, goal, 0.034 * k, 0.036 * k);
     let col = if far { shade(SKIN, 0.72) } else { SKIN };
+    let paint = shade(FEET[f], if far { 0.86 } else { 1.0 });
     h.piece(hip, kn, 0.0068 * k, col);
     h.piece(kn, ankle, 0.0045 * k, col);
     if flat {
-        // the long toes spread, and the fringe of scales along them, pale
-        let toe = add(ankle, [0.034 * k, -0.002 * k]);
-        h.piece(ankle, toe, 0.0032 * k, col);
+        // the long toes spread, and the fringe of scales along them, in the foot's paint
+        let toe = add(ankle, [0.036 * k, -0.002 * k]);
+        h.piece(ankle, toe, 0.0042 * k, shade(paint, 0.8));
         h.piece(
-            add(ankle, [0.004 * k, -0.003 * k]),
-            add(toe, [0.0, -0.003 * k]),
-            0.0024 * k,
-            shade(BELLY, if far { 0.8 } else { 1.0 }),
+            add(ankle, [0.004 * k, -0.0035 * k]),
+            add(toe, [0.0, -0.0035 * k]),
+            0.0032 * k,
+            paint,
         );
     } else {
-        let toe = add(ankle, [0.012 * k, -0.014 * k]);
-        h.piece(ankle, toe, 0.003 * k, col);
+        let toe = add(ankle, [0.013 * k, -0.015 * k]);
+        h.piece(ankle, toe, 0.0042 * k, paint);
     }
 }
 
@@ -158,7 +179,13 @@ pub fn pockets(h: &mut Hand, p: &Pose) {
         let (goal, _) = foot_goal(p, f, k);
         let top = [goal[0] + 0.012 * k, -0.001];
         let low = [goal[0] + 0.014 * k, goal[1] - 0.004 * k];
-        let r = 0.011 * k * foot.pocket;
+        let r = 0.013 * k * foot.pocket;
+        // in the middle of its window, the pocket at its widest: its rim catches the lamp, gold, and
+        // that is when the next foot should come
+        let age = p.t - foot.slap;
+        if foot.down && f == p.last && age >= 0.5 * p.close && age <= 0.82 * p.close {
+            h.piece(top, low, r + 0.0035 * k, card::SUN);
+        }
         h.piece(top, low, r, card::AIR);
         if foot.pocket < 0.5 && foot.stroke >= 1.0 {
             // closing: the waist where the water meets
@@ -184,8 +211,8 @@ fn stance(p: &Pose, k: f64) -> ([f64; 2], f64, f64) {
         }
         _ => {
             let bob = (p.t * 18.0).sin() * 0.003;
-            let y = (0.032 + 0.034 * p.h + bob - 0.012 * p.lurch) * k;
-            ([p.x, y], 0.72 - 0.25 * p.lurch, 0.0)
+            let y = (0.032 + 0.034 * p.h + bob - 0.022 * p.lurch) * k;
+            ([p.x, y], 0.72 - 0.5 * p.lurch, 0.0)
         }
     }
 }
@@ -298,8 +325,20 @@ fn head(h: &mut Hand, p: &Pose, shoulder: [f64; 2], lean: f64, k: f64) {
         STRIPE,
     );
     let eye = at(neck, tilt + 0.55, 0.008 * k);
-    h.disc(eye, 0.0042 * k, EYE);
+    // a step gone wrong: the eye goes wide and the drops of sweat fly, as a comic strip has them
+    let fright = p.lurch.clamp(0.0, 1.0);
+    h.disc(eye, 0.0042 * k * (1.0 + 0.9 * fright), EYE);
     h.disc(add(eye, [0.0008 * k, 0.0]), 0.0022 * k, DARK);
+    if fright > 0.12 {
+        let fly = 1.0 - fright;
+        for (i, a) in [0.9, 1.5, 2.1].iter().enumerate() {
+            let from = at(eye, *a, (0.012 + 0.03 * fly) * k);
+            let tail = at(from, *a + PI, 0.006 * k);
+            let r = (0.0032 - 0.0004 * i as f64) * k;
+            h.piece(tail, from, r * 0.45, SWEAT);
+            h.disc(from, r, SWEAT);
+        }
+    }
     let lobe = if p.adult { 0.034 } else { 0.012 };
     let base = at(neck, tilt + PI * 0.75, 0.006 * k);
     h.piece(
@@ -326,29 +365,29 @@ pub fn bubbles(h: &mut Hand, p: &Pose) {
     }
 }
 
-/// Where the camera looks and how close: on the lizard while it runs, pulling back over the whole creek
-/// once a go has ended (as Laverde's crane did), so the run's marks and the flag can be read.
-pub fn camera(p: &Pose, size: [f64; 2], best: f64) -> (f64, [f64; 2]) {
-    let close_w = 0.4 * p.k().sqrt();
+/// Where the camera looks and how close: on the lizard while it runs, a little behind its middle so the
+/// whole puppet is in the frame; when a go ends it eases back (as Laverde's crane did) over the place it
+/// went under or came out, the trail behind it. The whole crossing is on the strip above (`strip.rs`).
+pub fn camera(p: &Pose, size: [f64; 2]) -> (f64, [f64; 2]) {
+    let close_w = 0.36 * p.k().sqrt();
     let s_close = size[0] / close_w;
-    // the wide shot takes in the bank, the run and the flag, with room
-    let reach = p.x.max(best).clamp(1.0, CREEK) + 0.9;
-    let s_wide = size[0] / (reach + 0.9);
+    let s_back = size[0] / (close_w * 1.7);
     let e = match p.stage {
-        2 | 3 => smooth(((p.since - 0.9) / 1.6).clamp(0.0, 1.0)),
+        2 | 3 => smooth(((p.since - 0.5) / 2.2).clamp(0.0, 1.0)),
         _ => 0.0,
     };
-    let s = (s_close.ln() * (1.0 - e) + s_wide.ln() * e).exp();
+    let s = (s_close.ln() * (1.0 - e) + s_back.ln() * e).exp();
     // on the bank the egret is in the picture; the camera catches up with the lizard as it runs off
-    let off = smooth((p.off / 0.9).clamp(0.0, 1.0));
+    let off = smooth((p.off / 0.5).clamp(0.0, 1.0));
+    let ahead = 0.04 * p.k().sqrt();
     let follow = match p.stage {
-        0 => -0.1,
-        1 => -0.1 * (1.0 - off) + (p.x + 0.1) * off,
-        _ => p.x + 0.1,
+        0 => -0.07,
+        1 => -0.07 * (1.0 - off) + (p.x + ahead) * off,
+        _ => p.x + ahead,
     };
-    let cx = follow * (1.0 - e) + (reach - 0.9) * 0.5 * e;
+    let cx = follow - 0.12 * e;
     // the surface sits a little below the middle
-    let cy = 0.11 * size[1] / s;
+    let cy = 0.1 * size[1] / s;
     (s, [cx, cy])
 }
 
