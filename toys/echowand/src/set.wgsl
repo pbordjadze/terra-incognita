@@ -232,8 +232,6 @@ fn rail(s: vec2<f32>, col0: f32, top: f32, aa: f32) -> f32 {
   let grain = 0.9 + 0.1 * sin(s.y * 900.0 + 8.0 * noise2(vec2<f32>(s.x * 3.0, s.y * 40.0)));
   let plank = fract((top - s.y) * 11.0);
   var wood = (0.3 + 0.08 * smoothstep(0.0, 0.5, plank)) * grain * (1.0 - 0.6 * smoothstep(0.92, 1.0, plank));
-  let rib = abs(fract(s.x * 2.2 + 0.3) - 0.5);
-  wood = mix(wood * 0.55, wood, smoothstep(0.03, 0.06, rib));
   let side = clamp(0.5 - (s.y - top) / aa, 0.0, 1.0);
   col = mix(col, wood * (0.7 + 0.3 * smoothstep(-1.0, top, s.y)), side);
   // the rounded top of the rail catching the lamp
@@ -261,9 +259,12 @@ fn sound_at(xz: vec2<f32>, foot: f32) -> f32 {
     let lam = 6.0 * 4.0 / max(n.w, 1.0);
     let w = 0.35 + 1.6 * foot;
     // out from the horn
-    let d1 = length(xz);
+    // each front a silver wire bent by hand: its own gentle bends, laid again a hair differently each
+    // exposure
+    let bend = (0.5 + 0.012 * xz.y) * (sin(xz.x * 0.09 + f32(i) * 1.7) + 0.5 * sin(xz.x * 0.23 + f32(i) * 4.1 + u.a.z * 0.05 * (1.0 - u.flags.z)));
+    let d1 = length(xz) + bend;
     // back from the wall, as from its mirror image behind it; spread wider when the air has taken its top
-    let d2 = length(vec2<f32>(xz.x, 2.0 * zw - xz.y));
+    let d2 = length(vec2<f32>(xz.x, 2.0 * zw - xz.y)) + bend;
     for (var j = 0; j < 2; j = j + 1) {
       let d = select(d1, d2, j == 1);
       let amp = n.z * select(1.0, 0.55 * wall, j == 1) * 18.0 / (18.0 + d * 0.05);
@@ -336,7 +337,7 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
     col = col + 0.55 * min(sound, 1.6);
   }
   // the boat rolls a little on the lake
-  let top = -0.6 + 0.008 * roll + (s.x * 0.02 * roll);
+  let top = -0.7 + 0.008 * roll + (s.x * 0.02 * roll);
   let base = vec2<f32>(0.2, top - 0.03 + 0.004 * roll);
   if (s.x > base.x - 0.62 && s.x < base.x + 0.25 && s.y > top - 0.06 && s.y < base.y + 0.9) {
     col = boatman(s, base, col, aa);
