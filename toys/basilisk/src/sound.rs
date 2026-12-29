@@ -146,6 +146,8 @@ struct Voice {
     pink: Pink,
     creek: OnePole,
     buzz: OnePole,
+    /// two more poles before the track, so nothing of the noise reaches up to a hiss
+    tone: [OnePole; 2],
     track: Track,
     level: f32,
 }
@@ -164,7 +166,8 @@ impl Voice {
             pink: Pink::default(),
             creek: OnePole::default(),
             buzz: OnePole::default(),
-            track: Track::new(5200.0, 0.0012),
+            tone: [OnePole::default(); 2],
+            track: Track::new(5200.0, 0.0005),
             level: 1.0,
         }
     }
@@ -322,6 +325,8 @@ impl Synth for Voice {
             let creek = self.creek.low(pk, 700.0, self.rate) * 0.05;
             // a 35 mm print's optical track is one channel: the two players and the water meet on it
             let mix = 0.42 * (b[0] + s[0] + b[1] + s[1]) * self.level + creek;
+            let mix = self.tone[0].low(mix, 4200.0, self.rate);
+            let mix = self.tone[1].low(mix, 4200.0, self.rate);
             let m = self.track.tick(mix, self.rate).clamp(-1.0, 1.0);
             let (l, r) = (m, m);
             if ch >= 2 {
