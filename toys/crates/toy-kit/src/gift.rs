@@ -153,15 +153,17 @@ fn decode(s: &str) -> Option<Vec<u8>> {
 /// The day the headless check plays on (2026-12-28, noon UTC), so a plan's frames are the same on every run.
 pub const CHECK_DAY: f64 = 1_798_459_200.0;
 
-static LATER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+thread_local! {
+    // (a thread's own: `check play-all -j N` plays plans side by side, each on a thread of its own)
+    static LATER: std::cell::Cell<f64> = const { std::cell::Cell::new(0.0) };
+}
 
 /// Seconds since 1970 now, for a gift's time: the wall clock, or in the headless check `CHECK_DAY` and the days a
 /// plan has moved on (`set_days_later`). A clock set wrong is the reader's: a toy keeps what it reads in range.
 pub fn now() -> f64 {
     #[cfg(not(target_arch = "wasm32"))]
     if crate::clock::is_check() {
-        return CHECK_DAY
-            + f64::from_bits(LATER.load(std::sync::atomic::Ordering::Relaxed)) * 86_400.0;
+        return CHECK_DAY + LATER.with(|l| l.get()) * 86_400.0;
     }
     crate::wall_clock()
 }
@@ -173,7 +175,7 @@ pub fn set_days_later(days: f64) {
     } else {
         0.0
     };
-    LATER.store(d.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    LATER.with(|l| l.set(d));
 }
 
 // ---- the check's side: what a toy shared, and a plan's friend opening it
@@ -184,8 +186,11 @@ pub use check_side::*;
 mod check_side {
     use super::BASE;
 
-    /// Every gift's link the toy shared this run (`Toy::take_share`), for a plan's `"gift": "last"` and `shares.txt`.
-    static SHARES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    thread_local! {
+        /// Every gift's link the toy shared this run (`Toy::take_share`), for a plan's `"gift": "last"` and
+        /// `shares.txt`: a thread's own, as the day is.
+        static SHARES: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
+    }
 
     /// A gift was shared (`chrome::Host::take_events`).
     pub(crate) fn shared(link: &str) {
@@ -193,31 +198,29 @@ mod check_side {
         if !crate::clock::is_check() {
             return;
         }
-        if let Ok(mut s) = SHARES.lock() {
+        SHARES.with_borrow_mut(|s| {
             s.push(link.to_owned());
             // (a monkey shares as often as it likes: keep the last few)
             if s.len() > 64 {
                 s.remove(0);
             }
-        }
+        });
     }
 
     /// A run's start: the check's own day, nothing shared.
     pub(crate) fn forget_shares() {
         super::set_days_later(0.0);
-        if let Ok(mut s) = SHARES.lock() {
-            s.clear();
-        }
+        SHARES.with_borrow_mut(Vec::clear);
     }
 
     /// The last gift's link shared this run.
     pub fn last_share() -> Option<String> {
-        SHARES.lock().ok()?.last().cloned()
+        SHARES.with_borrow(|s| s.last().cloned())
     }
 
     /// What the toy shared in a plan, as `<out>/shares.txt` (a link a line), and a line of the log saying so.
     pub(crate) fn write_shares(out: &std::path::Path, log: &mut dyn std::io::Write) {
-        let shares = SHARES.lock().map(|s| s.clone()).unwrap_or_default();
+        let shares = SHARES.with_borrow(Vec::clone);
         if shares.is_empty() {
             return;
         }
