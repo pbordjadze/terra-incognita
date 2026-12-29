@@ -9,6 +9,7 @@
 //! (`plate.rs`, `scene.rs`, `look.rs`). It is heard on Voders, Bell Labs' speaking machine of 1939
 //! (`voder.rs`).
 
+pub mod flashes;
 pub mod look;
 pub mod net;
 pub mod plate;
@@ -46,8 +47,8 @@ pub struct Tungara {
     /// what each frog was a frame ago (for what a friend's world changed)
     was: [(Mode, u8); SLOTS],
     flashed: Option<i64>,
+    flashes: flashes::Flashes,
     spare: Vec<Event>,
-    flash_due: bool,
     t: f64,
     size: [u32; 2],
     ppp: f64,
@@ -183,6 +184,14 @@ impl Tungara {
         }
     }
 
+    /// The stroboscope fires: the puddle painted as it is now, kept for the plate.
+    fn flash(&mut self) {
+        let v = self.view();
+        self.look
+            .paint(&mut self.painter, &v, &self.pond, self.me, self.t);
+        self.flashes.take(&mut self.painter);
+    }
+
     /// The bat's nearness and the rain, for the hiss.
     fn ears(&self) {
         let near = match self.pond.bat {
@@ -233,8 +242,8 @@ impl Toy for Tungara {
             sent_at: -1.0,
             was: [(Mode::Calling, 0); SLOTS],
             flashed: None,
+            flashes: flashes::Flashes::default(),
             spare: Vec::with_capacity(32),
-            flash_due: true,
             t: 0.0,
             size,
             ppp: ctx.ppp,
@@ -248,7 +257,8 @@ impl Toy for Tungara {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
         self.plate.resize(&ctx.gpu, self.size);
-        self.flash_due = true;
+        self.flashes.forget();
+        self.flash();
         self.mix();
     }
 
@@ -311,28 +321,15 @@ impl Toy for Tungara {
         let f = (t * FLASH_HZ).floor() as i64;
         if self.flashed != Some(f) {
             self.flashed = Some(f);
-            self.flash_due = true;
+            self.flash();
         }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let v = self.view();
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        if self.flash_due {
-            // one flash: the puddle painted as it is now, then added to the open plate
-            self.flash_due = false;
-            self.look
-                .paint(&mut self.painter, &v, &self.pond, self.me, self.t);
-            let size = self.plate.size;
-            self.painter.render(
-                &ctx.gpu,
-                &mut enc,
-                self.plate.exposure(),
-                size,
-                Some([0.0, 0.0, 0.0, 1.0]),
-            );
-            self.plate.expose(&mut enc);
-        }
+        self.flashes
+            .expose(&ctx.gpu, &mut enc, &mut self.painter, &mut self.plate);
         let grain = if self.still {
             1.0
         } else {
