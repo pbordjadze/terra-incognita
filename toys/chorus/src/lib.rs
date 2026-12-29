@@ -1,0 +1,575 @@
+//! The Chorus (a working title): the dawn chorus going round the whole Earth. Birds start singing as first
+//! light reaches them, each kind at its own depth of twilight, so a band of song runs west round the planet
+//! with the dawn, about 1,670 km an hour at the equator. Every land has its own singers (`songs.rs`); the
+//! temperate ones sing most in their spring. Its light on Terra's globe is at Selborne, Hampshire, Gilbert
+//! White's parish.
+//!
+//! Each person who has it open is one bird on one shared Earth (`world.rs`): a tap on the land sets yours
+//! there (it flies to it, and sings when the dawn reaches it); a tap on it makes it sing now. Everyone's birds
+//! sing in the same band. Nobody is shown but as a bird, and nothing is said but where it sits and when it
+//! sings. Alone, the wild birds fill it as they always do.
+//!
+//! Photographed in Kinemacolor (`film.rs`), heard through an acoustic phonograph's horn (`sound.rs`).
+
+pub mod birds;
+pub mod crowd;
+pub mod film;
+pub mod marks;
+pub mod sky;
+pub mod songs;
+pub mod sound;
+pub mod world;
+
+mod words;
+
+use birds::{Bird, Rules, Wild};
+use film::Film;
+use sky::View;
+use sound::Gramophone;
+use std::sync::{Arc, Mutex};
+use toy_kit::switches::Switch;
+use toy_kit::voice::Noise;
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+use world::{Clock, World};
+
+/// Selborne, Hampshire (lon, lat): Gilbert White's village, where its light is on Terra's globe.
+pub const SELBORNE: (f64, f64) = (-0.943, 51.098);
+
+/// The rules the sheet can switch off.
+pub const RULES: [&str; 3] = [
+    "Sing at first light",
+    "Each region its own songs",
+    "An hour in five seconds",
+];
+
+/// The eye looks this far west of where the sun is overhead (degrees): just past the dawn, where the
+/// chorus is.
+const BEHIND_SUN: f64 = 84.0;
+/// A finger moved this far (points) is a drag.
+const DRAG_PT: f64 = 9.0;
+
+struct Finger {
+    id: u64,
+    at: [f64; 2],
+    last: [f64; 2],
+    last_t: f64,
+    moved: bool,
+    vel: [f64; 2],
+}
+
+struct Other {
+    seat: u32,
+    bird: Bird,
+    alpha: f32,
+}
+
+pub struct Chorus {
+    film: Film,
+    wild: Wild,
+    me: Option<Bird>,
+    others: Vec<Other>,
+    world: World,
+    crowd: Option<Arc<Mutex<crowd::Crowd>>>,
+    clock: Clock,
+    doy: f64,
+    turn: f64,
+    tilt: f64,
+    spin: [f64; 2],
+    fingers: Vec<Finger>,
+    t: f64,
+    size: [f64; 2],
+    ppp: f32,
+    on: [bool; 3],
+    reduce: bool,
+    gram: Gramophone,
+    rng: Noise,
+}
+
+/// Days since J2000, now.
+fn now_days() -> f64 {
+    sky::days_of(toy_kit::wall_clock())
+}
+
+/// The day of the year (0 = January 1) of a moment.
+fn day_of_year(days: f64) -> f64 {
+    // J2000 is January 1, 2000, 12:00; a year of 365.2425 days is near enough for the seasons
+    (days + 0.5).rem_euclid(365.2425)
+}
+
+/// The moment today when the sun is three degrees under Selborne's horizon and rising: the chorus there.
+fn opening(now: f64) -> f64 {
+    let midnight = (now + 0.5).floor() - 0.5;
+    let p = sky::unit(SELBORNE.0, SELBORNE.1);
+    let alt = |d: f64| {
+        let (lon, lat) = sky::subsolar(d);
+        sky::altitude(p, sky::unit(lon, lat))
+    };
+    let mut prev = alt(midnight);
+    for m in 1..=1440 {
+        let d = midnight + m as f64 / 1440.0;
+        let a = alt(d);
+        if prev < -3.0 && a >= -3.0 {
+            return d;
+        }
+        prev = a;
+    }
+    midnight + 0.3
+}
+
+/// The globe's centre and radius for a screen (points).
+fn layout(size: [f64; 2]) -> ([f64; 2], f64) {
+    let (w, h) = (size[0].max(1.0), size[1].max(1.0));
+    let r = (w * 0.47).min(h * 0.36).max(1.0);
+    ([w * 0.5, h * 0.47], r)
+}
+
+impl Chorus {
+    fn rules(&self) -> Rules {
+        Rules {
+            first_light: self.on[0],
+            regions: self.on[1],
+        }
+    }
+
+    fn sun(&self) -> [f64; 3] {
+        let (lon, lat) = sky::subsolar(self.clock.days);
+        sky::unit(lon, lat)
+    }
+
+    fn view(&self) -> View {
+        let (c, r) = layout(self.size);
+        let (slon, _) = sky::subsolar(self.clock.days);
+        View::new(slon - BEHIND_SUN + self.turn, self.tilt, c, r)
+    }
+
+    fn at(&self, lon: f64, lat: f64) -> Option<[f64; 2]> {
+        let (s, d) = self.view().project(sky::unit(lon, lat));
+        (d > 0.05).then_some(s)
+    }
+
+    fn tap(&mut self, ctx: &mut Ctx, p: [f64; 2]) {
+        let view = self.view();
+        let rules = self.rules();
+        if let Some(b) = self.me.as_mut() {
+            if marks::on(b, &view, p, self.t) {
+                let seed = (self.rng.uniform() * 1.0e9) as u32;
+                let phrase = b.sing_now(self.t, seed, rules);
+                self.gram.sing(phrase, 1.0, true);
+                self.world.call(seed);
+                ctx.haptic();
+                return;
+            }
+        }
+        let Some(q) = view.unproject(p) else { return };
+        let (lon, lat) = sky::lonlat(q);
+        let song = birds::kind_at(lon, lat);
+        let from = match &self.me {
+            Some(b) => sky::lonlat(b.at(self.t).0),
+            None => (lon - 4.0, (lat + 9.0).min(89.0)),
+        };
+        let seed = (self.rng.uniform() * 1.0e9) as u32;
+        let bird = Bird::new(lon, lat, song, seed, self.t, from);
+        self.gram.sing(songs::tsip(bird.pitch), 0.9, true);
+        self.me = Some(bird);
+        self.world.place(lon, lat, song as u8);
+        ctx.haptic();
+    }
+
+    fn drag(&mut self, i: usize, p: [f64; 2], t: f64) {
+        let (_, r) = layout(self.size);
+        let f = &mut self.fingers[i];
+        let d = [p[0] - f.last[0], p[1] - f.last[1]];
+        let dt = (t - f.last_t).max(1e-3);
+        (f.last, f.last_t) = (p, t);
+        if !f.moved && (p[0] - f.at[0]).hypot(p[1] - f.at[1]) > DRAG_PT {
+            f.moved = true;
+        }
+        if !f.moved {
+            return;
+        }
+        let k = 180.0 / std::f64::consts::PI / r;
+        let (dl, dp) = (-d[0] * k, d[1] * k);
+        let s = (dt / 0.06).min(1.0);
+        f.vel = [
+            f.vel[0] + (dl / dt - f.vel[0]) * s,
+            f.vel[1] + (dp / dt - f.vel[1]) * s,
+        ];
+        if dl.is_finite() && dp.is_finite() {
+            self.turn = (self.turn + dl).rem_euclid(360.0);
+            self.tilt = (self.tilt + dp).clamp(-65.0, 65.0);
+        }
+        self.spin = [0.0; 2];
+    }
+
+    /// Everyone else's birds kept as the world has them: one lands as its person arrives, flies when they
+    /// move it, falls quiet and fades as they leave.
+    fn sync_others(&mut self) {
+        let t = self.t;
+        self.others
+            .retain(|o| self.world.peers.iter().any(|p| p.seat == o.seat));
+        for p in self.world.shown() {
+            let alpha = match p.gone {
+                Some(g) => (1.0 - (t - g) / world::FADE).clamp(0.0, 1.0) as f32,
+                None => ((t - p.born) / 0.6).clamp(0.0, 1.0) as f32,
+            };
+            let song = songs::Song::from_u8(p.song).unwrap_or(songs::Song::Robin);
+            match self.others.iter_mut().find(|o| o.seat == p.seat) {
+                Some(o) => {
+                    if (o.bird.lon, o.bird.lat) != (p.lon, p.lat) {
+                        let from = sky::lonlat(o.bird.at(t).0);
+                        let voice = o.bird.voice;
+                        o.bird = Bird::new(p.lon, p.lat, song, voice.seed, t, from);
+                    }
+                    o.alpha = alpha;
+                }
+                None => {
+                    let seed = p.seat.wrapping_mul(2_654_435_761);
+                    let from = (p.lon - 5.0, (p.lat + 8.0).min(89.0));
+                    self.others.push(Other {
+                        seat: p.seat,
+                        bird: Bird::new(p.lon, p.lat, song, seed, t, from),
+                        alpha,
+                    });
+                }
+            }
+        }
+    }
+
+    /// How loud someone else's bird is: by how near the middle of the view it sits.
+    fn gain(&self, b: &Bird) -> f32 {
+        let facing = sky::dot(sky::unit(b.lon, b.lat), self.view().f);
+        if facing <= 0.0 {
+            0.0
+        } else {
+            (0.12 + 0.35 * facing * facing) as f32
+        }
+    }
+
+    fn sing_on(&mut self, news: world::News) {
+        let (t, sun, rules) = (self.t, self.sun(), self.rules());
+        for (seat, seed) in news.calls {
+            if let Some(i) = self.others.iter().position(|o| o.seat == seat) {
+                let p = self.others[i].bird.sing_now(t, seed, rules);
+                let g = self.gain(&self.others[i].bird) * self.others[i].alpha;
+                self.gram.sing(p, g, false);
+            }
+        }
+        if let Some(b) = self.me.as_mut() {
+            if let Some(p) = b.step(t, sun, rules, &mut self.rng) {
+                self.gram.sing(p, 1.0, true);
+            }
+        }
+        for i in 0..self.others.len() {
+            let gone = self.others[i].alpha < 1.0
+                && self
+                    .world
+                    .peers
+                    .iter()
+                    .any(|p| p.seat == self.others[i].seat && p.gone.is_some());
+            if gone {
+                continue;
+            }
+            let rng = &mut self.rng;
+            if let Some(p) = self.others[i].bird.step(t, sun, rules, rng) {
+                let g = self.gain(&self.others[i].bird);
+                self.gram.sing(p, g, false);
+            }
+        }
+    }
+}
+
+impl Toy for Chorus {
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let now = now_days();
+        let days = opening(now);
+        let doy = day_of_year(days);
+        let month = ((doy / 30.44) as u32).min(11);
+        let film = Film::new(&ctx.gpu, month, [ctx.width, ctx.height]);
+        let size = ctx.points();
+        let mut toy = Chorus {
+            film,
+            wild: Wild::new(doy),
+            me: None,
+            others: Vec::new(),
+            world: World::new(Box::new(world::Alone)),
+            crowd: None,
+            clock: Clock {
+                days,
+                hurried: true,
+            },
+            doy,
+            turn: 0.0,
+            tilt: 18.0,
+            spin: [0.0; 2],
+            fingers: Vec::new(),
+            t: 0.0,
+            size,
+            ppp: ctx.ppp as f32,
+            on: [true; 3],
+            reduce: ctx.reduce_motion,
+            gram: Gramophone::default(),
+            rng: Noise::new(0xC0_0105),
+        };
+        let n = crowd::wanted();
+        if n > 0 {
+            // the harness's crowd: strangers whose birds sit on the land now in view
+            let view = toy.view();
+            let sites: Vec<(f64, f64)> = toy
+                .wild
+                .sites
+                .iter()
+                .filter(|s| view.project(s.p).1 > 0.35)
+                .map(|s| sky::lonlat(s.p))
+                .collect();
+            let c = Arc::new(Mutex::new(crowd::Crowd::new(n, &sites)));
+            toy.world = World::new(Box::new(crowd::CrowdNet(c.clone())));
+            toy.crowd = Some(c);
+        }
+        Ok(toy)
+    }
+
+    fn warm(&mut self, ctx: &mut Ctx) -> bool {
+        match self.film.warm(&ctx.gpu, ctx.assets.as_ref()) {
+            Ok(done) => done,
+            Err(e) => {
+                // a missing picture leaves the Earth black rather than the toy stuck warming
+                toy_kit::log(&format!("chorus: {e}"));
+                true
+            }
+        }
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = ctx.points();
+        self.ppp = ctx.ppp as f32;
+        self.film.resize(&ctx.gpu, [ctx.width, ctx.height]);
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.reduce = ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let p = [e.x, e.y];
+        if !(p[0].is_finite() && p[1].is_finite()) {
+            return;
+        }
+        match e.phase {
+            Phase::Down => {
+                if self.fingers.len() >= 10 || self.fingers.iter().any(|f| f.id == e.id) {
+                    return;
+                }
+                self.spin = [0.0; 2];
+                self.fingers.push(Finger {
+                    id: e.id,
+                    at: p,
+                    last: p,
+                    last_t: e.t,
+                    moved: false,
+                    vel: [0.0; 2],
+                });
+            }
+            Phase::Move => {
+                if let Some(i) = self.fingers.iter().position(|f| f.id == e.id) {
+                    self.drag(i, p, e.t);
+                }
+            }
+            _ => {
+                if let Some(i) = self.fingers.iter().position(|f| f.id == e.id) {
+                    let f = self.fingers.remove(i);
+                    if !f.moved && matches!(e.phase, Phase::Up) {
+                        self.tap(ctx, p);
+                    } else if f.moved
+                        && e.t - f.last_t < 0.08
+                        && f.vel.iter().all(|v| v.is_finite())
+                    {
+                        self.spin = [f.vel[0].clamp(-120.0, 120.0), f.vel[1].clamp(-90.0, 90.0)];
+                    }
+                }
+            }
+        }
+    }
+
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
+        self.t = t;
+        let pace = if self.reduce { 0.5 } else { 1.0 };
+        self.clock.advance(dt * pace, now_days());
+        let doy = day_of_year(self.clock.days);
+        if (doy - self.doy).abs() > 3.0 {
+            self.doy = doy;
+            self.wild.reseason(doy);
+        }
+        self.turn = (self.turn + self.spin[0] * dt).rem_euclid(360.0);
+        self.tilt = (self.tilt + self.spin[1] * dt).clamp(-65.0, 65.0);
+        let k = (-dt / 0.7).exp();
+        self.spin = [self.spin[0] * k, self.spin[1] * k];
+        if let Some(c) = &self.crowd {
+            if let Ok(mut c) = c.lock() {
+                c.tick(t);
+            }
+        }
+        let news = self.world.step(t, self.clock.days, self.clock.hurried);
+        if let Some((days, hurried)) = news.clock {
+            self.clock.follow(days, hurried, dt);
+        }
+        self.sync_others();
+        self.sing_on(news);
+        let (sun, rules, view) = (self.sun(), self.rules(), self.view());
+        self.wild.step(t, sun, rules, &view, &self.gram);
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, out: &wgpu::TextureView) {
+        let (view, sun, t) = (self.view(), self.sun(), self.t);
+        let px = Film::px(self.ppp);
+        if !self.film.ready() {
+            return;
+        }
+        for k in self.film.due(t) {
+            marks::wild(&mut self.film.painter, &self.wild, &view, t, px);
+            for o in &self.others {
+                let f = marks::of(&o.bird, t, o.alpha, false);
+                marks::figure(&mut self.film.painter, &f, &view, px);
+            }
+            if let Some(b) = &self.me {
+                marks::figure(
+                    &mut self.film.painter,
+                    &marks::of(b, t, 1.0, true),
+                    &view,
+                    px,
+                );
+            }
+            self.film.expose(&ctx.gpu, k, &view, sun, t, self.ppp);
+        }
+        self.film.print(&ctx.gpu, out, t);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.gram.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        let mut s = format!("{:.3} {:.3}", self.turn, self.tilt);
+        if let Some(b) = &self.me {
+            s.push_str(&format!(" {:.3} {:.3}", b.lon, b.lat));
+        }
+        Some(s)
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        let v: Vec<f64> = saved
+            .split_whitespace()
+            .filter_map(|s| s.parse::<f64>().ok())
+            .filter(|x| x.is_finite())
+            .collect();
+        if v.len() >= 2 {
+            self.turn = v[0].rem_euclid(360.0);
+            self.tilt = v[1].clamp(-65.0, 65.0);
+        }
+        if v.len() >= 4 && v[2].abs() <= 180.0 && v[3].abs() <= 90.0 {
+            let song = birds::kind_at(v[2], v[3]);
+            self.me = Some(Bird::new(v[2], v[3], song, 7, self.t - 10.0, (v[2], v[3])));
+            self.world.place(v[2], v[3], song as u8);
+        }
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let (c, r) = layout(self.size);
+        let mut a = vec![
+            ("globe".to_string(), c),
+            ("space".to_string(), [c[0], c[1] + r * 1.2]),
+        ];
+        if let Some(s) = self.at(SELBORNE.0, SELBORNE.1) {
+            a.push(("selborne".to_string(), s));
+        }
+        // land in the dawn near the middle, and land in the day farther east
+        let (view, sun) = (self.view(), self.sun());
+        let mut dawn: Option<(f64, [f64; 2])> = None;
+        let mut day: Option<(f64, [f64; 2])> = None;
+        for s in &self.wild.sites {
+            let (q, facing) = view.project(s.p);
+            if facing < 0.6 {
+                continue;
+            }
+            let alt = sky::altitude(s.p, sun);
+            let d = (q[0] - c[0]).hypot(q[1] - c[1]);
+            if (-6.0..2.0).contains(&alt) && dawn.is_none_or(|(b, _)| d < b) {
+                dawn = Some((d, q));
+            }
+            if alt > 25.0 && day.is_none_or(|(b, _)| d < b) {
+                day = Some((d, q));
+            }
+        }
+        if let Some((_, q)) = dawn {
+            a.push(("dawn".to_string(), q));
+        }
+        if let Some((_, q)) = day {
+            a.push(("day".to_string(), q));
+        }
+        if let Some(b) = &self.me {
+            let (q, facing) = view.project(b.at(self.t).0);
+            if facing > 0.0 {
+                a.push(("mine".to_string(), q));
+            }
+        }
+        a
+    }
+
+    fn project(&self, lonlat: [f64; 2]) -> Option<[f64; 2]> {
+        self.at(lonlat[0], lonlat[1])
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let (c, r) = layout(self.size);
+        let spot = self
+            .anchors()
+            .into_iter()
+            .find(|(n, _)| n == "dawn")
+            .map(|(_, p)| p)
+            .unwrap_or([c[0] + r * 0.1, c[1]]);
+        Some(info::Demo::new(
+            words::DEMO,
+            vec![info::Stroke::tap(0.6, spot), info::Stroke::tap(3.2, spot)],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(words::style())
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        words::museum()
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&words::RULES_TEXT))
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        Switch::all(&RULES, &self.on)
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        if let Some(r) = self.on.get_mut(i) {
+            *r = on;
+        }
+        if i == 2 {
+            self.clock.hurried = on;
+            if on {
+                self.clock.days = opening(now_days());
+            }
+        }
+        if i == 0 {
+            // the birds look at the light again now, not at their old plans
+            for s in &mut self.wild.sites {
+                s.voice.next = s.voice.next.min(self.t + 0.5);
+            }
+        }
+    }
+}
+
+toy_kit::ios_shell!(Chorus);
