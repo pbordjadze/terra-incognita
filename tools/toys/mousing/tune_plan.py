@@ -3,7 +3,7 @@
 
 The hunt is deterministic but a hold's outcome depends on where the vole is when the finger lands, so the
 plan's holds are searched one after another: for each wanted moment, the start (a little later each try)
-and the hold's length (0.2 to 1.65 s) that gives the wanted outcome on its landing. The toy prints its
+and the hold's length (0.25 to 1.65 s, clear of a tap) that gives the wanted outcome on its landing. The toy prints its
 events with MOUSING_LOG=1. Writes the plan's events to stdout as JSON; paste them into
 toys/mousing/plans/start.json.
 
@@ -18,8 +18,9 @@ import subprocess
 import sys
 import tempfile
 
-# (time, gesture, wanted outcome of its landing)
-WANT = [(13.0, 'hold', 'Catch'), (15.6, 'hold', 'Catch'), (19.4, 'tap', None), (20.4, 'hold', 'Miss'), (23.0, 'hold', 'Catch')]
+# (time, gesture, wanted outcome of its landing): two catches, a miss, a catch, two misses and the night,
+# a tap in the dark bringing the morning, and the next round's first catch
+WANT = [(13.8, 'hold', 'Catch'), (19.0, 'hold', 'Miss'), (21.6, 'hold', 'Catch'), (25.6, 'hold', 'Miss'), (28.0, 'hold', 'Miss'), (32.0, 'tap', None), (33.2, 'hold', 'Catch')]
 
 
 def run(check: str, base: dict, events: list, tmp: str) -> list[tuple[float, str]]:
@@ -52,10 +53,13 @@ def main() -> None:
                 continue
             found = None
             for start in (t, t + 0.4, t + 0.8, t + 1.2):
-                for hold in (x / 20 for x in range(4, 34)):
+                for hold in (x / 20 for x in range(5, 34)):
                     e = {'t': start, 'hold': 'vole', 'for': hold}
-                    landed = [line for (at, line) in run(check, base, events + [e], tmp) if at > start + hold and 'Land' in line]
-                    if landed and want in landed[0]:
+                    lines = run(check, base, events + [e], tmp)
+                    # the touch must find the fox ready (a crouch as it lands), and the landing judged is that leap's
+                    crouched = any(start - 0.01 <= at < start + 0.1 and 'Crouch' in line for (at, line) in lines)
+                    landed = [line for (at, line) in lines if at > start + hold and 'Land' in line]
+                    if crouched and landed and want in landed[0]:
                         found = e
                         break
                 if found:
