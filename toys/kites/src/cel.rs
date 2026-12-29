@@ -16,7 +16,7 @@ pub const KITE: f64 = 70.0;
 const SKIN: [f32; 4] = rgb(150, 92, 60);
 const HAIR: [f32; 4] = rgb(34, 24, 22);
 const CAP: [[f32; 4]; 2] = [rgb(244, 240, 228), rgb(70, 52, 130)];
-const BAMBOO: [f32; 4] = rgb(120, 82, 40);
+pub const BAMBOO: [f32; 4] = rgb(120, 82, 40);
 
 /// A kite as a drawing shows it.
 #[derive(Clone, Copy, Debug, Default)]
@@ -24,6 +24,8 @@ pub struct KitePose {
     pub p: [f64; 2],
     pub nose: f64,
     pub free: bool,
+    /// Seconds since it was cut (when free).
+    pub age: f64,
 }
 
 /// A flier as a drawing shows them: the hand where the line leaves it, and what they're doing.
@@ -42,6 +44,9 @@ pub struct Flier {
     pub joy: f64,
     /// The match is theirs.
     pub champion: bool,
+    /// Seconds since this flier lost (their round lost, or the match): they slump and haul in the limp
+    /// line. None: not lost.
+    pub gloom: Option<f64>,
 }
 
 /// One drawing: everything the cels show.
@@ -282,7 +287,9 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
     let hy = hop(f);
     let q = |x: f64, y: f64| w.of_seat(seat, [x, y + hy]);
     let lean = if f.held { 2.5 } else { 0.0 };
-    let sh = w.deep * 0.082;
+    // a loser's shoulders drop and their head hangs
+    let slump = f.gloom.map_or(0.0, |g| (g / 0.3).min(1.0));
+    let sh = w.deep * 0.082 - 7.0 * slump;
     helper(p, w, seat, f);
     // the kurta, from behind, cut off by the screen's edge, its shoulders rounded
     let body = [
@@ -299,6 +306,16 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         let wave = 6.0 * (f.joy * 6.0).sin();
         let up = q(x0 - 30.0 + wave, sh + 62.0);
         arm(p, other, q(x0 - 38.0, sh + 26.0), up, KURTA[seat]);
+    } else if let Some(g) = f.gloom {
+        // hauling the limp line in, hand over hand: this hand reaches up as the other comes down
+        let k = (g * 5.0).sin() * 0.5 + 0.5;
+        arm(
+            p,
+            other,
+            q(x0 - 24.0, sh + 6.0 + 18.0 * k),
+            q(x0 - 4.0, sh + 20.0 + 26.0 * k),
+            KURTA[seat],
+        );
     } else {
         let low = -f.cheer * 10.0;
         arm(
@@ -317,11 +334,11 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         0.9,
     );
     let neck = q(x0 + lean, sh + 2.0);
-    let head = q(x0 + lean, sh + 15.0);
+    let head = q(x0 + lean, sh + 15.0 - 7.0 * slump);
     p.disc(neck, 6.0, SKIN, 0.0);
     // the ears either side, then the hair from behind
-    p.disc(q(x0 + lean - 13.5, sh + 14.0), 3.6, SKIN, 1.0);
-    p.disc(q(x0 + lean + 13.5, sh + 14.0), 3.6, SKIN, 1.0);
+    p.disc(q(x0 + lean - 13.5, sh + 14.0 - 7.0 * slump), 3.6, SKIN, 1.0);
+    p.disc(q(x0 + lean + 13.5, sh + 14.0 - 7.0 * slump), 3.6, SKIN, 1.0);
     p.disc(head, 14.0, HAIR, 1.3);
     if seat == 1 {
         // a plait down her back, tied with a ribbon
@@ -337,18 +354,31 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         p.disc(prev, 3.0, CAP[seat], 0.9);
     } else {
         // a white cap
+        let c = sh - 7.0 * slump;
         let cap = [
-            q(x0 + lean - 14.0, sh + 18.0),
-            q(x0 + lean + 14.0, sh + 18.0),
-            q(x0 + lean + 11.0, sh + 27.0),
-            q(x0 + lean - 11.0, sh + 27.0),
+            q(x0 + lean - 14.0, c + 18.0),
+            q(x0 + lean + 14.0, c + 18.0),
+            q(x0 + lean + 11.0, c + 27.0),
+            q(x0 + lean - 11.0, c + 27.0),
         ];
         p.shape(&cap, CAP[seat], 1.1);
     }
     // the line arm: up to the hand, which tugs on the beats
     let shoulder = q(x0 + 17.0 + lean, sh - 4.0);
-    let elbow = q(x0 + 35.0 + lean, sh + 8.0 + f.tug * 4.0);
-    arm(p, shoulder, elbow, f.hand, KURTA[seat]);
+    if let Some(g) = f.gloom {
+        let k = 0.5 - (g * 5.0).sin() * 0.5;
+        let hand = q(x0 + 6.0, sh + 20.0 + 26.0 * k);
+        arm(
+            p,
+            shoulder,
+            q(x0 + 26.0, sh + 6.0 + 16.0 * k),
+            hand,
+            KURTA[seat],
+        );
+    } else {
+        let elbow = q(x0 + 35.0 + lean, sh + 8.0 + f.tug * 4.0);
+        arm(p, shoulder, elbow, f.hand, KURTA[seat]);
+    }
 }
 
 /// The helper who holds the spool (the charkhi) beside the flier: a small child, the spool on its two
@@ -458,6 +488,18 @@ pub fn fight(p: &mut Pen, w: &World, d: &Drawing) {
     }
     for i in 0..2 {
         let k = &d.kites[i];
-        patang(p, k.p, k.nose, KITE, PAPER[i], MARK[i], 1.6);
+        if k.free {
+            crate::beat::torn(p, k.p, k.nose, k.age, i);
+        } else {
+            // a cream margin round the paper, so two kites close together stay two
+            let up = [k.nose.sin(), k.nose.cos()];
+            let right = [up[1], -up[0]];
+            let q = |u: f64, v: f64| local(k.p, right, up, u * KITE, v * KITE);
+            p.paint(
+                &[q(0.0, 0.58), q(0.6, 0.04), q(0.0, -0.58), q(-0.6, 0.04)],
+                MARK[i],
+            );
+            patang(p, k.p, k.nose, KITE, PAPER[i], MARK[i], 1.6);
+        }
     }
 }

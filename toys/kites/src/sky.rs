@@ -12,6 +12,9 @@
 //! thin along its length; a line held still is rubbed at one spot until it parts. Lines that don't move
 //! don't rub.
 
+use crate::line::{bin, cross};
+pub use crate::line::{Line, SEG};
+
 /// The duel's frame: `across` and `deep` points.
 #[derive(Clone, Copy, Debug)]
 pub struct World {
@@ -47,16 +50,20 @@ impl World {
 /// How far up its edge's depth a flier's hand is held.
 pub const HAND: f64 = 0.13;
 /// Wear bins along a line, and how long each is (points of line).
-const BINS: usize = 192;
-const BIN: f64 = 5.0;
+pub(crate) const BINS: usize = 192;
+pub(crate) const BIN: f64 = 5.0;
 /// How fast a kite can dart (points a second), turn (radians a second).
 const VMAX: f64 = 520.0;
 const TURN: f64 = 9.0;
 /// Wear a second for each point a second of rubbing, at one spot (a held line under a fast saw parts in
 /// about a second).
 const BITE: f64 = 1.0 / 160.0;
-/// The longest round: past it, the round is nobody's.
-pub const ROUND_MAX: f64 = 40.0;
+/// Past this in a round the wind rises (s): it draws the kites together and the glass bites harder.
+pub const SUDDEN: f64 = 15.0;
+/// The longest round: at it, the more worn line parts (s).
+pub const ROUND_MAX: f64 = 27.0;
+/// The closest two kites come (points): two papers can't fly through each other.
+const APART: f64 = 84.0;
 
 /// The rules, as switches.
 pub const RULES: [&str; 3] = ["Glass on the line", "Fresh line takes the wear", "The wind"];
@@ -67,114 +74,6 @@ pub enum Event {
     Cross,
     /// This seat's line parted at the crossing.
     Cut(usize),
-}
-
-/// A line: its points from the hand to the kite, and the wear along it.
-#[derive(Clone)]
-pub struct Line {
-    pub pts: [[f64; 2]; SEG + 1],
-    /// Cumulative length from the hand at each point.
-    len: [f64; SEG + 1],
-    pub wear: [f32; BINS],
-    /// Where on the line (from the kite) the crossing was last frame.
-    pub at: Option<f64>,
-    /// How fast line is slipping through the crossing (points a second).
-    pub slip: f64,
-}
-
-pub const SEG: usize = 14;
-
-impl Line {
-    fn new() -> Line {
-        Line {
-            pts: [[0.0; 2]; SEG + 1],
-            len: [0.0; SEG + 1],
-            wear: [0.0; BINS],
-            at: None,
-            slip: 0.0,
-        }
-    }
-    pub fn length(&self) -> f64 {
-        self.len[SEG]
-    }
-    /// The worst wear on the line (0..1, parted at 1).
-    pub fn worst(&self) -> f32 {
-        self.wear.iter().copied().fold(0.0, f32::max)
-    }
-    /// The wear at the crossing now.
-    pub fn here(&self) -> f32 {
-        self.at.map_or(0.0, |s| self.wear[bin(s)])
-    }
-    /// Lays the line hooked on the other: from `hand` to the hook, then on to `kite`, each stretch
-    /// bowed a little toward `side`; the hook is its middle point.
-    fn lay_via(
-        &mut self,
-        hand: [f64; 2],
-        hook: [f64; 2],
-        kite: [f64; 2],
-        bow: f64,
-        side: [f64; 2],
-    ) {
-        let h = SEG / 2;
-        let mut acc = 0.0;
-        for i in 0..=SEG {
-            let (a, b, u) = if i <= h {
-                (hand, hook, i as f64 / h as f64)
-            } else {
-                (hook, kite, (i - h) as f64 / (SEG - h) as f64)
-            };
-            let sag = 4.0 * u * (1.0 - u) * bow * 0.5;
-            let p = [
-                a[0] + (b[0] - a[0]) * u + side[0] * sag,
-                a[1] + (b[1] - a[1]) * u + side[1] * sag,
-            ];
-            if i > 0 {
-                let q = self.pts[i - 1];
-                acc += (p[0] - q[0]).hypot(p[1] - q[1]);
-            }
-            self.pts[i] = p;
-            self.len[i] = acc;
-        }
-    }
-
-    /// Lays the line from `hand` to `kite`, bowed by `bow` points toward `side` (a unit vector).
-    fn lay(&mut self, hand: [f64; 2], kite: [f64; 2], bow: f64, side: [f64; 2]) {
-        let mid = [(hand[0] + kite[0]) * 0.5, (hand[1] + kite[1]) * 0.5];
-        let c = [mid[0] + side[0] * bow * 2.0, mid[1] + side[1] * bow * 2.0];
-        let mut acc = 0.0;
-        for i in 0..=SEG {
-            let u = i as f64 / SEG as f64;
-            let (a, b, d) = ((1.0 - u) * (1.0 - u), 2.0 * u * (1.0 - u), u * u);
-            let p = [
-                a * hand[0] + b * c[0] + d * kite[0],
-                a * hand[1] + b * c[1] + d * kite[1],
-            ];
-            if i > 0 {
-                let q = self.pts[i - 1];
-                acc += (p[0] - q[0]).hypot(p[1] - q[1]);
-            }
-            self.pts[i] = p;
-            self.len[i] = acc;
-        }
-    }
-}
-
-fn bin(s: f64) -> usize {
-    ((s / BIN).max(0.0) as usize).min(BINS - 1)
-}
-
-/// Where two segments cross: the share along each, if they do.
-fn cross(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<(f64, f64)> {
-    let r = [b[0] - a[0], b[1] - a[1]];
-    let s = [d[0] - c[0], d[1] - c[1]];
-    let den = r[0] * s[1] - r[1] * s[0];
-    if den.abs() < 1e-9 {
-        return None;
-    }
-    let q = [c[0] - a[0], c[1] - a[1]];
-    let t = (q[0] * s[1] - q[1] * s[0]) / den;
-    let u = (q[0] * r[1] - q[1] * r[0]) / den;
-    ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some((t, u))
 }
 
 /// One kite.
@@ -193,6 +92,8 @@ pub struct Kite {
     /// How far its rise is at the start of a round (0 on the roof, 1 up).
     pub up: f64,
     pub spin: f64,
+    /// Seconds of this round its line has hung slack (no thumb on it).
+    pub slack: f64,
     /// After a cut: the line below the cut, falling slack from the flier's hand, and how long it has fallen.
     pub dropped: Option<([[f64; 2]; SEG + 1], f64)>,
 }
@@ -208,9 +109,61 @@ impl Kite {
             line: Line::new(),
             up: 1.0,
             spin: 0.0,
+            slack: 0.0,
             dropped: None,
         }
     }
+    /// Cut free (seat `i`'s): nothing holds its nose to the wind, so it spins, sideslips and falls,
+    /// faster and faster, back down over its own roof.
+    fn fall(&mut self, i: usize, wind: f64, dt: f64) {
+        let Some(age) = self.free.as_mut() else {
+            return;
+        };
+        *age += dt;
+        let age = *age;
+        let toward = if i == 0 { -1.0 } else { 1.0 };
+        self.spin = 7.0 + 3.0 * (age * 5.0).sin();
+        self.nose += self.spin * dt;
+        self.v[0] += (wind * 2.0 + 70.0 * (age * 4.0).sin() - self.v[0]) * dt * 2.0;
+        self.v[1] += toward * 340.0 * dt;
+        self.p[0] += self.v[0] * dt;
+        self.p[1] += self.v[1] * dt;
+    }
+
+    /// The sky's edge stops it (and what pushed it there); its line is only so long, and never shorter
+    /// than the roof's edge.
+    fn keep_in(&mut self, sky: [f64; 4], hand: [f64; 2], deep: f64) {
+        let held = [
+            self.p[0].clamp(sky[0], sky[2]),
+            self.p[1].clamp(sky[1], sky[3]),
+        ];
+        for a in 0..2 {
+            if held[a] != self.p[a] {
+                self.v[a] = 0.0;
+            }
+        }
+        self.p = held;
+        let d = [self.p[0] - hand[0], self.p[1] - hand[1]];
+        let r = d[0].hypot(d[1]).max(1e-6);
+        let (lo, hi) = (deep * 0.12, deep * 0.82);
+        if r > hi || r < lo {
+            let c = r.clamp(lo, hi) / r;
+            self.p = [hand[0] + d[0] * c, hand[1] + d[1] * c];
+        }
+    }
+
+    /// Put up from the roof at `hand`: a few tugs and it climbs to its place at `home`.
+    fn rise(&mut self, hand: [f64; 2], home: [f64; 2], dt: f64) {
+        self.up = (self.up + dt / 1.6).min(1.0);
+        let e = 1.0 - (1.0 - self.up) * (1.0 - self.up);
+        self.p = [
+            hand[0] + (home[0] - hand[0]) * e,
+            hand[1] + (home[1] - hand[1]) * e,
+        ];
+        self.nose = (home[0] - hand[0]).atan2(home[1] - hand[1]) + (self.up * 20.0).sin() * 0.3;
+        self.v = [0.0; 2];
+    }
+
     /// The nose as a unit vector.
     pub fn dir(&self) -> [f64; 2] {
         [self.nose.sin(), self.nose.cos()]
@@ -226,6 +179,8 @@ pub struct Sky {
     pub crossing: Option<[f64; 2]>,
     /// Where the last line parted.
     pub last_cut: Option<[f64; 2]>,
+    /// The round's last stretch (0 calm .. 1 at the cap): the wind rising.
+    pub storm: f64,
     /// The wind across (points a second, + toward the first player's right).
     pub wind: f64,
     t: f64,
@@ -244,6 +199,7 @@ impl Sky {
             events: Vec::new(),
             crossing: None,
             last_cut: None,
+            storm: 0.0,
             wind: 1.0,
             t: 0.0,
             seed: 7,
@@ -300,7 +256,7 @@ impl Sky {
             return 0.0;
         }
         let g = (self.t * 0.37).sin() * 0.5 + (self.t * 0.91 + 1.3).sin() * 0.3;
-        26.0 * (1.0 + 0.5 * g)
+        26.0 * (1.0 + 0.5 * g) * (1.0 + 1.4 * self.storm)
     }
 
     /// Time moves on `dt`; `fight`: the lines may cut (false while a round counts in).
@@ -311,6 +267,7 @@ impl Sky {
         for i in 0..2 {
             self.fly(i, dt);
         }
+        self.keep_apart();
         self.lay_lines();
         if fight {
             self.rub(dt);
@@ -322,6 +279,17 @@ impl Sky {
         }
     }
 
+    /// Where the rising wind at a round's end throws seat `i`'s kite: out past the middle, its line across
+    /// the middle of the sky, so the two lines must meet there.
+    fn thrown(&self, i: usize) -> [f64; 2] {
+        let hand = self.w.hand(i);
+        let mid = [self.w.across * 0.5, self.w.deep * 0.5];
+        [
+            hand[0] + (mid[0] - hand[0]) * 1.35,
+            hand[1] + (mid[1] - hand[1]) * 1.35,
+        ]
+    }
+
     fn fly(&mut self, i: usize, dt: f64) {
         // each player's wind blows from their left to their right: the sky is folded at the middle, as a
         // miniature folds its views, so neither half has the wind behind it
@@ -330,34 +298,32 @@ impl Sky {
         let sky = self.w.sky();
         let hand = self.w.hand(i);
         let deep = self.w.deep;
+        let home = self.w.home(i);
+        let thrown = self.thrown(i);
+        let storm = self.storm;
         let k = &mut self.k[i];
-        if let Some(age) = k.free.as_mut() {
-            // cut free: it tumbles away downwind and sinks, turning
-            *age += dt;
-            k.spin = 2.4;
-            k.nose += k.spin * dt;
-            k.v[0] += (wind * 3.0 + 40.0 - k.v[0]) * dt * 0.8;
-            k.v[1] += ((-18.0 + bob * 30.0) - k.v[1]) * dt;
-            k.p[0] += k.v[0] * dt;
-            k.p[1] += k.v[1] * dt;
+        if k.free.is_some() {
+            k.fall(i, wind, dt);
             return;
         }
         if k.up < 1.0 {
-            // put up from the roof: a few tugs and it climbs to its place
-            k.up = (k.up + dt / 1.6).min(1.0);
-            let e = 1.0 - (1.0 - k.up) * (1.0 - k.up);
-            let home = self.w.home(i);
-            k.p = [
-                hand[0] + (home[0] - hand[0]) * e,
-                hand[1] + (home[1] - hand[1]) * e,
-            ];
-            k.nose = (home[0] - hand[0]).atan2(home[1] - hand[1]) + (k.up * 20.0).sin() * 0.3;
-            k.v = [0.0; 2];
+            k.rise(hand, home, dt);
             return;
+        }
+        if k.want.is_none() {
+            k.slack += dt;
         }
         let away = (k.p[0] - hand[0]).atan2(k.p[1] - hand[1]);
         let mut hover = false;
-        let (target_v, turn_to) = match k.want {
+        // the rising wind bends the kite where the flier sends it, and carries a slack one
+        let want = match k.want {
+            Some(t) if storm > 0.0 => Some([
+                t[0] + (thrown[0] - t[0]) * storm * 0.8,
+                t[1] + (thrown[1] - t[1]) * storm * 0.8,
+            ]),
+            w => w,
+        };
+        let (target_v, turn_to) = match want {
             Some(t) => {
                 let d = [t[0] - k.p[0], t[1] - k.p[1]];
                 let dist = d[0].hypot(d[1]);
@@ -399,22 +365,58 @@ impl Sky {
         };
         k.p[0] += (k.v[0] + wind * slack) * dt;
         k.p[1] += (k.v[1] + toward * sink + bob * wobble) * dt;
-        // the sky's edge stops it (and what pushed it there)
-        let held = [k.p[0].clamp(sky[0], sky[2]), k.p[1].clamp(sky[1], sky[3])];
-        for a in 0..2 {
-            if held[a] != k.p[a] {
-                k.v[a] = 0.0;
+        if k.want.is_none() && storm > 0.0 {
+            let pull = (storm * 2.2 * dt).min(1.0);
+            k.p[0] += (thrown[0] - k.p[0]) * pull;
+            k.p[1] += (thrown[1] - k.p[1]) * pull;
+        }
+        k.keep_in(sky, hand, deep);
+    }
+
+    /// Two kites can't share the air: closer than `APART`, each is pushed off the other.
+    fn keep_apart(&mut self) {
+        if self.k.iter().any(|k| k.free.is_some() || k.up < 1.0) {
+            return;
+        }
+        let (a, b) = (self.k[0].p, self.k[1].p);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let r = d[0].hypot(d[1]);
+        if r >= APART {
+            return;
+        }
+        // (one on top of the other: apart along the depth, each toward its own roof)
+        let u = if r < 1e-3 {
+            [0.0, 1.0]
+        } else {
+            [d[0] / r, d[1] / r]
+        };
+        let push = (APART - r) * 0.5;
+        self.k[0].p = [a[0] - u[0] * push, a[1] - u[1] * push];
+        self.k[1].p = [b[0] + u[0] * push, b[1] + u[1] * push];
+    }
+
+    /// The round's cap: the gale takes the weaker line, the more worn one, or between two worn alike the
+    /// one that has hung slack longer, or, past the cap, the first to hang slack while the other is held
+    /// (two held alike, or slack alike, hold).
+    pub fn settle(&mut self) {
+        if self.k.iter().any(|k| k.free.is_some()) {
+            return;
+        }
+        let (a, b) = (self.k[0].line.worst(), self.k[1].line.worst());
+        let (sa, sb) = (self.k[0].slack, self.k[1].slack);
+        let i = if (a - b).abs() > 0.02 {
+            usize::from(b > a)
+        } else if (sa - sb).abs() > 0.05 {
+            usize::from(sb > sa)
+        } else {
+            match (self.k[0].want.is_some(), self.k[1].want.is_some()) {
+                (false, true) => 0,
+                (true, false) => 1,
+                _ => return,
             }
-        }
-        k.p = held;
-        // the line is only so long, and never shorter than the roof's edge
-        let d = [k.p[0] - hand[0], k.p[1] - hand[1]];
-        let r = d[0].hypot(d[1]).max(1e-6);
-        let (lo, hi) = (deep * 0.12, deep * 0.82);
-        if r > hi || r < lo {
-            let c = r.clamp(lo, hi) / r;
-            k.p = [hand[0] + d[0] * c, hand[1] + d[1] * c];
-        }
+        };
+        let at = self.crossing.unwrap_or(self.k[i].line.pts[SEG * 2 / 3]);
+        self.cut(i, at);
     }
 
     fn lay_lines(&mut self) {
@@ -434,10 +436,11 @@ impl Sky {
             let s = if n[0] * downwind >= 0.0 { 1.0 } else { -1.0 };
             // (the same bow at any speed: a line let out along itself stays where it lay, so the crossing
             // stays put on the other line while fresh line slides through it)
+            // (a gale pulls a line nearly straight)
             let bow = if wind == 0.0 {
                 len * 0.11
             } else {
-                len * 0.05 * (0.6 + wind / 60.0)
+                len * 0.05 * (0.6 + wind / 60.0) * (1.0 - 0.9 * self.storm)
             };
             match hook {
                 Some(h) => k
@@ -514,16 +517,35 @@ impl Sky {
             l.slip += (slip[i].abs() - l.slip) * (dt * 10.0).min(1.0);
             l.at = Some(m);
         }
-        // the kites' own small motions in the wind keep a crossing rubbing a little
-        let rub = slip[0].abs() + slip[1].abs();
+        // only a taut line saws: a slack one has nothing behind it. The kites' own small motions in the
+        // wind keep a crossing rubbing a little, and the rising wind at a round's end saws both.
+        let taut = [self.k[0].want.is_some(), self.k[1].want.is_some()];
+        let mut rub = 0.0;
+        for i in 0..2 {
+            if taut[i] {
+                rub += slip[i].abs();
+            }
+        }
+        rub += 160.0 * self.storm;
         let bite = if self.on[0] { BITE } else { BITE * 0.02 };
+        let bite = bite * (1.0 + 2.0 * self.storm);
         let mut parted = [false; 2];
         for i in 0..2 {
-            // with "fresh line takes the wear" off, the wear lands where it landed first, moving or not
+            // with "fresh line takes the wear" off, the wear lands where it landed first, moving or not;
+            // on a slack line it lands where the slack began: no fresh line comes through it
             let l = &mut self.k[i].line;
-            let at = if self.on[1] { l.at.unwrap_or(0.0) } else { 0.0 };
+            let here = l.at.unwrap_or(0.0);
+            let at = if !self.on[1] {
+                0.0
+            } else if taut[i] {
+                l.pin = None;
+                here
+            } else {
+                *l.pin.get_or_insert(here)
+            };
+            let slack = if taut[i] { 1.0 } else { 1.6 };
             let b = bin(at);
-            l.wear[b] = (l.wear[b] + (bite * rub * dt) as f32).min(1.0);
+            l.wear[b] = (l.wear[b] + (bite * slack * rub * dt) as f32).min(1.0);
             parted[i] = l.wear[b] >= 1.0;
         }
         for i in 0..2 {

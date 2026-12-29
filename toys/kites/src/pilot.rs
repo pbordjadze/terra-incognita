@@ -19,6 +19,11 @@ pub struct Pilot {
     next_err: f64,
     /// how fast it saws (points ahead of its kite)
     pub pace: f64,
+    /// how often it holds still when it may (0..1), and for how long at most (s)
+    holds: f64,
+    hold_for: f64,
+    /// how far off its aim wanders (points)
+    wobble: f64,
 }
 
 impl Pilot {
@@ -31,6 +36,21 @@ impl Pilot {
             err: [0.0; 2],
             next_err: 0.0,
             pace: 34.0,
+            holds: 0.35,
+            hold_for: 0.9,
+            wobble: 18.0,
+        }
+    }
+
+    /// The toy's side in a match, against a person: slower to saw, quicker to hold still, and its aim
+    /// looser, so a thumb that keeps its line moving takes it.
+    pub fn weak(seed: u64) -> Pilot {
+        Pilot {
+            pace: 24.0,
+            holds: 0.55,
+            hold_for: 1.6,
+            wobble: 30.0,
+            ..Pilot::new(seed)
         }
     }
 
@@ -43,7 +63,10 @@ impl Pilot {
         }
         if t > self.next_err {
             self.next_err = t + 0.35 + self.rng.uniform() * 0.4;
-            self.err = [self.rng.signed() * 18.0, self.rng.signed() * 18.0];
+            self.err = [
+                self.rng.signed() * self.wobble,
+                self.rng.signed() * self.wobble,
+            ];
         }
         let hand = sky.w.hand(i);
         if sky.crossed() {
@@ -52,9 +75,9 @@ impl Pilot {
             }
             if t > self.next_choice {
                 self.next_choice = t + 0.6 + self.rng.uniform() * 1.0;
-                if self.rng.uniform() < 0.35 {
+                if self.rng.uniform() < self.holds {
                     // a hold, then a good spell of sawing before it may hold again
-                    self.hold_until = t + 0.6 + self.rng.uniform() * 0.9;
+                    self.hold_until = t + 0.6 + self.rng.uniform() * self.hold_for;
                     self.next_choice = self.hold_until + 1.2;
                 }
             }

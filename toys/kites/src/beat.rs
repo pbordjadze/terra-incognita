@@ -1,54 +1,64 @@
-//! The cels of a moment: the puff where a line parts, the neighbours' kites going up over the roof that
+//! The cels of a moment: the snap where a line parts and the cut kite falling torn, the neighbours' kites going up over the roof that
 //! won the match, and the marks that tie a thumb to its kite (the ring under a held thumb, and the
 //! breathing ring that asks a half no one holds to be held). Inked and painted like every other cel.
 
-use crate::cel::{patang, Drawing, Puff, KITE, MANJA, MARK, PAPER};
+use crate::cel::{patang, Drawing, Puff, BAMBOO, KITE, MANJA, MARK, PAPER};
 use crate::pen::{local, rgb, Pen, Rng};
 use crate::sky::World;
 
-const CREAM: [f32; 4] = rgb(248, 242, 226);
 const GLINT: [f32; 4] = rgb(255, 252, 236);
 
 /// Where a half's thumb rests to fly its kite at home (seat-local shares of across and of the depth).
 pub const REST: [f64; 2] = [0.5, 0.16];
 
-/// The puff where a line parted: a cartoon's puff of cream smoke that swells, breaks into smaller puffs
-/// and is gone, a star of the glass's glints, and the cut kite's paper torn off in bits that fall.
+/// Where a line parted: the glass's snap, a jagged star in the cutter's dye with a hot cream heart,
+/// inked, that bursts out and breaks into its own shards, sharp where the clouds are soft and round, and
+/// the cut kite's paper torn off in bits that fall toward its own roof.
 pub fn puff(p: &mut Pen, u: &Puff) {
     let age = u.age;
     if age > 1.6 {
         return;
     }
     let c = u.at;
-    // the glints: a star of short strokes, only in the first moment
-    if age < 0.3 {
-        let reach = 14.0 + age * 160.0;
-        for k in 0..10 {
-            let a = k as f64 * std::f64::consts::TAU / 10.0 + 0.3;
-            let (r0, r1) = (reach * 0.55, reach);
-            p.line_c(
-                [c[0] + a.cos() * r0, c[1] + a.sin() * r0],
-                [c[0] + a.cos() * r1, c[1] + a.sin() * r1],
-                1.6,
+    let cutter = 1 - u.seat.min(1);
+    if age < 0.45 {
+        let grow = (age / 0.12).min(1.0);
+        let grow = 1.0 - (1.0 - grow) * (1.0 - grow);
+        let fade = ((age - 0.18) / 0.27).clamp(0.0, 1.0);
+        let r = (16.0 + 46.0 * grow) * (1.0 - fade * 0.6);
+        if fade < 1.0 {
+            star(p, c, [r, r * 0.42], 9, 0.25, PAPER[cutter], 1.6);
+            star(
+                p,
+                c,
+                [r * 0.55 * (1.0 - fade), r * 0.22],
+                9,
+                0.55,
                 GLINT,
+                0.0,
             );
         }
     }
-    // the smoke: six lobes round a middle one, swelling, then breaking up smaller as they drift; painted
-    // as one shape, so the ink runs only round its outside
-    if age < 1.1 {
-        let grow = (age / 0.3).min(1.0);
-        let grow = 1.0 - (1.0 - grow) * (1.0 - grow);
-        let fade = ((age - 0.35) / 0.75).clamp(0.0, 1.0);
-        let mut lobes = [([0.0; 2], 0.0); 7];
-        for (k, l) in lobes.iter_mut().enumerate().take(6) {
-            let a = k as f64 * std::f64::consts::TAU / 6.0 + 0.5;
-            let out = 10.0 + 22.0 * grow + 34.0 * fade;
-            let r = (14.0 + 10.0 * grow) * (1.0 - fade) * if k % 2 == 0 { 1.0 } else { 0.8 };
-            *l = ([c[0] + a.cos() * out, c[1] + a.sin() * out], r);
+    // the star's own shards, flying on out once it breaks
+    if (0.18..0.9).contains(&age) {
+        let k = (age - 0.18) / 0.72;
+        for j in 0..9 {
+            let a = 0.25 + j as f64 * std::f64::consts::TAU / 9.0;
+            let d = 50.0 + 70.0 * k;
+            let at = [c[0] + a.cos() * d, c[1] + a.sin() * d];
+            let s = 9.0 * (1.0 - k);
+            let (o, n) = ([a.cos(), a.sin()], [-a.sin(), a.cos()]);
+            p.shape(
+                &[
+                    [at[0] + o[0] * s, at[1] + o[1] * s],
+                    [at[0] + n[0] * s * 0.35, at[1] + n[1] * s * 0.35],
+                    [at[0] - o[0] * s * 0.6, at[1] - o[1] * s * 0.6],
+                    [at[0] - n[0] * s * 0.35, at[1] - n[1] * s * 0.35],
+                ],
+                PAPER[cutter],
+                0.9,
+            );
         }
-        lobes[6] = (c, 22.0 * grow * (1.0 - fade));
-        smoke(p, &lobes);
     }
     // the torn paper: bits of the cut kite's colour thrown out, turning, falling toward its own roof
     let toward = if u.seat == 0 { -1.0 } else { 1.0 };
@@ -60,7 +70,7 @@ pub fn puff(p: &mut Pen, u: &Puff) {
         let s = 4.0 + rng.uniform() * 4.0;
         let at = [
             c[0] + a.cos() * v * age.min(0.8),
-            c[1] + a.sin() * v * age.min(0.8) + toward * 30.0 * age * age,
+            c[1] + a.sin() * v * age.min(0.8) + toward * 60.0 * age * age,
         ];
         let h = spin * age + a;
         let up = [h.sin(), h.cos()];
@@ -74,35 +84,78 @@ pub fn puff(p: &mut Pen, u: &Puff) {
     }
 }
 
-/// Discs of smoke painted as one shape: cream inside, the ink only on each disc's edge where no other
-/// disc covers it.
-fn smoke(p: &mut Pen, lobes: &[([f64; 2], f64)]) {
-    for &(at, r) in lobes {
-        if r > 0.8 {
-            p.disc(at, r, CREAM, 0.0);
-        }
+/// A jagged star of `n` points round `c`, out to `r[0]` and in to `r[1]`, turned `turn`; painted from its
+/// middle (it is star-shaped from there) and inked round its edge when `w > 0`.
+fn star(p: &mut Pen, c: [f64; 2], r: [f64; 2], n: usize, turn: f64, col: [f32; 4], w: f64) {
+    let mut pts = [[0.0; 2]; 2 * 12 + 2];
+    let n = n.min(12);
+    pts[0] = c;
+    for k in 0..2 * n {
+        let a = turn + k as f64 * std::f64::consts::PI / n as f64;
+        // the points uneven, as a hand cuts them
+        let rr = if k % 2 == 1 {
+            r[1]
+        } else if k % 4 == 0 {
+            r[0]
+        } else {
+            r[0] * 0.78
+        };
+        pts[k + 1] = [c[0] + a.cos() * rr, c[1] + a.sin() * rr];
     }
-    let inside = |q: [f64; 2], me: usize| {
-        lobes
-            .iter()
-            .enumerate()
-            .any(|(j, &(o, r))| j != me && r > 0.8 && (q[0] - o[0]).hypot(q[1] - o[1]) < r - 0.5)
-    };
-    for (i, &(at, r)) in lobes.iter().enumerate() {
-        if r <= 0.8 {
-            continue;
-        }
-        let n = 20;
-        for k in 0..n {
-            let a0 = k as f64 / n as f64 * std::f64::consts::TAU;
-            let a1 = (k + 1) as f64 / n as f64 * std::f64::consts::TAU;
-            let e0 = [at[0] + a0.cos() * r, at[1] + a0.sin() * r];
-            let e1 = [at[0] + a1.cos() * r, at[1] + a1.sin() * r];
-            if !inside(e0, i) && !inside(e1, i) {
-                p.line(e0, e1, 1.3);
-            }
-        }
+    pts[2 * n + 1] = pts[1];
+    p.paint(&pts[..2 * n + 2], col);
+    if w > 0.0 {
+        p.outline(&pts[1..2 * n + 1], w);
     }
+}
+
+/// A cut kite falling: nothing holds its nose to the wind, so it flips over and over (seen edge on and
+/// back), its paper torn half away on one side in a ragged edge, a flap of it streaming, the spine
+/// snapped at the bow, and it grows smaller as it falls away. `age`: seconds since the cut.
+pub fn torn(p: &mut Pen, at: [f64; 2], nose: f64, age: f64, seat: usize) {
+    let s = KITE * (1.0 - 0.4 * (age / 1.6).min(1.0));
+    let up = [nose.sin(), nose.cos()];
+    let flip = (age * 9.0).cos();
+    // (never quite edge on: a sliver of paper always shows)
+    let flip = flip.signum() * flip.abs().max(0.18);
+    let right = [up[1] * flip, -up[0] * flip];
+    let q = |u: f64, v: f64| local(at, right, up, u * s, v * s);
+    // the half left whole, then the torn half's ragged remains
+    p.shape(
+        &[q(0.0, 0.5), q(0.0, -0.5), q(-0.52, 0.04)],
+        PAPER[seat],
+        1.4,
+    );
+    let rag = [
+        q(0.0, 0.5),
+        q(0.2, 0.22),
+        q(0.09, 0.12),
+        q(0.26, -0.02),
+        q(0.12, -0.12),
+        q(0.18, -0.3),
+        q(0.0, -0.5),
+    ];
+    // (a fan from the spine's middle: the ragged edge is star-shaped from there)
+    let mut fan = [[0.0; 2]; 8];
+    fan[0] = q(0.0, 0.0);
+    fan[1..].copy_from_slice(&rag);
+    p.paint(&fan, PAPER[seat]);
+    for k in 0..rag.len() - 1 {
+        p.line(rag[k], rag[k + 1], 1.2);
+    }
+    // a flap of the torn paper streaming off the ragged edge
+    let flap = (age * 23.0).sin() * 0.12;
+    p.shape(
+        &[q(0.26, -0.02), q(0.5 + flap, -0.2), q(0.12, -0.12)],
+        PAPER[seat],
+        1.0,
+    );
+    // the spine, snapped: the top half bent off at the bow
+    let ic = p.ink_c;
+    p.ink_c = BAMBOO;
+    p.line(q(0.0, -0.5), q(0.0, 0.04), 1.7);
+    p.line(q(0.0, 0.04), q(0.16, 0.52), 1.7);
+    p.ink_c = ic;
 }
 
 /// The match won: the winner's neighbours put up kites of the winner's colour all along their side of
