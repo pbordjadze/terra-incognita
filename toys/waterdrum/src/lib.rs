@@ -79,7 +79,9 @@ pub struct Waterdrum {
     drawing: i64,
     drawn: Option<i64>,
     strokes: u64,
-    drawn_strokes: u64,
+    seen_strokes: u64,
+    slot: i64,
+    keys: i64,
 }
 
 fn sheet_size(w: u32, h: u32) -> [u32; 2] {
@@ -208,7 +210,9 @@ impl Toy for Waterdrum {
             drawing: 0,
             drawn: None,
             strokes: 0,
-            drawn_strokes: 0,
+            seen_strokes: 0,
+            slot: i64::MIN,
+            keys: 0,
         })
     }
 
@@ -291,7 +295,7 @@ impl Toy for Waterdrum {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, t: f64, _dt: f64) {
+    fn update(&mut self, ctx: &mut Ctx, t: f64, _dt: f64) {
         self.t = t;
         self.sound.clock(t);
         self.band.update(t);
@@ -318,20 +322,28 @@ impl Toy for Waterdrum {
             }
         }
         self.pool.update(t);
+        // a new drawing on twos, and at once for a stroke (the animator's key), counted here so the drawing
+        // shown never hangs on how often the frame is drawn
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
-        self.drawing = (t * rate).floor().clamp(-1e12, 1e12) as i64;
+        let slot = (t * rate).floor().clamp(-1e12, 1e12) as i64;
+        if slot != self.slot {
+            self.slot = slot;
+            self.keys = 0;
+        }
+        if self.strokes != self.seen_strokes {
+            self.seen_strokes = self.strokes;
+            self.keys = (self.keys + 1).min(15);
+        }
+        self.drawing = slot * 16 + self.keys;
+        // the sheets are drawn as the drawing changes, from the state now: what a frame shows never hangs
+        // on when it is drawn
+        if self.drawn != Some(self.drawing) {
+            self.draw_sheets(ctx);
+            self.drawn = Some(self.drawing);
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        // a new drawing on twos, and at once for a stroke (the animator's key)
-        if self.drawn != Some(self.drawing) || self.strokes != self.drawn_strokes {
-            if self.strokes != self.drawn_strokes && self.drawn == Some(self.drawing) {
-                self.drawing += 1_000_003;
-            }
-            self.draw_sheets(ctx);
-            self.drawn = Some(self.drawing);
-            self.drawn_strokes = self.strokes;
-        }
         let e = (self.t * FRAMES).floor();
         let k = if self.still { 0.0 } else { 1.0 };
         let mut r = Rng::new(e as u64 ^ 0xFEED);
