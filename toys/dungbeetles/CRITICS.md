@@ -44,3 +44,41 @@ the match won), stills `opening-dance`, `wrestle-tug`, `round-won`, `match-won`,
 Final gates (own target): every plan ok with taps checked (28 touches in the duel, none did nothing);
 chaos seeds 1–3 and deep ok, frames 0.05 ms 1 in 100, GPU flat at 46.7 MB; listen ok, peak 0.69, no
 subnormals, no heap on the audio thread; flashes 0.0 in every plan; films near −16 LUFS.
+
+Verdict (ship: no, but close): the winner fixed (reads across the room), whose ball mostly fixed, the first
+second fixed in the start film, the cloud better. Weakest: a 3.7 s dead wait after the touch in a played
+round before the dance's arrows; and the sound, loud broadband noise up to about 15 kHz for most of a round
+while the cloud is in. Fixes, ranked: 1 the dance starts as soon as the round starts; 2 each beetle more ink
+of its own (a bigger back mark, tinted legs) so the two at the pile are told apart; 3 remove or soften the
+dark round smudges near the pile and on the left edge; 4 a crisper cloud edge; and quieten the cloud's noise.
+A bot playtest of the same build: an idle thumb won 56% against the toy's side and 22-0 against a flailer; no
+random thumb beat the toy's side.
+
+## Round 3 (the last)
+
+What changed for each point:
+1. The beetles climb their balls 0.4 s into the count-in and dance, arrows turning, until the go, when they
+   set off at once with the bearing the dance took (a finger held in the count-in sets it).
+2. Each player's ink goes over their beetle's six legs and a broad ringed mark on its back.
+3. The smudges were the bright stars' emulsion skirt and halation: a bright star is now a hard burnt-out
+   disc with a thin faint ring.
+4. The cloud's limb is a few points wide whatever its size, billowed small. The noise: the ball's scrape
+   dulled above about 2 kHz and fewer crumbs, the clock train's ticks rung through brass instead of bare
+   impulses, the breeze under cloud lower and quieter, the dance's clicks softer (10-16 kHz while rolling
+   down about 15 dB; films -16 to -17.4 LUFS).
+
+The playtest: a finger that lands in a half plays it for the whole match; let go, the beetle rolls on 1.5 s,
+then stops on its ball to dance and waits. A ball in its own half is never steered back toward the pile. An
+unplayed half in a match is the veld's, gently. At 45 s the ball nearer home wins. A finger held through a
+round's end keeps steering (it was dropped at each fresh round). `tests/bots.rs`, 24 seeds a pairing, rounds
+(bottom-top): sensible v idle 600-0, v mash 600-0, v flail 600-0, v the toy's side 599-1 (and 4-596 swapped);
+the toy's side v idle 316-0, v mash 325-0, v flail 319-32 (flail 38-299 from the bottom); flail v idle 175-0;
+sensible v sensible 312-288, flail v flail 120-109; the veld alone 319-329.
+
+Ready to show: evidence in `duels/dungbeetles/`: `start.mp4`, `duel.mp4` (both thumbs held, the dance in the
+count-in, a raid, a tug won by the faster, the round won), `match.mp4`, stills `opening-dance`,
+`wrestle-tug`, `round-won`, `match-won`, `cloud`.
+
+Final gates (own target): every plan ok with taps checked (duel: 26 touches, 1 did nothing); chaos seeds 1-3
+and deep ok, frames 0.04 ms 1 in 100, GPU flat at 46.7 MB; listen ok at 48 and 44.1 kHz, peak 0.68, no
+subnormals, no heap on the audio thread; flashes 0.0 in every plan. Done after three rounds.

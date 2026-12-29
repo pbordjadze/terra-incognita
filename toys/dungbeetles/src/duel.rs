@@ -46,6 +46,8 @@ pub struct Duel {
     /// Ready: the veld's own match, kept in the rings as a real one is
     pub veld_score: [u32; 2],
     pub cues: Cues,
+    /// The finger steering each seat (the last to land there; lifted, the next of its fingers to move)
+    steer: [Option<u64>; 2],
 }
 
 impl Duel {
@@ -61,6 +63,7 @@ impl Duel {
             cheer: None,
             veld_score: [0, 0],
             cues: Cues::default(),
+            steer: [None; 2],
         }
     }
 
@@ -177,6 +180,7 @@ impl Duel {
                 let b = &mut self.game.beetles[i];
                 b.human = true;
                 b.idle = 0.0;
+                self.steer[i] = Some(e.id);
                 if self.m.touch(e.t) {
                     self.game.beetles[i].finger = Some(p);
                     self.events();
@@ -197,13 +201,19 @@ impl Duel {
                 }
             }
             Phase::Move => {
+                if self.steer[i].is_none() {
+                    self.steer[i] = Some(e.id);
+                }
                 let b = &mut self.game.beetles[i];
-                if b.finger.is_some() {
+                if b.finger.is_some() && self.steer[i] == Some(e.id) {
                     b.finger = Some(p);
                     b.idle = 0.0;
                 }
             }
             Phase::Up | Phase::Cancel => {
+                if self.steer[i] == Some(e.id) {
+                    self.steer[i] = None;
+                }
                 if self.game.seats.down_in(i) == 0 {
                     let b = &mut self.game.beetles[i];
                     if b.finger.take().is_some() {
@@ -312,6 +322,7 @@ impl Duel {
     }
 
     pub fn paused(&mut self) {
+        self.steer = [None; 2];
         self.game.seats.lift_all();
         for b in self.game.beetles.iter_mut() {
             b.finger = None;
