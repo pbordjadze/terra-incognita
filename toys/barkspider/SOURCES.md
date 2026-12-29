@@ -57,6 +57,13 @@ often, a large dragonfly half the time.
   the radius between turns (the "sparsely spaced capture spirals").
 - Time runs fast: a go is the afternoon from four to dark in about a minute and a half; a web is spun in ten
   seconds. Left alone, she casts from wherever she is after a few seconds and drops her web where she stops.
+- **The game's goal and clock are ours.** A go is won when the web has caught an evening's number of
+  insects (five on the first river, one more each go, up to nine), shown as a row of pencilled sketches at the
+  head of the page that are inked in as each is caught, before the sun goes behind the tallest far tree. The
+  sun's path and the count are invented for play; that webs are renewed in the late afternoon and fish into
+  the evening is the paper's.
+- She ties her dropped line where it meets a stem standing out of the water, or lower down that stem, so the
+  orb has room under the bridge; where the line is tied on the stem is ours.
 - Mayflies swarm over a mark (here something standing out of the water); the dance, up on beating wings and a
   float down, is drawn from the common description of mayfly swarms, not from these rivers.
 - **Drawn larger than life.** The spider (about 2 cm) is drawn about twenty times larger on the whole page and
@@ -85,19 +92,32 @@ minutes; nominated for the Academy Award for Best Animated Short in January 2011
   jumble of half-finished looking sketches and images across multiple styles".
 
 Done here the long way, as those describe it (`wash.rs`, `ink.rs`, `scene.rs`, `page.wgsl`):
-- **A page of a travel sketchbook.** Each go is a new page, cream cold-pressed paper with its tooth, the book's
-  gutter shadowed at the left and the pages beneath at the right; the page turns from the right at a go's end
-  and the next is painted in while you watch.
+- **A page of a travel sketchbook.** Each go is a new page, cream cold-pressed paper with its tooth (bumps lit
+  from one side, so the paper reads as paper), the book's gutter shadowed at the left with its binding thread,
+  the pages beneath at the right, and the table round the book when the camera stands back; the page turns
+  from the right at a go's end and the next is drawn and painted in while you watch: pencil first, then ink,
+  then the washes.
+- **Pencil under it, and notes round it.** The page was laid out in pencil before the ink (the waterline
+  ruled past both banks, the trunk's guide, loose ovals for the crowns), and the pencil is left showing, as
+  in a travel sketch. The margins carry a quick cursive, the look of a diarist's notes, not words.
 - **Watercolour, as pigment.** The washes are laid brushful by brushful as amounts of three pigments
-  (ultramarine, sap green, burnt sienna), not colours; the shader mixes them subtractively on the paper, pools
-  each wash at its edges where it dried, and settles the ultramarine and sienna into the paper's tooth. The
-  washes stop short of the page in a ragged margin and leave the paper bare in streaks on the water. The
-  evening is a glaze laid over the whole page, gold, then indigo.
-- **Ink over it.** Heavy pen lines that swell and thin and wander, the setting drawn once and held, what moves
+  (ultramarine, sap green, burnt sienna), not colours; the shader mixes them subtractively on the paper. They
+  are laid wet on dry: each brushful dries with a hard, wandering edge, its pigment pooled dark along it, so
+  the sky and the river are bands of overlapping strokes and the crowns clumps of dabs, not soft blurs; the
+  ultramarine and sienna settle into the paper's tooth. The washes stop short of the page in a ragged margin
+  and leave the paper bare in streaks on the water. The sun is lifted out of the sky's wash and glazed with
+  a touch of gamboge, its path broken on the water below. The evening is a glaze laid over the whole page,
+  gold, then indigo.
+- **Ink over it.** Dip-pen lines of varying weight (heavy on a trunk's shadow side, a little pool of ink
+  where a hard stroke begins, thinning where the nib lifts at a long stroke's ends) that wander; leaves in
+  the crowns as many small ticks of the pen, crowded on the shadow side; the setting drawn once and held, what moves
   redrawn twelve times a second (it boils, as retraced drawings do); silk in a fine mapping-pen line with white
   gouache where the low sun catches it.
-- **A 3-D camera over the page.** The page is a plane the camera moves over: wide for the cast, down to the
-  web once it hangs, tilting a little as it travels.
+- **A 3-D camera over the page.** The page is a plane the camera moves over with the action, as the film's
+  pages come alive: the whole open book while she waits; along the silk as it flies; in on the twig at the
+  moment the silk catches (marked by a hard inked knot and a burst of short strokes); walking with her along
+  the bridge; close on the web as it fishes; back out to the whole page at the evening's end. It tilts a
+  little as it travels.
 - Not done: Dubois's collage cut-outs and his pastel and gouache; the page is one plane, not his layered 3-D
   set. What his washes were painted with, and how he scanned and mapped them, isn't in the pages fetched; the
   pigments, the paper and the order of painting are ours.
@@ -118,4 +138,6 @@ metal string, a little stretched, lifted near 750 Hz by the bamboo tube's resona
 is out the wind bows it as an aeolian string, humming at a pitch its tension gives, rising as she reels it
 tight. Under it: the river (pink noise, its deepest rumble taken off, with a bubble's rising note now and then),
 the wind in the trees, rain, a dragonfly's wingbeat buzz when one is near the camera, and the turned page's
-rustle. Nothing is recorded.
+rustle. Each ending has its phrase: the web played up its strings when the catch is made, a slow fall of low
+notes when the sun goes first or the web tears. As the light goes, frogs call along the banks: short
+whistles sliding up, made up for the toy, not any species' call. Nothing is recorded.

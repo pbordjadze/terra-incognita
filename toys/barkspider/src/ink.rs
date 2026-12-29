@@ -8,6 +8,8 @@ use toy_kit::paint::{pm, Painter};
 
 /// Iron-gall ink gone brown-black on the page.
 pub const INK: [f32; 3] = [0.10, 0.075, 0.06];
+/// A soft pencil's graphite, for the underdrawing and the evening's sketches still to be inked.
+pub const GRAPHITE: [f32; 3] = [0.40, 0.40, 0.43];
 /// White gouache, for the light along the silk.
 pub const WHITE: [f32; 3] = [0.99, 0.97, 0.9];
 
@@ -176,8 +178,17 @@ impl<'a> Pen<'a> {
         let bow = self.rng.signed() * w * (len / (60.0 * self.page.ppp)).min(2.0);
         let r = self.width(weight) * 0.5;
         let mut last = a;
-        let mut press = 0.7 + 0.3 * self.rng.unit();
+        let mut press = 0.55 + 0.45 * self.rng.unit();
         let c = self.colour;
+        // a dip pen set down hard leaves a little pool of ink where the stroke begins
+        if weight >= 1.2 && self.rng.unit() < 0.3 {
+            self.painter.disc(
+                [a[0] as f32, a[1] as f32],
+                (r * 1.25) as f32,
+                (0.5 * self.page.ppp.sqrt()) as f32,
+                pm([c[0], c[1], c[2], (dark * 0.7).clamp(0.0, 1.0) as f32]),
+            );
+        }
         for k in 1..=pieces {
             let u = k as f64 / pieces as f64;
             let off = if k == pieces {
@@ -186,9 +197,15 @@ impl<'a> Pen<'a> {
                 bow * (std::f64::consts::PI * u).sin() + self.rng.signed() * w * 0.3
             };
             let p = [a[0] + d[0] * u + n[0] * off, a[1] + d[1] * u + n[1] * off];
-            press = (press + self.rng.signed() * 0.15).clamp(0.5, 1.0);
-            // the nib swells under pressure and the ink is darker where it pools
-            let rr = r * (0.75 + 0.45 * press);
+            press = (press + self.rng.signed() * 0.22).clamp(0.3, 1.0);
+            // the nib swells under pressure, and lifts off thin at a long stroke's ends
+            let mid = (k as f64 - 0.5) / pieces as f64;
+            let taper = if pieces >= 3 {
+                0.4 + 0.6 * (std::f64::consts::PI * mid).sin().sqrt()
+            } else {
+                1.0
+            };
+            let rr = r * (0.45 + 0.85 * press) * taper;
             self.painter.line(
                 [last[0] as f32, last[1] as f32],
                 [p[0] as f32, p[1] as f32],
