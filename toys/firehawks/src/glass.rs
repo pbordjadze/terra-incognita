@@ -16,7 +16,7 @@ use toy_kit::layer::Layer;
 use toy_kit::{Ctx, Gpu};
 
 /// The ground glass's last painting moved on: where each point of the land was a painting ago, the paint
-/// that was there. Above the horizon (the sky) it stays where it was. A little drag of the fingers.
+/// that was there. Above the horizon (the sky) it stays where it was. A little drag of the fingers, smearing it.
 /// p0: horizon (px), focal length (px), the camera's height (m), metres flown since the last painting;
 /// p1: unused, unused, the painting's number, the drag (px).
 const REPAINT: &str = r#"
@@ -32,7 +32,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let s = u.p1.z * 0.137;
   let n = vec2<f32>(noise2(px * 0.045 + vec2<f32>(s, 0.0)), noise2(px * 0.045 + vec2<f32>(0.0, s + 9.1))) - vec2<f32>(0.5);
   q = q + n * u.p1.w;
-  let c = textureSampleLevel(tex, samp, q / u.size, 0.0);
+  // the fingers' drag: the old paint pulled a little along the way the hand moves here (slowly turning
+  // streaks, more sideways than up), so what the painter left smears instead of only fading
+  let a = noise2(px * 0.012 + vec2<f32>(s * 0.05, 3.7)) * 6.2832;
+  let dir = vec2<f32>(cos(a), 0.45 * sin(a)) * u.p1.w * 1.6;
+  let c = textureSampleLevel(tex, samp, q / u.size, 0.0) * 0.55
+    + textureSampleLevel(tex, samp, (q + dir) / u.size, 0.0) * 0.3
+    + textureSampleLevel(tex, samp, (q + 2.0 * dir) / u.size, 0.0) * 0.15;
   return vec4<f32>(c.rgb, 1.0);
 }
 "#;

@@ -72,6 +72,7 @@ pub enum Heard {
     Call { x: f64, z: f64, whistler: bool },
 }
 
+#[derive(Clone)]
 pub struct Life {
     pub hoppers: Vec<Hopper>,
     pub puffs: Vec<Puff>,

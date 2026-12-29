@@ -29,7 +29,7 @@ the grass downwind, and, with "Kites carry fire" on, now and then one takes a bu
 carries it forward over a creek or a track and drops it, and the grass there catches. Every few seconds one also turns back with its stick
 and drops it on the line the reader's kite held when it turned, a couple of seconds ahead (where the grass is
 thick: `Fire::drop`), so a kite that never steers is soon burnt. That is the game's, not the birds': no
-report says a kite aims fire at another bird. Invented: nine kites
+report says a kite aims fire at another bird. The grasshoppers are drawn three times their size, or a phone would show them as specks. Invented: nine kites
 (the reports say hundreds; nine is what a phone shows clearly); only grasshoppers as prey (the most
 countable of the "insects"); the carrying distances (tens of metres, the toy's scale; the reports go to 50 m and
 more); the stooping and wheeling as drawn.
@@ -69,7 +69,9 @@ to the next. Each painting (24 a second; 12 with Reduce Motion) starts from the 
 smeared along the way the ground moves and dragged a little, as a fingertip drags oil. Then `scene.rs` lays
 new strokes over it: short dabs and wipes, never whole shapes. The upper sheet is thinned each time, as
 Petrov wiped back what had moved. The two sheets are photographed together under a lamp with the glass's
-grain. Invented: the number of sheets (Petrov used more), the half resolution of the paint, the palette (a
+grain. Each stroke is a fingertip's drag (`finger.rs`): a few streaks side by side, thinning as the paint
+runs out, broken where the finger lifts; and each painting also drags the old paint a little sideways
+before the new strokes go on, so what is left of the frames before smears instead of only fading. Invented: the number of sheets (Petrov used more), the half resolution of the paint, the palette (a
 dry-season afternoon: straw, red earth, char, flame and haze, not the film's sea), and the stroke shapes.
 
 ## The sound

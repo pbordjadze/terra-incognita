@@ -252,7 +252,13 @@ fn dab_cell(
         State::Black { age } => {
             let ash = (age / 30.0).clamp(0.0, 1.0);
             let g = mix(mix(CHAR, ASH, ash * 0.6), HAZE, haze * 0.8);
-            b.dab(a, e, h, g, 0.45);
+            if h > 5.0 {
+                // near, the black ground is dragged on with the finger, its streaks showing
+                let mid = [p[0], p[1] + b.rng.signed() * h * 0.2];
+                b.finger(&[a, mid, e], h * 2.0, h * 1.6, g, g, 0.5);
+            } else {
+                b.dab(a, e, h, g, 0.45);
+            }
             // the last embers: rare short smears, dying in seconds
             if age < 4.0 && b.rng.unit() < 0.15 {
                 let q = [
@@ -275,28 +281,30 @@ fn dab_cell(
 /// A flame's tongue: a few dabs up a path that licks from side to side, wide and white-hot at the foot
 /// (wiped back to the lamp), narrowing through orange to a dark red tip that breaks off.
 fn tongue(b: &mut Brush, foot: [f64; 2], top: f64, rw: f64, heat: f32, t: f64, seed: f64) {
+    // the flame as one upward drag of the finger: hot paint at the foot, thinning to a dark-red tip that
+    // curls with the flicker
     let n = 5;
-    let mut last = foot;
-    for i in 1..=n {
+    let mut path = [[0.0; 2]; 6];
+    path[0] = foot;
+    for (i, q) in path.iter_mut().enumerate().skip(1) {
         let u = i as f64 / n as f64;
         let wave = (t * 7.0 + seed - u * 4.0).sin() * top * 0.12 * u;
-        let p = [foot[0] + wave + top * 0.06 * u, foot[1] - top * u];
-        let r = rw * (1.0 - 0.75 * u);
-        let c = if u < 0.35 {
-            mix(FLAME_CORE, FLAME, (u / 0.35) as f32)
-        } else {
-            mix(FLAME, FLAME_TIP, ((u - 0.35) / 0.65) as f32)
-        };
-        b.dab(last, p, r, c, 0.6 - 0.25 * u as f32);
-        if u < 0.4 {
-            b.wipe(last, p, r * 0.55, FLAME, 0.45 * heat);
-        }
-        last = p;
+        *q = [foot[0] + wave + top * 0.06 * u, foot[1] - top * u];
     }
+    b.finger(&path[..3], rw * 2.0, rw * 1.3, FLAME_CORE, FLAME, 0.7);
+    b.finger(&path[2..], rw * 1.3, rw * 0.35, FLAME, FLAME_TIP, 0.6);
+    b.wipe(path[0], path[2], rw * 0.6, FLAME, 0.4 * heat);
     // now and then a scrap of flame breaks off the tip
     if (t * 5.0 + seed).sin() > 0.6 {
+        let last = path[n];
         let q = [last[0] + rw * 0.4, last[1] - top * 0.15];
-        b.dab(q, q, rw * 0.3, FLAME_TIP, 0.6);
+        b.dab(
+            q,
+            [q[0] + rw * 0.3, q[1] - rw * 0.5],
+            rw * 0.3,
+            FLAME_TIP,
+            0.6,
+        );
     }
 }
 
@@ -339,28 +347,54 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
             lit * 0.5,
         );
         let young = (p.age / 1.5).min(1.0) as f32;
-        smear(b, q, r, c, 0.2 * fade * young);
+        let a = 0.2 * fade * young;
+        // a smear too faint to see is not laid, and none is wider than a fifth of the glass (a wide one
+        // costs the GPU its whole area, and near smoke is faded to nothing anyway)
+        if a < 0.015 {
+            continue;
+        }
+        smear(b, q, r.min(v.w * 0.2), c, a);
     }
     for h in &w.life.hoppers {
         let Some(q) = v.project(h.x, h.y + 0.15, h.z) else {
             continue;
         };
-        let s = v.scale(h.z);
-        let r = (0.025 * s).max(0.6);
+        // drawn three times their size, or a phone would show them as specks (`SOURCES.md`)
+        let s = v.scale(h.z) * 3.0;
+        let r = (0.02 * s).max(0.9);
         let len = 0.07 * s;
-        b.dab(q, [q[0] + len, q[1] - len * 0.3], r, [0.26, 0.2, 0.1], 0.9);
+        let e = [q[0] + len, q[1] - len * 0.3];
+        // a dark edge under the pale body, so it reads on straw and on black ground alike
+        b.dab(
+            [q[0], q[1] + r * 0.5],
+            [e[0], e[1] + r * 0.5],
+            r * 1.2,
+            [0.16, 0.12, 0.06],
+            0.8,
+        );
+        b.dab(q, e, r, [0.72, 0.62, 0.32], 0.95);
         if h.y > 0.05 {
-            // the hind wings' flash in flight
-            let fl = (0.05 * s).max(0.8);
-            b.dab(
-                [q[0] - fl, q[1] - fl * 0.4],
-                [q[0] + fl, q[1] - fl * 0.4],
-                r * 0.8,
-                [0.75, 0.5, 0.25],
-                0.6,
-            );
+            // the hind wings' flash in flight, red-orange
+            let fl = (0.05 * s).max(1.2);
+            let m = [q[0] + len * 0.4, q[1] - len * 0.2];
+            for side in [-1.0, 1.0] {
+                b.dab(
+                    m,
+                    [m[0] + side * fl, m[1] - fl * 0.5],
+                    r * 0.9,
+                    [0.92, 0.38, 0.14],
+                    0.85,
+                );
+            }
         }
     }
+    others(b, v, w, t);
+    crate::marks::marks(b, v, w);
+    me(b, v, w, t);
+}
+
+/// The other kites: far ones as two strokes, near ones dragged on whole; a carrying one with its stick.
+fn others(b: &mut Brush, v: &View, w: &World, t: f64) {
     let mut kites: Vec<_> = w.life.kites.iter().collect();
     kites.sort_by(|a, b| b.z.total_cmp(&a.z));
     for k in kites {
@@ -391,25 +425,34 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
             kite(b, q, s, k.bank + flap * 0.3, k.whistler, flap, 0.8);
         }
         if matches!(k.doing, Doing::Carry { .. } | Doing::Aim) {
-            // the burning stick in its feet, trailing sparks
+            // the burning stick in its feet: a dark stick, its burning end a streak of flame trailing back
+            // and sparks behind it
             let st = [q[0], q[1] + 0.25 * s];
-            b.dab(
-                st,
-                [st[0] + 0.25 * s, st[1] + 0.08 * s],
-                (0.02 * s).max(0.6),
-                CHAR,
-                0.9,
+            let w0 = (0.03 * s).max(0.9);
+            b.dab(st, [st[0] + 0.3 * s, st[1] + 0.08 * s], w0, CHAR, 0.95);
+            b.finger(
+                &[
+                    st,
+                    [st[0] - 0.12 * s, st[1] + 0.12 * s],
+                    [st[0] - 0.2 * s, st[1] + 0.3 * s],
+                ],
+                w0 * 3.0,
+                w0,
+                FLAME_CORE,
+                FLAME_TIP,
+                0.95,
             );
-            b.wipe(
-                st,
-                [st[0] - 0.1 * s, st[1] + 0.2 * s],
-                (0.03 * s).max(0.7),
-                FLAME,
-                0.9,
-            );
+            b.wipe(st, st, 0.25 * s, FLAME, 0.5);
+            for k in 0..3 {
+                let d = 0.35 + 0.18 * k as f64 + 0.1 * b.rng.unit();
+                let p = [
+                    st[0] - 0.15 * s * d + b.rng.signed() * 0.05 * s,
+                    st[1] + d * 0.5 * s,
+                ];
+                b.dab(p, [p[0], p[1] + 0.03 * s], (0.012 * s).max(0.6), FLAME, 0.8);
+            }
         }
     }
-    me(b, v, w, t);
 }
 
 /// The reader's kite, and its shadow on the grass under it (on the upper glass too: it moves with it).
@@ -476,11 +519,14 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
             let lead = [x, lift - 0.02 + 0.1 * u * u];
             let chord = 0.2 - 0.1 * u;
             let trail = [x - side * 0.03 * u, lead[1] + chord];
-            b.dab(
-                at(lead[0], lead[1]),
-                at(trail[0], trail[1]),
-                px * (5.5 - 2.5 * u),
+            let w = px * (5.5 - 2.5 * u) * 1.15;
+            let under = mix(body, KITE_PALE, 0.3);
+            b.finger(
+                &[at(lead[0], lead[1]), at(trail[0], trail[1])],
+                w,
+                w * 0.7,
                 body,
+                under,
                 alpha,
             );
         }
@@ -489,16 +535,8 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
             let f = k as f64 * 0.045;
             let tip = at(side * 0.7, 0.1 - flap);
             let end = at(side * (0.79 - f * 0.5), 0.1 + f * 1.2 - flap);
-            b.dab(tip, end, px * 1.6, body, alpha);
+            b.finger(&[tip, end], px * 3.2, px * 1.2, body, body, alpha);
         }
-        // the paler band across the upper wing's coverts
-        b.dab(
-            at(side * 0.1, 0.03),
-            at(side * 0.36, 0.0 - flap * 0.2),
-            px * 2.2,
-            KITE_PALE,
-            alpha * 0.5,
-        );
     }
     b.dab(at(0.0, -0.1), at(0.0, 0.2), px * 7.0, body, alpha);
     let head = mix(body, KITE_PALE, 0.45);
@@ -507,8 +545,22 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
         b.dab(at(0.0, 0.2), at(0.0, 0.44), px * 6.0, body, alpha);
     } else {
         // the black kite's long tail with its shallow fork
-        b.dab(at(0.0, 0.2), at(-0.05, 0.46), px * 4.5, body, alpha);
-        b.dab(at(0.0, 0.2), at(0.05, 0.46), px * 4.5, body, alpha);
+        b.finger(
+            &[at(0.0, 0.2), at(-0.04, 0.36), at(-0.09, 0.5)],
+            px * 9.0,
+            px * 4.0,
+            body,
+            body,
+            alpha,
+        );
+        b.finger(
+            &[at(0.0, 0.2), at(0.04, 0.36), at(0.09, 0.5)],
+            px * 9.0,
+            px * 4.0,
+            body,
+            body,
+            alpha,
+        );
     }
 }
 

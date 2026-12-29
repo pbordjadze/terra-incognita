@@ -73,6 +73,7 @@ pub enum Happened {
     Caught { x: f64, z: f64 },
 }
 
+#[derive(Clone)]
 pub struct Fire {
     cells: Vec<Cell>,
     /// the lowest row kept

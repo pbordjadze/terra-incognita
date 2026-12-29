@@ -25,6 +25,33 @@ pub fn feel(half_width: f64) -> Feel {
     }
 }
 
+/// Something brief to show where it happened: a grasshopper taken (how near the flames, 0 at them .. 1,
+/// and the chain it made), or a dropped stick's grass catching.
+#[derive(Clone, Copy, Debug)]
+pub enum Mark {
+    Take {
+        x: f64,
+        z: f64,
+        how: f64,
+        chain: u32,
+        age: f64,
+    },
+    Flare {
+        x: f64,
+        z: f64,
+        age: f64,
+    },
+}
+
+impl Mark {
+    fn age(&mut self, dt: f64) -> f64 {
+        let (Mark::Take { age, .. } | Mark::Flare { age, .. }) = self;
+        *age += dt;
+        *age
+    }
+}
+
+#[derive(Clone)]
 pub struct World {
     pub fire: Fire,
     pub life: Life,
@@ -49,6 +76,8 @@ pub struct World {
     /// whether the kite has been clear of tall flames since it came in (a new kite can't burn in the
     /// fire it arrived in)
     pub clear: bool,
+    /// takes and flares, for the picture, while they show
+    pub marks: Vec<Mark>,
 }
 
 impl World {
@@ -69,6 +98,7 @@ impl World {
             aim: 1.0,
             aim_x: 0.0,
             clear: true,
+            marks: Vec::new(),
         };
         // the fire has been going a while when it opens
         let mut scratch = Vec::new();
@@ -121,7 +151,13 @@ impl World {
         let me = [self.run.x, self.z];
         self.send(dt);
         self.life.run(&mut self.fire, dt, me, self.wind);
-        self.heard.extend(self.life.take_heard());
+        self.marks.retain_mut(|m| m.age(dt) < 1.0);
+        for h in self.life.take_heard() {
+            if let Heard::Dropped { x, z } = h {
+                self.marks.push(Mark::Flare { x, z, age: 0.0 });
+            }
+            self.heard.push(h);
+        }
         if self.run.going() {
             let n = self.life.catch(me, REACH);
             if n > 0 {
@@ -131,6 +167,15 @@ impl World {
                 for _ in 0..n {
                     self.run.near(how);
                     self.took += 1;
+                }
+                if self.marks.len() < 32 {
+                    self.marks.push(Mark::Take {
+                        x: me[0],
+                        z: me[1],
+                        how,
+                        chain: self.run.chain,
+                        age: 0.0,
+                    });
                 }
             }
             let (tallest, _) = self.fire.under(me[0], me[1], SPAN);

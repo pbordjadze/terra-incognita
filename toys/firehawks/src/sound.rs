@@ -175,6 +175,9 @@ struct Voice {
     t: f32,
     /// the music's level: down after a burn, up again as a kite comes in
     music: f32,
+    /// the score's slow line under it all: seconds to its next note, and which
+    score_in: f32,
+    score_step: usize,
     burning: f32,
     close: f32,
     speed: f32,
@@ -190,6 +193,8 @@ impl Voice {
             pink: Pink::default(),
             plucks: (0..6).map(|_| Pluck::new()).collect(),
             next_pluck: 0,
+            score_in: 1.2,
+            score_step: 0,
             calls: [Call::default(); 4],
             crackle: Default::default(),
             crackle_hz: [2600.0, 3900.0, 5200.0],
@@ -225,6 +230,22 @@ impl Voice {
         };
         for h in hits.into_iter().flatten() {
             self.play(h);
+        }
+    }
+
+    /// The score's slow line, an octave under the takes: a note every couple of seconds, walking the
+    /// same pentatonic scale down and back.
+    fn score(&mut self, dt: f32) {
+        let sr = self.sr;
+        self.score_in -= dt;
+        if self.score_in <= 0.0 && self.music > 0.3 {
+            const LINE: [f32; 8] = [12.0, 9.0, 7.0, 4.0, 7.0, 2.0, 4.0, 0.0];
+            let hz = semis(110.0, LINE[self.score_step % LINE.len()]);
+            let k = self.next_pluck;
+            self.plucks[k].strike(hz, sr, 0.35, self.noise.white() * 0.3, &mut self.noise);
+            self.next_pluck = (k + 1) % self.plucks.len();
+            self.score_step += 1;
+            self.score_in = 1.8 + 0.6 * (self.score_step % 3) as f32;
         }
     }
 
@@ -329,10 +350,11 @@ impl Voice {
             }
             c.t += dt;
         }
+        self.score(dt);
         // the score's strings
         let mine = 0.45 + 0.55 * settled(self.ears.mine.get()).clamp(0.0, 1.0);
         for p in &mut self.plucks {
-            let s = p.tick() * 0.32 * self.music * mine;
+            let s = p.tick() * 0.6 * self.music * mine;
             let (pl, pr) = pan(p.pan);
             l += s * pl;
             r += s * pr;

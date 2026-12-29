@@ -10,8 +10,10 @@
 //! sound stage's fire and a few plucked strings (`sound.rs`).
 
 pub mod birds;
+pub mod finger;
 pub mod fire;
 pub mod glass;
+pub mod marks;
 pub mod rng;
 pub mod scene;
 pub mod sound;
@@ -23,6 +25,7 @@ use glass::{Glass, SCALE};
 use rng::Rng;
 use scene::Brush;
 use sound::{Hit, Sound};
+use std::collections::VecDeque;
 use toy_kit::backdrop::BackdropParams;
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
@@ -45,25 +48,60 @@ pub struct Firehawks {
     size: [u32; 2],
     ppp: f64,
     t: f64,
-    /// the painting due, the one on the glass, and how many have been made
+    /// the painting due and how many have been made
     due: i64,
-    made: Option<i64>,
     count: u64,
     /// metres flown since the last painting
     flown: f64,
     still: bool,
     /// the finger steering, if any
     finger: Option<u64>,
+    /// the world as it was at each painting the clock asked for since the last frame drawn: painted in
+    /// `draw` (the GPU's work, beside the update on a phone), each from its own moment, so the glass is
+    /// the same however many frames are shown
+    shots: VecDeque<Shot>,
+    shot_due: i64,
 }
 
+/// One painting's moment: the world then, the clock, the metres flown since the painting before.
+struct Shot {
+    world: World,
+    t: f64,
+    flown: f64,
+    idx: u64,
+}
+
+/// The most paintings kept for one frame: 24 repaintings leave nothing of what came before.
+const SHOTS: usize = 24;
+
 impl Firehawks {
-    /// The camera, in the glass's pixels.
-    fn view(&self) -> View {
+    /// The camera, in the glass's pixels, for a kite at `z`.
+    fn view(&self, z: f64) -> View {
         View::new(
             (self.size[0] as f64 * SCALE).max(1.0),
             (self.size[1] as f64 * SCALE).max(1.0),
-            self.world.z,
+            z,
         )
+    }
+
+    /// The world now, kept for a painting.
+    fn shoot(&mut self) {
+        let idx = self.due.max(0) as u64;
+        let flown = std::mem::take(&mut self.flown);
+        if self.shots.len() >= SHOTS {
+            if let Some(mut old) = self.shots.pop_front() {
+                old.world.clone_from(&self.world);
+                (old.t, old.flown, old.idx) = (self.t, flown, idx);
+                self.shots.push_back(old);
+                return;
+            }
+        }
+        self.shots.push_back(Shot {
+            world: self.world.clone(),
+            t: self.t,
+            flown,
+            idx,
+        });
     }
 
     /// The same camera in the screen's points.
@@ -87,8 +125,10 @@ impl Firehawks {
             .unwrap_or([v.w * 0.5, v.h * 0.7])
     }
 
-    fn paint(&mut self, ctx: &mut Ctx) {
-        let v = self.view();
+    /// One painting, of the world at one shot; its place in the clock's count seeds its strokes.
+    fn paint(&mut self, ctx: &mut Ctx, shot: &Shot) {
+        let (w, idx) = (&shot.world, shot.idx);
+        let v = self.view(w.z);
         let fresh = self.count < 3;
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let repaint = BackdropParams {
@@ -96,31 +136,27 @@ impl Firehawks {
                 v.horizon as f32,
                 v.f as f32,
                 v.up as f32,
-                self.flown as f32,
+                shot.flown as f32,
                 0.0,
                 0.0,
-                (self.count % 10_000) as f32,
+                (idx % 10_000) as f32,
                 if self.still { 0.0 } else { 0.7 },
             ],
             ..Default::default()
         };
-        self.flown = 0.0;
         // the kites move fast: a third of the last painting of them stays as a ghost
         let keep = if fresh { 0.0 } else { 0.34 };
-        let seed = (self.count % 977) as f32 * 0.31;
+        let seed = (idx % 977) as f32 * 0.31;
         self.glass.turn(ctx, &mut enc, &repaint, keep, seed);
         let mut b = Brush {
             p: &mut self.painter,
-            rng: Rng::new(self.count ^ 0xBEEF),
+            rng: Rng::new(idx ^ 0xBEEF),
             rework: if fresh { 1.0 } else { 0.55 },
             ppp: (self.ppp * SCALE) as f32,
         };
-        let burning = self
-            .world
-            .fire
-            .burning_near(self.world.z + 40.0, self.world.run.x) as f32;
-        scene::sky(&mut b, &v, burning, self.t);
-        scene::ground(&mut b, &v, &self.world.fire, self.t);
+        let burning = w.fire.burning_near(w.z + 40.0, w.run.x) as f32;
+        scene::sky(&mut b, &v, burning, shot.t);
+        scene::ground(&mut b, &v, &w.fire, shot.t);
         let size = self.glass.size;
         let (ground, upper) = self.glass.sheets();
         // the first painting starts on glass primed with the plain's colour, so nothing bare shows
@@ -128,30 +164,36 @@ impl Firehawks {
         self.painter.render(&ctx.gpu, &mut enc, ground, size, prime);
         let mut b = Brush {
             p: &mut self.painter,
-            rng: Rng::new(self.count ^ 0xCAFE),
+            rng: Rng::new(idx ^ 0xCAFE),
             rework: 1.0,
             ppp: (self.ppp * SCALE) as f32,
         };
-        scene::upper(&mut b, &v, &self.world, self.t);
-        if self.world.fell.is_some() && self.world.run.pilot == Pilot::Thumb {
-            let show = (self.world.run.since_over() / 0.6).clamp(0.0, 1.0) as f32;
-            scene::tally(&mut b, &v, self.world.took, self.world.run.best_nears, show);
+        scene::upper(&mut b, &v, w, shot.t);
+        if w.fell.is_some() && w.run.pilot == Pilot::Thumb {
+            let show = (w.run.since_over() / 0.6).clamp(0.0, 1.0) as f32;
+            scene::tally(&mut b, &v, w.took, w.run.best_nears, show);
         }
         self.painter.render(&ctx.gpu, &mut enc, upper, size, None);
         ctx.gpu.queue.submit([enc.finish()]);
         self.count += 1;
     }
 
-    /// The painting the clock asks for, if it isn't made yet.
+    /// The paintings the clock asked for since the last frame drawn, each of its own moment.
     fn paint_due(&mut self, ctx: &mut Ctx) {
-        if self.made != Some(self.due) {
+        if self.shots.is_empty() && self.count == 0 {
+            self.shoot();
+        }
+        let shots = std::mem::take(&mut self.shots);
+        for shot in &shots {
             // a fresh glass is worked over a few times before it is first photographed
             let n = if self.count == 0 { 4 } else { 1 };
             for _ in 0..n {
-                self.paint(ctx);
+                self.paint(ctx, shot);
             }
-            self.made = Some(self.due);
         }
+        // the queue's room goes back, for the next frame's shots
+        self.shots = shots;
+        self.shots.clear();
     }
 
     /// What the world did, heard and felt.
@@ -223,11 +265,12 @@ impl Toy for Firehawks {
             ppp: ctx.ppp.max(0.5),
             t: 0.0,
             due: 0,
-            made: None,
             count: 0,
             flown: 0.0,
             still: ctx.reduce_motion,
             finger: None,
+            shots: VecDeque::new(),
+            shot_due: -1,
         };
         toy.fit();
         Ok(toy)
@@ -242,7 +285,6 @@ impl Toy for Firehawks {
         self.ppp = ctx.ppp.max(0.5);
         self.glass = Glass::new(&ctx.gpu, self.size);
         self.count = 0;
-        self.made = None;
         self.fit();
     }
 
@@ -287,9 +329,10 @@ impl Toy for Firehawks {
             PAINTINGS
         };
         self.due = (t * rate).floor() as i64;
-        // painted here, not in `draw`: the paintings build on each other, so they must happen at the
-        // world's pace whether or not each frame is shown
-        self.paint_due(ctx);
+        if self.due != self.shot_due {
+            self.shot_due = self.due;
+            self.shoot();
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -297,7 +340,7 @@ impl Toy for Firehawks {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let params = BackdropParams {
             p: [
-                (self.count % 100_000) as f32,
+                (self.due.max(0) % 100_000) as f32,
                 if self.still { 1.0 } else { 0.0 },
                 self.ppp as f32,
                 0.0,
