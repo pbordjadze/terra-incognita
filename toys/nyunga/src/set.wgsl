@@ -73,7 +73,7 @@ fn floor_tin(sp: vec2<f32>, lamp: vec2<f32>, q: vec2<f32>, flick: f32) -> vec3<f
   let seam = 1.0 - smoothstep(0.004, 0.012, e);
   let rv = step(min(f.x, w - f.x), 0.016) * step(abs(fract(sp.y / 0.06) - 0.5), 0.12)
          + step(min(f.y, rowh - f.y), 0.016) * step(abs(fract(x / 0.06) - 0.5), 0.12);
-  var c = base * light(n, q, lamp, flick) + vec3(0.6, 0.5, 0.4) * spec(n, q, lamp, 30.0) * 0.25;
+  var c = base * light(n, q, lamp, flick) * vec3(0.8, 0.82, 0.9) + vec3(0.6, 0.5, 0.4) * spec(n, q, lamp, 30.0) * 0.2;
   c *= 1.0 - 0.55 * seam;
   c = mix(c, vec3(0.75, 0.7, 0.62) * light(vec3(0.0, 0.0, 1.0), q, lamp, flick), clamp(rv, 0.0, 1.0) * 0.8);
   return c;
@@ -119,7 +119,7 @@ fn gourd(c: vec3<f32>, q: vec2<f32>, lamp: vec2<f32>, flick: f32, aa: f32, j: ve
   let u = r / GOURD_R;
   let nz = sqrt(max(1.0 - u * u * 0.85, 0.05));
   let n = normalize(vec3(p / GOURD_R * 0.92, nz));
-  var skin = mix(vec3(0.62, 0.38, 0.16), vec3(0.45, 0.25, 0.1), noise2(p * 9.0));
+  var skin = mix(vec3(0.82, 0.62, 0.32), vec3(0.62, 0.42, 0.18), noise2(p * 9.0));
   // the burnt band: triangles round the outside
   let a = atan2(p.y, p.x);
   let band = smoothstep(0.78, 0.8, u) * (1.0 - smoothstep(0.9, 0.92, u));
@@ -144,7 +144,7 @@ fn board(c: vec3<f32>, q: vec2<f32>, lamp: vec2<f32>, flick: f32, aa: f32, j: ve
   var o = c * (1.0 - 0.55 * sh);
   if (d > aa) { return o; }
   let grain = noise2(vec2(p.x * 38.0 + noise2(p * vec2(3.0, 1.5)) * 4.0, p.y * 2.0));
-  var wood = mix(vec3(0.42, 0.18, 0.09), vec3(0.6, 0.3, 0.15), grain);
+  var wood = mix(vec3(0.26, 0.13, 0.07), vec3(0.42, 0.23, 0.12), grain);
   wood *= 0.85 + 0.15 * noise2(p * vec2(140.0, 6.0));
   let edge = smoothstep(-0.03, 0.0, d);
   let n = normalize(vec3(normalize(p + vec2(1e-5)) * edge * 0.8, 1.0));
@@ -278,10 +278,10 @@ fn hosho(c: vec3<f32>, px: vec2<f32>, at: vec2<f32>, unit: f32, e: f32, seed: f3
   if (d > aa * 3.0 + 0.02) { return o; }
   let uu = length(p) / r;
   let n = normalize(vec3(p / r * 0.95, sqrt(max(1.0 - uu * uu * 0.9, 0.05))));
-  var skin = mix(vec3(0.66, 0.5, 0.2), vec3(0.45, 0.3, 0.12), noise2(p * 40.0 + i * 3.0));
+  var skin = mix(vec3(0.7, 0.6, 0.38), vec3(0.5, 0.4, 0.24), noise2(p * 40.0 + i * 3.0));
   // the stalk's scar, and the seam of the hole the seeds went in by, plugged
   skin = mix(skin, vec3(0.2, 0.12, 0.05), cover(length(p - vec2(0.018, -0.02)) - 0.008, aa));
-  let s = skin * light(n, p, lampq, flick) + vec3(1.0, 0.9, 0.7) * spec(n, p, lampq, 25.0) * 0.4;
+  let s = skin * light(n, p, lampq, flick) + vec3(1.0, 0.9, 0.7) * spec(n, p, lampq, 12.0) * 0.12;
   // shaken: a little blur round its edge, as a moving thing exposes
   let soft = aa + 0.03 * e;
   return mix(o, s, cover(d, soft));
