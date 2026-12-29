@@ -132,9 +132,10 @@ fn water_colour(y: f32) -> vec3<f32> {
   return vec3<f32>(0.14, 0.35, 0.5);
 }
 
-// how far out (0 the steps, 1 the bottom) a height on the screen is
+// how far out (0 the steps, 1 the bottom) a height on the screen is: the inverse of lib.rs `point` and
+// the same as its `place`, so a finger's heap is drawn under the finger
 fn d_of(y: f32) -> f32 {
-  return pow(max(y - Y_WATER, 0.0) / (1.0 - Y_WATER), 1.25);
+  return pow(max(y - Y_WATER, 0.0) / (1.0 - Y_WATER), 0.8);
 }
 
 // the swells, as a cel painter cut a wave rolling in: its face toward you in two flat tones, deeper as it
@@ -161,6 +162,8 @@ fn swells(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     }
     let amp = a.z * taper;
     if (amp < 0.04 || dc < 0.006) { continue; }
+    // a finger's arc is gone once its middle has reached the steps (its ends don't run on alone)
+    if (mine && a.x < 0.0) { continue; }
     // shoaling: nearer the steps the wave stands taller; nearer you, the picture's perspective makes it deeper
     let stand = 1.0 + 1.2 * clamp(1.0 - dc / 0.3, 0.0, 1.0);
     let th = (0.024 + 0.075 * amp) * (0.45 + 0.9 * dc) * stand;
@@ -169,12 +172,12 @@ fn swells(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     let cut = xs * 3.2 + f32(i) * 0.37;
     let saw = fract(cut);
     let tall = 0.35 + 0.65 * hash2(vec2<f32>(floor(cut), f32(i)));
-    let teeth = saw * saw * 0.02 * (0.4 + dc) * tall * clamp(amp * 2.5 - 0.4, 0.0, 1.0);
+    let teeth = saw * saw * 0.011 * (0.4 + dc) * tall * clamp(amp * 2.5 - 0.4, 0.0, 1.0);
     if (d > dc - teeth && d < dc + th) {
       // the face: its upper half lighter (the light through the crest), its lower half the shadow under it
       let u0 = (d - dc) / th;
       c = c0 * select(0.66, 0.84, u0 < 0.45);
-      let lip = 0.005 + 0.012 * dc + select(0.0, 0.006, mine) + 0.006 * amp;
+      let lip = 0.006 + 0.012 * dc + select(0.0, 0.004, mine) + 0.008 * amp;
       if (d < dc + lip) {
         if (mine) { c = vec3<f32>(0.97, 0.97, 0.92); }
         else if (b.z > 0.5) { c = vec3<f32>(0.9, 0.93, 0.9); }
@@ -192,7 +195,8 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
   let xs = q.x * 7.0;
   for (var i = 0; i < 10; i = i + 1) {
     let p = fld(vec2<f32>(f32(i) + 0.5, 3.5));
-    if (p.z < 0.01) { continue; }
+    // drawn while the finger is down: let go, the water it heaped has gone in with its swell
+    if (p.z < 0.01 || p.w < 0.5) { continue; }
     let dx = abs(xs - p.x);
     let lift = min(p.z, 1.6);
     let half = 0.45 + 0.2 * lift;
@@ -202,8 +206,7 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
       let dk = p.y - 0.01;
       // the heap: the water mounded under the finger, the shadow on its far side
       if (d > dk - th * 0.6 && d < dk + th) {
-        c = c0 * select(0.7, 1.12, d < dk + th * 0.3);
-        if (d < dk - th * 0.6 + 0.006 + 0.008 * p.y) { c = vec3<f32>(0.97, 0.97, 0.92); }
+        c = c0 * select(0.72, 1.15, d < dk + th * 0.3);
       }
     }
     // held: the path the swells run in by, a lighter lane to the steps

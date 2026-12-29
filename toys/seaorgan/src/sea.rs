@@ -41,7 +41,7 @@ impl Swell {
     /// (a finger's most, as a ring's arc spreading from where it touched).
     pub fn bow(&self) -> f64 {
         if self.kind == 2 {
-            0.05
+            0.022
         } else {
             0.03
         }
@@ -199,7 +199,8 @@ impl Sea {
                 xc,
                 w: 3.5,
                 d0,
-                slope: -0.02,
+                // (leaning as the wake does, so the opening isn't a hatching of crossed lines)
+                slope: 0.03,
                 v: 0.19,
                 amp,
                 born: 0.0,
