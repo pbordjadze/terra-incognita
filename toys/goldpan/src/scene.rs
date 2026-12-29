@@ -4,9 +4,9 @@
 //! `card.wgsl` turns into the photograph's fine texture. Gold shows as it does in a black-and-white
 //! photograph of a pan: by its glints.
 
+use crate::cam::Cam;
 use crate::pan::{Grain, Rng, BOTTOM};
 use crate::round::{Mark, Stage};
-use toy_kit::paint::Painter;
 
 /// What one card shows.
 pub struct Look<'a> {
@@ -16,10 +16,14 @@ pub struct Look<'a> {
     pub marks: &'a [Mark],
     pub weighing: Mark,
     pub weights_on: u32,
+    /// how clean the pan being weighed was: which of its gold went to the scale (`Pan::clean`)
+    pub clean: f32,
     /// the stage's seconds, and the card's number
     pub t: f64,
     pub card: i64,
     pub water: [f32; 2],
+    /// how much water the pan holds (1 full: `Pan::held`)
+    pub held: f32,
     pub tilt: [f32; 2],
     /// the shake now (0..), and the hand's jolt for the pan's jiggle
     pub shake: f32,
@@ -64,8 +68,8 @@ impl Place {
     /// Where the `i`th round's poke stands, in a row along the rock's front.
     pub fn poke(&self, i: usize) -> [f32; 2] {
         [
-            self.size[0] * (0.2 + 0.195 * i as f32),
-            self.size[1] * (0.895 + 0.006 * (i % 2) as f32),
+            self.size[0] * (0.275 + 0.15 * i as f32),
+            self.size[1] * (0.925 + 0.006 * (i % 2) as f32),
         ]
     }
 }
@@ -81,7 +85,7 @@ pub fn grey(v: f32, a: f32) -> [f32; 4] {
 }
 
 /// Paints the card for `look` into the painter (one render clears and draws it).
-pub fn paint(pt: &mut Painter, at: Place, look: &Look) {
+pub fn paint(pt: &mut Cam, at: Place, look: &Look) {
     creek(pt, at, look.card);
     crate::rock::slab(pt, at);
     let k = at.r * 0.035;
@@ -91,12 +95,12 @@ pub fn paint(pt: &mut Painter, at: Place, look: &Look) {
     crate::grains::contents(pt, pan, look);
     water(pt, pan, look);
     crate::hands::hands(pt, pan);
-    crate::rock::pokes(pt, at, look);
     crate::scale::things(pt, at, pan, look);
+    crate::rock::pokes(pt, at, look);
 }
 
 /// The creek round the pan: shallow water over the stones of its bed, the current drawing streaks of sky.
-fn creek(pt: &mut Painter, at: Place, card: i64) {
+fn creek(pt: &mut Cam, at: Place, card: i64) {
     let [w, _] = at.size;
     let bottom = at.rock_top();
     let mut r = Rng::new(17);
@@ -152,7 +156,7 @@ fn creek(pt: &mut Painter, at: Place, card: i64) {
 }
 
 /// The steel pan: its shadow in the creek, the rim catching the sky, the sloping side, the dark bottom.
-fn vessel(pt: &mut Painter, at: Place, look: &Look) {
+fn vessel(pt: &mut Cam, at: Place, look: &Look) {
     let r = at.r;
     let c = at.c;
     // tipped, the bottom's middle shifts toward the low lip as the far side sinks from the eye
@@ -200,7 +204,7 @@ fn vessel(pt: &mut Painter, at: Place, look: &Look) {
 
 /// The water in the pan: tipped, it runs to the low side and the high side's bed stands out of it, the
 /// water's edge a bright line across the pan; the sky on it; rings while it is shaken.
-fn water(pt: &mut Painter, at: Place, look: &Look) {
+fn water(pt: &mut Cam, at: Place, look: &Look) {
     let r = at.r;
     let w = look.water;
     let m = (w[0] * w[0] + w[1] * w[1]).sqrt();
@@ -210,7 +214,8 @@ fn water(pt: &mut Painter, at: Place, look: &Look) {
         [0.0, -1.0]
     };
     // how far from the middle the water's edge lies, along the tip (toward the high side, negative)
-    let edge = 0.95 - 2.6 * m;
+    // (the less water the pan holds, the less of it runs down to the lip)
+    let edge = 0.95 - 2.6 * m * (0.3 + 0.7 * look.held.clamp(0.0, 1.0));
     for i in 0..18 {
         // the body of the water, from the low lip back to its edge
         let u = i as f32 / 17.0;

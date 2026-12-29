@@ -104,6 +104,7 @@ pub struct Sound {
     low: OnePole,
     /// the washes' and the grit's top, held under the hiss of static
     top: OnePole,
+    top2: OnePole,
     /// bubbles a wash carries: age (s) and pitch
     bubbles: [(f32, f32); 6],
     slosh: f32,
@@ -138,6 +139,7 @@ impl Sound {
             click_env: 0.0,
             low: OnePole::default(),
             top: OnePole::default(),
+            top2: OnePole::default(),
             bubbles: [(1.0, 800.0); 6],
             slosh: 0.0,
         }
@@ -184,6 +186,35 @@ impl Sound {
         }
     }
 
+    /// Sand washing over the lip: a rush of water and grit, and the bubbles it carries down, with the
+    /// shake's grit, held low (water and gravel, never the hiss of static).
+    fn wash(&mut self, pk: f32, run: f32, wob: f32, grit: f32, dt: f32, sr: f32) -> f32 {
+        let mut wash = 0.0;
+        if self.due(WASH, dt) {
+            wash = 0.8;
+            if let Some(b) = self.bubbles.iter_mut().find(|b| b.0 > 0.05) {
+                *b = (0.0, 500.0 + 1100.0 * self.noise.uniform());
+            }
+        }
+        let hiss = self
+            .hiss
+            .tick(pk * (0.15 * run + wash), 520.0 + 260.0 * wob, 0.7, sr)
+            .band
+            * 0.55;
+        let mut bubble = 0.0;
+        for b in self.bubbles.iter_mut() {
+            if b.0 < 0.05 {
+                // a bubble's ring rises as it shrinks toward the surface
+                let f = b.1 * (1.0 + 4.0 * b.0);
+                bubble += (TAU * f * b.0).sin() * (-b.0 / 0.012).exp() * 0.12;
+                b.0 += dt;
+            }
+        }
+        // (twice low-passed: water and gravel, never the hiss of static)
+        let hiss = self.top.low(hiss + grit + bubble, 2000.0, sr);
+        self.top2.low(hiss, 2400.0, sr) * 1.3
+    }
+
     fn sample(&mut self, sr: f32) -> f32 {
         let dt = 1.0 / sr;
         let shake = self.shake.to(self.ears.shake.get().clamp(0.0, 1.6), 0.002);
@@ -200,7 +231,7 @@ impl Sound {
         // the sand's grit under the shake: pink, not white, so it is sand in water and not static
         let grit = self
             .grit
-            .tick(pk * shake * (0.3 + 0.7 * bed), 2300.0, 1.1, sr)
+            .tick(pk * shake * (0.3 + 0.7 * bed), 1500.0, 1.1, sr)
             .band
             * 0.3;
         // a nugget knocking the steel, once, as it shows
@@ -222,29 +253,7 @@ impl Sound {
         let water = self.water.tick(pk, 380.0 + 900.0 * run * wob, 0.9, sr).band
             * (0.02 + 0.22 * run)
             * wob;
-        // sand washing over the lip: a rush of water and grit, and the bubbles it carries down
-        let mut wash = 0.0;
-        if self.due(WASH, dt) {
-            wash = 0.8;
-            if let Some(b) = self.bubbles.iter_mut().find(|b| b.0 > 0.05) {
-                *b = (0.0, 500.0 + 1100.0 * self.noise.uniform());
-            }
-        }
-        let hiss = self
-            .hiss
-            .tick(pk * (0.15 * run + wash), 1000.0 + 500.0 * wob, 0.8, sr)
-            .band
-            * 0.55;
-        let mut bubble = 0.0;
-        for b in self.bubbles.iter_mut() {
-            if b.0 < 0.05 {
-                // a bubble's ring rises as it shrinks toward the surface
-                let f = b.1 * (1.0 + 4.0 * b.0);
-                bubble += (TAU * f * b.0).sin() * (-b.0 / 0.012).exp() * 0.12;
-                b.0 += dt;
-            }
-        }
-        let hiss = self.top.low(hiss + grit + bubble, 6500.0, sr);
+        let hiss = self.wash(pk, run, wob, grit, dt, sr);
         // pebbles into the creek: a falling bloop
         if self.due(PEBBLE, dt) {
             if let Some(p) = self.plops.iter_mut().find(|p| p.0 > 0.08) {

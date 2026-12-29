@@ -10,6 +10,7 @@
 //! through a hood (`scene.rs` paints each card's photograph, `card.wgsl` prints it and flips it). The
 //! sound is the machine's own and the pan's (`sound.rs`).
 
+mod cam;
 pub mod grains;
 mod hands;
 pub mod pan;
@@ -35,11 +36,14 @@ const LEAN: f64 = 0.22;
 /// Below this lean the phone is only being held (a hand on a sofa trembles).
 const DEAD: f64 = 0.035;
 /// How slowly the held position follows the phone during a round (s), and while no one pans (s).
-const NEUTRAL_EASE: f64 = 25.0;
+const NEUTRAL_EASE: f64 = 60.0;
 const IDLE_EASE: f64 = 0.8;
-/// For this long after a round starts the held position follows fast (s), as the phone comes up.
-const FRESH_S: f64 = 0.8;
-const FRESH_EASE: f64 = 0.3;
+/// Held still this long (s), a lean smaller than `SETTLE` is the new way it is held, not a tip: it is
+/// taken up in `SETTLE_EASE` (a phone that came up into the hands as the round began, or a hold that
+/// crept); a bigger lean is a tip, however long it is held.
+const STILL_S: f64 = 0.4;
+const SETTLE: f64 = 0.14;
+const SETTLE_EASE: f64 = 0.5;
 /// A finger dragged this share of the screen's width tips the pan fully.
 const DRAG: f64 = 0.22;
 
@@ -67,7 +71,7 @@ struct Finger {
 
 pub struct Goldpan {
     round: Round,
-    painter: Painter,
+    cam: cam::Cam,
     sheet: Layer,
     viewer: Backdrop,
     order: Vec<u32>,
@@ -85,8 +89,9 @@ pub struct Goldpan {
     hands: Hands,
     motion_last: Option<[f64; 3]>,
     motion_age: f64,
-    /// seconds left of a round's start, while the held position follows fast
-    fresh_s: f64,
+    /// the last gravity, and how long the phone has been held still
+    g_last: Option<[f64; 3]>,
+    still_g: f64,
 }
 
 /// A vector made a unit long (None if it isn't a number or is nothing).
@@ -138,13 +143,21 @@ impl Goldpan {
         );
         let g = ctx.sensors.gravity.and_then(unit);
         if let Some(g) = g {
+            // how long the phone has been held still (turning under about 8° a second)
+            let turn = self.g_last.map_or(0.0, |l| {
+                let d = [g[0] - l[0], g[1] - l[1], g[2] - l[2]];
+                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt() / dt.max(1e-3)
+            });
+            self.g_last = Some(g);
+            self.still_g = if turn < 0.15 { self.still_g + dt } else { 0.0 };
             let n = self.neutral.get_or_insert(g);
-            // just after a round starts, the held position follows fast (the phone still coming up into
-            // the hands); then slowly
+            let d0 = lean(g, *n);
+            // the held position follows slowly while a person pans, but a small lean held still is
+            // taken up soon (the hold settling), and while no one pans it follows the phone
             let ease = if !panning_person {
                 IDLE_EASE
-            } else if self.fresh_s > 0.0 {
-                FRESH_EASE
+            } else if self.still_g > STILL_S && d0[0].hypot(d0[1]) < SETTLE {
+                SETTLE_EASE
             } else {
                 NEUTRAL_EASE
             };
@@ -160,7 +173,6 @@ impl Goldpan {
                 tilt = [d[0] * s, d[1] * s];
             }
         }
-        self.fresh_s = (self.fresh_s - dt).max(0.0);
         // (the shake's level is held between the motion's samples: when they stop coming, a platform that
         // stopped sending them, the hand has let go)
         let m = ctx.sensors.motion;
@@ -195,7 +207,6 @@ impl Goldpan {
             // no tip (only a finger's drag tips the pan in its first frame)
             if let Some(g) = g {
                 self.neutral = Some(g);
-                self.fresh_s = FRESH_S;
             }
             tilt = self.finger.as_ref().map_or([0.0; 2], |f| {
                 [
@@ -260,16 +271,19 @@ impl Goldpan {
             marks: &self.round.marks,
             weighing: self.round.weighing,
             weights_on: self.round.weights_on(stage_t),
+            clean: self.round.clean,
             t: stage_t,
             card,
             water: self.round.pan.water,
+            held: self.round.pan.held,
             tilt: self.round.pan.tilt,
             shake: self.round.pan.shake,
             jolt: if self.still { [0.0; 2] } else { self.jolt },
         };
-        scene::paint(&mut self.painter, at, &look);
+        self.cam.aim(at, self.round.stage, stage_t);
+        scene::paint(&mut self.cam, at, &look);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.painter.render(
+        self.cam.pt.render(
             &ctx.gpu,
             &mut enc,
             &self.sheet.view,
@@ -319,7 +333,7 @@ impl Toy for Goldpan {
         };
         Ok(Goldpan {
             round,
-            painter: Painter::new(&ctx.gpu),
+            cam: cam::Cam::new(Painter::new(&ctx.gpu)),
             sheet,
             viewer,
             order: Vec::with_capacity(1400),
@@ -336,7 +350,8 @@ impl Toy for Goldpan {
             hands: Hands::default(),
             motion_last: None,
             motion_age: 0.0,
-            fresh_s: 0.0,
+            g_last: None,
+            still_g: 0.0,
         })
     }
 
@@ -357,6 +372,14 @@ impl Toy for Goldpan {
         match e.phase {
             Phase::Down => {
                 if self.finger.is_none() {
+                    // a touch knocks the pan, as a panner taps its side to settle the gold: it jumps,
+                    // its bed is shaken a moment, and the card in view shows it at once
+                    self.rub = self.rub.max(0.8);
+                    let c = self.pan_pt();
+                    let d = [(p[0] - c[0]) as f32, (p[1] - c[1]) as f32];
+                    let m = d[0].hypot(d[1]).max(1.0);
+                    self.jolt = [-d[0] / m * 0.8, -d[1] / m * 0.8];
+                    self.drawn = None;
                     self.finger = Some(Finger {
                         id: e.id,
                         down: p,
@@ -428,8 +451,8 @@ impl Toy for Goldpan {
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                r.signed() * 2.0 * ppp,
                 r.signed() * 3.0 * ppp,
+                r.signed() * 4.5 * ppp,
                 r.signed() * 0.002,
                 (card.rem_euclid(9973)) as f32,
                 flip as f32,
@@ -473,7 +496,7 @@ impl Toy for Goldpan {
             })
             .collect();
         Some(info::Demo::new(
-            "Shake to settle the gold, tip to wash. Or rub the pan, then drag it.",
+            "Shake to settle the gold, tip to wash. Or tap the pan, then drag it.",
             vec![
                 info::Stroke {
                     start: 0.3,
@@ -488,8 +511,8 @@ impl Toy for Goldpan {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Bonanza Creek, the Klondike, 1896. Why does the water take the gravel and leave the gold?",
-            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water carries the gravel over the lip. Tip too soon and the gold goes too.",
-            "The rules are above. Shake the phone, then tip it away from you. Or rub the pan with a finger, then drag it. Pass it on: each pan's gold fills a poke.",
+            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water takes the gravel over the lip. Too soon, and the gold goes too.",
+            "The rules are above. Shake the phone, then tip it away. Or tap or rub the pan, then drag it. Pass it on: each pan fills a poke.",
         ]))
     }
 
