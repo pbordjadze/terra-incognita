@@ -319,10 +319,11 @@ pub fn finish(p: &mut Painter, c: &Course, v: &View, sa: f64, sb: f64) {
     }
 }
 
-/// The board at the run's end: a white face on two legs, its figures brushed in black sand.
+/// The board at the run's end, beside it: a slab of dark sand on two stakes, its figures brushed out of
+/// it so the light shows through (the board the rounds are kept on, `board.rs`).
 fn clock_board(p: &mut Painter, c: &Course, v: &View, s: f64) {
-    let u0 = -1.9;
-    let u1 = 1.9;
+    let u0 = 1.5;
+    let u1 = 5.3;
     let base = 0.0;
     let pt = |u: f64, h: f64| v.eye.see(on_run(c, s, u, base + h));
     for u in [u0 + 0.3, u1 - 0.3] {
@@ -340,10 +341,10 @@ fn clock_board(p: &mut Painter, c: &Course, v: &View, s: f64) {
     else {
         return;
     };
-    quad(p, [a0, a1, b0, b1], grey(0.96));
-    let fr = (v.eye.px(z) * 0.05).max(0.7);
+    quad(p, [a0, a1, b0, b1], grey(0.17));
+    let fr = (v.eye.px(z) * 0.09).max(0.7);
     for (x, y) in [(a0, a1), (a1, b1), (b1, b0), (b0, a0)] {
-        p.line(x, y, fr, 0.8, grey(0.2));
+        p.line(x, y, fr, fr, grey(0.2));
     }
     if let Some((t, done)) = v.mood.time {
         let h = (a0[1] - b0[1]).abs() * 0.62;
@@ -354,7 +355,7 @@ fn clock_board(p: &mut Painter, c: &Course, v: &View, s: f64) {
             [x, b0[1] + h * 0.3],
             h,
             done,
-            grey(DARK),
+            grey(0.93),
         );
     }
 }

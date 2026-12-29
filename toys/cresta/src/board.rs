@@ -1,10 +1,11 @@
-//! The board at the finish: over it, the round just ridden, its time brushed large (a flourish under it in
-//! the rider's sand if it's the best on the board) or a shuttlecock for a flight out (its fallers are the
-//! Shuttlecock Club); each player's row in their tinted sand with their own mark, their best time brushed
-//! out in black sand figures as the hand writes them, a shuttlecock for each flight out, a tick a round;
-//! below it the next rider waiting at the top beside their toboggan, who leans and crouches as the phone
-//! (or a finger) does, and is off when it plainly leans. And the brush's sweep that clears the table
-//! between one scene and the next.
+//! The board by the finish: a slab of dark sand heaped on the glass beside the run, and each player's row
+//! brushed out of it so the light shows through: their toboggan in their tinted sand with their own mark,
+//! their best time large (the newest written as the hand goes, a flourish under it in the rider's sand
+//! if it's the board's best), a large shuttlecock for each flight out (its fallers are the Shuttlecock
+//! Club), a tick a round; the rows not yet ridden hold only their toboggans, waiting. On the run below,
+//! the next rider steps up carrying their toboggan, sets it down and waits, leaning and crouching as the
+//! phone (or a finger) does, and is off when it plainly leans. And the brush's sweep that clears the
+//! table between one scene and the next.
 
 use crate::game::{PLAYERS, TINTS};
 use crate::run::Hands;
@@ -118,8 +119,8 @@ pub fn write(p: &mut Painter, text: &str, at: [f32; 2], h: f32, done: f32, col: 
     }
 }
 
-/// A shuttlecock: its cork and its feathers.
-fn shuttlecock(p: &mut Painter, at: [f32; 2], h: f32) {
+/// A shuttlecock: its cork and its feathers, in `col`.
+fn shuttlecock(p: &mut Painter, at: [f32; 2], h: f32, col: [f32; 4]) {
     let cork = [at[0], at[1] + h * 0.85];
     for k in 0..5 {
         let a = -0.5 + k as f32 * 0.25;
@@ -128,7 +129,7 @@ fn shuttlecock(p: &mut Painter, at: [f32; 2], h: f32) {
             [at[0] + a * h * 0.7, at[1]],
             (h * 0.05).max(0.7),
             1.0,
-            grey(0.3),
+            col,
         );
     }
     p.line(
@@ -136,15 +137,14 @@ fn shuttlecock(p: &mut Painter, at: [f32; 2], h: f32) {
         [at[0] + h * 0.33, at[1] + h * 0.1],
         (h * 0.04).max(0.6),
         1.0,
-        grey(0.3),
+        col,
     );
-    p.disc(cork, h * 0.16, 1.0, grey(DARK));
+    p.disc(cork, h * 0.16, 1.0, col);
 }
 
-/// A player's own mark, in black sand on their seat: a ring, a cross, a bar, two dots.
-fn emblem(p: &mut Painter, at: [f32; 2], w: f32, player: usize) {
+/// A player's own mark on their seat: a ring, a cross, a bar, two dots.
+fn emblem(p: &mut Painter, at: [f32; 2], w: f32, player: usize, ink: [f32; 4]) {
     let r = w * 0.055;
-    let ink = grey(DARK);
     let th = (w * 0.018).max(0.7);
     match player % PLAYERS {
         0 => p.ring(at, r, th, 0.8, ink),
@@ -166,15 +166,16 @@ fn emblem(p: &mut Painter, at: [f32; 2], w: f32, player: usize) {
     }
 }
 
-/// A toboggan from above, as an emblem: its seat in its player's sand, their mark on it.
-fn sled(p: &mut Painter, at: [f32; 2], w: f32, player: usize) {
+/// A toboggan from the side, as an emblem: its seat in its player's sand (`k` how bright), their mark on
+/// it, its runners in `ink`.
+fn sled(p: &mut Painter, at: [f32; 2], w: f32, player: usize, k: f32, ink: [f32; 4]) {
     let col = TINTS[player % PLAYERS];
     p.line(
         [at[0] - w * 0.5, at[1]],
         [at[0] + w * 0.5, at[1]],
         w * 0.16,
         1.0,
-        tint(col, 0.85),
+        tint(col, k),
     );
     for y in [-0.2, 0.2] {
         p.line(
@@ -182,10 +183,10 @@ fn sled(p: &mut Painter, at: [f32; 2], w: f32, player: usize) {
             [at[0] + w * 0.58, at[1] + w * y],
             (w * 0.025).max(0.6),
             1.0,
-            grey(DARK),
+            ink,
         );
     }
-    emblem(p, at, w, player);
+    emblem(p, at, w, player, grey(DARK));
 }
 
 /// Each player's row, for the board.
@@ -195,7 +196,7 @@ pub struct Row {
     pub out: usize,
 }
 
-/// The board's place on the table (px): its sides, its top, a row's height and its foot.
+/// The board's place on the table (px): the slab's sides, top and foot, a row's height, the run below it.
 struct Place {
     w: f32,
     h: f32,
@@ -204,139 +205,180 @@ struct Place {
     top: f32,
     row_h: f32,
     bottom: f32,
-    snow: f32,
+    ice: f32,
 }
 
 impl Place {
     fn new(size: [f32; 2]) -> Place {
         let [w, h] = size;
-        let top = h * 0.2;
-        let row_h = h * 0.085;
+        let top = h * 0.07;
+        let row_h = h * 0.145;
         Place {
             w,
             h,
-            left: w * 0.12,
-            right: w * 0.88,
+            left: w * 0.05,
+            right: w * 0.95,
             top,
             row_h,
-            bottom: top + row_h * (PLAYERS as f32 + 0.6),
-            snow: h * 0.72,
+            bottom: top + row_h * PLAYERS as f32 + h * 0.03,
+            ice: h * 0.82,
         }
     }
 }
 
-/// The snow the board stands in, the valley's far edge and a few trees on it.
-fn snowfield(p: &mut Painter, at: &Place) {
-    let (w, h, snow) = (at.w, at.h, at.snow);
-    p.line(
-        [-w * 0.2, snow + h * 0.2],
-        [w * 1.2, snow + h * 0.2],
-        h * 0.2,
-        h * 0.02,
-        grey(0.93),
-    );
-    for (x, tall) in [
-        (0.06, 0.07),
-        (0.16, 0.05),
-        (0.84, 0.06),
-        (0.93, 0.08),
-        (0.27, 0.035),
-        (0.74, 0.04),
-    ] {
-        let (x, tall) = (w * x, h * tall);
-        for k in 0..6 {
-            let f = (k as f32 + 0.5) / 6.0;
-            let y = snow - tall * (0.1 + 0.9 * f) + tall * 0.04;
-            let half = tall * 0.32 * (1.0 - f);
-            p.line(
-                [x - half, y],
-                [x + half, y],
-                (tall / 10.0).max(0.8),
-                1.0,
-                grey(0.3),
-            );
-        }
-        p.line(
-            [x, snow],
-            [x, snow - tall],
-            (tall * 0.03).max(0.6),
-            0.8,
-            grey(0.3),
-        );
-    }
-}
+/// Brushed-out light, on the slab's dark sand.
+const LIGHT: f32 = 0.93;
 
-/// The board's frame, brushed in four strokes, its lintel and its two legs.
-fn frame(p: &mut Painter, at: &Place) {
-    let fr = (at.w * 0.012).max(1.0);
-    for x in [at.left + at.w * 0.06, at.right - at.w * 0.06] {
+/// The slab: dark sand heaped on the glass beside the run, its edges ragged where the brush left them,
+/// the two stakes it stands on.
+fn slab(p: &mut Painter, at: &Place) {
+    let (w, h) = (at.w, at.h);
+    for x in [at.left + w * 0.12, at.right - w * 0.12] {
         p.line(
             [x, at.bottom],
-            [x, at.snow + at.h * 0.015],
-            fr * 1.2,
+            [x, at.ice - h * 0.035],
+            w * 0.014,
             1.5,
+            grey(0.22),
+        );
+    }
+    let n = 40;
+    let bh = (at.bottom - at.top) / n as f32;
+    for i in 0..n {
+        let y = at.top + bh * (i as f32 + 0.5);
+        let j = (i * 7919 % 13) as f32 / 13.0 - 0.5;
+        let k = (i * 104_729 % 11) as f32 / 11.0 - 0.5;
+        p.line(
+            [at.left + j * w * 0.025, y],
+            [at.right + k * w * 0.025, y + j * bh * 0.4],
+            bh * 1.1,
+            bh * 0.9,
+            grey(0.17 + 0.05 * (j * k + 0.25)),
+        );
+    }
+    // a few grains thrown off its edges
+    for i in 0..24 {
+        let f = i as f32 / 24.0;
+        let side = if i % 2 == 0 { at.left } else { at.right };
+        let y = at.top + (at.bottom - at.top) * ((f * 7.3).fract());
+        let dx =
+            (((i * 31) % 7) as f32 / 7.0 + 0.3) * w * 0.02 * if i % 2 == 0 { -1.0 } else { 1.0 };
+        p.disc([side + dx, y], w * 0.004, 0.8, grey(0.25));
+    }
+}
+
+/// The run below the board, side on: its last stretch going uphill past the finish, the lip of its bank,
+/// and the snow.
+fn run_below(p: &mut Painter, at: &Place) {
+    let (w, h, y) = (at.w, at.h, at.ice);
+    p.line(
+        [-w * 0.1, y + h * 0.012],
+        [w * 1.1, y - h * 0.04],
+        h * 0.018,
+        h * 0.01,
+        grey(0.84),
+    );
+    p.line(
+        [-w * 0.1, y + h * 0.03],
+        [w * 1.1, y - h * 0.022],
+        (h * 0.004).max(0.8),
+        1.2,
+        grey(0.3),
+    );
+    for k in 0..5 {
+        let x = w * (0.08 + 0.22 * k as f32);
+        let yy = y + h * 0.03 - (x + w * 0.1) / (w * 1.2) * h * 0.052;
+        p.line(
+            [x, yy],
+            [x, yy - h * 0.05],
+            (w * 0.007).max(0.7),
+            1.0,
             grey(0.3),
         );
     }
-    let (l, r, t, b) = (at.left, at.right, at.top, at.bottom);
-    for (a, c) in [
-        ([l, t], [r, t]),
-        ([r, t], [r, b]),
-        ([r, b], [l, b]),
-        ([l, b], [l, t]),
-    ] {
-        p.line(a, c, fr, 1.5, grey(0.28));
-    }
-    p.line(
-        [l - at.w * 0.03, t - fr * 3.0],
-        [r + at.w * 0.03, t - fr * 3.0],
-        fr * 1.6,
-        1.5,
-        grey(DARK),
-    );
 }
 
-/// One player's row: their toboggan, their best time written as far as `done`, a shuttlecock for each
-/// flight out, a tick a round.
-fn row(p: &mut Painter, at: &Place, i: usize, r: &Row, done: f32) {
-    let (w, left, right) = (at.w, at.left, at.right);
-    let y = at.top + at.row_h * (i as f32 + 0.8);
+/// One player's row: their toboggan, their best time written as far as `done`, a large shuttlecock for
+/// each flight out, a tick a round; a row no one has ridden yet holds only their toboggan, waiting.
+fn row(p: &mut Painter, at: &Place, i: usize, r: &Row, done: f32, fresh: Option<Fresh>, b: f64) {
+    let w = at.w;
+    let y = at.top + at.h * 0.015 + at.row_h * (i as f32 + 0.5);
     let col = TINTS[i];
+    let light = grey(LIGHT);
+    let sw = w * 0.2;
+    let sx = at.left + w * 0.14;
     if r.runs == 0 {
-        // a row no one has ridden yet: a faint rule
-        p.line(
-            [left + w * 0.05, y],
-            [right - w * 0.05, y],
-            0.8,
-            1.0,
-            grey(0.82),
-        );
+        sled(p, [sx, y], sw * 0.85, i, 0.45, grey(0.4));
         return;
     }
-    sled(p, [left + w * 0.1, y], w * 0.11 * 1.3, i);
-    let fig = at.row_h * 0.55;
-    if let Some(t) = r.best {
-        write(
-            p,
-            &format!("{t:.2}"),
-            [left + w * 0.22, y - fig * 0.55],
-            fig,
-            done,
-            grey(DARK),
+    if fresh.is_some_and(|f| f.player == i) {
+        // the newest round's row: the sand brushed thinner behind it, so the light comes up through
+        let k = ((b - 0.4) / 0.4).clamp(0.0, 1.0) as f32;
+        p.line(
+            [at.left + w * 0.02, y],
+            [at.left + (at.right - at.left - w * 0.02) * k, y],
+            at.row_h * 0.42,
+            at.row_h * 0.12,
+            grey(0.3),
         );
     }
-    let x0 = left + w * 0.62;
-    for k in 0..r.out.min(3) {
-        shuttlecock(p, [x0 + k as f32 * fig * 0.75, y - fig * 0.5], fig * 0.85);
+    sled(p, [sx, y], sw, i, 0.95, light);
+    let x = at.left + w * 0.31;
+    // the figures as large as the row holds: five of them, and a tick's room after
+    let fig = (at.row_h * 0.6).min((at.right - w * 0.06 - x) / 3.6);
+    // the newest round's time as it is written (even if it isn't the rider's best); the others' best
+    let shown = match fresh {
+        Some(f) if f.player == i && f.time.is_some() => f.time,
+        _ => r.best,
+    };
+    if let Some(t) = shown {
+        let text = format!("{t:.2}");
+        write(p, &text, [x, y - fig * 0.5], fig, done, light);
+        if fresh.is_some_and(|f| f.best && f.player == i) {
+            // the best's flourish, in the rider's sand, brushed once the figures are done
+            let k = ((b - 2.1) / 0.5).clamp(0.0, 1.0) as f32;
+            let wide = fig * (0.8 * 4.0 + 0.32);
+            if k > 0.0 {
+                let y2 = y + fig * 0.68;
+                p.line(
+                    [x - fig * 0.1, y2],
+                    [x - fig * 0.1 + wide * k, y2 - fig * 0.05 * k],
+                    fig * 0.08,
+                    1.2,
+                    tint(col, 0.95),
+                );
+            }
+        }
+    }
+    let falls = r.out.min(3);
+    for k in 0..falls {
+        // the newest flight out comes last, drawn as its round is kept
+        let grow = if fresh.is_some_and(|f| f.player == i && f.time.is_none()) && k + 1 == falls {
+            ((b - 0.6) / 0.3).clamp(0.0, 1.0) as f32
+        } else {
+            1.0
+        };
+        if grow <= 0.0 {
+            continue;
+        }
+        // large in a row of falls only; small under the toboggan beside a time
+        let (hh, at_x, at_y) = if shown.is_some() {
+            let hh = fig * 0.42 * (0.6 + 0.4 * grow);
+            (hh, sx - sw * 0.3 + k as f32 * fig * 0.45, y + sw * 0.12)
+        } else {
+            let hh = fig * 1.25 * (0.6 + 0.4 * grow);
+            (hh, x + fig * 0.5 + k as f32 * fig * 1.15, y - hh * 0.5)
+        };
+        shuttlecock(p, [at_x, at_y], hh, light);
     }
     for k in 0..r.runs.min(8) {
-        let x = right - w * 0.04 - k as f32 * w * 0.018;
+        let tx = at.right - w * 0.03 - k as f32 * w * 0.016;
         p.line(
-            [x, y + fig * 0.15],
-            [x - w * 0.006, y + fig * 0.55],
+            [tx, y + fig * 0.62],
+            [tx - w * 0.005, y + fig * 0.9],
             0.9,
             0.8,
-            tint(col, 0.6),
+            tint(col, 0.9),
         );
     }
 }
@@ -349,121 +391,93 @@ pub struct Fresh {
     pub best: bool,
 }
 
-/// The next rider, at the top: whose turn, and the hands the phone (or a finger) gives now.
+/// The next rider: whose turn, and the hands the phone (or a finger) gives now.
 #[derive(Clone, Copy)]
 pub struct Waiting {
     pub player: usize,
     pub hands: Hands,
 }
 
-/// The board, `b` s after it came: the round just ridden over it, large; rows of those who have ridden;
-/// the newest round's row (`fresh_row`) written out as the hand goes; the next rider waiting at the foot.
+/// The board, `b` s after it came: a slab of dark sand by the run, each player's row brushed out of it
+/// (the newest written as the hand goes), and on the run below it the next rider stepping up to go.
 pub fn draw(
     p: &mut Painter,
     size: [f32; 2],
     rows: &[Row; PLAYERS],
     fresh: Option<Fresh>,
-    fresh_row: Option<usize>,
     waiting: Waiting,
     b: f64,
 ) {
     let at = Place::new(size);
-    snowfield(p, &at);
-    frame(p, &at);
+    run_below(p, &at);
+    slab(p, &at);
     let done = ((b - 0.6) / 1.4).clamp(0.0, 1.0) as f32;
     for (i, r) in rows.iter().enumerate() {
-        let d = if fresh_row == Some(i) { done } else { 1.0 };
-        row(p, &at, i, r, d);
-    }
-    if let Some(f) = fresh {
-        head(p, &at, f, b);
+        let d = if fresh.is_some_and(|f| f.player == i) {
+            done
+        } else {
+            1.0
+        };
+        row(p, &at, i, r, d, fresh, b);
     }
     rider(p, &at, waiting, b);
 }
 
-/// Over the board, the round just ridden: its time large, a flourish under a best; or a shuttlecock.
-fn head(p: &mut Painter, at: &Place, f: Fresh, b: f64) {
-    let (w, h) = (at.w, at.h);
-    let col = TINTS[f.player % PLAYERS];
-    let fig = h * 0.075;
-    let y = h * 0.075;
-    match f.time {
-        Some(t) => {
-            let text = format!("{t:.2}");
-            let wide = fig * (0.8 * 4.0 + 0.32);
-            let x = w * 0.56 - wide * 0.5;
-            let done = ((b - 0.6) / 1.4).clamp(0.0, 1.0) as f32;
-            write(p, &text, [x, y], fig, done, grey(DARK));
-            if f.best {
-                // the flourish, brushed once the figures are done
-                let k = ((b - 2.1) / 0.5).clamp(0.0, 1.0) as f32;
-                let y2 = y + fig * 1.25;
-                let x1 = x - fig * 0.2 + (wide + fig * 0.4) * k;
-                if k > 0.0 {
-                    p.line(
-                        [x - fig * 0.2, y2],
-                        [x1, y2 - fig * 0.06 * k],
-                        fig * 0.09,
-                        1.2,
-                        tint(col, 0.9),
-                    );
-                    p.line(
-                        [x, y2 + fig * 0.2],
-                        [x + (wide * 0.8) * k, y2 + fig * 0.18],
-                        fig * 0.05,
-                        1.0,
-                        tint(col, 0.8),
-                    );
-                }
-            }
-        }
-        None => {
-            let k = ((b - 0.6) / 0.3).clamp(0.0, 1.0) as f32;
-            if k > 0.0 {
-                shuttlecock(p, [w * 0.5, y], fig * 1.3 * (0.6 + 0.4 * k));
-            }
-        }
-    }
-    // the rider's own mark before it
-    sled(p, [w * 0.1, y + fig * 0.55], w * 0.1, f.player);
-}
+/// When the next rider has stepped up, carrying their toboggan in from the left (s into the board).
+pub const STEPPED_UP: f64 = 2.2;
 
-/// The next rider at the top, standing behind their toboggan with their hands on it: they crouch and
-/// lean as the phone (or the finger) does, and now and then rock it, ready.
+/// The next rider on the run below the board: they walk in carrying their toboggan, set it down at the
+/// line and stand behind it with their hands on it, crouching and leaning as the phone (or the finger)
+/// does, and now and then rocking it, ready.
 fn rider(p: &mut Painter, at: &Place, wt: Waiting, b: f64) {
     let (w, h) = (at.w, at.h);
+    let walk = ((b - 0.6) / (STEPPED_UP - 0.6)).clamp(0.0, 1.0) as f32;
+    let walking = walk < 1.0;
     let a = wt.hands.lean.abs().max(wt.hands.rake).min(1.0) as f32;
     let ready = ((b * 1.1).sin().max(0.0).powi(6)) as f32 * 0.5;
-    let push = a.max(ready);
-    let lean = wt.hands.lean as f32;
-    let y = h * 0.84;
-    let sw = w * 0.34;
-    let cx = w * 0.56 + push * sw * 0.08 + lean * sw * 0.05;
-    // the start: the ice leading off down the run
-    p.line(
-        [w * 0.3, y + sw * 0.12],
-        [w * 0.95, y + sw * 0.12],
-        sw * 0.09,
-        3.0,
-        grey(0.84),
-    );
-    sled(p, [cx, y], sw, wt.player);
+    let push = if walking { 0.0 } else { a.max(ready) };
+    let lean = if walking { 0.0 } else { wt.hands.lean as f32 };
+    let sw = w * 0.3;
+    let home = w * 0.42;
+    let ease = walk * walk * (3.0 - 2.0 * walk);
+    let cx = -w * 0.25 + (home + w * 0.25) * ease + push * sw * 0.08 + lean * sw * 0.05;
+    let ground = |x: f32| at.ice + h * 0.03 - (x + w * 0.1) / (w * 1.2) * h * 0.052;
+    let y = ground(cx) - sw * 0.12;
+    let stride = if walking {
+        ((b * 9.0).sin() as f32) * sw * 0.1
+    } else {
+        0.0
+    };
+    // carried: the toboggan held up at the hip; set down: on the ice
+    let carry = if walking { sw * 0.3 } else { 0.0 };
+    sled(p, [cx, y - carry], sw, wt.player, 0.85, grey(DARK));
     let ink = grey(DARK);
-    let bend = 0.12 + 0.2 * push;
-    let foot = [cx - sw * 0.78, y + sw * 0.1];
+    let bend = if walking { 0.02 } else { 0.12 + 0.2 * push };
+    let foot = [cx - sw * 0.78, ground(cx - sw * 0.78)];
     let hip = [
         cx - sw * 0.74 + push * sw * 0.04,
         y - sw * (0.42 - bend * 0.4),
     ];
     let sh = [
-        hip[0] + sw * (0.12 + bend * 0.6),
+        hip[0] + sw * (0.12 + bend * 0.6) - if walking { sw * 0.08 } else { 0.0 },
         hip[1] - sw * (0.26 - bend * 0.5) + lean * sw * 0.02,
     ];
     let r = (sw * 0.045).max(0.8);
-    p.line(foot, hip, r * 1.1, 1.0, ink);
-    p.line([foot[0] - sw * 0.08, foot[1]], hip, r * 1.1, 1.0, ink);
+    p.line([foot[0] + stride, foot[1]], hip, r * 1.1, 1.0, ink);
+    p.line(
+        [foot[0] - sw * 0.08 - stride, foot[1]],
+        hip,
+        r * 1.1,
+        1.0,
+        ink,
+    );
     p.line(hip, sh, r * 1.8, 1.0, ink);
-    p.line(sh, [cx - sw * 0.5, y - sw * 0.05], r * 0.8, 1.0, ink);
+    let hand = if walking {
+        [cx - sw * 0.5, y - carry]
+    } else {
+        [cx - sw * 0.5, y - sw * 0.05]
+    };
+    p.line(sh, hand, r * 0.8, 1.0, ink);
     let headc = [sh[0] + sw * 0.07, sh[1] - sw * 0.09];
     p.disc(headc, sw * 0.075, 1.0, ink);
     p.disc(

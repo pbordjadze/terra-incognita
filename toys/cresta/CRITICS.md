@@ -27,3 +27,24 @@ told apart (chalets, huts, crowds, the larch wood, bolder bridges, the finish's 
 run's end with the time). The board: the round's time large over it (a flourish and a chord for a best),
 each player's own mark, the next rider waiting at the top, leaning as the phone does. Evidence: a whole round
 by tilt (`plans/tilt.json`) and the flight out by touch (`plans/drag.json`).
+
+## Round 2 (fresh critic, Dec 28, 2026), and a playtest
+
+Liked: still beautiful; Shuttlecock now warns, the flight out is a moment, the effort shows (a time against
+a shuttlecock). Against: a clean run still about a minute behind the same centred figure; the board a large,
+nearly empty hand-drawn box that breaks the sand world; the rider from behind reads as a squatting frog; the
+time shown twice at once; the waiting rider only stands; "Or drag" doesn't say which way; -14.4 LUFS. The
+playtest's touch bots: only the swiper finished (the others flew out at Shuttlecock, as they should), but a
+tap or a hold changed almost nothing and made no sound.
+
+## Round 3, the maker's changes (Dec 29, 2026)
+
+Every touch answers at once: a finger down carves the knives across the ice toward its side (a scrape from
+that side, a tick in the hand) and leans the rider that way, harder the further out; down in the middle it
+rakes; a tap does either for a moment. The rounds start from Junction, as a new rider's do, so a clean
+round is about forty seconds (Junction Straight drawn steep, Shuttlecock tight enough that a rider must
+rake a little; one who leaves it alone flies out). The rider lies long and flat on a longer toboggan with
+the head low at its front, seen from higher behind. The board is a slab of dark sand by the run, each
+row brushed out of it: the four toboggans in their sands, a time large, a large shuttlecock for a fall; the
+board at the finish line is the same slab, so the time is written once in the world and kept on the board.
+The next rider walks in carrying their toboggan and sets it down. Mixed a little quieter (about -16.5 LUFS).

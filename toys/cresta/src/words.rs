@@ -3,12 +3,12 @@
 
 use toy_kit::info::{Exhibit, Style};
 
-pub const DEMO: &str = "Head first down the Cresta. Tilt to lean, tilt back to rake. Or drag.";
+pub const DEMO: &str = "Tilt to lean, tip back to rake. Or touch a side; the middle rakes.";
 
 pub const RULES: [&str; 3] = [
-    "The Cresta Run, St Moritz: 1,212 m of natural ice, ridden head first. You steer by leaning and slow by dragging the rakes on your boots.",
+    "The Cresta Run, St Moritz: natural ice, ridden head first from Junction, where every new rider starts. You steer by leaning and slow by dragging the rakes on your boots.",
     "Why keep a bend that throws riders out? Whoever reaches Shuttlecock too fast flies over its lip into the hay, so no one goes on too fast.",
-    "The rules are above. Tilt to lean, tilt the top back to rake, or drag. Pass the phone: each rider's time stays on the board.",
+    "The rules are above. Tilt to lean and tip the top back to rake, or touch the side to lean to and the middle to rake. Pass the phone: each rider's time stays on the board.",
 ];
 
 pub const STYLE: Style = Style {

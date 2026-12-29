@@ -2,10 +2,10 @@
 //! seen from just behind the rider. Rolling the phone leans the rider, and steers; pulling its top back
 //! drags the rakes on the boots, and slows a little. Each bend's bank carries the rider up its side as
 //! high as the speed needs; too fast into Shuttlecock and the rider flies over its lip into the hay
-//! (`run.rs`). A round is one run, from Top to the finish, under a minute for a good one; pass the phone
-//! and the next round is the next player's, each told by the colour of their toboggan's sand, and each
-//! round's time stays on the board at the finish (`game.rs`, `board.rs`). Left alone, a rider who knows
-//! the run rides it.
+//! (`run.rs`). A round is one run, from Junction to the finish, about forty seconds for a good one;
+//! pass the phone and the next round is the next player's, each told by the colour of their toboggan's
+//! sand, and each round's time stays on the board at the finish (`game.rs`, `board.rs`). Left alone, a
+//! rider who knows the run rides it.
 //!
 //! It is drawn as Gisèle and Nag Ansorge made their sand films near Lausanne: black quartz sand on a lit
 //! sheet of glass, moved with a brush between exposures, tinted sand for colour. Each frame is a new
@@ -24,7 +24,7 @@ pub mod scene;
 pub mod sound;
 mod words;
 
-use game::{Game, Input, Stage, TINTS};
+use game::{Finger, Game, Input, Stage, TINTS};
 use run::{Course, RUNUP};
 use std::sync::Arc;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -40,7 +40,7 @@ const EXPOSURES: f64 = 24.0;
 /// The drawing's sheet against the screen (the sand's grain is the camera's, at the screen's own size).
 const SHEET: f64 = 0.5;
 /// The pilot's toboggan: plain dark sand.
-const PLAIN: [f32; 3] = [0.42, 0.4, 0.38];
+const PLAIN: [f32; 3] = [0.62, 0.52, 0.42];
 
 pub struct Cresta {
     course: Course,
@@ -60,7 +60,8 @@ pub struct Cresta {
     still: bool,
     /// a finger: its id, where it came down and where it is (points)
     finger: Option<(u64, [f64; 2], [f64; 2])>,
-    touched: bool,
+    /// a finger came down since the last update: where (points)
+    touched: Option<[f64; 2]>,
     /// the camera as the rider flew out, and where it turns to (it stays there)
     out_from: Option<eye::Eye>,
     out_eye: Option<eye::Eye>,
@@ -86,6 +87,12 @@ impl Cresta {
             (self.size[0] as f64 * SHEET).max(1.0),
             (self.size[1] as f64 * SHEET).max(1.0),
         ]
+    }
+
+    /// A point's side of the screen: -1 its left edge, 1 its right (x in points).
+    fn side(&self, x: f64) -> f64 {
+        let half = (self.size[0] as f64 / self.ppp * 0.5).max(1.0);
+        ((x - half) / half).clamp(-1.0, 1.0)
     }
 
     fn tint(&self) -> [f32; 3] {
@@ -204,17 +211,12 @@ impl Cresta {
                 .game
                 .board()
                 .map(|(runs, best, out)| board::Row { runs, best, out });
-            let fresh = self
-                .game
-                .fresh
-                .and_then(|i| self.game.marks.get(i))
-                .map(|m| m.player as usize);
             let head = self.fresh_mark();
             let waiting = board::Waiting {
                 player: self.game.next as usize,
                 hands: self.game.hands,
             };
-            board::draw(&mut self.painter, sz, &rows, head, fresh, waiting, b);
+            board::draw(&mut self.painter, sz, &rows, head, waiting, b);
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -453,7 +455,7 @@ impl Toy for Cresta {
             drawn: None,
             still: ctx.reduce_motion,
             finger: None,
-            touched: false,
+            touched: None,
             out_from: None,
             out_eye: None,
             was: None,
@@ -519,7 +521,7 @@ impl Toy for Cresta {
             Phase::Down => {
                 if self.finger.is_none() {
                     self.finger = Some((e.id, p, p));
-                    self.touched = true;
+                    self.touched = Some(p);
                 }
             }
             Phase::Move => {
@@ -543,9 +545,18 @@ impl Toy for Cresta {
                 .sensors
                 .gravity
                 .filter(|g| g.iter().all(|v| v.is_finite())),
-            drag: self.finger.map(|f| [f.2[0] - f.1[0], f.2[1] - f.1[1]]),
-            touched: std::mem::take(&mut self.touched),
+            finger: self.finger.map(|f| Finger {
+                side: self.side(f.2[0]),
+                pull: f.2[1] - f.1[1],
+            }),
+            touched: self.touched.take().map(|p| self.side(p[0])),
         };
+        if let Some(side) = input.touched {
+            // a touch answers at once: the knives carve toward the side touched (a tick in the hand)
+            self.ears.carve.add(side.abs().max(0.3) as f32);
+            self.ears.carve_side.set(game::side_lean(side) as f32);
+            ctx.feel(Haptic::Tick);
+        }
         let was = self.game.stage;
         let ev = self.game.update(&self.course, &input, self.dt);
         let now = self.game.stage;
@@ -601,8 +612,9 @@ impl Toy for Cresta {
         Some(info::Demo::new(
             words::DEMO,
             vec![
-                info::Stroke::drag(0.3, 1.1, c, [c[0] - 70.0, c[1]]),
-                info::Stroke::drag(1.8, 1.1, c, [c[0], c[1] + 70.0]),
+                info::Stroke::hold(0.3, 1.0, [s[0] * 0.18, c[1]]),
+                info::Stroke::hold(1.6, 1.0, [s[0] * 0.82, c[1]]),
+                info::Stroke::hold(2.9, 1.0, c),
             ],
         ))
     }

@@ -51,10 +51,12 @@ turn (Shuttlecock's and Bulpetts' are sourced). The physics is a sketch: steel o
 rider's air drag, a bank as a quarter circle as high as it is wide, a lean pushing the toboggan across at
 up to 8.5 m/s², the rakes slowing it at up to 2.6 m/s² and less below 22 m/s (they slow, weakly; the
 sources say no more), and
-only Shuttlecock open to fly out of. It is tuned so that a rider who knows the run takes about 51 s from
-Top and is through Junction at about 19 s, as the Bott Cup's riders were; a rider who neither leans nor
-rakes reaches Shuttlecock at about 62 mph and flies out (on a good line it holds up to about 25 m/s, 56
-mph: `examples/tune.rs cock`). The valley's trees and mountains are drawn, not mapped; so are the poles at
+only Shuttlecock open to fly out of. Every round starts from Junction, as every rider's first rides do ("Only experienced riders can qualify
+to ride from Top"). It is tuned so that a rider who knows the run takes about 40 s from a standing start
+at Junction (the Bott Cup's riders, coming through Junction at speed from Top, took about 35 s from
+there); Junction Straight is drawn steep (1 in 5) and Shuttlecock tight, so that a rider who neither leans
+nor rakes comes into it at about 19.5 m/s, 44 mph, and flies out, while on a good line it holds about
+18.5 m/s 40 m before it (`examples/tune.rs cock`): a rider must rake a little. The valley's trees and mountains are drawn, not mapped; so are the poles at
 the run's lips, the start huts at Top and Junction, the chalets on the open slope under the village, the
 larch wood close round the long straight to Scylla, where the watchers stand (Junction, behind
 Shuttlecock's hay, Bulpetts, the finish) and the board at the run's end. Invented for the game: the
@@ -94,6 +96,10 @@ direction, the scene's perspective drawing (theirs were drawn by eye), the board
 ring, a cross, a bar, two dots), and the sweep of the brush that clears the table between the run and
 the board.
 
+The board by the finish is a slab of the same dark sand heaped on the glass beside the run, its rows
+brushed out of it so the light shows through, as she drew *Le petit garçon qui vola la lune* by
+uncovering a darkened table; the newest row's sand is brushed thinner, so it glows.
+
 ## The sound
 
 - **Swiss Films portrait** (above): *Les Corbeaux* and *Fantasmatic*, "Sound illustration: Bernard
@@ -111,6 +117,7 @@ lip, a clack landing after a leap, footsteps in the snow and the dive at Top, th
 Shuttlecock's lip and the crump into the hay; the watchers (`crowd.rs`): their murmur, their call as a
 rider comes into Shuttlecock too fast, their clapping for a faller who waves and at the finish; at the
 board, the brush's swish, a struck glass for each figure written (A pentatonic), three for the board's
-best, and a wood knock for a shuttlecock. All through a tape stage after a Nagra
+best, and a wood knock for a shuttlecock; a finger coming down, the steel carving across the ice toward its
+side. All through a tape stage after a Nagra
 of the period (wow, flutter, soft saturation, the top rolled off, hiss). Invented: that Pichon used a
 Nagra (the sources don't say what he recorded on), and every sound's making.

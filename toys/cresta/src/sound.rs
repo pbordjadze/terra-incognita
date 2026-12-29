@@ -5,10 +5,10 @@
 //!
 //! The runners' knives on the ice, a hiss whose pitch and loudness rise with the speed; the ice rumbling
 //! under the rider's face, harder up a bank; the air, louder as the square of the speed, and cut by each
-//! pole at the lips as it flicks past; the rakes' scratch and
-//! crackle; a thud where the toboggan strikes a bank's lip, a clack when it lands after a leap; footsteps
-//! in the snow and the dive onto the toboggan at Top; the whoosh out over Shuttlecock and the crump into
-//! the hay. The watchers (`crowd.rs`): their murmur where they stand, their call when a rider comes into
+//! pole at the lips as it flicks past; the rakes' scratch and crackle; a finger coming down, the steel
+//! carving across the ice toward its side; a thud where the toboggan strikes a bank's lip, a clack when
+//! it lands after a leap; footsteps in the snow and the dive onto the toboggan at the start; the whoosh
+//! out over Shuttlecock and the crump into the hay. The watchers (`crowd.rs`): their murmur where they stand, their call when a rider comes into
 //! Shuttlecock too fast, their clapping for a faller who waves and at the finish. At the board, the brush's
 //! swish on the glass as the time is written, a struck glass for each figure, a chord of them for the
 //! board's best, a wood knock for a shuttlecock.
@@ -45,6 +45,9 @@ pub struct Ears {
     /// a pole passed (how fast, 0..1), the board's best (a chord)
     pub pass: Ear,
     pub chord: Ear,
+    /// a finger came down: the knives carve (how hard) toward its side (-1..1)
+    pub carve: Ear,
+    pub carve_side: Ear,
 }
 
 /// The glass's notes for the figures 0 to 9: a pentatonic scale on A (Hz).
@@ -93,6 +96,10 @@ pub struct Sound {
     pass_f: [Svf; 2],
     chord: [Strike; 3],
     chord_ph: [f32; 3],
+    carve: Strike,
+    carve_amp: f32,
+    carve_side: f32,
+    carve_f: Svf,
     /// the tape: a delay line read a little late, wavering
     tape: Vec<f32>,
     w: usize,
@@ -146,6 +153,10 @@ impl Sound {
             pass_f: [Svf::default(), Svf::default()],
             chord: [Strike::default(); 3],
             chord_ph: [0.0; 3],
+            carve: Strike::default(),
+            carve_amp: 0.0,
+            carve_side: 0.0,
+            carve_f: Svf::default(),
             tape: vec![0.0; TAPE],
             w: 0,
             wow: 0.0,
@@ -198,6 +209,12 @@ impl Sound {
             self.pass.start(0.004, 0.07);
             self.pass_amp = pass.min(1.3);
         }
+        let carve = e.carve.take();
+        if carve > 0.0 {
+            self.carve.start(0.006, 0.28);
+            self.carve_amp = carve.min(1.0);
+            self.carve_side = e.carve_side.get().clamp(-1.0, 1.0);
+        }
         if e.chord.take() > 0.0 {
             for (i, c) in self.chord.iter_mut().enumerate() {
                 c.start(0.003 + 0.04 * i as f32, 2.4);
@@ -234,13 +251,25 @@ impl Sound {
         };
         let crack = self.crackle.tick(chip, 2200.0, 0.2, sr).band * 1.6;
         let mono = hiss + edge + rum + scratch + crack;
+        // a finger down: the steel carving across the ice, a scrape that falls in pitch, from its side
+        let cv = self.carve.tick(sr);
+        let carve = if cv > 0.0 {
+            let hz = 1800.0 + 2600.0 * cv;
+            self.carve_f.tick(white, hz, 1.1, sr).band * cv * self.carve_amp * 0.55
+        } else {
+            0.0
+        };
+        let (cl, cr) = pan(self.carve_side * 0.7);
         let (l, r) = pan(lean * 0.5);
         // a pole flicking past: the air it cuts, a little apart on each side
         let ps = self.pass.tick(sr) * self.pass_amp;
         let w2 = self.noise.white();
         let pl = self.pass_f[0].tick(white, 1500.0, 0.9, sr).band * ps * 0.5;
         let pr = self.pass_f[1].tick(w2, 1700.0, 0.9, sr).band * ps * 0.5;
-        (mono * l + wind + pl, mono * r + wind + pr)
+        (
+            mono * l + wind + pl + carve * cl,
+            mono * r + wind + pr + carve * cr,
+        )
     }
 
     /// One sample of what strikes: the lip, the landing, the flight and the hay, the steps, the board.
@@ -374,7 +403,7 @@ impl Synth for Sound {
                 // a gentle high-pass at about 5 Hz: the rumble's drift kept off the centre
                 let v = rest(y[c] - self.dc[c][0] + 0.9993 * self.dc[c][1]);
                 self.dc[c] = [y[c], v];
-                o[c] = soft(v * 1.3);
+                o[c] = soft(v * 1.08);
             }
             put(frame, o[0], o[1]);
         }
@@ -398,6 +427,8 @@ mod tests {
         ears.cheer.set(1.0);
         ears.pass.add(1.0);
         ears.chord.add(1.0);
+        ears.carve.add(1.0);
+        ears.carve_side.set(-1.0);
         let mut s = Sound::new(ears);
         s.prepare(48_000.0);
         let mut out = vec![0.0f32; 2 * 48_000];
