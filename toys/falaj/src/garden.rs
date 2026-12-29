@@ -8,7 +8,12 @@ use crate::page::{banks, water, SPINE_TOP, SPINE_X};
 use crate::sim::{Garden, Phase, Water, DRY};
 
 const TOP: f64 = SPINE_TOP + 18.0;
-const BOTTOM: f64 = 792.0;
+const BOTTOM: f64 = 796.0;
+/// The strip between the spine and a garden's wall, where its owner stands at his gate.
+pub const STRIP: f64 = 34.0;
+/// Stones: their size and spacing on the wall's top.
+pub const STONE: [f64; 2] = [6.6, 5.6];
+pub const STONE_GAP: f64 = 15.5;
 
 /// A garden's plot: x0, y0, x1, y1 (folio units), for `n` gardens.
 pub fn plot(n: usize, g: &Garden) -> [f64; 4] {
@@ -17,16 +22,16 @@ pub fn plot(n: usize, g: &Garden) -> [f64; 4] {
     let y0 = TOP + g.row as f64 * h + 6.0;
     let y1 = y0 + h - 14.0;
     if g.side < 0.0 {
-        [24.0, y0, SPINE_X - 22.0, y1]
+        [22.0, y0, SPINE_X - STRIP, y1]
     } else {
-        [SPINE_X + 22.0, y0, 366.0, y1]
+        [SPINE_X + STRIP, y0, 368.0, y1]
     }
 }
 
 /// Where its branch leaves the spine and meets the garden's wall.
 pub fn branch(n: usize, g: &Garden) -> ([f64; 2], [f64; 2]) {
     let p = plot(n, g);
-    let y = p[1] + (p[3] - p[1]) * 0.3;
+    let y = p[1] + ((p[3] - p[1]) * 0.3).clamp(52.0, 62.0);
     let inner = if g.side < 0.0 { p[2] } else { p[0] };
     ([SPINE_X + g.side * 4.5, y], [inner, y])
 }
@@ -34,7 +39,7 @@ pub fn branch(n: usize, g: &Garden) -> ([f64; 2], [f64; 2]) {
 /// The gate's slab, where it stands on the branch.
 pub fn gate(n: usize, g: &Garden) -> [f64; 2] {
     let (a, _) = branch(n, g);
-    [a[0] + g.side * 7.0, a[1]]
+    [SPINE_X + g.side * 25.0, a[1]]
 }
 
 /// Which garden a point (folio units) is on: its plot, its branch or its gate.
@@ -83,7 +88,7 @@ fn palms(r: [f64; 4], k: usize) -> Vec<[f64; 2]> {
 }
 
 /// A garden: its wall, its soil, its palms, its branch and gate and stones.
-pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
+pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64, spine_to: f64) {
     let n = w.gardens.len();
     let g = &w.gardens[i];
     let r = plot(n, g);
@@ -110,7 +115,7 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
     let running = g.flow > 0.0;
     // the ditch runs down inside the wall from the inlet, then along the palms' feet
     let foot_y = feet.iter().map(|f| f[1]).fold(f64::MIN, f64::max) - 1.0;
-    let corner = [c[0] - g.side * 6.0, foot_y];
+    let corner = [c[0] + g.side * 6.0, foot_y];
     let far = if g.side < 0.0 { r[0] + 8.0 } else { r[2] - 8.0 };
     let ditch = [c, [corner[0], c[1]], corner, [far, foot_y]];
     b.pen(&ditch, 1.6, mix(soil, ink::UMBER, 0.4), 0.9);
@@ -169,13 +174,18 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
         water(b, [r[0] + 3.0, y], [r[2] - 3.0, y], 3.0, g.spill, drawing);
     }
     // the branch from the spine, filling as the water runs along it
-    banks(b, a, c, 5.0);
+    banks(b, a, c, 6.0);
     if g.front > 0.0 {
         let end = [a[0] + (c[0] - a[0]) * g.front.min(1.0), a[1]];
-        water(b, a, end, 5.0, 1.0, drawing);
+        water(b, a, end, 6.0, 1.0, drawing);
+    } else if spine_to > a[1] {
+        // a shut gate holds the water back: it stands still in the branch up to the slab
+        let held = [gate(n, g)[0] - g.side * 6.5, a[1]];
+        water(b, a, held, 6.0, 0.8, 0);
     }
     slab(b, w, i, drawing);
-    stones(b, w, i, r);
+    stones(b, w, i);
+    crate::owner::draw(b, w, i, drawing);
     if lost {
         if let Phase::Lost(_, at) = w.phase {
             dust(b, r, w.t - at, i);
@@ -368,52 +378,76 @@ fn crown(b: &mut Brush, top: [f64; 2], health: f64, rng: &mut Rng, k: usize, dra
     }
 }
 
-/// The gate: a stone slab in a slot across the branch, lifted out while the water goes in. On its owner's
-/// last stone it shakes in its slot.
+/// The gate: a stone slab in a slot across the branch, between two posts under a lintel, lifted out
+/// by its ring while the water goes in. On its owner's last stone it shakes in its slot.
 fn slab(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
     let n = w.gardens.len();
     let g = &w.gardens[i];
     let c = gate(n, g);
     let wobble = if w.nearly(i) && drawing.rem_euclid(2) == 0 {
-        0.8
+        1.0
     } else {
         0.0
     };
-    let lift = if g.open { 10.0 } else { 0.0 };
+    let lift = if g.open { 13.0 } else { 0.0 };
+    // the posts and the lintel
+    for dx in [-6.4, 6.4] {
+        let post = rect(c[0] + dx - 1.3, c[1] - 24.0, c[0] + dx + 1.3, c[1] + 6.0);
+        b.fill(&post, ink::UMBER, 1.0);
+        b.outline(&post, 0.6);
+    }
+    let lintel = rect(c[0] - 8.5, c[1] - 26.5, c[0] + 8.5, c[1] - 23.0);
+    b.fill(&lintel, ink::UMBER, 1.0);
+    b.outline(&lintel, 0.6);
     let s = rect(
-        c[0] - 2.4 + wobble,
-        c[1] - 6.0 - lift,
-        c[0] + 2.4 + wobble,
+        c[0] - 5.0 + wobble,
+        c[1] - 8.0 - lift,
+        c[0] + 5.0 + wobble,
         c[1] + 5.0 - lift,
     );
     b.fill(&s, mix(ink::STONE, ink::WHITE, 0.3), 1.0);
-    b.outline(&s, 0.9);
-    // the slot's two posts
-    for dx in [-3.6, 3.6] {
-        b.pen(
-            &[[c[0] + dx, c[1] - 7.0], [c[0] + dx, c[1] + 5.0]],
-            0.9,
-            ink::INK,
-            0.9,
-        );
-    }
+    b.outline(&s, 1.0);
+    // its iron ring, gilt as the painter gilt a machine's fittings
+    b.ring(
+        [c[0] + wobble, c[1] - 10.5 - lift],
+        1.8,
+        0.7,
+        ink::GOLD,
+        1.0,
+    );
 }
 
 /// The owner's stones on the wall's top by the inlet, one an athar of his share: white, then dark as the
 /// water's time is spent; then any gold of the falaj's rented share he has drawn.
-fn stones(b: &mut Brush, w: &Water, i: usize, r: [f64; 4]) {
+fn stones(b: &mut Brush, w: &Water, i: usize) {
     let g = &w.gardens[i];
     let n = g.share.round() as usize;
-    let dir = -g.side;
-    let x0 = if g.side < 0.0 { r[2] - 8.0 } else { r[0] + 8.0 };
-    let y = r[1] + 8.0;
+    let m = w.gardens.len();
+    // they lie on a cloth of their owner's colour, his time laid out on his wall
+    let all = n + g.rented.ceil() as usize;
+    if all > 0 {
+        let (a, z) = (stone_c(m, g, 0), stone_c(m, g, all - 1));
+        let cloth = rect(
+            a[0].min(z[0]) - 8.0,
+            a[1] - 6.5,
+            a[0].max(z[0]) + 8.0,
+            a[1] + 6.5,
+        );
+        b.fill(&cloth, crate::owner::robe(i), 1.0);
+        b.outline(&cloth, 0.6);
+        let hem = [
+            [cloth[0][0], cloth[2][1] - 1.6],
+            [cloth[1][0], cloth[2][1] - 1.6],
+        ];
+        b.pen(&hem, 0.8, ink::GOLD, 0.9);
+    }
     for k in 0..n {
-        let c = [x0 + dir * k as f64 * 12.5, y];
+        let c = stone_c(m, g, k);
         let used = (g.spent - k as f64).clamp(0.0, 1.0);
-        b.oval(c, [5.2, 4.4], ink::WHITE, 0.7);
+        b.oval(c, STONE, ink::WHITE, 0.8);
         // the stone being spent now is ringed in red while the gate is open
         if g.open && used < 1.0 && (k == 0 || g.spent >= k as f64) {
-            b.ring(c, 7.6, 1.1, ink::VERMILION, 0.95);
+            b.ring(c, 9.0, 1.2, ink::VERMILION, 0.95);
         }
         if used > 0.0 {
             // spent from the edge in, as the half hour runs
@@ -421,7 +455,7 @@ fn stones(b: &mut Brush, w: &Water, i: usize, r: [f64; 4]) {
             let mut pie = vec![c];
             pie.extend(oval(
                 c,
-                [5.2, 4.4],
+                STONE,
                 -std::f64::consts::FRAC_PI_2,
                 -std::f64::consts::FRAC_PI_2 + a,
                 12,
@@ -431,9 +465,20 @@ fn stones(b: &mut Brush, w: &Water, i: usize, r: [f64; 4]) {
     }
     let rented = g.rented.ceil() as usize;
     for k in 0..rented {
-        let c = [x0 + dir * (n + k) as f64 * 12.5, y];
-        b.oval(c, [5.2, 4.4], ink::GOLD, 0.7);
+        let c = stone_c(m, g, n + k);
+        b.oval(c, STONE, ink::GOLD, 0.8);
     }
+}
+
+/// Where a garden's `k`th stone lies on its wall's top, from the corner by its owner outward.
+pub fn stone_c(n: usize, g: &Garden, k: usize) -> [f64; 2] {
+    let r = plot(n, g);
+    let x0 = if g.side < 0.0 {
+        r[2] - 10.0
+    } else {
+        r[0] + 10.0
+    };
+    [x0 - g.side * k as f64 * STONE_GAP, r[1] + 10.0]
 }
 
 /// The falaj's own share at the head: gold stones by the tunnel's mouth, rented to whoever needs it.
@@ -443,11 +488,11 @@ pub fn gold(b: &mut Brush, w: &Water) {
     }
     let total = w.plan.gold.ceil() as usize;
     for k in 0..total {
-        let c = [SPINE_X + 16.0 + k as f64 * 12.5, 178.0];
+        let c = [SPINE_X + 18.0 + k as f64 * STONE_GAP, 178.0];
         let left = (w.gold - k as f64).clamp(0.0, 1.0);
         b.oval(
             c,
-            [5.2, 4.4],
+            STONE,
             if left > 0.0 { ink::GOLD } else { ink::STONE },
             0.7,
         );

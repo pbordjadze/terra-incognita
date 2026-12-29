@@ -99,7 +99,7 @@ on the elephant clock, "It was the first clock in which an automaton reacted aft
 
 What we took from looking at the folio, done the long way rather than as a filter:
 - Bare paper as the ground, buff and stained, with the other side's writing showing through round the picture
-  (`page::verso`: lines of a hand's rhythm, made up, not words).
+  (`leaf::verso`: lines of a hand's rhythm, made up, not words).
 - The machine drawn flat in elevation, every part shown whole and from the side: the channel, its branches, the
   gates in their slots, the plots, the palms.
 - Ink outlines with a reed pen, broader one way than the other (`brush::pen`: the nib's slant), and flat opaque
@@ -111,6 +111,16 @@ What we took from looking at the folio, done the long way rather than as a filte
   parts on pins and in slots (the gate's slab lifted, the watcher's arm raised for the athar as the elephant
   clock's figure raises his, the fronds drooping on their pins), the shadow, the sun and stars, and the water's
   white waves stepping on ten times a second.
+- The leaf round the picture (`leaf.rs`, added after the first fresh critic): the folio's picture sits in a text
+  block with the scribe's naskh above and below it, ruled off by a jadwal, a gold band between ink lines with a
+  fine blue line outside, as the rulings of Mamluk manuscripts of the period are drawn; the text's sections
+  parted by gold roundels and its opening words in red. The script is the pen's rhythm of naskh (alifs, bowls,
+  loops, dots, right to left), made up, not words: nothing on the leaf is to be read.
+- The figures (`owner.rs`): the owners stand at their gates as the book's figures stand at its machines, flat,
+  in one-coloured robes with a gold tiraz band on the upper arm and white turbans, their arms on pins set to a few
+  poses. The gestures (pointing at a shut gate, open hands, a bowed head) are invented.
+- Spelling: the wakils' paper writes "ather"; the toy writes "athar" (the more usual transliteration of أثر)
+  everywhere, quoting the paper only here.
 - Invented: the composition (a village and its gardens, which the book does not show), the night's lapis and
   gold stars (lapis grounds with gold stars are a manuscript convention, not from this folio), the gold dust of a
   lost garden, the soil's stippling and the dates' colour. The folio's red letter labels are left out: no words

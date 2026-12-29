@@ -13,7 +13,9 @@
 
 pub mod brush;
 pub mod garden;
+pub mod leaf;
 pub mod level;
+pub mod owner;
 pub mod page;
 pub mod player;
 pub mod sim;
@@ -72,7 +74,7 @@ impl Falaj {
             spine_to: self.spine_to(),
         };
         let mut b = Brush::new(&mut self.painter, lay, 1315);
-        page::verso(&mut b);
+        leaf::verso(&mut b);
         page::sky(&mut b, &m);
         page::ridge(&mut b, self.water.plan.night);
         page::village(&mut b, &m);
@@ -80,9 +82,14 @@ impl Falaj {
         page::sundial(&mut b, &m);
         page::wadi(&mut b, &m);
         for i in 0..self.water.gardens.len() {
-            garden::draw(&mut b, &self.water, i, m.drawing);
+            garden::draw(&mut b, &self.water, i, m.drawing, m.spine_to);
         }
-        page::tally(&mut b, &self.water.tally);
+        leaf::panels(&mut b);
+        let won = match self.water.phase {
+            Phase::Won(at) => Some(self.water.t - at),
+            _ => None,
+        };
+        leaf::frame(&mut b, won);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -98,7 +105,7 @@ impl Falaj {
     fn spine_to(&self) -> f64 {
         let w = &self.water;
         if w.wadi > 0.02 * w.flow() {
-            return page::SPINE_END + 6.0;
+            return page::SPINE_END;
         }
         let n = w.gardens.len();
         w.gardens
@@ -111,9 +118,9 @@ impl Falaj {
     /// A garden's gate on screen, in points.
     fn gate_pt(&self, i: usize) -> Option<[f64; 2]> {
         let g = self.water.gardens.get(i)?;
-        // just inside the wall where its branch comes in: by its stones and its inlet
-        let (_, inlet) = garden::branch(self.water.gardens.len(), g);
-        let c = [inlet[0] + g.side * 26.0, inlet[1] + 6.0];
+        // its slab, a little above the branch where it lifts
+        let c = garden::gate(self.water.gardens.len(), g);
+        let c = [c[0], c[1] - 4.0];
         let q = self.lay().px(c);
         Some([q[0] as f64 / self.ppp, q[1] as f64 / self.ppp])
     }
@@ -391,17 +398,16 @@ impl Toy for Falaj {
             .unwrap_or(0);
         let at = self.gate_pt(next)?;
         Some(info::Demo::new(
-            "Gardens share one channel. Tap one to water it.",
+            "Gardens share one channel. Tap one to open its gate.",
             vec![info::Stroke::tap(0.5, at), info::Stroke::tap(2.6, at)],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Falaj Daris, at Nizwa, shares its water by time. An owner's turn, an athar, is half an hour, read from a sundial's shadow by day and rising stars by night.",
-            "Drinking water is taken first, highest, then the mosque's, then the gardens'.",
-            "The rules are above.",
-            "Tap a garden to open its gate. Its stones are its owner's time. Keep every garden green till sunset, or dawn.",
+            "Falaj Daris, at Nizwa, shares its water by time. Can you keep every garden green till sunset?",
+            "Each white stone is its owner's half hour, an athar. The rules are above: what if you switch one off?",
+            "Tap a garden to open its gate. At night, hold on till dawn.",
         ]))
     }
 
@@ -452,7 +458,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::real(
             "Water Institutional Arrangements of Falaj Al Daris",
             "Ahmed Salim Al-Marshoudi, 2018",
-            "The wakils of Daris told him: an ather is half an hour of a 3 m stick's shadow, 48 to a day, shared over eight days.",
+            "The wakils of Daris told him: an athar is half an hour of a 3 m stick's shadow, 48 to a day, shared over eight days.",
         )
         .see(
             "Read the paper",
