@@ -3,8 +3,8 @@
 //!
 //! - each light's flash is a pizzicato on the cello (Ar-Men's three on A, La Vieille's return after each
 //!   eclipse on D), so the lights' characters are heard as they are seen;
-//! - a horn's blast is its own low reed, in its pattern (Ar-Men three, La Vieille two and one), duller
-//!   the thicker the fog;
+//! - a horn's blast is its own reed, in its pattern (Ar-Men three on a low G, La Vieille two and one on
+//!   the D a fifth above, brighter), duller the thicker the fog; the sea draws back under it;
 //! - a ship through is a phrase rising up D minor's triad; a wreck a low falling semitone; a ship turned
 //!   by the red a plucked grace note; the dawn an open fifth, held;
 //! - a ship unsure of itself in the dark sounds its whistle, a call to the keepers;
@@ -25,8 +25,14 @@ const D3: f32 = 146.83;
 const F3: f32 = 174.61;
 const A3: f32 = 220.0;
 const D4: f32 = 293.66;
-/// The horns' notes: Ar-Men's lower.
-const HORN: [f32; 2] = [131.0, 165.0];
+/// The horns' notes, a fifth apart (Ar-Men's a low G, La Vieille's the D above), each its own reed: how
+/// much of a cycle the reed is open, and how bright it sounds.
+const HORN: [f32; 2] = [98.0, 146.83];
+const REED: [f32; 2] = [0.42, 0.2];
+const BRIGHT: [f32; 2] = [800.0, 1900.0];
+/// The horns over the sea: how loud, and how far the sea draws back under them.
+const HORN_GAIN: f32 = 0.66;
+const DUCK: f32 = 0.55;
 const PANS: [f32; 2] = [-0.55, 0.5];
 
 /// What the sea tells the ear (`lib.rs`, each frame).
@@ -121,6 +127,8 @@ struct Track {
     day: f32,
     t: f32,
     vib: f32,
+    /// How far the sea has drawn back under a horn.
+    duck: f32,
 }
 
 impl Track {
@@ -142,6 +150,7 @@ impl Track {
             day: 0.0,
             t: 0.0,
             vib: 0.0,
+            duck: 0.0,
         }
     }
 
@@ -183,7 +192,7 @@ impl Track {
                     *h = Horn {
                         t: 0.0,
                         on: true,
-                        power: power.clamp(0.2, 1.0),
+                        power: power.clamp(0.55, 1.0),
                         phase: h.phase,
                         tone: h.tone,
                     };
@@ -278,7 +287,7 @@ impl Track {
         (sine(w.phase[0]) + 0.7 * sine(w.phase[1]) + air) * env * w.amp
     }
 
-    fn horn(h: &mut Horn, fog: f32, f0: f32, sr: f32, dt: f32) -> f32 {
+    fn horn(h: &mut Horn, fog: f32, k: usize, sr: f32, dt: f32) -> f32 {
         if !h.on {
             return 0.0;
         }
@@ -291,10 +300,11 @@ impl Track {
         }
         // the reed's note, sagging as the air goes at the end of the blast
         let sag = 1.0 - 0.06 * ((t - BLAST + 0.25) / 0.5).clamp(0.0, 1.0);
-        h.phase = (h.phase + f0 * sag * dt).fract();
-        let pulse = if h.phase < 0.32 { 1.0 } else { -0.45 };
-        let env = (t / 0.07).min(1.0) * ((end - t) / 0.3).clamp(0.0, 1.0);
-        let dull = 1400.0 - 900.0 * fog.clamp(0.0, 1.0);
+        h.phase = (h.phase + HORN[k] * sag * dt).fract();
+        let open = REED[k];
+        let pulse = if h.phase < open { 1.0 - open } else { -open };
+        let env = (t / 0.05).min(1.0) * ((end - t) / 0.3).clamp(0.0, 1.0);
+        let dull = BRIGHT[k] * (1.0 - 0.55 * fog.clamp(0.0, 1.0));
         h.tone.low(pulse, dull, sr) * env * h.power
     }
 }
@@ -348,12 +358,18 @@ impl Synth for Track {
             let (cl, cr) = pan(side * 0.6);
             l += cello * cl;
             r += cello * cr;
+            let mut loud = 0.0f32;
             for k in 0..2 {
-                let h = Track::horn(&mut self.horns[k], self.fog, HORN[k], sr, dt);
+                let h = Track::horn(&mut self.horns[k], self.fog, k, sr, dt);
+                if self.horns[k].on {
+                    loud += self.horns[k].power;
+                }
                 let (hl, hr) = pan(PANS[k]);
-                l += h * hl * 0.36;
-                r += h * hr * 0.36;
+                l += h * hl * HORN_GAIN;
+                r += h * hr * HORN_GAIN;
             }
+            self.duck +=
+                ((loud.min(1.0) * DUCK) - self.duck) * (if loud > 0.0 { 40.0 } else { 3.0 }) * dt;
             for k in 0..3 {
                 let s = Track::whistle(&mut self.whistles[k], white, sr, dt);
                 let (wl, wr) = pan(self.whistles[k].pan);
@@ -377,9 +393,10 @@ impl Synth for Track {
                 * swell;
             let surf = self.surf.tick(white, 3000.0, 1.2, sr).band
                 * (0.5 + 0.5 * sine(self.t * 0.13 + 0.3));
-            let bed = sea * 0.75 + surf * 0.035;
+            let under = 1.0 - self.duck;
+            let bed = (sea * 0.5 + surf * 0.028) * under;
             l += bed;
-            r += bed * 0.95 + surf * 0.01;
+            r += bed * 0.95 + surf * 0.008 * under;
             put(frame, soft(l * 0.9), soft(r * 0.9));
         }
     }

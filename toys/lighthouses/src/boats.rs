@@ -1,15 +1,28 @@
 //! The ships, cut as simply as Laguionie cut his figures: a hull, a wheelhouse or a funnel, a mast and a
 //! sail, jointed at the waterline so they roll; a masthead lantern. A ship lost in the fog rolls more and
-//! its lantern dims; one that saw red flushes with it as it turns. A wreck heels over and goes down. The
-//! night's tally runs along the top of the sky: a white boat for each ship through.
+//! its lantern dims; one that saw red flushes with it as it turns. A wreck heels over and goes down, and
+//! what is left of it stays on the rocks till the night is over. A ship brought through sails on and rides
+//! at anchor beyond the Raz: the night's count is the row of lanterns, then of sails at dawn, along the
+//! horizon. The lanterns are laid after the fog, glowing dimly through it.
 
 use crate::cut::{ellipse, hash, mix, Kind, Look, Stand};
+use crate::keepers::clip_above;
 use crate::scene::Shot;
 use crate::ships::Fate;
 use crate::towers::WARM;
 
-/// The tally's most boats shown.
-const TALLY: u32 = 24;
+/// The most ships riding at anchor along the horizon, and the most wrecks left on the rocks (and which).
+const FLEET: u32 = 24;
+const WRECK_ROCKS: [usize; 6] = [2, 4, 1, 8, 3, 6];
+
+/// Where each kind of ship's masthead lantern is (lengths along, up).
+fn masthead(kind: u8) -> (f32, f32) {
+    match kind {
+        0 => (0.06, 0.98),
+        1 => (0.295, 0.72),
+        _ => (0.135, 0.82),
+    }
+}
 
 /// A ship as it lies on the stand this drawing: where, which way, how rolled, how faded.
 struct Pose {
@@ -112,7 +125,7 @@ impl Shot<'_> {
             (-0.42, -0.06),
         ];
         pose.cut(st, &body, hull, 1.0, true);
-        let top = match s.kind {
+        match s.kind {
             0 => {
                 pose.cut(
                     st,
@@ -129,7 +142,6 @@ impl Shot<'_> {
                     true,
                 );
                 pose.cut(st, &[(0.1, 0.85), (0.46, 0.2), (0.1, 0.2)], sail, 4.0, true);
-                (0.06, 0.98)
             }
             1 => {
                 pose.cut(
@@ -154,7 +166,6 @@ impl Shot<'_> {
                     4.0,
                     false,
                 );
-                (0.295, 0.72)
             }
             _ => {
                 pose.cut(
@@ -178,34 +189,16 @@ impl Shot<'_> {
                     4.0,
                     true,
                 );
-                (0.135, 0.82)
             }
-        };
-        self.ship_light(st, s, &pose, pose.put(top.0, top.1));
+        }
+        self.ship_light(st, s, &pose);
     }
 
-    /// A sailing ship's masthead lantern (dim when it is unsure) and the ripple of a horn reaching it; a
-    /// wreck's white water.
-    fn ship_light(&self, st: &mut Stand, s: &crate::ships::Ship, pose: &Pose, top: [f32; 2]) {
+    /// The ripple of a horn reaching a sailing ship; a wreck's white water.
+    fn ship_light(&self, st: &mut Stand, s: &crate::ships::Ship, pose: &Pose) {
         let p = &self.p;
         let u = pose.len / 0.22;
         if s.fate == Fate::Sailing {
-            let lamp = (0.35 + 0.65 * s.fix) * (1.0 - p.day);
-            let r = (u * 0.025).max(self.at.pt(1.2));
-            let halo = ellipse(top, [r * 3.0, r * 3.0], 10, 0.0);
-            st.fan(top, &halo, Look::of(Kind::Glow, WARM, 0.9 * lamp, 9.0));
-            if s.called > 0.02 {
-                // its whistle's breath: a puff of tissue over it
-                let up = 1.0 - s.called;
-                let c = [top[0], top[1] - u * (0.04 + 0.1 * up)];
-                let r = u * (0.03 + 0.06 * up);
-                let tone = p.at([0.8, 0.82, 0.88], [0.97, 0.97, 0.97]);
-                st.fan(
-                    c,
-                    &ellipse(c, [r * 1.4, r], 12, 0.0),
-                    Look::of(Kind::Tissue, tone, 0.7 * s.called, s.seed + 5.0),
-                );
-            }
             if s.heard > 0.02 {
                 let rr = u * (0.3 + 0.35 * (1.0 - s.heard));
                 let ring = ellipse(pose.o, [rr, rr * 0.3], 18, 0.0);
@@ -222,54 +215,136 @@ impl Shot<'_> {
         }
     }
 
-    /// The night's count along the top of the sky: a white paper boat for each ship through, a dark one
-    /// for each lost, and a pin over the best night's place.
-    pub fn tally(&self, st: &mut Stand) {
+    /// Each sailing ship's masthead lantern (dim when it is unsure, dimmer inside a bank, but seen through
+    /// its paper), and the breath of its whistle rising out of the fog.
+    pub fn lanterns(&self, st: &mut Stand) {
+        let p = &self.p;
+        let night = 1.0 - p.day;
+        for s in self.w.ships.iter().filter(|s| s.fate == Fate::Sailing) {
+            let Some(pose) = self.pose(s) else {
+                continue;
+            };
+            let (a, b) = masthead(s.kind);
+            let top = pose.put(a, b);
+            let u = pose.len / 0.22;
+            let veil = 0.3 + 0.7 * (-2.5 * self.w.fog(s.x, s.d)).exp();
+            let lamp = (0.35 + 0.65 * s.fix) * night * veil;
+            let r = (u * 0.025).max(self.at.pt(1.2));
+            let halo = ellipse(top, [r * 3.0, r * 3.0], 10, 0.0);
+            st.fan(top, &halo, Look::of(Kind::Glow, WARM, 0.9 * lamp, 9.0));
+            if s.called > 0.02 {
+                let up = 1.0 - s.called;
+                let c = [top[0], top[1] - u * (0.06 + 0.16 * up)];
+                let r = u * (0.03 + 0.06 * up);
+                let tone = p.at([0.8, 0.82, 0.88], [0.97, 0.97, 0.97]);
+                st.fan(
+                    c,
+                    &ellipse(c, [r * 1.4, r], 12, 0.0),
+                    Look::of(Kind::Tissue, tone, 0.8 * s.called, s.seed + 5.0),
+                );
+            }
+        }
+    }
+
+    /// The ships brought through tonight, at anchor along the horizon beyond the Raz, filling from the
+    /// west (clear of Ar-Men's tower); the newest rises into its place.
+    pub fn fleet(&self, st: &mut Stand) {
         let at = &self.at;
-        let k = at.ppp;
-        // at dawn the count comes down into the middle of the sky, larger: the night's catch
-        let dawn = self.p.day;
-        let size = 1.0 + 1.2 * dawn;
-        let shown = (self.w.through + self.w.lost).min(TALLY) as f32;
-        let step = 13.0 * k * size;
-        let x0 = 22.0 * k + (at.w * 0.5 - shown * step * 0.5 - 22.0 * k) * dawn;
-        let y = (at.h * 0.07).max(64.0 * k) * (1.0 - dawn) + at.hy * 0.5 * dawn;
-        let boat = |st: &mut Stand, x: f32, y: f32, rgb: [f32; 3], heel: f32, seed: f32| {
-            let s = 5.0 * k * size;
-            let (sn, cs) = heel.sin_cos();
-            let put = |a: f32, b: f32| [x + (a * cs + b * sn) * s, y + (a * sn - b * cs) * s];
-            let hull = [
-                put(-1.0, 0.0),
-                put(1.0, 0.0),
-                put(0.7, -0.45),
-                put(-0.7, -0.45),
-            ];
-            let sail = [put(0.05, 0.1), put(0.05, 1.5), put(-0.75, 0.15)];
-            st.piece(&hull, [x, y], Look::paper(rgb, seed));
-            st.piece(&sail, [x, y], Look::paper(rgb, seed + 0.5));
-        };
-        let white = mix([0.86, 0.84, 0.78], [0.99, 0.98, 0.95], self.p.day);
-        let n = self.w.through.min(TALLY);
+        let p = &self.p;
+        let n = self.w.through.min(FLEET);
+        let step = at.w * 0.025;
+        let ar = self.lantern(crate::sea::AR_MEN)[0];
+        let mut x = at.w * 0.035;
+        let hull = p.lit(p.at([0.1, 0.1, 0.13], [0.3, 0.24, 0.22]));
+        let sail = p.lit(p.at([0.5, 0.46, 0.42], [1.0, 0.92, 0.8]));
+        let night = 1.0 - p.day;
         for i in 0..n {
-            boat(st, x0 + i as f32 * step, y, white, 0.0, 500.0 + i as f32);
-        }
-        let dark = self.p.at([0.22, 0.24, 0.32], [0.45, 0.45, 0.5]);
-        let lost = self.w.lost.min(TALLY - n);
-        for i in 0..lost {
-            let x = x0 + (n + i) as f32 * step + step * 0.3;
-            boat(st, x, y + 3.0 * k, dark, 0.9, 600.0 + i as f32);
-        }
-        let best = self.w.best_yet();
-        if best > 0 && best <= TALLY {
-            let x = x0 + (best as f32 - 1.0) * step;
-            let c = [x, y - 16.0 * k * size];
-            let r = 2.4 * k;
-            st.fan(
-                c,
-                &ellipse(c, [r * 2.5, r * 2.5], 10, 0.0),
-                Look::of(Kind::Glow, WARM, 0.7, 11.0),
+            if (x - ar).abs() < at.w * 0.045 {
+                x += at.w * 0.09;
+            }
+            let d = 1.2 + 0.2 * (i % 2) as f32;
+            let water = at.px(0.0, d, 0.0)[1];
+            let u = at.unit(d);
+            let len = u * 0.1;
+            let rise = if i + 1 == n {
+                crate::sea::smooth01(self.w.arrived / 1.5)
+            } else {
+                1.0
+            };
+            let o = [
+                x + (hash(i as f32, 4.0) - 0.5) * step * 0.4,
+                water + (1.0 - rise) * len * 1.3,
+            ];
+            let face = if hash(i as f32, 5.0) > 0.5 { 1.0 } else { -1.0 };
+            let put = |a: f32, b: f32| [o[0] + a * face * len, o[1] - b * len];
+            let keel = clip_above(
+                &[
+                    put(-0.5, 0.12),
+                    put(0.5, 0.12),
+                    put(0.36, -0.05),
+                    put(-0.38, -0.05),
+                ],
+                water,
             );
-            st.piece(&ellipse(c, [r, r], 8, 0.0), c, Look::paper(WARM, 12.0));
+            let canvas = clip_above(&[put(0.04, 0.14), put(0.04, 0.95), put(-0.42, 0.18)], water);
+            let jib = clip_above(&[put(0.08, 0.9), put(0.44, 0.16), put(0.08, 0.16)], water);
+            st.piece(&canvas, o, Look::paper(sail, 500.0 + i as f32));
+            st.piece(&jib, o, Look::paper(sail, 530.0 + i as f32));
+            st.piece(&keel, o, Look::paper(hull, 560.0 + i as f32));
+            if night > 0.05 && rise > 0.6 {
+                let c = put(0.06, 1.0);
+                let r = (len * 0.09).max(at.pt(1.0));
+                st.fan(
+                    c,
+                    &ellipse(c, [r * 3.0, r * 3.0], 8, 0.0),
+                    Look::of(Kind::Glow, WARM, 0.8 * night, 590.0),
+                );
+            }
+            x += step;
+        }
+    }
+
+    /// What is left of tonight's wrecks on rock `i` (centre `c`, half width `rx`, height `ry`): a hull
+    /// heeled over and a broken mast. A ship still going down is not yet among them.
+    pub fn wreck_on(&self, st: &mut Stand, i: usize, c: [f32; 2], rx: f32, ry: f32) {
+        let sinking = self
+            .w
+            .ships
+            .iter()
+            .filter(|s| s.fate == Fate::Wrecked)
+            .count() as u32;
+        let left = self
+            .w
+            .lost
+            .saturating_sub(sinking)
+            .min(WRECK_ROCKS.len() as u32) as usize;
+        let p = &self.p;
+        let wood = p.lit(p.at([0.12, 0.08, 0.07], [0.36, 0.24, 0.18]));
+        for j in (0..left).filter(|&j| WRECK_ROCKS[j] == i) {
+            let s = 1.0 + 0.3 * hash(j as f32, 2.0);
+            let o = [c[0] + (hash(j as f32, 1.0) - 0.5) * rx, c[1] - ry * 0.4];
+            let (sn, cs) = (0.5f32 * if j % 2 == 0 { 1.0 } else { -1.0 }).sin_cos();
+            let l = rx * 0.7 * s;
+            let put = |a: f32, b: f32| {
+                [
+                    o[0] + a * cs * l + b * sn * l,
+                    o[1] + a * sn * l - b * cs * l,
+                ]
+            };
+            let hull = [
+                put(-0.5, 0.1),
+                put(0.5, 0.15),
+                put(0.35, -0.08),
+                put(-0.4, -0.08),
+            ];
+            st.piece(&hull, o, Look::paper(wood, 620.0 + j as f32));
+            let mast = [
+                put(0.0, 0.1),
+                put(0.05, 0.9),
+                put(0.1, 0.88),
+                put(0.07, 0.1),
+            ];
+            st.flat(&mast, o, Look::paper(wood, 630.0 + j as f32));
         }
     }
 }

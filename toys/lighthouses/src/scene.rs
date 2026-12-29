@@ -1,13 +1,15 @@
 //! What lies on the stand for one drawing, back to front: the painted sky and sea (a backdrop in gouache,
 //! as Laguionie painted his landscapes), then the cut pieces by their distance (the island, the Chaussée's
-//! rocks and their surf, the towers, the Pointe du Raz, the ships) with the fog's tissue between them,
-//! then the lamps' light, the horns' rings, and the night's tally.
+//! rocks and their surf, the towers, the Pointe du Raz, the ships) with the fog's torn sheets between them,
+//! then the ships' lanterns glowing through it, the lamps' light and the horns' rings. The night's count
+//! is in the sea: the ships brought through ride at anchor along the horizon (`boats.rs`), and the lost
+//! stay on the rocks.
 //!
 //! The sea is seen from a low boat south of the Raz: a place on the plane (`sea.rs`) is drawn in
 //! perspective, nearer is lower and larger, and a tower taller than the eye stands over the horizon.
 
 use crate::cut::{ellipse, hash, mix, Kind, Look, Stand};
-use crate::sea::{World, AT, LIGHTS, NIGHT, ROCKS, TEVENNEC, TIDE};
+use crate::sea::{Keep, World, AT, LIGHTS, ROCKS, TEVENNEC, TIDE};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Layout {
@@ -96,12 +98,27 @@ impl Paints {
 }
 
 /// Who keeps which light, as this phone sees it.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct View {
     /// The light this phone keeps, if it keeps one alone (with friends, its seat's).
     pub mine: Option<usize>,
     /// Reduce Motion: the swell and the clouds stand still.
     pub steady: bool,
+    /// Seconds since each light's keeper last changed, and who kept it before (a keeper climbing up to
+    /// the gallery as they come, down as they go).
+    pub since: [f32; LIGHTS],
+    pub was: [Keep; LIGHTS],
+}
+
+impl Default for View {
+    fn default() -> View {
+        View {
+            mine: None,
+            steady: false,
+            since: [99.0; LIGHTS],
+            was: [Keep::Itself; LIGHTS],
+        }
+    }
 }
 
 pub struct Shot<'a> {
@@ -121,7 +138,7 @@ enum Item {
     Rock(usize),
     Light(usize),
     Ship(usize),
-    Bank(usize),
+    Bank(usize, bool),
 }
 
 impl<'a> Shot<'a> {
@@ -149,7 +166,8 @@ impl<'a> Shot<'a> {
         self.sky(st);
         self.sea(st);
         self.moon_road(st);
-        self.glows_on_water(st);
+        self.fleet(st);
+        self.lit_water(st);
         self.race(st);
         let mut items: Vec<(f32, Item)> = Vec::with_capacity(48);
         items.push((0.64, Item::Island));
@@ -165,7 +183,8 @@ impl<'a> Shot<'a> {
             items.push((s.d, Item::Ship(i)));
         }
         for (i, b) in self.w.banks.iter().enumerate() {
-            items.push((b.d - b.rd * 0.3, Item::Bank(i)));
+            items.push((b.d - b.rd * crate::fog::BACK, Item::Bank(i, false)));
+            items.push((b.d - b.rd * crate::fog::FRONT, Item::Bank(i, true)));
         }
         items.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, it) in items {
@@ -176,12 +195,12 @@ impl<'a> Shot<'a> {
                 Item::Rock(i) => self.rock(st, i),
                 Item::Light(i) => self.tower(st, i),
                 Item::Ship(i) => self.ship(st, i),
-                Item::Bank(i) => self.bank(st, i),
+                Item::Bank(i, f) => self.bank(st, i, f),
             }
         }
+        self.lanterns(st);
         self.lamps(st);
         self.rings(st);
-        self.tally(st);
     }
 
     fn sky(&self, st: &mut Stand) {
@@ -496,6 +515,7 @@ impl<'a> Shot<'a> {
         pts.push([c[0] + rx, c[1] + ry * 0.3]);
         pts.push([c[0] - rx, c[1] + ry * 0.3]);
         st.piece(&pts, c, Look::of(Kind::Stone, rock, 1.0, 90.0 + i as f32));
+        self.wreck_on(st, i, c, rx, ry);
         self.surf(st, c, rx, ry, i as f32);
     }
 
@@ -524,44 +544,5 @@ impl<'a> Shot<'a> {
                 Look::of(Kind::Gouache, white, 0.85, seed * 3.0 + kf),
             );
         }
-    }
-
-    fn bank(&self, st: &mut Stand, i: usize) {
-        let Some(b) = self.w.banks.get(i) else {
-            return;
-        };
-        let at = &self.at;
-        let day = self.p.day;
-        // a bank stands up off the sea: its foot along the near side, its top billowing over the far side
-        let n = 14;
-        let tall = 0.45 + 0.35 * b.thick.min(1.5);
-        let mut rim = Vec::with_capacity(2 * n + 2);
-        for k in 0..=n {
-            let a = std::f32::consts::PI * k as f32 / n as f32;
-            let (x, d) = (b.x - b.rx * a.cos(), b.d - b.rd * a.sin());
-            rim.push(at.px(x, d, 0.0));
-        }
-        for k in 0..=n {
-            let a = std::f32::consts::PI * k as f32 / n as f32;
-            let (x, d) = (b.x + b.rx * a.cos(), b.d + b.rd * a.sin());
-            let billow = 0.55 + 0.45 * (a.sin() * (0.8 + 0.4 * hash(b.seed, k as f32)));
-            rim.push(at.px(x, d, tall * billow));
-        }
-        let c = at.px(b.x, b.d, tall * 0.35);
-        // the fog takes the colour of the lights near it
-        let mut tint = self.p.at([0.4, 0.45, 0.55], [0.92, 0.9, 0.9]);
-        for l in 0..LIGHTS {
-            let a = AT[l];
-            let near = (-((b.x - a[0]).powi(2) + ((b.d - a[1]) * 1.6).powi(2)) / 0.15).exp();
-            let glow = self.w.bright(l) * near * 0.35;
-            tint = mix(tint, [0.95, 0.88, 0.7], glow);
-        }
-        let alpha = (0.24 + 0.24 * b.thick).min(0.68) * (1.0 - day * 0.6);
-        st.fan(c, &rim, Look::of(Kind::Tissue, tint, alpha, b.seed));
-    }
-
-    /// How far into the night (for the tally's dimming as the dawn comes).
-    pub fn night_frac(&self) -> f32 {
-        (self.w.t / NIGHT).min(1.0)
     }
 }

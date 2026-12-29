@@ -3,7 +3,7 @@
 //! the south and pass outside Ar-Men or through the Raz, steering by what they see and hear (`sea.rs`,
 //! `ships.rs`). Fog banks drift in and thicken as the night goes on, and the tide race runs through the
 //! passage. A tap sounds your light's fog horn in its own pattern; a hold winds the clockwork that turns its
-//! lens. A night lasts two and a half minutes; the dawn counts the ships brought through.
+//! lens. A night lasts two and a half minutes; the ships brought through ride at anchor on the horizon.
 //!
 //! Alone, you keep La Vieille and Ar-Men keeps itself (you may lend it a hand); two friends on their own
 //! phones keep one light each (`net.rs`). Drawn as Jean-François Laguionie made his first films: cut-out
@@ -13,6 +13,9 @@
 pub mod boats;
 pub mod camera;
 pub mod cut;
+pub mod fog;
+pub mod horns;
+pub mod keepers;
 pub mod net;
 pub mod scene;
 pub mod sea;
@@ -64,6 +67,11 @@ pub struct Lighthouses {
     mine: usize,
     snap_t: f64,
     wind_t: f64,
+    /// Who kept each light last frame, who kept it before that, and when it changed hands (a keeper
+    /// climbing up to the gallery, or going down).
+    kept: [Keep; LIGHTS],
+    was: [Keep; LIGHTS],
+    changed_t: [f64; LIGHTS],
 }
 
 impl Lighthouses {
@@ -71,12 +79,29 @@ impl Lighthouses {
         Layout::of(ctx.width as f32, ctx.height as f32, ctx.ppp as f32)
     }
 
-    fn shot(&self) -> Shot<'_> {
-        let view = View {
+    fn view(&self) -> View {
+        View {
             mine: Some(self.mine),
             steady: self.steady,
-        };
-        Shot::new(&self.world, self.at, self.laid.unwrap_or(0), view)
+            since: self.changed_t.map(|c| (self.t - c).clamp(0.0, 99.0) as f32),
+            was: self.was,
+        }
+    }
+
+    fn shot(&self) -> Shot<'_> {
+        Shot::new(&self.world, self.at, self.laid.unwrap_or(0), self.view())
+    }
+
+    /// Notes each light changing hands.
+    fn handed(&mut self) {
+        for i in 0..LIGHTS {
+            let k = self.world.lights[i].kept;
+            if k != self.kept[i] {
+                self.was[i] = self.kept[i];
+                self.kept[i] = k;
+                self.changed_t[i] = self.t;
+            }
+        }
     }
 
     /// Whether this phone may work light `i` (its own, or one that keeps itself).
@@ -102,6 +127,9 @@ impl Lighthouses {
     fn horn(&mut self, ctx: &mut Ctx, i: usize) {
         if self.world.sound(i, true) {
             ctx.together.send(format!("{{\"h\":{i}}}"));
+        } else {
+            // the horn is still sounding its group: the lever clicks under the hand
+            self.world.event(Event::Click { light: i });
         }
     }
 
@@ -226,6 +254,9 @@ impl Toy for Lighthouses {
             mine: VIEILLE,
             snap_t: 0.0,
             wind_t: 0.0,
+            kept: [Keep::Itself, Keep::Me],
+            was: [Keep::Itself; LIGHTS],
+            changed_t: [-99.0; LIGHTS],
         })
     }
 
@@ -287,6 +318,7 @@ impl Toy for Lighthouses {
             }
         }
         self.together(ctx);
+        self.handed();
         self.world.step(dt as f32);
         let events = std::mem::take(&mut self.world.events);
         self.feel(ctx, &events);
@@ -300,15 +332,7 @@ impl Toy for Lighthouses {
         let d = (self.t * camera::HZ).floor() as i64;
         if self.laid != Some(d) {
             self.laid = Some(d);
-            let shot = Shot::new(
-                &self.world,
-                self.at,
-                d,
-                View {
-                    mine: Some(self.mine),
-                    steady: self.steady,
-                },
-            );
+            let shot = Shot::new(&self.world, self.at, d, self.view());
             shot.lay(&mut self.stand);
             self.camera.load(&ctx.gpu, &self.stand);
         }
@@ -365,9 +389,9 @@ impl Toy for Lighthouses {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Ships cross the Raz de Sein at night by two lights. La Vieille shows white over the passage, red or green over the rocks.",
-            "In fog, what reaches a ship when the light can't? The horn, each sounding its own pattern. The rules are above.",
-            "Tap for your horn; hold to wind the clockwork that turns your light. A friend can keep Ar-Men.",
+            "Two lights guard the Raz de Sein: Ar-Men far out, La Vieille by the cliff. In fog, what guides a ship?",
+            "Their horns, each sounding its own pattern. The rules are above.",
+            "Tap your tower for its horn; hold to wind its clockwork. A friend can keep Ar-Men.",
         ]))
     }
 

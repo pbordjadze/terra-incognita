@@ -1,8 +1,8 @@
 //! The pieces on the stand: each one cut with scissors from a sheet painted beforehand in gouache, so
 //! its edge is a run of short straight cuts, the same from drawing to drawing, and its paint (a wash, a
 //! brushing, a tower's courses of stone) moves with it. A cut piece lies a hair above the one under it and
-//! throws a small shadow. Over them lie sheets of tissue (the fog, the horns' rings), torn rather than
-//! cut, and the lamps' light, which only adds (`paper.wgsl` shades them all).
+//! throws a small shadow. Over them lie a few sheets of tissue (a ship's whistle, a horn reaching it),
+//! torn rather than cut, and the lamps' light, which only adds (`paper.wgsl` shades them all).
 
 /// One corner, as the paper shader takes it.
 #[repr(C)]
@@ -197,7 +197,7 @@ impl Stand {
         }
     }
 
-    /// A band between two outlines (a ring of tissue: a horn's blast), inner edge 1, outer 0, so it tears at
+    /// A band between two outlines (a ring of tissue: a horn reaching a ship), inner edge 1, outer 0, so it tears at
     /// both edges.
     pub fn band(&mut self, inner: &[[f32; 2]], outer: &[[f32; 2]], look: Look) {
         let n = inner.len().min(outer.len());

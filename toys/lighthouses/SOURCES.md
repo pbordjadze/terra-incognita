@@ -52,8 +52,11 @@ and sounding in fog every 30 s; the moon and its road.
 
 Alone you keep La Vieille and Ar-Men keeps itself (as both have since their automation); you may lend Ar-Men
 a hand. Two friends, each on their own phone: the first in the room keeps La Vieille, the second Ar-Men; when
-one leaves, their light keeps itself again. The round is a night; the dawn shows the ships brought through, a
-pin marks the best night. All of it is invented on the facts above.
+one leaves, their light keeps itself again. Whoever keeps a light stands on its gallery (you in a rust smock, a
+friend in blue), climbs up as they come and waves, waves and goes down as they leave; their horn's strips are
+their colour. The round is a night: the ships brought through ride at anchor along the horizon, their lanterns
+and then, at dawn, their sails the night's count; what is left of the lost stays on the rocks. All of it is
+invented on the facts above.
 
 ## The style: Jean-François Laguionie's first films
 
@@ -78,12 +81,16 @@ pin marks the best night. All of it is invented on the facts above.
 are gouache washes brushed across, the sea laid in overlapping bands with a cut swell along each top edge;
 the towers, rocks, island, cliffs and ships are pieces cut with scissors (straight cuts a few points long, the
 same edge each drawing) from sheets painted beforehand, each throwing a small shadow on the one below; the
-towers' moonlit side a lighter sheet laid over; the fog is torn tissue laid over the stand, the horns' rings
-tissue too; the lamps' light only adds to what is under it. The pieces are moved twelve times a second (on
+towers' moonlit side a lighter sheet laid over. The fog is paper torn by hand, two opaque sheets a bank, each
+showing the white core of its torn edge as a fringe, hiding what stands behind it below its top. La Vieille's
+sectors and the lamps' roads are broken strokes of gouache across the water, laid afresh every other drawing.
+A horn's blast is snips of paper thrown from the horn on the gallery, then strips lying in a ring on the sea,
+torn thinner as it goes (Ar-Men's in short snips, La Vieille's in long arcs). The keepers are jointed cut-out
+figures. The lamps' light only adds to what is under it. The pieces are moved twelve times a second (on
 twos at 35 mm's 24), each placement shot with new grain.
 
 **Invented:** the palette (no colour plates of the films were fetched; a night palette warming at dawn); the
-tissue fog and rings, and light shown as added glow (our way to put light on a cut-out stand); the ships'
+torn-paper fog, the painted sectors and the paper rings, and light shown as added glow (our way to put light on a cut-out stand); the ships'
 figures; the brush textures (made in a shader, not painted).
 
 ## The sound
@@ -96,8 +103,9 @@ D minor", written "in 1876", premiered in 1877 at the Cirque d'Hiver in Paris, A
 A, La Vieille's return from each eclipse on D), so the characters are heard as seen; a ship through is a
 bowed phrase up D minor's triad; a wreck a low falling semitone; a ship turned by the red or green a plucked
 high D; the dawn an open fifth; a friend coming a rising fifth, leaving a falling one. The horns are each a
-low reed in its own pattern (Ar-Men lower), duller in thick fog; the clockwork's ratchet clicks as it is
+reed in its own pattern, Ar-Men's on a low G, La Vieille's brighter on the D a fifth above, duller in thick
+fog, the sea drawing back under them; the clockwork's ratchet clicks as it is
 wound; the sea is low noise in a slow swell.
 
 **Invented:** all of it is drawn, not Lalo's notes; the cello is a sawtooth through three body resonances,
-not a model of the instrument; the horns' pitches (the vibrators' were not found).
+not a model of the instrument; the horns' pitches and timbres (the vibrators' were not found).

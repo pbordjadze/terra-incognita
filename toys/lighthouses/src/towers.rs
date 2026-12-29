@@ -1,10 +1,11 @@
-//! The two towers and Tévennec, cut from stone-painted paper; their light, which only adds to what is
-//! under it (a halo that swells in fog, Ar-Men's beam sweeping round, La Vieille's sectors on the
-//! water); and the horns' blasts, rings of tissue spreading over the sea.
+//! The two towers and Tévennec, cut from stone-painted paper, each with its horn and its keeper on the
+//! gallery (`horns.rs`, `keepers.rs`); their light, which only adds to what is under it (a halo that swells
+//! in fog, Ar-Men's beam sweeping round); and La Vieille's sectors and the lamps' roads, painted on the
+//! water in strokes of gouache.
 
 use crate::cut::{ellipse, hash, mix, Kind, Look, Stand};
 use crate::scene::Shot;
-use crate::sea::{Keep, AR_MEN, AT, LIGHTS, SECTORS, SECTOR_EDGES, SQUASH, TEVENNEC, VIEILLE};
+use crate::sea::{AR_MEN, AT, LIGHTS, SECTORS, SECTOR_EDGES, SQUASH, TEVENNEC, VIEILLE};
 
 /// Each tower's height (eye-heights) and its width at the foot and the top (plane units).
 const TALL: [f32; LIGHTS] = [1.22, 1.12];
@@ -55,6 +56,7 @@ impl Shot<'_> {
             foot,
             Look::of(Kind::Stone, stone, 1.0, 200.0 + i as f32),
         );
+        self.clockwork(st, i, foot, top_y, wt, u);
         let dark = p.lit(p.at([0.08, 0.08, 0.09], [0.2, 0.2, 0.22]));
         // the gallery (La Vieille's on corbels, crenellated) and the lantern's dome
         let gw = wt * if i == VIEILLE { 1.45 } else { 1.3 };
@@ -106,64 +108,17 @@ impl Shot<'_> {
         );
         let dome: Vec<[f32; 2]> = dome.into_iter().filter(|q| q[1] <= lt + 0.5).collect();
         st.piece(&dome, foot, Look::paper(dark, 240.0 + i as f32));
-        self.keeper(st, i, foot, top_y, wt, u);
-    }
-
-    /// The keeper's window (lit while someone keeps the light), and the slit where the clockwork's
-    /// weight hangs: high when wound, sinking as it runs down.
-    fn keeper(&self, st: &mut Stand, i: usize, foot: [f32; 2], top_y: f32, wt: f32, u: f32) {
-        let l = &self.w.lights[i];
-        let p = &self.p;
-        let height = foot[1] - top_y;
-        let wy = top_y + height * 0.22;
-        let (ww, wh) = (wt * 0.32, u * 0.05);
-        let kept = l.kept != Keep::Itself || self.view.mine == Some(i);
-        let pane = if kept {
-            mix([0.95, 0.66, 0.3], [0.9, 0.85, 0.7], p.day)
-        } else {
-            p.lit([0.07, 0.07, 0.09])
+        let side = Self::horn_side(i);
+        let mouth = [foot[0] + side * (gw + u * 0.05), top_y - gh * 0.5];
+        self.horn(st, i, mouth, u);
+        let g = crate::keepers::Gallery {
+            cx: foot[0],
+            walk: top_y - gh,
+            lw,
+            gw,
+            u,
         };
-        let win = [
-            [foot[0] - ww, wy + wh],
-            [foot[0] - ww, wy],
-            [foot[0] + ww, wy],
-            [foot[0] + ww, wy + wh],
-        ];
-        st.flat(&win, foot, Look::paper(pane, 250.0 + i as f32));
-        if kept {
-            let c = [foot[0], wy + wh * 0.5];
-            let r = u * 0.09;
-            st.fan(
-                c,
-                &ellipse(c, [r, r], 12, 0.0),
-                Look::of(Kind::Glow, [1.0, 0.7, 0.35], 0.35 * (1.0 - p.day), 3.0),
-            );
-        }
-        // the slit, and the weight in it (on a light this phone may wind)
-        if self.view.mine != Some(i) && l.kept != Keep::Itself {
-            return;
-        }
-        let (sx, sw) = (foot[0] - wt * 0.45, (wt * 0.09).max(self.at.pt(1.0)));
-        let (s0, s1) = (top_y + height * 0.38, top_y + height * 0.92);
-        let slit = [[sx - sw, s1], [sx - sw, s0], [sx + sw, s0], [sx + sw, s1]];
-        st.flat(&slit, foot, Look::paper(p.lit([0.16, 0.15, 0.17]), 260.0));
-        let wy = s1 - (s1 - s0) * l.wound.clamp(0.0, 1.0);
-        let low = l.wound < 0.2;
-        let lead = if low && (self.drawing / 4) % 2 == 0 {
-            [0.95, 0.5, 0.3]
-        } else if l.winding {
-            [0.98, 0.92, 0.7]
-        } else {
-            p.lit([0.78, 0.72, 0.6])
-        };
-        let wh = (s1 - s0) * 0.16;
-        let weight = [
-            [sx - sw, wy],
-            [sx - sw, wy - wh],
-            [sx + sw, wy - wh],
-            [sx + sw, wy],
-        ];
-        st.flat(&weight, foot, Look::paper(lead, 261.0));
+        self.figure(st, i, &g);
     }
 
     pub fn tevennec(&self, st: &mut Stand) {
@@ -276,85 +231,93 @@ impl Shot<'_> {
         st.fan(c, &rim, Look::of(Kind::Glow, WARM, a, 5.0));
     }
 
-    /// La Vieille's sectors lying on the water, red to the west, white over the Raz, green to the east
-    /// (all white, that rule off), and each lamp's path of light on the sea towards the eye.
-    pub fn glows_on_water(&self, st: &mut Stand) {
-        let at = &self.at;
-        let b = self.w.bright(VIEILLE);
-        let [lx, ld] = AT[VIEILLE];
-        let apex = at.px(lx, ld, 0.0);
-        let near = -0.14;
-        let edge_x = |a: f32| lx + a.tan() * (ld - near) * SQUASH;
-        let wedge = |st: &mut Stand, a0: f32, a1: f32, rgb: [f32; 3], alpha: f32| {
-            let n = 6;
-            let rim: Vec<[f32; 2]> = (0..=n)
-                .map(|k| at.px(edge_x(a0 + (a1 - a0) * k as f32 / n as f32), near, 0.0))
-                .chain(std::iter::once(apex))
-                .collect();
-            st.fan(apex, &rim, Look::of(Kind::Glow, rgb, alpha, 6.0));
-        };
-        if b > 0.01 {
-            let [e0, e1] = SECTOR_EDGES;
-            let a = 0.11 * b;
-            if self.w.on[SECTORS] {
-                wedge(st, -1.45, e0, RED, a * 1.3);
-                wedge(st, e0, e1, WARM, a);
-                wedge(st, e1, 1.2, GREEN, a * 1.2);
-            } else {
-                wedge(st, -1.45, 1.2, WARM, a);
-            }
+    /// La Vieille's sectors painted on the water in broken strokes of gouache, red to the west, white over
+    /// the Raz, green to the east (all white, that rule off), darkening at each eclipse; and under each lamp
+    /// a road of warm strokes towards the eye. Laid afresh every other drawing, as the moon's road is.
+    pub fn lit_water(&self, st: &mut Stand) {
+        let night = 1.0 - self.p.day;
+        if night < 0.05 {
+            return;
         }
+        let sea = self.p.at([0.05, 0.09, 0.16], [0.4, 0.48, 0.56]);
+        let b = self.w.bright(VIEILLE);
+        let [e0, e1] = SECTOR_EDGES;
+        let all = [(-1.45, 1.2, WARM)];
+        let three = [(-1.45, e0, RED), (e0, e1, WARM), (e1, 1.2, GREEN)];
+        let sectors: &[(f32, f32, [f32; 3])] = if self.w.on[SECTORS] { &three } else { &all };
+        for (si, &(a0, a1, hue)) in sectors.iter().enumerate() {
+            let k = if hue == WARM { 0.16 } else { 0.55 };
+            let c = mix(sea, hue, (0.12 + k * b) * night);
+            self.strokes(st, si as f32, a0, a1, c);
+        }
+        let beat = (self.drawing / 2) as f32;
         for i in 0..LIGHTS {
             let b = self.w.bright(i);
-            if b < 0.02 {
+            if b < 0.05 {
                 continue;
             }
+            let c = mix(sea, WARM, 0.55 * b * night);
             let [x, d] = AT[i];
-            let foot = at.px(x, d, 0.0);
-            let w0 = at.unit(d) * 0.03;
-            let bottom = at.px(x * 0.8, d - 0.22, 0.0);
-            let rim = [
-                [foot[0] - w0, foot[1]],
-                [bottom[0] - w0 * 3.0, bottom[1]],
-                [bottom[0] + w0 * 3.0, bottom[1]],
-                [foot[0] + w0, foot[1]],
-            ];
-            let c = [foot[0], foot[1] + 1.0];
-            st.fan(c, &rim, Look::of(Kind::Glow, WARM, 0.2 * b, 7.0 + i as f32));
+            for r in 0..12 {
+                let f = (r as f32 + hash(r as f32, beat + i as f32)) / 12.0;
+                let dd = d - 0.01 - 0.3 * f;
+                let xx = x * (1.0 - 0.2 * f);
+                let q = self.at.px(xx, dd, 0.0);
+                let u = self.at.unit(dd);
+                let spread = u * (0.01 + 0.05 * f);
+                let px = q[0] + (hash(r as f32 + 9.0, beat + i as f32) - 0.5) * 2.0 * spread;
+                self.dab(
+                    st,
+                    [px, q[1]],
+                    u * (0.05 + 0.06 * f),
+                    u,
+                    c,
+                    160.0 + r as f32,
+                );
+            }
         }
     }
 
-    /// The horns' blasts: rings of tissue spreading over the water from the tower, fading as they go.
-    pub fn rings(&self, st: &mut Stand) {
+    /// One sector's strokes, in rows from under the light towards the eye.
+    fn strokes(&self, st: &mut Stand, si: f32, a0: f32, a1: f32, c: [f32; 3]) {
         let at = &self.at;
-        let reach = self.w.reach();
-        for r in &self.w.rings {
-            let rad = r.radius();
-            let far = reach * (0.35 + 0.65 * r.power);
-            let fade = (1.0 - rad / far.max(0.01)).clamp(0.0, 1.0);
-            if fade <= 0.0 {
+        let [lx, ld] = AT[VIEILLE];
+        let beat = (self.drawing / 2) as f32;
+        const ROWS: usize = 10;
+        for r in 0..ROWS {
+            let f = (r as f32 + 0.5) / ROWS as f32;
+            let d = ld - 0.03 - (ld - 0.16) * f;
+            let edge = |a: f32| at.px(lx + a.tan() * (ld - d) * SQUASH, d, 0.0)[0];
+            let (p0, p1) = (edge(a0).max(-at.pt(10.0)), edge(a1).min(at.w + at.pt(10.0)));
+            let u = at.unit(d);
+            let len = u * 0.1;
+            if p1 - p0 < len {
                 continue;
             }
-            let [x, d] = AT[r.light];
-            let n = 40;
-            let width = 0.025 + 0.02 * r.power;
-            let ring = |rr: f32| -> Vec<[f32; 2]> {
-                (0..n)
-                    .map(|k| {
-                        let a = std::f32::consts::TAU * k as f32 / n as f32;
-                        at.px(x + rr * a.cos(), d + rr * a.sin() / 1.6, 0.0)
-                    })
-                    .collect()
-            };
-            let inner = ring((rad - width).max(0.0));
-            let outer = ring(rad + width);
-            let tone = self.p.at([0.7, 0.74, 0.82], [0.95, 0.95, 0.95]);
-            let a = 0.5 * fade * fade.sqrt() * (0.5 + 0.5 * r.power);
-            st.band(
-                &inner,
-                &outer,
-                Look::of(Kind::Tissue, tone, a, 400.0 + hash(r.age, 1.0)),
-            );
+            let n = ((p1 - p0) / (len * 6.0)).ceil().min(3.0) as usize;
+            let y = at.px(0.0, d, 0.0)[1];
+            for k in 0..n {
+                let key = si * 131.0 + r as f32 * 7.0 + k as f32;
+                if hash(key, beat) > 0.7 {
+                    continue;
+                }
+                let x = p0 + (p1 - p0) * (k as f32 + hash(key, beat + 1.0)) / n as f32;
+                let y = y + (hash(key, beat + 2.0) - 0.5) * u * 0.03;
+                let l = len * (0.5 + hash(key, beat + 3.0));
+                self.dab(st, [x, y], l, u, c, 140.0 + key);
+            }
         }
+    }
+
+    /// A stroke of the brush across the water: long, thin, thicker in its middle.
+    fn dab(&self, st: &mut Stand, q: [f32; 2], len: f32, u: f32, c: [f32; 3], seed: f32) {
+        let th = (u * 0.0045).max(self.at.pt(0.8));
+        let pts = [
+            [q[0] - len, q[1] + th * 0.3],
+            [q[0] - len * 0.2, q[1] - th],
+            [q[0] + len, q[1]],
+            [q[0] + len * 0.1, q[1] + th],
+        ];
+        st.flat(&pts, q, Look::of(Kind::Gouache, c, 1.0, seed));
     }
 }

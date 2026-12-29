@@ -170,6 +170,9 @@ pub fn apply(w: &mut World, s: &Snap, mine: Option<usize>) {
     if s.c.len() == 3 {
         let c: Vec<Option<f32>> = s.c.iter().map(|v| num(Some(v), 0.0, 10_000.0)).collect();
         if let [Some(a), Some(b), Some(c)] = c[..] {
+            if a as u32 > w.through {
+                w.arrived = 0.0;
+            }
             w.through = a as u32;
             w.lost = b as u32;
             w.best = w.best.max(c as u32);

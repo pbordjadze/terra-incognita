@@ -94,6 +94,8 @@ pub struct Ring {
     pub light: usize,
     pub age: f32,
     pub power: f32,
+    /// The night's second it was sounded (each ring is torn its own way).
+    pub born: f32,
 }
 
 impl Ring {
@@ -266,6 +268,8 @@ pub struct World {
     pub through: u32,
     pub lost: u32,
     pub best: u32,
+    /// Seconds since the last ship came through (the newest at anchor rises into its place).
+    pub arrived: f32,
     pub rng: Rng,
     /// A friend's phone keeps the shared world: this one sends no ships or fog of its own.
     pub follow: bool,
@@ -303,6 +307,7 @@ impl World {
             through: 0,
             lost: 0,
             best: 0,
+            arrived: 9.0,
             rng: Rng(seed),
             follow: false,
             next_ship: 0.0,
@@ -313,7 +318,7 @@ impl World {
         // the night already under way: ships on their courses, fog coming in from the west
         w.t = 18.0;
         w.next_ship = w.t + 3.0;
-        for (x, d, route) in [(-0.45, 0.32, 0u8), (0.2, 0.24, 1), (0.06, 0.04, 1)] {
+        for (x, d, route) in [(-0.45, 0.32, 0u8), (0.2, 0.24, 1), (0.04, 0.13, 1)] {
             w.launch(x, d, route);
         }
         for (x, d) in [(-0.45, 0.4), (0.05, 0.8)] {
@@ -446,6 +451,7 @@ impl World {
                 light: i,
                 age: 0.0,
                 power,
+                born: self.t,
             });
         }
         self.event(Event::Blast {
@@ -473,6 +479,7 @@ impl World {
         let dt = dt.clamp(0.0, 0.1);
         let was_dark = self.dark();
         self.t += dt;
+        self.arrived = (self.arrived + dt).min(9.0);
         if self.dark() != was_dark {
             self.event(Event::Dawn);
         }
@@ -625,13 +632,13 @@ impl World {
         }
         self.next_ship = self.t + self.rng.range(8.0, 12.0);
         let raz = self.rng.unit() < 0.6;
-        // (they come into sight low on the screen, near the middle, and part for their passages)
+        // (they come up over the foot of the screen, near the middle, and part for their passages)
         let x = if raz {
             self.rng.range(-0.02, 0.2)
         } else {
             self.rng.range(-0.22, -0.06)
         };
-        self.launch(x, -0.03, raz as u8);
+        self.launch(x, 0.035, raz as u8);
     }
 
     fn step_ships(&mut self, dt: f32) {
@@ -647,6 +654,7 @@ impl World {
             }
             if before == Fate::Sailing && s.fate == Fate::Through {
                 self.through = self.through.saturating_add(1);
+                self.arrived = 0.0;
                 self.event(Event::Through { x: s.x });
             }
             if before == Fate::Sailing && s.fate == Fate::Wrecked {
