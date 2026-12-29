@@ -196,14 +196,15 @@ impl Cutter<'_> {
     pub fn may_go(&mut self, s: usize, seed: u64) {
         let c = Layout::square_b(s);
         let mut h = Hand::new(seed);
-        self.disc(c, 0.21, INK);
-        self.ring(c, 0.15 + 0.01 * h.signed() as f64, 0.06, CUT);
+        self.disc(c, 0.34, CUT);
+        self.ring(c, 0.22 + 0.01 * h.signed() as f64, 0.04, INK);
+        self.disc(c, 0.06, INK);
     }
 
-    /// A cap that may be moved now: a thin ring cut round it.
+    /// A cap that may be moved now: its square cleared of the hatching round it (cut before the caps).
     pub fn movable(&mut self, s: usize) {
         let c = Layout::square_b(s);
-        self.ring(c, CAP + 0.055, 0.03, CUT);
+        self.disc(c, 0.5, CUT);
     }
 
     /// A cap a half-made jump has taken: two cuts across it.

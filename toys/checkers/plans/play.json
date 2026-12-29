@@ -1,0 +1,9 @@
+{ "_": "A person takes White by carrying a cap (24-20); the toy, playing Black, must jump it (15x24); the person's next jump is forced, so only that cap is ringed; held, its landing is marked; put down, it hops and the taken cap is tossed onto White's pile; then a few more moves each.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [
+    { "t": 0.4, "drag": ["s24", "s20"], "for": 0.6 },
+    { "t": 4.0, "down": "s28", "id": 2 }, { "t": 4.4, "move": [300, 600], "id": 2 }, { "t": 4.8, "move": "s19", "id": 2 }, { "t": 5.0, "up": "s19", "id": 2 },
+    { "t": 8.5, "drag": ["hint-from", "hint-to"], "for": 0.7 },
+    { "t": 12.5, "drag": ["hint-from", "hint-to"], "for": 0.7 }
+  ],
+  "film": { "from": 0.0, "to": 16.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.2, 0.8, 3.8, {"t": 4.6, "name": "held"}, 5.6, 7.0, 9.5, 14.0, 15.8], "audio": true }

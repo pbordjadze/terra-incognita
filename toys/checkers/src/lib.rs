@@ -291,6 +291,11 @@ impl Toy for Checkers {
             self.lay.screen(self.lay.bottles(Side::Black)),
         ));
         v.push(("board".into(), self.lay.screen([0.0, 0.0])));
+        // a legal move for the side to move now, for plans that play on whatever the toy has done
+        if let Some(m) = self.table.game.legal().first() {
+            v.push(("hint-from".into(), self.lay.square(m.from())));
+            v.push(("hint-to".into(), self.lay.square(m.to())));
+        }
         v
     }
 

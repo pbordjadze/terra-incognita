@@ -26,16 +26,30 @@ fn toss(a: [f64; 2], b: [f64; 2], f: f64) -> ([f64; 2], f64) {
 
 /// Cuts the whole scene at `t`.
 pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
-    let lay = c.lay;
     let shown = tb.showing.as_ref();
     let pos: Position = shown.map(|s| s.before).unwrap_or(tb.game.pos);
+    piles(tb, c, t);
+    bottles(tb, c, print);
+    turn(tb, c, t);
+    movable(tb, c, &pos);
+    board_caps(tb, c, &pos, t);
+    if let Some(sh) = shown {
+        moving(tb, sh, c, t);
+    }
+    going_back(tb, c, &pos, t);
+    marks(tb, c, &pos, print);
+    held(tb, c, &pos);
+}
+
+/// The piles: each side's taken caps, the other side's colour.
+fn piles(tb: &Table, c: &mut Cutter, t: f64) {
+    let lay = c.lay;
     let mut piles = tb.piles;
-    if let Some(s) = shown {
+    if let Some(s) = tb.showing.as_ref() {
         if s.crown_from.is_some() && s.crown_at(t) > 0.0 {
             piles[1 - s.side.index()] = piles[1 - s.side.index()].saturating_sub(1);
         }
     }
-    // the piles: each side's taken caps, the other side's colour
     for side in [Side::White, Side::Black] {
         for k in 0..piles[side.index()] {
             let at = lay.pile(side, k);
@@ -48,13 +62,16 @@ pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
             );
         }
     }
-    bottles(tb, c, print);
-    turn(tb, c, t);
-    // the caps on the board
-    let moving_from = shown.map(|s| s.mv.from());
-    let held = tb.hold.as_ref();
-    let held_from = held.map(|h| h.chosen[0] as usize);
-    let back_to = tb.back.map(|b| b.to);
+}
+
+/// The caps standing on their squares (not the one moving, carried or sliding back, nor those being taken).
+fn board_caps(tb: &Table, c: &mut Cutter, pos: &Position, t: f64) {
+    let shown = tb.showing.as_ref();
+    let away = [
+        shown.map(|s| s.mv.from()),
+        tb.hold.as_ref().map(|h| h.chosen[0] as usize),
+        tb.back.map(|b| b.to),
+    ];
     let won = tb.game.end.and_then(|e| match e {
         crate::game::End::Won(s) => Some(s),
         _ => None,
@@ -64,10 +81,7 @@ pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
         let Some(side) = pos.side_at(s) else {
             continue;
         };
-        if Some(s) == moving_from || Some(s) == held_from || Some(s) == back_to {
-            continue;
-        }
-        if shown.is_some_and(|sh| sh.order.contains(&s)) {
+        if away.contains(&Some(s)) || shown.is_some_and(|sh| sh.order.contains(&s)) {
             continue;
         }
         let stack = if pos.is_king(s) { 2 } else { 1 };
@@ -81,38 +95,39 @@ pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
         };
         c.cap(Layout::square_b(s), face(side), lift, s as u64, stack);
     }
-    if let Some(sh) = shown {
-        moving(tb, sh, c, t);
+}
+
+/// A cap put down where it couldn't go, sliding back.
+fn going_back(tb: &Table, c: &mut Cutter, pos: &Position, t: f64) {
+    let Some(b) = tb.back else {
+        return;
+    };
+    let f = ((t - b.t0) / 0.22).clamp(0.0, 1.0);
+    let from = c.lay.board(b.from);
+    if let Some(side) = pos.side_at(b.to) {
+        let stack = if pos.is_king(b.to) { 2 } else { 1 };
+        let at = lerp(from, Layout::square_b(b.to), f * f * (3.0 - 2.0 * f));
+        c.cap(at, face(side), 0.4 * (1.0 - f), b.to as u64, stack);
     }
-    if let Some(b) = tb.back {
-        let f = ((t - b.t0) / 0.22).clamp(0.0, 1.0);
-        let from = lay.board(b.from);
-        if let Some(side) = pos.side_at(b.to) {
-            let stack = if pos.is_king(b.to) { 2 } else { 1 };
-            c.cap(
-                lerp(from, Layout::square_b(b.to), f * f * (3.0 - 2.0 * f)),
-                face(side),
-                0.4 * (1.0 - f),
-                b.to as u64,
-                stack,
-            );
-        }
-    }
-    marks(tb, c, &pos, print);
-    if let Some(h) = held {
-        let from = h.chosen[0] as usize;
-        if let Some(side) = pos.side_at(from) {
-            let stack = if pos.is_king(from) { 2 } else { 1 };
-            let here = *h.chosen.last().unwrap_or(&0) as usize;
-            let (at, lift) = if h.waiting {
-                (Layout::square_b(here), 0.5)
-            } else {
-                // carried a little above the finger, so the finger doesn't hide it
-                let b = lay.board(h.at);
-                ([b[0], b[1] - 0.25 * flip(&lay, side)], 1.0)
-            };
-            c.cap(at, face(side), lift, from as u64, stack);
-        }
+}
+
+/// The cap a person holds: carried a little above the finger, or waiting where it was put.
+fn held(tb: &Table, c: &mut Cutter, pos: &Position) {
+    let Some(h) = tb.hold.as_ref() else {
+        return;
+    };
+    let from = h.chosen[0] as usize;
+    if let Some(side) = pos.side_at(from) {
+        let stack = if pos.is_king(from) { 2 } else { 1 };
+        let here = *h.chosen.last().unwrap_or(&0) as usize;
+        let (at, lift) = if h.waiting {
+            (Layout::square_b(here), 0.5)
+        } else {
+            // carried a little above the finger, so the finger doesn't hide it
+            let b = c.lay.board(h.at);
+            ([b[0], b[1] - 0.25 * flip(&c.lay, side)], 1.0)
+        };
+        c.cap(at, face(side), lift, from as u64, stack);
     }
 }
 
@@ -204,8 +219,12 @@ fn marks(tb: &Table, c: &mut Cutter, pos: &Position, print: i64) {
         }
         return;
     }
+}
+
+/// The caps a person may move now: their squares cleared (under the caps).
+fn movable(tb: &Table, c: &mut Cutter, pos: &Position) {
     let side = pos.to_move;
-    if tb.showing.is_none() && tb.may_move(side) {
+    if tb.hold.is_none() && tb.showing.is_none() && tb.may_move(side) {
         let mut done = 0u32;
         for m in tb.game.legal() {
             if done & (1 << m.from()) == 0 {
