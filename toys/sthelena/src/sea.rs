@@ -16,12 +16,14 @@ pub const RULES: [&str; 3] = [
 
 /// The sharks in the whole length of the cloth (about a hundred are round the island at once).
 pub const SHARKS: usize = 13;
-/// Patches of spawn and splash rings alive at once.
+/// Patches of spawn alive at once.
 pub const PATCHES: usize = 4;
-pub const RINGS: usize = 8;
 /// The cloth's length in cloth heights, and the stretch the sharks keep to.
-pub const CLOTH: f32 = 2.4;
-const LEE: (f32, f32) = (0.12, 2.28);
+pub const CLOTH: f32 = 1.7;
+const LEE: (f32, f32) = (0.08, 1.62);
+/// How much of a shark's swimming carries it out or in, against along its track (a figure on a
+/// panorama runs along the cloth).
+const ACROSS: f32 = 0.4;
 /// Metres out: the nearest water painted and the band the sharks keep to.
 pub const Z_NEAR: f32 = 15.0;
 const Z_BAND: (f32, f32) = (19.0, 120.0);
@@ -84,15 +86,6 @@ pub struct Patch {
     pub alive: bool,
 }
 
-#[derive(Clone, Copy, Default)]
-pub struct Ring {
-    pub x: f32,
-    pub z: f32,
-    pub age: f32,
-    pub size: f32,
-    pub alive: bool,
-}
-
 /// What the sound hears from one step.
 #[derive(Default, Clone, Copy)]
 pub struct Heard {
@@ -106,7 +99,6 @@ pub struct Heard {
 pub struct Sea {
     pub sharks: [Shark; SHARKS],
     pub patches: [Patch; PATCHES],
-    pub rings: [Ring; RINGS],
     pub on: [bool; 3],
     rng: Rng,
     quiet: f32,
@@ -156,7 +148,6 @@ impl Sea {
         let mut sea = Sea {
             sharks,
             patches: [Patch::default(); PATCHES],
-            rings: [Ring::default(); RINGS],
             on: [true; 3],
             rng,
             quiet: 0.0,
@@ -200,6 +191,34 @@ impl Sea {
         self.sharks[m].depth = 0.9;
         self.sharks[1].follows = Some(0);
         self.sharks[5].follows = Some(4);
+        // and along the coast, for the crank to find: the tuna spawning off Sugarloaf with sharks at it,
+        // and a pair under Ladder Hill
+        let (sx, sz) = (0.43, 44.0);
+        self.spawn(sx, sz);
+        if let Some(p) = self.patches.iter_mut().find(|p| p.alive && p.x == sx) {
+            p.age = 4.0;
+            p.radius = 7.0;
+            p.boil = 0.6;
+        }
+        for (i, dx, z, h) in [
+            (6, -0.03, 45.0, 0.2),
+            (7, 0.05, 40.0, 3.0),
+            (8, 0.12, 30.0, 3.1),
+        ] {
+            let s = &mut self.sharks[i];
+            s.x = sx + dx;
+            s.z = z;
+            s.heading = h;
+            s.depth = 0.15;
+        }
+        for (i, x, z) in [(10, 1.2, 28.0), (11, 1.27, 33.0)] {
+            let s = &mut self.sharks[i];
+            s.x = x;
+            s.z = z;
+            s.heading = 0.1;
+            s.depth = 0.4;
+        }
+        self.sharks[11].follows = Some(10);
     }
 
     /// Skipjack tuna spawn at a place on the sea: a boil of fish, and their eggs spreading on the surface.
@@ -228,23 +247,7 @@ impl Sea {
             seed,
             alive: true,
         };
-        self.ring(x, z, 3.0);
         self.quiet = 0.0;
-    }
-
-    pub fn ring(&mut self, x: f32, z: f32, size: f32) {
-        let slot = self
-            .rings
-            .iter()
-            .position(|r| !r.alive)
-            .unwrap_or_else(|| (self.rng.f() * RINGS as f32) as usize % RINGS);
-        self.rings[slot] = Ring {
-            x,
-            z,
-            age: 0.0,
-            size,
-            alive: true,
-        };
     }
 
     pub fn step(&mut self, l: &Layout, scroll: f32, dt: f32) {
@@ -285,12 +288,6 @@ impl Sea {
             p.density -= dt / 95.0;
             if p.density <= 0.02 {
                 p.alive = false;
-            }
-        }
-        for r in &mut self.rings {
-            if r.alive {
-                r.age += dt;
-                r.alive = r.age < 3.5;
             }
         }
     }
@@ -404,7 +401,7 @@ impl Sea {
         s.speed += (aim_speed - s.speed) * (dt * 0.6).min(1.0);
         let m = s.speed * dt;
         s.x += s.heading.cos() * m / metres_per_x(l, s.z);
-        s.z = (s.z + s.heading.sin() * m).clamp(Z_NEAR + 2.5, 900.0);
+        s.z = (s.z + s.heading.sin() * m * ACROSS).clamp(Z_NEAR + 2.5, 900.0);
         s.x = s.x.clamp(-0.3, CLOTH + 0.3);
         s.tail += dt * (0.9 + s.speed * 1.1);
         let was = s.feeding;
@@ -419,11 +416,7 @@ impl Sea {
         s.tilt += (tilt_aim - s.tilt) * (dt * 0.4).min(1.0);
         if at_eggs && !was {
             self.heard.gulps += 1;
-            let x = s.x;
-            self.heard.gulp_pan = x;
-            let z = s.z;
-            let size = s.length * 0.25;
-            self.ring(x, z, size);
+            self.heard.gulp_pan = s.x;
         }
         // a new depth to settle at, now and then
         if self.on[2] && self.rng.f() < dt * 0.05 {

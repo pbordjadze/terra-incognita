@@ -1,19 +1,20 @@
 //! The stage: where the cloth hangs on the screen, the painting of the cloth (once, into a texture, as
 //! the painters painted it before the tour), and each frame's show: the cloth cranked past the opening,
-//! the cut-out pieces moved over it, the footlights below and the proscenium round it (`stage.wgsl`).
+//! the cut-out figures run along their tracks over it, the footlights below and the proscenium round it (`stage.wgsl`).
 
-use crate::sea::{metres_per_x, Sea, CLOTH, PATCHES, RINGS, SHARKS, Z_NEAR};
+use crate::sea::{metres_per_x, Sea, CLOTH, PATCHES, SHARKS, Z_NEAR};
 use toy_kit::later::Later;
 use toy_kit::Gpu;
 
 /// The horizon's height on the cloth (from its top), the eye's height above the sea (m), and the scale
-/// the cloth is painted at (a texel to every two pixels: distemper is soft).
+/// the most texels the cloth's painting may span either way (it is painted a texel to a pixel, so its
+/// brushwork is never stretched, and on a screen too big for that, smaller the same both ways).
 pub const V_HORIZON: f32 = 0.42;
 pub const EYE: f32 = 11.0;
-const BAKE: f32 = 0.5;
-/// vec4s in the show's uniform: a header, four a shark, two a patch, one a ring.
+const MOST: f32 = 4096.0;
+/// vec4s in the show's uniform: a header, four a shark, two a patch.
 const HEAD: usize = 4;
-const SLOTS: usize = HEAD + SHARKS * 4 + PATCHES * 2 + RINGS;
+const SLOTS: usize = HEAD + SHARKS * 4 + PATCHES * 2;
 
 /// Where things are on the screen, in pixels.
 #[derive(Clone, Copy, Debug)]
@@ -71,9 +72,10 @@ impl Layout {
         }
     }
     fn bake_size(&self) -> [u32; 2] {
+        let k = (MOST / (CLOTH * self.hc)).min(1.0);
         [
-            ((CLOTH * self.hc * BAKE) as u32).clamp(16, 4096),
-            ((self.hc * BAKE) as u32).clamp(8, 2048),
+            ((CLOTH * self.hc * k) as u32).clamp(16, MOST as u32),
+            ((self.hc * k) as u32).clamp(8, MOST as u32),
         ]
     }
 }
@@ -283,8 +285,10 @@ impl Stage {
         }
     }
 
+    /// Whether both pipelines are made, polling one at a time (in a browser each compiles at its poll,
+    /// a slice of its own).
     pub fn ready(&mut self) -> bool {
-        self.bake.pipeline.ready() & self.show.pipeline.ready()
+        self.bake.pipeline.ready() && self.show.pipeline.ready()
     }
 
     pub fn draw(
@@ -311,7 +315,7 @@ impl Stage {
     }
 }
 
-/// The show's uniform: the header, then the sharks far to near, the patches, the rings.
+/// The show's uniform: the header, then the sharks far to near, the patches.
 fn pack(l: &Layout, sea: &Sea, s: &Show) -> Vec<[f32; 4]> {
     let mut d = vec![[0.0f32; 4]; SLOTS];
     d[0] = [l.w, l.h, s.t, s.scroll];
@@ -324,19 +328,24 @@ fn pack(l: &Layout, sea: &Sea, s: &Show) -> Vec<[f32; 4]> {
         let sh = &sea.sharks[i];
         let [sx, sy] = l.screen(sh.x, sh.z, s.scroll);
         let len = sh.length * l.f / sh.z;
-        let fy = EYE / sh.z;
         let at = HEAD + k * 4;
         let off = sx < -len || sx > l.w + len || sh.z > 600.0;
         if off || !len.is_finite() {
             continue;
         }
-        let fin = (1.0 - sh.depth / 0.9).clamp(0.0, 1.0);
-        d[at] = [sx, sy, len, sh.heading];
-        d[at + 1] = [(sh.depth / 3.0).min(1.0), sh.tail, sh.mouth, sh.tilt];
-        d[at + 2] = [fy, sh.seed, fin, sh.speed];
-        let rx = len * 0.8;
-        let ry = len * 0.8 * fy;
-        d[at + 3] = [sx - rx, sy - ry - len * 0.22, sx + rx, sy + ry + 4.0];
+        // side-on to us, as a figure on its track: turned to the way it swims along the cloth, and
+        // narrowing to its edge as it turns about
+        let face = (sh.heading.cos() * 2.5).clamp(-1.0, 1.0);
+        let depth = sh.depth * len / sh.length;
+        d[at] = [sx, sy, len, face];
+        d[at + 1] = [depth, sh.tail, sh.mouth, sh.tilt];
+        d[at + 2] = [(sh.depth / 3.0).min(1.0), sh.seed, sh.speed, 0.0];
+        d[at + 3] = [
+            sx - len * 0.62,
+            sy - len * 0.32,
+            sx + len * 0.62,
+            sy + depth + len * (0.3 + 0.8 * sh.tilt),
+        ];
     }
     let base = HEAD + SHARKS * 4;
     for (k, p) in sea.patches.iter().enumerate().filter(|(_, p)| p.alive) {
@@ -344,12 +353,6 @@ fn pack(l: &Layout, sea: &Sea, s: &Show) -> Vec<[f32; 4]> {
         let r = p.radius * l.f / p.z;
         d[base + k * 2] = [sx, sy, r, EYE / p.z];
         d[base + k * 2 + 1] = [p.density.max(0.0), p.boil, p.age, p.seed];
-    }
-    let base = base + PATCHES * 2;
-    for (k, r) in sea.rings.iter().enumerate().filter(|(_, r)| r.alive) {
-        let [sx, sy] = l.screen(r.x, r.z, s.scroll);
-        let grow = r.size * (0.5 + r.age * 0.45);
-        d[base + k] = [sx, sy, grow * l.f / r.z, 0.6 * (1.0 - r.age / 3.5).max(0.0)];
     }
     // (a metre across at the near water, for the shader's brush sizes)
     d[3][3] = l.hc / metres_per_x(l, Z_NEAR);

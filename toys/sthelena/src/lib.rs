@@ -24,7 +24,7 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 /// Where it is: James Bay, Jamestown, St Helena (lon, lat).
 pub const PLACE: (f64, f64) = (-5.7175, -15.9244);
 /// Jamestown's place on the cloth (cloth heights from its left end).
-const HOME: f32 = 1.5;
+const HOME: f32 = 0.95;
 /// How far the cloth is cranked in at the opening, and how long that takes (s).
 const CRANK_IN: f32 = 0.3;
 const CRANK_IN_S: f32 = 4.0;

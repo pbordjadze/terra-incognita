@@ -1,7 +1,8 @@
-// St Helena's leeward coast as the cloth shows it, seen from James Bay looking south: the Barn at the
-// cloth's left (east) end, Flagstaff, Sugarloaf, Rupert's Valley, Munden's, James Valley with Jamestown
-// in it, Ladder Hill with Jacob's Ladder up its face, and the cliffs running west. Heights are in cloth
-// heights above the horizon; x runs along the cloth (0 to 2.4).
+// St Helena's leeward coast as the cloth shows it, seen from James Bay looking south, east at the left:
+// the Barn, Flagstaff, Sugarloaf, Rupert's Valley and its lines, Munden's Hill with Munden's battery at
+// the bay's east point, James Valley with Jamestown in it, Ladder Hill with Jacob's Ladder up its face and
+// the fort on top, High Knoll's fort behind, then the cliffs running west past Breakneck and Lemon
+// Valleys to Egg Island. Heights are in cloth heights above the horizon; x runs along the cloth (0 to 1.7).
 const HZ: f32 = 0.42;
 
 fn bump(x: f32, c: f32, w: f32) -> f32 {
@@ -11,31 +12,40 @@ fn bump(x: f32, c: f32, w: f32) -> f32 {
 fn plateau(x: f32, a: f32, b: f32, e: f32) -> f32 {
   return ss(a - e, a, x) * (1.0 - ss(b, b + e, x));
 }
+fn seg_d(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+  let ab = b - a;
+  let t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+  return length(p - (a + ab * t));
+}
 // The near cliffs and hills.
 fn main_h(x: f32) -> f32 {
-  let barn = 0.235 * plateau(x, -0.3, 0.34, 0.1) + 0.008 * sin(x * 37.0) * plateau(x, -0.3, 0.3, 0.05);
-  let flag = 0.22 * bump(x, 0.5, 0.13);
-  let sugar = 0.19 * pow(max(1.0 - abs(x - 0.71) / 0.14, 0.0), 0.9);
-  let munden = (0.13 + 0.025 * sin(x * 11.0)) * plateau(x, 0.74, 1.46, 0.08);
-  let ladder = (0.198 + 0.004 * sin(x * 60.0)) * plateau(x, 1.565, 2.02, 0.015);
-  let west = (0.17 - 0.08 * max(x - 2.0, 0.0)) * plateau(x, 1.98, 2.7, 0.1);
+  let barn = 0.25 * plateau(x, -0.3, 0.17, 0.05) + 0.012 * sin(x * 41.0) * plateau(x, -0.3, 0.14, 0.04);
+  let flag = 0.2 * pow(bump(x, 0.29, 0.1), 2.0) + 0.02 * bump(x, 0.29, 0.03);
+  let sugar = 0.205 * pow(max(1.0 - abs(x - 0.43) / 0.075, 0.0), 0.85);
+  let munden = (0.12 + 0.018 * sin(x * 23.0)) * plateau(x, 0.55, 0.84, 0.05);
+  let ladder = (0.2 + 0.004 * sin(x * 60.0)) * plateau(x, 0.985, 1.24, 0.012);
+  let west = (0.17 - 0.13 * max(x - 1.3, 0.0)) * plateau(x, 1.2, 1.9, 0.06);
   var h = max(max(max(barn, flag), max(sugar, munden)), max(ladder, west));
-  h = max(h, 0.06 + 0.02 * noise2(vec2<f32>(x * 9.0, 0.5)));
-  // Rupert's Valley, and James Valley with its steep west wall (Ladder Hill)
-  h = min(h, 0.012 + abs(x - 0.905) * 2.3);
-  let jv = select((1.5 - x) * 1.25, (x - 1.5) * 3.4, x > 1.5);
+  h = max(h, 0.05 + 0.02 * noise2(vec2<f32>(x * 9.0, 0.5)));
+  // Rupert's Valley; James Valley with its steep west wall (Ladder Hill); Breakneck and Lemon Valleys
+  h = min(h, 0.012 + abs(x - 0.525) * 2.2);
+  let jv = select((0.95 - x) * 1.3, (x - 0.95) * 3.6, x > 0.95);
   h = min(h, 0.004 + max(jv, 0.0));
+  h = min(h, 0.03 + abs(x - 1.36) * 2.6);
+  h = min(h, 0.01 + abs(x - 1.53) * 1.9);
   return h;
 }
-// What shows inside the valleys and over the cliffs: the valleys' heads climbing inland, then the green
-// central peaks (Diana's Peak's ridge) in the haze.
+// What shows inside the valleys and over the cliffs: the valleys' heads climbing inland, and High Knoll.
 fn back_h(x: f32) -> f32 {
-  let james = (0.1 + 0.12 * ss(1.43, 1.62, x)) * plateau(x, 1.4, 1.62, 0.06);
-  let rupert = 0.09 * plateau(x, 0.86, 0.95, 0.03);
-  return max(james, rupert);
+  let james = (0.1 + 0.12 * ss(0.88, 1.0, x)) * plateau(x, 0.86, 1.0, 0.05);
+  let rupert = 0.09 * plateau(x, 0.49, 0.56, 0.03);
+  let knoll = 0.24 * bump(x, 1.12, 0.07);
+  let lemon = 0.1 * plateau(x, 1.5, 1.56, 0.03);
+  return max(max(james, rupert), max(knoll, lemon));
 }
+// The green central peaks (Diana's Peak's ridge) in the haze.
 fn far_h(x: f32) -> f32 {
-  return 0.17 + 0.06 * bump(x, 1.2, 0.28) + 0.04 * bump(x, 0.6, 0.15) + 0.02 * noise2(vec2<f32>(x * 6.0, 3.0));
+  return 0.17 + 0.065 * bump(x, 0.78, 0.22) + 0.045 * bump(x, 0.3, 0.12) + 0.02 * noise2(vec2<f32>(x * 6.0, 3.0));
 }
 
 // One loosely painted house of the town: (colour, coverage).
@@ -63,42 +73,40 @@ fn house(p: vec2<f32>) -> vec4<f32> {
   return vec4<f32>(c, inside);
 }
 
-// Jamestown in its valley, the church, the sea wall; (colour, coverage) over the back layer.
+// Jamestown in its valley, the church, the castle and the sea wall: (colour, coverage).
 fn town(p: vec2<f32>) -> vec4<f32> {
   let up = HZ - p.y;
   // the valley floor's width at this height: the town fills it to about a tenth of the cloth up
   let half = 0.012 + up * 0.55;
-  let inv = abs(p.x - 1.497 - up * 0.08) < half && up > 0.004 && up < 0.1;
+  let inv = abs(p.x - 0.947 - up * 0.08) < half && up > 0.004 && up < 0.1;
   var out = vec4<f32>(0.0);
   if (inv) {
     out = house(p);
-    out.a = out.a * (1.0 - ss(0.075, 0.1, up));
+    out.a = out.a * (1.0 - ss(0.075, 0.1, up)) * step(up, main_h(p.x) + 0.02);
   }
   // St James' church: its tower and spire
-  let cx = 1.487;
+  let cx = 0.94;
   let tower = abs(p.x - cx) < 0.0045 && p.y > 0.372 && p.y < 0.405;
   let spire = p.y > 0.343 && p.y <= 0.372 && abs(p.x - cx) < (p.y - 0.343) * 0.16;
   if (tower || spire) {
     out = vec4<f32>(vec3<f32>(0.9, 0.88, 0.82) * (0.9 + 0.1 * step(cx, p.x)), 1.0);
   }
-  // the sea wall and the castle along the front
-  if (p.x > 1.43 && p.x < 1.6 && up < 0.013 && up > -0.001) {
+  // the sea wall along the front, the castle's long white front, the landing steps
+  if (p.x > 0.885 && p.x < 1.05 && up < 0.013 && up > -0.001) {
     let stone = vec3<f32>(0.6, 0.58, 0.53) * (0.9 + 0.2 * noise2(p * vec2<f32>(900.0, 3000.0)));
     out = vec4<f32>(select(stone, stone * 0.6, up > 0.011), 1.0);
   }
-  if (p.x > 1.455 && p.x < 1.51 && up < 0.025 && up >= 0.013) {
-    out = vec4<f32>(0.9, 0.86, 0.74, 1.0);
+  if (p.x > 0.908 && p.x < 0.963 && up < 0.026 && up >= 0.013) {
+    let win = step(0.55, fract(p.x * 300.0)) * step(0.4, fract(up * 160.0));
+    out = vec4<f32>(mix(vec3<f32>(0.9, 0.86, 0.74), vec3<f32>(0.35, 0.3, 0.28), win * 0.7), 1.0);
   }
   return out;
 }
 
-// Jacob's Ladder: one straight pale line of steps from the town to the fort on Ladder Hill.
+// Jacob's Ladder: one straight pale line of steps from the town to the fort on Ladder Hill; the fort and
+// its flagstaff on top.
 fn ladder(p: vec2<f32>) -> vec4<f32> {
-  let a = vec2<f32>(1.516, 0.406);
-  let b = vec2<f32>(1.571, 0.224);
-  let ab = b - a;
-  let t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
-  let d = length(p - (a + ab * t));
+  let d = seg_d(p, vec2<f32>(0.969, 0.406), vec2<f32>(1.024, 0.224));
   let rail = ss(0.0011, 0.0008, abs(d - 0.0011));
   let steps = ss(0.0012, 0.0006, d);
   var c = vec4<f32>(0.0);
@@ -108,23 +116,68 @@ fn ladder(p: vec2<f32>) -> vec4<f32> {
   if (rail > 0.0 && d > 0.0009) {
     c = vec4<f32>(0.3, 0.25, 0.22, rail * 0.8);
   }
-  // the fort at its top, and its flagstaff
-  let fort = p.x > 1.566 && p.x < 1.604 && p.y > 0.208 && p.y < 0.224 && (p.y > 0.212 || fract(p.x * 260.0) > 0.4);
+  let fort = p.x > 1.019 && p.x < 1.06 && p.y > 0.208 && p.y < 0.224 && (p.y > 0.212 || fract(p.x * 260.0) > 0.4);
   if (fort) {
-    c = vec4<f32>(0.78, 0.74, 0.66, 1.0);
+    c = vec4<f32>(0.8, 0.76, 0.68, 1.0);
   }
-  if (abs(p.x - 1.598) < 0.0006 && p.y > 0.18 && p.y < 0.21) {
+  if (abs(p.x - 1.052) < 0.0007 && p.y > 0.178 && p.y < 0.21) {
     c = vec4<f32>(0.25, 0.2, 0.18, 1.0);
+  }
+  // the flag: a red ensign on the wind
+  let fq = vec2<f32>(p.x - 1.0527, p.y - 0.178);
+  if (fq.x > 0.0 && fq.x < 0.016 && fq.y > 0.001 * sin(fq.x * 500.0) && fq.y < 0.009 + 0.001 * sin(fq.x * 500.0)) {
+    c = vec4<f32>(0.68, 0.18, 0.15, 1.0);
   }
   return c;
 }
 
-// The whaler at anchor in the roads, painted as the panorama painted its ships: dark hull, a white band
-// of painted ports, three masts with sails furled on their yards.
-fn ship(p: vec2<f32>, at: vec2<f32>, k: f32) -> vec4<f32> {
+// High Knoll's fort on the skyline behind Ladder Hill: a pale ring of walls round the knoll's top.
+fn knoll_fort(p: vec2<f32>) -> vec4<f32> {
+  let up = HZ - p.y;
+  let top = back_h(1.12) - 0.004;
+  let wall = abs(p.x - 1.12) < 0.028 && up > top - 0.014 && up < top + 0.006;
+  let crenel = up < top + 0.003 || fract(p.x * 220.0) > 0.45;
+  if (wall && crenel) {
+    let shade = 0.85 + 0.15 * step(1.12, p.x);
+    return vec4<f32>(vec3<f32>(0.78, 0.74, 0.66) * shade, 1.0);
+  }
+  return vec4<f32>(0.0);
+}
+
+// Munden's battery at the east point of the bay: a long stone rampart along the water with the guns'
+// embrasures and the powder house behind; Rupert's Lines, the wall
+// across Rupert's Valley.
+fn munden(p: vec2<f32>) -> vec4<f32> {
+  let up = HZ - p.y;
+  var c = vec4<f32>(0.0);
+  if (p.x > 0.8 && p.x < 0.885 && up > -0.001 && up < 0.017) {
+    let embrasure = up > 0.011 && fract((p.x - 0.8) * 140.0) > 0.62;
+    let stone = vec3<f32>(0.62, 0.58, 0.52) * (0.88 + 0.2 * noise2(p * vec2<f32>(700.0, 2400.0)));
+    if (!embrasure) {
+      c = vec4<f32>(mix(stone, stone * 0.7, step(0.013, up)), 1.0);
+    } else if (up < 0.0145) {
+      c = vec4<f32>(0.16, 0.15, 0.15, 1.0);
+    }
+  }
+  if (p.x > 0.825 && p.x < 0.845 && up >= 0.017 && up < 0.03 - abs(p.x - 0.835) * 0.6) {
+    c = vec4<f32>(0.86, 0.82, 0.72, 1.0);
+  }
+  if (abs(p.x - 0.875) < 0.0006 && up > 0.017 && up < 0.05) {
+    c = vec4<f32>(0.25, 0.2, 0.18, 1.0);
+  }
+  if (p.x > 0.5 && p.x < 0.55 && up > 0.004 && up < 0.017 && (up < 0.014 || fract(p.x * 300.0) > 0.5)) {
+    let gate = abs(p.x - 0.525) < 0.003 && up < 0.012;
+    c = vec4<f32>(select(vec3<f32>(0.7, 0.66, 0.58), vec3<f32>(0.2, 0.17, 0.16), gate), 1.0);
+  }
+  return c;
+}
+
+// A ship at anchor, painted as the panorama painted its ships: dark hull, a white band of painted ports,
+// masts with sails furled on their yards, the stays.
+fn ship(p: vec2<f32>, at: vec2<f32>, k: f32, masts_n: i32) -> vec4<f32> {
   let q = (p - at) / k;
   var c = vec4<f32>(0.0);
-  let hull = abs(q.x) < 0.04 - max(q.y, 0.0) * 0.6 && q.y > -0.006 && q.y < 0.008;
+  let hull = abs(q.x) < 0.04 - max(q.y, 0.0) * 0.6 && q.y > -0.006 + 0.003 * ss(0.025, 0.04, -q.x) && q.y < 0.008;
   if (hull) {
     let band = q.y > -0.004 && q.y < -0.0015;
     let port = band && fract(q.x * 160.0) > 0.6;
@@ -132,7 +185,10 @@ fn ship(p: vec2<f32>, at: vec2<f32>, k: f32) -> vec4<f32> {
   }
   var masts = array<vec3<f32>, 3>(vec3(-0.024, 0.07, 0.02), vec3(0.0, 0.082, 0.024), vec3(0.023, 0.068, 0.018));
   for (var i = 0; i < 3; i = i + 1) {
-    let m = masts[i];
+    if (i >= masts_n) {
+      break;
+    }
+    let m = masts[i + 3 - masts_n];
     if (abs(q.x - m.x) < 0.0009 && q.y < -0.005 && q.y > -m.y) {
       c = vec4<f32>(0.3, 0.24, 0.2, 1.0);
     }
@@ -144,20 +200,60 @@ fn ship(p: vec2<f32>, at: vec2<f32>, k: f32) -> vec4<f32> {
       }
     }
   }
-  // the stays, from the bowsprit to the foremast and down to the stern
-  let sa = vec2<f32>(0.056, -0.003);
-  let sb = vec2<f32>(0.0, -0.08);
-  let st = clamp(dot(q - sa, sb - sa) / dot(sb - sa, sb - sa), 0.0, 1.0);
-  let stay = length(q - sa - (sb - sa) * st) < 0.0005;
-  if (stay) {
+  let stay = min(seg_d(q, vec2<f32>(0.056, -0.003), vec2<f32>(0.023, -0.068)), seg_d(q, vec2<f32>(-0.04, -0.006), vec2<f32>(-0.024, -0.07)));
+  if (stay < 0.0005 && c.a == 0.0) {
     c = vec4<f32>(0.3, 0.26, 0.24, 0.7);
+  }
+  let sprit = seg_d(q, vec2<f32>(0.035, -0.004), vec2<f32>(0.056, -0.003));
+  if (sprit < 0.0008) {
+    c = vec4<f32>(0.3, 0.24, 0.2, 1.0);
   }
   return c;
 }
 
-// A whaleboat or a fishing boat: a dark crescent.
-fn boat(p: vec2<f32>, at: vec2<f32>, k: f32) -> vec4<f32> {
+// A whaleboat pulling for the landing: a white double-ended boat, the crew at the oars, the oars dipping.
+fn whaleboat(p: vec2<f32>, at: vec2<f32>, k: f32) -> vec4<f32> {
   let q = (p - at) / k;
-  let inside = abs(q.x) < 0.02 - q.y * q.y * 900.0 && q.y > -0.003 && q.y < 0.004;
-  return vec4<f32>(0.3, 0.24, 0.2, select(0.0, 1.0, inside));
+  let e = q.x / 0.02;
+  var c = vec4<f32>(0.0);
+  let top = -0.0022 - 0.0022 * e * e;
+  let bot = 0.0022 - 0.0016 * e * e;
+  if (abs(e) < 1.0 && q.y > top && q.y < bot) {
+    c = vec4<f32>(select(vec3<f32>(0.9, 0.88, 0.82), vec3<f32>(0.3, 0.25, 0.22), q.y < top + 0.0008), 1.0);
+  }
+  for (var i = 0; i < 5; i = i + 1) {
+    let x = -0.013 + f32(i) * 0.0062;
+    let body = abs(q.x - x) < 0.0011 && q.y < top + 0.0004 && q.y > top - 0.004;
+    let head = length(vec2<f32>(q.x - x - 0.0003, q.y - top + 0.0052)) < 0.0011;
+    if (body || head) {
+      c = vec4<f32>(select(vec3<f32>(0.22, 0.24, 0.32), vec3<f32>(0.55, 0.4, 0.3), head), 1.0);
+    }
+    if (i < 4) {
+      let oar = seg_d(q, vec2<f32>(x + 0.002, top + 0.0005), vec2<f32>(x - 0.006, 0.0075));
+      if (oar < 0.00045) {
+        c = vec4<f32>(0.62, 0.52, 0.38, 1.0);
+      }
+    }
+  }
+  // the steersman standing at the stern with his long oar
+  let st = abs(q.x + 0.019) < 0.001 && q.y < top && q.y > top - 0.0075;
+  if (st || length(vec2<f32>(q.x + 0.019, q.y - top + 0.0085)) < 0.0012) {
+    c = vec4<f32>(0.2, 0.22, 0.28, 1.0);
+  }
+  if (seg_d(q, vec2<f32>(-0.019, top - 0.004), vec2<f32>(-0.034, 0.004)) < 0.0005) {
+    c = vec4<f32>(0.62, 0.52, 0.38, 1.0);
+  }
+  return c;
+}
+
+// Egg Island off Lemon Valley: a dark rock with the white of its birds.
+fn egg_island(p: vec2<f32>) -> vec4<f32> {
+  let x = (p.x - 1.6) / 0.03;
+  let up = HZ - p.y;
+  let h = 0.028 * sqrt(max(1.0 - x * x, 0.0)) + 0.004 * sin(x * 9.0) * step(abs(x), 1.0);
+  if (up > -0.001 && up < h) {
+    let white = step(0.8, hash2(floor(p * vec2<f32>(900.0, 1200.0)))) * step(0.004, up);
+    return vec4<f32>(mix(vec3<f32>(0.36, 0.28, 0.25), vec3<f32>(0.92, 0.9, 0.86), white), 1.0);
+  }
+  return vec4<f32>(0.0);
 }

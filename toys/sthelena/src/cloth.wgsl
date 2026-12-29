@@ -1,84 +1,151 @@
-// The cloth, painted once: water-based paint on cotton sheeting, as the whaling panorama was. A pale
-// chalky sky dragged in long horizontal strokes with salmon and grey streaks, the island's rusty cliffs
-// in upright strokes, green peaks in the haze, the town, the whaler, and the sea in horizontal dabs that
-// grow toward the front; then what the tour did to the cloth: stains, the creases of its rolling and a
-// sewn seam.
+// The cloth, painted once at the screen's own resolution: water-based paint on cotton sheeting, as the
+// whaling panorama was. The design (sky, haze, the island's cliffs, the sea) is laid in as an underpainting,
+// then painted over in strokes of a loaded brush, each one stroke of a single colour taken from the design
+// where the brush came down, its bristles showing along it: long flat strokes in the sky, short upright
+// ones down the cliffs, dabs on the sea that grow toward the front. The town, the forts, the battery and
+// the ships go on last with a small brush. Then what the tour did to the cloth: stains, the creases of
+// its rolling, a sewn seam.
 struct BU { v: array<vec4<f32>, 4> };
 @group(0) @binding(0) var<uniform> b: BU;
 
+// One brush stroke under a point: where its brush came down (cloth units), how much of the point it
+// covers, its bristles' grooves there, its own shade, and how near its edge the point is.
+struct Stroke { at: vec2<f32>, cover: f32, hair: f32, shade: f32, edge: f32 };
+
+// A layer of strokes on a jittered grid turned to `ang`, each about `len` long and `wid` wide; of the
+// strokes reaching `p`, the one laid last. Each is turned up to `turn` (radians) its own way. `keep` picks the strokes by the region their brush came down in.
+fn strokes(p: vec2<f32>, ang: f32, turn: f32, len: f32, wid: f32, seed: f32, keep: i32) -> Stroke {
+  let d = vec2<f32>(cos(ang), sin(ang));
+  let n = vec2<f32>(-d.y, d.x);
+  let q = vec2<f32>(dot(p, d) / len, dot(p, n) / wid);
+  let cs = vec2<f32>(0.7, 1.3);
+  let base = floor(q / cs);
+  var best = Stroke(p, 0.0, 0.0, 0.0, 1.0);
+  var top = -1.0;
+  for (var j = -2; j <= 2; j = j + 1) {
+    for (var i = -1; i <= 1; i = i + 1) {
+      let id = base + vec2<f32>(f32(i), f32(j));
+      let h = hash22(id + seed);
+      let h2 = hash22(id + seed + 13.7);
+      let c = (id + 0.5 + (h - 0.5) * vec2<f32>(0.8, 0.6)) * cs;
+      let l = 0.55 + 0.45 * h2.y;
+      let u = (q.x - c.x) / l + 0.5;
+      if (u < 0.0 || u > 1.0) {
+        continue;
+      }
+      // each stroke turned a little its own way, and bowed
+      let tw = (h2.x - 0.5) * 2.0 * turn * len / wid;
+      let v = (q.y - c.y) - (q.x - c.x) * tw + 0.12 * sin(u * 3.0 + h.x * 6.0);
+      // round where the brush is set down, thinning and splitting into its hairs as it runs dry
+      let hw = 0.5 * pow(max(4.0 * u * (1.0 - u), 0.0), 0.3) * (1.0 - 0.4 * u) * (0.75 + 0.25 * h.y);
+      let hair = noise2(vec2<f32>(v * 11.0 + h.x * 40.0, u * 1.2 + h.y * 9.0));
+      let e = abs(v) / max(hw, 0.001);
+      let dry = ss(0.55, 1.0, u) * 0.8;
+      let cov = (1.0 - ss(0.6, 1.0, e + 0.3 * (hair - 0.5))) * ss(dry - 0.1, dry + 0.05, hair);
+      let order = hash2(id + seed + 5.1);
+      if (cov > 0.02 && order > top) {
+        let at = c.x * len * d + c.y * wid * n;
+        if (region(at) == keep || (keep == 9 && region(at) >= 2 && region(at) <= 3)) {
+          top = order;
+          best = Stroke(at, cov, hair, h2.x * 2.0 - 1.0, e);
+        }
+      }
+    }
+  }
+  return best;
+}
+
+// 0 the sky, 1 the far peaks, 2 the valleys and the land behind, 3 the near cliffs, 4 the sea.
+fn region(p: vec2<f32>) -> i32 {
+  let up = HZ - p.y;
+  if (up < 0.0) {
+    return 4;
+  }
+  if (up < main_h(p.x)) {
+    return 3;
+  }
+  if (up < back_h(p.x)) {
+    return 2;
+  }
+  if (up < far_h(p.x)) {
+    return 1;
+  }
+  return 0;
+}
+
 fn sky(p: vec2<f32>) -> vec3<f32> {
-  let top = vec3<f32>(0.53, 0.64, 0.77);
-  let low = vec3<f32>(0.93, 0.88, 0.8);
-  var c = mix(top, low, ss(0.0, HZ, p.y));
-  let drag = bristle(p * vec2<f32>(1.0, 1.0), vec2<f32>(1.0, 0.02), 0.35, 0.006);
-  c = c * (0.95 + 0.1 * drag);
-  // streaks of cloud: salmon low, grey-blue high, in long flat strokes
-  let n = fbm(vec2<f32>(p.x * 2.4, p.y * 15.0));
-  let streak = ss(0.55, 0.68, n + 0.12 * drag);
-  let pink = vec3<f32>(0.94, 0.76, 0.7);
-  let grey = vec3<f32>(0.66, 0.7, 0.78);
-  c = mix(c, mix(grey, pink, ss(0.12, 0.3, p.y)), streak * 0.75);
-  // the trade-wind cloud sitting on the central peaks
-  let cap = fbm(vec2<f32>(p.x * 5.0, p.y * 9.0) + 3.0) - 0.9 * abs(p.y - 0.15) * 7.0 - 0.6 * (1.0 - bump(p.x, 1.25, 0.5));
-  let puff = ss(0.18, 0.3, cap + 0.06 * drag);
-  c = mix(c, mix(vec3<f32>(0.97, 0.95, 0.92), vec3<f32>(0.7, 0.72, 0.78), ss(0.08, 0.2, p.y)), puff);
+  let top = vec3<f32>(0.47, 0.6, 0.76);
+  let low = vec3<f32>(0.94, 0.88, 0.78);
+  var c = mix(top, low, ss(0.02, HZ, p.y));
+  // streaks of cloud: salmon low, grey-blue high, and the trade-wind cloud sitting on the peaks
+  let n = fbm(vec2<f32>(p.x * 2.4, p.y * 13.0));
+  let streak = ss(0.5, 0.66, n);
+  c = mix(c, mix(vec3<f32>(0.62, 0.67, 0.78), vec3<f32>(0.95, 0.74, 0.66), ss(0.1, 0.3, p.y)), streak * 0.8);
+  let cap = fbm(vec2<f32>(p.x * 4.0, p.y * 8.0) + 3.0) - 6.0 * abs(p.y - 0.16) - 0.7 * (1.0 - bump(p.x, 0.8, 0.45));
+  let puff = ss(0.16, 0.3, cap);
+  c = mix(c, mix(vec3<f32>(0.99, 0.96, 0.92), vec3<f32>(0.66, 0.68, 0.76), ss(0.1, 0.22, p.y)), puff);
   return c;
 }
 
-fn far(p: vec2<f32>, h: f32) -> vec3<f32> {
-  let up = (HZ - p.y) / h;
-  let g = mix(vec3<f32>(0.5, 0.6, 0.52), vec3<f32>(0.6, 0.68, 0.68), up);
-  let s = bristle(p, vec2<f32>(1.0, -0.5), 0.05, 0.01);
-  return mix(g * (0.94 + 0.1 * s), vec3<f32>(0.8, 0.82, 0.83), 0.35);
+fn far(p: vec2<f32>) -> vec3<f32> {
+  let up = (HZ - p.y) / far_h(p.x);
+  let lit = ss(0.35, 0.65, noise2(vec2<f32>(p.x * 22.0, p.y * 6.0)));
+  let g = mix(vec3<f32>(0.42, 0.55, 0.45), vec3<f32>(0.6, 0.7, 0.6), lit);
+  return mix(g, vec3<f32>(0.78, 0.8, 0.84), 0.3 + 0.2 * up);
 }
 
-fn back(p: vec2<f32>, h: f32) -> vec3<f32> {
-  let up = (HZ - p.y) / max(h, 0.01);
-  let scrub = mix(vec3<f32>(0.58, 0.52, 0.38), vec3<f32>(0.42, 0.52, 0.36), up);
-  let s = bristle(p, vec2<f32>(1.0, 0.4), 0.02, 0.003);
-  var c = scrub * (0.85 + 0.25 * s);
-  let t = town(p);
-  c = mix(c, t.rgb, t.a);
-  return mix(c, vec3<f32>(0.82, 0.8, 0.76), 0.12);
+fn back(p: vec2<f32>) -> vec3<f32> {
+  let up = clamp((HZ - p.y) / max(back_h(p.x), 0.01), 0.0, 1.0);
+  let n = noise2(p * vec2<f32>(60.0, 40.0));
+  let scrub = mix(vec3<f32>(0.62, 0.5, 0.34), vec3<f32>(0.38, 0.5, 0.32), ss(0.3, 0.9, up + 0.4 * (n - 0.5)));
+  return mix(scrub, vec3<f32>(0.8, 0.79, 0.76), 0.14);
 }
 
-fn cliffs(p: vec2<f32>, h: f32) -> vec3<f32> {
+fn cliffs(p: vec2<f32>) -> vec3<f32> {
+  let h = main_h(p.x);
   let up = clamp((HZ - p.y) / max(h, 0.01), 0.0, 1.0);
   let slope = (main_h(p.x + 0.004) - main_h(p.x - 0.004)) / 0.008;
-  // the lava's beds lying nearly level, cut by upright weathering, in broad strokes
-  let beds = bristle(p + vec2<f32>(0.0, p.x * 0.04), vec2<f32>(1.0, 0.04), 0.09, 0.006);
-  let fall = bristle(p, vec2<f32>(0.12, 1.0), 0.04, 0.008);
-  let patchy = fbm(p * vec2<f32>(7.0, 4.0) + 21.0);
-  let rust = mix(vec3<f32>(0.6, 0.36, 0.25), vec3<f32>(0.56, 0.42, 0.3), ss(0.4, 0.7, patchy));
-  let dark = mix(vec3<f32>(0.43, 0.29, 0.25), vec3<f32>(0.42, 0.37, 0.34), ss(0.45, 0.75, patchy));
-  var c = mix(dark, rust, ss(0.2, 0.8, 0.55 * beds + 0.45 * fall + 0.2 * (up - 0.5)));
-  // grey-green scrub along the tops, darker gullies, the faces turned to the light
-  let scrub = ss(0.82, 0.95, up + 0.06 * noise2(p * 120.0));
-  c = mix(c, vec3<f32>(0.55, 0.52, 0.38), scrub * 0.85);
-  let gully = ss(0.7, 0.85, noise2(vec2<f32>(p.x * 110.0, p.y * 9.0))) * ss(0.4, 0.6, noise2(p * 30.0));
-  c = c * (1.0 - 0.18 * gully) * (1.0 + 0.16 * clamp(-slope * 0.7, -1.0, 1.0));
+  // the lava's beds lying nearly level, each its own colour: rust, ochre, purple-grey, the dark of basalt
+  let bed = (HZ - p.y) * 70.0 + 2.0 * fbm(vec2<f32>(p.x * 6.0, p.y * 3.0)) + p.x * 3.0;
+  let k = hash2(vec2<f32>(floor(bed), 3.0));
+  var rock = vec3<f32>(0.62, 0.36, 0.24);
+  if (k < 0.25) {
+    rock = vec3<f32>(0.45, 0.33, 0.33);
+  } else if (k < 0.45) {
+    rock = vec3<f32>(0.7, 0.5, 0.3);
+  } else if (k < 0.6) {
+    rock = vec3<f32>(0.33, 0.25, 0.23);
+  } else if (k < 0.8) {
+    rock = vec3<f32>(0.56, 0.4, 0.33);
+  }
+  // the faces turned to the light, the gullies in shadow running down, the grey-green scrub on the tops
+  let face = clamp(-slope * 0.8, -1.0, 1.0);
+  let gully = ss(0.62, 0.8, noise2(vec2<f32>(p.x * 90.0, p.y * 7.0)));
+  // the Barn's dark basalt, ribbed with upright grooves; Flagstaff green higher up its rounded top
+  let barn = 1.0 - ss(0.16, 0.22, p.x);
+  rock = mix(rock, vec3<f32>(0.3, 0.26, 0.26) * (0.8 + 0.4 * noise2(vec2<f32>(p.x * 160.0, p.y * 4.0))), barn * 0.8);
+  var c = rock * (1.0 + 0.22 * face) * (1.0 - 0.3 * gully);
+  let green = 0.3 * bump(p.x, 0.29, 0.07);
+  let scrub = ss(0.78 - green, 0.92 - green, up + 0.1 * (noise2(p * 90.0) - 0.5));
+  c = mix(c, mix(vec3<f32>(0.5, 0.52, 0.36), vec3<f32>(0.64, 0.6, 0.42), noise2(p * 50.0)), scrub);
   // the surf's white line where the cliffs stand in the sea
-  let foam = ss(0.0035, 0.0, HZ - p.y) * ss(0.4, 0.7, noise2(vec2<f32>(p.x * 90.0, p.y * 400.0))) * 0.7;
-  c = mix(c, vec3<f32>(0.92, 0.93, 0.9), foam);
-  let l = ladder(p);
-  c = mix(c, l.rgb, l.a);
-  return mix(c, vec3<f32>(0.8, 0.78, 0.76), 0.1);
+  let foam = ss(0.004, 0.0, HZ - p.y) * ss(0.35, 0.65, noise2(vec2<f32>(p.x * 90.0, p.y * 400.0)));
+  c = mix(c, vec3<f32>(0.92, 0.93, 0.9), foam * 0.8);
+  return mix(c, vec3<f32>(0.8, 0.78, 0.76), 0.08);
 }
 
 fn sea(p: vec2<f32>) -> vec3<f32> {
   let t = clamp((p.y - HZ) / (1.0 - HZ), 0.0, 1.0);
   let horizon = vec3<f32>(0.66, 0.7, 0.79);
-  let mid = vec3<f32>(0.35, 0.52, 0.63);
-  let near = vec3<f32>(0.17, 0.35, 0.48);
+  let mid = vec3<f32>(0.33, 0.51, 0.63);
+  let near = vec3<f32>(0.15, 0.33, 0.47);
   var c = mix(mix(horizon, mid, ss(0.0, 0.3, t)), near, ss(0.3, 1.0, t));
-  // the waves in horizontal dabs, as wide as the sea is near
   // rows of strokes, each row's dabs as long as the sea there is near: every dab a tapering stroke of a
   // loaded brush, its bristles showing along it
   let rows = 25.0 / (t + 0.25);
-  // broad swells first, wet into wet
   c = c * (0.93 + 0.12 * noise2(vec2<f32>(p.x * 4.0, rows * 0.35)));
-  for (var layer = 0; layer < 2; layer = layer + 1) {
-    let lr = rows + 0.5 * f32(layer);
+  for (var layer = 0; layer < 3; layer = layer + 1) {
+    let lr = rows + 0.33 * f32(layer);
     let ri = floor(lr);
     let rt = 25.0 / (ri + 0.5) - 0.25;
     let len = 0.016 + 0.1 * clamp(rt, 0.0, 1.0);
@@ -92,62 +159,101 @@ fn sea(p: vec2<f32>) -> vec3<f32> {
     let taper = sqrt(max(along * (1.0 - along) * 4.0, 0.0)) * step(u, span) * step(0.0, u);
     let across = fract(lr) - 0.5 + wave + (along - 0.5) * 0.3 * (h.x - 0.5);
     let half = (0.08 + 0.12 * h.y) * taper;
-    let hairs = 0.7 + 0.3 * noise2(vec2<f32>(qx * 2.0, across * 50.0 + ri));
+    let hairs = 0.65 + 0.35 * noise2(vec2<f32>(qx * 2.0, across * 60.0 + ri));
     let dab = (1.0 - ss(half * 0.4, half + 0.003, abs(across))) * hairs * step(0.01, half);
     let kind = hash2(vec2<f32>(cell, ri + 31.0 + f32(layer)));
-    if (kind > 0.62) {
-      c = mix(c, vec3<f32>(0.8, 0.86, 0.9), dab * (0.35 + 0.25 * t));
-    } else if (kind < 0.22) {
-      c = mix(c, c * 0.7, dab * 0.5);
+    if (kind > 0.66) {
+      c = mix(c, vec3<f32>(0.8, 0.86, 0.9), dab * (0.3 + 0.3 * t));
+    } else if (kind < 0.2) {
+      c = mix(c, c * 0.68, dab * 0.55);
+    } else if (kind < 0.36) {
+      c = mix(c, mix(c, vec3<f32>(0.2, 0.45, 0.48), 0.5), dab * 0.6);
     }
   }
-  // calm water in the cliffs' lee near shore, glassy
-  c = mix(c, vec3<f32>(0.6, 0.66, 0.74), ss(0.03, 0.0, t) * 0.4);
+  // the calm water in the cliffs' lee near shore, and their reflection in it
+  c = mix(c, vec3<f32>(0.56, 0.6, 0.66), ss(0.035, 0.0, t) * 0.45);
   return c;
 }
 
-fn paint(p: vec2<f32>) -> vec3<f32> {
-  let up = HZ - p.y;
-  var c: vec3<f32>;
-  if (up < 0.0) {
-    c = sea(p);
-    let s = ship(p, vec2<f32>(1.33, 0.456), 1.0);
-    c = mix(c, s.rgb, s.a);
-    let b1 = boat(p, vec2<f32>(1.62, 0.488), 1.0);
-    let b2 = boat(p, vec2<f32>(0.84, 0.466), 0.7);
-    c = mix(mix(c, b1.rgb, b1.a), b2.rgb, b2.a);
-  } else {
-    let wob = (noise2(p * vec2<f32>(260.0, 90.0)) - 0.5) * 0.004;
-    let hm = main_h(p.x) + wob;
-    let hb = back_h(p.x) + wob;
-    let hf = far_h(p.x) + wob;
-    if (up < hm) {
-      c = cliffs(p, hm);
-    } else if (up < hb) {
-      c = back(p, hb);
-    } else if (up < hf) {
-      c = far(p, hf);
-    } else {
-      c = sky(p);
+// The design, before the brush: the colour each region is laid in with.
+fn design(p: vec2<f32>) -> vec3<f32> {
+  switch region(p) {
+    case 4: {
+      return sea(p);
     }
-    let s = ship(p, vec2<f32>(1.33, 0.456), 1.0);
-    c = mix(c, s.rgb, s.a);
+    case 3: {
+      return cliffs(p);
+    }
+    case 2: {
+      return back(p);
+    }
+    case 1: {
+      return far(p);
+    }
+    default: {
+      return sky(p);
+    }
   }
+}
+
+// A stroke laid over the colour beneath: its one colour, varied, the paint thicker at its edges, the
+// grooves of its bristles.
+fn lay(c: vec3<f32>, s: Stroke, k: f32) -> vec3<f32> {
+  if (s.cover <= 0.0) {
+    return c;
+  }
+  var paint = design(s.at) * (1.0 + 0.13 * s.shade * k) + vec3<f32>(0.03, 0.0, -0.03) * s.shade * k;
+  paint = paint * (0.9 + 0.16 * s.hair) * (1.0 - 0.07 * ss(0.55, 0.95, s.edge));
+  return mix(c, paint, s.cover);
+}
+
+fn details(p: vec2<f32>, c0: vec3<f32>) -> vec3<f32> {
+  var c = c0;
+  let up = HZ - p.y;
+  if (up > 0.0) {
+    let tw = town(p);
+    c = mix(c, tw.rgb, tw.a);
+    let l = ladder(p);
+    c = mix(c, l.rgb, l.a);
+    let kf = knoll_fort(p);
+    c = mix(c, kf.rgb, kf.a);
+  }
+  let m = munden(p);
+  c = mix(c, m.rgb, m.a);
+  let e = egg_island(p);
+  c = mix(c, e.rgb, e.a);
+  let brig = ship(p, vec2<f32>(1.42, 0.432), 0.45, 2);
+  c = mix(c, brig.rgb, brig.a);
+  let whaler = ship(p, vec2<f32>(0.76, 0.456), 1.0, 3);
+  c = mix(c, whaler.rgb, whaler.a);
+  let wb = whaleboat(p, vec2<f32>(1.1, 0.468), 1.0);
+  c = mix(c, wb.rgb, wb.a);
   return c;
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let p = i.uv * vec2<f32>(b.v[0].z, 1.0);
-  var c = paint(p);
+  var c = design(p);
+  if (p.y < HZ) {
+    c = lay(c, strokes(p, 0.02, 0.03, 0.18, 0.02, 1.0, 0), 0.4);
+    c = lay(c, strokes(p, 0.08, 0.12, 0.06, 0.016, 2.0, 1), 0.6);
+    c = lay(c, strokes(p, 1.4, 0.3, 0.03, 0.008, 3.0, 9), 1.2);
+    c = lay(c, strokes(p, 0.15, 0.4, 0.018, 0.006, 4.0, 3), 1.4);
+  } else {
+    c = lay(c, strokes(p, 0.0, 0.04, 0.06, 0.007, 5.0, 4), 0.6);
+  }
+  // the small brush's work, its strokes showing too
+  let fine = details(p, c);
+  let touched = step(0.002, length(fine - c));
+  c = mix(c, fine * (0.88 + 0.24 * bristle(p, vec2<f32>(1.0, 0.25), 0.012, 0.0015)), touched);
   // the distemper's chalk: pale, matte, a little uneven in its density
-  c = mix(c, vec3<f32>(0.9, 0.88, 0.82), 0.05 + 0.05 * fbm(p * 18.0));
+  c = mix(c, vec3<f32>(0.9, 0.88, 0.82), 0.04 + 0.05 * fbm(p * 18.0));
   // what years of touring did: brown stains, the creases where it was rolled, a sewn seam
   let stain = fbm(p * vec2<f32>(3.0, 5.0) + 11.0);
   c = c * (1.0 - 0.09 * ss(0.5, 0.75, stain) * vec3<f32>(0.6, 0.9, 1.3));
   let ck = p.x / 0.19;
   let xk = (floor(ck) + 0.5 + 0.3 * (hash2(vec2<f32>(floor(ck), 2.0)) - 0.5)) * 0.19 + 0.004 * sin(p.y * 9.0 + floor(ck));
   let dx = (p.x - xk) * 2400.0;
-  // a crease shows only in short broken runs, where the paint cracked along it
   let along = ss(0.55, 0.75, noise2(vec2<f32>(floor(ck) * 7.0, p.y * 30.0))) * ss(0.3, 0.6, noise2(vec2<f32>(floor(ck) * 3.0, p.y * 4.0)));
   c = c * (1.0 - 0.05 * along * exp(-dx * dx * 0.3) + 0.03 * along * exp(-(dx - 2.0) * (dx - 2.0) * 0.3));
   let seam = abs(p.y - 0.665) * 2600.0;
