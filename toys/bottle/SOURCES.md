@@ -70,29 +70,47 @@ https://en.wikipedia.org/wiki/Winsor_McCay):
 - Intertitles boast "of the 25,000 drawings needed to complete the film"; Bill Mikulak notes "that at 25,000
   frames at 16 frames per second would make the film 26 minutes long, not 12".
 - The critics' reading: "the white sheets of sky and sea, vast voids".
-- The film itself (https://archive.org/details/silent-the-sinking-of-the-lusitania), watched frame by frame:
-  an intertitle reads "The first work done was the moving sea."; the sea is pale grey under rows of dark
-  scalloped crest lines that shrink toward the horizon; the sky a grey wash with crayon streaks; the
-  intertitles white on black cards with ragged edges; the print grainy and scratched.
+- The film itself (https://archive.org/details/silent-the-sinking-of-the-lusitania, its 600×480 MP4, studied
+  frame by frame on December 29, 2026): an intertitle reads "The first work done was the moving sea." The sea
+  is no pattern of scallops: it is a loose net of long, thin pen lines laid across the water in two slanting
+  families that cross at a shallow angle (at 2:50 and 5:18, under the ship), each line wandering, darker and
+  lighter by turns, broken in places, flattening toward a level horizon. Close views are insets: a picture
+  framed with a pale mat and a drawn rule, mounted on a grey board (the lifeboats at 5:28 to 5:36). The ship is
+  a dark silhouette with its details picked out in white. The sky a grey wash with crayon streaks; the
+  intertitles white on black cards with ragged edges; the print grainy, with thin pale scratches that run down
+  part of the frame for a few frames each and wander (all through 6:10 to 8:20).
 
-How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`), the same steps in order:
+How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, `ink.rs`, `pen.rs`,
+`closeup.rs`), the same steps in order:
 
 - **The held background**, painted once on its own sheet: the sky's grey wash and crayon streaks, the sea's
   pale wash, the land a dark wash with a ragged edge.
-- **The moving sea, first**: sixteen drawings of the waves made once, before anything else moves, rows of
-  scalloped crests over the real sea and its real coast, smaller toward the horizon; cycled over the
-  background, one after the other, for as long as the toy is open.
-- **The cels**: black and white ink on a clear sheet for the bottles, their tracks and the splashes; a second
-  sheet for the note on its card, laid over the card.
+- **The moving sea, first**: sixteen drawings of the waves made once, before anything else moves: the film's
+  net of wandering pen lines in two slanting families over the real sea and its real coast, crowding toward the
+  horizon; through the cycle each line rolls along itself and sways, and each drawing has its own small
+  unsteadiness of the hand, so the lines boil a little from drawing to drawing; cycled over the background, one
+  after the other, for as long as the toy is open.
+- **The cels**: black and white ink on a clear sheet for the bottles (dark glass, a white glint), their tracks
+  and the splashes, and the bottle waiting off Hatteras; a second sheet for the note's ink.
+- **The note** is a sheet of paper unrolled over the sea, its edge torn, the two creases of the roll across
+  it, its fibres and a foxed spot, its shadow on the water; its marks inked as a dip pen lays them, swelling
+  where the finger slowed and thinning where it ran, tapering at each end, feathering a little; the bottle at
+  its foot drawn in outline and hatched, the rolled note seen through the glass.
+- **The find** is staged as the film stages what matters: first an inset, a close view framed on its board,
+  the friend's bottle large in it, riding up on rows of swells drawn again for each of sixteen drawings (the
+  nearer rows hide the farther and the water hides the bottle's foot; the faces in shade drawn in short pen
+  strokes; white ink where the crests break); then the chart, its track drawn as a pen draws a track on a
+  chart: a line ticked every seventh day from a ringed cross where it was thrown, and a ring drawn round the
+  bottle where it is today.
 - **The camera** shoots them in order, on twos at 16 frames a second, onto a black-and-white stock: grain,
-  flicker, the gate's weave, a scratch now and then, dust, a darker edge. Reduce Motion stills the weave, the
-  flicker and the scratches.
-- **The card** is an intertitle's: white on black, ragged-edged, with a thin inner rule.
+  flicker, the gate's weave, dust, a darker edge, and scratches as the film's own print has them, a few at a
+  time, each living a handful of frames, wandering a little and flickering. Reduce Motion stills the weave,
+  the flicker and the scratches.
 
 Invented, not from those pages: shooting on twos (the sources give 16 frames a second, not how many frames a
-drawing held), the scallops' exact shape, the sky drawn as a cloud plane in perspective, the iris that closes
-round a friend's bottle, the strength of the grain, weave and scratches, and the card as a sheet the reader
-draws on.
+drawing held), the net's exact spacing and slant, the swells' shape, the sky drawn as a cloud plane in
+perspective, the close view's length (five seconds), the pen's swell and taper, the strength of the grain,
+weave and scratches, and the note as a sheet the reader draws on.
 
 ## The sound: the photoplayer
 
@@ -105,9 +123,13 @@ music automatically by reading piano rolls … but the photoplayer could hold tw
 included gunshots, bells and drums, which were generated by pulling chains called "cow-tails""; "Approximately
 8,000 to 10,000 photoplayers were produced during the boom era of silent films, between 1910 and 1928."
 
-Here (`src/sound.rs`): its flute pipes hold a slow chord that swells with the waves' cycle; its piano plays a
+Here (`src/sound.rs`, `src/roll.rs`): its roll plays by itself, as a photoplayer's did under a film: a
+barcarolle in six-eight (the boat song's rocking time), the left hand's bass on the first and fourth eighths
+and the chord broken between, and a tune over it read off the sea, each note the height on the screen of the
+next of the sea's bottles in turn, so the tune changes as they drift; it plays softer while a note is out. Its
+flute pipes hold the roll's chord, swelling with the waves' cycle; its piano plays a
 note of D minor pentatonic for every mark drawn on the note (higher on the paper, higher up the keys) and
-again as an uncorked note's marks draw themselves; its bells for the glass, its bass drum and cymbal for the
-splash, a run up the keys as a friend's bottle's track draws itself, a left hand's tremolo while the years
+again as an uncorked note's marks draw themselves; its bells for the glass (and as a friend's bottle comes up
+in the close view), its bass drum and a short wash of the effects' water for the splash, a left hand's tremolo while the years
 are worked again. The chords, the scale and the voicing are ours; the instrument's pipes and strings are
 modelled simply (a few partials each), not from a recording.

@@ -1,7 +1,7 @@
 //! The cel: what is inked on the clear sheet over the background for each drawing, in black and white India ink
 //! as McCay inked the Lusitania's cels: the bottles, bobbing, each a black shape with a white glint; the track a
-//! bottle has come by, dashed a day a dash; the ghosts of a new throw's next weeks, in grey; a splash; and, when a
-//! note is out, its marks in white on the black card.
+//! bottle has come by (a chart's pen line for someone's, dashed for the sea's own); the ghosts of a new throw's
+//! next weeks, in grey; a splash; the bottle waiting off Hatteras. The note's paper and its marks are `pen.rs`.
 
 use crate::drift::Drift;
 use crate::fleet::{Fleet, Kind, GHOST_DAYS};
@@ -72,7 +72,10 @@ fn ripple(pt: &mut Painter, p: [f32; 2], len: f32, phase: f32, alpha: f32) {
     );
 }
 
-/// A track's dashes, from the throw along `days` of its daily points (the last part `upto` of them, 0..1).
+/// A track from the throw along its daily points (the first `upto` of them, 0..1): dashed a day a dash for the
+/// sea's own and the ghosts; for a bottle that is someone's, a pen line as a chart's track is drawn, ticked
+/// every seventh day, and the throw marked with a ringed cross.
+#[allow(clippy::too_many_arguments)] // a track's look is these eight things, each different for each kind
 fn track(
     pt: &mut Painter,
     view: &View,
@@ -81,6 +84,7 @@ fn track(
     upto: f64,
     width: f32,
     ink: [f32; 4],
+    chart: bool,
 ) {
     let n = d.track.len();
     let end = ((n as f64 - 1.0) * upto.clamp(0.0, 1.0)).floor() as usize;
@@ -91,9 +95,42 @@ fn track(
             continue;
         };
         let p = [p[0] as f32, p[1] as f32];
+        if chart && i == 0 {
+            pt.ring(p, width * 4.0, width * 0.9, 0.7, ink);
+            pt.line(
+                [p[0] - width * 6.0, p[1]],
+                [p[0] + width * 6.0, p[1]],
+                width * 0.5,
+                0.6,
+                ink,
+            );
+            pt.line(
+                [p[0], p[1] - width * 6.0],
+                [p[0], p[1] + width * 6.0],
+                width * 0.5,
+                0.6,
+                ink,
+            );
+        }
         if let Some(a) = last {
-            // a dash a day, the next day left open
-            if i % 2 == 1 {
+            if chart {
+                // the pen's line, a little heavier and lighter by turns
+                let w = width * (0.8 + 0.35 * ((i as f32) * 0.9).sin().abs());
+                pt.line(a, p, w, 0.7, ink);
+                if i % 7 == 0 {
+                    let (dx, dy) = (p[0] - a[0], p[1] - a[1]);
+                    let l = (dx * dx + dy * dy).sqrt().max(1e-3);
+                    let (nx, ny) = (-dy / l * width * 3.5, dx / l * width * 3.5);
+                    pt.line(
+                        [p[0] - nx, p[1] - ny],
+                        [p[0] + nx, p[1] + ny],
+                        width * 0.5,
+                        0.6,
+                        ink,
+                    );
+                }
+            } else if i % 2 == 1 {
+                // a dash a day, the next day left open
                 pt.line(a, p, width, 0.7, ink);
             }
         }
@@ -114,6 +151,10 @@ pub struct Sea<'a> {
     pub held: Option<usize>,
     /// seconds since the ghosts were thrown
     pub ghost_age: f64,
+    /// the bottle waiting off Hatteras to be taken up (pixels), when none is out
+    pub waiting: Option<[f64; 2]>,
+    /// how strongly the friend's bottle is ringed, as a chart rings what it shows (0..1)
+    pub ringed: f32,
 }
 
 pub fn sea(pt: &mut Painter, s: &Sea) {
@@ -148,8 +189,9 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
                 d,
                 from,
                 upto,
-                ppp * if own { 0.45 } else { 0.7 },
+                ppp * if own { 0.45 } else { 0.8 },
                 ink,
+                !own,
             );
         }
         if Some(i) == s.held {
@@ -180,8 +222,42 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
         }
         let glint = if own { 0.5 } else { 0.95 };
         bottle(pt, p, len, angle, BLACK, glint);
+        if b.kind == Kind::Friend && s.ringed > 0.01 && reveal >= 1.0 {
+            ring(pt, p, len * 1.6, ppp, s.ringed);
+        }
     }
     ghosts(pt, s);
+    if let Some(w) = s.waiting {
+        let p = [w[0] as f32, w[1] as f32];
+        let len = size_at(s.view, s.near, -74.7, 35.4) * 1.9;
+        let t = s.t as f32;
+        let lift = len * 0.1 * (1.7 * t).sin();
+        let p = [p[0], p[1] - len * 0.2 + lift];
+        ripple(pt, p, len, t * 1.7, 0.9);
+        bottle(pt, p, len, 0.45 * (2.3 * t).sin(), BLACK, 0.95);
+    }
+}
+
+/// A ring drawn round by hand: a little open where the pen started, overrunning where it stopped.
+fn ring(pt: &mut Painter, c: [f32; 2], r: f32, ppp: f32, alpha: f32) {
+    let ink = [BLACK[0], BLACK[1], BLACK[2], alpha];
+    let n = 28;
+    let mut last: Option<[f32; 2]> = None;
+    for k in 0..=n {
+        let a = k as f32 / n as f32 * 6.6 + 0.4;
+        let rr = r * (1.0 + 0.08 * (a * 1.7).sin()) * (1.0 + 0.04 * k as f32 / n as f32);
+        let q = [c[0] + rr * a.cos() * 1.25, c[1] + rr * a.sin() * 0.8];
+        if let Some(l) = last {
+            pt.line(
+                l,
+                q,
+                ppp * (0.5 + 0.5 * (k as f32 / n as f32 * 3.1).sin()),
+                0.7,
+                ink,
+            );
+        }
+        last = Some(q);
+    }
 }
 
 /// The next weeks of the newest throw, run on ahead in a few seconds and fading.
@@ -203,7 +279,7 @@ fn ghosts(pt: &mut Painter, s: &Sea) {
         }
         let upto = (days / (n.max(2) - 1) as f64).min(1.0);
         let ink = [0.3, 0.3, 0.3, 0.45 * fade as f32];
-        track(pt, s.view, g, 0, upto, ppp * 0.45, ink);
+        track(pt, s.view, g, 0, upto, ppp * 0.45, ink, false);
         let j = (days.floor() as usize).min(n - 1);
         let q = g.track[j];
         if let Some(p) = s.view.px(q[0] as f64, q[1] as f64) {
@@ -307,122 +383,6 @@ impl Card {
     pub fn on_cork(&self, px: [f32; 2]) -> bool {
         (px[0] - self.cork[0]).abs() < self.cork[2] * 0.75
             && (px[1] - self.cork[1]).abs() < self.cork[2] * 0.45
-    }
-}
-
-/// The note's marks in white ink, as far as `ink` of their length has been drawn (all of it: f32::MAX); older
-/// throws' marks a little greyer. Returns the length there is to draw.
-pub fn note(
-    pt: &mut Painter,
-    card: &Card,
-    strokes: &[Stroke],
-    legs: usize,
-    ink: f32,
-    open: f32,
-    ppp: f32,
-) -> f32 {
-    let mut left = ink;
-    let mut all = 0.0;
-    let r = 1.4 * ppp;
-    for s in strokes.iter().filter(|s| !s.points.is_empty()) {
-        let age = legs.saturating_sub(1 + s.leg as usize) as f32;
-        let g = (0.95 - 0.07 * age).max(0.6);
-        let c = [g, g, g, open];
-        let first = card.px(s.points[0]);
-        if s.points.len() == 1 && left > 0.0 {
-            pt.disc(first, r * 1.2, 0.8, c);
-        }
-        let mut a = first;
-        for p in &s.points[1..] {
-            let b = card.px(*p);
-            let l = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2)).sqrt();
-            all += l;
-            if left > 0.0 {
-                let f = (left / l.max(1e-3)).min(1.0);
-                pt.line(
-                    a,
-                    [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f],
-                    r,
-                    0.8,
-                    c,
-                );
-                left -= l;
-            }
-            a = b;
-        }
-        all += 1.0;
-        left -= 1.0;
-    }
-    all
-}
-
-/// The card's own drawing: the bottle at its foot (to be tapped to throw), in white ink as the film's titles
-/// drew their pictures, leaning and rocking a little.
-pub fn cork(pt: &mut Painter, card: &Card, open: f32, t: f64) {
-    let len = card.cork[2] * 1.25;
-    let a = 1.15 + 0.08 * (t as f32 * 2.2).sin();
-    let (s, c) = a.sin_cos();
-    let at = |along: f32, side: f32| {
-        let (u, v) = (along * len, side * len);
-        [card.cork[0] + s * u + c * v, card.cork[1] - c * u + s * v]
-    };
-    let w = [WHITE[0], WHITE[1], WHITE[2], open];
-    let pen = (len * 0.018).max(1.0);
-    // the glass in outline, as the pen draws it: the body, round shoulders, the neck and its lip
-    const SIDE: [(f32, f32); 9] = [
-        (-0.40, 0.16),
-        (0.02, 0.165),
-        (0.10, 0.15),
-        (0.16, 0.10),
-        (0.20, 0.065),
-        (0.40, 0.06),
-        (0.41, 0.08),
-        (0.45, 0.08),
-        (0.46, 0.06),
-    ];
-    for side in [-1.0, 1.0] {
-        for k in 1..SIDE.len() {
-            let (a0, w0) = SIDE[k - 1];
-            let (a1, w1) = SIDE[k];
-            pt.line(at(a0, side * w0), at(a1, side * w1), pen, 0.8, w);
-        }
-    }
-    // the base, a little rounded
-    for k in 0..6 {
-        let f = |k: f32| {
-            let q = (k / 6.0 - 0.5) * std::f32::consts::PI;
-            at(-0.40 - 0.03 * q.cos(), 0.16 * q.sin() * 1.0)
-        };
-        pt.line(f(k as f32), f(k as f32 + 1.0), pen, 0.8, w);
-    }
-    // the note rolled inside, tied, and a glint down the glass
-    let paper = [0.82, 0.82, 0.82, open];
-    pt.line(at(-0.30, 0.0), at(0.10, 0.0), len * 0.075, 0.8, paper);
-    pt.line(
-        at(-0.06, -0.085),
-        at(-0.06, 0.085),
-        pen * 0.8,
-        0.8,
-        [0.0, 0.0, 0.0, open],
-    );
-    pt.line(at(-0.33, -0.115), at(-0.02, -0.12), pen * 0.8, 0.8, w);
-    // the cork, hatched
-    pt.line(
-        at(0.46, 0.0),
-        at(0.56, 0.0),
-        len * 0.055,
-        0.8,
-        [0.5, 0.5, 0.5, open],
-    );
-    for k in 0..3 {
-        let u = 0.48 + 0.03 * k as f32;
-        pt.line(
-            at(u, -0.05),
-            at(u + 0.015, 0.05),
-            pen * 0.6,
-            0.8,
-            [0.15, 0.15, 0.15, open],
-        );
     }
 }
 

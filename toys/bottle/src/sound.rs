@@ -3,7 +3,8 @@
 //! falling with the waves' cycle; the piano answers every touch: each mark drawn on the note a note of the
 //! pentatonic scale, higher up the paper higher up the keys (and the same notes again when the note is uncorked
 //! and its marks draw themselves); the orchestra bells for the bottle's glass when a finger finds one; the bass
-//! drum and a brushed cymbal for the splash; a run up the keys as a friend's bottle's track draws itself; a left
+//! drum and a short wash of the effects' water for the splash; the roll's barcarolle under it all (`roll.rs`); a
+//! run up the keys as a friend's bottle's track draws itself; a left
 //! hand's tremolo while the years run again under a switched rule.
 
 use std::sync::{Arc, Mutex};
@@ -12,8 +13,8 @@ use toy_kit::Synth;
 
 /// D minor pentatonic, from D3 (Hz).
 const SCALE: [f32; 5] = [146.83, 174.61, 196.0, 220.0, 261.63];
-/// The pipes' chords, a bar of eight seconds each (Hz).
-const CHORDS: [[f32; 3]; 4] = [
+/// The pipes' chords, and the roll's, two bars of the barcarolle each (Hz).
+pub const CHORDS: [[f32; 3]; 4] = [
     [146.83, 220.0, 293.66],
     [116.54, 174.61, 293.66],
     [130.81, 196.0, 261.63],
@@ -46,6 +47,8 @@ struct Shared {
     sea: f32,
     phase: f32,
     agitato: f32,
+    /// the roll's chord now
+    chord: usize,
 }
 
 #[derive(Clone, Default)]
@@ -69,11 +72,12 @@ impl Sound {
     pub fn key(&self, step: i32, amp: f32) {
         self.hit(Hit::Piano, step_hz(step), amp);
     }
-    pub fn set(&self, sea: f32, phase: f32, agitato: f32) {
+    pub fn set(&self, sea: f32, phase: f32, agitato: f32, chord: usize) {
         if let Ok(mut s) = self.0.lock() {
             s.sea = sea;
             s.phase = phase;
             s.agitato = agitato;
+            s.chord = chord % CHORDS.len();
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
@@ -238,7 +242,7 @@ impl Player {
     fn sample(&mut self, sr: f32) -> f32 {
         let n = self.noise.white();
         // the flute pipes: the bar's chord, swelling with the waves' cycle
-        let bar = ((self.t / 8.0).floor() as usize) % CHORDS.len();
+        let bar = self.target.chord % CHORDS.len();
         let breathe = 0.6 + 0.4 * (std::f32::consts::TAU * self.target.phase).sin();
         self.swell += (self.target.sea * breathe - self.swell) * 0.00004;
         self.swell = rest(self.swell);
@@ -250,8 +254,8 @@ impl Player {
                 pipes += toy_kit::voice::sine(self.pipes[j]) * g;
             }
         }
-        let chiff = self.breath.low(n, 900.0, sr) * 0.4;
-        let pipes = (pipes * 0.12 + chiff * 0.05) * self.swell;
+        let chiff = self.breath.low(n, 600.0, sr) * 0.4;
+        let pipes = (pipes * 0.09 + chiff * 0.015) * self.swell;
         // the left hand's tremolo: D2 and D3 in turn, twelve a second, while the years run again
         self.agit += (self.target.agitato - self.agit) * 0.0005;
         self.agit = rest(self.agit);
@@ -279,7 +283,7 @@ impl Player {
         for k in &mut self.keys {
             keys += k.tick(n, sr);
         }
-        // the bass drum: a felt beater on a deep skin, and the cymbal brushed
+        // the bass drum: a felt beater on a deep skin, and the water's wash
         let mut drum = 0.0;
         if self.drum.amp > 0.0 {
             self.drum.age += 1.0 / sr;
@@ -294,9 +298,10 @@ impl Player {
         let mut cym = 0.0;
         if self.cym.amp > 0.0 {
             self.cym.age += 1.0 / sr;
-            let hi = n - self.cym.hp.low(n, 5000.0, sr);
-            cym = hi * (-self.cym.age / 0.5).exp() * self.cym.amp * 0.3;
-            if self.cym.age > 3.0 {
+            // the splash: a short wash of water, not a crash: the noise's middle, gone in under a second
+            let mid = self.cym.hp.low(n, 1800.0, sr);
+            cym = mid * (-self.cym.age / 0.16).exp() * self.cym.amp * 0.35;
+            if self.cym.age > 1.0 {
                 self.cym.amp = 0.0;
             }
         }

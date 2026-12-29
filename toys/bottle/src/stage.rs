@@ -41,7 +41,8 @@ pub fn uniform(
     film: [f32; 4],
     card: [f32; 4],
     card2: [f32; 4],
-    iris: [f32; 4],
+    inset: [f32; 4],
+    inset2: [f32; 4],
 ) -> [f32; FLOATS] {
     let mut u = [0.0f32; FLOATS];
     u[..20].copy_from_slice(&view.uniform());
@@ -49,7 +50,8 @@ pub fn uniform(
     u[24..28].copy_from_slice(&film);
     u[28..32].copy_from_slice(&card);
     u[32..36].copy_from_slice(&card2);
-    u[36..40].copy_from_slice(&iris);
+    u[36..40].copy_from_slice(&inset);
+    u[40..44].copy_from_slice(&inset2);
     u
 }
 

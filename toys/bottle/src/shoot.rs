@@ -1,8 +1,7 @@
-//! The camera's side: the uniform for the passes, the iris on a friend's bottle, and the cels inked for a
-//! drawing.
+//! The camera's side: the uniform for the passes, the close view of a friend's bottle and then its track, the
+//! bottle waiting off Hatteras, and the cels inked for a drawing.
 
-use crate::fleet::Kind;
-use crate::{ink, pass, stage, Bottle};
+use crate::{closeup, ink, pass, pen, stage, Bottle, CLOSE, HATTERAS_TAP, TRACK};
 use toy_kit::Ctx;
 
 impl Bottle {
@@ -35,41 +34,44 @@ impl Bottle {
                 self.card.half[1],
             ],
             [card, m, 3.7, 0.0],
-            self.iris(),
+            self.frame.uniform(),
+            [
+                if self.close_age().is_some() { 1.0 } else { 0.0 },
+                self.frame.horizon,
+                0.0,
+                0.0,
+            ],
         )
     }
 
-    /// The iris on a friend's bottle as its track draws itself: closing round the track's head, holding on the
-    /// bottle, then opening again.
-    pub(crate) fn iris(&self) -> [f32; 4] {
-        let Some(r) = self.reveal.filter(|_| self.told) else {
-            return [0.0; 4];
-        };
+    /// How long the close view of a friend's bottle has been up, while it is.
+    pub(crate) fn close_age(&self) -> Option<f64> {
+        let r = self.reveal.filter(|_| self.told)?;
         let age = self.t - r;
-        if !(0.0..8.0).contains(&age) {
-            return [0.0; 4];
+        (0.0..CLOSE).contains(&age).then_some(age)
+    }
+
+    /// How far a friend's bottle's track has drawn itself (0..1), after the close view.
+    pub(crate) fn track_drawn(&self) -> f64 {
+        match self.reveal {
+            Some(r) if self.told => ((self.t - r - CLOSE) / TRACK).clamp(0.0, 1.0),
+            Some(_) => 0.0,
+            None => 1.0,
         }
-        let Some(b) = self.fleet.bottles.iter().find(|b| b.kind == Kind::Friend) else {
-            return [0.0; 4];
-        };
-        let d = b.last();
-        let f = ((age - 0.4) / 3.5).clamp(0.0, 1.0);
-        let j = ((d.track.len() as f64 - 1.0) * f).floor() as usize;
-        let q = d.track[j.min(d.track.len().saturating_sub(1))];
-        let Some(p) = self.view.px(q[0] as f64, q[1] as f64) else {
-            return [0.0; 4];
-        };
-        let h = self.view.size[1];
-        let small = 95.0 * self.view.ppp;
-        let radius = if age < 1.0 {
-            h - (h - small) * age
-        } else if age < 6.0 {
-            small
-        } else {
-            small + (h * 1.2 - small) * ((age - 6.0) / 2.0)
-        };
-        let strength = (age / 0.5).min(1.0) * (1.0 - ((age - 6.5) / 1.5).clamp(0.0, 1.0));
-        [p[0] as f32, p[1] as f32, radius as f32, strength as f32]
+    }
+
+    /// The bottle waiting off Hatteras, when nothing else is happening to it.
+    fn waiting(&self) -> Option<[f64; 2]> {
+        let busy = self.out.is_some()
+            || self.sea.is_none()
+            || self.splash.is_some_and(|(_, t0)| self.t - t0 < 2.5)
+            || self
+                .reveal
+                .is_some_and(|r| self.t - r < CLOSE + TRACK + 10.0);
+        if busy {
+            return None;
+        }
+        self.open_sea(HATTERAS_TAP.0, HATTERAS_TAP.1)
     }
 
     pub(crate) fn ink_cel(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
@@ -79,9 +81,21 @@ impl Bottle {
             .as_ref()
             .and_then(|o| o.from)
             .filter(|_| open > 0.5);
-        let reveal = self
-            .reveal
-            .map_or(1.0, |r| ((self.t - r - 0.4) / 3.5).clamp(0.0, 1.0));
+        let reveal = self.track_drawn();
+        let waiting = self.waiting();
+        let ringed = self.reveal.map_or(0.0, |r| {
+            let age = self.t - r - CLOSE - TRACK;
+            (age / 0.4).clamp(0.0, 1.0) * (1.0 - ((age - 8.0) / 2.0).clamp(0.0, 1.0))
+        }) as f32;
+        let drawing = self.drawn.unwrap_or(0).rem_euclid(stage::CYCLE) as f32;
+        if let Some(age) = self.close_age() {
+            let rise = ((age - 0.3) / 1.6).clamp(0.0, 1.0) as f32;
+            let pt = &mut self.stage.painter;
+            closeup::draw(pt, &self.frame, drawing, rise, self.view.ppp as f32);
+            self.stage.ink(&ctx.gpu, enc, false);
+            self.stage.ink(&ctx.gpu, enc, true);
+            return;
+        }
         let pt = &mut self.stage.painter;
         ink::sea(
             pt,
@@ -91,9 +105,11 @@ impl Bottle {
                 now: self.now,
                 t: self.drawn.unwrap_or(0) as f64 * stage::TWOS as f64 / stage::FPS,
                 near: self.near,
-                reveal: if self.told { reveal } else { 0.0 },
+                reveal,
                 held,
                 ghost_age: self.t - self.ghost_t,
+                waiting,
+                ringed,
             },
         );
         if let Some((at, t0)) = self.splash {
@@ -110,13 +126,13 @@ impl Bottle {
                     .px(o.at.0, o.at.1)
                     .map(|p| [p[0] as f32, p[1] as f32]);
                 if let Some(p) = spot.filter(|p| !self.card.inside(*p)) {
-                    let w = [ink::WHITE[0], ink::WHITE[1], ink::WHITE[2], 0.8 * open];
-                    pt.ring(p, 5.0 * ppp, 1.2 * ppp, 0.8, w);
+                    let w = [ink::BLACK[0], ink::BLACK[1], ink::BLACK[2], 0.8 * open];
+                    pt.ring(p, 5.0 * ppp, 1.0 * ppp, 0.8, w);
                 }
                 let fade = ((open - 0.6) / 0.4).clamp(0.0, 1.0);
                 let legs = o.note.legs.len() + 1;
-                ink::note(pt, &self.card, &o.note.strokes, legs, o.inked, fade, ppp);
-                ink::cork(pt, &self.card, fade, self.t);
+                pen::note(pt, &self.card, &o.note.strokes, legs, o.inked, fade, ppp);
+                pen::cork(pt, &self.card, fade, self.t);
             }
         }
         self.stage.ink(&ctx.gpu, enc, true);

@@ -11,12 +11,15 @@
 //! (`waves.wgsl`), the bottles and the note inked in black and white on a cel each drawing (`ink.rs`), shot on
 //! twos at sixteen frames a second onto black-and-white film with its grain and weave (`camera.wgsl`).
 
+mod closeup;
 pub mod drift;
 pub mod fleet;
 mod hand;
 pub mod ink;
 pub mod note;
 pub mod pass;
+mod pen;
+mod roll;
 mod shoot;
 pub mod sound;
 pub mod stage;
@@ -37,8 +40,12 @@ use view::View;
 
 /// Terra's light: off Cape Hatteras, where the Gulf Stream leaves the coast (lon, lat).
 pub const PLACE: (f64, f64) = (-75.5, 35.25);
-/// Where a throw off Hatteras goes in, a little out to sea.
+/// Where a throw off Hatteras goes in, a little out to sea, and where the bottle waits to be taken up.
 const OFF_HATTERAS: (f64, f64) = (-74.7, 35.4);
+pub(crate) const HATTERAS_TAP: (f64, f64) = (OFF_HATTERAS.0 + 0.3, OFF_HATTERAS.1 - 0.4);
+/// A friend's bottle found: the close view of it riding the swells (seconds), then its track drawing itself.
+pub(crate) const CLOSE: f64 = 5.0;
+pub(crate) const TRACK: f64 = 3.5;
 
 const RULES: [&str; 3] = [
     "The currents carry them",
@@ -82,12 +89,16 @@ pub struct Bottle {
     view: View,
     near: f64,
     card: Card,
+    frame: closeup::Frame,
     stage: Stage,
     /// the sea, and its coast encoded for the shaders
     loading: Option<Loading>,
     sea: Option<Sea>,
     fleet: Fleet,
     sound: Sound,
+    roll: roll::Roll,
+    /// how far up the keys the run under a friend's track has gone
+    ran: i32,
     out: Option<Out>,
     /// a reader's unthrown marks, kept for the next note
     draft: Vec<Stroke>,
@@ -103,7 +114,8 @@ pub struct Bottle {
     ghost_t: f64,
     /// a friend's bottle's track drawing itself from this time, and the words to say once it has
     reveal: Option<f64>,
-    notice: Option<(String, f64)>,
+    /// the words, and from when until when they show
+    notice: Option<(String, f64, f64)>,
     told: bool,
     rerun: bool,
     motion: bool,
@@ -197,6 +209,20 @@ impl Bottle {
         if self.sea.is_none() {
             return;
         }
+        // a tap on the close view goes on to the chart
+        if let Some(age) = self.close_age() {
+            let early = CLOSE - age;
+            if let Some(r) = self.reveal.as_mut() {
+                *r -= early;
+            }
+            if let Some(n) = self.notice.as_mut() {
+                n.1 -= early;
+                n.2 -= early;
+            }
+            self.sound.key(9, 0.3);
+            self.dirty = true;
+            return;
+        }
         if let Some(i) = self.find(px) {
             self.uncork(ctx, i);
             return;
@@ -249,11 +275,35 @@ impl Bottle {
                 drift::km(d.start, b.at(self.now)),
                 b.ashore().then(|| d.days()),
             );
-            self.notice = Some((line, self.t + 8.0));
+            let shown = self.t + CLOSE + TRACK;
+            self.notice = Some((line, shown, shown + 8.0));
             self.reveal = Some(self.t);
-            // the track draws itself, up the keys
-            self.sound.hit(Hit::Bell, 880.0, 0.35);
+            // the glass, knocking as it comes up out of the swell
+            self.sound.hit(Hit::Bell, 1174.66, 0.3);
         }
+    }
+}
+
+impl Bottle {
+    /// The roll plays on, its tune read off the heights of the sea's bottles on the screen.
+    fn play_roll(&mut self, t: f64, open: f32) {
+        let soft = if self.close_age().is_some() {
+            0.7
+        } else {
+            1.0 - 0.55 * open
+        };
+        let (fleet, view, now) = (&self.fleet, &self.view, self.now);
+        let n = fleet.bottles.len() as u64;
+        self.roll.play(t, &self.sound, soft, |k| {
+            (0..6u64).find_map(|j| {
+                let b = fleet.bottles.get(((k * 7 + j * 3) % n.max(1)) as usize)?;
+                let (lon, lat) = b.at(now);
+                let p = view.px(lon, lat)?;
+                let top = view.horizon();
+                ((0.0..view.size[0]).contains(&p[0]) && p[1] > top && p[1] < view.size[1])
+                    .then(|| (p[1] - top) / (view.size[1] - top))
+            })
+        });
     }
 }
 
@@ -268,6 +318,7 @@ impl Toy for Bottle {
         let near = view.depth(OFF_HATTERAS.0, OFF_HATTERAS.1);
         Ok(Bottle {
             card: Card::new(view.size),
+            frame: closeup::Frame::new(view.size),
             view,
             near,
             stage: Stage::new(&ctx.gpu, [ctx.width, ctx.height]),
@@ -275,6 +326,8 @@ impl Toy for Bottle {
             sea: None,
             fleet: Fleet::new(),
             sound: Sound::default(),
+            roll: roll::Roll::default(),
+            ran: 0,
             out: None,
             draft: Vec::new(),
             finger: None,
@@ -302,6 +355,7 @@ impl Toy for Bottle {
         self.view = View::new(ctx.width, ctx.height, ctx.ppp);
         self.near = self.view.depth(OFF_HATTERAS.0, OFF_HATTERAS.1);
         self.card = Card::new(self.view.size);
+        self.frame = closeup::Frame::new(self.view.size);
         self.stage.resize(&ctx.gpu, [ctx.width, ctx.height]);
         self.finger = None;
         self.dirty = true;
@@ -379,7 +433,7 @@ impl Toy for Bottle {
                 self.dirty = true;
             }
         }
-        if self.notice.as_ref().is_some_and(|n| t > n.1) {
+        if self.notice.as_ref().is_some_and(|n| t > n.2) {
             self.notice = None;
         }
         let rate = if self.motion {
@@ -394,10 +448,20 @@ impl Toy for Bottle {
         }
         let frame = (t * stage::FPS).floor() as i64 / stage::TWOS;
         let open = self.open();
+        self.play_roll(t, open);
+        // a run up the keys as a friend's track draws itself
+        let run = (self.track_drawn() * 8.0).floor() as i32;
+        if self.told && self.reveal.is_some() && run > self.ran && run <= 8 {
+            self.ran = run;
+            self.sound.key(4 + run, 0.22);
+        } else if run == 0 {
+            self.ran = 0;
+        }
         self.sound.set(
             0.8 - 0.4 * open,
             (frame.rem_euclid(stage::CYCLE)) as f32 / stage::CYCLE as f32,
             if self.rerun { 1.0 } else { 0.0 },
+            self.roll.chord(),
         );
     }
 
@@ -437,7 +501,10 @@ impl Toy for Bottle {
     }
 
     fn notice(&self) -> Option<String> {
-        self.notice.as_ref().map(|n| n.0.clone())
+        self.notice
+            .as_ref()
+            .filter(|n| self.t >= n.1)
+            .map(|n| n.0.clone())
     }
 
     fn save(&self) -> Option<String> {
@@ -491,7 +558,7 @@ impl Toy for Bottle {
         let pt = |p: [f64; 2]| [p[0] / k, p[1] / k];
         let mut a = Vec::new();
         for (name, lon, lat) in [
-            ("hatteras", OFF_HATTERAS.0 + 0.3, OFF_HATTERAS.1 - 0.4),
+            ("hatteras", HATTERAS_TAP.0, HATTERAS_TAP.1),
             ("sea", -62.0, 31.0),
         ] {
             if let Some(p) = self.open_sea(lon, lat) {
