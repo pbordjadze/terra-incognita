@@ -12,6 +12,7 @@ use crate::rooms::Room;
 
 mod fresh;
 mod places;
+pub mod play;
 pub use places::doors;
 
 pub type Opener = fn(&Ctx, &Arc<dyn Assets>) -> anyhow::Result<Box<dyn Room>>;
@@ -82,6 +83,8 @@ pub struct Life {
     now: Vec<[f64; 2]>,
     /// Each light's card's words in every wing (`halls::words`).
     words: Vec<[[&'static str; 3]; 4]>,
+    /// Who each toy is for (`play.rs`): its light shows it.
+    pub company: Vec<play::Company>,
 }
 
 impl Default for Life {
@@ -111,6 +114,7 @@ impl Life {
             })
             .unzip();
         Life {
+            company: doors.iter().map(|d| play::company(d.id)).collect(),
             words,
             now: doors.iter().map(|d| d.at).collect(),
             halls: Default::default(),
@@ -337,6 +341,7 @@ impl Life {
                 );
             }
             Self::paint_light(p, c, r, k, tint, a, globe.night);
+            self.company[i].paint(p, c, r, k, tint, a, t, i, reduce_motion);
             if chosen == Some(i) {
                 p.ring(
                     c,

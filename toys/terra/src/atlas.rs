@@ -30,7 +30,9 @@ impl Terra {
         }
         match e.phase {
             Phase::Down => {
-                self.downs.insert(e.id, ([e.x, e.y], e.t, false));
+                // (a finger stopping a spin picks a toy, `find.rs`, and never taps)
+                let caught = self.catch_down(ctx, &e);
+                self.downs.insert(e.id, ([e.x, e.y], e.t, caught));
                 // a second finger makes every finger down a gesture's, never a tap: the last to lift
                 // would otherwise tap where it went down (a two-finger tap, or the web's wheel)
                 if self.downs.len() > 1 {
@@ -39,13 +41,15 @@ impl Terra {
                 self.flight = None;
             }
             Phase::Move => {
+                self.catch_move(&e);
                 if let Some(d) = self.downs.get_mut(&e.id) {
                     if (e.x - d.0[0]).hypot(e.y - d.0[1]) > 10.0 {
                         d.2 = true;
                     }
                 }
             }
-            Phase::Up | Phase::Cancel => {}
+            Phase::Cancel => self.catch_move(&e),
+            Phase::Up => {}
         }
         self.globe.pointer(e);
         if matches!(e.phase, Phase::Up | Phase::Cancel) {
@@ -321,7 +325,8 @@ impl Terra {
     }
 
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.
-    pub(crate) fn atlas_step(&mut self, ctx: &Ctx, t: f64, dt: f64) {
+    pub(crate) fn atlas_step(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.catch_step(ctx, t);
         if let Some(f) = self.flight {
             let u = (t - f.t0) / f.dur;
             self.globe.camera = fly(f.from, f.to, u.min(1.0));
