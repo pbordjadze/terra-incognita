@@ -299,8 +299,19 @@ fn run_below(p: &mut Painter, at: &Place) {
 }
 
 /// One player's row: their toboggan, their best time written as far as `done`, a large shuttlecock for
-/// each flight out, a tick a round; a row no one has ridden yet holds only their toboggan, waiting.
-fn row(p: &mut Painter, at: &Place, i: usize, r: &Row, done: f32, fresh: Option<Fresh>, b: f64) {
+/// each flight out, a tick a round; a row no one has ridden yet holds only their toboggan, faint in the
+/// slab's sand, a little brighter for the rider waiting to go (`next`).
+#[allow(clippy::too_many_arguments)] // one row's place, its player, its record and the moment it's drawn at
+fn row(
+    p: &mut Painter,
+    at: &Place,
+    i: usize,
+    r: &Row,
+    done: f32,
+    fresh: Option<Fresh>,
+    next: bool,
+    b: f64,
+) {
     let w = at.w;
     let y = at.top + at.h * 0.015 + at.row_h * (i as f32 + 0.5);
     let col = TINTS[i];
@@ -308,7 +319,8 @@ fn row(p: &mut Painter, at: &Place, i: usize, r: &Row, done: f32, fresh: Option<
     let sw = w * 0.2;
     let sx = at.left + w * 0.14;
     if r.runs == 0 {
-        sled(p, [sx, y], sw * 0.85, i, 0.45, grey(0.4));
+        let (k, ink) = if next { (0.5, 0.36) } else { (0.27, 0.25) };
+        sled(p, [sx, y], sw * 0.85, i, k, grey(ink));
         return;
     }
     if fresh.is_some_and(|f| f.player == i) {
@@ -418,7 +430,7 @@ pub fn draw(
         } else {
             1.0
         };
-        row(p, &at, i, r, d, fresh, b);
+        row(p, &at, i, r, d, fresh, waiting.player == i, b);
     }
     rider(p, &at, waiting, b);
 }

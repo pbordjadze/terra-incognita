@@ -7,7 +7,7 @@
 //   grains: every exposure the sand lies anew (p0.z, the exposure), grain by grain, in clumps; where the
 //     brush swept, its hairs leave fine parallel ridges, here along the run toward its vanishing point
 //     (p0.xy) and level across the sky above the horizon (p1.y)
-//   strays: a few grains always left on the swept glass
+//   strays: a few grains always left, most where the sand lies, few on the swept glass
 //   the lamp: brightest under the middle of the table
 //   the film: the stock's curve, its grain new each frame, the light's flicker (p1.z)
 //   speed (p1.w, 0..1): the faster the ride, the longer the brush's strokes along the run, as she would
@@ -47,7 +47,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let m = (0.62 + 0.76 * clump) * (0.7 + 0.6 * grain) * (1.0 - deep * 0.5 + deep * hairs);
   // a film of sand the sweep left on the bare glass, thicker in the hairs' ridges, and its strays
   let swept = 0.035 * hairs * hairs + 0.02 * clump;
-  let stray = step(0.994, hash2(sid * 1.37 + vec2<f32>(e * 0.7, 5.0))) * (1.0 - smoothstep(0.5, 0.9, sr)) * 1.6;
+  // strays gather where sand lies (the banks' films, the edges of the masses, the clumps), and are rare on
+  // the glass the brush swept bare
+  let sandy = smoothstep(0.06, 0.7, (depth.x + depth.y + depth.z) / 3.0) * (0.55 + 0.45 * clump);
+  let few = mix(0.9993, 0.9955, sandy);
+  let stray = step(few, hash2(sid * 1.37 + vec2<f32>(e * 0.7, 5.0))) * (1.0 - smoothstep(0.5, 0.9, sr)) * 1.6;
   let d = depth * m + vec3<f32>(swept + stray);
   var light = exp(-d);
   // the lamp under the glass
