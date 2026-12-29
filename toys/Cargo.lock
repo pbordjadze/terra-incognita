@@ -1230,6 +1230,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pagoda"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pahoehoe"
 version = "0.1.0"
 dependencies = [
