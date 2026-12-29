@@ -387,6 +387,16 @@ impl Band {
         }
     }
 
+    /// The match as a save: at rest (a piece under way is not kept: the table starts it again), the best run
+    /// kept.
+    pub fn save(&self) -> String {
+        let mut m = self.game.clone();
+        if !matches!(m.stage(), Stage::Ready) {
+            m.restart();
+        }
+        m.save()
+    }
+
     /// The match given back (a piece under way is not: the table starts it again).
     pub fn restore(&mut self, saved: &str) {
         if let Some(mut m) = Match::restored(saved) {

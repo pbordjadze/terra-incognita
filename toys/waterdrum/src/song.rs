@@ -4,7 +4,7 @@
 //!
 //! Attested (SOURCES.md): the women stand "in a circle or semi-circle in waist-deep water" and play pieces of
 //! "a minute or two", each with "a distinct rhythm (or set of rhythms)" and "a simple chanted or intoned
-//! melodic phrase", singing "in unison and in dialogue"; the strokes are slaps (flat and cupped), plunges and
+//! melodic phrase", playing "in unison and in dialogue"; the strokes are slaps (flat and cupped), plunges and
 //! a plough of the hand through the water, and handfuls thrown. Invented here: these four parts, the cycle
 //! of eight, the tempi and the phrase (no recorded piece is copied; the syllables are vowels, not words).
 

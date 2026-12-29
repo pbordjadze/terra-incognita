@@ -356,7 +356,7 @@ impl Toy for Waterdrum {
     }
 
     fn save(&self) -> Option<String> {
-        Some(self.band.game.save())
+        Some(self.band.save())
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
@@ -403,8 +403,8 @@ impl Toy for Waterdrum {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On Gaua, in Vanuatu, women stand waist deep and drum on the water: flat slaps, cupped slaps, plunges, handfuls thrown.",
-            "Each plays her own stroke on her own beats. Which of them has the rhythm? None alone: their parts fit together into it.",
+            "On Gaua, in Vanuatu, women stand waist deep and drum on the water: slaps, cupped slaps, plunges, handfuls thrown.",
+            "Which of them keeps the rhythm? None alone. Each plays her own stroke on her own beats, and the parts fit into one.",
             "The rules are above.",
             "Touch a woman's side to take her part, and tap as the flowers close on her hands. Up to four can play.",
         ]))
