@@ -536,15 +536,21 @@ impl Voice {
         let (sl, sr) = self.street();
         l += band * 0.8 + horn * 0.7 + sl;
         r += band * 1.0 + horn + sr;
-        let l = self.track[0].tick(l, self.rate);
-        let r = self.track[1].tick(r, self.rate);
+        // up to the toys' loudness (about -16 LUFS), the limiter keeping the slam's peak
+        let l = self.track[0].tick(l * LOUD, self.rate);
+        let r = self.track[1].tick(r * LOUD, self.rate);
         (soft_limit(l), soft_limit(r))
     }
 }
 
+/// The whole mix's gain.
+const LOUD: f32 = 2.1;
+
 fn soft_limit(x: f32) -> f32 {
     let x = if x.is_finite() { x } else { 0.0 };
-    x / (1.0 + x.abs() * 0.6)
+    // near straight while quiet, never past -1 dBFS
+    let x = x / 0.89;
+    0.89 * x / (1.0 + x.abs().powi(3)).cbrt()
 }
 
 impl Synth for Voice {

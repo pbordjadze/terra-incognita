@@ -6,6 +6,11 @@
 use crate::game::{End, Laid, SEATS};
 use toy_kit::seats::{Edge, Seat, Seats};
 
+/// How far from the right the bottom row keeps clear of the info mark (points).
+const CORNER: f64 = 50.0;
+/// How far in from the left the bottom row starts, past the edge where a swipe goes back (points).
+const EDGE: f64 = 18.0;
+
 /// A tile's place: its middle, the unit axis from its first half to its second, its short side (points),
 /// and the numbers on its halves.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -78,6 +83,8 @@ impl Table {
                     tile[i] = hw * 0.72;
                     hw * 1.25
                 }
+                // the left edge is where a swipe goes back: its tiles start past it
+                Edge::Left => (hw * 0.3).max(EDGE),
                 _ => hw * 0.3,
             };
             depth[i] = inset[i] + tile[i] * 2.0 + hw * 0.75;
@@ -171,8 +178,21 @@ impl Table {
         let w = self.tile[i];
         let gap = w * 0.1;
         let across = s.size()[0];
-        let pitch = (w + gap).min(across * 0.92 / n.max(1) as f64);
-        let x = across * 0.5 + (k as f64 - (n as f64 - 1.0) * 0.5) * pitch;
+        // the bottom row stops short of the info mark in the bottom right corner
+        let (lo, hi) = if s.edge == Edge::Bottom {
+            (EDGE, across - CORNER)
+        } else {
+            (across * 0.04, across * 0.96)
+        };
+        let pitch = (w + gap).min((hi - lo) / n.max(1) as f64);
+        let mid = if s.edge == Edge::Bottom {
+            (across * 0.5).min(hi - (n as f64 * 0.5) * pitch)
+        } else {
+            across * 0.5
+        };
+        let x = mid + (k as f64 - (n as f64 - 1.0) * 0.5) * pitch;
+        // on a narrow phone a full hand's tiles are a little smaller, never overlapping
+        let w = w.min(pitch / 1.06);
         let y = self.inset[i] + w + lift;
         let c = s.to_screen([x, y]);
         let up = s.edge.up();
@@ -447,5 +467,34 @@ mod tests {
         assert_eq!(t.nearest([10.0, 420.0]), 3);
         assert_eq!(t.strip_at([195.0, 800.0]), Some(0));
         assert_eq!(t.strip_at([195.0, 420.0]), None);
+    }
+
+    #[test]
+    fn a_hand_keeps_off_the_info_mark_and_the_left_edge() {
+        for size in [
+            [320.0, 568.0],
+            [390.0, 844.0],
+            [430.0, 932.0],
+            [1024.0, 768.0],
+        ] {
+            let t = Table::new(size);
+            let at = |e: Edge| (0..SEATS).find(|&i| t.seat(i).edge == e);
+            for n in 1..=10 {
+                for k in 0..n {
+                    if let Some(i) = at(Edge::Bottom) {
+                        let p = t.in_hand(i, k, n, 0.0);
+                        assert!(
+                            p.c[0] + p.w * 0.5 <= size[0] - CORNER + 0.5,
+                            "{size:?} {k}/{n}"
+                        );
+                        assert!(p.c[0] - p.w * 0.5 >= EDGE - 0.5, "{size:?} {k}/{n}");
+                    }
+                    if let Some(i) = at(Edge::Left) {
+                        let q = t.in_hand(i, k, n, 0.0);
+                        assert!(q.c[0] - q.w >= EDGE - 0.5, "{size:?} left {k}/{n}");
+                    }
+                }
+            }
+        }
     }
 }

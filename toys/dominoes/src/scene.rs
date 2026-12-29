@@ -262,6 +262,13 @@ pub fn player(b: &mut Brush, seat: &Seat, look: &Look, pose: &Pose, u: f64, t: f
                 hand[1] + (air[1] - hand[1]) * c,
             ];
         }
+        // an arm is only so long: past it, the tile is pushed on and slides alone
+        let (dx, dy) = (hand[0] - sh[0], hand[1] - sh[1]);
+        let long = dx.hypot(dy);
+        if long > 5.0 * u {
+            let k = 5.0 * u / long;
+            hand = [sh[0] + dx * k, sh[1] + dy * k];
+        }
         // elbow: a little out from the straight line, so the arm reads as an arm
         let mid = [(sh[0] + hand[0]) * 0.5, (sh[1] + hand[1]) * 0.5];
         let elbow = add(mid, up, 0.55 * u);

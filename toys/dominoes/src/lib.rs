@@ -95,6 +95,8 @@ pub struct Dominoes {
     idle_won: f64,
     /// what the last touches stirred into the next mixing
     pub(crate) stir: u64,
+    /// when the last tile was slammed (the line's tiles jump)
+    pub(crate) slammed: f64,
 }
 
 fn rules() -> Rules {
@@ -171,9 +173,12 @@ impl Dominoes {
                         double,
                     })
                 }
-                Ev::Slam { seat } => self.sound.hit(Hit::Slam {
-                    pan: pan(seat, &self.layout),
-                }),
+                Ev::Slam { seat } => {
+                    self.slammed = self.t;
+                    self.sound.hit(Hit::Slam {
+                        pan: pan(seat, &self.layout),
+                    })
+                }
                 Ev::Knock { seat } => {
                     self.knocked[seat] = self.t;
                     self.sound.hit(Hit::Knock {
@@ -315,6 +320,7 @@ impl Toy for Dominoes {
             cheer: None,
             idle_won: 0.0,
             stir: 0,
+            slammed: -10.0,
         })
     }
 

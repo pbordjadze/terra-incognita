@@ -55,6 +55,11 @@ impl Dominoes {
         )
             .hash(&mut h);
         (self.layout.size[0] as i64, self.layout.size[1] as i64).hash(&mut h);
+        let since = self.t - self.slammed;
+        if (0.0..JUMP).contains(&since) {
+            ((since * 24.0) as i64).hash(&mut h);
+        }
+        matches!(self.play.phase, Phase::Over { .. }).hash(&mut h);
         h.finish() | 1
     }
 
@@ -67,6 +72,28 @@ impl Dominoes {
         let counting = self.play.counting().is_some();
         let hand = &self.play.game.hand;
         let mut b = Dominoes::brush(&mut self.cels.marks, self.ppp, hw);
+        // the slam: the line's tiles jump and fall back
+        let since = self.t - self.slammed;
+        let jump = if (0.0..JUMP).contains(&since) {
+            let k = 1.0 - since / JUMP;
+            k * k
+        } else {
+            0.0
+        };
+        let mut places = places;
+        if jump > 0.0 {
+            let mut r = crate::game::Rng(17);
+            for p in places.iter_mut() {
+                let a = r.unit() * std::f64::consts::TAU;
+                let d = p.w * 0.14 * jump * (0.4 + r.unit());
+                p.c = [p.c[0] + a.cos() * d, p.c[1] + a.sin() * d];
+                let turn = (r.unit() - 0.5) * 0.25 * jump;
+                p.axis = [
+                    p.axis[0] * turn.cos() - p.axis[1] * turn.sin(),
+                    p.axis[0] * turn.sin() + p.axis[1] * turn.cos(),
+                ];
+            }
+        }
         if !mixing {
             let n = places.len() - usize::from(sliding && !places.is_empty());
             for p in &places[..n] {
@@ -119,6 +146,12 @@ impl Dominoes {
                 }
             }
         }
+        // the game won: a chalk ring round the winners' marks
+        if let (Phase::Over { .. }, Some((_, w))) = (self.play.phase, self.cheer) {
+            for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
+                ring(&mut b, &self.layout.marks(s, 10), self.layout.tile[s]);
+            }
+        }
         self.cels
             .render(&ctx.gpu, enc, (&self.held, 1), [0.0, 0.0, 0.0, 0.0]);
     }
@@ -141,31 +174,114 @@ impl Dominoes {
                 }
             }
             self.on_its_way(&mut b);
+            self.knock_lines(&mut b);
         }
         self.cels.marks = marks;
         self.cels
             .render(&ctx.gpu, enc, (&self.act, 2), [0.0, 0.0, 0.0, 0.0]);
     }
 
-    fn turn_light(&self, b: &mut Brush) {
-        let Phase::Turn { for_s } = self.play.phase else {
-            return;
-        };
-        let s = self.play.turn();
+    /// A warm light on the table at a seat's edge: whose turn it is, or who won the hand.
+    fn light(&self, b: &mut Brush, s: usize, k: f32) {
         let seat = self.layout.seat(s);
-        let k = ease(for_s / 0.4) as f32;
         let across = seat.size()[0];
-        let c = seat.to_screen([across * 0.5, self.layout.depth[s] * 0.45]);
+        let d = self.layout.depth[s];
+        let c = seat.to_screen([across * 0.5, d * 0.45]);
         let up = seat.edge.up();
         let along = [-up[1], up[0]];
         b.soft(
             c,
-            [across * 0.36, self.layout.depth[s] * 0.42],
+            [across * 0.36, d * 0.42],
             along,
-            self.layout.depth[s] * 0.4,
-            self.layout.depth[s] * 0.35,
+            d * 0.4,
+            d * 0.35,
             alpha(scene::WARM, 0.22 * k),
         );
+    }
+
+    fn turn_light(&self, b: &mut Brush) {
+        let v = self.play.game.variant;
+        match self.play.phase {
+            Phase::Turn { for_s } => self.light(b, self.play.turn(), ease(for_s / 0.4) as f32),
+            Phase::Count { .. } | Phase::Over { .. } => {
+                // the hand's (or the game's) winners: their edges warm, slowly
+                let w = match self.cheer {
+                    Some((_, seat)) if matches!(self.play.phase, Phase::Over { .. }) => Some(seat),
+                    _ => self.play.shown.and_then(|r| r.winner()),
+                };
+                let k = ease(self.play.counting().unwrap_or(1.0) * 2.5) as f32;
+                if let Some(w) = w {
+                    for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
+                        self.light(b, s, k * 1.6);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A knock's lines, drawn as a cartoon draws a sound: three short strokes out from the knuckles.
+    fn knock_lines(&self, b: &mut Brush) {
+        for s in 0..SEATS {
+            let since = self.t - self.knocked[s];
+            if !(0.0..0.45).contains(&since) {
+                continue;
+            }
+            let seat = self.layout.seat(s);
+            let u = self.layout.tile[s];
+            let across = seat.size()[0];
+            let x = if self.play.sit[s] == Sit::Toy {
+                across * 0.5 + self.toy_row_half(s) * 0.3
+            } else {
+                across * 0.5
+            };
+            let y = self.layout.base(s) + u * 2.9;
+            let at = seat.to_screen([x, y]);
+            let up = seat.edge.up();
+            let k = 1.0 - since / 0.45;
+            for a in [-0.9f64, 0.0, 0.9] {
+                let d = [
+                    up[0] * a.cos() - up[1] * a.sin(),
+                    up[0] * a.sin() + up[1] * a.cos(),
+                ];
+                let r0 = u * (0.75 + 0.35 * (1.0 - k));
+                let r1 = r0 + u * 0.45;
+                b.stroke(
+                    [at[0] + d[0] * r0, at[1] + d[1] * r0],
+                    [at[0] + d[0] * r1, at[1] + d[1] * r1],
+                    u * 0.07,
+                    alpha(scene::CHALK, k as f32),
+                    false,
+                );
+            }
+        }
+    }
+
+    /// A person who can't go: a fist bobbing over their row, knocking the air: knock.
+    fn knock_cue(&self, b: &mut Brush, s: usize) {
+        let seat = self.layout.seat(s);
+        let u = self.layout.tile[s];
+        let across = seat.size()[0];
+        let bob = (self.t * 6.0).sin().abs() * u * 0.35;
+        let at = seat.to_screen([across * 0.5, self.layout.inset[s] + u * 3.0 + bob]);
+        let up = seat.edge.up();
+        let along = [-up[1], up[0]];
+        let skin = scene::rgb(186, 128, 90);
+        b.rbox(at, [u * 0.62, u * 0.5], along, u * 0.4, skin, true);
+        for k in [-1.5, -0.5, 0.5, 1.5] {
+            let q = [
+                at[0] + along[0] * k * u * 0.3 + up[0] * u * 0.42,
+                at[1] + along[1] * k * u * 0.3 + up[1] * u * 0.42,
+            ];
+            b.disc(q, u * 0.17, skin, true);
+        }
+    }
+
+    pub(crate) fn toy_row_half(&self, s: usize) -> f64 {
+        let n = self.play.game.hand.hands[s].len().max(1);
+        let (first, _, bw) = self.layout.standing(s, 0, n);
+        let (last, _, _) = self.layout.standing(s, n - 1, n);
+        dist(first, last) * 0.5 + bw * 0.5
     }
 
     /// The tiles mixed face down in the middle, then drawn to the seats.
@@ -262,10 +378,24 @@ impl Dominoes {
                         0.0
                     };
                     scene::face(b, &p, t.0, t.1, tint);
+                    if mine && !hand.can_go() {
+                        // nothing goes: the row in shade
+                        b.rbox(
+                            p.c,
+                            [p.w, p.w * 0.5],
+                            p.axis,
+                            p.w * 0.14,
+                            [0.12, 0.08, 0.1, 0.28],
+                            false,
+                        );
+                    }
                 } else {
                     let (c, across, w) = self.layout.standing(s, k, n);
                     scene::standing(b, c, across, w);
                 }
+            }
+            if mine && !hand.can_go() {
+                self.knock_cue(b, s);
             }
             if let Some((cs, ct)) = self.chosen.filter(|c| c.0 == s && mine) {
                 for (_, g) in self.ghosts(cs, ct) {
@@ -338,10 +468,7 @@ impl Dominoes {
     fn player(&self, b: &mut Brush, s: usize) {
         let seat = self.layout.seat(s);
         let u = self.layout.tile[s];
-        let n = self.play.game.hand.hands[s].len().max(1);
-        let (first, _, bw) = self.layout.standing(s, 0, n);
-        let (last, _, _) = self.layout.standing(s, n - 1, n);
-        let row = dist(first, last) * 0.5 + bw * 0.5;
+        let row = self.toy_row_half(s);
         let mut pose = Pose {
             row,
             base: self.layout.base(s),
@@ -435,6 +562,36 @@ impl Dominoes {
                 1.0 - k as f32,
             ],
         }
+    }
+}
+
+/// How long the line's tiles jump after the slam (s).
+const JUMP: f64 = 0.3;
+
+/// A chalk ring round a winning side's marks.
+fn ring(b: &mut Brush, marks: &[toy_kit::rounds::Tally], u: f64) {
+    let (Some(a), Some(z)) = (marks.first(), marks.last()) else {
+        return;
+    };
+    let c = [(a.at[0] + z.at[0]) * 0.5, (a.at[1] + z.at[1]) * 0.5];
+    let half = dist(a.at, z.at) * 0.5 + u * 0.7;
+    let along = [
+        (z.at[0] - a.at[0]) / (2.0 * half).max(1e-6) * 2.0,
+        (z.at[1] - a.at[1]) / (2.0 * half).max(1e-6) * 2.0,
+    ];
+    let n = [-along[1], along[0]];
+    let pt = |t: f64| {
+        let (x, y) = (t.cos() * half, t.sin() * u * 0.75);
+        [
+            c[0] + along[0] * x + n[0] * y,
+            c[1] + along[1] * x + n[1] * y,
+        ]
+    };
+    let steps = 28;
+    for i in 0..steps {
+        let t0 = i as f64 / steps as f64 * std::f64::consts::TAU * 1.06;
+        let t1 = (i + 1) as f64 / steps as f64 * std::f64::consts::TAU * 1.06;
+        b.stroke(pt(t0), pt(t1), u * 0.06, alpha(scene::CHALK, 0.9), false);
     }
 }
 
