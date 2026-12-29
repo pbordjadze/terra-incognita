@@ -3,14 +3,15 @@
 
 use super::*;
 use std::cell::RefCell;
-use std::collections::HashMap;
+// (ordered maps: the test draws the same dice in the same order every run)
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 #[derive(Default)]
 struct Hub {
     here: Vec<u32>,
-    boxes: HashMap<u32, Vec<(u32, String)>>,
-    sent: HashMap<u32, Vec<(f64, String)>>,
+    boxes: BTreeMap<u32, Vec<(u32, String)>>,
+    sent: BTreeMap<u32, Vec<(f64, String)>>,
     t: f64,
 }
 
@@ -74,7 +75,7 @@ const JUNK: &[&str] = &[
     "[1,2,3]",
 ];
 
-fn join(hub: &Rc<RefCell<Hub>>, people: &mut HashMap<u32, Person>, seat: u32, days: f64) {
+fn join(hub: &Rc<RefCell<Hub>>, people: &mut BTreeMap<u32, Person>, seat: u32, days: f64) {
     hub.borrow_mut().here.push(seat);
     people.insert(
         seat,
@@ -89,7 +90,7 @@ fn join(hub: &Rc<RefCell<Hub>>, people: &mut HashMap<u32, Person>, seat: u32, da
     );
 }
 
-fn leave(hub: &Rc<RefCell<Hub>>, people: &mut HashMap<u32, Person>, seat: u32) {
+fn leave(hub: &Rc<RefCell<Hub>>, people: &mut BTreeMap<u32, Person>, seat: u32) {
     let mut h = hub.borrow_mut();
     h.here.retain(|s| *s != seat);
     h.boxes.remove(&seat);
@@ -125,7 +126,7 @@ fn act(p: &mut Person, d: &mut Dice) {
     }
 }
 
-fn step_all(people: &mut HashMap<u32, Person>, d: &mut Dice, t: f64, dt: f64, acting: bool) {
+fn step_all(people: &mut BTreeMap<u32, Person>, d: &mut Dice, t: f64, dt: f64, acting: bool) {
     let mut seats: Vec<u32> = people.keys().copied().collect();
     seats.sort();
     for s in seats {
@@ -147,7 +148,7 @@ fn step_all(people: &mut HashMap<u32, Person>, d: &mut Dice, t: f64, dt: f64, ac
     }
 }
 
-fn converged(hub: &Rc<RefCell<Hub>>, people: &HashMap<u32, Person>) {
+fn converged(hub: &Rc<RefCell<Hub>>, people: &BTreeMap<u32, Person>) {
     // converged: every person sees every other's bird where it is, and the same dawn
     let here = hub.borrow().here.clone();
     let keeper = *here.iter().min().unwrap();
@@ -202,7 +203,7 @@ fn within_budget(hub: &Rc<RefCell<Hub>>, end: f64) {
 #[test]
 fn forty_strangers_share_one_world() {
     let hub = Rc::new(RefCell::new(Hub::default()));
-    let mut people: HashMap<u32, Person> = HashMap::new();
+    let mut people: BTreeMap<u32, Person> = BTreeMap::new();
     let mut d = Dice(0x9E37_79B9_7F4A_7C15);
     let mut next_seat = 0u32;
     let days = 9_857.25;
@@ -264,7 +265,7 @@ fn junk_is_dropped_and_good_messages_kept() {
 #[test]
 fn alone_sends_nothing_and_a_leaver_falls_quiet() {
     let hub = Rc::new(RefCell::new(Hub::default()));
-    let mut people = HashMap::new();
+    let mut people = BTreeMap::new();
     join(&hub, &mut people, 3, 0.0);
     let p = people.get_mut(&3).unwrap();
     p.world.place(-0.94, 51.1, 0);
