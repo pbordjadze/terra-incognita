@@ -373,17 +373,39 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
             0.8,
         );
         b.dab(q, e, r, [0.72, 0.62, 0.32], 0.95);
+        // the head, a darker knob at the front, and the big hind leg folded up over the body: a thin
+        // stroke up to the knee and back down to the foot
+        b.dab(
+            e,
+            [e[0] + len * 0.15, e[1] - len * 0.05],
+            r * 0.8,
+            [0.45, 0.36, 0.16],
+            0.95,
+        );
+        let hip = [q[0] + len * 0.35, q[1] - len * 0.1];
+        let jump = if h.y > 0.05 { 0.6 } else { 0.0 };
+        let knee = [
+            q[0] - len * (0.05 + jump * 0.3),
+            q[1] - len * (0.45 - jump * 0.3),
+        ];
+        let foot = [
+            q[0] - len * (0.25 + jump * 0.5),
+            q[1] + len * (0.05 + jump * 0.2),
+        ];
+        let leg = (r * 0.35).max(0.5);
+        b.dab(hip, knee, leg, [0.3, 0.22, 0.1], 0.9);
+        b.dab(knee, foot, leg * 0.8, [0.3, 0.22, 0.1], 0.9);
         if h.y > 0.05 {
-            // the hind wings' flash in flight, red-orange
+            // the hind wings' flash in flight, red-orange, spread above the body
             let fl = (0.05 * s).max(1.2);
-            let m = [q[0] + len * 0.4, q[1] - len * 0.2];
+            let m = [q[0] + len * 0.45, q[1] - len * 0.2];
             for side in [-1.0, 1.0] {
                 b.dab(
                     m,
-                    [m[0] + side * fl, m[1] - fl * 0.5],
-                    r * 0.9,
+                    [m[0] - fl * 0.3, m[1] - fl * (0.6 + 0.3 * side)],
+                    r * 0.7,
                     [0.92, 0.38, 0.14],
-                    0.85,
+                    0.8,
                 );
             }
         }
@@ -496,8 +518,9 @@ fn me(b: &mut Brush, v: &View, w: &World, t: f64) {
     }
 }
 
-/// A kite from behind and a little above: the long angled wings with their fingered tips, the forked
-/// tail (the black kite's) or the rounder, paler one (the whistling kite's), laid in dabs.
+/// A kite from behind and a little above, as a painter drags it on: each wing an arm raised forward to
+/// the wrist and a hand swept back to the fingered tip, a slim body with a small pointed head, and the
+/// long tail, forked (the black kite's) or square and paler (the whistling kite's).
 fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64, alpha: f32) {
     let (cs, sn) = (bank.cos(), bank.sin());
     let at = |dx: f64, dy: f64| {
@@ -507,60 +530,70 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
         ]
     };
     let body = if whistler { KITE_PALE } else { KITE };
+    let under = mix(body, KITE_PALE, 0.35);
     let px = (0.01 * s).max(0.5);
     for side in [-1.0, 1.0] {
-        // the wing as a painter lays it: strokes from the leading edge back to the trailing edge, broad at
-        // the shoulder and narrowing to the fingered tip, the hand swept back a little in a glide
-        let n = 12;
-        for k in 0..n {
-            let u = k as f64 / (n - 1) as f64;
-            let x = side * (0.06 + 0.66 * u);
-            let lift = -flap * u * u - 0.06 * (u * std::f64::consts::PI).sin();
-            let lead = [x, lift - 0.02 + 0.1 * u * u];
-            let chord = 0.2 - 0.1 * u;
-            let trail = [x - side * 0.03 * u, lead[1] + chord];
-            let w = px * (5.5 - 2.5 * u) * 1.15;
-            let under = mix(body, KITE_PALE, 0.3);
+        let shoulder = at(side * 0.05, 0.0);
+        let wrist = at(side * 0.36, -0.08 - flap * 0.4);
+        let tip = at(side * 0.8, 0.05 - flap);
+        // the arm: broad, its trailing edge a paler drag behind it
+        b.finger(&[shoulder, wrist], px * 11.0, px * 9.0, body, body, alpha);
+        b.finger(
+            &[at(side * 0.08, 0.08), at(side * 0.34, 0.03 - flap * 0.4)],
+            px * 7.0,
+            px * 5.0,
+            under,
+            under,
+            alpha * 0.8,
+        );
+        // the hand, swept back and narrowing
+        b.finger(&[wrist, tip], px * 8.0, px * 3.0, body, body, alpha);
+        // the fingered primaries, spread at the tip
+        for k in 0..4 {
+            let f = k as f64;
+            let root = at(side * (0.62 + 0.03 * f), 0.0 + 0.03 * f - flap * 0.8);
+            let end = at(side * (0.84 + 0.01 * f), 0.08 + 0.05 * f - flap);
+            b.finger(&[root, end], px * 2.6, px * 1.0, body, body, alpha);
+        }
+    }
+    // the body, slim; the head small and pointed, ahead (up the glass)
+    b.finger(
+        &[at(0.0, 0.16), at(0.0, -0.06)],
+        px * 6.0,
+        px * 5.0,
+        body,
+        body,
+        alpha,
+    );
+    let head = mix(body, KITE_PALE, 0.5);
+    b.finger(
+        &[at(0.0, -0.06), at(0.0, -0.15)],
+        px * 4.0,
+        px * 1.5,
+        head,
+        head,
+        alpha,
+    );
+    if whistler {
+        b.finger(
+            &[at(0.0, 0.14), at(0.0, 0.46)],
+            px * 6.0,
+            px * 8.0,
+            body,
+            under,
+            alpha,
+        );
+    } else {
+        for side in [-1.0, 1.0] {
             b.finger(
-                &[at(lead[0], lead[1]), at(trail[0], trail[1])],
-                w,
-                w * 0.7,
+                &[at(0.0, 0.14), at(side * 0.03, 0.34), at(side * 0.08, 0.5)],
+                px * 5.5,
+                px * 2.5,
                 body,
-                under,
+                body,
                 alpha,
             );
         }
-        // the fingered primaries
-        for k in 0..4 {
-            let f = k as f64 * 0.045;
-            let tip = at(side * 0.7, 0.1 - flap);
-            let end = at(side * (0.79 - f * 0.5), 0.1 + f * 1.2 - flap);
-            b.finger(&[tip, end], px * 3.2, px * 1.2, body, body, alpha);
-        }
-    }
-    b.dab(at(0.0, -0.1), at(0.0, 0.2), px * 7.0, body, alpha);
-    let head = mix(body, KITE_PALE, 0.45);
-    b.dab(at(0.0, -0.14), at(0.0, -0.19), px * 5.0, head, alpha);
-    if whistler {
-        b.dab(at(0.0, 0.2), at(0.0, 0.44), px * 6.0, body, alpha);
-    } else {
-        // the black kite's long tail with its shallow fork
-        b.finger(
-            &[at(0.0, 0.2), at(-0.04, 0.36), at(-0.09, 0.5)],
-            px * 9.0,
-            px * 4.0,
-            body,
-            body,
-            alpha,
-        );
-        b.finger(
-            &[at(0.0, 0.2), at(0.04, 0.36), at(0.09, 0.5)],
-            px * 9.0,
-            px * 4.0,
-            body,
-            body,
-            alpha,
-        );
     }
 }
 

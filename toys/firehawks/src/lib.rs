@@ -158,10 +158,20 @@ impl Firehawks {
         scene::sky(&mut b, &v, burning, shot.t);
         scene::ground(&mut b, &v, &w.fire, shot.t);
         let size = self.glass.size;
-        let (ground, upper) = self.glass.sheets();
+        let (ground, _) = self.glass.sheets();
         // the first painting starts on glass primed with the plain's colour, so nothing bare shows
         let prime = (self.count == 0).then_some([0.62, 0.5, 0.33, 1.0]);
         self.painter.render(&ctx.gpu, &mut enc, ground, size, prime);
+        // then the fingers over the wet paint
+        let len = (3.0 * self.ppp * SCALE) as f32;
+        self.glass.drag(
+            ctx,
+            &mut enc,
+            if self.still { len * 0.5 } else { len },
+            seed,
+            v.horizon as f32,
+        );
+        let (_, upper) = self.glass.sheets();
         let mut b = Brush {
             p: &mut self.painter,
             rng: Rng::new(idx ^ 0xCAFE),

@@ -233,14 +233,14 @@ impl Voice {
         }
     }
 
-    /// The score's slow line, an octave under the takes: a note every couple of seconds, walking the
+    /// The score's slow line, an octave under the takes (both high enough for a phone's speaker): a note every couple of seconds, walking the
     /// same pentatonic scale down and back.
     fn score(&mut self, dt: f32) {
         let sr = self.sr;
         self.score_in -= dt;
         if self.score_in <= 0.0 && self.music > 0.3 {
             const LINE: [f32; 8] = [12.0, 9.0, 7.0, 4.0, 7.0, 2.0, 4.0, 0.0];
-            let hz = semis(110.0, LINE[self.score_step % LINE.len()]);
+            let hz = semis(220.0, LINE[self.score_step % LINE.len()]);
             let k = self.next_pluck;
             self.plucks[k].strike(hz, sr, 0.35, self.noise.white() * 0.3, &mut self.noise);
             self.next_pluck = (k + 1) % self.plucks.len();
@@ -256,7 +256,7 @@ impl Voice {
                 // the score's strings: a pentatonic scale climbing with the chain
                 const SCALE: [f32; 10] = [0.0, 2.0, 4.0, 7.0, 9.0, 12.0, 14.0, 16.0, 19.0, 21.0];
                 let k = (chain.saturating_sub(1) as usize).min(SCALE.len() - 1);
-                let hz = semis(220.0, SCALE[k]);
+                let hz = semis(440.0, SCALE[k]);
                 let vel = 0.5 + 0.4 * (1.0 - near);
                 let p = &mut self.plucks[self.next_pluck];
                 p.strike(hz, sr, vel, self.noise.white() * 0.4, &mut self.noise);
@@ -318,13 +318,13 @@ impl Voice {
             cr += self.crackle[i].tick(0.0, self.crackle_hz[i], 0.12, sr).band;
         }
         let (pl, pr) = pan(side * 0.5);
-        l += cr * pl * 0.18 * (0.3 + heat);
-        r += cr * pr * 0.18 * (0.3 + heat);
+        l += cr * pl * 0.13 * (0.3 + heat);
+        r += cr * pr * 0.13 * (0.3 + heat);
         let w = self.noise.white();
         let beat = 0.6 + 0.4 * (self.t * TAU * 11.0).sin();
         let flut = self.flutter.tick(w, 380.0, 0.9, sr).band * beat * heat * 0.25;
         let brown = self.roar2.low(self.roar.low(w, 260.0, sr), 110.0, sr) * 3.0;
-        let roar = brown * (0.1 + 0.6 * self.burning);
+        let roar = brown * (0.08 + 0.4 * self.burning);
         l += (flut + roar) * pl;
         r += (flut + roar) * pr;
         // the wind of flying
@@ -354,7 +354,7 @@ impl Voice {
         // the score's strings
         let mine = 0.45 + 0.55 * settled(self.ears.mine.get()).clamp(0.0, 1.0);
         for p in &mut self.plucks {
-            let s = p.tick() * 0.6 * self.music * mine;
+            let s = p.tick() * 1.0 * self.music * mine;
             let (pl, pr) = pan(p.pan);
             l += s * pl;
             r += s * pr;

@@ -43,6 +43,38 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
 }
 "#;
 
+/// The fingers over the wet paint, after each painting's strokes: every point's paint pulled along the way
+/// a fingertip would drag it there (flames' bright paint upward, everything else sideways along slowly
+/// turning strokes), farther in the ridges of the print and less between them, so a dab's edge tears into
+/// streaks. Below the horizon only.
+/// p0: the drag's length (px), the painting's seed, the horizon (px).
+const DRAG: &str = r#"
+fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
+  let c0 = textureSampleLevel(tex, samp, px / u.size, 0.0);
+  // the sky is laid in broad strokes and not worked over
+  if (px.y < u.p0.z) {
+    return vec4<f32>(c0.rgb, 1.0);
+  }
+  let warm = clamp((c0.r - c0.b) * 1.8 - 0.55, 0.0, 1.0) * clamp(c0.r * 1.6 - 0.9, 0.0, 1.0);
+  let a = noise2(px * 0.011 + vec2<f32>(u.p0.y * 0.07, 1.3)) * 6.2832;
+  let side = vec2<f32>(cos(a), 0.3 * sin(a));
+  let dir = normalize(mix(side, vec2<f32>(0.25 * cos(a), -1.0), warm) + vec2<f32>(1e-4, 0.0));
+  let n = vec2<f32>(-dir.y, dir.x);
+  let ridge = noise2(vec2<f32>(dot(px, n) * 0.45, dot(px, dir) * 0.03 + u.p0.y));
+  let len = u.p0.x * (0.3 + 1.4 * ridge);
+  var acc = vec4<f32>(0.0);
+  var wsum = 0.0;
+  for (var k = 0; k < 6; k = k + 1) {
+    let t = f32(k) / 5.0;
+    let w = 1.0 - 0.75 * t;
+    acc = acc + textureSampleLevel(tex, samp, (px + dir * len * t) / u.size, 0.0) * w;
+    wsum = wsum + w;
+  }
+  let dragged = acc / wsum;
+  return vec4<f32>(mix(c0.rgb, dragged.rgb, 0.65), 1.0);
+}
+"#;
+
 /// The upper glass's last painting wiped back to a ghost (premultiplied, so all four together).
 /// p0.x: how much of it stays.
 const FADE: &str = r#"
@@ -77,12 +109,14 @@ pub struct Glass {
     /// the ground glass, two sheets in turn (the last painting, and the one being made from it)
     ground: [Layer; 2],
     repaint: [Backdrop; 2],
+    drag: [Backdrop; 2],
     show: [Backdrop; 2],
     /// the upper glass (the kites, the smoke), two in turn
     upper: [Layer; 2],
     fade: [Backdrop; 2],
-    /// which sheet of each holds the painting now
-    now: usize,
+    /// which sheet of each glass holds the painting now
+    ground_now: usize,
+    upper_now: usize,
     /// the glass's size (px): half the screen's, as oil on glass is soft
     pub size: [u32; 2],
     pub fresh: bool,
@@ -103,6 +137,10 @@ impl Glass {
             Backdrop::textured(gpu, "firehawks repaint", REPAINT, &ground[0].view),
             Backdrop::textured(gpu, "firehawks repaint", REPAINT, &ground[1].view),
         ];
+        let drag = [
+            Backdrop::textured(gpu, "firehawks drag", DRAG, &ground[0].view),
+            Backdrop::textured(gpu, "firehawks drag", DRAG, &ground[1].view),
+        ];
         let show = [
             Backdrop::textured(gpu, "firehawks show", SHOW, &ground[0].view),
             Backdrop::textured(gpu, "firehawks show", SHOW, &ground[1].view),
@@ -114,10 +152,12 @@ impl Glass {
         Glass {
             ground,
             repaint,
+            drag,
             show,
             upper,
             fade,
-            now: 0,
+            ground_now: 0,
+            upper_now: 0,
             size,
             fresh: true,
         }
@@ -128,6 +168,7 @@ impl Glass {
         for b in self
             .repaint
             .iter_mut()
+            .chain(self.drag.iter_mut())
             .chain(self.show.iter_mut())
             .chain(self.fade.iter_mut())
         {
@@ -146,25 +187,49 @@ impl Glass {
         keep: f32,
         seed: f32,
     ) {
-        let (from, to) = (self.now, 1 - self.now);
+        let (gf, gt) = (self.ground_now, 1 - self.ground_now);
+        let (uf, ut) = (self.upper_now, 1 - self.upper_now);
         if self.fresh {
-            self.ground[from].clear(enc);
-            self.ground[to].clear(enc);
-            self.upper[from].clear(enc);
+            self.ground[gf].clear(enc);
+            self.ground[gt].clear(enc);
+            self.upper[uf].clear(enc);
             self.fresh = false;
         }
-        self.repaint[from].render(&ctx.gpu, enc, &self.ground[to].view, self.size, repaint);
+        self.repaint[gf].render(&ctx.gpu, enc, &self.ground[gt].view, self.size, repaint);
         let fade = BackdropParams {
             p: [keep, seed, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             ..Default::default()
         };
-        self.fade[from].render(&ctx.gpu, enc, &self.upper[to].view, self.size, &fade);
-        self.now = to;
+        self.fade[uf].render(&ctx.gpu, enc, &self.upper[ut].view, self.size, &fade);
+        self.ground_now = gt;
+        self.upper_now = ut;
+    }
+
+    /// The fingers over the ground glass's new strokes (`DRAG`): its paint moves to the other sheet,
+    /// dragged `len` px, and that sheet is the painting now.
+    pub fn drag(
+        &mut self,
+        ctx: &Ctx,
+        enc: &mut wgpu::CommandEncoder,
+        len: f32,
+        seed: f32,
+        horizon: f32,
+    ) {
+        let (from, to) = (self.ground_now, 1 - self.ground_now);
+        let p = BackdropParams {
+            p: [len, seed, horizon, 0.0, 0.0, 0.0, 0.0, 0.0],
+            ..Default::default()
+        };
+        self.drag[from].render(&ctx.gpu, enc, &self.ground[to].view, self.size, &p);
+        self.ground_now = to;
     }
 
     /// The sheets the painting is being made on (after `turn`).
     pub fn sheets(&self) -> (&wgpu::TextureView, &wgpu::TextureView) {
-        (&self.ground[self.now].view, &self.upper[self.now].view)
+        (
+            &self.ground[self.ground_now].view,
+            &self.upper[self.upper_now].view,
+        )
     }
 
     /// Photographs the glasses onto the screen.
@@ -175,7 +240,7 @@ impl Glass {
         target: &wgpu::TextureView,
         params: &BackdropParams,
     ) {
-        self.show[self.now].render(&ctx.gpu, enc, target, [ctx.width, ctx.height], params);
-        self.upper[self.now].composite(enc, target);
+        self.show[self.ground_now].render(&ctx.gpu, enc, target, [ctx.width, ctx.height], params);
+        self.upper[self.upper_now].composite(enc, target);
     }
 }
