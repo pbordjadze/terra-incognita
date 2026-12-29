@@ -1,3 +1,3 @@
-{ "_": "Left alone: a day at the mound from the cold before dawn, the night's loop still running and the sun rising, to the hot noon when the air turns round and the garden's air goes stale; no one opens a tunnel.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "events": [],
-  "film": { "from": 0.0, "to": 30.0, "every": 0.041666667 },
-  "shots": [0.1, 1.0, 6.0, 12.0, 18.0, 24.0, 29.0], "audio": true }
+{ "_": "A whole go: the night's loop still running before dawn and the sun rising; the reader digs open the three mouths through the skin early in the morning and leaves them open; the dry air takes the garden's damp, the cracks under the combs light, the combs brown, the panel holds still with the cause flashing, the workers carry the comb out up the chimney, and the next day begins.", "size": [1179, 2556], "ppp": 3, "seconds": 31, "fps": 24, "events": [{"t": 2.5, "tap": "apex"}, {"t": 3.1, "tap": "flank-left"}, {"t": 3.7, "tap": "flank-right"}],
+  "film": { "from": 0.0, "to": 31.0, "every": 0.083333333, "fingers": true },
+  "shots": [0.1, 1.0, 6.0, 12.0, 16.0, 18.0, 19.5, 21.0, 24.0, 30.0], "audio": true }

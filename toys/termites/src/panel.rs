@@ -51,22 +51,19 @@ pub struct Seg {
     pub ink: Ink,
     /// how bright this anode came out of the factory (0.8..1): no two are quite the same
     pub gain: f32,
+    /// how plainly its unlit phosphor shows (the sky's thinner anodes show less)
+    pub ghost: f32,
 }
 
 /// Where things are, in panel units.
 pub const W: f32 = 100.0;
 pub const H: f32 = 210.0;
 pub const GROUND: f32 = 112.0;
-pub const NEST: [f32; 2] = [50.0, 164.0];
-pub const NEST_R: [f32; 2] = [39.0, 28.0];
-
-/// The nest was first laid out round (50, 141); this maps those places into it as it is drawn now.
-pub fn nest(p: [f32; 2]) -> [f32; 2] {
-    [50.0 + (p[0] - 50.0) * 1.33, NEST[1] + (p[1] - 141.0) * 1.68]
-}
+pub const NEST: [f32; 2] = [50.0, 171.0];
+pub const NEST_R: [f32; 2] = [43.0, 32.0];
 
 /// How much larger things in the nest are drawn than the first layout's.
-pub const NS: f32 = 1.5;
+pub const NS: f32 = 1.65;
 /// Each tunnel's place.
 pub const DOOR_AT: [[f32; 2]; DOORS] = [
     [50.0, 42.5],
@@ -78,7 +75,8 @@ pub const DOOR_AT: [[f32; 2]; DOORS] = [
 ];
 /// Steps of air drawn along each channel, and the sun's places across the sky.
 pub const STEPS: usize = 5;
-pub const SUNS: usize = 13;
+pub const SUNS: usize = 9;
+pub const MOONS: usize = 5;
 pub const MUSHROOMS: usize = 10;
 pub const CARRY: usize = 9;
 
@@ -130,10 +128,12 @@ pub struct Ids {
     pub worker: Vec<usize>,
     /// [soldier][pose: head up, head down]
     pub soldier: Vec<usize>,
-    pub haze: Vec<usize>,
+    /// what is going wrong at each comb: [comb][frame] for the heat's shimmer and the stale mist, [comb]
+    /// for the frost and the dry cracks
     pub heat: Vec<usize>,
+    pub stale: Vec<usize>,
     pub cold: Vec<usize>,
-    pub drops: Vec<usize>,
+    pub crack: Vec<usize>,
     /// the lost comb carried out: [place] (a worker with a brown lump)
     pub carry: Vec<usize>,
     /// the weed's stalks: [comb][height]
@@ -163,6 +163,7 @@ struct Make {
     caps: Vec<Cap>,
     segs: Vec<Seg>,
     open: usize,
+    ghost: f32,
 }
 
 impl Make {
@@ -195,6 +196,7 @@ impl Make {
             to: self.caps.len(),
             ink,
             gain: 0.82 + 0.18 * h as f32 / 255.0,
+            ghost: self.ghost,
         });
         self.open = self.caps.len();
         n
@@ -265,9 +267,11 @@ impl Panel {
             caps: Vec::with_capacity(1400),
             segs: Vec::with_capacity(420),
             open: 0,
+            ghost: 0.7,
         };
         let mut ids = Ids::default();
         sky(&mut m, &mut ids);
+        m.ghost = 1.0;
         air(&mut m, &mut ids);
         doors(&mut m, &mut ids);
         garden(&mut m, &mut ids);
@@ -308,9 +312,9 @@ fn sky(m: &mut Make, ids: &mut Ids) {
         }
         ids.sun.push(m.seg(Ink::Red));
     }
-    // the moon: a crescent at seven places across the night
-    for i in 0..7 {
-        let a = std::f32::consts::PI * (i as f32 + 0.5) / 7.0;
+    // the moon: a crescent at five places across the night
+    for i in 0..MOONS {
+        let a = std::f32::consts::PI * (i as f32 + 0.5) / MOONS as f32;
         let c = [50.0 - 38.0 * a.cos(), 80.0 - 58.0 * a.sin()];
         let pts: Vec<[f32; 2]> = (0..=6)
             .map(|k| {
@@ -344,8 +348,8 @@ fn sky(m: &mut Make, ids: &mut Ids) {
         m.bar(add(s, [0.0, -1.0]), add(s, [0.0, 1.0]), 0.3);
         ids.stars.push(m.seg(Ink::Cyan));
     }
-    // the afternoon's wind: three rows of streaks, lit one after another as a gust crosses
-    for row in 0..3 {
+    // the afternoon's wind: two rows of streaks, lit one after another as a gust crosses
+    for row in 0..2 {
         let y = 56.0 + row as f32 * 13.0;
         for k in 0..4 {
             let x = 6.0 + k as f32 * 24.0 + row as f32 * 4.0;
@@ -412,12 +416,11 @@ fn air(m: &mut Make, ids: &mut Ids) {
 
 fn doors(m: &mut Make, ids: &mut Ids) {
     for (i, &c) in DOOR_AT.iter().enumerate() {
-        m.ring(c, 2.3, 0.6);
-        m.dot(c, 0.55);
+        // open: a hollow ring, the hole through; plugged: the same disc filled with soil, barred across
+        m.ring(c, 2.9, 0.75);
         ids.open.push(m.seg(Ink::Cyan));
-        m.dot(c, 1.9);
-        m.dot(add(c, [-1.4, 0.9]), 1.0);
-        m.dot(add(c, [1.5, 0.7]), 0.9);
+        m.dot(c, 2.6);
+        m.bar(add(c, [-4.3, 0.0]), add(c, [4.3, 0.0]), 0.75);
         ids.plug.push(m.seg(Ink::Red));
         // two builders at work beside it, in two poses, and the pellet of wet soil each carries
         let side = if c[0] < 50.0 { -1.0 } else { 1.0 };
@@ -445,7 +448,7 @@ fn doors(m: &mut Make, ids: &mut Ids) {
 
 /// The three fungus combs in the nest, each of five lobes, each lobe sound, browned or furred.
 pub fn comb_at(c: usize) -> [f32; 2] {
-    nest([[37.0, 144.5], [50.0, 148.0], [63.0, 144.5]][c])
+    [[31.0, 185.0], [50.0, 189.0], [69.0, 185.0]][c]
 }
 
 fn lobe_at(c: usize, l: usize) -> [f32; 2] {
@@ -503,67 +506,93 @@ fn garden(m: &mut Make, ids: &mut Ids) {
             ids.lobe.push(m.seg(Ink::Green));
         }
     }
-    // stale air: a mist of dots in the nest
-    let haze = [
-        [28.0, 136.0],
-        [33.0, 131.0],
-        [42.0, 133.5],
-        [57.0, 133.0],
-        [66.0, 131.5],
-        [72.0, 137.0],
-        [30.0, 149.0],
-        [44.0, 139.0],
-        [56.0, 139.5],
-        [70.0, 150.0],
-        [46.0, 154.0],
-        [55.0, 155.0],
-    ];
-    for p in haze {
-        let p = nest(p);
-        m.dot(p, 0.6);
-        m.dot(add(p, [1.6, 0.9]), 0.4);
-        ids.haze.push(m.seg(Ink::Green));
-    }
-    // heat: shimmer over the combs; chill: frost points; dryness: falling flakes of comb
+    causes(m, ids);
+}
+
+/// What is going wrong, drawn at each comb, each its own shape: the heat's shimmer rising over it (red),
+/// the chill's frost (blue), the stale air's mist lying over it (green), the drying's cracks in the floor
+/// under it (red). Two frames of the shimmer and the mist, lit in turn, make them move.
+fn causes(m: &mut Make, ids: &mut Ids) {
     for c in 0..3 {
         let o = comb_at(c);
-        for k in 0..2 {
-            let x = o[0] - 2.5 + k as f32 * 5.0;
-            let y = o[1] - 8.5;
-            m.path(
-                &[[x, y + 2.0], [x + 0.8, y + 1.0], [x, y], [x + 0.8, y - 1.0]],
-                0.3,
-            );
-            ids.heat.push(m.seg(Ink::Red));
-            let p = [o[0] - 5.5 + k as f32 * 11.0, o[1] - 6.5];
-            for a in 0..3 {
-                let t = a as f32 * 1.047;
-                let (s, co) = t.sin_cos();
-                m.bar(
-                    add(p, [-co * 1.1, -s * 1.1]),
-                    add(p, [co * 1.1, s * 1.1]),
-                    0.22,
-                );
+        for f in 0..2 {
+            for dx in [-5.5f32, 5.5] {
+                let x = o[0] + dx + f as f32 * 0.9 - 0.45;
+                let top = o[1] - 17.0 + f as f32 * 1.2;
+                let pts: Vec<[f32; 2]> = (0..=6)
+                    .map(|k| {
+                        let y = o[1] - 8.5 - k as f32 * (o[1] - 8.5 - top) / 6.0;
+                        let wob = if (k + f) % 2 == 0 { -0.75 } else { 0.75 };
+                        [x + wob, y]
+                    })
+                    .collect();
+                m.path(&pts, 0.42);
             }
-            ids.cold.push(m.seg(Ink::Blue));
-            let q = [o[0] - 1.5 + k as f32 * 3.0, o[1] + 6.2 + k as f32];
-            m.bar(q, add(q, [0.5, 0.6]), 0.35);
-            ids.drops.push(m.seg(Ink::Red));
+            ids.heat.push(m.seg(Ink::Red));
         }
+        // a six-armed frost star, its arms barbed
+        let p = [o[0], o[1] - 12.5];
+        for a in 0..3 {
+            let t = a as f32 * std::f32::consts::FRAC_PI_3 + std::f32::consts::FRAC_PI_2;
+            let (sn, co) = t.sin_cos();
+            m.bar(
+                add(p, [-co * 3.3, -sn * 3.3]),
+                add(p, [co * 3.3, sn * 3.3]),
+                0.36,
+            );
+            for end in [-1.0f32, 1.0] {
+                let q = add(p, [end * co * 2.2, end * sn * 2.2]);
+                for side in [-1.0f32, 1.0] {
+                    let (s2, c2) = (t + side * 0.7).sin_cos();
+                    m.bar(q, add(q, [end * c2 * 1.1, end * s2 * 1.1]), 0.26);
+                }
+            }
+        }
+        ids.cold.push(m.seg(Ink::Blue));
+        for f in 0..2 {
+            for row in 0..2 {
+                let y = o[1] - 21.0 - row as f32 * 3.0;
+                let x0 = o[0] - 8.0 + (f + row) as f32 * 1.6;
+                let pts: Vec<[f32; 2]> = (0..=7)
+                    .map(|k| {
+                        let wob = if k % 2 == 0 { -0.6 } else { 0.6 };
+                        [x0 + k as f32 * 2.0, y + wob]
+                    })
+                    .collect();
+                m.path(&pts, 0.38);
+            }
+            ids.stale.push(m.seg(Ink::Green));
+        }
+        // the floor under the comb split as it dries
+        let y = o[1] + 8.0;
+        m.path(
+            &[
+                [o[0] - 7.0, y + 0.6],
+                [o[0] - 4.0, y - 0.6],
+                [o[0] - 1.5, y + 1.0],
+                [o[0] + 1.5, y - 0.4],
+                [o[0] + 4.5, y + 0.9],
+                [o[0] + 7.0, y - 0.2],
+            ],
+            0.38,
+        );
+        m.path(&[[o[0] - 4.0, y - 0.6], [o[0] - 4.8, y + 2.6]], 0.3);
+        m.path(&[[o[0] + 1.5, y - 0.4], [o[0] + 2.6, y + 2.8]], 0.3);
+        ids.crack.push(m.seg(Ink::Red));
     }
 }
 
 fn colony(m: &mut Make, ids: &mut Ids) {
+    // (the last two, near the walls, go deeper in when the colony is alarmed)
     let walkers = [
-        ([27.5, 145.0], 1.0),
-        ([44.0, 137.0], 1.0),
-        ([57.5, 151.0], -1.0),
-        ([72.5, 146.0], -1.0),
-        ([50.0, 133.0], -1.0),
-        ([34.0, 153.0], 1.0),
+        ([29.0, 155.0], 1.0),
+        ([69.0, 156.0], -1.0),
+        ([50.0, 150.0], -1.0),
+        ([40.0, 199.0], 1.0),
+        ([13.0, 176.0], 1.0),
+        ([86.0, 176.0], -1.0),
     ];
     for (p, f) in walkers {
-        let p = nest(p);
         for pose in 0..2 {
             let q = add(p, [pose as f32 * f * 1.2, 0.0]);
             worker(m, q, f, pose, 1.3);
@@ -571,12 +600,11 @@ fn colony(m: &mut Make, ids: &mut Ids) {
         }
     }
     let guards = [
-        ([25.0, 136.5], 1.0),
-        ([75.0, 136.5], -1.0),
-        ([43.0, 128.0], -1.0),
+        ([18.0, 160.0], 1.0),
+        ([81.0, 160.0], -1.0),
+        ([40.0, 145.0], -1.0),
     ];
     for (p, f) in guards {
-        let p = nest(p);
         for pose in 0..2 {
             let (b, h) = soldier(m, p, f, pose);
             ids.soldier.push(b);
@@ -588,8 +616,8 @@ fn colony(m: &mut Make, ids: &mut Ids) {
 fn endings(m: &mut Make, ids: &mut Ids) {
     // the lost comb carried out: from the nest up the chimney to the spire's top and down its side
     let route = [
-        [50.0, 160.0],
-        [50.0, 138.0],
+        [50.0, 172.0],
+        [50.0, 140.0],
         [50.0, 114.0],
         [50.0, 100.0],
         [50.0, 86.0],

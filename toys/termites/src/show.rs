@@ -2,8 +2,8 @@
 //! games, the program is all there is between the world and the glass: a segment is lit or it isn't, and
 //! motion is a light stepping from one segment to the next at the program's own pace.
 
-use crate::mound::{self, Loss, Mound, Phase};
-use crate::panel::{Ids, Panel, CARRY, MUSHROOMS, STEPS, SUNS};
+use crate::mound::{self, Mound, Phase};
+use crate::panel::{Ids, Panel, CARRY, MOONS, MUSHROOMS, STEPS, SUNS};
 
 /// The order the comb's fifteen lobes are hurt in (scattered over the three combs).
 const HURT: [(usize, usize); 15] = [
@@ -72,12 +72,21 @@ pub fn lit(m: &Mound, c: &Counters, t: f64, p: &Panel, out: &mut [bool]) {
 
 fn sky(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
     let h = m.clock();
+    // a day survived: the sun comes up on the horizon at once, the night gone (the win's own picture)
+    if let Phase::Won(w) = m.phase {
+        if w > 0.6 {
+            on(out, ids.sun[0]);
+            return;
+        }
+    }
     if (6.0..=18.5).contains(&h) {
         let i = (((h - 6.0) / 12.0) * (SUNS - 1) as f64).round() as usize;
         on(out, ids.sun[i.min(SUNS - 1)]);
     } else {
         let n = if h > 18.0 { h - 18.5 } else { h + 5.5 };
-        let i = ((n / 11.0) * 7.0).floor().clamp(0.0, 6.0) as usize;
+        let i = ((n / 11.0) * MOONS as f64)
+            .floor()
+            .clamp(0.0, (MOONS - 1) as f64) as usize;
         on(out, ids.moon[i]);
         for (k, &s) in ids.stars.iter().enumerate() {
             // a star dims now and then, as the program skips it (twinkling, of a kind)
@@ -93,7 +102,7 @@ fn sky(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
         on(out, ids.cloud[i]);
     }
     if m.wind > 0.45 {
-        let rows = ((m.wind - 0.45) * 3.0).ceil().clamp(1.0, 3.0) as usize;
+        let rows = ((m.wind - 0.45) * 3.0).ceil().clamp(1.0, 2.0) as usize;
         let s = c.gust.floor() as usize;
         for row in 0..rows {
             on(out, ids.wind[row * 4 + (s + row) % 4]);
@@ -101,8 +110,16 @@ fn sky(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
     }
 }
 
+/// Seconds into a lost garden's held moment, if it is in one.
+pub fn held(m: &Mound) -> Option<f64> {
+    match m.phase {
+        Phase::Lost(_, s) if s < mound::PAUSE => Some(s),
+        _ => None,
+    }
+}
+
 fn airflow(m: &Mound, c: &Counters, ids: &Ids, out: &mut [bool]) {
-    if m.q.abs() < 0.06 {
+    if m.q.abs() < 0.06 || held(m).is_some() {
         return;
     }
     let day = m.q > 0.0;
@@ -148,9 +165,7 @@ fn tunnels(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
 
 fn garden(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
     lobes(m, ids, out);
-    if m.phase == Phase::Play {
-        cues(m, t, ids, out);
-    }
+    cues(m, t, ids, out);
     ending(m, ids, out);
 }
 
@@ -161,9 +176,11 @@ fn lobes(m: &Mound, ids: &Ids, out: &mut [bool]) {
     let brown_share = if total > 0.0 { m.brown / total } else { 0.5 };
     let browns = (hurt as f64 * brown_share).round() as usize;
     let (gone, all) = match m.phase {
-        // carried out a lobe at a time
-        Phase::Lost(Loss::Brown, s) => (((s - 0.8) / 0.33).max(0.0) as usize, Some(1)),
-        Phase::Lost(Loss::Mildew, _) => (0, Some(2)),
+        // carried out a lobe at a time, once the held moment has passed
+        Phase::Lost(k, s) if k.browns() => (((s - CARRIED) / 0.33).max(0.0) as usize, Some(1)),
+        Phase::Lost(..) => (0, Some(2)),
+        // a day survived: the combs shine twice as the dawn comes
+        Phase::Won(s) if s < 1.6 && (s * 5.0).floor() as usize % 2 == 1 => (15, None),
         _ => (0, None),
     };
     for (k, &(cb, lb)) in HURT.iter().enumerate() {
@@ -179,23 +196,39 @@ fn lobes(m: &Mound, ids: &Ids, out: &mut [bool]) {
     }
 }
 
-/// What the garden's air is doing wrong, shown in it: stale mist, heat's shimmer, chill's frost, flakes.
+/// When the workers come for a browned comb (after the panel's held moment).
+const CARRIED: f64 = mound::PAUSE + 0.4;
+
+/// What is going wrong, at each comb, each cause its own mark: as it nears the band's edge its mark blinks
+/// slowly; past the edge it is lit and moving. A lost garden keeps its cause's mark lit, flashing through the
+/// held moment, so the loss names what did it.
 fn cues(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
-    let blink = (t * 3.0).floor() as usize % 2;
-    let haze = ((m.cn - 2.6) / 0.28).clamp(0.0, ids.haze.len() as f64) as usize;
-    for &h in ids.haze.iter().take(haze) {
-        on(out, h);
-    }
-    for k in 0..ids.heat.len() {
-        let even = (k + blink).is_multiple_of(2);
-        if m.heat > 0.0 && even {
-            on(out, ids.heat[k]);
+    let frame = (t * 4.0).floor() as usize % 2;
+    let level = match m.phase {
+        Phase::Play => m.near(),
+        Phase::Lost(k, s) => {
+            let mut l = [0.0; 4];
+            let flash = s >= mound::PAUSE || ((s * 3.0).floor() as usize).is_multiple_of(2);
+            if s < mound::ENDING - 0.4 && flash {
+                l[k as usize] = 2.0;
+            }
+            l
         }
-        if m.chill > 0.0 && !even {
-            on(out, ids.cold[k]);
+        Phase::Won(_) => [0.0; 4],
+    };
+    let slow = (t * 1.6).fract() < 0.55;
+    for (cause, &n) in level.iter().enumerate() {
+        let lit = n >= 1.0 || (n >= 0.6 && slow);
+        if !lit {
+            continue;
         }
-        if m.dry > 0.0 && even {
-            on(out, ids.drops[k]);
+        for c in 0..3 {
+            match cause {
+                0 => on(out, ids.heat[c * 2 + frame]),
+                1 => on(out, ids.crack[c]),
+                2 => on(out, ids.cold[c]),
+                _ => on(out, ids.stale[c * 2 + frame]),
+            }
         }
     }
 }
@@ -203,16 +236,16 @@ fn cues(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
 /// A lost garden's last scene: the comb carried out, or the weed's stalks rising.
 fn ending(m: &Mound, ids: &Ids, out: &mut [bool]) {
     match m.phase {
-        Phase::Lost(Loss::Brown, s) => {
-            let i = ((s - 0.8) / 0.33).max(0.0) as usize % CARRY;
-            if s > 0.8 && s < mound::ENDING - 0.6 {
+        Phase::Lost(k, s) if k.browns() => {
+            let i = ((s - CARRIED) / 0.33).max(0.0) as usize % CARRY;
+            if s > CARRIED && s < mound::ENDING - 0.6 {
                 on(out, ids.carry[i]);
             }
         }
-        Phase::Lost(Loss::Mildew, s) => {
+        Phase::Lost(_, s) => {
             for c in 0..3 {
                 for k in 0..3 {
-                    if s > 0.8 + 0.9 * k as f64 + 0.3 * c as f64 {
+                    if s > CARRIED + 0.9 * k as f64 + 0.3 * c as f64 {
                         on(out, ids.stalk[c * 3 + k]);
                     }
                 }
@@ -225,7 +258,8 @@ fn ending(m: &Mound, ids: &Ids, out: &mut [bool]) {
 fn colony(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
     let alarm = m.alarm().max(if c.knock > 0.0 { 0.6 } else { 0.0 });
     let alarmed = alarm > 0.15;
-    let lost = matches!(m.phase, Phase::Lost(..));
+    // (a lost garden's workers stand still through the held moment, then are gone)
+    let lost = matches!(m.phase, Phase::Lost(..)) && held(m).is_none();
     let n = ids.worker.len() / 2;
     for k in 0..n {
         // alarmed, the workers hurry and those near the walls go deeper in; a lost garden empties
@@ -234,6 +268,7 @@ fn colony(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
         }
         let rate = if alarmed { 5.0 } else { 1.6 };
         let pose = ((t * rate + k as f64 * 0.37).floor() as usize) % 2;
+        let pose = if held(m).is_some() { 0 } else { pose };
         on(out, ids.worker[k * 2 + pose]);
     }
     for s in 0..3 {
@@ -253,12 +288,13 @@ fn tally(m: &Mound, ids: &Ids, out: &mut [bool]) {
     let mut shown = m.tally as usize;
     if let Phase::Won(s) = m.phase {
         for (k, &f) in ids.fruit.iter().enumerate() {
-            if s > 0.4 + 0.5 * k as f64 && s < mound::ENDING - 0.3 {
+            // one with each note of the dawn's tune
+            if s > 0.2 * k as f64 && s < mound::ENDING - 0.3 {
                 on(out, f);
             }
         }
         // today's mushroom joins the row once the fruiting has shown
-        if s < 2.4 {
+        if s < 0.6 {
             shown = shown.saturating_sub(1);
         }
     }

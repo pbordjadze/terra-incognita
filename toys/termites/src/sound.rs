@@ -11,8 +11,8 @@
 //! - the workers' digging and plugging: a scratch of quick random clicks, and a blip at the touch;
 //! - the veld outside: birds at dawn as quick falling chirps, cicadas at noon as a buzz gated in pulses,
 //!   crickets at night, and the gusts as bursts of hiss;
-//! - a day survived: a small rising tune as the mushrooms come; a garden lost: the same notes falling,
-//!   slowly, as gently.
+//! - a day survived: a small rising tune as the mushrooms come; a garden lost: a long falling slide while
+//!   the panel holds still, a silence, then the same notes falling, slowly, as gently.
 
 use std::sync::Arc;
 use toy_kit::voice::{rest, Ear, Noise, OnePole, Svf};
@@ -49,15 +49,33 @@ const STEP_US: f32 = 10.0;
 
 /// A tune the program plays: (period in steps, length in ms) a note, 0 a rest.
 const WON: [(u16, u16); 7] = [
-    (190, 90),
-    (0, 30),
-    (150, 90),
-    (0, 30),
-    (126, 90),
-    (0, 30),
-    (95, 300),
+    (190, 150),
+    (0, 50),
+    (150, 150),
+    (0, 50),
+    (126, 150),
+    (0, 50),
+    (95, 480),
 ];
-const LOST: [(u16, u16); 7] = [
+/// A garden lost: a long falling slide as the panel holds still, a silence, then the dawn's notes falling
+/// slowly as the workers carry the comb away.
+const LOST: [(u16, u16); 24] = [
+    (110, 60),
+    (122, 60),
+    (136, 60),
+    (151, 60),
+    (168, 60),
+    (187, 60),
+    (208, 60),
+    (231, 60),
+    (257, 60),
+    (286, 60),
+    (318, 60),
+    (354, 70),
+    (394, 80),
+    (438, 90),
+    (487, 120),
+    (0, 920),
     (126, 260),
     (0, 90),
     (150, 260),
@@ -65,6 +83,7 @@ const LOST: [(u16, u16); 7] = [
     (190, 260),
     (0, 90),
     (253, 520),
+    (0, 10),
 ];
 const TAP: [(u16, u16); 2] = [(80, 22), (60, 26)];
 
@@ -200,9 +219,10 @@ impl Pin {
         }
         let (len, gate) = if noon { (1.3, 38.0) } else { (0.16, 22.0) };
         if self.buzz_t < len && (self.buzz_t * gate).fract() < 0.45 {
-            let period = if noon { 24.0 } else { 22.0 } * STEP_US * 1e-6;
+            // (low enough not to whistle on a phone's speaker)
+            let period = if noon { 58.0 } else { 46.0 } * STEP_US * 1e-6;
             let up = (self.buzz_t / period).fract() < 0.5;
-            return Some(if up { 0.7 } else { -0.7 });
+            return Some(if up { 0.45 } else { -0.45 });
         }
         None
     }

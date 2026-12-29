@@ -22,7 +22,9 @@ pub const HOURS: f64 = 24.0;
 /// Hours a second of play by day; the night (after 20:00) runs twice as fast.
 const RATE: f64 = 0.33;
 /// Seconds the ending (mushrooms, or the garden carried out) plays before the next day.
-pub const ENDING: f64 = 6.5;
+pub const ENDING: f64 = 7.5;
+/// Seconds a lost garden's panel holds still, its cause lit, before the workers come for the comb.
+pub const PAUSE: f64 = 1.8;
 /// Seconds the workers take to plug or open a tunnel.
 pub const WORK: f64 = 1.1;
 
@@ -34,9 +36,9 @@ pub const DRY: f64 = 0.62;
 
 /// The switches: real rules of the mound, each can be turned off.
 pub const RULES: [&str; 3] = [
-    "Sun warms the skin",
-    "Thick core holds heat",
-    "Colony breathes",
+    "The sun warms the sides",
+    "The thick middle warms slowly",
+    "Termites breathe out stale air",
 ];
 
 /// The tunnels, by index: three mouths through the skin, three underground.
@@ -71,13 +73,21 @@ impl Door {
     }
 }
 
-/// What a lost garden became.
+/// What lost a garden: the harm that did the most of it. Heat and drying brown the comb and the workers
+/// carry it out; chill and stale air let the weed fungus over it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Loss {
-    /// heat and drying: brown, carried out
-    Brown,
-    /// chill and stale air: the weed fungus over it
-    Mildew,
+    Heat,
+    Dry,
+    Chill,
+    Stale,
+}
+
+impl Loss {
+    /// Browned (carried out) rather than furred over.
+    pub fn browns(self) -> bool {
+        matches!(self, Loss::Heat | Loss::Dry)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -204,6 +214,8 @@ pub struct Mound {
     pub health: f64,
     pub brown: f64,
     pub weed: f64,
+    /// the harm each cause has done this day (heat, dry, chill, stale)
+    pub cause: [f64; 4],
     /// how far out of band, now (each 0..)
     pub heat: f64,
     pub chill: f64,
@@ -246,6 +258,7 @@ impl Mound {
             health: 1.0,
             brown: 0.0,
             weed: 0.0,
+            cause: [0.0; 4],
             heat: 0.0,
             chill: 0.0,
             stale: 0.0,
@@ -280,6 +293,7 @@ impl Mound {
         self.health = 1.0;
         self.brown = 0.0;
         self.weed = 0.0;
+        self.cause = [0.0; 4];
         for (i, d) in self.doors.iter_mut().enumerate() {
             *d = Door {
                 open: !Door::surface(i),
@@ -352,9 +366,12 @@ impl Mound {
                         Phase::Lost(k, _) => Phase::Lost(k, t),
                         Phase::Play => Phase::Play,
                     };
-                    // the night goes on into the dawn while it plays
-                    self.h = (self.h + dt * RATE * 0.6).min(DAWN + HOURS + 2.0);
-                    self.weather(dt * RATE * 0.6);
+                    // the night goes on into the dawn while it plays (a lost garden's panel holds a moment)
+                    let held = matches!(self.phase, Phase::Lost(..)) && t < PAUSE;
+                    if !held {
+                        self.h = (self.h + dt * RATE * 0.6).min(DAWN + HOURS + 2.0);
+                        self.weather(dt * RATE * 0.6);
+                    }
                 }
                 return;
             }
@@ -385,11 +402,7 @@ impl Mound {
             self.tally += 1;
             self.events.push(Event::Won);
         } else if self.health <= 0.0 {
-            let k = if self.brown >= self.weed {
-                Loss::Brown
-            } else {
-                Loss::Mildew
-            };
+            let k = self.worst();
             self.phase = Phase::Lost(k, 0.0);
             self.won = 0;
             self.events.push(Event::Lost(k));
@@ -496,6 +509,14 @@ impl Mound {
             let share = if b + w > 0.0 { b / (b + w) } else { 0.5 };
             self.brown += harm * share;
             self.weed += harm * (1.0 - share);
+            let all = b + w;
+            for (c, x) in self
+                .cause
+                .iter_mut()
+                .zip([self.heat, self.dry, self.chill, self.stale])
+            {
+                *c += harm * x / all;
+            }
             self.health -= harm;
         } else {
             // a comb out of trouble grows back, slowly
@@ -513,6 +534,29 @@ impl Mound {
             self.events.push(Event::Alarm);
         }
         self.alarmed = alarm;
+    }
+
+    /// The cause that has done the garden the most harm today.
+    pub fn worst(&self) -> Loss {
+        let mut k = 0;
+        for i in 1..4 {
+            if self.cause[i] > self.cause[k] {
+                k = i;
+            }
+        }
+        [Loss::Heat, Loss::Dry, Loss::Chill, Loss::Stale][k]
+    }
+
+    /// How near each cause is to harming the garden now (heat, dry, chill, stale): 0 well inside the band,
+    /// 1 at its edge, more past it.
+    pub fn near(&self) -> [f64; 4] {
+        [
+            1.0 + (self.tn - WARM_HI) / 1.5,
+            1.0 + (DRY - self.wet) / 0.1,
+            1.0 + (WARM_LO - self.tn) / 1.5,
+            1.0 + (self.cn - STALE) / 1.2,
+        ]
+        .map(|x| x.max(0.0))
     }
 
     /// How alarmed the colony is (0 calm .. 1 and more).

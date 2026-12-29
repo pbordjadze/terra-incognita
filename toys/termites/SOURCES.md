@@ -26,11 +26,18 @@ toy's Namibian species was measured the same way two years later (below).
 - "The temperature differences between interior and flutes ... are significantly larger at night than during
   [the day]" and "a dead mound shows the same gradients and flows as a live one".
 
+(Checked again on December 28, 2026: arXiv 1703.08067 is this paper, "Termite mounds harness diurnal temperature
+oscillations for ventilation", King, Ocko and Mahadevan, its abstract "the mounds of the species Odontotermes
+obesus". The museum card's science label is therefore the Namibian work's, linked to its abstract below.)
+
 **In Namibia.** S. A. Ocko, H. King, D. Andreen, P. Bardunias, J. S. Turner, R. Soar and L. Mahadevan,
 "Solar-powered ventilation of African termite mounds", *J. Exp. Biol.* 220, 3260–3269, 2017. The journal's
 pages refused the fetch; the authors' conference abstract (SICB, "Solar-powered ventilation in African termite
 mounds", King, Ocko, Mahadevan, https://sicb.org/abstracts/solar-powered-ventilation-in-african-termite-mounds)
-was read instead: *Macrotermes michaelseni* mounds in southern Africa use the same mechanism, the sun adding to
+was read instead (the museum card's science label links it): "Subsequent study of Macrotermes michaelseni, in
+Southern Africa, reveals the same general mechanism: circulating flow driven by transient thermal gradients";
+"thermal gradients in the African mounds appear to be directly influenced by the motion of the sun in the sky,
+adding a solar-powered component". *Macrotermes michaelseni* mounds in southern Africa use the same mechanism, the sun adding to
 it, and their CO2 is better mixed, so their gas exchange leans more on diffusion through the wall.
 
 **The builders and the tunnels.** P. M. Bardunias, D. S. Calovi, N. Carey, R. Soar, J. S. Turner, R. Nagpal
@@ -70,6 +77,10 @@ located in Otjiwarongo, Namibia." "We encourage visitors to see our facilities i
   and remodel conduits as the colony's own work, not on command, and King et al. saw them leave narrow test
   holes open; the game hands that work to a finger. Three mouths through the skin stand for the openings
   builders make and close; three underground tunnels for the conduits between the nest and the mound.
+- What is going wrong is drawn at the combs, each cause its own mark (the heat's red shimmer, the chill's blue
+  frost, the stale air's green mist, the drying's cracks in the floor): blinking as the garden nears the edge of
+  its band, lit past it. A lost garden is named by the cause that did it the most harm, its mark flashing while
+  the panel holds still a moment.
 - Losing: heat and drying brown the comb and the workers carry it out; chill and stale air let the weed fungus
   (*Pseudoxylaria*, which takes over combs in failing colonies) furr it and send up its dark stalks. Both are
   drawn, not measured in a timescale of hours. A day survived ends with *Termitomyces* mushrooms, which really
