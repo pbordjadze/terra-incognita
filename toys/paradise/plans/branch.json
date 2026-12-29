@@ -1,0 +1,1 @@
+{"_": "Taps on the branch: females fly in from the forest to watch, up to four; he turns to dance for the nearest.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24, "strict_taps": true, "events": [{"t": 1.0, "tap": "perch-left"}, {"t": 2.5, "tap": "perch-right"}, {"t": 4.0, "tap": "perch"}], "shots": [0.9, 1.6, 2.3, 3.2, 5.5, 8.0, 11.0], "audio": true}

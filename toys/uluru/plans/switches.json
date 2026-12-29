@@ -1,0 +1,6 @@
+{ "_": "The rules switched off one at a time and back, under the opening storm: with the rock not shedding the rain the falls stop within seconds; with wet rock not darkening it stays red under the falls; with the frogs not waking they dig back in and go quiet.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 20,
+  "events": [ {"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 2.0, "tap": [195, 120], "inert": true},
+              {"t": 5.5, "tap": "rules"}, {"t": 5.8, "switch": [0, true]}, {"t": 6.0, "switch": [1, false]}, {"t": 6.5, "tap": [195, 120], "inert": true},
+              {"t": 9.0, "tap": "rules"}, {"t": 9.3, "switch": [1, true]}, {"t": 9.5, "switch": [2, false]}, {"t": 10.0, "tap": [195, 120], "inert": true},
+              {"t": 13.5, "tap": "rules"}, {"t": 13.8, "switch": [2, true]}, {"t": 14.0, "tap": [195, 120], "inert": true} ],
+  "shots": [ {"t": 0.9, "name": "all-on"}, {"t": 5.3, "name": "no-runoff"}, {"t": 8.8, "name": "no-darkening"}, {"t": 13.3, "name": "no-frogs"}, {"t": 15.9, "name": "back"} ], "audio": true }

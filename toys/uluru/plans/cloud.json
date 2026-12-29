@@ -1,0 +1,6 @@
+{ "_": "After the storm has passed and the rock dries red, a finger touches the sky over the dry east end: a cloud gathers there with a roll of thunder and rains; within seconds the falls start under it and the rock darkens; dragged west, the falls follow it; let go, it drifts and empties, and the falls stop soon after.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 24,
+  "restore": "0.3 0.2 0.3 0.6 0.5 0.4 0.0",
+  "events": [ 
+              { "t": 1.0, "drag": [[300, 200], [340, 220]], "for": 6.0 },
+              { "t": 8.0, "drag": [[340, 220], [80, 230]], "for": 5.0 } ],
+  "film": {"from": 0.0, "to": 24.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 5.0, 9.0, 13.0, 20.0, 23.9], "audio": true }
