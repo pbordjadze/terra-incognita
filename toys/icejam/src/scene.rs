@@ -1,12 +1,11 @@
 //! What is laid on the stand for one drawing, from the bottom up: the card of the land, the bank's slope
 //! cut in bands, the river's sheet (slid down under the camera as the current runs), the island and its
-//! shoal, the flood's silver, the floes and the rubble of their pressure ridges, then what stands up off
-//! the map in elevation as in a picture book: the larches, the stakes, the houses, the sappers' charges
-//! and the steamer.
+//! shoal, the flood, the floes and their pressure ridges, then what stands up off the map (`town.rs`).
 
-use crate::go::{Go, Phase, CHARGES};
+use crate::go::Go;
 use crate::ice::FLOW;
 use crate::stand::{bar, blob, hash, Dye, Ink, Look, Stand};
+use crate::town::{standing, star, water_look};
 
 /// A force on a contact (in floes' pushes) from which a pressure ridge shows.
 pub const RIDGE: f32 = 5.0;
@@ -28,8 +27,8 @@ impl View {
 /// The scene's outlines, reused drawing to drawing.
 #[derive(Default)]
 pub struct Scratch {
-    a: Vec<[f32; 2]>,
-    b: Vec<[f32; 2]>,
+    pub(crate) a: Vec<[f32; 2]>,
+    pub(crate) b: Vec<[f32; 2]>,
 }
 
 pub fn lay(stand: &mut Stand, go: &Go, v: View, t: f32, s: &mut Scratch) {
@@ -47,11 +46,9 @@ pub fn lay(stand: &mut Stand, go: &Go, v: View, t: f32, s: &mut Scratch) {
     stand.layer();
     standing(stand, go, v, s);
     stand.layer();
-    charges(stand, go, v, s);
-    stand.layer();
 }
 
-fn rect(a: [f32; 2], b: [f32; 2]) -> [[f32; 2]; 4] {
+pub fn rect(a: [f32; 2], b: [f32; 2]) -> [[f32; 2]; 4] {
     [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]
 }
 
@@ -104,6 +101,7 @@ fn land(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
         Look::new(0.9, Ink::Dots, Dye::Sand, 3.0),
         0.0,
     );
+    sheets(stand, go, v, s);
     for (k, p) in r.plots.iter().enumerate() {
         let plot = rect(v.px(p[0]), v.px(p[1]));
         stand.piece(
@@ -126,7 +124,7 @@ fn land(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
             |y| r.left_at(y) - r.slope * b,
             |y| r.left_at(y) - r.slope * a + 0.004,
         );
-        let tone = if band % 2 == 0 { 0.66 } else { 0.76 };
+        let tone = if band % 2 == 0 { 0.6 } else { 0.82 };
         let ink = if band % 2 == 0 { Ink::Hatch } else { Ink::None };
         stand.ribbon(
             &s.a,
@@ -135,6 +133,60 @@ fn land(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
             Look::new(tone, ink, Dye::Bank, 4.0 + band as f32),
             0.25,
         );
+    }
+    // the bank darkened where the water has stood this spring: the wet mark above the water's edge
+    let wet = go.mark + 0.04;
+    edges(
+        go,
+        v,
+        &mut s.a,
+        &mut s.b,
+        |y| r.left_at(y) - r.slope * (go.level_at(y).max(wet * smooth_at(go, y))),
+        |y| r.left_at(y) + 0.004,
+    );
+    stand.ribbon(
+        &s.a,
+        &s.b,
+        [0.0, 0.0],
+        Look::new(0.36, Ink::None, Dye::Bank, 8.0).wet(0.6).flat(),
+        0.0,
+    );
+}
+
+/// How much of the reach's level stands at `y` (0 below the narrows, 1 behind the jam).
+fn smooth_at(go: &Go, y: f32) -> f32 {
+    let t = ((go.river.narrows + 0.08 - y) / 0.3).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The terrace cut from several big sheets laid across one another on the diagonal, each its own paper
+/// (ochre, sand, a hatched brown), their edges and shadows showing: the ground of a constructivist page.
+fn sheets(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
+    let r = &go.river;
+    let h = r.size[1];
+    let mut y = -0.15;
+    let mut k = 0;
+    while y < h + 0.1 && k < 8 {
+        let tall = 0.24 + 0.2 * hash(r.seed as f32, k as f32);
+        let lean = 0.1 + 0.12 * hash(r.seed as f32 + 3.0, k as f32);
+        let edge = |y: f32| r.crest_at(y.clamp(0.0, h)) - 0.04;
+        s.a.clear();
+        s.a.extend([
+            [-0.12, y + lean],
+            [edge(y), y],
+            [edge(y + tall), y + tall],
+            [-0.12, y + tall + lean],
+        ]);
+        let pts: Vec<[f32; 2]> = s.a.iter().map(|p| v.px(*p)).collect();
+        let (tone, ink, dye) = match k % 3 {
+            0 => (0.9, Ink::None, Dye::Sand),
+            1 => (0.8, Ink::Hatch, Dye::Earth),
+            _ => (0.86, Ink::Dots, Dye::Earth),
+        };
+        let look = Look::new(tone, ink, dye, 90.0 + k as f32 + r.seed as f32 * 0.01);
+        stand.piece(&pts, pts[0], 0.0, look, 0.5);
+        y += tall * (0.75 + 0.35 * hash(r.seed as f32 + 7.0, k as f32));
+        k += 1;
     }
 }
 
@@ -168,8 +220,21 @@ fn water(stand: &mut Stand, go: &Go, v: View, t: f32, s: &mut Scratch) {
     );
     // the painted sheet slides down under the camera with the current (a pan of the stand's background)
     let run = (t * FLOW * 0.8 * go.surge.min(2.5) * v.u) % (900.0 * v.ppp);
-    let look = Look::new(0.42, Ink::Ripple, Dye::River, 9.0).wet(1.0);
-    stand.ribbon(&s.a, &s.b, [0.0, -run], look, 0.0);
+    stand.ribbon(&s.a, &s.b, [0.0, -run], water_look(9.0), 0.0);
+    // the water's edge as it climbs the bank: a broken line of white foam and slush
+    let edge = |y: f32| r.left_at(y) - go.level_at(y) * r.slope;
+    edges(
+        go,
+        v,
+        &mut s.a,
+        &mut s.b,
+        |y| edge(y) - 0.003,
+        |y| edge(y) + 0.006,
+    );
+    if go.flood_r <= 0.0 {
+        let foam = Look::new(0.95, Ink::Ripple, Dye::Ice, 10.0).flat();
+        stand.ribbon(&s.a, &s.b, [0.0, -run], foam, 0.0);
+    }
 }
 
 fn islands(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
@@ -224,7 +289,7 @@ fn islands(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
     }
 }
 
-/// The flood: silver spreading over the terrace from where the water topped the crest.
+/// The flood: the river's own water spreading over the terrace from where it topped the crest.
 fn flood(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
     if go.flood_r <= 0.0 {
         return;
@@ -251,17 +316,10 @@ fn flood(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
         }
         s.a.push(v.px([b[0] + ca * d, b[1] + sa * d * 1.3]));
     }
-    let look = Look::new(0.8, Ink::Ripple, Dye::Ice, 21.0).wet(1.0);
-    stand.piece(&s.a, v.px(b), 0.4, look, 0.0);
+    stand.piece(&s.a, v.px(b), 0.4, water_look(21.0).flat(), 0.0);
 }
 
 fn floes(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
-    let most = go
-        .ice
-        .floes
-        .iter()
-        .map(|f| f.shown_load)
-        .fold(20.0, f32::max);
     for f in &go.ice.floes {
         let c = v.px(f.p);
         let rp = f.r * v.u;
@@ -288,14 +346,9 @@ fn floes(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
             );
         }
         blob(c, rp, n, f.turn, f.seed, 0.32, &mut s.a);
-        // a floe under load greys, as a loaded disc of photoelastic plastic lights up: the chain shows
-        let share = (f.shown_load / most).clamp(0.0, 1.0);
-        // a floe left in the street is dirty grey against the silver of the flood round it
-        let tone = if f.stranded {
-            0.58
-        } else {
-            0.96 - 0.34 * share * share
-        };
+        // every floe the same white paper (the dark lines, not its colour, show which carries the jam); a
+        // floe left in the streets a little dirtier, white on the flood's dark water
+        let tone = if f.stranded { 0.86 } else { 0.95 };
         stand.piece(
             &s.a,
             c,
@@ -338,22 +391,10 @@ fn floes(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
     }
 }
 
-fn star(c: [f32; 2], r: f32, n: usize, seed: f32, out: &mut Vec<[f32; 2]>) {
-    out.clear();
-    for i in 0..(2 * n) {
-        let a = std::f32::consts::PI * i as f32 / n as f32 + seed * 0.7;
-        let k = if i % 2 == 0 {
-            1.0
-        } else {
-            0.55 + 0.15 * hash(seed, i as f32)
-        };
-        out.push([c[0] + r * k * a.cos(), c[1] + r * k * a.sin()]);
-    }
-}
-
-/// Pressure ridges: where two floes (or a floe and the bank) press hard, the ice crushes into rubble along
-/// the line between them, black and white chips piled on the print. The jam's force chains show as a line
-/// of them.
+/// The force chains as pressure ridges: where two floes (or a floe and the shore) press hard, a dark line
+/// of crushed ice runs between them, centre to centre, as the bright fringes run through a loaded disc of
+/// photoelastic plastic; where a chain meets the shore the ice piles up in black and white rubble. The
+/// lines meet in the floe that holds the jam.
 fn ridges(stand: &mut Stand, go: &Go, v: View) {
     // only the contacts carrying a good share of the strongest: the chains, not every touch in the pile
     let most = go.ice.contacts.iter().map(|c| c.force).fold(0.0, f32::max);
@@ -365,392 +406,50 @@ fn ridges(stand: &mut Stand, go: &Go, v: View) {
         let Some(a) = go.ice.floes.get(c.a) else {
             continue;
         };
-        let k = ((c.force - RIDGE) / 45.0).clamp(0.0, 1.0);
-        let at = v.px(c.at);
-        let t = [-c.n[1], c.n[0]];
-        let half = (6.0 + 10.0 * k) * v.ppp;
-        let seed = a.seed
-            + c.b
-                .and_then(|b| go.ice.floes.get(b))
-                .map_or(0.0, |b| b.seed);
-        // chips along the contact, the bigger the push the more and the bigger
-        let chips = 3 + (k * 5.0) as usize;
-        for j in 0..chips {
-            let u = -1.0 + 2.0 * (j as f32 + 0.5) / chips as f32;
-            let off = (hash(seed, j as f32 + 7.0) - 0.5) * (2.0 + 3.0 * k) * v.ppp;
-            let p = [
-                at[0] + t[0] * half * u + c.n[0] * off,
-                at[1] + t[1] * half * u + c.n[1] * off,
-            ];
-            let size = (2.4 + 3.2 * k) * v.ppp * (0.7 + 0.6 * hash(seed, j as f32));
-            let turn = hash(seed, j as f32 + 3.0) * std::f32::consts::TAU;
-            let chip: [[f32; 2]; 4] = std::array::from_fn(|q| {
-                let a = turn
-                    + q as f32 * std::f32::consts::FRAC_PI_2
-                    + 0.4 * hash(seed, (j * 4 + q) as f32);
-                let rr = size * (0.7 + 0.5 * hash(seed + 1.0, (j * 4 + q) as f32));
-                [p[0] + a.cos() * rr, p[1] + a.sin() * rr]
-            });
-            let tone = if j % 3 == 1 { 0.92 } else { 0.08 };
-            stand.piece(
-                &chip,
-                p,
-                turn,
-                Look::new(tone, Ink::None, Dye::None, seed + j as f32),
-                0.7,
-            );
-        }
-    }
-}
-
-/// What stands up off the map, in elevation, nearest the bottom of the screen laid last.
-fn standing(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
-    let r = &go.river;
-    let (mut ti, mut hi) = (0, 0);
-    let flooded = |p: [f32; 2]| {
-        go.flood_r > 0.0 && {
-            let b = r.breach;
-            let d = (p[0] - b[0]).hypot((p[1] - b[1]) / 1.3);
-            d < go.flood_r * 0.92 && r.on_terrace(p)
-        }
-    };
-    // the stakes on the slope, then trees and houses merged in order down the screen
-    for (k, st) in r.stakes.iter().enumerate() {
-        stake(stand, go, v, *st, k);
-    }
-    while ti < r.trees.len() || hi < r.houses.len() {
-        let tree_next =
-            hi >= r.houses.len() || (ti < r.trees.len() && r.trees[ti].at[1] < r.houses[hi].at[1]);
-        if tree_next {
-            let tr = r.trees[ti];
-            ti += 1;
-            larch(stand, v, tr.at, tr.h, tr.seed, s);
-            if flooded(tr.at) {
-                wet_foot(stand, v, tr.at, 0.012, 0.006, tr.seed);
-            }
+        let k = (c.force / most.max(1.0)).clamp(0.0, 1.0);
+        let other = c.b.and_then(|b| go.ice.floes.get(b));
+        let seed = a.seed + other.map_or(0.0, |b| b.seed);
+        let to = other.map_or(c.at, |b| b.p);
+        let line = bar(v.px(a.p), v.px(to), (1.8 + 4.2 * k) * v.ppp);
+        let look = Look::new(0.07, Ink::None, Dye::None, seed).flat();
+        stand.piece(&line, v.px(a.p), 0.0, look, 0.4);
+        let chips = if other.is_some() {
+            2
         } else {
-            let ho = r.houses[hi];
-            hi += 1;
-            house(stand, v, &ho, s);
-            if flooded(ho.at) {
-                wet_foot(stand, v, ho.at, ho.w * 0.62, ho.h * 0.35, ho.seed);
-            }
-        }
-    }
-    for isle in &r.islands {
-        for k in 0..3 {
-            let p = [
-                isle.c[0] + (k as f32 - 1.0) * 0.022,
-                isle.c[1] + 0.02 + 0.03 * k as f32,
-            ];
-            larch(stand, v, p, 0.05, isle.seed * 10.0 + k as f32, s);
-        }
-    }
-    if let Phase::Clear { .. } = go.phase {
-        steamer(stand, go, v, s);
+            5 + (k * 4.0) as usize
+        };
+        rubble(stand, v, c, k, seed, chips);
     }
 }
 
-fn larch(stand: &mut Stand, v: View, at: [f32; 2], h: f32, seed: f32, s: &mut Scratch) {
-    let foot = v.px(at);
-    let hp = h * v.u;
-    let wp = hp * 0.34;
-    // the trunk, then three tiers of needles, each a cut triangle
-    let trunk = bar(foot, [foot[0], foot[1] - hp], 1.6 * v.ppp);
-    stand.piece(
-        &trunk,
-        foot,
-        0.0,
-        Look::new(0.22, Ink::None, Dye::Wood, seed),
-        0.6,
-    );
-    for k in 0..3 {
-        let top = foot[1] - hp * (1.0 - 0.22 * k as f32);
-        let base = foot[1] - hp * (0.45 - 0.17 * k as f32);
-        let half = wp * (0.5 + 0.25 * k as f32) * (0.85 + 0.3 * hash(seed, k as f32));
-        s.a.clear();
-        s.a.extend([
-            [foot[0], top],
-            [foot[0] + half, base],
-            [foot[0] - half, base],
-        ]);
-        stand.piece(
-            &s.a,
-            [foot[0], top],
-            0.0,
-            Look::new(0.34, Ink::Needles, Dye::Larch, seed + k as f32),
-            0.6,
-        );
-    }
-}
-
-fn house(stand: &mut Stand, v: View, ho: &crate::river::House, s: &mut Scratch) {
-    let foot = v.px(ho.at);
-    let (w, h) = (ho.w * v.u, ho.h * v.u);
-    let x0 = foot[0] - w * 0.5;
-    let wall = rect([x0, foot[1] - h], [x0 + w, foot[1]]);
-    stand.piece(
-        &wall,
-        [x0, foot[1]],
-        0.0,
-        Look::new(0.58, Ink::Planks, Dye::Wood, ho.seed),
-        0.8,
-    );
-    s.a.clear();
-    let eave = w * 0.08;
-    match ho.roof {
-        0 => s.a.extend([
-            [x0 - eave, foot[1] - h],
-            [x0 + w * 0.5, foot[1] - h - w * 0.42],
-            [x0 + w + eave, foot[1] - h],
-        ]),
-        1 => s.a.extend([
-            [x0 - eave, foot[1] - h],
-            [x0 + w * 0.2, foot[1] - h - w * 0.3],
-            [x0 + w * 0.8, foot[1] - h - w * 0.3],
-            [x0 + w + eave, foot[1] - h],
-        ]),
-        _ => s.a.extend([
-            [x0 - eave, foot[1] - h],
-            [x0 + w * 0.35, foot[1] - h - w * 0.36],
-            [x0 + w + eave, foot[1] - h],
-        ]),
-    }
-    let dye = if hash(ho.seed, 3.0) < 0.5 {
-        Dye::Red
-    } else {
-        Dye::Larch
-    };
-    stand.piece(
-        &s.a,
-        [x0, foot[1] - h],
-        0.0,
-        Look::new(0.48, Ink::Hatch, dye, ho.seed + 1.0),
-        0.8,
-    );
-    // two windows, white card with a dark frame behind
-    for k in 0..2 {
-        let cx = x0 + w * (0.3 + 0.4 * k as f32);
-        let cy = foot[1] - h * 0.55;
-        let q = w * 0.11;
-        let frame = rect([cx - q * 1.3, cy - q * 1.5], [cx + q * 1.3, cy + q * 1.5]);
-        stand.piece(
-            &frame,
-            [cx, cy],
-            0.0,
-            Look::new(0.18, Ink::None, Dye::Red, ho.seed + 2.0 + k as f32),
-            0.0,
-        );
-        let pane = rect([cx - q, cy - q * 1.2], [cx + q, cy + q * 1.2]);
-        stand.piece(
-            &pane,
-            [cx, cy],
-            0.0,
-            Look::new(0.95, Ink::None, Dye::None, ho.seed + 4.0),
-            0.0,
-        );
-    }
-}
-
-/// Floodwater round the foot of something standing in it: a silver band over its lowest part.
-fn wet_foot(stand: &mut Stand, v: View, at: [f32; 2], half: f32, depth: f32, seed: f32) {
-    let c = v.px(at);
-    let (hw, d) = (half * v.u, depth * v.u);
-    let band = [
-        [c[0] - hw, c[1] - d],
-        [c[0] - hw * 0.3, c[1] - d * 1.1],
-        [c[0] + hw * 0.4, c[1] - d * 0.92],
-        [c[0] + hw, c[1] - d],
-        [c[0] + hw * 1.05, c[1] + 2.0 * v.ppp],
-        [c[0] - hw * 1.05, c[1] + 2.0 * v.ppp],
-    ];
-    stand.piece(
-        &band,
-        c,
-        0.0,
-        Look::new(0.66, Ink::Ripple, Dye::Ice, seed + 9.0).wet(1.0),
-        0.0,
-    );
-}
-
-/// A gauge stake on the slope, painted in bands, the water standing up it as the level rises.
-fn stake(stand: &mut Stand, go: &Go, v: View, st: [f32; 2], k: usize) {
-    let r = &go.river;
-    let (y, up) = (st[0], st[1]);
-    let foot = [r.left_at(y) - r.slope * up, y];
-    let f = v.px(foot);
-    let hp = 0.075 * v.u;
-    let w = 2.4 * v.ppp;
-    stand.piece(
-        &bar(f, [f[0], f[1] - hp], w),
-        f,
-        0.0,
-        Look::new(0.93, Ink::None, Dye::None, 40.0 + k as f32),
-        0.7,
-    );
-    for b in 0..4 {
-        let (a0, a1) = (0.12 + 0.22 * b as f32, 0.23 + 0.22 * b as f32);
-        let p0 = [f[0], f[1] - hp * a0];
-        let p1 = [f[0], f[1] - hp * a1];
-        stand.piece(
-            &bar(p0, p1, w),
-            f,
-            0.0,
-            Look::new(0.16, Ink::None, Dye::Red, 44.0 + b as f32),
-            0.0,
-        );
-    }
-    // the water round it, as deep on it as the level stands above its foot
-    let depth = (go.level_at(y) - up).max(0.0);
-    if depth > 0.0 {
-        let d = (depth / (1.0 - up).max(0.2)).min(1.0) * hp * 0.9;
-        let band = rect([f[0] - w * 2.2, f[1] - d], [f[0] + w * 2.2, f[1] + w]);
-        stand.piece(
-            &band,
-            f,
-            0.0,
-            Look::new(0.45, Ink::Ripple, Dye::River, 48.0).wet(1.0),
-            0.0,
-        );
-    }
-}
-
-/// The sappers' charges by the bank below the village, and those in the air.
-fn charges(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
-    let d = v.px(go.river.depot);
-    let plank = rect(
-        [d[0] - 9.0 * v.ppp, d[1] - 1.5 * v.ppp],
-        [d[0] + 9.0 * v.ppp, d[1] + 2.5 * v.ppp],
-    );
-    stand.piece(
-        &plank,
-        d,
-        0.0,
-        Look::new(0.4, Ink::Planks, Dye::Wood, 50.0),
-        0.5,
-    );
-    let left = go.charges + go.throws.len() as u32;
-    for k in 0..CHARGES.min(left).min(go.charges) {
-        let x = d[0] + (k as f32 - 1.0) * 5.5 * v.ppp;
-        let cyl = rect(
-            [x - 2.2 * v.ppp, d[1] - 9.0 * v.ppp],
-            [x + 2.2 * v.ppp, d[1] - 1.0 * v.ppp],
-        );
-        stand.piece(
-            &cyl,
-            [x, d[1]],
-            0.0,
-            Look::new(0.5, Ink::None, Dye::Red, 51.0 + k as f32),
-            0.8,
-        );
-        let fuse = bar(
-            [x, d[1] - 9.0 * v.ppp],
-            [x + 1.5 * v.ppp, d[1] - 12.0 * v.ppp],
-            0.8 * v.ppp,
-        );
-        stand.piece(
-            &fuse,
-            [x, d[1]],
-            0.0,
-            Look::new(0.12, Ink::None, Dye::None, 55.0),
-            0.0,
-        );
-    }
-    for th in &go.throws {
-        let (p, up) = go.throw_at(th);
-        let c = v.px(p);
-        let lift = 1.0 + 6.0 * up;
-        let r = (3.0 + 1.5 * up) * v.ppp;
-        let spin = th.t * 14.0;
-        let a = [c[0] + spin.cos() * r, c[1] + spin.sin() * r];
-        let b = [c[0] - spin.cos() * r, c[1] - spin.sin() * r];
-        stand.piece(
-            &bar(a, b, 4.2 * v.ppp),
-            c,
-            spin,
-            Look::new(0.5, Ink::None, Dye::Red, 56.0),
-            lift,
-        );
-        // the fuse's sparks
-        star([b[0], b[1]], 2.6 * v.ppp, 5, th.t * 20.0, &mut s.a);
-        stand.piece(
-            &s.a,
-            b,
-            0.0,
-            Look::new(0.98, Ink::None, Dye::None, 57.0),
-            lift,
-        );
-    }
-}
-
-/// The first steamer of the season, out from the village once the river is clear.
-fn steamer(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
-    let r = &go.river;
-    let y = r.village[1] - 0.1 + go.steamer;
-    if y > r.size[1] + 0.1 {
-        return;
-    }
-    let x = r.left_at(y) + 0.09;
-    let c = v.px([x, y]);
-    let (l, w) = (0.11 * v.u, 0.035 * v.u);
-    s.a.clear();
-    s.a.extend([
-        [c[0] - w * 0.5, c[1] - l * 0.4],
-        [c[0], c[1] - l * 0.55],
-        [c[0] + w * 0.5, c[1] - l * 0.4],
-        [c[0] + w * 0.5, c[1] + l * 0.45],
-        [c[0] - w * 0.5, c[1] + l * 0.45],
-    ]);
-    stand.piece(
-        &s.a,
-        c,
-        0.0,
-        Look::new(0.92, Ink::None, Dye::None, 60.0),
-        1.0,
-    );
-    let house = rect(
-        [c[0] - w * 0.3, c[1] - l * 0.15],
-        [c[0] + w * 0.3, c[1] + l * 0.3],
-    );
-    stand.piece(
-        &house,
-        c,
-        0.0,
-        Look::new(0.55, Ink::Planks, Dye::Wood, 61.0),
-        1.2,
-    );
-    let funnel = rect(
-        [c[0] - w * 0.12, c[1] - l * 0.05],
-        [c[0] + w * 0.12, c[1] + l * 0.08],
-    );
-    stand.piece(
-        &funnel,
-        c,
-        0.0,
-        Look::new(0.2, Ink::None, Dye::Red, 62.0),
-        1.6,
-    );
-    for k in 0..4 {
-        let age = k as f32 * 0.6 + (go.steamer * 30.0) % 0.6;
+/// Chips of crushed ice piled along a contact, black and white.
+fn rubble(stand: &mut Stand, v: View, c: &crate::ice::Contact, k: f32, seed: f32, chips: usize) {
+    let at = v.px(c.at);
+    let t = [-c.n[1], c.n[0]];
+    let half = (6.0 + 10.0 * k) * v.ppp;
+    for j in 0..chips {
+        let u = -1.0 + 2.0 * (j as f32 + 0.5) / chips as f32;
+        let off = (hash(seed, j as f32 + 7.0) - 0.5) * (2.0 + 3.0 * k) * v.ppp;
         let p = [
-            c[0] + age * 2.0 * v.ppp,
-            c[1] - l * 0.1 - age * 14.0 * v.ppp,
+            at[0] + t[0] * half * u + c.n[0] * off,
+            at[1] + t[1] * half * u + c.n[1] * off,
         ];
-        blob(
-            p,
-            (3.0 + 3.5 * age) * v.ppp,
-            10,
-            age,
-            63.0 + k as f32,
-            0.4,
-            &mut s.a,
-        );
+        let size = (2.6 + 3.6 * k) * v.ppp * (0.7 + 0.6 * hash(seed, j as f32));
+        let turn = hash(seed, j as f32 + 3.0) * std::f32::consts::TAU;
+        let chip: [[f32; 2]; 4] = std::array::from_fn(|q| {
+            let a = turn
+                + q as f32 * std::f32::consts::FRAC_PI_2
+                + 0.4 * hash(seed, (j * 4 + q) as f32);
+            let rr = size * (0.7 + 0.5 * hash(seed + 1.0, (j * 4 + q) as f32));
+            [p[0] + a.cos() * rr, p[1] + a.sin() * rr]
+        });
+        let tone = if j % 3 == 1 { 0.92 } else { 0.08 };
         stand.piece(
-            &s.a,
+            &chip,
             p,
-            0.0,
-            Look::new(0.3, Ink::None, Dye::Smoke, 63.0 + k as f32),
-            1.4,
+            turn,
+            Look::new(tone, Ink::None, Dye::None, seed + j as f32).flat(),
+            0.7,
         );
     }
 }

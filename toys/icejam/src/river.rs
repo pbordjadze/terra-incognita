@@ -84,7 +84,7 @@ impl Hardness {
             thick: (g / 6.0).min(1.0),
             islands: if go >= 2 { 2 } else { 1 },
             bends: if go >= 3 { 2 } else { 1 },
-            flood_s: (70.0 - 4.0 * g).max(44.0),
+            flood_s: (36.0 - 2.0 * g).max(24.0),
             supply: 110 + 8 * go.min(8),
         }
     }
@@ -137,7 +137,7 @@ impl River {
         let mut rng = Rng::new(seed ^ go.wrapping_mul(7919));
         let [w, h] = size;
         // the channel sits right of centre, leaving the left bank's terrace room for the village
-        let cx0 = w * 0.5 + 0.14;
+        let cx0 = w * 0.5 + 0.19;
         let half = 0.215;
         let narrows = h * rng.range(0.6, 0.66);
         let amp = if hard.bends > 1 { 0.07 } else { 0.05 };
@@ -152,7 +152,7 @@ impl River {
             right: [0.0; ROWS],
             islands: Vec::new(),
             narrows,
-            slope: 0.075,
+            slope: 0.16,
             slope_right: 0.025,
             village: [h * 0.07, narrows - h * 0.1],
             houses: Vec::new(),
@@ -255,8 +255,8 @@ impl River {
             let y = rng.range(y0 + 0.08, y1);
             let edge = self.crest_at(y) - 0.04;
             let street = (rng.unit() * 2.0).floor();
-            let x = edge - 0.06 - street * 0.16 - rng.range(0.0, 0.02);
-            if x < 0.06 {
+            let x = edge - 0.06 - street * 0.15 - rng.range(0.0, 0.02);
+            if x < 0.05 {
                 continue;
             }
             let hw = rng.range(0.085, 0.11);
@@ -317,11 +317,18 @@ impl River {
         }
         self.trees.sort_by(|a, b| a.at[1].total_cmp(&b.at[1]));
         let ys = y0 + (y1 - y0) * 0.62;
-        self.stakes = vec![[ys, 0.3], [ys + 0.02, 0.62], [ys + 0.04, 0.92]];
+        // a row of gauge posts down the slope, from near the usual water to near the crest: the water
+        // reaches one after another as it rises, a clock anyone can read
+        self.stakes = vec![
+            [ys, 0.12],
+            [ys + 0.012, 0.37],
+            [ys + 0.024, 0.62],
+            [ys + 0.036, 0.87],
+        ];
         let yb = y1 - 0.04;
         self.breach = [self.crest_at(yb), yb];
-        let yd = self.narrows + 0.06;
-        self.depot = [self.left_at(yd) - self.slope - 0.06, yd];
+        let yd = self.narrows + 0.04;
+        self.depot = [self.crest_at(yd) - 0.1, yd];
     }
 
     /// Whether a point is on the village's terrace (behind the crest, along the village's rows).
