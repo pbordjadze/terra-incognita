@@ -8,30 +8,36 @@ games still coming and are left alone. Run by ci/lint.sh.
 
     python3 tools/toys/company_check.py
 """
+
 import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-TOYS = ROOT / 'toys'
+TOYS = ROOT / "toys"
 # what a toy played with others uses of the kit (toy-kit seats.rs, together.rs and the lines built on it)
-SHARED = re.compile(r'\btoy_kit::(?:\{[^}]*?\b)?(?:seats|together|gift|room|world)\b')
+LINES = ("seats", "together", "gift", "room", "world")
+PATH = re.compile(r"\btoy_kit::(\w+)::")
+USE = re.compile(r"\buse\s+toy_kit::\{(.*?)\};", re.DOTALL)
 
 
 def held_crates() -> dict[str, Path]:
     """Each crate Terra links, by name, and its directory."""
-    cargo = (TOYS / 'terra' / 'Cargo.toml').read_text()
+    cargo = (TOYS / "terra" / "Cargo.toml").read_text()
     pat = r'^(\w+) = \{ path = "([^"]+)" \}'
-    return {name: (TOYS / 'terra' / path).resolve() for name, path in re.findall(pat, cargo, re.MULTILINE)}
+    return {
+        name: (TOYS / "terra" / path).resolve()
+        for name, path in re.findall(pat, cargo, re.MULTILINE)
+    }
 
 
 def doors() -> dict[str, str]:
     """Each door's id and the crate it opens."""
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = (TOYS / "terra" / "src" / "doors" / "places.rs").read_text()
     out = {}
-    for block in re.split(r'\bDoor \{', places)[1:]:
+    for block in re.split(r"\bDoor \{", places)[1:]:
         i = re.search(r'id: "(\w+)"', block)
-        o = re.search(r'open: rooms::open::<(\w+)::', block)
+        o = re.search(r"open: rooms::open::<(\w+)::", block)
         if i and o:
             out[i.group(1)] = o.group(1)
     return out
@@ -39,14 +45,28 @@ def doors() -> dict[str, str]:
 
 def named() -> set[str]:
     """The ids play.rs names for company (every quoted id inside `fn company`)."""
-    src = (TOYS / 'terra' / 'src' / 'doors' / 'play.rs').read_text()
-    body = src[src.index('pub fn company'):]
-    body = body[: body.index('_ => Company::Alone')]
+    src = (TOYS / "terra" / "src" / "doors" / "play.rs").read_text()
+    body = src[src.index("pub fn company") :]
+    body = body[: body.index("_ => Company::Alone")]
     return set(re.findall(r'"(\w+)"', body))
 
 
 def plays_with_others(crate: Path) -> bool:
-    return any(SHARED.search(f.read_text()) for f in (crate / 'src').rglob('*.rs'))
+    """Whether the crate's code names one of the kit's lines for play with others: `toy_kit::seats::…`, or
+    `seats` among the names a `use toy_kit::{…};` brings in at its top level (nested braces and all)."""
+    for f in (crate / "src").rglob("*.rs"):
+        src = f.read_text()
+        if any(m in LINES for m in PATH.findall(src)):
+            return True
+        for group in USE.findall(src):
+            depth, top = 0, ""
+            for ch in group:
+                depth += ch == "{"
+                depth -= ch == "}"
+                top += ch if depth == 0 and ch not in "{}" else " "
+            if any(p.strip().split(":")[0] in LINES for p in top.split(",")):
+                return True
+    return False
 
 
 def main() -> int:
@@ -57,13 +77,17 @@ def main() -> int:
             continue
         shared = plays_with_others(path)
         if shared and toy not in company:
-            bad.append(f'{toy}: played with others ({crate} uses seats or plays together), not named in doors/play.rs')
+            bad.append(
+                f"{toy}: played with others ({crate} uses seats or plays together), not named in doors/play.rs"
+            )
         if toy in company and not shared:
-            bad.append(f'{toy}: named for company in doors/play.rs, but {crate} uses no seats and plays nothing together')
+            bad.append(
+                f"{toy}: named for company in doors/play.rs, but {crate} uses no seats and plays nothing together"
+            )
     for b in bad:
-        print(f'company_check: {b}')
+        print(f"company_check: {b}")
     return 1 if bad else 0
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     sys.exit(main())

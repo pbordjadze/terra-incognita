@@ -150,8 +150,15 @@ fn a_screen_reader_is_offered_every_toy_once() {
     seen.sort_unstable();
     let all: Vec<usize> = (0..terra.life.doors.len()).collect();
     assert_eq!(seen, all, "every toy once");
-    // pressing one far round the Earth raises its card and turns the Earth to it
-    let k = list.len() - 1;
+    // the same order however the Earth has turned
+    let later = frames(&mut terra, &mut ctx, 2.0, 1.0);
+    let names =
+        |l: &[(String, [f64; 2], Option<usize>)]| l.iter().map(|b| b.0.clone()).collect::<Vec<_>>();
+    assert_eq!(names(&list), names(&terra.button_list(&ctx)), "{later}");
+    // pressing one that faces away raises its card and turns the Earth to it
+    let k = (0..list.len())
+        .find(|&k| terra.light_at(list[k].2.unwrap()).is_none())
+        .expect("a toy round the back of the Earth");
     let i = list[k].2.unwrap();
     terra.press(&mut ctx, k, 3.0);
     frames(&mut terra, &mut ctx, 3.0, 2.0);

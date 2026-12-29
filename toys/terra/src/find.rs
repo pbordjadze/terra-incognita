@@ -6,8 +6,8 @@
 //!   the nearest toy for company (`doors/play.rs`).
 //! - **The lights say who they're for**: a toy for company wears a hairline orbit, two beads on it for two, five
 //!   for a group (`doors/play.rs`).
-//! - **Every toy for a screen reader**: the lights in view, then the toys gathered in view, then every other
-//!   toy A to Z; pressing one turns the Earth to it and raises its card.
+//! - **Every toy for a screen reader**: every toy A to Z, each at its light when in view; pressing one turns
+//!   the Earth to it and raises its card.
 //!
 //! Until the reader has stopped a spin once, and once they have opened a few toys, the Earth left alone
 //! sometimes says how, in place of a tagline (`SPIN_HINT`).
@@ -84,6 +84,11 @@ impl Terra {
         if t - *t0 < TOGETHER {
             return;
         }
+        // (one left over from before a toy was opened, its finger's place under another camera: dropped)
+        if t - *t0 > TOGETHER + 0.5 {
+            self.catch.pending = None;
+            return;
+        }
         let n = fingers.len() as f64;
         let at = fingers
             .iter()
@@ -122,13 +127,19 @@ impl Terra {
         let hint = !self.catch.spun
             && self.seen.len() >= HINT_AFTER
             && !self.reduce_motion
-            && line.len() % 2 == 0;
+            && crate::words::TAGLINES
+                .iter()
+                .position(|&l| l == line)
+                .unwrap_or(0)
+                % 2
+                == 0;
         Some(if hint { SPIN_HINT } else { line })
     }
 
-    /// Terra's buttons for a screen reader now: the card (to open it), the lights shown alone, each toy of the
-    /// gatherings in view (at its gathering), then every other toy by name, A to Z (at the Earth's middle):
-    /// every toy is one press away, and a press turns the Earth to it and raises its card.
+    /// Terra's buttons for a screen reader now: the card (to open it), then every toy by name, A to Z, each at its
+    /// light if it faces the reader (alone or gathered) and else at the Earth's middle. Every toy is one press
+    /// away, and a press turns the Earth to it and raises its card. (The order never follows the turning Earth,
+    /// so the button read is the button pressed.)
     pub(crate) fn button_list(&self, ctx: &Ctx) -> Vec<(String, [f64; 2], Option<usize>)> {
         let mut out = Vec::new();
         if self.card.is_some_and(|c| c.gone.is_none()) {
@@ -137,28 +148,19 @@ impl Terra {
             let d = &self.life.doors[self.door];
             out.push((format!("Open {}", d.name), mid, None));
         }
-        let mut listed = vec![false; self.life.doors.len()];
-        let shown = self.life.shown(&self.globe);
-        let facing = shown.iter().filter(|s| s.facing > 0.35);
-        for s in facing.clone().filter(|s| s.doors.len() == 1) {
-            listed[s.doors[0]] = true;
-            out.push((
-                self.life.doors[s.doors[0]].name.into(),
-                s.at,
-                Some(s.doors[0]),
-            ));
-        }
-        for s in facing.filter(|s| s.doors.len() > 1) {
-            for &i in &s.doors {
-                listed[i] = true;
-                out.push((self.life.doors[i].name.into(), s.at, Some(i)));
+        let d = self.globe.disc();
+        let mut at = vec![[d.cx, d.cy]; self.life.doors.len()];
+        for s in self.life.shown(&self.globe) {
+            if s.facing > 0.35 {
+                for &i in &s.doors {
+                    at[i] = s.at;
+                }
             }
         }
-        let d = self.globe.disc();
-        let mut rest: Vec<usize> = (0..listed.len()).filter(|&i| !listed[i]).collect();
-        rest.sort_by_key(|&i| self.life.doors[i].name.to_lowercase());
-        for i in rest {
-            out.push((self.life.doors[i].name.into(), [d.cx, d.cy], Some(i)));
+        let mut all: Vec<usize> = (0..at.len()).collect();
+        all.sort_by_key(|&i| (self.life.doors[i].name.to_lowercase(), i));
+        for i in all {
+            out.push((self.life.doors[i].name.into(), at[i], Some(i)));
         }
         out
     }
