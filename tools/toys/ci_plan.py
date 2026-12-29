@@ -29,8 +29,9 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
 - a toy joining Terra (tools/toys/terra/register.py): what it adds to the workspace's members, Cargo.lock (the new
   crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs (lines added, none
   changed), manifest.py's HELD and every Terra plan's `known` list is not a change to the shared parts or to Terra:
-  the new toy is checked, and Terra, playing its plans that aren't any one toy's and the new toy's own, as for a
-  change to a toy (on main, all of Terra's). It once checked every toy (each one's own, unchanged, alone), past
+  the new toy is checked, and Terra, playing its plans that aren't any one toy's, the new toy's own, and those of
+  the toys whose lights are near enough to gather with the new one's (NEAR_DEG), as for a change to a toy (on
+  main, all of Terra's). It once checked every toy (each one's own, unchanged, alone), past
   600 job-minutes a toy at 50 toys, and so on for each of the ~110 coming. Anything more than adding is a change.
 - kit: whether toy-kit changed (or a run started by hand): its library forms are built (no globe; web).
 """
@@ -90,24 +91,42 @@ def held_grown(old, new):
     return set(was) <= set(now)
 
 
-def lines_added(old, new):
-    """Only lines added (a new door), none taken away or changed."""
-    a, b = old.splitlines(), new.splitlines()
-    i = 0
-    for ln in b:
-        if i < len(a) and ln == a[i]:
-            i += 1
-    return i == len(a)
-
-
-def known_grown(old, new):
-    """A Terra plan whose only change is its restore's `known` list growing (the new toy's light known)."""
-    try:
-        a, b = json.loads(old), json.loads(new)
-        ra, rb = json.loads(a.pop('restore', 'null') or 'null'), json.loads(b.pop('restore', 'null') or 'null')
-        return a == b and isinstance(ra, dict) and isinstance(rb, dict) and grown(ra, rb, 'known')
-    except (ValueError, TypeError):
+def known_grown(old, new, fresh):
+    """A Terra plan whose only change is its restore's `known` list gaining the new lights (`fresh`), no others."""
+    a, b = json.loads(old), json.loads(new)
+    ra, rb = json.loads(a.pop('restore', 'null') or 'null'), json.loads(b.pop('restore', 'null') or 'null')
+    if a != b or not isinstance(ra, dict) or not isinstance(rb, dict) or not grown(ra, rb, 'known'):
         return False
+    return set(rb['known']) - set(ra['known']) <= fresh and len(rb['known']) == len(set(rb['known']))
+
+
+def door_ids(text):
+    return re.findall(r'\bid: "(\w+)"', text)
+
+
+def doors_added(old, new):
+    """places.rs: new doors (each a whole `Door { .. }`, perhaps in a new group fn that doors() extends with) and
+    nothing else: with them taken out, the rest the same but for spaces and commas (rustfmt's rewrapping)."""
+    fresh = set(door_ids(new)) - set(door_ids(old))
+    if not fresh or not set(door_ids(old)) <= set(door_ids(new)):
+        return False
+    for i in fresh:
+        at = new.index(f'id: "{i}"')
+        start = new.rindex('Door {', 0, at)
+        depth, end = 0, start
+        for end in range(start, len(new)):
+            depth += {'{': 1, '}': -1}.get(new[end], 0)
+            if depth == 0 and new[end] == '}':
+                break
+        new = new[:start] + new[end + 1:]
+    groups = re.findall(r'fn (\w+)\(\) -> Vec<Door> \{\s*vec!\[[\s,]*\]\s*\}', new)
+    for g in groups:
+        if f'fn {g}()' in old:
+            continue
+        new = re.sub(r'(///[^\n]*\n)*fn ' + g + r'\(\) -> Vec<Door> \{\s*vec!\[[\s,]*\]\s*\}', '', new)
+        new = new.replace(f'all.extend({g}());', '')
+    bare = lambda t: re.sub(r'[\s,]', '', t)
+    return bare(old) == bare(new)
 
 
 # a toy joining Terra: the file, and how it may change and still be only that
@@ -117,22 +136,69 @@ JOINING = {
     'toys/Cargo.lock': lambda a, b: lock_grown(tomllib.loads(a), tomllib.loads(b)),
     'toys/terra/Cargo.toml': lambda a, b: grown(tomllib.loads(a), tomllib.loads(b), 'dependencies'),
     'toys/terra/manifest.json': lambda a, b: grown(json.loads(a), json.loads(b), 'files'),
-    'toys/terra/src/doors/places.rs': lines_added,
+    'toys/terra/src/doors/places.rs': doors_added,
     'tools/toys/terra/manifest.py': held_grown,
 }
 
 
 def joining(files, a, b):
-    """Those of `files` that between commits `a` and `b` only took in a new toy (JOINING; a Terra plan's `known`)."""
+    """Those of `files` that between commits `a` and `b` only took in a new toy (JOINING; a Terra plan's `known`).
+    Whatever can't be judged (a picture, a file that won't parse) is a change."""
+    places = 'toys/terra/src/doors/places.rs'
+    fresh = set(door_ids(show(b, places) or '')) - set(door_ids(show(a, places) or ''))
+    plan = lambda f: f.startswith('toys/terra/plans/') and f.endswith('.json')
     out = set()
     for f in files:
-        test = JOINING.get(f) or (known_grown if f.startswith('toys/terra/plans/') and f.endswith('.json') else None)
+        test = JOINING.get(f) or ((lambda x, y: known_grown(x, y, fresh)) if plan(f) else None)
+        if test is None:
+            continue
+        if judged(test, a, b, f):
+            out.add(f)
+    return out
+
+
+def judged(test, a, b, f):
+    """`test` on file `f` at commits `a` and `b`: any failure to judge it (a picture, a file that won't parse) leaves
+    it a change, which checks more, never less."""
+    try:
         old, new = show(a, f), show(b, f)
-        try:
-            if test and old is not None and new is not None and test(old, new):
-                out.add(f)
-        except (ValueError, TypeError, SyntaxError, KeyError):
-            pass
+        return old is not None and new is not None and bool(test(old, new))
+    except Exception:  # noqa: BLE001 whatever fails to judge leaves the file a change: more checked, never less
+        return False
+
+
+def held_at(rev):
+    """The toys Terra holds at commit `rev` (its Cargo.toml's path dependencies)."""
+    return set(re.findall(r'path = "\.\./([a-z0-9_-]+)"', show(rev, 'toys/terra/Cargo.toml') or ''))
+
+
+def place(toy):
+    """A toy's place (lon, lat) from its `pub const PLACE`, or None (a toy of the whole globe)."""
+    for path in sorted((ROOT / 'toys' / toy / 'src').rglob('*.rs')):
+        m = re.search(r'pub const PLACE: \(f64, f64\) = \(\s*(-?[\d.]+),\s*(-?[\d.]+)\s*\)', path.read_text())
+        if m:
+            return float(m[1]), float(m[2])
+    return None
+
+
+# a new light may gather with lights this near (degrees of arc), and a touch meant for one of theirs then lands on the
+# gathering: their Terra plans are played too (doors.rs GATHER is 2.6 lights' sizes, ~8 degrees at a plan's zoom)
+NEAR_DEG = 20.0
+
+
+def near(new, held):
+    """The held toys whose lights a new one's may gather with: those within NEAR_DEG, and any with no place."""
+    import math
+    def arc(p, q):
+        (x1, y1), (x2, y2) = [(math.radians(a), math.radians(b)) for a, b in (p, q)]
+        c = math.sin(y1) * math.sin(y2) + math.cos(y1) * math.cos(y2) * math.cos(x1 - x2)
+        return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+    spots = [place(t) for t in new]
+    out = set()
+    for t in held:
+        q = place(t)
+        if q is None or any(p is None or arc(p, q) <= NEAR_DEG for p in spots):
+            out.add(t)
     return out
 
 
@@ -143,7 +209,7 @@ def owner(plan):
 
 def branch_files(files, sha):
     """This push's files and all the branch changed since it left main, less what only took in a new toy (judged
-    against main); None when git can't say."""
+    against main), and the toys it brought onto Terra's Earth; None when git can't say."""
     try:
         base = subprocess.run(['git', 'merge-base', 'origin/main', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.strip()
         since = subprocess.run(['git', 'diff', '--name-only', base, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
@@ -151,7 +217,7 @@ def branch_files(files, sha):
         return None
     every = sorted(set(files + since))
     plain = joining(every, base, sha)
-    return [f for f in every if f not in plain]
+    return [f for f in every if f not in plain], held_at(sha) - held_at(base)
 
 
 def only_toys(files):
@@ -168,14 +234,16 @@ def terra_focus(files, own, shared, ref, sha):
     otherwise leave a change to Terra itself never played whole."""
     if ref == 'main' or shared or 'terra' not in TOYS:
         return None
-    files = branch_files(files, sha)
-    if files is None:
+    got = branch_files(files, sha)
+    if got is None:
         return None
+    files, newcomers = got
     if not only_toys(files):
         return None
     held = HELD - {'terra'}
     changed = {Path(f).stem for f in files if f.startswith('toys/terra/plans/')}
     touched = {t for t in held if any(f.startswith(f'toys/{t}/') for f in files)}
+    touched |= near(newcomers, held) if newcomers else set()
     plans = sorted(p.stem for p in (ROOT / 'toys' / 'terra' / 'plans').glob('*.json'))
     mine = [p for p in plans if owner(p) is None or owner(p) in touched or p in changed]
     return mine if len(mine) < len(plans) else None
