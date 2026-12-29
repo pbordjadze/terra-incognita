@@ -15,6 +15,8 @@ struct U {
   print: vec4<f32>,
   // the arrow that passes the cairn on: its middle (px), how shown, its size (px)
   arrow: vec4<f32>,
+  // the cairn's top (m), how far the wind has carried the clouds (m), spindrift 0..1, lichen shown 0..1
+  more: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 

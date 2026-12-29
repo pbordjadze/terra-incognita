@@ -15,11 +15,6 @@ struct Stone {
 struct Stones { s: array<Stone, 192> };
 @group(0) @binding(1) var<uniform> st: Stones;
 
-// cloud shadows crossing the summit
-fn cloud(w: vec2<f32>) -> f32 {
-  return 0.72 + 0.28 * smoothstep(0.3, 0.62, fbm(vec2<f32>(w.x * 0.22 - u.t.x * 0.05, w.y * 0.1 + 3.0)));
-}
-
 struct SO {
   @builtin(position) pos: vec4<f32>,
   @location(0) w: vec2<f32>,
@@ -44,9 +39,12 @@ fn corner(s: Stone, i: i32) -> vec2<f32> {
   return select(q.zw, q.xy, i % 2 == 0);
 }
 
-struct Outline { d: f32, face: vec2<f32>, q: vec2<f32>, fw: vec2<f32>, edge: i32 };
+struct Outline { d: f32, q: vec2<f32>, fw: vec2<f32>, face: vec2<f32> };
 
-// a stone's outline at a world point: its distance (negative inside), the nearest face and its normal
+// a stone's outline at a world point: a soft distance to it (negative inside), the largest of its faces'
+// distances eased into one another, which rounds its corners as frost and wind round a granite block's,
+// and the outward direction there (`face` in the stone's own turn, `fw` in the world's), which turns
+// smoothly round a corner instead of creasing
 fn outline(s: Stone, w: vec2<f32>) -> Outline {
   let n = i32(s.b.x);
   let cs = cos(s.a.z);
@@ -54,30 +52,30 @@ fn outline(s: Stone, w: vec2<f32>) -> Outline {
   let d0 = w - s.a.xy;
   var o: Outline;
   o.q = vec2<f32>(cs * d0.x + sn * d0.y, -sn * d0.x + cs * d0.y);
+  var ds: array<f32, 10>;
+  var ns: array<vec2<f32>, 10>;
   var inner = -1e9;
-  var outer = 1e9;
-  var near = vec2<f32>(0.0, 1.0);
-  o.face = vec2<f32>(0.0, 1.0);
   for (var k = 0; k < 10; k++) {
     if (k >= n) { break; }
     let a = corner(s, k);
     let b = corner(s, (k + 1) % n);
     let e = b - a;
     let nn = normalize(vec2<f32>(e.y, -e.x));
-    let dk = dot(o.q - a, nn);
-    if (dk > inner) { inner = dk; o.face = nn; o.edge = k; }
-    // the true distance outside: to the nearest point of the outline
-    let h = clamp(dot(o.q - a, e) / max(dot(e, e), 1e-9), 0.0, 1.0);
-    let off = o.q - (a + e * h);
-    let dl = length(off);
-    if (dl < outer) { outer = dl; near = select(nn, off / max(dl, 1e-6), dl > 1e-6); }
+    ns[k] = nn;
+    ds[k] = dot(o.q - a, nn);
+    inner = max(inner, ds[k]);
   }
-  if (inner > 0.0) {
-    o.d = outer;
-    o.face = near;
-  } else {
-    o.d = inner;
+  let soft = clamp(0.07 * s.a.w, 0.005, 0.015);
+  var sum = 0.0;
+  var g = vec2<f32>(0.0);
+  for (var k = 0; k < 10; k++) {
+    if (k >= n) { break; }
+    let e = exp((ds[k] - inner) / soft);
+    sum += e;
+    g += e * ns[k];
   }
+  o.d = inner + soft * log(max(sum, 1.0));
+  o.face = g / max(length(g), 1e-6);
   o.fw = vec2<f32>(cs * o.face.x - sn * o.face.y, sn * o.face.x + cs * o.face.y);
   return o;
 }

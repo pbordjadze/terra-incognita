@@ -1,6 +1,7 @@
 // The print, made as Hill and Adamson made theirs: the paper negative (writing paper, iodized, sensitised
-// with gallo-nitrate of silver, exposed in the camera, developed, fixed and waxed), its sky inked out by
-// hand, laid on a sheet of salted paper brushed with silver nitrate and printed out in the sun. The image
+// with gallo-nitrate of silver, exposed in the camera, developed, fixed and waxed; its sky left uninked
+// here, as they left some, so the day's weather shows), laid on a sheet of salted paper brushed with
+// silver nitrate and printed out in the sun. The image
 // lies in the paper's fibres: the negative's own uneven paper prints through as a mottle in the half tones,
 // the bold masses and edges come clear, and the browns run toward red and purple.
 
@@ -69,26 +70,17 @@ fn arrow(px: vec2<f32>) -> vec2<f32> {
   let c = (i.uv - 0.5) * vec2<f32>(1.0, u.full.y / u.full.x);
   let off = dot(c, c);
   var light = textureSample(neg, samp, i.uv).r;
-  let blur = 0.0014 + 0.008 * off;
+  let blur = 0.0012 + 0.008 * off;
   light = mix(light, 0.25 * (textureSample(neg, samp, i.uv + vec2(blur, 0.0)).r + textureSample(neg, samp, i.uv - vec2(blur, 0.0)).r
     + textureSample(neg, samp, i.uv + vec2(0.0, blur)).r + textureSample(neg, samp, i.uv - vec2(0.0, blur)).r), 0.7);
-  let raw = light;
   light *= 1.0 - 0.28 * smoothstep(0.08, 0.6, off);
   // the negative's density: silver iodide developed toward its shoulder
   var dn = 2.25 * (1.0 - exp(-1.6 * max(light, 0.0)));
   // its paper: the sheet's uneven thickness and its fibres hold back light of their own
   let mottle = fbm(mm * 0.28 + seed) - 0.5;
-  dn += 0.2 + 0.22 * mottle + 0.09 * (fibres(mm * 1.3, seed) - 0.5) + 0.08 * (fbm(mm * 0.07 + seed * 3.0) - 0.5);
-  // Hill's ink over the sky: brushed on the negative down to the hills' line and round the cairn, opaque,
-  // a hair off the edge where the hand went round it
-  let w = world_of(px * (u.res / u.full));
-  let edge = u.view.w + 0.05 + 0.07 * fbm(vec2<f32>(w.x * 0.8, seed)) + 0.02 * noise(vec2<f32>(w.x * 14.0, seed + 3.0));
-  let above = smoothstep(edge, edge + 0.04 + 0.03 * noise(vec2(w.x * 3.0, 1.0)), w.y);
-  let sky = smoothstep(1.0, 1.2, raw + 0.08 * (noise(mm * 0.9 + seed) - 0.5));
-  let ink = above * sky;
-  // the brush's strokes ran across the sky: the ink lies thicker in some, thinner in others
-  let stroke = fbm(vec2<f32>(mm.x * 0.02 + seed, mm.y * 0.16));
-  dn = mix(dn, 2.4, ink * (0.5 + 0.4 * smoothstep(0.35, 0.65, stroke)));
+  // (in the deep shadows, where the negative is thin, its fibres and mottle print through most)
+  let thin = 1.0 - smoothstep(0.4, 1.6, dn);
+  dn += 0.2 + (0.18 + 0.14 * thin) * mottle + (0.08 + 0.16 * thin) * (fibres(mm * 1.3, seed) - 0.5) + 0.08 * (fbm(mm * 0.07 + seed * 3.0) - 0.5);
   // printed out in the sun through the negative: as the print comes up, the shadows come first
   let through = pow(10.0, -dn);
   let printed = 1.0 - exp(-7.5 * through * u.t.z);

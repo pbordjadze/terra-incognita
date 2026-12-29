@@ -3,17 +3,17 @@
 
 use toy_kit::info::{self, Exhibit};
 
-/// The switches, in order: friction, the snow, the wind, the exposure.
+/// The switches, in order: friction, the snow, the wind, the lichen.
 pub const SWITCHES: [&str; 4] = [
     "Friction holds the stones",
     "Snow lies in its season",
     "The wind blows",
-    "The lens stays open",
+    "Lichen grows with the years",
 ];
 pub const FRICTION: usize = 0;
 pub const SNOW: usize = 1;
 pub const WIND: usize = 2;
-pub const LENS: usize = 3;
+pub const LICHEN: usize = 3;
 
 pub const DEMO: &str = "A cairn on Cairn Gorm. Drag a stone onto it and let go.";
 

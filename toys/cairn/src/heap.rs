@@ -33,6 +33,14 @@ impl Heap {
         Heap { world, metas }
     }
 
+    /// Nothing yet: the hill still being made.
+    pub fn empty() -> Heap {
+        Heap {
+            world: World::default(),
+            metas: Vec::new(),
+        }
+    }
+
     /// The loose stones' indices.
     pub fn loose(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.metas.len()).filter(|&i| !matches!(self.metas[i].who, Who::Hill | Who::Ground))
@@ -42,10 +50,10 @@ impl Heap {
         self.loose().count()
     }
 
-    /// A stone put down at (x, y): raised until it clears everything, and if what is under it is near,
-    /// set down on it as a hand sets a stone (it is let go there and its weight does the rest); else let
-    /// fall. Its index.
-    pub fn put(&mut self, meta: Meta, p: V2, a: f64) -> usize {
+    /// A stone put down at (x, y): raised until it clears everything, then, if what is under it is within
+    /// `set` (m), lowered onto it as a hand sets a stone; else let go where it is, to fall and knock and
+    /// come to rest where its weight finds support. Its index.
+    pub fn put(&mut self, meta: Meta, p: V2, a: f64, set: f64) -> usize {
         let mut b = stones::body(meta.seed, p, a);
         let mut tries = 0;
         while self.world.overlaps(&b) && tries < 80 {
@@ -57,8 +65,8 @@ impl Heap {
             c.p[1] = y;
             !w.overlaps(&c)
         };
-        let near = b.p[1] - 0.25;
-        if !free(near, &self.world) {
+        let near = b.p[1] - set;
+        if set > 0.0 && !free(near, &self.world) {
             let (mut lo, mut hi) = (near, b.p[1]);
             for _ in 0..16 {
                 let mid = 0.5 * (lo + hi);
@@ -110,16 +118,19 @@ impl Heap {
         !gone.is_empty()
     }
 
-    /// The hill's own walkers' stones, one more dropped (in turn): false once all are down. Each falls from
-    /// above its place and is left to settle a while.
+    /// The hill's own walkers' stones, one more laid (in turn): false once all are down. Each is set
+    /// into a hollow near its place and left to settle a while.
     pub fn walker(&mut self, k: usize) -> bool {
         let Some(&(m, x, a)) = stones::walkers().get(k) else {
             return false;
         };
-        let r = stones::stone(m.seed).0.r;
-        let y = stones::drop_height(&self.world, x, r);
-        // (set down from just above: drop_height is a hand's breadth over the heap)
-        self.put(m, [x, y - 0.04], a);
+        // a walker sets a stone into the lowest hollow near where they stand, as the core was laid
+        let shape = stones::stone(m.seed).0;
+        let p = match stones::settle(&self.world, shape, x, a) {
+            Some(b) => [b.p[0], b.p[1] + 0.004],
+            None => [x, stones::drop_height(&self.world, x, shape.r) - 0.04],
+        };
+        self.put(m, p, a, 0.25);
         true
     }
 
@@ -141,7 +152,7 @@ impl Heap {
             .collect()
     }
 
-    /// A gust from the south-west at `speed` (m/s) on every exposed stone: the drag on its face, pushing above
+    /// A gust from the west at `speed` (m/s) on every exposed stone: the drag on its face, pushing above
     /// its middle. With `wake`, a sleeping stone the gust could move is woken by it; without, only stones
     /// already moving feel it.
     pub fn gust(&mut self, speed: f64, wake: bool) {
@@ -158,14 +169,15 @@ impl Heap {
                 b.wake();
             }
             if !b.asleep {
-                // (the camera looks east: a south-westerly pushes across the picture to the left)
-                b.force[0] -= f;
-                b.torque += f * tall * 0.25;
+                // (the camera looks north-east: a westerly pushes across the picture to the right, and away)
+                b.force[0] += f * 0.7;
+                b.torque -= f * 0.7 * tall * 0.25;
             }
         }
     }
 
-    /// A frost: the ice under one stone lifts it a few millimetres and lets it down askew.
+    /// A frost: the ice growing under one stone heaves it up a centimetre or two and, as it thaws, lets it
+    /// down askew (frost heave: a winter of them walks a loose stone off a cairn).
     pub fn frost(&mut self, pick: u64) {
         let loose: Vec<usize> = self.loose().collect();
         if loose.is_empty() {
@@ -174,8 +186,8 @@ impl Heap {
         let i = loose[(pick % loose.len() as u64) as usize];
         let b = &mut self.world.bodies[i];
         b.wake();
-        b.p[1] += 0.004;
-        b.a += if pick & 1 << 20 == 0 { 0.02 } else { -0.02 };
+        b.p[1] += 0.012 + 0.01 * ((pick >> 8) & 0xff) as f64 / 255.0;
+        b.a += if pick & 1 << 20 == 0 { 0.07 } else { -0.07 };
     }
 
     /// Wakes the loose stones that touch nothing (a link's stone hung in the air, or sunk in another): the

@@ -54,8 +54,10 @@ impl Sound {
     }
 }
 
-/// The harp's strings, all on one note, a little out with each other as gut is.
+/// The harp's strings, all on one note, a little out with each other as gut is: each its own few cents
+/// off, unevenly (strings spaced evenly beat together like a clock).
 const STRINGS: usize = 10;
+const CENTS: [f32; STRINGS] = [-7.0, 3.0, -2.5, 8.0, -11.0, 5.5, 0.0, -4.0, 10.5, -6.0];
 /// The overtones the wind can find (2nd to 13th).
 const OVERTONES: usize = 12;
 const NOTE: f32 = 98.0;
@@ -96,6 +98,7 @@ struct Clack {
     age: f32,
     vel: f32,
     hz: f32,
+    size: f32,
     pan: f32,
     grate: bool,
     modes: [Svf; 3],
@@ -147,8 +150,10 @@ impl Voice {
             *c = Clack {
                 age: 0.0,
                 vel: h.vel.clamp(0.0, 1.0),
-                // a stone's ring: a fist-sized granite lump clacks near 2 kHz, a small one higher
-                hz: (220.0 / h.size.max(0.04)).clamp(700.0, 4200.0),
+                // a stone's ring, lower the bigger it is: a head-sized block of granite knocks near 500 Hz,
+                // a fist-sized one near 1 kHz
+                hz: (80.0 / h.size.max(0.03)).clamp(260.0, 2600.0),
+                size: h.size.clamp(0.03, 0.3),
                 pan: h.pan.clamp(-1.0, 1.0),
                 grate: h.grate,
                 modes: [Svf::default(); 3],
@@ -171,7 +176,8 @@ impl Voice {
                 let n = k as f32 + 2.0;
                 let d = (n - reach - 1.0) / 1.3;
                 let level = (-d * d).exp() * (0.4 + 0.6 * (b * 0.5 + 0.5)) / n.sqrt();
-                p.level.to(level * wind.sqrt(), 0.05);
+                // (louder as the wind rises: the harp swells with each gust)
+                p.level.to(level * wind * (1.6 - 0.6 * wind), 0.05);
             }
         }
     }
@@ -181,7 +187,7 @@ impl Synth for Voice {
     fn prepare(&mut self, rate: f64) {
         self.rate = rate as f32;
         for (i, string) in self.harp.iter_mut().enumerate() {
-            let out = 1.0 + 0.0035 * (i as f32 - 4.5);
+            let out = (CENTS[i] / 1200.0).exp2();
             for (k, p) in string.iter_mut().enumerate() {
                 p.tune(NOTE * out * (k as f32 + 2.0), self.rate);
             }
@@ -232,14 +238,16 @@ impl Synth for Voice {
                         0.02,
                     )
                 } else {
-                    (white * fall(c.age, 0.0015), 0.035)
+                    // a bigger stone rings longer, and its knock carries more weight
+                    (white * fall(c.age, 0.0015), 0.02 + 0.22 * c.size)
                 };
                 let mut v = 0.0;
                 for (m, f) in c.modes.iter_mut().zip([1.0, 1.63, 2.41]) {
                     v += m.tick(exc, c.hz * f, 0.06, sr).band;
                 }
                 // (the modes ring at about 1/q: a twelfth keeps a hard knock under the harp's own peak)
-                let v = rest(v * c.vel * fall(c.age, tau) * 0.08);
+                let weight = 0.5 + 4.0 * c.size;
+                let v = rest(v * c.vel * weight * fall(c.age, tau) * 0.06);
                 l += v * (0.5 - 0.5 * c.pan);
                 r += v * (0.5 + 0.5 * c.pan);
                 if c.age > 0.6 {

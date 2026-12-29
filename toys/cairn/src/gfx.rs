@@ -8,7 +8,7 @@ use toy_kit::Gpu;
 /// The most stones drawn (the hill's and the loose ones).
 pub const MOST: usize = 192;
 const STONE_FLOATS: usize = 28;
-const UNIFORM_FLOATS: usize = 28;
+const UNIFORM_FLOATS: usize = 32;
 const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 const COMMON: &str = include_str!("common.wgsl");
@@ -35,6 +35,8 @@ pub struct Frame {
     pub warm: f32,
     /// the arrow that passes the cairn on: its middle (px), how shown 0..1, its size (px)
     pub arrow: [f32; 4],
+    /// the cairn's top (m), the clouds' drift on the wind (m), spindrift 0..1, lichen shown 0..1
+    pub more: [f32; 4],
 }
 
 /// A stone as the shader takes it.
@@ -439,6 +441,10 @@ impl Gfx {
             f.arrow[1],
             f.arrow[2],
             f.arrow[3],
+            f.more[0],
+            f.more[1],
+            f.more[2],
+            f.more[3],
         ];
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));

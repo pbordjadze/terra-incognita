@@ -1,7 +1,8 @@
-// The exposure: the negative takes the scene's light over seconds, not at once (Hill and Adamson's exposures
-// ran from seconds to minutes), so what moves while the lens is open leaves a ghost and what stays is drawn
-// sharp. Each frame adds its share of the light to what the negative has had (the share is the frame's time
-// over the exposure's). Snow driving across the summit is a streak on it; cloud a veil.
+// The exposure: the negative takes the scene's light over a moment, not at once, so a stone that moves
+// fast leaves the blur of its motion and what stays is drawn sharp. Each frame adds its share of the light
+// to what the negative has had (the share is the frame's time over the exposure's). Over the scene, what the
+// air carries: cloud on the summit drifting through, snow falling slant on the wind, and spindrift, the
+// lying snow lifted by the gusts, streaming low over the summit and off the cairn's top to leeward (right).
 
 @group(0) @binding(1) var scene: texture_2d<f32>;
 @group(0) @binding(2) var before: texture_2d<f32>;
@@ -10,15 +11,48 @@
   let p = vec2<i32>(i.pos.xy);
   var e = textureLoad(scene, p, 0).r;
   let w = world_of(i.pos.xy);
-  // cloud on the summit: the far land gone first, the cairn veiled
+  let t = u.t.x;
+  let drift = u.more.y;
+  // cloud on the summit: torn banks of it blowing through, the far land going first
   let fog = u.weather.z;
-  let drift = fbm(vec2<f32>(w.x * 0.6 - u.t.x * 0.35, w.y * 0.9));
-  e = mix(e, 1.3, fog * (0.22 + 0.18 * drift));
+  let bank = smoothstep(0.45, 0.8, fbm(vec2<f32>(w.x * 0.5 - drift * 5.0, w.y * 0.8 + drift * 0.6)));
+  e = mix(e, 1.15, fog * (0.04 + 0.35 * bank));
+  // spindrift: wisps a hand's height over the snow, racing right on the gusts, seen where the ground is
+  // (behind the cairn, not through it) or in front of the cairn's foot
+  let spin = u.more.z;
+  let h = u.view.w;
+  let behind = textureLoad(scene, p, 0).g;
+  if (spin > 0.01) {
+    let run = drift * 60.0;
+    if (w.y < h - 0.27 && (behind > 0.5 || w.y < ground(w.x) + 0.05)) {
+      let dist = 4.2 * (h - ground(w.x)) / max(h - w.y, 0.02);
+      let g = vec2<f32>(w.x * dist / 4.2, dist);
+      let n = fbm(vec2<f32>((g.x - run) * 0.3 - 0.2 * g.y, g.y * 1.1));
+      let wisp = smoothstep(0.55, 0.85, n) * smoothstep(10.0, 5.0, dist);
+      e = mix(e, 1.25, wisp * spin * 0.5);
+    }
+    // and across the cairn's foot, a knee high, thinning upward
+    let above = w.y - ground(w.x);
+    if (behind < 0.5 && above > -0.05 && above < 0.5) {
+      let n3 = fbm(vec2<f32>((w.x - run * 0.9) * 1.6, above * 6.0 + run * 0.1));
+      let veil = smoothstep(0.5, 0.8, n3) * smoothstep(0.5, 0.05, above);
+      e = mix(e, 1.1, veil * spin * 0.7);
+    }
+    // off the cairn's top: a plume leaning down to leeward, widening and thinning as it goes
+    let lee = w.x + 0.15;
+    if (lee > 0.0 && behind > 0.5) {
+      let mid = u.more.x - 0.06 - 0.12 * lee;
+      let wide = 0.04 + 0.1 * lee;
+      let band = smoothstep(wide, 0.0, abs(w.y - mid));
+      let n2 = fbm(vec2<f32>((w.x - run) * 2.0, w.y * 3.0 - run * 0.2));
+      let plume = band * smoothstep(0.38, 0.72, n2) * exp(-lee * 0.8);
+      e = mix(e, 1.3, plume * spin * 0.8);
+    }
+  }
   // snow driven on the wind: each flake a short streak across the time the lens was open
   let fall = u.weather.w;
   if (fall > 0.0) {
     let lean = u.print.z;
-    let t = u.t.x;
     let q = vec2<f32>(w.x - w.y * lean, w.y) * vec2<f32>(26.0, 4.0) + vec2<f32>(-t * 60.0 * lean, t * 9.0);
     let c = cells(q);
     let flake = smoothstep(0.16, 0.0, c.x) * step(c.y, 0.5 * fall);

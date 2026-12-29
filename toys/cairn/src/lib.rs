@@ -13,6 +13,7 @@
 //! harp; the stones clack (`sound.rs`).
 
 pub mod gfx;
+mod hand;
 pub mod heap;
 pub mod passage;
 pub mod physics;
@@ -22,33 +23,22 @@ pub mod view;
 pub mod weather;
 pub mod words;
 
+use hand::{Hand, LIFT, WAIT, WAIT_TURN};
 use heap::Heap;
 use passage::Passage;
-use stones::{Meta, Rng, Who};
+use stones::{Rng, Who};
 use toy_kit::{gift, info, Ctx, Phase, PointerEvent, Synth, Toy};
 use view::Layout;
 use weather::{Day, Lying};
 
-/// The exposure (s): a stone moved while the lens is open leaves its ghost.
-const EXPOSURE: f64 = 0.45;
-/// How far above the finger a lifted stone hangs (points), so the finger doesn't hide it.
-const LIFT: f64 = 46.0;
-
-/// A stone in the hand.
-struct Hand {
-    id: u64,
-    seed: u16,
-    at: physics::V2,
-    a: f64,
-    v: physics::V2,
-    last: (f64, physics::V2),
-    /// a second finger turning it: its id and the angle of the line between the fingers
-    twist: Option<(u64, f64, [f64; 2])>,
-    finger: [f64; 2],
-}
+/// The exposure (s): a stone moving fast while the lens is open leaves the blur of its motion. (Hill and
+/// Adamson's took seconds to minutes; this is short enough that only what moves fast blurs.)
+const EXPOSURE: f64 = 0.05;
 
 pub struct Cairn {
     heap: Heap,
+    /// the hill being made, a slice at a time, until it is
+    making: Option<stones::Hill>,
     gfx: gfx::Gfx,
     sound: sound::Sound,
     /// the hill's walkers dropped so far, and the steps the last one has had to settle
@@ -77,12 +67,25 @@ pub struct Cairn {
     drawn: Vec<gfx::Drawn>,
     order: Vec<usize>,
     drawn_t: f64,
+    /// the wind's gusting (`gusts`): its slow wander, a gust coming and the gust's peak, its own random stream
+    lull: f64,
+    gust: f64,
+    peak: f64,
+    air: Rng,
+    /// how far the wind has carried the clouds and the spindrift (m of the picture)
+    drift: f64,
+    /// where to set the waiting stone, and what it was worked out for
+    nest: std::cell::Cell<Option<(f64, physics::V2)>>,
 }
 
 fn hit_of(k: &physics::Knock) -> sound::Hit {
     let mass = 17_000.0 * k.size.powi(3);
+    // how hard: the speed the knock took out of the stone, and the weight behind it (a big stone's knock
+    // carries further)
+    let speed = k.impulse / mass.max(0.1);
+    let weight = (mass / 40.0).sqrt().clamp(0.3, 1.6);
     sound::Hit {
-        vel: (k.impulse / mass.max(0.1) / 1.6).clamp(0.0, 1.0) as f32,
+        vel: (speed / 1.6 * weight).clamp(0.0, 1.0) as f32,
         size: k.size as f32,
         pan: (k.at[0] / 2.0).clamp(-1.0, 1.0) as f32,
         grate: false,
@@ -100,6 +103,31 @@ impl Cairn {
         if d != self.today.0 {
             self.today = (d, weather::day(d), weather::lying(d));
         }
+    }
+
+    /// The hill made a few stones at a time (a few milliseconds' worth); true once it is, and the cairn
+    /// stands on it.
+    fn make_hill(&mut self) -> bool {
+        if let Some(h) = self.making.as_mut() {
+            let start = toy_kit::work_clock();
+            loop {
+                if h.run(8) {
+                    break;
+                }
+                let spent = start.zip(toy_kit::work_clock()).map(|(a, now)| now - a);
+                // (in the check, with no clock, a fixed share a slice)
+                if spent.is_none_or(|s| s > 0.006) {
+                    return false;
+                }
+            }
+            if let Some(h) = self.making.take() {
+                stones::keep_hill(h);
+            }
+        }
+        if self.heap.metas.is_empty() {
+            self.heap = Heap::bare();
+        }
+        true
     }
 
     /// The hill's walkers' stones, dropped one by one, each given its moment to settle. True when all are.
@@ -141,109 +169,6 @@ impl Cairn {
             .any(|i| self.heap.metas[i].who == Who::Mine && self.heap.world.bodies[i].asleep)
     }
 
-    fn release(&mut self, ctx: &mut Ctx) {
-        let Some(h) = self.hand.take() else {
-            return;
-        };
-        let m = Meta {
-            seed: h.seed,
-            day: self.day_now().clamp(0.0, u16::MAX as f64) as u16,
-            who: Who::Mine,
-        };
-        let i = self.heap.put(m, h.at, h.a);
-        // a stone is set down, not thrown: most of the hand's speed stays with the hand
-        let v = [
-            (h.v[0] * 0.3).clamp(-0.5, 0.5),
-            (h.v[1] * 0.3).clamp(-0.5, 0.2),
-        ];
-        self.heap.world.bodies[i].v = v;
-        self.next = (self.rng.u64() & 0xffff) as u16;
-        self.left_for_you = None;
-        ctx.haptic();
-    }
-
-    fn down(&mut self, e: &PointerEvent) {
-        let a = self.arrow_at();
-        if self.hand.is_none() && self.arrow > 0.5 && (e.x - a[0]).hypot(e.y - a[1]) < 34.0 {
-            self.arrow_down = Some(e.id);
-        } else if let Some(h) = self.hand.as_mut() {
-            if h.twist.is_none() && h.id != e.id {
-                let d = [e.x - h.finger[0], e.y - h.finger[1]];
-                h.twist = Some((e.id, d[1].atan2(d[0]), [e.x, e.y]));
-            }
-        } else {
-            self.grab(e);
-        }
-    }
-
-    fn moved(&mut self, e: &PointerEvent) {
-        let w = self.layout.world([e.x, e.y - LIFT]);
-        let Some(h) = self.hand.as_mut() else {
-            return;
-        };
-        if h.id == e.id {
-            let dt = (e.t - h.last.0).max(1e-3);
-            let v = [(w[0] - h.last.1[0]) / dt, (w[1] - h.last.1[1]) / dt];
-            h.v = [h.v[0] * 0.6 + v[0] * 0.4, h.v[1] * 0.6 + v[1] * 0.4];
-            h.last = (e.t, w);
-            h.at = [
-                w[0].clamp(-stones::REACH, stones::REACH),
-                w[1].clamp(-1.0, 3.4),
-            ];
-            h.finger = [e.x, e.y];
-        } else if let Some((id, a0, _)) = h.twist.filter(|t| t.0 == e.id) {
-            let d = [e.x - h.finger[0], e.y - h.finger[1]];
-            let a1 = d[1].atan2(d[0]);
-            // (screen y runs down: a turn on the glass is the other way in the world)
-            h.a -= a1 - a0;
-            h.twist = Some((id, a1, [e.x, e.y]));
-        }
-    }
-
-    fn up(&mut self, ctx: &mut Ctx, e: &PointerEvent) {
-        if self.arrow_down == Some(e.id) {
-            self.arrow_down = None;
-            if e.phase == Phase::Up {
-                self.ask = true;
-                ctx.haptic();
-            }
-            return;
-        }
-        let Some(h) = self.hand.as_mut() else {
-            return;
-        };
-        if h.twist.is_some_and(|t| t.0 == e.id) {
-            h.twist = None;
-        } else if h.id == e.id {
-            if e.phase == Phase::Up {
-                self.release(ctx);
-            } else {
-                self.hand = None;
-            }
-        }
-    }
-
-    fn grab(&mut self, e: &PointerEvent) {
-        let w = self.layout.world([e.x, e.y - LIFT]);
-        let a = self.rng.range(0.0, std::f64::consts::TAU);
-        self.hand = Some(Hand {
-            id: e.id,
-            seed: self.next,
-            at: w,
-            a,
-            v: [0.0; 2],
-            last: (e.t, w),
-            twist: None,
-            finger: [e.x, e.y],
-        });
-        self.sound.hit(sound::Hit {
-            vel: 0.5,
-            size: 0.12,
-            pan: (w[0] / 2.0).clamp(-1.0, 1.0) as f32,
-            grate: true,
-        });
-    }
-
     fn physics(&mut self, dt: f64) {
         self.clock += dt;
         let gale = self.passage.as_ref().and_then(|p| p.gale.map(|g| g.0));
@@ -274,11 +199,29 @@ impl Cairn {
         }
     }
 
-    /// The wind on the summit now (m/s): the day's, gusting.
+    /// The wind on the summit now (m/s): the day's mean, gusting.
     fn wind_now(&self) -> f64 {
-        let base = self.today.1.gust * 0.55;
-        let g = 0.5 + 0.5 * (self.t * 0.37).sin() * (self.t * 0.13 + 1.0).cos();
-        base * (0.7 + 0.45 * g)
+        let base = self.today.1.gust * 0.5;
+        base * (1.0 + self.lull + self.gust).clamp(0.3, 2.2)
+    }
+
+    /// The wind's gusting, moved on by `dt`: a slow wander about the day's mean (a few seconds long), and
+    /// now and then a gust that rises in a second and dies away in a few. What the harp sings, the
+    /// spindrift and the clouds all follow it.
+    fn gusts(&mut self, dt: f64) {
+        if dt <= 0.0 {
+            return;
+        }
+        let tau = 4.0;
+        // (a uniform draw has a third of a normal's variance)
+        let n = self.air.range(-1.0, 1.0) * 3f64.sqrt();
+        self.lull += -self.lull * dt / tau + 0.3 * (2.0 * dt / tau).sqrt() * n;
+        self.lull = self.lull.clamp(-0.6, 0.8);
+        if self.air.f() < dt * 0.2 {
+            self.peak = self.air.range(0.35, 0.9);
+        }
+        self.gust += (self.peak - self.gust) * (1.0 - (-dt / 0.7).exp());
+        self.peak *= (-dt / 2.0).exp();
     }
 
     /// The print's frame: the light, the weather lying and falling, the exposure's share.
@@ -304,10 +247,24 @@ impl Cairn {
         } else {
             0.0
         };
-        let share = if self.on[words::LENS] && !self.still {
-            1.0 - (-dt / EXPOSURE).exp()
-        } else {
+        let share = if self.still {
             1.0
+        } else {
+            1.0 - (-dt / EXPOSURE).exp()
+        };
+        let top = self
+            .heap
+            .loose()
+            .filter(|&i| self.heap.world.bodies[i].p[0].abs() < stones::CORE_HALF)
+            .map(|i| self.heap.world.bodies[i].top())
+            .fold(stones::CORE_TALL, f64::max);
+        let gale = self.passage.as_ref().and_then(|p| p.gale.map(|g| g.0));
+        let blow = gale.unwrap_or(wind);
+        // spindrift: lying snow lifted once the wind passes about 7 m/s
+        let spin = if snow_on && !self.still {
+            ((blow - 7.0) / 14.0).clamp(0.0, 1.0) * (lying.snow / 5.0).clamp(0.0, 1.0)
+        } else {
+            0.0
         };
         let k = (self.develop / passage::DEVELOP).clamp(0.0, 1.0);
         gfx::Frame {
@@ -348,6 +305,12 @@ impl Cairn {
                 self.arrow as f32,
                 (self.layout.ppp * 15.0) as f32,
             ],
+            more: [
+                top as f32,
+                (self.drift % 1000.0) as f32,
+                spin as f32,
+                if self.on[words::LICHEN] { 1.0 } else { 0.0 },
+            ],
         }
     }
 
@@ -367,6 +330,10 @@ impl Cairn {
         });
         self.order.extend(loose);
         self.drawn.clear();
+        for (seed, b) in stones::foreground() {
+            // (a glint below zero: sunk in the snow)
+            self.drawn.push(drawn(b, *seed, 80.0, -1.0));
+        }
         for &i in &self.order {
             let (b, m) = (&self.heap.world.bodies[i], &self.heap.metas[i]);
             self.drawn.push(drawn(
@@ -379,6 +346,9 @@ impl Cairn {
         if let Some(h) = &self.hand {
             let b = stones::body(h.seed, h.at, h.a);
             self.drawn.push(drawn(&b, h.seed, 0.0, 0.0));
+        } else if self.passage.is_none() {
+            let b = stones::body(self.next, WAIT, WAIT_TURN);
+            self.drawn.push(drawn(&b, self.next, 0.0, 0.0));
         }
     }
 }
@@ -404,7 +374,8 @@ impl Toy for Cairn {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let mut c = Cairn {
-            heap: Heap::bare(),
+            heap: Heap::empty(),
+            making: (!stones::hill_made()).then(stones::Hill::new),
             gfx: gfx::Gfx::new(&ctx.gpu),
             sound: sound::Sound::default(),
             built: 0,
@@ -429,6 +400,12 @@ impl Toy for Cairn {
             drawn: Vec::with_capacity(gfx::MOST),
             order: Vec::with_capacity(gfx::MOST),
             drawn_t: 0.0,
+            lull: 0.0,
+            gust: 0.0,
+            peak: 0.0,
+            air: Rng::new(0xA1E0),
+            drift: 0.0,
+            nest: std::cell::Cell::new(None),
         };
         c.sound.on.set(1.0);
         c.weather_now();
@@ -436,6 +413,9 @@ impl Toy for Cairn {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        if !self.make_hill() {
+            return false;
+        }
         let built = self.build(std::time::Duration::from_millis(6));
         self.gfx.ready() && built
     }
@@ -475,16 +455,27 @@ impl Toy for Cairn {
         self.t = t;
         self.now = gift::now();
         self.weather_now();
-        if self.built < stones::walkers().len() || self.settling > 0 {
+        if self.make_hill() && (self.built < stones::walkers().len() || self.settling > 0) {
             self.build(std::time::Duration::from_millis(4));
         }
         self.develop += dt;
+        self.gusts(dt);
+        let mut days = 0.0;
         if let Some(p) = self.passage.as_mut() {
+            let before = p.shown();
             p.run(dt, &mut self.heap);
+            days = p.shown() - before;
             if p.done() {
                 self.passage = None;
             }
         }
+        // the clouds go with the wind, and race as the days run by
+        let carried = if self.on[words::WIND] {
+            self.wind_now()
+        } else {
+            0.0
+        };
+        self.drift += dt * carried * 0.0025 + days * 0.04;
         self.physics(dt);
         let want = if self.hand.is_none() && self.passage.is_none() && self.mine_rests() {
             1.0
@@ -500,7 +491,7 @@ impl Toy for Cairn {
         let gale = self.passage.as_ref().and_then(|p| p.gale.map(|g| g.0));
         self.sound
             .wind
-            .set((gale.unwrap_or(wind) / 45.0).clamp(0.0, 1.0) as f32);
+            .set((gale.unwrap_or(wind) / 30.0).clamp(0.0, 1.0) as f32);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -580,22 +571,21 @@ impl Toy for Cairn {
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let l = &self.layout;
-        let top = self
-            .heap
-            .loose()
-            .map(|i| self.heap.world.bodies[i].top())
-            .fold(stones::CORE_TALL, f64::max);
+        // (where a finger goes to hold a stone just over that place: it hangs LIFT above the finger)
+        let hold = |w: physics::V2| {
+            let p = l.point(w);
+            [p[0], p[1] + LIFT]
+        };
+        let nest = self.nest();
         vec![
-            ("top".into(), l.point([0.02, top + 0.1])),
+            // (a hand's breadth over its nest: let go there it drops, knocks and settles)
+            ("top".into(), hold([nest[0], nest[1] + 0.14])),
             (
                 "shoulder".into(),
-                l.point([-0.42, stones::core_top(-0.42) + 0.4]),
+                hold([-0.42, stones::core_top(-0.42) + 0.3]),
             ),
-            ("edge".into(), l.point([0.8, stones::core_top(0.8) + 0.3])),
-            (
-                "ground".into(),
-                l.point([-0.7, stones::ground(-0.7) - 0.35]),
-            ),
+            ("edge".into(), hold([0.8, stones::core_top(0.8) + 0.25])),
+            ("ground".into(), l.point(WAIT)),
             ("arrow".into(), self.arrow_at()),
         ]
     }
@@ -616,8 +606,9 @@ impl Toy for Cairn {
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let l = &self.layout;
-        let from = l.point([-0.7, stones::ground(-0.7) - 0.35]);
-        let top = l.point([0.05, stones::CORE_TALL + 0.2]);
+        let from = l.point(WAIT);
+        let nest = self.nest();
+        let top = l.point([nest[0], nest[1] + 0.1]);
         let to = [top[0], top[1] + LIFT];
         Some(info::Demo::new(
             words::DEMO,

@@ -5,8 +5,9 @@ use crate::physics::V2;
 
 /// Cairn Gorm's summit (lon, lat).
 pub const PLACE: (f64, f64) = (-3.6423, 57.1171);
-/// The camera's eye height, where the horizon falls (m).
-pub const HORIZON: f64 = 0.95;
+/// The camera's eye height, where the horizon falls (m): a little under the cairn's top, so the cairn
+/// stands up into the sky and the far hills run behind its middle.
+pub const HORIZON: f64 = 1.05;
 
 /// The picture on a screen: pixels a metre, and the world point at its middle.
 #[derive(Clone, Copy, Debug)]
@@ -20,10 +21,10 @@ pub struct Layout {
 impl Layout {
     pub fn new(size: [u32; 2], ppp: f64) -> Layout {
         let (w, h) = (size[0].max(1) as f64, size[1].max(1) as f64);
-        // the cairn and its hill across the width, the sky's height above it, on any screen
-        let scale = (w / 2.25).min(h / 4.0).max(1e-3);
-        // the summit's ground under the cairn sits low in the picture
-        let center = [0.0, (h * 0.77 - h * 0.5) / scale];
+        // the cairn across two thirds of the width, with the summit to either side of it, on any screen
+        let scale = (w / 2.75).min(h / 4.4).max(1e-3);
+        // the cairn's foot two thirds of the way down: the summit's snow and blocks in front of it
+        let center = [0.0, (h * 0.66 - h * 0.5) / scale];
         Layout {
             size: [w, h],
             ppp: if ppp.is_finite() && ppp > 0.0 {
@@ -70,9 +71,13 @@ pub fn sun_at(secs: f64) -> (f64, f64) {
     (el, az.rem_euclid(std::f64::consts::TAU))
 }
 
+/// Where the camera looks: north-east from the summit (radians from north), toward Bynack More.
+pub const FACING: f64 = 0.785_398_163_397_448_3;
+
 /// The light a calotype is made by: the sun now if it is up, or else the day's noon sun (a paper negative
-/// needs daylight). As the shader takes it (the camera looks east, along the plateau: x is south across the
-/// picture, y up, z west toward the camera), and how strong.
+/// needs daylight). As the shader takes it (the camera looks north-east, so the midday sun stands behind it
+/// to the right: x is south-east across the picture, y up, z south-west toward the camera), and how
+/// strong.
 pub fn light(secs: f64) -> ([f64; 3], f64) {
     let (mut el, mut az) = sun_at(secs);
     if el < 0.07 {
@@ -80,7 +85,11 @@ pub fn light(secs: f64) -> ([f64; 3], f64) {
         (el, az) = sun_at(noon);
     }
     let el = el.max(0.05);
-    let v = [-az.cos() * el.cos(), el.sin(), -az.sin() * el.cos()];
+    let v = [
+        (az - FACING).sin() * el.cos(),
+        el.sin(),
+        -(az - FACING).cos() * el.cos(),
+    ];
     (v, (0.55 + 1.6 * el.sin()).min(1.0))
 }
 
