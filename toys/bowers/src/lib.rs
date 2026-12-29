@@ -464,7 +464,7 @@ impl Toy for Bowers {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Satin bowerbirds in the Bunya Mountains lay blue things on the court of their bower, and steal them from each other's.",
-            "A male at home flies at a thief, who drops what he holds. Which court does the female visit? The one with the most blue. Level, she waits for one to lead.",
+            "A male at home flies at a thief, who drops his prize. Which court does the female visit? The one with the most blue. Level, she waits for one to lead.",
             "The rules are above.",
             "Hold your half and drag: your bird, banded in your colour, follows. Lift, and he flies home to guard. Each round she chooses you is tied on your stake.",
         ]))
