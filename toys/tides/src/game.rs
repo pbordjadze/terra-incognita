@@ -16,6 +16,8 @@ use toy_kit::together::{Line, News};
 
 /// Seconds without a lead before a guide goes on by themselves.
 const IDLE: f32 = 6.0;
+/// Seconds without a lead before a guide goes back by themselves to pull out one of theirs who is stuck.
+const IDLE_STUCK: f32 = 2.0;
 /// The most friends kept (the room holds four).
 const FRIENDS: usize = 7;
 
@@ -106,6 +108,8 @@ pub struct Game {
     pub marks: Vec<Mark>,
     /// walkers brought across this tide, everyone's
     pub round_across: u32,
+    /// a friend left during this tide
+    parted: bool,
 }
 
 /// The channels' meander for a round of a bay.
@@ -144,6 +148,7 @@ impl Game {
             banked: 0,
             marks: Vec::with_capacity(MARKS),
             round_across: 0,
+            parted: false,
         };
         g.start(0, true);
         g
@@ -155,6 +160,7 @@ impl Game {
         self.laid = self.age;
         self.flooded = START;
         self.round_across = 0;
+        self.parted = false;
         let before = Channels::at(phase(round.wrapping_sub(1), self.seed));
         self.now = Channels::at(phase(round, self.seed));
         let spring = 0.5 + 0.5 * tide::spring(self.age);
@@ -191,7 +197,9 @@ impl Game {
 
     /// Everyone on the sand is across or home.
     fn all_done(&self) -> bool {
-        self.mine.done()
+        // a tide a friend left part way through runs on at its own pace, as it does on their phone
+        !self.parted
+            && self.mine.done()
             && self.own.as_ref().is_none_or(|p| p.done())
             && self
                 .friends
@@ -287,7 +295,12 @@ impl Game {
             .map(|f| f.shown)
             .chain(self.own.as_ref().map(|p| p.guide))
             .collect();
-        if self.mine.idle > IDLE {
+        let stuck = self
+            .mine
+            .walkers
+            .iter()
+            .any(|w| matches!(w.state, State::Stuck(..)));
+        if self.mine.idle > IDLE || (stuck && self.mine.idle > IDLE_STUCK) {
             self.mine.autopilot(&self.bay, late);
         }
         let h = self.mine.step(&self.bay, dt, &helpers);
@@ -467,6 +480,7 @@ impl Game {
         }
         for (p, s) in at {
             self.mark(p, s, Kind::Went);
+            self.parted = true;
         }
     }
 
@@ -628,6 +642,44 @@ mod tests {
             .count();
         let wet = keeper.bay.wet.iter().filter(|w| **w).count();
         assert!(differ * 500 < wet, "{differ} of {wet} cells differ");
+    }
+
+    /// A guide led out past the Sée and then left alone goes back to pull out a walker stuck behind.
+    #[test]
+    fn led_then_left() {
+        let mut g = Game::new(19.541_666, 1);
+        g.mine = Party::new(lane(1));
+        g.seat = 1;
+        let mut line = Line::default();
+        let dt = 1.0 / 24.0;
+        let lerp =
+            |a: [f32; 2], b: [f32; 2], f: f32| [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+        let (east, ford, mount) = ([-0.5, 1.6], [0.1, 2.3], [0.3, 5.68]);
+        for i in 0..(45 * 24) {
+            let t = i as f32 * dt;
+            let at = if (4.0..7.0).contains(&t) {
+                Some(lerp(g.mine.guide, east, 0.1))
+            } else if (8.0..12.0).contains(&t) {
+                Some(lerp(east, ford, (t - 8.0) / 4.0))
+            } else if (14.0..23.0).contains(&t) {
+                Some(lerp(ford, mount, (t - 14.0) / 9.0))
+            } else {
+                None
+            };
+            if let Some(p) = at {
+                g.lead(p, false);
+            }
+            g.step(&mut line, dt);
+        }
+        // left alone after leading, the guide has gone back for whoever the sand took
+        assert!(
+            !g.mine
+                .walkers
+                .iter()
+                .any(|w| matches!(w.state, State::Stuck(..))),
+            "{:?}",
+            g.mine.walkers.iter().map(|w| w.state).collect::<Vec<_>>()
+        );
     }
 
     /// Left alone, at springs, at the mean and at neaps: who gets across in the first tides.
