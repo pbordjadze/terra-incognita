@@ -22,3 +22,36 @@ Judged from the half-size film and stills of `plans/start.json`, as a critic wou
   noise than to strokes; on a phone the diver from the 12 m ledge is small; the cutaway under the water is
   dark and the floor's sand thin; in a lull the wait for a set can run ten seconds, which makes a show
   close to a minute; the band's son under it all is quiet next to the surf.
+
+## Round 1 (Dec 28, 2026): ship: no
+
+The critic's verdict, in short: a lovely two-colour print, and the white-water entry (column, arms up,
+boats) good and immediate; but the game does not read from the picture. The swells march down the
+screen as rows of scallops and the gulch is a thin dark strip, so a newcomer cannot see which wave is
+his or when the cove is deep; big and small flags look alike, with pips like dominoes; a miss is only a
+small splash. Ranked: show the cove's depth (water rising, rocks showing when shallow); flags plainly
+different in size, pips gone; a miss's own beat (a thud, the crowd's oof and slump); a cliff that feels
+35 m tall; the cliff painted in flat cel shapes, not a filter. "Timing is everything." is brochure.
+
+Fixed, weakest first:
+- **The cove reads.** Rocks either side of the landing stand out of the water when the gulch has
+  drained and go under in a surge; a surge rolls in from the mouth as a white front to the cliff's
+  foot; a fisherman's boat is moored out where the diver's wave must be when he goes, rides each crest
+  up as it passes, and rows to a new mooring for each ledge (in to the mouth with the dive's time off),
+  so "his wave" is the one lifting the boat. The rules say so in a line.
+- **The hit lands.** An entry's first drawing is held a beat (0.33 s for white water and the shallows,
+  0.17 s for clean) with a fan of white spray, or a puff of sand and a bonk, round where he went in;
+  the column rises after it; the new flag drops onto the string with a bounce. A bombo's blow and the
+  crowd's rising "o-le" at once for white water, an "ah" for clean.
+- **The miss is its own thing.** A thud on the floor, the wood block and the boing, the crowd's falling
+  "oof" with their hands to their faces and heads down, and the diver's sandal hung on the string.
+- **The score.** White water hangs a big cut banner (a sun cut through it, no pips), clean water a small
+  plain sheet a third its size, the shallows the sandal; the best show's string is paler and smaller.
+- **The cliff** is painted in flat strata with hard edges and flat shadows under the ledges.
+- Lulls are shorter and the show turns over faster (a white window of about 0.7 s at the low ledge);
+  a touch after a show starts the next at once; "Timing is everything." is gone from the museum card.
+
+Left: the cliff's 35 m (fix 4). The diver is drawn four times a man's size so he reads on a phone, and
+the three ledges keep the climb; a smaller diver or a taller frame would cost more than it gives. The
+ledges' flat shadows and the boat far out help the scale a little. The rocks' white-water line on the
+cliff (a barnacle band) is painted but small.

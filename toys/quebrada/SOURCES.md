@@ -27,10 +27,13 @@ gravity, no air drag (from 12 m 1.7 s, 24 m 2.4 s, 35 m 2.8 s); with drag it wou
 Drawn or invented: the trough's depth (1.8 m; the pages give 4.8 to 5.8 m as the waves come and go, and the
 Acapulco page has the early divers going "from up to 45 meters (148 ft) into a pool no more than 4 meters
 (13 ft) deep"); the surge's shape and how long the cove stays
-full; the swell's timing (sets of three to five big waves between lulls of one to three small ones, five
-to six seconds apart: real Pacific swell runs longer, but a show had to fit in a minute); where the
-divers land; the three grades (white water from 5.3 m, clean from 3.6 m); the paper flags; the crowd in
-sombreros in front; the cutaway, drawn twice as deep as it is so its metres read against the cliff, and
+full; the swell's timing (sets of three to five big waves four to five seconds apart between lulls of one
+or two small ones: real Pacific swell runs longer, but a show had to fit in a minute); where the divers
+land; the three grades (white water from 5.15 m, clean from 3.6 m); the rocks either side of the landing
+and how high they stand; the fisherman's boat moored where a diver's wave must be when he goes (a
+reader's mark, not something the pages say the divers use: they say only that the divers watch the
+waves); the white front a surge rolls in with; the paper flags and the sandal on the string; the crowd
+in sombreros in front and its shouts; the cutaway, drawn twice as deep as it is so its metres read against the cliff, and
 the diver drawn far larger than a man would be on a 35 m cliff (both a cartoon's licence). Nothing in the
 toy hurts anyone: a shallow dive ends in the cartoon's bump and stars.
 
@@ -86,7 +89,7 @@ guitarrón's bass playing a son in six-eight under it all, quieter while a diver
 the reader's diver stands ready; a slide whistle down the length of the drop (the cartoons' sign for it);
 the splash and its thump, sized by the depth; two trumpets playing a fanfare in the manner of a diana for
 a dive into white water, a step higher for each in a row, and again for a new best show; a strum for clean
-water; a wood block and a jaw harp's boing for the shallows; the surf in the gulch swelling with each surge;
+water; a wood block, a thud and a jaw harp's boing for the shallows; a bombo's blow at the moment of a white-water entry; the crowd's shouts (many throats as a buzz through two vowel formants: a rising "o-le" for white water, an "ah" for clean, a falling "oof" for the shallows); the surf in the gulch swelling with each surge;
 the crowd's murmur and roar; a gust's whoosh as the flags blow off. A touch that sends no one is answered
 by a strum.
 
