@@ -112,21 +112,27 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// Each light's place and card words in every wing of the museum (`Kind::ALL`'s order), from its toy's labels.
+type Wings = (Vec<[[f64; 2]; 4]>, Vec<[[&'static str; 3]; 4]>);
+fn in_every_wing(doors: &[Door]) -> Wings {
+    doors
+        .iter()
+        .map(|d| {
+            let m = (d.museum)();
+            let all = toy_kit::info::Kind::ALL;
+            (
+                all.map(|k| crate::halls::spot(d, &m, k)),
+                all.map(|k| crate::halls::words(d, &m, k)),
+            )
+        })
+        .unzip()
+}
+
 impl Life {
     pub fn new() -> Life {
         let doors = doors();
         let n = doors.len();
-        let (wings, words) = doors
-            .iter()
-            .map(|d| {
-                let m = (d.museum)();
-                let all = toy_kit::info::Kind::ALL;
-                (
-                    all.map(|k| crate::halls::spot(d, &m, k)),
-                    all.map(|k| crate::halls::words(d, &m, k)),
-                )
-            })
-            .unzip();
+        let (wings, words) = in_every_wing(&doors);
         Life {
             company: doors.iter().map(|d| play::company(d.id)).collect(),
             thread: None,
@@ -145,6 +151,21 @@ impl Life {
             new: vec![false; n],
             away: Vec::new(),
         }
+    }
+
+    /// The lights' own lists made to fit `doors` again (a test that adds lights: `scale_tests.rs`).
+    #[cfg(test)]
+    pub(crate) fn fit(&mut self) {
+        let n = self.doors.len();
+        self.glint_at = (0..n).map(|i| 1.5 + i as f64 * 1.37).collect();
+        self.stir_at = vec![-100.0; n];
+        self.new = vec![false; n];
+        self.ringed = vec![false; n];
+        self.kept.clear();
+        self.fan = None;
+        self.company = self.doors.iter().map(|d| play::company(d.id)).collect();
+        (self.wings, self.words) = in_every_wing(&self.doors);
+        self.now = self.doors.iter().map(|d| d.at).collect();
     }
 
     pub fn update(&mut self, t: f64, dt: f64) {
