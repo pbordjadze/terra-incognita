@@ -83,3 +83,45 @@ fn holding_one_line_is_burnt_soon() {
         "{quick} runs ended within 1.5 s of their start"
     );
 }
+
+/// Moving at all beats holding still: a thumb that swipes to a new line now and then, blind to the fire,
+/// lasts at least as long as one that never moves (the sticks fall on a line held); seeing the fire
+/// (the pilot, `the_fire_leaves_a_way_through`) is what makes runs long.
+#[test]
+fn moving_beats_holding_still() {
+    let mean_run = |swipe: bool| {
+        let mut runs = Vec::new();
+        for seed in 1..=4u64 {
+            let mut w = World::new(seed, 6.0);
+            let mut rng = crate::rng::Rng::new(seed);
+            w.run.thumb(0.0, true);
+            let (mut since, mut next) = (0.0, 0.0);
+            for _ in 0..(60 * 120) {
+                if swipe {
+                    next -= 1.0 / 60.0;
+                    if next <= 0.0 {
+                        w.run.thumb(rng.signed() * 5.0, false);
+                        next = 0.4 + rng.unit() * 0.8;
+                    }
+                }
+                w.step(1.0 / 60.0);
+                since += 1.0 / 60.0;
+                if !w.run.going() {
+                    runs.push(since);
+                    since = 0.0;
+                    for _ in 0..40 {
+                        w.step(1.0 / 60.0);
+                    }
+                    w.run.thumb(0.0, true);
+                }
+            }
+        }
+        runs.iter().sum::<f64>() / runs.len().max(1) as f64
+    };
+    let (still, swiping) = (mean_run(false), mean_run(true));
+    eprintln!("a run: still {still:.1} s, swiping blind {swiping:.1} s");
+    assert!(
+        swiping > still,
+        "swiping {swiping:.1} s against still {still:.1} s"
+    );
+}

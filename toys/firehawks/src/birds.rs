@@ -145,6 +145,13 @@ impl Life {
         false
     }
 
+    /// The kites on their way back with a stick go back to wheeling (a new kite isn't the old one's line).
+    pub fn recall(&mut self) {
+        for k in self.kites.iter_mut().filter(|k| k.doing == Doing::Aim) {
+            k.doing = Doing::Wheel;
+        }
+    }
+
     /// Whether a kite is on its way back with a stick for the reader's line.
     pub fn aiming(&self) -> bool {
         self.kites.iter().any(|k| k.doing == Doing::Aim)

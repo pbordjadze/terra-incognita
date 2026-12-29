@@ -73,6 +73,10 @@ pub struct World {
     pub aim: f64,
     /// the line the kite now on its way back is aiming for
     pub aim_x: f64,
+    /// how long the reader's kite has kept to one line (s), and that line: the kites drop sticks only on
+    /// a line held
+    pub held: f64,
+    held_x: f64,
     /// whether the kite has been clear of tall flames since it came in (a new kite can't burn in the
     /// fire it arrived in)
     pub clear: bool,
@@ -97,6 +101,8 @@ impl World {
             took: 0,
             aim: 1.0,
             aim_x: 0.0,
+            held: 0.0,
+            held_x: 0.0,
             clear: true,
             marks: Vec::new(),
         };
@@ -136,7 +142,10 @@ impl World {
                 self.fresh = 0.0;
                 self.fell = None;
                 self.took = 0;
-                self.aim = 1.0;
+                // and no kite already on its way back with a stick for the last kite's line
+                self.life.recall();
+                self.aim = 3.0;
+                self.held = 0.0;
                 self.clear = false;
                 let x = self.pilot();
                 self.run.x = x;
@@ -188,7 +197,7 @@ impl World {
         self.events.extend(self.run.take_events());
     }
 
-    /// The kites' answer to a reader that holds its line: every few seconds (fewer as the pace rises) one
+    /// The kites' answer to a reader that holds its line: every few seconds (more often as the pace rises), while it has kept to one line, one
     /// is sent back with a burning stick to drop on the kite's line a couple of seconds ahead, as oncoming
     /// traffic comes down your lane. It drops where the kite was when it was sent.
     fn send(&mut self, dt: f64) {
@@ -201,8 +210,16 @@ impl World {
         if !self.run.going() || !self.fire.on[CARRY] {
             return;
         }
+        // a kite that keeps moving across is no lane to aim at
+        if (self.run.x - self.held_x).abs() > 1.5 {
+            self.held_x = self.run.x;
+            self.held = 0.0;
+        }
+        self.held += dt;
         self.aim -= dt;
-        if self.aim <= 0.0 {
+        if self.aim <= 0.0 && self.held < 1.2 {
+            self.aim = 0.3;
+        } else if self.aim <= 0.0 {
             let sent = self.life.send(lead);
             self.aim = if sent {
                 (5.0 - (self.run.speed - 9.0) * 0.2).max(2.4)
