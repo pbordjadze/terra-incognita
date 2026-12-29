@@ -40,27 +40,59 @@ pub fn prime(pen: &mut Pen, v: &View) {
     near_grass(pen, v, 1.0);
 }
 
-/// Paints again what moves: the plain the herd stands on, the river, and its banks' edges.
-pub fn refresh(pen: &mut Pen, v: &View, t: f64) {
+/// Paints the ground back, thinly, over what moves: so what was painted there before fades over seconds
+/// rather than going at once, as on a canvas painted over again and again. The river is painted back
+/// fastest (it runs), the plain the herd stands on slower, the banks slowest, so the mud carried down the
+/// slide and up the ramp builds up over the crossings and only slowly weathers.
+pub fn refresh(pen: &mut Pen, v: &View, t: f64, frame: i64) {
     let r = rows(v);
     let back = v.px(0.0, 120.0, H_FAR)[1];
+    let w = v.w as f32;
     cover(
         pen,
         v,
-        [0.0, back, v.w as f32, r[0] + 0.25 * v.scale(Z_LIP) as f32],
-        0.72,
+        [0.0, back, w, r[0] + 0.25 * v.scale(Z_LIP) as f32],
+        PLAIN_BACK,
         0.0,
     );
     cover(
         pen,
         v,
-        [0.0, r[1] - 2.0, v.w as f32, r[2] + 2.0],
-        0.7,
+        [0.0, r[1] - 2.0, w, r[2] + 2.0],
+        RIVER_BACK,
         t * 0.9,
     );
+    // the banks a band at a time, taking turns
+    // (their own marks, the strata and runnels, laid again as thinly, so the weather takes only the mud)
+    let k = BANK_BACK * 6.0;
+    match frame.rem_euclid(6) {
+        0 => {
+            cover(pen, v, [0.0, r[0], w, r[1]], k, 0.0);
+            thinly(pen, k, |pen| cut(pen, v));
+        }
+        3 => {
+            cover(pen, v, [0.0, r[2], w, v.h as f32], k, 0.0);
+            thinly(pen, k, |pen| near_bank(pen, v));
+        }
+        _ => {}
+    }
     lip(pen, v);
     current_marks(pen, v, t);
 }
+
+/// Lays what `paint` lays, each stroke only `k` as thick.
+fn thinly(pen: &mut Pen, k: f32, paint: impl FnOnce(&mut Pen)) {
+    let from = pen.out.len();
+    paint(pen);
+    for s in &mut pen.out[from..] {
+        s.color[3] *= k;
+    }
+}
+
+/// How thickly the ground is laid back over each part a frame (12 a second).
+const PLAIN_BACK: f32 = 0.05;
+const RIVER_BACK: f32 = 0.15;
+const BANK_BACK: f32 = 0.006;
 
 fn clouds(pen: &mut Pen, v: &View) {
     let sky = v.hz as f32;
@@ -205,19 +237,46 @@ fn lip(pen: &mut Pen, v: &View) {
     }
 }
 
-/// The current's marks on the water: lighter streaks drifting downstream, faster mid-river.
+/// The current's marks on the water: lighter streaks and darker swirls drifting downstream, faster
+/// mid-river, and now and then a tuft of grass or a stick carried along. Laid each frame where they are
+/// now over where they were, so each trails its own smear down the stream.
 fn current_marks(pen: &mut Pen, v: &View, t: f64) {
     let mut rng = Rng::new(23);
-    for _ in 0..70 {
-        let z = Z_NEAR + 0.5 + rng.f() * (Z_FOOT - Z_NEAR - 1.0);
+    for k in 0..120 {
+        let z = Z_NEAR + 0.4 + rng.f() * (Z_FOOT - Z_NEAR - 0.8);
         let reach = v.w * 0.5 * z / v.f + 3.0;
-        let speed = crate::herd::current(z);
+        let speed = crate::herd::current(z) * (0.85 + 0.3 * rng.f());
         let x = (rng.s() * reach + t * speed).rem_euclid(2.0 * reach) - reach;
         let s = v.scale(z) as f32;
         let p = v.px(x, z, 0.0);
         let r = rng.f();
-        let col = mix3(paint::WATER_GLINT, paint::WATER, 0.3 + 0.4 * r);
-        pen.dab(p, 0.0, (0.9 + 1.4 * r as f32) * s, 0.04 * s + 0.6, col, 0.5);
+        let dark = k % 4 == 0;
+        let col = if dark {
+            mix3(paint::WATER_DEEP, paint::MUD, 0.4 * r)
+        } else {
+            mix3(paint::WATER_GLINT, paint::WATER, 0.25 + 0.4 * r)
+        };
+        // a ripple wavers as it goes
+        let ang = 0.08 * ((t * 1.3 + r * 9.0).sin()) as f32;
+        let alpha = if dark { 0.35 } else { 0.55 };
+        pen.dab(
+            p,
+            ang,
+            (0.9 + 1.6 * r as f32) * s,
+            0.035 * s + 0.6,
+            col,
+            alpha,
+        );
+    }
+    // the drift: tufts and sticks, carried at the current's speed
+    for _ in 0..6 {
+        let z = Z_NEAR + 3.0 + rng.f() * (Z_FOOT - Z_NEAR - 6.0);
+        let reach = v.w * 0.5 * z / v.f + 3.0;
+        let x = (rng.s() * reach + t * crate::herd::current(z)).rem_euclid(2.0 * reach) - reach;
+        let s = v.scale(z) as f32;
+        let p = v.px(x, z, 0.05);
+        let col = mix3(paint::CUT_DARK, paint::GRASS, rng.f() * 0.6);
+        pen.dab(p, 0.2 * rng.s() as f32, 0.6 * s, 0.06 * s + 0.6, col, 0.85);
     }
 }
 

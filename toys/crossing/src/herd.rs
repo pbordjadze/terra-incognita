@@ -124,7 +124,7 @@ pub struct Beast {
 }
 
 impl Beast {
-    fn new(seed: u32, kind: Kind) -> Beast {
+    pub fn new(seed: u32, kind: Kind) -> Beast {
         Beast {
             x: 0.0,
             z: BACK,
@@ -175,6 +175,11 @@ pub struct Croc {
     /// seconds under before it shows again (0: lying at the surface)
     pub under: f64,
     pub face: f64,
+    /// its length (m), how much of its back shows at the surface (0 eyes and nostrils only, 1 the whole
+    /// ridge), and its own clock for drifting about its place
+    pub len: f64,
+    pub show: f64,
+    pub wander: f64,
 }
 
 /// Something the drawing and the sound show once.
@@ -185,6 +190,7 @@ pub enum Event {
         x: f64,
         z: f64,
         big: bool,
+        by: Who,
     },
     /// one went down the bank; `first` when it started a crossing
     Jump {
@@ -287,10 +293,12 @@ impl Herd {
             b.push(a);
             let _ = i;
         }
+        // not three alike: a big one close under the far bank showing little, one lying out in the stream
+        // with its back up, a small one that is only eyes near the ramp
         let crocs = [
-            Croc::at([GULLY + 6.5, 36.5]),
-            Croc::at([GULLY + 10.5, 31.0]),
-            Croc::at([GULLY + 3.0, 23.0]),
+            Croc::at([GULLY + 7.5, 38.2], 4.4, 0.35, 0.0),
+            Croc::at([GULLY + 14.0, 29.5], 3.4, 0.9, 2.1),
+            Croc::at([GULLY + 1.5, 22.0], 2.5, 0.05, 4.4),
         ];
         let mut h = Herd {
             b,
@@ -563,8 +571,8 @@ impl Herd {
             a.y = 0.0;
             a.enter(State::Swim);
             a.vz = -0.6;
-            let (x, z, big) = (a.x, a.z, a.leap);
-            self.events.push(Event::Splash { x, z, big });
+            let (x, z, big, by) = (a.x, a.z, a.leap, a.who);
+            self.events.push(Event::Splash { x, z, big, by });
         }
     }
 
@@ -669,6 +677,15 @@ impl Herd {
                     z: a.z,
                     near: true,
                 });
+                // it starts forward at once, head up
+                match a.state {
+                    State::Plain => {
+                        a.vz -= 0.9;
+                        a.head = 0.0;
+                    }
+                    State::Swim => a.vz -= 0.5,
+                    _ => {}
+                }
             }
             a.hold = on;
         }

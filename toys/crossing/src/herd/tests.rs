@@ -79,3 +79,35 @@ fn a_held_finger_jumps_and_swims_across() {
     assert!(states.contains(&State::Swim), "{states:?}");
     assert!(states.contains(&State::Away), "{states:?}");
 }
+
+#[test]
+fn a_crocodile_never_closes_on_a_persons_animal() {
+    let mut h = Herd::new(9);
+    for a in &mut h.b {
+        if a.state == State::Swim {
+            a.enter(State::Gone);
+        }
+    }
+    h.on[FOLLOW] = false;
+    let me = h.me().unwrap();
+    let home = h.crocs[1].home;
+    {
+        let a = &mut h.b[me];
+        a.x = home[0] - 2.5;
+        a.z = home[1];
+        a.y = 0.0;
+        a.enter(State::Swim);
+    }
+    for _ in 0..(6 * 60) {
+        h.run(1.0 / 60.0);
+        let c = h.crocs[1];
+        let a = h.b[me];
+        if a.state == State::Swim && c.under <= 0.0 {
+            // it keeps to its place, whatever the reader's animal does near it
+            assert!(
+                (c.x - home[0]).hypot(c.z - home[1]) < 3.2,
+                "it went for the reader's animal"
+            );
+        }
+    }
+}
