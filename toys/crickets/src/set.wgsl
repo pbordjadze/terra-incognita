@@ -54,8 +54,9 @@ fn sky(q: vec2<f32>, hz: f32, aspect: f32) -> vec3<f32> {
   let t = clamp(q.y / hz, 0.0, 1.0);
   var c = mix(vec3<f32>(0.035, 0.05, 0.15), vec3<f32>(0.17, 0.25, 0.37), pow(t, 1.5));
   c = paint(c, q, vec2<f32>(6.0, 60.0));
-  // the moon up to the left, wherever the frame's edge is
-  let m = vec2<f32>(-0.28 * aspect, hz * 0.30);
+  // the moon up to the left of a wide frame; in a tall one up to the right, below the phone's words
+  var m = vec2<f32>(-0.28 * aspect, hz * 0.30);
+  if (aspect < 1.0) { m = vec2<f32>(0.26 * aspect, hz * 0.62); }
   let d = length(q - m);
   c = c + vec3<f32>(0.45, 0.55, 0.70) * 0.30 * exp(-d / 0.09) + vec3<f32>(0.2, 0.26, 0.36) * 0.25 * exp(-d / 0.35);
   let disc = 1.0 - smoothstep(0.050, 0.053, d);

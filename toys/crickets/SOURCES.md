@@ -58,46 +58,78 @@ degrees and one of the second type may retard it 200 degrees."
 
 - Each cricket answers every chirp it hears by a share of the way, more the further off (a sine phase
   response), rather than Walker's single strong response to the preceding chirp; tuned so the field falls
-  into step in a second or two. A player's chirps are heard by each field cricket four times in ten.
+  into step in a second or two. A player's chirps are heard by each field cricket seven times in ten and move it five times as far as a
+  neighbour's (a phone in the room is close and loud), so the room leads the field; a phone's chirp, told
+  to the screen late, is answered as of when it was made.
 - Each cricket's own rate is up to 4% off the field's; with the temperature's rule off, each takes a rate
   of its own, half to one and a half times the field's at 65 °F.
 - Rests: a cricket rests for 2 to 7 seconds about once a hundred chirps, listening all the while.
-- The night: 74 °F at dusk cooling toward 56 °F over seven minutes, then a short day before the next
-  dusk. A plausible August night in Medford, not a record of one.
+- The night: 76 °F at dusk cooling toward 56 °F, a round of three minutes (a few degrees in the first
+  twenty seconds), then a short day before the next dusk. A plausible August night in Medford, not a record of one.
 - The pulses' rate kept in step with the chirps' (52 a second at 77 °F); the tone falling 9 Hz a degree.
   Both slow and fall in tree crickets as it cools; these slopes are ours.
-- The crickets' eyes are a cartoon's. Ballou Hall on the hill is a silhouette after it, not a drawing of it.
+- The crickets' eyes are a cartoon's, and the players' coloured wings and marks are ours (a snowy tree
+  cricket is pale green). Ballou Hall on the hill is a small model after it (a long block, a low roof, a
+  cupola), not a survey of it.
 - A player's steady lag (up to a fifth of a cycle late) is learned and forgiven: a phone's sound and a
   television's are each a little late.
 
 ## The look
 
-**The Stereoptical Process.** Max Fleischer, "Art of making motion picture cartoons", US patent
-2,054,414, filed 1933, granted September 15, 1936 (https://patents.google.com/patent/US2054414A/en):
-background objects drawn "each on separate cards", set in grooves on a platform "spaced from the
-foreground and from one another suitable distances to give the correct perspective"; "this platform is
-pivoted at 22 whereby the same may be moved intermittently across the field of the camera", the sky
-taking "longer to traverse the field of the camera than the intermediate backgrounds"; "the foreground
-characters or objects are drawn on a transparent medium such as a celluloid sheet"; foreground lamps and
-background lamps, each with a light wheel of coloured discs: "By employing these light wheels I am
-enabled to use the same drawings when depicting the changing of lighting effects."
+**The Stereoptical Process, as the studio built and shot it.** Three kinds of source, each fetched.
 
-Wikipedia, *Popeye the Sailor Meets Sindbad the Sailor*: "Many of the scenes in this short feature make
-use of the Fleischer's multiplane camera 'Stereoptical Process', or 'Setback Tabletop' process, which
-used modeled sets to create 3D backgrounds"; "produced in Technicolor and released to theatres on
-November 27, 1936". Wikipedia, *Multiplane camera*: the Fleischer apparatus "used three-dimensional
-miniature sets built to the scale of the animation artwork". Wikipedia, *Fleischer Studios*: in New York
-on Broadway from 1929 to 1938; by 1936 the studio had moved to three-color Technicolor.
+The patent: Max Fleischer, "Art of making motion picture cartoons", US patent 2,054,414, filed November 2,
+1933, granted September 15, 1936 (https://patents.google.com/patent/US2054414A/en): "a plurality of miniature
+scene objects spaced apart linearly of the camera"; "This platform is pivoted at a point remote from the
+camera and preferably in the line of the optical axis of the lens", and "the platform 4 is moved about its
+pivot intermittently with the intermittent operation of the camera", each object moving "at a speed
+corresponding to its distance from the pivot point"; the cel on "the usual pins" in a frame; "foreground
+lamps 25 and 26, the rays of which are directed on the sheet", and "independent reflective illumination for
+the background in the form of lights 29, 30, 31 and 32", through light wheels, so the same drawings show
+changing light. The patent's own drawings stand flat cards in grooves; the studio's sets went further.
 
-As built (`set.wgsl`, `cel.rs`, `camera.wgsl`): four painted cards (the hill and hall, the treeline, the
-meadow, the shrubs) stand in front of the sky card; the platform turns slowly through the night, each
-card crossing at its own speed, the sky slowest; each card throws the background lamps' shadow on the
-one behind and shows its lit cut edge; the light wheels turn from dusk to moonlight to the small hours,
-dawn and day. The cel (the vines, leaves, flowers, crickets and the thermometer) is inked with a keyline
-and painted flat on its back, lit by the foreground lamps. The set is photographed on twos, the cel on
-ones. The camera is three-strip Technicolor printed by dye transfer: three records, three impure dyes, a
-hair's misregistration. **Ours:** the patent's cards rather than Sindbad's modelled sets; the gouache
-texture; the dyes' impurities and the registration error are our reading, not measured from a print.
+What the studio built (two reports of 1936, as reproduced): Modern Mechanix, July 1936 (transcribed at
+https://bennypdrinnon.blogspot.com/2018/01/movie-cartoons-gain-third-dimension.html): "The sets are built in
+segments shaped like a piece of pie"; "They are not built to scale"; "this is part of the secret of the
+process"; "Between the camera and the set is a frame on which the celluloids with their drawings are
+mounted"; the cameras "have the lenses set for an infinity of six feet"; "When the table revolves, the
+portion of the set which is closest to the camera seem to be moving more rapidly". A syndicated feature of
+December 1936 (the Mexia Weekly Herald, December 18, reproduced at
+https://tralfaz.blogspot.com/2020/08/popeye-3-d-man.html), on Sindbad's island: "a huge turn-table, 12 feet in
+diameter, which is mounted in front of the movie camera"; "As Popeye walks, the set behind the frame is
+rotated, so that scenery moves past him"; "putting the turntable on a geared shaft so that it can be raised
+or lowered at will"; props stood in front of the frame "so that Popeye disappears momentarily behind trees,
+or boulders". Wikipedia, *Popeye the Sailor Meets Sindbad the Sailor*: "the Fleischer's multiplane camera
+'Stereoptical Process', or 'Setback Tabletop' process, which used modeled sets to create 3D backgrounds";
+released November 27, 1936. Wikipedia, *Fleischer Studios*: in New York on Broadway from 1929 to 1938.
+
+**As built**, frame by frame (`set.wgsl`, `cel.rs`, `stage.rs`, `camera.wgsl`):
+
+1. The set is a model, not a painting: a turntable (radius 1, the 12 feet) carrying rings of modelled
+   objects, nearest the camera a bank of shrubs and vines clump by clump, half way in a split-rail fence row
+   with leaning posts and vines heaped along it, toward the axis a low hill with an orchard, Ballou Hall (block,
+   hipped roof, cupola, lit windows) and on the far side of the turn a farmhouse with its porch lamp. It is
+   ray-marched as solid shapes, each painted in gouache on its own surface (the brushwork turns with it),
+   shadowed by the background lamps and greyed with distance. Its pieces shrink toward the axis faster than
+   perspective alone (not built to scale).
+2. The camera stands level with the turntable, the axis its vanishing point (the horizon), the lens shifted
+   rather than tilted; the turntable's height and the lens differ for the big screen, a phone alone and a
+   pad (the geared shaft).
+3. The turntable turns a step at each drawing of the set (twelve a second, on twos), about once round in nine
+   minutes: the shrubs at the rim cross the frame in about a minute, the fence slower, the hill and hall
+   hardly at all, the sky card at the axis least.
+4. The cel stands in its frame in front: vines, leaves, the field's crickets and the players' crickets, inked
+   with a keyline and painted flat on the back, lit by the foreground lamps, on ones; the light wheels turn
+   both sets of lamps from dusk to moonlight, dawn and day.
+5. The crickets bounce to the beat as the studio's characters bounced to the band: up between beats, landing
+   on it with a squash and a spread.
+6. Three-strip Technicolor printed by dye transfer: three records, impure dyes, a hair's misregistration,
+   the gate's weave, grain and dust.
+
+**Ours:** the set's contents (the studio's were Sindbad's island and the like); the ray-marching standing in
+for a model shop; the turn's speed; the gouache texture; the dyes' impurities and the registration error
+(our reading, not measured from a print). The patent's light wheels and lamps are followed; their colours are
+ours.
 
 The phones' words are lettered by hand in capitals, white with a dark keyline over the scene, after the
 studio's sing-along Screen Songs (Wikipedia, *Fleischer Studios*, in paraphrase: the Screen Songs revived the
@@ -105,16 +137,19 @@ sing-along bouncing-ball format from 1929); the letterforms are ours.
 
 ## The sound
 
-- **Each cricket's chirp** follows Walker's figures above: a sine near 2.8 kHz with a trace of its
-  octave, in five or eight pulses grouped 2, 3, 3, each pulse up fast and down slower. Field crickets each
+- **Each cricket's chirp** follows Walker's figures above: a pure sine at his carrier, 2.7 kHz at 25 °C
+  (a little lower as it cools), in five or eight pulses grouped 2, 3, 3, each pulse rounded up and down so
+  the tone stays pure. Field crickets each
   have their own place left to right and a tone a few tens of hertz from the next.
 - **The next field over**: four quieter chirps far left and right, at the field's rate on a beat of their
   own, their pulses smeared by the distance (Dolbear's adjoining field).
 - **The band** is an invention in the manner of a mid-1930s cartoon studio's band (the studio's music:
   Wikipedia, *Fleischer Studios*, in paraphrase: Lou Fleischer musical supervisor 1930–42, Sammy Timberg
   1932–42; the instruments of its band are not given in what was fetched): a plucked string
-  bass on beats one and three, brushes on every beat, and a vibraphone tune of our own in F, played only
-  while the chorus is in unison, on its beat, so its tempo is the crickets' and slows as the night cools.
+  bass on beats one and three, brushes on every beat, and a vibraphone tune of our own in F, on the chorus's beat. Round a
+  big screen the players make it: each one keeping the beat brings more of the bass and brushes in, the tune
+  only once half the room is in time, and a player who stops takes their share away (with no one playing,
+  the field keeps a quiet bass and brushes going); so its tempo is the crickets' and slows as the night cools.
 - Everything passes through the print's optical track (`toy_kit::voice::optical::Track`, 7 kHz, a little
   hiss), over a breath of low night air.
 - **Round a big screen**, each phone sounds only its own cricket; the screen sounds the field, the next

@@ -415,7 +415,7 @@ pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
         cel::leaf(
             &mut c,
             [sl.leaf[0], sl.leaf[1] + sl.len * 0.05],
-            sl.len * 0.95,
+            sl.len * 0.78,
             sl.face,
             0.12 * ((s * 5) as f32).sin(),
         );

@@ -53,7 +53,7 @@ impl Mark {
 /// The colour and mark of the `i`th leaf given out.
 pub fn coat(i: usize) -> (Rgb, &'static str, Mark) {
     let (c, n) = COLOURS[i % COLOURS.len()];
-    let m = if (i / COLOURS.len()) % 2 == 0 {
+    let m = if (i / COLOURS.len()).is_multiple_of(2) {
         Mark::Star
     } else {
         Mark::Ring
