@@ -90,6 +90,20 @@ fn crust(q: vec2<f32>, aa: f32, seed: f32) -> f32 {
   return stroke(edge, 0.35, aa) * step(0.55, vnoise(q * 0.05 + seed)) * 0.3;
 }
 
+// the paper itself: short fibres lying along the sheet's grain, a coarser cloud of pulp, and flecks of
+// bark and rag pressed in, all big enough to read at a phone's size
+fn fibre(q: vec2<f32>, seed: f32) -> f32 {
+  let a = seed * 2.3;
+  let r = vec2<f32>(cos(a) * q.x + sin(a) * q.y, -sin(a) * q.x + cos(a) * q.y);
+  let streak = vnoise(vec2<f32>(r.x * 0.14, r.y * 1.3) + seed) - 0.5;
+  let pulp = vnoise(r * 0.3 + seed * 1.7) - 0.5;
+  let g = floor(q / 5.0);
+  let h = h2(g + seed * 0.37);
+  let c = (g + 0.2 + 0.6 * vec2<f32>(h2(g + seed), h2(g - seed))) * 5.0;
+  let fleck = (1.0 - smoothstep(0.35, 0.9, length(q - c))) * (step(0.94, h) * -0.16 + step(h, 0.03) * 0.1);
+  return streak * 0.085 + pulp * 0.05 + fleck;
+}
+
 fn dots(q: vec2<f32>, aa: f32, seed: f32) -> f32 {
   let g = q / 3.4;
   let i = floor(g);
@@ -105,7 +119,7 @@ fn dots(q: vec2<f32>, aa: f32, seed: f32) -> f32 {
   let seed = i.look.w;
   let kind = i32(i.look.y + 0.5);
   var tone = i.look.x + (h2(vec2<f32>(seed, 1.7)) - 0.5) * 0.03;
-  tone += (vnoise(q * 0.05 + seed) - 0.5) * 0.04 + (vnoise(q * 0.8 + seed * 3.0) - 0.5) * 0.025;
+  tone += (vnoise(q * 0.05 + seed) - 0.5) * 0.05 + fibre(q, seed);
   var ink = 0.0;
   if (kind == 1) { ink = hatch(q, aa); }
   else if (kind == 2) { ink = ripple(q, aa, seed); }

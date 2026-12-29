@@ -1,3 +1,3 @@
-{ "_": "A charge spent on a floe behind the jam breaks it, and the jam holds: the chain runs elsewhere. A second charge on the floe that holds it frees it.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 24,
-  "events": [ { "t": 7.0, "tap": "behind" }, { "t": 11.0, "tap": "key" } ],
-  "film": {"from": 0.0, "to": 18.0, "every": 0.0833, "fingers": true}, "shots": [6.9, 7.6, 10.8, 11.5, 13.0, 17.5], "audio": true }
+{ "_": "A charge spent on the pan aground on the shallows, as big as the one in the gap, breaks it, and the jam holds: the lines meet elsewhere. A second charge on the floe that holds it frees it.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "events": [ { "t": 2.0, "tap": "behind" }, { "t": 6.0, "tap": "key" } ],
+  "film": {"from": 0.0, "to": 12.0, "every": 0.0833, "fingers": true}, "shots": [1.9, 2.5, 5.8, 6.5, 8.0, 11.5], "audio": true }

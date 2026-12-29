@@ -73,8 +73,11 @@ pub struct Hardness {
     pub bends: usize,
     /// Seconds a held jam takes to bring the water from its usual level to the bank's crest.
     pub flood_s: f32,
-    /// Floes the spring brings down.
-    pub supply: u32,
+    /// Waves of ice the spring brings down (each lodges once), and the pans in each.
+    pub waves: u32,
+    pub pans: u32,
+    /// Pans aground on the shallows above the narrows (as big as the ones that lodge, holding nothing).
+    pub aground: u32,
 }
 
 impl Hardness {
@@ -85,7 +88,9 @@ impl Hardness {
             islands: if go >= 2 { 2 } else { 1 },
             bends: if go >= 3 { 2 } else { 1 },
             flood_s: (36.0 - 2.0 * g).max(24.0),
-            supply: 110 + 8 * go.min(8),
+            waves: if go >= 6 { 3 } else { 2 },
+            aground: if go >= 2 { 2 } else { 1 },
+            pans: 1,
         }
     }
 }
@@ -186,15 +191,9 @@ impl River {
             let right = (cx + half).min(w + 0.3);
             river.right[i] = right + (xi - right) * tie;
         }
-        // the first springs' fields are wider than the gap and plug it alone; later ones are narrower and
-        // lodge only two or three together, as an arch
-        let span = if go < 2 {
-            [0.56, 0.62]
-        } else if go < 5 {
-            [0.4, 0.48]
-        } else {
-            [0.36, 0.42]
-        };
+        // a wave's pans are a little wider than the gap: one lodges in it alone, wedged between the bank
+        // and the island, and holds the whole wave behind it
+        let span = [0.5, 0.58];
         river.field_r = [gap * span[0], gap * span[1]];
         river.gap = gap;
         river
@@ -231,6 +230,14 @@ impl River {
 
     pub fn center(&self, y: f32) -> f32 {
         0.5 * (self.left_at(y) + self.right_at(y))
+    }
+
+    /// How far up the left bank's slope the water's edge stands (world) when the water is `level` of the
+    /// way to the crest: the bank's foot is a wide gentle shelf and its top steep, so the first of a rise
+    /// spreads far across the shelf and the last climbs only a little way.
+    pub fn up_bank(&self, level: f32) -> f32 {
+        let l = level.clamp(0.0, 1.0);
+        self.slope * (1.0 - (1.0 - l) * (1.0 - l)) + self.slope * 0.3 * (level - 1.0).max(0.0)
     }
 
     /// The crest of the left bank (x): above it the village.
@@ -319,11 +326,12 @@ impl River {
         let ys = y0 + (y1 - y0) * 0.62;
         // a row of gauge posts down the slope, from near the usual water to near the crest: the water
         // reaches one after another as it rises, a clock anyone can read
+        // (at levels the shelf's width spreads evenly up the slope)
         self.stakes = vec![
-            [ys, 0.12],
-            [ys + 0.012, 0.37],
-            [ys + 0.024, 0.62],
-            [ys + 0.036, 0.87],
+            [ys, 0.06],
+            [ys + 0.012, 0.18],
+            [ys + 0.024, 0.36],
+            [ys + 0.036, 0.62],
         ];
         let yb = y1 - 0.04;
         self.breach = [self.crest_at(yb), yb];
@@ -402,7 +410,7 @@ mod tests {
                 let gap = isle.parts[0].c[0] - isle.parts[0].r - r.left_at(isle.c[1]);
                 assert!(gap > 4.0 * r.floe_r[1], "go {go} seed {seed}: gap {gap}");
                 assert!(
-                    gap < 2.0 * r.field_r[1] || go >= 2,
+                    gap < 2.0 * r.field_r[1],
                     "go {go} seed {seed}: a field can't plug {gap}"
                 );
             }

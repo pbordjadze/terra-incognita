@@ -17,7 +17,7 @@
 //!
 //! Drawn from sines and noise here, not recorded.
 
-use crate::go::Event;
+use crate::go::{Event, Ground};
 use std::sync::Arc;
 use toy_kit::voice::{fall, optical, rest, semis, settled, sine, Ear, Glide, Noise, OnePole, Svf};
 use toy_kit::Synth;
@@ -39,6 +39,10 @@ pub struct Ears {
     pub freed: Ear,
     pub topped: Ear,
     pub whistle: Ear,
+    pub post: Ear,
+    pub post_k: Ear,
+    pub plip: Ear,
+    pub thud: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -73,6 +77,12 @@ impl Sound {
                 Event::Freed { .. } => e.freed.add(1.0),
                 Event::Topped => e.topped.add(1.0),
                 Event::Whistle => e.whistle.add(1.0),
+                Event::Post { k } => {
+                    e.post.add(1.0);
+                    e.post_k.set(k as f32);
+                }
+                Event::Touch { on: Ground::Land } => e.thud.add(1.0),
+                Event::Touch { .. } => e.plip.add(1.0),
             }
         }
     }
@@ -145,6 +155,11 @@ struct Track {
     boom: (f32, f32, f32),
     clatter: f32,
     knock: f32,
+    /// A touch on the water (a drop's plip), on the land (a soft thud), and the water reaching a gauge
+    /// post (the post's knock and the gulp of the water closing over its foot): their ages.
+    plip: f32,
+    thud: f32,
+    gulp: f32,
     /// Seconds since the last blast (the bed ducks under it).
     hit: f32,
     /// The alarm bell: its clock, the age of its last stroke, its partials' phases; whether it may ring.
@@ -190,6 +205,9 @@ impl Track {
             boom: (0.0, 1e9, 0.0),
             clatter: 1e9,
             knock: 1e9,
+            plip: 1e9,
+            thud: 1e9,
+            gulp: 1e9,
             hit: 1e9,
             bell_clock: 0.0,
             bell_t: 1e9,
@@ -232,6 +250,21 @@ impl Track {
         }
         if e.empty.take() > 0.0 {
             self.knock = 0.0;
+        }
+        // a touch off the ice: its own small sound and a soft note, so the ear hears "not there" too
+        if e.plip.take() > 0.0 {
+            self.plip = 0.0;
+            self.strike(semis(ROOT, 43.0), 0.3);
+        }
+        if e.thud.take() > 0.0 {
+            self.thud = 0.0;
+            self.strike(semis(ROOT, 31.0), 0.35);
+        }
+        if e.post.take() > 0.0 {
+            self.gulp = 0.0;
+            // each post a note higher: the gauge read by ear
+            let k = e.post_k.get().clamp(0.0, 7.0);
+            self.strike(semis(ROOT, 24.0 + 3.0 * k), 0.5);
         }
         if e.freed.take() > 0.0 {
             self.run = 14;
@@ -427,6 +460,25 @@ impl Track {
                 self.strike(hz, 0.05);
             }
             self.clatter += dt;
+        }
+        if self.plip < 0.12 {
+            // a drop: a pitch falling fast, as a bubble's does when it closes
+            let hz = 1300.0 - 5200.0 * self.plip;
+            y += sine((self.plip * hz).fract()) * fall(self.plip, 0.03) * 0.5;
+            self.plip += dt;
+        }
+        if self.thud < 0.12 {
+            // a dry knock on the frozen ground, and the grit it throws
+            y += sine((self.thud * 520.0).fract()) * fall(self.thud, 0.025) * 0.8;
+            y += w * fall(self.thud, 0.01) * 0.4;
+            self.thud += dt;
+        }
+        if self.gulp < 0.3 {
+            // the post's knock, then the gulp of water closing over its foot
+            y += sine((self.gulp * 420.0).fract()) * fall(self.gulp, 0.015) * 0.5;
+            let hz = 220.0 + 900.0 * self.gulp;
+            y += sine((self.gulp * hz).fract()) * fall(self.gulp, 0.08) * 0.35;
+            self.gulp += dt;
         }
         if self.knock < 0.08 {
             y += sine(self.knock * 820.0) * fall(self.knock, 0.012) * 0.4;

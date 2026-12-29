@@ -1,7 +1,7 @@
 //! The spring run headless, to tune the ice and the water: each second the phase, the water's level, how
 //! held the jam is, the floes afloat and the most loaded floe's load. `player` taps the most loaded floe
-//! once the jam has held for `wait` seconds (a reader who reads the force chain), `wrong` the least
-//! loaded still floe behind it, `none` never.
+//! once the jam has held for `wait` seconds (a reader who reads the force chain), `wrong` a pan
+//! aground on the shallows, `none` never.
 //!
 //!     cd toys && cargo run --release -p icejam --example sim -- [seconds] [player|wrong|none] [go] [seed]
 use icejam::go::{Go, Phase};
@@ -61,7 +61,20 @@ fn main() {
     let dt = 1.0 / 60.0;
     let mut wait = 0.0;
     let steps = (secs / dt) as usize;
+    // TAPS="1.5:wrong,5:player" taps at those seconds of the run, as a plan does
+    let taps: Vec<(f32, String)> = std::env::var("TAPS")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|t| t.split_once(':'))
+        .filter_map(|(a, b)| a.parse().ok().map(|a| (a, b.to_string())))
+        .collect();
     for k in 0..steps {
+        let now = k as f32 * dt;
+        for (at, who) in &taps {
+            if (now - at).abs() < dt * 0.5 {
+                play(&mut go, who);
+            }
+        }
         go.step(dt);
         let held = go.ice.held(&go.river);
         if held > 0.5 && matches!(go.phase, Phase::Drift) {
@@ -69,7 +82,8 @@ fn main() {
         } else {
             wait = 0.0;
         }
-        if wait > 5.0 && who != "none" && go.charges > 0 && go.throws.is_empty() {
+        if wait > 5.0 && who != "none" && taps.is_empty() && go.charges > 0 && go.throws.is_empty()
+        {
             play(&mut go, &who);
             wait = 0.0;
         }
@@ -80,29 +94,19 @@ fn main() {
         if k % 60 == 0 {
             let most = go.ice.floes.iter().map(|f| f.load).fold(0.0, f32::max);
             println!("{:5.0} {:?} level {:.2} held {:.2} afloat {} to come {} most {:.1} saved {} flooded {}",
-                k as f32 * dt, go.phase, go.level, held, go.ice.afloat(), go.ice.to_come, most, go.saved, go.flooded);
+                k as f32 * dt, go.phase, go.level, held, go.ice.afloat(), go.ice.more_to_come(), most, go.saved, go.flooded);
         }
     }
 }
 
 /// The river and the ice from above, as a picture (banks grey, islands brown, floes white to red by load).
-/// Taps as a player would ("player": the big loaded floe in the gap, as the "key" anchor finds it) or a wrong one ("wrong": a floe
-/// well behind the jam, the least loaded).
+/// Taps as a player would ("player": the floe the lines meet in, as the "key" anchor finds it) or a wrong
+/// one ("wrong": a pan aground on the shallows).
 fn play(go: &mut Go, who: &str) {
     let pick = if who == "player" {
-        let (n, xi) = (go.river.narrows, go.river.islands[0].c[0]);
-        let key = |f: &&icejam::ice::Floe| f.r * (1.0 + f.load);
-        go.ice
-            .floes
-            .iter()
-            .filter(|f| !f.stranded && f.p[1] > n - 0.26 && f.p[1] < n + 0.08 && f.p[0] < xi)
-            .max_by(|a, b| key(a).total_cmp(&key(b)))
+        go.keystone().map(|i| &go.ice.floes[i])
     } else {
-        go.ice
-            .floes
-            .iter()
-            .filter(|f| !f.stranded && f.still > 1.0 && f.p[1] < go.river.narrows - 0.25)
-            .min_by(|a, b| a.load.total_cmp(&b.load))
+        go.ice.floes.iter().find(|f| f.grounded)
     };
     if let Some(f) = pick.copied() {
         println!(

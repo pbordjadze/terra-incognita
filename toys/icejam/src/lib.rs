@@ -2,8 +2,9 @@
 //! its ice breaks upstream first and comes down onto a river still colder below; floes lodge at a narrows
 //! between the village's bank and an island, the ice behind piles up against them, the push of it all
 //! carried floe to floe along a few force chains (`ice.rs`), and the water behind the jam rises up the bank
-//! toward the village (`go.rs`). The sappers have three bundles of dynamite a spring: tap the floe the chain runs
-//! through and the jam goes in a rush; tap another and the charge is spent. If the water tops the crest it
+//! toward the village (`go.rs`). Pans as big lie aground on the shallows above, holding nothing. The sappers
+//! have three bundles of dynamite a spring: tap the floe the chains meet in and the jam goes in a rush; tap
+//! another and the charge is spent. A touch anywhere else answers with a ring or a puff, and a sound. If the water tops the crest it
 //! spreads among the houses and leaves floes in the streets, the jam gives way of itself, and the
 //! next spring begins, a little harder (`river.rs`). What stands up off the map is in `town.rs`.
 //!
@@ -91,18 +92,9 @@ impl IceJam {
         [(w[0] * k) as f64, (w[1] * k) as f64]
     }
 
-    /// The floe that holds the jam: the most loaded at the narrows' gap (or, drifting, the biggest near it).
+    /// The floe that holds the jam (the one the lines meet in), where it is.
     fn keystone(&self) -> Option<[f32; 2]> {
-        let r = &self.go.river;
-        let (n, xi) = (r.narrows, r.islands[0].c[0]);
-        let gap = xi - r.islands[0].parts[0].r * 0.5;
-        self.go
-            .ice
-            .floes
-            .iter()
-            .filter(|f| !f.stranded && f.p[1] > n - 0.26 && f.p[1] < n + 0.08 && f.p[0] < gap)
-            .max_by(|a, b| (a.r * (1.0 + a.load)).total_cmp(&(b.r * (1.0 + b.load))))
-            .map(|f| f.p)
+        self.go.keystone().map(|i| self.go.ice.floes[i].p)
     }
 
     fn iris(&self) -> f32 {
@@ -166,6 +158,8 @@ impl Toy for IceJam {
         if self.go.tap(p) {
             ctx.haptic();
         }
+        // the touch's mark laid on the stand now, not at the next drawing
+        self.drawn = None;
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
@@ -255,8 +249,8 @@ impl Toy for IceJam {
             .filter(|f| !f.stranded && f.p[1] < h + 0.1 && f.p[1] > -0.5)
         {
             out.push_str(&format!(
-                " {:.3},{:.3},{:.4},{:.2}",
-                f.p[0], f.p[1], f.r, f.thick
+                " {:.3},{:.3},{:.4},{:.2},{}",
+                f.p[0], f.p[1], f.r, f.thick, f.grounded as u8
             ));
         }
         Some(out)
@@ -280,11 +274,13 @@ impl Toy for IceJam {
         g.restart(seed);
         g.charges = n[3].clamp(0.0, go::CHARGES as f64) as u32;
         g.level = n[4].clamp(0.0, 0.95) as f32;
-        let floes: Vec<[f32; 4]> = ice
+        // each floe x,y,radius,thickness and whether it is aground (older saves have no fifth)
+        let floes: Vec<[f32; 5]> = ice
             .split_whitespace()
             .filter_map(|f| {
                 let v: Vec<f32> = f.split(',').filter_map(|x| x.parse().ok()).collect();
-                (v.len() == 4 && v.iter().all(|x| x.is_finite())).then(|| [v[0], v[1], v[2], v[3]])
+                let ok = (v.len() == 4 || v.len() == 5) && v.iter().all(|x| x.is_finite());
+                ok.then(|| [v[0], v[1], v[2], v[3], v.get(4).copied().unwrap_or(0.0)])
             })
             .collect();
         if floes.is_empty() {
@@ -308,29 +304,37 @@ impl Toy for IceJam {
         if let Some(k) = self.keystone() {
             a.push(("key".into(), self.point(k)));
         }
-        // a floe well behind the jam: a charge spent on it frees nothing
-        let behind = self
-            .go
-            .ice
-            .floes
-            .iter()
-            .filter(|f| !f.stranded && f.p[1] < r.narrows - 0.25 && f.p[1] > 0.3)
-            .min_by(|a, b| a.load.total_cmp(&b.load));
-        if let Some(f) = behind {
+        // a pan aground on the shallows, as big as the one that holds: a charge spent on it frees nothing
+        let aground = self.go.ice.floes.iter().find(|f| f.grounded && !f.stranded);
+        if let Some(f) = aground {
             a.push(("behind".into(), self.point(f.p)));
         }
+        a.push((
+            "water".into(),
+            self.point([r.center(r.narrows + 0.3), r.narrows + 0.3]),
+        ));
         a
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let key = self.keystone().map(|k| self.point(k)).unwrap_or_else(|| {
-            self.point([
-                self.go.river.center(self.go.river.narrows),
-                self.go.river.narrows - 0.05,
-            ])
-        });
+        // the floe that holds the jam; with no jam yet, the pan coming down to it (never open water)
+        let pan = || {
+            self.go
+                .ice
+                .floes
+                .iter()
+                .filter(|f| f.pan && !f.grounded && !f.stranded)
+                .max_by(|a, b| a.p[1].total_cmp(&b.p[1]))
+                .map(|f| f.p)
+        };
+        let r = &self.go.river;
+        let key = self
+            .keystone()
+            .or_else(pan)
+            .map(|k| self.point(k))
+            .unwrap_or_else(|| self.point([r.center(r.narrows), r.narrows - 0.05]));
         Some(info::Demo::new(
-            "The Lena's ice jams in May. Tap the floe that holds it.",
+            "The Lena's ice jams in May. Tap the floe the dark lines meet in.",
             vec![info::Stroke::tap(0.8, key)],
         ))
     }
@@ -346,9 +350,11 @@ impl Toy for IceJam {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Each May the Lena's ice jams at a narrows below Yakutsk, and the water climbs the bank behind it.",
-            "The push runs along the dark lines. Tap the floe they meet in: you have three bundles of dynamite.",
-            "The rules are above: what happens if you switch one off?",
+            "In May the Lena's ice jams at Yakutsk; the water climbs toward town.",
+            "The push runs along the dark lines.",
+            "Tap the floe they meet in.",
+            "Three bundles of dynamite.",
+            "The rules are above: what if you switch one off?",
         ]))
     }
 
@@ -414,7 +420,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "The Lena at Yakutsk",
             "Sakha Republic, in mid-May",
-            "The city stands on the western bank. In spring the river runs with loose ice and floods, and no boat can cross.",
+            "The city stands on the western bank. In spring the river runs with ice and floods; the boats wait for it to clear.",
         )
         .see("Read about Yakutsk", "https://en.wikipedia.org/wiki/Yakutsk"),
     ]
