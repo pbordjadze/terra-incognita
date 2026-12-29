@@ -95,11 +95,12 @@ each sheet, so every line boils), shot on a hand-cranked camera (each exposure a
 the film weaving in the gate), and a print dyed amber, as day scenes were tinted in the 1910s (the dye is our
 reading of the period's practice, not of this film). The ruled panel, the cartoon sun and clouds, the
 speed lines and the burst of strokes on a catch are a cartoonist's conventions of the time as we read them;
-the iris is the period's transition (ours: that it closes on the tally board and holds there while the marks
+the iris is the period's transition (ours: that it closes on the tally and holds there while the marks
 are counted). The swallow's rufous throat and the fish's red tail are inked black, as red came out black on
-the period's orthochromatic stock. Ours as well: the tally board on a post in the dam (the round's catches
-in ink over the best round's in pencil), the catch's held beat and star of ink, the stroke that flies from
-the catch to the board, the snap and belly flop of a miss, the other tigerfish crosshatched in the deep, the
+the period's orthochromatic stock. Ours as well: the tally cut up the trunk of a dead leadwood standing drowned in the
+dam (dead trees standing in a dam's water are common; this one and its place are invented; the round's
+catches in ink over the best round's in pencil), the catch's held beat and star of ink, the stroke that flies from
+the catch to the tally, the snap and belly flop of a miss, the other tigerfish crosshatched in the deep, the
 sky ruled over and the print's dye turning from amber towards orange as the sun sets (the period tinted
 a sunset scene orange or red, one dye bath to a scene; a dye that changes within the shot is our liberty).
 

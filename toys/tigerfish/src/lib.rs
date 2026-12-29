@@ -4,8 +4,8 @@
 //! leaves its lie on the arc that tops out there, so the bird has to be led (`game.rs`). Before a touch the
 //! fish hunts by itself; the first touch starts a round, which lasts until the sun is on the hills. A catch
 //! holds a beat: the fish hangs in the air with the bird in its jaws inside a star of ink, then a stroke flies
-//! from it to the tally board on its post in the dam, inked over the best round's pencilled marks (`marks.rs`).
-//! A miss snaps shut on air and belly-flops. At the round's end the iris closes on the board while its marks
+//! from it to the tally cut in a dead tree standing in the dam, inked over the best round's pencilled marks (`marks.rs`).
+//! A miss snaps shut on air and belly-flops. At the round's end the iris closes on the tally while its marks
 //! are counted, then shuts and opens on a new sheet.
 //!
 //! It is drawn as South Africa's first cartoon, *The Artist's Dream* (African Film Productions,
@@ -38,12 +38,12 @@ pub const PLACE: (f64, f64) = (29.27, -22.21);
 
 /// Drawings a second, each photographed once (a hand-cranked camera at sixteen).
 const DRAWINGS: f64 = 16.0;
-/// The iris: closing on the tally board, held there while the marks are counted, closing, shut, opening
+/// The iris: closing on the tally, held there while the marks are counted, closing, shut, opening
 /// on a new sheet (s).
 const IRIS: [f64; 5] = [0.7, 1.7, 0.3, 0.25, 0.8];
 /// A catch's held beat: the fish hangs in the air with its bird while the star stands (s).
 const HOLD: f64 = 0.5;
-/// The mark's flight from the catch to the board (s).
+/// The mark's flight from the catch to the tally (s).
 const FLY: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,7 +83,7 @@ pub struct Tigerfish {
     bloom: f64,
     /// the catch's held beat still to run (s)
     hold: f64,
-    /// a mark flying to the board: from where, when it left, how many marks it carries
+    /// a mark flying to the tally: from where, when it left, how many marks it carries
     flier: Option<([f64; 2], f64, u32)>,
     /// the jaws' snap on nothing: where, and when
     snap: Option<([f64; 2], f64)>,
@@ -164,7 +164,7 @@ impl Tigerfish {
         }
     }
 
-    /// The flying mark lands on the board.
+    /// The flying mark lands on the tally.
     fn run_flier(&mut self, ctx: &mut Ctx) {
         if let Some((_, at, _)) = self.flier {
             if self.t >= at + FLY {
@@ -284,7 +284,7 @@ impl Tigerfish {
             }
             Mode::Iris { start } => {
                 let k = self.t - start;
-                // held on the board, its marks counted out one by one, the best then pencilled in
+                // held on the tally, its marks counted out one by one, the best then pencilled in
                 let n = self.score.min(Tally::of(&self.layout()).holds());
                 let step = (1.2 / n.max(1) as f64).min(0.12);
                 let due = if k < IRIS[0] + 0.15 {
@@ -317,8 +317,8 @@ impl Tigerfish {
         }
     }
 
-    /// The iris now: its centre and radius (px), wide open when there is none. It closes on the tally
-    /// board, holds the board in a ring while the marks are counted, shuts, and opens on a new sheet.
+    /// The iris now: its centre and radius (px), wide open when there is none. It closes on the tally's
+    /// marks, holds them in a ring while the marks are counted, shuts, and opens on a new sheet.
     fn iris(&self) -> ([f64; 2], f64) {
         let sheet = self.layout();
         let (c, ring) = Tally::of(&sheet).ring(self.score.max(self.best));

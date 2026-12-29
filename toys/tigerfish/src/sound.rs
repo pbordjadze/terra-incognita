@@ -8,7 +8,7 @@
 //!   crack and a full chord squeezed hard and held, the tune holding its breath under it;
 //!   a miss his woodblock's empty "tok" as the jaws shut on air, his swanee whistle sliding down as the fish
 //!   falls, then a reed starved of air, sagging flat;
-//!   a mark landing on the board a scratch of the nib and a plink; the count under the iris plinks up the row;
+//!   a mark landing on the tally a scratch of the nib and a plink; the count under the iris plinks up the row;
 //!   a swallow drinking is two grace notes at the top ("witt-witt"), one pulling up a "splee-plink";
 //!   the water's splashes are the hall's effects man with his tray of gravel and his bucket.
 //! All through the hall: its walls' short echo and the dull top of a room full of people.
@@ -42,7 +42,7 @@ pub enum Hit {
     Cadence,
     /// the jaws shut on nothing
     Snap,
-    /// a mark lands on the board
+    /// a mark lands on the tally
     Mark,
     /// the n-th mark counted out under the iris
     Count {
