@@ -237,7 +237,7 @@ impl Coat {
             };
             self.push(Mark {
                 at: [at[0] + d * a.cos(), at[1] + d * a.sin()],
-                r: if k == 0 { 0.05 } else { 0.015 },
+                r: if k == 0 { 0.075 } else { 0.022 },
                 colour,
                 born: t,
                 shape: Shape::Dab,
@@ -277,7 +277,11 @@ impl Coat {
             match m.shape {
                 Shape::Dab | Shape::Drip => {
                     // a dab is worked outward over its first second, then creeps a little
-                    let grow = 1.0 - (-age / 0.35).exp() * 0.55;
+                    let grow = if m.dent.is_some() {
+                        1.0 - (-age / 0.35).exp() * 0.25
+                    } else {
+                        1.0
+                    };
                     let creep = 1.0 + 0.25 * (age / 30.0).min(1.0);
                     let rr = m.r * grow * creep * scale;
                     let at = px(m.at);

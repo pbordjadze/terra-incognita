@@ -462,7 +462,8 @@ impl Toy for Steelpan {
                     self.band.touched = e.t;
                 } else {
                     // off the pan: a fleck of paint on the floor, and the stick's tap on the concrete
-                    let c = pan::PAINTS[(self.rng.next() * 12.0) as usize % 12];
+                    // the brighter half of the paints, so it reads on the dark floor
+                    let c = pan::PAINTS[[1, 2, 3, 5, 9, 10][(self.rng.next() * 6.0) as usize % 6]];
                     self.coat.floor(f, c, e.t);
                     self.dead(f, 0.35, e.t);
                 }
