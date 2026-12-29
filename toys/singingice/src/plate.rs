@@ -203,13 +203,14 @@ impl Plate {
     }
 
     /// Lays the waiting marks onto the plate (emptying it first if it is new), then develops and prints it
-    /// into `out`. `n` is how many exposures the plate has had, `slide` the dark slide's edge (0..1, or 0).
+    /// into `out`, after dimming what it holds by `dim` (0..1). `n` is how many exposures the plate has had, `slide` the dark slide's edge (0..1, or 0).
     #[allow(clippy::too_many_arguments)] // the print's few settings, each a plain number
     pub fn draw(
         &mut self,
         gpu: &Gpu,
         out: &wgpu::TextureView,
         marks: &mut Vec<Mark>,
+        dim: f32,
         n: u32,
         seed: u32,
         slide: f32,
@@ -217,7 +218,19 @@ impl Plate {
         ppp: f32,
     ) {
         let mut enc = gpu.device.create_command_encoder(&Default::default());
-        if self.fresh || !marks.is_empty() {
+        if self.fresh || !marks.is_empty() || dim > 0.0 {
+            if dim > 0.0 {
+                // what the plate holds dimmed (a black sheet laid over, premultiplied), before this
+                // frame's marks
+                let [w, h] = [self.size[0] as f32, self.size[1] as f32];
+                self.painter.line(
+                    [0.5 * w, -w],
+                    [0.5 * w, h + w],
+                    w,
+                    0.6,
+                    [0.0, 0.0, 0.0, dim],
+                );
+            }
             for m in marks.drain(..) {
                 let c = [m.lum, m.lum, m.lum, 1.0];
                 if m.ring > 0.0 {

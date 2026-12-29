@@ -478,7 +478,7 @@ impl Scene<'_> {
         let hw = (1.0 - u) * 1.3 * self.ppp / 3.0 * (self.cam.scale(at[1]) / 400.0).clamp(0.4, 2.0)
             + 0.3;
         // (a finger's bold rings break up less: a solid line of ink, not dashes)
-        let gaps = (0.1 + u * 0.7) * if ink > 1.5 { 0.35 } else { 1.0 };
+        let gaps = (0.1 + u * 0.7) * if ink > 1.5 { 0.15 } else { 1.0 };
         for i in 0..n {
             let h = ((i as f32 * 12.9898 + seed * 78.233).sin() * 43758.547)
                 .fract()

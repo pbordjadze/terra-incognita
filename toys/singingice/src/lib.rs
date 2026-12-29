@@ -57,6 +57,10 @@ const PLATE_FULL: u32 = 200;
 const PLATE_TAP: u32 = 120;
 /// How long the dark slide takes to come down (s).
 const SLIDE_S: f64 = 0.22;
+/// A touch's fresh plate: how long what crossed the old one takes to fade, and how much of it is left
+/// (the still lake stays).
+const FADE_S: f64 = 0.3;
+const FADE_LEFT: f32 = 0.04;
 /// How long you must stand still before the strained ice lets go under you (s).
 const LOAD_S: f32 = 1.8;
 /// A finger held this long, or moved farther than `TAP_PT`, is you standing or walking (a touch throws as
@@ -99,6 +103,10 @@ pub struct SingingIce {
     last_exposure: f64,
     plate_no: u32,
     slide: Option<f64>,
+    /// a touch's fresh plate coming: since when, and the stone it throws (from, to); and when the old
+    /// plate was last dimmed
+    fading: Option<(f64, [f32; 2], [f32; 2])>,
+    dimmed: f64,
     t: f64,
     rng: Rng,
     hits: Vec<Hit>,
@@ -280,6 +288,7 @@ impl SingingIce {
     }
 
     fn camera(&mut self) {
+        self.faded();
         if let Some(t0) = self.slide {
             if self.t - t0 >= SLIDE_S {
                 self.fresh_plate();
@@ -398,13 +407,6 @@ impl SingingIce {
     }
 
     fn throw(&mut self, ctx: &mut Ctx, pt: [f64; 2]) {
-        // a full plate, or the opening's (the walker's crossing would hide your stone): a fresh one, as
-        // Marey loaded a fresh plate for each subject
-        // (at once, not behind the dark slide: a touch's stone goes on the fresh plate from its first flight)
-        if self.exposures > PLATE_TAP || self.plate_no == 0 {
-            self.ears.slide();
-            self.fresh_plate();
-        }
         let to = self.ice_at(pt);
         self.stones.retain(|s| !s.done);
         if self.stones.len() >= 5 {
@@ -420,9 +422,36 @@ impl SingingIce {
             ]);
             [foot[0], foot[1] + 1.5]
         };
+        // a full plate, or the opening's (the walker's crossing would hide your stone): what is on it fades
+        // as a fresh one is loaded, as Marey loaded a fresh plate for each subject, and your stone goes
+        // onto the fresh one
+        ctx.haptic();
+        if self.fading.is_none() && (self.exposures > PLATE_TAP || self.plate_no == 0) {
+            self.ears.slide();
+            self.fading = Some((self.t, from, to));
+            self.dimmed = self.t;
+            return;
+        }
+        if self.fading.is_none() {
+            self.stones.push(Stone::skimmed(from, to));
+            self.ears.throw();
+        }
+    }
+
+    /// The fade to a touch's fresh plate, when it is over: the still lake laid on it, and the stone thrown.
+    fn faded(&mut self) {
+        let Some((_, from, to)) = self.fading.filter(|f| self.t - f.0 >= FADE_S) else {
+            return;
+        };
+        self.fading = None;
+        self.plate_no += 1;
+        self.exposures = PRIMED;
+        self.stones.retain(|s| !s.done);
+        if self.stones.len() >= 5 {
+            self.stones.remove(0);
+        }
         self.stones.push(Stone::skimmed(from, to));
         self.ears.throw();
-        ctx.haptic();
     }
 }
 
@@ -447,6 +476,8 @@ impl Toy for SingingIce {
             last_exposure: 0.0,
             plate_no: 0,
             slide: None,
+            fading: None,
+            dimmed: 0.0,
             t: 0.0,
             rng: Rng(seed ^ 0x5151_5151),
             hits: Vec::new(),
@@ -556,10 +587,23 @@ impl Toy for SingingIce {
             .map(|t0| (((self.t - t0) / SLIDE_S) as f32).clamp(0.001, 1.0))
             .unwrap_or(0.0);
         let hz = self.view.horizon();
+        // what the old plate holds fading toward black over FADE_S, a little each frame
+        let dim = if self.fading.is_some() {
+            let dt = (self.t - self.dimmed).max(0.0) as f32;
+            self.dimmed = self.t;
+            let d = 1.0 - FADE_LEFT.powf(dt / FADE_S as f32);
+            // the still lake laid again as much as it was dimmed, so it stays while what crossed it fades
+            self.waiting.push((self.t, d * PRIMED as f32 * 1.12));
+            self.lay_still();
+            d
+        } else {
+            0.0
+        };
         self.plate.draw(
             &ctx.gpu,
             out,
             &mut self.marks,
+            dim,
             self.exposures,
             self.plate_no.wrapping_mul(7919).wrapping_add(13),
             slide,

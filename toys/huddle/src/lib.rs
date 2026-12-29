@@ -32,6 +32,9 @@ const RUN_AHEAD_DT: f32 = 0.5;
 /// A penguin's shadow on the ice, metres (along x west and y south, the way it falls): the sun a few
 /// degrees up in the north.
 const SHADOW: [f32; 2] = [0.6, 1.3];
+/// How far south of the huddle's middle the camera aims (m): the birds stand up from their feet, so
+/// this sets the huddle in the glass's middle, not above it.
+const LIFT: f32 = 0.7;
 /// Half a standing bird's height on the glass (points): a finger on its body.
 const BODY_PT: f64 = PT_PER_M * 0.5 * stand::RISE as f64;
 /// The day's wind, metres a second (the paper's days ran to 8.3 m/s).
@@ -197,7 +200,7 @@ impl Huddle {
         }
         // the eye on the huddle, the snow round it
         let (c, _) = self.flock.middle();
-        self.eye = c;
+        self.eye = [c[0], c[1] - LIFT];
         let mut seed = 0x1234_5678u32;
         let mut r = || {
             seed ^= seed << 13;
@@ -343,7 +346,7 @@ impl Toy for Huddle {
         let (c, _) = self.flock.middle();
         let k = (dt * 0.25).min(1.0);
         self.eye[0] += (c[0] - self.eye[0]) * k;
-        self.eye[1] += (c[1] - self.eye[1]) * k;
+        self.eye[1] += (c[1] - LIFT - self.eye[1]) * k;
         self.blow_flakes(dt);
         self.hear(dt);
         // a gust the finger raised dies back to the day's wind; its direction stays

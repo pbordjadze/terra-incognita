@@ -90,7 +90,7 @@ fn bird(p: &mut Painter, b: &Penguin, i: usize, v: &View) {
     let rim = [0.92, 0.93, 0.96, 1.0];
     let edge = 0.22 * wide;
     p.line(up(0.0, 0.2), up(0.0, 0.62), wide + edge, 0.6, rim);
-    p.disc(up(f[0] * 0.35, neck), 0.45 * wide + edge, 0.6, rim);
+    p.disc(up(f[0] * 0.35, neck), 0.55 * wide + edge, 0.6, rim);
     p.line(up(0.0, 0.2), up(0.0, 0.62), wide, 0.6, back);
     // the white front, where it faces the camera (north, toward the glass's foot): full face on, a sliver
     // from the side, none from behind
@@ -129,7 +129,7 @@ fn bird(p: &mut Painter, b: &Penguin, i: usize, v: &View) {
     }
     // the head, its gold ear patches, the bill
     let head = up(f[0] * 0.35, neck);
-    let hr = 0.45 * wide;
+    let hr = 0.55 * wide;
     p.disc(head, hr, 0.6, [0.05, 0.05, 0.07, 1.0]);
     let gold = [0.98, 0.80, 0.36, 0.9 * (0.5 + 0.5 * shown)];
     for side in [-1.0f32, 1.0] {
