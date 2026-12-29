@@ -97,9 +97,9 @@ pub fn opening() -> River {
     river
 }
 
-/// A slice of the opening's run ahead (half a second of night): whether there is more to run.
+/// A slice of the opening's run ahead (a quarter of a second of night): whether there is more to run.
 fn run_ahead(river: &mut River) -> bool {
-    for _ in 0..30 {
+    for _ in 0..15 {
         if river.age >= AHEAD_S {
             return false;
         }

@@ -170,3 +170,5 @@ flashes once; one going rises off into the dark, and the river goes on.
 
 - `examples/tapper.rs`: a steady tapper for a plan (`plans/night.json`'s taps came from it); run as its
   header says.
+- `tools/toys/pteroptyx/gates.sh`: the monkey and every plan in one run, each film made into an MP4 at once
+  so the frames never fill the disk; run as its header says.
