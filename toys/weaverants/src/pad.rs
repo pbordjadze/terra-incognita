@@ -140,7 +140,7 @@ fn show(st: &mut Stand, dye: &mut Dye, [cx, cy]: [f32; 2], a: f32, h: f32, t: f3
         [x, cy + drag + 0.14 * a],
         [x + 0.22 * a, cy + drag - 0.12 * a],
     ];
-    let w = 5.0 * ppp;
+    let w = 10.0 * ppp;
     let upto = (u / 0.6).min(1.0);
     st.chalk(&arrow, w, 0.95, 500.0, Kind::Chalk, upto);
     if upto >= 1.0 {

@@ -2,7 +2,8 @@
 # Weaver Ants' evidence: plays the phone alone (plans/start.json) and the room (plans/room.json: a TV and three
 # phones), then makes from their films
 #   alone.mp4   the phone alone, with its sound
-#   room.mp4    the screen with the three pads beside it, the screen's sound
+#   room.mp4    the screen with the three pads beside it, the screen's sound with phone 1's mixed under it
+#               (the check records no pad's sound: src/padsound.rs plays phone 1's part of the plan)
 #   stills      half-size PNGs of the room's shots, and a pad alone with its label drawn on (shell_text.py)
 # and deletes the raw frames.
 #
@@ -24,13 +25,14 @@ done
 bash "$ROOT/tools/toys/film.sh" "$WORK/start" plans/start.json >/dev/null
 cp "$WORK/start/film.mp4" "$EV/alone.mp4"
 R="$WORK/room"
+(cd "$ROOT/toys" && PADSOUND="$WORK/pad1.wav" cargo test -q --release -p weaverants padsound -- --ignored >/dev/null)
 # the screen at 1440 wide, each pad at the screen's height beside it, played at the films' 16 frames a second
 ffmpeg -loglevel error -y -framerate 16 -i "$R/film/%04d.png" \
   -framerate 16 -i "$R/pad1/film/%04d.png" -framerate 16 -i "$R/pad2/film/%04d.png" \
-  -framerate 16 -i "$R/pad3/film/%04d.png" -i "$R/audio.wav" \
-  -filter_complex "[0]scale=1440:810[s];[1]scale=-2:810[a];[2]scale=-2:810[b];[3]scale=-2:810[c];[s][a][b][c]hstack=inputs=4[v]" \
-  -map "[v]" -map 4:a -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$EV/room.mp4"
-for s in alone three slip after; do
+  -framerate 16 -i "$R/pad3/film/%04d.png" -i "$R/audio.wav" -i "$WORK/pad1.wav" \
+  -filter_complex "[0]scale=1440:810[s];[1]scale=-2:810[a];[2]scale=-2:810[b];[3]scale=-2:810[c];[s][a][b][c]hstack=inputs=4[v];[5:a]aresample=48000,pan=stereo|c0=c0|c1=c0[p];[4:a][p]amix=inputs=2:normalize=0:weights=1 0.7[m]" \
+  -map "[v]" -map "[m]" -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$EV/room.mp4"
+for s in three slip woven nest; do
   ffmpeg -loglevel error -y -i "$R/$s.png" -vf "scale=iw/2:-2" "$EV/$s.png"
 done
 python3 "$ROOT/tools/kit/shell_text.py" "$R/pad1" >/dev/null || true

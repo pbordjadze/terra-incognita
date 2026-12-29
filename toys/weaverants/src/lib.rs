@@ -23,6 +23,7 @@ pub mod hand;
 pub mod marks;
 pub mod music;
 pub mod pad;
+mod padsound;
 pub mod plan;
 pub mod room;
 pub mod scene;
