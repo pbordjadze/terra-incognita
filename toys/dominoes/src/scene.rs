@@ -290,7 +290,7 @@ fn hand_at(
         }
     }
     if pose.cheer > 0.0 {
-        hand = toward(hand, side(k * 2.6 * u, -0.6 * u), pose.cheer);
+        hand = toward(hand, side(k * 3.4 * u, 2.6 * u), pose.cheer);
     }
     hand
 }
@@ -298,14 +298,15 @@ fn hand_at(
 /// A player leaning in at its seat's edge, `u` points a unit (its tile's short side): one of the toy's,
 /// or a person's own shoulders and arms (`pose.own`).
 pub fn player(b: &mut Brush, seat: &Seat, look: &Look, pose: &Pose, u: f64, t: f64) {
-    // standing up from the table: nearer the camera, so larger, and back from the edge
-    let u = u * (1.0 + 0.16 * pose.stand);
+    // standing up from the table: nearer the camera, so larger, and up over the table's edge
+    let u = u * (1.0 + 0.3 * pose.stand);
     let across = seat.size()[0];
     let up = seat.edge.up();
     let along = [-up[1], up[0]];
-    let base = pose.base - pose.stand * 0.6 * u;
+    let base = pose.base + pose.stand * 1.1 * u;
     let side = |x: f64, y: f64| seat.to_screen([across * 0.5 + x, y + base]);
-    let lean = (pose.lean * 0.8 - pose.slump * 0.45) * u;
+    // its turn: the whole body comes forward over the table, the head furthest
+    let lean = (pose.lean * 1.6 - pose.slump * 0.45) * u;
     let breath = (t * 1.3 + across).sin() * 0.04 * u;
     let shoulders = side(0.0, -0.1 * u + lean * 0.6);
     // the arms first, under the body: from each shoulder to its hand

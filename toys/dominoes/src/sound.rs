@@ -308,11 +308,12 @@ impl Voice {
     fn clack(&mut self, vel: f32, p: f32, double: bool) {
         let v = vel.clamp(0.1, 1.5);
         let j = 1.0 + (self.noise.white() * 0.04);
-        self.burst(0.004, 0.5 * v, 3_200.0 * j, 1.2, p, 0.0);
+        // (the contact's click kept low and short: bone on wood, not a tick of metal)
+        self.burst(0.005, 0.34 * v, 2_300.0 * j, 0.9, p, 0.0);
         for (hz, a, tau) in [
-            (2_150.0, 0.16, 0.018),
-            (3_480.0, 0.1, 0.012),
-            (5_300.0, 0.05, 0.008),
+            (2_150.0, 0.15, 0.018),
+            (3_480.0, 0.05, 0.010),
+            (5_300.0, 0.015, 0.005),
         ] {
             self.mode(hz * j, a * v, tau, p);
         }
@@ -373,10 +374,11 @@ impl Voice {
                 self.burst(0.006, 0.18 * vel, 1_400.0, 0.9, pan, 0.0);
             }
             Small::Tick { pan, vel, hz } => {
-                self.mode(hz, vel * 0.25, 0.01, pan);
-                self.burst(0.002, vel * 0.3, hz, 1.5, pan, 0.0);
+                let hz = hz * 0.7;
+                self.mode(hz, vel * 0.22, 0.01, pan);
+                self.burst(0.003, vel * 0.2, hz, 1.0, pan, 0.0);
             }
-            Small::Scratch { pan } => self.burst(0.16, 0.07, 4_200.0, 1.4, pan, 1.0),
+            Small::Scratch { pan } => self.burst(0.16, 0.07, 3_200.0, 1.2, pan, 1.0),
             Small::Clack { pan, vel } => self.clack(vel, pan, false),
         }
     }
@@ -562,12 +564,12 @@ impl Voice {
 const LOUD: f32 = 2.1;
 
 /// The limiter's ceiling (linear).
-const CEILING: f32 = 0.74;
+const CEILING: f32 = 0.6;
 
 fn soft_limit(x: f32) -> f32 {
     let x = if x.is_finite() { x } else { 0.0 };
-    // near straight while quiet, never past about -2.6 dBFS: a clack's edge is so steep that a phone's
-    // or a film's AAC rebuilds it up to 1.5 dB higher, and it should still land under -1 dBFS
+    // near straight while quiet, never past about -4.4 dBFS: a clack's edge is so steep that a phone's
+    // or a film's AAC rebuilds it up to 1.5 dB higher, and it should still land about -3 dBFS
     let x = x / CEILING;
     CEILING * x / (1.0 + x.abs().powi(3)).cbrt()
 }

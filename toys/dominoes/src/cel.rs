@@ -68,11 +68,19 @@ fn box(q: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
   let boil = vec2(u.seed * 17.31, u.seed * 5.13);
   let wob = (noise2(pt / 5.0 + boil) - 0.5) * select(0.0, 1.1 * u.ppp, hard);
   let d = box(i.q, i.half, r) + wob;
+  // which way the edge faces on the screen, for the brush's weight (taken before any branch)
+  let g = vec2(dpdx(d), dpdy(d));
   if (i.ris.y <= 0.0) {
     let cov = clamp(0.5 - d / s, 0.0, 1.0);
     return vec4(i.fill.rgb * i.fill.a, i.fill.a) * cov;
   }
-  let weight = 0.5 + 1.0 * noise2(pt / 23.0 + boil.yx * 0.3);
+  // a brush, not a pen: the line is heavy on the side away from the light (below and to the right) and
+  // thins to a hair on the lit side, and now and then the brush lifts and the line tapers away to nothing
+  let nrm = g / max(length(g), 1e-4);
+  let shade = smoothstep(-0.75, 0.85, dot(nrm, vec2(0.45, 0.89)));
+  let lift = smoothstep(0.18, 0.42, noise2(pt / 11.0 + boil.yx * 0.7));
+  let swell = 0.8 + 0.4 * noise2(pt / 23.0 + boil.yx * 0.3);
+  let weight = mix(0.18, 1.75, shade) * swell * mix(0.08, 1.0, lift);
   let ink = i.ris.y * weight;
   // the line: a band just inside the edge; the paint behind it, off register
   let line_a = clamp(0.5 - (abs(d + ink * 0.5) - ink * 0.5) / s, 0.0, 1.0) * i.line.a;

@@ -61,6 +61,11 @@ impl Dominoes {
             ((since * 24.0) as i64).hash(&mut h);
         }
         matches!(self.play.phase, Phase::Over { .. }).hash(&mut h);
+        // the hands turned over one by one as they are counted; the chalk wiped at a game's end
+        if let Some(c) = self.play.counting().filter(|&c| c < 0.7) {
+            ((c * 30.0) as i64).hash(&mut h);
+        }
+        ((self.wiped() * 10.0) as i64).hash(&mut h);
         h.finish() | 1
     }
 
@@ -122,7 +127,7 @@ impl Dominoes {
             }
             let n = hand.hands[s].len();
             for k in 0..n {
-                if counting {
+                if counting && (self.play.sit[s] == Sit::Person || self.turned(s, k)) {
                     // laid face up in front of the player, out from under them
                     let p = self.layout.in_hand(s, k, n, self.layout.tile[s] * 1.25);
                     let t = hand.hands[s][k];
@@ -139,16 +144,14 @@ impl Dominoes {
     /// Each side's score at each of its players' edges, ten points a mark; the winners' ringed.
     fn chalk_marks(&self, b: &mut Brush) {
         let v = self.play.game.variant;
-        let won = match (self.play.phase, self.cheer) {
-            (Phase::Over { .. }, Some((_, w))) => Some(w),
-            _ => None,
-        };
+        let won = self.over().map(|(_, w)| w);
+        let left = 1.0 - self.wiped() as f32;
         for s in 0..SEATS {
             // the beaten side's chalk half rubbed out under a sleeve: the winners' stands
             let a = if won.is_some_and(|w| !v.partners(s, w)) {
-                0.4
+                0.4 * left
             } else {
-                1.0
+                left
             };
             let score = self.chalked.get(v.side(s)).copied().unwrap_or(0.0);
             let marks = self.layout.marks(s, 10);
@@ -168,7 +171,7 @@ impl Dominoes {
             }
         }
         if let Some(w) = won {
-            for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
+            for s in (0..SEATS).filter(|&s| v.partners(s, w) && left > 0.5) {
                 ring(b, &self.layout.marks(s, 10), self.layout.tile[s]);
             }
         }
@@ -199,6 +202,8 @@ impl Dominoes {
             }
             self.on_its_way(&mut b);
             self.knock_lines(&mut b);
+            self.open_ends(&mut b);
+            self.big_tally(&mut b);
         }
         self.cels.marks = marks;
         // each drawing of what moves is inked anew: on twos, its line boils
@@ -280,17 +285,18 @@ impl Dominoes {
                 [hx, hy],
                 [1.0, 0.0],
                 r * 0.95,
-                r * 0.55,
-                alpha(scene::WARM, 0.5 * a),
+                r * 0.4,
+                alpha(scene::WARM, 0.72 * a),
             );
             b.soft(
                 [x, y],
-                [hx * 0.72, hy * 0.62],
+                [hx * 0.74, hy * 0.64],
                 [1.0, 0.0],
                 r * 0.6,
-                r * 0.5,
-                alpha(rgb(255, 236, 180), 0.24 * a),
+                r * 0.35,
+                alpha(rgb(255, 238, 186), 0.38 * a),
             );
+            self.lamp_rim(b, a);
         }
         let v = self.play.game.variant;
         if let Phase::Count { .. } | Phase::Over { .. } = self.play.phase {
@@ -302,7 +308,7 @@ impl Dominoes {
             let k = ease(self.play.counting().unwrap_or(1.0) * 2.5) as f32;
             if let Some(w) = w {
                 for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
-                    self.light(b, s, k * 1.8);
+                    self.light(b, s, k * 1.8 * (1.0 - self.wiped() as f32));
                 }
             }
         }
@@ -551,19 +557,6 @@ impl Dominoes {
         scene::face(b, &p, to.first, to.second, 0.0);
     }
 
-    /// How far the game's end has come for seat `s`: (standing, sitting back), each 0 to 1.
-    fn ending(&self, s: usize) -> (f64, f64) {
-        let (Phase::Over { for_s }, Some((_, w))) = (self.play.phase, self.cheer) else {
-            return (0.0, 0.0);
-        };
-        let k = ease((for_s - 0.25) / 0.6);
-        if self.play.game.variant.partners(s, w) {
-            (k, 0.0)
-        } else {
-            (0.0, k)
-        }
-    }
-
     /// Half a seat's row, standing or (a person's, shown) face up.
     pub(crate) fn row_half(&self, s: usize) -> f64 {
         if self.play.sit[s] == Sit::Person && self.shown(s) {
@@ -620,7 +613,7 @@ impl Dominoes {
         if let Some((t0, seat_won)) = self.cheer {
             if self.play.game.variant.partners(s, seat_won) {
                 let c = ((self.t - t0) / 0.5).clamp(0.0, 1.0);
-                pose.cheer = c * (0.85 + 0.15 * (self.t * 5.0).sin().abs());
+                pose.cheer = c * (0.85 + 0.15 * (self.t * 5.0).sin().abs()) * (1.0 - self.wiped());
             }
         }
         let look = scene::look(s, self.play.game.variant.pairs);

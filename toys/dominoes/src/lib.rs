@@ -13,7 +13,9 @@
 pub mod bot;
 pub mod camera;
 pub mod cel;
+pub mod cues;
 pub mod draw;
+pub mod ending;
 pub mod game;
 pub mod input;
 pub mod layout;
@@ -99,6 +101,42 @@ pub struct Dominoes {
     pub(crate) slammed: f64,
     /// the lamp's pool over whoever's turn it is: x, y, half sizes, how bright (0 to 1)
     pub(crate) lamp: [f64; 5],
+}
+
+/// Seconds before the first game's win that the toy opens (a tenth-of-a-second step at a time).
+const LEAD: f64 = 13.0;
+
+/// The table the toy opens on: a game near its end, a few tiles down in the hand that wins it and the
+/// next player thinking, so the first half minute holds a game won (the same seed plays the same game).
+pub(crate) fn opening(variant: Variant, seed: u64, layout: &Table) -> Play {
+    const DT: f64 = 0.05;
+    let mut sim = Play::new(variant, seed);
+    let mut won = 0usize;
+    for i in 0..60_000 {
+        sim.update(DT, layout);
+        if sim
+            .take_events()
+            .iter()
+            .any(|e| matches!(e, Ev::Won { .. }))
+        {
+            won = i;
+            break;
+        }
+    }
+    let mut play = Play::new(variant, seed);
+    for _ in 0..won.saturating_sub((LEAD / DT) as usize) {
+        play.update(DT, layout);
+        play.take_events();
+    }
+    // on to a toy's turn with a few tiles down (not mid-slide or mid-mix)
+    for _ in 0..400 {
+        if matches!(play.phase, table::Phase::Turn { .. }) && play.game.hand.line.len() >= 3 {
+            break;
+        }
+        play.update(DT, layout);
+    }
+    play.take_events();
+    play
 }
 
 fn rules() -> Rules {
@@ -282,19 +320,9 @@ impl Toy for Dominoes {
         camera.lay(&ctx.gpu, &bg, &held, &act);
         let variant = Variant::default();
         let seed = 0xD0_0E5;
-        let mut play = Play::new(variant, seed);
         let layout = Table::new([px[0] as f64 / ppp, px[1] as f64 / ppp]);
-        // it opens on a hand already going: a few tiles down and the next player thinking
-        for _ in 0..400 {
-            play.update(0.05, &layout);
-            if play.game.hand.line.len() >= 7 && play.persons_turn().is_none() {
-                if let table::Phase::Turn { .. } = play.phase {
-                    break;
-                }
-            }
-        }
-        play.take_events();
-        let chalked = vec![0.0; variant.sides()];
+        let play = opening(variant, seed, &layout);
+        let chalked = play.game.scores.iter().map(|&x| x as f64).collect();
         Ok(Dominoes {
             play,
             round: Match::new(rules()),
@@ -375,7 +403,7 @@ impl Toy for Dominoes {
             Stage::Ready => {
                 // the table plays on by itself; a game it finishes starts again
                 if let table::Phase::Over { for_s } = self.play.phase {
-                    if for_s > 4.0 {
+                    if for_s > ending::HOLD {
                         self.new_game();
                     }
                 }

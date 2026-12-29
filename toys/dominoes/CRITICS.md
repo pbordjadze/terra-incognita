@@ -42,3 +42,29 @@ What was done:
   measured -1.4 dB; the mix about -15.5 LUFS).
 - Words: "Can't go? Tap the table to pass", "the fewest spots". "The rules are above." stays (the words
   check requires it).
+
+## Round 2: ship no ("close")
+
+The critic's weakest points: the win doesn't land (in the film it saw a few chalk scratches, then the table
+reset abruptly: the film held one hand and no game's end); the turn's lamp is soft and easy to miss; the
+ink still reads as an even heavy black with a slight wobble, where a brush on a cel swells and tapers;
+nothing marks the open ends at rest; the peak near -1 dBFS with bright clicks. Also the line of play
+stands as a tall strip in the middle 40% of the table.
+
+What was done:
+1. The win is a held moment of about seven seconds. The toy opens on a game near its end, so the first
+   half minute holds a game won (the same seed plays the same game, so the opening is looked ahead to the
+   first win and starts thirteen seconds before it). The last tile is slammed; the hands are turned face
+   up one by one as they are counted; the winning pair stand, arms up, while the beaten pair sit back; the
+   winners' tally is chalked big across the middle of the table, stroke by stroke on a smudge of shade,
+   ringed in their colour, swelling for a beat as its last stroke goes on. Left alone, the winners sit
+   down, the chalk is wiped off over a second and the tiles are mixed again. Nothing flashes.
+2. The lamp's pool is brighter with a harder edge, and a band of its light lies along the edge of the
+   table where that player sits; the player whose turn it is leans twice as far in.
+3. The ink is a brush's: heavy on the side away from the light, a hair on the lit side, and the brush
+   lifts now and then so the line tapers to nothing.
+4. At rest each open end has a chalk tick across the line's way and a slow glint on it.
+5. The limiter's ceiling is about -4.4 dBFS (so about -3 after AAC); the contact's click is lower and
+   shorter, the tiles' high ring and the ticks softened.
+- The line's rows run across the table's short side and turn down its length, so the line spreads over
+  the table instead of standing in its middle.

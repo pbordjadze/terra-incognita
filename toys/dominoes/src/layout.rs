@@ -318,14 +318,15 @@ fn snake(line: &[Laid], board: [f64; 4], w: f64) -> Option<Vec<Place>> {
 
 fn snake_unbounded(line: &[Laid], board: [f64; 4], w: f64) -> Vec<Place> {
     let [bx, by, bw, bh] = board;
-    // rows run along the board's long side, one beside another
-    let (along, rows) = if bw >= bh {
+    // rows run across the board's short side, one beside another down its length, so the line spreads
+    // over the table rather than standing as a strip down its middle
+    let (along, rows) = if bw < bh {
         ([1.0, 0.0], [0.0, 1.0])
     } else {
         ([0.0, 1.0], [1.0, 0.0])
     };
     let mid = [bx + bw * 0.5, by + bh * 0.5];
-    let (lo, hi) = if bw >= bh {
+    let (lo, hi) = if bw < bh {
         (bx, bx + bw)
     } else {
         (by, by + bh)
