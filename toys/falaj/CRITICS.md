@@ -95,7 +95,9 @@ that will dry), the sun goes on four times as fast to the end. Words: rules 40 w
 are above" at the end ("Falaj Daris shares water by time. Each white stone is an athar, half an hour with its
 gate open." / "Keep every garden green till sunset; at night, till dawn." / "The rules are above: what if you
 switch a rule off?"); museum: "the falaj's keepers" for the wakils, "Here a cymbal strikes each athar."
-The film is full size again.
+The film is full size again. Playtest (feel, on a scratch merge of the playtest branch): all four first touches
+answer in 17 ms (the hold at 242,270 too: near 7.3%), 8.8-9.7% of the screen moving each of the first 10 s
+(was 4.1%).
 
 Still weak: the ghost finger's timing is the kit's (not seen in the first 10 s by the playtest); the owners are
 still small at phone size; the faint backwards verso lines are still a scribble texture.

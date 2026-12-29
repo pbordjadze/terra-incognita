@@ -106,9 +106,11 @@ impl Falaj {
         for &(p, at) in &self.ripples {
             let k = ((self.t - at) / RIPPLE).clamp(0.0, 1.0);
             let a = (1.0 - k) as f32;
-            b.ring(p, 3.0 + 16.0 * k, 0.9, brush::ink::LAPIS, 0.9 * a);
-            b.ring(p, 1.5 + 9.0 * k, 0.6, brush::ink::WHITE, 0.8 * a);
-            b.glint(p, 10.0, 0.5 * a * a);
+            // the drop's wet mark on the paper, and its rings spreading
+            b.dab(p, 9.0 - 3.0 * k, brush::ink::LAPIS, 0.35 * a);
+            b.ring(p, 4.0 + 22.0 * k, 2.0, brush::ink::LAPIS, 0.9 * a);
+            b.ring(p, 2.0 + 13.0 * k, 1.2, brush::ink::WHITE, 0.85 * a);
+            b.glint(p, 16.0, 0.6 * a * a);
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
