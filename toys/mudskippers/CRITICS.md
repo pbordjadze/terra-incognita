@@ -25,3 +25,18 @@ in each half (a coil pulse under each fish before the first touch); (4) the scor
 circles on the bezel: put them on the cloth at the size of a cut piece, and give the round's winner a moment
 (fins up, a gong); (5) keep the top fish inside his half. The films predated the last change: make them
 again.
+
+What changed: (1) while a fish is up, a plain piece of him stays pressed sharp on the mud where he left it,
+smaller the higher he goes, and his lifted figure (big, soft, toward the lamp) is carried out over the wall
+as high as he leaps, so the gap between the two is his height; the lower one in a stand-off is shoved back,
+knocked askew, and falls out of the air at once while the wall goes toward him. (2) Each burrow is dug to
+its holder's left; the fish displays beside it, never over it. (3) Before a round, a ring of cut dashes
+tightens and springs open under each fish no finger holds. (4) The score is three cut leaves on each
+player's own patch behind his burrow, about a thumb's size: an outline still to win, a whole punched leaf
+won, which comes in from the lamp big and soft and presses flat; the round's winner stays out, fins up,
+with the gong, while the loser goes down; the match's winner is held up to the lamp in his half for three
+seconds before the tree of life closes the play. (5) A lifted fish's shadow can reach over the wall but
+never far into the other half; a fish sits no farther back than 0.6 of his half, his tail clear of the
+edge. The films are made again from this build; the duel plan now plays a whole match.
+
+Ready for critic round 2.

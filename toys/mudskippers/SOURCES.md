@@ -95,11 +95,18 @@ is lifted toward the lamp, so his shadow swells, softens and loses its lace, and
 Each fish hangs from his rod, whose shadow runs back to the player's own edge, where the dalang's hand is;
 his raised fins are the figure's moving part. The tide is a long cut piece slid in from both sides; the
 pohon beringin stands at the middle before each round and is drawn back toward the lamp a beat at a time,
-as the count goes, until it is gone. The score is holes punched in the frame's border, lit when won. We see
+as the count goes, until it is gone. While a fish is up, a plain piece of him stays pressed to the cloth
+where he left the mud, sharp and smaller the higher he goes, and the lifted figure is carried out over
+the wall toward the middle as high as he leaps: near and far side by side, so the gap is his height. The
+lower one in a stand-off is shoved back and knocked askew. The score is cut leaves on each player's own
+patch behind his burrow, an outline still to win, a whole punched leaf won, which comes in from the lamp,
+big and soft, and presses flat; the match's winner is held up to the lamp in his half before the beringin
+closes the play. Before a round, a ring of cut dashes tightens and springs open under each fish no one
+holds yet. We see
 the shadow side, as the audience does, so the figures' painted colours do not show. Invented: the
 mudskipper figures themselves (the Wayang Siam's repertoire is the Ramayana and local tales; the dalang
 cut no mudskippers that we know of), a double-ended beringin so it stands the right way for both players
-(the real one points up), the pans' walls as a cut piece, and the year on the style line, which is
+(the real one points up), the pans' walls as a cut piece, the mud shadow, the leaves and the cue ring, and the year on the style line, which is
 Matusky's account's.
 
 ## The sound
