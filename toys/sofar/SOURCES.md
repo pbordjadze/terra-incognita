@@ -50,10 +50,13 @@ noise negatively affects whale populations, interrupting their normal behavior".
 1,100 km with today's ships, to the chart's edge without them: within what the sources hold, with the ships'
 noise level a tuned number (below).
 
-**The place.** The Government of Bermuda's whale-watching advisory, <https://www.gov.bm/news/whale-watching-advisory>:
-"March through April is the peak time for spotting humpback whales around Bermuda."; "boaters should not get
-closer than 100 meters (or 300 feet) to any whale."; "If a whale tries to leave the area where you are in a boat,
-do not chase it."
+**The place.** NOAA Fisheries, *Fin whale* (above), fetched again on December 28, 2026: "Fin whales are
+typically found in deep, offshore waters of all major oceans, primarily in temperate to polar latitudes."; "Fin
+whales travel in the open seas, away from the coast, so they are difficult to track."; and, paraphrased because
+the fetching tool would not quote the whole sentence, acoustic recordings from passive-listening hydrophone
+arrays show a southward "flow pattern" in the fall from the Labrador-Newfoundland region, past Bermuda, and into
+the West Indies. The museum's place card rests on that sentence. (An earlier card quoted Bermuda's
+whale-watching advisory, which is about humpbacks, not fin whales: dropped.)
 
 ### What is measured and what is drawn
 
@@ -79,7 +82,19 @@ do not chase it."
   the wait a distance. Real fin whales' answering is not documented in the sources fetched.
 - **The ships** are on four lanes (New York to the Caribbean and to Europe, the coast to Gibraltar, the Florida
   Strait to the Channel), three a lane, at 20 knots; the lanes are drawn by eye, not from traffic data.
-- **The sea's own whale** heads for where it last heard a call and calls every 14 to 22 s while searching.
+- **The sea's own whale** heads for where it last heard a call, at a third of a whale's top speed here, and
+  calls every 14 to 22 s while searching.
+- **The crossings** (`marks.rs`). Two rings of one whale's answers, from two places, cross at two points; the
+  answerer was at one of them when it answered (as the stations' arrival times placed a raft's charge). A
+  third ring from a third place chooses: the point it passes within 40 km of is lit full, the other dimmed.
+  Rings that miss each other by under 40 km are taken to touch (a whale that swims between answers moves its
+  ring). Each crossing is drawn as a pinhole of light
+  with a shaft standing over it: invented, as a picture of the reckoning.
+- **Who is here.** Once a friend has been in the sea, a row of small card whales stands in the sky, a
+  friend's lit from behind by a ring in the style of their rings on the chart, the sea's own dark; a friend
+  coming flares and calls once as they arrive, a friend leaving goes dark and their whale goes back to the
+  sea. A friend's whale, once within 256 km, is drawn lit round by that same ring: all invented, to show who
+  is who.
 
 ## The style: Berthold Bartosch, *L'Idée* (Paris, 1932)
 
@@ -94,10 +109,13 @@ Masereel."; it is a black-and-white film; Honegger's score, in the sound version
 **As built.** The table is drawn as plates of glass over a lamp (`look.rs`, `scene.wgsl`): the chart one plate,
 seen from above and behind the whale, cut in sheets a kilometre of depth each so the lamp shines through more of
 them over the deep, its light leaking round every sheet's cut edge; the water's column a second plate standing
-under its near edge (drawn three times closer than the chart, and 225 times deeper than wide, as sound-channel
+under its near edge (drawn three and a half times closer than the chart, and 175 times deeper than wide, as sound-channel
 diagrams always are); land, the floor, the ships and the whales opaque card that stops the light (the whale's
 flukes hinged at the tail stock, as Bartosch hinged his card figures); rings and rays light let through, bloomed
-by soap smeared in long strokes. Each exposure (24 a second) is drawn at half the screen's pixels, as a lens took
+by soap smeared in long strokes. The table is kept near black, as most of *L'Idée*'s frames are, so what light
+there is (the rings, the crossings' shafts, the moon, the coasts' leaking edges) stands out; the chart's plate
+fades into that dark well before its edge, so no cut edge of it is ever seen. The water's column lights only
+while a call's pulse runs through it. Each exposure (24 a second) is drawn at half the screen's pixels, as a lens took
 the table, and printed full size on black-and-white stock: its curve, its grain, its weave in the gate, the bulbs'
 flicker (held to ±1.5 %), dust (`print.wgsl`). Invented: the block-diagram view (Bartosch's plates were stacked
 flat before the camera, not tilted), the moon that crosses the sky as the winter goes, and the flukes in the
@@ -117,7 +135,10 @@ laced with strings tuned to all 12 semitones of an octave."
 **As built** (`sound.rs`): each call is the ring slid down the wire, a sine with a fifth of the peak-limited
 triangle, the key's slight vibrato, the lozenge pressed and let go. The whales' 20 Hz is below a phone's speaker, so
 it is played four octaves up (368 falling to 288 Hz), its length kept: a choice, as recordings of fin whales are
-usually sped up to be heard. Your own call goes through the principal speaker, dry. A far call comes as several
+usually sped up to be heard. Your own call goes through the principal speaker, dry. A friend's call is in another of the
+instrument's waves, the full-wave rectified sine with a narrow pulse (reedier), so a friend's answer is told
+from the sea's whale's at once; the sea's whales keep the sine. A wait measured, and a friend coming or
+going, are a soft stroke across the palme's strings alone. A far call comes as several
 arrivals spread over a fraction of a second (longer the further it came; the real spread at these ranges is a few
 seconds of real time, a few hundredths of the toy's clock, so it is drawn out to be heard), each louder than the
 one before, the last cut off sharp, after Ewing and Worzel's "sharply defined end"; the further it came, the more

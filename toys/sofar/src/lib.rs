@@ -15,6 +15,7 @@
 
 pub mod channel;
 pub mod look;
+pub mod marks;
 pub mod paint;
 pub mod room;
 pub mod sea;
@@ -26,10 +27,11 @@ pub mod world;
 
 use channel::Water;
 use look::Look;
+use marks::{Mark, Presence};
 use paint::{Front, Lay};
 use room::Room;
 use season::Phase;
-use sound::{Note, Sound};
+use sound::{Kind, Note, Sound};
 use toy_kit::switches::Switch;
 use toy_kit::together::Together;
 use toy_kit::{info, Ctx, Phase as Touch, PointerEvent, Synth, Toy};
@@ -78,6 +80,9 @@ pub struct Sofar {
     begun: bool,
     /// Whether the begun sea's water is on the glass.
     watered: bool,
+    /// The rings' crossings now, and who is in the sea.
+    marks: Vec<Mark>,
+    presence: Presence,
 }
 
 impl Sofar {
@@ -141,9 +146,8 @@ impl Sofar {
                     self.sound.play(Note {
                         gain: 0.85,
                         pitch: PITCH[me % 4],
-                        pan: 0.0,
-                        far: 0.0,
-                        spread: 0.0,
+                        kind: Kind::Mine,
+                        ..Note::default()
                     });
                 }
                 Ev::Heard {
@@ -155,23 +159,33 @@ impl Sofar {
                     ..
                 } => {
                     let gain = ((db - 76.0) / 30.0).clamp(0.12, 1.0);
+                    // a friend's call in a friend's voice; the sea's own in the sea's
+                    let friend = self.world.whales.get(from).map(|w| w.who) == Some(Who::Friend);
                     self.sound.play(Note {
                         gain: gain as f32,
                         pitch: PITCH[from % 4],
                         pan: (side.sin() * 0.8) as f32,
                         far: (km / 1100.0).clamp(0.05, 1.0) as f32,
                         spread: (0.1 + km / 1000.0 * 0.4) as f32,
+                        kind: if friend { Kind::Friend } else { Kind::Sea },
                     });
                     self.incoming.push(Front {
                         at,
                         km: 0.0,
                         strength: 0.35 + 0.65 * gain,
+                        who: from,
                     });
                     if self.incoming.len() > 2 {
                         self.incoming.remove(0);
                     }
                 }
-                Ev::Ring { .. } | Ev::Sent { .. } => {}
+                // a wait measured: the palme's strings struck once, softly
+                Ev::Ring { .. } => self.sound.play(Note {
+                    gain: 0.5,
+                    kind: Kind::Strings,
+                    ..Note::default()
+                }),
+                Ev::Sent { .. } => {}
             }
         }
     }
@@ -189,6 +203,7 @@ impl Sofar {
                 at: c.at,
                 km,
                 strength: fade,
+                who: me,
             };
         }
         // a heard call's front: as far out as it is from where it was made, fading over a few seconds
@@ -200,11 +215,7 @@ impl Sofar {
                 .find(|c| c.at == f.at)
                 .map(|c| c.front(now))
                 .unwrap_or(0.0);
-            out[2 + i] = Front {
-                at: f.at,
-                km: src,
-                strength: f.strength,
-            };
+            out[2 + i] = Front { km: src, ..*f };
         }
         self.incoming.retain(|f| f.strength > 0.02);
         out
@@ -257,6 +268,8 @@ impl Toy for Sofar {
             tracing: None,
             begun: false,
             watered: false,
+            marks: Vec::new(),
+            presence: Presence::default(),
         })
     }
 
@@ -353,10 +366,22 @@ impl Toy for Sofar {
         self.world.hear(&|w| keeps.get(w).copied().unwrap_or(false));
         self.room.step(&mut self.world, &mut ctx.together, dt);
         room::ease(&mut self.world, &ctx.together, dt);
-        // a friend coming or going is felt
-        if !std::mem::take(&mut self.room.news).is_empty() {
+        // a friend coming or going is felt, seen in the sky's row and heard on the strings
+        let news = std::mem::take(&mut self.room.news);
+        self.presence.step(&self.world, &news, dt);
+        for (_, came) in &news {
             ctx.haptic();
+            self.sound.play(Note {
+                gain: if *came { 0.8 } else { 0.35 },
+                pitch: if *came { 1.0 } else { 0.5 },
+                kind: Kind::Strings,
+                ..Note::default()
+            });
         }
+        if self.room.greet(self.world.now) {
+            self.call();
+        }
+        self.marks = marks::crossings(&self.world);
         self.hear();
         let phase = self.room.season.phase;
         if phase != self.phase_was {
@@ -368,14 +393,17 @@ impl Toy for Sofar {
                     pitch: PITCH[me % 4],
                     pan: -0.3,
                     far: 0.3,
-                    spread: 0.0,
+                    kind: Kind::Mine,
+                    ..Note::default()
                 });
+                let friend = self.world.whales.iter().any(|w| w.who == Who::Friend);
                 self.sound.play(Note {
                     gain: 0.7,
                     pitch: PITCH[(me + 1) % 4],
                     pan: 0.3,
                     far: 0.4,
                     spread: 0.25,
+                    kind: if friend { Kind::Friend } else { Kind::Sea },
                 });
                 ctx.haptic();
             }
@@ -413,6 +441,8 @@ impl Toy for Sofar {
             called: self.called,
             fronts,
             reduce: self.reduce,
+            marks: &self.marks,
+            presence: &self.presence,
         };
         let u = lay.uniforms();
         let steady = self.reduce;
@@ -449,9 +479,9 @@ impl Toy for Sofar {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let (w, h) = (self.size[0], self.size[1]);
         vec![
-            ("sea".to_string(), [w * 0.5, h * 0.4]),
-            ("whale".to_string(), [w * 0.5, h * 0.57]),
-            ("deep".to_string(), [w * 0.5, h * 0.8]),
+            ("sea".to_string(), [w * 0.5, h * 0.48]),
+            ("whale".to_string(), [w * 0.5, h * 0.65]),
+            ("deep".to_string(), [w * 0.5, h * 0.86]),
         ]
     }
 

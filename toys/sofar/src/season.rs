@@ -176,7 +176,7 @@ pub fn sea_whales(world: &mut World, dice: &mut Dice, dt: f64, phase: Phase) {
         let goal = close.or(world.whales[w].goal);
         let wh = &mut world.whales[w];
         let (speed, turn_to) = match goal {
-            Some(g) if dist(g, pos) > 12.0 => (SWIM_KM_S * 0.5, Some(bearing(pos, g))),
+            Some(g) if dist(g, pos) > 12.0 => (SWIM_KM_S * 0.3, Some(bearing(pos, g))),
             Some(_) => (SWIM_KM_S * 0.1, None),
             None => (SWIM_KM_S * 0.12, None),
         };

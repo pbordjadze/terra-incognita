@@ -79,6 +79,10 @@ pub struct Room {
     pub news: Vec<(usize, bool)>,
     /// The room this phone was last in: back in it after a dropped line, its rings still hold.
     last_code: Option<String>,
+    /// When a whale just come into a friend's sea calls, so they hear it come.
+    greet_at: Option<f64>,
+    /// When this phone came into a friend's sea.
+    joined_at: f64,
 }
 
 impl Room {
@@ -94,6 +98,8 @@ impl Room {
             ai_slots: 0,
             news: Vec::new(),
             last_code: None,
+            greet_at: None,
+            joined_at: 0.0,
         }
     }
 
@@ -119,6 +125,21 @@ impl Room {
         }
         self.go_until = world.now + GO_S;
         self.gen_taken = self.season.gen;
+    }
+
+    /// Whether this phone's whale should call now, as it comes into a friend's sea (once).
+    pub fn greet(&mut self, now: f64) -> bool {
+        match self.greet_at {
+            Some(t) if now >= t => {
+                self.greet_at = None;
+                true
+            }
+            Some(t) if t > now + 10.0 => {
+                self.greet_at = None;
+                false
+            }
+            _ => false,
+        }
     }
 
     /// The winter's turns, kept by the keeper.
@@ -196,6 +217,7 @@ impl Room {
                     world.rings = rings;
                 }
                 self.gen_taken = 0;
+                self.joined_at = world.now;
                 for s in line.friends() {
                     if (s as usize) < WHALES {
                         world.whales[s as usize] = Whale::at(Who::Friend, [1e5, 1e5], 0.0);
@@ -361,6 +383,10 @@ impl Room {
                 if finite(g) && g[0] as usize == world.me && pose_fine(&[g[1], g[2], g[3], 0.0]) {
                     let me = world.me;
                     world.whales[me] = Whale::at(Who::Me, [g[1], g[2]], g[3]);
+                    if self.gen_taken == 0 {
+                        // just come in: a call, so the sea hears who came
+                        self.greet_at = Some(world.now + 1.2);
+                    }
                     self.gen_taken = w.g;
                 }
             }
@@ -417,7 +443,10 @@ impl Room {
         if !line.with_friends() {
             return;
         }
-        if now - self.pose_at > POSE_S || now < self.pose_at {
+        // (a phone just come into a friend's sea says where it is only once it has its place there)
+        let placed =
+            line.keeper() || self.gen_taken != 0 || !(0.0..5.0).contains(&(now - self.joined_at));
+        if placed && (now - self.pose_at > POSE_S || now < self.pose_at) {
             self.pose_at = now;
             let w = world.mine();
             send(

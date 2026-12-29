@@ -3,7 +3,7 @@
 // shallow, the cut-outs (land, the floor, ships, whales) stop it, and the rings and rays are light let
 // through a clear line, bloomed by the soap on the glass.
 
-struct U { v: array<vec4<f32>, 56> };
+struct U { v: array<vec4<f32>, 57> };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var lin: sampler;
 @group(0) @binding(2) var chart: texture_2d<f32>;
@@ -50,6 +50,13 @@ fn world_to_view(d: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(d.x * cos(h) - d.y * sin(h), d.x * sin(h) + d.y * cos(h));
 }
 
+// how far inside the chart a world point is: 1 well inside, falling to 0 at its edge, so the plate fades
+// into the dark of the table rather than ending in a cut
+fn inside(w: vec2<f32>) -> f32 {
+  let e = HALF_KM - max(abs(w.x), abs(w.y));
+  return smoothstep(0.0, 700.0, e);
+}
+
 // the chart at a world point (km from Bermuda): depth (km), coast distance (km, land positive)
 fn sea_at(w: vec2<f32>) -> vec2<f32> {
   let uv = vec2<f32>((w.x + HALF_KM) / SPAN_KM, (HALF_KM - w.y) / SPAN_KM);
@@ -92,7 +99,8 @@ fn whale_top(q: vec2<f32>, L: f32, beat: f32) -> f32 {
 fn ship_top(q: vec2<f32>) -> f32 {
   let L = 26.0;
   let s = clamp(q.y / L, -0.5, 0.5);
-  let w = 0.11 * L * (1.0 - pow(max(s + 0.1, 0.0) / 0.6, 2.0) * 0.9);
+  let b = max(s + 0.1, 0.0) / 0.6;
+  let w = 0.11 * L * (1.0 - b * b * 0.9);
   return max(abs(q.x) - w, abs(q.y) - 0.5 * L);
 }
 
@@ -142,17 +150,17 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> f32 {
   // the plate is cut in sheets a kilometre of depth each, laid one over another: the deeper, the more
   // sheets the lamp shines through; the lamp leaks bright round each sheet's cut edge
   let layer = floor(s.x);
-  var v = 0.62 - 0.07 * layer - relief * 0.4;
+  var v = 0.36 - 0.04 * layer - relief * 0.3;
   let grad = length(vec2<f32>(dx, dy)) / (2.0 * e) + 1e-4;
   let off = abs(fract(s.x + 0.5) - 0.5) / grad;
-  v = v + 0.16 * (1.0 - smoothstep(0.4 * foot, 1.8 * foot, off)) * step(0.05, s.x);
+  v = v + 0.12 * (1.0 - smoothstep(0.4 * foot, 1.8 * foot, off)) * step(0.05, s.x);
   // the soap smeared on the glass, in long strokes
   let st = vec2<f32>(w.x * 0.8 + w.y * 0.4, w.y * 0.25 - w.x * 0.1) / 140.0;
   v = v * (0.82 + 0.3 * fbm(st));
   // the coast: an opaque card, the lamp's light leaking round its edge
   let edge = max(foot * 1.2, 1.0);
   let land = smoothstep(-edge, edge, s.y);
-  v = v + 0.28 * exp(-max(-s.y, 0.0) / (10.0 + 3.0 * foot)) * (1.0 - land);
+  v = v + 0.3 * exp(-max(-s.y, 0.0) / (10.0 + 3.0 * foot)) * (1.0 - land);
   // the rings
   var glow = 0.0;
   for (var i = 0; i < 12; i++) {
@@ -171,8 +179,24 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> f32 {
       glow = glow + fr.w * (0.9 * lead * step(-fr.z, d));
     }
   }
-  v = v + glow * soap(px) * 0.55;
-  v = mix(v, 0.035, land);
+  // a call heard: its front sweeping on over the sea, in its whale's style
+  for (var i = 2; i < 4; i++) {
+    let fr = u.v[27 + i];
+    if (fr.w > 0.02 && fr.z > 1.0) {
+      let who = u.v[43][i];
+      glow = glow + fr.w * 0.8 * ring(rel, fr.xy, fr.z, foot * 1.4, who);
+    }
+  }
+  // where rings cross: a pinhole in the card, the lamp's light through it
+  for (var i = 0; i < 4; i++) {
+    let m = u.v[44 + i];
+    if (m.w > 0.01) {
+      let d = length(rel - m.xy);
+      glow = glow + m.w * (2.2 * (1.0 - smoothstep(1.5 * foot, 3.5 * foot, d)) + 0.7 * exp(-d / (6.0 * foot + 12.0)));
+    }
+  }
+  v = v + glow * soap(px) * 0.85;
+  v = mix(v, 0.012, land);
   // ships: cut-out hulls, their drone a faint shimmer round them
   if (u.v[5].z > 0.5) {
     for (var i = 0; i < 12; i++) {
@@ -194,7 +218,12 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> f32 {
       let a = wh.z;
       let q = vec2<f32>(q0.x * cos(a) - q0.y * sin(a), q0.x * sin(a) + q0.y * cos(a));
       let d = whale_top(q, 170.0, u.v[10][i]);
-      v = v + wh.w * 0.35 * exp(-max(d, 0.0) / (14.0 + 2.0 * foot)) * soap(px);
+      v = v + wh.w * 0.45 * exp(-max(d, 0.0) / (14.0 + 2.0 * foot)) * soap(px);
+      // a friend's lit round by a ring in their style
+      let st = u.v[56][i];
+      if (st > -0.5) {
+        v = v + wh.w * 0.9 * ring(q0, vec2<f32>(0.0), 120.0, foot, st);
+      }
       v = mix(v, 0.03, wh.w * (1.0 - smoothstep(-foot, foot, d)));
     }
   }
@@ -203,11 +232,12 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> f32 {
   let ta = u.v[3].w;
   let q = vec2<f32>(tq.x * cos(ta) - tq.y * sin(ta), tq.x * sin(ta) + tq.y * cos(ta));
   let d = whale_top(q, 210.0, u.v[3].z);
-  v = v + (0.12 + 0.5 * u.v[11].x) * exp(-max(d, 0.0) / 22.0) * soap(px);
+  v = v + (0.08 + 0.55 * u.v[11].x) * exp(-max(d, 0.0) / 22.0) * soap(px);
   v = mix(v, 0.025, 1.0 - smoothstep(-foot * 0.8, foot * 0.8, d));
-  // haze toward the horizon
+  // the table's dark toward the horizon and past the chart's edge
   let haze = 1.0 - exp(-dist / u.v[2].w);
-  return mix(v, 0.46, haze);
+  v = mix(v, 0.05, haze);
+  return mix(0.03, v, inside(w));
 }
 
 // the plate standing under the near edge: the water's column down to the floor, the call's rays in it
@@ -219,9 +249,9 @@ fn face_at(x0: f32, z: f32, foot0: f32, px: vec2<f32>) -> f32 {
   // the glass, clearest where sound is slowest (the axis), in sheets
   let c = speed(z);
   let slow = clamp((1545.0 - c) / 55.0, 0.0, 1.0);
-  var v = 0.16 + 0.22 * slow;
+  var v = 0.025 + 0.07 * slow * slow;
   let sheet = fract(z * 2.2 + 0.3 * fbm(vec2<f32>(x / 160.0, z)));
-  v = v + 0.02 * smoothstep(0.92, 1.0, sheet);
+  v = v + 0.01 * smoothstep(0.92, 1.0, sheet);
   v = v * (0.88 + 0.2 * fbm(vec2<f32>(x / 60.0, z * 3.0)));
   // rays: this whale's calls out, and calls coming in
   var light = 0.0;
@@ -236,7 +266,7 @@ fn face_at(x0: f32, z: f32, foot0: f32, px: vec2<f32>) -> f32 {
         let behind = fr.z - r;
         let ahead = 1.0 - smoothstep(0.0, 2.0 * foot + 1.0, -behind);
         let glow = exp(-max(behind, 0.0) / 260.0);
-        light = light + fr.w * ahead * f * (1.1 * glow + 0.25);
+        light = light + fr.w * ahead * f * 1.4 * glow;
       }
     }
   }
@@ -247,20 +277,20 @@ fn face_at(x0: f32, z: f32, foot0: f32, px: vec2<f32>) -> f32 {
   let card = smoothstep(torn - foot0 * 0.004, torn + foot0 * 0.004, z);
   v = mix(v, 0.03, card);
   // the surface's edge, a bright line where the plate is cut
-  v = v + 0.4 * exp(-z / max(0.012, foot0 * 0.004));
+  v = v + 0.3 * exp(-z / max(0.012, foot0 * 0.004));
   return v;
 }
 
 fn sky_at(px: vec2<f32>, horizon: f32) -> f32 {
   let k = u.v[0].w;
   let size = u.v[0].xy;
-  var v = mix(0.06, 0.5, pow(smoothstep(0.0, horizon, px.y), 2.2));
+  var v = mix(0.012, 0.13, pow(smoothstep(0.0, horizon, px.y), 2.2));
   v = v * (0.85 + 0.3 * fbm(vec2<f32>(px.x / (120.0 * k), px.y / (30.0 * k))));
   // the moon crossing the winter
   let g = u.v[4].x;
   let mc = vec2<f32>(size.x * (0.12 + 0.76 * g), horizon - (0.045 + 0.05 * sin(PI * g)) * size.y);
   let md = length(px - mc) / k;
-  v = v + 0.62 * (1.0 - smoothstep(6.0, 7.2, md)) + 0.2 * exp(-md / 14.0) * soap(px);
+  v = v + 0.8 * (1.0 - smoothstep(6.0, 7.2, md)) + 0.16 * exp(-md / 14.0) * soap(px);
   // the winters met: a fluke each
   let met = u.v[4].y;
   for (var i = 0; i < 12; i++) {
@@ -271,6 +301,50 @@ fn sky_at(px: vec2<f32>, horizon: f32) -> f32 {
     }
   }
   return v;
+}
+
+// who is in the sea, once a friend has been: a row of cut-out whales under the sky's top, this one
+// first, a friend's lit from behind by a ring in their rings' style, the sea's own dark; a flare as one
+// comes or goes
+fn row_at(px: vec2<f32>, base: f32) -> f32 {
+  let k = u.v[0].w;
+  let size = u.v[0].xy;
+  var v = base;
+  for (var i = 0; i < 4; i++) {
+    let s = u.v[52 + i];
+    if (s.y > 0.01) {
+      let c = vec2<f32>(size.x * 0.5 + (s.w + 0.5) * 34.0 * k - 17.0 * k, 92.0 * k);
+      let q = px - c;
+      // (a whale on its side: head to the right, seen as its card from above, turned)
+      let d = whale_top(vec2<f32>(q.y, q.x), 22.0 * k, 0.0);
+      let halo = ring(q, vec2<f32>(0.0), 13.0 * k, 0.9 * k, max(s.w, 0.0));
+      // (every card lit a little from behind, so its edge shows; a friend's by their ring)
+      let back = 0.22 * exp(-max(d, 0.0) / (3.0 * k));
+      v = v + s.y * (back + s.x * 0.75 * halo + 1.3 * s.z * exp(-length(q) / (16.0 * k)));
+      v = mix(v, 0.02, s.y * (1.0 - smoothstep(-0.7 * k, 0.7 * k, d)));
+    }
+  }
+  return v;
+}
+
+// a shaft of light rising from where rings cross, as a lamp's beam stands in the dust of the room
+fn shafts(px: vec2<f32>) -> f32 {
+  let k = u.v[0].w;
+  var light = 0.0;
+  for (var i = 0; i < 4; i++) {
+    let m = u.v[44 + i];
+    let s = u.v[48 + i];
+    if (m.w > 0.01 && s.w > 0.5) {
+      let up = s.y - px.y;
+      let w = max(9.0 * s.z, 1.4 * k);
+      let across = abs(px.x - s.x);
+      let beam = exp(-across / (w * (1.0 + max(up, 0.0) / (260.0 * k)))) * exp(-max(up, 0.0) / (520.0 * k)) * step(0.0, up);
+      // the pinhole's glint, smeared sideways along the soap
+      let glint = exp(-abs(px.y - s.y) / (0.9 * k)) * exp(-across / (40.0 * k));
+      light = light + m.w * (0.45 * beam + 0.55 * glint);
+    }
+  }
+  return light * soap(px);
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -320,6 +394,8 @@ fn sky_at(px: vec2<f32>, horizon: f32) -> f32 {
       v = 0.025;
     }
   }
+  v = row_at(px, v);
+  v = v + (1.0 - exp(-shafts(px))) * (0.95 - v);
   // the lamp: a few bulbs under the table, brighter at the middle
   let r = (px / size - vec2<f32>(0.5, 0.48)) * vec2<f32>(1.0, 0.7);
   v = v * (1.04 - 0.35 * dot(r, r) * 2.0);

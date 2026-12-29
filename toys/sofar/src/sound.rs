@@ -12,9 +12,24 @@ use std::sync::{Arc, Mutex};
 use toy_kit::voice::{pan, put, rest, settled, sine, Noise, OnePole, Pink};
 use toy_kit::Synth;
 
+/// Whose voice a sound is in: this whale's (the sine with a little triangle, through the principal
+/// speaker), a friend's (the instrument's full-wave rectified sine and its narrow pulse: reedier, so a
+/// friend's answer is told from the sea's at once), the sea's own whales' (the sine, as this whale's), or
+/// the palme's strings alone, struck (a wait measured, a friend come or gone).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Kind {
+    #[default]
+    Mine,
+    Friend,
+    Sea,
+    Strings,
+}
+
 /// What a call sounds as.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Note {
+    /// Whose voice.
+    pub kind: Kind,
     /// 0..1 loud.
     pub gain: f32,
     /// The whale's own pitch (a ratio: each whale a little apart).
@@ -96,6 +111,7 @@ struct Voice {
     /// The last arrival, cut off sharp.
     last: bool,
     phase: f32,
+    kind: Kind,
 }
 
 struct Ondes {
@@ -117,7 +133,11 @@ struct Ondes {
 
 impl Ondes {
     fn start(&mut self, n: Note) {
-        let k = if n.spread > 0.01 { ARRIVALS } else { 1 };
+        let k = if n.spread > 0.01 && n.kind != Kind::Strings {
+            ARRIVALS
+        } else {
+            1
+        };
         for a in 0..k {
             let Some(v) = self.voices.iter_mut().find(|v| !v.on) else {
                 return;
@@ -142,6 +162,7 @@ impl Ondes {
                 far: n.far.clamp(0.0, 1.0),
                 last: a + 1 == k,
                 phase: 0.0,
+                kind: n.kind,
             };
         }
     }
@@ -166,6 +187,18 @@ impl Ondes {
         }
         let a = v.age;
         v.age += dt;
+        if v.kind == Kind::Strings {
+            // a soft stroke across the palme's strings: a short swell of the ring's tone at each
+            // string's own pitch, so that all twelve answer
+            if a > 0.09 {
+                v.on = false;
+                return 0.0;
+            }
+            let hz = D4 * v.pitch * (1.0 + 0.5 * (a / 0.09));
+            v.phase = settled((v.phase + hz * dt).fract());
+            let env = (a / 0.01).min(1.0) * (1.0 - a / 0.09);
+            return sine(v.phase) * env * v.gain;
+        }
         if a > CALL_S + 0.2 {
             v.on = false;
             return 0.0;
@@ -173,9 +206,17 @@ impl Ondes {
         let x = (a / CALL_S).min(1.0);
         let hz = 16.0 * (23.0 - 5.0 * x) * v.pitch * (1.0 + 0.004 * sine(t * 5.5));
         v.phase = settled((v.phase + hz * dt).fract());
-        // the sine with a little of the peak-limited triangle
-        let tri = (4.0 * (v.phase - 0.5).abs() - 1.0).clamp(-0.8, 0.8) / 0.8;
-        let s = 0.8 * sine(v.phase) + 0.2 * tri;
+        let s = if v.kind == Kind::Friend {
+            // the full-wave rectified sine (an octave's brightness over the fundamental) with a narrow
+            // pulse, softened: the friend's voice
+            let rect = 2.0 * sine(v.phase * 0.5).abs() - 0.64;
+            let pulse = if v.phase < 0.12 { 0.6 } else { -0.08 };
+            0.45 * sine(v.phase) + 0.4 * rect + 0.15 * pulse
+        } else {
+            // the sine with a little of the peak-limited triangle
+            let tri = (4.0 * (v.phase - 0.5).abs() - 1.0).clamp(-0.8, 0.8) / 0.8;
+            0.8 * sine(v.phase) + 0.2 * tri
+        };
         let attack = (a / 0.06).min(1.0);
         let release = if v.last {
             // the channel's finale: sharp
@@ -224,6 +265,10 @@ impl Synth for Ondes {
                     continue;
                 }
                 let s = Ondes::voice(v, dt, self.t);
+                if v.kind == Kind::Strings {
+                    palme += s * 0.5;
+                    continue;
+                }
                 let (pl, pr) = pan(v.pan);
                 let dry = s * (1.0 - 0.75 * v.far);
                 l += dry * pl;
@@ -252,8 +297,8 @@ impl Synth for Ondes {
             r += ring * 0.55 + common;
             put(
                 frame,
-                (l * 0.5).clamp(-1.0, 1.0),
-                (r * 0.5).clamp(-1.0, 1.0),
+                (l * 0.53).clamp(-1.0, 1.0),
+                (r * 0.53).clamp(-1.0, 1.0),
             );
         }
     }

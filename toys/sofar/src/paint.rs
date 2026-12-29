@@ -2,6 +2,7 @@
 //! others, the rings, the calls' fronts, the ships, the winter.
 
 use crate::look::UNIFORM_VEC4S;
+use crate::marks::{ring_light, Mark, Presence};
 use crate::season::{Phase, Season};
 use crate::ships;
 use crate::world::{dist, Who, World, SEE_KM, WHALES};
@@ -11,13 +12,18 @@ use crate::world::{dist, Who, World, SEE_KM, WHALES};
 pub const BACK_KM: f32 = 650.0;
 pub const HIGH_KM: f32 = 600.0;
 pub const PITCH: f32 = 0.576; // 33°
-pub const EXAGGERATE: f32 = 225.0;
+pub const EXAGGERATE: f32 = 175.0;
 /// The focal length as a share of the screen's height.
 pub const FOCAL: f32 = 0.563;
-const HAZE_KM: f32 = 2600.0;
+/// Where the camera's axis meets the screen, as a share of its height down: below the middle, so the
+/// table fills the screen down to the water's column.
+pub const CY: f32 = 0.58;
+const HAZE_KM: f32 = 1900.0;
 /// The standing plate shows the water under the whale this many times closer than the chart's edge, so a
 /// convergence zone's 50 to 60 km is a wide arch, not a stitch.
 pub const FACE_ZOOM: f32 = 3.5;
+/// Another whale is drawn, lit round in its rings' style, once this near (km): found.
+pub const SHOW_KM: f64 = SEE_KM * 1.6;
 
 /// A call's front shown: its source (km from this whale, east and north), how far out, how bright.
 #[derive(Clone, Copy, Debug, Default)]
@@ -25,6 +31,8 @@ pub struct Front {
     pub at: [f64; 2],
     pub km: f64,
     pub strength: f64,
+    /// Whose call it was (a seat).
+    pub who: usize,
 }
 
 /// The table for an exposure.
@@ -40,6 +48,9 @@ pub struct Lay<'a> {
     pub called: f64,
     pub fronts: [Front; 4],
     pub reduce: bool,
+    /// The rings' crossings, and who is in the sea.
+    pub marks: &'a [Mark],
+    pub presence: &'a Presence,
 }
 
 fn rel(world: &World, p: [f64; 2]) -> [f32; 2] {
@@ -61,17 +72,47 @@ pub fn screen_of(rel: [f64; 2], heading: f64, size: [f64; 2]) -> Option<[f64; 2]
     let (py, pz) = (y + d, -h);
     let fw = py * phi.cos() - pz * phi.sin();
     let up = py * phi.sin() + pz * phi.cos();
-    Some([size[0] * 0.5 + f * x / fw, size[1] * 0.5 - f * up / fw])
+    Some([
+        size[0] * 0.5 + f * x / fw,
+        size[1] * CY as f64 - f * up / fw,
+    ])
 }
 
 impl Lay<'_> {
+    /// A seat's style, as its rings are drawn: 0 for the first other whale on.
+    fn style(&self, who: usize) -> f32 {
+        let me = self.world.me;
+        ((who + WHALES - me) % WHALES).saturating_sub(1) as f32
+    }
+
+    /// The crossings (u[44..48] on the chart, u[48..52] on the screen) and the sky's row (u[52..56]).
+    fn marks(&self, u: &mut [[f32; 4]]) {
+        let w = self.world;
+        let size = [self.size[0] as f64, self.size[1] as f64];
+        for (i, m) in self.marks.iter().take(4).enumerate() {
+            let c = rel(w, m.at);
+            u[44 + i] = [c[0], c[1], self.style(m.who), m.strength as f32];
+            let r = [c[0] as f64, c[1] as f64];
+            if let Some(p) = screen_of(r, self.cam_heading, size) {
+                // (px a km there, for the shaft's width)
+                let q = screen_of([r[0] + 10.0, r[1]], self.cam_heading, size).unwrap_or(p);
+                let kpx = ((q[0] - p[0]).hypot(q[1] - p[1]) / 10.0) as f32;
+                u[48 + i] = [p[0] as f32, p[1] as f32, kpx, 1.0];
+            }
+        }
+        for (i, s) in self.presence.seats.iter().enumerate() {
+            let order = if i == w.me { -1.0 } else { self.style(i) };
+            u[52 + i] = [s.lit as f32, s.shown as f32, s.flare as f32, order];
+        }
+    }
+
     pub fn uniforms(&self) -> Vec<[f32; 4]> {
         let w = self.world;
         let mut u = vec![[0f32; 4]; UNIFORM_VEC4S];
         let (sx, sy) = (self.size[0], self.size[1]);
         u[0] = [sx, sy, (self.t % 1000.0) as f32, self.k];
         u[1] = [BACK_KM, HIGH_KM, PITCH, FOCAL * sy];
-        u[2] = [sy * 0.5, EXAGGERATE, self.cam_heading as f32, HAZE_KM];
+        u[2] = [sy * CY, EXAGGERATE, self.cam_heading as f32, HAZE_KM];
         let me = w.mine();
         u[3] = [
             me.pos[0] as f32,
@@ -96,25 +137,29 @@ impl Lay<'_> {
                 continue;
             }
             let d = dist(o.pos, me.pos);
-            let near = (1.0 - (d - SEE_KM * 0.6) / (SEE_KM * 0.4)).clamp(0.0, 1.0);
+            let near = (1.0 - (d - SHOW_KM * 0.7) / (SHOW_KM * 0.3)).clamp(0.0, 1.0);
             let vis = if reveal { 1.0 } else { near };
             let r = rel(w, o.pos);
             u[6 + i] = [r[0], r[1], o.heading as f32, vis as f32];
             u[10][i] = o.beat as f32;
+            // (a friend's whale lit round in its rings' style, the sea's in plain light)
+            u[56][i] = if o.who == Who::Friend {
+                self.style(i)
+            } else {
+                -1.0
+            };
         }
         u[11] = [self.called as f32, FACE_ZOOM, 0.0, 0.0];
         for (i, r) in w.rings.iter().take(12).enumerate() {
-            let age = w.now - r.born;
-            let fade = (1.0 - age / crate::world::RING_S).clamp(0.0, 1.0);
-            let grow = (age / 0.6).clamp(0.0, 1.0);
+            let grow = ((w.now - r.born) / 0.6).clamp(0.0, 1.0);
             let c = rel(w, r.at);
             u[12 + i] = [
                 c[0],
                 c[1],
                 (r.r * (0.7 + 0.3 * grow)) as f32,
-                (fade.sqrt() * grow) as f32,
+                ring_light(r, w.now) as f32,
             ];
-            u[24 + i / 4][i % 4] = ((r.who + WHALES - w.me) % WHALES).saturating_sub(1) as f32;
+            u[24 + i / 4][i % 4] = self.style(r.who);
         }
         for (i, f) in self.fronts.iter().enumerate() {
             let c = rel(w, f.at);
@@ -127,8 +172,14 @@ impl Lay<'_> {
                 u[31 + i] = [c[0], c[1], h as f32, 0.0];
             }
         }
-        // (friends here, for nothing yet but the record)
-        u[43][0] = w.whales.iter().filter(|x| x.who == Who::Friend).count() as f32;
+        // friends here; the styles of the two calls heard last
+        u[43] = [
+            w.whales.iter().filter(|x| x.who == Who::Friend).count() as f32,
+            0.0,
+            self.style(self.fronts[2].who),
+            self.style(self.fronts[3].who),
+        ];
+        self.marks(&mut u);
         u
     }
 }

@@ -15,7 +15,7 @@ use toy_kit::Gpu;
 /// The exposures a second.
 pub const HZ: f64 = 24.0;
 /// The uniform's vec4s (the scene's `U` in scene.wgsl).
-pub const UNIFORM_VEC4S: usize = 56;
+pub const UNIFORM_VEC4S: usize = 57;
 
 pub struct Look {
     pipes: Later<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,

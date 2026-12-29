@@ -12,9 +12,9 @@ pub const RULES: [&str; 3] = [
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Two fin whales, far apart in the deep Atlantic off Bermuda. How do they find each other?",
-        "By the wait. Sound crosses the deep sea at about 1.5 km a second, held in a channel about a kilometre down. An answer's wait draws a ring of its distance; where rings cross, the other whale is.",
-        "Tap to call. Hold to swim, and drag to turn. Play together and a friend is the other whale. The rules are above.",
+        "Two fin whales, far apart off Bermuda. How do they find each other?",
+        "By the wait. An answer's wait is its distance, drawn as a ring. Call from two places, and the rings cross where the other whale was.",
+        "Tap to call. Hold to swim, and drag to turn. The rules are above.",
     ])
 }
 
@@ -55,11 +55,11 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::place(
             "Bermuda",
             "the North Atlantic",
-            "Humpbacks pass in March and April, on their way north. Keep 100 metres from any whale, and never chase one.",
+            "In autumn, hydrophones hear fin whales heading south past Bermuda, from Labrador and Newfoundland toward the West Indies.",
         )
         .see(
-            "Read Bermuda's whale-watching advice",
-            "https://www.gov.bm/news/whale-watching-advisory",
+            "Read NOAA's page on fin whales",
+            "https://www.fisheries.noaa.gov/species/fin-whale",
         ),
     ]
 }
