@@ -13,11 +13,13 @@
 pub mod cel;
 pub mod figures;
 pub mod game;
+pub mod marks;
 pub mod paint;
 pub mod palette;
 pub mod pilot;
 pub mod sea;
 pub mod sound;
+pub mod town;
 mod words;
 
 use figures::{FishPose, Hold};
@@ -38,6 +40,10 @@ const DRAWINGS: f64 = 12.0;
 const PULL_FROM: f64 = 1.1;
 const PULL_TO: f64 = 2.8;
 const IDLE: f64 = 7.5;
+
+/// The held beat after a crest's touch and after a catch (seconds): the world stops, so it lands.
+const HOLD_CREST: f64 = 0.13;
+const HOLD_CATCH: f64 = 0.45;
 
 const CAMERA: &str = include_str!("camera.wgsl");
 const MAX_WAKE: usize = 48;
@@ -78,6 +84,16 @@ pub struct FlyingFish {
     still: bool,
     /// the catch's moment, for the mouth's snap
     took: f64,
+    /// the held beat left (s), when the tail last touched (and how hard: 1 on a crest) and when a float
+    /// was last passed
+    freeze: f64,
+    touched: f64,
+    touch_k: f32,
+    float_at: f64,
+    /// the rostrum knocked by a hit: the stack's jolt, dying away
+    jolt: f64,
+    /// a hit since the last drawing: draw it now, not at the next twelfth
+    fresh: bool,
     log_events: bool,
 }
 
@@ -85,13 +101,13 @@ impl FlyingFish {
     /// Pixels a metre in close, for this screen.
     fn base_scale(&self) -> f64 {
         let (w, h) = (self.size[0] as f64, self.size[1] as f64);
-        (w / 9.5).min(h / 19.0)
+        (w / 8.5).min(h / 17.0)
     }
 
     fn view(&self) -> View {
         let (w, h) = (self.size[0] as f32, self.size[1] as f32);
         let s0 = self.base_scale() as f32;
-        let y0 = h * 0.67;
+        let y0 = h * 0.6;
         View {
             cam: self.cam,
             anchor: w * self.anchor as f32,
@@ -152,13 +168,24 @@ impl FlyingFish {
             State::Caught(By::Bird) => (0.3, -1.2, flip),
             State::Caught(By::Mahi) => (0.2, 0.4, flip),
         };
-        let swallowed = matches!(f.state, State::Caught(By::Mahi)) && self.t - self.took > 0.25;
+        let swallowed =
+            matches!(f.state, State::Caught(By::Mahi)) && self.t - self.took > HOLD_CATCH + 0.25;
+        // a touch squashes it flat for the held beat, then it springs off stretched
+        let since = self.t - self.touched;
+        let squash = if since < HOLD_CREST {
+            0.32 * self.touch_k
+        } else if since < HOLD_CREST + 0.3 {
+            let u = ((since - HOLD_CREST) / 0.3) as f32;
+            -0.18 * self.touch_k * (1.0 - u)
+        } else {
+            0.0
+        };
         let m = &g.mahi;
         let lunging = m.lunge.is_some();
         let open = if lunging {
             1.0
         } else if matches!(f.state, State::Caught(By::Mahi)) {
-            (1.0 - (self.t - self.took) / 0.25).max(0.0) as f32
+            (1.0 - (self.t - self.took - HOLD_CATCH) / 0.25).clamp(0.0, 1.0) as f32
         } else {
             0.15
         };
@@ -192,6 +219,7 @@ impl FlyingFish {
                 tip: f.tip as f32,
             },
             fish_shown: !swallowed,
+            fish_squash: squash,
             mahi: [m.x - self.cam, m.y],
             mahi_pitch,
             mahi_open: open,
@@ -215,8 +243,10 @@ impl FlyingFish {
             sea: &self.game.sea,
             t: self.game.t,
             start: self.game.start,
-            best: self.game.best,
+            best: self.game.mark,
             floats: self.game.floats,
+            float_age: self.t - self.float_at,
+            passed_best: self.game.passed_best,
             splashes: &self.game.splashes,
             wake: &self.wake,
             drawing: self.drawing as u64,
@@ -236,7 +266,9 @@ impl FlyingFish {
     }
 
     fn start_round(&mut self) {
+        self.game.counts = self.mode == Mode::Play;
         self.game.reset();
+        self.freeze = 0.0;
         self.cam = self.game.fish.x;
         self.zoom = 1.0;
         self.wake.clear();
@@ -256,22 +288,38 @@ impl FlyingFish {
         }
         for e in &events {
             let (hit, feel) = match *e {
-                Event::Again { crest, .. } => (
-                    Some(sound::Hit::Again { crest }),
-                    Some(if crest { Haptic::Firm } else { Haptic::Tick }),
-                ),
+                Event::Again { crest, .. } => {
+                    self.touched = self.t;
+                    self.touch_k = if crest { 1.0 } else { 0.4 };
+                    self.fresh = true;
+                    if crest {
+                        self.freeze = HOLD_CREST;
+                        self.jolt = 1.0;
+                    }
+                    (
+                        Some(sound::Hit::Again { crest }),
+                        Some(if crest { Haptic::Firm } else { Haptic::Tick }),
+                    )
+                }
                 Event::Splash { v } => {
+                    self.fresh = true;
                     (Some(sound::Hit::Splash { v: v as f32 }), Some(Haptic::Soft))
                 }
                 Event::Tired => (Some(sound::Hit::Splash { v: 6.0 }), Some(Haptic::Soft)),
                 Event::Launch { .. } => (Some(sound::Hit::Launch), None),
-                Event::Float { n } => (Some(sound::Hit::Float { n }), Some(Haptic::Tick)),
+                Event::Float { n } => {
+                    self.float_at = self.t;
+                    (Some(sound::Hit::Float { n }), Some(Haptic::Tick))
+                }
                 Event::Best => (Some(sound::Hit::Best), Some(Haptic::Firm)),
                 Event::Fold => (Some(sound::Hit::Fold), None),
                 Event::Missed => (Some(sound::Hit::Missed), None),
                 Event::Lunge => (Some(sound::Hit::Lunge), Some(Haptic::Soft)),
                 Event::Caught(by) => {
                     self.took = self.t;
+                    self.freeze = HOLD_CATCH;
+                    self.jolt = 1.6;
+                    self.fresh = true;
                     let h = match by {
                         By::Mahi => sound::Hit::TakenBelow,
                         By::Bird => sound::Hit::TakenAbove,
@@ -305,6 +353,22 @@ impl FlyingFish {
         };
         self.sound
             .hear(taxi, glide, self.game.chain, self.game.over.is_none());
+    }
+
+    /// The next drawing when its twelfth comes (or at once after a hit), and the next frame.
+    fn redraw(&mut self, t: f64) {
+        let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
+        let d = (t * rate).floor() as i64;
+        if d != self.drawing || self.fresh {
+            self.drawing = d;
+            self.cast = self.cast_now();
+        }
+        let fr = (t * if self.still { DRAWINGS / 2.0 } else { FRAMES }).floor() as i64;
+        if fr != self.frame || self.fresh {
+            self.frame = fr;
+            self.drawn = None;
+        }
+        self.fresh = false;
     }
 
     fn center_pt(&self) -> [f64; 2] {
@@ -353,6 +417,12 @@ impl Toy for FlyingFish {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             took: -10.0,
+            freeze: 0.0,
+            touched: -10.0,
+            touch_k: 0.0,
+            float_at: -10.0,
+            jolt: 0.0,
+            fresh: false,
             log_events: cfg!(not(target_arch = "wasm32"))
                 && std::env::var_os("FLYINGFISH_EVENTS").is_some(),
         })
@@ -404,6 +474,14 @@ impl Toy for FlyingFish {
             Mode::Show => self.pilot.held(&self.game, dt),
             Mode::Play => self.finger.is_some(),
         };
+        self.jolt *= (-dt * 10.0).exp();
+        if self.freeze > 0.0 {
+            // the held beat: the world stops while the hit lands
+            self.freeze -= dt;
+            self.hear();
+            self.redraw(t);
+            return;
+        }
         self.game.step(dt, held);
         if let State::Taxi { .. } = self.game.fish.state {
             let x = self.game.fish.x - 0.45;
@@ -430,17 +508,7 @@ impl Toy for FlyingFish {
             _ => {}
         }
         self.aim_camera(dt);
-        let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
-        let d = (t * rate).floor() as i64;
-        if d != self.drawing {
-            self.drawing = d;
-            self.cast = self.cast_now();
-        }
-        let fr = (t * if self.still { DRAWINGS / 2.0 } else { FRAMES }).floor() as i64;
-        if fr != self.frame {
-            self.frame = fr;
-            self.drawn = None;
-        }
+        self.redraw(t);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -454,7 +522,12 @@ impl Toy for FlyingFish {
             let x = (n * 12.9898).sin() * 43758.5453;
             (x - x.floor()) * 2.0 - 1.0
         };
-        let weave = [r(e) * 0.7 * self.ppp * k, r(e + 0.5) * 0.5 * self.ppp * k];
+        // the stack's weave on the stand, and the knock of a hit
+        let knock = 4.0 * self.jolt;
+        let weave = [
+            r(e) * (0.7 + knock) * self.ppp * k,
+            r(e + 0.5) * (0.5 + knock) * self.ppp * k,
+        ];
         let flicker = 1.0 + 0.025 * r(e * 1.7 + 3.0) * k;
         let params = BackdropParams {
             time: self.t as f32,

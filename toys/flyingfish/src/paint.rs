@@ -5,6 +5,7 @@
 use crate::cel::Sheet;
 use crate::figures::{self, FishPose, Frame, Hold};
 use crate::game::{Splash, FLOAT_EVERY};
+use crate::marks;
 use crate::palette::*;
 use crate::sea::Sea;
 
@@ -36,13 +37,14 @@ impl View {
     pub fn world_x(&self, px: f32) -> f64 {
         self.cam + ((px - self.anchor) / self.s) as f64
     }
-    fn frame(&self, x: f64, y: f64, pitch: f32, scale: f32) -> Frame {
+    pub fn frame(&self, x: f64, y: f64, pitch: f32, scale: f32) -> Frame {
         Frame {
             at: self.px(x, y),
             k: self.s * scale,
             pitch,
             off: self.off,
             ppp: self.ppp,
+            squash: 0.0,
         }
     }
 }
@@ -55,6 +57,8 @@ pub struct Cast {
     pub fish_pitch: f32,
     pub fish_pose: FishPose,
     pub fish_shown: bool,
+    /// the fish squashed by a crest's touch, or stretched as it springs off (figures' `squash`)
+    pub fish_squash: f32,
     pub mahi: [f64; 2],
     pub mahi_pitch: f32,
     pub mahi_open: f32,
@@ -74,6 +78,9 @@ pub struct Picture<'a> {
     pub start: f64,
     pub best: f64,
     pub floats: u32,
+    /// seconds since the last float was passed, and whether this round has passed the best
+    pub float_age: f64,
+    pub passed_best: bool,
     pub splashes: &'a [Splash],
     /// the taxi's wake: where the tail touched (x) and how long ago
     pub wake: &'a [(f64, f64)],
@@ -81,7 +88,7 @@ pub struct Picture<'a> {
     pub drawing: u64,
 }
 
-fn hash(n: u64) -> f32 {
+pub fn hash(n: u64) -> f32 {
     let mut x = n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
     x ^= x >> 29;
     x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
@@ -95,6 +102,7 @@ pub fn draw(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     coast(s, p, buf);
     far_sea(s, p);
     poles(s, p);
+    marks::bunting(s, p, buf);
     if let Some(hold) = p.cast.bird_hold {
         let f = p
             .view
@@ -105,16 +113,20 @@ pub fn draw(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     sea_body(s, p, &surf);
     weed(s, p, buf);
     school(s, p, buf);
+    marks::boat(s, p, buf);
+    marks::behind(s, p, buf);
     let c = &p.cast;
     let mf = p.view.frame(c.mahi[0], c.mahi[1], c.mahi_pitch, 1.3);
     figures::mahi(s, mf, c.mahi_open, c.mahi_beat, buf);
     if c.fish_shown {
         shadow(s, p);
-        let ff = p.view.frame(c.fish[0], c.fish[1], c.fish_pitch, 1.7);
+        let mut ff = p.view.frame(c.fish[0], c.fish[1], c.fish_pitch, 1.7);
+        ff.squash = c.fish_squash;
         figures::fish(s, ff, c.fish_pose, buf);
     }
     foam(s, p, &surf, buf);
     wake(s, p);
+    marks::front(s, p);
     floats(s, p);
 }
 
@@ -229,23 +241,8 @@ fn coast(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     }
     let low = buf.clone();
     s.band(&low, &base, COAST);
-    // the church tower and the palms
-    let tx = x0 + 0.42 * len;
-    let ty = hz - 0.006 * v.h;
-    let tw = 0.012 * v.w;
-    s.fill(
-        &[
-            [tx, ty - 0.04 * v.h],
-            [tx + tw, ty - 0.04 * v.h],
-            [tx + tw, ty],
-            [tx, ty],
-        ],
-        CARD,
-        1.0,
-    );
-    buf.clear();
-    buf.extend_from_slice(&[[tx, ty], [tx, ty - 0.04 * v.h], [tx + tw, ty - 0.04 * v.h]]);
-    s.ink(buf, false, INK, &|_| 0.6 * v.ppp);
+    // the town's waterfront: St Peter's church, the jetty, the boats moored off it
+    crate::town::waterfront(s, v, x0, len, buf);
     for k in 0..4 {
         let px = x0 + len * (0.1 + 0.2 * k as f32 + 0.05 * hash(k as u64));
         let ph = 0.034 * v.h * (0.8 + 0.4 * hash(k as u64 + 9));
@@ -345,6 +342,25 @@ fn sea_body(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]]) {
         .map(|q| [q[0], deep_y.max(q[1] + band)])
         .collect();
     s.band(surf, &low, SEA_TOP);
+    // the top of each swell, where a tail dropped in flies on faster, is lit: the light paint the
+    // poster gives a wave's shoulder, so the reader can see it coming
+    let lit = |q: &[f32; 2]| p.sea.crest(v.world_x(q[0]), p.t) > crate::game::CREST;
+    let mut i = 0;
+    while i < surf.len() {
+        if !lit(&surf[i]) {
+            i += 1;
+            continue;
+        }
+        let j = (i..surf.len())
+            .find(|&j| !lit(&surf[j]))
+            .unwrap_or(surf.len());
+        let deep: Vec<[f32; 2]> = surf[i..j]
+            .iter()
+            .map(|q| [q[0], q[1] + band * 1.25])
+            .collect();
+        s.band(&surf[i..j], &deep, CREST_LIT);
+        i = j;
+    }
     s.band(&low, &deep, SEA);
     if deep_y < v.h {
         s.band(&deep, &bottom, SEA_DEEP);
@@ -448,7 +464,7 @@ fn foam(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]], buf: &mut Vec<[f32; 2]>) 
         p.t,
         &mut crests,
     );
-    let r = (0.32 * v.s).max(5.0 * v.ppp);
+    let r = (0.55 * v.s).max(7.0 * v.ppp);
     for x in crests {
         let q = v.px(x, p.sea.height(x, p.t));
         buf.clear();
@@ -462,7 +478,7 @@ fn foam(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]], buf: &mut Vec<[f32; 2]>) 
                 q[1] - r * 0.15 + rr * a.sin() * 0.9,
             ]);
         }
-        s.ink(buf, false, FOAM, &|i| v.ppp * (2.4 - 0.13 * i as f32));
+        s.ink(buf, false, FOAM, &|i| v.ppp * (3.4 - 0.2 * i as f32));
     }
 }
 
@@ -484,45 +500,10 @@ fn wake(s: &mut Sheet, p: &Picture) {
             v.ppp * 1.4 * fade
         });
     }
-    for sp in p.splashes {
-        let q = v.px(sp.x, p.sea.height(sp.x, p.t));
-        let age = sp.age as f32;
-        if sp.star && age < 0.3 {
-            // the poster's starburst: spokes of spray thrown out from where the tail went in
-            let r0 = (0.25 + 1.6 * age) * v.s;
-            let r1 = r0 + (0.5 - 1.2 * age).max(0.1) * v.s;
-            for i in 0..9 {
-                let a = std::f32::consts::PI * (1.05 + i as f32 / 8.0 * 0.9);
-                let (c, sn) = (a.cos(), a.sin());
-                s.ink(
-                    &[
-                        [q[0] + r0 * c, q[1] + r0 * sn],
-                        [q[0] + r1 * c, q[1] + r1 * sn],
-                    ],
-                    false,
-                    FOAM,
-                    &|j| v.ppp * if j == 0 { 2.2 } else { 0.8 },
-                );
-            }
-        }
-        let n = if sp.big { 9 } else { 5 };
-        // drops thrown up and falling back
-        for i in 0..n {
-            let a = (0.15 + 0.7 * i as f32 / (n - 1) as f32) * std::f32::consts::PI;
-            let sp0 = if sp.big { 4.5 } else { 2.6 } * (0.7 + 0.5 * hash(i as u64 + 1));
-            let dx = sp0 * a.cos() * age;
-            let dy = sp0 * a.sin() * age - 4.9 * age * age;
-            if dy < -0.1 {
-                continue;
-            }
-            let r = (0.09 * v.s).max(1.5 * v.ppp) * (1.0 - age / 2.5);
-            s.disc([q[0] + dx * v.s, q[1] - dy * v.s], r, FOAM, 1.0);
-        }
-    }
 }
 
-/// A float every 25 m, a fisherman's cork with a pennant that goes up as the fish passes it; the best
-/// round's float flies a tall chequered flag.
+/// A float every 25 m, a fisherman's cork with a pennant that goes up as the fish passes it (the best
+/// round's mark is a boat: `marks::boat`).
 fn poles(s: &mut Sheet, p: &Picture) {
     let v = &p.view;
     let min = 5.0 * v.ppp;
@@ -553,32 +534,6 @@ fn poles(s: &mut Sheet, p: &Picture) {
         };
         s.fill(&fl, if up { FLOAT_RED } else { FLAG_WHITE }, 1.0);
         s.ink(&fl, true, INK, &|_| v.ppp * 0.5);
-    }
-    if p.best > 1.0 {
-        let (q, r) = each(p.start + p.best);
-        let tall = r * 9.0;
-        s.ink(&[q, [q[0], q[1] - tall]], false, INK, &|_| {
-            (r * 0.14).max(v.ppp)
-        });
-        // a chequered flag, three by two
-        let (fw, fh) = (r * 3.0, r * 2.0);
-        for i in 0..3 {
-            for j in 0..2 {
-                let x = q[0] + i as f32 * fw / 3.0;
-                let y = q[1] - tall + j as f32 * fh / 2.0;
-                let c = if (i + j) % 2 == 0 { INK } else { FLAG_WHITE };
-                s.fill(
-                    &[
-                        [x, y],
-                        [x + fw / 3.0, y],
-                        [x + fw / 3.0, y + fh / 2.0],
-                        [x, y + fh / 2.0],
-                    ],
-                    c,
-                    1.0,
-                );
-            }
-        }
     }
 }
 

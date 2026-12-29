@@ -370,13 +370,18 @@ impl Band {
             Hit::Again { crest } => {
                 self.strike(&BONGO, 410.0, 0.9, 0.2, 0.0);
                 if crest {
-                    self.strike(&BELL, 1180.0, 0.6, 0.35, 0.0);
-                    self.strike(&TIMBAL, 520.0, 0.6, -0.3, 0.0);
+                    // the hit: the timbal's rimshot, the bell, and the tres' chord rung at once
+                    self.strike(&TIMBAL, 520.0, 1.0, -0.3, 0.0);
+                    self.strike(&BELL, 1180.0, 0.8, 0.35, 0.0);
+                    for semis in [12.0, 16.0, 19.0] {
+                        self.strike(&TRES, note(semis), 0.55, 0.1, 0.0);
+                    }
                 }
             }
             Hit::Splash { v } => {
-                let a = (v / 15.0).clamp(0.4, 1.2);
-                self.strike(&CONGA, 196.0, a, -0.1, 0.0);
+                // in without its tail: a conga's open tone falling away, a bloop, and the water
+                let a = (v / 15.0).clamp(0.5, 1.2);
+                self.strike(&CONGA, 262.0, a * 1.1, -0.1, 0.99994);
                 self.strike(&WATER, 600.0, a * 0.8, 0.0, 0.0);
             }
             Hit::Launch => {}

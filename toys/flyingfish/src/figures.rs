@@ -15,10 +15,13 @@ pub struct Frame {
     pub pitch: f32,
     pub off: [f32; 2],
     pub ppp: f32,
+    /// squashed flat (positive: longer and lower) or stretched (negative), as a cartoon takes a blow
+    pub squash: f32,
 }
 
 impl Frame {
     pub fn p(&self, u: f32, v: f32) -> [f32; 2] {
+        let (u, v) = (u * (1.0 + self.squash), v * (1.0 - self.squash));
         let (s, c) = self.pitch.sin_cos();
         let x = u * c - v * s;
         let y = u * s + v * c;

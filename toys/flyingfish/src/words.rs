@@ -18,8 +18,10 @@ pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Off Speightstown, Barbados, a flying fish skims on its tail to take off, then glides on its fins, about 50 m at a time.",
         "Why fly? A dolphinfish hunts it from below, a frigatebird from above, and the bird will not wet its wings.",
+        "Hold to skim, let go to fly. Hold as it comes down and it flies on, faster if its tail lands on a wave's pale crest.",
+        "The bird folds its wings before it dives. Hold, and the fish drops to the water, where the bird will not follow.",
+        "Each float passed hangs a pennant on the line above. The boat waits at your best.",
         "The rules are above.",
-        "Hold to skim, let go to glide. Hold as it comes down and it flies on, further from a crest.",
     ])
 }
 
@@ -46,7 +48,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::sound(
             "Son cubano",
             "Havana, early 20th century",
-            "Claves on the clave, bongos, a tres, a güiro. Here the güiro's ridges are the tail's beats.",
+            "Claves, bongos, a tres, a güiro. Here each ridge of the güiro is one beat of the fish's tail.",
         )
         .see("Read about son", "https://en.wikipedia.org/wiki/Son_cubano"),
         Exhibit::real(
@@ -58,7 +60,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::place(
             "Speightstown, Barbados",
             "The island's west coast, St Peter",
-            "Barbados is called the land of the flying fish. Watch for them off the bow of any boat going out.",
+            "Barbados is known as the land of the flying fish, and made it a national symbol. The fish was not asked.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Speightstown"),
     ]
