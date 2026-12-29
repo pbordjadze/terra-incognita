@@ -1,0 +1,23 @@
+[package]
+name = "mudskippers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Mudskippers (a working title): a duel for two on one phone. Two male mudskippers on the mudflat at Kuala Selangor hold their walled patches by leaping; the higher leap keeps the ground until the tide comes in. Played as the Kelantan shadow play, Wayang Kulit Siam."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "mudskippers-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
