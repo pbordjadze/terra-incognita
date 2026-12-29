@@ -76,8 +76,13 @@ Culture (https://artsandculture.google.com/asset/the-lewis-chessmen/QwF6Au2fAMWS
 Museums Scotland's site refuses it too.
 
 **Drawn, not copied:** each piece is drawn front on from those descriptions, not traced from a photograph. All
-four rooks are berserkers here (of the real warders, four are); the bishops' books are left out; Black's pieces
-are the stained ones, a deep grey on black-and-white film.
+four rooks are berserkers here (of the real warders, four are); Black's pieces are the stained ones. The page,
+fetched again on December 29: "Some pieces bore traces of red stain when found (which has since vanished)",
+"possibly indicating that red and white were used to distinguish the two sides"; a study of the Edinburgh
+pieces "found traces of mercury on the surface of the pieces", which its authors "suggested that this was due
+to the use of the red pigment cinnabar." So White is walrus ivory, yellowed, and Black ivory stained cinnabar
+red. **Invented, for a small screen:** the king's crown has three tall points and the bishop's mitre its two
+peaks either side of a cleft, so each reads at a square's size (the carvings' crowns and mitres are lower).
 
 ## The place
 
@@ -88,8 +93,9 @@ fringe." Its caption: "Chessman standing on the Uig Dunes near the site where th
 discovered." The coordinates, 58.179 N 7.026 W, are its infobox's. (*Lewis chessmen* notes that Caldwell and
 others think Mealista more likely than Uig Bay; the toy keeps the usual account.)
 
-**Drawn, not surveyed:** each player's margin holds the bay as a drawn background: hills, the sea's swell, the
-sands' edge and the dunes with marram grass. It is the shape of a Hebridean bay, not a map of Camas Uig.
+**Drawn, not surveyed:** each player's margin holds the bay as a painted background (see *The look*). It is the
+shape of a Hebridean bay, not a map of Camas Uig; the blackhouse is the islands' old thatched house, drawn from
+no particular one.
 
 ## The look
 
@@ -109,23 +115,38 @@ camera.
 - Wikipedia, *Peter Firmin* (https://en.wikipedia.org/wiki/Peter_Firmin): "Firmin made the sets, puppets and
   backdrops for the programmes".
 
-**The process as built.** Each chessman is drawn once, at the start, in pen and wash on card (outlines in a
-pen of varying width, washes of shade, hatching for the dark folds, the line wavering a little as a hand's
-does) and cut out with a margin of card, as a scissor would. The cards lie on a drawn background (the board's
-squares hatched by hand, its interlaced border, the bays) and cast a soft shadow. A moved card is pushed toward
-its square a step at a time and photographed between steps: the cards move on twos (12 steps a second), the
-camera shoots 24 frames. The film is printed in black and white: the positive's curve, grain new each frame,
-the gate's weave, the lamps' slight flicker, a fleck of dust now and then. A candle's flame is three cut-outs
-swapped under the camera. **Invented:** the step's size and the card's wobble as it is pushed are the toy's,
-not measured from the films; no source here says Postgate used a pin, so the toy says only that the cards are
-moved by hand.
+**Colour.** The same page: "Production company Smallfilms made 21 programmes in black and white, and six in
+colour"; "When the programme made a comeback in 1982 it ran for just six episodes and was made in colour"; the
+books were "illustrated in full colour by Peter Firmin". The toy is filmed as those colour programmes were, not
+the first black-and-white series (critic round 1 found the grey film cold and the stained side lost in it).
+
+**The process as built.** Each chessman is drawn once, at the start, in pen and wash on white card (outlines in
+a pen of varying width, washes of colour, hatching for the dark folds, the line wavering a little as a hand's
+does) and cut out with a margin of card, as a scissor would; on the side away from the lamp the card's cut edge
+shows, the grey-brown core of the board. The background is painted once for the screen as Firmin painted
+Smallfilms' in watercolour (`bay.wgsl`): each wash's pigment pooling dark at its edge and settling in the
+paper's grain, the shapes outlined in brown ink. The board is a sheet of card on it, its dark squares washed in
+slate, its pen lines and hatching over them, a gilt interlace round it (the patterns on the chessmen's thrones),
+throwing its shadow on the picture. At each player's edge, the right way up for them, the bay at Uig: the
+machair's turf and its flowers, the dunes and their marram, the shell sand, the sea in its turquoise and its
+blue, a blackhouse on the hill, a boat with a tanned sail, gulls, the far hills and the sky. A moved card is
+pushed toward its square a step at a time and photographed between steps: the cards move on twos (12 steps a
+second), the camera shoots 24 frames. The rostrum has two lamps, one over each player's half: the side to move
+has its lamp up, the other's turned down (over half a second, never a flash). The film is a colour print
+(`cine.rs`, `print.wgsl`, the toy's own because the kit's film keeps one grey): the stock's curve and a warm fog
+in the shadows, grain new each frame, the gate's weave, the lamps' slight flicker, a fleck of dust now and then.
+A candle's flame is three cut-outs swapped under the camera. **Invented:** the step's size and the card's wobble
+as it is pushed are the toy's, not measured from the films; no source here says Postgate used a pin, so the toy
+says only that the cards are moved by hand. The bay is the shape of a Hebridean bay, not a map of Camas Uig.
 
 **The lights.** A side played by the toy has a candle in a pricket dish, its length the toy's strength; a
 side played by a person has an iron pan lamp. The flame burns on that side's turn. The lamp is of the crusie
 kind; Wikipedia's *Betty lamp* (https://en.wikipedia.org/wiki/Betty_lamp): "The Crusie lamp consists of two
 lamp pans, one above the other", "commonly made of iron or brass", "These lamps burned fish oil or fat
 trimmings and had wicks of twisted cloth." The toy's is one pan on a stand, drawn, not from a museum piece;
-the candle and the lamp as a choice of player are the toy's invention.
+the candle and the lamp as a choice of player are the toy's invention. By a toy-played side's candle sits the
+toy's player, an old islander in a hooded cloak of green wool with his beard in his hand, drawn for the toy (no
+character of the films); he rocks a little while he thinks, and a side a person takes has no one by its lamp.
 
 ## The sound
 
@@ -137,7 +158,9 @@ Vernon Elliott's bassoon score."
 
 **Synthesised here, none of it sampled:** a bassoon (a sawtooth reed through two formants near 450 and 1,150 Hz,
 with breath and a slow vibrato) and a piano under it play short phrases in D dorian, written for the toy, not
-Elliott's: a game's start, check, castling, a promotion, a mate, a draw, a candle chosen. The heart of it is the
+Elliott's: a game's start, check, castling, a promotion, a mate, a draw, a candle chosen; and between them a
+theme of two halves the bassoon keeps coming back to, the piano striking under its long notes, so the music
+runs through the whole game. The heart of it is the
 pieces: an ivory card set on a wooden board (the board's modes with the ivory's click), a capture, a lift, a
 slide; the toy's clock ticking while it thinks; and the sea wind at Uig in gusts under it all. Mono at its
 middle, printed through a 16 mm optical track's narrow band and its hiss.
