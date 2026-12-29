@@ -11,12 +11,12 @@
 
 /// The pole, and the key on its top (m).
 pub const POLE_X: f64 = 12.0;
-pub const POLE_TOP: f64 = 14.0;
+pub const POLE_TOP: f64 = 24.0;
 /// The key hangs on a cord from an arm off the pole's top, to the north (m; drawn large, so that it can
 /// be seen from here): the arm's length, the cord's, the key's, and so where its middle is.
-pub const ARM: f64 = 2.2;
-pub const CORD: f64 = 0.9;
-pub const KEY_LEN: f64 = 5.5;
+pub const ARM: f64 = 3.2;
+pub const CORD: f64 = 1.2;
+pub const KEY_LEN: f64 = 8.0;
 pub const KEY_X: f64 = POLE_X - ARM;
 pub const KEY_H: f64 = POLE_TOP - CORD - KEY_LEN * 0.5;
 /// The top of the cold layer (the inversion), drawn.
@@ -29,9 +29,13 @@ pub const SUNUP: f64 = 46.0;
 pub const ROUND: f64 = 56.0;
 /// The basket's rim above its floor, and how far a hand reaches from it for the key.
 pub const RIM: f64 = 1.1;
-pub const REACH: f64 = 2.4;
-/// Where each morning's flight starts: north of the pole, low, drifting south toward it.
-pub const START: [f64; 2] = [-31.0, 22.0];
+pub const REACH: f64 = 3.0;
+/// Where each morning's flight starts: north of the pole, just off the field on its tether, the crew
+/// holding it; let go, it drifts south toward the pole in the cold air, and left alone it cools and sets
+/// down in the grass short of the pole.
+pub const START: [f64; 2] = [-25.0, 5.0];
+/// A pass farther than this from the key (m) came nowhere near it: it leaves no cross.
+pub const NEAR: f64 = 16.0;
 /// Past these the balloon has left the field (m).
 pub const AWAY: f64 = 40.0;
 /// The highest it goes (the picture's top).
@@ -83,7 +87,7 @@ impl Balloon {
         Balloon {
             x: p[0],
             h: p[1],
-            vx: LOW_WIND * 0.8,
+            vx: 0.0,
             vh: 0.0,
             heat: 0.0,
             lift: 0.0,
@@ -169,6 +173,9 @@ pub struct Round {
 }
 
 pub const TRAIL_EVERY: f64 = 0.2;
+/// The forecast's points and their spacing (s): six seconds ahead.
+pub const FORECAST: usize = 20;
+pub const FORECAST_EVERY: f64 = 0.3;
 pub const TRAIL_MAX: usize = 400;
 
 impl Round {
@@ -284,15 +291,56 @@ impl Round {
         }
     }
 
+    /// Where the balloon will be over the next seconds if the burner and the vent stay as they are now,
+    /// as a pilot reads it: a point every `FORECAST_EVERY` seconds into `out` (x, h).
+    pub fn forecast(&self, burn: f64, vent: f64, on: &[bool; 2], out: &mut [[f32; 2]; FORECAST]) {
+        let mut b = self.b;
+        let broken = self.broken();
+        let sub = 3;
+        for q in out.iter_mut() {
+            for _ in 0..sub {
+                b.step(
+                    FORECAST_EVERY / sub as f64,
+                    burn,
+                    vent,
+                    wind(b.h, on[0], broken),
+                    on[1],
+                );
+            }
+            *q = [b.x as f32, b.h as f32];
+        }
+    }
+
     /// The toy flying itself: as a pilot would, it reads where it will be in a few seconds, not where it
-    /// is (its own balloon flown ahead with the burner off); low to the pole, and once past it up into the
-    /// north wind and round again.
+    /// is. Coming south toward the pole it tries a short burn, letting it ride and a short vent, each flown
+    /// ahead to the pole, and takes the one that brings the rim nearest the key (a little off by its own
+    /// `aim`, so it sometimes misses); once past, up into the north wind and round again.
     pub fn autopilot(&mut self, on: &[bool; 2]) -> (f64, f64) {
         let b = self.b;
         if b.x > KEY_X + 1.5 {
             self.round_again = true;
         } else if b.x < KEY_X - 24.0 && b.h > INVERSION {
             self.round_again = false;
+        }
+        if !self.round_again {
+            let want = KEY_H - RIM + self.aim;
+            let tries = [
+                (1.0, 0.0, 1),
+                (1.0, 0.0, 2),
+                (1.0, 0.0, 3),
+                (1.0, 0.0, 5),
+                (1.0, 0.0, 8),
+                (0.0, 0.0, 0),
+                (0.0, 0.8, 1),
+                (0.0, 0.8, 3),
+            ];
+            let best = tries
+                .iter()
+                .filter_map(|&c| arrive(b, c, on).map(|h| (c, (h - want).abs())))
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((c, _)) = best {
+                return (c.0, c.1);
+            }
         }
         let target = if self.round_again {
             INVERSION + 16.0
@@ -316,6 +364,27 @@ impl Round {
             (0.0, 0.0)
         }
     }
+}
+
+/// Where a balloon flown with `c` (burner, vent) for `c.2` half seconds and then left to ride will be
+/// when it reaches the key going south (its height), if it does within fifteen seconds.
+fn arrive(mut b: Balloon, c: (f64, f64, usize), on: &[bool; 2]) -> Option<f64> {
+    if b.x >= KEY_X {
+        return None;
+    }
+    let hold = c.2 * 5 / 2;
+    for i in 0..75 {
+        let (burn, vent) = if i < hold { (c.0, c.1) } else { (0.0, 0.0) };
+        let x = b.x;
+        b.step(0.2, burn, vent, wind(b.h, on[0], 0.0), on[1]);
+        if x < KEY_X && b.x >= KEY_X {
+            return Some(b.h);
+        }
+        if b.h <= 0.0 && i >= hold {
+            return Some(0.0);
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -347,20 +416,28 @@ mod tests {
     }
 
     #[test]
-    fn a_flight_left_alone_misses_the_key() {
+    fn a_flight_left_alone_sets_down_short_of_the_pole_and_scores_nothing() {
         let mut r = Round::new(0.0);
         let mut ev = Vec::new();
         while r.flying() {
             r.step(1.0 / 30.0, 0.0, 0.0, &[true, true], &mut ev);
         }
-        assert_ne!(
-            r.end.map(|e| e.1),
-            Some(End::Grabbed),
-            "{:?} at {:?}",
-            r.end,
-            r.b
-        );
-        assert!(r.best.is_finite() && r.best > REACH, "{}", r.best);
+        assert_eq!(r.end.map(|e| e.1), Some(End::Landed), "{:?}", r.b);
+        assert!(r.b.x < KEY_X && !r.best.is_finite(), "{:?} {}", r.b, r.best);
+        assert!(r.t < 20.0, "an untouched morning drags on: {}", r.t);
+    }
+
+    #[test]
+    fn a_pilot_who_reads_ahead_takes_the_key_early() {
+        let mut r = Round::new(0.0);
+        let mut ev = Vec::new();
+        while r.flying() {
+            let (b, v) = r.autopilot(&[true, true]);
+            r.step(1.0 / 30.0, b, v, &[true, true], &mut ev);
+        }
+        let end = r.end.unwrap();
+        assert_eq!(end.1, End::Grabbed, "{:?} best {}", r.b, r.best);
+        assert!(end.0 < 25.0, "{}", end.0);
     }
 
     #[test]
@@ -377,24 +454,28 @@ mod tests {
     }
 }
 
-/// A search for a film's round (`cargo test --release -p balloons plan_a_loop -- --ignored --nocapture`):
-/// a burn, a vent and a last burn whose flight climbs into the north wind, comes back down into the
-/// south one and takes the key; prints the schedules that do, as a plan's times.
+/// A search for a film's rounds (`cargo test --release -p balloons plan_ -- --ignored --nocapture`): the
+/// burns and vents (start, length, +1 burn or -1 vent: seconds from the morning's start) whose flight takes
+/// the key, printed as a plan's times: one that loops (climbs into the north wind, comes back down into the
+/// south one and takes it) and one that takes it on the first pass.
 #[cfg(test)]
 mod search {
     use super::*;
 
-    fn fly(s: &[(f64, f64, f64)]) -> (Option<f64>, f64, f64) {
-        // as the toy opens: its own flight, the burner alight, until the player takes it over
+    /// The morning flown by the schedule `s`; `opening`: as the toy opens, its burner already alight.
+    fn fly(s: &[(f64, f64, f64)], opening: bool) -> (Option<f64>, f64, f64) {
         let mut r = Round::new(3.0);
-        r.b.heat = 0.05;
-        r.b.burn = 1.0;
+        if opening {
+            r.b.heat = 0.05;
+            r.b.burn = 1.0;
+        }
         let mut ev = Vec::new();
         let (mut top, mut west) = (0.0f64, f64::INFINITY);
         let dt = 1.0 / 24.0;
         while r.flying() && r.t < ROUND {
             let t = r.t;
-            let mut c = if t < s[0].0 {
+            // (as the toy opens it flies itself until the first touch)
+            let mut c = if opening && t < s[0].0 {
                 r.autopilot(&[true, true])
             } else {
                 (0.0, 0.0)
@@ -406,7 +487,7 @@ mod search {
             }
             r.step(dt, c.0, c.1, &[true, true], &mut ev);
             top = top.max(r.b.h);
-            if top > 55.0 {
+            if top > INVERSION + 8.0 {
                 west = west.min(r.b.x);
             }
         }
@@ -418,25 +499,63 @@ mod search {
     #[ignore]
     fn plan_a_loop() {
         let mut n = 0;
-        for a in [0.5, 1.0, 2.0] {
-            for da in [3.0, 4.0, 5.0, 6.0, 7.0, 8.0] {
-                for b in [8.0, 10.0, 12.0, 14.0, 16.0] {
-                    for db in [1.0, 2.0, 3.0, 4.0] {
-                        for c in [16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0] {
-                            for dc in [0.5, 1.0, 1.5, 2.0] {
-                                let s = [(a, da, 1.0), (b, db, -1.0), (c, dc, 1.0)];
-                                let (g, top, west) = fly(&s);
-                                if let Some(g) = g {
-                                    if top > 45.0 && west < 0.0 && west > -33.0 && n < 400 {
-                                        n += 1;
-                                        println!("{s:?} grab {g:.1} top {top:.0} west {west:.0}");
-                                    }
+        for da in [4.0, 5.0, 6.0, 7.0, 8.0] {
+            for b in [8.0, 10.0, 12.0, 14.0, 16.0, 18.0] {
+                for db in [1.0, 2.0, 3.0] {
+                    for c in [16.0, 18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0] {
+                        for dc in [1.0, 2.0, 3.0] {
+                            let s = [(0.5, da, 1.0), (b, db, -1.0), (c, dc, 1.0)];
+                            let (g, top, west) = fly(&s, true);
+                            if let Some(g) = g {
+                                if top > 50.0 && west < -8.0 && n < 60 {
+                                    n += 1;
+                                    println!("loop {s:?} grab {g:.1} top {top:.0} west {west:.0}");
                                 }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn plan_a_first_pass() {
+        type Burns = [(f64, f64, f64); 2];
+        let mut best: Vec<(f64, Burns)> = Vec::new();
+        for da in [1.0, 2.0, 3.0, 4.0, 5.0] {
+            for b in [4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0] {
+                for db in [0.5, 1.0, 1.5, 2.0, 3.0] {
+                    let s = [(0.0, da, 1.0), (b, db, 1.0)];
+                    if let (Some(g), _, _) = fly(&s, false) {
+                        best.push((g, s));
+                    }
+                }
+            }
+        }
+        for a in [0.0, 2.0, 4.0, 6.0] {
+            let row: String = (1..=20)
+                .map(|k| {
+                    let s = [(a, k as f64 * 0.25, 1.0)];
+                    if fly(&s, false).0.is_some() {
+                        '#'
+                    } else {
+                        '.'
+                    }
+                })
+                .collect();
+            println!("one burn from {a}: {row}");
+        }
+        let mut r = Round::new(0.0);
+        let mut ev = Vec::new();
+        while r.flying() {
+            r.step(1.0 / 24.0, 0.0, 0.0, &[true, true], &mut ev);
+        }
+        println!("untouched: {:?} at x {:.1}", r.end, r.b.x);
+        best.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (g, s) in best.iter().take(20) {
+            println!("pass {s:?} grab {g:.1}");
         }
     }
 }

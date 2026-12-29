@@ -1,8 +1,9 @@
-{ "_": "Played by touch: a hold burns, a finger dragged down vents. Red holds, climbs late into the north wind and comes round; dragged down, it sinks into the south wind again, and a short hold brings the basket up to the key. A tap gives the next morning to blue, who does nothing and passes over the key: a blue cross stays where it came nearest.", "size": [1179, 2556], "ppp": 3, "seconds": 56, "fps": 24,
+{ "_": "Played by touch, the phone passed round three. Red takes the opening morning with a long hold: late, the balloon climbs out of the cold air into the north wind and is carried back; a finger dragged down vents it into the south wind again, and a last hold, read off the dotted line ahead of the basket, brings it up to the key. A tap gives the next morning to blue, who does nothing: the balloon cools and sets down in the grass short of the pole, and leaves only its track. Yellow holds for under two seconds at once and takes the key on the first pass, with the sun lower than red had it: yellow's pennant goes above red's.", "size": [1179, 2556], "ppp": 3, "seconds": 68, "fps": 24,
   "events": [
-    { "t": 2.0, "hold": [196, 420], "for": 8.0 },
-    { "t": 13.4, "drag": [[196, 400], [196, 640]], "for": 4.6 },
-    { "t": 26.0, "hold": [196, 420], "for": 1.5 },
-    { "t": 41.5, "tap": [196, 420] }
+    { "t": 0.5, "hold": [150, 300], "for": 6.0 },
+    { "t": 14.0, "drag": [[150, 300], [150, 700]], "for": 3.0 },
+    { "t": 20.0, "hold": [150, 300], "for": 2.0 },
+    { "t": 36.0, "tap": [150, 300] },
+    { "t": 51.5, "hold": [150, 300], "for": 1.75 }
   ],
-  "shots": [{ "t": 5.0, "name": "burn" }, { "t": 17.0, "name": "north" }, { "t": 39.0, "name": "grab" }, { "t": 55.5, "name": "marks" }], "audio": true }
+  "shots": [{ "t": 6.0, "name": "burn" }, { "t": 17.0, "name": "north" }, { "t": 34.5, "name": "grab" }, { "t": 35.5, "name": "handover" }, { "t": 48.0, "name": "untouched" }, { "t": 55.0, "name": "first pass" }, { "t": 67.5, "name": "marks" }], "audio": true }

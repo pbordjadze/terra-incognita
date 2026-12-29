@@ -3,14 +3,14 @@
 
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Grab the key: tilt forward to burn, or hold.";
+pub const DEMO: &str = "Grab the key: tilt forward to burn, or touch and hold.";
 
 pub fn rules() -> info::Rules {
     info::Rules::new(
         &[
-            "October dawns here: cold air drains south down the valley, the wind above it north.",
-            "So a balloon steers by height, and hot air lifts late. The rules are above.",
-            "Grab the key off the pole: tilt forward to burn, back to vent, or hold. Pass the phone.",
+            "October dawns: cold air drains south, to the right, under a wind blowing north.",
+            "So a balloon steers by height; hot air lifts late. The rules are above.",
+            "Grab the key, the sooner the better: the sun is the clock. Tilt forward to burn, back to vent, or touch and hold. Pass the phone.",
         ],
         "",
     )

@@ -166,6 +166,26 @@ fn crest(u: f32) -> f32 {
     a + 0.012 * (u * 23.0).sin() + 0.007 * (u * 57.0 + 1.0).sin() + 0.004 * (u * 131.0).sin()
 }
 
+/// Where the sun is on the screen as the morning goes (`dawn` 0 the round's start, 1 the box breaking):
+/// coming up from behind the crest and climbing to the right (to the south of east, as an October sun
+/// does), along a gentle arc that is the morning's clock (marks.rs draws it).
+pub fn sun(v: &View, dawn: f32) -> [f32; 2] {
+    let u = 0.2 + 0.2 * dawn;
+    let rise = 0.13 * dawn + 0.04 * dawn * (1.0 - dawn);
+    [v.w * u, v.horizon - (crest(0.2) - 0.012 + rise) * v.h]
+}
+
+/// How near the pole and its key a far balloon's envelope stands on the screen (1 over them, 0 clear):
+/// the ones in front of the pole are washed out by the air, so the key is never lost among them.
+fn by_the_pole(v: &View, c: [f32; 2], r: f32) -> f32 {
+    let a = v.at(flight::KEY_X - 3.0, POLE_TOP + 4.0, 1.0);
+    let b = v.at(POLE_X + 2.0, 0.0, 1.0);
+    let dx = (a[0] - c[0]).max(c[0] - b[0]).max(0.0);
+    let dy = (a[1] - c[1]).max(c[1] - b[1]).max(0.0);
+    let d = (dx * dx + dy * dy).sqrt() - r;
+    (1.0 - d / (10.0 * v.s)).clamp(0.0, 1.0)
+}
+
 /// The far plate: stars while it is dark, the sun, the mountains, the air's streaks and the others.
 #[allow(clippy::too_many_arguments)] // (the plate's brushes, the light and the morning)
 pub fn plate(
@@ -229,7 +249,7 @@ pub fn plate(
     for (i, o) in valley.others.iter().enumerate() {
         let f = v.at(o.x, o.h, o.d);
         let parts = Parts::new(f, ENVELOPE as f32 * v.s * o.d);
-        let veil = 0.8 * (1.0 - o.d) + 0.1;
+        let veil = (0.8 * (1.0 - o.d) + 0.1).max(0.97 * by_the_pole(v, parts.c, parts.r));
         balloon(
             wash,
             wax,
@@ -254,19 +274,20 @@ fn winds(wax: &mut Brush, v: &View, valley: &Valley, two_winds: bool, dawn: f32,
         let w = wind(s.h, two_winds, 0.0);
         let dir = if w >= 0.0 { 1.0 } else { -1.0 };
         let low = s.h < flight::INVERSION;
+        // (the cold wind's a bright ice blue, pressed hard: no balloon is that colour)
         let col = if low {
-            [0.80, 0.90, 1.0]
+            [0.42, 0.86, 1.0]
         } else {
-            [1.0, 0.86, 0.66]
+            [1.0, 0.80, 0.52]
         };
-        let len = 9.0;
+        let len = if low { 11.0 } else { 9.0 };
         let pts: [[f32; 2]; 4] = std::array::from_fn(|k| {
             let u = k as f64 / 3.0;
             let bow = 0.6 * (u * std::f64::consts::PI).sin();
             v.at(s.x + dir * (u - 1.0) * len, s.h + bow, s.d)
         });
-        let r = 1.25 * ppp * s.d;
-        let press = 0.7 + 0.2 * (1.0 - dawn);
+        let r = if low { 1.7 } else { 1.25 } * ppp * s.d;
+        let press = if low { 1.0 } else { 0.7 + 0.2 * (1.0 - dawn) };
         wax.crayon(&pts, r, col, press, i as u32 * 3, boil);
         // the head: two short strokes back from the front
         let tip = pts[3];
@@ -383,8 +404,8 @@ fn pole(wash: &mut Brush, wax: &mut Brush, v: &View, boil: u32, sway: f32) -> [f
     let base = v.at(POLE_X, 0.0, 1.0);
     let top = v.at(POLE_X, POLE_TOP, 1.0);
     let top = [top[0] + sway * v.s, top[1]];
-    let bands = 9;
-    let w = 0.45 * v.s;
+    let bands = 11;
+    let w = 0.85 * v.s;
     for b in 0..bands {
         let k0 = b as f32 / bands as f32;
         let k1 = (b + 1) as f32 / bands as f32;
@@ -404,7 +425,7 @@ fn pole(wash: &mut Brush, wax: &mut Brush, v: &View, boil: u32, sway: f32) -> [f
     for (side, seed) in [(-1.0f32, 91), (1.0, 92)] {
         wax.crayon(
             &[[base[0] + side * w, base[1]], [top[0] + side * w, top[1]]],
-            ppp,
+            1.6 * ppp,
             INK,
             0.9,
             seed,
@@ -413,7 +434,13 @@ fn pole(wash: &mut Brush, wax: &mut Brush, v: &View, boil: u32, sway: f32) -> [f
     }
     // the arm the key hangs from
     let arm = [top[0] - flight::ARM as f32 * v.s, top[1]];
-    wax.crayon(&[[top[0] + w, top[1]], arm], 1.6 * ppp, INK, 0.95, 93, boil);
+    wax.crayon(&[[top[0] + w, top[1]], arm], 2.6 * ppp, INK, 0.95, 93, boil);
+    // and a ball on top, as the Fiesta's pole has
+    wash.disc(
+        [top[0], top[1] - 0.6 * v.s],
+        1.0 * v.s,
+        [0.96, 0.74, 0.18, 1.0],
+    );
     arm
 }
 
@@ -431,8 +458,8 @@ fn pennants_and_key(
     let x = arm[0] + flight::ARM as f32 * v.s;
     // the pennants of those who took the key, each in its colour, one under another down the pole
     for (i, c) in f.pennants.iter().enumerate() {
-        let y = arm[1] + (1.0 + 2.8 * i as f32) * v.s;
-        let (h, l) = (2.2 * v.s, 4.8 * v.s);
+        let y = arm[1] + (1.4 + 3.6 * i as f32) * v.s;
+        let (h, l) = (3.0 * v.s, 6.4 * v.s);
         let flut = (f.t * 5.0 + i as f32).sin() * 0.3 * v.s;
         let tip = [x + l, y + h * 0.5 + flut];
         for k in 0..6 {
@@ -453,7 +480,7 @@ fn pennants_and_key(
         let (sn, cs) = f.swing.sin_cos();
         let cord = flight::CORD as f32 * v.s;
         let ring = [arm[0] - sn * cord, arm[1] + cs * cord];
-        wax.crayon(&[arm, ring], 0.8 * ppp, INK, 0.9, 140, boil);
+        wax.crayon(&[arm, ring], 1.4 * ppp, INK, 0.9, 140, boil);
         crate::draw::key(
             wash,
             wax,

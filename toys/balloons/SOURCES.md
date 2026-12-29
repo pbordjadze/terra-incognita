@@ -40,15 +40,19 @@ dates, October 2 to 10.
 **What is drawn, not measured.** The box is drawn smaller and faster so a morning fits in under a minute:
 the inversion at 36 m, the low wind 3.5 m/s and the upper 3.8 m/s (both under the 16 km/h the sources give),
 the balloon answering a burn in about three seconds rather than the real tens (the lag kept, shortened).
-The pole's height (14 m), the arm the key hangs from, the key itself (drawn 5.5 m long, so it can be seen
+The pole's height (24 m), the arm the key hangs from, the key itself (drawn 8 m long, so it can be seen
 from across the field), the reach of a hand over the basket's rim and the haze that sits under the
 inversion with a darker lid where it flattens are drawn. The air's streaks, each with a head the way it goes,
 are a drawing of the wind, not something seen in the sky; the flags on the field stream south in the
 drainage wind at the ground, as the Fox Weather page's "north wind at the surface" has it. Each round's
-flight starts in the air, north of the pole and above the key, as a flight that launched outside the field
-(the rules today ask pilots to launch a mile or more away): left alone it passes over the key. A pilot who
-takes the key gives three blasts of the burner and the crowd cheers (drawn). The sun coming up over the
-Sandias ends the round: after it, the box's two winds are mixed away (the real box lasts hours).
+flight starts on a tether just off the field north of the pole, filled while the last one drifts off (the
+rules today ask pilots to launch a mile or more away: here the launch is brought close so a round is short);
+let go and left alone, its air cools and it sets down in the grass short of the pole. The dotted line ahead
+of the basket is the pilot's reading of where the burner or the vent will take it, as pilots read the
+balloon's coming climb before it shows: drawn, not something seen. A pilot who takes the key gives three
+blasts of the burner and the crowd cheers (drawn). The sun coming up over the Sandias is the round's clock,
+its path dotted and barred where it clears the crest: after it, the box's two winds are mixed away (the
+real box lasts hours). A key taken leaves a small sun in the taker's colour as high as the sun was then.
 
 ## The look: John and Faith Hubley's Moonbird (1959)
 
