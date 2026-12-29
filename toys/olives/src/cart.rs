@@ -121,8 +121,8 @@ fn heap(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, held: [u16; 3], k: f32) {
     let mut left = [held[2] as f32, held[1] as f32, held[0] as f32];
     let ripe = [Ripe::Black, Ripe::Turning, Ripe::Green];
     let step = 2.0 * w * 0.86 / 8.0;
-    let rise = step * 0.56;
-    let rim_rows = 4;
+    let rise = step * 0.72;
+    let rim_rows = 3;
     let (mut row, mut col, mut kind) = (0usize, 0usize, 0usize);
     for i in 0..dots {
         while kind < 2 && left[kind] < per * 0.5 {
@@ -140,7 +140,7 @@ fn heap(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, held: [u16; 3], k: f32) {
             + if row % 2 == 1 { step * 0.25 } else { 0.0 };
         let y = c[1] - hgt + rise * 0.2 - row as f32 * rise;
         let turn = (i as f32 * 2.3).sin();
-        cel.olive([x, y], ripe[kind], 1.05 * k, turn);
+        cel.olive([x, y], ripe[kind], 1.3 * k, turn);
         col += 1;
         if col >= across {
             col = 0;
@@ -181,10 +181,10 @@ fn chalk(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, n: u16, k: f32) {
 fn heap_top(cel: &Cel, c: [f32; 2], k: f32, full: f32) -> [f32; 2] {
     let s = cel.v.s * k;
     let w = CRATE_HALF * s;
-    let rows = (full * OLIVES as f32 / 4.0 / 7.0).min(11.0);
+    let rows = (full * OLIVES as f32 / 4.0 / 6.5).min(12.0);
     [
         c[0],
-        c[1] - 1.2 * w - rows * (2.0 * w * 0.86 / 8.0) * 0.56 - s * 0.02,
+        c[1] - 1.2 * w - rows * (2.0 * w * 0.86 / 8.0) * 0.72 - s * 0.02,
     ]
 }
 
