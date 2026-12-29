@@ -3,13 +3,12 @@
 use crate::round::{Game, Mark, KEPT, PLAYERS};
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str =
-    "Mayflies on the Test. Flick the phone back, then forward. Or flick a finger.";
+pub const DEMO: &str = "Mayflies on the Test. Flick the phone back, then forward. Or a finger.";
 
 pub const RULES_TEXT: [&str; 4] = [
     "Trout rise to mayflies on the Test at Stockbridge.",
-    "Flick the phone or a finger back, then forward, to land the fly just above a rise.",
-    "They refuse a fly the current pulls by its line. When one takes, count one, then flick.",
+    "Flick the phone or a finger back, then forward: land the fly just above a rise.",
+    "They refuse a fly the current pulls by its line. When one takes, count one and flick.",
     "Dusk ends your turn: pass the phone. The rules are above.",
 ];
 
