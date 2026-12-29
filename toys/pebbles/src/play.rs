@@ -342,7 +342,7 @@ impl Colony {
         // with people playing, the colony's own birds go out less often: a seat filled in, not a rival
         // that never rests
         let rests = if self.hands.iter().any(|h| h.human) {
-            0.5
+            0.75
         } else {
             0.15
         };

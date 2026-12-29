@@ -133,9 +133,9 @@ pub struct Voice {
     power: f32,
 }
 
-/// The mix's power past which a busy table is held down (an RMS of about -19 dBFS): a colony laying three
+/// The mix's power past which a busy table is held down (an RMS of about -17 dBFS): a colony laying three
 /// stones a trip strikes three times the bars, and would otherwise be heard well over every other toy.
-const BUSY: f32 = 0.0126;
+const BUSY: f32 = 0.02;
 
 impl Voice {
     fn new(shared: Arc<Mutex<Shared>>) -> Voice {
