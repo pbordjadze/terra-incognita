@@ -99,6 +99,7 @@ sample-and-hold of uniform noise).
 | Ararat | Sahakyants, Wow, a Talking Fish! (1983) | Robert Amirkhanyan's score (a pop and rock band, as far as the sources say) | a duduk over its dum drone, and a filter opening in the manner of the period's Polivoks |
 | Lökbatan | Azfilm's technical animation (1933) | Lok-Batan silent; Oil Symphony's not established | the mugham trio (tar, kamancha, naghara) in Shur, on a variable-area track that clips flat |
 | The Shaking Minarets | Ahmadieh, Molla Nasreddin (1957) | not found | Radio Tehran's Golha years: each tower's turn a santur's mezrab stroke in Avaz-e Esfahan, the timber belts' creak, on a 16 mm optical track |
+| Weavers | Purchase, Alpha Film Studio's drawtoons (from 1947) | not found (cinema advertisements) | Johannesburg's penny whistle jive: a whistled note for each straw on the swung eighth, a plucked guitar's shuffle, a tea-box bass, through a cinema print's optical track |
 | Pāhoehoe | Harry Smith's batiked films (1947) | a bebop record (Gillespie) or a live jazz band | a late-1940s 78: congas and a brushed snare as the crust chills, the record's band, wow and crackle |
 | Jellyfish Lake | Muybridge, the zoopraxiscope (1880) | silent | a disc music box (Symphonion, 1885 on) and the projector's tick and whirr |
 | Naneghat | Norstein, Hedgehog in the Fog (1975) | Mikhail Meyerovich's orchestral score | Murzin's ANS (Moscow, 1937–57): each updraft a band of scratched lines on the glass score, 72 steps an octave |
