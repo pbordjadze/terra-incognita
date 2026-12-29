@@ -1,0 +1,8 @@
+{"_": "Four players at once round the pool, each tapping her own woman: random fingers on every side, then a hand ploughed through the water.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24, "events": [
+  {"t": 1.0, "tap": "bottom"}, {"t": 1.2, "tap": "top"}, {"t": 1.5, "tap": "left"}, {"t": 1.7, "tap": "right"},
+  {"t": 3.2, "tap": "bottom"}, {"t": 3.5, "tap": "right"}, {"t": 3.8, "tap": "top"}, {"t": 4.1, "tap": "left"},
+  {"t": 4.4, "tap": "bottom"}, {"t": 4.7, "tap": "right"}, {"t": 5.0, "tap": "top"}, {"t": 5.3, "tap": "left"},
+  {"t": 7.0, "drag": [[120, 600], [280, 520]], "for": 0.8}
+ ],
+ "film": {"from": 0.0, "to": 12.0, "every": 0.041666667, "fingers": true},
+ "shots": [0.9, 1.75, 3.6, 5.4, 7.5, 10.0], "audio": true}

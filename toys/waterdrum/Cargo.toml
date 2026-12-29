@@ -1,0 +1,25 @@
+[package]
+name = "waterdrum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Water Music (a working title): the women's water music of Gaua, Banks Islands, Vanuatu: four women waist deep in a pool slap, cup, plunge and scoop the water in interlocking parts; each player takes one woman's part. Drawn in wax crayon under ink and shot as a double exposure, as John and Faith Hubley made Moonbird (New York, 1959)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "waterdrum-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
