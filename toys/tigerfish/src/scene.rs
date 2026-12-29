@@ -48,6 +48,8 @@ pub struct Pose {
     pub snap: Option<([f64; 2], f64)>,
     /// the evening: 0 the sun high, 1 on the hills
     pub dusk: f64,
+    /// the fish winded after a miss: how much of its rest is still to come (0..1)
+    pub winded: f64,
     /// the film's clock (s), for what drifts: the clouds, the fish deep down
     pub t: f64,
 }
@@ -103,6 +105,9 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
         marks::star(pen, at, age, pose.hold, pose.streak);
     }
     fish(pen, pose);
+    if pose.winded > 0.0 && !pose.airborne {
+        bubbles(pen, pose);
+    }
     if pose.caught && pose.airborne {
         held(pen, pose);
     }
@@ -595,6 +600,24 @@ fn held(pen: &mut Pen, pose: &Pose) {
         },
         1.45,
     );
+}
+
+/// A winded fish blowing bubbles as it gets its wind back at its lie: a string of rings rising from its
+/// gills, fewer as the rest runs out, so the reader sees it isn't ready.
+fn bubbles(pen: &mut Pen, pose: &Pose) {
+    let gill = [pose.fish[0] + 0.12 * pose.angle.cos(), pose.fish[1] + 0.06];
+    let n = (1.0 + 4.0 * pose.winded).round() as usize;
+    for k in 0..n {
+        // each bubble's own clock, rising from the gill to the surface and starting again
+        let u = (pose.t * 1.3 + k as f64 * 0.23).fract();
+        let y = gill[1] + u * (-gill[1] - 0.04);
+        if y > -0.04 {
+            continue;
+        }
+        let x = gill[0] + 0.035 * (pose.t * 5.0 + k as f64 * 1.7).sin() * u;
+        let r = 0.018 + 0.02 * u;
+        pen.arc([x, y], [r, r], 0.0, 1.0, 0.8);
+    }
 }
 
 /// The tigerfish: long and silver, its thin black stripes, the red forked tail (red is black on the

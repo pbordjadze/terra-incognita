@@ -7,7 +7,9 @@
 //! throw: the fish leaves where it lies on the arc whose top is where you touched, under gravity, so a
 //! swallow has to be led. The swallows drink on the wing, skimming down to the surface (that is when they can
 //! be reached); each pass is a curve the bird keeps to, so where it will be is a function of time, which is
-//! what the fish (and the reader's lead, and the attract mode's fish) aims at.
+//! what the fish (and the reader's lead, and the attract mode's fish) aims at. A leap spends the fish: after a
+//! miss it dives back to its lie to get its wind before it can strike again, and the flop frightens the
+//! swallows near it, so a wasted leap costs a strike and mashing doesn't pay (`thumbs.rs`).
 
 use crate::rng::Rng;
 
@@ -23,11 +25,17 @@ pub const LENGTH: f64 = 0.62;
 /// How near the mouth must pass a swallow to take it (m): generous, as a finger is.
 pub const BITE: f64 = 0.2;
 /// How far from a swallow's path a touch may land and still be steered onto it (m).
-pub const ASSIST: f64 = 0.65;
+pub const ASSIST: f64 = 0.45;
 /// A round: from the sun high to the sun on the hills (s).
 pub const ROUND: f64 = 40.0;
 /// The most swallows at once.
 pub const MOST: usize = 6;
+/// A leap spends the fish: after a miss it dives back to its lie and must get its wind there before it can
+/// strike again (s); after a catch, a short rest while it swallows. So a wasted leap costs a strike.
+pub const SPENT: f64 = 1.3;
+pub const FED: f64 = 0.35;
+/// How far round a belly flop the swallows take fright and pull up (m).
+pub const FRIGHT: f64 = 1.1;
 
 /// The rules, as the reader's switches.
 pub const RULES: [&str; 2] = ["Strike from deep water", "Swallows drink on the wing"];
@@ -173,6 +181,10 @@ pub struct Hunt {
     pub since: f64,
     /// a swallow-in-mouth's beat, for the drawing
     pub held: f64,
+    /// its wind still to get back at its lie before it can leap again (s)
+    pub rest: f64,
+    /// that rest is a miss's: it must be got back down at the lie
+    pub winded: bool,
     rng: Rng,
     /// until the next swallow comes in (s)
     next: f64,
@@ -197,6 +209,8 @@ impl Hunt {
             half: 2.1,
             since: 1.0,
             held: 0.0,
+            rest: 0.0,
+            winded: false,
             rng: Rng::new(seed),
             next: 0.0,
         };
@@ -290,13 +304,14 @@ impl Hunt {
         true
     }
 
-    /// Whether it can leap now: lying, or near enough to its depth again.
+    /// Whether it can leap now: lying (or near enough to its depth again) with its wind back.
     pub fn ready(&self) -> bool {
-        match self.fish {
-            Fish::Lurk => true,
-            Fish::Sink => self.p[1] < -0.55 * self.lie() && self.since > 0.15,
-            Fish::Leap { .. } => false,
-        }
+        self.rest <= 0.0
+            && match self.fish {
+                Fish::Lurk => true,
+                Fish::Sink => self.p[1] < -0.55 * self.lie() && self.since > 0.15,
+                Fish::Leap { .. } => false,
+            }
     }
 
     /// A touch's top moved onto the nearest swallow it could meet, if one passes close (m).
@@ -426,6 +441,10 @@ impl Hunt {
 
     fn run_fish(&mut self, dt: f64, mouth0: [f64; 2]) {
         let lie = self.lie();
+        if self.fish == Fish::Lurk || !self.winded {
+            // (after a miss its wind comes back only once it is down at its lie again)
+            self.rest = (self.rest - dt).max(0.0);
+        }
         match self.fish {
             Fish::Lurk | Fish::Sink => {
                 // swim to where it means to lie, at its depth
@@ -486,10 +505,15 @@ impl Hunt {
                     let x = self.p[0];
                     if caught {
                         self.events.push(Event::Home { x });
+                        self.rest = FED;
+                        self.winded = false;
                     } else {
                         self.streak = 0;
                         self.events.push(Event::Miss { x });
+                        self.rest = SPENT;
+                        self.winded = true;
                         self.tease(x);
+                        self.fright(x);
                     }
                     if caught {
                         // in clean, head first, with its bird
@@ -573,6 +597,17 @@ impl Hunt {
         }
     }
 
+    /// A belly flop's noise: the swallows low over the water near it pull up and keep away a while.
+    fn fright(&mut self, x: f64) {
+        for s in &mut self.swallows {
+            if s.looping.is_none() && (s.p[0] - x).abs() < FRIGHT && s.p[1] < 1.2 && s.alarm == 0.0
+            {
+                s.alarm = 1.0;
+                self.events.push(Event::Flare { x: s.p[0] });
+            }
+        }
+    }
+
     fn splash(&mut self, x: f64, big: f64, n: usize, flat: bool) {
         // a flop throws its water out sideways and low; a clean entry up in a column
         let spread = if flat { 1.25 } else { 0.55 };
@@ -621,6 +656,7 @@ impl Hunt {
         self.streak = 0;
         self.hard = 0.0;
         self.next = 0.0;
+        self.rest = 0.0;
         for k in 0..2 {
             self.spawn();
             if let Some(s) = self.swallows.last_mut() {
@@ -686,3 +722,7 @@ mod tests {
         assert!(catches > 2 && catches < leaps, "{catches} of {leaps}");
     }
 }
+
+#[cfg(test)]
+#[path = "thumbs.rs"]
+mod thumbs;

@@ -160,6 +160,11 @@ impl Tigerfish {
                 .and_then(|(from, at, _)| (self.t >= at).then(|| (from, (self.t - at) / FLY))),
             snap: self.snap.map(|(p, at)| (p, self.t - at)),
             dusk: 1.0 - sun,
+            winded: if h.winded {
+                (h.rest / game::SPENT).clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
             t: self.t,
         }
     }
@@ -556,8 +561,8 @@ impl Toy for Tigerfish {
         Some(info::Rules::lines(&[
             "At Schroda Dam in Limpopo, swallows skim the lake to drink, and tigerfish leap out and take them in flight.",
             "A fish rising from the deep water comes up unseen. One lying at the surface is seen, and the swallow pulls away.",
+            "Tap where a swallow will be: the fish leaps to meet that spot. A miss leaves it winded, and frightens the swallows near the splash. A round lasts until the sun is on the hills.",
             "The rules are above.",
-            "Tap where a swallow will be: the fish leaps to meet that spot. A round lasts until the sun is on the hills.",
         ]))
     }
 
