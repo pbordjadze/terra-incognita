@@ -147,6 +147,7 @@ fn play(
     fps: f64,
     events: &mut String,
     ashore: &mut Vec<f64>,
+    sights: &mut Vec<f64>,
 ) -> f64 {
     let dt = 1.0 / fps;
     let mut helm = Helm::new(v.heading);
@@ -220,8 +221,11 @@ fn play(
             let mut began = false;
             for e in v.events.drain(..) {
                 match e {
-                    Event::Sighted(err, behind) if std::env::var("PLANS_DEBUG").is_ok() => {
-                        eprintln!("{t:.1}: sighted {err:.2} behind {behind} course {course:.1} heading {heading:.1}");
+                    Event::Sighted(err, behind) => {
+                        sights.push(t);
+                        if std::env::var("PLANS_DEBUG").is_ok() {
+                            eprintln!("{t:.1}: sighted {err:.2} behind {behind} course {course:.1} heading {heading:.1}");
+                        }
                     }
                     Event::Began => began = true,
                     _ => {}
@@ -265,12 +269,15 @@ fn main() {
     let mut v = Voyage::new(sunstone::SEED);
     let mut ev = String::new();
     let mut ashore = Vec::new();
-    let end = play(&mut v, &[careful], 18.0, &mut ev, &mut ashore);
+    let mut sights = Vec::new();
+    let end = play(&mut v, &[careful], 18.0, &mut ev, &mut ashore, &mut sights);
     let a = ashore[0];
     let start = format!(
-        "{{\"_\": \"Played by the compass: a navigator turns the phone past the sun's line and back until the stone's two dots match, holds still for the sighting, then looks back to the course post; again every few seconds of the day. The ship comes ashore and the chart is laid: the track, its sightings and the mark by the star at 61 N. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 18, \"events\": [{ev}], \"film\": {{\"from\": 0, \"to\": {:.1}, \"every\": 0.0556}}, \"shots\": [{{\"t\": 1.0, \"name\": \"dawn\"}}, {{\"t\": 6.0, \"name\": \"sighting\"}}, {{\"t\": 18.0, \"name\": \"noon\"}}, {{\"t\": {:.1}, \"name\": \"ashore\"}}, {{\"t\": {:.1}, \"name\": \"chart\"}}], \"audio\": true}}\n",
+        "{{\"_\": \"Played by the compass: a navigator turns the phone past the sun's line and back until the stone's two dots match, holds still for the sighting, then looks back to the course post; again every few seconds of the day. The ship comes ashore and the chart is laid: the track, its sightings and the mark by the star at 61 N. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 18, \"events\": [{ev}], \"film\": {{\"from\": 0, \"to\": {:.1}, \"every\": 0.0556}}, \"shots\": [{{\"t\": 1.0, \"name\": \"dawn\"}}, {{\"t\": {:.1}, \"name\": \"sighting\"}}, {{\"t\": 18.0, \"name\": \"noon\"}}, {{\"t\": {:.1}, \"name\": \"ashore\"}}, {{\"t\": {:.1}, \"name\": \"chart\"}}], \"audio\": true}}\n",
         end + 0.5,
         end + 0.5,
+        // just after the first sighting: the sun's disc cut and growing, the stone's frame lit
+        sights.first().map_or(6.0, |t| t + 0.6),
         a + 0.5,
         a + 5.0
     );
@@ -285,6 +292,7 @@ fn main() {
         12.0,
         &mut ev,
         &mut ashore,
+        &mut Vec::new(),
     );
     let mut shots = String::new();
     for (i, t) in ashore.iter().enumerate() {
