@@ -24,11 +24,7 @@ pub struct Turn {
 impl Turn {
     /// Sets the generator to `angle` on a fresh tank like `tank`.
     pub fn start(&mut self, tank: &Tank, angle: f32) {
-        let mut n = Tank::new(tank.nx, tank.ny, angle);
-        n.shells = tank.shells.clone();
-        n.on = tank.on;
-        n.settle();
-        self.next = Some((n, (AHEAD / DT) as u32));
+        self.next = Some((tank.turned(angle), (AHEAD / DT) as u32));
     }
 
     /// Where the swell is being turned to, while it is.

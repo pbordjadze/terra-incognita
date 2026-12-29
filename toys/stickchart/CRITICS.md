@@ -68,3 +68,41 @@ held smoothly, and the light is a pixel or two soft, so the flat slabs at the sh
 in turn whenever the last have faded and the water is left alone. The bar's stroke is as hard as the
 sea running out of the far side, and a dragged shell washes. No band down the left edge was found in the
 columns' mean light. · Conductor: continue (round 2 owed)
+
+## Fresh round 2 · 2026-12-28 ET · build 150ac9b3 · critic: a fresh agent, from the evidence only
+First: a big step up: dark paper, thin bright crests straight across the open sea, the cowries breaking
+the swell into a lattice behind them, the crossing in the lee now the thing you notice; reads as a
+ripple-tank film | Weakest: the lee lattice is square rounded-off cells, like waffle tiles, with jagged
+bright edges; at 1:1 sawtooth in the bright folds and a hairy tuft at each shell's upstream rim; after a
+turn white comb-like streaks hang under the upper shell; up close a computer simulation, not a lamp
+through water | Change, ranked: the sawtooth and hairy streaks in the brightest folds by the shells
+(worst after a turn); the lattice softened into curved caustic lines, not square cells; the sound to
+follow the sea (between touches a metronome, one low thump every ~1.1 s); the rules' "Navigators felt…
+knew" to the present tense, a living practice; optional, the two shells a little different | Words:
+"shell = island" said only on the museum card while the rules say "atoll"; the sound card's "an
+oscillator at a tuning fork's pitch" fussy; "nit in kōt" to be checked against its paper | Keep: the
+1-in-100 frame clearly under its 8 ms budget (it was 7.65 ms under load) | Ship: no, close
+Maker's answer: taken, all of it. The sawtooth was the paper's: half the screen's pixels, so a fold of
+light (a sliver of triangles thinner than a pixel) was caught as beads and steps. The paper is now the
+screen's own size in one channel (the same memory as before), the surface between the cells a smooth
+cubic spline with two rays each way through each cell, a fold's light held to some four and a half times
+the even light, and the edges softened by a 3×3 binomial over the paper's pixels: the folds' edges are
+smooth curves at 1:1. The hairy tuft and the streaks were the water's cliff at the shell's edge (a shell's
+cells hold no water) and a sea heaped or crossed to twice the swell overfocusing: a shell's cells now hold
+the water round them for the lamp, and the lamp bends a sea that runs higher than the bare swell most of
+the way back to the swell's own bend (over a wavelength, never crest by crest: squashing each crest's top
+ringed it into the very cells). The waffle was the arms crossing square: the shoal's water is two thirds
+deep over its top, not half (the speed falls to about 0.8 of the deep, not 0.7), so the arms cross at a
+slant in curved lines, and the rays cross in the lee as they should; upstream scatter unchanged (0.13 of
+a unit swell, `what_a_shell_scatters`). The sound: the water is now its main voice, a slow-surging wash
+rising with how high the sea runs, and the swell lapping on each shell's weather side, each shell in its
+own colour and out of step; the bar's stroke is a soft dip and the probes' tones are quiet (the level now
+swells some 5 dB with the sea, not 12 dB with a knock). Words: the rules say "Marshallese navigators feel
+that crossing and know land is near" and "Each shell is an island, as on a stick chart"; the sound card
+"Here the swell laps at each shell, and a quiet tone behind it rises with each crest"; "nit in kōt" is the
+paper's own spelling (checked in its PDF). The opening's shells differ more in size (0.72 and 0.56 of a
+wavelength) and each cowrie takes its own tone. Frames: a turn's new tank is a copy of the old with its
+swell laid in by products of row and column turns, not a sine a cell (a new tank and its settling 7.8 ms
+→ 2.0 ms; a turn 0.8 ms), and a shell's outline is worked out once a shell, not once a cell; warming
+slices are 16 steps, not 18. Chaos on this machine ran at a load of 17–20 on 4 cores and read 10.3 ms
+for the 1-in-100 (a timing of the machine's; see the hand-back). · Conductor: continue (round 3 owed)

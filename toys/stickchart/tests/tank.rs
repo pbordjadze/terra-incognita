@@ -122,10 +122,15 @@ fn envelope_report() {
     }
     let mut t = Tank::new(201, 385, a);
     let m = stickchart::tank::MARGIN as f32;
-    t.set_down([m + 0.64 * 157.0, m + 0.25 * 341.0], LAMBDA * 0.7, 0.5, 0.0);
+    t.set_down(
+        [m + 0.64 * 157.0, m + 0.25 * 341.0],
+        LAMBDA * 0.72,
+        0.5,
+        0.0,
+    );
     t.set_down(
         [m + 0.34 * 157.0, m + 0.66 * 341.0],
-        LAMBDA * 0.62,
+        LAMBDA * 0.56,
         2.2,
         0.0,
     );
@@ -258,5 +263,45 @@ fn rebuild_cost() {
         "rebuild {:.3} ms, step {:.3} ms",
         (b - a).as_secs_f64() * 1e3 / n as f64,
         (c - b).as_secs_f64() * 1e3 / n as f64
+    );
+}
+
+/// What a turn or a resize costs on the frame it starts: a fresh tank made and filled with swell.
+///     cargo test --release -p stickchart --test tank -- --ignored new_tank_cost --nocapture
+#[test]
+#[ignore]
+fn new_tank_cost() {
+    let a = std::f32::consts::FRAC_PI_2 + 0.2;
+    let n = 20;
+    let t0 = std::time::Instant::now();
+    for _ in 0..n {
+        let mut t = Tank::new(201, 385, a);
+        t.set_down([90.0, 120.0], LAMBDA * 0.7, 0.4, 0.0);
+        t.settle();
+        std::hint::black_box(&t);
+    }
+    let t1 = std::time::Instant::now();
+    let mut t = Tank::new(201, 385, a);
+    t.set_down([90.0, 120.0], LAMBDA * 0.7, 0.4, 0.0);
+    let t2 = std::time::Instant::now();
+    for _ in 0..n {
+        t.settle();
+    }
+    let t3 = std::time::Instant::now();
+    for _ in 0..n {
+        t.rebuild();
+    }
+    let t4 = std::time::Instant::now();
+    for _ in 0..n {
+        std::hint::black_box(t.turned(a + 0.5));
+    }
+    let t5 = std::time::Instant::now();
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3 / n as f64;
+    println!(
+        "new and settle {:.3} ms, settle {:.3} ms, rebuild {:.3} ms, turned {:.3} ms",
+        ms(t1 - t0),
+        ms(t3 - t2),
+        ms(t4 - t3),
+        ms(t5 - t4)
     );
 }

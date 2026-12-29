@@ -1,7 +1,7 @@
 //! Stick Chart (a working title): the trade swell of the Marshall Islands meeting the atolls. It slows on
 //! each atoll's shallow sides and bends round it, and its two arms cross in the island's lee, the confused
 //! sea the navigators call *nit in kōt*; on the weather side the swell thrown back heaps the incoming one
-//! up. Marshallese navigators felt these in a canoe's motion and taught them with frames of sticks for
+//! up. Marshallese navigators feel these in a canoe's motion and teach them with frames of sticks for
 //! swells and shells for islands. Here a finger sets a shell down in the water and the swell bends round
 //! it; a drag on the water turns the swell.
 //!
@@ -10,8 +10,8 @@
 //! below and photographed from above in black and white. The water is a real wave simulation (`tank.rs`),
 //! the lamp's light really refracted through it onto the paper (`lamp.rs`, `lamp.wgsl`), the camera's
 //! grain and weave on top (`screen.wgsl`), the rays drawn on in white dots as the films drew theirs
-//! (`chart.rs`). The sound is the lab's: the generator, and oscillators on probes behind the shells
-//! (`sound.rs`).
+//! (`chart.rs`). The sound is the lab's: the water lapping at the shells, the generator, and quiet
+//! oscillators on probes behind the shells (`sound.rs`).
 
 pub mod chart;
 pub mod lamp;
@@ -31,7 +31,7 @@ const FPS: f64 = 24.0;
 /// Seconds of swell run before the first frame, so it opens already bent round the islands.
 const AHEAD: f32 = 26.0;
 /// Steps of warming in one slice.
-const SLICE: u32 = 18;
+const SLICE: u32 = 16;
 /// The share of a frame's update (s) a turn's new swell may be run in for, the tank's own steps counted.
 const TURN_SPEND: f64 = 0.0015;
 /// How far under the water the paper lies, in the lamp's bend (cells).
@@ -171,10 +171,16 @@ impl StickChart {
         let e = &self.sound.0;
         let n = self.tank.shells.len().min(6);
         e.shells.set(n as f32);
+        let (sn, cs) = self.tank.angle.sin_cos();
         for i in 0..n {
             let p = self.probe(i);
             e.probe[i].set(self.tank.at(p));
+            // the weather side, just off the shell's edge
+            let s = &self.tank.shells[i];
+            let d = s.size * 1.3;
+            e.rim[i].set(self.tank.at([s.at[0] - cs * d, s.at[1] - sn * d]));
         }
+        e.sea.set(self.far_sea());
         // the generator's bar strikes once a period, as hard as the sea running out of the tank's far side
         let n = (self.tank.t / tank::PERIOD as f64).floor() as i64;
         if n != self.stroke {
@@ -370,8 +376,8 @@ impl Toy for StickChart {
         // Arno upstream, Majuro in its lee: the trade swell running down the glass, a little to the left
         let angle = std::f32::consts::FRAC_PI_2 + 0.2;
         let shells = [
-            ([0.64, 0.25], 0.5, LAMBDA * 0.7),
-            ([0.34, 0.66], 2.2, LAMBDA * 0.62),
+            ([0.64, 0.25], 0.5, LAMBDA * 0.72),
+            ([0.34, 0.66], 2.2, LAMBDA * 0.56),
         ];
         let (tank, lamp, cell_pt) = Self::make(ctx, &shells, angle);
         Ok(StickChart {
@@ -608,8 +614,8 @@ impl Toy for StickChart {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "The trade swell meets an atoll in the Marshall Islands. Where does it go?",
-            "Round both sides. It slows in the shallows, bends, and crosses itself behind. Navigators felt that crossing and knew land was near.",
-            "Tap to set a shell down or lift one. Drag the water to turn the swell.",
+            "Round both sides. It slows in the shallows, bends, and crosses itself behind. Marshallese navigators feel that crossing and know land is near.",
+            "Each shell is an island, as on a stick chart. Tap to set one down or lift one. Drag the water to turn the swell.",
         ]))
     }
 
@@ -667,7 +673,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::sound(
             "Sound Waves in Air",
             "Richard Bolt for the PSSC, 1961",
-            "An audio oscillator and horn loudspeakers on a studio floor. Here each shell has an oscillator, at a tuning fork's pitch, that sounds as the swell rises behind it.",
+            "An audio oscillator and horn loudspeakers on a studio floor. Here the swell laps at each shell, and a quiet tone behind it rises with each crest.",
         )
         .see(
             "Watch it at the Internet Archive",

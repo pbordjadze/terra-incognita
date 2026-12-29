@@ -1,6 +1,6 @@
 //! The lamp and the camera, on the GPU. The tank's water goes up as a small texture (its height, its
-//! shells, its depth: `lamp.wgsl` reads it); a mesh of rays, one through each cell, throws the lamp's light
-//! through it onto a paper the size of half the screen (adding where the rays cross); and the camera
+//! shells, its depth: `lamp.wgsl` reads it); a mesh of rays, two each way through each cell, throws the lamp's light
+//! through it onto a paper the size of the screen (adding where the rays cross); and the camera
 //! (`screen.wgsl`) photographs that paper with the shells on it onto 16 mm.
 //!
 //! Both pipelines are made on a thread of their own from `new` (`Later`), as the kit's field's is.
@@ -11,8 +11,16 @@ use toy_kit::Gpu;
 
 const LAMP: &str = include_str!("lamp.wgsl");
 const SCREEN: &str = include_str!("screen.wgsl");
-/// The paper's format: light that adds without clipping.
-const PAPER: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// How far the glass domes under the shoals bend a ray (cells).
+const GLASS: f32 = 0.5;
+/// The paper's format: light that adds without clipping. One channel, at the screen's own pixels: a fold
+/// of light is a sliver of triangles thinner than a pixel, which a coarser paper caught as beads.
+const PAPER: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
+/// How far a fold's light is held from going to a point (its square, against the Jacobian's): at most
+/// some four and a half times the even light, so its edge is a line, not a string of beads.
+const HELD: f32 = 0.05;
+/// The lamp's size: how soft each edge of light is on the paper (px).
+const SOFT: f32 = 1.2;
 
 /// What the camera is told each frame.
 #[derive(Clone, Copy, Default)]
@@ -39,12 +47,17 @@ pub struct Lamp {
     cam_bind: wgpu::BindGroup,
     ray_u: wgpu::Buffer,
     cam_u: wgpu::Buffer,
-    index: wgpu::Buffer,
-    indices: u32,
-    halves: Vec<u16>,
+    rays_n: u32,
+    /// each cell's bend of a ray and its shell, as sent up
+    bends: Vec<[f32; 2]>,
     /// the water smoothed over its neighbours (and the pass across, on the way)
     soft: Vec<f32>,
     across: Vec<f32>,
+    /// the water with a shell's cells holding the water round them, and which cells are water
+    held: Vec<f32>,
+    known: Vec<bool>,
+    /// the water's mean square over about a wavelength round each cell
+    env: Vec<f32>,
     /// cells a screen pixel (for the camera's shells)
     pub cell_px: f32,
 }
@@ -78,20 +91,6 @@ fn texture_ty(filterable: bool) -> wgpu::BindingType {
     }
 }
 
-/// The mesh's triangles: two a cell between each four neighbouring rays.
-fn triangles(grid: [u32; 2]) -> Vec<u32> {
-    let (w, h) = (grid[0], grid[1]);
-    let mut out = Vec::with_capacity(((w - 1) * (h - 1) * 6) as usize);
-    for y in 0..h - 1 {
-        for x in 0..w - 1 {
-            let a = y * w + x;
-            let (b, c, d) = (a + 1, a + w, a + w + 1);
-            out.extend_from_slice(&[a, b, c, b, d, c]);
-        }
-    }
-    out
-}
-
 /// The camera's sampler of the paper: linear.
 fn paper_sampler(gpu: &Gpu) -> wgpu::Sampler {
     gpu.device.create_sampler(&wgpu::SamplerDescriptor {
@@ -102,18 +101,15 @@ fn paper_sampler(gpu: &Gpu) -> wgpu::Sampler {
     })
 }
 
-/// The mesh's index buffer, and how many indices it holds.
-fn mesh(gpu: &Gpu, grid: [u32; 2]) -> (wgpu::Buffer, u32) {
-    let idx = triangles(grid);
-    let index = gpu.buffer(&wgpu::BufferDescriptor {
-        label: Some("stickchart mesh"),
-        size: (idx.len() * 4) as u64,
-        usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    gpu.queue
-        .write_buffer(&index, 0, bytemuck::cast_slice(&idx));
-    (index, idx.len() as u32)
+/// Rays a cell each way: the surface between the cells is a smooth spline, so the light's folds run
+/// in smooth curves, not the sawtooth of a ray a cell.
+const SUB: u32 = 2;
+
+/// The rays' strips: two rows of rays a strip, its ends doubled to join the next.
+fn rays_for(grid: [u32; 2]) -> u32 {
+    let w = (grid[0] - 1) * SUB + 1;
+    let h = (grid[1] - 1) * SUB + 1;
+    (h - 1) * (2 * w + 2)
 }
 
 /// A plain 2D texture the shaders read, `usage` beside that.
@@ -171,12 +167,12 @@ impl Lamp {
     /// For a tank of `grid` cells laid over a screen of `size` px.
     pub fn new(gpu: &Gpu, grid: [u32; 2], size: [u32; 2]) -> Lamp {
         let size = [size[0].max(1), size[1].max(1)];
-        let paper_size = [size[0].div_ceil(2), size[1].div_ceil(2)];
+        let paper_size = size;
         let water = texture(
             gpu,
             "stickchart water",
             grid,
-            wgpu::TextureFormat::Rgba16Float,
+            wgpu::TextureFormat::Rg32Float,
             wgpu::TextureUsages::COPY_DST,
         );
         let paper_tex = texture(
@@ -234,7 +230,6 @@ impl Lamp {
                 },
             ],
         });
-        let (index, indices) = mesh(gpu, grid);
         let rays = {
             let (gpu, layout) = (gpu.clone(), ray_layout.clone());
             Later::new(move || ray_pipeline(&gpu, &layout))
@@ -258,11 +253,13 @@ impl Lamp {
             cam_bind,
             ray_u,
             cam_u,
-            index,
-            indices,
-            halves: Vec::new(),
+            rays_n: rays_for(grid),
+            bends: Vec::new(),
             soft: Vec::new(),
             across: Vec::new(),
+            held: Vec::new(),
+            known: Vec::new(),
+            env: Vec::new(),
             cell_px: size[0] as f32 / visible,
         }
     }
@@ -287,27 +284,36 @@ impl Lamp {
         if tank.h.len() != n || water.len() != n {
             return;
         }
+        self.held.clear();
+        self.held.extend_from_slice(water);
+        hold_into_shells(
+            &mut self.held,
+            &tank.wall,
+            self.grid[0] as usize,
+            &mut self.known,
+        );
         smooth(
-            water,
+            &self.held,
             self.grid[0] as usize,
             &mut self.soft,
             &mut self.across,
         );
-        self.halves.clear();
-        for i in 0..n {
+        envelope(
+            &self.soft,
+            self.grid[0] as usize,
+            &mut self.env,
+            &mut self.across,
+        );
+        self.bends.clear();
+        self.bends.extend((0..n).map(|i| {
             let h = self.soft[i];
             let h = if h.is_finite() {
                 h.clamp(-8.0, 8.0)
             } else {
                 0.0
             };
-            self.halves.extend_from_slice(&[
-                toy_kit::field::half(h),
-                toy_kit::field::half(tank.wall[i]),
-                toy_kit::field::half(tank.depth[i]),
-                0,
-            ]);
-        }
+            [bend(h, self.env[i], tank.depth[i], fall), tank.wall[i]]
+        }));
         gpu.queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &self.water,
@@ -315,7 +321,7 @@ impl Lamp {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            bytemuck::cast_slice(&self.halves),
+            bytemuck::cast_slice(&self.bends),
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(self.grid[0] * 8),
@@ -336,10 +342,10 @@ impl Lamp {
             cell,
             p[0] as f32,
             p[1] as f32,
-            fall,
-            0.5,
+            HELD,
+            SUB as f32,
             (p[0] as f32).hypot(p[1] as f32) * 0.85,
-            1.0,
+            0.0,
             0.0,
             0.0,
         ];
@@ -364,8 +370,7 @@ impl Lamp {
         });
         pass.set_pipeline(pipe);
         pass.set_bind_group(0, &self.ray_bind, &[]);
-        pass.set_index_buffer(self.index.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..self.indices, 0, 0..1);
+        pass.draw(0..self.rays_n, 0..1);
     }
 
     /// Photographs the paper and the shells into `target` of `size` px.
@@ -389,7 +394,7 @@ impl Lamp {
             if shot.still { 1.0 } else { 0.0 },
             shot.count as f32,
             shot.t,
-            0.0,
+            SOFT,
             0.0,
         ];
         for (s, _) in &shot.shells {
@@ -448,7 +453,10 @@ fn ray_pipeline(gpu: &Gpu, layout: &wgpu::BindGroupLayout) -> wgpu::RenderPipeli
                 buffers: &[],
                 compilation_options: Default::default(),
             },
-            primitive: wgpu::PrimitiveState::default(),
+            primitive: wgpu::PrimitiveState {
+                topology: wgpu::PrimitiveTopology::TriangleStrip,
+                ..Default::default()
+            },
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
             fragment: Some(wgpu::FragmentState {
@@ -493,5 +501,98 @@ fn smooth(h: &[f32], nx: usize, out: &mut Vec<f32>, across: &mut Vec<f32>) {
     out[n - nx..].copy_from_slice(&across[n - nx..]);
     for i in nx..n - nx {
         out[i] = 0.25 * (across[i - nx] + across[i + nx]) + 0.5 * across[i];
+    }
+}
+
+/// A shell's cells, which hold no water, given the water round them (the mean of their neighbours that
+/// are water, a few cells in): the lamp's smooth surface then runs on under the shell, and its bend never
+/// drops off a cliff at the shell's edge (which threw a bright tuft against it).
+fn hold_into_shells(h: &mut [f32], wall: &[f32], nx: usize, known: &mut Vec<bool>) {
+    let n = h.len();
+    known.clear();
+    known.extend(wall.iter().map(|&w| w < 0.99));
+    if nx < 3 || wall.len() != n || known.iter().all(|&k| k) {
+        return;
+    }
+    for _ in 0..3 {
+        for i in nx..n - nx {
+            if known[i] {
+                continue;
+            }
+            let mut sum = 0.0;
+            let mut count = 0.0;
+            for j in [i - 1, i + 1, i - nx, i + nx] {
+                if known[j] {
+                    sum += h[j];
+                    count += 1.0;
+                }
+            }
+            if count > 0.0 {
+                h[i] = sum / count;
+                known[i] = true;
+            }
+        }
+    }
+}
+
+/// The bend a cell gives a ray (cells aside, on the paper): the water's height, and the domes of glass
+/// (1 - depth) more weakly. Where the sea round it runs higher than the bare swell (`mean_sq`, heaped
+/// against a shell or crossed in its lee) it bends much as the bare swell does: a lens that
+/// focused twice as hard there folded the light into flat slabs and streaks. (Scaled over a wavelength,
+/// not crest by crest, so each crest keeps its own shape; squashing each crest's top had ringed it.)
+fn bend(h: f32, mean_sq: f32, depth: f32, fall: f32) -> f32 {
+    // (most of the way, not all: the lee's crossing still stands out a little brighter than the open sea)
+    // (its 3/8 power, as roots: no power function a cell)
+    let q = (2.0 * mean_sq).max(1.0).sqrt().sqrt();
+    let swell = q * q.sqrt();
+    h / swell * fall + (1.0 - depth) * GLASS
+}
+
+/// The swell's strength round each cell: the mean of the water's square over a box some half a wavelength
+/// across (each way in turn, by running sums), so the lamp can tell a heaped or crossed sea from the bare
+/// swell without seeing each crest.
+fn envelope(h: &[f32], nx: usize, out: &mut Vec<f32>, across: &mut Vec<f32>) {
+    const R: usize = 5;
+    let n = h.len();
+    out.clear();
+    out.resize(n, 0.0);
+    across.clear();
+    across.resize(n, 0.0);
+    if nx == 0 || !n.is_multiple_of(nx) {
+        return;
+    }
+    let ny = n / nx;
+    let w = 1.0 / (2 * R + 1) as f32;
+    for y in 0..ny {
+        let row = &h[y * nx..(y + 1) * nx];
+        let a = &mut across[y * nx..(y + 1) * nx];
+        let mut sum = 0.0;
+        for x in 0..(R + 1).min(nx) {
+            sum += row[x] * row[x];
+        }
+        for x in 0..nx {
+            a[x] = sum * w;
+            if x + R + 1 < nx {
+                sum += row[x + R + 1] * row[x + R + 1];
+            }
+            if x >= R {
+                sum -= row[x - R] * row[x - R];
+            }
+        }
+    }
+    for x in 0..nx {
+        let mut sum = 0.0;
+        for y in 0..(R + 1).min(ny) {
+            sum += across[y * nx + x];
+        }
+        for y in 0..ny {
+            out[y * nx + x] = sum * w;
+            if y + R + 1 < ny {
+                sum += across[(y + R + 1) * nx + x];
+            }
+            if y >= R {
+                sum -= across[(y - R) * nx + x];
+            }
+        }
     }
 }

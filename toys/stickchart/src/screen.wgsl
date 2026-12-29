@@ -11,7 +11,9 @@ struct S {
   still: f32,
   count: f32,
   t: f32,
-  pad: vec2<f32>,
+  // the lamp's size: how soft each edge of light is (px)
+  soft: f32,
+  pad: f32,
   // each shell: its middle (px), its turn, half its length (px); and how long since it was set down (s)
   shells: array<vec4<f32>, 6>,
   ages: array<vec4<f32>, 6>,
@@ -74,7 +76,9 @@ fn cowrie(px: vec2<f32>, sh: vec4<f32>, age: f32) -> vec2<f32> {
   let to_lamp = normalize(s.size * 0.5 - sh.xy + vec2<f32>(0.0, -0.4 * s.size.y));
   let lit = dot(normalize(vec2<f32>(q.x, q.y / 0.64)), to_lamp) * (1.0 - z);
   // a pale, glossy back under the lamp, darker as it curves down to the water
-  var g = 0.30 + 0.50 * z + 0.08 * lit;
+  // (each shell its own: some paler, some a little more honey-dark, as cowries are)
+  let tone = 0.86 + 0.14 * hash(vec2<f32>(sh.z * 3.1, 1.7));
+  var g = (0.30 + 0.50 * z) * tone + 0.08 * lit;
   // its mottle: soft darker spots scattered over the back
   let cell = floor(q * 4.5 + vec2<f32>(sh.z * 7.0, sh.w * 0.37));
   let f = fract(q * 4.5 + vec2<f32>(sh.z * 7.0, sh.w * 0.37)) - vec2<f32>(0.5);
@@ -92,14 +96,16 @@ fn cowrie(px: vec2<f32>, sh: vec4<f32>, age: f32) -> vec2<f32> {
 @fragment fn fs_main(v: VO) -> @location(0) vec4<f32> {
   let px = v.uv * s.size + s.weave;
   let uv = px / s.size;
-  // (the lamp is a small bulb, not a point: each edge of light a pixel or two soft, as on the paper)
-  let o = vec2<f32>(1.3, 1.3) / s.size;
-  let p = vec2<f32>(o.x, -o.y);
-  let e = 0.4 * textureSampleLevel(light, light_s, uv, 0.0).x
-    + 0.15 * (textureSampleLevel(light, light_s, uv + o, 0.0).x
-    + textureSampleLevel(light, light_s, uv - o, 0.0).x
-    + textureSampleLevel(light, light_s, uv + p, 0.0).x
-    + textureSampleLevel(light, light_s, uv - p, 0.0).x);
+  // (the lamp is a small bulb, not a point: each edge of light a pixel or two soft, as on the paper; a
+  // binomial three by three over the paper's own pixels, so no edge shows the pixels' steps)
+  let o = s.soft / s.size;
+  var e = 0.0;
+  for (var j = -1; j <= 1; j++) {
+    for (var i = -1; i <= 1; i++) {
+      let wgt = f32(2 - abs(i)) * f32(2 - abs(j)) / 16.0;
+      e += wgt * textureSampleLevel(light, light_s, uv + vec2<f32>(f32(i), f32(j)) * o, 0.0).x;
+    }
+  }
   // the paper: dark where the light falls evenly (a projected tank's field), the crests' gathered light
   // standing out bright and thin, never quite black or white on the print
   var g = 0.05 + 0.88 * (1.0 - exp(-0.32 * e * e));

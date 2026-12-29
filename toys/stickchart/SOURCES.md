@@ -64,7 +64,7 @@ used to memorise wave patterns".
 - The tank is not to scale. A real trade swell of 10 s is about 150 m long in deep water, and an atoll
   is kilometres across; here an island's shoal is some five wavelengths wide so the bending shows on a
   phone. The swell's period in the tank is 1.1 s.
-- The shoal is a smooth dome (water half as deep over its top), so its speed falls to about 0.7 of the deep
+- The shoal is a smooth dome (water two thirds as deep over its top), so its speed falls to about 0.8 of the deep
   water's; a steeper one traps the rays in circles round the island, which real atolls' narrow slopes do not.
 - One swell, from one direction at a time. The navigators name four (east, west, north, south); the toy
   keeps the dominant east swell only, which the finger turns.
@@ -100,10 +100,12 @@ Done the long way:
   back toward the bare swell, so what an island throws out fades within a few swells' run (in a real
   tank the water's own drag damps short waves so; here the swell itself is kept up), least in the wedge
   behind each island, where the crossing runs on.
-- The light is the lamp's, refracted (`lamp.wgsl`): one ray through every cell of the surface, landing on
-  the paper shifted by the surface's slope, its light spread over the area its cell now covers (the
-  Jacobian of where the rays land) and summed where rays overlap, so crests focus bright lines and caustic
-  folds as a real tank's do. Glass domes under the water bend the light a little too. The lamp is a small
+- The light is the lamp's, refracted (`lamp.wgsl`): four rays through every cell of the surface (the
+  surface between the cells a smooth cubic spline), each landing on the paper shifted by the surface's
+  slope, its light spread over the area its patch now covers (the Jacobian of where the rays land) and
+  summed where rays overlap, so crests focus bright lines and caustic folds as a real tank's do. Where
+  the sea runs higher than the bare swell (heaped against a shell, crossed in a lee) it bends the light
+  less than its height alone would, so it does not overfocus into slabs. Glass domes under the water bend the light a little too. The lamp is a small
   bulb: the paper falls off away from under it, and each edge of light is a pixel or two soft.
 - The camera (`screen.wgsl`): the paper printed in neutral black-and-white, never quite black or white;
   grain new every frame; the frame weaving in the gate and the shutter flickering; 24 frames a second (12
@@ -125,13 +127,16 @@ Attested (seen in the film): the instruments, an audio oscillator and loudspeake
 is the C of scientific pitch, chosen as a school lab's tuning fork; no fetched source checks it.
 
 Drawn (ours):
-- the generator: a mains motor's hum, straining higher when the finger turns it, and its bar's slap on
-  the water once a swell (the swell's rhythm), harder and lower when the sea running out of the far side
+- the water: a low wash of noise under everything, surging slowly and brighter as the sea runs higher, and
+  at each shell the swell lapping on its weather side (a breath of band-limited noise as each crest meets
+  it, each shell in its own colour), so the shells lap out of step;
+- the generator: a mains motor's faint hum, straining higher when the finger turns it, and its bar's soft
+  dip into the water once a swell (the swell's rhythm), harder when the sea running out of the far side
   of the tank stands high, softer where an island's lee has calmed it;
 - a shell dragged through the water: a wash of noise rising with its speed;
 - the probes: each shell has an oscillator at 256 Hz or a just ratio above it (320, 384, 512, 640, 768)
-  that sounds while the water stands high just behind the shell, so the swell is heard pulsing past each
-  island and stuttering in a crossing lee;
+  that sounds quietly while the water stands high just behind the shell, so the swell is heard pulsing
+  past each island and stuttering in a crossing lee;
 - a shell set down clicks and plops; one lifted drips;
 - all mono through `toy_kit::voice::optical::Track` (the highs cut near 5 kHz, the grain's hiss).
 

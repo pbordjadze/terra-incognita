@@ -19,8 +19,10 @@ pub const C0: f32 = LAMBDA / PERIOD;
 pub const MARGIN: usize = 22;
 /// The tank's fixed step (s).
 pub const DT: f32 = 1.0 / 60.0;
-/// The water over the top of a shoal, as a share of the deep water's depth.
-const SHALLOW: f32 = 0.5;
+/// The water over the top of a shoal, as a share of the deep water's depth. (At a half, the arms bent so
+/// hard that they crossed square in the lee, a waffle of cells; at two thirds they cross at a slant, in
+/// curved lines, as the bird cage's are drawn.)
+const SHALLOW: f32 = 0.65;
 /// How hard the open water is drawn back to the bare swell each step, away from the shoals: what the
 /// islands throw out fades within a few swells' run, as a real tank's shallow water damps its short waves.
 const CALM: f32 = 0.008;
@@ -58,14 +60,14 @@ impl Shell {
         let v = (-d[0] * s + d[1] * c) / (self.size * 0.64);
         (u * u + v * v).sqrt()
     }
-    /// The depth of water over the shoal at `p`, a share of the deep (1).
-    fn depth(&self, p: [f32; 2]) -> f32 {
-        let r = ((p[0] - self.at[0]).powi(2) + (p[1] - self.at[1]).powi(2)).sqrt();
+    /// The depth of water over the shoal `r` cells from its middle, a share of the deep (1).
+    fn depth_at_r(&self, r: f32) -> f32 {
         let u = ((r / self.reach() - 0.3) / 0.7).clamp(0.0, 1.0);
         SHALLOW + (1.0 - SHALLOW) * u * u * (3.0 - 2.0 * u)
     }
 }
 
+#[derive(Clone)]
 pub struct Tank {
     pub nx: usize,
     pub ny: usize,
@@ -171,24 +173,24 @@ impl Tank {
         self.phase_for = f32::NAN;
     }
 
-    /// The swells' height at every cell (still water under them first), and a step before.
+    /// The swells' height at every cell (still water under them first), and a step before: the bare
+    /// swell's turn along each column and down each row multiplied, as `step` makes it (no sine a cell).
     fn fill(&mut self) {
         self.refresh_phase();
-        let mid = self.middle();
-        for y in 0..self.ny {
-            for x in 0..self.nx {
-                let p = [x as f32 + 0.5 - mid[0], y as f32 + 0.5 - mid[1]];
-                let i = y * self.nx + x;
-                self.h[i] = self.incident(p, (self.t % (PERIOD as f64 * 80_000.0)) as f32);
-                self.hp[i] = self.incident(p, (self.t % (PERIOD as f64 * 80_000.0)) as f32 - DT);
+        let nx = self.nx;
+        let t = (self.t % (PERIOD as f64 * 80_000.0)) as f32;
+        for (k, when) in [t, t - DT].into_iter().enumerate() {
+            let (sw, cw) = (OMEGA * when).sin_cos();
+            let out = if k == 0 { &mut self.h } else { &mut self.hp };
+            for (y, row) in out.chunks_exact_mut(nx).enumerate() {
+                // e^{i(a_y - wt)}
+                let ay = self.along_y[y];
+                let (yr, yi) = (ay[1] * cw + ay[0] * sw, ay[0] * cw - ay[1] * sw);
+                for (h, ax) in row.iter_mut().zip(&self.along_x) {
+                    *h = ax[1] * yi + ax[0] * yr;
+                }
             }
         }
-    }
-
-    fn incident(&self, p: [f32; 2], t: f32) -> f32 {
-        let (sn, cs) = self.angle.sin_cos();
-        let k = self.kg;
-        (k * (p[0] * cs + p[1] * sn) - OMEGA * t).sin()
     }
 
     /// Each held cell's place along the swell, kept as a sine and cosine, again when the swell turns.
@@ -202,11 +204,6 @@ impl Tank {
         let nx = self.nx;
         let (sn, cs) = self.angle.sin_cos();
         let kg = self.kg;
-        for (k, &(i, _)) in self.zone.iter().enumerate() {
-            let (x, y) = (i as usize % nx, i as usize / nx);
-            let a = kg * ((x as f32 + 0.5 - mid[0]) * cs + (y as f32 + 0.5 - mid[1]) * sn);
-            self.phase[k] = [a.sin(), a.cos()];
-        }
         for (x, v) in self.along_x.iter_mut().enumerate() {
             let a = kg * (x as f32 + 0.5 - mid[0]) * cs;
             *v = [a.sin(), a.cos()];
@@ -215,6 +212,24 @@ impl Tank {
             let a = kg * (y as f32 + 0.5 - mid[1]) * sn;
             *v = [a.sin(), a.cos()];
         }
+        // each held cell's: the sum of its column's and its row's (a sine and cosine of a sum)
+        for (k, &(i, _)) in self.zone.iter().enumerate() {
+            let [sx, cx] = self.along_x[i as usize % nx];
+            let [sy, cy] = self.along_y[i as usize / nx];
+            self.phase[k] = [sx * cy + cx * sy, cx * cy - sx * sy];
+        }
+    }
+
+    /// A copy of this tank with its generator set to `angle`, the new swell laid over still water round the
+    /// same shells (a turn: cheaper than a new tank, whose edges are the same).
+    pub fn turned(&self, angle: f32) -> Tank {
+        let mut n = self.clone();
+        n.angle = angle;
+        n.t = 0.0;
+        n.owed = 0.0;
+        n.phase_for = f32::NAN;
+        n.settle();
+        n
     }
 
     /// Rebuilds the depth, the walls and the faces from the shells and the switches.
@@ -225,21 +240,36 @@ impl Tank {
         self.wall.fill(0.0);
         self.sink.fill(0.0);
         self.calm_round_shells();
-        // each shell touches only the cells within its shoal's reach
+        // each shell touches only the cells within its shoal's reach, and its outline only those near it
+        // (its turn's sine and cosine worked out once a shell, not once a cell: a dragged shell is made
+        // again every frame)
         for s in &self.shells {
-            let r = s.reach().max(s.size * 1.7) + 1.0;
+            let reach = s.reach();
+            let near = s.size * 1.7;
+            let r = reach.max(near) + 1.0;
+            let (reach2, near2) = (reach * reach, (near + 1.0) * (near + 1.0));
             let x0 = (s.at[0] - r).floor().clamp(0.0, nx as f32) as usize;
             let x1 = (s.at[0] + r).ceil().clamp(0.0, nx as f32) as usize;
             let y0 = (s.at[1] - r).floor().clamp(0.0, ny as f32) as usize;
             let y1 = (s.at[1] + r).ceil().clamp(0.0, ny as f32) as usize;
+            let (sn, cs) = s.turn.sin_cos();
+            let (iu, iv) = (1.0 / s.size, 1.0 / (s.size * 0.64));
             for y in y0..y1 {
+                let dy = y as f32 + 0.5 - s.at[1];
                 for x in x0..x1 {
-                    let p = [x as f32 + 0.5, y as f32 + 0.5];
+                    let dx = x as f32 + 0.5 - s.at[0];
+                    let d2 = dx * dx + dy * dy;
                     let i = y * nx + x;
-                    let e = s.inside(p);
-                    if self.on[0] {
-                        self.depth[i] = self.depth[i].min(s.depth(p));
+                    if self.on[0] && d2 < reach2 {
+                        self.depth[i] = self.depth[i].min(s.depth_at_r(d2.sqrt()));
                     }
+                    if d2 >= near2 {
+                        continue;
+                    }
+                    // where the cell lies against the outline (`Shell::inside`)
+                    let u = (dx * cs + dy * sn) * iu;
+                    let v = (-dx * sn + dy * cs) * iv;
+                    let e = (u * u + v * v).sqrt();
                     // the lamp's shadow edge, soft over a cell; the wall itself where it is whole
                     let w = ((1.08 - e) * s.size * 0.5).clamp(0.0, 1.0);
                     self.wall[i] = self.wall[i].max(w);
@@ -430,7 +460,10 @@ impl Tank {
         if !self.on[0] {
             return 1.0;
         }
-        self.shells.iter().map(|s| s.depth(p)).fold(1.0, f32::min)
+        self.shells
+            .iter()
+            .map(|s| s.depth_at_r((p[0] - s.at[0]).hypot(p[1] - s.at[1])))
+            .fold(1.0, f32::min)
     }
 
     /// Whether `p` is inside a shell.
