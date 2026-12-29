@@ -3,6 +3,7 @@
 
     ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_P8=… python3 tools/toys/testflight.py register
     ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_P8=… [BUILD=7.1] [WAIT_MINUTES=50] python3 tools/toys/testflight.py testers
+    ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_P8=… [BUILD=7.1] python3 tools/toys/testflight.py friends
 
 `register` makes the App ID com.pbordjadze.terraincognita in the team's identifiers if it isn't there
 (so App Store Connect's New App offers it), and says whether the app record exists yet.
@@ -11,8 +12,15 @@ bundle id and the build (BUILD, the CFBundleVersion, or the newest processed; wi
 that long for App Store Connect to process it, and stops on a build it rejected), makes the internal
 group "Team" the first time (every build reaches it by itself), puts every App Store Connect user of the
 team in it who isn't (internal testers are the team's own users; their addresses are never printed, as
-the repository's logs are public), and sets the build's What to Test. External testing (a Beta App
-Review) is a separate step, later. Every step is idempotent. Run by `.github/workflows/testflight.yml`.
+the repository's logs are public), and sets the build's What to Test.
+`friends` is external testing, for people who aren't on the team (family, friends): it makes the external
+group "Friends" with a public link (the link and the testers are never printed: the logs are public, and
+anyone with the link can join; App Store Connect › TestFlight › Friends shows it), gives the group the
+build, writes the beta description if there is none, and sends the build to Beta App Review (the first
+build of a version gets a full review, about a day; later ones are often waved through). Apple asks for a
+review contact (name, phone, email) and a feedback email first: they are the owner's, so they are never in
+this repository; App Store Connect › TestFlight › Test Information holds them, and `friends` says which
+are missing and stops before submitting. Every step is idempotent. Run by `.github/workflows/testflight.yml`.
 
 The client (`Client`, `APIError`, `private_key`, `token`, `find_app`, `find_build`, `summarize`) is Paint by
 Moonlight's (pbordjadze/paint-by-number, ci/testflight_testers.py), copied: keep the two alike.
@@ -36,10 +44,20 @@ from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 API = "https://api.appstoreconnect.apple.com/v1"
 BUNDLE_ID = "com.pbordjadze.terraincognita"
 GROUP = "Team"
+FRIENDS = "Friends"
+# What to Test asks testers for what only a real phone shows: every other check runs on Linux.
 WHAT_TO_TEST = (
-    "Terraforma: the whole Earth, with a living light for each toy where it is real. Touch a light to "
-    "go into its toy; the Earth mark or a pinch out brings you back. Tell us what felt slow, confusing or "
-    "broken, and what you loved."
+    "Touch a light on the Earth to open its toy; pinch out to come back. Play a few for a while.\n"
+    "Tell us:\n"
+    "- Feel: did a touch ever lag, or a toy stutter or freeze?\n"
+    "- Sound: too loud, too quiet, crackly, or still playing after you left?\n"
+    "- Heat and battery: did the phone get warm, or the battery drop fast? Which toy?\n"
+    "- Anything broken, blank or confusing, and which toy you loved.\n"
+    "Shake the phone or take a screenshot to send feedback."
+)
+BETA_DESCRIPTION = (
+    "The whole Earth, with a light where something real happens: starlings, sardines, a tidal bore, an "
+    "earthquake. Touch one and play with it."
 )
 
 
@@ -218,6 +236,65 @@ def testers(client):
                + (f" {failed} team member(s) couldn't be added: App Store Connect › TestFlight › {GROUP} › +." if failed else "")])
 
 
+def ensure_friends_group(client, app_id):
+    """The external group, its public link on (an external group needs an internal one first)."""
+    groups = client.call("GET", f"/apps/{app_id}/betaGroups", query={"limit": "200"})["data"]
+    group = next((g for g in groups if not g["attributes"].get("isInternalGroup") and g["attributes"]["name"] == FRIENDS), None)
+    if group is None:
+        body = {"data": {"type": "betaGroups", "attributes": {
+            "name": FRIENDS, "publicLinkEnabled": True, "feedbackEnabled": True},
+            "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}
+        group = client.call("POST", "/betaGroups", body)["data"]
+        print(f"Made the external group {FRIENDS!r} with a public link.")
+    elif not group["attributes"].get("publicLinkEnabled"):
+        client.call("PATCH", f"/betaGroups/{group['id']}", {"data": {
+            "type": "betaGroups", "id": group["id"], "attributes": {"publicLinkEnabled": True}}})
+        print(f"Turned on {FRIENDS!r}'s public link.")
+    return group
+
+
+def missing_test_information(client, app_id):
+    """What Beta App Review needs that isn't filled in. Writes the description (ours); never an address."""
+    found = client.call("GET", f"/apps/{app_id}/betaAppLocalizations")["data"]
+    english = next((l for l in found if l["attributes"]["locale"] == "en-US"), None)
+    if english is None:
+        english = client.call("POST", "/betaAppLocalizations", {"data": {
+            "type": "betaAppLocalizations", "attributes": {"locale": "en-US", "description": BETA_DESCRIPTION},
+            "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}})["data"]
+    elif not english["attributes"].get("description"):
+        client.call("PATCH", f"/betaAppLocalizations/{english['id']}", {"data": {
+            "type": "betaAppLocalizations", "id": english["id"], "attributes": {"description": BETA_DESCRIPTION}}})
+    missing = [] if english["attributes"].get("feedbackEmail") else ["Feedback Email"]
+    detail = client.call("GET", f"/apps/{app_id}/betaAppReviewDetail")["data"]["attributes"]
+    labels = {"contactFirstName": "First Name", "contactLastName": "Last Name", "contactPhone": "Phone Number",
+              "contactEmail": "Email (Beta App Review Information)"}
+    return missing + [label for key, label in labels.items() if not detail.get(key)]
+
+
+def friends(client):
+    app_id = find_app(client)["id"]
+    build = find_build(client, app_id, os.environ.get("BUILD", "").strip(), int(os.environ.get("WAIT_MINUTES", "0") or 0))
+    version = build["attributes"]["version"]
+    ensure_internal_group(client, app_id)
+    group = ensure_friends_group(client, app_id)
+    client.call("POST", f"/betaGroups/{group['id']}/relationships/builds", {"data": [{"type": "builds", "id": build["id"]}]})
+    ensure_what_to_test(client, build["id"], os.environ.get("WHAT_TO_TEST", "").strip() or WHAT_TO_TEST)
+    missing = missing_test_information(client, app_id)
+    if missing:
+        summarize([f"### Build {version} is in {FRIENDS}, not yet sent to Beta App Review",
+                   "Fill in App Store Connect › TestFlight › Test Information: " + ", ".join(missing) + ", then run this again."])
+        sys.exit("Beta App Review needs: " + ", ".join(missing) + " (App Store Connect › TestFlight › Test Information)")
+    state = client.call("GET", f"/builds/{build['id']}/betaAppReviewSubmission")
+    if state.get("data"):
+        print(f"Build {version} was already sent to Beta App Review ({state['data']['attributes'].get('betaReviewState')}).")
+    else:
+        client.call("POST", "/betaAppReviewSubmissions", {"data": {"type": "betaAppReviewSubmissions",
+                    "relationships": {"build": {"data": {"type": "builds", "id": build["id"]}}}}})
+        print(f"Sent build {version} to Beta App Review.")
+    summarize([f"### Build {version} is in {FRIENDS} and with Beta App Review",
+               f"Once Apple approves it, anyone with the public link (App Store Connect › TestFlight › {FRIENDS}) can install it."])
+
+
 def main():
     for name in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8"):
         if not os.environ.get(name):
@@ -228,6 +305,8 @@ def main():
         register(client)
     elif command == "testers":
         testers(client)
+    elif command == "friends":
+        friends(client)
     else:
         sys.exit(__doc__)
 
