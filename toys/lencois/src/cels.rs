@@ -33,6 +33,7 @@ pub struct Drawing<'w> {
 pub fn draw(b: &mut Brush, d: &Drawing) {
     d.f.draw(b, d.w);
     crate::soil::wet_sand(b, d.w);
+    crate::background::clay_lip(b);
     if !d.w.on[CLAY] {
         crate::soil::cracks(b, d.t);
     }
@@ -647,30 +648,24 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
                 + 0.025 * (5.0 * a + w[2]).sin())
     };
     let dark = mix3(CLOUD, CLOUD_DARK, (0.3 + 0.7 * rain) as f32);
-    // the grey belly beneath, the darker the more it rains, flat underneath, the white puffs over its top
-    let bw = r.unit() * 6.3;
-    let belly: Vec<[f64; 2]> = (0..28)
-        .map(|k| {
-            let a = k as f64 / 28.0 * std::f64::consts::TAU;
-            let flat = if a.sin() < 0.0 { 0.55 } else { 1.0 };
-            let lump = 1.0 + 0.06 * (3.0 * a + bw).sin();
-            [
-                x + size * 0.82 * broad * a.cos() * lump,
-                y + size * 0.05 + size * (0.14 + 0.08 * heap) * a.sin() * flat * lump,
-            ]
-        })
-        .collect();
-    b.fill(&belly, dark);
-    b.ink_loop(&belly, 1.1);
-    for (i, (c, _)) in puffs.iter().enumerate() {
-        let pts: Vec<[f64; 2]> = (0..48)
+    // each puff grey beneath, the darker the more it rains, and white over its top: the grey belly lies
+    // inside the puffs, never past their outline
+    let puff = |i: usize, sx: f64, below: f64, above: f64| -> Vec<[f64; 2]> {
+        let c = puffs[i].0;
+        (0..48)
             .map(|k| {
                 let a = k as f64 / 48.0 * std::f64::consts::TAU;
                 let e = edge(i, a);
-                [c[0] + e * a.cos(), c[1] + e * a.sin()]
+                let sy = if a.sin() < 0.0 { below } else { above };
+                [c[0] + e * a.cos() * sx, c[1] + e * a.sin() * sy]
             })
-            .collect();
-        b.fill(&pts, CLOUD);
+            .collect()
+    };
+    for i in 0..n {
+        b.fill(&puff(i, 1.0, 1.0, 1.0), dark);
+    }
+    for i in 0..n {
+        b.fill(&puff(i, 0.97, 0.4 - 0.1 * rain.min(1.0), 1.0), CLOUD);
     }
     // the outline: each puff's arc where no other covers it
     for (i, (c, _)) in puffs.iter().enumerate() {

@@ -317,7 +317,7 @@ impl Toy for Lencois {
         Some(info::Rules::lines(&[
             "The rains fill the hollows between the dunes of the Lençóis Maranhenses. Clay under the sand holds the water.",
             "What lives in a lagoon that is dry half the year? Eggs in the sand, waiting for water, for years if they must.",
-            "At the height of the rains, rivers join the lagoons and fish swim in.",
+            "A traíra sleeps out the dry months buried in the mud and wakes when the water comes back. At the height of the rains, the river brings small fish in.",
             "Hold the sky to rain. Tap the water. The rules are above.",
         ]))
     }
@@ -397,8 +397,8 @@ fn museum() -> Vec<info::Exhibit> {
             "https://www.scielo.br/j/bjb/a/H5cVJBCB9tcxksJ5kZX6whm/?lang=en",
         ),
         Exhibit::place(
-            "Lençóis Maranhenses, Maranhão, Brazil",
-            "A national park of white dunes and rain lagoons in Maranhão, Brazil",
+            "Lençóis Maranhenses, Brazil",
+            "A national park of white dunes and rain lagoons in Maranhão",
             "The lagoons are fullest around July. By December most are dry.",
         )
         .see(

@@ -118,15 +118,7 @@ fn far_dunes(b: &mut Brush, r: usize) {
             );
         }
     }
-    // its crest in a fine brown line, as a background painter edges a form
-    b.wobble = 0.5;
-    b.ink_col(
-        &crest,
-        0.35 + 0.6 * u,
-        [0.55, 0.5, 0.45],
-        0.5 + 0.2 * u as f32,
-    );
-    b.wobble = 1.0;
+    // its crest's fine brown line is a cel, inked anew each drawing (`field.rs`)
     if r == 0 {
         // a line of green scrub on the horizon (the restinga behind the dunes)
         let mut x = x0;
@@ -297,6 +289,25 @@ fn clay(b: &mut Brush) {
         b.dot([x, y], r, [0.62, 0.48, 0.36], 0.9);
     }
     b.ink(&top, 1.5);
+}
+
+/// The clay's top laid again over the cels' wet sand, so the sand's strokes, which overhang a little, end on
+/// the clay's own clean edge: the top of its wash in its paint, and its line inked anew.
+pub fn clay_lip(b: &mut Brush) {
+    let (x0, x1) = span(&b.st);
+    let mut top: Vec<[f64; 2]> = Vec::with_capacity(260);
+    let mut x = x0;
+    while x <= x1 {
+        // a hair above the painted edge, so the background's own line under it is covered
+        top.push([x, clay_top(x) + 0.02]);
+        x += 0.04;
+    }
+    let mut poly = top.clone();
+    poly.extend(top.iter().rev().map(|p| [p[0], p[1] - 0.12]));
+    b.fill(&poly, mix(CLAY, [0.52, 0.38, 0.28], 0.015));
+    b.wobble = 0.5;
+    b.ink(&top, 1.5);
+    b.wobble = 1.0;
 }
 
 /// Where the painted ground meets the hollow, for the cels: the screen's x range in the world.

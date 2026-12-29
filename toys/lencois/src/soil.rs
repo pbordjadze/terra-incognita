@@ -22,7 +22,10 @@ pub fn wet_sand(b: &mut Brush, w: &Weather) {
     while x <= x1 {
         // past the shores the table sinks gently toward the clay
         let out = ((l - x).max(x - r).max(0.0) / REACH).min(1.0);
-        let t = (w.table + 0.04 * (x * 1.3).sin()).min(ground(x) - 0.04) - out * 0.9;
+        // under the water it reaches the floor (the water covers its strokes' ends), so no pale strip of
+        // dry sand shows between them; on dry ground it stops a little under the surface
+        let cap = ground(x) - 0.04 * (out / 0.05).min(1.0);
+        let t = (w.table + 0.04 * (x * 1.3).sin()).min(cap) - out * 0.9;
         top.push([x, t.max(clay_top(x))]);
         x += 0.07;
     }

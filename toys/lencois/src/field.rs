@@ -122,11 +122,39 @@ impl Field {
             .collect()
     }
 
+    /// Each row's crest in a fine brown line, as a background painter edges a form, inked anew each drawing
+    /// so it boils as the near line does: only where no nearer dune stands in front of it.
+    fn crests(&self, b: &mut Brush) {
+        b.wobble = 0.5;
+        for r in 0..ROWS {
+            let u = nearness(r);
+            let (front, crest) = (&self.front[r], &self.crest[r]);
+            let mut run: Vec<[f64; 2]> = Vec::new();
+            for i in 0..=crest.len() {
+                if i < crest.len() && crest[i] > front[i] + 0.004 {
+                    run.push([self.x(i), crest[i]]);
+                    continue;
+                }
+                if run.len() > 1 {
+                    b.ink_col(
+                        &run,
+                        0.35 + 0.6 * u,
+                        [0.55, 0.5, 0.45],
+                        0.5 + 0.2 * u as f32,
+                    );
+                }
+                run.clear();
+            }
+        }
+        b.wobble = 1.0;
+    }
+
     /// The field's pools at the weather's fill, the farthest first: each lies in a dip of the crest in front
     /// of it, its far shore the water's level, flat across, rising as it fills, spreading along the dip and
     /// over its rims into the next; above it, as it falls, the wet sand it leaves.
     pub fn draw(&self, b: &mut Brush, w: &Weather) {
         let dry_season = (w.year * 12.0 - 6.5).clamp(0.0, 5.0) / 5.0;
+        self.crests(b);
         for r in 0..ROWS {
             let u = nearness(r);
             let far = 1.0 - u;
@@ -135,8 +163,14 @@ impl Field {
             let lit = mix3(crate::background::SAND, SKY_LOW, (0.2 + far * 0.4) as f32);
             let wet = mix3(lit, mix3(WET_SAND, [0.6, 0.6, 0.62], 0.5), 0.45);
             let wet = mix3(wet, lit, (0.15 + 0.85 * dry_season) as f32);
+            let damp = mix3(lit, mix3(WET_SAND, [0.6, 0.6, 0.62], 0.5), 0.55);
             let (front, crest) = (&self.front[r], &self.crest[r]);
-            for (k, (low_i, floor)) in self.troughs(r).into_iter().enumerate() {
+            // in two passes, the wet sand of all the row's pools and then their water, so no pool's wet
+            // sand lies over its neighbour's water
+            let troughs = self.troughs(r);
+            for (pass, (k, &(low_i, floor))) in
+                (0..2).flat_map(|p| troughs.iter().enumerate().map(move |t| (p, t)))
+            {
                 let low = front[low_i];
                 // how much of its depth it holds at a fill: the lower its floor, the sooner and fuller
                 // at the most it climbs a little over half way up the back slope behind it
@@ -166,7 +200,7 @@ impl Field {
                     (a, c)
                 };
                 // the sand it wetted as it stood higher, drying pale as the dry season goes on
-                if high > now + 0.003 && dry_season < 0.97 {
+                if pass == 0 && high > now + 0.003 && dry_season < 0.97 {
                     let (a, c) = run(high);
                     if c > a + 1 {
                         let mut poly: Vec<[f64; 2]> = (a..=c)
@@ -183,38 +217,83 @@ impl Field {
                 if c < a + 2 {
                     continue;
                 }
-                let shore: Vec<[f64; 2]> = (a..=c)
-                    .map(|i| [self.x(i), now.min(crest[i] - 0.005)])
-                    .collect();
-                let mut poly = shore.clone();
-                poly.extend((a..=c).rev().map(|i| [self.x(i), front[i] - 0.004]));
-                b.fill(&poly, water);
-                // the sky's light lying on it under its far shore
-                let sheen = (now - low) * 0.14;
-                let mut band = shore.clone();
-                band.extend(
-                    shore
-                        .iter()
-                        .rev()
-                        .map(|q| [q[0], q[1] - sheen])
-                        .collect::<Vec<_>>(),
-                );
-                let band: Vec<[f64; 2]> = band
-                    .iter()
-                    .enumerate()
-                    .map(|(j, q)| {
-                        let i = if j < shore.len() {
-                            a + j
-                        } else {
-                            c - (j - shore.len())
-                        };
-                        [q[0], q[1].max(front[i])]
-                    })
-                    .collect();
-                b.fill(&band, mix3(water, SKY_LOW, 0.1 + 0.03 * (k % 3) as f32));
-                b.ink_col(&shore, 0.3 + 0.5 * u, [0.2, 0.24, 0.28], 0.75);
+                // the wet sand at its shore, each pool's its own breadth, wider here and narrower there:
+                // above the water, or where the water reaches the far crest, a strip of it under the crest
+                let seed = (r * 131 + k * 17) as f64;
+                let m = (0.03 + 0.06 * (0.5 + 0.5 * (seed * 1.7).sin()))
+                    * (0.4 + u)
+                    * ((now - low) / 0.05).min(1.0);
+                let margin = |i: usize| -> f64 {
+                    let x = self.x(i);
+                    m * (0.6 + 0.4 * (x * (9.0 + 3.0 * u) + seed).sin())
+                };
+                let (fa, fc) = run(now + m);
+                if pass == 0 && m > 0.002 && fc > fa + 1 {
+                    let mut poly: Vec<[f64; 2]> = (fa..=fc)
+                        .map(|i| {
+                            let top = (now + margin(i)).min(crest[i] - 0.005).max(front[i]);
+                            [self.x(i), top]
+                        })
+                        .collect();
+                    poly.extend((fa..=fc).rev().map(|i| [self.x(i), front[i]]));
+                    b.fill(&poly, damp);
+                }
+                if pass == 0 {
+                    continue;
+                }
+                self.water(b, (r, k), (a, c), (low, now), &margin, water);
             }
         }
+    }
+
+    /// One pool's water at `now`, across the run `a..=c` of row `r`'s dip, below its strip of wet sand
+    /// (`margin`), the sky's light lying on it under its far shore.
+    fn water(
+        &self,
+        b: &mut Brush,
+        (r, k): (usize, usize),
+        (a, c): (usize, usize),
+        (low, now): (f64, f64),
+        margin: &dyn Fn(usize) -> f64,
+        water: [f32; 3],
+    ) {
+        let u = nearness(r);
+        let (front, crest) = (&self.front[r], &self.crest[r]);
+        let shore: Vec<[f64; 2]> = (a..=c)
+            .map(|i| {
+                // the strip never takes more than a third of the water's depth there
+                let full = now.min(crest[i] - 0.005);
+                let top = (full - 0.8 * margin(i)).max(front[i] + 0.67 * (full - front[i]));
+                [self.x(i), top.max(front[i])]
+            })
+            .collect();
+        let mut poly = shore.clone();
+        poly.extend((a..=c).rev().map(|i| [self.x(i), front[i] - 0.004]));
+        b.fill(&poly, water);
+        // the sky's light lying on it under its far shore
+        let sheen = (now - low) * 0.14;
+        let mut band = shore.clone();
+        band.extend(
+            shore
+                .iter()
+                .rev()
+                .map(|q| [q[0], q[1] - sheen])
+                .collect::<Vec<_>>(),
+        );
+        let band: Vec<[f64; 2]> = band
+            .iter()
+            .enumerate()
+            .map(|(j, q)| {
+                let i = if j < shore.len() {
+                    a + j
+                } else {
+                    c - (j - shore.len())
+                };
+                [q[0], q[1].max(front[i])]
+            })
+            .collect();
+        b.fill(&band, mix3(water, SKY_LOW, 0.1 + 0.03 * (k % 3) as f32));
+        b.ink_col(&shore, 0.3 + 0.5 * u, [0.2, 0.24, 0.28], 0.75);
     }
 }
 
