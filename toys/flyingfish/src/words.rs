@@ -18,9 +18,9 @@ pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Off Speightstown, Barbados, a flying fish skims on its tail to take off, then glides on its fins, about 50 m at a time.",
         "Why fly? A dolphinfish hunts it from below, a frigatebird from above, and the bird will not wet its wings.",
-        "Hold to skim, let go to fly. Hold as it comes down and it flies on, faster if its tail lands on a wave's pale crest.",
+        "Hold to skim, let go to fly. Hold as it comes down and it flies on, faster if its tail lands on a wave's white crest.",
         "The bird folds its wings before it dives. Hold, and the fish drops to the water, where the bird will not follow.",
-        "Each float passed hangs a pennant on the line above. The boat waits at your best.",
+        "Each float passed hangs a red pennant above. The empty ones up to the gold flag are your best to beat; a boat flying that flag waits at the spot.",
         "The rules are above.",
     ])
 }

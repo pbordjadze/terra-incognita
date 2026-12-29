@@ -228,6 +228,35 @@ pub fn bunting(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
             }
             s.ink(&pts, true, INK, &|_| v.ppp * if passed { 0.6 } else { 0.9 });
         }
+        // the boat's gold flag hung where the best ends: the pennants to win before it
+        if best > 0 && best <= per_row * rows && (best - 1) / per_row == row {
+            let i = (best - 1) % per_row;
+            let cx = x0 + gap * (i as f32 + 1.0);
+            let top = line_y(cx);
+            let wave = if p.passed_best {
+                0.35 * (p.t as f32 * 7.0).sin()
+            } else {
+                0.0
+            };
+            let pole_top = [cx + ph * 0.4 * wave, top - ph * 0.9];
+            s.ink(&[[cx, top + ph * 0.6], pole_top], false, POLE, &|_| {
+                v.ppp * 1.4
+            });
+            let flutter = 0.1 * ph * (p.t as f32 * 5.0).sin();
+            let flag = [
+                pole_top,
+                [pole_top[0] + ph * 0.95, pole_top[1] + ph * 0.22 + flutter],
+                [pole_top[0] + ph * 0.6, pole_top[1] + ph * 0.38],
+                [pole_top[0] + ph * 0.95, pole_top[1] + ph * 0.6 + flutter],
+                [pole_top[0], pole_top[1] + ph * 0.6],
+            ];
+            s.fill(
+                &flag.map(|q| [q[0] + v.off[0], q[1] + v.off[1]]),
+                MAHI_GOLD,
+                1.0,
+            );
+            s.ink(&flag, true, INK, &|_| v.ppp * 0.7);
+        }
     }
 }
 
