@@ -1,0 +1,22 @@
+{
+ "_": "On a TV with no phones yet: the race runs by itself, drummers and crews, and a whole race to the line.",
+ "size": [
+  1920,
+  1080
+ ],
+ "ppp": 1.5,
+ "seconds": 75,
+ "fps": 30,
+ "events": [],
+ "shots": [
+  1.0,
+  10.0,
+  30.0,
+  {
+   "t": 62.0,
+   "name": "finish"
+  },
+  70.0
+ ],
+ "audio": true
+}
