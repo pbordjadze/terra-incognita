@@ -36,11 +36,11 @@ def taps(start: float, steps: int, late: set[int], twice: set[int], slow: frozen
 
 def main() -> None:
     start = {
-        '_': 'Left alone the lizard runs by itself; then a finger plays a go: left and right in turn, in time, one step left too late (the pocket closes on the foot: a glug), a stumble on the same foot twice, and the finger stops: it sinks and swims, the camera eases back and the red flag drops in on the strip above.',
-        'size': [1179, 2556], 'ppp': 3, 'seconds': 30, 'fps': 24,
-        'events': taps(5.0, 70, {22}, {45}, frozenset({9, 31})),
-        'film': {'from': 0.0, 'to': 30.0, 'every': 0.041666667, 'fingers': True},
-        'shots': [2.0, 6.0, 9.0, 13.0, 18.0, 23.0, 27.0], 'audio': True,
+        '_': 'Left alone the lizard runs by itself; then a finger plays a go: left and right in turn, in time, one step left too late (the pocket closes on the foot: a glug), a stumble on the same foot twice, and the finger stops: it sinks and swims, the camera eases back and the red flag drops in on the strip above; a tap starts the next go from the bank.',
+        'size': [1179, 2556], 'ppp': 3, 'seconds': 34, 'fps': 24,
+        'events': taps(5.0, 70, {22}, {45}, frozenset({9, 31})) + taps(29.0, 16, set(), set()),
+        'film': {'from': 0.0, 'to': 34.0, 'every': 0.041666667, 'fingers': True},
+        'shots': [2.0, 6.0, 9.0, 13.0, 18.0, 23.0, 27.0, 31.5], 'audio': True,
     }
     (PLANS / 'start.json').write_text(json.dumps(start) + '\n')
     switches = {
