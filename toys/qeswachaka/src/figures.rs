@@ -327,7 +327,7 @@ fn lashing(out: &mut Vec<Blob>, at: [f64; 3], rad: f64, lean: f64, cc: [f32; 3],
 fn frayed(out: &mut Vec<Blob>, at: [f64; 3], age: f64, drawing: i64) {
     let mut r = Rng::new(0xf7a);
     let fly = (age / 0.35).min(1.0);
-    let droop = (age - 0.3).max(0.0).min(1.5);
+    let droop = (age - 0.3).clamp(0.0, 1.5);
     for _ in 0..30 {
         let a = r.unit() * std::f64::consts::TAU;
         let up = r.signed();

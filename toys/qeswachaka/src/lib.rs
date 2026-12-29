@@ -181,7 +181,7 @@ impl Qeswachaka {
             self.set.clear();
             set::build(&mut self.set, dry);
             self.clouds.clear();
-            set::clouds(&mut self.clouds, &mut set::Rng::new(0x0c10_0d5));
+            set::clouds(&mut self.clouds, &mut set::Rng::new(0x00c1_00d5));
             let (mut v, mut i) = (Vec::new(), Vec::new());
             ground::mesh(dry, &mut v, &mut i);
             self.stand.set_ground(gpu, &v, &i);
@@ -289,7 +289,7 @@ impl Toy for Qeswachaka {
         let a = self.stand.ready();
         let b = self.camera.ready();
         // the opening bridge settles under the carrier a slice at a time
-        let c = self.g.settle(6);
+        let c = self.g.settle(2);
         a && b && c
     }
 

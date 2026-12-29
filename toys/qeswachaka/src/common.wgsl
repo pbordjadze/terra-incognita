@@ -7,7 +7,8 @@
 //
 // Plasticine is a hand's work: thumbprints and tool marks are pressed into every surface (`marks`), and a
 // figure that is moved between exposures is touched again, so its marks are never quite where they were
-// on the last frame (the "boil" of clay animation: `u.boil`, the drawing's seed, only on moved pieces).
+// on the last frame (the "boil" of clay animation: `u.size.z`, the drawing's seed, only on moved pieces,
+// which also sit a little off where they were and are pressed a little fatter or thinner: clay.wgsl's boil).
 
 struct U {
   eye: vec4<f32>,    // xyz, focal length (px)
@@ -145,7 +146,8 @@ fn lamp(w: vec3<f32>, at: vec3<f32>, aim: vec4<f32>, reach: f32) -> vec4<f32> {
   let lw = to / dl;
   let dir = normalize(vec3<f32>(dot(lw, u.right.xyz), dot(lw, u.up.xyz), -dot(lw, u.fwd.xyz)));
   let beam = smoothstep(aim.w, mix(aim.w, 1.0, 0.7), dot(-lw, aim.xyz));
-  let near = clamp(pow(reach / dl, 2.0), 0.6, 1.25);
+  let rd = reach / dl;
+  let near = clamp(rd * rd, 0.6, 1.25);
   return vec4<f32>(dir, beam * near);
 }
 

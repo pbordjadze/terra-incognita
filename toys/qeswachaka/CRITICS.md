@@ -78,3 +78,53 @@ What changed (the polish round):
   "Gusts blow up the gorge".
 - The start film is now a whole go (48 s): a haul, a hold through the first gust, the crossing made and the
   quena.
+
+## Fresh round 2 (a fresh critic, from the evidence only): ship no
+
+Evidence: `pitch`, `gust`, `tight`, `part`, `win` stills and the 48 s `start` film.
+
+- Fixed since round 1: tension shows on the rope, a gust is seen coming, the carrier is bigger, the home
+  pile, the quena, the win.
+- Weakest: still a smooth 3D render with clay shading, not stop motion: even light everywhere, a flat
+  gradient sky, a plain far bank, thumbprints that look stamped on; the anchor stones read as chocolate
+  truffles; the gust's dust as floating popcorn.
+- Fixes ranked: real stop-motion texture (each 12 fps drawing a re-pressed shape, uneven practical
+  lighting, pressed prints); dust as streaking wisps; anchors of rough grey stone; a visible clock for the
+  crossing; on a part, mark the stone hauled too far. Also: the far bank's plain top came back, and the grey
+  band of stones across the near lip is dead weight.
+- Playtest (measured): three of four first touches drew no answer; the hold took 1.0 s to show; "drag the
+  stones" read as choosing among dozens of boulders.
+
+What changed (the last polish round):
+- The boil: a piece the animator handled since the last exposure sits a few millimetres of the model off
+  and a little fatter or thinner (a smooth field of place and drawing, so a cable's links stay joined), its
+  outline wanders partly anew, and about a third of its thumbprints are pressed again each drawing; the set
+  itself is never touched. Moving pixels in the first ten seconds went from 3.7% to 6 to 11% a second.
+- The lamps: two practical lamps on stands instead of an even wash, each lighting from where it stands, its
+  beam falling off to an edge and with distance: the key above to the right on the span, a small one low on
+  the left raking across the anchor stones; the gorge darkens with depth; the far hills and clouds take the
+  board's lamp.
+- The prints: irregular in size, angle and depth, some dragged into smears, not every place pressed; lit as
+  dents (a dark near wall, a lit far one) rather than darkened; the print's skin shows in them up close.
+- The sky board: brushed in visible strokes, the far cordillera painted on in two washes with dry-brushed
+  snow, lit by its own lamp from the upper right.
+- The clock: a painted paper sun slid along the board from the morning's left to the afternoon's right as
+  the go's wind builds to its strongest; the clouds drawn along faster as the wind builds.
+- Dust: streaks of teased cotton drawn out along the wind, a few always passing, a cloud of them on each
+  gust's front; no more balls.
+- Anchor stones: rough grey field boulders (a body and knobs, broken outlines between chipped corners,
+  faceted and pitted faces, a patch of lichen), the only stones on the near bank: the band of laid stones
+  across the near lip is gone (two courses under the cables remain, below the lip).
+- A part names its stone: the grass bursts out of that stone's lashing in a flash of pale fibres that fly
+  out and droop, a puff of dust, and the stone kicks back from the lip and settles tipped, its lashing left
+  pale and frayed until the next go.
+- The far bank: a farm: two field walls along the slope with gaps, plots of ploughed earth, crops and
+  stubble between them, the path climbing from the bridge, an adobe house under an ichu thatch.
+- Every touch answers on the next drawing (17 ms in the playtest, all four): off the stones, a puff of dust
+  where the finger came down, a pebble's double knock, and the three stones hop to say which are to be
+  dragged (the carrier also crouches at once now when held); on a stone, it lifts off the earth with the
+  grate of stone on earth.
+- Words: rules 40 words, one question, "The rules are above." at the end; the demo "Drag a roped stone back
+  to tighten. Hold anywhere to make him wait." A go ends 4 s after a win and 5.5 s after a loss (was 8.5).
+- Left open: no fresh critic could be run from this session (the maker judged its own evidence); the wisps
+  still read a little as solid streaks; the carrier's face is small.
