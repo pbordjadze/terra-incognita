@@ -320,12 +320,12 @@ impl Game {
         match self.phase {
             Phase::Playing => (self.t / self.dusk).min(1.0),
             Phase::Ending { end, t } => {
-                let at = if end == End::Dusk {
-                    1.0
+                // dusk: the sun goes down behind the mountain; a won day or the mud: it stands, then dims
+                if end == End::Dusk {
+                    1.0 + 0.15 * (t / ENDING).min(1.0)
                 } else {
                     (self.t / self.dusk).min(1.0)
-                };
-                at + (1.15 - at) * (t / ENDING).min(1.0)
+                }
             }
             Phase::Night { .. } => 1.2,
         }
@@ -336,8 +336,13 @@ impl Game {
         match self.phase {
             Phase::Playing => ((self.t / self.dusk - 0.88) / 0.12).clamp(0.0, 1.0) * 0.35,
             Phase::Ending { t, end } => {
-                let from = if end == End::Dusk { 0.35 } else { 0.1 };
-                from + (0.75 - from) * (t / ENDING).powi(2)
+                // dusk falls into a starry night; a won day into the fireworks' dark; the mud in daylight
+                let (from, to) = match end {
+                    End::Dusk => (0.35, 0.85),
+                    End::Won => (0.1, 0.6),
+                    End::Mud => (0.0, 0.3),
+                };
+                from + (to - from) * (t / ENDING).powi(2)
             }
             Phase::Night { t } => {
                 let u = t / NIGHT;

@@ -9,9 +9,9 @@
 //! Printed as the imagerie at Épinal printed its sheets from 1796: a woodblock's black line pulled on a
 //! hand press, then each colour brushed on through its own cut stencil (pochoir), never quite in register;
 //! and like its construction sheets, the moving pieces are cut out and slid. Here the cut-outs are
-//! drawn into a sheet of pieces (`cut.wgsl`) and the press pulls the key line from their edges and lays
+//! drawn into a sheet of pieces, the flight cut through along its length as an engineer's plate draws a lock (`cut.wgsl`) and the press pulls the key line from their edges and lays
 //! each stencil's colour from its own offset (`press.wgsl`). The sound is the place's own (paddle gear,
-//! water, gates, the plane trees' cicadas) with a hurdy-gurdy (`sound.rs`).
+//! water, gates, the plane trees' cicadas) with the bodega, the Montagne Noire's bagpipe (`sound.rs`).
 
 pub mod boats;
 pub mod flight;
@@ -62,7 +62,7 @@ impl Locks {
     fn tap(&mut self, ctx: &mut Ctx, e: &PointerEvent) {
         let u = self.sheet_view().unit([e.x, e.y]);
         if self.game.playing() {
-            let g = view::gate_near(u[1]);
+            let g = view::gate_near(u);
             self.flight.tap(g);
             ctx.haptic();
         } else {
@@ -329,17 +329,16 @@ impl Toy for Locks {
             .unwrap_or(4);
         let at = self.sheet_view().point(view::gate_at(g));
         Some(info::Demo::new(
-            "Boats up a staircase of locks. Tap a gate to let water through.",
+            "A staircase of locks up a hill. Tap a gate to let the water down.",
             vec![info::Stroke::tap(0.6, at)],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Eight chambers climb the hill at Fonserannes, and the top of each is the bottom of the next.",
-            "Where can a chamber's water come from? Only the one above. The top one's comes from the Montagne Noire, and spent too fast it leaves the boats in mud.",
-            "The rules are above.",
-            "Tap a gate to let the water through. It opens when both sides are level. Get every boat through before dusk.",
+            "Eight locks climb the hill at Fonserannes. How does a boat get up?",
+            "Water runs down from the lock above until both are level; only then can the gate open. The rules are above: what if you switch one off?",
+            "Tap a gate. Every boat up or down by dusk, without draining the canal on top.",
         ]))
     }
 
@@ -373,7 +372,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::look(
             "Images d'Épinal",
             "Jean-Charles Pellerin's imagerie, Épinal, from 1796",
-            "A woodblock printed on a hand press, then each colour brushed through its own stencil. Its sheets to cut out and build came too.",
+            "A woodblock printed on a hand press, then each colour brushed through its own stencil. It printed sheets to cut out and build, too.",
         )
         .see(
             "Read about it",
@@ -394,7 +393,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "The Fonserannes locks, Béziers",
             "Eight oval chambers, nine gates, 21.5 m up in 300 m",
-            "Since 1858 boats leave by the side of chamber seven for the Orb aqueduct, so six are worked. Come and watch a boat climb.",
+            "Since 1858 an aqueduct carries the canal over the Orb, and boats leave by the side of chamber seven. Come and watch a boat climb.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Fonserannes_Locks"),
     ]

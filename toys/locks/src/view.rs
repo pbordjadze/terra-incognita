@@ -1,16 +1,19 @@
 //! Where the flight sits on the sheet: the picture's projection, the same here as in `cut.wgsl`.
 //!
-//! The flight is drawn as a print's view of a construction: from below and in front, looking up the
-//! staircase, heights drawn larger than lengths so that each step shows (the real flight is 300 m long
-//! and 21.5 m high). A point `x` metres across, `s` along from the bottom gate and `z` high lands at
-//! `(x XS, Y0 + s KA + z KZ)` in sheet units, the sheet 10.4 units across a phone.
+//! The flight is drawn as an engineer's plate draws a lock: cut through along its length, so each
+//! chamber's water stands at its true height beside the next and two levels that meet are one line
+//! through the gate. Heights are drawn far larger than lengths so each step shows (the real flight is
+//! 300 m long and 21.5 m high). A point `s` metres along from the bottom gate and `z` high lands at
+//! `(G0 + s CW / PITCH, ZY0 + z KZ)` in sheet units, the sheet 10.4 units across a phone.
 
-use crate::flight::{h, GATES, PITCH, STEP};
+use crate::flight::{h, GATES, PITCH};
 
-pub const XS: f64 = 0.55;
-pub const KA: f64 = 0.0354;
-pub const KZ: f64 = 0.177;
-pub const Y0: f64 = -7.4;
+/// The bottom gate's place across the sheet, and the width a chamber takes.
+pub const G0: f64 = -3.95;
+pub const CW: f64 = 0.86;
+/// The basin's level on the sheet, and units a metre of height.
+pub const ZY0: f64 = -7.0;
+pub const KZ: f64 = 0.56;
 /// The sheet's height in units (the picture fits it, top to bottom).
 pub const TALL: f64 = 21.6;
 pub const WIDE: f64 = 10.4;
@@ -52,23 +55,37 @@ impl Sheet {
     }
 }
 
-/// The sheet height of a point `s` along and `z` high.
-pub fn y(s: f64, z: f64) -> f64 {
-    Y0 + s * KA + z * KZ
+/// The sheet's place of a point `s` along and `z` high (within the flight).
+pub fn at(s: f64, z: f64) -> [f64; 2] {
+    [G0 + s * CW / PITCH, ZY0 + z * KZ]
 }
 
-/// Where gate `g`'s face shows (its middle), in sheet units.
+/// Where gate `g` shows (its leaf's middle), in sheet units.
 pub fn gate_at(g: usize) -> [f64; 2] {
-    [0.0, y(PITCH * g as f64, h(g) + 0.4 * STEP)]
+    at(PITCH * g as f64, h(g) + 0.3)
 }
 
-/// The gate a finger at sheet height `yy` means: the nearest face.
-pub fn gate_near(yy: f64) -> usize {
+/// The gate a finger at `u` (sheet units) means: the nearest, the climb's height counting for less than
+/// its width, as the gates step up the sheet.
+pub fn gate_near(u: [f64; 2]) -> usize {
+    let d = |g: usize| {
+        let a = gate_at(g);
+        let (dx, dy) = (a[0] - u[0], (a[1] - u[1]) * 0.5);
+        dx * dx + dy * dy
+    };
     (0..GATES)
-        .min_by(|&a, &b| {
-            (gate_at(a)[1] - yy)
-                .abs()
-                .total_cmp(&(gate_at(b)[1] - yy).abs())
-        })
+        .min_by(|&a, &b| d(a).total_cmp(&d(b)))
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_gate_is_its_own_nearest() {
+        for g in 0..GATES {
+            assert_eq!(gate_near(gate_at(g)), g);
+        }
+    }
 }
