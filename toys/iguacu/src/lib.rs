@@ -17,6 +17,7 @@ pub mod cels;
 pub mod falls;
 pub mod museum;
 pub mod sound;
+pub mod spray;
 pub mod stand;
 
 use board::View;
@@ -80,15 +81,17 @@ impl Iguacu {
             }
         }
         cels::cel_tint(st, &v);
+        spray::river(st, &v, &self.falls, d);
         cels::water(st, &v, &self.falls, d);
-        cels::splashes(st, &v, &self.falls);
+        cels::tears(st, &v, &self.falls);
         for s in &self.falls.swifts {
             if s.act == Act::Through {
                 cels::entering(st, &v, s);
             }
         }
+        cels::lips(st, &v, &self.falls);
         cels::cel_tint(st, &v);
-        cels::spray(st, &v, &self.falls, d);
+        spray::spray(st, &v, &self.falls, d);
         cels::cel_tint(st, &v);
         self.order.clear();
         for (i, s) in self.falls.swifts.iter().enumerate() {

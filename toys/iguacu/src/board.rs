@@ -360,7 +360,7 @@ fn island(st: &mut Stand, v: &View, c: f32, iw: f32, lip: f32, base: f32, n: f32
 
 /// Where the river shows under the spray (pixels).
 pub fn pool_top(v: &View, f: &Falls) -> f32 {
-    (f.base * v.w + 0.12 * v.s).min(v.h * 0.9)
+    (f.base * v.w + 0.02 * v.s).min(v.h * 0.9)
 }
 
 /// The throat under the falls, full of spray: a pale gouache mass the moving spray boils over.
@@ -396,7 +396,13 @@ fn pool(st: &mut Stand, v: &View, base: f32, h: f32) {
         [-4.0, h + 4.0],
     ];
     st.piece(&o, Edge::Brush, [0.0, 0.0], 0.0, gouache(9.0));
-    st.blend_down(from, base, [0.5, 0.44, 0.3, 1.0], h, [0.24, 0.2, 0.13, 1.0]);
+    st.blend_down(
+        from,
+        base,
+        [0.56, 0.5, 0.36, 1.0],
+        h,
+        [0.19, 0.17, 0.11, 1.0],
+    );
 }
 
 /// The forested banks at either side, cut from a magazine's jungle, down to the river.

@@ -45,6 +45,8 @@ pub enum Kind {
     /// Airbrushed onto the cel: soft-edged, a fine speckle of droplets. `p1` the radius (px) from the
     /// sheet's origin, `p2` the height's share of it.
     Air = 6,
+    /// White tissue paper glued to the cel (the spray): translucent, its fibres thicker in places.
+    Tissue = 7,
 }
 
 /// What a cutting's photograph showed.

@@ -8,8 +8,8 @@
 //! often it breaks, is the column's water now.
 
 use crate::board::View;
-use crate::falls::{col_x, near, Act, Falls, Swift, GAP, NC, THROUGH};
-use crate::stand::{bar, ellipse, hash, Kind, Look, Stand};
+use crate::falls::{col_x, near, Act, Falls, Splash, Swift, GAP, NC, THROUGH};
+use crate::stand::{bar, ellipse, hash, Look, Stand};
 
 /// The numbered pots: 1 ink, 2 swift's body, 3 swift's head, 4 water cream, 5 water tan, 6 water's
 /// shadow, 7 white, 8 spray, 9 the brink's brown, 10 the cel's own tint, 11 the pale line, 12 the low
@@ -17,7 +17,7 @@ use crate::stand::{bar, ellipse, hash, Kind, Look, Stand};
 pub const POTS: [[f32; 4]; 13] = [
     [0.09, 0.07, 0.06, 1.0],
     [0.27, 0.2, 0.16, 1.0],
-    [0.55, 0.5, 0.45, 1.0],
+    [0.3, 0.23, 0.19, 1.0],
     [0.96, 0.9, 0.76, 1.0],
     [0.84, 0.68, 0.46, 1.0],
     [0.6, 0.57, 0.52, 1.0],
@@ -30,7 +30,7 @@ pub const POTS: [[f32; 4]; 13] = [
     [0.15, 0.11, 0.08, 1.0],
 ];
 
-fn pot(n: usize) -> [f32; 4] {
+pub fn pot(n: usize) -> [f32; 4] {
     POTS[(n.clamp(1, POTS.len())) - 1]
 }
 
@@ -138,9 +138,9 @@ pub fn clinging(st: &mut Stand, v: &View, s: &Swift) {
     ];
     // on the dark wet rock the figure is traced in a pale line (a coloured line, as ink-and-paint did
     // for a dark figure on a dark ground)
-    let ink = (0.07 * l).max(1.1 * v.k);
+    let ink = (0.035 * l).max(0.8 * v.k);
     for part in [&wing_l, &wing_r, &body, &head] {
-        st.ink(part, ink, pot(11));
+        st.ink(part, ink, [0.6, 0.5, 0.38, 1.0]);
     }
     for part in [&body, &wing_l, &wing_r] {
         st.fill(part, Look::paint(pot(2)));
@@ -197,10 +197,47 @@ pub fn water(st: &mut Stand, v: &View, f: &Falls, d: i64) {
             st.blend_down(from, lip, top, lip + (base - lip) * 0.6, low);
         }
     }
+    flood(st, v, f);
     for i in 0..NC {
         strands(st, v, f, i, phase);
     }
     brink(st, v, f);
+}
+
+/// Where a held finger pours more water: a broad white sheet over the ordinary water, wider and
+/// brighter the more there is, spilling over the thin places and the islands.
+fn flood(st: &mut Stand, v: &View, f: &Falls) {
+    let cw = v.w / NC as f32;
+    for i in 0..NC {
+        let k = (f.swell[i] / 1.1).min(1.0);
+        if k < 0.04 {
+            continue;
+        }
+        let cx = col_x(i) * v.w;
+        let (ha, hb) = (0.5 * cw * (1.2 + 1.0 * k), 0.5 * cw * (1.5 + 1.8 * k));
+        let edge = |dx: f32, top: bool| {
+            let xe = (cx + dx) / v.w;
+            if top {
+                [cx + dx, f.lip_at(xe) * v.w]
+            } else {
+                [cx + dx, f.base_at(xe) * v.w + 0.02 * v.s]
+            }
+        };
+        let body = [
+            edge(-ha, true),
+            edge(ha, true),
+            edge(hb, false),
+            edge(-hb, false),
+        ];
+        let (lip, base) = (f.lip_at(col_x(i)) * v.w, f.base_at(col_x(i)) * v.w);
+        let from = st.verts.len();
+        st.fill(&body, Look::paint(pot(7)));
+        let mut top = pot(12);
+        top[3] = 0.85 * k;
+        let mut low = pot(7);
+        low[3] = 0.9 * k;
+        st.blend_down(from, lip, top, lip + (base - lip) * 0.3, low);
+    }
 }
 
 /// One column's strands, breaking as they fall, more and wider the heavier the water.
@@ -227,6 +264,12 @@ fn strands(st: &mut Stand, v: &View, f: &Falls, i: usize, phase: f32) {
             1 | 2 => pot(7),
             3 => pot(5),
             _ => pot(4),
+        };
+        // a flood falls white
+        let colour = if hash(fk, 6.0) < (f.swell[i] / 1.1).min(0.85) {
+            pot(7)
+        } else {
+            colour
         };
         let mut colour = colour;
         colour[3] = (0.2 + 0.8 * c * c).min(1.0);
@@ -268,22 +311,28 @@ fn brink(st: &mut Stand, v: &View, f: &Falls) {
         }
         let xs: Vec<f32> = (start..=i).map(|k| k as f32 / NC as f32).collect();
         let at = |x: f32| {
-            let q = f.q[(x * NC as f32).min(NC as f32 - 1.0) as usize];
-            (f.lip_at(x) * v.w, near(x), q.min(2.6))
+            let c = (x * NC as f32).min(NC as f32 - 1.0) as usize;
+            // a flood heaves the brink up and over
+            (
+                f.lip_at(x) * v.w,
+                near(x),
+                f.q[c].min(2.6) + 1.2 * f.swell[c],
+            )
         };
         let mut back = Vec::with_capacity(xs.len() * 2);
         let mut gold = Vec::with_capacity(xs.len() * 2);
         let mut foot = Vec::with_capacity(xs.len() * 2);
         for &x in &xs {
-            let (l, n, _) = at(x);
-            back.push([x * v.w, l - 0.014 * v.s * n]);
-            gold.push([x * v.w, l - 0.015 * v.s * n]);
+            let (l, n, q) = at(x);
+            let heave = 0.014 + 0.012 * (q - 1.4).max(0.0);
+            back.push([x * v.w, l - heave * v.s * n]);
+            gold.push([x * v.w, l - (heave + 0.001) * v.s * n]);
         }
         for &x in xs.iter().rev() {
             let (l, n, q) = at(x);
             let curl = 0.022 + 0.014 * q + 0.006 * (x * 97.0).sin();
             back.push([x * v.w, l + curl * v.s * n]);
-            gold.push([x * v.w, l - 0.007 * v.s * n]);
+            gold.push([x * v.w, l - (0.007 - 0.004 * (q - 1.4).max(0.0)) * v.s * n]);
         }
         st.fill(&back, Look::paint(pot(9)));
         st.fill(&gold, Look::paint(pot(12)));
@@ -347,209 +396,133 @@ fn strand(
     st.fill(&o, Look::paint(col));
 }
 
-/// A billow of spray airbrushed on, with its rim lit gold on the side toward the low sun.
-fn billow(st: &mut Stand, c: [f32; 2], r: f32, alpha: f32, seed: f32) {
-    let sq = |c: [f32; 2], r: f32| {
-        [
-            [c[0] - r, c[1] - r * 0.75],
-            [c[0] + r, c[1] - r * 0.75],
-            [c[0] + r, c[1] + r * 0.75],
-            [c[0] - r, c[1] + r * 0.75],
-        ]
-    };
-    let rim_c = [c[0] + 0.22 * r, c[1] - 0.2 * r];
-    let mut rim = pot(12);
-    rim[3] = 0.55 * alpha;
-    st.fill_sheet(
-        &sq(rim_c, r * 1.08),
-        rim_c,
-        0.0,
-        Look::of(Kind::Air, rim, seed + 0.5, [r * 1.08, 0.75]),
-    );
-    let mut white = pot(8);
-    white[3] *= alpha;
-    st.fill_sheet(
-        &sq(c, r),
-        c,
-        0.0,
-        Look::of(Kind::Air, white, seed, [r, 0.75]),
-    );
+/// Drawings a tear in the water stays open.
+const TEAR: f32 = 7.0;
+
+/// How open the tear a swift made is, 1 as it goes through to 0 healed, drawing by drawing.
+fn tear_open(sp: &Splash) -> f32 {
+    let frame = (sp.age * 12.0).floor();
+    (1.0 - frame / TEAR).max(0.0)
 }
 
-/// A cloud of spray cut from white tissue, torn round (a ragged edge laid by hand here: the stand's
-/// torn edge is too fine to lay this many each drawing), lumpy on top, with a gold-lit piece behind it on
-/// the sun's side.
-fn cloud(st: &mut Stand, c: [f32; 2], r: f32, alpha: f32, seed: f32) {
-    let lumps = |c: [f32; 2], r: f32| -> Vec<[f32; 2]> {
-        (0..40)
-            .map(|k| {
-                let a = std::f32::consts::TAU * k as f32 / 40.0;
-                let up = (-a.sin()).max(0.0);
-                let lump = 1.0 + 0.22 * up * (a * 3.0 + seed).sin().abs();
-                let rag = 1.0 + 0.035 * (hash(seed, k as f32) - 0.5);
-                let (rx, ry) = (r * lump * rag, r * 0.62 * lump * rag);
-                [c[0] + a.cos() * rx, c[1] + a.sin() * ry]
-            })
-            .collect()
-    };
-    let mut rim = pot(12);
-    rim[3] = 0.7 * alpha;
-    let rc = [c[0] + 0.12 * r, c[1] - 0.1 * r];
-    st.fill(&lumps(rc, r), Look::paint(rim));
-    let mut white = pot(8);
-    white[3] *= alpha;
-    st.fill(&lumps(c, r), Look::paint(white));
-}
-
-/// The spray boiling up out of the throat where the water lands, rising higher where it is heavier,
-/// and the foam on the river below, in drawing `d`.
-pub fn spray(st: &mut Stand, v: &View, f: &Falls, d: i64) {
-    let ph = d.rem_euclid(8) as f32 / 8.0;
-    let slow = d.rem_euclid(36) as f32 / 36.0;
-    let pool = crate::board::pool_top(v, f);
-    // the throat's great slow billows, filling it to the river
-    for b in 0..20 {
-        let fb = b as f32;
-        let t = (slow + hash(fb, 9.0)) % 1.0;
-        let x = 0.2 + 0.6 * (fb + 0.5 * hash(fb, 8.0)) / 20.0;
-        let top = f.base_at(x) * v.w;
-        let c = [
-            x * v.w + (t - 0.5) * 0.06 * v.w,
-            pool - (pool - top + 0.04 * v.s) * t,
-        ];
-        let r = v.s * (0.09 + 0.06 * hash(fb, 7.0)) * (0.8 + 0.5 * t);
-        cloud(st, c, r, 0.88 * (1.0 - t * t * t), 200.0 + fb);
+/// The tear's outline: torn along the fall, longest below where the swift went through; its top heals
+/// first, as the water above pours back into it.
+fn tear(v: &View, sp: &Splash, open: f32) -> Vec<[f32; 2]> {
+    let p = v.px(sp.p);
+    let l = rock_len(v, sp.p[0]) * if sp.big { 1.2 } else { 0.95 };
+    let hw = l * 0.3 * open.sqrt();
+    let top = p[1] - l * (0.1 + 0.45 * open);
+    let bot = p[1] + l * (0.75 - 0.1 * open);
+    let seed = sp.p[0] * 50.0 + sp.p[1] * 13.0;
+    let n = 9;
+    let mut o = Vec::with_capacity(2 * n + 2);
+    for side in [1.0f32, -1.0] {
+        for k in 0..=n {
+            let k = if side > 0.0 { k } else { n - k };
+            let u = k as f32 / n as f32;
+            let y = top + (bot - top) * u;
+            // widest a little above the middle, ragged where the water broke
+            let swell = (std::f32::consts::PI * u.powf(0.8))
+                .sin()
+                .max(0.0)
+                .powf(0.7);
+            let rag = 0.7 + 0.5 * hash(seed + side, k as f32);
+            o.push([p[0] + side * hw * swell * rag, y]);
+        }
     }
-    // where each stretch of water lands: billows rising from its foot, higher and wider when it floods
-    for b in 0..32 {
-        let fb = b as f32;
-        let x = (fb + 0.5) / 32.0;
-        let q = f.water(x);
-        if q < GAP {
+    o
+}
+
+/// Where a swift went through the water: the sheet torn open to the dark wet rock behind, a wet glint
+/// down one side of it. Laid under the swift going in; its broken lips (`lips`) go over it.
+pub fn tears(st: &mut Stand, v: &View, f: &Falls) {
+    for sp in &f.splashes {
+        let open = tear_open(sp);
+        if open <= 0.0 {
             continue;
         }
-        let n = near(x);
-        let base = f.base_at(x) * v.w;
-        let flood = (q - 1.3).max(0.0);
-        for layer in 0..4 {
-            let fl = layer as f32;
-            let t = (ph + fl / 4.0 + hash(fb, 1.0)) % 1.0;
-            let r = v.s * (0.045 + 0.035 * q.min(2.6)) * (0.6 + 0.8 * t) * (0.5 + 0.6 * n);
-            let rise = v.s * (0.08 + 0.06 * q.min(1.4) + 0.45 * flood) * n.sqrt();
-            let c = [x * v.w + (hash(fb, fl) - 0.5) * 0.05 * v.w, base - t * rise];
-            billow(st, c, r, 1.0 - t * t, fb * 3.0 + fl);
-        }
-    }
-    plumes(st, v, f, ph);
-    foam(st, v, pool, ph);
-}
-
-/// Where a held finger floods the falls, the spray climbs in a column far up the water.
-fn plumes(st: &mut Stand, v: &View, f: &Falls, ph: f32) {
-    for b in 0..24 {
-        let fb = b as f32;
-        let x = (fb + 0.5) / 24.0;
-        let swell = f.swell[crate::falls::col_of(x)];
-        if swell < 0.15 {
-            continue;
-        }
-        let (lip, base) = (f.lip_at(x) * v.w, f.base_at(x) * v.w);
-        let k = (swell / 1.2).min(1.0);
-        for layer in 0..5 {
-            let fl = layer as f32;
-            let t = (ph * 0.5 + fl / 5.0 + hash(fb, 11.0)) % 1.0;
-            let c = [
-                x * v.w + (hash(fb, fl + 3.0) - 0.5) * 0.04 * v.w,
-                base - t * (base - lip + 0.08 * v.s) * k,
-            ];
-            let r = v.s * (0.05 + 0.06 * k) * (0.7 + 0.6 * t);
-            billow(st, c, r, k * (1.0 - t * t), 400.0 + fb * 5.0 + fl);
-        }
+        let o = tear(v, sp, open);
+        st.fill(&o, Look::paint(pot(13)));
+        let p = v.px(sp.p);
+        let l = rock_len(v, sp.p[0]);
+        let mut wet = pot(12);
+        wet[3] = 0.45 * open;
+        let glint = bar(
+            [p[0] + 0.08 * l * open, p[1] - 0.2 * l * open],
+            [p[0] + 0.05 * l * open, p[1] + 0.45 * l],
+            0.05 * l * open,
+            0.02 * l,
+        );
+        st.fill(&glint, Look::paint(wet));
     }
 }
 
-/// Foam drifting off on the river, in long wavering lines.
-fn foam(st: &mut Stand, v: &View, top: f32, ph: f32) {
-    for k in 0..10 {
-        let fk = k as f32;
-        let y = top + v.s * (0.035 + 0.03 * fk);
-        let x0 = ((hash(fk, 4.0) + ph * 0.06 * (1.0 + fk * 0.1)) % 1.0) * v.w * 1.3 - 0.3 * v.w;
-        let len = v.s * (0.25 + 0.15 * hash(fk, 5.0));
-        let mut foam = pot(8);
-        foam[3] = 0.8 - 0.05 * fk;
-        let w0 = v.s * (0.008 - 0.0004 * fk);
-        let mut prev = [x0, y];
-        for j in 1..=8 {
-            let t = j as f32 / 8.0;
-            let p = [x0 + len * t, y + (t * 9.0 + fk).sin() * v.s * 0.006];
-            let w = w0 * (1.0 - 0.6 * (t - 0.5).abs());
-            let o = bar(prev, p, w, w);
-            st.fill_sheet(
-                &o,
-                prev,
-                0.0,
-                Look::of(Kind::Dry, foam, 40.0 + fk, [0.0, 0.0]),
-            );
-            prev = p;
-        }
-    }
-}
-
-/// Where a swift went through the water: a hole torn in the sheet to the dark rock behind, ringed with
-/// broken water and closing over four drawings; drops flung off on arcs; a puff of spray.
-pub fn splashes(st: &mut Stand, v: &View, f: &Falls) {
+/// The tear's lips: the water's broken edges down each side, over the swift going in, a few strands
+/// pouring back in from the top as it heals, and the drops thrown off.
+pub fn lips(st: &mut Stand, v: &View, f: &Falls) {
     for sp in &f.splashes {
         let p = v.px(sp.p);
-        let l = rock_len(v, sp.p[0]) * if sp.big { 1.15 } else { 0.9 };
-        let frame = (sp.age * 12.0).floor();
-        let life = (sp.age / 0.75).clamp(0.0, 1.0);
-        billow(
-            st,
-            [p[0], p[1] - 0.2 * l * life],
-            l * (0.55 + 0.9 * life),
-            0.9 * (1.0 - life),
-            300.0 + sp.p[0] * 50.0,
-        );
-        if frame < 4.0 {
-            let k = 1.0 - frame / 4.0;
-            let mut ring = ellipse(p, [l * (0.2 + 0.5 * k), l * (0.3 + 0.7 * k)], 18, 0.0);
-            for (j, q) in ring.iter_mut().enumerate() {
-                let jag = 0.9 + 0.2 * hash(j as f32, frame + sp.p[0] * 50.0);
-                q[0] = p[0] + (q[0] - p[0]) * jag;
-                q[1] = p[1] + (q[1] - p[1]) * jag;
+        let l = rock_len(v, sp.p[0]) * if sp.big { 1.2 } else { 0.95 };
+        let open = tear_open(sp);
+        if open > 0.0 {
+            let o = tear(v, sp, open);
+            let n = o.len() / 2;
+            for (half, side) in [(&o[..n], 1.0f32), (&o[n..], -1.0)] {
+                for (j, w) in half.windows(2).enumerate() {
+                    // broken: here and there the edge is just the torn water itself
+                    if hash(j as f32 + 3.0, sp.p[0] * 70.0 + side) < 0.3 {
+                        continue;
+                    }
+                    let out = 0.05 * l * (0.5 + 0.9 * hash(j as f32, sp.p[0] * 70.0 + side));
+                    let lip = [
+                        w[0],
+                        w[1],
+                        [w[1][0] + side * out, w[1][1]],
+                        [w[0][0] + side * out, w[0][1]],
+                    ];
+                    let c = if j % 3 == 0 { pot(5) } else { pot(4) };
+                    st.fill(&lip, Look::paint(c));
+                }
             }
-            st.fill(&ring, Look::paint(pot(7)));
-            let hole = ellipse(p, [l * 0.32 * k, l * 0.55 * k], 14, 0.0);
-            if k > 0.2 {
-                st.fill(&hole, Look::paint(pot(13)));
+            // the water above pouring back in: strands down into the tear, longer as it heals
+            let top = o[0][1];
+            for k in 0..3 {
+                let fk = k as f32;
+                let x = p[0] + (fk - 1.0) * 0.1 * l * open;
+                let len = l * (0.25 + 0.6 * (1.0 - open)) * (0.7 + 0.3 * hash(fk, sp.p[0]));
+                let o = bar([x, top - 0.05 * l], [x, top + len], 0.07 * l, 0.03 * l);
+                let mut c = pot(4);
+                c[3] = 0.9;
+                st.fill(&o, Look::paint(c));
             }
         }
         drops(st, v, sp, p, l);
     }
 }
 
-/// The drops a swift throws off going through: out and falling, a streak each.
-fn drops(st: &mut Stand, v: &View, sp: &crate::falls::Splash, p: [f32; 2], l: f32) {
+/// The drops a swift throws off going through: out and falling, a streak each, the water's own cream.
+fn drops(st: &mut Stand, v: &View, sp: &Splash, p: [f32; 2], l: f32) {
     let g = 1.4 * v.s;
-    for k in 0..12 {
+    for k in 0..10 {
         let fk = k as f32;
-        // in: thrown up and out round the hole; out: thrown forward and down with the bird
+        // in: thrown up and out round the tear; out: thrown forward and down with the bird
         let a = if sp.out {
-            std::f32::consts::FRAC_PI_2 + (fk / 11.0 - 0.5) * 2.4
+            std::f32::consts::FRAC_PI_2 + (fk / 9.0 - 0.5) * 2.4
         } else {
-            -std::f32::consts::FRAC_PI_2 + (fk / 11.0 - 0.5) * 3.6
+            -std::f32::consts::FRAC_PI_2 + (fk / 9.0 - 0.5) * 3.2
         } + 0.2 * (hash(fk, sp.p[0] * 40.0) - 0.5);
-        let speed = l * (5.0 + 4.0 * hash(fk, 7.0));
+        let speed = l * (3.5 + 3.0 * hash(fk, 7.0));
         let t = sp.age;
         let vel = [a.cos() * speed, a.sin() * speed + g * t];
         let c = [
             p[0] + a.cos() * speed * t,
             p[1] + a.sin() * speed * t + 0.5 * g * t * t,
         ];
-        let tail = [c[0] - vel[0] * 0.03, c[1] - vel[1] * 0.03];
-        let dr = l * 0.09 * (1.0 - 0.6 * t / 0.75);
-        let o = bar(tail, c, 0.25 * dr, 1.6 * dr);
-        let col = if k % 4 == 0 { pot(12) } else { pot(7) };
+        let tail = [c[0] - vel[0] * 0.015, c[1] - vel[1] * 0.015];
+        let dr = l * 0.08 * (1.0 - 0.7 * t / 0.75);
+        let o = bar(tail, c, 0.25 * dr, 1.5 * dr);
+        let mut col = if k % 4 == 0 { pot(12) } else { pot(4) };
+        col[3] = 1.0 - 0.6 * (t / 0.75).min(1.0);
         st.fill(&o, Look::paint(col));
     }
 }

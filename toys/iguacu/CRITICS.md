@@ -27,3 +27,36 @@ going in. A hold pours more than twice as fast, widening sheets and strands and 
 low sun behind the falls, gold rims on every billow, a warmer sky and print. The step mists are gone. The
 switch is now "Avoid the heaviest water" (the source's words); the beating-down is named the toy's game in
 SOURCES.md. No rainbow: with the sun behind the falls there would be none.
+
+## Round 2
+
+A warm low sun behind a U of falls, dark swifts wheeling, collage leaves at the edges; pretty at once; the U
+and gold rim read as a throat. Ship: no: the cotton-ball spray covering half the screen would draw a caveat.
+Weakest: the spray billows fill most of the lower half as flat cream ovals with tan drop-shadows, one
+repeated round shape, like cotton balls or bread rolls; whole clumps (the two lowest groups) appear and
+vanish between seconds instead of rising and thinning. Fixes, ranked:
+
+1. Spray as torn irregular tissue that drifts upward and fades: no same-size ovals, no hard drop-shadows,
+   no popping.
+2. The dive: at full size the "hole" is a white blob with the bird pasted inside, a sticker, not a tear in
+   water: a dark wet gap and its closing should carry it, no white rings.
+3. A hold still barely shows: make the extra water obvious: brighter, wider sheets and spray climbing past
+   the lip.
+4. The river floor at the bottom is a dead brown band with two white lines: give it life.
+5. The swifts' heads are pale disks reading as eyes or buttons: darken them to plain silhouettes.
+
+Words and sound were judged fine.
+
+**Done for round 3.** The spray is white tissue torn by hand (`spray.rs`, a new `Tissue` paper in the
+stand's shader with its fibres): every piece its own outline (lumpy at three scales, bitten where it tore
+short, stretched and turned its own way) and size, translucent so pieces layer, lit warm on top by the sun
+behind and greying to its foot, no rim or shadow piece behind it. Each rises, grows and thins to nothing,
+fading in and out at both ends of its rise, and comes back as a new piece, so nothing pops; the throat's
+mist climbs from the river over the far water's foot. The dive tears the sheet open along its fall to the
+dark wet rock (a gold wet glint down one side), the swift going in drawn inside it under the tear's
+broken cream lips, and the tear heals from the top in seven drawings as strands pour back in; no white
+ring or puff, the drops are the water's cream. A hold lays a broad white sheet over the swelling water,
+whitens its strands, heaves the brink up and over, and lifts tissue spray up the falls and past the
+brink into the sun. The river is taller and lives: the falls' light broken on it in wavering strokes, dark
+ripples, foam flecks carried out along curving currents. The swifts' heads are the body's sooty brown;
+the clinging ones' pale line is thinner and tan.

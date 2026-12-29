@@ -163,6 +163,11 @@ fn screen(q: vec2<f32>, v: f32, cell: f32, a: f32, aa: f32) -> f32 {
     let fall = 1.0 - smoothstep(0.15, 1.0, length(r));
     let speck = 0.75 + 0.25 * h2(floor(i.sheet / max(u.ppp * 0.6, 1.0)) + seed);
     a = a * fall * speck;
+  } else if (kind == 7) {
+    // tissue: the paper's fibres in clouds and streaks, thicker here and thinner there
+    let fib = fbm(q * vec2<f32>(0.09, 0.22) + seed) * 0.7 + vnoise(q * vec2<f32>(0.6, 1.8) + seed * 2.0) * 0.3;
+    a = a * (0.7 + 0.55 * fib);
+    c = c * (0.96 + 0.06 * fib);
   }
   return vec4<f32>(c * a, a);
 }
