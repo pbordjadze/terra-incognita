@@ -17,10 +17,18 @@ LEAD = 0.16
 PLANS = Path(__file__).resolve().parents[3] / 'toys' / 'kites' / 'plans'
 
 
+# the phone on its side (the landscape plan): seat 0's edge is the right, seat 1's the left (toy-kit seats.rs)
+LAND = {'on': False}
+
+
 def kite_finger(seat: int, x: float, y: float) -> list[float]:
     """The screen point (points) of a finger in `seat` that flies its kite to its own local place (x across
     from its player's left, y from its edge, as fractions of the width and of the whole depth)."""
     local = [x * W, (y - LEAD) * H]
+    if LAND['on']:
+        if seat == 0:
+            return [round(H - local[1], 1), round(W - local[0], 1)]
+        return [round(local[1], 1), round(local[0], 1)]
     if seat == 0:
         return [round(local[0], 1), round(H - local[1], 1)]
     return [round(W - local[0], 1), round(local[1], 1)]
@@ -65,7 +73,8 @@ def saw_on(events: list, seat: int, fid: int, t0: float, t1: float, sweep: tuple
 
 
 def write(name: str, note: str, seconds: float, events: list, shots: list, film: bool = True) -> None:
-    plan = {'_': note, 'size': [1179, 2556], 'ppp': 3, 'seconds': seconds, 'fps': 24,
+    size = [2556, 1179] if LAND['on'] else [1179, 2556]
+    plan = {'_': note, 'size': size, 'ppp': 3, 'seconds': seconds, 'fps': 24,
             'events': sorted(events, key=lambda e: e['t'])}
     if film:
         plan['film'] = {'from': 0.0, 'to': seconds, 'every': 0.041666667, 'fingers': True}
@@ -75,23 +84,32 @@ def write(name: str, note: str, seconds: float, events: list, shots: list, film:
 
 
 # the duel's stills: the count-in, the hook, each cut, the match won
-SHOTS = [2.0, 7.0, 10.1, 25.6, 35.2, 40.0]
+SHOTS = [2.0, 7.0, 44.5, 45.4, 50.0]
+LAND_SHOTS = [8.0, 14.0, 14.6]
 
 
 def main() -> None:
     ev: list = []
     ev.append({'t': 0.8, 'tap': kite_finger(0, 0.5, 0.3)})
     # the count-in is three beats: play from 3.8 s
-    hold(ev, 1, 2, 4.0, 40.0, (0.35, 0.45))
-    saw_on(ev, 0, 1, 4.0, 40.0, (0.20, 0.62), 0.63, 0.03)
+    hold(ev, 1, 2, 4.0, 51.0, (0.35, 0.45))
+    saw_on(ev, 0, 1, 4.0, 51.0, (0.20, 0.62), 0.63, 0.03)
     write('duel', 'A whole match, two thumbs at once: a touch starts it and it counts in; the top player holds their '
           'kite still, the bottom one keeps theirs moving across the other line, sawing in and out, and each round '
-          'the held line parts. The bottom roof takes three rounds and the match.', 42, ev,
+          'the held line parts. The bottom roof takes three rounds and the match.', 52, ev,
           SHOTS)
     ev = [{'t': 0.8, 'tap': kite_finger(0, 0.5, 0.3)}]
     hold(ev, 0, 1, 4.0, 16.0, (0.45, 0.45))
     write('alone', 'One person alone holds their kite still in the sky; the top half flies itself, crosses the line and '
           'saws it through: holding still loses.', 17, ev, [0.5, 4.5, 7.0, 10.0, 13.0, 16.5])
+    LAND['on'] = True
+    ev = [{'t': 0.8, 'tap': kite_finger(0, 0.5, 0.3)}]
+    hold(ev, 1, 2, 4.0, 20.0, (0.35, 0.45))
+    saw_on(ev, 0, 1, 4.0, 20.0, (0.20, 0.62), 0.6, 0.03)
+    write('landscape', 'The phone on its side, two thumbs: the right player keeps their kite moving across the other '
+          'line, the left one holds still; the two kites keep apart, and the held line parts.', 20, ev,
+          LAND_SHOTS)
+    LAND['on'] = False
 
 
 if __name__ == '__main__':

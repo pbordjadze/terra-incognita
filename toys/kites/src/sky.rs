@@ -125,7 +125,7 @@ impl Kite {
         self.spin = 7.0 + 3.0 * (age * 5.0).sin();
         self.nose += self.spin * dt;
         self.v[0] += (wind * 2.0 + 70.0 * (age * 4.0).sin() - self.v[0]) * dt * 2.0;
-        self.v[1] += toward * 340.0 * dt;
+        self.v[1] += toward * 210.0 * dt;
         self.p[0] += self.v[0] * dt;
         self.p[1] += self.v[1] * dt;
     }

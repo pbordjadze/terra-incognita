@@ -158,35 +158,56 @@ pub fn torn(p: &mut Pen, at: [f64; 2], nose: f64, age: f64, seat: usize) {
     p.ink_c = ic;
 }
 
-/// The match won: the winner's neighbours put up kites of the winner's colour all along their side of
-/// the city, swaying up into the sky over the winning roof.
+/// The match won: the winner's neighbours come up onto the roofs along the winner's side of the city, each
+/// a small figure in the winner's dye, and put up a kite of that colour, each on its own line from its
+/// flier's raised hand, climbing in a fan over the winning roof.
 pub fn party(p: &mut Pen, w: &World, seat: usize, age: f64) {
     let mut rng = Rng::new(41);
-    for k in 0..14 {
-        let x = 0.08 + 0.84 * (k as f64 + 0.5 * rng.uniform()) / 14.0;
-        let delay = rng.uniform() * 0.9;
-        let rise = ((age - delay) / 1.6).clamp(0.0, 1.0);
+    for k in 0..9 {
+        let x = 0.1 + 0.8 * (k as f64 + 0.3 + 0.4 * rng.uniform()) / 9.0;
+        let delay = 0.15 * k as f64 * 0.5 + rng.uniform() * 0.4;
+        let pop = ((age - delay) / 0.25).clamp(0.0, 1.0);
+        if pop <= 0.0 {
+            continue;
+        }
+        // the neighbour on the roof, popping up over the parapet, a hand up with the line
+        let foot = 0.172 + 0.02 * rng.uniform();
+        let q = |u: f64, v: f64| w.of_seat(seat, [w.across * x + u, w.deep * foot + v]);
+        let up = 13.0 * pop;
+        p.shape(
+            &[q(-5.0, 0.0), q(5.0, 0.0), q(4.0, up), q(-4.0, up)],
+            PAPER[seat],
+            0.8,
+        );
+        p.disc(q(0.0, up + 4.0), 3.6, crate::cel::INK, 0.0);
+        let wave = 2.0 * (age * 5.0 + k as f64).sin();
+        let hand = q(6.0 + wave, up + 12.0);
+        p.line(q(3.5, up - 1.0), hand, 1.6);
+        // the kite: up from the hand and away, swaying
+        let rise = ((age - delay - 0.2) / 1.4).clamp(0.0, 1.0);
         if rise <= 0.0 {
             continue;
         }
         let rise = 1.0 - (1.0 - rise) * (1.0 - rise);
-        let top = 0.26 + 0.2 * rng.uniform();
-        let y = 0.19 + (top - 0.19) * rise;
-        let sway = 0.45 * (age * (1.4 + rng.uniform()) + k as f64).sin();
+        let top = 0.25 + 0.08 * rng.uniform();
+        let lean = (x - 0.5) * 0.12;
+        let sway = 0.4 * (age * (1.3 + rng.uniform()) + k as f64).sin();
         let at = w.of_seat(
             seat,
-            [w.across * x + 10.0 * sway, w.deep * y + 3.0 * sway.cos()],
+            [
+                w.across * (x + lean * rise) + 8.0 * sway,
+                w.deep * (foot + 0.03 + (top - foot - 0.03) * rise),
+            ],
         );
-        let root = w.of_seat(seat, [w.across * (x + 0.05), w.deep * 0.16]);
-        p.line_c(root, at, 0.6, [0.28, 0.16, 0.16, 0.6]);
-        let nose = if seat == 0 { 0.0 } else { std::f64::consts::PI } + sway;
-        let s = 14.0 + 6.0 * rng.uniform();
+        p.line_c(hand, at, 0.9, MANJA[seat]);
+        let nose = if seat == 0 { 0.0 } else { std::f64::consts::PI } + sway + lean * 3.0;
+        let s = 18.0 + 6.0 * rng.uniform();
         let (paper, mark) = if k % 3 == 1 {
             (MARK[seat], PAPER[seat])
         } else {
             (PAPER[seat], MARK[seat])
         };
-        patang(p, at, nose, s, paper, mark, 0.8);
+        patang(p, at, nose, s, paper, mark, 0.9);
     }
 }
 

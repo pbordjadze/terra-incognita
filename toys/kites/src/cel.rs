@@ -289,7 +289,7 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
     let lean = if f.held { 2.5 } else { 0.0 };
     // a loser's shoulders drop and their head hangs
     let slump = f.gloom.map_or(0.0, |g| (g / 0.3).min(1.0));
-    let sh = w.deep * 0.082 - 7.0 * slump;
+    let sh = w.deep * 0.082 - 10.0 * slump;
     helper(p, w, seat, f);
     // the kurta, from behind, cut off by the screen's edge, its shoulders rounded
     let body = [
@@ -307,13 +307,14 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         let up = q(x0 - 30.0 + wave, sh + 62.0);
         arm(p, other, q(x0 - 38.0, sh + 26.0), up, KURTA[seat]);
     } else if let Some(g) = f.gloom {
-        // hauling the limp line in, hand over hand: this hand reaches up as the other comes down
+        // hauling the limp line in, hand over hand, low at the chest: this hand reaches out as the other
+        // comes in
         let k = (g * 5.0).sin() * 0.5 + 0.5;
         arm(
             p,
             other,
-            q(x0 - 24.0, sh + 6.0 + 18.0 * k),
-            q(x0 - 4.0, sh + 20.0 + 26.0 * k),
+            q(x0 - 30.0, sh - 16.0),
+            q(x0 - 12.0 + 10.0 * k, sh - 8.0 + 8.0 * k),
             KURTA[seat],
         );
     } else {
@@ -334,11 +335,21 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         0.9,
     );
     let neck = q(x0 + lean, sh + 2.0);
-    let head = q(x0 + lean, sh + 15.0 - 7.0 * slump);
+    let head = q(x0 + lean, sh + 15.0 - 10.0 * slump);
     p.disc(neck, 6.0, SKIN, 0.0);
     // the ears either side, then the hair from behind
-    p.disc(q(x0 + lean - 13.5, sh + 14.0 - 7.0 * slump), 3.6, SKIN, 1.0);
-    p.disc(q(x0 + lean + 13.5, sh + 14.0 - 7.0 * slump), 3.6, SKIN, 1.0);
+    p.disc(
+        q(x0 + lean - 13.5, sh + 14.0 - 10.0 * slump),
+        3.6,
+        SKIN,
+        1.0,
+    );
+    p.disc(
+        q(x0 + lean + 13.5, sh + 14.0 - 10.0 * slump),
+        3.6,
+        SKIN,
+        1.0,
+    );
     p.disc(head, 14.0, HAIR, 1.3);
     if seat == 1 {
         // a plait down her back, tied with a ribbon
@@ -354,7 +365,7 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         p.disc(prev, 3.0, CAP[seat], 0.9);
     } else {
         // a white cap
-        let c = sh - 7.0 * slump;
+        let c = sh - 10.0 * slump;
         let cap = [
             q(x0 + lean - 14.0, c + 18.0),
             q(x0 + lean + 14.0, c + 18.0),
@@ -367,14 +378,8 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
     let shoulder = q(x0 + 17.0 + lean, sh - 4.0);
     if let Some(g) = f.gloom {
         let k = 0.5 - (g * 5.0).sin() * 0.5;
-        let hand = q(x0 + 6.0, sh + 20.0 + 26.0 * k);
-        arm(
-            p,
-            shoulder,
-            q(x0 + 26.0, sh + 6.0 + 16.0 * k),
-            hand,
-            KURTA[seat],
-        );
+        let hand = q(x0 + 12.0 - 10.0 * k, sh - 6.0 + 8.0 * k);
+        arm(p, shoulder, q(x0 + 30.0, sh - 14.0), hand, KURTA[seat]);
     } else {
         let elbow = q(x0 + 35.0 + lean, sh + 8.0 + f.tug * 4.0);
         arm(p, shoulder, elbow, f.hand, KURTA[seat]);
