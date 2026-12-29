@@ -77,8 +77,8 @@ impl Spawning {
                 let tint = draw::tint(c);
                 let (chance, r) = match (c.seat.is_some(), c.back) {
                     (true, _) => (8.0, 1.9),
-                    (false, false) => (2.2, 2.0),
-                    (false, true) => (1.2, 1.6),
+                    (false, false) => (1.4, 2.0),
+                    (false, true) => (0.7, 1.6),
                 };
                 if self.hand.f() < chance * dt && !c.polyps.is_empty() {
                     let q = c.polyps[self.hand.below(c.polyps.len())];
@@ -106,7 +106,7 @@ impl Spawning {
             }
         }
         // now and then a bundle on its way up sheds a drop of its colony's oil, which it leaves behind
-        if rising > 0 && self.hand.f() < (rising.min(500) as f32 * 0.008 * dt).min(1.0) {
+        if rising > 0 && self.hand.f() < (rising.min(500) as f32 * 0.006 * dt).min(1.0) {
             let n = self.hand.below(rising);
             let d = self
                 .water

@@ -18,8 +18,8 @@ const SWIRL_S: f32 = 4.5;
 /// How fast oil rises (cells a second) and how hard the bundles push it aside.
 const BUOY: f32 = 1.7;
 const SHOVE: f32 = 2.4;
-/// The most oil in the dish (cells' worth): about a sixth of the water.
-const MOST_OIL: f32 = (NX * NY) as f32 / 6.0;
+/// The most oil in the dish (cells' worth): about a tenth of the water.
+const MOST_OIL: f32 = (NX * NY) as f32 / 10.0;
 
 /// A hand's swirl: where (cells), how strong (cells a second at its edge) and how old.
 #[derive(Clone, Copy, Debug)]

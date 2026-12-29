@@ -44,7 +44,12 @@ pub fn colour(c: &Colony) -> [f32; 3] {
 pub fn tint(c: &Colony) -> [f32; 3] {
     match c.seat {
         Some(s) => TINT[s as usize % 4],
-        None => REEF_TINT,
+        // (the reef's own: nearly clear, a little of its bundles' pink or salmon)
+        None => [
+            REEF_TINT[0],
+            REEF_TINT[1] + 0.5 * (1.0 - c.hue[1]),
+            REEF_TINT[2] + 0.4 * (1.0 - c.hue[2]),
+        ],
     }
 }
 
