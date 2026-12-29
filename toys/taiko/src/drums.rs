@@ -98,15 +98,10 @@ impl Shared {
 
 /// The toy's side of the clock: where its time stands against the audio's samples, so a stroke planned for
 /// time `t` is sent for its sample.
+#[derive(Default)]
 pub struct Clock {
     /// toy time minus audio time (s), the freshest seen
     offset: Option<f64>,
-}
-
-impl Default for Clock {
-    fn default() -> Self {
-        Clock { offset: None }
-    }
 }
 
 impl Clock {
@@ -191,6 +186,15 @@ const SHIME_RIM: [(f32, f32, f32); 4] = [
     (1530.0, 0.3, 0.06),
 ];
 
+/// A drum's body as a stroke sounds it: its modes, its size, its rim's wood, the contact's length, the click.
+type Body = (
+    &'static [ModeSpec],
+    f32,
+    &'static [(f32, f32, f32)],
+    f32,
+    f32,
+);
+
 /// J_m(x) by its series (x up to about 12 here, where forty terms are plenty).
 pub fn bessel_j(m: u32, x: f32) -> f32 {
     let x = x as f64;
@@ -274,17 +278,16 @@ impl Voice {
         let vel = h.vel.clamp(0.05, 1.0);
         // the hide: humid air slackens it (Obata and Tesima: 168/193 Hz humid against 202/227 dry)
         let hide = if dry { 1.0 } else { 168.0 / 202.0 };
-        let (spec, size, rim, tau, click_hz): (&[ModeSpec], f32, &[(f32, f32, f32)], f32, f32) =
-            match h.drum {
-                Drum::Odaiko => (
-                    &ODAIKO,
-                    ODAIKO_SIZE,
-                    &ODAIKO_RIM,
-                    0.0045 - 0.002 * vel,
-                    2600.0,
-                ),
-                Drum::Shime => (&SHIME, 1.0, &SHIME_RIM, 0.0016 - 0.0006 * vel, 4200.0),
-            };
+        let (spec, size, rim, tau, click_hz): Body = match h.drum {
+            Drum::Odaiko => (
+                &ODAIKO,
+                ODAIKO_SIZE,
+                &ODAIKO_RIM,
+                0.0045 - 0.002 * vel,
+                2600.0,
+            ),
+            Drum::Shime => (&SHIME, 1.0, &SHIME_RIM, 0.0016 - 0.0006 * vel, 4200.0),
+        };
         // the dead stroke: the bachi pressed into the head damps it at once
         let damp = if h.dead { 0.12 } else { 1.0 };
         let r = match h.kind {
@@ -381,7 +384,7 @@ impl Voice {
         self.bp[1] = settled(rest(self.bp[1]));
         self.click = rest(self.click * self.click_k);
         self.age += 1;
-        if self.age > 2000 && self.age % 512 == 0 {
+        if self.age > 2000 && self.age.is_multiple_of(512) {
             let e: f32 = self.modes[..self.n]
                 .iter()
                 .map(|m| m.re * m.re + m.im * m.im)

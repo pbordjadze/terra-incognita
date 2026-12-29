@@ -135,14 +135,13 @@ impl Cut<'_> {
             .glow_ring(pc, self.w(r), self.w(width), 0.7, b.colour(amount));
     }
 
-    /// An arc of a ring from angle `a0` to `a1` (radians, in the frame), as short strokes.
+    /// An arc of a ring over the angles `[a0, a1]` (radians, in the frame), as short strokes.
     pub fn arc(
         &mut self,
         b: Block,
         c: [f64; 2],
         r: f64,
-        a0: f64,
-        a1: f64,
+        [a0, a1]: [f64; 2],
         width: f64,
         amount: f32,
     ) {

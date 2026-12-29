@@ -157,13 +157,11 @@ fn bachi(c: &mut Cut, grip: [f64; 2], tip: [f64; 2], width: f64, ink: f32) {
 /// Where a hand's bachi is: its last stroke's spot, lifting back to rest over a quarter second.
 fn tip_of(
     strokes: &[Stroke],
-    drum: Drum,
-    hand: u8,
+    (drum, hand): (Drum, u8),
     players: &[Who],
     t: f64,
     rest: [f64; 2],
-    centre: [f64; 2],
-    r: f64,
+    (centre, r): ([f64; 2], f64),
 ) -> ([f64; 2], f64) {
     let last = strokes
         .iter()
@@ -216,13 +214,12 @@ fn rings(c: &mut Cut, strokes: &[Stroke], drum: Drum, t: f64, centre: [f64; 2], 
             Kind::Ka => {
                 let a = (s.spot[1] as f64).atan2(s.spot[0] as f64);
                 let spread = 0.32 + 0.55 * k;
-                c.arc(b, centre, r * 1.0, a - spread, a + spread, 3.4, fade);
+                c.arc(b, centre, r * 1.0, [a - spread, a + spread], 3.4, fade);
                 c.arc(
                     b,
                     centre,
                     r * (0.93 - 0.08 * k),
-                    a - spread * 0.6,
-                    a + spread * 0.6,
+                    [a - spread * 0.6, a + spread * 0.6],
                     1.2,
                     fade * 0.6,
                 );
@@ -277,13 +274,11 @@ pub fn big_half(c: &mut Cut, l: &Layout, v: &View) {
         let rest = [l.big_c[0] + s * r * 0.5, l.big_c[1] - r * 0.62];
         let (tip, _) = tip_of(
             v.strokes,
-            Drum::Odaiko,
-            hand,
+            (Drum::Odaiko, hand),
             &[Who::You, Who::Ghost],
             v.t,
             rest,
-            l.big_c,
-            r,
+            (l.big_c, r),
         );
         bachi(c, grip, tip, (r * 0.07).clamp(5.0, 11.0), 1.0);
     }
@@ -303,13 +298,11 @@ pub fn small_half(c: &mut Cut, l: &Layout, v: &View) {
         let rest = [l.small_c[0] + s * r * 0.45, l.small_c[1] - r * 0.75];
         let (tip, _) = tip_of(
             v.strokes,
-            Drum::Shime,
-            hand,
+            (Drum::Shime, hand),
             &[Who::Ji, Who::Friend],
             v.t,
             rest,
-            l.small_c,
-            r,
+            (l.small_c, r),
         );
         bachi(c, grip, tip, (r * 0.055).clamp(3.5, 7.0), 1.0);
     }
@@ -356,7 +349,7 @@ pub fn ogi(c: &mut Cut, l: &Layout, t: f64) {
             for k in 0..3 {
                 let rr = s * (1.0 - 0.3 * k as f64);
                 let b = if k == 0 { Block::Key } else { Block::Grey };
-                c.arc(b, [u, v], rr, 0.0, PI, 0.7, 1.0);
+                c.arc(b, [u, v], rr, [0.0, PI], 0.7, 1.0);
             }
             u += s * 2.0;
         }
@@ -384,8 +377,7 @@ pub fn ogi(c: &mut Cut, l: &Layout, t: f64) {
             Block::Key,
             [p[0], p[1] - 2.0],
             *r,
-            0.15,
-            PI - 0.15,
+            [0.15, PI - 0.15],
             1.0,
             1.0,
         );
@@ -472,8 +464,8 @@ fn figure(c: &mut Cut, base: [f64; 2], size: f64, kind: Option<Kind>, full: bool
     if full {
         c.disc(Block::Flesh, head, size * 0.07, ink);
     }
-    c.arc(k, head, size * 0.07, -2.4, 2.0, 1.1 * lw, ink);
-    c.arc(k, head, size * 0.055, 0.3, 2.6, 2.2 * lw, ink);
+    c.arc(k, head, size * 0.07, [-2.4, 2.0], 1.1 * lw, ink);
+    c.arc(k, head, size * 0.055, [0.3, 2.6], 2.2 * lw, ink);
     c.line(k, at(-0.09, 0.88), at(0.04, 0.9), 1.4 * lw, ink);
     c.brush(k, at(0.04, 0.9), at(0.17, 0.97), 1.6 * lw, ink);
     c.brush(k, at(0.04, 0.89), at(0.16, 0.85), 1.6 * lw, ink);
