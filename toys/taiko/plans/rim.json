@@ -1,0 +1,3 @@
+{"_": "Strikes on the rim and the centre: ka rings the shell's wood with a click, don the head's modes with its rings.", "size": [1179, 2556], "ppp": 3, "seconds": 5, "fps": 24,
+  "events": [ { "t": 1.0, "tap": "ka" }, { "t": 1.5, "tap": "don" }, { "t": 2.0, "tap": "ka" }, { "t": 2.2, "tap": "ka" }, { "t": 2.6, "tap": "don" } ],
+  "shots": [1.04, 1.54, 2.64, 4.5], "audio": true, "strict_taps": true }
