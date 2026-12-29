@@ -413,7 +413,7 @@ impl Toy for Tungara {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Túngara frogs at a puddle in Gamboa, Panama. Each male calls a whine, then chucks, in his rivals' silences. A whine laid over a chuck hides it.",
-            "Females come to the chucks they can hear. Why not add them every time? Fringe-lipped bats come to them too, and to the ripples a call leaves.",
+            "Females come to the chucks they can hear. So do fringe-lipped bats, and to the ripples a call leaves. The rules are above: what if no bat came?",
             "Tap to call; hold to add chucks. When the bat comes, keep still.",
         ]))
     }
