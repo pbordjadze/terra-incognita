@@ -297,19 +297,20 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
     let hm = HC + (s.y - YH) * zw / FOC;
     let xm = s.x * zw / FOC;
     let reach = length(vec3<f32>(xm, hm - HC, zw));
-    // (a pixel on the wall is this many metres of it)
-    let mpp = zw / FOC * (2.0 / u.size.y);
+    // the rock catching the sound while a note's sound is passing over it: brightest where the wall
+    // faces the boat, fading out over a hundred metres of it (a patch, never the whole picture)
+    let spot = exp(-sq(length(vec2<f32>(xm, hm - HC)) / 110.0));
     var ring = 0.0;
     for (var i = 0; i < 24; i = i + 1) {
       let n = u.notes[i];
       if (n.z > 0.0) {
-        let w = 3.0 + 4.0 * mpp;
-        let front = exp(-sq((n.x - reach) / w));
-        let inside = smoothstep(-w, 0.0, n.x - reach) * (1.0 - smoothstep(-w, 0.0, n.y - reach));
-        ring = ring + n.z * (0.35 * front + 0.08 * inside) * u.flags.x;
+        let w = 6.0;
+        let inside = smoothstep(-w, w, n.x - reach) * (1.0 - smoothstep(-w, w, n.y - reach));
+        ring = ring + n.z * inside * u.flags.x;
       }
     }
-    col = col * (1.0 + 0.5 * min(ring, 0.5));
+    ring = min(ring, 0.8) * spot;
+    col = col * (1.0 + 0.6 * ring) + 0.08 * ring;
   } else {
     // the lake: the black glass and what it mirrors of the wall
     let z = FOC * HC / max(YH - s.y, 1e-4);
