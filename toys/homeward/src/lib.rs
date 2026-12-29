@@ -39,6 +39,8 @@ const SUN: [f32; 2] = [-0.6, -0.8];
 struct Finger {
     id: u64,
     at: [f64; 2],
+    /// It came down to call the next ant: it points nothing in that ant's round.
+    called: bool,
 }
 
 /// Whether the reader can point the pencil now: from the ant's coming out to its setting off home.
@@ -133,7 +135,8 @@ impl Homeward {
     /// touch just made), else the phone's heading turned from where it was when the ant came out (turn
     /// right, the pencil turns right). The second is whether it has been held still a moment in the aim.
     fn aim(&mut self, ctx: &Ctx, dt: f64) -> (Option<f64>, bool) {
-        if let Some(at) = self.finger.as_ref().map(|f| f.at).or(self.tap_at.take()) {
+        let held = self.finger.as_ref().filter(|f| !f.called).map(|f| f.at);
+        if let Some(at) = held.or(self.tap_at.take()) {
             // the heading takes up again from wherever the finger left the pencil
             self.aim_from = None;
             self.aim_engaged = self.round.touched;
@@ -481,7 +484,11 @@ impl Toy for Homeward {
         let p = [e.x, e.y];
         match e.phase {
             toy_kit::Phase::Down => {
-                self.finger = Some(Finger { id: e.id, at: p });
+                self.finger = Some(Finger {
+                    id: e.id,
+                    at: p,
+                    called: self.round.stage == Stage::Rest,
+                });
                 // every touch answers at once: the pencil set down pointing at it and plucked, the next
                 // ant at the end, a knock on the table while this one runs or searches
                 let stage = self.round.stage;
@@ -505,7 +512,7 @@ impl Toy for Homeward {
                 if let Some(f) = self.finger.take() {
                     if f.id != e.id {
                         self.finger = Some(f);
-                    } else if self.round.stage == Stage::Aim {
+                    } else if self.round.stage == Stage::Aim && !f.called {
                         // let go in the aim: that is the way
                         self.tap_at = self.tap_at.or(Some(f.at));
                         self.let_go = true;
