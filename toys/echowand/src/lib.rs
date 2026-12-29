@@ -191,10 +191,9 @@ impl Toy for Echowand {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        let a = self.flats_pass.ready();
-        let b = self.set_pass.ready();
-        let c = self.camera.ready();
-        a && b && c
+        // (one pipeline asked at a time: each ask that finds it still making gives its thread the core,
+        // and a slice should give it once, not three times; all three are made side by side meanwhile)
+        self.flats_pass.ready() && self.set_pass.ready() && self.camera.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
