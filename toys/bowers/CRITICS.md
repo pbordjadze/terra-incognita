@@ -54,3 +54,25 @@ tail, not UI bars; 5, thin out the evenly scattered loot so it looks like a fore
 
 The playtest of the same build (bots, December 28): mirrored play drew at the timer, and no random thumb
 ever beat the toy's side; an untouched seat played itself as well as the toy did.
+
+What round 3 changed:
+1. The courts are painted as cels (`court.rs`): the shadow the mat casts, its shade tone, its body tone
+   shifted toward the light so the shade shows only on the side away from the sun, soft pools of sun, then
+   two hundred straw stems one by one with their own shade, twigs, stems straying over a lumpy rim. No drawn
+   edge round the mat.
+2. The first second: a rosella pair is already crossing (larger, slower) and one lets a feather go at half
+   a second; the near male is already flying out after something blue.
+3. The birds' (and the things') lines are a soft self-coloured edge: a hair on the lit side, a little more
+   underneath, deep blue for the male, olive for the female, crimson for the rosella, never near-black.
+4. The tape is a flat ribbon knotted twice round the stake, its short end out, twisting as it flutters, its
+   cut end forked; a round still to win is a short tag hanging limp. The bands sit high on the shank over
+   a metal band, above feet with toes.
+5. The floor is thinner and clumped: two berries under the fruiting tree, one feather, one cap or flower,
+   a leaf and a shell, mirrored between the halves and different each round.
+Playtest: a seat a finger has played stays its player's all match (a lifted thumb leaves the bird home to
+guard); an untouched seat is a weaker bird; level at the bell she waits up to eight seconds for a lead
+(a rosella drops a feather over the very middle), then goes by everything on the courts, then a coin.
+`tests/bots.rs` holds it to bots over forty floors each way round.
+
+Round 3's evidence: `start.mp4` with sound, stills of the first second, a raid, her choice, and the match
+won. This was the last critic round.
