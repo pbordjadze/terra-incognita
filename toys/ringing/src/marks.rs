@@ -70,7 +70,12 @@ pub fn rose(st: &mut Stand, v: &View, pose: &Pose) {
         let askew = if p.good { 0.0 } else { 0.28 };
         let a = place_angle(k) + askew;
         let pts = petal(c, r * pop, a);
-        let col = if claimed { COLOURS[bell] } else { BAND };
+        let mut col = if claimed { COLOURS[bell] } else { BAND };
+        // a touch struck badly: the rose goes dull as its gold comes off
+        let dull = 0.75 * ease(pose.lost);
+        for (c, u) in col.iter_mut().zip(UNLIT) {
+            *c += (u - *c) * dull;
+        }
         st.piece(
             &pts,
             c,
