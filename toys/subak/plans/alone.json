@@ -1,3 +1,3 @@
-{"_": "Left alone: each subak plants when it suits it, one after another; the pests breed in the first fields and move down to the next ones' rice at every harvest, burning the later fields down, while rats run the bunds. The year ends with patches of hopperburn, and the next begins.", "size": [1179, 2556], "ppp": 3, "seconds": 80, "fps": 24, "events": [],
+{"_": "Left alone: each subak plants when it suits it, one after another; the pests breed in the first fields and move down to the next ones' rice at every harvest, burning the later fields down, hopping over the leaves' edges to their neighbours. The year ends with patches of hopperburn, and the next begins.", "size": [1179, 2556], "ppp": 3, "seconds": 80, "fps": 24, "events": [],
  "film": {"from": 0.0, "to": 80.0, "every": 0.166666667},
  "shots": [6.0, 20.0, 34.0, 44.0, 52.0, 60.0, 66.0, 72.0, 78.0], "audio": true}

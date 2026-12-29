@@ -2,13 +2,12 @@
 
 use toy_kit::info::{Exhibit, Style};
 
-pub const DEMO: &str = "Bali's rice terraces. Drag down to plant them together.";
+pub const DEMO: &str = "Bali's rice terraces. Drag down the leaves to plant together.";
 
-pub const RULES: [&str; 4] = [
-    "The terraces of Jatiluwih, in Bali, drink from one canal, and the fields upstream drink first.",
-    "Who keeps the pests down? Neighbours who plant together: after their harvest, the pests have no rice to go to.",
-    "Plant everyone at once, though, and the water runs out before the bottom. The rules are above.",
-    "Tap a leaf to plant it. Drag down several to plant them together.",
+pub const RULES: [&str; 3] = [
+    "A subak is the farmers who share one canal down Bali's terraces. Who keeps the pests down?",
+    "Neighbours who plant together: their fields go bare together and the pests starve. Plant all at once, and the water stops partway down. The rules are above: what if you switch one off?",
+    "Drag down the leaves to plant them.",
 ];
 
 pub const STYLE: Style = Style {

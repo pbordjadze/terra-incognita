@@ -1,11 +1,16 @@
-//! The drawing on the leaves, cut with the knife: the mountain and its rains, each subak's leaf (its canal,
-//! its plain shrine at the weir, its terraces and what grows in them), and the calendar of the year. Each
-//! drawing of the film is cut anew (`Knife`), so the lines move a little from one to the next.
+//! The drawing on the leaves, cut with the knife: the top leaf (`top.rs`: the mountain, the moon that is
+//! the year's clock, the barn that is its goal), then each subak's leaf: the canal running down the book
+//! from leaf to leaf, falling over each leaf's end to the next one's weir, its water stopping where the
+//! water runs out; its plain shrine at the weir, its terraces and what grows in them, its own landmark,
+//! and the planthoppers. Each drawing of the film is cut anew (`Knife`), so the lines move a little from
+//! one to the next.
 
+use crate::figures::{farmer, landmark};
 use crate::knife::{Knife, P};
 use crate::layout::{Layout, Leaf, HOLES};
 use crate::rice;
-use crate::sim::{self, Year, MAX, MONTH, YEAR};
+use crate::sim::{self, Year, MAX};
+use crate::top;
 
 /// What the drawing shows besides the year.
 pub struct Extra {
@@ -21,21 +26,17 @@ pub fn draw(k: &mut Knife, lay: &Layout, year: &Year, x: &Extra) {
     for l in &lay.subaks {
         k.leaf(l.a, l.b, l.h, &HOLES);
     }
-    k.leaf(lay.calendar.a, lay.calendar.b, lay.calendar.h, &HOLES);
-    for l in std::iter::once(&lay.mountain)
-        .chain(&lay.subaks)
-        .chain(std::iter::once(&lay.calendar))
-    {
+    for l in std::iter::once(&lay.mountain).chain(&lay.subaks) {
         border(k, l);
     }
-    mountain(k, &lay.mountain, year, x.t);
+    top::draw(k, &lay.mountain, year, x.t, x.tally);
     let flows = flows(year);
     for (i, l) in lay.subaks.iter().enumerate() {
         if let Some(f) = year.fields.get(i) {
             subak(k, l, i, f, flows[i], year, x.t);
         }
     }
-    calendar(k, &lay.calendar, year, x.tally);
+    rice::crossings(k, &lay.subaks, year, x.t);
 }
 
 /// The water arriving at each subak's weir (floods), upstream first.
@@ -63,152 +64,104 @@ fn border(k: &mut Knife, l: &Leaf) {
     }
 }
 
-/// The mountain leaf: Batukaru's slope and forest, clouds, the rain, the springs and the river leaving it.
-fn mountain(k: &mut Knife, l: &Leaf, y: &Year, t: f64) {
-    let h = l.h;
-    // the mountain: a long slope rising to the left, its summit off the leaf's left half
-    k.curve(40, 1.1, |u| {
-        let x = 0.03 + 0.94 * u;
-        let peak = 0.32;
-        let s = ((x - peak) / 0.45).abs().min(1.0);
-        [l.at(x, 0.0)[0], l.at(x, 0.24 + 0.62 * s.powf(0.8))[1]]
-    });
-    // the shadowed flank hatched, the lines following the slope down
-    for j in 0..34 {
-        let x = 0.34 + 0.4 * j as f64 / 34.0;
-        let s = ((x - 0.32) / 0.45).abs().min(1.0);
-        let v = 0.24 + 0.62 * s.powf(0.8);
-        let a = l.at(x, v + 0.03);
-        let b = l.at(x - 0.012, v + 0.13);
-        k.cut(a, b, 0.4);
-    }
-    // the forest on its flanks: crowns as little scallops
-    let mut r = crate::knife::Rng::new(91);
-    for j in 0..44 {
-        let x = 0.04 + 0.6 * (j as f64 + 0.5 * r.unit()) / 44.0;
-        if HOLES.iter().any(|&hu| (x - hu).abs() < 0.035) {
-            continue;
-        }
-        let s = ((x - 0.32) / 0.45).abs().min(1.0);
-        let v = 0.3 + 0.62 * s.powf(0.8) + 0.05 + 0.08 * r.unit();
-        if v > 0.88 {
-            continue;
-        }
-        let c = l.at(x, v);
-        let rr = h * (0.05 + 0.02 * r.unit());
-        k.curve(5, 0.7, |u| {
-            let a = std::f64::consts::PI * (1.0 + u);
-            [c[0] + rr * a.cos(), c[1] + rr * 0.8 * a.sin()]
-        });
-        k.cut([c[0], c[1]], [c[0], c[1] + rr * 1.2], 0.6);
-    }
-    // clouds, more and lower as it rains
-    let rain = y.rain_at(y.t);
-    let n = (2.0 + 4.0 * rain).round() as usize;
-    for j in 0..n {
-        let x = 0.12 + 0.76 * ((j as f64 * 0.37 + 0.11 + t * 0.004) % 1.0);
-        let v = 0.2 + 0.06 * ((j * 7) % 3) as f64;
-        cloud(k, l, x, v, 0.05 + 0.02 * ((j * 5) % 3) as f64);
-        // the rain from it: slanting cuts
-        let drops = (rain * 7.0) as usize;
-        for d in 0..drops {
-            let ph = ((t * 1.7 + d as f64 * 0.31 + j as f64 * 0.17) % 1.0) * 0.45;
-            let dx = (d as f64 - drops as f64 * 0.5) * 0.008;
-            let p = l.at(x + dx - ph * 0.04, v + 0.1 + ph);
-            if p[1] < l.at(0.0, 0.9)[1] {
-                k.cut(p, [p[0] - h * 0.03, p[1] + h * 0.09], 0.5);
-            }
-        }
-    }
-    // the springs at the forest's foot and the river running to the right end, into the first weir
-    let q = (y.river / y.kind.cap.max(0.1)).clamp(0.0, 1.2);
-    k.curve(24, 0.9, |u| {
-        let x = 0.56 + 0.41 * u;
-        l.at(x, 0.78 + 0.05 * (u * 9.0).sin())
-    });
-    let ripples = (3.0 + 12.0 * q) as usize;
-    for j in 0..ripples {
-        let u = ((j as f64 + t * 0.9) / ripples as f64) % 1.0;
-        let x = 0.58 + 0.38 * u;
-        let p = l.at(x, 0.84 + 0.05 * (u * 9.0).sin());
-        k.cut(p, [p[0] + h * 0.07, p[1]], 0.55);
-    }
-}
+/// The canal's banks across the leaf (v).
+const BANKS: (f64, f64) = (0.12, 0.27);
 
-fn cloud(k: &mut Knife, l: &Leaf, x: f64, v: f64, s: f64) {
-    let c = l.at(x, v);
-    let r = l.len() * s * 0.35;
-    for j in 0..4 {
-        let cx = c[0] + (j as f64 - 1.5) * r * 0.9;
-        let rr = r * (0.55 + 0.2 * ((j * 3) % 2) as f64);
-        k.curve(6, 0.75, |u| {
-            let a = std::f64::consts::PI * (1.0 + u);
-            [cx + rr * a.cos(), c[1] + rr * 0.6 * a.sin()]
-        });
-    }
-    k.cut([c[0] - r * 1.8, c[1]], [c[0] + r * 1.8, c[1]], 0.7);
-}
-
-/// A subak's leaf: the canal along its top, the shrine at its weir, its terraces.
-fn subak(k: &mut Knife, l: &Leaf, i: usize, f: &crate::sim::Field, flow: f64, y: &Year, t: f64) {
-    let rightward = i.is_multiple_of(2);
-    // u measured from the weir's end of the leaf
-    let along = |u: f64| if rightward { u } else { 1.0 - u };
-    // the canal: two banks, and water in it as far as water reaches
-    let (c0, c1) = (0.14, 0.27);
+/// The canal on a subak's leaf: it comes over the weir's end from the leaf above, runs along the top as
+/// far as its water reaches (a dark band of cut ripples), and falls over the far end to the next leaf
+/// with what is left; past where its water stops, a dry bed of stones.
+fn canal(k: &mut Knife, l: &Leaf, i: usize, f: &crate::sim::Field, flow: f64, y: &Year, t: f64) {
+    let along = along_of(i);
+    let (c0, c1) = BANKS;
     for v in [c0, c1] {
-        k.curve(30, 0.8, |u| {
+        k.curve(30, 0.9, |u| {
             l.at(0.03 + 0.94 * u, v + 0.012 * (u * 13.0 + i as f64).sin())
         });
     }
-    let q = (flow / y.kind.cap.max(0.1) * 1.4).clamp(0.0, 1.2);
-    if flow > 0.02 {
-        let n = (4.0 + 26.0 * q) as usize;
-        for j in 0..n {
-            let u = ((j as f64 + t * 1.3) / n as f64) % 1.0;
-            let x = along(0.06 + 0.9 * u);
-            let p = l.at(x, (c0 + c1) * 0.5 + 0.02 * ((j % 3) as f64 - 1.0));
-            let dl = l.len() * 0.012 * (0.6 + 0.6 * q);
-            k.cut([p[0] - dl, p[1]], [p[0] + dl, p[1]], 0.5);
-        }
-        // the fall at the far end, down to the next leaf
-        let left = (flow - f.got * f.need).max(0.0) / y.kind.cap.max(0.1);
-        if left > 0.02 {
-            let x = along(0.975);
-            let strands = (1.0 + 4.0 * left.min(1.0)) as usize;
-            for s in 0..strands {
-                let ph = (t * 2.3 + s as f64 * 0.27) % 1.0;
-                let p = l.at(x + (s as f64 - 1.0) * 0.004, c1 + 0.05 + 0.6 * ph);
-                k.cut(p, [p[0], p[1] + l.h * 0.12], 0.55);
-            }
-        }
+    let cap = y.kind.cap.max(0.1);
+    // how far the water gets: all the way if there is more than this subak takes, else it soaks away
+    let reach = if flow < 0.02 {
+        0.0
+    } else if f.need <= 0.0 || flow >= f.need {
+        1.0
     } else {
-        // a dry bed: a few stones
-        for j in 0..6 {
-            let p = l.at(along(0.1 + 0.15 * j as f64), (c0 + c1) * 0.5);
-            k.ring(p, l.h * 0.02, 0.5);
+        (0.15 + 0.85 * flow / f.need).min(1.0)
+    };
+    let q = (flow / cap * 1.6).clamp(0.25, 1.0);
+    // coming over the end from the leaf above, into the weir
+    if flow > 0.02 {
+        for s in 0..(1.0 + 3.0 * q) as usize {
+            let ph = (t * 2.3 + s as f64 * 0.27) % 1.0;
+            let p = l.at(along(0.022 + 0.006 * s as f64), 0.0 + c0 * ph);
+            k.cut(p, [p[0], p[1] + l.h * 0.06], 0.6);
         }
     }
+    let (s0, s1) = (0.04, 0.04 + 0.92 * reach);
+    for row in 0..3 {
+        let v = c0 + (c1 - c0) * (0.27 + 0.23 * row as f64);
+        let dash = 0.05;
+        let per = dash + 0.012;
+        let mut u = s0 - ((t * 0.09 * (0.5 + q) + row as f64 * 0.31) / per).fract() * per;
+        while u < s1 {
+            let a = u.max(s0);
+            let b = (u + dash).min(s1);
+            if b - a > 0.004 {
+                k.cut(l.at(along(a), v), l.at(along(b), v), 0.95);
+            }
+            u += per;
+        }
+    }
+    if reach < 1.0 {
+        // the dry bed: stones, and a crack along the mud
+        let n = ((1.0 - reach) * 12.0) as usize;
+        for j in 0..n {
+            let u = s1 + 0.03 + (0.92 - 0.92 * reach - 0.03) * (j as f64 + 0.5) / n.max(1) as f64;
+            let p = l.at(
+                along(u),
+                (c0 + c1) * 0.5 + 0.03 * (((j * 5) % 3) as f64 - 1.0),
+            );
+            k.ring(p, l.h * 0.022, 0.6);
+        }
+    }
+    // the fall over the far end to the next leaf
+    let left = (flow - f.got * f.need).max(0.0) / cap;
+    if left > 0.02 {
+        let strands = (1.0 + 4.0 * left.min(1.0)) as usize;
+        for s in 0..strands {
+            let ph = (t * 2.3 + s as f64 * 0.27) % 1.0;
+            let p = l.at(
+                along(0.975) + (s as f64 - 1.0) * 0.004,
+                c1 + 0.03 + (1.0 - c1) * ph,
+            );
+            k.cut(p, [p[0], p[1] + l.h * 0.1], 0.6);
+        }
+    }
+}
+
+/// u along leaf `i` measured from its weir's end: the weirs alternate ends, so the canal zigzags down.
+fn along_of(i: usize) -> impl Fn(f64) -> f64 {
+    let weir_left = !i.is_multiple_of(2);
+    move |u| if weir_left { u } else { 1.0 - u }
+}
+
+/// A subak's leaf: the canal along its top, the shrine at its weir, its terraces, its landmark.
+fn subak(k: &mut Knife, l: &Leaf, i: usize, f: &crate::sim::Field, flow: f64, y: &Year, t: f64) {
+    let along = along_of(i);
+    canal(k, l, i, f, flow, y, t);
     shrine(k, l, along(0.055));
-    rice::palm(
-        k,
-        l,
-        along(0.93),
-        if rightward { -1.0 } else { 1.0 },
-        (t * 0.7 + i as f64).sin(),
-    );
+    let lean = if along(0.0) < 0.5 { -1.0 } else { 1.0 };
+    landmark(k, l, i, along(0.935), lean, (t * 0.7 + i as f64).sin());
     // the farmers: setting out the seedlings as the flood ends, carrying the sheaves home after the harvest
     if let Some(p) = f.planted {
         let a = y.t - p;
         if a > sim::FLOOD * 0.4 && a < sim::FLOOD + 3.0 {
             let u = 0.2 + 0.25 * ((a - 2.0) / 6.0).clamp(0.0, 1.0);
-            rice::farmer(k, l.at(along(u), 0.66), l.h, true, t);
+            farmer(k, l.at(along(u), 0.66), l.h, true, t);
         } else if a > sim::CROP && a < sim::CROP + 4.0 && f.harvest() >= sim::GOOD {
             let u = 0.62 + 0.15 * ((a - sim::CROP) / 4.0);
-            rice::farmer(k, l.at(along(u), 0.66), l.h, false, t);
+            farmer(k, l.at(along(u), 0.66), l.h, false, t);
         }
     }
-    // the terraces: two contours of fields each side of the middle hole
     rice::edges(k, l, i);
     let plots = rice::plots(i);
     let burns = rice::patches(i, f.harm);
@@ -219,7 +172,7 @@ fn subak(k: &mut Knife, l: &Leaf, i: usize, f: &crate::sim::Field, flow: f64, y:
         rice::plot(k, l, p, f, n, [y.t, t], burned);
     }
     rice::burn(k, l, f.harm, i);
-    rice::rats(k, l, f, y, t, i);
+    rice::hoppers(k, l, f, y, t, i);
 }
 
 /// A plain shrine at the weir: a stone foot, a post, a little roof of thatch.
@@ -256,76 +209,6 @@ fn shrine(k: &mut Knife, l: &Leaf, u: f64) {
             [base[0] - w * 0.75 * (1.0 - s) + h * 0.02, top + h * 0.02],
             0.5,
         );
-    }
-}
-
-/// The calendar leaf: the year's twelve moons, the rain each brings, where the year is now, the plantings
-/// marked as they were made, and a notch for every good year.
-fn calendar(k: &mut Knife, l: &Leaf, y: &Year, tally: u32) {
-    // the year runs along the leaf, around its cord holes
-    let u_of = |t: f64| {
-        let x = (t / YEAR).clamp(0.0, 1.0);
-        if x < 0.5 {
-            0.17 + 0.33 * x * 2.0
-        } else {
-            0.585 + 0.255 * (x - 0.5) * 2.0
-        }
-    };
-    for m in 0..12 {
-        let t = (m as f64 + 0.5) * MONTH;
-        let u = u_of(t);
-        let c = l.at(u, 0.55);
-        let r = l.h * 0.12;
-        k.ring(c, r, 0.6);
-        // a dark moon every other: the months' new and full
-        if m % 2 == 1 {
-            for j in 0..3 {
-                let dy = (j as f64 - 1.0) * r * 0.5;
-                k.cut(
-                    [c[0] - r * 0.6, c[1] + dy],
-                    [c[0] + r * 0.6, c[1] + dy],
-                    0.45,
-                );
-            }
-        }
-        // the month's rain over it
-        let rain = y.rain_at(t);
-        let drops = (rain * 4.0).round() as usize;
-        for d in 0..drops {
-            let p = l.at(u - 0.012 + d as f64 * 0.008, 0.22);
-            k.cut(p, [p[0] - l.h * 0.03, p[1] + l.h * 0.1], 0.45);
-        }
-    }
-    // now: a mark under the moons, moving along
-    let now = l.at(u_of(y.t), 0.83);
-    k.path(
-        &[
-            [now[0] - l.h * 0.07, now[1] + l.h * 0.05],
-            [now[0], now[1] - l.h * 0.06],
-            [now[0] + l.h * 0.07, now[1] + l.h * 0.05],
-        ],
-        0.9,
-    );
-    // the plantings, a tick each when it was made
-    for (j, f) in y.fields.iter().enumerate() {
-        if let Some(p) = f.planted {
-            let a = l.at(u_of(p), 0.31 + 0.025 * (j % 3) as f64);
-            k.nick(a, l.h * 0.08, 1.2);
-        }
-    }
-    // the good years: notches on the right end, fives tied with a stroke across
-    let shown = tally.min(10);
-    for j in 0..shown {
-        let grp = j / 5;
-        let inn = j % 5;
-        let u = 0.03 + 0.0065 * (grp * 6 + inn) as f64;
-        if inn == 4 {
-            let a = l.at(u - 0.03, 0.75);
-            let b = l.at(u, 0.3);
-            k.cut(a, b, 0.8);
-        } else {
-            k.cut(l.at(u, 0.28), l.at(u, 0.78), 0.9);
-        }
     }
 }
 

@@ -42,11 +42,18 @@ Drawn (our numbers and simplifications, `src/sim.rs`): one crop a year where the
 a year of 72 seconds; a crop of 30 seconds (flood 5, growing 19, ripening 6); every rate (breeding, spread, dying,
 drowning, harm) and the river's size are tuned so a year plays in about a minute and a newcomer's first year,
 planted together, is gold (`src/sim_tests.rs` holds the balance: which plans win each kind of year). The pests are
-one number per subak (the real ones are many species: brown planthoppers, rats and others); the pests a harvested
-field sheds are drawn as rats running to the neighbour's leaf. A subak left untouched plants by itself at a time of
+one number per subak (the real ones are many species: brown planthoppers, rats and others), drawn as brown
+planthoppers; the ones a harvested field sheds, or that spread to a neighbour's rice, are drawn hopping over the
+leaf's edge onto the neighbour's leaf. A subak left untouched plants by itself at a time of
 its own, as farmers out of step would. Hopperburn (the brown, collapsed patches planthoppers leave) stands for all
 pest losses. The plain shrine at each leaf's weir marks where the subak takes its water; no temple, offering or rite
-is shown.
+is shown. The barn on the top leaf is a lumbung (the rice barn on posts under a tall thatch hood, with round
+guards on its posts against rats), drawn plainly; its pegs, one a subak, and the notches on its beam are ours.
+The moon crossing the top leaf once a year and waxing twelve times stands for the twelve sasih of the Balinese
+year, our simplification. The kite flown after a good year stands for Bali's dry-season kites (the kite season
+follows the harvest); it is a plain bird-shaped kite, no real festival kite's design. Each terrace leaf's
+landmark (a coconut palm, a banana, a field hut, bamboo, a heron, a duck herder's flag-pole and his ducks) is
+the kind of thing seen at the terraces' edges, drawn plainly.
 
 ## The look: prasi
 

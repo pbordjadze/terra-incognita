@@ -1,6 +1,6 @@
-//! Where the leaves lie on the screen: a lontar book opened out down the table, a leaf for the mountain and
-//! its rains at the top, a leaf for each subak down the canal (upstream first, as the terraces step down
-//! the hill), and the year's calendar at the foot.
+//! Where the leaves lie on the screen: a lontar book opened out down the table, a leaf at the top for the
+//! mountain, its rains and the village's rice barn, then a leaf for each subak down the canal (upstream
+//! first, as the terraces step down the hill).
 
 use crate::knife::P;
 
@@ -48,7 +48,6 @@ pub struct Layout {
     pub ppp: f64,
     pub mountain: Leaf,
     pub subaks: Vec<Leaf>,
-    pub calendar: Leaf,
 }
 
 impl Layout {
@@ -60,20 +59,14 @@ impl Layout {
         let top = h * 0.085;
         let foot = h * 0.955;
         let gap = |lh: f64| lh * 0.16;
-        let mh = (h * 0.13).min(lw * 0.3);
-        let ch = (h * 0.062).min(lw * 0.14);
+        let mh = (h * 0.15).min(lw * 0.34);
         let mountain = Leaf {
             a: [x0, top + mh * 0.5],
             b: [x0 + lw, top + mh * 0.5 - lw * 0.004],
             h: mh,
         };
-        let calendar = Leaf {
-            a: [x0, foot - ch * 0.5],
-            b: [x0 + lw, foot - ch * 0.5 + lw * 0.003],
-            h: ch,
-        };
         let band0 = top + mh + gap(mh);
-        let band1 = foot - ch - gap(ch);
+        let band1 = foot;
         let n = n.max(1);
         let pitch = (band1 - band0) / n as f64;
         let lh = (pitch * 0.86).min(lw * 0.3);
@@ -95,7 +88,6 @@ impl Layout {
             ppp,
             mountain,
             subaks,
-            calendar,
         }
     }
 

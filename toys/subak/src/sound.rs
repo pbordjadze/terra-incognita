@@ -361,8 +361,8 @@ impl Voice {
         let wob = 1.0 + 0.3 * toy_kit::voice::sine(self.lfo);
         let a = self.water[0].tick(n, 520.0 * wob, 0.9, sr).band;
         let b = self.water[1].tick(n, 1650.0, 0.7, sr).band;
-        let w = (a * 0.6 + b * 0.35) * water.sqrt() * 0.11;
-        let r = self.rainf.tick(n, 3800.0, 1.2, sr).low * rain * 0.05;
+        let w = (a * 0.6 + b * 0.18) * water.sqrt() * 0.075;
+        let r = self.rainf.tick(n, 3800.0, 1.2, sr).low * rain * rain * 0.035;
         let hop = if self.noise.uniform() < pests * 0.02 {
             self.noise.white() * 0.6
         } else {
@@ -385,7 +385,7 @@ impl Voice {
         }
         let l = w + r * 0.9 + tick + bub[0] + fr[0] + jaw[0] + drum + crack;
         let rr = w * 0.9 + r + tick * 0.7 + bub[1] + fr[1] + jaw[1] + drum + crack;
-        [settled(rest(soft(l * 2.4))), settled(rest(soft(rr * 2.4)))]
+        [settled(rest(soft(l * 1.2))), settled(rest(soft(rr * 1.2)))]
     }
 }
 
