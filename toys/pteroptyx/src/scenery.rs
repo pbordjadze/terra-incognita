@@ -66,7 +66,9 @@ impl Drawing<'_> {
                 ];
                 pt.disc(at(c, 2 + m), f.w * (0.42 + 0.2 * rng.f()) * s, 1.0 * k, ink);
             }
-            if f.rank as usize >= lit || light <= 0.01 {
+            // once the river is one, every far tree the beat reaches lights up with it: the whole bank
+            let joined = Bank::reached(x, r.won_for());
+            if (f.rank as usize >= lit && !joined) || light <= 0.01 {
                 continue;
             }
             for (kk, (d, _)) in self.bank.dots.iter().enumerate().take(FAR_DOTS) {

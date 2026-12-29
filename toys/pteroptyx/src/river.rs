@@ -8,6 +8,7 @@
 //! A night is a round: dusk, about eighty seconds of flashing, dawn. The river flashing as one before dawn
 //! wins the night (`won`), and the trees are laid out again, one more of them, for the next.
 
+use crate::det;
 use std::f32::consts::TAU;
 
 /// The mean time between flashes (s): "up to 4 times per second" (SOURCES.md), here a little under three.
@@ -141,12 +142,11 @@ pub struct River {
     pub order: f32,
     /// The river's mean clock (0..1: its fireflies flash, together, as it comes round).
     pub mean: f32,
-    held: f32,
+    pub(crate) held: f32,
     /// When in the night the river became one (s), if it has.
     pub won_at: Option<f32>,
-    /// Nights won, and whether one was just won (taken by the toy).
+    /// Nights won.
     pub stars: u32,
-    pub just_won: bool,
     /// Flies that flashed this step in each tree (for the sound), and the river's in all.
     pub tree_flashes: [u32; MOST_TREES],
     pub flashes: u32,
@@ -158,7 +158,7 @@ pub struct River {
 
 /// The phase response: a watcher that has just flashed waits (negative), one about to flash hurries.
 pub fn prc(phase: f32) -> f32 {
-    -(TAU * phase).sin() / TAU
+    -det::sin_tau(phase) / TAU
 }
 
 /// `x` into 0..1.
@@ -245,7 +245,6 @@ impl River {
             held: 0.0,
             won_at: None,
             stars: 0,
-            just_won: false,
             tree_flashes: [0; MOST_TREES],
             flashes: 0,
             tree_flies: [0; MOST_TREES],
@@ -286,9 +285,9 @@ impl River {
                 if !inside(&b, p) {
                     continue;
                 }
-                let a = (p[1] - tree.crown[1]).atan2(p[0] - tree.crown[0]);
-                let patch = ((wrap(a / TAU + 0.125) * PATCHES_A_TREE as f32) as usize)
-                    .min(PATCHES_A_TREE - 1);
+                let a = det::turns(p[1] - tree.crown[1], p[0] - tree.crown[0]);
+                let patch =
+                    ((wrap(a + 0.125) * PATCHES_A_TREE as f32) as usize).min(PATCHES_A_TREE - 1);
                 self.flies.push(Fly {
                     p,
                     phase: wrap(phase0 + rng.s() * 0.18),
@@ -335,7 +334,7 @@ impl River {
                 for gx in x.saturating_sub(1)..(x + 2).min(cells) {
                     for &j in &grid[gy * cells + gx] {
                         let g = &self.flies[j as usize];
-                        let d = (g.p[0] - f.p[0]).hypot(g.p[1] - f.p[1]);
+                        let d = det::len(g.p[0] - f.p[0], g.p[1] - f.p[1]);
                         if d > 0.0 && d < SEE {
                             self.near.push(j);
                         }
@@ -399,8 +398,8 @@ impl River {
             if self.age < f.out {
                 continue;
             }
-            let d = (f.p[0] - p[0]).hypot(f.p[1] - p[1]);
-            let near = (1.0 - (d / PLAYER_SEE).powi(2)).max(0.0);
+            let d = det::len(f.p[0] - p[0], f.p[1] - p[1]) / PLAYER_SEE;
+            let near = (1.0 - d * d).max(0.0);
             let w = if Some(f.tree as usize) == tree {
                 0.5 + 0.5 * near
             } else {
@@ -438,7 +437,7 @@ impl River {
         self.measure(dt);
     }
 
-    fn step_once(&mut self, dt: f32) {
+    pub(crate) fn step_once(&mut self, dt: f32) {
         self.age += dt;
         self.flashed.clear();
         self.tree_flashes = [0; MOST_TREES];
@@ -526,17 +525,17 @@ impl River {
     }
 
     /// The river's order (how nearly all its clocks agree), and the night won once it holds.
-    fn measure(&mut self, dt: f32) {
+    pub(crate) fn measure(&mut self, dt: f32) {
         let (mut c, mut s, mut n) = (0.0f32, 0.0f32, 0.0f32);
         for f in &self.flies {
             if self.age >= f.out {
-                c += (TAU * f.phase).cos();
-                s += (TAU * f.phase).sin();
+                c += det::cos_tau(f.phase);
+                s += det::sin_tau(f.phase);
                 n += 1.0;
             }
         }
-        self.order = if n > 0.0 { c.hypot(s) / n } else { 0.0 };
-        self.mean = wrap(s.atan2(c) / TAU);
+        self.order = if n > 0.0 { det::len(c, s) / n } else { 0.0 };
+        self.mean = det::turns(s, c);
         let night = self.light() > 0.5;
         if self.won_at.is_none() && night && self.order >= ONE {
             self.held += dt;
@@ -547,7 +546,6 @@ impl River {
                 // a night won with every rule on earns its star
                 if self.on.iter().all(|o| *o) {
                     self.stars += 1;
-                    self.just_won = true;
                 }
             }
         } else if self.order < ONE {
@@ -561,15 +559,15 @@ impl River {
         let mut acc = vec![(0.0f32, 0.0f32, 0.0f32); np];
         for f in &self.flies {
             if let Some(a) = acc.get_mut(f.patch as usize) {
-                a.0 += (TAU * f.phase).cos();
-                a.1 += (TAU * f.phase).sin();
+                a.0 += det::cos_tau(f.phase);
+                a.1 += det::sin_tau(f.phase);
                 a.2 += 1.0;
             }
         }
         acc.iter()
             .map(|(c, s, n)| {
                 if *n > 0.0 {
-                    (wrap(s.atan2(*c) / TAU), c.hypot(*s) / n)
+                    (det::turns(*s, *c), det::len(*c, *s) / n)
                 } else {
                     (0.0, 0.0)
                 }
@@ -614,12 +612,12 @@ impl River {
     pub fn tree_order(&self, t: usize) -> f32 {
         let (mut c, mut s, mut n) = (0.0f32, 0.0f32, 0.0f32);
         for f in self.flies.iter().filter(|f| f.tree as usize == t) {
-            c += (TAU * f.phase).cos();
-            s += (TAU * f.phase).sin();
+            c += det::cos_tau(f.phase);
+            s += det::sin_tau(f.phase);
             n += 1.0;
         }
         if n > 0.0 {
-            c.hypot(s) / n
+            det::len(c, s) / n
         } else {
             0.0
         }

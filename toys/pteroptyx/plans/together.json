@@ -1,9 +1,19 @@
-{ "_": "Two friends on their own phones: this one starts a room, the friend joins its code and flies in from the river's edge; each taps a different tree on the beat, and each hears the other's taps as a gong; the friend leaves and its firefly rises off into the dark, the river going on.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24, "lag": 0.15,
-  "events": [ {"t": 0.5, "together": "start"},
-              {"t": 3.0, "tap": "left"}, {"t": 3.72, "tap": "left"}, {"t": 4.44, "tap": "left"}, {"t": 5.16, "tap": "left"}, {"t": 5.88, "tap": "left"}, {"t": 6.6, "tap": "left"}, {"t": 7.32, "tap": "middle"}, {"t": 8.04, "tap": "middle"}, {"t": 8.76, "tap": "middle"} ],
-  "film": {"from": 0.0, "to": 16.0, "every": 0.0417, "fingers": true}, "shots": [1.0, 2.5, 5.0, 9.0, 13.5], "audio": true,
-  "friend": {
-    "events": [ {"t": 1.0, "together": "join"},
-                {"t": 3.36, "tap": "right"}, {"t": 4.08, "tap": "right"}, {"t": 4.8, "tap": "right"}, {"t": 5.52, "tap": "right"}, {"t": 6.24, "tap": "right"}, {"t": 6.96, "tap": "middle"}, {"t": 7.68, "tap": "middle"},
-                {"t": 11.5, "together": "leave"} ],
-    "film": {"from": 0.0, "to": 16.0, "every": 0.0417, "fingers": true}, "shots": [1.0, 2.5, 5.0, 9.0, 13.5] } }
+{"_": "Two friends on their own phones: this one starts a room, the friend joins its code and flies in from the river's edge; each taps the trees that disagree on the leftmost tree's beat (examples/tapper.rs, with a friend at this lag), each hearing the other's taps as a gong, until the river is one and its light grows beat by beat on both phones; then the friend leaves and its firefly rises off into the dark, the river going on.", "size": [1179, 2556], "ppp": 3, "seconds": 15.5, "fps": 24, "lag": 0.12, "events": [
+  {"t": 0.5, "together": "start"}, 
+  {"t": 1.2499, "tap": [202.3, 444.8]}, 
+  {"t": 1.8333, "tap": [222.8, 411.8]}, 
+  {"t": 2.4583, "tap": [233.4, 438.9]}, 
+  {"t": 3.0416, "tap": [186.6, 405.8]}, 
+  {"t": 3.625, "tap": [172.6, 417.1]}, 
+  {"t": 4.25, "tap": [220.4, 426.4]}, 
+  {"t": 4.8333, "tap": [177.8, 417.9]}, 
+  {"t": 5.4166, "tap": [194.2, 419.5]}, 
+  {"t": 6.0416, "tap": [220, 409.8]}], "film": {"from": 0.0, "to": 15.5, "every": 0.0417, "fingers": true}, "shots": [1.5, 4.0, 6.0, 9.0, 12.5, 15.0], "audio": true, "friend": {"events": [
+  {"t": 1.0, "together": "join"}, 
+  {"t": 3.0416, "tap": [298.9, 401.5]}, 
+  {"t": 3.9166, "tap": [226.6, 444.9]}, 
+  {"t": 4.5416, "tap": [176.9, 446.4]}, 
+  {"t": 5.125, "tap": [225.2, 427.1]}, 
+  {"t": 5.75, "tap": [307.9, 402]}, 
+  {"t": 6.3333, "tap": [192.8, 449]}, 
+  {"t": 11.5, "together": "leave"}], "film": {"from": 0.0, "to": 15.5, "every": 0.0417, "fingers": true}, "shots": [1.5, 4.0, 6.0, 9.0, 12.5, 15.0]}}

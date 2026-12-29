@@ -84,9 +84,19 @@ pub struct Me {
     pub out: bool,
 }
 
+/// How much of a player's firefly still shows `idle` seconds after it last flew: all of it for a few
+/// seconds, then it settles into the leaves.
+pub fn settled(idle: f32) -> f32 {
+    let u = ((idle - SETTLE_S) / 1.5).clamp(0.0, 1.0);
+    1.0 - u * u * (3.0 - 2.0 * u)
+}
+const SETTLE_S: f32 = 4.0;
+
 const INK: [f32; 4] = [0.012, 0.022, 0.03, 1.0];
 /// The leaves' paint by night and by day (the dark of a cel painted for night, and its daylight green).
-const LEAF: [f32; 3] = [0.034, 0.064, 0.06];
+const LEAF: [f32; 3] = [0.05, 0.088, 0.085];
+/// The lighter paint on the side the sky's light comes from.
+const LEAF_LIT: [f32; 3] = [0.085, 0.13, 0.13];
 const LEAF_DAY: [f32; 3] = [0.12, 0.2, 0.12];
 pub const GLOW: [f32; 3] = [0.78, 0.98, 0.42];
 const CORE: [f32; 3] = [0.95, 1.0, 0.7];
@@ -143,6 +153,7 @@ impl Drawing<'_> {
         for f in fliers.iter().flatten() {
             self.haze(pt, f);
         }
+        self.afterglow(pt);
         self.flies(pt);
         for f in fliers.iter().flatten() {
             self.flier(pt, f);
@@ -190,39 +201,7 @@ impl Drawing<'_> {
                 );
             }
         }
-        // the leaf masses: first every outline traced in ink, its weight as the pen gave it, then the paint
-        // inside, laid on separately, its tone uneven and never quite on the line
-        let dawn = self.river.dawn();
-        for paint in [false, true] {
-            for (b, blob) in t.blobs.iter().enumerate() {
-                let n = b as u64 * 100;
-                let mut lr = Rng(t.seed ^ (b as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
-                for m in 0..14u64 {
-                    let c = [
-                        blob.c[0] + lr.s() * blob.r[0] * 0.72,
-                        blob.c[1] + lr.s() * blob.r[1] * 0.66,
-                    ];
-                    let r = blob.r[1] * (0.36 + 0.24 * lr.f()) * s;
-                    let weight = (0.7 + 1.1 * lr.f()) * k;
-                    let tone = 0.8 + 0.4 * lr.f();
-                    let q = place(c, n + 40 + m);
-                    if !paint {
-                        pt.disc(q, r + weight, 0.7 * k, ink);
-                        continue;
-                    }
-                    let pj = self.j(base + n + 7_000 + m);
-                    let q = [q[0] + pj[0] * 1.6, q[1] + pj[1] * 1.6];
-                    let wet = tone + hash(self.d as u64, base + n + m) * 0.08;
-                    let c = [
-                        (LEAF[0] + (LEAF_DAY[0] - LEAF[0]) * dawn * dawn) * wet,
-                        (LEAF[1] + (LEAF_DAY[1] - LEAF[1]) * dawn * dawn) * wet,
-                        (LEAF[2] + (LEAF_DAY[2] - LEAF[2]) * dawn * dawn) * wet,
-                        0.5 * fade + 0.45,
-                    ];
-                    pt.disc(q, (r - 0.4 * k).max(k), 1.1 * k, c);
-                }
-            }
-        }
+        self.crown(pt, i, fade, &place);
         if !reflected {
             for r in 0..16 {
                 let x = t.foot[0] + rng.s() * t.reach[0] * 1.1;
@@ -234,6 +213,82 @@ impl Drawing<'_> {
                     0.8,
                     ink,
                 );
+            }
+        }
+    }
+
+    /// A crown's leaf masses, each inked and then painted before the next is laid over it, so the line
+    /// of every mass in front shows over the paint of those behind: scalloped, as a cel's trees are. The
+    /// pen's weight swells and thins round each; the paint goes on in two or three strokes of uneven tone,
+    /// lighter on the side the sky's light comes from, short of the line here and over it there.
+    fn crown(
+        &self,
+        pt: &mut Painter,
+        i: usize,
+        fade: f32,
+        place: &dyn Fn([f32; 2], u64) -> [f32; 2],
+    ) {
+        let t = &self.river.trees[i];
+        let k = self.view.ppp;
+        let s = self.view.s;
+        let base = (i as u64 + 1) * 10_000;
+        let dawn = self.river.dawn();
+        let day = dawn * dawn;
+        let tone_of = |c: [f32; 3], w: f32| {
+            [
+                (c[0] + (LEAF_DAY[0] - c[0]) * day) * w,
+                (c[1] + (LEAF_DAY[1] - c[1]) * day) * w,
+                (c[2] + (LEAF_DAY[2] - c[2]) * day) * w,
+            ]
+        };
+        let ink = [INK[0], INK[1], INK[2], fade];
+        let alpha = 0.5 * fade + 0.45;
+        for (b, blob) in t.blobs.iter().enumerate() {
+            let n = b as u64 * 100;
+            // the mass's shape (its dabs), the same in both passes
+            let mut lr = Rng(t.seed ^ (b as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+            let dabs: [([f32; 2], f32, f32, f32); 10] = std::array::from_fn(|m| {
+                let c = [
+                    blob.c[0] + lr.s() * blob.r[0] * 0.72,
+                    blob.c[1] + lr.s() * blob.r[1] * 0.66,
+                ];
+                let r = blob.r[1] * (0.4 + 0.26 * lr.f()) * s;
+                let weight = (0.9 + 1.4 * lr.f()) * k;
+                (place(c, n + 40 + m as u64), r, weight, 0.8 + 0.4 * lr.f())
+            });
+            // the pen's line round the mass, its weight a little more on the shadowed side
+            for (m, (q, r, weight, _)) in dabs.iter().enumerate() {
+                let sh = self.j(base + n + 3_000 + m as u64);
+                pt.disc(
+                    [q[0] + 0.35 * weight + sh[0] * 0.3, q[1] + 0.35 * weight],
+                    r + weight,
+                    0.6 * k,
+                    ink,
+                );
+            }
+            // the paint, laid on the back of the cel, a hair off the line, its tone dab by dab uneven
+            let mass = 0.85 + 0.3 * lr.f();
+            for (m, (q, r, _, tone)) in dabs.iter().enumerate() {
+                let pj = self.j(base + n + 7_000 + m as u64);
+                let q = [q[0] + pj[0] * 1.6, q[1] + pj[1] * 1.6];
+                let wet = mass * (tone + hash(self.d as u64, base + n + m as u64) * 0.08);
+                let c0 = tone_of(LEAF, wet);
+                pt.disc(
+                    q,
+                    (r - 0.3 * k).max(k),
+                    0.9 * k,
+                    [c0[0], c0[1], c0[2], alpha],
+                );
+            }
+            // a lighter stroke or two toward the sky, and the dry brush dragged across
+            for (m, (q, r, _, tone)) in dabs.iter().enumerate().take(4) {
+                let pj = self.j(base + n + 8_000 + m as u64);
+                let c1 = tone_of(LEAF_LIT, mass * tone);
+                let at = [q[0] - 0.3 * r + pj[0] * 2.0, q[1] - 0.32 * r + pj[1] * 2.0];
+                pt.disc(at, r * 0.42, r * 0.4, [c1[0], c1[1], c1[2], 0.4 * alpha]);
+                let a = [at[0] - r * 0.4, at[1] + r * 0.12];
+                let e = [at[0] + r * 0.45, at[1] - r * 0.1];
+                pt.line(a, e, 0.8 * k, 0.8 * k, [c1[0], c1[1], c1[2], 0.35 * alpha]);
             }
         }
     }
@@ -336,33 +391,63 @@ impl Drawing<'_> {
         );
     }
 
+    /// Once the river is one, its trees keep a glow between flashes, rising beat by beat (`sheen`): the
+    /// paint of the light laid over each crown in a soft wash of the fireflies' green, brightest as they
+    /// flash.
+    fn afterglow(&self, pt: &mut Painter) {
+        let g = self.sheen;
+        if g <= 0.01 {
+            return;
+        }
+        let v = self.view;
+        for (i, t) in self.river.trees.iter().enumerate() {
+            let a = g * (0.035 + 0.08 * self.flashing);
+            // a wash over each leaf mass, so the light keeps the crown's own shape
+            for (b, blob) in t.blobs.iter().enumerate() {
+                let q = v.px(blob.c);
+                let j = self.j(60_000 + i as u64 * 20 + b as u64);
+                let r = blob.r[0] * v.s * 1.25;
+                let q = [q[0] + j[0] * 2.0, q[1] + j[1] * 2.0];
+                pt.glow(q, q, r, r * 0.8, [GLOW[0], GLOW[1], GLOW[2], a]);
+                let m = v.mirror(q);
+                pt.glow(m, m, r, r * 0.9, [GLOW[0], GLOW[1], GLOW[2], a * 0.45]);
+            }
+        }
+    }
+
     fn flies(&self, pt: &mut Painter) {
         let light = self.river.light();
         if light <= 0.01 {
             return;
         }
         let every = if self.sheen > 0.3 { 2 } else { 3 };
+        // a won river's flashes linger and grow, beat by beat
+        let window = FLASH_S * (1.0 + 0.9 * self.sheen);
+        let big = 1.0 + 0.35 * self.sheen;
         for (i, f) in self.river.flies.iter().enumerate() {
-            if f.lit < FLASH_S {
-                let b = light * (1.0 - f.lit / FLASH_S * 0.5);
+            if f.lit < window {
+                let b = light * (1.0 - f.lit / window * 0.5);
                 let j = self.j(20_000 + i as u64);
                 let q = self.view.px(f.p);
                 self.light(
                     pt,
                     [q[0] + j[0] * 0.6, q[1] + j[1] * 0.6],
                     b,
-                    1.0,
+                    big,
                     i % every == 0,
                 );
             }
         }
     }
 
-    /// Every player's firefly as drawn now: the friends' (coming, here, going) and yours.
+    /// Every player's firefly as drawn now: the friends' (coming, here, going) and yours. A firefly left
+    /// alone a few seconds settles into its tree, as the perched ones are, and is gone from sight; a tap
+    /// flies it out again. By dawn none shows: the fireflies have gone in with the light.
     fn fliers(&self) -> [Option<Flier>; 8] {
         let mut out: [Option<Flier>; 8] = Default::default();
+        let light = self.river.light();
         for (slot, f) in out.iter_mut().zip(self.friends.iter().take(7)) {
-            *slot = Some(match f.gone {
+            let mut fl = match f.gone {
                 Some(g) => Flier::going(f.p, g.min(GO_S), f.seat),
                 None if f.here < COME_S && f.flew >= f.here => {
                     Flier::coming(f.from, f.p, f.here, f.seat)
@@ -370,11 +455,18 @@ impl Drawing<'_> {
                 // just arrived, not yet flashed: it flashes once, to say it is here
                 None if f.flew >= f.here => Flier::tapped(f.p, f.p, 9.0, f.here - COME_S, f.seat),
                 None => Flier::tapped(f.from, f.p, f.flew, f.lit, f.seat),
-            });
+            };
+            if f.gone.is_none() {
+                fl.fade *= settled(f.flew.min(f.here));
+            }
+            fl.fade *= light;
+            *slot = Some(fl);
         }
         if self.me.out {
             let m = self.me;
-            out[7] = Some(Flier::tapped(m.from, m.p, m.flew, m.lit, self.my_seat));
+            let mut fl = Flier::tapped(m.from, m.p, m.flew, m.lit, self.my_seat);
+            fl.fade *= settled(m.flew) * light;
+            out[7] = Some(fl);
         }
         out
     }

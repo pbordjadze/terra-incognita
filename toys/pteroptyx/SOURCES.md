@@ -67,7 +67,10 @@ How the toy follows these (`river.rs`):
   distance, stand more berembang trees down the river, some with fireflies keeping rhythms of their own.
   Once your trees flash as one, the far trees take up the same beat one after another outward from the
   middle (a wave about a third of the river's width a second, our figure), so the whole bank ends the night
-  flashing together; each night won lights more of them. A far tree is drawn with one clock for all its
+  flashing together; each night won lights more of them, and once your river is one every far tree the
+  beat reaches lights with it, the whole bank. A won river's light grows beat by beat for five seconds
+  (its flashes linger longer, a wash of their green holds over each crown and in the water between
+  flashes) and holds until dawn takes it: ours, for the game's best moment. A far tree is drawn with one clock for all its
   fireflies, spread a little round it, not a clock each. Whether a real riverbank comes into one rhythm
   this way we did not find in a fetched source.
 - Between one night and the next the boat moves on: the trees slide off through the day and the next
@@ -108,7 +111,9 @@ How the toy follows these:
   reverse sides of the cels" (Traditional animation, Wikipedia,
   https://en.wikipedia.org/wiki/Traditional_animation). So each leaf mass is an ink line of its own weight
   with the paint inside it laid separately, a little off the line and uneven in tone, both done again for
-  every drawing (`cel.rs`). How Payut himself inked and painted, the pages above don't say.
+  every drawing (`cel.rs`). Each mass is inked and painted before the next is laid over it, so only the
+  line of the mass in front shows, scalloped; the paint goes on in a flat coat and a lighter stroke toward
+  the sky, dragged dry across it (our reading of a painted cel tree, not from the pages above). How Payut himself inked and painted, the pages above don't say.
 - Over the boat, from the near bank, the fronds of the nipa palm, inked dark against the sky: "It is the
   only palm considered adapted to the mangrove biome"; "Nipa palms grow in soft mud and slow-moving tidal
   and river waters"; "it prefers the brackish waters of estuaries"; "The leaves extend up to 9 metres (30
@@ -144,7 +149,8 @@ How the toy follows these (`sound.rs`), and what is drawn:
 
 - Your tap is a ranat ek bar struck with a hard mallet, doubled at the octave (our reading of how the ranat
   is often played; the page doesn't say), over a low bar of the same degree; a friend's tap is a khong wong
-  gong. A friend coming is a run of three gongs rising, one going two falling (ours). Each tree's own flashes,
+  gong. Each tap lands with a small stroke of the ching too (closed for yours, open for a friend's; ours).
+  A friend coming is a run of three gongs rising, one going two falling (ours). Each tree's own flashes,
   when its fireflies flash together, are a softer, lower bar (a ranat thum: our choice, not on the pages
   above), so a river in many rhythms ripples and a river in one strikes one chord on the beat.
 - Once the river nearly agrees, the ching marks its beat, struck as the river's mean clock comes round
@@ -157,18 +163,25 @@ How the toy follows these (`sound.rs`), and what is drawn:
 ## Playing together
 
 Friends join by a code or a link (toy-kit `together`), each a firefly on the same river on their own
-phone. Every phone runs the river itself; taps cross the line with their moment on a shared clock, so a tap
-a third of a second late still nudges the river as it would have then; the keeper (the lowest seat) shares
-the night and each patch of crown's phase a few times a second, and the others follow gently (`net.rs`).
+phone, and every phone shows the same river at the same moment (`sim.rs`, `net.rs`). The river moves in
+ticks of a 120th of a second on a shared clock the keeper (the lowest seat) sets; every tap and switch is
+numbered by the keeper at its own tick and sent to all, and a phone that hears of one for a tick it has
+passed goes back to what it kept a moment before and plays on again with it. The river's arithmetic is the
+same to the bit on every platform (`det.rs`: no library sine or exp in it), so the same inputs give the
+same fireflies lit. A phone that comes, or whose river ever differs from the keeper's fingerprint, is sent
+the keeper's whole river (`snap.rs`). Your own tap answers at once, as a guess, and is put right when the
+keeper's numbered copy comes back.
 Each player's firefly has a colour of its own by seat, the same on every phone (seat 0 amber, seat 1 blue,
 then rose and violet): a tap flies it to the tree in a short arc with a painted trail, and its flash is a
 burst of that colour, a ring spreading as far as the fireflies that see it, and a haze of it over the tree
 it nudged, so you can see what a friend did and where. A friend coming flies in from the river's edge and
-flashes once; one going rises off into the dark, and the river goes on.
+flashes once; one going rises off into the dark, and the river goes on. A firefly left a few seconds
+settles into its tree and is gone from sight until it flies again, and by dawn none shows.
 
 ## Tools
 
-- `examples/tapper.rs`: a steady tapper for a plan (`plans/night.json`'s taps came from it); run as its
-  header says.
+- `examples/tapper.rs`: a steady tapper for a plan (`plans/night.json`'s taps came from it, and
+  `plans/together.json`'s with a friend tapping beside it); run as its header says.
+- `examples/step_cost.rs`: what a tick of river costs (the going back in `sim.rs` plays many in a frame).
 - `tools/toys/pteroptyx/gates.sh`: the monkey and every plan in one run, each film made into an MP4 at once
   so the frames never fill the disk; run as its header says.

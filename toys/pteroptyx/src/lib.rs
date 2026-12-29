@@ -12,16 +12,20 @@
 
 pub mod bank;
 pub mod cel;
+pub mod det;
 pub mod net;
 pub mod players;
 pub mod river;
 mod scenery;
+pub mod sim;
+pub mod snap;
 pub mod sound;
 
-use bank::{Bank, PARALLAX};
+use bank::PARALLAX;
 use cel::{Drawing, Me, View};
 use net::Net;
-use river::{River, Rng, MOST_TREES, PERIOD};
+use river::{River, MOST_TREES, PERIOD};
+use sim::World;
 use sound::{Ears, Sound};
 use std::sync::Arc;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -38,10 +42,11 @@ const DRAWINGS_HZ: f64 = 24.0;
 const MOST: u8 = 4;
 /// The seconds of night run before the toy opens, so it opens already flashing.
 const AHEAD_S: f32 = 8.0;
+/// How long a won river's light takes to grow to its whole (s): a dozen beats and more.
+const GLORY_S: f32 = 5.0;
 
 pub struct Pteroptyx {
-    river: River,
-    bank: Bank,
+    world: World,
     net: Net,
     me: Me,
     view: View,
@@ -64,6 +69,11 @@ pub struct Pteroptyx {
     last_mean: f32,
     /// Your seat in the last room (your firefly's colour: kept when you leave).
     seat: u8,
+    /// The night last drawn, and the last night whose winning was heard.
+    night_seen: u32,
+    won_heard: Option<u32>,
+    /// The most stars this phone has seen its sky hold (what it saves).
+    best_stars: u32,
 }
 
 fn stack_texture(ctx: &Ctx) -> wgpu::TextureView {
@@ -89,27 +99,27 @@ fn view_of(ctx: &Ctx) -> View {
     View::new(ctx.width as f32, ctx.height as f32, ctx.ppp as f32)
 }
 
-/// The next night's seed (kept under 2^32: it crosses the line as a JSON number).
 /// The river the toy opens on: the first night, already flashing (run ahead in `warm`'s slices).
 pub fn opening() -> River {
-    let mut river = River::new(0, 0x5e1a_0001);
-    while run_ahead(&mut river) {}
-    river
+    opening_world().river
+}
+
+/// The opening river with its far bank, as the toy opens on it.
+pub fn opening_world() -> World {
+    let mut world = World::new(River::new(0, 0x5e1a_0001));
+    while run_ahead(&mut world) {}
+    world
 }
 
 /// A slice of the opening's run ahead (a quarter of a second of night): whether there is more to run.
-fn run_ahead(river: &mut River) -> bool {
-    for _ in 0..15 {
-        if river.age >= AHEAD_S {
+fn run_ahead(world: &mut World) -> bool {
+    for _ in 0..30 {
+        if world.river.age >= AHEAD_S {
             return false;
         }
-        river.step(1.0 / 60.0);
+        world.run(1);
     }
-    river.age < AHEAD_S
-}
-
-fn next_seed(seed: u64) -> u64 {
-    Rng(seed).bits() & 0xffff_ffff
+    world.river.age < AHEAD_S
 }
 
 impl Pteroptyx {
@@ -128,18 +138,19 @@ impl Pteroptyx {
         self.me.lit = 0.0;
         self.me.flew = 0.0;
         self.me.out = true;
-        self.river.pulse(p, 0.0);
+        self.net.tap(&mut ctx.together, &mut self.world, p, self.t);
         let tree = self
+            .world
             .river
             .tree_near(p)
             .unwrap_or_else(|| self.nearest_tree(p));
         self.ears.tap[tree.min(MOST_TREES - 1)].add(1.0);
-        self.net.tap(&mut ctx.together, p, self.t);
         ctx.haptic();
     }
 
     fn nearest_tree(&self, p: [f32; 2]) -> usize {
-        self.river
+        self.world
+            .river
             .trees
             .iter()
             .enumerate()
@@ -154,9 +165,10 @@ impl Pteroptyx {
     /// The sound's ears: each tree flashing together a note, the river on one beat the ching.
     fn listen(&mut self, dt: f32) {
         let fall = (-dt / 0.05).exp();
-        let r = &self.river;
+        let r = &self.world.river;
+        let fresh = self.world.fresh;
         for t in 0..r.trees.len().min(MOST_TREES) {
-            self.burst[t] = self.burst[t] * fall + r.tree_flashes[t] as f32;
+            self.burst[t] = self.burst[t] * fall + fresh.tree_flashes[t] as f32;
             let count = r.tree_flies[t].max(1) as f32;
             if self.burst[t] > count * 0.3 && self.t - self.sounded[t] > PERIOD as f64 * 0.6 {
                 self.sounded[t] = self.t;
@@ -165,7 +177,7 @@ impl Pteroptyx {
             let x = (r.trees[t].crown[0] * 2.0 - 1.0) * 0.75;
             self.ears.pans[t].set(x);
         }
-        self.all = self.all * fall + r.flashes as f32;
+        self.all = self.all * fall + fresh.flashes as f32;
         // the ching on the beat itself: the moment the river's mean clock comes round, its fireflies
         // flashing together; louder once the river is one
         let round = self.last_mean > 0.7 && r.mean < 0.3;
@@ -182,7 +194,8 @@ impl Pteroptyx {
 
     fn compose(&mut self, ctx: &Ctx, enc: &mut wgpu::CommandEncoder, d: i64) {
         let v = self.view;
-        let lit = (self.all / self.river.flies.len().max(1) as f32).min(1.0) * self.river.light();
+        let lit = (self.all / self.world.river.flies.len().max(1) as f32).min(1.0)
+            * self.world.river.light();
         let sheen = self.sheen();
         let m = if self.motion { 1.0 } else { 0.0 };
         let params = BackdropParams {
@@ -191,11 +204,11 @@ impl Pteroptyx {
             center: [0.0, 0.0],
             p: [
                 (d % 997) as f32,
-                self.river.dawn(),
+                self.world.river.dawn(),
                 v.ppp,
                 v.water(),
                 lit,
-                self.river.travel() * PARALLAX * v.s,
+                self.world.river.travel() * PARALLAX * v.s,
                 m,
                 sheen,
             ],
@@ -203,8 +216,8 @@ impl Pteroptyx {
         self.board
             .render(&ctx.gpu, enc, &self.stack, self.size, &params);
         Drawing {
-            river: &self.river,
-            bank: &self.bank,
+            river: &self.world.river,
+            bank: &self.world.bank,
             view: v,
             d,
             boil: self.motion,
@@ -221,29 +234,29 @@ impl Pteroptyx {
 }
 
 impl Pteroptyx {
-    /// How much a won river's light the water catches (0 until it is one, up over a second and a half).
+    /// How much a won river's light the water, the air and the far bank catch: 0 until it is one, then
+    /// growing beat by beat over `GLORY_S`, and held until dawn takes the light.
     fn sheen(&self) -> f32 {
-        self.river
-            .won_for()
-            .map_or(0.0, |w| (w / 1.5).clamp(0.0, 1.0))
-            * self.river.light()
+        self.world.river.won_for().map_or(0.0, |w| {
+            let u = (w / GLORY_S).clamp(0.0, 1.0);
+            u * (2.0 - u)
+        }) * self.world.river.light()
     }
 }
 
 impl Toy for Pteroptyx {
     // (both pipelines made on threads of their own; `&`, not `&&`, so both are polled)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        let ahead = self.river.age < AHEAD_S && run_ahead(&mut self.river);
+        let ahead = self.world.river.age < AHEAD_S && run_ahead(&mut self.world);
         !ahead & self.board.ready() & self.camera.ready()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let river = River::new(0, 0x5e1a_0001);
+        let world = World::new(River::new(0, 0x5e1a_0001));
         let stack = stack_texture(ctx);
         let ears = Arc::new(Ears::default());
         Ok(Pteroptyx {
-            river,
-            bank: Bank::default(),
+            world,
             net: Net::default(),
             me: Me::default(),
             view: view_of(ctx),
@@ -268,6 +281,9 @@ impl Toy for Pteroptyx {
             beat_at: 0.0,
             last_mean: 0.0,
             seat: 0,
+            night_seen: 0,
+            won_heard: None,
+            best_stars: 0,
         })
     }
 
@@ -298,10 +314,12 @@ impl Toy for Pteroptyx {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = (dt as f32).clamp(0.0, 0.1);
         self.t = t;
-        self.river.step(dt);
-        let heard = self.net.tick(&mut ctx.together, &mut self.river, t, dt);
+        let heard = self.net.tick(&mut ctx.together, &mut self.world, t, dt);
+        self.world.advance(self.net.target(t));
+        self.net.after(&self.world);
         for (p, _) in &heard.taps {
             let tree = self
+                .world
                 .river
                 .tree_near(*p)
                 .unwrap_or_else(|| self.nearest_tree(*p));
@@ -314,25 +332,26 @@ impl Toy for Pteroptyx {
         if heard.went {
             self.ears.went.add(1.0);
         }
-        if self.river.day_over() {
-            let (night, seed) = (self.river.night + 1, next_seed(self.river.seed));
-            let stars = self.river.stars;
-            let on = self.river.on;
-            self.river.lay_out(night, seed);
-            self.river.stars = stars;
-            self.river.on = on;
+        let r = &self.world.river;
+        if r.night != self.night_seen {
             // the boat has moved on: your firefly flies from it again
+            self.night_seen = r.night;
             self.me.out = false;
         }
-        if std::mem::take(&mut self.river.just_won) {
+        if r.won_at.is_some() && r.on.iter().all(|o| *o) && self.won_heard != Some(r.night) {
+            self.won_heard = Some(r.night);
             self.ears.won.add(1.0);
             ctx.haptic();
+        }
+        self.best_stars = self.best_stars.max(r.stars);
+        if !ctx.together.with_friends() && r.stars < self.best_stars {
+            // alone again: your own sky's stars, if a friend's held fewer
+            self.world.river.stars = self.best_stars;
         }
         if let Some(s) = ctx.together.me() {
             self.seat = s;
         }
-        self.bank.step(dt, &self.river);
-        self.view.pan = self.river.pan();
+        self.view.pan = self.world.river.pan();
         self.me.lit += dt;
         self.me.flew += dt;
         self.listen(dt);
@@ -373,7 +392,7 @@ impl Toy for Pteroptyx {
     fn save(&self) -> Option<String> {
         Some(format!(
             "{} {} {}",
-            self.river.night, self.river.seed, self.river.stars
+            self.world.river.night, self.world.river.seed, self.world.river.stars
         ))
     }
 
@@ -386,13 +405,14 @@ impl Toy for Pteroptyx {
             if night < 100_000
                 && seed <= 0xffff_ffff
                 && stars < 100_000
-                && night != self.river.night as u64
+                && night != self.world.river.night as u64
             {
-                self.river.lay_out(night as u32, seed);
-                self.river.age = AHEAD_S;
+                self.world.river.lay_out(night as u32, seed);
+                self.world.river.age = AHEAD_S;
             }
             if stars < 100_000 {
-                self.river.stars = stars as u32;
+                self.world.river.stars = stars as u32;
+                self.best_stars = stars as u32;
             }
         }
     }
@@ -408,25 +428,26 @@ impl Toy for Pteroptyx {
             [q[0] as f64 / k, q[1] as f64 / k]
         };
         let mut a: Vec<(String, [f64; 2])> = self
+            .world
             .river
             .trees
             .iter()
             .enumerate()
             .map(|(i, t)| (format!("tree{i}"), pt(t.crown)))
             .collect();
-        let n = self.river.trees.len();
+        let n = self.world.river.trees.len();
         if n > 0 {
-            a.push(("left".into(), pt(self.river.trees[0].crown)));
-            a.push(("middle".into(), pt(self.river.trees[n / 2].crown)));
-            a.push(("right".into(), pt(self.river.trees[n - 1].crown)));
+            a.push(("left".into(), pt(self.world.river.trees[0].crown)));
+            a.push(("middle".into(), pt(self.world.river.trees[n / 2].crown)));
+            a.push(("right".into(), pt(self.world.river.trees[n - 1].crown)));
         }
         a.push(("water".into(), pt([0.5, 0.8])));
         a
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let n = self.river.trees.len();
-        let tree = self.river.trees.get(n / 2)?;
+        let n = self.world.river.trees.len();
+        let tree = self.world.river.trees.get(n / 2)?;
         let k = self.view.ppp as f64;
         let q = self.view.px(tree.crown);
         let at = [q[0] as f64 / k, q[1] as f64 / k];
@@ -455,10 +476,9 @@ impl Toy for Pteroptyx {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Fireflies on the berembang trees of the Selangor River, at Kampung Kuantan. The rules are above.",
-            "How does a whole tree flash at once? Each firefly nudges its own clock toward the flashes it sees. Trees too far apart keep rhythms of their own.",
-            "Tap a tree to fly there and flash. Tap one tree on another's beat and it comes round. Make the river one before dawn.",
-            "Play together, and each of you is a firefly on the same river.",
+            "Fireflies on the berembang trees of the Selangor River. How does a whole tree flash at once?",
+            "Each firefly nudges its clock toward the flashes it sees. The rules are above: what if each could see the whole river?",
+            "Tap one tree on another's beat. Make the river one before dawn, alone or together.",
         ]))
     }
 
@@ -467,12 +487,13 @@ impl Toy for Pteroptyx {
     }
 
     fn switches(&self) -> Vec<Switch> {
-        Switch::all(&river::RULES, &self.river.on)
+        Switch::all(&river::RULES, &self.world.river.on)
     }
 
-    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        if let Some(r) = self.river.on.get_mut(i) {
-            *r = on;
+    fn set_switch(&mut self, ctx: &mut Ctx, i: usize, on: bool) {
+        if i < self.world.river.on.len() && self.world.river.on[i] != on {
+            self.net
+                .switch(&mut ctx.together, &mut self.world, i as u8, on, self.t);
         }
     }
 }

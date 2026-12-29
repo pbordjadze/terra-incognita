@@ -1,8 +1,8 @@
 //! The sound: the 1955 film it is drawn after was silent, and its policeman sways to music in the manner
 //! of Thai classical dancers, so the river is played as a Thai *piphat* ensemble would play it, made live:
 //! - your tap a *ranat ek* bar (rosewood, a hard mallet), doubled at the octave and sounded over a low
-//!   bar of the same degree, the tree you tap its note;
-//! - a friend's tap a *khong wong* kettle gong, bronze and long;
+//!   bar of the same degree, the tree you tap its note, with the ching's small closed stroke on it;
+//! - a friend's tap a *khong wong* kettle gong, bronze and long, with an open ching;
 //! - each tree's flashes, when its fireflies flash together, a soft lower bar (*ranat thum*) for that tree,
 //!   so a river in many rhythms ripples and a river in one strikes one chord on the beat;
 //! - once the river nearly agrees, the *ching*, the small cymbals that keep the ensemble's time, on the
@@ -51,7 +51,7 @@ const RANAT_THUM: f32 = 196.0;
 const KHONG: f32 = 294.0;
 
 const MODES: usize = 5;
-const VOICES: usize = 36;
+const VOICES: usize = 48;
 
 #[derive(Clone, Copy, Default)]
 struct Mode {
@@ -205,11 +205,15 @@ impl Sound {
                 self.strike(&BAR, hz * 2.0, false, 0.14, 0.9, p, 0.0, sr);
                 // and under it, the same degree on a low bar, so a tap has a body
                 let low = step(RANAT_THUM, DEGREES[t]) * 2.0;
-                self.strike(&LOW_BAR, low, false, 0.22, 1.1, p, 0.0, sr);
+                self.strike(&LOW_BAR, low, false, 0.26, 1.2, p, 0.0, sr);
+                // and the ching's small closed stroke on it, the cymbals' "chap", so a tap lands
+                self.strike(&CHING, 0.0, true, 0.075, 0.12, p * 0.5, 0.0, sr);
             }
             if self.ears.friend[t].take() > 0.0 {
                 let hz = step(KHONG, DEGREES[t]);
                 self.strike(&GONG, hz, false, 0.3, 1.0, p, 0.0, sr);
+                // a friend's lands with the ching too, open, so it rings on a little
+                self.strike(&CHING, 0.0, true, 0.06, 0.35, p * 0.5, 0.0, sr);
             }
             if self.ears.group[t].take() > 0.0 && light > 0.05 {
                 let hz = step(RANAT_THUM, DEGREES[t]);

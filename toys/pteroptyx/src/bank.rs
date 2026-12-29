@@ -8,10 +8,11 @@
 //! little round it (`spread`: wide while it keeps its own time, narrow once it has joined), rather than a
 //! clock each. The far trees, how many, and the wave's pace are invented (SOURCES.md).
 
+use crate::det;
 use crate::river::{toward, wrap, River, Rng, FLASH_S, PERIOD, WATER};
 
 /// Far trees in one stretch of bank (they repeat along the river every `SPAN`).
-pub const FAR_TREES: usize = 40;
+pub const FAR_TREES: usize = 64;
 /// Fireflies drawn on each.
 pub const FAR_DOTS: usize = 40;
 /// The stretch of bank (world units) the far trees cover before they repeat.
@@ -19,7 +20,7 @@ const SPAN: f32 = 2.8;
 /// The far bank moves past at this fraction of the near trees' pace (it is further off).
 pub const PARALLAX: f32 = 0.35;
 /// How many far trees have fireflies on the first night, and how many more each night won adds.
-const LIT_FIRST: usize = 14;
+const LIT_FIRST: usize = 24;
 const LIT_A_STAR: usize = 5;
 /// How fast the beat spreads down the bank once the near river is one (world units a second), and how
 /// soon the first far trees take it up (s).
@@ -44,8 +45,8 @@ pub struct Far {
 pub struct Bank {
     pub trees: Vec<Far>,
     /// The river's mean clock last step, and its pace as it has been seen to run (turns a second).
-    last_mean: f32,
-    pace: f32,
+    pub(crate) last_mean: f32,
+    pub(crate) pace: f32,
     /// Each firefly's place in its crown (-1..1 each way) and how far its clock stands from the tree's
     /// (-1..1, times the tree's spread): the same for every far tree, turned by its seed when drawn.
     pub dots: [([f32; 2], f32); FAR_DOTS],
@@ -95,6 +96,11 @@ impl Bank {
         x - (x / SPAN).floor() * SPAN - 0.2
     }
 
+    /// Whether the beat of a river won `won` seconds ago has come down the bank to a far tree at `x`.
+    pub fn reached(x: f32, won: Option<f32>) -> bool {
+        won.is_some_and(|s| s > WAVE_FROM + (x - 0.5).abs() / WAVE)
+    }
+
     /// How many far trees have fireflies, by nights won.
     pub fn lit(stars: u32) -> usize {
         (LIT_FIRST + LIT_A_STAR * stars.min(100) as usize).min(FAR_TREES)
@@ -115,7 +121,7 @@ impl Bank {
         if dt > 0.0 && river.order > 0.5 {
             let seen = wrap(river.mean - self.last_mean) / dt;
             if (1.5..6.0).contains(&seen) {
-                self.pace += (seen - self.pace) * (1.0 - (-dt * 2.0).exp());
+                self.pace += (seen - self.pace) * (1.0 - det::exp_neg(-dt * 2.0));
             }
         }
         self.last_mean = river.mean;
@@ -123,10 +129,7 @@ impl Bank {
         for i in 0..self.trees.len() {
             let x = self.x_of(i, travel);
             let f = &mut self.trees[i];
-            let reached = match won {
-                Some(s) => s > WAVE_FROM + (x - 0.5).abs() / WAVE,
-                None => false,
-            };
+            let reached = Bank::reached(x, won);
             let (aim_spread, pull) = if !nudging {
                 (0.5, 0.0)
             } else if reached || (everyone && river.order > 0.6) {
@@ -134,12 +137,12 @@ impl Bank {
             } else {
                 (0.14, 0.0)
             };
-            f.spread += (aim_spread - f.spread) * (1.0 - (-dt * 1.5).exp());
+            f.spread += (aim_spread - f.spread) * (1.0 - det::exp_neg(-dt * 1.5));
             // a tree that has joined keeps the river's pace and comes round to its beat
             f.phase = wrap(f.phase + if pull > 0.0 { pace } else { f.rate } * dt);
             if pull > 0.0 {
                 let d = toward(f.phase, river.mean);
-                f.phase = wrap(f.phase + d * (1.0 - (-dt * pull).exp()));
+                f.phase = wrap(f.phase + d * (1.0 - det::exp_neg(-dt * pull)));
             }
         }
     }
