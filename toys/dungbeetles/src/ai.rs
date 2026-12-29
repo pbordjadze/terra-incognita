@@ -1,7 +1,8 @@
 //! The veld's own player, for a half no finger has landed in (and both before anyone touches): it rolls
 //! straight for home, goes for the rival's ball when the rival is ahead and near, and fetches a ball when
 //! it has none. It looks again only a few times a second, as a person's eye does, and hammers a wrestle a
-//! little slower than a quick thumb.
+//! little slower than a quick thumb. In a match, a half no finger has played gets it gently (`Game::weak`):
+//! it looks less often, never raids, and its dances as often as not take no bearing for home.
 
 use crate::beetle::Doing;
 use crate::game::{dist, Game, DANCE, HOME, STEAL};

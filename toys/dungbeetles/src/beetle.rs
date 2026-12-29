@@ -129,7 +129,58 @@ impl Default for Beetle {
     }
 }
 
+/// A beetle is drawn a little larger than life against its ball, to be read across a phone.
+pub const BODY: f64 = 1.25;
+
 impl Beetle {
+    /// Where it is drawn: its middle (shaken in a wrestle by `jig`), the way it faces and its left
+    /// (points). On top of its ball (dancing, or `dancing` on after a win) it faces the way it turns.
+    pub fn frame(&self, jig: f64, dancing: bool) -> ([f64; 2], [f64; 2], [f64; 2]) {
+        let on_top = matches!(self.doing, Doing::Dancing { .. }) || dancing;
+        let face = if on_top { self.spin } else { self.facing };
+        let a = dir(face);
+        let n = [-a[1], a[0]];
+        ([self.p[0] + n[0] * jig, self.p[1] + n[1] * jig], a, n)
+    }
+
+    /// How far a wrestle shakes it from side to side (points).
+    pub fn jig(&self, u: f64) -> f64 {
+        if self.doing == Doing::Wrestling {
+            (self.gait * 3.1).sin() * 1.2 * u
+        } else {
+            0.0
+        }
+    }
+
+    /// Its six legs, each hip, knee and foot (points), stepping in a tripod gait.
+    pub fn legs(&self, u: f64, jig: f64, dancing: bool) -> [[[f64; 2]; 3]; 6] {
+        let (c, a, n) = self.frame(jig, dancing);
+        let u = u * BODY;
+        let at = |f: f64, s: f64| {
+            [
+                c[0] + a[0] * f * u + n[0] * s * u,
+                c[1] + a[1] * f * u + n[1] * s * u,
+            ]
+        };
+        let mut out = [[[0.0; 2]; 3]; 6];
+        for (si, side) in [-1.0f64, 1.0].into_iter().enumerate() {
+            for (j, (fx, reach)) in [(3.2, 1.0), (0.6, 0.0), (-1.8, -1.0)].iter().enumerate() {
+                let half = if side > 0.0 {
+                    std::f64::consts::PI
+                } else {
+                    0.0
+                };
+                let step = (self.gait + j as f64 * 2.1 + half).sin();
+                out[si * 3 + j] = [
+                    at(*fx, side * 2.6),
+                    at(fx + reach * 3.0 + step * 1.4, side * 6.6),
+                    at(fx + reach * 6.5 + step * 2.2, side * (8.5 - reach.abs())),
+                ];
+            }
+        }
+        out
+    }
+
     /// Behind its ball as it rolls it: hind legs up on the ball, head down, facing back the way it pushes.
     pub fn place_behind(&mut self, b: &Ball, u: f64) {
         let d = dir(self.heading);
@@ -244,14 +295,14 @@ impl Game {
         let holds = self.holds();
         let near = 14.0 * self.u;
         let m = self.middle();
-        let rolling = self.beetles[i].ball.is_some();
+        let clamp = self.beetles[i].ball.is_some() && self.outward(i, from);
         let b = &mut self.beetles[i];
         b.heading = turn(0.0, b.heading + drift);
         let rate = if holds { TURN } else { TURN * HAZY };
         match b.target() {
             Some(t) if dist(from, t) > near => {
                 b.bearing = angle_to(from, t);
-                if rolling && dist(from, m) > 1.0 {
+                if clamp {
                     // a ball is rolled away from the pile, never back to it: steered back toward it, the
                     // beetle turns only as far as across
                     let out = angle_to(m, from);

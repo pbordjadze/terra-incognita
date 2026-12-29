@@ -133,6 +133,7 @@ impl Toy for DungBeetles {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let score = Score {
+            dancer: self.duel.dancer,
             scores: self.duel.scores(),
             first_to: self.duel.m.rules().first_to,
             cheer: self.duel.cheer,
@@ -211,7 +212,7 @@ impl Toy for DungBeetles {
         Some(info::Rules::lines(&[
             "Near Vryburg at night, a dung beetle rolls its ball away from the pile in a straight line, by the Milky Way. The rules are above.",
             "Why so straight? At the pile, rivals steal balls. Under cloud they wander, and take three times as long.",
-            "Two of you, a half each. Drag to steer your ball to your edge. Drag onto the other ball to steal it; tap fast to wrestle. First to three.",
+            "Two of you, a half each. Hold and drag to steer your ball to your edge; let go and it stops to dance. Drag onto the other ball to steal it; tap fast to wrestle. First to three.",
         ]))
     }
 

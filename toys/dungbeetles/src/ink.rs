@@ -6,7 +6,7 @@
 //! track is inked over from the pile to home, and their half is ruled round with a pen line; the match won,
 //! a double rule, and their rings swell in turn while it stands.
 
-use crate::beetle::Doing;
+use crate::beetle::{Doing, BODY};
 use crate::game::{dir, Game, BALL_R};
 use toy_kit::paint::Painter;
 use toy_kit::rounds::tally;
@@ -24,6 +24,8 @@ pub struct Cheer {
 
 /// The score as the ink shows it.
 pub struct Score {
+    /// the last round's winner, dancing on its ball
+    pub dancer: Option<usize>,
     pub scores: [u32; 2],
     pub first_to: u32,
     pub cheer: Option<Cheer>,
@@ -93,25 +95,34 @@ pub fn draw(p: &mut Painter, k: f32, g: &Game, s: &Score) {
         }
         track(&mut pen, g, c);
     }
-    owners(&mut pen, g);
+    owners(&mut pen, g, s.dancer);
     marks(&mut pen, g, s);
 }
 
 /// Each player's things: the ring round the ball their beetle rolls, the spot on its back, its dance and
 /// the bearing the dance took.
-fn owners(pen: &mut Pen, g: &Game) {
+fn owners(pen: &mut Pen, g: &Game, dancer: Option<usize>) {
     let u = g.u;
     for (i, b) in g.beetles.iter().enumerate() {
-        // the spot on its back (the elytra, behind its middle as it faces)
-        let on_top = matches!(b.doing, Doing::Dancing { .. });
-        let face = if on_top { b.spin } else { b.facing };
-        let d = dir(face);
-        let back = [
-            b.p[0] - d[0] * 2.6 * u * 1.25,
-            b.p[1] - d[1] * 2.6 * u * 1.25,
-        ];
         let dazed = matches!(b.doing, Doing::Stunned { .. });
-        pen.disc(back, 3.0 * u, ink(i, if dazed { 0.5 } else { 0.95 }));
+        let a = if dazed { 0.55 } else { 0.95 };
+        let jig = b.jig(u);
+        let on = Some(i) == dancer;
+        // its legs inked over, the whole length of each
+        for [hip, knee, foot] in b.legs(u, jig, on) {
+            pen.line(hip, knee, 0.75 * BODY * u, ink(i, a));
+            pen.line(knee, foot, 0.6 * BODY * u, ink(i, a));
+        }
+        // a broad mark on its back (the elytra), ringed so it holds against the black
+        let (c, f, _) = b.frame(jig, on);
+        let back = [c[0] - f[0] * 2.6 * BODY * u, c[1] - f[1] * 2.6 * BODY * u];
+        pen.disc(back, 3.6 * BODY * u, ink(i, a));
+        pen.ring(
+            back,
+            3.6 * BODY * u,
+            0.7 * u,
+            [0.93, 0.92, 0.86, 0.8 * a as f32],
+        );
         if let Doing::Dancing { .. } = b.doing {
             // turning on top of its ball: a turning arrow round it
             let r = BALL_R * u + 12.0 * u;

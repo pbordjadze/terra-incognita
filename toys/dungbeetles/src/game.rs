@@ -37,8 +37,8 @@ pub const DRIFT_CLEAR: f64 = 0.16;
 pub const DRIFT_CLOUD: f64 = 1.25;
 /// How fast a beetle that can't hold its line still turns where it is steered (a share of `TURN`).
 pub const HAZY: f64 = 0.35;
-/// A ball is rolled away from the pile: steered back toward it, a beetle turns no further than this from
-/// straight out (radians).
+/// A ball is rolled away from the pile: once clear of it in its own half, steered back toward it, a beetle
+/// turns no further than this from straight out (radians).
 pub const OUTWARD: f64 = 1.6;
 /// Playing gently, the chance a dance of the veld's player takes no bearing for home.
 pub const ASTRAY: f64 = 0.8;
@@ -354,11 +354,18 @@ impl Game {
         }
         let m = self.middle();
         let mut a = angle_to(from, p);
-        if dist(from, m) > 1.0 {
+        if self.outward(i, from) {
             let out = angle_to(m, from);
             a = out + turn(out, a).clamp(-OUTWARD, OUTWARD);
         }
         self.beetles[i].bearing = a;
+    }
+
+    /// Whether seat `i`'s ball at `p` may only be rolled on away from the pile: clear of the pile and in its
+    /// own half (a ball stolen in the other's half is free to be brought back).
+    pub fn outward(&self, i: usize, p: [f64; 2]) -> bool {
+        let clear = dist(p, self.middle()) > (PILE_R + BALL_R * 2.5) * self.u;
+        clear && self.depth(i, p) < self.seats.seat(i).size()[1]
     }
 
     /// The round's leader: the seat whose ball has least still to go (none if neither has a ball; dead

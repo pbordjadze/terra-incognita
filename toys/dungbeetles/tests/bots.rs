@@ -406,3 +406,32 @@ fn bots_play_whole_matches() {
     );
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
+
+/// Before anyone touches, the veld plays itself at its best: bottom and top even there too.
+#[test]
+fn the_veld_alone_is_even() {
+    let mut won = [0u32; 2];
+    for seed in 1..=24u64 {
+        let mut d = Duel::new(SIZE, seed * 104_729 + 1);
+        let mut t = 0.0;
+        let mut last: Option<f64> = None;
+        while t < 240.0 {
+            t += DT;
+            d.update(t, DT);
+            // a round of the veld's own won: its cheer is fresh
+            if let Some(c) = d.cheer {
+                if c.age < DT * 1.5 && last.is_none_or(|l| t - l > 1.0) {
+                    won[c.seat] += 1;
+                    last = Some(t);
+                }
+            }
+        }
+    }
+    let n = (won[0] + won[1]) as f64;
+    println!("the veld alone: rounds {}-{}", won[0], won[1]);
+    assert!(n > 100.0);
+    assert!(
+        (won[0] as f64 - won[1] as f64).abs() <= 3.0 * n.sqrt(),
+        "{won:?}"
+    );
+}

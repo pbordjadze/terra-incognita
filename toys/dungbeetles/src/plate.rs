@@ -9,6 +9,7 @@
 //! shapes added, developed to the screen. Exposure goes in the channels: red the sky, green what the plate
 //! keeps (trails, grass), blue what is drawn now.
 
+use crate::beetle::BODY;
 use crate::beetle::{Ball, Beetle, Doing};
 use crate::game::{dir, Game, BALL_R, HOME, PILE_R};
 use crate::ink::{self, Score};
@@ -24,8 +25,6 @@ const DEG: f64 = 24.0;
 const NORTH: f64 = 2.6;
 /// The réseau's squares (points; the plates' 5 mm).
 const RESEAU: f64 = 78.0;
-/// The beetles drawn this much larger than the units.
-const BODY: f64 = 1.25;
 
 pub struct Plate {
     /// the sky's exposure, made once for the screen (it is the same sky every round)
@@ -262,12 +261,7 @@ impl Plate {
             self.ball(b, u);
         }
         for (i, b) in g.beetles.iter().enumerate() {
-            let jig = if b.doing == Doing::Wrestling {
-                (b.gait * 3.1).sin() * 1.2 * u
-            } else {
-                0.0
-            };
-            self.beetle(b, u, jig, Some(i) == dancer);
+            self.beetle(b, u, b.jig(u), Some(i) == dancer);
         }
     }
 
@@ -343,51 +337,33 @@ impl Plate {
 
     fn beetle(&mut self, b: &Beetle, u: f64, jig: f64, dancing: bool) {
         let k = self.ppp as f32;
-        // (drawn a little larger than life against its ball, to be read across a phone)
+        let dazed = matches!(b.doing, Doing::Stunned { .. });
+        let ink = if dazed { 0.45 } else { 0.8 };
+        // legs: three a side, each a femur and a tibia, stepping in a tripod gait
+        for [hip, knee, foot] in b.legs(u, jig, dancing) {
+            self.painter.glow(
+                px(hip, k),
+                px(knee, k),
+                0.7 * (u * BODY) as f32 * k,
+                0.6 * k,
+                [0.0, 0.0, 1.0, ink],
+            );
+            self.painter.glow(
+                px(knee, k),
+                px(foot, k),
+                0.55 * (u * BODY) as f32 * k,
+                0.6 * k,
+                [0.0, 0.0, 1.0, ink],
+            );
+        }
+        let (c, a, n) = b.frame(jig, dancing);
         let u = u * BODY;
-        let on_top = matches!(b.doing, Doing::Dancing { .. }) || dancing;
-        let face = if on_top { b.spin } else { b.facing };
-        let a = dir(face);
-        let n = [-a[1], a[0]];
-        let c = [b.p[0] + n[0] * jig, b.p[1] + n[1] * jig];
         let at = |f: f64, s: f64| {
             [
                 c[0] + a[0] * f * u + n[0] * s * u,
                 c[1] + a[1] * f * u + n[1] * s * u,
             ]
         };
-        let dazed = matches!(b.doing, Doing::Stunned { .. });
-        let ink = if dazed { 0.45 } else { 0.8 };
-        // legs: three a side, each a femur and a tibia, stepping in a tripod gait
-        for side in [-1.0f64, 1.0] {
-            for (j, (fx, reach)) in [(3.2, 1.0), (0.6, 0.0), (-1.8, -1.0)].iter().enumerate() {
-                let step = (b.gait
-                    + j as f64 * 2.1
-                    + if side > 0.0 {
-                        std::f64::consts::PI
-                    } else {
-                        0.0
-                    })
-                .sin();
-                let hip = at(*fx, side * 2.6);
-                let knee = at(fx + reach * 3.0 + step * 1.4, side * 6.6);
-                let foot = at(fx + reach * 6.5 + step * 2.2, side * (8.5 - reach.abs()));
-                self.painter.glow(
-                    px(hip, k),
-                    px(knee, k),
-                    0.7 * u as f32 * k,
-                    0.6 * k,
-                    [0.0, 0.0, 1.0, ink],
-                );
-                self.painter.glow(
-                    px(knee, k),
-                    px(foot, k),
-                    0.55 * u as f32 * k,
-                    0.6 * k,
-                    [0.0, 0.0, 1.0, ink],
-                );
-            }
-        }
         // elytra, pronotum, and the head's toothed shovel
         self.painter.glow(
             px(at(-2.6, -1.4), k),

@@ -60,6 +60,8 @@ impl Sound {
             clock: Glide::default(),
             cloud: Glide::default(),
             grit: [Svf::default(), Svf::default()],
+            dull: [OnePole::default(), OnePole::default()],
+            ratchet: Svf::default(),
             crumb: [0.0; 2],
             click: [0.0; 2],
             legs: [Svf::default(), Svf::default()],
@@ -124,6 +126,10 @@ struct Voice {
     clock: Glide,
     cloud: Glide,
     grit: [Svf; 2],
+    /// the scrape dulled: dung crumbles soft, with little above a few kHz
+    dull: [OnePole; 2],
+    /// the train's tick, rung through its brass
+    ratchet: Svf,
     crumb: [f32; 2],
     click: [f32; 2],
     legs: [Svf; 2],
@@ -202,7 +208,12 @@ impl Voice {
         let tr = if self.train < dt * 8.0 { 1.0 } else { 0.0 };
         let cap = self.cap.env(0.05, dt);
         let thud = (TAU * 70.0 * self.cap.age).sin() * cap;
-        swing * 0.55 + wood * 1.6 + whirr + tr * running * 0.12 * white + thud * 0.5
+        // (a click rung through the train's brass, not a bare impulse, which is all hiss)
+        let tick = self
+            .ratchet
+            .tick(white * tr * running * 2.0, 1800.0, 0.15, sr)
+            .band;
+        swing * 0.55 + wood * 1.6 + whirr + tick * 0.05 + thud * 0.5
     }
 
     /// The veld: two crickets (each chirp three pulses near 4.6 kHz) and the cloud's breeze.
@@ -223,8 +234,9 @@ impl Voice {
             self.crph[c] = (self.crph[c] + dt * (4600.0 + 260.0 * c as f32)).fract();
             s += (TAU * self.crph[c]).sin() * pulse * 0.02;
         }
-        let low = self.breeze.low(white, 300.0, sr);
-        let br = self.breeze2.low(low, 900.0, sr) * (0.02 + 0.3 * cover);
+        // the breeze under a cloud: low, and only a little louder than the still night
+        let low = self.breeze.low(white, 220.0, sr);
+        let br = self.breeze2.low(low, 500.0, sr) * (0.02 + 0.1 * cover);
         s * (1.0 - 0.4 * cover) + br
     }
 
@@ -241,14 +253,15 @@ impl Voice {
         );
         // crumbs: a grain's crack at random, as many as the ball turns over
         let u = self.noise.uniform();
-        if u < roll * 70.0 * dt {
+        if u < roll * 45.0 * dt {
             self.crumb[i] = 0.6 + 0.4 * self.noise.uniform();
         }
         self.crumb[i] = rest(self.crumb[i] * (-dt / 0.004).exp());
         let w = self.noise.white();
-        let scrape = self.grit[i]
-            .tick(w * (self.crumb[i] + roll * 0.03), 900.0 * p, 0.6, sr)
+        let grit = self.grit[i]
+            .tick(w * (self.crumb[i] + roll * 0.015), 700.0 * p, 0.5, sr)
             .band;
+        let scrape = self.dull[i].low(grit, 1800.0, sr);
         // the dance's legs clicking
         if self.noise.uniform() < dance * 34.0 * dt {
             self.click[i] = 1.0;
@@ -259,7 +272,7 @@ impl Voice {
             .band;
         let c = self.clack[i].env(0.018, dt);
         let chit = self.chit[i].tick(w * c, 2100.0 * p, 0.03, sr).band;
-        scrape * 0.9 + legs * 0.5 + chit * 0.3
+        scrape * 1.1 + legs * 0.3 + chit * 0.3
     }
 }
 
@@ -283,7 +296,7 @@ impl Synth for Voice {
                 (TAU * 55.0 * self.home.age).sin() * hm * 0.8 + self.noise.white() * hm * 0.05;
             let tk = self.took.env(0.03, dt);
             let took = (TAU * 140.0 * self.took.age).sin() * tk * 0.5;
-            let mix = m + v + b0 + b1 + thump + home + took;
+            let mix = (m + v + b0 + b1 + thump + home + took) * 1.3;
             let l = soft(mix + b0 * 0.08 - b1 * 0.08);
             let r = soft(mix - b0 * 0.08 + b1 * 0.08);
             // (no DC kept: a slow high-pass)
