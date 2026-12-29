@@ -3,6 +3,16 @@
 version = 4
 
 [[package]]
+name = "abusimbel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "acquaalta"
 version = "0.1.0"
 dependencies = [
