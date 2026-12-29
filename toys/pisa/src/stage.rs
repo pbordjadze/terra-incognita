@@ -4,7 +4,7 @@
 //! they lie on the glass (first lowest). Luzzati built his films as theatre: a proscenium, wings and a
 //! curtain that comes down between acts.
 
-use crate::build::{heap_span, Cutting};
+use crate::build::{heap_fit, Cutting};
 use crate::cut::{bar, ellipse, hash, Ink, Look, Stand};
 use crate::game::{Game, Phase};
 use crate::scenery::{cathedral, cloud, crescent, curtain, ground, ledge, sky, star, sun};
@@ -309,10 +309,9 @@ impl Shot<'_> {
             match &m.heap {
                 // a tower whose ground gave way: the heap it fell to, fitted to its place on the ledge
                 Some(h) => {
-                    let (lo, hi) = heap_span(m, h);
-                    cut.s = ms.min(at.w * 0.18 / (hi - lo).max(1.0));
-                    cut.foot[0] = slot - 0.5 * (lo + hi) * cut.s;
-                    cut.heap(st, m, h, |_| 0.0);
+                    let (squeeze, mid) = heap_fit(h, ms, at.w * 0.17);
+                    cut.foot[0] = slot - mid * ms;
+                    cut.heap(st, m, h, squeeze, |_| 0.0);
                 }
                 // one that stood to the end, as it stood: its own lean, its own bends, its pennant
                 None => {

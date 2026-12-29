@@ -6,7 +6,7 @@
 //! hopping in turn, nothing counted, one flower. Then the curtain opens on bare ground, and the tower
 //! (or its heap) is a mark on the ledge.
 
-use crate::build::{heap_span, Cutting};
+use crate::build::{heap_fit, Cutting};
 use crate::cut::{bar, ellipse, hash, Ink, Look, Stand};
 use crate::stage::{Shot, COLOURS};
 use crate::tower::chain;
@@ -52,11 +52,12 @@ impl Shot<'_> {
         if let Some(h) = &m.heap {
             // a tower whose ground gave way bows as the heap it fell to, each stone hopping as it is
             // knocked; nothing is counted, and one flower comes for the trying
-            let (lo, hi) = heap_span(m, h);
-            cut.s = (at.w * 0.8 / (hi - lo).max(1.0)).min(at.h * 0.4 / 30.0);
-            cut.foot[0] = at.w * 0.5 - 0.5 * (lo + hi) * cut.s;
+            // the stones as big as a standing tower's at its bow, drawn together onto the stage's middle
+            cut.s = (at.h * 0.4 / 56.0).min(at.w / 40.0);
+            let (squeeze, mid) = heap_fit(h, cut.s, at.w * 0.72);
+            cut.foot[0] = at.w * 0.5 - mid * cut.s;
             let lift = at.h * 0.02;
-            cut.heap(st, m, h, |k| {
+            cut.heap(st, m, h, squeeze, |k| {
                 let at_u = 0.16 + 0.45 * k as f32 / n.max(1) as f32;
                 let v = ((u - at_u) / 0.05).clamp(0.0, 1.0);
                 (std::f32::consts::PI * v).sin() * lift
