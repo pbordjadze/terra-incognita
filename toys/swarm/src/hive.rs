@@ -110,6 +110,7 @@ pub enum Event {
         site: usize,
         by: usize,
         scout: usize,
+        finger: bool,
     },
     /// a scout was sent to `site` by a dance
     Recruit { site: usize },
@@ -264,6 +265,10 @@ impl Hive {
 
     /// Scout `i`, dancing, is head-butted by a scout of `by`: her dance ends, and her next is shorter.
     pub fn stop(&mut self, i: usize, by: usize) -> bool {
+        self.butt(i, by, true)
+    }
+
+    fn butt(&mut self, i: usize, by: usize, finger: bool) -> bool {
         let Some(s) = self.scouts.get_mut(i) else {
             return false;
         };
@@ -282,7 +287,12 @@ impl Hive {
             s.circuits -= BUTT;
         }
         let site = s.site as usize;
-        self.events.push(Event::Stop { site, by, scout: i });
+        self.events.push(Event::Stop {
+            site,
+            by,
+            scout: i,
+            finger,
+        });
         true
     }
 
@@ -463,7 +473,7 @@ impl Hive {
                 }
                 k -= n;
             }
-            self.stop(i, by);
+            self.butt(i, by, false);
         }
     }
 

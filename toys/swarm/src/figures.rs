@@ -23,6 +23,8 @@ pub struct Butt {
     pub site: usize,
     pub by: usize,
     pub t0: f64,
+    /// a player's finger gave it (not the bees themselves)
+    pub by_finger: bool,
 }
 
 pub struct View<'a> {
@@ -304,7 +306,8 @@ fn eight(c: [f64; 2], dir: [f64; 2], len: f64, u: f64, sgn: f64) -> ([f64; 2], [
 fn trail(b: &mut Brush, c: [f64; 2], dir: [f64; 2], len: f64, col: [f32; 3], w: f64, broken: f64) {
     let side = [-dir[1], dir[0]];
     b.crayon = col;
-    let hard = 0.95 * (1.0 - broken as f32 * 0.6);
+    // (knocked apart, the crayon fades out with it, so a busy cluster's butts don't tangle)
+    let hard = 0.95 * (1.0 - broken as f32 * 0.85);
     let scatter = |b: &mut Brush, p: [f64; 2], k: f64| {
         add(p, [b.rng.signed(), b.rng.signed()], len * 0.35 * broken * k)
     };
@@ -479,16 +482,19 @@ fn butts(b: &mut Brush, v: &View) {
             continue;
         }
         let k = age / 0.8;
-        // her dance knocked apart: the figure-eight's crayon scattered and fading
-        trail(
-            b,
-            h.at,
-            l.toward(h.site),
-            l.bee * 2.0,
-            ink::SITE[h.site % SITES],
-            l.bee * 0.07,
-            0.3 + 0.7 * k,
-        );
+        // her dance knocked apart: the figure-eight's crayon scattered and fading (a finger's butt drawn
+        // whole, the bees' own lighter)
+        if h.by_finger || k < 0.5 {
+            trail(
+                b,
+                h.at,
+                l.toward(h.site),
+                l.bee * 2.0,
+                ink::SITE[h.site % SITES],
+                l.bee * 0.07,
+                0.3 + 0.7 * k,
+            );
+        }
         let from = l.toward(h.by);
         let lunge = if k < 0.4 {
             1.0 - k / 0.4

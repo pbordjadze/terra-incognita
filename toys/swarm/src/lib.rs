@@ -205,7 +205,12 @@ impl Swarm {
                     self.sound.hit(sound::Hit::Waggle { site, player });
                     busy += 1.0;
                 }
-                Event::Stop { site, by, scout } => {
+                Event::Stop {
+                    site,
+                    by,
+                    scout,
+                    finger,
+                } => {
                     let at = self.layout.on_swarm(self.hive.scouts[scout].at);
                     push(
                         &mut self.butts,
@@ -214,6 +219,7 @@ impl Swarm {
                             site,
                             by,
                             t0: t,
+                            by_finger: finger,
                         },
                     );
                     self.sound.hit(sound::Hit::Stop { site });
