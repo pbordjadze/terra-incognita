@@ -15,8 +15,8 @@ pub mod ink {
     #![allow(dead_code)] // (a palette: not every ink is in every picture)
     pub const SEA: [f32; 3] = [0.07, 0.13, 0.27];
     pub const DEEP: [f32; 3] = [0.07, 0.17, 0.34];
-    pub const GRASS: [f32; 3] = [0.1, 0.15, 0.07];
-    pub const BAYBERRY: [f32; 3] = [0.05, 0.09, 0.05];
+    pub const GRASS: [f32; 3] = [0.07, 0.19, 0.08];
+    pub const BAYBERRY: [f32; 3] = [0.04, 0.11, 0.06];
     pub const RUST: [f32; 3] = [0.22, 0.13, 0.05];
     pub const ROCK: [f32; 3] = [0.17, 0.16, 0.16];
     pub const WOOD: [f32; 3] = [0.8, 0.62, 0.4];
@@ -26,12 +26,13 @@ pub mod ink {
     pub const BEE_DARK: [f32; 3] = [0.16, 0.1, 0.05];
     pub const UMBER: [f32; 3] = [0.34, 0.2, 0.09];
     pub const HONEY: [f32; 3] = [0.98, 0.72, 0.2];
-    /// the paint dots the scouts of each box carry (Seeley's team marked theirs pink and blue; the table's four are rose, blue, white and violet)
+    /// the paint dots the scouts of each box carry (Seeley's team marked theirs pink and blue; the table's
+    /// four are rose, blue, turquoise and violet: none of them a bee's gold or the paraffin's white)
     pub const SITE: [[f32; 3]; 4] = [
-        [0.96, 0.32, 0.55],
-        [0.25, 0.5, 0.98],
-        [0.97, 0.96, 0.9],
-        [0.7, 0.42, 0.98],
+        [1.0, 0.3, 0.58],
+        [0.28, 0.52, 1.0],
+        [0.2, 0.92, 0.76],
+        [0.74, 0.46, 1.0],
     ];
 }
 
@@ -52,6 +53,7 @@ pub mod crayon {
     pub const BROWN: [f32; 3] = [0.55, 0.36, 0.2];
     pub const GOLD: [f32; 3] = [1.0, 0.76, 0.2];
     pub const AMBER: [f32; 3] = [0.82, 0.5, 0.14];
+    pub const HONEY: [f32; 3] = [1.0, 0.87, 0.38];
     pub const GULL: [f32; 3] = [0.7, 0.74, 0.8];
 }
 
@@ -63,6 +65,8 @@ pub struct Brush<'a> {
     pub k: f32,
     /// the wax in hand: white for paraffin, else a crayon's colour
     pub crayon: [f32; 3],
+    /// how hard the hand presses now (1 as drawn; less, and the ink takes more of the paper)
+    pub press: f32,
 }
 
 impl<'a> Brush<'a> {
@@ -73,6 +77,7 @@ impl<'a> Brush<'a> {
             rng: Rng::new(seed),
             k: (ppp * SHEET) as f32,
             crayon: [1.0, 1.0, 1.0],
+            press: 1.0,
         }
     }
 
@@ -124,7 +129,12 @@ impl<'a> Brush<'a> {
             self.px(b),
             r as f32 * self.k,
             (0.7 * self.k).max(0.8),
-            [self.crayon[0], self.crayon[1], self.crayon[2], hard],
+            [
+                self.crayon[0],
+                self.crayon[1],
+                self.crayon[2],
+                hard * self.press,
+            ],
         );
     }
 
@@ -134,7 +144,12 @@ impl<'a> Brush<'a> {
             self.px(c),
             r as f32 * self.k,
             (r * 0.25).max(0.8) as f32 * self.k,
-            [self.crayon[0], self.crayon[1], self.crayon[2], hard],
+            [
+                self.crayon[0],
+                self.crayon[1],
+                self.crayon[2],
+                hard * self.press,
+            ],
         );
     }
 

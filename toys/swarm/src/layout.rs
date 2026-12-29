@@ -1,11 +1,13 @@
-//! Where everything sits on this screen, in points: the swarm on its mount in the middle of the table, a
-//! nest box at each edge facing the player there, and the air between.
+//! Where everything sits on this screen, in points: the swarm on its mount in the middle of the table, and
+//! at each seat's edge that player's things, upright for them: the landing board along the edge with its
+//! fifteen places (the quorum, counted by the scouts standing on it), the nest box above it, and beside the
+//! box the three combs a match is played for.
 
-use crate::game::Seats;
-use crate::hive::SITES;
+use crate::game::{self, Seats};
+use crate::hive::{QUORUM, SITES};
 
-/// A box at one edge: upright for the player at that edge.
-#[derive(Clone, Copy, Debug)]
+/// A seat's things at its edge: upright for the player there.
+#[derive(Clone, Debug)]
 pub struct Nest {
     /// the box's middle
     pub at: [f64; 2],
@@ -17,6 +19,16 @@ pub struct Nest {
     pub h: f64,
     /// its entrance, low on the front
     pub door: [f64; 2],
+    /// the landing board's fifteen places, in groups of five, and how far apart they are
+    pub slots: [[f64; 2]; QUORUM],
+    pub slot: f64,
+    /// the board's two ends
+    pub board: [[f64; 2]; 2],
+    /// the three combs' middles, and a comb's radius
+    pub combs: [[f64; 2]; 3],
+    pub comb: f64,
+    /// the seat's own stretch of the screen's edge (its two ends)
+    pub shore: [[f64; 2]; 2],
 }
 
 impl Nest {
@@ -40,39 +52,76 @@ pub struct Layout {
     pub nests: Vec<Nest>,
 }
 
+/// A point `x` along and `y` in from the seat's edge middle.
+fn frame(base: [f64; 2], r: [f64; 2], u: [f64; 2], x: f64, y: f64) -> [f64; 2] {
+    [base[0] + r[0] * x + u[0] * y, base[1] + r[1] * x + u[1] * y]
+}
+
 impl Layout {
     pub fn new(size: [f64; 2], seats: &Seats) -> Layout {
         let [w, h] = size;
         let m = w.min(h).max(100.0);
         let c = [w * 0.5, h * 0.5];
-        let r = m * 0.24;
-        let bw = (m * 0.19).clamp(60.0, 200.0);
-        let bh = bw * 1.1;
-        // what each edge must keep clear: the status bar and the info mark at the top, the home bar at the
-        // bottom, the system's back swipe on the left
-        let clear = [26.0, 10.0, 58.0, 18.0];
+        let r = m * 0.22;
+        let bee = (m * 0.05).clamp(16.0, 40.0);
+        let bw = (m * 0.15).clamp(52.0, 170.0);
+        let bh = bw * 1.05;
         let nests = (0..SITES.min(seats.len()))
             .map(|i| {
-                let s = &seats.seats[i];
-                let d = bh * 0.62 + 10.0 + clear[i];
-                // on a long screen the boxes on its long sides slide along them toward their player's
-                // left, one each way round the swarm (a pinwheel), so they aren't pressed against it
-                let long_side = (i % 2 == 1 && h > w * 1.25) || (i % 2 == 0 && w > h * 1.25);
+                let s = seats.seat(i);
+                let (u, rt) = (game::up(s), game::right(s));
+                let base = game::edge_middle(s);
+                let along = s.size()[0];
+                // the board: fifteen places in a row along the edge, a little gap between each five
+                // (clear of the corners, where the info mark and the screen's rounding are)
+                let slot = (bee * 1.05).min((along - 120.0).max(along * 0.5) / 16.0);
+                let by = game::clear(s.edge) + 14.0 + slot * 0.62;
+                let slots: [[f64; 2]; QUORUM] = std::array::from_fn(|k| {
+                    let x = slot * (k as f64 + 0.5 + 0.5 * (k / 5) as f64) - slot * 8.0;
+                    frame(base, rt, u, x, by)
+                });
+                let board = [
+                    frame(base, rt, u, -slot * 8.2, by),
+                    frame(base, rt, u, slot * 8.2, by),
+                ];
+                // on a long screen the boxes on its long sides slide toward their player's left, one each
+                // way round the swarm (a pinwheel), so they aren't pressed against it
+                let long_side = along > 0.0 && {
+                    let d = (base[0] - c[0]).hypot(base[1] - c[1]);
+                    d < m * 0.5 + 1.0 && w.max(h) > m * 1.25
+                };
                 let push = if long_side {
-                    -((w.max(h) - m) * 0.32).min(w.max(h) * 0.25)
+                    -((w.max(h) - m) * 0.3).min(along * 0.5 - bw * 0.7)
                 } else {
                     0.0
                 };
-                let at = seats.to_screen(i, [push, d]);
-                let (up, right) = (s.up(), s.right());
-                let door = [at[0] - up[0] * bh * 0.3, at[1] - up[1] * bh * 0.3];
+                let y0 = by + slot * 0.62 + bh * 0.5 + 4.0;
+                let at = frame(base, rt, u, push, y0);
+                let door = frame(base, rt, u, push, y0 - bh * 0.3);
+                // the combs: in a row beside the box, to the side with more room
+                let comb = (bw * 0.27).max(15.0);
+                let sgn = if push < 0.0 { 1.0 } else { -1.0 };
+                let combs = std::array::from_fn(|k| {
+                    let x = push + sgn * (bw * 0.5 + comb * (1.4 + 2.45 * k as f64));
+                    frame(base, rt, u, x, by + slot * 0.62 + comb * 1.25)
+                });
+                let shore = [
+                    frame(base, rt, u, -along * 0.5, 0.0),
+                    frame(base, rt, u, along * 0.5, 0.0),
+                ];
                 Nest {
                     at,
-                    up,
-                    right,
+                    up: u,
+                    right: rt,
                     w: bw,
                     h: bh,
                     door,
+                    slots,
+                    slot,
+                    board,
+                    combs,
+                    comb,
+                    shore,
                 }
             })
             .collect();
@@ -80,7 +129,7 @@ impl Layout {
             size,
             c,
             r,
-            bee: (m * 0.05).clamp(16.0, 40.0),
+            bee,
             nests,
         }
     }
@@ -131,5 +180,22 @@ impl Layout {
             self.c[0] + at[0].cos() * at[1] * self.r,
             self.c[1] + at[0].sin() * at[1] * self.r * 0.92,
         ]
+    }
+
+    /// Whether `p` is on the swarm (or just round it).
+    pub fn over_swarm(&self, p: [f64; 2]) -> bool {
+        (p[0] - self.c[0]).hypot(p[1] - self.c[1]) < self.r * 1.15
+    }
+
+    /// The seat whose side of the swarm `p` is on: the box it is most toward.
+    pub fn side_of_swarm(&self, p: [f64; 2]) -> usize {
+        let d = [p[0] - self.c[0], p[1] - self.c[1]];
+        (0..self.nests.len())
+            .max_by(|&a, &b| {
+                let ta = self.toward(a);
+                let tb = self.toward(b);
+                (ta[0] * d[0] + ta[1] * d[1]).total_cmp(&(tb[0] * d[0] + tb[1] * d[1]))
+            })
+            .unwrap_or(0)
     }
 }

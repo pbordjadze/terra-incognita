@@ -38,6 +38,10 @@ pub struct View<'a> {
     /// a new swarm arriving: 0 just begun, 1 settled (None when it isn't)
     pub arriving: Option<f64>,
     pub drawing: i64,
+    /// a comb being filled now: its box, which of its three, and how far (0..1)
+    pub filling: Option<(usize, usize, f64)>,
+    /// the match's winner, shown big: its seat and how far it has grown (0..1)
+    pub winner: Option<(usize, f64)>,
 }
 
 fn rot(d: [f64; 2], a: f64) -> [f64; 2] {
@@ -148,6 +152,12 @@ pub fn paint(b: &mut Brush, v: &View) {
     if let Some(k) = v.arriving {
         arriving(b, v, k);
     }
+    if let Some((site, which, k)) = v.filling {
+        filling(b, v, site, which, k);
+    }
+    if let Some((site, k)) = v.winner {
+        winner(b, v, site, k);
+    }
 }
 
 /// The mass of bees on the mount, seething; warming before liftoff, they shiver and it glows.
@@ -240,21 +250,26 @@ fn scouts(b: &mut Brush, v: &View) {
                 let j = at_box[site];
                 at_box[site] += 1;
                 let n = &l.nests[site];
-                let (p, dir) = if j < QUORUM {
-                    let col = (j % 5) as f64 - 2.0;
-                    let row = (j / 5) as f64;
-                    let x = col * n.w * 0.15 + (s.seed % 7) as f64 * 0.4;
-                    let y = -n.h * 0.18 + row * n.h * 0.15;
-                    let wob = ((s.seed % 13) as f64 - 6.0) * 0.08;
-                    (n.at(x, y), rot(n.up, wob + PI * ((j % 2) as f64)))
+                if j < QUORUM {
+                    // standing on the board, one to a place, facing the box
+                    let wob = ((s.seed % 13) as f64 - 6.0) * 0.06;
+                    let p = n.slots[j];
+                    bee(b, p, rot(n.up, wob), n.slot * 0.92, 0.25, false, Some(site));
                 } else {
-                    // more than the front holds: in the air round the box
+                    // more than the board holds: in the air round the box
                     let a = v.t * 1.3 + j as f64 * 0.9;
                     let o = n.w * (0.55 + 0.1 * ((j % 3) as f64));
-                    let p = n.at(a.cos() * o, a.sin() * o * 0.6 - n.h * 0.1);
-                    (p, [(-a).sin(), a.cos()])
-                };
-                bee(b, p, dir, l.bee * 0.8, 0.2, j >= QUORUM, Some(site));
+                    let p = n.at(a.cos() * o, a.sin() * o * 0.6 + n.h * 0.1);
+                    bee(
+                        b,
+                        p,
+                        [(-a).sin(), a.cos()],
+                        l.bee * 0.8,
+                        0.2,
+                        true,
+                        Some(site),
+                    );
+                }
             }
             State::Dance => dancer(b, v, s.at, site, s.circuits, s.left, l.bee),
             _ => {}
@@ -262,93 +277,170 @@ fn scouts(b: &mut Brush, v: &View) {
     }
 }
 
-/// A scout dancing: the waggle run straight toward her box, shaking side to side, then the loop back,
-/// round one side and then the other.
+/// Where a dancer is `u` (0..1) through one circuit of her figure-eight: the waggle run straight toward
+/// her box, then the loop back round side `sgn`. Her place and heading.
+fn eight(c: [f64; 2], dir: [f64; 2], len: f64, u: f64, sgn: f64) -> ([f64; 2], [f64; 2]) {
+    let side = [-dir[1], dir[0]];
+    let u = u.clamp(0.0, 1.0);
+    if u < 0.45 {
+        (add(c, dir, (u / 0.45 - 0.5) * len), dir)
+    } else {
+        let a = PI * (u - 0.45) / 0.55;
+        let o = [
+            dir[0] * (0.5 * len * a.cos()) + side[0] * sgn * 0.42 * len * a.sin(),
+            dir[1] * (0.5 * len * a.cos()) + side[1] * sgn * 0.42 * len * a.sin(),
+        ];
+        let t = [
+            -dir[0] * a.sin() * 0.5 + side[0] * sgn * 0.42 * a.cos(),
+            -dir[1] * a.sin() * 0.5 + side[1] * sgn * 0.42 * a.cos(),
+        ];
+        let tl = t[0].hypot(t[1]).max(1e-6);
+        (add(c, o, 1.0), [t[0] / tl, t[1] / tl])
+    }
+}
+
+/// The figure-eight's trail in crayon: the run as a zigzag (the waggle) with its head an arrow toward the
+/// box, the two loops as dashes. `broken` 0 whole, 1 knocked apart (a head-butt).
+fn trail(b: &mut Brush, c: [f64; 2], dir: [f64; 2], len: f64, col: [f32; 3], w: f64, broken: f64) {
+    let side = [-dir[1], dir[0]];
+    b.crayon = col;
+    let hard = 0.95 * (1.0 - broken as f32 * 0.6);
+    let scatter = |b: &mut Brush, p: [f64; 2], k: f64| {
+        add(p, [b.rng.signed(), b.rng.signed()], len * 0.35 * broken * k)
+    };
+    // the run
+    let zig = 7;
+    let mut last = add(c, dir, -0.5 * len);
+    for i in 1..=zig {
+        let k = i as f64 / zig as f64;
+        let o = if i == zig {
+            0.0
+        } else if i % 2 == 0 {
+            1.0
+        } else {
+            -1.0
+        } * len
+            * 0.09;
+        let p = add(add(c, dir, (k - 0.5) * len), side, o);
+        if broken < 0.5 || i % 2 == 0 {
+            let (a, e) = (scatter(b, last, 1.0), scatter(b, p, 1.0));
+            b.rub(a, e, w, hard);
+        }
+        last = p;
+    }
+    // the arrow's head at the run's end, toward the box
+    if broken < 0.3 {
+        let tip = add(c, dir, 0.62 * len);
+        for sgn in [-1.0, 1.0] {
+            let back = add(add(tip, dir, -len * 0.18), side, sgn * len * 0.12);
+            b.rub(tip, back, w, hard);
+        }
+    }
+    // the loops
+    for sgn in [-1.0, 1.0] {
+        for q in 0..8 {
+            if q % 2 == 1 && broken > 0.0 {
+                continue;
+            }
+            let (p, _) = eight(c, dir, len, 0.45 + 0.55 * q as f64 / 8.0, sgn);
+            let (e, _) = eight(c, dir, len, 0.45 + 0.55 * (q as f64 + 0.6) / 8.0, sgn);
+            let (p, e) = (scatter(b, p, 1.0), scatter(b, e, 1.0));
+            b.rub(p, e, w * 0.8, hard * 0.85);
+        }
+    }
+}
+
+/// A scout dancing: her figure-eight drawn on the bees in her box's colour, aimed at her box, and she on it.
 fn dancer(b: &mut Brush, v: &View, at: [f64; 2], site: usize, circuits: u8, left: f64, s: f64) {
     let l = v.l;
     let c = l.on_swarm(at);
     let dir = l.toward(site);
     let side = [-dir[1], dir[0]];
     let u = (1.0 - left / CIRCUIT).clamp(0.0, 1.0);
-    let run = s * 1.5;
-    let size = s * 1.3;
-    // a ring of her box's colour round her, so the table sees whose dancer she is
-    circle(b, c, s * 0.9, s * 0.07, ink::SITE[site % SITES], 0.8, at[0]);
-    if u < 0.5 {
-        let k = u / 0.5;
-        let shake = if v.drawing % 2 == 0 { 1.0 } else { -1.0 } * s * 0.16;
-        let p = add(add(c, dir, (k - 0.5) * run), side, shake);
-        let wob = rot(dir, shake.signum() * 0.25);
-        bee(b, p, wob, size, 0.15, false, Some(site));
-        // the buzz of the run, in paraffin: short dashes either side of her
+    let len = s * 2.0;
+    let col = ink::SITE[site % SITES];
+    trail(b, c, dir, len, col, s * 0.07, 0.0);
+    let sgn = if circuits.is_multiple_of(2) {
+        1.0
+    } else {
+        -1.0
+    };
+    let (p, head) = eight(c, dir, len, u, sgn);
+    if u < 0.45 {
+        // the waggle: her body thrown side to side as she runs
+        let shake = if v.drawing % 2 == 0 { 1.0 } else { -1.0 } * s * 0.14;
+        let p = add(p, side, shake);
+        bee(
+            b,
+            p,
+            rot(head, shake.signum() * 0.3),
+            s * 1.25,
+            0.15,
+            false,
+            Some(site),
+        );
         b.crayon = crayon::PARAFFIN;
-        for sgn in [-1.0, 1.0] {
-            let q = add(p, side, sgn * s * 0.55);
-            b.rub(add(q, dir, -s * 0.2), add(q, dir, s * 0.2), 0.7, 0.9);
+        for sg in [-1.0, 1.0] {
+            let q = add(p, side, sg * s * 0.55);
+            b.rub(add(q, dir, -s * 0.18), add(q, dir, s * 0.18), 0.7, 0.9);
         }
     } else {
-        let k = (u - 0.5) / 0.5;
-        let sgn = if circuits.is_multiple_of(2) {
-            1.0
-        } else {
-            -1.0
-        };
-        let a = PI * k;
-        let o = [
-            dir[0] * (0.5 * run * a.cos()) + side[0] * sgn * 0.45 * run * a.sin(),
-            dir[1] * (0.5 * run * a.cos()) + side[1] * sgn * 0.45 * run * a.sin(),
-        ];
-        let p = add(c, o, 1.0);
-        let head = rot(dir, PI - sgn * (a - PI * 0.5) * 0.9 - PI * 0.5 * sgn);
-        bee(b, p, head, size, 0.1, false, Some(site));
+        bee(b, p, head, s * 1.2, 0.1, false, Some(site));
     }
 }
 
-/// What the fingers danced: a big scout of the player's box waggling where they touched.
+/// What the fingers danced: where the finger came down, a ring of its seat's colour, and a big scout of
+/// that box running one figure-eight there, aimed at the box.
 fn fingers(b: &mut Brush, v: &View) {
     let l = v.l;
     for d in v.dances {
         let age = v.t - d.t0;
-        if !(0.0..0.7).contains(&age) {
+        if !(0.0..0.9).contains(&age) {
             continue;
         }
+        let k = age / 0.9;
         let dir = l.toward(d.site);
         let side = [-dir[1], dir[0]];
-        let k = age / 0.7;
-        let shake = if v.drawing % 2 == 0 { 1.0 } else { -1.0 } * l.bee * 0.2;
-        let p = add(add(d.at, dir, (k - 0.5) * l.bee * 1.8), side, shake);
+        let col = ink::SITE[d.site % SITES];
+        let len = l.bee * 2.6;
         b.crayon = [0.13, 0.08, 0.03];
-        b.rub_patch(d.at, l.bee * 1.0, 0.9);
+        b.rub_patch(d.at, l.bee * 1.3, 0.9);
         circle(
             b,
             d.at,
-            l.bee * (1.1 + 0.5 * k),
-            l.bee * 0.1,
-            ink::SITE[d.site % SITES],
-            0.9,
+            l.bee * (1.5 + 0.4 * k),
+            l.bee * 0.12,
+            col,
+            0.95,
             k * 3.0,
         );
+        trail(b, d.at, dir, len, col, l.bee * 0.1, 0.0);
+        let (p, head) = eight(
+            d.at,
+            dir,
+            len,
+            k,
+            if d.t0.fract() < 0.5 { 1.0 } else { -1.0 },
+        );
+        let shake = if k < 0.45 {
+            if v.drawing % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            }
+        } else {
+            0.0
+        } * l.bee
+            * 0.18;
         bee(
             b,
-            p,
-            rot(dir, shake.signum() * 0.25),
-            l.bee * 1.35,
+            add(p, side, shake),
+            rot(head, shake.signum() * 0.3),
+            l.bee * 1.4,
             0.2,
             false,
             Some(d.site),
         );
-        // the dance's stir in the bees round her
-        let rr = l.bee * (1.4 + 1.6 * k);
-        b.crayon = crayon::PARAFFIN;
-        for q in 0..10 {
-            let a0 = q as f64 / 10.0 * TAU + k;
-            b.rub(
-                add(d.at, [a0.cos(), a0.sin()], rr),
-                add(d.at, [a0.cos(), a0.sin()], rr + l.bee * 0.3),
-                0.8,
-                0.9 * (1.0 - k as f32),
-            );
-        }
     }
 }
 
@@ -387,6 +479,16 @@ fn butts(b: &mut Brush, v: &View) {
             continue;
         }
         let k = age / 0.8;
+        // her dance knocked apart: the figure-eight's crayon scattered and fading
+        trail(
+            b,
+            h.at,
+            l.toward(h.site),
+            l.bee * 2.0,
+            ink::SITE[h.site % SITES],
+            l.bee * 0.07,
+            0.3 + 0.7 * k,
+        );
         let from = l.toward(h.by);
         let lunge = if k < 0.4 {
             1.0 - k / 0.4
@@ -502,5 +604,78 @@ fn arriving(b: &mut Brush, v: &View, k: f64) {
         let rr = l.r * 0.5 + (far - l.r * 0.5) * (1.0 - j);
         let p = [l.c[0] + a.cos() * rr, l.c[1] + a.sin() * rr];
         bee(b, p, [-a.cos(), -a.sin()], l.bee * 0.65, 1.0, true, None);
+    }
+}
+
+/// A comb filling beside the box the swarm moved into: gold rubbed into its cells from the bottom up, and a
+/// ring of the box's colour going out from it once.
+fn filling(b: &mut Brush, v: &View, site: usize, which: usize, k: f64) {
+    let n = &v.l.nests[site % v.l.nests.len()];
+    let Some(&c) = n.combs.get(which) else {
+        return;
+    };
+    let col = ink::SITE[site % SITES];
+    let turn = n.up[1].atan2(n.up[0]);
+    let grow = 1.0 + 0.35 * (k * PI).sin();
+    b.press = (k as f32 * 1.4).min(1.0);
+    crate::ground::comb(b, c, n.comb * grow, turn, col, true);
+    b.press = 1.0;
+    if k < 0.8 {
+        circle(
+            b,
+            c,
+            n.comb * (1.3 + 2.5 * k),
+            n.comb * 0.08,
+            col,
+            0.9 * (1.0 - k as f32),
+            k,
+        );
+    }
+    // the last bees in, onto it
+    for i in 0..6 {
+        let a = i as f64 * 1.05 + v.t * 2.0;
+        let p = add(c, [a.cos(), a.sin()], n.comb * (1.4 - k));
+        bee(b, p, [-a.cos(), -a.sin()], v.l.bee * 0.6, 1.0, true, None);
+    }
+}
+
+/// The match won: the winner's three combs big in the middle of the table where the swarm hung, upright
+/// for that player, in a ring of their colour, bees all over them.
+fn winner(b: &mut Brush, v: &View, site: usize, k: f64) {
+    let l = v.l;
+    let n = &l.nests[site % l.nests.len()];
+    let col = ink::SITE[site % SITES];
+    let g = (k * k * (3.0 - 2.0 * k)).clamp(0.0, 1.0);
+    let r = l.r * 0.42 * g;
+    if r < 1.0 {
+        return;
+    }
+    let turn = n.up[1].atan2(n.up[0]);
+    b.wash(l.c, l.r * 1.6 * g, [0.05, 0.04, 0.02], 0.9);
+    b.crayon = col;
+    for ring in 0..3 {
+        let rr = l.r * (1.25 + 0.1 * ring as f64) * g;
+        circle(b, l.c, rr, l.bee * 0.16, col, 0.95, v.t * 0.3 + ring as f64);
+    }
+    for j in 0..3 {
+        let x = (j as f64 - 1.0) * r * 2.25;
+        let c = add(l.c, n.right, x);
+        crate::ground::comb(b, c, r, turn, col, true);
+    }
+    // the colony on its new combs
+    let mut fix = crate::brush::Rng::new(321);
+    for i in 0..40 {
+        let a = fix.unit() * TAU + v.t * 0.4 * if i % 2 == 0 { 1.0 } else { -1.0 };
+        let rr = l.r * (0.9 + 0.5 * fix.unit()) * g;
+        let p = [l.c[0] + a.cos() * rr, l.c[1] + a.sin() * rr * 0.8];
+        bee(
+            b,
+            p,
+            [-a.sin(), a.cos()],
+            l.bee * 0.7,
+            1.0,
+            i % 3 != 0,
+            Some(site),
+        );
     }
 }

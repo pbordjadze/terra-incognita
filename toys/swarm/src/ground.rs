@@ -36,16 +36,26 @@ fn on_shore(l: &Layout, a: f64, inset: f64, sd: f64) -> [f64; 2] {
     [l.c[0] + a.cos() * r, l.c[1] + a.sin() * r]
 }
 
-pub fn paint(b: &mut Brush, l: &Layout, scores: &[u32], seed: u64) {
+/// The background. `scores` are the combs each box has filled; `winner`, when a match is just won: the
+/// winner's things rubbed as hard as ever, everyone else's lightly, so the ink darkens them.
+pub fn paint(b: &mut Brush, l: &Layout, scores: &[u32], winner: Option<usize>, seed: u64) {
     let sd = (seed % 97) as f64 * 0.37;
     sea(b, l, sd);
     land(b, l, sd);
     heath(b, l, sd);
     gulls(b, l, sd);
     for (i, n) in l.nests.iter().enumerate() {
+        b.press = match winner {
+            Some(w) if w != i => 0.3,
+            _ => 1.0,
+        };
+        territory(b, l, n, i, sd);
+        lane(b, l, i);
+        board(b, n, i);
         nest(b, n, i);
-        combs(b, n, scores.get(i).copied().unwrap_or(0));
+        combs(b, n, i, scores.get(i).copied().unwrap_or(0));
     }
+    b.press = 1.0;
     mount(b, l);
 }
 
@@ -124,45 +134,75 @@ fn land(b: &mut Brush, l: &Layout, sd: f64) {
                 }
             } else {
                 let dark = thicket(p, d);
-                b.wash(p, 13.0, if dark { ink::BAYBERRY } else { ink::GRASS }, 1.0);
+                b.wash(p, 16.0, if dark { ink::BAYBERRY } else { ink::GRASS }, 1.0);
                 // the shade under the swarm's mount: hardly any crayon, so the bees stand out of the dark
                 let dc = (p[0] - l.c[0]).hypot(p[1] - l.c[1]) / l.r;
                 let shade = ((dc - 1.0) / 0.9).clamp(0.0, 1.0) as f32;
-                let g = b.rng.below(4);
-                b.crayon = if dark {
-                    crayon::THICKET
-                } else {
-                    crayon::GREENS[g]
-                };
-                let r = 8.0 + b.rng.unit() * 6.0;
-                let hard = if dark {
-                    0.22
-                } else {
-                    0.3 + 0.2 * b.rng.unit() as f32
-                };
-                b.rub_patch(p, r, hard * (0.25 + 0.75 * shade));
+                grass(b, p, dark, shade, sd);
             }
         }
     }
-    // a few hollows of dry grass, rust-coloured
-    for _ in 0..((w * h) / 40000.0) as usize + 2 {
+    // granite breaking through the heath: low grey outcrops, rubbed along their grain
+    for _ in 0..((w * h) / 50000.0) as usize + 2 {
         let p = [b.rng.unit() * w, b.rng.unit() * h];
         if inside(l, p, sd) < 50.0 || near_nest(l, p) || near_swarm(l, p, 1.6) {
             continue;
         }
-        b.crayon = crayon::RUST;
-        for _ in 0..5 {
-            let q = [p[0] + b.rng.signed() * 18.0, p[1] + b.rng.signed() * 18.0];
-            let r = 8.0 + b.rng.unit() * 8.0;
-            b.rub_patch(q, r, 0.5);
+        b.wash(p, 22.0, ink::ROCK, 0.9);
+        b.crayon = crayon::ROCK;
+        let a = b.rng.unit() * TAU;
+        for _ in 0..6 {
+            let q = [p[0] + b.rng.signed() * 12.0, p[1] + b.rng.signed() * 8.0];
+            let len = 6.0 + b.rng.unit() * 10.0;
+            let d = [a.cos() * len, a.sin() * len];
+            let r = 2.0 + b.rng.unit() * 2.5;
+            b.rub(
+                [q[0] - d[0], q[1] - d[1]],
+                [q[0] + d[0], q[1] + d[1]],
+                r,
+                0.55,
+            );
         }
     }
 }
 
+/// One hand's worth of heath at `p`: the crayon pressed hard in strokes that lean with the wind's sweep
+/// over the island, the paper bare between them for the ink; thickets a darker crayon in short scribbles.
+fn grass(b: &mut Brush, p: [f64; 2], dark: bool, shade: f32, sd: f64) {
+    if b.rng.unit() < if dark { 0.45 } else { 0.15 } {
+        return;
+    }
+    let lean = -1.15 + 0.35 * (p[0] * 0.006 + sd).sin() + 0.25 * (p[1] * 0.009 - sd).cos();
+    let g = b.rng.below(4);
+    b.crayon = if dark {
+        crayon::THICKET
+    } else {
+        crayon::GREENS[g]
+    };
+    let k = if dark { 2 } else { 2 + b.rng.below(3) };
+    let len = if dark { 5.0 } else { 9.0 } + b.rng.unit() * 9.0;
+    let a = lean + b.rng.signed() * 0.18;
+    let d = [a.cos() * len, a.sin() * len];
+    let across = [-a.sin() * 3.2, a.cos() * 3.2];
+    for j in 0..k {
+        let o = j as f64 - k as f64 * 0.5;
+        let q = [
+            p[0] + across[0] * o + b.rng.signed() * 2.0,
+            p[1] + across[1] * o,
+        ];
+        let r = 1.3 + b.rng.unit() * 1.1;
+        let hard = (0.86 + 0.14 * b.rng.unit() as f32) * (0.2 + 0.8 * shade);
+        b.rub(q, [q[0] + d[0], q[1] + d[1]], r, hard);
+    }
+}
+
 fn near_nest(l: &Layout, p: [f64; 2]) -> bool {
-    l.nests
-        .iter()
-        .any(|n| (p[0] - n.at[0]).hypot(p[1] - n.at[1]) < n.w * 1.15)
+    let near = |q: [f64; 2], r: f64| (p[0] - q[0]).hypot(p[1] - q[1]) < r;
+    l.nests.iter().any(|n| {
+        near(n.at, n.w * 1.15)
+            || n.slots.iter().any(|&q| near(q, n.slot * 1.2))
+            || n.combs.iter().any(|&q| near(q, n.comb * 1.4))
+    })
 }
 
 fn near_swarm(l: &Layout, p: [f64; 2], k: f64) -> bool {
@@ -239,7 +279,8 @@ fn gulls(b: &mut Brush, l: &Layout, sd: f64) {
     }
 }
 
-/// A nest box on its post under a shelter, its front crayoned in its colour, its entrance a hole low on it.
+/// A nest box on its post under a shelter, its front crayoned in its seat's colour, its entrance a hole low
+/// on it, just over the landing board.
 fn nest(b: &mut Brush, n: &Nest, site: usize) {
     let (w, h) = (n.w, n.h);
     b.wash(n.at(0.0, 0.0), w * 0.72, ink::BAYBERRY, 0.8);
@@ -261,27 +302,20 @@ fn nest(b: &mut Brush, n: &Nest, site: usize) {
         let r = h * 0.72 / planks as f64 * 0.42;
         b.rub(n.at(-w * 0.4, y), n.at(w * 0.4, y), r, 0.8);
     }
-    // the front's colour, rubbed hard in a loose scribble
+    // the front's colour, rubbed hard in a loose scribble over all of it
     b.crayon = ink::SITE[site % 4];
-    for i in 0..4 {
-        let y = -h * 0.33 + i as f64 * h * 0.15;
+    for i in 0..5 {
+        let y = -h * 0.36 + i as f64 * h * 0.14;
         b.scribble(
-            n.at(-w * 0.32, y),
-            n.at(w * 0.32, y + h * 0.02),
+            n.at(-w * 0.36, y),
+            n.at(w * 0.36, y + h * 0.02),
             h * 0.12,
-            1.6,
-            0.85,
+            2.0,
+            0.95,
         );
     }
     // the entrance: a round hole low on the front (no wax: the ink fills it black)
-    b.spot(n.door, w * 0.075, ink::BLACK, 1.0);
-    b.crayon = crayon::WOOD;
-    b.rub(
-        n.at(-w * 0.16, -h * 0.42),
-        n.at(w * 0.16, -h * 0.42),
-        w * 0.035,
-        0.95,
-    );
+    b.spot(n.door, w * 0.085, ink::BLACK, 1.0);
     // the shelter's roof over it, toward the middle of the table
     b.crayon = crayon::BROWN;
     for i in 0..3 {
@@ -291,24 +325,145 @@ fn nest(b: &mut Brush, n: &Nest, site: usize) {
     }
 }
 
-/// The combs the box's colonies have filled: a cell for each, beside the box to its player's right.
-fn combs(b: &mut Brush, n: &Nest, filled: u32) {
-    let r = n.w * 0.12;
-    for k in 0..3u32 {
-        let x = n.w * 0.7 + (k % 2) as f64 * r * 1.5;
-        let y = -n.h * 0.3 + k as f64 * r * 1.73 * 0.98;
-        let corner = |j: usize| {
-            let a = j as f64 / 6.0 * TAU;
-            n.at(x + a.cos() * r, y + a.sin() * r)
-        };
-        if k < filled {
-            b.crayon = crayon::GOLD;
-            b.rub_patch(n.at(x, y), r * 0.85, 0.95);
+/// The landing board along the player's edge: a plank, and on it fifteen places in fives, each a ring of
+/// the seat's colour, for the scouts standing at the box (the quorum is all fifteen filled).
+fn board(b: &mut Brush, n: &Nest, site: usize) {
+    let s = n.slot;
+    let [a, e] = n.board;
+    b.wash(
+        [(a[0] + e[0]) * 0.5, (a[1] + e[1]) * 0.5],
+        s * 4.0,
+        ink::SEPIA,
+        0.5,
+    );
+    b.crayon = crayon::WOOD;
+    for k in [-0.3, 0.0, 0.3] {
+        let o = [n.up[0] * s * k, n.up[1] * s * k];
+        b.rub(
+            [a[0] + o[0], a[1] + o[1]],
+            [e[0] + o[0], e[1] + o[1]],
+            s * 0.2,
+            0.55,
+        );
+    }
+    let col = ink::SITE[site % 4];
+    for (k, &p) in n.slots.iter().enumerate() {
+        // each place left bare in the middle, so the ink pools dark in it until a scout stands there
+        b.crayon = [0.16, 0.1, 0.05];
+        b.rub_patch(p, s * 0.34, 0.9);
+        let turn = k as f64 * 0.7;
+        b.crayon = col;
+        for q in 0..9 {
+            let a0 = q as f64 / 9.0 * TAU + turn;
+            let a1 = a0 + TAU / 9.0 * 0.85;
+            let r = s * 0.4;
+            b.rub(
+                [p[0] + a0.cos() * r, p[1] + a0.sin() * r],
+                [p[0] + a1.cos() * r, p[1] + a1.sin() * r],
+                s * 0.06,
+                0.95,
+            );
         }
-        b.crayon = crayon::AMBER;
-        for j in 0..6 {
-            b.rub(corner(j), corner(j + 1), r * 0.14, 0.95);
+    }
+    // the fives' dividers: a peg between each group
+    b.crayon = crayon::BROWN;
+    for g in [4, 9] {
+        let p = n.slots[g];
+        let q = n.slots[g + 1];
+        let m = [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5];
+        b.rub(
+            [m[0] - n.up[0] * s * 0.4, m[1] - n.up[1] * s * 0.4],
+            [m[0] + n.up[0] * s * 0.4, m[1] + n.up[1] * s * 0.4],
+            s * 0.07,
+            0.9,
+        );
+    }
+}
+
+/// One comb: seven hexagonal cells, a hand's honeycomb. Filled, its cells rubbed hard in gold (the ink left
+/// in the walls between them), a rim of the seat's colour; empty, only its outline in that colour.
+pub fn comb(b: &mut Brush, c: [f64; 2], r: f64, turn: f64, col: [f32; 3], filled: bool) {
+    let cell = r / 2.6;
+    let hex = |p: [f64; 2], rr: f64, j: usize| {
+        let a = j as f64 / 6.0 * TAU + turn + TAU / 12.0;
+        [p[0] + a.cos() * rr, p[1] + a.sin() * rr]
+    };
+    let mut cells = vec![c];
+    for j in 0..6 {
+        let a = j as f64 / 6.0 * TAU + turn;
+        cells.push([c[0] + a.cos() * cell * 1.78, c[1] + a.sin() * cell * 1.78]);
+    }
+    if filled {
+        b.wash(c, r * 1.3, ink::UMBER, 0.6);
+        b.crayon = col;
+        b.rub_patch(c, r * 1.12, 0.95);
+        for (k, &p) in cells.iter().enumerate() {
+            b.crayon = if k == 0 { crayon::HONEY } else { crayon::GOLD };
+            b.rub_patch(p, cell * 0.78, 1.0);
         }
+        // the honey's shine: a fleck of paraffin in each
+        b.crayon = crayon::PARAFFIN;
+        for &p in &cells {
+            b.rub_patch([p[0] - cell * 0.25, p[1] - cell * 0.25], cell * 0.16, 0.9);
+        }
+    } else {
+        b.crayon = col;
+        for &p in &cells {
+            for j in 0..6 {
+                b.rub(hex(p, cell, j), hex(p, cell, j + 1), cell * 0.09, 0.8);
+            }
+        }
+    }
+}
+
+/// The combs a match is played for, beside the box: three, filled one by one as the box wins swarms.
+fn combs(b: &mut Brush, n: &Nest, site: usize, filled: u32) {
+    let turn = n.up[1].atan2(n.up[0]);
+    for (k, &c) in n.combs.iter().enumerate() {
+        comb(b, c, n.comb, turn, ink::SITE[site % 4], (k as u32) < filled);
+    }
+}
+
+/// The seat's own stretch of the shore: its surf rubbed in the seat's colour, so the table sees whose edge
+/// is whose before a finger comes down.
+fn territory(b: &mut Brush, l: &Layout, n: &Nest, site: usize, sd: f64) {
+    let ang = |p: [f64; 2]| (p[1] - l.c[1]).atan2(p[0] - l.c[0]);
+    let (a0, mut a1) = (ang(n.shore[0]), ang(n.shore[1]));
+    // the short way round, from one end to the other
+    while a1 - a0 > std::f64::consts::PI {
+        a1 -= TAU;
+    }
+    while a0 - a1 > std::f64::consts::PI {
+        a1 += TAU;
+    }
+    b.crayon = ink::SITE[site % 4];
+    let steps = 90;
+    for ring in 0..2 {
+        let inset = 4.0 + ring as f64 * 6.0;
+        for i in 0..steps {
+            if b.rng.unit() < 0.15 {
+                continue;
+            }
+            let k0 = (i as f64 + 0.08) / steps as f64;
+            let k1 = (i as f64 + 0.92) / steps as f64;
+            let p = on_shore(l, a0 + (a1 - a0) * k0, inset, sd);
+            let q = on_shore(l, a0 + (a1 - a0) * k1, inset, sd);
+            b.rub(p, q, 2.2 - ring as f64 * 0.7, 0.95 - ring as f32 * 0.25);
+        }
+    }
+}
+
+/// The scouts' way from the swarm to the seat's box: dashes of its colour across the heath.
+fn lane(b: &mut Brush, l: &Layout, site: usize) {
+    b.crayon = ink::SITE[site % 4];
+    let n = 16;
+    for i in 1..n - 1 {
+        if i % 2 == 0 {
+            continue;
+        }
+        let (p, _) = l.flight(site, i as f64 / n as f64, 0.0);
+        let (q, _) = l.flight(site, (i as f64 + 0.7) / n as f64, 0.0);
+        b.rub(p, q, 1.4, 0.55);
     }
 }
 

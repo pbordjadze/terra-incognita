@@ -22,7 +22,7 @@ pub mod print;
 pub mod sound;
 
 use figures::{Butt, Shown, View};
-use game::{Match, Rules, Seats};
+use game::{Match, Outcome, Rules, Seats, Stage};
 use hive::{Event, Hive, Swarm as Flight, SITES};
 use layout::Layout;
 use print::Print;
@@ -41,9 +41,14 @@ const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
 /// Seconds from liftoff to the next swarm choosing: the flight, the pour, a new swarm settling.
 const POINT_PAUSE: f64 = 9.5;
+/// A comb fills beside the box from these seconds after liftoff (the last of the swarm going in) to these.
+const FILL: (f64, f64) = (4.6, 7.4);
+/// The match's winner stands big from these seconds after the last liftoff; a touch may start another match
+/// after the second, and one starts by itself after the third.
+const WON: (f64, f64, f64) = (7.2, 9.0, 14.0);
 /// Two taps on one side closer than this are one touch reported twice; every other finger counts.
 const TAP_GAP: f64 = 0.04;
-/// How near a finger must come to a rival dancer to butt her (points).
+/// How near a finger must come to a rival dancer to butt her (points; at least a bee and a third).
 const REACH: f64 = 30.0;
 
 pub struct Swarm {
@@ -70,6 +75,9 @@ pub struct Swarm {
     drawn: Option<i64>,
     round: u64,
     next_gull: f64,
+    /// the combs the ground shows (each box's score once its comb has filled), and the winner it shows
+    shown: [u32; SITES],
+    shown_winner: Option<usize>,
 }
 
 const GROUND: &str = include_str!("ground.wgsl");
@@ -131,9 +139,8 @@ impl Swarm {
 
     /// A finger came down on `seat`'s side at `p`.
     fn act(&mut self, ctx: &mut Ctx, seat: usize, p: [f64; 2], t: f64) {
-        if self.game.touch(t) {
-            self.ground_dirty = true;
-        }
+        // (from a won match's end, a touch starts the next; while a round is played it is the swarm's)
+        self.game.touch(t);
         let seat = seat % SITES;
         if t - self.last_tap[seat] < TAP_GAP {
             return;
@@ -159,6 +166,7 @@ impl Swarm {
         // a rival's dancer within reach: butt her
         if self.hive.on[hive::STOPS] {
             let l = &self.layout;
+            let reach = REACH.max(l.bee * 1.3);
             let near = self
                 .hive
                 .dancers()
@@ -167,7 +175,7 @@ impl Swarm {
                     let q = l.on_swarm(d.2);
                     (d.0, (q[0] - p[0]).hypot(q[1] - p[1]))
                 })
-                .filter(|d| d.1 < REACH)
+                .filter(|d| d.1 < reach)
                 .min_by(|a, b| a.1.total_cmp(&b.1));
             if let Some((i, _)) = near {
                 if self.hive.stop(i, seat) {
@@ -215,7 +223,7 @@ impl Swarm {
                 Event::Liftoff { site } => {
                     self.sound.hit(sound::Hit::Liftoff { go: site.is_some() });
                     if let Some(s) = site {
-                        self.game.point(Some(s), t);
+                        self.game.point(Outcome::Seat(s));
                     }
                 }
             }
@@ -231,16 +239,63 @@ impl Swarm {
         };
         self.sound.ears.warm.set(warm);
         for e in self.game.take_events() {
-            match e {
-                game::Event::Go => {
-                    self.new_swarm(14.0);
-                    self.ground_dirty = true;
-                }
-                game::Event::Point(_) | game::Event::Started | game::Event::Won(_) => {
-                    self.ground_dirty = true
-                }
+            if e == game::Event::Go {
+                self.new_swarm(14.0);
             }
         }
+        // the combs and the winner the ground shows, as they come in
+        let mut shown = self.shown;
+        let since = self.flown();
+        for (i, s) in self.game.scores().iter().enumerate().take(SITES) {
+            let flying_here =
+                matches!(self.hive.swarm, Flight::Flying { site: Some(f), .. } if f == i);
+            if *s < shown[i] || !flying_here || since >= FILL.1 {
+                shown[i] = *s;
+            }
+        }
+        let winner = match self.game.stage() {
+            Stage::Won {
+                outcome: Outcome::Seat(w),
+                for_s,
+            } if for_s >= WON.0 => Some(w),
+            _ => None,
+        };
+        if shown != self.shown || winner != self.shown_winner {
+            self.shown = shown;
+            self.shown_winner = winner;
+            self.ground_dirty = true;
+        }
+    }
+
+    /// Seconds the swarm has been in the air (0 when it isn't).
+    fn flown(&self) -> f64 {
+        match self.hive.swarm {
+            Flight::Flying { since, .. } => since,
+            _ => 0.0,
+        }
+    }
+
+    /// A comb being filled now (its box, which, how far) and the winner standing big (seat, how grown).
+    fn moments(&self) -> (Option<(usize, usize, f64)>, Option<(usize, f64)>) {
+        let filling = match self.hive.swarm {
+            Flight::Flying {
+                site: Some(s),
+                since,
+            } if (FILL.0..FILL.1).contains(&since) => Some((
+                s,
+                self.shown[s] as usize,
+                (since - FILL.0) / (FILL.1 - FILL.0),
+            )),
+            _ => None,
+        };
+        let winner = match self.game.stage() {
+            Stage::Won {
+                outcome: Outcome::Seat(w),
+                for_s,
+            } if for_s >= WON.0 => Some((w, ((for_s - WON.0) / 1.2).min(1.0))),
+            _ => None,
+        };
+        (filling, winner)
     }
 
     /// The swarm's state for drawing: how much hangs on the mount, its flight, a new one arriving.
@@ -248,6 +303,9 @@ impl Swarm {
         match self.hive.swarm {
             Flight::Flying { site, since } => {
                 let form = match site {
+                    Some(_) if matches!(self.game.stage(), Stage::Won { .. }) => {
+                        (1.0 - since / 1.2).max(0.0)
+                    }
                     Some(_) => {
                         if since < 7.0 {
                             (1.0 - since / 1.2).max(0.0)
@@ -259,8 +317,10 @@ impl Swarm {
                     None if since > 3.5 => ((since - 3.5) / 1.5).min(1.0),
                     None => 0.0,
                 };
+                // (after the match's last swarm, the winner stands alone: no new swarm until the next match)
+                let won = matches!(self.game.stage(), Stage::Won { .. });
                 let arriving =
-                    (site.is_some() && since > 6.4).then(|| ((since - 6.4) / 2.8).min(1.0));
+                    (site.is_some() && since > 6.4 && !won).then(|| ((since - 6.4) / 2.8).min(1.0));
                 (form, Some((site, since)), arriving)
             }
             _ => (1.0, None, None),
@@ -268,10 +328,9 @@ impl Swarm {
     }
 
     fn paint_ground(&mut self, ctx: &mut Ctx) {
-        let scores: Vec<u32> = self.game.scores().to_vec();
         {
             let mut b = brush::Brush::new(&mut self.wax, &mut self.ink, self.ppp, 31);
-            ground::paint(&mut b, &self.layout, &scores, 31);
+            ground::paint(&mut b, &self.layout, &self.shown, self.shown_winner, 31);
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let clear = Some([0.0, 0.0, 0.0, 0.0]);
@@ -302,6 +361,7 @@ impl Swarm {
 
     fn paint_figures(&mut self, ctx: &mut Ctx) {
         let (form, flying, arriving) = self.view_state();
+        let (filling, winner) = self.moments();
         let seed = if self.still { 5 } else { self.drawing as u64 };
         {
             let mut b = brush::Brush::new(&mut self.wax, &mut self.ink, self.ppp, seed);
@@ -315,6 +375,8 @@ impl Swarm {
                 flying,
                 arriving,
                 drawing: self.drawing,
+                filling,
+                winner,
             };
             figures::paint(&mut b, &v);
         }
@@ -367,8 +429,6 @@ fn push<T>(v: &mut Vec<T>, x: T) {
     v.push(x);
 }
 
-const SEAT_NAMES: [&str; 4] = ["bottom", "right", "top", "left"];
-
 impl Toy for Swarm {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
@@ -377,15 +437,21 @@ impl Toy for Swarm {
         let layout = Layout::new(pts, &seats);
         let rules = Rules {
             players: SITES,
+            play: game::Play::Against,
             first_to: 3,
             countdown: 0.0,
             point_pause: POINT_PAUSE,
+            won_pause: WON.1,
         };
+        // the match is under way from the first second: the swarm is already choosing
+        let mut game = Match::new(rules);
+        game.touch(0.0);
+        game.take_events();
         let mut s = Swarm {
             hive: Hive::new(1),
             seats,
             layout,
-            game: Match::playing(rules, 0.0),
+            game,
             sound: sound::Sound::default(),
             wax: Painter::new(&ctx.gpu),
             ink: Painter::new(&ctx.gpu),
@@ -405,6 +471,8 @@ impl Toy for Swarm {
             drawn: None,
             round: 0,
             next_gull: 6.0,
+            shown: [0; SITES],
+            shown_winner: None,
         };
         s.bind(ctx);
         // it opens with the choosing well under way: scouts dancing, the boxes filling
@@ -442,8 +510,15 @@ impl Toy for Swarm {
         }
         let seat = self.seats.finger(&e);
         if e.phase == Phase::Down {
+            let p = [e.x, e.y];
+            // on the swarm itself, a finger is the player's whose box that side of it faces
+            let seat = if self.layout.over_swarm(p) {
+                Some(self.layout.side_of_swarm(p))
+            } else {
+                seat
+            };
             if let Some(s) = seat {
-                self.act(ctx, s, [e.x, e.y], e.t);
+                self.act(ctx, s, p, e.t);
             }
         }
     }
@@ -452,6 +527,13 @@ impl Toy for Swarm {
         self.t = t;
         self.hive.run(dt);
         self.game.update(t);
+        if let Stage::Won { for_s, .. } = self.game.stage() {
+            if for_s > WON.2 {
+                // nobody touched: the next match begins by itself
+                self.game.restart();
+                self.game.touch(t);
+            }
+        }
         self.take_events(t);
         if t > self.next_gull {
             let mut r = hive::Rng::new((t * 1000.0) as u64);
@@ -508,29 +590,31 @@ impl Toy for Swarm {
     }
 
     fn save(&self) -> Option<String> {
-        let s = self.game.scores();
-        Some(format!(
-            "{} {} {} {} {}",
-            s[0], s[1], s[2], s[3], self.round
-        ))
+        Some(format!("{} {}", self.round, self.game.save()))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let v: Vec<u64> = saved
-            .split_whitespace()
-            .filter_map(|s| s.parse().ok())
-            .collect();
-        if v.len() == 5 {
-            let s: Vec<u32> = v[..4].iter().map(|&x| x.min(9) as u32).collect();
-            self.game.set_scores(&s);
-            self.round = v[4] % 1_000_000;
-            self.ground_dirty = true;
+        let Some((round, m)) = saved.split_once(' ') else {
+            return;
+        };
+        let (Ok(round), Some(m)) = (round.parse::<u64>(), Match::restored(m)) else {
+            return;
+        };
+        if m.players() != SITES {
+            return;
         }
+        self.round = round % 1_000_000;
+        self.game = m;
+        for (a, &b) in self.shown.iter_mut().zip(self.game.scores()) {
+            *a = b;
+        }
+        self.ground_dirty = true;
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let mut out = vec![("swarm".to_string(), self.layout.c)];
-        for (i, name) in SEAT_NAMES.iter().enumerate() {
+        for (i, seat) in self.seats.iter().enumerate().take(SITES) {
+            let name = game::name(seat.edge);
             out.push((name.to_string(), self.side_pt(i)));
             out.push((format!("{name}-box"), self.layout.nests[i].at));
             // (with no rival dancing, a dance on that side)
@@ -554,17 +638,17 @@ impl Toy for Swarm {
             strokes.push(info::Stroke::tap(3.0, p));
         }
         Some(info::Demo::new(
-            "Tap your side to dance for your box. Tap a rival to stop her.",
+            "Tap your side to dance for your box. Tap a rival's dancer to stop her.",
             strokes,
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "A honeybee swarm on Appledore Island, Maine, choosing a new home. Each box at the table's edge is a player's.",
-            "Scouts dance for their box, and dances send more scouts. Rivals head-butt each other's dancers. When 15 scouts are at one box at once, the swarm flies there.",
+            "A honeybee swarm on Appledore Island, Maine, choosing a new home. Each box at the table's edge is a player's, in their colour.",
+            "Scouts dance figure-eights aimed at their box, and dances send more scouts. Rivals head-butt each other's dancers. When 15 scouts stand on one box's board, the swarm flies there and fills a honeycomb beside it.",
             "The rules are above.",
-            "Tap your side to dance. Tap a rival's dancer to stop her. Three combs win.",
+            "Tap your side to dance. Tap a rival's dancer to stop her. Three honeycombs win.",
         ]))
     }
 
