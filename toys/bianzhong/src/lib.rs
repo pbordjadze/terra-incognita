@@ -202,7 +202,9 @@ impl Bianzhong {
         })
     }
 
-    fn strike_now(&mut self, i: usize, x: f32, force: f32, t: f64) {
+    /// Bell `i` struck by a finger at `at` (points), `x` across its face: heard at once, its burst where the
+    /// finger is.
+    fn strike_now(&mut self, i: usize, x: f32, force: f32, t: f64, at: [f64; 2]) {
         // the painted player about to strike this bell leaves it to the finger
         self.due.retain(
             |&(at, d)| !matches!(d, Due::Strike(n) if n.bell == i && (at - t).abs() < sound::TAKEN_S),
@@ -230,7 +232,7 @@ impl Bianzhong {
             self.sparks.remove(0);
         }
         self.sparks.push(Spark {
-            p: self.rack.places[i].spot(x),
+            p: at,
             born: t,
             landing,
         });
@@ -398,12 +400,20 @@ impl Toy for Bianzhong {
                 }
                 let hit = self.rack.hit(p);
                 if let Some((i, x)) = hit {
-                    self.strike_now(i, x, 0.85, t);
+                    self.strike_now(i, x, 0.85, t, p);
                     ctx.haptic();
                 } else if p[1] > self.rack.floor() && p[1].is_finite() {
                     // the floor: a stroke on the drum
                     self.sound.now(What::Drum { force: 0.7 });
                     self.drum = 1.0;
+                    if self.sparks.len() >= SPARKS {
+                        self.sparks.remove(0);
+                    }
+                    self.sparks.push(Spark {
+                        p,
+                        born: t,
+                        landing: Landing::Free,
+                    });
                     let [w, h] = self.rack.size;
                     let c = [w * 0.5, h - (h * 0.06).clamp(14.0, 60.0)];
                     if self.curls.len() >= CURLS {
@@ -435,7 +445,7 @@ impl Toy for Bianzhong {
                 if now != self.fingers[k].bell {
                     self.fingers[k].bell = now;
                     if let Some((i, x)) = hit {
-                        self.strike_now(i, x, 0.55, t);
+                        self.strike_now(i, x, 0.55, t, p);
                     }
                 }
             }
