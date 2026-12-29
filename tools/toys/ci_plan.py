@@ -280,7 +280,9 @@ else:
     shared = any(f.startswith(SHARED) for f in files if f not in plain)
     check = TOYS if shared else own
     # Terra holds the other toys (toys/terra): a change to any of them is checked inside it too
-    if own and 'terra' in TOYS and 'terra' not in check:
+    # (and so is a push of joining files alone, outside any toy's folder: HELD, members, the lock, which were
+    # shared before and must not go unchecked)
+    if (own or plain) and 'terra' in TOYS and 'terra' not in check:
         check = check + ['terra']
     # Terra on the web (toys/terra-web, not a toy of its own): checked as Terra, whose check builds it
     if any(f.startswith(('toys/terra-web/', 'toys/android/', 'toys/terra-android/')) for f in files) and 'terra' not in check:

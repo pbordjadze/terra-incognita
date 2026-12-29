@@ -172,6 +172,19 @@ def joins(root):
         want = (check or ['bats', 'frost', 'owl', 'swell', 'terra'], plans or sorted(ALL + ['owl']))
         if got != want:
             bad.append(f'Owl joining Terra (and {list(more)}): checked {got[0]}, Terra played {got[1]}; want {want}')
+    # only a joining file outside any toy's folder (Swell added to HELD): Terra is still checked
+    only = ('tools/toys/terra/manifest.py',)
+    git(root, 'checkout', '-q', '-B', 'case', 'origin/main')
+    before = git(root, 'rev-parse', 'HEAD')
+    write(root / only[0], JOIN_BASE[only[0]].replace("'bats']", "'bats', 'swell']"))
+    git(root, 'add', '-A')
+    git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'HELD only')
+    sha = git(root, 'rev-parse', 'HEAD')
+    out = subprocess.run([sys.executable, str(root / 'tools' / 'toys' / 'ci_plan.py'), 'push', 'claude/x', before, sha, 'HELD'],
+                         cwd=root, check=True, capture_output=True, text=True).stdout
+    got = json.loads(dict(line.split('=', 1) for line in out.splitlines())['check'])
+    if 'terra' not in got:
+        bad.append(f'only HELD changed: checked {got}, want Terra among them')
     return bad
 
 
@@ -203,7 +216,7 @@ def main():
         bad += joins(root)
     for line in bad:
         print(line)
-    n = len(CASES) + len(SHARD_CASES) + 1 + len(JOIN_CASES)
+    n = len(CASES) + len(SHARD_CASES) + 1 + len(JOIN_CASES) + 1
     print(f'ci_plan: {n - len(bad)} of {n} decisions right')
     return 1 if bad else 0
 
