@@ -20,3 +20,43 @@ critic would, before the thread's critics.
 - **Change (made):** the inker's way of occlusion: paper left clean behind the fish and the swallows' white
   bellies, so they stand in front; swallows drawn larger with a swept crescent wing and a dark throat; brush
   fills laid closer, without the beaded edge; the splashes under the tune.
+
+## Round 1: the thread's critic (ship: no)
+
+- **First:** a black pen line on warm buff paper inside a drawn frame, reading as an old film card;
+  swallows dart, a fish bursts up with a starburst; the iris-out and the ghost of the last tally are lovely.
+  But the bottom 55% is flat, even water hatching with one small idle fish, and the stock sun and two
+  scalloped clouds are nearer clip art than a lost 1916 film.
+- **Weakest:** at real speed a hit can't be told from a miss: the catch's starburst and the miss's splash
+  leave nearly the same scatter of black flecks, and the half-second leap holds nothing long enough to read
+  "got it".
+- **Fixes, ranked:** a catch gets a held beat, the fish hanging with the bird in its jaws, a tally stroke
+  flying to the tally, and a miss clearly different (an empty-jawed flop, rings); the water alive, with fish
+  shadows deep showing where you strike from; a visible sunset; the tally in the scene, not the corner, with
+  its moment before the iris; the drawing boiling frame to frame. Words: the deep-strike line read as a
+  brochure; the studio link went to a page a reader wouldn't tie to the film. Sound: a tap's own answer
+  wasn't unmistakable.
+- **Changed (all of them):**
+  - The catch holds a beat (0.34 s): the sim stops, the fish hangs in the air with the swallow flailing in
+    its jaws inside a big jagged star of ink (double-lined, larger on a streak), which then bursts outward;
+    a fat stroke lobs from the catch to the board and lands with a scratch and a plink. Sound: a slapstick's
+    crack under the chord, the tune ducking. Haptic firm.
+  - A miss: the jaws snap shut on air at the top ("click" marks, a woodblock's tok), a swanee whistle slides
+    down as the fish falls flat in a belly flop, throwing water out low and spreading rings on the surface;
+    the swallow still loops the loop. A clean catch goes in head first with a narrow column.
+  - The tally left the corner for a plank on a post standing in the dam, its strokes 0.25 m tall (about
+    30 pt on a phone), the round's in ink over the best round's in pencil, so the mark to beat is always
+    showing. At the round's end the iris closes on the board and holds for 1.7 s while the marks are counted
+    out in rising plinks, a chord for a new best, then shuts and opens on a new sheet.
+  - The sunset: the sky ruled over from the top down, lower and closer as the sun goes; the low sun's path
+    left white on the lake; the print's dye turning from amber towards orange and a little darker.
+  - The water: three other tigerfish cruising crosshatched in the deep.
+  - The boil: the hand's wobble tripled, the sun traced round in twenty strokes, the clouds drifting. The
+    lake's close rows keep the steadier hand: boiling as hard, they measured 2.5 flashes a second of the
+    limit's 3; steadier, 1.0.
+  - Words: the deep-strike line now states the study's finding ("took about one swallow in three tries"),
+    and the deep shadows give it something to point at. The film's card links Wikipedia's page on South
+    African animation, which names the film.
+- **Left:** the fish that lies deep is still easy to see, which the real one's surprise is not (it is the
+  game's handle: you need to know where you strike from). The view is a side view, so the refraction the
+  real fish corrects for is not shown.

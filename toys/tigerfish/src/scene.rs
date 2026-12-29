@@ -85,8 +85,12 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
     far_bank(pen, half);
     board.draw(pen, pose.score, pose.best);
     let bottom = sh.world([0.0, h - m])[1];
+    // (the lake's close rows traced with a steadier hand: boiling as hard as the rest, they would flicker)
+    let hand = pen.wobble;
+    pen.wobble = 0.5;
     water(pen, pose, half, bottom);
     deep(pen, pose.t, half, bottom);
+    pen.wobble = hand;
     for r in &pose.ripples {
         ripple(pen, r);
     }
