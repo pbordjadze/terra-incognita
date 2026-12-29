@@ -187,7 +187,7 @@ impl Voice {
             river: [Svf::default(); 2],
             brown: [0.0; 2],
             gurgle: [Svf::default(); 3],
-            gurgle_hz: [420.0, 610.0, 880.0],
+            gurgle_hz: [170.0, 240.0, 330.0],
             slosh: Svf::default(),
             slosh_lfo: 0.0,
             hooves: OnePole::default(),
@@ -204,7 +204,8 @@ impl Voice {
             next_cut: 8.0,
             hp: [OnePole::default(); 2],
             tone: [OnePole::default(); 2],
-            murmur: 0.0,
+            // two far calls in the first moment, so the bank is heard from the start
+            murmur: 2.0,
         }
     }
 
@@ -226,21 +227,21 @@ impl Voice {
         };
         let (a, b, c) = (self.u(), self.u(), self.u());
         let (f0, ga, formant, len, gain) = if zebra {
-            let f = 520.0 + 90.0 * a;
+            let f = 430.0 + 70.0 * a;
             (
-                [f, f * 1.12, f * 0.7],
+                [f, f * 1.1, f * 0.72],
                 0.0,
-                [900.0, 1700.0, 2600.0],
+                [720.0, 1300.0, 2200.0],
                 0.4,
                 0.07,
             )
         } else {
             // a bull's lower, a young one's higher; each "noo" its own
-            let f = if near { 118.0 } else { 108.0 + 46.0 * a };
+            let f = if near { 100.0 } else { 92.0 + 40.0 * a };
             (
                 [f * 0.92, f * 1.1, f * 0.8],
                 0.2 + 0.08 * c,
-                [260.0, 520.0 + 90.0 * b, 1050.0 + 220.0 * c],
+                [240.0, 430.0 + 70.0 * b, 820.0 + 160.0 * c],
                 0.42 + 0.22 * b,
                 0.15,
             )
@@ -368,11 +369,11 @@ impl Voice {
             if s.next_bub <= 0.0 && s.bubbles > 0 {
                 s.bubbles -= 1;
                 s.bub_t = 0.0;
-                s.bub_hz = 380.0 + 700.0 * r;
+                s.bub_hz = 180.0 + 240.0 * r;
                 s.next_bub = 0.05 + 0.12 * r;
             }
             s.bub_t += dt;
-            let hzb = s.bub_hz * (1.0 + 2.5 * s.bub_t);
+            let hzb = s.bub_hz * (1.0 + 1.2 * s.bub_t);
             s.bub_ph = (s.bub_ph + hzb * dt).fract();
             let bubble = sine(s.bub_ph) * fall(s.bub_t, 0.025) * 0.5;
             let y = (rush * 1.3 + thump * 0.9 + bubble) * s.gain;
@@ -394,12 +395,12 @@ impl Voice {
             let w = self.noise.white();
             self.brown[c] = settled(rest(self.brown[c] * 0.996 + w * 0.06));
             let low = self.river[c].tick(self.brown[c], 380.0, 1.2, rate).low;
-            out[c] = low * 0.05;
+            out[c] = low * 0.07;
         }
         // gurgles: the water knocking over stones, a ping now and then
         for k in 0..3 {
-            let kick = if self.noise.uniform() < 7.0 / rate {
-                self.gurgle_hz[k] = 300.0 + 700.0 * self.noise.uniform();
+            let kick = if self.noise.uniform() < 3.0 / rate {
+                self.gurgle_hz[k] = 140.0 + 240.0 * self.noise.uniform();
                 0.6
             } else {
                 0.0
@@ -413,11 +414,13 @@ impl Voice {
         let n = self.noise.white();
         self.slosh_lfo += 1.0 / rate;
         let lfo = 0.6 + 0.4 * (self.slosh_lfo * 2.3).sin() * (self.slosh_lfo * 0.7).cos();
-        let slosh = self.slosh.tick(n, 900.0, 0.9, rate).band * (swim.sqrt() * 0.012) * lfo;
+        let slosh =
+            self.slosh.tick(n, 900.0, 0.9, rate).band * (swim.min(60.0).powf(0.75) * 0.0052) * lfo;
         out[0] += slosh;
         out[1] += slosh * 0.8;
         // hooves: a low rumble and the thuds in it
-        let h = self.hooves.low(self.noise.white(), 140.0, rate) * (run.sqrt() * 0.03);
+        let h =
+            self.hooves.low(self.noise.white(), 140.0, rate) * (run.min(60.0).powf(0.75) * 0.013);
         if self.noise.uniform() < run.min(40.0) * 0.4 / rate {
             self.thud = 0.5;
             // a hoof on hard ground knocks at a pitch of its own
@@ -436,9 +439,11 @@ impl Voice {
         let rate = self.rate;
         self.next_cut -= dt;
         if self.next_cut <= 0.0 {
-            self.next_cut = 7.0 + 6.0 * self.noise.uniform();
+            // each take recorded from its own distance: some close and full, some from further up the
+            // hill, so the loudness rises and falls between cuts as a film's track does
+            self.next_cut = 5.0 + 5.0 * self.noise.uniform();
             self.take_to = [
-                0.85 + 0.3 * self.noise.uniform(),
+                0.62 + 0.55 * self.noise.uniform(),
                 0.3 + 0.5 * self.noise.uniform(),
                 0.5 + 0.4 * self.noise.uniform(),
             ];
@@ -461,7 +466,7 @@ impl Voice {
             let s = out[c] - low;
             let dull = self.tone[c].low(s, 2500.0, rate);
             let s = dull + (s - dull) * (0.5 + self.take[1]);
-            out[c] = soft(s * 1.8 * self.take[0]);
+            out[c] = soft(s * 2.2 * self.take[0]);
         }
         // a limiter: never past -1.5 dBFS, quick to duck and slow to come back
         let peak = out[0].abs().max(out[1].abs());
@@ -495,7 +500,7 @@ impl Synth for Voice {
         let push = get_f(&self.ears.pushing);
         let frames = out.len() / channels;
         // the herd's far grunting, thicker as it grows restless; and the reader's own, pushed on
-        let chorus = (0.8 + 3.0 * excite) * frames as f32 * dt;
+        let chorus = (1.3 + 2.5 * excite) * frames as f32 * dt;
         self.murmur += chorus;
         while self.murmur >= 1.0 {
             self.murmur -= 1.0;
