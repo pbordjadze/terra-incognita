@@ -51,3 +51,37 @@ Fixed, weakest first:
 Left: the tail still leaves the frame at the left when the body leans (it is long and the camera
 close; a smaller puppet would cost the lizard's size, which the critic also asked for). Sweet steps
 in a row make a star on nearly every frame in the scripted go; a player who is less even sees fewer.
+
+## Round 2, a fresh critic (Dec 29, 2026): ship no
+
+The verdict: round 1's fixes landed (the far bank and progress on the strip, the two feet's colours, the
+gold rim, the sinking miss, no jump cut, the words). Weakest now: the sweet step's starburst, a jagged
+black-edged POW, the most generic-mobile-game mark in the piece, not paper puppetry, and it covered the
+feet and the pocket the rules are about. Then: the main scene doesn't travel (the crossing happens only on
+the strip, a panel stuck to the screen); the empty top ~37% of sky, boxed by the strip's threads; still
+smooth vector, not twos with replacement jitter; a small lizard on the strip; "that step is sweet" jargon,
+the guide line near brochure, "Small and light" doesn't say what it changes; the bed still hisses.
+
+Fixed, weakest first:
+1. **The hit, in cut paper** (`hits.rs`): the star is gone; a sweet step throws up the splash's crown in
+   white card, no ink edge: a pale back wall and a fan of white fingers with their drops, open in the
+   middle so the foot and its pocket stay in sight, held for the three frames (five on every fifth in a
+   row, half as big again), then falling back as the drops fly; a yellow petal is tossed out of it and
+   lands as the trail's mark (a handful on every fifth).
+2. **The scene travels** (`set.rs` `along`, `far`): a stake stands in the creek every metre with its count
+   cut as a tally on a white card (the strip's stakes), leaves of card float on the surface, and over the
+   last 3.5 m the far bank's trees come in from the right before the bank itself arrives.
+3. **The frame filled**: the strip hangs at the very top on short threads, a forest of tall card trees
+   fills the sky behind the far scallops, the water sits a little lower and the bed a little higher.
+4. **Replacement jitter** (`set.rs` `Hand::piece`): every piece is cut a hair differently each exposure
+   (±3.5% of its length, capped at a few pixels, and its width), on top of the hand's nudge (now 1.3 pt).
+5. **The strip's lizard 1.7× bigger**, its trail's marks 1.3×.
+6. **Words**: "the water stands up in a crown" for the gold rim's step; the strip line names the stakes;
+   the place's label drops the guide; the switch is "Young and light enough".
+7. **Sound**: two more poles at 4.2 kHz before the optical track and a third of the grain: above 10 kHz
+   the film's audio is −59 dB (was −42), the whole mix −19.
+8. start.json now shows a go ending and the next tap starting a new go from the bank (34 s).
+
+Left: the tail still leaves the frame at the left; the far bank comes in only on a run that gets past
+6.5 m, so the scripted go (which sinks earlier) doesn't show it (a perfect run does, checked by a scratch
+plan).

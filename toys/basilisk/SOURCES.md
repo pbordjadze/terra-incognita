@@ -65,15 +65,17 @@ hand that moves it leaves each a hair off between exposures; the set is a few ch
 (`set.rs`: a sun, hanging leaves, a band of far trees, the banks, the water and its bed) in front of a white
 paper sweep; the lamps throw the card's soft shadow on the sweep, and each frame's exposure differs a little
 and sits a little differently in the gate, on a warm colour print with its grain (`camera.wgsl`). It is shot
-on twos (12 exposures a second, each held for two frames of film; ours: the shorts' rate is not given),
+on twos (12 exposures a second, each held for two frames of film; ours: the shorts' rate is not given), every piece cut a
+hair differently between exposures as replacement pieces are (ours),
 and a step is shot the frame it lands, a sweet one held for three frames (five on every fifth in a row):
 the animator's hold on a hit, ours. The crane's ease back when a go ends is ours,
 after the credit for a camera crane. The comic strip's language, from his own words for the shorts, is
-ours in every detail (`hits.rs`, `strip.rs`): a sweet step's star of yellow card petals in an ink edge
-with the splash's crown in front, the drops of sweat and the wide eye when a step goes wrong, and the
+ours in every detail (`hits.rs`, `strip.rs`): a sweet step's splash cut as a crown of white card, with no ink edge, and a yellow
+petal tossed out of it, the drops of sweat and the wide eye when a step goes wrong, and the
 crossing in one panel hung above the creek, bank to bank, with the run's trail and the red flag at the
 furthest. The feet painted orange (left) and lime (right) are ours, so the two taps are told apart; the
-real fringes are pale. The gold rim on the pocket at its widest, the cue for the next foot, is ours. Not his: the lizard, the creek, every design;
+real fringes are pale. The gold rim on the pocket at its widest, the cue for the next foot, is ours. So are the stakes in the creek a
+metre apart with their tally cut on a card, the floating leaves and the far bank's trees coming in over the last metres. Not his: the lizard, the creek, every design;
 no frame of his is copied.
 
 ## The sound
@@ -95,7 +97,8 @@ dry knock for a step too soon or a stumble, a falling glug and two bars a semito
 for a foot caught, a falling glug for a sinking, a drop's rising plip for a sweet step and the top bars
 on every fifth in a row, the melody
 running down as it goes under, a roll up the bars across. The creek's water is filtered noise under it, and
-everything goes through one channel of a 35 mm optical track (its highs and grain hiss: `voice::optical`).
+everything goes through one channel of a 35 mm optical track (its highs and grain hiss: `voice::optical`), with two more poles before it at 4.2 kHz so the creek's bed
+stays under a hiss (ours).
 The tune and the harmony are ours.
 
 ## Words
