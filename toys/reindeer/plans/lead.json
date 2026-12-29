@@ -1,4 +1,3 @@
-{ "_": "A finger on the boat drags it up into the current, ahead of the lead, and holds it there; the file angles up the sound behind it and lands on the beach; a tap rings the bell for the stragglers.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "strict_taps": true,
-  "events": [ { "t": 1.0, "drag": ["boat", "upcurrent"], "for": 3.0 }, { "t": 9.0, "drag": ["boat", "beach"], "for": 4.0 }, { "t": 16.0, "tap": "boat" }, { "t": 20.0, "tap": "boat" } ],
-  "film": { "from": 0.0, "to": 22.0, "every": 0.041666667, "fingers": true },
+{ "_": "A harder go (the seventh, after two herds over), the tide strong: a finger drags the boat up into the current, then on for the beach, and the file bends down the sound behind it toward the beach; a tap rings the bell for the stragglers.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "strict_taps": true, "restore": "6 2",
+  "events": [ { "t": 3.0, "drag": ["boat", "upcurrent"], "for": 5.0 }, { "t": 14.0, "drag": ["boat", "beach"], "for": 5.0 }, { "t": 24.0, "tap": "boat" } ],
   "shots": [0.8, 2.5, 5.0, 9.0, 13.0, 17.0, 22.0, 29.0], "audio": true }

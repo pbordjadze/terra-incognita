@@ -48,7 +48,7 @@ pub enum Phase {
     Wipe(f64),
 }
 
-pub const SKETCH: f64 = 1.8;
+pub const SKETCH: f64 = 2.6;
 pub const WIPE: f64 = 1.5;
 /// How long an ending is shown.
 pub const SHOW: f64 = 6.5;
@@ -76,7 +76,7 @@ pub fn hard(go: u32, wins: u32, rng: &mut Rng) -> Hard {
     let jitter = 1.0 + 0.15 * rng.signed();
     Hard {
         herd: (18.0 + 2.5 * level).round().min(38.0) as usize,
-        tide: ((0.16 + 0.045 * level) * jitter).min(0.6),
+        tide: ((0.22 + 0.042 * level) * jitter).min(0.6),
         nervous: (0.1 + 0.08 * level).min(0.75),
         wind: if level >= 2.5 {
             (level - 2.0) * 0.35
@@ -98,6 +98,9 @@ pub struct Boat {
     pub since: f64,
     /// a finger has steered it this go
     pub steered: bool,
+    /// which way along the sound its bow points as drawn side on (+1 or -1): it turns only when the
+    /// boat is plainly going the other way
+    pub bow: f64,
 }
 
 pub struct Sim {
@@ -155,6 +158,7 @@ impl Sim {
                 held: false,
                 since: 99.0,
                 steered: false,
+                bow: 1.0,
             },
             herders: [[0.0; 2]; 2],
             phase: Phase::Play,
@@ -229,6 +233,7 @@ impl Sim {
             held: false,
             since: 99.0,
             steered: false,
+            bow: -way,
         };
         self.herders = [[start - 60.0, -150.0], [start + 60.0, -150.0]];
         self.t = 0.0;
@@ -391,6 +396,9 @@ impl Sim {
         b.p = [b.p[0] + (b.v[0] + wind) * dt, b.p[1] + b.v[1] * dt];
         let x = b.p[0];
         b.p[1] = b.p[1].clamp(self.water.near(x) + 6.0, self.water.far(x) - 6.0);
+        if b.v[0].abs() > 2.5 {
+            b.bow = b.v[0].signum();
+        }
         if b.v[0].hypot(b.v[1]) > 1.0 {
             b.face = herd::steer(b.face, b.v[1].atan2(b.v[0]), 3.0 * dt);
         }

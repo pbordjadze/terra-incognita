@@ -2,7 +2,7 @@
 //! Kvalsundet, the sound between Finnmark's mainland and Kvaløya, to calve and summer on the island. One
 //! lead animal is roped behind a boat; the rest follow it in, one after another, and the tide carries
 //! them. A finger drags the boat: lead the herd in together and across, up into the current, so the last
-//! of them still land on the beach and not far down the coast; lead too fast and the herd balks at the
+//! of them still land on the beach and not far down the coast; lead too fast and the herd waits at the
 //! edge and turns back. A tap rings the boat's bell. Each go is a new herd, a little harder.
 //!
 //! It is drawn as Sverre Halvorsen drew what he called Norway's first animated film, *Roald Amundsen på
@@ -38,10 +38,10 @@ pub const DRAWINGS: f64 = 12.0;
 pub const FRAMES: f64 = 16.0;
 
 pub const RULES: [&str; 4] = [
-    "Follow the lead",
+    "Follow the one ahead",
     "Keep together",
-    "Balk at the edge",
-    "The tide runs",
+    "Wait at the water's edge",
+    "The tide carries them",
 ];
 
 /// A finger down: where and when, and whether it has become a drag of the boat.
@@ -67,9 +67,17 @@ pub struct Reindeer {
     /// this go's scenery, and how much of it is chalked
     scenery: Vec<Mark>,
     shown: usize,
-    /// the scenery's go, and how many tally strokes are chalked
+    /// the scenery's go; how long the hand has been chalking this go in (s), and that go
     sketched: Option<u32>,
-    tallied: u32,
+    build: f64,
+    build_go: Option<u32>,
+    /// each animal's track this go (`draw::TRACK` places), the next place's slot and the go's clock then
+    tracks: Vec<[[f64; 2]; draw::TRACK]>,
+    track_n: usize,
+    track_at: f64,
+    track_go: Option<u32>,
+    /// the last go's ending already heard
+    ended: Option<u32>,
     /// the board must be chalked again whole (new, resized, restored)
     whole: bool,
     /// how far the cloth has gone this wipe (0..1)
@@ -106,6 +114,23 @@ impl Reindeer {
         [w.beach + up, water::SOUND * 0.55]
     }
 
+    /// Where the board is centred this go: between the gathering and the landing, and a little down
+    /// the tide, so those it carries past the landing are still seen coming ashore on the rocks.
+    fn aim(&mut self) {
+        let s = &self.sim;
+        let w = &s.water;
+        let mid =
+            0.5 * (s.gate[0] + w.beach) + w.tide.signum() * f64::from(u8::from(w.runs)) * 80.0;
+        let mid = mid.clamp(s.gate[0] - 110.0, s.gate[0] + 110.0);
+        if (mid - self.view.mid).abs() > 1e-9 {
+            self.view.mid = mid;
+            draw::seed_dashes(&mut self.dashes, &self.sim, &self.view);
+            self.sketched = None;
+            self.whole = true;
+            self.last.clear();
+        }
+    }
+
     fn feed_ears(&self) {
         let e = &self.sound.0;
         let s = &self.sim;
@@ -133,10 +158,8 @@ impl Reindeer {
             } else {
                 0.0
             });
-        e.chalk.set(match s.phase {
-            Phase::Sketch(_) => 1.0,
-            _ => 0.0,
-        });
+        e.chalk
+            .set(if self.build < draw::BUILD { 1.0 } else { 0.0 });
         e.cloth.set(match s.phase {
             Phase::Wipe(_) => 1.0,
             _ => 0.0,
@@ -154,6 +177,7 @@ impl Reindeer {
             1.0
         };
         self.view = View::new([self.size[0] as f64, self.size[1] as f64], self.ppp);
+        self.aim();
         self.board = Layer::new(&ctx.gpu, self.size);
         self.smear = Layer::new(&ctx.gpu, self.size);
         self.camera
@@ -195,7 +219,13 @@ impl Toy for Reindeer {
             scenery: Vec::new(),
             shown: 0,
             sketched: None,
-            tallied: 0,
+            build: 0.0,
+            build_go: None,
+            tracks: Vec::with_capacity(64),
+            track_n: 0,
+            track_at: 0.0,
+            track_go: None,
+            ended: None,
             whole: true,
             wiped: 0.0,
             dashes: Vec::with_capacity(draw::DASHES),
@@ -209,6 +239,7 @@ impl Toy for Reindeer {
             still: ctx.reduce_motion,
         };
         draw::seed_dashes(&mut r.dashes, &r.sim, &r.view);
+        r.aim();
         Ok(r)
     }
 
@@ -291,6 +322,24 @@ impl Toy for Reindeer {
             }
         }
         self.sim.run(dt);
+        if self.build_go != Some(self.sim.go) {
+            self.build_go = Some(self.sim.go);
+            self.build = 0.0;
+            self.aim();
+        }
+        self.build += dt;
+        self.keep_tracks();
+        if let Phase::Over(end, _) = self.sim.phase {
+            if self.ended != Some(self.sim.go) {
+                self.ended = Some(self.sim.go);
+                let ear = if end == sim::End::Across {
+                    &self.sound.0.won
+                } else {
+                    &self.sound.0.lost
+                };
+                ear.add(1.0);
+            }
+        }
         self.feed_ears();
         draw::move_dashes(&mut self.dashes, &self.sim, &self.view, dt);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
@@ -345,6 +394,9 @@ impl Toy for Reindeer {
             self.sim.phase = Phase::Play;
             self.whole = true;
             self.sketched = None;
+            self.build_go = None;
+            self.track_go = None;
+            self.ended = None;
             self.last.clear();
             self.drawn = None;
             draw::seed_dashes(&mut self.dashes, &self.sim, &self.view);
@@ -373,7 +425,7 @@ impl Toy for Reindeer {
             to[1],
         ];
         Some(info::Demo::new(
-            "Drag the boat to lead the herd across. Tap to ring.",
+            "Drag the boat across. Tap to ring the bell.",
             vec![info::Stroke {
                 start: 0.5,
                 seconds: 3.2,
@@ -384,10 +436,9 @@ impl Toy for Reindeer {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Each spring, Sámi herders swim their reindeer about 600 metres across Kvalsundet to summer pasture on Kvaløya.",
-            "Who leads them? One doe roped behind the boat. Each of the rest follows the one ahead, keeps near the others, and balks at the edge if the lead goes too far.",
-            "The tide carries the last ones furthest. The rules are above.",
-            "Drag the boat to lead. Tap to ring its bell.",
+            "Each spring Sámi herders swim their reindeer 600 metres across Kvalsundet to a beach on Kvaløya. Who leads them?",
+            "One doe, roped behind the boat. The rest follow, and the tide carries them. The rules are above: what if you switch one off?",
+            "Drag the boat up into the tide. Tap to ring the bell.",
         ]))
     }
 

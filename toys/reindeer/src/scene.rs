@@ -1,9 +1,10 @@
 //! What is chalked once a go, quickly, as a lightning sketch is: Kvaløya's hills with the spring's last
 //! snow on them, its shore and the landing's pale beach between the rocks, the sound's far ripples, the
 //! mainland's stony edge and its tussocks, a cloud or two. In the order the hand would draw it: far to
-//! near. And the tally in the corner, a stroke for each herd brought over together.
+//! near. And on Kvaløya's pasture the herds already brought over, grazing: three drawn for each.
 
 use crate::chalk::{Hand, Mark};
+use crate::herd::{At, Deer};
 use crate::sim::Rng;
 use crate::view::View;
 use crate::water::Water;
@@ -17,7 +18,7 @@ fn hill(x: f64, ph: f64) -> f64 {
 }
 
 /// The marks of the scenery for this go's water, far to near.
-pub fn scenery(v: &View, water: &Water, seed: u64, r: f32) -> Vec<Mark> {
+pub fn scenery(v: &View, water: &Water, seed: u64, wins: u32, r: f32) -> Vec<Mark> {
     let mut marks = Vec::with_capacity(1600);
     let mut h = Hand {
         marks: &mut marks,
@@ -27,6 +28,7 @@ pub fn scenery(v: &View, water: &Water, seed: u64, r: f32) -> Vec<Mark> {
     sky(&mut h, v);
     hills(&mut h, v, water);
     far_shore(&mut h, v, water);
+    pasture(&mut h, v, water, wins);
     sound(&mut h, v, water);
     near_shore(&mut h, v, water);
     marks
@@ -99,38 +101,68 @@ fn far_shore(h: &mut Hand, v: &View, water: &Water) {
             v.px([x, water.far(x)])
         })
         .collect();
-    h.poly(&pts, 1.1, 0.95);
+    // the water line: pressed hard along the landing's beach, lighter under the rocks
+    for (i, w) in pts.windows(2).enumerate() {
+        let x = x0 + (x1 - x0) * (i as f64 + 0.5) / n as f64;
+        let (wd, k) = if water.on_beach(x) {
+            (1.4, 1.0)
+        } else {
+            (0.9, 0.6)
+        };
+        h.line(w[0], w[1], wd, k);
+    }
     let s = v.scale(600.0);
     for i in 0..n {
         let x = x0 + (x1 - x0) * (i as f64 + h.rng.unit()) / n as f64;
         let q = v.px([x, water.far(x)]);
         if water.on_beach(x) {
-            // the landing: pale sand, dotted, running up from the water
-            for _ in 0..4 {
-                let up = h.rng.unit() * 16.0 * s;
-                let dx = h.rng.signed() * 4.0 * s;
-                h.dot([q[0] + dx, q[1] - up - 1.5 * s], 0.7, 0.55);
+            // the landing: pale sand, hatched with the chalk's side and dotted, running up from the water
+            for _ in 0..9 {
+                let up = h.rng.unit().powf(0.7) * 34.0 * s;
+                let dx = h.rng.signed() * 5.0 * s;
+                let a = [q[0] + dx, q[1] - up - 1.5 * s];
+                h.line(a, [a[0] + 7.0 * s, a[1] - 3.0 * s], 1.3, 0.8);
             }
+            let up = 18.0 * s * h.rng.unit();
+            h.dot([q[0], q[1] - up], 0.7, 0.6);
         } else {
-            // rocks: short upright strokes and a boulder now and then
-            let tall = (4.0 + 6.0 * h.rng.unit()) * s;
+            // rocks: a crag's jagged face and its shadow, a boulder now and then
+            let tall = (7.0 + 9.0 * h.rng.unit()) * s;
+            let step = (x1 - x0) / n as f64 * v.scale(600.0);
+            h.poly(
+                &[
+                    [q[0] - 0.5 * step, q[1] - 0.5 * s],
+                    [q[0] - 0.1 * step, q[1] - tall],
+                    [q[0] + 0.3 * step, q[1] - 0.6 * tall],
+                    [q[0] + 0.5 * step, q[1] - 0.5 * s],
+                ],
+                0.6,
+                0.36,
+            );
             h.line(
-                [q[0], q[1] - 0.5 * s],
-                [q[0] + 1.5 * s, q[1] - tall],
-                0.8,
-                0.7,
+                [q[0] + 0.05 * step, q[1] - 0.8 * tall],
+                [q[0] + 0.25 * step, q[1] - 1.0 * s],
+                0.5,
+                0.3,
             );
             if h.rng.unit() < 0.25 {
-                h.ring([q[0], q[1] - 2.0 * s], 3.0 * s, 0.7, 0.7);
+                h.ring([q[0], q[1] - 2.0 * s], 3.0 * s, 0.6, 0.45);
             }
         }
     }
-    // the beach's two ends: a rock either side
+    // the beach's two ends: a big boulder either side, pressed hard, the landing between them
     for e in [-1.0, 1.0] {
         let x = water.beach + e * water.half;
         let q = v.px([x, water.far(x)]);
-        h.ring([q[0], q[1] - 4.0 * s], 6.0 * s, 1.0, 0.9);
-        h.ring([q[0] + e * 6.0 * s, q[1] - 3.0 * s], 4.0 * s, 0.9, 0.85);
+        h.ring([q[0], q[1] - 12.0 * s], 18.0 * s, 1.4, 0.97);
+        h.ring([q[0], q[1] - 12.0 * s], 12.0 * s, 0.8, 0.6);
+        h.ring([q[0] + e * 18.0 * s, q[1] - 6.0 * s], 10.0 * s, 1.1, 0.9);
+        h.line(
+            [q[0] - 4.0 * s, q[1] - 9.0 * s],
+            [q[0] + 2.0 * s, q[1] - 3.0 * s],
+            0.6,
+            0.5,
+        );
     }
     // the pasture above the landing: tussocks
     for _ in 0..24 {
@@ -200,35 +232,21 @@ fn tussock(h: &mut Hand, v: &View, p: [f64; 2], k: f64) {
     }
 }
 
-/// The tally in the top left corner: four upright strokes and a fifth across, a gate for each five
-/// herds brought over.
-pub fn tally(v: &View, wins: u32, r: f32) -> Vec<Mark> {
-    let mut marks = Vec::with_capacity(64);
-    let mut h = Hand {
-        marks: &mut marks,
-        rng: Rng::new(0x7A11),
-        r,
-    };
-    let s = v.ppp;
-    let (x0, y0) = (24.0 * s, 40.0 * s);
-    let tall = 16.0 * s;
-    for i in 0..wins.min(40) {
-        let gate = f64::from(i / 5);
-        let k = f64::from(i % 5);
-        let row = (gate / 6.0).floor();
-        let gx = x0 + (gate % 6.0) * 30.0 * s;
-        let gy = y0 + row * 26.0 * s;
-        if k < 4.0 {
-            let x = gx + k * 5.0 * s;
-            h.line([x, gy], [x + 0.8 * s, gy + tall], 1.0, 0.95);
+/// The herds already brought over, grazing on Kvaløya's pasture: three for each, up to forty.
+fn pasture(h: &mut Hand, v: &View, water: &Water, wins: u32) {
+    let [x0, x1] = v.span(crate::water::SOUND, -20.0);
+    let mut rng = Rng::new(0x9A57);
+    for i in 0..(wins * 3).min(40) {
+        let x = x0 + (x1 - x0) * rng.unit();
+        let y = water.far(x) + 45.0 + 110.0 * rng.unit();
+        let mut d = Deer::new([x, y], 0.8 + 0.3 * rng.unit());
+        d.at = At::Home;
+        d.face = if rng.unit() < 0.5 {
+            0.2
         } else {
-            h.line(
-                [gx - 3.0 * s, gy + tall * 0.75],
-                [gx + 19.0 * s, gy + tall * 0.2],
-                1.0,
-                0.95,
-            );
-        }
+            std::f64::consts::PI - 0.2
+        };
+        d.gait = f64::from(i);
+        crate::chalk::deer(h, v, &d, false);
     }
-    marks
 }

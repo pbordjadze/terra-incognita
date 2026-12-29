@@ -49,3 +49,44 @@ frame, not in the stills).
 **Ship as is?** No, until a fresh critic has seen it.
 
 **No-context reader.** Not run, because no agent could be spawned. It is owed with round 2.
+
+## Fresh round 1 · 2026-12-28 · build 727bc17a · critic: fresh, from the evidence only
+
+**Verdict (ship: no).** First impression: a real chalk-on-blackboard look; reindeer bunch and stream into the
+water; swimmers as Y-shaped antlers read well; after that mostly empty black water. Weakest: the boat, a tiny
+blob (a "4" or a person) that doesn't read as a boat you drag. Both films look the same (boat straight up, the
+column follows); the tide pushing anyone sideways never shows, so steering against it never shows. Halvorsen's
+process is a sketch that grows stroke by stroke, but the drawing is finished from frame one and only jitters.
+Fixes ranked: 1 a recognisable boat with a rower and the rope to the doe; 2 visible tide, stragglers clearly
+carried past the landing; 3 the lightning-sketch build, the opening and newcomers drawn line by line; 4 the
+"IIII" tally is unexplained: say what it counts in the world or drop it; 5 a one-pixel bright vertical line
+at x≈310. Game: no landing marked, no visible goal, no visible way to lose; stragglers walking back doesn't
+look like failing. Words: rules ~70 words; "balks at the edge if the lead goes too far": what edge?; the
+switch "Balk at the edge" opaque; demo "Tap to ring." ring what; the museum's "the horn hears only the herd
+and the water" too clever.
+
+**What the polish changed.**
+1. The boat is drawn side on, at least a tenth of a phone's width: a crescent hull with its transom and strake,
+   the outboard, the herder at the tiller, the bell on its post at the bow, and the rope sagging to the doe.
+2. The tide: the water's strokes run with the current, long and bright where it is quick, each flicked back at
+   its end; the first go's tide is stronger (0.22 of the swimmers' speed, from 0.16) so it shows from the
+   start. A swimmer the tide will carry past the landing trails a dotted track as it happens. The board is
+   centred a little down-current, so the swept ones are seen coming ashore on the rocks.
+3. The goal: the landing's beach is a broad pale hatched patch between two big boulders, its water line pressed
+   hard; the rest of Kvaløya's shore is lighter crags.
+4. The build: every go, the opening too, is chalked in stroke by stroke over 2.6 s, and each figure (herders,
+   boat, the lead, then the herd one by one) is drawn in line by line as it comes.
+5. The tally is gone: the herds already brought over graze on Kvaløya's pasture, three for each.
+6. The scratch is gone from the print.
+7. The endings: a win is a lightning sketch's flourish, one doe chalked large on the fell above the landing,
+   the herder standing to wave, the bell rung three times and the herd grunting. A loss to the tide shows every
+   swept animal's whole track, the herder bowed, the bell struck twice low and held, the water rising.
+8. Words: rules 52 words in three lines, the question with "The rules are above." at the end; switches "Follow
+   the one ahead", "Keep together", "Wait at the water's edge", "The tide carries them"; demo "Drag the boat
+   across. Tap to ring the bell."; the sound label says plainly that the toy holds no joik.
+9. Evidence: `start.mp4` is a whole harder go led by a finger, up into the tide, to a win and its flourish
+   (`tools/toys/reindeer/evidence.sh`); stills of steering into the tide, the win, carried past and lost.
+
+**Still open.** The figures are still small against the sound's width; the flourish doe is a quick sketch,
+not a careful one; the Milled loss (the herd turning back) has no flourish of its own beyond the bowed herder
+and the low bell; the sound is judged by measurement only.

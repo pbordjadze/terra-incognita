@@ -7,7 +7,7 @@
 //   chalk catches only on the board's tooth: a light stroke is broken dots, a pressed one nearly solid
 //   the camera: a hand-cranked camera, so each frame is a little lighter or darker than the last and
 //     sits a little differently in the gate; orthochromatic negative, printed: chalk white, slate black
-//   the print: its grain new each frame, dirt and a scratch now and then, the projector's hot middle
+//   the print: its grain new each frame, a speck of dirt now and then, the projector's hot middle
 // u.p0: weave x, y (px), frame number, flicker; u.p1: pixels a point, still (Reduce Motion), seed, -
 
 struct U { size: vec2<f32>, time: f32, _a: f32, p0: vec4<f32>, p1: vec4<f32> };
@@ -57,11 +57,7 @@ fn noise2(p: vec2<f32>) -> f32 {
   let cell = floor(px / (1.2 * ppp));
   let gr = hash2(cell + vec2<f32>(e * 7.13, e * 3.31)) + hash2(cell * 1.7 + vec2<f32>(e * 1.9, 0.0)) - 1.0;
   lum = lum + gr * 0.035 * (1.0 - 0.6 * still);
-  // a scratch down the print for a few frames, now and then; a speck of dirt
-  let sk = floor(e / 7.0);
-  let sx = hash2(vec2<f32>(sk, 2.7)) * size.x;
-  let scratch = select(0.0, 1.0, hash2(vec2<f32>(sk, 9.1)) > 0.86) * (1.0 - still);
-  lum = lum + scratch * 0.09 * clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0);
+  // a speck of dirt now and then
   let at = vec2<f32>(hash2(vec2<f32>(e, 2.0)), hash2(vec2<f32>(4.0, e))) * size;
   let speck = select(0.0, 1.0, hash2(vec2<f32>(e * 0.37, 1.0)) > 0.8) * (1.0 - still);
   lum = mix(lum, 0.9, speck * clamp(1.5 - length(px - at) / (2.0 * ppp), 0.0, 1.0));
