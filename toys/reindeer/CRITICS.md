@@ -90,3 +90,56 @@ and the water" too clever.
 **Still open.** The figures are still small against the sound's width; the flourish doe is a quick sketch,
 not a careful one; the Milled loss (the herd turning back) has no flourish of its own beyond the bowed herder
 and the low bell; the sound is judged by measurement only.
+
+## Fresh round 2 · 2026-12-29 · build 89c30898 · critic: fresh, from the evidence only
+
+**Verdict (ship: no).** Fixed since round 1: the boat, the visible tide, the landing, the stroke-by-stroke
+build, and the tally. Weakest: a dead stretch from about 70 to 95 s while the file's tail trickles ashore
+with nothing to do. The win's flourish doe is a stiff stick-and-box, cruder than the herd.
+Fixes ranked:
+1. Cut the dead tail: once the outcome is decided, speed up or end the go.
+2. A visible clock: how long the tide allows, or that it is turning.
+3. Draw the flourish doe as carefully as the swimmers.
+4. A loss that differs from a win at a glance (now only the dotted tracks tell).
+5. Frame the board closer on the water, so the empty near pasture doesn't fill the lower third.
+The 8–10 s crowd at the edge at the start came back. Words: rules about 58 words, cut to 40; the demo could
+open with what it is. Playtest: the drag and the hold took 0.4 s to show (it must be within 0.2 s). A blind
+reader saw the boat as flying above the herd.
+
+**What the polish changed.**
+1. The tail: once nothing can change the outcome (too many already swept, or too few still swimming to be),
+   the go runs four times faster. Once the lead is ashore and only the bell is left, it runs three times
+   faster (`Sim::hurry`). The film's harder go now ends at about 65 s, not 100.
+2. The clock: a notched sea mark with a broom stands in the shallows by the landing. Each go begins with
+   the current at 0.6 of its run, building to 1.2 over 90 s. The water falls down the pole notch by notch
+   and its wake lengthens. The dashes and the tide's sound grow with it. It is invented, and `SOURCES.md`
+   says so. A good lead still wins about twice as often as none: 8 against 3 of 18 harder goes. The first
+   go left alone came over 12 of 12 times.
+3. The endings: the cloth clears a space above the landing and one large drawing is chalked into it
+   (`flourish.rs`). A win shows a doe drawn with care: her contour, mane, joints, hooves, antlers and the
+   white of her rump. A loss to the tide shows a breaking wave carrying three heads. A herd turned back
+   shows the ring of the mill.
+4. The framing: the near shore is at 0.82 of the height (it was 0.67) and the water fills half the board.
+   The herd gathers close by the water with some already willing, so the first go in within the first
+   seconds and all are in by about 10 s (it was 15–20).
+5. The touch: any touch draws chalk rings at once, plus a dot and a small splash. It shows within 0.1 s in
+   the headless check. A held finger draws the boat's dotted course to it.
+6. The boat: a hard water line runs through its hull, with lapping either side and its broken reflection
+   under it. The keel line is faint.
+7. Words: the demo is "Reindeer swimming the sound. Drag the boat across." The rules are 36 words: "Each spring
+   Sámi herders swim reindeer to Kvaløya, one doe roped behind a boat." / "Drag the boat. Tap to ring its
+   bell." / "The rest follow; the tide carries them. The rules are above: what if you switch one off?"
+8. Evidence: `start.mp4` (80 s) is a whole harder go to a win and its doe, then the next go chalked in.
+   The stills show the tide, the win, swimmers carried past, and the loss's wave.
+
+**Self-judged after the changes** (no critic could be spawned, so this is the maker's own view).
+- The tail now takes about 10 s and moves fast.
+- Win and loss differ at a glance.
+- The sea mark is small at phone size but readable.
+
+**Still open.**
+- The crossing itself is about 45 s with one skill (holding up into the tide).
+- The mill's ring is drawn above Kvaløya, though the herd mills on the mainland.
+- The wave's heads are rough.
+- The lower fifth is still a quiet pasture with the two herders.
+- The sound is judged by measurement only: the start plan is -16.7 LUFS with a true peak of -6.7 dBFS.

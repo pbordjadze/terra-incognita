@@ -13,7 +13,9 @@
 
 pub mod camera;
 pub mod chalk;
+pub mod clock;
 pub mod draw;
+pub mod flourish;
 pub mod herd;
 pub mod museum;
 pub mod scene;
@@ -86,6 +88,10 @@ pub struct Reindeer {
     drawing: i64,
     drawn: Option<i64>,
     finger: Option<Finger>,
+    /// the last touch: when (the toy's clock) and where (px), for the chalk's answer
+    touch: Option<(f64, [f64; 2])>,
+    /// how much of the ending's space the cloth has cleared (0..1)
+    cleared: f64,
     sound: sound::Sound,
     t: f64,
     size: [u32; 2],
@@ -147,8 +153,9 @@ impl Reindeer {
         e.walking.set(moving - milling.min(moving));
         e.milling.set(milling);
         e.swimming.set(s.count(At::Water) as f32);
-        e.tide
-            .set((s.water.tide.abs() / water::TIDE_MAX) as f32 * f32::from(u8::from(s.water.runs)));
+        e.tide.set(
+            (s.water.tide_now().abs() / water::TIDE_MAX) as f32 * f32::from(u8::from(s.water.runs)),
+        );
         let b = &s.boat;
         e.boat
             .set((b.v[0].hypot(b.v[1]) / water::BOAT).min(1.0) as f32);
@@ -232,6 +239,8 @@ impl Toy for Reindeer {
             drawing: 0,
             drawn: None,
             finger: None,
+            touch: None,
+            cleared: 0.0,
             sound: sound::Sound::default(),
             t: 0.0,
             size,
@@ -262,6 +271,10 @@ impl Toy for Reindeer {
         let w = self.world_of(&e);
         match e.phase {
             toy_kit::Phase::Down => {
+                // the chalk answers every touch at once, wherever it lands: ripples and a tap
+                self.touch = Some((self.t, [e.x * self.ppp, e.y * self.ppp]));
+                self.drawn = None;
+                self.sound.0.touch.add(1.0);
                 if self.finger.is_none() {
                     self.finger = Some(Finger {
                         id: e.id,
@@ -321,7 +334,8 @@ impl Toy for Reindeer {
                 self.sim.steer(w, true);
             }
         }
-        self.sim.run(dt);
+        let hurry = self.sim.hurry();
+        self.sim.run(dt * hurry);
         if self.build_go != Some(self.sim.go) {
             self.build_go = Some(self.sim.go);
             self.build = 0.0;
@@ -425,7 +439,7 @@ impl Toy for Reindeer {
             to[1],
         ];
         Some(info::Demo::new(
-            "Drag the boat across. Tap to ring the bell.",
+            "Reindeer swimming the sound. Drag the boat across.",
             vec![info::Stroke {
                 start: 0.5,
                 seconds: 3.2,
@@ -436,9 +450,9 @@ impl Toy for Reindeer {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Each spring Sámi herders swim their reindeer 600 metres across Kvalsundet to a beach on Kvaløya. Who leads them?",
-            "One doe, roped behind the boat. The rest follow, and the tide carries them. The rules are above: what if you switch one off?",
-            "Drag the boat up into the tide. Tap to ring the bell.",
+            "Each spring Sámi herders swim reindeer to Kvaløya, one doe roped behind a boat.",
+            "Drag the boat. Tap to ring its bell.",
+            "The rest follow; the tide carries them. The rules are above: what if you switch one off?",
         ]))
     }
 

@@ -59,7 +59,7 @@ pub fn carried_past(sim: &Sim, p: [f64; 2]) -> bool {
         return false;
     }
     let left = ((w.far(p[0]) - p[1]) / crate::water::SWIM).max(0.0);
-    let ashore = p[0] + w.tide * 0.7 * left;
+    let ashore = p[0] + w.tide_now() * 0.7 * left;
     (ashore - w.beach) * w.tide.signum() > w.half
 }
 
@@ -121,26 +121,28 @@ impl Reindeer {
         }
     }
 
-    /// A herd brought over ends as a lightning sketch ends, with a flourish: the hand chalks one doe
-    /// large on Kvaløya's fell above the landing, stroke by stroke.
+    /// A go's ending, as a lightning sketch ends: one large drawing chalked stroke by stroke in the
+    /// space the cloth has cleared above the landing (`flourish.rs`).
     fn flourish(&self, h: &mut Hand) {
-        let Phase::Over(End::Across, t) = self.sim.phase else {
+        let Phase::Over(end, t) = self.sim.phase else {
             return;
         };
-        let w = &self.sim.water;
-        let mut d = crate::herd::Deer::new([w.beach, w.far(w.beach) + 150.0], 7.5);
-        d.at = At::Home;
-        d.face = if w.tide > 0.0 {
-            0.25
-        } else {
-            std::f64::consts::PI - 0.25
-        };
         let from = h.marks.len();
-        chalk::deer(h, &self.view, &d, false);
-        for m in &mut h.marks[from..] {
-            m.k = m.k.max(0.9);
+        crate::flourish::ending(h, &self.view, &self.sim.water, end);
+        Self::part(h.marks, from, ((t - 0.5) / 2.4).clamp(0.0, 1.0));
+    }
+
+    /// The sea mark (the clock), the finger's ripples and the boat's course to it.
+    fn clock_marks(&self, h: &mut Hand) {
+        let from = h.marks.len();
+        crate::clock::stake(h, &self.view, &self.sim);
+        Self::part(h.marks, from, self.drawn_in(0.25));
+        if let Some((at, c)) = self.touch {
+            crate::clock::touch(h, &self.view, c, self.t - at);
         }
-        Self::part(h.marks, from, ((t - 0.4) / 2.2).clamp(0.0, 1.0));
+        if self.sim.playing() && self.finger.as_ref().is_some_and(|f| f.steering) {
+            crate::clock::course(h, &self.view, self.sim.boat.p, self.sim.boat.target);
+        }
     }
 
     /// The moving marks of this drawing.
@@ -157,6 +159,7 @@ impl Reindeer {
             r: (1.15 * self.ppp) as f32,
         };
         self.water_marks(&mut h);
+        self.clock_marks(&mut h);
         self.track_marks(&mut h);
         self.flourish(&mut h);
         let sim = &self.sim;
@@ -299,6 +302,24 @@ impl Reindeer {
         }
     }
 
+    /// At a go's end the cloth clears a space above the landing for the ending's drawing.
+    fn clear_patch(&mut self, enc: &mut wgpu::CommandEncoder, ctx: &Ctx) {
+        let Phase::Over(_, t) = self.sim.phase else {
+            self.cleared = 0.0;
+            return;
+        };
+        let u = (t / 0.5).min(1.0);
+        if u > self.cleared {
+            let strokes = crate::flourish::clearing(&self.view, &self.sim.water, self.cleared, u);
+            for layer in [&self.board, &self.smear] {
+                chalk::wipe(&mut self.painter, &strokes, 0.06);
+                self.painter
+                    .render(&ctx.gpu, enc, &layer.view, self.size, None);
+            }
+            self.cleared = u;
+        }
+    }
+
     pub(crate) fn draw_board(&mut self, ctx: &mut Ctx) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         // at a go's end, the cloth over everything (both layers)
@@ -319,6 +340,7 @@ impl Reindeer {
             self.wiped = 0.0;
         }
         self.board_marks(&mut enc, ctx);
+        self.clear_patch(&mut enc, ctx);
         // the moving things: the cloth over their last drawing, then chalked anew
         self.live_marks();
         chalk::wipe(&mut self.painter, &self.last, GHOST);

@@ -18,9 +18,9 @@ bash "$here/tools/toys/film.sh" "$work/go" "$here/tools/toys/reindeer/go.json" >
 ffmpeg -loglevel error -y -i "$work/go/film.mp4" -vf scale=540:-2 -c:v libx264 -crf 30 -preset slow \
   -pix_fmt yuv420p -c:a aac -b:a 96k "$out/start.mp4"
 cp "$work/go/022.00.png" "$out/still-into-the-tide.png"
-cp "$work/go/100.00.png" "$out/still-won-the-flourish.png"
-cp "$work/lost/070.00.png" "$out/still-carried-past.png"
-cp "$work/lost/106.00.png" "$out/still-lost-to-the-tide.png"
+cp "$work/go/069.50.png" "$out/still-won-the-flourish.png"
+cp "$work/lost/062.00.png" "$out/still-carried-past.png"
+cp "$work/lost/079.00.png" "$out/still-lost-to-the-tide.png"
 python3 - "$here/tools/toys/reindeer/go.json" "$work/pitch.json" <<'PY'
 import json, sys
 p = json.load(open(sys.argv[1]))

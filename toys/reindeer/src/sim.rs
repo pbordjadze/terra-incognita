@@ -56,6 +56,18 @@ pub const SHOW: f64 = 6.5;
 pub const LONGEST: f64 = 110.0;
 /// The rope from the boat to the lead (m).
 const ROPE: f64 = 14.0;
+/// The go's clock: it begins with the current at this share of its run, and it builds to its full run
+/// and past it by `TURN` seconds in (a tide's turning pressed into one go; invented, `SOURCES.md`).
+pub const TURN_FROM: f64 = 0.6;
+pub const TURN_TO: f64 = 1.2;
+pub const TURN: f64 = 90.0;
+
+/// How far the tide has turned `t` seconds into a go (0..1).
+pub fn turned(t: f64) -> f64 {
+    let u = (t / TURN).clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
+
 /// A herd with no one gone in this long, with some still on land, turns back (s).
 const STALL: f64 = 11.0;
 
@@ -148,6 +160,7 @@ impl Sim {
                 near_ph: 0.0,
                 far_ph: 0.0,
                 runs: true,
+                strength: TURN_FROM,
             },
             herd: Vec::with_capacity(64),
             boat: Boat {
@@ -201,6 +214,7 @@ impl Sim {
             near_ph: rng.unit() * 6.3,
             far_ph: rng.unit() * 6.3,
             runs: self.tide_on,
+            strength: TURN_FROM,
         };
         let start = rng.signed() * 50.0;
         self.herd.clear();
@@ -209,9 +223,12 @@ impl Sim {
             // gathered on the shore in a loose crowd, the lead first at the water
             let a = rng.unit() * std::f64::consts::TAU;
             let r = 20.0 + 80.0 * rng.unit().sqrt();
-            let p = [start + r * a.cos() * 1.4, -40.0 - r * a.sin().abs() * 0.9];
+            // close by the water, so the first of them are at the edge in the first seconds
+            let p = [start + r * a.cos() * 1.5, -14.0 - r * a.sin().abs() * 0.5];
             let mut d = Deer::new(p, 0.85 + 0.3 * rng.unit());
             d.turn = if rng.unit() < 0.5 { -1.0 } else { 1.0 };
+            // already pressed toward the water by the herders: some are nearly ready to go in
+            d.will = 0.25 + 0.45 * rng.unit();
             // grazing on the shore, heads every way
             d.face = rng.unit() * std::f64::consts::TAU;
             d.spot = [
@@ -235,7 +252,7 @@ impl Sim {
             steered: false,
             bow: -way,
         };
-        self.herders = [[start - 60.0, -150.0], [start + 60.0, -150.0]];
+        self.herders = [[start - 55.0, -75.0], [start + 55.0, -75.0]];
         self.t = 0.0;
         self.last_in = 0.0;
         self.bell = 99.0;
@@ -268,6 +285,33 @@ impl Sim {
                 d.heed = 4.0;
                 d.face = (b[1] - d.p[1]).atan2(b[0] - d.p[0]);
             }
+        }
+    }
+
+    /// Whether the go's outcome can no longer change: all in, and either too many already swept or too
+    /// few still swimming to be.
+    pub fn decided(&self) -> bool {
+        if self.phase != Phase::Play || self.count(At::Land) > 0 {
+            return false;
+        }
+        let n = self.herd.len();
+        let swept = self.herd.iter().filter(|d| d.swept).count();
+        swept * 4 > n || (swept + self.count(At::Water)) * 4 <= n
+    }
+
+    /// How much faster than the real clock the go runs now: once nothing a finger does can change it,
+    /// the camera is cranked slower (as a 1913 camera could be) and the tail of the file hurries ashore.
+    pub fn hurry(&self) -> f64 {
+        if self.decided() {
+            4.0
+        } else if self.phase == Phase::Play
+            && self.count(At::Land) == 0
+            && self.herd[0].at != At::Water
+        {
+            // the lead ashore and the boat beached: only the bell is left to the finger
+            3.0
+        } else {
+            1.0
         }
     }
 
@@ -339,6 +383,7 @@ impl Sim {
 
     fn play(&mut self, dt: f64) {
         self.t += dt;
+        self.water.strength = TURN_FROM + (TURN_TO - TURN_FROM) * turned(self.t);
         self.bell += dt;
         self.heard = Heard::default();
         self.run_boat(dt);

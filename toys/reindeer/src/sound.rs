@@ -35,6 +35,8 @@ pub struct Ears {
     pub landed: Ear,
     pub startled: Ear,
     pub bell: Ear,
+    /// a finger touched the board
+    pub touch: Ear,
     /// a go's ending: the herd over, or the go lost
     pub won: Ear,
     pub lost: Ear,
@@ -239,6 +241,11 @@ impl Horn {
             e.bell.take(),
         );
         let (won, lost) = (e.won.take(), e.lost.take());
+        if e.touch.take() > 0.0 {
+            // the water slapped where the finger touched: a small bright plash
+            self.burst(0.14, 2100.0, 0.9, 0.55);
+            self.burst(0.08, 3300.0, 1.4, 0.3);
+        }
         for _ in 0..(splash as usize).min(4) {
             let hz = 700.0 + 900.0 * self.n.uniform();
             self.burst(0.32, hz, 0.9, 0.5);
