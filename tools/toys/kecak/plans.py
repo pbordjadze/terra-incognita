@@ -5,11 +5,12 @@
 The taps are timed from the chant's own clock (toys/kecak/src/chant.rs): a passage starts at the first
 touch (pulse 0), the pulse rate rises from RATE[0] to RATE[1] over the passage's minute, and each arc
 calls on its voice's three counts of eight (polos 0 3 6, sangsih 1 4 7, sanglot 0 2 5, round the circle
-in turn). A tap goes to the seat's anchor (`seat<i>`, the middle of its counts). Each person is a little early or late, as people are (a seeded jitter), and may stop for a
+in turn). A tap goes to the middle of the seat's counts, where its `seat<i>` anchor is. Each person is a little early or late, as people are (a seeded jitter), and may stop for a
 while (a dropped part). Keep RATE, PASSAGE and VOICES here as they are in the crate.
 """
 
 import json
+import math
 import random
 from pathlib import Path
 
@@ -37,6 +38,41 @@ def pulse_times(t0: float, until: float) -> list[tuple[int, float]]:
         n += 1
 
 
+# the six seats of an upright screen as toy_kit::seats lays them (edge, x, y, w, h as fractions)
+SEATS6 = [("bottom", 0.0, 0.75, 1.0, 0.25), ("right", 0.5, 0.5, 0.5, 0.25), ("right", 0.5, 0.25, 0.5, 0.25),
+          ("top", 0.0, 0.0, 1.0, 0.25), ("left", 0.0, 0.25, 0.5, 0.25), ("left", 0.0, 0.5, 0.5, 0.25)]
+# the ring's half-axes as fractions of the screen, and the counts' row (toys/kecak/src/game.rs, sheet.rs)
+FILL = 0.37
+COUNTS = 1.13
+
+
+def seat_point(seat: int, size: tuple[int, int], ppp: float) -> list[float]:
+    """Where a seat's counts are on an upright screen, in points, as the toy's `seat<i>` anchor puts them (the ring's
+    arc in that seat's part of the screen, its middle, on the counts' row), written out so the check draws the
+    fingers in a film."""
+    w, h = size[0] / ppp, size[1] / ppp
+    cx, cy, ax, ay = w / 2, h / 2, w * FILL, h * FILL
+
+    def at(a: float, s: float) -> tuple[float, float]:
+        return cx + math.cos(a) * ax * s, cy + math.sin(a) * ay * s
+
+    def owner(p: tuple[float, float]) -> int:
+        for i, (_, x, y, sw, sh) in enumerate(SEATS6):
+            if x * w <= p[0] < (x + sw) * w and y * h <= p[1] < (y + sh) * h:
+                return i
+        return -1
+
+    n = 720
+    own = [owner(at(math.tau * k / n, 1.0)) for k in range(n)]
+    start = next(k for k in range(n) if own[k] == seat and own[k - 1] != seat)
+    length = 0
+    while own[(start + length) % n] == seat:
+        length += 1
+    mid = math.tau * (start + length / 2) / n
+    x, y = at(mid, COUNTS)
+    return [round(x, 2), round(y, 2)]
+
+
 def taps(seat: int, t0: float, frm: float, to: float, rng: random.Random, sloppy: float,
          rests: tuple[tuple[float, float], ...] = ()) -> list[dict]:
     voice = VOICES[seat % 3]
@@ -52,6 +88,10 @@ def taps(seat: int, t0: float, frm: float, to: float, rng: random.Random, sloppy
 def plan(name: str, note: str, seconds: float, events: list[dict], shots: list, size=(1179, 2556), ppp=3,
          film=True, every=1 / 24, film_from=0.0) -> None:
     events.sort(key=lambda e: e["t"])
+    for e in events:
+        for k in ("tap", "down", "up"):
+            if isinstance(e.get(k), str):
+                e[k] = seat_point(int(e[k][4:]), size, ppp)
     p = {"_": note, "size": list(size), "ppp": ppp, "seconds": seconds, "fps": 24, "events": events}
     if film:
         p["film"] = {"from": film_from, "to": seconds, "every": round(every, 9), "fingers": True}

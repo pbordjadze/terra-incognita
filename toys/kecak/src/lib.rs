@@ -268,7 +268,7 @@ impl Kecak {
     }
 
     /// Seconds into the passage the pulse's rate follows.
-    fn into_passage(&self) -> f64 {
+    fn seconds_in(&self) -> f64 {
         if self.game.playing() {
             self.game.round_time()
         } else {
@@ -386,7 +386,7 @@ impl Toy for Kecak {
             self.chant.pos = -(t - self.t) * chant::RATE[0];
         }
         if self.game.playing() {
-            let rate = Chant::rate(self.into_passage());
+            let rate = Chant::rate(self.seconds_in());
             self.chant.tap(seat, t - self.t, rate);
             self.voice();
             ctx.haptic();
@@ -414,7 +414,7 @@ impl Toy for Kecak {
             }
         }
         let chanting = self.ended.is_none();
-        self.chant.run(dt, self.into_passage(), chanting);
+        self.chant.run(dt, self.seconds_in(), chanting);
         self.judge();
         if std::env::var_os("KECAK_LOG").is_some() && (t - dt).floor() != t.floor() {
             eprintln!(
@@ -434,7 +434,7 @@ impl Toy for Kecak {
             self.game.round_time() / PASSAGE,
         );
         // the circle sways once every two cycles
-        let rate = Chant::rate(self.into_passage());
+        let rate = Chant::rate(self.seconds_in());
         self.sway = (self.sway + dt * rate / 16.0 * TAU) % TAU;
         let frames = if self.still { FRAMES * 0.5 } else { FRAMES };
         self.clock += dt * frames;
