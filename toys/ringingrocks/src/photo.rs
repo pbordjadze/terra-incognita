@@ -25,10 +25,13 @@ pub struct Photo {
     depth: Vec<f32>,
     id: Vec<u32>,
     grid: Vec<Vec<u16>>,
+    /// each rock's box on the screen (for this size)
+    boxes: Vec<Option<[f32; 4]>>,
 }
 
-/// Rows a slice casts (each slice a few milliseconds on a phone).
-const ROWS: u32 = 20;
+/// A slice's work, in ray tests (`find`'s, and `SHADE` a pixel shaded): a few milliseconds on a phone.
+const WORK: usize = 40_000;
+const SHADE: usize = 12;
 
 impl Photo {
     pub fn new(field: &Field, size: [u32; 2]) -> Photo {
@@ -51,6 +54,7 @@ impl Photo {
             depth: vec![f32::MAX; n],
             id: vec![0; n],
             grid,
+            boxes: Vec::new(),
         }
     }
 
@@ -75,77 +79,83 @@ impl Photo {
         self.depth.resize(n, f32::MAX);
         self.id.clear();
         self.id.resize(n, 0);
+        self.boxes.clear();
     }
 
-    /// Casts the next band of rows.
+    /// Casts the next rows, as many as a slice's work allows (counted in ray tests, so a slice costs the
+    /// same few milliseconds wherever the rows fall: the woods are cheap, the near boulders dear).
     pub fn slice(&mut self, field: &Field) {
-        if self.done() {
-            return;
-        }
         let [w, h] = self.size;
-        let (r0, r1) = (self.row, (self.row + ROWS).min(h));
         let aspect = w as f32 / h as f32;
-        self.find(field, r0, r1, aspect);
-        let eye = [0.0, EYE, 0.0];
-        for y in r0..r1 {
-            for x in 0..w {
-                let i = (y * w + x) as usize;
-                let d = Field::ray(
-                    (x as f32 + 0.5) / w as f32,
-                    (y as f32 + 0.5) / h as f32,
-                    aspect,
-                );
-                let on = self.id[i] >> 16;
-                let id = self.id[i] & 0xFFFF;
-                let v = if id > 0 {
-                    let r = &field.rocks[id as usize - 1];
-                    let t = self.depth[i];
-                    let p = [eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t];
-                    self.stone(field, r, id - 1, p, on)
-                } else {
-                    beyond(eye, d)
-                };
-                let e = (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
-                self.px[i * 4] = e;
-                self.px[i * 4 + 1] = (id & 255) as u8;
-                self.px[i * 4 + 2] = (id >> 8) as u8;
-                self.px[i * 4 + 3] = 255;
-            }
+        if self.boxes.len() != field.rocks.len() {
+            self.boxes = field.rocks.iter().map(|r| bounds(r, aspect)).collect();
         }
-        self.row = r1;
+        let mut work = 0usize;
+        while !self.done() && work < WORK {
+            let y = self.row;
+            work += self.find(field, y) + w as usize * SHADE;
+            self.shade(field, y, aspect);
+            self.row += 1;
+        }
     }
 
-    /// Which rock each pixel of these rows sees first: every rock's box on the screen, its pixels' rays
-    /// tested against it.
-    fn find(&mut self, field: &Field, r0: u32, r1: u32, aspect: f32) {
+    /// Shades one row from what `find` saw.
+    fn shade(&mut self, field: &Field, y: u32, aspect: f32) {
         let [w, h] = self.size;
         let eye = [0.0, EYE, 0.0];
+        for x in 0..w {
+            let i = (y * w + x) as usize;
+            let d = Field::ray(
+                (x as f32 + 0.5) / w as f32,
+                (y as f32 + 0.5) / h as f32,
+                aspect,
+            );
+            let on = self.id[i] >> 16;
+            let id = self.id[i] & 0xFFFF;
+            let v = if id > 0 {
+                let r = &field.rocks[id as usize - 1];
+                let t = self.depth[i];
+                let p = [eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t];
+                self.stone(field, r, id - 1, p, on)
+            } else {
+                beyond(eye, d)
+            };
+            let e = (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
+            self.px[i * 4] = e;
+            self.px[i * 4 + 1] = (id & 255) as u8;
+            self.px[i * 4 + 2] = (id >> 8) as u8;
+            self.px[i * 4 + 3] = 255;
+        }
+    }
+
+    /// Which rock each pixel of row `y` sees first: every rock whose box on the screen covers the row,
+    /// its pixels' rays tested against it. Gives the ray tests made.
+    fn find(&mut self, field: &Field, y: u32) -> usize {
+        let [w, h] = self.size;
+        let aspect = w as f32 / h as f32;
+        let eye = [0.0, EYE, 0.0];
+        let v = (y as f32 + 0.5) / h as f32;
+        let mut tests = 0;
         for (k, r) in field.rocks.iter().enumerate() {
-            let Some(b) = bounds(r, aspect) else { continue };
-            let y0 = ((b[1] * h as f32).floor().max(r0 as f32)) as u32;
-            let y1 = ((b[3] * h as f32).ceil().min(r1 as f32)).max(0.0) as u32;
-            if y0 >= y1 {
+            let Some(b) = self.boxes[k] else { continue };
+            if v < b[1] || v > b[3] {
                 continue;
             }
             let x0 = (b[0] * w as f32).floor().max(0.0) as u32;
             let x1 = ((b[2] * w as f32).ceil().min(w as f32)).max(0.0) as u32;
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    let i = (y * w + x) as usize;
-                    let d = Field::ray(
-                        (x as f32 + 0.5) / w as f32,
-                        (y as f32 + 0.5) / h as f32,
-                        aspect,
-                    );
-                    if let Some((t, on)) = Field::hit(r, eye, d) {
-                        if t < self.depth[i] {
-                            self.depth[i] = t;
-                            self.id[i] = (k as u32 + 1) | (on << 16);
-                        }
+            tests += (x1 - x0.min(x1)) as usize;
+            for x in x0..x1 {
+                let i = (y * w + x) as usize;
+                let d = Field::ray((x as f32 + 0.5) / w as f32, v, aspect);
+                if let Some((t, on)) = Field::hit(r, eye, d) {
+                    if t < self.depth[i] {
+                        self.depth[i] = t;
+                        self.id[i] = (k as u32 + 1) | (on << 16);
                     }
                 }
             }
         }
+        tests
     }
 
     /// The exposure of a point on a boulder.
@@ -312,7 +322,7 @@ fn cell_z(z: f32) -> i32 {
 fn cell_index(x: f32, z: f32) -> i32 {
     let gx = ((x - X0) / CELL).floor() as i32;
     let gz = (z / CELL).floor() as i32;
-    if gx < 0 || gx >= GX * 2 || !(0..GZ).contains(&gz) {
+    if !(0..GX * 2).contains(&gx) || !(0..GZ).contains(&gz) {
         return -1;
     }
     gz * GX * 2 + gx

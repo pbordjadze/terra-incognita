@@ -12,10 +12,14 @@ fn main() {
     let t = std::time::Instant::now();
     let mut p = Photo::new(&field, [w, h]);
     let mut slices = 0;
+    let mut longest = 0.0f64;
     while !p.done() {
+        let s = std::time::Instant::now();
         p.slice(&field);
+        longest = longest.max(s.elapsed().as_secs_f64() * 1e3);
         slices += 1;
     }
+    println!("longest slice {longest:.1} ms");
     let ringers = field.rocks.iter().filter(|r| r.ringer).count();
     println!(
         "{} rocks, {ringers} ring; cast in {:.0} ms over {slices} slices",

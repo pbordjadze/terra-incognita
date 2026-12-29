@@ -663,7 +663,7 @@ impl Toy for RingingRocks {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Ringing Rocks Park in Pennsylvania, about a third of the boulders ring like bells under a hammer. The rest go thud.",
-            "Why? Still argued: stress locked in the stone, and how each one rests on the rocks below it, free to ring.",
+            "Why? No one is sure: stress locked in the stone, perhaps, and each must rest free on the rocks below it.",
             "The rules are above.",
             "Tap a rock to strike it. Drag to run the hammer across them. Hold one to quiet it.",
         ]))
@@ -717,7 +717,7 @@ fn museum() -> Vec<info::Exhibit> {
             "https://cylinders.library.ucsb.edu/",
         ),
         Exhibit::real(
-            "Why do they ring?",
+            "What makes a rock ring",
             "Richard Faas, Lafayette College, 1965, and still argued",
             "A struck rock's own tones lie too low to hear; together they make the ring. A boulder wedged tight can't ring at all.",
         )
@@ -728,7 +728,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "Ringing Rocks Park, Upper Black Eddy, Pennsylvania",
             "Bucks County, near the Delaware River",
-            "Bring your own hammer and something for your eyes. High Falls is five minutes' walk from the boulders.",
+            "Bring your own hammer, and protect your eyes. High Falls is five minutes' walk from the boulders.",
         )
         .see("Visit the park's page", "https://buckscounty.gov/1166/Ringing-Rocks-Park"),
     ]

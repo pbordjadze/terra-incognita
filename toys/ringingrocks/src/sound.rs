@@ -409,7 +409,7 @@ impl Voice {
             return 0.0;
         };
         // gusts wander toward a new strength every few seconds
-        if self.seed % 96_000 == 0 {
+        if self.seed.is_multiple_of(96_000) {
             w.gust_to = 0.2 + 0.8 * unit(self.seed);
         }
         w.gust += (w.gust_to - w.gust) * dt * 0.4;
