@@ -47,18 +47,26 @@ impl Table {
         let [sw, sh] = sheet;
         // clear of the status bar and the back and info buttons at the top, the home bar at the bottom
         let (top, bottom) = (sh * 0.064, sh * 0.045);
+        let avail = (sh - top - bottom).max(1.0);
         let side = (sw * 0.02).max(6.0);
-        let cw_across = (sw - 2.0 * side) / 13.4;
-        let cw_tall = (sh - top - bottom) / 15.0;
-        let cw = cw_across.min(cw_tall);
+        // at the least: two rows of points five checkers deep, each player's field for the dice between
+        // them, and each player's end of the cloth for the feast (in a point's widths)
+        let (depth0, field0, feast0) = (5.2, 2.6, 2.2);
+        let least = 0.6 + 2.0 * depth0 + 2.0 * field0 + 2.0 * feast0;
+        let cw = ((sw - 2.0 * side) / 13.4).min(avail / least);
+        // what is left over goes half to the feasts, a little to the points, the rest to the fields
+        let extra = (avail / cw - least).max(0.0);
+        let feast = (feast0 + extra * 0.25).min(4.2);
+        let depth = (depth0 + extra * 0.05).min(5.9);
+        let field = field0 + (extra - 2.0 * (feast - feast0) - 2.0 * (depth - depth0)) * 0.5;
+        let field = field.min(4.6);
         let rail = cw * 0.3;
         let bar_w = cw * 0.8;
         let box_w = cw * 12.0 + bar_w + 2.0 * rail;
         let x0 = (sw - box_w) * 0.5;
-        let box_h = (sh - top - bottom).min(cw * 22.0);
-        let y0 = top + (sh - top - bottom - box_h) * 0.5;
-        // the points as long as the box allows, the middle left room for the dice
-        let depth = ((box_h - 2.0 * rail - cw * 5.5) * 0.5).clamp(cw * 4.0, cw * 7.0);
+        let box_h = 2.0 * rail + cw * (2.0 * depth + 2.0 * field);
+        let y0 = top + (avail - box_h) * 0.5;
+        let depth = depth * cw;
         let mid = [y0 + rail + depth, y0 + box_h - rail - depth];
         Table {
             screen: [w, h],
@@ -172,25 +180,62 @@ impl Table {
         ]
     }
 
-    /// Where `side`'s dice wait to be thrown.
+    /// `side`'s field in the middle of the box (left, top, right, bottom), as the sheet has it: the half of
+    /// the middle nearer its player, where its dice are thrown and its borne-off checkers laid.
+    pub fn field(&self, side: u8) -> [f64; 4] {
+        let c = self.centre()[1];
+        let (l, r) = (self.frame[0] + self.rail, self.frame[2] - self.rail);
+        if side == 0 {
+            [l, c, r, self.mid[1]]
+        } else {
+            [l, self.mid[0], r, c]
+        }
+    }
+
+    /// Where `side`'s dice tumble, inside its tray: its field's left half, as its player sees it (the right
+    /// half holds the checkers it has borne off), clear of the point's tips.
+    pub fn dice_rect(&self, side: u8) -> [f64; 4] {
+        let c = self.centre()[1];
+        let m = self.r * 0.45;
+        let white = [
+            self.frame[0] + self.rail + m,
+            c + self.rail * 0.3 + m,
+            self.bar_x - self.bar_w * 0.5 - m,
+            self.mid[1] - m * 1.6,
+        ];
+        if side == 0 {
+            white
+        } else {
+            let a = self.facing(1, [white[0], white[1]]);
+            let b = self.facing(1, [white[2], white[3]]);
+            [b[0], b[1], a[0], a[1]]
+        }
+    }
+
+    /// Where `side`'s dice wait to be thrown: at its own edge of its field, toward its left.
     pub fn dice_rest(&self, side: u8, k: usize) -> [f64; 2] {
-        let x = self.col_x(3) + (k as f64 - 0.5) * self.cw * 1.25;
-        let y = self.mid[1] - self.cw * 1.6;
+        let x = self.col_x(1) + (k as f64 - 0.5) * self.cw * 1.25;
+        let y = self.mid[1] - self.cw * 0.75;
         self.facing(side, [x, y])
     }
 
-    /// The toy's three cups (its strength), down the middle's left.
-    pub fn cup(&self, k: usize) -> [f64; 2] {
-        let c = self.centre();
-        [
-            self.col_x(0) + self.cw * 0.1,
-            c[1] + (k as f64 - 1.0) * self.cw * 1.2,
-        ]
+    /// The feast's strip at the near end of the cloth: its middle (down the sheet) and the size of its things.
+    pub fn feast(&self) -> (f64, f64) {
+        let [_, y0, _, y1] = self.frame;
+        let room = (self.sheet[1] - y1 - self.sheet[1] * 0.045).min(y0 - self.sheet[1] * 0.064);
+        (y1 + room * 0.5, room.min(self.cw * 3.2))
     }
 
-    /// Where a side's score is kept, chalked: the start of its row of marks.
+    /// The toy's three wine horns (its strength), in the feast of the side it plays, as that side sees it.
+    pub fn cup(&self, side: u8, k: usize) -> [f64; 2] {
+        let (y, s) = self.feast();
+        let x = self.frame[0] + (self.frame[2] - self.frame[0]) * (0.535 + 0.055 * k as f64);
+        self.facing(side, [x, y + s * 0.06])
+    }
+
+    /// Where a side's score is kept, chalked: the start of its row of marks, by the field's inner edge.
     pub fn tally(&self, side: u8) -> [f64; 2] {
-        self.facing(side, [self.col_x(0), self.mid[1] - self.cw * 0.6])
+        self.facing(side, [self.col_x(0), self.centre()[1] + self.cw * 0.85])
     }
 
     /// The point (in `side`'s numbering) a sheet point falls in, if any: the column and the row's depth.
@@ -232,15 +277,5 @@ impl Table {
             (along - self.depth * 1.25).max(0.0)
         };
         dx.hypot(dy)
-    }
-
-    /// Whether a sheet point is inside the open middle (where dice fly), less a checker's radius.
-    pub fn mid_rect(&self) -> [f64; 4] {
-        [
-            self.frame[0] + self.rail + self.r * 0.2,
-            self.mid[0] + self.r * 0.3,
-            self.frame[2] - self.rail - self.r * 0.2,
-            self.mid[1] - self.r * 0.3,
-        ]
     }
 }

@@ -18,6 +18,7 @@ pub mod dice;
 mod draw;
 mod end;
 pub mod engine;
+pub mod feast;
 pub mod game;
 mod input;
 mod keep;
@@ -133,6 +134,8 @@ pub struct Nardi {
     pub(crate) slide: f64,
     /// the computer's think time this frame (ms), for the measure
     pub(crate) think_ms: f64,
+    /// how much each side's end is lit (the lamp over the side to move, or the winner)
+    pub(crate) glow: [f64; 2],
 }
 
 fn match_rules() -> MatchRules {
@@ -235,6 +238,7 @@ impl Toy for Nardi {
             knocks: Vec::with_capacity(16),
             slide: 0.0,
             think_ms: 0.0,
+            glow: [0.5; 2],
         };
         // it opens in the middle of a game the toy is playing with itself, the dice already thrown
         n.run_ahead();
@@ -273,8 +277,8 @@ impl Toy for Nardi {
         if matches!(self.show, Show::Wait { .. }) && self.humans[self.game.side as usize] {
             let s = self.game.side;
             let up = if s == 0 { -1.0 } else { 1.0 };
-            let vx = (self.rand() - 0.5) * 600.0;
-            self.throw_dice([vx, up * 1100.0]);
+            let vx = -up * (300.0 + self.rand() * 300.0);
+            self.throw_dice([vx, up * 450.0]);
             ctx.haptic();
         }
     }
@@ -313,7 +317,8 @@ impl Toy for Nardi {
         out.push(("white-8".into(), self.point_pt(0, 8)));
         out.push(("white-6".into(), self.point_pt(0, 6)));
         out.push(("black-13".into(), self.point_pt(1, 13)));
-        out.push(("cups".into(), self.table.to_screen(self.table.cup(1))));
+        let hs = self.horn_side().unwrap_or(1);
+        out.push(("cups".into(), self.table.to_screen(self.table.cup(hs, 1))));
         out.push(("middle".into(), self.table.to_screen(self.table.centre())));
         let c = self.table.centre();
         out.push((
@@ -358,9 +363,12 @@ impl Toy for Nardi {
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let from = self.table.to_screen(self.table.dice_rest(0, 0));
-        let to = self.table.to_screen(self.table.centre());
+        let f = self.table.field(0);
+        let to = self
+            .table
+            .to_screen([self.table.col_x(4), (f[1] + f[3]) * 0.5]);
         Some(info::Demo::new(
-            "Flick the dice into the box. Slide a checker to a marked point.",
+            "Flick the dice across your half. Slide a checker to a marked point.",
             vec![info::Stroke::drag(0.5, 0.35, from, to)],
         ))
     }
@@ -368,9 +376,9 @@ impl Toy for Nardi {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Nardi as Tbilisi plays it. Throw, and move a checker by each die; a double moves four times.",
-            "Hit a lone checker to the bar; it must come back in before anything moves. Bring all fifteen home, then bear them off.",
-            "The rules are above. The cups are how hard the toy plays.",
-            "Flick the dice. Slide a checker to a marked point. A friend sits across by touching the far dice or checkers.",
+            "Hit a lone checker to the bar; it must come back in before anything moves. Bring all fifteen home, then bear them off. First off wins; a mars, two, if the other has none off.",
+            "The rules are above: short nardi is the usual game; turned off, it is long nardi, both sides the same way round, nothing hit.",
+            "Touch the board to sit at the near end; the toy plays the far end, as hard as its full wine horns. A friend sits across by touching the far dice or checkers. The lamp hangs over whoever is to move.",
         ]))
     }
 

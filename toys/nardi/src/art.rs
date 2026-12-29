@@ -19,6 +19,9 @@ pub const DARKBROWN: Rgb = [0.24, 0.14, 0.07];
 pub const RED: Rgb = [0.74, 0.17, 0.09];
 pub const WINE: Rgb = [0.48, 0.07, 0.08];
 pub const GREEN: Rgb = [0.2, 0.32, 0.17];
+/// The dark checkers: a walnut brown, dark but standing off the black of the box, and its light.
+pub const WALNUT: Rgb = [0.25, 0.14, 0.075];
+pub const WALNUT_LIGHT: Rgb = [0.5, 0.31, 0.16];
 pub const BLACK: Rgb = [0.055, 0.05, 0.045];
 
 /// A small hash for the strokes' wobble.
@@ -182,59 +185,54 @@ pub fn paint_box(cv: &mut Canvas) {
     let [x0, y0, x1, y1] = t.frame;
     let rail = t.rail;
     let hinge = t.bar_x;
-    // the rails: long strokes along the wood, the halves painted apart at the hinge
+    // the rails, laid as the points are: a wide brush dragged along the wood in long runs, each
+    // run fraying where its load gives out and the next laid over its end, the light and the dark wood in
+    // runs of their own beside it, the black of the cloth left in the gaps
     let mut seed = 11u32;
-    for (lo, hi) in [(x0, hinge), (hinge, x1)] {
-        for (y, inward) in [(y0 + rail * 0.5, 1.0), (y1 - rail * 0.5, -1.0)] {
-            for k in 0..3 {
-                seed += 7;
-                let off = (k as f64 - 1.0) * rail * 0.28 * inward;
-                let c = [BROWN, OCHRE, DARKBROWN][k];
-                cv.stroke(
-                    [lo + rail * 0.2, y + off + hs(seed) * 0.6],
-                    [hi - rail * 0.2, y + off + hs(seed + 1) * 0.6],
-                    rail * 0.32,
-                    rail * 0.28,
-                    c,
-                    2.2,
-                    seed,
-                );
-            }
+    for (lo, hi) in [(x0, hinge - t.bar_w * 0.5), (hinge + t.bar_w * 0.5, x1)] {
+        for y in [y0 + rail * 0.5, y1 - rail * 0.5] {
+            seed += 97;
+            rail_run(cv, [lo, y], [hi, y], rail * 0.5, seed);
         }
     }
     // the outer side rails and the hinge's two edges, down the box
     for (x, k0) in [
         (x0 + rail * 0.5, 0u32),
         (x1 - rail * 0.5, 1),
-        (hinge - t.bar_w * 0.22, 2),
-        (hinge + t.bar_w * 0.22, 3),
+        (hinge - t.bar_w * 0.24, 2),
+        (hinge + t.bar_w * 0.24, 3),
     ] {
-        let w = if k0 >= 2 { t.bar_w * 0.22 } else { rail * 0.45 };
-        // the wood in one colour down its length, then the light along it and its shaded edge,
-        // each a few long overlapping strokes as one brush load runs out
-        let n = 3;
-        let len = (y1 - y0) / n as f64;
-        let layers = [
-            (BROWN, 0.0, 1.0),
-            (OCHRE, -0.22, 0.38),
-            (DARKBROWN, 0.3, 0.25),
-        ];
-        for (c, dx, fw) in layers {
-            for k in 0..n {
-                seed += 13;
-                let ya = y0 + k as f64 * len - len * 0.04;
-                let xo = x + dx * w + hs(seed) * 0.4;
-                cv.stroke(
-                    [xo, ya],
-                    [xo + hs(seed + 2) * 0.5, ya + len * 1.1],
-                    w * fw,
-                    w * fw * 0.8,
-                    c,
-                    2.0,
-                    seed + k0,
-                );
-            }
+        let w = if k0 >= 2 { t.bar_w * 0.24 } else { rail * 0.5 };
+        seed += 131;
+        rail_run(cv, [x, y0], [x, y1], w, seed + k0);
+    }
+    // each player's dice tray, a low frame of the same wood in its half of the middle, toward its left
+    for side in 0..2u8 {
+        let [l, tp, r, bt] = t.dice_rect(side);
+        let e = t.r * 0.15;
+        let (l, tp, r, bt) = (l - e, tp - e, r + e, bt + e);
+        let w = rail * 0.2;
+        for (k, (a, b)) in [
+            ([l, tp], [r, tp]),
+            ([r, tp], [r, bt]),
+            ([r, bt], [l, bt]),
+            ([l, bt], [l, tp]),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            seed += 41;
+            rail_run(cv, a, b, w, seed + k as u32);
         }
+    }
+    // the fields: a strip of the same wood across the middle, parting the near player's from the far's
+    let c = t.centre()[1];
+    for (lo, hi) in [
+        (x0 + rail, hinge - t.bar_w * 0.5),
+        (hinge + t.bar_w * 0.5, x1 - rail),
+    ] {
+        seed += 53;
+        rail_run(cv, [lo, c], [hi, c], rail * 0.32, seed);
     }
     // the hinge's brass: three dabs on each half's edge
     for k in 0..3 {
@@ -251,6 +249,44 @@ pub fn paint_box(cv: &mut Canvas) {
     // the points
     for i in 0..24usize {
         paint_point(cv, i);
+    }
+}
+
+/// A run of wood from `a` to `b`, `w` half-wide: the brown laid in long overlapping strokes, as the points
+/// are, each narrowing a little and fraying as its load runs out, then a run of the light along one edge and of the dark
+/// along the other, the strokes shorter and thinner, gaps of black left between them.
+fn rail_run(cv: &mut Canvas, a: [f64; 2], b: [f64; 2], w: f64, seed: u32) {
+    let len = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-3);
+    let d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    let n = [-d[1], d[0]];
+    let cw = cv.t.cw;
+    let at = |u: f64, v: f64| [a[0] + d[0] * u + n[0] * v, a[1] + d[1] * u + n[1] * v];
+    for (c, off, fw, load, step) in [
+        (BROWN, 0.0, 1.0, 1.2, 4.2),
+        (OCHRE, -0.4, 0.26, 0.75, 3.0),
+        (DARKBROWN, 0.5, 0.28, 0.85, 3.6),
+    ] {
+        let mut u = -cw * 0.2 * h(seed);
+        let mut k = 0u32;
+        while u < len {
+            let s = seed + k * 7 + (off * 10.0) as u32;
+            let l = cw * step * (0.75 + 0.5 * h(s));
+            let v0 = off * w + hs(s + 1) * w * 0.06;
+            let v1 = v0 + hs(s + 2) * w * 0.08;
+            let end = (u + l).min(len + cw * 0.1);
+            cv.stroke(
+                at(u.max(-cw * 0.05), v0),
+                at(end, v1),
+                w * fw,
+                w * fw * (0.8 + 0.12 * h(s + 3)),
+                c,
+                load + 0.2 * hs(s + 4),
+                s,
+            );
+            // the next run is laid over this one's frayed end
+            u += l * (0.8 + 0.1 * h(s + 5));
+            k += 1;
+        }
     }
 }
 
@@ -396,7 +432,7 @@ pub fn paint_checker(cv: &mut Canvas, at: [f64; 2], id: u8, lift: f64) {
     let (body, tone, rim) = if white {
         (IVORY, WHITE, DARKBROWN)
     } else {
-        (BLACK, DARKBROWN, OCHRE)
+        (WALNUT, WALNUT_LIGHT, OCHRE)
     };
     cv.dab(at, r * 0.9, body, 1.0, s + 1);
     // the lighter tone, swept round the upper left
@@ -427,7 +463,7 @@ pub fn paint_checker(cv: &mut Canvas, at: [f64; 2], id: u8, lift: f64) {
     cv.dab(
         at,
         r * 0.16,
-        if white { GREYWHITE } else { DARKBROWN },
+        if white { GREYWHITE } else { BLACK },
         0.8,
         s + 20,
     );
@@ -461,14 +497,14 @@ pub fn paint_die(cv: &mut Canvas, d: &crate::dice::Die, size: f64, seed: u32) {
         ]
     };
     // its shadow on the box's floor, further off the higher it is
-    let off = size * 0.1 + d.z * 0.35;
-    let sh = |q: [f64; 2]| [q[0] + off, q[1] + off * 1.3];
+    let off = size * 0.06 + d.z * 0.22;
+    let sh = |q: [f64; 2]| [q[0] + off, q[1] + off * 1.2];
     cv.stroke_a(
-        sh(p(-0.45, 0.0)),
-        sh(p(0.45, 0.0)),
-        half * 0.95,
+        sh(p(-0.4, 0.0)),
+        sh(p(0.4, 0.0)),
+        half * 0.85,
         BLACK,
-        0.85 * alpha,
+        0.45 * alpha,
         2.0,
         seed,
     );
@@ -516,24 +552,10 @@ pub fn paint_mark(cv: &mut Canvas, at: [f64; 2], dir: f64, k: f64, seed: u32) {
     );
 }
 
-/// The toy's strength: three cups of wine, as many full as it plays hard.
-pub fn paint_cups(cv: &mut Canvas, full: usize) {
-    for k in 0..3 {
-        let c = cv.t.cup(k);
-        let r = cv.t.cw * 0.4;
-        let s = 7000 + k as u32 * 13;
-        if k < full {
-            cv.dab(c, r * 0.8, WINE, 1.0, s);
-            cv.dab([c[0] - r * 0.2, c[1] - r * 0.2], r * 0.25, RED, 0.8, s + 1);
-        }
-        cv.ring(c, r * 0.92, r * 0.11, WHITE, 1.0, 16, s + 2);
-    }
-}
-
 /// A side's score, chalked up as a tavern keeps a tab: four strokes and the fifth across.
 pub fn paint_tally(cv: &mut Canvas, side: u8, points: u32) {
     let t = cv.t;
-    let start = [t.col_x(0), t.mid[1] - t.cw * 0.55];
+    let start = t.tally(0);
     let len = t.cw * 0.55;
     let gap = t.cw * 0.2;
     for k in 0..points.min(40) {
@@ -554,189 +576,29 @@ pub fn paint_tally(cv: &mut Canvas, side: u8, points: u32) {
     }
 }
 
-/// Where a still life lies: a fraction across the box and up or down the strip, as its player sees it.
-struct Lay {
-    t: Table,
-    side: u8,
-    x0: f64,
-    w: f64,
-    y: f64,
-    k: f64,
-}
-
-impl Lay {
-    fn at(&self, fx: f64, dy: f64) -> [f64; 2] {
-        self.t
-            .facing(self.side, [self.x0 + self.w * fx, self.y + dy * self.k])
-    }
-}
-
-/// A still life at each end of the table, facing its player, as on Pirosmani's tavern signs and feast
-/// tables: a shoti loaf, a fish, a jug of wine and a cup, radishes and herbs, each a few strokes.
-pub fn paint_feast(cv: &mut Canvas) {
+/// A game's count, chalked big across the winner's field as it is won, a stroke a point (two for a mars),
+/// each drawn down in turn as `u` goes 0 to 1, the way the tab is chalked on a tavern's board.
+pub fn paint_count(cv: &mut Canvas, winner: u8, points: u8, u: f64) {
     let t = cv.t;
-    let [x0, y0, x1, y1] = t.frame;
-    // the strip between the box's end and the screen's (clear of the top's buttons and the home bar)
-    let room = (t.sheet[1] - y1 - t.sheet[1] * 0.045).min(y0 - t.sheet[1] * 0.064);
-    if room < t.cw * 1.2 {
-        return;
-    }
-    // the feast lies on the cloth, not in the box: it stays where it is while the box shuts
-    let fold = std::mem::replace(&mut cv.fold, 0.0);
-    for side in 0..2u8 {
-        let l = Lay {
-            t,
-            side,
-            x0,
-            w: x1 - x0,
-            y: y1 + room * 0.5,
-            k: room.min(t.cw * 3.0),
-        };
-        let s = 12_000 + side as u32 * 1000;
-        loaf(cv, &l, s);
-        fish(cv, &l, s + 10);
-        jug(cv, &l, s + 30);
-        greens(cv, &l, s + 50);
-    }
-    cv.fold = fold;
-}
-
-/// The shoti: a long loaf pointed at both ends.
-fn loaf(cv: &mut Canvas, l: &Lay, s: u32) {
-    let k = l.k;
-    let (a, m, b) = (l.at(0.08, 0.05), l.at(0.2, -0.05), l.at(0.32, 0.05));
-    cv.stroke(m, a, k * 0.2, k * 0.03, OCHRE, 1.6, s);
-    cv.stroke(m, b, k * 0.2, k * 0.03, OCHRE, 1.6, s + 1);
-    cv.stroke(
-        l.at(0.13, -0.06),
-        l.at(0.27, -0.06),
-        k * 0.05,
-        k * 0.02,
-        [0.93, 0.8, 0.52],
-        1.0,
-        s + 2,
-    );
-}
-
-/// A fish: its body two tapering strokes from the belly, its tail, its eye.
-fn fish(cv: &mut Canvas, l: &Lay, s: u32) {
-    let k = l.k;
-    let (head, belly, tail) = (l.at(0.37, 0.0), l.at(0.45, 0.02), l.at(0.54, -0.02));
-    cv.stroke(belly, head, k * 0.16, k * 0.05, GREYWHITE, 1.5, s);
-    cv.stroke(belly, tail, k * 0.16, k * 0.03, GREYWHITE, 1.5, s + 1);
-    cv.stroke(
-        l.at(0.41, 0.07),
-        l.at(0.5, 0.06),
-        k * 0.05,
-        k * 0.02,
-        ROSE,
-        1.0,
-        s + 2,
-    );
-    cv.stroke(
-        tail,
-        l.at(0.58, -0.14),
-        k * 0.06,
-        k * 0.02,
-        GREYWHITE,
-        1.0,
-        s + 3,
-    );
-    cv.stroke(
-        tail,
-        l.at(0.58, 0.1),
-        k * 0.06,
-        k * 0.02,
-        GREYWHITE,
-        1.0,
-        s + 4,
-    );
-    cv.dab(l.at(0.385, -0.03), k * 0.025, BLACK, 1.0, s + 5);
-}
-
-/// A clay jug of wine, its neck and the light on it, and a cup.
-fn jug(cv: &mut Canvas, l: &Lay, s: u32) {
-    let k = l.k;
-    cv.dab(l.at(0.66, 0.1), k * 0.27, BROWN, 1.0, s);
-    cv.dab(l.at(0.66, -0.04), k * 0.18, BROWN, 1.0, s + 9);
-    cv.ring(
-        l.at(0.715, -0.02),
-        k * 0.1,
-        k * 0.025,
-        DARKBROWN,
-        1.0,
-        5,
-        s + 11,
-    );
-    cv.stroke(
-        l.at(0.66, -0.06),
-        l.at(0.66, -0.3),
-        k * 0.07,
-        k * 0.06,
-        BROWN,
-        1.6,
-        s + 1,
-    );
-    cv.stroke(
-        l.at(0.645, -0.05),
-        l.at(0.648, 0.18),
-        k * 0.05,
-        k * 0.02,
-        OCHRE,
-        0.9,
-        s + 2,
-    );
-    cv.ring(
-        l.at(0.66, -0.31),
-        k * 0.07,
-        k * 0.02,
-        DARKBROWN,
-        1.0,
-        8,
-        s + 3,
-    );
-    let cup = l.at(0.75, 0.12);
-    cv.dab(cup, k * 0.1, WINE, 1.0, s + 4);
-    cv.ring(cup, k * 0.11, k * 0.02, WHITE, 1.0, 10, s + 5);
-}
-
-/// Radishes with their leaves, and a bunch of herbs.
-fn greens(cv: &mut Canvas, l: &Lay, s: u32) {
-    let k = l.k;
-    for (j, fx) in [0.82, 0.86].iter().enumerate() {
-        let r = l.at(*fx, 0.12);
-        let q = s + j as u32 * 5;
-        cv.dab(r, k * 0.07, RED, 1.0, q);
-        cv.stroke(
-            r,
-            l.at(*fx + 0.005, 0.24),
-            k * 0.02,
-            k * 0.005,
-            WHITE,
-            0.9,
-            q + 1,
-        );
-        for (n, dx) in [-0.02, 0.0, 0.02].iter().enumerate() {
-            cv.stroke(
-                r,
-                l.at(*fx + dx, -0.2),
-                k * 0.025,
-                k * 0.01,
-                GREEN,
-                0.9,
-                q + 2 + n as u32,
-            );
+    let f = t.dice_rect(0);
+    let n = points.clamp(1, 3) as usize;
+    let tall = (f[3] - f[1]) * 0.95;
+    let mid = [(f[0] + f[2]) * 0.5, (f[1] + f[3]) * 0.5];
+    let gap = t.cw * 1.1;
+    for k in 0..n {
+        let start = k as f64 / n as f64;
+        let v = ((u - start) * n as f64).clamp(0.0, 1.0);
+        if v <= 0.0 {
+            break;
         }
-    }
-    for q in 0..5u32 {
-        let base = l.at(0.92, 0.18);
-        let tip = l.at(0.9 + q as f64 * 0.012, -0.22 + h(s + 20 + q) * 0.1);
-        let c = if q % 2 == 0 {
-            GREEN
-        } else {
-            [0.32, 0.45, 0.22]
-        };
-        cv.stroke(base, tip, k * 0.03, k * 0.008, c, 0.8, s + 20 + q);
+        let s = 8700 + winner as u32 * 50 + k as u32 * 7;
+        let x = mid[0] + (k as f64 - (n as f64 - 1.0) * 0.5) * gap;
+        let a = [x + tall * 0.08, mid[1] - tall * 0.5];
+        let b = [x - tall * 0.08, mid[1] + tall * 0.5];
+        let e = [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v];
+        let (a, e) = (t.facing(winner, a), t.facing(winner, e));
+        cv.stroke(a, e, t.cw * 0.2, t.cw * 0.14, WHITE, 0.8, s);
+        cv.stroke(a, e, t.cw * 0.08, t.cw * 0.04, GREYWHITE, 0.6, s + 3);
     }
 }
 

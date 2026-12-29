@@ -443,3 +443,33 @@ fn turns_round_trip_as_text() {
         })
     );
 }
+
+/// Prints a kept game a turn or two from a mars, for the plan that shows a game's end
+/// (`plans/end.json`'s `restore`): `cargo test -p nardi --release near_a_mars -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn near_a_mars() {
+    for seed in 1..400u64 {
+        let g = random_game(short(), seed);
+        let Phase::Over { winner, points: 2 } = g.phase else {
+            continue;
+        };
+        let lines = g.to_lines();
+        for n in (1..lines.len()).rev() {
+            let Some(p) = Game::from_lines(short(), &lines[..n]) else {
+                continue;
+            };
+            let w = winner as usize;
+            if p.phase == Phase::Roll && p.side == winner && (12..=13).contains(&p.pos.off[w]) {
+                assert_eq!(p.pos.off[1 - w], 0);
+                let saved = serde_json::json!({
+                    "v": 1, "rules": short(), "next": short(), "strength": 1,
+                    "humans": [false, false], "points": [3, 2], "lines": &lines[..n],
+                });
+                println!("{saved}");
+                return;
+            }
+        }
+    }
+    panic!("no mars found");
+}

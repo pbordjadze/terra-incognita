@@ -3,6 +3,7 @@
 //! painted again.
 
 use crate::art::{self, Canvas};
+use crate::feast;
 use crate::game::{index, OFF};
 use crate::{Nardi, Show};
 use toy_kit::backdrop::BackdropParams;
@@ -21,7 +22,7 @@ impl Nardi {
                 fold: 0.0,
             };
             art::paint_box(&mut cv);
-            art::paint_feast(&mut cv);
+            feast::paint_feast(&mut cv);
             let mut enc = gpu.device.create_command_encoder(&Default::default());
             self.brush
                 .render(&gpu, &mut enc, &self.boxed.view, size, px, true);
@@ -42,7 +43,7 @@ impl Nardi {
                     fold: self.fold,
                 };
                 art::paint_box(&mut cv);
-                art::paint_feast(&mut cv);
+                feast::paint_feast(&mut cv);
             }
             self.paint_moving();
             self.brush
@@ -50,6 +51,7 @@ impl Nardi {
             gpu.queue.submit([enc.finish()]);
             self.dirty = false;
         }
+        let lamp = self.lamp_uv();
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,
@@ -59,9 +61,9 @@ impl Nardi {
                 (self.t % 1000.0) as f32,
                 1.0,
                 if self.still { 1.0 } else { 0.0 },
-                0.0,
-                0.0,
-                0.0,
+                lamp[0] as f32,
+                lamp[1] as f32,
+                1.0,
                 0.0,
             ],
         };
@@ -94,6 +96,8 @@ impl Nardi {
             })
             .collect();
         let marks = self.marks();
+        let horn_side = self.horn_side();
+        let ending = self.ending_count();
         let mut cv = Canvas {
             out: &mut self.brush.strokes,
             t,
@@ -115,7 +119,10 @@ impl Nardi {
             }
             art::paint_tally(&mut cv, s, self.points[s as usize]);
         }
-        art::paint_cups(&mut cv, self.strength.index() as usize + 1);
+        if let Some(side) = horn_side {
+            feast::paint_horns(&mut cv, side, self.strength.index() as usize + 1);
+        }
+
         for (k, (at, dir, slot)) in marks.iter().enumerate() {
             art::paint_mark(&mut cv, *at, *dir, 0.95, 9000 + k as u32 * 3);
             art::paint_slot(&mut cv, *slot, 9500 + k as u32 * 5);
@@ -123,6 +130,10 @@ impl Nardi {
         let size = t.cw * 0.9;
         for (k, d) in self.dice.iter().enumerate() {
             art::paint_die(&mut cv, d, size, 6000 + k as u32 * 37 + d.face as u32 * 3);
+        }
+        // the count is chalked over everything in the winner's tray, its dice too
+        if let Some((winner, points, u)) = ending {
+            art::paint_count(&mut cv, winner, points, u);
         }
         if let Some(c) = self.chosen {
             art::paint_checker(&mut cv, c.at, c.id, 0.6);
@@ -137,6 +148,28 @@ impl Nardi {
             art::paint_lid(&mut cv);
         }
         let _ = v;
+    }
+
+    /// Where the lamp hangs, on the screen (0 to 1): over the field and end of the side whose turn it is
+    /// (or who has won), as `glow` leans; between them while it swings.
+    fn lamp_uv(&self) -> [f64; 2] {
+        let t = &self.table;
+        let c = t.centre();
+        let reach = (t.frame[3] - t.frame[1]) * 0.3;
+        let lean = self.glow[0] - self.glow[1];
+        let s = t.to_screen([c[0], c[1] + lean * reach]);
+        [s[0] / t.screen[0].max(1.0), s[1] / t.screen[1].max(1.0)]
+    }
+
+    /// The game just won, while its count is being chalked: the winner, its points and how far along.
+    fn ending_count(&self) -> Option<(u8, u8, f64)> {
+        let Show::End { at, shut: false } = self.show else {
+            return None;
+        };
+        let crate::game::Phase::Over { winner, points } = self.game.phase else {
+            return None;
+        };
+        Some((winner, points, ((self.t - at) / 0.9).clamp(0.0, 1.0)))
     }
 
     /// The marks where the lifted checker may go: each point's foot and its direction into the box.

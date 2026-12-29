@@ -10,11 +10,24 @@ use crate::sound::Hit;
 use crate::{Flight, Held, Nardi, Show, Throwing};
 use toy_kit::{Ctx, Phase as Touch, PointerEvent};
 
+/// The info mark's ghost fingers' ids start here (toy-kit info.rs): a demo, not a person.
+const GHOST: u64 = 1 << 48;
+
 fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
 impl Nardi {
+    /// The side whose end of the table holds the toy's wine horns: the one it plays against a person (the
+    /// far one while it plays itself); none when two people play.
+    pub(crate) fn horn_side(&self) -> Option<u8> {
+        match self.humans {
+            [true, true] => None,
+            [false, true] => Some(0),
+            _ => Some(1),
+        }
+    }
+
     pub(crate) fn touch(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         if !(e.x.is_finite() && e.y.is_finite()) {
             return;
@@ -32,25 +45,21 @@ impl Nardi {
         let Some(seat) = seat else {
             return;
         };
-        self.last_touch[seat as usize] = e.t;
-        // the cups: how hard the toy plays
-        for k in 0..3 {
-            if dist(p, self.table.cup(k)) < self.table.cw * 0.6 {
-                let next = (self.strength.index() + 1) % 3;
-                self.strength = Strength::from_index(next);
-                self.sound.hit(Hit::Doli {
-                    low: false,
-                    vel: 0.5 + 0.2 * next as f32,
-                });
-                ctx.feel(toy_kit::chrome::Haptic::Tick);
-                self.dirty = true;
-                return;
-            }
+        let ghost = e.id >= GHOST;
+        if !ghost {
+            self.last_touch[seat as usize] = e.t;
+        }
+        if self.horn_touch(ctx, p) {
+            return;
         }
         if let Show::End { shut, .. } = self.show {
             if shut {
                 self.matched.touch(e.t);
             }
+            return;
+        }
+        if ghost && !self.humans.iter().any(|&h| h) {
+            self.ghost_down(e, p);
             return;
         }
         if !self.humans.iter().any(|&h| h) {
@@ -98,6 +107,37 @@ impl Nardi {
             Show::Play { .. } => self.lift(ctx, e, p),
             _ => {}
         }
+    }
+
+    /// The demo's ghost finger shows the throw on the toy's own game: it takes no seat.
+    fn ghost_down(&mut self, e: &PointerEvent, p: [f64; 2]) {
+        if matches!(self.show, Show::Wait { .. }) {
+            self.throwing = Some(Throwing {
+                finger: e.id,
+                samples: [(p, e.t); 4],
+                n: 1,
+            });
+        }
+    }
+
+    /// A touch on the wine horns sets how hard the toy plays.
+    fn horn_touch(&mut self, ctx: &mut Ctx, p: [f64; 2]) -> bool {
+        // the wine horns: how hard the toy plays
+        let hs = self.horn_side();
+        for k in 0..3 {
+            if hs.is_some_and(|hs| dist(p, self.table.cup(hs, k)) < self.table.cw * 0.7) {
+                let next = (self.strength.index() + 1) % 3;
+                self.strength = Strength::from_index(next);
+                self.sound.hit(Hit::Doli {
+                    low: false,
+                    vel: 0.5 + 0.2 * next as f32,
+                });
+                ctx.feel(toy_kit::chrome::Haptic::Tick);
+                self.dirty = true;
+                return true;
+            }
+        }
+        false
     }
 
     /// Whether `p` is on a checker the side to move may move now.
@@ -302,10 +342,10 @@ impl Nardi {
             let speed = vel[0].hypot(vel[1]);
             let into = if self.game.side == 0 { -1.0 } else { 1.0 };
             if speed < 220.0 {
-                // a tap: an easy throw into the box
-                vel = [(self.rand() - 0.5) * 500.0, into * 1050.0];
+                // a tap: an easy throw across the thrower's own field
+                vel = [-into * (260.0 + self.rand() * 260.0), into * 420.0];
             } else {
-                let s = speed.clamp(700.0, 2600.0) / speed;
+                let s = speed.clamp(400.0, 1300.0) / speed;
                 vel = [vel[0] * s, vel[1] * s];
                 if vel[1] * into < 0.0 {
                     vel[1] = -vel[1];

@@ -1,12 +1,16 @@
 //! The end of a game: the winner's points, the checkers gathered to their piles, the box slammed shut, and
 //! opened again on a new game (at once when the toy plays itself, at a touch when people are playing).
 
-use crate::game::{index, Game, OFF};
+use crate::game::{index, Game, Phase, OFF};
 use crate::men::{side_of, Men};
 use crate::sound::Hit;
 use crate::{Flight, Nardi, Show};
 use toy_kit::rounds::Outcome;
 use toy_kit::Ctx;
+
+/// A game won: how long its count shows before the checkers are gathered, and before the box is shut (s).
+const SWEEP: f64 = 3.0;
+const SLAM: f64 = 3.8;
 
 fn ease(u: f64) -> f64 {
     let u = u.clamp(0.0, 1.0);
@@ -24,6 +28,13 @@ impl Nardi {
             low: true,
             vel: 1.0,
         });
+        if points >= 2 {
+            // a mars: the doli struck again, at the rim
+            self.sound.hit(Hit::Doli {
+                low: false,
+                vel: 0.9,
+            });
+        }
         ctx.feel(toy_kit::chrome::Haptic::Thud);
         self.show = Show::End { at: t, shut: false };
     }
@@ -46,13 +57,19 @@ impl Nardi {
     pub(crate) fn ending(&mut self, ctx: &mut Ctx, t: f64, at: f64, shut: bool) {
         let u = t - at;
         self.dirty = true;
-        if !shut && self.fold == 0.0 && u >= 0.8 && !self.swept() && self.flights.is_empty() {
+        // the count chalked and seen (`art::paint_count`), then the checkers gathered and the box slammed
+        let (sweep, slam) = if matches!(self.game.phase, Phase::Over { .. }) {
+            (SWEEP, SLAM)
+        } else {
+            (0.8, 1.6)
+        };
+        if !shut && self.fold == 0.0 && u >= sweep && !self.swept() && self.flights.is_empty() {
             self.sweep(t);
         }
         if !shut {
-            if u >= 1.6 {
+            if u >= slam {
                 let before = self.fold;
-                self.fold = ease(((u - 1.6) / 0.45).min(1.0)).powf(1.6);
+                self.fold = ease(((u - slam) / 0.45).min(1.0)).powf(1.6);
                 if self.fold >= 1.0 && before < 1.0 {
                     self.sound.hit(Hit::Slam);
                     ctx.feel(toy_kit::chrome::Haptic::Thud);

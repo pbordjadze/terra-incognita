@@ -12,7 +12,7 @@ use toy_kit::Ctx;
 
 /// The rules a reader can switch off, as the sheet names them.
 pub const SWITCHES: [&str; 5] = [
-    "Opposite ways round",
+    "Short nardi (off: long)",
     "Doubles four times",
     "Hit a lone checker",
     "No wall of six",
@@ -145,9 +145,10 @@ impl Nardi {
         self.rehome();
         // the side to move has just thrown
         let up = if self.game.side == 0 { -1.0 } else { 1.0 };
-        self.throw_dice([90.0, up * 1300.0]);
+        self.throw_dice([-up * 420.0, up * 380.0]);
         for d in &mut self.dice {
-            d.at[1] += up * self.table.cw * 2.0;
+            d.at[0] -= up * self.table.cw * 0.8;
+            d.at[1] += up * self.table.cw * 0.5;
             d.z = 16.0;
         }
     }
@@ -361,7 +362,6 @@ impl Nardi {
         let _ = self.matched.take_events();
         let moving = self.dice.iter().any(|d| d.moving);
         if moving {
-            let rect = self.table.mid_rect();
             let size = self.die_size();
             let mut r = self.rng;
             let mut pick = || {
@@ -370,7 +370,23 @@ impl Nardi {
                 r ^= r << 17;
                 (r % 6) as u8 + 1
             };
-            dice::run(&mut self.dice, rect, size, dt, &mut pick, &mut self.knocks);
+            if matches!(self.show, Show::Opening { .. }) {
+                // the opening: each side throws one die into its own field
+                for (k, d) in self.dice.iter_mut().enumerate() {
+                    let rect = self.table.dice_rect(k as u8);
+                    dice::run(
+                        std::slice::from_mut(d),
+                        rect,
+                        size,
+                        dt,
+                        &mut pick,
+                        &mut self.knocks,
+                    );
+                }
+            } else {
+                let rect = self.table.dice_rect(self.game.side);
+                dice::run(&mut self.dice, rect, size, dt, &mut pick, &mut self.knocks);
+            }
             self.rng = r;
             self.hear_knocks();
             self.dirty = true;
@@ -385,8 +401,29 @@ impl Nardi {
             Show::End { .. } => 0.0,
             _ => 1.0,
         };
+        self.light(dt);
         self.slide *= (-dt * 8.0).exp();
         self.sound.set(drone, self.slide as f32);
+    }
+
+    /// The lamp swings over the side to move (both while they throw for who starts; the winner at the end).
+    fn light(&mut self, dt: f64) {
+        let to = match (self.show, self.game.phase) {
+            (Show::Opening { .. }, _) => [0.5, 0.5],
+            (_, Phase::Over { winner, .. }) => [f64::from(winner == 0), f64::from(winner == 1)],
+            _ => [
+                f64::from(self.game.side == 0),
+                f64::from(self.game.side == 1),
+            ],
+        };
+        let k = if self.still {
+            1.0
+        } else {
+            1.0 - (-dt * 6.0).exp()
+        };
+        for s in 0..2 {
+            self.glow[s] += (to[s] - self.glow[s]) * k;
+        }
     }
 
     fn flow(&mut self, ctx: &mut Ctx, t: f64) {
@@ -433,8 +470,8 @@ impl Nardi {
             };
             if t >= at + wait && self.flights.is_empty() {
                 let up = if s == 0 { -1.0 } else { 1.0 };
-                let vx = (self.rand() - 0.5) * 700.0;
-                let vy = up * (950.0 + self.rand() * 500.0);
+                let vx = -up * (260.0 + self.rand() * 380.0);
+                let vy = up * (240.0 + self.rand() * 320.0);
                 self.throw_dice([vx, vy]);
             }
         } else if t - self.last_touch[s as usize] > 60.0 && t - at > 60.0 {
@@ -459,8 +496,8 @@ impl Nardi {
                 for k in 0..2 {
                     let v = self.die();
                     let up = if k == 0 { -1.0 } else { 1.0 };
-                    let vx = (self.rand() - 0.5) * 500.0;
-                    let vy = up * (420.0 + self.rand() * 200.0);
+                    let vx = -up * (200.0 + self.rand() * 300.0);
+                    let vy = up * (220.0 + self.rand() * 200.0);
                     let spin = (self.rand() - 0.5) * 20.0;
                     self.dice[k].throw([vx, vy], v, spin);
                 }
