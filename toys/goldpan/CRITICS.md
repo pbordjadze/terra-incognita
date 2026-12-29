@@ -48,3 +48,7 @@ tailings heap that grows wash by wash. The old hand's washes each differ in leng
 show their cut sides, land on the stop with a jolt in a longer flip, and carry their own dust and scratches.
 Pokes larger, side by side in the shot, tallies burnt deep on a pale patch; the player's own empty poke
 waits in its place while they pan. Washes low-passed twice under 2 kHz. Fingers parted at the rim.
+Dip and tip: a tip pours the pan's water out and a level pan fills again, so a wash takes a layer (five or
+six to the black sand, where one took it all and the middle of a round was the same crescent sloshing); a
+pan down to the black sand, or held still six seconds with much of its dirt gone, is weighed. The held
+position no longer chases a tip made just as a round starts (found filming the passed round).

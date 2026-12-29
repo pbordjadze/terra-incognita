@@ -182,7 +182,7 @@ impl Step {
             2.0
         };
         let lift = self.run * g.bare / heavy;
-        let mut push = (lift - 0.09).max(0.0) * 3.5;
+        let mut push = (lift - 0.075).max(0.0) * 4.0;
         // what hasn't gone down yet is carried along by the moving top, whatever its weight
         if g.kind.gold() && g.key > 0.3 {
             push += self.run * g.bare * 0.45 * ((g.key - 0.3) / 0.7);
@@ -418,7 +418,7 @@ impl Pan {
         let (sinks, lifts) = (self.on[0], self.on[1]);
         // how far into the bed the water's pull reaches (in the bed's height): a few grains
         let reach = 0.24 / thick.max(0.05);
-        let slump = ((steep - 0.72) / 0.28).clamp(0.0, 1.0);
+        let slump = ((steep - 0.78) / 0.22).clamp(0.0, 1.0);
         let st = Step {
             dt,
             shake,

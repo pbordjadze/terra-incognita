@@ -62,7 +62,9 @@ weight's worth and the round's minute are invented. "Tip too far too soon and th
 bulletin's warning played as a rule. Its other half is the panner's plain fact: gold still in the gravel is
 not gold in the poke. A pan stopped before it is washed down gives up only the share of its gold that shows
 (`Pan::clean`: none while most of the gravel is in it, all once it is down to the black sand), and the rest
-goes back to the creek with the dirt. A tap on the pan is a knock on its side, as panners knock it to settle
+goes back to the creek with the dirt. A wash is as big as the water the pan holds: a tip pours it over the
+lip and a pan held level in the creek fills again (dip and tip), so a wash takes a layer, and a careful pan
+takes five or six. A tap on the pan is a knock on its side, as panners knock it to settle
 the gold.
 
 ## The look: the Mutoscope

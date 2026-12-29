@@ -36,7 +36,7 @@ const LEAN: f64 = 0.22;
 /// Below this lean the phone is only being held (a hand on a sofa trembles).
 const DEAD: f64 = 0.035;
 /// How slowly the held position follows the phone during a round (s), and while no one pans (s).
-const NEUTRAL_EASE: f64 = 25.0;
+const NEUTRAL_EASE: f64 = 60.0;
 const IDLE_EASE: f64 = 0.8;
 /// Held still this long (s), a lean smaller than `SETTLE` is the new way it is held, not a tip: it is
 /// taken up in `SETTLE_EASE` (a phone that came up into the hands as the round began, or a hold that
