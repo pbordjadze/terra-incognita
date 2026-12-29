@@ -238,7 +238,7 @@ impl Boats {
                 if b.region == to {
                     b.state = State::Leaving;
                 }
-            } else if (target - b.s).abs() < 0.3 && b.v.abs() < 1.0 {
+            } else if (target - b.s).abs() < 1.5 && b.v.abs() < 3.0 {
                 b.s = target;
                 b.v = 0.0;
                 b.region = to;

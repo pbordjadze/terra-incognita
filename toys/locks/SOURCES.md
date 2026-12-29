@@ -11,8 +11,10 @@ simplified or invented is said under each heading.
 - the locks "consist of eight oval-shaped lock chambers" with nine gates, raising boats "a height of
   21.5 metres (71 ft)" over "a distance of 300 metres (980 ft)";
 - the chambers are oval, characteristic of the Canal du Midi;
-- built as an eight-rise with a ninth lock across the Orb; in 1858 an aqueduct replaced the river
-  crossing, so boats now leave through the side of chamber seven; six are in use today;
+- built as an eight-rise with a ninth lock across the Orb; "However, in 1858 an aqueduct was built to
+  replace the crossing of the Orb." "Boats now enter and leave the lower end of the flight through the
+  side of chamber seven", and "The flight is therefore effectively made up of six locks" (fetched again
+  December 28, 2026: the museum card says only the aqueduct and the side exit);
 - the subcontractors were the brothers Michel and Pierre Medailhes; the inclined plane beside it (1983)
   was abandoned in 2001.
 
@@ -49,12 +51,22 @@ simplified or invented is said under each heading.
   good (switchable: off, the sun and the banks take it).
 
 **Simplified or invented.** The toy shows the flight before 1858, all eight chambers worked, with the basin
-below standing for the Orb. Heights are drawn larger than lengths so each step shows. Time runs fast: a
+below standing for the Orb. It is drawn as a section along the flight (as engineers' plates draw locks), so
+each chamber's water stands at its true height beside the next; heights are drawn about seven times larger
+than lengths so each step shows. The long pound is drawn cut through at the top gate and then running back
+in perspective toward the Montagne Noire; the mud flats along its banks are drawn wider than they would be,
+so its water's fall shows (the real pound would lose centimetres). Time runs fast: a
 chamber fills in seconds, not minutes. The long pound's area is set at 24 chambers so the gauge moves
 (the real pound is 54 km long); its mud line, its feed rate and the dry summer's slower feed are ours. The
 chambers' freeboard (0.55 m), floors and the barques' draught are ours. The game's goes, the dusk, the
 search that sets each go (`solve.rs`, which keeps to taps that leave every chamber empty or full) are the
 toy's.
+
+**Béziers on the horizon.** Cathédrale Saint-Nazaire de Béziers, Wikipédia
+(https://fr.wikipedia.org/wiki/Cath%C3%A9drale_Saint-Nazaire_de_B%C3%A9ziers): built "sur un large
+promontoire qui domine la plaine de l'Orb"; "La cathédrale est dominée par une tour carrée de 48 mètres de
+hauteur". Drawn as a square tower and a nave over the roofs on a hill beyond the basin; that it shows from
+the locks this way, and where, is ours.
 
 ## The look: Épinal's imagerie
 
@@ -76,10 +88,12 @@ one later and lithographed).
 
 **As built.** The picture is a construction sheet's pieces, printed twice over:
 
-1. `cut.wgsl` lays out the pieces as they lie now (the sky, the pound and its trees, the lawn, eight
-   chambers from the top down, their gates, the boats, the basin, the bank), each pixel saying which piece
-   and what it's made of, with the marks a woodcutter cuts inside a piece (stone courses, planks, ripples
-   as short dashes, leaves as crescents, the clouds scalloped).
+1. `cut.wgsl` lays out the pieces as they lie now, the flight cut through along its length: the sky with
+   its sun, Béziers on its hill and the plain's fields, the hill's earth and rock beds hatched as a section
+   is, the eight chambers' masonry, water, far walls and gates, the long pound running back between its
+   plane trees, the boats, the keeper, the herons; each pixel saying which piece and what it's made of,
+   with the marks a woodcutter cuts inside a piece (stone courses, planks, ripples as short dashes, leaves
+   as crescents, the clouds scalloped, the vines as ticks).
 2. `press.wgsl` prints the key block: a black line wherever one piece meets another, the ink uneven as a
    hand press leaves it, the paper's tooth showing through. Then four stencils, red, blue, yellow and brown,
    each sampled from its own offset (laid a little off the key block, the same all go) with its knife edge

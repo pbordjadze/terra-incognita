@@ -35,9 +35,9 @@ pub const PITCH: f64 = 37.5;
 
 /// The rules a switch can turn off.
 pub const RULES: [&str; 3] = [
-    "The head holds the gates shut",
+    "Gates open only when level",
     "Deeper water, faster flow",
-    "The mountain feeds the pound",
+    "The mountain refills the top",
 ];
 pub const HEAD_HOLDS: usize = 0;
 pub const TORRICELLI: usize = 1;
@@ -76,7 +76,7 @@ fn area(r: usize) -> f64 {
 }
 
 /// The flow through raised paddles, in chamber levels a second, under a head of `d` m.
-const PADDLE: f64 = 0.8;
+const PADDLE: f64 = 1.1;
 /// Through an open gate leaf: far more.
 const LEAF: f64 = 3.2;
 /// Seconds for a gate's leaves to swing open or shut.
