@@ -507,11 +507,11 @@ impl Frame<'_> {
         // how good the glass is (its head, less its spill), 0..1: the rosette behind it is as big, and
         // has as many papers, as the glass is good; a poor glass is shown on the plain wall
         let good = (self.tea.served / 20.0).clamp(0.0, 1.0);
-        if glow > 0.02 && good > 0.3 {
+        if glow > 0.02 && good > 0.45 {
             // a rosette of cut paper behind it, an eight-pointed star opening like a fan; its heart is
             // dark so the cream head stands out on it
             let c = [pose.at[0], pose.at[1] + (DEPTH * 0.3) * pose.k];
-            let r = at.w * (0.22 + 0.28 * good) * glow;
+            let r = at.w * (0.12 + 0.4 * good) * glow;
             let papers = 1 + (good * 2.99) as usize;
             for (j, (rr, col)) in [
                 (1.0f32, [0.95, 0.78, 0.4]),

@@ -163,6 +163,8 @@ impl Tea {
                 let host = std::mem::replace(&mut self.glass, Glass::new(Some(self.next)));
                 self.leaving = Some(host);
                 self.pour.clear();
+                // the host's stream stops as the pot changes hands (it runs again once the glass is in)
+                self.pour.q = 0.0;
                 self.phase = Phase::Swap(0.0);
                 self.round = self.round.wrapping_add(1);
                 self.happened.push(Happened::Claimed);
