@@ -13,9 +13,9 @@ use std::f32::consts::TAU;
 use toy_kit::paint::Painter;
 
 /// What the gouge did: cleared it (paper), left it (ink), or lined it (a hatched tone).
-const CUT: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-const INK: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
-const LINED: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub const CUT: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+pub const INK: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+pub const LINED: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// A cap's radius, squares.
 pub const CAP: f64 = 0.39;
@@ -67,15 +67,15 @@ impl Cutter<'_> {
         (0.7 * self.ppp) as f32
     }
 
-    fn disc(&mut self, c: [f64; 2], r: f64, what: [f32; 4]) {
+    pub fn disc(&mut self, c: [f64; 2], r: f64, what: [f32; 4]) {
         let (c, r, s) = (self.px(c), self.len(r), self.soft());
         self.p.disc(c, r, s, what);
     }
-    fn ring(&mut self, c: [f64; 2], r: f64, w: f64, what: [f32; 4]) {
+    pub fn ring(&mut self, c: [f64; 2], r: f64, w: f64, what: [f32; 4]) {
         let (c, r, w, s) = (self.px(c), self.len(r), self.len(w), self.soft());
         self.p.ring(c, r, w, s, what);
     }
-    fn line(&mut self, a: [f64; 2], b: [f64; 2], w: f64, what: [f32; 4]) {
+    pub fn line(&mut self, a: [f64; 2], b: [f64; 2], w: f64, what: [f32; 4]) {
         let (a, b, w, s) = (self.px(a), self.px(b), self.len(w), self.soft());
         self.p.line(a, b, w, s, what);
     }
@@ -98,11 +98,11 @@ impl Cutter<'_> {
         let top = [c[0] - up, c[1] - up * 1.3];
         if stack >= 2 {
             // the lower cap shows below the upper, a rim's thickness down
-            let low = [top[0] + 0.05, top[1] + 0.1];
+            let low = [top[0] + 0.06, top[1] + 0.13];
             self.one(low, face, grow, seed ^ 0xABCD);
         }
         let t = if stack >= 2 {
-            [top[0] - 0.03, top[1] - 0.08]
+            [top[0] - 0.05, top[1] - 0.12]
         } else {
             top
         };
@@ -113,7 +113,7 @@ impl Cutter<'_> {
         let mut h = Hand::new(seed);
         let r = CAP * grow;
         // the cutter clears round each cap first, so it stands clear of the hatching
-        self.disc(c, r + 0.06 + 0.01 * h.signed() as f64, CUT);
+        self.disc(c, r + 0.1 + 0.01 * h.signed() as f64, CUT);
         // the crown's 21 flutes round the rim
         let flutes = 21;
         let turn = h.signed() as f64 * 0.3;
@@ -270,27 +270,5 @@ impl Cutter<'_> {
             0.008,
             CUT,
         );
-    }
-
-    /// The turn: a row of short teeth cut into the frame along the edge of the side to move (`up` +1
-    /// White's, the bottom in the board's frame; -1 Black's).
-    pub fn turn(&mut self, up: f64, seed: u64, fill: f64) {
-        let mut h = Hand::new(seed);
-        let n = 23;
-        let v = up * 4.16;
-        for k in 0..n {
-            let u = -3.9 + 7.8 * k as f64 / (n - 1) as f64;
-            let grow = ((fill * n as f64) - k as f64).clamp(0.0, 1.0);
-            if grow <= 0.0 {
-                continue;
-            }
-            let j = 0.01 * h.signed() as f64;
-            self.line(
-                [u + j, v - up * 0.07 * grow],
-                [u - j, v + up * 0.07 * grow],
-                0.022,
-                INK,
-            );
-        }
     }
 }

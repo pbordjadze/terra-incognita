@@ -11,11 +11,13 @@
 //! twelve-string and the caps on a 1927 Victor 78 (`sound.rs`).
 
 pub mod engine;
+pub mod figure;
 pub mod game;
 pub mod input;
 pub mod layout;
 pub mod print;
 pub mod scene;
+pub mod seated;
 pub mod sound;
 pub mod table;
 
@@ -34,6 +36,13 @@ pub const PLACE: (f64, f64) = (-84.4087, 33.7537);
 
 /// Prints a second.
 const PRINTS: f64 = 12.0;
+
+/// The moves the toy has played before it opens: a game of its own, some way in.
+pub const OPENING: [&str; 31] = [
+    "11-15", "23-19", "8-11", "22-17", "9-14", "17-13", "14-18", "25-22", "18x25", "29x22", "5-9",
+    "22-18", "15x22", "26x17", "10-15", "19x10", "7x14", "17x10", "6x15", "13x6", "1x10", "27-23",
+    "11-16", "24-19", "15x24", "28x19", "3-7", "30-25", "2-6", "25-22", "7-11",
+];
 
 const PRESS: &str = include_str!("press.wgsl");
 
@@ -102,6 +111,11 @@ impl Checkers {
                     let white = self.table.game.pos.to_move == Side::Black;
                     if let Some(m) = last {
                         self.sound.hit(sound::note_for(white, col(m.to()), jump));
+                        // the thumb's alternating bass under it, on the move's last landing
+                        if hard > 0.6 || !jump {
+                            let n = self.table.game.played.len();
+                            self.sound.hit(sound::thumb(n));
+                        }
                     }
                     // felt by the person who put it down, not when the toy plays
                     let mover = if white { Side::White } else { Side::Black };
@@ -110,6 +124,7 @@ impl Checkers {
                     }
                 }
                 Heard::Taken => self.sound.hit(Hit::Pile { pan: -pan }),
+                Heard::Counted => self.sound.hit(Hit::Pile { pan: 0.0 }),
                 Heard::Crown => self.sound.hit(Hit::Crown { pan }),
                 Heard::Back => self.sound.hit(Hit::Back { pan }),
                 Heard::Won(_) => self.sound.hit(Hit::Turnaround { win: true }),
@@ -160,12 +175,9 @@ impl Toy for Checkers {
         let press = Backdrop::textured(&ctx.gpu, "checkers press", PRESS, &sheet.view);
         let ppp = ctx.ppp.max(0.1);
         let mut table = Table::new(Rules::POOL);
-        // it opens on a game already some moves in, the toy playing both sides
-        for l in ["11-15", "23-19", "8-11", "22-17", "9-14"] {
-            if let Some(m) = table.game.from_line(l) {
-                table.game.play(&m);
-            }
-        }
+        // it opens on a game the toy is already well into with itself, a man two steps from his crown
+        let opening: Vec<String> = OPENING.iter().map(|l| l.to_string()).collect();
+        table.restore_game(Rules::POOL, &opening);
         Ok(Checkers {
             table,
             sound: sound::Sound::default(),
@@ -224,6 +236,7 @@ impl Toy for Checkers {
         let k = if self.still { 0.0 } else { 1.0 };
         let ppp = self.ppp;
         let c = self.lay.screen([0.0, 0.0]);
+        let lit = seated::lights(&self.table, self.t);
         let params = BackdropParams {
             time: self.t as f32,
             scale: (self.lay.sq * ppp) as f32,
@@ -235,8 +248,8 @@ impl Toy for Checkers {
                 (h(2.0) * 1.2 * ppp * k) as f32,
                 ppp as f32,
                 if self.still { 1.0 } else { 0.0 },
-                1.0,
-                0.0,
+                lit[0],
+                lit[1],
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -313,10 +326,10 @@ impl Toy for Checkers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Pool checkers, as Vine City in Atlanta plays it, with soda caps.",
-            "Black goes first. Men step forward and jump either way. A jump must be taken, to its end.",
-            "A man on the far row is crowned with a second cap. Kings fly.",
-            "Touch a side's caps to play it; tap the bottles for its skill. The rules are above: the last two off make it straight checkers.",
+            "Pool checkers as Vine City in Atlanta plays it, with soda caps. Black moves first; the lamp lights the end whose turn it is.",
+            "Men step forward and jump either way. A jump must be taken, to its end. A man on the far row is crowned with a second cap, and a king flies.",
+            "Lift a cap at your end and you play that side; the man in the hat plays the other. The more soda bottles by him, the better he plays: tap them.",
+            "The rules are above: turn off the last two and it is straight checkers.",
         ]))
     }
 

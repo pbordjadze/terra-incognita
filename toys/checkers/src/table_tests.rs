@@ -129,3 +129,74 @@ fn a_persons_side_left_alone_goes_back_to_the_toy() {
     run(&mut tb, 0.5, super::IDLE + 10.0);
     assert_eq!(tb.who, [Who::Toy; 2]);
 }
+
+#[test]
+fn the_toy_opens_on_its_own_game_with_its_piles_counted() {
+    let mut tb = Table::new(Rules::POOL);
+    let lines: Vec<String> = crate::OPENING.iter().map(|l| l.to_string()).collect();
+    assert!(tb.restore_game(Rules::POOL, &lines));
+    assert_eq!(tb.game.played.len(), crate::OPENING.len());
+    // every cap off the board is on a pile
+    let on = |s: Side| tb.game.pos.pieces[s.index()].count_ones() as usize;
+    assert_eq!(on(Side::White) + tb.piles[Side::Black.index()], 12);
+    assert_eq!(on(Side::Black) + tb.piles[Side::White.index()], 12);
+}
+
+#[test]
+fn after_a_win_the_winners_caps_are_counted_out_one_by_one() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    let p = Position {
+        pieces: [1 << 17, (1 << 21) | (1 << 31)],
+        kings: 0,
+        to_move: Side::White,
+    };
+    tb.game = Game::from_position(Rules::POOL, p);
+    tb.piles = [10, 11];
+    carry(&mut tb, 22, 15, 0.2);
+    let mut counted = 0;
+    let mut t = 0.5;
+    while t < 4.0 {
+        tb.update(t);
+        counted += tb.heard.drain(..).filter(|h| *h == Heard::Counted).count();
+        t += 1.0 / 60.0;
+    }
+    assert_eq!(tb.game.end, Some(End::Won(Side::White)));
+    assert_eq!(tb.piles[Side::White.index()], 12);
+    assert_eq!(counted, 12);
+}
+
+#[test]
+fn the_toys_player_reaches_before_the_cap_moves() {
+    let mut tb = Table::new(Rules::POOL);
+    let mut t = 0.0;
+    while tb.showing.is_none() && t < 10.0 {
+        tb.update(t);
+        t += 1.0 / 60.0;
+    }
+    let sh = tb.showing.as_ref().map(|s| s.t0).unwrap_or(0.0);
+    assert!(sh - tb.pending_t >= super::REACH - 1e-9);
+}
+
+#[test]
+fn a_person_taking_a_side_marks_when_the_toys_player_got_up() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    carry(&mut tb, 11, 15, 0.2);
+    assert_eq!(tb.seat_t[Side::Black.index()], 0.2);
+    assert!(tb.seat_t[Side::White.index()] < 0.0);
+}
+
+#[test]
+fn the_lamp_lights_the_end_whose_turn_it_is() {
+    let mut tb = Table::new(Rules::POOL);
+    // Black moves first: Black's end lit (the lamp's order is White's, Black's)
+    tb.update(1.0);
+    assert_eq!(crate::seated::lights(&tb, 1.0), [0.0, 1.0]);
+    let mut t = 1.0;
+    while tb.game.played.is_empty() || tb.showing.is_some() {
+        t += 1.0 / 60.0;
+        tb.update(t);
+    }
+    assert_eq!(crate::seated::lights(&tb, t + 1.0), [1.0, 0.0]);
+}

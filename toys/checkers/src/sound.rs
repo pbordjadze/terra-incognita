@@ -438,7 +438,7 @@ impl Voice {
         let a = self.lo[0].low(low, 4500.0, sr);
         let banded = self.lo[1].low(a, 4500.0, sr) + side * 0.5;
         // a cutting stylus's soft limit
-        let y = (banded * 4.5).tanh() * 0.66 + surface;
+        let y = (banded * 2.4).tanh() * 0.5 + surface;
         [y + side * 0.2, y - side * 0.2]
     }
 }
@@ -487,7 +487,7 @@ impl Synth for Voice {
             for s in self.strings.iter_mut() {
                 g += s.tick();
             }
-            g *= 0.55 * (1.0 + 0.004 * (self.wow * std::f32::consts::TAU).sin());
+            g *= 1.0 * (1.0 + 0.004 * (self.wow * std::f32::consts::TAU).sin());
             let o = self.record([l + g, r + g], dt);
             out[f * ch] = o[0];
             if ch >= 2 {
@@ -531,6 +531,16 @@ pub fn note_for(white: bool, col: usize, jump: bool) -> Hit {
     Hit::Pluck {
         course,
         fret: if jump { fret + 1 } else { fret },
-        vel: if jump { 0.65 } else { 0.45 },
+        vel: if jump { 0.8 } else { 0.62 },
+    }
+}
+
+/// The thumb's bass under a move, as a ragtime-blues picker alternates it: the low E, then its octave.
+pub fn thumb(n: usize) -> Hit {
+    let (course, fret) = if n % 2 == 0 { (0, 0) } else { (2, 2) };
+    Hit::Pluck {
+        course,
+        fret,
+        vel: 0.42,
     }
 }

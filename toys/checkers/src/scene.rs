@@ -30,9 +30,9 @@ pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
     let pos: Position = shown.map(|s| s.before).unwrap_or(tb.game.pos);
     piles(tb, c, t);
     bottles(tb, c, print);
-    turn(tb, c, t);
     movable(tb, c, &pos);
     board_caps(tb, c, &pos, t);
+    crate::seated::players(tb, c, t);
     if let Some(sh) = shown {
         moving(tb, sh, c, t);
     }
@@ -50,9 +50,21 @@ fn piles(tb: &Table, c: &mut Cutter, t: f64) {
             piles[1 - s.side.index()] = piles[1 - s.side.index()].saturating_sub(1);
         }
     }
+    let won = match tb.game.end {
+        Some(crate::game::End::Won(s)) if tb.showing.is_none() => Some(s),
+        _ => None,
+    };
+    let since = tb.ended_for(t);
     for side in [Side::White, Side::Black] {
         for k in 0..piles[side.index()] {
-            let at = lay.pile(side, k);
+            let mut at = lay.pile(side, k);
+            // after a win, the winner's taken caps are counted out into rows
+            if won == Some(side) {
+                let f = ((since - crate::table::count_at(k) + 0.16) / 0.16).clamp(0.0, 1.0);
+                let to = crate::seated::counted(&lay, side, k);
+                let e = f * f * (3.0 - 2.0 * f);
+                at = lerp(at, to, e);
+            }
             c.cap(
                 at,
                 face(side.other()),
@@ -252,24 +264,5 @@ fn bottles(tb: &Table, c: &mut Cutter, print: i64) {
                 k as u64 + 40 + side.index() as u64 * 7,
             );
         }
-    }
-}
-
-fn turn(tb: &Table, c: &mut Cutter, t: f64) {
-    if tb.game.end.is_some() {
-        return;
-    }
-    let side = tb
-        .showing
-        .as_ref()
-        .map(|s| s.side.other())
-        .unwrap_or(tb.game.pos.to_move);
-    let fill = if tb.showing.is_some() {
-        0.0
-    } else {
-        ((t - tb.turn_began()) / 0.4).clamp(0.0, 1.0)
-    };
-    if fill > 0.0 {
-        c.turn(flip(&c.lay, side), 11, fill);
     }
 }

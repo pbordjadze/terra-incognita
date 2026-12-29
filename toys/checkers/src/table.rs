@@ -32,6 +32,8 @@ pub enum Heard {
     Crown,
     /// A cap put down where it can't go, sliding back.
     Back,
+    /// One of the winner's taken caps counted out after the game.
+    Counted,
     /// The game is won by a side, or drawn.
     Won(Side),
     Drawn,
@@ -62,6 +64,8 @@ pub const SWEEP: f64 = 0.32;
 pub const STACK: f64 = 0.4;
 /// The toy's least pause before it moves, so a person can see it think.
 const PAUSE: f64 = 0.55;
+/// Seconds the toy's player takes to reach for the cap he chose.
+pub const REACH: f64 = 0.32;
 /// A person's side left this long on its turn goes back to the toy.
 pub const IDLE: f64 = 45.0;
 /// A game the toy finished alone stands this long before the next.
@@ -180,8 +184,13 @@ pub struct Table {
     /// A count of games, for a new game's randomness.
     games: u64,
     last_update: f64,
-    /// The toy's chosen move, waiting out its pause.
-    pending: Option<Move>,
+    /// The toy's chosen move, waiting out its pause, and when it was chosen.
+    pub pending: Option<Move>,
+    pub pending_t: f64,
+    /// When each side last changed hands (the toy's player sitting down or getting up).
+    pub seat_t: [f64; 2],
+    /// How many of the winner's caps have been counted out after a game.
+    counted: usize,
 }
 
 fn match_rules() -> rounds::Rules {
@@ -215,6 +224,9 @@ impl Table {
             games: 0,
             last_update: 0.0,
             pending: None,
+            pending_t: 0.0,
+            seat_t: [-100.0; 2],
+            counted: 0,
         }
     }
 
@@ -234,6 +246,7 @@ impl Table {
         self.thinker.forget();
         self.pending = None;
         self.ended_t = None;
+        self.counted = 0;
         self.turn_t = self.t;
         self.games += 1;
     }
@@ -317,7 +330,7 @@ impl Table {
                 let carried = self.hold.as_ref().is_some_and(|h| !h.waiting);
                 if t - self.touched_t.max(self.turn_t) > IDLE && !carried {
                     self.hold = None;
-                    self.who[side.index()] = Who::Toy;
+                    self.sit(side, Who::Toy, t);
                     if !self.anyone() {
                         self.matched.restart();
                     }
@@ -365,10 +378,13 @@ impl Table {
     fn toy_turn(&mut self, t: f64) {
         if self.pending.is_none() {
             self.pending = self.thinker.step(&self.game, self.strength, SLICE);
+            if self.pending.is_some() {
+                self.pending_t = t;
+            }
         }
         if let Some(m) = self.pending {
             // chosen, but held a moment, so a person sees the other side think
-            if t - self.turn_t >= PAUSE {
+            if t - self.turn_t >= PAUSE && t - self.pending_t >= REACH {
                 self.pending = None;
                 self.begin_move(m, 0.9);
             }
@@ -390,11 +406,21 @@ impl Table {
             }
         }
         let since = t - self.ended_t.unwrap_or(t);
+        // the winner's caps counted out into rows, a clink each
+        let pile = match end {
+            End::Won(s) => self.piles[s.index()],
+            End::Drawn(_) => 0,
+        };
+        while self.counted < pile && since >= count_at(self.counted) {
+            self.counted += 1;
+            self.heard.push(Heard::Counted);
+        }
         if !self.anyone() && since > REST {
             self.new_game();
         } else if self.anyone() && since > IDLE {
             // left at the end: the toy plays on alone
-            self.who = [Who::Toy; 2];
+            self.sit(Side::White, Who::Toy, t);
+            self.sit(Side::Black, Who::Toy, t);
             self.matched.restart();
             self.new_game();
         }
@@ -425,7 +451,7 @@ impl Table {
         if self.who[side.index()] == Who::Person {
             return;
         }
-        self.who[side.index()] = Who::Person;
+        self.sit(side, Who::Person, t);
         if side == self.game.pos.to_move {
             self.thinker.cancel();
             self.pending = None;
@@ -434,6 +460,14 @@ impl Table {
         if matches!(self.matched.stage(), rounds::Stage::Ready) {
             self.matched.touch(t);
             self.match_events();
+        }
+    }
+
+    /// Who plays `side` from `t`.
+    fn sit(&mut self, side: Side, who: Who, t: f64) {
+        if self.who[side.index()] != who {
+            self.who[side.index()] = who;
+            self.seat_t[side.index()] = t;
         }
     }
 
@@ -520,6 +554,11 @@ impl Table {
     pub fn side_of(&self, seat: usize) -> Side {
         side_of_seat(seat)
     }
+}
+
+/// Seconds after a game's end that the winner's `k`th taken cap is counted out.
+pub fn count_at(k: usize) -> f64 {
+    0.8 + k as f64 * 0.16
 }
 
 /// The squares a move takes, in the order it takes them (along its stops).
