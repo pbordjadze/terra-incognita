@@ -372,14 +372,14 @@ impl Voice {
         // a burn: a low thump
         if self.thump_env > 0.0 {
             self.thump_phase = (self.thump_phase + (52.0 + 40.0 * self.thump_env) * dt).fract();
-            let s = (self.thump_phase * TAU).sin() * self.thump_env * 0.5;
+            let s = (self.thump_phase * TAU).sin() * self.thump_env * 0.3;
             self.thump_env = rest(self.thump_env * (-dt / 0.35).exp());
             l += s;
             r += s;
         }
         // a stick dropped: the grass taking
         if self.whoomph > 0.0 {
-            let s = self.whoomph_lp.low(self.noise.white(), 180.0, sr) * self.whoomph * 2.0;
+            let s = self.whoomph_lp.low(self.noise.white(), 180.0, sr) * self.whoomph * 1.3;
             self.whoomph = rest(self.whoomph * (-dt / 0.6).exp());
             let (pl, pr) = pan(self.whoomph_pan);
             l += s * pl;

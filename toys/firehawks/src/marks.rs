@@ -36,18 +36,28 @@ fn take(b: &mut Brush, v: &View, at: [f64; 2], how: f64, chain: u32, age: f64) {
     if life <= 0.0 {
         return;
     }
-    // nearer the flames (how 0), brighter and wider
+    // the kite's feet lit from below for a moment, and sparks knocked up from the grass under it, more
+    // and higher the nearer the flames (how 0); they rise and drift back with the wind
     let hot = (1.0 - how) as f32;
-    let r = s * (0.1 + 0.25 * age.min(0.4)) * (0.8 + 0.5 * hot as f64);
-    b.wipe(q, q, r * 0.6, LIGHT, (0.25 + 0.3 * hot) * life);
-    let n = 4 + (chain.min(6) as usize);
+    b.wipe(
+        [q[0] - s * 0.12, q[1]],
+        [q[0] + s * 0.12, q[1]],
+        s * 0.06,
+        LIGHT,
+        (0.3 + 0.3 * hot) * life,
+    );
+    let n = 3 + (chain.min(5) as usize) + (hot * 3.0) as usize;
     for k in 0..n {
-        let a = k as f64 / n as f64 * std::f64::consts::TAU + chain as f64 * 0.7;
-        let d0 = s * (0.1 + 0.5 * age) * (0.7 + 0.6 * ((k * 7 + chain as usize) % 5) as f64 / 4.0);
-        let d1 = d0 + s * 0.08;
-        let p0 = [q[0] + a.cos() * d0, q[1] + a.sin() * d0 * 0.6];
-        let p1 = [q[0] + a.cos() * d1, q[1] + a.sin() * d1 * 0.6];
-        b.dab(p0, p1, (0.018 * s).max(0.7), FLICK, 0.8 * life);
+        let u = ((k * 37 + chain as usize * 11) % 17) as f64 / 16.0 - 0.5;
+        let rise = s * (0.15 + 0.7 * age) * (0.6 + 0.8 * ((k * 5) % 7) as f64 / 6.0);
+        let p0 = [q[0] + u * s * 0.5 + age * s * 0.2, q[1] + s * 0.15 - rise];
+        b.dab(
+            p0,
+            [p0[0] + s * 0.02, p0[1] - s * 0.03],
+            (0.01 * s).max(0.6),
+            FLICK,
+            0.85 * life,
+        );
     }
 }
 

@@ -197,7 +197,20 @@ fn dab_cell(
                 (cell.fuel * 1.6).min(1.0),
             );
             g = mix(g, HAZE, haze);
-            b.dab(a, e, h, g, 0.42);
+            if h > 5.0 {
+                // near, the grass is dragged on in streaks, as the far grass is
+                let mid = [p[0], p[1] + b.rng.signed() * h * 0.2];
+                b.finger(
+                    &[a, mid, e],
+                    h * 1.8,
+                    h * 1.4,
+                    g,
+                    mix(g, STRAW_PALE, 0.25),
+                    0.45,
+                );
+            } else {
+                b.dab(a, e, h, g, 0.42);
+            }
             // grass stands: a few fine upright strokes, near enough to see, darker and paler than the ground
             if cell.fuel > 0.3 && h > 2.5 {
                 let blades = if h > 8.0 { 3 } else { 1 };
@@ -387,7 +400,8 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
             continue;
         };
         // drawn three times their size, or a phone would show them as specks (`SOURCES.md`)
-        let s = v.scale(h.z) * 3.0;
+        // (and never larger than a fingertip's dab, however near)
+        let s = (v.scale(h.z) * 3.0).min(v.w * 0.25);
         let r = (0.02 * s).max(0.9);
         let len = 0.07 * s;
         let e = [q[0] + len, q[1] - len * 0.3];
@@ -518,13 +532,7 @@ fn me(b: &mut Brush, v: &View, w: &World, t: f64) {
     };
     if let Some(g) = v.project(x, 0.0, w.z) {
         let sh = [g[0] - 0.6 * s, g[1]];
-        b.dab(
-            sh,
-            [g[0] + 0.6 * s, g[1]],
-            0.06 * s,
-            [0.1, 0.07, 0.05],
-            0.12,
-        );
+        b.dab(sh, [g[0] + 0.6 * s, g[1]], 0.06 * s, [0.1, 0.07, 0.05], 0.3);
     }
     let Some(q) = v.project(x, y, w.z) else {
         return;
@@ -591,8 +599,8 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
     }
     // the body, slim; the head small and pointed, ahead (up the glass)
     b.finger(
-        &[at(0.0, 0.16), at(0.0, -0.06)],
-        px * 6.0,
+        &[at(0.0, 0.1), at(0.0, -0.06)],
+        px * 6.5,
         px * 5.0,
         body,
         body,
@@ -600,8 +608,8 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
     );
     let head = mix(body, KITE_PALE, 0.5);
     b.finger(
-        &[at(0.0, -0.06), at(0.0, -0.15)],
-        px * 4.0,
+        &[at(0.0, -0.05), at(0.0, -0.17)],
+        px * 6.0,
         px * 1.5,
         head,
         head,
@@ -609,7 +617,7 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
     );
     if whistler {
         b.finger(
-            &[at(0.0, 0.14), at(0.0, 0.46)],
+            &[at(0.0, 0.08), at(0.0, 0.32)],
             px * 6.0,
             px * 8.0,
             body,
@@ -619,7 +627,7 @@ fn kite(b: &mut Brush, q: [f64; 2], s: f64, bank: f64, whistler: bool, flap: f64
     } else {
         for side in [-1.0, 1.0] {
             b.finger(
-                &[at(0.0, 0.14), at(side * 0.03, 0.34), at(side * 0.08, 0.5)],
+                &[at(0.0, 0.08), at(side * 0.04, 0.22), at(side * 0.1, 0.34)],
                 px * 5.5,
                 px * 2.5,
                 body,
