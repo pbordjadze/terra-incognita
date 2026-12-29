@@ -1,0 +1,4 @@
+{ "_": "Left alone: the puppet hands play both parts, the kushaura on the near mbira and the kutsinhira on the far one a pulse behind; then a finger joins on the near mbira's glinting keys.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [{"t": 8.0, "tap": "near-11"}, {"t": 8.3, "tap": "near-5"}, {"t": 8.6, "tap": "near-8"}, {"t": 8.9, "tap": "near-15"}, {"t": 9.2, "tap": "near-1"}, {"t": 9.5, "tap": "near-14"}],
+  "film": { "from": 0.0, "to": 16.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.1, 1.0, 4.0, 8.05, 9.0, 12.0], "audio": true }
