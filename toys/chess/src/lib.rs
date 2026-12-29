@@ -1,9 +1,11 @@
 //! Chess at Uig (a working title).
 
+pub mod cards;
 pub mod engine;
 pub mod game;
 pub mod hands;
 pub mod opera;
+pub mod pen;
 pub mod table;
 #[cfg(test)]
 mod table_tests;
