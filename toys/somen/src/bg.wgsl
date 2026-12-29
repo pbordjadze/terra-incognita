@@ -37,22 +37,32 @@ fn columns(x: f32, y: f32, freq: f32, lit: f32, far: f32) -> vec3<f32> {
   return mix(c, vec3<f32>(0.58, 0.64, 0.68), far);
 }
 
-// leaves laid as a background painter lays them: a dark ground, then clumps of a lighter green dabbed
-// over it, each clump lit on its top
+// leaves laid as a background painter lays them: a dark ground, then round crowns of foliage brushed over
+// it one by one, the nearer (lower) over the farther, each lit on its upper left and shadowed under, then
+// a few leaves dabbed with the brush's tip on the lit sides
 fn leaves(p: vec2<f32>, dark: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
-  let q = p * 0.9;
-  let clump = noise2(q) * 0.6 + noise2(q * 2.3 + 3.0) * 0.4;
-  let lit = smoothstep(0.3, 0.8, clump);
-  var c = mix(dark, mix(dark, light, 0.55), lit);
-  // then the leaves themselves, dabbed one by one with the brush's tip, lighter where the clump is lit
-  for (var k = 0; k < 2; k = k + 1) {
-    let s = 3.4 + f32(k) * 2.6;
-    let cell = floor(p * s + f32(k) * 7.3);
-    let fp = fract(p * s + f32(k) * 7.3) - 0.5;
-    let o = vec2<f32>(hash2(cell + 1.3), hash2(cell + 2.7)) - 0.5;
-    let d = length((fp - o * 0.5) * vec2<f32>(1.0, 1.6));
-    let dab = smoothstep(0.30, 0.16, d) * step(0.2, hash2(cell));
-    c = mix(c, mix(dark * 1.15, light * 1.1, lit), dab * 0.8);
+  let q = p * 0.55;
+  let base = floor(q);
+  var c = dark * 0.8;
+  var best = -1.0;
+  for (var j = -1; j <= 1; j = j + 1) {
+    for (var i = -1; i <= 1; i = i + 1) {
+      let cell = base + vec2<f32>(f32(i), f32(j));
+      let o = vec2<f32>(hash2(cell + 1.3), hash2(cell + 2.7));
+      let at = cell + o;
+      let r = 0.55 + 0.35 * hash2(cell + 4.1);
+      let d = q - at;
+      let k = length(d * vec2<f32>(1.0, 1.25)) / r;
+      // the nearer crown (the lower on the paper) wins where they overlap
+      if (k < 1.0 && at.y > best) {
+        best = at.y;
+        let lit = clamp(0.55 - dot(d / r, vec2<f32>(0.55, 0.75)) * 0.6, 0.0, 1.0);
+        let tone = 0.85 + 0.3 * hash2(cell + 6.6);
+        c = mix(dark, light, lit) * tone * mix(1.0, 0.75, smoothstep(0.75, 1.0, k));
+        let dab = smoothstep(0.62, 0.7, noise2(p * 3.1 + cell * 5.0)) * lit;
+        c = mix(c, light * 1.12, dab * 0.6);
+      }
+    }
   }
   return c;
 }

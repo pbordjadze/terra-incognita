@@ -14,7 +14,7 @@ pub const INK_C: [f32; 4] = [0.07, 0.06, 0.06, 1.0];
 pub const BAMBOO: [f32; 4] = [0.44, 0.54, 0.25, 1.0];
 pub const BAMBOO_DARK: [f32; 4] = [0.28, 0.34, 0.15, 1.0];
 pub const BAMBOO_LIGHT: [f32; 4] = [0.66, 0.74, 0.44, 1.0];
-pub const WATER: [f32; 4] = [0.12, 0.27, 0.42, 1.0];
+pub const WATER: [f32; 4] = [0.16, 0.31, 0.46, 1.0];
 pub const FOAM: [f32; 4] = [0.62, 0.78, 0.9, 1.0];
 pub const NOODLE: [f32; 4] = [0.99, 0.98, 0.93, 1.0];
 pub const WOOD: [f32; 4] = [0.58, 0.40, 0.22, 1.0];
@@ -137,11 +137,11 @@ pub struct Moment {
 
 /// The trough's half width on the glass (points): a madake culm, split.
 pub fn trough(v: &View) -> f64 {
-    v.stage().1 * 0.05
+    v.stage().1 * 0.06
 }
 
 /// The paints of split bamboo: the culm's skin, its shadow, the pale inside and the cut edge.
-pub const INSIDE: [f32; 4] = [0.90, 0.85, 0.62, 1.0];
+pub const INSIDE: [f32; 4] = [0.70, 0.64, 0.44, 1.0];
 pub const CUT: [f32; 4] = [0.96, 0.93, 0.78, 1.0];
 
 /// The flume's stands: bamboo poles crossed and lashed with rope, from the ground to the trough.
@@ -208,7 +208,7 @@ pub fn trough_back(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
         INSIDE,
     );
     // the water in the hollow: deep and slow, or thin and quick (the same water let in)
-    let depth = (w * 0.36 * (1.25 / f.water.max(0.5)).sqrt()).clamp(w * 0.24, w * 0.42);
+    let depth = (w * 0.42 * (1.25 / f.water.max(0.5)).sqrt()).clamp(w * 0.3, w * 0.48);
     let wc = [-0.22 * w, 0.0];
     b.line(add(a, n, wc[0]), add(z, n, wc[0]), depth, WATER);
     b.wash(
@@ -220,20 +220,21 @@ pub fn trough_back(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
     );
     // the light on the water: long soft glints fixed to the water, so they run at its speed, and longer
     // the faster it runs
-    let spacing = 0.06;
+    let spacing = 0.045;
     let run = f.t * f.water / LENGTH;
-    let streak = (f.water / LENGTH * 0.16).clamp(0.01, 0.05);
+    let streak = (f.water / LENGTH * 0.2).clamp(0.012, 0.06);
     let mut i = 0;
     let mut s = run.rem_euclid(spacing) - spacing;
     while s < 1.0 {
         let lane = [0.45, -0.2, 0.15, -0.45][i % 4] * depth + wc[0];
         let jitter = ((i as f64) * 2.39 + (run / spacing).floor() * 0.7).sin() * 0.012;
         let s0 = (s + jitter).clamp(0.0, 1.0);
-        let s1 = (s + jitter + streak).clamp(0.0, 1.0);
+        let s1 =
+            (s + jitter + streak * (0.5 + 0.5 * ((i as f64) * 1.7).sin().abs())).clamp(0.0, 1.0);
         if s1 > s0 {
             let p = add(v.at(s0, sl), n, lane);
             let q = add(v.at(s1, sl), n, lane);
-            b.wash(p, q, depth * 0.12, depth * 0.1, [0.86, 0.93, 0.98, 0.85]);
+            b.wash(p, q, depth * 0.1, depth * 0.14, [0.84, 0.92, 0.98, 0.7]);
         }
         s += spacing;
         i += 1;
