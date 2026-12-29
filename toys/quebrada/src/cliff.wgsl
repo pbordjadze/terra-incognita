@@ -41,18 +41,28 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let pole = smoothstep(0.09 + aa, 0.09 - aa, abs(w.x + 2.6)) * step(34.9, w.y) * step(w.y, 37.5);
     return vec4<f32>(vec3<f32>(0.25, 0.16, 0.10) * pole, pole);
   }
-  // the rock: ochre and brown in slanting strata, lit warm at its edge by the low sun on the right
-  // dry-brush strokes slanting down the strata, a smaller brush over them, and the cracks between
-  let n1 = noise2(vec2<f32>(w.x * 0.7 + w.y * 0.9, w.y * 3.2));
-  let n2 = noise2(vec2<f32>(w.x * 2.1 - w.y * 1.3, w.y * 6.0) + 11.0);
-  let b1 = smoothstep(0.42, 0.5, n1);
-  let b2 = smoothstep(0.5, 0.58, n2);
-  var c = mix(vec3<f32>(0.62, 0.34, 0.20), vec3<f32>(0.92, 0.58, 0.34), 0.25 + 0.45 * b1 + 0.3 * b2);
-  let crack = 1.0 - smoothstep(0.0, 0.015, abs(noise2(vec2<f32>(w.x * 0.9, w.y * 0.35) + 3.0) - 0.5));
-  c = mix(c, vec3<f32>(0.42, 0.22, 0.13), crack * 0.45);
-  let rim = smoothstep(f - 0.9, f - 0.05, w.x);
-  c = mix(c, vec3<f32>(1.0, 0.78, 0.50), rim * 0.65);
-  c = c * mix(0.72, 1.0, smoothstep(-2.0, 30.0, w.y));
+  // the rock, painted flat as a background painter cut it for a cel overlay: slanting strata in three
+  // flat tones with hard edges, the lit rim a flat band, a flat shadow under each ledge's lip, the
+  // wet rock dark at the foot and a pale line of barnacles where a big surge reaches
+  let sv = w.y * 0.42 + w.x * 0.2 + 1.1 * noise2(w * 0.11);
+  let band = floor(sv);
+  let pick = noise2(vec2<f32>(band * 1.7, 5.0));
+  let edge = smoothstep(0.0, aa * 0.5, fract(sv)) * smoothstep(1.0, 1.0 - aa * 0.5, fract(sv));
+  var c = vec3<f32>(0.74, 0.44, 0.26);
+  if (pick < 0.4) { c = vec3<f32>(0.60, 0.33, 0.19); }
+  if (pick > 0.62) { c = vec3<f32>(0.86, 0.56, 0.33); }
+  // the seam between strata, a thin flat line of the darkest tone
+  c = mix(vec3<f32>(0.42, 0.22, 0.13), c, edge);
+  let rim = step(f - 0.45, w.x);
+  c = mix(c, vec3<f32>(1.0, 0.76, 0.48), rim);
+  for (var i = 0; i < 3; i = i + 1) {
+    let h = array<f32, 3>(12.0, 24.0, 35.0)[i];
+    let under = step(h - 2.6 + 0.8 * clamp(-w.x - 1.0, 0.0, 1.0), w.y) * step(w.y, h - 0.25);
+    c = mix(c, c * 0.62, under);
+  }
+  c = mix(c, c * vec3<f32>(0.55, 0.52, 0.55), step(w.y, 2.75));
+  let barn = step(abs(w.y - 2.9), 0.16) * step(0.5, noise2(vec2<f32>(w.x * 6.0, 1.0)) + 0.3);
+  c = mix(c, vec3<f32>(0.90, 0.86, 0.74), barn);
   // the ledges' tops, worn pale by the divers' feet
   for (var i = 0; i < 3; i = i + 1) {
     let h = array<f32, 3>(12.0, 24.0, 35.0)[i];

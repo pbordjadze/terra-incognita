@@ -28,7 +28,7 @@ pub const TROUGH: f64 = -0.6;
 /// How fast a crest comes in from far out (m/s), and the distance at which it reaches the mouth.
 pub const SPEED: f64 = 9.0;
 /// Depths (m) for a white-water entry and for a clean one; less is the shallow trough.
-pub const WHITE: f64 = 5.3;
+pub const WHITE: f64 = 5.15;
 pub const CLEAN: f64 = 3.6;
 
 /// The most waves kept, ahead and just past.
@@ -132,17 +132,18 @@ impl Sea {
             let mid = (self.set_size as f64 - 1.0) * 0.5;
             let near = 1.0 - ((k as f64 - mid).abs() / (mid + 1.0));
             self.left_in_set -= 1;
-            self.next += r.range(4.6, 5.6);
+            self.next += r.range(4.0, 5.0);
             if self.left_in_set == 0 {
-                self.lull = 1 + (r.unit() * 2.0) as u32;
+                self.lull = 1 + (r.unit() * 1.6) as u32;
             }
             r.range(2.6, 3.1) + 1.2 * near
         } else {
-            self.next += r.range(4.8, 6.2);
+            // the small waves between sets come quicker, so a lull is a breath, not a wait
+            self.next += r.range(3.8, 4.8);
             self.lull = self.lull.saturating_sub(1);
             r.range(0.4, 1.7)
         };
-        if self.left_in_set == 0 && self.lull == 0 && r.unit() < 0.75 {
+        if self.left_in_set == 0 && self.lull == 0 && r.unit() < 0.85 {
             // a set comes after this wave
             self.set_size = 3 + (r.unit() * 2.2) as u32;
             self.left_in_set = self.set_size;
@@ -203,12 +204,12 @@ impl Sea {
         let mut best: Option<(f64, f64)> = None;
         for w in &self.waves {
             let land = w.at + 0.15;
-            if land - fall < from + 0.3 || land - fall > from + 11.0 {
+            if land - fall < from + 0.3 || land - fall > from + 7.5 {
                 continue;
             }
             let d = self.depth(land);
-            if d >= WHITE {
-                // the first wave deep enough: no need to wait for a bigger one
+            if d >= WHITE - 0.4 {
+                // the first wave deep enough, or near it: no need to wait for a bigger one
                 return Some((land - fall, d));
             }
             if best.is_none_or(|b| d > b.1 + 0.3) {

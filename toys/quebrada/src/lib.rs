@@ -12,10 +12,13 @@
 //! band on an optical track (`sound.rs`).
 
 pub mod cel;
+pub mod cove;
+pub mod marks;
 pub mod scene;
 pub mod sea;
 pub mod show;
 pub mod sound;
+pub mod vox;
 
 use cel::{Ink, Layout};
 use sea::{Rng, Sea};
@@ -62,6 +65,9 @@ pub struct Quebrada {
     entered: f64,
     entry: Grade,
     cheer: f64,
+    /// the fisherman's boat: how far out it is moored (m), and how hard he is rowing to a new mooring
+    boat: f64,
+    rowing: f64,
 }
 
 impl Quebrada {
@@ -116,7 +122,10 @@ impl Quebrada {
             show: &self.show,
             entered: self.entered,
             entry: self.entry,
+            hold: cove::hold(self.entry),
             cheer: self.cheer,
+            boat: self.boat,
+            rowing: self.rowing,
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.board.composite(&mut enc, &self.sheet.view);
@@ -146,6 +155,9 @@ impl Quebrada {
                 Event::Entry { grade, streak } => {
                     self.entered = t;
                     self.entry = grade;
+                    // the held beat: the entry's drawing shows at once and stays a moment
+                    self.at = t;
+                    self.drawn = None;
                     self.sound.hit(sound::Hit::Entry {
                         grade: grade.code(),
                         streak,
@@ -212,6 +224,8 @@ impl Toy for Quebrada {
             entered: -100.0,
             entry: Grade::Clean,
             cheer: 0.0,
+            boat: cove::boat_mark(show::fall_time(show::LEDGES[0])),
+            rowing: 0.0,
         })
     }
 
@@ -257,9 +271,17 @@ impl Toy for Quebrada {
         let ready = self.show.playing && matches!(self.show.phase, Phase::Ready { .. });
         s.ready.set(if ready { 1.0 } else { 0.0 });
         s.hush.set(if ready { 1.0 } else { 0.0 });
+        // the boat rows to the mooring the diver on the ledge must watch
+        let want = cove::mooring(&self.show, &self.sea);
+        let gap = want - self.boat;
+        let step = (6.0 * dt).min(gap.abs());
+        self.boat += step * gap.signum();
+        self.rowing = if gap.abs() > 0.05 { 1.0 } else { 0.0 };
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
-        if d != self.drawing || self.drawn.is_none() {
+        let held = (0.0..cove::hold(self.entry)).contains(&(t - self.entered));
+        // the entry's drawing is held: no new drawing until the beat is over
+        if !held && (d != self.drawing || self.drawn.is_none()) {
             self.drawing = d;
             self.at = t;
         }
@@ -340,10 +362,10 @@ impl Toy for Quebrada {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At La Quebrada in Acapulco the gulch under the cliff is only deep while a swell pours into it.",
-            "From the 35 m platform a dive lasts near three seconds. So when does the diver go? While his wave is still out at sea.",
+            "At La Quebrada in Acapulco the gulch under the cliff is only deep while a swell pours into it. Rocks showing mean it has drained.",
+            "From the 35 m platform a dive lasts near three seconds. So when does the diver go? While his wave is still out at sea, passing the fisherman's boat.",
+            "Tap to dive. White water hangs a big flag, clean water a small one, the rocks his sandal. The best show stays on the string above.",
             "The rules are above.",
-            "Tap to dive. White water hangs a big flag, clean water a small one. The best show stays on the string above.",
         ]))
     }
 
@@ -371,7 +393,7 @@ impl Toy for Quebrada {
             Exhibit::real(
                 "La Quebrada Cliff Divers",
                 "Acapulco, since 1934",
-                "The gulch is 4.8 to 5.8 m deep as the waves come and go. Timing is everything.",
+                "The gulch is 4.8 to 5.8 m deep as the waves come and go, and a diver goes before his wave arrives.",
             )
             .see("Read about the divers", "https://en.wikipedia.org/wiki/La_Quebrada_Cliff_Divers"),
             Exhibit::place(

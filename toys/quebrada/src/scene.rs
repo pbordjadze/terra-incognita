@@ -1,29 +1,17 @@
-//! What is on the cels each drawing: the swell coming in from far out, the water in the gulch, the diver
-//! in his pose, the splash, the paper flags over the cove and the crowd's heads in front. Two levels, as a
-//! cartoon's camera stand held them: the sea's cels under the cliff's overlay (`back`), and the diver,
-//! spray, flags and crowd over it (`front`).
+//! What is on the cels each drawing: the swell coming in from far out and the rocks and water of the
+//! gulch (`cove.rs`), the diver in his pose, the splash, and the flags and the crowd (`marks.rs`). Two
+//! levels, as a cartoon's camera stand held them: the sea's cels under the cliff's overlay (`back`), and
+//! the diver, spray, flags and crowd over it (`front`).
 
-use crate::cel::{self, Ink, Pose, Rgb, FIG, INK, WHITE};
+use crate::cel::{self, Ink, Pose, Rgb, FIG, WHITE};
+use crate::cove;
+use crate::marks;
 use crate::sea::{self, Rng, Sea};
 use crate::show::{self, Grade, Phase, Show, DIVES, EDGE, LAND};
 use std::f64::consts::PI;
 
-/// The horizon and the mouth of the gulch, as the far sea is drawn (m up the picture), and the
-/// perspective's distance (m).
-pub const HORIZON: f64 = 23.0;
-const MOUTH: f64 = 0.6;
-const PERSPECTIVE: f64 = 40.0;
-/// Where the flag strings hang from (the cliff's top and a pole at the right) and how much higher the
-/// best show's is.
-const STRING_L: [f64; 2] = [-2.6, 37.4];
-const BEST_UP: f64 = 2.8;
-/// The crowd's heads (m).
-const CROWD: f64 = -4.1;
-
 pub const WATER: Rgb = [0.10, 0.34, 0.44];
 const WATER_TOP: Rgb = [0.30, 0.62, 0.66];
-const SEA_DARK: Rgb = [0.07, 0.26, 0.36];
-const SEA_LIGHT: Rgb = [0.55, 0.78, 0.76];
 
 /// The gulch's floor (m) at `x`: deepest where the divers land, rocks rising to the cliff's foot.
 /// (bg.wgsl paints the same.)
@@ -42,8 +30,13 @@ pub struct Moment<'a> {
     /// the last entry (s) and how it went
     pub entered: f64,
     pub entry: Grade,
+    /// how long the entry's first drawing is held (s)
+    pub hold: f64,
     /// the crowd's excitement (0..1)
     pub cheer: f64,
+    /// the fisherman's boat: how far out (m), and whether he is rowing to a new mooring
+    pub boat: f64,
+    pub rowing: f64,
 }
 
 /// The water's surface over the gulch at `x` (m).
@@ -53,69 +46,23 @@ pub fn surface(m: &Moment, x: f64) -> f64 {
     let churn = m.sea.churn(t);
     let mut y = level + churn * 0.9 * (-(x.max(0.0)) / 5.0).exp();
     y += 0.08 * (1.3 * x - 2.0 * t).sin() + 0.05 * (2.9 * x + 3.1 * t).sin();
+    // a surge's front rolling in from the mouth stands up as it comes
+    if m.sea.on[sea::FILLS] {
+        for w in &m.sea.waves {
+            let u = t - w.at;
+            if (-1.2..0.15).contains(&u) && w.lift >= 1.0 {
+                let front = cove::SURGE_FROM * (-u / 1.2).max(0.0);
+                let k = (x - front - 0.8) / 1.4;
+                y += 0.45 * (w.lift / 3.6) * (-k * k).exp();
+            }
+        }
+    }
     let a = t - m.entered;
     if (0.0..3.0).contains(&a) {
         let r = (x - LAND).abs();
         y += 0.3 * (-a * 1.4).exp() * (6.0 * r - 9.0 * a).cos() * (-(r - 2.5 * a).powi(2)).exp();
     }
     y
-}
-
-/// The far swell: each crest a hump of darker water with its lit face and an inked top, nearer ones lower,
-/// taller and further apart; the big ones breaking white as they near the mouth.
-fn crests(ink: &mut Ink, m: &Moment) {
-    let (l, r) = (ink.l.left() - 1.0, ink.l.right() + 1.0);
-    for (d, lift) in m.sea.crests(m.t) {
-        if d > 600.0 {
-            continue;
-        }
-        let s = PERSPECTIVE / (PERSPECTIVE + d.max(0.0));
-        let y = HORIZON - (HORIZON - MOUTH) * s;
-        let tall = (0.35 + 0.55 * lift) * s;
-        let bow = |x: f64| 0.3 * s * (x * 0.25 + d * 0.04).sin();
-        let rad = tall * 0.7;
-        let white = if lift > 2.4 {
-            ((90.0 - d) / 90.0).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        if rad * ink.l.k > 2.5 {
-            // the swell's top as the cartoons drew water: a row of inked scallops, light on the lit side
-            let step = rad * 1.5;
-            let mut x = l;
-            let mut rr = Rng::new((lift * 1e4) as u64 ^ 0xA5);
-            while x < r {
-                let c = if rr.unit() < white * 0.8 {
-                    WHITE
-                } else {
-                    SEA_LIGHT
-                };
-                ink.blob([x, y + bow(x) + tall * 0.1], rad, c);
-                x += step * rr.range(0.8, 1.2);
-            }
-        }
-        let n = 10;
-        for i in 0..n {
-            let x0 = l + (r - l) * i as f64 / n as f64;
-            let x1 = l + (r - l) * (i + 1) as f64 / n as f64;
-            let (a, b) = ([x0, y + bow(x0)], [x1, y + bow(x1)]);
-            // the back of the swell in shadow, under the scallops' feet
-            ink.wash(
-                [a[0], a[1] - tall * 0.35],
-                [b[0], b[1] - tall * 0.35],
-                tall * 0.55,
-                SEA_DARK,
-                1.0,
-            );
-            if rad * ink.l.k <= 2.5 {
-                ink.stroke(
-                    [a[0], a[1] + tall * 0.4],
-                    [b[0], b[1] + tall * 0.4],
-                    ink.line * (0.4 + s as f32),
-                );
-            }
-        }
-    }
 }
 
 /// The gulch: the water's body painted down to the floor (a cutaway, so you see how deep it is), its
@@ -267,7 +214,7 @@ fn pose(m: &Moment) -> Option<(Pose, f32, bool)> {
     }
 }
 
-fn smooth(a: f64, b: f64, x: f64) -> f64 {
+pub fn smooth(a: f64, b: f64, x: f64) -> f64 {
     let k = ((x - a) / (b - a)).clamp(0.0, 1.0);
     k * k * (3.0 - 2.0 * k)
 }
@@ -275,7 +222,8 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
 /// The splash: a column of white water for a dive into the surge, a crown for a clean one, a little
 /// slap and a puff of sand for the shallows.
 fn splash(ink: &mut Ink, m: &Moment) {
-    let a = m.t - m.entered;
+    // it rises after the held beat
+    let a = m.t - m.entered - m.hold;
     if !(0.0..2.4).contains(&a) {
         return;
     }
@@ -359,232 +307,12 @@ fn bubbles(ink: &mut Ink, m: &Moment) {
     }
 }
 
-/// One string of flags: from the cliff's top to the pole at the right, sagging, a flag at each place.
-fn string(ink: &mut Ink, flags: &[Option<Grade>; DIVES], up: f64, faded: bool, t: f64, gust: f64) {
-    let a = [STRING_L[0], STRING_L[1] + up];
-    let b = [ink.l.right() - 0.8, STRING_L[1] + up - 1.0];
-    // the gust that clears the flags swings the string up and back, dying away
-    let g = t - gust;
-    let swing = if (0.0..2.5).contains(&g) {
-        1.6 * (g * 7.0).sin() * (-g * 1.6).exp()
-    } else {
-        0.0
-    };
-    let at = |u: f64| -> [f64; 2] {
-        [
-            a[0] + (b[0] - a[0]) * u,
-            a[1] + (b[1] - a[1]) * u - (2.2 + swing) * 4.0 * u * (1.0 - u),
-        ]
-    };
-    for i in 0..16 {
-        let (u0, u1) = (i as f64 / 16.0, (i + 1) as f64 / 16.0);
-        ink.stroke(at(u0), at(u1), ink.line * 0.9);
-    }
-    let colors: [Rgb; DIVES] = [
-        [0.95, 0.55, 0.20],
-        [0.90, 0.30, 0.45],
-        [0.30, 0.62, 0.70],
-        [0.97, 0.88, 0.55],
-        [0.85, 0.25, 0.20],
-    ];
-    for (i, f) in flags.iter().enumerate() {
-        let u = (i as f64 + 1.0) / (DIVES as f64 + 1.0);
-        let top = at(u);
-        let sway = 0.08 * (t * 2.0 + i as f64).sin();
-        let mut c = colors[i];
-        if faded {
-            for v in &mut c {
-                *v = *v * 0.45 + 0.5;
-            }
-        }
-        match f {
-            Some(Grade::White) => flag(ink, top, 1.5, sway, c, !faded),
-            Some(Grade::Clean) => flag(ink, top, 0.85, sway, c, false),
-            _ => ink.blob([top[0], top[1] - 0.1], 0.08, INK),
-        }
-    }
-}
-
-/// A paper flag (papel picado): a sheet hung from the string, cut with holes.
-fn flag(ink: &mut Ink, top: [f64; 2], size: f64, sway: f64, c: Rgb, cut: bool) {
-    let w = 1.1 * size;
-    let h = 1.5 * size;
-    // a square sheet: inked round, then painted in narrow strips so its corners stay square
-    let strips = 5;
-    let r = w / (2.0 * strips as f64);
-    for pass in 0..2 {
-        for i in 0..strips {
-            let x = top[0] - w * 0.5 + r * (2 * i + 1) as f64;
-            let a = [x, top[1] - r];
-            let b = [x + sway, top[1] - h + r];
-            if pass == 0 {
-                ink.limb(a, b, r, c);
-            } else {
-                ink.paint(a, b, r * 1.05, c);
-            }
-        }
-    }
-    // the scalloped foot of the cut paper
-    for i in 0..strips {
-        let x = top[0] - w * 0.5 + r * (2 * i + 1) as f64 + sway;
-        ink.paint([x, top[1] - h], [x, top[1] - h], r, c);
-    }
-    if cut {
-        let sky = [0.99, 0.84, 0.55];
-        for (dx, dy) in [
-            (-0.15, 0.3),
-            (0.15, 0.3),
-            (0.0, 0.62),
-            (-0.15, 0.95),
-            (0.15, 0.95),
-        ] {
-            ink.blob(
-                [top[0] + dx * size + sway * dy, top[1] - dy * size - 0.1],
-                0.07 * size,
-                sky,
-            );
-        }
-    }
-}
-
-/// The flags of the last show, carried off by the gust that clears the string.
-fn blown(ink: &mut Ink, m: &Moment) {
-    let a = m.t - m.show.gust;
-    if !(0.0..2.0).contains(&a) {
-        return;
-    }
-    for (i, f) in m.show.blown.iter().enumerate() {
-        if f.is_none() || *f == Some(Grade::Shallow) {
-            continue;
-        }
-        let u = (i as f64 + 1.0) / (DIVES as f64 + 1.0);
-        let x0 = STRING_L[0] + (ink.l.right() - STRING_L[0]) * u;
-        let p = [
-            x0 + 9.0 * a * a + 3.0 * a,
-            36.0 - 2.0 * a + 1.5 * (a * 6.0 + i as f64).sin(),
-        ];
-        let tilt = 0.8 * (a * 5.0 + i as f64).sin();
-        ink.limb(p, [p[0] + tilt, p[1] - 0.8], 0.35, [0.92, 0.6, 0.35]);
-    }
-}
-
-/// The crowd in front, on the rocks across the cove: heads in sombreros, dark against the water, lit at
-/// the edge by the sun; their arms go up and their hats go up with a dive into white water.
-fn crowd(ink: &mut Ink, m: &Moment) {
-    let (l, r) = (ink.l.left(), ink.l.right());
-    let n = ((r - l) / 3.4) as usize + 1;
-    let a = m.t - m.entered;
-    let roar = if (0.0..3.0).contains(&a) && m.entry == Grade::White {
-        (1.0 - a / 3.0).max(0.0)
-    } else {
-        0.0
-    };
-    let dark: Rgb = [0.28, 0.16, 0.10];
-    let mut rr = Rng::new(5);
-    for i in 0..n {
-        let x = l + 1.0 + (r - l - 1.0) * i as f64 / n as f64 + rr.range(-0.4, 0.4);
-        let near = rr.unit();
-        let bounce = (roar * (m.t * 9.0 + i as f64).sin().abs() * 0.4)
-            + m.cheer * 0.05 * (m.t * 3.0 + i as f64).sin();
-        let y = CROWD - 0.6 * near + bounce;
-        let s = 2.3 + 0.6 * near;
-        ink.rigid = Some([x, y]);
-        // a shirt to the bottom of the picture, the neck, the head from behind (they face the cove)
-        let shirt: Rgb = [
-            [0.95, 0.92, 0.84],
-            [0.85, 0.28, 0.20],
-            [0.95, 0.92, 0.84],
-            [0.45, 0.50, 0.70],
-            [0.93, 0.70, 0.35],
-        ][i % 5];
-        ink.limb([x - 0.1 * s, y - 1.3 * s], [x, y - 5.0], 0.5 * s, shirt);
-        ink.limb(
-            [x - 0.42 * s, y - 0.95 * s],
-            [x + 0.42 * s, y - 0.95 * s],
-            0.3 * s,
-            shirt,
-        );
-        ink.paint([x - 0.1 * s, y - 1.3 * s], [x, y - 5.0], 0.5 * s, shirt);
-        if roar > 0.05 && i % 2 == 0 {
-            let side = if i % 4 == 0 { 1.0 } else { -1.0 };
-            ink.limb(
-                [x + 0.5 * side * s, y - 1.0 * s],
-                [x + 0.85 * side * s, y + 0.7 * s],
-                0.13 * s,
-                shirt,
-            );
-            ink.blob([x + 0.85 * side * s, y + 0.75 * s], 0.12 * s, cel::SKIN);
-        }
-        ink.blob([x, y], 0.4 * s, dark);
-        ink.blob([x + 0.38 * s, y - 0.05 * s], 0.08 * s, cel::SKIN);
-        let thrown = roar > 0.0 && i % 3 == 1;
-        if !thrown {
-            sombrero(ink, [x, y + 0.18 * s], s, rr.unit() > 0.4);
-        }
-        ink.rigid = None;
-    }
-    // the hats thrown: up and back down
-    if roar > 0.0 {
-        let k = (m.show.streak as usize).min(4);
-        for i in (1..n).step_by(3).take(2 + k) {
-            let x = l + 1.0 + (r - l - 1.0) * i as f64 / n as f64;
-            let v = 10.0 + 1.5 * (i % 4) as f64;
-            let y = CROWD + v * a - 4.9 * a * a + 0.3;
-            if y > CROWD {
-                ink.rigid = Some([x + 0.6 * a, y]);
-                sombrero(ink, [x + 0.6 * a, y], 1.6, i % 2 == 0);
-                ink.rigid = None;
-            }
-        }
-    }
-}
-
-fn sombrero(ink: &mut Ink, c: [f64; 2], s: f64, light: bool) {
-    let col: Rgb = if light {
-        [0.97, 0.82, 0.50]
-    } else {
-        [0.62, 0.36, 0.20]
-    };
-    let (x, y) = (c[0], c[1]);
-    // the crown, a rounded cone with its band, then the wide brim, its edges turned up
-    ink.limb([x, y + 0.2 * s], [x, y + 0.48 * s], 0.15 * s, col);
-    ink.limb(
-        [x - 0.75 * s, y + 0.1 * s],
-        [x + 0.75 * s, y + 0.1 * s],
-        0.09 * s,
-        col,
-    );
-    ink.limb(
-        [x - 0.75 * s, y + 0.12 * s],
-        [x - 0.85 * s, y + 0.26 * s],
-        0.06 * s,
-        col,
-    );
-    ink.limb(
-        [x + 0.75 * s, y + 0.12 * s],
-        [x + 0.85 * s, y + 0.26 * s],
-        0.06 * s,
-        col,
-    );
-    ink.paint(
-        [x - 0.75 * s, y + 0.1 * s],
-        [x + 0.75 * s, y + 0.1 * s],
-        0.09 * s,
-        col,
-    );
-    ink.paint([x, y + 0.2 * s], [x, y + 0.46 * s], 0.15 * s, col);
-    ink.paint(
-        [x, y + 0.22 * s],
-        [x, y + 0.24 * s],
-        0.15 * s,
-        [0.80, 0.25, 0.18],
-    );
-}
-
 /// The cels under the cliff's overlay: the sea, and the diver when he is in it.
 pub fn back(ink: &mut Ink, m: &Moment) {
-    crests(ink, m);
+    cove::swell(ink, m);
+    cove::rocks(ink);
     gulch(ink, m);
+    cove::bores(ink, m);
     bubbles(ink, m);
     if let Some((p, tint, true)) = pose(m) {
         cel::diver(ink, &p, tint);
@@ -604,12 +332,13 @@ pub fn back(ink: &mut Ink, m: &Moment) {
 
 /// The cels over it: the diver on the ledge or in the air, the splash, the flags, the crowd.
 pub fn front(ink: &mut Ink, m: &Moment) {
-    string(ink, &m.show.best, BEST_UP, true, m.t, m.show.gust);
-    string(ink, &m.show.flags, 0.0, false, m.t, m.show.gust);
-    blown(ink, m);
+    marks::string(ink, m, true);
+    marks::string(ink, m, false);
+    marks::blown(ink, m);
     if let Some((p, tint, false)) = pose(m) {
         cel::diver(ink, &p, tint);
     }
     splash(ink, m);
-    crowd(ink, m);
+    cove::impact(ink, m);
+    marks::crowd(ink, m);
 }

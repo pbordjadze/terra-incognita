@@ -5,6 +5,7 @@
 //! drop (the cartoons' own sign for it), the splash, a wood block and a jaw harp's boing for the shallows;
 //! under it all the surf in the gulch and the crowd. The sim drives it: every touch is heard at once.
 
+use crate::vox::{self, Vox};
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
 use toy_kit::voice::optical::Track;
@@ -161,6 +162,8 @@ struct Voice {
     splash_size: f32,
     splash_lp: OnePole,
     thump: (Strike, f32),
+    thump_amp: f32,
+    vox: Vox,
     block: Strike,
     boing: (Strike, f32),
     gust: Strike,
@@ -216,6 +219,8 @@ impl Voice {
             splash_size: 0.0,
             splash_lp: OnePole::default(),
             thump: (Strike::default(), 0.0),
+            thump_amp: 0.0,
+            vox: Vox::default(),
             block: Strike::default(),
             boing: (Strike::default(), 0.0),
             gust: Strike::default(),
@@ -272,8 +277,17 @@ impl Voice {
         self.whistle.2 = 0.0;
         self.splash_size = [0.35, 0.6, 1.0][grade.min(2) as usize];
         self.splash.start(0.004, 0.5 + 0.8 * self.splash_size);
-        self.thump = (Strike::default(), 70.0);
-        self.thump.0.start(0.002, 0.35);
+        // the bombo's blow (white, clean) or the floor's thud (the shallows), at the moment he goes in
+        let (hz, amp, ring) =
+            [(58.0, 1.1, 0.4), (70.0, 0.45, 0.35), (46.0, 1.0, 0.6)][grade.min(2) as usize];
+        self.thump = (Strike::default(), hz);
+        self.thump_amp = amp;
+        self.thump.0.start(0.002, ring);
+        self.vox.say(match grade {
+            2 => &vox::OLE,
+            1 => &vox::AH,
+            _ => &vox::OOF,
+        });
         match grade {
             2 => {
                 // the diana, a step higher for each in a row
@@ -345,6 +359,7 @@ impl Voice {
         let roll = w * r * 0.12 * (-stroke * 9.0).exp() * (0.7 + 0.3 * sine(self.roll_t * 0.4));
         let mut x = surf + crowd + roll;
         x += self.drop(sr);
+        x += self.vox.tick(sr);
         x += self.wet(w, sr);
         for pl in &mut self.plucks {
             x += pl.tick() * 0.5;
@@ -386,7 +401,7 @@ impl Voice {
         if self.thump.0.sounding() {
             let th = self.thump.0.tick(sr);
             self.thump.1 *= 0.99995;
-            x += sine(self.thump.0.age() * self.thump.1) * th * 0.4 * self.splash_size;
+            x += sine(self.thump.0.age() * self.thump.1) * th * 0.45 * self.thump_amp;
         }
         if self.block.sounding() {
             let b = self.block.tick(sr);

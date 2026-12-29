@@ -19,9 +19,9 @@ pub const EDGE: f64 = -0.4;
 pub const LAND: f64 = 5.2;
 const G: f64 = 9.81;
 /// How long a diver takes to walk out to the edge, how long he is under, and back up waving (s).
-pub const WALK: f64 = 0.9;
-pub const UNDER: f64 = 1.0;
-pub const UP: f64 = 1.6;
+pub const WALK: f64 = 0.7;
+pub const UNDER: f64 = 0.75;
+pub const UP: f64 = 1.2;
 /// The little upward spring of the push (m/s).
 const SPRING: f64 = 1.6;
 
@@ -207,10 +207,9 @@ impl Show {
         match self.phase {
             Phase::Ready { .. } => self.push(t, sea),
             Phase::Rest { .. } => {
+                // a new show at once: the first diver walks out to watch for his wave
                 self.new_show(t);
-                self.diver = 0;
-                self.phase = Phase::Ready { since: t };
-                self.push(t, sea);
+                self.next_diver(t, 0);
             }
             // (a touch while one is walking out sends him the moment he is at the edge: no: it waits)
             _ => {}
