@@ -12,9 +12,11 @@
 //! turns to the next. A finger is the performer's bamboo pointer: the boat rows where it points.
 
 pub mod creeks;
+pub mod crew;
 pub mod figures;
 pub mod go;
 pub mod sound;
+pub mod tiger;
 
 use creeks::{GX, GY};
 use figures::{Place, CHALK, INK};
@@ -204,6 +206,10 @@ impl Sundarbans {
         if h.lifted {
             self.sound.sing(Line::Lifted);
         }
+        if h.turn {
+            self.sound.sing(Line::Turn);
+            self.sound.roll();
+        }
         if h.scrape {
             self.sound.scrape();
         }
@@ -247,25 +253,26 @@ fn paint_go(p: &mut Painter, g: &Go, pl: &Place, band: f32, t: f32, settled: boo
         for d in deer {
             figures::deer(p, pl, *d, t);
         }
-        for h in &g.hives {
-            figures::hive(p, pl, h, t);
-        }
         figures::fish(p, pl, t, g.n);
-        figures::boat(p, pl, g, t);
-        for h in g.hives.iter().filter(|h| !h.taken && h.smoke > 0.05) {
-            figures::smoke(p, pl, g.boat.p, h.p, h.smoke / 2.4, t);
+        g.tiger.paint(p, pl, t);
+        let tip = crew::boat(p, pl, g, t);
+        // the combs hang in front of the boat under them, as a pat overlaps its figures
+        for h in &g.hives {
+            crew::hive(p, pl, h, t);
         }
-        figures::band_above(p, pl, g, band, t);
+        for h in g.hives.iter().filter(|h| !h.taken && h.smoke > 0.05) {
+            let from = tip.unwrap_or_else(|| pl.px(g.boat.p));
+            crew::smoke(p, pl, from, h.p, h.smoke / 2.4, t);
+        }
+        figures::tide_strip(p, pl, g, band, t);
         if settled {
-            // the tally so far in the band above, and below with today's honey once it is home
+            // the honey brought home, combs on a cord in the band below, today's added once home
             let home = if let Phase::Home { .. } = g.phase {
                 g.combs
             } else {
                 0
             };
-            figures::tally(p, pl, pl.o[1] - band, band, g.tally);
             figures::tally(p, pl, pl.o[1] + GY as f32 * pl.s, band, g.tally + home);
-            figures::far_tiger(p, pl, g, band, t);
         }
     }
 }
@@ -319,22 +326,33 @@ impl Sundarbans {
             .render(&ctx.gpu, enc, &self.stack, self.size, None);
     }
 
-    /// The performer's bamboo pointer, from below the scroll to where the finger points.
+    /// The performer's bamboo pointer: a short stick laid on the panel toward where the finger points,
+    /// kept inside the panel.
     fn paint_pointer(&mut self, ctx: &Ctx) {
         let Some((_, at)) = self.finger else { return };
         let k = ctx.ppp as f32;
         let tip = [(at[0] * ctx.ppp) as f32, (at[1] * ctx.ppp) as f32];
-        let foot = [self.size[0] as f32 * 0.96, self.size[1] as f32 + 20.0];
         let s = self.lay.s;
+        let pl = self.place(0.0);
+        let (lo, hi) = (pl.o, [pl.o[0] + GX as f32 * s, pl.o[1] + GY as f32 * s]);
+        let inside = |q: [f32; 2]| q[0] > lo[0] && q[0] < hi[0] && q[1] > lo[1] && q[1] < hi[1];
+        if !inside(tip) {
+            return;
+        }
+        // down and to the right, as a performer standing at the scroll's right holds it, at most this long
+        let d = [0.42, 0.91];
+        let mut len = s * 7.0;
+        while len > s && !inside([tip[0] + d[0] * len, tip[1] + d[1] * len]) {
+            len -= s * 0.5;
+        }
+        let foot = [tip[0] + d[0] * len, tip[1] + d[1] * len];
         self.pointer.line(foot, tip, s * 0.2 + 1.2, 0.9, INK);
         self.pointer
             .line(foot, tip, s * 0.2, 0.9, [0.80, 0.67, 0.40, 1.0]);
-        let d = [tip[0] - foot[0], tip[1] - foot[1]];
-        let len = d[0].hypot(d[1]).max(1.0);
-        let mut x = s * 3.0;
+        let mut x = s * 2.0;
         while x < len {
-            let q = [tip[0] - d[0] / len * x, tip[1] - d[1] / len * x];
-            let n = [-d[1] / len * s * 0.22, d[0] / len * s * 0.22];
+            let q = [tip[0] + d[0] * x, tip[1] + d[1] * x];
+            let n = [-d[1] * s * 0.22, d[0] * s * 0.22];
             self.pointer.line(
                 [q[0] - n[0], q[1] - n[1]],
                 [q[0] + n[0], q[1] + n[1]],
@@ -342,7 +360,7 @@ impl Sundarbans {
                 0.7,
                 [0.45, 0.33, 0.16, 1.0],
             );
-            x += s * 4.5;
+            x += s * 2.5;
         }
         self.pointer.disc(tip, s * 0.16, 0.8, CHALK);
     }
@@ -554,7 +572,7 @@ impl Toy for Sundarbans {
             path.push(self.to_points(last, ctx.ppp));
         }
         Some(info::Demo::new(
-            "Honey in the mangroves. Drag the boat to the comb, then home.",
+            "Honey in the mangroves. Drag the boat to the comb, then back to the river.",
             vec![info::Stroke {
                 start: 0.3,
                 seconds: 3.0,
@@ -574,10 +592,9 @@ impl Toy for Sundarbans {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The Sundarbans' creeks fill and drain twice a day, metres up and down. The rules are above.",
-            "In April the honey collectors row up on the flood to the giant bees' combs and smoke them off.",
-            "A creek you row at high water is mud at low. Where should the boat be when the tide falls? In the river.",
-            "Drag to row. Stop by a comb to take it.",
+            "Twice a day the sea fills the Sundarbans' creeks, then drains them to mud. Honey collectors row in on the rising tide.",
+            "When must they turn back for the river? The rules are above: what if you switch one off?",
+            "Drag to row. Wait by a comb to smoke it.",
         ]))
     }
 
@@ -611,8 +628,8 @@ fn museum() -> Vec<info::Exhibit> {
         .see("Read about the Gazir pat", "https://en.banglapedia.org/index.php/Gazir_Pat"),
         Exhibit::sound(
             "Gazir gan",
-            "songs of Gazi Pir, sung as the scroll unfurls",
-            "A lead singer with drummers and a chorus singing the refrain.",
+            "the song sung with the scroll, as it is unrolled",
+            "The song of Gazi Pir that the patua sings panel by panel as he shows the scroll: a lead singer, drummers and a chorus on the refrain.",
         )
         .see("Read about Gazir gan", "https://en.banglapedia.org/index.php/Gazir_Gan"),
         Exhibit::real(

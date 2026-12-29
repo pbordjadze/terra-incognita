@@ -41,7 +41,15 @@ const HOME: Phrase = &[
     (12.0, 1.6),
 ];
 const LIFTED: Phrase = &[(0.0, 0.5), (5.0, 0.5), (7.0, 1.5)];
-const PHRASES: [Phrase; 5] = [OPENING, CUT, STRANDED, HOME, LIFTED];
+/// High water: the gayen's call that the tide has turned, over a roll on the dhol.
+const TURN: Phrase = &[
+    (14.0, 0.28),
+    (14.0, 0.28),
+    (12.0, 0.3),
+    (9.0, 0.3),
+    (7.0, 1.3),
+];
+const PHRASES: [Phrase; 6] = [OPENING, CUT, STRANDED, HOME, LIFTED, TURN];
 const SA: f32 = 146.8;
 
 /// What the go tells the sound: levels, and counts of things that happened (each new one plays once).
@@ -58,6 +66,7 @@ struct Levels {
     scrapes: u32,
     tigers: u32,
     kingfishers: u32,
+    rolls: u32,
     /// the last phrase asked for and how many have been
     phrase: u32,
     sung: u32,
@@ -72,6 +81,7 @@ pub enum Line {
     Stranded,
     Home,
     Lifted,
+    Turn,
 }
 
 impl Sound {
@@ -109,6 +119,10 @@ impl Sound {
     pub fn kingfisher(&self) {
         self.bump(|l| l.kingfishers = l.kingfishers.wrapping_add(1));
     }
+    /// A roll of strokes on the dhol's bass head.
+    pub fn roll(&self) {
+        self.bump(|l| l.rolls = l.rolls.wrapping_add(1));
+    }
     pub fn sing(&self, line: Line) {
         let i = match line {
             Line::Opening => 0,
@@ -116,6 +130,7 @@ impl Sound {
             Line::Stranded => 2,
             Line::Home => 3,
             Line::Lifted => 4,
+            Line::Turn => 5,
         };
         self.bump(|l| {
             l.phrase = i;
@@ -162,6 +177,8 @@ struct Voice {
     scrape: Hit,
     bird: Hit,
     groan: Hit,
+    /// strokes left in a roll, and the time to the next
+    roll: (u32, f32),
     ph: [f32; 10],
     svf: [Svf; 8],
     lp: [f32; 4],
@@ -187,6 +204,7 @@ impl Voice {
             scrape: Hit::default(),
             bird: Hit::default(),
             groan: Hit::default(),
+            roll: (0, 0.0),
             ph: [0.0; 10],
             svf: Default::default(),
             lp: [0.0; 4],
@@ -217,6 +235,9 @@ impl Voice {
         }
         if l.tigers != h.tigers {
             self.groan.start(1.1);
+        }
+        if l.rolls != h.rolls {
+            self.roll = (6, 0.0);
         }
         if l.kingfishers != h.kingfishers {
             self.bird.start(2.5);
@@ -293,6 +314,13 @@ impl Voice {
 
     fn dhol(&mut self, rate: f32, dt: f32) -> f32 {
         let mut s = 0.0;
+        if self.roll.0 > 0 {
+            self.roll.1 -= dt;
+            if self.roll.1 <= 0.0 {
+                self.dhum.start(7.0);
+                self.roll = (self.roll.0 - 1, 0.13);
+            }
+        }
         if self.dhum.level > 0.0 {
             let age = self.dhum.age;
             let e = self.dhum.tick(dt);

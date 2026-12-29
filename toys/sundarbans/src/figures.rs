@@ -4,7 +4,7 @@
 //! wider) and then its colours over it, so the black shows only at the edges, as the patua's line does.
 
 use crate::creeks::{Tree, TreeKind};
-use crate::go::{Critter, Go, Hive};
+use crate::go::{Critter, Go};
 use toy_kit::paint::Painter;
 
 pub const INK: [f32; 4] = [0.085, 0.07, 0.065, 1.0];
@@ -154,181 +154,6 @@ pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
     }
 }
 
-/// A giant honey bee's comb, hung under a branch, glowing; its bees about it, scattering in the smoke.
-pub fn hive(p: &mut Painter, pl: &Place, h: &Hive, t: f32) {
-    let s = pl.s;
-    let c = pl.px(h.p);
-    let r = s * 1.45 * h.size;
-    figure(p, s, |p, b| {
-        b.line(
-            p,
-            [c[0] - s * 1.6, c[1] - r - s * 0.2],
-            [c[0] + s * 1.4, c[1] - r - s * 0.45],
-            s * 0.17,
-            WOOD,
-        );
-    });
-    if h.taken {
-        figure(p, s, |p, b| {
-            b.disc(p, [c[0], c[1] - r * 0.7], r * 0.35, CHALK);
-        });
-        return;
-    }
-    let pulse = 0.5 + 0.5 * (t * 2.2 + h.p[0]).sin();
-    p.glow(
-        c,
-        c,
-        r * 1.6,
-        r * 1.6,
-        [1.0, 0.75, 0.25, 0.20 + 0.12 * pulse],
-    );
-    figure(p, s, |p, b| {
-        b.line(
-            p,
-            [c[0], c[1] - r * 0.6],
-            [c[0], c[1] + r * 0.35],
-            r * 0.78,
-            TURMERIC,
-        );
-    });
-    // the comb's cells, little rings of honey
-    for k in 0..7 {
-        let a = k as f32 * 2.4;
-        let q = [
-            c[0] + a.cos() * r * 0.4,
-            c[1] - r * 0.15 + a.sin() * r * 0.55,
-        ];
-        p.ring(q, r * 0.12, r * 0.06, 0.6, [0.62, 0.38, 0.08, 1.0]);
-    }
-    let scatter = (h.smoke / 2.4).min(1.0);
-    for k in 0..14 {
-        let kf = k as f32;
-        let a = t * (1.4 + 0.15 * kf) + kf * 0.9;
-        let rad =
-            r * (1.3 + 0.35 * (kf * 1.7).sin()) + scatter * s * 3.0 * (0.5 + (kf * 0.37).fract());
-        let q = [c[0] + a.cos() * rad, c[1] + a.sin() * rad * 0.7];
-        p.disc(q, s * 0.16, 0.6, INK);
-        p.disc([q[0] + s * 0.1, q[1] - s * 0.14], s * 0.1, 0.6, CHALK);
-    }
-}
-
-/// The smoke a crew's torch of leaves puts up between the boat and a comb.
-pub fn smoke(p: &mut Painter, pl: &Place, from: [f32; 2], to: [f32; 2], amount: f32, t: f32) {
-    let s = pl.s;
-    let a = pl.px(from);
-    let b = pl.px(to);
-    for k in 0..7 {
-        let u = ((t * 0.7 + k as f32 / 7.0) % 1.0) * (0.3 + 0.7 * amount.min(1.0));
-        let q = [
-            a[0] + (b[0] - a[0]) * u + (t * 2.0 + k as f32).sin() * s * 0.5,
-            a[1] - s * 1.8 + (b[1] - a[1]) * u - u * s * 3.0,
-        ];
-        let r = s * (0.5 + 1.1 * u);
-        p.ring(
-            q,
-            r,
-            s * 0.06,
-            0.8,
-            [INK[0], INK[1], INK[2], 0.5 * (1.0 - u)],
-        );
-        p.disc(q, r, 0.8, [GREY[0], GREY[1], GREY[2], 0.75 * (1.0 - u)]);
-    }
-}
-
-/// The boat in profile, as every figure on a scroll is: a country boat with upturned ends, its thatched
-/// shelter, the crew rowing, the pots of honey; listing when it sits on the mud.
-pub fn boat(p: &mut Painter, pl: &Place, go: &Go, t: f32) {
-    let s = pl.s * 1.6;
-    let b = go.boat;
-    let at = pl.px(b.p);
-    // which way it faces: its heading's side
-    let dir = if b.heading.cos() < -0.15 { -1.0 } else { 1.0 };
-    let list = b.list * 0.22;
-    let rot = |q: [f32; 2]| -> [f32; 2] {
-        let (sn, cs) = list.sin_cos();
-        let x = q[0] * dir;
-        [at[0] + x * cs - q[1] * sn, at[1] + x * sn + q[1] * cs]
-    };
-    let l = s * 1.9;
-    let hull = |x: f32| -> f32 {
-        let u = x / l;
-        s * 0.25 - s * 0.9 * u.powi(4)
-    };
-    let oar = (b.oar * std::f32::consts::TAU).sin();
-    figure(p, s, |p, br| {
-        // the oars first, behind
-        let o0 = rot([l * 0.45, -s * 0.5]);
-        let o1 = rot([l * 0.45 - s * 0.9 * oar * b.pull - s * 0.6, s * 0.9]);
-        br.line(p, o0, o1, s * 0.07, WOOD);
-        let r0 = rot([-l * 0.85, -s * 0.6]);
-        let r1 = rot([-l * 1.25, s * 0.7]);
-        br.line(p, r0, r1, s * 0.08, WOOD);
-        // the shelter of golpata thatch on its bamboo hoops
-        br.line(
-            p,
-            rot([-l * 0.35, -s * 0.35]),
-            rot([l * 0.15, -s * 0.35]),
-            s * 0.42,
-            CLAY,
-        );
-        // the hull
-        let n = 7;
-        for i in 0..n {
-            let x0 = -l + 2.0 * l * i as f32 / n as f32;
-            let x1 = -l + 2.0 * l * (i + 1) as f32 / n as f32;
-            br.line(p, rot([x0, hull(x0)]), rot([x1, hull(x1)]), s * 0.22, WOOD);
-        }
-        // the crew: one rowing at the bow, one at the steering oar
-        for (x, lean) in [(l * 0.45, oar * 0.25 * b.pull), (-l * 0.8, 0.1)] {
-            let hip = rot([x, -s * 0.1]);
-            let neck = rot([x + s * lean, -s * 0.85]);
-            br.line(p, hip, neck, s * 0.16, SKIN);
-            br.line(p, hip, rot([x, s * 0.12]), s * 0.2, VERMILION);
-            br.disc(p, rot([x + s * lean, -s * 1.08]), s * 0.2, INK);
-        }
-        // the honey, in clay pots on the shelter
-        for k in 0..go.combs.min(5) {
-            let x = -l * 0.25 + k as f32 * s * 0.42;
-            br.disc(p, rot([x, -s * 0.85]), s * 0.17, [0.62, 0.30, 0.16, 1.0]);
-        }
-    });
-    // the headcloths, gamchha in white and red check
-    for x in [l * 0.45 + s * oar * 0.25 * b.pull, -l * 0.8 + s * 0.1] {
-        p.line(
-            rot([x - s * 0.18, -s * 1.12]),
-            rot([x + s * 0.18, -s * 1.12]),
-            s * 0.06,
-            0.6,
-            CHALK,
-        );
-    }
-    // the hull's painted band and its eye at the bow, as boats on the rivers are painted
-    p.line(
-        rot([-l * 0.7, hull(-l * 0.7) - s * 0.02]),
-        rot([l * 0.7, hull(l * 0.7) - s * 0.02]),
-        s * 0.05,
-        0.6,
-        TURMERIC,
-    );
-    p.disc(
-        rot([l * 0.78, hull(l * 0.78) - s * 0.06]),
-        s * 0.07,
-        0.6,
-        CHALK,
-    );
-    // ripples at the bow when it moves
-    if b.pull > 0.2 && b.list < 0.1 {
-        let k = (t * 3.0).fract();
-        p.ring(
-            rot([l * 1.1, s * 0.35]),
-            s * (0.2 + 0.6 * k),
-            s * 0.05,
-            0.7,
-            [CHALK[0], CHALK[1], CHALK[2], 1.0 - k],
-        );
-    }
-}
-
 /// A fiddler crab, its one big red claw waving; or a mudskipper, hopping on its fins.
 pub fn critter(p: &mut Painter, pl: &Place, c: &Critter, t: f32) {
     if c.out < 0.05 {
@@ -448,42 +273,6 @@ pub fn fish(p: &mut Painter, pl: &Place, t: f32, n: u32) {
     }
 }
 
-/// The band above a panel: the sun crossing it with the tide's hours, the moon in its phase, and a
-/// tiger walking far off.
-pub fn band_above(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
-    let s = pl.s;
-    let w = crate::creeks::GX as f32 * s;
-    let mid = pl.o[1] - band * 0.36;
-    // the sun, left to right with the go's hours
-    let x = pl.o[0] + w * (0.08 + 0.84 * go.phi.clamp(0.0, 1.0));
-    let r = (band * 0.17).min(s * 1.7);
-    for k in 0..12 {
-        let a = k as f32 * std::f32::consts::FRAC_PI_6 + t * 0.1;
-        let q0 = [x + a.cos() * r * 1.2, mid + a.sin() * r * 1.2];
-        let q1 = [x + a.cos() * r * 1.55, mid + a.sin() * r * 1.55];
-        p.line(q0, q1, s * 0.09, 0.7, VERMILION);
-    }
-    figure(p, s, |p, b| b.disc(p, [x, mid], r, VERMILION));
-    p.disc([x, mid], r * 0.55, 0.8, TURMERIC);
-    // the moon (its age sets the tide's range: springs at new and full, neaps at the quarters)
-    let mx = if go.phi < 0.5 {
-        pl.o[0] + w * 0.86
-    } else {
-        pl.o[0] + w * 0.14
-    };
-    moon(p, [mx, mid], r * 0.8, go.moon, s);
-}
-
-/// A tiger, far off, walking along the band below the panel, as the scroll's tigers walk.
-pub fn far_tiger(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
-    let s = pl.s;
-    let w = crate::creeks::GX as f32 * s;
-    let top = pl.o[1] + crate::creeks::GY as f32 * s;
-    let walk = (t * 0.012 + go.n as f32 * 0.37).fract();
-    let tx = pl.o[0] + w * (0.15 + 0.7 * walk);
-    tiger(p, [tx, top + band * 0.6], (band * 0.07).min(s * 1.3), t);
-}
-
 fn moon(p: &mut Painter, c: [f32; 2], r: f32, age: f32, s: f32) {
     figure(p, s, |p, b| b.disc(p, c, r, INDIGO));
     let f = age / 29.53;
@@ -508,65 +297,6 @@ fn moon(p: &mut Painter, c: [f32; 2], r: f32, age: f32, s: f32) {
                 CHALK,
             );
         }
-    }
-}
-
-fn tiger(p: &mut Painter, at: [f32; 2], s: f32, t: f32) {
-    let step = (t * 2.0).sin();
-    figure(p, s, |p, b| {
-        for (x, ph) in [(-1.3, 0.0), (-0.9, 1.0), (0.9, 1.0), (1.3, 0.0)] {
-            let sw = if ph > 0.5 { step } else { -step } * s * 0.3;
-            b.line(
-                p,
-                [at[0] + x * s, at[1]],
-                [at[0] + x * s + sw, at[1] + s * 1.1],
-                s * 0.16,
-                TURMERIC,
-            );
-        }
-        b.line(
-            p,
-            [at[0] - 1.7 * s, at[1] - 0.2 * s],
-            [at[0] - 2.6 * s, at[1] - 1.1 * s],
-            s * 0.1,
-            TURMERIC,
-        );
-        b.line(
-            p,
-            [at[0] - 1.4 * s, at[1]],
-            [at[0] + 1.4 * s, at[1]],
-            s * 0.5,
-            TURMERIC,
-        );
-        b.disc(p, [at[0] + 2.0 * s, at[1] - 0.35 * s], s * 0.55, TURMERIC);
-    });
-    for k in 0..6 {
-        let x = at[0] + (-1.2 + 0.48 * k as f32) * s;
-        p.line(
-            [x, at[1] - s * 0.45],
-            [x + s * 0.15, at[1] + s * 0.1],
-            s * 0.08,
-            0.6,
-            INK,
-        );
-    }
-    p.disc([at[0] + 2.25 * s, at[1] - 0.5 * s], s * 0.08, 0.6, INK);
-}
-
-/// A comb for every comb brought home, row on row under the sun, as the notches of a tally.
-pub fn tally(p: &mut Painter, pl: &Place, band_top: f32, band: f32, combs: u32) {
-    let s = pl.s;
-    let w = crate::creeks::GX as f32 * s;
-    let per = 30;
-    let gap = w * 0.84 / per as f32;
-    for k in 0..combs.min(60) {
-        let row = (k / per) as f32;
-        let x = pl.o[0] + w * 0.08 + gap * ((k % per) as f32 + 0.5);
-        let y = band_top + band * (0.27 + 0.11 * row);
-        let r = (gap * 0.36).min(band * 0.1);
-        figure(p, s, |p, b| {
-            b.line(p, [x, y - r * 0.6], [x, y + r * 0.4], r, TURMERIC)
-        });
     }
 }
 
@@ -625,5 +355,119 @@ pub fn deer(p: &mut Painter, pl: &Place, d: [f32; 3], t: f32) {
             0.5,
             INK,
         );
+    }
+}
+
+/// The band above a panel: the day's tide painted as a hill of water across it, high water in its
+/// middle, the sun riding its top at the go's hour. Where the water is too low for the boat to get out of
+/// the creek it is in, the hill is mud, so the sun walking toward the mud is the time left, and the
+/// farther up a creek the boat goes, the sooner the mud comes. The moon in its phase at the end: the
+/// bigger the tide at new and full moon, the higher the hill.
+pub fn tide_strip(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
+    let s = pl.s;
+    let w = crate::creeks::GX as f32 * s;
+    let base = pl.o[1] - band * 0.27;
+    let hgt = band * 0.42;
+    let x0 = pl.o[0] + w * 0.04;
+    let x1 = pl.o[0] + w * 0.86;
+    let y_of = |level: f32| base - (level + 2.5) / 5.0 * hgt;
+    let need = go.need();
+    let n = 64;
+    let dx = (x1 - x0) / n as f32;
+    let col = |u: f32| -> [f32; 4] {
+        if go.tide_at(u) >= need {
+            INDIGO
+        } else {
+            CLAY
+        }
+    };
+    figure(p, s, |p, b| {
+        for i in 0..n {
+            let u = (i as f32 + 0.5) / n as f32;
+            let x = x0 + (i as f32 + 0.5) * dx;
+            let top = y_of(go.tide_at(u)).min(base - s * 0.3);
+            b.line(p, [x, base], [x, top], dx * 0.62, col(u));
+        }
+    });
+    // the painted waves on the water and the cracks of the mud
+    for i in (0..n).step_by(3) {
+        let u = (i as f32 + 0.5) / n as f32;
+        let x = x0 + (i as f32 + 0.5) * dx;
+        let top = y_of(go.tide_at(u));
+        if go.tide_at(u) >= need {
+            let y = top + s * 0.7;
+            if y < base - s * 0.4 {
+                p.line(
+                    [x - dx, y],
+                    [x + dx * 0.6, y - s * 0.25],
+                    s * 0.07,
+                    0.6,
+                    CHALK,
+                );
+            }
+        } else {
+            let y = (top + base) * 0.5;
+            p.line(
+                [x - dx * 0.5, y],
+                [x + dx * 0.5, y + s * 0.2],
+                s * 0.06,
+                0.6,
+                INK,
+            );
+        }
+    }
+    // the boat's line: the water it needs under it to come home from where it is
+    if need > -2.5 {
+        let y = y_of(need);
+        let mut x = x0;
+        while x < x1 {
+            p.line([x, y], [(x + s * 0.8).min(x1), y], s * 0.09, 0.6, VERMILION);
+            x += s * 1.4;
+        }
+    }
+    // the sun on the water's top, now
+    let phi = go.phi.clamp(0.0, 1.0);
+    let x = x0 + (x1 - x0) * phi;
+    let r = (band * 0.11).min(s * 1.6);
+    let mid = y_of(go.tide_at(phi)) - r * 1.25;
+    for k in 0..12 {
+        let a = k as f32 * std::f32::consts::FRAC_PI_6 + t * 0.1;
+        let q0 = [x + a.cos() * r * 1.2, mid + a.sin() * r * 1.2];
+        let q1 = [x + a.cos() * r * 1.55, mid + a.sin() * r * 1.55];
+        p.line(q0, q1, s * 0.09, 0.7, VERMILION);
+    }
+    figure(p, s, |p, b| b.disc(p, [x, mid], r, VERMILION));
+    p.disc([x, mid], r * 0.55, 0.8, TURMERIC);
+    let mx = pl.o[0] + w * 0.935;
+    moon(p, [mx, base - hgt * 0.5], r * 0.9, go.moon, s);
+}
+
+/// The honey brought home, as combs hung on a cord across the band below, one for each.
+pub fn tally(p: &mut Painter, pl: &Place, band_top: f32, band: f32, combs: u32) {
+    let s = pl.s;
+    let w = crate::creeks::GX as f32 * s;
+    let per = 24;
+    let gap = w * 0.84 / per as f32;
+    let n = combs.min(48);
+    let rows = if n > per { 2 } else { 1 };
+    for row in 0..rows {
+        let y = band_top + band * (0.2 + 0.24 * row as f32);
+        let x0 = pl.o[0] + w * 0.08;
+        let x1 = pl.o[0] + w * 0.92;
+        figure(p, s * 0.5, |p, b| {
+            b.line(p, [x0, y], [x1, y], s * 0.06, CLAY)
+        });
+        for k in (row * per)..n.min((row + 1) * per) {
+            let x = x0 + gap * ((k % per) as f32 + 0.5);
+            let r = (gap * 0.4).min(band * 0.09);
+            figure(p, s * 0.6, |p, b| {
+                for j in 0..3 {
+                    let u = j as f32 / 3.0;
+                    let hw = r * (1.0 - u * u).sqrt();
+                    let yy = y + r * 0.25 + u * r;
+                    b.line(p, [x - hw, yy], [x + hw, yy], r * 0.28, TURMERIC);
+                }
+            });
+        }
     }
 }
