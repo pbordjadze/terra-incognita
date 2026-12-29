@@ -36,12 +36,15 @@ fn brow(x: f32) -> f32 {
 
 // the hills north of the glen (the Kincardine hills, Meall a' Bhuachaille the highest, off to the right):
 // their tops, rounded (m)
+fn sq(v: f32) -> f32 {
+  return v * v;
+}
 fn hills_top(x: f32) -> f32 {
-  return u.view.w - 0.075 + 0.035 * exp(-pow((x - 1.8) / 0.7, 2.0)) + 0.01 * sin(x * 3.1 + 0.6) + 0.008 * fbm(vec2<f32>(x * 4.0, 2.0));
+  return u.view.w - 0.075 + 0.035 * exp(-sq((x - 1.8) / 0.7)) + 0.01 * sin(x * 3.1 + 0.6) + 0.008 * fbm(vec2<f32>(x * 4.0, 2.0));
 }
 // where the glen's forest gives way to the hills' open slopes
 fn forest_top(x: f32) -> f32 {
-  return u.view.w - 0.15 + 0.014 * fbm(vec2<f32>(x * 9.0, 7.0)) + 0.025 * exp(-pow((x - 1.8) / 0.5, 2.0));
+  return u.view.w - 0.15 + 0.014 * fbm(vec2<f32>(x * 9.0, 7.0)) + 0.025 * exp(-sq((x - 1.8) / 0.5));
 }
 // the corrie's two sides, falling from the lip toward the glen, between them a V that the glen shows in:
 // their tops (m)
@@ -143,7 +146,7 @@ fn station(w: vec2<f32>) -> vec2<f32> {
   // box on the hut's roof; rime fattens them all into lumps, and grows out feathers to windward (left)
   let lumps = rime_lumps(w);
   let windward = smoothstep(0.03, -0.06, w.x - tx);
-  let feathers = pow(fbm(vec2<f32>(w.y * 110.0, 2.0)), 2.0) * windward;
+  let feathers = sq(fbm(vec2<f32>(w.y * 110.0, 2.0))) * windward;
   let grow = rime * (0.045 * (lumps - 0.4) + 0.07 * feathers);
   let rr = rime * 0.5 * k;
   let tower = rbox(w - vec2<f32>(tx, base + 2.75 * k), vec2<f32>(0.65, 2.75) * k, rr);

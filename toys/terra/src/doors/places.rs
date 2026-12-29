@@ -21,6 +21,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(caucasus_and_iran());
     all.extend(tropics());
     all.extend(africa_and_the_hum());
+    all.extend(gifts());
     all
 }
 
@@ -601,4 +602,30 @@ fn africa_and_the_hum() -> Vec<Door> {
         degree: 2,
         open: rooms::open::<schumann::Schumann>,
     }]
+}
+
+/// Toys you leave for a friend: the gift rides in the link.
+fn gifts() -> Vec<Door> {
+    vec![
+        Door {
+            id: "bottle",
+            name: "The Bottle",
+            place: "Off Cape Hatteras, North Carolina",
+            line: "A bottle drifting for the real days.",
+            at: [bottle::PLACE.0, bottle::PLACE.1],
+            tint: [0.80, 0.86, 0.92],
+            degree: 3,
+            open: rooms::open::<bottle::Bottle>,
+        },
+        Door {
+            id: "barrel",
+            name: "The Barrel Post",
+            place: "Floreana, Galápagos",
+            line: "Leave a card; a passing ship takes it.",
+            at: [barrel::PLACE.0, barrel::PLACE.1],
+            tint: [0.88, 0.64, 0.40],
+            degree: 3,
+            open: rooms::open::<barrel::Barrel>,
+        },
+    ]
 }
