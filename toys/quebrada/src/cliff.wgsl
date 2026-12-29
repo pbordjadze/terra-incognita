@@ -41,25 +41,29 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let pole = smoothstep(0.09 + aa, 0.09 - aa, abs(w.x + 2.6)) * step(34.9, w.y) * step(w.y, 37.5);
     return vec4<f32>(vec3<f32>(0.25, 0.16, 0.10) * pole, pole);
   }
-  // the rock, painted flat as a background painter cut it for a cel overlay: slanting strata in three
-  // flat tones with hard edges, the lit rim a flat band, a flat shadow under each ledge's lip, the
-  // wet rock dark at the foot and a pale line of barnacles where a big surge reaches
-  let sv = w.y * 0.42 + w.x * 0.2 + 1.1 * noise2(w * 0.11);
-  let band = floor(sv);
-  let pick = noise2(vec2<f32>(band * 1.7, 5.0));
-  let edge = smoothstep(0.0, aa * 0.5, fract(sv)) * smoothstep(1.0, 1.0 - aa * 0.5, fract(sv));
-  var c = vec3<f32>(0.74, 0.44, 0.26);
-  if (pick < 0.4) { c = vec3<f32>(0.60, 0.33, 0.19); }
-  if (pick > 0.62) { c = vec3<f32>(0.86, 0.56, 0.33); }
-  // the seam between strata, a thin flat line of the darkest tone
-  c = mix(vec3<f32>(0.42, 0.22, 0.13), c, edge);
+  // the rock, painted flat as a background painter cut it for a cel overlay, in the cels' own manner:
+  // a few big planes each one flat tone (the sunlit face along the edge, the rock behind it in its
+  // own shade, a wedge of shadow under each ledge's lip), a thin ink seam here and there along the
+  // strata, and an ink line round the cliff's edge
+  let behind = f - 2.2 - 0.6 * sin(w.y * 0.31 + 1.0);
+  var c = vec3<f32>(0.72, 0.43, 0.25);
+  if (w.x > behind) { c = vec3<f32>(0.86, 0.55, 0.32); }
   let rim = step(f - 0.45, w.x);
   c = mix(c, vec3<f32>(1.0, 0.76, 0.48), rim);
   for (var i = 0; i < 3; i = i + 1) {
     let h = array<f32, 3>(12.0, 24.0, 35.0)[i];
-    let under = step(h - 2.6 + 0.8 * clamp(-w.x - 1.0, 0.0, 1.0), w.y) * step(w.y, h - 0.25);
-    c = mix(c, c * 0.62, under);
+    // the wedge: deep under the lip, narrowing back into the rock
+    let deep = h - 0.25 - 3.2 * clamp(1.0 - (f - w.x) / 4.5, 0.25, 1.0);
+    let under = step(deep, w.y) * step(w.y, h - 0.25);
+    c = mix(c, vec3<f32>(0.42, 0.22, 0.14), under);
   }
+  let sv = w.y * 0.25 + w.x * 0.12 + 0.6 * noise2(w * 0.07);
+  // a seam about 0.1 m wide (sv runs about 0.28 a metre), broken where the noise says
+  let seam = smoothstep(0.014 + 0.28 * aa, 0.014, abs(fract(sv) - 0.5))
+    * step(0.4, noise2(vec2<f32>(floor(sv) * 2.3, w.x * 0.15)));
+  c = mix(c, vec3<f32>(0.12, 0.07, 0.05), seam);
+  let ink_edge = smoothstep(f - 0.08 - aa, f - 0.08, w.x) + smoothstep(t - 0.08 - aa, t - 0.08, w.y);
+  c = mix(c, vec3<f32>(0.08, 0.05, 0.04), clamp(ink_edge, 0.0, 1.0));
   c = mix(c, c * vec3<f32>(0.55, 0.52, 0.55), step(w.y, 2.75));
   let barn = step(abs(w.y - 2.9), 0.16) * step(0.5, noise2(vec2<f32>(w.x * 6.0, 1.0)) + 0.3);
   c = mix(c, vec3<f32>(0.90, 0.86, 0.74), barn);

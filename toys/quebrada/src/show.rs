@@ -159,8 +159,14 @@ impl Show {
         }
     }
 
+    /// The ledge the diver now out goes from: left alone the show is all from the platform (the card's
+    /// dive the tallest), the reader's climbs from the low ledge to it.
     pub fn ledge(&self) -> f64 {
-        LEDGES[self.diver.min(DIVES - 1)]
+        if self.playing {
+            LEDGES[self.diver.min(DIVES - 1)]
+        } else {
+            LEDGES[DIVES - 1]
+        }
     }
 
     pub fn fall(&self, sea: &Sea) -> f64 {

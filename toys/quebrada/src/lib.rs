@@ -351,7 +351,7 @@ impl Toy for Quebrada {
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         Some(info::Demo::new(
-            "Cliff divers. Tap to dive as the big wave comes in.",
+            "Cliff divers. Tap to dive as the big wave passes the boat.",
             // the first touch takes the show over and a diver walks out; the second sends him
             vec![
                 info::Stroke::tap(0.5, self.sea_pt()),
@@ -387,7 +387,7 @@ impl Toy for Quebrada {
             Exhibit::sound(
                 "Allá en el Rancho Grande",
                 "Fernando de Fuentes, Mexico City, 1936",
-                "The film that began Mexican cinema's golden age, with its song. Here, a small band of that year on an optical track.",
+                "The film that began Mexican cinema's golden age, with its song. The band you hear plays in its manner, on an optical track.",
             )
             .see("Read about the film", "https://en.wikipedia.org/wiki/All%C3%A1_en_el_Rancho_Grande"),
             Exhibit::real(
@@ -399,7 +399,7 @@ impl Toy for Quebrada {
             Exhibit::place(
                 "La Quebrada, Acapulco, Guerrero",
                 "Acapulco, on the Pacific",
-                "Watch from the path and the restaurant in the cliff wall. They dive in daily shows, and at night often with torches.",
+                "The crowd stands on a path and in a restaurant cut into the far wall. There are shows every day, and at night the divers carry torches.",
             )
             .see("Read about the cliffs", "https://en.wikipedia.org/wiki/La_Quebrada_(Acapulco)"),
         ]
