@@ -5,6 +5,7 @@ kotlin = "2.2.0"
 compose-bom = "2025.06.01"
 activity = "1.10.1"
 core = "1.16.0"
+okhttp = "4.12.0"
 
 [libraries]
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "compose-bom" }
@@ -13,6 +14,8 @@ compose-icons = { group = "androidx.compose.material", name = "material-icons-co
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
 core = { group = "androidx.core", name = "core-ktx", version.ref = "core" }
+# (the one WebSocket, to the relay for toys played together: Together.kt)
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

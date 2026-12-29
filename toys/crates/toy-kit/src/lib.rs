@@ -44,6 +44,7 @@ pub mod shake;
 pub mod shell;
 pub mod sound;
 pub mod switches;
+pub mod together;
 pub mod voice;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
@@ -134,6 +135,8 @@ pub struct Ctx {
     /// The reader's text size against the platform's default (`chrome::In::Text`), 1 to 1.7: words a toy
     /// places for the frame to set (`Toy::label`) need this much more room.
     pub text_scale: f64,
+    /// The line to friends playing on their own phones (`together`; `Toy::together`).
+    pub together: together::Line,
     haptics: Vec<Haptic>,
     show_info: bool,
     hide_info: bool,
@@ -153,6 +156,7 @@ impl Ctx {
             sensors: Sensors::default(),
             native_chrome: false,
             text_scale: 1.0,
+            together: together::Line::default(),
             haptics: Vec::new(),
             show_info: false,
             hide_info: false,
@@ -395,6 +399,11 @@ pub trait Toy: 'static {
     }
     /// The app went away (its clock is forgotten: `Host::pause`).
     fn paused(&mut self) {}
+    /// Whether friends can play this with you now, each on their own phone (`together`): the frame offers
+    /// "Play together" only then. None (the default): alone.
+    fn together(&self) -> Option<together::Together> {
+        None
+    }
 }
 
 /// Words a toy places (`Toy::label`): a box in points (left, top, width, height), how shown it is (0..1),
@@ -621,6 +630,7 @@ impl<T: Toy> Host<T> {
             None => 0.0,
         };
         self.last_t = Some(t);
+        self.ctx.together.tick(t, self.toy.together().as_ref());
         // what the mark holds may come and go with what a host holds (Terra: a held toy's, while it is open)
         self.marks_step();
         // the demo's ghost finger: real touches, before the toy's step

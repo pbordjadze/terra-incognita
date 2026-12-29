@@ -43,4 +43,5 @@ dependencies {
     implementation(libs.compose.icons)
     implementation(libs.activity.compose)
     implementation(libs.core)
+    implementation(libs.okhttp)
 }

@@ -55,6 +55,10 @@ pub trait Room {
     fn anchors(&self) -> Vec<(String, [f64; 2])>;
     /// Where the toy lies, when its picture is the ground seen from above (`Toy::seen_from_above`).
     fn seen_from_above(&self) -> Option<toy_kit::Above>;
+    /// Whether friends can play the toy together now (`Toy::together`), and the line the toy sees: Terra
+    /// lends it its own (`Line::lend`).
+    fn together(&self) -> Option<toy_kit::together::Together>;
+    fn line(&mut self) -> &mut toy_kit::together::Line;
 }
 
 pub struct Inside<T: Toy> {
@@ -129,6 +133,12 @@ pub fn saved_camera(saved: &str) -> Option<Camera> {
 impl<T: Toy> Room for Inside<T> {
     fn seen_from_above(&self) -> Option<toy_kit::Above> {
         self.toy.seen_from_above(&self.ctx)
+    }
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        self.toy.together()
+    }
+    fn line(&mut self) -> &mut toy_kit::together::Line {
+        &mut self.ctx.together
     }
     fn warm(&mut self) -> bool {
         if !self.ready {
