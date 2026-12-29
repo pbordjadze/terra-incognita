@@ -23,6 +23,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(lakes_and_ice());
+    all.extend(herds_and_falls());
     all
 }
 
@@ -693,6 +695,118 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Lakes, ice and the far south, where the globe had no light.
+fn lakes_and_ice() -> Vec<Door> {
+    vec![
+        Door {
+            id: "flamingos",
+            name: "Flamingos",
+            place: "Lake Bogoria, Kenya",
+            line: "A million flamingos, marching.",
+            at: [flamingos::PLACE.0, flamingos::PLACE.1],
+            tint: [0.96, 0.46, 0.58],
+            degree: 1,
+            open: rooms::open::<flamingos::Flamingos>,
+        },
+        Door {
+            id: "kerguelen",
+            name: "Kerguelen",
+            place: "Kerguelen Islands",
+            line: "Iron in the sea, and a bloom.",
+            at: [kerguelen::PLACE.0, kerguelen::PLACE.1],
+            tint: [0.42, 0.82, 0.46],
+            degree: 4,
+            open: rooms::open::<kerguelen::Kerguelen>,
+        },
+        Door {
+            id: "denison",
+            name: "The Home of the Blizzard",
+            place: "Cape Denison, Antarctica",
+            line: "The windiest place at sea level.",
+            at: [denison::PLACE.0, denison::PLACE.1],
+            tint: [0.80, 0.88, 0.98],
+            degree: 7,
+            open: rooms::open::<denison::Denison>,
+        },
+        Door {
+            id: "peritomoreno",
+            name: "Perito Moreno",
+            place: "Lago Argentino, Patagonia",
+            line: "A glacier dams a lake, then breaks.",
+            at: [peritomoreno::PLACE.0, peritomoreno::PLACE.1],
+            tint: [0.48, 0.76, 0.96],
+            degree: 2,
+            open: rooms::open::<peritomoreno::PeritoMoreno>,
+        },
+        Door {
+            id: "bruny",
+            name: "The Neck",
+            place: "Bruny Island, Tasmania",
+            line: "Penguins come ashore in the dark.",
+            at: [bruny::PLACE.0, bruny::PLACE.1],
+            tint: [0.90, 0.62, 0.78],
+            degree: 6,
+            open: rooms::open::<bruny::Bruny>,
+        },
+    ]
+}
+
+/// Herds, falls, swells and the sun, across the north and the open sea.
+fn herds_and_falls() -> Vec<Door> {
+    vec![
+        Door {
+            id: "brooks",
+            name: "Brooks Falls",
+            place: "Katmai, Alaska",
+            line: "Salmon leap. Bears wait.",
+            at: [brooks::PLACE.0, brooks::PLACE.1],
+            tint: [0.92, 0.40, 0.30],
+            degree: 3,
+            open: rooms::open::<brooks::Brooks>,
+        },
+        Door {
+            id: "hustai",
+            name: "Hustai",
+            place: "Hustai National Park, Mongolia",
+            line: "Wild horses ring their foals.",
+            at: [hustai::PLACE.0, hustai::PLACE.1],
+            tint: [0.88, 0.70, 0.40],
+            degree: 5,
+            open: rooms::open::<hustai::Hustai>,
+        },
+        Door {
+            id: "taymyr",
+            name: "Taymyr",
+            place: "Taymyr Peninsula, Siberia",
+            line: "Reindeer swim the river.",
+            at: [taymyr::PLACE.0, taymyr::PLACE.1],
+            tint: [0.86, 0.86, 0.80],
+            degree: 8,
+            open: rooms::open::<taymyr::Taymyr>,
+        },
+        Door {
+            id: "abusimbel",
+            name: "Abu Simbel",
+            place: "Abu Simbel, Egypt",
+            line: "The sun reaches the gods.",
+            at: [abusimbel::PLACE.0, abusimbel::PLACE.1],
+            tint: [0.98, 0.78, 0.36],
+            degree: 0,
+            open: rooms::open::<abusimbel::AbuSimbel>,
+        },
+        Door {
+            id: "stickchart",
+            name: "Stick Chart",
+            place: "Marshall Islands",
+            line: "Swells bend round an island.",
+            at: [stickchart::PLACE.0, stickchart::PLACE.1],
+            tint: [0.40, 0.70, 0.92],
+            degree: 9,
+            open: rooms::open::<stickchart::StickChart>,
         },
     ]
 }

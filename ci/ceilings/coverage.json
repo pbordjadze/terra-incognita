@@ -1,8 +1,5 @@
 {
-  "land_km": 4345,
-  "sea_km": 4895,
-  "empty": [
-    "Northern Africa",
-    "Seven seas (open ocean)"
-  ]
+  "land_km": 3794,
+  "sea_km": 4635,
+  "empty": []
 }

@@ -75,6 +75,16 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+flamingos = { path = "../flamingos" }
+kerguelen = { path = "../kerguelen" }
+denison = { path = "../denison" }
+peritomoreno = { path = "../peritomoreno" }
+bruny = { path = "../bruny" }
+brooks = { path = "../brooks" }
+hustai = { path = "../hustai" }
+taymyr = { path = "../taymyr" }
+abusimbel = { path = "../abusimbel" }
+stickchart = { path = "../stickchart" }
 
 [[bin]]
 name = "terra-check"

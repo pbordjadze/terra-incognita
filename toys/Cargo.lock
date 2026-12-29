@@ -234,6 +234,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bruny"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bubblers"
 version = "0.1.0"
 dependencies = [
@@ -708,6 +718,16 @@ dependencies = [
 
 [[package]]
 name = "huddle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "hustai"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1785,6 +1805,7 @@ dependencies = [
 name = "terra"
 version = "0.1.0"
 dependencies = [
+ "abusimbel",
  "acquaalta",
  "anyhow",
  "aral",
@@ -1796,13 +1817,17 @@ dependencies = [
  "biobay",
  "bore",
  "brocken",
+ "brooks",
+ "bruny",
  "bubblers",
  "bytemuck",
  "calving",
  "catatumbo",
  "delta",
+ "denison",
  "elkmont",
  "fakarava",
+ "flamingos",
  "floods",
  "flytrap",
  "frost",
@@ -1812,8 +1837,10 @@ dependencies = [
  "hatchlings",
  "hoh",
  "huddle",
+ "hustai",
  "ijen",
  "jellylake",
+ "kerguelen",
  "lanterns",
  "leafcutters",
  "lokbatan",
@@ -1829,6 +1856,7 @@ dependencies = [
  "pahoehoe",
  "pando",
  "paradise",
+ "peritomoreno",
  "pillars",
  "quake",
  "rollcloud",
@@ -1840,7 +1868,9 @@ dependencies = [
  "shimmering",
  "singingice",
  "skyglow",
+ "stickchart",
  "strokkur",
+ "taymyr",
  "throats",
  "toy-kit",
  "uluru",
