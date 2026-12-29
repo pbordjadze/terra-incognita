@@ -96,7 +96,7 @@ impl Plan {
     /// Seconds from morning to dusk: room for the taps it needs, less as you get better.
     pub fn day(&self, wins: u32) -> f64 {
         let slack = [2.0, 2.0, 1.8, 1.6, 1.45][wins.min(4) as usize];
-        22.0 + self.found.taps as f64 * 7.5 * slack + self.n as f64 * 4.0
+        22.0 + self.found.taps as f64 * 4.5 * slack + self.n as f64 * 4.0
     }
 
     /// The long pound's water above its mud, in chambers' steps, for this go.
@@ -150,7 +150,8 @@ impl Maker {
     /// The taps a go at this stage should need.
     fn range(&self) -> (u32, u32) {
         match self.wins {
-            0 | 1 => (5, 10),
+            0 => (5, 10),
+            1 => (6, 14),
             2 => (8, 15),
             3 => (8, 16),
             _ => (10, 18),
@@ -161,14 +162,16 @@ impl Maker {
         let w = self.wins;
         let r = &mut self.rng;
         let (ups, downs) = match w {
-            0 | 1 => {
+            0 => {
                 if r.unit() < 0.5 {
                     (1, 0)
                 } else {
                     (0, 1)
                 }
             }
-            2 => [(2, 0), (0, 2), (1, 0), (0, 1)][r.below(4)],
+            // from the second go, boats both ways: which goes first is the puzzle
+            1 => (1, 1),
+            2 => [(1, 1), (2, 0), (0, 2), (2, 1)][r.below(4)],
             3 => [(1, 1), (2, 0), (0, 2)][r.below(3)],
             _ => [(1, 1), (2, 1), (1, 2), (3, 0), (0, 3), (2, 0)][r.below(6)],
         };
@@ -420,6 +423,15 @@ impl Game {
         if let Some(m) = self.maker.as_mut() {
             m.step(700);
         }
+    }
+
+    /// How near the long pound is to its mud while the go is played: 0 more than two lockfuls and a half
+    /// above it, 1 at it (the herons come looking).
+    pub fn danger(&self, flight: &Flight) -> f64 {
+        if !self.playing() {
+            return 0.0;
+        }
+        ((MUD + 2.5 * FILL - flight.pound()) / (2.5 * FILL)).clamp(0.0, 1.0)
     }
 
     /// Whether the boats waiting in the long pound sit in its mud.

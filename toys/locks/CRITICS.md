@@ -70,3 +70,51 @@ What the polisher changed:
 
 Left open: the chambers are narrow on a phone (32 pt), so the barques are small; the fields of the plain are
 busy beside the flight; the herons are rough; the keeper is small.
+
+## Fresh round 2 (a fresh critic, December 29, 2026 ET; ship: no, "nearly")
+
+The verdict, as given to the polisher (levels, losses, the whole-climb demo and the spills were fixed):
+weakest, the danger can't be seen before it hits: the top canal looks the same until it collapses to mud.
+Fixes ranked: 1 the top pound visibly dropping with each lockful (a falling waterline against a staff
+gauge); 2 the tappable gate loud (the keeper about 8 px, or the beam lifting); 3 the waits between taps
+(about 7 s a step) give something to do or watch, or shorten them; 4 Épinal herons, not grey scribbles;
+5 calm the fields: fewer, larger plots (they outweighed the flight in thumbnails). Fun mild: one tap then
+waiting; make choices matter (boats both ways, so order is the puzzle). Sound: peak -2.3 dB, fine. Words:
+rules 51 words, cut to 40; line 2 26 words; the demo said "let the water down" while the goal is lifting
+boats; "Every boat up or down by dusk" unclear. Playtest: little moved in the first 3 s (about 2% of the
+screen); one of four first touches (a drag in the fields) drew no answer.
+
+What the polisher changed (the last round before landing):
+
+1. **The gauge.** The keepers' staff at the top gate is drawn again, large, in a detail circle up in the sky
+   over the long pound with a leader line down to it, as an engineer's plate draws a detail: a white board
+   with a bold E for each lockful, its foot painted red below the mud line, the pound's water lapping at
+   it. Every lockful drawn into the flight takes the water down one mark (about 13 pt on a phone). As it
+   comes within two and a half lockfuls of the red, a heron comes flying in over the circle; in the mud
+   the water leaves the circle for cracked mud and a heron walks into it.
+2. **The gate to tap.** The keeper at the gate the next boat waits at is drawn about three times larger
+   (about 45 pt), in a deep blue smock and red bonnet, waving his free arm over his head; his beam, painted
+   red and thicker, lifts and dips as he leans on it.
+3. **The waits.** Paddles, leaves and hauling are quicker: a step from tap to the boat at rest in the next
+   chamber is about 3.5 s, not 6; the first go is won in about 21 s of play. The day's length follows.
+4. **Herons** cut as the sheets cut birds: a few big flat pieces, slate-blue wing with black quills, a
+   hatched grey back, a white neck with its streak, the black plume, a yellow dagger bill, long legs; one
+   large in the gauge's circle, where nothing is behind it.
+5. **The fields**: half as many strips, plots about twice as wide, fewer vines, faint stubble hatching and
+   buff fallow, so the plain no longer outweighs the flight.
+6. **Choices.** From the second go there are boats both ways (one up, one down), so which goes first and
+   where they pass is the puzzle; the third go draws from both-ways and two-boat days.
+7. **Every touch answers** where it lands within a frame: on a gate, a gold glint and the pawl's clicks; off
+   the gates, a drop's broken rings and its sound. A touch far from every gate no longer works the nearest.
+8. **Motion from the first second**: the water's rows drift in every chamber and the basin, the plane trees
+   lean in the wind, the clouds cross the sky, and the sheet is pulled again five times a second, each
+   pull's stencils a hair off the last (as a run of prints is). The kit's playtest (merged into a scratch
+   worktree only) measured 2.2 to 3.1% of the screen moving each second of the first ten (was 1.0 before
+   the pulls), and all four first touches answered in 17 ms with sound.
+9. **Words.** Rules 40 words, one question, "The rules are above." at the end; the demo says "Tap a gate to
+   lift the boat." (or "to lower the boat" when the waiting boat comes down).
+10. **Sound** a little louder: -15.9 LUFS on the start plan, true peak -4.1 dBFS in the WAV.
+
+Left open: the flying heron is small (about 35 pt) and reads as a bird more than as a heron; a go is not
+ended early when it can no longer be won (it runs on to dusk); the spill plan's curtain is brief now that
+water runs faster; a second fresh critic didn't see this round.

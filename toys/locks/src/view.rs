@@ -6,7 +6,7 @@
 //! 300 m long and 21.5 m high). A point `s` metres along from the bottom gate and `z` high lands at
 //! `(G0 + s CW / PITCH, ZY0 + z KZ)` in sheet units, the sheet 10.4 units across a phone.
 
-use crate::flight::{h, GATES, PITCH};
+use crate::flight::{coping, GATES, PITCH};
 
 /// The bottom gate's place across the sheet, and the width a chamber takes.
 pub const G0: f64 = -3.95;
@@ -60,9 +60,10 @@ pub fn at(s: f64, z: f64) -> [f64; 2] {
     [G0 + s * CW / PITCH, ZY0 + z * KZ]
 }
 
-/// Where gate `g` shows (its leaf's middle), in sheet units.
+/// Where gate `g` is worked, in sheet units: its balance beam over the coping, where its keeper stands
+/// (the leaf below it counts too: `gate_hit`).
 pub fn gate_at(g: usize) -> [f64; 2] {
-    at(PITCH * g as f64, h(g) + 0.3)
+    at(PITCH * g as f64 + 11.0, coping(g + 1) + 0.35)
 }
 
 /// The gate a finger at `u` (sheet units) means: the nearest, the climb's height counting for less than
@@ -78,6 +79,14 @@ pub fn gate_near(u: [f64; 2]) -> usize {
         .unwrap_or(0)
 }
 
+/// The gate a finger at `u` means, if it's near enough one to mean any (about a gate's pitch and a half).
+pub fn gate_hit(u: [f64; 2]) -> Option<usize> {
+    let g = gate_near(u);
+    let a = gate_at(g);
+    let (dx, dy) = (a[0] - u[0], (a[1] - u[1]) * 0.5);
+    (dx * dx + dy * dy < 1.25 * 1.25).then_some(g)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +95,12 @@ mod tests {
     fn each_gate_is_its_own_nearest() {
         for g in 0..GATES {
             assert_eq!(gate_near(gate_at(g)), g);
+            assert_eq!(gate_hit(gate_at(g)), Some(g));
         }
+    }
+
+    #[test]
+    fn the_fields_are_no_gate() {
+        assert_eq!(gate_hit([-4.0, 4.0]), None);
     }
 }

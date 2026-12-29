@@ -56,8 +56,10 @@ each chamber's water stands at its true height beside the next; heights are draw
 than lengths so each step shows. The long pound is drawn cut through at the top gate and then running back
 in perspective toward the Montagne Noire; the mud flats along its banks are drawn wider than they would be,
 so its water's fall shows (the real pound would lose centimetres). Time runs fast: a
-chamber fills in seconds, not minutes. The long pound's area is set at 24 chambers so the gauge moves
-(the real pound is 54 km long); its mud line, its feed rate and the dry summer's slower feed are ours. The
+chamber fills in about a second, not minutes, and a boat is through a gate in two. The long pound's area is
+set at 24 chambers so the gauge moves (the real pound is 54 km long); the keepers' staff is drawn three
+times larger in its own detail circle, as engineers' plates draw details, one bold mark a lockful, its red
+foot the mud line (a real staff is marked in centimetres); its mud line, its feed rate and the dry summer's slower feed are ours. The
 chambers' freeboard (0.55 m), floors and the barques' draught are ours. The game's goes, the dusk, the
 search that sets each go (`solve.rs`, which keeps to taps that leave every chamber empty or full) are the
 toy's.

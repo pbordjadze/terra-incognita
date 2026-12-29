@@ -202,7 +202,7 @@ impl Boats {
         let Some(g) = self.b[i].gate() else {
             return;
         };
-        if flight.gates[g].open < 0.98 || !self.ready(flight, i, g) {
+        if flight.gates[g].open < 0.75 || !self.ready(flight, i, g) {
             return;
         }
         let to = self.b[i].next();
@@ -229,8 +229,8 @@ impl Boats {
         };
         let left = target - b.s;
         // hauled through: a quick start, slowing into the chamber
-        let want = (left * 2.2).clamp(-16.0, 16.0);
-        b.v += (want - b.v) * (1.0 - (-dt / 0.4).exp());
+        let want = (left * 3.4).clamp(-26.0, 26.0);
+        b.v += (want - b.v) * (1.0 - (-dt / 0.22).exp());
         b.s += b.v * dt;
         b.region = region_at(b.s);
         if let State::Moving { to, .. } = b.state {
@@ -238,7 +238,7 @@ impl Boats {
                 if b.region == to {
                     b.state = State::Leaving;
                 }
-            } else if (target - b.s).abs() < 1.5 && b.v.abs() < 3.0 {
+            } else if (target - b.s).abs() < 1.5 && b.v.abs() < 5.0 {
                 b.s = target;
                 b.v = 0.0;
                 b.region = to;
