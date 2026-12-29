@@ -93,31 +93,38 @@ impl Chess {
 
     /// The table's events heard and felt.
     fn hear(&mut self, ctx: &mut Ctx) {
+        // the phone is felt only once someone plays: the toy playing itself is heard, never felt
+        let felt = !self.table.alone;
+        let mut feel = |h: Haptic| {
+            if felt {
+                ctx.feel(h);
+            }
+        };
         for e in std::mem::take(&mut self.table.events) {
             match e {
                 Ev::Lift { .. } => {
                     self.sound.hit(Hit::Lift { x: 0.5 });
-                    ctx.feel(Haptic::Tick);
+                    feel(Haptic::Tick);
                 }
                 Ev::Set { piece, x } => {
                     self.sound.hit(Hit::Knock {
                         weight: weight(piece),
                         x,
                     });
-                    ctx.feel(Haptic::Soft);
+                    feel(Haptic::Soft);
                 }
                 Ev::Take { piece, x } => {
                     self.sound.hit(Hit::Take {
                         weight: weight(piece),
                         x,
                     });
-                    ctx.feel(Haptic::Firm);
+                    feel(Haptic::Firm);
                 }
                 Ev::Castle => self.sound.hit(Hit::Tune(bassoon::Tune::Castle)),
                 Ev::Promote => self.sound.hit(Hit::Tune(bassoon::Tune::Promote)),
                 Ev::Check => {
                     self.sound.hit(Hit::Tune(bassoon::Tune::Check));
-                    ctx.feel(Haptic::Firm);
+                    feel(Haptic::Firm);
                 }
                 Ev::Over { winner } => self.sound.hit(Hit::Tune(match winner {
                     Some(w) => bassoon::Tune::Mate(w >> 3),
@@ -132,7 +139,7 @@ impl Chess {
                 Ev::Candle { strength, .. } => {
                     self.sound
                         .hit(Hit::Tune(bassoon::Tune::Candle(strength as u8)));
-                    ctx.feel(Haptic::Tick);
+                    feel(Haptic::Tick);
                 }
                 Ev::Tick { .. } => {
                     self.tock = !self.tock;

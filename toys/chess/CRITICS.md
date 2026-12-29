@@ -38,3 +38,19 @@ What the maker changed:
 - **Liveliness:** the Opera Game's first move in its first second and one every 1.6 s.
 - **The end, shown:** `plans/ending.json` puts the Opera Game two moves from mate: the queen given up on b8, the
   rook mating on d8, Black's king tipped, White's lamp up, a third stroke in White's tally.
+
+Then, in the same round (a second fixer, after the first was stopped):
+- **The mate as a moment:** the winner's king is lifted off the table (bigger, his shadow long), the beaten
+  king lies tipped on a square stained cinnabar with an inked edge; the winner's islander hops on his stool
+  and the loser's slumps, each card moved on its pin as Smallfilms moved theirs; the tally strokes half as
+  big again.
+- **Prizes clear of the board:** one row along the taker's edge, outside the gilt border, the right way up
+  for the player who took them; on an iPad, in the gap between the islander and the light.
+- **Pieces by stature,** as the Lewis pieces are: the kings the tallest, then the queens, the pawns least,
+  so the ranks read apart at phone size.
+- **The last move stronger:** deeper ochre on both squares, a pencil arrow half as thick again.
+- **Words:** "Alone, you play the old islander by the candle. Touch the candle to make him stronger; past
+  the tallest it becomes a lamp, and a friend plays that side."
+- The phone is felt only once someone plays (the toy playing itself buzzed it in its first second).
+- Evidence refreshed: start.mp4 (with sound, about -18 LUFS, the bassoon's harmonics plain in its
+  spectrum), still-turn, still-mate, still-ending, still-knight-lifted.
