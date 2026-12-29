@@ -7,6 +7,7 @@
 //! kirigami cut-outs were shot (`cut.rs`, `scene.rs`, `camera.rs`), and heard close (`sound.rs`).
 
 pub mod camera;
+pub mod count;
 pub mod cut;
 pub mod engine;
 pub mod game;

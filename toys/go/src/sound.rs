@@ -5,8 +5,9 @@
 //! brighter and lighter than slate, a hard "thwack" with the small second tap of the stone settling.
 //! Fingers in a bowl are many small clicks of stone on stone in a wooden bowl; prisoners dropped into a
 //! lid clatter on its thin wood. From the cinema's narimono, the hyoshigi's two wooden clappers mark the
-//! game's beginning and, struck faster and faster, its count's end. Made from impulses, resonators and
-//! noise here; nothing is recorded.
+//! game's beginning and, struck faster and faster, its count's end. Between the moves the room is never
+//! quite silent: its air, and far off a projector's flutter at sixteen frames a second, as the cinema
+//! was. Made from impulses, resonators and noise here; nothing is recorded.
 
 use crate::table::Event;
 use std::sync::{Arc, Mutex};
@@ -148,6 +149,12 @@ struct Room {
     echo: Vec<f32>,
     echo_at: usize,
     lp: [f32; 2],
+    /// The room between the stones: its air (pink noise, low and soft, a little different each side),
+    /// and far off, the cinema's projector at its sixteen frames a second, its shutter's flutter.
+    pink: [voice::Pink; 2],
+    air: [f32; 2],
+    reel: [f32; 2],
+    shutter: f32,
 }
 
 impl Room {
@@ -164,6 +171,10 @@ impl Room {
             echo: vec![0.0; 2 * 4096],
             echo_at: 0,
             lp: [0.0; 2],
+            pink: [voice::Pink::default(), voice::Pink::default()],
+            air: [0.0; 2],
+            reel: [0.0; 2],
+            shutter: 0.0,
         }
     }
 
@@ -210,6 +221,19 @@ impl Room {
         }
     }
 
+    /// The count's end: the clappers struck faster and faster, then a last pair.
+    fn clappers(&mut self) {
+        let mut t = 0.0;
+        let mut gap = 0.32;
+        for _ in 0..12 {
+            self.later(t, Kind::Clapper, 0.7, 0.0);
+            t += gap;
+            gap = (gap * 0.8).max(0.06);
+        }
+        self.later(t + 0.4, Kind::Clapper, 1.0, 0.0);
+        self.later(t + 0.65, Kind::Clapper, 1.0, 0.0);
+    }
+
     fn hear(&mut self, e: Event) {
         match e {
             Event::Click { hard, white, pan } => {
@@ -253,26 +277,39 @@ impl Room {
                 self.knock(kind, 0.4, pan);
             }
             Event::Mark => self.knock(Kind::Bowl, 0.25, 0.0),
+            // a paper counter laid on the mat: a soft, dry tap
+            Event::Tally { pan, .. } => self.knock(Kind::Lid, 0.18, pan),
             Event::Incense { level, .. } => {
                 self.knock(Kind::Lid, 0.2 + 0.15 * level.min(2) as f32, 0.0)
             }
-            Event::Result(_) => {
-                // the clappers struck faster and faster, then a last pair
-                let mut t = 0.0;
-                let mut gap = 0.32;
-                for _ in 0..12 {
-                    self.later(t, Kind::Clapper, 0.7, 0.0);
-                    t += gap;
-                    gap = (gap * 0.8).max(0.06);
-                }
-                self.later(t + 0.4, Kind::Clapper, 1.0, 0.0);
-                self.later(t + 0.65, Kind::Clapper, 1.0, 0.0);
-            }
+            Event::Result(_) => self.clappers(),
             Event::Begin => {
                 self.knock(Kind::Clapper, 0.9, 0.0);
                 self.later(0.22, Kind::Clapper, 0.9, 0.0);
             }
         }
+    }
+
+    /// The quiet room: never silent between moves.
+    fn room(&mut self) -> (f32, f32) {
+        let sr = self.rate;
+        let a = 1.0 - (-std::f32::consts::TAU * 260.0 / sr).exp();
+        let b = 1.0 - (-std::f32::consts::TAU * 2600.0 / sr).exp();
+        let mut out = [0.0; 2];
+        self.shutter = (self.shutter + 16.0 / sr).fract();
+        // the shutter's blade passes twice a frame: a soft flutter, not a click
+        let blade = (std::f32::consts::TAU * 2.0 * self.shutter).sin();
+        let flutter = 0.55 + 0.45 * blade * blade;
+        for (c, o) in out.iter_mut().enumerate() {
+            let w = self.noise.white();
+            let p = self.pink[c].tick(w);
+            self.air[c] = voice::rest(self.air[c] + (p - self.air[c]) * a);
+            // the reel's hiss: what's above the air's low band, softened
+            self.reel[c] = voice::rest(self.reel[c] + (w - self.reel[c]) * b);
+            let hiss = self.reel[c] - self.air[c];
+            *o = self.air[c] * 0.012 + hiss * 0.0035 * flutter;
+        }
+        (out[0], out[1])
     }
 
     fn sample(&mut self) -> (f32, f32) {
@@ -348,7 +385,12 @@ impl Synth for Room {
             self.echo[2 * at + 1] = voice::rest(r + self.lp[1] * 0.3);
             self.echo_at = (at + 1) % n;
             self.clock = self.clock.wrapping_add(1);
-            voice::put(frame, voice::soft(ol * 0.17), voice::soft(or * 0.17));
+            let (al, ar) = self.room();
+            voice::put(
+                frame,
+                voice::soft(ol * 0.17 + al),
+                voice::soft(or * 0.17 + ar),
+            );
         }
     }
 }
@@ -374,7 +416,9 @@ mod tests {
         for _ in 0..40 {
             synth.render(&mut buf, 2, 48_000.0);
         }
-        assert!(buf.iter().all(|&x| x == 0.0 || x.abs() < 1e-6));
+        // only the room is left: quiet, but there
+        let quiet = buf.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        assert!(quiet < 0.03 && quiet > 1e-4, "the room: {quiet}");
     }
 
     #[test]

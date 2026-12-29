@@ -30,6 +30,9 @@ pub struct Engine {
     rng: Rng,
     /// Work spent on the thought so far (moves), for the toy's measure.
     pub spent: u64,
+    /// Each empty point's area, and each area's walls (1 Black's, 2 White's, 3 both) and size.
+    region: Vec<u16>,
+    walls: Vec<(u8, u16)>,
 }
 
 impl Engine {
@@ -41,6 +44,8 @@ impl Engine {
             level: 1,
             rng: Rng::new(seed ^ 0x5eed),
             spent: 0,
+            region: vec![u16::MAX; CELLS],
+            walls: Vec::with_capacity(CELLS),
         }
     }
 
@@ -81,11 +86,25 @@ impl Engine {
         Some(self.decide(game, spread))
     }
 
-    /// The move: the most visited (or, spread over the best few, chosen by visits), passed instead
-    /// when, after the other side's pass, it would only fill a point already settled (under territory scoring a stone
-    /// in your own territory, or a dead one in theirs, costs a point).
+    /// The move: the most visited (or, spread over the best few, chosen by visits) of the moves that
+    /// still do something. The search counts by area, and by area a stone in your own territory or a
+    /// hopeless one in theirs costs nothing, so it plays them as readily as any other when the result is
+    /// already clear; by the Japanese count each costs a point, and no player makes them. So a move the
+    /// playouts say only fills a point already settled is left out, and when nothing else is left the
+    /// computer passes.
     fn decide(&mut self, game: &Game, spread: usize) -> Move {
-        let moves = self.tree.moves();
+        let b = &game.board;
+        let mut moves = self.tree.moves();
+        let all: f32 = moves.iter().map(|m| m.1.max(0.0)).sum::<f32>().max(1.0);
+        // once the result is clear either way, the search can no longer tell its moves apart (they all
+        // win, or all lose): then only a point still in doubt, a capture or a save is worth a stone
+        let rate = moves.first().map_or(0.5, |m| m.2);
+        self.regions(b);
+        let late = b.empties().len() * 10 < b.size() * b.size() * 4;
+        let clear = late && (!(0.1..=0.9).contains(&rate) || b.passes > 0);
+        moves.retain(|m| m.0 != PASS && !self.settled(b, m.0) && !(clear && self.decided(b, m.0)));
+        // a move almost never tried is no move: the search had better things to look at, and none left
+        moves.retain(|m| m.1 > all * 0.004);
         let mut top: Vec<(u16, f32, f32)> = moves.into_iter().take(spread.max(1)).collect();
         if spread > 1 {
             top.retain(|m| m.1 > 0.0);
@@ -102,49 +121,133 @@ impl Engine {
                 }
             }
         }
-        let b = &game.board;
-        if pick == PASS || self.settled(b, pick) {
+        if pick == PASS {
             return Move::Pass;
         }
         game.move_at(pick)
     }
 
-    /// Whether playing at `p` only fills a point the playouts already give to one side, late in the game.
-    /// Before the other side has passed, only far from its last move and surer still (a move near it may
-    /// be the answer to an invasion).
-    fn settled(&self, b: &Board, p: u16) -> bool {
-        let size = b.size() * b.size();
-        if b.empties().len() * 10 > size * 4 {
+    /// How surely the playouts give point `p` to `c` at the end (0..1; a half when never seen).
+    pub fn owned(&self, p: u16, c: Color) -> f32 {
+        let (bl, wh) = (
+            self.tree.black_end[p as usize] as f32,
+            self.tree.white_end[p as usize] as f32,
+        );
+        if bl + wh < 1.0 {
+            return 0.5;
+        }
+        if c == Color::Black {
+            bl / (bl + wh)
+        } else {
+            wh / (bl + wh)
+        }
+    }
+
+    /// Finds the board's empty areas, and which side's stones wall each in (a stone the playouts give
+    /// to the other side counts as theirs: a dead stone inside a territory doesn't open it).
+    fn regions(&mut self, b: &Board) {
+        self.region.fill(u16::MAX);
+        self.walls.clear();
+        let mut stack = Vec::with_capacity(64);
+        for start in b.points() {
+            if b.get(start) != EMPTY || self.region[start as usize] != u16::MAX {
+                continue;
+            }
+            let id = self.walls.len() as u16;
+            let (mut walls, mut size) = (0u8, 0u16);
+            self.region[start as usize] = id;
+            stack.push(start);
+            while let Some(p) = stack.pop() {
+                size += 1;
+                for q in b.around(p) {
+                    match b.get(q) {
+                        EMPTY if self.region[q as usize] == u16::MAX => {
+                            self.region[q as usize] = id;
+                            stack.push(q);
+                        }
+                        EMPTY => {}
+                        c @ (BLACK | WHITE) => {
+                            let col = if c == BLACK {
+                                Color::Black
+                            } else {
+                                Color::White
+                            };
+                            let alive = self.owned(q, col) >= 0.25;
+                            let as_black = (col == Color::Black) == alive;
+                            walls |= if as_black { 1 } else { 2 };
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            self.walls.push((walls, size));
+        }
+    }
+
+    /// Whether the point `p` is already one side's more often than not by far, and a stone there takes
+    /// or saves nothing.
+    fn decided(&self, b: &Board, p: u16) -> bool {
+        if saves_or_takes(b, p) {
             return false;
         }
-        let sure = if b.passes > 0 {
-            0.93
-        } else {
-            let near = b.last.is_some_and(|q| {
-                let ((x, y), (u, v)) = (b.xy(p), b.xy(q));
-                x.abs_diff(u) + y.abs_diff(v) <= 3
-            });
-            if near {
-                return false;
-            }
-            0.97
-        };
+        let mine = self.owned(p, b.to_play);
+        !(0.2..=0.8).contains(&mine)
+    }
+
+    /// Whether a stone at `p` only fills a point already settled: one of the mover's own (no live stone
+    /// of the other side within two lines that it might be answering), or one surely the other side's.
+    /// A capture, or a save of a chain in atari, is never settled.
+    pub fn settled(&self, b: &Board, p: u16) -> bool {
         let me = b.to_play;
-        // a capture or a save is never "settled"
-        for q in b.around(p) {
-            let c = b.get(q);
-            if (c == BLACK || c == WHITE) && b.atari_at(q) == Some(p) {
-                return false;
+        if saves_or_takes(b, p) {
+            return false;
+        }
+        // an empty area walled only by the mover's stones (and the edge, and stones of theirs the
+        // playouts call dead) is the mover's territory; one walled only by theirs and too small to live
+        // in is theirs
+        let r = self.region[p as usize] as usize;
+        if let Some(&(walls, size)) = self.walls.get(r) {
+            let mine = if me == Color::Black { 1 } else { 2 };
+            if walls == mine || (walls == 3 - mine && size <= 8) {
+                return true;
             }
         }
-        let (bl, wh) = (
-            self.tree.black_end[p as usize],
-            self.tree.white_end[p as usize],
-        );
-        let all = (bl + wh).max(1) as f32;
-        let mine = if me == Color::Black { bl } else { wh } as f32 / all;
-        mine > sure || mine < 1.0 - sure
+        // open boards are fuzzier: be surer before leaving a move out
+        let open = b.empties().len() as f32 / (b.size() * b.size()) as f32;
+        let sure = if open > 0.6 { 0.97 } else { 0.9 };
+        let mine = self.owned(p, me);
+        if mine < 1.0 - sure {
+            return true;
+        }
+        if mine < sure {
+            return false;
+        }
+        // in the mover's own ground: settled unless a live stone of theirs is near (an invasion to answer,
+        // a cut to mend)
+        let (x, y) = b.xy(p);
+        let n = b.size();
+        let them = me.other().cell();
+        for v in y.saturating_sub(2)..(y + 3).min(n) {
+            for u in x.saturating_sub(2)..(x + 3).min(n) {
+                if u.abs_diff(x) + v.abs_diff(y) > 2 {
+                    continue;
+                }
+                let q = b.at(u, v);
+                if b.get(q) == them && self.owned(q, me.other()) > 0.2 {
+                    return false;
+                }
+            }
+        }
+        true
     }
+}
+
+/// Whether a stone at `p` takes a chain in atari or saves one (gives it a liberty back).
+fn saves_or_takes(b: &Board, p: u16) -> bool {
+    b.around(p).into_iter().any(|q| {
+        let c = b.get(q);
+        (c == BLACK || c == WHITE) && b.atari_at(q) == Some(p)
+    })
 }
 
 /// The dead-stone estimate at the end, done in slices: playouts from the stopped position, each point's

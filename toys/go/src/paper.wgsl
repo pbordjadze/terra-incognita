@@ -1,6 +1,6 @@
 // The papers on the stand, as the camera saw them: each piece's sheet (its grey, its fibre, one sheet a
 // little unlike the next) and what was drawn on it in pen and brush before it was cut: the kaya's grain,
-// a turned bowl's rings, the tatami's rush, slate's dull face, the clam shell's stripes, a sleeve's kasuri.
+// a turned bowl's rings, the tatami's rush, black paper's flat face, the clam shell's stripes, a sleeve's kasuri.
 // Everything is a grey: the film saw only grey (and orthochromatic stock saw kaya's yellow darker than
 // the eye does).
 
@@ -108,11 +108,10 @@ fn hatch(q: vec2<f32>, aa: f32) -> f32 {
   else if (kind == 2) { ink = rings(q, aa, seed); }
   else if (kind == 3) { ink = tatami(q, aa, seed); }
   else if (kind == 4) {
-    // slate: dull, the brush's crescent of light on the side toward the lamps
-    let c = length(rn - vec2<f32>(-0.18, -0.2));
-    let crescent = smoothstep(0.82, 0.62, c) * smoothstep(0.42, 0.62, c);
-    light = crescent * 0.22 * smoothstep(0.1, -0.5, rn.x + rn.y);
-    tone += (vnoise(q * 0.6 + seed) - 0.5) * 0.04;
+    // slate: a flat sheet of black paper, no shine; only its fibres, and the cut edge a hair lighter
+    // where the scissors crushed the sheet
+    tone += (vnoise(q * 0.6 + seed) - 0.5) * 0.05 + (vnoise(q * 2.3 + seed * 1.7) - 0.5) * 0.03;
+    light = 0.07 * smoothstep(0.86, 0.99, length(rn));
   } else if (kind == 5) {
     // shell: the clam's fine stripes across, a shade toward the rim
     let y = q.y + 1.5 * sin(q.x * 0.15 + seed);

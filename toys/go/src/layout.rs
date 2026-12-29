@@ -19,7 +19,7 @@ pub struct Place {
     pub lid: [f64; 2],
     /// The incense burner (the computer's strength, lit while it plays this side).
     pub incense: [f64; 2],
-    /// Where a pass is laid: a stone on the board's rim by this player's edge.
+    /// Where the other player's pass is laid: a stone handed onto the rim of this player's lid.
     pub pass: [f64; 2],
     /// The bowls' radius.
     pub r: f64,
@@ -29,10 +29,56 @@ pub struct Place {
     pub shoulder: [f64; 2],
     /// This player's "up" (toward the board) on the screen.
     pub up: [f64; 2],
-    /// White's komi counters lie here (six and a half), between the bowl and the board.
-    pub komi: [[f64; 2]; 7],
+    /// The tally between the bowls and the board: where its first counter lies, the step from one
+    /// counter to the next along a row, and from one row to the next (toward the player). White's komi
+    /// counters (six and a half) are the first seven of his.
+    pub tally0: [f64; 2],
+    pub tally_along: [f64; 2],
+    pub tally_row: [f64; 2],
+    /// How wide a row may be and how far apart rows are (points), and a counter's radius at its widest.
+    pub tally_width: f64,
+    pub tally_gap: f64,
     pub komi_r: f64,
 }
+
+impl Place {
+    /// How a tally of `n` counters is laid: counters a row (in fives), and the step between them.
+    pub fn tally_shape(&self, n: usize) -> (usize, f64) {
+        let rows = 2;
+        let per_row = n.div_ceil(rows).div_ceil(5).max(2) * 5;
+        // a fifth of a step between each five
+        let span = per_row as f64 + (per_row / 5 - 1) as f64 * 0.4;
+        let step = (self.komi_r * 2.4)
+            .min(self.tally_width / span)
+            .min(self.tally_gap);
+        (per_row, step)
+    }
+
+    /// Where the `i`th of `n` counters of this player's tally lies (screen points).
+    pub fn tally(&self, i: usize, n: usize) -> [f64; 2] {
+        let (per_row, step) = self.tally_shape(n);
+        let (row, col) = (i / per_row, i % per_row);
+        let along = (col as f64 + (col / 5) as f64 * 0.4) * step;
+        let down = row as f64 * step;
+        [
+            self.tally0[0] + self.tally_along[0] * along + self.tally_row[0] * down,
+            self.tally0[1] + self.tally_along[1] * along + self.tally_row[1] * down,
+        ]
+    }
+
+    /// A tally counter's radius, for a tally of `n`.
+    pub fn tally_r(&self, n: usize) -> f64 {
+        self.tally_shape(n).1 / 2.4
+    }
+
+    /// White's komi counters, where they lie while the game is played.
+    pub fn komi_at(&self, i: usize) -> [f64; 2] {
+        self.tally(i, KOMI_TALLY)
+    }
+}
+
+/// The tally the komi counters are laid for while the game is played (and the count's, when smaller).
+pub const KOMI_TALLY: usize = 20;
 
 #[derive(Clone, Debug)]
 pub struct Layout {
@@ -69,7 +115,7 @@ impl Layout {
         let bl = gaps * ALONG_MM + 2.0 * MARGIN_MM;
         // across is the screen's short way when upright; when sideways the board turns with the seats
         let (short, long) = if sideways { (h, w) } else { (w, h) };
-        let k = (short * 0.95 / bw).min(long * 0.56 / bl);
+        let k = (short * 0.95 / bw).min(long * 0.66 / bl);
         let seats_all = Seats::facing(2, size);
         let half_screen = if sideways {
             [bl * k * 0.5, bw * k * 0.5]
@@ -86,30 +132,39 @@ impl Layout {
         let r = (short * 0.15).min(deep * 0.36).max(8.0);
         // the band between the bowls and the board
         let band = (deep * 0.5 + r + deep) * 0.5;
-        let komi_r = ((deep - deep * 0.5 - r) * 0.32).clamp(4.0, 12.0);
+        let komi_r = ((deep - deep * 0.5 - r) * 0.32).clamp(4.0, 12.0 * (short / 390.0).max(1.0));
+        // the room the tally has between the bowls' tops and the board's edge, two rows of it
+        let gap = ((deep - (deep * 0.5).max(r + 4.0) - r) * 0.48).max(4.0);
         let place = |s: &Seat| {
             let [across, _] = s.size();
             let y = (deep * 0.5).max(r + 4.0);
-            let komi = std::array::from_fn(|i| {
-                s.to_screen([across * 0.2 + i as f64 * komi_r * 2.4, band])
-            });
+            let first = [across * 0.1, band + gap * 0.5];
+            let o = s.to_screen(first);
+            let unit = |d: [f64; 2]| {
+                let q = s.to_screen([first[0] + d[0], first[1] + d[1]]);
+                [q[0] - o[0], q[1] - o[1]]
+            };
             Place {
                 bowl: s.to_screen([across * 0.72, y]),
                 lid: s.to_screen([across * 0.40, y]),
                 incense: s.to_screen([across * 0.14, y]),
-                pass: s.to_screen([across * 0.5, deep + MARGIN_MM * k * 0.5]),
+                pass: s.to_screen([across * 0.40, y + r * 0.98]),
                 r,
                 angle: s.angle(),
                 shoulder: s.to_screen([across * 0.66, -deep * 0.9 - r]),
                 up: s.edge.up(),
-                komi,
+                tally0: o,
+                tally_along: unit([1.0, 0.0]),
+                tally_row: unit([0.0, -1.0]),
+                tally_width: across * 0.8,
+                tally_gap: gap,
                 komi_r,
             }
         };
         let seats = [place(seats_all.seat(0)), place(seats_all.seat(1))];
         let black = seats_all.seat(0);
         let across = black.size()[0];
-        let sr = ((deep - deep * 0.5 - r) * 0.3).clamp(6.0, 14.0);
+        let sr = ((deep - deep * 0.5 - r) * 0.3).clamp(6.0, 14.0 * (short / 390.0).max(1.0));
         let sizes = [0.4, 0.5, 0.6].map(|f| black.to_screen([across * f, band]));
         Layout {
             size,

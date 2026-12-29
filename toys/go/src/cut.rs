@@ -170,7 +170,7 @@ impl Stand {
     /// A round piece (a stone, a bowl) cut round `c` with radii `r`: fanned from its middle, which every
     /// snip can see, so no clipping is needed however the scissors wandered.
     pub fn disc(&mut self, c: [f32; 2], r: [f32; 2], turn: f32, look: Look, lift: f32) {
-        let n = ((r[0].max(r[1]) / self.ppp * 0.9) as usize).clamp(12, MAX_CORNERS - 1);
+        let n = ((r[0].max(r[1]) / self.ppp * 0.9) as usize).clamp(12, MAX_CORNERS / 2);
         let mut ring = std::mem::take(&mut self.moved);
         ellipse(c, r, n, look.seed, &mut ring);
         self.cut(&ring, look.seed);
@@ -258,7 +258,9 @@ impl Stand {
         if !perim.is_finite() || perim < 1.0 {
             return;
         }
-        let step = (3.2 * self.ppp).max(perim / MAX_CORNERS as f32);
+        // each side takes at least one snip, so the snips past those are what the corners have to spare
+        let spare = MAX_CORNERS.saturating_sub(n).max(1) as f32;
+        let step = (3.2 * self.ppp).max(perim / spare);
         let wobble = 0.35 * self.ppp;
         let mut k = 0usize;
         for i in 0..n {

@@ -4,9 +4,10 @@
 //! Japanese way (the dead stones into the lids, the prisoners filled into the other side's territory,
 //! what is left of each territory counted, komi to White). No drawing here: `scene.rs` draws it.
 
+use crate::count::Counter;
 use crate::engine::{Census, Engine, SLICE};
 use crate::game::board::{BLACK, CELLS, EMPTY, WHITE};
-use crate::game::score::{count, Count, Owner};
+use crate::game::score::Count;
 use crate::game::{Color, Game, Move, Phase, Rules};
 use crate::hand::Arm;
 use crate::layout::{Layout, Thing};
@@ -36,6 +37,8 @@ pub enum Event {
     Fill { white: bool, pan: f32 },
     /// A chain marked dead or alive again at the count.
     Mark,
+    /// A counter laid in a side's tally at the count.
+    Tally { seat: usize, pan: f32 },
     /// The count is done: the winner's seat (None for a jigo).
     Result(Option<usize>),
     /// A game begun by a touch.
@@ -77,16 +80,25 @@ pub enum Stage {
         census: Option<Box<Census>>,
         dead: Vec<bool>,
         agreed: [bool; 2],
+        /// Seconds since the dead were last marked: a person who leaves them be agrees.
+        quiet: f64,
     },
-    /// Counting: the dead stones off to the lids, the prisoners filled in, `t` seconds in.
+    /// Counting: the dead stones off to the lids, the prisoners filled in, then what is left of each
+    /// side's territory (and any prisoners left over) taken up as counters into its tally, `t` seconds in.
     Count {
         count: Count,
         dead: Vec<bool>,
         fills: Vec<(u16, bool)>,
+        tally: Vec<Counter>,
+        /// Counters in each side's tally at the end (White's komi among them).
+        tally_n: [usize; 2],
         t: f64,
         done: bool,
     },
 }
+
+/// Seconds without a mark after which the dead stones as marked are agreed.
+const AGREE_AFTER: f64 = 4.0;
 
 /// The most stones in flight at once.
 const MOST_FLIGHTS: usize = 64;
@@ -110,7 +122,7 @@ pub struct Table {
     /// The point the computer's arm is carrying its stone to, and the move.
     carrying: [Option<Move>; 2],
     /// A small wait after each move before the computer's arm moves (seconds).
-    wait: f64,
+    pub wait: f64,
     /// The demo: the computer playing itself until a touch.
     pub demo: bool,
     /// Seconds the table has run.
@@ -183,7 +195,7 @@ impl Table {
         ((q[0] / self.at.size[0].max(1.0)) * 2.0 - 1.0).clamp(-1.0, 1.0) as f32
     }
 
-    fn fly(&mut self, f: Flight) {
+    pub(crate) fn fly(&mut self, f: Flight) {
         if self.flights.len() < MOST_FLIGHTS {
             self.flights.push(f);
         }
@@ -207,8 +219,9 @@ impl Table {
         self.engine.forget();
         match m {
             Move::Pass => {
+                // handed onto the rim of the other player's lid
                 self.passes[s] += 1;
-                let at = self.at.seats[s].pass;
+                let at = self.at.seats[1 - s].pass;
                 self.events.push(Event::Pass { seat: s });
                 self.events.push(Event::Click {
                     hard: 0.25,
@@ -217,7 +230,7 @@ impl Table {
                 });
             }
             Move::Play(..) => {
-                self.passes = [0; 2];
+                self.take_back_passes();
                 let p = self.game.point(m).unwrap_or(0);
                 let at = self.screen(p);
                 self.last_set = Some((p, self.t));
@@ -259,6 +272,44 @@ impl Table {
         true
     }
 
+    /// Play goes on after a pass: the pass stones go back to their bowls.
+    fn take_back_passes(&mut self) {
+        for s in 0..2 {
+            for _ in 0..self.passes[s].min(3) {
+                self.fly(Flight {
+                    from: self.at.seats[1 - s].pass,
+                    to: self.at.seats[s].bowl,
+                    white: s == 1,
+                    t: 0.0,
+                    dur: 0.45,
+                    lid: None,
+                });
+            }
+        }
+        self.passes = [0; 2];
+    }
+
+    /// The side to move passes (a person's tap on the other player's lid, or the computer's hand).
+    pub fn pass_for(&mut self, s: usize) {
+        if seat(self.to_play()) != s || self.carrying[s].is_some() {
+            self.events.push(Event::Rattle { seat: s });
+            return;
+        }
+        if let Side::Engine(_) = self.sides[s] {
+            self.sides[s] = Side::Person;
+            self.arms[s].withdraw();
+        }
+        self.fly(Flight {
+            from: self.at.seats[s].bowl,
+            to: self.at.seats[1 - s].pass,
+            white: s == 1,
+            t: 0.0,
+            dur: 0.4,
+            lid: None,
+        });
+        self.play(Move::Pass, 0.3);
+    }
+
     /// Two passes: the game stops, and the dead stones are estimated.
     pub fn stop(&mut self) {
         let seed = self.game.moves.len() as u64 * 7919 + 1;
@@ -266,6 +317,7 @@ impl Table {
             census: Some(Box::new(Census::new(&self.game.board, seed))),
             dead: vec![false; CELLS],
             agreed: [false; 2],
+            quiet: 0.0,
         };
     }
 
@@ -290,27 +342,28 @@ impl Table {
         self.play(m, hard)
     }
 
-    /// The person on move passes (or, stopped, agrees to the count) by touching their bowl.
+    /// A touch on a bowl: fingers in the stones; once the game has stopped, its player agrees to the count.
     pub fn bowl(&mut self, s: usize) {
-        match &mut self.stage {
-            Stage::Play => {
-                if seat(self.to_play()) == s && self.carrying[s].is_none() {
-                    if let Side::Engine(_) = self.sides[s] {
-                        self.sides[s] = Side::Person;
-                        self.arms[s].withdraw();
-                    }
-                    self.play(Move::Pass, 0.3);
-                } else {
-                    self.events.push(Event::Rattle { seat: s });
-                }
+        self.agree(s);
+        self.events.push(Event::Rattle { seat: s });
+    }
+
+    /// A touch on seat `s`'s lid: the other player passes (hands a stone onto it), or, stopped, agrees.
+    pub fn lid(&mut self, s: usize) {
+        let other = 1 - s;
+        if matches!(self.stage, Stage::Play) {
+            self.pass_for(other);
+        } else {
+            self.agree(other);
+            self.events.push(Event::Lid { seat: s, n: 1 });
+        }
+    }
+
+    fn agree(&mut self, s: usize) {
+        if let Stage::Agree { agreed, census, .. } = &mut self.stage {
+            if census.is_none() {
+                agreed[s] = true;
             }
-            Stage::Agree { agreed, census, .. } => {
-                if census.is_none() {
-                    agreed[s] = true;
-                }
-                self.events.push(Event::Rattle { seat: s });
-            }
-            Stage::Count { .. } => self.events.push(Event::Rattle { seat: s }),
         }
     }
 
@@ -347,8 +400,10 @@ impl Table {
             dead,
             agreed,
             census,
+            quiet,
         } = &mut self.stage
         {
+            *quiet = 0.0;
             if census.is_some() {
                 return;
             }
@@ -366,7 +421,7 @@ impl Table {
         if matches!(self.stage, Stage::Agree { .. }) {
             self.stage = Stage::Play;
             self.game.board.passes = 0;
-            self.passes = [0; 2];
+            self.take_back_passes();
         }
     }
 
@@ -402,11 +457,27 @@ impl Table {
                 }
                 if let Some(m) = self.carrying[s] {
                     if self.arms[s].waiting() {
-                        let to = match self.game.point(m) {
-                            Some(p) => self.screen(p),
-                            None => self.at.seats[s].pass,
-                        };
-                        self.arms[s].carry(to);
+                        match self.game.point(m) {
+                            Some(p) => {
+                                let to = self.screen(p);
+                                self.arms[s].carry(to);
+                            }
+                            None => {
+                                // a pass: the hand tosses its stone onto the other player's lid
+                                self.carrying[s] = None;
+                                let from = self.arms[s].hand;
+                                self.arms[s].withdraw();
+                                self.fly(Flight {
+                                    from,
+                                    to: self.at.seats[1 - s].pass,
+                                    white: s == 1,
+                                    t: 0.0,
+                                    dur: 0.45,
+                                    lid: None,
+                                });
+                                self.play(Move::Pass, 0.3);
+                            }
+                        }
                     }
                 }
             }
@@ -476,6 +547,7 @@ impl Table {
                 census,
                 dead,
                 agreed,
+                quiet,
             } => {
                 if let Some(c) = census {
                     if c.run(SLICE) {
@@ -485,8 +557,10 @@ impl Table {
                     }
                     return;
                 }
+                *quiet += dt;
                 for s in 0..2 {
-                    if let Side::Engine(_) = sides[s] {
+                    // the computer agrees at once; a person by leaving the marks be a few seconds
+                    if matches!(sides[s], Side::Engine(_)) || *quiet > AGREE_AFTER {
                         agreed[s] = true;
                     }
                 }
@@ -501,97 +575,6 @@ impl Table {
             }
         }
     }
-
-    fn begin_count(&mut self, dead: Vec<bool>, komi: bool) {
-        let b = &self.game.board;
-        let c = count(b, &dead, if komi { crate::game::KOMI } else { 0.0 });
-        // the dead stones fly to the lids at once
-        let mut lid_n = b.prisoners;
-        let mut flights = Vec::new();
-        for p in b.points() {
-            let v = b.get(p);
-            if (v == BLACK || v == WHITE) && dead[p as usize] {
-                let taker = if v == BLACK { 1 } else { 0 };
-                flights.push((self.screen(p), taker, v == WHITE, lid_n[taker]));
-                lid_n[taker] += 1;
-            }
-        }
-        // then the prisoners into the other side's territory, one by one (Black's lid holds White's
-        // stones, which fill White's territory)
-        let fills = fill_order(b, &c);
-        for (k, (from, taker, white, n)) in flights.into_iter().enumerate() {
-            let to = self.in_lid(taker, n);
-            self.fly(Flight {
-                from,
-                to,
-                white,
-                t: -(k as f64) * 0.04,
-                dur: 0.5,
-                lid: Some(taker),
-            });
-        }
-        self.stage = Stage::Count {
-            count: c,
-            dead,
-            fills,
-            t: -0.8,
-            done: false,
-        };
-    }
-
-    fn step_count(&mut self) {
-        let Stage::Count {
-            count,
-            fills,
-            t,
-            done,
-            ..
-        } = &mut self.stage
-        else {
-            return;
-        };
-        if *done {
-            return;
-        }
-        let k = (*t / 0.07).floor();
-        let shown = if k < 0.0 { 0 } else { k as usize };
-        if shown >= fills.len() {
-            if *t > fills.len() as f64 * 0.07 + 0.6 {
-                *done = true;
-                let w = count.winner().map(seat);
-                self.events.push(Event::Result(w));
-            }
-            return;
-        }
-        // a click for each stone as it is filled (at most one a frame is heard)
-        let (p, white) = fills[shown];
-        let before = ((*t - 1.0 / 60.0) / 0.07).floor();
-        if before < k {
-            let x = self.game.board.xy(p).0 as f32 / self.game.size().max(1) as f32;
-            self.events.push(Event::Fill {
-                white,
-                pan: x * 2.0 - 1.0,
-            });
-        }
-    }
-
-    /// The stones filled in so far at the count (point, white?), for the picture.
-    pub fn filled(&self) -> &[(u16, bool)] {
-        match &self.stage {
-            Stage::Count { fills, t, .. } => {
-                let k = (*t / 0.07).floor();
-                let n = if k < 0.0 {
-                    0
-                } else {
-                    (k as usize + 1).min(fills.len())
-                };
-                &fills[..n]
-            }
-            _ => &[],
-        }
-    }
-
-    /// The dead marks, while being agreed or counted.
     pub fn dead(&self) -> Option<&[bool]> {
         match &self.stage {
             Stage::Agree { dead, .. } | Stage::Count { dead, .. } => Some(dead),
@@ -625,6 +608,13 @@ impl Table {
             _ => self.game.board.prisoners[s],
         };
         let flying = self.flights.iter().filter(|f| f.lid == Some(s)).count() as u32;
+        let tallied = self
+            .tally()
+            .filter(|(c, at)| {
+                c.seat == s && *at > 0.0 && matches!(c.from, crate::count::Source::Lid(_))
+            })
+            .count() as u32;
+        n = n.saturating_sub(tallied);
         let out = self
             .filled()
             .iter()
@@ -638,7 +628,7 @@ impl Table {
     pub fn touch_thing(&mut self, seat_i: usize, thing: Thing) {
         match thing {
             Thing::Bowl => self.bowl(seat_i),
-            Thing::Lid => self.events.push(Event::Lid { seat: seat_i, n: 1 }),
+            Thing::Lid => self.lid(seat_i),
             Thing::Incense => self.incense(seat_i),
             Thing::Size(k) => {
                 let lines = [9, 13, 19][k.min(2)];
@@ -652,41 +642,4 @@ impl Table {
     pub fn empty_at(&self, x: usize, y: usize) -> bool {
         self.game.board.get(self.game.board.at(x, y)) == EMPTY
     }
-}
-
-/// The order the prisoners are filled in: each lid's stones into the other side's territory, nearest
-/// the middle first, as many as there are stones or points.
-fn fill_order(b: &crate::game::Board, c: &Count) -> Vec<(u16, bool)> {
-    let mut out = Vec::new();
-    // Black's prisoners are White stones: they fill White's territory
-    for (taker, owner, white) in [(0usize, Owner::White, true), (1, Owner::Black, false)] {
-        let mut pts: Vec<u16> = b
-            .points()
-            .filter(|&p| c.owner[p as usize] == owner)
-            .collect();
-        let mid = (b.size() as f64 - 1.0) * 0.5;
-        pts.sort_by(|&p, &q| {
-            let d = |p: u16| {
-                let (x, y) = b.xy(p);
-                (x as f64 - mid).hypot(y as f64 - mid)
-            };
-            d(p).total_cmp(&d(q))
-        });
-        let n = c.prisoners[taker] as usize;
-        out.extend(pts.into_iter().take(n).map(|p| (p, white)));
-    }
-    // interleave the two sides' fills so both lids empty together
-    let (w, k): (Vec<_>, Vec<_>) = out.into_iter().partition(|f| f.1);
-    let mut mixed = Vec::with_capacity(w.len() + k.len());
-    let (mut a, mut b2) = (w.into_iter(), k.into_iter());
-    loop {
-        match (a.next(), b2.next()) {
-            (None, None) => break,
-            (x, y) => {
-                mixed.extend(x);
-                mixed.extend(y);
-            }
-        }
-    }
-    mixed
 }

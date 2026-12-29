@@ -168,6 +168,15 @@ fn it_beats_a_beginner_on_nine_by_nine() {
         let count = crate::game::score::count(&g.board, &c.dead(), crate::game::KOMI);
         if count.winner() == Some(engine_is) {
             wins += 1;
+        } else {
+            eprintln!(
+                "{:?}{} {:?} {:?} {}",
+                g.board,
+                g.line(),
+                count.territory,
+                count.prisoners,
+                count.margin()
+            );
         }
     }
     assert!(wins >= 4, "the weakest engine won {wins} of 4");
@@ -211,4 +220,18 @@ fn thinking_comes_in_slices() {
         assert!(e.spent <= (slices as u64 + 1) * (SLICE as u64 + 400));
     }
     assert!(slices > 10, "a strong thought takes many slices: {slices}");
+}
+
+#[test]
+fn it_passes_rather_than_fill_its_own_territory() {
+    // two sides' walls touching, each holding small spaces of two points: every empty point is someone's
+    // territory, and by the Japanese count a stone in any costs its player a point
+    let rows: [&str; 9] =
+        std::array::from_fn(|r| if r % 2 == 0 { "X..XO..OO" } else { "XXXXOOOOO" });
+    for next in [Color::Black, Color::White] {
+        let g = game_from(&rows, next);
+        let mut e = Engine::new(3);
+        e.level = 1;
+        assert_eq!(think_all(&mut e, &g), Move::Pass, "{next:?}");
+    }
 }

@@ -88,7 +88,7 @@ impl Go {
         for e in events {
             let h = match e {
                 Event::Click { hard, .. } if *hard > 0.7 => Haptic::Firm,
-                Event::Click { .. } | Event::Fill { .. } => Haptic::Tick,
+                Event::Click { .. } | Event::Fill { .. } | Event::Tally { .. } => Haptic::Tick,
                 Event::Result(_) => Haptic::Soft,
                 Event::Slide => Haptic::Soft,
                 _ => continue,
@@ -251,6 +251,8 @@ impl Toy for Go {
         }
         table.events.clear();
         table.flights.clear();
+        // the computer's hand is already on its way to the bowl in the first frame
+        table.wait = 0.0;
         Ok(Go {
             camera: Camera::new(&ctx.gpu, [ctx.width, ctx.height], ctx.ppp as f32),
             stand: Stand::new(ctx.ppp as f32),
@@ -423,17 +425,17 @@ impl Toy for Go {
         let n = at.lines;
         let p = at.point(n / 2 - 2, n / 2 - 1);
         Some(Demo::new(
-            "A go board. Tap a point to set a stone; tap your bowl to pass.",
-            vec![Stroke::tap(0.6, p), Stroke::tap(3.2, at.seats[0].bowl)],
+            "Tap a point to set your stone. Tap their lid to pass.",
+            vec![Stroke::tap(0.6, p), Stroke::tap(3.2, at.seats[1].lid)],
         ))
     }
 
     fn rules(&self) -> Option<Words> {
         Some(Words::lines(&[
-            "Go as Japan plays it, by the Nihon Ki-in's rules. Black and White take turns to set a stone on a point.",
-            "A chain left with no empty point beside it is taken. A ko may not be retaken at once, and you may not fill your own last liberty.",
-            "Two passes stop it. Tap the dead stones; territory and prisoners count, and White adds 6.5.",
-            "Tap a point to play, your bowl to pass, the incense for the computer's strength. The rules are above.",
+            "Go by the Nihon Ki-in's rules: take turns to set a stone; a chain with no empty point beside it is taken.",
+            "To pass, tap the other player's lid. After two passes, tap any stones you call dead; then territory and prisoners are counted, White adding 6.5.",
+            "Lit incense: the computer plays that side, one stick per step of strength. Tap it until it goes out to play that side yourself.",
+            "The small boards choose 9, 13 or 19 lines. The rules are above.",
         ]))
     }
 
