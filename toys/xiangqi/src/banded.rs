@@ -1,7 +1,7 @@
 //! The hide sheet made into a mipped texture in pieces small enough for `warm`'s slices. The kit's
 //! `textures::Loading` writes a whole level a piece, and this sheet's first level (2048 x 2464, 20 MB) and its
 //! first halving each held a warming slice for 20 to 40 ms on a busy machine; here every piece is a band of
-//! rows, about a megabyte of work, uploaded or halved. The texture is the same as `Loading` makes: each mip
+//! rows, about half a megabyte of work, uploaded or halved. The texture is the same as `Loading` makes: each mip
 //! the mean of four texels of the last (a side of one texel repeating its edge). The decoding is the kit's,
 //! on a thread of its own where there are threads (`Later`).
 
@@ -11,7 +11,7 @@ use toy_kit::later::Later;
 use toy_kit::Gpu;
 
 /// About how many bytes of work a piece does.
-const PIECE: usize = 1 << 20;
+const PIECE: usize = 1 << 19;
 
 enum Stage {
     Decoding(Later<anyhow::Result<Pixels>>),
