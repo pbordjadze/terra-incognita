@@ -1,10 +1,12 @@
-//! The curtain call: when a played round's tower has fallen and the curtain is down, the tower comes
-//! back on a rope in front of the curtain under the spotlight, as it stood when its ground gave way (its
-//! own lean, its own bends, its wedges in the player's colour), its storeys counted below it in Roman
-//! numerals cut from gold paper, as the bells ring them, and flowers thrown from the stalls, one for each
-//! storey. Then the curtain opens on bare ground, and the tower is a mark on the ledge.
+//! The curtain call: when a played round is over and the curtain is down, its tower takes its bow in
+//! front of the curtain under the spotlight. A tower that stood through the centuries comes back on a
+//! rope as it stood (its own lean, its own bends, its wedges in the player's colour), its storeys
+//! counted below it in Roman numerals cut from gold paper as the bells ring them, and flowers thrown from
+//! the stalls, one for each storey. A tower whose ground gave way bows as the heap it fell to, each stone
+//! hopping in turn, nothing counted, one flower. Then the curtain opens on bare ground, and the tower
+//! (or its heap) is a mark on the ledge.
 
-use crate::build::Cutting;
+use crate::build::{heap_span, Cutting};
 use crate::cut::{bar, ellipse, hash, Ink, Look, Stand};
 use crate::stage::{Shot, COLOURS};
 use crate::tower::chain;
@@ -23,21 +25,7 @@ impl Shot<'_> {
             return;
         };
         let at = self.at;
-        let n = m.storeys.len();
-        let ch = chain(m.storeys.iter().copied(), m.lean, [0.0, 0.0]);
-        let height: f32 = m.storeys.iter().map(|(k, _)| k.h()).sum::<f32>().max(30.0);
-        let s = at.h * 0.4 / height;
-        // centred on the curtain by its own middle (a leaning tower's top stands off its foot)
-        let (lo, hi) = ch.storeys().iter().fold((0.0f32, 0.0f32), |(lo, hi), d| {
-            let a = d.p.at(-1.0, 1.0)[0].min(d.p.at(-1.0, 0.0)[0]);
-            let b = d.p.at(1.0, 1.0)[0].max(d.p.at(1.0, 0.0)[0]);
-            (lo.min(a), hi.max(b))
-        });
         let floor = at.h * 0.66;
-        // it comes down on its rope, and settles
-        let drop = (1.0 - (u / 0.14).min(1.0)).powi(2) * at.h * 0.5;
-        let foot = [at.w * 0.5 - 0.5 * (lo + hi) * s, floor - drop];
-        let colour = COLOURS[m.colour as usize % 4];
         let spot = ellipse(
             [at.w * 0.5, floor - at.h * 0.18],
             [at.w * 0.42, at.h * 0.3],
@@ -51,11 +39,46 @@ impl Shot<'_> {
             Look::plain([1.0, 0.88, 0.55], 300.0),
             0.14 * (u / 0.08).min(1.0),
         );
+        let colour = COLOURS[m.colour as usize % 4];
+        let mut cut = Cutting {
+            foot: [at.w * 0.5, floor],
+            s: 1.0,
+            ppp: at.ppp,
+            colour,
+            tinted: false,
+            seed: 310.0,
+        };
+        let n = m.storeys.len();
+        if let Some(h) = &m.heap {
+            // a tower whose ground gave way bows as the heap it fell to, each stone hopping as it is
+            // knocked; nothing is counted, and one flower comes for the trying
+            let (lo, hi) = heap_span(m, h);
+            cut.s = (at.w * 0.8 / (hi - lo).max(1.0)).min(at.h * 0.4 / 30.0);
+            cut.foot[0] = at.w * 0.5 - 0.5 * (lo + hi) * cut.s;
+            let lift = at.h * 0.02;
+            cut.heap(st, m, h, |k| {
+                let at_u = 0.16 + 0.45 * k as f32 / n.max(1) as f32;
+                let v = ((u - at_u) / 0.05).clamp(0.0, 1.0);
+                (std::f32::consts::PI * v).sin() * lift
+            });
+            self.flowers(st, 1, u, floor);
+            return;
+        }
+        let ch = chain(m.storeys.iter().copied(), m.lean, [0.0, 0.0]);
+        let height: f32 = m.storeys.iter().map(|(k, _)| k.h()).sum::<f32>().max(30.0);
+        let s = at.h * 0.4 / height;
+        // centred on the curtain by its own middle (a leaning tower's top stands off its foot)
+        let (lo, hi) = ch.storeys().iter().fold((0.0f32, 0.0f32), |(lo, hi), d| {
+            let a = d.p.at(-1.0, 1.0)[0].min(d.p.at(-1.0, 0.0)[0]);
+            let b = d.p.at(1.0, 1.0)[0].max(d.p.at(1.0, 0.0)[0]);
+            (lo.min(a), hi.max(b))
+        });
+        // it comes down on its rope, and settles
+        let drop = (1.0 - (u / 0.14).min(1.0)).powi(2) * at.h * 0.5;
+        cut.foot = [at.w * 0.5 - 0.5 * (lo + hi) * s, floor - drop];
+        cut.s = s;
         if let Some(top) = ch.storeys().last() {
-            let hook = [
-                foot[0] + top.p.at(0.0, 1.0)[0] * s,
-                foot[1] - top.p.at(0.0, 1.0)[1] * s,
-            ];
+            let hook = cut.px(top.p.at(0.0, 1.0));
             st.piece(
                 &bar([hook[0], -10.0], hook, 0.9 * at.ppp),
                 hook,
@@ -63,14 +86,6 @@ impl Shot<'_> {
                 Look::plain([0.42, 0.28, 0.14], 301.0),
             );
         }
-        let cut = Cutting {
-            foot,
-            s,
-            ppp: at.ppp,
-            colour,
-            tinted: false,
-            seed: 310.0,
-        };
         cut.tower(st, &ch, true);
         // the count, a numeral at a time as the bells ring it
         let shown = ((u - 0.16) / 0.45 * n as f32).ceil().clamp(0.0, n as f32) as usize;

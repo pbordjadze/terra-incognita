@@ -4,7 +4,7 @@
 //! players' towers on the ledge and at the curtain call are cut the same way, smaller or larger.
 
 use crate::cut::{bar, ellipse, Ink, Look, Stand};
-use crate::game::DROP;
+use crate::game::{Rubble, DROP};
 use crate::stage::{mix3, Layout, Shot, COLOURS};
 use crate::tower::{chain, Chain, Drawn, Kind, Placed, MAX_STOREYS, REAL, SHOW};
 
@@ -107,6 +107,41 @@ impl Cutting {
         ];
         st.piece(&flag, pole, 0.0, Look::plain(self.colour, self.seed + 21.0));
     }
+}
+
+impl Cutting {
+    /// A heap: each storey lying where it came to rest, `hop` lifting one now and then (pixels up, by
+    /// storey), as a heap takes its bow.
+    pub fn heap(
+        &self,
+        st: &mut Stand,
+        m: &crate::game::Mark,
+        rubble: &[Rubble],
+        hop: impl Fn(usize) -> f32,
+    ) {
+        for (i, ((kind, _), (mid, angle))) in m.storeys.iter().zip(rubble).enumerate() {
+            let (s, c) = angle.sin_cos();
+            let hh = 0.5 * kind.h();
+            let lift = hop(i) / self.s.max(1e-3);
+            let p = Placed {
+                foot: [mid[0] - hh * s, mid[1] + lift - hh * c],
+                angle: *angle,
+                kind: *kind,
+            };
+            self.storey(st, &p, i);
+        }
+    }
+}
+
+/// A heap's reach across (metres from the tower's foot: least and most x), for fitting it to a place.
+pub fn heap_span(m: &crate::game::Mark, rubble: &[Rubble]) -> (f32, f32) {
+    m.storeys
+        .iter()
+        .zip(rubble)
+        .fold((f32::MAX, f32::MIN), |(lo, hi), ((k, _), (mid, _))| {
+            let r = k.r().max(0.5 * k.h());
+            (lo.min(mid[0] - r), hi.max(mid[0] + r))
+        })
 }
 
 /// A storey's paper: the real ones marble (a different sheet each), the loggias past the real six another

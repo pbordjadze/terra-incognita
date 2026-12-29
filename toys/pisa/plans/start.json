@@ -1,2 +1,2 @@
-{ "audio": true, "film": {"from": 0, "to": 14, "every": 0.1}, "_": "Left alone, the phone held as it was: the masons lay storey after storey plumb, the tower leaning more as the clay gives under its south side; the bell chamber goes on and the bells peal.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 30,
-  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] } ], "shots": [0.1, 5.0, 10.0, 14.0] }
+{ "audio": true, "film": {"from": 0, "to": 26, "every": 0.1}, "_": "Left alone, the phone held as it was: the masons lay each storey square on the one under it, so the lean carries up the tower; the bell chamber goes on, the centuries pass and the clay creeps south, and the ground gives way. A round no one played leaves no mark: the curtain comes down and opens on bare ground.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 30,
+  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] } ], "shots": [0.1, 6.0, 12.0, 15.0, 24.0] }

@@ -1,11 +1,13 @@
 //! Pisa (a working title): the Leaning Tower of Pisa going up storey by storey on soft ground, a game
 //! passed between people. Its sands and clay give most under the south side, and a leaning tower presses
 //! its low side hardest, so the lean feeds itself (`tower.rs`). Each new storey comes down on its rope
-//! and the phone's tilt bends it, as the builders bent the upper storeys back from 1272; a touch on the
-//! ground draws soil out from under that side, as the drills did under the north side in 1999–2001.
-//! Past the point where the ground gives way, the tower falls; the curtain comes down, the round's tower
-//! stays on the stage's ledge as a mark in its player's colour, and it opens on bare ground for the next
-//! (`game.rs`). Cut from painted paper and shot on a rostrum stand as Luzzati and Gianini made their
+//! and the phone's tilt bends it back, as the builders bent the upper storeys from 1272 (a tap in the sky
+//! beside it pushes it, a finger held there keeps pushing); a touch on the ground draws soil out from
+//! under that side, as the drills did under the north side in 1999–2001. After the bell chamber the
+//! centuries pass and the clay creeps south. A tower that stands to the end bows whole, counted; past the
+//! point where the ground gives way it falls and bows as its heap. The curtain comes down, the round's
+//! tower (or heap) stays on the stage's ledge as a mark in its player's colour, and it opens on bare
+//! ground for the next (`game.rs`). Cut from painted paper and shot on a rostrum stand as Luzzati and Gianini made their
 //! films (`cut.rs`, `stage.rs`, `camera.rs`), to an overture's orchestra and the tower's bells
 //! (`sound.rs`).
 
@@ -22,7 +24,7 @@ pub mod tower;
 
 use camera::Camera;
 use cut::Stand;
-use game::{Game, Happened, Phase};
+use game::{Game, Happened};
 use sound::{Hit, Sound};
 use stage::{Layout, Shot};
 use tower::{Event, Kind, REAL};
@@ -43,6 +45,12 @@ const TILT_PLAYING: f64 = 0.07;
 const NEUTRAL_EASE: f64 = 25.0;
 /// Points of drag that bend a storey as far as it goes.
 const DRAG_FULL: f64 = 110.0;
+/// A tap in the sky beside the storey coming down pushes it this far toward the tap's side (of as far
+/// as it goes), and a finger held there keeps pushing it, this much a second.
+const NUDGE: f64 = 0.4;
+const PUSH: f64 = 0.7;
+/// Points a finger may wander and still be held, not dragged.
+const STILL: f64 = 12.0;
 
 pub struct Pisa {
     game: Game,
@@ -57,13 +65,39 @@ pub struct Pisa {
     /// how the phone was held as this round began (the level the tilt is read from)
     neutral: Option<[f64; 3]>,
     tilt: f64,
-    /// a finger dragging in the sky: its id, where it went down, the drag's bend when it did
-    drag: Option<(u64, f64, f64)>,
+    /// a finger dragging in the sky: its id, where it went down, the drag's bend when it did, the side
+    /// it pushes while held still (-1 north, 1 south) and whether it has moved past holding
+    drag: Option<Finger>,
     drag_u: f64,
     round: u32,
 }
 
+#[derive(Clone, Copy, Debug)]
+struct Finger {
+    id: u64,
+    x0: f64,
+    base: f64,
+    side: f64,
+    moved: bool,
+}
+
 impl Pisa {
+    /// The side of the storey coming down (or the tower's top) a point is on: -1 north, 1 south.
+    fn side_of(&self, q: [f32; 2]) -> f64 {
+        let top = self
+            .game
+            .tower
+            .drawn()
+            .storeys()
+            .last()
+            .map_or(self.at.foot, |d| self.at.px(d.p.at(0.0, 1.0)));
+        if q[0] < top[0] {
+            -1.0
+        } else {
+            1.0
+        }
+    }
+
     fn layout(ctx: &Ctx) -> Layout {
         Layout::of(ctx.width as f32, ctx.height as f32, ctx.ppp as f32)
     }
@@ -114,9 +148,22 @@ impl Pisa {
                     }
                 }
                 Happened::Tap => self.sound.hit(Hit::Mallet),
-                Happened::Curtain { .. } => self.sound.hit(Hit::Curtain),
-                Happened::Bow { n } => {
-                    self.sound.hit(Hit::Bow { n: n as u8 });
+                Happened::Curtain { closing } => {
+                    self.sound.hit(Hit::Curtain);
+                    if closing {
+                        // the side drums roll the curtain down into the bow, as the overture opens
+                        self.sound.hit(Hit::Roll {
+                            secs: game::CURTAIN_S * 1.1,
+                        });
+                    }
+                }
+                Happened::Bow { n, stood } => {
+                    self.sound.hit(Hit::Bow { n: n as u8, stood });
+                    feel(Haptic::Firm);
+                }
+                Happened::Ages => {}
+                Happened::Stood => {
+                    self.sound.hit(Hit::Peal);
                     feel(Haptic::Firm);
                 }
                 Happened::Ground(Event::Drill { side }) => {
@@ -152,8 +199,49 @@ impl Pisa {
         ears.groan
             .set(if tw.fall.is_some() { 0.0 } else { tw.rate });
         ears.topple.set(tw.toppling());
-        let standing = matches!(self.game.phase, Phase::Lay { .. } | Phase::Pause { .. });
+        let standing = self.game.standing();
         ears.playing.set(if standing { 1.0 } else { 0.0 });
+    }
+}
+
+impl Pisa {
+    /// A touch in the sky: beside a storey coming down it pushes the storey toward its side at once, with
+    /// the rope's knock; with none coming down, the top bell answers.
+    fn sky(&mut self, id: u64, x: f64, q: [f32; 2]) {
+        let side = self.side_of(q);
+        if self.game.laying().is_some() {
+            self.drag_u = (self.drag_u + side * NUDGE).clamp(-1.0, 1.0);
+            self.sound.hit(Hit::Nudge {
+                pan: side as f32 * 0.4,
+            });
+        } else {
+            let n = self.game.tower.storeys.len().max(1);
+            self.sound.hit(Hit::Bell {
+                degree: ((n - 1) % 7) as u8,
+                vel: 0.35,
+            });
+        }
+        if self.drag.is_none() {
+            self.drag = Some(Finger {
+                id,
+                x0: x,
+                base: self.drag_u,
+                side,
+                moved: false,
+            });
+        }
+    }
+
+    /// A finger held still in the sky keeps pushing the storey coming down its way.
+    fn hold(&mut self, dt: f64) {
+        let Some(f) = self.drag.as_mut() else {
+            return;
+        };
+        if f.moved || self.game.laying().is_none() {
+            return;
+        }
+        self.drag_u = (self.drag_u + f.side * PUSH * dt.clamp(0.0, 0.1)).clamp(-1.0, 1.0);
+        f.base = self.drag_u;
     }
 }
 
@@ -216,20 +304,24 @@ impl Toy for Pisa {
                 self.game.touched();
                 if stage::on_ground(&self.at, q) {
                     let side = if q[0] < self.at.foot[0] { -1.0 } else { 1.0 };
-                    self.game.drill(side);
-                } else if self.drag.is_none() {
-                    self.drag = Some((e.id, e.x, self.drag_u));
+                    if !self.game.drill(side as f32) {
+                        // a drill already turning there, or no tower: the spade still answers
+                        self.sound.hit(Hit::Mallet);
+                    }
+                } else {
+                    self.sky(e.id, e.x, q);
                 }
             }
             P::Move => {
-                if let Some((id, x0, base)) = self.drag {
-                    if id == e.id {
-                        self.drag_u = (base + (e.x - x0) / DRAG_FULL).clamp(-1.0, 1.0);
+                if let Some(f) = self.drag.as_mut().filter(|f| f.id == e.id) {
+                    f.moved |= (e.x - f.x0).abs() > STILL;
+                    if f.moved {
+                        self.drag_u = (f.base + (e.x - f.x0) / DRAG_FULL).clamp(-1.0, 1.0);
                     }
                 }
             }
             P::Up | P::Cancel => {
-                if self.drag.is_some_and(|d| d.0 == e.id) {
+                if self.drag.is_some_and(|d| d.id == e.id) {
                     self.drag = None;
                 }
             }
@@ -237,6 +329,7 @@ impl Toy for Pisa {
     }
 
     fn update(&mut self, ctx: &mut Ctx, _t: f64, dt: f64) {
+        self.hold(dt);
         let dt = if dt.is_finite() {
             dt.clamp(0.0, 0.1)
         } else {
@@ -322,8 +415,8 @@ impl Toy for Pisa {
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "The ground under the tower is soft, softest to the south. The more it leans, the harder it presses down its low side.",
-            "Building stopped for a century after the third storey, and the clay firmed. The rules are above.",
-            "Tilt the phone, or drag, to lay each storey back, as the builders did. Tap the ground to draw soil from under that side. Then pass the phone.",
+            "Building stopped for a century after the third storey, and the clay firmed. After the bell chamber the clay crept south for six centuries. The rules are above.",
+            "Tilt the phone, or drag, to lay each storey back against the lean. Tap the ground on the high side to draw soil from under it. Keep it standing to the end, then pass the phone.",
         ]))
     }
 

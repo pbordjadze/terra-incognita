@@ -135,6 +135,12 @@ pub struct Tower {
     pub rate: f32,
     /// How far the tower has sunk into the clay so far (metres), following its weight down slowly.
     settled: f32,
+    /// The clay's slow creep under the soft south side through the centuries after the tower was
+    /// finished (radians a second toward the south; the game sets it): what brought it to 5.5° by 1990.
+    pub creep: f32,
+    /// Where the ground under the foundation rests now (radians, + south): soil drawn from under one
+    /// side turns it that way for good, so the ground no longer pushes the tower back from there.
+    pub rest: f32,
     pub events: Vec<Event>,
     pub fall: Option<Fall>,
     seed: u32,
@@ -252,6 +258,8 @@ impl Tower {
             on: [true; 2],
             rate: 0.0,
             settled: 0.0,
+            creep: 0.0,
+            rest: 0.0,
             events: Vec::with_capacity(32),
             fall: None,
             seed,
@@ -403,12 +411,15 @@ impl Tower {
         // off the ground is even, and only its small unevenness stirs it
         let south = if self.on[0] { SOUTH * w } else { 0.0 };
         let stir = 0.04 * w * self.noise();
-        let mut rate = (m - self.stiffness() * self.lean + south + stir) / ETA;
+        let creep = if self.on[0] { self.creep } else { 0.0 };
+        let mut rate =
+            (m - self.stiffness() * (self.lean - self.rest) + south + stir) / ETA + creep;
         for (d, h) in self.drills.iter_mut().zip(&mut self.hollow) {
             if d.left > 0.0 {
                 let k = d.left.min(dt);
                 d.left -= dt;
                 rate += d.turn * k / dt.max(1e-6);
+                self.rest += d.turn * k;
                 *h = (*h + dt / DRILL_S).min(1.0);
             } else {
                 // the cavity "closes very gently" (Burland)
@@ -491,7 +502,7 @@ pub struct Fall {
     side: f32,
     pub broken: bool,
     /// The lawn's level (metres).
-    lawn: f32,
+    pub lawn: f32,
     pub t: f32,
 }
 
@@ -555,7 +566,8 @@ impl Fall {
             p.angle += p.spin * dt;
             // lying on its side or standing, the lowest it reaches
             let (s, c) = p.angle.sin_cos();
-            let reach = p.kind.r() * c.abs() + 0.5 * p.kind.h() * s.abs();
+            // (its width stands up when it lies on its side)
+            let reach = p.kind.r() * s.abs() + 0.5 * p.kind.h() * c.abs();
             if p.mid[1] - reach < lawn && p.vel[1] < 0.0 {
                 p.mid[1] = lawn + reach;
                 let speed = -p.vel[1];
@@ -576,6 +588,8 @@ impl Fall {
                 if speed < 2.0 || p.bounced > 4 {
                     p.angle = flat;
                     p.resting = true;
+                    let (s, c) = flat.sin_cos();
+                    p.mid[1] = lawn + p.kind.r() * s.abs() + 0.5 * p.kind.h() * c.abs();
                 }
             }
         }
@@ -609,8 +623,10 @@ impl Fall {
             for (i, p) in self.pieces.iter_mut().enumerate() {
                 let (x, y) = (p.mid[0] - pv[0], p.mid[1] - pv[1]);
                 // the turn's velocity at each storey, and the storeys coming apart a little
-                p.vel = [self.turning * y, -self.turning * x];
-                p.spin = self.turning * (0.7 + 0.12 * i as f32);
+                // each storey tumbles its own way as the joints let go (a fixed scatter, by its place)
+                let j = ((i as u32).wrapping_mul(2_654_435_761) >> 24) as f32 / 255.0;
+                p.vel = [self.turning * y * (0.75 + 0.4 * j), -self.turning * x];
+                p.spin = self.turning * (0.7 + 0.12 * i as f32) + self.side * (j - 0.45) * 3.0;
             }
         }
     }

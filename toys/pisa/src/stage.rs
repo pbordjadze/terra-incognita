@@ -4,7 +4,7 @@
 //! they lie on the glass (first lowest). Luzzati built his films as theatre: a proscenium, wings and a
 //! curtain that comes down between acts.
 
-use crate::build::Cutting;
+use crate::build::{heap_span, Cutting};
 use crate::cut::{bar, ellipse, hash, Ink, Look, Stand};
 use crate::game::{Game, Phase};
 use crate::scenery::{cathedral, cloud, crescent, curtain, ground, ledge, sky, star, sun};
@@ -297,17 +297,29 @@ impl Shot<'_> {
             0.8,
         );
         for (k, m) in marks.iter().enumerate() {
-            // each as it stood when its ground gave way: its own lean, its own bends
-            let ch = chain(m.storeys.iter().copied(), m.lean, [0.0, 0.0]);
-            let cut = Cutting {
-                foot: [at.w * (0.2 + 0.2 * k as f32), base_y],
+            let slot = at.w * (0.2 + 0.2 * k as f32);
+            let mut cut = Cutting {
+                foot: [slot, base_y],
                 s: ms,
                 ppp: at.ppp,
                 colour: COLOURS[m.colour as usize % 4],
                 tinted: true,
                 seed: 150.0 + 10.0 * k as f32,
             };
-            cut.tower(st, &ch, true);
+            match &m.heap {
+                // a tower whose ground gave way: the heap it fell to, fitted to its place on the ledge
+                Some(h) => {
+                    let (lo, hi) = heap_span(m, h);
+                    cut.s = ms.min(at.w * 0.18 / (hi - lo).max(1.0));
+                    cut.foot[0] = slot - 0.5 * (lo + hi) * cut.s;
+                    cut.heap(st, m, h, |_| 0.0);
+                }
+                // one that stood to the end, as it stood: its own lean, its own bends, its pennant
+                None => {
+                    let ch = chain(m.storeys.iter().copied(), m.lean, [0.0, 0.0]);
+                    cut.tower(st, &ch, true);
+                }
+            }
         }
     }
 }
@@ -322,6 +334,7 @@ pub fn phase_name(g: &Game) -> &'static str {
     match g.phase {
         Phase::Lay { .. } => "lay",
         Phase::Pause { .. } => "pause",
+        Phase::Ages { .. } => "ages",
         Phase::Fall { .. } => "fall",
         Phase::Curtain { .. } => "curtain",
     }
