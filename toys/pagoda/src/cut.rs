@@ -140,6 +140,9 @@ pub fn number(k: &mut Knife, at: [f32; 2], h: f32, text: &str, ink: [f32; 4]) ->
     let w = h * 0.5;
     let r = h * 0.085;
     let gap = r * 1.5;
+    // a small numeral's stencil is cut with a finer hand, or it would not read
+    let hand = k.wobble;
+    k.wobble = hand.min(h * 0.06);
     let mut x = at[0];
     for ch in text.chars() {
         if ch == '.' {
@@ -181,6 +184,7 @@ pub fn number(k: &mut Knife, at: [f32; 2], h: f32, text: &str, ink: [f32; 4]) ->
         }
         x += w + h * 0.22;
     }
+    k.wobble = hand;
     x - at[0]
 }
 

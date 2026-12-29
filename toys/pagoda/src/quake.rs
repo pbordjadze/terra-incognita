@@ -33,7 +33,7 @@ const GROUND: f32 = 24.0;
 /// Below this the hand is still (g).
 const STILL: f32 = 0.3;
 /// The quake ends when the hand has been still this long (s), or at the longest a round takes.
-const QUIET: f32 = 2.2;
+const QUIET: f32 = 1.4;
 const LONGEST: f32 = 40.0;
 /// How long the payoff shows (s), and how long the pagoda waits for a player before the next of Japan's.
 const PAYOFF: f32 = 3.6;

@@ -161,7 +161,7 @@ impl Pagoda {
     fn paint(&mut self, ctx: &mut Ctx) {
         let v = self.view();
         let seed = if self.still { 7 } else { self.frame as u32 };
-        let wobble = if self.still { 0.0 } else { 0.9 };
+        let wobble = if self.still { 0.0 } else { 1.5 };
         let f = scene::Frame {
             v,
             q: &self.quake,
@@ -339,8 +339,8 @@ impl Toy for Pagoda {
             p: [
                 e as f32,
                 still,
-                (hash(e * 3 + 1) - 0.5) * 2.2 * moving,
-                (hash(e * 5 + 2) - 0.5) * 2.2 * moving,
+                (hash(e * 3 + 1) - 0.5) * 3.4 * moving,
+                (hash(e * 5 + 2) - 0.5) * 3.4 * moving,
                 flicker,
                 (hash(e * 7 + 3) - 0.5) * 1.6 * k * moving,
                 (hash(e * 11 + 4) - 0.5) * 1.2 * k * moving,

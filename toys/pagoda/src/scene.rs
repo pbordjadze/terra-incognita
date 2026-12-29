@@ -300,6 +300,9 @@ fn storey(k: &mut Knife, v: &View, p: &Pose, i: usize, damage: f32) {
         k.disc(pl(x, y1 - 0.1), v.s * 0.36, BLACK);
     }
     roof(k, v, p, i);
+    if i == 0 {
+        mokoshi(k, v, p);
+    }
     // cracks once the joints begin to break
     if damage > 0.2 + 0.15 * i as f32 && damage < 1.0 {
         let a = pl(-w * 0.8, y0 + 0.4);
@@ -363,6 +366,34 @@ fn roof(k: &mut Knife, v: &View, p: &Pose, i: usize) {
         let end = [tip[0] + swing.sin() * len, tip[1] + swing.cos() * len];
         k.line(tip, end, v.s * 0.05, BLACK);
         k.disc(end, v.s * 0.26, BLACK);
+    }
+}
+
+/// The skirt roof (mokoshi) round the lowest storey, Hōryū-ji's own: a pent roof on posts of its own,
+/// lower and wider than the storey's walls.
+fn mokoshi(k: &mut Knife, v: &View, p: &Pose) {
+    let y = 3.1;
+    let r = 6.4;
+    let wall = BODY[0] * 0.5;
+    let pts = [
+        place(v, p, 0, -r, y - 0.25),
+        place(v, p, 0, -r - 0.15, y + 0.3),
+        place(v, p, 0, -wall, y + 1.15),
+        place(v, p, 0, wall, y + 1.15),
+        place(v, p, 0, r + 0.15, y + 0.3),
+        place(v, p, 0, r, y - 0.25),
+    ];
+    k.fill(&pts, BLACK);
+    // its own posts, outside the walls
+    for side in [-1.0f32, 1.0] {
+        for x in [r - 0.6, wall + 0.9] {
+            k.line(
+                place(v, p, 0, side * x, 0.0),
+                place(v, p, 0, side * x, y - 0.2),
+                v.s * 0.12,
+                BLACK,
+            );
+        }
     }
 }
 
@@ -468,9 +499,19 @@ fn scale(k: &mut Knife, f: &Frame) {
         last = ty;
         number(k, [x + v.s * 1.05, ty], yh, &format!("{year}"), BLACK);
     }
-    for mark in &f.q.marks {
+    let mut placed: [[f32; 2]; 4] = [[f32::MAX; 2]; 4];
+    for (n, mark) in f.q.marks.iter().enumerate().take(4) {
         let y = v.scale_y(mark.m);
-        let c = [x - v.s * 0.1, y];
+        // marks that would cover one another stand side by side, out from the line
+        let mut cx = x - v.s * 0.1;
+        while placed
+            .iter()
+            .any(|p| (p[0] - cx).abs() < v.s * 0.9 && (p[1] - y).abs() < v.s * 1.2)
+        {
+            cx -= v.s * 2.7;
+        }
+        placed[n] = [cx, y];
+        let c = [cx, y];
         if f.q.best().is_some_and(|b| f.q.marks[b] == *mark) {
             k.disc(c, v.s * 0.95, RED);
         }
@@ -580,7 +621,7 @@ fn payoff(k: &mut Knife, f: &Frame, t: f32) {
     // the live numerals grow big in the sky over the spire, hold, then shrink down onto the scale
     let fly = ease((t - 2.7) / 0.8);
     let grow = ease(t / 0.35);
-    let h = v.s * (3.2 + 2.6 * grow) * (1.0 - fly * 0.8);
+    let h = v.s * (3.2 + 3.4 * grow) * (1.0 - fly * 0.82);
     let text = format!("{:.1}", q.m);
     let w = number_width(h, &text);
     let sky = (v.base[1] - TOP * v.s) * 0.5;

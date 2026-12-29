@@ -74,7 +74,8 @@ fn left_alone_it_scores_nothing() {
 #[test]
 fn a_violent_shake_brings_it_down_and_it_is_built_again() {
     let mut q = Quake::new(4);
-    run(&mut q, 12.0, 3.4);
+    // down within a few seconds of a shake harder than any quake
+    run(&mut q, 6.0, 3.4);
     assert!(q.down() || q.damage >= 1.0, "{:?} {}", q.phase, q.damage);
     run(&mut q, 12.0, 0.0);
     assert_eq!(q.marks.len(), 1);
