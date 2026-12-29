@@ -657,6 +657,7 @@ pub(super) fn mode<T: Toy>(cmd: &str) -> Option<fn(&'static str, &[String])> {
         "chaos" => Some(chaos_main::<T>),
         "listen" => Some(listen_main::<T>),
         "flashes" => Some(super::flashes::flashes_main::<T>),
+        "playtest" => Some(playtest::playtest_main::<T>),
         _ => None,
     }
 }
@@ -664,6 +665,9 @@ pub(super) fn mode<T: Toy>(cmd: &str) -> Option<fn(&'static str, &[String])> {
 #[path = "check_listen.rs"]
 mod listen; // (the monkey, listening: the sound pulled as a phone pulls it, judged)
 pub use listen::{listen, listen_main};
+
+#[path = "check_playtest.rs"]
+mod playtest; // (is it fun to touch, and is a game fun to play: measured, not felt)
 
 #[cfg(test)]
 mod tests {

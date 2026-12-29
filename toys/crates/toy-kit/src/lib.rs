@@ -47,6 +47,7 @@ pub mod shell;
 pub mod sound;
 pub mod switches;
 pub mod voice;
+pub mod watch;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
