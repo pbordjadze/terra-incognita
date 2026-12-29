@@ -87,7 +87,7 @@ pub const OLE: [Shout; 2] = [
         from: O,
         to: O,
         len: 0.32,
-        amp: 0.09,
+        amp: 0.14,
     },
     Shout {
         at: 0.3,
@@ -95,7 +95,7 @@ pub const OLE: [Shout; 2] = [
         from: E,
         to: E,
         len: 0.75,
-        amp: 0.1,
+        amp: 0.16,
     },
 ];
 /// "Ah", for clean water.
@@ -105,7 +105,7 @@ pub const AH: [Shout; 1] = [Shout {
     from: A,
     to: A,
     len: 0.6,
-    amp: 0.06,
+    amp: 0.1,
 }];
 /// "Oof", falling, for the shallows.
 pub const OOF: [Shout; 1] = [Shout {
@@ -114,5 +114,5 @@ pub const OOF: [Shout; 1] = [Shout {
     from: O,
     to: U,
     len: 0.8,
-    amp: 0.11,
+    amp: 0.24,
 }];
