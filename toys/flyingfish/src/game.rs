@@ -30,6 +30,9 @@ pub const MAHI: usize = 3;
 /// Floats along the way, one every this many metres: the round's score in the world.
 pub const FLOAT_EVERY: f64 = 25.0;
 
+/// How near the top of the big swell (`Sea::crest`) a tail must drop in to fly on faster.
+pub const CREST: f64 = 0.72;
+
 /// A small random stream, the same each run for a seed.
 #[derive(Clone, Copy, Debug)]
 pub struct Rng(u64);
@@ -156,14 +159,29 @@ pub struct Bird {
     pub beat: f64,
 }
 
-/// A splash ring on the water, where the tail touched or the fish went in.
+/// What a splash is, for its drawing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mark {
+    /// the tail touched and it flies on
+    Touch,
+    /// the tail dropped in on a crest: the spray bursts like a poster's star
+    Crest,
+    /// it came down without its tail and went in, head first
+    Plop,
+    /// it was taken, at `y` (m): the poster's burst of ink
+    Catch,
+    /// held too long on its tail, it tired and went in
+    Tired,
+}
+
+/// A splash on the water (or, for a catch in the air, at its height), where the tail touched or the fish
+/// went in.
 #[derive(Clone, Copy, Debug)]
 pub struct Splash {
     pub x: f64,
+    pub y: f64,
     pub age: f64,
-    pub big: bool,
-    /// a tail dropped in on a crest: the spray bursts like a star
-    pub star: bool,
+    pub mark: Mark,
 }
 
 pub struct Game {
@@ -175,13 +193,17 @@ pub struct Game {
     pub t: f64,
     /// where this round began
     pub start: f64,
-    /// the best a round has gone (m), kept
+    /// the best a round has gone (m), kept, and the best as this round began (the mark it is played to)
     pub best: f64,
+    pub mark: f64,
     /// relaunches in a row without going in
     pub chain: u32,
     /// floats passed this round
     pub floats: u32,
     pub passed_best: bool,
+    /// whether this round is a reader's, so its distance can be the best (the fish playing by itself
+    /// sets no mark)
+    pub counts: bool,
     /// seconds since the round ended, once it has
     pub over: Option<f64>,
     pub events: Vec<Event>,
@@ -225,9 +247,11 @@ impl Game {
             t: 0.0,
             start: 0.0,
             best: 0.0,
+            mark: 0.0,
             chain: 0,
             floats: 0,
             passed_best: false,
+            counts: false,
             over: None,
             events: Vec::with_capacity(16),
             splashes: Vec::with_capacity(MAX_SPLASHES),
@@ -262,10 +286,11 @@ impl Game {
         self.bird.x = x + 10.0;
         self.bird.y = 9.5;
         self.bird.wing = Wing::Soar;
-        self.bird.wait = self.rng.range(4.5, 6.5);
+        self.bird.wait = self.rng.range(5.5, 7.5);
         self.chain = 0;
         self.floats = 0;
         self.passed_best = false;
+        self.mark = self.best;
         self.over = None;
         self.rest = 0.0;
         self.splashes.clear();
@@ -311,19 +336,15 @@ impl Game {
         self.score();
     }
 
-    fn splash(&mut self, big: bool) {
-        self.splash_at(big, false);
-    }
-
-    fn splash_at(&mut self, big: bool, star: bool) {
+    fn splash(&mut self, mark: Mark) {
         if self.splashes.len() >= MAX_SPLASHES {
             self.splashes.remove(0);
         }
         self.splashes.push(Splash {
             x: self.fish.x,
+            y: self.fish.y,
             age: 0.0,
-            big,
-            star,
+            mark,
         });
     }
 
@@ -373,7 +394,7 @@ impl Game {
                     self.rest = 0.35;
                     self.chain = 0;
                     self.events.push(Event::Tired);
-                    self.splash(false);
+                    self.splash(Mark::Tired);
                 }
             }
             State::Glide => self.glide(dt, held, surf),
@@ -406,10 +427,11 @@ impl Game {
             lift *= 1.0 + 0.14 * (1.0 - h / 0.8);
         }
         // fins tipped down, it comes down
-        lift *= 1.0 - 0.85 * f.tip;
+        lift *= 1.0 - 0.95 * f.tip;
         // high up there is no more lift to be had
         lift = lift.min(1.0 + (6.0 - h).max(0.0) * 0.25);
-        let mut ay = G * (lift - 1.0) - 1.6 * f.vy;
+        // (fins tipped, it falls more freely: it is diving for the water)
+        let mut ay = G * (lift - 1.0) - 1.6 * (1.0 - 0.6 * f.tip) * f.vy;
         if lift_on && h < 1.8 {
             // the wind over the swell rises up the face of each wave that meets it
             ay += 11.0 * slope.max(0.0) * (1.0 - h / 1.8) * (1.0 - f.tip);
@@ -422,7 +444,7 @@ impl Game {
         let h = f.y - surf;
         if h <= 0.05 && f.vy <= 0.0 && f.since > 0.12 {
             if held && self.on[TAXI] {
-                let crest = crest > 0.72;
+                let crest = crest > CREST;
                 f.state = State::Taxi { t: 0.0, most: 0.85 };
                 f.y = surf + 0.1;
                 f.vy = 0.0;
@@ -433,7 +455,7 @@ impl Game {
                 self.chain += 1;
                 let chain = self.chain;
                 self.events.push(Event::Again { crest, chain });
-                self.splash_at(false, crest);
+                self.splash(if crest { Mark::Crest } else { Mark::Touch });
             } else {
                 let v = f.vx;
                 f.state = State::Swim;
@@ -442,7 +464,7 @@ impl Game {
                 self.rest = 0.3;
                 self.chain = 0;
                 self.events.push(Event::Splash { v });
-                self.splash(true);
+                self.splash(Mark::Plop);
             }
         }
     }
@@ -500,7 +522,8 @@ impl Game {
         let fish = self.fish;
         let airborne = matches!(fish.state, State::Glide | State::Taxi { .. });
         // it will not wet its feathers: it takes the fish in the air, clear of the water
-        let high = fish.state == State::Glide && fish.y - self.sea.height(fish.x, self.t) > 0.3;
+        let surf_f = self.sea.height(fish.x, self.t);
+        let high = fish.state == State::Glide && fish.y - surf_f > 0.3;
         let mut take = false;
         let b = &mut self.bird;
         b.beat += dt * 0.6;
@@ -538,16 +561,18 @@ impl Game {
             }
             Wing::Stoop { t, dur, from, to } => {
                 let t = t + dt;
-                // it steers through the first half of its stoop, then is committed
-                let to = if t < dur * 0.5 {
-                    let aim = Self::lead(&fish, dur - t);
-                    [
-                        to[0] + (aim[0] - to[0]) * 0.2,
-                        to[1] + (aim[1] - to[1]) * 0.2,
-                    ]
+                // it steers most of the way down onto where the fish will be, then is committed; only
+                // the water stops it (it will not go below a fish skimming on its tail)
+                let aim = Self::lead(&fish, (dur - t).max(0.0));
+                let k = if t < dur * 0.6 {
+                    (dt * 8.0).min(1.0)
                 } else {
-                    to
+                    0.0
                 };
+                let to = [
+                    to[0] + (aim[0] - to[0]) * k,
+                    to[1] + (aim[1].max(surf_f + 0.45) - to[1]) * k,
+                ];
                 let u = (t / dur).min(1.0);
                 // it falls faster as it goes
                 let e = u * u * (1.6 - 0.6 * u);
@@ -555,7 +580,7 @@ impl Game {
                 b.y = from[1] + (to[1] - from[1]) * e;
                 b.wing = Wing::Stoop { t, dur, from, to };
                 let near = (fish.x - b.x).hypot(fish.y - b.y);
-                if u > 0.6 && high && near < 0.7 && self.on[BIRD] {
+                if u > 0.55 && high && near < 0.95 && self.on[BIRD] {
                     take = true;
                 } else if u >= 1.0 {
                     b.wing = Wing::Climb { t: 0.0 };
@@ -583,14 +608,16 @@ impl Game {
         }
     }
 
-    /// Where the fish will be in `s` seconds if it goes on as it is.
+    /// Where the fish will be in `s` seconds if it goes on as it is: slowing as its drag slows it, its
+    /// climb or fall easing off.
     fn lead(f: &Fish, s: f64) -> [f64; 2] {
         let vy = if matches!(f.state, State::Glide) {
             f.vy
         } else {
             0.0
         };
-        [f.x + f.vx * s, f.y + vy * s * 0.6]
+        let ax = 0.0085 * f.vx * f.vx;
+        [f.x + f.vx * s - 0.5 * ax * s * s, f.y + vy * s * 0.6]
     }
 
     fn caught(&mut self, by: By) {
@@ -598,12 +625,10 @@ impl Game {
         self.over = Some(0.0);
         self.events.push(Event::Caught(by));
         let d = self.distance();
-        if d > self.best {
+        if self.counts && d > self.best {
             self.best = d;
         }
-        if by == By::Mahi {
-            self.splash(true);
-        }
+        self.splash(Mark::Catch);
     }
 
     /// After the catch: the dolphinfish leaps with it, or the frigatebird carries it off.
@@ -641,7 +666,7 @@ impl Game {
             let n = self.floats;
             self.events.push(Event::Float { n });
         }
-        if !self.passed_best && self.best > 1.0 && d > self.best {
+        if self.counts && !self.passed_best && self.mark > 1.0 && d > self.mark {
             self.passed_best = true;
             self.events.push(Event::Best);
         }
@@ -649,54 +674,5 @@ impl Game {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn left_alone_the_dolphinfish_takes_it() {
-        let mut g = Game::new(1);
-        for _ in 0..600 {
-            g.step(1.0 / 60.0, false);
-        }
-        assert_eq!(g.fish.state, State::Caught(By::Mahi));
-    }
-
-    #[test]
-    fn a_taxi_and_release_flies_tens_of_metres() {
-        let mut g = Game::new(2);
-        g.on[BIRD] = false;
-        g.on[MAHI] = false;
-        for _ in 0..60 {
-            g.step(1.0 / 60.0, true);
-        }
-        let x0 = g.fish.x;
-        let mut flew = 0.0;
-        for _ in 0..600 {
-            g.step(1.0 / 60.0, false);
-            if g.fish.state == State::Glide {
-                flew = g.fish.x - x0;
-            }
-        }
-        assert!(flew > 25.0 && flew < 90.0, "{flew}");
-    }
-
-    #[test]
-    fn nothing_runs_away() {
-        let mut g = Game::new(3);
-        let mut r = Rng::new(9);
-        for i in 0..20_000 {
-            let held = r.unit() > 0.5;
-            g.step(r.range(0.0, 0.1), held);
-            if g.over.is_some_and(|o| o > 1.0) {
-                g.reset();
-            }
-            assert!(
-                g.fish.y.is_finite() && g.fish.y.abs() < 40.0,
-                "{i} {:?}",
-                g.fish
-            );
-            assert!(g.splashes.len() <= MAX_SPLASHES);
-            g.events.clear();
-        }
-    }
-}
+#[path = "game_tests.rs"]
+mod tests;

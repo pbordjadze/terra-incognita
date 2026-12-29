@@ -44,6 +44,7 @@ fn main() {
     let rounds: usize = a.get(1).and_then(|s| s.parse().ok()).unwrap_or(20);
     let seed: u64 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
     let mut g = Game::new(seed);
+    g.counts = true;
     let mut p = Pilot::new(seed);
     let dt = 1.0 / 60.0;
     let (mut sum_d, mut sum_t) = (0.0, 0.0);

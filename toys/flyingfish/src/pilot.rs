@@ -52,18 +52,22 @@ impl Pilot {
                 self.wait <= 0.0
             }
             State::Taxi { t, most } => {
-                let go = f.vx >= self.aim || t > most * 0.85;
+                // it stays down on the water while the bird stoops, if it means to duck
+                let low = self.duck && matches!(g.bird.wing, Wing::Stoop { .. });
+                let go = (f.vx >= self.aim && !low) || t > most * 0.85;
                 if go {
                     self.fresh();
                 }
                 !go
             }
             State::Glide => {
-                let stooping = matches!(g.bird.wing, Wing::Stoop { t, dur, .. } if t > dur * 0.3);
-                if matches!(g.bird.wing, Wing::Fold { .. }) {
+                // it sees the bird fold its wings, and most times dives for the water at once
+                let fold = matches!(g.bird.wing, Wing::Fold { t } if t < 0.02);
+                if fold {
                     self.duck = self.rng.unit() < 0.8;
                 }
-                let duck = stooping && self.duck && above > 0.4;
+                let stooping = matches!(g.bird.wing, Wing::Fold { .. } | Wing::Stoop { .. });
+                let duck = stooping && self.duck;
                 let coming = f.vy < 0.0 && above < self.dip;
                 duck || coming
             }
