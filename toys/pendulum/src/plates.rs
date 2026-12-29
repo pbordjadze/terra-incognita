@@ -1,9 +1,9 @@
 //! The players' plates along the foot of the frame, one place for each colour (each gel a player): a
 //! player's round, cleared, lifts off the floor as its rosette on a small plate in their place: a spoke for
 //! every end of a swing that felled a peg, and for every miss a notch cut through the rim, the same stroke
-//! as the tally scratched under it, in fives. Fewer strokes is the better round; the best plate has a
-//! second rim. While a round is played its plate fills in its place as the pegs go down, and the place of
-//! the player whose turn is next waits lit, its rim breathing.
+//! as the tally scratched under it, in fives. Fewer strokes is the better round; the best plate glows with
+//! a second rim, the others dimmed beside it. While a round is played its plate fills in its place as the
+//! pegs go down, and the place of the player whose turn is next waits lit, its rim breathing.
 
 use crate::scene::{gel, Look, GELS};
 use crate::swing::{misses, Pass, Phase, Swing, MARKS, MOST_MISSES, PEGS};
@@ -24,35 +24,36 @@ fn stroke(ppp: f32) -> f32 {
 }
 
 /// A tally of `n` strokes under a plate at `c` of radius `r`: fives, two to a row (a full tally, two rows).
+/// The open five's strokes still to come are scored faintly, so a lone stroke reads as one of five.
 fn tally(p: &mut Painter, c: [f32; 2], r: f32, n: usize, col: [f32; 3], k: f32, ppp: f32) {
-    let gw = 31.0 * ppp;
-    let sh = 19.0 * ppp;
-    let x0 = c[0] - gw + 4.0 * ppp;
-    let y0 = c[1] + r + 16.0 * ppp;
-    let w = stroke(ppp);
-    for i in 0..n.min(MOST_MISSES) {
+    let gw = 40.0 * ppp;
+    let sh = 26.0 * ppp;
+    let x0 = c[0] - gw + 5.0 * ppp;
+    let y0 = c[1] + r + 18.0 * ppp;
+    let n = n.min(MOST_MISSES);
+    let open = n.div_ceil(5) * 5;
+    for i in 0..open {
         let (g, j) = (i / 5, i % 5);
         let (row, gc) = (g / 2, g % 2);
         let gx = x0 + gc as f32 * gw;
-        let gy = y0 + row as f32 * (sh + 7.0 * ppp);
+        let gy = y0 + row as f32 * (sh + 8.0 * ppp);
+        let (w, a) = if i < n {
+            (stroke(ppp) * 1.4, 0.8 * k)
+        } else {
+            (stroke(ppp) * 0.7, 0.12 * k)
+        };
         if j < 4 {
             // a stroke, a little off true, as a hand scratches it
-            let x = gx + j as f32 * 5.0 * ppp;
-            let lean = (((i * 7) % 5) as f32 - 2.0) * 0.35 * ppp;
-            p.glow(
-                [x + lean, gy],
-                [x - lean, gy + sh],
-                w,
-                w,
-                gel(col, 0.75 * k),
-            );
+            let x = gx + j as f32 * 6.5 * ppp;
+            let lean = (((i * 7) % 5) as f32 - 2.0) * 0.45 * ppp;
+            p.glow([x + lean, gy], [x - lean, gy + sh], w, w, gel(col, a));
         } else {
             p.glow(
-                [gx - 3.0 * ppp, gy + sh * 0.8],
-                [gx + 18.0 * ppp, gy + sh * 0.15],
+                [gx - 4.0 * ppp, gy + sh * 0.8],
+                [gx + 23.5 * ppp, gy + sh * 0.15],
                 w,
                 w,
-                gel(col, 0.75 * k),
+                gel(col, a),
             );
         }
     }
@@ -132,12 +133,21 @@ pub fn marks(p: &mut Painter, s: &Swing, l: &Look) {
         if mine {
             k *= 0.15;
         }
+        // the winning plate glows in its place; the others dim beside it
+        let winner = best == Some(i) && !rising && !mine;
+        if best.is_some() && !winner && !rising {
+            k *= 0.45;
+        }
         let col = GELS[m.colour % GELS.len()];
+        if winner {
+            let breath = 0.5 + 0.5 * (l.t as f32 * TAU / 3.2).sin();
+            p.glow(c, c, r * 0.6, r * 1.5, gel(col, 0.1 + 0.05 * breath));
+        }
         plate(p, c, r, &m.passes, col, k, ppp);
         if !rising && !mine {
             tally(p, c, r, m.misses(), col, k, ppp);
-            if best == Some(i) {
-                p.glow_ring(c, r * 1.42, 0.9 * ppp, 1.0 * ppp, gel(col, 0.45 * k));
+            if winner {
+                p.glow_ring(c, r * 1.42, 0.9 * ppp, 1.0 * ppp, gel(col, 0.55 * k));
             }
         }
     }

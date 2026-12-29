@@ -390,7 +390,7 @@ impl Toy for Pendulum {
             })
             .collect();
         Some(info::Demo::new(
-            "Turn the phone to turn the floor. Or drag round the ring.",
+            "Turn the phone to turn the floor. Or drag it round.",
             vec![info::Stroke {
                 start: 0.4,
                 seconds: 2.6,
@@ -425,9 +425,9 @@ impl Toy for Pendulum {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "The Panthéon, Paris, 1851. The swing keeps its plane; the Earth turns the floor under it, 11° an hour.",
+                "The Panthéon, 1851: the swing keeps its plane while the Earth turns the floor, 11° an hour.",
                 "Here an hour is six seconds. The rules are above.",
-                "Turn the phone, or drag the ring. Too fast and the bob falls between pegs. Fewest misses, then pass it on.",
+                "Turn the phone, or drag the floor round. Too fast, and the bob falls between pegs. Fewest misses wins; pass it on.",
             ],
             "",
         ))

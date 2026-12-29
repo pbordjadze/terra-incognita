@@ -80,8 +80,12 @@ pub fn floor(p: &mut Painter, s: &Swing, l: &Look, rot: f32, light: [f32; 3]) {
     }
 }
 
+/// Cold sand: a miss is lit grey-blue, in the shade between the pegs, never in a hit's warm burst.
+const COLD: [f32; 3] = [0.62, 0.74, 1.0];
+
 /// Where the bob went between pegs: the furrow its stylus cut in the sand ridge, a groove that catches the
-/// light, and the sand it flicked out over the ring, fresh for a moment.
+/// light and runs on out through the ring of pegs (as a miss's notch cuts the plate's rim), and the sand it
+/// flicked out over the ring, cold and low, fresh for a moment.
 fn furrow(p: &mut Painter, l: &Look, pass: &Pass, rot: f32, light: [f32; 3]) {
     let cam = l.cam;
     let (sn, cs) = (pass.a + rot).sin_cos();
@@ -95,6 +99,15 @@ fn furrow(p: &mut Painter, l: &Look, pass: &Pass, rot: f32, light: [f32; 3]) {
         ];
         trail(p, cam, &pts, 0.025, gel(light, 0.22), l.ppp);
     }
+    // the cut on out through the ring, kept for the round
+    trail(
+        p,
+        cam,
+        &[at(AMP - 0.5, 0.0), at(RING + 0.7, 0.0)],
+        0.03,
+        gel(COLD, 0.3),
+        l.ppp,
+    );
     let age = (l.t - pass.at) as f32;
     if !(0.0..0.8).contains(&age) {
         return;
@@ -106,15 +119,15 @@ fn furrow(p: &mut Painter, l: &Look, pass: &Pass, rot: f32, light: [f32; 3]) {
         let side = (j as f32 - 3.0) * 0.12;
         let reach = AMP + 0.2 + (0.4 + 0.15 * (j % 3) as f32) * (0.3 + 1.6 * u.sqrt());
         let pts = [at(AMP + 0.1, side * 0.5), at(reach, side)];
-        trail(p, cam, &pts, 0.035, [0.95, 0.9, 0.8, 0.8 * fade], l.ppp);
+        trail(p, cam, &pts, 0.03, gel(COLD, 0.55 * fade), l.ppp);
     }
     // and the groove itself, bright while it's new
     trail(
         p,
         cam,
         &[at(AMP - 0.8, 0.0), at(AMP + 0.2, 0.0)],
-        0.07,
-        [1.0, 0.95, 0.85, 0.9 * fade],
+        0.06,
+        gel(COLD, 0.8 * fade),
         l.ppp,
     );
 }
