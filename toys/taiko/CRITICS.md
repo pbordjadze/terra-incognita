@@ -30,3 +30,50 @@ first critic can see what was already known.
   411 µs of 5333, no heap, no subnormals, also moved to 44.1 kHz); flashes 0 a second on every plan. The
   playtest's tap and drag answered in 17 ms with sound; its hold (on the shime's rim) reads 333 ms, though a
   plan of that hold shows the bachi, the rim's arc and the force lines in the next frame (60 fps).
+
+## Round 1 (Dec 29, 2026): not shippable; the process isn't Hokusai's yet
+
+**Verdict:** calm, well composed, clearly a call-and-answer lesson, but it reads as clean vector line art.
+Weakest: the process (one line weight, flat grey screens, eight identical figures; no key-block wobble,
+no sumi pooling, no registered colour block); the shime drawn as big as the ō-daiko, so who keeps time is
+lost. Ranked: print it (varied line, a second block off register, grain, poses per stroke); make plain which
+drum is yours (a small roped shime); show the rim as a place to strike; move the seals off the chrome button;
+a pine, not a palm. Words: "The rules are above." read as a placeholder; rule 4 and the switch names ("Two
+heads", "Dry hide") mean nothing cold. Couldn't judge: timbre, latency under a finger, a miss, two players.
+
+**Fixed:**
+- The print (weakest first). Key-block lines and rings are cut as from a brush drawing: weight swelling and
+  thinning along each, a slight waver, fuller ends; the press pools sumi at a line's edge and thins it inside
+  a broad black; each tint slips 1.2–2.6 points off the key block, a new way each bar (one fixed slip under
+  Reduce Motion); the cherry block's grain is plainer in the flats. The hides are printed in the flesh block,
+  the ō-daiko's rim in the grey, so two blocks are seen off register over large areas.
+- Poses: each figure strikes its own way (hands alternate; a don leans in, the other arm flung up; a ka
+  stands, the other arm low); each cell numbered 一 to 八 and its kuchi shōga cut under it (ドン, カ).
+- The shime is under half the ō-daiko's width, roped, on its stand.
+- The rim is a place to strike: a wide keyaki band with カ cut at both shoulders, ドン on the head; a touch
+  is ka from 0.93 of the head's radius out (was 0.78, inside the drawn head, a hidden mismatch); a ka's ring
+  and the bachi land on the rim's wood; a finger's stroke moves the bachi on its side.
+- The seals are stamped in a line over the page's row (right), the blots for wrong answers at its left.
+- A black pine (crooked trunk, dark tiers of needles) for the palm.
+- Switch names: "The far head rings too", "A dry day".
+- The film: start.json is now worked out against the lesson (`examples/start_plan.rs`): 7 s alone, then a
+  beginner's taps anywhere in the count, a late first answer with two strokes none asked for (the second
+  pressed dead: the bachi now stays on the head 0.6 s, as the sound is muted) and the rest missed (a blot),
+  then clean answers, the phrase growing to four strokes with two seals. Each touch is drawn on the film in
+  blue (`tools/toys/taiko/fingers.py`). Stills: alone, first-touch, dead-stroke, grown.
+
+**Left, and why:**
+- "The rules are above." stays as the third line: it is every toy's convention (the gestures line follows
+  it), not a placeholder; the rules' lines were never one per switch.
+- The figures are still simpler than Hokusai's brush, and the pine's tiers read a little heavy; next if a
+  critic says so.
+- The playtest's hold (on the shime's half, away from the shime) still reads 333 ms in sight though it is
+  heard at once: the small shime's ring is far from the finger.
+
+**Gates (own target, Dec 29):** play-all 6/6 with the tap check, 0 touches did nothing; chaos seeds 1–3 ok
+(frames 0.03 ms 1 in 100, one 28.9 ms spike under the 50 ms budget, GPU flat at 23.6 MB, heap +0.8 MB at
+most); listen ok (blocks 45 µs typical, at most 235 µs of 5333, no heap, no subnormals); flashes 0 a second
+on every plan; lint clean but the iOS/wasm clippy steps (can't run here). Playtest: tap and drag answer in
+17 ms with sound; every bot's go ends at 0 (no bot beats trying; a game of skill). Touch to sound in the
+start film's audio: 0–38 ms after each scripted tap, which is the wait for the next 24 fps frame (a tap on a
+frame's time sounds in the same ms); the toy adds nothing past the frame. −16.5 LUFS, peak −3.6 dBFS.

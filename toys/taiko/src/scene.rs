@@ -35,7 +35,7 @@ impl Layout {
         let row_v = d - row_h - 4.0;
         let big_r = (w * 0.37).min((row_v - 40.0) * 0.41).max(10.0);
         let big_c = [0.0, 20.0 + big_r * 1.17];
-        // the shime is a third the ō-daiko's width or less (a head of about 36 cm against a metre and more)
+        // the shime small beside the ō-daiko (whose heads are 50–100 cm across, Rossing): under half its width
         let [w1, d1] = small.size;
         let small_r = (w1 * 0.15).min(d1 * 0.15).min(big_r * 0.45).max(8.0);
         let small_c = [0.0, 30.0 + small_r * 1.5];
@@ -213,7 +213,8 @@ fn tip_of(
         return (rest, 1.0);
     };
     let hit = landed(s, centre, r);
-    let age = t - s.at;
+    // a stroke pressed dead: the bachi held on the head, muting it, before it lifts
+    let age = t - s.at - if s.dead { 0.6 } else { 0.0 };
     let k = smooth((age - 0.03) / 0.22);
     (lerp(hit, rest, k), k)
 }

@@ -77,14 +77,23 @@ image designated for a single color"; "two registration marks carved into the bl
 hand-held tool called a baren is used to press the paper against the woodblock"; "water-based inks".
 
 As built: every picture is cut anew into three blocks (`print.rs`, `scene.rs`; one channel each of a layer):
-the key block's black lines, a grey tint and a pale flesh tint, the Manga's three colours. The press
-(`print.wgsl`) pulls them on washi: the knife's crisp, slightly ragged edge (no soft edges anywhere), each tint
-laid a little out of register against the key block, the wood's grain and the pigment's speckle in the flats,
-the baren's uneven pressure, the paper's long fibres. Each bar is a fresh impression (its own registration
+the key block's black lines, a grey tint and a pale flesh tint, the Manga's three colours. The key block is
+cut as a carver follows a brush drawing: each line swells and thins along its length, wavers a little and
+is fuller where the brush came down and lifted; a ring is a brush's circle, heavier where it began and
+closed (the wobble fixed by where the line lies, so a still line is cut the same each impression). The
+press (`print.wgsl`) pulls them on washi: the knife's crisp, slightly ragged edge (no soft edges anywhere),
+the sumi pooled at a line's edges and thinner inside a broad black, each tint laid a point or two out of
+register against the key block (a new slip each impression, one fixed slip under Reduce Motion), the cherry
+block's grain and the pigment's speckle in the flats, the baren's uneven pressure, the paper's long fibres.
+The drums' hides are printed in the flesh block, the ō-daiko's keyaki rim in the grey. The book's steps
+carry numbers and words beside the figures; here each cell is numbered (一 to 八) and the kuchi shōga a
+drummer sings is cut under it (ドン, カ), and ドン on the big drum's head and カ on its rim say where each is
+struck. Each figure strikes its own way (the hands alternate; a don leans in with the other arm flung up,
+a ka stands up with the other arm low). Each bar is a fresh impression (its own registration
 and seed). The phrase is drawn as the 1815 book draws a dance: a row of small figures, one a step, read from the
 right; the sensei's call prints each in the key block as it sounds, the answer leaves them in grey until you
 play them back. Invented: the drums seen from their players, the bachi, the rings and force lines (in the
-manner of Hokusai's motion lines, not copied from a page), Ogi's harbour with its tub boat and seigaiha waves in
+manner of Hokusai's motion lines, not copied from a page), Ogi's harbour with its tub boat, a black pine and seigaiha waves in
 the margin, the red seals for each clean answer (a seal is stamped by hand, not printed from a block: drawn
 over the impression), and the ink blots for answers gone wrong. Whether Odori hitori geiko itself was printed in
 colour is not established here; the colours follow the Manga of the same years.
