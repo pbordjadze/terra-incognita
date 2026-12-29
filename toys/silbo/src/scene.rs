@@ -122,28 +122,79 @@ pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
     );
 }
 
-/// The way a whistle flies: across the sky at `sky`, from over the whistler's head at `x0` toward the
-/// listener and past them to `x1`, the word's pitch `amp` px from low to high (all px).
+/// The way a whistle flies: from the whistler's fingers `a` up into the air over the barranco, across it
+/// at the height `sky`, and down to the listener's ear `b` (all px). The word's pitch rides on it, `amp` px
+/// from low to high, full over the ravine and smaller where it leaves the fingers and comes to the ear.
 #[derive(Clone, Copy, Debug)]
 pub struct Path {
-    pub x0: f32,
-    pub x1: f32,
+    pub a: [f32; 2],
+    pub b: [f32; 2],
     pub sky: f32,
     pub amp: f32,
-    /// the crossing's gentle rise in the middle (px)
-    pub arch: f32,
 }
 
+/// How far from the ground it is at `v` (0 at a person, 1 over the ravine): a quick climb, a long
+/// crossing, a quick fall.
+fn aloft(v: f32) -> f32 {
+    // a thrown thing's curve: straight up off the hand, levelling as it goes over
+    let e = |x: f32| (x.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).sin();
+    e(v / 0.2) * e((1.0 - v) / 0.2)
+}
+
+/// The share of the way the sound takes to climb off the fingers before the word rides on it, and to fall
+/// to the ear after.
+pub const CLIMB: f32 = 0.15;
+/// Where a word's sample `u` (0 its window's start, 1 its end) is on the way.
+pub fn along(u: f32) -> f32 {
+    CLIMB + (1.0 - 2.0 * CLIMB) * u
+}
+/// The share of its window at which a word's sound reaches the ear.
+pub const ARRIVE: f32 = (1.0 - CLIMB) / (1.0 - 2.0 * CLIMB);
+
 impl Path {
-    /// The way itself, `v` 0..1 along the word's crossing.
+    /// The climb off the fingers (or the fall to the ear), `from` to `to` of the way, a thin inked line.
+    pub fn stretch(
+        &self,
+        p: &mut Painter,
+        (from, to): (f32, f32),
+        w: f32,
+        col: [f32; 3],
+        alpha: f32,
+    ) {
+        if to <= from {
+            return;
+        }
+        let n = 12;
+        let pt = |k: usize| self.at(from + (to - from) * k as f32 / n as f32, 0.5);
+        // fine where it leaves the hand, swelling into the word as it goes up: a stroke, not a pole
+        for (extra, c) in [
+            (0.8, pm([INK[0], INK[1], INK[2], 0.6 * alpha])),
+            (0.0, pm([col[0], col[1], col[2], 0.85 * alpha])),
+        ] {
+            for k in 0..n {
+                let u = (k as f32 + 0.5) / n as f32;
+                p.line(pt(k), pt(k + 1), w * (0.25 + 0.75 * u * u) + extra, 0.8, c);
+            }
+        }
+    }
+
+    /// The way itself, `v` 0..1 from the fingers to the ear.
     pub fn base(&self, v: f32) -> [f32; 2] {
-        let x = self.x0 + (self.x1 - self.x0) * v;
-        [x, self.sky - self.arch * (std::f32::consts::PI * v).sin()]
+        let v = v.clamp(0.0, 1.0);
+        let x = self.a[0] + (self.b[0] - self.a[0]) * v;
+        let ground = self.a[1] + (self.b[1] - self.a[1]) * v;
+        // over the ravine it bows a little, highest in the middle
+        let sky = self.sky - 0.04 * self.amp * (std::f32::consts::PI * v).sin();
+        [x, ground + (sky - ground) * aloft(v)]
     }
     /// A pitch (0 low, 1 high) at `v` along the word.
     pub fn at(&self, v: f32, pitch: f32) -> [f32; 2] {
         let q = self.base(v);
-        [q[0], q[1] - (pitch.clamp(0.0, 1.0) - 0.5) * self.amp]
+        let swing = 0.3 + 0.7 * aloft(v.clamp(0.0, 1.0));
+        [
+            q[0],
+            q[1] - (pitch.clamp(0.0, 1.0) - 0.5) * self.amp * swing,
+        ]
     }
 }
 
@@ -158,7 +209,7 @@ pub fn line(
     alpha: f32,
 ) {
     let n = upto.min(track.len());
-    let pt = |i: usize| path.at(i as f32 / span.max(1.0), track[i]);
+    let pt = |i: usize| path.at(along(i as f32 / span.max(1.0)), track[i]);
     let ink = pm([INK[0], INK[1], INK[2], alpha * 0.9]);
     let paint = pm([col[0], col[1], col[2], alpha]);
     for pass in 0..2 {
@@ -192,56 +243,51 @@ pub fn front(p: &mut Painter, q: [f32; 2], ppp: f32, t: f32, alpha: f32) {
     p.disc(q, 3.0 * ppp, 1.0, pm([1.0, 0.99, 0.94, alpha]));
 }
 
-/// The word's line as the book has it, dotted, for the whistler to follow (and over the answer).
+/// The word's line as the book has it, for the whistler to follow (and over the answer once it's told):
+/// drawn as the animator's rough is, in light blue pencil under the inked line, thin and a little unsteady,
+/// the kind of line the camera does not see on a real cel; here it is seen, faintly.
 pub fn guide(p: &mut Painter, path: &Path, track: &[f32], span: f32, ppp: f32, alpha: f32) {
-    let c = pm([0.99, 0.97, 0.9, 0.8 * alpha]);
-    let edge = pm([INK[0], INK[1], INK[2], 0.45 * alpha]);
-    let pt = |i: usize| path.at(i as f32 / span.max(1.0), track[i]);
-    // dashes along the line: three samples drawn, two left out; a run too short to read is left out
-    for pass in 0..2 {
-        let (r, col) = if pass == 0 {
-            (2.6 * ppp, edge)
-        } else {
-            (1.6 * ppp, c)
-        };
+    if alpha <= 0.01 {
+        return;
+    }
+    let lead = pm([0.36, 0.52, 0.78, 0.42 * alpha]);
+    let pt = |i: usize, k: f32| {
+        let q = path.at(along(i as f32 / span.max(1.0)), track[i]);
+        // the pencil's hand: a slow wander, a second pass not quite on the first
+        let w = (i as f32 * 0.37 + k * 5.1).sin() * 0.7 * ppp;
+        [q[0] + w * 0.4, q[1] + w]
+    };
+    for (k, r) in [(0.0, 0.75 * ppp), (1.0, 0.5 * ppp)] {
         let mut i = 0;
         while i + 1 < track.len() {
-            let run = track[i..].iter().take_while(|v| **v >= 0.0).count();
-            if run >= 4 {
-                for k in i..i + run - 1 {
-                    if (k / 3) % 2 == 0 {
-                        p.line(pt(k), pt(k + 1), r, 0.8, col);
-                    }
-                }
+            if track[i] >= 0.0 && track[i + 1] >= 0.0 {
+                p.line(pt(i, k), pt(i + 1, k), r, 0.9, lead);
             }
-            i += run.max(1);
+            i += 1;
         }
     }
 }
 
-/// The two heights, lettered small beside the word's start for the day's first words: i and e high, a, o
-/// and u low.
-pub fn heights(p: &mut Painter, path: &Path, x: f32, ppp: f32, alpha: f32) {
-    if alpha <= 0.01 {
+/// A whistle landing at an ear: the cartoonist's sound marks, three short inked arcs that open out from
+/// it, `age` seconds since it came (they are gone by 0.9 s), on the side `side` (1 right, -1 left).
+pub fn marks(p: &mut Painter, ear: [f32; 2], size: f32, side: f32, age: f32, col: [f32; 3]) {
+    if !(0.0..0.9).contains(&age) {
         return;
     }
-    for (lv, label, off) in [(1.0, "i e", -0.15), (0.0, "a o u", 0.65)] {
-        let y = path.at(0.1, lv)[1] + off * 22.0 * ppp;
-        for (brush, ink) in [
-            (2.4, [INK[0], INK[1], INK[2], 0.5 * alpha]),
-            (1.3, [0.99, 0.97, 0.9, 0.9 * alpha]),
-        ] {
-            letters::centred(
-                p,
-                label,
-                [x, y],
-                Pen {
-                    size: 11.0 * ppp,
-                    brush: brush * ppp,
-                    ink: pm(ink),
-                    lean: 0.1,
-                },
-            );
+    let grow = (age / 0.35).min(1.0);
+    let fade = 1.0 - ((age - 0.5) / 0.4).clamp(0.0, 1.0);
+    let ink = pm([INK[0], INK[1], INK[2], 0.9 * fade]);
+    let paint = pm([col[0], col[1], col[2], fade]);
+    for k in 0..3 {
+        let r = size * (0.5 + 0.42 * k as f32) * (0.6 + 0.4 * grow);
+        let arc = |j: usize| {
+            let a = (j as f32 / 6.0 - 0.5) * 1.3;
+            [ear[0] + side * a.cos() * r, ear[1] + a.sin() * r]
+        };
+        for (w, c) in [(size * 0.11, ink), (size * 0.06, paint)] {
+            for j in 0..6 {
+                p.line(arc(j), arc(j + 1), w, 0.8, c);
+            }
         }
     }
 }

@@ -453,9 +453,9 @@ impl Toy for Silbo {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "On La Gomera, Spanish is whistled across the ravines.",
-            "Which vowels whistle high? I and e; a, o and u low. Consonants bend or break the line.",
-            "The rules are above.",
-            "Hold and slide to whistle your word. Tap the word you hear.",
+            "High for i and e, low for a, o and u; consonants bend or break the line.",
+            "Hold and slide to whistle. Tap the word you hear.",
+            "The rules are above: switched off, speech is lost in the wind.",
         ]))
     }
 

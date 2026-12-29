@@ -4,7 +4,7 @@
 //! - Two whistles, made live from the line a finger or the shepherd draws: one pitch between 1 and 3 kHz
 //!   (Silbo's range), gliding, with the breath that rides on a whistle through fingers. Yours is near,
 //!   and the far wall sends it back; the one from across is fainter and duller; both come back off the
-//!   ravine's walls three times.
+//!   ravine's walls four times, the last two seconds late, and hang there.
 //! - With "Whistle, not speech" off, the far side talks instead: a voice's buzz with the vowel's formant
 //!   moving as the line does, and it is lost in the wind across the ravine, as speech is.
 //! - The goats' bells (cencerros), a guitar strummed in the pit when a message gets across (a soft chord
@@ -121,7 +121,7 @@ impl Pipe {
             self.hz.v = target;
             target
         } else {
-            self.hz.to(target, Glide::rate(0.012, sr))
+            self.hz.to(target, Glide::rate(0.045, sr))
         };
         let a = self.amp.to(
             if on {
@@ -232,7 +232,7 @@ pub struct Voice {
     near: Pipe,
     far: Pipe,
     track: Track,
-    /// the far wall's two echoes, a second of delay at most
+    /// the ravine's walls: four echoes, the last two seconds late, and what they send back again
     echo: Vec<f32>,
     ei: usize,
     elp: OnePole,
@@ -272,7 +272,7 @@ impl Voice {
 
     fn build(&mut self, sr: f32) {
         self.sr = sr;
-        self.echo = vec![0.0; sr as usize + 1];
+        self.echo = vec![0.0; (sr * 2.2) as usize + 1];
         self.ei = 0;
         let cap = (sr / 60.0) as usize + 2;
         self.strings = (0..6).map(|_| Str::new(cap)).collect();
@@ -356,20 +356,20 @@ impl Synth for Voice {
         let (nl, nr) = pan(self.s.near.pan.get());
         let (fl, fr) = pan(self.s.far.pan.get());
         let n_echo = self.echo.len().max(1);
-        let (d1, d2, d3) = (
-            ((0.31 * sr) as usize).min(n_echo - 1),
-            ((0.58 * sr) as usize).min(n_echo - 1),
-            ((0.89 * sr) as usize).min(n_echo - 1),
-        );
+        let tap = |s: f32| ((s * sr) as usize).min(n_echo - 1);
+        let (d1, d2, d3, d4) = (tap(0.42), tap(0.93), tap(1.47), tap(2.05));
         for frame in out.chunks_mut(ch) {
             let near = self.near.tick(&self.s.near, 1.0, false, sr) * 0.5;
             let far = self.far.tick(&self.s.far, whistled, true, sr) * 0.42;
-            // the far wall: the far whistle comes back twice, duller each time
-            let e1 = self.echo[(self.ei + n_echo - d1) % n_echo];
-            let e2 = self.echo[(self.ei + n_echo - d2) % n_echo];
-            let e3 = self.echo[(self.ei + n_echo - d3) % n_echo];
-            let back = self.elp.low(e1 * 0.3 + e2 * 0.17 + e3 * 0.08, 2400.0, sr);
-            self.echo[self.ei] = rest(far + near * 0.55);
+            // the ravine's walls: each whistle comes back four times, duller and further each time, and
+            // the echoes are sent back again, softly, so the last of a word hangs in the barranco
+            let e = |d: usize| self.echo[(self.ei + n_echo - d) % n_echo];
+            let back = self.elp.low(
+                e(d1) * 0.3 + e(d2) * 0.2 + e(d3) * 0.12 + e(d4) * 0.07,
+                2200.0,
+                sr,
+            );
+            self.echo[self.ei] = rest(far + near * 0.55 + back * 0.3);
             self.ei = (self.ei + 1) % n_echo;
             // the wind: pink noise, low, in slow gusts (louder when the far side only talks)
             let (pink, white, lp, gust, ph) = &mut self.wind;
@@ -384,8 +384,11 @@ impl Synth for Voice {
                 strum += s.tick(sr);
             }
             let (t, tp, ref mut tf, ref mut tn) = self.tap;
-            let tap = if t < 0.06 {
-                tf.tick(tn.white(), 1300.0, 0.3, sr).band * fall(t, 0.012) * 0.5
+            // a card laid down on the rock: a soft wooden tock, not a knock
+            let tap = if t < 0.12 {
+                let body = (TAU * 620.0 * t).sin() * fall(t, 0.022);
+                let grain = tf.tick(tn.white(), 900.0, 0.6, sr).low * fall(t, 0.006);
+                (body * 0.12 + grain * 0.05) * (t / 0.002).min(1.0)
             } else {
                 0.0
             };

@@ -443,7 +443,35 @@ pub fn sample(keys: &[Key]) -> Vec<f32> {
             *o = a.p + (b.p - a.p) * u;
         }
     }
+    glide(&mut out);
     out
+}
+
+/// A whistle never sits still on a vowel nor jumps to the next: each sounding run is eased by a short
+/// running mean (a tenth of a second), so the pitch slides on through the vowels as a whistler's does.
+fn glide(t: &mut [f32]) {
+    const HALF: usize = 3;
+    let src: Vec<f32> = t.to_vec();
+    for (i, o) in t.iter_mut().enumerate() {
+        if src[i] < 0.0 {
+            continue;
+        }
+        let (mut sum, mut n) = (0.0, 0.0);
+        for (k, v) in src
+            .iter()
+            .enumerate()
+            .take((i + HALF + 1).min(src.len()))
+            .skip(i.saturating_sub(HALF))
+        {
+            if *v >= 0.0 {
+                // nearer samples count more
+                let wgt = 1.0 + HALF as f32 - k.abs_diff(i) as f32;
+                sum += v * wgt;
+                n += wgt;
+            }
+        }
+        *o = sum / n;
+    }
 }
 
 /// A word whistled as the book has it.

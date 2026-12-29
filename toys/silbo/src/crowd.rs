@@ -187,6 +187,10 @@ impl Crowd {
         }
         let sounding = play.sounding();
         let k = (dt * 6.0).min(1.0);
+        // my whistle on its way to whoever listens across, and just landed there
+        let flying = play.flight().filter(|fl| fl.landed.is_none_or(|a| a < 0.7));
+        let mine_flying = g.who == play.me && flying.is_some();
+        let listener = self.listener().map(|f| f.seat);
         for f in &mut self.far {
             if f.picked.is_none() && g.guesses.iter().any(|(s, _)| *s == f.seat) {
                 f.picked = Some(t);
@@ -199,12 +203,21 @@ impl Crowd {
             let hello = t - f.came > WALK_IN && t - f.came < WALK_IN + HELLO;
             let bye = f.went.is_some_and(|w| t - w < BYE);
             let a = answer(g, f.seat);
+            let hearing = mine_flying && listener == Some(f.seat);
+            // the whistler, understood, swings his hat
+            let doff = a > 0.0 && f.seat == g.who && g.clock < 2.6;
             let p = &mut f.pose;
             p.t = t as f32;
             ease(&mut p.whistle, f32::from(u8::from(mine && sounding)), k);
+            ease(&mut p.ear, f32::from(u8::from(hearing)), k);
+            ease(&mut p.doff, f32::from(u8::from(doff)), k);
             ease(&mut p.hail, f32::from(u8::from(calling || raised)), k);
             ease(&mut p.nod, f32::from(u8::from(raised)), k);
-            ease(&mut p.wave, f32::from(u8::from(hello || bye || a > 0.0)), k);
+            ease(
+                &mut p.wave,
+                f32::from(u8::from((hello || bye || a > 0.0) && !doff)),
+                k,
+            );
             ease(&mut p.shrug, f32::from(u8::from(a < 0.0)), k);
         }
         self.near_pose(play, t, k, sounding);
@@ -217,12 +230,19 @@ impl Crowd {
         let n = &mut self.near;
         n.t = t as f32;
         let whistling = play.finger.is_some();
-        let hearing = sounding && g.who != me;
+        // a whistle from across: an ear cupped while it comes, and a start when it lands
+        let fl = play.flight().filter(|_| g.who != me);
+        let hearing =
+            (sounding || fl.is_some_and(|f| f.landed.is_none_or(|a| a < 0.8))) && g.who != me;
+        let landed = fl.and_then(|f| f.landed).is_some_and(|a| a < 0.5);
         let raised = self.my_pick.is_some_and(|p| t - p < PICKED);
         let a = answer(g, me);
         ease(&mut n.whistle, f32::from(u8::from(whistling)), k);
         ease(&mut n.ear, f32::from(u8::from(hearing && !whistling)), k);
         ease(&mut n.hail, f32::from(u8::from(raised)), k);
+        ease(&mut n.nod, f32::from(u8::from(landed)), (k * 2.0).min(1.0));
+        let doff = answer(g, me) > 0.0 && g.who == me && g.clock < 2.6;
+        ease(&mut n.doff, f32::from(u8::from(doff)), k);
         ease(&mut n.wave, f32::from(u8::from(a > 0.0)), k);
         ease(&mut n.shrug, f32::from(u8::from(a < 0.0)), k);
     }

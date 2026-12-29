@@ -4,6 +4,7 @@
 
 use crate::game::{Game, Phase, SHEPHERD};
 use crate::net::{self, Msg};
+use crate::scene::ARRIVE;
 use crate::words::{self, Rules, MAX, RATE, SILENT, WORDS};
 use toy_kit::together::{Line, News};
 
@@ -33,6 +34,14 @@ pub fn span_of(secs: f64) -> f64 {
     (secs * 1.3 + 0.4).clamp(1.4, crate::game::LONGEST)
 }
 
+/// A whistle's front on its way across (`Play::flight`).
+#[derive(Clone, Copy, Debug)]
+pub struct Flight {
+    pub v: f32,
+    pub pitch: f32,
+    pub landed: Option<f32>,
+}
+
 pub struct Play {
     pub game: Game,
     seed: u64,
@@ -49,6 +58,8 @@ pub struct Play {
     mine_sent: usize,
     pub mine_done: bool,
     pub mine_len: f64,
+    /// when my whistle's window closed (its front reached the listener)
+    pub mine_end: Option<f64>,
     /// the finger's height at the last update (None: lifted)
     mine_last: Option<f32>,
     /// the finger's height while it whistles (0..1)
@@ -88,6 +99,7 @@ impl Play {
             mine_sent: 0,
             mine_done: false,
             mine_len: 0.0,
+            mine_end: None,
             mine_last: None,
             finger: None,
             heard: vec![SILENT; MAX],
@@ -157,6 +169,48 @@ impl Play {
             && self.hearing().is_some_and(|(tr, i)| {
                 i > 0 && tr[..i].iter().any(|v| *v >= 0.0) && tr[i..].iter().any(|v| *v >= 0.0)
             })
+    }
+
+    /// Where this turn's whistle has got to on its way across, while it is listened for: how far through
+    /// its window (`scene::along` puts that on the way; `ARRIVE` is the listener's ear), the pitch at its front (or `SILENT` past the
+    /// word's end, when only the sound is still flying), and how long since it reached the ear (s).
+    pub fn flight(&self) -> Option<Flight> {
+        let g = &self.game;
+        if g.phase != Phase::Listen {
+            return None;
+        }
+        let span = (self.span() * f64::from(RATE)).max(1.0) as f32;
+        if g.who == self.me {
+            self.mine_t0?;
+            // after the window closes the sound flies on, at the same pace, to the ear
+            let on = self
+                .mine_end
+                .map_or(0.0, |e| (self.t - e) as f32 * RATE / span);
+            let v = self.mine_n as f32 / span + on;
+            let pitch = if on > 0.0 {
+                SILENT
+            } else {
+                self.mine[..self.mine_n.min(MAX)]
+                    .last()
+                    .copied()
+                    .unwrap_or(SILENT)
+            };
+            let landed = (v >= ARRIVE).then(|| (v - ARRIVE) * span / RATE);
+            return Some(Flight { v, pitch, landed });
+        }
+        let (track, upto) = self.hearing()?;
+        if !track[..upto].iter().any(|v| *v >= 0.0) {
+            return None;
+        }
+        // the shepherd's sound flies on past his track's end, as a friend's does past their last point
+        let upto = match g.began {
+            Some(b) if g.who == SHEPHERD => ((g.clock - b).max(0.0) * f64::from(RATE)) as usize,
+            _ => upto,
+        };
+        let v = upto as f32 / span;
+        let pitch = track.get(upto.saturating_sub(1)).copied().unwrap_or(SILENT);
+        let landed = (v >= ARRIVE).then(|| (v - ARRIVE) * span / RATE);
+        Some(Flight { v, pitch, landed })
     }
 
     /// The turn's lines, made again when the turn, its word or the rules change.
@@ -302,6 +356,7 @@ impl Play {
             self.mine_sent = 0;
             self.mine_done = false;
             self.mine_len = 0.0;
+            self.mine_end = None;
         }
         if !self.my_turn() || self.mine_done {
             return;
@@ -338,6 +393,7 @@ impl Play {
         if self.t - t0 >= span {
             self.mine_done = true;
             self.mine_len = span;
+            self.mine_end = Some(self.t);
             if line.keeper() {
                 self.game.finish(span);
             }

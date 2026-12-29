@@ -21,6 +21,8 @@ pub struct Pose {
     pub shrug: f32,
     pub ear: f32,
     pub nod: f32,
+    /// the hat off and swung high in the waving hand (a message understood), 0..1
+    pub doff: f32,
     pub walk: Option<f32>,
     pub t: f32,
 }
@@ -89,9 +91,10 @@ impl Body {
 /// The cel's pen for a drawing `size` px high, at `ppp` pixels a point.
 pub fn pen(size: f32, ppp: f32, alpha: f32) -> Pen {
     Pen {
-        ink: (size * 0.011).max(0.9 * ppp),
+        ink: (size * 0.013).max(0.9 * ppp),
         step: 0.45 * ppp,
         alpha,
+        boil: 0,
     }
 }
 
@@ -188,6 +191,11 @@ pub fn figure(
     }
     torso(p, b, &j, d, pen);
     head(p, b, &j, d, pen);
+    if pose.doff < 0.5 {
+        hat(p, b, j.head, pen);
+    } else {
+        bare(p, b, j.head, pen);
+    }
     near_arm(p, b, &pose, &j, d, pen);
 }
 
@@ -390,7 +398,21 @@ fn head(p: &mut Painter, b: Body, j: &Joints, d: Dress, pen: Pen) {
         ];
         b.shape(p, &back, Paint::flat(HAIR), pen);
     }
-    hat(p, b, c, pen);
+}
+
+/// Bare-headed, the hat off: his hair on top.
+fn bare(p: &mut Painter, b: Body, c: [f32; 2], pen: Pen) {
+    let top: Vec<[f32; 2]> = [
+        (-0.06, 0.02),
+        (-0.03, 0.065),
+        (0.02, 0.07),
+        (0.06, 0.03),
+        (0.0, 0.035),
+    ]
+    .iter()
+    .map(|(x, y)| [c[0] + x, c[1] + y])
+    .collect();
+    b.shape(p, &top, Paint::flat(HAIR), pen);
 }
 
 fn hat(p: &mut Painter, b: Body, c: [f32; 2], pen: Pen) {
@@ -450,9 +472,13 @@ fn hand(p: &mut Painter, b: Body, c: [f32; 2], pen: Pen) {
 fn far_arm(p: &mut Painter, b: Body, pose: &Pose, j: &Joints, d: Dress, pen: Pen) {
     let n = j.neck;
     let shoulder = [n[0] - 0.08, n[1] - 0.035];
-    let up = pose.wave.max(pose.hail).clamp(0.0, 1.0);
-    let wag = (pose.t * 7.0).sin() * 0.06 * pose.wave;
-    let mut h = mix2([-0.13, 0.62 + j.bob], [-0.14 + wag, 1.16], up);
+    let up = pose.wave.max(pose.hail).max(pose.doff).clamp(0.0, 1.0);
+    let wag = (pose.t * 7.0).sin() * (0.06 * pose.wave + 0.05 * pose.doff);
+    let mut h = mix2(
+        [-0.13, 0.62 + j.bob],
+        [-0.14 + wag, 1.16 + 0.08 * pose.doff],
+        up,
+    );
     let mut e = mix2([-0.12, 0.68 + j.bob], [-0.17, 0.92], up);
     if pose.shrug > 0.0 {
         h = mix2(h, [-0.21, 0.66], pose.shrug);
@@ -466,6 +492,10 @@ fn far_arm(p: &mut Painter, b: Body, pose: &Pose, j: &Joints, d: Dress, pen: Pen
         pen,
     );
     hand(p, b, h, pen);
+    if pose.doff >= 0.5 {
+        // the hat held up by its brim, swung over his head
+        hat(p, b, add(h, [0.0, -0.02]), pen);
+    }
 }
 
 /// The near arm: two fingers to the mouth, or a hand cupped to the ear, or a shrug, or hanging.

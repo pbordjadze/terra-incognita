@@ -218,9 +218,33 @@ fn span(
     }
 }
 
-/// The inker's line round a closed shape: `w` its widest (px), thinner where the edge faces the light.
-pub fn outline(p: &mut Painter, poly: &[[f32; 2]], w: f32, alpha: f32) {
+/// A number in -1..1 from a drawing's seed and a place on its line, the same each time it is asked.
+fn hash(seed: u32, i: u32) -> f32 {
+    let mut x = seed.wrapping_mul(0x9E37_79B9) ^ i.wrapping_mul(0x85EB_CA6B);
+    x ^= x >> 15;
+    x = x.wrapping_mul(0x2C1B_3C6D);
+    x ^= x >> 12;
+    (x & 0xFFFF) as f32 / 32_767.5 - 1.0
+}
+
+/// The hand's wander at point `i` of a line traced for drawing `seed`: smooth along the line (a new value
+/// every few points, eased between), new with every drawing.
+fn wander(seed: u32, i: usize, salt: u32) -> f32 {
+    let u = i as f32 / 5.0;
+    let k = u.floor();
+    let f = u - k;
+    let f = f * f * (3.0 - 2.0 * f);
+    let a = hash(seed ^ salt, k as u32);
+    let b = hash(seed ^ salt, k as u32 + 1);
+    a + (b - a) * f
+}
+
+/// The inker's line round a closed shape: `w` its widest (px). It swells where the edge turns from the
+/// light and thins almost to nothing where it faces it, and it is traced again for every drawing, so it
+/// never sits quite where it did (the "boil" of a hand-inked cel): the pen's `boil` says which drawing.
+pub fn outline(p: &mut Painter, poly: &[[f32; 2]], pen: Pen) {
     let n = poly.len();
+    let (w, alpha) = (pen.ink, pen.alpha);
     if n < 3 || alpha <= 0.0 {
         return;
     }
@@ -232,8 +256,20 @@ pub fn outline(p: &mut Painter, poly: &[[f32; 2]], w: f32, alpha: f32) {
     }
     let out = if area > 0.0 { -1.0 } else { 1.0 };
     let ink = pm([INK[0], INK[1], INK[2], alpha]);
+    let seed = pen.boil.wrapping_add(n as u32 * 7919);
+    let traced = |i: usize| -> [f32; 2] {
+        let q = poly[i % n];
+        if pen.boil == 0 {
+            return q;
+        }
+        let r = w * 0.42;
+        [
+            q[0] + wander(seed, i % n, 0x51) * r,
+            q[1] + wander(seed, i % n, 0xB0) * r,
+        ]
+    };
     for i in 0..n {
-        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        let (a, b) = (traced(i), traced(i + 1));
         let d = [b[0] - a[0], b[1] - a[1]];
         let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
         if l < 1e-3 {
@@ -241,8 +277,9 @@ pub fn outline(p: &mut Painter, poly: &[[f32; 2]], w: f32, alpha: f32) {
         }
         let nr = [d[1] / l * out, -d[0] / l * out];
         let face = (nr[0] * SHADE[0] + nr[1] * SHADE[1]).clamp(-1.0, 1.0);
-        let r = w * 0.5 * (0.62 + 0.38 * face);
-        p.line(a, b, r.max(0.35), 0.7, ink);
+        let press = 1.0 + 0.22 * wander(seed, i, 0x77);
+        let r = w * 0.5 * (0.42 + 0.58 * face) * press;
+        p.line(a, b, r.max(0.3), 0.7, ink);
     }
 }
 
@@ -262,15 +299,24 @@ pub fn stroke(p: &mut Painter, pts: &[[f32; 2]], w0: f32, w1: f32, col: [f32; 3]
 /// A part of a cel: painted, then inked round.
 pub fn part(p: &mut Painter, poly: &[[f32; 2]], paint: Paint, pen: Pen) {
     fill(p, poly, paint, pen.step, pen.alpha);
-    outline(p, poly, pen.ink, pen.alpha);
+    outline(p, poly, pen);
 }
 
-/// The cel's pen: its line's widest (px), the painter's row (px), and the cel's opacity.
+/// The cel's pen: its line's widest (px), the painter's row (px), the cel's opacity, and which drawing it
+/// inks (each traced anew; 0 a line that holds still).
 #[derive(Clone, Copy, Debug)]
 pub struct Pen {
     pub ink: f32,
     pub step: f32,
     pub alpha: f32,
+    pub boil: u32,
+}
+
+impl Pen {
+    /// The same pen inking drawing `n`.
+    pub fn drawing(self, n: u32) -> Pen {
+        Pen { boil: n, ..self }
+    }
 }
 
 #[cfg(test)]
