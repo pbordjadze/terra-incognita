@@ -591,7 +591,7 @@ impl Synth for Voices {
                 1.0
             };
             self.ride += (want - self.ride) * if want < self.ride { 0.02 } else { 0.0002 };
-            let g = self.ride * 1.15;
+            let g = self.ride * 1.45;
             let ol = settled((l + tape * 0.9) * g);
             let or = settled((r + tape * 0.9) * g);
             let ol = if ol.abs() > 0.9 {

@@ -32,9 +32,9 @@ pub const TUNE: &[(u8, u8, u8, bool)] = &[
     (0, 6, 84, true),
     (0, 10, 79, false),
     (0, 12, 76, true),
-    (1, 0, 74, true),
+    (1, 0, 79, true),
     (1, 3, 76, false),
-    (1, 6, 79, true),
+    (1, 6, 72, true),
     (1, 12, 76, false),
     (2, 0, 77, true),
     (2, 3, 81, false),
@@ -326,7 +326,7 @@ impl Band {
                 let at = bar_start + step as f64 * STEP;
                 if at > self.auto_sent && at > t {
                     let vel = if strong { 0.62 } else { 0.45 };
-                    self.auto.push((at, midi, vel));
+                    self.auto.push((at, in_key(midi, key_of(bar_i)), vel));
                 }
             }
             // follow the tune's chords while the toy plays it
@@ -369,7 +369,9 @@ impl Band {
             self.chord = self.chord_at(at);
             if matches!(self.mode, Mode::Free) {
                 let half = (s.div_euclid(8)).rem_euclid(16) as usize;
-                self.chord = CHORDS[half];
+                let (root, minor) = CHORDS[half];
+                let bar_i = s.div_euclid(16);
+                self.chord = ((root + key_of(bar_i)) % 12, minor);
             }
         }
         self.engine(k, at, sound);
@@ -512,6 +514,25 @@ impl Band {
     }
 }
 
+/// The toy's own player walks the tune round the circle of fifths, a key each time through (C, G, D, ...),
+/// so over a few minutes its paint goes round the whole face, as the fifths do.
+pub fn key_of(bar: i64) -> u8 {
+    let cycle = bar.div_euclid(8).rem_euclid(12) as usize;
+    pan::FIFTHS[cycle]
+}
+
+/// A note of the tune moved into `key`, folded into the tenor's range (C4..E6).
+pub fn in_key(midi: u8, key: u8) -> u8 {
+    let mut m = midi as i32 + key as i32;
+    while m > 88 {
+        m -= 12;
+    }
+    while m < 60 {
+        m += 12;
+    }
+    m as u8
+}
+
 /// Whether a chord holds a pitch class.
 pub fn holds((root, minor): (u8, bool), pc: u8) -> bool {
     let third = if minor { 3 } else { 4 };
@@ -558,6 +579,16 @@ mod tests {
         assert!(holds((0, false), 7));
         let c = nearest((0, false), 6);
         assert!(c == (2, false) || c == (11, true), "{c:?}");
+    }
+
+    #[test]
+    fn every_key_stays_on_the_pan() {
+        for k in 0..12 {
+            for &(_, _, midi, _) in TUNE {
+                let m = in_key(midi, pan::FIFTHS[k]);
+                assert!((60..=88).contains(&m));
+            }
+        }
     }
 
     #[test]

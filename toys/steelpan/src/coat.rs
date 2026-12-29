@@ -285,6 +285,9 @@ impl Coat {
                     let creep = 1.0 + 0.25 * (age / 30.0).min(1.0);
                     let rr = m.r * grow * creep * scale;
                     let at = px(m.at);
+                    // enamel pools at its edge, darker
+                    let edge = [c[0] * 0.62, c[1] * 0.62, c[2] * 0.62, c[3]];
+                    p.disc(at, (rr * 1.06) as f32, 1.2, edge);
                     p.disc(at, rr as f32, 1.4, c);
                     // its edge, laid by hand: lobes that differ each drawing
                     for _ in 0..3 {
@@ -295,6 +298,17 @@ impl Coat {
                             at[1] + (off * a.sin()) as f32,
                         ];
                         p.disc(q, (rr * (0.45 + 0.2 * r.next())) as f32, 1.4, c);
+                    }
+                    // wet paint holds the bulb's light, dulling as it dries
+                    let wet = (-age / 25.0).exp() as f32;
+                    if wet > 0.05 && rr > 3.0 {
+                        let g = [at[0] - (rr * 0.38) as f32, at[1] - (rr * 0.42) as f32];
+                        p.disc(
+                            g,
+                            (rr * 0.16) as f32,
+                            (rr * 0.08) as f32,
+                            [1.0, 0.97, 0.9, 0.55 * wet * fade],
+                        );
                     }
                 }
                 Shape::Stripe { r: sr, w } => {
