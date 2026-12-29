@@ -1,0 +1,9 @@
+{ "_": "A first visit, alone: the demo's ghost finger taps the reader's crane (it calls, its mate joins) and holds (it dances); then the reader's own taps and a held dance among the roost's own, the grey before sunrise, the sun, and a hold at dawn sending the reader's crane up with a wave.", "size": [1179, 2556], "ppp": 3, "seconds": 46, "fps": 24, "first_info": true,
+  "events": [
+    { "t": 10.5, "tap": "crane" },
+    { "t": 13.0, "hold": "crane", "for": 2.6 },
+    { "t": 21.0, "tap": "crane" },
+    { "t": 33.5, "hold": "crane", "for": 0.8 }
+  ],
+  "film": { "from": 0.0, "to": 46.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.6, 3.0, 5.4, 11.0, 14.6, 19.0, 26.0, 31.5, 34.6, 38.0, 44.0], "audio": true }

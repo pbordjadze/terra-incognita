@@ -1,21 +1,24 @@
 //! Cranes (a working title): sandhill cranes on their night roost in the Platte River by Rowe Sanctuary,
 //! near Gibbon, Nebraska, seen from a blind on the bank in March, from dusk to the dawn lift-off. They stand
 //! in the shallow braided channels all night (`roost.rs`), calling and answering, dancing when a neighbour
-//! dances, and at dawn go up in waves (`dawn.rs`). The reader is one crane, the nearest: a tap calls, a
-//! swipe up dances (at dawn, flies), a held finger keeps it bowing. Everyone else with the toy open is one
+//! dances, and at dawn go up in waves (`dawn.rs`). The reader is one crane, the nearest, its crown
+//! stencilled red and rings running out on the water from its feet: a touch calls at once (its mate joins),
+//! a finger held dances, bows and leaps by turns (at dawn it flies), a swipe up leaps. Everyone else with the toy open is one
 //! crane too, standing somewhere in the shallows (`world.rs`): their calls run through the roost as anyone's
 //! do, and the more who dance before dawn, the bigger the waves.
 //!
 //! It is drawn as Earl Hurd's cel process of 1914 made Bobby Bumps: the scene that holds still painted
 //! once on grey paper in black and white (`paper.rs`), the moving cranes inked and painted on a cel each
-//! drawing (`figure.rs`), the far roost on a held cel, all photographed on orthochromatic film a frame at a
+//! drawing (`figure.rs`, `body.rs`), the far roost on a held cel, all photographed on orthochromatic film a frame at a
 //! time, printed, and the print tinted for its scene, blue for the night, lavender for dusk and the grey
 //! before dawn, yellow for the sunrise, spliced together (`camera.wgsl`). The sound is the picture house's
 //! photoplayer: its roll piano and its effects (`sound.rs`, `piano.rs`).
 
+pub mod body;
 pub mod dawn;
 pub mod figure;
 pub mod paper;
+pub mod people;
 pub mod piano;
 pub mod place;
 pub mod roost;
@@ -41,6 +44,8 @@ const FRAMES: f64 = 24.0;
 const HELD_EVERY: f64 = 1.5;
 
 const CAMERA: &str = include_str!("camera.wgsl");
+/// A finger held this long (s) turns the call into a dance.
+const HOLD: f64 = 0.3;
 
 /// A finger on the glass: where and when it came down, and what it has done.
 struct Finger {
@@ -74,6 +79,8 @@ pub struct Cranes {
     sound: sound::Sound,
     scene: Scene,
     splice_at: f64,
+    /// the next ring the reader's crane makes on the water by itself (s)
+    ring_at: f64,
 }
 
 /// How open the iris is at `t` into the night (0 shut, 1 wide).
@@ -138,6 +145,7 @@ impl Cranes {
             sound: sound::Sound::default(),
             scene,
             splice_at: -10.0,
+            ring_at: 0.3,
         }
     }
 
@@ -153,14 +161,30 @@ impl Cranes {
         if !here {
             return;
         }
-        let m = if m == Move::Leap && self.roost.t >= DAWN_AT {
+        let m = if matches!(m, Move::Leap | Move::Bow) && self.roost.t >= DAWN_AT {
             Move::Lift
         } else {
             m
         };
+        // a ring on the water at once, and this drawing redrawn now rather than on the next of twelve
+        self.ring();
+        self.drawn = None;
+        ctx.haptic();
+        let leaping = self.roost.cranes[i].act == roost::Act::Leap;
+        if m == Move::Call && leaping {
+            return;
+        }
         self.roost.act(i, m);
         self.link.say(m, self.t);
-        ctx.haptic();
+    }
+
+    fn ring(&mut self) {
+        let rings = &mut self.figures.rings;
+        if rings.len() >= 6 {
+            rings.remove(0);
+        }
+        rings.push(0.0);
+        self.ring_at = self.t + 3.2;
     }
 
     /// What the roost did, for the ear.
@@ -171,17 +195,20 @@ impl Cranes {
             let near = |x: f32, z: f32, who: Who| -> (f32, f32, f32) {
                 let d = (x * x + z * z).sqrt();
                 let mine = who == Who::Me;
+                // a person's crane far off is heard as a quieter, duller part of the roost than the reader's
+                let other = matches!(who, Who::Other(_));
                 let gain = if mine {
                     0.95
                 } else {
-                    (2.2 / (d + 1.0)).min(0.7)
+                    (3.2 / (d + 1.5)).min(0.7) * if other { 0.5 } else { 1.0 }
                 };
                 let pan = if mine {
                     -0.15
                 } else {
                     (x / z.max(1.0) / 0.34).clamp(-1.0, 1.0) * 0.8
                 };
-                (gain, pan, (4.0 / d.max(0.5)).min(1.0))
+                let near = (4.0 / d.max(0.5)).min(1.0) * if other { 0.35 } else { 1.0 };
+                (gain, pan, near)
             };
             let hit = match e {
                 Ev::Call { x, z, female, who } => {
@@ -194,20 +221,30 @@ impl Cranes {
                     })
                 }
                 Ev::Wings { x, z, who } => {
-                    let (gain, pan, _) = near(x, z, who);
-                    (gain > 0.08).then_some(sound::Hit::Wings { pan, gain })
+                    let (gain, pan, n) = near(x, z, who);
+                    (gain > 0.08).then_some(sound::Hit::Wings {
+                        pan,
+                        gain,
+                        dull: n < 0.5,
+                    })
                 }
                 Ev::Flush { x, z } => {
                     let (gain, pan, _) = near(x, z, Who::Wild);
-                    (gain > 0.08).then_some(sound::Hit::Wings { pan, gain })
+                    (gain > 0.08).then_some(sound::Hit::Wings {
+                        pan,
+                        gain,
+                        dull: true,
+                    })
                 }
                 Ev::Stick { x, z } => {
                     let (gain, pan, _) = near(x, z, Who::Wild);
                     Some(sound::Hit::Stick { pan, gain })
                 }
-                Ev::Splash { x, z } => {
-                    let (gain, pan, _) = near(x, z, Who::Wild);
-                    (gain > 0.1).then_some(sound::Hit::Splash { pan, gain })
+                Ev::Splash { x, z, who } => {
+                    // (a person's crane coming in lands without a splash: a crowd arriving is no storm)
+                    let (gain, pan, _) = near(x, z, who);
+                    (gain > 0.1 && !matches!(who, Who::Other(_)))
+                        .then_some(sound::Hit::Splash { pan, gain })
                 }
                 Ev::Wave { n, .. } => Some(sound::Hit::Wave {
                     size: (n as f32 / 250.0).min(1.0),
@@ -223,7 +260,7 @@ impl Cranes {
         let hour = match self.roost.scene() {
             Scene::Dusk => 1.0,
             Scene::Night => {
-                let deep = 1.0 - ((self.roost.t - 57.0).abs() / 37.0).min(1.0) as f32;
+                let deep = roost::deep(self.roost.t);
                 1.0 - 0.6 * deep
             }
             Scene::Predawn => 0.9,
@@ -352,6 +389,8 @@ impl Toy for Cranes {
                         holding: false,
                         moved: false,
                     });
+                    // a touch calls at once; held, the call turns into a dance
+                    self.mine(ctx, Move::Call);
                 }
             }
             Phase::Move => {
@@ -376,10 +415,6 @@ impl Toy for Cranes {
                 if f.holding {
                     self.roost.held = false;
                 }
-                let tap = !f.swiped && !f.moved && !f.holding && e.t - f.at < 0.4;
-                if tap && e.phase == Phase::Up {
-                    self.mine(ctx, Move::Call);
-                }
             }
         }
     }
@@ -390,13 +425,20 @@ impl Toy for Cranes {
         let hold = self
             .finger
             .as_ref()
-            .is_some_and(|f| !f.swiped && !f.moved && !f.holding && t - f.at > 0.4);
+            .is_some_and(|f| !f.swiped && !f.moved && !f.holding && t - f.at > HOLD);
         if hold {
             if let Some(f) = self.finger.as_mut() {
                 f.holding = true;
             }
             self.roost.held = true;
             self.mine(ctx, Move::Bow);
+        }
+        for a in &mut self.figures.rings {
+            *a += dt as f32;
+        }
+        self.figures.rings.retain(|&a| a < figure::RING_LIFE);
+        if t >= self.ring_at && self.roost.me().is_some_and(|c| c.grounded()) {
+            self.ring();
         }
         self.link.sync(&mut ctx.together);
         world::run(&mut self.roost, &mut self.link, t);
@@ -490,14 +532,13 @@ impl Toy for Cranes {
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let at = self.me_head();
-        let below = [at[0] + 40.0, at[1] + 120.0];
-        let above = [below[0], below[1] - 140.0];
+        let body = [at[0] - 20.0, at[1] + 90.0];
         Some(info::Demo::new(
-            "Cranes roosting in the Platte. Tap to call, swipe up to dance.",
+            "Cranes roosting in the Platte. Tap to call; hold to dance.",
             vec![
                 info::Stroke::tap(0.4, at),
-                info::Stroke::tap(2.2, at),
-                info::Stroke::drag(4.0, 0.35, below, above),
+                info::Stroke::tap(1.9, at),
+                info::Stroke::hold(3.4, 2.6, body),
             ],
         ))
     }
@@ -507,7 +548,7 @@ impl Toy for Cranes {
             "Each March half a million sandhill cranes spend the night standing in the Platte's shallows, out of a coyote's reach.",
             "A call is answered by its mate, then its neighbours. Dancing catches. At dawn they go up in waves.",
             "The rules are above.",
-            "Tap to call; swipe up to dance, or at dawn to fly. Everyone with this open is a crane here.",
+            "Yours is the nearest. Tap to call; hold to dance, or at dawn to fly. Each crown printed red is someone with this open.",
         ]))
     }
 

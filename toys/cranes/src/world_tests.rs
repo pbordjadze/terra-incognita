@@ -270,6 +270,8 @@ fn a_newcomer_lands_and_a_leaver_flies() {
     let hub = Rc::new(RefCell::new(Hub::default()));
     let mut a = join(&hub, 3);
     run(&mut a.roost, &mut a.link, 0.0);
+    // (someone already here when the reader opens it is simply standing there; a later one glides in)
+    a.roost.age = 5.0;
     let _b = join(&hub, 8);
     run(&mut a.roost, &mut a.link, 0.1);
     let i = a

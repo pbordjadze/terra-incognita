@@ -28,7 +28,7 @@ fn a_call_runs_through_the_roost() {
 #[test]
 fn the_night_comes_round() {
     let mut r = Roost::new(5);
-    for _ in 0..(160 * 30) {
+    for _ in 0..(100 * 30) {
         r.step(1.0 / 30.0);
         r.events.clear();
     }
@@ -51,4 +51,17 @@ fn all_are_gone_by_the_iris() {
         .map(|c| (c.who, c.air))
         .collect();
     assert!(left.is_empty(), "{left:?}");
+}
+
+#[test]
+fn the_near_roost_is_full() {
+    let r = Roost::new(11);
+    let n = r.cranes.len();
+    let mid = r.cranes.iter().filter(|c| c.z > 10.0 && c.z < 22.0).count();
+    let front = r.cranes.iter().filter(|c| c.z < BAR[0]).count();
+    eprintln!(
+        "near {n}, front {front}, mid {mid}, slots {}",
+        r.slots.len()
+    );
+    assert!(n > 80, "{n}");
 }

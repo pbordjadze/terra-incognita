@@ -24,7 +24,7 @@
 //! two in any second and a quarter a second on average, a still-here included); the keeper's word once a
 //! second on top.
 
-use crate::roost::{Move, Rng, Roost, Who, CYCLE, DAWN_AT, ME_AT};
+use crate::roost::{Move, Rng, Roost, Who, CYCLE, DAWN_AT};
 use serde::{Deserialize, Serialize};
 
 /// The most other people drawn at once.
@@ -384,28 +384,23 @@ impl Link {
     }
 }
 
-/// The places people's cranes stand: in the shallows near the blind, either side of the sandbar, where
-/// each can be seen.
+/// The places people's cranes stand: in the shallows past the sandbar, where each can be seen and none is
+/// ever bigger than the reader's (each the roost's own until someone comes: `Roost::arrive`).
 pub fn slots() -> Vec<[f32; 2]> {
     let mut r = Rng::new(77);
     let mut out: Vec<[f32; 2]> = Vec::with_capacity(MOST);
+    out.push(crate::roost::MATE_AT);
     let mut guard = 0;
-    while out.len() < MOST && guard < 20_000 {
+    while out.len() < MOST + 1 && guard < 40_000 {
         guard += 1;
-        let z = if r.chance(0.4) {
-            r.range(4.0, 7.0)
-        } else {
-            r.range(11.2, 18.0)
-        };
-        let x = r.s() * 0.27 * z;
-        let near_me = (x - ME_AT[0]).abs() < 1.0 && (z - ME_AT[1]).abs() < 1.6;
-        let clash = out
-            .iter()
-            .any(|s| (s[0] - x).abs() < 0.8 && (s[1] - z).abs() < 0.9);
-        if !near_me && !clash {
+        // out past the sandbar, where a person's crane is never bigger than the reader's
+        let z = 11.2 + 20.0 * r.f().powf(1.3);
+        let x = r.s() * 0.3 * z;
+        if crate::place::clear([x, z], &out) {
             out.push([x, z]);
         }
     }
+    out.remove(0);
     out
 }
 

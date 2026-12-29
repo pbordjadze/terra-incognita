@@ -12,15 +12,23 @@
 use crate::dawn::{Coyote, Flier};
 
 /// One night, dusk to the end of the lift-off (s).
-pub const CYCLE: f64 = 150.0;
-/// Where a night opens when nobody else is here: settled, the calls going (s).
-pub const OPEN_AT: f64 = 34.0;
+pub const CYCLE: f64 = 104.0;
+/// Where a night opens when nobody else is here: settled, the calls going, the dawn half a minute off (s).
+pub const OPEN_AT: f64 = 38.0;
 /// The scenes' starts (s): each is its own background and its own tint, spliced as a silent print was.
 pub const NIGHT_AT: f64 = 20.0;
-pub const PREDAWN_AT: f64 = 95.0;
-pub const DAWN_AT: f64 = 115.0;
+pub const PREDAWN_AT: f64 = 54.0;
+pub const DAWN_AT: f64 = 68.0;
 /// The last of them gone, the iris closes.
-pub const OUT_AT: f64 = 146.0;
+pub const OUT_AT: f64 = 100.0;
+/// The deep of the night, when the roost is quietest (s), and how far either side it reaches.
+pub const DEEP_AT: f64 = 29.0;
+pub const DEEP_SPAN: f64 = 12.0;
+
+/// How deep in the night `t` is (0 not at all .. 1 the deepest).
+pub fn deep(t: f64) -> f32 {
+    (1.0 - ((t - DEEP_AT).abs() / DEEP_SPAN).min(1.0)) as f32
+}
 
 /// The shallows nearest the blind end and the sandbar begins (m from the blind); the bar ends and the water
 /// beyond begins; the near roost's far edge, past which cranes are the held sheet's.
@@ -28,6 +36,9 @@ pub const BAR: [f32; 2] = [7.4, 10.6];
 pub const NEAR_FAR: f32 = 38.0;
 /// The reader's crane: where it stands (x across, z out from the blind, m).
 pub const ME_AT: [f32; 2] = [-0.28, 3.0];
+
+/// Where the reader's mate stands.
+pub const MATE_AT: [f32; 2] = [0.62, 4.5];
 
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 3] = [
@@ -114,6 +125,10 @@ pub enum Act {
     Toss,
     /// neck straight up, watching
     Alert,
+    /// the bill run through the feathers of its back
+    Preen,
+    /// weight shifted from one foot to the other
+    Shift,
 }
 
 impl Act {
@@ -125,6 +140,8 @@ impl Act {
             Act::Bow => 0.9,
             Act::Leap => 1.15,
             Act::Toss => 1.3,
+            Act::Preen => 2.6,
+            Act::Shift => 1.4,
         }
     }
     pub fn dancing(self) -> bool {
@@ -178,11 +195,13 @@ pub struct Crane {
     pub bout: u8,
     cool: f32,
     /// a call or a dance caught from a neighbour, due in this many seconds
-    answer_in: f32,
-    catch_in: f32,
+    pub(crate) answer_in: f32,
+    pub(crate) catch_in: f32,
     /// a stick in the air: where (x, height, z) and its speed
     pub stick: Option<([f32; 3], [f32; 3])>,
     pub seed: u32,
+    /// a crane of the roost's own that has given its place to a person's (it flew off as theirs came in)
+    pub aside: bool,
 }
 
 impl Crane {
@@ -205,6 +224,7 @@ impl Crane {
             catch_in: -1.0,
             stick: None,
             seed: r.bits() as u32,
+            aside: false,
         }
     }
     pub fn here(&self) -> bool {
@@ -264,6 +284,7 @@ pub enum Ev {
     Splash {
         x: f32,
         z: f32,
+        who: Who,
     },
     /// the coyote put cranes up
     Flush {
@@ -297,6 +318,8 @@ pub struct Roost {
     pub leads: bool,
     /// the places people's cranes stand (`world::slots`)
     pub slots: Vec<[f32; 2]>,
+    /// how long this roost has been open on this phone (s)
+    pub age: f32,
 }
 
 /// The most cranes near the blind (the roost's own; people's are on top, up to `world::MOST`).
@@ -310,6 +333,10 @@ impl Roost {
         let mut r = Rng::new(seed);
         let mut cranes = vec![Crane::new(ME_AT[0], ME_AT[1], Who::Me, &mut r)];
         cranes[0].face = 1.0;
+        // the reader's mate, just behind it and facing it: a pair calls in unison
+        let m = MATE_AT;
+        cranes.push(Crane::new(m[0], m[1], Who::Wild, &mut r));
+        cranes[1].face = -1.0;
         let slots = crate::world::slots();
         crate::place::place_near(&mut cranes, &slots, &mut r);
         crate::place::pair(&mut cranes);
@@ -332,6 +359,7 @@ impl Roost {
             held: false,
             leads: true,
             slots,
+            age: 0.0,
         };
         roost.settle_for(OPEN_AT);
         // it opens on something happening: the nearest of the roost's own about to dance, and catching
@@ -356,7 +384,9 @@ impl Roost {
         let n = self.cranes.len();
         for i in 0..n {
             let c = &mut self.cranes[i];
-            if c.who == Who::Wild || c.who == Who::Me {
+            if c.aside {
+                c.air = Air::Gone;
+            } else if c.who == Who::Wild || c.who == Who::Me {
                 let due = landing_due(c.seed, c.who == Who::Me);
                 if (t as f32) < due {
                     let h = self.r.range(14.0, 40.0);
@@ -493,6 +523,7 @@ impl Roost {
     pub fn step(&mut self, dt: f32) {
         let dt = dt.clamp(0.0, 0.1);
         self.t += dt as f64;
+        self.age += dt;
         if self.t >= CYCLE {
             self.new_night();
         }
@@ -515,8 +546,11 @@ impl Roost {
                 c.air = Air::Ground;
                 c.act = Act::Stand;
                 c.at = 0.0;
-                let (x, z) = (c.x, c.z);
-                self.events.push(Ev::Splash { x, z });
+                let (x, z, who, home) = (c.x, c.z, c.who, c.home);
+                self.events.push(Ev::Splash { x, z, who });
+                if matches!(who, Who::Other(_)) {
+                    self.make_room(home);
+                }
             }
             return;
         }
@@ -571,6 +605,8 @@ impl Roost {
         }
         if self.cranes[i].who == Who::Wild {
             self.wild_choice(i, dt);
+        } else {
+            self.idle(i, dt);
         }
     }
 
@@ -592,7 +628,12 @@ impl Roost {
         let was = c.act;
         if was.dancing() && (c.bout > 1 || held) {
             c.bout = c.bout.saturating_sub(1).max(1);
-            let next = if held { Act::Bow } else { self.pick_move(i) };
+            // a held finger: bows and leaps by turns, for as long as it stays
+            let next = match (held, was) {
+                (true, Act::Bow) => Act::Leap,
+                (true, _) => Act::Bow,
+                _ => self.pick_move(i),
+            };
             let c = &mut self.cranes[i];
             if !held {
                 c.bout -= 1;
@@ -607,6 +648,25 @@ impl Roost {
         c.at = 0.0;
     }
 
+    /// A person's crane (the reader's, or someone's far away) between their moves: it breathes, preens,
+    /// shifts its weight; it never calls or dances by itself (its mate's call it joins, as a pair does).
+    fn idle(&mut self, i: usize, dt: f32) {
+        let held = self.held && self.cranes[i].who == Who::Me;
+        let c = &self.cranes[i];
+        if held || c.cool > 0.0 || c.act != Act::Stand || c.at < 1.5 {
+            return;
+        }
+        let r = self.r.f();
+        let c = &mut self.cranes[i];
+        if r < dt * 0.1 {
+            c.act = Act::Preen;
+            c.at = 0.0;
+        } else if r < dt * 0.24 {
+            c.act = Act::Shift;
+            c.at = 0.0;
+        }
+    }
+
     /// A crane of the roost's own, choosing: sleep, wake, call, dance.
     fn wild_choice(&mut self, i: usize, dt: f32) {
         let s = self.scene();
@@ -615,7 +675,7 @@ impl Roost {
             Scene::Dusk => (0.05, 0.012, 0.0),
             Scene::Night => {
                 // the roost quiets in the deep of the night
-                let deep = 1.0 - ((self.t - 57.0).abs() / 37.0).min(1.0) as f32;
+                let deep = deep(self.t);
                 (0.032 - 0.02 * deep, 0.003, 0.05 * deep)
             }
             Scene::Predawn => (0.045, 0.008, 0.0),
@@ -647,67 +707,19 @@ impl Roost {
             let c = &mut self.cranes[i];
             c.act = Act::Sleep;
             c.at = 0.0;
+        } else if r > 1.0 - p * 0.12 && r <= 1.0 - p * 0.08 {
+            let c = &mut self.cranes[i];
+            c.act = if r > 1.0 - p * 0.1 {
+                Act::Preen
+            } else {
+                Act::Shift
+            };
+            c.at = 0.0;
         } else if r > 1.0 - p * 0.08 {
             let c = &mut self.cranes[i];
             c.face = -c.face;
             c.act = if wakeful { Act::Alert } else { Act::Stand };
             c.at = 0.0;
-        }
-    }
-
-    fn new_night(&mut self) {
-        self.t -= CYCLE;
-        self.night = self.night.wrapping_add(1);
-        self.waves = 0;
-        self.next_wave = DAWN_AT + 3.0;
-        self.fliers.clear();
-        self.coyote = None;
-        let t = self.t;
-        for c in &mut self.cranes {
-            c.x = c.home[0];
-            c.z = c.home[1];
-            c.to = c.home;
-            c.act = Act::Stand;
-            c.bout = 0;
-            c.stick = None;
-            c.answer_in = -1.0;
-            c.catch_in = -1.0;
-            if c.who != Who::Wild && c.who != Who::Me {
-                // a person's crane comes in with the others
-                c.air = Air::Gone;
-            }
-        }
-        self.settle_for(t);
-        for i in 0..self.cranes.len() {
-            if let Who::Other(_) = self.cranes[i].who {
-                let due = landing_due(self.cranes[i].seed, false);
-                let h = self.r.range(14.0, 40.0);
-                self.cranes[i].air = Air::Landing {
-                    h,
-                    from: due - 6.0,
-                    at: due,
-                };
-            }
-        }
-        self.walk_all();
-    }
-
-    /// The water rule turned: the near roost walks out of the channels onto the sand, or back.
-    pub fn walk_all(&mut self) {
-        let dry = !self.on[WATER];
-        for c in &mut self.cranes {
-            if c.who == Who::Wild || matches!(c.who, Who::Other(_)) {
-                c.to = if dry && c.home[1] < 20.0 {
-                    let z = BAR[0] + 0.4 + (c.seed % 997) as f32 / 997.0 * (BAR[1] - BAR[0] - 0.8);
-                    [c.home[0] * z / c.home[1].max(1.0), z]
-                } else {
-                    c.home
-                };
-            }
-            if !c.grounded() {
-                c.x = c.to[0];
-                c.z = c.to[1];
-            }
         }
     }
 
@@ -718,43 +730,6 @@ impl Roost {
             .collect();
         o.sort_by(|&a, &b| self.cranes[b].z.total_cmp(&self.cranes[a].z));
         o
-    }
-
-    /// A person came: their crane glides in and lands in their place.
-    pub fn arrive(&mut self, seat: u32, at: [f32; 2]) {
-        if self.cranes.iter().any(|c| c.who == Who::Other(seat)) {
-            return;
-        }
-        let mut c = Crane::new(at[0], at[1], Who::Other(seat), &mut self.r);
-        let t = self.t as f32;
-        if self.t < DAWN_AT {
-            c.air = Air::Landing {
-                h: self.r.range(10.0, 22.0),
-                from: t,
-                at: t + 4.5,
-            };
-        } else {
-            c.air = Air::Gone;
-        }
-        if !self.on[WATER] {
-            let z = BAR[0] + 1.0;
-            c.to = [at[0] * z / at[1].max(1.0), z];
-            c.x = c.to[0];
-            c.z = c.to[1];
-        }
-        self.cranes.push(c);
-    }
-
-    /// A person left: their crane goes up and away, quietly.
-    pub fn depart(&mut self, seat: u32) {
-        if let Some(i) = self.cranes.iter().position(|c| c.who == Who::Other(seat)) {
-            if self.cranes[i].grounded() {
-                crate::dawn::take_off(self, i, 0.6);
-            }
-            self.cranes.swap_remove(i);
-            // (the mates are re-paired: the indices moved)
-            crate::place::pair(&mut self.cranes);
-        }
     }
 
     /// Up and away, with the cranes around it: a wave started by one crane (a person's, at dawn).

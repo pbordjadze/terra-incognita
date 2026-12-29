@@ -1,6 +1,6 @@
-{ "_": "On to the dawn: the grey before sunrise, then the sun and the roost going up in waves; a swipe up sends the reader's crane up with those around it, and the last go together as the iris closes.", "size": [1179, 2556], "ppp": 3, "seconds": 120, "fps": 24,
+{ "_": "On to the dawn: the grey before sunrise, then the sun and the roost going up in waves; a held finger sends the reader's crane up with those around it, and the last go together as the iris closes.", "size": [1179, 2556], "ppp": 3, "seconds": 66, "fps": 24,
   "events": [
-    { "t": 95.0, "drag": [[220, 720], [220, 560]], "for": 0.3 }
+    { "t": 36.0, "hold": "crane", "for": 0.8 }
   ],
-  "film": { "from": 76.0, "to": 120.0, "every": 0.083333333, "fingers": true },
-  "shots": [60.0, 78.0, 84.0, 90.0, 95.8, 97.0, 104.0, 110.0, 114.0, 119.5], "audio": true }
+  "film": { "from": 12.0, "to": 66.0, "every": 0.083333333, "fingers": true },
+  "shots": [10.0, 17.0, 24.0, 31.0, 36.8, 38.0, 44.0, 50.0, 58.0, 65.5], "audio": true }

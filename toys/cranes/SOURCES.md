@@ -50,19 +50,26 @@ so two to his one; a call is joined at once by the crane's mate (the unison call
 4 m a beat later, one more beat for each metre; dances are bows, leaps and tossed sticks, in bouts of one to three;
 cranes arrive gliding in at dusk and leave at dawn a stretch at a time, those around one going up after it.
 
-Invented, for the toy: one night lasts two and a half minutes (dusk 20 s, the night 75 s, the grey before sunrise
-20 s, the dawn 30 s); the roost is quieter in the middle of the night and some cranes sleep with the head laid back
+Invented, for the toy: one night lasts 104 seconds (dusk 20 s, the night 34 s, the grey before sunrise 14 s, the
+dawn 32 s), and a visit alone opens late in the night so that the dawn comes within its first half minute; the roost is quieter in the middle of the night and some cranes sleep with the head laid back
 on one leg; the numbers of the spreading (a neighbour answers a call with chance about a third, catches a dance
 likewise, at most seven a second in the whole roost); the roost's "excitement" that every dance raises and that
 makes the dawn's waves bigger and sooner (that dancing spreads is what watchers describe; no study found measures
 it, nor any link between the night's dancing and how the roost leaves); the sizes and timing of the waves; the
 coyote that comes along the sandbar when the switch puts the cranes on the sand (the switch is the toy's: the real
-roost has no choice but the water); 150 cranes near the blind and 900 in the far channels, where the real roost
+roost has no choice but the water); a crane preening and shifting its weight between its calls and dances (ordinary
+crane behaviour, not taken from a source here); the near roost placed in pairs, a few by the blind kept clear of each
+other and the rest in rows past the sandbar, never one straight behind another of its size, so each figure reads
+(the real roost is far denser: "cocktail party clusters"); about 85 cranes near the blind and 900 in the far
+channels, where the real roost
 here holds many thousands. The sandbars, the far bank's bare cottonwoods (it is March, before leaf-out) and the
 moon are drawn, not mapped.
 
-**People.** Each person with the toy open is one crane standing in the shallows (`world.rs`), shown only as a
-crane. Their calls and dances are answered by the roost as any crane's are; their dancing raises the roost's
+**People.** Each person with the toy open is one crane standing in the shallows past the sandbar (`world.rs`), shown
+only as a crane: on the roost's own crane's place, which flies off as theirs touches down and comes back when they go.
+The reader's crane is the nearest, with its mate just behind it; its crown is stencilled red on the print and rings
+run out on the water from its feet (at each touch, and every few seconds besides); everyone else's crown is
+stencilled a duller red, with one quiet ring where it stands (see the look, below). Their calls and dances are answered by the roost as any crane's are; their dancing raises the roost's
 excitement more than a wild crane's does. Nothing about them is sent but that.
 
 ## The look
@@ -96,13 +103,31 @@ How it is built here, the long way. The background (`paper.rs`) is painted once 
 in black and white brush strokes only: the sky laid in black with its stars and moon, or the dawn's white glow, sun
 and rays; the bare cottonwoods forking in black; the sandbars and the light's path on the water. The far roost is
 painted onto that sheet as a held cel, again only when it changes. The cranes that move are inked and painted each
-drawing on the cel (`figure.rs`): each figure is inked first, every part fattened in black, then painted over in
-opaque greys, a red forehead, white cheeks, so it stands in one black line, twelve drawings a second, each
+drawing on the cel (`figure.rs`, `body.rs`): each layer of a figure is inked first, every part fattened in black,
+then painted over in opaque greys, a red forehead, white cheeks, so it stands in its own black line, twelve drawings a second, each
 photographed for two frames of 24. The camera (`camera.wgsl`) sees the stand as orthochromatic stock does, blind to
 red, so the red foreheads print black (as they would have); each cel sits a hair differently on the pegs; the
 exposure varies frame to frame; the negative's grain, dust and a scratch now and then are in the print. Each scene is
 its own piece of print, dyed blue for the night, lavender for dusk and the grey before dawn, yellow for the sunrise,
 and spliced (a jump and a flash at the join); an iris opens on the night and closes on it.
+
+One colour more than the tint: the people's cranes' crowns. Prints were coloured by hand through stencils in Hurd's
+day. Wikipedia, "Pathécolor" (https://en.wikipedia.org/wiki/Path%C3%A9color, fetched December 29, 2026):
+"'Pathécolor', later renamed 'Pathéchrome', was an early mechanical stencil-based film tinting process for movies
+developed by Segundo de Chomón for Pathé in the early 20th century."; "An operator used a blunt stylus to trace the
+outlines of areas of the projected image that were to be tinted one particular color. The stylus was connected to a
+reducing pantograph that caused a sharp blade to cut corresponding outlines through the actual film frame, creating
+the stencil for that color in that frame."; "Each of the final projection prints was matched up with one of the
+stencil films and run through a machine that applied the corresponding dye through the stencil." Here the crown of
+a person's crane is painted pale on the cel (so the negative takes it light, where the wild cranes' red crowns print
+black) and that patch alone is dyed red on the print, as a stencil would dye it, over the scene's tint. Bray's
+*Bobby Bumps* prints are not known to have been stencilled: this is the toy's borrowing from the same years.
+
+Each figure is drawn in layers, as cels are inked one line over another: the far leg, the far wing, the body with
+its neck and head, the near leg, the near wing, each inked and painted before the next goes over it, so a wing in
+front of the body keeps its own line. The wing is drawn feather by feather (`body.rs`): the arm's leading edge, the
+coverts in a scalloped row, the secondaries hanging from the arm, the primaries fanned from the hand and parted at
+the tips, with each feather's shaft inked over the paint where the figure is big enough to hold it.
 
 Invented or simplified: the paint colours (Hurd's patent says only "opaque colors"); the design of the figures,
 which are this toy's own cranes, not Hurd's characters; the iris and the splice's look; the tints' exact colours.
@@ -129,4 +154,7 @@ the operator's bird call, a reed blown by a bellows (a gust, the reed's pitch sa
 rolled into a rattle, the hen's notes half as long and higher; the far roost is the same call, many and far off; a
 leap's wings are the wind machine's cloth drum; a stick tossed is a woodblock; a crane landing a splash; a wave going
 up the clockwork drum's roll and the wind machine, with a chord rolled on the piano. Invented: the waltz and its
-chords, the bird call's reed and every number in the synthesis. No recording is used.
+chords, the bird call's reed and every number in the synthesis. Someone else's crane is heard quieter and duller
+than the reader's own (its calls darker, its wingbeats lower), and lands without a splash; the operator rides the
+level by ear, the whole mix followed over a few seconds and brought toward a steady loudness, never more than 6 dB
+either way, under a soft limit. No recording is used.

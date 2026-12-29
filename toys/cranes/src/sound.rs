@@ -26,9 +26,11 @@ pub enum Hit {
         hen: bool,
         near: f32,
     },
+    /// a wingbeat: `dull` for one far off or someone else's (lower, softer)
     Wings {
         pan: f32,
         gain: f32,
+        dull: bool,
     },
     Stick {
         pan: f32,
@@ -48,6 +50,8 @@ const MAX_HITS: usize = 64;
 const CALLS: usize = 14;
 const BEADS: usize = 24;
 const GUSTS: usize = 6;
+/// The level the operator rides toward (RMS of the two channels together, before the soft limit).
+const RIDE_TO: f32 = 0.2;
 
 #[derive(Default)]
 pub struct Ears {
@@ -167,6 +171,9 @@ pub struct Voice {
     noise: Noise,
     bead_in: f32,
     open: f32,
+    /// the operator riding the level: the mix's power, slowly followed, and the gain it asks for
+    power: f32,
+    ride: f32,
 }
 
 impl Voice {
@@ -193,6 +200,8 @@ impl Voice {
             noise: Noise::new(0xC4A7E),
             bead_in: 0.0,
             open: 0.0,
+            power: 0.01,
+            ride: 1.0,
         }
     }
 
@@ -292,7 +301,13 @@ impl Voice {
                     hen,
                     near,
                 } => self.call(pan, gain, hen, near, false),
-                Hit::Wings { pan, gain } => self.gust(pan, gain, 520.0, 0.5, 2),
+                Hit::Wings { pan, gain, dull } => {
+                    if dull {
+                        self.gust(pan, gain * 0.55, 300.0, 0.5, 2)
+                    } else {
+                        self.gust(pan, gain, 520.0, 0.5, 2)
+                    }
+                }
                 Hit::Stick { gain, .. } => {
                     // the woodblock: two of its modes rung by one stroke
                     let rate = self.rate;
@@ -386,7 +401,7 @@ impl Voice {
         self.wind_gain += (want - self.wind_gain) * (1.0 / (0.4 * rate));
         if self.wind_gain > 1e-4 {
             let n = self.noise.white();
-            let w = self.wind.tick(n) * 4.0 * self.wind_gain;
+            let w = self.wind.tick(n) * 2.6 * self.wind_gain;
             l += w;
             r += w * 0.9;
         }
@@ -438,8 +453,15 @@ impl Synth for Voice {
             let g = 0.42;
             let lo = (l * 0.55 + fx[0] + pn[0] * 0.8) * g;
             let ro = (r * 0.55 + fx[1] + pn[1] * 0.8) * g;
-            let lo = lo / (1.0 + lo.abs());
-            let ro = ro / (1.0 + ro.abs());
+            // riding the level, as the operator did by ear: the mix's power followed over some seconds,
+            // the gain brought toward a steady level, never more than 6 dB either way
+            self.power += (lo * lo + ro * ro - self.power) * (1.0 / (3.0 * rate));
+            let want = (RIDE_TO / self.power.max(1e-6).sqrt()).clamp(0.5, 2.0);
+            self.ride += (want - self.ride) * (1.0 / (1.5 * rate));
+            let (lo, ro) = (lo * self.ride, ro * self.ride);
+            // the soft limit, and under it a ceiling a decibel and more below full scale
+            let lo = 0.88 * lo / (1.0 + lo.abs());
+            let ro = 0.88 * ro / (1.0 + ro.abs());
             let frame = &mut out[f * ch..f * ch + ch];
             toy_kit::voice::put(frame, lo, ro);
         }
