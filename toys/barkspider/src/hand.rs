@@ -5,7 +5,7 @@
 //! look of a hand writing).
 
 use crate::go::{Go, NEAR_TALL};
-use crate::ink::{Pen, Rng, GRAPHITE, INK};
+use crate::ink::{Pen, Rng, GRAPHITE, INK, WHITE};
 
 /// The pencil lines under everything, drawn lightly and a little off the ink that follows them.
 pub fn underdrawing(p: &mut Pen, go: &Go) {
@@ -102,4 +102,60 @@ pub fn notes(p: &mut Pen, seed: u64) {
     cursive(p, &mut r, [w * 0.52, h * 0.958], w * 0.36, size * 0.9);
     p.colour = colour;
     p.touch = touch;
+}
+
+/// A touch answered wherever it lands, at once: a ring of quick pen dashes spreading from it as a ripple
+/// spreads on the river, a fleck of white gouache under the finger, and while the finger stays down a
+/// pencil circling round it. `at` in screen pixels, `age` seconds since it came down.
+pub fn touch(p: &mut Pen, at: [f64; 2], age: f64, held: bool) {
+    if !(0.0..30.0).contains(&age) {
+        return;
+    }
+    let (colour, touch, clip) = (p.colour, p.touch, p.clip);
+    p.touch = 1.0;
+    p.clip = f64::INFINITY;
+    let pt = p.page.ppp;
+    if age < 0.8 {
+        let f = age / 0.8;
+        let fade = (1.0 - f) * (1.0 - f);
+        p.colour = INK;
+        for ring in 0..2 {
+            let r = pt * (10.0 + 44.0 * f.sqrt()) * (1.0 - 0.35 * ring as f64);
+            let n = 14;
+            for k in 0..n {
+                let a = (k as f64 + 0.3 * ring as f64) / n as f64 * std::f64::consts::TAU;
+                let b = a + 0.22;
+                p.stroke_px(
+                    [at[0] + r * a.cos(), at[1] + r * a.sin() * 0.8],
+                    [at[0] + r * b.cos(), at[1] + r * b.sin() * 0.8],
+                    1.1,
+                    0.9 * fade,
+                );
+            }
+        }
+        let g = (1.0 - age / 0.5).max(0.0);
+        p.painter.disc(
+            [at[0] as f32, at[1] as f32],
+            (13.0 * pt) as f32,
+            (6.0 * pt) as f32,
+            [WHITE[0], WHITE[1], WHITE[2], (0.85 * g) as f32],
+        );
+    }
+    if held {
+        p.colour = GRAPHITE;
+        let r = pt * 20.0;
+        let spin = age * 4.0;
+        let pts: Vec<[f64; 2]> = (0..=12)
+            .map(|i| {
+                let a = spin + i as f64 / 12.0 * 4.4;
+                [at[0] + r * a.cos(), at[1] + r * a.sin()]
+            })
+            .collect();
+        for w in pts.windows(2) {
+            p.stroke_px(w[0], w[1], 0.9, 0.8);
+        }
+    }
+    p.colour = colour;
+    p.touch = touch;
+    p.clip = clip;
 }

@@ -7,6 +7,7 @@
 use crate::bugs::Bug;
 use crate::go::{Go, Kind, NEAR_TALL};
 use crate::ink::{Pen, Rng, GRAPHITE, INK, WHITE};
+use crate::insects::{self, Hand, Place};
 use crate::play::{Phase, Play, SUNSET};
 use crate::silk::{Line, State};
 use crate::web::{Sort, Web};
@@ -283,7 +284,14 @@ pub fn web(p: &mut Pen, w: &Web, t: f64) {
             p.blot(q, 0.045 + 0.025 * c.wrapped, 0.8);
             p.glint(q, 1.6 + 1.6 * c.wrapped, 1.0);
         } else {
-            insect(p, q, c.sort, 0.0, (t * 9.0 + c.age).sin() * 0.5);
+            insect(
+                p,
+                q,
+                c.sort,
+                0.0,
+                (t * 9.0 + c.age).sin() * 0.5,
+                [c.age.sin(), c.age.cos()],
+            );
         }
     }
 }
@@ -312,71 +320,38 @@ fn spiral(p: &mut Pen, w: &Web, hub: [f64; 2]) {
     }
 }
 
-/// An insect, `scale` 0 for its usual drawn size; `flap` its wings' beat.
-pub fn insect(p: &mut Pen, at: [f64; 2], sort: Sort, depth: f64, flap: f64) {
+/// An insect over the river at depth `depth` across the web's plane, heading along `v` (m/s), its wings
+/// at `flap` (-1..1) of their beat.
+pub fn insect(p: &mut Pen, at: [f64; 2], sort: Sort, depth: f64, flap: f64, v: [f64; 2]) {
     let k = 1.15 / (1.0 + 0.12 * depth.max(-3.0)) / p.cam.zoom.powf(0.5);
-    match sort {
-        Sort::Mayfly => {
-            let l = 0.16 * k;
-            p.line(
-                [at[0] - l * 0.5, at[1]],
-                [at[0] + l * 0.5, at[1] + l * 0.1],
-                1.0,
-                0.95,
-            );
-            // the two long tails, and the wings held up
-            p.thread(
-                [at[0] - l * 0.5, at[1]],
-                [at[0] - l * 1.6, at[1] - l * 0.6],
-                0.4,
-                0.8,
-            );
-            p.thread(
-                [at[0] - l * 0.5, at[1]],
-                [at[0] - l * 1.5, at[1] - l * 0.9],
-                0.4,
-                0.8,
-            );
-            // the wings held up together like a sail, catching the low sun
-            let wy = l * (0.9 + 0.3 * flap);
-            let tip = [at[0] - l * 0.15, at[1] + wy];
-            p.line(at, tip, 0.8, 0.75);
-            p.line(tip, [at[0] + l * 0.3, at[1] + l * 0.12], 0.6, 0.6);
-            p.glint(
-                [at[0] + l * 0.05, at[1] + wy * 0.55],
-                0.9,
-                0.55 + 0.3 * flap.abs(),
-            );
-        }
-        Sort::Damselfly => {
-            let l = 0.28 * k;
-            p.line([at[0] - l, at[1]], [at[0] + l * 0.3, at[1]], 0.8, 0.9);
-            p.blot([at[0] + l * 0.35, at[1]], 0.02 * k, 0.9);
-            for s in [-1.0, 1.0] {
-                p.line(
-                    [at[0], at[1]],
-                    [at[0] - l * 0.3, at[1] + s * l * (0.3 + 0.1 * flap)],
-                    0.5,
-                    0.6,
-                );
-            }
-        }
-        Sort::Dragonfly => {
-            let l = 0.42 * k;
-            p.line([at[0] - l, at[1]], [at[0] + l * 0.4, at[1]], 1.3, 0.95);
-            p.blot([at[0] + l * 0.45, at[1]], 0.04 * k, 0.95);
-            for (s, o) in [(-1.0, 0.1), (1.0, 0.1), (-1.0, -0.12), (1.0, -0.12)] {
-                let base = [at[0] + l * o, at[1]];
-                let tip = [base[0] - l * 0.15, base[1] + s * l * (0.55 + 0.25 * flap)];
-                p.line(base, tip, 0.6, 0.7);
-                p.glint(
-                    [tip[0] * 0.5 + base[0] * 0.5, tip[1] * 0.5 + base[1] * 0.5],
-                    0.8,
-                    0.3,
-                );
-            }
-        }
-    }
+    let body = match sort {
+        Sort::Mayfly => 0.22,
+        Sort::Damselfly => 0.36,
+        Sort::Dragonfly => 0.85,
+    } * k;
+    let left = v[0] < 0.0;
+    let ang = match sort {
+        // a dancing mayfly climbs head up on beating wings, and floats down nearly level
+        Sort::Mayfly => (v[1] * 0.5).clamp(-0.15, 0.75),
+        _ => (v[1] / v[0].abs().max(0.3)).atan().clamp(-0.6, 0.6),
+    };
+    let place = Place {
+        c: p.at(at),
+        s: body * p.metre(),
+        ang,
+        left,
+    };
+    let weight = if sort == Sort::Dragonfly { 0.85 } else { 0.55 };
+    insects::sketch(
+        p,
+        sort,
+        place,
+        Hand {
+            weight,
+            dark: 0.95,
+            flap,
+        },
+    );
 }
 
 pub fn bugs(p: &mut Pen, b: &[Bug], t: f64) {
@@ -385,7 +360,7 @@ pub fn bugs(p: &mut Pen, b: &[Bug], t: f64) {
             continue;
         }
         let flap = (bug.phase * 25.0 + t).sin();
-        insect(p, bug.p, bug.sort, bug.z, flap);
+        insect(p, bug.p, bug.sort, bug.z, flap, [bug.v[0], bug.v[1]]);
     }
 }
 
@@ -396,6 +371,19 @@ pub fn spider(p: &mut Pen, at: [f64; 2], up: bool, t: f64) {
     let s = 0.56 / p.cam.zoom.powf(0.75);
     let dir = if up { 1.0 } else { -1.0 };
     let abd = [at[0], at[1] - dir * s * 0.55];
+    // a sketcher sets her off the dark bark with a touch of white gouache round her, so she reads
+    let halo = p.at([at[0], at[1] - dir * s * 0.2]);
+    if halo[0] <= p.clip {
+        let r = (s * 1.2 * p.metre()) as f32;
+        for (dx, dy, k) in [(0.0, 0.0, 1.0), (0.25, -0.2, 0.8), (-0.2, 0.25, 0.75)] {
+            p.painter.disc(
+                [halo[0] as f32 + dx * r, halo[1] as f32 + dy * r],
+                r * k,
+                r * 0.3,
+                [WHITE[0], WHITE[1], WHITE[2], (0.36 * p.touch) as f32],
+            );
+        }
+    }
     p.blot(abd, s * 0.5, 0.95);
     p.blot([abd[0] - s * 0.22, abd[1] + dir * s * 0.25], s * 0.2, 0.95);
     p.blot([abd[0] + s * 0.22, abd[1] + dir * s * 0.25], s * 0.2, 0.95);
@@ -426,18 +414,35 @@ pub const SUN_R: f64 = 1.1;
 /// The sun, the go's clock: high over the far bank at four, it goes down behind the tallest far tree,
 /// and when it is behind the trees the evening is over.
 pub fn sun(go: &Go, light: f64) -> [f64; 2] {
-    let tall = go
-        .trees
-        .iter()
-        .max_by(|a, b| (a.foot[1] + a.tall).total_cmp(&(b.foot[1] + b.tall)));
+    // the tallest of the far trees that stand on the page at a phone's width (its right edge is about
+    // w + 3 m), so the clock is always in sight
+    let on_page = |t: &&crate::go::Tree| t.foot[0] + 0.03 * t.tall <= go.w + 1.7;
+    let height = |a: &&crate::go::Tree, b: &&crate::go::Tree| {
+        (a.foot[1] + a.tall).total_cmp(&(b.foot[1] + b.tall))
+    };
+    let tall = go.trees.iter().filter(on_page).max_by(height).or_else(|| {
+        go.trees
+            .iter()
+            .min_by(|a, b| a.foot[0].total_cmp(&b.foot[0]))
+    });
     let (x, set) = tall.map_or((go.w + 2.5, 11.0), |t| {
         (
             t.foot[0] + 0.03 * t.tall,
             (t.foot[1] + t.tall - 0.8 * t.crown).clamp(7.0, 15.0),
         )
     });
-    let u = (light - SUNSET) / (1.0 - SUNSET);
-    [x - 0.6 * u, set + (19.5 - set) * u]
+    // at four it stands in open sky over the river, clear of every far crown, and goes down slantwise
+    // into the tallest one
+    let open = go
+        .trees
+        .iter()
+        .map(|t| t.foot[0] + 0.03 * t.tall - 1.15 * t.crown)
+        .fold(x, f64::min)
+        - SUN_R
+        - 0.5;
+    let u = ((light - SUNSET) / (1.0 - SUNSET)).clamp(0.0, 1.0);
+    let ease = u.powf(0.8);
+    [x + (open - x) * ease, set + (19.5 - set) * u]
 }
 
 /// The silk's catch on the far side, the moment it happens: a knot inked hard, and a sketcher's burst of
@@ -481,47 +486,28 @@ pub fn snag(p: &mut Pen, play: &Play, t: f64) {
     }
 }
 
-/// One small sketch of an insect, in screen pixels (`u` a point): for the evening's row across the top.
+/// One small sketch of an insect, in screen pixels (`u` pixels a unit): for the evening's row across the top.
 fn glyph(p: &mut Pen, c: [f64; 2], sort: Sort, u: f64, weight: f64, dark: f64) {
-    let (body, wings) = match sort {
-        Sort::Mayfly => (8.0, 1),
-        Sort::Damselfly => (11.0, 2),
-        Sort::Dragonfly => (13.0, 4),
+    let (s, ang) = match sort {
+        Sort::Mayfly => (u, 0.0),
+        Sort::Damselfly => (u * 0.95, 0.15),
+        Sort::Dragonfly => (u * 1.2, 0.35),
     };
-    let at = |x: f64, y: f64| [c[0] + x * u, c[1] + y * u];
-    // the body, curved, thick at the thorax and thinning to the tail; the head a dot
-    p.stroke_px(at(body * 0.55, -1.5), at(0.0, 0.0), weight * 2.0, dark);
-    p.stroke_px(at(0.0, 0.0), at(-body, 1.5), weight * 1.1, dark);
-    let (cl, a) = (p.colour, (dark * p.touch).clamp(0.0, 1.0) as f32);
-    p.painter.disc(
-        [
-            at(body * 0.7, -1.8)[0] as f32,
-            at(body * 0.7, -1.8)[1] as f32,
-        ],
-        (1.6 * u * weight.sqrt()) as f32,
-        0.8,
-        toy_kit::paint::pm([cl[0], cl[1], cl[2], a]),
+    insects::sketch(
+        p,
+        sort,
+        Place {
+            c,
+            s,
+            ang,
+            left: false,
+        },
+        Hand {
+            weight,
+            dark,
+            flap: 0.0,
+        },
     );
-    if sort == Sort::Mayfly {
-        // the three long tails, and the wings held up together like a sail
-        for (dx, dy) in [(-12.0, -3.0), (-13.0, 1.5), (-11.5, 5.5)] {
-            p.stroke_px(
-                at(-body, 1.5),
-                at(-body + dx, 1.5 + dy),
-                weight * 0.45,
-                dark,
-            );
-        }
-        p.stroke_px(at(2.5, -1.0), at(-1.5, -14.0), weight * 0.9, dark);
-        p.stroke_px(at(-1.5, -14.0), at(-5.0, -0.5), weight * 0.8, dark);
-        p.stroke_px(at(0.0, -6.0), at(-3.0, -6.5), weight * 0.5, dark * 0.7);
-        return;
-    }
-    for w in 0..wings {
-        let x = if w < 2 { 2.0 } else { -2.5 };
-        let s = if w % 2 == 0 { -1.0 } else { 1.0 };
-        p.stroke_px(at(x, -0.5), at(x - 3.0, s * 9.0), weight * 0.8, dark);
-    }
 }
 
 /// The evening's catch across the top of the page: one pencilled sketch for each insect the web must
@@ -532,8 +518,10 @@ pub fn tally(p: &mut Pen, play: &Play, inked: &[f64; 9], t: f64, screen: [f64; 2
     }
     let u = p.page.ppp * 1.2;
     let n = play.want.min(inked.len());
-    let gap = 33.0 * u;
-    let y = 68.0 * u;
+    // as large as the page's head allows: a mayfly's tails and wing must read at a glance
+    let gap = (40.0 * u).min(screen[0] * 0.88 / n.max(1) as f64);
+    let gs = gap / 2.6;
+    let y = 72.0 * u;
     let x0 = screen[0] * 0.5 - gap * (n as f64 - 1.0) * 0.5;
     let (clip, touch) = (p.clip, p.touch);
     p.clip = f64::INFINITY;
@@ -550,7 +538,7 @@ pub fn tally(p: &mut Pen, play: &Play, inked: &[f64; 9], t: f64, screen: [f64; 2
                     1.0
                 };
                 p.colour = INK;
-                glyph(p, c, s, u * swell, 1.1, 1.0);
+                glyph(p, [c[0] + 0.6 * gs, c[1]], s, gs * swell, 0.9, 1.0);
                 if (0.0..0.7).contains(&age) || won {
                     let g = if won {
                         0.5 + 0.5 * (t * 5.0 + i as f64).sin()
@@ -558,7 +546,7 @@ pub fn tally(p: &mut Pen, play: &Play, inked: &[f64; 9], t: f64, screen: [f64; 2
                         1.0 - age / 0.7
                     };
                     p.painter.disc(
-                        [c[0] as f32, (c[1] - 4.0 * u) as f32],
+                        [c[0] as f32, (c[1] - 0.4 * gs) as f32],
                         (3.5 * u * swell) as f32,
                         (2.5 * u) as f32,
                         [WHITE[0], WHITE[1], WHITE[2], (0.8 * g) as f32],
@@ -567,7 +555,7 @@ pub fn tally(p: &mut Pen, play: &Play, inked: &[f64; 9], t: f64, screen: [f64; 2
             }
             None => {
                 p.colour = GRAPHITE;
-                glyph(p, c, Sort::Mayfly, u, 0.7, 0.85);
+                glyph(p, [c[0] + 0.6 * gs, c[1]], Sort::Mayfly, gs, 0.6, 0.85);
             }
         }
     }
@@ -641,7 +629,13 @@ pub fn leaves(p: &mut Pen, c: [f64; 2], rx: f64, ry: f64, n: usize) {
         if p.rng.unit() > shade {
             continue;
         }
-        let q = [c[0] + rx * d * a.cos(), c[1] + ry * d * a.sin()];
+        let mut q = [c[0] + rx * d * a.cos(), c[1] + ry * d * a.sin()];
+        // the breeze through the crown: the leaves at its rim stir most
+        if p.sway > 0.0 {
+            let ph = q[0] * 0.9 + q[1] * 0.6;
+            q[0] += 0.07 * d * (p.sway * 1.7 + ph).sin();
+            q[1] += 0.04 * d * (p.sway * 2.3 + ph * 1.3).cos();
+        }
         let s = 0.16 + 0.14 * p.rng.unit();
         let tilt = 0.5 * p.rng.signed();
         let l = [q[0] - s * (0.8 + tilt), q[1] + s * 0.55];

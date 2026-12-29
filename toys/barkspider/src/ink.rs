@@ -129,6 +129,8 @@ pub struct Pen<'a> {
     /// what's past this screen x isn't drawn (the turning page covers it)
     pub clip: f64,
     pub colour: [f32; 3],
+    /// the drawing's time, for what the breeze stirs (leaves); 0 holds them still
+    pub sway: f64,
 }
 
 impl<'a> Pen<'a> {
@@ -142,6 +144,7 @@ impl<'a> Pen<'a> {
             touch: 1.0,
             clip: f64::INFINITY,
             colour: INK,
+            sway: 0.0,
         }
     }
 

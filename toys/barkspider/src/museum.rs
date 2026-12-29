@@ -11,19 +11,19 @@ pub fn exhibits() -> Vec<Exhibit> {
             "A travel diary whose pages turn and whose drawings come to life: ink and watercolour sketches on a moving 3-D camera.",
         )
         .see(
-            "Read about it at Premiers Plans",
+            "Read about it",
             "https://premiersplans.org/en/film/madagascar-carnet-de-voyage",
         ),
         Exhibit::sound(
             "The valiha",
             "Madagascar's tube zither",
-            "Strings along a bamboo tube, once strips of its own skin, now often bicycle brake cable. Each thread she lays here is plucked as one.",
+            "Strings along a bamboo tube, once strips of its own skin, now often bicycle brake cable. Here each thread she lays sounds as one, its note set by its length.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Valiha"),
         Exhibit::real(
             "How did the spider cross the river?",
             "Gregorič, Agnarsson, Blackledge and Kuntner, 2011",
-            "They watched 90 webs built over the water. The silk went out on the wind and was reeled in, eaten and cast again when it failed.",
+            "They watched 90 webs built over the water. She lets silk out on the wind until it catches; a line that fails, she reels in, eats and casts again.",
         )
         .see(
             "Read the paper",
