@@ -1,0 +1,9 @@
+{ "_": "Left alone: the two rams fight by themselves, backing up, rearing and charging, meeting with a crack; then a tap starts a match, both stamp through the count-in, and a thumb in the near half holds its ram back and lets it go against the far ram's own mind.", "size": [1179, 2556], "ppp": 3, "seconds": 22, "fps": 24,
+  "events": [
+    { "t": 7.0, "tap": "near-half" },
+    { "t": 10.8, "hold": "near-half", "for": 1.1 },
+    { "t": 14.0, "hold": "near-half", "for": 0.7 },
+    { "t": 17.2, "hold": "near-half", "for": 1.0 }
+  ],
+  "film": { "from": 0.0, "to": 22.0, "every": 0.041666667 },
+  "shots": [0.1, 1.0, 2.5, 5.0, 8.0, 11.5, 15.0, 19.0], "audio": true }

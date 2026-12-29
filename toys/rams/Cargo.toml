@@ -1,0 +1,23 @@
+[package]
+name = "rams"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Rams (a working title): two bighorn rams clashing on a ledge of Ram Mountain, Alberta, a duel for two on one phone. Painted as Forbis and Tilby made Wild Life (NFB, 2011): frames printed on paper, painted over in gouache, scanned back in."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "rams-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
