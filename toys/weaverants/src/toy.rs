@@ -407,7 +407,7 @@ impl Toy for WeaverAnts {
             Exhibit::look(
                 "Cartoons of the Moment",
                 "Harry Julius, Australasian Gazette, Sydney, 1915–16",
-                "Among Australia's first animated cartoons. Drawn live in chalk on a board, with figures cut from paper; his studio later coloured prints by hand.",
+                "A weekly cartoon for a newsreel, drawn live in chalk on a board. His later studio patented cut-out animation and coloured its prints by hand.",
             )
             .see("Read about Julius", "https://www.lambiek.net/artists/j/julius_harry.htm"),
             Exhibit::sound(
@@ -428,7 +428,7 @@ impl Toy for WeaverAnts {
             Exhibit::place(
                 "The Daintree, Queensland, Australia",
                 "North of Cairns, part of the Wet Tropics World Heritage Area",
-                "Green tree ants nest in the trees along its walking tracks. Look up for a ball of living leaves, and don't touch: they bite.",
+                "Green tree ants keep to the forest's edges: tracks, clearings, riverbanks. Look up for a ball of living leaves, and don't touch. They bite.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Daintree_Rainforest"),
         ]
