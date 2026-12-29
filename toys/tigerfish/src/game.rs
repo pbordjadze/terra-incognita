@@ -506,36 +506,37 @@ impl Hunt {
                     self.bite(mouth0);
                 }
                 if self.p[1] < 0.0 && self.v[1] < 0.0 && was[1] >= 0.0 {
-                    let caught = matches!(self.fish, Fish::Leap { caught: true });
-                    let x = self.p[0];
-                    if caught {
-                        self.events.push(Event::Home { x });
-                        self.rest = FED;
-                        self.winded = false;
-                    } else {
-                        self.streak = 0;
-                        self.events.push(Event::Miss { x });
-                        self.rest = SPENT;
-                        self.winded = true;
-                        self.tease(x);
-                        self.fright(x);
-                    }
-                    if caught {
-                        // in clean, head first, with its bird
-                        self.splash(x, 0.7, 7, false);
-                    } else {
-                        self.splash(x, 1.3, 18, true);
-                    }
-                    self.fish = Fish::Sink;
-                    self.since = 0.0;
-                    self.aim_x = x.clamp(-self.half * 0.9, self.half * 0.9);
-                    self.v = [self.v[0] * 0.3, self.v[1] * 0.4];
+                    self.land();
                 }
             }
         }
         let edge = (self.half - 0.3).max(0.2);
         self.p[0] = self.p[0].clamp(-edge, edge);
         self.aim_x = self.aim_x.clamp(-edge, edge);
+    }
+
+    /// Back in the water, with its bird or without: a clean entry, or a flop that winds it.
+    fn land(&mut self) {
+        let x = self.p[0];
+        if matches!(self.fish, Fish::Leap { caught: true }) {
+            self.events.push(Event::Home { x });
+            self.rest = FED;
+            self.winded = false;
+            // in clean, head first, with its bird
+            self.splash(x, 0.7, 7, false);
+        } else {
+            self.streak = 0;
+            self.events.push(Event::Miss { x });
+            self.rest = SPENT;
+            self.winded = true;
+            self.tease(x);
+            self.fright(x);
+            self.splash(x, 1.3, 18, true);
+        }
+        self.fish = Fish::Sink;
+        self.since = 0.0;
+        self.aim_x = x.clamp(-self.half * 0.9, self.half * 0.9);
+        self.v = [self.v[0] * 0.3, self.v[1] * 0.4];
     }
 
     /// Whether the mouth, swept from `from` to where it is now, passed within a bite of a swallow.
