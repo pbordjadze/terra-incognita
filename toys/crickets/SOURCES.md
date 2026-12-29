@@ -121,8 +121,8 @@ released November 27, 1936. Wikipedia, *Fleischer Studios*: in New York on Broad
 4. The cel stands in its frame in front: vines, leaves, the field's crickets and the players' crickets, inked
    with a keyline and painted flat on the back, lit by the foreground lamps, on ones; the light wheels turn
    both sets of lamps from dusk to moonlight, dawn and day.
-5. The crickets bounce to the beat as the studio's characters bounced to the band: up between beats, landing
-   on it with a squash and a spread.
+5. The crickets bounce to the beat, up between beats and landing on it with a squash and a spread (ours,
+   after the period's cartoons dancing to their music; no source on it was fetched).
 6. Three-strip Technicolor printed by dye transfer: three records, impure dyes, a hair's misregistration,
    the gate's weave, grain and dust.
 

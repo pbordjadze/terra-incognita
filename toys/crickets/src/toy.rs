@@ -59,6 +59,8 @@ struct Pad {
     world: Option<World>,
     heard_at: f64,
     hello_at: f64,
+    /// the leaf the screen last gave it, kept while its line is down (its cricket stays its own)
+    leaf: Option<usize>,
     /// its own last chirp (this device's clock) and the verdict it gave itself
     last: f64,
     in_time: bool,
@@ -170,9 +172,15 @@ impl Crickets {
     }
 
     fn pad_slot(&self) -> Option<usize> {
-        let w = self.pad.world.as_ref()?;
-        let me = self.my_seat?;
-        w.part(me).map(|p| p.0 as usize).filter(|s| *s < PLAYERS)
+        let mine = self
+            .pad
+            .world
+            .as_ref()
+            .zip(self.my_seat)
+            .and_then(|(w, me)| w.part(me))
+            .map(|p| p.0 as usize)
+            .filter(|s| *s < PLAYERS);
+        mine.or(self.pad.leaf)
     }
 
     /// This device's own chirp, now: heard here at once, felt, and kept or sent.
@@ -387,6 +395,7 @@ impl Crickets {
                 self.pad.heard_at = t;
                 let slot_was = self.pad_slot();
                 self.pad.world = Some(w);
+                self.pad.leaf = self.pad_slot();
                 if self.pad_slot() != slot_was {
                     self.relayout();
                 }
@@ -408,7 +417,9 @@ impl Crickets {
         let Some(w) = self.pad.world.as_ref() else {
             return (None, "Waiting for the big screen".into());
         };
-        let Some((slot, streak, _)) = self.my_seat.and_then(|s| w.part(s)) else {
+        let part = self.my_seat.and_then(|s| w.part(s));
+        let held = self.pad.leaf.map(|l| (l as u8, 0, 0));
+        let Some((slot, streak, _)) = part.or(held) else {
             let wait = if away {
                 "Waiting for the big screen"
             } else {
