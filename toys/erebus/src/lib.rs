@@ -94,7 +94,7 @@ impl Erebus {
             |b, w, _| scenery::summit(b, &w.plume),
             |b, w, _| scenery::plume(b, &w.plume),
             |b, _, _| scenery::plateau(b),
-            |b, _, t| scenery::section(b, t),
+            scenery::section,
             figures::caves,
             |b, w, _| figures::steam(b, w),
             |b, w, _| {
@@ -128,7 +128,12 @@ impl Erebus {
                     vel: 0.8,
                     pan: (x / span) as f32,
                 }),
-                Event::Fell { height, x } => {
+                // the snap as it breaks, then the boom and the cracking as it hits the snow
+                Event::Fell { x, .. } => self.sound.hit(Hit::Crack {
+                    vel: 0.7,
+                    pan: (x / span) as f32,
+                }),
+                Event::Crash { height, x } => {
                     self.sound.hit(Hit::Crack {
                         vel: 1.0,
                         pan: (x / span) as f32,
@@ -333,7 +338,12 @@ impl Toy for Erebus {
     }
 
     fn rules(&self) -> Option<toy_kit::info::Rules> {
-        Some(words::rules())
+        Some(toy_kit::info::Rules::lines(&[
+            "High on Mount Erebus, in Antarctica, the volcano's warm gas melts caves in the ice under the snow.",
+            "What builds towers of ice on a volcano? Its steam, freezing as it meets the air, layer on layer, most 6 to 10 m tall, until they fall. Here months pass in seconds.",
+            "The rules are above.",
+            "Hold the snow to open a vent. Tap the sky and the lava lake bursts. Drag across it for wind.",
+        ]))
     }
 
     fn style(&self) -> Option<toy_kit::info::Style> {

@@ -69,8 +69,8 @@ impl<'a> Brush<'a> {
         still: bool,
     ) -> Brush<'a> {
         let mut rng = Rng::new(shift);
-        // a cel on the pegs moves less than half a point between passes
-        let k = if still { 0.0 } else { 0.45 * sheet.ppp };
+        // a cel on the pegs moves a hair between passes: a few tenths of a pixel, never a doubled edge
+        let k = if still { 0.0 } else { 0.12 * sheet.ppp };
         let shift = [rng.signed() * k, rng.signed() * k];
         Brush {
             painter,
@@ -99,6 +99,52 @@ impl<'a> Brush<'a> {
     pub fn matte(&mut self, a: [f64; 2], b: [f64; 2], r: f64, soft: f64) {
         let (qa, qb, rr, ss) = (self.q(a), self.q(b), self.m(r), self.soft(soft));
         self.painter.line(qa, qb, rr, ss, [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// Cut card: an opaque piece of painted artwork from `a` to `b`, `r` m wide each side, its edge
+    /// cut clean with a blade (as sharp as the lens). It covers what this pass laid under it, and holds
+    /// out the passes before it, as a cel's paint does.
+    pub fn card(&mut self, a: [f64; 2], b: [f64; 2], r: f64, c: [f64; 3]) {
+        let g = self.gain;
+        let (qa, qb, rr) = (self.q(a), self.q(b), self.m(r));
+        let ss = (self.sheet.ppp * 0.8) as f32;
+        self.painter.line(
+            qa,
+            qb,
+            rr,
+            ss,
+            [(c[0] * g) as f32, (c[1] * g) as f32, (c[2] * g) as f32, 1.0],
+        );
+    }
+
+    /// A rim of light: a thin line along a cut edge where the light behind comes through, sharp.
+    pub fn rim(&mut self, a: [f64; 2], b: [f64; 2], r: f64, c: [f64; 3]) {
+        self.light(a, b, r, r * 0.6, c);
+    }
+
+    /// Cut card over everything between the curves `lo(x)` and `hi(x)` from `x0` to `x1`, coloured by
+    /// `c(x, y)` down its columns, its upper edge cut smooth (a run of strokes along the curve).
+    pub fn card_between(
+        &mut self,
+        lo: impl Fn(f64) -> f64,
+        hi: impl Fn(f64) -> f64,
+        x0: f64,
+        x1: f64,
+        c: impl Fn(f64) -> [f64; 3],
+    ) {
+        let step = 0.2;
+        let edge = 0.08;
+        let mut x = x0;
+        while x < x1 {
+            let col = c(x);
+            let (a, b) = (lo(x), hi(x) - edge - step * 0.75);
+            if b > a {
+                self.card([x, a], [x, b], step * 0.75, col);
+            }
+            let xn = x + step;
+            self.card([x, hi(x) - edge], [xn, hi(xn) - edge], edge, col);
+            x = xn;
+        }
     }
 
     /// Light through painted artwork: a stroke from `a` to `b`, `r` m wide each side, its edge `soft` m,

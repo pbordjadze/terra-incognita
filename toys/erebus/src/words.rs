@@ -1,7 +1,7 @@
 //! The toy's words (the demo, the rules, the style's credit, the museum's labels) and its saved state.
 
 use crate::sim::{World, LAYER, MAX_LAYERS, MAX_VENTS, SPAN};
-use toy_kit::info::{Demo, Exhibit, Rules, Stroke, Style};
+use toy_kit::info::{Demo, Exhibit, Stroke, Style};
 
 /// Where the demo's finger holds the snow (world m): between the opening's vents, so a new one opens.
 pub const DEMO_AT: [f64; 2] = [-1.2, -0.6];
@@ -11,15 +11,6 @@ pub fn demo(at: [f64; 2]) -> Demo {
         "Hold the snow and its steam freezes into a tower.",
         vec![Stroke::hold(0.5, 3.5, at)],
     )
-}
-
-pub fn rules() -> Rules {
-    Rules::lines(&[
-        "High on Mount Erebus, in Antarctica, the volcano's warm gas melts caves in the ice under the snow.",
-        "What builds towers of ice on a volcano? Its steam, freezing as it meets the air, layer on layer, most 6 to 10 m tall, until they fall. Here months pass in seconds.",
-        "The rules are above.",
-        "Hold the snow to open a vent. Tap the sky and the lava lake bursts. Drag across it for wind.",
-    ])
 }
 
 pub fn style() -> Style {

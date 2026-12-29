@@ -22,6 +22,8 @@ const VOICES: usize = 8;
 const MAX_HITS: usize = 48;
 /// The mix's level (about -16 LUFS over the opening).
 const MASTER: f32 = 0.74;
+/// The loudest a sample may be (-4 dBFS), leaving the output filter's overshoot room under -3 dB.
+const CEILING: f32 = 0.63;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Hit {
@@ -93,6 +95,8 @@ struct Cmi {
     voices: [Voice; VOICES],
     breath: [Glide; 4],
     out: [OnePole; 2],
+    /// the limiter's gain: it drops at once to hold a peak under `CEILING`, then comes back slowly
+    duck: f32,
     count: u64,
     inbox: Vec<Hit>,
 }
@@ -125,6 +129,7 @@ impl Cmi {
             voices,
             breath: [Glide::default(); 4],
             out: [OnePole::default(); 2],
+            duck: 1.0,
             count: 0,
             inbox: Vec::with_capacity(MAX_HITS),
         }
@@ -219,10 +224,17 @@ impl Synth for Cmi {
             // the CMI's output filter
             let l = self.out[0].low(l * MASTER, 11_000.0, sr);
             let rr = self.out[1].low(rr * MASTER, 11_000.0, sr);
+            // a limiter after it, so a fall and a burst together stay under the ceiling
+            let (l, rr) = (settled(l), settled(rr));
+            let peak = l.abs().max(rr.abs());
+            if peak * self.duck > CEILING {
+                self.duck = CEILING / peak;
+            }
+            self.duck += (1.0 - self.duck) * (2.0 / sr);
             put(
                 frame,
-                settled(l).clamp(-1.0, 1.0),
-                settled(rr).clamp(-1.0, 1.0),
+                (l * self.duck).clamp(-CEILING, CEILING),
+                (rr * self.duck).clamp(-CEILING, CEILING),
             );
         }
     }

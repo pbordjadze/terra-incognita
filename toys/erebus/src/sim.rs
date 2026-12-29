@@ -126,13 +126,47 @@ pub struct Piece {
     pub seed: u32,
 }
 
+/// The upper part of a tower going over as one column about where it broke, before it hits the snow.
+#[derive(Clone, Debug)]
+pub struct Fall {
+    /// where it broke (world m)
+    pub pivot: [f64; 2],
+    /// its layers, their bottoms measured up from the break and their centres from the pivot
+    pub layers: Vec<Layer>,
+    /// how far it has gone over (radians) and how fast, and which way (+1 to the right)
+    pub angle: f64,
+    pub omega: f64,
+    pub dir: f64,
+}
+
+impl Fall {
+    /// Where a point of the column (`lx` across, `ly` up from the break) is now.
+    pub fn at(&self, lx: f64, ly: f64) -> [f64; 2] {
+        let a = self.dir * self.angle;
+        let (s, c) = a.sin_cos();
+        [
+            self.pivot[0] + lx * c + ly * s,
+            self.pivot[1] - lx * s + ly * c,
+        ]
+    }
+    /// How fast that point moves.
+    fn velocity(&self, lx: f64, ly: f64) -> [f64; 2] {
+        let a = self.dir * self.angle;
+        let w = self.dir * self.omega;
+        let (s, c) = a.sin_cos();
+        [(-lx * s + ly * c) * w, (-lx * c - ly * s) * w]
+    }
+}
+
 /// What happened this step, for the sound.
 #[derive(Clone, Copy, Debug)]
 pub enum Event {
     /// a layer froze onto tower `i`; its height now (m)
     Layer { i: usize, height: f64, x: f64 },
-    /// tower `i` fell from this height
+    /// tower `i` snapped at this height and began to go over
     Fell { height: f64, x: f64 },
+    /// a falling column hit the snow and broke up; its length (m)
+    Crash { height: f64, x: f64 },
     /// a vent opened under the snow
     Opened { x: f64 },
     /// a gas bubble burst in the lava lake, this big (0..1)
@@ -143,6 +177,7 @@ pub struct World {
     pub vents: Vec<Vent>,
     pub puffs: Vec<Puff>,
     pub pieces: Vec<Piece>,
+    pub falls: Vec<Fall>,
     pub plume: crate::plume::Plume,
     pub on: [bool; 3],
     /// the wind (m/s, + to the right), what it eases back to, and a finger's
@@ -162,6 +197,7 @@ impl World {
             vents: Vec::with_capacity(MAX_VENTS),
             puffs: Vec::with_capacity(MAX_PUFFS),
             pieces: Vec::with_capacity(MAX_PIECES),
+            falls: Vec::with_capacity(MAX_VENTS),
             plume: crate::plume::Plume::new(),
             on: [true; 3],
             wind: 0.5,
@@ -194,6 +230,7 @@ impl World {
             w.vents[k].tower.fall_at = h + more;
         }
         w.pieces.clear();
+        w.falls.clear();
         w.events.clear();
         w.t = 0.0;
         w.plume.burst_in(0.7);
@@ -267,6 +304,7 @@ impl World {
         self.vents
             .retain(|v| !(v.dying && v.flux < 0.02 && v.tower.layers.is_empty()));
         self.puffs_step(dt);
+        self.falls_step(dt);
         self.pieces_step(dt);
         let (wind, on) = (self.wind, true);
         if let Some(size) = self.plume.step(dt, wind, on, &mut self.rng) {
@@ -334,43 +372,87 @@ impl World {
         }
     }
 
-    /// Tower `i` breaks low down and its upper part comes down in pieces.
+    /// Tower `i` snaps low down and its upper part goes over as one column.
     fn topple(&mut self, i: usize) {
         let x = self.vents[i].x;
-        let lean = if self.wind >= 0.0 { 1.0 } else { -1.0 };
+        let dir = if self.wind >= 0.0 { 1.0 } else { -1.0 };
         let t = &mut self.vents[i].tower;
         let height = t.height();
         let keep = (t.layers.len() as f64 * (0.15 + 0.2 * self.rng.unit())) as usize;
         let fallen: Vec<Layer> = t.layers.drain(keep..).collect();
         t.fall_at = 7.0 + self.rng.unit() * 3.0;
         t.dep = 0.0;
-        for (k, l) in fallen.iter().enumerate() {
-            if self.pieces.len() >= MAX_PIECES {
-                self.pieces.remove(0);
+        if let Some(first) = fallen.first().copied() {
+            let base = first.y;
+            if self.falls.len() >= MAX_VENTS {
+                self.falls.remove(0);
             }
-            // the column tips over as one, so the higher the faster it swings out
-            let u = k as f64 / fallen.len().max(1) as f64;
-            let r = &mut self.rng;
-            self.pieces.push(Piece {
-                p: [
-                    x + l.cx + r.signed() * l.r * 0.5,
-                    l.y + LAYER * 0.5 + surface(x),
-                ],
-                v: [
-                    lean * (0.4 + 2.6 * u) + r.signed() * 0.3,
-                    -0.2 * u + r.signed() * 0.3,
-                ],
-                turn: r.signed() * 0.4,
-                spin: r.signed() * 3.0,
-                size: l.r * (0.55 + 0.35 * r.unit()),
-                age: 0.0,
-                seed: l.seed,
+            self.falls.push(Fall {
+                pivot: [x + first.cx + dir * first.r * 0.6, base + surface(x)],
+                layers: fallen
+                    .iter()
+                    .map(|l| Layer {
+                        y: l.y - base,
+                        cx: l.cx - first.cx - dir * first.r * 0.6,
+                        ..*l
+                    })
+                    .collect(),
+                angle: 0.06,
+                omega: 0.25,
+                dir,
             });
         }
         self.events.push(Event::Fell { height, x });
         // a gust of steam from the broken top
         for _ in 0..10 {
             self.emit(i);
+        }
+    }
+
+    /// The falling columns swing down about their breaks; one that reaches the snow breaks into chunks
+    /// that fly on as the column was moving.
+    fn falls_step(&mut self, dt: f64) {
+        let mut k = 0;
+        while k < self.falls.len() {
+            let f = &mut self.falls[k];
+            let len = f.layers.last().map_or(LAYER, |l| l.y + LAYER).max(LAYER);
+            // a rod falling about its foot
+            f.omega += 1.5 * 9.8 / len * f.angle.sin() * dt;
+            f.angle += f.omega * dt;
+            let top = f.at(0.0, len);
+            if f.angle < 1.2 && top[1] > surface(top[0]) + 0.3 {
+                k += 1;
+                continue;
+            }
+            let f = self.falls.swap_remove(k);
+            self.shatter(&f, len);
+        }
+    }
+
+    fn shatter(&mut self, f: &Fall, len: f64) {
+        let x = f.pivot[0];
+        self.events.push(Event::Crash { height: len, x });
+        for pair in f.layers.chunks(2) {
+            let l = pair[0];
+            let ly = l.y + LAYER * pair.len() as f64 * 0.5;
+            for side in [-1.0, 1.0] {
+                if self.pieces.len() >= MAX_PIECES {
+                    self.pieces.remove(0);
+                }
+                let lx = l.cx + side * l.r * 0.48;
+                let p = f.at(lx, ly);
+                let v = f.velocity(lx, ly);
+                let r = &mut self.rng;
+                self.pieces.push(Piece {
+                    p,
+                    v: [v[0] + r.signed() * 0.8, v[1] + r.unit() * 1.2],
+                    turn: -f.dir * f.angle + r.signed() * 0.3,
+                    spin: r.signed() * 5.0,
+                    size: l.r * (0.42 + 0.1 * r.unit()),
+                    age: 0.0,
+                    seed: l.seed ^ side as i32 as u32,
+                });
+            }
         }
     }
 
@@ -423,8 +505,11 @@ impl World {
                 // a bounce in the snow, then still
                 p.p[1] = ground;
                 if p.v[1] < -1.5 {
-                    p.v[1] *= -0.25;
-                    p.spin *= 0.5;
+                    // it hits, breaks its fall and skitters
+                    let k = hash_unit(p.seed, p.age);
+                    p.v[1] *= -0.3;
+                    p.v[0] += (k - 0.5) * 2.4;
+                    p.spin = (k - 0.5) * 8.0;
                 } else {
                     p.v = [p.v[0] * 0.8, 0.0];
                     p.spin *= 0.8;
@@ -456,6 +541,11 @@ impl World {
     pub fn blow(&mut self, w: f64) {
         self.wind_to = w.clamp(-3.0, 3.0);
     }
+}
+
+/// A number in 0..1 from a piece's seed and the moment (for a bounce that differs piece to piece).
+fn hash_unit(seed: u32, t: f64) -> f64 {
+    crate::rng::hash(seed, (t * 1000.0) as u32)
 }
 
 /// The snow's surface (m) at `x`: a gentle swell.
