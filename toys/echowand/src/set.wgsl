@@ -310,8 +310,8 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
         ring = ring + n.z * inside * u.flags.x;
       }
     }
-    ring = min(ring, 0.8) * spot;
-    col = col * (1.0 + 0.6 * ring) + 0.08 * ring;
+    ring = min(ring, 0.6) * spot;
+    col = col * (1.0 + 0.4 * ring) + 0.05 * ring;
   } else {
     // the lake: the black glass and what it mirrors of the wall
     let z = FOC * HC / max(YH - s.y, 1e-4);

@@ -56,6 +56,10 @@ pub struct Horn {
     vib: f32,
     /// the rate it last played at (for the tongue's seed)
     rate: f32,
+    /// the tongue on the reed: seconds left of the stopped air between two notes
+    tongued: f32,
+    /// the sound let in after a seeded start (0..1), so the seed never clicks
+    fade: f32,
 }
 
 impl Default for Horn {
@@ -76,6 +80,8 @@ impl Default for Horn {
             held: 0.0,
             vib: 0.0,
             rate: 48_000.0,
+            tongued: 0.0,
+            fade: 1.0,
         }
     }
 }
@@ -101,15 +107,17 @@ impl Horn {
         for i in 0..BORE {
             // (the newest samples are the ones read last: the pulse fades toward them)
             let age = ((w + BORE - i) % BORE) as f32 / BORE as f32;
-            self.bore[i] = 0.55 * (TAU * i as f32 / period).sin() * age.min(1.0);
+            self.bore[i] =
+                0.3 * self.bore[i] + 0.55 * (TAU * i as f32 / period).sin() * age.min(1.0);
         }
+        self.fade = 0.0;
         self.x = 0.25;
         self.v = 0.0;
     }
 
     /// The tongue stops the air for a moment between two notes of the same partial.
     pub fn tongue(&mut self) {
-        self.breath *= 0.25;
+        self.tongued = 0.018;
         self.held = 0.0;
     }
 
@@ -128,13 +136,18 @@ impl Horn {
     pub fn tick(&mut self, rate: f32) -> f32 {
         self.rate = rate;
         let dt = 1.0 / rate;
-        // the breath rises in some 5 ms, falls in 40
-        let k = if self.breath_to > self.breath {
-            1.0 - (-dt / 0.005).exp()
+        // the breath rises in some 5 ms, falls in 40; the tongue stops it for a moment, in some 4 ms
+        let (to, tau) = if self.tongued > 0.0 {
+            self.tongued -= dt;
+            (self.breath_to * 0.2, 0.004)
+        } else if self.breath_to > self.breath {
+            (self.breath_to, 0.005)
         } else {
-            1.0 - (-dt / 0.04).exp()
+            (self.breath_to, 0.04)
         };
-        self.breath = rest(self.breath + (self.breath_to - self.breath) * k);
+        let k = 1.0 - (-dt / tau).exp();
+        self.breath = rest(self.breath + (to - self.breath) * k);
+        self.fade = (self.fade + dt / 0.004).min(1.0);
         // a slur: the lips change tension in some 25 ms
         self.lips += (self.lips_to - self.lips) * (1.0 - (-dt / 0.025).exp());
         self.held += dt;
@@ -192,7 +205,7 @@ impl Horn {
         let y = self.tone[1] - self.dc[0] + 0.999 * self.dc[1];
         self.dc[0] = self.tone[1];
         self.dc[1] = rest(y);
-        y * 9.0
+        y * 9.0 * self.fade
     }
 }
 
