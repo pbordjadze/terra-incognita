@@ -60,3 +60,37 @@ critic would, before the thread's critics.
 - **Left:** the fish that lies deep is still easy to see, which the real one's surprise is not (it is the
   game's handle: you need to know where you strike from). The view is a side view, so the refraction the
   real fish corrects for is not shown.
+
+## Round 2: the thread's critic (ship: no, close)
+
+- **Fixed since round 1, by its reading:** a catch and a miss now differ; the deep shadows; the sunset; the
+  tally in the scene; the museum's link.
+- **Weakest:** the signboard, a big empty rectangle on a stick in the top-left quarter like a UI panel, and
+  its tally strokes, swollen by the nib, read as cattails.
+- **Fixes, ranked:** a smaller board, or the tally cut into the rock or a dead tree in plain strokes; solid
+  inked clouds that hide the sun and each other, not see-through arcs; the bird seen in the jaws for a few
+  frames after the star (the burst covered it); the black flecks of a miss read as birds or tadpoles: drop
+  them or make them spray; a stronger boil. Words: the rules' second line hands over a fact; "in the
+  bioscope" may puzzle. Sound: a miss and a plain tap each their own sound.
+- **Changed (all of them):**
+  - The board is gone. The tally is cut up the trunk of a dead leadwood standing drowned in the dam at the
+    left (invented, and said so in `SOURCES.md`): plain strokes of even width, blunt at the ends, a knife's
+    lean on each, in gates of five from the waterline up, the best round's in pencil under them. Its bare
+    limbs reach out over the sky and fill it; a burl and a knot, the wood's long splits, the shade on the side
+    away from the sun. The iris closes on the strokes cut so far.
+  - Clouds: one scalloped outline over a flat base, laid as paper, so a cloud hides the sun and the cloud
+    behind it; level strokes in the belly, a curl where heaps meet.
+  - The catch: the star is a white burst the fish is drawn over, the held beat 0.5 s (8 drawings), and the
+    swallow drawn a size up, out ahead of the jaws, wings flung up and down.
+  - A miss's water: a flop's drops go out low and short, and every drop is an outlined teardrop, not a black
+    fleck.
+  - The boil: the hand less steady (2.2 points of wander, was 1.5) and each drawing's nib a little heavier or
+    lighter; the flash gate's worst is 1.5 a second of its 3.
+  - Words: the second rules line now says what the shadows are for ("A fish rising from the deep water comes
+    up unseen. One lying at the surface is seen, and the swallow pulls away."); the sound card plays "under
+    the picture".
+  - Sound: a plain tap that leaps already had its own run up the buttons, and a miss its woodblock and swanee
+    whistle; a tap while the fish can't leap now gets a low short button and a clack too.
+- **Left:** the leaping fish can pass in front of the lowest strokes for a moment, since most catches are
+  low by the tree's side of the lake; the side view still doesn't show the refraction the real fish corrects
+  for.

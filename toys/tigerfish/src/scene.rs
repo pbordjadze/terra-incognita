@@ -253,7 +253,15 @@ fn cloud(pen: &mut Pen, c: [f64; 2], wd: f64, half: f64) {
     for (k, f) in [0.06, 0.13, 0.2].iter().enumerate() {
         let y = c[1] + wd * f;
         let inset = wd * (0.15 + 0.22 * k as f64);
-        let (l, r) = ((x0 + inset).max(a), (x1 - inset * 1.3).min(b));
+        let (mut l, mut r) = ((x0 + inset).max(a), (x1 - inset * 1.3).min(b));
+        // kept inside the outline
+        let rise = y - c[1] + 0.015;
+        while l < r && top(l) < rise {
+            l += 0.01;
+        }
+        while r > l && top(r) < rise {
+            r -= 0.01;
+        }
         if r > l + 0.04 {
             pen.line([l, y], [r, y], 0.5);
         }
