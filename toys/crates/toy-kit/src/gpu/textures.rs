@@ -29,11 +29,13 @@ pub fn decode(bytes: &[u8], channels: u32) -> anyhow::Result<Pixels> {
 /// How many of the globe's pictures are decoded at once: three took the Earth's from 0.61 s to 0.30 s here (four
 /// cores; two, 0.40). Each holds its picture as decoded (the largest 32 MB, RGBA at 4096 x 2048) until it is sent up,
 /// so at most four are held at once, ~130 MB for a moment at launch, against ~65 one after another.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(feature = "globe", not(target_arch = "wasm32")))]
 const DECODERS: usize = 3;
 
 /// Decodes each of `files` (its bytes, the channels wanted) and hands it to `each` with its index as it is done:
-/// `DECODERS` at a time on their own threads where there are threads, one after another on the web.
+/// `DECODERS` at a time on their own threads where there are threads, one after another on the web. (Only the
+/// globe reads them: a toy-kit without it has none to decode.)
+#[cfg(feature = "globe")]
 fn decode_all(
     files: Vec<(Vec<u8>, u32)>,
     mut each: impl FnMut(usize, Pixels) -> anyhow::Result<()>,
