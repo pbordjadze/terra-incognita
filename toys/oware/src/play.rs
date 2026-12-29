@@ -143,6 +143,8 @@ pub struct Table {
     seed: u64,
     /// A move the toy is to play next, whatever it thinks (a rule being shown).
     forced: Option<Move>,
+    /// Playing itself before the toy is shown: a shallow look is enough.
+    pub quick: bool,
 }
 
 /// Positions that show each rule at work, and the move that shows it (with the rule on, and off): south to
@@ -215,6 +217,7 @@ impl Table {
             t: 0.0,
             seed: 0x5EED,
             forced: None,
+            quick: false,
         }
     }
 
@@ -238,7 +241,9 @@ impl Table {
     }
 
     fn strength(&self, side: u8) -> Strength {
-        if self.alone() {
+        if self.quick {
+            STRENGTHS[0]
+        } else if self.alone() {
             ALONE
         } else {
             STRENGTHS[self.wise[side as usize].min(2)]

@@ -170,11 +170,13 @@ impl Toy for Oware {
         let mut table = Table::new(Rules::ABAPA);
         // it opens on a game the toy is already playing with itself
         let mut t = 0.0;
+        table.quick = true;
         while table.game.moves.len() < 14 && t < 60.0 {
             t += 0.05;
             table.update(t, SLICE * 4);
         }
         table.events.clear();
+        table.quick = false;
         let mut toy = Oware {
             table,
             seats,

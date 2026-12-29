@@ -476,7 +476,7 @@ impl Synth for Voice {
             let hiss = self.noise.white() * 0.004 * self.surface;
             l = l * 1.9 + (rec[0] * 2.6 + hiss);
             r = r * 1.9 + (rec[1] * 2.6 + hiss);
-            put(frame, (l * 0.8).tanh(), (r * 0.8).tanh());
+            put(frame, (l * 1.25).tanh(), (r * 1.25).tanh());
         }
     }
 }

@@ -9,7 +9,7 @@ use crate::stamps;
 use std::f64::consts::PI;
 
 /// Dye on the cloth's own squares: printed earlier, the dye has dried paler.
-const OLD: f64 = 0.36;
+const OLD: f64 = 0.3;
 /// Dye on the game's stamps.
 const FRESH: f64 = 0.82;
 
