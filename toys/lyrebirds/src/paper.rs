@@ -4,6 +4,7 @@
 //! cardboard, string, and other found objects"; the graphs were coloured paper sewn to an 80-inch roll of
 //! light brown wrapping paper. This file cuts the pieces into triangles; `paper.wgsl` shades each sheet.
 
+use crate::plate::Plate;
 use toy_kit::Gpu;
 
 /// What a piece is cut from.
@@ -371,6 +372,15 @@ pub fn ellipse(c: [f32; 2], r: [f32; 2], n: usize, a0: f32, out: &mut Vec<[f32; 
     }
 }
 
+/// What the still table is drawn under: the frame's size, points to pixels, the lamp and the bare table's colour.
+#[derive(Clone, Copy)]
+pub struct Under {
+    pub size: [u32; 2],
+    pub ppp: f32,
+    pub light: f32,
+    pub clear: [f64; 3],
+}
+
 /// The GPU side: one pipeline, buffers made once at their most.
 pub struct Press {
     pipe: wgpu::RenderPipeline,
@@ -379,6 +389,7 @@ pub struct Press {
     vbuf: wgpu::Buffer,
     ibuf: wgpu::Buffer,
     n: u32,
+    plate: Plate,
 }
 
 impl Press {
@@ -466,7 +477,39 @@ impl Press {
             vbuf,
             ibuf,
             n: 0,
+            plate: Plate::new(gpu),
         }
+    }
+
+    /// Draw the still table `back` onto the plate over `clear`, if it is stale (`fresh`: laid again since).
+    /// Its pieces then come down as one picture each frame, and the table given to `load` is only what moves.
+    pub fn bake(&mut self, gpu: &Gpu, back: &Table, at: Under, fresh: bool) {
+        let Under {
+            size,
+            ppp,
+            light,
+            clear,
+        } = at;
+        if !self.plate.stale(size, light, fresh) {
+            return;
+        }
+        self.load(gpu, back, size, ppp, light);
+        let n = self.n;
+        let Some(view) = self.plate.make(gpu, size, light) else {
+            return;
+        };
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        {
+            let mut rp = pass(&mut enc, view, clear);
+            if n > 0 {
+                rp.set_pipeline(&self.pipe);
+                rp.set_bind_group(0, &self.bind, &[]);
+                rp.set_vertex_buffer(0, self.vbuf.slice(..));
+                rp.set_index_buffer(self.ibuf.slice(..), wgpu::IndexFormat::Uint32);
+                rp.draw_indexed(0..n, 0, 0..1);
+            }
+        }
+        gpu.queue.submit([enc.finish()]);
     }
 
     /// The table as it lies now.
@@ -490,31 +533,12 @@ impl Press {
         self.n = ni as u32;
     }
 
-    /// The table drawn over `clear` on `out`.
+    /// The plate (if there is one), then the table, drawn over `clear` on `out`.
     pub fn draw(&self, gpu: &Gpu, out: &wgpu::TextureView, clear: [f64; 3]) {
         let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
-            let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("lyrebirds"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: out,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: clear[0],
-                            g: clear[1],
-                            b: clear[2],
-                            a: 1.0,
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: None,
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
-            });
+            let mut rp = pass(&mut enc, out, clear);
+            self.plate.lay(&mut rp);
             if self.n > 0 {
                 rp.set_pipeline(&self.pipe);
                 rp.set_bind_group(0, &self.bind, &[]);
@@ -525,6 +549,35 @@ impl Press {
         }
         gpu.queue.submit([enc.finish()]);
     }
+}
+
+/// A pass on `out`, cleared to `clear`.
+fn pass<'a>(
+    enc: &'a mut wgpu::CommandEncoder,
+    out: &'a wgpu::TextureView,
+    clear: [f64; 3],
+) -> wgpu::RenderPass<'a> {
+    enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("lyrebirds"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: out,
+            resolve_target: None,
+            depth_slice: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color {
+                    r: clear[0],
+                    g: clear[1],
+                    b: clear[2],
+                    a: 1.0,
+                }),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    })
 }
 
 #[cfg(test)]

@@ -18,6 +18,7 @@ pub mod duel;
 mod duel_tests;
 mod look;
 pub mod paper;
+mod plate;
 pub mod roll;
 pub mod scene;
 pub mod song;
@@ -504,21 +505,34 @@ impl Toy for Lyrebirds {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if self.back_for != Some(self.size) {
+        let fresh = self.back_for != Some(self.size);
+        if fresh {
             self.lay_back();
         }
+        let light = if ctx.night { 0.8 } else { 1.0 };
+        let k = scene::KRAFT;
+        let clear = [k[0] as f64, k[1] as f64, k[2] as f64];
+        let ppp = self.ppp as f32;
+        // the still table onto its plate (only when laid again or the lamp changes); then only what moves
+        self.press.bake(
+            &ctx.gpu,
+            &self.back,
+            paper::Under {
+                size: self.size,
+                ppp,
+                light,
+                clear,
+            },
+            fresh,
+        );
         self.table.clear();
-        self.table.extend_from(&self.back);
         for s in 0..2 {
             self.draw_seat(s);
         }
         self.draw_tear();
-        let light = if ctx.night { 0.8 } else { 1.0 };
         self.press
-            .load(&ctx.gpu, &self.table, self.size, self.ppp as f32, light);
-        let k = scene::KRAFT;
-        self.press
-            .draw(&ctx.gpu, target, [k[0] as f64, k[1] as f64, k[2] as f64]);
+            .load(&ctx.gpu, &self.table, self.size, ppp, light);
+        self.press.draw(&ctx.gpu, target, clear);
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
