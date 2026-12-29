@@ -70,6 +70,8 @@ pub enum Hit {
 }
 
 const MAX_HITS: usize = 32;
+/// The whole mix's level into the print (brings the film to about -16 LUFS).
+const LEVEL: f32 = 1.25;
 
 #[derive(Default)]
 struct Shared {
@@ -495,7 +497,7 @@ impl Voice {
             r += s * gr;
             self.bursts[k] = if b.left > 0.0 { Some(b) } else { None };
         }
-        self.print([l, r])
+        self.print([l * LEVEL, r * LEVEL])
     }
 
     fn print(&mut self, x: [f32; 2]) -> [f32; 2] {
