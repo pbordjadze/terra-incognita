@@ -51,10 +51,11 @@ pub fn paint(
     order: &mut Vec<usize>,
 ) {
     let m = v.s * v.k;
-    // the low sun in the north: each shadow falls south, toward the camera, and a little west
+    // the low sun in the north, behind the camera: each shadow falls south, away up the glass, and a
+    // little west (right)
     for b in birds {
         let a = v.ground(b.p);
-        let z = v.ground([b.p[0] - shadow[0] * 0.35, b.p[1] + shadow[1]]);
+        let z = v.ground([b.p[0] + shadow[0] * 0.35, b.p[1] - shadow[1]]);
         p.line(a, z, 0.12 * m, 0.08 * m, [0.20, 0.26, 0.45, 0.18]);
     }
     order.clear();
@@ -82,7 +83,7 @@ fn bird(p: &mut Painter, b: &Penguin, i: usize, v: &View) {
     // the back: black under a dusting of the blizzard's snow, so greyer than the head (which the bird
     // keeps tucked and shaken clean); frosted more where the wind has caught it
     let tone = 0.85 + 0.3 * h(i, 4);
-    let dust = 0.38 + 0.12 * h(i, 6);
+    let dust = 0.24 + 0.1 * h(i, 6);
     let back = [dust * tone, (dust + 0.02) * tone, (dust + 0.06) * tone, 1.0];
     // first a rim of the snow's light round it, which parts it from the birds behind (the printer
     // leaves paper there, so each bird is a figure of its own)
@@ -91,7 +92,7 @@ fn bird(p: &mut Painter, b: &Penguin, i: usize, v: &View) {
     p.line(up(0.0, 0.2), up(0.0, 0.62), wide + edge, 0.6, rim);
     p.disc(up(f[0] * 0.35, neck), 0.45 * wide + edge, 0.6, rim);
     p.line(up(0.0, 0.2), up(0.0, 0.62), wide, 0.6, back);
-    // the white front, where it faces the camera (toward the glass's foot): full face on, a sliver
+    // the white front, where it faces the camera (north, toward the glass's foot): full face on, a sliver
     // from the side, none from behind
     let toward = f[1];
     let front = ((toward + 0.35) / 0.9).clamp(0.0, 1.0);

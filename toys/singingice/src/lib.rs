@@ -59,7 +59,8 @@ const PLATE_TAP: u32 = 120;
 const SLIDE_S: f64 = 0.22;
 /// How long you must stand still before the strained ice lets go under you (s).
 const LOAD_S: f32 = 1.8;
-/// A touch shorter than this, that moved less than `TAP_PT`, is a throw.
+/// A finger held this long, or moved farther than `TAP_PT`, is you standing or walking (a touch throws as
+/// it goes down).
 const TAP_S: f64 = 0.3;
 const TAP_PT: f64 = 14.0;
 /// Most marks kept waiting for the plate (a headless run draws seldom; on a phone the plate takes them
@@ -259,24 +260,29 @@ impl SingingIce {
         }
     }
 
+    /// A fresh plate in the camera's back now, laid at once with the still lake.
+    fn fresh_plate(&mut self) {
+        self.slide = None;
+        self.marks.clear();
+        self.waiting.clear();
+        self.waited = self.t;
+        self.plate.fresh = true;
+        self.exposures = 0;
+        self.plate_no += 1;
+        self.next_exposure = self.t;
+        // the still ice and the far shore laid at once as the few seconds' exposures they would
+        // have had (the slide is drawn while the lens stays open on the field), so the fresh plate
+        // is the lake, clear of what crossed it before
+        let w = PRIMED as f32 * 1.12;
+        self.waiting.push((self.t, w));
+        self.lay_still();
+        self.exposures = PRIMED;
+    }
+
     fn camera(&mut self) {
         if let Some(t0) = self.slide {
             if self.t - t0 >= SLIDE_S {
-                self.slide = None;
-                self.marks.clear();
-                self.waiting.clear();
-                self.waited = self.t;
-                self.plate.fresh = true;
-                self.exposures = 0;
-                self.plate_no += 1;
-                self.next_exposure = self.t;
-                // the still ice and the far shore laid at once as the few seconds' exposures they would
-                // have had (the slide is drawn while the lens stays open on the field), so the fresh plate
-                // is the lake, clear of what crossed it before
-                let w = PRIMED as f32 * 1.12;
-                self.waiting.push((self.t, w));
-                self.lay_still();
-                self.exposures = PRIMED;
+                self.fresh_plate();
             }
             return;
         }
@@ -394,8 +400,10 @@ impl SingingIce {
     fn throw(&mut self, ctx: &mut Ctx, pt: [f64; 2]) {
         // a full plate, or the opening's (the walker's crossing would hide your stone): a fresh one, as
         // Marey loaded a fresh plate for each subject
+        // (at once, not behind the dark slide: a touch's stone goes on the fresh plate from its first flight)
         if self.exposures > PLATE_TAP || self.plate_no == 0 {
-            self.change_plate();
+            self.ears.slide();
+            self.fresh_plate();
         }
         let to = self.ice_at(pt);
         self.stones.retain(|s| !s.done);
@@ -604,7 +612,7 @@ impl Toy for SingingIce {
             "Lake Baikal's ice is a metre thick and clear, and it floats like a plate.",
             "What does a far knock sound like? A falling \u{201c}pew\u{201d}. High notes travel through it faster than low ones.",
             "Cold cracks it; warmth heaves the ridges. The rules are above.",
-            "Tap to skim a stone. Hold a finger down to stand there; stand still and the ice cracks under you.",
+            "A touch skims a stone. Keep holding to stand there; stand still and the ice cracks under you.",
         ]))
     }
 

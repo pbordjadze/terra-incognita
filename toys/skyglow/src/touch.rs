@@ -111,11 +111,21 @@ fn meant(toy: &Skyglow, at: [f32; 2]) -> Option<usize> {
 }
 
 fn switch(toy: &mut Skyglow, i: usize, on: bool) {
-    let p = &mut toy.town.projectors[i];
-    if p.on == on {
-        return;
+    if set(toy, i, on) {
+        heard(toy, i, on);
     }
+}
+
+/// Sets square `i` on or off without a sound; true if it changed.
+fn set(toy: &mut Skyglow, i: usize, on: bool) -> bool {
+    let p = &mut toy.town.projectors[i];
+    let changed = p.on != on;
     p.on = on;
+    changed
+}
+
+/// The relay's sound for square `i` switched.
+fn heard(toy: &mut Skyglow, i: usize, on: bool) {
     let pan = toy.pan(toy.town.projectors[i].az);
     toy.sound.send(if on {
         Event::Start { pan }
@@ -188,7 +198,7 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
                             if place(toy, j)
                                 .is_some_and(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < BLOCKS)
                             {
-                                switch(toy, j, on);
+                                set(toy, j, on); // heard once, as the one it meant
                             }
                         }
                         let t0 = toy.t;

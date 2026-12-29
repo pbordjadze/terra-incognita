@@ -1,4 +1,4 @@
-// The sea ice of Atka Bay on a winter's day near noon, seen from above: wind-carved snow, drift
+// The sea ice of Atka Bay on a winter's day near noon, seen across it from the north at 30 degrees: wind-carved snow, drift
 // streaming over it, the low light of a sun just under the horizon, and a little of the aurora's green
 // in it. A backdrop (toy-kit backdrop.rs): world in metres; u.p0 = (the wind's direction x, y, its
 // speed, the light 0..1); u.p1 = (the huddle's middle x, y, its radius, 0).

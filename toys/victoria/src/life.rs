@@ -267,7 +267,6 @@ impl Life {
         [s.x, crate::flower::height(f), s.z]
     }
 
-    /// A finger on flower `i`: it goes on to what comes next, now.
     /// Whether a tap would move flower `i` on now.
     pub fn can_nudge(&self, i: usize) -> bool {
         self.flowers.get(i).is_some_and(|f| {
@@ -291,6 +290,7 @@ impl Life {
         }
     }
 
+    /// A finger on flower `i`: it goes on to what comes next, now.
     pub fn nudge(&mut self, i: usize) -> bool {
         let Some(f) = self.flowers.get(i) else {
             return false;

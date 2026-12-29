@@ -116,7 +116,7 @@ pub struct Fleet {
 }
 
 impl Fleet {
-    /// The opening: five boats already fishing.
+    /// The opening: three boats already fishing.
     pub fn new() -> Fleet {
         let mut f = Fleet {
             boats: Vec::with_capacity(MAX_BOATS),

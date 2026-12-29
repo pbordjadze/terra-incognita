@@ -29,7 +29,8 @@ const PACE: f32 = 4.0;
 const PREWARM_S: f32 = 50.0;
 /// The step the huddle runs ahead by (`Toy::warm`), seconds.
 const RUN_AHEAD_DT: f32 = 0.5;
-/// A penguin's shadow on the ice, metres (x west, y south): the sun a few degrees up.
+/// A penguin's shadow on the ice, metres (along x west and y south, the way it falls): the sun a few
+/// degrees up in the north.
 const SHADOW: [f32; 2] = [0.6, 1.3];
 /// Half a standing bird's height on the glass (points): a finger on its body.
 const BODY_PT: f64 = PT_PER_M * 0.5 * stand::RISE as f64;
@@ -225,7 +226,9 @@ impl Huddle {
 impl Toy for Huddle {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
-        // the wind off the ice cap to the south, blowing north and a little west
+        // the wind off the ice cap to the south, blowing north and a little west; the camera stands on
+        // the huddle's north side looking south, so down the glass is north and right is west, and the
+        // birds, their backs to the wind, face it
         let flock = Flock::new(N, [0.35, 0.94], 0x5EA1_CE01);
         let (c, _) = flock.middle();
         let pts = ctx.points();
