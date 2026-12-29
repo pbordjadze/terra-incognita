@@ -139,9 +139,10 @@ fn singer(s0: Sheet, p: vec2<f32>, o: vec2<f32>, k: f32, c: f32, lungs: f32) -> 
   let lift = cell(c + 1.0);
   let lean = cell(c + 2.0);
   let q = (p - o) / k;
-  // the body leans in for kargyraa, about the seat
-  let qb = rot(q, lean * 0.1);
-  let chest = 1.0 + 0.06 * lungs;
+  // the body leans in for kargyraa, about the seat, and sways a little as he sings
+  let heard = select(u.p1.z, u.p1.w, c > 47.0);
+  let qb = rot(q, lean * 0.16 + heard * 0.025 * sin(u.time * 1.3 + c));
+  let chest = 1.0 + 0.1 * lungs;
   // the folded legs and the knee in front
   var d = sd_ellipse(qb, vec2<f32>(-0.03, -0.055), vec2<f32>(0.3, 0.1));
   d = smin(d, sd_circle(qb, vec2<f32>(-0.26, -0.08), 0.075), 0.04);
@@ -241,7 +242,7 @@ fn ground(s0: Sheet, p: vec2<f32>, hz: f32, x0: f32, w: f32) -> Sheet {
   s = lay(s, p, cut(p, near - p.y, 53.0), 0.4, 53.0);
   // the Yenisei, a white ribbon coming from the hills
   let depth = clamp((p.y - hz) / (1.0 - hz), 0.0, 1.0);
-  let xc = x0 + w * (0.6 - 0.5 * pow(depth, 0.8) + 0.035 * sin(depth * 14.0));
+  let xc = x0 + w * (0.34 - 0.3 * pow(depth, 0.8) + 0.03 * sin(depth * 14.0));
   let hw = 0.002 + 0.09 * pow(depth, 1.4);
   let river = max(abs(p.x - xc) - hw, hz + 0.002 - p.y);
   s = lay(s, p, cut(p, river, 54.0), 0.8, 54.0);
@@ -249,6 +250,26 @@ fn ground(s0: Sheet, p: vec2<f32>, hz: f32, x0: f32, w: f32) -> Sheet {
   let hill = 0.86 - 0.05 * sq(sin((p.x - x0) / w * 2.6 + 0.4)) - 0.01 * fbm(p.x * 13.0);
   s = shade(s, hill - p.y + 0.004);
   s = lay(s, p, cut(p, hill - p.y, 55.0), 0.5, 55.0);
+  return s;
+}
+
+// cut-paper clouds on the sky card, pushed a little each frame
+fn clouds(s0: Sheet, p: vec2<f32>, x0: f32, w: f32, hz: f32) -> Sheet {
+  var s = s0;
+  for (var i = 0; i < 3; i = i + 1) {
+    let fi = f32(i);
+    let speed = 0.0016 + 0.0007 * fi;
+    let cx = x0 + fract(0.2 + fi * 0.37 + u.time * speed) * (w + 0.5) - 0.25;
+    let cy = 0.12 + fi * 0.19;
+    let q = p - vec2<f32>(cx, cy);
+    var d = sd_ellipse(q, vec2<f32>(0.0, 0.0), vec2<f32>(0.11, 0.022));
+    d = smin(d, sd_circle(q, vec2<f32>(-0.04, -0.018), 0.028), 0.02);
+    d = smin(d, sd_circle(q, vec2<f32>(0.03, -0.022), 0.035), 0.02);
+    d = max(d, q.y - 0.012);
+    d = cut(p, d, 80.0 + fi);
+    s = shade(s, d - 0.002);
+    s = lay(s, p, d, 0.7, 80.0 + fi);
+  }
   return s;
 }
 
@@ -300,6 +321,7 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     var s = Sheet(0.58, 1.0 / hpx);
     // the sky card, brighter where the lamps meet
     s.col = 0.6 + 0.06 * (1.0 - length((p - vec2<f32>(x0 + w * 0.5, 0.3)) * vec2<f32>(1.2, 1.0))) + paper(p, 0.0);
+    s = clouds(s, p, x0, w, hz);
     s = combs(s, p, x0 + 0.018, x1 - 0.018, top, hz - 0.07);
     s = ground(s, p, hz, x0, w);
     s = yurt(s, p, vec2<f32>(x0 + w * 0.14, hz + 0.045), 0.05);
@@ -307,8 +329,10 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     s = rug(s, p, vec2<f32>(x0 + w * 0.58, 0.945), w * 0.4);
     s = singer(s, p, vec2<f32>(x0 + w * 0.8, 0.94), 0.15, 50.0, u.p1.y);
     s = singer(s, p, vec2<f32>(x0 + w * 0.42, 0.952), 0.2, 45.0, u.p1.x);
-    // grass at the foot of the frame
-    let g = 0.985 - 0.02 * pow(noise2(vec2<f32>(p.x * 140.0, 2.0)), 3.0) * 1.5 - 0.006 * noise2(vec2<f32>(p.x * 31.0, 5.0));
+    // grass at the foot of the frame, a new cut-out every other frame as the wind leans it
+    let lean_g = 0.004 * sin(floor(u.time * 12.0) * 0.4) * (0.5 + 0.5 * sin(u.time * 0.11));
+    let gx = p.x + lean_g * (0.985 - p.y) * 60.0;
+    let g = 0.985 - 0.02 * pow(noise2(vec2<f32>(gx * 140.0, 2.0)), 3.0) * 1.5 - 0.006 * noise2(vec2<f32>(gx * 31.0, 5.0));
     s = lay(s, p, cut(p, g - p.y, 71.0), 0.16, 71.0);
     col = s.col;
   }

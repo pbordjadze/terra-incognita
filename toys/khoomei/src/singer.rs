@@ -104,7 +104,7 @@ const WAIT: f64 = 2.6;
 /// The mouth's settled sharpness for a focus in the sky: khoomei soft below 1 kHz, sygyt's whistle above.
 pub fn sharp_for(focus: f32) -> f32 {
     let t = ((focus - 900.0) / 500.0).clamp(0.0, 1.0);
-    0.5 + 0.5 * t * t * (3.0 - 2.0 * t)
+    0.68 + 0.32 * t * t * (3.0 - 2.0 * t)
 }
 
 /// A finger on a singer's mouth.
@@ -467,7 +467,7 @@ fn scripted(style: Style, notes: &[(f32, f32)], t: f64) -> Mouth {
         },
         Style::Khoomei => Mouth {
             focus,
-            sharp: 0.55 * onset,
+            sharp: 0.7 * onset,
             karg: 0.0,
         },
         Style::Sygyt => Mouth {
