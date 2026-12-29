@@ -132,7 +132,7 @@ pub fn albedo(r: &Rock, m: [f32; 3], up: f32) -> f32 {
             l = colony(m, 0.13, 0.5 * k, s ^ 0x2C);
         }
         if l == 0.0 {
-            l = colony(m, 0.05, 0.3 * k, s ^ 0x3C);
+            l = colony(m, 0.05, 0.12 * k, s ^ 0x3C);
         }
         // and the black crusts, small dots that print darker than the rind
         if l == 0.0 && colony(m, 0.035, 0.18 * tops, s ^ 0x4D) > 0.0 {
@@ -141,9 +141,11 @@ pub fn albedo(r: &Rock, m: [f32; 3], up: f32) -> f32 {
         if l > 0.0 {
             // its own crust: mottled, paler at its heart
             let crust = value3(scale(m, 70.0), s ^ 0x4C);
-            a = 0.15 + 0.08 * crust + 0.03 * r.rind + 0.04 * blotch;
+            // grown into the rind, its edge soft: it prints a little paler, never as a painted spot
+            let crust_a = 0.125 + 0.07 * crust + 0.03 * r.rind + 0.04 * blotch;
+            a += (crust_a - a) * 0.75;
         } else if l < 0.0 {
-            a *= 0.55;
+            a *= 0.85;
         }
     }
     // the hollows of the surface hold the dark of old leaves and soil
