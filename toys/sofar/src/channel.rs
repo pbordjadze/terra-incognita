@@ -106,7 +106,7 @@ pub struct Tracing {
 }
 
 /// Rows shaded a slice.
-const ROWS: usize = 32;
+const ROWS: usize = 16;
 
 impl Tracing {
     pub fn new(water: Water) -> Tracing {

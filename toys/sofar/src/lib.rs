@@ -295,7 +295,7 @@ impl Toy for Sofar {
             let t = self
                 .tracing
                 .get_or_insert_with(|| channel::Tracing::new(Water::of(i)));
-            if let Some(f) = t.step(3) {
+            if let Some(f) = t.step(2) {
                 self.world.put_field(i, f);
                 self.tracing = None;
             }
