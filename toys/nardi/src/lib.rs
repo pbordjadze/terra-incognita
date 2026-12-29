@@ -376,9 +376,9 @@ impl Toy for Nardi {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Nardi as Tbilisi plays it. Throw, and move a checker by each die; a double moves four times.",
-            "Hit a lone checker to the bar; it must come back in before anything moves. Bring all fifteen home, then bear them off. First off wins; a mars, two, if the other has none off.",
-            "The rules are above: short nardi is the usual game; turned off, it is long nardi, both sides the same way round, nothing hit.",
-            "Touch the board to sit at the near end; the toy plays the far end, as hard as its full wine horns. A friend sits across by touching the far dice or checkers. The lamp hangs over whoever is to move.",
+            "A lone checker is hit to the bar and comes in first. Bring all fifteen home, bear them off; first off wins, two for a mars.",
+            "The rules are above. Off, short nardi turns long: one way round, nothing hit.",
+            "Touch the board to sit near. The toy plays far, as hard as its full wine horns. A friend sits across by touching the far dice.",
         ]))
     }
 
