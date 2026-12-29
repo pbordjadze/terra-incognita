@@ -7,6 +7,7 @@
 use crate::crayon::{Crayon, Rgb};
 use crate::pool::{Pool, REACH};
 use crate::song::Kind;
+use crate::surface::HER;
 
 /// How large the women are drawn against their own measures.
 const S: f64 = 1.5;
@@ -16,7 +17,13 @@ const SKIN_LIT: Rgb = [0.66, 0.43, 0.28];
 const LINE: Rgb = [0.18, 0.09, 0.05];
 const HAIR: Rgb = [0.16, 0.1, 0.07];
 const LEAF: Rgb = [0.3, 0.62, 0.22];
-const FLOWERS: [Rgb; 3] = [[0.95, 0.2, 0.22], [1.0, 0.86, 0.25], [0.98, 0.96, 0.9]];
+const WHITE_FLOWER: Rgb = [0.98, 0.96, 0.9];
+const HEART: Rgb = [1.0, 0.86, 0.25];
+
+/// Each woman her own way of standing (her head turned this far across, points; one shoulder forward this
+/// far) and her own crown, so the four are four people, not one drawn four times.
+const HEAD: [f64; 4] = [0.0, 2.5, -2.0, 1.2];
+const TILT: [f64; 4] = [0.0, 2.2, -2.6, 1.6];
 
 /// A woman's own frame: across her shoulders, and toward the middle.
 struct Frame {
@@ -67,7 +74,7 @@ fn flower(c: &mut Crayon, f: &Frame, at: (f64, f64), r: f64, col: Rgb, turn: f64
         let tip = f.p(at.0 + r * a.cos(), at.1 + r * a.sin());
         c.line(mid, tip, 1.5 * S, col, 1.0);
     }
-    c.line(mid, mid, 1.2 * S, FLOWERS[1], 1.0);
+    c.line(mid, mid, 1.2 * S, HEART, 1.0);
 }
 
 /// Her hand on the water or above it: the palm, and the fingers forward (curled short for a cup).
@@ -96,12 +103,16 @@ fn hand(c: &mut Crayon, f: &Frame, at: [f64; 2], wrist: [f64; 2], r: f64, kind: 
 pub fn woman(c: &mut Crayon, pool: &Pool, s: usize, z: f64, throw: f64, kind: Kind) {
     let (f, _) = frame(pool, s);
     let (h, scale) = hands(pool, s, z, throw);
-    // the paper of her: her shoulders and the top of her chest, seen from above
-    c.paper_line(f.p(-13.0, 0.0), f.p(13.0, 0.0), 7.0 * S, SKIN);
-    c.paper(f.p(0.0, 4.5), 9.0 * S, SKIN);
+    let s4 = s % 4;
+    let (hx, tilt) = (HEAD[s4], TILT[s4]);
+    let her = HER[s4];
+    // the paper of her: her shoulders and the top of her chest, seen from above, one shoulder a little
+    // forward
+    c.paper_line(f.p(-13.0, -tilt), f.p(13.0, tilt), 7.0 * S, SKIN);
+    c.paper(f.p(hx * 0.4, 4.5), 9.0 * S, SKIN);
     for (i, side) in [-1.0f64, 1.0].iter().enumerate() {
-        c.paper(f.p(13.5 * side, 0.5), 6.0 * S, SKIN);
-        let sh = f.p(14.0 * side, 1.5);
+        c.paper(f.p(13.5 * side, 0.5 + tilt * side), 6.0 * S, SKIN);
+        let sh = f.p(14.0 * side, 1.5 + tilt * side);
         let wrist = h[i];
         let mid = [(sh[0] + wrist[0]) * 0.5, (sh[1] + wrist[1]) * 0.5];
         // the elbow out to the side
@@ -128,32 +139,93 @@ pub fn woman(c: &mut Crayon, pool: &Pool, s: usize, z: f64, throw: f64, kind: Ki
         c.line(sh, el, 1.0, LINE, 0.7);
         c.line(el, wrist, 1.0, LINE, 0.5);
     }
-    // the light across her shoulders
-    c.line(f.p(-15.0, -1.5), f.p(15.0, -1.5), 1.8 * S, SKIN_LIT, 0.7);
-    // the leaves round her neck and shoulders
-    for k in 0..11 {
-        let a = std::f64::consts::PI * (k as f64 / 10.0);
-        let p = f.p(-11.0 * a.cos(), 2.0 + 7.0 * a.sin());
-        let q = f.p(-18.0 * a.cos(), 3.0 + 12.0 * a.sin());
-        c.paper_line(p, q, 1.8 * S, LEAF);
+    // the light across her shoulders, and the crayon's line round her
+    c.line(
+        f.p(-15.0, -1.5 - tilt),
+        f.p(15.0, -1.5 + tilt),
+        1.8 * S,
+        SKIN_LIT,
+        0.7,
+    );
+    c.line(
+        f.p(-17.0, -2.0 - tilt),
+        f.p(17.0, -2.0 + tilt),
+        1.1,
+        LINE,
+        0.8,
+    );
+    // the leaves round her neck and shoulders, her own garland: long or short, full or sparse
+    let (leaves, long) = [(11, 18.0), (9, 15.0), (13, 17.0), (8, 20.0)][s4];
+    for k in 0..leaves {
+        let a = std::f64::consts::PI * (k as f64 / (leaves - 1) as f64);
+        let p = f.p(hx * 0.3 - 11.0 * a.cos(), 2.0 + 7.0 * a.sin());
+        let q = f.p(hx * 0.3 - long * a.cos(), 3.0 + (long - 6.0) * a.sin());
+        // her garland threaded with her own colour, every other leaf a petal
+        c.paper_line(p, q, 1.8 * S, if k % 2 == 0 { LEAF } else { her });
         c.line(p, q, 0.8, LINE, 0.4);
     }
-    // the top of her head, the hair lit along its crown, and her flowers
-    c.paper(f.p(0.0, -1.0), 8.0 * S, HAIR);
+    // the top of her head, the hair lit along its crown, her outline in crayon, and her flowers
+    let head = (hx, -1.0);
+    c.paper(f.p(head.0, head.1), 8.0 * S, HAIR);
+    c.ring(f.p(head.0, head.1), 8.3 * S, 1.2, LINE, 0.9, 0.1);
     for k in 0..5 {
         let a = -0.9 + k as f64 * 0.45;
         c.line(
-            f.p(3.0 * a.sin(), -1.0 - 3.0 * a.cos()),
-            f.p(6.0 * a.sin(), -1.0 - 6.0 * a.cos()),
+            f.p(hx + 3.0 * a.sin(), -1.0 - 3.0 * a.cos()),
+            f.p(hx + 6.0 * a.sin(), -1.0 - 6.0 * a.cos()),
             1.1 * S,
             [0.42, 0.29, 0.2],
             0.8,
         );
     }
-    for k in 0..6 {
-        let a = k as f64 / 6.0 * std::f64::consts::TAU + s as f64 * 0.7;
-        let at = (7.6 * a.cos(), -1.0 + 7.6 * a.sin());
-        let col = if k % 2 == 0 { FLOWERS[0] } else { FLOWERS[2] };
-        flower(c, &f, at, 2.4, col, a);
+    crown(c, &f, s4, head, her);
+}
+
+/// Her crown: a full ring of flowers, one big flower over the ear, a crown of leaves with three flowers at
+/// the front, or a band with two flowers at the side.
+fn crown(c: &mut Crayon, f: &Frame, s: usize, head: (f64, f64), her: Rgb) {
+    let at = |a: f64, r: f64| (head.0 + r * a.cos(), head.1 + r * a.sin());
+    match s {
+        0 => {
+            for k in 0..6 {
+                let a = k as f64 / 6.0 * std::f64::consts::TAU;
+                let col = if k % 2 == 0 { her } else { WHITE_FLOWER };
+                flower(c, f, at(a, 7.6), 2.4, col, a);
+            }
+        }
+        1 => {
+            for k in 0..7 {
+                let a = k as f64 / 7.0 * std::f64::consts::TAU;
+                let p = at(a, 7.4);
+                let q = at(a + 0.2, 10.0);
+                c.paper_line(f.p(p.0, p.1), f.p(q.0, q.1), 1.6 * S, LEAF);
+            }
+            flower(c, f, at(0.4, 8.0), 4.2, her, 0.3);
+            flower(c, f, at(0.4, 8.0), 1.8, WHITE_FLOWER, 0.9);
+        }
+        2 => {
+            for k in 0..10 {
+                let a = k as f64 / 10.0 * std::f64::consts::TAU;
+                let p = at(a, 7.0);
+                let q = at(a, 11.5);
+                c.paper_line(f.p(p.0, p.1), f.p(q.0, q.1), 1.3 * S, LEAF);
+            }
+            for k in 0..3 {
+                let a = std::f64::consts::FRAC_PI_2 + (k as f64 - 1.0) * 0.6;
+                flower(
+                    c,
+                    f,
+                    at(a, 7.8),
+                    2.8,
+                    if k == 1 { WHITE_FLOWER } else { her },
+                    a,
+                );
+            }
+        }
+        _ => {
+            c.ring(f.p(head.0, head.1), 7.4 * S, 2.2 * S, her, 0.9, 0.0);
+            flower(c, f, at(-2.4, 8.2), 3.4, her, 0.0);
+            flower(c, f, at(-1.7, 8.6), 2.6, WHITE_FLOWER, 1.0);
+        }
     }
 }

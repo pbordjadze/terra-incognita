@@ -146,6 +146,8 @@ impl Waterdrum {
         };
         surface::draw(&mut c, &self.shown, &self.cues, t, &self.shadows);
         c.sheet = Sheet::Women;
+        // the figures drawn by hand too, each drawing a little differently: the same wobbling wax line
+        c.wobble = if self.still { 0.0 } else { 0.8 };
         for (s, &(z, throw)) in lifts.iter().enumerate() {
             women::woman(&mut c, &self.shown, s, z, throw, PART[s]);
         }
@@ -458,8 +460,7 @@ impl Toy for Waterdrum {
         Some(info::Rules::lines(&[
             "On Gaua, in Vanuatu, women stand waist deep and drum on the water: slaps, cupped slaps, plunges, handfuls thrown.",
             "Which of them keeps the rhythm? None alone. Each plays her own stroke on her own beats, and the parts fit into one.",
-            "The rules are above.",
-            "Touch a woman's side to take her part, and tap as the flowers close on her hands. Up to four can play.",
+            "Tap the water near a woman to take her part, then tap each time the flowers close on her hands. Up to four can play. The rules are above.",
         ]))
     }
 

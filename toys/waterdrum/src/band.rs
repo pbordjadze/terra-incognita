@@ -306,22 +306,11 @@ impl Band {
                         what: Plan::Call(k as u32 + 1),
                     });
                 }
-                continue;
             }
-            for seat in 0..4 {
-                if !(piece && self.joined[seat]) && song::strikes(seat, n, self.interlock) {
-                    // the downbeat a little harder: the women lean on the one
-                    let vel = if pulse == 0 { 1.0 } else { 0.82 };
-                    self.planned.push(Planned {
-                        t: at,
-                        what: Plan::Stroke {
-                            seat,
-                            kind: PART[seat],
-                            vel,
-                            finale: false,
-                        },
-                    });
-                }
+            let count_in = piece && bar == 0;
+            self.plan_strokes(n, at, piece, count_in);
+            if count_in {
+                continue;
             }
             let phrase_bar = if piece { bar - 1 } else { bar };
             let (notes, group) = song::phrase(phrase_bar);
@@ -335,6 +324,32 @@ impl Band {
                     },
                 });
             }
+        }
+    }
+
+    /// The women's strokes on pulse `n` (at `at`): every seat not a player's. The downbeat a little harder:
+    /// the women lean on the one; under the count-in the others keep the water going softly, so the pool
+    /// never falls silent.
+    fn plan_strokes(&mut self, n: i64, at: f64, piece: bool, count_in: bool) {
+        let pulse = n.rem_euclid(song::PULSES);
+        for seat in 0..4 {
+            if (piece && self.joined[seat]) || !song::strikes(seat, n, self.interlock) {
+                continue;
+            }
+            let vel = match (count_in, pulse == 0) {
+                (true, _) => 0.6,
+                (false, true) => 1.0,
+                (false, false) => 0.82,
+            };
+            self.planned.push(Planned {
+                t: at,
+                what: Plan::Stroke {
+                    seat,
+                    kind: PART[seat],
+                    vel,
+                    finale: false,
+                },
+            });
         }
     }
 
@@ -352,7 +367,7 @@ impl Band {
                 .find(|b| b.state == BeatState::Waiting && b.t > t - 0.02)
                 .map(|b| b.t),
             Mode::Piece(p) => {
-                let from = p.clock.pulse_of(t).max(FIRST - 1) + 1;
+                let from = p.clock.pulse_of(t).max(-1) + 1;
                 (from..FINALE)
                     .find(|&n| song::strikes(s, n, self.interlock))
                     .map(|n| p.clock.at(n))

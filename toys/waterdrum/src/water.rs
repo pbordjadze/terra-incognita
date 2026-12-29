@@ -38,6 +38,9 @@ struct Tone {
     rise: f32,
     up: f32,
     phase: f32,
+    /// how far the pocket's note wanders as the water round it churns (a ratio; 0 for a clean bubble)
+    wob: f32,
+    drift: f32,
 }
 
 impl Tone {
@@ -45,14 +48,17 @@ impl Tone {
         self.amp > 1e-5
     }
     #[inline]
-    fn tick(&mut self, sr: f32) -> f32 {
+    fn tick(&mut self, n: f32, sr: f32) -> f32 {
         if self.wait > 0 {
             self.wait -= 1;
             return 0.0;
         }
         self.up = (self.up + self.rise).min(1.0);
         self.hz += (self.to - self.hz) * self.glide;
-        self.phase = (self.phase + self.hz / sr).fract();
+        // a pocket of air in churning water is no clean pipe: its note wanders, quickly and at random
+        self.drift += (n - self.drift) * 0.004;
+        let hz = self.hz * (1.0 + self.wob * self.drift * 12.0);
+        self.phase = (self.phase + hz / sr).fract();
         let y = sine(self.phase) * self.amp * self.up;
         self.amp = rest(self.amp * self.keep);
         y
@@ -151,7 +157,15 @@ impl Water {
     }
 
     /// A tone into the quietest place.
-    fn tone(&mut self, wait: f32, hz: f32, to: f32, glide_s: f32, amp: f32, tau: f32) {
+    fn tone(
+        &mut self,
+        wait: f32,
+        hz: f32,
+        to: f32,
+        glide_s: f32,
+        amp: f32,
+        tau: f32,
+    ) -> Option<usize> {
         let sr = self.sr;
         let t = Tone {
             wait: self.samples(wait),
@@ -163,13 +177,24 @@ impl Water {
             rise: 1.0 / (0.0015 * sr),
             up: 0.0,
             phase: 0.0,
+            wob: 0.0,
+            drift: 0.0,
         };
-        if let Some(slot) = self
+        let i = self
             .tones
-            .iter_mut()
-            .min_by(|a, b| (a.amp * a.up.max(0.1)).total_cmp(&(b.amp * b.up.max(0.1))))
-        {
-            *slot = t;
+            .iter()
+            .enumerate()
+            .min_by(|a, b| (a.1.amp * a.1.up.max(0.1)).total_cmp(&(b.1.amp * b.1.up.max(0.1))))
+            .map(|(i, _)| i)?;
+        self.tones[i] = t;
+        Some(i)
+    }
+
+    /// A pocket of air: a tone whose note wanders by `wob` as the water churns round it.
+    #[allow(clippy::too_many_arguments)] // a pocket is a tone and how much it wanders
+    fn pocket(&mut self, wait: f32, hz: f32, to: f32, glide_s: f32, amp: f32, tau: f32, wob: f32) {
+        if let Some(i) = self.tone(wait, hz, to, glide_s, amp, tau) {
+            self.tones[i].wob = wob;
         }
     }
 
@@ -198,7 +223,7 @@ impl Water {
         // energy, a little more for the smallest
         let delta = 0.045 + 0.02 * (hz / 3000.0).min(2.0);
         let tau = (1.0 / (delta * std::f32::consts::PI * hz)).max(0.004);
-        self.tone(wait, hz, hz * (1.0 + chirp), tau * 1.5, amp, tau);
+        let _ = self.tone(wait, hz, hz * (1.0 + chirp), tau * 1.5, amp, tau);
     }
 
     /// The spray of `n` drops coming down between `from` and `to` s.
@@ -233,7 +258,9 @@ impl Water {
         match s.kind {
             Kind::Plunge => {
                 self.burst(w, 420.0 * own, 0.7, 0.5 * v, 0.006);
-                self.tone(w, 190.0 * own, 76.0 * own, 0.05, 1.1 * v * air, 0.11);
+                // the deep whump of the hole closing on its air: low, felt more than heard
+                self.burst(w + 0.01, 120.0 * own, 1.1, 2.4 * v * air.max(0.3), 0.035);
+                self.pocket(w, 190.0 * own, 76.0 * own, 0.05, 0.8 * v * air, 0.09, 0.09);
                 self.bubble(w + 0.07, 0.024 / own, 0.55 * v * air, 0.12);
                 for _ in 0..5 {
                     let r = self.rnd(0.004, 0.009);
@@ -245,7 +272,15 @@ impl Water {
             Kind::Slap => {
                 self.burst(w, 2600.0 * own, 0.6, 1.6 * v, 0.0028);
                 self.burst(w, 700.0 * own, 1.0, 0.6 * v, 0.008);
-                self.tone(w, 820.0 * own, 640.0 * own, 0.012, 0.3 * v * air, 0.018);
+                self.pocket(
+                    w,
+                    820.0 * own,
+                    640.0 * own,
+                    0.012,
+                    0.25 * v * air,
+                    0.016,
+                    0.06,
+                );
                 for _ in 0..4 {
                     let r = self.rnd(0.003, 0.006);
                     let d = self.rnd(0.015, 0.05);
@@ -255,14 +290,14 @@ impl Water {
             }
             Kind::Cup => {
                 self.burst(w, 1300.0 * own, 0.9, 0.9 * v, 0.0035);
-                self.tone(w, 430.0 * own, 300.0 * own, 0.02, 0.9 * v * air, 0.05);
+                self.pocket(w, 430.0 * own, 300.0 * own, 0.02, 0.7 * v * air, 0.04, 0.08);
                 self.bubble(w + 0.035, 0.011 / own, 0.35 * v * air, 0.15);
                 self.spray(5, 0.12, 0.3, 0.06 * v, 0.4);
             }
             Kind::Scoop => {
                 let big = if s.big { 1.5 } else { 1.0 };
                 self.burst(w, 800.0 * own, 0.5, 0.45 * v, 0.02);
-                self.tone(w, 170.0 * own, 118.0 * own, 0.03, 0.5 * v * air, 0.07);
+                self.pocket(w, 170.0 * own, 118.0 * own, 0.03, 0.4 * v * air, 0.06, 0.1);
                 for _ in 0..6 {
                     let r = self.rnd(0.005, 0.015);
                     let d = self.rnd(0.0, 0.08);
@@ -279,10 +314,10 @@ impl Water {
     pub fn tick(&mut self) -> f32 {
         let sr = self.sr;
         let mut y = 0.0;
-        for t in self.tones.iter_mut().filter(|t| t.live()) {
-            y += t.tick(sr);
-        }
         let mut noise = self.noise;
+        for t in self.tones.iter_mut().filter(|t| t.live()) {
+            y += t.tick(noise.white(), sr);
+        }
         for b in self.bursts.iter_mut().filter(|b| b.live()) {
             y += b.tick(noise.white(), sr);
         }

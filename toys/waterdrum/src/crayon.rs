@@ -121,23 +121,25 @@ impl Crayon<'_> {
 
     /// The paper of the women's sheet under a figure (the sheet is black oil paint elsewhere).
     pub fn paper(&mut self, c0: [f64; 2], r: f64, tint: Rgb) {
+        let c0 = self.jit(c0);
         let p = self.px(c0);
         self.painter.disc(
             p,
             (r * self.k) as f32,
-            (1.2 * self.k) as f32,
+            (2.2 * self.k) as f32,
             [tint[0], tint[1], tint[2], 1.0],
         );
     }
 
     /// A stroke of paper (the women's sheet): an arm, the shoulders.
     pub fn paper_line(&mut self, a: [f64; 2], b: [f64; 2], r: f64, tint: Rgb) {
+        let (a, b) = (self.jit(a), self.jit(b));
         let (pa, pb) = (self.px(a), self.px(b));
         self.painter.line(
             pa,
             pb,
             (r * self.k) as f32,
-            (1.2 * self.k) as f32,
+            (2.2 * self.k) as f32,
             [tint[0], tint[1], tint[2], 1.0],
         );
     }

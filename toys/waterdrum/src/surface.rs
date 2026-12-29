@@ -6,7 +6,7 @@
 
 use crate::band::{Band, Beat, BeatState};
 use crate::crayon::{Crayon, Rgb, Rng};
-use crate::pool::{Pool, Splash, RING_SPEED};
+use crate::pool::{Pool, Splash};
 use crate::song::Kind;
 use std::f64::consts::TAU;
 
@@ -82,128 +82,283 @@ fn shallows(c: &mut Crayon, size: [f64; 2]) {
     c.fill(mid, r * 0.45, TURQUOISE, 0.24, 0.7);
 }
 
-/// One stroke's marks on the water at `t`.
+/// Each woman's own colour, the crayon her marks on the water are made in and her flowers: the bottom
+/// woman's plunge coral, the right one's slap yellow, the top one's cupped slap pink, the left one's
+/// scoop green (invented, so the four parts can be told apart).
+pub const HER: [Rgb; 4] = [
+    [1.0, 0.5, 0.36],
+    [1.0, 0.86, 0.3],
+    [0.98, 0.6, 0.86],
+    [0.62, 0.96, 0.42],
+];
+
+/// Across her shoulders (unit), from her "toward the middle".
+fn across(up: [f64; 2]) -> [f64; 2] {
+    [-up[1], up[0]]
+}
+
+fn add(a: [f64; 2], d: [f64; 2], k: f64) -> [f64; 2] {
+    [a[0] + d[0] * k, a[1] + d[1] * k]
+}
+
+/// An ellipse of crayon, `rx` along `ax` and `ry` across it, broken where the crayon skipped.
+fn ellipse(
+    c: &mut Crayon,
+    at: [f64; 2],
+    ax: [f64; 2],
+    rx: f64,
+    ry: f64,
+    w: f64,
+    col: Rgb,
+    press: f64,
+) {
+    if !(rx.is_finite() && ry.is_finite() && rx > 0.5) || press <= 0.01 {
+        return;
+    }
+    let n = ((rx + ry) * 0.25) as usize;
+    let n = n.clamp(10, 40);
+    let by = across(ax);
+    let pt = |a: f64| add(add(at, ax, rx * a.cos()), by, ry * a.sin());
+    for i in 0..n {
+        if i % 7 == 3 {
+            continue;
+        }
+        let a0 = i as f64 / n as f64 * TAU;
+        let a1 = (i as f64 + 1.08) / n as f64 * TAU;
+        c.line(pt(a0), pt(a1), w, col, press);
+    }
+}
+
+/// One stroke's marks on the water at `t`: each stroke its own (a plunge's deep hole and the jet that
+/// follows it, a slap's flat sheet thrown sideways, a cupped slap's tight hollow ring, a scoop's arc of
+/// drops), in its woman's colour.
 fn splash(c: &mut Crayon, s: &Splash, t: f64) {
     let age = s.age(t);
     if age < 0.0 {
         return;
     }
-    let a = s.at;
     let air = if s.air { 1.0 } else { 0.35 };
-    let size = match s.kind {
-        Kind::Plunge => 1.25,
-        Kind::Slap => 1.0,
-        Kind::Cup => 0.85,
-        Kind::Scoop => 1.1,
-    } * if s.big { 1.5 } else { 1.0 };
-    // the pocket of air under the hands: dark, a moment, deepest for the plunge
-    let pocket = match s.kind {
-        Kind::Plunge => 0.22,
-        Kind::Cup => 0.12,
-        _ => 0.07,
-    };
-    if age < pocket {
-        let k = 1.0 - age / pocket;
-        c.fill(a, 14.0 * size * air * (0.6 + 0.4 * k), DEEP, 0.95 * k, 0.3);
+    let big = if s.big { 1.5 } else { 1.0 };
+    let her = HER[s.seat.min(3)];
+    match s.kind {
+        Kind::Plunge => plunge(c, s, age, big, air, her),
+        Kind::Slap => slap(c, s, age, big, air, her),
+        Kind::Cup => cup(c, s, age, big, air, her),
+        Kind::Scoop => scoop(c, s, age, big, air, her),
     }
-    // the foam the stroke leaves, going grey and breaking up
-    if age > 0.03 && age < 0.9 {
-        let k = 1.0 - age / 0.9;
-        c.fill(
+}
+
+/// The plunge: a deep dark hole opening under both hands, its lip in her colour, closing on itself and
+/// throwing up a jet; two slow heavy rings.
+fn plunge(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
+    let a = s.at;
+    let open = 0.32;
+    if age < open {
+        let u = age / open;
+        // opens fast, closes slower
+        let r = 20.0 * big * air * (u * 4.0).min(1.0) * (1.0 - u * u).max(0.0);
+        c.fill(a, r, DEEP, 0.98, 0.3);
+        c.ring(a, r + 3.0, 4.2, her, 0.95, 0.08);
+    }
+    // the jet the closed hole throws up: a white column seen from above, rising and falling
+    let jet = age - open * 0.8;
+    if (0.0..0.35).contains(&jet) && air > 0.5 {
+        let u = jet / 0.35;
+        let r = 9.0 * big * (std::f64::consts::PI * u).sin();
+        c.fill(a, r, WHITE, 0.95, 0.1);
+        c.line(a, a, r * 0.6, her, 0.9);
+    }
+    rings(c, s, age, 18.0 * big, 52.0, 4.0, her, 2);
+    let mut r = Rng::new((s.t0 * 1000.0) as u64 ^ 7);
+    for _ in 0..4 {
+        let ang = r.unit() * TAU;
+        let far = (24.0 + 30.0 * r.unit()) * big;
+        drop(
+            c,
             a,
-            (9.0 + 14.0 * age) * size,
+            [ang.cos(), ang.sin()],
+            far,
+            0.25 + 0.2 * r.unit(),
+            age - 0.2,
+            5.0,
             WHITE,
-            0.55 * k * k * air.max(0.5),
-            s.t0,
         );
     }
-    crown(c, s, age, size, air);
-    rings(c, s, age, size);
-    drops(c, s, age, size);
 }
 
-/// The crown: spray thrown out round the hands.
-fn crown(c: &mut Crayon, s: &Splash, age: f64, size: f64, air: f64) {
+/// The slap: flat palms throw a thin sheet of water out sideways, both ways along her shoulders; its rings
+/// run out flattened, and fine drops fan sideways.
+fn slap(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
     let a = s.at;
-    if age < 0.16 {
-        let k = age / 0.16;
-        let n = (10.0 * size * air) as usize + 4;
-        for i in 0..n {
-            let ang = i as f64 / n as f64 * TAU + s.t0 * 3.1;
-            let r0 = 11.0 * size;
-            let r1 = r0 + 26.0 * size * k * air;
-            let d = [ang.cos(), ang.sin()];
-            c.line(
-                [a[0] + d[0] * r0, a[1] + d[1] * r0],
-                [a[0] + d[0] * r1, a[1] + d[1] * r1],
-                2.8,
-                WHITE,
-                1.0 - k * 0.4,
-            );
+    let side = across(s.up);
+    if age < 0.22 {
+        let u = age / 0.22;
+        for sign in [-1.0, 1.0] {
+            for k in 0..6 {
+                let spread = (k as f64 - 2.5) * 0.13;
+                let d = [
+                    side[0] * sign + s.up[0] * spread,
+                    side[1] * sign + s.up[1] * spread,
+                ];
+                let r0 = 8.0;
+                let r1 = r0 + (34.0 + 6.0 * k as f64 % 3.0) * big * u * air.max(0.5);
+                c.line(add(a, d, r0), add(a, d, r1), 2.6, WHITE, 1.0 - 0.5 * u);
+            }
         }
+        // the flat white of the palms' print
+        c.fill(
+            a,
+            11.0 * big * (1.0 - u * 0.5),
+            WHITE,
+            0.8 * air.max(0.5),
+            0.0,
+        );
     }
-}
-
-/// The rings: two or three running out, fading.
-fn rings(c: &mut Crayon, s: &Splash, age: f64, size: f64) {
-    let a = s.at;
-    let rings = if s.big { 3 } else { 2 };
-    for k in 0..rings {
-        let ra = age - k as f64 * 0.18;
+    for k in 0..2 {
+        let ra = age - k as f64 * 0.16;
         if ra <= 0.0 {
             continue;
         }
-        let r = 14.0 * size + ra * RING_SPEED * (1.0 + 0.2 * k as f64);
         let fade = (1.0 - ra / (s.life() - 0.2)).max(0.0).sqrt();
-        c.ring(
+        let rx = 16.0 * big + ra * 80.0;
+        let ry = 9.0 * big + ra * 48.0;
+        let col = if k == 0 { her } else { WHITE };
+        ellipse(
+            c,
             a,
-            r,
-            2.6,
-            WHITE,
-            0.85 * fade * s.vel.min(1.0),
-            0.18 + 0.5 * (1.0 - fade),
+            side,
+            rx,
+            ry,
+            3.2 - k as f64,
+            col,
+            0.9 * fade * s.vel.min(1.0),
         );
-        if k == 0 {
-            c.ring(a, r - 3.0, 1.2, TURQUOISE, 0.6 * fade, 0.4);
-        }
+    }
+    let mut r = Rng::new((s.t0 * 1000.0) as u64 ^ 11);
+    for _ in 0..12 {
+        let sign = if r.unit() < 0.5 { -1.0 } else { 1.0 };
+        let sp = r.signed() * 0.4;
+        let d = [side[0] * sign + s.up[0] * sp, side[1] * sign + s.up[1] * sp];
+        let far = (30.0 + 40.0 * r.unit()) * big * air.max(0.4);
+        drop(c, a, d, far, 0.12 + 0.18 * r.unit(), age, 2.4, her);
     }
 }
 
-/// The drops: thrown up and outward, landing with small rings of their own.
-fn drops(c: &mut Crayon, s: &Splash, age: f64, size: f64) {
+/// The cupped slap: a small hollow, a tight bright ring in her colour round a dark eye, and short spikes
+/// all round it; its rings stay small and close together.
+fn cup(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
     let a = s.at;
-    let drops = match s.kind {
-        Kind::Plunge => 3,
-        Kind::Slap => 10,
-        Kind::Cup => 5,
-        Kind::Scoop => {
-            if s.big {
-                30
-            } else {
-                18
+    if age < 0.2 {
+        let k = 1.0 - age / 0.2;
+        c.fill(a, 8.0 * big * air, DEEP, 0.95 * k, 0.7);
+    }
+    if age < 0.45 {
+        let k = 1.0 - age / 0.45;
+        c.ring(a, 11.0 * big, 4.6, her, 0.98 * k.sqrt(), 0.02);
+        if age < 0.14 {
+            let u = age / 0.14;
+            let n = 12;
+            for i in 0..n {
+                let ang = i as f64 / n as f64 * TAU + s.t0;
+                let d = [ang.cos(), ang.sin()];
+                c.line(
+                    add(a, d, 13.0 * big),
+                    add(a, d, (13.0 + 12.0 * u * air) * big),
+                    2.2,
+                    WHITE,
+                    1.0 - 0.4 * u,
+                );
             }
         }
-    };
-    let mut r = Rng::new((s.t0 * 1000.0) as u64 ^ s.seat as u64);
-    for _ in 0..drops {
-        // mostly toward the middle, away from her
-        let spread = if s.kind == Kind::Scoop { 0.9 } else { 2.6 };
-        let base = s.up[1].atan2(s.up[0]);
-        let ang = base + r.signed() * spread;
-        let far = (18.0 + 60.0 * r.unit()) * size;
-        let flight = 0.14 + 0.3 * r.unit() * if s.kind == Kind::Scoop { 1.5 } else { 1.0 };
-        let d = [ang.cos(), ang.sin()];
-        if age < flight {
-            let u = age / flight;
-            let p = [a[0] + d[0] * far * u, a[1] + d[1] * far * u];
-            // higher in the air is nearer the eye: a bigger drop
-            let lift = (u * (1.0 - u) * 4.0).max(0.0);
-            c.line(p, p, 2.2 + 3.0 * lift, WHITE, 1.0);
-        } else if age < flight + 0.6 {
-            let ra = age - flight;
-            let p = [a[0] + d[0] * far, a[1] + d[1] * far];
-            c.ring(p, 1.5 + ra * 18.0, 1.0, WHITE, 0.7 * (1.0 - ra / 0.6), 0.3);
+    }
+    for k in 0..3 {
+        let ra = age - 0.1 - k as f64 * 0.12;
+        if ra <= 0.0 {
+            continue;
         }
+        let fade = (1.0 - ra / (s.life() - 0.3)).max(0.0).sqrt();
+        let r = 14.0 * big + ra * 30.0;
+        let col = if k == 1 { her } else { WHITE };
+        c.ring(
+            a,
+            r,
+            1.8,
+            col,
+            0.8 * fade * s.vel.min(1.0),
+            0.2 + 0.4 * (1.0 - fade),
+        );
+    }
+}
+
+/// The scoop: a handful thrown in an arc toward the middle, the drops flying as dashes and landing far out
+/// as a scatter of small rings in her colour; only a faint ring where the hands went in.
+fn scoop(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
+    let a = s.at;
+    if age < 0.12 {
+        c.fill(a, 7.0 * big, WHITE, 0.7, 0.0);
+    }
+    rings(c, s, age, 10.0, 40.0, 1.6, WHITE, 1);
+    let n = if s.big { 34 } else { 22 };
+    let mut r = Rng::new((s.t0 * 1000.0) as u64 ^ s.seat as u64);
+    let base = s.up[1].atan2(s.up[0]);
+    for _ in 0..n {
+        let ang = base + r.signed() * 0.75;
+        let far = (40.0 + 90.0 * r.unit()) * big * air.max(0.5);
+        let flight = 0.22 + 0.3 * r.unit();
+        drop(c, a, [ang.cos(), ang.sin()], far, flight, age, 3.5, her);
+    }
+}
+
+/// One drop: flown `far` along `d` in `flight` s (a dash along its path, bigger near the top of its arc),
+/// then a small ring where it lands, in `col`.
+#[allow(clippy::too_many_arguments)] // a drop is its path, its timing, its size and its colour
+fn drop(
+    c: &mut Crayon,
+    a: [f64; 2],
+    d: [f64; 2],
+    far: f64,
+    flight: f64,
+    age: f64,
+    w: f64,
+    col: Rgb,
+) {
+    if age < 0.0 {
+        return;
+    }
+    if age < flight {
+        let u = age / flight;
+        let p = add(a, d, far * u);
+        let back = add(a, d, far * (u - 0.12).max(0.0));
+        let lift = (u * (1.0 - u) * 4.0).max(0.0);
+        c.line(back, p, w * (0.6 + 0.6 * lift), WHITE, 1.0);
+    } else if age < flight + 0.7 {
+        let ra = age - flight;
+        let p = add(a, d, far);
+        c.ring(p, 2.0 + ra * 16.0, 1.6, col, 0.9 * (1.0 - ra / 0.7), 0.25);
+    }
+}
+
+/// Rings running out from a stroke: `n` of them from radius `r0`, `speed` points a second, the first in
+/// `col`, the rest white, fading.
+#[allow(clippy::too_many_arguments)] // rings are their stroke, their start, speed, width, colour and count
+fn rings(c: &mut Crayon, s: &Splash, age: f64, r0: f64, speed: f64, w: f64, col: Rgb, n: usize) {
+    let n = n + usize::from(s.big);
+    for k in 0..n {
+        let ra = age - 0.08 - k as f64 * 0.2;
+        if ra <= 0.0 {
+            continue;
+        }
+        let r = r0 + ra * speed * (1.0 + 0.2 * k as f64);
+        let fade = (1.0 - ra / (s.life() - 0.2)).max(0.0).sqrt();
+        let colour = if k == 0 { col } else { WHITE };
+        c.ring(
+            s.at,
+            r,
+            w - k as f64 * 0.8,
+            colour,
+            0.9 * fade * s.vel.min(1.0),
+            0.15 + 0.5 * (1.0 - fade),
+        );
     }
 }
 
@@ -235,8 +390,9 @@ impl Cues {
     }
 }
 
-/// The flowers floating in to a played woman's hands, one ring of petals for each of her pulses,
-/// closing on her hands as the pulse comes; struck, they leap away; missed, they sink.
+/// The flowers floating in to a played woman's hands, one ring of petals for each of her pulses, closing
+/// on her hands as the pulse comes, a ring of her colour closing with them; struck, they burst out wide in
+/// her colour with a bright ring; missed, they go dark and sink, drooping inward.
 fn cues(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64) {
     if !cues.piece {
         return;
@@ -247,38 +403,88 @@ fn cues(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64) {
             continue;
         }
         let spot = pool.spot(s);
+        let her = HER[s];
         for b in &cues.beats[s] {
             let ahead = b.t - t;
-            let (r, press, lift) = match b.state {
-                BeatState::Waiting if ahead > 0.0 && ahead < lead => {
-                    (12.0 + 40.0 * ahead / lead, 0.95, 0.0)
-                }
-                BeatState::Waiting if ahead <= 0.0 => (12.0, 0.95, 0.0),
-                BeatState::Hit if -ahead < 0.35 => {
-                    let k = (-ahead).max(0.0) / 0.35;
-                    (9.0 + 40.0 * k, 0.95 * (1.0 - k), k)
-                }
-                BeatState::Missed if -ahead < 0.6 => {
-                    let k = (-ahead / 0.6).clamp(0.0, 1.0);
-                    (9.0 - 4.0 * k, 0.8 * (1.0 - k), -k)
-                }
-                _ => continue,
-            };
-            if press <= 0.01 {
-                continue;
-            }
             let turn = b.t * 1.3;
-            for k in 0..5 {
-                let ang = turn + k as f64 / 5.0 * TAU;
-                let d = [ang.cos(), ang.sin()];
-                let q = [spot[0] + d[0] * r, spot[1] + d[1] * r];
-                let len = 7.0 * (1.0 + 0.6 * lift.max(0.0));
-                let tip = [q[0] + d[0] * len, q[1] + d[1] * len];
-                // a missed flower goes under: the ink takes it
-                let col = if lift < 0.0 { TURQUOISE } else { PETAL };
-                c.line(q, tip, 5.5, col, press);
+            match b.state {
+                BeatState::Waiting if ahead > -0.2 && ahead < lead => {
+                    let u = (ahead / lead).clamp(0.0, 1.0);
+                    let r = 14.0 + 64.0 * u;
+                    // the guide closing on her hands, harder as it nears
+                    c.ring(spot, r, 2.6, her, 0.55 + 0.4 * (1.0 - u), 0.12);
+                    petals(c, spot, r, turn, 6, 8.0, PETAL, 0.95, HEART);
+                }
+                BeatState::Hit if -ahead < 0.45 => {
+                    let k = (-ahead).max(0.0) / 0.45;
+                    let r = 14.0 + 70.0 * k.sqrt();
+                    petals(
+                        c,
+                        spot,
+                        r,
+                        turn + k,
+                        8,
+                        10.0 * (1.0 + k),
+                        her,
+                        1.0 - k * 0.8,
+                        WHITE,
+                    );
+                    c.ring(
+                        spot,
+                        12.0 + 40.0 * k,
+                        5.0 * (1.0 - k) + 1.0,
+                        WHITE,
+                        1.0 - k,
+                        0.05,
+                    );
+                }
+                BeatState::Missed if -ahead < 0.8 => {
+                    let k = (-ahead / 0.8).clamp(0.0, 1.0);
+                    // the ink takes them: dark, drooping in toward the water
+                    petals(
+                        c,
+                        spot,
+                        14.0 - 8.0 * k,
+                        turn,
+                        6,
+                        6.0 * (1.0 - 0.5 * k),
+                        MUD,
+                        0.95 * (1.0 - k * 0.7),
+                        MUD,
+                    );
+                    c.fill(spot, 9.0 * (1.0 - k), DEEP, 0.8 * (1.0 - k), 0.0);
+                }
+                _ => {}
             }
         }
+    }
+}
+
+/// A dull brown-grey: a flower gone under.
+pub const MUD: Rgb = [0.3, 0.24, 0.2];
+
+/// `n` petals round `at` at radius `r`, each `len` long, with a heart at the middle of the ring.
+#[allow(clippy::too_many_arguments)] // a ring of petals is its place, size, count, colour and heart
+fn petals(
+    c: &mut Crayon,
+    at: [f64; 2],
+    r: f64,
+    turn: f64,
+    n: usize,
+    len: f64,
+    col: Rgb,
+    press: f64,
+    heart: Rgb,
+) {
+    if press <= 0.01 {
+        return;
+    }
+    for k in 0..n {
+        let ang = turn + k as f64 / n as f64 * TAU;
+        let d = [ang.cos(), ang.sin()];
+        let q = add(at, d, r);
+        c.line(q, add(q, d, len), 6.5, col, press);
+        c.line(q, q, 3.5, heart, press);
     }
 }
 
@@ -333,13 +539,15 @@ pub fn draw(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64, shadows: &[([f64; 
     for s in 0..4 {
         let (at, _) = pool.woman(s);
         c.fill(at, 26.0, DEEP, 0.5, 0.2 + s as f64);
+        // her ring at the waist, in her colour: bold and whole when a finger plays her
+        let yours = cues.piece && cues.on[s];
         c.ring(
             at,
             44.0 + 2.0 * (t * 2.0 + s as f64).sin(),
-            1.4,
-            WHITE,
-            0.35,
-            0.5,
+            if yours { 4.0 } else { 1.6 },
+            HER[s],
+            if yours { 0.95 } else { 0.45 },
+            if yours { 0.04 } else { 0.5 },
         );
     }
     // the hands' shadows on the water (the sun high and a little behind the bottom woman's left)

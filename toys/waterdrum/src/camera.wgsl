@@ -56,7 +56,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the women's pass, shot over it
   let uvc = (px + u.p0.zw) / u.size;
   let c = textureSample(tex, samp, vec2<f32>(uvc.x, 1.0 - u.scale + clamp(uvc.y, 0.001, 1.0) * u.scale));
-  let fig = clamp(c.a, 0.0, 1.0);
+  // the figure's paper catches the tooth too where its edge is soft: a ragged wax edge, not a cut one
+  let fig = clamp((c.a * 1.3 - (1.0 - tooth) * 0.45) * 2.2, 0.0, 1.0) * step(0.02, c.a);
   let figure = c.rgb * (0.86 + 0.14 * tooth);
   // round them, black oil paint: thick it gives nothing, its thin strokes a trace of grey
   let brush = noise2(vec2<f32>(pt.x * 0.05, pt.y * 0.5 + pt.x * 0.2) + sheet * 0.05);
