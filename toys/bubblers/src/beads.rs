@@ -110,12 +110,12 @@ pub fn crab(p: &mut Painter, c: &Crab, s: f32, t: f32, px: &dyn Fn([f32; 2]) -> 
             }
         }
         _ => {
-            // eight legs, each a strand of three touching beads, a black gap between them and the shell,
-            // the last bead bent back
+            // eight legs, four out of each side (not all round, which reads as a flower): each a strand
+            // of three touching beads from the shell's edge, bent back at the knee
             let step = 2.05 * br;
             for side in [-1.0f32, 1.0] {
                 for leg in 0..4 {
-                    let a = (leg as f32 - 1.5) * 0.55;
+                    let a = (leg as f32 - 1.5) * 0.34 - 0.12;
                     let swing =
                         (c.gait + leg as f32 * 1.7 + side * 0.8).sin() * 0.2 * c.moving.min(1.0);
                     let dir = -(a + swing);
@@ -123,7 +123,7 @@ pub fn crab(p: &mut Painter, c: &Crab, s: f32, t: f32, px: &dyn Fn([f32; 2]) -> 
                     for k in 0..3 {
                         bead(p, px(q), br * 0.8 * s, MOTTLE, 1.0);
                         // the next bead touching this one; the foot's bent back, away from the claws
-                        let d = if k == 1 { dir - 0.55 } else { dir };
+                        let d = if k >= 1 { dir - 0.75 } else { dir };
                         q = [
                             q[0] + (fx * d.sin() - fy * side * d.cos()) * br * 1.6,
                             q[1] + (fy * d.sin() + fx * side * d.cos()) * br * 1.6,
@@ -131,12 +131,28 @@ pub fn crab(p: &mut Painter, c: &Crab, s: f32, t: f32, px: &dyn Fn([f32; 2]) -> 
                     }
                 }
             }
-            // the carapace: a big pale bead inside a rim of eight darker ones
-            bead(p, px(c.p), br * 1.3 * s, SHELL, 1.0);
-            for i in 0..8 {
-                let a = i as f32 / 8.0 * std::f32::consts::TAU + c.facing;
-                let q = [c.p[0] + a.cos() * step * 1.1, c.p[1] + a.sin() * step * 1.1];
+            // the carapace, wider than it is long as a crab's is: a rim of darker beads round an oval
+            // packed with pale ones
+            for i in 0..12 {
+                let a = i as f32 / 12.0 * std::f32::consts::TAU;
+                let q = at(a.sin() * step * 0.95, a.cos() * step * 1.45);
                 bead(p, px(q), br * 0.8 * s, RIM, 1.0);
+            }
+            for (al, ac) in [
+                (0.0, 0.0),
+                (0.0, -0.75),
+                (0.0, 0.75),
+                (0.45, -0.38),
+                (0.45, 0.38),
+                (-0.45, -0.38),
+                (-0.45, 0.38),
+            ] {
+                let col = if hash(al * 3.0 + c.home[0], ac + c.home[1]) > 0.7 {
+                    MOTTLE
+                } else {
+                    SHELL
+                };
+                bead(p, px(at(al * step, ac * step)), br * 0.85 * s, col, 1.0);
             }
             // the claws, held forward, cream: an arm bead and a big pincer
             for side in [-1.0f32, 1.0] {
