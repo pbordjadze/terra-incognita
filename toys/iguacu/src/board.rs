@@ -380,9 +380,9 @@ fn chasm(st: &mut Stand, v: &View, f: &Falls, pool_top: f32) {
     st.blend_down(
         from,
         f.base_at(0.5) * w,
-        [0.94, 0.9, 0.82, 1.0],
+        [0.95, 0.92, 0.85, 1.0],
         pool_top,
-        [0.42, 0.4, 0.36, 1.0],
+        [0.6, 0.63, 0.7, 1.0],
     );
 }
 

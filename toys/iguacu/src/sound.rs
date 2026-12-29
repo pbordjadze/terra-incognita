@@ -231,7 +231,7 @@ impl Voice {
         for k in 0..STRINGS {
             let n = e.plucks[k].take();
             if n > 0.0 {
-                self.pluck(k, sr, 0.8);
+                self.pluck(k, sr, 1.0);
             }
         }
         let s = e.splash.take();
@@ -253,7 +253,7 @@ impl Voice {
     fn sample(&mut self, sr: f32, water: f32, calls: f32) -> f32 {
         // the falls
         let p = self.pink.tick(self.noise.white());
-        let roar = self.low.tick(p, 420.0 + 160.0 * water, 0.7, sr).low * (0.45 + 0.5 * water);
+        let roar = self.low.tick(p, 420.0 + 160.0 * water, 0.7, sr).low * (0.38 + 0.42 * water);
         let hiss = self.hiss.tick(self.noise.white(), 2600.0, 0.8, sr).band * (0.05 + 0.06 * water);
         // the thumb's run
         if let Some((k, wait, left)) = self.gliss {
@@ -296,7 +296,7 @@ impl Voice {
             };
         }
         let call = self.call.tick(&mut self.noise, sr);
-        roar + hiss + harp * 0.55 + splash + thump + call * 0.5
+        roar + hiss + harp * 0.62 + splash + thump + call * 0.5
     }
 }
 

@@ -397,7 +397,7 @@ fn strand(
 }
 
 /// Drawings a tear in the water stays open.
-const TEAR: f32 = 7.0;
+const TEAR: f32 = 18.0;
 
 /// How open the tear a swift made is, 1 as it goes through to 0 healed, drawing by drawing.
 fn tear_open(sp: &Splash) -> f32 {
@@ -405,55 +405,84 @@ fn tear_open(sp: &Splash) -> f32 {
     (1.0 - frame / TEAR).max(0.0)
 }
 
-/// The tear's outline: torn along the fall, longest below where the swift went through; its top heals
-/// first, as the water above pours back into it.
-fn tear(v: &View, sp: &Splash, open: f32) -> Vec<[f32; 2]> {
+/// The tear's outline: a long slit along the fall from just above where the swift went through, carried
+/// down by the water as it heals, narrowing shut over the swift inside; never below where the water lands.
+fn tear(v: &View, f: &Falls, sp: &Splash, open: f32) -> Vec<[f32; 2]> {
     let p = v.px(sp.p);
     let l = rock_len(v, sp.p[0]) * if sp.big { 1.2 } else { 0.95 };
-    let hw = l * 0.3 * open.sqrt();
-    let top = p[1] - l * (0.1 + 0.45 * open);
-    let bot = p[1] + l * (0.75 - 0.1 * open);
+    let heal = 1.0 - open;
+    let hw = l * 0.22 * open.sqrt();
+    let top = p[1] - l * (0.6 - 0.3 * heal);
+    let bot = (p[1] + l * (1.5 + 1.6 * heal)).min(f.base_at(sp.p[0]) * v.w);
+    let bot = bot.max(top + l);
     let seed = sp.p[0] * 50.0 + sp.p[1] * 13.0;
-    let n = 9;
+    let n = 12;
     let mut o = Vec::with_capacity(2 * n + 2);
     for side in [1.0f32, -1.0] {
         for k in 0..=n {
             let k = if side > 0.0 { k } else { n - k };
             let u = k as f32 / n as f32;
             let y = top + (bot - top) * u;
-            // widest a little above the middle, ragged where the water broke
-            let swell = (std::f32::consts::PI * u.powf(0.8))
-                .sin()
-                .max(0.0)
-                .powf(0.7);
-            let rag = 0.7 + 0.5 * hash(seed + side, k as f32);
+            // widest round the swift, a narrow ragged slit below where the water pulled apart
+            let at_bird = (p[1] - y) / l;
+            let swell = (std::f32::consts::PI * u).sin().max(0.0).powf(0.35)
+                * (0.7 + 0.3 * (-at_bird * at_bird * 3.0).exp());
+            let rag = 0.8 + 0.35 * hash(seed + side, k as f32);
             o.push([p[0] + side * hw * swell * rag, y]);
         }
     }
     o
 }
 
-/// Where a swift went through the water: the sheet torn open to the dark wet rock behind, a wet glint
-/// down one side of it. Laid under the swift going in; its broken lips (`lips`) go over it.
+/// Where a swift went through the water: the sheet torn open in a long slit to the wet rock behind,
+/// lit gold down its middle, and the swift inside it, clinging, plain until the water closes over it.
+/// Laid under the swift going in; its broken lips (`lips`) go over it.
 pub fn tears(st: &mut Stand, v: &View, f: &Falls) {
     for sp in &f.splashes {
         let open = tear_open(sp);
         if open <= 0.0 {
             continue;
         }
-        let o = tear(v, sp, open);
+        let o = tear(v, f, sp, open);
         st.fill(&o, Look::paint(pot(13)));
         let p = v.px(sp.p);
         let l = rock_len(v, sp.p[0]);
+        // the wet rock catching the light down the slit's middle
+        let last = o.len() - 1;
+        let inner: Vec<[f32; 2]> = o
+            .iter()
+            .enumerate()
+            .map(|(j, q)| {
+                let mid = 0.5 * (q[0] + o[last - j][0]);
+                [mid + (q[0] - mid) * 0.55, q[1]]
+            })
+            .collect();
+        st.fill(&inner, Look::paint([0.56, 0.41, 0.25, 1.0]));
         let mut wet = pot(12);
-        wet[3] = 0.45 * open;
+        wet[3] = 0.5 * open;
         let glint = bar(
-            [p[0] + 0.08 * l * open, p[1] - 0.2 * l * open],
-            [p[0] + 0.05 * l * open, p[1] + 0.45 * l],
-            0.05 * l * open,
-            0.02 * l,
+            [p[0] + 0.1 * l * open, p[1] - 0.3 * l],
+            [p[0] + 0.04 * l * open, p[1] + 1.2 * l],
+            0.04 * l * open,
+            0.015 * l,
         );
         st.fill(&glint, Look::paint(wet));
+        if sp.bird && sp.age >= THROUGH {
+            let s = Swift {
+                p: sp.p,
+                v: [0.0, 0.0],
+                act: Act::Cling,
+                age: 0.0,
+                slot: None,
+                wing: 0.0,
+                seed: sp.p[0] * 90.0,
+                depth: 1.0,
+                stay: 0.0,
+                own: [0.0, 0.0],
+                own_t: 0.0,
+            };
+            clinging(st, v, &s);
+        }
     }
 }
 
@@ -465,7 +494,7 @@ pub fn lips(st: &mut Stand, v: &View, f: &Falls) {
         let l = rock_len(v, sp.p[0]) * if sp.big { 1.2 } else { 0.95 };
         let open = tear_open(sp);
         if open > 0.0 {
-            let o = tear(v, sp, open);
+            let o = tear(v, f, sp, open);
             let n = o.len() / 2;
             for (half, side) in [(&o[..n], 1.0f32), (&o[n..], -1.0)] {
                 for (j, w) in half.windows(2).enumerate() {
@@ -503,6 +532,9 @@ pub fn lips(st: &mut Stand, v: &View, f: &Falls) {
 /// The drops a swift throws off going through: out and falling, a streak each, the water's own cream.
 fn drops(st: &mut Stand, v: &View, sp: &Splash, p: [f32; 2], l: f32) {
     let g = 1.4 * v.s;
+    if sp.age >= 0.75 {
+        return;
+    }
     for k in 0..10 {
         let fk = k as f32;
         // in: thrown up and out round the tear; out: thrown forward and down with the bird

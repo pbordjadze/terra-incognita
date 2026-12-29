@@ -60,3 +60,34 @@ whitens its strands, heaves the brink up and over, and lifts tissue spray up the
 brink into the sun. The river is taller and lives: the falls' light broken on it in wavering strokes, dark
 ripples, foam flecks carried out along curving currents. The swifts' heads are the body's sooty brown;
 the clinging ones' pale line is thinner and tan.
+
+## Round 3
+
+A warm low sun, a curved gold brink, a dark swirl of swifts; pretty at once, moving in the first second.
+Ship: no: the muddy spray across half the screen and the badge-like dive would make Paul hedge; both small
+fixes, the rest is close. Weakest: the spray is torn paper as asked but a dull putty grey-brown filling about
+45% of the screen, reading as smoke, ash or rubble, not white vapour; the two outer arms end in icicle points
+over it, like a curtained stage. Fixes, ranked:
+
+1. Spray brighter and whiter (sunlit cream and white with a warm top), lower and thinner, so the U's foot and
+   the plunge show through.
+2. The dive's tear is a dark acorn or shield with a toothed top and a pale spot, a badge or paw print, and
+   too brief: a long vertical slit following the fall with the bird's shape plainly inside, lasting long
+   enough to follow.
+3. Let the outer arms meet the mist instead of ending in points.
+4. The river's foam dashes with round ends look like dumbbells: broken streaks.
+5. The flock crowds the top half: spread the wheeling lower.
+
+The roar is loud against the taps: bring the taps forward a little.
+
+**Done, and the loop closed** (the third round). The spray is white: each piece of tissue cream-white, warmed
+gold along its top by the sun, a sunlit white at its foot; the throat under it shades to a cool blue-grey
+instead of brown, so the white reads as vapour against shadow. There is less of it and it sits lower: the
+throat's mist is fewer, smaller pieces that rise only to the far water's foot, and the pieces off each
+stretch's foot are smaller and climb half as high, so the U's foot and the plunge show above them. A low bank
+of mist lies along where every stretch lands, so the arms sink into it. The dive tears a long narrow slit down
+the fall, widest round the swift, lit gold-brown wet rock down its middle; the swift is drawn inside it,
+clinging, and the slit is carried down by the water as it heals, narrowing shut over the bird in a second and
+a half (eighteen drawings, from seven). The river's light and foam are broken streaks, two or three pointed
+dashes each. The flock wheels round a centre lower down and in a taller ring, over the spray as well. The
+strings are plucked louder and the harp sits higher over a quieter roar.

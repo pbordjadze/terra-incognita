@@ -54,16 +54,16 @@ pub fn tissue(st: &mut Stand, c: [f32; 2], r: f32, alpha: f32, seed: f32, warm: 
         })
         .collect();
     let w = warm.clamp(0.0, 1.0);
-    let lit = pot(8);
+    // white vapour: cream-white, its top warmed by the sun behind, its foot a cool sunlit white
+    let white = pot(7);
     let gold = pot(12);
     let mut top = [0.0; 4];
     for k in 0..3 {
-        top[k] = lit[k] + (gold[k] - lit[k]) * 0.55 * w;
+        top[k] = white[k] + (gold[k] - white[k]) * 0.4 * w;
     }
     top[3] = alpha;
-    // in the sun its foot is lit too; in the throat's shade it greys
-    let g = 0.8 + 0.15 * (w - 0.6).max(0.0) / 0.4;
-    let foot = [g, g * 0.97, g * 0.9, alpha * 0.75];
+    let g = 0.93 + 0.05 * w;
+    let foot = [g, g, g * 0.98, alpha * 0.8];
     let from = st.verts.len();
     st.fill_sheet(&o, c, turn, Look::of(Kind::Tissue, top, seed, [0.0, 0.0]));
     let ry = r * sy * 1.2;
@@ -88,19 +88,19 @@ fn rise(d: i64, cycle: i64, off: f32) -> (f32, f32) {
 
 /// The throat's mist: big, thin pieces rising slowly out of it from the river.
 fn throat(st: &mut Stand, v: &View, f: &Falls, d: i64, pool: f32) {
-    for b in 0..30 {
+    for b in 0..18 {
         let fb = b as f32;
         let (t, round) = rise(d, 66, hash(fb, 9.0));
-        let x = 0.12 + 0.76 * (fb + 0.5 * hash(fb, 8.0)) / 30.0;
-        // up out of the throat and over the far water's foot
-        let top = f.base_at(0.5) * v.w - 0.22 * v.s;
+        let x = 0.12 + 0.76 * (fb + 0.5 * hash(fb, 8.0)) / 18.0;
+        // up out of the throat to the far water's foot, low enough that the plunge shows above it
+        let top = f.base_at(0.5) * v.w + 0.08 * v.s;
         let c = [
             x * v.w + (t - 0.3) * 0.08 * v.w * (hash(fb, 6.0) - 0.4),
             pool - (pool - top) * t,
         ];
-        let r = v.s * (0.07 + 0.09 * hash(fb + round, 7.0)) * (0.7 + 0.8 * t);
+        let r = v.s * (0.05 + 0.06 * hash(fb + round, 7.0)) * (0.7 + 0.6 * t);
         let seed = 200.0 + fb * 7.0 + round * 31.0;
-        tissue(st, c, r, 0.5 * env(t).sqrt(), seed, 0.2 + 0.7 * t);
+        tissue(st, c, r, 0.42 * env(t).sqrt(), seed, 0.2 + 0.7 * t);
     }
 }
 
@@ -116,16 +116,22 @@ fn feet(st: &mut Stand, v: &View, f: &Falls, d: i64) {
         let n = near(x);
         let base = f.base_at(x) * v.w;
         let flood = (q - 1.3).max(0.0);
-        for layer in 0..4 {
+        // the bank of mist the water sinks into, so no strand ends in a point
+        let (t, round) = rise(d, 48, hash(fb, 12.0));
+        let seed = 900.0 + fb * 3.0 + round * 19.0;
+        let r = v.s * (0.035 + 0.035 * n) * (0.8 + 0.4 * t);
+        let c = [x * v.w, base + 0.015 * v.s - 0.03 * v.s * t];
+        tissue(st, c, r, 0.85 * env(t).sqrt(), seed, 0.5);
+        for layer in 0..3 {
             let fl = layer as f32;
-            let (t, round) = rise(d, 20 + layer * 3, fl / 4.0 + hash(fb, 1.0));
+            let (t, round) = rise(d, 20 + layer * 3, fl / 3.0 + hash(fb, 1.0));
             let seed = fb * 3.0 + fl + round * 17.0;
-            let r = v.s * (0.04 + 0.03 * q.min(2.0)) * (0.6 + 1.0 * t) * (0.5 + 0.6 * n);
+            let r = v.s * (0.03 + 0.02 * q.min(2.0)) * (0.6 + 0.8 * t) * (0.5 + 0.6 * n);
             let r = r * (0.6 + 0.8 * hash(seed, 9.0));
-            let up = v.s * (0.1 + 0.06 * q.min(1.4) + 0.4 * flood) * n.sqrt();
+            let up = v.s * (0.06 + 0.03 * q.min(1.4) + 0.4 * flood) * n.sqrt();
             let drift = (hash(seed, 10.0) - 0.5) * 0.06 * v.w * (0.3 + t);
             let c = [x * v.w + drift, base + 0.01 * v.s - t * up];
-            tissue(st, c, r, 0.7 * env(t), seed, 0.25 + 0.6 * t);
+            tissue(st, c, r, 0.75 * env(t), seed, 0.35 + 0.6 * t);
         }
     }
 }
@@ -179,19 +185,18 @@ pub fn river(st: &mut Stand, v: &View, f: &Falls, d: i64) {
             let fj = j as f32;
             let cx = v.w * (0.2 + 0.6 * (fj + hash(fr, fj)) / n as f32) + 0.02 * v.w * wob(fr + fj);
             let y = y + (hash(fj, fr + 5.0) - 0.5) * 0.04 * deep;
-            let len = v.s * (0.03 + 0.12 * hash(fj, fr + 3.0)) * (1.0 - 0.4 * u);
-            let thick = v.s * 0.006 * (1.0 + 0.8 * u);
+            let len = v.s * (0.06 + 0.14 * hash(fj, fr + 3.0)) * (1.0 - 0.4 * u);
+            let thick = v.s * 0.0035 * (1.0 + 0.8 * u);
             let mut c = if (j + row) % 3 == 0 { pot(12) } else { pot(4) };
             c[3] = 0.55 * (1.0 - 0.6 * u);
-            let o = bar(
+            streak(
+                st,
                 [cx - 0.5 * len, y],
                 [cx + 0.5 * len, y],
-                thick * 0.3,
-                thick * 0.3,
+                thick,
+                c,
+                fj + 7.0 * fr,
             );
-            let mid = bar([cx - 0.3 * len, y], [cx + 0.3 * len, y], thick, thick);
-            st.fill(&mid, Look::paint(c));
-            st.fill(&o, Look::paint(c));
         }
     }
     // dark ripples between
@@ -225,8 +230,29 @@ pub fn river(st: &mut Stand, v: &View, f: &Falls, d: i64) {
         let b = [x * v.w + 0.5 * len * cs, y + 0.5 * len * sn];
         let mut c = pot(8);
         c[3] = 0.85 * env(t);
-        let w0 = v.s * (0.007 + 0.006 * hash(seed, 5.0)) * (0.7 + 0.6 * t);
-        let o = bar(a, b, w0, w0 * 0.5);
-        st.fill_sheet(&o, a, ang, Look::of(Kind::Dry, c, seed, [0.0, 0.0]));
+        let w0 = v.s * (0.004 + 0.003 * hash(seed, 5.0)) * (0.7 + 0.6 * t);
+        streak(st, a, b, w0, c, seed);
+    }
+}
+
+/// A streak of light or foam on the river, broken: two or three pointed dashes along the line from `a`
+/// to `b`, of uneven length, with gaps between.
+fn streak(st: &mut Stand, a: [f32; 2], b: [f32; 2], thick: f32, c: [f32; 4], seed: f32) {
+    let n = 2 + (hash(seed, 41.0) * 2.0) as usize;
+    let mut u = 0.0;
+    for k in 0..n {
+        let fk = k as f32;
+        let len = (0.6 + 0.6 * hash(seed, 42.0 + fk)) / n as f32 * 0.85;
+        let (u0, u1) = (u, (u + len).min(1.0));
+        u = u1 + (0.04 + 0.12 * hash(seed, 50.0 + fk)) / n as f32;
+        if u0 >= 1.0 {
+            break;
+        }
+        let at = |t: f32| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        // fattest a little before its middle, pointed at both ends
+        let m = u0 + (u1 - u0) * (0.35 + 0.2 * hash(seed, 60.0 + fk));
+        let w = thick * (0.5 + 0.4 * hash(seed, 70.0 + fk));
+        st.fill(&bar(at(u0), at(m), 0.0, w), Look::paint(c));
+        st.fill(&bar(at(m), at(u1), w, 0.0), Look::paint(c));
     }
 }

@@ -98,6 +98,8 @@ pub struct Splash {
     /// Bursting outward (a swift leaving) rather than in.
     pub out: bool,
     pub big: bool,
+    /// The swift went through to its ledge, and is seen in the tear until it heals.
+    pub bird: bool,
 }
 
 /// What the sound hears since it last listened.
@@ -326,7 +328,7 @@ impl Falls {
     fn centre(&self, t: f32) -> [f32; 2] {
         [
             0.5 + 0.18 * (t * 0.09).sin() + 0.06 * (t * 0.23).sin(),
-            self.lip + self.a * (0.07 + 0.04 * (t * 0.07 + 1.0).sin()),
+            self.lip + self.a * (0.12 + 0.06 * (t * 0.07 + 1.0).sin()),
         ]
     }
 
@@ -443,7 +445,7 @@ impl Falls {
         let p = s.p;
         let q = self.water(p[0]);
         if q > GAP && !open {
-            self.splash(p, true, q > 1.0);
+            self.splash(p, true, q > 1.0, false);
             let h = &mut self.heard;
             if h.n_out < 8 {
                 h.out[h.n_out] = p[0];
@@ -452,7 +454,7 @@ impl Falls {
         }
     }
 
-    fn splash(&mut self, p: [f32; 2], out: bool, big: bool) {
+    fn splash(&mut self, p: [f32; 2], out: bool, big: bool, bird: bool) {
         if self.splashes.len() >= 40 {
             self.splashes.remove(0);
         }
@@ -461,6 +463,7 @@ impl Falls {
             age: 0.0,
             out,
             big,
+            bird,
         });
     }
 
@@ -523,7 +526,7 @@ impl Falls {
         for s in &mut self.splashes {
             s.age += dt;
         }
-        self.splashes.retain(|s| s.age < 0.75);
+        self.splashes.retain(|s| s.age < 1.6);
         let c = self.centre(self.t);
         let mut flying = 0;
         let clinging = self.swifts.iter().filter(|s| s.act == Act::Cling).count();
@@ -583,7 +586,7 @@ impl Falls {
         if together {
             let ang = self.t * 0.9 * (0.8 + 0.4 * hash(s.seed, 1.0)) + s.seed * 2.3;
             let r = 0.12 + 0.16 * hash(s.seed, 2.0);
-            let goal = [c[0] + r * ang.cos(), c[1] + 0.45 * r * ang.sin()];
+            let goal = [c[0] + r * ang.cos(), c[1] + 0.8 * r * ang.sin()];
             acc = [(goal[0] - s.p[0]) * 3.0, (goal[1] - s.p[1]) * 3.0];
             let (mut al, mut n) = ([0.0f32, 0.0f32], 0.0f32);
             for o in &self.swifts {
@@ -673,7 +676,7 @@ impl Falls {
             s.act = Act::Tumble;
             s.age = 0.0;
             s.v = [0.0, 0.5];
-            self.splash(p, false, true);
+            self.splash(p, false, true, false);
             self.heard.beaten += 1;
             return;
         }
@@ -681,7 +684,7 @@ impl Falls {
         s.act = Act::Through;
         s.age = 0.0;
         s.p = p;
-        self.splash(p, false, q > 1.0);
+        self.splash(p, false, q > 1.0, true);
         let h = &mut self.heard;
         if h.n_through < 8 {
             h.through[h.n_through] = p[0];
