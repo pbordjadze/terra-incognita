@@ -186,12 +186,11 @@ impl Toy for Khoomei {
             }
             Phase::Move => {
                 let dt = (e.t - self.last_move).clamp(1e-3, 0.1) as f32;
+                // (told to the sound with the frame's update: a storm of moves costs nothing more)
                 self.choir.moved(e.id, hz, ground, dt);
-                self.choir.tell(&self.ears);
             }
             Phase::Up | Phase::Cancel => {
                 self.choir.up(e.id);
-                self.choir.tell(&self.ears);
             }
         }
         self.last_move = e.t;

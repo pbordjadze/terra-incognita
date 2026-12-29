@@ -98,13 +98,17 @@ pub fn coefs(f: f32, bw: f32, sr: f32) -> [f32; 3] {
     [1.0 - b - c, b, c]
 }
 
+/// The cascade's coefficients for a set of formants, to read its gain at many frequencies.
+pub fn cascade(fm: &[[f32; 2]; 5], sr: f32) -> [[f32; 3]; 5] {
+    fm.map(|f| coefs(f[0], f[1], sr))
+}
+
 /// How strongly the cascade passes a frequency (linear gain).
-pub fn gain_at(fm: &[[f32; 2]; 5], hz: f32, sr: f32) -> f32 {
+pub fn gain_at(k: &[[f32; 3]; 5], hz: f32, sr: f32) -> f32 {
     let w = TAU * hz / sr;
     let (c1, s1, c2, s2) = (w.cos(), w.sin(), (2.0 * w).cos(), (2.0 * w).sin());
     let mut g = 1.0;
-    for f in fm {
-        let [a, b, c] = coefs(f[0], f[1], sr);
+    for &[a, b, c] in k {
         // |1 - b z^-1 - c z^-2| at z = e^{jw}
         let re = 1.0 - b * c1 - c * c2;
         let im = b * s1 + c * s2;
@@ -170,12 +174,15 @@ pub fn source_spectrum(g: Glottis, out: &mut [f32]) {
             *o = 0.0;
             continue;
         }
-        let (mut re, mut im) = (0.0f32, 0.0f32);
+        // the DFT's one bin, its phasor turned by a multiplication a sample rather than a sine and cosine
         let dw = TAU * n as f32 / N as f32;
-        for (i, w) in wave.iter().enumerate() {
-            let a = dw * i as f32;
-            re += w * a.cos();
-            im -= w * a.sin();
+        let (cr, ci) = (dw.cos(), -dw.sin());
+        let (mut pr, mut pi) = (1.0f32, 0.0f32);
+        let (mut re, mut im) = (0.0f32, 0.0f32);
+        for w in &wave {
+            re += w * pr;
+            im += w * pi;
+            (pr, pi) = (pr * cr - pi * ci, pr * ci + pi * cr);
         }
         *o = 2.0 * (re * re + im * im).sqrt();
     }
@@ -194,7 +201,8 @@ mod tests {
         };
         let fm = formants(m, Rules::default());
         let sr = 48_000.0;
-        let at = |n: f32| 20.0 * gain_at(&fm, F0 * n, sr).log10();
+        let k = cascade(&fm, sr);
+        let at = |n: f32| 20.0 * gain_at(&k, F0 * n, sr).log10();
         // the paper: the neighbours 15-35 dB down
         let drop = at(10.0) - at(9.0).max(at(11.0));
         assert!(drop > 15.0 && drop < 45.0, "drop {drop}");

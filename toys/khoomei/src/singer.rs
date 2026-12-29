@@ -390,7 +390,7 @@ impl Choir {
     fn level(&mut self, s: &Singer) -> Level {
         let g = Glottis::of(s.mouth);
         tract::source_spectrum(g, &mut self.spectrum);
-        let fm = tract::formants(s.mouth, self.rules);
+        let fm = tract::cascade(&tract::formants(s.mouth, self.rules), 48_000.0);
         let mut p = 0.0f32;
         for n in 1..self.spectrum.len() {
             let a = self.spectrum[n] * tract::gain_at(&fm, F0 * n as f32, 48_000.0);
@@ -408,7 +408,7 @@ impl Choir {
         if s.amp <= 1e-4 {
             return;
         }
-        let fm = tract::formants(s.mouth, self.rules);
+        let fm = tract::cascade(&tract::formants(s.mouth, self.rules), 48_000.0);
         let k = if self.rules.false_folds {
             s.mouth.karg
         } else {
