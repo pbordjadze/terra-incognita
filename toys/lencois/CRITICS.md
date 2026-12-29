@@ -25,4 +25,7 @@ water, a mid-grey sky. The profile was redrawn so both near dunes stand tall eit
 river's channel narrow between the saddle and the right dune; the nearest far row runs down behind them;
 the clay is a bed under the dunes that dips under the hollow as its lining, and the screen's foot is in it.
 The drying lagoon's mud now cracks into curling plates in the dry season. New plans: `year.json` (the whole
-year, a frame every quarter second) and a 30 s `start.json`.
+year, a frame every quarter second) and a 30 s `start.json`. The wet sand round the lagoon is laid in three glazes, palest and widest first, so it fades into the dry sand
+with no one edge; the clouds' puffs are filled and outlined finely enough that their outlines show no steps.
+
+Round 2's evidence: `toy-batch-ten/lencois/r2/` (the start film, the year's time-lapse, the pitch and four stills).
