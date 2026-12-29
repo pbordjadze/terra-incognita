@@ -50,6 +50,8 @@ pub enum Hit {
 }
 
 const MAX_HITS: usize = 64;
+/// The loudest the voice goes: -1 dBFS, so a phone's own converter never clips it.
+const CEILING: f32 = 0.891;
 
 /// What the sim tells the sound each frame, read on the audio thread without a lock.
 #[derive(Default)]
@@ -494,10 +496,11 @@ impl Synth for Voice {
         for f in 0..frames {
             let a = self.stream();
             let b = self.ring();
-            let l = (a[0] + b[0]) * 4.0;
-            let r = (a[1] + b[1]) * 4.0;
-            let l = l / (1.0 + l.abs());
-            let r = r / (1.0 + r.abs());
+            // a soft knee that never passes the ceiling, a decibel under full scale
+            let l = (a[0] + b[0]) * 4.6;
+            let r = (a[1] + b[1]) * 4.6;
+            let l = CEILING * l / (1.0 + l.abs());
+            let r = CEILING * r / (1.0 + r.abs());
             if channels >= 2 {
                 out[f * channels] = l;
                 out[f * channels + 1] = r;

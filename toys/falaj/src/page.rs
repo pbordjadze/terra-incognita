@@ -11,7 +11,10 @@ use crate::sim::{Phase, Water};
 pub const SHARIA: [f64; 2] = [195.0, 170.0];
 pub const SPINE_X: f64 = 195.0;
 pub const SPINE_TOP: f64 = 300.0;
-pub const SPINE_END: f64 = 806.0;
+/// The sky's top, under the leaf's text panel (`leaf.rs`).
+pub const SKY_TOP: f64 = crate::leaf::TEXT_BOTTOM + 2.0;
+/// The spine runs out of the picture through the bottom panel and the frame.
+pub const SPINE_END: f64 = 836.0;
 /// The mosque's pool and the houses' drinking step, on branches of the head channel.
 const POOL: [f64; 2] = [118.0, 208.0];
 const STEP: [f64; 2] = [262.0, 240.0];
@@ -120,10 +123,10 @@ pub fn sky(b: &mut Brush, m: &Moment) {
     let w = m.w;
     let d = w.day();
     if w.plan.night {
-        b.fill(&rect(14.0, 14.0, 376.0, 160.0), ink::LAPIS, 1.0);
+        b.fill(&rect(16.0, SKY_TOP, 374.0, 160.0), ink::LAPIS, 1.0);
         let mut r = Rng::new(77);
         for _ in 0..34 {
-            let p = [r.range(20.0, 370.0), r.range(20.0, 120.0)];
+            let p = [r.range(22.0, 368.0), r.range(SKY_TOP + 6.0, 118.0)];
             star(b, p, r.range(0.8, 1.8), 0.8);
         }
         // the falaj's stars: each rises over the ridge at its athar and climbs
@@ -135,7 +138,7 @@ pub fn sky(b: &mut Brush, m: &Moment) {
             if since < 0.0 {
                 continue;
             }
-            let y = ridge_y(x) - 4.0 - (since * 2.2).min(90.0);
+            let y = ridge_y(x) - 4.0 - (since * 2.2).min(ridge_y(x) - SKY_TOP - 14.0);
             let fresh = (1.0 - since / 2.0).max(0.0);
             star(b, [x, y], 4.2 + 2.0 * fresh, 1.0);
             if fresh > 0.0 {
@@ -145,11 +148,12 @@ pub fn sky(b: &mut Brush, m: &Moment) {
         // dawn at the go's end: the sky over the ridge pales
         if d > 0.85 {
             let a = ((d - 0.85) / 0.15) as f32;
-            b.fill(&rect(14.0, 110.0, 376.0, 160.0), ink::PINK, 0.5 * a);
+            b.fill(&rect(16.0, 110.0, 374.0, 160.0), ink::PINK, 0.5 * a);
         }
     } else {
         // the afternoon sun goes down to the ridge in the west (the page's right)
-        let c = [262.0 + 70.0 * d, 46.0 + 88.0 * d * d];
+        // it touches the ridge at the go's end: sunset is the go's end
+        let c = [262.0 + 70.0 * d, SKY_TOP + 30.0 + 62.0 * d * d];
         sun(b, c, m.drawing);
     }
 }
@@ -450,18 +454,31 @@ pub fn sundial(b: &mut Brush, m: &Moment) {
     ];
     b.fill(&ground, mix(ink::SOIL, ink::STONE, 0.4), 1.0);
     b.outline(&ground, 0.8);
+    // a line an athar: those the shadow has crossed inked over, those to come in red, and the last, the
+    // go's end, long and in gold
+    let passed = (w.t / w.plan.athar).floor() as usize;
     for k in 0..=n {
         let x = tip_x(k as f64 / n as f64);
-        b.pen(
-            &[[x, POLE[1] - 5.0], [x - 1.5, POLE[1] + 5.0]],
-            0.8,
-            ink::VERMILION,
-            0.9,
-        );
+        if k == n {
+            b.pen(
+                &[[x + 1.0, POLE[1] - 9.0], [x - 2.0, POLE[1] + 9.0]],
+                1.8,
+                ink::GOLD,
+                1.0,
+            );
+            b.dab([x + 1.0, POLE[1] - 10.0], 2.0, ink::GOLD, 1.0);
+            b.glint([x, POLE[1]], 8.0, 0.3);
+        } else {
+            let c = if k <= passed {
+                ink::INK
+            } else {
+                ink::VERMILION
+            };
+            b.pen(&[[x, POLE[1] - 5.0], [x - 1.5, POLE[1] + 5.0]], 0.9, c, 0.9);
+        }
     }
     let d = w.day();
     if w.plan.night {
-        let passed = (w.t / w.plan.athar).floor() as usize;
         for k in 1..=passed.min(n) {
             let x = (tip_x((k - 1) as f64 / n as f64) + tip_x(k as f64 / n as f64)) * 0.5;
             star(b, [x, POLE[1]], 2.2, 1.0);
@@ -532,79 +549,18 @@ fn watcher(b: &mut Brush, m: &Moment, foot: [f64; 2]) {
     arm(b, 1.0, won);
 }
 
-/// The wadi below the gardens, where the water no one's gate takes runs away.
+/// The spine channel below the gardens: the water no one's gate takes runs on down it, through the text
+/// and out of the picture's frame to the wadi below the leaf.
 pub fn wadi(b: &mut Brush, m: &Moment) {
-    let w = m.w;
-    let bed = rect(20.0, 812.0, 370.0, 828.0);
-    b.fill(&bed, mix(ink::SOIL, ink::STONE, 0.5), 1.0);
-    let mut r = Rng::new(808);
-    for _ in 0..40 {
-        let p = [r.range(24.0, 366.0), r.range(814.0, 826.0)];
-        b.oval(p, [r.range(1.2, 2.8), r.range(1.0, 1.8)], ink::STONE, 0.5);
-    }
-    banks(b, [SPINE_X, SPINE_TOP], [SPINE_X, SPINE_END + 6.0], 7.0);
-    let runs = w.wadi / w.flow().max(0.1);
+    banks(b, [SPINE_X, SPINE_TOP], [SPINE_X, SPINE_END], 7.0);
     if m.spine_to > SPINE_TOP {
         water(
             b,
             [SPINE_X, SPINE_TOP],
-            [SPINE_X, m.spine_to],
+            [SPINE_X, m.spine_to.min(SPINE_END)],
             7.0,
             1.0,
             m.drawing,
         );
-    }
-    if runs > 0.02 {
-        water(
-            b,
-            [SPINE_X - 1.0, 820.0],
-            [370.0, 820.0],
-            6.0,
-            runs,
-            m.drawing,
-        );
-    }
-}
-
-/// The verso's writing showing through the paper: lines of a scribe's hand, faint and backwards, as on
-/// every leaf of the 1315 copy, where the text of the other side shows through round the picture. Not
-/// words: the pen's rhythm of a line of naskh, its letters' heights and loops, made up.
-pub fn verso(b: &mut Brush) {
-    let mut r = Rng::new(715);
-    let tone = crate::brush::mix(ink::UMBER, ink::SOIL, 0.3);
-    for line in 0..30 {
-        let y = 40.0 + line as f64 * 27.0;
-        let mut x = 346.0 - r.range(0.0, 20.0);
-        let end = 40.0 + r.range(0.0, 30.0);
-        while x > end {
-            // a word: a run along the line with letters rising from it, then a gap
-            let w = r.range(14.0, 40.0);
-            let mut pts = Vec::with_capacity(12);
-            let mut u = 0.0;
-            while u < w {
-                let up = if r.f() < 0.3 {
-                    r.range(4.0, 9.0)
-                } else {
-                    r.range(0.0, 2.0)
-                };
-                pts.push([x - u, y - up]);
-                pts.push([x - u - 1.5, y + r.range(0.0, 1.5)]);
-                u += r.range(2.5, 5.0);
-            }
-            b.pen(&pts, 0.9, tone, 0.05);
-            x -= w + r.range(4.0, 9.0);
-        }
-    }
-}
-
-/// Above the wadi the tally of the goes: a gold stroke for each won and an ink dot for each lost.
-pub fn tally(b: &mut Brush, tally: &[bool]) {
-    for (i, &won) in tally.iter().enumerate() {
-        let x = 26.0 + i as f64 * 6.5;
-        if won {
-            b.pen(&[[x, 799.0], [x + 1.2, 807.0]], 1.6, ink::GOLD, 1.0);
-        } else {
-            b.dab([x + 0.6, 803.0], 1.2, ink::INK, 0.8);
-        }
     }
 }
