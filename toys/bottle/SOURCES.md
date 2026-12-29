@@ -51,7 +51,7 @@ copied from it. The Bottle loads nothing of its own: the month's currents and th
   (100° W to 20° E, 5° S to 80° N) stops there.
 - The futures shown when you throw: five other seeds of the same eddies, fifty-six days on.
 - The pace of everything on screen; the camera over the Gulf of Mexico looking north-east; the card, the
-  cork, the iris.
+  cork, the iris, the camera's truck in on a found bottle's journey.
 
 ## The look: Winsor McCay, *The Sinking of the Lusitania* (1918)
 
@@ -97,12 +97,19 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
   it, its fibres and a foxed spot, its shadow on the water; its marks inked as a dip pen lays them, swelling
   where the finger slowed and thinning where it ran, tapering at each end, feathering a little; the bottle at
   its foot drawn in outline and hatched, the rolled note seen through the glass.
-- **The find** is staged as the film stages what matters: first an inset, a close view framed on its board,
-  the friend's bottle large in it, riding up on rows of swells drawn again for each of sixteen drawings (the
-  nearer rows hide the farther and the water hides the bottle's foot; the faces in shade drawn in short pen
-  strokes; white ink where the crests break); then the chart, its track drawn as a pen draws a track on a
-  chart: a line ticked every seventh day from a ringed cross where it was thrown, and a ring drawn round the
-  bottle where it is today.
+- **The find** is staged in the world, with no panel: an iris opens on the sea itself, close and filling the
+  frame (its own held sky, and the same net of pen lines as the chart's sea seen from just above the water),
+  and on the cel the friend's bottle drawn by hand: the dark glass in a wash, modelled with hatching that runs
+  round the body and a second layer down the shadow, the light left in a few ruled white strokes, the rolled
+  note seen through the glass with its string, the cork stippled; it rides the crest of rows of swells drawn
+  again for each of sixteen drawings (the faces in shade in short pen strokes, white ink where the crests break
+  and where the water closes over the glass). The iris closes on it and opens on the chart, the stand's camera
+  trucked in on the journey: its track drawn as a pen draws a track on a chart, a line ticked every seventh day
+  from a ringed cross where it was thrown, a ring round the bottle where it is today, and beside it the days
+  and the distance lettered by hand; then the camera trucks back out to the whole sea.
+- **Every line by hand**: the marks, the tracks, the crests and the lettering are curves through their points
+  (centripetal Catmull-Rom), their weight swelling and tapering, and each is inked again for every drawing a
+  little off where the last one put it, so the lines boil as lines inked anew on every cel do.
 - **The camera** shoots them in order, on twos at 16 frames a second, onto a black-and-white stock: grain,
   flicker, the gate's weave, dust, a darker edge, and scratches as the film's own print has them, a few at a
   time, each living a handful of frames, wandering a little and flickering. Reduce Motion stills the weave,
@@ -110,7 +117,9 @@ How the toy does it (`src/stage.rs`, `paint.wgsl`, `waves.wgsl`, `camera.wgsl`, 
 
 Invented, not from those pages: shooting on twos (the sources give 16 frames a second, not how many frames a
 drawing held), the net's exact spacing and slant, the swells' shape, the sky drawn as a cloud plane in
-perspective, the close view's length (five seconds), the pen's swell and taper, the strength of the grain,
+perspective, the close view's length (five and a half seconds), the iris (a silent-film device; the frames of the
+Lusitania studied here show none), the camera's truck in on the chart, the lettering's hand, the hatching of the
+glass, the pen's swell, taper and boil, the strength of the grain,
 weave and scratches, and the note as a sheet the reader draws on.
 
 ## The sound: the photoplayer
