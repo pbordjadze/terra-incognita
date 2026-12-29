@@ -83,6 +83,8 @@ pub enum Cue {
     /// a finger took a dog (seat), or let it go to lie down
     Took(usize),
     Lie(usize),
+    /// the whistle went on a level round: the next sheep penned wins
+    Sudden,
 }
 
 pub struct Game {
@@ -224,7 +226,13 @@ impl Game {
             self.cues.push(Cue::Flock(ev));
         }
         match stage {
-            Stage::Playing { for_s } => self.judge(for_s),
+            Stage::Playing { for_s } => {
+                let p = [self.flock.penned(0), self.flock.penned(1)];
+                if for_s >= WHISTLE && for_s - dt < WHISTLE && p[0] == p[1] {
+                    self.cues.push(Cue::Sudden);
+                }
+                self.judge(for_s)
+            }
             Stage::Ready => self.ready(t, dt),
             _ => {}
         }

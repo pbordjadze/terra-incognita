@@ -32,15 +32,15 @@ pub fn ground(pen: &mut Pen, f: Field) {
     let (hw, hl) = (f.hw - 0.1, f.hl - 0.1);
     for (sx, y0, y1) in field_gates() {
         // the side wall in two lengths, the gate between
-        wall(pen, &mut rng, [sx * hw, -hl], [sx * hw, y0]);
-        wall(pen, &mut rng, [sx * hw, y1], [sx * hw, hl]);
+        wall(pen, &mut rng, [sx * hw, -hl], [sx * hw, y0], false);
+        wall(pen, &mut rng, [sx * hw, y1], [sx * hw, hl], false);
         gate(pen, [sx * hw, y0], [sx * hw, y1]);
     }
-    wall(pen, &mut rng, [-hw, -hl], [hw, -hl]);
-    wall(pen, &mut rng, [-hw, hl], [hw, hl]);
+    wall(pen, &mut rng, [-hw, -hl], [hw, -hl], false);
+    wall(pen, &mut rng, [-hw, hl], [hw, hl], false);
     for k in 0..2 {
         for w in f.wings(k) {
-            wall(pen, &mut rng, [w[0], w[1]], [w[2], w[3]]);
+            wall(pen, &mut rng, [w[0], w[1]], [w[2], w[3]], true);
         }
         for h in f.hurdles(k) {
             // the pen's back and sides; its front either side of the gate (the gate is drawn each sheet)
@@ -102,8 +102,11 @@ fn rough(pen: &mut Pen, f: Field) {
 
 /// A dry stone wall from `a` to `b` (its middle line), drawn stone by stone: the dark of the wall's gaps
 /// brushed in first along its length, then every stone over it left the paper's white inside its outline,
-/// so the joints between them stay black.
-fn wall(pen: &mut Pen, rng: &mut Rng, a: [f64; 2], b: [f64; 2]) {
+/// so the joints between them stay black. The field's own walls round its edge (`near` false) are drawn
+/// lighter, as a cartoonist keeps the background's line thin so the figures carry: no dark between the
+/// stones but a hairline under the copes, the stones' outlines finer, so the field breathes; the wings,
+/// which the sheep are worked against, keep the full dark.
+fn wall(pen: &mut Pen, rng: &mut Rng, a: [f64; 2], b: [f64; 2], near: bool) {
     let d = [b[0] - a[0], b[1] - a[1]];
     let l = d[0].hypot(d[1]);
     if !(l > 0.2 && l.is_finite()) {
@@ -113,10 +116,15 @@ fn wall(pen: &mut Pen, rng: &mut Rng, a: [f64; 2], b: [f64; 2]) {
     // the gaps' dark, the width of the wall's foot
     let n = (l / 2.0).ceil() as usize;
     let (s0, s1) = (FOOT * 0.9, (l - FOOT * 0.9).max(FOOT * 0.9));
+    let (dark, ink) = if near {
+        (FOOT * 0.9, 0.8)
+    } else {
+        (COPE * 0.45, 0.5)
+    };
     for i in 0..n {
         let u0 = s0 + (s1 - s0) * i as f64 / n as f64;
         let u1 = s0 + (s1 - s0) * (i + 1) as f64 / n as f64;
-        pen.brush(at(a, t, u0, 0.0), at(a, t, u1, 0.0), FOOT * 0.9);
+        pen.brush(at(a, t, u0, 0.0), at(a, t, u1, 0.0), dark);
     }
     // the faces: two courses each side, the outer stepping out (the batter), their joints staggered
     for side in [1.0, -1.0] {
@@ -133,6 +141,7 @@ fn wall(pen: &mut Pen, rng: &mut Rng, a: [f64; 2], b: [f64; 2]) {
                     u + len - 0.025,
                     side * (inner + 0.02),
                     side * (outer - 0.015),
+                    ink,
                 );
                 u += len;
             }
@@ -149,7 +158,7 @@ fn wall(pen: &mut Pen, rng: &mut Rng, a: [f64; 2], b: [f64; 2]) {
                 0.85 + 0.15 * rng.unit()
             };
         let w = 0.08 + 0.05 * rng.unit();
-        stone(pen, rng, a, t, u, u + w * 2.0, -h, h);
+        stone(pen, rng, a, t, u, u + w * 2.0, -h, h, ink);
         u += w * 2.0 + 0.04 + 0.04 * rng.unit();
         i += 1;
     }
@@ -167,6 +176,7 @@ fn stone(
     u1: f64,
     v0: f64,
     v1: f64,
+    ink: f64,
 ) {
     let (lu, lv) = (u1 - u0, v1 - v0);
     let j = |r: &mut Rng, k: f64| r.signed() * k;
@@ -194,7 +204,7 @@ fn stone(
         )
     };
     pen.dab(p, q, r, 1.0);
-    pen.path(&pts, 0.8);
+    pen.path(&pts, ink);
 }
 
 /// A five-barred field gate hung between two stone gateposts, shut, seen from above: its top rail and the

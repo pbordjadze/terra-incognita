@@ -59,6 +59,13 @@ struct Pose {
     champion: Option<usize>,
     /// before a match or counting in: the drawn hands point each player to their half
     cue: bool,
+    /// each pen's sheep, and seconds since its newest came in (its tally's notch being cut)
+    penned: [usize; 2],
+    fresh: [f64; 2],
+    /// each pen's gate held open by its handler
+    open: [bool; 2],
+    /// where each player's finger holds their dog (m)
+    paws: [Option<[f64; 2]>; 2],
     t: f64,
 }
 
@@ -75,6 +82,9 @@ pub struct Sheepdogs {
     /// each seat's score as last seen, and when it last went up
     seen: [u32; 2],
     pinned_at: [f64; 2],
+    /// each pen's count as last seen, and when it last went up
+    counted: [usize; 2],
+    counted_at: [f64; 2],
     pose: Pose,
     t: f64,
     size: [u32; 2],
@@ -133,6 +143,8 @@ impl Sheepdogs {
         });
         let beats = match g.m.stage() {
             Stage::Countdown { left } => left.max(0.0).ceil() as u32,
+            // level past the whistle: one ring round the flock, the judge watching for the next sheep
+            _ if g.sudden() => 1,
             _ => 0,
         };
         let sc = g.m.scores();
@@ -154,6 +166,10 @@ impl Sheepdogs {
             pinned: [0, 1].map(|k| self.t - self.pinned_at[k]),
             champion: if lost { winner } else { None },
             cue: matches!(g.m.stage(), Stage::Ready | Stage::Countdown { .. }),
+            penned: [f.penned(0), f.penned(1)],
+            fresh: [0, 1].map(|k| self.t - self.counted_at[k]),
+            open: [g.open(0), g.open(1)],
+            paws: [0, 1].map(|k| g.finger[k].filter(|_| g.m.playing()).map(|(_, p)| p)),
             t: self.t,
         }
     }
@@ -188,8 +204,16 @@ impl Sheepdogs {
         let pl = self.game.place;
         let mut pen = Pen::new(&mut self.painter, map, seed);
         for k in 0..2 {
-            stone::pen_gate(&mut pen, field, k, pose.shut[k]);
+            stone::pen_gate(&mut pen, field, k, pose.shut[k] || !pose.open[k]);
             marks::handler(&mut pen, field, k, pose.cheer[k]);
+            marks::tally(
+                &mut pen,
+                field,
+                k,
+                pose.penned[k],
+                flock::MAJORITY,
+                pose.fresh[k],
+            );
         }
         if pose.cue {
             // a drawn hand in each half, pointing up the field from the player's own gate
@@ -205,6 +229,17 @@ impl Sheepdogs {
         }
         for s in &pose.sheep {
             scene::sheep(&mut pen, s);
+        }
+        for k in 0..2 {
+            if let Some(p) = pose.paws[k] {
+                let (hw, hl) = (field.hw - 0.6, field.hl - 0.6);
+                marks::paw(
+                    &mut pen,
+                    k,
+                    [p[0].clamp(-hw, hw), p[1].clamp(-hl, hl)],
+                    marks::up(k),
+                );
+            }
         }
         for k in 0..2 {
             scene::dog(&mut pen, k, &pose.dogs[k]);
@@ -301,6 +336,8 @@ impl Toy for Sheepdogs {
             ground: Default::default(),
             seen: [0, 0],
             pinned_at: [f64::NEG_INFINITY; 2],
+            counted: [0, 0],
+            counted_at: [f64::NEG_INFINITY; 2],
             pose: Pose::default(),
             t: 0.0,
             size,
@@ -349,6 +386,11 @@ impl Toy for Sheepdogs {
                 self.pinned_at[k] = t;
             }
             self.seen[k] = now;
+            let n = self.game.flock.penned(k);
+            if n > self.counted[k] {
+                self.counted_at[k] = t;
+            }
+            self.counted[k] = n;
         }
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
@@ -479,9 +521,9 @@ impl Toy for Sheepdogs {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The first recorded sheepdog trial in Britain was run here, by Bala, in 1873. Why do the sheep go where the dog sends them?",
+            "The first recorded sheepdog trial in Britain was run here, near Bala, in 1873. Why do the sheep go where the dog sends them?",
             "Each runs from a dog and keeps to its nearest few. Get behind them and the flock moves as one. The rules are above.",
-            "One of you at each end. Your finger is your dog. Pen more than half the flock to win the round, three rounds the match.",
+            "One of you at each end. Your finger is your dog; lift it and it lies down and your gate shuts. Pen more than half the flock, six notches on your stick, to win the round; three rounds the match.",
         ]))
     }
 

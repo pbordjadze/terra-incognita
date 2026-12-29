@@ -63,3 +63,34 @@ What was done (round 2):
 - Left: the sound is unchanged (no critic named it).
 
 Ready for critic round 2.
+
+## Round 2 (Dec 29, 2026): yes after fix 1 and the wording
+
+Penning, the boil and the winner fixed; the walls mostly; the handler better. Weakest: in the penned still two
+sheep stand in the top pen while the round goes to the bottom, unexplained: "more than half" is never shown.
+Fixes, ranked: 1, show the more-than-half count on the field (grey out or bleat away the loser's penned
+sheep, or a tally); 2, thin the side walls' ink so the field breathes (still a busy zipper); 3, the dog stays
+outside the pen at the gate; 4, the handler's body a lighter coat so he reads as a person from above; 5, the
+touch dot more visible, or a paw print. Words: "run here, by Bala" reads as if Bala were a person. pitch.png
+and ready.png were the same file.
+
+The playtest (Dec 28) beside it: an idle seat won 60% against the toy's side and 12-0 against a flailing one
+(an untouched seat was the toy's own good dog); mirrored play always drew at the whistle; no random thumb
+beat the toy's side.
+
+What was done (round 3):
+1. A shepherd's tally stick lies beside each pen, past its right-hand wing: a notch for each of the six sheep
+   that win (more than half of eleven), cut deep and black as each sheep goes in, strokes round the newest
+   cut, a cross beside the last. Two sheep in the loser's pen read as two notches of six.
+2. The field's own walls round its edge are drawn light (no dark between the stones, only a hairline under the
+   copes, finer outlines); the wings, which the sheep are worked against, keep the full dark.
+3. A dog never goes into a pen: the gate's line is a hurdle to it, so it works the sheep in from outside.
+4. The handler's coat is the paper's white inside its outline: a black muffler for the bottom player, open
+   hatching for the top's; the arms and crook stay in ink.
+5. A paw print in the player's mark where their finger holds their dog.
+- Words: "run here, near Bala"; the rules add that a lifted finger lays the dog down and shuts the gate, and
+  that six notches win.
+- The playtest: a seat a finger has touched in a match is its player's to the match's end (lifted, the dog
+  lies down and its handler shuts the gate, so no sheep goes in); a seat no finger has touched is the toy's
+  young dog (slower, slow to read its sheep). Level at the whistle, the next sheep penned wins, and at 40 s
+  the judge gives it to the dog that worked its sheep longer. Bots play whole matches in `duel_tests.rs`.

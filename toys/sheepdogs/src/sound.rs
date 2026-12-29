@@ -87,7 +87,7 @@ impl Sound {
                 self.push(Hit::Penned { seat, count })
             }
             Cue::Match(Event::Beat(b)) => self.push(Hit::Beat(b)),
-            Cue::Match(Event::Go) => self.push(Hit::Go),
+            Cue::Match(Event::Go) | Cue::Sudden => self.push(Hit::Go),
             Cue::Match(Event::Point(o)) => self.push(Hit::Point(seat_of(o))),
             Cue::Match(Event::Won(o)) => self.push(Hit::Won(seat_of(o))),
             _ => {}

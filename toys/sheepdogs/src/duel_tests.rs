@@ -23,11 +23,13 @@ enum Bot {
 const PHONE: [f64; 2] = [393.0, 852.0];
 const DT: f64 = 1.0 / 30.0;
 
+/// A finger down: its id, from, to, down at, up at.
+type Down = (u64, [f64; 2], [f64; 2], f64, f64);
+
 struct Thumb {
     bot: Bot,
     seat: usize,
-    /// a finger down: id, from, to, down at, up at
-    down: Option<(u64, [f64; 2], [f64; 2], f64, f64)>,
+    down: Option<Down>,
     next: f64,
     ids: u64,
     rng: Rng,

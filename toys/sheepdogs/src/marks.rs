@@ -53,7 +53,7 @@ fn cap(pen: &mut Pen, c: [f64; 2], u: [f64; 2], z: f64) {
     pen.dot(at(c, u, -0.03 * H * z, 0.0), 0.03 * z, 0.0);
 }
 
-/// Seat k's handler from above: the shoulders of his coat (in his player's mark), his flat cap over them,
+/// Seat k's handler from above: the shoulders of his coat (his player's mark on it), his flat cap over them,
 /// one hand on his hip and the other holding his crook out over the wall toward the gate. `cheer` (0..)
 /// is how high he has thrown his cap.
 pub fn handler(pen: &mut Pen, f: Field, k: usize, cheer: f64) {
@@ -88,10 +88,20 @@ pub fn handler(pen: &mut Pen, f: Field, k: usize, cheer: f64) {
     let other = at(c, u, 0.42 * H, toward * 0.25 * H);
     pen.line(rs, hand, 4.2);
     pen.line(ls, other, 4.2);
-    pen.dab(ls, rs, 0.24 * H, mark);
-    if k == 1 {
-        for i in -4..=4 {
-            let o = i as f64 * 0.09 * H;
+    // the coat itself light (the paper inside its outline), so from above he reads as a man in a coat, his
+    // player's mark on his collar and in its weave: a black muffler for the bottom player, the top's coat
+    // hatched in open lines
+    pen.dab(ls, rs, 0.24 * H, 1.0);
+    if k == 0 {
+        pen.dab(
+            at(back, u, 0.02 * H, -0.2 * H),
+            at(back, u, 0.02 * H, 0.2 * H),
+            0.075 * H,
+            mark,
+        );
+    } else {
+        for i in -2..=2 {
+            let o = i as f64 * 0.16 * H;
             pen.line(
                 at(back, u, -0.17 * H, o - 0.05),
                 at(back, u, 0.17 * H, o + 0.05),
@@ -326,4 +336,78 @@ pub fn hand(pen: &mut Pen, c: [f64; 2], u: [f64; 2]) {
         &[p(-0.7, 0.3), p(-0.5, 0.47), p(-0.25, 0.46), p(-0.12, 0.38)],
         1.3,
     );
+}
+
+/// Where seat k's tally stick lies: on the ground beside the pen's right-hand hurdles, beyond its wing, its
+/// first notch by the field's end and its last by the gate (field metres: its two ends). Clear of the
+/// screen's corners, where the frame keeps its buttons.
+pub fn tally_at(f: Field, k: usize) -> ([f64; 2], [f64; 2]) {
+    let (front, face) = f.front(k);
+    let x = -left(k) * (PEN_W * 0.5 + 0.6);
+    ([x, -face * f.hl + face * 0.75], [x, front - face * 0.35])
+}
+
+/// Seat k's tally: a shepherd's hazel stick with a notch for each sheep it must pen to win (`need`, more
+/// than half the flock), one cut deep and black for each sheep in its pen (`n`), the newest cut
+/// `fresh` seconds ago drawn with strokes round it. The last notch, the one that wins, is cut across the
+/// stick's end; so a glance at the two sticks says who is nearer and that it takes more than half.
+pub fn tally(pen: &mut Pen, f: Field, k: usize, n: usize, need: usize, fresh: f64) {
+    let (a, b) = tally_at(f, k);
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let l = d[0].hypot(d[1]).max(1e-6);
+    let t = [d[0] / l, d[1] / l];
+    let w = 0.24;
+    // the stick: the paper's white inside its outline, a knot and the bark's lines
+    pen.dab(a, b, w, 1.0);
+    for s in [-1.0, 1.0] {
+        pen.line(at(a, t, 0.0, s * w), at(b, t, 0.0, s * w), 1.7);
+    }
+    pen.line(at(a, t, 0.0, -w), at(a, t, -0.06, w), 1.3);
+    pen.line(at(b, t, 0.0, -w), at(b, t, 0.08, w), 1.3);
+    let step = l / (need as f64 + 0.2);
+    for i in 0..need {
+        let c = at(a, t, step * (i as f64 + 0.6), 0.0);
+        let last = i + 1 == need;
+        if i < n {
+            // a notch cut: a wedge of black across the stick, the winning one across it twice
+            let r = if last { 0.15 } else { 0.12 };
+            pen.dab(at(c, t, 0.0, -w * 1.5), at(c, t, 0.0, w * 1.5), r, 0.0);
+            if i + 1 == n && fresh < 0.7 {
+                let grow = 1.0 - fresh / 0.7;
+                for s in [-1.0, 1.0] {
+                    for j in [-1.0, 0.0, 1.0] {
+                        let o = at(c, t, j * 0.22, s * (w + 0.18));
+                        let e = at(c, t, j * 0.4, s * (w + 0.18 + 0.4 * grow));
+                        pen.line(o, e, 1.2);
+                    }
+                }
+            }
+        } else {
+            // where the next is to be cut: a pencilled dot
+            pen.faint(at(c, t, -0.03, 0.0), at(c, t, 0.03, 0.0), 1.6, 0.7);
+        }
+        if last {
+            // the winning notch marked beside the stick, on the field's side: a cross
+            let o = -left(k) * if k == 0 { 1.0 } else { -1.0 };
+            let m = at(c, t, 0.0, o * (w + 0.3));
+            pen.line(at(m, t, -0.14, -0.14), at(m, t, 0.14, 0.14), 1.4);
+            pen.line(at(m, t, -0.14, 0.14), at(m, t, 0.14, -0.14), 1.4);
+        }
+    }
+}
+
+/// Where a player's finger holds their dog: a paw print in their mark (solid for the bottom player, ringed
+/// for the top's), its toes toward `u`.
+pub fn paw(pen: &mut Pen, k: usize, c: [f64; 2], u: [f64; 2]) {
+    let z = 0.85;
+    let pad = at(c, u, -0.12 * z, 0.0);
+    let toes = [(-0.22, 0.12), (-0.08, 0.27), (0.08, 0.27), (0.22, 0.12)];
+    let tone = if k == 0 { 0.0 } else { 1.0 };
+    pen.fill(pad, [-u[1], u[0]], 0.2 * z, 0.15 * z, tone);
+    pen.outline(pad, [-u[1], u[0]], 0.2 * z, 0.15 * z, 1.4, 0, 0.0);
+    for (x, y) in toes {
+        let p = at(c, u, y * z, x * z);
+        pen.dot(p, 0.075 * z, tone);
+        pen.ring(p, 0.075 * z, 1.2);
+    }
 }
