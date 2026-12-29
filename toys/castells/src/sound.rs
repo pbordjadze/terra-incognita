@@ -354,9 +354,7 @@ impl Voice {
             1.0 - (-dt / 0.012).exp()
         };
         self.level = rest(self.level + (self.gate * self.vel - self.level) * a);
-        if self.level <= 0.0 {
-            return 0.0;
-        }
+        // (always made, sounding or not: the sound's cost stays level as the tower's parts come and go)
         self.held += dt;
         self.hz += (self.target - self.hz) * (1.0 - (-dt / 0.03).exp());
         self.vib = (self.vib + 5.3 * dt).fract();
@@ -480,9 +478,6 @@ impl Voice {
     /// higher the nearer the fall, so the ear hears what the eye sees.
     fn groan(&mut self, dt: f32) -> f32 {
         self.groan = rest(self.groan + (self.groan_to - self.groan) * (1.0 - (-dt / 0.25).exp()));
-        if self.groan <= 0.0005 {
-            return 0.0;
-        }
         let g = self.groan;
         let mut s = 0.0;
         for (k, p) in self.groan_ph.iter_mut().enumerate() {
