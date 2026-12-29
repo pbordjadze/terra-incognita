@@ -42,7 +42,16 @@ thresholds at which a bird is drawn puffed (under 8 °C) or panting (over 33 °C
 - The trees "generally used for nest-building are Acacia erioloba" (now *Vachellia erioloba*, the
   camelthorn), among others.
 - Of the pygmy falcon, "cases of predation upon nestlings and animosity with the weavers has been reported
-  ... in some sites in Kimberley"; the toy's falcon lodges at the nest and flies out now and then, and takes no weaver.
+  ... in some sites in Kimberley"; the toy's falcon lodges at the nest and takes no weaver.
+
+**The pygmy falcon.** Wikipedia, "Pygmy falcon" (https://en.wikipedia.org/wiki/Pygmy_falcon, fetched
+December 29, 2026): "Pygmy falcons prey on reptiles and insects, but will occasionally prey on small
+birds"; "They hunt from a high perch, swooping down and pouncing on their targeted prey"; in southern Africa
+they "predominantly nest in the vacant rooms of sociable weaver nests", and "the pygmy falcons largely leave
+the latter alone, though they do occasionally catch and eat nestlings". The toy's falcon sits on the
+thatch's top, looks one way and the other, and every half minute or so swoops onto a lizard on the sand
+(`falcon.rs`); a little under half the time the lizard runs first and gets away. Invented: the lizard's
+kind (none is named), how often it hunts, and the odds.
 
 **The place.** Wikipedia, "Kgalagadi Transfrontier Park"
 (https://en.wikipedia.org/wiki/Kgalagadi_Transfrontier_Park): "red dunes, sparse vegetation, occasional
@@ -82,15 +91,21 @@ and Bendazzi:
 How the toy keeps it: the whole scene is a drawing that draws itself, stroke by stroke, in the pen's order
 (`ink::Pen`: the ground, the tree, the thatch, the grass), at twelve drawings a second on twos; a tap
 first lays a faint pencilled guide and loop where your straw will go, and the ink goes over it when your
-bird gets there. Every straw that comes into the nest is inked as it arrives. The birds, the falcon, the
-sun and the moon are flat paint under an ink line on a fresh cel each drawing (`cel.rs`), and the camera
+bird gets there. Every straw that comes into the nest is inked as it arrives. The birds, the falcon and
+the lizard are drawn again on a fresh cel each drawing in the same pen (`cel.rs`, `falcon.rs`), as an
+animator traces each drawing anew, so their lines boil a little from one drawing to the next while the
+paper's drawing, shot again and again under the camera, holds still as it did on the stand; behind each
+bird's line the cel is painted the paper's white, as the colourists painted cels from the back, so the
+thatch doesn't show through. The sun and the moon are painted on a cel under the drawing. The camera
 (`camera.wgsl`) adds the cellophane's faint creases, a little registration weave, release-print grain and
 dirt. Each morning the night's sheet is put aside and the drawing made again on a clean one.
 
-Invented: the colour. No drawtoon was found to see; the thesis's figures are of Alpha's cels, and the toy's
-flat colours are guessed for a cinema advertisement's print. Also invented: the gold ink for people's
-straws (a second ink, so no colony straw is taken for a person's), the gilt paint on people's birds, the
-pencilled ring round your own bird, the burst of lines when it hears a tap, and the night's blue hatching.
+Invented: the colour. No drawtoon was found to see; the thesis's figures are of Alpha's cels, and the
+sun's and moon's paint are guessed for a cinema advertisement's print. Also invented: the red ink for your
+own bird and a darker red for the straws it brings (the one thing on the sheet to follow), the ink let
+down with water for everyone else's birds (quiet, all alike), the burst of strokes when your bird hears a
+touch, and the night's blue hatching. People's straws are inked in the thatch's own black, so what they
+bring reads as the nest growing.
 
 ## The sound
 
@@ -113,12 +128,14 @@ Siemon Allen, "Tin Whistle Jive and the Roots of Kwela (1951-1962)", *Electric J
 
 How the toy plays it (`sound.rs`, all live): the weavers are the whistlers. Every straw poked in is a
 whistled note on the next swung eighth (112 beats a minute), from the chord the guitar is on (G: I–IV–I–V),
-higher the further right along the nest it went: yours loud and centred, other people's softer and to their
-side, the colony's a quick high chip. A plucked guitar (six Karplus–Strong strings) chops the shuffle as
+higher the further right along the nest it went: yours loud and centred with the whistle's chiff, other
+people's an octave lower, soft, without the chiff and one an eighth at most, to their side, the colony's a
+quick high chip. A plucked guitar (six Karplus–Strong strings) chops the shuffle as
 hard as the colony has lately been building; a tea-box bass walks root and fifth while the sun is up. At
 night the band rests for crickets and wind. A tap is a whistled grace note at once; the pygmy falcon calls
 kik-kik when it goes out. It all goes through a cinema print's optical track (`toy_kit::voice::optical`):
-the top cut near 6.5 kHz, the grain's hiss, a high-pass at 70 Hz and the print's crackle.
+the top cut near 6.5 kHz and falling steeply past 7 kHz, the grain's hiss, a high-pass at 70 Hz and the
+print's rare crackle, with a limiter after it holding the peak under −1 dBFS.
 
 Invented: the drawtoon's own sound was not found (they were cinema advertisements; no track survives in the
 sources), so the band is chosen by period and place, Johannesburg's street music in the drawtoon's years.

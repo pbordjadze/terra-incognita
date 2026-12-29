@@ -127,7 +127,7 @@ impl<'p> Sketch<'p> {
     /// A pen line through the drawing's points, each a hair off where it was last drawing.
     pub fn pen(&mut self, pts: &[[f64; 2]], weight: f64) {
         self.n += 1;
-        let seed = self.seed ^ self.n.wrapping_mul(0x1000_0001_B3);
+        let seed = self.seed ^ self.n.wrapping_mul(0x0100_0000_01B3);
         let mut r = Rng::new(seed);
         let j = 0.0032 * self.boil;
         let pts: Vec<[f64; 2]> = pts

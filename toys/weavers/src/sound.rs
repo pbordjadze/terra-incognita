@@ -1,8 +1,8 @@
 //! The sound: penny whistle jive, as it was played on Johannesburg's street corners in the drawtoon's
 //! years, through a cinema print's optical track. The weavers play it. Every straw poked into the thatch
 //! is a whistled note on the next swung eighth, chosen from the chord the guitar is on by where along the
-//! nest it went (left low, right high): yours loud and in the middle, everyone else's softer and off to
-//! their side, the colony's a quick high chip. The guitar chops the shuffle only as hard as the colony
+//! nest it went (left low, right high): yours loud and in the middle, everyone else's an octave lower,
+//! soft and thinned, off to their side, the colony's a quick high chip. The guitar chops the shuffle only as hard as the colony
 //! has been building lately, the string bass walks root and fifth under it while the sun is up, and when
 //! the colony goes in for the night the band rests: crickets, the wind. A tap whistles a grace note at
 //! once; the pygmy falcon calls kik-kik as it goes out.
