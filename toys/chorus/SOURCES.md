@@ -88,17 +88,29 @@ How it is built (`film.rs`, `scene.wgsl`, `print.wgsl`): the scene is exposed 32
 exposures into a red record and the odd into a green, each the whole scene at its own instant; each frame
 shows the last red record through its filter plus the last green through its own, added. Each record is grey
 silver with its own grain, gate weave and arc flicker, and now and then a speck of dust that is on one record
-only (so it shows red or blue-green). Things that change between the two exposures (a bird's song sparkling
-note by note, a bird in flight) come apart into red and green: the process's fringing. Blue is lost: the sea is
+only (so it shows red or blue-green). Things that change between the two exposures come apart into red and green: the process's
+fringing. So what the toy shows moves: a bird's song is drawn as rings running out from it (one every third of
+a second, out to their size in half a second), fast enough that the red exposure and the green, a thirty-second
+of a second apart, catch each ring a few pixels apart, red beside blue-green; a bird in flight and its beating
+wings split the same way, and so does the ring that answers a touch as it grows. A ring that appears between
+two exposures is in one record only for a moment, so where the dawn wakes a bird a fleck of one colour shows
+first. The rings are the toy's way of drawing a sound (invented); the fringe on them is the process's own. Blue is lost: the sea is
 dark, white a warm cream.
 
 Drawn: the filters' and lights' exact colours (no measured spectra were found), the silver's curve and the
-print's contrast, the grain's size, the weave's half a record pixel, the 3–5% flicker. The shutter's 16 Hz
+print's contrast, the grain's size, the weave's two thirds of a record pixel, the 3–5% flicker. The shutter's 16 Hz
 flicker of the original is shown only as a 1% ripple, and the records are added on the screen at once rather
 than shown one after the other, as the eye fused them: the original's alternation at full strength would be a
 flashing screen (the kit's flashes check). The Earth is a photograph the camera never had: NASA's Blue Marble
 as Terra keeps it, its pastel key darkened and its relief brought back (tools/toys/chorus/earth.py), the sea dark
-by its depth, the Black Marble's lights by night.
+by its depth, the Black Marble's lights by night, kept faint (a camera of 1908 would hardly have caught them,
+and the birds' song must never be taken for them).
+
+The people's birds (drawn): mine is a perched songbird about sixteen points long with its kind's breast, in a
+ring; everyone else's is a small mark, about half the size, each its own size and facing, lit only as the
+ground under it is lit (a faint shape by night), a soft light blooming under it as its dawn comes, its rings
+smaller than mine. At most 40 others are drawn (the nearest the middle of the view) and 48 wild singers'
+rings, thinned evenly past that, so the band of song stays a band and the land under it still reads as land.
 
 ## The sound: an acoustic phonograph
 
@@ -109,9 +121,26 @@ by its depth, the Black Marble's lights by night.
 - Wikipedia, "Phonograph cylinder" (https://en.wikipedia.org/wiki/Phonograph_cylinder): early cylinders were
   "usually cut at a speed of 120 rpm"; "Prerecorded wax cylinders were marketed beginning in 1889".
 
-Built (`sound.rs`): every phrase a score of whistled notes (a sine gliding exponentially from pitch to pitch,
-a warble on some, a rasp for the kookaburra), mixed, then through the horn: little under 300 Hz or over about
-4.3 kHz, two resonances (1.1 and 2.7 kHz), a soft limit. The cylinder turns at 120 rpm: a 0.3% wow once a turn
+- Wikipedia, "Sound recording and reproduction" (https://en.wikipedia.org/wiki/Sound_recording_and_reproduction):
+  "Earlier, purely acoustic methods of recording had limited sensitivity and frequency range"; "Mid-frequency
+  range notes could be recorded, but very low and very high frequencies could not"; electrical recording
+  "eliminated the horn sound resonances characteristic of the acoustic process".
+- Wikipedia, "Electrical recording" (https://en.wikipedia.org/wiki/Electrical_recording), of the Orthophonic
+  Victrola of 1925, the electrical era's player: "The new machine has a range of from 100 to 5,000 [cycles per
+  second], or five and a half octaves". The acoustic horn here is narrower than that.
+
+Built (`sound.rs`, `songs.rs`): every phrase a score of notes, each a slur (gliding from pitch to pitch with an
+arch over it that peaks early or late), some trilled (pulsed 20 to 60 times a second: the wren's reel, the
+sparrow's closing trill), each swelling and dying away, with a little of its second and third harmonics; a
+warble on some, a rasp for the kookaburra. Each kind's phrase is shaped after how its song is commonly
+described: the robin's thin varied motifs, the blackbird's low fluting and squeaky end, the song thrush's
+motifs said two to four times, the wren's spray of notes and hard trills, the American robin's two-note
+"cheerily" syllables, the cardinal's slurred "cheer" and quicker "birdie" pairs, the rufous-collared sparrow's
+two whistles and falling trill (drawn: no description was fetched for these, and no recording is used). Mixed,
+then through the horn: shut steeply under 220 Hz and over 4.8 kHz, two resonances (1.1 and 2.7 kHz), a soft
+limit and a limiter under -1.4 dBFS. Mine is heard as it is; every other bird a little darker, as far off.
+The ear hears any wild bird singing on the side in view, louder the nearer the middle, at most five new
+phrases a second, and never leaves the horn bare while one sings in view. The cylinder turns at 120 rpm: a 0.3% wow once a turn
 and a faint thump; the wax hisses and crackles. Mono, as one horn is. Drawn: the band's edges, the
 resonances, the wow's depth, the hiss and crackle (no measurement of an 1889 machine was found); that a
 phonograph's horn is how these birds are heard at all is the period voice, not a claim that Koch's sounded so.
