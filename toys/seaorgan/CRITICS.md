@@ -59,3 +59,11 @@ is measured, not heard.
 **Measured.** Touch to sound in the start plan's audio: the breath starts 16 ms after the tap's frame
 (+4 dB), the chord fully in by about 64 ms as the jet locks (a low pipe takes ten periods to speak, as a
 real one does). The playtest: every touch answers in the first frame (17 ms), in sight and in sound.
+
+**Gates, after the round.** Lint clean but for the iOS clippy step this machine can't run; chaos (seeds
+1–3, 30 s: frames 0.02 ms typical, 1.1 ms slowest), listen (peak 0.66, no subnormals, no heap on the audio
+thread), flashes (at most 1 a second, limit 3) and play-all (7 plans) pass. The film for round 2 is the
+start plan's own frames with the fingers' rings drawn and its sound (−15 LUFS), so each touch is seen
+where it lands.
+
+Ready for critic round 2.
