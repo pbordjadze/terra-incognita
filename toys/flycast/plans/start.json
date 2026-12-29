@@ -1,11 +1,22 @@
-{"audio": true, "film": {"from": 0, "to": 50, "every": 0.0333}, "size": [590, 1278], "ppp": 1.5, "seconds": 50, "fps": 30, "events": [
-    {"t": 0.97, "shaking": 1.0, "for": 0.25},
-    {"t": 1.87, "shaking": 0.9, "for": 0.25},
-    {"t": 18.0, "shaking": 1.0, "for": 0.25},
-    {"t": 18.9, "shaking": 3.3, "for": 0.25}], "shots": [
-    {"t": 1.5, "name": "back"},
+{"audio": true, "film": {"from": 0, "to": 54, "every": 0.0333, "fingers": true}, "size": [590, 1278], "ppp": 1.5, "seconds": 54, "fps": 30, "events": [
+    {"t": 0.97, "shaking": 1.17, "for": 0.25},
+    {"t": 1.87, "shaking": 1.05, "for": 0.25},
+    {"t": 6.12, "shaking": 1.17, "for": 0.25},
+    {"t": 16.0, "shaking": 1.17, "for": 0.25},
+    {"t": 16.9, "shaking": 3.84, "for": 0.25},
+    {"t": 20.0, "shaking": 1.17, "for": 0.25},
+    {"t": 21.5, "shaking": 1.05, "for": 0.25},
+    {"t": 25.72, "shaking": 1.17, "for": 0.25},
+    {"t": 38.0, "drag": [[300, 700], [300, 773]], "for": 0.14},
+    {"t": 38.6, "drag": [[300, 773], [300, 622]], "for": 0.14},
+    {"t": 41.8, "drag": [[300, 700], [300, 773]], "for": 0.14}], "shots": [{"t": 1.5, "name": "back"},
     {"t": 2.3, "name": "forward"},
-    {"t": 5.0, "name": "drift"},
-    {"t": 12.0, "name": "lifted"},
-    {"t": 17.0, "name": "kept"},
-    {"t": 19.6, "name": "far"}], "_": "A real round played by flicking the phone, from the opening (to be tuned)."}
+    {"t": 5.4, "name": "rise"},
+    {"t": 7.5, "name": "played"},
+    {"t": 11.5, "name": "lifted"},
+    {"t": 18.3, "name": "far"},
+    {"t": 19.6, "name": "lined"},
+    {"t": 33.0, "name": "kept"},
+    {"t": 39.0, "name": "finger"},
+    {"t": 44.0, "name": "third"},
+    {"t": 53.5, "name": "last"}], "_": "A real round played by flicking the phone: the first reader lands the fly above a rise, strikes and nets the trout; the second casts long, lines the middle trout and scares it, then catches the near one; the third casts to the middle trout with a finger and strikes with one."}

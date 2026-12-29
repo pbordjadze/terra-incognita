@@ -17,7 +17,7 @@ pub const LIES: [([f64; 2], f64); 3] = [
 pub const DUNS: usize = 40;
 pub const RINGS: usize = 24;
 /// How close across a dun or a fly must pass a trout's nose for it to rise (m).
-pub const REACH: f64 = 0.55;
+pub const REACH: f64 = 0.75;
 /// How long a rise takes, and when in it the mouth closes on the surface (s).
 pub const RISE: f64 = 0.9;
 pub const SIP: f64 = 0.32;

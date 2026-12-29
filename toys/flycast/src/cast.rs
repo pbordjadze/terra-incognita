@@ -268,7 +268,7 @@ impl Cast {
 
     /// When the back cast straightens, if one is in the air (s from now; negative once it has).
     pub fn back_due(&self) -> Option<f64> {
-        (self.last == Kind::Back).then(|| self.back_at + self.back_takes - self.t)
+        (self.last == Kind::Back).then_some(self.back_at + self.back_takes - self.t)
     }
 
     /// Which stroke comes next: forward once a back cast is in the air, back otherwise.

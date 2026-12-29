@@ -70,12 +70,13 @@ pub fn colour(v: &View, q: [f64; 2]) -> ([f64; 3], f64) {
         if q[1] < hedge {
             let lit = smooth(crowns + 10.0, crowns, q[1]);
             let c = mix3([0.18, 0.24, 0.16], [0.52, 0.44, 0.24], lit * 0.6 + 0.2 * w);
-            return (c, std::f64::consts::FRAC_PI_2);
+            // dabbed across, so no stroke sticks up into the sky
+            return (c, 0.25 * (q[0] * 0.07).sin());
         }
         // the willows and the poplars on the far meadows, in round dabs
         return (
             mix3([0.16, 0.22, 0.15], [0.34, 0.40, 0.24], w),
-            std::f64::consts::FRAC_PI_2,
+            0.25 * (q[0] * 0.07).sin(),
         );
     }
     let p = v.plan(q);
@@ -123,7 +124,11 @@ pub fn dabs(p: &mut Painter, v: &View, k: f64, size: [u32; 2]) {
     let mut j = 0.0;
     let mut row = 0u32;
     while j < h + step {
-        let mut i = if row % 2 == 0 { 0.0 } else { step * 0.5 };
+        let mut i = if row.is_multiple_of(2) {
+            0.0
+        } else {
+            step * 0.5
+        };
         while i < w + step {
             let q = [i / k, j / k];
             let (c, _) = colour(v, q);

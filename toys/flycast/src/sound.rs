@@ -37,6 +37,8 @@ pub struct Ears {
 }
 
 /// The glasses (Hz): six, tuned with water to a pentatonic set (drawn; Gluck's tuning is not recorded).
+/// The mix's lift (about 4 dB).
+const LOUD: f32 = 1.55;
 const GLASSES: [f32; 6] = [587.3, 659.3, 740.0, 880.0, 987.8, 1174.7];
 const COUNTERS: usize = 8;
 
@@ -322,9 +324,10 @@ impl Synth for Sound {
                 + pawl * 0.35
                 + glass
                 + bird;
-            let side = (plop + splash) * 0.8;
+            // (the whole lifted to sit near the other toys' loudness, about -16 LUFS)
+            let side = (plop + splash) * 0.8 * LOUD;
             let (l, r) = toy_kit::voice::pan(self.pan * 0.7);
-            let y = settled(rest(self.out.low(centre, 9000.0, sr)));
+            let y = settled(rest(self.out.low(centre * LOUD, 9000.0, sr)));
             put(frame, soft(y + side * l), soft(y + side * r));
         }
     }

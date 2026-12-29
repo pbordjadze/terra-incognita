@@ -99,7 +99,7 @@ fn lifted(p: &mut Painter, pen: &Pen, g: &Game, f: usize, k: f64) {
     let size = g.fish[f].size;
     let net = v.at([NET[0], NET[1], 0.4]);
     let stage = [v.size[0] * 0.5, v.size[1] * 0.40];
-    let big = v.size[0] * 0.86 * (size / LONGEST).min(1.0).max(0.45);
+    let big = v.size[0] * 0.86 * (size / LONGEST).clamp(0.45, 1.0);
     let small = size * crate::scene::FISH_SCALE * v.s_at(NET[1]);
     let (at, len, alpha) = if k < LIFTED {
         let u = smooth(k / LIFTED);
