@@ -51,6 +51,8 @@ pub struct Stand {
     pub idx: Vec<u32>,
     pub ppp: f32,
     pub shadow: [f32; 2],
+    /// How unsteady the scissors are (px): a figure's card is cut rougher than a leaf's long edge.
+    pub rough: f32,
     work: Vec<[f32; 2]>,
     tri: Vec<usize>,
 }
@@ -62,6 +64,7 @@ impl Stand {
             idx: Vec::with_capacity(80_000),
             ppp,
             shadow: [1.4 * ppp, 2.0 * ppp],
+            rough: 0.5 * ppp,
             work: Vec::with_capacity(MAX_CORNERS),
             tri: Vec::with_capacity(MAX_CORNERS),
         }
@@ -226,7 +229,7 @@ impl Stand {
             return;
         }
         let step = (5.0 * self.ppp).max(perim / (MAX_CORNERS.saturating_sub(n).max(8)) as f32);
-        let wobble = 0.5 * self.ppp;
+        let wobble = self.rough;
         let mut k = 0usize;
         for i in 0..n {
             let (a, b) = (outline[i], outline[(i + 1) % n]);
@@ -241,11 +244,50 @@ impl Stand {
                     break;
                 }
                 let s = len * c as f32 / cuts as f32;
-                let j = (hash(seed, k as f32) - 0.5) * 2.0 * wobble;
+                let mut j = (hash(seed, k as f32) - 0.5) * 2.0 * wobble;
+                // now and then the blades bite in: a nick
+                if hash(k as f32, seed + 0.5) < 0.05 {
+                    j -= 2.2 * wobble;
+                }
                 k += 1;
                 self.work
                     .push([a[0] + ux * s - uy * j, a[1] + uy * s + ux * j]);
             }
+        }
+    }
+
+    /// The camera's iris closed to radius `r` about `c`: black all round a round hole.
+    pub fn iris(&mut self, size: [f32; 2], c: [f32; 2], r: f32) {
+        let n = 48u32;
+        let far = 2.0 * size[0].hypot(size[1]);
+        if !self.room(2 * n as usize + 2) || !r.is_finite() {
+            return;
+        }
+        let r = r.max(0.0);
+        let base = self.verts.len() as u32;
+        for k in 0..=n {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            let (s, co) = a.sin_cos();
+            for rr in [r, far] {
+                self.verts.push(Vert {
+                    pos: [c[0] + rr * co, c[1] + rr * s],
+                    sheet: [0.0, 0.0],
+                    look: [0.0, Kind::Shadow as u32 as f32, 0.0, 0.0],
+                    alpha: [1.0, 0.0],
+                });
+            }
+        }
+        for k in 0..n {
+            let i = base + 2 * k;
+            self.idx.extend([i, i + 1, i + 3, i, i + 3, i + 2]);
+        }
+    }
+
+    /// Everything laid since `from` (a vertex count) slid by `d`: the stand's sheet moved under the camera.
+    pub fn slide(&mut self, from: usize, d: [f32; 2]) {
+        for v in self.verts.iter_mut().skip(from) {
+            v.pos[0] += d[0];
+            v.pos[1] += d[1];
         }
     }
 

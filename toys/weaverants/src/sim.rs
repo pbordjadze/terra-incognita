@@ -27,8 +27,8 @@ const SPIN: f32 = 7.0;
 pub const RAIN_AT: f32 = 170.0;
 const RAIN_FOR: f32 = 12.0;
 /// The finale, and the beat on a woven seam before the next.
-const DONE_FOR: f32 = 10.0;
-const SHIFT_FOR: f32 = 2.2;
+pub const DONE_FOR: f32 = 12.0;
+pub const SHIFT_FOR: f32 = 2.6;
 /// The ratchet: short of the spring but past this share of it, the leaf holds where it is.
 const HOLD: f32 = 0.6;
 /// A pad's ant that hasn't gripped for this long steps to the back of its chain.
@@ -161,6 +161,8 @@ pub struct Nest {
     pub colony: f32,
     /// Seconds into this nest (the rain's clock), and nests built.
     pub clock: f32,
+    /// Seconds since this seam began (the stand slides the next seam in).
+    pub seam_t: f32,
     pub built: u32,
     pub on: [bool; 3],
     pub events: Vec<Event>,
@@ -201,6 +203,7 @@ impl Nest {
             tension: 0.0,
             colony: 0.45,
             clock: 0.0,
+            seam_t: 0.0,
             built: 0,
             on: [true; 3],
             events: Vec::with_capacity(16),
@@ -246,6 +249,7 @@ impl Nest {
         self.speed = 0.0;
         self.stuck = 0.0;
         self.colony = 0.45;
+        self.seam_t = 0.0;
         self.stage = Stage::Pull;
         for c in &mut self.chains {
             c.ants.retain(Ant::player);
@@ -254,6 +258,11 @@ impl Nest {
             }
         }
         self.fill();
+    }
+
+    /// The next seam's gap, if this nest has another.
+    pub fn next_gap(&self) -> Option<f32> {
+        self.gaps.get(self.seam + 1).copied()
     }
 
     /// The ants needed in a row to reach across the gap now.
@@ -273,8 +282,9 @@ impl Nest {
     /// Colony ants so every chain can reach across the gap with one to spare (as it closes, the spare ones
     /// at the back go back to the colony).
     fn fill(&mut self) {
-        let want = need(self.gap) + 1;
         for ci in 0..self.chains.len() {
+            // no two chains alike: some keep an ant or two more standing behind
+            let want = need(self.gap) + 1 + [0, 1, 0, 2, 1, 0, 0, 1, 2][ci % SLOTS_MAX];
             let have = self.chains[ci].ants.len();
             for _ in have..want.min(CHAIN_MAX) {
                 self.next_id = self.next_id.wrapping_add(1);
@@ -405,6 +415,7 @@ impl Nest {
             0.0
         };
         self.clock += dt;
+        self.seam_t += dt;
         self.efforts(dt);
         match self.stage {
             Stage::Pull | Stage::Weave => self.pull(dt),
@@ -495,7 +506,7 @@ impl Nest {
         if self
             .chains
             .iter()
-            .any(|c| c.ants.len() > need + 1 && c.ants.last().is_some_and(|a| !a.player()))
+            .any(|c| c.ants.len() > need + 3 && c.ants.last().is_some_and(|a| !a.player()))
             || self.chains.iter().any(|c| c.ants.len() < need + 1)
         {
             self.fill();
@@ -565,11 +576,6 @@ impl Nest {
                         self.silk = 1.0;
                         self.events.push(Event::Woven);
                         self.stage = Stage::Shift(0.0);
-                        for c in &mut self.chains {
-                            for a in &mut c.ants {
-                                a.age = 0.0;
-                            }
-                        }
                     }
                 }
             }

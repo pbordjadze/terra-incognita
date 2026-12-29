@@ -64,23 +64,54 @@ a drawing of a particular place.
   "c. 1915-c. 1916", "Black and White", "Silent"; "He was the first artist in Australia to animate cartoons for
   films"; "Julius's drawn animation regularly includes the appearance of animals representing the major war
   countries".
-- From search snippets only (the NFSA's pages refused the fetch): "Paper cut-outs – white figures on a dark
-  background", and "the hand of the artist … draws in the details". The look follows them, but the museum card
-  says only what the fetched pages do: chalk drawn live for *Cartoons of the Moment*, cut-outs and hand-coloured
-  prints at his later studio.
+- **How the figures were made** (round two, going further into the process). The NFSA's own pages refused
+  every fetch (HTTP 403), as did Trove's newspaper pages (HTTP 418); what follows is from the NFSA's and
+  Australian Screen's curator's notes as quoted in search results, not fetched pages, and is marked so:
+  "Harry also used white cut-outs which he filled in, and which were often animated in some way"; "As
+  Julius's hand fills out the details and features of the figure, the audience can see the sketch unfolding
+  before their eyes"; "limited movement is created through stop-motion photography of the cut out, one frame
+  at a time"; in one clip "only the mouths, arms and eyes move on the three cut-out figures"; "white figures
+  on a black background"; the artist is shown "reading a paper or thinking before he sketches", and "the
+  camera and drawing paused and restarted". [Wikipedia, Harry Julius](https://en.wikipedia.org/wiki/Harry_Julius)
+  (fetched): "He was the first Australian artist to successfully produce animated cartoons, which were shown
+  in Sydney cinemas". [Dan Torre, The Conversation, 25 June 2015](https://theconversation.com/from-ads-to-oscar-winners-a-century-of-australian-animation-43697)
+  (fetched): the weekly *Cartoons of the Moment* from 1915 satirised the news and were shown before features
+  across Australia and New Zealand; Cartoon Filmads made hundreds of animated advertisements.
 
-**How the toy follows the process.** Each exposure is made as his were, at 16 a second
-(`camera.rs`): the board is dark slate with duster sweeps; the forest and the rain cloud are chalk strokes
-drawn in order, a stick moving along them (`chalk.rs`, `paper.wgsl`); the ants and leaves are cards cut by
-scissors with a soft shadow under each, jointed and moved a little between exposures (`stand.rs`, `ant.rs`);
-the frame is then printed through a positive's curve with grain, weave, dust and a rare scratch
-(`print.wgsl`), and coloured by hand: a separate sheet of washes, each with a dried rim and slightly out of
-register from frame to frame, multiplied over the print (`dye.rs`, `dye.wgsl`). The silk, the rain, the
-players' number tags and the larvae are left uncoloured, as a colourist's brush goes round them.
+  **Corrected from round one.** The figures were white cut-outs, not chalk; chalk belongs to his stage
+  lightning sketches (Lambiek) and here only to what is sketched on the board behind (the forest, the cloud,
+  the nest's plan). Round one drew its ants as stacks of separate ellipses, each the same, which read as
+  stencils; the notes say a white cut-out was *filled in* by the artist's hand, frame by frame, and moved
+  only in its jointed parts.
+
+**How the toy follows the process now, exposure by exposure** (`camera.rs`, 16 a second, a hand-cranked
+camera's speed):
+
+1. The board: dark slate with the duster's sweeps; the forest and the rain cloud sketched on it in chalk,
+   stroke by stroke (`chalk.rs`, `paper.wgsl`).
+2. The leaves are cards, cut and laid down, their veins inked before they were cut.
+3. Each ant is a white cut-out: its body one piece of card cut freehand (head, thorax, waist and gaster in a
+   single uneven outline, with a nick where the blades bit in; every ant's proportions its own), its legs,
+   jaws and antennae cut as strips and pinned on, so that only they move, as only the mouths, arms and eyes
+   of his figures did (`ant.rs`, `stand.rs`).
+4. A newcomer arrives blank. The artist's hand comes into frame with a pen and fills it in, the sketch
+   unfolding over a second: its outline traced inside the cut edge, the gaster's bands, the eyes
+   (`hand.rs`, `ant.rs`). The same hand stitches each woven seam into the nest's plan on a little slate, rings
+   the finished nest in chalk, and on a phone shows the gesture.
+5. Every exposure each figure is laid back down by hand: a hair off and a hair turned from the last, while
+   its cut edge stays the same piece of card.
+6. The camera stops and the stand is moved: a woven seam slides off up the stand and the next seam's leaves
+   slide in under it; at the end of a nest the iris closes on it, and opens on the next.
+7. The print through a positive's curve, with grain, gate weave, dust and a rare scratch (`print.wgsl`); then
+   coloured by hand, a separate sheet of washes, each with a dried rim and slightly out of register from
+   frame to frame, multiplied over the print (`dye.rs`, `dye.wgsl`). The silk, the hand, the rain and the
+   larvae are left white, as a colourist's brush goes round them.
 
 **Invented or our reading.** Colouring by hand is from his Filmads' practice, not attested for *Cartoons of the
-Moment*, which was black and white. The orange of the ants, the leaf greens, and the white card tags with inked
-numbers are ours.
+Moment*, which was black and white. The hand is a cut card hand, not his filmed one. The orange of the ants,
+the leaf greens, the players' colours (a dab of each player's own on its ant's gaster, head and thorax, and
+its numbered card badge hung on a thread), the inked strain marks by a chain being hauled, the slides between
+seams and the iris are ours, in the manner of silent cartoons, not taken from a Julius film.
 
 ## The sound
 
@@ -95,6 +126,10 @@ gives; the agitato (a diminished seventh's tremolo) while a chain slips; a caden
 when the silk is done; the colony on a bowed cello. The theatre's effects are a rain machine (dried peas on a
 drum) and a thunder sheet (`sound.rs`). On each phone, its ant is one desk of the band: violins for odd
 numbers, violas for even, bowed harder as you pull. Alone, the screen plays the upper desks too.
+
+The harder the room hauls, the quicker and louder the pianist plays (up to about half again the waltz's
+speed); when a nest is done every phone plucks its own arpeggio of the last chord, so the room plays it
+together.
 
 **Invented.** The music itself (no score from the collection is quoted or copied), the instruments' models
 (struck partials, a bowed saw through body resonances) and the effects' recipes.

@@ -5,10 +5,10 @@
 //! stroke by stroke as the rain comes, and a tally of nests built.
 
 use crate::ant::{ant, larva, Pose};
-use crate::chalk;
-use crate::dye::{Dye, LEAF, LEAF_OLD};
-use crate::sim::{Ant, Nest, Stage, Who, RAIN_AT, SLOTS_MAX};
+use crate::dye::{self, Dye, LEAF, LEAF_OLD};
+use crate::sim::{Ant, Nest, Stage, Who, SHIFT_FOR, SLOTS_MAX};
 use crate::stand::{hash, Kind, Stand};
+use crate::{chalk, hand, marks};
 
 /// Where things are on this screen.
 #[derive(Clone, Copy, Debug)]
@@ -32,7 +32,7 @@ impl Layout {
             (w / 4.6).min(h / 9.0)
         };
         // low enough that the longest chain, reaching across the widest gap, keeps its back ant on the screen
-        let seam = (3.8 * a + 0.03 * h).max(h * if wide { 0.3 } else { 0.42 });
+        let seam = (3.8 * a + 0.03 * h).max(h * if wide { 0.3 } else { 0.5 });
         let slots = ((w * 0.8 / (1.45 * a)).floor() as usize).clamp(3, SLOTS_MAX);
         Layout {
             size: [w, h],
@@ -45,7 +45,9 @@ impl Layout {
 
     pub fn slot_x(&self, i: usize, n: usize) -> f32 {
         let (x0, x1) = (0.11 * self.size[0], 0.89 * self.size[0]);
-        x0 + (i as f32 + 0.5) * (x1 - x0) / n.max(1) as f32
+        let step = (x1 - x0) / n.max(1) as f32;
+        // set down by eye, not by ruler
+        x0 + (i as f32 + 0.5) * step + (hash(i as f32, 23.0) - 0.5) * 0.22 * step.min(self.a)
     }
 
     fn u(&self, x: f32) -> f32 {
@@ -87,6 +89,7 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
     let [w, h] = l.size;
     let nest = v.nest;
     st.board(l.size, 3.0 + (nest.built % 7) as f32);
+    let (from, dfrom) = (st.verts.len(), dye.verts.len());
     let place = |p: [f32; 2]| [p[0] * w, p[1] * h];
     let sketch = (v.since_begin / 3.0).clamp(0.0, 1.0);
     chalk::sketch(st, work, v.forest, place, 3.0 * l.ppp, 0.5, sketch, 40.0);
@@ -97,42 +100,48 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
     };
     far_leaf(st, dye, l, shake);
     let tugs = tugs(l, nest);
-    near_leaf(st, dye, l, nest, &tugs, -shake);
+    near_leaf(st, dye, l, nest, [nest.gap, nest.gap0], &tugs, -shake);
     if matches!(nest.stage, Stage::Weave | Stage::Shift(_)) || nest.silk > 0.0 {
         silk(st, dye, l, nest, v);
     }
+    let mut pen: Option<([f32; 2], bool)> = None;
     for (ci, c) in nest.chains.iter().enumerate() {
-        chain(st, dye, l, nest, ci, &c.ants, &tugs, v, work);
+        if let Some(p) = chain(st, dye, l, nest, ci, &c.ants, &tugs, v, work) {
+            if pen.is_none_or(|q| p.1 && !q.1) {
+                pen = Some(p);
+            }
+        }
     }
-    // the rain cloud in the corner, drawn as the rain comes; then the rain
-    let upto = match nest.stage {
-        Stage::Rain(_) | Stage::Done(_) => 1.0,
-        _ => ((nest.clock - (RAIN_AT - 60.0)) / 60.0).clamp(0.0, 1.0),
+    // the artist's hand inks a newcomer in
+    if let Some((p, _)) = pen {
+        hand::hand(st, dye, p, 1.5 * l.a, -0.5, true, 5.0);
+    }
+    // the woven seam slides up off the stand, the next seam's leaves up behind it into its place
+    let slide = match nest.stage {
+        Stage::Shift(s) => -h * ease(((s - 1.2) / (SHIFT_FOR - 1.2)).clamp(0.0, 1.0)),
+        _ => 0.0,
     };
-    let box_ = [
-        0.015 * w,
-        0.02 * h,
-        0.14 * w.min(h * 1.6),
-        0.09 * w.min(h * 1.6),
-    ];
-    let at = |p: [f32; 2]| [box_[0] + p[0] * box_[2], box_[1] + p[1] * box_[3]];
-    if upto > 0.0 {
-        chalk::sketch(st, work, v.cloud, at, 2.4 * l.ppp, 0.85, upto, 70.0);
+    if slide != 0.0 && !v.steady {
+        st.slide(from, [0.0, slide]);
+        dye.slide(dfrom, [0.0, slide]);
+        if let Some(g) = nest.next_gap() {
+            let (from, dfrom) = (st.verts.len(), dye.verts.len());
+            far_leaf(st, dye, l, 0.0);
+            near_leaf(st, dye, l, nest, [g, g], &[0.0; SLOTS_MAX], 0.0);
+            st.slide(from, [0.0, slide + h]);
+            dye.slide(dfrom, [0.0, slide + h]);
+        }
     }
-    let r = nest.rain();
-    if matches!(nest.stage, Stage::Rain(_)) {
-        chalk::rain(st, dye, l.size, v.frame, r, l.ppp);
-    } else if upto >= 1.0 {
-        chalk::rain(st, dye, [box_[2], box_[3] * 2.0], v.frame, 0.1, l.ppp);
+    crate::plan::corner(st, dye, l, v, work);
+    // a new nest: the iris opens on it
+    if nest.built > 0 && nest.seam == 0 && v.since_begin < 1.6 && !v.steady {
+        let u = (v.since_begin / 1.6).clamp(0.0, 1.0);
+        st.iris(l.size, [0.5 * w, 0.5 * h], w.hypot(h) * 0.6 * u.powf(1.4));
     }
-    let th = 0.05 * h.min(w);
-    chalk::tally(
-        st,
-        nest.built,
-        [box_[0] + 0.1 * box_[2], box_[1] + box_[3] * 1.35],
-        th,
-        9.0,
-    );
+}
+
+fn ease(u: f32) -> f32 {
+    u * u * (3.0 - 2.0 * u)
 }
 
 fn leaf_look(tone: f32, len: f32, seed: f32) -> [f32; 4] {
@@ -168,17 +177,26 @@ fn tugs(l: &Layout, nest: &Nest) -> [f32; SLOTS_MAX] {
         if c.run() >= need && nest.on[0] | (nest.gap <= 1.05) {
             let e: f32 = c.ants.iter().take(c.run()).map(|a| a.effort).sum::<f32>()
                 / c.ants.len().max(1) as f32;
-            t[i] = 0.16 * l.a * e.min(1.2);
+            // a player hauling drags the edge up toward them: the room can see whose pull it is
+            t[i] = 0.12 * l.a * e.min(1.2) + 0.5 * l.a * strain(c.ants.iter().take(c.run()));
         }
     }
     t
+}
+
+/// How hard the players in a run are hauling, 0..1.
+fn strain<'a>(ants: impl Iterator<Item = &'a Ant>) -> f32 {
+    ants.filter(|a| a.player())
+        .map(|a| a.effort)
+        .fold(0.0, f32::max)
+        .min(1.0)
 }
 
 fn tug_at(l: &Layout, nest: &Nest, tugs: &[f32; SLOTS_MAX], x: f32) -> f32 {
     let n = nest.chains.len();
     (0..n.min(SLOTS_MAX))
         .map(|i| {
-            let d = (x - l.slot_x(i, n)) / (0.45 * l.a);
+            let d = (x - l.slot_x(i, n)) / (0.75 * l.a);
             tugs[i] * (-d * d).exp()
         })
         .sum()
@@ -189,6 +207,7 @@ fn near_leaf(
     dye: &mut Dye,
     l: &Layout,
     nest: &Nest,
+    [gap, gap0]: [f32; 2],
     tugs: &[f32; SLOTS_MAX],
     shake: f32,
 ) {
@@ -196,15 +215,15 @@ fn near_leaf(
     let mut o: Vec<[f32; 2]> = Vec::with_capacity(64);
     for k in 0..=44 {
         let x = -0.05 * w + k as f32 / 44.0 * 1.1 * w;
-        let y = l.edge_m(x, nest.gap) - tug_at(l, nest, tugs, x) + shake;
+        let y = l.edge_m(x, gap) - tug_at(l, nest, tugs, x) + shake;
         o.push([x, y.min(1.06 * h)]);
     }
     o.push([1.05 * w, 1.05 * h]);
     o.push([-0.05 * w, 1.05 * h]);
     let len = 0.9 * w.max(h * 0.6);
-    let rest = l.edge_m(0.5 * w, nest.gap0);
+    let rest = l.edge_m(0.5 * w, gap0);
     // the sheet's own coordinates are the leaf at rest: its veins stretch as the edge is hauled up
-    let lift = (nest.gap0 - nest.gap) * l.a;
+    let lift = (gap0 - gap) * l.a;
     let origin = [1.12 * w, rest + 0.2 * len + lift];
     st.piece(
         &o,
@@ -268,15 +287,13 @@ fn silk(st: &mut Stand, dye: &mut Dye, l: &Layout, nest: &Nest, v: &View) {
             let walk = v.t * 2.0 + j as f32 * 0.3;
             let pose = Pose {
                 walk,
-                t: v.t,
                 scale: 0.72,
-                tone: 0.9,
-                seed: 900 + j,
-                ..Pose::default()
+                ..Pose::worker(900 + j, v.t, v.frame)
             };
             ant(st, dye, [x, y], [1.0, 0.0], l.a, pose);
             larva(
                 st,
+                dye,
                 [x + 0.48 * l.a, y + 0.12 * l.a],
                 [1.0, 0.0],
                 l.a,
@@ -298,7 +315,7 @@ fn chain(
     tugs: &[f32; SLOTS_MAX],
     v: &View,
     work: &mut Vec<[f32; 2]>,
-) {
+) -> Option<([f32; 2], bool)> {
     let n = nest.chains.len();
     let x = l.slot_x(ci, n);
     let a = l.a;
@@ -308,11 +325,21 @@ fn chain(
     let run = ants.iter().take_while(|a| a.grips()).count();
     let reach =
         run >= need && (nest.on[0] || nest.gap <= 1.05) && !matches!(nest.stage, Stage::Rain(_));
-    let walk_in = |age: f32| ((0.8 - age) / 0.8).clamp(0.0, 1.0);
     let brink = !nest.on[0] && !reach;
     let wide = (l.size[0] * 0.78 / n.max(1) as f32 * 0.8 / ants.len().max(1) as f32).min(0.55 * a);
     let moving = if v.steady { 0.0 } else { 1.0 };
-    let swing = moving * (v.t * 1.3 + ci as f32).sin();
+    let swing = moving * (v.t * (1.1 + 0.5 * hash(ci as f32, 3.0)) + ci as f32 * 2.1).sin();
+    // a run of players hauling: the chain goes taut, stretches and trembles, and the chalk shows the effort
+    let haul = if reach {
+        strain(ants.iter().take(run))
+    } else {
+        0.0
+    };
+    let tremble = moving * haul * (hash(v.frame, ci as f32 + 0.5) - 0.5) * 0.08 * a;
+    if haul > 0.3 && !matches!(nest.stage, Stage::Rain(_)) {
+        marks::effort_lines(st, l, x, yf, ym, haul, v.frame, ci);
+    }
+    let mut pen = None;
     for (k, ant_) in ants.iter().enumerate() {
         let spot = Spot {
             x,
@@ -324,44 +351,57 @@ fn chain(
             ci,
             wide,
         };
-        let (mut cx, mut cy, hang) = if brink {
-            spot.brink(l)
-        } else if reach {
-            spot.reach(a)
-        } else {
-            spot.hang(a, swing)
-        };
-        if !ant_.grips() && !brink {
-            cx += 0.28 * a;
-        }
-        // a newcomer walks in from up the leaf
-        let wi = walk_in(ant_.age);
-        cy -= wi * 2.5 * a;
-        cx += wi * 0.6 * a * if ci.is_multiple_of(2) { 1.0 } else { -1.0 };
+        let (cx, cy, hang, wi) = spot.place(l, [brink, reach], swing, tremble, ant_);
         let player = ant_.player();
-        let pose = Pose {
-            pull: ant_.effort.min(1.0) * if reach { 1.0 } else { 0.3 },
-            hang: if brink { 0.6 } else { hang },
-            limp: if ant_.grips() || brink { 0.0 } else { 1.0 },
-            walk: if wi > 0.0 { v.t * 2.5 } else { 0.0 },
-            t: v.t,
-            // each card cut by hand: no two quite the same size
-            scale: 0.93 + 0.1 * hash(ant_.seed as f32, 17.0),
-            tone: if player { 0.97 } else { 0.86 },
-            seed: ant_.seed,
-        };
-        let jitter = moving * (hash(v.frame, ant_.seed as f32) - 0.5) * 0.03 * a * ant_.effort;
+        let number = (v.number)(ant_.who);
+        let pose = pose_of(ant_, reach, brink, hang, wi, v, number);
         // and none quite square on the line
-        let tilt = (hash(ant_.seed as f32, 19.0) - 0.5) * if brink { 0.7 } else { 0.1 };
-        ant(
-            st,
-            dye,
-            [cx + jitter, cy],
-            [tilt.sin(), tilt.cos()],
-            a,
-            pose,
-        );
-        mark(st, dye, l, ant_, (v.number)(ant_.who), [cx, cy], work);
+        let tilt = (hash(ant_.seed as f32, 19.0) - 0.5) * if brink { 0.7 } else { 0.16 };
+        if let Some(p) = ant(st, dye, [cx, cy], [tilt.sin(), tilt.cos()], a, pose) {
+            if pen.is_none() || player {
+                pen = Some((p, player));
+            }
+        }
+        marks::mark(st, dye, l, nest, ant_, number, [cx, cy], ci, v, work);
+    }
+    pen
+}
+
+/// How one ant of a chain stands this exposure, and how much of it the pen has drawn in.
+fn pose_of(
+    ant_: &Ant,
+    reach: bool,
+    brink: bool,
+    hang: f32,
+    walk_in: f32,
+    v: &View,
+    number: Option<u8>,
+) -> Pose {
+    let player = ant_.player();
+    // the pen draws each in once it has walked on, the players' first
+    let late = if player {
+        0.0
+    } else {
+        0.5 * hash(ant_.seed as f32, 29.0)
+    };
+    let ink = if v.steady {
+        1.0
+    } else {
+        ((ant_.age - 0.5 - late) / 1.1).clamp(0.0, 1.0)
+    };
+    Pose {
+        pull: ant_.effort.min(1.0) * if reach { 1.0 } else { 0.3 },
+        hang: if brink { 0.6 } else { hang },
+        limp: if ant_.grips() || brink { 0.0 } else { 1.0 },
+        walk: if walk_in > 0.0 { v.t * 2.5 } else { 0.0 },
+        t: v.t,
+        // each card cut by hand: no two quite the same size
+        scale: 0.88 + 0.2 * hash(ant_.seed as f32, 17.0),
+        tone: if player { 0.97 } else { 0.86 },
+        seed: ant_.seed,
+        frame: v.frame,
+        ink,
+        mark: number.map(dye::player),
     }
 }
 
@@ -378,6 +418,34 @@ struct Spot {
 }
 
 impl Spot {
+    /// Where the ant stands this exposure (x, y, how freely it hangs, how far it still has to walk in).
+    fn place(
+        &self,
+        l: &Layout,
+        [brink, reach]: [bool; 2],
+        swing: f32,
+        tremble: f32,
+        ant_: &Ant,
+    ) -> (f32, f32, f32, f32) {
+        let a = l.a;
+        let (mut cx, mut cy, hang) = if brink {
+            self.brink(l)
+        } else if reach {
+            self.reach(a)
+        } else {
+            self.hang(a, swing)
+        };
+        cx += tremble * if self.k.is_multiple_of(2) { 1.0 } else { -0.6 };
+        if !ant_.grips() && !brink {
+            cx += 0.28 * a;
+        }
+        // a newcomer walks in from up the leaf
+        let wi = ((0.8 - ant_.age) / 0.8).clamp(0.0, 1.0);
+        cy -= wi * 2.5 * a;
+        cx += wi * 0.6 * a * if self.ci.is_multiple_of(2) { 1.0 } else { -1.0 };
+        (cx, cy, hang, wi)
+    }
+
     /// No ant holds another: each stands alone at the far leaf's edge, reaching into the gap.
     fn brink(&self, l: &Layout) -> (f32, f32, f32) {
         let kf = self.k as f32;
@@ -411,68 +479,5 @@ impl Spot {
         let cy = (self.yf - 0.3 * a + down as f32 * 0.95 * a).min(self.ym - 0.75 * a);
         let cx = self.x + swing * 0.12 * a * down as f32;
         (cx, cy, if cy > self.yf { 1.0 } else { 0.0 })
-    }
-}
-
-/// A player's ant is marked: its number chalked beside it, or a ring round a finger's own.
-fn mark(
-    st: &mut Stand,
-    dye: &mut Dye,
-    l: &Layout,
-    ant_: &Ant,
-    number: Option<u8>,
-    c: [f32; 2],
-    work: &mut Vec<[f32; 2]>,
-) {
-    let a = l.a;
-    let alpha = if ant_.grips() { 0.95 } else { 0.5 };
-    match ant_.who {
-        Who::Pad(_) => {
-            if let Some(n) = number {
-                // a card tag cut round, its number inked: the colourist leaves it white
-                let digits = if n >= 10 { 2.0 } else { 1.0 };
-                let th = 0.4 * a;
-                let tc = [c[0] + 0.5 * a, c[1] - 0.05 * a];
-                let tag = crate::stand::ellipse(
-                    tc,
-                    [0.2 * a + 0.13 * a * (digits - 1.0), 0.27 * a],
-                    0.0,
-                    16,
-                );
-                st.piece(
-                    &tag,
-                    tc,
-                    0.0,
-                    [
-                        if ant_.grips() { 0.97 } else { 0.7 },
-                        Kind::Paper as u32 as f32,
-                        0.0,
-                        600.0 + f32::from(n),
-                    ],
-                );
-                dye.wash(&tag, [1.0, 1.0, 1.0], 1.0, 0.03 * a, f32::from(n));
-                let w = th * 0.62 * digits * 1.05;
-                chalk::number(
-                    st,
-                    work,
-                    u32::from(n),
-                    [tc[0] - 0.5 * w, tc[1] - 0.5 * th],
-                    th,
-                    alpha,
-                    ant_.seed as f32,
-                    Kind::Ink,
-                );
-            }
-        }
-        Who::Hand => {
-            let ring: Vec<[f32; 2]> = (0..=24)
-                .map(|k| {
-                    let t = k as f32 / 24.0 * std::f32::consts::TAU + 0.3;
-                    [c[0] + 0.42 * a * t.cos(), c[1] + 0.6 * a * t.sin()]
-                })
-                .collect();
-            st.chalk(&ring, 0.06 * a, alpha, 3.0, Kind::Chalk, 0.96);
-        }
-        Who::Colony(_) => {}
     }
 }

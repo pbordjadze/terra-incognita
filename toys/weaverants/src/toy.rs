@@ -27,6 +27,8 @@ pub struct WeaverAnts {
     stand: Stand,
     dye: Dye,
     work: Vec<[f32; 2]>,
+    /// The room's ant numbers, for the finale.
+    crew: Vec<u8>,
     layout: Layout,
     forest: Vec<Vec<[f32; 2]>>,
     cloud: Vec<Vec<[f32; 2]>>,
@@ -44,6 +46,8 @@ pub struct WeaverAnts {
     /// A pad's memory of the world: its last stage and movement, and when it last buzzed.
     was: (u8, i8),
     buzzed: f64,
+    /// A pad's plucks still to play (when, the note).
+    pending: Vec<(f64, f32)>,
 }
 
 impl WeaverAnts {
@@ -144,7 +148,25 @@ impl WeaverAnts {
                     pan: 0.0,
                 });
             }
+            // the nest done: every phone plucks its own arpeggio, so the room plays the last chord together
+            if st == 3 && self.was.0 != 3 {
+                ctx.feel(Haptic::Firm);
+                let c = music::CHORDS[7];
+                let up = if number % 2 == 1 { 12.0 } else { 0.0 };
+                for (k, m) in [c[1], c[2], c[3], c[1] + 12.0].iter().enumerate() {
+                    let at = t + 0.12 * k as f64 + 0.03 * f64::from(number % 4);
+                    self.pending.push((at, m + up));
+                }
+            }
             self.was = (st, m);
+        }
+        while let Some(i) = self.pending.iter().position(|p| p.0 <= t) {
+            let (_, midi) = self.pending.swap_remove(i);
+            self.sound.hit(Hit::Pizz {
+                midi,
+                vel: 0.55,
+                pan: 0.0,
+            });
         }
         let (midi, body) = music::desk(h, number);
         let pulling = matches!(stage_of(st), Stage::Pull | Stage::Weave);
@@ -174,9 +196,12 @@ impl Toy for WeaverAnts {
         let ppp = ctx.ppp;
         let layout = Layout::new(size, ppp as f32);
         let mut nest = Nest::new(layout.slots, 0x00da_17ee);
-        // it opens on the colony already at a seam, the leaf partly come
-        for _ in 0..(24 * 30) {
+        // it opens on the colony already at a seam, the leaf a third come and coming now
+        for _ in 0..(60 * 30) {
             nest.step(1.0 / 30.0);
+            if nest.progress() > 0.3 && nest.moving() < 0 {
+                break;
+            }
         }
         nest.events.clear();
         Ok(WeaverAnts {
@@ -187,6 +212,7 @@ impl Toy for WeaverAnts {
             stand: Stand::new(ppp as f32),
             dye: Dye::new(ppp as f32),
             work: Vec::with_capacity(256),
+            crew: Vec::with_capacity(16),
             layout,
             forest: chalk::forest(1.0),
             cloud: chalk::cloud(),
@@ -202,6 +228,7 @@ impl Toy for WeaverAnts {
             role: Role::Alone,
             was: (0, 0),
             buzzed: 0.0,
+            pending: Vec::with_capacity(8),
         })
     }
 
@@ -289,6 +316,8 @@ impl Toy for WeaverAnts {
                 &mut self.work,
             );
         } else if let Stage::Done(s) = self.nest.stage {
+            self.crew.clear();
+            self.crew.extend(self.screen.ants.values().copied());
             finale::draw(
                 &mut self.stand,
                 &mut self.dye,
@@ -297,6 +326,7 @@ impl Toy for WeaverAnts {
                 t,
                 frame,
                 self.nest.built,
+                &self.crew,
                 &self.forest,
                 &mut self.work,
             );
@@ -339,16 +369,15 @@ impl Toy for WeaverAnts {
         }
         let [w, h] = self.points();
         let away = self.pad.away(&ctx.together, self.t);
-        let lines = pad::words(
-            self.pad.world.as_ref(),
-            self.pad.mine(&ctx.together),
-            self.effort(),
-            away,
-        );
+        let lines = pad::words(self.pad.world.as_ref(), self.effort(), away);
+        if lines.is_empty() {
+            return None;
+        }
+        let top = f64::from(pad::FOOT) * h + 12.0;
         Some(Label {
-            at: [18.0, 0.3 * h, 0.44 * w, 0.34 * h],
+            at: [18.0, top, w - 36.0, h - top - 8.0],
             alpha: 1.0,
-            dark: false,
+            dark: true,
             lines,
         })
     }

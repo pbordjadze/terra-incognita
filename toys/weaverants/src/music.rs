@@ -1,6 +1,6 @@
 //! The pianist at the screen, and what each desk of strings plays: a slow waltz in G whose harmony walks up
 //! a chord as the gap closes by an eighth (back down when it springs open), an agitato on a diminished
-//! seventh while the leaf slips, a run up when it gives, a cadence for each woven seam and a flourish for a
+//! seventh while the leaf slips, quicker and louder the harder the room hauls, a run up when it gives, a cadence for each woven seam and a flourish for a
 //! finished nest; under the rain, the effects man's thunder.
 
 use crate::sim::{Event, Nest, Stage, Who};
@@ -111,11 +111,21 @@ impl Pianist {
             self.next = t;
         }
         let slipping = nest.moving() > 0 && matches!(nest.stage, Stage::Pull);
-        let step = if slipping { BEAT / 4.0 } else { BEAT };
+        // the harder the room hauls, the quicker and louder the pianist plays: the room hears its own pull
+        let haul = if matches!(nest.stage, Stage::Pull | Stage::Weave) {
+            ((nest.tension - 0.6) / 1.2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let step = if slipping {
+            BEAT / 4.0
+        } else {
+            BEAT / (1.0 + 0.45 * f64::from(haul))
+        };
         if t >= self.next {
             self.next = t.max(self.next) + step;
             self.beat = self.beat.wrapping_add(1);
-            let soft = if quiet { 0.5 } else { 1.0 };
+            let soft = if quiet { 0.5 } else { 1.0 } * (0.85 + 0.35 * haul);
             if slipping {
                 // the agitato: the diminished seventh's tremolo, bass and treble in turn
                 let k = (self.beat % 4) as usize;

@@ -8,9 +8,10 @@
 //! nest; every phone that scans its code is one ant in a chain, held and pulled down in the hand, its pull
 //! felt and heard there (`room.rs`, `pad.rs`). Alone it is whole: the colony pulls, and a finger is one more.
 //!
-//! Drawn as Harry Julius made *Cartoons of the Moment* for the Australasian Gazette (Sydney, 1915–16): cut
-//! paper and chalk on a board under the camera, shot a frame at a time, the print coloured by hand
-//! (`stand.rs`, `chalk.rs`, `ant.rs`, `scene.rs`, `camera.rs`, `dye.rs`). The sound is the picture palace's
+//! Drawn as Harry Julius made *Cartoons of the Moment* for the Australasian Gazette (Sydney, 1915–16): white
+//! cut-outs on a dark board, filled in by the artist's hand as the camera watches, moved only in their
+//! jointed parts and laid down again by hand for each exposure, a frame at a time; the print coloured by
+//! hand (`stand.rs`, `hand.rs`, `chalk.rs`, `ant.rs`, `scene.rs`, `camera.rs`, `dye.rs`). The sound is the picture palace's
 //! piano and strings (`sound.rs`, `music.rs`).
 
 pub mod ant;
@@ -18,8 +19,11 @@ pub mod camera;
 pub mod chalk;
 pub mod dye;
 pub mod finale;
+pub mod hand;
+pub mod marks;
 pub mod music;
 pub mod pad;
+pub mod plan;
 pub mod room;
 pub mod scene;
 pub mod sim;

@@ -130,6 +130,40 @@ impl Dye {
     }
 }
 
+impl Dye {
+    /// Every wash since `from` slid by `d`, with the sheet under it.
+    pub fn slide(&mut self, from: usize, d: [f32; 2]) {
+        for v in self.verts.iter_mut().skip(from) {
+            v.pos[0] += d[0];
+            v.pos[1] += d[1];
+            v.q[0] += d[0];
+            v.q[1] += d[1];
+        }
+    }
+}
+
+/// The players' own colours, by ant number: aniline dyes a colourist kept on the bench, none of them the
+/// leaves' green or the ants' own orange, each strong enough to find from across a room.
+pub const PLAYERS: [[f32; 3]; 12] = [
+    [0.22, 0.42, 1.0],  // ultramarine
+    [1.0, 0.2, 0.62],   // magenta
+    [1.0, 0.9, 0.12],   // chrome yellow
+    [0.58, 0.3, 0.95],  // violet
+    [0.15, 0.85, 0.95], // cyan
+    [0.95, 0.12, 0.14], // scarlet
+    [1.0, 0.62, 0.8],   // rose
+    [0.1, 0.55, 0.62],  // teal
+    [0.75, 0.9, 1.0],   // ice blue
+    [0.55, 0.22, 0.4],  // claret
+    [0.98, 0.98, 0.98], // left white
+    [0.45, 0.32, 0.2],  // sepia
+];
+
+/// The colour of ant number `n` (1-based).
+pub fn player(n: u8) -> [f32; 3] {
+    PLAYERS[(usize::from(n.max(1)) - 1) % PLAYERS.len()]
+}
+
 fn signed_area(p: &[[f32; 2]]) -> f32 {
     let n = p.len();
     (0..n)
