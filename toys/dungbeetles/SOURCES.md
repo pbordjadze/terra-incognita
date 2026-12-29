@@ -34,7 +34,7 @@ steering by the Milky Way. Everything is made by code; nothing is bundled or fet
 ### What is the toy's, not the beetles'
 
 - Two players and the score. A finger chooses a beetle's bearing; real beetles choose their own.
-- The numbers: no meeting at the pile for the round's first 2.2 s, the first dance 1.1 s, rolling speed (64 points a second), the compass's drift (0.16 rad/√s under the stars, 1.5
+- The numbers: the veld's own player raids no one in the round's first 2.2 s, the first dance 1.1 s, rolling speed (64 points a second), the compass's drift (0.16 rad/√s under the stars, 1.5
   under full cloud, set so a crossing under cloud takes about three times as long), the drift at which a beetle
   stops to dance again (0.55 rad), and a dance of 0.55 s (the real ones at the pile last 5.7 s on average).
 - A dance under the Milky Way sets the bearing right; under cloud it guesses (the study shows the result, a

@@ -43,7 +43,8 @@ pub const LOST: f64 = 0.55;
 pub const DANCE_S: f64 = 0.55;
 /// The round's first dance, on top of the fresh ball at the pile, is shown longer (seconds).
 pub const DANCE_FIRST: f64 = 1.1;
-/// No one meets at the pile for this long after the go: the round opens with both rolling (seconds).
+/// The veld's own player doesn't raid for this long after the go: the round opens with both rolling
+/// (seconds).
 pub const OPENING_S: f64 = 2.2;
 /// Points kept of each seat's rolled path, for the measurer's inking of the winning track.
 pub const PATH: usize = 400;
@@ -105,6 +106,8 @@ pub struct Game {
     pub balls: Vec<Ball>,
     pub wrestle: Option<Wrestle>,
     pub cooldown: f64,
+    /// Seconds of the round's opening still to go (`OPENING_S`).
+    pub opening: f64,
     pub cloud: Cloud,
     /// How much of the Milky Way the cloud covers (0..1), as the beetles see it.
     pub cover: f64,
@@ -155,6 +158,7 @@ impl Game {
             balls: Vec::with_capacity(BALLS),
             wrestle: None,
             cooldown: 0.0,
+            opening: 0.0,
             cloud: Cloud {
                 at: [-1e4, -1e4],
                 half: [1.0, 1.0],
@@ -304,7 +308,7 @@ impl Game {
                 self.beetles[i].doing = Doing::Dancing { left: DANCE_FIRST };
             }
         }
-        self.cooldown = OPENING_S;
+        self.opening = OPENING_S;
     }
 
     pub fn start_dance(&mut self, i: usize) {
@@ -347,6 +351,7 @@ impl Game {
     pub fn step(&mut self, dt: f64) -> Option<usize> {
         let dt = dt.clamp(0.0, 0.05);
         self.cooldown = (self.cooldown - dt).max(0.0);
+        self.opening = (self.opening - dt).max(0.0);
         self.age_bearings(dt);
         self.sky(dt);
         for i in 0..2 {
