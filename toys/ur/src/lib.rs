@@ -318,8 +318,11 @@ impl Toy for Ur {
                 }
             }
         }
+        // the phone is felt only once someone plays: playing itself, it stays still in the hand
+        let felt = self.table.human.iter().any(|&h| h);
         for c in std::mem::take(&mut self.table.cues) {
             match c {
+                _ if !felt => {}
                 Cue::Land { .. } | Cue::Strum { .. } => ctx.feel(Haptic::Firm),
                 Cue::Capture { .. } => ctx.feel(Haptic::Thud),
                 Cue::Knock { hard, .. } if hard > 700.0 => ctx.feel(Haptic::Tick),

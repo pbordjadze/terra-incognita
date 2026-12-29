@@ -5,10 +5,10 @@ use toy_kit::info::Exhibit;
 pub const DEMO: &str = "Flick the four dice on your side, then slide a piece along.";
 
 pub const RULES: &[&str] = &[
-    "The Royal Game of Ur, from the graves at Ur in Iraq, about 2600 BC: seven pieces each race along the board and off it.",
-    "Throw four dice and count the white tips up. Land on a rosette and throw again; on the middle one, no one can knock you off.",
+    "From the royal graves at Ur, about 2600 BC: race seven pieces along the board and off.",
+    "Throw four dice; the white tips up are the throw. A rosette throws again, and on the middle one no piece can be knocked off.",
     "Land on a piece in the middle row and it goes back to start. A piece leaves only with the exact throw.",
-    "The rules are above. Flick the dice; lift a piece to see where it may go. Each side of the table is a player.",
+    "The rules are above. Lift a piece to see where it may go. Each end is a player.",
 ];
 
 pub const SWITCHES: [&str; 3] = [

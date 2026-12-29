@@ -416,7 +416,7 @@ impl Synth for Voice {
             } else {
                 self.burst = 0.0;
             }
-            let (l, r) = (soft(l), soft(r));
+            let (l, r) = (soft(l * LEVEL), soft(r * LEVEL));
             if ch == 1 {
                 frame[0] = 0.5 * (l + r);
             } else {
@@ -430,10 +430,19 @@ impl Synth for Voice {
     }
 }
 
-/// Held under 1 without a hard edge.
+/// The mix's level into the limiter (to about -16 LUFS over a game).
+const LEVEL: f32 = 3.5;
+
+/// Straight below 0.6, then bent smoothly toward 0.95, never past it.
 fn soft(x: f32) -> f32 {
-    let y = x.clamp(-3.0, 3.0);
-    y / (1.0 + y.abs() * 0.3)
+    let a = x.abs();
+    if a <= 0.6 {
+        return x;
+    }
+    let over = (a - 0.6) / 0.4;
+    // a rational tanh: odd, smooth, under 1
+    let t = over * (27.0 + over * over) / (27.0 + 9.0 * over * over);
+    (0.6 + 0.35 * t.min(1.0)).copysign(x)
 }
 
 #[cfg(test)]
