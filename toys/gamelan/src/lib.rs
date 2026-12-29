@@ -144,7 +144,7 @@ impl Gamelan {
             if let Some(s) = self.scratch.first().copied() {
                 let lit = (1.0 - (s.pos - self.cycle.beat) / ahead).clamp(0.0, 1.0) as f32;
                 let mine = !self.table.toys(part);
-                let lit = if mine { lit } else { lit * 0.55 };
+                let lit = if mine { lit } else { lit * 0.32 };
                 self.pieces.of(s.inst, |p| p.lit = p.lit.max(lit));
                 if part == Part::Saron {
                     self.pieces.mallet.1 = lit;

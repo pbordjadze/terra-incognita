@@ -92,7 +92,7 @@ pub fn sorot(b: &mut Brush, c: [f32; 2], r: f32, lit: f32, spin: f32) {
         return;
     }
     let n = 14;
-    let len = r * (0.18 + 0.55 * lit);
+    let len = r * (0.1 + 0.6 * lit);
     for (step, col) in [(0.0, GOLD[0]), (0.35, GOLD[1])] {
         b.paint(col);
         for k in 0..n {
