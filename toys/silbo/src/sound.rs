@@ -400,7 +400,8 @@ impl Synth for Voice {
             // one optical track carries it all (mono's band and hiss), the pan kept for the phone
             let mid = self.track.tick(0.5 * (l + r), sr) * 2.4;
             let side = 0.5 * (l - r) * 1.4;
-            put(frame, soft(mid + side) * 0.95, soft(mid - side) * 0.95);
+            // near -16 LUFS through a game
+            put(frame, soft(mid + side) * 0.6, soft(mid - side) * 0.6);
         }
     }
 }
