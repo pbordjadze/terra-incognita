@@ -347,10 +347,15 @@ impl Party {
             .filter(|w| matches!(w.state, State::Walking | State::Stuck(..)))
             .min_by(|a, b| a.s.total_cmp(&b.s));
         let n = self.out() as f32;
-        // (but not when the finger, or the guide's own sense, leads back toward them)
-        let waiting = hind.is_some_and(|w| {
-            self.s_guide() - w.s > (n + 3.0) * GAP && dist(t, w.at) >= dist(self.guide, w.at)
-        });
+        // (but not when the finger, or the guide's own sense, leads back toward them, or to one stuck)
+        let to_stuck = self
+            .walkers
+            .iter()
+            .any(|w| matches!(w.state, State::Stuck(..)) && dist(t, w.at) < BESIDE);
+        let waiting = !to_stuck
+            && hind.is_some_and(|w| {
+                self.s_guide() - w.s > (n + 3.0) * GAP && dist(t, w.at) >= dist(self.guide, w.at)
+            });
         if d < 0.004 || waiting {
             return;
         }

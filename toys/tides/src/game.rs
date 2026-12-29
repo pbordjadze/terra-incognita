@@ -654,11 +654,17 @@ mod tests {
         let dt = 1.0 / 24.0;
         let lerp =
             |a: [f32; 2], b: [f32; 2], f: f32| [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-        let (east, ford, mount) = ([-0.5, 1.6], [0.1, 2.3], [0.3, 5.68]);
+        // the plans' anchors: the Sée's channel where the walk meets it, east of the walk, the Mount's foot
+        let ford = (0..crate::bay::NV)
+            .map(|j| [0.1, crate::bay::V0 + (j as f32 + 0.5) * crate::bay::dv()])
+            .find(|p| p[1] > 1.0 && crate::bay::cell(*p).is_some_and(|c| g.bay.river[c] > 0.2))
+            .unwrap_or([0.1, 2.2]);
+        let (east, mount) = ([-0.5, 1.6], [0.3, 5.68]);
+        let start = g.mine.guide;
         for i in 0..(45 * 24) {
             let t = i as f32 * dt;
             let at = if (4.0..7.0).contains(&t) {
-                Some(lerp(g.mine.guide, east, 0.1))
+                Some(lerp(start, east, (t - 4.0) / 3.0))
             } else if (8.0..12.0).contains(&t) {
                 Some(lerp(east, ford, (t - 8.0) / 4.0))
             } else if (14.0..23.0).contains(&t) {
