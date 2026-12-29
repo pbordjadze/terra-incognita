@@ -156,6 +156,8 @@ pub struct Lesson {
     /// a go just ended (score) or began (for the playtest's note)
     pub ended: Option<u32>,
     pub began: bool,
+    /// a go was begun afresh: what was planned for the old one is to be dropped
+    pub fresh: bool,
     hand: u8,
     ji_hand: u8,
     /// how the student answering by itself will do, slot by slot
@@ -194,6 +196,7 @@ impl Lesson {
             judged: None,
             ended: None,
             began: false,
+            fresh: false,
             hand: 0,
             ji_hand: 0,
             ghost: [Mark::Open; SLOTS],
@@ -406,6 +409,7 @@ impl Lesson {
         };
         self.next = None;
         self.out.clear();
+        self.fresh = true;
         self.plan_bar(self.bar);
         self.began = you;
     }
@@ -421,6 +425,11 @@ impl Lesson {
                 self.ended = Some(self.score);
             }
             let nb = self.following();
+            if nb.part == Part::Answer {
+                // the answer's slate is wiped as its bar is planned, so a stroke a little early counts
+                self.marks = [Mark::Open; SLOTS];
+                self.extras = 0;
+            }
             self.plan_bar(nb);
             self.next = Some(nb);
         }
@@ -429,10 +438,6 @@ impl Lesson {
             self.next = None;
             self.ji_missed = 0;
             self.ji_hit = [false; SLOTS];
-            if nb.part == Part::Answer {
-                self.marks = [Mark::Open; SLOTS];
-                self.extras = 0;
-            }
             if nb.part == Part::Rest {
                 self.rests += 1;
             }
@@ -576,7 +581,7 @@ mod tests {
         let start = l.bar.start;
         let len = l.bar.len;
         // count in, call: then answer the phrase on time
-        run_to(&mut l, 0.0, start + 2.0 * len + 0.01);
+        run_to(&mut l, 0.0, start + 2.0 * len + 0.05);
         assert_eq!(l.bar.part, Part::Answer);
         let bar = l.bar;
         for i in 0..SLOTS {
@@ -593,8 +598,44 @@ mod tests {
     fn doing_nothing_ends_the_go() {
         let mut l = Lesson::new(0.0, 5);
         l.strike(0.0, Kind::Don, [0.0; 2], 0.8);
-        run_to(&mut l, 0.0, 60.0);
+        run_to(&mut l, 0.0, 24.0);
         assert_eq!(l.ended, Some(0));
         assert_eq!(l.bar.part, Part::Rest);
+    }
+}
+
+#[cfg(test)]
+mod plan_tests {
+    use super::*;
+
+    /// Prints a perfect player's taps for the start plan (its first touch at 9 s): `cargo test -p taiko
+    /// --lib perfect_taps -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn perfect_taps() {
+        let mut l = Lesson::new(0.0, 0x5AD0);
+        l.bar.start = -l.bar.len * 0.6;
+        let mut t = 0.0;
+        let mut done = 0;
+        let mut first = true;
+        while t < 30.0 {
+            l.update(t);
+            if first && t >= 9.0 {
+                l.strike(9.0, Kind::Don, [0.0; 2], 0.9);
+                first = false;
+            }
+            if !first && l.bar.part == Part::Answer && l.bar.start > done as f64 {
+                let bar = l.bar;
+                for i in 0..SLOTS {
+                    if let Some(k) = l.phrase[i] {
+                        let at = bar.at(i) + 0.012;
+                        println!("{at:.3} {}", if k == Kind::Don { "don" } else { "ka" });
+                        l.strike(at, k, [0.0; 2], 0.9);
+                    }
+                }
+                done = bar.end() as i64;
+            }
+            t += 1.0 / 120.0;
+        }
     }
 }

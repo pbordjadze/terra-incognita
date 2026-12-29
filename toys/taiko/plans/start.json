@@ -1,6 +1,9 @@
-{ "_": "Left alone: the shime keeps the ji, the sensei calls a bar on the big drum and the student answers it, the phrase growing; then a finger takes the drum and answers for itself.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 24,
+{ "_": "Left alone: the shime keeps the ji, the sensei calls a bar on the big drum and a student answers by itself, the phrase growing. At 9 s a finger takes the drum: a count, the call, and three clean answers (each a red seal), the phrase growing from two strokes to four.", "size": [1179, 2556], "ppp": 3, "seconds": 27, "fps": 24,
   "events": [
-    { "t": 9.0, "tap": "don" }, { "t": 9.65, "tap": "don" }, { "t": 10.3, "tap": "ka" }, { "t": 10.95, "tap": "don" }
+    { "t": 9.0, "tap": "don" },
+    { "t": 14.279, "tap": "don" }, { "t": 15.584, "tap": "don" },
+    { "t": 19.414, "tap": "don" }, { "t": 20.046, "tap": "don" }, { "t": 20.678, "tap": "don" },
+    { "t": 24.39, "tap": "don" }, { "t": 25.002, "tap": "don" }, { "t": 25.308, "tap": "don" }, { "t": 25.614, "tap": "don" }
   ],
-  "film": { "from": 0.0, "to": 20.0, "every": 0.041666667, "fingers": true },
-  "shots": [0.1, 1.0, 3.0, 6.0, 9.05, 12.0, 16.0], "audio": true }
+  "film": { "from": 0.0, "to": 27.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.1, 1.0, 3.0, 6.0, 9.05, 13.0, 15.6, 20.7, 26.5], "audio": true }

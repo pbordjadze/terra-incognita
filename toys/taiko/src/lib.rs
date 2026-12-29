@@ -106,6 +106,11 @@ impl Taiko {
 
     /// The toy's own strokes: sent ahead to the sound, struck in the picture when their time comes.
     fn schedule(&mut self, t: f64) {
+        if self.lesson.fresh {
+            // a new go: the old one's planned strokes are dropped (those already sent still ring, and are seen)
+            self.lesson.fresh = false;
+            self.ahead.clear();
+        }
         self.ahead.append(&mut self.lesson.out);
         let mut i = 0;
         while i < self.ahead.len() {
@@ -212,7 +217,7 @@ impl Taiko {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The red seals, one for each clean answer, stamped down the right margin of the big drum's half.
+    /// The red seals, one for each clean answer, stamped down the right margin under the page's row.
     fn stamp_seals(&mut self) {
         let l = &self.lesson;
         let n = if matches!(l.bar.part, Part::Rest) && l.score == 0 {

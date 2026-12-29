@@ -308,7 +308,8 @@ impl Voice {
                 1 => 0.55,
                 _ => 0.3,
             };
-            let pair = if i == 1 { 0.7 } else { 1.0 };
+            // the heads moving apart push the air two ways at once: heard weaker than the heads together
+            let pair = if i == 1 { 0.32 } else { 1.0 };
             let amp = head * shape * contact(f, tau) * radiate * pair;
             v.modes[n] = Mode {
                 re: 0.0,
@@ -399,7 +400,9 @@ const VOICES: usize = 14;
 /// A small open-air room: Ogi's stage among the pines, one echo off the hill behind and a short tail
 /// (comb and all-pass filters, Schroeder's way), sized for the rate in `prepare`.
 struct Air {
-    combs: [(Vec<f32>, usize, f32); 4],
+    /// each comb: its line, where it is, its feedback, and the low-pass in its loop (the air and the pines
+    /// take the highs first, so the tail darkens instead of ringing)
+    combs: [(Vec<f32>, usize, f32, f32); 4],
     alls: [(Vec<f32>, usize); 2],
     echo: (Vec<f32>, usize),
     lp: f32,
@@ -408,13 +411,13 @@ struct Air {
 impl Air {
     fn new(rate: f32) -> Air {
         let n = |ms: f32| ((ms * 0.001 * rate) as usize).max(8);
-        let comb = |ms: f32, g: f32| (vec![0.0; n(ms)], 0, g);
+        let comb = |ms: f32, g: f32| (vec![0.0; n(ms)], 0, g, 0.0);
         Air {
             combs: [
-                comb(29.7, 0.78),
-                comb(37.1, 0.76),
-                comb(41.1, 0.75),
-                comb(43.7, 0.73),
+                comb(29.7, 0.7),
+                comb(37.1, 0.68),
+                comb(41.1, 0.67),
+                comb(43.7, 0.65),
             ],
             alls: [(vec![0.0; n(5.0)], 0), (vec![0.0; n(1.7)], 0)],
             echo: (vec![0.0; n(118.0)], 0),
@@ -424,9 +427,10 @@ impl Air {
 
     fn tick(&mut self, x: f32) -> f32 {
         let mut y = 0.0;
-        for (buf, i, g) in &mut self.combs {
+        for (buf, i, g, lp) in &mut self.combs {
             let d = buf[*i];
-            buf[*i] = rest(x + d * *g);
+            *lp = rest(d * 0.6 + *lp * 0.4);
+            buf[*i] = rest(x + *lp * *g);
             *i = (*i + 1) % buf.len();
             y += d;
         }
