@@ -414,9 +414,9 @@ impl Toy for Pisa {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "The ground under the tower is soft, softest to the south. The more it leans, the harder it presses down its low side.",
-            "Building stopped for a century after the third storey, and the clay firmed. After the bell chamber the clay crept south for six centuries. The rules are above.",
-            "Tilt the phone, or drag, to lay each storey back against the lean. Tap the ground on the high side to draw soil from under it. Keep it standing to the end, then pass the phone.",
+            "The ground under the tower is soft, softest to the south. The more it leans, the harder it presses its low side.",
+            "Building stopped for a century after the third storey, and the clay firmed. After the bell chamber, the clay crept south for centuries. The rules are above.",
+            "Tilt the phone, or drag, to lay each storey back against the lean. Tap the ground on the high side to draw soil out. Keep it standing to the end, then pass the phone.",
         ]))
     }
 

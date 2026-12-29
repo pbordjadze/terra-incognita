@@ -352,9 +352,20 @@ impl Game {
         self.called = self.played;
         if self.played {
             let heap = self.tower.fall.as_ref().map(|f| {
+                // (brought down at once, a storey still in the air is laid where it was going)
                 f.pieces
                     .iter()
-                    .map(|p| ([p.mid[0], p.mid[1] - f.lawn], p.angle))
+                    .map(|p| {
+                        if p.resting {
+                            return ([p.mid[0], p.mid[1] - f.lawn], p.angle);
+                        }
+                        let q = std::f32::consts::FRAC_PI_2;
+                        let flat = (p.angle / q).round() * q;
+                        let (sn, cs) = flat.sin_cos();
+                        let y = p.kind.r() * sn.abs() + 0.5 * p.kind.h() * cs.abs();
+                        ([p.mid[0], y], flat)
+                    })
+                    .map(|(m, a)| (m, a.rem_euclid(std::f32::consts::TAU)))
                     .collect()
             });
             self.keep(Some(heap.unwrap_or_default()));
@@ -478,8 +489,8 @@ fn mark(p: &str) -> Option<Mark> {
         if let (Some(x), Some(y), Some(a)) = (bits.next(), bits.next(), bits.next()) {
             let (x, y, a) = (finite(x)?, finite(y)?, finite(a)?);
             heap.push((
-                [x.clamp(-90.0, 90.0), y.clamp(-10.0, 40.0)],
-                a.clamp(-20.0, 20.0),
+                [x.clamp(-300.0, 300.0), y.clamp(-10.0, 60.0)],
+                a.clamp(-7.0, 7.0),
             ));
         }
     }
