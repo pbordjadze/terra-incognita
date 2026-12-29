@@ -2,9 +2,10 @@
 //! the room); drawn as the set, the cel and the camera; sounded.
 
 use crate::chorus::{self, Chorus, Who, PLAYERS};
+use crate::pad::{self, PadMoment};
 use crate::room::{Clock, FromPad, World};
 use crate::sound::{ChirpSound, Sound};
-use crate::stage::{self, Framing, Layout, Moment, PadMoment};
+use crate::stage::{self, Framing, Layout, Moment};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::chrome::Haptic;
 use toy_kit::paint::Painter;
@@ -24,6 +25,9 @@ const HELLO_S: f64 = 3.0;
 /// A touch that moves more than this (points) is a drag of the temperature, and how many °F a point.
 const DRAG_PT: f64 = 12.0;
 const F_PER_PT: f32 = 0.06;
+/// How fast the turntable turns (radians a second): once round in about nine minutes, so the shrubs at its
+/// rim cross the frame in a minute or so and the hill by the axis hardly moves.
+const TURN_PER_S: f32 = 0.0115;
 
 /// The pulses' rate at `f` °F (Walker: about 52 a second at 25 °C, 77 °F), in step with Dolbear's chirps.
 pub fn pulse_rate(f: f32) -> f32 {
@@ -35,9 +39,9 @@ pub fn chirp_len(f: f32) -> f32 {
     (8.0 + 0.9) / pulse_rate(f).max(5.0)
 }
 
-/// The tone at `f` °F (Hz): 2.7 to 2.9 kHz at 25 °C, a little lower as it cools.
+/// The tone at `f` °F (Hz): Walker's carrier, 2.7 kHz at 25 °C, a little lower as it cools.
 pub fn tone(f: f32) -> f32 {
-    (2800.0 + 9.0 * (f - 77.0)).clamp(2300.0, 3100.0)
+    (2700.0 + 9.0 * (f - 77.0)).clamp(2300.0, 3000.0)
 }
 
 struct Finger {
@@ -90,10 +94,10 @@ pub struct Crickets {
     rng: chorus::Rng,
 }
 
-/// How large the painted set is made for a view of `w`×`h`: at most about a 1080p screen's, since the cards
-/// are soft paint (the cel and the camera stay at the view's size); a 4K TV's set costs a quarter as much.
+/// How large the painted set is made for a view of `w`×`h`: at most 1280 pixels across, since the models
+/// are photographed a little soft (the cel and the camera stay at the view's size).
 fn set_size(w: u32, h: u32) -> [u32; 2] {
-    let k = (2200.0 / w.max(h).max(1) as f32).min(1.0);
+    let k = (1280.0 / w.max(h).max(1) as f32).min(1.0);
     [
         ((w as f32 * k) as u32).max(1),
         ((h as f32 * k) as u32).max(1),
@@ -260,14 +264,33 @@ impl Crickets {
             self.sound.beat();
         }
         self.beat_was = b;
-        let band = ((self.chorus.unison - 0.72) / 0.18).clamp(0.0, 1.0)
-            * if self.chorus.day() { 0.0 } else { 1.0 };
+        let (band, tune) = self.band();
         self.sound
-            .set(band, 1.0, self.chorus.night().min(1.0) as f32);
+            .set(band, tune, 1.0, self.chorus.night().min(1.0) as f32);
         if screen && t - self.world_at >= WORLD_S {
             self.world_at = t;
             ctx.together.send(self.world().text());
         }
+    }
+
+    /// How much of the band plays, and of its tune (0..1). With no one playing, the field's own unison
+    /// keeps a quiet bass and brushes going; once anyone plays, the band follows the players: each one
+    /// keeping the beat brings more of it in, the tune only with half the room in time, and a player who
+    /// stops tapping takes their share away. Trying is what makes the music.
+    fn band(&self) -> (f32, f32) {
+        if self.chorus.day() {
+            return (0.0, 0.0);
+        }
+        let field = ((self.chorus.together - 0.72) / 0.18).clamp(0.0, 1.0);
+        let (here, keeping) = self.chorus.room(self.t);
+        if here == 0 {
+            return (0.4 * field, 0.0);
+        }
+        let share = keeping as f32 / here as f32;
+        (
+            field * (0.25 + 0.75 * share),
+            ((share - 0.4) / 0.4).clamp(0.0, 1.0),
+        )
     }
 
     /// The field's chirps (and this device's own, sounded already at the touch) to the sound.
@@ -349,10 +372,9 @@ impl Crickets {
         for n in ctx.together.take_news() {
             match n {
                 News::Joined(_) | News::Came(_) => self.pad.hello_at = -100.0,
-                News::Parted => {
-                    self.pad.world = None;
-                    self.pad.clock.forget();
-                }
+                // the screen gone: its last world kept (this phone keeps its cricket, name and colour while
+                // it waits), its clock forgotten
+                News::Parted => self.pad.clock.forget(),
                 News::Went(_) => {}
             }
         }
@@ -377,66 +399,38 @@ impl Crickets {
         // the chorus runs here too, unseen, so a phone whose screen is away has a night to go on with
         self.chorus.step(t, dt);
         self.chorus.take_chirps();
-        self.sound.set(0.0, 0.0, 0.0);
+        self.sound.set(0.0, 0.0, 0.0, 0.0);
     }
 
-    /// The phone's words: whose cricket it is, and how it is doing.
-    fn pad_words(&self, ctx: &Ctx) -> (Vec<String>, String) {
-        let size = self.size[0] as f32 * 0.052;
-        let most = self.size[0] as f32 * 0.88;
+    /// The phone's words: its cricket's name (its colour and mark), and one line at the bottom.
+    fn pad_words(&self, ctx: &Ctx) -> (Option<String>, String) {
         let away = ctx.together.screen().is_none() || self.t - self.pad.heard_at > 3.0;
-        let Some(w) = self.pad.world.as_ref().filter(|_| !away) else {
-            return (
-                letters_wrap("Waiting for the big screen.", size, most),
-                "Tap to chirp.".into(),
-            );
+        let Some(w) = self.pad.world.as_ref() else {
+            return (None, "Waiting for the big screen".into());
         };
-        let me = self.my_seat.and_then(|s| w.part(s));
-        let Some((slot, streak, _)) = me else {
-            return (
-                letters_wrap("Finding you a leaf.", size, most),
-                "Tap to chirp.".into(),
-            );
+        let Some((slot, streak, _)) = self.my_seat.and_then(|s| w.part(s)) else {
+            let wait = if away {
+                "Waiting for the big screen"
+            } else {
+                "Finding you a leaf"
+            };
+            return (None, wait.into());
         };
-        let (_, colour) = stage::flower_of(slot as usize);
-        let twin = w.s.iter().any(|(k, p)| {
-            Some(k.as_str()) != self.my_seat.map(|s| s.to_string()).as_deref()
-                && p.0 != slot
-                && stage::flower_of(p.0 as usize).1 == colour
-        });
-        let x = self
-            .layout
-            .slots
-            .get(slot as usize)
-            .map(|_| slot_side(slot as usize));
-        let side = match (twin, x) {
-            (true, Some(true)) => " on the left",
-            (true, Some(false)) => " on the right",
-            _ => "",
-        };
-        let top = letters_wrap(
-            &format!("You are the cricket by the {colour} flower{side}."),
-            size,
-            most,
-        );
-        let bottom = if w.n >= 1.0 {
-            "Day. The crickets wait for dusk.".to_string()
-        } else if streak >= 3 {
-            format!("In time. {streak} in a row.")
+        let (_, colour, mark) = stage::coat_of(slot as usize);
+        let name = Some(format!("{colour} {}", mark.name()));
+        // its own last chirp a while ago: the screen's count is old news
+        let lately = self.t - self.pad.last < 2.5 * w.p as f64 + 0.5;
+        let bottom = if away {
+            "Waiting for the big screen".to_string()
+        } else if w.n >= 1.0 {
+            "Day. Wait for dusk".to_string()
+        } else if streak >= 2 && lately {
+            format!("In time {streak}")
         } else {
-            "Tap with the crickets you hear.".to_string()
+            "Tap as the ring closes".to_string()
         };
-        (top, bottom)
+        (name, bottom)
     }
-}
-
-fn letters_wrap(t: &str, size: f32, most: f32) -> Vec<String> {
-    crate::letters::wrap(t, size, most)
-}
-
-/// Whether a leaf is on the left half of the big screen.
-fn slot_side(slot: usize) -> bool {
-    slot < PLAYERS / 2
 }
 
 impl Toy for Crickets {
@@ -565,17 +559,12 @@ impl Toy for Crickets {
             Role::Pad => self.follow(ctx, dt),
             _ => self.keep(ctx, dt),
         }
-        // the platform turns slowly through the night, and back through the day
-        let n = self.chorus.night();
-        let aim = if n < 1.0 {
-            0.22 * (2.0 * n as f32 - 1.0)
-        } else {
-            0.22 - 0.44 * ((n as f32 - 1.0) / 0.057).clamp(0.0, 1.0)
-        };
-        // and sways a little either way as it goes, so its cards slide past each other at their depths
-        let aim = aim + 0.07 * (t * std::f64::consts::TAU / 36.0).sin() as f32;
+        // the turntable turns a step each drawing of the set, as the setback's did behind a walking figure
         if self.motion {
-            self.pan += (aim - self.pan) * (dt * 0.5).min(1.0);
+            self.pan += TURN_PER_S * dt;
+            if self.pan > std::f32::consts::TAU {
+                self.pan -= std::f32::consts::TAU;
+            }
         }
     }
 
@@ -746,7 +735,7 @@ impl Crickets {
         self.blit.render(&ctx.gpu, enc, &self.stack, self.size, &p0);
         let line = (self.size[1].min(self.size[0]) as f32 * 0.0025).max(1.2);
         if self.role == Role::Pad {
-            let (top, bottom) = self.pad_words(ctx);
+            let (name, bottom) = self.pad_words(ctx);
             let (beat, period, air) = match (&self.pad.world, self.pad.clock.screen(self.t)) {
                 (Some(w), Some(s)) => (
                     Some(((s - w.b) / w.p.max(0.05) as f64).rem_euclid(1.0) as f32),
@@ -764,11 +753,11 @@ impl Crickets {
                 in_time: self.pad.in_time,
                 t: self.t,
                 night,
-                top: &top,
+                name: name.as_deref(),
                 bottom: &bottom,
                 line,
             };
-            stage::draw_pad(&mut self.painter, &self.layout, &m);
+            pad::draw_pad(&mut self.painter, &self.layout, &m);
         } else {
             let m = Moment {
                 chorus: &self.chorus,

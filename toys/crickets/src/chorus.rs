@@ -26,17 +26,23 @@ pub fn dolbear_temp(n: f32) -> f32 {
 }
 
 /// The night's warmth at dusk and how far it cools by the small hours, °F (an August night in Medford).
-pub const DUSK_F: f32 = 74.0;
+pub const DUSK_F: f32 = 76.0;
 pub const LATE_F: f32 = 56.0;
-/// The night, dusk to the small hours, and the dawn and day passing before the next dusk (seconds).
-pub const NIGHT_S: f64 = 420.0;
+/// The night, dusk to the small hours, and the dawn and day passing before the next dusk (seconds): a
+/// night is a round, cooling a few degrees in every twenty seconds at first, so the beat a room keeps is
+/// always slipping away from it.
+pub const NIGHT_S: f64 = 180.0;
 pub const DAY_S: f64 = 24.0;
+/// The day's share of a night's length (for the lamps' light wheels).
+pub const DAY_SHARE: f32 = (DAY_S / NIGHT_S) as f32;
 /// The most crickets in the field (visible), and players.
 pub const FIELD: usize = 14;
 pub const PLAYERS: usize = 15;
 /// How strongly a cricket answers the chirps it hears, and how surely it hears a player's.
 const ANSWER: f32 = 0.3;
-const HEARS_PLAYER: f32 = 0.4;
+const HEARS_PLAYER: f32 = 0.7;
+/// A player's chirp is close and loud (a phone in the room): it moves a cricket this much more.
+const PLAYER_PULL: f32 = 5.0;
 /// A chirp a player made counts as in time within this share of a cycle of the beat.
 pub const IN_TIME: f32 = 0.14;
 /// How long a player's cricket waits after its last chirp before it rests (s), and lingers once its phone
@@ -125,6 +131,16 @@ impl Player {
     /// Whether it is singing now: chirped lately, or gone and kept on by the field a while.
     pub fn singing(&self, t: f64) -> bool {
         t - self.last < IDLE_S
+    }
+
+    /// Whether it is keeping the beat now: here, its last two chirps in time, the last within a few beats
+    /// (and the line's lag: a chirp is told late, and stamped with the screen's time as the phone reckons
+    /// it, a lag earlier). A cricket that stops is no longer keeping it, so only trying counts.
+    pub fn keeping(&self, t: f64, period: f32) -> bool {
+        self.gone_at.is_none()
+            && self.in_time
+            && self.streak >= 2
+            && t - self.last < 2.5 * period as f64 + 0.8
     }
 }
 
@@ -265,7 +281,7 @@ impl Chorus {
             self.hear(*ch, false);
         }
         self.chirps.extend(fired);
-        self.measure();
+        self.measure(dt);
         // a phone gone: its cricket lingers a while, then gives up its leaf
         self.players
             .retain(|p| p.gone_at.is_none_or(|g| t - g < GONE_S));
@@ -278,7 +294,8 @@ impl Chorus {
             return;
         }
         let ago = (self.t - ch.t).max(0.0) as f32;
-        let k = ANSWER * 6.0 / (self.field.len() as f32 + 2.0);
+        let k =
+            ANSWER * 6.0 / (self.field.len() as f32 + 2.0) * if player { PLAYER_PULL } else { 1.0 };
         for i in 0..self.field.len() {
             if ch.who == Who::Field(i) {
                 continue;
@@ -289,10 +306,15 @@ impl Chorus {
             let p = self.period_of(&self.field[i]);
             let c = &mut self.field[i];
             // where it was in its cycle when the chirp was made
-            let at = c.phase - ago / p;
+            let mut at = c.phase - ago / p;
             if at < 0.0 {
-                // before its own last chirp: too late to answer
-                continue;
+                if !player || ago > p * 1.5 {
+                    // before its own last chirp: too late to answer
+                    continue;
+                }
+                // a phone's chirp is told a moment late, stamped with when it was made: answered as if
+                // heard then (the room hears it at once; only the screen hears it late)
+                at = at.rem_euclid(1.0);
             }
             // the neighbour followed its own (at < 0.5): lengthen, a retard; the neighbour came first: shorten,
             // an advance. Each chirp heard moves it a share of the way, so a whole field's answers add up to
@@ -302,7 +324,7 @@ impl Chorus {
     }
 
     /// The field's beat and togetherness, the rate the chorus keeps and the temperature that rate says.
-    fn measure(&mut self) {
+    fn measure(&mut self, dt: f32) {
         let (mut sx, mut sy, mut sp, mut n) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
         for c in &self.field {
             let a = c.phase * std::f32::consts::TAU;
@@ -312,9 +334,24 @@ impl Chorus {
             n += 1.0;
         }
         if n > 0.0 {
-            self.beat = (sy.atan2(sx) / std::f32::consts::TAU).rem_euclid(1.0);
+            let beat = (sy.atan2(sx) / std::f32::consts::TAU).rem_euclid(1.0);
             self.together = (sx.hypot(sy) / n).clamp(0.0, 1.0);
-            self.period = sp / n;
+            // the cycle the chorus really keeps: listening to each other they run a little off their own
+            // rates, so it is read from how fast the beat goes round, held near their mean
+            let own = sp / n;
+            let mut d = beat - self.beat;
+            d -= d.round();
+            let kept = if dt > 0.0 && d > 0.0 && self.together > 0.5 {
+                (dt / d).clamp(own * 0.85, own * 1.15)
+            } else {
+                own
+            };
+            let k = (dt * 0.4).min(1.0);
+            self.period += (kept - self.period) * k;
+            if !self.period.is_finite() || self.period <= 0.05 {
+                self.period = own;
+            }
+            self.beat = beat;
         }
         // the rate kept: the field's cycle, and each singing player's own intervals
         let mut rate = 60.0 / self.period.max(0.05);
@@ -353,6 +390,17 @@ impl Chorus {
             self.together
         };
         self.unison += (u - self.unison) * 0.04;
+    }
+
+    /// The room: how many players are here, and how many of them are keeping the beat.
+    pub fn room(&self, t: f64) -> (usize, usize) {
+        let here = self.players.iter().filter(|p| p.gone_at.is_none()).count();
+        let keeping = self
+            .players
+            .iter()
+            .filter(|p| p.keeping(t, self.period))
+            .count();
+        (here, keeping)
     }
 
     /// When the field's beat next falls (keeper's clock).
@@ -475,7 +523,7 @@ impl Chorus {
 }
 
 /// The order leaves are given out in: from the middle outward, alternating sides, so a few players stand
-/// apart and each colour of flower comes once before any comes twice.
+/// apart, each colour comes once before any comes twice (`cel::coat`).
 pub const SLOT_ORDER: [usize; PLAYERS] = [7, 3, 11, 5, 9, 1, 13, 6, 8, 2, 12, 4, 10, 0, 14];
 
 #[cfg(test)]
@@ -529,7 +577,7 @@ mod tests {
         let mut c = Chorus::new(5, 0.0);
         run(&mut c, 0.0, 2.0);
         let early = c.period;
-        run(&mut c, 2.0, 380.0);
+        run(&mut c, 2.0, 170.0);
         assert!(c.period > early * 1.6, "{early} then {}", c.period);
     }
 

@@ -1,19 +1,403 @@
-{ "_": "Round one big screen: a TV shows the field and its code; three phones join a second apart, each its cricket on a leaf by a flower, tapping with the beat (the second a little off at first, the third late in and early out); the second's line drops and comes back; the third leaves and its cricket goes back into the grass.",
-  "size": [1920, 1080], "ppp": 1.5, "seconds": 20, "fps": 24,
-  "events": [ {"t": 0.5, "together": "start"} ],
-  "shots": [ {"t": 1.0, "name": "waiting"}, {"t": 9.0, "name": "three"}, {"t": 15.0, "name": "two-and-a-going"} ],
-  "film": {"from": 0.0, "to": 20.0, "every": 0.0417}, "audio": true,
-  "pads": [
-    { "events": [ {"t": 1.5, "together": "join"},
-        {"t": 3.0, "tap": "me"}, {"t": 3.46, "tap": "me"}, {"t": 3.92, "tap": "me"}, {"t": 4.38, "tap": "me"}, {"t": 4.84, "tap": "me"}, {"t": 5.30, "tap": "me"}, {"t": 5.76, "tap": "me"}, {"t": 6.22, "tap": "me"}, {"t": 6.68, "tap": "me"}, {"t": 7.14, "tap": "me"}, {"t": 7.60, "tap": "me"}, {"t": 8.06, "tap": "me"}, {"t": 8.52, "tap": "me"}, {"t": 8.98, "tap": "me"}, {"t": 9.44, "tap": "me"}, {"t": 9.90, "tap": "me"}, {"t": 10.36, "tap": "me"}, {"t": 10.82, "tap": "me"}, {"t": 11.28, "tap": "me"}, {"t": 11.74, "tap": "me"}, {"t": 12.20, "tap": "me"}, {"t": 12.66, "tap": "me"}, {"t": 13.12, "tap": "me"}, {"t": 13.58, "tap": "me"}, {"t": 14.04, "tap": "me"} ],
-      "shots": [ {"t": 2.5, "name": "joined"}, {"t": 9.0, "name": "playing"} ], "film": {"from": 0.0, "to": 20.0, "every": 0.0417} },
-    { "events": [ {"t": 2.5, "together": "join"},
-        {"t": 4.1, "tap": "me"}, {"t": 4.7, "tap": "me"}, {"t": 5.2, "tap": "me"}, {"t": 5.9, "tap": "me"}, {"t": 6.4, "tap": "me"}, {"t": 7.0, "tap": "me"},
-        {"t": 10.0, "together": "drop"},
-        {"t": 13.0, "tap": "me"}, {"t": 13.5, "tap": "me"} ],
-      "shots": [ {"t": 9.0, "name": "playing"}, {"t": 11.0, "name": "lost"} ], "film": {"from": 0.0, "to": 20.0, "every": 0.0417} },
-    { "events": [ {"t": 4.0, "together": "join"},
-        {"t": 6.0, "tap": "me"}, {"t": 6.5, "tap": "me"}, {"t": 7.0, "tap": "me"}, {"t": 7.5, "tap": "me"},
-        {"t": 12.0, "together": "leave"} ],
-      "shots": [ {"t": 9.0, "name": "playing"} ], "film": {"from": 0.0, "to": 20.0, "every": 0.0417} }
-  ] }
+{
+ "_": "Round one big screen: a TV shows the field and its code; three phones join a second apart, each a cricket of its own colour and mark. The first taps on the beat throughout; the second taps raggedly at first, then in time, its line drops at 10 s and comes back; the third taps a few in time, stops (and the band and the count drop with it), and leaves at 13 s, its cricket hopping off its leaf.",
+ "size": [
+  1920,
+  1080
+ ],
+ "ppp": 1.5,
+ "seconds": 20,
+ "fps": 24,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.0,
+   "name": "waiting"
+  },
+  {
+   "t": 9.6,
+   "name": "three"
+  },
+  {
+   "t": 13.4,
+   "name": "one-leaving"
+  },
+  {
+   "t": 17.5,
+   "name": "two-in-time"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 20.0,
+  "every": 0.0417
+ },
+ "audio": true,
+ "pads": [
+  {
+   "events": [
+    {
+     "t": 1.5,
+     "together": "join"
+    },
+    {
+     "t": 3.0,
+     "tap": "me"
+    },
+    {
+     "t": 3.427,
+     "tap": "me"
+    },
+    {
+     "t": 3.855,
+     "tap": "me"
+    },
+    {
+     "t": 4.284,
+     "tap": "me"
+    },
+    {
+     "t": 4.716,
+     "tap": "me"
+    },
+    {
+     "t": 5.148,
+     "tap": "me"
+    },
+    {
+     "t": 5.582,
+     "tap": "me"
+    },
+    {
+     "t": 6.017,
+     "tap": "me"
+    },
+    {
+     "t": 6.454,
+     "tap": "me"
+    },
+    {
+     "t": 6.893,
+     "tap": "me"
+    },
+    {
+     "t": 7.332,
+     "tap": "me"
+    },
+    {
+     "t": 7.774,
+     "tap": "me"
+    },
+    {
+     "t": 8.216,
+     "tap": "me"
+    },
+    {
+     "t": 8.661,
+     "tap": "me"
+    },
+    {
+     "t": 9.107,
+     "tap": "me"
+    },
+    {
+     "t": 9.554,
+     "tap": "me"
+    },
+    {
+     "t": 10.003,
+     "tap": "me"
+    },
+    {
+     "t": 10.453,
+     "tap": "me"
+    },
+    {
+     "t": 10.905,
+     "tap": "me"
+    },
+    {
+     "t": 11.358,
+     "tap": "me"
+    },
+    {
+     "t": 11.813,
+     "tap": "me"
+    },
+    {
+     "t": 12.27,
+     "tap": "me"
+    },
+    {
+     "t": 12.728,
+     "tap": "me"
+    },
+    {
+     "t": 13.187,
+     "tap": "me"
+    },
+    {
+     "t": 13.648,
+     "tap": "me"
+    },
+    {
+     "t": 14.111,
+     "tap": "me"
+    },
+    {
+     "t": 14.575,
+     "tap": "me"
+    },
+    {
+     "t": 15.041,
+     "tap": "me"
+    },
+    {
+     "t": 15.508,
+     "tap": "me"
+    },
+    {
+     "t": 15.977,
+     "tap": "me"
+    },
+    {
+     "t": 16.448,
+     "tap": "me"
+    },
+    {
+     "t": 16.92,
+     "tap": "me"
+    },
+    {
+     "t": 17.394,
+     "tap": "me"
+    },
+    {
+     "t": 17.869,
+     "tap": "me"
+    },
+    {
+     "t": 18.346,
+     "tap": "me"
+    },
+    {
+     "t": 18.824,
+     "tap": "me"
+    },
+    {
+     "t": 19.305,
+     "tap": "me"
+    }
+   ],
+   "shots": [
+    {
+     "t": 2.5,
+     "name": "joined"
+    },
+    {
+     "t": 9.6,
+     "name": "playing"
+    }
+   ],
+   "film": {
+    "from": 0.0,
+    "to": 20.0,
+    "every": 0.0417
+   }
+  },
+  {
+   "events": [
+    {
+     "t": 2.5,
+     "together": "join"
+    },
+    {
+     "t": 4.422,
+     "tap": "me"
+    },
+    {
+     "t": 4.851,
+     "tap": "me"
+    },
+    {
+     "t": 5.013,
+     "tap": "me"
+    },
+    {
+     "t": 5.455,
+     "tap": "me"
+    },
+    {
+     "t": 6.12,
+     "tap": "me"
+    },
+    {
+     "t": 6.527,
+     "tap": "me"
+    },
+    {
+     "t": 6.893,
+     "tap": "me"
+    },
+    {
+     "t": 7.332,
+     "tap": "me"
+    },
+    {
+     "t": 7.774,
+     "tap": "me"
+    },
+    {
+     "t": 8.216,
+     "tap": "me"
+    },
+    {
+     "t": 8.661,
+     "tap": "me"
+    },
+    {
+     "t": 9.107,
+     "tap": "me"
+    },
+    {
+     "t": 9.554,
+     "tap": "me"
+    },
+    {
+     "t": 10.0,
+     "together": "drop"
+    },
+    {
+     "t": 12.27,
+     "tap": "me"
+    },
+    {
+     "t": 12.728,
+     "tap": "me"
+    },
+    {
+     "t": 13.187,
+     "tap": "me"
+    },
+    {
+     "t": 13.648,
+     "tap": "me"
+    },
+    {
+     "t": 14.111,
+     "tap": "me"
+    },
+    {
+     "t": 14.575,
+     "tap": "me"
+    },
+    {
+     "t": 15.041,
+     "tap": "me"
+    },
+    {
+     "t": 15.508,
+     "tap": "me"
+    },
+    {
+     "t": 15.977,
+     "tap": "me"
+    },
+    {
+     "t": 16.448,
+     "tap": "me"
+    },
+    {
+     "t": 16.92,
+     "tap": "me"
+    },
+    {
+     "t": 17.394,
+     "tap": "me"
+    },
+    {
+     "t": 17.869,
+     "tap": "me"
+    },
+    {
+     "t": 18.346,
+     "tap": "me"
+    },
+    {
+     "t": 18.824,
+     "tap": "me"
+    },
+    {
+     "t": 19.305,
+     "tap": "me"
+    }
+   ],
+   "shots": [
+    {
+     "t": 9.6,
+     "name": "playing"
+    },
+    {
+     "t": 11.0,
+     "name": "lost"
+    }
+   ],
+   "film": {
+    "from": 0.0,
+    "to": 20.0,
+    "every": 0.0417
+   }
+  },
+  {
+   "events": [
+    {
+     "t": 4.0,
+     "together": "join"
+    },
+    {
+     "t": 5.582,
+     "tap": "me"
+    },
+    {
+     "t": 6.017,
+     "tap": "me"
+    },
+    {
+     "t": 6.454,
+     "tap": "me"
+    },
+    {
+     "t": 6.893,
+     "tap": "me"
+    },
+    {
+     "t": 7.332,
+     "tap": "me"
+    },
+    {
+     "t": 7.774,
+     "tap": "me"
+    },
+    {
+     "t": 13.0,
+     "together": "leave"
+    }
+   ],
+   "shots": [
+    {
+     "t": 9.6,
+     "name": "resting"
+    }
+   ],
+   "film": {
+    "from": 0.0,
+    "to": 20.0,
+    "every": 0.0417
+   }
+  }
+ ]
+}

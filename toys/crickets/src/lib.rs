@@ -5,7 +5,7 @@
 //! slows as the night cools; a thermometer on its post reads the temperature the chorus says.
 //!
 //! Played round one big screen (`toy_kit::together`, `room.rs`): the screen shows the field, and each phone
-//! that joins is a cricket on a leaf by a flower; a tap chirps, out of the phone. Alone, the field's crickets
+//! that joins is a cricket on a leaf, in a colour and mark of its own; a tap chirps, out of the phone. Alone, the field's crickets
 //! sing with you: tap to chirp, drag up or down to warm or cool the night.
 //!
 //! Drawn as Max Fleischer's Stereoptical Process shot its cartoons (Fleischer Studios, New York, 1936):
@@ -17,6 +17,7 @@ pub mod cel;
 pub mod chorus;
 pub mod letters;
 mod museum;
+pub mod pad;
 pub mod room;
 pub mod sound;
 pub mod stage;

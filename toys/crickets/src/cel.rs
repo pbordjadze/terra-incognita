@@ -21,18 +21,76 @@ const LEAF: Rgb = [0.20, 0.42, 0.20];
 const LEAF_LIT: Rgb = [0.34, 0.58, 0.28];
 const STEM: Rgb = [0.24, 0.36, 0.16];
 
-/// The flowers by the leaves (morning glories), one colour each for the first eight leaves given out, and
-/// their names for the phones' words.
-pub const FLOWERS: [(Rgb, &str); 8] = [
-    ([0.88, 0.20, 0.22], "red"),
-    ([0.96, 0.80, 0.24], "yellow"),
-    ([0.96, 0.94, 0.88], "white"),
-    ([0.32, 0.46, 0.92], "blue"),
-    ([0.96, 0.55, 0.72], "pink"),
-    ([0.97, 0.52, 0.16], "orange"),
-    ([0.58, 0.32, 0.78], "purple"),
-    ([0.55, 0.80, 0.98], "pale blue"),
+/// A player's colour and mark, so each phone finds its own cricket from across the room: eight colours
+/// that nothing else in the scene wears (no green: the field's crickets and the leaves are green), each with
+/// a star first and a ring after, so fifteen players never share both.
+pub const COLOURS: [(Rgb, &str); 8] = [
+    ([0.93, 0.16, 0.16], "red"),
+    ([1.0, 0.84, 0.10], "yellow"),
+    ([0.22, 0.47, 1.0], "blue"),
+    ([0.99, 0.98, 0.95], "white"),
+    ([1.0, 0.52, 0.06], "orange"),
+    ([0.70, 0.28, 0.95], "purple"),
+    ([1.0, 0.45, 0.76], "pink"),
+    ([0.12, 0.88, 0.96], "sky blue"),
 ];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mark {
+    Star,
+    Ring,
+}
+
+impl Mark {
+    pub fn name(self) -> &'static str {
+        match self {
+            Mark::Star => "star",
+            Mark::Ring => "ring",
+        }
+    }
+}
+
+/// The colour and mark of the `i`th leaf given out.
+pub fn coat(i: usize) -> (Rgb, &'static str, Mark) {
+    let (c, n) = COLOURS[i % COLOURS.len()];
+    let m = if (i / COLOURS.len()) % 2 == 0 {
+        Mark::Star
+    } else {
+        Mark::Ring
+    };
+    (c, n, m)
+}
+
+/// A mark painted in its colour with the keyline round it: `r` its radius.
+pub fn mark(p: &mut Painter, at: V2, r: f32, m: Mark, c: Rgb, line: f32, alpha: f32) {
+    let ink = [INK[0], INK[1], INK[2], alpha];
+    let col = [c[0], c[1], c[2], alpha];
+    match m {
+        Mark::Ring => {
+            p.ring(at, r * 0.72, r * 0.56 + line * 2.0, 0.8, ink);
+            p.ring(at, r * 0.72, r * 0.56, 0.8, col);
+        }
+        Mark::Star => {
+            // five points and the five hollows between them, each point filled as a fan of strokes
+            let pt = |i: usize, rr: f32| -> V2 {
+                let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+                [at[0] + a.cos() * rr, at[1] + a.sin() * rr]
+            };
+            for (w, cc) in [(line, ink), (0.0, col)] {
+                p.disc(at, r * 0.42 + w, 0.8, cc);
+                for k in 0..5 {
+                    let tip = pt(2 * k, r);
+                    let (b0, b1) = (pt(2 * k + 9, r * 0.42), pt(2 * k + 1, r * 0.42));
+                    for j in 0..=6 {
+                        let s = j as f32 / 6.0;
+                        let q = [b0[0] + (b1[0] - b0[0]) * s, b0[1] + (b1[1] - b0[1]) * s];
+                        p.line(tip, q, r * 0.06 + w, 0.8, cc);
+                    }
+                }
+            }
+        }
+    }
+}
 
 /// Paints in two passes, keylines then colour, so a part's outline lies under every part's paint.
 #[derive(Default)]
@@ -42,6 +100,8 @@ pub struct Cel {
     /// the keyline's width (pixels) and the foreground lamps' colour
     pub line: f32,
     pub lamp: Rgb,
+    /// how present everything on it is (a cricket hopping off fades)
+    pub alpha: f32,
 }
 
 fn lit(c: Rgb, l: Rgb) -> [f32; 4] {
@@ -58,6 +118,7 @@ impl Cel {
         Cel {
             line,
             lamp,
+            alpha: 1.0,
             ..Default::default()
         }
     }
@@ -83,11 +144,12 @@ impl Cel {
 
     /// Everything so far onto the painter, keylines first; the cel is empty again.
     pub fn flush(&mut self, p: &mut Painter) {
+        let k = self.alpha.clamp(0.0, 1.0);
         for (a, b, r, c) in self.ink.drain(..) {
-            p.line(a, b, r, 0.9, c);
+            p.line(a, b, r, 0.9, [c[0], c[1], c[2], c[3] * k]);
         }
         for (a, b, r, c) in self.paint.drain(..) {
-            p.line(a, b, r, 0.9, c);
+            p.line(a, b, r, 0.9, [c[0], c[1], c[2], c[3] * k]);
         }
     }
 }
@@ -104,14 +166,53 @@ pub struct Pose {
     pub buzz: f32,
     pub glow: f32,
     pub t: f32,
+    /// a player's colour on its wings (None: the field's own pale green)
+    pub coat: Option<Rgb>,
+    /// where it is in the beat it bounces to (0 on the beat .. 1; None: still), the cartoon's bounce
+    pub bounce: Option<f32>,
 }
 
-/// A cricket, in its own keylined parts.
-pub fn cricket(cel: &mut Cel, k: &Pose) {
+impl Pose {
+    pub fn new(at: V2, len: f32, face: f32, t: f32) -> Pose {
+        Pose {
+            at,
+            len,
+            face,
+            wing: 0.0,
+            buzz: 0.0,
+            glow: 0.0,
+            t,
+            coat: None,
+            bounce: None,
+        }
+    }
+}
+
+/// The bounce on a beat, as the studio's characters bounced to the band: up between beats, landing on the
+/// beat with a squash. Returns (how high, in lengths; the squash, 0..).
+pub fn bounce(ph: Option<f32>) -> (f32, f32) {
+    let Some(ph) = ph else {
+        return (0.0, 0.0);
+    };
+    let ph = ph.rem_euclid(1.0);
+    let up = (ph * std::f32::consts::PI).sin();
+    let land = (1.0 - ph * 5.0).max(0.0) + ((ph - 0.85) * 6.0).max(0.0);
+    (0.05 * up * up, 0.09 * land)
+}
+
+/// A cricket, in its own keylined parts. Returns where its near wing is broadest (for a player's mark).
+pub fn cricket(cel: &mut Cel, k: &Pose) -> V2 {
     let l = k.len;
     let f = k.face;
     let bob = k.buzz * 0.012;
-    let at = |x: f32, y: f32| -> V2 { [k.at[0] + f * x * l, k.at[1] + (y - bob) * l] };
+    let (hop, squash) = bounce(k.bounce);
+    // squashed from its feet (y 0.2 is where it stands), wider as it flattens
+    let at = |x: f32, y: f32| -> V2 {
+        [
+            k.at[0] + f * x * (1.0 + squash * 0.6) * l,
+            k.at[1] + (0.2 + (y - 0.2) * (1.0 - squash) - bob - hop) * l,
+        ]
+    };
     // the far wing, behind the body
     wings(cel, k, &at, -1.0);
     // legs: front and middle pairs, the hind leg's long femur raised behind, all a little bent
@@ -151,7 +252,7 @@ pub fn cricket(cel: &mut Cel, k: &Pose) {
     cel.touch(at(-0.36, -0.05), at(0.14, -0.07), 0.03 * l, BODY_LIT, 0.9);
     cel.touch(at(0.24, -0.10), at(0.24, -0.10), 0.03 * l, BODY_LIT, 0.9);
     // the near wing, over it
-    wings(cel, k, &at, 1.0);
+    let spot = wings(cel, k, &at, 1.0);
     // the eye: a cartoon's, black with a glint
     cel.part(
         at(0.31, -0.06),
@@ -198,12 +299,13 @@ pub fn cricket(cel: &mut Cel, k: &Pose) {
             0.7 * k.glow,
         );
     }
+    spot
 }
 
 /// The wings: folded over the back (`wing` 0), or raised to sing (a tree cricket's broad, clear forewings
 /// held up over its back like a spoon), shaking in a chirp: ghost edges and sound lines drawn as a cartoon
 /// draws a vibration.
-fn wings(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, side: f32) {
+fn wings(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, side: f32) -> V2 {
     let l = k.len;
     let raise = k.wing.clamp(0.0, 1.0);
     let shake = (k.t * 90.0).sin() * k.buzz * 0.06;
@@ -220,7 +322,11 @@ fn wings(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, side: f32) {
         )
     };
     let shade = if side < 0.0 { 0.78 } else { 1.0 };
-    let wc = [WING[0] * shade, WING[1] * shade, WING[2] * shade];
+    let w0 = k.coat.unwrap_or(WING);
+    let wc = [w0[0] * shade, w0[1] * shade, w0[2] * shade];
+    let vein = k
+        .coat
+        .map_or(WING_VEIN, |c| [c[0] * 0.6, c[1] * 0.6, c[2] * 0.6]);
     // a spoon: narrow at the hinge, broad and round at the end
     let n = 9;
     for i in 0..n {
@@ -242,7 +348,7 @@ fn wings(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, side: f32) {
             p(0.08, 0.0),
             p(len * 0.86, v * 0.10),
             0.0045 * l + 0.3,
-            WING_VEIN,
+            vein,
             0.75,
         );
     }
@@ -277,6 +383,7 @@ fn wings(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, side: f32) {
             }
         }
     }
+    p(len * 0.62, 0.0)
 }
 
 /// A morning glory's heart-shaped leaf, lying almost flat (seen from a little above), its tip toward `face`,
@@ -341,35 +448,6 @@ pub fn vine(cel: &mut Cel, pts: &[V2], r: f32) {
     for s in pts.windows(2) {
         cel.part(s[0], s[1], r, STEM);
     }
-}
-
-/// A morning glory flower, its trumpet open toward the viewer, `r` across.
-pub fn flower(cel: &mut Cel, at: V2, r: f32, c: Rgb) {
-    cel.part(
-        [at[0], at[1] + r * 0.5],
-        [at[0] + r * 0.2, at[1] + r * 1.5],
-        r * 0.28,
-        [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8],
-    );
-    cel.part(
-        [at[0] + r * 0.2, at[1] + r * 1.5],
-        [at[0] + r * 0.35, at[1] + r * 1.8],
-        r * 0.14,
-        STEM,
-    );
-    cel.part(at, at, r, c);
-    let throat = [0.5 + c[0] * 0.5, 0.5 + c[1] * 0.5, 0.5 + c[2] * 0.5];
-    for i in 0..5 {
-        let a = i as f32 / 5.0 * std::f32::consts::TAU - 1.57;
-        cel.touch(
-            at,
-            [at[0] + a.cos() * r * 0.9, at[1] + a.sin() * r * 0.9],
-            r * 0.06,
-            throat,
-            0.8,
-        );
-    }
-    cel.touch(at, at, r * 0.28, [0.98, 0.96, 0.82], 1.0);
 }
 
 /// Grape vine leaves (three lobes) hanging from the top, a cricket's perch: `at` its middle, `len` across.

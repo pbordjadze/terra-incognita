@@ -1,3 +1,92 @@
-{ "_": "Left alone from the opening on a phone: the field's crickets already chirping as one, the set's cards, the moon; a few taps chirp along.", "size": [1179, 2556], "ppp": 3, "seconds": 10, "fps": 24,
-  "events": [ {"t": 4.0, "tap": "me"}, {"t": 4.45, "tap": "me"}, {"t": 4.9, "tap": "me"}, {"t": 5.35, "tap": "me"} ],
-  "shots": [0.1, 2.0, 5.0, 9.5], "film": {"from": 0.0, "to": 10.0, "every": 0.0417}, "audio": true }
+{
+ "_": "Left alone from the opening on a phone: the field's crickets already chirping as one on the turning set; from 4 s a finger taps on the beat and the band comes in with it.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 12,
+ "fps": 24,
+ "events": [
+  {
+   "t": 4.0,
+   "tap": "me"
+  },
+  {
+   "t": 4.43,
+   "tap": "me"
+  },
+  {
+   "t": 4.862,
+   "tap": "me"
+  },
+  {
+   "t": 5.295,
+   "tap": "me"
+  },
+  {
+   "t": 5.729,
+   "tap": "me"
+  },
+  {
+   "t": 6.165,
+   "tap": "me"
+  },
+  {
+   "t": 6.602,
+   "tap": "me"
+  },
+  {
+   "t": 7.041,
+   "tap": "me"
+  },
+  {
+   "t": 7.481,
+   "tap": "me"
+  },
+  {
+   "t": 7.923,
+   "tap": "me"
+  },
+  {
+   "t": 8.367,
+   "tap": "me"
+  },
+  {
+   "t": 8.811,
+   "tap": "me"
+  },
+  {
+   "t": 9.258,
+   "tap": "me"
+  },
+  {
+   "t": 9.705,
+   "tap": "me"
+  },
+  {
+   "t": 10.155,
+   "tap": "me"
+  },
+  {
+   "t": 10.606,
+   "tap": "me"
+  },
+  {
+   "t": 11.058,
+   "tap": "me"
+  }
+ ],
+ "shots": [
+  0.1,
+  2.0,
+  7.0,
+  11.5
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 12.0,
+  "every": 0.0417
+ },
+ "audio": true
+}

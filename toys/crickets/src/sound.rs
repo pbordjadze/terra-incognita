@@ -1,8 +1,8 @@
 //! The sound: snowy tree crickets, and a cartoon studio's band of 1936 keeping their time, on the print's
 //! optical track.
 //!
-//! - **A chirp** is the insect's own (Walker's Singing Insects of North America, at 25 °C): a pure tone near
-//!   2.7–2.9 kHz in pulses about 52 a second, five or eight to a chirp, grouped 2, 3, 3. The pulses slow with
+//! - **A chirp** is the insect's own (Walker's Singing Insects of North America, at 25 °C): a pure tone at
+//!   2.7 kHz in pulses about 52 a second, five or eight to a chirp, grouped 2, 3, 3. The pulses slow with
 //!   the chirps as the night cools (here in step with Dolbear's rate), and the tone falls a little with them.
 //! - **The field** is the crickets around you, each its own place left to right; **the next field over** is
 //!   Dolbear's: "the same rate ... but with a different beat", far off and quieter.
@@ -44,6 +44,8 @@ struct Shared {
     /// beats of the band since last taken (each a beat of the chorus), and the band's level 0..1
     beats: u32,
     band: f32,
+    /// how much of the band's tune (the vibraphone) plays, 0..1
+    tune: f32,
     /// the night's quiet (0 dusk .. 1 late) for the air
     night: f32,
     air: f32,
@@ -56,6 +58,7 @@ impl Default for Shared {
             n: 0,
             beats: 0,
             band: 0.0,
+            tune: 0.0,
             night: 0.0,
             air: 0.0,
         }
@@ -81,10 +84,11 @@ impl Sound {
             s.beats = s.beats.saturating_add(1).min(4);
         }
     }
-    /// How much band (0..1) and how much air (0..1).
-    pub fn set(&self, band: f32, air: f32, night: f32) {
+    /// How much band (0..1), of its tune (0..1), and how much air (0..1).
+    pub fn set(&self, band: f32, tune: f32, air: f32, night: f32) {
         if let Ok(mut s) = self.0.lock() {
             s.band = band;
+            s.tune = tune;
             s.air = air;
             s.night = night;
         }
@@ -95,6 +99,7 @@ impl Sound {
             voices: [Chirping::default(); VOICES],
             beat_no: 0,
             band: 0.0,
+            tune: 0.0,
             air: 0.0,
             bass: Vec::new(),
             bass_i: 0,
@@ -146,9 +151,11 @@ fn pulse_env(t: f32, pulses: u8, rate: f32) -> Option<f32> {
         let s = starts(i);
         let u = (t - s) / (p * 0.62);
         if (0.0..1.0).contains(&u) {
-            // a pulse: up fast, down slower, as a wing's teeth catch and let go
-            let e = if u < 0.25 { u / 0.25 } else { (1.0 - u) / 0.75 };
-            return Some(e * e);
+            // a pulse: up quickly, down slower, as a wing's teeth catch and let go, rounded at both ends
+            // so the tone stays nearly pure (a hard edge would splash it up the spectrum)
+            let e = if u < 0.3 { u / 0.3 } else { (1.0 - u) / 0.7 };
+            let e = 0.5 - 0.5 * (e * std::f32::consts::PI).cos();
+            return Some(e);
         }
     }
     Some(0.0)
@@ -167,6 +174,7 @@ struct Voice {
     voices: [Chirping; VOICES],
     beat_no: u32,
     band: f32,
+    tune: f32,
     air: f32,
     /// the string bass, plucked (a delay line made in `prepare`)
     bass: Vec<f32>,
@@ -214,6 +222,7 @@ impl Voice {
         s.n = 0;
         let beats = std::mem::take(&mut s.beats);
         self.band = s.band;
+        self.tune = s.tune;
         self.air = s.air;
         drop(s);
         for _ in 0..beats {
@@ -232,7 +241,7 @@ impl Voice {
             let hz = BASS[bar][(b / 2) as usize];
             self.pluck(hz);
         }
-        if b % 2 == 1 {
+        if b % 2 == 1 && self.tune > 0.02 {
             let note = TUNE[((self.beat_no / 2) % 8) as usize];
             let i = self
                 .vibe
@@ -242,7 +251,7 @@ impl Voice {
             if let Some(v) = self.vibe.get_mut(i) {
                 v.env.start(0.004, 2.2);
                 v.hz = note;
-                v.amp = 0.30;
+                v.amp = 0.30 * self.tune.min(1.0);
             }
         }
         self.brush.start(0.01, 0.16);
@@ -285,7 +294,7 @@ impl Voice {
             // the tone sags a hair through each pulse
             let hz = v.c.tone * (1.0 - 0.01 * e);
             v.ph = (v.ph + hz / sr).fract();
-            let s = voice::sine(v.ph) + 0.05 * voice::sine((v.ph * 2.0).fract());
+            let s = voice::sine(v.ph);
             let x = s * e * v.c.amp;
             let (gl, gr) = voice::pan(v.c.pan);
             l += x * gl;

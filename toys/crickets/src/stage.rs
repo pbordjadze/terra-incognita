@@ -2,8 +2,8 @@
 //! or a laptop alone: `Wide`), a phone alone (`Tall`) and a phone round a big screen (`Pad`); and the cel
 //! drawn there each drawing.
 
-use crate::cel::{self, Cel, Pose, Rgb, FLOWERS, V2};
-use crate::chorus::{Chorus, PLAYERS, SLOT_ORDER};
+use crate::cel::{self, Cel, Mark, Pose, Rgb, V2};
+use crate::chorus::{Chorus, Player, DAY_SHARE, PLAYERS, SLOT_ORDER};
 use crate::letters;
 use toy_kit::paint::Painter;
 
@@ -14,13 +14,12 @@ pub enum Framing {
     Pad,
 }
 
-/// A player's leaf: where its cricket stands, how long it is (px), which way it faces, and its flower.
+/// A player's leaf: where its cricket stands, how long it is (px) and which way it faces.
 #[derive(Clone, Copy, Debug)]
 pub struct Slot {
     pub leaf: V2,
     pub len: f32,
     pub face: f32,
-    pub flower: V2,
 }
 
 /// A field cricket's perch on the hanging vine.
@@ -44,14 +43,14 @@ pub struct Layout {
     pub creeping: Vec<Vec<V2>>,
     /// the thermometer's board: left, top, width, height (px)
     pub thermo: Option<[f32; 4]>,
-    /// the set's camera: how close, its middle (x, y in set units), the horizon
+    /// the set's camera: the lens (frame heights), its height over the turntable, its place sideways, the
+    /// horizon (a share of the frame from the top)
     pub cam: [f32; 4],
 }
 
-/// Which colour a leaf's flower is, and its name.
-pub fn flower_of(slot: usize) -> (Rgb, &'static str) {
-    let i = SLOT_ORDER.iter().position(|s| *s == slot).unwrap_or(0) % FLOWERS.len();
-    FLOWERS[i]
+/// The colour and mark of the cricket on a leaf, and the colour's name.
+pub fn coat_of(slot: usize) -> (Rgb, &'static str, Mark) {
+    cel::coat(SLOT_ORDER.iter().position(|s| *s == slot).unwrap_or(0))
 }
 
 fn hang(from: V2, to: V2, sag: f32, n: usize) -> Vec<V2> {
@@ -91,9 +90,9 @@ impl Layout {
         let x = |u: f32| w / 2.0 + u * k;
         // the leaves run between the join code's corner (bottom left) and the thermometer (right)
         let left = -hw + 0.27;
-        let right = hw - 0.27;
+        let right = hw - 0.22;
         let s = (right - left) / 8.0;
-        let len = (0.92 * s).min(0.15) * k;
+        let len = (1.3 * s).min(0.21) * k;
         let mut slots = Vec::new();
         for i in 0..PLAYERS {
             let lower = i % 2 == 0;
@@ -109,7 +108,6 @@ impl Layout {
                 leaf: [x(u), y * k],
                 len,
                 face,
-                flower: [x(u - face * 0.42 * s), (y - 0.035) * k],
             });
         }
         let creeping = vec![
@@ -117,18 +115,14 @@ impl Layout {
             creep(0.755 * k, w, 0.012 * k, 2.2),
         ];
         let fl = 0.10 * k;
+        // two hanging vines, either side of the screen's words at the top
         let a = hang(
             [x(-hw - 0.02), 0.01 * k],
-            [x(-0.02), 0.12 * k],
-            0.20 * k,
+            [x(-0.30), 0.09 * k],
+            0.17 * k,
             14,
         );
-        let b = hang(
-            [x(hw * 0.2), 0.01 * k],
-            [x(hw - 0.30), 0.03 * k],
-            0.12 * k,
-            10,
-        );
+        let b = hang([x(0.30), 0.03 * k], [x(hw + 0.02), 0.02 * k], 0.15 * k, 10);
         let pick = |v: &Vec<V2>, i: usize, face: f32| Perch {
             at: [v[i][0], v[i][1] - 0.035 * k],
             len: fl,
@@ -143,7 +137,7 @@ impl Layout {
             pick(&b, 5, 1.0),
             pick(&b, 8, -1.0),
         ];
-        let tw = 0.085 * k;
+        let tw = 0.055 * k;
         Layout {
             framing: Framing::Wide,
             w,
@@ -152,8 +146,8 @@ impl Layout {
             perches,
             hanging: vec![a, b],
             creeping,
-            thermo: Some([x(hw - 0.17) - tw / 2.0, 0.17 * k, tw, 0.52 * k]),
-            cam: [1.0, 0.0, 0.5, 0.60],
+            thermo: Some([x(hw - 0.13) - tw / 2.0, 0.44 * k, tw, 0.32 * k]),
+            cam: [1.15, 0.05, 0.0, 0.57],
         }
     }
 
@@ -163,7 +157,6 @@ impl Layout {
             leaf: [0.50 * w, 0.79 * h],
             len,
             face: 1.0,
-            flower: [0.15 * w, 0.755 * h],
         };
         let slots = vec![me; PLAYERS];
         let a = hang([-0.06 * w, 0.05 * h], [1.06 * w, 0.10 * h], 0.20 * h, 12);
@@ -187,20 +180,19 @@ impl Layout {
                 creep(0.93 * h, w, 0.01 * h, 2.5),
             ],
             thermo: Some([0.87 * w - tw / 2.0, 0.40 * h, tw, 0.24 * h]),
-            cam: [0.58, -0.17, 0.42, 0.60],
+            cam: [0.85, 0.05, 0.0, 0.50],
         }
     }
 
     fn pad(w: f32, h: f32, slot: usize) -> Layout {
         let me = Slot {
-            leaf: [0.52 * w, 0.76 * h],
-            len: 0.58 * w,
+            leaf: [0.52 * w, 0.72 * h],
+            len: 0.60 * w,
             face: 1.0,
-            flower: [0.11 * w, 0.655 * h],
         };
         let mut slots = vec![me; PLAYERS];
         slots[slot.min(PLAYERS - 1)] = me;
-        let a = hang([-0.05 * w, 0.24 * h], [1.05 * w, 0.27 * h], 0.10 * h, 12);
+        let a = hang([-0.05 * w, 0.27 * h], [1.05 * w, 0.29 * h], 0.08 * h, 12);
         let fl = 0.2 * w;
         let pick = |i: usize, face: f32| Perch {
             at: [a[i][0], a[i][1] - 0.014 * h],
@@ -219,7 +211,7 @@ impl Layout {
                 creep(0.95 * h, w, 0.01 * h, 2.0),
             ],
             thermo: None,
-            cam: [0.66, -0.12, 0.52, 0.60],
+            cam: [0.85, 0.05, 0.0, 0.47],
         }
     }
 }
@@ -243,7 +235,7 @@ pub fn lamp(n: f64) -> Rgb {
     if n < 1.0 {
         mix(dusk, moon, n / 0.16)
     } else {
-        let k = ((n - 1.0) / 0.057).clamp(0.0, 1.0);
+        let k = ((n - 1.0) / DAY_SHARE).clamp(0.0, 1.0);
         if k < 0.3 {
             mix(moon, dawn, k / 0.3)
         } else if k < 0.6 {
@@ -273,10 +265,13 @@ pub struct Moment<'a> {
     pub t: f64,
     pub dur: f32,
     pub night: f64,
-    /// the slot this device plays, if any, and when its own cricket last chirped (keeper's clock)
+    /// the slot this device plays, if any
     pub mine: Option<usize>,
     pub line: f32,
 }
+
+/// How long a cricket whose phone has gone takes to hop off its leaf (s).
+const HOP_S: f64 = 0.9;
 
 fn vines(c: &mut Cel, l: &Layout) {
     let r = (0.006 * l.h.min(l.w * 1.8)).max(1.5);
@@ -305,12 +300,9 @@ fn vines(c: &mut Cel, l: &Layout) {
     }
 }
 
-/// The cel for the big screen and for a device alone.
-pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
-    let lamp = lamp(m.night);
+/// The field's crickets on the hanging vine, each bouncing to its own chirps.
+fn field(p: &mut Painter, l: &Layout, m: &Moment, lamp: Rgb) {
     let mut c = Cel::new(m.line, lamp);
-    vines(&mut c, l);
-    // the hanging vine's leaves, and the field's crickets on them
     for (i, pr) in l.perches.iter().enumerate() {
         cel::grape_leaf(
             &mut c,
@@ -325,33 +317,101 @@ pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
             continue;
         };
         let resting = m.t < f.rest_until || m.chorus.day();
-        let b = if resting {
-            0.0
-        } else {
-            buzz(m.t - f.last, m.dur)
-        };
-        cel::cricket(
-            &mut c,
-            &Pose {
-                at: pr.at,
-                len: pr.len,
-                face: pr.face,
-                wing: if resting { 0.0 } else { 0.72 + 0.28 * b },
-                buzz: b,
-                glow: 0.0,
-                t: (m.t as f32) + i as f32,
-            },
-        );
+        let mut k = Pose::new(pr.at, pr.len, pr.face, m.t as f32 + i as f32);
+        if !resting {
+            k.buzz = buzz(m.t - f.last, m.dur);
+            k.wing = 0.72 + 0.28 * k.buzz;
+            k.bounce = Some(f.phase);
+        }
+        cel::cricket(&mut c, &k);
         c.flush(p);
     }
-    // the leaves along the bottom: a player's cricket on each that has one
+}
+
+/// A player's cricket on its leaf, in its colour with its mark; lit and ringing when in time; hopping off
+/// when its phone has gone.
+fn player(p: &mut Painter, sl: &Slot, q: &Player, m: &Moment, lamp: Rgb, slot: usize) {
+    let (colour, _, mk) = coat_of(slot);
+    let mut at = [sl.leaf[0], sl.leaf[1] - sl.len * 0.17];
+    let mut alpha = 1.0;
+    if let Some(g) = q.gone_at {
+        let s = ((m.t - g) / HOP_S) as f32;
+        if s >= 1.0 {
+            return;
+        }
+        // a hop up and away, off the leaf, fading as it goes into the grass
+        at[0] += sl.face * s * sl.len * 1.4;
+        at[1] -= sl.len * (2.4 * s - 1.4 * s * s);
+        alpha = 1.0 - s * s;
+    }
+    let present = q.gone_at.is_none();
+    let singing = present && (q.singing(m.t) || m.mine == Some(slot));
+    let keeping = present && q.keeping(m.t, m.chorus.period);
+    let ago = m.t - q.last;
+    if keeping {
+        // the lamps catch a cricket in time: a pool of its colour, brightest on the beat, so the room's
+        // crickets in time light up together
+        let pulse = 1.0 - m.chorus.beat;
+        let g = [colour[0], colour[1], colour[2], 0.06 + 0.2 * pulse * pulse];
+        p.glow(at, at, sl.len * 0.62, sl.len * 0.5, g);
+    }
+    if present && (0.0..0.7).contains(&ago) && q.in_time {
+        // its chirp ringing out in its colour
+        let s = (ago / 0.7) as f32;
+        let w = (sl.len * 0.035).max(1.5);
+        let col = [colour[0], colour[1], colour[2], 0.75 * (1.0 - s)];
+        p.glow_ring(at, sl.len * (0.35 + 0.6 * s), w, w, col);
+    }
+    let mut cc = Cel::new(m.line, lamp);
+    cc.alpha = alpha;
+    let mut k = Pose::new(at, sl.len, sl.face, m.t as f32 + slot as f32 * 0.7);
+    k.coat = Some(colour);
+    if singing {
+        k.buzz = buzz(ago, m.dur);
+        k.wing = 0.72 + 0.28 * k.buzz;
+    }
+    if keeping {
+        k.bounce = Some(m.chorus.beat);
+        k.glow = 1.0;
+    }
+    let spot = cel::cricket(&mut cc, &k);
+    cc.flush(p);
+    cel::mark(p, spot, sl.len * 0.115, mk, [1.0, 1.0, 1.0], m.line, alpha);
+}
+
+/// The big screen's own words, lettered as the Screen Songs lettered theirs: how many of the room's
+/// crickets are in time.
+fn banner(p: &mut Painter, l: &Layout, m: &Moment) {
+    let (here, keeping) = m.chorus.room(m.t);
+    if here == 0 || m.chorus.day() {
+        return;
+    }
+    let text = match (here, keeping) {
+        (1, 1) => "IN TIME".to_string(),
+        (1, _) => "TAP WITH THE CRICKETS".to_string(),
+        (h, k) if k == h => format!("ALL {h} IN TIME"),
+        (h, k) => format!("{k} OF {h} IN TIME"),
+    };
+    let size = l.h * 0.06;
+    let white = [0.98, 0.96, 0.88, 1.0];
+    let ink = [0.06, 0.05, 0.05, 1.0];
+    letters::centred(p, &text, l.w / 2.0, l.h * 0.035, size, white, ink);
+}
+
+/// The cel for the big screen and for a device alone.
+pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
+    let lamp = lamp(m.night);
+    let mut c = Cel::new(m.line, lamp);
+    vines(&mut c, l);
+    c.flush(p);
+    field(p, l, m, lamp);
+    // the leaves along the bottom, each free for a phone that joins; a player's cricket on each that has one
     let shown: Vec<usize> = match l.framing {
         Framing::Wide => (0..PLAYERS).collect(),
         _ => vec![m.mine.unwrap_or(SLOT_ORDER[0])],
     };
     for &s in &shown {
         let sl = l.slots[s];
-        cel::flower(&mut c, sl.flower, sl.len * 0.17, flower_of(s).0);
         cel::leaf(
             &mut c,
             [sl.leaf[0], sl.leaf[1] + sl.len * 0.05],
@@ -363,46 +423,27 @@ pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
     c.flush(p);
     for &s in &shown {
         let sl = l.slots[s];
-        let player = m.chorus.players.iter().find(|q| q.slot == s);
-        // on a phone its own cricket sits on its leaf from the first frame, waiting for a tap
-        let (singing, b, gone, in_time) = match player {
-            Some(q) => (
-                q.singing(m.t) || m.mine == Some(s),
-                buzz(m.t - q.last, m.dur),
-                q.gone_at.is_some(),
-                q.in_time,
-            ),
-            None if l.framing != Framing::Wide => (false, 0.0, false, false),
-            None => continue,
-        };
-        let mut cc = Cel::new(
-            m.line,
-            if gone {
-                [lamp[0] * 0.55, lamp[1] * 0.55, lamp[2] * 0.6]
-            } else {
-                lamp
-            },
-        );
-        cel::cricket(
-            &mut cc,
-            &Pose {
-                at: [sl.leaf[0], sl.leaf[1] - sl.len * 0.17],
-                len: sl.len,
-                face: sl.face,
-                wing: if singing && !gone {
-                    0.72 + 0.28 * b
-                } else {
-                    0.0
-                },
-                buzz: b,
-                glow: if in_time && singing { 1.0 } else { 0.0 },
-                t: m.t as f32 + s as f32 * 0.7,
-            },
-        );
-        cc.flush(p);
+        match m.chorus.players.iter().find(|q| q.slot == s) {
+            Some(q) => player(p, &sl, q, m, lamp, s),
+            None if l.framing != Framing::Wide => {
+                // alone, before the first tap: its cricket waits on its leaf, wings folded
+                let mut cc = Cel::new(m.line, lamp);
+                let at = [sl.leaf[0], sl.leaf[1] - sl.len * 0.17];
+                let mut k = Pose::new(at, sl.len, sl.face, m.t as f32);
+                k.coat = Some(coat_of(s).0);
+                let spot = cel::cricket(&mut cc, &k);
+                cc.flush(p);
+                let (_, _, mk) = coat_of(s);
+                cel::mark(p, spot, sl.len * 0.115, mk, [1.0, 1.0, 1.0], m.line, 1.0);
+            }
+            None => {}
+        }
     }
     if let Some(r) = l.thermo {
         thermometer(p, r, l.h, m.chorus.says, m.chorus.air, lamp, m.line);
+    }
+    if l.framing == Framing::Wide {
+        banner(p, l, m);
     }
 }
 
@@ -422,7 +463,7 @@ pub fn thermometer(
     board(p, r, ground, lamp, line);
     let top = y + h * 0.13;
     let bot = y + h * 0.80;
-    let yof = |f: f32| bot - (f.clamp(38.0, 92.0) - 40.0) / 50.0 * (bot - top);
+    let yof = |f: f32| bot - (f.clamp(48.0, 82.0) - 50.0) / 30.0 * (bot - top);
     let tube = cx + w * 0.12;
     scale(p, tube, w, line, &yof);
     let size = w * 0.15;
@@ -460,9 +501,9 @@ fn board(p: &mut Painter, r: [f32; 4], ground: f32, lamp: Rgb, line: f32) {
     c.flush(p);
 }
 
-/// The scale: a tick each two degrees, a figure each ten.
+/// The scale, 50 to 80 °F (an August night's range): a tick each two degrees, a figure each ten.
 fn scale(p: &mut Painter, tube: f32, w: f32, line: f32, yof: &dyn Fn(f32) -> f32) {
-    for d in (40..=90).step_by(2) {
+    for d in (50..=80).step_by(2) {
         let yy = yof(d as f32);
         let long = d % 10 == 0;
         let x0 = tube - w * if long { 0.2 } else { 0.12 };
@@ -511,115 +552,5 @@ fn pointer(p: &mut Painter, px: f32, ya: f32, w: f32, lamp: Rgb, line: f32) {
         let s = i as f32 / 4.0;
         let to = [px + w * 0.15, ya + (s - 0.5) * w * 0.13];
         p.line([px + w * 0.02, ya], to, w * 0.018, 0.8, brass);
-    }
-}
-
-/// What a phone round a big screen shows.
-pub struct PadMoment<'a> {
-    pub slot: Option<usize>,
-    /// how far through the beat now (0 on it; None: no beat known), the beat's cycle
-    pub beat: Option<f32>,
-    pub period: f32,
-    pub dur: f32,
-    /// its own last chirp (seconds ago) and whether it was in time
-    pub ago: f64,
-    pub in_time: bool,
-    pub t: f64,
-    pub night: f64,
-    pub top: &'a [String],
-    pub bottom: &'a str,
-    pub line: f32,
-}
-
-pub fn draw_pad(p: &mut Painter, l: &Layout, m: &PadMoment) {
-    let lamp = lamp(m.night);
-    let mut c = Cel::new(m.line, lamp);
-    vines(&mut c, l);
-    for (i, pr) in l.perches.iter().enumerate() {
-        cel::grape_leaf(
-            &mut c,
-            [pr.at[0], pr.at[1] + pr.len * 0.22],
-            pr.len * 1.25,
-            0.25 * (i as f32 - 1.0),
-        );
-    }
-    let slot = m.slot.unwrap_or(SLOT_ORDER[0]);
-    let sl = l.slots[slot];
-    cel::flower(&mut c, sl.flower, sl.len * 0.13, flower_of(slot).0);
-    cel::leaf(
-        &mut c,
-        [sl.leaf[0], sl.leaf[1] + sl.len * 0.05],
-        sl.len * 1.2,
-        1.0,
-        0.0,
-    );
-    c.flush(p);
-    // three of the field, chirping on the beat the screen keeps
-    for (i, pr) in l.perches.iter().enumerate() {
-        let b = match m.beat {
-            Some(ph) => buzz((ph * m.period) as f64 - 0.01 * i as f64, m.dur),
-            None => 0.0,
-        };
-        cel::cricket(
-            &mut c,
-            &Pose {
-                at: pr.at,
-                len: pr.len,
-                face: pr.face,
-                wing: 0.72 + 0.28 * b,
-                buzz: b,
-                glow: 0.0,
-                t: m.t as f32 + i as f32,
-            },
-        );
-        c.flush(p);
-    }
-    let b = buzz(m.ago, m.dur);
-    let resting = m.ago > 8.0;
-    cel::cricket(
-        &mut c,
-        &Pose {
-            at: [sl.leaf[0], sl.leaf[1] - sl.len * 0.17],
-            len: sl.len,
-            face: 1.0,
-            wing: if resting { 0.0 } else { 0.72 + 0.28 * b },
-            buzz: b,
-            glow: if m.in_time && m.ago < 1.5 {
-                1.0 - (m.ago as f32 / 1.5)
-            } else {
-                0.0
-            },
-            t: m.t as f32,
-        },
-    );
-    c.flush(p);
-    // the words, lettered over the scene as the Screen Songs lettered theirs
-    let size = l.w * 0.052;
-    let white = [0.98, 0.96, 0.88, 1.0];
-    let ink = [0.06, 0.05, 0.05, 1.0];
-    for (i, line) in m.top.iter().enumerate() {
-        letters::centred(
-            p,
-            line,
-            l.w / 2.0,
-            l.h * 0.055 + i as f32 * size * 1.55,
-            size,
-            white,
-            ink,
-        );
-    }
-    if !m.bottom.is_empty() {
-        let s2 = size * 0.85;
-        for (i, line) in letters::wrap(m.bottom, s2, l.w * 0.86).iter().enumerate() {
-            letters::centred(
-                p,
-                line,
-                l.w / 2.0,
-                l.h * 0.905 + i as f32 * s2 * 1.5,
-                s2,
-                white,
-                ink,
-            );
-        }
     }
 }
