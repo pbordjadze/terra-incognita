@@ -9,6 +9,7 @@
 //! soft and pale, as a figure held toward the lamp does. The sound is the discs' and the troupe's band
 //! (`sound`).
 
+pub mod banded;
 pub mod discs;
 pub mod engine;
 pub mod game;

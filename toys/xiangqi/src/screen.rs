@@ -1,9 +1,9 @@
 //! The screen, as passes: the hide pieces laid into a layer of what they let through (screen.wgsl, the
 //! shadows multiplying where they overlap), then the lamp and the cloth showing it (lamp.wgsl).
 
+use crate::banded::Banded;
 use bytemuck::{Pod, Zeroable};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
-use toy_kit::gpu::textures::Loading;
 use toy_kit::Gpu;
 
 /// One piece of hide laid on the screen: its centre (px), its half-width and half-height as vectors (px,
@@ -25,7 +25,7 @@ const PIECES: &str = include_str!("screen.wgsl");
 const LAMP: &str = include_str!("lamp.wgsl");
 
 pub struct Screen {
-    hide: Loading,
+    hide: Banded,
     hide_bind: Option<wgpu::BindGroup>,
     tex_bgl: wgpu::BindGroupLayout,
     screen_bgl: wgpu::BindGroupLayout,
@@ -174,7 +174,7 @@ impl Screen {
             ..Default::default()
         });
         Screen {
-            hide: Loading::new("xiangqi hide", hide_png, 4, false),
+            hide: Banded::new("xiangqi hide", hide_png),
             hide_bind: None,
             pieces: pieces_pipeline(gpu, [&screen_bgl, &tex_bgl]),
             tex_bgl,
