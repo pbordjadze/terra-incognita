@@ -8,7 +8,8 @@
 //! round (people hold a phone tipped well back, not flat): on the board and while the toy rides itself
 //! the rest follows the phone within a second or two, so only a plain lean starts a round; from then on
 //! it eases slowly, so a long hold doesn't drift.
-//! A finger does the same: dragged sideways it leans, pulled down it rakes.
+//! A finger does the same: down on a side of the screen it leans that way (the further out, the harder),
+//! down in the middle (or pulled down) it rakes; a tap does either a moment.
 
 use crate::run::{
     pilot, Course, Events, Hands, Ride, CORNERS, LENGTH, SHUTTLECOCK, SHUTTLECOCK_HOLDS,
@@ -26,8 +27,10 @@ pub const PLAYERS: usize = 4;
 /// How far along a run its line is kept (m between samples).
 pub const LINE_EVERY: f64 = 4.0;
 const LINE_N: usize = (LENGTH / LINE_EVERY) as usize + 1;
-/// A finger's drag that leans or rakes fully (points).
+/// A finger's pull down that rakes fully (points).
 const FINGER: f64 = 60.0;
+/// How long a tap's lean lasts (s).
+const NUDGE: f64 = 0.45;
 /// A roll (the sine of it) that leans fully, and a pull back (radians) past a small rest that rakes fully.
 const ROLL: f64 = 0.2;
 const PULL_REST: f64 = 0.06;
@@ -63,13 +66,43 @@ pub enum Stage {
     Board(f64),
 }
 
-/// What the reader gives this frame: the phone's tilt, and a finger's drag from where it came down.
+/// A finger on the screen: which side of it (-1 the left edge .. 1 the right), and how far it has been
+/// pulled down since it came down (points).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Finger {
+    pub side: f64,
+    pub pull: f64,
+}
+
+/// What the reader gives this frame: the phone's tilt, and a finger.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Input {
     pub gravity: Option<[f64; 3]>,
-    pub drag: Option<[f64; 2]>,
-    /// a finger came down since the last frame
-    pub touched: bool,
+    pub finger: Option<Finger>,
+    /// a finger came down since the last frame, on this side (-1..1)
+    pub touched: Option<f64>,
+}
+
+/// The middle of the screen, where a finger rakes (its half width, as a side).
+const MIDDLE: f64 = 0.15;
+
+/// A finger's side as a lean: none in the middle, a good lean anywhere off it, full halfway out.
+pub fn side_lean(side: f64) -> f64 {
+    let a = side.abs();
+    if a < MIDDLE {
+        0.0
+    } else {
+        side.signum() * (0.45 + (a - MIDDLE) * 1.4).min(1.0)
+    }
+}
+
+/// A finger's side as the rakes: full in the middle.
+fn side_rake(side: f64) -> f64 {
+    if side.abs() < MIDDLE {
+        1.0
+    } else {
+        0.0
+    }
 }
 
 pub struct Game {
@@ -89,6 +122,8 @@ pub struct Game {
     pub fresh: Option<usize>,
     /// the watchers at Shuttlecock waving the rider down: coming in faster than it holds (0..1, eased)
     pub warn: f32,
+    /// a tap's lean and rakes, and how long they have left (s)
+    nudge: (f64, f64, f64),
     acc: f64,
 }
 
@@ -121,20 +156,24 @@ impl Game {
             hands: Hands::default(),
             fresh: None,
             warn: 0.0,
+            nudge: (0.0, 0.0, 0.0),
             acc: 0.0,
         }
     }
 
-    /// The hands the reader gives: the phone's lean and pull from its rest, and a finger's drag.
+    /// The hands the reader gives: the phone's lean and pull from its rest, and a finger.
     fn read(&self, i: &Input) -> Hands {
         let mut h = Hands::default();
         if let (Some(g), Some(r)) = (i.gravity, self.rest) {
             h.lean = (g[0] - r[0]) / ROLL;
             h.rake = (wrap(pitch(g) - pitch(r)) - PULL_REST) / PULL;
         }
-        if let Some(d) = i.drag {
-            h.lean += d[0] / FINGER;
-            h.rake = h.rake.max(d[1] / FINGER);
+        if let Some(f) = i.finger {
+            h.lean += side_lean(f.side);
+            h.rake = h.rake.max(f.pull / FINGER).max(side_rake(f.side));
+        } else if self.nudge.2 > 0.0 {
+            h.lean += self.nudge.0;
+            h.rake = h.rake.max(self.nudge.1);
         }
         Hands {
             lean: h.lean.clamp(-1.0, 1.0),
@@ -145,10 +184,11 @@ impl Game {
     /// Whether the reader is plainly doing something: a finger down, or the phone leant or pulled well
     /// past its rest.
     fn acting(&self, i: &Input, h: Hands) -> bool {
-        i.touched || i.drag.is_some() || h.lean.abs() > 0.4 || h.rake > 0.4
+        i.touched.is_some() || i.finger.is_some() || h.lean.abs() > 0.4 || h.rake > 0.4
     }
 
-    /// A new round from Top: `player`'s, or the toy's own. The rest is as the phone was held before.
+    /// A new round from the start (`run::START`): `player`'s, or the toy's own. The rest is as the
+    /// phone was held before.
     pub fn start(&mut self, player: Option<u8>) {
         self.ride = Ride::new();
         self.stage = Stage::Ride;
@@ -177,6 +217,10 @@ impl Game {
     /// One frame: the reader's input, `dt` seconds. The events of the ride's steps, gathered.
     pub fn update(&mut self, c: &Course, i: &Input, dt: f64) -> Events {
         let dt = dt.clamp(0.0, 0.1);
+        self.nudge.2 -= dt;
+        if let Some(side) = i.touched {
+            self.nudge = (side_lean(side), side_rake(side), NUDGE);
+        }
         let h = self.read(i);
         let acting = self.acting(i, h);
         if let Some(g) = i.gravity {
@@ -402,6 +446,33 @@ mod tests {
             }
         }
         assert!(r.time.is_some() || r.out.is_some(), "stalled at {} m", r.s);
+    }
+
+    #[test]
+    fn a_tap_answers_at_once_and_a_held_middle_rakes() {
+        let c = Course::new();
+        let mut game = Game::new();
+        let tap = Input {
+            touched: Some(-0.6),
+            ..Input::default()
+        };
+        game.update(&c, &tap, 1.0 / 60.0);
+        assert!(game.player.is_some(), "a tap takes the round");
+        assert!(game.hands.lean < -0.5, "lean {}", game.hands.lean);
+        // a moment later, the finger long gone, the lean has let go
+        for _ in 0..60 {
+            game.update(&c, &Input::default(), 1.0 / 60.0);
+        }
+        assert_eq!(game.hands.lean, 0.0);
+        let hold = Input {
+            finger: Some(Finger {
+                side: 0.0,
+                pull: 0.0,
+            }),
+            ..Input::default()
+        };
+        game.update(&c, &hold, 1.0 / 60.0);
+        assert_eq!(game.hands.rake, 1.0);
     }
 
     #[test]

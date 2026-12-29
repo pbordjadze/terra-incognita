@@ -136,12 +136,15 @@ impl Body<'_> {
     }
 }
 
-/// The toboggan: its seat in tinted sand, its runners black.
+/// The toboggan: a long flat seat in tinted sand on its two black runners, which run on past it at both
+/// ends, and its shadow on the ice.
 fn toboggan(b: &mut Body, col: [f32; 4]) {
-    for y in [-0.15, 0.15] {
-        b.limb([-0.62, y, 0.03], [0.62, y, 0.03], 0.022, grey(DARK));
+    b.limb([-0.6, 0.0, -0.02], [0.66, 0.0, -0.02], 0.2, grey(0.66));
+    for y in [-0.16, 0.16] {
+        b.limb([-0.66, y, 0.02], [0.72, y, 0.02], 0.022, grey(DARK));
+        b.limb([0.72, y, 0.02], [0.8, y * 0.8, 0.1], 0.022, grey(DARK));
     }
-    b.limb([-0.5, 0.0, 0.1], [0.55, 0.0, 0.1], 0.2, col);
+    b.limb([-0.5, 0.0, 0.08], [0.56, 0.0, 0.08], 0.17, col);
 }
 
 /// The rider on the ice: lying head first, or (`stand` 1) running behind the toboggan at the start;
@@ -187,36 +190,34 @@ pub fn rider(
         b.blob([sh[0] + 0.2, 0.0, sh[2] + 0.12], 0.13, ink);
         return;
     }
-    // a lean throws the shoulders and head over to that side, and the inside boot trails
-    let lean = r.hands.lean * 0.24;
+    // lying flat and long on it, chin down near the ice, the arms tucked under: a lean rolls the
+    // shoulders and head over to that side, and the inside boot trails; the rakes bring the toes down
+    let lean = r.hands.lean * 0.1;
     let rake = r.hands.rake;
-    let foot = 0.14 - 0.13 * rake;
-    let trail = |side: f64| (r.hands.lean * side).max(0.0) * 0.16;
-    b.limb(
-        [-0.25, 0.0, 0.24],
-        [-1.02, -0.12 - trail(-1.0), foot],
-        0.075,
-        ink,
-    );
-    b.limb(
-        [-0.25, 0.0, 0.24],
-        [-1.02, 0.12 + trail(1.0), foot],
-        0.075,
-        ink,
-    );
-    b.limb([-0.25, lean * 0.3, 0.26], [0.38, lean, 0.27], 0.14, ink);
-    b.limb([0.32, lean - 0.2, 0.2], [-0.05, -0.22, 0.14], 0.05, ink);
-    b.limb([0.32, lean + 0.2, 0.2], [-0.05, 0.22, 0.14], 0.05, ink);
-    b.blob([0.6, lean * 1.2, 0.27], 0.12, ink);
-    for y in [-0.12, 0.12] {
-        b.blob([-1.06, y, foot], 0.065, ink);
+    let foot = 0.12 - 0.1 * rake;
+    let trail = |side: f64| (r.hands.lean * side).max(0.0) * 0.12;
+    for side in [-1.0f64, 1.0] {
+        let toe = [-1.16, side * (0.06 + trail(side)), foot];
+        b.limb([-0.3, side * 0.06, 0.19], toe, 0.05, ink);
+        // the boot's sole, its rake's spikes under the toe
+        b.limb(toe, [toe[0] - 0.04, toe[1], toe[2] + 0.09], 0.04, ink);
     }
+    b.limb([-0.34, lean * 0.3, 0.2], [0.44, lean, 0.19], 0.115, ink);
+    b.limb(
+        [0.36, lean - 0.12, 0.17],
+        [0.36, lean + 0.12, 0.17],
+        0.06,
+        ink,
+    );
+    // the head low at the toboggan's front, a helmet in the rider's sand
+    b.blob([0.6, lean * 1.1, 0.15], 0.075, ink);
+    b.blob([0.6, lean * 1.1, 0.18], 0.05, tint(col, 0.55));
     if rake > 0.15 && r.v > 2.0 && r.air <= 0.0 {
         let n = (rake * 110.0 * dt).ceil() as usize;
         let up = mul(normal, 1.0 + 1.2 * rake);
         let back = mul(along, r.v * (0.75 - 0.25 * rake));
-        for y in [-0.12, 0.12] {
-            spray.throw(b.at([-1.1, y, 0.0]), add(back, up), n, false);
+        for y in [-0.08, 0.08] {
+            spray.throw(b.at([-1.2, y, 0.0]), add(back, up), n, false);
         }
     }
 }

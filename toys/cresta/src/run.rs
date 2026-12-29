@@ -40,7 +40,7 @@ pub const CORNERS: [(&str, f64, f64, f64, f64); 9] = [
     ("Brabazon", 300.0, 40.0, 44.0, 1.0),
     ("Rise", 468.0, 40.0, -52.0, 1.3),
     ("Battledore", 540.0, 36.0, -64.0, 1.4),
-    ("Shuttlecock", 604.0, 85.0, 165.0, 1.8),
+    ("Shuttlecock", 604.0, 58.0, 165.0, 1.8),
     ("Stream", 720.0, 40.0, -66.0, 1.2),
     ("Bulpetts", 838.0, 30.0, 82.0, 1.45),
     ("Scylla", 968.0, 32.0, -40.0, 1.0),
@@ -48,15 +48,18 @@ pub const CORNERS: [(&str, f64, f64, f64, f64); 9] = [
 ];
 /// How many of `CORNERS` are bends.
 pub const BENDS: usize = 9;
-/// The bend riders fly out of, and about the fastest it holds on a good line (m/s, `examples/tune.rs cock`:
-/// 26 flies out).
+/// The bend riders fly out of, and about the fastest it holds on a good line, 40 m before it (m/s,
+/// `examples/tune.rs cock`: 18 holds, 19 flies out). Off Junction a rider who doesn't rake comes in at
+/// about 19.5.
 pub const SHUTTLECOCK: usize = 4;
-pub const SHUTTLECOCK_HOLDS: f64 = 25.0;
+pub const SHUTTLECOCK_HOLDS: f64 = 18.5;
 /// The leaps: where the ice drops away steeply (m from Top, length).
 pub const LEAPS: [(f64, f64); 2] = [(138.0, 22.0), (1128.0, 26.0)];
 /// The two bridges over the run near the bottom, and Junction, the lower start (m from Top).
 pub const BRIDGES: [f64; 2] = [1062.0, 1092.0];
 pub const JUNCTION: f64 = 400.0;
+/// Where a ride starts: Junction, as every rider's first rides do (only experienced riders qualify for Top).
+pub const START: f64 = JUNCTION;
 
 /// The run sampled every half metre: its line on the ground, its height, its bends and banks.
 pub struct Course {
@@ -79,7 +82,7 @@ pub struct Course {
 pub const RULES: [&str; 3] = [
     "Banks hold the turn",
     "The air holds you back",
-    "Shuttlecock lets the fast out",
+    "Shuttlecock throws the fast out",
 ];
 
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
@@ -88,20 +91,21 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
 }
 
 /// The gradient (drop per metre along) at `s`: 1 in 8.7 at its gentlest, 1 in 2.8 at the leaps, steeper
-/// off the start and down the long straight to Scylla, so that it falls 157 m in all; uphill past the finish.
+/// off the start and down Junction Straight, so that it falls 157 m in all; uphill past the finish.
 pub fn gradient(s: f64) -> f64 {
     if s > LENGTH {
         return -0.22 * smooth(LENGTH, LENGTH + 20.0, s);
     }
     let mut g = 1.0 / 8.7;
     // pushing off from Top
-    g += (0.25 - 1.0 / 8.7) * (1.0 - smooth(30.0, 50.0, s));
+    g += (0.2 - 1.0 / 8.7) * (1.0 - smooth(15.0, 35.0, s));
     for (at, len) in LEAPS {
         g += (1.0 / 2.8 - 1.0 / 8.7)
             * smooth(at - 4.0, at, s)
             * (1.0 - smooth(at + len, at + len + 4.0, s));
     }
-    g += (1.0 / 7.4 - 1.0 / 8.7) * smooth(860.0, 870.0, s) * (1.0 - smooth(955.0, 965.0, s));
+    // Junction Straight, steep off the lower start
+    g += (1.0 / 5.0 - 1.0 / 8.7) * smooth(404.0, 412.0, s) * (1.0 - smooth(462.0, 472.0, s));
     g
 }
 
@@ -287,7 +291,7 @@ pub const RUNUP: f64 = 1.6;
 impl Ride {
     pub fn new() -> Ride {
         Ride {
-            s: -7.0,
+            s: START - 7.0,
             v: 0.0,
             u: 0.0,
             du: 0.0,
@@ -303,9 +307,9 @@ impl Ride {
         }
     }
 
-    /// Whether the rider is still riding (not out, not stopped past the finish).
+    /// Whether the rider is still riding (not out, not three seconds past the finish).
     pub fn going(&self) -> bool {
-        self.out.is_none() && !(self.time.is_some() && self.v < 0.6)
+        self.out.is_none() && !(self.time.is_some() && (self.v < 0.6 || self.after > 3.0))
     }
 
     /// One step of `dt` seconds with these hands.
@@ -325,7 +329,7 @@ impl Ride {
         let k = 1.0 - (-dt / 0.12).exp();
         self.hands.lean += (hands.lean.clamp(-1.0, 1.0) - self.hands.lean) * k;
         self.hands.rake += (hands.rake.clamp(0.0, 1.0) - self.hands.rake) * k;
-        if self.s >= 0.0 && self.time.is_none() {
+        if self.s >= START && self.time.is_none() {
             self.clock += dt;
         }
         if self.time.is_some() {
@@ -349,7 +353,7 @@ impl Ride {
         }
         // along: the slope, the steel and the air, the rakes, and the bank pressing harder in a bend
         let press = G * (1.0 - fall * fall).sqrt() + a_c.abs() * ca;
-        let rake = if flying || self.s < 0.0 {
+        let rake = if flying || self.s < START {
             0.0
         } else {
             RAKE * self.hands.rake * (self.v / RAKE_V).min(1.0)
@@ -430,8 +434,9 @@ pub fn pilot(c: &Course, r: &Ride) -> Hands {
     let lean = ((want - r.u) * 2.6 - r.du * 0.9 - k * r.v * r.v / STEER * 0.6).clamp(-1.0, 1.0);
     let cock = CORNERS[SHUTTLECOCK];
     let before = cock.1 - r.s;
-    let rake = if (-5.0..90.0).contains(&before) && r.v > 22.5 {
-        ((r.v - 22.5) / 2.0).clamp(0.0, 1.0)
+    let safe = SHUTTLECOCK_HOLDS - 1.0;
+    let rake = if (-5.0..90.0).contains(&before) && r.v > safe {
+        ((r.v - safe) / 1.5).clamp(0.0, 1.0)
     } else {
         0.0
     };
@@ -467,10 +472,10 @@ mod tests {
     }
 
     #[test]
-    fn a_rider_who_knows_it_finishes_in_about_fifty_five_seconds() {
+    fn a_rider_who_knows_it_finishes_from_junction_in_about_forty_seconds() {
         let r = ride(true);
         let t = r.time.expect("finished");
-        assert!((48.0..62.0).contains(&t), "time {t}");
+        assert!((35.0..44.0).contains(&t), "time {t}");
     }
 
     #[test]

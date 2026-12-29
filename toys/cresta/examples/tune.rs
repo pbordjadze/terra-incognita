@@ -38,8 +38,8 @@ fn plan(path: &str) {
     while t < secs {
         let i = Input {
             gravity: gravity(&events, t),
-            drag: None,
-            touched: false,
+            finger: None,
+            touched: None,
         };
         g.update(&c, &i, dt);
         if std::mem::discriminant(&g.stage) != std::mem::discriminant(&stage) {
@@ -68,6 +68,13 @@ fn main() {
     let how = std::env::args().nth(1).unwrap_or_else(|| "pilot".into());
     if how == "cock" {
         return cock();
+    }
+    if how == "pilotplan" {
+        return pilot_plan(
+            std::env::args()
+                .nth(2)
+                .map_or(0.0, |o| o.parse().unwrap_or(0.0)),
+        );
     }
     if how == "plan" {
         return plan(&std::env::args().nth(2).expect("a plan"));
@@ -102,26 +109,60 @@ fn main() {
     println!("time {:?} out {:?} widest {most_up:.2}", r.time, r.out);
 }
 
+/// The pilot's hands as a plan's tilts (`pilotplan [offset s]`): a rest held tipped back, rolled to lean
+/// and its top pulled back to rake, every quarter second, for a film of a whole round ridden by the phone.
+fn pilot_plan(offset: f64) {
+    let c = Course::new();
+    let mut r = Ride::new();
+    let dt = 1.0 / 240.0;
+    let mut next = 0.0;
+    let rest = 0.57f64.atan2(0.82);
+    let mut out = Vec::new();
+    while r.going() && r.age < 120.0 {
+        let h = pilot(&c, &r);
+        r.step(&c, dt, h);
+        if r.age >= next && r.age > 1.0 {
+            let x = (h.lean * 0.2 * 0.95).clamp(-0.3, 0.3);
+            let p = rest
+                + if h.rake > 0.05 {
+                    0.06 + h.rake * 0.2
+                } else {
+                    0.0
+                };
+            out.push(format!(
+                "{{\"t\": {:.2}, \"gravity\": [{x:.3}, {:.3}, {:.3}], \"for\": 0.2}}",
+                r.age + offset,
+                -p.sin(),
+                -p.cos()
+            ));
+            next = r.age + 0.25;
+        }
+    }
+    println!("[{}]", out.join(", "));
+}
+
 /// The pilot's line, raking to `v` m/s before Shuttlecock and then hands off the rakes: in or out.
 fn cock() {
     let c = Course::new();
     let at = CORNERS[cresta::run::SHUTTLECOCK].1;
     for k in 0..15 {
-        let want = 18.0 + k as f64;
+        let want = 16.0 + k as f64;
         let mut r = Ride::new();
+        let mut set = false;
         while r.going() && r.s < at + 120.0 && r.age < 200.0 {
+            if !set && r.s > at - 40.0 {
+                // the rider's speed 40 m before the bend, as if they came in at it
+                r.v = want;
+                set = true;
+            }
             let mut h = pilot(&c, &r);
-            h.rake = if r.s > at - 150.0 && r.s < at - 10.0 && r.v > want {
-                1.0
-            } else {
-                0.0
-            };
+            h.rake = 0.0;
             r.step(&c, 1.0 / 240.0, h);
         }
-        let entry = r.v;
         println!(
-            "raked to {want:4.1}: out {:?} (v at end {entry:.1})",
-            r.out.map(|o| o.2)
+            "in at {want:4.1}: out {:?} (v at end {:.1})",
+            r.out.map(|o| o.2),
+            r.v
         );
     }
 }
