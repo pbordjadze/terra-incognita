@@ -32,9 +32,14 @@ fn columns(x: f32, y: f32, freq: f32, lit: f32, far: f32) -> vec3<f32> {
   return mix(c, vec3<f32>(0.72, 0.78, 0.80), far);
 }
 
+// leaves laid as a background painter lays them: a dark ground, then clumps of a lighter green dabbed
+// over it, each clump lit on its top
 fn leaves(p: vec2<f32>, dark: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
-  let n = fbm(p);
-  return mix(dark, light, smoothstep(0.35, 0.75, n));
+  let q = p * 0.5;
+  let clump = noise2(q) * 0.65 + noise2(q * 2.1 + 3.0) * 0.35;
+  let lit = smoothstep(0.45, 0.62, clump);
+  let top = smoothstep(0.0, 0.5, noise2(q * 2.1 + vec2<f32>(3.0, 2.6)) - noise2(q * 2.1 + vec2<f32>(3.0, 3.4)) + 0.3);
+  return mix(dark, light, lit * (0.6 + 0.4 * top));
 }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {

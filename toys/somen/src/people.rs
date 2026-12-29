@@ -63,7 +63,7 @@ fn ease(k: f64) -> f64 {
 pub fn bodies(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
     for g in 0..GUESTS {
         let k = &KINDS[g];
-        let u = v.stage().1 * 0.0125 * k.size;
+        let u = v.stage().1 * 0.015 * k.size;
         let hips = v.seat(g);
         let asking = f.asker == g && f.lead().is_some();
         let bob = if asking {
@@ -186,16 +186,16 @@ fn hair_front(b: &mut Brush, head: [f64; 2], u: f64, look: Look) {
 /// The guests' arms: the chopsticks reaching into the flume (snapping, lifting what they catch) and the
 /// bowl in the other hand, raised high by the guest who is asking.
 pub fn arms(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
-    let (_, n) = View::along(f.slope);
+    let (_, n) = View::along(f.shown());
     let w = trough(v);
     for g in 0..GUESTS {
         let k = &KINDS[g];
-        let u = v.stage().1 * 0.0125 * k.size;
+        let u = v.stage().1 * 0.015 * k.size;
         let hips = v.seat(g);
         let sh = [hips[0], hips[1] - 7.0 * u];
         let head = [sh[0], sh[1] - 4.6 * u];
         let mouth = [head[0] + 1.6 * u, head[1] + 2.0 * u];
-        let dip = v.at(AT[g], f.slope);
+        let dip = v.at(AT[g], f.shown());
         let dip = [dip[0] + n[0] * w * 0.1, dip[1] + n[1] * w * 0.1];
         // how far up a caught mouthful is (0 in the water .. 1 at the mouth)
         let mut up: f64 = 0.0;
@@ -219,7 +219,7 @@ pub fn arms(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
         let gu = &f.guests[g];
         let since = f.t - gu.last_snap;
         let open = if since < 0.14 { 0.15 } else { 0.9 };
-        let (side, _) = View::along(f.slope);
+        let (side, _) = View::along(f.shown());
         for e in [-1.0, 1.0] {
             let t2 = [
                 tip[0] + side[0] * e * open * u,
@@ -373,14 +373,14 @@ pub fn tray(
 /// Each player's mark, in vermilion on the lacquer: stripes, dots, checks or waves.
 fn pattern(b: &mut Brush, c: [f64; 2], half: f64, r: f64, player: usize) {
     let y = c[1] + r * 0.72;
-    let n = 9;
+    let n = 9u32;
     for i in 0..n {
         let x = c[0] - half + r + (half * 2.0 - r * 2.0) * (i as f64 + 0.5) / n as f64;
         match player % 4 {
             0 => b.line([x, y - r * 0.16], [x, y + r * 0.16], r * 0.05, VERMILION),
             1 => b.disc([x, y], r * 0.09, VERMILION),
             2 => {
-                if i % 2 == 0 {
+                if i.is_multiple_of(2) {
                     b.line(
                         [x - r * 0.07, y - r * 0.07],
                         [x + r * 0.07, y - r * 0.07],

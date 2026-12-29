@@ -57,7 +57,7 @@ impl View {
     pub fn seat(&self, g: usize) -> [f64; 2] {
         let p = self.at(AT[g.min(GUESTS - 1)], flume::HELD);
         let (_, sw) = self.stage();
-        [p[0] - sw * 0.02, p[1] - sw * 0.135]
+        [p[0] - sw * 0.02, p[1] - sw * 0.15]
     }
 
     /// The tub at the foot: its rim's centre and half width.

@@ -3,7 +3,7 @@
 use crate::flume::{Flume, Mark, BUNDLES, PLAYERS};
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Sōmen down a bamboo flume. Tilt to steer its speed, or drag.";
+pub const DEMO: &str = "Sōmen down a bamboo flume. Tilt it steeper or flatter, or drag.";
 
 pub const RULES_TEXT: [&str; 3] = [
     "At Takachiho, since 1955, sōmen noodles have run down split bamboo in cold spring water, and you catch them with chopsticks.",
@@ -43,7 +43,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::place(
             "Takachiho Gorge, Miyazaki",
             "Chiho no Ie, by the gorge, since 1955",
-            "Walls of columned rock 80 metres high, and Manai Falls dropping 17 metres into the river. Its four gutters run with the falls' water.",
+            "Walls of columned rock 80 metres high, Manai Falls dropping 17 metres into the river. Chiho no Ie's four gutters run with water from Tamadare Falls.",
         )
         .see("Read about the gorge", "https://takachiho-kanko.info/en/"),
     ]

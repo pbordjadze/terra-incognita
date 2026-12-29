@@ -15,10 +15,11 @@ December 28–29, 2026.
   near the gorge in 1955, and still runs four bamboo gutters fed by the falls. The rules say "since 1955";
   the toy draws one gutter. Other accounts call the origin story a legend; the rules don't claim it is the
   first.
-- **The gorge.** Search results quoting the same database (Manai Falls) and Takachiho's tourist association
-  (https://takachiho-kanko.info/en/): the cliffs "on average … 80 meters high, though some areas reach 100
-  meters", Manai Falls dropping 17 m into the gorge. The sources disagree on whether the columns are lava or
-  welded pyroclastic flow from Aso; the toy says only "columned rock". The painting is drawn, not traced: the
+- **The gorge.** Takachiho's tourist association (https://takachiho-kanko.info/en/, in Japanese): the gorge
+  was made when pyroclastic flows from Aso's eruptions ran along the Gokase River and cooled quickly into
+  "すばらしい懸崖" of columnar jointing; boats are rented on the river; Manai Falls drops 17 m. The tourism
+  agency's database, as quoted by a search (Manai Falls): the cliffs "on average … 80 meters high, though some
+  areas reach 100 meters". The same database calls the columns lava; the toy says only "columned rock". The painting is drawn, not traced: the
   falls are on the left wall, a rowboat on the river below, the rims wooded.
 
 ## The rules it follows

@@ -150,6 +150,8 @@ pub struct Flume {
     pub rounds: u32,
     pub on: [bool; 3],
     seed: u64,
+    /// When the bamboo was last knocked (a touch), so it rocks on its stand.
+    pub knocked: f64,
 }
 
 impl Flume {
@@ -178,6 +180,7 @@ impl Flume {
             rounds: 0,
             on: [true; 3],
             seed: seed | 1,
+            knocked: -9.0,
         };
         f.asker = f.emptiest();
         f
@@ -240,7 +243,7 @@ impl Flume {
                 0.91
             };
             let s = DROP + (self.rand() - 0.5) * 0.02;
-            let curl = self.rand() * 6.283;
+            let curl = self.rand() * std::f64::consts::TAU;
             self.strands[slot] = Some(Strand {
                 s,
                 v: 0.0,
@@ -428,6 +431,16 @@ impl Flume {
             0.8
         } else {
             -1.0
+        }
+    }
+
+    /// The slope the flume is drawn at: its own, rocking a moment after a knock.
+    pub fn shown(&self) -> f64 {
+        let age = self.t - self.knocked;
+        if (0.0..0.6).contains(&age) {
+            self.slope + 1.4 * (-age * 7.0).exp() * (age * 38.0).sin()
+        } else {
+            self.slope
         }
     }
 

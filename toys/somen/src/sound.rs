@@ -305,7 +305,7 @@ impl Sound {
             }
             self.flute_env = 0.0;
         }
-        if i % 2 == 0 {
+        if i.is_multiple_of(2) {
             let root = BASS[(i / 2) % 16];
             self.strike(step_hz(root, 65.4), 2.0, 0.4, 0.3, 0.42, 0.0, 0.0);
         }

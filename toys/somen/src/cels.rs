@@ -123,7 +123,7 @@ pub fn stands(b: &mut Brush, v: &View, f: &Flume) {
     let ground = v.h() * 0.74;
     let r = v.stage().1 * 0.006;
     for s in [0.08, 0.5, 0.93] {
-        let top = v.at(s, f.slope);
+        let top = v.at(s, f.shown());
         let spread = v.stage().1 * 0.05;
         b.bar(
             [top[0] - spread, ground],
@@ -142,8 +142,8 @@ pub fn stands(b: &mut Brush, v: &View, f: &Flume) {
 
 /// The trough's back wall and the water in it, the water's streaks running at its speed.
 pub fn trough_back(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
-    let (a, z) = (v.at(-0.01, f.slope), v.at(1.0, f.slope));
-    let (d, n) = View::along(f.slope);
+    let (a, z) = (v.at(-0.01, f.shown()), v.at(1.0, f.shown()));
+    let (d, n) = View::along(f.shown());
     let w = trough(v);
     b.bar(add(a, n, w * 0.35), add(z, n, w * 0.35), w, BAMBOO);
     // the inside: shadowed back, then the water, thinner the faster it runs (the same water let in)
@@ -164,7 +164,7 @@ pub fn trough_back(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
     let mut i = 0;
     while s < 1.0 {
         let lane = [-0.35, 0.15, -0.05][i % 3] * w;
-        let p = add(v.at(s, f.slope), n, lane);
+        let p = add(v.at(s, f.shown()), n, lane);
         let q = add(p, d, len * 2.0 * v.stage().1 * 0.46);
         b.line(p, q, w * 0.09, FOAM);
         s += spacing;
@@ -175,7 +175,7 @@ pub fn trough_back(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
 
 /// The noodles in the water: each strand a curl of white, the bundle a tangle that strings out.
 pub fn noodles(b: &mut Brush, v: &View, f: &Flume) {
-    let (d, n) = View::along(f.slope);
+    let (d, n) = View::along(f.shown());
     let w = trough(v);
     let long = v.stage().1 * 0.085;
     for s in f.strands.iter().flatten() {
@@ -183,7 +183,7 @@ pub fn noodles(b: &mut Brush, v: &View, f: &Flume) {
             continue;
         }
         let c = add(
-            v.at(s.s, f.slope),
+            v.at(s.s, f.shown()),
             n,
             -w * 0.1 + (s.curl * 0.7).sin() * w * 0.3,
         );
@@ -200,8 +200,8 @@ pub fn noodles(b: &mut Brush, v: &View, f: &Flume) {
 
 /// The trough's front rim and its joints (the nodes of the bamboo).
 pub fn trough_front(b: &mut Brush, v: &View, f: &Flume) {
-    let (a, z) = (v.at(-0.01, f.slope), v.at(1.0, f.slope));
-    let (_, n) = View::along(f.slope);
+    let (a, z) = (v.at(-0.01, f.shown()), v.at(1.0, f.shown()));
+    let (_, n) = View::along(f.shown());
     let w = trough(v);
     b.bar(
         add(a, n, -w * 0.92),
@@ -211,7 +211,7 @@ pub fn trough_front(b: &mut Brush, v: &View, f: &Flume) {
     );
     let mut s = 0.06;
     while s < 1.0 {
-        let p = v.at(s, f.slope);
+        let p = v.at(s, f.shown());
         b.line(
             add(p, n, -w * 1.05),
             add(p, n, w * 1.2),
@@ -225,7 +225,7 @@ pub fn trough_front(b: &mut Brush, v: &View, f: &Flume) {
 /// The spring water's spout at the top, and the server's hand dropping each bundle in.
 pub fn spout_and_server(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
     let (x0, sw) = v.stage();
-    let top = v.at(0.0, f.slope);
+    let top = v.at(0.0, f.shown());
     let w = trough(v);
     // the pipe from the hill, a stream falling from its mouth into the trough's head
     let mouth = [top[0] - sw * 0.005, top[1] - sw * 0.1];
@@ -244,14 +244,14 @@ pub fn spout_and_server(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
         FOAM,
     );
     // the server: a white sleeve from the left edge, the hand over the drop, a zaru of coiled sōmen
-    let at = v.at(DROP, f.slope);
+    let at = v.at(DROP, f.shown());
     let since = f.t - f.dropped_at;
     let tip = if since < 0.5 {
         (since / 0.5 * std::f64::consts::PI).sin()
     } else {
         0.0
     };
-    let hand = [at[0] - sw * 0.01, at[1] - sw * 0.2 + tip * sw * 0.04];
+    let hand = [at[0] - sw * 0.03, at[1] - sw * 0.24 + tip * sw * 0.05];
     let shoulder = [x0 - sw * 0.06, hand[1] - sw * 0.06];
     b.bar(shoulder, hand, sw * 0.026, [0.93, 0.92, 0.88, 1.0]);
     b.blob(hand, sw * 0.018, [0.93, 0.80, 0.68, 1.0]);
@@ -293,7 +293,7 @@ pub fn spout_and_server(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
 /// The tub at the foot: the water pouring in and the noodles nobody caught, heaped.
 pub fn tub(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
     let (c, half) = v.tub();
-    let end = v.at(1.0, f.slope);
+    let end = v.at(1.0, f.shown());
     let w = trough(v);
     let wob = ((m.drawing as f64) * 2.3).sin() * 0.7;
     b.line(end, [c[0] - half * 0.2 + wob, c[1] + 2.0], w * 0.38, WATER);

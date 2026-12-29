@@ -1,5 +1,1 @@
-{"audio": true, "size": [590, 1278], "ppp": 1.5, "seconds": 50, "fps": 30, "events": [
-    {"t": 0.0, "gravity": [0, -0.6, -0.8]},
-    {"t": 1.0, "tap": [295, 1100]}], "shots": [
-    {"t": 6.0, "name": "untouched"},
-    {"t": 40.0, "name": "untouched-tray"}], "_": "A round taken by one tap and then left alone: the flume stays as it was held, the water too fast for any chopsticks, and the bundles run into the tub; the tray comes out nearly empty."}
+{"audio": true, "size": [590, 1278], "ppp": 1.5, "seconds": 44, "fps": 30, "events": [{"t": 0.0, "gravity": [0, -0.6, -0.8]}, {"t": 1.0, "tap": [295, 1100]}], "shots": [{"t": 6.0, "name": "untouched"}, {"t": 34.0, "name": "untouched-tray"}, {"t": 43.0, "name": "untouched-kept"}], "_": "A round taken by one tap and then left alone: the flume stays as it was held, the water too fast for any chopsticks, and the bundles run into the tub; the tray comes out nearly empty."}

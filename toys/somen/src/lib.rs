@@ -281,6 +281,7 @@ impl Toy for Somen {
                     self.new_round_level(ctx);
                 }
                 sound::Ears::bump(&self.ears.knock);
+                self.flume.knocked = self.flume.t;
                 ctx.feel(Haptic::Tick);
             }
             Touch::Move => {
