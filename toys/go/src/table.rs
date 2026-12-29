@@ -74,7 +74,7 @@ pub enum Stage {
     Play,
     /// Stopped by two passes: the dead stones estimated, then marked by touch until both agree.
     Agree {
-        census: Option<Census>,
+        census: Option<Box<Census>>,
         dead: Vec<bool>,
         agreed: [bool; 2],
     },
@@ -263,7 +263,7 @@ impl Table {
     pub fn stop(&mut self) {
         let seed = self.game.moves.len() as u64 * 7919 + 1;
         self.stage = Stage::Agree {
-            census: Some(Census::new(&self.game.board, seed)),
+            census: Some(Box::new(Census::new(&self.game.board, seed))),
             dead: vec![false; CELLS],
             agreed: [false; 2],
         };

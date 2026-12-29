@@ -353,8 +353,7 @@ pub fn triangulate(p: &[[f32; 2]], base: u32, out: &mut Vec<u32>) {
     let mut guard = 0;
     while m > 3 && guard < 4 * n {
         guard += 1;
-        let mut clipped = false;
-        for i in 0..m {
+        let ear = (0..m).find_map(|i| {
             let (ia, ib, ic) = (
                 ring[(i + m - 1) % m] as usize,
                 ring[i] as usize,
@@ -362,24 +361,20 @@ pub fn triangulate(p: &[[f32; 2]], base: u32, out: &mut Vec<u32>) {
             );
             let (a, b, c) = (p[ia], p[ib], p[ic]);
             if cross(a, b, c) <= 0.0 {
-                continue;
+                return None;
             }
             let blocked = ring[..m].iter().any(|&j| {
                 let j = j as usize;
                 j != ia && j != ib && j != ic && inside(p[j], a, b, c)
             });
-            if blocked {
-                continue;
-            }
-            out.extend([base + ia as u32, base + ib as u32, base + ic as u32]);
-            ring.copy_within(i + 1..m, i);
-            m -= 1;
-            clipped = true;
+            (!blocked).then_some((i, [ia, ib, ic]))
+        });
+        let Some((i, [ia, ib, ic])) = ear else {
             break;
-        }
-        if !clipped {
-            break;
-        }
+        };
+        out.extend([base + ia as u32, base + ib as u32, base + ic as u32]);
+        ring.copy_within(i + 1..m, i);
+        m -= 1;
     }
     for k in 1..m.saturating_sub(1) {
         out.extend([

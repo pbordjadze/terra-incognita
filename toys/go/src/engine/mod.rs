@@ -20,7 +20,7 @@ use tree::{Tree, PASS};
 pub const LEVELS: [(u32, usize); 3] = [(400, 3), (2500, 1), (9000, 1)];
 
 /// Moves of work a slice (tree and playouts): about two milliseconds on this machine's 9×9 boards.
-pub const SLICE: u32 = 9_000;
+pub const SLICE: u32 = 6_000;
 
 pub struct Engine {
     tree: Tree,
@@ -67,7 +67,7 @@ impl Engine {
     pub fn think(&mut self, game: &Game, komi: bool, budget: u32) -> Option<Move> {
         let n = game.moves.len();
         if self.about != Some(n) {
-            let seed = self.rng.next();
+            let seed = self.rng.bits();
             self.tree.reset(&game.board, komi, seed);
             self.about = Some(n);
             self.spent = 0;

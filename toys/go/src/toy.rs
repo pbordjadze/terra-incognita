@@ -17,6 +17,9 @@ use toy_kit::{Ctx, Phase, PointerEvent, Synth, Toy};
 /// The rules a reader can switch off.
 pub const SWITCHES: [&str; 3] = ["Ko waits a move", "No suicide", "Komi for White"];
 
+/// The computer's game opens on these, so its card shows a game under way.
+const OPENING: [&str; 6] = ["E5", "C4", "G6", "C6", "F3", "D7"];
+
 /// A finger moving less than this (points) is still a tap; past it, the stone rides ahead of the finger.
 const TAP_PT: f64 = 12.0;
 
@@ -232,18 +235,19 @@ impl Go {
 
 impl Toy for Go {
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        crate::engine::policy::ready();
         self.camera.ready()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let at = Self::layout(ctx, 9);
         let mut table = Table::new(at, 0x1623_0613);
-        // a few moves already on the board before the first frame, so the card opens on a game
-        for _ in 0..400 {
-            if table.game.moves.len() >= 6 {
-                break;
+        // a few moves already on the board before the first frame, so the card opens on a game (laid from
+        // a line, not thought: thinking is for the frames)
+        for line in OPENING {
+            if let Some(m) = Move::parse(line, 9) {
+                table.play(m, 0.5);
             }
-            table.step(1.0 / 30.0);
         }
         table.events.clear();
         table.flights.clear();
