@@ -230,10 +230,14 @@ impl Play {
         let mut landed = std::mem::take(&mut self.landed);
         landed.clear();
         self.discs.run(lay, dt, &mut landed);
-        for &i in &landed {
+        // many landing at once (a new game set up) is a clatter, not a slap each
+        let many = landed.len() > 2;
+        for &i in landed.iter().take(3) {
             let pan = Play::pan(lay, self.discs.d[i].pos);
             let loud = if matches!(self.discs.d[i].home, Home::Taken { .. }) {
                 0.35
+            } else if many {
+                0.45
             } else {
                 1.0
             };

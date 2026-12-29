@@ -19,6 +19,8 @@ const MAX_CUES: usize = 48;
 const MAX_NOTES: usize = 40;
 const MAX_LATER: usize = 24;
 const PARTS: usize = 12;
+/// The sum's gain before its soft limit, for about -16 LUFS through a game.
+const GAIN: f32 = 3.3;
 
 #[derive(Default)]
 struct Shared {
@@ -159,7 +161,7 @@ impl Voice {
 
     /// Wood on wood: a disc's flat face slapped onto the board.
     fn slap(&mut self, loud: f32, pan: f32) {
-        let v = loud.clamp(0.0, 1.0);
+        let v = loud.clamp(0.0, 1.0) * 0.6;
         let bright = 0.5 + 0.5 * v;
         let j = 1.0 + 0.03 * self.noise.white();
         let modes = [
@@ -358,8 +360,8 @@ impl Synth for Voice {
             // the open air of the park: a little of the sum, softened, under it
             self.air[0] = rest(self.air[0] + (l - self.air[0]) * 0.02);
             self.air[1] = rest(self.air[1] + (r - self.air[1]) * 0.02);
-            let ol = soft((l + 0.3 * self.air[1]) * 1.6);
-            let or = soft((r + 0.3 * self.air[0]) * 1.6);
+            let ol = soft((l + 0.3 * self.air[1]) * GAIN);
+            let or = soft((r + 0.3 * self.air[0]) * GAIN);
             put(&mut out[f * channels..(f + 1) * channels], ol, or);
         }
         self.now += frames as f32 * dt;

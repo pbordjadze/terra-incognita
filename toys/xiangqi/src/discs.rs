@@ -84,8 +84,10 @@ impl Discs {
                 });
             if let Some(i) = pick {
                 free[i] = false;
+                if self.d[i].home != Home::Point(p as u8) {
+                    self.d[i].lift = self.d[i].lift.max(0.35);
+                }
                 self.d[i].home = Home::Point(p as u8);
-                self.d[i].lift = self.d[i].lift.max(0.35);
                 self.at[p] = Some(i as u8);
             }
         }
