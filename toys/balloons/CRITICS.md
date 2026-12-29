@@ -21,3 +21,17 @@ washed out; each player's time in the world; the low wind's arrows brighter; the
 world, not a cut | Also: ~45 words, fine; north and south against left and right minor | Ship: not yet
 Playtest (touch bots, round-1 build): input barely changed a round's length (22–30 s for every bot); a good
 player should do visibly better, and an untouched balloon should score nothing.
+
+## Round 3 · 2026-12-29 ET · build 008611e · critic: a fresh subagent started by the batch's coordinator
+First: a crayon-and-wash dawn, the player's balloon bold among faded ones, a glowing key on a barber-pole
+mast; the two winds read before any words | Fun: yes; the tracks show effort and skill, the untouched
+balloon scores nothing, a grab reads at once | Weakest: the score, small sun marks near the real sun |
+Change: a key taken after the sun was clearly up still scored, against "before the sun is up" (blocker);
+the sun marks bigger and on one visible arc; "or hold": hold what; a landed round ending with no visible
+cause; north and south in the words, left and right on screen | Ship: yes, once the first is done
+Done (a1ca4e7): the rules now say "the sooner the better: the sun is the clock"; the sun climbs to the
+right along one crayon arc, ticked and barred where the box breaks, each key's sun bigger beside it and
+ticked to its place; a balloon that sets down is deflated by its crew; "south, to the right"; "or touch
+and hold"; the rules cut to about 50 words.
+
+Done after round 3: the critic's one blocker is fixed and the rest was polish, also done; three rounds run.
