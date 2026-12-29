@@ -24,3 +24,34 @@ power above 2 kHz 6–11 % (the tops' buzz), none of it before a pluck.
   hands giving the part over.
 
 Ready for critic round 1.
+
+## Round 1 (Dec 29, 2026): a fresh critic
+
+**Verdict.** Warm and handsome, playing from the first second, reads as a board game for two. Weakest: you can't
+see which notes sound; the keys don't flex or flash when plucked, and the "your turn" glint is a small pale dot.
+Ranked: (1) a plucked key must move, its highlight run down it, a bottle top jitter; (2) the next key
+unmistakable, pulsing on the beat; (3) the hands visibly lift and withdraw when they give the part over;
+(4) depth between the upper and lower ranks; (5) the centre medallion and the two brass knobs look like buttons
+with no job. Words clear, except "The rules are above." Sound clean, an even wash; nothing in the clip showed a
+tap being heard. Couldn't judge latency, a random tap, a miss, two players. Ship as is: no.
+
+**Fixed.**
+1. A struck key flares as it is let go and rings on more quietly; ringing, it bends to and fro over the bridge
+   and the lamp's highlight runs along it, caught at a new place each exposure, its shadow nearer and further;
+   the bottle tops jump nearly three times as far.
+2. The part's next key, for as long as a person plays, is lit along its length with a pool of lamplight on the
+   wood round its tip, brightest on its pulse; it moves to the next key as the pulse passes.
+3. At a person's first touch the hands lift off the keys (their shadows fall further and softer) and, as the
+   part becomes the person's, draw back toward their edge and out of the picture; left alone, they come back.
+4. The upper manual stands on its higher bridge: its shadow falls well across the keys below, its steel is
+   brighter and its edges lit; the lower keys are darker, worn by thumbs.
+5. They have jobs (the lamp lights the set; a touch on the floor shakes the hosho), so they now look it: the
+   hosho are gourds on their necks, the lamp a tin with a wire handle and soot round the wick.
+- The film now shows the touches: the hands playing alone, then a beginner's ten taps anywhere (a ring where each
+  finger is down), the part followed on its pulses with one wrong key among them while the near hands draw back,
+  a friend on the far mbira, a knock on the wood, a hosho, a finger drawn across the keys. Against the same plan
+  without its touches the sound changes at each touch's own sample (0 ms beyond the frame).
+
+**Left.** "The rules are above." stays as the last rules line: it is the app's convention, and on the phone the
+switches sit just above it. There is no wrong-note sound: every key is in the six-note scale, so a wrong key is
+just another note of the chord's scale, which is what a beginner should hear.
