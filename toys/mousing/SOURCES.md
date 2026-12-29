@@ -25,8 +25,9 @@ https://www.nationalgeographic.com/science/article/foxes-use-the-earths-magnetic
   was pointed down at the ground at a fixed angle of say 60 degrees."
 
 In the toy (`hunt.rs`): the line is 20° east of north and its opposite, within 16°. The study's success
-rates are not imposed as dice: a leap along the line gets the hypothesised "shade" (a faint violet arc on
-the snow where the leap will land: the rangefinder made visible, our invention) and a larger reach for the
+rates are not imposed as dice: a leap along the line gets the hypothesised "shade" (a violet arc on
+the snow where the leap will land, and the snow over the vole darkened when the arc lies over it, where
+the sound and the shade meet: the rangefinder made visible, our invention) and a larger reach for the
 nose (0.46 m against 0.3 m by ear alone), so leaping along the line is easier, as it was for the foxes.
 Ours, not from the study: the leap's lengths (0.3 to 3.4 m) and the crouch that sets them, the vole's
 speed and pauses, its bolting after a near miss, that north is the top of the screen (magnetic declination
@@ -72,7 +73,11 @@ As built (`wool.rs`, `scene.rs`, `glass.wgsl`):
 - The round's dusk is the table's lamp going down; between rounds it nearly goes out and comes up again.
 
 Ours, not attested: the colours of the yarns, the card's colours, the lamp's place, the snow and grass as
-wool, the knots in the red yarn for the score and the blue button sewn on for the best round, and that the
+wool, the score (each vole caught hung by its tail from a red yarn, the blue button sewn on past the best
+round, three snowballs on the yarn's end for the misses left), the beat the meadow holds still on a catch
+with a loop of red yarn thrown round it, the vole looking up out of the snow after a miss (a real vole
+would not), the compass rose stitched in the snow (its north arm red and lettered, the line 20° east of
+it in the shade's violet), the fox laid about a third bigger than life so it reads at a phone's size, and that the
 film's snow looked like this at all (the film itself was not seen; only its credits and synopsis).
 
 ## The sound
@@ -90,8 +95,9 @@ mono optical track would carry it.
 As built (`sound.rs`): two single reeds on cylindrical bores (odd harmonics: a sine pushed into a rounded
 square, brighter the harder it is blown), the drone two octaves under the chanter's keynote. The chanter
 slides from note to note without a break (ours: a bagpipe's way, not from a fetched page on the dudy). A held crouch climbs the scale as
-the leap grows, so the leap's length can be heard; a leap is a quick run up; a catch a cadence home,
-longer the more knots there are; the best round an octave leap; a miss the bag's falling groan. The drone
+the leap grows, so the leap's length can be heard; a leap is a quick run up; a catch the jaws' snap and the vole's
+three falling squeaks at once, then a cadence home, longer the more voles hang on the yarn; the best round an octave leap; a miss a soft low flump of empty snow, the bag's falling groan, the fox's sneeze and
+the vole's two rising chirps from where it looks up. The drone
 sags and dies as the light goes and starts again with a squawk at dawn. The meadow's own sounds: the vole
 under the snow as a crackle of tiny high grains, placed left or right where it is (the game is listening
 for it: kept in stereo, though a 1966 print was mono), the snow's crunch at a step, the dive's thump, the
