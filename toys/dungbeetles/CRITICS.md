@@ -79,6 +79,6 @@ Ready to show: evidence in `duels/dungbeetles/`: `start.mp4`, `duel.mp4` (both t
 count-in, a raid, a tug won by the faster, the round won), `match.mp4`, stills `opening-dance`,
 `wrestle-tug`, `round-won`, `match-won`, `cloud`.
 
-Final gates (own target): every plan ok with taps checked (duel: 26 touches, 1 did nothing); chaos seeds 1-3
+Final gates (own target): every plan ok with taps checked (duel: 23 touches, none did nothing); chaos seeds 1-3
 and deep ok, frames 0.04 ms 1 in 100, GPU flat at 46.7 MB; listen ok at 48 and 44.1 kHz, peak 0.68, no
 subnormals, no heap on the audio thread; flashes 0.0 in every plan. Done after three rounds.
