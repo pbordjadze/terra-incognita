@@ -27,6 +27,9 @@ pub struct Ears {
     pub rings: Ear,
     pub landed: Ear,
     pub strum: Ear,
+    /// Counters: the stone leaving the updraft, the stone reaching the next size on the chart.
+    pub fall: Ear,
+    pub step: Ear,
 }
 
 /// The strings (Hz): an anhemitonic six, drawn (the records give no tuning).
@@ -64,10 +67,12 @@ impl Strand {
         self.i = 0;
         self.damp = if open { 0.9965 } else { 0.86 };
         self.lp = if open { 0.5 } else { 0.25 };
+        // a held string is plucked with the flesh of the thumb: a darker, softer burst, no click
+        let (keep, amp) = if open { (0.35, amp) } else { (0.82, amp * 0.6) };
         let mut prev = 0.0;
         for k in 0..self.n {
             let v = noise.white() * amp;
-            prev = prev * 0.35 + v * 0.65;
+            prev = prev * keep + v * (1.0 - keep);
             self.line[k] = prev;
         }
     }
@@ -92,7 +97,7 @@ pub struct Sound {
     open: [bool; 6],
     clock: f32,
     eighth: u32,
-    seen: [f32; 3],
+    seen: [f32; 5],
     knock: Strike,
     knock_f: Svf,
     knock_ph: f32,
@@ -105,7 +110,13 @@ pub struct Sound {
 
 impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
-        let seen = [ears.rings.get(), ears.landed.get(), ears.strum.get()];
+        let seen = [
+            ears.rings.get(),
+            ears.landed.get(),
+            ears.strum.get(),
+            ears.fall.get(),
+            ears.step.get(),
+        ];
         Sound {
             ears,
             noise: Noise::new(0x4a11),
@@ -129,9 +140,14 @@ impl Sound {
 
     /// A strum begins: down (low to high) or up, each string `open` or held, `hard` 0..1.
     fn strum(&mut self, open: [bool; 6], hard: f32, up: bool) {
+        self.strum_at(open, hard, up, 0.009);
+    }
+
+    /// A strum with `gap` seconds between its strings (a run, for a wide gap).
+    fn strum_at(&mut self, open: [bool; 6], hard: f32, up: bool, gap: f32) {
         for k in 0..6 {
             let j = if up { 5 - k } else { k };
-            self.due[j] = k as f32 * 0.009;
+            self.due[j] = k as f32 * gap;
         }
         self.open = open;
         self.hard = hard;
@@ -150,21 +166,33 @@ impl Sound {
 
     /// The counters the storm turns: a ring, a landing, a strum asked for.
     fn events(&mut self, height: f32) {
+        let e = &self.ears;
         let now = [
-            self.ears.rings.get(),
-            self.ears.landed.get(),
-            self.ears.strum.get(),
+            e.rings.get(),
+            e.landed.get(),
+            e.strum.get(),
+            e.fall.get(),
+            e.step.get(),
         ];
-        if now[0] != self.seen[0] {
-            self.strum([true; 6], 1.0, false);
-        }
-        if now[1] != self.seen[1] {
-            self.knock.start(0.001, 0.25);
-            self.rattle.start(0.01, 1.6);
-        }
-        if now[2] != self.seen[2] && now[0] == self.seen[0] {
+        let seen = self.seen;
+        let new = |i: usize| now[i] != seen[i];
+        if new(4) {
+            // as big as the next thing: every string open, struck hard, the top ones first
+            self.strum_at([true; 6], 1.0, true, 0.03);
+        } else if new(3) {
+            // leaving the updraft: a run down the strings, slow
+            self.strum_at([true; 6], 0.7, true, 0.075);
+        } else if new(0) {
+            let c = self.chord(height);
+            self.strum(c, 0.9, false);
+        } else if new(2) {
             let c = self.chord(height);
             self.strum(c, 0.8, false);
+        }
+        if new(1) {
+            // hail on the tea: the only rattle
+            self.knock.start(0.001, 0.25);
+            self.rattle.start(0.01, 1.6);
         }
         self.seen = now;
     }
@@ -186,11 +214,16 @@ impl Sound {
         }
         let up = e % 2 == 1;
         if growth > 1.5 {
+            // freezing clear: the chord rings, strummed down and up
             let c = self.chord(height);
             self.strum(c, if up { 0.45 } else { 0.7 }, up);
         } else if growth > 0.5 {
-            self.strum([false; 6], if up { 0.35 } else { 0.55 }, up);
-        } else if !up && e.is_multiple_of(4) {
+            // freezing white: the left hand holds the strings, a soft muted beat on the quarters
+            if !up {
+                self.strum([false; 6], 0.4, false);
+            }
+        } else if e == 0 {
+            // not growing: one open chord a bar, the lyre waiting
             let c = self.chord(height);
             self.strum(c, 0.3, false);
         }
@@ -233,7 +266,7 @@ impl Synth for Sound {
             // the body flipped: a wooden knock, the bowl's low thump under it
             let ke = self.knock.tick(sr);
             self.knock_ph = (self.knock_ph + 95.0 / sr).fract();
-            let knock = (self.knock_f.tick(self.noise.white(), 420.0, 0.5, sr).band * 0.8
+            let knock = (self.knock_f.tick(self.noise.white(), 420.0, 0.5, sr).band * 0.3
                 + (self.knock_ph * std::f32::consts::TAU).sin() * 0.7)
                 * ke;
             // hail on the tea: clicks, thinning
@@ -249,10 +282,10 @@ impl Synth for Sound {
                 .wind_f
                 .tick(self.noise.white(), 250.0 + 900.0 * wind, 0.9, sr)
                 .band
-                * (0.04 + 0.18 * wind * wind);
+                * (0.02 + 0.16 * wind * wind);
             let mix = lyre * 0.9 + knock * 0.35 + rattle * 0.7 + air;
             // the field reel's band, and its hiss
-            let y = self.reel.low(mix, 6500.0, sr) + self.noise.white() * 0.003;
+            let y = self.reel.low(mix, 6500.0, sr) + self.noise.white() * 0.0015;
             let y = soft(y * 1.4);
             put(frame, y, y);
         }

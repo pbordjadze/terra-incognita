@@ -69,15 +69,27 @@ Every quotation below is from the page named, fetched on December 28, 2026.
 - The stone's growth is doubled beyond the time pressed (`storm::GROW`), so a round's stone reaches the
   sizes the chart below names; and once under the cloud and falling, its fall is pressed twice again:
   nothing more happens to it there but melting.
-- Left alone, the storm steers its own stone (`storm::pilot`); its stones are not kept.
+- **The wind across the storm** (`storm::shear`, 7 m/s aloft, from the east, as Kericho's cells move west
+  over the estates, Henderson): a storm moves through the air round it, so the stone feels a wind across
+  it, and NSSL's page has hail fall where "the thunderstorm's updraft can no longer support" it. Left alone
+  nothing steers it back: the wind carries it out of the updraft and it falls small, in its first seconds
+  (`storm::plays`' test holds an untouched stone under 1.3 cm and a well-played one over 4 cm). Its stones
+  are not kept.
+- **Where it grows most**: the best stone is not the one held in the core's middle, which carries it up
+  into air too cold to hold water and starves it, but one kept low in the core and let out to its edge as
+  it rides up (`Storm::balance`). Eos: stones "primarily grew between −10°C and −30°C".
 
 ## The size chart
 
-- National Weather Service, Lincoln, Illinois, "Hail size" (https://www.weather.gov/ilx/swophailsize),
-  the objects spotters size hail by: "1/4" : Pea", "3/4" : Penny", "1" : Quarter", "1 1/2" : Ping Pong
-  Ball", "1 3/4" : Golfball", "2" : Hen Egg", "2 1/2" : Tennis Ball", "2 3/4" : Baseball". A landed stone
-  is shown beside the biggest of these it is at least as big as, cut from paper at the stone's own scale
-  (`show::THINGS`; the chart's 1/2 in plain M&M, nickel, half dollar and the sizes past a baseball are left out).
+- The Tornado and Storm Research Organisation, "The TORRO Hailstorm Intensity Scale"
+  (https://www.torro.org.uk/research/hail/hscale), fetched December 29, 2026: its size codes and the things
+  they are named by, 0 "pea" (5-9 mm), 2 "marble or grape" (16-20 mm), 3 "walnut" (21-30 mm), 5 "golf ball
+  to pullet's egg" (41-50 mm), 6 "hen's egg" (51-60 mm), 7 "tennis ball to cricket ball" (61-75 mm), 8
+  "large orange to soft ball" (76-90 mm), 9 "grapefruit" (91-100 mm). The stone in the storm has its thing
+  beside it, torn from paper at its own scale, swapped for the next as it grows past a code's smallest
+  size; a landed stone is shown cut open beside it (`things.rs`; codes 1 and 4, "mothball" and "pigeon's
+  egg to squash ball", and 10, "melon", are left out). Earlier builds used the National Weather Service's
+  chart (https://www.weather.gov/ilx/swophailsize); its coins are known only in the United States.
 
 ## The look
 
@@ -99,18 +111,22 @@ Every quotation below is from the page named, fetched on December 28, 2026.
   into a crackle fixed in the cloth (most where wax lay longest), a thread's bleed under each wax edge, the
   unevenness of a bath, and the weave. The sky and cloud are one indigo series of baths; the tea is brushed
   greens. The cloth is dyed again four times a second, as the cloud moves: a new cloth under the camera.
-- **The air** (`src/air.rs`): thin strips of white paper cut in several lengths, laid on the cloth on twos
-  and carried by the storm's own wind, not a stone's fall: fastest up the core's middle, a longer strip cut
-  for a faster one (as a cut-out animator swaps in a longer piece), blown out under the anvil. The cloud's
+- **The air** (`src/air.rs`): strips of white paper folded to a point, the point up, pulled through on ones
+  and carried by the storm's own wind, not a stone's fall: fastest up the core's middle, a bigger fold and a
+  longer tail for a faster one (as a cut-out animator swaps in a longer piece), blown out under the anvil;
+  still and sinking air is left to the cloth. The cloud's
   billows are waxed a little higher on each new cloth, rising with the updraft.
 - **A new ring** is laid on the stone as a cut-out is: lifted, larger, its shadow further off, then
   pressed down. A falling stone sheds slivers of paper above it and trembles; a rising one leaves a wake.
-- **The landing** (`src/show.rs`): the stone bounces on the tea, is lifted to the middle and enlarged, a
-  knife is drawn across it, and its face shows ring by ring from the embryo out, each ring plucked on the
-  lyre, beside its thing from the size chart; then it is laid in its player's place, or melts if no one played.
+- **The landing** (`src/show.rs`): the stone bounces on the tea, is lifted to the middle and enlarged (at
+  one scale for every stone, so a bigger stone shows bigger), a knife is drawn across it, and its face shows ring by ring from the embryo out, each ring plucked on the
+  lyre, beside its thing from the size chart; then it is laid in its player's place. No one's stone is cut
+  open where it fell, at its size there, and melts. A touch on a stone on the tea cuts it open at once.
 - **The cut-outs** move on twos (twelve drawings a second), each laid a hair off where it was meant to go,
-  with a small shadow on the cloth: the stone cut open on a card of its player's colour (clear ice dark
-  and glassy, white ice paper-white), the drops, the stones kept. What *Shiku's Song*'s own cut-outs looked
+  with a small shadow on the cloth: the stone cut open on a card of its player's colour, each ring a layer
+  of torn paper with a torn edge's pale fringe of fibres, lumpier the bigger the stone, as big stones are
+  lobed (`src/paper.rs`; clear ice is tracing paper, the card's colour faintly through it and a shine on
+  it, white ice white paper), the drops, the stones kept. What *Shiku's Song*'s own cut-outs looked
   like is not documented in what could be fetched: the colours, cards and shapes are drawn.
 
 ## The sound
@@ -124,12 +140,14 @@ Every quotation below is from the page named, fetched on December 28, 2026.
   (https://digitalarchives.ru.ac.za/s/ilam/item/72981), Kepkoske Arap Chepkwony with Kipsigis men, Kericho,
   1950: "The player flips the bridge of the lyre with a finger tip as he plays ... Praise song with Chepkong
   6 string bowl lyre."
-- **Made live** (`src/sound.rs`): six plucked strings (Karplus and Strong's delay lines), strummed in
-  eighths at a pace the updraft sets; the stone's growth is the left hand: freezing clear, the chord's
-  strings open and ring; freezing white, all are held and thud; not growing, a quiet strum a bar. The
-  stone's height picks one of three chords. The body knocks on two and four. A new ring strums all six; a
-  touch, or the first tilt of a round, strums at once. The updraft is noise through a band that opens as it
-  blows harder; a stone landing knocks and rattles like hail on leaves. Heard through a field reel's band
+- **Made live** (`src/sound.rs`): six plucked strings (Karplus and Strong's delay lines), strummed at a
+  pace the updraft sets; the stone's growth is the left hand: freezing clear, the chord's strings open and
+  ring, strummed down and up in eighths; freezing white, all are held, a soft thumbed beat on the quarters;
+  not growing, one open chord a bar. The stone's height picks one of three chords. The body knocks on two
+  and four. A new ring strums the chord; the stone reaching the next thing on the chart strums all six,
+  hard, high to low; the stone leaving the updraft is a slow run down the strings; a touch, or the first
+  tilt of a round, strums at once. The updraft is noise through a band that opens as it blows harder; only
+  a stone landing rattles, like hail on leaves. Heard through a field reel's band
   and hiss. **Drawn:** the tuning (no source gives one: an anhemitonic six, D E G A B D), the chords, the
   pace.
 

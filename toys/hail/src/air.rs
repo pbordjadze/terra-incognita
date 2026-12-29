@@ -1,15 +1,16 @@
-//! The storm's air made visible: thin strips of paper, cut in several lengths and laid on the cloth on
-//! twos, carried by the storm's own wind (`Storm::updraft`, `Storm::outflow`), not by any stone's fall:
-//! fastest up the middle of the core, slower at its edges, still or sinking outside it, blown out
-//! sideways under the anvil. A faster strip is a longer one, as a cut-out animator swaps in a longer piece
-//! to show a faster thing. The strips are white paper, each with its shadow on the cloth.
+//! The storm's rising air made visible: strips of paper folded to a point, the point up, pulled through
+//! on ones (every frame, as a cut-out animator pulls a long piece on a thread, so the eye sees which way
+//! it goes), carried by the storm's own wind (`Storm::updraft`, `Storm::outflow`), not by any stone's fall:
+//! fastest up the middle of the core, slower at its edges, blown out sideways under the anvil. A faster
+//! strip is a bigger fold with a longer tail, as a cut-out animator swaps in a longer piece to show a
+//! faster thing; still and sinking air is left to the cloth. White paper, each with its shadow.
 
 use crate::cuts::View;
 use crate::storm::{self, Rng, Storm};
 use toy_kit::paint::Painter;
 
 /// Strips in the air at once.
-pub const STRIPS: usize = 72;
+pub const STRIPS: usize = 84;
 
 #[derive(Clone, Copy, Default)]
 struct Strip {
@@ -93,31 +94,50 @@ impl Air {
         let ppp = v.ppp as f32;
         for (i, k) in self.strips.iter().enumerate() {
             let fade = (k.age / 0.4).min(1.0) * ((k.life - k.age) / 0.6).clamp(0.0, 1.0);
-            if fade <= 0.01 {
+            // only the rising air is drawn: still and sinking air is the cloth
+            let rise = ((k.w - 2.0) / 22.0).clamp(0.0, 1.0);
+            if fade <= 0.01 || rise <= 0.0 {
                 continue;
             }
             let at = v.at(k.x, k.z);
-            // the strip trails behind its motion, as long as it is fast (points)
-            let len = (k.w * 3.2).clamp(-36.0, 96.0) + 3.0;
-            let lean = (k.u * 2.4).clamp(-40.0, 40.0);
             let j = ((i as f64 * 7.31 + jitter).sin() * 0.6) as f32;
             let head = [(at[0] as f32 + j) * ppp, at[1] as f32 * ppp];
-            let tail = [head[0] - (lean as f32) * ppp, head[1] + (len as f32) * ppp];
-            let width = (0.9 + 0.5 * ((i * 37 % 11) as f32 / 10.0)) * ppp;
-            let a = fade as f32;
-            let sh = 1.2 * ppp;
-            p.line(
-                [head[0] + sh, head[1] + sh * 1.4],
-                [tail[0] + sh, tail[1] + sh * 1.4],
-                width + 0.4 * ppp,
-                1.2 * ppp,
-                [0.02, 0.04, 0.14, 0.40 * a],
-            );
-            p.line(head, tail, width, 0.7, [0.98, 0.97, 0.92, 0.88 * a]);
-            // the strip's leading end, folded over: which way it is going
-            if len > 12.0 {
-                p.disc(head, width * 1.9, 0.7, [0.98, 0.97, 0.92, 0.95 * a]);
-            }
+            let a = (fade * (0.35 + 0.65 * rise)) as f32;
+            chevron(p, head, rise as f32, (k.u * 0.08) as f32, ppp, a);
         }
+    }
+}
+
+/// A cut strip folded to a point, its point up: the faster the air, the bigger the fold and the longer
+/// the tail of paper it trails below it. `lean` tips it as the air turns sideways under the anvil.
+fn chevron(p: &mut Painter, head: [f32; 2], rise: f32, lean: f32, ppp: f32, a: f32) {
+    let size = (4.0 + 7.0 * rise) * ppp;
+    let width = (0.9 + 0.8 * rise) * ppp;
+    let tail = (6.0 + 46.0 * rise) * ppp;
+    let lean = lean.clamp(-1.0, 1.0);
+    let dir = [lean, -1.0f32];
+    let n = (dir[0] * dir[0] + 1.0).sqrt();
+    let (ux, uy) = (dir[0] / n, dir[1] / n);
+    let (px, py) = (-uy, ux);
+    let arm = |s: f32| {
+        [
+            head[0] - ux * size + px * size * 0.8 * s,
+            head[1] - uy * size + py * size * 0.8 * s,
+        ]
+    };
+    let paper = [0.98, 0.97, 0.92, 0.92 * a];
+    let shadow = [0.02, 0.04, 0.14, 0.38 * a];
+    let sh = 1.2 * ppp;
+    let off = |q: [f32; 2]| [q[0] + sh, q[1] + sh * 1.4];
+    let end = [head[0] - ux * tail, head[1] - uy * tail];
+    for (col, o) in [(shadow, true), (paper, false)] {
+        let m = |q: [f32; 2]| if o { off(q) } else { q };
+        let w = if o { width + 0.4 * ppp } else { width };
+        p.line(m(head), m(arm(1.0)), w, 0.7, col);
+        p.line(m(head), m(arm(-1.0)), w, 0.7, col);
+        // the tail thins to nothing: two pieces, the lower thinner
+        let mid = [(head[0] + end[0]) * 0.5, (head[1] + end[1]) * 0.5];
+        p.line(m(head), m(mid), w * 0.8, 0.7, col);
+        p.line(m(mid), m(end), w * 0.45, 0.7, col);
     }
 }

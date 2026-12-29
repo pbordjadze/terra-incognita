@@ -7,7 +7,9 @@
 //! the water freezes slowly and the ice is clear ("wet growth"); where it is thin or colder, it freezes
 //! at once, trapping air, and the ice is white ("dry growth"). The rings are where it changed from one to
 //! the other: the cloud it crossed, not trips up and down (Eos, 2025; NSSL). Below the freezing level it
-//! melts. A tilt or a finger moves it across the storm; left alone, the storm plays its own round.
+//! melts. The storm moves through the air round it, so a wind blows across it, stronger aloft, and carries
+//! a stone no one steers out of the updraft: it falls small. A tilt or a finger moves it back across the
+//! storm; a stone kept low in the core and lifted to its edge as it rides up into the cold grows biggest.
 
 /// Where the ground is, km above the sea: the estates lie at 6,500 to 7,000 ft (Henderson, 1975).
 pub const GROUND: f64 = 2.1;
@@ -38,6 +40,13 @@ pub const LIE: f64 = 5.4;
 pub const RINGS: usize = 24;
 /// Players whose stones are kept.
 pub const PLAYERS: usize = 4;
+/// When the updraft dies, seconds into a round (it starts and ends there): a stone kept in the core lasts
+/// till then, one left alone falls in seconds.
+const DIES: (f64, f64) = (30.0, 46.0);
+/// How far the updraft's core wanders from the middle (km) and how fast (radians a second).
+const WANDER: (f64, f64) = (1.35, 0.30);
+/// The storm-relative wind aloft (m/s).
+const SHEAR: f64 = 7.0;
 /// A ring thinner than this (cm) changes its kind rather than starting another.
 const THIN: f64 = 0.05;
 
@@ -134,6 +143,8 @@ impl Rings {
 pub struct Mark {
     pub player: usize,
     pub rings: Rings,
+    /// Its bulges' seed (the round it grew in), so it keeps its shape.
+    pub seed: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -272,8 +283,8 @@ impl Storm {
     /// round ends on the tea.
     pub fn strength(&self) -> f64 {
         let t = self.t;
-        let build = 0.7 + 0.3 * smooth(0.0, 5.0, t);
-        let die = 1.0 - 0.8 * smooth(14.0, 30.0, t);
+        let build = 0.75 + 0.25 * smooth(0.0, 4.0, t);
+        let die = 1.0 - 0.85 * smooth(DIES.0, DIES.1, t);
         W_MAX * build * die
     }
 
@@ -304,8 +315,8 @@ impl Storm {
             * (1.0 - smooth(-28.0, -40.0, t))
             * smooth(BASE - 0.3, BASE + 0.3, z);
         // pockets richer and poorer in water, drifting through the cloud
-        let a = (3.1 * z + 1.7 * x + 0.9 * self.t).sin() * (2.3 * z - 2.9 * x + 0.4 * self.t).sin();
-        let pockets = 0.55 + 0.9 * (0.5 + 0.5 * a);
+        let a = (3.1 * z + 1.7 * x + 1.6 * self.t).sin() * (2.3 * z - 2.9 * x + 0.7 * self.t).sin();
+        let pockets = 0.3 + 1.4 * (0.5 + 0.5 * a);
         (0.25 + 2.5 * g.powf(0.6)) * pockets * band * (self.strength() / W_MAX).sqrt()
     }
 
@@ -314,14 +325,20 @@ impl Storm {
         (x - self.core).signum() * 9.0 * smooth(10.8, 12.8, z)
     }
 
+    /// The wind the storm moves through, relative to it (m/s across, from the east at every height and
+    /// stronger aloft): it carries a stone no one steers out of the updraft, downwind.
+    pub fn shear(&self, z: f64) -> f64 {
+        -SHEAR * (0.4 + 0.6 * smooth(BASE, TOP, z))
+    }
+
     fn wander(&mut self, dt: f64) {
         if !self.on[2] {
             self.core += (0.0 - self.core) * (1.0 - (-dt / 1.5).exp());
             return;
         }
-        self.wander[0] += dt * 0.23;
-        self.wander[1] += dt * 0.61;
-        let want = 0.75 * self.wander[0].sin() + 0.25 * self.wander[1].sin();
+        self.wander[0] += dt * WANDER.1;
+        self.wander[1] += dt * WANDER.1 * 2.7;
+        let want = WANDER.0 * (0.8 * self.wander[0].sin() + 0.2 * self.wander[1].sin());
         self.core += (want - self.core) * (1.0 - (-dt / 1.2).exp());
     }
 
@@ -360,8 +377,8 @@ impl Storm {
     fn fly(&mut self, dt: f64, steer: f64) -> bool {
         let real = dt * PRESS;
         let net = self.net();
-        let u = steer * STEER + self.outflow(self.x, self.z);
-        self.x = (self.x + u * real / 1000.0).clamp(-HALF * 1.05, HALF * 1.05);
+        let u = steer * STEER + self.outflow(self.x, self.z) + self.shear(self.z);
+        self.x = (self.x + u * real / 1000.0).clamp(-HALF * 0.9, HALF * 0.9);
         // under the cloud, falling, nothing more happens to it but melting: that fall is pressed again
         let drop = if self.z < BASE && net < 0.0 { 2.0 } else { 1.0 };
         self.z = (self.z + net * real * drop / 1000.0).min(TOP);
@@ -370,7 +387,7 @@ impl Storm {
         self.growing = false;
         if t < 0.0 && l > 0.05 {
             // wet growth where the stone can't freeze all it catches at once: warm, wet, big
-            let limit = -(8.0 * l + 2.0 * self.d).clamp(2.0, 30.0);
+            let limit = -(5.0 * l + 1.6 * self.d).clamp(2.0, 30.0);
             self.clear = self.on[1] && t > limit;
             let rho = if self.clear { 900.0 } else { 700.0 };
             let grow = 0.8 * l * 1e-3 * fall_speed(self.d) / (2.0 * rho) * 100.0;
@@ -391,6 +408,7 @@ impl Storm {
                 self.marks[p] = Some(Mark {
                     player: p,
                     rings: self.rings,
+                    seed: self.round,
                 });
                 self.next = (p + 1) % PLAYERS;
             }
@@ -417,17 +435,20 @@ impl Storm {
         }
     }
 
-    /// How the storm would steer the stone itself, with no one playing: toward the core, and out to its
-    /// edge to sink when it rides too high.
-    pub fn pilot(&self) -> f64 {
-        let high = smooth(9.0, 10.5, self.z);
-        let side = if self.round.is_multiple_of(2) {
-            1.0
-        } else {
-            -1.0
-        };
-        let aim = self.core + side * (0.9 * (self.t * 0.55).sin().max(0.0) + 1.6 * high);
-        ((aim - self.x) * 1.6).clamp(-0.8, 0.8)
+    /// How a player who knows the storm would steer: into the core while the stone is low in the wet
+    /// cloud, out to the core's edge to sink when it rides up into the cold (the tests' good player).
+    pub fn balance(&self) -> f64 {
+        let aim = self.core + 1.2 * smooth(7.5, 9.5, self.z);
+        ((aim - self.x) * 2.2).clamp(-1.0, 1.0)
+    }
+
+    /// A touch on the stone on the tea: its show skips on to the cut (`k` s after landing) at once.
+    pub fn hurry(&mut self, k: f64) {
+        if let Phase::Landed(at) = self.phase {
+            if self.t - at < k {
+                self.phase = Phase::Landed(self.t - k);
+            }
+        }
     }
 
     /// Someone steered: the round is theirs from now.
@@ -461,7 +482,7 @@ mod tests {
         let mut s = Storm::new(3);
         let mut ended = 0;
         for i in 0..(60 * 200) {
-            let steer = s.pilot();
+            let steer = s.balance();
             if i % 600 == 5 {
                 s.claim();
             }
@@ -497,13 +518,72 @@ mod tests {
             s.on[0] = on;
             let mut t = 0.0;
             while s.phase == Phase::Flying && t < 120.0 {
-                let p = s.pilot();
+                let p = s.balance();
                 s.step(1.0 / 30.0, p);
                 t += 1.0 / 30.0;
             }
             s.d
         };
         assert!(run(false) > run(true));
+    }
+}
+
+#[cfg(test)]
+mod plays {
+    use super::*;
+    /// One round played by `steer` (the storm, the second), claimed at once: its length and stone (cm).
+    pub fn play(seed: u64, steer: &mut dyn FnMut(&Storm, f64) -> f64) -> (f64, f64) {
+        let mut s = Storm::new(seed);
+        s.claim();
+        let mut t = 0.0;
+        while s.phase == Phase::Flying && t < 120.0 {
+            let k = steer(&s, t);
+            s.step(1.0 / 30.0, k);
+            t += 1.0 / 30.0;
+        }
+        eprintln!(
+            "  rings {} clear {}",
+            s.rings.n,
+            s.rings.all().iter().filter(|r| r.clear).count()
+        );
+        (t, s.d)
+    }
+    #[test]
+    fn a_stone_left_alone_stays_small_and_a_played_one_grows() {
+        for seed in 1..6 {
+            let (t_idle, idle) = play(seed, &mut |_, _| 0.0);
+            let (t_good, good) = play(seed, &mut |s, _| s.balance());
+            assert!(idle < 1.3, "seed {seed}: left alone {idle} cm");
+            assert!(good > 4.0, "seed {seed}: played {good} cm");
+            assert!(t_good > t_idle + 15.0 && t_good < 60.0, "{t_idle} {t_good}");
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn print_plays() {
+        for seed in 1..6 {
+            let idle = play(seed, &mut |_, _| 0.0);
+            let follow = play(seed, &mut |s, _| ((s.core - s.x) * 2.2).clamp(-1.0, 1.0));
+            let mut late = 0.0;
+            let lag = play(seed, &mut |s, t| {
+                if (t * 2.0).fract() < 0.07 {
+                    late = s.core;
+                }
+                ((late - s.x) * 2.2).clamp(-1.0, 1.0)
+            });
+            let middle = play(seed, &mut |s, _| ((0.0 - s.x) * 2.2).clamp(-1.0, 1.0));
+            let mut r = Rng(seed * 77 + 1);
+            let mut aim = 0.0;
+            let random = play(seed, &mut |s, t| {
+                if (t * 1.5).fract() < 0.03 {
+                    aim = (r.uniform() - 0.5) * 2.0 * HALF;
+                }
+                ((aim - s.x) * 2.2).clamp(-1.0, 1.0)
+            });
+            let balance = play(seed, &mut |s, _| s.balance());
+            println!("seed {seed} balance {balance:.1?} idle {idle:.1?} follow {follow:.1?} lag {lag:.1?} middle {middle:.1?} random {random:.1?}");
+        }
     }
 }
 
@@ -515,7 +595,7 @@ mod trace {
     fn trace_a_round() {
         let mut s = Storm::new(crate::SEED);
         for i in 0..(30 * 60) {
-            let p = s.pilot();
+            let p = s.balance();
             s.step(1.0 / 30.0, p);
             if i % 30 == 0 {
                 println!(
