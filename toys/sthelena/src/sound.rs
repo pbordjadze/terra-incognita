@@ -170,11 +170,11 @@ impl Echo {
     }
 }
 
-/// The hall's ceiling: untouched up to a knee, then bent softly toward a peak of 0.6 (about -4.4 dBFS,
+/// The hall's ceiling: untouched up to a knee, then bent softly toward a peak of 0.45 (about -7 dBFS,
 /// so that even an encoder's overshoot stays under -3).
 fn limit(x: f32) -> f32 {
-    const KNEE: f32 = 0.4;
-    const CEIL: f32 = 0.6;
+    const KNEE: f32 = 0.3;
+    const CEIL: f32 = 0.45;
     let a = soft(x).abs();
     let y = if a < KNEE {
         a

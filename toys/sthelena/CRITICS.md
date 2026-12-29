@@ -74,5 +74,5 @@ subject and read as murk and stamps. Its fixes, ranked, and what changed for rou
    blue sea it reads golden.
 - *The tuna are grey pills:* they are fish, a spindle body with a forked tail, dark back and silver belly.
 - *Sound: peaks at -0.3 dBFS; the hiss tires.* The hall has a ceiling: untouched to a knee, then bent
-  softly to 0.6 (the plans peak at -5.5 dBFS). The sea machine's peas are sparser, lower and quieter: a
+  softly to 0.45 (the plans peak at -7.6 dBFS, about -3.6 in the films' AAC). The sea machine's peas are sparser, lower and quieter: a
   rustle, not a hiss.
