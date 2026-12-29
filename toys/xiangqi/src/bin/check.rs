@@ -1,2 +1,4 @@
-//! The headless check (the toy is still to come).
-fn main() {}
+//! The headless check: `cargo run -p xiangqi --bin xiangqi-check --release -- play <plan.json> <out-dir>` (toy-kit check.rs).
+fn main() {
+    toy_kit::check::main::<xiangqi::Xiangqi>("xiangqi")
+}
