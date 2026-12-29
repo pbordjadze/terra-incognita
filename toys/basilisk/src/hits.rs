@@ -1,15 +1,13 @@
 //! What each step leaves on the water, drawn as Laverde said he pictured his ecological shorts, "como una
-//! tira cómica": a comic strip's language in cut card. A sweet step is a comic strip's hit, a star of
-//! yellow card petals behind the foot with the white crown of the splash in front of it, big for the
-//! frames the animator holds it on, then folding away, and a clean ring spreading on the surface; a full
+//! tira cómica": a comic strip's language in cut card. A sweet step throws up the splash's crown in
+//! white card round the foot, tall for the frames the animator holds it on, then falling back, a yellow
+//! petal tossed out of it, and a clean ring spreading on the surface; a full
 //! stroke a smaller ring; a slap alone a flat grey spray; a foot caught a dark swirl that sucks inward.
 //! The marks stay on the water as the run's trail: a yellow petal for each sweet step, foam for a full one.
 
 use crate::run::Mark;
 use crate::set::{card, shade, Hand, Rng};
-use std::f64::consts::{PI, TAU};
-
-const INK: [f32; 3] = [0.16, 0.1, 0.06];
+use std::f64::consts::TAU;
 
 /// The marks of the run left on the water, and what the last steps threw up. `t` is screen time, `k`
 /// the puppet's size.
@@ -46,7 +44,7 @@ pub fn marks(h: &mut Hand, marks: &[Mark], t: f64, k: f64) {
             2 => {
                 ring(h, at, age, 1.0, ks);
                 ring(h, at, age - 0.12, 0.7, ks);
-                burst(h, m, at, age, ks);
+                crown(h, m, at, age, ks);
             }
             1 => ring(h, at, age, 0.6, ks),
             3 | 4 => swirl(h, at, age, if m.kind == 4 { 1.3 } else { 1.0 } * ks),
@@ -77,58 +75,101 @@ fn ring(h: &mut Hand, c: [f64; 2], age: f64, size: f64, ks: f64) {
     }
 }
 
-/// A sweet step's hit: a comic strip's star of yellow card petals, outlined in ink, with the splash's
-/// white crown standing in front of it. Biggest for its first frames, larger as the streak grows, and
-/// half as big again on every fifth sweet step in a row.
-fn burst(h: &mut Hand, m: &Mark, c: [f64; 2], age: f64, ks: f64) {
+/// A sweet step's hit: the splash's crown, cut from white card as a puppet maker cuts water (no ink
+/// edge): a back wall of pale card and a fan of white fingers standing up round the foot, each with its
+/// drop at the tip, open in the middle so the foot and its pocket stay in sight. Tallest for the frames
+/// the animator holds it on, larger as the streak grows, half as big again on every fifth sweet step in
+/// a row; then the fingers fall back and their drops fly off. A yellow petal is tossed out of it each
+/// time and lands on the water as the trail's mark (on every fifth, a handful).
+fn crown(h: &mut Hand, m: &Mark, c: [f64; 2], age: f64, ks: f64) {
     let fifth = m.n > 0 && m.n.is_multiple_of(5);
     let hold = if fifth { 0.2 } else { 0.12 };
-    let fold = 0.12;
-    if age > hold + fold {
+    let fall = 0.2;
+    let life = hold + fall;
+    if age > life + 0.25 {
         return;
     }
-    let g = if age < hold {
-        1.0
-    } else {
-        1.0 - (age - hold) / fold
-    };
     let grow = if fifth {
-        1.6
+        1.5
     } else {
-        1.0 + 0.03 * m.n.min(10) as f64
+        1.0 + 0.035 * m.n.min(10) as f64
     };
-    let big = 0.032 * ks * grow * g;
-    let mut r = Rng::new(m.t.to_bits() ^ 0xB0057);
-    let turn = r.unit() * TAU;
-    let n = 10;
-    for (pass, col, pad) in [(0, INK, 0.005 * ks), (1, card::SUN, 0.0)] {
+    let big = 0.05 * ks * grow;
+    let mut r = Rng::new(m.t.to_bits() ^ 0xC20A);
+    let n = 9;
+    if age <= life {
+        // up at once to its full height, then down
+        let g = if age < hold {
+            1.0
+        } else {
+            1.0 - (age - hold) / fall
+        };
+        let wide = big * (0.5 + 0.12 * (1.0 - g));
+        // the back wall, pale card behind the fingers
         for i in 0..n {
-            let a = turn + TAU * i as f64 / n as f64;
-            let len = big * if i % 2 == 0 { 1.0 } else { 0.66 };
-            let d = [a.cos(), a.sin() * 0.9];
-            let at = |f: f64| [c[0] + d[0] * len * f, c[1] + 0.012 * ks + d[1] * len * f];
-            let w = big * 0.17;
-            h.piece(at(0.0), at(0.55), w + pad * g, col);
-            h.piece(at(0.5), at(0.82), w * 0.55 + pad * g, col);
-            h.piece(at(0.8), at(1.0), w * 0.25 + pad * g, col);
+            let f = i as f64 / (n - 1) as f64 * 2.0 - 1.0;
+            let tall = big * g * (0.42 + 0.25 * f * f);
+            let base = [c[0] + f * wide * 0.85, c[1] + 0.002 * ks];
+            let tip = [base[0] + f * tall * 0.35, base[1] + tall];
+            h.piece(base, tip, big * 0.11, card::SKIN);
         }
-        if pass == 1 {
+        // the fingers
+        for i in 0..n {
+            let f = i as f64 / (n - 1) as f64 * 2.0 - 1.0;
+            if f.abs() < 0.2 {
+                // the middle left open: the foot is there
+                continue;
+            }
+            let tall = big * g * (0.55 + 0.45 * f.abs()) * (0.85 + 0.3 * r.unit());
+            let lean = f * 0.75;
+            let base = [c[0] + f * wide, c[1]];
+            let mid = [
+                base[0] + lean.sin() * tall * 0.55,
+                base[1] + lean.cos() * tall * 0.55,
+            ];
+            let tip = [base[0] + lean.sin() * tall, base[1] + lean.cos() * tall];
+            let w = big * 0.075;
+            h.piece(base, mid, w, card::FOAM);
+            h.piece(mid, tip, w * 0.55, card::FOAM);
+            let drop = 0.012 * ks + (age - hold).max(0.0) * 0.25 * ks;
             h.disc(
-                [c[0], c[1] + 0.012 * ks],
-                big * 0.34,
-                shade(card::SUN, 1.08),
+                [tip[0] + lean.sin() * drop, tip[1] + lean.cos() * drop * 0.6],
+                w * 0.75,
+                card::FOAM,
             );
         }
+        // the lip in front, low on the surface
+        h.piece(
+            [c[0] - wide * 0.95, c[1] - 0.001],
+            [c[0] + wide * 0.95, c[1] - 0.001],
+            big * 0.07 * g.max(0.3),
+            card::FOAM,
+        );
     }
-    // the crown of the splash, white spikes up from the surface in front
-    for i in 0..7 {
-        let f = i as f64 / 6.0;
-        let a = PI * (0.18 + 0.64 * f);
-        let tall = big * (0.55 + 0.25 * (i % 2) as f64);
-        let base = [c[0] + (f - 0.5) * big * 0.6, c[1]];
-        let tip = [base[0] + a.cos() * tall * 0.5, base[1] + a.sin() * tall];
-        h.piece(base, tip, big * 0.05, card::FOAM);
-        h.disc(tip, big * 0.07, card::FOAM);
+    // the petals tossed out of it, to land on the water
+    let petals = if fifth { 6 } else { 1 };
+    for j in 0..petals {
+        let dir = if petals == 1 {
+            -0.6
+        } else {
+            -1.0 + 2.0 * j as f64 / (petals - 1) as f64
+        };
+        let up = 0.55 * ks * (0.85 + 0.3 * r.unit()) * grow.sqrt();
+        let a = age.min(life + 0.25);
+        let y = c[1] + 0.02 * ks + up * a - 3.6 * ks * a * a;
+        if y < c[1] {
+            continue;
+        }
+        let x = c[0] + dir * 0.12 * ks * a / (life + 0.25);
+        let spin = a * 14.0 + j as f64;
+        let len = 0.008 * ks * grow.sqrt();
+        let d = [spin.cos() * len, spin.sin() * len * 0.6];
+        h.piece(
+            [x - d[0], y - d[1]],
+            [x + d[0], y + d[1]],
+            len * 0.55,
+            card::SUN,
+        );
     }
 }
 
