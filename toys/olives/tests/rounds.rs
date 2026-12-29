@@ -106,3 +106,28 @@ fn a_crate_is_tallied_then_the_cart_rolls_on() {
         h.phase
     );
 }
+
+#[test]
+fn a_full_cart_goes_to_the_mill_as_a_fifth_crate_comes() {
+    let mut h = Harvest::new(1);
+    let mut left = 0;
+    let mut most = 0;
+    for _ in 0..5 {
+        // a player shakes the tree, tips the net, and leaves the crew to carry and walk on
+        run(&mut h, 1.0, 0.0, 0.0, false);
+        run(&mut h, 5.0, 2.6, 0.0, false);
+        run(&mut h, 2.0, 0.0, 0.0, false);
+        for k in 0..(20.0 * 120.0) as usize {
+            let slope = if k < 6 * 120 { 0.45 } else { 0.0 };
+            h.step(1.0 / 120.0, 0.0, slope);
+            left += h.heard.leaving as usize;
+            most = most.max(h.marks.len());
+        }
+    }
+    assert_eq!(most, 4);
+    assert_eq!(left, 1);
+    // the fifth crate is the first on the empty cart, in the first player's colour again
+    assert_eq!(h.marks.len(), 1);
+    assert_eq!(h.marks[0].colour, 0);
+    assert!(h.marks[0].kg() > 10.0);
+}

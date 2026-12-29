@@ -13,8 +13,12 @@ pub const RULES: [&str; 2] = ["The ripe let go first", "A net under the tree"];
 pub const NET_HALF: f32 = 2.0;
 pub const CRATE_X: f32 = 2.46;
 pub const CRATE_HALF: f32 = 0.42;
-/// How high the hands lift the net's high end for a tilt of one (m): it stays flat, tipped as a board is.
+/// How high the hands lift the net's high end for a tilt of one (m). Held by its two corners, the cloth
+/// sags: along its length below the straight line from the hands to the ground (a fraction of the lift),
+/// and across, between the hands, deepest at the lifted end.
 pub const LIFT: f32 = 2.2;
+pub const SAG: f32 = 0.2;
+pub const DROOP: f32 = 0.2;
 pub const G: f32 = 9.8;
 /// The most player's crates kept at the end of the row.
 pub const MARKS: usize = 4;
@@ -28,6 +32,9 @@ pub const STROKE: f32 = 0.05;
 pub const TALLIED: f32 = 1.0;
 /// The crate's walk to the row, and the walk to the next tree (s).
 pub const CARRY: f32 = 1.0;
+/// A cart full with four players' crates goes off to the mill as a fifth comes, and an empty one comes
+/// in for the next four (s).
+pub const LEAVE: f32 = 2.6;
 pub const PAN: f32 = 1.4;
 /// How long the sprig takes to fly to the fullest crate (s).
 pub const SPRIG: f32 = 0.9;
@@ -113,6 +120,8 @@ pub struct Heard {
     /// strokes of chalk on the crate, and the sprig laid on the fullest crate
     pub chalk: u16,
     pub best: bool,
+    /// the full cart set off for the mill
+    pub leaving: bool,
 }
 
 /// A leaf knocked off by a hard shake or the pole, fluttering down.
@@ -148,6 +157,8 @@ pub struct Harvest {
     /// the strokes chalked so far on the newest crate, and whether its tally is done
     pub chalked: u16,
     laid: bool,
+    /// the full cart has set off this carry
+    gone: bool,
     /// when the sprig was laid, and the crate it came from (None: dropped in, the first)
     pub sprig_at: f32,
     pub sprig_from: Option<usize>,
@@ -178,6 +189,7 @@ impl Harvest {
             quiet_since: 0.0,
             chalked: 0,
             laid: false,
+            gone: false,
             sprig_at: -10.0,
             sprig_from: None,
             eager: false,
@@ -380,13 +392,29 @@ impl Harvest {
         self.slope + (want - self.slope) * k
     }
 
-    /// The net's height at `x` (m): the hands lift its high end and it stays taut, a straight incline
-    /// down to the low end on the ground.
+    /// The net's height at `x` (m) along its middle line: the hands lift its high end and the cloth runs
+    /// down to the low end on the ground, sagging a little below the straight line between.
     pub fn net_height(&self, x: f32) -> f32 {
         let lift = self.slope.abs() * LIFT;
+        let up = self.up(x);
+        lift * (up - SAG * (std::f32::consts::PI * up).sin())
+    }
+
+    /// How far the cloth hangs down between the hands at `x` along it and `z` across (m): nothing at its
+    /// edges, most in the middle, more the higher it is lifted there.
+    pub fn net_droop(&self, x: f32, z: f32) -> f32 {
+        let lift = self.slope.abs() * LIFT;
+        lift * self.up(x) * DROOP * (std::f32::consts::PI * z.clamp(0.0, 1.0)).sin()
+    }
+
+    /// How far up the lifted end `x` is, 0 (the end on the ground) to 1 (in the hands).
+    fn up(&self, x: f32) -> f32 {
         let u = ((x + NET_HALF) / (2.0 * NET_HALF)).clamp(0.0, 1.0);
-        let up = if self.slope > 0.0 { 1.0 - u } else { u };
-        lift * up
+        if self.slope > 0.0 {
+            1.0 - u
+        } else {
+            u
+        }
     }
 
     fn fall(&mut self, dt: f32) {
@@ -524,7 +552,12 @@ impl Harvest {
                 }
             }
             Phase::Carrying { since } => {
-                if self.t - since >= CARRY {
+                let wait = if self.leaving().is_some() { LEAVE } else { 0.0 };
+                if wait > 0.0 && !self.gone {
+                    self.gone = true;
+                    self.heard.leaving = true;
+                }
+                if self.t - since >= CARRY + wait {
                     self.carried();
                 }
             }
@@ -625,10 +658,12 @@ impl Harvest {
     }
 
     fn carried(&mut self) {
+        self.gone = false;
         if self.playing {
             let colour = (self.rounds % MARKS as u32) as u8;
             if self.marks.len() >= MARKS {
-                self.marks.remove(0);
+                // the full cart has gone to the mill: this crate is the first on the empty one
+                self.marks.clear();
             }
             self.marks.push(Mark {
                 held: self.crate_held,
@@ -676,9 +711,23 @@ impl Harvest {
     }
     pub fn carry(&self) -> f32 {
         match self.phase {
-            Phase::Carrying { since } => ((self.t - since) / CARRY).clamp(0.0, 1.0),
+            Phase::Carrying { since } => {
+                let wait = if self.leaving().is_some() { LEAVE } else { 0.0 };
+                ((self.t - since - wait) / CARRY).clamp(0.0, 1.0)
+            }
             Phase::Walking { .. } | Phase::Tally { .. } => 1.0,
             _ => 0.0,
+        }
+    }
+
+    /// The full cart going off to the mill and the empty one coming in, 0..1, as a fifth player's crate
+    /// waits to be carried to it.
+    pub fn leaving(&self) -> Option<f32> {
+        match self.phase {
+            Phase::Carrying { since } if self.playing && self.marks.len() >= MARKS => {
+                Some(((self.t - since) / LEAVE).clamp(0.0, 1.0))
+            }
+            _ => None,
         }
     }
 

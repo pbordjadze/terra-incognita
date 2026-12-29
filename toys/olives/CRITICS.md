@@ -21,3 +21,21 @@ as cels (uneven ink, flat masses, no circle stamps); the second player's dead wa
 lower and bigger, the cart leaving; the sprig dropping in as a moment; a 1940s sound. Playtest: an idle
 thumb scored 148 (the picker's crate was handed to whoever took the tree) and a masher 140: an untouched
 tree must keep its olives, effort must clearly win.
+
+## Round 3 (Dec 29, 2026): ship yes
+
+Best: a big tree in Jaén's rows, black fruit raining onto the net in the first second; the ripeness
+ladder still teaches the rule without words; untouched and played read apart in two seconds, and effort
+shows (a heaped red crate with about 13 marks beside a level blue one with 3). Weakest: the tally, whose
+strokes read as white letters at phone size. Asked (all polish): tallies bigger, in fives; the tipped
+net to sag like cloth; the crown's highlight dashes and the far grove's stars to stop looking stamped;
+the cart to leave at the end; the rules cut toward 40 words.
+Done: the chalk is tall upright strokes, four and one across, three fives a row (two rows past fifteen),
+countable from arm's length; the net, held by its corners, sags along its length and droops across
+between the hands, the olives riding the cloth; the turned leaves are only shown when the crown is
+shaken, each inked round as a cel, and the far groves' crowns are two uneven brush dabs, not five-point
+stars; a cart full with four crates goes off to the mill as a fifth comes, and an empty one comes in for
+it (`tools/toys/olives/five.json` shows it); the rules down from 75 words to 56.
+
+Done after round 3: the critic's verdict was ship as is, with only polish left, and round 3 was the last
+round; its polish is answered above.

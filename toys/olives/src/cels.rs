@@ -202,59 +202,72 @@ impl Cel<'_> {
         self.paint_disc(g, s * 0.26, GLOSS);
     }
 
-    /// The net under the tree: a jute cloth round the tree's foot, its high end lifted by the hands and
-    /// held taut, so it inclines straight down to the crate, its shadow on the earth showing how high.
-    /// Laid as strips of cloth across its depth, inked round, its cords drawn over with the pen, the
-    /// rolled hem at the lifted end.
+    /// The net under the tree: a jute cloth round the tree's foot, its high end lifted by the hands at
+    /// its corners, so it runs down to the crate sagging as cloth does, along and across, its shadow on
+    /// the earth showing how high. Laid as strips of cloth across its depth, inked round, its cords drawn
+    /// over with the pen, the rolled hem at the lifted end.
     pub fn net(&mut self, h: &Harvest, x0: f32) {
         let v = self.v;
-        let (nx, nz) = (8, 8);
+        let (nx, nz) = (12, 8);
         let x_of = |i: usize| -NET_HALF + 2.0 * NET_HALF * i as f32 / nx as f32;
         let at = |i: usize, j: usize| {
-            let x = x_of(i);
-            v.px(x0 + x, h.net_height(x), j as f32 / nz as f32)
+            let (x, z) = (x_of(i), j as f32 / nz as f32);
+            v.px(x0 + x, h.net_height(x) - h.net_droop(x, z), z)
         };
         let r = v.s * 1.25 / nz as f32 * 0.62;
         // the shadow cel: the cloth's outline on the earth, cast down and to the right of the lifted part
         if h.slope.abs() > 0.01 {
             for j in 0..=nz {
                 let z = j as f32 / nz as f32;
-                let sh = |x: f32| {
-                    let lift = h.net_height(x);
+                let sh = |i: usize| {
+                    let x = x_of(i);
+                    let lift = h.net_height(x) - h.net_droop(x, z);
                     v.px(x0 + x + lift * 0.45, 0.0, (z + lift * 0.12).min(1.15))
                 };
-                self.paint_line(sh(-NET_HALF), sh(NET_HALF), r, EARTH_SHADE);
+                for i in 0..nx {
+                    self.paint_line(sh(i), sh(i + 1), r, EARTH_SHADE);
+                }
             }
         }
         for j in 0..=nz {
-            let (a, b) = (at(0, j), at(nx, j));
-            self.ink_line(a, b, r);
+            for i in 0..nx {
+                self.ink_line(at(i, j), at(i + 1, j), r);
+            }
         }
         for j in 0..=nz {
-            let (a, b) = (at(0, j), at(nx, j));
-            let shade = if j % 3 == 1 { JUTE_DARK } else { JUTE };
             let shade = if j % 3 == 1 {
-                mix(JUTE, shade, 0.25)
+                mix(JUTE, JUTE_DARK, 0.25)
             } else {
-                shade
+                JUTE
             };
-            self.paint_line(a, b, r, shade);
+            for i in 0..nx {
+                self.paint_line(at(i, j), at(i + 1, j), r, shade);
+            }
         }
         // its weave: cords along and across
         for j in 0..=nz {
-            self.pen(at(0, j), at(nx, j), 0.35, JUTE_DARK);
+            for i in 0..nx {
+                self.pen(at(i, j), at(i + 1, j), 0.35, JUTE_DARK);
+            }
         }
-        for i in 0..=nx {
-            self.pen(at(i, 0), at(i, nz), 0.35, JUTE_DARK);
+        for i in (0..=nx).step_by(2) {
+            for j in 0..nz {
+                self.pen(at(i, j), at(i, j + 1), 0.35, JUTE_DARK);
+            }
         }
         // the hem rolled up in the hands at the high end
         if h.slope.abs() > 0.02 {
             let i = if h.slope > 0.0 { 0 } else { nx };
-            let (a, b) = (at(i, 0), at(i, nz));
             let rr = v.s * 0.07;
-            self.ink_line(a, b, rr);
-            self.paint_line(a, b, rr, JUTE_DARK);
-            self.pen(a, b, 0.5, JUTE);
+            for j in 0..nz {
+                let (a, b) = (at(i, j), at(i, j + 1));
+                self.ink_line(a, b, rr);
+            }
+            for j in 0..nz {
+                let (a, b) = (at(i, j), at(i, j + 1));
+                self.paint_line(a, b, rr, JUTE_DARK);
+                self.pen(a, b, 0.5, JUTE);
+            }
         }
     }
 
@@ -262,7 +275,17 @@ impl Cel<'_> {
     pub fn fallen(&mut self, h: &Harvest, x0: f32) {
         let v = self.v;
         for l in &h.leaves {
-            let c = v.px(x0 + l.p[0], l.p[1], if l.down { l.p[2] } else { 0.35 });
+            let (z, droop) = if l.down {
+                (l.p[2], h.net_droop(l.p[0], l.p[2]))
+            } else {
+                (0.35, 0.0)
+            };
+            let droop = if h.on[1] && l.p[0].abs() < NET_HALF {
+                droop
+            } else {
+                0.0
+            };
+            let c = v.px(x0 + l.p[0], l.p[1] - droop, z);
             let d = [l.turn.cos() * v.s * 0.075, l.turn.sin() * v.s * 0.03];
             let (a, b) = ([c[0] - d[0], c[1] - d[1]], [c[0] + d[0], c[1] + d[1]]);
             self.ink_line(a, b, v.s * 0.011);
@@ -271,7 +294,11 @@ impl Cel<'_> {
         }
         for o in h.olives() {
             match o.at {
-                At::Net | At::Ground => {
+                At::Net => {
+                    let c = v.px(x0 + o.p[0], o.p[1] - h.net_droop(o.p[0], o.p[2]), o.p[2]);
+                    self.olive(c, o.ripe, o.size, o.turn);
+                }
+                At::Ground => {
                     let c = v.px(x0 + o.p[0], o.p[1], o.p[2]);
                     self.olive(c, o.ripe, o.size, o.turn);
                 }

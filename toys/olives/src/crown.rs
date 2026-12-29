@@ -5,7 +5,7 @@
 //! its paint laid in three flat tones (the shade on its lower side, the body, the light on its upper
 //! left); the trunk is twisted limbs, each a tapered shape inked down both sides, its bark's light laid
 //! in a flat stripe and its fissures drawn with the pen. A shaken crown turns its leaves over, and the
-//! silver of their undersides shows (olive leaves are grey-white beneath), drawn as flecks of the pen.
+//! silver of their undersides shows (olive leaves are grey-white beneath), each turned leaf a small inked cel.
 
 use crate::cels::{mix, Cel};
 use crate::tree::{At, Tree};
@@ -121,8 +121,9 @@ impl Cel<'_> {
             let spray = [q, [q[0] + lean.0 * w, q[1] + lean.1 * w * 0.9]];
             self.trace(&spray, false, 0.5);
         }
-        // the leaves a shake turns over: flecks of silver, more the harder the crown moves
-        let n = 5 + (stir * 7.0) as usize;
+        // the leaves a shake turns over: a few of silver, more the harder the crown moves, each a little
+        // shape of its own inked round as the masses are (none while the crown is still)
+        let n = (stir * 12.0) as usize;
         for k in 0..n {
             let a = TAU * hash(seed, 60 + k);
             let d = r * (0.25 + 0.65 * hash(seed, 80 + k));
@@ -161,6 +162,7 @@ impl Cel<'_> {
                 (stir * 1.6 - k as f32 * 0.08).clamp(0.0, 1.0),
             );
             self.fill(&leaf, col);
+            self.trace(&leaf, true, 0.4);
         }
     }
 

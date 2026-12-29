@@ -3,7 +3,8 @@
 //! mule cart waiting on the cart track, set on its bed in the player's colour, and its kilos chalked on its
 //! boards a stroke each, in fives, as a tally is kept; the fullest crate on the cart gets an olive sprig
 //! laid on its heap. When the crew walks on to the next tree, the cart rolls on with them: the next
-//! player's turn. Up to four crates ride on it; a fifth pushes the oldest off the back.
+//! player's turn. Four crates fill it; as a fifth comes the full cart goes off to the mill and an empty one
+//! comes in for it.
 
 use crate::cels::{mix, Cel, View, EARTH_SHADE, INK, LEAF};
 use crate::harvest::{Harvest, Phase, Sprig, CRATE_HALF, CRATE_X, MARKS};
@@ -104,7 +105,7 @@ pub fn crate_at(
         }
     }
     if tally > 0 {
-        chalk(cel, c, w, hgt, tally, k);
+        chalk(cel, c, w, hgt, tally);
     }
 }
 
@@ -149,31 +150,38 @@ fn heap(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, held: [u16; 3], k: f32) {
     }
 }
 
-/// The kilos in chalk on the crate's boards: four strokes and one across for each five, three fives to
-/// a board, the top board first.
-fn chalk(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, n: u16, k: f32) {
-    let bh = hgt * 0.27;
-    let gw = 2.0 * w * 0.84 / 3.0;
-    let r = cel.v.s * 0.012 * k;
-    for i in 0..n.min(30) as usize {
+/// The kilos in chalk on the crate's front, big enough to count from arm's length: four upright strokes
+/// and one across for each five, three fives to a row, one row tall across the boards (two rows, the top
+/// first, past fifteen).
+fn chalk(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, n: u16) {
+    let n = n.min(30) as usize;
+    let rows = if n > 15 { 2 } else { 1 };
+    let gw = 2.0 * w * 0.9 / 3.0;
+    let dx = gw * 0.2;
+    let r = gw * 0.045;
+    let half = if rows == 1 { hgt * 0.36 } else { hgt * 0.19 };
+    let chalk = [CHALK[0], CHALK[1], CHALK[2], 0.95];
+    for i in 0..n {
         let (g, j) = (i / 5, i % 5);
-        let board = 2 - (g / 3).min(1);
-        let y = c[1] - bh * 0.5 - board as f32 * hgt * 0.365;
-        let x0 = c[0] - w * 0.84 + (g % 3) as f32 * gw + gw * 0.18;
-        let dx = gw * 0.16;
-        // each stroke as the hand made it, a little aslant
-        let lean = ((i as f32 * 1.7).sin()) * bh * 0.06;
+        let mid = match (rows, g / 3) {
+            (1, _) => c[1] - hgt * 0.5,
+            (_, 0) => c[1] - hgt * 0.73,
+            _ => c[1] - hgt * 0.27,
+        };
+        let x0 = c[0] - w * 0.9 + (g % 3) as f32 * gw + gw * 0.17;
+        // each stroke as the hand made it, a little aslant and a little longer or shorter
+        let lean = (0.07 + 0.03 * (i as f32 * 1.7).sin()) * half;
+        let long = 1.0 + 0.06 * (i as f32 * 2.9).sin();
         let (a, b) = if j < 4 {
             let x = x0 + j as f32 * dx;
-            ([x + lean, y - bh * 0.36], [x - lean, y + bh * 0.36])
+            ([x + lean, mid - half * long], [x - lean, mid + half * long])
         } else {
             (
-                [x0 - dx * 0.4, y + bh * 0.25],
-                [x0 + dx * 3.4, y - bh * 0.25],
+                [x0 - dx * 0.6, mid + half * 0.55],
+                [x0 + dx * 3.6, mid - half * 0.55],
             )
         };
-        cel.p
-            .line(a, b, r, 0.9, [CHALK[0], CHALK[1], CHALK[2], 1.0]);
+        cel.p.line(a, b, r, 0.9, chalk);
     }
 }
 
@@ -221,15 +229,14 @@ fn fullness(held: [u16; 3]) -> f32 {
     held.iter().sum::<u16>() as f32 / OLIVES as f32
 }
 
-/// The cart low on the near earth: its bed, its two wheels (turned as far as it has rolled, m), the
-/// shafts to the mule; on it the players' crates, the sprig on the fullest (flying to a new fullest).
-pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
+/// The cart low on the near earth, `dx` (px) along from where it stands: its bed, its two wheels (turned
+/// as far as it has rolled, m), the shafts to the mule, walking 0..1.
+fn rig(cel: &mut Cel, l: &Lay, rolled: f32, dx: f32, walking: f32) {
     let v = cel.v;
-    let l = lay(&v);
     let by = l.top;
     let (x0, x1) = (
-        l.left - 0.08 * v.s,
-        l.left + MARKS as f32 * l.slot + 0.08 * v.s,
+        l.left - 0.08 * v.s + dx,
+        l.left + MARKS as f32 * l.slot + 0.08 * v.s + dx,
     );
     let thick = v.s * 0.08;
     let ground = by + thick + 0.1 * v.s + 2.0 * l.wheel;
@@ -240,7 +247,6 @@ pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
         v.s * 0.08,
         EARTH_SHADE,
     );
-    let walking = (h.walk() * std::f32::consts::PI).sin().clamp(0.0, 1.0);
     let ms = v.s * MULE_SIZE;
     let mule = [x1 + 0.6 * v.s, ground];
     cel.mule(mule, ms, rolled / MULE_SIZE, walking.sqrt());
@@ -277,26 +283,48 @@ pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
         thick * 0.3,
         WOOD,
     );
-    // the crates on it: when a fifth comes, the row moves up and the oldest goes off the back
-    let k = h.carry();
-    let sliding = matches!(h.phase, Phase::Carrying { .. }) && h.playing && h.marks.len() >= MARKS;
-    let e = k * k * (3.0 - 2.0 * k);
-    let shift = if sliding { e } else { 0.0 };
+}
+
+/// How far (px) the full cart has gone off to the right and the empty one has still to come in from the
+/// left, `u` 0..1 of the cart's leaving: the one pulls away slowly then faster, the other slows to a stop.
+fn leave_offsets(v: &View, u: f32) -> (f32, f32) {
+    let far = v.size[0] * 1.15;
+    let out = (u / 0.6).clamp(0.0, 1.0);
+    let inn = ((u - 0.4) / 0.6).clamp(0.0, 1.0);
+    let inn = 1.0 - (1.0 - inn) * (1.0 - inn);
+    (out * out * far, -(1.0 - inn) * far)
+}
+
+/// The cart low on the near earth with the players' crates on it, the sprig on the fullest (flying to a
+/// new fullest); when it is full and a fifth crate comes, off it goes to the mill and an empty one comes.
+pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
+    let v = cel.v;
+    let l = lay(&v);
+    let walking = (h.walk() * std::f32::consts::PI).sin().clamp(0.0, 1.0);
+    let dx = match h.leaving() {
+        Some(u) => {
+            let (out, inn) = leave_offsets(&v, u);
+            let pulling = if u < 0.97 { 1.0 } else { 0.0 };
+            rig(cel, &l, rolled + inn / v.s, inn, pulling);
+            rig(cel, &l, rolled + out / v.s, out, pulling);
+            out
+        }
+        None => {
+            rig(cel, &l, rolled, 0.0, walking);
+            0.0
+        }
+    };
+    let by = l.top;
     let last = h.marks.len().saturating_sub(1);
     let mut tops = [[0.0f32; 2]; MARKS];
-    for (i, m) in h.marks.iter().enumerate() {
-        let x = slot(&l, i as f32 - shift);
-        let mut y = by;
-        if sliding && i == 0 {
-            // off the back and down
-            y += e * e * v.s * 1.5;
-        }
+    for (i, m) in h.marks.iter().enumerate().take(MARKS) {
+        let x = slot(&l, i as f32) + dx;
         let tally = match h.phase {
             Phase::Tally { .. } if i == last => h.chalked,
             _ => m.tally(),
         };
-        crate_at(cel, [x, y], l.mark, m.held, Some(m.colour), tally);
-        tops[i.min(MARKS - 1)] = heap_top(cel, [x, y], l.mark, fullness(m.held));
+        crate_at(cel, [x, by], l.mark, m.held, Some(m.colour), tally);
+        tops[i] = heap_top(cel, [x, by], l.mark, fullness(m.held));
     }
     match h.sprig() {
         Some(Sprig::On(i)) if i < MARKS => sprig(cel, tops[i], l.mark, 0.0),
@@ -346,7 +374,12 @@ pub fn working_crate(cel: &mut Cel, h: &Harvest, x0: f32) {
     let colour = h.playing.then_some((h.rounds % MARKS as u32) as u8);
     let to = if h.playing {
         let l = lay(&v);
-        let i = h.marks.len().min(MARKS - 1);
+        // onto the empty cart's first place if the full one has gone
+        let i = if h.leaving().is_some() {
+            0
+        } else {
+            h.marks.len().min(MARKS - 1)
+        };
         [slot(&l, i as f32), l.top]
     } else {
         // the picker's crate goes off along the row to his own trailer

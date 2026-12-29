@@ -183,7 +183,7 @@ impl Olives {
             ears.send(sound::Ev::Strum);
             ctx.feel(Haptic::Thud);
         }
-        if h.new_tree {
+        if h.new_tree || h.leaving {
             ears.send(sound::Ev::Turn);
         }
         for _ in 0..h.chalk.min(3) {
@@ -360,6 +360,7 @@ impl Toy for Olives {
             heard.struck |= s.struck;
             heard.marked |= s.marked;
             heard.new_tree |= s.new_tree;
+            heard.leaving |= s.leaving;
             heard.chalk += s.chalk;
             heard.best |= s.best;
         }
@@ -443,10 +444,10 @@ impl Toy for Olives {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "An olive tree in the groves round Jaén, in Andalusia. Which olives let go first?",
-            "The black ones: as an olive ripens, its stalk holds it less. Green ones take a harder shake.",
-            "The rules are above. Shake the phone to shake the tree; tip it to roll the olives into the crate. Or rub the tree and drag the net.",
-            "Pass the phone: each crate on the cart is one player's tree, its kilos chalked on it. The fullest gets a sprig.",
+            "An olive tree near Jaén, in Andalusia. Which olives let go first?",
+            "The black, ripest ones. Green ones need a harder shake.",
+            "The rules are above. Shake the phone, then tip it to roll the olives into the crate. Or rub the tree and drag the net.",
+            "Pass the phone: one crate a player. The fullest gets a sprig.",
         ]))
     }
 

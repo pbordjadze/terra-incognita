@@ -40,12 +40,17 @@ fn grove(p: vec2<f32>, top: f32, cell: f32, seed: f32) -> vec3<f32> {
   if (hash2(i + seed + 9.0) < 0.07) { return vec3<f32>(0.0); }
   let f = vec2<f32>(fract(x), fract(ry)) - vec2<f32>(0.5, 0.45);
   let j = (vec2<f32>(hash2(i + seed), hash2(i + seed + 7.0)) - 0.5) * 0.16;
-  // a crown: dabbed on with a round brush, a lumpy round a little wider than tall, its edge ragged
-  // where the bristles ran dry; the sunny upper left dabbed again in a lighter green
+  // a crown: two dabs of a round brush, side by side and a little apart, each an uneven round a little
+  // wider than tall (no two alike, never a regular star), its edge ragged where the bristles ran dry;
+  // the sunny upper left dabbed again in a lighter green
   let q = (f - j) * vec2<f32>(1.0, 1.25);
-  let lump = 0.05 * sin(atan2(q.y, q.x) * 5.0 + hash2(i) * 6.0) + 0.05 * (noise2(p / (cell * 0.12)) - 0.5);
-  let r = 0.28 + 0.05 * hash2(i + seed + 3.0) + lump;
-  let crown = sat((r - length(q)) * cell * 0.9);
+  let h = hash2(i + seed + 5.0);
+  let a = atan2(q.y, q.x);
+  let lump = 0.03 * sin(a * 2.0 + h * 6.28) + 0.025 * sin(a * 3.0 + hash2(i + 1.7) * 6.28) + 0.06 * (noise2(p / (cell * 0.2)) - 0.5);
+  let r = 0.24 + 0.05 * hash2(i + seed + 3.0) + lump;
+  let d2 = vec2<f32>((h - 0.5) * 0.3, -0.05 - 0.05 * h);
+  let r2 = r * (0.6 + 0.2 * hash2(i + seed + 8.0));
+  let crown = max(sat((r - length(q)) * cell * 0.9), sat((r2 - length(q - d2)) * cell * 0.9));
   let lq = q + vec2<f32>(0.08, 0.09);
   let lit = sat((r * 0.62 - length(lq)) * cell * 0.9);
   // its shadow on the earth, down and to the right of it
