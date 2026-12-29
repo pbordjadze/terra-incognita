@@ -486,6 +486,8 @@ impl Game {
                     }
                 }
                 self.phase = Phase::Fishing;
+                // the angler's own next cast waits a breath after the trout is laid down
+                self.ghost_at = self.ghost_at.max(self.t + 0.5);
                 if over {
                     self.end();
                 }

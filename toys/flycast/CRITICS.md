@@ -3,7 +3,25 @@
 Each round's critic is a fresh subagent run by the batch's coordinator, given only the brief and the evidence
 (the film with sound, the stills) and the earlier verdicts (painting-company `process/critic.md`).
 
-No round yet: the first build's evidence went to the coordinator on 2026-12-29 ET.
+## Round 1 · 2026-12-29 ET · build d73679b (first build)
+First: a sunset chalk stream, gold sliding down the water, rises ringing, a line already out; beautiful at
+once, then a pile of kept trout bottom-left that grows to a third of the screen.
+| Best: the line landing and zigzagging downstream, the fly skating without being told; a leaping trout.
+| Weakest: the caught trout floats over mid-river, bigger than the angler, on no line; no round end seen in
+54 s, so no telling what a good round is.
+| Change: 1 the round's end in the river (dusk, the hatch over), the next at once; 2 the trout landed to the
+net along the line, at the river's scale; 3 rules toward 40 words, "drag" said as the current pulling the
+line, the phone or a finger named; 4 the unexplained coloured dots: each player's catch in the world, or
+none; 5 the angler more than a hat-shaped smudge.
+| Ship: no (no visible end; long rules, "drag" in two senses).
+
+Maker's answer: taken, all five (round 2). A round is one evening's hatch (40 s): every trout netted is
+played along the line into the net at the angler's side, lifted, and laid in that angler's row on the bank
+beside a hat of the colour the angler wears; its lie is soon taken by another. Dusk falls over the last
+eight seconds, the glass worked down to evening blues, and the evening's row is lifted to the middle of the
+bank under a lantern, then laid back; the next flick starts the next angler's evening. An untouched evening
+leaves no row (`plans/untouched.json`). The angler drawn whole: waders, tweed, creel, both arms, the hat.
+The rules cut to about 50 words, drag named as the current pulling the line.
 
 ## The maker's own looks before round 1 (not a critic)
 - The first renders read small and dark from the bank: the angler tiny, the line thin and dark on dark

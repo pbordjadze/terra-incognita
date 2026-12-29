@@ -418,10 +418,10 @@ mod tests {
                 game.ghost(true);
                 if game.counts.strokes != before {
                     let p = power(&game);
-                    // a plan's hand stroke is told three frames after it starts, at its peak
-                    let level = (FLICK * (FULL / FLICK).powf(p) / 0.87).max(0.85);
+                    // a plan's hand stroke is told three frames after it starts, at its peak, 0.891 of its level
+                    let level = FLICK * (FULL / FLICK).powf(p) / 0.891;
                     let at = ((t - 0.1) * 30.0).round() / 30.0 - 0.002;
-                    println!("{t:6.2} BOT {p:.2} plan {{\"t\": {at:.4}, \"shaking\": {level:.3}, \"for\": 0.25}},");
+                    println!("{t:6.2} BOT {p:.2} plan {{\"t\": {at:.4}, \"shaking\": {level:.4}, \"for\": 0.25}},");
                 }
             }
             while let Some(&(at, p)) = strokes.first() {
