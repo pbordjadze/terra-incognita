@@ -103,9 +103,10 @@ struct Ring {
 impl Ring {
     fn new(freq: f32, amp: f32, tau: f32, rate: f32, glide: f32) -> Ring {
         let w = TAU * freq / rate;
+        // (it starts at its zero crossing, so a bubble opens without a click)
         Ring {
-            re: 0.0,
-            im: amp,
+            re: amp,
+            im: 0.0,
             w,
             c: w.cos(),
             s: w.sin(),
@@ -521,15 +522,16 @@ impl Voice {
     fn track(&mut self, x: f32) -> f32 {
         let n = self.noise();
         self.crackle = rest(self.crackle * 0.9);
-        if n > 0.99988 {
-            self.crackle = 0.05;
+        if n > 0.99997 {
+            self.crackle = 0.03;
         }
         let s = x + n * 0.0035 + self.crackle * n.signum();
         let s = self.track[0].run(s);
         let s = self.track[1].run(s);
         // the print's level, then its soft shoulder
-        let s = 2.3 * self.track[2].run(s);
-        s / (1.0 + s.abs())
+        let s = 2.4 * self.track[2].run(s);
+        // (the shoulder tops out at 0.88, so even a spate's peaks stay under -1 dBFS)
+        0.88 * s / (1.0 + s.abs())
     }
 }
 

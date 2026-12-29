@@ -101,10 +101,10 @@ pub fn banks(t: &mut Table, go: &Go) {
     let dam = go.stream.cols as f64 * crate::sim::COL_W * 0.5;
     let far = go.far();
     for side in [-1.0f32, 1.0] {
-        let mut edge = [[0.0f32; 2]; 16];
+        let mut edge = [[0.0f32; 2]; 40];
         // from the far bank to below the dam: the pond's edge, the dam's end, then the stream's bank
         for (k, e) in edge.iter_mut().enumerate() {
-            let u = k as f64 / 15.0;
+            let u = k as f64 / 39.0;
             let z = far + 0.6 - (far + 3.2) * u;
             let x = if z > 0.05 {
                 go.half_at(z.min(far)) * 0.97 + (z - far).max(0.0) * 2.0
@@ -120,8 +120,11 @@ pub fn banks(t: &mut Table, go: &Go) {
             let inset = layer as f32 * 0.07 * t.v.w as f32;
             let mut torn = edge;
             for (i, p) in torn.iter_mut().enumerate() {
-                let tear = ((i as f32 * 1.7 + layer as f32 * 3.1).sin() * 0.5 + 0.5)
-                    * 0.018
+                let i = i as f32;
+                let tear = ((i * 0.7 + layer as f32 * 3.1).sin() * 0.35
+                    + (i * 2.3 + layer as f32 * 1.3).sin() * 0.15
+                    + 0.5)
+                    * 0.022
                     * t.v.w as f32;
                 p[0] += side * (inset + tear);
             }
@@ -136,19 +139,21 @@ pub fn banks(t: &mut Table, go: &Go) {
     }
 }
 
-/// Fills from a run of edge points (top to bottom) out to the screen's side, as horizontal strokes.
+/// Fills from a run of edge points (top to bottom) out to the screen's side, as horizontal strokes: thin
+/// rows, each as dark as its share of a 6-point row, so a slanting edge shows no steps.
 fn hfill(t: &mut Table, edge: &[[f32; 2]], side: f32, lift: f32, dark: f32) {
     let out = if side < 0.0 { -0.05 } else { 1.05 } * t.v.w as f32;
-    let step = 6.0 * t.ppp;
+    let step = 1.5 * t.ppp;
     for i in 0..edge.len().saturating_sub(1) {
         let (a, b) = (edge[i], edge[i + 1]);
         let tall = (b[1] - a[1]).abs();
         let rows = (tall / step).ceil().max(1.0) as usize;
+        let row = tall / rows as f32;
+        let k = 1.0 - (1.0 - dark).powf(row / (6.0 * t.ppp));
         for j in 0..rows {
             let u = (j as f32 + 0.5) / rows as f32;
             let p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-            let row = tall / rows as f32;
-            t.fill(p, [out, p[1]], row, lift, dark);
+            t.fill(p, [out, p[1]], row, lift, k);
         }
     }
 }

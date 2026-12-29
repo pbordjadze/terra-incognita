@@ -53,7 +53,13 @@ struct Press {
     at: [f64; 2],
     t: f64,
     moved: bool,
+    /// where it is now (px), and when it last left a glint (the clock, s)
+    now: [f64; 2],
+    glinted: f64,
 }
+
+/// Glints a finger leaves on the glass at once, wherever it is: the answer that it was felt.
+const GLINTS: usize = 8;
 
 pub struct Beavers {
     go: Go,
@@ -72,8 +78,9 @@ pub struct Beavers {
     size: [u32; 2],
     ppp: f64,
     still: bool,
-    /// where a tap just asked for work (px) and when, for its glint
-    asked: Option<([f32; 2], f64)>,
+    /// where fingers touched the glass (px) and when, for their glints, and the next to replace
+    glints: [([f32; 2], f64); GLINTS],
+    next_glint: usize,
 }
 
 const CAMERA: &str = include_str!("camera.wgsl");
@@ -90,7 +97,6 @@ impl Beavers {
     /// The cell a finger at `px` means: the nearest one a stick or mud can go into, the leaking ones
     /// first, within reach of a fingertip.
     fn cell_at(&self, px: [f64; 2]) -> Option<(usize, usize)> {
-        let v = self.view();
         let s = &self.go.stream;
         let reach = 70.0 * self.ppp;
         let mut best: Option<((usize, usize), f64)> = None;
@@ -100,7 +106,7 @@ impl Beavers {
                 if matches!(s.cells[c][r], Cell::Bank) {
                     continue;
                 }
-                let p = v.at(s.x_mid(c), (r as f64 + 0.5) * ROW_H, 0.0);
+                let p = self.cell_px(c, r);
                 let d = ((p[0] as f64 - px[0]).powi(2) + (p[1] as f64 - px[1]).powi(2)).sqrt();
                 let leaking = s.leaks[c][r].q > 1e-4;
                 let score = d - if leaking { 30.0 * self.ppp } else { 0.0 }
@@ -117,11 +123,21 @@ impl Beavers {
         best.map(|(cell, _)| cell)
     }
 
-    /// The point (pt) of a cell on the dam's face, for the plans and the demo.
+    /// Where a cell is seen (px): on the dam's face, or for a gap leaking under the stream below, its
+    /// boil on the stream, which is what a finger goes to.
+    fn cell_px(&self, c: usize, r: usize) -> [f32; 2] {
+        let s = &self.go.stream;
+        let v = self.view();
+        let l = s.leaks[c][r];
+        if s.cells[c][r] == Cell::Open && l.q >= 2e-5 && l.fall < 0.03 && r < s.crest_row(c) {
+            return v.at(s.x_mid(c), s.tail, dam::BOIL_Z);
+        }
+        v.at(s.x_mid(c), (r as f64 + 0.5) * ROW_H, 0.0)
+    }
+
+    /// The point (pt) of a cell as seen, for the plans and the demo.
     fn cell_pt(&self, c: usize, r: usize) -> [f64; 2] {
-        let p = self
-            .view()
-            .at(self.go.stream.x_mid(c), (r as f64 + 0.5) * ROW_H, 0.0);
+        let p = self.cell_px(c, r);
         [p[0] as f64 / self.ppp, p[1] as f64 / self.ppp]
     }
 
@@ -143,6 +159,14 @@ impl Beavers {
         best
     }
 
+    /// A glint where a finger is, now.
+    fn glint(&mut self, px: [f64; 2]) {
+        self.glints[self.next_glint] = ([px[0] as f32, px[1] as f32], self.t);
+        self.next_glint = (self.next_glint + 1) % GLINTS;
+        // drawn on the next drawing at once, not a twelfth of a second on
+        self.drawn = None;
+    }
+
     fn tap(&mut self, ctx: &mut Ctx, px: [f64; 2]) {
         if self.go.end.is_some() {
             // the go is over: a tap is a tail slapped on the water, nothing more
@@ -155,7 +179,7 @@ impl Beavers {
         match self.cell_at(px) {
             Some((c, r)) => {
                 self.go.colony.ask(c, r);
-                self.asked = Some(([px[0] as f32, px[1] as f32], self.t));
+                self.glint(px);
                 self.sound.hit(sound::Hit::Splash(0.6));
                 let leak = self.go.stream.leaks[c][r];
                 if leak.q > 1e-4 {
@@ -237,15 +261,19 @@ impl Beavers {
             let r = t.v.m(d.p[2]) as f32 * 0.02;
             table::twig(&mut t, a, b, r, 0.8, 31);
         }
-        if let Some((at, when)) = self.asked {
+        for &(at, when) in &self.glints {
             let age = (self.t - when) as f32;
-            if age < 0.7 {
+            if (0.0..0.8).contains(&age) {
+                // a ring of light spreading on the glass from the fingertip, and its bright point
                 t.glow_ring(
                     at,
-                    (10.0 + 40.0 * age) * t.ppp,
-                    1.2 * t.ppp,
-                    0.7 * (1.0 - age / 0.7),
+                    (8.0 + 46.0 * age) * t.ppp,
+                    1.4 * t.ppp,
+                    0.9 * (1.0 - age / 0.8),
                 );
+                if age < 0.25 {
+                    t.glow(at, at, 5.0 * t.ppp, 0.5, 0.8 * (1.0 - age / 0.25));
+                }
             }
         }
         scene::foreground(&mut t, go);
@@ -311,7 +339,8 @@ impl Toy for Beavers {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
-            asked: None,
+            glints: [([0.0; 2], -9.0); GLINTS],
+            next_glint: 0,
         })
     }
 
@@ -337,7 +366,12 @@ impl Toy for Beavers {
                         at,
                         t: e.t,
                         moved: false,
+                        now: at,
+                        glinted: self.t,
                     });
+                    // felt at once, wherever it is: a glint on the glass and a drop's plip
+                    self.glint(at);
+                    self.sound.hit(sound::Hit::Splash(0.2));
                 }
             }
             Phase::Move => {
@@ -346,6 +380,7 @@ impl Toy for Beavers {
                     if d > 24.0 * self.ppp {
                         p.moved = true;
                     }
+                    p.now = at;
                 }
             }
             Phase::Up | Phase::Cancel => {
@@ -363,6 +398,15 @@ impl Toy for Beavers {
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
+        // a finger held or drawn across the glass keeps leaving glints behind it
+        if let Some(p) = self.press.as_mut() {
+            let gap = if p.moved { 0.1 } else { 0.4 };
+            if t - p.glinted >= gap {
+                p.glinted = t;
+                let at = p.now;
+                self.glint(at);
+            }
+        }
         // a long gap (the app away) is not lived through: at most a quarter second a frame
         self.spare = (self.spare + dt.clamp(0.0, 0.25)).min(0.25);
         while self.spare >= STEP {
@@ -453,9 +497,9 @@ impl Toy for Beavers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the Biebrza valley, beavers raise their pond over the lodge's door before the ice closes.",
-            "They mend only what they hear; one gap, deep at the dam's foot, leaks silently. If the ice closes first, the door stays dry. The rules are above: what if you switch one off?",
-            "Tap a leak to send a beaver with a stick, then mud.",
+            "Beavers raise their pond over the lodge's door before the ice closes.",
+            "They mend only what they hear; one gap at the dam's foot is silent.",
+            "Tap it. The rules are above: what if you switch one off?",
         ]))
     }
 

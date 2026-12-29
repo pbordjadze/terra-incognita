@@ -74,3 +74,47 @@ What changed (the polish round):
 Left open: the dam is still the darkest mass in the picture; the silent gap's boil is findable but small at phone
 size; whether the sound alone now tells leaks apart is unjudged; the lifted pond's far edge rises into the alders'
 feet in a deep pond.
+
+## Fresh round 2 (December 29, 2026): a fresh critic, from the stills and the start film only (ship: no)
+
+The verdict: motion, the beavers, the clock, the won and froze endings and the dam's courses were fixed. Weakest: the
+ice wedges read as white searchlight beams in a V, not frosted water, and the dam was still the darkest, busiest
+mass, pulling the eye from the door. Fixes ranked: ice that looks like ice (grey, uneven, a ferny edge, darker than
+the sky); the silent gap's boil two to three times larger; the stair-stepped bank edges smoothed; the breach a
+broken rush, not a flat white bar, and in a breach the ice a hard-edged white rectangle round the lodge (the pond
+looked pasted on); the rules cut from about 60 words to 40. Sound: -14.2 LUFS with peaks at -1 dB and clicks
+dense from start to end. The playtest: grey on grey, a blind reader saw no leak; two of four first touches (a
+drag and a hold) drew no answer.
+
+What changed (the last polish round):
+- **The ice** is laid row by row over the pond (`water::slices`): grey frosted glass, a little lighter than the
+  open water (now darker, 0.46) and darker than the paper, mottled where it is thicker, fern frost and crystal
+  glints fixed where they grew. Its edge is uneven along the pond (`ice_reach`: faster in some reaches, nowhere at
+  the start, everywhere at the close), a dark hairline feathered with branching needles over the open water.
+- **The pond's far end** shoals out into the reeds' shadow instead of ending in a cut line, and nothing of the
+  pond or ice is laid below the dam's crest (it is behind the dam), so the drained pond of a breach no longer sits
+  as a pasted rectangle.
+- **The dam** stops less light (its sticks 0.55, the clay 0.3, sticks held higher so softer, fewer per course):
+  it reads as grey wet sticks on lit paper, and the lodge's black dome is now the darkest thing.
+- **The silent gap's boil** is about 2.6 times larger: a soft bright dome with a dark trough round it and four
+  wide, flat rings, held below the dam. The demo's ghost finger, the plans' "quiet" place and a finger's reach
+  now go to the boil itself, where the leak is seen.
+- **The banks and the bed's edge** are laid in thin rows (1.5 pt, each its share of the tone) along 40 torn
+  points, so a slant has no steps.
+- **The breach**: everything over a crest pours as one sheet from its lip (it was a sheet per row, stacked into a
+  white bar): strands tearing into gouts as they fall, a curl of light at the lip, white water thrown up below.
+  A big jet breaks into gouts too.
+- **Any touch answers at once**: a finger down anywhere leaves a ring of light on the glass and a drop's plip
+  within the frame; held, it glints again every 0.4 s, drawn across the glass every 0.1 s.
+- **Words** (38): "Beavers raise their pond over the lodge's door before the ice closes." / "They mend only what
+  they hear; one gap at the dam's foot is silent." / "Tap it. The rules are above: what if you switch one off?"
+- **Sound**: every ringing thing starts at its zero crossing (a bubble opened at full height was a click), the
+  print's crackle is a quarter as frequent and quieter, and the track's shoulder tops out at 0.88: the start plan
+  at -16.4 LUFS, true peak -2.4 dBFS; the spate's peaks -1.9.
+- **Evidence**: `start.mp4` is the `go` plan at 480x1040, 12 fps, with its sound (a whole first go won at about
+  67 s, the next autumn laid out); the stills are the start at 4 s (pitch) and 12 s, the breach, the froze ending
+  and the won ending.
+
+Left open: the dam is lighter but still the busiest texture; the ice's feathered edge reads as frost at full size
+but is thin at phone size; the won and spate plans run near -13 LUFS (the chord and the rush), above the start's
+-16; whether a newcomer finds the boil without the demo is unmeasured.
