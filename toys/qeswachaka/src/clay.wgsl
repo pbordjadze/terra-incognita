@@ -56,9 +56,18 @@ struct VO {
   let d = length(off);
   let mat = i.c.w;
   // cotton wool and a dry tuft fray at their edges: fibres stick out past the round
+  var seed = i.e.x;
+  if (i.e.y > 0.5) { seed = seed + u.size.z * 0.37; }
   var reach = rr;
   if (mat > 2.5 && mat < 3.5) {
     reach = rr * (0.8 + 0.35 * noise3(vec3<f32>(px / max(u.size.w, 1.0) * 0.35, i.e.x)));
+  }
+  // modelled by hand, a lump is never quite round: its outline wanders, and a moved piece's wanders anew
+  // each time it is touched
+  if (mat < 0.5 || (mat > 1.5 && mat < 2.5)) {
+    let ang = atan2(off.y, off.x);
+    let lump = noise3(vec3<f32>(cos(ang) * 1.6, sin(ang) * 1.6, t * i.len * 2.5 + fract(seed * 0.013) * 40.0));
+    reach = rr * (0.93 + 0.14 * lump);
   }
   if (d > reach || rr < 0.25) { discard; }
   let h = sqrt(max(reach * reach - d * d, 0.0)) / max(reach, 1e-3);
@@ -73,13 +82,21 @@ struct VO {
   let side = (off.x * -ab.y + off.y * ab.x) / sqrt(l2) / max(reach, 1e-3);
   let around = asin(clamp(side, -1.0, 1.0)) / 3.14159;
   let ring = t * i.len / max(rr / u.eye.w * zc * 2.0, 0.01) * 0.45 + around * 0.5;
-  var seed = i.e.x;
-  if (i.e.y > 0.5) { seed = seed + u.size.z * 0.37; }
   let q = vec3<f32>(t * i.len * 6.0, around * 2.0, h) * vec3<f32>(1.0, max(rr / u.eye.w * zc, 0.02) * 6.0, 1.0);
   let mk = marks(q, mat, fract(seed * 0.013) * 100.0, ring);
   n = normalize(n + vec3<f32>(mk.x, mk.y, 0.0) * 0.35);
+  var rgb = i.c.rgb;
+  if (mat < 0.5 || (mat > 1.5 && mat < 2.5)) {
+    // thumbprints a couple of centimetres across on the model: a sixth of a metre of the world on the big
+    // lumps, smaller on a puppet's limbs, as a modeller works them with a fingertip
+    let rw = max(rr / u.eye.w * zc, 0.02);
+    let wq = vec2<f32>(t * i.len, around * 3.14159 * rw) * clamp(2.2 / rw, 6.0, 26.0);
+    let th = thumbs(wq, fract(seed * 0.013) * 100.0);
+    n = normalize(n + vec3<f32>(th.x, -th.y, 0.0) * 0.18);
+    rgb = rgb * (1.0 - 0.14 * th.z);
+  }
 
-  o.color = vec4<f32>(shade(n, i.c.rgb, mat, q, h, ring), 1.0);
+  o.color = vec4<f32>(shade(n, rgb, mat, q, h, ring), 1.0);
   o.info = info_of(o.depth, i.e.y);
   return o;
 }

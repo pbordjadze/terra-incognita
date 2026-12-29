@@ -29,7 +29,13 @@ pub struct Game {
     pub fall: Option<Fall>,
     /// bundles carried across and piled on the near bank
     pub pile: u32,
+    /// sixtieths of a second the opening bridge still has to settle under him (done in the toy's warming,
+    /// a slice at a time, or at the first step)
+    settling: u32,
 }
+
+/// How long the opening bridge settles under the carrier before the go runs (sixtieths of a second).
+const SETTLE: u32 = 180;
 
 impl Game {
     /// A game opening with the carrier already a third of the way over, the bridge settled under him.
@@ -39,17 +45,27 @@ impl Game {
         let mut walker = Walker::new(go.load_kg);
         walker.x = SPAN * 0.66;
         walker.state = State::Crossing;
-        for _ in 0..180 {
-            bridge.load = walker.load(0.0);
-            bridge.run(1.0 / 60.0);
-        }
+        bridge.load = walker.load(0.0);
         Game {
             bridge,
             walker,
             go,
             fall: None,
-            pile: 0,
+            // two bundles already brought over this morning, piled where the carrier is coming
+            pile: 2,
+            settling: SETTLE,
         }
+    }
+
+    /// Settles the opening bridge under the carrier for up to `n` sixtieths of a second; true once settled.
+    pub fn settle(&mut self, n: u32) -> bool {
+        let k = n.min(self.settling);
+        for _ in 0..k {
+            self.bridge.load = self.walker.load(0.0);
+            self.bridge.run(1.0 / 60.0);
+        }
+        self.settling -= k;
+        self.settling == 0
     }
 
     /// Go number `n` begins: a month on (or a new bridge in June), the next carrier stepping on.
@@ -81,6 +97,7 @@ impl Game {
 
     /// Runs the game on by `dt` seconds.
     pub fn step(&mut self, dt: f64) -> Happened {
+        self.settle(SETTLE);
         let mut out = Happened::default();
         let dt = if dt.is_finite() {
             dt.clamp(0.0, 0.25)
@@ -184,6 +201,8 @@ impl Game {
         if v.len() != 7 {
             return;
         }
+        // the opening's settling is left behind: the saved go is hung afresh
+        self.settling = 0;
         let n = v[0].clamp(0.0, 1e6) as u32;
         self.go.wins = v[1].clamp(0.0, 1e6) as u32;
         self.pile = v[2].clamp(0.0, 1e6) as u32;

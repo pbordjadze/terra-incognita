@@ -8,8 +8,9 @@
 
 use crate::set::Rng;
 
-/// How fast a gust's front travels down the gorge's line (m/s).
-pub const FRONT: f64 = 6.0;
+/// How fast a gust's front travels along the gorge's line (m/s; drawn slower than a real front, so the dust
+/// it raises is seen coming for a few seconds before it reaches the bridge).
+pub const FRONT: f64 = 3.0;
 
 /// The strongest wind a go reaches at the bridge (m/s).
 pub const GALE: f64 = 26.0;
@@ -123,6 +124,19 @@ impl Go {
     /// in, and no more than nearly twice (the day's hours drawn into a go's minutes).
     pub fn building(&self, t: f64) -> f64 {
         (1.0 + BUILDS * t.max(0.0)).min(1.8)
+    }
+
+    /// The next gust coming, 0 none to 1 a strong one about to arrive (it is heard and seen up the gorge
+    /// for the five seconds before its front reaches the bridge).
+    pub fn coming(&self, t: f64) -> f64 {
+        if self.over.is_some() {
+            return 0.0;
+        }
+        self.gusts
+            .iter()
+            .filter(|g| g.at > t && g.at - t < 5.0)
+            .map(|g| (g.peak * self.building(g.at) / 14.0).min(1.0) * (1.0 - (g.at - t) / 5.0))
+            .fold(0.0, f64::max)
     }
 
     /// The month's name, for the look: 0 June.

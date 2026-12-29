@@ -124,7 +124,7 @@ pub fn build(out: &mut Vec<Blob>, dry: f32) {
 
 /// Boulders fallen from the walls: grey pebbles at their foot and in the river.
 fn rocks(out: &mut Vec<Blob>, r: &mut Rng) {
-    for _ in 0..60 {
+    for _ in 0..22 {
         let z = -30.0 + r.unit() * 90.0;
         let w = lip(z);
         // fallen to the walls' foot, where the river rolls them
@@ -153,7 +153,12 @@ fn slopes(out: &mut Vec<Blob>, dry: f32, r: &mut Rng) {
         let side = if r.unit() < 0.5 { -1.0 } else { 1.0 };
         let y = ground(s, w, z);
         let p = [river_x(z) + side * s, y - 0.05, z];
-        tuft(out, p, 0.45 + 0.35 * r.unit(), dry, r);
+        let tall = 0.45 + 0.35 * r.unit();
+        // none right under the lens, where they'd stand as tall as the stones
+        if p[0] < -0.6 && p[2].abs() < 4.0 {
+            continue;
+        }
+        tuft(out, p, tall, dry, r);
     }
 }
 
@@ -230,12 +235,20 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
                 z += 0.62;
             }
         }
+        // on the near bank only an apron of it between the lip and the anchor stones, so the stones a finger
+        // drags stand on bare earth
+        let near = x0 == 0.0;
+        let (x_end, z0, z1, size) = if near {
+            (1.5, -1.6, 1.7, 0.22)
+        } else {
+            (4.2, -3.2, 4.2, 0.3)
+        };
         let mut row = 0;
         let mut x = 0.35;
-        while x < 4.2 {
-            let mut z = -3.2 + if row % 2 == 1 { 0.3 } else { 0.0 };
-            while z < 4.2 {
-                let rr = 0.3 + 0.08 * r.unit();
+        while x < x_end {
+            let mut z = z0 + if row % 2 == 1 { 0.3 } else { 0.0 };
+            while z < z1 {
+                let rr = size + 0.08 * r.unit();
                 let (px, pz) = (x0 + dir * (x + 0.08 * r.signed()), z + 0.08 * r.signed());
                 let g = ground((px - river_x(pz)).abs(), lip(pz), pz);
                 let v = 0.52 + 0.1 * r.unit() as f32;
@@ -251,12 +264,16 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
                     Mat::Stone,
                     r.unit() as f32 * 40.0,
                 ));
-                z += 0.5 + 0.12 * r.unit();
+                z += size * 1.67 + 0.12 * r.unit();
             }
-            x += 0.48;
+            x += size * 1.6;
             row += 1;
         }
-        // the floor's anchor beam, across the platform behind the lip, and the handrails' posts
+        // the floor's anchor beam, across the platform behind the lip, and the handrails' posts (on the near
+        // bank the cables are lashed round the anchor stones instead: figures.rs)
+        if near {
+            continue;
+        }
         let xb = x0 + dir * 1.6;
         out.push(Blob::new(
             [xb, -0.15, -1.2],
@@ -285,17 +302,17 @@ fn banks(out: &mut Vec<Blob>, r: &mut Rng) {
 fn clouds(out: &mut Vec<Blob>, r: &mut Rng) {
     for k in 0..7 {
         let x = 230.0 + 40.0 * r.unit();
-        let y = 70.0 + 60.0 * r.unit();
+        let y = 24.0 + 16.0 * r.unit();
         let z = -120.0 + k as f64 * 55.0 + 20.0 * r.unit();
         for _ in 0..6 {
             let p = [
-                x + r.signed() * 6.0,
-                y + r.signed() * 4.0,
-                z + r.signed() * 16.0,
+                x + r.signed() * 4.0,
+                y + r.signed() * 2.5,
+                z + r.signed() * 11.0,
             ];
             out.push(Blob::ball(
                 p,
-                7.0 + 6.0 * r.unit(),
+                4.0 + 4.0 * r.unit(),
                 [0.97, 0.96, 0.94],
                 Mat::Cotton,
                 k as f32 * 7.0,

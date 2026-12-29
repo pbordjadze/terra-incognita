@@ -38,6 +38,39 @@ fn noise3(p: vec3<f32>) -> f32 {
   return mix(a, b, w.z);
 }
 
+// a thumb's presses in soft clay over a plane `p` (in thumb widths): each an oval dent pressed at its own
+// angle, deepest where the thumb's ball was and pushing a little lip up at its end; 0 none to 1 deepest
+fn thumb_at(p: vec2<f32>, s: f32) -> f32 {
+  let c = floor(p);
+  var dep = 0.0;
+  for (var j = -1; j <= 1; j = j + 1) {
+    for (var i = -1; i <= 1; i = i + 1) {
+      let cell = c + vec2<f32>(f32(i), f32(j));
+      let ctr = cell + vec2<f32>(hash3(vec3<f32>(cell, s)), hash3(vec3<f32>(cell, s + 3.1)));
+      let ang = hash3(vec3<f32>(cell, s + 7.7)) * 6.2832;
+      let dir = vec2<f32>(cos(ang), sin(ang));
+      let d = p - ctr;
+      let a = dot(d, dir);
+      let b = dot(d, vec2<f32>(-dir.y, dir.x));
+      let e = a * a / 0.2 + b * b / 0.07;
+      let k = max(1.0 - e, 0.0);
+      // the lip of clay pushed up at the thumb's end
+      let lip = smoothstep(0.25, 0.45, a) * max(1.0 - abs(e - 1.1) * 3.0, 0.0) * 0.5;
+      dep = max(dep, k * k) - lip * 0.3;
+    }
+  }
+  return dep;
+}
+
+// the thumbs' presses as a nudge to the normal (x, y) and how deep (z)
+fn thumbs(p: vec2<f32>, s: f32) -> vec3<f32> {
+  let e = 0.06;
+  let d0 = thumb_at(p, s);
+  let dx = thumb_at(p + vec2<f32>(e, 0.0), s) - d0;
+  let dy = thumb_at(p + vec2<f32>(0.0, e), s) - d0;
+  return vec3<f32>(dx / e, dy / e, d0);
+}
+
 struct FO {
   @location(0) color: vec4<f32>,
   @location(1) info: vec4<f32>,

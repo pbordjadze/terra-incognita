@@ -37,3 +37,44 @@ Evidence: every plan at 1179×2556, films of `start`, `haul`, `hold`, `part`.
 - Left open: the gust's front bending the grass before it reaches the bridge is hard to see from this view;
   the carrier's face is too small to read; a lost load's fall into the river is in the code but not in a
   plan (it needs a gusty later go); the far bank's top is a plain field.
+
+## Fresh round 1 (a fresh critic, from the evidence only): ship no
+
+Evidence: `pitch`, `haul`, `hold`, `part` stills and the 12 s `start` film.
+
+- First impression: handsome at once (cotton clouds, layered gorge, twisted rope), then the eye drops to
+  identical boulders filling about 40% of the screen; the carrier a red speck; for 12 s almost nothing moves.
+- Weakest: the game can't be read. Haul, hold and pitch stills look almost the same; nothing shows how tight
+  a cable is or a gust coming; the anchors look like woven baskets, not something to drag; the parting is good
+  but a newcomer couldn't tell why it happened.
+- Fixes ranked: tension visible on the rope; the gust shown before it hits; the camera closer and lower, the
+  boulders trimmed; anchors that look grabbable; hand-made life in the clay (thumbprints, boil).
+- Sound: a steady tick and wind; nothing marks tension; the quena isn't in the clip.
+- Game: a newcomer guesses "get him across" but not which side is home, that the stones are the controls, or
+  that their hauling broke it.
+- Words: rules about 52 words; "haul it tight" has no clear "it"; "Hold to wait out a gust" doesn't say
+  where; "Grass months old can part" odd; switches name effects, not rules; "Tie the handrails down" means
+  nothing cold.
+
+What changed (the polish round):
+- The camera stands back from the stones at a man's height and looks straight out along the span through a
+  long lens: the carrier is about twice the size and comes toward the lens with a face; the span's swing runs
+  across the screen; the clouds hang lower, in view.
+- The paving on the near bank is cut to an apron at the lip, the fallen boulders from 60 to 22. The cables are
+  lashed round three dark clay boulders on bare earth (the floor's in the middle, the handrails' either side)
+  and a drag moves the stone itself, back from the lip along its track, pushing up two ridges of earth; until
+  a finger has moved one they rock every few seconds.
+- Tension shows on the rope: past an ordinary pull a cable thins, pales as its strands open, thrums, and
+  frays; its stone leans toward the gorge and shakes. The sound adds fibres popping, faster near parting, and
+  the creak quickening.
+- A gust is seen coming: dust (teased cotton) carried on its front along the gorge from the right, its front
+  drawn at 3 m/s so it shows for a few seconds before it arrives, and heard as a rush from the right.
+- The carrier throws his arms out and sways as his footing goes; home, he jumps and raises his arms, and his
+  bundle joins the pile behind the stones (two already there when the toy opens, so home is plain).
+- The clay: outlines that wander as a hand-rolled lump's do (anew on each moved piece every drawing), oval
+  thumbprints with a pushed-up lip on the big lumps and the ground, fingertip-sized on the puppet.
+- Words: rules cut to 45 words with the question at the end; the demo "Drag the stones to tighten the bridge.
+  Hold to make him wait."; switches "The handrails are tied to the floor", "Grass loses strength as it ages",
+  "Gusts blow up the gorge".
+- The start film is now a whole go (48 s): a haul, a hold through the first gust, the crossing made and the
+  quena.

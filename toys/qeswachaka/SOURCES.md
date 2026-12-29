@@ -38,11 +38,17 @@ at 0.85 kg/m³ (the gorge is high). A haul shortens or lengthens the rope's rest
   not measured.
 - How fast it weakens: 4.5% of its strength a month, so a year-old bridge has about half (drawn, from Slate's
   "a couple of years"). Each month the ropes also settle a few centimetres longer.
-- The wind: gusts up the gorge every several seconds, their front travelling at 6 m/s so the grass downstream
-  bends first, and a wind that builds through a go (an up-valley wind rising toward afternoon, the day drawn
+- The wind: gusts up the gorge every several seconds, their front travelling at 3 m/s (drawn slower than a
+  real front, so its dust is seen coming up the gorge for a few seconds and the grass ahead of it bends first), and a wind that builds through a go (an up-valley wind rising toward afternoon, the day drawn
   into a minute), never past 26 m/s.
 - How the carrier keeps his feet (how much roll and jolt he can stand, how a crouch and a grip on the rails
   help) is a game's rule, not a measurement.
+- How a cable shows its pull: thinning, paling as its strands open, thrumming and fraying as it nears what
+  it holds. A stretched braid does thin and its fibres do start and pop before it parts; the paling and how
+  much each shows are drawn, to be read at a glance.
+- The anchors: the real bridge's cables are tied to stone beams in its abutments and hauled tight by teams on
+  the bank at its making. Here each group is lashed round a boulder that a finger drags back from the lip to
+  haul it in (a game's rule, not the communities' method).
 - Each go is a month on from the last, starting in June; after a cable parts the next go is the next June's
   new bridge.
 
@@ -59,7 +65,8 @@ se hacía casi a ciegas"; he saw what he had shot about a month later, at the la
 (rilzea.cialc.unam.mx): his figures had metal skeletons.
 
 So: every figure and piece of the set is a lump of plasticine (`clay.rs`: rounded capsules with thumb marks
-and a sheen), the river crumpled cellophane over blue-green clay, the clouds cotton wool, the stones grey clay;
+and a sheen; outlines that wander a little, as a hand-rolled lump's do, and anew on a moved piece each time it
+is touched; oval thumbprints pressed into the big lumps and the ground, fingertip-sized on a puppet's limbs), the river crumpled cellophane over blue-green clay, the clouds cotton wool, the stones grey clay;
 the carrier is a puppet with a big head, squashed a little on each footfall; only twelve drawings a second,
 each a new pose, printed on film at 24 (`camera.rs`: the gate's weave, the lamp's flicker, grain, the print's
 curve, and shadows of the moved pieces, the only ones a lamp throws each frame). What his own films' sets
@@ -74,6 +81,10 @@ one optical track (`toy_kit::voice::optical`), its band and grain.
   moves and while a finger hauls.
 - **The gorge**: pink noise band-passed higher as the wind blows harder, over a broad rush; the river far
   below as low-passed noise.
+- **Fibres popping** in a cable near its strength, dry ticks faster the nearer it is to parting, and the
+  creak quickening with them.
+- **A gust coming**: a rush up the gorge from the right, swelling for the five seconds before its front
+  arrives.
 - **Steps** on the stick mat, a cable's **crack** and whip as it parts, the air past a falling bundle and
   its **splash**.
 - **A quena's phrase** when a crossing ends (rising when made, falling when lost), in a pentatonic minor, in

@@ -34,21 +34,20 @@ use toy_kit::{Ctx, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (-71.385, -14.381);
 /// Exposures a second: figures moved on twos under a 24-frame camera.
 const DRAWINGS: f64 = 12.0;
-/// How far a drag at the anchors hauls (m of rope a point of drag).
-const HAUL_M_PT: f64 = 0.014;
 /// How near an anchor stone a finger must come down to take hold of it (pt).
 const GRAB_PT: f64 = 58.0;
 
 const RULES: [&str; 3] = [
-    "Tie the handrails down",
-    "Grass weakens",
-    "Wind up the gorge",
+    "The handrails are tied to the floor",
+    "Grass loses strength as it ages",
+    "Gusts blow up the gorge",
 ];
 
 /// A finger hauling a group of cables at the anchor stones.
 struct Haul {
     id: u64,
     group: usize,
+    which: usize,
     from: [f64; 2],
     slack0: f64,
 }
@@ -73,22 +72,26 @@ pub struct Qeswachaka {
     drawn: Option<i64>,
     on: [bool; 3],
     hauled: f64,
+    /// a finger has moved a stone
+    touched: bool,
 }
 
 /// Where the camera stands for this screen: on the near bank behind the anchors, a little upstream, looking
 /// across the gorge and down to the river.
 fn lens(size: [u32; 2]) -> Cam {
     let (w, h) = (size[0].max(1) as f64, size[1].max(1) as f64);
+    // a long lens (on a phone held upright, 34 degrees across), so the carrier is a figure, not a speck
     let focal = if h >= w {
-        (w * 0.5) / (30f64.to_radians()).tan()
+        (w * 0.5) / (17f64.to_radians()).tan()
     } else {
-        (h * 0.5) / (24f64.to_radians()).tan()
+        (h * 0.5) / (28f64.to_radians()).tan()
     };
-    // standing behind the near anchors, a little above them and to one side: the span runs away over
-    // the gorge, so its swing is across the screen and the carrier grows as he comes
-    let eye = [-4.0, 4.5, 1.6];
-    let at = [14.0, -3.5, -0.3];
-    Cam::look(eye, at, focal, [w, h], [w * 0.5, h * 0.43])
+    // standing back from the anchor stones, at a man's height above the path, looking straight out along
+    // the span: the carrier comes toward the lens, the span swings across the screen, and the stones are
+    // under a thumb at the bottom
+    let eye = [-6.0, 3.0, 0.1];
+    let at = [16.0, -4.0, 0.0];
+    Cam::look(eye, at, focal, [w, h], [w * 0.5, h * 0.46])
 }
 
 impl Qeswachaka {
@@ -96,25 +99,46 @@ impl Qeswachaka {
         self.g.go.dry()
     }
 
-    /// An anchor's place on the screen (pt): the floor's beam or the handrails' posts on the near bank.
-    fn anchor_pt(&self, group: usize) -> [f64; 2] {
-        // where the hauled rope winds on: the floor's beam, left of the path, and the right-hand post
-        let p = if group == 0 {
-            [-1.6, -0.15, -0.5]
-        } else {
-            [-1.9, 0.7, 0.9]
-        };
+    /// A point of the world on the screen (pt).
+    fn pt(&self, p: [f64; 3]) -> [f64; 2] {
         let (q, _) = self.cam.px(p);
         [q[0] / self.ppp, q[1] / self.ppp]
     }
 
-    /// Which way a haul pulls on the screen: from the span toward the anchors (unit, pt).
-    fn haul_dir(&self) -> [f64; 2] {
-        let (a, _) = self.cam.px([0.0, 0.0, 0.0]);
-        let (b, _) = self.cam.px([6.0, -0.8, 0.0]);
-        let d = [a[0] - b[0], a[1] - b[1]];
-        let l = d[0].hypot(d[1]).max(1e-6);
-        [d[0] / l, d[1] / l]
+    /// An anchor stone's place on the screen (pt): 0 the floor's, 1 and 2 the handrails'.
+    fn anchor_pt(&self, which: usize) -> [f64; 2] {
+        let (p, r) = figures::stone(self.g.bridge.slack[usize::from(which > 0)], which);
+        self.pt([p[0], p[1] + r * 0.3, p[2]])
+    }
+
+    /// The track a stone is dragged along on the screen: from where it sits paid right out to where it
+    /// sits hauled right in (pt).
+    fn track(&self, which: usize) -> ([f64; 2], [f64; 2]) {
+        let (a, _) = figures::stone(bridge::SLACK_MAX, which);
+        let (b, _) = figures::stone(bridge::SLACK_MIN, which);
+        (self.pt(a), self.pt(b))
+    }
+
+    /// A drag's way along a stone's track toward hauling in (unit, pt), and the track's length (pt).
+    fn haul_dir(&self, which: usize) -> ([f64; 2], f64) {
+        let (a, b) = self.track(which);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l = d[0].hypot(d[1]).max(1.0);
+        ([d[0] / l, d[1] / l], l)
+    }
+
+    /// How much the stones rock to say they can be moved: a little every few seconds until a finger has
+    /// moved one.
+    fn beckon(&self) -> f64 {
+        if self.touched || self.still {
+            return 0.0;
+        }
+        let ph = self.t % 4.0;
+        if (1.0..2.0).contains(&ph) {
+            1.0
+        } else {
+            0.0
+        }
     }
 
     fn walker_pt(&self) -> [f64; 2] {
@@ -135,7 +159,14 @@ impl Qeswachaka {
         }
         self.blobs.clear();
         self.blobs.extend_from_slice(&self.set);
-        figures::bridge(&mut self.blobs, &self.g.bridge, self.g.go.month);
+        let beckon = self.beckon();
+        figures::bridge(
+            &mut self.blobs,
+            &self.g.bridge,
+            self.g.go.month,
+            self.drawing,
+            beckon,
+        );
         figures::walker(
             &mut self.blobs,
             &self.g.walker,
@@ -146,6 +177,9 @@ impl Qeswachaka {
             figures::fall(&mut self.blobs, f, self.g.go.load_kg);
         }
         figures::pile(&mut self.blobs, self.g.pile);
+        if self.g.bridge.rules.wind {
+            figures::dust(&mut self.blobs, &self.g.go, self.g.go.t, self.drawing);
+        }
         figures::grass(
             &mut self.blobs,
             &self.g.go,
@@ -164,6 +198,14 @@ impl Qeswachaka {
         let v = bridge::norm(bridge::sub(mid.p, mid.prev)) * 1800.0;
         e.motion.set(v.min(3.0) as f32);
         e.haul.set(self.hauled.min(1.0) as f32);
+        let k = self.g.bridge.strain(0).1.max(self.g.bridge.strain(1).1);
+        e.strain.set(figures::strained(k) as f32);
+        let coming = if self.g.bridge.rules.wind {
+            self.g.go.coming(self.g.go.t)
+        } else {
+            0.0
+        };
+        e.coming.set(coming as f32);
     }
 }
 
@@ -196,13 +238,16 @@ impl Toy for Qeswachaka {
             drawn: None,
             on: [true; 3],
             hauled: 0.0,
+            touched: false,
         })
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         let a = self.stand.ready();
         let b = self.camera.ready();
-        a && b
+        // the opening bridge settles under the carrier a slice at a time
+        let c = self.g.settle(6);
+        a && b && c
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -227,16 +272,20 @@ impl Toy for Qeswachaka {
                 if self.haul.is_some() {
                     return;
                 }
-                let near = |g: usize| {
-                    let a = self.anchor_pt(g);
+                let near = |w: usize| {
+                    let a = self.anchor_pt(w);
                     (a[0] - at[0]).hypot(a[1] - at[1])
                 };
-                let (f, r) = (near(0), near(1));
-                if f.min(r) < GRAB_PT {
-                    let group = usize::from(r < f);
+                let (which, d) =
+                    (0..3)
+                        .map(|w| (w, near(w)))
+                        .fold((0, f64::MAX), |a, b| if b.1 < a.1 { b } else { a });
+                if d < GRAB_PT {
+                    let group = usize::from(which > 0);
                     self.haul = Some(Haul {
                         id: e.id,
                         group,
+                        which,
                         from: at,
                         slack0: self.g.bridge.slack[group],
                     });
@@ -249,13 +298,16 @@ impl Toy for Qeswachaka {
             }
             Phase::Move => {
                 if let Some(h) = self.haul.as_ref().filter(|h| h.id == e.id) {
-                    let d = self.haul_dir();
+                    // the stone follows the finger along its track
+                    let (d, l) = self.haul_dir(h.which);
                     let pulled = (at[0] - h.from[0]) * d[0] + (at[1] - h.from[1]) * d[1];
+                    let range = bridge::SLACK_MAX - bridge::SLACK_MIN;
                     let s =
-                        (h.slack0 - pulled * HAUL_M_PT).clamp(bridge::SLACK_MIN, bridge::SLACK_MAX);
+                        (h.slack0 - pulled / l * range).clamp(bridge::SLACK_MIN, bridge::SLACK_MAX);
                     let g = h.group;
                     if (s - self.g.bridge.slack[g]).abs() > 1e-4 {
                         self.hauled = 1.0;
+                        self.touched = true;
                     }
                     self.g.bridge.slack[g] = s;
                 }
@@ -368,22 +420,17 @@ impl Toy for Qeswachaka {
             self.size[0] as f64 / self.ppp * 0.75,
             self.size[1] as f64 / self.ppp * 0.12,
         ];
-        let d = self.haul_dir();
-        let f = self.anchor_pt(0);
-        let pulled = [f[0] + d[0] * 60.0, f[1] + d[1] * 60.0];
-        let r = self.anchor_pt(1);
+        let along = |which: usize, k: f64| {
+            let p = self.anchor_pt(which);
+            let (d, l) = self.haul_dir(which);
+            [p[0] + d[0] * l * k, p[1] + d[1] * l * k]
+        };
         vec![
-            ("floor".into(), f),
-            ("rails".into(), r),
-            ("floor-pulled".into(), pulled),
-            (
-                "rails-pulled".into(),
-                [r[0] + d[0] * 40.0, r[1] + d[1] * 40.0],
-            ),
-            (
-                "floor-torn".into(),
-                [f[0] + d[0] * 170.0, f[1] + d[1] * 170.0],
-            ),
+            ("floor".into(), along(0, 0.0)),
+            ("rails".into(), along(2, 0.0)),
+            ("floor-pulled".into(), along(0, 0.25)),
+            ("rails-pulled".into(), along(2, 0.15)),
+            ("floor-torn".into(), along(0, 0.6)),
             ("hold".into(), sky),
             ("walker".into(), self.walker_pt()),
         ]
@@ -391,23 +438,23 @@ impl Toy for Qeswachaka {
 
     fn demo(&self, _ctx: &Ctx) -> Option<Demo> {
         let f = self.anchor_pt(0);
-        let d = self.haul_dir();
-        let to = [f[0] + d[0] * 26.0, f[1] + d[1] * 26.0];
+        let (d, l) = self.haul_dir(0);
+        let to = [f[0] + d[0] * l * 0.12, f[1] + d[1] * l * 0.12];
         let sky = [
             self.size[0] as f64 / self.ppp * 0.72,
             self.size[1] as f64 / self.ppp * 0.14,
         ];
         Some(Demo::new(
-            "Drag the stones to haul it tight. Hold to wait out a gust.",
+            "Drag the stones to tighten the bridge. Hold to make him wait.",
             vec![Stroke::drag(0.4, 1.0, f, to), Stroke::hold(2.0, 1.6, sky)],
         ))
     }
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Bring each carrier over the Apurímac on Q'eswachaka, the grass bridge four communities make new every June.",
-            "Slack rope swings wide in the wind. Hauled tight it pulls hard, and grass months old can part.",
-            "Drag the anchor stones to haul. Hold to make him wait, though the wind builds. The rules are above.",
+            "Bring the carrier home to you over the Apurímac on Q'eswachaka, a bridge of grass.",
+            "Slack, it swings him off his feet in the gusts. Too tight, the grass parts.",
+            "Drag the stones to tighten it. Hold to make him wait. The rules are above: what if you switch one off?",
         ]))
     }
 
