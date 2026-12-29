@@ -1,0 +1,393 @@
+//! The cel: what is inked and painted on celluloid in front of the set, as a cartoon studio of 1936 did
+//! it. Each part is inked first (a keyline a little wider than the shape) and painted after in flat colour,
+//! so overlapping parts share one outline, as paint on the back of an inked cel does. Everything is lit by
+//! the foreground lamps (`lamp`), whose light wheel turns with the night.
+//!
+//! The crickets are snowy tree crickets (15 to 18 mm, pale green with translucent pale wings; the males
+//! sing with their broad wings raised over the back). A cartoon gives them eyes; the rest is the insect.
+
+use toy_kit::paint::Painter;
+
+pub type V2 = [f32; 2];
+pub type Rgb = [f32; 3];
+
+pub const INK: Rgb = [0.07, 0.06, 0.05];
+const BODY: Rgb = [0.66, 0.82, 0.48];
+const BODY_LIT: Rgb = [0.84, 0.93, 0.64];
+const WING: Rgb = [0.78, 0.90, 0.78];
+const WING_VEIN: Rgb = [0.55, 0.70, 0.48];
+const LEG: Rgb = [0.55, 0.70, 0.38];
+const LEAF: Rgb = [0.20, 0.42, 0.20];
+const LEAF_LIT: Rgb = [0.34, 0.58, 0.28];
+const STEM: Rgb = [0.24, 0.36, 0.16];
+
+/// The flowers by the leaves (morning glories), one colour each for the first eight leaves given out, and
+/// their names for the phones' words.
+pub const FLOWERS: [(Rgb, &str); 8] = [
+    ([0.88, 0.20, 0.22], "red"),
+    ([0.96, 0.80, 0.24], "yellow"),
+    ([0.96, 0.94, 0.88], "white"),
+    ([0.32, 0.46, 0.92], "blue"),
+    ([0.96, 0.55, 0.72], "pink"),
+    ([0.97, 0.52, 0.16], "orange"),
+    ([0.58, 0.32, 0.78], "purple"),
+    ([0.55, 0.80, 0.98], "pale blue"),
+];
+
+/// Paints in two passes, keylines then colour, so a part's outline lies under every part's paint.
+#[derive(Default)]
+pub struct Cel {
+    ink: Vec<(V2, V2, f32, [f32; 4])>,
+    paint: Vec<(V2, V2, f32, [f32; 4])>,
+    /// the keyline's width (pixels) and the foreground lamps' colour
+    pub line: f32,
+    pub lamp: Rgb,
+}
+
+fn lit(c: Rgb, l: Rgb) -> [f32; 4] {
+    [
+        (c[0] * l[0]).min(1.0),
+        (c[1] * l[1]).min(1.0),
+        (c[2] * l[2]).min(1.0),
+        1.0,
+    ]
+}
+
+impl Cel {
+    pub fn new(line: f32, lamp: Rgb) -> Cel {
+        Cel {
+            line,
+            lamp,
+            ..Default::default()
+        }
+    }
+
+    /// A part: a stroke from `a` to `b` of half-width `r` (a disc when they meet), keylined and painted.
+    pub fn part(&mut self, a: V2, b: V2, r: f32, c: Rgb) {
+        self.ink
+            .push((a, b, r + self.line, [INK[0], INK[1], INK[2], 1.0]));
+        self.paint.push((a, b, r, lit(c, self.lamp)));
+    }
+
+    /// Paint alone (a highlight, a vein), over the parts.
+    pub fn touch(&mut self, a: V2, b: V2, r: f32, c: Rgb, alpha: f32) {
+        let mut col = lit(c, self.lamp);
+        col[3] = alpha;
+        self.paint.push((a, b, r, col));
+    }
+
+    /// A line of ink alone (an antenna, a vein, a sound line).
+    pub fn inked(&mut self, a: V2, b: V2, r: f32, alpha: f32) {
+        self.paint.push((a, b, r, [INK[0], INK[1], INK[2], alpha]));
+    }
+
+    /// Everything so far onto the painter, keylines first; the cel is empty again.
+    pub fn flush(&mut self, p: &mut Painter) {
+        for (a, b, r, c) in self.ink.drain(..) {
+            p.line(a, b, r, 0.9, c);
+        }
+        for (a, b, r, c) in self.paint.drain(..) {
+            p.line(a, b, r, 0.9, c);
+        }
+    }
+}
+
+/// How a cricket stands: where (the middle of its body, px), how long (px), which way (1 right, −1 left),
+/// how far its wings are raised (0 folded .. 1 up), how hard they shake in a chirp (0..1), how it is lit (a
+/// player in time glows on its rim: `glow` 0..1) and how present (a cricket gone fades: `alpha`).
+#[derive(Clone, Copy, Debug)]
+pub struct Pose {
+    pub at: V2,
+    pub len: f32,
+    pub face: f32,
+    pub wing: f32,
+    pub buzz: f32,
+    pub glow: f32,
+    pub t: f32,
+}
+
+/// A cricket, in its own keylined parts.
+pub fn cricket(cel: &mut Cel, k: &Pose) {
+    let l = k.len;
+    let f = k.face;
+    let bob = k.buzz * 0.012;
+    let at = |x: f32, y: f32| -> V2 { [k.at[0] + f * x * l, k.at[1] + (y - bob) * l] };
+    // the far wing, behind the body
+    wings(cel, k, &at, -1.0);
+    // legs: front and middle pairs, the hind leg's long femur raised behind, all a little bent
+    cel.part(at(0.15, 0.05), at(0.22, 0.15), 0.022 * l, LEG);
+    cel.part(at(0.22, 0.15), at(0.32, 0.19), 0.017 * l, LEG);
+    cel.part(at(0.04, 0.06), at(0.00, 0.16), 0.022 * l, LEG);
+    cel.part(at(0.00, 0.16), at(-0.08, 0.20), 0.017 * l, LEG);
+    for i in 0..4 {
+        // the hind femur, thick at the hip and tapering
+        let s = i as f32 / 3.0;
+        let a = [-0.05 - 0.30 * s, 0.05 - 0.16 * s];
+        cel.part(
+            at(a[0], a[1]),
+            at(a[0] - 0.1, a[1] - 0.053),
+            (0.055 - 0.03 * s) * l,
+            LEG,
+        );
+    }
+    cel.part(at(-0.42, -0.10), at(-0.55, 0.17), 0.02 * l, LEG);
+    cel.part(at(-0.55, 0.17), at(-0.66, 0.20), 0.015 * l, LEG);
+    // the abdomen tapering behind, the pronotum, the head
+    for i in 0..6 {
+        let s = i as f32 / 5.0;
+        let x = -0.48 + s * 0.46;
+        cel.part(
+            at(x, 0.0),
+            at(x, 0.0),
+            (0.07 + 0.055 * s.powf(0.6)) * l,
+            BODY,
+        );
+    }
+    cel.part(at(0.0, -0.01), at(0.16, -0.02), 0.10 * l, BODY);
+    cel.part(at(0.27, -0.03), at(0.27, -0.03), 0.11 * l, BODY);
+    cel.part(at(0.35, 0.05), at(0.39, 0.10), 0.016 * l, LEG);
+    // the belly a shade darker, light along the back
+    cel.touch(at(-0.40, 0.045), at(0.12, 0.05), 0.04 * l, LEG, 0.8);
+    cel.touch(at(-0.36, -0.05), at(0.14, -0.07), 0.03 * l, BODY_LIT, 0.9);
+    cel.touch(at(0.24, -0.10), at(0.24, -0.10), 0.03 * l, BODY_LIT, 0.9);
+    // the near wing, over it
+    wings(cel, k, &at, 1.0);
+    // the eye: a cartoon's, black with a glint
+    cel.part(
+        at(0.31, -0.06),
+        at(0.31, -0.06),
+        0.052 * l,
+        [0.98, 0.98, 0.94],
+    );
+    cel.touch(at(0.327, -0.058), at(0.327, -0.058), 0.034 * l, INK, 1.0);
+    cel.touch(
+        at(0.32, -0.075),
+        at(0.32, -0.075),
+        0.011 * l,
+        [1.0, 1.0, 1.0],
+        1.0,
+    );
+    // antennae, longer than the body, swaying
+    for (j, lift) in [(0.0f32, 0.0f32), (1.0, 0.12)] {
+        let mut prev = at(0.32, -0.12);
+        for i in 1..=12 {
+            let s = i as f32 / 12.0;
+            let sway = (k.t * 1.7 + j * 1.3).sin() * 0.06 * s * s;
+            let p = at(
+                0.32 + s * (1.15 - lift * 0.4),
+                -0.12 - s * (0.36 + lift) + s * s * (0.40 + sway),
+            );
+            cel.inked(prev, p, (0.011 - 0.005 * s) * l + 0.5, 1.0);
+            prev = p;
+        }
+    }
+    if k.glow > 0.01 {
+        // in time: the rim lit gold, as a second lamp would catch it
+        cel.touch(
+            at(-0.40, -0.09),
+            at(0.16, -0.12),
+            0.024 * l,
+            [1.0, 0.85, 0.4],
+            0.7 * k.glow,
+        );
+        cel.touch(
+            at(0.24, -0.135),
+            at(0.24, -0.135),
+            0.03 * l,
+            [1.0, 0.85, 0.4],
+            0.7 * k.glow,
+        );
+    }
+}
+
+/// The wings: folded over the back (`wing` 0), or raised to sing (a tree cricket's broad, clear forewings
+/// held up over its back like a spoon), shaking in a chirp: ghost edges and sound lines drawn as a cartoon
+/// draws a vibration.
+fn wings(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, side: f32) {
+    let l = k.len;
+    let raise = k.wing.clamp(0.0, 1.0);
+    let shake = (k.t * 90.0).sin() * k.buzz * 0.06;
+    // the angle up from lying back along the body
+    let a = 0.08 + 1.05 * raise + side * 0.10 * raise + shake;
+    let dir = [-a.cos(), -a.sin()];
+    let nrm = [-dir[1], dir[0]];
+    let base = (0.0, -0.09);
+    let len = 0.40 + 0.06 * raise;
+    let p = |d: f32, w: f32| {
+        at(
+            base.0 + dir[0] * d + nrm[0] * w,
+            base.1 + dir[1] * d + nrm[1] * w,
+        )
+    };
+    let shade = if side < 0.0 { 0.78 } else { 1.0 };
+    let wc = [WING[0] * shade, WING[1] * shade, WING[2] * shade];
+    // a spoon: narrow at the hinge, broad and round at the end
+    let n = 9;
+    for i in 0..n {
+        let s = i as f32 / (n - 1) as f32;
+        let wid = (0.03 + 0.10 * (s * 1.25).min(1.0).powf(0.8)) * (0.6 + 0.4 * raise);
+        let r = wid
+            * l
+            * if s > 0.85 {
+                1.0 - (s - 0.85) * 1.6
+            } else {
+                1.0
+            };
+        let c = p(0.06 + s * (len - 0.12), 0.0);
+        cel.part(c, c, r, wc);
+    }
+    // veins: the harp's few strong ones fanning from the hinge
+    for v in [-0.6f32, -0.15, 0.3, 0.7] {
+        cel.touch(
+            p(0.08, 0.0),
+            p(len * 0.86, v * 0.10),
+            0.0045 * l + 0.3,
+            WING_VEIN,
+            0.75,
+        );
+    }
+    cel.touch(
+        p(len * 0.45, -0.07),
+        p(len * 0.75, -0.08),
+        0.018 * l,
+        [1.0, 1.0, 1.0],
+        0.45,
+    );
+    if side > 0.0 && k.buzz > 0.05 {
+        // the shake: the wing's edge again either side, and lines of sound off its end
+        for sgn in [-1.0f32, 1.0] {
+            let b = a + sgn * 0.14;
+            let d2 = [-b.cos(), -b.sin()];
+            let q = |d: f32| at(base.0 + d2[0] * d, base.1 + d2[1] * d);
+            cel.inked(q(len * 0.55), q(len * 1.02), 0.006 * l + 0.4, 0.55 * k.buzz);
+        }
+        let tip = p(len - 0.02, 0.0);
+        for i in 0..3 {
+            let r = (0.05 + 0.05 * i as f32) * l * (0.8 + 0.4 * k.buzz);
+            let mut prev: Option<V2> = None;
+            for j in 0..=6 {
+                let ang = (j as f32 / 6.0 - 0.5) * 1.1;
+                let (sa, ca) = ang.sin_cos();
+                let d = [dir[0] * ca - dir[1] * sa, dir[0] * sa + dir[1] * ca];
+                let q = [tip[0] + k.face * d[0] * r, tip[1] + d[1] * r];
+                if let Some(pv) = prev {
+                    cel.inked(pv, q, 0.008 * l + 0.4, 0.85 * k.buzz);
+                }
+                prev = Some(q);
+            }
+        }
+    }
+}
+
+/// A morning glory's heart-shaped leaf, lying almost flat (seen from a little above), its tip toward `face`,
+/// the middle at `at`, `len` long: discs along the midrib, wide at the lobes and narrowing to the tip, so the
+/// keyline round them is one smooth edge.
+pub fn leaf(cel: &mut Cel, at: V2, len: f32, face: f32, tilt: f32) {
+    let sq = 0.62;
+    let pt = |x: f32, y: f32| -> V2 {
+        let (s, c) = tilt.sin_cos();
+        let (x, y) = (x * face, y * sq);
+        [at[0] + (x * c - y * s) * len, at[1] + (x * s + y * c) * len]
+    };
+    // the two lobes either side of the stalk
+    for y in [-0.17f32, 0.17] {
+        cel.part(
+            pt(-0.36, y * 1.3),
+            pt(-0.28, y * 1.3),
+            0.22 * len * sq,
+            LEAF,
+        );
+    }
+    let n = 14;
+    for i in 0..n {
+        let s = i as f32 / (n - 1) as f32;
+        let x = -0.38 + s * 0.86;
+        let r = (0.40 * (1.0 - s).powf(0.7) * (0.75 + 0.25 * (s * 3.0).min(1.0)) + 0.01) * len * sq;
+        cel.part(pt(x, 0.0), pt(x, 0.0), r, LEAF);
+    }
+    // the midrib and the veins, and the lamps' light on the near half
+    cel.touch(pt(-0.42, 0.0), pt(0.45, 0.0), 0.010 * len, STEM, 0.85);
+    for i in 0..4 {
+        let x = -0.25 + i as f32 * 0.17;
+        for sgn in [-1.0f32, 1.0] {
+            cel.touch(
+                pt(x, 0.0),
+                pt(x + 0.12, sgn * (0.22 - i as f32 * 0.04)),
+                0.006 * len,
+                STEM,
+                0.6,
+            );
+        }
+    }
+    cel.touch(
+        pt(-0.30, -0.13),
+        pt(0.15, -0.09),
+        0.045 * len * sq,
+        LEAF_LIT,
+        0.55,
+    );
+}
+
+/// A leaf of the vine in the shade, behind the lit ones.
+pub fn leaf_dark(cel: &mut Cel, at: V2, len: f32, face: f32, tilt: f32) {
+    let lamp = cel.lamp;
+    cel.lamp = [lamp[0] * 0.62, lamp[1] * 0.66, lamp[2] * 0.72];
+    leaf(cel, at, len, face, tilt);
+    cel.lamp = lamp;
+}
+
+/// A run of vine through `pts`.
+pub fn vine(cel: &mut Cel, pts: &[V2], r: f32) {
+    for s in pts.windows(2) {
+        cel.part(s[0], s[1], r, STEM);
+    }
+}
+
+/// A morning glory flower, its trumpet open toward the viewer, `r` across.
+pub fn flower(cel: &mut Cel, at: V2, r: f32, c: Rgb) {
+    cel.part(
+        [at[0], at[1] + r * 0.5],
+        [at[0] + r * 0.2, at[1] + r * 1.5],
+        r * 0.28,
+        [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8],
+    );
+    cel.part(
+        [at[0] + r * 0.2, at[1] + r * 1.5],
+        [at[0] + r * 0.35, at[1] + r * 1.8],
+        r * 0.14,
+        STEM,
+    );
+    cel.part(at, at, r, c);
+    let throat = [0.5 + c[0] * 0.5, 0.5 + c[1] * 0.5, 0.5 + c[2] * 0.5];
+    for i in 0..5 {
+        let a = i as f32 / 5.0 * std::f32::consts::TAU - 1.57;
+        cel.touch(
+            at,
+            [at[0] + a.cos() * r * 0.9, at[1] + a.sin() * r * 0.9],
+            r * 0.06,
+            throat,
+            0.8,
+        );
+    }
+    cel.touch(at, at, r * 0.28, [0.98, 0.96, 0.82], 1.0);
+}
+
+/// Grape vine leaves (three lobes) hanging from the top, a cricket's perch: `at` its middle, `len` across.
+pub fn grape_leaf(cel: &mut Cel, at: V2, len: f32, turn: f32) {
+    let (s, c) = turn.sin_cos();
+    let pt = |x: f32, y: f32| -> V2 {
+        [
+            at[0] + (x * c - y * s) * len,
+            at[1] + (x * s + y * c) * len * 0.5,
+        ]
+    };
+    for (x, y, r) in [
+        (-0.28, 0.05, 0.25),
+        (0.28, 0.05, 0.25),
+        (0.0, -0.12, 0.28),
+        (0.0, 0.12, 0.22),
+    ] {
+        cel.part(pt(x, y), pt(x, y), r * len * 0.8, LEAF);
+    }
+    cel.touch(pt(-0.3, -0.12), pt(0.2, -0.2), 0.05 * len, LEAF_LIT, 0.6);
+}

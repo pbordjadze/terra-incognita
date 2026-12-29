@@ -1,0 +1,5 @@
+{ "_": "The rules switched off one at a time and back: without answering each other the field's crickets keep the rate but lose the beat, their wings shaking at scattered moments; with the temperature not setting the rate each keeps its own, slow to fast; back on, they fall into step again in a few seconds.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 20,
+  "events": [ {"t": 1.0, "tap": "rules"}, {"t": 1.3, "switch": [0, false]}, {"t": 2.0, "tap": [195, 253], "inert": true},
+              {"t": 6.0, "tap": "rules"}, {"t": 6.3, "switch": [0, true]}, {"t": 6.6, "switch": [1, false]}, {"t": 7.0, "tap": [195, 253], "inert": true},
+              {"t": 12.0, "tap": "rules"}, {"t": 12.3, "switch": [1, true]}, {"t": 12.6, "tap": [195, 253], "inert": true} ],
+  "shots": [ {"t": 0.9, "name": "all-on"}, {"t": 5.5, "name": "no-answering"}, {"t": 11.5, "name": "own-rates"}, {"t": 17.5, "name": "back"} ], "audio": true }

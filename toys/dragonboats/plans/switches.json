@@ -1,0 +1,114 @@
+{
+ "_": "The rules' switches: the reader drums raggedly, and the strokes off the drum check the boat with a slap; with that rule switched off the same ragged drum carries the boat on and the slaps stop.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 23,
+ "fps": 30,
+ "events": [
+  {
+   "t": 7.0,
+   "tap": "drum"
+  },
+  {
+   "t": 7.672,
+   "tap": "drum"
+  },
+  {
+   "t": 8.264,
+   "tap": "drum"
+  },
+  {
+   "t": 9.031,
+   "tap": "drum"
+  },
+  {
+   "t": 9.654,
+   "tap": "drum"
+  },
+  {
+   "t": 10.224,
+   "tap": "drum"
+  },
+  {
+   "t": 10.995,
+   "tap": "drum"
+  },
+  {
+   "t": 12.076,
+   "tap": "drum"
+  },
+  {
+   "t": 13.4,
+   "tap": "rules"
+  },
+  {
+   "t": 13.8,
+   "switch": [
+    0,
+    false
+   ]
+  },
+  {
+   "t": 14.5,
+   "tap": [
+    195,
+    120
+   ],
+   "inert": true
+  },
+  {
+   "t": 15.0,
+   "tap": "drum"
+  },
+  {
+   "t": 15.989,
+   "tap": "drum"
+  },
+  {
+   "t": 16.652,
+   "tap": "drum"
+  },
+  {
+   "t": 17.504,
+   "tap": "drum"
+  },
+  {
+   "t": 18.2,
+   "tap": "drum"
+  },
+  {
+   "t": 18.834,
+   "tap": "drum"
+  },
+  {
+   "t": 19.428,
+   "tap": "drum"
+  },
+  {
+   "t": 20.086,
+   "tap": "drum"
+  },
+  {
+   "t": 21.173,
+   "tap": "drum"
+  }
+ ],
+ "shots": [
+  {
+   "t": 11.0,
+   "name": "ragged"
+  },
+  {
+   "t": 14.0,
+   "name": "sheet"
+  },
+  {
+   "t": 19.0,
+   "name": "unchecked"
+  }
+ ],
+ "audio": true
+}

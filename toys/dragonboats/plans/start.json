@@ -1,0 +1,81 @@
+{
+ "_": "Left alone: the line, the gong three times, and the race; the red boat's own drummer drums until a tap takes the drum; the reader drums steadily for a while, then stops, and the drummer takes it back.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 30,
+ "fps": 30,
+ "events": [
+  {
+   "t": 8.0,
+   "tap": "drum"
+  },
+  {
+   "t": 8.83,
+   "tap": "drum"
+  },
+  {
+   "t": 9.66,
+   "tap": "drum"
+  },
+  {
+   "t": 10.49,
+   "tap": "drum"
+  },
+  {
+   "t": 11.32,
+   "tap": "drum"
+  },
+  {
+   "t": 12.149999999999999,
+   "tap": "drum"
+  },
+  {
+   "t": 12.98,
+   "tap": "drum"
+  },
+  {
+   "t": 13.809999999999999,
+   "tap": "drum"
+  },
+  {
+   "t": 14.64,
+   "tap": "drum"
+  },
+  {
+   "t": 15.469999999999999,
+   "tap": "drum"
+  },
+  {
+   "t": 16.299999999999997,
+   "tap": "drum"
+  },
+  {
+   "t": 17.13,
+   "tap": "drum"
+  },
+  {
+   "t": 17.96,
+   "tap": "drum"
+  },
+  {
+   "t": 18.79,
+   "tap": "drum"
+  }
+ ],
+ "shots": [
+  0.5,
+  4.0,
+  10.0,
+  20.0,
+  29.0
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 30.0,
+  "every": 0.0333333
+ },
+ "audio": true
+}
