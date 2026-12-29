@@ -543,7 +543,7 @@ impl Castell {
                 // hanging at its worst, trembling: the pinya holds it a moment longer
                 self.lean = FALL * self.lean.signum();
                 if self.turn * self.lean > 0.0 {
-                    self.turn = -0.15 * self.turn;
+                    self.turn *= -0.15;
                 }
             }
         }
