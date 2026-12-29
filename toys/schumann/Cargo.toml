@@ -1,0 +1,23 @@
+[package]
+name = "schumann"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Schumann (a working title): the whole Earth on a vector monitor, ringing at its Schumann resonances with its own lightning."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "schumann-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

@@ -9,7 +9,7 @@ to February 2023; CC BY 4.0), its monthly means at a quarter of a degree, from N
 (`<cache>/drifter_monthlymeans.nc`, downloaded if missing, about 350 MB). Drogued drifters follow
 the water 15 m down; the climatology combines their tracks with satellite altimetry.
 
-Out, two sheets in Globe/ocean/, read by Adrift (adrift/data/manifest.json).
+Out, two sheets in Globe/ocean/, read by no app since Adrift was retired (Dec 3, 2026); a toy names them in its manifest.json.
 
 OceanCurrents.png, 2888 x 1086 RGB:
 

@@ -47,6 +47,8 @@ pub struct Glide {
 
 impl Glide {
     pub fn to(&mut self, target: f32, rate: f32) -> f32 {
+        // (a target the scene let fall to a speck is silence: arriving at a subnormal one would sit there)
+        let target = rest(target);
         self.v = settled(self.v + (target - self.v) * rate);
         // arrived: no lingering in subnormal numbers, which are slow on x86
         if (target - self.v).abs() < 1e-9 {
@@ -92,6 +94,19 @@ impl Pink {
         self.0[2] = rest(0.6 * self.0[2] + 0.4 * white);
         self.0 = self.0.map(settled);
         self.0[0] + self.0[1] + self.0[2] * 0.5
+    }
+}
+
+/// `exp(-t / tau)`, an envelope's fall, or exactly zero once it is past hearing (46 time constants, -400 dB):
+/// past 87 the exp itself is a subnormal number, slow to make and to multiply by (a drum or a hammer's thump
+/// whose short fall is still computed while the note's longer one rings, Pāhoehoe and Hatchlings, Dec 2026).
+#[inline]
+pub fn fall(t: f32, tau: f32) -> f32 {
+    let x = t / tau;
+    if x > 46.0 {
+        0.0
+    } else {
+        (-x).exp()
     }
 }
 
@@ -149,8 +164,9 @@ impl Svf {
 /// A sine read from a table, as the DX7 read its from ROM: `cycles` in turns (any real number).
 pub fn sine(cycles: f32) -> f32 {
     const N: usize = 4096;
-    static TABLE: std::sync::OnceLock<Vec<f32>> = std::sync::OnceLock::new();
-    let t = TABLE.get_or_init(|| (0..=N).map(|i| (TAU * i as f32 / N as f32).sin()).collect());
+    // (in static storage, not the heap: the first call may come on an audio thread, which must never allocate)
+    static TABLE: std::sync::OnceLock<[f32; N + 1]> = std::sync::OnceLock::new();
+    let t = TABLE.get_or_init(|| std::array::from_fn(|i| (TAU * i as f32 / N as f32).sin()));
     let x = (cycles - cycles.floor()) * N as f32;
     let i = (x as usize).min(N - 1);
     let f = x - i as f32;

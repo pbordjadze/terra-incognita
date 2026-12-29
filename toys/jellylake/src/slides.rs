@@ -218,38 +218,66 @@ impl WaterPainting {
 }
 
 /// The rackwork slide's glass, unrolled: across, the angle from the sun (-70..70 degrees); down, the
-/// distance from it. A pale wash with the shafts scraped out of it.
-pub fn rays() -> Glass {
-    let [w, h] = RAYS;
-    let mut g = Glass::clear(w, h);
-    let mut shafts: Vec<(f32, f32, f32)> = Vec::new();
-    for i in 0..46 {
-        let a = hash(i, 1) * 2.0 - 1.0;
-        let width = 0.003 + 0.012 * hash(i, 2) * hash(i, 2);
-        let strength = 0.35 + 0.65 * hash(i, 3);
-        shafts.push((a, width, strength));
+/// distance from it. A pale wash with the shafts scraped out of it, painted a band of rows at a time (the toy's warm slices: the whole glass at once
+/// took 15 to 25 ms here, past the kit's 25 ms slice on a busy runner).
+pub struct RaysPainting {
+    pub glass: Glass,
+    shafts: Vec<(f32, f32, f32)>,
+    next: usize,
+}
+
+impl Default for RaysPainting {
+    fn default() -> Self {
+        RaysPainting::new()
     }
-    for y in 0..h {
-        let r = y as f32 / h as f32;
-        for x in 0..w {
-            // the glass's unrolled width tiles: shafts near one end come round at the other
-            let a = x as f32 / w as f32 * 2.0 - 1.0;
-            let mut clear: f32 = 0.0;
-            for &(sa, sw, ss) in &shafts {
-                let gap = (a - sa).abs();
-                let d = gap.min(2.0 - gap) / sw;
-                if d < 1.0 {
-                    // scraped with a blade: firm at the middle, ragged at its edges, fading as it goes down
-                    let rag = noise2(51, a * 300.0, r * 12.0);
-                    clear = clear.max(ss * (1.0 - d * d) * (0.75 + 0.25 * rag) * (1.0 - r * 0.85));
-                }
-            }
-            let wash = 0.84 + 0.04 * noise2(53, a * 40.0, r * 30.0);
-            let t = wash + (1.0 - wash) * clear;
-            g.lay(x, y, [t, t, t * 0.97], 1.0);
+}
+
+impl RaysPainting {
+    pub fn new() -> RaysPainting {
+        let [w, h] = RAYS;
+        let shafts = (0..46)
+            .map(|i| {
+                let a = hash(i, 1) * 2.0 - 1.0;
+                let width = 0.003 + 0.012 * hash(i, 2) * hash(i, 2);
+                let strength = 0.35 + 0.65 * hash(i, 3);
+                (a, width, strength)
+            })
+            .collect();
+        RaysPainting {
+            glass: Glass::clear(w, h),
+            shafts,
+            next: 0,
         }
     }
-    g
+
+    /// Paints the next rows; true once the slide is done.
+    pub fn step(&mut self, rows: usize) -> bool {
+        let [w, h] = RAYS;
+        let end = (self.next + rows).min(h);
+        for y in self.next..end {
+            let r = y as f32 / h as f32;
+            for x in 0..w {
+                // the glass's unrolled width tiles: shafts near one end come round at the other
+                let a = x as f32 / w as f32 * 2.0 - 1.0;
+                let mut clear: f32 = 0.0;
+                for &(sa, sw, ss) in &self.shafts {
+                    let gap = (a - sa).abs();
+                    let d = gap.min(2.0 - gap) / sw;
+                    if d < 1.0 {
+                        // scraped with a blade: firm at the middle, ragged at its edges, fading as it goes down
+                        let rag = noise2(51, a * 300.0, r * 12.0);
+                        clear =
+                            clear.max(ss * (1.0 - d * d) * (0.75 + 0.25 * rag) * (1.0 - r * 0.85));
+                    }
+                }
+                let wash = 0.84 + 0.04 * noise2(53, a * 40.0, r * 30.0);
+                let t = wash + (1.0 - wash) * clear;
+                self.glass.lay(x, y, [t, t, t * 0.97], 1.0);
+            }
+        }
+        self.next = end;
+        self.next >= h
+    }
 }
 
 /// The glass's grain, tiling: r a brush's streaky load, g the settled pigment's speckle, b motes and hairs.
@@ -287,6 +315,16 @@ pub fn grain() -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The rays slide in its warm slices' bands is the slide painted in one go.
+    #[test]
+    fn the_rays_in_bands_are_the_rays_in_one_go() {
+        let mut banded = RaysPainting::new();
+        while !banded.step(16) {}
+        let mut whole = RaysPainting::new();
+        assert!(whole.step(RAYS[1]));
+        assert_eq!(banded.glass.t, whole.glass.t);
+    }
 
     #[test]
     fn the_water_deepens_and_the_haze_is_pink() {

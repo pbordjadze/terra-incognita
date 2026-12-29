@@ -1,8 +1,8 @@
 {
  "strict_taps": true,
- "_": "The Delta, its light at the Okavango Delta, Botswana, a flood steered by the phone's tilt. Touched, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back. Its light gathers with Moonbow's here: more touches bring the Earth nearer until the lights part, and the last finds the Delta.",
- "restore": "{\"camera\":{\"lon\":16.0,\"lat\":-25.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\"]}",
- "seconds": 18.2,
+ "_": "The Delta, its light at the Okavango Delta, Botswana, a flood steered by the phone's tilt. The Earth kept near enough that its light stands apart from Moonbow's at every screen size (steam press walkthrough 5; the gathering's taps are other plans'): touched, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":22.9,\"lat\":-19.3,\"zoom\":12.0,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"acquaalta\",\"lanterns\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\"]}",
+ "seconds": 16,
  "fps": 20,
  "events": [
   {
@@ -14,37 +14,15 @@
    ]
   },
   {
-   "t": 0.3,
-   "drag": [
-    [
-     60,
-     430
-    ],
-    [
-     340,
-     430
-    ]
-   ],
-   "for": 0.8
-  },
-  {
    "t": 2.5,
    "tap": "delta"
   },
   {
    "t": 4.1,
-   "tap": "delta"
-  },
-  {
-   "t": 5.7,
-   "tap": "delta"
-  },
-  {
-   "t": 7.3,
    "tap": "card"
   },
   {
-   "t": 12.7,
+   "t": 11.0,
    "tap": "earth"
   }
  ],
@@ -54,33 +32,29 @@
    "name": "the-light"
   },
   {
-   "t": 6.9,
-   "name": "light-touched"
-  },
-  {
-   "t": 6.9,
+   "t": 3.7,
    "name": "card"
   },
   {
-   "t": 7.7,
+   "t": 4.5,
    "name": "opening"
   },
   {
-   "t": 11.2,
+   "t": 9.5,
    "name": "inside"
   },
   {
-   "t": 13.7,
+   "t": 12.0,
    "name": "back-to-card"
   },
   {
-   "t": 18.0,
+   "t": 15.8,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 18.2,
+  "to": 16,
   "every": 0.1
  }
 }
