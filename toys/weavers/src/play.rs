@@ -191,9 +191,20 @@ impl Play {
         }
     }
 
+    /// The world gave me another seat (joining it, or coming back after a drop): my chamber is that seat's,
+    /// where the others see me, and my bird makes for it.
+    fn reseat(&mut self) {
+        let site = nest::site_of(self.net.me());
+        if self.me.chamber.is_some() && self.me.chamber != Some(site) {
+            self.me.chamber = Some(site);
+            self.me.home = nest::site(site);
+        }
+    }
+
     /// One step of the world.
     pub fn update(&mut self, t: f64, dt: f64) {
         self.t = t;
+        self.reseat();
         self.day.run(dt);
         self.world.step(self.net.as_mut(), t);
         self.people();
@@ -486,6 +497,27 @@ impl Play {
 }
 
 /// The cell a straw goes into for a finger at `p` (m): the nearest one the nest reaches that has room.
+/// What a stranger weaving into the nest might send now, for the kit's check (`Toy::stranger`): asked about
+/// once a second, a straw near its own chamber a fifth of the time; as keeper, the nest as this phone has it.
+/// Sequence numbers from the clock, so each stranger's only rise.
+pub fn stranger(p: &Play, seat: u32, keeper: bool, roll: u64) -> Option<String> {
+    if keeper {
+        return roll.is_multiple_of(2).then(|| p.world.nest_text());
+    }
+    if !roll.is_multiple_of(5) {
+        return None;
+    }
+    let home = nest::site(nest::site_of(seat));
+    let u = |k: u32| ((roll >> k) & 0xffff) as f64 / 65535.0;
+    let at = [home[0] + 0.4 * (2.0 * u(8) - 1.0), home[1] + 0.6 * u(24)];
+    let c = pick(&p.base, &p.world.view(), at)? as u16;
+    let s = (p.t.max(0.0) * 100.0) as u32 + 1;
+    Some(crate::world::encode(&crate::world::Msg::Weave {
+        s,
+        c: vec![c],
+    }))
+}
+
 pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2]) -> Option<usize> {
     let counts = |c: usize| base[c] + view[c];
     let mut best = None;

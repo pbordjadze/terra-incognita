@@ -236,7 +236,8 @@ impl Floatees {
 
 impl Toy for Floatees {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        Floatees::open(ctx, Box::new(world::Alone))
+        // (the kit's world line: alone, as `world::Alone` is, until the line opens)
+        Floatees::open(ctx, Box::new(toy_kit::together::Mailbox::new()))
     }
 
     // (the currents and the sea's sheet are decoded on a thread of their own, then the spill is run on to the
@@ -287,7 +288,39 @@ impl Toy for Floatees {
         }
     }
 
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        Some(toy_kit::together::Together::world(
+            "floatees",
+            world::MOST as u8,
+        ))
+    }
+
+    /// A stranger's toy dropped somewhere at sea in the North Pacific (its seat and the moment pick where), now
+    /// and then again, and a still-here between; a keeper stranger sends no world, so the phones drift their
+    /// own.
+    fn stranger(&self, seat: u8, keeper: bool, roll: u64) -> Option<String> {
+        use world::{encode, Msg};
+        if keeper {
+            return None;
+        }
+        let m = match roll % 20 {
+            0 => {
+                let u = |k: u32| ((roll >> k) & 0xffff) as f32 / 65535.0;
+                let lon = 150.0 + 80.0 * u(8) + (seat % 7) as f32;
+                let (x, y) = ((lon + 180.0) % 360.0 - 180.0, 22.0 + 34.0 * u(24));
+                if !self.sea.as_ref().is_some_and(|s| s.is_sea(x, y)) {
+                    return None;
+                }
+                Msg::Drop { x, y }
+            }
+            1..=4 => Msg::Hi,
+            _ => return None,
+        };
+        Some(encode(&m))
+    }
+
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.net.sync(&mut ctx.together);
         let dt = if dt.is_finite() {
             dt.clamp(0.0, 0.1)
         } else {

@@ -49,6 +49,9 @@ pub trait Net {
     fn send(&mut self, text: String);
     /// (from seat, text)
     fn take(&mut self) -> Vec<(u32, String)>;
+    /// Once an update, before the rest: the kit's line handed to a `Mailbox` (what was sent goes out, who is
+    /// here and what came in). Nothing for a line of the toy's own (a harness's crowd).
+    fn sync(&mut self, _line: &mut toy_kit::together::Line) {}
 }
 
 /// No one else: seat 0, the keeper, sending nowhere.
@@ -67,6 +70,29 @@ impl Net for Alone {
     fn send(&mut self, _text: String) {}
     fn take(&mut self) -> Vec<(u32, String)> {
         Vec::new()
+    }
+}
+
+/// The kit's world line (`toy_kit::together`, world mode): seat 0 of one, the keeper, while alone or while the
+/// line is off (a build without the kit's `world` feature), so the toy plays alone as it always did.
+impl Net for toy_kit::together::Mailbox {
+    fn me(&self) -> u32 {
+        toy_kit::together::Mailbox::me(self)
+    }
+    fn here(&self) -> Vec<u32> {
+        toy_kit::together::Mailbox::here(self)
+    }
+    fn keeper(&self) -> bool {
+        toy_kit::together::Mailbox::keeper(self)
+    }
+    fn send(&mut self, text: String) {
+        toy_kit::together::Mailbox::send(self, text)
+    }
+    fn take(&mut self) -> Vec<(u32, String)> {
+        toy_kit::together::Mailbox::take(self)
+    }
+    fn sync(&mut self, line: &mut toy_kit::together::Line) {
+        toy_kit::together::Mailbox::sync(self, line)
     }
 }
 
@@ -222,6 +248,11 @@ impl Link {
 
     pub fn keeper(&self) -> bool {
         self.keeper
+    }
+
+    /// The kit's line, once an update before `run` (`Net::sync`).
+    pub fn sync(&mut self, line: &mut toy_kit::together::Line) {
+        self.net.sync(line);
     }
 
     fn put(&mut self, m: Msg) {
@@ -461,6 +492,33 @@ pub fn run(r: &mut Roost, link: &mut Link, now: f64) {
         hear(r, link, h);
     }
     r.leads = link.keeper();
+}
+
+/// What a stranger in the roost might send now, for the kit's check (`Toy::stranger`): asked about once a
+/// second, a call or a dance a third of the time, a lift at dawn, a still-here now and then; as keeper, the
+/// night as this roost has it. Sequence numbers from the clock, so each stranger's only rise.
+pub fn stranger(r: &Roost, now: f64, keeper: bool, roll: u64) -> Option<String> {
+    let s = (now.max(0.0) * 100.0) as u32 + 1;
+    if keeper {
+        return Some(encode(&Msg::World {
+            s,
+            t: (r.t.rem_euclid(CYCLE) * 1000.0) as u32,
+            n: r.night,
+            e: (r.excite.clamp(0.0, 1.0) * 255.0) as u8,
+            v: r.waves.min(200) as u16,
+        }));
+    }
+    let m = match roll % 12 {
+        0 | 1 => Msg::Call { s },
+        2 => Msg::Dance {
+            s,
+            m: (roll >> 8) as u8 % 3,
+        },
+        3 if r.t >= DAWN_AT => Msg::Lift { s },
+        4 => Msg::Here { s },
+        _ => return None,
+    };
+    Some(encode(&m))
 }
 
 /// A crowd for the harness (`cranes-crowd`): `n` strangers in the world playing at a person's pace, coming

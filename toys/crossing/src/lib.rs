@@ -30,7 +30,7 @@ use scene::{Pen, View};
 use std::sync::atomic::{AtomicU32, Ordering};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
-use world::{Alone, Link};
+use world::Link;
 
 /// Where it is: the Lookout crossings on the Mara, Maasai Mara (lon, lat; approximate).
 pub const PLACE: (f64, f64) = (35.03, -1.42);
@@ -230,7 +230,8 @@ impl Toy for Crossing {
         let net: Box<dyn world::Net> = if strangers > 0 {
             Box::new(crowd::Crowd::new(strangers as usize))
         } else {
-            Box::new(Alone)
+            // (the kit's world line: alone, as `world::Alone` is, until the line opens)
+            Box::new(toy_kit::together::Mailbox::new())
         };
         Ok(Crossing {
             herd: Herd::new(1),
@@ -290,7 +291,19 @@ impl Toy for Crossing {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        Some(toy_kit::together::Together::world(
+            "crossing",
+            world::MOST_PEERS as u8,
+        ))
+    }
+
+    fn stranger(&self, seat: u8, keeper: bool, roll: u64) -> Option<String> {
+        world::stranger(&self.herd, self.t, seat as u32, keeper, roll)
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.link.net.sync(&mut ctx.together);
         self.t = t;
         self.herd.run(dt);
         self.link.step(&mut self.herd, t, dt);

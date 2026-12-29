@@ -148,11 +148,20 @@ impl Weavers {
 
 impl Toy for Weavers {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        Weavers::with_net(ctx, Box::new(world::Alone))
+        // (the kit's world line: alone, as `world::Alone` is, until the line opens)
+        Weavers::with_net(ctx, Box::new(toy_kit::together::Mailbox::new()))
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         self.camera.ready()
+    }
+
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        Some(toy_kit::together::Together::world("weavers", 64))
+    }
+
+    fn stranger(&self, seat: u8, keeper: bool, roll: u64) -> Option<String> {
+        play::stranger(&self.play, seat as u32, keeper, roll)
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -215,7 +224,8 @@ impl Toy for Weavers {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.play.net.sync(&mut ctx.together);
         self.t = t;
         if let Some(f) = self.finger.as_ref().filter(|f| f.carrying) {
             let at = f.at;

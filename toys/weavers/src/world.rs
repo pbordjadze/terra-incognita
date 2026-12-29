@@ -42,6 +42,9 @@ pub trait Net {
     fn send(&mut self, text: String);
     /// what came in since the last call: (from seat, text)
     fn take(&mut self) -> Vec<(u32, String)>;
+    /// Once an update, before the rest: the kit's line handed to a `Mailbox` (what was sent goes out, who is
+    /// here and what came in). Nothing for a line of the toy's own (a harness's crowd).
+    fn sync(&mut self, _line: &mut toy_kit::together::Line) {}
 }
 
 /// No one else: seat 0, the keeper, and what is sent goes nowhere.
@@ -60,6 +63,29 @@ impl Net for Alone {
     fn send(&mut self, _text: String) {}
     fn take(&mut self) -> Vec<(u32, String)> {
         Vec::new()
+    }
+}
+
+/// The kit's world line (`toy_kit::together`, world mode): seat 0 of one, the keeper, while alone or while the
+/// line is off (a build without the kit's `world` feature), so the toy plays alone as it always did.
+impl Net for toy_kit::together::Mailbox {
+    fn me(&self) -> u32 {
+        toy_kit::together::Mailbox::me(self)
+    }
+    fn here(&self) -> Vec<u32> {
+        toy_kit::together::Mailbox::here(self)
+    }
+    fn keeper(&self) -> bool {
+        toy_kit::together::Mailbox::keeper(self)
+    }
+    fn send(&mut self, text: String) {
+        toy_kit::together::Mailbox::send(self, text)
+    }
+    fn take(&mut self) -> Vec<(u32, String)> {
+        toy_kit::together::Mailbox::take(self)
+    }
+    fn sync(&mut self, line: &mut toy_kit::together::Line) {
+        toy_kit::together::Mailbox::sync(self, line)
     }
 }
 
@@ -269,6 +295,14 @@ impl World {
             *c = (*c + 1).min(ADDED_MAX);
         }
         v
+    }
+
+    /// The keeper's nest as it would send it now, without its acknowledgements (the check's strangers).
+    pub fn nest_text(&self) -> String {
+        encode(&Msg::Nest {
+            g: digits(&self.grid),
+            a: Vec::new(),
+        })
     }
 
     /// Whether I may lay a straw now (my outbox has room).

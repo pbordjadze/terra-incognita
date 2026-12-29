@@ -784,7 +784,12 @@ pub(crate) fn shell_json<T: Toy>(
     let c = host.chrome();
     // (with native chrome the frame's buttons show too: always written)
     let native = host.ctx.native_chrome;
-    if !native && c.caption.is_none() && c.sheet.is_none() && c.title.is_none() && c.label.is_none()
+    if !native
+        && c.caption.is_none()
+        && c.sheet.is_none()
+        && c.title.is_none()
+        && c.label.is_none()
+        && c.world.is_none()
     {
         return Ok(());
     }

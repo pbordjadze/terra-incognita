@@ -291,7 +291,8 @@ impl Toy for Chorus {
             wild: Wild::new(doy),
             me: None,
             others: Vec::new(),
-            world: World::new(Box::new(world::Alone)),
+            // (the kit's world line: alone, as `world::Alone` is, until the line opens)
+            world: World::new(Box::new(toy_kit::together::Mailbox::new())),
             crowd: None,
             clock: Clock {
                 days,
@@ -390,7 +391,48 @@ impl Toy for Chorus {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        Some(toy_kit::together::Together::world(
+            "chorus",
+            world::MOST as u8,
+        ))
+    }
+
+    /// A stranger's bird on land in view where the wild ones sing (its seat picks where), placed every few seconds,
+    /// singing now and then; as keeper, the clock as this Earth has it.
+    fn stranger(&self, seat: u8, keeper: bool, roll: u64) -> Option<String> {
+        use world::{encode, Msg};
+        if keeper {
+            let u = (self.clock.days * 86_400_000.0).round() as i64;
+            return Some(encode(&Msg::World {
+                u,
+                r: self.clock.hurried as u8,
+            }));
+        }
+        // (on the land facing the reader, as a crowd would be found: the harness's way too)
+        let view = self.view();
+        let sites = &self.wild.sites;
+        let from = (seat as usize).wrapping_mul(2_654_435_761) % sites.len().max(1);
+        let site = (0..sites.len())
+            .map(|k| &sites[(from + k * 7919) % sites.len()])
+            .find(|s| view.project(s.p).1 > 0.35)?;
+        let (lon, lat) = sky::lonlat(site.p);
+        let m = match roll % 12 {
+            0..=3 => Msg::Bird {
+                x: (lon * 100.0).round() as i32,
+                y: (lat * 100.0).round() as i32,
+                s: birds::kind_at(lon, lat) as u8,
+            },
+            4 => Msg::Call {
+                n: (roll >> 16) as u32,
+            },
+            _ => return None,
+        };
+        Some(encode(&m))
+    }
+
+    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+        self.world.net.sync(&mut ctx.together);
         let dt = if dt.is_finite() {
             dt.clamp(0.0, 0.1)
         } else {

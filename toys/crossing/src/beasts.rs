@@ -68,20 +68,13 @@ impl Pose {
 /// One limb or mass: from, through, to (skeleton points), its half width (m) and colour.
 type Bone = ([f64; 3], [f64; 3], [f64; 3], f64, [f32; 3]);
 
-/// A wildebeest's or zebra's bones in their own frame, in the order they are painted.
-fn bones(a: &Beast) -> Vec<Bone> {
+/// A beast's four legs, far side first, in step with its gait (reaching for the water as it goes down).
+fn legs(a: &Beast, body: [f32; 3], dark: [f32; 3], v: &mut Vec<Bone>) {
     let zebra = a.kind == Kind::Zebra;
-    let (body, dark) = if zebra {
-        (ZEBRA, STRIPE)
-    } else {
-        (GNU, GNU_DARK)
-    };
     let sp = a.speed().min(4.0);
     let stride = (0.1 + 0.12 * sp).min(0.42);
     let ph = a.gait * TAU;
-    let mut v: Vec<Bone> = Vec::with_capacity(20);
     let leaping = a.state == State::Down;
-    // the legs: far side first
     for (k, (f, s)) in [(0.38, 0.13), (-0.45, 0.13), (0.38, -0.13), (-0.45, -0.13)]
         .iter()
         .enumerate()
@@ -99,6 +92,18 @@ fn bones(a: &Beast) -> Vec<Bone> {
         };
         v.push(([*f, 0.86, *s], knee, foot, 0.055, col));
     }
+}
+
+/// A wildebeest's or zebra's bones in their own frame, in the order they are painted.
+fn bones(a: &Beast) -> Vec<Bone> {
+    let zebra = a.kind == Kind::Zebra;
+    let (body, dark) = if zebra {
+        (ZEBRA, STRIPE)
+    } else {
+        (GNU, GNU_DARK)
+    };
+    let mut v: Vec<Bone> = Vec::with_capacity(20);
+    legs(a, body, dark, &mut v);
     // the body: belly and back, the hump of the shoulders
     let hump = if zebra { 1.22 } else { 1.36 };
     v.push((

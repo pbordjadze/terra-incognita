@@ -40,6 +40,9 @@ pub trait Net {
     fn take(&mut self) -> Vec<(u32, String)>;
     /// The toy's clock, each step before the rest (a simulated world steps its strangers here).
     fn tick(&mut self, _now: f64) {}
+    /// Once an update, before the rest: the kit's line handed to a `Mailbox` (what was sent goes out, who is
+    /// here and what came in). Nothing for a line of the toy's own (a harness's crowd).
+    fn sync(&mut self, _line: &mut toy_kit::together::Line) {}
 }
 
 /// No one else: seat 0, the keeper, and what is sent goes nowhere.
@@ -58,6 +61,29 @@ impl Net for Alone {
     fn send(&mut self, _text: String) {}
     fn take(&mut self) -> Vec<(u32, String)> {
         Vec::new()
+    }
+}
+
+/// The kit's world line (`toy_kit::together`, world mode): seat 0 of one, the keeper, while alone or while the
+/// line is off (a build without the kit's `world` feature), so the toy plays alone as it always did.
+impl Net for toy_kit::together::Mailbox {
+    fn me(&self) -> u32 {
+        toy_kit::together::Mailbox::me(self)
+    }
+    fn here(&self) -> Vec<u32> {
+        toy_kit::together::Mailbox::here(self)
+    }
+    fn keeper(&self) -> bool {
+        toy_kit::together::Mailbox::keeper(self)
+    }
+    fn send(&mut self, text: String) {
+        toy_kit::together::Mailbox::send(self, text)
+    }
+    fn take(&mut self) -> Vec<(u32, String)> {
+        toy_kit::together::Mailbox::take(self)
+    }
+    fn sync(&mut self, line: &mut toy_kit::together::Line) {
+        toy_kit::together::Mailbox::sync(self, line)
     }
 }
 
@@ -152,6 +178,24 @@ struct Peer {
 
 /// What a part says, as it was last sent.
 type Said = (i16, i16, u8, u8);
+
+/// What a stranger in the herd might send now, for the kit's check (`Toy::stranger`): asked about once a
+/// second, its part a third of the time, as one of this herd's animals (its seat picks which) would be, pushing
+/// on now and then. A keeper stranger says nothing of the world, so the phones carry on with their own.
+/// Sequence numbers from the clock, so each stranger's only rise.
+pub fn stranger(herd: &Herd, now: f64, seat: u32, keeper: bool, roll: u64) -> Option<String> {
+    if keeper || !roll.is_multiple_of(3) || herd.b.is_empty() {
+        return None;
+    }
+    let a = &herd.b[(seat as usize).wrapping_mul(2_654_435_761) % herd.b.len()];
+    Some(encode(&Msg::Part {
+        q: (now.max(0.0) * 100.0) as u32 + 1,
+        x: (a.x * 10.0).round().clamp(-300.0, 300.0) as i16,
+        z: (a.z * 10.0).round().clamp(0.0, 1200.0) as i16,
+        s: a.state as u8,
+        h: u8::from((roll >> 8).is_multiple_of(4)),
+    }))
+}
 
 pub struct Link {
     pub net: Box<dyn Net>,

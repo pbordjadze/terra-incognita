@@ -29,7 +29,7 @@ use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use view::View;
-use world::{Alone, Link, Net};
+use world::{Link, Net};
 
 /// Rowe Sanctuary on the Platte, by Gibbon, Nebraska (lon, lat).
 pub const PLACE: (f64, f64) = (-98.888, 40.668);
@@ -313,7 +313,11 @@ impl Cranes {
 
 impl Toy for Cranes {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        Ok(Cranes::with_net(ctx, Box::new(Alone)))
+        // (the kit's world line: alone, as `world::Alone` is, until the line opens)
+        Ok(Cranes::with_net(
+            ctx,
+            Box::new(toy_kit::together::Mailbox::new()),
+        ))
     }
 
     // (its camera's pipeline is made on a thread of its own: toy_kit::backdrop)
@@ -394,6 +398,7 @@ impl Toy for Cranes {
             self.roost.held = true;
             self.mine(ctx, Move::Bow);
         }
+        self.link.sync(&mut ctx.together);
         world::run(&mut self.roost, &mut self.link, t);
         self.roost.step(dt as f32);
         let s = self.roost.scene();
@@ -546,6 +551,17 @@ impl Toy for Cranes {
             )
             .see("Plan a visit", "https://www.audubon.org/rowe"),
         ]
+    }
+
+    fn together(&self) -> Option<toy_kit::together::Together> {
+        Some(toy_kit::together::Together::world(
+            "cranes",
+            world::MOST as u8,
+        ))
+    }
+
+    fn stranger(&self, _seat: u8, keeper: bool, roll: u64) -> Option<String> {
+        world::stranger(&self.roost, self.t, keeper, roll)
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
