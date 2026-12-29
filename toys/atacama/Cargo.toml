@@ -1,0 +1,25 @@
+[package]
+name = "atacama"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Atacama (a working title): the desierto florido near Copiapó, Chile, where seeds wait years in the driest desert and bloom after a rare rain; cut from card with sewn joints as Quirino Cristiani cut his figures, shot on orthochromatic film, tinted and toned."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "atacama-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

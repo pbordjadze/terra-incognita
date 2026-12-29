@@ -19,9 +19,15 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
   (pushed to the `web` branch on main only).
 - apk: Terra for Android (toys/android, toys/terra-android) is built and opened in an emulator whenever Terra is
   checked; a change to either checks Terra.
-- shards: one check job a toy, except a toy with more plans than one job plays within GitHub's hour (Terra, which
-  holds every toy and has a plan for each): its plans are dealt round its SHARDS jobs, each playing and flash-checking
-  its own, with the tests, launch check and monkeys in the first. Nothing is skipped; it is the same check, side by side.
+- shards: one check job a toy, except a toy with more plans than one job plays well inside GitHub's hour (Terra, which
+  holds every toy and has a plan for each): its plans are dealt round one job for every PLANS_A_JOB of them, so the
+  jobs grow with the toys instead of each job growing past the hour, each playing and flash-checking its own, with the
+  tests, launch check and monkeys in the first: the same check, side by side.
+- Terra's plans on a branch: when all the branch changed since main is toys Terra holds (their own directories, and
+  perhaps Terra's plans for them), it plays its plans that aren't any one toy's (the first launch, the info, every
+  light, the museum, hops and pinches) and the changed toys' own (`<toy>.json`, `<toy>-*.json`), not every toy's; its
+  tests, launch check and monkeys run whole. On main, and when the branch changed anything else (Terra itself, the kit,
+  the tools, the globe's data, Rust's version), it plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
 - kit: whether toy-kit changed (or a run started by hand): its library forms are built (no globe; web).
 """
 import json
@@ -34,9 +40,9 @@ ROOT = Path(__file__).resolve().parents[2]
 TOYS = sorted(p.parent.name for p in (ROOT / 'toys').glob('*/toy.json'))
 # the toys linked into Terra: they ship inside it, never as their own apps
 HELD = set(re.findall(r'path = "\.\./([a-z0-9_-]+)"', (ROOT / 'toys' / 'terra' / 'Cargo.toml').read_text())) & set(TOYS)
-# toys whose plans are dealt across several check jobs (about a minute a plan; ~10 plans a job keeps one well
-# inside the hour with its flashes)
-SHARDS = {'terra': 6}
+# plans a check job plays (about a minute and a half a plan with its flashes, Dec 2026: ten keep a job, with the first
+# job's tests and monkeys, well inside the hour); a toy with more is dealt across more jobs
+PLANS_A_JOB = 10
 # crates beside the toys that are not toys (toys/against): the toys whose Cargo.toml names each one
 USERS: dict[str, list[str]] = {}
 for _t in TOYS:
@@ -46,7 +52,56 @@ for _t in TOYS:
             USERS.setdefault(_dep, []).append(_t)
 SHARED = ('toys/crates/', 'toys/ios/', 'toys/Cargo.', 'tools/toys/', 'tools/kit/', '.github/workflows/toys.yml')
 
+
+
+def owner(plan):
+    """The held toy a Terra plan is about (`<toy>.json`, `<toy>-*.json`), or None for one about Terra itself."""
+    return next((t for t in HELD if plan == t or plan.startswith(t + '-')), None)
+
+
+def branch_files(files, sha):
+    """This push's files and all the branch changed since it left main; None when git can't say."""
+    try:
+        base = subprocess.run(['git', 'merge-base', 'origin/main', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.strip()
+        return files + subprocess.run(['git', 'diff', '--name-only', base, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
+    except (subprocess.CalledProcessError, OSError):
+        return None
+
+
+def only_toys(files):
+    """Whether every file is in a toy's own directory or is one of Terra's plans: anything else (Terra, the globe's
+    data, Rust's version, the tools, the frames) may move every toy's pictures."""
+    toys = set(TOYS) - {'terra'}
+    plan = lambda f: f.startswith('toys/terra/plans/') and f.endswith('.json')
+    return all(plan(f) or any(f.startswith(f'toys/{t}/') for t in toys) for f in files)
+
+
+def terra_focus(files, own, shared, ref, sha):
+    """Terra's plans for this push: None for all of them, or the names of those it plays (see the docstring). Judged
+    on everything the branch changed since it left main, not this push alone: a run cancelled by the next push would
+    otherwise leave a change to Terra itself never played whole."""
+    if ref == 'main' or shared or 'terra' not in TOYS:
+        return None
+    files = branch_files(files, sha)
+    if files is None:
+        return None
+    if not only_toys(files):
+        return None
+    held = HELD - {'terra'}
+    changed = {Path(f).stem for f in files if f.startswith('toys/terra/plans/')}
+    touched = {t for t in held if any(f.startswith(f'toys/{t}/') for f in files)}
+    plans = sorted(p.stem for p in (ROOT / 'toys' / 'terra' / 'plans').glob('*.json'))
+    mine = [p for p in plans if owner(p) is None or owner(p) in touched or p in changed]
+    return mine if len(mine) < len(plans) else None
+
+
+def plans_of(toy, focus):
+    names = sorted(p.stem for p in (ROOT / 'toys' / toy / 'plans').glob('*.json'))
+    return focus if toy == 'terra' and focus is not None else names
+
+
 event, ref, before, sha, message = sys.argv[1:6]
+focus = None
 named = []
 m = re.search(r'\[toys-ipa ([^\]]*)\]', message.splitlines()[0] if message else '')
 if m:
@@ -79,12 +134,19 @@ else:
     build = sorted(set((own if ref == 'main' else []) + named))
     check = sorted(set(check + build))
     kit = any(f.startswith('toys/crates/toy-kit/') for f in files)
+    focus = terra_focus(files, own, shared, ref, sha)
 # Terra is the only toy app: a held toy is built as Terra, any other toy not at all
 build = ['terra'] if any(t == 'terra' or t in HELD for t in build) else []
 check = sorted(set(check + build))
 print(f'check={json.dumps(check)}')
-# shard counts from 1; `part` names a dealt job and its artifact (empty for a toy checked in one job)
-shards = [{'toy': t, 'shard': i, 'of': n, 'part': f'-{i}' if n > 1 else ''} for t in check for n in [SHARDS.get(t, 1)] for i in range(1, n + 1)]
+# shard counts from 1; `part` names a dealt job and its artifact (empty for a toy checked in one job); `plans` the
+# job's own share of its toy's plans this push plays, by name: every n-th from its own (all of the toy's, unless
+# Terra's are focused)
+shards = []
+for t in check:
+    names = plans_of(t, focus)
+    n = max(1, -(-len(names) // PLANS_A_JOB))
+    shards += [{'toy': t, 'shard': i, 'of': n, 'part': f'-{i}' if n > 1 else '', 'plans': ' '.join(names[i - 1::n])} for i in range(1, n + 1)]
 print(f'shards={json.dumps(shards)}')
 print(f'ipa={json.dumps(build)}')
 print(f'kit={json.dumps(kit)}')
