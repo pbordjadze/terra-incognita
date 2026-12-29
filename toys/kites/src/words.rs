@@ -9,7 +9,8 @@ pub fn rules() -> info::Rules {
         "Uttarayan, January 14, over Ahmedabad's old city: every roof flies kites, on lines coated with glass.",
         "Where two lines catch, they saw at each other. Which one parts? The one held still: line let out or pulled in slides fresh glass through the catch.",
         "The rules are above.",
-        "Two of you, a half each: your thumb flies your kite. Sweep it across their line, then keep yours moving. First to three.",
+        "Two of you, a half each: your thumb flies your kite. Sweep it across their line, then keep yours moving. Lift your thumb and your line hangs slack, and goes. First to three.",
+        "A long fight brings the evening wind: it throws both kites together, and the more worn line goes.",
     ])
 }
 

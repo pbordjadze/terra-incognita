@@ -56,14 +56,28 @@ none of it.
   can't climb and sinks toward its roof; its line hangs slack.
 - The other kites over the city, the black kites (*Milvus migrans*, the city's common raptor) circling,
   the helper with the spool (charkhi), the dyed manja, the patang's colours, the score as papered kites on
-  the parapet: drawn, not from a source. The round's longest time (40 s) and first-to-three are the duel's.
+  the parapet: drawn, not from a source. First-to-three is the duel's.
+- *A slack line.* A line no one is working (the player's thumb off their half) saws nothing, and the glass
+  wears it at one place, as an untended line is cut on a real roof. Once a person has played a half in a
+  match, the toy never flies it for them: lifting a thumb is losing the line. Invented for the game, from
+  the real rule that the line still under the saw parts.
+- *The evening wind* (`sky.rs`, `game.rs`). Past 15 s of a round the wind rises, throws the two kites out
+  over the middle so their lines must meet there, pulls the lines nearly straight and lets the glass bite
+  harder; at 27 s it takes the weaker line: the more worn, or between two worn alike the one hung slack
+  longer, or then the first to hang slack. So a round always ends with a winner. Invented, to end a
+  stand-off; real afternoons do bring gusts that settle fights.
+- *Two kites keep apart* (84 points): two papers can't fly through each other.
 - `pilot.rs`: a half no one holds flies itself: it sweeps across the other line, saws, and now and then
   holds still. Invented; a little slower than a hand (its kite is aimed 34 points ahead, about 240 points a
-  second), so a person who keeps their line moving beats it.
+  second). Outside a match it is the toy alive; in a match, a half no one has touched is a weaker pilot
+  (slower, holding still more often and longer, its aim looser), so one person alone beats it with effort.
 
 `cd toys && cargo run --release -p kites --example duel -- 120` fights the two pilots headless and prints
 each round's length; `cargo test -p kites` checks that a held line parts under a sawing one from five
-places, for either seat, and that plain cotton (the glass switched off) doesn't part.
+places, for either seat, and that plain cotton (the glass switched off) doesn't part; `tests/bots.rs`
+plays whole matches headless with the kit playtest's thumbs (idle, mash, flail) and a sensible one, over
+many seeds: the sensible thumb beats every other and the toy's side, idle never beats flail, the two seats
+are even, rounds end with a winner before the cap.
 
 ## The look
 
@@ -100,18 +114,22 @@ art and craft of animation filmmaking"; *Ek Anek Aur Ekta* "has had over 500 scr
 - *The characters* (`cel.rs`, `pen.rs`, `fill.rs`) are inked and painted on cels: an ink line traced round
   each shape, then opaque flat paint inside it, each drawing traced anew, so the line of what moves wanders
   a little from one drawing to the next (a third of a point), as hand-traced cels do. The cels are laid in
-  four levels over the background: the far kites and birds (and, for a match won, the neighbours' kites
-  going up in the winner's colour all along their side); the fliers and the score; the two fighting kites,
-  the ring under each held thumb and its dotted thread to the kite; and the puff where a line parts. Each
+  four levels over the background: the far kites and birds (and, for a match won, the neighbours on the
+  winner's roofs and their kites); the fliers and the score; the two fighting kites (each with a cream
+  margin round its paper, so two close together stay two), the ring under each held thumb and its dotted
+  thread to the kite; and the snap where a line parts. Each
   level's paint goes down before its ink.
 - *Each player's one colour.* A flier's kurta, their kite's paper and the score's kites on their parapet
   are one dye (rani pink, saffron), the kite's chand and tail cream, the manja a darker shade of the same.
   The neighbours' kites are in every colour but those two.
-- *The beats* (`beat.rs`). Where a line parts, a cartoon's puff: a star of glints, cream smoke that swells
-  and breaks into smaller puffs, the cut kite's paper torn off in bits; the black kites near it scatter
-  and drift back. The round's winner flings an arm high and hops; their new score kite lands on the
-  parapet with a bounce. A match won: the winner hops on, the helper holds the spool up overhead, and the
-  pol's kites go up. A half no one holds shows a dashed ring breathing where a thumb would rest, threaded
+- *The beats* (`beat.rs`). Where a line parts, a cartoon's snap: a jagged star in the cutter's dye with a
+  cream heart, inked, that bursts and breaks into its own shards (sharp, where the clouds are soft), the
+  cut kite's paper torn off in bits; the black kites near it scatter and drift back. The cut kite fails
+  where it can be seen: torn half away, its spine snapped, it flips over and over and falls, smaller, back
+  over its own roof. The round's winner flings an arm high and hops; their new score kite lands on the
+  parapet with a bounce; the loser's head drops and they haul the limp line in, hand over hand, at the
+  chest. A match won: the winner hops on, the helper holds the spool up overhead, and the neighbours pop
+  up on the winner's roofs, each in the winner's dye, and put up kites on their own lines in a fan. A half no one holds shows a dashed ring breathing where a thumb would rest, threaded
   to its kite. All invented, drawn as the unit drew a gag. The board is painted a little darker than
   mixed, as three sheets of acetate over it dim it.
 - *The camera* (`camera.wgsl`): twelve drawings a second, each photographed for two frames of 24; the
