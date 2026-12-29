@@ -80,7 +80,7 @@ impl Khoomei {
             return ((820.0 - 520.0 * u) as f32, true);
         }
         let bottom = Self::rung_bottom();
-        let n = RUNG_LO + (bottom - y) / (bottom - SKY_TOP) * (RUNG_HI - RUNG_LO) * (13.0 / 13.0);
+        let n = RUNG_LO + (bottom - y) / (bottom - SKY_TOP) * (RUNG_HI - RUNG_LO);
         ((n.clamp(2.2, 16.0) * F0 as f64) as f32, false)
     }
 

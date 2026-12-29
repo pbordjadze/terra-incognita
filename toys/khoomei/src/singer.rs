@@ -206,6 +206,12 @@ struct Level {
     gain: f32,
 }
 
+impl Default for Choir {
+    fn default() -> Choir {
+        Choir::new()
+    }
+}
+
 impl Choir {
     pub fn new() -> Choir {
         let mut c = Choir {
