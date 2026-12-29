@@ -1,0 +1,23 @@
+[package]
+name = "flamingos"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Flamingos (a working title): lesser flamingos marching in a tight group on Lake Bogoria, Kenya, by its hot springs; a finger walks into the flock, a tap on a spring makes it spout."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "flamingos-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
