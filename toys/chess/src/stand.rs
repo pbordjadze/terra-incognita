@@ -14,18 +14,18 @@ use wgpu::util::DeviceExt;
 /// A card's pixels on the sheet.
 pub const CELL: usize = 192;
 const COLS: usize = 5;
-const ROWS: usize = 5;
+const ROWS: usize = 6;
 /// Exposures a second: the sound film's 24.
 pub const HZ: f64 = 24.0;
 
 /// The atlas's cells: the twelve pieces, then three candles, three flames, the smoke, the lamp and the
-/// toy's player.
+/// islanders' six cards (`islanders::cell`).
 pub const CANDLE: usize = 12;
 pub const FLAME: usize = 15;
 pub const SMOKE: usize = 18;
 pub const LAMP: usize = 19;
 pub const PLAYER: usize = 20;
-pub const CELLS: usize = 21;
+pub const CELLS: usize = PLAYER + crate::islanders::CARDS;
 
 /// The cell of a piece.
 pub fn piece_cell(piece: u8) -> usize {
@@ -337,7 +337,8 @@ impl Stand {
             [0.0, 1.0, s.bright, 0.0]
         };
         // the lamp is up and to the left of the screen: on the sheet, that way turned back by the card's turn
-        let edge = 0.012 * cw;
+        // the board's thickness, seen on the side away from the lamp
+        let edge = 0.03 * cw;
         let (lx, ly) = (-0.6f32, -0.8f32);
         let e = [
             (lx * c + ly * sn) * edge,

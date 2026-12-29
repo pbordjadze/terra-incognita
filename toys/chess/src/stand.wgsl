@@ -48,6 +48,6 @@ struct O {
   }
   let a = c.a * i.k.y;
   let edge = clamp(c.a - face, 0.0, 1.0);
-  let col = mix(c.rgb * i.k.z, vec3<f32>(0.50, 0.44, 0.37), edge);
+  let col = mix(c.rgb * i.k.z, vec3<f32>(0.40, 0.34, 0.27), edge);
   return vec4<f32>(col * a, a);
 }

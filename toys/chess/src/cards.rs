@@ -105,22 +105,24 @@ pub fn face(s: &mut Sheet, c: P, r: [f32; 2], p: Palette, glum: bool) {
     );
 }
 
-/// A seated figure's throne: its high back with rounded top, carved with interlace on its face.
+/// A seated figure's throne: its back rising to the shoulders as the Lewis thrones' backs do (so the
+/// head and its crown stand clear above it, and the king and queen read apart even small), rounded at
+/// the top and carved with interlace on its face.
 fn throne(s: &mut Sheet, p: Palette) {
-    let back = arch(0.36, 0.06, 0.86, 0.16, 24);
+    let back = arch(0.36, 0.06, 0.68, 0.12, 24);
     s.shape(&back, p.shade, p.ink, OUT);
-    s.hatch(&back, 0.9, 0.035, p.ink);
+    s.hatch(&back, 0.9, 0.06, p.ink);
     // the carving: a running scroll down each side of the back
     for side in [-1.0f32, 1.0] {
         let x = side * 0.31;
         let mut pts = Vec::new();
-        for i in 0..=36 {
-            let t = i as f32 / 36.0;
-            let y = 0.14 + t * 0.6;
-            pts.push([x + side * 0.0 + 0.025 * (t * 18.0).sin(), y]);
+        for i in 0..=30 {
+            let t = i as f32 / 30.0;
+            let y = 0.14 + t * 0.44;
+            pts.push([x + 0.025 * (t * 15.0).sin(), y]);
         }
         s.line(&pts, FINE, p.ink);
-        for k in 0..6 {
+        for k in 0..4 {
             let y = 0.18 + k as f32 * 0.1;
             s.pen(
                 &curve(
@@ -225,20 +227,20 @@ fn crown(s: &mut Sheet, p: Palette, y: f32, w: f32) {
 /// The king's crown, taller than the queen's: a band and three tall points, each tipped with a ball, the
 /// middle one highest, so that even small his head stands above hers.
 fn king_crown(s: &mut Sheet, p: Palette) {
-    let y = 0.83;
-    let w = 0.13;
+    let y = 0.855;
+    let w = 0.155;
     let pts = vec![
         [-w, y],
         [w, y],
-        [w * 1.05, y + 0.1],
-        [w * 0.55, y + 0.055],
-        [0.0, y + 0.14],
-        [-w * 0.55, y + 0.055],
-        [-w * 1.05, y + 0.1],
+        [w * 1.05, y + 0.09],
+        [w * 0.55, y + 0.05],
+        [0.0, y + 0.12],
+        [-w * 0.55, y + 0.05],
+        [-w * 1.05, y + 0.09],
     ];
     s.shape(&pts, p.shade, p.ink, MID);
     s.line(&[[-w, y + 0.03], [w, y + 0.03]], FINE, p.ink);
-    for (x, t) in [(-w * 1.05, 0.1), (0.0, 0.14), (w * 1.05, 0.1)] {
+    for (x, t) in [(-w * 1.05, 0.09), (0.0, 0.12), (w * 1.05, 0.09)] {
         s.shape(
             &ellipse([x, y + t + 0.012], [0.022, 0.022], 12),
             p.deep,
@@ -251,66 +253,69 @@ fn king_crown(s: &mut Sheet, p: Palette) {
 fn king(s: &mut Sheet, p: Palette) {
     throne(s, p);
     robe(s, p, 1.0);
-    let c = [0.0, 0.73];
-    let r = [0.115, 0.12];
-    plaits(s, p, c, r, 0.6);
+    // his head drawn big, standing above the throne's back
+    let c = [0.0, 0.72];
+    let r = [0.145, 0.145];
+    plaits(s, p, c, r, 0.56);
     // the beard, long and combed, over the chest
     let beard = vec![
-        [-0.09, 0.69],
-        [0.09, 0.69],
-        [0.07, 0.57],
-        [0.0, 0.53],
-        [-0.07, 0.57],
+        [-0.11, 0.68],
+        [0.11, 0.68],
+        [0.09, 0.55],
+        [0.0, 0.5],
+        [-0.09, 0.55],
     ];
     s.shape(&beard, p.shade, p.ink, MID);
     for k in 0..4 {
-        let x = -0.05 + k as f32 * 0.033;
-        s.line(&[[x, 0.67], [x * 0.7, 0.56]], FINE, p.ink);
+        let x = -0.06 + k as f32 * 0.04;
+        s.line(&[[x, 0.66], [x * 0.7, 0.53]], FINE, p.ink);
     }
     face(s, c, r, p, false);
     king_crown(s, p);
-    // the sword across his knees, held at the hilt in his right hand
+    king_sword(s, p);
+    base(s, p, 0.38);
+}
+
+/// The king's sword across his knees, drawn broad so it reads at a phone's size: the blade out past
+/// his lap on his left, its fuller down the middle, the cross-guard upright at his right hand, the grip
+/// and a round pommel; one hand on the hilt, one on the blade.
+fn king_sword(s: &mut Sheet, p: Palette) {
+    let (y0, y1) = (0.385, 0.465);
     let blade = vec![
-        [-0.38, 0.415],
-        [0.15, 0.42],
-        [0.15, 0.455],
-        [-0.38, 0.45],
-        [-0.42, 0.432],
+        [-0.4, y0],
+        [0.17, y0],
+        [0.17, y1],
+        [-0.4, y1],
+        [-0.48, (y0 + y1) * 0.5],
     ];
-    s.shape(&blade, p.light, p.ink, MID);
-    s.line(&[[-0.36, 0.433], [0.13, 0.437]], FINE, p.ink);
+    s.shape(&blade, p.light, p.ink, OUT);
+    s.line(
+        &[[-0.4, (y0 + y1) * 0.5], [0.15, (y0 + y1) * 0.5]],
+        MID,
+        p.ink,
+    );
+    // the cross-guard, upright, and the grip and pommel beyond it
     s.shape(
-        &[[0.15, 0.38], [0.18, 0.38], [0.18, 0.5], [0.15, 0.5]],
+        &[[0.17, 0.32], [0.22, 0.32], [0.22, 0.53], [0.17, 0.53]],
         p.deep,
         p.ink,
         MID,
     );
     s.shape(
-        &[[0.18, 0.42], [0.3, 0.42], [0.3, 0.455], [0.18, 0.455]],
+        &[[0.22, 0.4], [0.37, 0.4], [0.37, 0.45], [0.22, 0.45]],
         p.shade,
         p.ink,
         MID,
     );
     s.shape(
-        &ellipse([0.33, 0.437], [0.035, 0.03], 16),
+        &ellipse([0.405, 0.425], [0.045, 0.045], 18),
         p.deep,
         p.ink,
         MID,
     );
-    // the hands: one on the hilt, one on the blade
-    s.shape(
-        &ellipse([0.235, 0.44], [0.05, 0.04], 18),
-        p.card,
-        p.ink,
-        MID,
-    );
-    s.shape(
-        &ellipse([-0.12, 0.44], [0.05, 0.04], 18),
-        p.card,
-        p.ink,
-        MID,
-    );
-    base(s, p, 0.38);
+    for (x, w) in [(0.29, 0.06), (-0.16, 0.055)] {
+        s.shape(&ellipse([x, 0.425], [w, 0.05], 18), p.card, p.ink, MID);
+    }
 }
 
 fn queen(s: &mut Sheet, p: Palette) {
@@ -318,52 +323,54 @@ fn queen(s: &mut Sheet, p: Palette) {
     robe(s, p, 1.05);
     // the veil over her head, falling to her shoulders
     let veil = vec![
-        [-0.17, 0.6],
-        [-0.15, 0.8],
-        [-0.1, 0.87],
-        [0.1, 0.87],
-        [0.15, 0.8],
-        [0.17, 0.6],
-        [0.0, 0.62],
+        [-0.2, 0.56],
+        [-0.2, 0.78],
+        [-0.13, 0.88],
+        [0.13, 0.88],
+        [0.2, 0.78],
+        [0.2, 0.56],
+        [0.0, 0.6],
     ];
     s.shape(&veil, p.shade, p.ink, OUT);
     for side in [-1.0f32, 1.0] {
-        s.line(&[[side * 0.13, 0.82], [side * 0.15, 0.64]], FINE, p.ink);
+        s.line(&[[side * 0.17, 0.82], [side * 0.18, 0.6]], FINE, p.ink);
     }
-    let c = [0.0, 0.73];
-    let r = [0.105, 0.115];
+    let c = [0.02, 0.72];
+    let r = [0.13, 0.14];
     face(s, c, r, p, true);
-    crown(s, p, 0.84, 0.11);
-    // her right hand to her cheek (on the viewer's left), its arm bent up from the elbow
-    let arm = vec![[-0.2, 0.47], [-0.13, 0.46], [-0.08, 0.68], [-0.14, 0.7]];
-    s.shape(&arm, p.card, p.ink, MID);
+    crown(s, p, 0.865, 0.13);
+    // her right hand to her cheek (on the viewer's left), big, its arm bent up hard from the elbow:
+    // the Lewis queens' gesture, which tells her from the king at a glance
+    let arm = vec![[-0.3, 0.44], [-0.2, 0.42], [-0.07, 0.66], [-0.17, 0.7]];
+    s.shape(&arm, p.card, p.ink, OUT);
     s.shape(
-        &ellipse([-0.11, 0.69], [0.045, 0.055], 18),
+        &ellipse([-0.115, 0.71], [0.055, 0.085], 20),
         p.card,
         p.ink,
-        MID,
+        OUT,
     );
+    // her fingers along her cheek
     for k in 0..3 {
-        let y = 0.67 + k as f32 * 0.02;
-        s.line(&[[-0.135, y], [-0.085, y + 0.005]], FINE * 0.8, p.ink);
+        let x = -0.14 + k as f32 * 0.025;
+        s.line(&[[x, 0.68], [x + 0.004, 0.775]], MID, p.ink);
     }
     // the left arm across her lap, holding a drinking horn
     s.shape(
-        &[[0.2, 0.6], [0.14, 0.62], [0.02, 0.47], [0.1, 0.45]],
+        &[[0.22, 0.58], [0.15, 0.6], [0.02, 0.45], [0.1, 0.43]],
         p.card,
         p.ink,
         MID,
     );
     let horn = vec![
-        [0.0, 0.43],
-        [0.22, 0.41],
-        [0.3, 0.45],
-        [0.27, 0.5],
-        [0.2, 0.46],
-        [0.02, 0.48],
+        [-0.02, 0.41],
+        [0.24, 0.39],
+        [0.34, 0.44],
+        [0.31, 0.5],
+        [0.22, 0.45],
+        [0.0, 0.47],
     ];
-    s.shape(&horn, p.light, p.ink, MID);
-    s.line(&[[0.05, 0.455], [0.24, 0.445]], FINE, p.ink);
+    s.shape(&horn, p.light, p.ink, OUT);
+    s.line(&[[0.03, 0.44], [0.27, 0.43]], FINE, p.ink);
     base(s, p, 0.38);
 }
 

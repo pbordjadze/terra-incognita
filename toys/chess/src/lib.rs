@@ -15,6 +15,7 @@ pub mod cine;
 pub mod engine;
 pub mod game;
 pub mod hands;
+pub mod islanders;
 pub mod layout;
 pub mod lights;
 pub mod opera;
@@ -70,7 +71,21 @@ pub struct Chess {
     /// each side's lamp over the table, 0 down to 1 up, turned up and down slowly
     lamp: [f32; 2],
     tock: bool,
+    /// who is drawn sitting at each side (the old islander for the toy, the young one for a person),
+    /// who was before, and when the one gave the stool to the other
+    seated: [Who; 2],
+    leaving: [Who; 2],
+    seat_at: [f64; 2],
+    /// whether the beaten king has hit the board yet
+    landed: bool,
 }
+
+/// Seconds for one islander to slide off the table and the other to slide on.
+const SWAP: f64 = 1.0;
+/// Seconds after the mate before the beaten king starts to fall (the mating card arrives first), and
+/// how long he takes to fall.
+const FALL_FROM: f64 = 0.7;
+const FALL: f64 = 0.4;
 
 /// A card's size for its piece, of a square's: the kings the tallest, the pawns the least, as the Lewis
 /// pieces are (the kings and queens about 10 cm, the pawns 3.5 to 6), so each rank reads by its height.
@@ -170,9 +185,11 @@ impl Chess {
     ) -> Sprite {
         let s = self.sq_px();
         let (off, soft, dark) = if held {
-            ([0.1 * s, 0.14 * s], 0.035, 0.42)
+            ([0.17 * s, 0.24 * s], 0.04, 0.45)
         } else {
-            ([0.025 * s, 0.035 * s], 0.008, 0.33)
+            // the card stands a little off the board (it is cut from board): its shadow plain at a
+            // phone's size, a few points down and right of it
+            ([0.06 * s, 0.085 * s], 0.016, 0.55)
         };
         Sprite {
             cell,
@@ -205,6 +222,7 @@ impl Chess {
         };
         let mut moving = Vec::new();
         let mut raised = None;
+        let mut toppled = None;
         for (i, c) in t.cards.iter().enumerate() {
             if Some(i) == held {
                 continue;
@@ -216,8 +234,11 @@ impl Chess {
                 _ => (CARD * stature(c.piece), colour(c.piece)),
             };
             let mut tilt = c.tilt;
+            let mut pos = c.pos;
             if c.down {
-                tilt += std::f64::consts::FRAC_PI_2;
+                let (th, at) = self.fallen(c.pos, size, facing);
+                tilt += th;
+                pos = at;
             }
             if Some(c.place) == checked.map(Place::Square) && !self.still {
                 tilt += 0.07 * ((d / 2) as f64 * 2.3).sin();
@@ -237,14 +258,18 @@ impl Chess {
                 raised = Some(s);
                 continue;
             }
-            let s = self.sprite(stand::piece_cell(c.piece), c.pos, size, facing, tilt, false);
-            if (c.pos[0] - g[0]).hypot(c.pos[1] - g[1]) > 0.02 {
+            let s = self.sprite(stand::piece_cell(c.piece), pos, size, facing, tilt, false);
+            if c.down {
+                // the falling king over the cards round him
+                toppled = Some(s);
+            } else if (c.pos[0] - g[0]).hypot(c.pos[1] - g[1]) > 0.02 {
                 moving.push(s);
             } else {
                 out.push(s);
             }
         }
         out.extend(moving);
+        out.extend(toppled);
         out.extend(raised);
         self.lights(&mut out, d);
         if let Some(ch) = &t.choice {
@@ -269,6 +294,105 @@ impl Chess {
         self.sprites = out;
     }
 
+    /// A beaten king's fall, as a cut-out is tipped over on its foot by the animator's hand a step a
+    /// drawing: his turn (radians, toward his player's right) and where his card's middle is, for a card
+    /// at `pos` (squares) of `size`, upright for `side`. Faster as he goes, a little bounce as he lands,
+    /// then flat.
+    fn fallen(&self, pos: [f64; 2], size: f64, side: u8) -> (f64, [f64; 2]) {
+        use std::f64::consts::FRAC_PI_2;
+        let since = self.table.ended.map_or(10.0, |e| self.t - e) - FALL_FROM;
+        let th = if self.still {
+            FRAC_PI_2
+        } else {
+            // on twos, as the cards are moved
+            let t = (since * MOVES_HZ).floor() / MOVES_HZ;
+            let f = (t / FALL).clamp(0.0, 1.0);
+            let bounce = (t - FALL) / 0.25;
+            let up = if (0.0..1.0).contains(&bounce) {
+                0.16 * (bounce * std::f64::consts::PI).sin()
+            } else {
+                0.0
+            };
+            FRAC_PI_2 * f * f - up
+        };
+        // turned about his foot's middle, toward his right unless a card stands there and none on his
+        // left (so he falls clear of the cards round him)
+        let (right, up) = if side == WHITE {
+            (1.0, 1.0)
+        } else {
+            (-1.0, -1.0)
+        };
+        let busy = |dx: f64| {
+            let x = pos[0] + dx;
+            !(0.0..8.0).contains(&x)
+                || self
+                    .table
+                    .card_at(square(x as u8, pos[1].clamp(0.0, 7.99) as u8))
+                    .is_some()
+        };
+        let th = if busy(right) && !busy(-right) {
+            -th
+        } else {
+            th
+        };
+        // about his foot, but he comes to lie along his own rank (the hand lays the card down on the
+        // board, not on its border)
+        let h = size * 0.5;
+        (
+            th,
+            [
+                pos[0] + right * h * th.sin(),
+                pos[1] - up * h * (1.0 - th.cos()) * 0.35,
+            ],
+        )
+    }
+
+    /// The islander sitting at a side's table: his card and where it is (squares; sliding off the
+    /// table and the other sliding on when the seat changes hands).
+    fn islander(&self, side: u8) -> (usize, [f64; 2], f64, f64) {
+        use islanders::{Kind, Pose};
+        let t = &self.table;
+        let si = (side >> 3) as usize;
+        let up = if side == WHITE { 1.0 } else { -1.0 };
+        let (pc, ps) = self.layout.player_at(side);
+        let (lean, rise) = self.player_pose(side);
+        let mut at = [pc[0], pc[1] + up * rise * ps];
+        let p = if self.still {
+            1.0
+        } else {
+            (((self.t - self.seat_at[si]) * MOVES_HZ).floor() / MOVES_HZ / SWAP).clamp(0.0, 1.0)
+        };
+        let who = if p < 0.5 {
+            self.leaving[si]
+        } else {
+            self.seated[si]
+        };
+        // off past the table's edge on his side, eased as a hand pushes a card
+        let off = if p < 0.5 {
+            (p * 2.0).powi(2)
+        } else {
+            (1.0 - (p - 0.5) * 2.0).powi(2)
+        };
+        let away = if pc[0] < 4.0 { -1.0 } else { 1.0 };
+        at[0] += away * off * (ps * 0.4 + self.layout.width() * 0.5 - (pc[0] - 4.0).abs());
+        let kind = if who == Who::Toy {
+            Kind::Old
+        } else {
+            Kind::Young
+        };
+        let pose = match (t.ended, t.outcome().and_then(|o| o.winner())) {
+            (Some(_), Some(w)) if p >= 1.0 && who == t.who[si] => {
+                if w == side {
+                    Pose::Won
+                } else {
+                    Pose::Lost
+                }
+            }
+            _ => Pose::Sitting,
+        };
+        (stand::PLAYER + islanders::cell(kind, pose), at, ps, lean)
+    }
+
     /// Each side's light: the person's oil lamp or the toy's candle (taller for a stronger toy), its flame
     /// burning on that side's turn, a wisp of smoke when it goes out.
     fn lights(&self, out: &mut Vec<Sprite>, d: i64) {
@@ -285,17 +409,16 @@ impl Chess {
                 (stand::LAMP, 0.31, 0.27)
             };
             out.push(self.sprite(cell, center, size, side, 0.0, false));
-            if t.who[si] == Who::Toy {
-                // the toy's player, rocking a little as he thinks on his turn; at a mate the winner
-                // hops on his stool and the loser slumps, as a cut-out is moved on its pin
-                let (pc, ps) = self.layout.player_at(side);
-                let (lean, rise) = self.player_pose(side);
-                let pc = [pc[0], pc[1] + up * rise * ps];
-                out.push(self.sprite(stand::PLAYER, pc, ps, side, lean, false));
-            }
+            // the islander at the table, rocking a little as he thinks on his turn; at a mate the
+            // winner's card swapped for him jumping up, arms high, and the loser's for him bent over
+            // with his face in his hands
+            let (pcell, pc, ps, lean) = self.islander(side);
+            out.push(self.sprite(pcell, pc, ps, side, lean, false));
             let wick = [base[0] + up * aside * size, base[1] + up * top * size];
+            let won = t.ended.is_some() && t.outcome().and_then(|o| o.winner()) == Some(side);
             if self.lit[si] {
-                let f = 0.9 * size;
+                // the winner's flame burns up tall and settles
+                let f = if won { 1.3 } else { 0.9 } * size;
                 let at = [wick[0], wick[1] + up * (f * 0.5 - 0.04 * f)];
                 let k = if self.still {
                     1
@@ -323,10 +446,15 @@ impl Chess {
                 // eased in over a third of a second, so the pose is a movement and never a jump
                 let k = ((self.t - end) / 0.35).clamp(0.0, 1.0);
                 if w == side {
-                    let hop = (self.t - end) * 5.0;
-                    (0.07 * hop.sin() * k, 0.12 * hop.sin().abs() * k)
+                    // jumping for joy a few times, then still
+                    let hop = (self.t - end) * 6.0;
+                    let fade = (1.0 - (self.t - end - 2.5) / 1.5).clamp(0.0, 1.0);
+                    (
+                        0.08 * hop.sin() * k * fade,
+                        0.12 * hop.sin().abs() * k * fade,
+                    )
                 } else {
-                    (-0.3 * k, -0.06 * k)
+                    (-0.12 * k, -0.03 * k)
                 }
             }
             (None, _) if self.lit[si] => (0.035 * (self.t * 2.6).sin(), 0.0),
@@ -388,14 +516,22 @@ impl Chess {
                 b.ring(at, 0.5, 0.03, [0.2, 0.13, 0.09, 1.0]);
             }
         }
+        let winner = t.ended.and(t.outcome().and_then(|o| o.winner()));
+        let tally_at = self.layout.tally_at();
         for side in [WHITE, BLACK] {
             let si = (side >> 3) as usize;
+            let won = winner == Some(side);
             if self.lamp[si] > 0.01 {
                 let (_, size) = self.layout.light_at(side);
-                scene::glow(&mut b, wicks[si], size as f32, self.lamp[si]);
+                let k = self.lamp[si] * if won { 1.6 } else { 1.0 };
+                scene::glow(&mut b, wicks[si], size as f32, k);
             }
-            let (c, size) = self.layout.light_at(side);
-            scene::tally(&mut b, side, c, size, t.wins[si]);
+            // the game just won inked in, a stroke drawn over half a second
+            let fresh = match (won, t.ended) {
+                (true, Some(e)) if !t.alone && !self.still => (self.t - e - 1.4) / 0.5,
+                _ => 1.0,
+            };
+            scene::tally(&mut b, side, tally_at, t.wins[si], fresh);
         }
         let bay = self.bay_params();
         self.stand.lay_bay(&ctx.gpu, enc, &bay);
@@ -466,6 +602,34 @@ impl Chess {
         }
     }
 
+    /// The islanders change places when a seat changes hands, and the beaten king is heard (and, when
+    /// someone is playing, felt) hitting the board.
+    fn track_seats(&mut self, ctx: &mut Ctx) {
+        for si in 0..2 {
+            let who = self.table.who[si];
+            if who != self.seated[si] {
+                self.leaving[si] = self.seated[si];
+                self.seated[si] = who;
+                self.seat_at[si] = self.t;
+            }
+        }
+        match self.table.ended {
+            Some(e) if self.table.outcome().and_then(|o| o.winner()).is_some() => {
+                if !self.landed && self.t - e >= FALL_FROM + FALL {
+                    self.landed = true;
+                    self.sound.hit(Hit::Knock {
+                        weight: 1.0,
+                        x: 0.5,
+                    });
+                    if !self.table.alone {
+                        ctx.feel(Haptic::Firm);
+                    }
+                }
+            }
+            _ => self.landed = false,
+        }
+    }
+
     fn pointer_at(&mut self, e: &PointerEvent) {
         let seat = self.layout.seats.finger(e);
         let b = self.layout.to_board([e.x, e.y]);
@@ -474,9 +638,8 @@ impl Chess {
                 for side in [WHITE, BLACK] {
                     let (c, size) = self.layout.light_at(side);
                     let (pc, _) = self.layout.player_at(side);
-                    let on_player = self.table.who[(side >> 3) as usize] == Who::Toy
-                        && (b[0] - pc[0]).abs() < size * 0.35
-                        && (b[1] - pc[1]).abs() < size * 0.5;
+                    let on_player =
+                        (b[0] - pc[0]).abs() < size * 0.35 && (b[1] - pc[1]).abs() < size * 0.5;
                     let on_light =
                         (b[0] - c[0]).abs() < size * 0.4 && (b[1] - c[1]).abs() < size * 0.5;
                     if on_light || on_player {
@@ -510,6 +673,7 @@ impl Chess {
             self.step = want;
         }
         self.track_lights(dt);
+        self.track_seats(ctx);
         self.hear(ctx);
     }
 

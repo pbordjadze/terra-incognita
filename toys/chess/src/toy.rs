@@ -34,6 +34,10 @@ impl Toy for Chess {
             out_at: [-10.0; 2],
             lamp: [0.0, 0.0],
             tock: false,
+            seated: [Who::Toy; 2],
+            leaving: [Who::Toy; 2],
+            seat_at: [-10.0; 2],
+            landed: false,
         })
     }
 
@@ -109,6 +113,9 @@ impl Toy for Chess {
                     c.pos = c.target(t.prize_row);
                 }
             }
+            self.seated = t.who;
+            self.leaving = t.who;
+            self.seat_at = [-10.0; 2];
             self.table = t;
         }
     }
@@ -140,7 +147,7 @@ impl Toy for Chess {
         Some(info::Rules::lines(&[
             "The Lewis chessmen, found in the dunes at Uig, play by FIDE's Laws of Chess.",
             "The lit side moves. Touch a piece to see where it may go, then touch a square or drag it there. A pawn on the last rank becomes the piece you touch.",
-            "Alone, you play the old islander by the candle. Touch the candle to make him stronger; past the tallest it becomes a lamp, and a friend plays that side.",
+            "The old islander in green, by a candle, is the toy: touch the candle to make him stronger. Past the tallest, a young islander sits down by a lamp, and a friend plays.",
             "The rules are above.",
         ]))
     }

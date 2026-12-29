@@ -43,12 +43,16 @@ pub struct Card {
     pub down: bool,
 }
 
-/// Where a side's prize `slot` lies, squares: two rows along its own edge, outside the board.
-/// Where a side's `slot`th prize lies: one row along its player's edge of the board, clear of its gilt
-/// border, overlapping a little as cards laid down in a line do. `row` is the row's first card's x,
-/// the step between cards and the row's y (squares, for White; `Layout::prize_row`).
-pub fn prize_at(by: u8, slot: usize, row: [f64; 3]) -> [f64; 2] {
-    let p = [row[0] + slot.min(15) as f64 * row[1], row[2]];
+/// Where a side's `slot`th prize lies: laid on the sand beside its player, in two rows of eight (the
+/// first eight behind, the rest in front, nearer the player's edge), overlapping a little as cards laid
+/// down in a line do. `row` is the first card's x, the step between cards, the back row's y and how
+/// far the front row lies in front of it (squares, for White; `Layout::prize_row`).
+pub fn prize_at(by: u8, slot: usize, row: [f64; 4]) -> [f64; 2] {
+    let slot = slot.min(15);
+    let p = [
+        row[0] + (slot % 8) as f64 * row[1],
+        row[2] - (slot / 8) as f64 * row[3],
+    ];
     if by == WHITE {
         p
     } else {
@@ -56,15 +60,15 @@ pub fn prize_at(by: u8, slot: usize, row: [f64; 3]) -> [f64; 2] {
     }
 }
 
-/// The prizes' row on a tall screen.
-pub const PRIZE_ROW: [f64; 3] = [0.35, 0.48, -0.9];
+/// The prizes' rows before the screen's layout is known.
+pub const PRIZE_ROW: [f64; 4] = [2.9, 0.3, -4.0, 0.45];
 
 pub fn square_middle(s: u8) -> [f64; 2] {
     [file(s) as f64 + 0.5, rank(s) as f64 + 0.5]
 }
 
 impl Card {
-    pub fn target(&self, row: [f64; 3]) -> [f64; 2] {
+    pub fn target(&self, row: [f64; 4]) -> [f64; 2] {
         match self.place {
             Place::Square(s) => square_middle(s),
             Place::Taken { by, slot } => prize_at(by, slot, row),
@@ -163,7 +167,7 @@ pub struct Table {
     pub strength: [Strength; 2],
     pub cards: Vec<Card>,
     /// Where the prizes lie (`prize_at`), set from the screen's layout.
-    pub prize_row: [f64; 3],
+    pub prize_row: [f64; 4],
     /// Playing the Opera Game to itself, at this ply (None once it has left the game's moves).
     pub opera: Option<usize>,
     /// Before anyone has touched it, or after a long while alone.

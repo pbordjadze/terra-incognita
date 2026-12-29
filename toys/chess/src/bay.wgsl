@@ -167,23 +167,63 @@ fn bay(x: f32, v: f32, top: f32, k: f32) -> vec3<f32> {
   return things(c, x, v, top, k, hz, sh);
 }
 
-// the board's card: the paper, its dark squares washed in slate
+// the hand's unevenness at the board's grid point (i, j), squares: where Firmin's pen met the line it
+// crossed (scene.rs's `grid` draws the pen through the same points)
+fn grid(i: f32, j: f32) -> vec2<f32> {
+  return 0.055 * vec2<f32>(
+    sin(i * 2.71 + j * 5.13 + 0.3) * cos(i * 1.37 - j * 3.91 + 0.8),
+    sin(i * 4.19 - j * 2.07 + 1.9) * cos(i * 3.33 + j * 1.61 + 0.2));
+}
+
+// how far inside dark square `sq`'s piece of slate paper `b` is (squares, negative outside): each piece
+// cut by hand with scissors, its corners a little off the grid's, and pasted on the board's card
+fn piece(b: vec2<f32>, sq: vec2<f32>) -> f32 {
+  var c: array<vec2<f32>, 4>;
+  let o = array<vec2<f32>, 4>(vec2<f32>(0.0, 0.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0), vec2<f32>(0.0, 1.0));
+  for (var k = 0; k < 4; k++) {
+    let g = sq + o[k];
+    let fk = f32(k);
+    let cut = 0.03 * vec2<f32>(sin(sq.x * 3.7 + sq.y * 1.9 + fk * 2.3), cos(sq.x * 2.9 - sq.y * 4.3 + fk * 1.7));
+    c[k] = g + grid(g.x, g.y) + cut;
+  }
+  var d = 1e3;
+  for (var k = 0; k < 4; k++) {
+    let a = c[k];
+    let e = c[(k + 1) % 4] - a;
+    let n = normalize(vec2<f32>(-e.y, e.x));
+    d = min(d, dot(b - a, n));
+  }
+  return d;
+}
+
+// the board's card: the paper, its dark squares pieces of slate paper pasted on
 fn board(b: vec2<f32>) -> vec3<f32> {
   let paper = vec3<f32>(0.95, 0.91, 0.81);
   var c = paper * (0.97 + 0.04 * noise2(b * 23.0));
-  if (all(b > vec2<f32>(0.0)) && all(b < vec2<f32>(8.0))) {
-    let sq = floor(b);
-    let f = fract(b);
-    if (u32(sq.x + sq.y) % 2u == 0u) {
-      // the wash runs a hair over or short of the pen's lines, square by square
-      let h = hash2(sq);
-      let wob = 0.025 * (noise2(b * 6.0 + sq * 3.0) - 0.5);
-      let d = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) + wob;
-      if (d > 0.0) {
-        let slate = vec3<f32>(0.47, 0.54, 0.60) * (0.94 + 0.1 * h);
-        c = wash(slate, d, b * 1.3 + sq);
+  let home = floor(b);
+  var d = -1e3;
+  var sq = home;
+  for (var dy = -1; dy <= 1; dy++) {
+    for (var dx = -1; dx <= 1; dx++) {
+      let s = home + vec2<f32>(f32(dx), f32(dy));
+      if (all(s >= vec2<f32>(0.0)) && all(s < vec2<f32>(8.0)) && u32(s.x + s.y) % 2u == 0u) {
+        let k = piece(b, s);
+        if (k > d) {
+          d = k;
+          sq = s;
+        }
       }
     }
+  }
+  // the pasted paper's shadow on the card, a hair down and right of its edge
+  let sh = piece(b - vec2<f32>(0.025, -0.025), sq);
+  c = c * (1.0 - 0.16 * smoothstep(-0.004, 0.004, sh) * (1.0 - smoothstep(-0.004, 0.004, d)));
+  if (d > 0.0) {
+    let h = hash2(sq);
+    let slate = vec3<f32>(0.47, 0.54, 0.60) * (0.92 + 0.14 * h);
+    c = wash(slate, d, b * 1.3 + sq);
+    // the scissors' cut: the paper's edge a shade darker
+    c = mix(c, slate * 0.72, 1.0 - smoothstep(0.006, 0.016, d));
   }
   return c;
 }

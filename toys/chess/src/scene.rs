@@ -91,42 +91,83 @@ impl Brush<'_> {
     }
 }
 
-/// The board's pen work over its washes (`bay.wgsl`): the dark squares hatched lightly, the lines
-/// between, the interlace round it.
+/// The hand's unevenness at the board's grid point (i, j), squares: the same as `bay.wgsl`'s `grid`, so
+/// the pen's lines meet the pasted squares' corners.
+pub fn grid(i: f64, j: f64) -> [f64; 2] {
+    [
+        0.055 * (i * 2.71 + j * 5.13 + 0.3).sin() * (i * 1.37 - j * 3.91 + 0.8).cos(),
+        0.055 * (i * 4.19 - j * 2.07 + 1.9).sin() * (i * 3.33 + j * 1.61 + 0.2).cos(),
+    ]
+}
+
+/// A grid point where the pen put it.
+fn vertex(i: u32, j: u32) -> [f64; 2] {
+    let (x, y) = (i as f64, j as f64);
+    let g = grid(x, y);
+    [x + g[0], y + g[1]]
+}
+
+/// A place (`u`, `v` 0 to 1) inside square (f, r) as drawn: between its four uneven corners.
+fn inside(f: u32, r: u32, u: f64, v: f64) -> [f64; 2] {
+    let (a, b, c, d) = (
+        vertex(f, r),
+        vertex(f + 1, r),
+        vertex(f + 1, r + 1),
+        vertex(f, r + 1),
+    );
+    let mix =
+        |p: [f64; 2], q: [f64; 2], t: f64| [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    mix(mix(a, b, u), mix(d, c, u), v)
+}
+
+/// The board's pen work over its pasted squares (`bay.wgsl`): the dark squares hatched lightly, the
+/// lines between them ruled by hand through uneven points, the interlace round it.
 pub fn board(b: &mut Brush) {
-    for f in 0..8 {
-        for r in 0..8 {
+    for f in 0..8u32 {
+        for r in 0..8u32 {
             if (f + r) % 2 == 1 {
                 continue;
             }
-            let (x, y) = (f as f64, r as f64);
             // the pen's hatching, corner to corner, five strokes a square, a stroke now and then left out
-            let k = (f * 8 + r) as u32;
+            let k = f * 8 + r;
             for i in 0..5 {
                 if wob(k + 500, i) > 0.7 {
                     continue;
                 }
                 let t = (i as f64 + 0.5) / 5.0 * 2.0;
                 let (a, c) = if t < 1.0 {
-                    ([x, y + t], [x + t, y])
+                    ([0.0, t], [t, 0.0])
                 } else {
-                    ([x + t - 1.0, y + 1.0], [x + 1.0, y + t - 1.0])
+                    ([t - 1.0, 1.0], [1.0, t - 1.0])
                 };
                 let j = wob(k, i) as f64 * 0.05;
-                let short = 0.04 + 0.08 * wob(k + 900, i).abs() as f64;
-                b.line(
-                    [a[0] + short, a[1] - short + j],
-                    [c[0] - 0.05 + j, c[1] + 0.05],
-                    0.016 + 0.006 * wob(k + 300, i),
-                    col(INK, 0.35),
-                );
+                let short = 0.06 + 0.08 * wob(k + 900, i).abs() as f64;
+                let p = inside(f, r, a[0] + short, a[1] - short + j);
+                let q = inside(f, r, c[0] - 0.07 + j, c[1] + 0.07);
+                b.line(p, q, 0.016 + 0.006 * wob(k + 300, i), col(INK, 0.35));
             }
         }
     }
-    for i in 0..=8 {
-        let v = i as f64;
-        b.wavy([v, 0.0], [v, 8.0], 0.022, col(INK, 0.9), 100 + i, 8);
-        b.wavy([0.0, v], [8.0, v], 0.022, col(INK, 0.9), 200 + i, 8);
+    for i in 0..=8u32 {
+        for j in 0..8u32 {
+            let w = 0.022 * (0.85 + 0.3 * wob(100 + i, j).abs());
+            b.wavy(
+                vertex(i, j),
+                vertex(i, j + 1),
+                w,
+                col(INK, 0.9),
+                100 + i * 9 + j,
+                2,
+            );
+            b.wavy(
+                vertex(j, i),
+                vertex(j + 1, i),
+                w,
+                col(INK, 0.9),
+                200 + i * 9 + j,
+                2,
+            );
+        }
     }
     interlace(b);
 }
@@ -262,23 +303,24 @@ pub fn glow(b: &mut Brush, at: [f64; 2], size: f32, k: f32) {
     );
 }
 
-/// The games a side has won, as tally strokes in ink beside its light (`at`, `size` squares): four
-/// upright, the fifth across.
-pub fn tally(b: &mut Brush, side: u8, at: [f64; 2], size: f64, wins: u32) {
+/// The games a side has won, as tally strokes in ink at `at` (White's place, squares, its middle): four
+/// upright, the fifth across, gates of five side by side. The last stroke is drawn `fresh` of its length
+/// (0 to 1), so a game just won is seen being inked in.
+pub fn tally(b: &mut Brush, side: u8, at: [f64; 2], wins: u32, fresh: f64) {
     let wins = wins.min(40);
-    let start = if side == 0 {
-        at
-    } else {
-        [8.0 - at[0], 8.0 - at[1]]
+    let gates = wins.div_ceil(5).max(1) as f64;
+    let m = |q: [f64; 2]| {
+        if side == 0 {
+            q
+        } else {
+            [8.0 - q[0], 8.0 - q[1]]
+        }
     };
     for i in 0..wins {
         let gate = i / 5;
         let k = i % 5;
-        let base = [
-            start[0] - size * 0.4 - 1.0 - gate as f64 * 1.1,
-            start[1] - size * 0.45,
-        ];
-        let (a, c) = if k < 4 {
+        let base = [at[0] - gates * 0.55 + 0.2 + gate as f64 * 1.1, at[1] - 0.37];
+        let (a, mut c) = if k < 4 {
             let x = base[0] + k as f64 * 0.2;
             ([x, base[1]], [x + 0.03, base[1] + 0.75])
         } else {
@@ -287,13 +329,13 @@ pub fn tally(b: &mut Brush, side: u8, at: [f64; 2], size: f64, wins: u32) {
                 [base[0] + 0.74, base[1] + 0.6],
             )
         };
-        let m = |q: [f64; 2]| {
-            if side == 0 {
-                q
-            } else {
-                [8.0 - q[0], 8.0 - q[1]]
+        if i + 1 == wins {
+            let f = fresh.clamp(0.0, 1.0);
+            if f <= 0.0 {
+                continue;
             }
-        };
+            c = [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f];
+        }
         b.line(m(a), m(c), 0.075, col(INK, 0.95));
     }
 }

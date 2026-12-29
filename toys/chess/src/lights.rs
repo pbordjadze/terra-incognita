@@ -179,139 +179,16 @@ fn lamp(s: &mut Sheet, p: Palette) {
 }
 
 /// The other cards on the table: candles of three lengths (0 to 2), three flames (3 to 5), smoke (6),
-/// the lamp (7), the toy's player (8).
+/// the lamp (7), then the islanders (8 on, `islanders::cell`).
 pub fn draw_other(i: usize, n: usize) -> (Vec<C>, Vec<f32>) {
     let mut s = Sheet::new(n, crate::cards::CARD_STOCK);
     match i {
         0..=2 => candle(&mut s, CANDLE, [0.22, 0.46, 0.72][i]),
         7 => lamp(&mut s, IRON),
-        8 => player(&mut s),
+        8.. => crate::islanders::draw(&mut s, i - 8),
         3..=5 => flame(&mut s, [-0.15, 0.0, 0.18][i - 3], [0.3, 0.36, 0.32][i - 3]),
         _ => smoke(&mut s),
     }
     let alpha = s.cut(n as f32 * 0.01);
     (s.tone, alpha)
-}
-
-/// The toy's player, who sits by its candle: an old islander in a hooded cloak of green wool, his
-/// white beard in his hand as he thinks. Two of them face each other when the toy plays itself; a side a
-/// person takes has no one sitting by its lamp.
-fn player(s: &mut Sheet) {
-    let wool = Palette {
-        card: [0.34, 0.47, 0.41],
-        shade: [0.26, 0.37, 0.32],
-        deep: [0.19, 0.27, 0.23],
-        ink: IVORY.ink,
-        light: [0.95, 0.93, 0.88],
-    };
-    let skin = Palette {
-        card: [0.94, 0.80, 0.67],
-        shade: [0.85, 0.68, 0.55],
-        deep: [0.7, 0.52, 0.4],
-        ink: IVORY.ink,
-        light: [1.0, 0.98, 0.94],
-    };
-    // the stool he sits on
-    s.shape(
-        &[[-0.26, 0.0], [-0.22, 0.0], [-0.2, 0.16], [-0.24, 0.16]],
-        IRON.card,
-        IVORY.ink,
-        MID,
-    );
-    s.shape(
-        &[[0.22, 0.0], [0.26, 0.0], [0.24, 0.16], [0.2, 0.16]],
-        IRON.card,
-        IVORY.ink,
-        MID,
-    );
-    // the cloak from his hood to the ground, wide over his knees
-    let cloak = vec![
-        [-0.19, 0.66],
-        [0.19, 0.66],
-        [0.27, 0.42],
-        [0.33, 0.14],
-        [0.3, 0.06],
-        [-0.3, 0.06],
-        [-0.33, 0.14],
-        [-0.27, 0.42],
-    ];
-    s.shape(&cloak, wool.card, wool.ink, OUT);
-    s.hatch(&cloak, 1.25, 0.05, wool.deep);
-    for k in 0..5 {
-        let x = -0.2 + k as f32 * 0.1;
-        s.line(&[[x * 0.6, 0.5], [x, 0.08]], FINE, wool.ink);
-    }
-    // his feet
-    for side in [-1.0f32, 1.0] {
-        s.shape(
-            &ellipse([side * 0.12, 0.05], [0.08, 0.035], 18),
-            wool.deep,
-            wool.ink,
-            MID,
-        );
-    }
-    player_head(s, wool, skin);
-}
-
-/// The player's hood, face and beard, and his arms.
-fn player_head(s: &mut Sheet, wool: Palette, skin: Palette) {
-    // the hood, pointed, round his face
-    let hood = vec![
-        [-0.2, 0.6],
-        [-0.19, 0.8],
-        [-0.1, 0.92],
-        [0.03, 0.98],
-        [0.1, 0.9],
-        [0.19, 0.8],
-        [0.2, 0.6],
-    ];
-    s.shape(&hood, wool.shade, wool.ink, OUT);
-    let c = [0.0, 0.75];
-    let r = [0.1, 0.11];
-    crate::cards::face(s, c, r, skin, true);
-    // the long white beard
-    let beard = vec![
-        [-0.1, 0.7],
-        [0.1, 0.7],
-        [0.09, 0.56],
-        [0.03, 0.42],
-        [-0.03, 0.42],
-        [-0.09, 0.56],
-    ];
-    s.shape(&beard, wool.light, wool.ink, MID);
-    for k in 0..4 {
-        let x = -0.05 + k as f32 * 0.033;
-        s.line(&[[x, 0.66], [x * 0.6, 0.47]], FINE, wool.ink);
-    }
-    // his right arm up, the beard in his hand; his left hand on his knee
-    s.shape(
-        &[
-            [-0.26, 0.6],
-            [-0.18, 0.62],
-            [-0.04, 0.53],
-            [-0.08, 0.47],
-            [-0.25, 0.42],
-        ],
-        wool.shade,
-        wool.ink,
-        MID,
-    );
-    s.shape(
-        &ellipse([-0.04, 0.5], [0.05, 0.045], 18),
-        skin.card,
-        skin.ink,
-        MID,
-    );
-    s.shape(
-        &[[0.18, 0.62], [0.26, 0.58], [0.28, 0.34], [0.18, 0.32]],
-        wool.shade,
-        wool.ink,
-        MID,
-    );
-    s.shape(
-        &ellipse([0.22, 0.3], [0.055, 0.045], 18),
-        skin.card,
-        skin.ink,
-        MID,
-    );
 }

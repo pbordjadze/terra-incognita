@@ -98,18 +98,33 @@ impl Layout {
         ([8.0 - c[0], c[1]], size)
     }
 
-    /// The prizes' row for White (`table::prize_at`): its first card's x, the step and its y, squares.
-    /// Along the whole board's edge where the margin is deep enough to keep it clear of the player
-    /// and the light; where it is not (an iPad), in the gap between them.
-    pub fn prize_row(&self) -> [f64; 3] {
+    /// The sand's gap between White's islander and light: its left and right (squares), where the
+    /// prizes lie and the tally is kept.
+    pub fn gap(&self) -> (f64, f64) {
         let (c, size) = self.light_at(0);
-        let row = crate::table::PRIZE_ROW;
-        if c[1] + size * 0.5 < row[2] - 0.35 {
-            return row;
-        }
-        let left = 8.0 - c[0] + size * 0.4 + 0.35;
-        let right = c[0] - size * 0.4 - 0.35;
-        [left, ((right - left) / 14.0).clamp(0.1, row[1]), row[2]]
+        let (pc, _) = self.player_at(0);
+        (pc[0] + 0.36 * size, c[0] - 0.3 * size)
+    }
+
+    /// The prizes' rows for White (`table::prize_at`): the first card's x, the step, the back row's y
+    /// and the front row's distance in front of it, squares. On the sand of the bay (`bay.wgsl`: from a
+    /// fifth to two fifths of the way from the player's edge to the board), between the islander and
+    /// the light.
+    pub fn prize_row(&self) -> [f64; 4] {
+        let (left, right) = self.gap();
+        let m = self.margin();
+        let top = m - 0.5;
+        let back = (top * 0.36 - m).clamp(-m + 0.75, -0.75);
+        let dy = (top * 0.09).clamp(0.25, 0.45);
+        let step = ((right - left - 0.6) / 7.0).clamp(0.1, 0.4);
+        [left + 0.3, step, back, dy]
+    }
+
+    /// Where White's tally of games won is kept, squares: its middle, over the prizes in the gap.
+    pub fn tally_at(&self) -> [f64; 2] {
+        let (left, right) = self.gap();
+        let r = self.prize_row();
+        [(left + right) * 0.5, (r[2] + 0.55).min(-0.95)]
     }
 
     /// How wide the table is across a player's edge (squares, the board's 8 in the middle).
@@ -146,5 +161,36 @@ mod tests {
         assert_eq!(l.seat_at([200.0, 40.0]), Some(8));
         assert!(l.margin() > 2.0);
         assert!(l.sq * 8.0 < 390.0);
+    }
+
+    #[test]
+    fn prizes_and_tally_lie_on_the_sand_between_islander_and_light() {
+        for size in [
+            [390.0, 844.0],
+            [1024.0, 1366.0],
+            [844.0, 390.0],
+            [375.0, 667.0],
+        ] {
+            let l = Layout::new(size);
+            let (left, right) = l.gap();
+            assert!(left < right, "{size:?}: a gap between islander and light");
+            let r = l.prize_row();
+            for slot in [0, 7, 8, 15] {
+                let p = crate::table::prize_at(0, slot, r);
+                assert!(
+                    p[0] >= left && p[0] <= right,
+                    "{size:?} slot {slot} across: {p:?}"
+                );
+                assert!(
+                    p[1] < -0.5 && p[1] > -l.margin(),
+                    "{size:?} slot {slot} off the board: {p:?}"
+                );
+            }
+            let t = l.tally_at();
+            assert!(
+                t[1] + 0.4 < -0.5,
+                "{size:?}: the tally clear of the board's border"
+            );
+        }
     }
 }
