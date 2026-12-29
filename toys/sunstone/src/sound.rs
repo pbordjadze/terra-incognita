@@ -9,7 +9,7 @@
 //! into step. Held there, a second voice swells on the reckoning's note, and at the sighting the handle is
 //! swept up a fifth. Under it the sea, a valve's hiss through the tone filter, swelling with each crest;
 //! a far low tone when land comes over the horizon; at the landfall a long glide down the plate, then the
-//! mark struck on a note as high as the landing was near.
+//! mark struck on a note as high as the landing was near; a finger's touch, a short note at once.
 
 use std::sync::Arc;
 use toy_kit::voice::{pan, put, rest, settled, soft, Ear, Glide, Noise, Pink, Svf};
@@ -31,6 +31,8 @@ pub struct Ears {
     pub marked: Ear,
     pub near: Ear,
     pub began: Ear,
+    /// A finger came down on the glass.
+    pub touched: Ear,
 }
 
 /// The reckoning's note (A3) and the plate's lowest.
@@ -67,6 +69,8 @@ pub struct Sound {
     reckon: Voice,
     sweep: Voice,
     land: Voice,
+    tap: Voice,
+    since_tap: f32,
     noise: Noise,
     pink: Pink,
     sea: Svf,
@@ -90,6 +94,8 @@ impl Sound {
             reckon: Voice::default(),
             sweep: Voice::default(),
             land: Voice::default(),
+            tap: Voice::default(),
+            since_tap: 99.0,
             noise: Noise::new(0x5A11),
             pink: Pink::default(),
             sea: Svf::default(),
@@ -120,6 +126,9 @@ impl Sound {
             // two octaves of the plate: on the landing, two octaves up; far off, the bottom
             let near = e.near.get().clamp(0.0, 1.0);
             self.mark_hz = NOTE * 0.5 * 2f32.powf(2.0 * near);
+        }
+        if e.touched.take() > 0.0 {
+            self.since_tap = 0.0;
         }
         if e.began.take() > 0.0 {
             self.since_began = 0.0;
@@ -202,7 +211,15 @@ impl Synth for Sound {
             let n = self.pink.tick(self.noise.white());
             let wash = self.sea.tick(n, 500.0 + 700.0 * swell, 1.2, sr).low;
             let sea_v = wash * (0.05 + 0.06 * swell) * (0.4 + 0.6 * sailing);
-            let mono = r + sw + lo;
+            // a finger on the glass: the handle touched, a short note at once
+            let tp = self.since_tap;
+            let tap_loud = if tp < 0.18 {
+                0.1 * (1.0 - tp / 0.18)
+            } else {
+                0.0
+            };
+            let tap = self.tap.tick(NOTE * 1.5, tap_loud, 0.001, sr);
+            let mono = r + sw + lo + tap;
             let body = self.room.tick(mono, 3000.0, 1.4, sr).low;
             let lch = soft(s * pl * 2.4 + body * 1.7 + sea_v);
             let rch = soft(s * pr * 2.4 + body * 1.7 + sea_v);
@@ -212,6 +229,7 @@ impl Synth for Sound {
             self.since_ashore += dt;
             self.since_mark += dt;
             self.since_began += dt;
+            self.since_tap += dt;
         }
         for t in [
             &mut self.since_sight,
@@ -219,6 +237,7 @@ impl Synth for Sound {
             &mut self.since_ashore,
             &mut self.since_mark,
             &mut self.since_began,
+            &mut self.since_tap,
         ] {
             *t = t.min(99.0);
         }

@@ -2,7 +2,7 @@
 // 1924 film reached the screen: the lens a little soft, the foil's highlights spreading a halo in the
 // emulsion (halation), the print's curve (deep blacks, the whites held), silver grain new every frame, the
 // lamp falling off to the corners, the frame weaving a hair in the gate, the exposure flickering a hair,
-// now and then dust, and a fine scratch that runs down the print for a while and goes.
+// and now and then dust.
 
 struct P { size: vec2<f32>, ppp: f32, exposure: f32, gate: vec4<f32> };
 @group(0) @binding(0) var<uniform> p: P;
@@ -71,12 +71,6 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
     }
     v = mix(v, 0.03, dark * 0.7);
     v = mix(v, 0.85, light * 0.45);
-    // a scratch down the print: there for a run of frames, wandering a little, then gone
-    let run = floor(e / 41.0);
-    let sx = hash(vec2<f32>(run, 4.0)) * p.size.x + sin(fc.y * 0.004 + e * 0.3) * 2.0 * scale;
-    let on = step(hash(vec2<f32>(run, 8.0)), 0.45);
-    let line = 1.0 - smoothstep(0.3 * scale, 0.7 * scale, abs(fc.x - sx));
-    v = mix(v, 0.8, line * on * 0.35);
   }
   v = clamp(v, 0.0, 1.0);
   // silver on a clear base, a breath warm under the arc

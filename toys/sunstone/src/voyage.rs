@@ -116,6 +116,8 @@ pub struct Voyage {
     /// The stone's two images (0..1) and how near a sighting the hold is (0..1).
     pub images: [f64; 2],
     pub hold: f64,
+    /// The two images are alike and a sighting is building.
+    pub matched: bool,
     hold_err: f64,
     cool: f64,
     pub facing: f64,
@@ -152,6 +154,7 @@ impl Voyage {
             yaw: 0.0,
             images: [0.5; 2],
             hold: 0.0,
+            matched: false,
             hold_err: 0.0,
             cool: 0.0,
             facing: 270.0,
@@ -199,6 +202,7 @@ impl Voyage {
         self.set = side * (0.25 + 0.15 * self.rand());
         self.yaw = 0.0;
         self.hold = 0.0;
+        self.matched = false;
         self.hold_err = 0.0;
         self.cool = 0.0;
         self.swept = false;
@@ -321,7 +325,9 @@ impl Voyage {
         // (a sighting is a navigator's: the stone only counts once someone has turned it this crossing,
         // and searched again since the last: a glance along the course is no sighting)
         let fresh = self.played && self.swept;
-        if self.on[POLARISED] && fresh && off.abs() < WINDOW && steady && self.cool == 0.0 {
+        self.matched =
+            self.on[POLARISED] && fresh && off.abs() < WINDOW && steady && self.cool == 0.0;
+        if self.matched {
             self.hold += dt / HOLD;
             self.hold_err += off * dt;
         } else {
@@ -492,6 +498,10 @@ mod tests {
 
     /// A navigator who sights every `every` seconds within `slop` degrees, or never (`every` = 0).
     fn sail(seed: u64, every: f64, slop: f64) -> f64 {
+        voyage(seed, every, slop).map_or(9e9, |m| m.off())
+    }
+
+    fn voyage(seed: u64, every: f64, slop: f64) -> Option<Mark> {
         let mut v = Voyage::new(seed);
         let dt = 1.0 / 60.0;
         let mut next = 1.0;
@@ -531,7 +541,7 @@ mod tests {
                 },
             );
         }
-        v.marks.iter().flatten().next().map_or(9e9, |m| m.off())
+        v.marks.iter().flatten().next().cloned()
     }
 
     fn mean(every: f64, slop: f64) -> f64 {
@@ -551,6 +561,17 @@ mod tests {
         assert!(careful < 120.0, "{careful}");
         assert!(careful * 1.5 < careless, "{careful} {careless}");
         assert!(careless * 1.5 < none, "{careless} {none}");
+    }
+
+    #[test]
+    fn a_ship_no_one_navigates_is_lost_and_a_careful_one_lands() {
+        let lost = |every: f64, slop: f64| {
+            (1..=24)
+                .filter(|&s| voyage(s * 7919, every, slop).is_none_or(|m| crate::coast::lost(&m)))
+                .count()
+        };
+        assert_eq!(lost(0.0, 0.0), 24);
+        assert!(lost(5.0, 0.5) <= 2, "{}", lost(5.0, 0.5));
     }
 
     #[test]

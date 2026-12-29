@@ -1,12 +1,12 @@
 //! The crossing as laid on the card for one exposure, seen from the deck: the overcast torn from grey
 //! paper, the horizon a strip of white, the lands that rise over it, the swell's crests in perspective
-//! (Eggeling's combs of lines), the steersman's course a post of foil, the ship's rails and stem in paper,
+//! (Eggeling's combs of lines), the ship's rails and stem in paper,
 //! and the sunstone in the navigator's hand with its two images of one dot. All in the card's pixels.
 
 use crate::cut::{bar, ellipse, Ink, Look, Stand};
 use crate::eye::{clip_near, Eye, FOV};
 use crate::geo;
-use crate::voyage::Voyage;
+use crate::voyage::{Voyage, FRESH};
 
 pub const PAPER: [f32; 3] = [0.93, 0.92, 0.88];
 pub const FOIL: [f32; 3] = [1.0, 1.0, 1.0];
@@ -83,14 +83,13 @@ pub fn lay(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
     lands(stand, eye, v);
     birds(stand, eye, v, s);
     sun(stand, eye, v);
-    post(stand, eye, v);
     swell(stand, eye, v, s);
     sun_line(stand, eye, v);
     crate::ship::lay(stand, eye);
     stone(stand, eye, v);
 }
 
-fn sky(stand: &mut Stand, eye: &Eye, s: &Scene) {
+pub fn sky(stand: &mut Stand, eye: &Eye, s: &Scene) {
     let mut pts: Vec<[f32; 2]> = Vec::with_capacity(40);
     for c in s.clouds {
         // the overcast drifts east on a westerly
@@ -121,7 +120,7 @@ fn sky(stand: &mut Stand, eye: &Eye, s: &Scene) {
     }
 }
 
-fn horizon(stand: &mut Stand, eye: &Eye) {
+pub fn horizon(stand: &mut Stand, eye: &Eye) {
     let w = eye.size[0];
     let (a, b) = (
         eye.far(eye.facing - 40.0, 0.0),
@@ -220,11 +219,12 @@ fn birds(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
 }
 
 /// The sun at a sighting: for a moment the navigator's reckoning puts it where the stone said, a disc
-/// of foil laid ray by ray, then taken away.
+/// of foil laid ray by ray; then it goes back behind the cloud as a pale disc of paper, taken away a
+/// piece at a time as the reckoning grows old (time to sight again).
 fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
     let Some((t0, _, _)) = v.sighted else { return };
     let age = (v.t - t0) as f32;
-    if !(0.0..3.0).contains(&age) {
+    if !(0.0..FRESH as f32).contains(&age) {
         return;
     }
     let (az, el) = v.sun();
@@ -232,10 +232,36 @@ fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         return;
     };
     let r = eye.size[0] * 0.07;
+    if age > 2.6 {
+        // the reckoning remembered: a pale disc of grey paper and a ring of short rays, thinning
+        stand.thin = ((age - 2.6) / (FRESH as f32 - 2.6))
+            .clamp(0.0, 1.0)
+            .powf(0.7);
+        stand.piece(
+            &ellipse(c, [r * 0.8, r * 0.8], 24, 0.0),
+            c,
+            0.0,
+            grey(0.5, 62.0),
+        );
+        stand.wobble = 0.4;
+        for k in 0..12 {
+            let a = k as f32 * std::f32::consts::TAU / 12.0;
+            let (s, co) = a.sin_cos();
+            let p = [c[0] + co * r * 1.1, c[1] + s * r * 1.1];
+            let q = [c[0] + co * r * 1.6, c[1] + s * r * 1.6];
+            stand.piece(
+                &bar(p, q, 2.0 * eye.ppp),
+                p,
+                0.0,
+                grey(0.45, 63.0 + k as f32),
+            );
+        }
+        stand.wobble = 1.0;
+        stand.thin = 0.0;
+        return;
+    }
     let grow = (age / 0.6).min(1.0);
     let rays = ((age * 24.0) as usize).min(16);
-    let gone = ((age - 2.2) / 0.8).clamp(0.0, 1.0);
-    stand.thin = gone;
     stand.piece(
         &ellipse(c, [r * grow, r * grow], 28, 0.0),
         c,
@@ -249,50 +275,6 @@ fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         let p = [c[0] + co * r * 1.35, c[1] + s * r * 1.35];
         let q = [c[0] + co * r * 2.4, c[1] + s * r * 2.4];
         stand.piece(&bar(p, q, 3.0 * eye.ppp), p, 0.0, foil(61.0 + k as f32));
-    }
-    stand.wobble = 1.0;
-    stand.thin = 0.0;
-}
-
-/// The steersman's course: a post of foil standing on the horizon, bright after a sighting and fading;
-/// off the side of the view, a notch at the edge says which way it is.
-fn post(stand: &mut Stand, eye: &Eye, v: &Voyage) {
-    let course = v.course();
-    let rel = eye.rel(course);
-    let fresh = v.freshness() as f32;
-    let look = if fresh > 0.05 {
-        foil(70.0)
-    } else {
-        grey(0.55, 70.0)
-    };
-    let h = eye.size[1] * (0.05 + 0.05 * fresh);
-    let w = (2.2 + 2.0 * fresh) * eye.ppp;
-    stand.wobble = 0.4;
-    if rel.abs() < 0.5 * FOV - 1.0 {
-        if let Some(b) = eye.far(course, 0.0) {
-            // a notch of foil standing on the horizon, point down, and a thin staff above it
-            let y = b[1] - 3.0 * eye.ppp;
-            let s = (10.0 + 8.0 * fresh) * eye.ppp;
-            let tri = [
-                [b[0], y],
-                [b[0] + s * 0.7, y - s * 1.4],
-                [b[0] - s * 0.7, y - s * 1.4],
-            ];
-            stand.piece(&tri, b, 0.0, look);
-            let top = [b[0], y - s * 1.4 - h];
-            stand.piece(&bar([b[0], y - s * 1.4], top, w), b, 0.0, look);
-        }
-    } else {
-        let side = rel.signum();
-        let x = eye.size[0] * 0.5 + side * (eye.size[0] * 0.5 - 18.0 * eye.ppp);
-        let y = eye.hy - 10.0 * eye.ppp;
-        let s = 9.0 * eye.ppp;
-        let tri = [
-            [x + side * s, y],
-            [x - side * s * 0.4, y - s],
-            [x - side * s * 0.4, y + s],
-        ];
-        stand.piece(&tri, [x, y], 0.0, look);
     }
     stand.wobble = 1.0;
 }
@@ -403,33 +385,44 @@ fn sun_line(stand: &mut Stand, eye: &Eye, v: &Voyage) {
 }
 
 /// The sunstone in the navigator's hand: a rhomb of Iceland spar over a white card with one dot on it,
-/// seen through as two dots. Their darkness is the two images' brightness; as the hold builds toward a
-/// sighting a comb of foil grows along its top edge.
+/// seen through as two dots, one dark as ink and one pale while the stone lies off the sun's line. Their
+/// darkness is the two images' brightness. Matched, each dot is ringed in foil at once, the rings growing
+/// as the hold builds; at the sighting, rays of foil burst from the stone.
 fn stone(stand: &mut Stand, eye: &Eye, v: &Voyage) {
     let [w, h] = eye.size;
     let c = [w * 0.5, h * 0.8];
-    let side = w * 0.34;
+    let side = w * 0.36;
     let (sa, ca) = (-0.3f32).sin_cos();
     let a = [ca * side, sa * side];
     // the rhomb's acute angle, about 78° (calcite's cleavage)
     let ang = -0.3 + 78f32.to_radians();
     let b = [ang.cos() * side * 0.8, ang.sin() * side * 0.8];
     let corner = |u: f32, k: f32| [c[0] + a[0] * u + b[0] * k, c[1] + a[1] * u + b[1] * k];
-    let rh = [
-        corner(-0.5, -0.5),
-        corner(0.5, -0.5),
-        corner(0.5, 0.5),
-        corner(-0.5, 0.5),
-    ];
-    // the card under it, then the crystal's faces: clear spar over white, a little grey
-    let under = [
-        corner(-0.62, -0.62),
-        corner(0.62, -0.62),
-        corner(0.62, 0.62),
-        corner(-0.62, 0.62),
-    ];
-    stand.piece(&under, c, -0.3, paper(100.0));
-    stand.piece(&rh, c, -0.3, grey(0.8, 101.0));
+    let quad = |s: f32| [corner(-s, -s), corner(s, -s), corner(s, s), corner(-s, s)];
+    let rh = quad(0.5);
+    let lit = v.sighted.map_or(9.0, |(t0, _, _)| (v.t - t0) as f32);
+    // the sighting's flare: long rays of foil round the stone, laid out and then taken in
+    if lit < 1.2 {
+        let reach = (lit / 0.25).min(1.0);
+        stand.thin = ((lit - 0.7) / 0.5).clamp(0.0, 1.0);
+        stand.wobble = 0.4;
+        for k in 0..20 {
+            let t = k as f32 * std::f32::consts::TAU / 20.0 + 0.1;
+            let (s, co) = t.sin_cos();
+            let long = if k % 2 == 0 { 1.0 } else { 0.7 };
+            let p = [c[0] + co * side * 0.55, c[1] + s * side * 0.45];
+            let q = [
+                c[0] + co * side * (0.55 + 0.6 * long * reach),
+                c[1] + s * side * (0.45 + 0.6 * long * reach),
+            ];
+            stand.piece(&bar(p, q, 4.0 * eye.ppp), p, 0.0, foil(130.0 + k as f32));
+        }
+        stand.wobble = 1.0;
+        stand.thin = 0.0;
+    }
+    // the card under it, then the crystal: clear spar over white
+    stand.piece(&quad(0.62), c, -0.3, paper(100.0));
+    stand.piece(&rh, c, -0.3, paper(101.0));
     stand.wobble = 0.35;
     for i in 0..4 {
         stand.piece(
@@ -440,50 +433,29 @@ fn stone(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         );
     }
     stand.wobble = 1.0;
-    // a sighting: the stone framed in foil a moment, and its two images alight
-    let lit = v.sighted.map_or(9.0, |(t0, _, _)| (v.t - t0) as f32);
-    if lit < 0.7 {
-        let big = [
-            corner(-0.75, -0.75),
-            corner(0.75, -0.75),
-            corner(0.75, 0.75),
-            corner(-0.75, 0.75),
-        ];
-        stand.wobble = 0.35;
-        for i in 0..4 {
+    // the dot's two images, along the crystal's long diagonal: darker the brighter its image
+    let d = [(a[0] + b[0]) * 0.17, (a[1] + b[1]) * 0.17];
+    let r = w * 0.062;
+    let matched = v.matched;
+    for (k, s) in [(0usize, -1.0f32), (1, 1.0)] {
+        let tone = 1.0 - 1.25 * v.images[k] as f32;
+        let p = [c[0] + d[0] * s, c[1] + d[1] * s];
+        if matched || lit < 0.7 {
+            // matched: a ring of foil round each dot, thicker as the hold builds
+            let hold = if lit < 0.7 { 1.0 } else { v.hold as f32 };
+            let rr = r * (1.25 + 0.35 * hold);
             stand.piece(
-                &bar(big[i], big[(i + 1) % 4], 5.0 * eye.ppp),
-                big[i],
+                &ellipse(p, [rr, rr], 30, 0.0),
+                p,
                 0.0,
-                foil(105.0 + i as f32),
+                foil(112.0 + k as f32),
             );
         }
-        stand.wobble = 1.0;
-    }
-    // the dot's two images, along the crystal's long diagonal
-    let d = [(a[0] + b[0]) * 0.17, (a[1] + b[1]) * 0.17];
-    let r = w * 0.058;
-    for (k, s) in [(0usize, -1.0f32), (1, 1.0)] {
-        let tone = 0.9 - 0.82 * v.images[k] as f32;
-        let p = [c[0] + d[0] * s, c[1] + d[1] * s];
         stand.piece(
             &ellipse(p, [r, r], 30, 0.0),
             p,
             0.0,
-            grey(tone.clamp(0.05, 0.95), 110.0 + k as f32),
+            grey(tone.clamp(0.03, 0.9), 110.0 + k as f32),
         );
     }
-    // the hold: a comb of foil along the top edge, a tooth for each step nearer a sighting
-    let teeth = (v.hold * 12.0).round() as usize;
-    stand.wobble = 0.3;
-    for k in 0..teeth.min(12) {
-        let u = (k as f32 + 0.5) / 12.0;
-        let p = [
-            rh[0][0] + (rh[1][0] - rh[0][0]) * u,
-            rh[0][1] + (rh[1][1] - rh[0][1]) * u,
-        ];
-        let q = [p[0] - b[0] * 0.18, p[1] - b[1] * 0.18];
-        stand.piece(&bar(p, q, 2.2 * eye.ppp), p, 0.0, foil(120.0 + k as f32));
-    }
-    stand.wobble = 1.0;
 }

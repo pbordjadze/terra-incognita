@@ -3,14 +3,15 @@
 //! polarised light the two are equally dark only when the stone lies along the line to the sun. Turn the
 //! phone (or drag) until they match and hold it there: a sighting, from which the navigator knows west, and
 //! the steersman holds that course by the swell. The swell veers; sight again. Where the ship meets
-//! Greenland's coast is the player's mark, by the landing at 61° N; pass the phone on (`voyage.rs`).
+//! Greenland's coast is the player's mark, its ship off the coast near Hvarf, the landing at 61° N, or far
+//! from it; pass the phone on (`voyage.rs`, `coast.rs`).
 //!
 //! Shot as Viking Eggeling and Erna Niemeyer shot Diagonal-Symphonie (Berlin, 1924): white paper and tin foil
-//! cut out and laid on black card, a frame at a time (`cut.rs`, `deck.rs`, `ship.rs`, `chart.rs`,
+//! cut out and laid on black card, a frame at a time (`cut.rs`, `deck.rs`, `ship.rs`, `coast.rs`,
 //! `camera.rs`); heard on Jörg Mager's Elektrophon (`sound.rs`).
 
 pub mod camera;
-pub mod chart;
+pub mod coast;
 pub mod cut;
 pub mod deck;
 pub mod eye;
@@ -194,6 +195,7 @@ impl Toy for Sunstone {
                 if self.finger.is_none() {
                     self.finger = Some((e.id, e.x));
                     self.helm.finger = true;
+                    self.ears.touched.add(1.0);
                     if let Phase::Ashore(_) = self.voyage.phase {
                         self.helm.next = true;
                     }
@@ -284,15 +286,17 @@ impl Toy for Sunstone {
                         deck::lay(&mut self.stand, &eye, &self.voyage, &scene);
                     } else {
                         let grow = ((since - 0.9) / (CHART as f32 - 0.9)).clamp(0.0, 1.0);
-                        let drop = ((since - CHART as f32 - 0.6) / 1.2).clamp(0.0, 1.0);
-                        chart::lay(
-                            &mut self.stand,
-                            self.size,
-                            self.ppp as f32,
-                            &self.voyage,
-                            grow,
-                            drop,
-                        );
+                        let drop = ((since - CHART as f32 - 0.3) / 1.4).clamp(0.0, 1.0);
+                        // looking west to Greenland from off its coast
+                        let mut eye = Eye::new(self.size, self.ppp as f32, 270.0, 270.0, 0.0, 0.0);
+                        eye.hy = self.size[1] * 0.5;
+                        let scene = Scene {
+                            clouds: &self.clouds,
+                            sea: self.sea,
+                            t: self.t,
+                            still: self.still,
+                        };
+                        coast::lay(&mut self.stand, &eye, &self.voyage, &scene, grow, drop);
                     }
                 }
             }

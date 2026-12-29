@@ -52,10 +52,13 @@ What the toy rests on, what is measured and what is drawn. Every page below was 
   been turned this crossing. All invented, tuned so that a navigator who sights every five seconds within
   half a degree lands about 60 km from the landing, one who sights every fifteen within 3.5° about
   120 km, and a ship no one navigates about 870 km off, never nearer than about 390 km (`voyage.rs`'s
-  test, 24 crossings each).
+  test, 24 crossings each). A ship that ends more than 260 km up or down the coast from Hvarf, south of
+  Cape Farewell, or still at sea is drawn lost, in fog: every ship no one navigates is.
+- **The landfall.** Hvarf's place is taken as Greenland's east coast at 61° N (where it was is argued;
+  the paper names it the goal). Its cairn of foil and three turf houses are drawn, not a record of the
+  place; the coast from the sea is a frieze of cut peaks before the inland ice, the cape on the left.
 - **The coasts** (`geo.rs`) are drawn by hand from the charts to a few kilometres; heights are the named
-  summits and glaciers', drawn eight times their height over the horizon; the chart is stretched north to
-  south in its upper strip. The ship is a knarr of about 16 m, its shape drawn, not measured. The
+  summits and glaciers', drawn eight times their height over the horizon. The ship is a knarr of about 16 m, its shape drawn, not measured. The
   overcast's clouds and their grey paper are ours: Eggeling's film has no clouds.
 
 ## The look: Diagonal-Symphonie
@@ -73,10 +76,10 @@ As built (`cut.rs`, `paper.wgsl`, `camera.rs`, `print.wgsl`): every frame is lai
 from pieces of white paper, tin foil and (ours) grey paper, cut with short straight scissor cuts (Lökbatan's
 and Pisa's cutting code); foil's crumpled facets catch the stand's lamps, a little differently each time it
 is laid; eighteen exposures a second, each printed as black-and-white silent film (soft lens, halation round
-the foil's highlights, the print's curve, silver grain, dust, a running scratch, the gate's weave and a
+the foil's highlights, the print's curve, silver grain, dust, the gate's weave and a
 flicker kept within ±1.2%). The swell is drawn as Eggeling drew: combs of parallel lines; the stem post a
 harp of three curves; things appear and go piece by piece (the sun ray by ray, the sun's line on the sea
-segment by segment, the chart and its tracks laid and the crossing taken off the card a piece at a time),
+segment by segment, the coast laid and the crossing taken off the card a piece at a time),
 as his figures grow and recede.
 
 ## The sound: the Elektrophon

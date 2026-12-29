@@ -4,8 +4,8 @@
 //!
 //! `cd toys && cargo run --release -p sunstone --example plans -- sunstone/plans`
 //!
-//! Writes `start.json` (one careful crossing, filmed with sound, then the chart), `pass.json` (three
-//! crossings: a careful navigator, a careless one, then the phone left alone; stills of each chart) and
+//! Writes `start.json` (one careful crossing, filmed with sound, then the landfall), `pass.json` (three
+//! crossings: a careful navigator, a careless one, then the phone left alone; stills of each landfall) and
 //! `drag.json` (the touch way: the first sightings by a finger). `PLANS_DEBUG=1` prints each sighting,
 //! `PLANS_TRACE=1` the navigator's hand a few times a second.
 
@@ -30,7 +30,7 @@ struct Style {
 }
 
 enum Doing {
-    /// Looking at the course post until it is time to sight again.
+    /// Looking ahead until it is time to sight again.
     Watch(f64),
     /// Turning past the sun's line (overshoot), then back onto it, then holding.
     Sweep {
@@ -207,7 +207,7 @@ fn play(
                     if i + 1 == styles.len() {
                         break;
                     }
-                    // the next player takes the phone with a touch once the chart is laid
+                    // the next player takes the phone with a touch once the coast is laid
                     let _ = write!(events, ", {{\"t\": {t:.4}, \"tap\": [200, 300]}}");
                     helm.finger = true;
                     helm.next = true;
@@ -273,7 +273,7 @@ fn main() {
     let end = play(&mut v, &[careful], 18.0, &mut ev, &mut ashore, &mut sights);
     let a = ashore[0];
     let start = format!(
-        "{{\"_\": \"Played by the compass: a navigator turns the phone past the sun's line and back until the stone's two dots match, holds still for the sighting, then looks back to the course post; again every few seconds of the day. The ship comes ashore and the chart is laid: the track, its sightings and the mark by the star at 61 N. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 18, \"events\": [{ev}], \"film\": {{\"from\": 0, \"to\": {:.1}, \"every\": 0.0556}}, \"shots\": [{{\"t\": 1.0, \"name\": \"dawn\"}}, {{\"t\": {:.1}, \"name\": \"sighting\"}}, {{\"t\": 18.0, \"name\": \"noon\"}}, {{\"t\": {:.1}, \"name\": \"ashore\"}}, {{\"t\": {:.1}, \"name\": \"chart\"}}], \"audio\": true}}\n",
+        "{{\"_\": \"Played by the compass: a navigator turns the phone past the sun's line and back until the stone's two dots match, holds still for the sighting (the dots ringed in foil, a burst of rays, the sun shown a moment), then looks ahead; again every few seconds of the day. The ship comes ashore and the coast is laid: Greenland from the sea, the cairn at Hvarf, and the ship come in big and sailed down to its place near the cairn. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 18, \"events\": [{ev}], \"film\": {{\"from\": 0, \"to\": {:.1}, \"every\": 0.0556}}, \"shots\": [{{\"t\": 1.0, \"name\": \"dawn\"}}, {{\"t\": {:.1}, \"name\": \"sighting\"}}, {{\"t\": 18.0, \"name\": \"noon\"}}, {{\"t\": {:.1}, \"name\": \"ashore\"}}, {{\"t\": {:.1}, \"name\": \"landfall\"}}], \"audio\": true}}\n",
         end + 0.5,
         end + 0.5,
         // just after the first sighting: the sun's disc cut and growing, the stone's frame lit
@@ -298,7 +298,7 @@ fn main() {
     for (i, t) in ashore.iter().enumerate() {
         let _ = write!(
             shots,
-            "{}{{\"t\": {:.1}, \"name\": \"chart-{}\"}}",
+            "{}{{\"t\": {:.1}, \"name\": \"landfall-{}\"}}",
             if i > 0 { ", " } else { "" },
             t + 5.0,
             i + 1
@@ -312,7 +312,7 @@ fn main() {
         .collect();
     eprintln!("pass: {}", offs.join(", "));
     let pass = format!(
-        "{{\"_\": \"Pass the phone: a careful navigator (a sighting every few seconds, held close), then a careless one (seldom, a few degrees out), then no one at all; each crossing's chart keeps the earlier marks, and the ship no one navigated lands far off. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 12, \"events\": [{ev}], \"shots\": [{{\"t\": 20.0, \"name\": \"careful\"}}, {shots}]}}\n",
+        "{{\"_\": \"Pass the phone: a careful navigator (a sighting every few seconds, held close), then a careless one (seldom, a few degrees out), then no one at all; each landfall keeps the earlier ships off the coast, each with its sign on its sail, and the ship no one navigated is lost far from the cairn, heeled over in fog. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {:.1}, \"fps\": 12, \"events\": [{ev}], \"shots\": [{{\"t\": 20.0, \"name\": \"careful\"}}, {shots}]}}\n",
         end + 0.5
     );
     std::fs::write(format!("{dir}/pass.json"), pass).expect("write pass.json");
@@ -387,7 +387,7 @@ fn drag(dir: &str, style: Style) {
         }
     }
     let plan = format!(
-        "{{\"_\": \"The touch way: a finger drags the scene (drag left and the eye turns right) past the sun's line and back until the stone's two dots match, and holds; then back to the course post. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": 16, \"fps\": 18, \"events\": [{ev}], \"shots\": [{{\"t\": 1.5, \"name\": \"before\"}}, {{\"t\": 3.6, \"name\": \"sighted\"}}, {{\"t\": 9.0, \"name\": \"again\"}}, {{\"t\": 15.5, \"name\": \"after\"}}], \"audio\": true}}\n"
+        "{{\"_\": \"The touch way: a finger drags the scene (drag left and the eye turns right) past the sun's line and back until the stone's two dots match, and holds: the dots ringed in foil, a burst of rays. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": 16, \"fps\": 18, \"events\": [{ev}], \"shots\": [{{\"t\": 1.5, \"name\": \"before\"}}, {{\"t\": 3.6, \"name\": \"sighted\"}}, {{\"t\": 9.0, \"name\": \"again\"}}, {{\"t\": 15.5, \"name\": \"after\"}}], \"audio\": true}}\n"
     );
     std::fs::write(format!("{dir}/drag.json"), plan).expect("write drag.json");
 }
