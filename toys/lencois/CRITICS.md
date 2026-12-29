@@ -66,3 +66,30 @@ of an unsourced "east of São Luís".
 
 Round 3's evidence: `toy-batch-ten/lencois/r3/` (the same set: the start film, the year's time-lapse, the
 pitch and four stills; the films 1080 wide).
+
+## Round 3 (run by the thread)
+
+Verdict: now it is the place and it is happening; the far pools filling row by row is the best thing here.
+Ship: no, but only just; with fixes 1-2 (small), yes. Fixes ranked: (1) smooth the stair-stepped light lining
+edge where the lagoon meets the clay; (2) keep each cloud's grey belly inside its puffs (a flat grey ellipse
+poked out like a pasted disc); (3) give the far ridges' lines and shadow strokes the near line's slight boil;
+(4) vary the far pools' shores (all one black half-moon) or glaze wet sand around them; (5) words: the rules
+said "fish swim in" from rivers, but the star is a traíra waking from the clay; "Maranhão, Brazil" appeared in
+both the place label's title and subtitle; check the composer credit against SOURCES.md.
+
+Changed: (1) had two causes, both fixed: the wet sand's glaze ran a little into the clay and its strokes'
+round ends left teeth along the clay's top, so the clay's top is now laid again over the wet sand (its paint
+and its line, inked anew each drawing); and under the water the glaze stopped short of the floor, leaving a
+pale stepped strip of dry sand under the lagoon, so it now reaches the floor. (2) The belly ellipse is gone:
+each puff is grey and its white laid over its top, so the grey lies inside the puffs' outline. (3) The far
+crests' lines are cels now, inked each drawing where no nearer dune stands in front, so they boil as the near
+line does; the lee shadow strokes stay painted once (as cels they would paint over the nearer rows). (4) Each
+far pool has wet sand at its shore, its own breadth and wavering, above the water or, where the water reaches
+the far crest, as a strip under the crest, so the pools' tops are no longer one flat line; a row's wet sand is
+laid before its water so no pool's sand lies over its neighbour's. (5) The rules now say "A traíra sleeps out
+the dry months buried in the mud and wakes when the water comes back. At the height of the rains, the river
+brings small fish in." (the Wikipedia line on the wolf fish in SOURCES.md); the place label is "Lençóis
+Maranhenses, Brazil" over "A national park of white dunes and rain lagoons in Maranhão"; "Elio Latini" is
+SOURCES.md's (Guerrini: *Jabuti* by Elio Latini, Anélio's brother), unchanged.
+
+Closed: this was the third round (the loop's limit). Final evidence: `toy-batch-ten/lencois/final/`.
