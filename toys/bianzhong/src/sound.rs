@@ -38,6 +38,8 @@ struct Cmd {
 }
 
 const INBOX: usize = 64;
+/// How near its time a painted player's strike is taken over by a finger on the same bell (seconds).
+pub const TAKEN_S: f64 = 0.3;
 
 struct Inbox {
     cmds: [Cmd; INBOX],
@@ -333,6 +335,16 @@ impl Voices {
         let offset = self.offset.unwrap_or(0.0);
         for c in got.into_iter().flatten() {
             if c.at.is_nan() {
+                // a finger on a bell takes the strike a painted player was about to make on it
+                if let What::Bell { i, .. } = c.what {
+                    let now = self.clock;
+                    for p in self.pending.iter_mut() {
+                        if matches!(*p, Some((at, What::Bell { i: j, .. })) if j == i && (at - now).abs() < TAKEN_S)
+                        {
+                            *p = None;
+                        }
+                    }
+                }
                 self.act(c.what);
             } else if let Some(p) = self.pending.iter_mut().find(|p| p.is_none()) {
                 *p = Some((c.at + offset, c.what));
@@ -461,7 +473,7 @@ impl Synth for Voices {
             // a gentle high shelf off the top, as a room's air takes it
             self.hi[0] = rest(self.hi[0] + 0.6 * (l - self.hi[0]));
             self.hi[1] = rest(self.hi[1] + 0.6 * (r - self.hi[1]));
-            let (l, r) = (soft(self.hi[0] * 0.55), soft(self.hi[1] * 0.55));
+            let (l, r) = (soft(self.hi[0] * 0.66), soft(self.hi[1] * 0.66));
             let o = &mut out[fr * ch..fr * ch + ch];
             if ch >= 2 {
                 o[0] = l;

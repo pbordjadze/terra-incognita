@@ -240,7 +240,7 @@ impl Rack {
         let top = (h * 0.11).clamp(10.0, 120.0);
         let foot = (h * 0.12).clamp(8.0, 130.0);
         let body = (h - top - foot).max(10.0);
-        let tiers = [body * 0.40, body * 0.60];
+        let tiers = [body * 0.31, body * 0.69];
         let mut places = Vec::with_capacity(COUNT);
         let mut beams = [0.0; 2];
         let mut gaps = [0.0; 2];

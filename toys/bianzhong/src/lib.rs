@@ -174,6 +174,10 @@ impl Bianzhong {
     }
 
     fn strike_now(&mut self, i: usize, x: f32, force: f32, t: f64) {
+        // the painted player about to strike this bell leaves it to the finger
+        self.due.retain(
+            |&(at, n)| !matches!(n, Some(n) if n.bell == i && (at - t).abs() < sound::TAKEN_S),
+        );
         self.sound.now(What::Bell {
             i,
             x,

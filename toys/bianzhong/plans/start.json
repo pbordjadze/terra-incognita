@@ -1,1 +1,5 @@
-{ "_": "Left alone from the opening: the painted players strike a phrase on the bells, the drum on its first beat, then answer it themselves on the next bar; the scrolls of sound curl out of each struck point.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24, "events": [], "shots": [0.1, 1.6, 7.0], "film": {"from": 0.0, "to": 12.0, "every": 0.0417}, "audio": true }
+{ "_": "The opening, untouched for its first four seconds: the painted players strike a phrase, the drum on its first beat, and sound scrolls curl out of each struck point. Then a finger answers three phrases on the middle tier, in time, while the bass answers itself; each answer held paints a yellow ring by the drum, the third with a side stroke.", "size": [1179, 2556], "ppp": 3, "seconds": 23, "fps": 24,
+  "events": [ {"t": 4.95, "tap": "bell3"}, {"t": 5.74, "tap": "bell4"},
+              {"t": 12.05, "tap": "bell3"}, {"t": 12.45, "tap": "bell4"}, {"t": 12.84, "tap": "bell3"},
+              {"t": 19.16, "tap": "bell0"}, {"t": 19.55, "tap": "bell1"}, {"t": 19.95, "tap": "side2"}, {"t": 20.34, "tap": "bell4"} ],
+  "shots": [0.1, 1.6, 5.0, 22.8], "film": {"from": 0.0, "to": 23.0, "every": 0.0417}, "audio": true }
