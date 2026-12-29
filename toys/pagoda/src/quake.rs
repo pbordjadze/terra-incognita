@@ -41,7 +41,7 @@ const WAIT: f32 = 7.0;
 /// The hardest shake the pagoda holds, with its pillar and joints (g): past every quake on the scale.
 const HOLDS: f32 = 2.45;
 /// The joints' damage a second for each g past what they hold.
-const BREAKING: f32 = 1.2;
+const BREAKING: f32 = 2.0;
 /// Tiles on the eaves at the start (each roof's four corners and between).
 pub const TILES: usize = 40;
 
@@ -409,7 +409,7 @@ impl Quake {
         }
         if over > 0.0 {
             let before = self.damage;
-            self.damage += (over * BREAKING + 0.1) * h;
+            self.damage += (over * BREAKING + 0.2) * h;
             if (before * 4.0).floor() < (self.damage * 4.0).floor() {
                 self.heard.cracked = true;
             }

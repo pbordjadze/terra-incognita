@@ -9,7 +9,9 @@
 //! simulation; nothing recorded.
 
 use std::sync::{Arc, Mutex};
-use toy_kit::voice::{pan, put, rest, settled, soft, Ear, Noise, OnePole, Pink, Strike, Svf};
+use toy_kit::voice::{
+    pan as pan_of, put, rest, settled, soft, Ear, Noise, OnePole, Pink, Strike, Svf,
+};
 use toy_kit::Synth;
 
 #[derive(Clone, Copy, Debug)]
@@ -73,7 +75,9 @@ struct Mode {
     c: f32,
     s: f32,
     k: f32,
-    pan: f32,
+    /// its place between the ears: the gains, worked out once at the strike
+    gl: f32,
+    gr: f32,
 }
 
 impl Mode {
@@ -83,7 +87,7 @@ impl Mode {
         self.s = w.sin();
         self.k = (-6.9 / (decay.max(0.01) * sr)).exp();
         self.re += amp;
-        self.pan = pan;
+        (self.gl, self.gr) = pan_of(pan);
     }
     #[inline]
     fn tick(&mut self) -> f32 {
@@ -103,7 +107,8 @@ struct Wood {
     f2: Svf,
     hz: f32,
     gain: f32,
-    pan: f32,
+    gl: f32,
+    gr: f32,
 }
 
 const MODES: usize = 48;
@@ -202,7 +207,7 @@ impl Sound {
         w.env.start(0.0008, decay);
         w.hz = hz;
         w.gain = gain;
-        w.pan = pan;
+        (w.gl, w.gr) = pan_of(pan);
     }
 
     fn great_bell(&mut self, amp: f32) {
@@ -321,9 +326,8 @@ impl Sound {
             let a = settled(w.f.tick(x, w.hz, 0.06, sr).band);
             let b = settled(w.f2.tick(x, w.hz * 2.7, 0.12, sr).band);
             let y = (a * 2.4 + b * 0.8) * e * w.gain;
-            let (pl, pr) = pan(w.pan);
-            l += y * pl;
-            r += y * pr;
+            l += y * w.gl;
+            r += y * w.gr;
         }
         (l, r)
     }
@@ -335,9 +339,8 @@ impl Sound {
                 continue;
             }
             let y = m.tick();
-            let (pl, pr) = pan(m.pan);
-            l += y * pl;
-            r += y * pr;
+            l += y * m.gl;
+            r += y * m.gr;
         }
         (l, r)
     }

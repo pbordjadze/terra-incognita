@@ -2,5 +2,5 @@
   "events": [ { "t": 0.5, "tap": "switches" }, { "t": 0.8, "switch": [0, false] },
     { "t": 1.5, "shaking": 2.0, "for": 8 },
     { "t": 20.0, "switch": [0, true] }, { "t": 20.2, "switch": [1, false] },
-    { "t": 21.0, "shaking": 2.0, "for": 8 } ],
-  "shots": [ { "t": 0.7, "name": "open" }, { "t": 4.0, "name": "no-pillar" }, { "t": 9.0, "name": "down" }, { "t": 24.0, "name": "rigid" }, { "t": 29.0, "name": "rigid-down" } ] }
+    { "t": 21.0, "shaking": 2.0, "for": 12 } ],
+  "shots": [ { "t": 0.7, "name": "open" }, { "t": 4.0, "name": "no-pillar" }, { "t": 9.0, "name": "down" }, { "t": 24.0, "name": "rigid" }, { "t": 34.0, "name": "rigid-down" } ] }

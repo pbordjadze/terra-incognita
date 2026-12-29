@@ -516,7 +516,7 @@ fn drum(k: &mut Knife, v: &View, q: &Quake) {
     let amp = (y1 - y0) * 0.45;
     let dx = (x1 - x0 - v.s) / DRUM as f32;
     let at = |i: usize| {
-        let a = (q.drum[i] / 14.0).clamp(-1.0, 1.0);
+        let a = (q.drum[i] / 24.0).clamp(-1.0, 1.0);
         [x0 + v.s * 0.5 + i as f32 * dx, mid - a * amp]
     };
     for i in 1..DRUM {
@@ -536,15 +536,16 @@ fn numerals(k: &mut Knife, f: &Frame) {
             let h = v.s * 3.2;
             let t = format!("{:.1}", q.m);
             let w = number_width(h, &t);
-            let c = [v.size[0] * 0.5 + v.s * 1.4, top + h * 0.5];
+            let sky = (v.base[1] - TOP * v.s) * 0.5;
+            let c = [v.size[0] * 0.5 + v.s * 1.4, sky.max(h * 0.6)];
             mon(
                 k,
-                [c[0] - w * 0.5 - v.s * 2.4, c[1]],
-                v.s * 1.0,
+                [c[0] - w * 0.5 - h * 0.45, c[1]],
+                h * 0.2,
                 q.who(),
                 BLACK,
             );
-            number(k, [c[0] - w * 0.5, top], h, &t, RED);
+            number(k, [c[0] - w * 0.5, c[1] - h * 0.5], h, &t, RED);
         }
         Phase::History { .. } => {
             if let Some((year, m)) = q.history() {
@@ -576,40 +577,34 @@ fn numerals(k: &mut Knife, f: &Frame) {
 fn payoff(k: &mut Knife, f: &Frame, t: f32) {
     let v = &f.v;
     let q = f.q;
-    // big in the middle for most of it, then shrinking down onto the scale
+    // the live numerals grow big in the sky over the spire, hold, then shrink down onto the scale
     let fly = ease((t - 2.7) / 0.8);
-    let grow = ease(t / 0.25);
-    let h = v.s * 5.5 * (1.0 - fly * 0.85) * (0.6 + 0.4 * grow);
+    let grow = ease(t / 0.35);
+    let h = v.s * (3.2 + 2.6 * grow) * (1.0 - fly * 0.8);
     let text = format!("{:.1}", q.m);
     let w = number_width(h, &text);
-    let home = [v.size[0] * 0.5, v.size[1] * 0.42];
+    let sky = (v.base[1] - TOP * v.s) * 0.5;
+    let home = [v.size[0] * 0.5 + v.s * 1.4, sky.max(h * 0.6)];
     let mark = [v.scale_x() + v.s * 3.0, v.scale_y(q.m)];
     let c = [
         home[0] + (mark[0] - home[0]) * fly,
         home[1] + (mark[1] - home[1]) * fly,
     ];
     let felled = q.damage >= 1.0;
-    // a plate cut clear behind the numerals, so they read over the pagoda
-    let pad = h * 0.28;
-    let plate = [
-        [c[0] - w * 0.5 - pad - h * 0.55, c[1] - h * 0.5 - pad],
-        [c[0] + w * 0.5 + pad, c[1] - h * 0.5 - pad],
-        [c[0] + w * 0.5 + pad, c[1] + h * 0.5 + pad],
-        [c[0] - w * 0.5 - pad - h * 0.55, c[1] + h * 0.5 + pad],
-    ];
-    k.fill(&plate, CLEAR);
     let best = !felled && q.marks.iter().filter(|m| !m.felled).all(|m| m.m <= q.m);
+    let mc = [c[0] - w * 0.5 - h * 0.45, c[1]];
     if best {
-        k.disc([c[0] + h * 0.1, c[1]], h * 0.62, RED);
+        k.disc(mc, h * 0.34, RED);
     }
-    let ink = if best || felled { BLACK } else { RED };
-    number(k, [c[0] - w * 0.5 + h * 0.2, c[1] - h * 0.5], h, &text, ink);
-    mon(
-        k,
-        [c[0] - w * 0.5 - h * 0.25, c[1]],
-        h * 0.2,
-        q.who_was(),
-        BLACK,
-    );
-    let _ = STOREYS;
+    mon(k, mc, h * 0.2, q.who_was(), BLACK);
+    if felled {
+        k.line(
+            [mc[0] - h * 0.26, mc[1] + h * 0.22],
+            [mc[0] + h * 0.26, mc[1] - h * 0.22],
+            h * 0.035,
+            BLACK,
+        );
+    }
+    let ink = if felled { BLACK } else { RED };
+    number(k, [c[0] - w * 0.5, c[1] - h * 0.5], h, &text, ink);
 }

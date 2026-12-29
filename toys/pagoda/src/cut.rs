@@ -110,9 +110,9 @@ impl<'a> Knife<'a> {
             }
             let row = &mut xs[..k];
             row.sort_by(|a, b| a.total_cmp(b));
-            for pair in row.chunks_exact(2) {
+            for &[a, b] in row.as_chunks::<2>().0 {
                 let r = step * 0.62;
-                self.p.line([pair[0] + r, y], [pair[1] - r, y], r, 0.6, ink);
+                self.p.line([a + r, y], [b - r, y], r, 0.6, ink);
             }
             y += step;
         }
