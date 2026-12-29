@@ -80,6 +80,13 @@ pub struct Waterdrum {
     drawn: Option<i64>,
     strokes: u64,
     seen_strokes: u64,
+    /// the drawing's moment, kept for the frame: the pool as it was, the cues, the hands
+    shown: Pool,
+    cues: surface::Cues,
+    lifts: [(f64, f64); 4],
+    shadows: Vec<([f64; 2], f64)>,
+    shown_t: f64,
+    dirty: bool,
     slot: i64,
     keys: i64,
 }
@@ -104,17 +111,30 @@ impl Waterdrum {
         self.strokes += 1;
     }
 
-    fn draw_sheets(&mut self, ctx: &mut Ctx) {
+    /// The drawing's moment: the pool, the cues and the hands as they are now.
+    fn snapshot(&mut self) {
         let t = self.t;
+        self.shown.splashes.clone_from(&self.pool.splashes);
+        self.shown.wake.clone_from(&self.pool.wake);
+        self.shown.hands = self.pool.hands;
+        self.cues.take(&self.band);
+        for s in 0..4 {
+            self.lifts[s] = self.pool.lift(s, t, self.band.next_strike(s, t));
+        }
+        self.shown_t = t;
+        self.dirty = true;
+    }
+
+    fn draw_sheets(&mut self, ctx: &mut Ctx) {
+        let t = self.shown_t;
         let k = self.ppp * SHEET;
         let seed = if self.still { 3 } else { self.drawing as u64 };
         let women_y = ((self.sheet_size[1] - GAP) / 2 + GAP) as f64;
-        let mut lifts = [(0.0, 0.0); 4];
-        let mut shadows = Vec::with_capacity(8);
-        for (s, l) in lifts.iter_mut().enumerate() {
-            *l = self.pool.lift(s, t, self.band.next_strike(s, t));
-            let (h, _) = women::hands(&self.pool, s, l.0, l.1);
-            shadows.extend(h.iter().map(|&p| (p, l.0)));
+        let lifts = self.lifts;
+        self.shadows.clear();
+        for (s, l) in lifts.iter().enumerate() {
+            let (h, _) = women::hands(&self.shown, s, l.0, l.1);
+            self.shadows.extend(h.iter().map(|&p| (p, l.0)));
         }
         let mut c = Crayon {
             painter: &mut self.painter,
@@ -124,10 +144,10 @@ impl Waterdrum {
             sheet: Sheet::Water,
             wobble: if self.still { 0.0 } else { 0.45 },
         };
-        surface::draw(&mut c, &self.pool, &self.band, t, &shadows);
+        surface::draw(&mut c, &self.shown, &self.cues, t, &self.shadows);
         c.sheet = Sheet::Women;
         for (s, &(z, throw)) in lifts.iter().enumerate() {
-            women::woman(&mut c, &self.pool, s, z, throw, PART[s]);
+            women::woman(&mut c, &self.shown, s, z, throw, PART[s]);
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -211,6 +231,12 @@ impl Toy for Waterdrum {
             drawn: None,
             strokes: 0,
             seen_strokes: 0,
+            shown: Pool::new(pts),
+            cues: surface::Cues::default(),
+            lifts: [(0.0, 0.0); 4],
+            shadows: Vec::with_capacity(8),
+            shown_t: 0.0,
+            dirty: false,
             slot: i64::MIN,
             keys: 0,
         })
@@ -228,6 +254,7 @@ impl Toy for Waterdrum {
         self.camera = Backdrop::textured(&ctx.gpu, "waterdrum camera", CAMERA, &self.sheets.view);
         let pts = self.points();
         self.pool.resize(pts);
+        self.shown = Pool::new(pts);
         self.fingers.clear();
         self.drawn = None;
     }
@@ -295,7 +322,7 @@ impl Toy for Waterdrum {
         }
     }
 
-    fn update(&mut self, ctx: &mut Ctx, t: f64, _dt: f64) {
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, _dt: f64) {
         self.t = t;
         self.sound.clock(t);
         self.band.update(t);
@@ -335,15 +362,19 @@ impl Toy for Waterdrum {
             self.keys = (self.keys + 1).min(15);
         }
         self.drawing = slot * 16 + self.keys;
-        // the sheets are drawn as the drawing changes, from the state now: what a frame shows never hangs
-        // on when it is drawn
+        // each drawing is of the state as it changes, kept for the frame to draw: what a frame shows never
+        // hangs on when it is drawn
         if self.drawn != Some(self.drawing) {
-            self.draw_sheets(ctx);
+            self.snapshot();
             self.drawn = Some(self.drawing);
         }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        if self.dirty {
+            self.draw_sheets(ctx);
+            self.dirty = false;
+        }
         let e = (self.t * FRAMES).floor();
         let k = if self.still { 0.0 } else { 1.0 };
         let mut r = Rng::new(e as u64 ^ 0xFEED);

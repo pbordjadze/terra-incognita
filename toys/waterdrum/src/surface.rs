@@ -4,7 +4,7 @@
 //! running out and crossing, the drops coming down with their own small rings, a hand's wake, and the
 //! flowers that float in to a played woman's hands on her pulses.
 
-use crate::band::{Band, BeatState};
+use crate::band::{Band, Beat, BeatState};
 use crate::crayon::{Crayon, Rgb, Rng};
 use crate::pool::{Pool, Splash, RING_SPEED};
 use crate::song::Kind;
@@ -207,19 +207,47 @@ fn drops(c: &mut Crayon, s: &Splash, age: f64, size: f64) {
     }
 }
 
+/// What the cues and the tally show, taken from the band as a drawing is made (so the sheet can be drawn
+/// later from it, exactly as it was).
+#[derive(Default)]
+pub struct Cues {
+    pub pulse: f64,
+    pub piece: bool,
+    pub on: [bool; 4],
+    pub beats: [Vec<Beat>; 4],
+    pub held: u32,
+}
+
+impl Cues {
+    pub fn take(&mut self, band: &Band) {
+        self.held = band.game.held().0;
+        self.on = band.joined;
+        match band.piece() {
+            Some(p) => {
+                self.piece = true;
+                self.pulse = p.clock.pulse;
+                for (mine, theirs) in self.beats.iter_mut().zip(&p.beats) {
+                    mine.clone_from(theirs);
+                }
+            }
+            None => self.piece = false,
+        }
+    }
+}
+
 /// The flowers floating in to a played woman's hands, one ring of petals for each of her pulses,
 /// closing on her hands as the pulse comes; struck, they leap away; missed, they sink.
-fn cues(c: &mut Crayon, pool: &Pool, band: &Band, t: f64) {
-    let Some(p) = band.piece() else {
+fn cues(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64) {
+    if !cues.piece {
         return;
-    };
-    let lead = 2.0 * p.clock.pulse;
+    }
+    let lead = 2.0 * cues.pulse;
     for s in 0..4 {
-        if !band.joined[s] {
+        if !cues.on[s] {
             continue;
         }
         let spot = pool.spot(s);
-        for b in &p.beats[s] {
+        for b in &cues.beats[s] {
             let ahead = b.t - t;
             let (r, press, lift) = match b.state {
                 BeatState::Waiting if ahead > 0.0 && ahead < lead => {
@@ -297,7 +325,7 @@ fn wake(c: &mut Crayon, pool: &Pool, t: f64) {
 }
 
 /// The whole water sheet for the drawing at `t`.
-pub fn draw(c: &mut Crayon, pool: &Pool, band: &Band, t: f64, shadows: &[([f64; 2], f64)]) {
+pub fn draw(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64, shadows: &[([f64; 2], f64)]) {
     let size = pool.size;
     shallows(c, size);
     caustics(c, size, t);
@@ -325,6 +353,6 @@ pub fn draw(c: &mut Crayon, pool: &Pool, band: &Band, t: f64, shadows: &[([f64; 
     for s in &pool.splashes {
         splash(c, s, t);
     }
-    cues(c, pool, band, t);
-    held(c, size, band.game.held().0, t);
+    self::cues(c, pool, cues, t);
+    held(c, size, cues.held, t);
 }
