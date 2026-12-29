@@ -3,29 +3,36 @@
 //! leave cards in the barrel and take ones addressed near home.
 //!
 //! The screen is a page of a whaler's log, kept as the mates kept theirs: no words, only carved stamps
-//! inked and pressed, a whale for one taken, flukes for one seen, a ship for one spoken. The bay is at the
-//! top (Floreana's profile, the barrel on its post, a ship at anchor when one lies there); each row below is
-//! a real day at the barrel, from the date alone (`log.rs`), the same for everyone. A reader takes a stamp
+//! inked and pressed, a whale for one taken, flukes for one seen, a ship for one spoken, the columns ruled
+//! and the dates written by the mate's pen (`pen.rs`). The bay is at the top (Floreana's profile, the bay's
+//! water and beach, the barrel on its post, a ship at anchor when one lies there); each row below is a real
+//! day at the barrel, from the date alone (`log.rs`), the same for everyone, the last today's, with the card
+//! tucked under it. A reader takes a stamp
 //! from the box, dips it, presses it on the card, and taps the barrel to leave the card for a friend: the
 //! card and when it was left ride in the link (`card.rs`). The friend finds the card as the real days since
-//! have carried it: still in the barrel, aboard a homeward ship for so many days, or home, its way written
-//! in the log's rows; and the card's stamps are pressed again, one by one.
+//! have carried it: before anything else it comes up out of the barrel or off the ship that took it
+//! (`find.rs`), already stamped, and is laid in the log at its day; then the log's rows tell its way: still
+//! in the barrel, aboard a homeward ship for so many days, or home.
 //!
 //! The stamps are carved as height fields (`carve.rs`), dipped and pressed on laid paper (`press.rs`); the
 //! keeper makes the presses (`keeper.rs`); `scene.rs` lays them out; `page.wgsl` shows the paper, the ink,
 //! the card and the box; `sound.rs` is the wood, the ink, the cask, the bell and the surf.
 
+pub mod bay;
 pub mod card;
 pub mod carve;
 pub mod designs;
+mod find;
 pub mod keeper;
 pub mod layout;
 pub mod log;
 pub mod noise;
+pub mod pen;
 pub mod press;
 pub mod render;
 mod scene;
 pub mod sound;
+mod words;
 
 use card::{Card, Imp};
 use designs::{IN_BOX, KINDS};
@@ -91,7 +98,11 @@ pub struct Barrel {
     posted: usize,
     share: Option<gift::Share>,
     rules: [bool; 3],
-    gaps: u32,
+    /// a card being found (coming out of the barrel or off a ship), and how far the box is in sight
+    find: Option<find::Find>,
+    tray_in: f32,
+    /// the pen's strokes still to make (the log's ruling and dates)
+    pen_work: std::collections::VecDeque<pen::Work>,
     shown_rows: Vec<log::Row>,
     sound: Sound,
     laid: bool,
@@ -115,6 +126,11 @@ impl Barrel {
         let (pts, ppp) = sizes_now(self.size, self.ppp);
         self.layout = Layout::new(pts, ppp, &self.sizes);
         self.keeper.fit = self.layout.fit;
+        self.sync_card();
+    }
+
+    /// The keeper told where the card lies now.
+    pub(crate) fn sync_card(&mut self) {
         self.keeper.layout_card = (
             self.layout.card,
             self.layout.card_half,
@@ -127,9 +143,13 @@ impl Barrel {
     }
 
     fn slot_at(&self, p: [f32; 2]) -> Option<usize> {
+        if self.tray_in < 0.9 {
+            return None;
+        }
+        let t = self.layout.tray_fit / self.layout.fit;
         (0..IN_BOX).find(|&i| {
             let c = self.layout.slots[i];
-            let h = self.size_of(KINDS[i]);
+            let h = self.size_of(KINDS[i]).map(|v| v * t);
             (p[0] - c[0]).abs() < h[0] * 0.5 + 3.0 && (p[1] - c[1]).abs() < h[1] * 0.5 + 10.0
         })
     }
@@ -190,6 +210,12 @@ impl Barrel {
             load: 0.8 + 0.2 * r.unit(),
         }
         .kept();
+        if held > 0.2 {
+            self.sound.hit(Hit::Bear {
+                weight: imp.weight,
+                pan: self.pan(p.from),
+            });
+        }
         self.card.imps.push(imp);
         let left = self.gift.as_ref().map_or(0.0, |g| g.left);
         let n = self.card.imps.len() - 1;
@@ -224,12 +250,8 @@ impl Barrel {
         self.card = card::own(self.own_next);
         self.own_next += 1;
         self.own_shown = true;
-        self.fresh = Some(self.t);
-        self.lay_card(true);
-        self.sound.hit(Hit::Knock {
-            stuff: 0,
-            pan: self.pan(self.layout.barrel),
-        });
+        self.lay_card(false);
+        self.begin_find();
     }
 
     /// The status of a friend's card, in words.
@@ -279,7 +301,7 @@ impl Barrel {
     }
 
     fn down(&mut self, ctx: &mut Ctx, e: &PointerEvent, p: [f32; 2]) {
-        if self.touch.is_some() || self.pressing.is_some() {
+        if self.touch.is_some() || self.pressing.is_some() || self.find.is_some() {
             return;
         }
         let on_card = self.layout.on_card(p).is_some() && self.posting.is_none();
@@ -299,6 +321,7 @@ impl Barrel {
             self.sound.hit(Hit::Thud {
                 weight: 0.5,
                 stuff: self.stuff(i),
+                size: self.size_of(KINDS[i])[0] / 100.0,
                 pan: self.pan(p),
             });
             ctx.haptic();
@@ -438,7 +461,9 @@ impl Toy for Barrel {
             posted: 0,
             share: None,
             rules: [true; 3],
-            gaps: 0,
+            find: None,
+            tray_in: 1.0,
+            pen_work: std::collections::VecDeque::with_capacity(64),
             shown_rows: Vec::new(),
             sound: Sound::default(),
             laid: false,
@@ -508,7 +533,7 @@ impl Toy for Barrel {
         }
     }
 
-    fn update(&mut self, _ctx: &mut Ctx, t: f64, _dt: f64) {
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         self.tick_clock();
         if let Some(t0) = self.posting {
@@ -520,6 +545,14 @@ impl Toy for Barrel {
         if self.fresh.is_some_and(|t0| t - t0 > scene::FRESH) {
             self.fresh = None;
         }
+        self.tick_find();
+        // the box is put away while a friend's card is found and its log written, then brought back
+        let away = self.find.is_some() || (self.gift.is_some() && self.keeper.writing());
+        let to = if away { 0.0 } else { 1.0 };
+        self.tray_in += (to - self.tray_in) * (dt as f32 * 4.0).clamp(0.0, 1.0);
+        if (to - self.tray_in).abs() < 0.002 {
+            self.tray_in = to;
+        }
         // the keeper's block lands: its knock
         let hand = self.keeper.hand.map(|h| h.start);
         if hand != self.thud_for {
@@ -530,13 +563,15 @@ impl Toy for Barrel {
                 };
                 let stuff = self.stuff(h.job.kind as usize);
                 self.sound.hit(Hit::Thud {
-                    weight: h.job.weight * 0.8,
+                    weight: h.job.weight,
                     stuff,
+                    size: self.size_of(h.job.kind)[0] / 100.0,
                     pan: self.pan(p),
                 });
             }
             self.thud_for = hand;
         }
+        self.pen_on();
         self.keeper.work(t);
         self.keeper.date_wet(t);
         for (_, _, ink, _) in self.keeper.pressed.drain(..) {
@@ -657,51 +692,15 @@ impl Toy for Barrel {
     }
 
     fn rules(&self) -> Option<info::Rules> {
-        Some(info::Rules::lines(&[
-            "Whalers once left letters at Post Office Bay, on Floreana; a barrel holds them now. Who carries them? The next ship bound their way, by hand.",
-            "Each row of the log is a real day: a ship for one that called, flukes for a whale seen. A card waits for a homeward ship.",
-            "The rules are above.",
-            "Tap a stamp, then press it on the card; hold to press harder. Tap the barrel to leave the card for a friend.",
-        ]))
+        words::rules()
     }
 
     fn style(&self) -> Option<info::Style> {
-        Some(info::Style {
-            name: "whaling logbook stamps",
-            maker: "Henry Clay Murdock, mate",
-            place: "the whaleship Nassau",
-            year: 1852,
-        })
+        words::style()
     }
 
     fn museum(&self) -> Vec<info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Art and Accounting in the Age of Whaling",
-                "Adrienne Mason, Hakai Magazine, 2016",
-                "Mates carved stamps of wood, bone or ivory, dipped them in ink and pressed them in the log: flukes for a whale seen, the whole whale for one killed.",
-            )
-            .see("Read the article", "https://hakaimagazine.com/article-short/art-and-accounting-age-whaling/"),
-            Exhibit::sound(
-                "The ship's bell",
-                "struck through every watch at sea",
-                "One stroke more each half hour, struck in pairs, eight at the watch's end. A ship in the bay rings the bay's real hour.",
-            )
-            .see("Read about it", "https://en.wikipedia.org/wiki/Ship%27s_bell"),
-            Exhibit::real(
-                "The Galápagos Post Office",
-                "John Woram",
-                "In 1813 a crew found a box nailed to a post here. Homeward-bound ships read the letters' directions and took those they could carry on.",
-            )
-            .see("Read the history", "https://whalesite.org/GT/TEXTS/POBARREL.htm"),
-            Exhibit::place(
-                "Post Office Bay, Floreana, Galápagos",
-                "On the island's north shore",
-                "Visitors still leave cards in the barrel without a stamp, and sort through them for ones addressed near home, to carry there by hand.",
-            )
-            .see("Read about the island", "https://en.wikipedia.org/wiki/Floreana_Island"),
-        ]
+        words::museum()
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -752,8 +751,10 @@ impl Toy for Barrel {
         self.own_shown = false;
         self.posting = None;
         self.pressing = None;
-        self.fresh = Some(self.t);
+        self.picked = None;
+        self.fresh = None;
         self.laid = true;
+        self.begin_find();
         self.lay(true, true);
         true
     }

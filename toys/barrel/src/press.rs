@@ -44,7 +44,7 @@ impl Sheet {
         self.dirty = Some([0, 0, self.w, self.h]);
     }
 
-    fn mark(&mut self, r: [usize; 4]) {
+    pub(crate) fn mark(&mut self, r: [usize; 4]) {
         self.dirty = Some(match self.dirty {
             None => r,
             Some(d) => [

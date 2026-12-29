@@ -41,9 +41,10 @@ pub enum Kind {
     Sunfish = 5,
     Barrel = 6,
     Island = 7,
+    Bay = 8,
 }
 
-pub const KINDS: [Kind; 8] = [
+pub const KINDS: [Kind; 9] = [
     Kind::Whale,
     Kind::Flukes,
     Kind::Bark,
@@ -52,9 +53,10 @@ pub const KINDS: [Kind; 8] = [
     Kind::Sunfish,
     Kind::Barrel,
     Kind::Island,
+    Kind::Bay,
 ];
 
-/// The stamps a reader may press (the box holds them; the island is the log's own).
+/// The stamps a reader may press (the box holds them; the island and the bay are the log's own).
 pub const IN_BOX: usize = 7;
 
 impl Kind {
@@ -71,6 +73,7 @@ impl Kind {
             Kind::Sunfish => "sunfish",
             Kind::Barrel => "barrel",
             Kind::Island => "island",
+            Kind::Bay => "bay",
         }
     }
 }
@@ -127,7 +130,7 @@ fn rect(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<[f32; 2]> {
     vec![[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
 }
 
-fn ellipse(c: [f32; 2], r: [f32; 2], n: usize) -> Vec<[f32; 2]> {
+pub(crate) fn ellipse(c: [f32; 2], r: [f32; 2], n: usize) -> Vec<[f32; 2]> {
     (0..n)
         .map(|i| {
             let a = i as f32 / n as f32 * std::f32::consts::TAU;
@@ -183,6 +186,7 @@ pub fn design(k: Kind) -> Design {
         Kind::Sunfish => sunfish(),
         Kind::Barrel => barrel(),
         Kind::Island => island(),
+        Kind::Bay => crate::bay::bay(),
     }
 }
 

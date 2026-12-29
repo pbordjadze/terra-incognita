@@ -1,28 +1,39 @@
-//! Where everything lies on the page, in points: the bay at the top (Floreana's profile, the barrel on its
-//! post, the ships at anchor), the log's ruled rows, the card lying on the page, and the stamp box at the
-//! foot with its pad.
+//! Where everything lies on the page, in points: the bay at the top (Floreana's profile, the water of Post
+//! Office Bay before it and its beach, the barrel on its post on the beach, the ships at anchor and one in
+//! the offing), the log's hand-ruled columns (the month, the day, where the card was, what the day saw),
+//! its rows, the last of them today's (or the day a friend's card reached), tall enough to hold the card
+//! tucked into the page at that day, and the stamp box at the foot with its pad.
 
 use crate::carve::TEX;
 use crate::designs::{Kind, IN_BOX};
+use crate::log::ROWS;
 
 #[derive(Clone, Debug)]
 pub struct Layout {
     pub size: [f32; 2],
     pub ppp: f32,
-    /// how big the stamps are pressed (1: their own size)
+    /// how big the stamps are pressed (1: their own size), and how big they lie in the box
     pub fit: f32,
+    pub tray_fit: f32,
     pub col: [f32; 2],
     pub island: [f32; 2],
+    pub bay: [f32; 2],
     pub barrel: [f32; 2],
-    /// where ships lie at anchor in the bay
+    /// where ships lie at anchor in the bay, and where one is seen in the offing, under way
     pub anchors: [[f32; 2]; 2],
+    pub offing: [f32; 2],
     /// where the barrel's cards are shown, leaning at its foot
     pub minis: [f32; 2],
     pub log_top: f32,
+    pub log_bottom: f32,
+    /// a day's row
     pub row_h: f32,
-    /// the left-hand column's middle, the margin's rule, and where the remarks start and end
+    /// the columns' rules (x): before the month, between month and day, after the day, after the place
+    pub rules: [f32; 4],
+    /// the month's and the day's middles, the place column's middle, where the remarks start and end
+    pub month_x: f32,
+    pub day_x: f32,
     pub place_x: f32,
-    pub margin_x: f32,
     pub remarks: [f32; 2],
     pub card: [f32; 2],
     pub card_half: [f32; 2],
@@ -54,74 +65,110 @@ impl Layout {
             + 34.0
             + 14.0;
         let fit = s.clamp(0.7, 1.6).min(col_w * 0.97 / natural);
+        let tray_fit = fit * 0.78;
         let v = |f: f32| h * f;
-        let bp = |k: Kind| {
+        let bp = |k: Kind, f: f32| {
             let (bw, bh) = sizes[k as usize];
             let b = block_pt(bw, bh);
-            [b[0] * fit, b[1] * fit]
+            [b[0] * f, b[1] * f]
         };
-        let isl = bp(Kind::Island);
-        let island = [w * 0.5, v(0.07) + isl[1] * 0.5];
-        let shore = island[1] + isl[1] * 0.5;
-        let bar = bp(Kind::Barrel);
-        let barrel = [island[0] + isl[0] * 0.18, shore + bar[1] * 0.38];
-        let bark = bp(Kind::Bark);
+        // the bay: the island on the horizon, the water before it, the beach coming round on the right
+        let isl = bp(Kind::Island, fit);
+        let island = [w * 0.5, v(0.055) + isl[1] * 0.5];
+        let horizon = island[1] + isl[1] * 0.5 - 2.0 * fit;
+        let bw = bp(Kind::Bay, fit);
+        let bay = [island[0], horizon + bw[1] * 0.5 - 1.5 * fit];
+        let bay_foot = bay[1] + bw[1] * 0.5;
+        let bar = bp(Kind::Barrel, fit);
+        let barrel = [bay[0] + bw[0] * 0.33, bay_foot - bar[1] * 0.5 - 1.0 * fit];
+        let bark = bp(Kind::Bark, fit);
         let anchors = [
-            [island[0] - isl[0] * 0.30, shore + bark[1] * 0.38],
-            [island[0] - isl[0] * 0.04, shore + bark[1] * 0.50],
+            [bay[0] - bw[0] * 0.05, horizon + bw[1] * 0.42],
+            [bay[0] + bw[0] * 0.14, horizon + bw[1] * 0.36],
         ];
-        let minis = [barrel[0] + bar[0] * 0.82, barrel[1] + bar[1] * 0.22];
-        let log_top = barrel[1] + bar[1] * 0.5 + 16.0 * fit;
-        let card_top_room = v(0.615);
-        let row_h = (card_top_room - log_top) / crate::log::ROWS as f32;
-        let place_x = x0 + 32.0 * s;
-        let margin_x = x0 + 62.0 * s;
-        let remarks = [x0 + 74.0 * s, x0 + col_w - 10.0 * s];
+        let offing = [bay[0] - bw[0] * 0.34, horizon + bark[1] * 0.16];
+        let minis = [barrel[0] + bar[0] * 0.95, barrel[1] + bar[1] * 0.3];
         // the box: the blocks in a row, the pad at its end
-        let gap = 6.0 * fit;
-        let pad_r = 17.0 * fit;
-        let blocks: Vec<[f32; 2]> = (0..IN_BOX).map(|i| bp(crate::designs::KINDS[i])).collect();
+        let gap = 5.0 * tray_fit;
+        let pad_r = 15.0 * tray_fit;
+        let blocks: Vec<[f32; 2]> = (0..IN_BOX)
+            .map(|i| bp(crate::designs::KINDS[i], tray_fit))
+            .collect();
         let inner_w: f32 = blocks.iter().map(|b| b[0]).sum::<f32>()
             + gap * (IN_BOX as f32 - 1.0)
             + gap * 2.0
             + pad_r * 2.0;
-        let tray_h = blocks.iter().map(|b| b[1]).fold(0.0, f32::max) + 14.0 * fit;
-        let tray_w = inner_w + 14.0 * fit;
-        let tray_y = v(0.93) - tray_h;
+        let tray_h = blocks.iter().map(|b| b[1]).fold(0.0, f32::max) + 12.0 * tray_fit;
+        let tray_w = inner_w + 12.0 * tray_fit;
+        let tray_y = v(0.935) - tray_h;
         let tray = [w * 0.5 - tray_w * 0.5, tray_y, tray_w, tray_h];
         let mut slots = [[0.0; 2]; IN_BOX];
-        let mut x = tray[0] + 7.0 * fit + gap * 0.5;
+        let mut x = tray[0] + 6.0 * tray_fit + gap * 0.5;
         for (i, b) in blocks.iter().enumerate() {
             slots[i] = [x + b[0] * 0.5, tray_y + tray_h * 0.5];
             x += b[0] + gap;
         }
         let pad = [x + gap * 0.5 + pad_r, tray_y + tray_h * 0.5, pad_r];
-        let card_mid = (v(0.615) + tray_y) * 0.5;
+        // the log's columns, ruled by hand
+        let rules = [x0 + 6.0 * s, x0 + 26.0 * s, x0 + 50.0 * s, x0 + 92.0 * s];
+        let remarks = [rules[3] + 8.0 * s, x0 + col_w - 8.0 * s];
+        let log_top = bay_foot + 12.0 * fit;
+        let log_bottom = tray_y - 10.0 * fit;
         let card_half = [
-            (150.0 * fit).min(col_w * 0.44),
-            ((tray_y - v(0.615)) * 0.5 - 8.0).clamp(40.0, 92.0 * fit),
+            ((remarks[1] - remarks[0]) * 0.47).min(170.0 * fit),
+            ((remarks[1] - remarks[0]) * 0.47 * 0.6).min(105.0 * fit),
         ];
-        Layout {
+        // eight rows: seven a day's height, the last that and the card under its line
+        let row_h = ((log_bottom - log_top - 2.0 * card_half[1] - 12.0) / ROWS as f32).max(24.0);
+        let mut l = Layout {
             size,
             ppp,
             fit,
+            tray_fit,
             col: [x0, col_w],
             island,
+            bay,
             barrel,
             anchors,
+            offing,
             minis,
             log_top,
+            log_bottom,
             row_h,
-            place_x,
-            margin_x,
+            rules,
+            month_x: (rules[0] + rules[1]) * 0.5,
+            day_x: (rules[1] + rules[2]) * 0.5,
+            place_x: (rules[2] + rules[3]) * 0.5,
             remarks,
-            card: [w * 0.5 + 4.0 * s, card_mid + 2.0],
+            card: [0.0; 2],
             card_half,
-            card_turn: -0.032,
+            card_turn: -0.028,
             tray,
             slots,
             pad,
-        }
+        };
+        l.place_card(ROWS);
+        l
+    }
+
+    /// The rows' top lines for a log of `n` days (n + 1 of them: the last row is the tall one, the card's).
+    pub fn tops(&self, n: usize) -> Vec<f32> {
+        let n = n.clamp(1, ROWS);
+        let mut t: Vec<f32> = (0..n)
+            .map(|r| self.log_top + self.row_h * r as f32)
+            .collect();
+        t.push(self.log_top + self.row_h * n as f32 + 2.0 * self.card_half[1] + 12.0);
+        t
+    }
+
+    /// The card tucked into the last row of a log of `n` days, under that day's line.
+    pub fn place_card(&mut self, n: usize) {
+        let n = n.clamp(1, ROWS);
+        let top = self.log_top + self.row_h * (n - 1) as f32;
+        self.card = [
+            (self.remarks[0] + self.remarks[1]) * 0.5 + 2.0,
+            top + self.row_h + self.card_half[1] + 4.0,
+        ];
     }
 
     /// The card's size in pixels.
@@ -157,7 +204,7 @@ impl Layout {
         ]
     }
 
-    /// The row's middle line.
+    /// A day's line in row `r` (its stamps' middle).
     pub fn row_y(&self, r: usize) -> f32 {
         self.log_top + self.row_h * (r as f32 + 0.5)
     }

@@ -106,21 +106,48 @@ quoted or followed.
 - *The paper* (`noise.rs` `tooth`, `page.wgsl`): laid paper, the fine laid lines across the page and the chain
   lines down it, its fibres felted; the tooth the stamp presses into is the same sum the shader draws, so the
   ink sits in the paper as it was pressed. Old rows' ink is browned; fresh ink shines until it dries.
-- *The log*: each row a day, the left-hand column the card's (or the barrel's) place that day, the rest what
-  the day saw, in the stamps' own code: a ship for one spoken, flukes for a whale seen, the whole whale for one
-  taken, the schooner for the pilot boat that brings a ship in. A doubled rule marks days passed over.
+- *The log*: the New Bedford Whaling Museum's "Introduction to Logbooks and Journals"
+  (https://whalingmuseum.org/?p=1637): "It was the duty of the chief (first) mate (also just called "mate") to
+  keep the log on a daily basis." "It includes the position of the vessel, the sail she was under, the wind
+  speed and direction," and "Most entries will start with the day of the week and date." "However, most log
+  keepers did not use the stamps consistently," and "Finally, some logbooks have profile drawings of land
+  masses seen." So the page is ruled and dated by the mate's pen (`pen.rs`), in iron-gall ink gone brown, not
+  printed: the columns ruled against a rule (each line nearly straight, its ink heavier where the pen was put
+  down, sometimes running past its end), a month column written only when the month changes, a day column
+  every row, the place column, and the remarks. A row is a day: the place column the card's (or the barrel's)
+  place that day, the remarks what the day saw, in the stamps' own code: a ship for one spoken, flukes for a
+  whale seen, the whole whale for one taken, the schooner for the pilot boat that brings a ship in. A doubled
+  rule marks days passed over. The last row is today's (or, for a friend's card, the last day of its way), and
+  the card lies tucked into the page under that day's line.
+- *The bay* (`bay.rs`, `designs.rs`): Floreana's profile on the horizon (a log's "profile drawings of land"),
+  the water of Post Office Bay before it cut as broken lines of waves that stand and print, fine and close at
+  the horizon and heavier toward the eye, the bay's beach coming round on the right with the barrel on its
+  post on it, a ship at anchor on the days one lies there, and, when a friend's card has been taken, the ship
+  that took it in the offing. All of it pressed from carved blocks, as the log's stamps are.
+- *The find* (`find.rs`): a friend who opens the link first sees the card come up out of the barrel (still
+  waiting) or off the ship that took it (aboard, or home), already stamped, held up a moment, then laid in the
+  log at its day; only then are the days of its way pressed around it, and the stamp box comes back. A card of
+  the barrel's own, taken out alone, comes the same way.
 
-**Invented**: the barrel stamp and Floreana's profile are this toy's (no log's box held them), the island cut
-in level lines as a woodcut shades a mass, its skyline drawn, not surveyed. The coffin of the museum's box is
-left out. The log is kept with no handwriting, which real logs were mostly made of; the stamps are all of it
-here.
+**Invented**: the barrel stamp, Floreana's profile and the bay's block are this toy's (no log's box held
+them), the island cut in level lines as a woodcut shades a mass, its skyline and the beach drawn, not
+surveyed. The coffin of the museum's box is left out. The columns (month, day, place, remarks) are this toy's
+choice, from the museum's "day of the week and date" and its list of what an entry holds; no fetched page
+shows a ruled log page, so the ruling is drawn, not copied. Real entries were mostly written prose; this log
+writes only its dates, and the stamps are the rest. The figures are a hand of the toy's own.
 
 ## The sound
 
 Nothing recorded, nothing borrowed (`sound.rs`); the instruments are the things on the desk and in the bay.
 
 - A block struck on the page rings the desk and book under it (two low modes) and its own stuff above (wood
-  dull, bone and ivory brighter), a short burst of paper noise with it; it answers the finger at once.
+  dull, bone and ivory brighter and longer), a short burst of paper noise with it; it answers the finger at
+  once. No two are alike: a bigger block rings lower and moves more of the desk, a harder press is fuller and
+  its paper slap brighter, and a heavy one often rocks once on its face. A finger held on the card bears
+  down, and the book gives with a low creak, more the longer it was held.
+- A card found has its own sound: out of the barrel, the cask knocked hollow, a stave's dry creak and the
+  card drawn out over the others (a slide falling in pitch); off a ship, her timbers' slower creak and the
+  water at her side, then the card; a flutter as it is held up, and a soft pat as it is laid in the log.
 - As a block lifts, its ink lets go in a train of tiny clicks, more for more ink. The pad squelches when a
   block is dipped. A card dropped in the barrel slides (swept noise) and the cask booms (low modes, a long
   fall).

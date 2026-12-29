@@ -166,6 +166,11 @@ impl Keeper {
         }
     }
 
+    /// The keeper's shown presses wait until `t` (while a card is found).
+    pub fn wait_until(&mut self, t: f64) {
+        self.next = self.next.max(t);
+    }
+
     pub fn busy(&self) -> bool {
         !self.queue.is_empty() || self.making.is_some() || self.hand.is_some()
     }

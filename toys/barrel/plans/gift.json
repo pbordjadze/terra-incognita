@@ -1,5 +1,5 @@
 {
- "_": "A card made and left for a friend, then opened by the friend thirty days later: the keeper presses the card again, stamp by stamp, and writes its way in the log (still in the barrel, or aboard a homeward ship).",
+ "_": "A card made and left for a friend, then opened by the friend thirty days later: before anything else is written the card comes up out of the barrel (or off the ship that took it), is held up, and is laid in the log at the day it reached; then the keeper presses the days of its way around it.",
  "size": [
   1179,
   2556
@@ -59,12 +59,16 @@
    "name": "card"
   },
   {
-   "t": 12.0,
+   "t": 12.1,
    "name": "posting"
   },
   {
-   "t": 16.0,
-   "name": "opening"
+   "t": 14.4,
+   "name": "rising"
+  },
+  {
+   "t": 15.6,
+   "name": "held"
   },
   {
    "t": 23.5,

@@ -1,13 +1,13 @@
 // The page: laid paper with its tooth (the same sum as noise.rs's `tooth`, so the ink sits in it as it was
-// pressed), the ink pressed on it, the ruled log, the card lying on the page with its own ink, the cards
+// pressed), the ink pressed and written on it (the log's ruling too), the card lying on the page with its own ink, the cards
 // waiting in the barrel, the stamp box and its pad, and the carved blocks, lit from their own heights.
 
 struct U {
   screen: vec4<f32>,   // px w, px h, points a px... (ppp), time
   card: vec4<f32>,     // centre (pt), half size (pt)
   card2: vec4<f32>,    // turn, shown (0..1), lift, 0
-  log: vec4<f32>,      // top (pt), row height, rows, the margin's x
-  log2: vec4<f32>,     // column x0, column width, gaps (bits), bottom
+  log: vec4<f32>,      // (unused: the log is ruled by the pen, in the page's ink)
+  log2: vec4<f32>,     // (unused)
   tray: vec4<f32>,     // the box: x, y, w, h (pt)
   pad: vec4<f32>,      // the pad: centre, radius, how wet
   misc: vec4<f32>,     // the barrel: centre, highlight, 0
@@ -125,32 +125,6 @@ fn inked(under: vec3<f32>, t: texture_2d<f32>, uv: vec2<f32>, texel: vec2<f32>, 
   return c;
 }
 
-// ---- the log's ruling
-fn ruling(p: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
-  var o = c;
-  let top = u.log.x; let rh = u.log.y; let rows = u.log.z;
-  let x0 = u.log2.x; let x1 = u.log2.x + u.log2.y;
-  let bottom = top + rh * rows;
-  if (p.x > x0 + 6.0 && p.x < x1 - 6.0 && p.y > top - 2.0 && p.y < bottom + 2.0) {
-    let k = (p.y - top) / rh;
-    let near = abs(k - round(k)) * rh;
-    let wob = 0.25 * sin(p.x * 0.05 + round(k) * 1.7);
-    let line = 1.0 - smoothstep(0.35, 0.95, abs(near + wob));
-    o = mix(o, vec3(0.50, 0.56, 0.66), line * 0.34);
-    // a doubled rule where days were passed over
-    let r = i32(round(k));
-    let gaps = u32(u.log2.z);
-    if (r > 0 && r < 8 && ((gaps >> u32(r)) & 1u) == 1u) {
-      let d2 = abs(p.y - (top + f32(r) * rh) + 2.4);
-      o = mix(o, vec3(0.50, 0.56, 0.66), (1.0 - smoothstep(0.35, 0.95, d2)) * 0.30);
-    }
-    // the margin's rule, in red ink gone brown
-    let m = abs(p.x - u.log.w);
-    o = mix(o, vec3(0.62, 0.30, 0.22), (1.0 - smoothstep(0.4, 1.0, m)) * 0.42);
-  }
-  return o;
-}
-
 // ---- the blocks
 struct Hit { c: vec3<f32>, a: f32 };
 
@@ -261,7 +235,6 @@ fn tray(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
   // its edges darkened with handling
   let e = min(min(p.x, pts.x - p.x), min(p.y, pts.y - p.y));
   c = c * (0.86 + 0.14 * smoothstep(0.0, 28.0, e + 6.0 * value(p * 0.05, 51u)));
-  c = ruling(p, c);
   c = inked(c, page_ink, i.uv, 1.0 / u.screen.xy, p);
   // the cards waiting in the barrel
   for (var k = 0; k < 6; k = k + 1) {
