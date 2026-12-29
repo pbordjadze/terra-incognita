@@ -31,6 +31,16 @@ pub enum Hit {
     Foot { vel: f32, pan: f32 },
     /// the crowd's hands: how many people, over how long
     Claps { people: u32, secs: f32 },
+    /// a whistled call, the tikling's own (the bird the dance is named for): a quick glide from one
+    /// pitch to another over `secs`, `wait` seconds from now. A step's own sound, apart from the band's.
+    Call {
+        from: f32,
+        to: f32,
+        secs: f32,
+        vel: f32,
+        pan: f32,
+        wait: f32,
+    },
 }
 
 const MAX_HITS: usize = 64;
@@ -138,7 +148,24 @@ struct Note {
     click: f32,
     wait: f32,
     age: f32,
+    /// the guitar's (the band, which steps back under a call), not the bandurria's
+    guitar: bool,
 }
+
+/// A whistled call gliding between two pitches.
+#[derive(Clone, Copy)]
+struct Call {
+    from: f32,
+    to: f32,
+    secs: f32,
+    vel: f32,
+    pan: f32,
+    wait: f32,
+    age: f32,
+    phase: f32,
+}
+
+const MAX_CALLS: usize = 8;
 
 /// A knock: noise through resonances (bamboo, a foot, a pair of hands), after a wait.
 struct Knock {
@@ -156,6 +183,10 @@ struct Voice {
     pending: Vec<Hit>,
     notes: Vec<Note>,
     knocks: Vec<Knock>,
+    calls: Vec<Call>,
+    /// the band steps back a moment under a step's call (1 just called, to 0)
+    duck: f32,
+    duck_fall: f32,
     rate: f32,
     seed: u32,
     /// the projector: its motor's phase, its claw's
@@ -171,6 +202,9 @@ impl Voice {
             pending: Vec::with_capacity(MAX_HITS),
             notes: Vec::with_capacity(MAX_NOTES),
             knocks: Vec::with_capacity(MAX_KNOCKS),
+            calls: Vec::with_capacity(MAX_CALLS),
+            duck: 0.0,
+            duck_fall: 0.0,
             rate: 0.0,
             seed: 0x7171_C1E5,
             motor: 0.0,
@@ -226,6 +260,7 @@ impl Voice {
             click: if steel { 0.05 * vel } else { 0.01 * vel },
             wait,
             age: 0.0,
+            guitar: !steel,
         });
     }
 
@@ -309,6 +344,28 @@ impl Voice {
                 Hit::Foot { vel, pan } => {
                     self.knock([110.0, 380.0], [1.4, 2.0], [1.0, 0.3], 0.03, vel, pan, 0.0);
                 }
+                Hit::Call {
+                    from,
+                    to,
+                    secs,
+                    vel,
+                    pan,
+                    wait,
+                } => {
+                    if self.calls.len() < MAX_CALLS {
+                        self.calls.push(Call {
+                            from,
+                            to,
+                            secs: secs.max(0.01),
+                            vel,
+                            pan,
+                            wait,
+                            age: 0.0,
+                            phase: 0.0,
+                        });
+                    }
+                    self.duck = 1.0;
+                }
                 Hit::Claps { people, secs } => {
                     for _ in 0..people.min(14) {
                         let w = (0.5 + 0.5 * self.noise()) * secs;
@@ -348,6 +405,36 @@ impl Voice {
         out
     }
 
+    /// The calls sounding now: a sine gliding in pitch, swelling and dying over its length.
+    fn calls(&mut self, dt: f32) -> [f32; 2] {
+        let mut out = [0.0; 2];
+        let mut i = 0;
+        while i < self.calls.len() {
+            let c = &mut self.calls[i];
+            if c.wait > 0.0 {
+                c.wait -= dt;
+                i += 1;
+                continue;
+            }
+            let u = (c.age / c.secs).min(1.0);
+            let f = c.from * (c.to / c.from).powf(u);
+            c.phase = (c.phase + f * dt).fract();
+            let env = (std::f32::consts::PI * u).sin().powi(2);
+            // a whistle: the tone and a little of its octave, breathy
+            let y =
+                ((TAU * c.phase).sin() + 0.18 * (TAU * 2.0 * c.phase).sin()) * env * c.vel * 0.11;
+            out[0] += y * (0.5 - 0.4 * c.pan);
+            out[1] += y * (0.5 + 0.4 * c.pan);
+            c.age += dt;
+            if c.age >= c.secs {
+                self.calls.swap_remove(i);
+            } else {
+                i += 1;
+            }
+        }
+        out
+    }
+
     /// The projector in the room: a motor's hum and the claw's tick, sixteen a second.
     fn projector(&mut self, dt: f32) -> f32 {
         self.motor = (self.motor + 120.0 * dt).fract();
@@ -369,6 +456,8 @@ impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         if (self.rate - rate as f32).abs() > 1.0 {
             self.rate = rate as f32;
+            // the band comes back over about a tenth of a second
+            self.duck_fall = (-1.0 / (0.1 * self.rate)).exp();
             self.room = [
                 Biquad::bandpass(2600.0, 2.5, self.rate),
                 Biquad::lowpass(6000.0, self.rate),
@@ -381,6 +470,8 @@ impl Synth for Voice {
         for f in 0..frames {
             let mut l = 0.0;
             let mut r = 0.0;
+            let band = 1.0 - 0.45 * self.duck;
+            self.duck = rest(self.duck * self.duck_fall);
             for k in 0..self.notes.len() {
                 let n = self.noise();
                 let note = &mut self.notes[k];
@@ -389,12 +480,18 @@ impl Synth for Voice {
                     continue;
                 }
                 let mut s: f32 = note.parts[..note.len].iter_mut().map(|p| p.tick()).sum();
+                if note.guitar {
+                    s *= band;
+                }
                 s += n * note.click;
                 note.click = rest(note.click * 0.99);
                 note.age += dt;
                 l += s * (0.5 - 0.35 * note.pan);
                 r += s * (0.5 + 0.35 * note.pan);
             }
+            let c = self.calls(dt);
+            l += c[0];
+            r += c[1];
             let k = self.knocks(dt);
             let p = self.projector(dt);
             let ol = (self.room[1].run(l + k[0]) + p * 0.6) * GAIN;

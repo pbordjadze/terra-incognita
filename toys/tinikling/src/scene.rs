@@ -10,11 +10,13 @@ use std::f64::consts::{PI, TAU};
 
 /// How much the ground foreshortens seen from above (1 straight down, 0 edge on).
 pub const K: f64 = 0.85;
-/// The poles' half-length (m), how far apart they lie open (m, centre to centre).
-pub const POLE: f64 = 1.85;
-pub const GAP: f64 = 0.66;
+/// How far the poles run toward us from where she dances, and away from us (m: 3.6 m of bamboo, as the
+/// dance's poles are), and how far apart they lie open (m, centre to centre).
+pub const NEAR: f64 = 1.7;
+pub const FAR: f64 = 2.55;
+pub const GAP: f64 = 0.86;
 /// Where the dancer stands out beside the poles (m from between them).
-pub const OUT: f64 = 0.88;
+pub const OUT: f64 = 1.08;
 
 /// The point (x, y, z) of the plaza on the sheet (sheet metres, y up).
 pub fn v(x: f64, y: f64, z: f64) -> [f64; 2] {
@@ -22,17 +24,36 @@ pub fn v(x: f64, y: f64, z: f64) -> [f64; 2] {
     [x * p, (z * K + y) * p]
 }
 
-/// The dance lies turned on the plaza, its far end off to the right, so that the far clapper kneels
-/// clear of the dancer and the poles read as lying on the ground (radians).
-pub const YAW: f64 = 0.75;
-/// and is seen lower than the plaza round it, so its ground foreshortens more (a cartoonist's cheat:
-/// the dance drawn from the eye of a child at the front, the crowd from over their heads)
-pub const LOW: f64 = 0.45;
+/// The dance lies along the plaza, running away from us and a little to the right, so that she hops
+/// across the poles left and right as the reader taps, and the far clapper kneels up the poles clear of
+/// her (radians).
+pub const YAW: f64 = 0.24;
+/// and is seen lower than the plaza round it, its ground foreshortened more (a cartoonist's cheat: the
+/// dance drawn from the eye of a child at the front, the crowd from over their heads)
+pub const LOW: f64 = 0.42;
+/// and drawn in a steeper perspective than the crowd, its lines running in toward a point high over
+/// the plaza, so the poles read as lying on the ground and going away (sheet metres up; how steep)
+pub const HORIZON: f64 = 3.4;
+pub const STEEP: f64 = 0.34;
 
 /// A point of the dance's own ground (`a` across the poles, `b` along them, y up) on the sheet.
 pub fn g(a: f64, y: f64, b: f64) -> [f64; 2] {
     let (sn, cs) = YAW.sin_cos();
-    v(a * cs + b * sn, y, (-a * sn + b * cs) * LOW)
+    let z = gz(a, b);
+    let q = v(a * cs + b * sn, y, z);
+    let f = steep(z);
+    [q[0] * f, HORIZON + (q[1] - HORIZON) * f]
+}
+
+/// How much larger the dance's perspective draws a thing at world depth `z` than at the dancer's spot.
+fn steep(z: f64) -> f64 {
+    1.0 / (1.0 + STEEP * z).max(0.4)
+}
+
+/// How large a thing standing on the dance's ground at (`a`, `b`) is drawn.
+pub fn gs(a: f64, b: f64) -> f64 {
+    let z = gz(a, b);
+    depth(z) * steep(z)
 }
 
 /// How far away (world z) a point of the dance's ground is.
@@ -121,7 +142,7 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
     let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
     let lift = pose.lift * 0.09;
     // the blocks of wood they're struck on, under each end
-    for z in [-POLE + 0.12, POLE - 0.12] {
+    for z in [-NEAR + 0.12, FAR - 0.12] {
         let c = [
             g(-0.62, 0.0, z - 0.09),
             g(0.62, 0.0, z - 0.09),
@@ -129,7 +150,7 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
             g(-0.62, 0.0, z + 0.09),
         ];
         // the block's top and the face toward us
-        let drop = 0.05 * depth(gz(0.0, z));
+        let drop = 0.05 * gs(0.0, z);
         let f = [
             c[0],
             c[1],
@@ -143,7 +164,8 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
     }
     // on the clap the bamboo bows a little where the poles meet, as a cartoonist squashes a blow
     let clap = if pose.open < 0.2 { pose.pulse } else { 0.0 };
-    let bow = |b: f64| -0.05 * clap * (1.0 - (b / POLE).powi(2));
+    let mid = (FAR - NEAR) * 0.5;
+    let bow = |b: f64| -0.05 * clap * (1.0 - ((b - mid) / (FAR - mid)).powi(2));
     for s in [-1.0, 1.0] {
         let x = s * half;
         let r = 0.06;
@@ -152,7 +174,7 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
         let edge = |k: f64, y: f64| -> Vec<[f64; 2]> {
             (0..=n)
                 .map(|i| {
-                    let b = -POLE + 2.0 * POLE * i as f64 / n as f64;
+                    let b = -NEAR + (NEAR + FAR) * i as f64 / n as f64;
                     g(x + k, lift + y + bow(b), b)
                 })
                 .collect()
@@ -160,8 +182,8 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
         let (top, bot) = (edge(-r, 0.07), edge(r, 0.02));
         p.path(&top, 1.6, 1.0);
         p.path(&bot, 1.6, 1.0);
-        let mut z = -POLE + 0.16;
-        while z < POLE {
+        let mut z = -NEAR + 0.16;
+        while z < FAR {
             // a node: the culm's ring, a short tick across it
             p.line(
                 g(x - r * 0.9, lift + 0.07 + bow(z), z),
@@ -172,10 +194,10 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
             z += 0.55;
         }
         let shade = [
-            g(x, lift + 0.045, -POLE),
-            g(x, lift + 0.045, POLE),
-            g(x + r, lift + 0.02, POLE),
-            g(x + r, lift + 0.02, -POLE),
+            g(x, lift + 0.045, -NEAR),
+            g(x, lift + 0.045, FAR),
+            g(x + r, lift + 0.02, FAR),
+            g(x + r, lift + 0.02, -NEAR),
         ];
         // shaded along its length, as a tube is, never across it (that reads as a ruler's ticks)
         let (e0, e1) = (g(0.0, 0.0, -1.0), g(0.0, 0.0, 1.0));
@@ -183,7 +205,7 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
         hatch_quad(p, shade, along + 0.06, 1.8, 0.6);
         // its shadow on the ground, under it, further from it the higher it's lifted
         let off = 0.07 + lift * 0.6;
-        p.line(g(x + off, 0.0, -POLE), g(x + off, 0.0, POLE), 1.0, 0.3);
+        p.line(g(x + off, 0.0, -NEAR), g(x + off, 0.0, FAR), 1.0, 0.3);
     }
     if clap > 0.0 {
         smack(p, clap);
@@ -193,34 +215,42 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
 /// The clap: a big pencil smack where the poles meet (its lines thrown out each side, the dust jumping
 /// off the plaza), and a crack at each end where they're held.
 fn smack(p: &mut Pencil, k: f64) {
-    for b in [-0.9, 0.0, 0.9] {
+    let mid = (FAR - NEAR) * 0.5;
+    for b in [mid - 1.1, 0.0, mid + 1.1] {
         let c = g(0.0, 0.05, b);
-        let big = if b == 0.0 { 1.0 } else { 0.6 };
-        for i in 0..7 {
-            let a = PI * (0.05 + 0.15 * i as f64);
-            let (r0, r1) = (0.14 * big, (0.14 + 0.34 * k) * big);
+        let big = if b == 0.0 { 1.5 } else { 0.8 } * gs(0.0, b);
+        for i in 0..9 {
+            let a = PI * (0.04 + 0.115 * i as f64);
+            let (r0, r1) = (0.14 * big, (0.18 + 0.42 * k) * big);
             p.line(
                 [c[0] + r0 * a.cos(), c[1] + r0 * a.sin()],
                 [c[0] + r1 * a.cos(), c[1] + r1 * a.sin()],
-                1.6,
+                2.0,
                 1.0,
             );
         }
+        // the plaza's dust jumping off the ground either side, and settling
         for side in [-1.0, 1.0] {
-            let q = [c[0] + side * (0.2 + 0.15 * (1.0 - k)) * big, c[1] + 0.03];
-            p.circle(q, (0.04 + 0.05 * (1.0 - k)) * big, 1.0, k);
+            for j in 0..3 {
+                let u = j as f64;
+                let q = [
+                    c[0] + side * (0.22 + 0.13 * u + 0.18 * (1.0 - k)) * big,
+                    c[1] + (0.02 + 0.07 * u * (1.0 - u * 0.3)) * big,
+                ];
+                p.circle(q, (0.035 + 0.02 * u + 0.05 * (1.0 - k)) * big, 1.1, k);
+            }
         }
     }
 }
 
 /// A clapper kneeling at one end of the poles (`far`: the end away from us, facing us), a hand on each.
 pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
-    let z = if far { POLE + 0.16 } else { -POLE - 0.3 };
-    let end = if far { POLE - 0.08 } else { -POLE + 0.08 };
+    let z = if far { FAR + 0.16 } else { -NEAR - 0.35 };
+    let end = if far { FAR - 0.08 } else { -NEAR + 0.08 };
     let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
     let lift = pose.lift * 0.09;
     let base = g(0.0, 0.0, z);
-    let s = depth(gz(0.0, z));
+    let s = gs(0.0, z);
     let laugh = if pose.caught >= 0.0 { 1.0 } else { 0.0 };
     // kneeling, sitting back on his heels, bent forward a little with each lift
     let hip = [base[0], base[1] + 0.36 * s];
@@ -296,12 +326,13 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
     );
     // she leans into the way she's hopping, and her skirt swings behind
     let lean = 0.11 * pose.travel;
-    let waist = [base[0] + lean * 0.4, base[1] + 0.9];
-    let sh = [base[0] + lean, base[1] + 1.2];
-    let head_c = [base[0] + lean * 1.25, base[1] + 1.43];
-    let hem = base[1] + 0.4 + 0.04 * pose.up;
+    let waist = [base[0] + lean * 0.4, base[1] + 1.02];
+    let sh = [base[0] + lean, base[1] + 1.3];
+    let head_c = [base[0] + lean * 1.25, base[1] + 1.52];
+    let hem = base[1] + 0.58 + 0.04 * pose.up;
     let down = if pose.left_foot { -1.0 } else { 1.0 };
-    let lift = 0.12 + 0.22 * pose.up + if caught { 0.3 } else { 0.0 };
+    // landed, both feet are down on the plaza; in the air, the trailing one tucks up behind
+    let lift = 0.02 + 0.3 * pose.up + if caught { 0.3 } else { 0.0 };
     let b = Body {
         base,
         waist,
@@ -309,7 +340,7 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
         hem,
         down,
         lift,
-        hw: 0.27 + 0.05 + 0.14 * pose.up,
+        hw: 0.25 + 0.12 * pose.up,
         swing: -0.08 * pose.travel,
         up: pose.up,
     };
@@ -336,8 +367,7 @@ struct Body {
 }
 
 fn legs(p: &mut Pencil, b: &Body) {
-    let (base, hem, down, lift) = (b.base, b.base[1] + 0.44, b.down, b.lift);
-    let _ = b.hem;
+    let (base, hem, down, lift) = (b.base, b.hem, b.down, b.lift);
     let tuck = 0.13 * b.up;
     let hx = base[0] + b.swing * 0.5;
     // the legs: the foot she's on straight down (tucked up a little at the top of a hop), the other
@@ -345,18 +375,18 @@ fn legs(p: &mut Pencil, b: &Body) {
     figure::leg(
         p,
         [hx + down * 0.07, hem + 0.05],
-        [base[0] + down * 0.12 - b.swing, base[1] + 0.2 + tuck],
-        [base[0] + down * 0.08, base[1] + 0.02 + tuck],
+        [base[0] + down * 0.13 - b.swing, base[1] + 0.3 + tuck],
+        [base[0] + down * 0.1, base[1] + 0.02 + tuck],
         down,
-        0.05,
+        0.065,
     );
     figure::leg(
         p,
         [hx - down * 0.07, hem + 0.05],
-        [base[0] - down * 0.2, base[1] + 0.12 + lift * 0.6],
-        [base[0] - down * 0.12, base[1] + lift],
+        [base[0] - down * 0.16, base[1] + 0.3 + lift * 0.5],
+        [base[0] - down * 0.1, base[1] + 0.02 + lift],
         -down,
-        0.05,
+        0.065,
     );
 }
 
@@ -464,13 +494,9 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
                 1.0,
             );
         }
-        if pose.caught < 0.6 {
+        if pose.caught < 1.0 {
             // where the poles met her ankle: the cartoonist's star of a knock
-            star(
-                p,
-                g(0.32, 0.12, -0.3),
-                0.12 + 0.1 * (1.0 - pose.caught / 0.6),
-            );
+            star(p, g(0.3, 0.1, -0.15), 0.2 + 0.14 * (1.0 - pose.caught));
         }
     }
     if pose.dust > 0.0 {

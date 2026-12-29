@@ -26,6 +26,7 @@ pub mod sound;
 use dance::{Dance, Event, Mode, Quality, Side};
 use pencil::{Pencil, Rng, Sheet};
 use scene::Pose;
+use std::f64::consts::TAU;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
@@ -61,7 +62,7 @@ pub struct Tinikling {
     /// the flags as the sheet shows them, and the lantern's place
     flags: Vec<bool>,
     mark: usize,
-    /// the last step: when, where she pushed off, on which foot, how well
+    /// the last step: when, where she lands, on which foot, how well
     took_at: f64,
     took_a: f64,
     took_side: f64,
@@ -124,7 +125,15 @@ impl Tinikling {
             took_a: self.took_a,
             took_side: self.took_side,
             took_q: self.took_q,
-            next: d.next_step(t),
+            next: d.next_step(t).or_else(|| {
+                // after a catch, and resting, her place to start from pulses: a touch begins again
+                let wait = match d.mode {
+                    Mode::Caught => t - d.since - 0.8,
+                    Mode::Rest => t - d.since,
+                    _ => -1.0,
+                };
+                (wait >= 0.0).then(|| (-1.0, 0.55 + 0.45 * (wait * TAU * 1.1).cos()))
+            }),
             tally: d.flags.len(),
             best: d.mark,
             fresh: (1.0 - (t - self.cut_at) / 0.6).clamp(0.0, 1.0),
@@ -156,7 +165,7 @@ impl Tinikling {
             marks::footprints(&mut p, a, k);
         }
         // the dancer a size up, as a cartoonist draws the one the panel is about
-        let old = p.zoom(scene::g(pose.x * scene::OUT, 0.0, 0.0), 1.2);
+        let old = p.zoom(scene::g(pose.x * scene::OUT, 0.0, 0.0), 1.0);
         scene::dancer(&mut p, &pose);
         p.unzoom(old);
         marks::step(&mut p, pose.took, pose.took_a, pose.took_side, pose.took_q);
@@ -191,7 +200,7 @@ impl Tinikling {
     fn take_events(&mut self, ctx: &mut Ctx) {
         let reader = self.dance.reading() || self.dance.mode == Mode::Caught;
         let streak = self.dance.streak;
-        let from = self.dance.hop.from;
+        let to = self.dance.hop.to;
         for e in self.dance.events.drain(..) {
             music::play(&self.sound, &e, streak);
             if let Event::Step { quality, foot, .. } = e {
@@ -200,7 +209,8 @@ impl Tinikling {
                 }
                 // the step's mark, at once in a new drawing, and held a moment as a cartoonist holds a blow
                 self.took_at = self.t;
-                self.took_a = match from {
+                // where she lands: the mark is at her feet as they come down
+                self.took_a = match to {
                     dance::Place::In => 0.0,
                     dance::Place::Out(s) => s.sign(),
                 };
@@ -270,7 +280,7 @@ impl Toy for Tinikling {
             Exhibit::place(
                 "Palo, Leyte, Philippines",
                 "Eight miles south of Tacloban",
-                "Where the dance is said to have begun. The dance is named for a bird there, the tikling.",
+                "Where it is said to have begun. Its name is for a bird known there as the tikling.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Palo,_Leyte"),
         ]
@@ -437,7 +447,7 @@ impl Toy for Tinikling {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Palo, Leyte. Two bamboo poles strike the ground twice, then clap together on the third beat, faster every bar.",
-            "Tap each step on its beat, left foot on the left: in on one, in on two, out on three. A clean bar is a tally in the dust.",
+            "Tap either half of the screen, once a beat: she steps in on one, in on two, out on three. A clean bar is a tally in the dust.",
             "Still between them on three, and the bamboo has an ankle.",
             "The rules are above.",
         ]))

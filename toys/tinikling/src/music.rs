@@ -82,6 +82,23 @@ pub fn play(sound: &Sound, e: &Event, streak: u32) {
 fn step(sound: &Sound, foot: Side, quality: Quality, note: usize) {
     let pan = if foot == Side::Left { -0.4 } else { 0.4 };
     sound.hit(Hit::Foot { vel: 1.0, pan });
+    // and the step's own voice, nothing in the band's: the tikling's whistled call, rising. Two on a
+    // perfect step (ti-kling), one on a good, and a rough one's sags
+    let calls: &[(f32, f32, f32)] = match quality {
+        Quality::Perfect => &[(1900.0, 2900.0, 0.0), (2300.0, 3500.0, 0.075)],
+        Quality::Good => &[(1900.0, 2900.0, 0.0)],
+        Quality::Rough => &[(1700.0, 1250.0, 0.0)],
+    };
+    for &(from, to, wait) in calls {
+        sound.hit(Hit::Call {
+            from,
+            to,
+            secs: 0.065,
+            vel: 1.0,
+            pan,
+            wait,
+        });
+    }
     let freq = semis(D4, TUNE[note % TUNE.len()]);
     match quality {
         Quality::Perfect => {
@@ -128,6 +145,15 @@ fn step(sound: &Sound, foot: Side, quality: Quality, note: usize) {
 
 /// Caught: the poles close dully on the ankle, and the bandurria laughs, a run tumbling down.
 fn caught(sound: &Sound) {
+    // the bird's call slides all the way down: a slide whistle's fall
+    sound.hit(Hit::Call {
+        from: 2200.0,
+        to: 420.0,
+        secs: 0.55,
+        vel: 0.9,
+        pan: 0.0,
+        wait: 0.03,
+    });
     sound.hit(Hit::Bamboo {
         clap: true,
         vel: 1.0,

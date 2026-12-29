@@ -2,11 +2,11 @@
 //! the foot and the bandurria's note itself drawn rising out of it (two beamed for a perfect step, a
 //! crooked, wilting one for a rough); faint footprints where the next step should land; and the round's
 //! score scratched big in the plaza's dust as tallies, five to a gate, with the best round's tallies
-//! ghosted ahead of them and a star where it ended.
+//! ghosted ahead of them and a paper flag on a stick where it ended.
 
 use crate::pencil::Pencil;
-use crate::scene::{g, v, OUT};
-use std::f64::consts::{PI, TAU};
+use crate::scene::{g, OUT};
+use std::f64::consts::PI;
 
 /// How the last step went, for its mark.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub enum Took {
     Rough,
 }
 
-/// The step's mark: `k` 1 the moment it was taken, fading to 0; `a` where the dancer pushed off (across
+/// The step's mark: `k` 1 the moment it was taken, fading to 0; `a` where the dancer lands (across
 /// the poles, −1..1), `side` the foot (−1 left).
 pub fn step(p: &mut Pencil, k: f64, a: f64, side: f64, took: Took) {
     if k <= 0.0 {
@@ -116,56 +116,72 @@ fn head(p: &mut Pencil, c: [f64; 2], s: f64, dark: f64) {
     );
 }
 
-/// Faint footprints where the next step lands (`a` across the poles), darker as its beat nears (`k`).
+/// Footprints where the next step lands (`a` across the poles), pressed darker as its beat nears (`k`):
+/// a pair of bare soles, their balls shaded, as a dance teacher chalks them.
 pub fn footprints(p: &mut Pencil, a: f64, k: f64) {
-    let dark = 0.15 + 0.45 * k * k;
+    let dark = 0.4 + 0.6 * k * k;
     for side in [-1.0, 1.0] {
-        let c = g(a * OUT + side * 0.1, 0.0, side * 0.04);
-        // a bare sole: the ball, the heel, the toes as dots
-        p.ellipse([c[0], c[1] + 0.035], 0.06, 0.04, 1.2, dark);
-        p.ellipse([c[0], c[1] - 0.045], 0.045, 0.03, 1.2, dark);
-        for t in 0..3 {
-            let x = c[0] + (t as f64 - 1.0) * 0.035;
-            p.circle([x, c[1] + 0.1], 0.014, 1.0, dark);
+        let c = g(a * OUT + side * 0.13, 0.0, side * 0.05);
+        let (ball, heel) = ([c[0], c[1] + 0.05], [c[0], c[1] - 0.07]);
+        p.ellipse(ball, 0.085, 0.055, 1.6, dark);
+        p.ellipse(heel, 0.06, 0.04, 1.6, dark);
+        p.hatch(
+            [ball[0] - 0.085, ball[1] - 0.055],
+            [ball[0] + 0.085, ball[1] + 0.055],
+            0.6,
+            2.2,
+            0.9,
+            &|q| ((q[0] - ball[0]) / 0.085).powi(2) + ((q[1] - ball[1]) / 0.055).powi(2) < 1.0,
+            &|_| dark * 0.8,
+        );
+        for t in 0..4 {
+            let x = c[0] + (t as f64 - 1.5) * 0.04 - side * 0.01;
+            p.circle(
+                [x, c[1] + 0.13 - (t as f64 - 1.5).abs() * 0.012],
+                0.018,
+                1.2,
+                dark,
+            );
         }
     }
 }
 
-/// Where tally `i` is scratched: twenty to a row, five to a gate, two rows across the near plaza.
+/// Where tally `i` is scratched: fifteen to a row, five to a gate, in the plaza's dust to the right of
+/// the poles' near end (two rows), then beyond the dance's far end.
 fn tally_at(i: usize) -> ([f64; 2], bool) {
-    let row = (i / 20) as f64;
-    let gate = ((i % 20) / 5) as f64;
+    let row = i / 15;
+    let gate = ((i % 15) / 5) as f64;
     let j = i % 5;
-    let y = v(0.0, 0.0, -1.32 - row * 0.5)[1];
-    let x0 = -1.3 + gate * 0.75;
+    let (x0, y) = if row < 2 {
+        (0.45, -0.98 - row as f64 * 0.7)
+    } else {
+        (-1.62, 2.2)
+    };
     (
-        [x0 + j.min(3) as f64 * 0.15, y],
+        [x0 + gate * 0.55 + j.min(3) as f64 * 0.11, y],
         j == 4, // the fifth crosses the four
     )
 }
 
 /// The score in the dust: `n` tallies this round, the newest freshly cut (`fresh` 1 → 0), and the best
-/// round's ghosted where these haven't reached, with a star after its last.
+/// round's ghosted where these haven't reached, with a flag on a stick after its last.
 pub fn tally(p: &mut Pencil, n: usize, best: usize, fresh: f64) {
-    let h = 0.42;
+    let h = 0.54;
     for i in 0..n.max(best) {
         let (q, cross) = tally_at(i);
         let ghost = i >= n;
         let newest = !ghost && i + 1 == n && fresh > 0.0;
-        let dark = if ghost { 0.22 } else { 1.0 };
+        let dark = if ghost { 0.34 } else { 1.0 };
         let weight = if ghost {
             1.0
         } else if newest {
-            2.6 + 1.6 * fresh
+            3.4 + 1.6 * fresh
         } else {
-            2.4
+            3.2
         };
         let lean = (i as f64 * 1.7).sin() * 0.02;
         let (a, b) = if cross {
-            (
-                [q[0] - 0.62, q[1] + h * 0.25],
-                [q[0] + 0.1, q[1] + h * 0.72],
-            )
+            ([q[0] - 0.4, q[1] + h * 0.22], [q[0] + 0.08, q[1] + h * 0.7])
         } else {
             ([q[0] - lean, q[1]], [q[0] + lean, q[1] + h])
         };
@@ -182,18 +198,30 @@ pub fn tally(p: &mut Pencil, n: usize, best: usize, fresh: f64) {
     }
     if best > 0 {
         let (q, _) = tally_at(best - 1);
-        let c = [q[0] + 0.26, q[1] + h + 0.08];
-        star(p, c, 0.09, if n > best { 1.0 } else { 0.5 });
+        pennant(p, [q[0] + 0.2, q[1]], h, n > best);
     }
 }
 
-/// A small five-pointed star, drawn in one stroke.
-fn star(p: &mut Pencil, c: [f64; 2], r: f64, dark: f64) {
-    let pts: Vec<[f64; 2]> = (0..=5)
-        .map(|k| {
-            let t = PI * 0.5 + k as f64 * TAU * 2.0 / 5.0;
-            [c[0] + r * t.cos(), c[1] + r * t.sin()]
-        })
-        .collect();
-    p.path(&pts, 1.4, dark);
+/// The best round's mark: a stick pushed into the dust after its last tally, a paper flag on it (the
+/// fiesta's, off the string), standing taller once this round has passed it.
+fn pennant(p: &mut Pencil, q: [f64; 2], h: f64, passed: bool) {
+    let tall = if passed { 1.6 } else { 1.35 } * h;
+    let top = [q[0] + 0.02, q[1] + tall];
+    p.line([q[0], q[1] - 0.03], top, 2.0, 1.0);
+    let flag = [top, [top[0] + 0.3, top[1] - 0.09], [top[0], top[1] - 0.2]];
+    p.paper(flag[1], 0.05);
+    p.path(&[flag[0], flag[1], flag[2]], 1.5, 1.0);
+    let inside = move |r: [f64; 2]| {
+        let u = (r[0] - top[0]) / 0.3;
+        (0.0..1.0).contains(&u) && (r[1] - (top[1] - 0.1)).abs() < 0.1 * (1.0 - u)
+    };
+    p.hatch(
+        [top[0], top[1] - 0.2],
+        [top[0] + 0.3, top[1]],
+        0.9,
+        2.0,
+        1.0,
+        &inside,
+        &|_| if passed { 0.9 } else { 0.6 },
+    );
 }
