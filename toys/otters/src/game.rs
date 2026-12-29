@@ -635,7 +635,23 @@ mod tests {
             g.otters[0].doing,
             Doing::Eating { stolen: true, .. }
         ));
-        assert!(matches!(g.otters[1].doing, Doing::Diving { .. }));
+        // robbed: gone under for another (and perhaps up again with it by now)
+        assert!(g.otters[1].robbed < 1.0 && !g.otters[1].takeable());
+    }
+
+    #[test]
+    fn never_both_under_at_once() {
+        let mut g = Game::new(11);
+        g.mode = Mode::Play;
+        for k in 0..60 * 120 {
+            g.step(1.0 / 60.0);
+            let under = g
+                .otters
+                .iter()
+                .filter(|o| matches!(o.doing, Doing::Diving { .. }))
+                .count();
+            assert!(under < 2, "both under at frame {k}");
+        }
     }
 
     #[test]
