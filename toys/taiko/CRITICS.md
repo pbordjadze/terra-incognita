@@ -25,3 +25,8 @@ first critic can see what was already known.
   (so the plan's perfect answers all failed); the answer's slate is now cleared when its bar is planned.
 - **Open:** whether the row reads as "play these back" to someone cold; whether the ji is too busy under the
   call; the figure drawing.
+- **Gates (own target, Dec 29):** plans 6/6 with the tap check (0 touches did nothing); chaos seeds 1–3 ok
+  (update 0.03 ms 1 in 100, GPU flat at 23.6 MB, heap +0.5 MB); listen ok (blocks 45–60 µs typical, at most
+  411 µs of 5333, no heap, no subnormals, also moved to 44.1 kHz); flashes 0 a second on every plan. The
+  playtest's tap and drag answered in 17 ms with sound; its hold (on the shime's rim) reads 333 ms, though a
+  plan of that hold shows the bachi, the rim's arc and the force lines in the next frame (60 fps).
