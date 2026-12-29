@@ -21,6 +21,8 @@ const DONE_AFTER: f32 = 1.1;
 const DONE_FULL: f32 = 0.35;
 /// How long an empty glass waits for its player before the host pours his own again (s).
 const WAIT: f32 = 10.0;
+/// Where the pot is held over a glass waiting for its player (cm above the rim).
+const WAITING_HEIGHT: f32 = 14.0;
 /// How fast the arm lifts and lowers the pot (cm/s), and how quickly the tip follows (s).
 const ARM: f32 = 90.0;
 const WRIST: f32 = 0.07;
@@ -111,6 +113,10 @@ pub struct Tea {
     pub next: usize,
     pub on: [bool; 3],
     pub happened: Vec<Happened>,
+    /// The glass being served: how good it is (`Mark::score`), and whether it is the best yet (it takes
+    /// the sprig of mint).
+    pub served: f32,
+    pub crowned: bool,
     /// Rounds played (a counter the lib watches to take the phone's level afresh).
     pub round: u32,
     pub t: f32,
@@ -128,6 +134,8 @@ impl Tea {
             next: 0,
             on: [true; 3],
             happened: Vec::with_capacity(8),
+            served: 0.0,
+            crowned: false,
             round: 0,
             t: 0.0,
             seed: seed | 1,
@@ -212,9 +220,15 @@ impl Tea {
                 }
             }
             Phase::Wait(t) => {
-                self.steer(dt, hand);
+                // with no hand on the phone the pot stays upright, lowered over the glass that waits
+                let h = hand.unwrap_or(Hand {
+                    tip: 0.0,
+                    height: WAITING_HEIGHT,
+                });
+                self.move_pot(dt, h);
                 let t = t + dt;
-                if t > WAIT {
+                // once a glass is kept the table waits for the next player as long as it takes
+                if t > WAIT && self.marks.iter().all(|m| m.is_none()) {
                     // the player never came: the host pours his own again
                     self.glass = Glass::new(None);
                     self.pour.clear();
@@ -278,7 +292,16 @@ impl Tea {
 
     fn serve(&mut self) {
         let m = self.mark();
-        self.happened.push(Happened::Served { score: m.score() });
+        let score = m.score();
+        let me = self.glass.player;
+        self.served = score;
+        self.crowned = score > 0.0
+            && self
+                .marks
+                .iter()
+                .enumerate()
+                .all(|(i, k)| Some(i) == me || k.as_ref().is_none_or(|k| k.score() < score));
+        self.happened.push(Happened::Served { score });
         self.phase = Phase::Serve(0.0);
     }
 
@@ -415,10 +438,11 @@ mod tests {
         let m = t.marks[0].as_ref().expect("kept");
         assert!(m.score() > 8.0, "{}", m.score());
         assert_eq!(t.next, 1);
-        // the next player's glass waits, and left alone goes back to the host, nothing kept
-        run(&mut t, 15.0, None);
+        // the next player's glass waits under a pot held upright as long as it takes, nothing kept
+        run(&mut t, 30.0, None);
         assert!(t.marks[1].is_none());
-        assert!(matches!(t.phase, Phase::Host(..)));
+        assert!(matches!(t.phase, Phase::Wait(_)));
+        assert!(t.pour.tip < 0.01 && t.glass.tea == 0.0);
     }
 
     #[test]

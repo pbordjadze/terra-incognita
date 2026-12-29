@@ -52,10 +52,12 @@ the page named, fetched on December 28, 2026.
   (https://en.wikipedia.org/wiki/Plateau%E2%80%93Rayleigh_instability): a falling stream of water "will break
   up into drops if its length is greater than about 3.13 to 3.18 times its diameter" (Plateau, 1873); "The
   wavelength of maximum instability increases as the radius of the fluid thread increases". How far a
-  teapot's stream falls before it breaks (12 cm, and a centimetre more for each ml a second it pours,
+  teapot's stream falls before it breaks (20 cm, and 0.9 cm more for each ml a second it pours,
   `pour::breaks_at`) is drawn, not computed. Past it the beads scatter, more the further they fall, and those
-  that miss the mouth, or strike the tea faster than about 2.6 m/s, splash onto the tray. The second switch
-  stops the stream breaking.
+  that miss the mouth, or strike the tea faster than about 2.6 m/s, splash onto the tray. Beads carry
+  little air down (the air film the whole stream drags in is gone: drawn as the foam made falling off with
+  the beads' scatter, `pour.rs`), so a broken pour wears almost no head and leaves its spill on the tray.
+  The second switch stops the stream breaking.
 - **The hand aims by the flow it has settled to.** The stream leaves the spout faster when the pot is tipped
   further, so it is thrown further across; the host's hand holds the spout back by the throw it expects, but
   follows a change only over about half a second (`HAND_LAG`). A steady pour lands in the middle; a sudden

@@ -3,12 +3,12 @@
 use crate::tea::{Mark, Tea, PLAYERS};
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Mint tea. Tip to pour, stand the phone up to lift. Or hold and drag up.";
+pub const DEMO: &str = "Mint tea. Tip to pour, hold upright to lift. Or hold and drag up.";
 
 pub const RULES_TEXT: [&str; 3] = [
-    "In Marrakech mint tea is poured from high above the glass. Why so high?",
-    "The falling stream carries air down into the tea, and the air rises as foam: the higher, the more. Poured too high and too thin, the stream breaks into beads and splashes.",
-    "The rules are above. Tip the phone to pour and stand it up to pour from higher, or hold and drag up. Then pass it on: each glass keeps its place.",
+    "In Marrakech mint tea is poured from high. Why?",
+    "The falling stream drags air in, and it rises as foam, more from higher. Too high, it breaks into drops.",
+    "The rules are above. Tip the phone to pour and hold it upright to lift, or drag up. Pass it on.",
 ];
 
 pub fn style() -> info::Style {

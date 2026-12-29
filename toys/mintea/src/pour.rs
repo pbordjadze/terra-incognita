@@ -101,9 +101,10 @@ pub fn fall(q: f32, drop: f32) -> (f32, f32, f32) {
 }
 
 /// How far the stream can fall before it breaks into beads (cm): a thin stream breaks sooner than a
-/// thick one (Plateau and Rayleigh). Drawn: 12 cm for a trickle, a centimetre more for each ml/s.
+/// thick one (Plateau and Rayleigh). Drawn: 20 cm for a trickle, 0.9 cm more for each ml/s, so a
+/// good steady pour holds together from a forearm's height and a thin one from high does not.
 pub fn breaks_at(q: f32) -> f32 {
-    12.0 + 1.0 * q.max(0.0)
+    20.0 + 0.9 * q.max(0.0)
 }
 
 /// The fraction of a normal spread that lies between -1 and 1 standard units (`erf`'s approximation,
@@ -278,8 +279,11 @@ impl Pour {
         self.spilling = self.q - kept;
         g.spilled += self.spilling * dt;
         // the air carried down by the plunging stream (Sene's U^(3/2)), once there is tea to plunge into
+        // beads fall apart before they strike: they ring the tea with splashes but carry little air
+        // down, the whole stream's air film gone (the further they scatter, the less)
+        let whole = (-self.spread / 0.6).exp();
         self.foaming = if rules.air && g.tea > 4.0 {
-            FOAM_K * kept * (self.hits.powf(1.5) - U_AIR.powf(1.5)).max(0.0)
+            FOAM_K * kept * whole * (self.hits.powf(1.5) - U_AIR.powf(1.5)).max(0.0)
         } else {
             0.0
         };

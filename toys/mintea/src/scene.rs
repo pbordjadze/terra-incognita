@@ -32,18 +32,23 @@ impl Layout {
         let w = w.max(8.0);
         let h = h.max(8.0);
         let rim = h * 0.775;
-        let s = ((rim - h * 0.09) / H_MAX).min(w / 38.0).max(0.5);
-        let mouth = [w * 0.52, rim];
+        // the glass right of the middle, and the scale small enough that the pot and the host's hand,
+        // held back from the glass by the stream's throw, stay inside the frame: about 25 cm of table to
+        // the glass's left, and 12 cm above the spout at its highest for the pot tipped over
+        let mouth = [w * 0.6, rim];
+        let s = ((rim - h * 0.02) / (H_MAX + 12.0))
+            .min(mouth[0] / 25.0)
+            .max(0.5);
         let foot = rim + (DEPTH + 1.1) * s;
         let tray = [w * 0.5, foot - 0.6 * s];
         let tray_r = [w * 0.49, (h * 0.055).min(w * 0.14)];
-        let seat_k = 0.74;
+        let seat_k = 0.8;
         let sy = foot - 2.4 * s - (DEPTH + 1.1) * s * seat_k;
         let seats = [
             [w * 0.11, sy],
             [w * 0.27, sy - 0.5 * s],
-            [w * 0.78, sy - 0.5 * s],
-            [w * 0.93, sy],
+            [w * 0.8, sy - 0.5 * s],
+            [w * 0.935, sy],
         ];
         Layout {
             w,
@@ -72,6 +77,34 @@ impl Layout {
 }
 
 const PLASTER: [f32; 3] = [0.74, 0.4, 0.3];
+/// Tea spilt on the brass, darker than the brass so a clumsy pour shows.
+const SPILT: [f32; 3] = [0.42, 0.19, 0.05];
+
+/// The puddle `spilled` ml leave round a glass's foot (px), at `k` px a cm: the more, the wider, with
+/// the lamp's light caught on it.
+fn puddle(st: &mut Stand, foot: [f32; 2], spilled: f32, k: f32, seed: f32) {
+    if spilled.is_nan() || spilled < 0.8 {
+        return;
+    }
+    let r = (spilled.sqrt() * 0.9).min(6.5) * k;
+    let c = [foot[0] + 0.4 * k, foot[1] + 0.3 * k];
+    let rr = [r + 2.4 * k, r * 0.3 + 0.7 * k];
+    st.flat(
+        &ellipse(c, rr, 16, seed),
+        c,
+        0.0,
+        Look::inked(SPILT, Ink::Tea, 4.0, 0.0, seed),
+        0.8,
+    );
+    let shine = [c[0] + rr[0] * 0.45, c[1] + rr[1] * 0.25];
+    st.flat(
+        &ellipse(shine, [rr[0] * 0.25, rr[1] * 0.22], 8, seed + 1.0),
+        shine,
+        0.0,
+        Look::plain([1.0, 0.86, 0.55], seed + 1.0),
+        0.5,
+    );
+}
 
 /// The room, laid once (it doesn't move).
 fn room(st: &mut Stand, at: &Layout) {
@@ -414,7 +447,31 @@ impl Frame<'_> {
                 };
                 (pose, true)
             }
+            Phase::Swap(t) => (self.brought(t / SWAP), false),
+            Phase::Wait(t) => (self.brought(t / SWAP), false),
             _ => (base, false),
+        }
+    }
+
+    /// The glass whose turn it is, brought from its player's place to the pot (`u` 0 at the place, 1
+    /// under the spout), so the table shows whose turn it is.
+    fn brought(&self, u: f32) -> Pose {
+        let at = self.at;
+        let base = at.pose();
+        let Some(player) = self.tea.glass.player else {
+            return base;
+        };
+        let seat = at.seats[player % PLAYERS];
+        let u = smooth(u);
+        // lifted a little on its way, as a hand carries it
+        let lift = (u * std::f32::consts::PI).sin() * 3.0 * at.s;
+        Pose {
+            at: [
+                seat[0] + (base.at[0] - seat[0]) * u,
+                seat[1] + (base.at[1] - seat[1]) * u - lift,
+            ],
+            turn: 0.0,
+            k: base.k * (at.seat_k + (1.0 - at.seat_k) * u),
         }
     }
 
@@ -447,17 +504,23 @@ impl Frame<'_> {
         };
         let at = self.at;
         let glow = smooth(t / 0.6) * (1.0 - smooth((t - (SERVE - 0.8)) / 0.6));
-        if glow > 0.02 {
-            // a rosette of cut paper behind it, an eight-pointed star opening like a fan
-            let c = [pose.at[0], pose.at[1] - (DEPTH * 0.45) * pose.k];
-            let r = at.w * 0.36 * glow;
+        // how good the glass is (its head, less its spill), 0..1: the rosette behind it is as big, and
+        // has as many papers, as the glass is good; a poor glass is shown on the plain wall
+        let good = (self.tea.served / 20.0).clamp(0.0, 1.0);
+        if glow > 0.02 && good > 0.3 {
+            // a rosette of cut paper behind it, an eight-pointed star opening like a fan; its heart is
+            // dark so the cream head stands out on it
+            let c = [pose.at[0], pose.at[1] + (DEPTH * 0.3) * pose.k];
+            let r = at.w * (0.22 + 0.28 * good) * glow;
+            let papers = 1 + (good * 2.99) as usize;
             for (j, (rr, col)) in [
-                (1.0f32, [0.95, 0.82, 0.52]),
+                (1.0f32, [0.95, 0.78, 0.4]),
                 (0.8, [0.12, 0.4, 0.32]),
-                (0.62, [0.97, 0.9, 0.76]),
+                (0.6, [0.16, 0.2, 0.42]),
             ]
             .iter()
             .enumerate()
+            .take(papers)
             {
                 let turn = 0.25 * (1.0 - glow) + j as f32 * std::f32::consts::FRAC_PI_8;
                 st.piece(
@@ -474,6 +537,10 @@ impl Frame<'_> {
             drawing: self.drawing,
         };
         glass::lay(st, &self.tea.glass, pose, &extra);
+        // the best glass yet is given the sprig of mint as it is held up
+        if self.tea.crowned && t > 0.9 {
+            glass::sprig(st, pose, 150.0);
+        }
     }
 
     /// The kept glasses at the players' places, the best with its sprig of mint; a mark for a place
@@ -505,18 +572,8 @@ impl Frame<'_> {
             let Some(m) = &self.tea.marks[i] else {
                 continue;
             };
-            // its spill, a stain round its foot
-            if m.spilled > 0.5 {
-                let r = (m.spilled.sqrt() * 0.6).min(4.0) * pk;
-                let c = [foot[0], foot[1] + 0.2 * pk];
-                st.flat(
-                    &ellipse(c, [r + 2.0 * pk, r * 0.35 + 0.6 * pk], 14, 0.0),
-                    c,
-                    0.0,
-                    Look::inked(glass::TEA, Ink::Tea, 4.0, 0.0, 130.0),
-                    0.55,
-                );
-            }
+            // its spill, a puddle round its foot
+            puddle(st, foot, m.spilled, pk, 130.0 + i as f32);
             let g: Glass = m.glass(i);
             let extra = Extra {
                 rising: false,
@@ -524,16 +581,22 @@ impl Frame<'_> {
                 drawing: 0,
             };
             glass::lay(st, &g, pose, &extra);
-            if best == Some(i) {
+            // (while a better glass is held up, the sprig is in it)
+            let taken = self.tea.crowned && matches!(self.tea.phase, Phase::Serve(t) if t > 0.9);
+            if best == Some(i) && !taken {
                 glass::sprig(st, pose, 150.0);
             }
         }
     }
 
-    /// This round's stains on the tray round the glass under the spout.
+    /// This round's stains on the tray round the glass under the spout, and the puddle its spill makes.
     fn stains(&self, st: &mut Stand) {
         let at = self.at;
         let s = at.s;
+        if !matches!(self.tea.phase, Phase::Serve(_)) && self.tea.glass.player.is_some() {
+            let foot = at.pose().px([0.0, -DEPTH - 1.1]);
+            puddle(st, foot, self.tea.glass.spilled, s, 129.0);
+        }
         for (i, stn) in self.tea.pour.stains.iter().enumerate() {
             let x = (at.mouth[0] + stn.x * s).clamp(
                 at.tray[0] - at.tray_r[0] * 0.9,
@@ -546,8 +609,8 @@ impl Frame<'_> {
                 &ellipse(c, [r * 1.3, r * 0.45], 8, i as f32),
                 c,
                 0.0,
-                Look::inked(glass::TEA, Ink::Tea, 3.0, 0.0, 160.0 + i as f32),
-                0.6,
+                Look::inked(SPILT, Ink::Tea, 3.0, 0.0, 160.0 + i as f32),
+                0.85,
             );
         }
     }
