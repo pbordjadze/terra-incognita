@@ -390,7 +390,7 @@ impl Go {
             Phase::Stranded { afloat, at, .. } => {
                 afloat.is_some_and(|a| self.t - a > 1.8) || self.t - at > 40.0
             }
-            Phase::Home { at } => self.t - at > 4.5,
+            Phase::Home { at } => self.t - at > 6.5,
             Phase::Slack { at } => self.t - at > 3.0,
         }
     }
@@ -434,7 +434,7 @@ impl Go {
         self.tiger.step(dt, boat);
         let gold = match self.phase {
             Phase::Stranded { .. } => 0.7,
-            Phase::Home { .. } => 0.45,
+            Phase::Home { .. } => 0.6,
             _ => 0.35 * smooth(0.72, 1.0, self.phi),
         };
         self.gold += (gold - self.gold) * (dt * 0.6).min(1.0);
@@ -638,17 +638,39 @@ impl Go {
         self.phase = Phase::Stranded { at, low, afloat };
     }
 
+    /// Home: the boat rows out to the river's middle below the creeks and rests there, the told panel of
+    /// a win, the comb held up and the honey set down in its pot.
     fn away(&mut self, dt: f32) {
         let b = &mut self.boat;
-        let dir = if b.p[0] < GX as f32 * 0.5 { -1.0 } else { 1.0 };
-        b.v[0] += (dir * ROW - b.v[0]) * (dt * 2.0).min(1.0);
-        b.v[1] += ((RIVER_ROW + 8.0 - b.p[1]) * 0.8 - b.v[1]) * (dt * 2.0).min(1.0);
+        let aim = [GX as f32 * 0.5, RIVER_ROW + 8.0];
+        let k = (dt * 2.0).min(1.0);
+        let pull = [(aim[0] - b.p[0]) * 1.2, (aim[1] - b.p[1]) * 1.2];
+        let cap = ROW / pull[0].hypot(pull[1]).max(ROW);
+        b.v[0] += (pull[0] * cap - b.v[0]) * k;
+        b.v[1] += (pull[1] * cap - b.v[1]) * k;
         b.p = [b.p[0] + b.v[0] * dt, b.p[1] + b.v[1] * dt];
-        b.heading += (b.v[1].atan2(b.v[0]) - b.heading).clamp(-dt * 3.0, dt * 3.0);
-        b.pull = 1.0;
-        let before = b.oar;
-        b.oar += dt * 1.3;
-        let _ = before;
+        b.speed = b.v[0].hypot(b.v[1]);
+        if b.speed > 1.0 {
+            b.heading += (b.v[1].atan2(b.v[0]) - b.heading).clamp(-dt * 3.0, dt * 3.0);
+        } else {
+            // at rest, level, facing the way it came
+            let level = if b.heading.cos() < 0.0 {
+                std::f32::consts::PI
+            } else {
+                0.0
+            };
+            b.heading += (level - b.heading) * k;
+        }
+        b.pull = (b.speed / ROW).min(1.0);
+        b.oar += dt * 1.3 * b.pull;
+    }
+
+    /// How far into the win's told panel (0 rowing out .. 1 at rest), if home.
+    pub fn home_rest(&self) -> Option<f32> {
+        match self.phase {
+            Phase::Home { at } => Some(((self.t - at - 1.2) / 1.2).clamp(0.0, 1.0)),
+            _ => None,
+        }
     }
 
     fn step_critters(&mut self, dt: f32, heard: &mut Heard) {

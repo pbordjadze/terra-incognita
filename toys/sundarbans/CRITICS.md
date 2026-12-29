@@ -59,3 +59,39 @@ What changed (the polisher):
   the scroll, as it is unrolled".
 - Left open: the win is the crew holding the comb up and a comb on the cord, quieter than the loss; the
   forest is still the field of small trees; the faces are simple; Gazi himself is not drawn.
+
+## Fresh round 2 (a fresh critic, from the evidence; ship: no)
+
+The verdict: the pointer, the tiger, the crew, the stranding's told panel and the tide's clock are mostly
+fixed. Weakest: the comb looked like a woven basket hanging from a branch, not a half-moon of wax. Fixes
+ranked: the comb a pale wax half-moon with dark bees on it and honey drips, no weave; the win its own told
+panel like the loss (the boat rowed out past the left border and was gone; the held honey and the tally
+looked like a small yellow bowl); fish slipped past the panel's border into the margin; the tide band in
+a stranding showed a square blue block between mud slopes with the sun past the end; the forest a field
+of identical trees (may wait). Words: the Gazir gan label said the same thing twice; rules at most 40
+words. The playtest: little moved in the first 3 s (about 2%); the pointer's line ran off to the bottom
+right like a bug.
+
+What changed (the polisher, round 2):
+- The comb (`comb.rs`): one smooth half-moon of pale wax, its edge a single curve, the honey's darker
+  crown along the top showing as the bees leave, a few cells drawn in, a sheen; dark bees scattered on its
+  face (not in rows), thickest near the top, peeling off from below in the smoke; two to four honey drips
+  that lengthen and let their drops fall. Larger and deeper than before. The cut stub on the branch is wax.
+- The win is a told panel: home, the boat rows to the middle of the river below the creeks and rests
+  there for about four seconds in gold light, gold rings spreading on the water; the bow man holds the cut
+  comb up flat side down, dripping; the other two stand with hands joined and raised in thanks to Bonbibi;
+  the go's honey pot is set down on the shelf in the band below as it settles. The go ends 6.5 s after home.
+- The tally is honey pots on a shelf in the band below (one a comb), the same pots the boat carries on its
+  roof; no more yellow bowls.
+- Fish swim to and fro along the river and turn before the panel's edge.
+- The tide band: the hill is mud up to the boat's red line and water only above it, so in a stranding the
+  water is a thin cap over a hill of mud; a little boat lies on its side on the slope where the water ran
+  out under it, and the sun sets past the tide's end.
+- The forest: gusts of wind run across it and every crown sways in turn (visible motion over most of the
+  screen from the first frame: about 6–7% of pixels change each half second, untouched, by my own count);
+  a few old sundari stand taller with a second tier, crowns lean a little each way.
+- The pointer stick half as long (3.5 cells), kept inside the panel.
+- Words: the Gazir gan label "the song sung with the scroll"; rules 40 words, the question last with
+  "The rules are above."
+- Left open: the praying hands are small at phone size; the comb is still drawn in front of the boat while
+  smoked, so the smoke hides part of it; the forest is still one kind of tree in the main.

@@ -5,9 +5,9 @@
 //! ebb the steersman points back down the creek to the river; on the mud they sit with their heads down.
 
 use crate::figures::{
-    figure, Brush, Place, CHALK, CLAY, GREY, INDIGO, INK, SKIN, TURMERIC, VERMILION, WOOD,
+    figure, Place, CHALK, CLAY, GREY, INDIGO, INK, SKIN, TURMERIC, VERMILION, WOOD,
 };
-use crate::go::{Go, Hive, Phase};
+use crate::go::{Go, Phase};
 use toy_kit::paint::Painter;
 
 /// A point in the boat's own units.
@@ -24,6 +24,8 @@ enum Pose {
     Comb,
     /// sat on the mud, head down
     Sit,
+    /// home, standing, hands joined and raised in thanks to Bonbibi, the forest's guardian
+    Pray,
     /// steering, his free arm pointing this way (local, unit) if it points
     Steer(Option<[f32; 2]>),
 }
@@ -84,19 +86,39 @@ pub fn boat(p: &mut Painter, pl: &Place, go: &Go, t: f32) -> Option<[f32; 2]> {
     } else {
         Pose::Row(oar, b.pull)
     };
+    let resting = go.home_rest().is_some_and(|u| u > 0.4);
     let mid = if stranded {
         Pose::Sit
+    } else if resting {
+        Pose::Pray
     } else {
         Pose::Row((oar + 0.6).sin(), b.pull)
     };
     let stern = if stranded {
         Pose::Sit
+    } else if resting {
+        Pose::Pray
     } else if ebbing && !home {
         let d = go.map.up_at(b.p);
         Pose::Steer(Some(f.local([-d[0], -d[1]])))
     } else {
         Pose::Steer(None)
     };
+    if let Some(u) = go.home_rest().filter(|&u| u > 0.0) {
+        // at rest in the river, the water's gold rings spread from the boat
+        for k in 0..3 {
+            let w = ((t * 0.5 + k as f32 / 3.0).fract()) * u;
+            let r = f.s * (2.2 + 3.5 * w);
+            p.ring(
+                [f.at[0], f.at[1] + f.s * 0.5],
+                r,
+                f.s * 0.06,
+                0.8,
+                [TURMERIC[0], TURMERIC[1], TURMERIC[2], 0.8 * (1.0 - w)],
+            );
+        }
+        p.glow(f.at, f.at, f.s * 3.0, f.s * 2.5, [1.0, 0.8, 0.35, 0.22 * u]);
+    }
     hull_back(p, &f, go, stranded);
     let crew = [(0.95, bow), (0.05, mid), (-1.25, stern)];
     let mut tip = None;
@@ -142,9 +164,7 @@ fn hull_back(p: &mut Painter, f: &Frame, go: &Go, stranded: bool) {
     // pots of honey on the shelter's roof, one a comb
     for k in 0..go.combs.min(4) {
         let x = -0.7 + k as f32 * 0.17;
-        figure(p, s * 0.4, |p, b| {
-            b.disc(p, f.q(x, -0.72), s * 0.1, [0.62, 0.30, 0.16, 1.0]);
-        });
+        crate::comb::pot(p, s * 0.35, f.q(x, -0.58), s * 0.3, 1.0);
     }
     let _ = stranded;
 }
@@ -186,11 +206,49 @@ fn hull_front(p: &mut Painter, f: &Frame, _combs: u32) {
     p.disc(e, s * 0.045, 0.6, INK);
 }
 
+/// A crewman's hands as he stands, and the pole, oar or torch they hold (from, to).
+fn hands(pose: Pose, x: f32, hip_y: f32, sh: P, head: P) -> ([P; 2], Option<(P, P)>) {
+    match pose {
+        Pose::Row(o, pull) => {
+            let g = [x + 0.38 - 0.3 * o * pull, hip_y - 0.32];
+            (
+                [g, [g[0] - 0.05, g[1] + 0.04]],
+                Some((g, [g[0] - 0.7, 0.95])),
+            )
+        }
+        Pose::Torch(d) => {
+            let up = [d[0] * 0.5 + 0.25, d[1].min(-0.4) * 0.8 - 0.3];
+            let g = [sh[0] + up[0] * 0.75, sh[1] + up[1] * 0.75];
+            (
+                [g, [sh[0] + 0.25, sh[1] + 0.3]],
+                Some((g, [g[0] + up[0] * 0.8, g[1] + up[1] * 0.8])),
+            )
+        }
+        Pose::Comb => {
+            let a = [head[0] - 0.4, head[1] - 0.55];
+            let c = [head[0] + 0.55, head[1] - 0.55];
+            ([a, c], None)
+        }
+        Pose::Sit => ([[x + 0.32, hip_y - 0.1], [x + 0.28, hip_y - 0.05]], None),
+        Pose::Pray => {
+            let j = [head[0] + 0.38, head[1] - 0.05];
+            ([j, [j[0] - 0.02, j[1] + 0.06]], None)
+        }
+        Pose::Steer(point) => {
+            let g = [x - 0.3, hip_y - 0.45];
+            let free = point
+                .map(|d| [sh[0] + d[0] * 0.7, sh[1] + d[1] * 0.55])
+                .unwrap_or([x + 0.15, hip_y - 0.2]);
+            ([g, free], Some((g, [x - 0.9, 0.85])))
+        }
+    }
+}
+
 /// One crewman, his hip at `x` along the boat; returns the torch's tip if he holds one.
 fn man(p: &mut Painter, f: &Frame, x: f32, pose: Pose, t: f32) -> Option<[f32; 2]> {
     let s = f.s;
     let sitting = pose == Pose::Sit;
-    let standing = matches!(pose, Pose::Torch(_) | Pose::Comb);
+    let standing = matches!(pose, Pose::Torch(_) | Pose::Comb | Pose::Pray);
     let hip_y = if standing {
         -0.4
     } else if sitting {
@@ -209,37 +267,7 @@ fn man(p: &mut Painter, f: &Frame, x: f32, pose: Pose, t: f32) -> Option<[f32; 2
     let bow_head = if sitting { 0.16 } else { 0.0 };
     let head = [neck[0] + 0.08 + bow_head, neck[1] - 0.26 + bow_head * 0.6];
     let sh = [neck[0], neck[1] + 0.1];
-    // the hands and what they hold
-    let (hands, held): ([P; 2], Option<(P, P)>) = match pose {
-        Pose::Row(o, pull) => {
-            let g = [x + 0.38 - 0.3 * o * pull, hip_y - 0.32];
-            (
-                [g, [g[0] - 0.05, g[1] + 0.04]],
-                Some((g, [g[0] - 0.7, 0.95])),
-            )
-        }
-        Pose::Torch(d) => {
-            let up = [d[0] * 0.5 + 0.25, d[1].min(-0.4) * 0.8 - 0.3];
-            let g = [sh[0] + up[0] * 0.75, sh[1] + up[1] * 0.75];
-            (
-                [g, [sh[0] + 0.25, sh[1] + 0.3]],
-                Some((g, [g[0] + up[0] * 0.8, g[1] + up[1] * 0.8])),
-            )
-        }
-        Pose::Comb => {
-            let a = [head[0] - 0.3, head[1] - 0.4];
-            let c = [head[0] + 0.3, head[1] - 0.4];
-            ([a, c], None)
-        }
-        Pose::Sit => ([[x + 0.32, hip_y - 0.1], [x + 0.28, hip_y - 0.05]], None),
-        Pose::Steer(point) => {
-            let g = [x - 0.3, hip_y - 0.45];
-            let free = point
-                .map(|d| [sh[0] + d[0] * 0.7, sh[1] + d[1] * 0.55])
-                .unwrap_or([x + 0.15, hip_y - 0.2]);
-            ([g, free], Some((g, [x - 0.9, 0.85])))
-        }
-    };
+    let (hands, held) = hands(pose, x, hip_y, sh, head);
     let mut tip = None;
     figure(p, s * 0.42, |p, b| {
         if let Some((a, z)) = held {
@@ -265,10 +293,10 @@ fn man(p: &mut Painter, f: &Frame, x: f32, pose: Pose, t: f32) -> Option<[f32; 2
         b.disc(p, f.q(head[0], head[1]), s * 0.25, SKIN);
         // the hair, knotted behind
         b.disc(p, f.q(head[0] - 0.26, head[1] - 0.06), s * 0.12, INK);
-        if pose == Pose::Comb {
-            comb_held(p, f, b, [head[0], head[1] - 0.55]);
-        }
     });
+    if pose == Pose::Comb {
+        crate::comb::held(p, s * 0.3, f.q(head[0] + 0.1, head[1] - 0.95), s * 0.7, t);
+    }
     p.line(
         f.q(hip[0] - 0.2, hip[1] + 0.1),
         f.q(hip[0] + 0.2, hip[1] + 0.1),
@@ -310,126 +338,6 @@ fn man(p: &mut Painter, f: &Frame, x: f32, pose: Pose, t: f32) -> Option<[f32; 2
         tip = Some(q);
     }
     tip
-}
-
-/// A cut comb held up over the head, its honey showing.
-fn comb_held(p: &mut Painter, f: &Frame, b: Brush, c: [f32; 2]) {
-    let s = f.s;
-    for k in 0..4 {
-        let u = k as f32 / 4.0;
-        let w = 0.35 * (1.0 - u * u).sqrt();
-        b.line(
-            p,
-            f.q(c[0] - w, c[1] + u * 0.3),
-            f.q(c[0] + w, c[1] + u * 0.3),
-            s * 0.06,
-            TURMERIC,
-        );
-    }
-}
-
-/// A giant honey bee's comb: one great half-moon of wax hung under a branch, covered by its bees in a
-/// living curtain. The smoke drives them off it from below, showing the honey; the bees swarm round.
-pub fn hive(p: &mut Painter, pl: &Place, h: &Hive, t: f32) {
-    let s = pl.s;
-    let c = pl.px(h.p);
-    let r = s * 2.8 * h.size;
-    let top = c[1] - r * 0.55;
-    figure(p, s, |p, b| {
-        b.line(
-            p,
-            [c[0] - r * 1.25, top - r * 0.05],
-            [c[0] + r * 1.15, top - r * 0.22],
-            s * 0.3,
-            WOOD,
-        );
-        b.line(
-            p,
-            [c[0] + r * 0.6, top - r * 0.14],
-            [c[0] + r * 0.95, top - r * 0.5],
-            s * 0.16,
-            WOOD,
-        );
-    });
-    if h.taken {
-        figure(p, s, |p, b| {
-            b.line(
-                p,
-                [c[0] - r * 0.4, top + s * 0.2],
-                [c[0] + r * 0.4, top + s * 0.2],
-                s * 0.3,
-                CHALK,
-            );
-        });
-        return;
-    }
-    let pulse = 0.5 + 0.5 * (t * 2.2 + h.p[0]).sin();
-    p.glow(
-        c,
-        c,
-        r * 1.5,
-        r * 1.5,
-        [1.0, 0.75, 0.25, 0.16 + 0.1 * pulse],
-    );
-    let bare = (h.smoke / 2.4).min(1.0);
-    let rows = 9;
-    let dy = r * 1.05 / rows as f32;
-    // the comb's shape, rows of wax under the branch
-    figure(p, s, |p, b| {
-        for k in 0..rows {
-            let y = top + (k as f32 + 0.5) * dy;
-            let u = (y - top) / (r * 1.1);
-            let w = r * (1.0 - u * u).max(0.0).sqrt();
-            let shown = (k as f32 + 0.5) / rows as f32 > 1.0 - bare;
-            let col = if shown {
-                TURMERIC
-            } else {
-                [0.30, 0.18, 0.07, 1.0]
-            };
-            b.line(p, [c[0] - w, y], [c[0] + w, y], dy * 0.75, col);
-        }
-    });
-    for k in 0..rows {
-        let y = top + (k as f32 + 0.5) * dy;
-        let u = (y - top) / (r * 1.1);
-        let w = r * (1.0 - u * u).max(0.0).sqrt();
-        let shown = (k as f32 + 0.5) / rows as f32 > 1.0 - bare;
-        let n = (w * 2.0 / (dy * 0.9)) as i32;
-        for j in 0..n {
-            let x = c[0] - w + (j as f32 + 0.5) * dy * 0.9 + (k % 2) as f32 * dy * 0.4;
-            if x > c[0] + w - dy * 0.3 {
-                continue;
-            }
-            if shown {
-                // the honey's cells
-                p.ring([x, y], dy * 0.26, dy * 0.08, 0.6, [0.62, 0.38, 0.08, 1.0]);
-            } else {
-                // the bees on it, a living curtain: their dark bodies and the glint of their bands
-                let jig = ((t * 6.0 + j as f32 * 1.7 + k as f32).sin()) * dy * 0.1;
-                p.disc([x + jig, y], dy * 0.16, 0.5, TURMERIC);
-                p.disc([x + jig + dy * 0.12, y - dy * 0.1], dy * 0.1, 0.5, CHALK);
-            }
-        }
-    }
-    // the bees in the air: a few always, a swarm in the smoke
-    let flying = 8 + (bare * 26.0) as usize;
-    for k in 0..flying {
-        let kf = k as f32;
-        let a = t * (1.0 + 0.13 * (kf % 7.0)) * if k % 2 == 0 { 1.0 } else { -1.0 } + kf * 2.3;
-        let rad = r * (1.15 + 0.3 * (kf * 1.7).sin()) + bare * r * (0.5 + (kf * 0.37).fract());
-        let q = [c[0] + a.cos() * rad, c[1] + a.sin() * rad * 0.75];
-        let bs = s * 0.22;
-        p.disc([q[0] - bs * 0.4, q[1] - bs * 0.7], bs * 0.55, 0.6, CHALK);
-        p.disc([q[0] + bs * 0.4, q[1] - bs * 0.7], bs * 0.55, 0.6, CHALK);
-        p.line([q[0] - bs, q[1]], [q[0] + bs, q[1]], bs * 0.55, 0.6, INK);
-        p.line(
-            [q[0] - bs * 0.2, q[1]],
-            [q[0] + bs * 0.3, q[1]],
-            bs * 0.4,
-            0.6,
-            TURMERIC,
-        );
-    }
 }
 
 /// The smoke of a torch of leaves rising to a comb, as the pat paints a cloud: a few great curled

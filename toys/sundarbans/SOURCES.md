@@ -50,7 +50,8 @@ mud are told quickly, three times faster, as a story is.
   are simply large single combs hung under branches, as giant honey bees build them.
 - Wikipedia, "Bonbibi", https://en.wikipedia.org/wiki/Bonbibi (from search, its sentence as the search
   quoted it): she "is called upon mostly by the honey-collectors and the woodcutters before entering the
-  forest for protection against the attacks from the tigers". Not shown in the toy.
+  forest for protection against the attacks from the tigers". Drawn, not sourced: home with honey, two of the
+  crew stand with hands joined and raised to her (the source speaks of calling on her before going in).
 
 What the toy keeps: a crew in a country boat, rowing in on the flood, a torch's smoke that drives the
 bees off, the comb cut and carried home in pots. Drawn, not sourced: two of the crew shown (of seven or
@@ -108,7 +109,8 @@ Done the long way, as built:
 - **The scroll's turn**: when a go ends the scroll moves on to the next panel, as the performer unrolls it.
 - **The bamboo staff**: the reader's finger is the performer's pointer; a short bamboo stick is laid on
   the panel to it, kept inside the panel, and the boat rows where it points.
-- **The tally**: the honey brought home hangs as small painted combs on a cord across the band below.
+- **The tally**: the honey brought home stands as clay pots on a shelf across the band below, one a comb,
+  the same pots the boat carries on its roof.
 - **The tide in the band above**: the day's tide painted as a hill of water (indigo, with the pat's
   waves), the sun riding its top at the go's hour; where the water would be too low for the boat to get
   home from where it is (its creek's shallowest bed on the way to the river, plus its draught; in the

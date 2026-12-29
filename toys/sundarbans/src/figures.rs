@@ -70,29 +70,38 @@ pub fn figure(p: &mut Painter, s: f32, mut f: impl FnMut(&mut Painter, Brush)) {
     f(p, Brush { outline: false, w });
 }
 
-pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
+pub fn tree(p: &mut Painter, pl: &Place, t: &Tree, time: f32) {
     let s = pl.s;
     let f = pl.px(t.p);
+    // the wind off the bay: gusts run across the forest, each crown swaying in its turn
+    let gust = (0.5 + 0.5 * (time * 0.8 - t.p[0] * 0.09 + t.p[1] * 0.02).sin()).powi(3);
+    let sway = s * (0.05 + 0.2 * gust) * (time * 2.4 + t.shape * 6.0).sin();
     match t.kind {
         TreeKind::Sundari => {
-            let h = s * (2.2 + 1.0 * t.shape);
+            // a few stand taller over the rest, their crowns in two tiers, as the old sundari do
+            let tall = t.shape > 0.86;
+            let h = s * (2.2 + 1.0 * t.shape) * if tall { 1.45 } else { 1.0 };
             // three greens, as a patua mixes indigo into turmeric more or less
             let leaf = match (t.shape * 3.0) as u32 {
                 0 => GREEN,
                 1 => [0.36, 0.52, 0.22, 1.0],
                 _ => [0.22, 0.40, 0.26, 1.0],
             };
+            let lean = ((t.shape * 13.0).fract() - 0.5) * s * 0.5;
+            let c = [f[0] + sway + lean, f[1] - h - s * 0.3];
+            let r = s * (0.9 + 0.3 * t.shape) * if tall { 0.85 } else { 1.0 };
             figure(p, s, |p, b| {
-                b.line(p, f, [f[0], f[1] - h], s * 0.18, WOOD);
-                let c = [f[0], f[1] - h - s * 0.3];
-                let r = s * (0.9 + 0.3 * t.shape);
+                b.line(p, f, [c[0], c[1] + s * 0.3], s * 0.18, WOOD);
                 b.disc(p, [c[0] - r * 0.8, c[1] + r * 0.2], r, leaf);
                 b.disc(p, [c[0] + r * 0.8, c[1] + r * 0.2], r, leaf);
                 b.disc(p, [c[0], c[1] - r * 0.55], r * 1.05, leaf);
+                if tall {
+                    let q = [c[0] + sway * 0.5, c[1] - r * 1.6];
+                    b.disc(p, q, r * 0.8, leaf);
+                }
             });
             // now and then a crown in flower, dotted vermilion
             if (t.shape * 97.0).fract() < 0.18 {
-                let c = [f[0], f[1] - h - s * 0.3];
                 for k in 0..6 {
                     let a = k as f32 * 1.05 + t.shape * 5.0;
                     p.disc(
@@ -104,7 +113,6 @@ pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
                 }
             }
             // the leaves drawn in, as the patua dots and dashes a crown
-            let c = [f[0], f[1] - h - s * 0.3];
             for k in 0..5 {
                 let a = k as f32 * 1.26 + t.shape * 3.0;
                 let q = [c[0] + a.cos() * s * 0.6, c[1] + a.sin() * s * 0.45];
@@ -124,7 +132,7 @@ pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
                         + (k as f32 - 2.0) * 0.42
                         + (t.shape - 0.5) * 0.3;
                     let l = s * (1.9 + 0.5 * ((k + 1) % 2) as f32);
-                    let tip = [f[0] + a.cos() * l, f[1] + a.sin() * l];
+                    let tip = [f[0] + a.cos() * l + sway, f[1] + a.sin() * l];
                     b.line(p, f, tip, s * 0.15, GREEN);
                 }
             });
@@ -133,7 +141,10 @@ pub fn tree(p: &mut Painter, pl: &Place, t: &Tree) {
                     -std::f32::consts::FRAC_PI_2 + (k as f32 - 2.0) * 0.42 + (t.shape - 0.5) * 0.3;
                 for j in 1..4 {
                     let l = s * 0.5 * j as f32;
-                    let q = [f[0] + a.cos() * l, f[1] + a.sin() * l];
+                    let q = [
+                        f[0] + a.cos() * l + sway * j as f32 / 4.0,
+                        f[1] + a.sin() * l,
+                    ];
                     let n = [-a.sin() * s * 0.32, a.cos() * s * 0.32];
                     p.line(
                         [q[0] - n[0], q[1] - n[1]],
@@ -229,9 +240,24 @@ pub fn fish(p: &mut Painter, pl: &Place, t: f32, n: u32) {
     for k in 0..3 {
         let kf = k as f32;
         let speed = 1.2 + 0.4 * kf;
-        let dir = if (k + n).is_multiple_of(2) { 1.0 } else { -1.0 };
-        let span = 72.0;
-        let x = ((t * speed * dir + kf * 23.0 + n as f32 * 7.0).rem_euclid(span)) - 4.0;
+        // each swims to and fro along the river, turning before the panel's edge, never past it
+        let lo = 2.5;
+        let span = crate::creeks::GX as f32 - 2.0 * lo;
+        let u = (t * speed + kf * 23.0 + n as f32 * 7.0).rem_euclid(2.0 * span);
+        let flip = (k + n).is_multiple_of(2);
+        let (x, mut dir) = if u < span {
+            (lo + u, 1.0)
+        } else {
+            (lo + 2.0 * span - u, -1.0)
+        };
+        let x = if flip {
+            crate::creeks::GX as f32 - x
+        } else {
+            x
+        };
+        if flip {
+            dir = -dir;
+        }
         let y = crate::creeks::RIVER_ROW + 6.5 + kf * 3.2;
         let c = pl.px([x, y]);
         let tail = [c[0] - dir * s * 0.75, c[1]];
@@ -381,14 +407,26 @@ pub fn tide_strip(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
             CLAY
         }
     };
+    // the hill is mud up to the boat's line and water only above it: the water the boat can use
+    let line_y = y_of(need).clamp(base - hgt - s, base - s * 0.3);
     figure(p, s, |p, b| {
         for i in 0..n {
             let u = (i as f32 + 0.5) / n as f32;
             let x = x0 + (i as f32 + 0.5) * dx;
             let top = y_of(go.tide_at(u)).min(base - s * 0.3);
-            b.line(p, [x, base], [x, top], dx * 0.62, col(u));
+            b.line(p, [x, base], [x, top], dx * 0.62, CLAY);
         }
     });
+    for i in 0..n {
+        let u = (i as f32 + 0.5) / n as f32;
+        if col(u) != INDIGO {
+            continue;
+        }
+        let x = x0 + (i as f32 + 0.5) * dx;
+        let top = y_of(go.tide_at(u)).min(base - s * 0.3);
+        let low = line_y.max(top).min(base);
+        p.line([x, low], [x, top], dx * 0.62, 0.8, INDIGO);
+    }
     // the painted waves on the water and the cracks of the mud
     for i in (0..n).step_by(3) {
         let u = (i as f32 + 0.5) / n as f32;
@@ -406,7 +444,7 @@ pub fn tide_strip(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
                 );
             }
         } else {
-            let y = (top + base) * 0.5;
+            let y = (top.max(line_y) + base) * 0.5;
             p.line(
                 [x - dx * 0.5, y],
                 [x + dx * 0.5, y + s * 0.2],
@@ -425,11 +463,22 @@ pub fn tide_strip(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
             x += s * 1.4;
         }
     }
-    // the sun on the water's top, now
+    let r = (band * 0.11).min(s * 1.6);
+    let stranded = matches!(go.phase, crate::go::Phase::Stranded { .. });
+    if stranded && go.amp > 0.0 && need.abs() < go.amp {
+        // where the water ran out under the boat: the boat on its side on the falling slope
+        let at = 1.0 - (-need / go.amp).acos() / std::f32::consts::TAU;
+        aground(p, s, [x0 + (x1 - x0) * at, y_of(need)], r);
+    }
+    // the sun on the water's top, now; stranded past the tide's end, it sets
     let phi = go.phi.clamp(0.0, 1.0);
     let x = x0 + (x1 - x0) * phi;
-    let r = (band * 0.11).min(s * 1.6);
-    let mid = y_of(go.tide_at(phi)) - r * 1.25;
+    let set = if stranded {
+        ((go.phi - 1.0) * 6.0).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let mid = y_of(go.tide_at(phi)) - r * 1.25 * (1.0 - set) + set * r * 0.9;
     for k in 0..12 {
         let a = k as f32 * std::f32::consts::FRAC_PI_6 + t * 0.1;
         let q0 = [x + a.cos() * r * 1.2, mid + a.sin() * r * 1.2];
@@ -442,32 +491,57 @@ pub fn tide_strip(p: &mut Painter, pl: &Place, go: &Go, band: f32, t: f32) {
     moon(p, [mx, base - hgt * 0.5], r * 0.9, go.moon, s);
 }
 
-/// The honey brought home, as combs hung on a cord across the band below, one for each.
-pub fn tally(p: &mut Painter, pl: &Place, band_top: f32, band: f32, combs: u32) {
+/// The little boat on its side in the band above, at the point `q` (px) where the water ran out, `r` the
+/// sun's radius.
+fn aground(p: &mut Painter, s: f32, q: [f32; 2], r: f32) {
+    let [x, y] = q;
+    figure(p, s * 0.6, |p, b| {
+        b.line(
+            p,
+            [x - r * 0.9, y - r * 0.5],
+            [x + r * 0.7, y - r * 0.1],
+            r * 0.28,
+            WOOD,
+        );
+    });
+    p.line(
+        [x - r * 0.6, y - r * 0.55],
+        [x + r * 0.5, y - r * 0.27],
+        r * 0.07,
+        0.6,
+        VERMILION,
+    );
+}
+
+/// The honey brought home, as pots of it stood in a row on a shelf across the band below, one a comb;
+/// today's `fresh` are set down as `grow` goes 0 to 1.
+pub fn tally(
+    p: &mut Painter,
+    pl: &Place,
+    band_top: f32,
+    band: f32,
+    combs: u32,
+    fresh: u32,
+    grow: f32,
+) {
     let s = pl.s;
     let w = crate::creeks::GX as f32 * s;
-    let per = 24;
+    let per = 16;
     let gap = w * 0.84 / per as f32;
-    let n = combs.min(48);
+    let n = combs.min(per * 2);
     let rows = if n > per { 2 } else { 1 };
+    let h = (gap * 0.9).min(band * 0.2);
     for row in 0..rows {
-        let y = band_top + band * (0.2 + 0.24 * row as f32);
+        let y = band_top + band * 0.12 + h * 1.15 * (row + 1) as f32;
         let x0 = pl.o[0] + w * 0.08;
         let x1 = pl.o[0] + w * 0.92;
         figure(p, s * 0.5, |p, b| {
-            b.line(p, [x0, y], [x1, y], s * 0.06, CLAY)
+            b.line(p, [x0, y + s * 0.1], [x1, y + s * 0.1], s * 0.1, WOOD)
         });
         for k in (row * per)..n.min((row + 1) * per) {
             let x = x0 + gap * ((k % per) as f32 + 0.5);
-            let r = (gap * 0.4).min(band * 0.09);
-            figure(p, s * 0.6, |p, b| {
-                for j in 0..3 {
-                    let u = j as f32 / 3.0;
-                    let hw = r * (1.0 - u * u).sqrt();
-                    let yy = y + r * 0.25 + u * r;
-                    b.line(p, [x - hw, yy], [x + hw, yy], r * 0.28, TURMERIC);
-                }
-            });
+            let g = if k + fresh >= n { grow } else { 1.0 };
+            crate::comb::pot(p, s * 0.6, [x, y], h, g);
         }
     }
 }

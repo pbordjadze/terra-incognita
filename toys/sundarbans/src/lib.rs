@@ -11,6 +11,7 @@
 //! apart by bands (`figures.rs`, `panel.wgsl`, `cloth.wgsl`). Each go is a panel; when it ends the scroll
 //! turns to the next. A finger is the performer's bamboo pointer: the boat rows where it points.
 
+pub mod comb;
 pub mod creeks;
 pub mod crew;
 pub mod figures;
@@ -248,7 +249,7 @@ fn paint_go(p: &mut Painter, g: &Go, pl: &Place, band: f32, t: f32, settled: boo
             while let Some(d) = deer.next_if(|d| d[1] < tr.p[1]) {
                 figures::deer(p, pl, *d, t);
             }
-            figures::tree(p, pl, tr);
+            figures::tree(p, pl, tr, t);
         }
         for d in deer {
             figures::deer(p, pl, *d, t);
@@ -258,7 +259,7 @@ fn paint_go(p: &mut Painter, g: &Go, pl: &Place, band: f32, t: f32, settled: boo
         let tip = crew::boat(p, pl, g, t);
         // the combs hang in front of the boat under them, as a pat overlaps its figures
         for h in &g.hives {
-            crew::hive(p, pl, h, t);
+            comb::hive(p, pl, h, t);
         }
         for h in g.hives.iter().filter(|h| !h.taken && h.smoke > 0.05) {
             let from = tip.unwrap_or_else(|| pl.px(g.boat.p));
@@ -266,13 +267,20 @@ fn paint_go(p: &mut Painter, g: &Go, pl: &Place, band: f32, t: f32, settled: boo
         }
         figures::tide_strip(p, pl, g, band, t);
         if settled {
-            // the honey brought home, combs on a cord in the band below, today's added once home
-            let home = if let Phase::Home { .. } = g.phase {
-                g.combs
-            } else {
-                0
+            // the honey brought home, pots on a shelf in the band below, today's set down once home
+            let (home, grow) = match g.home_rest() {
+                Some(u) => (g.combs, u),
+                None => (0, 1.0),
             };
-            figures::tally(p, pl, pl.o[1] + GY as f32 * pl.s, band, g.tally + home);
+            figures::tally(
+                p,
+                pl,
+                pl.o[1] + GY as f32 * pl.s,
+                band,
+                g.tally + home,
+                home,
+                grow,
+            );
         }
     }
 }
@@ -341,7 +349,7 @@ impl Sundarbans {
         }
         // down and to the right, as a performer standing at the scroll's right holds it, at most this long
         let d = [0.42, 0.91];
-        let mut len = s * 7.0;
+        let mut len = s * 3.5;
         while len > s && !inside([tip[0] + d[0] * len, tip[1] + d[1] * len]) {
             len -= s * 0.5;
         }
@@ -592,9 +600,9 @@ impl Toy for Sundarbans {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Twice a day the sea fills the Sundarbans' creeks, then drains them to mud. Honey collectors row in on the rising tide.",
-            "When must they turn back for the river? The rules are above: what if you switch one off?",
+            "Twice a day the sea fills these creeks, then drains them to mud. Honey collectors row in on the rising tide.",
             "Drag to row. Wait by a comb to smoke it.",
+            "When must they turn back? The rules are above.",
         ]))
     }
 
@@ -628,7 +636,7 @@ fn museum() -> Vec<info::Exhibit> {
         .see("Read about the Gazir pat", "https://en.banglapedia.org/index.php/Gazir_Pat"),
         Exhibit::sound(
             "Gazir gan",
-            "the song sung with the scroll, as it is unrolled",
+            "the song sung with the scroll",
             "The song of Gazi Pir that the patua sings panel by panel as he shows the scroll: a lead singer, drummers and a chorus on the refrain.",
         )
         .see("Read about Gazir gan", "https://en.banglapedia.org/index.php/Gazir_Gan"),
