@@ -38,11 +38,11 @@ pub const NAMES: [&str; mound::DOORS] = [
     "base-right",
 ];
 
-/// A finger down: where (panel units) and when.
+/// A finger down.
 struct Down {
     id: u64,
-    at: [f32; 2],
-    t: f64,
+    /// it knocked (away from any tunnel): held, the soldiers keep drumming
+    knock: bool,
 }
 
 pub struct Termites {
@@ -61,6 +61,10 @@ pub struct Termites {
     size: [u32; 2],
     ppp: f64,
     still: bool,
+    /// the front glass under the finger: where it last touched (px), seconds since, and whether it is down
+    glint: [f32; 2],
+    glint_t: f64,
+    pressed: bool,
 }
 
 impl Termites {
@@ -204,6 +208,9 @@ impl Toy for Termites {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
+            glint: [0.0, 0.0],
+            glint_t: 99.0,
+            pressed: false,
         })
     }
 
@@ -225,37 +232,42 @@ impl Toy for Termites {
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let p = self.to_panel(&e);
+        let px = [(e.x * self.ppp) as f32, (e.y * self.ppp) as f32];
         match e.phase {
             Touch::Down => {
-                if self.down.is_none() {
-                    self.down = Some(Down {
-                        id: e.id,
-                        at: p,
-                        t: e.t,
-                    });
-                }
-            }
-            Touch::Move => {}
-            Touch::Up | Touch::Cancel => {
-                let Some(d) = self.down.take() else { return };
-                if d.id != e.id {
-                    self.down = Some(d);
+                if self.down.is_some() {
                     return;
                 }
-                let moved = ((p[0] - d.at[0]).powi(2) + (p[1] - d.at[1]).powi(2)).sqrt();
-                if e.phase == Touch::Up && moved < 8.0 && e.t - d.t < 0.8 {
-                    match self.door_at(d.at) {
-                        Some(i) if self.mound.phase == Phase::Play => {
-                            self.mound.toggle(i);
-                            self.sound.0.taps.add(1.0);
-                            ctx.haptic();
-                        }
-                        // a knock anywhere else is a disturbance: the soldiers drum the alarm a moment
-                        _ => {
-                            self.counters.knock = 1.2;
-                            ctx.feel(toy_kit::chrome::Haptic::Soft);
-                        }
+                // the front glass answers every touch at once, where the finger is
+                self.glint = px;
+                self.glint_t = 0.0;
+                self.pressed = true;
+                let knock = match self.door_at(p) {
+                    Some(i) if self.mound.phase == Phase::Play => {
+                        self.mound.toggle(i);
+                        self.sound.0.taps.add(1.0);
+                        ctx.haptic();
+                        false
                     }
+                    // a knock anywhere else is a disturbance: the soldiers drum the alarm a moment
+                    _ => {
+                        self.counters.knock = 1.2;
+                        self.sound.0.knocks.add(1.0);
+                        ctx.feel(toy_kit::chrome::Haptic::Soft);
+                        true
+                    }
+                };
+                self.down = Some(Down { id: e.id, knock });
+            }
+            Touch::Move => {
+                if self.down.as_ref().is_some_and(|d| d.id == e.id) {
+                    self.glint = px;
+                }
+            }
+            Touch::Up | Touch::Cancel => {
+                if self.down.as_ref().is_some_and(|d| d.id == e.id) {
+                    self.down = None;
+                    self.pressed = false;
                 }
             }
         }
@@ -270,6 +282,11 @@ impl Toy for Termites {
         };
         self.mound.run(dt);
         self.counters.run(&self.mound, dt);
+        self.glint_t = (self.glint_t + dt).min(99.0);
+        if self.down.as_ref().is_some_and(|d| d.knock) {
+            // a finger held on the glass away from the tunnels keeps the soldiers drumming
+            self.counters.knock = self.counters.knock.max(0.3);
+        }
         self.hear(ctx);
         // the program shows a new picture at its own pace (the display is rewritten ~30 times a second)
         show::lit(&self.mound, &self.counters, t, &self.panel, &mut self.lit);
@@ -289,7 +306,8 @@ impl Toy for Termites {
         let params = BackdropParams {
             time: (self.t % 10_000.0) as f32,
             scale: 1.0,
-            center: [0.0, 0.0],
+            // (the shader's world point is unused: the centre carries the finger's place on the glass)
+            center: self.glint,
             p: [
                 o[0],
                 o[1],
@@ -297,8 +315,8 @@ impl Toy for Termites {
                 ((self.t * 60.0) % 100_000.0) as f32,
                 self.ppp as f32,
                 still,
-                0.0,
-                0.0,
+                self.glint_t as f32,
+                if self.pressed { 1.0 } else { 0.0 },
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -343,9 +361,9 @@ impl Toy for Termites {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Termites near Otjiwarongo, in Namibia, farm a fungus under their mound. What keeps its air fresh?",
-            "The sun. By day air rises up the mound's sunny sides; at night it sinks there. The rules are above: what if one is off?",
-            "Tap a hole to plug it or dig it open. Keep the combs yellow till dawn.",
+            "Near Otjiwarongo, Namibia, termites farm fungus underground. The sun moves their air.",
+            "Tap holes to plug or open them. Till dawn, keep heat, cold, drought and stale air off the combs.",
+            "The rules are above: what if one is off?",
         ]))
     }
 
@@ -380,7 +398,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::look(
             "FL Crazy Climbing",
             "Bandai, Tokyo, 1982",
-            "A tabletop game on a vacuum fluorescent tube: fixed segments of cyan, red and green phosphor, lit by a four-bit chip.",
+            "A tabletop game on a vacuum fluorescent tube, sold abroad as Crazy Climber: fixed segments of cyan, red and green phosphor, lit by a four-bit chip.",
         )
         .see("Read about Bandai's FL games", "https://handheldmuseum.com/Bandai/index.html"),
         Exhibit::sound(

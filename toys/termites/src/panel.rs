@@ -1,6 +1,6 @@
 //! The display: a vacuum fluorescent panel made for this one game, as Bandai's FL tabletop games each had
 //! their own. Every picture it can show is a fixed segment, a phosphor-coated anode laid on the glass in
-//! the factory, lit or dark and never anything else: the sun has thirteen places along its arc, a worker a
+//! the factory, lit or dark and never anything else: the sun has seven places along its arc, a worker a
 //! few places and two poses, the comb's every lobe three versions (sound, browned, furred). Their colours are
 //! their phosphors' and the filters printed over them (the cyan of zinc oxide, a red-orange, green, blue
 //! and yellow, as MAME's notes list the FL games' colours). Nothing moves smoothly: things step from one
@@ -53,6 +53,8 @@ pub struct Seg {
     pub gain: f32,
     /// how plainly its unlit phosphor shows (the sky's thinner anodes show less)
     pub ghost: f32,
+    /// its height on the panel (the middle of its strokes), for the program's opening sweep
+    pub y: f32,
 }
 
 /// Where things are, in panel units.
@@ -75,9 +77,14 @@ pub const DOOR_AT: [[f32; 2]; DOORS] = [
 ];
 /// Steps of air drawn along each channel, and the sun's places across the sky.
 pub const STEPS: usize = 5;
-pub const SUNS: usize = 9;
-pub const MOONS: usize = 5;
+pub const SUNS: usize = 7;
+pub const MOONS: usize = 4;
 pub const MUSHROOMS: usize = 10;
+pub const CLOUDS: usize = 3;
+/// Frames of the stale air's drifting haze.
+pub const STALE_FRAMES: usize = 3;
+/// Steps of the chimney's air carried on down into the nest, to the combs.
+pub const NEST_STEPS: usize = 2;
 pub const CARRY: usize = 9;
 
 /// The mound's skin, from the left foot over the spire to the right.
@@ -116,6 +123,8 @@ pub struct Ids {
     pub cloud: Vec<usize>,
     /// [channel][up?][warm?][step]
     pub air: Vec<usize>,
+    /// the chimney's steps in the nest: [up?][warm?][step]
+    pub nest_air: Vec<usize>,
     pub open: Vec<usize>,
     pub plug: Vec<usize>,
     /// [door][pose]
@@ -128,7 +137,7 @@ pub struct Ids {
     pub worker: Vec<usize>,
     /// [soldier][pose: head up, head down]
     pub soldier: Vec<usize>,
-    /// what is going wrong at each comb: [comb][frame] for the heat's shimmer and the stale mist, [comb]
+    /// what is going wrong at each comb: [comb][frame] for the heat's shimmer and the stale haze, [comb]
     /// for the frost and the dry cracks
     pub heat: Vec<usize>,
     pub stale: Vec<usize>,
@@ -146,6 +155,9 @@ pub struct Ids {
 impl Ids {
     pub fn air(&self, ch: usize, up: bool, warm: bool, step: usize) -> usize {
         self.air[((ch * 2 + up as usize) * 2 + warm as usize) * STEPS + step]
+    }
+    pub fn nest_air(&self, up: bool, warm: bool, step: usize) -> usize {
+        self.nest_air[((up as usize) * 2 + warm as usize) * NEST_STEPS + step]
     }
     pub fn lobe(&self, comb: usize, lobe: usize, state: usize) -> usize {
         self.lobe[(comb * 5 + lobe) * 3 + state]
@@ -191,12 +203,16 @@ impl Make {
         let n = self.segs.len();
         // a factory's spread of brightness, fixed per anode
         let h = ((n as u32).wrapping_mul(2654435761) >> 16) & 0xff;
+        let caps = &self.caps[self.open..];
+        let y =
+            caps.iter().map(|c| (c.a[1] + c.b[1]) * 0.5).sum::<f32>() / caps.len().max(1) as f32;
         self.segs.push(Seg {
             from: self.open,
             to: self.caps.len(),
             ink,
             gain: 0.82 + 0.18 * h as f32 / 255.0,
             ghost: self.ghost,
+            y,
         });
         self.open = self.caps.len();
         n
@@ -267,7 +283,7 @@ impl Panel {
             caps: Vec::with_capacity(1400),
             segs: Vec::with_capacity(420),
             open: 0,
-            ghost: 0.7,
+            ghost: 0.45,
         };
         let mut ids = Ids::default();
         sky(&mut m, &mut ids);
@@ -339,8 +355,6 @@ fn sky(m: &mut Make, ids: &mut Ids) {
         [63.0, 22.0],
         [79.0, 14.0],
         [88.0, 34.0],
-        [18.0, 50.0],
-        [84.0, 56.0],
         [70.0, 40.0],
     ];
     for s in stars {
@@ -348,8 +362,8 @@ fn sky(m: &mut Make, ids: &mut Ids) {
         m.bar(add(s, [0.0, -1.0]), add(s, [0.0, 1.0]), 0.3);
         ids.stars.push(m.seg(Ink::Cyan));
     }
-    // the afternoon's wind: two rows of streaks, lit one after another as a gust crosses
-    for row in 0..2 {
+    // the afternoon's wind: a row of streaks, lit one after another as a gust crosses
+    for row in 0..1 {
         let y = 56.0 + row as f32 * 13.0;
         for k in 0..4 {
             let x = 6.0 + k as f32 * 24.0 + row as f32 * 4.0;
@@ -370,9 +384,9 @@ fn sky(m: &mut Make, ids: &mut Ids) {
             ids.wind.push(m.seg(Ink::Cyan));
         }
     }
-    // a cloud at four places, crossing at noon
-    for k in 0..4 {
-        let c = [14.0 + k as f32 * 24.0, 21.0];
+    // a cloud at three places, crossing at noon
+    for k in 0..CLOUDS {
+        let c = [20.0 + k as f32 * 30.0, 21.0];
         for (dx, r) in [(-4.5f32, 2.8f32), (0.0, 4.0), (4.6, 3.0)] {
             m.ring(add(c, [dx, if r > 3.5 { -1.0 } else { 0.4 }]), r, 0.55);
         }
@@ -412,15 +426,32 @@ fn air(m: &mut Make, ids: &mut Ids) {
             }
         }
     }
+    // the chimney carried on down into the nest, to the combs: its chevrons lit in the nest's own warmth
+    let (lo, hi) = ([50.0, 150.0], [50.0, 128.0]);
+    for up in [false, true] {
+        for warm in [false, true] {
+            for s in 0..NEST_STEPS {
+                let c = lerp(lo, hi, (s as f32 + 0.5) / NEST_STEPS as f32);
+                let dir = if up { -1.0 } else { 1.0 };
+                let tip = add(c, [0.0, 2.0 * dir]);
+                m.bar(tip, add(tip, [3.0, -2.8 * dir]), 0.6);
+                m.bar(tip, add(tip, [-3.0, -2.8 * dir]), 0.6);
+                ids.nest_air
+                    .push(m.seg(if warm { Ink::Red } else { Ink::Cyan }));
+            }
+        }
+    }
 }
 
 fn doors(m: &mut Make, ids: &mut Ids) {
     for (i, &c) in DOOR_AT.iter().enumerate() {
-        // open: a hollow ring, the hole through; plugged: the same disc filled with soil, barred across
+        // open: a hollow ring, the hole through; plugged: the hole packed with pellets of wet soil, four
+        // balls pressed into it (the ring's own place left dark round them)
         m.ring(c, 2.9, 0.75);
         ids.open.push(m.seg(Ink::Cyan));
-        m.dot(c, 2.6);
-        m.bar(add(c, [-4.3, 0.0]), add(c, [4.3, 0.0]), 0.75);
+        for d in [[-1.05f32, -0.95], [1.1, -0.85], [-0.95, 1.05], [1.05, 1.0]] {
+            m.dot(add(c, d), 0.95);
+        }
         ids.plug.push(m.seg(Ink::Red));
         // two builders at work beside it, in two poses, and the pellet of wet soil each carries
         let side = if c[0] < 50.0 { -1.0 } else { 1.0 };
@@ -549,17 +580,13 @@ fn causes(m: &mut Make, ids: &mut Ids) {
             }
         }
         ids.cold.push(m.seg(Ink::Blue));
-        for f in 0..2 {
-            for row in 0..2 {
-                let y = o[1] - 21.0 - row as f32 * 3.0;
-                let x0 = o[0] - 8.0 + (f + row) as f32 * 1.6;
-                let pts: Vec<[f32; 2]> = (0..=7)
-                    .map(|k| {
-                        let wob = if k % 2 == 0 { -0.6 } else { 0.6 };
-                        [x0 + k as f32 * 2.0, y + wob]
-                    })
-                    .collect();
-                m.path(&pts, 0.38);
+        // the stale air: a haze of fine dots hanging round the comb, three frames of it drifting slowly up
+        for f in 0..STALE_FRAMES {
+            for k in 0..9 {
+                let h = ((k * 7 + c * 3) % 9) as f32 / 9.0;
+                let x = o[0] - 8.0 + k as f32 * 2.0 + if k % 2 == 0 { 0.5 } else { -0.5 };
+                let y = o[1] - 9.0 - h * 13.0 - f as f32 * 1.6;
+                m.dot([x, y], 0.42);
             }
             ids.stale.push(m.seg(Ink::Green));
         }

@@ -7,7 +7,8 @@
 //   the front glass: dark-tinted, the print on it, a lamp's sheen across it;
 //   the cabinet: the moulded plastic round the window.
 // p0.xy: the panel's top left (px); p0.z: pixels a panel unit; p0.w: the frame count.
-// p1.x: pixels a point; p1.y: 1 for Reduce Motion.
+// p1.x: pixels a point; p1.y: 1 for Reduce Motion; p1.z: seconds since a finger last touched the glass,
+// at `center` (px); p1.w: 1 while it is down.
 
 fn hexmesh(q: vec2<f32>) -> f32 {
   // distance to the nearest edge of a hexagonal cell (pointy-top), in cell units
@@ -68,6 +69,22 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   c = c + vec3<f32>(sheen * 0.9, sheen, sheen);
   let v = length((uv - 0.5) * vec2<f32>(1.0, 0.7));
   c = c * (1.0 - 0.35 * v * v);
+
+  // a finger on the front glass: the lamp's glint caught in a ring running out from it, and while it is
+  // held the glass a little lighter under the thumb (with Reduce Motion, the glint only, fading in place)
+  let age = u.p1.z;
+  let dist = length(px - u.center) / s;
+  if (age < 0.6) {
+    let fade = 1.0 - age / 0.6;
+    var r = 3.0 + age * 40.0;
+    if (u.p1.y > 0.5) {
+      r = 4.0;
+    }
+    let ring = exp(-pow2((dist - r) / 1.3)) * fade * fade;
+    c = c + vec3<f32>(0.26, 0.3, 0.28) * ring;
+  }
+  let held = u.p1.w * exp(-pow2(dist / 5.5));
+  c = c + vec3<f32>(0.08, 0.088, 0.08) * held;
   return vec4<f32>(c, 1.0);
 }
 

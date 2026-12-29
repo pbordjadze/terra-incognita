@@ -68,3 +68,40 @@ the stills and films only (start, taps, lose, knock), not the code. Fresh critic
   PNAS paper on Odontotermes obesus, as the builder found.
 - The start film is now a whole go: the mouths dug open at dawn, the nest chills, the frost lights, the
   weed takes the combs, the held moment, the stalks, and the next day.
+
+## Fresh round 2 (a fresh critic, from the evidence; ship: no)
+
+- Fixed from round 1: each cause its own mark, open and plugged shapes, the loss's beat, the bottom filled,
+  the noon buzz.
+- Weakest: in the film's loss the frost, the browned cracks and the green all light at once, so "why I lost"
+  is three signals; the stale air's green reads as weed, not air.
+- Fixes ranked: light only the winning cause on the held loss frame; the stale mark as air (haze, drifting
+  dots); the plug a pellet or bar in the hole, not a lit disc (it read as a planet or a UFO); tie the
+  chevrons to the comb (a colour shift or a pulse as they arrive); thin the sky's ghosts once more.
+- Words: rules 51 words against 40; "The rules are above" still mid-line beside a second question; the rules
+  never name the four dangers the marks show; check the style credit's game's name (the critic knew it as
+  "Crazy Climber").
+- Sound: a broadband hiss under everything may tire. Playtest: two of four first touches drew no answer,
+  little moves in the first 3 s, nothing reads as a tunnel, the chevrons flip on their own.
+
+### What the polish changed
+
+- The held moment: the combs go dark and only the cause's mark is lit, steadily (no flash), the one thing
+  lit at the combs; the browned or furred comb comes back only after it, with the carrying out or the stalks.
+- The stale air is a haze of fine green dots over each comb in three frames, drifting up as fast as air moves
+  through the nest and hanging where none does; the old wavy mist is gone.
+- A plugged tunnel is four red pellets of wet soil packed in the hole, the hole's ring left dark round them.
+- The chimney's air goes on below the foot tunnel into the nest in two more chevrons, lit in the nest's own
+  warmth (red as the garden nears too hot, cyan else), so the air is seen reaching the combs; the shown
+  direction turns only once the flow has plainly turned (±0.15), so a lull no longer flips it back and forth.
+- The sky: seven suns, four moons, six stars, three clouds, one row of wind, its unlit phosphor fainter still.
+- The program's opening: a band of lit segments passes down the whole panel in 1.4 s as the toy opens.
+- Every touch answers at once: a tunnel is toggled on the finger's down; anywhere else is a knock (the
+  soldiers drum, a low dull tock on the pin, a soft haptic), kept up while held; and the front glass catches
+  the lamp in a ring running out from the finger, a little lighter under a held thumb.
+- Sound: the breath comes in slow puffs, quicker and fuller with the flow, nearly quiet between; the speaker
+  2.7 dB lower, so the start plan is -16.0 LUFS (peak -8.8 dBFS).
+- Words: rules 40 words in three lines, one question, at the end with "The rules are above."; they name heat,
+  cold, drought and stale air. The style name stays "FL Crazy Climbing", the Japanese title MAME's driver
+  gives (hh_ucom4.cpp: "Japan: FL Crazy Climbing, published by Bandai / USA: Crazy Climber"); the look's label
+  now says it was sold abroad as Crazy Climber.

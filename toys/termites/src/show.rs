@@ -3,7 +3,9 @@
 //! motion is a light stepping from one segment to the next at the program's own pace.
 
 use crate::mound::{self, Mound, Phase};
-use crate::panel::{Ids, Panel, CARRY, MOONS, MUSHROOMS, STEPS, SUNS};
+use crate::panel::{
+    Ids, Panel, CARRY, CLOUDS, MOONS, MUSHROOMS, NEST_STEPS, STALE_FRAMES, STEPS, SUNS,
+};
 
 /// The order the comb's fifteen lobes are hurt in (scattered over the three combs).
 const HURT: [(usize, usize); 15] = [
@@ -33,6 +35,13 @@ pub struct Counters {
     pub gust: f64,
     /// seconds left of the soldiers' drumming at a finger's knock on the nest
     pub knock: f64,
+    /// the way the air is shown going (true: the day's, up the sides): it turns only once the flow has
+    /// plainly turned, so a lull's wavering never flips the chevrons back and forth
+    pub day: bool,
+    /// seconds since the toy opened, for the program's opening sweep
+    pub open: f64,
+    /// the stale haze's drift: it rises as fast as air moves through the nest, and hangs where none does
+    pub haze: f64,
 }
 
 impl Counters {
@@ -45,6 +54,13 @@ impl Counters {
         self.march[1] += rate * (0.4 + 0.6 * m.through_nest) * dt;
         self.gust += (2.0 + 9.0 * m.wind) * dt;
         self.knock = (self.knock - dt).max(0.0);
+        self.open += dt;
+        self.haze = (self.haze + (0.8 + 2.5 * m.through_nest.min(1.0)) * dt) % 3000.0;
+        if m.q > 0.15 {
+            self.day = true;
+        } else if m.q < -0.15 {
+            self.day = false;
+        }
         for c in &mut self.march {
             *c %= 3000.0;
         }
@@ -62,12 +78,33 @@ fn on(out: &mut [bool], i: usize) {
 pub fn lit(m: &Mound, c: &Counters, t: f64, p: &Panel, out: &mut [bool]) {
     out.iter_mut().for_each(|o| *o = false);
     let ids = &p.ids;
+    if sweep(c.open, p, out) {
+        return;
+    }
     sky(m, c, t, ids, out);
     airflow(m, c, ids, out);
     tunnels(m, t, ids, out);
-    garden(m, t, ids, out);
+    garden(m, c, t, ids, out);
     colony(m, c, t, ids, out);
     tally(m, ids, out);
+}
+
+/// How long the program's opening sweep takes (s).
+pub const SWEEP: f64 = 1.4;
+
+/// The program's opening, as it starts: a band of lit segments passing down the whole panel, every anode
+/// shown once, then the game. True while it runs.
+fn sweep(open: f64, p: &Panel, out: &mut [bool]) -> bool {
+    if open >= SWEEP {
+        return false;
+    }
+    let band = (open / SWEEP) as f32 * 250.0 - 20.0;
+    for (k, seg) in p.segs.iter().enumerate() {
+        if (seg.y - band).abs() < 18.0 {
+            out[k] = true;
+        }
+    }
+    true
 }
 
 fn sky(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
@@ -98,14 +135,16 @@ fn sky(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
     }
     let c0 = m.season.cloud;
     if c0 > 0.0 && (m.h - c0).abs() < 1.3 {
-        let i = (((m.h - c0 + 1.3) / 2.6) * 4.0).floor().clamp(0.0, 3.0) as usize;
+        let i = (((m.h - c0 + 1.3) / 2.6) * CLOUDS as f64)
+            .floor()
+            .clamp(0.0, (CLOUDS - 1) as f64) as usize;
         on(out, ids.cloud[i]);
     }
     if m.wind > 0.45 {
-        let rows = ((m.wind - 0.45) * 3.0).ceil().clamp(1.0, 2.0) as usize;
         let s = c.gust.floor() as usize;
-        for row in 0..rows {
-            on(out, ids.wind[row * 4 + (s + row) % 4]);
+        on(out, ids.wind[s % 4]);
+        if m.wind > 0.8 {
+            on(out, ids.wind[(s + 2) % 4]);
         }
     }
 }
@@ -122,7 +161,7 @@ fn airflow(m: &Mound, c: &Counters, ids: &Ids, out: &mut [bool]) {
     if m.q.abs() < 0.06 || held(m).is_some() {
         return;
     }
-    let day = m.q > 0.0;
+    let day = c.day;
     for ch in 0..3 {
         // the day's way: up the outer channels, down the chimney; at night the other way
         let up = if ch == 1 { !day } else { day };
@@ -140,6 +179,26 @@ fn airflow(m: &Mound, c: &Counters, ids: &Ids, out: &mut [bool]) {
             if (pos + 3000 - k % 3000).is_multiple_of(every) {
                 on(out, ids.air(ch, up, warm, s));
             }
+        }
+    }
+    // the chimney's air on into the nest and over the combs, lit in the nest's own warmth: red as the
+    // garden nears too hot, cyan else (the marquee carried on from the chimney's foot)
+    if m.through_nest < 0.25 {
+        return;
+    }
+    let warm = m.tn > mound::WARM_HI - 1.5;
+    let k = c.march[1].floor() as usize;
+    let every = if m.q.abs() > 0.45 { 2 } else { 3 };
+    for s in 0..NEST_STEPS {
+        // the nest's steps continue the chimney's below its foot (`s` 0 the lowest): by day the air comes
+        // down into it after the chimney's last step, at night it starts here and goes on up
+        let pos = if day {
+            STEPS + (NEST_STEPS - 1 - s)
+        } else {
+            s + 3000 - NEST_STEPS
+        };
+        if (pos + 3000 - k % 3000).is_multiple_of(every) {
+            on(out, ids.nest_air(!day, warm, s));
         }
     }
 }
@@ -163,14 +222,18 @@ fn tunnels(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
     }
 }
 
-fn garden(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
+fn garden(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
     lobes(m, ids, out);
-    cues(m, t, ids, out);
+    cues(m, c, t, ids, out);
     ending(m, ids, out);
 }
 
-/// The comb's fifteen lobes: sound, browned or furred, as hurt as the garden is (or carried away).
+/// The comb's fifteen lobes: sound, browned or furred, as hurt as the garden is (or carried away). Through a
+/// lost garden's held moment they are dark, so its cause's mark is the one thing lit at the combs.
 fn lobes(m: &Mound, ids: &Ids, out: &mut [bool]) {
+    if held(m).is_some() {
+        return;
+    }
     let total = m.brown + m.weed;
     let hurt = ((1.0 - m.health) * 15.0).round() as usize;
     let brown_share = if total > 0.0 { m.brown / total } else { 0.5 };
@@ -200,16 +263,17 @@ fn lobes(m: &Mound, ids: &Ids, out: &mut [bool]) {
 const CARRIED: f64 = mound::PAUSE + 0.4;
 
 /// What is going wrong, at each comb, each cause its own mark: as it nears the band's edge its mark blinks
-/// slowly; past the edge it is lit and moving. A lost garden keeps its cause's mark lit, flashing through the
-/// held moment, so the loss names what did it.
-fn cues(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
+/// slowly; past the edge it is lit and moving. A lost garden keeps only its cause's mark lit, alone at the
+/// darkened combs through the held moment, so the loss names what did it.
+fn cues(m: &Mound, c: &Counters, t: f64, ids: &Ids, out: &mut [bool]) {
     let frame = (t * 4.0).floor() as usize % 2;
+    // the stale haze drifts up only as fast as air moves through the nest, and hangs where it doesn't
+    let drift = c.haze.floor() as usize % STALE_FRAMES;
     let level = match m.phase {
         Phase::Play => m.near(),
         Phase::Lost(k, s) => {
             let mut l = [0.0; 4];
-            let flash = s >= mound::PAUSE || ((s * 3.0).floor() as usize).is_multiple_of(2);
-            if s < mound::ENDING - 0.4 && flash {
+            if s < mound::ENDING - 0.4 {
                 l[k as usize] = 2.0;
             }
             l
@@ -222,12 +286,12 @@ fn cues(m: &Mound, t: f64, ids: &Ids, out: &mut [bool]) {
         if !lit {
             continue;
         }
-        for c in 0..3 {
+        for comb in 0..3 {
             match cause {
-                0 => on(out, ids.heat[c * 2 + frame]),
-                1 => on(out, ids.crack[c]),
-                2 => on(out, ids.cold[c]),
-                _ => on(out, ids.stale[c * 2 + frame]),
+                0 => on(out, ids.heat[comb * 2 + frame]),
+                1 => on(out, ids.crack[comb]),
+                2 => on(out, ids.cold[comb]),
+                _ => on(out, ids.stale[comb * STALE_FRAMES + drift]),
             }
         }
     }
@@ -318,7 +382,10 @@ mod tests {
         let p = Panel::new();
         let mut m = Mound::new(1);
         m.run(0.5);
-        let c = Counters::default();
+        let c = Counters {
+            open: SWEEP,
+            ..Counters::default()
+        };
         let mut out = vec![false; p.segs.len()];
         lit(&m, &c, 0.5, &p, &mut out);
         let n = p.ids.air.iter().filter(|&&i| out[i]).count();
