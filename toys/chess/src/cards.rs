@@ -47,7 +47,7 @@ const MID: f32 = 0.013;
 const FINE: f32 = 0.008;
 
 /// A Lewis face: a long oval, the great staring eyes, the long nose, a small mouth (`glum` turned down).
-fn face(s: &mut Sheet, c: P, r: [f32; 2], p: Palette, glum: bool) {
+pub fn face(s: &mut Sheet, c: P, r: [f32; 2], p: Palette, glum: bool) {
     s.shape(&ellipse(c, r, 40), p.card, p.ink, MID);
     let ey = c[1] + r[1] * 0.18;
     for side in [-1.0, 1.0] {

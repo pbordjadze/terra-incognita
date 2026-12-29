@@ -14,16 +14,18 @@ use wgpu::util::DeviceExt;
 /// A card's pixels on the sheet.
 pub const CELL: usize = 192;
 const COLS: usize = 5;
-const ROWS: usize = 4;
+const ROWS: usize = 5;
 /// Exposures a second: the sound film's 24.
 pub const HZ: f64 = 24.0;
 
-/// The atlas's cells: the twelve pieces, then three candles, three flames, the smoke and the lamp.
+/// The atlas's cells: the twelve pieces, then three candles, three flames, the smoke, the lamp and the
+/// toy's player.
 pub const CANDLE: usize = 12;
 pub const FLAME: usize = 15;
 pub const SMOKE: usize = 18;
 pub const LAMP: usize = 19;
-pub const CELLS: usize = 20;
+pub const PLAYER: usize = 20;
+pub const CELLS: usize = 21;
 
 /// The cell of a piece.
 pub fn piece_cell(piece: u8) -> usize {

@@ -35,7 +35,7 @@ fn main() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(192);
     let kinds = [KING, QUEEN, BISHOP, KNIGHT, ROOK, PAWN];
-    let (w, h) = (n * 8, n * 4);
+    let (w, h) = (n * 9, n * 4);
     let mut img = vec![0u8; w * h * 3];
     let light = [0.95, 0.91, 0.81];
     let dark = [0.47, 0.54, 0.60];
@@ -54,8 +54,12 @@ fn main() {
             );
         }
     }
-    for i in 0..8 {
-        let at = (6 * n + (i / 4) * n, (i % 4) * n);
+    for i in 0..9 {
+        let at = if i == 8 {
+            (8 * n, 0)
+        } else {
+            (6 * n + (i / 4) * n, (i % 4) * n)
+        };
         put(
             &mut img,
             w,

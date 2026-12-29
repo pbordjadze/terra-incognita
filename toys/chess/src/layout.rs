@@ -92,6 +92,12 @@ impl Layout {
         (p, size)
     }
 
+    /// Where the toy's player sits for a side: across its middle from the light, the same size.
+    pub fn player_at(&self, side: u8) -> ([f64; 2], f64) {
+        let (c, size) = self.light_at(side);
+        ([8.0 - c[0], c[1]], size)
+    }
+
     /// How wide the table is across a player's edge (squares, the board's 8 in the middle).
     pub fn width(&self) -> f64 {
         self.across / self.sq

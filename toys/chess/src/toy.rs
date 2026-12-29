@@ -130,9 +130,9 @@ impl Toy for Chess {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The Lewis chessmen, carved about 1150 and found in the dunes at Uig, play by FIDE's Laws of Chess.",
-            "Touch a piece and its squares show; touch one, or drag it there. A pawn on the last rank becomes the piece you touch.",
-            "Alone, you play the toy, whose light is a candle: the taller it is, the longer it thinks. Touch a light to change it; a lamp is a person.",
+            "The Lewis chessmen, found in the dunes at Uig, play by FIDE's Laws of Chess.",
+            "The lit side moves. Touch a piece to see where it may go, then touch a square or drag it there. A pawn on the last rank becomes the piece you touch.",
+            "Alone, you play the toy by its candle: the taller, the stronger. Touch the candle to make it taller; past the tallest it becomes a lamp, and a friend plays that side.",
             "The rules are above.",
         ]))
     }

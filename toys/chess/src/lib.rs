@@ -256,6 +256,16 @@ impl Chess {
                 (stand::LAMP, 0.31, 0.27)
             };
             out.push(self.sprite(cell, center, size, side, 0.0, false));
+            if t.who[si] == Who::Toy {
+                // the toy's player, rocking a little as he thinks on his turn
+                let (pc, ps) = self.layout.player_at(side);
+                let think = if self.lit[si] && !self.still && t.ended.is_none() {
+                    0.035 * (self.t * 2.6).sin()
+                } else {
+                    0.0
+                };
+                out.push(self.sprite(stand::PLAYER, pc, ps, side, think, false));
+            }
             let wick = [base[0] + up * aside * size, base[1] + up * top * size];
             if self.lit[si] {
                 let f = 0.9 * size;
@@ -408,7 +418,13 @@ impl Chess {
             Phase::Down => {
                 for side in [WHITE, BLACK] {
                     let (c, size) = self.layout.light_at(side);
-                    if (b[0] - c[0]).abs() < size * 0.4 && (b[1] - c[1]).abs() < size * 0.5 {
+                    let (pc, _) = self.layout.player_at(side);
+                    let on_player = self.table.who[(side >> 3) as usize] == Who::Toy
+                        && (b[0] - pc[0]).abs() < size * 0.35
+                        && (b[1] - pc[1]).abs() < size * 0.5;
+                    let on_light =
+                        (b[0] - c[0]).abs() < size * 0.4 && (b[1] - c[1]).abs() < size * 0.5;
+                    if on_light || on_player {
                         self.table.candle(side, e.t);
                         return;
                     }

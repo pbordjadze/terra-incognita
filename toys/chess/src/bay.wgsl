@@ -53,6 +53,52 @@ fn far_hill(x: f32, top: f32, k: f32) -> f32 {
   return top * 0.66 + top * 0.2 * (0.5 + 0.5 * sin(x * 0.45 - 1.0 + k)) + 0.3 * (fbm(vec2<f32>(x * 0.5, 11.0 + k)) - 0.5);
 }
 
+// a filled shape `d` squares inside it (negative outside), its ink edge drawn: (how much fill, how much ink)
+fn shape(d: f32) -> vec2<f32> {
+  return vec2<f32>(smoothstep(-0.006, 0.006, d), ink(d, 0.018));
+}
+
+fn sd_box(p: vec2<f32>, h: vec2<f32>) -> f32 {
+  let q = abs(p) - h;
+  return -(length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0));
+}
+
+// the things Firmin would put in: a blackhouse with its thatch on the hill, a boat with a brown sail out
+// in the bay, gulls over it; `c` the picture so far
+fn things(c0: vec3<f32>, x: f32, v: f32, top: f32, k: f32, hz: f32, sh: f32) -> vec3<f32> {
+  var c = c0;
+  // the blackhouse: low stone walls, a thatched roof rounded over them, a dark door
+  let hx = select(-1.9, -1.4, k > 1.0);
+  let hp = vec2<f32>(x - hx, v - (hz + 0.16));
+  let wall = shape(sd_box(hp, vec2<f32>(0.32, 0.09)));
+  c = mix(c, vec3<f32>(0.74, 0.72, 0.66) * (0.92 + 0.12 * noise2(hp * 30.0)), wall.x);
+  let roof = shape(-(length((hp - vec2<f32>(0.0, 0.08)) / vec2<f32>(0.36, 0.13)) - 1.0) * 0.12);
+  let ry = step(0.08, hp.y);
+  c = mix(c, vec3<f32>(0.62, 0.50, 0.28) * (0.85 + 0.25 * noise2(hp * vec2<f32>(60.0, 8.0))), roof.x * ry);
+  let door = shape(sd_box(hp - vec2<f32>(0.08, -0.03), vec2<f32>(0.035, 0.06)));
+  c = mix(c, vec3<f32>(0.22, 0.16, 0.12), door.x);
+  c = mix(c, INK, max(wall.y, roof.y * ry) * 0.85);
+  // the boat: a dark hull, its mast and a tanned sail
+  let bx = select(0.3, 0.6, k > 1.0);
+  let bv = sh + (hz - sh) * 0.55;
+  let bp = vec2<f32>(x - bx, v - bv);
+  let hull = shape(min(sd_box(bp, vec2<f32>(0.2 - 2.0 * max(-bp.y, 0.0), 0.04)), 0.04 + bp.y));
+  c = mix(c, vec3<f32>(0.25, 0.20, 0.18), hull.x);
+  let sail = shape(min(min(bp.x + 0.12, bp.y - 0.03), (0.38 - bp.y) * 0.4 - bp.x * 0.5 + 0.0));
+  c = mix(c, vec3<f32>(0.66, 0.34, 0.20), sail.x);
+  c = mix(c, INK, max(hull.y, sail.y) * 0.8);
+  // gulls: two strokes each, a wing bent at the wrist
+  for (var i = 0; i < 3; i++) {
+    let fi = f32(i);
+    let g = vec2<f32>(x - (fi * 1.7 - 1.6 + k * 0.3), v - (top * 0.8 + 0.25 * sin(fi * 2.1 + k)));
+    let w = abs(g.x);
+    let arc = g.y - (w * 0.7 - w * w * 2.2) * step(w, 0.16);
+    let on = step(w, 0.16);
+    c = mix(c, INK, ink(arc, 0.016) * on * 0.85);
+  }
+  return c;
+}
+
 fn bay(x: f32, v: f32, top: f32, k: f32) -> vec3<f32> {
   let q = vec2<f32>(x, v) + vec2<f32>(k * 13.0, 0.0);
   let du = dune(x, top, k);
@@ -116,7 +162,9 @@ fn bay(x: f32, v: f32, top: f32, k: f32) -> vec3<f32> {
     c = wash(c, 1.0, q * 0.5);
     line = max(ink(v - fh, 0.014) * 0.6, ink(v - hl, 0.02));
   }
-  return mix(c, INK, line * 0.85);
+  c = mix(c, INK, line * 0.85);
+  // the house sits on the near hills, the boat on the sea, the gulls in the sky
+  return things(c, x, v, top, k, hz, sh);
 }
 
 // the board's card: the paper, its dark squares washed in slate

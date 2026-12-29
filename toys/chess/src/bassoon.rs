@@ -24,6 +24,8 @@ pub enum Tune {
     Draw,
     /// A candle relit: one to three notes for its length, none for the lamp.
     Candle(u8),
+    /// The theme, between the board's tunes: its first half or its second.
+    Theme(u8),
 }
 
 /// A note: semitones from D3 (146.8 Hz; None a rest), and its length in beats.
@@ -66,6 +68,45 @@ const DRAW: &[Note] = &[
     (Some(7), 2.0),
 ];
 
+/// The theme the bassoon comes back to while the game goes on, in two halves, a rest after each: a tune
+/// written for the toy in D dorian, walking and a little sad, as Elliott's were (none of his notes).
+const THEME_A: &[Note] = &[
+    (Some(0), 1.0),
+    (Some(3), 0.5),
+    (Some(7), 0.5),
+    (Some(5), 1.0),
+    (Some(3), 0.5),
+    (Some(2), 0.5),
+    (Some(0), 2.0),
+    (None, 0.5),
+    (Some(-2), 0.5),
+    (Some(0), 0.5),
+    (Some(3), 0.5),
+    (Some(2), 1.0),
+    (Some(0), 0.5),
+    (Some(-2), 0.5),
+    (Some(-5), 2.0),
+    (None, 1.0),
+];
+const THEME_B: &[Note] = &[
+    (Some(7), 0.5),
+    (Some(9), 0.5),
+    (Some(10), 1.0),
+    (Some(9), 0.5),
+    (Some(7), 0.5),
+    (Some(5), 1.5),
+    (Some(3), 0.5),
+    (Some(5), 0.5),
+    (Some(7), 0.5),
+    (Some(3), 1.0),
+    (Some(2), 0.5),
+    (Some(-2), 0.5),
+    (Some(0), 2.5),
+    (None, 1.0),
+];
+/// Seconds of quiet before the theme comes back.
+const THEME_AFTER: f32 = 2.5;
+
 fn tune(t: Tune) -> (&'static [Note], i8, f32) {
     // the notes, a transposition, and the beat (s)
     match t {
@@ -77,6 +118,8 @@ fn tune(t: Tune) -> (&'static [Note], i8, f32) {
         Tune::Mate(_) => (MATE, -5, 0.42),
         Tune::Draw => (DRAW, 0, 0.38),
         Tune::Candle(n) => (&START[..(n as usize).min(3)], 12, 0.12),
+        Tune::Theme(0) => (THEME_A, 0, 0.36),
+        Tune::Theme(_) => (THEME_B, 0, 0.36),
     }
 }
 
@@ -143,6 +186,11 @@ pub struct Ensemble {
     piano: [Piano; 3],
     next_piano: usize,
     gain: f32,
+    /// whether the tune playing is the theme (its notes struck on the piano too), the quiet since a tune
+    /// ended (s), and which half of the theme comes next
+    theme: bool,
+    quiet: f32,
+    half: u8,
 }
 
 impl Default for Ensemble {
@@ -161,6 +209,10 @@ impl Default for Ensemble {
             piano: [Piano::default(); 3],
             next_piano: 0,
             gain: 1.0,
+            theme: false,
+            // the theme begins soon after the toy opens
+            quiet: THEME_AFTER - 0.4,
+            half: 0,
         }
     }
 }
@@ -178,6 +230,7 @@ impl Ensemble {
         self.shift = shift;
         self.beat = beat;
         self.gain = gain;
+        self.theme = matches!(t, Tune::Theme(_));
         self.at = None;
         self.begin(0);
         // the piano under it: the tune's first note an octave down
@@ -195,21 +248,48 @@ impl Ensemble {
         }
     }
 
+    fn strike(&mut self, f: f32, amp: f32) {
+        self.piano[self.next_piano] = Piano {
+            f,
+            age: 0.0,
+            amp,
+            on: true,
+        };
+        self.next_piano = (self.next_piano + 1) % 3;
+    }
+
     fn begin(&mut self, i: usize) {
         match self.notes.get(i) {
             Some(&(n, beats)) => {
                 if let Some(n) = n {
                     self.f = hz(n + self.shift);
                     self.held = 0.0;
+                    // the theme's long notes have the piano under them, an octave and a fifth down
+                    if self.theme && beats >= 1.0 {
+                        self.strike(hz(n + self.shift - 12), 0.16);
+                        self.strike(hz(n + self.shift - 19), 0.1);
+                    }
                 }
                 self.at = Some((i, beats * self.beat));
             }
-            None => self.at = None,
+            None => {
+                self.at = None;
+                self.quiet = 0.0;
+            }
         }
     }
 
     pub fn tick(&mut self, sr: f32) -> f32 {
         let dt = 1.0 / sr;
+        if self.at.is_none() {
+            self.quiet += dt;
+            if self.quiet > THEME_AFTER {
+                self.quiet = 0.0;
+                let h = self.half;
+                self.half = (h + 1) % 2;
+                self.play(Tune::Theme(h), 0.5);
+            }
+        }
         let mut sounding = false;
         if let Some((i, left)) = self.at {
             sounding = self.notes[i].0.is_some() && left > 0.06;
