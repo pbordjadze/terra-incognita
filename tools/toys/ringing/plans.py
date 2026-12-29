@@ -77,7 +77,7 @@ def taps(
         {
             "t": round(t + lean + (0.13 if slip and k % slip == slip - 1 else 0.0), 3),
             "hold": anchor,
-            "dur": 1.2,
+            "dur": 1.8,
         }
         for k, t in enumerate(ideals(bell))
         if t < upto and k % every == 0

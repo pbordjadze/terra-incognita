@@ -447,7 +447,7 @@ fn strip(v: &View, pts: &[[f32; 3]], wide: f32, out: &mut Vec<[f32; 2]>) {
 /// Lays the moving pieces: the ropes, sallies and tail ends, the band's hands, the gilt.
 pub fn moving(st: &mut Stand, v: &View, pose: &Pose, work: &mut Vec<[f32; 2]>) {
     crate::marks::rose(st, v, pose);
-    // the band's cues under the ropes, a ringer's own over theirs
+    // the band's cues under the ropes
     for b in 0..N {
         if !pose.bells[b].own {
             crate::marks::cue(st, v, b, &pose.bells[b]);
@@ -457,11 +457,6 @@ pub fn moving(st: &mut Stand, v: &View, pose: &Pose, work: &mut Vec<[f32; 2]>) {
         rope(st, v, b, &pose.bells[b], work);
     }
     for b in 0..N {
-        if pose.bells[b].own {
-            crate::marks::cue(st, v, b, &pose.bells[b]);
-        }
-    }
-    for b in 0..N {
         let bp = &pose.bells[b];
         if bp.hand > 0.01 {
             crate::hands::hands(st, v, b, bp);
@@ -469,6 +464,13 @@ pub fn moving(st: &mut Stand, v: &View, pose: &Pose, work: &mut Vec<[f32; 2]>) {
     }
     for b in 0..N {
         crate::marks::tally(st, v, b, &pose.bells[b], pose.big);
+    }
+    // a ringer's cue over everything of theirs, where a card kept on the screen comes in over the hands
+    // (not while the result is shown, the cards big and the bells stood)
+    for b in 0..N {
+        if pose.bells[b].own && pose.big < 0.2 {
+            crate::marks::cue(st, v, b, &pose.bells[b]);
+        }
     }
     flecks(st, v, pose);
 }

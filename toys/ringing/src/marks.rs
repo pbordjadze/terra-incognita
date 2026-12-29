@@ -308,7 +308,7 @@ fn ring(st: &mut Stand, c: [f32; 2], r: f32, w: f32, seed: f32) {
 }
 
 /// Marks in a row before a gate's fifth is struck through, and gates in a row.
-const GATES: usize = 3;
+const GATES: usize = 4;
 const ROWS: usize = 2;
 
 /// A ringer's good blows this touch: five-barred gates in their colour on a card pinned by their rope, the
