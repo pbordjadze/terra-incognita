@@ -52,10 +52,19 @@ theft between neighbours; a male defending his bower; crimson rosella tail feath
 one most stolen; the female, olive above and scalloped below, visiting and choosing; the male's display
 when she comes. Invented, for the game: that a male at home always flies at a raider and that the raider
 always drops what he carries; that the female chooses by the count of blue alone (the studies find
-decoration and the male's display both matter); the eighteen-second round; rosellas dropping feathers
+decoration and the male's display both matter), and with the courts level waits up to eight seconds for
+one to lead, then goes by everything on them, then by her own fancy (a coin); the eighteen-second round; rosellas dropping feathers
 as they cross (moulted feathers are found, not watched falling); the court drawn as a mat of straw
 spreading toward the middle of the screen from the avenue's mouth (on real bowers the decorations lie on a
 platform at one end of the avenue); the bird's speed after a finger, far faster than any bird hops.
+
+**Who plays which bird** (`duel.rs`). Before anyone touches, both birds play themselves. A seat a finger
+has landed in is that player's for the whole match: a lifted thumb sends the bird home to guard, never back
+to the toy. A seat no one has touched plays itself as a weaker bird (slower, slower to decide, a raider less
+often, sometimes distracted), so one player alone can beat it with effort and a first try sometimes does.
+A raider chased off lets what he holds fall off the court as he flees, anyone's who picks it up.
+`tests/bots.rs` plays whole matches of bots (idle, mash, a sensible player, a flailing newcomer, the toy's
+own bird) over forty floors each way round and holds the duel to that.
 
 ## The look
 
@@ -94,6 +103,16 @@ traced anew for each drawing, so it shimmers a hair as a hand-traced line does. 
 of four key drawings (wings up, passing, down, passing), not a wing swung smoothly. The cels are drawn
 twelve times a second and shot on twos, so the animals step at 12 while the plate runs at 24.
 
+The court is the largest cel, and painted as a background painter paints a large prop on a cel
+(`court.rs`), in flat tones one over another from the back: the shadow the mat casts on the litter, away
+from the light (from the top left, as the plate's flecks fall); the straw in its shade tone over the whole
+lumpy shape; the body tone over most of it, shifted toward the light, so the shade shows only along the
+side away from the sun; two or three soft pools where the sun falls fullest. Then the straw itself, two
+hundred stems drawn one by one, each with the thin shade it casts, most lying every which way and some
+pointing back into the avenue as the male lays them; a few twigs among them, and stems straying over the
+rim, so the mat has no drawn edge, only its shadow and its stems. Our reading of a cel painter's way with a
+prop, not a studied Gross cel.
+
 The stand's camera photographs plate and cels together (`stand.rs`, `camera.wgsl`): the plate as projected,
 weaving a little in the projector's gate, its print's grain new each frame, a speck of dust now and then,
 the sun's flecks through the canopy drifting over the floor (the location's own movement), the field
@@ -112,9 +131,12 @@ shiny blue (summarised).
 
 **Whose is whose.** Wild satin bowerbirds are banded: Wikipedia (as above) gives the species' "record
 longevity in the wild of twenty-six years" as "the greatest for any banded passerine". Each player's male
-wears their colour as leg bands, drawn far larger than real bands so they read; a ring of the same colour
+wears their colour as a leg band high on each shank, over a narrow metal band, as banded birds are ringed,
+drawn larger than real bands so they read; a ring of the same colour
 round him says which is yours. Each bower has a stake with flagging tape of that colour, where every round
-the female chooses you is tied as a streamer. That field workers mark watched bowers with coloured tape on
+the female chooses you is tied as a streamer: a flat ribbon knotted twice round the stake, its short end
+sticking out, twisting as it flutters (its paler back showing past each turn), its cut end fraying into two
+tails; a round still to win is a short tag hanging limp. That field workers mark watched bowers with coloured tape on
 a stake is our reading of common practice, not from a fetched page; the two colours and the ring are
 invented, for the game.
 
