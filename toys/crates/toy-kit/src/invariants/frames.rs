@@ -62,6 +62,7 @@ fn value_for(key: &str) -> Value {
         "feel" => json!("love"),
         "kind" => json!("look"),
         "scale" => json!(1.25),
+        "level" => json!(2),
         _ => panic!("a frame sends `{key}`, which this test has no value for: add it to value_for"),
     }
 }

@@ -506,7 +506,7 @@ addEventListener('keydown', e => {
 function events(ev) {
   for (const e of JSON.parse(ev)) {
     if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
-    if (e.event === 'visit' || e.event === 'note') unsent.push({ ...e[e.event], platform: 'web' });
+    if (e.event === 'visit' || e.event === 'note') unsent.push({ ...e[e.event], platform: 'web', ...TIER });
   }
   sendVisits();
 }
@@ -519,6 +519,9 @@ function events(ev) {
 const VISITS = 'https://terra-visits.paul-bordjadze.workers.dev/v1/visit';
 // (each visit is in one send at a time: taken out as it goes, put back if the send fails; sent as plain text, a
 // simple request with no preflight, which a keepalive send as the page goes away can't always make)
+// (the phone's memory in Android's three groups, where the browser says: Chrome's `deviceMemory`, rounded down to
+// 1, 2, 4 or 8; Safari and Firefox say nothing, so nothing is sent. The GPU's time rides in the kit's own rows.)
+const TIER = (m => m > 0 ? { tier: m < 4 ? 'mem-lt4' : m < 8 ? 'mem-4-8' : 'mem-8+' } : {})(navigator.deviceMemory);
 let unsent = [];
 function sendVisits() {
   if (!unsent.length) return;

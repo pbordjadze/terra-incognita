@@ -288,6 +288,10 @@ pub enum In {
     Reader { on: bool },
     /// The reader's reaction to what is open changed in the frame's control (`Chrome::reaction`).
     React(Reaction),
+    /// The phone's thermal state changed: 0 as usual, 1 warm, 2 hot enough to slow itself, 3 critical (iOS's
+    /// `ProcessInfo.ThermalState`, Android's thermal status folded to the same four). Only measured
+    /// (`play.rs`'s `hot`).
+    Heat { level: u8 },
 }
 
 impl In {
@@ -303,7 +307,8 @@ impl In {
             | In::Reader { .. }
             | In::Text { .. }
             | In::Wing { .. }
-            | In::React(_) => None,
+            | In::React(_)
+            | In::Heat { .. } => None,
         }
     }
 }
@@ -470,6 +475,7 @@ impl<T: Toy> Host<T> {
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
             In::React(r) => self.toy.react(r),
+            In::Heat { level } => self.play.heat(level),
         }
     }
 

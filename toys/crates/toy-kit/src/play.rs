@@ -20,6 +20,8 @@ const MOST: u32 = 9_999;
 const BEST: i64 = 1_000_000_000_000;
 const PLAYERS: u32 = 64;
 const FPS: u32 = 240;
+/// The GPU's time for a frame is kept in whole milliseconds up to this (a longer one counts as this).
+const GPU_MS: usize = 250;
 
 /// What only a game knows (`Ctx::round_over`, `Ctx::linked`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +89,17 @@ pub struct Play {
     pub fps: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slow: Option<u32>,
+    /// The GPU's own time for a frame, in whole milliseconds: the median, and the one frame in twenty that
+    /// took longest (the frame core's timestamps, where the GPU has them: `gpu/timer.rs`). Unlike `fps`, not
+    /// held to the screen's rate, so it says how much room a toy has left.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gpu_slow_ms: Option<u32>,
+    /// The hottest the phone got: 0 as usual, 1 warm, 2 hot enough to slow itself, 3 critical (the frame's
+    /// `In::Heat`, from the system's thermal state; None where the platform doesn't say).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hot: Option<u8>,
     /// Rounds ended, the best score among them, and the most players in one.
     #[serde(skip_serializing_if = "zero")]
     pub rounds: u32,
@@ -132,6 +145,9 @@ pub struct Stretch {
     frames: u32,
     seconds: f64,
     slow: u32,
+    /// Frames timed on the GPU, by whole milliseconds (empty until the first).
+    gpu: Vec<u32>,
+    hot: Option<u8>,
 }
 
 impl Stretch {
@@ -163,6 +179,17 @@ impl Stretch {
         }
     }
 
+    /// A frame's GPU time, in milliseconds.
+    pub fn gpu(&mut self, ms: f64) {
+        if !ms.is_finite() || ms < 0.0 {
+            return;
+        }
+        if self.gpu.is_empty() {
+            self.gpu = vec![0; GPU_MS + 1];
+        }
+        self.gpu[(ms.round() as usize).min(GPU_MS)] += 1;
+    }
+
     /// The app went away: the next frame is no gap.
     pub fn pause(&mut self) {
         self.last = None;
@@ -175,11 +202,32 @@ impl Stretch {
             p.fps = Some(((self.frames as f64 / self.seconds).round() as u32).min(FPS));
             p.slow = Some((self.slow as u64 * 100 / self.frames as u64) as u32);
         }
+        let timed: u32 = self.gpu.iter().sum();
+        if timed >= 10 {
+            p.gpu_ms = self.gpu_at(timed, 0.5);
+            p.gpu_slow_ms = self.gpu_at(timed, 0.95);
+        }
+        p.hot = self.hot;
         *self = Stretch {
             last: self.last,
             ..Default::default()
         };
         p
+    }
+}
+
+impl Stretch {
+    /// The whole milliseconds that `share` of the timed frames took no longer than.
+    fn gpu_at(&self, timed: u32, share: f64) -> Option<u32> {
+        let want = (timed as f64 * share).ceil().max(1.0) as u32;
+        let mut seen = 0;
+        self.gpu
+            .iter()
+            .position(|n| {
+                seen += n;
+                seen >= want
+            })
+            .map(|ms| ms as u32)
     }
 }
 
@@ -192,6 +240,8 @@ pub struct Measure {
     /// The app went away since the last frame: a time inside goes on afresh (what came before was its visit,
     /// or too short to be one).
     paused: bool,
+    /// The phone's thermal state now, if the frame says (`In::Heat`): each stretch keeps its hottest.
+    heat: Option<u8>,
 }
 
 impl Measure {
@@ -216,7 +266,19 @@ impl Measure {
             self.outside.last = None;
         }
         self.was_inside = inside;
-        self.now().frame(t);
+        let heat = self.heat;
+        let now = self.now();
+        now.hot = now.hot.max(heat);
+        now.frame(t);
+    }
+
+    /// The phone's thermal state changed (0 to 3).
+    pub fn heat(&mut self, level: u8) {
+        let level = level.min(3);
+        self.heat = Some(level);
+        for s in [&mut self.inside, &mut self.outside] {
+            s.hot = s.hot.max(Some(level));
+        }
     }
 
     pub fn pause(&mut self) {
@@ -355,6 +417,11 @@ impl<T: crate::Toy> crate::Host<T> {
         }
     }
 
+    /// A frame's GPU time (the frame core's timer), in milliseconds.
+    pub fn gpu_time(&mut self, ms: f64) {
+        self.play.now().gpu(ms);
+    }
+
     /// A visit the toy ended, with how it was played and the screen.
     pub(crate) fn measured(&mut self, mut v: crate::chrome::Visit) -> crate::chrome::Visit {
         v.play = self.play.inside.finish();
@@ -374,6 +441,9 @@ impl<T: crate::Toy> crate::Host<T> {
                 touches: earth.touches,
                 fps: earth.fps,
                 slow: earth.slow,
+                gpu_ms: earth.gpu_ms,
+                gpu_slow_ms: earth.gpu_slow_ms,
+                hot: earth.hot,
                 ..Default::default()
             };
             *s = Some(screen(self.ctx.points()).into());
@@ -413,6 +483,31 @@ mod tests {
         assert_eq!(p.slow, Some(1));
         // the next stretch starts clean
         assert_eq!(s.finish(), Play::default());
+    }
+
+    #[test]
+    fn a_stretch_keeps_its_gpu_time_and_its_hottest() {
+        let mut m = Measure::default();
+        m.heat(1);
+        m.frame(1.0, true);
+        for i in 0..20 {
+            m.now()
+                .gpu(if i == 19 { 30.4 } else { 4.0 + (i % 3) as f64 });
+        }
+        m.heat(2);
+        m.heat(0);
+        let p = m.inside.finish();
+        assert_eq!(
+            (p.gpu_ms, p.gpu_slow_ms, p.hot),
+            (Some(5), Some(6), Some(2))
+        );
+        // the next time inside starts at the phone's heat now; nine frames are too few to read
+        m.frame(2.0, true);
+        for _ in 0..9 {
+            m.now().gpu(500.0);
+        }
+        let p = m.inside.finish();
+        assert_eq!((p.gpu_ms, p.hot), (None, Some(0)));
     }
 
     #[test]

@@ -139,6 +139,7 @@ object Say {
     fun wing(kind: String) = """{"wing":{"kind":"$kind"}}"""
     fun reader(on: Boolean) = """{"reader":{"on":$on}}"""
     fun react(feel: String?, laggy: Boolean) = """{"react":{"feel":${feel?.let { "\"$it\"" } ?: "null"},"laggy":$laggy}}"""
+    fun heat(level: Int) = """{"heat":{"level":$level}}"""
     fun text(scale: Float) = """{"text":{"scale":$scale}}"""
     const val RULES = "\"rules\""
     const val ORIGINS = "\"origins\""

@@ -12,6 +12,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
@@ -132,6 +133,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         TerraNative.send(handle, Say.frame())
         settingsChanged()
         if (reader) tell(Say.reader(true))
+        watchHeat()
         openAtStart?.let { TerraNative.openToy(handle, it) }
         newSurface = false
         drawing = true
@@ -178,6 +180,19 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
     }
 
     /** What the reader did in the frame's controls (Say's JSON). */
+    private var heatWatched = false
+
+    /** The phone's heat (Android 10 on), told to the kit as iOS's four steps (`In::Heat`): each visit keeps its
+     * hottest. None, light and moderate throttling, severe, and critical or worse. */
+    private fun watchHeat() {
+        if (heatWatched || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        heatWatched = true
+        val say = { s: Int -> tell(Say.heat(if (s <= 0) 0 else if (s <= 2) 1 else if (s == 3) 2 else 3)) }
+        say(pm.currentThermalStatus)
+        pm.addThermalStatusListener(context.mainExecutor) { say(it) }
+    }
+
     fun tell(json: String) {
         if (handle != 0L) TerraNative.send(handle, json)
     }

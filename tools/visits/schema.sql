@@ -30,7 +30,13 @@ CREATE TABLE IF NOT EXISTS visits (
   players INTEGER,            -- the most players in a round
   hosted INTEGER,             -- play by link: games opened for a friend
   joined INTEGER,             --   a friend's game joined
-  failed INTEGER              --   opening or joining failed, or the line lost
+  failed INTEGER,             --   opening or joining failed, or the line lost
+  -- from Dec 29 2026 (migrations/2026-12-29-speed.sql)
+  gpu_ms INTEGER,             -- the GPU's time for a frame, median, whole ms (where the GPU has timestamps)
+  gpu_slow_ms INTEGER,        --   and the 1-in-20 longest
+  hot INTEGER,                -- the hottest the phone got: 0 as usual, 1 warm, 2 serious, 3 critical
+  tier TEXT                   -- iPhone chip group 'a12-a13' 'a14-a15' 'a16-a17' 'a18+'; Android and the web's
+                              --   Chrome: 'low' or memory 'mem-lt4' 'mem-4-8' 'mem-8+'; NULL where unknown
 );
 CREATE INDEX IF NOT EXISTS visits_toy ON visits (toy);
 CREATE TABLE IF NOT EXISTS cards (
@@ -40,7 +46,7 @@ CREATE TABLE IF NOT EXISTS cards (
   seconds INTEGER NOT NULL,   -- how long the card was up
   opened INTEGER NOT NULL,    -- 1: the reader went in
   warm_ms INTEGER,            -- the toy's making (NULL: put away before it was ready)
-  platform TEXT NOT NULL, build TEXT, os TEXT
+  platform TEXT NOT NULL, build TEXT, os TEXT, tier TEXT
 );
 CREATE INDEX IF NOT EXISTS cards_toy ON cards (toy);
 CREATE TABLE IF NOT EXISTS sessions (
@@ -50,11 +56,12 @@ CREATE TABLE IF NOT EXISTS sessions (
   opened INTEGER NOT NULL,    -- toys opened
   first INTEGER NOT NULL,     -- 1: before the reader's first touch ever (a first launch)
   screen TEXT, touches INTEGER, first_touch_ms INTEGER, fps INTEGER, slow INTEGER,  -- on the Earth itself
-  platform TEXT NOT NULL, build TEXT, os TEXT
+  platform TEXT NOT NULL, build TEXT, os TEXT,
+  gpu_ms INTEGER, gpu_slow_ms INTEGER, hot INTEGER, tier TEXT  -- as on visits (Dec 29 2026)
 );
 CREATE TABLE IF NOT EXISTS troubles (
   day TEXT NOT NULL,
   toy TEXT NOT NULL,
   what TEXT NOT NULL,         -- 'gpu', 'gpu-late' (this GPU can't make it), 'error'
-  platform TEXT NOT NULL, build TEXT, os TEXT
+  platform TEXT NOT NULL, build TEXT, os TEXT, tier TEXT
 );
