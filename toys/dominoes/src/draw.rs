@@ -66,67 +66,71 @@ impl Dominoes {
     /// The line's tiles (all but one on its way), the toy's rows, the sleeping tiles, the chalk.
     pub(crate) fn draw_held(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
         let hw = self.layout.tile[0];
-        let places = self.layout.line(&self.play.game.hand.line);
+        let mut marks = std::mem::take(&mut self.cels.marks);
+        {
+            let mut b = Dominoes::brush(&mut marks, self.ppp, hw);
+            if self.play.mixing().is_none() {
+                self.laid_tiles(&mut b);
+                self.held_tiles(&mut b);
+            }
+            self.chalk_marks(&mut b);
+        }
+        self.cels.marks = marks;
+        self.cels
+            .render(&ctx.gpu, enc, (&self.held, 1), [0.0, 0.0, 0.0, 0.0]);
+    }
+
+    /// The line on the table (but a tile still sliding to it), jumping at the slam, and the sleeping tiles.
+    fn laid_tiles(&self, b: &mut Brush) {
+        let mut places = self.layout.line(&self.play.game.hand.line);
         let sliding = self.play.slide() < 1.0 && self.play.slid.is_some();
-        let mixing = self.play.mixing().is_some();
-        let counting = self.play.counting().is_some();
-        let hand = &self.play.game.hand;
-        let mut b = Dominoes::brush(&mut self.cels.marks, self.ppp, hw);
-        // the slam: the line's tiles jump and fall back
-        let since = self.t - self.slammed;
-        let jump = if (0.0..JUMP).contains(&since) {
-            let k = 1.0 - since / JUMP;
-            k * k
+        jumped(&mut places, self.t - self.slammed);
+        let n = places.len() - usize::from(sliding && !places.is_empty());
+        for p in &places[..n] {
+            scene::shadow(b, p, 0.0);
+        }
+        for p in &places[..n] {
+            scene::face(b, p, p.first, p.second, 0.0);
+        }
+        // while the hands are counted the sleeping tiles are swept aside: they count for no one
+        let ns = if self.play.counting().is_some() {
+            0
         } else {
-            0.0
+            self.play.game.hand.sleeping.len()
         };
-        let mut places = places;
-        if jump > 0.0 {
-            let mut r = crate::game::Rng(17);
-            for p in places.iter_mut() {
-                let a = r.unit() * std::f64::consts::TAU;
-                let d = p.w * 0.14 * jump * (0.4 + r.unit());
-                p.c = [p.c[0] + a.cos() * d, p.c[1] + a.sin() * d];
-                let turn = (r.unit() - 0.5) * 0.25 * jump;
-                p.axis = [
-                    p.axis[0] * turn.cos() - p.axis[1] * turn.sin(),
-                    p.axis[0] * turn.sin() + p.axis[1] * turn.cos(),
-                ];
-            }
+        for k in 0..ns {
+            let p = self.layout.sleeping(k, ns);
+            scene::shadow(b, &p, 0.0);
+            scene::back(b, &p);
         }
-        if !mixing {
-            let n = places.len() - usize::from(sliding && !places.is_empty());
-            for p in &places[..n] {
-                scene::shadow(&mut b, p, 0.0);
+    }
+
+    /// The toy's hands standing on edge, or every hand face up while a hand's pips are counted.
+    fn held_tiles(&self, b: &mut Brush) {
+        let hand = &self.play.game.hand;
+        let counting = self.play.counting().is_some();
+        for s in 0..SEATS {
+            if self.play.sit[s] == Sit::Person && !counting {
+                continue;
             }
-            for p in &places[..n] {
-                scene::face(&mut b, p, p.first, p.second, 0.0);
-            }
-            let ns = hand.sleeping.len();
-            for k in 0..ns {
-                let p = self.layout.sleeping(k, ns);
-                scene::shadow(&mut b, &p, 0.0);
-                scene::back(&mut b, &p);
-            }
-            for s in 0..SEATS {
-                if self.play.sit[s] == Sit::Person && !counting {
-                    continue;
-                }
-                let n = hand.hands[s].len();
-                for k in 0..n {
-                    let p = self.layout.in_hand(s, k, n, 0.0);
-                    if counting {
-                        let t = hand.hands[s][k];
-                        scene::shadow(&mut b, &p, 0.0);
-                        scene::face(&mut b, &p, t.0, t.1, 0.0);
-                    } else {
-                        let (c, across, w) = self.layout.standing(s, k, n);
-                        scene::standing(&mut b, c, across, w);
-                    }
+            let n = hand.hands[s].len();
+            for k in 0..n {
+                if counting {
+                    // laid face up in front of the player, out from under them
+                    let p = self.layout.in_hand(s, k, n, self.layout.tile[s] * 1.25);
+                    let t = hand.hands[s][k];
+                    scene::shadow(b, &p, 0.0);
+                    scene::face(b, &p, t.0, t.1, 0.0);
+                } else {
+                    let (c, across, w) = self.layout.standing(s, k, n);
+                    scene::standing(b, c, across, w);
                 }
             }
         }
-        // the chalk: each side's score at each of its players' edges, ten points a mark
+    }
+
+    /// Each side's score at each of its players' edges, ten points a mark; the winners' ringed.
+    fn chalk_marks(&self, b: &mut Brush) {
         let v = self.play.game.variant;
         for s in 0..SEATS {
             let score = self.chalked.get(v.side(s)).copied().unwrap_or(0.0);
@@ -140,20 +144,17 @@ impl Dominoes {
                     let g = &marks[k - 4];
                     let c = [(g.at[0] + m.at[0]) * 0.5, (g.at[1] + m.at[1]) * 0.5];
                     let span = (g.at[0] - m.at[0]).hypot(g.at[1] - m.at[1]);
-                    scene::chalk(&mut b, c, m.angle + 1.25, span * 1.25, fill, 0.0);
+                    scene::chalk(b, c, m.angle + 1.25, span * 1.25, fill, 0.0);
                 } else {
-                    scene::chalk(&mut b, m.at, m.angle, len, fill, 0.08);
+                    scene::chalk(b, m.at, m.angle, len, fill, 0.08);
                 }
             }
         }
-        // the game won: a chalk ring round the winners' marks
         if let (Phase::Over { .. }, Some((_, w))) = (self.play.phase, self.cheer) {
             for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
-                ring(&mut b, &self.layout.marks(s, 10), self.layout.tile[s]);
+                ring(b, &self.layout.marks(s, 10), self.layout.tile[s]);
             }
         }
-        self.cels
-            .render(&ctx.gpu, enc, (&self.held, 1), [0.0, 0.0, 0.0, 0.0]);
     }
 
     /// The players, a tile on its way, the people's own tiles, a turn's light, the mixing.
@@ -335,99 +336,97 @@ impl Dominoes {
         if self.play.mixing().is_some() || self.play.counting().is_some() {
             return;
         }
-        let hand = &self.play.game.hand;
-        let turn = self.play.persons_turn();
-        let wait = self.play.turn_for();
         for s in 0..SEATS {
-            if self.play.sit[s] != Sit::Person {
+            if self.play.sit[s] == Sit::Person {
+                self.persons_row(b, s);
+            }
+        }
+        self.dragged(b);
+    }
+
+    /// One person's tiles: face up (or standing, while another person could see), the ones that go
+    /// bobbing after a while, the chosen one lifted with its ghosts, the row shaded if nothing goes.
+    fn persons_row(&self, b: &mut Brush, s: usize) {
+        let hand = &self.play.game.hand;
+        let wait = self.play.turn_for();
+        let shown = self.shown(s);
+        let n = hand.hands[s].len();
+        let mine = self.play.persons_turn() == Some(s);
+        let stuck = mine && !hand.can_go();
+        for k in 0..n {
+            let t = hand.hands[s][k];
+            if self
+                .drag
+                .is_some_and(|d| d.seat == s && d.tile == t && d.moved)
+            {
                 continue;
             }
-            let shown = self.shown(s);
-            let n = hand.hands[s].len();
-            let mine = turn == Some(s);
-            for k in 0..n {
-                let t = hand.hands[s][k];
-                if self
-                    .drag
-                    .is_some_and(|d| d.seat == s && d.tile == t && d.moved)
-                {
-                    continue;
-                }
-                let goes = mine && !hand.fits(t).is_empty();
-                let chosen = self.chosen == Some((s, t));
-                let bob = if goes && wait > HINT {
-                    let ph = (self.t * 3.0 + k as f64 * 0.6).sin() * 0.5 + 0.5;
-                    self.layout.tile[s] * (0.12 + 0.12 * ph)
-                } else {
-                    0.0
-                };
-                let lift = bob
-                    + if chosen {
-                        self.layout.tile[s] * 0.35
-                    } else {
-                        0.0
-                    };
-                let p = self.layout.in_hand(s, k, n, lift);
-                if shown {
-                    scene::shadow(b, &p, lift);
-                    let tint = if chosen {
-                        0.6
-                    } else if goes && wait > HINT {
-                        0.35
-                    } else {
-                        0.0
-                    };
-                    scene::face(b, &p, t.0, t.1, tint);
-                    if mine && !hand.can_go() {
-                        // nothing goes: the row in shade
-                        b.rbox(
-                            p.c,
-                            [p.w, p.w * 0.5],
-                            p.axis,
-                            p.w * 0.14,
-                            [0.12, 0.08, 0.1, 0.28],
-                            false,
-                        );
-                    }
-                } else {
-                    let (c, across, w) = self.layout.standing(s, k, n);
-                    scene::standing(b, c, across, w);
-                }
+            if !shown {
+                let (c, across, w) = self.layout.standing(s, k, n);
+                scene::standing(b, c, across, w);
+                continue;
             }
-            if mine && !hand.can_go() {
-                self.knock_cue(b, s);
-            }
-            if let Some((cs, ct)) = self.chosen.filter(|c| c.0 == s && mine) {
-                for (_, g) in self.ghosts(cs, ct) {
-                    ghost(b, &g, self.t);
-                }
+            let hint = mine && wait > HINT && !hand.fits(t).is_empty();
+            let chosen = self.chosen == Some((s, t));
+            let u = self.layout.tile[s];
+            let bob = if hint {
+                u * (0.12 + 0.12 * ((self.t * 3.0 + k as f64 * 0.6).sin() * 0.5 + 0.5))
+            } else {
+                0.0
+            };
+            let lift = bob + if chosen { u * 0.35 } else { 0.0 };
+            let p = self.layout.in_hand(s, k, n, lift);
+            scene::shadow(b, &p, lift);
+            let tint = match (chosen, hint) {
+                (true, _) => 0.6,
+                (_, true) => 0.35,
+                _ => 0.0,
+            };
+            scene::face(b, &p, t.0, t.1, tint);
+            if stuck {
+                // nothing goes: the row in shade
+                let shade = [0.12, 0.08, 0.1, 0.28];
+                b.rbox(p.c, [p.w, p.w * 0.5], p.axis, p.w * 0.14, shade, false);
             }
         }
-        if let Some(d) = self.drag.filter(|d| d.moved) {
-            let ghosts = self.ghosts(d.seat, d.tile);
-            for (_, g) in &ghosts {
-                ghost(b, g, self.t);
-            }
-            // under the finger, turned toward the end it would go on when it comes near
-            let w = self.layout.tile[d.seat];
-            let near = ghosts
-                .iter()
-                .min_by(|a, c| dist(a.1.c, d.at).total_cmp(&dist(c.1.c, d.at)));
-            let up = self.layout.seat(d.seat).edge.up();
-            let (axis, first, second) = match near {
-                Some((_, g)) if dist(g.c, d.at) < w * 4.0 => (g.axis, g.first, g.second),
-                _ => (up, d.tile.0, d.tile.1),
-            };
-            let p = Place {
-                c: [d.at[0], d.at[1] - w * 0.6],
-                axis,
-                w,
-                first,
-                second,
-            };
-            scene::shadow(b, &p, w * 0.5);
-            scene::face(b, &p, first, second, 0.2);
+        if stuck {
+            self.knock_cue(b, s);
         }
+        if let Some((cs, ct)) = self.chosen.filter(|c| c.0 == s && mine) {
+            for (_, g) in self.ghosts(cs, ct) {
+                ghost(b, &g, self.t);
+            }
+        }
+    }
+
+    /// The tile under a person's finger, with the places it could go.
+    fn dragged(&self, b: &mut Brush) {
+        let Some(d) = self.drag.filter(|d| d.moved) else {
+            return;
+        };
+        let ghosts = self.ghosts(d.seat, d.tile);
+        for (_, g) in &ghosts {
+            ghost(b, g, self.t);
+        }
+        // under the finger, turned toward the end it would go on when it comes near
+        let w = self.layout.tile[d.seat];
+        let near = ghosts
+            .iter()
+            .min_by(|a, c| dist(a.1.c, d.at).total_cmp(&dist(c.1.c, d.at)));
+        let up = self.layout.seat(d.seat).edge.up();
+        let (axis, first, second) = match near {
+            Some((_, g)) if dist(g.c, d.at) < w * 4.0 => (g.axis, g.first, g.second),
+            _ => (up, d.tile.0, d.tile.1),
+        };
+        let p = Place {
+            c: [d.at[0], d.at[1] - w * 0.6],
+            axis,
+            w,
+            first,
+            second,
+        };
+        scene::shadow(b, &p, w * 0.5);
+        scene::face(b, &p, first, second, 0.2);
     }
 
     /// The last tile laid, sliding from its player's hand to its place.
@@ -567,6 +566,26 @@ impl Dominoes {
 
 /// How long the line's tiles jump after the slam (s).
 const JUMP: f64 = 0.3;
+
+/// The line's tiles jumping and falling back, `since` seconds after the slam.
+fn jumped(places: &mut [Place], since: f64) {
+    if !(0.0..JUMP).contains(&since) {
+        return;
+    }
+    let jump = (1.0 - since / JUMP).powi(2);
+    let mut r = crate::game::Rng(17);
+    for p in places.iter_mut() {
+        let a = r.unit() * std::f64::consts::TAU;
+        let d = p.w * 0.14 * jump * (0.4 + r.unit());
+        p.c = [p.c[0] + a.cos() * d, p.c[1] + a.sin() * d];
+        let turn = (r.unit() - 0.5) * 0.25 * jump;
+        let (sn, cs) = turn.sin_cos();
+        p.axis = [
+            p.axis[0] * cs - p.axis[1] * sn,
+            p.axis[0] * sn + p.axis[1] * cs,
+        ];
+    }
+}
 
 /// A chalk ring round a winning side's marks.
 fn ring(b: &mut Brush, marks: &[toy_kit::rounds::Tally], u: f64) {

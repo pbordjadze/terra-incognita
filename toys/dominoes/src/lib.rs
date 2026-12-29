@@ -217,10 +217,10 @@ impl Dominoes {
                     };
                     self.round.point(o);
                 }
-                Ev::Won { seat, .. } => {
-                    if !matches!(self.round.stage(), Stage::Ready | Stage::Won { .. }) {
-                        self.finish(seat);
-                    }
+                Ev::Won { seat, .. }
+                    if !matches!(self.round.stage(), Stage::Ready | Stage::Won { .. }) =>
+                {
+                    self.finish(seat);
                 }
                 _ => {}
             }
@@ -239,7 +239,7 @@ impl Dominoes {
     }
 
     /// Back to the table playing itself (no one has touched the winner for a while).
-    fn to_ready(&mut self) {
+    fn back_to_ready(&mut self) {
         self.round.restart();
         self.play.sit = [Sit::Toy; SEATS];
         self.new_game();
@@ -379,7 +379,7 @@ impl Toy for Dominoes {
             Stage::Won { .. } => {
                 self.idle_won += dt;
                 if self.idle_won > 14.0 {
-                    self.to_ready();
+                    self.back_to_ready();
                 }
             }
             _ => {}

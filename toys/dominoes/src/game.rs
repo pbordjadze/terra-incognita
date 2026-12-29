@@ -158,7 +158,7 @@ impl Result {
 pub struct Rng(pub u64);
 
 impl Rng {
-    pub fn next(&mut self) -> u64 {
+    pub fn bits(&mut self) -> u64 {
         // splitmix64
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
@@ -167,10 +167,10 @@ impl Rng {
         z ^ (z >> 31)
     }
     pub fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
+        (self.bits() % n.max(1) as u64) as usize
     }
     pub fn unit(&mut self) -> f64 {
-        (self.next() >> 11) as f64 / (1u64 << 53) as f64
+        (self.bits() >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 
@@ -483,7 +483,7 @@ impl Game {
 
     /// A new game with these rules (the scores cleared, the first hand opened by the highest double).
     pub fn restart(&mut self, variant: Variant) {
-        let seed = self.rng.next();
+        let seed = self.rng.bits();
         *self = Game::new(variant, seed);
     }
 }

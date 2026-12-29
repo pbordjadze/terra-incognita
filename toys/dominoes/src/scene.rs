@@ -293,48 +293,7 @@ pub fn player(b: &mut Brush, seat: &Seat, look: &Look, pose: &Pose, u: f64, t: f
         }
     }
     let head = side(0.0, 0.45 * u + lean);
-    match look.hat {
-        Some((straw, band)) => {
-            b.disc(head, 1.45 * u, straw, true);
-            b.disc(head, 0.95 * u, band, false);
-            b.disc(head, 0.82 * u, mix(straw, rgb(255, 255, 255), 0.12), true);
-            // the crown's crease
-            b.stroke(
-                add(head, along, -0.45 * u),
-                add(head, along, 0.45 * u),
-                0.06 * u,
-                mix(straw, INK, 0.35),
-                false,
-            );
-        }
-        None => {
-            b.disc(head, 0.98 * u, look.hair, true);
-            if look.flower {
-                let bun = add(head, up, -0.55 * u);
-                b.disc(bun, 0.55 * u, look.hair, true);
-                let f = add(add(head, along, 0.75 * u), up, 0.15 * u);
-                for k in 0..5 {
-                    let a = k as f64 * std::f64::consts::TAU / 5.0 + 0.3;
-                    b.disc(
-                        add(f, [a.cos(), a.sin()], 0.26 * u),
-                        0.22 * u,
-                        rgb(220, 40, 46),
-                        true,
-                    );
-                }
-                b.disc(f, 0.14 * u, rgb(250, 210, 70), false);
-            } else {
-                // a parting's highlight
-                b.stroke(
-                    add(head, along, -0.3 * u),
-                    add(add(head, along, 0.2 * u), up, 0.4 * u),
-                    0.08 * u,
-                    mix(look.hair, rgb(255, 255, 255), 0.25),
-                    false,
-                );
-            }
-        }
-    }
+    head_of(b, look, head, up, along, u);
 }
 
 /// A chalk mark: a short stroke at `c`, turned by `angle`, `len` points long, `k` of it drawn (0 to 1).
@@ -439,5 +398,51 @@ pub fn table(b: &mut Brush, size: [f64; 2], hw: f64) {
             s * 0.5,
             [0.20, 0.10, 0.12, 0.16],
         );
+    }
+}
+
+/// A player's head from above: a hat's brim and crown, or hair (a bun and a flower, or a parting).
+fn head_of(b: &mut Brush, look: &Look, head: [f64; 2], up: [f64; 2], along: [f64; 2], u: f64) {
+    match look.hat {
+        Some((straw, band)) => {
+            b.disc(head, 1.45 * u, straw, true);
+            b.disc(head, 0.95 * u, band, false);
+            b.disc(head, 0.82 * u, mix(straw, rgb(255, 255, 255), 0.12), true);
+            // the crown's crease
+            b.stroke(
+                add(head, along, -0.45 * u),
+                add(head, along, 0.45 * u),
+                0.06 * u,
+                mix(straw, INK, 0.35),
+                false,
+            );
+        }
+        None => {
+            b.disc(head, 0.98 * u, look.hair, true);
+            if look.flower {
+                let bun = add(head, up, -0.55 * u);
+                b.disc(bun, 0.55 * u, look.hair, true);
+                let f = add(add(head, along, 0.75 * u), up, 0.15 * u);
+                for k in 0..5 {
+                    let a = k as f64 * std::f64::consts::TAU / 5.0 + 0.3;
+                    b.disc(
+                        add(f, [a.cos(), a.sin()], 0.26 * u),
+                        0.22 * u,
+                        rgb(220, 40, 46),
+                        true,
+                    );
+                }
+                b.disc(f, 0.14 * u, rgb(250, 210, 70), false);
+            } else {
+                // a parting's highlight
+                b.stroke(
+                    add(head, along, -0.3 * u),
+                    add(add(head, along, 0.2 * u), up, 0.4 * u),
+                    0.08 * u,
+                    mix(look.hair, rgb(255, 255, 255), 0.25),
+                    false,
+                );
+            }
+        }
     }
 }

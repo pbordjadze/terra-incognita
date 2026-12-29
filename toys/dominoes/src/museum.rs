@@ -4,10 +4,10 @@ use toy_kit::info::{self, Exhibit};
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Dominoes on a street table in Havana, where most play double-nine, two pairs facing across the table.",
-        "Match an open end; doubles lie across. Can't go? Knock. The last tile is slammed down, and the winners score the pips left in their opponents' hands. First to 100.",
+        "Dominoes on a Havana street table: the double-nine set, two pairs, partners facing.",
+        "Match an open end; doubles lie across. Can't go? Knock. The pair out first, or holding the lightest hand when no one can go, scores the pips left in the other pair's hands. First to 100.",
         "The rules are above.",
-        "Touch your edge to sit down; the table plays every empty seat. Drag a tile to an open end.",
+        "Touch your edge to sit. Drag a tile to an open end.",
     ])
 }
 
