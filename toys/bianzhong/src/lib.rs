@@ -1,0 +1,474 @@
+//! Bianzhong (a working title): the bronze bells of Marquis Yi of Zeng, cast about 433 BCE and found in his
+//! tomb at Leigudun, Suizhou, Hubei, in 1978. Each bell is almond-shaped in section, so it rings two notes:
+//! struck at the centre of its striking face one, at the side another a third above (`bells.rs`). Two tiers
+//! of the rack: the middle tier's melody bells, the bottom tier's big bass bells. Strike a bell where you
+//! touch it: the centre or the side; a drag runs the mallet along the bells. Two painted players call a
+//! phrase and the next bar is the answer's (`game.rs`): whoever plays a tier answers its part, and a tier no
+//! one holds answers itself, so one person or two can play.
+//!
+//! Painted as the lacquer of the same tomb (`picture.rs`, `gloss.wgsl`): red and yellow lacquer laid in
+//! brush strokes on a polished black lacquer ground, as on the mandarin-duck box whose painted players
+//! strike bells. The bells' sound is their measured modes, rung by the mallet where it lands (`sound.rs`).
+
+pub mod bell_paint;
+pub mod bells;
+pub mod game;
+pub mod museum;
+pub mod picture;
+pub mod sound;
+
+use bells::{Cast, Rack, COUNT};
+use game::{Ask, Round};
+use picture::{Curl, Frame, Mallet, Ring};
+use sound::{Sound, What};
+use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::paint::Painter;
+use toy_kit::switches::Switch;
+use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+
+/// The Hubei Provincial Museum, Wuhan, where the bells stand (lon, lat); the tomb was at Leigudun, Suizhou.
+pub const PLACE: (f64, f64) = (114.3647, 30.5612);
+
+/// The rules as switches: the almond section, the bosses, the founders' filing.
+pub const RULES: [&str; 3] = ["Almond-shaped", "Bosses damp it", "Filed in tune"];
+
+/// How far ahead the painted players' strikes are sent to the sound (seconds).
+const AHEAD: f64 = 0.15;
+const CURLS: usize = 48;
+const MALLETS: usize = 16;
+
+struct Finger {
+    id: u64,
+    bell: Option<usize>,
+}
+
+pub struct Bianzhong {
+    rack: Rack,
+    rings: [Ring; COUNT],
+    curls: Vec<Curl>,
+    mallets: Vec<Mallet>,
+    /// the painted players' strikes and the drum's beats, waiting for their time to be drawn
+    due: Vec<(f64, Option<game::Note>)>,
+    round: Round,
+    sound: Sound,
+    cast: Cast,
+    painter: Painter,
+    scene: wgpu::TextureView,
+    gloss: Backdrop,
+    fingers: Vec<Finger>,
+    hints: Vec<([f64; 2], f32, bool, bool)>,
+    drum: f32,
+    wiped: f32,
+    wiped_score: u32,
+    t: f64,
+    motion: bool,
+    size: [u32; 2],
+    ppp: f64,
+}
+
+fn scene_texture(ctx: &Ctx) -> wgpu::TextureView {
+    ctx.gpu
+        .texture(&wgpu::TextureDescriptor {
+            label: Some("bianzhong-paint"),
+            size: wgpu::Extent3d {
+                width: ctx.width.max(1),
+                height: ctx.height.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: ctx.gpu.format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
+}
+
+fn gloss(ctx: &Ctx, scene: &wgpu::TextureView) -> Backdrop {
+    Backdrop::textured(
+        &ctx.gpu,
+        "bianzhong-gloss",
+        include_str!("gloss.wgsl"),
+        scene,
+    )
+}
+
+impl Bianzhong {
+    fn pan(&self, i: usize) -> f32 {
+        let w = self.rack.size[0].max(1.0);
+        (self.rack.places[i].cx / w * 2.0 - 1.0) as f32
+    }
+
+    /// Bell `i` struck at `x` across its face, `force` hard, at `t`: seen at once (heard by the caller's
+    /// choice of now or a time).
+    fn seen(&mut self, i: usize, x: f32, force: f32, t: f64, ghost: bool) {
+        let i = i.min(COUNT - 1);
+        let mut m = [bells::Mode::default(); bells::PARTIALS];
+        let n = bells::strike_modes(i, x, force, self.cast, &mut m);
+        let t60 = m[..n].iter().map(|m| m.t60).fold(0.5, f32::max);
+        let r = &mut self.rings[i];
+        r.energy = (r.energy * 0.4 + force).min(1.0);
+        r.t60 = t60;
+        r.at = t;
+        r.x = x;
+        let pl = self.rack.places[i];
+        let p = pl.spot(x);
+        let tier = bells::bell(i).tier;
+        if self.curls.len() >= CURLS {
+            self.curls.remove(0);
+        }
+        let out = if x.abs() < 0.2 {
+            if pl.cx < self.rack.size[0] * 0.5 {
+                -2.4
+            } else {
+                -0.7
+            }
+        } else if x < 0.0 {
+            -2.6
+        } else {
+            -0.5
+        };
+        self.curls.push(Curl {
+            p,
+            born: t,
+            dir: out,
+            size: pl.w * 0.32,
+            yellow: !(bells::reach(x).0 < 0.3 && bells::reach(x).1 < 0.3),
+        });
+        if self.mallets.len() >= MALLETS {
+            self.mallets.remove(0);
+        }
+        if ghost || self.motion {
+            self.mallets.push(Mallet {
+                p,
+                born: t,
+                pole: tier == 1,
+                from_left: x < 0.0 || (x == 0.0 && pl.cx > self.rack.size[0] * 0.5),
+            });
+        }
+    }
+
+    fn strike_now(&mut self, i: usize, x: f32, force: f32, t: f64) {
+        self.sound.now(What::Bell {
+            i,
+            x,
+            force,
+            pan: self.pan(i),
+        });
+        self.seen(i, x, force, t, false);
+        self.round.struck(i, x, t);
+    }
+
+    fn asks(&mut self) {
+        let asks = std::mem::take(&mut self.round.asks);
+        for a in asks.iter() {
+            match *a {
+                Ask::Strike { at, note } => {
+                    let i = note.bell;
+                    self.sound.at(
+                        at,
+                        What::Bell {
+                            i,
+                            x: note.x(),
+                            force: 0.72,
+                            pan: self.pan(i),
+                        },
+                    );
+                    self.due.push((at, Some(note)));
+                }
+                Ask::Drum { at, force } => {
+                    self.sound.at(at, What::Drum { force });
+                    self.due.push((at, None));
+                }
+                Ask::Held(_) => {}
+                Ask::Ended(score) => {
+                    self.sound.now(What::Still);
+                    for r in self.rings.iter_mut() {
+                        r.energy *= 0.2;
+                    }
+                    self.wiped = 1.0;
+                    self.wiped_score = score;
+                }
+            }
+        }
+        // (the list is handed back so its room is kept)
+        self.round.asks = asks;
+        self.round.asks.clear();
+    }
+
+    fn hints(&mut self) {
+        self.hints.clear();
+        let spb = game::beat_s();
+        let call = self.round.call_at();
+        let end = self.round.answer_at() + game::BAR * spb;
+        let strength = self.round.hints();
+        let marks: Vec<_> = self.round.marks().collect();
+        for (n, hit, wrong) in marks {
+            let struck = call + n.beat * spb;
+            if self.t < struck || self.t > end {
+                continue;
+            }
+            // only a tier someone holds shows where to answer
+            if !self.round.manned(n.tier()) && !(hit || wrong) {
+                continue;
+            }
+            let p = self.rack.places[n.bell].spot(n.x());
+            self.hints.push((p, strength, hit, wrong));
+        }
+    }
+}
+
+impl Toy for Bianzhong {
+    fn warm(&mut self, _ctx: &mut Ctx) -> bool {
+        self.gloss.ready()
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        museum::exhibits()
+    }
+
+    fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
+        let p = ctx.points();
+        let scene = scene_texture(ctx);
+        let gloss = gloss(ctx, &scene);
+        Ok(Bianzhong {
+            rack: Rack::new(p),
+            rings: [Ring::default(); COUNT],
+            curls: Vec::with_capacity(CURLS),
+            mallets: Vec::with_capacity(MALLETS),
+            due: Vec::with_capacity(32),
+            round: Round::new(0x433),
+            sound: Sound::default(),
+            cast: Cast::default(),
+            painter: Painter::new(&ctx.gpu),
+            scene,
+            gloss,
+            fingers: Vec::new(),
+            hints: Vec::with_capacity(16),
+            drum: 0.0,
+            wiped: 0.0,
+            wiped_score: 0,
+            t: 0.0,
+            motion: !ctx.reduce_motion,
+            size: [ctx.width, ctx.height],
+            ppp: ctx.ppp,
+        })
+    }
+
+    fn resize(&mut self, ctx: &mut Ctx) {
+        self.size = [ctx.width, ctx.height];
+        self.ppp = ctx.ppp;
+        self.rack = Rack::new(ctx.points());
+        self.scene = scene_texture(ctx);
+        self.gloss = gloss(ctx, &self.scene);
+        self.fingers.clear();
+        self.curls.clear();
+        self.mallets.clear();
+    }
+
+    fn settings(&mut self, ctx: &mut Ctx) {
+        self.motion = !ctx.reduce_motion;
+    }
+
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        let p = [e.x, e.y];
+        let t = if e.t.is_finite() { e.t } else { self.t };
+        match e.phase {
+            Phase::Down => {
+                self.fingers.retain(|f| f.id != e.id);
+                if self.fingers.len() >= 10 {
+                    return;
+                }
+                let hit = self.rack.hit(p);
+                if let Some((i, x)) = hit {
+                    self.strike_now(i, x, 0.85, t);
+                    ctx.haptic();
+                }
+                self.fingers.push(Finger {
+                    id: e.id,
+                    bell: hit.map(|h| h.0),
+                });
+            }
+            Phase::Move => {
+                // a finger dragged across the rack runs the mallet along it: each bell it enters rings
+                let hit = self.rack.hit(p);
+                let Some(k) = self.fingers.iter().position(|f| f.id == e.id) else {
+                    return;
+                };
+                let now = hit.map(|h| h.0);
+                if now != self.fingers[k].bell {
+                    self.fingers[k].bell = now;
+                    if let Some((i, x)) = hit {
+                        self.strike_now(i, x, 0.55, t);
+                    }
+                }
+            }
+            _ => self.fingers.retain(|f| f.id != e.id),
+        }
+    }
+
+    fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
+        self.t = t;
+        self.sound.tick(t, self.cast);
+        self.round.update(t, AHEAD);
+        self.asks();
+        // the painted players' strikes and the drum's beats, drawn at their time
+        let mut k = 0;
+        while k < self.due.len() {
+            let (at, note) = self.due[k];
+            if t >= at {
+                self.due.swap_remove(k);
+                match note {
+                    Some(n) => self.seen(n.bell, n.x(), 0.72, at, true),
+                    None => self.drum = 1.0,
+                }
+            } else {
+                k += 1;
+            }
+        }
+        // a clock that went back leaves nothing waiting forever
+        self.due.retain(|d| d.0 < t + 10.0);
+        for r in self.rings.iter_mut() {
+            r.energy *= (-6.9 * dt as f32 / r.t60.max(0.2)).exp();
+            if r.energy < 1e-3 {
+                r.energy = 0.0;
+            }
+        }
+        self.drum *= (-dt as f32 * 5.0).exp();
+        self.wiped = (self.wiped - dt as f32 * 0.8).max(0.0);
+        let life = self.t - 2.0;
+        self.curls.retain(|c| c.born > life && c.born <= t + 1.0);
+        self.mallets
+            .retain(|m| m.born > t - 0.5 && m.born <= t + 1.0);
+        self.hints();
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let f = Frame {
+            rack: &self.rack,
+            rings: &self.rings,
+            curls: &self.curls,
+            mallets: &self.mallets,
+            cast: self.cast,
+            t: self.t,
+            ppp: self.ppp,
+            drum: self.drum,
+            score: self.round.score,
+            wiped: self.wiped,
+            wiped_score: self.wiped_score,
+            hints: &self.hints,
+        };
+        picture::paint(&mut self.painter, &f);
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.painter.render(
+            &ctx.gpu,
+            &mut enc,
+            &self.scene,
+            self.size,
+            Some([0.0, 0.0, 0.0, 0.0]),
+        );
+        let params = BackdropParams {
+            time: self.t as f32,
+            scale: 1.0,
+            center: [0.0, 0.0],
+            p: [
+                (self.t % 1000.0) as f32,
+                ctx.ppp as f32,
+                if self.motion { 1.0 } else { 0.0 },
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+            ],
+        };
+        self.gloss
+            .render(&ctx.gpu, &mut enc, target, self.size, &params);
+        ctx.gpu.queue.submit([enc.finish()]);
+    }
+
+    fn synth(&mut self) -> Option<Box<dyn Synth>> {
+        Some(self.sound.synth())
+    }
+
+    fn save(&self) -> Option<String> {
+        Some(format!("{}", self.round.score))
+    }
+
+    fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
+        if let Ok(s) = saved.trim().parse::<u32>() {
+            self.round.restore(s);
+        }
+    }
+
+    fn anchors(&self) -> Vec<(String, [f64; 2])> {
+        let mut a = Vec::with_capacity(COUNT * 2 + 1);
+        for (i, pl) in self.rack.places.iter().enumerate() {
+            a.push((format!("bell{i}"), pl.spot(0.0)));
+            a.push((format!("side{i}"), pl.spot(bells::SIDE_AT)));
+        }
+        let [w, h] = self.rack.size;
+        a.push(("drum".into(), [w * 0.5, h - (h * 0.06).clamp(14.0, 60.0)]));
+        a
+    }
+
+    fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        let at = |i: usize, x: f32| {
+            self.rack
+                .places
+                .get(i)
+                .map(|p| p.spot(x))
+                .unwrap_or([200.0, 400.0])
+        };
+        Some(info::Demo::new(
+            "Bells with two notes each. Tap the centre, then the side.",
+            vec![
+                info::Stroke::tap(0.4, at(2, 0.0)),
+                info::Stroke::tap(1.2, at(2, bells::SIDE_AT)),
+                info::Stroke::tap(2.0, at(7, 0.0)),
+                info::Stroke::tap(2.8, at(7, -bells::SIDE_AT)),
+            ],
+        ))
+    }
+
+    fn style(&self) -> Option<info::Style> {
+        Some(info::Style {
+            name: "the mandarin-duck lacquer box",
+            maker: "the lacquer painters of Zeng",
+            place: "Suizhou, Hubei, 433 BCE; excavated at Leigudun",
+            year: 1978,
+        })
+    }
+
+    fn rules(&self) -> Option<info::Rules> {
+        Some(info::Rules::lines(&[
+            "The bells of Marquis Yi of Zeng, cast about 433 BCE and found in his tomb at Suizhou in 1978.",
+            "How does one bell ring two notes? It is almond-shaped. Struck at the centre it rings one, at the side a third above.",
+            "The players strike a phrase. Answer it in the next bar: the same bells, the same points, in time. The rules are above.",
+        ]))
+    }
+
+    fn switches(&self) -> Vec<Switch> {
+        Switch::all(
+            &RULES,
+            &[self.cast.almond, self.cast.bosses, self.cast.filed],
+        )
+    }
+
+    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
+        match i {
+            0 => self.cast.almond = on,
+            1 => self.cast.bosses = on,
+            2 => self.cast.filed = on,
+            _ => {}
+        }
+    }
+}
+
+toy_kit::ios_shell!(Bianzhong);
