@@ -59,55 +59,101 @@ pub fn hands(pool: &Pool, s: usize, z: f64, throw: f64) -> ([[f64; 2]; 2], f64) 
     ([f.p(-x, y), f.p(x, y)], 1.0 + 0.4 * zz)
 }
 
+/// A flower of the crown: five petals round a heart.
+fn flower(c: &mut Crayon, f: &Frame, at: (f64, f64), r: f64, col: Rgb, turn: f64) {
+    let mid = f.p(at.0, at.1);
+    for k in 0..5 {
+        let a = turn + k as f64 / 5.0 * std::f64::consts::TAU;
+        let tip = f.p(at.0 + r * a.cos(), at.1 + r * a.sin());
+        c.line(mid, tip, 1.5 * S, col, 1.0);
+    }
+    c.line(mid, mid, 1.2 * S, FLOWERS[1], 1.0);
+}
+
+/// Her hand on the water or above it: the palm, and the fingers forward (curled short for a cup).
+fn hand(c: &mut Crayon, f: &Frame, at: [f64; 2], wrist: [f64; 2], r: f64, kind: Kind) {
+    c.paper(at, r, SKIN_LIT);
+    let d = [at[0] - wrist[0], at[1] - wrist[1]];
+    let len = d[0].hypot(d[1]).max(1e-6);
+    let d = [d[0] / len, d[1] / len];
+    let n = [-d[1], d[0]];
+    let reach = if kind == Kind::Cup { 0.9 } else { 1.6 };
+    for k in 0..4 {
+        let o = (k as f64 - 1.5) * r * 0.42;
+        let base = [
+            at[0] + n[0] * o + d[0] * r * 0.5,
+            at[1] + n[1] * o + d[1] * r * 0.5,
+        ];
+        let tip = [base[0] + d[0] * r * reach, base[1] + d[1] * r * reach];
+        c.paper_line(base, tip, r * 0.2, SKIN_LIT);
+        c.line(base, tip, 0.7, LINE, 0.5);
+    }
+    c.ring(at, r, 1.0, LINE, 0.7, 0.25);
+    let _ = f;
+}
+
 /// One woman, her hands at lift `z` (throw for a scoop).
 pub fn woman(c: &mut Crayon, pool: &Pool, s: usize, z: f64, throw: f64, kind: Kind) {
     let (f, _) = frame(pool, s);
     let (h, scale) = hands(pool, s, z, throw);
-    // the paper of her: shoulders, arms, head
-    c.paper_line(f.p(-15.0, -1.0), f.p(15.0, -1.0), 9.5 * S, SKIN);
-    c.paper(f.p(0.0, 3.0), 10.0 * S, SKIN);
+    // the paper of her: her shoulders and the top of her chest, seen from above
+    c.paper_line(f.p(-13.0, 0.0), f.p(13.0, 0.0), 7.0 * S, SKIN);
+    c.paper(f.p(0.0, 4.5), 9.0 * S, SKIN);
     for (i, side) in [-1.0f64, 1.0].iter().enumerate() {
-        let sh = f.p(15.0 * side, 1.0);
-        let hand = h[i];
-        let mid = [(sh[0] + hand[0]) * 0.5, (sh[1] + hand[1]) * 0.5];
+        c.paper(f.p(13.5 * side, 0.5), 6.0 * S, SKIN);
+        let sh = f.p(14.0 * side, 1.5);
+        let wrist = h[i];
+        let mid = [(sh[0] + wrist[0]) * 0.5, (sh[1] + wrist[1]) * 0.5];
         // the elbow out to the side
         let out = 6.5 * S * (1.0 - 0.3 * z.max(0.0));
         let el = [
             mid[0] + f.side[0] * out * side,
             mid[1] + f.side[1] * out * side,
         ];
-        c.paper_line(sh, el, 3.8 * S, SKIN);
+        c.paper_line(sh, el, 3.4 * S, SKIN);
         if z > -0.2 {
-            c.paper_line(el, hand, 3.3 * S * scale.min(1.2), SKIN);
+            c.paper_line(el, wrist, 2.9 * S * scale.min(1.2), SKIN);
             let r = match kind {
-                Kind::Cup => 3.8,
-                Kind::Plunge => 4.2,
-                _ => 4.6,
+                Kind::Cup => 3.4,
+                Kind::Plunge => 3.8,
+                _ => 4.0,
             } * scale
                 * S;
-            c.paper(hand, r, SKIN_LIT);
-            c.ring(hand, r, 1.1, LINE, 0.85, 0.15);
+            hand(c, &f, wrist, el, r, kind);
         } else {
             // driven under: the forearm goes into the water
-            let into = [(el[0] + hand[0]) * 0.5, (el[1] + hand[1]) * 0.5];
-            c.paper_line(el, into, 3.3 * S, SKIN);
+            let into = [(el[0] + wrist[0]) * 0.5, (el[1] + wrist[1]) * 0.5];
+            c.paper_line(el, into, 2.9 * S, SKIN);
         }
-        c.line(sh, el, 1.1, LINE, 0.8);
+        c.line(sh, el, 1.0, LINE, 0.7);
+        c.line(el, wrist, 1.0, LINE, 0.5);
     }
-    c.paper(f.p(0.0, -4.0), 9.5 * S, HAIR);
-    // crayon over the paper: the light on her shoulders, the leaves, the crown
-    c.line(f.p(-13.0, -3.5), f.p(13.0, -3.5), 2.2 * S, SKIN_LIT, 0.8);
-    for k in 0..9 {
-        let a = std::f64::consts::PI * (k as f64 / 8.0);
-        let r = 13.0;
-        let p = f.p(-r * a.cos(), 4.0 + r * 0.55 * a.sin());
-        let q = f.p(-(r + 5.0) * a.cos(), 4.0 + (r + 5.0) * 0.55 * a.sin());
-        c.line(p, q, 3.0 * S, LEAF, 0.9);
+    // the light across her shoulders
+    c.line(f.p(-15.0, -1.5), f.p(15.0, -1.5), 1.8 * S, SKIN_LIT, 0.7);
+    // the leaves round her neck and shoulders
+    for k in 0..11 {
+        let a = std::f64::consts::PI * (k as f64 / 10.0);
+        let p = f.p(-11.0 * a.cos(), 2.0 + 7.0 * a.sin());
+        let q = f.p(-18.0 * a.cos(), 3.0 + 12.0 * a.sin());
+        c.paper_line(p, q, 1.8 * S, LEAF);
+        c.line(p, q, 0.8, LINE, 0.4);
     }
-    for k in 0..8 {
-        let a = k as f64 / 8.0 * std::f64::consts::TAU + s as f64;
-        let p = f.p(8.5 * a.cos(), -4.0 + 8.5 * a.sin());
-        c.line(p, p, 3.6 * S, FLOWERS[(k + s) % 3], 1.0);
+    // the top of her head, the hair lit along its crown, and her flowers
+    c.paper(f.p(0.0, -1.0), 8.0 * S, HAIR);
+    for k in 0..5 {
+        let a = -0.9 + k as f64 * 0.45;
+        c.line(
+            f.p(3.0 * a.sin(), -1.0 - 3.0 * a.cos()),
+            f.p(6.0 * a.sin(), -1.0 - 6.0 * a.cos()),
+            1.1 * S,
+            [0.42, 0.29, 0.2],
+            0.8,
+        );
     }
-    c.ring(f.p(0.0, -4.0), 9.5 * S, 1.2, LINE, 0.6, 0.2);
+    for k in 0..6 {
+        let a = k as f64 / 6.0 * std::f64::consts::TAU + s as f64 * 0.7;
+        let at = (7.6 * a.cos(), -1.0 + 7.6 * a.sin());
+        let col = if k % 2 == 0 { FLOWERS[0] } else { FLOWERS[2] };
+        flower(c, &f, at, 2.4, col, a);
+    }
 }

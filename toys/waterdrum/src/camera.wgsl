@@ -61,7 +61,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // round them, black oil paint: thick it gives nothing, its thin strokes a trace of grey
   let brush = noise2(vec2<f32>(pt.x * 0.05, pt.y * 0.5 + pt.x * 0.2) + sheet * 0.05);
   let oil = vec3<f32>(0.03) * smoothstep(0.6, 0.95, brush) * (1.0 - fig);
-  let second = (figure * fig + oil) * 0.85;
+  let second = (figure * fig + oil) * 1.15;
 
   // the print
   let exposure = water * 1.05 + second;

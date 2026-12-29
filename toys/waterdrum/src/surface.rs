@@ -223,9 +223,9 @@ fn cues(c: &mut Crayon, pool: &Pool, band: &Band, t: f64) {
             let ahead = b.t - t;
             let (r, press, lift) = match b.state {
                 BeatState::Waiting if ahead > 0.0 && ahead < lead => {
-                    (9.0 + 34.0 * ahead / lead, 0.95, 0.0)
+                    (12.0 + 40.0 * ahead / lead, 0.95, 0.0)
                 }
-                BeatState::Waiting if ahead <= 0.0 => (9.0, 0.95, 0.0),
+                BeatState::Waiting if ahead <= 0.0 => (12.0, 0.95, 0.0),
                 BeatState::Hit if -ahead < 0.35 => {
                     let k = (-ahead).max(0.0) / 0.35;
                     (9.0 + 40.0 * k, 0.95 * (1.0 - k), k)
@@ -244,11 +244,11 @@ fn cues(c: &mut Crayon, pool: &Pool, band: &Band, t: f64) {
                 let ang = turn + k as f64 / 5.0 * TAU;
                 let d = [ang.cos(), ang.sin()];
                 let q = [spot[0] + d[0] * r, spot[1] + d[1] * r];
-                let len = 4.5 * (1.0 + 0.6 * lift.max(0.0));
+                let len = 7.0 * (1.0 + 0.6 * lift.max(0.0));
                 let tip = [q[0] + d[0] * len, q[1] + d[1] * len];
                 // a missed flower goes under: the ink takes it
                 let col = if lift < 0.0 { TURQUOISE } else { PETAL };
-                c.line(q, tip, 4.2, col, press);
+                c.line(q, tip, 5.5, col, press);
             }
         }
     }
@@ -304,14 +304,14 @@ pub fn draw(c: &mut Crayon, pool: &Pool, band: &Band, t: f64, shadows: &[([f64; 
     // the women's bodies below the water: a dark shape round each, and the ring the water makes at her waist
     for s in 0..4 {
         let (at, _) = pool.woman(s);
-        c.fill(at, 20.0, DEEP, 0.5, 0.2 + s as f64);
+        c.fill(at, 26.0, DEEP, 0.5, 0.2 + s as f64);
         c.ring(
             at,
-            23.0 + 1.5 * (t * 2.0 + s as f64).sin(),
-            1.6,
+            44.0 + 2.0 * (t * 2.0 + s as f64).sin(),
+            1.4,
             WHITE,
-            0.6,
             0.35,
+            0.5,
         );
     }
     // the hands' shadows on the water (the sun high and a little behind the bottom woman's left)
