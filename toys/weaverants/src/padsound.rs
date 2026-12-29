@@ -1,6 +1,6 @@
 //! A phone's sound, for the evidence: the check records only the big screen's sound, so this plays one
 //! pad's part of `plans/room.json` (phone 1: joins at 1.0 s, holds at 2.5 s, drags down by 3.4 s and pulls
-//! until 54 s) against the screen's nest, the way `toy.rs` plays a pad (its desk bowed as hard as it pulls,
+//! until 58 s) against the screen's nest, the way `toy.rs` plays a pad (its desk bowed as hard as it pulls,
 //! trembling when the leaf slips, a pluck for a woven seam, an arpeggio for the nest), and writes a mono
 //! wav to mix under the room's film.
 //!
@@ -15,19 +15,18 @@ use crate::music::{self, chord};
 use crate::room::stage_of;
 use crate::sim::{Nest, Stage, Who};
 use crate::sound::{Bowed, Hit, Params, Sound, DESKS};
-use toy_kit::Synth;
 
 const RATE: f64 = 48_000.0;
-const SECONDS: f64 = 56.0;
+const SECONDS: f64 = 60.0;
 
 /// How hard each phone of the plan pulls at `t` (holding then dragging most of a quarter of the screen).
 fn plan(pad: u8, t: f64) -> f32 {
     let held = |a: f64, b: f64| t >= a && t < b;
     let e = |a: f64| 0.4 + 0.6 * ((t - a) / 0.9).clamp(0.0, 1.0) as f32 * 0.94;
     match pad {
-        0 if held(2.5, 54.0) => e(2.5),
+        0 if held(2.5, 58.0) => e(2.5),
         1 if held(3.0, 9.0) => e(3.0),
-        1 if held(13.0, 54.0) => e(13.0),
+        1 if held(13.0, 58.0) => e(13.0),
         2 if held(3.5, 24.0) => e(3.5),
         _ => 0.0,
     }

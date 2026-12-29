@@ -68,8 +68,12 @@ pub fn mark(
                     }
                     _ => 0.0,
                 };
-                // neighbouring chains hang their badges on opposite sides, so no two touch
-                let side = if ci.is_multiple_of(2) { -1.0 } else { 1.0 };
+                // every badge hangs to the same side (the last chain's inward), so no two can touch
+                let side = if ci + 1 < nest.chains.len() {
+                    1.0
+                } else {
+                    -1.0
+                };
                 let tc = [c[0] + side * 0.72 * a, c[1] - 0.15 * a - hop];
                 badge(st, dye, work, tc, 0.36 * a, n, alpha);
                 st.chalk(
