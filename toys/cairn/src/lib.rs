@@ -74,6 +74,7 @@ pub struct Cairn {
     gust: f64,
     peak: f64,
     air: Rng,
+    air_clock: f64,
     /// how far the wind has carried the clouds and the spindrift (m of the picture)
     drift: f64,
     /// where to set the waiting stone, and what it was worked out for
@@ -165,12 +166,20 @@ impl Cairn {
         [40.0, p[1] - 52.0]
     }
 
-    fn mine_rests(&self) -> bool {
-        self.heap.loose().any(|i| {
-            let b = &self.heap.world.bodies[i];
-            // (asleep, or only rocking a hair in the gusts)
-            self.heap.metas[i].who == Who::Mine && (b.asleep || b.v[0].hypot(b.v[1]) < 0.03)
-        })
+    /// How fast the reader's stone moves (m/s; asleep is still), if there is one.
+    fn mine_moves(&self) -> Option<f64> {
+        self.heap
+            .loose()
+            .filter(|&i| self.heap.metas[i].who == Who::Mine)
+            .map(|i| {
+                let b = &self.heap.world.bodies[i];
+                if b.asleep {
+                    0.0
+                } else {
+                    b.v[0].hypot(b.v[1])
+                }
+            })
+            .reduce(f64::max)
     }
 
     fn physics(&mut self, dt: f64) {
@@ -216,6 +225,16 @@ impl Cairn {
         if dt <= 0.0 {
             return;
         }
+        // (on a fixed step of its own, so the wind is the same at any frame rate)
+        const AIR: f64 = 1.0 / 60.0;
+        self.air_clock = (self.air_clock + dt).min(1.0);
+        while self.air_clock >= AIR {
+            self.air_clock -= AIR;
+            self.gust_step(AIR);
+        }
+    }
+
+    fn gust_step(&mut self, dt: f64) {
         let tau = 4.0;
         // (a uniform draw has a third of a normal's variance)
         let n = self.air.range(-1.0, 1.0) * 3f64.sqrt();
@@ -421,6 +440,7 @@ impl Toy for Cairn {
             gust: 0.0,
             peak: 0.0,
             air: Rng::new(0xA1E0),
+            air_clock: 0.0,
             drift: 0.0,
             nest: std::cell::Cell::new(None),
         };
@@ -495,10 +515,11 @@ impl Toy for Cairn {
         self.drift += dt * carried * 0.0025 + days * 0.04;
         self.physics(dt);
         // (the reader's stone at rest for half a second: not a stone at the top of a bounce)
-        self.rested = if self.mine_rests() {
-            self.rested + dt
-        } else {
-            0.0
+        // (rocking a hair in the gusts counts as at rest; only a real move starts it again)
+        self.rested = match self.mine_moves() {
+            Some(v) if v < 0.06 => self.rested + dt,
+            Some(v) if v < 0.25 => self.rested,
+            _ => 0.0,
         };
         let want = if self.hand.is_none() && self.passage.is_none() && self.rested > 0.5 {
             1.0

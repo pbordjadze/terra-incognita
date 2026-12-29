@@ -283,7 +283,7 @@ impl Synth for Voice {
                 }
             }
             // (the whole near -16 LUFS)
-            toy_kit::voice::put(frame, limit(l * 0.68), limit(r * 0.68));
+            toy_kit::voice::put(frame, limit(l * 0.76), limit(r * 0.76));
         }
     }
 }

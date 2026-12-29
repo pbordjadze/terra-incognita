@@ -293,7 +293,8 @@ pub fn push(b: &mut Body, speed: f64, wake: bool) {
     if b.asleep && wake && could {
         b.wake();
     }
-    if !b.asleep {
+    // (a push too weak to slide or tip it is taken by friction: a settling stone is not nudged along by it)
+    if !b.asleep && could {
         // (the camera looks north-west: a westerly comes from ahead on the left, and pushes across the picture
         // to the right)
         b.force[0] += f * 0.7;
