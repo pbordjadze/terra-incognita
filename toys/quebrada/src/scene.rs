@@ -346,12 +346,12 @@ pub fn back(ink: &mut Ink, m: &Moment) {
     bubbles(ink, m);
     if let Some((p, tint, true)) = pose(m) {
         cel::diver(ink, &p, tint);
-        match m.show.phase {
-            Phase::Under {
-                grade: Grade::Shallow,
-                ..
-            } => cel::stars(ink, [LAND, surface(m, LAND) + 0.2], m.t),
-            _ => {}
+        if let Phase::Under {
+            grade: Grade::Shallow,
+            ..
+        } = m.show.phase
+        {
+            cel::stars(ink, [LAND, surface(m, LAND) + 0.2], m.t);
         }
     }
 }

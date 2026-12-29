@@ -55,3 +55,33 @@ Left: the cliff's 35 m (fix 4). The diver is drawn four times a man's size so he
 the three ledges keep the climb; a smaller diver or a taller frame would cost more than it gives. The
 ledges' flat shadows and the boat far out help the scale a little. The rocks' white-water line on the
 cliff (a barnacle band) is painted but small.
+
+## Round 2 (Dec 29, 2026): ship: no, close
+
+The critic's verdict, in short: the cove's depth now reads (rocks stand up when it has drained), the
+flags differ plainly in size, the pips are gone. Weakest: a miss does not look like a miss: at the
+shallows the crowd seemed to raise its arms just as for a hit, and the diver passed through the rocks
+and swam up as usual. Ranked: the crowd slumps or covers its eyes and the diver stops at the rocks; the
+sandal read as a dark pill or lantern; the cliff still banded like a rendered gradient; every dive, the
+demo's too, from the top platform; mark his wave as it passes the boat. The demo's "as the big wave
+comes in" contradicted the rules; two museum lines awkward or brochure; the miss had only a thud.
+
+Fixed, weakest first:
+- **The miss.** The crowd sinks into its shoulders, heads shaking, elbows out flat and hands at the
+  face (from behind, a crowd covering its eyes), hats pushed down; nothing in it points up. The diver
+  stays head first in the sand kicking, then hauls himself onto the rock beside the landing and sits
+  there slumped, arms hanging, under bigger stars, and slides off: he never crosses a rock. The crowd
+  winces ("ay") and groans, louder and longer, and the band answers with four falling trumpet notes,
+  the last held (the cartoons' wah-wah), over the thud, wood block and boing.
+- **The sandal** is a pale footprint sole with a dark Y strap and a heel band, a quarter bigger.
+- **The cliff** is two flat planes (the sunlit face along the edge, its shade behind), a flat wedge of
+  shadow under each lip, thin broken ink seams and an ink line round its edge.
+- **His wave** glints (a four-pointed cartoon star) as a set's crest lifts the boat.
+- **The demo** says "as the big wave passes the boat"; the sound and place labels rewritten plain.
+- Left alone every diver goes from the 35 m platform, so the card opens on the tall dive at once (the
+  first push at 0.3 s); the toy no longer buzzes the phone for its own divers.
+
+Left, and why: the reader's show still climbs from 12 m to the platform (fix 4 in part). Each ledge's
+fall takes a different lead (1.7, 2.4, 2.8 s) and the boat rows to a new mooring for each, so the climb
+is the show's difficulty ramp and the thing a second round teaches; all from the top would be one
+fixed lead five times.

@@ -150,7 +150,10 @@ impl Quebrada {
             match self.show.events[i] {
                 Event::Push { fall, .. } => {
                     self.sound.hit(sound::Hit::Push { fall: fall as f32 });
-                    ctx.feel(Haptic::Tick);
+                    // the phone buzzes for the reader's own divers, never for the toy's
+                    if self.show.playing {
+                        ctx.feel(Haptic::Tick);
+                    }
                 }
                 Event::Entry { grade, streak } => {
                     self.entered = t;
