@@ -1,0 +1,23 @@
+[package]
+name = "stickchart"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Stick Chart (a working title): the trade swell bending round the atolls of the Marshall Islands and crossing in their lee, as the navigators read it and taught it with sticks and shells; a ripple tank filmed from above under a point lamp, as the PSSC films were (1959–61)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "stickchart-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
