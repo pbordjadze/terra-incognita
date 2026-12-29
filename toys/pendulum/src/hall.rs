@@ -80,8 +80,8 @@ pub fn floor(p: &mut Painter, s: &Swing, l: &Look, rot: f32, light: [f32; 3]) {
     }
 }
 
-/// Cold sand: a miss is lit grey-blue, in the shade between the pegs, never in a hit's warm burst.
-const COLD: [f32; 3] = [0.62, 0.74, 1.0];
+/// Cold sand: a miss is lit a pale grey, in the shade between the pegs, never in a hit's warm burst.
+const COLD: [f32; 3] = [0.78, 0.8, 0.86];
 
 /// Where the bob went between pegs: the furrow its stylus cut in the sand ridge, a groove that catches the
 /// light and runs on out through the ring of pegs (as a miss's notch cuts the plate's rim), and the sand it

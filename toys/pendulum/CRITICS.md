@@ -43,3 +43,21 @@ camera's view, so not drawn. 3: the tally about 1.5x. 4: the next player's empty
 pegs standing round it. 5: the tally counts misses, and each miss is the same stroke notched through the
 plate's rim; hits are spokes to the pegs they felled, and the plate fills in its place as the round goes. The
 knock is now about 16 dB over the hall, the air ducked under it. Rules cut to 49 words.
+
+## Round 3 · 2026-12-29 ET · build 806f7fb · critic: a fresh subagent started by the batch's thread
+First: a gold rope of light onto a ring of candle-like pegs, moving in the first second; the Panthéon there
+now | Fun: yes; effort shows, two players compare at a glance, speed a real choice | Weakest: no winner
+shown, the marks must be counted, and a single mark reads as "I" | Sound: sharp ticks over a low hum, the
+knocks come through | Words: about 60, clear; only "the ring" unclear | Ship: yes
+Ranked fixes: 1 the winning plate marked in the world (it glows, the others dim); 2 (polish) bigger tally
+marks in fives, so 1 isn't "I"; 3 (polish) "drag the ring": which ring; 4 (polish) a miss more unlike a hit
+on the floor.
+Maker's answer: taken, all four. 1: with two plates or more, the best (fewest misses, then quickest) glows
+in its place, breathing, with its second rim; the others dim to under half. 2: tally strokes about 1.3x
+longer and 1.4x heavier, and the open five's strokes still to come scored faintly, so one stroke reads as
+one of five. 3: "drag the floor round" in the rules and "Or drag it round." in the demo. 4: a miss's furrow
+now runs on out through the ring of pegs, as its notch cuts the plate's rim, and its sand is pale and cold
+where a hit's burst is warm. Rules cut to 45 words, "Fewest misses wins".
+
+Done after round 3: the critic's ship verdict was yes and the loop's three rounds are run; what it ranked
+is fixed above.
