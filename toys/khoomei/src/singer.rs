@@ -353,12 +353,21 @@ impl Choir {
                 t: -INHALE,
             };
         }
-        // the second singer holds a kargyraa drone under the last phrase's sygyt
+        // the second singer holds a kargyraa drone under the last phrase's sygyt, and carries the drone
+        // softly through the first one's every breath, as an ensemble staggers its breathing, so the
+        // steppe never falls to the wind alone between phrases
         let b = &mut self.s[1];
         let under = self.script.phrase == 3 && t > 0.0 && t < length + RELEASE;
+        let gap = t < 0.25 || t > length - 0.1;
         if b.finger.is_none() {
             b.f0 = F0;
-            let target = if under { 0.55 } else { 0.0 };
+            let target = if under {
+                0.55
+            } else if gap {
+                0.42
+            } else {
+                0.0
+            };
             b.amp += (target - b.amp) * (1.0 - (-dt / 0.4).exp()) as f32;
             b.mouth = Mouth {
                 focus: F0 * 0.5 * 5.0,
@@ -500,6 +509,19 @@ mod tests {
             rested |= c.s[0].amp == 0.0 && c.s[0].breath > 0.1;
         }
         assert!(sang && rested);
+    }
+
+    #[test]
+    fn the_drone_carries_through_the_breaths() {
+        let mut c = Choir::new();
+        let mut least = 1.0f32;
+        for i in 0..(60 * 60) {
+            c.run(1.0 / 60.0);
+            if i > 60 {
+                least = least.min(c.s[0].amp.max(c.s[1].amp));
+            }
+        }
+        assert!(least > 0.12, "{least}");
     }
 
     #[test]
