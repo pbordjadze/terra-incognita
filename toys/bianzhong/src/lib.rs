@@ -20,7 +20,7 @@ pub mod sound;
 
 use bells::{Cast, Rack, COUNT};
 use game::{Ask, Round};
-use picture::{Curl, Frame, Mallet, Ring};
+use picture::{Curl, Frame, Landing, Mallet, Ring, Spark};
 use sound::{Sound, What};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::paint::Painter;
@@ -37,6 +37,18 @@ pub const RULES: [&str; 3] = ["Almond-shaped", "Bosses damp it", "Filed in tune"
 const AHEAD: f64 = 0.15;
 const CURLS: usize = 48;
 const MALLETS: usize = 16;
+const SPARKS: usize = 24;
+
+/// Something sent ahead to be drawn at its time.
+#[derive(Clone, Copy, Debug)]
+enum Due {
+    /// a painted player's strike
+    Strike(game::Note),
+    /// the drum's beat, this hard
+    Drum(f32),
+    /// a bell rung by the run that greets a held answer (no pole swings for it)
+    Run(usize),
+}
 
 struct Finger {
     id: u64,
@@ -49,7 +61,9 @@ pub struct Bianzhong {
     curls: Vec<Curl>,
     mallets: Vec<Mallet>,
     /// the painted players' strikes and the drum's beats, waiting for their time to be drawn
-    due: Vec<(f64, Option<game::Note>)>,
+    due: Vec<(f64, Due)>,
+    /// where a finger's strikes landed, and how the round took them
+    sparks: Vec<Spark>,
     round: Round,
     sound: Sound,
     cast: Cast,
@@ -57,10 +71,12 @@ pub struct Bianzhong {
     scene: wgpu::TextureView,
     gloss: Backdrop,
     fingers: Vec<Finger>,
-    hints: Vec<([f64; 2], f32, bool, bool)>,
+    hints: Vec<picture::Hint>,
     /// each painted player's last strike (time, point)
     last: [Option<(f64, [f64; 2])>; 2],
     drum: f32,
+    /// the answer whose first wrong strike was choked
+    choked: f64,
     wiped: f32,
     wiped_score: u32,
     t: f64,
@@ -152,9 +168,15 @@ impl Bianzhong {
         }
     }
 
-    /// Which painted player strikes bell `i`: the left one the left half of the rack.
+    /// Which painted player strikes bell `i`: the left one the melody (the middle tier), the right one the
+    /// bass (the bottom tier), each a part.
     fn player_of(&self, i: usize) -> usize {
-        usize::from(self.rack.places[i].cx >= self.rack.size[0] * 0.5)
+        bells::bell(i).tier
+    }
+
+    /// Whether painted player `k` stands aside for a person: its part is held, and the answer is theirs.
+    fn waiting(&self, k: usize) -> bool {
+        self.round.manned(k) && self.round.beat().0 >= 1
     }
 
     /// Each painted player as it stands and swings now.
@@ -164,11 +186,18 @@ impl Bianzhong {
             let next = self
                 .due
                 .iter()
-                .filter_map(|&(at, n)| n.map(|n| (at, n)))
+                .filter_map(|&(at, d)| match d {
+                    Due::Strike(n) => Some((at, n)),
+                    _ => None,
+                })
                 .filter(|&(at, n)| at >= self.t && self.player_of(n.bell) == k)
                 .min_by(|a, b| a.0.total_cmp(&b.0))
                 .map(|(at, n)| (at, self.rack.places[n.bell].spot(n.x())));
-            let (tip, lean) = players::pose(&st[k], self.t, next, self.last[k]);
+            let (tip, lean) = if self.waiting(k) && next.is_none() {
+                players::lowered(&st[k], self.t, self.last[k])
+            } else {
+                players::pose(&st[k], self.t, next, self.last[k])
+            };
             (st[k], tip, lean)
         })
     }
@@ -176,7 +205,7 @@ impl Bianzhong {
     fn strike_now(&mut self, i: usize, x: f32, force: f32, t: f64) {
         // the painted player about to strike this bell leaves it to the finger
         self.due.retain(
-            |&(at, n)| !matches!(n, Some(n) if n.bell == i && (at - t).abs() < sound::TAKEN_S),
+            |&(at, d)| !matches!(d, Due::Strike(n) if n.bell == i && (at - t).abs() < sound::TAKEN_S),
         );
         self.sound.now(What::Bell {
             i,
@@ -185,7 +214,26 @@ impl Bianzhong {
             pan: self.pan(i),
         });
         self.seen(i, x, force, t, false);
-        self.round.struck(i, x, t);
+        let took = self.round.struck(i, x, t);
+        if took == Some(false) && self.choked != self.round.answer_at() {
+            // the first wrong bell or point of an answer: the player's palm stops it, a dull choked clank
+            // (once: later strikes in the same bar ring as struck)
+            self.choked = self.round.answer_at();
+            self.sound.at(t + 0.11, What::Choke { i });
+        }
+        let landing = match took {
+            Some(true) => Landing::Hit,
+            Some(false) => Landing::Wrong,
+            None => Landing::Free,
+        };
+        if self.sparks.len() >= SPARKS {
+            self.sparks.remove(0);
+        }
+        self.sparks.push(Spark {
+            p: self.rack.places[i].spot(x),
+            born: t,
+            landing,
+        });
     }
 
     fn asks(&mut self) {
@@ -203,13 +251,13 @@ impl Bianzhong {
                             pan: self.pan(i),
                         },
                     );
-                    self.due.push((at, Some(note)));
+                    self.due.push((at, Due::Strike(note)));
                 }
                 Ask::Drum { at, force } => {
                     self.sound.at(at, What::Drum { force });
-                    self.due.push((at, None));
+                    self.due.push((at, Due::Drum(force)));
                 }
-                Ask::Held(_) => {}
+                Ask::Held(_) => self.run(),
                 Ask::Ended(score) => {
                     self.sound.now(What::Still);
                     for r in self.rings.iter_mut() {
@@ -223,6 +271,29 @@ impl Bianzhong {
         // (the list is handed back so its room is kept)
         self.round.asks = asks;
         self.round.asks.clear();
+    }
+
+    /// A held answer: the parts that were played run up their tier's bells, a soft ripple, every bell lit.
+    fn run(&mut self) {
+        let t = self.t + 0.05;
+        let mut k = 0.0;
+        for i in 0..COUNT {
+            if !self.round.manned(bells::bell(i).tier) {
+                continue;
+            }
+            let at = t + k * 0.075;
+            self.sound.at(
+                at,
+                What::Bell {
+                    i,
+                    x: 0.0,
+                    force: 0.26,
+                    pan: self.pan(i),
+                },
+            );
+            self.due.push((at, Due::Run(i)));
+            k += 1.0;
+        }
     }
 
     fn hints(&mut self) {
@@ -242,7 +313,20 @@ impl Bianzhong {
                 continue;
             }
             let p = self.rack.places[n.bell].spot(n.x());
-            self.hints.push((p, strength, hit, wrong));
+            // before its beat in the answer, a ring closes on the point: here, now
+            let due = self.round.answer_at() + n.beat * spb - self.t;
+            let closing = if self.round.manned(n.tier()) && due > -0.05 && due < spb {
+                (due / spb).max(0.0) as f32
+            } else {
+                -1.0
+            };
+            self.hints.push(picture::Hint {
+                p,
+                strength: strength.max(0.35),
+                hit,
+                wrong,
+                closing,
+            });
         }
     }
 }
@@ -265,7 +349,8 @@ impl Toy for Bianzhong {
             rings: [Ring::default(); COUNT],
             curls: Vec::with_capacity(CURLS),
             mallets: Vec::with_capacity(MALLETS),
-            due: Vec::with_capacity(32),
+            due: Vec::with_capacity(48),
+            sparks: Vec::with_capacity(SPARKS),
             round: Round::new(0x433),
             sound: Sound::default(),
             cast: Cast::default(),
@@ -276,6 +361,7 @@ impl Toy for Bianzhong {
             hints: Vec::with_capacity(16),
             last: [None; 2],
             drum: 0.0,
+            choked: f64::NAN,
             wiped: 0.0,
             wiped_score: 0,
             t: 0.0,
@@ -294,6 +380,7 @@ impl Toy for Bianzhong {
         self.fingers.clear();
         self.curls.clear();
         self.mallets.clear();
+        self.sparks.clear();
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -369,16 +456,17 @@ impl Toy for Bianzhong {
         // the painted players' strikes and the drum's beats, drawn at their time
         let mut k = 0;
         while k < self.due.len() {
-            let (at, note) = self.due[k];
+            let (at, due) = self.due[k];
             if t >= at {
                 self.due.swap_remove(k);
-                match note {
-                    Some(n) => {
+                match due {
+                    Due::Strike(n) => {
                         self.seen(n.bell, n.x(), 0.72, at, true);
                         let p = self.rack.places[n.bell].spot(n.x());
                         self.last[self.player_of(n.bell)] = Some((at, p));
                     }
-                    None => self.drum = 1.0,
+                    Due::Drum(force) => self.drum = self.drum.max(force.min(1.0) / 0.9),
+                    Due::Run(i) => self.seen(i, 0.0, 0.95, at, true),
                 }
             } else {
                 k += 1;
@@ -398,6 +486,8 @@ impl Toy for Bianzhong {
         self.curls.retain(|c| c.born > life && c.born <= t + 1.0);
         self.mallets
             .retain(|m| m.born > t - 0.5 && m.born <= t + 1.0);
+        self.sparks
+            .retain(|s| s.born > t - 1.0 && s.born <= t + 1.0);
         self.hints();
     }
 
@@ -417,6 +507,8 @@ impl Toy for Bianzhong {
             wiped: self.wiped,
             wiped_score: self.wiped_score,
             hints: &self.hints,
+            sparks: &self.sparks,
+            beat: self.round.beat(),
         };
         picture::paint(&mut self.painter, &f);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -504,7 +596,8 @@ impl Toy for Bianzhong {
         Some(info::Rules::lines(&[
             "The bells of Marquis Yi of Zeng, cast about 433 BCE and found in his tomb at Suizhou in 1978.",
             "How does one bell ring two notes? It is almond-shaped. Struck at the centre it rings one, at the side a third above.",
-            "The players strike a phrase. Answer it in the next bar: the same bells, the same points, in time. The rules are above.",
+            "The players strike a phrase. Tap a bell and its player lowers the pole: the next bar is yours. Strike where the gold rings close.",
+            "The rules are above.",
         ]))
     }
 

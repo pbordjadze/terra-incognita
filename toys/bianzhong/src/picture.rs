@@ -43,6 +43,37 @@ pub struct Mallet {
     pub from_left: bool,
 }
 
+/// How the round took a finger's strike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Landing {
+    /// a note of the answer, struck right
+    Hit,
+    /// the wrong bell or point in the answer's bar
+    Wrong,
+    /// free play, outside any answer
+    Free,
+}
+
+/// Where a finger's strike landed: a burst of strokes from the point, brighter than any painted player's.
+#[derive(Clone, Copy, Debug)]
+pub struct Spark {
+    pub p: [f64; 2],
+    pub born: f64,
+    pub landing: Landing,
+}
+
+/// A point of the answer still to strike: where, how strong its mark, whether struck right or wrong (or
+/// let pass), and while its beat comes, how far the closing ring has to go (1 a beat away, 0 now; below
+/// zero, not closing).
+#[derive(Clone, Copy, Debug)]
+pub struct Hint {
+    pub p: [f64; 2],
+    pub strength: f32,
+    pub hit: bool,
+    pub wrong: bool,
+    pub closing: f32,
+}
+
 /// Everything drawn, for one frame.
 pub struct Frame<'a> {
     /// the painted players: stance, pole tip, lean
@@ -60,7 +91,10 @@ pub struct Frame<'a> {
     pub wiped: f32,
     pub wiped_score: u32,
     /// the hints: where the call struck (points), how strong, and whether each was answered right or wrong
-    pub hints: &'a [([f64; 2], f32, bool, bool)],
+    pub hints: &'a [Hint],
+    pub sparks: &'a [Spark],
+    /// the beat: the bar (0 call, 1 answer, 2 breath), its beat, how far past it
+    pub beat: (usize, usize, f64),
 }
 
 /// A small, fixed wobble of a stroke's load: the same stroke always the same (the painting holds still
@@ -178,7 +212,7 @@ fn drum(pa: &mut Painter, f: &Frame) {
     let ppp = f.ppp;
     let [w, h] = f.rack.size;
     let c = [w * 0.5, h - (h * 0.06).clamp(14.0, 60.0)];
-    let r = (h * 0.032).clamp(8.0, 34.0) * (1.0 + 0.05 * f.drum as f64);
+    let r = (h * 0.032).clamp(8.0, 34.0) * (1.0 + 0.12 * f.drum as f64);
     pa.disc(px(c, ppp), (r * ppp) as f32, (0.8 * ppp) as f32, RED);
     pa.ring(
         px(c, ppp),
@@ -194,6 +228,44 @@ fn drum(pa: &mut Painter, f: &Frame) {
         (0.6 * ppp) as f32,
         YELLOW,
     );
+    // the bar's four beats, lozenges in an arc over the drum: the one sounding filled, yellow in the
+    // answer's bar, red in the call's
+    let (bar, beat, past) = f.beat;
+    for k in 0..4 {
+        let a = std::f64::consts::PI * (1.18 + 0.213 * k as f64);
+        let q = [c[0] + r * 1.75 * a.cos(), c[1] + r * 1.75 * a.sin()];
+        let d = r * 0.2;
+        let on = bar < 2 && k == beat;
+        let col = if bar == 1 { YELLOW } else { RED };
+        let lit = if on {
+            (1.0 - past as f32 * 0.6).max(0.4)
+        } else {
+            0.0
+        };
+        let pts = [
+            [q[0] - d, q[1]],
+            [q[0], q[1] - d * 1.4],
+            [q[0] + d, q[1]],
+            [q[0], q[1] + d * 1.4],
+            [q[0] - d, q[1]],
+        ];
+        brush(
+            pa,
+            &pts,
+            0.35,
+            0.6,
+            ppp,
+            [col[0], col[1], col[2], 0.55 + 0.45 * lit],
+        );
+        if on {
+            pa.disc(
+                px(q, ppp),
+                (d * 0.9 * ppp) as f32,
+                (0.6 * ppp) as f32,
+                [col[0], col[1], col[2], lit],
+            );
+        }
+    }
     // the score: a yellow ring for each answer held, either side of the drum, wiped when a go ends
     let n = f.score.max(if f.wiped > 0.0 { f.wiped_score } else { 0 });
     let a = if f.score > 0 { 1.0 } else { f.wiped };
@@ -239,6 +311,93 @@ fn curl(pa: &mut Painter, f: &Frame, c: &Curl) {
         1.0 + 0.6 * (1.0 - u),
         f.ppp,
         [col[0], col[1], col[2], a],
+    );
+}
+
+/// A point of the answer: a small ring where the call struck; a wider ring closing on it as its beat comes;
+/// a gold boss once struck right, a red cross once struck wrong or let pass.
+fn hint(pa: &mut Painter, f: &Frame, h: &Hint) {
+    let ppp = f.ppp;
+    let c = px(h.p, ppp);
+    let gold = [1.0, 0.82, 0.36, 1.0];
+    if h.wrong {
+        let d = 6.0;
+        let red = [RED[0] * 1.6, RED[1] * 1.6, RED[2] * 1.6, 1.0];
+        for s in [-1.0, 1.0] {
+            let ends = [[h.p[0] - d, h.p[1] - d * s], [h.p[0] + d, h.p[1] + d * s]];
+            brush(pa, &ends, 1.0, 1.9, ppp, red);
+        }
+        return;
+    }
+    if h.hit {
+        pa.disc(c, (5.5 * ppp) as f32, (0.6 * ppp) as f32, gold);
+        pa.disc(c, (2.2 * ppp) as f32, (0.5 * ppp) as f32, DEEP);
+        return;
+    }
+    let a = h.strength;
+    let faint = [YELLOW[0], YELLOW[1], YELLOW[2], a];
+    pa.ring(
+        c,
+        (3.2 * ppp) as f32,
+        (1.2 * ppp) as f32,
+        (0.6 * ppp) as f32,
+        faint,
+    );
+    if h.closing >= 0.0 {
+        let u = h.closing.clamp(0.0, 1.0) as f64;
+        let r = 4.0 + 22.0 * u;
+        let al = (1.0 - u as f32 * 0.45).min(1.0);
+        let ring = [gold[0], gold[1], gold[2], al];
+        pa.ring(
+            c,
+            (r * ppp) as f32,
+            (1.8 * ppp) as f32,
+            (0.6 * ppp) as f32,
+            ring,
+        );
+    }
+}
+
+/// A finger's strike landing: short strokes thrown out of the point, gold for a note answered right,
+/// red for a wrong one, pale gold in free play; a bright dot at the point while it lasts.
+fn spark(pa: &mut Painter, f: &Frame, s: &Spark) {
+    let age = (f.t - s.born).max(0.0);
+    let life = if s.landing == Landing::Hit { 0.7 } else { 0.45 };
+    if age > life {
+        return;
+    }
+    let u = age / life;
+    let a = (1.0 - u).powf(1.3) as f32;
+    let (col, rays, reach) = match s.landing {
+        Landing::Hit => ([1.0, 0.86, 0.42, a], 10, 22.0),
+        Landing::Wrong => ([RED[0] * 1.5, RED[1] * 1.5, RED[2] * 1.5, a], 6, 10.0),
+        Landing::Free => ([0.95, 0.74, 0.32, a], 8, 14.0),
+    };
+    let ppp = f.ppp;
+    let out = 0.25 + 0.75 * (1.0 - (1.0 - u).powi(3));
+    for k in 0..rays {
+        let ang =
+            std::f64::consts::TAU * (k as f64 + 0.5 * load(k as u32 + 7) as f64) / rays as f64;
+        let (dx, dy) = (ang.cos(), ang.sin());
+        let r0 = 4.0 + reach * 0.35 * out;
+        let r1 = 4.0 + reach * out;
+        brush(
+            pa,
+            &[
+                [s.p[0] + dx * r0, s.p[1] + dy * r0],
+                [s.p[0] + dx * r1, s.p[1] + dy * r1],
+            ],
+            0.4,
+            1.0,
+            ppp,
+            col,
+        );
+    }
+    pa.disc(
+        px(s.p, ppp),
+        ((3.0 * (1.0 - u) + 1.0) * ppp) as f32,
+        (0.6 * ppp) as f32,
+        col,
     );
 }
 
@@ -299,38 +458,27 @@ pub fn paint(pa: &mut Painter, f: &Frame) {
     for &y in &f.rack.beams {
         beam(pa, f, y, thick);
     }
-    for (p, s, hit, wrong) in f.hints {
-        let col = if *wrong { RED } else { YELLOW };
-        let a = if *hit || *wrong { 1.0 } else { *s };
-        if a <= 0.01 {
-            continue;
-        }
-        let r = if *hit { 5.0 } else { 3.2 };
-        pa.ring(
-            px(*p, f.ppp),
-            (r * f.ppp) as f32,
-            (1.2 * f.ppp) as f32,
-            (0.6 * f.ppp) as f32,
-            [col[0], col[1], col[2], a],
-        );
-        if *hit {
-            pa.disc(
-                px(*p, f.ppp),
-                (2.0 * f.ppp) as f32,
-                (0.5 * f.ppp) as f32,
-                YELLOW,
-            );
-        }
+    for h in f.hints {
+        hint(pa, f, h);
     }
     drum(pa, f);
+    // each beat the players nod, the heaviest on the downbeat
+    let nod = if f.beat.0 < 2 {
+        (-f.beat.2 * 7.0).exp() * if f.beat.1 == 0 { 1.0 } else { 0.45 }
+    } else {
+        0.0
+    };
     for (k, (s, tip, lean)) in f.players.iter().enumerate() {
-        crate::players::paint(pa, s, *tip, *lean, f.ppp, k as u32);
+        crate::players::paint(pa, s, *tip, *lean, nod, f.ppp, k as u32);
     }
     for c in f.curls {
         curl(pa, f, c);
     }
     for m in f.mallets {
         mallet(pa, f, m);
+    }
+    for s in f.sparks {
+        spark(pa, f, s);
     }
     scrolls(
         pa,

@@ -99,9 +99,26 @@ pub fn pose(
     (rest, 0.0)
 }
 
+/// A player standing aside for a person's answer: the pole lowered, its tip on the floor in front, the
+/// body upright. After a strike the pole comes down from the bell first.
+pub fn lowered(s: &Stance, t: f64, last: Option<(f64, [f64; 2])>) -> ([f64; 2], f64) {
+    let down = [
+        s.feet[0] + s.face * s.tall * 0.62,
+        s.feet[1] - s.tall * 0.04,
+    ];
+    if let Some((at, p)) = last {
+        let u = (t - at) / (HOME * 1.4);
+        if (0.0..1.0).contains(&u) {
+            let v = ease((u - 0.1) / 0.9);
+            return (mix(p, down, v), 1.0 - v);
+        }
+    }
+    (down, 0.0)
+}
+
 /// A player, painted: robe laid in strokes, belt and hem in yellow, the head with its cap, the arms to
 /// the pole, and the pole to its tip.
-pub fn paint(pa: &mut Painter, s: &Stance, tip: [f64; 2], lean: f64, ppp: f64, k: u32) {
+pub fn paint(pa: &mut Painter, s: &Stance, tip: [f64; 2], lean: f64, nod: f64, ppp: f64, k: u32) {
     let [fx, fy] = s.feet;
     let t = s.tall;
     let lean_x = s.face * lean * t * 0.05;
@@ -144,7 +161,10 @@ pub fn paint(pa: &mut Painter, s: &Stance, tip: [f64; 2], lean: f64, ppp: f64, k
         YELLOW,
     );
     // the head and its cap, turned to the bells
-    let head = [shoulder[0] + s.face * t * 0.02, shoulder[1] - t * 0.11];
+    let head = [
+        shoulder[0] + s.face * t * (0.02 + 0.025 * nod),
+        shoulder[1] - t * (0.11 - 0.03 * nod),
+    ];
     let hr = t * 0.065;
     pa.disc(px(head, ppp), (hr * ppp) as f32, (0.8 * ppp) as f32, RED);
     pa.disc(

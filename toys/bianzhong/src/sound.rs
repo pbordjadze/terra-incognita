@@ -28,6 +28,8 @@ pub enum What {
     Drum { force: f32 },
     /// every ringing bell stilled by hand
     Still,
+    /// bell `i` caught by the player's palm: stopped dead, a dull clank of hand on bronze
+    Choke { i: usize },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -168,6 +170,8 @@ struct Voices {
     voices: [Voice; VOICES],
     drum: [Res; 6],
     slap: f32,
+    /// the palm on the bronze: a short, low, dull resonance
+    thud: Res,
     stilling: f32,
     seed: u32,
     /// samples rendered, and where the simulation's clock sits against them (seconds)
@@ -193,6 +197,7 @@ impl Voices {
             voices: [Voice::default(); VOICES],
             drum: [Res::default(); 6],
             slap: 0.0,
+            thud: Res::default(),
             stilling: 0.0,
             seed: 0x2E4C_0433,
             clock: 0.0,
@@ -308,8 +313,34 @@ impl Voices {
                 for v in self.voices.iter_mut().filter(|v| v.on) {
                     v.aim = 0.0;
                 }
+                self.palm(0.35);
+            }
+            What::Choke { i } => {
+                let mut caught = false;
+                for v in self.voices.iter_mut().filter(|v| v.on && v.bell == i) {
+                    v.aim = 0.0;
+                    // the hand slaps the rim: the bronze's knock, low and short
+                    v.knock = 0.32;
+                    v.knock_hz = 420.0;
+                    caught = true;
+                }
+                if caught {
+                    self.palm(0.6);
+                }
             }
         }
+    }
+
+    /// A palm laid on the bronze, this hard.
+    fn palm(&mut self, force: f32) {
+        self.thud.start(
+            Mode {
+                hz: 190.0,
+                amp: 0.45 * force,
+                t60: 0.11,
+            },
+            self.rate,
+        );
     }
 
     /// Reads what the simulation sent: at once, or kept for its sample.
@@ -406,6 +437,9 @@ impl Voices {
             m.y1 = rest(m.y1);
             m.y2 = rest(m.y2);
         }
+        d += self.thud.tick() * 1.4;
+        self.thud.y1 = rest(self.thud.y1);
+        self.thud.y2 = rest(self.thud.y2);
         let n = self.noise();
         self.slap = rest(self.slap * 0.995);
         d += n * self.slap * 0.3;
@@ -444,6 +478,7 @@ impl Synth for Voices {
                 v.on = false;
             }
             self.drum = [Res::default(); 6];
+            self.thud = Res::default();
             self.prepare_hall(rate);
         }
     }

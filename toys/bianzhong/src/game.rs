@@ -104,7 +104,8 @@ impl Round {
                 side: false,
             }; MOST],
             len: 0,
-            start: 1.0,
+            // the first call's downbeat at once: the card sounds from its first frame
+            start: 0.02,
             called: 0,
             answered: 0,
             drummed: 0,
@@ -284,19 +285,19 @@ impl Round {
         self.now = t;
         let spb = beat_s();
         let a0 = self.answer_at();
-        if self.drummed == 0 && t + ahead >= self.start {
-            self.drummed = 1;
-            self.asks.push(Ask::Drum {
-                at: self.start,
-                force: 0.9,
-            });
-        }
-        if self.drummed == 1 && t + ahead >= a0 {
-            self.drummed = 2;
-            self.asks.push(Ask::Drum {
-                at: a0,
-                force: 0.45,
-            });
+        // the drum keeps the beat through both bars: the downbeats full, the others a light touch
+        while self.drummed < 2 * BAR as u8 {
+            let at = self.start + self.drummed as f64 * spb;
+            if t + ahead < at {
+                break;
+            }
+            let force = match self.drummed {
+                0 => 0.9,
+                4 => 0.55,
+                _ => 0.16,
+            };
+            self.asks.push(Ask::Drum { at, force });
+            self.drummed += 1;
         }
         while self.called < self.len {
             let n = self.phrase[self.called];
@@ -356,12 +357,29 @@ impl Round {
         self.compose();
     }
 
-    /// The marks of the answer so far, for the picture: (note, struck right, struck wrong).
+    /// The marks of the answer so far, for the picture: (note, struck right, struck wrong or let pass
+    /// unstruck by the person who holds its tier).
     pub fn marks(&self) -> impl Iterator<Item = (Note, bool, bool)> + '_ {
+        let (a0, spb, win) = (self.answer_at(), beat_s(), self.window());
         self.phrase[..self.len]
             .iter()
             .zip(self.marks.iter())
-            .map(|(n, m)| (*n, m.hit, m.wrong))
+            .map(move |(n, m)| {
+                let passed = self.touched
+                    && !m.hit
+                    && self.manned(n.tier())
+                    && self.now > a0 + n.beat * spb + win;
+                (*n, m.hit, m.wrong || passed)
+            })
+    }
+
+    /// Where the beat is now: which bar (0 the call, 1 the answer, 2 the breath between), which beat of it,
+    /// and how far past that beat (0..1).
+    pub fn beat(&self) -> (usize, usize, f64) {
+        let b = ((self.now - self.start) / beat_s()).max(0.0);
+        let k = b.floor();
+        let bar = ((k / BAR) as usize).min(2);
+        (bar, (k as usize) % BAR as usize, b - k)
     }
 
     /// For the save: the score.
