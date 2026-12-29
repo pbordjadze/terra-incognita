@@ -16,8 +16,11 @@
 //! by their bower where her choices are tied (`marks.rs`). The sound is a small studio band and the birds'
 //! own calls on a mono optical track (`sound.rs`).
 
+pub mod ai;
 pub mod birds;
 pub mod cels;
+pub mod duel;
+pub mod floor;
 pub mod game;
 pub mod marks;
 pub mod sound;
@@ -25,14 +28,15 @@ pub mod stand;
 
 use birds::Pose;
 use cels::Pen;
-use game::{At, Ev, Game, FEMALE_IN, ROUND};
+use duel::Duel;
+use game::{At, Ev, ROUND};
 use sound::{Hit, Sound};
 use stand::Stand;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::chrome::Haptic;
 use toy_kit::paint::Painter;
-use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
-use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+use toy_kit::rounds::{Event, Outcome, Stage};
+use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
 
 /// Where it is: the Bunya Mountains, Queensland (lon, lat).
 pub const PLACE: (f64, f64) = (151.58, -26.87);
@@ -40,16 +44,11 @@ pub const PLACE: (f64, f64) = (151.58, -26.87);
 /// Cels a second (each shot on twos), and the plate's frames a second.
 const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
-/// Before anyone plays: how long the birds' own round runs, and how long her visit stands after.
-const SELF_ROUND: f64 = ROUND;
-const SELF_VISIT: f64 = 3.5;
-
 const PLATE: &str = include_str!("plate.wgsl");
 const CAMERA: &str = include_str!("camera.wgsl");
 
 pub struct Bowers {
-    game: Game,
-    m: Match,
+    duel: Duel,
     sound: Sound,
     painter: Painter,
     stand: Stand,
@@ -57,10 +56,6 @@ pub struct Bowers {
     camera: Backdrop,
     plate_made: bool,
     drawn: Option<i64>,
-    /// the finger steering each seat's bird, and where it is
-    fingers: [Option<(u64, [f64; 2])>; 2],
-    /// before anyone plays: the birds' own round's clock
-    self_t: f64,
     /// each seat's score as last seen, and when its newest round was won (for its tape's unrolling)
     seen: [u32; 2],
     won_at: [f64; 2],
@@ -89,7 +84,7 @@ impl Bowers {
     /// Each seat's newest won round noted (its tape unrolls from then).
     fn note_scores(&mut self) {
         for s in 0..2 {
-            let now = self.m.scores().get(s).copied().unwrap_or(0);
+            let now = self.duel.m.scores().get(s).copied().unwrap_or(0);
             if now > self.seen[s] {
                 self.won_at[s] = self.t;
             }
@@ -100,7 +95,7 @@ impl Bowers {
     /// Where the camera's iris should be: closed down round the court the female chose while her choice
     /// stands, further for the match's winner, open otherwise.
     fn iris_to(&self) -> Option<(usize, f64, f64)> {
-        match self.m.stage() {
+        match self.duel.m.stage() {
             Stage::Point {
                 outcome: Outcome::Seat(s),
                 ..
@@ -110,6 +105,7 @@ impl Bowers {
                 ..
             } => Some((s, 0.75, 0.78)),
             Stage::Ready => self
+                .duel
                 .game
                 .female
                 .and_then(|f| f.visiting)
@@ -124,7 +120,7 @@ impl Bowers {
         let (c, r, a) = &mut self.iris;
         match to {
             Some((s, wide, shut)) => {
-                let b = &self.game.bowers[s];
+                let b = &self.duel.game.bowers[s];
                 let [w, h] = b.seat.size();
                 // round the court and the bird on it, the stake's tapes inside
                 let to = b
@@ -145,25 +141,13 @@ impl Bowers {
     }
 
     /// The match's events, sounded and felt.
-    fn match_events(&mut self, ctx: &mut Ctx) {
-        for e in self.m.take_events() {
+    fn match_events(&mut self, ctx: &mut Ctx, events: Vec<Event>) {
+        for e in events {
             match e {
-                Event::Started(r) => {
-                    self.game.reset(r);
-                    for b in &mut self.game.birds {
-                        b.lunge = 0.0;
-                    }
-                }
                 Event::Beat(_) => self.sound.hit(Hit::Beat),
                 Event::Go => {
                     self.sound.hit(Hit::Go);
                     ctx.feel(Haptic::Soft);
-                    // a finger already down takes its bird at once
-                    for s in 0..2 {
-                        if let Some((_, p)) = self.fingers[s] {
-                            self.game.steer(s, Some(p), self.t);
-                        }
-                    }
                 }
                 Event::Won(Outcome::Seat(s)) => {
                     self.sound.hit(Hit::Won(s));
@@ -176,7 +160,7 @@ impl Bowers {
 
     /// The floor's events, sounded.
     fn floor_events(&mut self, ctx: &mut Ctx) {
-        for e in self.game.take_events() {
+        for e in self.duel.game.take_events() {
             let h = match e {
                 Ev::Placed { seat, count } => Hit::Laid {
                     seat,
@@ -189,6 +173,7 @@ impl Bowers {
                     Hit::Churr { seat }
                 }
                 Ev::Moult => Hit::Rosella,
+                Ev::Waits => Hit::Female,
                 Ev::Arrive => Hit::Female,
                 Ev::Chose(w) => Hit::Display(w),
             };
@@ -196,32 +181,11 @@ impl Bowers {
         }
     }
 
-    /// Before the first touch the two birds play a round by themselves, over and over.
-    fn play_itself(&mut self, dt: f64) {
-        for b in &mut self.game.birds {
-            b.played = false;
-        }
-        self.self_t += dt;
-        if self.self_t >= SELF_ROUND - FEMALE_IN && self.game.female.is_none() {
-            self.game.bring_female();
-        }
-        if self.self_t >= SELF_ROUND && self.game.female.is_some_and(|f| f.visiting.is_none()) {
-            self.game.choose();
-        }
-        let playing = self.self_t < SELF_ROUND;
-        if self.self_t >= SELF_ROUND + SELF_VISIT {
-            self.self_t = 0.0;
-            let r = self.game.t as u32;
-            self.game.reset(r % 97 + 1);
-        }
-        self.game.run(dt, self.t, playing);
-    }
-
     fn paint_cels(&mut self, ctx: &mut Ctx, drawing: u32) {
         let ppp = self.ppp;
-        let g = &self.game;
+        let g = &self.duel.game;
         let p = &mut self.painter;
-        let stage = self.m.stage();
+        let stage = self.duel.m.stage();
         for s in 0..2 {
             cels::court(p, g, s, ppp);
         }
@@ -233,12 +197,12 @@ impl Bowers {
         for s in 0..2 {
             cels::walls(p, g, s, ppp, 0.7);
         }
-        let first_to = self.m.rules().first_to;
+        let first_to = self.duel.m.rules().first_to;
         let shown = |s: usize| {
             if stage == Stage::Ready {
                 0
             } else {
-                self.m.scores().get(s).copied().unwrap_or(0)
+                self.duel.m.scores().get(s).copied().unwrap_or(0)
             }
         };
         for s in 0..2 {
@@ -310,13 +274,14 @@ impl Bowers {
     }
 
     fn court_of(&self, s: usize) -> [f64; 2] {
-        self.game.bowers[s].court_pt()
+        self.duel.game.bowers[s].court_pt()
     }
 
     /// A loose blue thing in seat `s`'s half nearest the middle (for the plans and the demo).
     fn loose_in(&self, s: usize) -> [f64; 2] {
-        let seat = self.game.bowers[s].seat;
-        self.game
+        let seat = self.duel.game.bowers[s].seat;
+        self.duel
+            .game
             .items
             .iter()
             .filter(|i| i.at == At::Loose && i.kind.blue() && seat.contains(i.p))
@@ -332,16 +297,10 @@ impl Toy for Bowers {
         let ppp = ctx.ppp.max(0.1);
         let points = [size[0] as f64 / ppp, size[1] as f64 / ppp];
         let (stand, camera) = Self::layers(ctx, size);
-        let mut game = Game::new(points);
-        // it opens a few seconds into the birds' own round: both already out fetching
-        for k in 0..240 {
-            game.run(1.0 / 60.0, k as f64 / 60.0, true);
-        }
-        game.take_events();
-        let t0 = game.t;
+        let duel = Duel::new(points, 0);
+        let t0 = duel.t;
         Ok(Bowers {
-            game,
-            m: Match::new(rules()),
+            duel,
             sound: Sound::default(),
             painter: Painter::new(&ctx.gpu),
             stand,
@@ -349,8 +308,6 @@ impl Toy for Bowers {
             camera,
             plate_made: false,
             drawn: None,
-            fingers: [None; 2],
-            self_t: t0,
             seen: [0; 2],
             won_at: [-10.0; 2],
             iris: ([points[0] * 0.5, points[1] * 0.5], 100.0, 0.0),
@@ -372,9 +329,8 @@ impl Toy for Bowers {
         (self.stand, self.camera) = (stand, camera);
         self.plate_made = false;
         self.drawn = None;
-        self.game.resize(self.points());
-        self.game.seats.lift_all();
-        self.fingers = [None; 2];
+        let points = self.points();
+        self.duel.resize(points);
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -382,50 +338,7 @@ impl Toy for Bowers {
     }
 
     fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
-        let seat = self.game.seats.finger(&e);
-        let p = [e.x, e.y];
-        if !(p[0].is_finite() && p[1].is_finite()) {
-            return;
-        }
-        if e.phase == Phase::Down {
-            let ready = self.m.stage() == Stage::Ready;
-            if self.m.touch(e.t) && ready {
-                // the one who started plays; the other bird plays himself until a finger lands there
-                for b in &mut self.game.birds {
-                    b.played = false;
-                }
-            }
-        }
-        let Some(s) = seat.filter(|&s| s < 2) else {
-            return;
-        };
-        let playing = self.m.playing();
-        match e.phase {
-            Phase::Down => {
-                self.fingers[s] = Some((e.id, p));
-                self.game.birds[s].played = true;
-                self.game.birds[s].touched = e.t;
-                if playing {
-                    self.game.steer(s, Some(p), e.t);
-                }
-            }
-            Phase::Move => {
-                if self.fingers[s].is_some_and(|(id, _)| id == e.id) {
-                    self.fingers[s] = Some((e.id, p));
-                    if playing {
-                        self.game.steer(s, Some(p), e.t);
-                    }
-                }
-            }
-            Phase::Up | Phase::Cancel => {
-                if self.fingers[s].is_some_and(|(id, _)| id == e.id) {
-                    self.fingers[s] = None;
-                    if playing {
-                        self.game.steer(s, None, e.t);
-                    }
-                }
-            }
-        }
+        self.duel.pointer(&e);
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
@@ -435,31 +348,14 @@ impl Toy for Bowers {
             0.0
         };
         self.t = t;
-        self.m.update(t);
-        self.match_events(ctx);
-        match self.m.stage() {
-            Stage::Ready => self.play_itself(dt),
-            Stage::Playing { for_s } => {
-                if for_s >= ROUND - FEMALE_IN {
-                    self.game.bring_female();
-                }
-                if for_s >= ROUND {
-                    let w = self.game.choose();
-                    self.m.point(w.map_or(Outcome::Draw, Outcome::Seat));
-                }
-                let held = [self.fingers[0].is_some(), self.fingers[1].is_some()];
-                self.game.idle(t, held);
-                self.game.run(dt, t, self.m.playing());
-            }
-            _ => self.game.run(dt, t, false),
-        }
-        self.game.sane();
+        let events = self.duel.update(t, dt);
+        self.match_events(ctx, events);
         self.floor_events(ctx);
         self.note_scores();
         self.iris_step(dt);
         let ears = &self.sound.ears;
         for s in 0..2 {
-            let b = &self.game.birds[s];
+            let b = &self.duel.game.birds[s];
             let w = if b.played && b.speed > 60.0 {
                 (b.speed / 640.0).min(1.0)
             } else {
@@ -467,9 +363,9 @@ impl Toy for Bowers {
             };
             ears.wings[s].set(w as f32);
         }
-        let (bed, pace) = match self.m.stage() {
+        let (bed, pace) = match self.duel.m.stage() {
             Stage::Playing { for_s } => (1.0, 100.0 + 60.0 * (for_s / ROUND).min(1.0)),
-            Stage::Ready => (0.55, 96.0 + 40.0 * (self.self_t / SELF_ROUND).min(1.0)),
+            Stage::Ready => (0.55, 96.0 + 40.0 * (self.duel.self_t / ROUND).min(1.0)),
             _ => (0.0, 100.0),
         };
         ears.bed.set(bed as f32);
@@ -516,14 +412,11 @@ impl Toy for Bowers {
     }
 
     fn save(&self) -> Option<String> {
-        Some(self.m.save())
+        Some(self.duel.m.save())
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        if let Some(m) = Match::restored(saved) {
-            self.m = m;
-            self.game.reset(self.m.round());
-        }
+        self.duel.restore(saved);
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
@@ -541,17 +434,17 @@ impl Toy for Bowers {
 
     fn buttons(&self, _ctx: &Ctx) -> Vec<(String, [f64; 2])> {
         let [w, h] = self.points();
-        vec![(self.m.say(), [w * 0.5, h * 0.5])]
+        vec![(self.duel.m.say(), [w * 0.5, h * 0.5])]
     }
 
     fn press(&mut self, _ctx: &mut Ctx, _i: usize, t: f64) {
-        self.m.touch(t);
+        self.duel.m.touch(t);
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         // a touch to start (a touch mid-round only nudges a bird), then after the count-in both fingers at
         // once, each fetching a blue thing home
-        let go = 0.4 + self.m.rules().countdown + 0.3;
+        let go = 0.4 + self.duel.m.rules().countdown + 0.3;
         let fetch = |s: usize, start: f64| info::Stroke {
             start,
             seconds: 2.6,
@@ -590,21 +483,13 @@ impl Toy for Bowers {
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
-        toy_kit::switches::Switch::all(&game::RULES, &self.game.on)
+        toy_kit::switches::Switch::all(&game::RULES, &self.duel.game.on)
     }
 
     fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        if let Some(o) = self.game.on.get_mut(i) {
+        if let Some(o) = self.duel.game.on.get_mut(i) {
             *o = on;
         }
-    }
-}
-
-/// A duel, first to three, each round's result standing long enough for her visit to be seen.
-fn rules() -> Rules {
-    Rules {
-        point_pause: 4.4,
-        ..Rules::duel()
     }
 }
 

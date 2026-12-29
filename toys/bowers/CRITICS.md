@@ -40,3 +40,17 @@ Round 2's evidence: `start.mp4` with sound, stills of the floor at the first sec
 choice, and the match won (the new plan `won.json`, restored at two rounds to one). Gates on the
 toy's own target: every plan plays, flashes ok, chaos ok (seeds 1, 2, 3, and deep), listen ok (48 and 44.1
 kHz). Ready for critic round 2.
+
+## Round 2 (critic, December 29, 2026): ship no, close
+
+The score and her iris moment are fixed; the objects mostly; "your bird" is fixed, but the leg bands read
+as orange and pink feet; the moss is gone. The birds are still flat cels with heavy dark outlines over a
+photographic ground: stickers. The weakest part is the courts, flat beige pancakes with dash marks, the
+biggest and least painted area. Fixes, ranked: 1, paint the courts as cel art (tone, a shadow under the
+edge, sticks and straw); 2, something moves in the first second (a rosella drops a feather, a male already
+flying out): the film's first two seconds barely move; 3, soften the birds' outlines into a self-coloured
+cel edge so they sit in the light; 4, the won marks should look like tape, with a knot and a fluttering
+tail, not UI bars; 5, thin out the evenly scattered loot so it looks like a forest floor.
+
+The playtest of the same build (bots, December 28): mirrored play drew at the timer, and no random thumb
+ever beat the toy's side; an untouched seat played itself as well as the toy did.

@@ -129,6 +129,8 @@ pub enum Ev {
     Chased { seat: usize },
     /// a rosella's feather let go
     Moult,
+    /// the bell with the courts level: she waits for one to lead
+    Waits,
     /// the female seen coming
     Arrive,
     /// she chose a court (None: neither)
@@ -209,12 +211,28 @@ pub struct Game {
     pub on: [bool; 3],
     pub events: Vec<Ev>,
     /// when the next rosella comes (seconds of the clock)
-    next_rosella: f64,
-    rng: Rng,
+    pub(crate) next_rosella: f64,
+    pub(crate) rng: Rng,
     pub t: f64,
+    /// the floor's own seed (each round's layout is drawn from it and the round's number)
+    pub seed: u64,
+    /// no one is playing: both birds play themselves keenly (before a match; in a match a bird no one
+    /// has played is a weaker one, so one player alone can beat him with effort)
+    pub alone: bool,
+    /// the bell has gone with the courts level: since when she has waited at the middle for one to lead
+    pub waiting: Option<f64>,
 }
 
-fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+/// Which of two counts leads: 0, 1, or None when level.
+fn lead(a: usize, b: usize) -> Option<usize> {
+    match a.cmp(&b) {
+        std::cmp::Ordering::Greater => Some(0),
+        std::cmp::Ordering::Less => Some(1),
+        std::cmp::Ordering::Equal => None,
+    }
+}
+
+pub(crate) fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
@@ -235,6 +253,9 @@ impl Game {
             next_rosella: 1.2,
             rng: Rng::new(0xB0E5),
             t: 0.0,
+            seed: 0,
+            alone: true,
+            waiting: None,
         };
         g.reset(0);
         g
@@ -271,59 +292,7 @@ impl Game {
         self.rosellas.clear();
     }
 
-    /// A new round: each court with two blue things, the floor between them strewn.
-    pub fn reset(&mut self, round: u32) {
-        self.rng = Rng::new(0xB0E5 ^ (round as u64).wrapping_mul(7919));
-        self.items.clear();
-        self.female = None;
-        let kinds = [Kind::Feather, Kind::Cap, Kind::Berry, Kind::Flower];
-        for s in 0..2 {
-            for k in 0..2 {
-                let u = if k == 0 { -0.45 } else { 0.4 };
-                let p = self.bowers[s].on_court(u, 0.2 * self.rng.signed());
-                self.add(p, kinds[k * 2 + s % 2], At::Court(s));
-            }
-            let b = &mut self.birds[s];
-            b.p = self.bowers[s].court_pt();
-            b.to = b.p;
-            b.carrying = None;
-            b.stun = 0.0;
-            b.lunge = 0.0;
-            b.dance = 0.0;
-            b.face = if s == 0 { 1.0 } else { -1.0 };
-        }
-        // the floor between: the same for both, mirrored, so neither half is luckier
-        let n = 5;
-        for k in 0..n {
-            let kind = match k % 5 {
-                0 => Kind::Feather,
-                1 => Kind::Cap,
-                2 => Kind::Berry,
-                3 => Kind::Flower,
-                _ => Kind::Feather,
-            };
-            let across = (k as f64 + 0.5) / n as f64 + 0.06 * self.rng.signed();
-            let deep = 0.70 + 0.22 * self.rng.unit();
-            for s in 0..2 {
-                let seat = self.bowers[s].seat;
-                let [w, h] = seat.size();
-                let a = if s == 0 { across } else { 1.0 - across };
-                self.add(seat.to_screen([a * w, deep * h]), kind, At::Loose);
-            }
-        }
-        for k in 0..2 {
-            let kind = if k == 0 { Kind::Leaf } else { Kind::Shell };
-            let across = 0.25 + 0.5 * k as f64;
-            for s in 0..2 {
-                let seat = self.bowers[s].seat;
-                let [w, h] = seat.size();
-                let a = if s == 0 { across } else { 1.0 - across };
-                self.add(seat.to_screen([a * w, 0.62 * h]), kind, At::Loose);
-            }
-        }
-    }
-
-    fn add(&mut self, p: [f64; 2], kind: Kind, at: At) {
+    pub(crate) fn add(&mut self, p: [f64; 2], kind: Kind, at: At) {
         if self.items.len() < MOST_ITEMS {
             let turn = self.rng.unit() * std::f64::consts::TAU;
             self.items.push(Item { p, kind, at, turn });
@@ -388,42 +357,10 @@ impl Game {
         seat.to_screen([q[0] + 22.0 * b.face, q[1] + 12.0])
     }
 
-    /// A bird playing himself decides where to go.
-    fn think(&mut self, s: usize) {
-        if self.birds[s].played || self.t < self.birds[s].think || self.birds[s].stun > 0.0 {
-            return;
-        }
-        let o = 1 - s;
-        let home = self.bowers[s].court_pt();
-        let wobble = [16.0 * self.rng.signed(), 10.0 * self.rng.signed()];
-        let to = if self.birds[s].carrying.is_some() {
-            [home[0] + wobble[0], home[1] + wobble[1]]
-        } else if self.on[GUARD] && self.bowers[s].inside(self.birds[o].p) < 1.6 {
-            // the other is on his court: home to guard it
-            home
-        } else if !self.home(o) && self.count(o) > 0 && self.rng.unit() < 0.45 {
-            self.nearest(s, |a| a == At::Court(o)).unwrap_or(home)
-        } else {
-            self.nearest(s, |a| a == At::Loose).unwrap_or(home)
-        };
-        let b = &mut self.birds[s];
-        b.to = to;
-        b.think = self.t + 0.35 + 0.5 * self.rng.unit();
-    }
-
-    /// The nearest wanted thing to a bird that is `at` somewhere.
-    fn nearest(&self, s: usize, at: impl Fn(At) -> bool) -> Option<[f64; 2]> {
-        let p = self.birds[s].p;
-        self.items
-            .iter()
-            .filter(|i| at(i.at) && self.wanted(i.kind))
-            .min_by(|a, b| dist(a.p, p).total_cmp(&dist(b.p, p)))
-            .map(|i| i.p)
-    }
-
     /// A bird flies to where he's going: a played bird fast after the finger, one playing himself slower.
     fn fly(&mut self, s: usize, dt: f64) {
         let lunge_to = (self.birds[s].lunge > 0.0).then(|| self.birds[1 - s].p);
+        let pace = self.mind().pace;
         let b = &mut self.birds[s];
         b.stun = (b.stun - dt).max(0.0);
         b.lunge = (b.lunge - dt).max(0.0);
@@ -432,7 +369,7 @@ impl Game {
         let most = match (lunge_to.is_some(), b.played) {
             (true, _) => 720.0,
             (false, true) => 640.0,
-            (false, false) => 330.0,
+            (false, false) => pace,
         };
         let d = [to[0] - b.p[0], to[1] - b.p[1]];
         let l = d[0].hypot(d[1]);
@@ -525,22 +462,19 @@ impl Game {
         self.birds[g].lunge = 0.0;
         self.birds[g].to = self.bowers[g].court_pt();
         self.birds[g].dance = 0.8;
-        if let Some(i) = self.birds[r].carrying.take() {
-            // dropped on the guard's court it stays his; elsewhere it lies where it fell
-            let at = if self.bowers[g].inside(self.items[i].p) < 1.1 {
-                At::Court(g)
-            } else {
-                At::Loose
-            };
-            self.items[i].at = at;
-            if at == At::Court(g) {
-                self.items[i].p = self.laid(g, i);
-            }
-        }
         // the raider flung back toward the middle, shaken a moment
         let b = self.bowers[g];
         let q = b.seat.to_local(self.birds[r].p);
         let back = b.seat.to_screen([q[0], b.court[1] + b.reach[1] * 2.6]);
+        if let Some(i) = self.birds[r].carrying.take() {
+            // he lets it go as he flees: it falls off the court, anyone's who picks it up
+            let it = &mut self.items[i];
+            it.at = At::Loose;
+            it.p = [
+                it.p[0] + (back[0] - it.p[0]) * 0.6,
+                it.p[1] + (back[1] - it.p[1]) * 0.6,
+            ];
+        }
         let rb = &mut self.birds[r];
         rb.p = [
             rb.p[0] + (back[0] - rb.p[0]) * 0.35,
@@ -555,24 +489,12 @@ impl Game {
     fn rosellas(&mut self, dt: f64) {
         // they cross along the line where the halves meet: across an upright phone, down one on its side
         let [w, h] = self.size;
-        let (along, across) = if h >= w { (0, 1) } else { (1, 0) };
+        let along = usize::from(h < w);
         let span = self.size[along];
         if self.on[ROSELLAS] && self.t >= self.next_rosella && self.rosellas.len() < 3 {
-            let from_start = self.rng.unit() < 0.5;
-            let speed = 230.0 + 60.0 * self.rng.unit();
-            let mut p = [0.0; 2];
-            let mut v = [0.0; 2];
-            p[along] = if from_start { -30.0 } else { span + 30.0 };
-            p[across] = self.size[across] * (0.5 + 0.18 * self.rng.signed());
-            v[along] = if from_start { speed } else { -speed };
-            v[across] = -12.0 * self.rng.signed();
-            self.rosellas.push(Rosella {
-                p,
-                v,
-                drop_x: span * (0.25 + 0.5 * self.rng.unit()),
-                dropped: false,
-                flap: self.rng.unit(),
-            });
+            let off = 0.18 * self.rng.signed();
+            let drop = 0.25 + 0.5 * self.rng.unit();
+            self.launch(off, drop, None);
             self.next_rosella = self.t + 3.0 + 3.0 * self.rng.unit();
         }
         if self.next_rosella > self.t + 10.0 || !self.next_rosella.is_finite() {
@@ -596,7 +518,7 @@ impl Game {
             }
         }
         self.rosellas
-            .retain(|r| r.p[0] > -60.0 && r.p[0] < w + 60.0);
+            .retain(|r| r.p[along] > -60.0 && r.p[along] < span + 60.0);
     }
 
     /// Falling feathers drift down and lie where they land.
@@ -637,13 +559,28 @@ impl Game {
 
     /// She chooses: the seat with more of what counts, or None for a tie.
     pub fn choose(&mut self) -> Option<usize> {
+        let w = lead(self.count(0), self.count(1));
+        self.choose_for(w)
+    }
+
+    /// She has waited as long as she will with the courts level: she goes by everything on them, blue or
+    /// not, and if those are level too, by her own fancy (a coin: neither player's doing).
+    pub fn choose_at_last(&mut self) -> Option<usize> {
+        let all = |s: usize| self.items.iter().filter(|i| i.at == At::Court(s)).count();
+        let w = self
+            .choose_lead()
+            .or_else(|| lead(all(0), all(1)))
+            .or_else(|| Some(usize::from(self.rng.unit() < 0.5)));
+        self.choose_for(w)
+    }
+
+    fn choose_lead(&self) -> Option<usize> {
+        lead(self.count(0), self.count(1))
+    }
+
+    /// She visits seat `w`'s court (None: neither, and she leaves).
+    pub fn choose_for(&mut self, w: Option<usize>) -> Option<usize> {
         self.bring_female();
-        let (a, b) = (self.count(0), self.count(1));
-        let w = match a.cmp(&b) {
-            std::cmp::Ordering::Greater => Some(0),
-            std::cmp::Ordering::Less => Some(1),
-            std::cmp::Ordering::Equal => None,
-        };
         if let Some(f) = self.female.as_mut() {
             f.visiting = w;
             match w {
@@ -709,13 +646,11 @@ impl Game {
         b.to = to.unwrap_or(home);
     }
 
-    /// Seats with no one touching for a while play themselves again.
-    pub fn idle(&mut self, clock: f64, held: [bool; 2]) {
+    /// A finger held down keeps its seat its player's.
+    pub fn held(&mut self, clock: f64, held: [bool; 2]) {
         for (s, b) in self.birds.iter_mut().enumerate() {
             if held[s] {
                 b.touched = clock;
-            } else if b.played && clock - b.touched > 12.0 {
-                b.played = false;
             }
         }
     }
