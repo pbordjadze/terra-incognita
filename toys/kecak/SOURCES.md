@@ -46,77 +46,92 @@ the pulse rate (4.8 a second at a passage's start, 7.2 at its end; the chant qui
 the numbers are not measured), the timekeeper's "pung" on each beat, the singer's held line, and the circle cut
 into six arcs with the voices round it in turn. The cak lima, cak nem and cak ocel patterns are not used.
 
-**The game is the rule.** What the toy adds: each arc a person keeps calls only when they tap it, a tap near one
-of its own counts is a true call and one on another voice's count a clash; parts kept true together (neighbours
-both kept) grow the lamp's fire; a part left untapped goes quiet and the fire thins; nobody keeping it, the
-rest of the circle chants it. The fire's height, the passage of a minute, the leader stopping the chorus at
-once when it reaches the top, and the men lying back after are drawn for the game: kecak choruses do stop all at
-once and lie back, but not on a fire's height. Switches: "Parts interlock" off puts every arc on polos's counts,
-so the whole circle calls together with gaps between; "The circle fills a dropped part" off leaves the arcs
-nobody keeps silent.
+**The game is the rule.** What the toy adds: the circle is cut into six arcs, one at each seat round the screen's
+edges (the kit's seats); each arc's front row is eight men, one for each pulse of the cycle, and the arc's own
+three counts are drawn big on its piece of plastic, with a ring sliding along all of them on the pulse. An arc a
+person keeps calls only when they tap it: a tap near one of its own counts is a true call (that count's man flings
+up his arms), one on another voice's count a clash; parts kept true together (neighbours both kept) grow the lamp's
+fire; a count left untapped is a gap (its mark left hollow) and the fire thins; a part left a cycle goes quiet, its
+men left in pencil; nobody keeping it, the rest of the circle chants it. The fire's height and its dashed top, the
+passage of a minute at most, the leader stopping the chorus at once when the fire reaches the top, the men lying
+back after, and three passages held in a row as the match (a flame inked on every seat's strip for each) are drawn
+for the game: kecak choruses do stop all at once and lie back, but not on a fire's height. Switches: "Parts
+interlock" off puts every arc on polos's counts, so the whole circle calls together with gaps between; "The circle
+fills a dropped part" off leaves the arcs nobody keeps silent.
 
 **The place.** Wikipedia, "Uluwatu Temple" (https://en.wikipedia.org/wiki/Uluwatu_Temple): "A Kecak dance
 performance based on the Ramayana is performed daily in Uluwatu temple every 6pm on the cliff-side." "This
 outdoor performance has a sunset background." "The temple (pura in Balinese) is built at the edge (ulu) of a
-70-meter-high (230 ft) cliff or rock (watu) projecting into the sea." Drawn: the sea and the sunset are painted
-in the disc's outer band (the sunset at its top), the floor round the lamp in sepia; the lamp is drawn as a round
-stone base with a fire of many tongues, not as any particular lamp.
+70-meter-high (230 ft) cliff or rock (watu) projecting into the sea." Drawn: the stage seen from above, its floor's edge
+and the dark round it brushed in tone, the sea's waves drawn at the top where the screen has room; the lamp is drawn
+as a round stone with a fire of many tongues, not as any particular lamp.
 
-## The look: Joseph Plateau's phenakistiscope (1832–33)
+## The look: Dwi Koendoro and I Santosa's 8 mm animation (Jakarta, 1974)
 
 Indonesia's first animated film, *Si Doel Memilih* (1955), by Dukut Hendronoto, is lost, and its technique is
 documented only as two-dimensional black-and-white drawing (Rista Ihwanny, Kus Sudarsono and Annita, "Dukut
 Hendronoto: Animator Pertama Indonesia", *Journal of Animation and Games Studies* 9:2, 2023,
-https://journal.isi.ac.id/index.php/jags/article/download/8112/pdf: "Prakosa (2013) mengisahkan bahwa film animasi
-awal tersebut bercorak propaganda, dengan teknik gambar dua dimensi, berwarna hitam putih. Film Si Doel Memilih ...
-tidak dapat dilacak dokumentasinya"). Too little to follow its process, so the look follows the device whose shape
-is the kecak's own: pictures in a ring round a centre.
+https://journal.isi.ac.id/index.php/jags/article/download/8112/pdf). The next animation whose making is described
+is the one followed here. Gotot Prakosa, "58 Tahun Film Animasi Indonesia: Film Animasi Indonesia Dalam
+Pertumbuhan", *Jurnal Imaji* 5:1, January 2013 (Institut Kesenian Jakarta,
+https://imaji.ikj.ac.id/index.php/IMAJI/article/download/237/183/949):
 
-Wikipedia, "Phenakistiscope" (https://en.wikipedia.org/wiki/Phenakistiscope): "invented almost simultaneously
-around December 1832 by the Belgian physicist Joseph Plateau"; "The phenakisticope is typically a cardboard disc
-with an array of sequential pictures around its center"; "the disc is placed on a handle and spun in front of a
-mirror while the user looks through the slits"; "If the disc spins quickly enough, the visual system fuses the
-alternating views"; "the slimmer the slits, the sharper but darker the image"; "If there are as many slits as
-pictures, the figures appear to move in a fixed position"; "Most commercially produced discs are lithographic
-prints that were colored by hand"; the figures seen through the slits "appear a bit slimmer and slightly curved";
-"The original handmade designs by Joseph Plateau have been preserved in the Ghent University Museum." The Science
-Museum Group's copy of the first disc (https://collection.sciencemuseumgroup.org.uk/objects/co18295/copy-of-first-phenakistoscope-disc):
-"It is held with the printed side of the disc facing a mirror."
+> "Pada tahun 1974, setelah 14 tahun mempelajari film animasi, bersama I Santosa (Alm), Dwi Koen mempraktekkan
+> pembuatan film animasi dengan kamera 8mm. Karena keterbatasan dana dan sarana. Menggunakan perangkat yang
+> seadanya. Meja sinar (light box) dari bekas rak piring kayu, dengan penerangan lampu minyak tanah karena belum
+> masuknya PLN di rumahnya. Dengan menggunakan kertas buram dan sebagian kecil plastik taplak (sebagai pengganti
+> cell sheet). Kemudian mangajak kartunis Pramono (dari Harian Sinar Harapan) untuk memperkaya gaya. Kemudian
+> menghasilkan film berjudul Batu, film ini ketika diikutkan dalam Festival Film Mini Dewan Kesenian Jakarta
+> mendapat penghargaan tahun 1974."
 
-What is kept of the process (`hand.rs`, `men.rs`, `disc.rs`, `mirror.wgsl`):
-- Every picture is painted whole on the card, a line in ink first and then transparent washes laid by hand over
-  it, each a little off its line (the colourist's misregistration), and differently in every picture, so the
-  drawings boil as a hand-coloured disc's do. The colours are the 1830s watercolour box: ink, sepia, burnt
-  sienna, umber, vermilion, gamboge, carmine, Prussian blue, indigo and Chinese white, on cream card.
-- In the mirror's view (`mirror.wgsl`) the washes settle into the card's tooth, dry unevenly and pool darker at
-  their edges; between two looks the disc has turned one picture on, so the card's grain never sits still while
-  the pictures stand; the slits' band is a grey smear; the view is dim and warm, darker toward the rim; the old
-  mirror round the disc is clouded and foxed.
-- The figures are bent along their ring and drawn slimmer across than they stand, as the slits show them.
-- The disc has sixteen slits; the pictures change two to every pulse of the chant (so the disc turns faster as the
-  chant quickens, as a hand spinning it does), ten a second while the men lie back, half that with Reduce Motion.
-- Invented: that each picture is painted anew from the chant as it stands rather than being one of a fixed ring
-  of sixteen (a real disc's pictures repeat every turn; these follow the people tapping), and the small flame
-  painted on the card's margin for each passage that reached the top. There is no strobing: each look is the same
-  light within about 1%.
+(In 1974, after fourteen years of studying animation, Dwi Koen with I Santosa made animation with an 8 mm camera.
+For want of money and means, with what equipment they had: a light box from an old wooden dish rack, lit by a
+kerosene lamp because mains power had not yet reached his house; drawing on kertas buram and a little tablecloth
+plastic in place of cel sheets. Then he brought in the cartoonist Pramono for more style. They made a film called
+*Batu*, which won an award at the Dewan Kesenian Jakarta's Festival Film Mini in 1974.) The same article: he
+learned "secara otodidak", by taking apart Disney films "yang formatnya 8mm dan 16mm" frame by frame; his later
+*Kayak Beruang* (1976) used "teknik animasi objek". Indonesian Wikipedia, "Animasi Indonesia"
+(https://id.wikipedia.org/wiki/Animasi_Indonesia), gives the same material for *Kayak Beruang*: "Kartun tersebut
+dibuat menggunakan 'plastik taplak meja', karena tidak mampu membeli seluloid animasi." Indonesian Wikipedia, "Dwi
+Koendoro" (https://id.wikipedia.org/wiki/Dwi_Koendoro): "jurusan ilustrasi grafis di Akademi Seni Rupa Indonesia
+(ASRI) Yogyakarta"; "Dwi Koen membuat strip komik Panji Koming, yang dimuat di Kompas edisi minggu sejak 14 Oktober
+1979." The film: Wikipedia, "8 mm film" (https://en.wikipedia.org/wiki/8_mm_film): "The frame size of regular 8 mm
+is 4.8 mm × 3.5 mm"; "Normally, Double 8 is filmed at 16 or 18 frames per second."
 
-## The sound: the speaking machine (Kempelen, 1791; Wheatstone, 1837)
+What is kept of the process (`hand.rs`, `men.rs`, `sheet.rs`, `lightbox.wgsl`):
+- The light comes from under the paper: one kerosene flame under the middle of the box, warm, falling off toward the
+  corners, a little brighter or dimmer from one exposure to the next; everything drawn is a filter on it. Ink stops
+  it, ink let down with water dims it, plastic colours it; where nothing was drawn the lamp shines through.
+- Every drawing is a new sheet of kertas buram traced over the last, so its cloudy formation, fibres and specks are
+  never the same twice and every line is drawn again a little off where it was (it boils); pen ink feathers a hair
+  into the fibres.
+- The pieces of tablecloth plastic are the cels: each seat's arc has one, cut along the arc and laid on by hand a
+  little off where it lay last; a person's men are drawn on it, so they take its colour; the fire is drawn on an
+  orange one.
+- The camera: a drawing on each of 18 frames a second (half with Reduce Motion); the 8 mm frame's coarse grain at a
+  screen's size, each frame a hair off the last in the gate, a soft lens darker at its edges, dust showing dark.
+- Drawn, not documented: no frame of *Batu* was found, so the figures are in a newspaper cartoonist's pen line of
+  the time as we imagine it, not copied from Dwi Koen's or Pramono's; the plastic's colours (six, one a seat), the
+  rack's slats as soft bars of shadow, the colour reversal stock, the film's curve and grain, the dust, and that the
+  pictures fill the screen (the 4.8 by 3.5 frame's own shape is not kept, so a phone held upright is filled).
+  There is no strobing: each exposure is the same light within about 1.5%.
 
-The phenakistiscope was silent; the voice of its decade that a machine could make was the speaking machine.
-Wikipedia, "Wolfgang von Kempelen's speaking machine"
-(https://en.wikipedia.org/wiki/Wolfgang_von_Kempelen%27s_speaking_machine): "A kitchen bellows, used to stoke fires
-in wood-burning stoves, was invoked as a set of lungs to supply the airflow"; the third design used "a single reed
-as the glottal sound-source", so it spoke in a monotone; a "simulated mouth (this time made of India rubber, for
-better creation of vowel sounds via manipulation by hand)"; a "throat" with "two 'nostrils' for pronouncing nasal
-consonants"; "several levers and tubes dedicated to pronouncing /s/ and /ʃ/"; its "/t/, /k/, /d/, and /g/" were
-replaced with "/p/ and /b/"; in 1837 Charles Wheatstone made "an improved replica of his Speaking Machine".
+## The sound: a battery tape recorder in the field (Bali, 1966)
 
-`sound.rs`: each man is one such machine, and his "cak" is said as the machine could say it: the "sh" lever's hiss,
-the reed through the open mouth for "a", the mouth closed by the hand for a "p" (it could not say "k"), and the
-puff as the lips let go; a call is two to eight machines a hair apart. The timekeeper's "pung" is the machine's
-nostrils, lower on the cycle's first beat. The singer is one reed held long on one note (the machine's monotone)
-while the hand moves the mouth through a, o, u and e. The leader's cry at a passage's end is the same reed pushed
-high, and the cut-off stops every machine at once, then the circle's breath let out. Under it the bellows breathe,
-and the lamp's fire roars and crackles as high as the chant has made it. Drawn: every pitch, formant and timing
-(no recording of Wheatstone's machine was used or fetched); a clash is the same "chap" with the mouth less open
-and the men further apart.
+*Batu* was shot on 8 mm; no sound of it is described. The kecak, in those years, travelled away from Bali as field
+recordings on tape. David Lewiston, in Tape Op (https://tapeop.com/interviews/57/david-lewiston): "When I got as far
+as Singapore, all I had was a mono Uher 4000"; "It was used by reporters a lot, weighed about eight pounds, and ran on
+lead acid batteries"; "I also had a pair of very decent small condenser mics, which a friend had lent me"; he bought
+"a battery-operated stereo recorder called the Concertone 727, selling for less than 200 bucks"; "It took five-inch
+reels and was pretty flimsy." Wikipedia, "David Lewiston" (https://en.wikipedia.org/wiki/David_Lewiston): "His first
+recordings were made in Bali in 1966"; among his records, "Golden Rain – Balinese Gamelan Music And Ketjak: The
+Ramayana Monkey Dance (LP) Nonesuch, 1969."
+
+`sound.rs` and `tape.rs`: the men's own voices made live from the chant (each "cak" a stop let go into a short hiss,
+the voice through an open mouth for the "a", and the "k" a stop that cuts it off unreleased; a call is two to eight
+men a hair apart; the timekeeper's "pung" closes on the nose; the singer holds a line over a few vowels; the leader's
+cry rises; the cut-off stops every voice, then a breath), with the lamp's fire and the sea at the cliff's foot, all
+heard through such a machine: its battery motor's speed wandering slowly and sagging as a passage wears on, its
+flimsy transport's flutter, the tape pressing loud chorus flat, the highs lost, its hiss, and the two microphones
+placing the circle left to right. Drawn: every voice's pitch, formant and timing, and the machine's rates, depths and
+corners (no recording of Lewiston's was used or measured).

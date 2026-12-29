@@ -62,6 +62,8 @@ pub struct Kecak {
     fresh: f64,
     cut: bool,
     sway: f64,
+    /// the last update's step (s)
+    dt: f64,
     /// where each seat's arc sits left to right, for the sound
     pan: [f32; SEATS],
     t: f64,
@@ -203,9 +205,21 @@ impl Kecak {
     /// What the match did: a passage begun, a passage ended, the match over.
     fn events(&mut self, ctx: &mut Ctx) {
         for ev in self.game.take_events() {
+            // (KECAK_LOG=1 prints when each passage begins and ends: how tools/toys/kecak/plans.py times
+            // its people)
+            if std::env::var_os("KECAK_LOG").is_some() {
+                eprintln!("kecak {ev:?} at {:.3}", self.t);
+            }
             match ev {
                 Event::Go => {
                     self.chant.restart();
+                    // begun by itself after a held passage: its first pulse fell when the pause ran out,
+                    // between two frames (the update's step comes after this)
+                    if let Some((at, _)) = self.ended {
+                        let go = at + game::rules().point_pause;
+                        self.chant.pos =
+                            ((self.t - go).clamp(0.0, 0.25) - self.dt) * chant::RATE[0];
+                    }
                     self.peak = 0.0;
                     if self.ended.take().is_some() {
                         self.sat_up = self.t;
@@ -328,6 +342,7 @@ impl Toy for Kecak {
             fresh: 0.0,
             cut: false,
             sway: 0.0,
+            dt: 0.0,
             pan: [0.0; SEATS],
             t: 0.0,
             size,
@@ -385,6 +400,7 @@ impl Toy for Kecak {
             0.0
         };
         self.t = t;
+        self.dt = dt;
         self.game.update(t);
         self.events(ctx);
         // the match's end stands a while, then the circle sits up and chants on alone
@@ -400,6 +416,14 @@ impl Toy for Kecak {
         let chanting = self.ended.is_none();
         self.chant.run(dt, self.into_passage(), chanting);
         self.judge();
+        if std::env::var_os("KECAK_LOG").is_some() && (t - dt).floor() != t.floor() {
+            eprintln!(
+                "kecak t {t:.1} fire {:.2} people {} pos {:.1}",
+                self.chant.fire,
+                self.chant.people(),
+                self.chant.pos
+            );
+        }
         self.events(ctx);
         self.ending(ctx, dt);
         self.voice();

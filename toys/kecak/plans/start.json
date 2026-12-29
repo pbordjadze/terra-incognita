@@ -1,3 +1,1 @@
-{ "_": "Left alone: the circle already chanting round the lamp, each arc's men flinging up their arms on their own counts, the calls running round and round; the fire burns low, as the circle keeps it without you.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 24, "events": [],
-  "film": { "from": 0.0, "to": 20.0, "every": 0.041666667 },
-  "shots": [0.1, 1.0, 3.0, 8.0, 15.0], "audio": true }
+{"_": "Left alone: the circle already chanting round the lamp, each arc's men flinging up their arms on their own counts as the ring slides along every seat's strip, the calls running round and round; the fire burns low, as the circle keeps it without you.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 24, "events": [], "film": {"from": 0.0, "to": 20.0, "every": 0.041666667}, "shots": [0.1, 1.0, 3.0, 8.0, 15.0], "audio": true}

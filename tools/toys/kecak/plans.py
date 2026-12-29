@@ -16,8 +16,10 @@ from pathlib import Path
 RATE = (4.8, 7.2)
 PASSAGE = 60.0
 VOICES = [{0, 3, 6}, {1, 4, 7}, {0, 2, 5}]
-# when the fire reaches the top for the three below (seen in the check, KECAK_LOG=1): they stop there
-TOP = 29.4
+# when each passage of the three below begins and when its fire reaches the top (the check's KECAK_LOG=1
+# lines, `Go` and `Point`): they stop tapping there
+GOS = [1.0, 38.767, 72.683]
+TOPS = [35.0, 69.0, 104.2]
 PLANS = Path(__file__).resolve().parents[3] / "toys" / "kecak" / "plans"
 
 
@@ -48,37 +50,44 @@ def taps(seat: int, t0: float, frm: float, to: float, rng: random.Random, sloppy
 
 
 def plan(name: str, note: str, seconds: float, events: list[dict], shots: list, size=(1179, 2556), ppp=3,
-         film=True) -> None:
+         film=True, every=1 / 24, film_from=0.0) -> None:
     events.sort(key=lambda e: e["t"])
     p = {"_": note, "size": list(size), "ppp": ppp, "seconds": seconds, "fps": 24, "events": events}
     if film:
-        p["film"] = {"from": 0.0, "to": seconds, "every": 0.041666667, "fingers": True}
+        p["film"] = {"from": film_from, "to": seconds, "every": round(every, 9), "fingers": True}
     p["shots"] = shots
     p["audio"] = True
     (PLANS / f"{name}.json").write_text(json.dumps(p) + "\n")
 
 
 def main() -> None:
-    rng = random.Random(4)
-    t0 = 1.0
-    # three people round an iPad: the bottom, the upper right and the upper left arcs (one of each voice)
+    # three people round an iPad: the bottom arc and its two neighbours (one of each voice), three passages
+    # in a row; each passage after the first begins by itself, at the times in GOS (from KECAK_LOG=1)
     three = []
-    for seat in (0, 1, 5):
-        three += taps(seat, t0, t0 + (0.0 if seat == 0 else 0.5), TOP, rng, 0.025)
-    three = [e for e in three if e["t"] >= t0]
+    for k, go in enumerate(GOS):
+        end = TOPS[k]
+        for seat in (0, 1, 5):
+            frm = go + (0.0 if (seat == 0 or k > 0) else 0.5)
+            # (each person's own seeded jitter, so moving one passage's end doesn't move another's taps)
+            three += taps(seat, go, frm, end, random.Random(100 * k + seat), 0.025)
+    three = [e for e in three if e["t"] >= GOS[0]]
+    # (half an iPad's size, and filmed only for the third passage's end: the frames are big)
+    shots = [{"t": 3.0, "name": "three"}, {"t": 15.0, "name": "climbing"}, {"t": TOPS[0] - 2.0, "name": "high"},
+             {"t": TOPS[0] - 0.4, "name": "top"}, {"t": TOPS[0] + 2.4, "name": "lying"},
+             {"t": GOS[1] + 16.0, "name": "second"}, {"t": TOPS[-1] - 0.2, "name": "match"},
+             {"t": TOPS[-1] + 3.5, "name": "after"}]
     plan("three", "Three people round an iPad on the table, each keeping the arc nearest them on its own counts: "
          "the calls lock together, the fire climbs, and when it reaches the top the leader cries, the whole "
-         "circle's arms go up, the chant stops at once and the men lie back; a small flame is inked at "
-         "every seat's edge. Then the next passage begins by itself.", 41.0, three,
-         [{"t": 3.0, "name": "three"}, {"t": 15.0, "name": "climbing"}, {"t": 27.0, "name": "high"},
-          {"t": TOP + 1.0, "name": "top"}, {"t": TOP + 3.4, "name": "lying"}, {"t": 39.0, "name": "again"}],
-         size=(2064, 2752), ppp=2)
+         "circle's arms go up, the chant stops at once and the men lie back; a small flame is inked on "
+         "every seat's strip. The next passage begins by itself; the third held is the match.",
+         round(TOPS[-1] + 9.0, 1), three, shots, size=(1032, 1376), ppp=1, every=1 / 12,
+         film_from=round(TOPS[-1] - 9.0, 1))
     # the same three, close: each finger held a moment so a still shows all three down together
     rng = random.Random(4)
     held = []
     ident = 10
     for seat in (0, 1, 5):
-        for e in taps(seat, t0, t0, 7.0, rng, 0.015):
+        for e in taps(seat, GOS[0], GOS[0], 7.0, rng, 0.015):
             ident += 1
             held.append({"t": e["t"], "down": e["tap"], "id": ident})
             held.append({"t": round(e["t"] + 0.24, 3), "up": e["tap"], "id": ident})
@@ -86,13 +95,14 @@ def main() -> None:
          "being played.", 7.0, held, [{"t": 5.0, "name": "playing"}], size=(2064, 2752), ppp=2)
     # one person alone: the circle chants every other arc
     rng = random.Random(9)
-    alone = taps(0, t0, t0, 14.0, rng, 0.03, rests=((8.0, 11.0),))
+    alone = taps(0, 1.0, 1.0, 14.0, rng, 0.03, rests=((7.0, 11.0),))
     plan("alone", "One person keeps the bottom arc; the rest of the circle chants the others. Then they stop for a "
-         "few seconds: their arc goes quiet, and the fire thins.", 16.0, alone, [2.0, 6.0, 9.5, 12.5, 15.5])
+         "few seconds: their arc goes quiet, left in pencil, and the fire thins.", 16.0, alone,
+         [2.0, 6.0, 10.0, 12.5, 15.5])
     # a person tapping on the wrong counts: clashes
     rng = random.Random(2)
-    wrong = taps(0, t0, t0, 4.0, rng, 0.02)
-    wrong += [{"t": round(e["t"] + 0.0, 3), "tap": "seat0"} for e in taps(1, t0, 4.0, 8.0, rng, 0.02)]
+    wrong = taps(0, 1.0, 1.0, 4.0, rng, 0.02)
+    wrong += [{"t": e["t"], "tap": "seat0"} for e in taps(1, 1.0, 4.0, 8.0, rng, 0.02)]
     plan("clash", "One person keeps the bottom arc in time, then taps the next arc's counts on their own: "
          "every call clashes, and the fire falls back.", 9.0, wrong, [3.5, 7.5], film=False)
 
