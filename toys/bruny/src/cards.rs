@@ -22,11 +22,20 @@ pub struct Piece {
     pub k: f64,
     /// how much of the light the card stops (a card far back lets the others' light round its edge)
     pub o: f64,
+    /// the furthest (px) a side lamp throws the card's shadow off it, so a small card's coloured shadow
+    /// stays a tidy edge on it, never a smear beside it
+    pub cap: f64,
 }
+
+/// No cap on how far a card's shadow is thrown.
+const FAR: f64 = 1e9;
 
 /// The penguins drawn this much larger than life, so a 33 cm bird reads on a phone across the beach (an
 /// animator's licence; SOURCES.md).
 const PEN: f64 = 2.4;
+
+/// The shearwaters in the air drawn this much larger than life, for the same reason.
+const BIRD: f64 = 1.6;
 
 /// The penguins' cards, held a little off the screen, so the sand's warm lamp and the sky's cold one each
 /// throw their own shadow of them, side by side.
@@ -82,8 +91,9 @@ pub struct Cards {
     pub mouths: Vec<Piece>,
     tufts: Vec<Tuft>,
     rafts: Vec<[f64; 3]>,
-    /// the opacity `put` gives the pieces it lays now
+    /// the opacity `put` gives the pieces it lays now, and how far their shadows may be thrown
     o: f64,
+    cap: f64,
 }
 
 impl Default for Cards {
@@ -112,6 +122,7 @@ impl Cards {
             tufts: tufts(),
             rafts,
             o: 1.0,
+            cap: FAR,
         }
     }
 
@@ -128,7 +139,8 @@ impl Cards {
                 b: [q[0] + w, q[1]],
                 r: 0.045 * s,
                 k: 0.0,
-                o: 0.22,
+                o: 0.4,
+                cap: FAR,
             });
         }
         self.rafts(v, t, light);
@@ -155,6 +167,7 @@ impl Cards {
                 r,
                 k,
                 o: self.o,
+                cap: self.cap,
             });
         }
     }
@@ -177,81 +190,177 @@ impl Cards {
         }
     }
 
-    /// A shearwater in the air, its silhouette worked out in three dimensions and projected: body, and two
-    /// long narrow wings, stiff, swept a little back, rolling as it shears.
+    /// A shearwater in the air: a card cut as the bird seen from below, slim body, short tail, the long
+    /// narrow wings swept a little back and pointed, turned on the screen the way it flies. As it shears
+    /// one wing shows longer than the other; when it beats, the wings shorten; coming in to land, they
+    /// sweep forward as it brakes.
     fn flying(&mut self, v: &View, b: &Bird) {
         let p = b.p;
-        let sp = birds::len3(b.v).max(0.1);
-        let f = [b.v[0] / sp, b.v[1] / sp, b.v[2] / sp];
-        // the wing's line: level and square to the flight, then rolled about it
-        let mut w = [f[1], -f[0], 0.0];
-        let wl = (w[0] * w[0] + w[1] * w[1]).sqrt().max(1e-6);
-        w = [w[0] / wl, w[1] / wl, 0.0];
-        let up = cross(f, w);
-        let (cr, sr) = (b.roll.cos(), b.roll.sin());
-        let w = add(scale(w, cr), scale(up, sr));
-        let up = cross(f, w);
         let (q0, s) = v.px(p);
         if q0[1] < -0.3 * v.h || q0[1] > 1.2 * v.h || q0[0] < -0.5 * v.w || q0[0] > 1.5 * v.w {
             return;
         }
+        // drawn larger than life, as the penguins are, so a far one is a bird and not a speck
+        let span = 0.9 * s * BIRD;
         // one too near the eye to be a card at all is flown past, gone over the top of the screen
-        let span = 0.9 * s;
-        if span > 0.3 * v.h {
+        if span > 0.45 * v.h {
             return;
         }
+        // a near one is cut no larger than this, as a card held near the lamps would be cut
+        let span = span.min(0.1 * v.h);
+        // which way it goes on the screen
+        let q1 = v.px(add(p, scale(b.v, 0.05))).0;
+        let (mut dx, mut dy) = (q1[0] - q0[0], q1[1] - q0[1]);
+        let n = dx.hypot(dy);
+        if n < 1e-3 {
+            (dx, dy) = (1.0, 0.0);
+        } else {
+            (dx, dy) = (dx / n, dy / n);
+        }
         let above = p[2] - world::ground(p[1]);
+        let flare = if b.s == Fly::Approach {
+            (1.0 - (above - 0.3) / 3.0).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let near = 2.2 / p[1].max(1.0);
         // held back toward the lamps, but never closer than this: the cards' rail
         let back = (near * near).min(KMAX) * ((above - 0.2) / 1.5).clamp(0.0, 1.0);
         let k = FLAT + back;
         self.o = 1.0;
-        // a near one is cut small, as a card held near the lamps would be cut, so it never fills the sky
-        let small = (0.065 * v.h / span).min(1.0);
-        let s = s * small;
-        let at = |o: [f64; 3]| v.px(add(p, scale(o, small))).0;
-        // the body: head to tail
-        self.put(at(scale(f, 0.2)), at(scale(f, -0.2)), 0.055 * s, k);
-        self.put(at(scale(f, 0.24)), at(scale(f, 0.24)), 0.035 * s, k);
+        // its coloured shadows a tidy edge on it, a little wider the nearer it is
+        self.cap = 0.6 + 0.07 * span;
+        if flare > 0.05 {
+            self.braking(q0, span, dx, flare, b.flap, k);
+            self.o = 1.0;
+            self.cap = FAR;
+            return;
+        }
+        // local (forward, to the side) in spans, onto the screen
+        let at = |x: f64, y: f64| {
+            [
+                q0[0] + (x * dx - y * dy) * span,
+                q0[1] + (x * dy + y * dx) * span,
+            ]
+        };
+        let r = span;
+        // the body, the head and the short tail
+        self.put(at(0.13, 0.0), at(-0.11, 0.0), 0.034 * r, k);
+        self.put(at(0.16, 0.0), at(0.16, 0.0), 0.026 * r, k);
+        self.put(at(-0.11, 0.0), at(-0.19, 0.0), 0.02 * r, k);
+        let (rs, rc) = b.roll.sin_cos();
+        let beat = 1.0 - 0.3 * b.flap.abs();
         for side in [-1.0, 1.0] {
-            let lift = b.flap * 0.12;
-            let elbow = add(add(scale(w, side * 0.21), scale(f, 0.0)), scale(up, lift));
-            let tip = add(
-                add(scale(w, side * 0.45), scale(f, -0.1)),
-                scale(up, lift * 2.2 - 0.02),
-            );
-            self.put(at(scale(f, -0.02)), at(elbow), 0.055 * s, k);
-            self.put(at(elbow), at(tip), 0.026 * s, k);
+            // foreshortened as it rolls, the lower wing the longer
+            let l = (0.74 + 0.26 * rc + side * 0.14 * rs) * beat * (1.0 - 0.3 * flare);
+            let sweep = 0.17 * (1.0 - 2.0 * flare);
+            // a crescent: the leading edge bowed forward at the wrist, the tip swept back to a point
+            let pt = |u: f64| {
+                at(
+                    0.03 + 0.035 * (u * std::f64::consts::PI).sin() - sweep * u * u,
+                    side * 0.6 * l * u,
+                )
+            };
+            self.put(at(0.04, 0.0), pt(0.35), 0.048 * r, k);
+            self.put(pt(0.35), pt(0.7), 0.032 * r, k);
+            self.put(pt(0.7), pt(1.0), 0.013 * r, k);
         }
         self.o = 1.0;
+        self.cap = FAR;
     }
 
-    /// A shearwater down in the dune, shuffling: sitting low on its belly, head up on a short neck, the
-    /// thin hooked bill, the long wings folded and crossed past the tail.
+    /// A shearwater braking over the dune to land, seen from the side: the body tipped up, the feet down,
+    /// the wings thrown up over its back in a V and beating.
+    fn braking(&mut self, q: [f64; 2], span: f64, dx: f64, flare: f64, flap: f64, k: f64) {
+        let f = if dx < 0.0 { -1.0 } else { 1.0 };
+        let r = span;
+        let tilt = 0.35 * flare;
+        let (sn, cs) = tilt.sin_cos();
+        let at = |x: f64, y: f64| {
+            let (x, y) = (x * cs - y * sn, x * sn + y * cs);
+            [q[0] + f * x * span, q[1] - y * span]
+        };
+        self.put(at(0.13, 0.0), at(-0.13, 0.0), 0.04 * r, k);
+        self.put(at(0.17, 0.01), at(0.17, 0.01), 0.028 * r, k);
+        self.put(at(0.2, 0.008), at(0.24, -0.004), 0.007 * r, k);
+        self.put(at(-0.13, 0.0), at(-0.2, -0.01), 0.02 * r, k);
+        // the feet let down
+        self.put(at(-0.04, -0.03), at(-0.06, -0.1), 0.007 * r, k);
+        // the wings: up over its back, the near one higher as they beat
+        let up = 1.0 + 0.15 * flap;
+        // the far wing swept back, the near one forward, so the two show as a V
+        for (wx, wy, tx, ty) in [(-0.08, 0.17, -0.2, 0.36), (0.09, 0.19, 0.12, 0.4)] {
+            let wrist = at(wx, wy * up);
+            self.put(at(0.0, 0.03), wrist, 0.034 * r, k);
+            self.put(wrist, at(tx, ty * up), 0.015 * r, k);
+        }
+    }
+
+    /// A shearwater down in the dune: it lands with its wings still up, folds them, stands up on its short
+    /// legs with its head raised and the thin hooked bill, shuffles, and goes head first into its burrow;
+    /// at dawn it comes out the same way.
     fn landed(&mut self, v: &View, t: f64, b: &Bird) {
-        let wob = (t * 9.0 + b.p[0] * 3.0).sin() * 0.025;
+        let a = b.age();
+        let wob = (t * 9.0 + b.p[0] * 3.0).sin() * 0.02;
         let (q, s) = v.px([b.p[0], b.p[1], b.p[2] + 0.07]);
         // a little larger than life, as the penguins are, to read in the dune, but never a log across it
-        let s = (s * 1.4).min(0.1 * v.h);
+        let s = (s * 1.5).min(0.11 * v.h);
         // which way it faces, its own
         let f = if (b.p[0] * 7.3).sin() > 0.0 {
             1.0
         } else {
             -1.0
         };
-        let at = |x: f64, y: f64| [q[0] + f * x * s, q[1] - (y + wob * x) * s];
-        // the body, a low loaf, fuller at the breast
-        self.put(at(-0.1, 0.0), at(0.08, 0.015), 0.05 * s, FLAT);
+        let (going_in, end) = match b.s {
+            Fly::Ground(i) => (i, b.home_at()),
+            _ => (true, 1.0),
+        };
+        // into the hole in front of it, or (at dawn) out of it
+        let g = if going_in {
+            ((a - (end - 0.8)) / 0.8).clamp(0.0, 1.0)
+        } else {
+            1.0 - (a / 0.45).clamp(0.0, 1.0)
+        };
+        let g = g * g * (3.0 - 2.0 * g);
+        // just down: the wings still up, folding
+        let fold = if going_in {
+            (a / 0.45).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let (sn, cs) = (-0.7 * g).sin_cos();
+        let shrink = 1.0 - 0.95 * g;
+        let mouth = 0.2;
+        let at = |x: f64, y: f64| {
+            let y = y + wob * (x + 0.1);
+            let (x, y) = (x - mouth, y);
+            let (x, y) = (x * cs - y * sn, x * sn + y * cs);
+            let (x, y) = (mouth + x * shrink, y * shrink);
+            [q[0] + f * x * s, q[1] - y * s]
+        };
+        let r = s * shrink;
+        self.cap = 0.1 * s;
+        // the legs, short and set far back
+        self.put(at(-0.035, 0.0), at(-0.03, 0.06), 0.008 * r, FLAT);
+        self.put(at(0.0, 0.0), at(-0.005, 0.06), 0.008 * r, FLAT);
+        // the body held up, breast high
+        self.put(at(-0.13, 0.065), at(0.06, 0.125), 0.05 * r, FLAT);
         // the neck and the round head held up
-        self.put(at(0.09, 0.03), at(0.13, 0.075), 0.026 * s, FLAT);
-        self.put(at(0.14, 0.085), at(0.14, 0.085), 0.03 * s, FLAT);
+        self.put(at(0.07, 0.14), at(0.105, 0.2), 0.024 * r, FLAT);
+        self.put(at(0.115, 0.21), at(0.115, 0.21), 0.031 * r, FLAT);
         // the bill, thin, its tip turned down
-        self.put(at(0.16, 0.085), at(0.21, 0.078), 0.008 * s, FLAT);
-        self.put(at(0.21, 0.078), at(0.22, 0.066), 0.006 * s, FLAT);
-        // the folded wings along the back, their tips crossed past the tail
-        self.put(at(0.05, 0.045), at(-0.2, 0.035), 0.017 * s, FLAT);
-        self.put(at(-0.2, 0.035), at(-0.27, 0.05), 0.008 * s, FLAT);
-        self.put(at(-0.2, 0.03), at(-0.26, 0.012), 0.008 * s, FLAT);
+        self.put(at(0.14, 0.21), at(0.195, 0.198), 0.008 * r, FLAT);
+        self.put(at(0.195, 0.198), at(0.205, 0.185), 0.006 * r, FLAT);
+        // the wings: up in a V as it comes down, then folded along the back, tips crossed past the tail
+        let up = 1.0 - fold;
+        for (dx, dy) in [(-0.02, 0.0), (0.03, 0.015)] {
+            let tip = [
+                -0.25 + 0.17 * up + dx * up * 3.0,
+                0.05 + 0.27 * up + dy * up * 4.0,
+            ];
+            self.put(at(0.04, 0.14), at(tip[0], tip[1]), 0.016 * r, FLAT);
+        }
+        self.cap = FAR;
     }
 
     /// A little penguin: upright, flippers out a little, rocking from foot to foot as it walks; in the sea
@@ -398,12 +507,4 @@ fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 
 fn scale(a: [f64; 3], s: f64) -> [f64; 3] {
     [a[0] * s, a[1] * s, a[2] * s]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }

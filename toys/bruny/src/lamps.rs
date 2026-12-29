@@ -291,8 +291,14 @@ const CAST: [f64; LAMPS] = [1.0, 0.0, 0.0, 1.0, 1.0];
 fn shadows(p: &mut Painter, lamp: &Lamp, i: usize, pieces: &[Piece], sc: f64) {
     let l = lamp.foot;
     let mut one = |c: &Piece, m: f64, soft: f64| {
-        let pa = [l[0] + (c.a[0] - l[0]) * m, l[1] + (c.a[1] - l[1]) * m];
-        let pb = [l[0] + (c.b[0] - l[0]) * m, l[1] + (c.b[1] - l[1]) * m];
+        // thrown away from the lamp's foot as far as the card is held back, but never further than its cap
+        let off = |q: [f64; 2]| {
+            let o = [(q[0] - l[0]) * (m - 1.0), (q[1] - l[1]) * (m - 1.0)];
+            let n = o[0].hypot(o[1]);
+            let k = if n > c.cap { c.cap / n } else { 1.0 };
+            [q[0] + o[0] * k, q[1] + o[1] * k]
+        };
+        let (pa, pb) = (off(c.a), off(c.b));
         p.line(
             [(pa[0] * sc) as f32, (pa[1] * sc) as f32],
             [(pb[0] * sc) as f32, (pb[1] * sc) as f32],

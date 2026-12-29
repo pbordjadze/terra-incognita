@@ -69,6 +69,10 @@ pub struct Penguins {
     together: bool,
     /// the splashes of the ones running back into the sea: across, distance, when (s)
     pub splash: Vec<[f64; 3]>,
+    /// where the penguins startled this moment are (across, distance)
+    scared: Vec<[f64; 2]>,
+    /// time before another startled call is heard: a group's fright is one call, not a pile of them
+    alarm: f64,
 }
 
 impl Default for Penguins {
@@ -90,6 +94,8 @@ impl Penguins {
             call: 0.0,
             together: true,
             splash: Vec::with_capacity(16),
+            scared: Vec::with_capacity(MAX),
+            alarm: 0.0,
         }
     }
 
@@ -161,6 +167,15 @@ impl Penguins {
         }
         let dark = e.light < 0.32 || !e.wait;
         let ready = self.ready(together);
+        self.alarm = (self.alarm - dt).max(0.0);
+        // the ones just startled: those near them on the beach take fright with them
+        self.scared.clear();
+        self.scared.extend(
+            self.p
+                .iter()
+                .filter(|q| q.s == State::Flee && q.t < 1.2)
+                .map(|q| [q.x, q.d]),
+        );
         let mut stepped = [0.0f32; 2];
         let mut steps = 0;
         let mut i = 0;
@@ -232,16 +247,7 @@ impl Penguins {
         let edge = world::SHORE - world::wash(e.t, q.x);
         let p3 = [q.x, q.d, world::ground(q.d)];
         q.walking = false;
-        let lit = e.lit(p3, 1.0);
-        if lit && matches!(q.s, State::Gather | State::Cross) {
-            let (s, _) = e.view.px(p3);
-            self.ev.push(Ev::Alarm {
-                pan: (s[0] / e.view.w * 2.0 - 1.0) as f32,
-            });
-            q.s = State::Flee;
-            q.t = 0.0;
-            q.wet = false;
-        }
+        self.fright(q, e, p3);
         match q.s {
             State::Swim => {
                 // bobbing beyond the breakers, drifting
@@ -270,7 +276,7 @@ impl Penguins {
                 // it stops, turns about to face the sea, and waddles back down the beach as fast as it
                 // can, into the water with a splash
                 if q.t > TURN {
-                    walk(q, [q.x + q.side() * 0.3, q.d + 2.0], 2.2, dt);
+                    walk(q, [q.x + q.side() * 0.4, q.d + 2.0], 3.0, dt);
                 }
                 if q.d > edge && !q.wet {
                     q.wet = true;
@@ -284,7 +290,7 @@ impl Penguins {
                 }
                 if q.d > edge + 1.5 {
                     q.s = State::Swim;
-                    q.shy = 6.0;
+                    q.shy = 9.0;
                     q.t = 0.0;
                 }
             }
@@ -296,6 +302,28 @@ impl Penguins {
             }
         }
         true
+    }
+
+    /// In the light, or at its edge, a penguin on the beach takes fright; and a neighbour's fright is
+    /// catching.
+    fn fright(&mut self, q: &mut Penguin, e: &Env, p3: [f64; 3]) {
+        let lit = e.lit(p3, 1.3);
+        let caught = self
+            .scared
+            .iter()
+            .any(|o| (o[0] - q.x).hypot(o[1] - q.d) < 2.2);
+        if (lit || caught) && matches!(q.s, State::Gather | State::Cross) {
+            if lit && self.alarm <= 0.0 {
+                self.alarm = 0.6;
+                let (s, _) = e.view.px(p3);
+                self.ev.push(Ev::Alarm {
+                    pan: (s[0] / e.view.w * 2.0 - 1.0) as f32,
+                });
+            }
+            q.s = State::Flee;
+            q.t = 0.0;
+            q.wet = false;
+        }
     }
 
     /// One step up the beach; false once it is home.
@@ -378,7 +406,7 @@ impl Penguins {
 }
 
 /// How long a startled penguin takes to turn about before it runs (s).
-pub const TURN: f64 = 0.75;
+pub const TURN: f64 = 0.5;
 /// How long a splash hangs in the air (s).
 pub const SPLASH: f64 = 0.8;
 

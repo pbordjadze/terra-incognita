@@ -116,7 +116,10 @@ struct Pipe {
 impl Pipe {
     fn tick(&mut self, sr: f32, noise: f32) -> f32 {
         let dt = 1.0 / sr;
-        let attack = if self.stop == Stop::Pedal {
+        // the torch's keys are eased down, so the light comes on without a knock
+        let attack = if self.torch {
+            0.16
+        } else if self.stop == Stop::Pedal {
             0.035
         } else {
             0.022
@@ -140,7 +143,9 @@ impl Pipe {
         }
         // the pipe's chiff as it speaks: a breath at its upper partials
         let ch = (1.0 - self.age / 0.05).max(0.0);
-        let ch = self.chiff.tick(noise, self.hz * 3.0, 0.8, sr).band * ch * 0.25;
+        let ch = self.chiff.tick(noise, self.hz * 3.0, 0.8, sr).band
+            * ch
+            * if self.torch { 0.0 } else { 0.25 };
         let tr = if self.trem {
             0.72 + 0.28 * voice::sine(self.age * 6.2)
         } else {
@@ -153,7 +158,7 @@ impl Pipe {
     }
 }
 
-const VOICES: usize = 20;
+const VOICES: usize = 28;
 
 /// A key pressed later: a run's next note.
 #[derive(Clone, Copy, Debug)]
@@ -262,13 +267,13 @@ impl Organ {
 
     fn play(&mut self, p: Pipe) {
         if self.pipes.len() >= VOICES {
-            // the oldest key gives way, never the torch's
+            // the quietest key gives way (so no sounding pipe is cut off with a click), never the torch's
             if let Some((i, _)) = self
                 .pipes
                 .iter()
                 .enumerate()
                 .filter(|(_, p)| !p.torch)
-                .max_by(|a, b| a.1.age.total_cmp(&b.1.age))
+                .min_by(|a, b| (a.1.level * a.1.amp).total_cmp(&(b.1.level * b.1.amp)))
             {
                 self.pipes.swap_remove(i);
             }
@@ -329,7 +334,7 @@ impl Organ {
                         (Stop::Flute, 20, 0.05),
                         (Stop::Flute, 18, 0.07),
                     ];
-                    self.run(&notes, 0.07, 0.2, pan, false);
+                    self.run(&notes, 0.07, 0.12, pan, false);
                 }
                 Hit::Off { pan } => {
                     let notes = [(Stop::Flute, 13, 0.06), (Stop::Flute, 15, 0.1)];

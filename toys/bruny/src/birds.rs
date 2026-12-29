@@ -7,7 +7,7 @@
 use crate::world::{self, Rng, View};
 
 /// The most birds in the air at once (the colony is over ten thousand; these are the ones in view).
-pub const MAX: usize = 190;
+pub const MAX: usize = 90;
 
 /// A burrow's mouth in the dune: how far across the screen (-1..1 of the half width there) and how far
 /// away (m).
@@ -75,6 +75,17 @@ pub struct Bird {
     pub flap: f64,
     beats: f64,
     next_beat: f64,
+}
+
+impl Bird {
+    /// Seconds in its state.
+    pub fn age(&self) -> f64 {
+        self.t
+    }
+    /// How long after landing it is in its burrow (s): long enough to be seen standing, shuffling, going in.
+    pub fn home_at(&self) -> f64 {
+        2.2 + 0.9 * (self.seed % 1.0)
+    }
 }
 
 /// What the birds did this step, for the sound.
@@ -193,7 +204,7 @@ impl Birds {
         let r = &mut self.rng;
         // most wheel well out; some sweep close past the boardwalk
         let u = r.f();
-        let d = 9.0 + 86.0 * u * u;
+        let d = 12.0 + 83.0 * u * u;
         let hw = e.view.half_width(d);
         b.centre = [r.range(-0.9, 0.9) * hw, d];
         b.radius = r.range(6.0, 26.0);
@@ -327,11 +338,11 @@ impl Birds {
                 // a shuffle: they are clumsy on land
                 let wob = (e.t * 9.0 + b.seed).sin();
                 b.p[0] += wob * 0.25 * dt;
-                if going_in && b.t > 0.7 + 0.6 * (b.seed % 1.0) {
+                if going_in && b.t > b.home_at() {
                     self.home += 1;
                     return false;
                 }
-                if !going_in && b.t > 0.9 {
+                if !going_in && b.t > 1.4 {
                     let (q, _) = e.view.px(b.p);
                     self.ev.push(Ev::Off {
                         pan: (q[0] / e.view.w * 2.0 - 1.0) as f32,

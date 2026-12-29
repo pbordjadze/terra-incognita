@@ -147,27 +147,34 @@ impl Bruny {
             .map(|tc| tc.at)
             .unwrap_or([w * 0.5, h * 0.8]);
         let glow = self.glow.v as f64;
+        // the hands behind the screen carry each lamp slowly along, each at its own pace, so its coloured
+        // light moves behind the cards and their shadows swing round
+        let wt = if self.still { 0.0 } else { self.t };
+        let sweep = |rate: f64, ph: f64, by: f64| 0.5 + by * (wt * rate + ph).sin();
         let lamps = [
             Lamp {
-                foot: [w * 0.16, h * 0.05],
+                foot: [
+                    w * sweep(0.11, 4.4, 0.38),
+                    h * (0.07 + 0.04 * (wt * 0.07).sin()),
+                ],
                 size: h * 0.18,
                 on: (0.36 + 0.75 * l) * flick(0.0),
                 color: [0.22, 0.34, 1.0],
             },
             Lamp {
-                foot: [w * 0.62, h * (world::YH - edge - 0.06)],
+                foot: [w * sweep(0.083, 0.6, 0.34), h * (world::YH - edge - 0.06)],
                 size: h * 0.12,
                 on: 1.15 * flick(1.0),
                 color: [1.0, 0.42, 0.42],
             },
             Lamp {
-                foot: [w * 0.88, h * 0.5],
+                foot: [w * sweep(0.097, 1.2, 0.4), h * 0.5],
                 size: h * 0.12,
                 on: (0.36 + 0.6 * l) * flick(2.0),
                 color: [0.08, 0.66, 0.58],
             },
             Lamp {
-                foot: [w * 0.2, h * 0.86],
+                foot: [w * sweep(0.071, 3.7, 0.4), h * 0.86],
                 size: h * 0.14,
                 on: (0.46 + 0.6 * l) * flick(3.0),
                 color: [1.0, 0.78, 0.5],
@@ -176,8 +183,8 @@ impl Bruny {
                 foot: torch,
                 size: h * 0.03,
                 on: 1.0 * glow * flick(4.0),
-                // a gold gel: the torch is one more coloured lamp behind the screen
-                color: [1.0, 0.72, 0.3],
+                // a plain white lamp, the one with no gel: the torch
+                color: [0.92, 0.96, 1.0],
             },
         ];
         lamps::Frame {
@@ -402,8 +409,8 @@ impl Toy for Bruny {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Dusk at the Neck, on Bruny Island, Tasmania. Shearwaters wheel in from the sea and drop to their burrows in the dunes.",
-            "Little penguins wait in the surf for last light, then cross the beach in small groups. What sends them back?",
-            "White light. Hold to shine a torch. The rules are above.",
+            "Little penguins wait in the surf for last light, then cross the beach in small groups.",
+            "A white light sends them back to the sea. Hold to shine a torch. The rules are above.",
         ]))
     }
 
@@ -444,7 +451,7 @@ fn museum() -> Vec<info::Exhibit> {
             "https://centerforvisualmusic.org/CKSLAexc.htm",
         ),
         Exhibit::sound(
-            "The light plays' music",
+            "Music for the light plays",
             "Ludwig Hirschfeld-Mack, Weimar, 1923",
             "He wrote his own music for the plays, played as the colours moved. Here a small organ, each lamp holding a note.",
         )
@@ -464,7 +471,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "The Neck, Bruny Island, Tasmania",
             "Boardwalks and a viewing platform on the dunes",
-            "Come from September to February, before dusk. Wear dark clothes, keep three metres from the burrows, and bring only a dim red light.",
+            "The sand neck joining North and South Bruny. Penguins and shearwaters nest in its dunes, and people watch them come in from the boardwalk in the dark.",
         )
         .see(
             "Read about it",

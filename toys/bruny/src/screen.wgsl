@@ -43,9 +43,11 @@ fn wash(t: f32, x: f32) -> f32 {
 fn beam(i: i32, px: vec2<f32>, h: f32) -> f32 {
   let l = u.v[4 + i];
   let d = length(px - l.xy) / h;
-  return l.w * (0.55 + 0.45 * exp(-d * d * 3.0));
+  return l.w * (0.42 + 0.58 * exp(-d * d * 4.0));
 }
 fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
+// a card's edge as cut: the shadow picture's soft edge drawn back to a crisp one
+fn crisp(s: f32) -> f32 { return smoothstep(0.12, 0.88, s); }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let size = u.v[0].xy;
@@ -61,11 +63,11 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
   let stars = u.v[3].z;
   let px1 = 1.0 / h;
   // the shadow pictures: what each lamp's light gets through the cards
-  let s0 = textureSampleLevel(sh0, samp, i.uv, 0.0).r;
-  let s1 = textureSampleLevel(sh1, samp, i.uv, 0.0).r;
-  let s2 = textureSampleLevel(sh2, samp, i.uv, 0.0).r;
-  let s3 = textureSampleLevel(sh3, samp, i.uv, 0.0).r;
-  let s4 = textureSampleLevel(sh4, samp, i.uv, 0.0).r;
+  let s0 = crisp(textureSampleLevel(sh0, samp, i.uv, 0.0).r);
+  let s1 = crisp(textureSampleLevel(sh1, samp, i.uv, 0.0).r);
+  let s2 = crisp(textureSampleLevel(sh2, samp, i.uv, 0.0).r);
+  let s3 = crisp(textureSampleLevel(sh3, samp, i.uv, 0.0).r);
+  let s4 = crisp(textureSampleLevel(sh4, samp, i.uv, 0.0).r);
 
   // where the stencils' edges fall on this column
   let xm = (px.x - size.x * 0.5) / h;            // across, in heights
@@ -149,7 +151,7 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
   c += dune * L3 * 0.52 * ripple * grain;
   c += dune * (L0 * 0.16 + L2 * 0.1);
 
-  // the torch: one more coloured lamp behind the screen, small and near, its round lens a pool of gold
+  // the torch: one more lamp behind the screen, small and near, the one with no gel: a pool of white light
   let tr = u.v[2].z;
   if (tr > 0.0) {
     // the beam lies along the sand, so its pool is wider than it is deep, hottest in the middle
@@ -162,10 +164,10 @@ fn col(i: i32) -> vec3<f32> { return u.v[9 + i].xyz; }
     let under_t = beach * ribs * grain + sea * (0.35 + 0.9 * slats) + dune * ripple * grain + sky * 0.6;
     let on = u.v[8].w;
     c += col(4) * on * s4 * (pool + halo) * under_t;
-    // the light round the cards' edges that face the lamp: a gold rim where the card is dark and its
+    // the light round the cards' edges that face the lamp: a white rim where the card is dark and its
     // neighbour toward the torch is lit
     let toward = normalize(u.v[2].xy - px + vec2(0.001, 0.0)) * 2.5 * ppp / size;
-    let lit_there = textureSampleLevel(sh4, samp, i.uv + toward, 0.0).r;
+    let lit_there = crisp(textureSampleLevel(sh4, samp, i.uv + toward, 0.0).r);
     let rim = max(lit_there - s4, 0.0) * exp(-td * td * 0.5);
     c += col(4) * on * rim * 1.3;
   }

@@ -113,21 +113,22 @@ the front of a translucent screen in a dark room, lit from behind by five lamps,
 its own stencil: an ultramarine lamp through the sky's card, a rose lamp through a slot whose lower edge is
 a second card (the Earth's shadow) that rises as the light falls, an ultramarine-green lamp through a
 slatted card that slides toward the shore (the swells), a warm lamp through the beach's and the dune's
-cards, and the torch, a small lamp behind a gold gel whose round lens is the finger's pool (the gel is the screen's; on the beach it stands for a
-white torch). No lamp lights
+cards, and the torch, a small lamp with no gel, white, whose pool is the finger's. The hands behind the
+screen carry the four coloured lamps slowly along, each at its own pace, so their light moves behind the
+cards and the cards' shadows swing round. No lamp lights
 one stencil alone: the sky's, the sea's and the sand's lamps stand at different corners and each spills
 onto the others' fields. Every bird, penguin and grass blade is a cut card held close in front of the
 screen: the card itself is one crisp black shape, and the sky's lamp, the sand's lamp and the torch, which
 stand off to the side, each throw a crisp shadow of it onto the screen behind, offset away from the lamp
 as far as the card is held from the screen (a point source's shadow, scaled about the lamp's foot by
 D / (D - z)) and filled by the other lamps' colours: a penguin on the beach throws a cold shadow up the
-sand, a shearwater overhead a dark one across the sky. The torch also leaves a gold rim on the edges of
+sand, a shearwater overhead a dark one across the sky. The torch also leaves a white rim on the edges of
 the cards that face it. The dimming lamps are the evening; moving the hand-held torch moves its shadows. The screen's plain weave and the bulbs' faint flicker are there; there is no
 camera, no film grain and no frame rate of its own, since the plays were performed live.
 
 Ours, not attested: the number of lamps and their colours (Yamane says coloured filters and electric bulbs,
 not which), a stencil per lamp, the birds as figures at all (his plays were abstract colour-forms), cards
-held at different depths to throw offset shadows (ours is the geometry of a shadow), the pinholes for stars, and the warm and cold shadow pairs as a principle (a summary
+held at different depths to throw offset shadows (ours is the geometry of a shadow), the pinholes for stars, the penguins drawn 2.4 times and the shearwaters 1.5 to 1.6 times larger than life (to read on a phone), and the warm and cold shadow pairs as a principle (a summary
 of a source we could not open says he noticed them; we use only the optics).
 
 ## The sound
