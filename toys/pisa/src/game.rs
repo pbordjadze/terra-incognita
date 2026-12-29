@@ -34,6 +34,8 @@ pub const CALL_S: f32 = 2.6;
 pub const PLAYERS: usize = 4;
 /// The centuries from the bell chamber (1372) to the tower's saving (2001), seconds.
 pub const AGES_S: f32 = 6.5;
+/// The dawn at the centuries' end (the tower saved), seconds before it.
+pub const DAWN_S: f32 = 2.0;
 /// The clay's creep under the south side through them (radians a second): left to itself, a tower
 /// finished leaning a few degrees is carried past where the ground gives; a few drills under the north
 /// side hold it, as they did in 1999.
@@ -127,8 +129,11 @@ pub struct Game {
     /// Seconds into this round, and rounds begun.
     pub t: f32,
     pub round: u32,
-    /// The days the sky has turned (it turns fast through the century's pause).
-    pub days: f32,
+    /// How dark the sky is (0 day, 1 night): it dims through the century's pause and falls to one
+    /// slow night through the centuries, eased, never flickering.
+    pub night: f32,
+    /// How far the moon has crossed the night sky (0 to 1).
+    pub moon: f32,
     pub happened: Vec<Happened>,
     tapped: u32,
     /// This curtain has a call: the round just played left its mark.
@@ -147,7 +152,8 @@ impl Game {
             colour: 0,
             t: 0.0,
             round: 0,
-            days: 0.3,
+            night: 0.0,
+            moon: 0.0,
             happened: Vec::with_capacity(32),
             tapped: 0,
             called: false,
@@ -255,6 +261,26 @@ impl Game {
         self.standing() && self.tower.drill(side)
     }
 
+    /// The sky's one slow evening: a dimming through the century's pause, then through the centuries a
+    /// dusk, a moonlit night and, near the end, a dawn (2001); a fall keeps the sky as it is, and behind
+    /// the curtain it comes back to day. Eased over seconds, so the whole sky never flashes.
+    fn dusk(&mut self, dt: f32) {
+        let (aim, tau) = match self.phase {
+            Phase::Lay { .. } => (0.0, 1.2),
+            Phase::Pause { .. } => (0.45, 0.9),
+            Phase::Ages { t } if t < AGES_S - DAWN_S => (1.0, 1.3),
+            Phase::Ages { .. } => (0.15, 1.1),
+            Phase::Fall { .. } => (self.night, 1.0),
+            Phase::Curtain { .. } => (0.0, 0.6),
+        };
+        self.night += (aim - self.night) * (1.0 - (-dt / tau).exp());
+        if self.night > 0.5 {
+            self.moon = (self.moon + dt * 0.11).min(1.0);
+        } else if self.night < 0.1 {
+            self.moon = 0.0;
+        }
+    }
+
     pub fn step(&mut self, dt: f32) {
         let dt = dt.clamp(0.0, 0.1);
         self.t += dt;
@@ -262,17 +288,7 @@ impl Game {
         self.bend += (self.aim() - self.bend) * k;
         let paused = matches!(self.phase, Phase::Pause { .. });
         let ages = matches!(self.phase, Phase::Ages { .. });
-        // two days and nights through the century's pause, and three through the centuries, so the sky
-        // comes back to the same hour (no faster: the whole sky darkening and lightening more often reads as
-        // flashing)
-        self.days += dt
-            * if paused {
-                2.0 / PAUSE_S
-            } else if ages {
-                3.0 / AGES_S
-            } else {
-                0.006
-            };
+        self.dusk(dt);
         self.tower.creep = if ages { CREEP } else { 0.0 };
         self.phase = match self.phase {
             Phase::Lay { t } => self.lay(t + dt),
