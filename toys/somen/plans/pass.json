@@ -1,0 +1,5 @@
+{ "_": "Passed between three players by touch: each round's tray is shown in the middle and kept on the bench in its player's pattern (stripes, dots, checks); the next round is the next player's, started by a touch.", "size": [590, 1278], "ppp": 1.5, "seconds": 120, "fps": 20,
+  "events": [ { "t": 0.5, "drag": [[300, 800], [300, 860]], "for": 0.5 }, { "t": 4.0, "drag": [[300, 800], [300, 700]], "for": 0.5 },
+    { "t": 44.0, "drag": [[300, 800], [300, 700]], "for": 0.5 },
+    { "t": 82.0, "drag": [[300, 800], [300, 860]], "for": 0.5 } ],
+  "shots": [{ "t": 42.0, "name": "one" }, { "t": 80.0, "name": "two" }, { "t": 118.0, "name": "three" }] }

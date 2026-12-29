@@ -1,0 +1,3 @@
+{ "audio": true, "_": "Tilt only: a lean right steepens the flume and the water and the tune run faster; a lean left flattens it and the guests' chopsticks start to catch.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 30,
+  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] }, { "t": 1.0, "gravity": [0.2, -0.6, -0.77], "for": 0.6 }, { "t": 5.0, "gravity": [-0.2, -0.6, -0.77], "for": 0.6 } ],
+  "shots": [{ "t": 0.9, "name": "held" }, { "t": 4.5, "name": "right" }, { "t": 9.5, "name": "left" }] }
