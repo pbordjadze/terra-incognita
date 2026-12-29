@@ -37,12 +37,23 @@ pub const DRIFT_CLEAR: f64 = 0.16;
 pub const DRIFT_CLOUD: f64 = 1.25;
 /// How fast a beetle that can't hold its line still turns where it is steered (a share of `TURN`).
 pub const HAZY: f64 = 0.35;
+/// A ball is rolled away from the pile: steered back toward it, a beetle turns no further than this from
+/// straight out (radians).
+pub const OUTWARD: f64 = 1.6;
+/// Playing gently, the chance a dance of the veld's player takes no bearing for home.
+pub const ASTRAY: f64 = 0.8;
+/// A player's beetle rolls on by itself this long once their finger lifts, then stops to dance on its ball
+/// and waits for them (seconds).
+pub const COAST_S: f64 = 1.5;
 /// A drift past this sets a beetle dancing again (radians).
 pub const LOST: f64 = 0.55;
 /// A dance (seconds): the real ones at the pile last about 5.7 s, here shortened for a game.
 pub const DANCE_S: f64 = 0.55;
 /// The round's first dance, on top of the fresh ball at the pile, is shown longer (seconds).
 pub const DANCE_FIRST: f64 = 1.1;
+/// In a match's count-in, the ball is patted into shape in this long, then the beetle climbs it and
+/// dances to the go (seconds).
+pub const COUNT_SHAPE: f64 = 0.4;
 /// The veld's own player doesn't raid for this long after the go: the round opens with both rolling
 /// (seconds).
 pub const OPENING_S: f64 = 2.2;
@@ -52,7 +63,7 @@ pub const PATH: usize = 400;
 pub const TAP_PUSH: f64 = 0.15;
 pub const WRESTLE_S: f64 = 4.0;
 pub const DAZE_S: f64 = 0.9;
-/// A round with no ball home by then is drawn (seconds).
+/// A round with no ball home by then goes to the ball nearer home (seconds).
 pub const ROUND_S: f64 = 45.0;
 /// Most balls on the veld at once.
 pub const BALLS: usize = 5;
@@ -120,6 +131,11 @@ pub struct Game {
     /// Each seat's rolled path this round (points), and the bearing its last dance took.
     pub paths: [Vec<[f64; 2]>; 2],
     pub bearings: [Bearing; 2],
+    /// The veld plays a seat no finger has played in a match gently, so one person alone can beat it
+    /// (`ai.rs`); before anyone touches it plays both at its best.
+    pub weak: bool,
+    /// The beetles are up on their balls dancing through the count-in (`count_in`), and set off at the go.
+    pub counted: bool,
     rng: u64,
 }
 
@@ -176,6 +192,8 @@ impl Game {
                 angle: 0.0,
                 age: 1e3,
             }; 2],
+            weak: false,
+            counted: false,
             rng: seed | 1,
         };
         g.reset();
@@ -193,6 +211,7 @@ impl Game {
         self.reset();
         for (b, h) in self.beetles.iter_mut().zip(humans) {
             b.human = h;
+            b.finger = None;
         }
     }
 
@@ -243,8 +262,11 @@ impl Game {
             ];
             self.balls
                 .push(Ball::new(p, BALL_R * self.u * 0.35, Some(i)));
-            let b = &mut self.beetles[i];
-            let human = b.human;
+            // (who plays it, and a finger still down on it, carry over to the fresh round)
+            let (human, finger, idle) = {
+                let b = &self.beetles[i];
+                (b.human, b.finger, b.idle)
+            };
             let raider = self.rand() < 0.2;
             let b = &mut self.beetles[i];
             *b = Beetle {
@@ -256,11 +278,14 @@ impl Game {
                 facing: away + std::f64::consts::PI,
                 doing: Doing::Shaping,
                 human,
+                finger,
+                idle,
                 ..Beetle::default()
             };
             b.place_behind(&self.balls[i], self.u);
         }
         self.trails.clear();
+        self.counted = false;
         for (path, b) in self.paths.iter_mut().zip(self.bearings.iter_mut()) {
             path.clear();
             b.age = 1e3;
@@ -276,9 +301,12 @@ impl Game {
         }
     }
 
-    /// The count-in: the balls patted into shape a beat at a time (`grown` 0..1).
-    pub fn shape(&mut self, grown: f64, dt: f64) {
-        let r = BALL_R * self.u * (0.35 + 0.65 * grown.clamp(0.0, 1.0));
+    /// The count-in, `s` seconds into it: each beetle pats its ball into shape and, from the first beat on,
+    /// climbs it and dances, so the dance is under way while the count runs and the go sets them rolling.
+    pub fn count_in(&mut self, s: f64, dt: f64) {
+        let grown = (s / COUNT_SHAPE).clamp(0.0, 1.0);
+        let r = BALL_R * self.u * (0.35 + 0.65 * grown);
+        let up = self.on[DANCE] && s >= COUNT_SHAPE;
         for i in 0..2 {
             if let Some(k) = self.beetles[i].ball {
                 if let Some(b) = self.balls.get_mut(k) {
@@ -290,11 +318,63 @@ impl Game {
                 .and_then(|k| self.balls.get(k))
                 .copied();
             let b = &mut self.beetles[i];
-            b.gait += dt * 6.0;
-            if let Some(ball) = ball {
-                b.place_behind(&ball, self.u);
+            if up {
+                if !matches!(b.doing, Doing::Dancing { .. }) {
+                    b.doing = Doing::Dancing { left: 1e3 };
+                    self.heard.dance[i] += 1;
+                    self.counted = true;
+                }
+                let b = &mut self.beetles[i];
+                b.spin += dt * 9.0;
+                b.gait += dt * 12.0;
+                if let Some(ball) = ball {
+                    b.p = ball.p;
+                }
+            } else {
+                b.gait += dt * 6.0;
+                if let Some(ball) = ball {
+                    b.place_behind(&ball, self.u);
+                }
             }
         }
+    }
+
+    /// A finger lands for seat `i` at `p`: its beetle's bearing turns that way at once (as far as a ball
+    /// can be turned back toward the pile), so even a tap lifted at once steers it.
+    pub fn aim_at(&mut self, i: usize, p: [f64; 2]) {
+        let Some(from) = self.beetles[i]
+            .ball
+            .and_then(|k| self.balls.get(k))
+            .map(|b| b.p)
+        else {
+            return;
+        };
+        if dist(from, p) < 14.0 * self.u {
+            return;
+        }
+        let m = self.middle();
+        let mut a = angle_to(from, p);
+        if dist(from, m) > 1.0 {
+            let out = angle_to(m, from);
+            a = out + turn(out, a).clamp(-OUTWARD, OUTWARD);
+        }
+        self.beetles[i].bearing = a;
+    }
+
+    /// The round's leader: the seat whose ball has least still to go (none if neither has a ball; dead
+    /// level, either, by chance).
+    pub fn leader(&mut self) -> Option<usize> {
+        let (a, b) = (self.to_go(0), self.to_go(1));
+        if !(a.is_finite() || b.is_finite()) {
+            return None;
+        }
+        Some(if a < b {
+            0
+        } else if b < a {
+            1
+        } else {
+            (self.rand() < 0.5) as usize
+        })
     }
 
     /// The round is on: each beetle climbs its ball and dances first.
@@ -302,10 +382,17 @@ impl Game {
         for b in self.balls.iter_mut() {
             b.r = BALL_R * self.u;
         }
+        let counted = std::mem::take(&mut self.counted);
         for i in 0..2 {
+            // danced through the count-in: it reads its bearing and is off at the go
+            let left = if counted { 0.0 } else { DANCE_FIRST };
+            if counted && self.on[DANCE] {
+                self.beetles[i].doing = Doing::Dancing { left };
+                continue;
+            }
             self.start_dance(i);
             if let Doing::Dancing { .. } = self.beetles[i].doing {
-                self.beetles[i].doing = Doing::Dancing { left: DANCE_FIRST };
+                self.beetles[i].doing = Doing::Dancing { left };
             }
         }
         self.opening = OPENING_S;
@@ -313,7 +400,10 @@ impl Game {
 
     pub fn start_dance(&mut self, i: usize) {
         if self.on[DANCE] {
-            self.beetles[i].doing = Doing::Dancing { left: DANCE_S };
+            // (the veld's player, playing gently, dances longer)
+            let slow = self.weak && !self.beetles[i].human;
+            let left = if slow { DANCE_S * 1.8 } else { DANCE_S };
+            self.beetles[i].doing = Doing::Dancing { left };
             self.heard.dance[i] += 1;
         } else {
             // no dance, no bearing taken from the sky: it sets off as it happens to face
@@ -504,6 +594,8 @@ impl Game {
 
     /// The seat whose ball, rolled by its own beetle, is in its home strip.
     fn scored(&mut self) -> Option<usize> {
+        // (both home in the same step: the deeper in, else either, by chance)
+        let mut best: Option<(usize, f64)> = None;
         for i in 0..2 {
             let Some(k) = self.beetles[i].ball else {
                 continue;
@@ -514,15 +606,25 @@ impl Game {
             ) {
                 continue;
             }
-            let p = self.balls[k].p;
-            if self.depth(i, p) < HOME * self.u {
-                self.balls[k].home = true;
-                self.beetles[i].doing = Doing::Home;
-                self.heard.home += 1;
-                return Some(i);
+            let depth = self.depth(i, self.balls[k].p);
+            if depth < HOME * self.u {
+                let deeper = match best {
+                    None => true,
+                    Some((_, d)) if (d - depth).abs() < 1e-9 => self.rand() < 0.5,
+                    Some((_, d)) => depth < d,
+                };
+                if deeper {
+                    best = Some((i, depth));
+                }
             }
         }
-        None
+        let (i, _) = best?;
+        if let Some(k) = self.beetles[i].ball {
+            self.balls[k].home = true;
+        }
+        self.beetles[i].doing = Doing::Home;
+        self.heard.home += 1;
+        Some(i)
     }
 
     /// A ball fresh from the pile for beetle `i` (an old loose one goes if the veld is full).

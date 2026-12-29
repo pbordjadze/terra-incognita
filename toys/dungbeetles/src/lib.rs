@@ -12,43 +12,30 @@
 
 pub mod ai;
 pub mod beetle;
+pub mod duel;
 pub mod game;
 pub mod ink;
 pub mod plate;
 pub mod sound;
 
 use beetle::Doing;
-use game::Game;
-use ink::{Cheer, Score};
+use duel::Duel;
+use ink::Score;
 use plate::Plate;
 use sound::Sound;
-use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
+use toy_kit::rounds::Match;
 use toy_kit::switches::Switch;
-use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
+use toy_kit::{info, Ctx, Haptic, PointerEvent, Synth, Toy};
 
 /// Near Vryburg (lon, lat).
 pub const PLACE: (f64, f64) = (24.73, -26.96);
 
 pub struct DungBeetles {
-    game: Game,
+    duel: Duel,
     plate: Plate,
     sound: Sound,
-    m: Match,
     t: f64,
-    /// Ready: seconds since a ball came home in the veld's own game, before it starts again
-    rest: Option<f64>,
-    /// the last round's winner, dancing on
-    dancer: Option<usize>,
-    round_no: u32,
-    /// the round or match just won, for the ink's beat
-    cheer: Option<Cheer>,
-    /// Ready: the veld's own match, kept in the rings as a real one is
-    veld_score: [u32; 2],
 }
-
-/// How long the veld's own game rests after a round, and after its match (seconds).
-const REST_S: f64 = 2.4;
-const REST_WON_S: f64 = 4.5;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Saved {
@@ -62,66 +49,38 @@ fn points(ctx: &Ctx) -> [f64; 2] {
 }
 
 impl DungBeetles {
-    fn fresh_round(&mut self) {
-        self.game.reset();
-        self.round_no = self.round_no.wrapping_add(1);
-        self.plate.seed = self.round_no.wrapping_mul(2654435761) ^ 0x5eed;
-        self.plate.fresh = true;
-        self.dancer = None;
-        self.cheer = None;
-        // a cloud comes over at some point in about half the rounds
-        if !self.game.cloud.up {
-            self.game.next_cloud = 2.0 + 12.0 * self.game.rand();
+    /// Play what the duel cued: its sound's strikes, the hand's taps, a fresh plate.
+    fn cue(&mut self, ctx: &mut Ctx) {
+        let c = self.duel.take_cues();
+        let e = &self.sound.0;
+        e.beat.add(c.beat as f32);
+        e.pat.add(c.pat as f32);
+        e.cap.add(c.cap as f32);
+        e.won.add(c.won as f32);
+        if c.firm {
+            ctx.feel(Haptic::Firm);
+        } else if c.thud {
+            ctx.feel(Haptic::Thud);
+        } else if c.tick {
+            ctx.feel(Haptic::Tick);
         }
-    }
-
-    fn events(&mut self, ctx: &mut Ctx) {
-        for ev in self.m.take_events() {
-            match ev {
-                Event::Started(_) => {
-                    self.veld_score = [0, 0];
-                    self.fresh_round();
-                }
-                Event::Beat(_) => {
-                    self.sound.0.beat.add(1.0);
-                    self.sound.0.pat.add(1.0);
-                }
-                Event::Go => {
-                    self.game.go();
-                    self.sound.0.cap.add(1.0);
-                    ctx.feel(Haptic::Tick);
-                }
-                Event::Point(o) | Event::Won(o) => {
-                    let big = matches!(ev, Event::Won(_));
-                    self.sound.0.cap.add(1.0);
-                    if big {
-                        self.sound.0.won.add(1.0);
-                    }
-                    if let Outcome::Seat(i) = o {
-                        self.dancer = Some(i);
-                        self.cheer = Some(Cheer {
-                            seat: i,
-                            age: 0.0,
-                            big,
-                        });
-                    }
-                    ctx.feel(Haptic::Firm);
-                }
-                _ => {}
-            }
+        if c.fresh {
+            self.plate.seed = self.duel.round_no.wrapping_mul(2654435761) ^ 0x5eed;
+            self.plate.fresh = true;
         }
     }
 
     /// Tell the sound what the game did this step.
     fn hear(&mut self) {
         let e = &self.sound.0;
-        let h = std::mem::take(&mut self.game.heard);
+        let g = &mut self.duel.game;
+        let h = std::mem::take(&mut g.heard);
         for i in 0..2 {
             e.clack[i].add(h.clack[i] as f32);
-            let b = &self.game.beetles[i];
+            let b = &g.beetles[i];
             let rolling = matches!(b.doing, Doing::Rolling) as u8 as f32;
             e.roll[i].set(rolling);
-            let dancing = matches!(b.doing, Doing::Dancing { .. }) || self.dancer == Some(i);
+            let dancing = matches!(b.doing, Doing::Dancing { .. }) || self.duel.dancer == Some(i);
             e.dance[i].set(if dancing { 1.0 } else { 0.0 });
         }
         e.flung.add(h.flung as f32);
@@ -129,65 +88,21 @@ impl DungBeetles {
         e.home.add(h.home as f32);
         e.took.add(h.took as f32);
         e.pat.add(h.pat as f32);
-        e.cloud.set(self.game.cover as f32);
-        let running =
-            matches!(self.m.stage(), Stage::Playing { .. } | Stage::Ready) && self.rest.is_none();
+        e.cloud.set(g.cover as f32);
+        use toy_kit::rounds::Stage;
+        let running = matches!(self.duel.m.stage(), Stage::Playing { .. } | Stage::Ready)
+            && self.duel.rest.is_none();
         e.clock.set(if running { 1.0 } else { 0.0 });
-    }
-
-    /// The veld's own game before anyone touches: a ball home rests a moment, then a fresh plate.
-    fn attract(&mut self, dt: f64) {
-        if let Some(r) = self.rest.as_mut() {
-            *r += dt;
-            let left = *r;
-            self.game.idle(dt, self.dancer);
-            let won = self
-                .veld_score
-                .iter()
-                .any(|&s| s >= self.m.rules().first_to);
-            if left > if won { REST_WON_S } else { REST_S } {
-                if won {
-                    self.veld_score = [0, 0];
-                }
-                self.rest = None;
-                self.fresh_round();
-                self.game.go();
-            }
-            return;
-        }
-        if let Some(i) = self.game.step(dt) {
-            self.rest = Some(0.0);
-            self.dancer = Some(i);
-            self.veld_score[i] = (self.veld_score[i] + 1).min(self.m.rules().first_to);
-            let big = self.veld_score[i] >= self.m.rules().first_to;
-            self.cheer = Some(Cheer {
-                seat: i,
-                age: 0.0,
-                big,
-            });
-            self.sound.0.cap.add(1.0);
-            if big {
-                self.sound.0.won.add(1.0);
-            }
-        }
     }
 }
 
 impl Toy for DungBeetles {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
-        let mut game = Game::new(points(ctx), 0x00D0_0B1E);
-        game.go();
         Ok(DungBeetles {
-            game,
+            duel: Duel::new(points(ctx), 0x00D0_0B1E),
             plate: Plate::new(ctx),
             sound: Sound::default(),
-            m: Match::new(Rules::duel()),
             t: 0.0,
-            rest: None,
-            dancer: None,
-            round_no: 0,
-            cheer: None,
-            veld_score: [0, 0],
         })
     }
 
@@ -196,104 +111,35 @@ impl Toy for DungBeetles {
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
-        self.game.resize(points(ctx));
+        self.duel.game.resize(points(ctx));
         self.plate.resize(ctx);
-        if matches!(self.m.stage(), Stage::Playing { .. } | Stage::Ready) {
-            self.game.go();
+        use toy_kit::rounds::Stage;
+        if matches!(self.duel.m.stage(), Stage::Playing { .. } | Stage::Ready) {
+            self.duel.game.go();
         }
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
-        if !(e.x.is_finite() && e.y.is_finite() && e.t.is_finite()) {
-            return;
-        }
-        let seat = self.game.seats.finger(&e);
-        let Some(i) = seat else { return };
-        let p = [e.x, e.y];
-        match e.phase {
-            Phase::Down => {
-                let b = &mut self.game.beetles[i];
-                b.human = true;
-                b.idle = 0.0;
-                if self.m.touch(e.t) {
-                    self.game.beetles[i].finger = Some(p);
-                    return;
-                }
-                // in a wrestle a touch is a push; else it steers
-                if self.game.tap(i) {
-                    ctx.feel(Haptic::Tick);
-                } else {
-                    self.game.beetles[i].finger = Some(p);
-                }
-            }
-            Phase::Move => {
-                let b = &mut self.game.beetles[i];
-                if b.finger.is_some() {
-                    b.finger = Some(p);
-                    b.idle = 0.0;
-                }
-            }
-            Phase::Up | Phase::Cancel => {
-                if self.game.seats.down_in(i) == 0 {
-                    self.game.beetles[i].finger = None;
-                }
-            }
-        }
+        self.duel.pointer(e);
+        self.cue(ctx);
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
-        let dt = if dt.is_finite() {
-            dt.clamp(0.0, 0.1)
-        } else {
-            0.0
-        };
-        self.m.update(t);
-        if let Some(c) = self.cheer.as_mut() {
-            c.age = (c.age + dt).min(1e4);
-        }
-        self.events(ctx);
-        match self.m.stage() {
-            Stage::Ready => self.attract(dt),
-            Stage::Countdown { left } => {
-                let total = self.m.rules().countdown.max(0.1);
-                let grown = ((total - left) / total * 3.0).floor() / 3.0 + 0.2;
-                self.game.shape(grown, dt);
-            }
-            Stage::Playing { for_s } => {
-                if let Some(i) = self.game.step(dt) {
-                    self.m.point(Outcome::Seat(i));
-                } else if for_s > game::ROUND_S {
-                    self.m.point(Outcome::Draw);
-                }
-                self.events(ctx);
-                if self.game.heard.flung > 0 {
-                    ctx.feel(Haptic::Thud);
-                }
-            }
-            Stage::Point { .. } | Stage::Won { .. } => self.game.idle(dt, self.dancer),
-        }
+        self.duel.update(t, dt);
+        self.cue(ctx);
         self.hear();
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        let s = self.m.scores();
-        let scores = if matches!(self.m.stage(), Stage::Ready) {
-            self.veld_score
-        } else {
-            [
-                s.first().copied().unwrap_or(0),
-                s.get(1).copied().unwrap_or(0),
-            ]
-        };
         let score = Score {
-            scores,
-            first_to: self.m.rules().first_to,
-            cheer: self.cheer,
+            scores: self.duel.scores(),
+            first_to: self.duel.m.rules().first_to,
+            cheer: self.duel.cheer,
         };
         self.plate
-            .draw(ctx, &self.game, &score, self.dancer, target);
-        self.game.trails.clear();
+            .draw(ctx, &self.duel.game, &score, self.duel.dancer, target);
+        self.duel.game.trails.clear();
     }
 
     fn synth(&mut self) -> Option<Box<dyn Synth>> {
@@ -302,8 +148,8 @@ impl Toy for DungBeetles {
 
     fn save(&self) -> Option<String> {
         serde_json::to_string(&Saved {
-            m: self.m.save(),
-            on: self.game.on,
+            m: self.duel.m.save(),
+            on: self.duel.game.on,
         })
         .ok()
     }
@@ -312,18 +158,14 @@ impl Toy for DungBeetles {
         let Ok(s) = serde_json::from_str::<Saved>(saved) else {
             return;
         };
-        self.game.on = s.on;
+        self.duel.game.on = s.on;
         if let Some(m) = Match::restored(&s.m) {
-            self.m = m;
-            self.fresh_round();
-            if !matches!(self.m.stage(), Stage::Countdown { .. }) {
-                self.game.go();
-            }
+            self.duel.restored(m);
         }
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
-        let g = &self.game;
+        let g = &self.duel.game;
         let s0 = g.seats.seat(0);
         let s1 = g.seats.seat(1);
         let d = s0.size()[1];
@@ -340,7 +182,7 @@ impl Toy for DungBeetles {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let g = &self.game;
+        let g = &self.duel.game;
         let s0 = g.seats.seat(0);
         let s1 = g.seats.seat(1);
         let [w, d] = s0.size();
@@ -413,40 +255,23 @@ impl Toy for DungBeetles {
     }
 
     fn switches(&self) -> Vec<Switch> {
-        Switch::all(&game::RULES, &self.game.on)
+        Switch::all(&game::RULES, &self.duel.game.on)
     }
 
     fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        if let Some(r) = self.game.on.get_mut(i) {
-            *r = on;
-        }
-        if i == game::STEAL && !on {
-            self.game.wrestle = None;
-            for b in self.game.beetles.iter_mut() {
-                if b.doing == Doing::Wrestling {
-                    b.doing = if b.ball.is_some() {
-                        Doing::Rolling
-                    } else {
-                        Doing::Running
-                    };
-                }
-            }
-        }
+        self.duel.set_switch(i, on);
     }
 
     fn about(&self, _ctx: &Ctx) -> Option<toy_kit::chrome::About> {
         Some(toy_kit::chrome::About {
             name: "Dung Beetles".into(),
             place: "Near Vryburg, South Africa".into(),
-            line: format!("Two beetles roll for home. Rounds: {}.", self.m.say()),
+            line: format!("Two beetles roll for home. Rounds: {}.", self.duel.m.say()),
         })
     }
 
     fn paused(&mut self) {
-        self.game.seats.lift_all();
-        for b in self.game.beetles.iter_mut() {
-            b.finger = None;
-        }
+        self.duel.paused();
     }
 }
 

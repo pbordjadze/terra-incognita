@@ -29,8 +29,10 @@ fn cloud(px: vec2<f32>) -> vec2<f32> {
     let h = clamp(0.5 + 0.5 * (d - e) / 0.12, 0.0, 1.0);
     d = mix(d, e, h) - 0.12 * h * (1.0 - h);
   }
+  // its edge billowed at three sizes, the finest small and sharp, as a cumulus's cauliflower edge is
   let k = 1.0 / (40.0 * u.p1.y);
-  d = d + (noise2(px * k) - 0.5) * 0.10 + (noise2(px * k * 3.1 + 5.0) - 0.5) * 0.04;
+  d = d + (noise2(px * k) - 0.5) * 0.10 + (noise2(px * k * 3.1 + 5.0) - 0.5) * 0.05
+    + (noise2(px * k * 9.0 + 11.0) - 0.5) * 0.02;
   return vec2<f32>(d, clamp(-d / 0.35, 0.0, 1.0));
 }
 
@@ -53,11 +55,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let packed = min(t.r, 0.995);
   var sky = packed / (1.0 - packed);
   let cl = cloud(px);
-  let c = smoothstep(0.025, -0.025, cl.x);
+  // a crisp edge: the cloud's limb is a few points wide, whatever its size
+  let edge = 2.5 * u.p1.y / max(min(u.p0.z, u.p0.w), 1.0);
+  let c = smoothstep(edge, -edge, cl.x);
   // the cloud hid the sky's light; its underside caught the town's, most where it is thick, in billows,
   // and its thin edge caught a little more where the light came through
   let billow = 0.6 * noise2(px / (34.0 * u.p1.y)) + 0.4 * noise2(px / (13.0 * u.p1.y) + 7.0);
-  let lit = 0.10 + 0.55 * cl.y * billow + 0.12 * exp(-sq(cl.x / 0.05));
+  let lit = 0.10 + 0.55 * cl.y * billow + 0.12 * exp(-sq(cl.x / 0.012));
   sky = sky * (1.0 - c * 0.96) + c * lit;
   let e = sky + t.g * 1.6 + t.b * 7.0 + reseau(px) * 0.8;
   var d = density(e);

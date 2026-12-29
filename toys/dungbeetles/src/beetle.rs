@@ -1,8 +1,8 @@
 //! A beetle and its ball, and what a beetle does in a step: shape, dance, roll, run, wrestle, lie dazed.
 
 use crate::game::{
-    angle_to, dir, dist, turn, Game, Wrestle, BALL_R, DAZE_S, HAZY, LOST, PILE_R, ROLL, RUN,
-    TAP_PUSH, TURN, WRESTLE_S,
+    angle_to, dir, dist, turn, Game, Wrestle, ASTRAY, BALL_R, DANCE_S, DAZE_S, HAZY, LOST, OUTWARD,
+    PILE_R, ROLL, RUN, TAP_PUSH, TURN, WRESTLE_S,
 };
 
 /// A ball of dung.
@@ -83,6 +83,9 @@ pub struct Beetle {
     /// A person plays it (else the veld plays it), and seconds since their last touch.
     pub human: bool,
     pub idle: f64,
+    /// Its player's finger lifted: seconds it still rolls on by itself, before it stops and dances on its
+    /// ball, waiting for them.
+    pub coast: f64,
     /// Where the veld's own player is heading it, and when it next looks again.
     pub aim: Option<[f64; 2]>,
     pub think: f64,
@@ -94,6 +97,9 @@ pub struct Beetle {
     pub raid: bool,
     /// Raids the veld's player has left this round.
     pub raids: u8,
+    /// Playing gently, the veld's player's last dance took no bearing for home: it rolls the way it
+    /// happened to face until it next dances.
+    pub astray: bool,
 }
 
 impl Default for Beetle {
@@ -111,12 +117,14 @@ impl Default for Beetle {
             finger: None,
             human: false,
             idle: 0.0,
+            coast: 0.0,
             aim: None,
             think: 0.0,
             next_tap: 0.2,
             raider: false,
             raid: false,
             raids: 1,
+            astray: false,
         }
     }
 }
@@ -143,11 +151,6 @@ impl Beetle {
 
 impl Game {
     pub fn step_beetle(&mut self, i: usize, dt: f64) {
-        self.beetles[i].idle += dt;
-        if self.beetles[i].human && self.beetles[i].finger.is_none() && self.beetles[i].idle > 15.0
-        {
-            self.beetles[i].human = false;
-        }
         self.think(i, dt);
         match self.beetles[i].doing {
             Doing::Shaping => self.beetles[i].gait += dt * 6.0,
@@ -184,6 +187,11 @@ impl Game {
             b.doing = Doing::Dancing { left: left - dt };
             return;
         }
+        if b.human && b.finger.is_none() && b.coast <= 0.0 && ball.is_some() {
+            // its player has let go: it dances on, waiting for them
+            b.doing = Doing::Dancing { left: DANCE_S };
+            return;
+        }
         // the dance's reading of the sky: true under the Milky Way, a guess under cloud
         let readable = self.sky_readable();
         let e = self.gauss();
@@ -191,12 +199,25 @@ impl Game {
         b.err = if readable { e * 0.06 } else { e * 0.8 };
         b.err = turn(0.0, b.err);
         let from = ball.map(|x| x.p).unwrap_or(b.p);
-        // with no one steering, a beetle on a ball takes its bearing for home
-        let to = b.target().or_else(|| ball.map(|_| self.home_of(i, from)));
-        let b = &mut self.beetles[i];
+        // the veld's player takes its bearing for home; a player's beetle rolling on by itself keeps the
+        // bearing it was steered to
+        let human = b.human;
+        let to = b
+            .target()
+            .or_else(|| ball.filter(|_| !human).map(|_| self.home_of(i, from)));
         if let Some(t) = to {
-            b.bearing = angle_to(from, t);
+            self.beetles[i].bearing = angle_to(from, t);
         }
+        // playing gently, the veld's player's dance as often as not takes a bearing any way from the pile
+        self.beetles[i].astray = false;
+        if self.weak && !human && ball.is_some() && self.rand() < ASTRAY {
+            let out = angle_to(self.middle(), from) + (self.rand() - 0.5) * 2.0 * OUTWARD;
+            let b = &mut self.beetles[i];
+            b.astray = true;
+            b.aim = None;
+            b.bearing = out;
+        }
+        let b = &mut self.beetles[i];
         b.heading = b.bearing + b.err;
         self.bearings[i] = crate::game::Bearing {
             p: ball.map(|x| x.p).unwrap_or(b.p),
@@ -222,12 +243,21 @@ impl Game {
         let drift = self.drift() * dt.sqrt() * self.gauss();
         let holds = self.holds();
         let near = 14.0 * self.u;
+        let m = self.middle();
+        let rolling = self.beetles[i].ball.is_some();
         let b = &mut self.beetles[i];
         b.heading = turn(0.0, b.heading + drift);
         let rate = if holds { TURN } else { TURN * HAZY };
         match b.target() {
             Some(t) if dist(from, t) > near => {
                 b.bearing = angle_to(from, t);
+                if rolling && dist(from, m) > 1.0 {
+                    // a ball is rolled away from the pile, never back to it: steered back toward it, the
+                    // beetle turns only as far as across
+                    let out = angle_to(m, from);
+                    let off = turn(out, b.bearing).clamp(-OUTWARD, OUTWARD);
+                    b.bearing = out + off;
+                }
                 b.heading += turn(b.heading, b.bearing).clamp(-rate * dt, rate * dt);
             }
             Some(_) => {}
@@ -245,6 +275,16 @@ impl Game {
         let from = self.balls[k].p;
         if self.raiding(i, k) {
             return;
+        }
+        let b = &mut self.beetles[i];
+        if b.human && b.finger.is_none() {
+            b.coast -= dt;
+            if b.coast <= 0.0 {
+                // let go long enough: it stops on its ball to dance, and waits
+                b.doing = Doing::Dancing { left: DANCE_S };
+                self.heard.dance[i] += 1;
+                return;
+            }
         }
         self.steer(i, from, dt);
         let h = self.beetles[i].heading;
@@ -479,7 +519,8 @@ impl Game {
             }
             self.beetles[i].next_tap -= dt;
             if self.beetles[i].next_tap <= 0.0 {
-                self.beetles[i].next_tap = 1.0 / (4.6 + 2.0 * self.rand());
+                let rate = if self.weak { 3.4 } else { 4.6 };
+                self.beetles[i].next_tap = 1.0 / (rate + 2.0 * self.rand());
                 self.tap(i);
             }
         }

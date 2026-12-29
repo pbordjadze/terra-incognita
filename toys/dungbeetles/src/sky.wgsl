@@ -54,9 +54,10 @@ fn band(lb: vec2<f32>) -> f32 {
   return core * mottle * rift * coal + carina;
 }
 
-// a star image: a seeing disc and a wider skirt (the emulsion's scatter), exposure `f`
+// a star image: a seeing disc and a faint skirt (the emulsion's scatter), exposure `f`. The skirt grows
+// with the star only so far: a bright star burns out a hard disc on the plate, not a soft smudge
 fn image(r: f32, f: f32, s: f32) -> f32 {
-  return f * (exp(-sq(r / s)) + 0.004 * exp(-r / (s * 3.0)));
+  return f * exp(-sq(r / s)) + 0.004 * min(f, 60.0) * exp(-r / (s * 2.0));
 }
 
 // the three exposures of a star of flux f at p (6 m, 3 m, 20 s: 18, 9 and 1)
@@ -65,8 +66,8 @@ fn triple(px: vec2<f32>, p: vec2<f32>, f: f32, s: f32) -> f32 {
   var e = image(length(px - p), f * 18.0, s);
   e = e + image(length(px - p - north), f * 9.0, s);
   e = e + image(length(px - p - north * 2.0), f, s);
-  // halation: light back off the glass, a ring round the brightest
-  let h = smoothstep(30.0, 300.0, f) * 0.6 * exp(-sq((length(px - p) - s * 9.0) / (s * 1.6)));
+  // halation: light back off the glass, a thin faint ring round the brightest
+  let h = smoothstep(30.0, 300.0, f) * 0.18 * exp(-sq((length(px - p) - s * 7.0) / (s * 0.6)));
   return e + h;
 }
 
@@ -106,7 +107,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   for (var k = 0; k < 14; k = k + 1) {
     let st = BRIGHT[k];
     let f = pow(10.0, -0.4 * (st.z - 9.0)) * 0.05;
-    e = e + triple(px, to_px(st.xy), f, s * (1.0 + 0.12 * (4.0 - st.z)));
+    e = e + triple(px, to_px(st.xy), f, s * (1.0 + 0.06 * (4.0 - st.z)));
   }
   return vec4<f32>(e / (1.0 + e), 0.0, 0.0, 1.0);
 }

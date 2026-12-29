@@ -37,6 +37,8 @@ fn main() {
                 for b in g.beetles.iter_mut() {
                     b.human = true;
                     b.idle = -1e9;
+                    // (let go for good, it rolls on by itself and never waits)
+                    b.coast = 1e9;
                 }
             }
             let start = [g.balls[0].p, g.balls[1].p];
