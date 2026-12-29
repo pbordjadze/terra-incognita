@@ -48,3 +48,29 @@ the head low at its front, seen from higher behind. The board is a slab of dark 
 row brushed out of it: the four toboggans in their sands, a time large, a large shuttlecock for a fall; the
 board at the finish line is the same slab, so the time is written once in the world and kept on the board.
 The next rider walks in carrying their toboggan and sets it down. Mixed a little quieter (about -16.5 LUFS).
+
+## Round 3 (fresh critic, Dec 29, 2026): ship yes
+
+Liked: sand that looks pushed by a finger; the Shuttlecock hay and the crowd with arms up the best frames;
+the difference between an untouched rider (over the lip into the hay, a shuttlecock on the board) and a
+played one (raking, round, 39.26) read in a few seconds, in the world; a run of about 40 s; the last
+rider's dashed line and the passed phone make it a game to pass round; the board a filled sand slab; the
+sound a hiss that follows the sections, with the rakes in it, near -16.8 LUFS. Weakest: the rules card at
+about 100 words, and "touch the side to lean to" stumbling. Polish only: (1) the rules to about 40 words;
+(2) "Shuttlecock lets the fast out" unclear to a cold reader; (3) the even black speckle reads as a dust
+filter; (4) the middle straights look alike: give Church Leap a visible drop; (5) the empty rows of the
+board faint until those riders have ridden. Couldn't judge the tilt's feel, its latency or a device's
+frame rate.
+
+## The final pass, the maker's changes (Dec 29, 2026)
+
+(1) The rules in 58 words, a line each for the place, Shuttlecock and the gestures ("Tilt to lean. Tip
+the top back to rake. Or touch a side to lean, the middle to rake."). (2) The switch is "Shuttlecock
+throws the fast out". (3) The stray grains are rare on the swept glass and gather where the sand lies.
+(5) A row no one has ridden holds its toboggan faint in the slab's sand, the waiting rider's a little
+brighter. (4) Left: Church Leap lies above Junction, where every round now starts, so no round rides it;
+the leap a round does ride, Cresta Leap near the finish, already drops visibly with the camera pitching
+into it, and a drop added to the middle would be one the real run doesn't have.
+
+Done after round 3: the critic's verdict was ship, with only polish left, and the critic loop closes at
+three rounds.

@@ -91,7 +91,7 @@ fn smooth(a: f64, b: f64, x: f64) -> f64 {
 }
 
 /// The gradient (drop per metre along) at `s`: 1 in 8.7 at its gentlest, 1 in 2.8 at the leaps, steeper
-/// off the start and down the long straight to Scylla, so that it falls 157 m in all; uphill past the finish.
+/// off the start and down Junction Straight, so that it falls 157 m in all; uphill past the finish.
 pub fn gradient(s: f64) -> f64 {
     if s > LENGTH {
         return -0.22 * smooth(LENGTH, LENGTH + 20.0, s);
