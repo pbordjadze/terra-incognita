@@ -200,11 +200,18 @@ impl Brush {
 
     /// A ring of an ellipse's outline (`w` wide), for outlining what an ellipse fills.
     pub fn outline(&mut self, c: [f32; 2], rx: f32, ry: f32, w: f32) {
+        self.outline_turned(c, rx, ry, w, 0.0);
+    }
+
+    /// An ellipse's outline, turned `turn` radians.
+    pub fn outline_turned(&mut self, c: [f32; 2], rx: f32, ry: f32, w: f32, turn: f32) {
         let n = self.steps(rx.max(ry));
         let o = self.coat();
+        let (s, co) = turn.sin_cos();
         let p = |k: usize, r: f32| {
             let a = k as f32 / n as f32 * std::f32::consts::TAU;
-            [c[0] + a.cos() * (rx + r), c[1] + a.sin() * (ry + r)]
+            let (x, y) = (a.cos() * (rx + r), a.sin() * (ry + r));
+            [c[0] + x * co - y * s, c[1] + x * s + y * co]
         };
         for k in 0..n {
             let (a0, a1, b0, b1) = (

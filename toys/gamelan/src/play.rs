@@ -219,7 +219,7 @@ impl Table {
             }
             if upto > p.judged {
                 self.scratch.clear();
-                cycle.part_between(part, p.judged + 1e-6, upto, &mut self.scratch);
+                cycle.part_between(part, p.judged, upto, &mut self.scratch);
                 p.expected += self.scratch.len() as u32;
                 p.judged = upto;
             }

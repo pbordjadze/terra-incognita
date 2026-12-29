@@ -297,7 +297,7 @@ impl Synth for Voice {
             }
             let wet = [outs[0] + outs[2], outs[1] + outs[3]];
             let night = self.night.tick(&mut self.noise, sr);
-            let gain = 0.55;
+            let gain = 0.85;
             let ol = soft((l + wet[0] * 0.22) * gain + night[0]);
             let or = soft((r + wet[1] * 0.22) * gain + night[1]);
             toy_kit::voice::put(frame, ol, or);

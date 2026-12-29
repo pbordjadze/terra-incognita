@@ -515,9 +515,9 @@ impl Cycle {
         self.beat < -(BUKA as f64)
     }
 
-    /// The strokes of `part` from position `from` to `to` (for judging a seat's touches).
+    /// The strokes of `part` after position `from`, up to and with `to` (for judging a seat's touches).
     pub fn part_between(&self, part: Part, from: f64, to: f64, out: &mut Vec<Stroke>) {
-        let (a, b) = ((from * 4.0).ceil() as i64, (to * 4.0).floor() as i64);
+        let (a, b) = ((from * 4.0).floor() as i64 + 1, (to * 4.0).floor() as i64);
         let start = out.len();
         for q in a..=b.min(a + 64) {
             self.strokes_of(q, out);

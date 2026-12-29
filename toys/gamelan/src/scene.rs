@@ -531,7 +531,7 @@ pub fn wheel(b: &mut Brush, w: &Wheel) {
         let rr = r * (0.46 + 0.16 * ring as f32) * open;
         for j in 0..8 {
             let aa = (j as f32 + 0.5 * ring as f32) / 8.0 * TAU;
-            b.outline(p(aa, rr * 0.55), rr * 0.5, rr * 0.22, 1.4);
+            b.outline_turned(p(aa, rr * 0.55), rr * 0.5, rr * 0.22, 1.4, aa);
         }
         b.paint(*cols);
         for j in 0..8 {

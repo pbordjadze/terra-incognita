@@ -266,12 +266,12 @@ fn play_of(inst: Inst) -> Play {
     };
     match inst {
         Inst::Saron(n, o) => p(pitch(n, o), BAR, 2.2, 0.0009, 0.0, 0.34, 0.0, 0.05),
-        Inst::Demung(n, o) => p(pitch(n, o - 1), BAR, 2.8, 0.0012, 0.0, 0.2, -0.12, 0.03),
+        Inst::Demung(n, o) => p(pitch(n, o - 1), BAR, 2.6, 0.0012, 0.0, 0.16, -0.12, 0.03),
         Inst::Peking(n, o) => p(pitch(n, o + 1), BAR, 1.3, 0.0007, 0.0, 0.1, 0.22, 0.02),
         Inst::Bonang(n, o) => p(pitch(n, o), KETTLE, 1.5, 0.0028, 0.0, 0.11, -0.3, 0.01),
         Inst::Kethuk => p(pitch(2, -2), KETTLE, 0.16, 0.003, 0.0, 0.3, -0.45, 0.04),
-        Inst::Kenong(n) => p(pitch(n, -1), KETTLE, 4.0, 0.004, 3.1, 0.28, -0.5, 0.0),
-        Inst::Kempul(n) => p(pitch(n, -2), KEMPUL, 4.6, 0.007, 2.2, 0.36, 0.15, 0.0),
+        Inst::Kenong(n) => p(pitch(n, -1), KETTLE, 3.4, 0.004, 3.1, 0.2, -0.5, 0.0),
+        Inst::Kempul(n) => p(pitch(n, -2), KEMPUL, 3.6, 0.007, 2.2, 0.3, 0.15, 0.0),
         Inst::Gong => p(44.5, GONG, 7.0, 0.013, 1.3, 0.75, 0.0, 0.0),
         Inst::Kendhang(d) => {
             let (f0, tau, tc, gain, knock, bend) = match d {
