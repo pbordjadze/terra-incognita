@@ -9,9 +9,9 @@ use crate::flock::Penguin;
 use toy_kit::paint::Painter;
 
 /// The camera's look down onto the ice: the share of a metre's depth a metre across takes on the glass
-/// (the sine of its elevation, 30°), and of a bird's height (the cosine).
-pub const TILT: f32 = 0.5;
-pub const RISE: f32 = 0.866;
+/// (the sine of its elevation, 15°: low, so the near row stands as birds), and of a bird's height (the cosine).
+pub const TILT: f32 = 0.26;
+pub const RISE: f32 = 0.966;
 /// An emperor standing hunched in a huddle, and its width (m).
 const TALL: f32 = 1.0;
 const WIDE: f32 = 0.14;
@@ -83,7 +83,7 @@ fn bird(p: &mut Painter, b: &Penguin, i: usize, v: &View) {
     // the back: black under a dusting of the blizzard's snow, so greyer than the head (which the bird
     // keeps tucked and shaken clean); frosted more where the wind has caught it
     let tone = 0.85 + 0.3 * h(i, 4);
-    let dust = 0.24 + 0.1 * h(i, 6);
+    let dust = 0.07 + 0.05 * h(i, 6);
     let back = [dust * tone, (dust + 0.02) * tone, (dust + 0.06) * tone, 1.0];
     // first a rim of the snow's light round it, which parts it from the birds behind (the printer
     // leaves paper there, so each bird is a figure of its own)
