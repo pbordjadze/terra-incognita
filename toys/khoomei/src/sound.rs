@@ -116,7 +116,8 @@ impl Voice {
 
     /// Every few samples: the mouth's glides and the filters they give.
     fn steer(&mut self, e: &VoiceEars, rules: Rules, sr: f32) {
-        let q = Glide::rate(0.045 / SUB as f32, sr);
+        // a tongue moves in about 20 ms: quick enough that a touch is heard at once, slow enough not to click
+        let q = Glide::rate(0.018 / SUB as f32, sr);
         let focus = self.focus.to(e.focus.get().clamp(200.0, 3000.0), q);
         let sharp = self.sharp.to(e.sharp.get().clamp(0.0, 1.0), q);
         let k = if rules.false_folds { e.karg.get() } else { 0.0 };
