@@ -77,8 +77,10 @@ fn every_strength_plays_legal_moves_through_a_game() {
 
 #[test]
 fn it_plays_with_a_law_switched_off() {
-    let mut laws = Laws::default();
-    laws.cannon_screen = false;
+    let laws = Laws {
+        cannon_screen: false,
+        ..Laws::default()
+    };
     let g = Game::from_position({
         let mut p = Position::from_fen("5k3/9/1r7/9/9/9/9/9/9/1C2K4 w").unwrap();
         p.laws = laws;

@@ -237,7 +237,7 @@ const fn splitmix(mut x: u64) -> (u64, u64) {
 
 const fn keys() -> [[u64; POINTS]; 14] {
     let mut out = [[0u64; POINTS]; 14];
-    let mut s = 0x5EED_0F_C4E5_5u64;
+    let mut s = 0x05EE_D0FC_4E55_u64;
     let mut i = 0;
     while i < 14 {
         let mut p = 0;
