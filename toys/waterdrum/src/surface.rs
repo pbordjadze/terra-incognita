@@ -21,7 +21,7 @@ pub const RED: Rgb = [0.92, 0.16, 0.2];
 fn hash(i: i64, j: i64, k: u64) -> f64 {
     let mut r =
         Rng::new((i as u64).wrapping_mul(73_856_093) ^ (j as u64).wrapping_mul(19_349_663) ^ k);
-    r.next()
+    r.unit()
 }
 
 /// The sunlight on the sand: a net of bright cells, drifting slowly as the surface moves, brightest in the
@@ -190,8 +190,8 @@ fn drops(c: &mut Crayon, s: &Splash, age: f64, size: f64) {
         let spread = if s.kind == Kind::Scoop { 0.9 } else { 2.6 };
         let base = s.up[1].atan2(s.up[0]);
         let ang = base + r.signed() * spread;
-        let far = (18.0 + 60.0 * r.next()) * size;
-        let flight = 0.14 + 0.3 * r.next() * if s.kind == Kind::Scoop { 1.5 } else { 1.0 };
+        let far = (18.0 + 60.0 * r.unit()) * size;
+        let flight = 0.14 + 0.3 * r.unit() * if s.kind == Kind::Scoop { 1.5 } else { 1.0 };
         let d = [ang.cos(), ang.sin()];
         if age < flight {
             let u = age / flight;

@@ -14,14 +14,14 @@ impl Rng {
     pub fn new(seed: u64) -> Rng {
         Rng(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xD1B5_4A32_D192_ED03)
     }
-    pub fn next(&mut self) -> f64 {
+    pub fn unit(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
         self.0 ^= self.0 >> 7;
         self.0 ^= self.0 << 17;
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn signed(&mut self) -> f64 {
-        self.next() * 2.0 - 1.0
+        self.unit() * 2.0 - 1.0
     }
 }
 
@@ -88,9 +88,9 @@ impl Crayon<'_> {
             return;
         }
         let n = ((r * 0.5) as usize).clamp(8, 48);
-        let start = self.rng.next() * std::f64::consts::TAU;
+        let start = self.rng.unit() * std::f64::consts::TAU;
         for i in 0..n {
-            if self.rng.next() < gaps {
+            if self.rng.unit() < gaps {
                 continue;
             }
             let a0 = start + i as f64 / n as f64 * std::f64::consts::TAU;

@@ -230,7 +230,8 @@ impl Voice {
         let read = at(i0) * (1.0 - f) + at(i0 + 1.0) * f;
         self.head = (self.head + 1) % 256;
         // the head rounds the loudest; the highs roll off; the hiss under it all
-        let sat = read * 1.6 / (1.0 + (read * 1.6).abs()).sqrt();
+        // (bounded below full scale: a rounded peak, never a clip)
+        let sat = toy_kit::voice::soft(read * 1.7) * 0.97;
         let mut y = self.lp[0].low(sat, 9000.0, sr);
         y = self.lp[1].low(y, 11000.0, sr);
         let n = self.noise.white();
