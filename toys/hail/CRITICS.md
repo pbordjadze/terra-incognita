@@ -38,3 +38,25 @@ orange, grapefruit) beside the stone in flight, swapped as it grows, and at the 
 up, pulled through on ones; a tremble, a trail and a run down the lyre as it leaves the core; a ring in the
 next player's colour closing in on each new pellet. The lyre: held strings thumbed, no beat-strum when not
 growing, the rattle only on landing.
+
+## Round 3 · 2026-12-29 ET · build 83fc (the playtest's wind, torn-paper layers, TORRO's things, rising strips)
+First: a big torn-paper anvil over striped Kericho tea, white marks streaming up the core, a pea already
+rising beside a small stone: something happens in the first second.
+| Fun and readable: untouched beside played plain at a glance (the untouched stone lands a pebble, the
+played one grows to a golf ball and is cut open centre stage); four players' stones kept in their colours.
+| Weakest: the updraft drawn as arrows, chart marks pasted over cut paper.
+| Change (all polish): 1 the updraft as cut-paper wisps or torn strips; 2 stone edges lumpier, rings less
+concentric; 3 flash the next player's colour on the new stone at the start; 4 the rules about 90 words,
+twice the 40 asked, and "Wet cloud freezes on clear, colder cloud white" reads backwards cold.
+| Sound: loud and full (mean -20 dB), ticks most of the round. Museum buttons show bare dashes (the kit's
+check render, not the toy's).
+| Ship: yes; what's left is polish.
+
+Maker's answer (the final pass): all four. The rising air is slivers of torn tissue, pointed ahead,
+widest just behind and thinning to a thread, curved and swaying, each torn its own way (`air.rs`); a
+stone's layers are lumpier, a little oblate, and each sits off the one inside it toward a side of its
+own (`cuts::off_centre`); a new pellet's card is lit twice in the next player's colour, then keeps a tint
+of it until someone takes the stone; the rules are 57 words, the clear-and-white line cut (the cut stone
+shows it). The sound was left as round 3 heard it.
+
+Done after round 3: the last round, its verdict ship-as-is with only polish left, and that polish taken.

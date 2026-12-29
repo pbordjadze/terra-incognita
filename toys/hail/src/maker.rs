@@ -74,7 +74,7 @@ fn maker() {
   "_": "Written by src/maker.rs: a round played by a finger that knows the storm, dragging the stone into the core while it is low in the wet cloud and out to the core's edge as it rides up into the cold. It grows to a big stone, falls, is cut open beside the thing it is as big as and kept in the first player's colour. Played beside plans/untouched.json.",
   "events": [
     {}],
-  "shots": [{{"t": 6, "name": "early"}}, {{"t": 20, "name": "growing"}}, {{"t": 36, "name": "big"}}, {{"t": 44.2, "name": "cut-open"}}, {{"t": 48, "name": "kept"}}]}}"#,
+  "shots": [{{"t": 6, "name": "early"}}, {{"t": 20, "name": "growing"}}, {{"t": 30, "name": "big"}}, {{"t": 36, "name": "cut-open"}}, {{"t": 40, "name": "kept"}}]}}"#,
         events.join(",\n    ")
     );
     let to = concat!(env!("CARGO_MANIFEST_DIR"), "/plans/played.json");
