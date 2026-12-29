@@ -1,10 +1,10 @@
-//! A bighorn ram, posed on the computer and painted by hand. Its pose is worked out as a figure of a few
-//! solid parts (a torso, a neck, a head, two horns that curl back, down and forward beside the face, four
-//! legs), tilted back on the hind legs when it rears and with its head dropped when it charges, as the
-//! film's figures were posed on the computer before each frame was printed. The camera is overhead, so the
-//! figure is seen from above, and the low sun throws its profile across the rock as a shadow: there you see
-//! the rear and the run. Each frame is then printed as a thin line and painted over in gouache, a part at
-//! a time, from the ground up.
+//! A bighorn ram, posed on the computer and painted by hand. Its pose is worked out as a figure: a body
+//! round its spine (rump, haunches, barrel, shoulders, withers, the thick neck of the rut into the head),
+//! a head, two horns that curl back, down and forward beside the face, and four legs, tilted back on the
+//! hind legs when it rears and with its head dropped when it charges or braces, as the film's figures were
+//! posed on the computer before each frame was printed. The camera is overhead, so the figure is seen from
+//! above, and the sun throws its shape beside it on the rock. Each frame is then printed as a thin line and
+//! painted over in gouache, a part at a time, from the ground up.
 
 use crate::brush::{hex, mix, Hand};
 use crate::ground::LANE;
