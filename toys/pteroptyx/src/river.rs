@@ -36,6 +36,16 @@ pub const ONE: f32 = 0.9;
 const ONE_HOLD: f32 = 1.5;
 /// After a night is won, dawn comes this soon.
 const WON_TO_DAWN: f32 = 10.0;
+/// Between one night and the next the boat moves on along the river: the trees slide off this far (world
+/// units, the river's width 1) through the day's pause, and the next night's come in from as far the other
+/// side through its first seconds.
+pub const PAN: f32 = 1.3;
+const ARRIVE_S: f32 = 3.2;
+
+fn ease(u: f32) -> f32 {
+    let u = u.clamp(0.0, 1.0);
+    u * u * (3.0 - 2.0 * u)
+}
 
 /// The rules as switches (`Toy::switches`): off, the first leaves every clock its own; the second lets every
 /// firefly see the whole river.
@@ -129,6 +139,8 @@ pub struct River {
     pub age: f32,
     /// How ordered the river is (0..1: one rhythm is 1), and for how long it has been past `ONE`.
     pub order: f32,
+    /// The river's mean clock (0..1: its fireflies flash, together, as it comes round).
+    pub mean: f32,
     held: f32,
     /// When in the night the river became one (s), if it has.
     pub won_at: Option<f32>,
@@ -229,6 +241,7 @@ impl River {
             seed,
             age: 0.0,
             order: 0.0,
+            mean: 0.0,
             held: 0.0,
             won_at: None,
             stars: 0,
@@ -348,12 +361,23 @@ impl River {
         dusk.max(dawn)
     }
 
-    /// The film's exposure: a fade to black between one night and the next (a cut along the river), up
-    /// from black at dusk.
-    pub fn exposure(&self) -> f32 {
-        let up = (self.age / 1.2).clamp(0.0, 1.0);
-        let down = ((NIGHT_S + DAY_S - self.age) / 1.2).clamp(0.0, 1.0);
-        up.min(down)
+    /// How far the boat has carried the view along the river (world units): the trees slide off through
+    /// the day's pause, and the next night's slide in (`PAN`).
+    pub fn pan(&self) -> f32 {
+        let leave = (self.age - NIGHT_S) / DAY_S;
+        let arrive = 1.0 - self.age / ARRIVE_S;
+        PAN * (ease(arrive) - ease(leave))
+    }
+
+    /// The boat's whole way along the river since the first night (world units), going on smoothly from
+    /// one night into the next (the far bank and its trees move by it).
+    pub fn travel(&self) -> f32 {
+        self.night.min(10_000) as f32 * 2.0 * PAN - self.pan()
+    }
+
+    /// Seconds since the river became one, if it has this night.
+    pub fn won_for(&self) -> Option<f32> {
+        self.won_at.map(|w| (self.age - w).max(0.0))
     }
 
     /// Whether the night is over and the next should be laid out (the day's pause past).
@@ -512,6 +536,7 @@ impl River {
             }
         }
         self.order = if n > 0.0 { c.hypot(s) / n } else { 0.0 };
+        self.mean = wrap(s.atan2(c) / TAU);
         let night = self.light() > 0.5;
         if self.won_at.is_none() && night && self.order >= ONE {
             self.held += dt;

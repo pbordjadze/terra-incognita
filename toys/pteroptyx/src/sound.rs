@@ -1,11 +1,13 @@
 //! The sound: the 1955 film it is drawn after was silent, and its policeman sways to music in the manner
 //! of Thai classical dancers, so the river is played as a Thai *piphat* ensemble would play it, made live:
-//! - your tap a *ranat ek* bar (rosewood, a hard mallet), doubled at the octave, the tree you tap its note;
+//! - your tap a *ranat ek* bar (rosewood, a hard mallet), doubled at the octave and sounded over a low
+//!   bar of the same degree, the tree you tap its note;
 //! - a friend's tap a *khong wong* kettle gong, bronze and long;
 //! - each tree's flashes, when its fireflies flash together, a soft lower bar (*ranat thum*) for that tree,
 //!   so a river in many rhythms ripples and a river in one strikes one chord on the beat;
 //! - once the river nearly agrees, the *ching*, the small cymbals that keep the ensemble's time, on the
 //!   beat: an open "ching" and a closed, damped stroke in turn;
+//! - a friend coming, a run of three gongs rising; going, two falling;
 //! - a night won, a run up the ranat; and low under it all, water against the boat.
 //!
 //! The scale is Thai: seven equal steps to the octave (SOURCES.md). Every voice is a few decaying sine
@@ -27,8 +29,11 @@ pub struct Ears {
     pub group: [Ear; MOST_TREES],
     /// Each tree's place across the river (-1 left .. 1 right).
     pub pans: [Ear; MOST_TREES],
-    /// The beat, when the river nearly agrees (counted), and a night won.
+    /// The beat, when the river nearly agrees (its strength: 2 once the river is one), and a night won.
     pub ching: Ear,
+    /// A friend came, or went.
+    pub came: Ear,
+    pub went: Ear,
     pub won: Ear,
     /// The night's light (1 night, 0 day): the fireflies' voices fade with it.
     pub light: Ear,
@@ -46,7 +51,7 @@ const RANAT_THUM: f32 = 196.0;
 const KHONG: f32 = 294.0;
 
 const MODES: usize = 5;
-const VOICES: usize = 28;
+const VOICES: usize = 36;
 
 #[derive(Clone, Copy, Default)]
 struct Mode {
@@ -82,13 +87,13 @@ struct Kind {
 
 const BAR: Kind = Kind {
     modes: [
-        (1.0, 1.0, 0.42),
-        (2.0, 0.42, 0.3),
-        (3.94, 0.22, 0.09),
-        (5.8, 0.1, 0.05),
-        (8.6, 0.04, 0.03),
+        (1.0, 1.0, 0.6),
+        (2.0, 0.42, 0.38),
+        (3.94, 0.3, 0.12),
+        (5.8, 0.14, 0.06),
+        (8.6, 0.06, 0.03),
     ],
-    click: (0.5, 0.004),
+    click: (0.6, 0.005),
 };
 const LOW_BAR: Kind = Kind {
     modes: [
@@ -196,8 +201,11 @@ impl Sound {
             if taps > 0.0 {
                 // the ranat ek in octaves, as it is played
                 let hz = step(RANAT_EK, DEGREES[t]);
-                self.strike(&BAR, hz, false, 0.3, 1.0, p, 0.0, sr);
-                self.strike(&BAR, hz * 2.0, false, 0.12, 0.8, p, 0.0, sr);
+                self.strike(&BAR, hz, false, 0.34, 1.2, p, 0.0, sr);
+                self.strike(&BAR, hz * 2.0, false, 0.14, 0.9, p, 0.0, sr);
+                // and under it, the same degree on a low bar, so a tap has a body
+                let low = step(RANAT_THUM, DEGREES[t]) * 2.0;
+                self.strike(&LOW_BAR, low, false, 0.22, 1.1, p, 0.0, sr);
             }
             if self.ears.friend[t].take() > 0.0 {
                 let hz = step(KHONG, DEGREES[t]);
@@ -208,10 +216,42 @@ impl Sound {
                 self.strike(&LOW_BAR, hz, false, 0.26 * light, 1.0, p, 0.0, sr);
             }
         }
-        if self.ears.ching.take() > 0.0 {
+        let ching = self.ears.ching.take().min(2.0);
+        if ching > 0.0 {
             let ring = if self.open { 1.0 } else { 0.07 };
-            self.strike(&CHING, 0.0, true, 0.16, ring, 0.0, 0.0, sr);
+            let level = if ching > 1.5 { 0.3 } else { 0.16 };
+            self.strike(
+                &CHING,
+                0.0,
+                true,
+                level,
+                ring * (0.5 + ching * 0.5),
+                0.0,
+                0.0,
+                sr,
+            );
             self.open = !self.open;
+        }
+        if self.ears.came.take() > 0.0 {
+            for k in 0..3 {
+                let hz = step(KHONG, k as f32 * 2.0);
+                self.strike(
+                    &GONG,
+                    hz,
+                    false,
+                    0.22,
+                    0.8,
+                    0.3 - k as f32 * 0.3,
+                    k as f32 * 0.16,
+                    sr,
+                );
+            }
+        }
+        if self.ears.went.take() > 0.0 {
+            for k in 0..2 {
+                let hz = step(KHONG, 4.0 - k as f32 * 3.0);
+                self.strike(&GONG, hz, false, 0.16, 0.9, 0.0, k as f32 * 0.24, sr);
+            }
         }
         if self.ears.won.take() > 0.0 {
             for k in 0..8 {
@@ -301,7 +341,9 @@ mod tests {
                 ears.friend[t].add(1.0);
                 ears.group[t].add(1.0);
             }
-            ears.ching.add(1.0);
+            ears.ching.add(2.0);
+            ears.came.add(1.0);
+            ears.went.add(1.0);
             ears.won.add(1.0);
             s.render(&mut out, 2, 44_100.0);
             assert!(out.iter().all(|v| v.is_finite() && v.abs() <= 1.0));

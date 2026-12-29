@@ -1,9 +1,9 @@
-{ "_": "Two friends on their own phones: this one starts a room, the friend joins its code and flies in from the river's edge; each taps a different tree on the beat, and each hears the other's taps as a gong; the friend's line drops and its firefly flies off, the river going on.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24, "lag": 0.15,
+{ "_": "Two friends on their own phones: this one starts a room, the friend joins its code and flies in from the river's edge; each taps a different tree on the beat, and each hears the other's taps as a gong; the friend leaves and its firefly rises off into the dark, the river going on.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24, "lag": 0.15,
   "events": [ {"t": 0.5, "together": "start"},
               {"t": 3.0, "tap": "left"}, {"t": 3.72, "tap": "left"}, {"t": 4.44, "tap": "left"}, {"t": 5.16, "tap": "left"}, {"t": 5.88, "tap": "left"}, {"t": 6.6, "tap": "left"}, {"t": 7.32, "tap": "middle"}, {"t": 8.04, "tap": "middle"}, {"t": 8.76, "tap": "middle"} ],
   "film": {"from": 0.0, "to": 16.0, "every": 0.0417, "fingers": true}, "shots": [1.0, 2.5, 5.0, 9.0, 13.5], "audio": true,
   "friend": {
     "events": [ {"t": 1.0, "together": "join"},
                 {"t": 3.36, "tap": "right"}, {"t": 4.08, "tap": "right"}, {"t": 4.8, "tap": "right"}, {"t": 5.52, "tap": "right"}, {"t": 6.24, "tap": "right"}, {"t": 6.96, "tap": "middle"}, {"t": 7.68, "tap": "middle"},
-                {"t": 11.0, "together": "drop"} ],
+                {"t": 11.5, "together": "leave"} ],
     "film": {"from": 0.0, "to": 16.0, "every": 0.0417, "fingers": true}, "shots": [1.0, 2.5, 5.0, 9.0, 13.5] } }

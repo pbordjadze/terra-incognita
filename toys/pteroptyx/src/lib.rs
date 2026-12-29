@@ -10,11 +10,15 @@
 //! by hand, every drawing new, 24 a second, on discarded hospital X-ray film for cels, shot on 16 mm
 //! (`cel.rs`, `board.wgsl`, `camera.wgsl`); sounded as a piphat ensemble (`sound.rs`).
 
+pub mod bank;
 pub mod cel;
 pub mod net;
+pub mod players;
 pub mod river;
+mod scenery;
 pub mod sound;
 
+use bank::{Bank, PARALLAX};
 use cel::{Drawing, Me, View};
 use net::Net;
 use river::{River, Rng, MOST_TREES, PERIOD};
@@ -37,6 +41,7 @@ const AHEAD_S: f32 = 8.0;
 
 pub struct Pteroptyx {
     river: River,
+    bank: Bank,
     net: Net,
     me: Me,
     view: View,
@@ -55,6 +60,10 @@ pub struct Pteroptyx {
     sounded: [f64; MOST_TREES],
     all: f32,
     beat_at: f64,
+    /// The river's mean clock last frame (its beat is where it comes round).
+    last_mean: f32,
+    /// Your seat in the last room (your firefly's colour: kept when you leave).
+    seat: u8,
 }
 
 fn stack_texture(ctx: &Ctx) -> wgpu::TextureView {
@@ -110,7 +119,11 @@ impl Pteroptyx {
             return;
         }
         let p = [p[0].clamp(-0.05, 1.05), p[1].clamp(0.0, 0.95)];
-        self.me.from = if self.me.out { self.me.p } else { p };
+        self.me.from = if self.me.out {
+            self.me.p
+        } else {
+            self.view.bow()
+        };
         self.me.p = p;
         self.me.lit = 0.0;
         self.me.flew = 0.0;
@@ -142,7 +155,6 @@ impl Pteroptyx {
     fn listen(&mut self, dt: f32) {
         let fall = (-dt / 0.05).exp();
         let r = &self.river;
-        let n = r.flies.len().max(1) as f32;
         for t in 0..r.trees.len().min(MOST_TREES) {
             self.burst[t] = self.burst[t] * fall + r.tree_flashes[t] as f32;
             let count = r.tree_flies[t].max(1) as f32;
@@ -154,9 +166,16 @@ impl Pteroptyx {
             self.ears.pans[t].set(x);
         }
         self.all = self.all * fall + r.flashes as f32;
-        if r.order > 0.75 && self.all > n * 0.5 && self.t - self.beat_at > PERIOD as f64 * 0.6 {
+        // the ching on the beat itself: the moment the river's mean clock comes round, its fireflies
+        // flashing together; louder once the river is one
+        let round = self.last_mean > 0.7 && r.mean < 0.3;
+        self.last_mean = r.mean;
+        if round && r.order > 0.75 && self.t - self.beat_at > PERIOD as f64 * 0.6 && r.light() > 0.3
+        {
             self.beat_at = self.t;
-            self.ears.ching.add(1.0);
+            self.ears
+                .ching
+                .add(if r.won_at.is_some() { 2.0 } else { 1.0 });
         }
         self.ears.light.set(r.light());
     }
@@ -164,6 +183,7 @@ impl Pteroptyx {
     fn compose(&mut self, ctx: &Ctx, enc: &mut wgpu::CommandEncoder, d: i64) {
         let v = self.view;
         let lit = (self.all / self.river.flies.len().max(1) as f32).min(1.0) * self.river.light();
+        let sheen = self.sheen();
         let m = if self.motion { 1.0 } else { 0.0 };
         let params = BackdropParams {
             time: self.t as f32,
@@ -175,24 +195,38 @@ impl Pteroptyx {
                 v.ppp,
                 v.water(),
                 lit,
-                (self.river.seed % 97) as f32 * 0.37,
+                self.river.travel() * PARALLAX * v.s,
                 m,
-                0.0,
+                sheen,
             ],
         };
         self.board
             .render(&ctx.gpu, enc, &self.stack, self.size, &params);
         Drawing {
             river: &self.river,
+            bank: &self.bank,
             view: v,
             d,
             boil: self.motion,
             me: &self.me,
+            my_seat: self.seat,
             friends: &self.net.friends,
+            flashing: lit,
+            sheen,
         }
         .paint(&mut self.painter);
         self.painter
             .render(&ctx.gpu, enc, &self.stack, self.size, None);
+    }
+}
+
+impl Pteroptyx {
+    /// How much a won river's light the water catches (0 until it is one, up over a second and a half).
+    fn sheen(&self) -> f32 {
+        self.river
+            .won_for()
+            .map_or(0.0, |w| (w / 1.5).clamp(0.0, 1.0))
+            * self.river.light()
     }
 }
 
@@ -209,6 +243,7 @@ impl Toy for Pteroptyx {
         let ears = Arc::new(Ears::default());
         Ok(Pteroptyx {
             river,
+            bank: Bank::default(),
             net: Net::default(),
             me: Me::default(),
             view: view_of(ctx),
@@ -231,6 +266,8 @@ impl Toy for Pteroptyx {
             sounded: [0.0; MOST_TREES],
             all: 0.0,
             beat_at: 0.0,
+            last_mean: 0.0,
+            seat: 0,
         })
     }
 
@@ -271,7 +308,11 @@ impl Toy for Pteroptyx {
             self.ears.friend[tree.min(MOST_TREES - 1)].add(1.0);
         }
         if heard.came {
+            self.ears.came.add(1.0);
             ctx.haptic();
+        }
+        if heard.went {
+            self.ears.went.add(1.0);
         }
         if self.river.day_over() {
             let (night, seed) = (self.river.night + 1, next_seed(self.river.seed));
@@ -280,11 +321,18 @@ impl Toy for Pteroptyx {
             self.river.lay_out(night, seed);
             self.river.stars = stars;
             self.river.on = on;
+            // the boat has moved on: your firefly flies from it again
+            self.me.out = false;
         }
         if std::mem::take(&mut self.river.just_won) {
             self.ears.won.add(1.0);
             ctx.haptic();
         }
+        if let Some(s) = ctx.together.me() {
+            self.seat = s;
+        }
+        self.bank.step(dt, &self.river);
+        self.view.pan = self.river.pan();
         self.me.lit += dt;
         self.me.flew += dt;
         self.listen(dt);
@@ -304,7 +352,7 @@ impl Toy for Pteroptyx {
             center: [0.0, 0.0],
             p: [
                 (d % 1009) as f32 * m,
-                self.river.exposure(),
+                1.0,
                 ctx.ppp as f32,
                 m,
                 0.0,
@@ -384,7 +432,7 @@ impl Toy for Pteroptyx {
         let at = [q[0] as f64 / k, q[1] as f64 / k];
         let beat = PERIOD as f64 * 2.0;
         Some(info::Demo::new(
-            "Fireflies keeping time. Tap a tree on the beat.",
+            "Fireflies keeping time. Tap one tree on another's beat.",
             (0..6)
                 .map(|i| {
                     info::Stroke::tap(

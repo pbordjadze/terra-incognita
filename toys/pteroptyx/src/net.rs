@@ -14,6 +14,7 @@
 //! Everything received is checked (finite, in range, short) and anything else dropped: junk, duplicates and
 //! a friend's own messages sent back mangled do nothing worse than a stray tap.
 
+use crate::players::GO_S;
 use crate::river::{wrap, River, PATCHES_A_TREE};
 use serde::{Deserialize, Serialize};
 use toy_kit::together::{Line, News};
@@ -147,7 +148,7 @@ impl Net {
                 *g += dt;
             }
         }
-        self.friends.retain(|f| f.gone.is_none_or(|g| g < 2.0));
+        self.friends.retain(|f| f.gone.is_none_or(|g| g < GO_S));
         heard
     }
 

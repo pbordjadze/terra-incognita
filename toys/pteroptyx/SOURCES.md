@@ -63,6 +63,15 @@ How the toy follows these (`river.rs`):
   whole tree it flashes in (`river::PLAYER_WEIGHT`), so a finger can bring a tree round in a few seconds.
   A night (dusk, about 80 s of flashing, dawn) is a round; the river in one rhythm (its order parameter,
   `river::ONE`, past 0.9 for 1.5 s) wins it and leaves a star in the sky.
+- **Invented for the game:** the far bank (`bank.rs`). Beyond the trees you play with, small with
+  distance, stand more berembang trees down the river, some with fireflies keeping rhythms of their own.
+  Once your trees flash as one, the far trees take up the same beat one after another outward from the
+  middle (a wave about a third of the river's width a second, our figure), so the whole bank ends the night
+  flashing together; each night won lights more of them. A far tree is drawn with one clock for all its
+  fireflies, spread a little round it, not a clock each. Whether a real riverbank comes into one rhythm
+  this way we did not find in a fetched source.
+- Between one night and the next the boat moves on: the trees slide off through the day and the next
+  night's come in at dusk (`River::pan`), the far bank going past slower, as further things do.
 
 ## The look: Payut Ngaokrachang's *Amazing Incidents* (Bangkok, 1955)
 
@@ -94,14 +103,27 @@ How the toy follows these:
   sheet because every drawing is on a new one. The pages say Payut experimented with discarded X-ray
   film; whether every cel of the 1955 short was one, how the sheets were cleaned and what tint they had, they
   don't say: the blue-grey is our choice.
+- The cel is inked on its front and painted on its back, as cels were: "The outline of the drawing is
+  inked or photocopied onto the cel", and "gouache, acrylic or a similar type of paint is used on the
+  reverse sides of the cels" (Traditional animation, Wikipedia,
+  https://en.wikipedia.org/wiki/Traditional_animation). So each leaf mass is an ink line of its own weight
+  with the paint inside it laid separately, a little off the line and uneven in tone, both done again for
+  every drawing (`cel.rs`). How Payut himself inked and painted, the pages above don't say.
+- Over the boat, from the near bank, the fronds of the nipa palm, inked dark against the sky: "It is the
+  only palm considered adapted to the mangrove biome"; "Nipa palms grow in soft mud and slow-moving tidal
+  and river waters"; "it prefers the brackish waters of estuaries"; "The leaves extend up to 9 metres (30
+  feet) in height"; native to the "Malay Peninsula" (Nypa fruticans, Wikipedia,
+  https://en.wikipedia.org/wiki/Nypa_fruticans). That nipa grows at this bend of the Selangor River we
+  did not find in a fetched source: it is the estuary's palm, put here by us (`scenery.rs`).
+- The stars are spattered on the board, white gouache flicked from a brush, a painter's way with a night
+  sky (our choice, not from the pages above). At dawn a mist lies along the water (ours).
 - Under it, the board, painted once in gouache: the night sky, the far bank's line of mangroves, the river
   in long flat strokes. Over it on the cel, the trees inked and the fireflies painted as dabs of
   yellow-green with a soft ring of the same paint, the way a light is painted on a cel. Gouache and the
   colours are our choice: the sources don't say what Payut painted with, or whether the 1955 film was in
   colour.
 - Shot on 16 mm (`camera.wgsl`): the grain coarse for the gauge, the frame weaving in the gate of a camera
-  made over from war surplus, the exposure flickering, the light falling off at the corners, dust. Between
-  one night and the next the film fades to black and up again, a cut to further along the river.
+  made over from war surplus, the exposure flickering, the light falling off at the corners, dust.
 
 ## The sound: a piphat ensemble
 
@@ -121,10 +143,12 @@ The 1955 film was silent. Its policeman directs traffic swaying "in the manner o
 How the toy follows these (`sound.rs`), and what is drawn:
 
 - Your tap is a ranat ek bar struck with a hard mallet, doubled at the octave (our reading of how the ranat
-  is often played; the page doesn't say); a friend's tap is a khong wong gong. Each tree's own flashes,
+  is often played; the page doesn't say), over a low bar of the same degree; a friend's tap is a khong wong
+  gong. A friend coming is a run of three gongs rising, one going two falling (ours). Each tree's own flashes,
   when its fireflies flash together, are a softer, lower bar (a ranat thum: our choice, not on the pages
   above), so a river in many rhythms ripples and a river in one strikes one chord on the beat.
-- Once the river nearly agrees, the ching marks its beat, closed and open strokes in turn.
+- Once the river nearly agrees, the ching marks its beat, struck as the river's mean clock comes round
+  (the middle of its flash), closed and open strokes in turn, louder once the river is one.
 - A night won is a run up the ranat and a low gong.
 - The scale is seven equal steps to the octave; each tree has its degree. The bars' and gongs' modes (their
   overtones' ratios, levels and ring) are our own modal synthesis, not measured instruments.
@@ -136,7 +160,11 @@ Friends join by a code or a link (toy-kit `together`), each a firefly on the sam
 phone. Every phone runs the river itself; taps cross the line with their moment on a shared clock, so a tap
 a third of a second late still nudges the river as it would have then; the keeper (the lowest seat) shares
 the night and each patch of crown's phase a few times a second, and the others follow gently (`net.rs`).
-A friend coming flies in from the river's edge; one going flies off into the dark, and the river goes on.
+Each player's firefly has a colour of its own by seat, the same on every phone (seat 0 amber, seat 1 blue,
+then rose and violet): a tap flies it to the tree in a short arc with a painted trail, and its flash is a
+burst of that colour, a ring spreading as far as the fireflies that see it, and a haze of it over the tree
+it nudged, so you can see what a friend did and where. A friend coming flies in from the river's edge and
+flashes once; one going rises off into the dark, and the river goes on.
 
 ## Tools
 
