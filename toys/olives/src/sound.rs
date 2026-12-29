@@ -28,6 +28,8 @@ pub enum Ev {
     Chalk,
     /// the sprig laid on the fullest crate
     Best,
+    /// the next tree reached: the next player's turn
+    Turn,
 }
 
 const MAX_EVS: usize = 48;
@@ -120,7 +122,30 @@ pub struct Sound {
     /// the guitarist's own slow arpeggio under it all: the next note's time and its place in the bar
     arp_at: f32,
     arp: usize,
+    /// the bandurria's tremolo calling the next player (its clock), the castanets for the sprig
+    trem: Option<f32>,
+    cast: Option<(f32, usize)>,
+    /// the theatre's sound: the projector's wow (a delay line swayed), the speaker's horn and its low cut,
+    /// the dust on the track
+    wow: Vec<f32>,
+    wow_at: usize,
+    wow_ph: f32,
+    horn: [Svf; 2],
+    low: [OnePole; 2],
+    dust: Svf,
+    dust_hz: f32,
 }
+
+/// The wow's delay line (samples), its sway (Hz) and depth (samples at 48 kHz).
+const WOW: usize = 512;
+const WOW_HZ: f32 = 0.7;
+const WOW_DEPTH: f32 = 22.0;
+/// The bandurria's call, E, G sharp, A: each note's length (s), and its tremolo's strokes (s apart).
+const CALL: [f32; 3] = [329.63, 415.30, 440.0];
+const CALL_NOTE: f32 = 0.3;
+const TREMOLO: f32 = 0.05;
+/// The castanets' roll for the sprig (s): a carretilla of four, then the strike.
+const CASTANETS: [f32; 6] = [0.0, 0.05, 0.1, 0.15, 0.2, 0.36];
 
 impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
@@ -150,7 +175,7 @@ impl Sound {
             clack: [Thump::default(); 2],
             rattle: 0.0,
             rattle_f: Svf::default(),
-            track: [Track::new(6500.0, 0.004), Track::new(6500.0, 0.004)],
+            track: [Track::new(5200.0, 0.005), Track::new(5200.0, 0.005)],
             since: 1.0,
             pending: 0,
             pending_hi: 0,
@@ -160,6 +185,15 @@ impl Sound {
             step: 0,
             arp_at: 0.0,
             arp: 0,
+            trem: None,
+            cast: None,
+            wow: vec![0.0; WOW],
+            wow_at: 0,
+            wow_ph: 0.0,
+            horn: [Svf::default(); 2],
+            low: [OnePole::default(); 2],
+            dust: Svf::default(),
+            dust_hz: 2000.0,
         }
     }
 
@@ -232,7 +266,11 @@ impl Sound {
                     self.thump(hz, 0.22, -0.2, 0.035);
                 }
                 // a rasgueado on E, four strums: the cadence home
-                Ev::Best => self.strum = Some((0.0, 0, 3)),
+                Ev::Best => {
+                    self.strum = Some((0.0, 0, 3));
+                    self.cast = Some((0.0, 0));
+                }
+                Ev::Turn => self.trem = Some(0.0),
             }
         }
     }
@@ -273,6 +311,7 @@ impl Sound {
                 self.strum = Some((t + dt, n, more));
             }
         }
+        self.call(dt);
         // under it all, the guitarist picks the cadence softly, bass then the chord's notes
         self.arp_at -= dt;
         if self.arp_at <= 0.0 {
@@ -284,6 +323,68 @@ impl Sound {
             self.arp += 1;
             self.arp_at += BAR / 6.0;
         }
+    }
+
+    /// The bandurria's tremolo call and the castanets, as their clocks come round.
+    fn call(&mut self, dt: f32) {
+        if let Some(t) = self.trem {
+            let note = (t / CALL_NOTE) as usize;
+            let next = t + dt;
+            if note > CALL.len() {
+                self.trem = None;
+            } else {
+                // a stroke of the plectrum each time the tremolo comes round; the last note held longer
+                let n = note.min(CALL.len() - 1);
+                if (next / TREMOLO).floor() > (t / TREMOLO).floor() || t == 0.0 {
+                    let vel = if note >= CALL.len() { 0.12 } else { 0.2 };
+                    self.pluck(CALL[n] * 2.0, vel, 0.35);
+                }
+                self.trem = Some(next);
+            }
+        }
+        if let Some((t, k)) = self.cast {
+            if k >= CASTANETS.len() {
+                self.cast = None;
+            } else {
+                if t >= CASTANETS[k] {
+                    let last = k + 1 == CASTANETS.len();
+                    let hz = if last { 2300.0 } else { 2800.0 } + self.noise.uniform() * 300.0;
+                    self.thump(hz, if last { 0.9 } else { 0.55 }, 0.4, 0.03);
+                    self.cast = Some((t + dt, k + 1));
+                } else {
+                    self.cast = Some((t + dt, k));
+                }
+            }
+        }
+    }
+
+    /// The film's sound in a hall of 1945: the projector's wow, the dust's crackle, a horn speaker's
+    /// narrow voice (no deep bass, a forward middle).
+    fn theatre(&mut self, l: f32, r: f32, sr: f32) -> (f32, f32) {
+        self.wow[self.wow_at] = 0.5 * (l + r);
+        let side = 0.5 * (l - r);
+        self.wow_ph = (self.wow_ph + WOW_HZ / sr).fract();
+        let d = 4.0 + WOW_DEPTH * (sr / 48_000.0) * (1.0 + toy_kit::voice::sine(self.wow_ph));
+        let pos = (self.wow_at as f32 - d).rem_euclid(WOW as f32);
+        let i = (pos as usize).min(WOW - 1);
+        let f = pos - i as f32;
+        let m = self.wow[i] * (1.0 - f) + self.wow[(i + 1) % WOW] * f;
+        self.wow_at = (self.wow_at + 1) % WOW;
+        // a speck of dust on the track now and then: a click, coloured
+        let pop = if self.noise.uniform() < 2.5 / sr {
+            self.dust_hz = 900.0 + self.noise.uniform() * 2500.0;
+            (self.noise.uniform() - 0.5) * 6.0
+        } else {
+            0.0
+        };
+        let crackle = settled(self.dust.tick(pop, self.dust_hz, 2.0, sr).band) * 0.25;
+        let mut out = [m + side + crackle, m - side + crackle];
+        for (k, x) in out.iter_mut().enumerate() {
+            let cut = *x - self.low[k].low(*x, 120.0, sr);
+            let honk = settled(self.horn[k].tick(cut, 1900.0, 0.9, sr).band);
+            *x = cut + honk * 0.45;
+        }
+        (out[0], out[1])
     }
 
     fn strings(&mut self) -> (f32, f32) {
@@ -340,6 +441,7 @@ impl Synth for Sound {
             g.len = g.len.clamp(8, LINE - 1);
             g.at = 0;
         }
+        self.wow.iter_mut().for_each(|v| *v = 0.0);
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
@@ -359,6 +461,7 @@ impl Synth for Sound {
             let (nl, nr) = self.noises(sr);
             let l = self.track[0].tick(sl * 0.9 + nl * 0.5, sr);
             let r = self.track[1].tick(sr2 * 0.9 + nr * 0.5, sr);
+            let (l, r) = self.theatre(l, r, sr);
             put(frame, soft(l * 2.4), soft(r * 2.4));
         }
     }

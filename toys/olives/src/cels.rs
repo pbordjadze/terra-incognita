@@ -5,19 +5,17 @@
 //! pressed heavier on the shadow side, and a little different on every sheet. Here a figure's ink is laid
 //! as its shape a line wider, twice (the second pushed toward the lower right), under its paint, which is
 //! how a traced line over gouache on the back looks from the front; the paint is flat, a few numbered
-//! colours a figure, its light and shade painted as hard-edged shapes of their own. A shadow on the
+//! colours a figure, its light and shade painted as hard-edged shapes of their own (`fill`, `trace`; the tree in `crown.rs`). A shadow on the
 //! ground is a cel of its own, painted in the earth's shade. A new set of cels for every frame of film;
 //! the painted background behind them is the camera's (`camera.wgsl`); the crates and the cart are in
 //! `cart.rs`.
 
 use crate::harvest::{Harvest, NET_HALF};
-use crate::tree::{At, Ripe, Tree};
+use crate::tree::{At, Ripe};
 use toy_kit::paint::Painter;
 
 /// The ink, a warm black, and the paints.
 pub const INK: [f32; 3] = [0.10, 0.07, 0.05];
-const BARK: [f32; 3] = [0.47, 0.40, 0.32];
-const BARK_LIT: [f32; 3] = [0.64, 0.57, 0.46];
 pub const LEAF: [[f32; 3]; 3] = [[0.17, 0.30, 0.16], [0.32, 0.45, 0.24], [0.52, 0.62, 0.43]];
 const JUTE: [f32; 3] = [0.82, 0.73, 0.54];
 const JUTE_DARK: [f32; 3] = [0.62, 0.52, 0.36];
@@ -79,6 +77,8 @@ pub struct Cel<'a> {
     pub line: f32,
     /// the tracer's hand: each line a little different on each sheet
     pub hand: u64,
+    /// where a scanline crosses a shape being painted (kept between frames: no allocation)
+    pub xs: &'a mut Vec<f32>,
 }
 
 impl Cel<'_> {
@@ -126,6 +126,70 @@ impl Cel<'_> {
         self.p.line(a, b, r, 0.7, [col[0], col[1], col[2], 1.0]);
     }
 
+    /// Gouache laid flat inside a closed outline (px), the way a painter fills a cel from the back:
+    /// strokes of the brush across it, close enough to leave no gap, stopping at its edge.
+    pub fn fill(&mut self, pts: &[[f32; 2]], col: [f32; 3]) {
+        let n = pts.len();
+        if n < 3 {
+            return;
+        }
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+        for p in pts {
+            lo = lo.min(p[1]);
+            hi = hi.max(p[1]);
+        }
+        let step = (self.v.s * 0.022).max(1.5);
+        let r = step * 0.62;
+        let paint = [col[0], col[1], col[2], 1.0];
+        let rows = (((hi - lo) / step).ceil() as usize).min(2000);
+        for k in 0..rows {
+            let y = lo + (k as f32 + 0.5) * step;
+            self.xs.clear();
+            for i in 0..n {
+                let (a, b) = (pts[i], pts[(i + 1) % n]);
+                if (a[1] <= y) != (b[1] <= y) {
+                    self.xs
+                        .push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+                }
+            }
+            self.xs.sort_unstable_by(f32::total_cmp);
+            for pair in self.xs.as_chunks::<2>().0 {
+                let (x0, x1) = (pair[0] + r * 0.55, pair[1] - r * 0.55);
+                let (x0, x1) = if x1 > x0 {
+                    (x0, x1)
+                } else {
+                    let m = 0.5 * (pair[0] + pair[1]);
+                    (m, m)
+                };
+                self.p.line([x0, y], [x1, y], r, 0.7, paint);
+            }
+        }
+    }
+
+    /// The tracer's pen round an outline (px), on the front of the cel: its weight swells where the
+    /// edge faces away from the light (the lower right) and thins where it faces it, and wavers a little
+    /// from stroke to stroke. `closed` joins its end to its start; `heavy` scales the whole line.
+    pub fn trace(&mut self, pts: &[[f32; 2]], closed: bool, heavy: f32) {
+        let n = pts.len();
+        if n < 2 {
+            return;
+        }
+        let segs = if closed { n } else { n - 1 };
+        // a slow waver along the line, new on each sheet
+        let ph = self.weight() / self.line.max(1e-3) * 9.0;
+        // the light from the upper left: the outward side of an edge on a clockwise outline
+        for i in 0..segs {
+            let (a, b) = (pts[i], pts[(i + 1) % n]);
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
+            let out = [d[1] / len, -d[0] / len];
+            let dark = (0.5 + 0.5 * (out[0] * 0.6 + out[1] * 0.8)).clamp(0.0, 1.0);
+            let waver = 0.85 + 0.3 * ((i as f32 * 0.7 + ph).sin() * 0.5 + 0.5);
+            let w = self.line * heavy * (0.45 + 1.1 * dark) * waver;
+            self.p.line(a, b, w * 0.5, 0.6, Self::ink(1.0));
+        }
+    }
+
     /// An olive: an oval, inked, painted flat, with the white spot of gloss the painters put on
     /// everything round.
     pub fn olive(&mut self, c: [f32; 2], ripe: Ripe, size: f32, turn: f32) {
@@ -138,136 +202,72 @@ impl Cel<'_> {
         self.paint_disc(g, s * 0.26, GLOSS);
     }
 
-    /// The tree: trunk and limbs, the crown's masses over them, the olives still on it.
-    pub fn tree(&mut self, t: &Tree, x0: f32) {
-        let v = self.v;
-        let give = |g: f32| [t.sway[0] * g, t.sway[1] * g];
-        let at = |p: [f32; 2], g: f32| v.px(x0 + p[0] + give(g)[0], p[1] + give(g)[1], 0.35);
-        // the foot flares into its roots
-        let foot = v.px(x0, 0.0, 0.35);
-        let root = |dx: f32| [foot[0] + dx * v.s, foot[1] + v.s * 0.02];
-        for dx in [-0.32, 0.32] {
-            self.ink_line(root(0.0), root(dx), v.s * 0.13);
-        }
-        for l in &t.limbs {
-            self.ink_line(at(l.a, l.give[0]), at(l.b, l.give[1]), l.w * v.s * 0.5);
-        }
-        for dx in [-0.32, 0.32] {
-            self.paint_line(root(0.0), root(dx), v.s * 0.13, BARK);
-        }
-        for l in &t.limbs {
-            let (a, b) = (at(l.a, l.give[0]), at(l.b, l.give[1]));
-            self.paint_line(a, b, l.w * v.s * 0.5, BARK);
-            // the light down one side of the bark, a flat stripe of a lighter paint
-            let off = l.w * v.s * 0.2;
-            self.paint_line(
-                [a[0] - off, a[1]],
-                [b[0] - off, b[1]],
-                l.w * v.s * 0.14,
-                BARK_LIT,
-            );
-        }
-        // the crown: the ink round all the masses first, then their paint, darker ones behind
-        for (i, m) in t.masses.iter().enumerate() {
-            let d = t.offset(i);
-            let c = v.px(x0 + m.c[0] + d[0], m.c[1] + d[1], 0.35);
-            self.ink_disc(c, m.r * v.s);
-        }
-        for (i, m) in t.masses.iter().enumerate() {
-            let d = t.offset(i);
-            let c = v.px(x0 + m.c[0] + d[0], m.c[1] + d[1], 0.35);
-            let r = m.r * v.s;
-            // three paints: the shaded masses dark, the middle ones olive, the sunny ones silvery
-            let k = (((1.0 - m.shade) * 2.0) as usize).min(2);
-            self.paint_disc(c, r, LEAF[k.min(1)]);
-            // the lit side, a hard-edged shape of the next paint up
-            if k > 0 {
-                let hi = [c[0] - r * 0.26, c[1] - r * 0.32];
-                self.paint_disc(hi, r * 0.48, LEAF[(k + 1).min(2)]);
-            }
-        }
-        // the leaves drawn in on each mass with the pen: dark in its shade, silver on its lit side
-        for (i, m) in t.masses.iter().enumerate() {
-            let d = t.offset(i);
-            let c = v.px(x0 + m.c[0] + d[0], m.c[1] + d[1], 0.35);
-            let r = m.r * v.s;
-            for k in 0..3 {
-                let a = m.phase * 3.0 + k as f32 * 2.3;
-                let q = [c[0] + a.cos() * r * 0.6, c[1] + a.sin() * r * 0.55];
-                let lit = a.sin() < -0.2;
-                let tilt = a * 1.7;
-                let e = [tilt.cos() * r * 0.13, tilt.sin() * r * 0.06];
-                let col = if lit { LEAF[2] } else { INK };
-                self.pen(
-                    [q[0] - e[0], q[1] - e[1]],
-                    [q[0] + e[0], q[1] + e[1]],
-                    0.6,
-                    col,
-                );
-            }
-        }
-        for o in &t.olives {
-            if o.at == At::Tree {
-                let h = t.hanging(o);
-                let c = v.px(x0 + h[0], h[1], 0.35);
-                self.olive(c, o.ripe, o.size, o.turn + 1.2);
-            }
-        }
-    }
-
-    /// The net under the tree: a jute cloth round the tree's foot, its high end lifted by the hands and
-    /// held taut, so it inclines straight down to the crate, its shadow on the earth showing how high.
-    /// Laid as strips of cloth across its depth, inked round, its cords drawn over with the pen, the
-    /// rolled hem at the lifted end.
+    /// The net under the tree: a jute cloth round the tree's foot, its high end lifted by the hands at
+    /// its corners, so it runs down to the crate sagging as cloth does, along and across, its shadow on
+    /// the earth showing how high. Laid as strips of cloth across its depth, inked round, its cords drawn
+    /// over with the pen, the rolled hem at the lifted end.
     pub fn net(&mut self, h: &Harvest, x0: f32) {
         let v = self.v;
-        let (nx, nz) = (8, 8);
+        let (nx, nz) = (12, 8);
         let x_of = |i: usize| -NET_HALF + 2.0 * NET_HALF * i as f32 / nx as f32;
         let at = |i: usize, j: usize| {
-            let x = x_of(i);
-            v.px(x0 + x, h.net_height(x), j as f32 / nz as f32)
+            let (x, z) = (x_of(i), j as f32 / nz as f32);
+            v.px(x0 + x, h.net_height(x) - h.net_droop(x, z), z)
         };
         let r = v.s * 1.25 / nz as f32 * 0.62;
         // the shadow cel: the cloth's outline on the earth, cast down and to the right of the lifted part
         if h.slope.abs() > 0.01 {
             for j in 0..=nz {
                 let z = j as f32 / nz as f32;
-                let sh = |x: f32| {
-                    let lift = h.net_height(x);
+                let sh = |i: usize| {
+                    let x = x_of(i);
+                    let lift = h.net_height(x) - h.net_droop(x, z);
                     v.px(x0 + x + lift * 0.45, 0.0, (z + lift * 0.12).min(1.15))
                 };
-                self.paint_line(sh(-NET_HALF), sh(NET_HALF), r, EARTH_SHADE);
+                for i in 0..nx {
+                    self.paint_line(sh(i), sh(i + 1), r, EARTH_SHADE);
+                }
             }
         }
         for j in 0..=nz {
-            let (a, b) = (at(0, j), at(nx, j));
-            self.ink_line(a, b, r);
+            for i in 0..nx {
+                self.ink_line(at(i, j), at(i + 1, j), r);
+            }
         }
         for j in 0..=nz {
-            let (a, b) = (at(0, j), at(nx, j));
-            let shade = if j % 3 == 1 { JUTE_DARK } else { JUTE };
             let shade = if j % 3 == 1 {
-                mix(JUTE, shade, 0.25)
+                mix(JUTE, JUTE_DARK, 0.25)
             } else {
-                shade
+                JUTE
             };
-            self.paint_line(a, b, r, shade);
+            for i in 0..nx {
+                self.paint_line(at(i, j), at(i + 1, j), r, shade);
+            }
         }
         // its weave: cords along and across
         for j in 0..=nz {
-            self.pen(at(0, j), at(nx, j), 0.35, JUTE_DARK);
+            for i in 0..nx {
+                self.pen(at(i, j), at(i + 1, j), 0.35, JUTE_DARK);
+            }
         }
-        for i in 0..=nx {
-            self.pen(at(i, 0), at(i, nz), 0.35, JUTE_DARK);
+        for i in (0..=nx).step_by(2) {
+            for j in 0..nz {
+                self.pen(at(i, j), at(i, j + 1), 0.35, JUTE_DARK);
+            }
         }
         // the hem rolled up in the hands at the high end
         if h.slope.abs() > 0.02 {
             let i = if h.slope > 0.0 { 0 } else { nx };
-            let (a, b) = (at(i, 0), at(i, nz));
             let rr = v.s * 0.07;
-            self.ink_line(a, b, rr);
-            self.paint_line(a, b, rr, JUTE_DARK);
-            self.pen(a, b, 0.5, JUTE);
+            for j in 0..nz {
+                let (a, b) = (at(i, j), at(i, j + 1));
+                self.ink_line(a, b, rr);
+            }
+            for j in 0..nz {
+                let (a, b) = (at(i, j), at(i, j + 1));
+                self.paint_line(a, b, rr, JUTE_DARK);
+                self.pen(a, b, 0.5, JUTE);
+            }
         }
     }
 
@@ -275,7 +275,17 @@ impl Cel<'_> {
     pub fn fallen(&mut self, h: &Harvest, x0: f32) {
         let v = self.v;
         for l in &h.leaves {
-            let c = v.px(x0 + l.p[0], l.p[1], if l.down { l.p[2] } else { 0.35 });
+            let (z, droop) = if l.down {
+                (l.p[2], h.net_droop(l.p[0], l.p[2]))
+            } else {
+                (0.35, 0.0)
+            };
+            let droop = if h.on[1] && l.p[0].abs() < NET_HALF {
+                droop
+            } else {
+                0.0
+            };
+            let c = v.px(x0 + l.p[0], l.p[1] - droop, z);
             let d = [l.turn.cos() * v.s * 0.075, l.turn.sin() * v.s * 0.03];
             let (a, b) = ([c[0] - d[0], c[1] - d[1]], [c[0] + d[0], c[1] + d[1]]);
             self.ink_line(a, b, v.s * 0.011);
@@ -284,7 +294,11 @@ impl Cel<'_> {
         }
         for o in h.olives() {
             match o.at {
-                At::Net | At::Ground => {
+                At::Net => {
+                    let c = v.px(x0 + o.p[0], o.p[1] - h.net_droop(o.p[0], o.p[2]), o.p[2]);
+                    self.olive(c, o.ripe, o.size, o.turn);
+                }
+                At::Ground => {
                     let c = v.px(x0 + o.p[0], o.p[1], o.p[2]);
                     self.olive(c, o.ripe, o.size, o.turn);
                 }
@@ -336,12 +350,13 @@ pub fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
 }
 
 /// The whole frame's cels for the harvest now; `frame` the film's frame (each sheet traced anew).
-pub fn paint(p: &mut Painter, v: View, h: &Harvest, line: f32, frame: i64) {
+pub fn paint(p: &mut Painter, xs: &mut Vec<f32>, v: View, h: &Harvest, line: f32, frame: i64) {
     let mut c = Cel {
         p,
         v,
         line,
         hand: (frame as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
+        xs,
     };
     // walking on: this tree goes off to the left as the next comes in from the right
     let walk = h.walk();
@@ -363,8 +378,4 @@ pub fn paint(p: &mut Painter, v: View, h: &Harvest, line: f32, frame: i64) {
     // the cart on the track, with the players' crates on it, rolling on with the crew
     let rolled = (e + h.trees as f32) * crate::ROW;
     crate::cart::cart(&mut c, h, rolled);
-    crate::cart::props(&mut c, x0);
-    if walk > 0.0 {
-        crate::cart::props(&mut c, x0 + crate::ROW);
-    }
 }

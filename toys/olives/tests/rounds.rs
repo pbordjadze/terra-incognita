@@ -35,7 +35,13 @@ fn a_players_round_leaves_a_mark() {
     run(&mut h, 14.0, 0.0, 0.0, true);
     assert_eq!(h.marks.len(), 1);
     assert!(h.marks[0].kg() > 10.0, "{:?}", h.marks[0]);
-    assert!(matches!(h.phase, Phase::Ready), "{:?}", h.phase);
+    // the next tree waits for the next player, or the picker has come to it
+    assert!(!h.players_round(), "{:?}", h.phase);
+    assert!(
+        matches!(h.phase, Phase::Ready | Phase::Picking { .. }),
+        "{:?}",
+        h.phase
+    );
     run(&mut h, 4.0, 1.0, 0.0, true);
     assert!(h.count(At::Net).iter().sum::<usize>() > 10);
 }
@@ -92,5 +98,36 @@ fn a_crate_is_tallied_then_the_cart_rolls_on() {
     assert_eq!(h.marks.len(), 1);
     assert_eq!(chalk, h.marks[0].tally());
     assert!(best);
-    assert!(matches!(h.phase, Phase::Ready), "{:?}", h.phase);
+    // the next tree waits for the next player, or the picker has come to it
+    assert!(!h.players_round(), "{:?}", h.phase);
+    assert!(
+        matches!(h.phase, Phase::Ready | Phase::Picking { .. }),
+        "{:?}",
+        h.phase
+    );
+}
+
+#[test]
+fn a_full_cart_goes_to_the_mill_as_a_fifth_crate_comes() {
+    let mut h = Harvest::new(1);
+    let mut left = 0;
+    let mut most = 0;
+    for _ in 0..5 {
+        // a player shakes the tree, tips the net, and leaves the crew to carry and walk on
+        run(&mut h, 1.0, 0.0, 0.0, false);
+        run(&mut h, 5.0, 2.6, 0.0, false);
+        run(&mut h, 2.0, 0.0, 0.0, false);
+        for k in 0..(20.0 * 120.0) as usize {
+            let slope = if k < 6 * 120 { 0.45 } else { 0.0 };
+            h.step(1.0 / 120.0, 0.0, slope);
+            left += h.heard.leaving as usize;
+            most = most.max(h.marks.len());
+        }
+    }
+    assert_eq!(most, 4);
+    assert_eq!(left, 1);
+    // the fifth crate is the first on the empty cart, in the first player's colour again
+    assert_eq!(h.marks.len(), 1);
+    assert_eq!(h.marks[0].colour, 0);
+    assert!(h.marks[0].kg() > 10.0);
 }

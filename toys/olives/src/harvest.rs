@@ -13,22 +13,33 @@ pub const RULES: [&str; 2] = ["The ripe let go first", "A net under the tree"];
 pub const NET_HALF: f32 = 2.0;
 pub const CRATE_X: f32 = 2.46;
 pub const CRATE_HALF: f32 = 0.42;
-/// How high the hands lift the net's high end for a tilt of one (m): it stays flat, tipped as a board is.
+/// How high the hands lift the net's high end for a tilt of one (m). Held by its two corners, the cloth
+/// sags: along its length below the straight line from the hands to the ground (a fraction of the lift),
+/// and across, between the hands, deepest at the lifted end.
 pub const LIFT: f32 = 2.2;
+pub const SAG: f32 = 0.2;
+pub const DROOP: f32 = 0.2;
 pub const G: f32 = 9.8;
 /// The most player's crates kept at the end of the row.
 pub const MARKS: usize = 4;
 /// A round's longest (s): then the crew lifts the net and tips it themselves.
-pub const ROUND: f32 = 50.0;
+pub const ROUND: f32 = 40.0;
 /// How long nobody plays before the picker comes with his pole (s).
 pub const IDLE: f32 = 12.0;
 /// The kilos chalked on a player's crate, a stroke each, as it stands on the cart (s a stroke), and the
 /// pause after (s) before the cart rolls on.
-pub const STROKE: f32 = 0.07;
-pub const TALLIED: f32 = 1.3;
+pub const STROKE: f32 = 0.05;
+pub const TALLIED: f32 = 1.0;
 /// The crate's walk to the row, and the walk to the next tree (s).
-pub const CARRY: f32 = 1.3;
-pub const PAN: f32 = 1.7;
+pub const CARRY: f32 = 1.0;
+/// A cart full with four players' crates goes off to the mill as a fifth comes, and an empty one comes
+/// in for the next four (s).
+pub const LEAVE: f32 = 2.6;
+pub const PAN: f32 = 1.4;
+/// How long the sprig takes to fly to the fullest crate (s).
+pub const SPRIG: f32 = 0.9;
+/// A pole can't beat faster than a man swings it: a strike sooner than this after the last knocks less.
+pub const SWING: f32 = 0.4;
 
 /// A player's crate: what it holds, by ripeness, and the player's colour.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +69,17 @@ pub fn best(marks: &[Mark]) -> Option<usize> {
     best
 }
 
+/// Where the olive sprig is: laid on crate `i`, or flying to the fullest from another (or from above).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Sprig {
+    On(usize),
+    Flying {
+        from: Option<usize>,
+        to: usize,
+        k: f32,
+    },
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
     /// laden, waiting for a shake
@@ -79,6 +101,8 @@ pub enum Phase {
 pub struct Strike {
     pub at: [f32; 2],
     pub t: f32,
+    /// how hard it knocked (1: a full swing)
+    pub hard: f32,
 }
 
 /// What happened this step that the sound and the hand should hear.
@@ -96,6 +120,8 @@ pub struct Heard {
     /// strokes of chalk on the crate, and the sprig laid on the fullest crate
     pub chalk: u16,
     pub best: bool,
+    /// the full cart set off for the mill
+    pub leaving: bool,
 }
 
 /// A leaf knocked off by a hard shake or the pole, fluttering down.
@@ -131,6 +157,13 @@ pub struct Harvest {
     /// the strokes chalked so far on the newest crate, and whether its tally is done
     pub chalked: u16,
     laid: bool,
+    /// the full cart has set off this carry
+    gone: bool,
+    /// when the sprig was laid, and the crate it came from (None: dropped in, the first)
+    pub sprig_at: f32,
+    pub sprig_from: Option<usize>,
+    /// a player was eager during the handover: the next tree is theirs as soon as it comes
+    eager: bool,
     next_strike: f32,
     rng: Rng,
     pub heard: Heard,
@@ -156,6 +189,10 @@ impl Harvest {
             quiet_since: 0.0,
             chalked: 0,
             laid: false,
+            gone: false,
+            sprig_at: -10.0,
+            sprig_from: None,
+            eager: false,
             next_strike: 0.0,
             rng: Rng(seed ^ 0x0711_7E5A),
             heard: Heard::default(),
@@ -170,12 +207,23 @@ impl Harvest {
                 self.phase = Phase::Picking { start: self.t };
                 self.playing = true;
             }
-            Phase::Picking { start } if !self.playing => {
-                // the player takes the tree from the picker, and what is on the net with it
-                let _ = start;
+            Phase::Picking { .. } if !self.playing => {
+                // the player takes the tree from the picker, and the net with what is on it (his crate
+                // goes with him)
                 self.phase = Phase::Picking { start: self.t };
                 self.playing = true;
                 self.strikes.clear();
+                self.crate_held = [0; 3];
+                for o in self.tree.olives.iter_mut() {
+                    if matches!(o.at, At::Net | At::Falling) {
+                        o.mine = true;
+                    }
+                }
+            }
+            Phase::Carrying { .. } | Phase::Walking { .. } => self.eager = true,
+            Phase::Tally { .. } => {
+                // the next player is waiting: once the chalk and the sprig are done, walk on
+                self.eager = true;
             }
             _ => {}
         }
@@ -195,10 +243,21 @@ impl Harvest {
 
     /// A strike of the pole at `at` (m): the olives near it take a hard knock.
     pub fn strike(&mut self, at: [f32; 2]) {
+        // the picker, alone, beats gently (a trickle, as the toy waits); a player's pole hard
+        let arm = if self.playing { 1.0 } else { 0.45 };
+        // a pole beaten again before it has swung back knocks less
+        let swung = self
+            .strikes
+            .last()
+            .map_or(1.0, |s| ((self.t - s.t) / SWING).clamp(0.3, 1.0).powi(2));
         if self.strikes.len() >= 12 {
             self.strikes.remove(0);
         }
-        self.strikes.push(Strike { at, t: self.t });
+        self.strikes.push(Strike {
+            at,
+            t: self.t,
+            hard: swung * arm,
+        });
         self.heard.struck = true;
         for i in 0..self.tree.olives.len() {
             let o = self.tree.olives[i];
@@ -211,7 +270,7 @@ impl Harvest {
                 let k = 1.0 - d / 0.9;
                 let o = &mut self.tree.olives[i];
                 // a pole hits harder than a hand shakes: three knocks bring most of the green ones
-                o.stress += k * 0.5 * (2.6 / o.hold.max(0.3));
+                o.stress += k * 0.5 * swung * arm * (2.6 / o.hold.max(0.3));
             }
         }
         for _ in 0..3 {
@@ -258,7 +317,8 @@ impl Harvest {
             }
         } else {
             self.quiet_since = -1.0;
-            if !self.playing || matches!(self.phase, Phase::Ready) {
+            if !self.players_round() {
+                // a shake while the tree isn't theirs: take it, or wait eagerly for the next
                 self.play();
             } else {
                 self.touched = self.t;
@@ -279,16 +339,16 @@ impl Harvest {
             }
         }
         // a struck crown rings for a moment
-        let ring = self
-            .strikes
-            .last()
-            .map_or(0.0, |s| (1.0 - (self.t - s.t) / 0.35).max(0.0) * 1.4);
+        let ring = self.strikes.last().map_or(0.0, |s| {
+            (1.0 - (self.t - s.t) / 0.35).max(0.0) * 0.85 * s.hard
+        });
         level.max(ring)
     }
 
     /// Olives on the tree let go once shaken past their hold long enough.
     fn loosen(&mut self, level: f32, dt: f32) {
         let ripe_first = self.on[0];
+        let mine = self.players_round();
         for i in 0..self.tree.olives.len() {
             let o = self.tree.olives[i];
             if o.at != At::Tree {
@@ -311,6 +371,7 @@ impl Harvest {
                 let sv = self.tree.sway_v[0] * self.tree.masses[o.mass].reach;
                 let o = &mut self.tree.olives[i];
                 o.at = At::Falling;
+                o.mine = mine;
                 o.p = [h[0], h[1], o.p[2]];
                 o.v = [sv * 0.5 + r.range(-0.3, 0.3), r.range(-0.4, 0.6), 0.0];
             } else {
@@ -331,13 +392,29 @@ impl Harvest {
         self.slope + (want - self.slope) * k
     }
 
-    /// The net's height at `x` (m): the hands lift its high end and it stays taut, a straight incline
-    /// down to the low end on the ground.
+    /// The net's height at `x` (m) along its middle line: the hands lift its high end and the cloth runs
+    /// down to the low end on the ground, sagging a little below the straight line between.
     pub fn net_height(&self, x: f32) -> f32 {
         let lift = self.slope.abs() * LIFT;
+        let up = self.up(x);
+        lift * (up - SAG * (std::f32::consts::PI * up).sin())
+    }
+
+    /// How far the cloth hangs down between the hands at `x` along it and `z` across (m): nothing at its
+    /// edges, most in the middle, more the higher it is lifted there.
+    pub fn net_droop(&self, x: f32, z: f32) -> f32 {
+        let lift = self.slope.abs() * LIFT;
+        lift * self.up(x) * DROOP * (std::f32::consts::PI * z.clamp(0.0, 1.0)).sin()
+    }
+
+    /// How far up the lifted end `x` is, 0 (the end on the ground) to 1 (in the hands).
+    fn up(&self, x: f32) -> f32 {
         let u = ((x + NET_HALF) / (2.0 * NET_HALF)).clamp(0.0, 1.0);
-        let up = if self.slope > 0.0 { 1.0 - u } else { u };
-        lift * up
+        if self.slope > 0.0 {
+            1.0 - u
+        } else {
+            u
+        }
     }
 
     fn fall(&mut self, dt: f32) {
@@ -407,7 +484,10 @@ impl Harvest {
             if o.p[0] > NET_HALF {
                 o.at = At::Crate;
                 o.p = [CRATE_X, 0.3, 0.5];
-                self.crate_held[o.ripe as usize] += 1;
+                // the picker's olives taken over with the tree go in his own sack, not the player's
+                if o.mine || !self.playing {
+                    self.crate_held[o.ripe as usize] += 1;
+                }
                 self.heard.crated += 1;
             } else if o.p[0] < -NET_HALF {
                 o.p[0] = -NET_HALF;
@@ -472,7 +552,12 @@ impl Harvest {
                 }
             }
             Phase::Carrying { since } => {
-                if self.t - since >= CARRY {
+                let wait = if self.leaving().is_some() { LEAVE } else { 0.0 };
+                if wait > 0.0 && !self.gone {
+                    self.gone = true;
+                    self.heard.leaving = true;
+                }
+                if self.t - since >= CARRY + wait {
                     self.carried();
                 }
             }
@@ -497,8 +582,8 @@ impl Harvest {
             return;
         }
         let held: u16 = self.crate_held.iter().sum();
-        let quiet = self.quiet_since >= 0.0 && self.t - self.quiet_since > 4.0;
-        let idle = self.t - self.touched > 4.0;
+        let quiet = self.quiet_since >= 0.0 && self.t - self.quiet_since > 2.5;
+        let idle = self.t - self.touched > 2.5;
         let done = (quiet && idle) || self.tree.left() == 0;
         // olives in the crate, or (with no net under the tree) lying in the earth
         let down = held > 0 || self.count(At::Ground).iter().any(|&n| n > 0);
@@ -506,7 +591,7 @@ impl Harvest {
             self.phase = Phase::Tipping { since: self.t };
         } else if on_net == 0 && down && done {
             self.phase = Phase::Carrying { since: self.t };
-        } else if on_net > 0 && quiet && self.t - self.touched > 9.0 {
+        } else if on_net > 0 && quiet && self.t - self.touched > 6.0 {
             // shaken and left: the crew tips it
             self.phase = Phase::Tipping { since: self.t };
         } else if on_net == 0 && !down && self.t - self.touched > IDLE {
@@ -534,29 +619,51 @@ impl Harvest {
         let done = 0.35 + n as f32 * STROKE;
         if age >= done + 0.15 && !self.laid {
             self.laid = true;
-            self.heard.best = best(&self.marks) == Some(self.marks.len() - 1);
+            let newest = self.marks.len() - 1;
+            if best(&self.marks) == Some(newest) {
+                // the sprig flies over from the crate that held it (or drops in, the first time)
+                self.sprig_from = best(&self.marks[..newest]);
+                self.sprig_at = self.t;
+                self.heard.best = true;
+            }
         }
-        if age >= done + TALLIED {
+        let wait = if self.eager { 0.5 } else { TALLIED };
+        if self.laid && age >= done + 0.15 + wait.max(self.sprig_left()) {
             self.phase = Phase::Walking { since: self.t };
         }
     }
 
-    /// Whether the sprig is laid on the fullest crate yet (it waits for the newest crate's tally).
-    pub fn sprig_shown(&self) -> bool {
-        match self.phase {
-            Phase::Tally { since } => {
-                let n = self.marks.last().map_or(0, |m| m.tally());
-                self.t - since >= 0.5 + n as f32 * STROKE
-            }
-            _ => true,
+    /// How much of the sprig's flight is still to come (s).
+    fn sprig_left(&self) -> f32 {
+        (SPRIG - (self.t - self.sprig_at)).max(0.0)
+    }
+
+    /// Where the sprig is: on a crate, or on its way from one (or from above) to the newest, 0..1.
+    pub fn sprig(&self) -> Option<Sprig> {
+        let newest = self.marks.len().checked_sub(1)?;
+        if matches!(self.phase, Phase::Tally { .. }) && !self.laid {
+            // the newest crate's tally isn't done: the sprig is still where it was
+            return best(&self.marks[..newest]).map(Sprig::On);
         }
+        let k = (self.t - self.sprig_at) / SPRIG;
+        let on = best(&self.marks)?;
+        if (0.0..1.0).contains(&k) && on == newest {
+            return Some(Sprig::Flying {
+                from: self.sprig_from,
+                to: on,
+                k,
+            });
+        }
+        Some(Sprig::On(on))
     }
 
     fn carried(&mut self) {
+        self.gone = false;
         if self.playing {
             let colour = (self.rounds % MARKS as u32) as u8;
             if self.marks.len() >= MARKS {
-                self.marks.remove(0);
+                // the full cart has gone to the mill: this crate is the first on the empty one
+                self.marks.clear();
             }
             self.marks.push(Mark {
                 held: self.crate_held,
@@ -579,9 +686,17 @@ impl Harvest {
         self.crate_held = [0; 3];
         self.leaves.clear();
         self.strikes.clear();
-        self.playing = false;
-        self.phase = Phase::Ready;
         self.heard.new_tree = true;
+        // the new tree stirs as the crew comes to it: this one is the next player's
+        self.tree.sway_v[0] += 0.5;
+        if self.eager {
+            self.eager = false;
+            self.playing = true;
+            self.phase = Phase::Picking { start: self.t };
+        } else {
+            self.playing = false;
+            self.phase = Phase::Ready;
+        }
         // the next player has the idle wait from now
         self.touched = self.t;
         self.quiet_since = self.t;
@@ -596,9 +711,23 @@ impl Harvest {
     }
     pub fn carry(&self) -> f32 {
         match self.phase {
-            Phase::Carrying { since } => ((self.t - since) / CARRY).clamp(0.0, 1.0),
+            Phase::Carrying { since } => {
+                let wait = if self.leaving().is_some() { LEAVE } else { 0.0 };
+                ((self.t - since - wait) / CARRY).clamp(0.0, 1.0)
+            }
             Phase::Walking { .. } | Phase::Tally { .. } => 1.0,
             _ => 0.0,
+        }
+    }
+
+    /// The full cart going off to the mill and the empty one coming in, 0..1, as a fifth player's crate
+    /// waits to be carried to it.
+    pub fn leaving(&self) -> Option<f32> {
+        match self.phase {
+            Phase::Carrying { since } if self.playing && self.marks.len() >= MARKS => {
+                Some(((self.t - since) / LEAVE).clamp(0.0, 1.0))
+            }
+            _ => None,
         }
     }
 
