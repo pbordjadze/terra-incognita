@@ -98,7 +98,7 @@ fn main() {
     let mut total = vec![0u32; n];
     let mut beach_total = 0;
     for r in 0..rounds {
-        let mut b = Beach::new(size, &homes, if phone { 3 } else { 4 }, 11 + r as u32 * 7);
+        let mut b = Beach::new(size, &homes, if phone { 4 } else { 5 }, 11 + r as u32 * 7);
         for i in 0..3 {
             if args.iter().any(|a| a == &format!("off{i}")) {
                 b.set(i, false);

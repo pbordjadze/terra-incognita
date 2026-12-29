@@ -34,7 +34,7 @@ pub const PLACE: (f64, f64) = (130.8306, -12.4089);
 /// After a round, the winner's moment lasts this long before the tide goes out and the beach plays itself.
 pub const AFTER_S: f64 = 10.5;
 /// How close the camera comes in on the winner.
-const ZOOM: f32 = 2.6;
+const ZOOM: f32 = 2.2;
 const SEED: u32 = 0x00DA_4817;
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -60,7 +60,7 @@ pub struct Fiddlers {
 
 fn beach_for(size: [f32; 2], seats: &Seats, on: [bool; 3]) -> Beach {
     let homes: Vec<_> = seats.iter().map(|s| game::home(s, 0.0)).collect();
-    let females = if size[0].min(size[1]) >= 600.0 { 4 } else { 3 };
+    let females = if size[0].min(size[1]) >= 600.0 { 5 } else { 4 };
     let mut b = Beach::new(size, &homes, females, SEED);
     b.on = on;
     // three seconds of the beach already waving before the first frame, so it opens in step
@@ -116,9 +116,12 @@ impl Fiddlers {
         let said = std::mem::take(&mut self.beach.said);
         for s in &said {
             match *s {
-                Said::Wave { male, lead, .. } => match self.beach.males[male].seat {
+                Said::Wave { male, lead, fidget } => match self.beach.males[male].seat {
                     Some(seat) if seat < sound::SEATS => {
                         self.ears.waves[seat].add(1.0);
+                        if fidget {
+                            self.ears.fidgets[seat].add(1.0);
+                        }
                         if lead {
                             self.ears.leads[seat].add(1.0);
                         }
@@ -198,7 +201,11 @@ impl Fiddlers {
         if self.game.playing() && self.game.round_time() >= ROUND_S {
             let w = self.score.leader();
             match w {
-                Some(w) => self.game.point(Outcome::Seat(w)),
+                Some(w) => {
+                    self.game.point(Outcome::Seat(w));
+                    self.ears.won_seat.set(w as f32);
+                    self.ears.won.add(self.score.visits[w] as f32);
+                }
                 // no one's: the match goes back to waiting, and the tide still comes
                 None => self.game.restart(),
             }
@@ -230,10 +237,21 @@ impl Fiddlers {
         let Some(d) = self.cam.due(self.t) else {
             return;
         };
+        let reach: Vec<f32> = (0..self.seats.len())
+            .map(|s| {
+                let seat = self.seats.seat(s);
+                let m = self.beach.seat_male(s).map(|m| &self.beach.males[m]);
+                m.map_or(f32::INFINITY, |m| {
+                    let q = seat.to_local([m.pos[0] as f64, m.pos[1] as f64]);
+                    (q[1] as f32 - 0.95 * self.beach.u * m.scale).max(self.beach.u)
+                })
+            })
+            .collect();
         let tally = Tally {
             seats: &self.seats,
             visits: &self.score.visits,
             human: &self.score.human,
+            reach: &reach,
             shown: self.shown,
             winner: self.ended.and_then(|e| e.1),
             since_end: self.since_end(),

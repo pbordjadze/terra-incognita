@@ -8,7 +8,7 @@
 //! is on one strip and not the others, and prints as a flare of colour. The camera runs at 24 drawings a
 //! second, sound film's speed.
 
-use crate::picture::Picture;
+use crate::picture::{framed, Picture};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::later::Later;
 use toy_kit::paint::Painter;
@@ -17,7 +17,7 @@ use toy_kit::Gpu;
 /// Drawings a second.
 pub const HZ: f64 = 24.0;
 /// Drawings between one filter's exposure and the next.
-pub const LAG: usize = 3;
+pub const LAG: usize = 4;
 const RING: usize = 2 * LAG + 1;
 
 #[repr(C)]
@@ -216,28 +216,33 @@ impl Camera {
         let now = self.next;
         let back = |k: usize| (now + RING - k.min(self.held - 1)) % RING;
         let which = [back(2 * LAG), back(LAG), now];
+        // the printer's view is the latest drawing's, for all three
+        let view = self.ring[now].view;
+        let size_px = [self.size[0] as f32, self.size[1] as f32];
         for (c, &i) in which.iter().enumerate() {
             let mut enc = gpu.device.create_command_encoder(&Default::default());
             let pic = &self.ring[i];
             let params = BackdropParams {
                 time: pic.time,
-                // the camera's view: the whole flat, or closing in on the winner
-                scale: self.ppp * pic.view.z,
-                center: if pic.view.z == 1.0 && pic.view.c == [0.0; 2] {
-                    [
-                        self.size[0] as f32 / self.ppp * 0.5,
-                        self.size[1] as f32 / self.ppp * 0.5,
-                    ]
-                } else {
-                    pic.view.c
-                },
+                scale: self.ppp * view.z,
+                center: view.c,
                 p: [
                     pic.tide, pic.unit, pic.seed, pic.time, c as f32, 0.0, 0.0, 0.0,
                 ],
             };
             self.mud
                 .render(gpu, &mut enc, &self.negs[c], self.size, &params);
-            self.painter.shapes_over.extend_from_slice(&pic.over);
+            let scene = pic.scene.min(pic.over.len());
+            framed(
+                &pic.over[..scene],
+                view,
+                size_px,
+                self.ppp,
+                &mut self.painter.shapes_over,
+            );
+            self.painter
+                .shapes_over
+                .extend_from_slice(&pic.over[scene..]);
             self.painter.shapes_add.extend_from_slice(&pic.add);
             self.painter
                 .render(gpu, &mut enc, &self.negs[c], self.size, None);

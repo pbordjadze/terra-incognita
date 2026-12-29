@@ -65,6 +65,9 @@ impl Picture {
             // past two rows they draw smaller, so they never reach the crab
             let d = ROSETTE * u_pt * (2.0 / rows.max(2) as f32);
             let d = d.min(across as f32 / (ROW as f32 * 1.12));
+            // and never up to the crab
+            let reach = t.reach.get(s).copied().unwrap_or(f32::INFINITY);
+            let d = d.min(reach / (0.14 + 1.06 * rows as f32));
             let colour = seat_colour(s);
             let won = t.winner == Some(s);
             let alpha = if won {

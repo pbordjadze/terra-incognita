@@ -43,6 +43,8 @@ const PULL_S: f32 = 7.0;
 /// once this near his burrow (carapace widths) she goes on to it.
 const COMMIT_S: f32 = 3.0;
 const NEAR_U: f32 = 2.6;
+/// How long a visit lasts, from going down his burrow to coming out again (seconds).
+const VISIT_S: f32 = 3.4;
 /// A female's walk, in carapace widths a second: toward a male, and wandering.
 const WALK: f32 = 3.0;
 const AMBLE: f32 = 0.7;
@@ -511,19 +513,19 @@ impl Beach {
         let s = self.t - since;
         fe.down = if s < 0.5 {
             s / 0.5
-        } else if s < 1.7 {
+        } else if s < VISIT_S - 0.5 {
             1.0
         } else {
-            (1.0 - (s - 1.7) / 0.5).max(0.0)
+            (1.0 - (s - VISIT_S + 0.5) / 0.5).max(0.0)
         };
-        if s > 2.2 {
+        if s > VISIT_S {
             if let Some(m) = self.males.get_mut(i) {
                 m.visited = false;
             }
             let b = self.males.get(i).map_or(fe.pos, |m| m.pos);
             let away = [fe.pos[0] - b[0], fe.pos[1] - b[1]];
             fe.heading = away[1].atan2(away[0]) + jitter;
-            fe.passed = (i, self.t + 5.0);
+            fe.passed = (i, self.t + 6.0);
             fe.doing = Doing::Walk;
             fe.pull = 0.0;
         }

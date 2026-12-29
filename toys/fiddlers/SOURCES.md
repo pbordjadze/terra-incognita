@@ -41,24 +41,30 @@ heading. Nothing is recorded or bundled: the mud, the crabs, the film and the so
   "while continuously waving his claw" (PMC4909207, above).
 
 `beach.rs` is these: a female answers the first wave after a quiet moment (a leader, or an alternator, who waves
-in the quiet between bursts), and not a wave that only follows another or comes too soon after the last; each
-male of the beach's own waits out the quiet and goes as soon after it as he dares, and on seeing a neighbour lead
-joins in at once; a female who answers walks toward that male; at his burrow she goes down, he steps aside and
-waves on, she comes out and walks on (and passes him by for a while). The switches: "She goes to the first wave"
-off, every wave pulls her, so leading pays nothing and each male waves at his own pace; "Neighbours join in" off,
-no one follows; "Yellow claws" off, the claws are grey and the females come on less readily.
+in the quiet between bursts), and not a wave that only follows another; each male of the beach's own waits out the
+quiet and goes as soon after it as he dares, and on seeing another lead joins in at once; a female who answers walks
+toward that male, and keeps on to him; at his burrow she goes down, he steps aside holding his claw up over her,
+she comes out and walks on (and passes him by for a while). The switches: "She goes to the first wave" off, every
+wave pulls her, so leading pays nothing and each male waves at his own pace; "Neighbours join in" off, no one
+follows; "Yellow claws" off, the claws are grey and the females come on less readily.
 
 **Drawn or invented:** the tempo (a claw goes up, holds and comes down in 0.78 s; the quiet a female needs is
-1.05 s, so the bursts come every second and a half or so, much faster than the robots' rates, for play); the
-quiet itself as the female's rule (one simple sensory process that gives leaders and alternators the advantage
-and laggards none; Kahn et al. propose a sensory process, not necessarily this one); how far she sees (about a
-third of the screen's short side) and walks; the number of males and their ring; how fast a female walks; the
-followers' readiness (82%); the end of the round, when the tide comes back and the last female goes down to the
-male with the most visits that round, who follows her in and the burrow is closed (males do trap a chosen female
-in the burrow; a round is not a real choice). A real female's choice also weighs claw size, colour and wave rate,
-which the toy leaves out. The crabs' look from above (a carapace of a few soft shapes, the claw's lateral wave
-seen as a swing out and up with its shadow lengthening), the feeding pellets' fans, the mangrove roots and the
-pools are drawn, not measured.
+1.05 s, so the bursts come every second and a half or so, much faster than the robots' rates, for play); the quiet
+itself as the female's rule (one simple sensory process that gives leaders and alternators the advantage and
+laggards none; Kahn et al. propose a sensory process, not necessarily this one); that every crab on the screen sees
+and hears every other (on a real flat a female sees her neighbourhood; the screen is one neighbourhood, so the
+beach falls into one burst at a time); that a male waving again before he has waited out a quiet himself is heeded
+by no one, neither as a lead nor as a wave that breaks the quiet (so a finger hammering wins nothing and spoils
+nothing: a rule of the game); how far she walks and how fast; how long a visit lasts (3.4 s); the number of males,
+their ring and their sizes (each seat's male is drawn half again as big as the beach's own, and painted in his
+player's colour, as a marked crab: the paint is the toy's, not a source's); the females' trails drawn in the colour
+of the seat's male they walk to; the followers' readiness (82%); the end of the round, when the tide comes back and
+the last female goes down to the male with the most visits that round, who follows her in and the burrow is closed
+(males do trap a chosen female in the burrow; a round is not a real choice). A real female's choice also weighs claw
+size, colour and wave rate, which the toy leaves out. The crabs' look from above (a carapace broad in front and
+narrow behind with its groove and granules, jointed legs, the claw's lateral wave seen as a swing out and up with
+its shadow lengthening, the small claws scooping mud to the mouth as fiddler crabs feed), the feeding pellets' fans,
+the mangrove roots and the pools are drawn, not measured.
 
 ## The look: three-colour separation
 
@@ -77,14 +83,16 @@ superimposition (a summary, not a quotation); that page ([NFSA, Waterfall](https
 was not fetched (403).
 
 How it is built (`separation.rs`, `print.wgsl`): the scene is drawn three times a drawing, at 24 drawings a second,
-each into a negative of its own, the red exposure three drawings (1/8 s) before the green and the green three
+each into a negative of its own, the red exposure four drawings (1/6 s) before the green and the green four
 before the blue; the print reads only its own filter's record from each negative, puts it through a
 characteristic curve with a toe and shoulder, and prints the three together. Each strip keeps its own weave in
 the gate (up to a pixel), its own exposure (a 5% flicker), its own grain, and now and then a speck of dust on one
 strip alone, which prints in the other two colours. What stood still prints in its own colours; a claw that went
-up between the exposures is on one strip and not on the others, and flares. **Drawn:** the offset between the
-exposures (the Cantrills' passes were separate takes, often far longer apart; here an eighth of a second, so a
-claw's wave flares rather than vanishes); the grain's size; the curve. Real separations' registration and
+up between the exposures is on one strip and not on the others, and flares; a walking female and the running
+wavelets of the incoming water print in bands of the three colours. The close-up on the round's winner is done as
+an optical printer's blow-up: the same enlargement of all three strips, so the colours never tear apart with it. **Drawn:** the offset between the
+exposures (the Cantrills' passes were separate takes, often far longer apart; here a sixth of a second, so a
+claw's wave flares rather than vanishes); the blow-up at the end; the grain's size; the curve. Real separations' registration and
 the filters' exact passbands are not modelled beyond the weave.
 
 ## The sound
@@ -96,23 +104,27 @@ despairing flatness of crows at Gosse Bluff in central Australia"; *The City of 
 three-colour separation film of Melbourne, "layers the sounds of the city (complete with trams) and mixes them
 with various bowed glass objects"; "he produced the sounds to fit film images that were already finalized".
 
-So the sound (`sound.rs`) is the mudflat's environmental sound with close-miked small sounds and bowed glass laid
-over it on tape, all synthesised live from the beach: snapping shrimp crackling in the wet mud (more as the water
-comes back), a dry wind, the tide's wash; each claw going up a close tick at its seat's pitch and from its side;
-a wave a female answers a bowed glass, each seat its own note of a pentatonic scale (the beach's own crabs lower
-and softer); a female going down a burrow a struck wooden bar; the pair sealed in at the end the bar and three
-glasses; all through tape's wow (0.55 Hz), flutter (8.7 Hz), hiss and soft saturation. **Invented:** every
+So the sound (`sound.rs`) is the mudflat's environmental sound kept low, with close-miked small sounds and bowed
+glass laid over it on tape, all synthesised live from the beach: snapping shrimp crackling softly in the wet mud
+(more as the water comes back), a dry wind, the tide's wash; each seat's claw going up its own glass touched with
+the bow, a note of one pentatonic scale, from its side (a claw waved again too soon only ticks); a wave a female
+answers the seat's glass bowed long, its fifth over it; a female going down a burrow a struck wooden bar, the seat's
+note an octave down; the seat ahead's note bowed on quietly under everything; the round won the winner's notes
+climbing, a bar and a glass for each visit; the pair sealed in the bar and three glasses; the beach's own crabs a
+soft low murmur; all through tape's wow (0.55 Hz), flutter (8.7 Hz), hiss and soft saturation. **Invented:** every
 sound is synthesised, none recorded; that snapping shrimp are heard on this flat is assumed, not sourced; the
-crabs make no sound when they wave (the tick is the sound's choice, so a tap is heard at once); the pitches,
-the wooden bar (Cantrill's own improvisations on a wooden xylophone are in the same review) and the levels.
+crabs make no sound when they wave (the glass is the sound's choice, so a tap is heard at once); the pitches, the
+wooden bar (Cantrill's own improvisations on a wooden xylophone are in the same review) and the levels.
 
 ## The game
 
-Each player has the male in front of them (`game.rs`: the seats round the screen's edges, six on a tablet and
-four on a phone; a finger belongs to the seat whose crab it came down nearest). A tap waves his claw (if it is down
-to go up again). A round is one low tide, 60 seconds, started by any touch; the visits each seat's male gets are
-pressed into the mud at its edge as a female's eight footprints; the tide comes back in its last 18 seconds, then
-covers the flat, and the last female goes down to the most visited male. A seat no finger has touched is played by
-the beach. `tools/toys/fiddlers/party_plan.py` writes the party plan; `toys/fiddlers/examples/round.rs` plays
-rounds without pictures, with tapping bots in some seats, to tune the rules (a steady tapper with the burst's
-rhythm wins; a male waving as fast as he can never leads).
+Each player has the painted male in front of them (`game.rs`, on the kit's `toy_kit::seats` and `toy_kit::rounds`:
+six seats round a tablet's edges, four round a phone's; a finger belongs to the seat it came down in). A tap waves
+his claw (if it is down to go up again; a tap while it is up is kept for when it can). A round is one low tide, 60
+seconds, started by any touch; each visit his seat's male gets is a rosette in the seat's colour at its edge; the
+tide comes back in its last 18 seconds, then covers the flat, the printer closes in on the most visited male, his
+rosettes gather round him, the last female goes down to him and he follows her in. A seat no finger has touched is
+played by the beach (a little shyer than the beach's own). `tools/toys/fiddlers/party_plan.py` writes the party
+plan; `toys/fiddlers/examples/round.rs` plays rounds without pictures, with tapping bots in some seats, to tune
+the rules (one who listens for the quiet and goes just after it wins nearly every female; a steady tapper wins a
+few; a finger hammering as fast as the claw goes wins none and spoils nothing).

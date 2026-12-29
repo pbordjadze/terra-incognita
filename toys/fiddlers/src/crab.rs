@@ -173,6 +173,20 @@ impl Picture {
             let r = (0.025 + 0.045 * hash(seed * 3.1 + k as f32)) * w;
             self.disc(f.at([kx, ky]), r, r * 0.7, rgba(mottle, a * 0.5));
         }
+        // the fine granules all over it, each catching the light on its sunward side
+        for k in 0..16 {
+            let kx = (hash(seed * 0.7 + k as f32 * 1.3) - 0.5) * 0.62;
+            let ky = (hash(seed * 2.9 + k as f32 * 0.7) - 0.5) * 0.46;
+            let p = f.at([kx, ky]);
+            let r = 0.014 * w;
+            self.disc(
+                [p[0] - SUN[0] * r, p[1] - SUN[1] * r],
+                r,
+                r * 0.8,
+                rgba(mix(colour, [1.0; 3], 0.35), a * 0.6),
+            );
+            self.disc(p, r * 0.8, r * 0.8, rgba(dark, a * 0.35));
+        }
         // the H of grooves across the back
         for (p, q) in [
             ([-0.15, -0.02], [0.15, -0.02]),

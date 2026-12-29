@@ -3,12 +3,15 @@
 //! pictures. All of it is made here, live from the beach (nothing recorded, nothing borrowed):
 //! - the mud: the crackle of snapping shrimp in the wet mud and pools (more as the water comes back), a dry
 //!   wind, and the tide's wash at the end;
-//! - each claw going up: a close-miked tick, each seat's at its own pitch and from its own side, the beach's
-//!   own crabs' quieter and scattered;
-//! - a wave a female answers: a bowed glass, each seat's its own note of one pentatonic scale (the beach's
-//!   own lower and softer), so a burst led well rings;
-//! - a female going down a burrow: a wooden bar struck, the seat's note an octave down; the pair sealed in at
-//!   the end: the bar and the glass together;
+//! - each seat's claw going up: a glass touched with the bow, the seat's own note of one pentatonic scale,
+//!   from its own side, so every player hears their crab answer at once (a claw waved too soon after its last
+//!   only ticks); the beach's own crabs a soft low murmur of glass and small ticks;
+//! - a wave a female answers: the seat's glass bowed long and full, its fifth over it, so a burst led well
+//!   rings out in the leader's note;
+//! - a female going down a burrow: a wooden bar struck, the seat's note an octave down, the visit's tally;
+//! - the seat ahead: its note an octave down, bowed on quietly under everything, passing to whoever leads;
+//! - the round won: the winner's notes climbing, a bar and a glass for each visit as they gather round him;
+//!   the pair sealed in: the bar and three glasses together;
 //! - all of it through quarter-inch tape: wow, flutter, hiss and the tape's soft saturation.
 
 use std::sync::Arc;
@@ -38,6 +41,11 @@ pub struct Ears {
     pub tide: Ear,
     /// The seat ahead this low tide (or -1 none).
     pub leader: Ear,
+    /// The round won: by which seat, and with how many visits (added once).
+    pub won_seat: Ear,
+    pub won: Ear,
+    /// Waves no one heeded (fidgets), by seat.
+    pub fidgets: [Ear; SEATS],
 }
 
 #[derive(Clone, Copy, Default)]
@@ -68,13 +76,38 @@ struct Wood {
     on: bool,
 }
 
+/// The bowed drone of the seat ahead.
+#[derive(Clone, Copy, Default)]
+struct Drone {
+    hz: f32,
+    amp: f32,
+    goal: f32,
+    pan: f32,
+    ph: [f32; 2],
+}
+
+/// The winner's climb: notes left to play, the next's time and step, the seat's note and side.
+#[derive(Clone, Copy, Default)]
+struct Climb {
+    left: u32,
+    wait: f32,
+    step: usize,
+    hz: f32,
+    pan: f32,
+}
+
+/// The pentatonic steps above a note, for the climb.
+const CLIMB: [f32; 10] = [1.0, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5, 3.0, 3.333];
+
 pub struct Sound {
     ears: Arc<Ears>,
+    drone: Drone,
+    climb: Climb,
     sr: f32,
     noise: Noise,
     pink: Pink,
     ticks: [Tick; 16],
-    glass: [Glass; 10],
+    glass: [Glass; 16],
     wood: [Wood; 6],
     next_tick: usize,
     next_glass: usize,
@@ -99,11 +132,13 @@ impl Sound {
         let _ = sine(0.25);
         Sound {
             ears,
+            drone: Drone::default(),
+            climb: Climb::default(),
             sr: 48_000.0,
             noise: Noise::new(0xF1DD_1E55),
             pink: Pink::default(),
             ticks: [Tick::default(); 16],
-            glass: [Glass::default(); 10],
+            glass: [Glass::default(); 16],
             wood: [Wood::default(); 6],
             next_tick: 0,
             next_glass: 0,
@@ -157,33 +192,60 @@ impl Sound {
         for s in 0..SEATS {
             let p = e.pans[s].get().clamp(-1.0, 1.0);
             let n = e.waves[s].take().min(4.0) as usize;
-            for _ in 0..n {
+            let fidgets = e.fidgets[s].take().min(4.0) as usize;
+            let lead = e.leads[s].take() > 0.0;
+            for _ in 0..n.saturating_sub(fidgets) {
+                // the seat's glass touched with the bow: its answer to the tap
+                if !lead {
+                    self.glass(GLASS[s], p, 0.2, 0.7);
+                }
                 let j = self.noise.uniform();
-                self.tick(GLASS[s] * 3.0 * (1.0 + 0.02 * j), p, 0.5);
+                self.tick(GLASS[s] * 4.0 * (1.0 + 0.02 * j), p, 0.12);
             }
-            if e.leads[s].take() > 0.0 {
-                self.glass(GLASS[s], p, 0.2, 2.2);
+            for _ in 0..fidgets {
+                let j = self.noise.uniform();
+                self.tick(GLASS[s] * 4.0 * (1.0 + 0.02 * j), p, 0.1);
+            }
+            if lead {
+                self.glass(GLASS[s], p, 0.34, 2.8);
+                self.glass(GLASS[s] * 1.5, p, 0.12, 2.2);
             }
             if e.visits[s].take() > 0.0 {
-                self.wood(GLASS[s] * 0.5, p, 0.45);
+                self.wood(GLASS[s] * 0.5, p, 0.6);
             }
         }
+        self.listen_beach(&e);
+        self.listen_end(&e);
+        self.tide = settled(e.tide.get()).clamp(0.0, 1.0);
+    }
+
+    /// The beach's own crabs.
+    fn listen_beach(&mut self, e: &Ears) {
         let n = e.beach_waves.take().min(8.0) as usize;
         for _ in 0..n {
             let j = self.noise.uniform();
             let p = self.noise.white() * 0.8;
-            self.tick(1500.0 + 900.0 * j, p, 0.16);
+            self.tick(1200.0 + 700.0 * j, p, 0.05);
+        }
+        if n > 0 {
+            let j = (self.noise.uniform() * 3.0) as usize;
+            let p = self.noise.white() * 0.6;
+            self.glass(BEACH_GLASS[j.min(2)] * 0.5, p, 0.05, 1.0);
         }
         let n = e.beach_leads.take().min(2.0) as usize;
         for _ in 0..n {
             let j = (self.noise.uniform() * 3.0) as usize;
             let p = self.noise.white() * 0.7;
-            self.glass(BEACH_GLASS[j.min(2)], p, 0.07, 1.6);
+            self.glass(BEACH_GLASS[j.min(2)], p, 0.1, 1.8);
         }
         if e.beach_visits.take() > 0.0 {
             let p = self.noise.white() * 0.6;
-            self.wood(196.0, p, 0.18);
+            self.wood(196.0, p, 0.22);
         }
+    }
+
+    /// The pair sealed in, the round won, the seat ahead.
+    fn listen_end(&mut self, e: &Ears) {
         if e.sealed.take() > 0.0 {
             let s = e.sealed_seat.get();
             let (hz, p) = if s >= 0.0 && (s as usize) < SEATS {
@@ -191,12 +253,76 @@ impl Sound {
             } else {
                 (BEACH_GLASS[0], 0.0)
             };
-            self.wood(hz * 0.5, p, 0.5);
-            self.glass(hz, p, 0.2, 4.0);
-            self.glass(hz * 1.5, p, 0.12, 4.0);
-            self.glass(hz * 2.0, p, 0.08, 4.0);
+            self.wood(hz * 0.5, p, 0.6);
+            self.glass(hz, p, 0.24, 4.0);
+            self.glass(hz * 1.5, p, 0.14, 4.0);
+            self.glass(hz * 2.0, p, 0.1, 4.0);
         }
-        self.tide = settled(e.tide.get()).clamp(0.0, 1.0);
+        let won = e.won.take();
+        let ws = e.won_seat.get();
+        if won > 0.0 && ws >= 0.0 && (ws as usize) < SEATS {
+            let s = ws as usize;
+            self.climb = Climb {
+                left: (won as u32).clamp(3, 10),
+                wait: 1.8,
+                step: 0,
+                hz: GLASS[s],
+                pan: e.pans[s].get(),
+            };
+        }
+        let lead = e.leader.get();
+        match lead {
+            l if l >= 0.0 && (l as usize) < SEATS => {
+                let s = l as usize;
+                self.drone.goal = 0.05;
+                if (self.drone.hz - GLASS[s] * 0.5).abs() > 1.0 {
+                    // the bow lifts off one glass and onto the next
+                    self.drone.goal = 0.0;
+                    if self.drone.amp < 0.004 {
+                        self.drone.hz = GLASS[s] * 0.5;
+                        self.drone.pan = e.pans[s].get();
+                    }
+                }
+            }
+            _ => self.drone.goal = 0.0,
+        }
+    }
+
+    /// The winner's climb, a note at a time (called every 64 samples).
+    fn climbing(&mut self, dt: f32) {
+        if self.climb.left == 0 {
+            return;
+        }
+        self.climb.wait -= dt;
+        if self.climb.wait > 0.0 {
+            return;
+        }
+        let c = self.climb;
+        let hz = c.hz * CLIMB[c.step.min(CLIMB.len() - 1)];
+        self.glass(hz, c.pan, 0.26, 2.4);
+        self.wood(hz * 0.5, c.pan, 0.35);
+        self.climb.step += 1;
+        self.climb.left -= 1;
+        self.climb.wait = 0.24;
+    }
+
+    /// The seat ahead's note, bowed on under everything.
+    fn drone(&mut self, speed: f32) -> (f32, f32) {
+        let d = &mut self.drone;
+        d.amp += (d.goal - d.amp) * (3.0 / self.sr);
+        d.amp = rest(d.amp);
+        if d.amp < 1e-5 {
+            return (0.0, 0.0);
+        }
+        let mut y = 0.0;
+        for (k, ph) in d.ph.iter_mut().enumerate() {
+            let r = [1.0, 2.003][k];
+            *ph = settled((*ph + d.hz * r * speed / self.sr).fract());
+            y += sine(*ph) * [0.7, 0.3][k];
+        }
+        let y = y * d.amp * (1.0 + 0.1 * self.noise.white());
+        let (gl, gr) = pan(d.pan);
+        (y * gl, y * gr)
     }
 
     fn sample(&mut self) -> (f32, f32) {
@@ -218,11 +344,11 @@ impl Sound {
                 .tick(x, 4200.0 + 1800.0 * k as f32, 0.5, sr)
                 .band;
             if k == 0 {
-                l += y * 0.22;
-                r += y * 0.08;
-            } else {
-                r += y * 0.22;
                 l += y * 0.08;
+                r += y * 0.03;
+            } else {
+                r += y * 0.08;
+                l += y * 0.03;
             }
         }
         // the wind, slow gusts
@@ -230,8 +356,11 @@ impl Sound {
         let w = self.pink.tick(self.noise.white());
         let gust = 0.5 + 0.5 * sine(self.gust);
         let wind = self.wind.low(w, 300.0 + 500.0 * gust, sr) - self.wind_lo.low(w, 60.0, sr) * 0.5;
-        l += wind * (0.05 + 0.05 * gust);
-        r += wind * (0.05 + 0.04 * (1.0 - gust));
+        l += wind * (0.035 + 0.035 * gust);
+        r += wind * (0.035 + 0.03 * (1.0 - gust));
+        let (dl, dr) = self.drone(speed);
+        l += dl;
+        r += dr;
         // the tide's wash
         if self.tide > 0.001 {
             let x = self.noise.white();
@@ -291,7 +420,7 @@ impl Sound {
             r += y * gr;
         }
         // the tape: its hiss and its soft top
-        let hiss = self.hiss.low(self.noise.white(), 7000.0, sr) * 0.006;
+        let hiss = self.hiss.low(self.noise.white(), 5000.0, sr) * 0.003;
         (soft(l * 2.8) * 0.9 + hiss, soft(r * 2.8) * 0.9 + hiss)
     }
 }
@@ -311,6 +440,7 @@ impl Synth for Sound {
         for frame in out.chunks_mut(ch) {
             if self.poll == 0 {
                 self.listen();
+                self.climbing(64.0 / self.sr);
                 self.poll = 64;
             }
             self.poll -= 1;

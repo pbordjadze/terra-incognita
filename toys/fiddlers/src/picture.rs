@@ -48,8 +48,11 @@ impl Default for View {
 /// One moment of the scene.
 #[derive(Default)]
 pub struct Picture {
+    /// The scene's shapes, the first `scene` of them the flat's (the camera's view frames them when they are
+    /// printed), the rest the visits pressed in at the edges, which stay where they are on the screen.
     pub over: Vec<Shape>,
     pub add: Vec<Shape>,
+    pub scene: usize,
     /// The water's level over the mud (0 out .. 1 covered), and the scene's clock.
     pub tide: f32,
     pub time: f32,
@@ -65,6 +68,8 @@ pub struct Tally<'a> {
     pub visits: &'a [u32],
     /// Which seats a finger plays.
     pub human: &'a [bool],
+    /// How far in from each seat's edge its rosettes may reach before its crab (points).
+    pub reach: &'a [f32],
     /// 0 hidden .. 1 shown.
     pub shown: f32,
     /// The round's winner, while its moment lasts, and how long since the round ended.
@@ -128,28 +133,9 @@ impl Picture {
         self.view = view;
         self.ground(beach, ppp, tide);
         self.crabs(beach, ppp);
-        // the camera's view of all that, then the visits pressed in at each edge, which stay where they are
-        let size = [beach.size[0] * ppp, beach.size[1] * ppp];
-        self.frame(view, size, ppp);
+        // then the visits pressed in at each edge, which stay where they are on the screen
+        self.scene = self.over.len();
         self.tally(tally, beach.u, ppp, beach.size);
-    }
-
-    /// Everything drawn so far as the camera sees it, looking at `view` (pixels; the screen `size`).
-    fn frame(&mut self, view: View, size: [f32; 2], ppp: f32) {
-        if view.z == 1.0 && view.c == [size[0] * 0.5 / ppp, size[1] * 0.5 / ppp] {
-            return;
-        }
-        let c = [view.c[0] * ppp, view.c[1] * ppp];
-        let mid = [size[0] * 0.5, size[1] * 0.5];
-        let z = view.z;
-        let at = |p: [f32; 2]| [(p[0] - c[0]) * z + mid[0], (p[1] - c[1]) * z + mid[1]];
-        for sh in self.over.iter_mut().chain(self.add.iter_mut()) {
-            sh.a = at(sh.a);
-            sh.b = at(sh.b);
-            sh.r *= z;
-            sh.ring *= z;
-            sh.soft *= z;
-        }
     }
 
     /// The mud's own marks: the feeding pellets, the footprints, the mangrove roots, the burrows.
@@ -262,4 +248,21 @@ impl Picture {
             }
         }
     }
+}
+
+/// The flat's shapes as the printer frames them, enlarging on `view` (pixels; the screen `size`): the same for
+/// all three negatives, as an optical printer's blow-up is, so the close-up never tears the colours apart.
+pub fn framed(shapes: &[Shape], view: View, size: [f32; 2], ppp: f32, out: &mut Vec<Shape>) {
+    let c = [view.c[0] * ppp, view.c[1] * ppp];
+    let mid = [size[0] * 0.5, size[1] * 0.5];
+    let z = view.z;
+    let at = |p: [f32; 2]| [(p[0] - c[0]) * z + mid[0], (p[1] - c[1]) * z + mid[1]];
+    out.extend(shapes.iter().map(|sh| Shape {
+        a: at(sh.a),
+        b: at(sh.b),
+        r: sh.r * z,
+        ring: sh.ring * z,
+        soft: sh.soft * z,
+        ..*sh
+    }));
 }

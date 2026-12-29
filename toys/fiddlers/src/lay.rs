@@ -63,7 +63,7 @@ impl Beach {
         let [w, h] = self.size;
         let short = w.min(h);
         let u = self.u;
-        let inset = (0.21 * short).clamp(2.4 * u, 4.2 * u);
+        let inset = (0.26 * short).clamp(3.0 * u, 4.4 * u);
         let mid = [w * 0.5, h * 0.5];
         // the males stand on a rounded ring round the middle, near the screen's edges, each seat's in front
         // of its player; the females walk the whole open mud inside, where everyone round the table sees
