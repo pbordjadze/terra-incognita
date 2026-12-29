@@ -5,6 +5,18 @@
 use crate::herd::{apart, dist, Act, At, Herd, Step, BARE, FIELD, GROUND, REACH};
 use crate::tree::Tree;
 
+/// The marks on the stage's floor where a goat on the ground stands, lies or grazes: two rows of three,
+/// well apart along each and a goat's height and more between the rows, so goats on them never run
+/// together. A goat that finds none clear stays up the tree.
+pub(crate) const MARKS: [[f64; 2]; 6] = [
+    [-1.75, -0.58],
+    [0.0, -0.62],
+    [1.75, -0.6],
+    [-1.75, -1.74],
+    [0.0, -1.8],
+    [1.75, -1.72],
+];
+
 impl Herd {
     /// What goat `i` does next: the rest of its route, or a new plan.
     pub(crate) fn next(&mut self, tree: &Tree, i: usize) {
@@ -15,12 +27,25 @@ impl Herd {
         }
         let in_tree = matches!(self.goats[i].at, At::Node(_));
         let full = self.goats[i].fed >= self.goats[i].full;
-        if in_tree && (full || !self.on[BARE]) {
+        if in_tree && (full || !self.on[BARE]) && self.free_mark(i) {
             self.plan_down(tree, i);
         } else if !in_tree && full {
             let x = self.lie_spot(i);
             self.goats[i].route.extend([Step::Walk(x), Step::Lie]);
         } else if !in_tree && !self.on[BARE] {
+            // where it is clear of the others, it mostly grazes on where it stands
+            let here = self.goats[i].pos;
+            if self.room(i, here) >= 1.0 && self.goats[i].rng.unit() < 0.8 {
+                let g = &mut self.goats[i];
+                // now and then turning about to the grass on its other side
+                if g.rng.unit() < 0.3 {
+                    g.face = -g.face;
+                }
+                g.route.push(Step::Graze);
+                let t = self.t;
+                g.act = Act::Stand { until: t };
+                return;
+            }
             let (x, lane) = self.ground_spot(i, 0.9);
             let g = &mut self.goats[i];
             g.lane = lane;
@@ -38,14 +63,23 @@ impl Herd {
         let t = self.t;
         if let At::Node(n) = self.goats[i].at {
             let crowded = self.taken(tree, tree.at(n), i);
-            if !crowded && self.goats[i].rng.unit() < 0.6 {
+            // it browses the leaves only where it can stand: a perch, wood under all its hooves
+            let seat = self.perch.contains(&n);
+            if seat && !crowded && self.goats[i].rng.unit() < 0.6 {
                 let g = &mut self.goats[i];
                 let until = t + g.rng.range(1.0, 2.5);
                 g.act = Act::Leaves { node: n, until };
                 return;
             }
-            // or off along the branches to where no other goat is
-            if let Some(to) = self.quiet_perch(tree, i) {
+            // or off along the branches to where no other goat is; not standing about where the wood
+            // won't take its hooves, it goes down if there is nowhere to go
+            let perch = self.quiet_perch(tree, i);
+            if perch.is_none() && !seat {
+                self.plan_down(tree, i);
+                self.goats[i].act = Act::Stand { until: t + 0.2 };
+                return;
+            }
+            if let Some(to) = perch {
                 let mut path = std::mem::take(&mut self.scratch);
                 tree.path(n, to, &mut path);
                 let g = &mut self.goats[i];
@@ -105,8 +139,21 @@ impl Herd {
         None
     }
 
-    /// A place on the ground in front of the tree, near `x`'s side, away from the other goats there.
+    /// A place on the ground in front of the tree, near `x`'s side, away from the other goats there:
+    /// one of the stage's marks if one near is clear, else the clearest of a few tried.
     fn ground_spot(&mut self, i: usize, spread: f64) -> (f64, f64) {
+        let x0 = self.goats[i].pos[0];
+        let jig = self.goats[i].rng.signed() * 0.3;
+        let mark = MARKS
+            .iter()
+            .filter(|m| (m[0] - x0).abs() < 2.0 * spread + 0.6)
+            .filter(|m| self.room(i, **m) >= 1.0)
+            .min_by(|a, b| {
+                ((a[0] - x0).abs() + jig * a[1]).total_cmp(&((b[0] - x0).abs() + jig * b[1]))
+            });
+        if let Some(m) = mark {
+            return (m[0], m[1]);
+        }
         let mut best = ([0.0, 0.0], -1.0);
         for _ in 0..12 {
             let g = &mut self.goats[i];
@@ -124,7 +171,7 @@ impl Herd {
     /// How clear `p` on the ground is of the other goats there or bound there (where each is and where it
     /// is walking to), in goat-widths: under 1, two shadows would run together.
     fn room(&self, me: usize, p: [f64; 2]) -> f64 {
-        let far = |q: [f64; 2]| ((q[0] - p[0]).abs() / 1.1).max((q[1] - p[1]).abs() / 0.85);
+        let far = |q: [f64; 2]| ((q[0] - p[0]).abs() / 1.3).max((q[1] - p[1]).abs() / 0.88);
         self.goats
             .iter()
             .enumerate()
@@ -132,7 +179,8 @@ impl Herd {
             .map(|(_, o)| {
                 let going =
                     o.at == At::Ground || o.route.iter().any(|s| matches!(s, Step::Walk(_)));
-                let here = if o.at == At::Ground {
+                // a goat walking by doesn't hold the place it is passing
+                let here = if o.at == At::Ground && !matches!(o.act, Act::Walk { .. }) {
                     far(o.pos)
                 } else {
                     f64::MAX
@@ -145,6 +193,11 @@ impl Herd {
                 here.min(there)
             })
             .fold(f64::MAX, f64::min)
+    }
+
+    /// Whether any mark on the ground is clear for goat `i`.
+    fn free_mark(&self, i: usize) -> bool {
+        MARKS.iter().any(|m| self.room(i, *m) >= 1.0)
     }
 
     fn lie_spot(&mut self, i: usize) -> f64 {

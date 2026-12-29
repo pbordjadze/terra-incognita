@@ -182,6 +182,8 @@ struct Voice {
     rustle_f: [Biquad; 2],
     /// the leaf now pattering, and the thud now sounding, each a fading burst; the thud's pan
     tick: f32,
+    /// the leaves' patter softened: a one-pole low-pass, so no leaf hisses
+    soft: f32,
     thud: f32,
     thud_pan: f32,
     room: Option<Room>,
@@ -199,6 +201,7 @@ impl Voice {
             rustle: 0.0,
             rustle_f: [Biquad::default(); 2],
             tick: 0.0,
+            soft: 0.0,
             thud: 0.0,
             thud_pan: 0.0,
             room: None,
@@ -287,7 +290,7 @@ impl Voice {
                         });
                     }
                 }
-                Hit::Rustle { vel } => self.rustle = (self.rustle + vel).min(1.2),
+                Hit::Rustle { vel } => self.rustle = (self.rustle + vel).min(0.7),
                 Hit::Thud { vel, pan } => {
                     self.thud = self.thud.max(vel);
                     self.thud_pan = pan;
@@ -329,16 +332,19 @@ impl Voice {
     /// The leaves: not a wash of noise but single leaves ticking against each other, many at first and
     /// fewer as the tree comes to rest; and a fallen fruit's thud, low and short.
     fn patter(&mut self, dt: f32) -> (f32, f32) {
-        self.rustle *= 1.0 - 1.6 * dt;
-        let chance = self.rustle * 90.0 * dt;
+        self.rustle *= 1.0 - 2.2 * dt;
+        let chance = self.rustle * 40.0 * dt;
         let roll = 0.5 + 0.5 * self.noise();
         if roll < chance {
             let size = 0.5 + 0.5 * self.noise().abs();
             self.tick = self.tick.max(size * self.rustle.sqrt());
         }
         let n = self.noise();
-        let leaves = self.rustle_f[0].run(n * self.tick) * 0.6;
-        self.tick *= 1.0 - dt / 0.006;
+        let hit = self.rustle_f[0].run(n * self.tick);
+        // a dry leaf on a leaf is a soft tick, not a hiss: nothing much above a few kHz
+        self.soft += (hit - self.soft) * (TAU * 2400.0 * dt).min(1.0);
+        let leaves = self.soft * 0.32;
+        self.tick *= 1.0 - dt / 0.008;
         let m = self.noise();
         let thud = self.rustle_f[1].run(m * self.thud) * 1.6;
         self.thud *= 1.0 - dt / 0.03;
@@ -352,7 +358,7 @@ impl Synth for Voice {
             self.rate = rate as f32;
             self.room = Some(Room::new(self.rate));
             self.rustle_f = [
-                Biquad::bandpass(1900.0, 1.3, self.rate),
+                Biquad::bandpass(1300.0, 1.6, self.rate),
                 Biquad::bandpass(170.0, 1.4, self.rate),
             ];
         }

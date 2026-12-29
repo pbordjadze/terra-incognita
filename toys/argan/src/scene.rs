@@ -1,10 +1,10 @@
 //! The plates that aren't goats, on their three runners. Nearest the screen, sharp and black: the argan's
 //! trunk, limbs and thorny twigs, the fruit (windows of gel), the ground's edge and the bank at the front,
 //! stones and tufts, the seedlings and the spat stones. The crown's leaves are a plate of their own, cut
-//! to the branches and riding with them, dark green-black (`Plane::Leaf`). On the middle runner, grey: a
-//! rise of ground. On the far runner, palest and softest: the walls and
-//! towers of Essaouira on the coast and the far trees. The sky, the sea and the bare earth in front of the
-//! tree are painted on the glass (`screen.wgsl`).
+//! to the branches and riding with them, on the middle runner behind the wood and so grey. On the
+//! middle runner, grey: a rise of ground. On the far runner, palest and softest: the walls and towers of
+//! Essaouira and the far trees. The sky, the hazy plain and the bare earth in front of the tree are
+//! painted on the glass (`screen.wgsl`).
 
 use crate::figure::{View, GROUND_AT};
 use crate::herd::Herd;
@@ -99,13 +99,14 @@ impl Crown {
             let pts: Vec<[f32; 2]> = plate.iter().map(px).collect();
             z.plate(&pts, Plane::Mid, FEATHER[1] * ppp, 1.0);
         }
-        // the leaves: their own plate, cut close, riding on the branches as they sway
+        // the leaves: their own plate on a runner a little behind the wood, so grey and a little soft,
+        // cut close and riding on the branches as they sway
         let mut pts: Vec<[f32; 2]> = Vec::with_capacity(64);
         for (n, outline) in &self.clumps {
             let c = tree.at(*n);
             pts.clear();
             pts.extend(outline.iter().map(|o| v.px([c[0] + o[0], c[1] + o[1]])));
-            z.plate(&pts, Plane::Leaf, FEATHER[0] * 1.6 * ppp, 1.0);
+            z.plate(&pts, Plane::Mid, FEATHER[1] * 0.7 * ppp, 1.0);
         }
         self.draw_wood(z, v, tree, ppp);
         self.draw_ground(z, v, herd, t, ppp);
@@ -254,6 +255,15 @@ impl Crown {
             );
             olive(z, v.px(p), r, Plane::Gel, f);
         }
+        // leaves shaken loose, rocking as they fall
+        for l in &herd.leaves {
+            let a = if l.landed.is_some() {
+                0.3
+            } else {
+                0.9 * l.ph.sin()
+            };
+            leaf(z, v.px(l.p), a as f32, 0.045 * s, 0.017 * s, f);
+        }
         // fallen, it is a dark olive on the earth; still falling, the light is through it
         for d in &herd.drops {
             let plane = if d.landed.is_some() {
@@ -264,6 +274,24 @@ impl Crown {
             olive(z, v.px([d.p[0], d.p[1] + 0.03]), 0.028 * s, plane, f);
         }
     }
+}
+
+/// One small leaf at `c` (px), turned `a` (rad, screen's y down), `hl` long either side of `c` and `hw` wide.
+fn leaf(z: &mut Zinc, c: [f32; 2], a: f32, hl: f32, hw: f32, f: f32) {
+    let (sn, cs) = a.sin_cos();
+    let pts = [
+        [c[0] - cs * hl, c[1] - sn * hl],
+        [
+            c[0] - cs * hl * 0.3 - sn * hw,
+            c[1] - sn * hl * 0.3 + cs * hw,
+        ],
+        [c[0] + cs * hl, c[1] + sn * hl],
+        [
+            c[0] - cs * hl * 0.3 + sn * hw,
+            c[1] - sn * hl * 0.3 - cs * hw,
+        ],
+    ];
+    z.plate(&pts, Plane::Near, f, 1.0);
 }
 
 /// An olive's shape, longer than wide, hanging.
@@ -291,33 +319,36 @@ fn tuft(z: &mut Zinc, v: &View, at: [f64; 2], h: f64, sway: f64, f: f32) {
     }
 }
 
+/// A young argan, `grown` 0 to 1: a crooked stem, a twig or two, and a small round crown of its own, the
+/// tree in little.
 fn seedling(z: &mut Zinc, v: &View, at: [f64; 2], grown: f64, f: f32) {
     let s = v.s as f32;
     let (x, y0) = (at[0], at[1]);
-    let h = 0.45 * grown;
-    let top = [x, y0 + h];
-    z.strip(
-        v.px([x, y0]),
-        v.px(top),
-        0.03 * s,
-        0.012 * s,
-        Plane::Near,
-        f,
-    );
-    let pairs = (1.0 + grown * 4.0) as usize;
-    for k in 0..pairs {
-        let y = y0 + h * (0.35 + 0.65 * (k + 1) as f64 / (pairs + 1) as f64);
-        for side in [-1.0, 1.0] {
-            let c = [x + side * 0.06 * grown.sqrt(), y + 0.02];
-            let tip = [x + side * 0.13 * grown.sqrt(), y + 0.07];
-            let pts = [
-                v.px([x, y]),
-                v.px(c),
-                v.px(tip),
-                v.px([x + side * 0.03, y + 0.06]),
-            ];
-            z.plate(&pts, Plane::Near, f, 1.0);
+    let h = 0.42 * grown;
+    let mid = [x + 0.03 * grown, y0 + 0.55 * h];
+    let top = [x - 0.02 * grown, y0 + h];
+    let w = (0.035 * grown.sqrt()) as f32 * s;
+    z.strip(v.px([x, y0]), v.px(mid), w, w * 0.7, Plane::Near, f);
+    z.strip(v.px(mid), v.px(top), w * 0.7, w * 0.45, Plane::Near, f);
+    // its crown: flat-topped and wider than tall, as the old tree's, in two or three lobes
+    let r = 0.16 * grown + 0.03;
+    let lobes: &[[f64; 3]] = if grown < 0.4 {
+        &[[0.0, 0.0, 1.0]]
+    } else {
+        &[[-0.55, -0.15, 0.7], [0.5, -0.1, 0.75], [0.0, 0.12, 0.9]]
+    };
+    for l in lobes {
+        let c = [top[0] + l[0] * r, top[1] + l[1] * r];
+        let mut pts = [[0.0f32; 2]; 14];
+        for (i, p) in pts.iter_mut().enumerate() {
+            let a = i as f64 / 14.0 * std::f64::consts::TAU;
+            let wob = 1.0 + 0.1 * (a * 5.0 + x * 7.0).sin();
+            *p = v.px([
+                c[0] + r * l[2] * wob * a.cos(),
+                c[1] + r * l[2] * 0.6 * wob * a.sin(),
+            ]);
         }
+        z.plate(&pts, Plane::Near, f, 1.0);
     }
 }
 

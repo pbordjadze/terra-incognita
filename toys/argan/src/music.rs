@@ -190,7 +190,7 @@ impl Music {
     pub fn shake(&mut self, sound: &Sound, t: f64, day: f64, hard: f64) {
         let g = &GLASSES[glass(day)];
         sound.hit(Hit::Rustle {
-            vel: (0.3 * hard) as f32,
+            vel: (0.16 * hard) as f32,
         });
         let ch = g.chords[0];
         for k in 0..3 {

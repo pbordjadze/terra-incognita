@@ -16,16 +16,15 @@ pub const SPIT: usize = 2;
 /// The ground goats walk on, either side of the trunk (m).
 pub const GROUND: (f64, f64) = (-2.1, 2.1);
 /// Fruit hangs only where the screen shows it (m either side of the trunk).
-const SEEN: f64 = 2.55;
+pub(crate) const SEEN: f64 = 2.55;
 const MAX_FRUIT: usize = 40;
 const MAX_DROPS: usize = 24;
 const MAX_NUTS: usize = 24;
-const MAX_SEEDLINGS: usize = 6;
+pub(crate) const MAX_SEEDLINGS: usize = 6;
 /// The ground in front of the tree where goats lie and graze: lower on the screen is nearer (m).
 pub const FIELD: (f64, f64) = (-2.0, -0.45);
 /// A leap's reach between branches (m).
 pub(crate) const REACH: f64 = 1.35;
-const G: f64 = 9.8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum At {
@@ -98,8 +97,9 @@ pub struct Goat {
     pub full: u32,
     /// stones still to spit
     pub stones: u32,
-    /// when it last bleated, and its gait's phase
+    /// when it last bleated and last spat a stone, and its gait's phase
     pub bleat: f64,
+    pub spat: f64,
     pub gait: f64,
     /// where its head is reaching (m), if anywhere
     pub reach: Option<[f64; 2]>,
@@ -127,6 +127,18 @@ pub struct Fall {
     pub landed: Option<f64>,
     pub claimed: bool,
 }
+
+/// A leaf shaken loose, fluttering down: where, its drift, its flutter's phase, when it landed.
+#[derive(Clone, Copy, Debug)]
+pub struct Leaf {
+    pub p: [f64; 2],
+    pub vx: f64,
+    pub ph: f64,
+    pub floor: f64,
+    pub landed: Option<f64>,
+}
+
+const MAX_LEAVES: usize = 90;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Seedling {
@@ -173,6 +185,7 @@ pub struct Herd {
     pub drops: Vec<Fall>,
     pub nuts: Vec<Fall>,
     pub seedlings: Vec<Seedling>,
+    pub leaves: Vec<Leaf>,
     pub on: [bool; 3],
     /// grass below, grown from 0 to 1 when the ground isn't bare
     pub grass: f64,
@@ -215,6 +228,7 @@ impl Herd {
                 full: 6 + (i as u32 * 5) % 6,
                 stones: 0,
                 bleat: -10.0,
+                spat: -10.0,
                 gait: 0.3 * i as f64,
                 reach: None,
                 rng: Rng::new(100 + i as u64),
@@ -228,16 +242,17 @@ impl Herd {
             // two of last year's stones already up
             seedlings: vec![
                 Seedling {
-                    x: -1.75,
+                    x: -0.95,
                     y: -1.2,
                     born: -40.0,
                 },
                 Seedling {
-                    x: 2.05,
-                    y: -0.75,
+                    x: 1.0,
+                    y: -1.25,
                     born: -9.0,
                 },
             ],
+            leaves: Vec::with_capacity(MAX_LEAVES),
             on: [true; 3],
             grass: 0.0,
             events: Vec::with_capacity(64),
@@ -279,6 +294,9 @@ impl Herd {
             if let Some(&n) = perches.get(i) {
                 g.at = At::Node(n);
                 g.pos = tree.at(n);
+                if !tree.seat(n, g.face, g.size) {
+                    g.face = -g.face;
+                }
                 g.act = Act::Stand {
                     until: 0.25 * i as f64,
                 };
@@ -288,15 +306,15 @@ impl Herd {
                     spit: 0.4,
                 };
                 g.stones = 5;
-                g.pos = [0.95, -1.2];
-                g.lane = -1.2;
+                g.pos = [0.0, -1.8];
+                g.lane = -1.8;
                 g.face = 1.0;
             } else if i == 5 {
-                g.pos = [-0.95, -1.55];
-                g.lane = -1.55;
+                g.pos = [-1.75, -1.74];
+                g.lane = -1.74;
             } else if i == 4 {
-                g.pos = [-1.55, -0.7];
-                g.lane = -0.7;
+                g.pos = [-1.75, -0.58];
+                g.lane = -0.58;
             }
         }
     }
@@ -311,7 +329,9 @@ impl Herd {
         (FORK..tree.nodes.len())
             .filter(|&i| {
                 let n = &tree.nodes[i];
-                n.rest[0].abs() < SEEN - 0.4 && tree.open[i]
+                n.rest[0].abs() < SEEN - 0.4
+                    && tree.open[i]
+                    && (tree.seat(i, 1.0, 0.88) || tree.seat(i, -1.0, 0.88))
             })
             .collect()
     }
@@ -433,6 +453,29 @@ impl Herd {
 
     /// A shake of the tree (`hard` about 1 for a good one) drops ripe fruit.
     pub fn shaken(&mut self, tree: &Tree, hard: f64) {
+        // leaves shaken loose from the crown
+        let n = (hard * 7.0) as usize;
+        for _ in 0..n {
+            if self.leaves.len() >= MAX_LEAVES {
+                self.leaves.remove(0);
+            }
+            let k = (self.rng.bits() % tree.nodes.len() as u64) as usize;
+            if tree.nodes[k].out < 0.45 || tree.nodes[k].rest[0].abs() > SEEN {
+                continue;
+            }
+            let p = tree.at(k);
+            let leaf = Leaf {
+                p: [
+                    p[0] + self.rng.signed() * 0.3,
+                    p[1] - self.rng.range(0.0, 0.2),
+                ],
+                vx: self.rng.signed() * 0.5,
+                ph: self.rng.unit() * 6.3,
+                floor: self.rng.range(FIELD.0, 0.0),
+                landed: None,
+            };
+            self.leaves.push(leaf);
+        }
         let mut i = 0;
         while i < self.fruit.len() {
             let f = self.fruit[i];
@@ -464,6 +507,7 @@ impl Herd {
         self.grass += (target - self.grass) * (dt / 1.2).min(1.0);
         self.tend_fruit(tree, dt);
         self.fall(dt);
+        self.flutter(dt);
         for i in 0..self.goats.len() {
             self.step_goat(tree, i, dt);
         }
@@ -500,53 +544,6 @@ impl Herd {
                         claimed: false,
                     });
                 }
-            }
-        }
-    }
-
-    fn fall(&mut self, dt: f64) {
-        let t = self.t;
-        let fruit = self.drops.iter_mut().map(|d| (true, d));
-        for (thud, d) in fruit.chain(self.nuts.iter_mut().map(|d| (false, d))) {
-            if d.landed.is_none() {
-                d.v[1] -= G * dt;
-                d.p[0] += d.v[0] * dt;
-                d.p[1] += d.v[1] * dt;
-                if d.p[1] <= d.floor {
-                    d.p[1] = d.floor;
-                    d.landed = Some(t);
-                    if thud && self.events.len() < 64 {
-                        self.events.push(Ev::Thud { x: d.p[0] });
-                    }
-                }
-            }
-        }
-        // fallen fruit no goat comes for withers away after a while
-        self.drops
-            .retain(|d| d.claimed || d.landed.is_none_or(|l| t - l < 40.0));
-    }
-
-    fn sprout(&mut self) {
-        // a stone that has lain a while may come up (Delibes et al.: most spat stones were still viable)
-        let t = self.t;
-        let mut i = 0;
-        while i < self.nuts.len() {
-            let n = self.nuts[i];
-            if n.landed.is_some_and(|l| t - l > 5.0) {
-                self.nuts.remove(i);
-                if self.rng.unit() < 0.6 && n.p[0].abs() > 0.7 && n.p[0].abs() < SEEN {
-                    if self.seedlings.len() >= MAX_SEEDLINGS {
-                        self.seedlings.remove(0);
-                    }
-                    self.seedlings.push(Seedling {
-                        x: n.p[0],
-                        y: n.p[1],
-                        born: t,
-                    });
-                    self.events.push(Ev::Sprout { x: n.p[0] });
-                }
-            } else {
-                i += 1;
             }
         }
     }
@@ -627,15 +624,15 @@ impl Herd {
         let g = &mut self.goats[i];
         let d = to - g.pos[0];
         let dy = g.lane - g.pos[1];
-        let step = 0.8 * g.size.sqrt() * dt;
+        let step = 1.1 * g.size.sqrt() * dt;
         if d.abs() > 1e-3 {
             g.face = d.signum();
         }
         g.gait += dt * 2.0 / g.size.sqrt();
-        g.pos[1] += dy.clamp(-0.6 * step, 0.6 * step);
+        g.pos[1] += dy.clamp(-step, step);
         if d.abs() <= step {
             g.pos[0] = to;
-            if dy.abs() <= 0.6 * step {
+            if dy.abs() <= step {
                 g.act = Act::Stand { until: self.t };
                 self.next(tree, i);
             }
@@ -662,7 +659,18 @@ impl Herd {
         if k >= 1.0 {
             g.at = to;
             g.pos = end;
-            let pause = g.rng.range(0.15, 0.6);
+            let onward = matches!(g.route.first(), Some(Step::Node(_)));
+            // on the way, straight on; arrived, it turns to stand the way the wood will take its hooves
+            if let (At::Node(n), false) = (to, onward) {
+                if !tree.seat(n, g.face, g.size) && tree.seat(n, -g.face, g.size) {
+                    g.face = -g.face;
+                }
+            }
+            let pause = if onward {
+                g.rng.range(0.04, 0.12)
+            } else {
+                g.rng.range(0.15, 0.6)
+            };
             g.act = Act::Stand { until: t + pause };
             self.events.push(Ev::Land {
                 x: end[0],
@@ -682,8 +690,16 @@ impl Herd {
         let p = self.fruit_pos(tree, &self.fruit[k]);
         let g = &mut self.goats[i];
         g.reach = Some(p);
-        if (p[0] - g.pos[0]).abs() > 0.1 {
-            g.face = (p[0] - g.pos[0]).signum();
+        let want = (p[0] - g.pos[0]).signum();
+        // it turns to the fruit only where it can stand that way
+        if (p[0] - g.pos[0]).abs() > 0.1 && want != g.face {
+            let ok = match g.at {
+                At::Node(n) => tree.seat(n, want, g.size),
+                At::Ground => true,
+            };
+            if ok {
+                g.face = want;
+            }
         }
         if t >= until {
             g.reach = None;
@@ -723,6 +739,7 @@ impl Herd {
         let g = &mut self.goats[i];
         if on && t >= spit && g.stones > 0 {
             g.stones -= 1;
+            g.spat = t;
             let mouth = [g.pos[0] + g.face * 0.62 * g.size, g.pos[1] + 0.4 * g.size];
             let v = [g.face * g.rng.range(1.2, 2.1), g.rng.range(1.3, 2.1)];
             let floor = (g.pos[1] + g.rng.signed() * 0.2).clamp(FIELD.0, -0.2);
@@ -773,3 +790,7 @@ pub fn apart(a: [f64; 2], b: [f64; 2]) -> bool {
 pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2)).sqrt()
 }
+
+#[cfg(test)]
+#[path = "herd_tests.rs"]
+mod herd_tests;

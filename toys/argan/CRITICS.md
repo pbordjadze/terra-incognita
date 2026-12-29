@@ -42,3 +42,43 @@ Fixed for round 2:
   and grass comes up across it.
 - Sound: the shake is single leaves pattering, thinning as the tree comes to rest, three low notes, and
   each fallen fruit a soft thud on the earth.
+
+## Round 2: doesn't ship yet
+
+A strong first glance: black goats on a cut-out tree against a dusk gradient, the top goat under the sun,
+leaps between perches in the first seconds; the orange ground and the herd carry the bottom half; it reads
+as layered shadow theatre. But floating hooves undercut the one thing the toy shows: perched goats don't
+stand on anything, their hooves hang in the foliage or the air, clear of any branch. Then: the shake hardly
+shows (the tree barely sways, a few specks fall); a hard outlined band between the horizon and the ground
+(the sea's edge) still shows; the ripe fruit's glow blooms into the sun, one blob; the lying goat never
+moves in 24 s; the seedlings read as wheat or palm fans. Also: perched goats still have leap-splayed legs;
+two goats overlap in the grass still; the crown reads as a separate stencil behind the branches. Sound: the
+shake is about 4 s of dense noise up to 17 kHz, the loudest sound (peak -4 dB). Words: the museum says the
+near figures are black and the far ones grey, but the crown is green.
+
+Fixed for round 3:
+- Hooves on the wood: a goat in the tree finds the top of the wood under each hip (`Tree::wood`) and
+  stands its front and hind hooves there, its body levelled between them; a hoof with no wood under it is
+  gathered onto the fork the goat stands at. A perch is only where wood takes both front and hind hooves,
+  near level (`Tree::seat`); the crown's top, all twigs reaching up, gets a few level, gently arched boughs,
+  as an argan's flat, grazed top has, so the top goats stand on black wood against the sky. A goat turns on
+  arrival to stand the way its wood runs, turns to fruit only where it can, and no longer stands about or
+  browses at a fork. The splayed legs were the leap's pose shown after it ended (the drawing read the toy's
+  clock, the leaps the herd's): the figures now keep the herd's clock.
+- The branches bend under the goats: each node sinks under the weight on it or beyond it, the thinner the
+  more, on a spring, so a landing bounces.
+- The shake: a drag holds the crown and it swings with the finger either side (about 100 px at the tips),
+  springing back and ringing when let go; leaves are shaken loose and flutter down to lie on the earth.
+- No sea: below the horizon the glass is a hazy plain painted wet into the sky's last stroke. The thin
+  bright line under it was the shader reading the rise's soft rim as leaves; the crown no longer uses that
+  channel.
+- The crown is grey: its plate rides on the middle runner, one even grey for all its clumps, as the museum
+  says (the nearest black, the farther ones grey).
+- The fruit's gel is lit by the glass where it hangs, not by the sun's paint: fruit before the sun stay
+  separate olives.
+- The lying goat chews in bouts, looks up now and then, tosses its head at each spit; every goat flicks an
+  ear now and then. Seedlings are young argans: a crooked stem and a small flat crown.
+- On the ground, goats stand, lie and graze on six marks well apart (two rows of three); grazing goats
+  mostly stay on their mark; a goat that finds no mark clear stays up the tree; they walk faster.
+- Sound: the shake's patter is fewer, softer ticks through a low-pass (little above a few kHz), half as
+  loud; the loudest second of the shake film now peaks near -8 dB, the rest of the toy as before.

@@ -10,6 +10,7 @@
 //! skies changed as the play went on (`zinc.rs`, `figure.rs`, `scene.rs`, `screen.wgsl`). Its sound is
 //! the cabaret's: a piano and a voice from behind the screen (`sound.rs`, `music.rs`).
 
+pub mod fall;
 pub mod figure;
 pub mod herd;
 pub mod music;
@@ -44,6 +45,8 @@ struct Finger {
     at: f64,
     moved: bool,
     shook: f64,
+    /// where the finger has been on average (m): a drag to and fro swings the crown either side of it
+    mean: f64,
 }
 
 pub struct Argan {
@@ -174,6 +177,7 @@ impl Toy for Argan {
                         at: e.t,
                         moved: false,
                         shook: -1.0,
+                        mean: w[0],
                     });
                 }
             }
@@ -185,6 +189,11 @@ impl Toy for Argan {
                 let d = herd::dist(w, f.from);
                 if !f.moved && d * scale > 14.0 {
                     f.moved = true;
+                }
+                if f.moved && f.from[1] > 0.8 {
+                    // the crown goes with the finger, as a branch held and pulled to and fro
+                    f.mean += (w[0] - f.mean) * 0.08;
+                    self.tree.hold(Some((w[0], w[0] - f.mean)));
                 }
                 if f.moved && e.t - f.shook > 0.12 {
                     // a drag across the tree works it to and fro
@@ -208,6 +217,8 @@ impl Toy for Argan {
                     self.finger = Some(f);
                     return;
                 }
+                // let go, the crown springs back and rings
+                self.tree.hold(None);
                 if !f.moved && e.phase == Phase::Up && e.t - f.at < 0.8 {
                     self.tap(ctx, w);
                 }
@@ -219,6 +230,15 @@ impl Toy for Argan {
         self.t = t;
         let dt = dt.clamp(0.0, 0.1);
         self.day += dt;
+        // the goats' weight on the branches they stand on
+        self.tree.load.iter_mut().for_each(|l| *l = 0.0);
+        for g in &self.herd.goats {
+            if let (herd::At::Node(n), false) = (g.at, matches!(g.act, herd::Act::Hop { .. })) {
+                if let Some(l) = self.tree.load.get_mut(n) {
+                    *l += g.size;
+                }
+            }
+        }
         self.tree.run(dt);
         self.herd.run(&self.tree, dt);
         let day = self.day_now();
@@ -251,7 +271,8 @@ impl Toy for Argan {
             let fig = Figure {
                 g: &self.herd.goats[i],
                 tree: &self.tree,
-                t: self.t,
+                // the herd's own clock, which its leaps and spits are timed by
+                t: self.herd.t,
             };
             fig.draw(&mut self.zinc, &v, Plane::Near, FEATHER[0] * ppp);
         }

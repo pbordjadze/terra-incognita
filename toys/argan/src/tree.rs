@@ -32,6 +32,15 @@ pub struct Tree {
     vel: [f64; LIMBS],
     /// the breeze's own slow push
     t: f64,
+    /// how far each node is borne down by the goats standing on it or beyond it (m), and how fast
+    sag: Vec<f64>,
+    sag_v: Vec<f64>,
+    /// the weight on each node now (a goat's size), set each step
+    pub load: Vec<f64>,
+    want: Vec<f64>,
+    mark: Vec<bool>,
+    /// a finger holding the crown: where along it, and how far it has carried it (m)
+    hold: Option<(f64, f64)>,
 }
 
 impl Tree {
@@ -75,12 +84,20 @@ impl Tree {
             let a = ang + r.signed() * 0.08;
             branch(&mut nodes, &mut r, FORK, li, a, len, 0.2, 0.15, 0);
         }
+        boughs(&mut nodes);
+        let n = nodes.len();
         Tree {
             open: open(&nodes),
             nodes,
             sway: [0.0; LIMBS],
             vel: [0.0; LIMBS],
             t: 0.0,
+            sag: vec![0.0; n],
+            sag_v: vec![0.0; n],
+            load: vec![0.0; n],
+            want: vec![0.0; n],
+            mark: vec![false; n],
+            hold: None,
         }
     }
 
@@ -89,19 +106,99 @@ impl Tree {
         let n = &self.nodes[i.min(self.nodes.len() - 1)];
         let k = ((n.out - 0.15) / 0.85).clamp(0.0, 1.0);
         let s = self.sway[n.limb] * k * k;
-        [n.rest[0] + s, n.rest[1] - 0.18 * s.abs() * k]
+        let sag = self.sag.get(i).copied().unwrap_or(0.0);
+        [n.rest[0] + s, n.rest[1] - 0.18 * s.abs() * k - sag]
+    }
+
+    /// Bends the branches under the goats on them (`load`): a loaded node goes down most, the wood
+    /// towards the trunk less, and what grows beyond it rides down with it; on springs, so a landing bounces.
+    fn bend(&mut self, dt: f64) {
+        self.want.iter_mut().for_each(|w| *w = 0.0);
+        for l in 0..self.nodes.len() {
+            let w = self.load[l];
+            if w <= 0.0 {
+                continue;
+            }
+            let nl = self.nodes[l];
+            // thinner wood gives more
+            let give = 0.04 * w * nl.out * nl.out * (0.08 / nl.w).min(1.5);
+            let mut a = Some(l);
+            while let Some(i) = a {
+                let k = (self.nodes[i].out / nl.out.max(1e-3)).clamp(0.0, 1.0);
+                self.want[i] += give * k * k;
+                a = self.nodes[i].parent;
+            }
+            // beyond it: every node whose way to the trunk passes through `l` (parents come first)
+            self.mark.iter_mut().for_each(|m| *m = false);
+            self.mark[l] = true;
+            for i in l + 1..self.nodes.len() {
+                if let Some(p) = self.nodes[i].parent {
+                    if self.mark[p] {
+                        self.mark[i] = true;
+                        self.want[i] += give;
+                    }
+                }
+            }
+        }
+        for i in 0..self.nodes.len() {
+            let a = -160.0 * (self.sag[i] - self.want[i].min(0.08)) - 9.0 * self.sag_v[i];
+            self.sag_v[i] += a * dt;
+            self.sag[i] += self.sag_v[i] * dt;
+        }
+    }
+
+    /// A finger on the crown at `x` that has carried it `dx` (m) since it went down; `None` when it lets go.
+    pub fn hold(&mut self, h: Option<(f64, f64)>) {
+        self.hold = h;
+    }
+
+    /// The top of the wood under `x`, between `hi` and `lo` (m): the highest branch there that isn't
+    /// too steep to stand on. Where a hoof goes.
+    pub fn wood(&self, x: f64, hi: f64, lo: f64) -> Option<f64> {
+        let mut best: Option<f64> = None;
+        for (i, n) in self.nodes.iter().enumerate() {
+            let Some(p) = n.parent else { continue };
+            let (pa, pb) = (self.at(p), self.at(i));
+            let dx = pb[0] - pa[0];
+            if dx.abs() < 0.05 {
+                continue;
+            }
+            let slope = (pb[1] - pa[1]) / dx;
+            if slope.abs() > 1.1 {
+                continue;
+            }
+            let k = (x - pa[0]) / dx;
+            if !(0.0..=1.0).contains(&k) {
+                continue;
+            }
+            let w = self.nodes[p].w + (n.w - self.nodes[p].w) * k;
+            let top = pa[1] + (pb[1] - pa[1]) * k + 0.5 * w / (1.0 + slope * slope).sqrt();
+            if top <= hi && top >= lo && best.is_none_or(|b| top > b) {
+                best = Some(top);
+            }
+        }
+        best
     }
 
     /// The tree's limbs on their springs, and the breeze.
     pub fn run(&mut self, dt: f64) {
         self.t += dt;
+        self.bend(dt);
         for l in 0..LIMBS {
             let breeze = 0.035 * (self.t * (0.31 + 0.07 * l as f64) + l as f64 * 1.7).sin();
-            let k = 26.0 + 4.0 * l as f64;
-            let a = -k * (self.sway[l] - breeze) - 2.2 * self.vel[l];
+            let mut k = 26.0 + 4.0 * l as f64;
+            let mut want = breeze;
+            if let Some((x, dx)) = self.hold {
+                // held, the limbs nearest the finger go with it, the rest some of the way
+                let near = (-(self.limb_x(l) - x).powi(2) / 3.0).exp();
+                want += (dx * (0.45 + 0.5 * near)).clamp(-0.7, 0.7);
+                k = 70.0;
+            }
+            let a = -k * (self.sway[l] - want)
+                - if self.hold.is_some() { 9.0 } else { 1.3 } * self.vel[l];
             self.vel[l] += a * dt;
             self.sway[l] += self.vel[l] * dt;
-            self.sway[l] = self.sway[l].clamp(-0.6, 0.6);
+            self.sway[l] = self.sway[l].clamp(-0.8, 0.8);
             self.vel[l] = self.vel[l].clamp(-6.0, 6.0);
         }
     }
@@ -133,37 +230,18 @@ impl Tree {
         }
     }
 
-    /// The top of the wood under `x` near node `n` (m): the branches through `n` and its parent, raised by
-    /// half their thickness; of those that span `x`, the one nearest `y`. Where a hoof stands.
-    pub fn surface(&self, n: usize, x: f64, y: f64) -> Option<f64> {
-        let n = n.min(self.nodes.len() - 1);
-        let mut best: Option<(f64, f64)> = None;
-        let mut seg = |a: usize, b: usize| {
-            let (pa, pb) = (self.at(a), self.at(b));
-            let (lo, hi) = (pa[0].min(pb[0]), pa[0].max(pb[0]));
-            if hi - lo < 0.04 || x < lo - 0.03 || x > hi + 0.03 {
-                return;
+    /// Whether a goat of size `s` facing `face` could stand at node `i` with wood under both its front
+    /// and its hind hooves.
+    pub fn seat(&self, i: usize, face: f64, s: f64) -> bool {
+        let p = self.at(i);
+        let find = |dx: f64| self.wood(p[0] + dx * s * face, p[1] + 0.3 * s, p[1] - 0.4 * s);
+        // and near level: on a steep branch a goat stood up its slope reads as rearing
+        match (find(0.24), find(-0.35)) {
+            (Some(a), Some(b)) => {
+                (a - b).abs() < 0.2 * s && find(0.2).is_some() && find(-0.38).is_some()
             }
-            let k = ((x - pa[0]) / (pb[0] - pa[0])).clamp(0.0, 1.0);
-            let w = self.nodes[a].w + (self.nodes[b].w - self.nodes[a].w) * k;
-            let top = pa[1] + (pb[1] - pa[1]) * k + 0.42 * w;
-            let d = (top - y).abs();
-            if d < 0.5 && best.is_none_or(|b| d < b.0) {
-                best = Some((d, top));
-            }
-        };
-        if let Some(p) = self.nodes[n].parent {
-            seg(p, n);
-            if let Some(pp) = self.nodes[p].parent {
-                seg(pp, p);
-            }
+            _ => false,
         }
-        for (c, node) in self.nodes.iter().enumerate() {
-            if node.parent == Some(n) {
-                seg(n, c);
-            }
-        }
-        best.map(|b| b.1)
     }
 
     /// The nodes from `a` to `b` along the branches, `a` left out and `b` last.
@@ -209,6 +287,63 @@ fn open(nodes: &[Node]) -> Vec<bool> {
                 })
         })
         .collect()
+}
+
+/// The crown's top is twigs reaching up, and nothing a goat could stand on; an argan's crown is flat on
+/// top, its upper boughs level and grazed. So from a few of the top twigs a bough runs out level, gently
+/// arched: a goat stands at its middle, hind hooves on one half and front hooves on the other.
+fn boughs(nodes: &mut Vec<Node>) {
+    let mut from: Vec<usize> = Vec::new();
+    let mut order: Vec<usize> = (0..nodes.len())
+        .filter(|&i| {
+            let n = &nodes[i];
+            n.out >= 0.8 && n.rest[1] > 3.4 && n.rest[0].abs() < 2.0
+        })
+        .collect();
+    // the highest first
+    order.sort_by(|&a, &b| nodes[b].rest[1].total_cmp(&nodes[a].rest[1]));
+    for i in order {
+        let p = nodes[i].rest;
+        if from.len() < 6
+            && from.iter().all(|&j| {
+                let q = nodes[j].rest;
+                (q[0] - p[0]).abs() > 0.95 || (q[1] - p[1]).abs() > 0.9
+            })
+        {
+            from.push(i);
+        }
+    }
+    for (k, &i) in from.iter().enumerate() {
+        let n = nodes[i];
+        let d = if n.rest[0].abs() > 0.3 {
+            n.rest[0].signum()
+        } else if k % 2 == 0 {
+            1.0
+        } else {
+            -1.0
+        };
+        nodes[i].w = nodes[i].w.max(0.055);
+        nodes[i].tip = false;
+        let c1 = [n.rest[0] + 0.45 * d, n.rest[1] + 0.05];
+        let c2 = [c1[0] + 0.42 * d, c1[1] - 0.07];
+        let at = nodes.len();
+        nodes.push(Node {
+            rest: c1,
+            parent: Some(i),
+            w: 0.048,
+            limb: n.limb,
+            out: n.out,
+            tip: false,
+        });
+        nodes.push(Node {
+            rest: c2,
+            parent: Some(at),
+            w: 0.035,
+            limb: n.limb,
+            out: n.out,
+            tip: true,
+        });
+    }
 }
 
 /// Grows one branch from `from`: a few gnarled segments, side branches, and a drooping thorny tip.
