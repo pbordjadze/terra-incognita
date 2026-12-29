@@ -83,3 +83,11 @@ What the maker did for round 3:
    isn't braced, a lean dodges only when fresh (held, it is a wind-up, open), a neck springing back lands no
    blow. At 30 s the less hurt bull wins the round, then the one that pushed more, then the next blow. The two
    seats take turns being looked at first. `tests/bots.rs` holds it over many seeds.
+9. The hit's star is laid over the bulls where they touch (white spikes, the striker's dark tin or, for a good
+   blow, red at its heart), so it is seen on the struck neck rather than hidden behind the heads.
+
+Bots (12 seeds, 150 s each; rounds won): sensible v toy 58-9, toy v sensible 15-50, sensible v mash 65-0,
+v idle 164-0, v flail 97-1, v demo-swiper 54-45; demo-swiper v toy 95-21; flail v toy 10-43, toy v flail 42-11;
+mash v toy 0-48; idle v toy 0-62; idle v flail 0-48; same thumb both seats (36 seeds): sensible 104-105, flail
+68-78, mash 72-72; no draws; longest round 30 s. Gates: plans, chaos (3 seeds), listen, flashes, clippy and the
+web build pass. Last critic round: this is what would go to the owner.

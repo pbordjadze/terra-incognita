@@ -272,9 +272,9 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
   return p;
 }
 
-// A blow's burst at the point where the ossicones land: a small sharp star of eight spikes in the
-// striker's coat (a good blow's larger), there and gone in a quarter of a second, laid behind the bulls so
-// both heads stay clear over it.
+// A blow's burst at the point where the ossicones land: a small sharp star of eight spikes,
+// white, with the striker's own dark tin at its heart (a good blow's larger, its heart red), there and gone
+// in a quarter of a second, laid over the bulls where they touch.
 fn bursts(p0: Paint, px: vec2<f32>) -> Paint {
   var p = p0;
   let ppp = u.s[0].z;
@@ -292,7 +292,7 @@ fn bursts(p0: Paint, px: vec2<f32>) -> Paint {
     let ds = length(rel) - rs * (0.3 + 0.7 * spike);
     let cc = coat(u.s[i + 6].x);
     p = lay(p, ds - 2.0 * ppp, TIN_BLACK, 0.8);
-    p = lay(p, ds, select(cc.fill, TIN_WHITE, u.s[i + 6].x > 1.5), 0.8);
+    p = lay(p, ds, TIN_WHITE, 0.8);
     p = lay(p, length(rel) - rs * 0.22, select(cc.spot, TIN_RED, good), 0.6);
   }
   return p;
@@ -381,9 +381,9 @@ fn paint(px: vec2<f32>) -> Paint {
   }
   // the bull whose head is over the pixel's half goes on last, so a neck reaching across lies over the
   // other's ground
-  p = bursts(p, px);
   p = giraffe(p, bo, qo, ppp);
   p = giraffe(p, bm, qm, ppp);
+  p = bursts(p, px);
   p = dots(p, px);
   if (u.s[3].y > 0.5) {
     p = cue(p, bm, px);
