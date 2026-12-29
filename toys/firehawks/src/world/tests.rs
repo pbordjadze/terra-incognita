@@ -116,6 +116,8 @@ fn moving_beats_holding_still() {
                 }
             }
         }
+        let quick = runs.iter().filter(|s| **s < 2.0).count();
+        eprintln!("{} runs, {quick} under 2 s", runs.len());
         runs.iter().sum::<f64>() / runs.len().max(1) as f64
     };
     let (still, swiping) = (mean_run(false), mean_run(true));

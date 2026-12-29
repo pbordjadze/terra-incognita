@@ -9,8 +9,8 @@ use against::{Event, Feel, Pilot, Run};
 /// grasshopper.
 pub const SPAN: f64 = 1.25;
 pub const REACH: f64 = 1.35;
-/// Seconds a new kite has to come in clear of the flames.
-const GRACE: f64 = 1.3;
+/// Seconds a new kite has to come in clear of the flames (and to be steered clear of them).
+const GRACE: f64 = 2.0;
 
 pub fn feel(half_width: f64) -> Feel {
     Feel {
