@@ -273,30 +273,40 @@ fn dunes(b: &mut Brush, at: &dyn Fn(f64, f64) -> [f64; 2], half: f64, reach: f64
         (2.7, 0.28),
         (half, 0.12),
     ];
-    for (j, w) in dunes.windows(2).enumerate() {
-        let (a, c) = (w[0], w[1]);
-        let mid = ((a.0 + c.0) * 0.5, a.1.max(c.1) + 0.06);
-        let pts = [
-            at(a.0, a.1 * reach),
-            at(mid.0, mid.1 * reach),
-            at(c.0, c.1 * reach),
-        ];
-        b.line(pts[0], pts[1], 0.022, grey(INK, 0.9));
-        b.line(pts[1], pts[2], 0.022, grey(INK, 0.9));
-        for k in 0..6u32 {
-            let x = a.0 + (k as f64 + 0.5) / 6.0 * (c.0 - a.0);
-            let v = (a.1
-                + (mid.1 - a.1) * (1.0 - ((x - mid.0) / (c.0 - a.0)).abs() * 2.0).max(0.0))
-                * reach;
-            let lean = wob(j as u32, k) as f64 * 0.06;
-            b.line(at(x, v), at(x + lean, v + 0.16), 0.01, grey(INK, 0.8));
+    // the crest: rounded, eased from one height to the next (sand blown smooth, never peaked)
+    let crest = |x: f64| -> f64 {
+        let i = dunes
+            .windows(2)
+            .position(|w| x <= w[1].0)
+            .unwrap_or(dunes.len() - 2);
+        let (a, c) = (dunes[i], dunes[i + 1]);
+        let t = ((x - a.0) / (c.0 - a.0).max(1e-6)).clamp(0.0, 1.0);
+        let e = 0.5 - 0.5 * (t * std::f64::consts::PI).cos();
+        (a.1 + (c.1 - a.1) * e) * reach
+    };
+    let steps = (half * 2.0 * 8.0) as u32;
+    let x_at = |k: u32| -half + 2.0 * half * k as f64 / steps.max(1) as f64;
+    for k in 0..steps {
+        let (x0, x1) = (x_at(k), x_at(k + 1));
+        b.line(at(x0, crest(x0)), at(x1, crest(x1)), 0.022, grey(INK, 0.9));
+    }
+    // the marram grass in tufts along the crest
+    let mut x = -half + 0.3;
+    let mut j = 0u32;
+    while x < half - 0.2 {
+        let v = crest(x) - 0.01;
+        for k in 0..3u32 {
+            let lean = (k as f64 - 1.0) * 0.05 + wob(j, k + side as u32 * 7) as f64 * 0.03;
+            let tall = 0.11 + 0.05 * wob(j + 40, k).abs() as f64;
             b.line(
-                at(x, v),
-                at(x + lean + 0.06, v + 0.12),
-                0.01,
+                at(x + k as f64 * 0.02, v),
+                at(x + lean + k as f64 * 0.02, v + tall),
+                0.009,
                 grey(INK, 0.8),
             );
         }
+        x += 0.35 + 0.45 * wob(j + 80, 1).abs() as f64;
+        j += 1;
     }
 }
 

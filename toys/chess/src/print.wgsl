@@ -5,13 +5,14 @@
 // whether to hold still (1: Reduce Motion: no weave, no new grain).
 
 @fragment fn fs_surface(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
-  let c = vec2<i32>(fc.xy);
-  let m = vec2<i32>(textureDimensions(src)) - 1;
-  let s = textureLoad(src, clamp(c, vec2<i32>(0), m), 0).rgb;
-  let n = textureLoad(src, clamp(c + vec2<i32>(1, 0), vec2<i32>(0), m), 0).rgb
-        + textureLoad(src, clamp(c - vec2<i32>(1, 0), vec2<i32>(0), m), 0).rgb
-        + textureLoad(src, clamp(c + vec2<i32>(0, 1), vec2<i32>(0), m), 0).rgb
-        + textureLoad(src, clamp(c - vec2<i32>(0, 1), vec2<i32>(0), m), 0).rgb;
+  // a cell is `p.cell` px of the scene (more than one where the screen is long for the texture's limit)
+  let uv = fc.xy * p.cell / p.size;
+  let e = vec2<f32>(p.cell, p.cell) / p.size;
+  let s = textureSample(src, lin, uv).rgb;
+  let n = textureSample(src, lin, uv + vec2<f32>(e.x, 0.0)).rgb
+        + textureSample(src, lin, uv - vec2<f32>(e.x, 0.0)).rgb
+        + textureSample(src, lin, uv + vec2<f32>(0.0, e.y)).rgb
+        + textureSample(src, lin, uv - vec2<f32>(0.0, e.y)).rgb;
   let g = 0.68 * s + 0.08 * n;
   // panchromatic stock: the greys as the eye has them
   return vec4<f32>(dot(g, vec3<f32>(0.3, 0.59, 0.11)), 0.0, 0.0, 1.0);
