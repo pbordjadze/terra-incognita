@@ -3,9 +3,12 @@
 through a whole low tide and its end, one keen and early, one steady, one late, with a fourth joining
 halfway, and the next round started by a touch once the tide is in.
 
-    python3 tools/toys/fiddlers/party_plan.py [out.json] [--size WxH --ppp n --film]
+    python3 tools/toys/fiddlers/party_plan.py [out.json] [--size WxH --ppp n --film [--from s --to s]]
 
-The default writes toys/fiddlers/plans/party.json at the 13-inch iPad's size.
+The default writes toys/fiddlers/plans/party.json at the 13-inch iPad's size. `--film` films the round (ten
+frames a second, with the fingers' rings, so tools/toys/film.sh keeps the sound) from `--from` to `--to`:
+the critics' evidence is `--size 1032x1376 --ppp 1 --film --from 38 --to 76`, the round's last third, its
+end and the next started.
 """
 
 import argparse
@@ -33,6 +36,8 @@ def main() -> None:
     ap.add_argument('--size', default='2064x2752')
     ap.add_argument('--ppp', type=float, default=2.0)
     ap.add_argument('--film', action='store_true', help='film the round (heavy at full size)')
+    ap.add_argument('--from', dest='start', type=float, default=0.0)
+    ap.add_argument('--to', dest='end', type=float, default=76.0)
     a = ap.parse_args()
     w, h = (int(v) for v in a.size.split('x'))
     rng = random.Random(23)
@@ -47,22 +52,22 @@ def main() -> None:
     events.append({'t': 73.5, 'tap': 'seat 2', 'inert': True})
     events.sort(key=lambda e: e['t'])
     plan = {
-        '_': 'Three players round an iPad flat on a table, then a fourth: each taps the crab in front of them through a '
-        'whole low tide; visits are pressed into the mud at their edges; the tide comes back, everyone goes down, the '
-        'last female goes to the male with most visits and he follows her in; a touch starts the next. Written by '
-        'tools/toys/fiddlers/party_plan.py.',
+        '_': 'Three players round an iPad flat on a table, then a fourth: each taps their painted crab through a whole '
+        'low tide; each visit is a rosette in their colour at their edge; the tide comes back, the printer closes in '
+        'on the most visited male, his rosettes gather round him, the last female goes down to him and he follows '
+        'her in; a touch starts the next. Written by tools/toys/fiddlers/party_plan.py.',
         'size': [w, h],
         'ppp': a.ppp,
         'seconds': 76,
         'fps': 24,
         'events': events,
-        'shots': [{'t': 3.0, 'name': 'begun'}, {'t': 20.0, 'name': 'three'}, {'t': 45.0, 'name': 'four'},
-                  {'t': 58.0, 'name': 'tide'}, {'t': 62.5, 'name': 'flood'}, {'t': 66.0, 'name': 'chosen'},
-                  {'t': 71.0, 'name': 'sealed'}, {'t': 75.5, 'name': 'again'}],
+        'shots': [{'t': 3.0, 'name': 'begun'}, {'t': 20.0, 'name': 'r2-three'}, {'t': 45.0, 'name': 'r2-four'},
+                  {'t': 58.0, 'name': 'tide'}, {'t': 62.5, 'name': 'flood'}, {'t': 66.0, 'name': 'r2-winner'},
+                  {'t': 69.0, 'name': 'r2-gathered'}, {'t': 75.5, 'name': 'again'}],
         'audio': True,
     }
     if a.film:
-        plan['film'] = {'from': 0, 'to': 76, 'every': 1 / 24, 'fingers': True}
+        plan['film'] = {'from': a.start, 'to': a.end, 'every': 0.1, 'fingers': True}
     Path(a.out).write_text(json.dumps(plan) + '\n')
     print(a.out, len(events), 'taps')
 

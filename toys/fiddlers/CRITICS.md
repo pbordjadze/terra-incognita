@@ -54,6 +54,14 @@ one, so a finger hammering away neither wins nor spoils the round for the others
 
 ## Round 2 (Dec 29, 2026): ready for a critic
 
-Evidence: `/mnt/project-files/party-toys/fiddlers/` (see the maker's report for the list).
+Evidence: `/mnt/project-files/party-toys/fiddlers/`: start.mp4 (a phone left alone, 10 s with sound); r2-round-end.mp4
+(an iPad, the round's last 38 s with sound and the fingers' rings: four players, the tide, the winner's close-up,
+the ebb and the next round started); r2-three-players.jpg (four players' fingers on their painted crabs, the
+rosettes at their edges, the females' coloured trails); r2-four-players-ipad.jpg and pitch.png (the same moment at
+full size); r2-tide.jpg (the water coming in, printing in bands); r2-winner.jpg (the winner large in the middle,
+waving, his rosettes gathered); r2-phone-four-players.jpg (a phone, four seats); r2-alone-phone.jpg (no one playing).
+The maker's own read before it: the seats read at once; the winner's moment is clear; the crabs are still drawn
+from soft shapes (better, not yet hand-made); the colour of the water's glints may read as rainbows rather than as
+the process; during a visit the male's raised claw and its shadow print as an olive and blue ghost.
 
 Verdict: (to come)
