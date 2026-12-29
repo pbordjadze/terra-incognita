@@ -17,4 +17,20 @@ Code review: the compass's stillness counted before the aim engaged, so a slow t
 
 ## Round 2
 
+Verdict: close. The run lands, the board works, players' guesses differ. Weakest: a near-perfect guess
+merged into the nest's mark, so the best throw looked like no mark, and nothing said who won.
+Fixes asked: the best guess a mark beside the nest and the winner shown in the sand; the wander cut to
+about 4 s or aiming during it; the ant stepped at a visibly lower rate; the rings' sizes scratched; a
+dash above each museum label (a missing glyph?). Sound: a constant broadband hiss read as static. Words
+~60 against ~40.
+Playtest (touch-only bots): the sound never answered a touch, and a middle tap drew nothing.
+Done: every touch answers at once (pencil set down and plucked from the ant's first step, a knock on the
+table while it runs); the pencil can be pointed during a ~4 s wander; an untouched round's ghost shrugs
+well off and keeps nothing; a guess near the hole set beside it with a tick; a paper flag by the
+nearest guess, taken only by a nearer one, with a longer roll; ring sizes scratched; the ant on fours;
+the projector's gate and the drums' skins low-passed; the rules cut to 41 words. The dash is the check's
+drawn sheet (every toy's doors show it), not this toy's.
+
+## Round 3
+
 (to come)

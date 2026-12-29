@@ -198,6 +198,16 @@ pub fn sign(p: &mut Painter, k: usize, c: [f32; 2], s: f32, col: [f32; 4]) {
     }
 }
 
+/// The ant as the hand last set it on the table (in the world, metres).
+#[derive(Clone, Copy, Debug)]
+pub struct AntSet {
+    pub p: [f64; 2],
+    pub dir: f64,
+    pub stride: f64,
+    pub up: f64,
+    pub carrying: bool,
+}
+
 /// The ant's model: `len` pixels long, at `c` facing `dir`, its legs in step `stride`, risen `up` out of the
 /// hole (0..1).
 pub struct AntPose {

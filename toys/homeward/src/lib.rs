@@ -9,6 +9,7 @@
 //! Shot a frame at a time as objects on a table (`camera.rs`, `stage.rs`), as Mongi Sancho made Tunisia's
 //! first animated film, *La rentrée des classes* (1965), with objects moved between frames.
 
+mod board;
 mod camera;
 pub mod round;
 mod sound;
@@ -38,8 +39,11 @@ const SUN: [f32; 2] = [-0.6, -0.8];
 struct Finger {
     id: u64,
     at: [f64; 2],
-    /// Down while the reader was pointing.
-    aiming: bool,
+}
+
+/// Whether the reader can point the pencil now: from the ant's coming out to its setting off home.
+fn pointing(s: Stage) -> bool {
+    matches!(s, Stage::Emerge | Stage::Out | Stage::Find | Stage::Aim)
 }
 
 pub struct Homeward {
@@ -52,6 +56,13 @@ pub struct Homeward {
     origin: Option<f64>,
     size_pt: [f64; 2],
     finger: Option<Finger>,
+    /// Where the last touch came down, until the round has taken it (a tap that is up again before the
+    /// frame still points).
+    tap_at: Option<[f64; 2]>,
+    /// The table knocked by a tap while the ant runs or searches: seconds since.
+    knocked: f64,
+    /// The ant as last set on the table (it is moved on fours, the rest on twos), and that setup's number.
+    ant_set: Option<(i64, stage::AntSet)>,
     /// Released this frame during the aim.
     let_go: bool,
     /// A touch, shake or turn asking for the next round.
@@ -86,16 +97,16 @@ impl Homeward {
         ]
     }
 
-    /// The lean the outward walk follows: a held finger draws the ant toward it, else the phone's tilt from
-    /// how it was held when the round began.
+    /// A point 120 points from the ant, the true way home turned by `off` radians.
+    fn toward_home(&self, off: f64) -> [f64; 2] {
+        let a = self.pt(self.round.ant.p);
+        let p = self.round.ant.p;
+        let h = (-p[1]).atan2(-p[0]) + off;
+        [a[0] + h.cos() * 120.0, a[1] + h.sin() * 120.0]
+    }
+
+    /// The lean the outward walk follows: the phone's tilt from how it was held when the round began.
     fn steer(&mut self, ctx: &Ctx, dt: f64) -> [f64; 2] {
-        if let Some(f) = &self.finger {
-            let a = self.pt(self.round.ant.p);
-            let d = [f.at[0] - a[0], f.at[1] - a[1]];
-            let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
-            let k = (l / 90.0).min(1.0);
-            return [d[0] / l * k, d[1] / l * k];
-        }
         let Some(g) = ctx
             .sensors
             .gravity
@@ -118,23 +129,28 @@ impl Homeward {
         }
     }
 
-    /// Where the reader points the pencil, if they do: a finger on the screen, else the phone's heading
-    /// turned from where it was when the aim began (turn right, the pencil turns right).
+    /// Where the reader points the pencil, if they do: from the ant toward a finger on the screen (or the
+    /// touch just made), else the phone's heading turned from where it was when the ant came out (turn
+    /// right, the pencil turns right). The second is whether it has been held still a moment in the aim.
     fn aim(&mut self, ctx: &Ctx, dt: f64) -> (Option<f64>, bool) {
-        if let Some(f) = &self.finger {
+        if let Some(at) = self.finger.as_ref().map(|f| f.at).or(self.tap_at.take()) {
+            // the heading takes up again from wherever the finger left the pencil
+            self.aim_from = None;
+            self.aim_engaged = self.round.touched;
             let a = self.pt(self.round.ant.p);
-            let d = [f.at[0] - a[0], f.at[1] - a[1]];
+            let d = [at[0] - a[0], at[1] - a[1]];
             if d[0].abs() + d[1].abs() > 4.0 {
                 return (Some(d[1].atan2(d[0])), false);
             }
-            return (None, false);
+            // a touch on the ant itself: the pencil is set down the way it was
+            return (Some(self.round.aim), false);
         }
         let Some(h) = ctx.sensors.heading.filter(|h| h.is_finite()) else {
             return (None, false);
         };
         let (h0, a0) = *self.aim_from.get_or_insert((h, self.round.aim));
         let turned = wrap((h - h0).to_radians());
-        if !self.aim_engaged {
+        if !self.aim_engaged && !self.round.touched {
             if turned.abs() <= 0.07 {
                 return (None, false);
             }
@@ -142,9 +158,10 @@ impl Homeward {
             self.aim_engaged = true;
             self.heading_last = None;
         }
-        // still: within 2.5° of where it came to rest (a compass's own jitter is not a turn)
+        // still: within 2.5° of where it came to rest (a compass's own jitter is not a turn); counted only
+        // once the ant waits for the way
         let anchor = *self.heading_last.get_or_insert(h);
-        if wrap((h - anchor).to_radians()).abs() > 0.044 {
+        if wrap((h - anchor).to_radians()).abs() > 0.044 || self.round.stage != Stage::Aim {
             self.heading_last = Some(h);
             self.held = 0.0;
         } else {
@@ -157,7 +174,10 @@ impl Homeward {
     fn hands(&mut self, ctx: &Ctx, dt: f64) -> Hands {
         let mut hands = Hands::default();
         match self.round.stage {
-            Stage::Out | Stage::Emerge => hands.steer = self.steer(ctx, dt),
+            Stage::Out | Stage::Emerge | Stage::Find => {
+                hands.steer = self.steer(ctx, dt);
+                hands.aim = self.aim(ctx, dt).0;
+            }
             Stage::Aim => {
                 let (a, steady) = self.aim(ctx, dt);
                 hands.aim = a;
@@ -208,6 +228,10 @@ impl Homeward {
         if let Some((ring, good)) = h.verdict {
             e.verdict.set(ring as f32 + 1.0);
             e.good.set(if good { 1.0 } else { 0.0 });
+            e.flag.set(if self.round.beat_flag { 1.0 } else { 0.0 });
+            if self.round.beat_flag {
+                ctx.feel(Haptic::Firm);
+            }
             e.judged.add(1.0);
             if good {
                 ctx.feel(Haptic::Firm);
@@ -219,7 +243,8 @@ impl Homeward {
             self.level = ctx.sensors.gravity;
             self.rest_heading = None;
         }
-        if self.round.stage != Stage::Aim {
+        if !pointing(self.round.stage) || h.began {
+            self.tap_at = None;
             self.aim_from = None;
             self.aim_engaged = false;
             self.heading_last = None;
@@ -302,24 +327,60 @@ impl Homeward {
     /// Sets the table for setup `n` and photographs it.
     fn shoot(&mut self, ctx: &Ctx, n: i64) {
         let ppp = ctx.ppp as f32;
-        let Some(cam) = self.camera.as_mut() else {
+        let Some(size) = self
+            .camera
+            .as_ref()
+            .map(|c| [c.size[0] as f32, c.size[1] as f32])
+        else {
             return;
         };
-        let size = [cam.size[0] as f32, cam.size[1] as f32];
         let frame_n = if self.still {
             None
         } else {
             Some(n.rem_euclid(1 << 30) as u32)
         };
+        // a knock on the table jolts the whole set for the next setup or two
+        let jolt = if self.knocked < 0.25 && frame_n.is_some() {
+            let a = hash01(n.rem_euclid(1 << 30) as u32, 77) as f64 * std::f64::consts::TAU;
+            let d = 5.0 * ppp as f64 * SHEET / (size[0] as f64 / self.span);
+            [a.cos() * d, a.sin() * d]
+        } else {
+            [0.0, 0.0]
+        };
+        // the ant is moved on fours, every other setup: the hand's slowest work
+        let r = &self.round;
+        let stale = self
+            .ant_set
+            .as_ref()
+            .is_none_or(|(at, _)| n - at >= 2 || n < *at || frame_n.is_none());
+        if stale {
+            self.ant_set = Some((
+                n,
+                stage::AntSet {
+                    p: r.ant.p,
+                    dir: r.ant.dir,
+                    stride: r.ant.stride,
+                    up: r.ant.up,
+                    carrying: r.ant.carrying && r.stage != Stage::Home,
+                },
+            ));
+        }
+        let ant = self.ant_set.as_ref().map(|(_, a)| *a);
+        let Some(cam) = self.camera.as_mut() else {
+            return;
+        };
         let v = View {
-            center: self.center,
+            center: [self.center[0] + jolt[0], self.center[1] + jolt[1]],
             scale: size[0] as f64 / self.span,
             size,
             pt: ppp * SHEET as f32,
             sun: SUN,
             n: frame_n,
         };
-        table::set_table(&mut cam.painter, &v, &self.round);
+        let Some(ant) = ant else {
+            return;
+        };
+        table::set_table(&mut cam.painter, &v, &self.round, &ant);
         // the table itself is knocked a little between setups, not quite where it lay
         let r = |k: u32| frame_n.map_or(0.5, |n| hash01(n, k + 10));
         let knock = [
@@ -389,6 +450,9 @@ impl Toy for Homeward {
             origin: None,
             size_pt: ctx.points(),
             finger: None,
+            tap_at: None,
+            knocked: 9.0,
+            ant_set: None,
             let_go: false,
             next: false,
             level: None,
@@ -417,30 +481,33 @@ impl Toy for Homeward {
         let p = [e.x, e.y];
         match e.phase {
             toy_kit::Phase::Down => {
-                let aiming = self.round.stage == Stage::Aim;
-                self.finger = Some(Finger {
-                    id: e.id,
-                    at: p,
-                    aiming,
-                });
-                if self.round.stage == Stage::Rest {
+                self.finger = Some(Finger { id: e.id, at: p });
+                // every touch answers at once: the pencil set down pointing at it and plucked, the next
+                // ant at the end, a knock on the table while this one runs or searches
+                let stage = self.round.stage;
+                if pointing(stage) {
+                    self.tap_at = Some(p);
+                    self.ears.tapped.add(1.0);
+                } else if stage == Stage::Rest {
                     self.next = true;
+                } else {
+                    self.knocked = 0.0;
+                    self.ears.knocked.add(1.0);
                 }
                 ctx.feel(Haptic::Tick);
             }
             toy_kit::Phase::Move => {
                 if let Some(f) = self.finger.as_mut().filter(|f| f.id == e.id) {
                     f.at = p;
-                    if self.round.stage == Stage::Aim {
-                        f.aiming = true;
-                    }
                 }
             }
             _ => {
                 if let Some(f) = self.finger.take() {
                     if f.id != e.id {
                         self.finger = Some(f);
-                    } else if f.aiming && self.round.stage == Stage::Aim {
+                    } else if self.round.stage == Stage::Aim {
+                        // let go in the aim: that is the way
+                        self.tap_at = self.tap_at.or(Some(f.at));
                         self.let_go = true;
                     }
                 }
@@ -484,6 +551,7 @@ impl Toy for Homeward {
         }
         self.react(ctx, &h);
         self.follow(dt);
+        self.knocked += dt;
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -531,6 +599,9 @@ impl Toy for Homeward {
         vec![
             ("ant".into(), self.pt(self.round.ant.p)),
             ("nest".into(), self.pt([0.0, 0.0])),
+            // a little way from the ant toward the nest, and a guess a little off it (for plans)
+            ("homeward".into(), self.toward_home(0.0)),
+            ("homeward-off".into(), self.toward_home(0.3)),
         ]
     }
 

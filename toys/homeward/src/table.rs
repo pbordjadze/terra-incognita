@@ -6,8 +6,9 @@
 //! red thread from the hole to where the pencil's line ended (how far off it was), the guess circled when
 //! it came as near as the ant's own vector, and every guess so far with its player's sign.
 
+use crate::board;
 use crate::round::{Round, Stage, RINGS};
-use crate::stage::{self, AntPose, View};
+use crate::stage::{self, AntPose, AntSet, View};
 
 /// The ant's model, metres long (the real ant is about a centimetre: SOURCES.md).
 pub const ANT: f64 = 0.5;
@@ -50,7 +51,7 @@ fn rings_needed(r: &Round) -> usize {
     n.clamp(3, RINGS.len())
 }
 
-pub fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round) {
+pub fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, ant: &AntSet) {
     stage::nest(p, v);
     let judged = r.judged.filter(|_| after(r));
     if let Some(j) = judged {
@@ -58,6 +59,7 @@ pub fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round) {
         for (i, rad) in RINGS.iter().take(n).enumerate() {
             let k = ((j - i as f64 * 0.12) / RINGS_IN).clamp(0.0, 1.0) as f32;
             stage::scratched_ring(p, v, *rad, k, i as u32);
+            board::ring_label(p, v, *rad, i == 0, ((k - 0.6) / 0.4).clamp(0.0, 1.0));
         }
     }
     let shown = marks_shown(r);
@@ -88,8 +90,11 @@ pub fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round) {
         } else {
             Some(r.player_of_round())
         };
-        let c = v.px(r.line_end());
         let big = 16.0 * v.pt;
+        let (c, moved) = board::beside(v, r.line_end(), big * 1.4);
+        if moved {
+            board::tick(p, v, c, v.px(r.line_end()), 1.0);
+        }
         match sign {
             Some(k) => stage::sign(p, k, c, big, [0.1, 0.1, 0.11, 0.95]),
             None => p.disc(c, 2.0 * v.pt, 0.7, [0.15, 0.15, 0.16, 0.8]),
@@ -99,27 +104,30 @@ pub fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round) {
             stage::circled(p, c, big * 0.95, k, v.pt, r.rounds as u32);
         }
     }
+    if shown > 0.0 {
+        flag(p, v, r, shown, judged);
+    }
     if let Some(q) = r.prey {
         stage::fly(p, v, v.px(q), 0.7, (ANT * v.scale) as f32 * 0.62);
     }
     let (j, jr) = v.jig(1);
     let len = ((ANT * v.scale) as f32).max(11.0 * v.pt);
-    let c = v.px(r.ant.p);
+    let c = v.px(ant.p);
     // a model's legs are set in one of a few poses, not in between
-    let stride = (r.ant.stride * 2.0).round() as f32 * 0.5;
+    let stride = (ant.stride * 2.0).round() as f32 * 0.5;
     stage::ant(
         p,
         v,
         &AntPose {
             c: [c[0] + j[0], c[1] + j[1]],
-            dir: r.ant.dir as f32 + jr,
+            dir: ant.dir as f32 + jr,
             len,
             stride,
-            up: r.ant.up as f32,
-            carrying: r.ant.carrying && r.stage != Stage::Home,
+            up: ant.up as f32,
+            carrying: ant.carrying,
         },
     );
-    pencil(p, v, r, len);
+    pencil(p, v, r, ant, len);
 }
 
 /// The guesses kept, each with its player's sign (newer darker), and the dot where that round's ant
@@ -133,7 +141,10 @@ fn kept(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, shown: f32, judged
         if age == 0 && own && judged {
             continue;
         }
-        let c = v.px(m.at);
+        let (c, moved) = board::beside(v, m.at, 12.0 * v.pt);
+        if moved {
+            board::tick(p, v, c, v.px(m.at), ink);
+        }
         stage::sign(p, m.who, c, 10.0 * v.pt, [0.2, 0.2, 0.21, ink]);
         if m.good {
             stage::circled(p, c, 9.0 * v.pt, 1.0, v.pt, age as u32 + 3);
@@ -144,15 +155,41 @@ fn kept(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, shown: f32, judged
     }
 }
 
-fn pencil(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, ant_len: f32) {
+/// The paper flag by the nearest guess on the board: it stays with the holder through the next run and
+/// moves, pushed in afresh, only once a nearer guess is judged.
+fn flag(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, shown: f32, judged: Option<f64>) {
+    // this round's guess is in the running only once its thread is laid
+    let fresh = after(r) && !r.ghost && r.stage != Stage::Run;
+    let pending = fresh && judged.is_none_or(|j| j < 1.3);
+    let Some(age) = r.best(pending) else {
+        return;
+    };
+    let Some((_, m)) = r.kept().nth(age) else {
+        return;
+    };
+    let own = fresh && age == 0;
+    let room = if own { 16.0 * 1.4 } else { 12.0 } * v.pt;
+    let (c, _) = board::beside(v, m.at, room);
+    let k = match judged {
+        Some(j) if own && r.took_flag => ((j - 1.3) / 0.5).clamp(0.0, 1.0) as f32,
+        _ => 1.0,
+    };
+    let foot = [c[0] + room * 0.55, c[1] + room * 0.2];
+    board::flag(p, v, foot, 40.0 * v.pt, k * shown.min(1.0), r.marked as u32);
+}
+
+fn pencil(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, ant: &AntSet, ant_len: f32) {
     let (j, jr) = v.jig(2);
     let dir = r.aim as f32 + jr * 0.5;
     let f = [dir.cos(), dir.sin()];
     let len = PENCIL * v.pt;
     let who = Some(r.player);
     match r.stage {
-        Stage::Aim => {
-            let a = v.px(r.ant.p);
+        // set down by the ant once someone points, and waiting by it when the food is found
+        Stage::Emerge | Stage::Out | Stage::Find | Stage::Aim
+            if r.touched || r.ghost || r.stage == Stage::Aim =>
+        {
+            let a = v.px(ant.p);
             let d = len + ant_len * 0.7;
             let tip = [a[0] + f[0] * d + j[0], a[1] + f[1] * d + j[1]];
             // the way it points, ruled faintly on ahead: where its line will go

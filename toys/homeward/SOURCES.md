@@ -45,8 +45,8 @@ December 28, 2026; quotations are exact.
   *Science* 312 (2006), cited for stride integration by all the papers above; its title is the switch's
   reading (ants on stilts overshoot, on stumps fall short). Its own page could not be fetched (a bot check).
 
-What is drawn, not measured: the toy's ant walks out at 1.5 m a second and runs home at 2.8, about three and
-five times the real ant's top speed, so a round is under a minute; its forays are 6 to 12 m, not the real
+What is drawn, not measured: the toy's ant walks out at 3 m a second and runs home at 3.4, about five times
+the real ant's top speed, so a round is under half a minute; its forays are 5 to 10 m, not the real
 100 m and more; it is a model half a metre long (the real ant about a centimetre), so it can be seen. The
 outward walk (a drifting heading, loops now and then, a pull away from the nest's own ground) is ours, not
 fitted to recorded paths. The ant's own errors (its bearing off by a normal spread of about 2.6°, its
@@ -59,12 +59,17 @@ and look) are ours.
 ## The game
 
 The reader points home before the ant runs: by turning the phone (its compass heading, measured from where
-the phone pointed when the ant found its food, so the pencil turns as the phone does), or by dragging, or,
-when no one points, a ghost hand guesses close. The pencil's line is drawn the length of the true way home;
-its end is the reader's mark, kept beside the nest for up to four players (a cross, a ring, a triangle, a
-square), with a dot for where each ant's own vector ended. Tilting the phone (from how it was held when the
-round began) leans the ant's walk out; a finger held on the salt draws it there. A touch, a shake or a turn
-of the phone at the end starts the next ant.
+the phone pointed when the ant came out, so the pencil turns as the phone does) or with a finger (the
+pencil points from the ant at it). They can point from the moment the ant is out: the first touch or turn
+sets the pencil down by the ant, and it follows the ant's walk (about four seconds) so the way can be kept
+in mind as it goes; once the fly is found, letting go (or a tap, or holding the phone still a moment) is the
+way. When no one points, a ghost hand shrugs the pencil round, well off the way: an untouched round keeps no
+mark and wins nothing. The pencil's line is drawn the length of the true way home; its end is the reader's
+mark, kept round the nest for up to four players (a cross, a triangle, a square, a star), with a dot for
+where each ant's own vector ended. Tilting the phone (from how it was held when the round began) leans the
+ant's walk out. Every touch answers at once: the pencil set down or plucked while the ant is out, a knock
+on the table (the whole set jolts) while it runs and searches, the next ant at the end; a shake or a turn
+of the phone at the end starts the next ant too.
 
 ## The look: Mongi Sancho, *La rentrée des classes* (Tunis, 1965)
 
@@ -95,13 +100,17 @@ photographed (`camera.rs`): the salt crust is the table's ground (`salt.wgsl`), 
 fly, and a school pencil (for the film's title, the return to school) that the reader turns and that draws
 in graphite; whatever a hand moved between two frames lands a little off (`stage.rs`, `View::jig`), what no
 one touched stays put; the objects are moved on twos (a setup photographed for two frames, as most hand
-animation was), the table itself knocked a little between setups and the ant's legs set in a few poses;
+animation was) and the ant, the fiddliest to set, on fours (moved every other setup, so it steps along at
+four and a half positions a second), the table itself knocked a little between setups and the ant's legs set in a few poses;
 the film is black and white reversal at 18 frames a second, amateur film's silent speed, each frame its own exposure, grain and place in the gate, with the lamp's hot middle and the odd
 speck of dust (`camera.wgsl`). Reduce Motion holds the grain, the weave and the misplacing still.
 
-The board round the nest after each run (`table.rs`) is ours, not the experimenters': rings scratched in
-the crust at 1, 2, 4, 8 and 16 m, a cotton thread pinned from the hole to where the reader's line ended,
-and that mark ringed in pencil when it came as near as the ant's own vector (or within the first metre).
+The board round the nest after each run (`table.rs`, `board.rs`) is ours, not the experimenters': rings
+scratched in the crust at 1, 2, 4, 8 and 16 m, each with its size scratched beside it ("1 m", "2", "4"),
+a cotton thread pinned from the hole to where the reader's line ended, and that mark ringed in pencil when it
+came as near as the ant's own vector (or within the first metre). A mark too near the hole to be told from
+it is set just beside it, with a pencil tick to where it really ended. A paper flag on a pin stands by the
+nearest guess on the board; a later guess takes it (pushed in afresh) only by coming nearer.
 The field studies did measure where each run ended against the nest, on the grid painted on the salt.
 
 ## The sound
@@ -119,8 +128,10 @@ The field studies did measure where each run ended against the nest, on the grid
   always sounds the same note); the find and the setting off are short phrases on it; each
   mark the tar; the pencil's line is the plectrum's tremolo on the way's note over a faint graphite; the
   guess's answer, once the thread is laid, a phrase as long as the guess was near (as good as the ant: up
-  the mode to its fifth, and a roll on the tar), always ending on the mode's first note; under it all the projector's motor and its gate
-  at 18 frames a second. The mode (steps of 0, 1.5, 3, 5, 7, 8 and 10 semitones from D, a Bayati-like
+  the mode to its fifth, and a roll on the tar; a guess that takes the flag from another, a longer roll), always ending on the mode's
+  first note; a touch while the pencil is out plucks its note at once, and a knock on the table is a
+  knuckle's low thump; under it all the projector's motor and its gate at 18 frames a second, dulled as
+  if through the club's wall (and the drums' skins too: no hiss under the steps). The mode (steps of 0, 1.5, 3, 5, 7, 8 and 10 semitones from D, a Bayati-like
   scale with its second three quarters of a tone up) and every timbre are our choices, not a transcription
   of malouf.
 
