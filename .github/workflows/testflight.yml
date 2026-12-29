@@ -37,7 +37,7 @@ on:
         description: 'What to Test, shown to testers (empty: the standing text)'
         required: false
       ref:
-        description: 'Commit of main to build (empty: main as it is now)'
+        description: 'Commit of main to build, its full 40-character sha, from Dec 1 2026 on (empty: main as it is now)'
         required: false
       friends:
         description: 'Also give it to the external group Friends (public link) and send it to Beta App Review'
@@ -86,6 +86,11 @@ jobs:
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
+      - name: Friends needs Upload
+        if: github.event_name == 'workflow_dispatch' && inputs.friends && !inputs.upload
+        run: |
+          echo "::error::Friends gives the uploaded build to the external group: tick Upload too"
+          exit 1
       - name: From main only
         # Upload sends App Store Connect and the testers what this run checked out: only main's reviewed
         # code goes.
@@ -105,6 +110,10 @@ jobs:
         run: |
           if ! git merge-base --is-ancestor HEAD origin/main; then
             echo "::error::$REF is not a commit of main"; exit 1
+          fi
+          # build.sh's STORE and BUILD_NUMBER arrived in 18e89a8: an older commit can't make a store build
+          if ! git merge-base --is-ancestor 18e89a8 HEAD; then
+            echo "::error::$REF is older than the store build (18e89a8, Dec 1 2026)"; exit 1
           fi
           echo "Building $(git rev-parse HEAD), a commit of main: $(git log -1 --format=%s)"
       - name: Build number

@@ -242,14 +242,18 @@ def ensure_friends_group(client, app_id):
     group = next((g for g in groups if not g["attributes"].get("isInternalGroup") and g["attributes"]["name"] == FRIENDS), None)
     if group is None:
         body = {"data": {"type": "betaGroups", "attributes": {
-            "name": FRIENDS, "publicLinkEnabled": True, "feedbackEnabled": True},
+            "name": FRIENDS, "feedbackEnabled": True},
             "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}
         group = client.call("POST", "/betaGroups", body)["data"]
-        print(f"Made the external group {FRIENDS!r} with a public link.")
-    elif not group["attributes"].get("publicLinkEnabled"):
-        client.call("PATCH", f"/betaGroups/{group['id']}", {"data": {
-            "type": "betaGroups", "id": group["id"], "attributes": {"publicLinkEnabled": True}}})
-        print(f"Turned on {FRIENDS!r}'s public link.")
+        print(f"Made the external group {FRIENDS!r}.")
+    if not group["attributes"].get("publicLinkEnabled"):
+        # Apple may hold the link back until a build has passed Beta App Review: a later run turns it on
+        try:
+            client.call("PATCH", f"/betaGroups/{group['id']}", {"data": {
+                "type": "betaGroups", "id": group["id"], "attributes": {"publicLinkEnabled": True}}})
+            print(f"Turned on {FRIENDS!r}'s public link.")
+        except APIError as error:
+            print(f"::warning::{FRIENDS!r}'s public link isn't on yet ({error}): run this again after the review, or turn it on in App Store Connect")
     return group
 
 
