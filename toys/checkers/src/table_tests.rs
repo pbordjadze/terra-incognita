@@ -1,0 +1,131 @@
+//! The table without a screen: the toy plays itself, a person takes a side by carrying a cap, a cap put down
+//! where it can't go slides back, and after a person's game a touch starts the next.
+
+use super::{Heard, Table, Who};
+use crate::game::board::{Position, Side};
+use crate::game::{End, Game, Rules};
+use crate::layout::Layout;
+use toy_kit::{Phase, PointerEvent};
+
+fn lay() -> Layout {
+    Layout::new([393.0, 852.0])
+}
+
+fn ev(id: u64, phase: Phase, p: [f64; 2], t: f64) -> PointerEvent {
+    PointerEvent {
+        id,
+        phase,
+        x: p[0],
+        y: p[1],
+        t,
+    }
+}
+
+/// A finger carries a cap from square `a` to square `b` (numbers as players write them).
+fn carry(tb: &mut Table, a: usize, b: usize, t: f64) {
+    let l = lay();
+    let (pa, pb) = (l.square(a - 1), l.square(b - 1));
+    tb.pointer(&l, &ev(1, Phase::Down, pa, t));
+    let mid = [(pa[0] + pb[0]) * 0.5, (pa[1] + pb[1]) * 0.5];
+    tb.pointer(&l, &ev(1, Phase::Move, mid, t + 0.1));
+    tb.pointer(&l, &ev(1, Phase::Move, pb, t + 0.2));
+    tb.pointer(&l, &ev(1, Phase::Up, pb, t + 0.25));
+}
+
+fn run(tb: &mut Table, from: f64, to: f64) -> f64 {
+    let mut t = from;
+    while t < to {
+        tb.update(t);
+        t += 1.0 / 60.0;
+    }
+    t
+}
+
+#[test]
+fn alone_it_plays_itself_and_starts_again() {
+    let mut tb = Table::new(Rules::POOL);
+    tb.strength = crate::engine::Strength::Learner;
+    let mut games = 0;
+    let mut t = 0.0;
+    let mut was_over = false;
+    while t < 900.0 && games < 1 {
+        t = run(&mut tb, t, t + 1.0);
+        let over = tb.game.end.is_some();
+        if was_over && !over {
+            games += 1;
+        }
+        was_over = over;
+    }
+    assert!(games >= 1, "no game finished and restarted in {t} s");
+    assert_eq!(tb.who, [Who::Toy; 2]);
+}
+
+#[test]
+fn carrying_a_cap_takes_its_side() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    carry(&mut tb, 11, 15, 0.2);
+    assert_eq!(tb.who[Side::Black.index()], Who::Person);
+    assert_eq!(tb.who[Side::White.index()], Who::Toy);
+    assert_eq!(tb.game.played.len(), 1);
+    assert_eq!(tb.game.played[0].to_line(), "11-15");
+    assert!(tb.matched.playing());
+    // the toy answers for White
+    run(&mut tb, 0.5, 6.0);
+    assert_eq!(tb.game.played.len(), 2);
+}
+
+#[test]
+fn a_cap_put_down_where_it_cannot_go_slides_back() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    carry(&mut tb, 11, 18, 0.2);
+    assert!(tb.game.played.is_empty());
+    assert!(tb.heard.contains(&Heard::Back));
+}
+
+#[test]
+fn a_tap_then_a_tap_moves_a_cap() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    let l = lay();
+    let (a, b) = (l.square(8), l.square(12));
+    tb.pointer(&l, &ev(1, Phase::Down, a, 0.2));
+    tb.pointer(&l, &ev(1, Phase::Up, a, 0.3));
+    tb.pointer(&l, &ev(2, Phase::Down, b, 0.6));
+    tb.pointer(&l, &ev(2, Phase::Up, b, 0.7));
+    assert_eq!(
+        tb.game.played.first().map(|m| m.to_line()),
+        Some("9-13".into())
+    );
+}
+
+#[test]
+fn after_a_persons_game_a_touch_starts_the_next() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    // White's last jump takes Black's last man
+    let p = Position {
+        pieces: [1 << 17, (1 << 21) | (1 << 31)],
+        kings: 0,
+        to_move: Side::White,
+    };
+    tb.game = Game::from_position(Rules::POOL, p);
+    carry(&mut tb, 22, 15, 0.2);
+    run(&mut tb, 0.5, 3.0);
+    assert_eq!(tb.game.end, Some(End::Won(Side::White)));
+    let l = lay();
+    tb.pointer(&l, &ev(3, Phase::Down, l.square(5), 3.5));
+    run(&mut tb, 3.6, 3.8);
+    assert!(tb.game.end.is_none(), "a new game");
+    assert!(tb.game.played.is_empty());
+}
+
+#[test]
+fn a_persons_side_left_alone_goes_back_to_the_toy() {
+    let mut tb = Table::new(Rules::POOL);
+    run(&mut tb, 0.0, 0.1);
+    carry(&mut tb, 11, 15, 0.2);
+    run(&mut tb, 0.5, super::IDLE + 10.0);
+    assert_eq!(tb.who, [Who::Toy; 2]);
+}

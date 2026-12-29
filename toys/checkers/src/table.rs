@@ -314,7 +314,9 @@ impl Table {
         match self.who[side.index()] {
             Who::Toy => self.toy_turn(t),
             Who::Person => {
-                if t - self.touched_t.max(self.turn_t) > IDLE && self.hold.is_none() {
+                let carried = self.hold.as_ref().is_some_and(|h| !h.waiting);
+                if t - self.touched_t.max(self.turn_t) > IDLE && !carried {
+                    self.hold = None;
                     self.who[side.index()] = Who::Toy;
                     if !self.anyone() {
                         self.matched.restart();
@@ -401,7 +403,8 @@ impl Table {
     fn match_events(&mut self) {
         for e in self.matched.take_events() {
             match e {
-                rounds::Event::Started(n) if n > 1 => self.new_game(),
+                // the next round, or a new match after a game won: a fresh board
+                rounds::Event::Started(n) if n > 1 || self.game.end.is_some() => self.new_game(),
                 rounds::Event::Go => self.sync_turn(),
                 _ => {}
             }
@@ -575,3 +578,7 @@ impl Table {
         true
     }
 }
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod tests;
