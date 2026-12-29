@@ -2,8 +2,9 @@
 //! (its highs rolled off and the grain's hiss), mono in the hall, here panned a little.
 //!
 //! - Two whistles, made live from the line a finger or the shepherd draws: one pitch between 1 and 3 kHz
-//!   (Silbo's range), gliding, with the breath that rides on a whistle through fingers. Yours is near and
-//!   dry; the one from across the ravine is fainter, duller and comes back off the far wall twice.
+//!   (Silbo's range), gliding, with the breath that rides on a whistle through fingers. Yours is near,
+//!   and the far wall sends it back; the one from across is fainter and duller; both come back off the
+//!   ravine's walls three times.
 //! - With "Whistle, not speech" off, the far side talks instead: a voice's buzz with the vowel's formant
 //!   moving as the line does, and it is lost in the wind across the ravine, as speech is.
 //! - The goats' bells (cencerros), a guitar strummed in the pit when a message gets across (a soft chord
@@ -355,9 +356,10 @@ impl Synth for Voice {
         let (nl, nr) = pan(self.s.near.pan.get());
         let (fl, fr) = pan(self.s.far.pan.get());
         let n_echo = self.echo.len().max(1);
-        let (d1, d2) = (
+        let (d1, d2, d3) = (
             ((0.31 * sr) as usize).min(n_echo - 1),
             ((0.58 * sr) as usize).min(n_echo - 1),
+            ((0.89 * sr) as usize).min(n_echo - 1),
         );
         for frame in out.chunks_mut(ch) {
             let near = self.near.tick(&self.s.near, 1.0, false, sr) * 0.5;
@@ -365,8 +367,9 @@ impl Synth for Voice {
             // the far wall: the far whistle comes back twice, duller each time
             let e1 = self.echo[(self.ei + n_echo - d1) % n_echo];
             let e2 = self.echo[(self.ei + n_echo - d2) % n_echo];
-            let back = self.elp.low(e1 * 0.22 + e2 * 0.1, 2200.0, sr);
-            self.echo[self.ei] = rest(far + near * 0.35);
+            let e3 = self.echo[(self.ei + n_echo - d3) % n_echo];
+            let back = self.elp.low(e1 * 0.3 + e2 * 0.17 + e3 * 0.08, 2400.0, sr);
+            self.echo[self.ei] = rest(far + near * 0.55);
             self.ei = (self.ei + 1) % n_echo;
             // the wind: pink noise, low, in slow gusts (louder when the far side only talks)
             let (pink, white, lp, gust, ph) = &mut self.wind;

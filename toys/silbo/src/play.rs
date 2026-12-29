@@ -151,6 +151,14 @@ impl Play {
         Some((&self.heard, i.min(MAX)))
     }
 
+    /// Whether a whistle from across is sounding now: begun, and with more of it still to come.
+    pub fn sounding(&self) -> bool {
+        self.game.phase == Phase::Listen
+            && self.hearing().is_some_and(|(tr, i)| {
+                i > 0 && tr[..i].iter().any(|v| *v >= 0.0) && tr[i..].iter().any(|v| *v >= 0.0)
+            })
+    }
+
     /// The turn's lines, made again when the turn, its word or the rules change.
     fn make_lines(&mut self) {
         let key = (
@@ -357,7 +365,7 @@ impl Play {
         let c = (0..3u8)
             .min_by(|&a, &b| {
                 let w = |k: u8| words::book(usize::from(g.ch[usize::from(k)]));
-                words::unlike(said, w(a)).total_cmp(&words::unlike(said, w(b)))
+                words::unlike(said, &w(a)).total_cmp(&words::unlike(said, &w(b)))
             })
             .unwrap_or(0);
         self.game.guess(SHEPHERD, c);

@@ -2,7 +2,7 @@
 // with its terraces and houses, palms on the ravine's floor, the sea behind, painted once in gouache on
 // board as a cel film's backgrounds were (the cels are laid over it on the camera stand). Only the light
 // changes, from morning to dusk, as the day's messages go by.
-// p0.x: the hour (0 morning .. 0.9 sunset .. 1 dusk); p0.y: pixels a point; p0.z: the board's seed.
+// p0.x: the hour (0 morning .. 0.9 sunset .. 1 dusk, the sun gone into the sea and the lamps lit); p0.y: pixels a point; p0.z: the board's seed.
 
 // a smooth step whose edges may run either way (Metal's own is undefined for reversed edges)
 fn ss(a: f32, b: f32, x: f32) -> f32 {
@@ -49,11 +49,11 @@ fn sdseg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
 // the day's light: (sky top, sky low, sun's light, shadow)
 fn sky_top(h: f32) -> vec3<f32> {
   return mix(mix(vec3<f32>(0.33, 0.52, 0.74), vec3<f32>(0.36, 0.5, 0.72), ss(0.0, 0.7, h)),
-             vec3<f32>(0.2, 0.2, 0.42), ss(0.75, 1.0, h));
+             vec3<f32>(0.15, 0.15, 0.34), ss(0.75, 1.0, h));
 }
 fn sky_low(h: f32) -> vec3<f32> {
   return mix(mix(vec3<f32>(0.92, 0.88, 0.76), vec3<f32>(0.96, 0.84, 0.62), ss(0.3, 0.8, h)),
-             vec3<f32>(0.98, 0.56, 0.36), ss(0.78, 0.97, h));
+             vec3<f32>(0.97, 0.47, 0.3), ss(0.78, 0.97, h));
 }
 fn sun_light(h: f32) -> vec3<f32> {
   return mix(mix(vec3<f32>(1.0, 0.97, 0.9), vec3<f32>(1.02, 0.9, 0.74), ss(0.4, 0.8, h)),
@@ -72,16 +72,20 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let streak = noise2(vec2<f32>(pt.x * 0.05, pt.y * 0.9) + sd) - 0.5;
   let tooth = noise2(pt * 0.6 + sd * 3.0) - 0.5;
   let light = sun_light(h);
-  let dusk = ss(0.85, 1.0, h);
+  let dusk = ss(0.8, 1.0, h);
 
   // the sky, in three or four flat washes graded into each other
   let hz = 0.405;
   var c = mix(sky_top(h), sky_low(h), pow(clamp(Y / hz, 0.0, 1.0), 1.6));
   // the sun: high in the morning, down to the sea on the right at dusk
-  let sun = vec2<f32>(mix(0.3, 0.86, h), mix(0.07, 0.385, pow(h, 1.6)));
+  // and at dusk into it, red, its glow spread along the horizon
+  let sun = vec2<f32>(mix(0.3, 0.86, h), mix(0.07, 0.418, pow(h, 1.6)));
   let ds = length((vec2<f32>(X, Y) - sun) * vec2<f32>(size.x / size.y, 1.0));
   c = c + vec3<f32>(1.0, 0.8, 0.5) * 0.25 * exp(-ds * 9.0) * (0.4 + h);
-  c = mix(c, vec3<f32>(1.0, 0.97, 0.86), ss(0.024, 0.02, ds) * (1.0 - dusk * 0.5));
+  let along = length((vec2<f32>(X, Y) - sun) * vec2<f32>(size.x / size.y * 0.35, 1.6));
+  c = c + vec3<f32>(1.0, 0.45, 0.2) * 0.4 * exp(-along * 6.0) * dusk;
+  let disc = mix(vec3<f32>(1.0, 0.97, 0.86), vec3<f32>(1.0, 0.5, 0.26), ss(0.78, 1.0, h));
+  c = mix(c, disc, ss(0.024, 0.02, ds));
   // trade-wind cloud low over the sea, and a few high wisps
   let cl = fbm(vec2<f32>(X * 5.0, Y * 22.0) + vec2<f32>(sd, 0.0));
   let band = ss(0.31, 0.38, Y) * ss(hz + 0.005, 0.385, Y);
@@ -103,7 +107,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     var sea = mix(vec3<f32>(0.55, 0.66, 0.78), vec3<f32>(0.16, 0.33, 0.52), depth);
     sea = mix(sea, vec3<f32>(0.2, 0.18, 0.35), dusk * 0.6);
     let glint = ss(0.65, 0.95, noise2(vec2<f32>(pt.x * 0.5, pt.y * 3.0))) * exp(-abs(X - sun.x) * 12.0);
-    sea = sea + vec3<f32>(1.0, 0.85, 0.6) * glint * 0.35 * (0.3 + h);
+    sea = sea + mix(vec3<f32>(1.0, 0.85, 0.6), vec3<f32>(1.0, 0.5, 0.25), dusk) * glint * (0.35 + 0.5 * dusk) * (0.3 + h);
     c = sea;
   }
 
@@ -143,8 +147,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     // the face turns from the light toward the floor; shadow pools at the bottom
     face = face * mix(1.05, 0.72, t * t);
     c = face * light * (0.97 + 0.06 * streak);
-    // the paint pooled at the skyline: a darker edge
+    // the paint pooled at the skyline: a darker edge; at dusk the last light lies along it
     c = c * (1.0 - 0.18 * ss(0.004, 0.0, Y - ft));
+    c = c + vec3<f32>(0.5, 0.25, 0.1) * ss(0.012, 0.0, Y - ft) * dusk;
   }
   // the near side's slope, under the ledge: its own terraces, in its own shadow
   if (Y > fl) {
@@ -166,6 +171,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var hxs = array<f32, 6>(0.53, 0.58, 0.44, 0.67, 0.9, 0.36);
   var hys = array<f32, 6>(0.555, 0.57, 0.6, 0.53, 0.5, 0.63);
   var hws = array<f32, 6>(0.022, 0.016, 0.02, 0.015, 0.02, 0.016);
+  // the lamps lit in their windows at dusk, painted on at the end over the evening's blue
+  var lamps = 0.0;
   for (var i = 0; i < 6; i = i + 1) {
     let hx = hxs[i];
     let hy = hys[i];
@@ -178,6 +185,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     c = mix(c, vec3<f32>(0.72, 0.36, 0.24) * light, ss(0.0012, 0.0, roof));
     let door = sdbox(q - vec2<f32>(hw * ar * 0.3, hw * 0.12), vec2<f32>(hw * ar * 0.12, hw * 0.3));
     c = mix(c, vec3<f32>(0.3, 0.24, 0.2), ss(0.0008, 0.0, door) * ss(0.0012, 0.0, body));
+    let window = sdbox(q + vec2<f32>(hw * ar * 0.4, -hw * 0.02), vec2<f32>(hw * ar * 0.22, hw * 0.22));
+    lamps = max(lamps, ss(0.0008, 0.0, window) * ss(0.25 + 0.1 * f32(i), 0.6 + 0.05 * f32(i), dusk));
   }
 
   // palms on the floor of the ravine: a leaning trunk, a crown of drooping fronds
@@ -219,7 +228,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   c = mix(c, vec3<f32>(0.7, 0.62, 0.36) * light, grass * 0.7);
 
   // dusk deepens it all toward blue; the board's tooth over everything
-  c = mix(c, c * vec3<f32>(0.55, 0.55, 0.85), dusk * 0.45);
+  c = mix(c, c * vec3<f32>(0.5, 0.48, 0.82), dusk * 0.6 * ss(hz - 0.02, hz + 0.08, Y));
+  c = mix(c, vec3<f32>(1.0, 0.78, 0.38), lamps);
   c = c * (1.0 + 0.05 * tooth);
   return vec4<f32>(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
 }

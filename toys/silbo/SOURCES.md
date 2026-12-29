@@ -79,13 +79,16 @@ Every page below was fetched on December 28, 2026; quotations are as fetched.
 
 - The process: a background painted once (`land.wgsl`, flat washes graded into each other, brush streaks
   along the land, the board's tooth, the paint pooling darker at a skyline), and everything that moves on cels
-  over it (`scene.rs`): each shape inked a little larger, then painted flat inside, so a figure's parts run into
-  one shape with one ink line round it. Drawings change twelve times a second, each held for two frames. The
+  over it (`cels.rs`, `ink.rs`, `scene.rs`): each part of a figure or a goat its own shape (a limb's taper, a
+  shirt, a waistcoat, a hat's brim and crown, a goat's barrel, its horns' curve), painted flat in two tones,
+  the shadow side darker as the light comes from the upper left, then inked round with a pen that swells on
+  the shadow side and thins toward the light; parts are laid back to front, so an arm over the body keeps
+  its own line. Drawings change twelve times a second, each held for two frames. The whistle's line is drawn in the air over the ravine, from over the whistler's head toward the listener, its height the pitch. The
   camera (`camera.wgsl`) photographs the stack through Dufaycolor's mosaic: red lines, then rows of green and
   blue squares across them, each patch passing its own colour, the eye adding them back up; the picture a
   little soft and dim for the mosaic's light, the frame weaving in the gate, the lamp flickering, the grain new
   each frame. The cards are lettered by a brush in strokes of our own design (`letters.rs`).
-- Ours: no frame of Garbancito was looked at for this; the palette, the figures, the goats, the lettering and
+- Ours: no frame of Garbancito was looked at for this; the palette, the figures (a white shirt, a dark waistcoat, a sash, a straw hat, a long pole: our picture of a shepherd, not taken from a source), their gestures, the goats, the lettering and
   the composition are ours, painted in the manner the sources describe (cels over a painted ground, on a
   mosaic colour film), not copied from the film. The mosaic is drawn at about a point a cell, larger than the
   real one (about a thousand to the inch), as a projected print enlarges it; the dye's colours and the softness
@@ -101,7 +104,7 @@ del cine sonoro en español: *La canción del día*".
 What is drawn (ours, not from those pages): everything is heard as off a 1940s film's optical track
 (`toy_kit::voice::optical::Track`: its highs rolled off and the grain's faint hiss). The whistles are made live
 from the lines: a sine at the line's height (1 to 3 kHz), gliding, a slight vibrato, the breath through the
-fingers as noise tuned to the pitch; the far one duller, coming back twice off the far wall (0.31 and 0.58 s,
+fingers as noise tuned to the pitch; the far one duller, coming back three times off the ravine's walls (0.31, 0.58 and 0.89 s, and your own whistle too,
 our choice). With "Whistled, not spoken" off, the far side speaks instead: a voice's buzz near 140 Hz with its
 second formant moving as the line does, quiet under a louder wind. A guitar in the pit is strummed (Karplus and
 Strong's plucked string) when a message is understood (G major) or not (E minor); the goats' bells are a few

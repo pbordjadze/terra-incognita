@@ -1,10 +1,12 @@
-//! Where everything is on the screen, and the cels of one drawing laid out over the background: the staff
-//! in the sky with the whistle's line, the whistlers on either side of the ravine, the goats on your ledge,
-//! the cards.
+//! Where everything is on the screen, and the cels of one drawing laid out over the background: the
+//! whistlers on either side of the ravine (crowd.rs, cels.rs), the goats on your ledge, the whistle's line
+//! flying through the air between them (scene.rs › `Path`), the cards.
 
+use crate::cels::{self, Coat, Dress};
+use crate::crowd::Crowd;
 use crate::game::{Phase, SHEPHERD};
 use crate::play::Play;
-use crate::scene::{self, Card, Cel, Dress, Pose, Staff};
+use crate::scene::{self, Card, Path};
 use crate::words::{RATE, WORDS};
 use toy_kit::paint::Painter;
 
@@ -26,20 +28,39 @@ pub fn far_top(x: f32) -> f32 {
 }
 
 impl Lay {
-    pub fn staff(&self) -> Staff {
-        Staff {
-            x0: 0.15 * self.w,
-            x1: 0.93 * self.w,
-            top: 0.13 * self.h,
-            bottom: 0.37 * self.h,
+    /// A screen of one by one (for places as shares of the screen).
+    pub fn unit() -> Lay {
+        Lay {
+            w: 1.0,
+            h: 1.0,
+            ppp: 1.0,
         }
     }
     pub fn me(&self) -> ([f32; 2], f32) {
         ([0.16 * self.w, 0.845 * self.h], 0.15 * self.h)
     }
+    /// My mouth (and ear), where my whistle leaves and theirs comes to.
+    pub fn my_mouth(&self) -> [f32; 2] {
+        let (feet, tall) = self.me();
+        [feet[0] + 0.1 * tall, feet[1] - 0.86 * tall]
+    }
     pub fn far(&self, slot: usize) -> ([f32; 2], f32) {
         let x = SLOTS[slot.min(3)];
-        ([x * self.w, far_top(x) * self.h], 0.068 * self.h)
+        ([x * self.w, far_top(x) * self.h], 0.076 * self.h)
+    }
+    /// The way a whistle flies from the mouth `a` toward `b` (px): across the sky over the ravine.
+    pub fn path(&self, a: [f32; 2], b: [f32; 2]) -> Path {
+        // the word rides from just past the whistler's mouth to beyond the listener, and drops to them
+        let dir = if b[0] >= a[0] { 1.0 } else { -1.0 };
+        let x0 = a[0] + dir * 0.03 * self.w;
+        let x1 = (0.5 + dir * 0.38) * self.w;
+        Path {
+            x0,
+            x1,
+            sky: 0.26 * self.h,
+            amp: 0.2 * self.h,
+            arch: 0.018 * self.h,
+        }
     }
     /// The three cards' centres, and their size.
     pub fn card(&self, k: usize) -> ([f32; 2], f32, f32) {
@@ -68,20 +89,6 @@ impl Lay {
     }
 }
 
-/// A whistler across the ravine, as drawn: whose, where, and how they stand (eased).
-#[derive(Clone, Debug)]
-pub struct Far {
-    pub seat: u8,
-    pub slot: usize,
-    pub shown: f32,
-    pub gone: bool,
-    pub whistle: f32,
-    pub wave: f32,
-    pub shrug: f32,
-    /// a greeting's wave, until this time
-    pub hello: f64,
-}
-
 /// A goat on the ledge: its place, when it set out, and when it goes home.
 #[derive(Clone, Debug)]
 pub struct Goat {
@@ -90,7 +97,7 @@ pub struct Goat {
     pub going: Option<f64>,
 }
 
-/// A seat's colour, for its line and its sash.
+/// A seat's colour, for its line, its sash and its dot on the cards.
 pub fn colour(seat: u8, me: u8) -> [f32; 3] {
     if seat == SHEPHERD {
         return [0.99, 0.96, 0.86];
@@ -108,35 +115,27 @@ pub fn colour(seat: u8, me: u8) -> [f32; 3] {
 
 fn dress(seat: u8, me: u8, face: bool) -> Dress {
     Dress {
-        shirt: if seat == SHEPHERD {
-            [0.93, 0.9, 0.82]
+        shirt: [0.95, 0.93, 0.87],
+        vest: if seat == SHEPHERD {
+            [0.22, 0.2, 0.19]
         } else {
-            [0.95, 0.93, 0.88]
+            [0.3, 0.24, 0.2]
         },
         sash: if seat == SHEPHERD {
-            [0.25, 0.22, 0.2]
+            [0.62, 0.2, 0.16]
         } else {
             colour(seat, me)
         },
-        legs: [0.3, 0.26, 0.24],
+        legs: [0.32, 0.27, 0.24],
         face,
     }
-}
-
-/// The near whistler's stance and eased pose.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Near {
-    pub whistle: f32,
-    pub wave: f32,
-    pub shrug: f32,
 }
 
 pub struct Frame<'a> {
     pub lay: Lay,
     pub play: &'a Play,
-    pub far: &'a [Far],
+    pub crowd: &'a Crowd,
     pub goats: &'a [Goat],
-    pub near: Near,
     pub t: f64,
     /// the whistle crossing is heard spoken (the switch off): its line goes faint
     pub spoken: bool,
@@ -146,33 +145,44 @@ pub struct Frame<'a> {
 pub fn cels(p: &mut Painter, f: &Frame) {
     let lay = f.lay;
     let ppp = lay.ppp;
-    let t = f.t as f32;
     // across the ravine first, small and far
-    for x in f.far {
-        if x.shown <= 0.01 {
+    for x in &f.crowd.far {
+        let s = x.stand(&lay, f.t);
+        if s.alpha <= 0.01 {
             continue;
         }
-        let (feet, tall) = lay.far(x.slot);
-        let mut cel = Cel::new(p, 1.0 * ppp);
-        let hello = ((x.hello - f.t) / 2.0).clamp(0.0, 1.0) as f32;
-        let pose = Pose {
-            whistle: x.whistle,
-            wave: x.wave.max(hello),
-            shrug: x.shrug,
-            walk: None,
-            t,
-        };
-        scene::figure(
-            &mut cel,
-            feet,
-            tall,
-            -1.0,
+        let mut pose = x.pose;
+        pose.walk = s.walk;
+        cels::figure(
+            p,
+            s.feet,
+            s.tall,
+            s.facing,
             pose,
             dress(x.seat, f.play.me, true),
-            x.shown,
+            cels::pen(s.tall, ppp * 0.8, s.alpha),
         );
     }
-    // the goats come up onto the ledge
+    goats(p, f);
+    // you, on the ledge, from behind
+    let (feet, tall) = lay.me();
+    cels::figure(
+        p,
+        feet,
+        tall,
+        1.0,
+        f.crowd.near,
+        dress(f.play.me, f.play.me, false),
+        cels::pen(tall, ppp, 1.0),
+    );
+    sky(p, f);
+    cards(p, f);
+}
+
+/// The goats come up onto the ledge, graze, and go home.
+fn goats(p: &mut Painter, f: &Frame) {
+    let lay = f.lay;
+    let t = f.t as f32;
     for k in f.goats {
         let (home, long) = lay.goat(k.slot);
         let walk = ((f.t - k.came) / 2.4).clamp(0.0, 1.0) as f32;
@@ -196,53 +206,68 @@ pub fn cels(p: &mut Painter, f: &Frame) {
             1.0
         };
         let coat = [
-            [[0.42, 0.3, 0.22], [0.2, 0.15, 0.12]],
-            [[0.9, 0.86, 0.78], [0.55, 0.45, 0.36]],
-            [[0.24, 0.2, 0.18], [0.12, 0.1, 0.09]],
+            Coat {
+                hair: [0.46, 0.32, 0.22],
+                dark: [0.24, 0.17, 0.13],
+                patch: None,
+            },
+            Coat {
+                hair: [0.9, 0.86, 0.78],
+                dark: [0.5, 0.4, 0.32],
+                patch: Some(([-0.05, 0.55], 0.12)),
+            },
+            Coat {
+                hair: [0.26, 0.22, 0.2],
+                dark: [0.13, 0.11, 0.1],
+                patch: None,
+            },
         ][k.slot % 3];
-        let mut cel = Cel::new(p, 1.1 * ppp);
-        scene::goat(&mut cel, [x, home[1]], long, facing, graze, step, coat);
-    }
-    // you, on the ledge, from behind
-    {
-        let (feet, tall) = lay.me();
-        let mut cel = Cel::new(p, 1.4 * ppp);
-        let pose = Pose {
-            whistle: f.near.whistle,
-            wave: f.near.wave,
-            shrug: f.near.shrug,
-            walk: None,
-            t,
-        };
-        scene::figure(
-            &mut cel,
-            feet,
-            tall,
-            1.0,
-            pose,
-            dress(f.play.me, f.play.me, false),
-            1.0,
+        cels::goat(
+            p,
+            cels::Spot {
+                feet: [x, home[1]],
+                size: long,
+                facing,
+            },
+            graze,
+            step,
+            coat,
+            cels::pen(long * 1.4, lay.ppp, 1.0),
         );
     }
-    sky(p, f);
-    cards(p, f);
 }
 
-/// The staff, the lines in it, the pen, and the sound crossing.
+/// The whistle in the air between whoever whistles and whoever listens.
 fn sky(p: &mut Painter, f: &Frame) {
     let lay = f.lay;
     let ppp = lay.ppp;
     let g = &f.play.game;
-    let s = lay.staff();
-    let fade = match g.phase {
-        Phase::Dusk => (1.0 - g.clock as f32 / 1.5).clamp(0.0, 1.0),
-        _ => 1.0,
-    };
-    scene::staff(p, s, ppp, 0.6 + 0.4 * fade);
-    let span = f.play.span() as f32 * RATE;
-    let me = f.play.me;
     if g.phase == Phase::Dusk {
         return;
+    }
+    let me = f.play.me;
+    let span = f.play.span() as f32 * RATE;
+    let path = if g.who == me {
+        let to = f
+            .crowd
+            .listener()
+            .map(|x| x.mouth(&lay, f.t))
+            .unwrap_or(lay.far(0).0);
+        lay.path(lay.my_mouth(), to)
+    } else {
+        let Some(x) = f.crowd.whistler(f.play) else {
+            return;
+        };
+        lay.path(x.mouth(&lay, f.t), lay.my_mouth())
+    };
+    // the day's first two words: the two heights lettered beside the start
+    if g.day == 0 && g.of_day < 2 {
+        let a = match g.phase {
+            Phase::Reveal if g.of_day == 1 => (1.0 - g.clock as f32 / 1.5).clamp(0.0, 1.0),
+            _ => 1.0,
+        };
+        let x = path.x0 + (path.x1 - path.x0).signum() * 0.07 * lay.w;
+        scene::heights(p, &path, x, ppp, a * 0.9);
     }
     // the word's line as the book has it: dotted for the whistler, and over everyone's once it's told
     let told = g.phase == Phase::Reveal;
@@ -252,24 +277,23 @@ fn sky(p: &mut Painter, f: &Frame) {
         } else {
             1.0
         };
-        scene::guide(p, s, &f.play.book, span, ppp, a);
+        scene::guide(p, &path, &f.play.book, span, ppp, a);
     }
     if g.who == me {
-        mine(p, f, s, span);
+        mine(p, f, &path, span);
     } else {
-        theirs(p, f, s, span);
+        theirs(p, f, &path, span);
     }
 }
 
-/// My own whistle in the staff, its pen, and the sound going over.
-fn mine(p: &mut Painter, f: &Frame, s: Staff, span: f32) {
-    let lay = f.lay;
-    let ppp = lay.ppp;
+/// My own whistle leaving my mouth, its pen, and its front flying across.
+fn mine(p: &mut Painter, f: &Frame, path: &Path, span: f32) {
+    let ppp = f.lay.ppp;
     let g = &f.play.game;
     let me = f.play.me;
     scene::line(
         p,
-        s,
+        path,
         (&f.play.mine, f.play.mine_n),
         span,
         colour(me, me),
@@ -284,76 +308,64 @@ fn mine(p: &mut Painter, f: &Frame, s: Staff, span: f32) {
         f.play.mine_n
     };
     if g.phase == Phase::Listen && !f.play.mine_done && (waiting || f.play.finger.is_some()) {
-        let x = s.x(at as f32 / span);
-        let y = s.y(f.play.finger.unwrap_or(0.55));
+        let q = path.at(at as f32 / span, f.play.finger.unwrap_or(0.55));
         let pulse = if waiting {
             0.5 + 0.5 * (f.t as f32 * 3.0).sin()
         } else {
             1.0
         };
         p.disc(
-            [x, y],
+            q,
             6.0 * ppp,
             2.0,
             toy_kit::paint::pm([0.17, 0.11, 0.09, 0.8]),
         );
         p.disc(
-            [x, y],
+            q,
             4.2 * ppp,
             1.0,
             toy_kit::paint::pm([1.0, 0.92, 0.7, 0.6 + 0.4 * pulse]),
         );
         if waiting {
             p.ring(
-                [x, y],
+                q,
                 (10.0 + 6.0 * pulse) * ppp,
                 1.2 * ppp,
                 1.0,
                 toy_kit::paint::pm([1.0, 0.97, 0.88, 0.7 * (1.0 - pulse)]),
             );
+        } else {
+            scene::front(p, q, ppp, f.t as f32, 0.8);
         }
-    }
-    // my whistle crossing to them
-    if f.play.finger.is_some() && g.phase == Phase::Listen {
-        let (feet, tall) = lay.me();
-        let to = f.far.first().map(|x| lay.far(x.slot)).unwrap_or(lay.far(0));
-        scene::arcs(
-            p,
-            [feet[0] + 0.12 * tall, feet[1] - 0.86 * tall],
-            [to.0[0], to.0[1] - to.1 * 0.8],
-            f.t as f32,
-            ppp,
-            1.0,
-        );
     }
 }
 
-/// The whistle from across the ravine, as far as it has come, and its sound crossing.
-fn theirs(p: &mut Painter, f: &Frame, s: Staff, span: f32) {
-    let lay = f.lay;
-    let ppp = lay.ppp;
+/// The whistle from across the ravine, as far as it has come, its front, and its fall to my ear.
+fn theirs(p: &mut Painter, f: &Frame, path: &Path, span: f32) {
+    let ppp = f.lay.ppp;
     let g = &f.play.game;
     let me = f.play.me;
     let Some((track, upto)) = f.play.hearing() else {
         return;
     };
     let a = if f.spoken { 0.25 } else { 1.0 };
-    scene::line(p, s, (track, upto), span, colour(g.who, me), 3.2 * ppp, a);
-    let sounding = g.phase == Phase::Listen
-        && track.get(upto.saturating_sub(1)).is_some_and(|v| *v >= 0.0)
-        && upto < track.len();
-    if sounding {
-        if let Some(x) = f.far.iter().find(|x| x.seat == g.who) {
-            let (feet, tall) = lay.far(x.slot);
-            let (me_at, me_tall) = lay.me();
-            scene::arcs(
-                p,
-                [feet[0] - 0.08 * tall, feet[1] - 0.86 * tall],
-                [me_at[0], me_at[1] - me_tall],
-                f.t as f32,
-                ppp,
-                a,
-            );
+    let begun = track.iter().take(upto).any(|v| *v >= 0.0);
+    if !begun {
+        return;
+    }
+    scene::line(
+        p,
+        path,
+        (track, upto),
+        span,
+        colour(g.who, me),
+        3.2 * ppp,
+        a,
+    );
+    if f.play.sounding() {
+        let i = upto.saturating_sub(1).min(track.len().saturating_sub(1));
+        if let Some(v) = track.get(i).filter(|v| **v >= 0.0) {
+            scene::front(p, path.at(i as f32 / span, *v), ppp, f.t as f32, a);
         }
     }
 }
@@ -438,16 +450,16 @@ fn cards(p: &mut Painter, f: &Frame) {
                     let picks = g.guesses.iter().filter(|(_, ch)| usize::from(*ch) == k);
                     for (j, (s, _)) in picks.enumerate() {
                         let col = colour(*s, me);
-                        let q = [c[0] - w * 0.36 + j as f32 * 11.0 * ppp, c[1] - h * 0.55];
+                        let q = [c[0] - w * 0.36 + j as f32 * 16.0 * ppp, c[1] - h * 0.56];
                         p.disc(
                             q,
-                            5.0 * ppp,
+                            7.5 * ppp,
                             0.8,
                             toy_kit::paint::pm([0.17, 0.11, 0.09, 1.0]),
                         );
                         p.disc(
                             q,
-                            3.8 * ppp,
+                            5.8 * ppp,
                             0.8,
                             toy_kit::paint::pm([col[0], col[1], col[2], 1.0]),
                         );

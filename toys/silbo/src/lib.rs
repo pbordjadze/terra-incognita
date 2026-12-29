@@ -16,7 +16,10 @@
 //! colour is made through a fine mosaic of red, green and blue filters (`camera.wgsl`). The sound is the
 //! period's optical track (`sound.rs`).
 
+pub mod cels;
+pub mod crowd;
 pub mod game;
+pub mod ink;
 pub mod letters;
 pub mod net;
 pub mod play;
@@ -25,13 +28,14 @@ pub mod sound;
 pub mod view;
 pub mod words;
 
-use game::{Phase, SHEPHERD};
-use play::{Ev, Play};
+use crowd::Crowd;
+use game::Phase;
+use play::Play;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase as Touch, PointerEvent, Synth, Toy};
-use view::{Far, Goat, Lay, Near};
+use view::{Goat, Lay};
 
 /// Where it is: the barranco of Hermigua, on La Gomera's north side (lon, lat).
 pub const PLACE: (f64, f64) = (-17.19, 28.17);
@@ -50,9 +54,8 @@ pub const RULES: [&str; 3] = [
 
 pub struct Silbo {
     play: Play,
-    far: Vec<Far>,
+    crowd: Crowd,
     goats: Vec<Goat>,
-    near: Near,
     on: [bool; 3],
     /// a finger whistling: its id and whether it's for the turn (else for the fun of it)
     finger: Option<(u64, bool)>,
@@ -106,77 +109,6 @@ impl Silbo {
             Phase::Dusk => return 0.86 + 0.14 * (g.clock / game::DUSK).min(1.0) as f32,
         } as f32;
         (f32::from(g.of_day) + into) / f32::from(game::TURNS) * 0.86
-    }
-
-    /// The figures across the ravine: the shepherd, and one for each friend here.
-    fn keep_figures(&mut self, ev: &[Ev], dt: f32) {
-        for e in ev {
-            match *e {
-                Ev::Came(s) if !self.far.iter().any(|f| f.seat == s && !f.gone) => {
-                    let used: Vec<usize> = self
-                        .far
-                        .iter()
-                        .filter(|f| !f.gone)
-                        .map(|f| f.slot)
-                        .collect();
-                    let slot = (1..4).find(|k| !used.contains(k)).unwrap_or(3);
-                    self.far.push(Far {
-                        seat: s,
-                        slot,
-                        shown: 0.0,
-                        gone: false,
-                        whistle: 0.0,
-                        wave: 0.0,
-                        shrug: 0.0,
-                        hello: self.t + 2.5,
-                    });
-                    self.sound.hit(sound::Hit::Bell { pan: 0.4, vel: 0.7 });
-                }
-                Ev::Went(s) => {
-                    for f in self.far.iter_mut().filter(|f| f.seat == s) {
-                        f.gone = true;
-                    }
-                }
-                Ev::Alone => {
-                    for f in self.far.iter_mut().filter(|f| f.seat != SHEPHERD) {
-                        f.gone = true;
-                    }
-                }
-                _ => {}
-            }
-        }
-        // a friend already here when we joined gets their figure too
-        let here = self.play.here.clone();
-        for s in here {
-            if s != self.play.me && !self.far.iter().any(|f| f.seat == s && !f.gone) {
-                self.keep_figures(&[Ev::Came(s)], 0.0);
-            }
-        }
-        self.ease_figures(dt);
-    }
-
-    /// The far figures' poses, eased toward what the turn has them doing.
-    fn ease_figures(&mut self, dt: f32) {
-        let g = &self.play.game;
-        let hearing = self
-            .play
-            .hearing()
-            .is_some_and(|(tr, i)| i < tr.len() && i > 0 && g.phase == Phase::Listen);
-        let k = (dt * 6.0).min(1.0);
-        for f in &mut self.far {
-            let target = if f.gone { 0.0 } else { 1.0 };
-            f.shown += (target - f.shown) * (dt * 2.0).min(1.0);
-            let whistling = g.who == f.seat && hearing;
-            f.whistle += (f32::from(u8::from(whistling)) - f.whistle) * k;
-            let (wave, shrug) = match (g.phase, g.got) {
-                (Phase::Reveal, Some(true)) => (1.0, 0.0),
-                (Phase::Reveal, Some(false)) => (0.0, 1.0),
-                _ => (0.0, 0.0),
-            };
-            f.wave += (wave - f.wave) * k;
-            f.shrug += (shrug - f.shrug) * k;
-        }
-        self.far.retain(|f| !(f.gone && f.shown < 0.01));
     }
 
     /// The goats on the ledge: one up for each message understood, home again at a new day.
@@ -238,7 +170,7 @@ impl Silbo {
     }
 
     /// The two whistles' heights for the sound, and the near figure's pose.
-    fn voice(&mut self, dt: f32) {
+    fn voice(&mut self) {
         let s = &self.sound.0;
         let near = self.finger.and(self.play.finger).unwrap_or(-1.0);
         s.near.pitch.set(near);
@@ -251,26 +183,14 @@ impl Silbo {
             .unwrap_or(-1.0);
         s.far.pitch.set(far);
         s.far.gain.set(1.0);
-        let slot = self
-            .far
-            .iter()
-            .find(|f| f.seat == self.play.game.who)
-            .map(|f| f.slot)
-            .unwrap_or(0);
-        s.far.pan.set(view::SLOTS[slot] * 1.2 - 0.5);
+        let x = self
+            .crowd
+            .whistler(&self.play)
+            .map(|f| f.stand(&Lay::unit(), self.t).feet[0])
+            .unwrap_or(view::SLOTS[0]);
+        s.far.pan.set(x * 1.2 - 0.5);
         s.whistled.set(if self.on[2] { 1.0 } else { 0.0 });
         s.wind.set(if self.on[2] { 0.1 } else { 0.45 });
-        let g = &self.play.game;
-        let k = (dt * 7.0).min(1.0);
-        let (wave, shrug) = match (g.phase, g.got) {
-            (Phase::Reveal, Some(true)) => (1.0, 0.0),
-            (Phase::Reveal, Some(false)) if g.who == self.play.me => (0.0, 1.0),
-            _ => (0.0, 0.0),
-        };
-        let w = f32::from(u8::from(near >= 0.0));
-        self.near.whistle += (w - self.near.whistle) * k;
-        self.near.wave += (wave - self.near.wave) * k;
-        self.near.shrug += (shrug - self.near.shrug) * k;
     }
 
     fn paint_board(&mut self, ctx: &mut Ctx) {
@@ -292,9 +212,8 @@ impl Silbo {
         let frame = view::Frame {
             lay,
             play: &self.play,
-            far: &self.far,
+            crowd: &self.crowd,
             goats: &self.goats,
-            near: self.near,
             t: self.drawing as f64 / DRAWINGS,
             spoken: !self.on[2],
         };
@@ -325,18 +244,8 @@ impl Toy for Silbo {
         play.game.clock = game::SHEP_AT + 0.35;
         Ok(Silbo {
             play,
-            far: vec![Far {
-                seat: SHEPHERD,
-                slot: 0,
-                shown: 1.0,
-                gone: false,
-                whistle: 0.0,
-                wave: 0.0,
-                shrug: 0.0,
-                hello: 0.0,
-            }],
+            crowd: Crowd::default(),
             goats: Vec::new(),
-            near: Near::default(),
             on: [true; 3],
             finger: None,
             press: None,
@@ -414,6 +323,7 @@ impl Toy for Silbo {
                         {
                             let x = lay.card(usize::from(c)).0[0] / lay.w;
                             self.sound.hit(sound::Hit::Tap { pan: x * 2.0 - 1.0 });
+                            self.crowd.picked(self.t);
                             ctx.haptic();
                         }
                     }
@@ -426,10 +336,11 @@ impl Toy for Silbo {
         self.t = t;
         self.play.rules = self.rules();
         let ev = self.play.update(&mut ctx.together, t, dt);
-        self.keep_figures(&ev, dt as f32);
+        self.crowd.news(&ev, &self.play, t, &self.sound);
+        self.crowd.update(&self.play, t, dt as f32, &self.sound);
         self.keep_goats();
         self.strike();
-        self.voice(dt as f32);
+        self.voice();
         let target = self.hour_now();
         let k = if target < self.hour { 0.6 } else { 0.25 } * dt as f32;
         self.hour += (target - self.hour).clamp(-k.max(0.0), k.max(0.0));
@@ -509,13 +420,9 @@ impl Toy for Silbo {
             "wrong".into(),
             self.pt(lay.card((usize::from(g.at) + 1) % 3).0),
         ));
-        let s = lay.staff();
         out.push(("high".into(), self.pt([lay.w * 0.5, lay.h * 0.18])));
         out.push(("low".into(), self.pt([lay.w * 0.5, lay.h * 0.7])));
-        out.push((
-            "sky".into(),
-            self.pt([lay.w * 0.5, (s.top + s.bottom) * 0.5]),
-        ));
+        out.push(("sky".into(), self.pt([lay.w * 0.5, lay.h * 0.235])));
         out
     }
 
@@ -545,10 +452,10 @@ impl Toy for Silbo {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On La Gomera, Spanish is whistled across the ravines, up to five kilometres.",
-            "Which vowels whistle high? I and e. A, o and u whistle low, and each consonant bends the line or breaks it.",
+            "On La Gomera, Spanish is whistled across the ravines.",
+            "Which vowels whistle high? I and e; a, o and u low. Consonants bend or break the line.",
             "The rules are above.",
-            "Hold and slide to whistle the word on your card. Tap the word you hear.",
+            "Hold and slide to whistle your word. Tap the word you hear.",
         ]))
     }
 
@@ -567,7 +474,7 @@ impl Toy for Silbo {
             Exhibit::look(
                 "Garbancito de la Mancha",
                 "Arturo Moreno and José María Blay, Balet y Blay, Barcelona, 1945",
-                "Europe's first cel-animated feature, and the first in colour made outside the United States, on Dufay's colour film.",
+                "Europe's first cel-animated feature, and the first animated film in colour shot outside the United States, on Dufay's colour film.",
             )
             .see("Read about it", "https://es.wikipedia.org/wiki/Garbancito_de_la_Mancha"),
             Exhibit::sound(

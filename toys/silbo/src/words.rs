@@ -40,7 +40,7 @@ pub const WORDS: &[Word] = &[
     w("luz", "light", 0),
     w("sal", "salt", 0),
     w("tú", "you", 0),
-    w("mil", "a thousand", 0),
+    w("mil", "thousand", 0),
     w("agua", "water", 1),
     w("cabra", "goat", 1),
     w("leche", "milk", 1),
@@ -358,9 +358,9 @@ pub fn keys(p: &[Ph], r: Rules, m: Manner, lead: f32) -> Vec<Key> {
             Ph::V { v, stress } => {
                 let l = level(v, r) + jitter;
                 let last = !matches!(next_vowel(i), Some(c) if c != ' ');
-                let d = (if stress { 0.27 } else { 0.19 } + if last { 0.08 } else { 0.0 }) * pace;
+                let d = (if stress { 0.42 } else { 0.3 } + if last { 0.16 } else { 0.0 }) * pace;
                 if cur.is_some() {
-                    t += 0.06 * pace;
+                    t += 0.1 * pace;
                 }
                 push(&mut k, t, l, true);
                 t += d;
@@ -374,7 +374,7 @@ pub fn keys(p: &[Ph], r: Rules, m: Manner, lead: f32) -> Vec<Key> {
                 match cur {
                     Some(now) => {
                         let reach = if broken { 0.45 } else { 0.7 };
-                        t += if broken { 0.04 } else { 0.06 } * pace;
+                        t += if broken { 0.07 } else { 0.11 } * pace;
                         push(&mut k, t, now + (tg - now) * reach, true);
                     }
                     None if !broken => push(&mut k, t, tg * 0.8 + 0.1, true),
@@ -384,7 +384,7 @@ pub fn keys(p: &[Ph], r: Rules, m: Manner, lead: f32) -> Vec<Key> {
                     // the whistle stops, and starts again from the consonant's side of the next vowel
                     let now = k.last().map(|q| q.p).unwrap_or(tg);
                     push(&mut k, t, now, false);
-                    t += 0.08 * pace;
+                    t += 0.11 * pace;
                     match after {
                         Some(v) => {
                             let l = level(v, r);
@@ -394,7 +394,7 @@ pub fn keys(p: &[Ph], r: Rules, m: Manner, lead: f32) -> Vec<Key> {
                         None => {
                             // at a word's end: a short tick on the consonant's side
                             push(&mut k, t, tg * 0.85 + 0.075, true);
-                            t += 0.05 * pace;
+                            t += 0.07 * pace;
                             push(&mut k, t, tg * 0.85 + 0.075, true);
                             push(&mut k, t, tg, false);
                             cur = None;
@@ -408,7 +408,7 @@ pub fn keys(p: &[Ph], r: Rules, m: Manner, lead: f32) -> Vec<Key> {
             Ph::Gap => {
                 let now = cur.unwrap_or(0.5);
                 push(&mut k, t, now, false);
-                t += 0.14 * pace;
+                t += 0.22 * pace;
                 cur = None;
             }
         }
@@ -451,11 +451,10 @@ pub fn line(word: &str, r: Rules) -> Vec<f32> {
     sample(&keys(&sounds(word), r, Manner::BOOK, 0.0))
 }
 
-/// Every word's line as the book has it (all rules on), made once.
-pub fn book(i: usize) -> &'static [f32] {
-    static BOOK: std::sync::OnceLock<Vec<Vec<f32>>> = std::sync::OnceLock::new();
-    let all = BOOK.get_or_init(|| WORDS.iter().map(|w| line(w.es, Rules::default())).collect());
-    &all[i.min(all.len() - 1)]
+/// A word's line as the book has it (all rules on), made when asked (a few hundred numbers: nothing is kept
+/// after the toy is left).
+pub fn book(i: usize) -> Vec<f32> {
+    line(WORDS[i.min(WORDS.len() - 1)].es, Rules::default())
 }
 
 /// The part of a track that sounds (leading and trailing silence cut), every other sample.
@@ -519,7 +518,7 @@ pub fn of_tier(tier: u8) -> Vec<usize> {
 /// tier: the answer's place among the three, and the three.
 pub fn choices(word: usize, rng: &mut Rng) -> (usize, [usize; 3]) {
     let word = word.min(WORDS.len() - 1);
-    let lines: Vec<&[f32]> = (0..WORDS.len()).map(book).collect();
+    let lines: Vec<Vec<f32>> = (0..WORDS.len()).map(book).collect();
     let mut pool: Vec<usize> = (0..WORDS.len())
         .filter(|&i| i != word && WORDS[i].tier.abs_diff(WORDS[word].tier) == 0)
         .collect();
@@ -531,7 +530,7 @@ pub fn choices(word: usize, rng: &mut Rng) -> (usize, [usize; 3]) {
             let c = tries.swap_remove(k);
             let far = std::iter::once(word)
                 .chain(picked.iter().copied())
-                .all(|o| unlike(lines[c], lines[o]) > need);
+                .all(|o| unlike(&lines[c], &lines[o]) > need);
             if far {
                 picked.push(c);
                 pool.retain(|&x| x != c);
