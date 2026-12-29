@@ -109,6 +109,8 @@ impl Field {
                 // sizes: mostly a metre or two across, a few big blocks
                 let big = g.f();
                 let a = 0.48 + 0.5 * big * big + 0.45 * g.f() * g.f() * g.f();
+                // the near ones a little smaller, so the foreground is stones, not slabs
+                let a = a * (0.62 + 0.38 * (z / 6.0).min(1.0));
                 let flat = g.range(0.55, 0.85);
                 let long = g.range(0.78, 1.3);
                 let r = [a * long, a * flat, a / long];

@@ -17,6 +17,7 @@ pub mod overlay;
 pub mod photo;
 pub mod player;
 pub mod sound;
+pub mod visitors;
 
 use field::{Field, EYE};
 use overlay::{Bruise, Mote, Stroke, View};
@@ -68,6 +69,7 @@ pub struct RingingRocks {
     develop: Backdrop,
     film: Backdrop,
     player: Player,
+    visitors: visitors::Visitors,
     sound: Sound,
     on: [bool; 3],
     fingers: Vec<Finger>,
@@ -322,6 +324,7 @@ impl RingingRocks {
             .render(&ctx.gpu, &mut enc, &self.sheet.view, self.size, &params);
         let v = self.view();
         overlay::bruises(&mut self.painter, &v, &self.bruises);
+        visitors::draw(&mut self.painter, &v, &self.field, &self.visitors, self.t);
         overlay::man(
             &mut self.painter,
             &v,
@@ -378,6 +381,7 @@ impl Toy for RingingRocks {
         let sheet = Layer::new(&ctx.gpu, size);
         let film = Backdrop::textured(&ctx.gpu, "ringingrocks film", FILM, &sheet.view);
         let player = Player::new(&field);
+        let visitors = visitors::Visitors::new(&field);
         Ok(RingingRocks {
             field,
             photo,
@@ -388,6 +392,7 @@ impl Toy for RingingRocks {
             develop,
             film,
             player,
+            visitors,
             sound: Sound::default(),
             on: [true; 3],
             fingers: Vec::with_capacity(10),
@@ -522,30 +527,27 @@ impl Toy for RingingRocks {
             let l = field::norm(Field::local(&r, p));
             self.strike(k, p, l, vel, false);
         }
-        // far up the field, someone else tries a rock now and then
-        if t > self.far_next {
-            self.far_next = t + self.rng.range(2.5, 7.0) as f64;
-            let n = self.field.rocks.len();
-            for _ in 0..40 {
-                let k = (self.rng.f() * n as f32) as usize % n;
-                let r = self.field.rocks[k];
-                if r.c[2] > 22.0 && r.ringer {
-                    let freq = if self.on[2] { r.tuned } else { r.raw };
-                    self.sound.hit(Hit::Rock {
-                        id: k as u32,
-                        seed: r.seed,
-                        freq,
-                        odd: r.odd,
-                        ring: self.on[0],
-                        vel: 0.5,
-                        pan: 0.0,
-                        near: 0.16,
-                        at: [0.0, 1.0, 0.0],
-                        steel: self.on[1],
-                    });
-                    break;
-                }
-            }
+        // far up the field, someone else tries their rock now and then
+        if t > self.far_next && !self.visitors.v.is_empty() {
+            self.far_next = t + self.rng.range(2.0, 6.0) as f64;
+            let n = self.visitors.v.len();
+            let i = (self.rng.f() * n as f32) as usize % n;
+            self.visitors.v[i].struck = t;
+            let k = self.visitors.v[i].target;
+            let r = self.field.rocks[k];
+            self.sound.hit(Hit::Rock {
+                id: k as u32,
+                seed: r.seed,
+                freq: if self.on[2] { r.tuned } else { r.raw },
+                odd: r.odd,
+                ring: self.on[0] && r.ringer,
+                vel: 0.6,
+                pan: 0.0,
+                near: (4.0 / r.c[2]).clamp(0.12, 0.3),
+                at: [0.0, 1.0, 0.0],
+                steel: self.on[1],
+            });
+            self.fresh = true;
         }
         let dt = dt.clamp(0.0, 0.1) as f32;
         for m in &mut self.motes {

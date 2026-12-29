@@ -55,7 +55,7 @@ impl Player {
         let mut stands = Vec::new();
         // boulders in the middle distance, in view on any screen, with several ringers round them
         for (i, r) in field.rocks.iter().enumerate() {
-            if !(7.0..13.0).contains(&r.c[2]) || r.c[0].abs() > 0.18 * r.c[2] || r.r[1] < 0.3 {
+            if !(5.5..9.5).contains(&r.c[2]) || r.c[0].abs() > 0.14 * r.c[2] || r.r[1] < 0.3 {
                 continue;
             }
             let reach: Vec<usize> = field
@@ -84,7 +84,19 @@ impl Player {
             let h = |s: &Stand| s.reach.len() as f32 + field.rocks[s.rock].r[1];
             h(b).total_cmp(&h(a))
         });
-        stands.truncate(3);
+        // three, a few metres apart, so a climb is seen
+        let mut apart: Vec<Stand> = Vec::new();
+        for st in stands {
+            let c = field.rocks[st.rock].c;
+            let far = apart.iter().all(|a| {
+                let d = field.rocks[a.rock].c;
+                (c[0] - d[0]).hypot(c[2] - d[2]) > 2.5
+            });
+            if far && apart.len() < 3 {
+                apart.push(st);
+            }
+        }
+        let mut stands = apart;
         if stands.is_empty() {
             stands.push(Stand {
                 rock: 0,
@@ -171,7 +183,7 @@ impl Player {
                 self.len = 0;
                 self.played += 1;
                 self.wait_until = t + 1.6 + 2.0 * self.rng.f() as f64;
-                if self.played >= 3 && self.stands.len() > 1 {
+                if self.played >= 2 && self.stands.len() > 1 {
                     self.played = 0;
                     let from = self.on;
                     self.on = (self.on + 1) % self.stands.len();
@@ -210,7 +222,30 @@ mod tests {
         for s in &p.stands {
             assert!(s.reach.len() >= 2);
             let z = f.rocks[s.rock].c[2];
-            assert!((7.0..13.0).contains(&z));
+            assert!((5.5..9.5).contains(&z));
         }
+    }
+}
+
+#[cfg(test)]
+mod climbs {
+    #[test]
+    fn he_moves_on() {
+        let f = crate::field::Field::new();
+        let mut p = super::Player::new(&f);
+        let mut t = 0.0;
+        let mut moved = 0;
+        let mut hits = 0;
+        while t < 40.0 {
+            if p.run(&f, t, false).is_some() {
+                hits += 1;
+            }
+            if p.climb.is_some_and(|c| (c.1 - t).abs() < 1e-9) {
+                moved += 1;
+            }
+            t += 1.0 / 60.0;
+        }
+        println!("stands {} hits {hits} climbs {moved}", p.stands.len());
+        assert!(moved >= 1);
     }
 }
