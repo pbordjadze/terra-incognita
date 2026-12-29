@@ -139,7 +139,7 @@ impl Cap {
     /// The `i`-th top on an instrument: each wired a little tighter or looser, each its own size.
     pub fn tune(&mut self, i: usize, rate: f32) {
         let k = 1.0 + 0.11 * (i as f32 * 1.7).sin();
-        self.g = 40.0 * (1.0 + 0.25 * (i as f32 * 2.3).cos());
+        self.g = 300.0 * (1.0 + 0.25 * (i as f32 * 2.3).cos());
         for (j, (f, tau)) in [(2950.0, 0.006), (4870.0, 0.004), (7300.0, 0.0025)]
             .into_iter()
             .enumerate()

@@ -12,7 +12,7 @@ use crate::lamella::{Cap, Key};
 use crate::music;
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
-use toy_kit::voice::{pan, put, rest, settled, soft, Noise};
+use toy_kit::voice::{pan, put, rest, settled, soft, Noise, OnePole};
 use toy_kit::Synth;
 
 /// A key plucked: on instrument `m`, key `k`, how hard, at sim time `at`.
@@ -115,6 +115,7 @@ struct Mbira {
     /// the board's position and last velocity (for the tops)
     xb: f32,
     vb: f32,
+    low: OnePole,
     pan: f32,
 }
 
@@ -127,6 +128,7 @@ impl Mbira {
             caps: [Cap::default(); CAPS],
             xb: 0.0,
             vb: 0.0,
+            low: OnePole::default(),
             pan: if m == 0 { -0.22 } else { 0.22 },
         };
         b.tune(m, rate);
@@ -170,8 +172,8 @@ impl Mbira {
             // held in the hands alone, the board radiates thinly
             out *= 0.6;
         }
-        // the board moves with the keys' drive; the tops ride it
-        let vb = s;
+        // the board moves with the keys' drive, the heavy board only with their low notes; the tops ride it
+        let vb = self.low.low(s, 500.0, rate);
         let ab = (vb - self.vb) * rate;
         self.xb = rest(self.xb * 0.9995 + vb / rate);
         self.vb = vb;
@@ -182,7 +184,7 @@ impl Mbira {
                 let k = if i < 2 { 1.0 } else { 0.6 };
                 buzz += c.tick(self.xb * k, vb * k, ab * k, rate);
             }
-            out += 0.055 * buzz;
+            out += 0.02 * buzz;
         }
         out
     }
@@ -366,5 +368,53 @@ impl Synth for Voice {
             put(frame, l, r);
         }
         self.clock = start + n as f64 / rate;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Renders `secs` of one pluck of key `k` (Maraire's number), caps on or off; gives (rms, rms of the
+    /// last half second).
+    fn one(k: u8, caps: bool, secs: f64) -> (f32, f32) {
+        let s = Sound::default();
+        s.tell(0.0, caps, true, [0; 2]);
+        s.pluck(Pluck {
+            m: 0,
+            k: k - 1,
+            vel: 0.85,
+            at: 0.0,
+        });
+        let mut v = s.synth();
+        let mut buf = vec![0.0f32; 512 * 2];
+        let (mut all, mut late, mut n, mut nl) = (0.0f64, 0.0f64, 0usize, 0usize);
+        let blocks = (secs * 48_000.0 / 512.0) as usize;
+        for b in 0..blocks {
+            v.render(&mut buf, 2, 48_000.0);
+            for x in &buf {
+                all += (*x as f64).powi(2);
+                n += 1;
+                if b > blocks - 47 {
+                    late += (*x as f64).powi(2);
+                    nl += 1;
+                }
+            }
+        }
+        (
+            (all / n as f64).sqrt() as f32,
+            (late / nl.max(1) as f64).sqrt() as f32,
+        )
+    }
+
+    #[test]
+    fn a_pluck_dies_away_and_the_caps_add_only_a_little() {
+        for k in [9u8, 5, 8] {
+            let (on, on_late) = one(k, true, 4.0);
+            let (off, off_late) = one(k, false, 4.0);
+            println!("key {k}: rms {on:.4} (caps off {off:.4}); last half second {on_late:.5} / {off_late:.5}");
+            assert!(on < off * 1.6, "the buzz is louder than the key");
+            assert!(on_late < on * 0.5);
+        }
     }
 }
