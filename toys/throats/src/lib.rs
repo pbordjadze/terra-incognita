@@ -97,6 +97,27 @@ impl Throats {
         ]
     }
 
+    /// The throat most of the rocks round screen point `p` hold, if any lizard is there.
+    fn colour_at(&self, p: [f64; 2]) -> Option<u8> {
+        let w = self.world(p);
+        let r = (POUR_PT / self.pt).max(1.5) as i32;
+        let mut n = [0usize; 4];
+        for dy in -r..=r {
+            for dx in -r..=r {
+                let x = (w[0].floor() as i32 + dx).rem_euclid(W as i32) as usize;
+                let y = (w[1].floor() as i32 + dy).rem_euclid(H as i32) as usize;
+                let k = self.hill.kind[y * W + x] as usize;
+                if k < 4 {
+                    n[k] += 1;
+                }
+            }
+        }
+        (1..4)
+            .max_by_key(|&k| n[k])
+            .filter(|&k| n[k] > 0)
+            .map(|k| k as u8)
+    }
+
     fn pour_along(&mut self, ctx: &mut Ctx, a: [f64; 2], b: [f64; 2], k: u8) {
         let wa = self.world(a);
         let wb = self.world(b);
@@ -345,7 +366,12 @@ impl Toy for Throats {
                 self.fingers.retain(|f| f.id != e.id);
                 self.fingers.push(Finger { id: e.id, at: p });
                 if self.fingers.len() == 1 {
-                    let k = self.next_colour;
+                    // the next colour that isn't already under the finger, so a touch always lays something
+                    let under = self.colour_at(p);
+                    let mut k = self.next_colour;
+                    if Some(k) == under {
+                        k = k % 3 + 1;
+                    }
                     self.next_colour = k % 3 + 1;
                     self.stroke = Some((k, p));
                     self.pour_along(ctx, p, p, k);
