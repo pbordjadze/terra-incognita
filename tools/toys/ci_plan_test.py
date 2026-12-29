@@ -57,13 +57,18 @@ LOCK = '# lock\nversion = 4\n\n[[package]]\nname = "terra"\nversion = "0.1.0"\nd
        '[[package]]\nname = "wgpu"\nversion = "%s"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n%s'
 OWL_LOCK = '\n[[package]]\nname = "owl"\nversion = "0.1.0"\n'
 PLAN_START = '{"restore": "{\\"camera\\":{\\"lon\\":1},\\"known\\":[%s]}", "seconds": %s}\n'
+PLACES = ('fn doors() -> Vec<Door> {\n    all.extend(a());\n    all\n}\n\nfn a() -> Vec<Door> {\n    vec![\n        Door {\n'
+          '            id: "frost",\n        },\n        Door {\n            id: "bats",\n        },\n    ]\n}\n')
 JOIN_BASE = {
     'toys/Cargo.toml': '[workspace]\nmembers = ["terra", "frost", "bats", "swell"]\n\n[profile.release]\nopt-level = 3\n',
     'toys/Cargo.lock': LOCK % ('', '29.0.0', ''),
     'toys/terra/manifest.json': '{\n "_": "note",\n "files": {\n  "geo.png": "Globe/geo.png"\n }\n}\n',
-    'toys/terra/src/doors/places.rs': 'fn doors() {\n    all.extend(a());\n    all\n}\n',
+    'toys/terra/src/doors/places.rs': PLACES,
+    'toys/frost/src/lib.rs': 'pub const PLACE: (f64, f64) = (-120.0, 45.0);\n',
+    'toys/bats/src/lib.rs': 'pub const PLACE: (f64, f64) = (10.0, 50.0);\n',
     'tools/toys/terra/manifest.py': "OWN = {}\nHELD = ['frost', 'bats']\nprint(1)\n",
     'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\"', 10),
+    'toys/terra/plans/frost.json': PLAN_START % ('\\"frost\\"', 10),
 }
 JOIN = {
     'toys/owl/toy.json': '{}\n',
@@ -72,22 +77,32 @@ JOIN = {
     'toys/Cargo.lock': LOCK % (' "owl",\n', '29.0.0', OWL_LOCK),
     'toys/terra/Cargo.toml': '[dependencies]\nfrost = { path = "../frost" }\nbats = { path = "../bats" }\nowl = { path = "../owl" }\n',
     'toys/terra/manifest.json': '{\n "_": "note",\n "files": {\n  "geo.png": "Globe/geo.png",\n  "owl.png": "toys/owl/data/owl.png"\n }\n}\n',
-    'toys/terra/src/doors/places.rs': 'fn doors() {\n    all.extend(a());\n    all.extend(owls());\n    all\n}\nfn owls() {}\n',
+    'toys/terra/src/doors/places.rs': PLACES.replace('    all\n}', '    all.extend(owls());\n    all\n}', 1)
+    + '\n/// The owls.\nfn owls() -> Vec<Door> {\n    vec![Door {\n        id: "owl",\n        at: [owl::PLACE.0, owl::PLACE.1],\n    }]\n}\n',
+    'toys/owl/src/lib.rs': 'pub const PLACE: (f64, f64) = (15.0, 48.0);\n',
     'tools/toys/terra/manifest.py': "OWN = {}\nHELD = ['frost', 'bats', 'owl']\nprint(1)\n",
     'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 10),
     'toys/terra/plans/owl.json': '{}\n',
+    'toys/terra/plans/frost.json': PLAN_START % ('\\"frost\\",\\"owl\\"', 10),
 }
+JOIN_PLACES = JOIN['toys/terra/src/doors/places.rs']
 # (what more the joining changes, beside JOIN) -> what is checked (None: every toy), and Terra's plans (None: all)
 OWL = ['owl', 'terra']
+# Owl's light is near Bats' (so Bats' Terra plans are played), far from Frost's
+BATS_TOO = sorted(['owl', 'start'] + [p for p in TERRA_PLANS if p.startswith('bats')])
 JOIN_CASES = [
-    ({}, OWL, ['owl', 'start']),
+    ({}, OWL, BATS_TOO),
     ({'toys/Cargo.toml': JOIN['toys/Cargo.toml'].replace('opt-level = 3', 'opt-level = 2')}, None, None),
     ({'toys/Cargo.lock': LOCK % (' "owl",\n', '29.0.1', OWL_LOCK)}, None, None),
     ({'tools/toys/terra/manifest.py': JOIN['tools/toys/terra/manifest.py'].replace('print(1)', 'print(2)')}, None, None),
     # (Terra itself changed: Terra checked whole)
     ({'toys/terra/src/doors/places.rs': JOIN['toys/terra/src/doors/places.rs'].replace('a()', 'b()')}, OWL, None),
     # (a plan changed past its known list: played, as any changed plan)
-    ({'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 11)}, OWL, ['owl', 'start']),
+    ({'toys/terra/plans/start.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 11)}, OWL, BATS_TOO),
+    # (a plan knowing a light that was already there, beside the new one: a change, played)
+    ({'toys/terra/plans/frost.json': PLAN_START % ('\\"frost\\",\\"bats\\",\\"owl\\"', 10)}, OWL, sorted(BATS_TOO + ['frost'])),
+    # (places.rs doing more than adding Owl's door: Terra itself changed)
+    ({'toys/terra/src/doors/places.rs': JOIN_PLACES + 'fn more() {}\n'}, OWL, None),
 ]
 
 
