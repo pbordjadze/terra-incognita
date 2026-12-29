@@ -19,8 +19,9 @@ pub const MODES: [(f32, u8, u8); 12] = [
     (6.2658, b'T', 5),
 ];
 
-/// Diabase's shear-wave speed (m/s): between Birch's diabase and the Karoo dolerite cores (SOURCES.md).
-pub const C_S: f32 = 3500.0;
+/// The shear-wave speed (m/s) of diabase at the surface, its microcracks open: between the Karoo dolerite
+/// cores (2.7 km/s) and fresh diabase under pressure (about 3.7 km/s; SOURCES.md).
+pub const C_S: f32 = 2900.0;
 
 /// The lowest mode's pitch (Hz) of a boulder whose volume is a sphere of radius `a` (m).
 pub fn fundamental(a: f32) -> f32 {

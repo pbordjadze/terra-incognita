@@ -223,7 +223,7 @@ impl RingingRocks {
             }
         }
         // chips of rind from steel on a ringer, a puff of dust from a dead one or a mallet
-        let n = if rings && steel { 5 } else { 3 };
+        let n = if rings && steel { 9 } else { 6 };
         for i in 0..n {
             let a = self.rng.range(-2.6, -0.5);
             let sp = self.rng.range(0.6, 1.6) * s;
@@ -233,8 +233,12 @@ impl RingingRocks {
                     p: q,
                     v: [a.cos() * sp, a.sin() * sp],
                     age: 0.0,
-                    life: if dust { 0.9 } else { 0.35 },
-                    size: if dust { 0.03 * s } else { 0.008 * s + 1.0 },
+                    life: if dust { 1.1 } else { 0.5 },
+                    size: if dust {
+                        0.06 * s + 3.0
+                    } else {
+                        0.012 * s + 1.5
+                    },
                     dust,
                 });
             }
@@ -328,7 +332,7 @@ impl RingingRocks {
         );
         overlay::motes(&mut self.painter, &self.motes);
         for k in &self.strokes {
-            overlay::stroke(&mut self.painter, k, self.t);
+            overlay::stroke(&mut self.painter, &v, k, self.t);
         }
         overlay::horn(&mut self.painter, &v);
         self.painter
@@ -690,9 +694,44 @@ impl Toy for RingingRocks {
     }
 }
 
-/// The museum card (filled in with its sources).
+/// The museum card: every link fetched first (SOURCES.md).
 fn museum() -> Vec<info::Exhibit> {
-    Vec::new()
+    use info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Dickson Experimental Sound Film",
+            "W. K. L. Dickson and William Heise, the Black Maria, West Orange, 1894–95",
+            "The first film with its sound recorded live: Dickson plays a violin into a horn. Shot at about 40 frames a second for the Kinetoscope.",
+        )
+        .see(
+            "Read about it",
+            "https://en.wikipedia.org/wiki/The_Dickson_Experimental_Sound_Film",
+        ),
+        Exhibit::sound(
+            "Brown wax cylinders",
+            "Edison's phonographs, 1890s",
+            "Sound gathered by a horn and cut by a stylus into soft wax, about two minutes at 120 turns a minute.",
+        )
+        .see(
+            "Listen at the UCSB Cylinder Audio Archive",
+            "https://cylinders.library.ucsb.edu/",
+        ),
+        Exhibit::real(
+            "Why do they ring?",
+            "Richard Faas, Lafayette College, 1965, and still argued",
+            "A struck rock's own tones lie too low to hear; together they make the ring. A boulder wedged tight can't ring at all.",
+        )
+        .see(
+            "Read about it at WITF",
+            "https://www.witf.org/2026/02/04/the-science-and-mystery-of-pennsylvanias-ringing-rocks/",
+        ),
+        Exhibit::place(
+            "Ringing Rocks Park, Upper Black Eddy, Pennsylvania",
+            "Bucks County, near the Delaware River",
+            "Bring your own hammer and something for your eyes. High Falls is five minutes' walk from the boulders.",
+        )
+        .see("Visit the park's page", "https://buckscounty.gov/1166/Ringing-Rocks-Park"),
+    ]
 }
 
 toy_kit::ios_shell!(RingingRocks);

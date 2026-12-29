@@ -91,7 +91,7 @@ pub struct Field {
 impl Field {
     pub fn new() -> Field {
         let mut rocks = Vec::with_capacity(1800);
-        let cell = 1.12_f32;
+        let cell = 1.3_f32;
         let mut seed = 0x5EED_0001_u32;
         let rows = (WOODS / cell) as i32 + 2;
         for row in 0..rows {
@@ -108,7 +108,7 @@ impl Field {
                 }
                 // sizes: mostly a metre or two across, a few big blocks
                 let big = g.f();
-                let a = 0.40 + 0.42 * big * big + 0.42 * g.f() * g.f() * g.f();
+                let a = 0.48 + 0.5 * big * big + 0.45 * g.f() * g.f() * g.f();
                 let flat = g.range(0.55, 0.85);
                 let long = g.range(0.78, 1.3);
                 let r = [a * long, a * flat, a / long];

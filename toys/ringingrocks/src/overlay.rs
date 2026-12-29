@@ -92,14 +92,24 @@ pub fn man(p: &mut Painter, v: &View, field: &Field, pl: &Player, t: f64, steel:
         .map(|(q, _)| q);
     // how far through the stroke: 0 raised, 1 on the stone, then the rebound
     let phase = ((t - (pl.lands - STROKE)) / STROKE) as f32;
-    let swing = if target.is_some() && phase < 1.6 {
-        if phase < 1.0 {
-            phase.clamp(0.0, 1.0).powi(2)
-        } else {
-            1.0 - (phase - 1.0) * 1.2
-        }
+    // the stroke: the hammer comes up (lift), swings down onto the stone (swing), bounces, and is
+    // lowered again until the next
+    let live = target.is_some() && (0.0..2.4).contains(&phase);
+    let (lift, swing) = if !live {
+        (0.0, 0.0)
+    } else if phase < 0.35 {
+        // straight on from a stroke just made, the hammer is already up
+        let quick = pl.lands - pl.prev < 0.75;
+        (if quick { 1.0 } else { phase / 0.35 }, 0.0)
+    } else if phase < 1.0 {
+        (1.0, ((phase - 0.35) / 0.65).powi(2))
+    } else if phase < 1.5 {
+        (1.0, 1.0 - (phase - 1.0) * 1.1)
     } else {
-        0.0
+        (
+            1.0 - (phase - 1.5) / 0.9,
+            0.45 * (1.0 - (phase - 1.5) / 0.9),
+        )
     };
     let toward = target
         .map(|q| ((q[0] - base[0]) / s).clamp(-1.0, 1.0))
@@ -179,11 +189,19 @@ pub fn man(p: &mut Painter, v: &View, field: &Field, pl: &Player, t: f64, steel:
         0.6,
         grey(0.04, 1.0),
     );
-    arm(p, neck, target, swing, s, steel);
+    arm(p, neck, target, [lift, swing], s, steel);
 }
 
 /// The hammer arm: raised behind the head, swung down at the stone (`swing` 0 raised, 1 on it).
-fn arm(p: &mut Painter, neck: [f32; 2], target: Option<[f32; 2]>, swing: f32, s: f32, steel: bool) {
+fn arm(
+    p: &mut Painter,
+    neck: [f32; 2],
+    target: Option<[f32; 2]>,
+    pose: [f32; 2],
+    s: f32,
+    steel: bool,
+) {
+    let [lift, swing] = pose;
     let coat = grey(0.055, 1.0);
     // the hammer arm: raised behind the head, swung down to the stone
     let shoulder = [neck[0] + 0.15 * s, neck[1] + 0.05 * s];
@@ -200,9 +218,15 @@ fn arm(p: &mut Painter, neck: [f32; 2], target: Option<[f32; 2]>, swing: f32, s:
         }
         None => [shoulder[0] + 0.25 * s, shoulder[1] + 0.55 * s],
     };
+    // at rest the hammer hangs by his side
+    let rest = [shoulder[0] + 0.2 * s, shoulder[1] + 0.8 * s];
+    let up = [
+        rest[0] + (raised[0] - rest[0]) * lift,
+        rest[1] + (raised[1] - rest[1]) * lift,
+    ];
     let head_at = [
-        raised[0] + (down[0] - raised[0]) * swing,
-        raised[1] + (down[1] - raised[1]) * swing,
+        up[0] + (down[0] - up[0]) * swing,
+        up[1] + (down[1] - up[1]) * swing,
     ];
     let elbow = [
         (shoulder[0] + head_at[0]) * 0.5 + 0.08 * s,
@@ -238,19 +262,37 @@ pub fn hammer(p: &mut Painter, hand: [f32; 2], head: [f32; 2], s: f32, steel: bo
     );
 }
 
-/// A reader's stroke: the hammer bouncing off the stone where the finger struck, then gone.
-pub fn stroke(p: &mut Painter, k: &Stroke, t: f64) {
+/// A reader's stroke: your own hammer, held from below the frame, bouncing off the stone where the finger
+/// struck and swinging back out of the picture.
+pub fn stroke(p: &mut Painter, v: &View, k: &Stroke, t: f64) {
     let age = (t - k.t) as f32;
-    if !(0.0..0.35).contains(&age) {
+    if !(0.0..0.45).contains(&age) {
         return;
     }
-    // a hand-held hammer is near the camera: drawn at a size that reads, whatever the stone's distance
-    let s = k.scale.clamp(160.0, 420.0);
-    let lift = (age / 0.35).powf(0.7);
-    let head = [k.at[0] + lift * 0.25 * s, k.at[1] - lift * 0.35 * s];
-    let hand = [head[0] + 0.3 * s, head[1] + 0.22 * s];
-    let a = 1.0 - (age / 0.35).powi(2);
-    hammer(p, hand, head, s, k.steel, a);
+    // the hammer is in your hand near the lens: its size the screen's, whatever the stone's distance
+    let s = v.size[1].min(v.size[0] * 2.0) * 0.55;
+    let lift = (age / 0.45).powf(0.6);
+    // the handle comes up from the bottom right, toward the stone
+    let from = [v.size[0] * 0.92, v.size[1] * 1.05];
+    let d = [k.at[0] - from[0], k.at[1] - from[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1.0);
+    let u = [d[0] / l, d[1] / l];
+    // after the blow the head rebounds up and away
+    let head = [
+        k.at[0] + lift * 0.3 * s * 0.6,
+        k.at[1] - lift * 0.45 * s * 0.6,
+    ];
+    let hand = [head[0] - u[0] * 0.32 * s, head[1] - u[1] * 0.32 * s];
+    let a = 1.0 - (age / 0.45).powi(3);
+    hammer(p, hand, head, s * 0.7, k.steel, a);
+    p.disc(hand, 0.03 * s, 2.0, grey(0.3, a));
+    p.line(
+        hand,
+        [hand[0] - u[0] * 0.25 * s, hand[1] - u[1] * 0.25 * s],
+        0.05 * s,
+        2.0,
+        grey(0.06, a),
+    );
 }
 
 /// The chips and dust.

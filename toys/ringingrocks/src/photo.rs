@@ -163,7 +163,8 @@ impl Photo {
         let lo = crate::field::Field::local(r, p);
         let speck = value3([lo[0] * 9.0, lo[1] * 9.0, lo[2] * 9.0], r.seed);
         let patch = value3([lo[0] * 2.2, lo[1] * 2.2, lo[2] * 2.2], r.seed ^ 0x11C);
-        let mut albedo = 0.105 + 0.075 * r.rind + 0.06 * (speck - 0.5);
+        let pit = value3([lo[0] * 26.0, lo[1] * 26.0, lo[2] * 26.0], r.seed ^ 0x3D);
+        let mut albedo = 0.1 + 0.07 * r.rind + 0.09 * (speck - 0.5) + 0.06 * (pit - 0.5);
         if patch > 0.64 {
             albedo += 0.05 * ((patch - 0.64) / 0.1).min(1.0);
         }

@@ -9,7 +9,7 @@
 //! rock damps it. The hammer's own steel chinks. The rest is the place: wind in the oaks, High Falls
 //! through the trees, a wood thrush, and other visitors' hammers far up the field.
 //!
-//! Then the record: all of it through the recording horn's resonances onto a cylinder turning 160 times a
+//! Then the record: all of it through the recording horn's resonances onto a cylinder turning 120 times a
 //! minute (its wow), the cutting stylus's limit (soft), the wax's hiss and the groove's crackle.
 
 use std::f32::consts::TAU;
@@ -374,7 +374,7 @@ impl Voice {
         for n in &mut self.notes {
             n.gain *= 0.82;
         }
-        let gain = vel * s.near * if s.ring { 0.11 } else { 0.07 };
+        let gain = vel * s.near * if s.ring { 0.85 } else { 0.6 };
         let note = Note {
             lines,
             len,
@@ -475,8 +475,8 @@ impl Voice {
             y = h.run(y);
         }
         y = w.hp.run(y);
-        // the wow: the mandrel turning 160 times a minute, a little out of round; delay line read moving
-        w.wow = (w.wow + dt * 160.0 / 60.0).fract();
+        // the wow: the mandrel turning 120 times a minute, a little out of round; delay line read moving
+        w.wow = (w.wow + dt * 120.0 / 60.0).fract();
         w.flutter = (w.flutter + dt * 11.0).fract();
         w.delay[w.write] = y;
         let lag = 90.0 + 14.0 * (TAU * w.wow).sin() + 1.5 * (TAU * w.flutter).sin();

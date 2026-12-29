@@ -39,6 +39,8 @@ pub struct Player {
     /// the swing: the rock he is about to strike (or just struck) and when the stroke lands
     pub aim: Option<usize>,
     pub lands: f64,
+    /// when the stroke before landed (a quick run keeps the hammer up between strokes)
+    pub prev: f64,
     /// climbing: from which stand, since when (s)
     pub climb: Option<(usize, f64)>,
 }
@@ -53,7 +55,7 @@ impl Player {
         let mut stands = Vec::new();
         // boulders in the middle distance, in view on any screen, with several ringers round them
         for (i, r) in field.rocks.iter().enumerate() {
-            if !(8.0..12.0).contains(&r.c[2]) || r.c[0].abs() > 0.2 * r.c[2] || r.r[1] < 0.3 {
+            if !(7.0..13.0).contains(&r.c[2]) || r.c[0].abs() > 0.18 * r.c[2] || r.r[1] < 0.3 {
                 continue;
             }
             let reach: Vec<usize> = field
@@ -73,12 +75,15 @@ impl Player {
                 reach.iter().map(|&j| field.rocks[j].tuned as i32).collect();
             pitches.sort_unstable();
             pitches.dedup();
-            if pitches.len() >= 3 {
+            if pitches.len() >= 2 {
                 stands.push(Stand { rock: i, reach });
             }
         }
-        // the three that hold the most notes
-        stands.sort_by_key(|s| std::cmp::Reverse(s.reach.len()));
+        // the three that hold the most notes (and, among those, stand highest, so he is seen)
+        stands.sort_by(|a, b| {
+            let h = |s: &Stand| s.reach.len() as f32 + field.rocks[s.rock].r[1];
+            h(b).total_cmp(&h(a))
+        });
         stands.truncate(3);
         if stands.is_empty() {
             stands.push(Stand {
@@ -98,6 +103,7 @@ impl Player {
             rng: Rng(0x0077_1890),
             aim: None,
             lands: -10.0,
+            prev: -10.0,
             climb: None,
         }
     }
@@ -181,8 +187,9 @@ impl Player {
         let b = self.phrase[self.next];
         let at = self.began + b.at;
         // raise the hammer a stroke before
-        if t >= at - STROKE {
+        if t >= at - STROKE && self.lands != at {
             self.aim = Some(b.rock);
+            self.prev = self.lands;
             self.lands = at;
         }
         if t >= at {
@@ -190,5 +197,20 @@ impl Player {
             return Some((b.rock, b.vel));
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn he_has_somewhere_to_stand() {
+        let f = crate::field::Field::new();
+        let p = super::Player::new(&f);
+        assert!(p.stands.len() >= 2, "{}", p.stands.len());
+        for s in &p.stands {
+            assert!(s.reach.len() >= 2);
+            let z = f.rocks[s.rock].c[2];
+            assert!((7.0..13.0).contains(&z));
+        }
     }
 }
