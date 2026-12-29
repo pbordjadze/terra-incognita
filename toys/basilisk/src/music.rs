@@ -108,7 +108,7 @@ impl Music {
                 pan: pan(foot),
             });
         }
-        if q == Quality::Sweet && streak > 0 && streak % 5 == 0 {
+        if q == Quality::Sweet && streak > 0 && streak.is_multiple_of(5) {
             // every fifth sweet step in a row, the melody player strikes the top bars, an octave up
             for (i, d) in [7, 9, 11].iter().enumerate() {
                 sound.hit(Hit::Bar {

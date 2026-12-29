@@ -81,7 +81,7 @@ fn ring(h: &mut Hand, c: [f64; 2], age: f64, size: f64, ks: f64) {
 /// white crown standing in front of it. Biggest for its first frames, larger as the streak grows, and
 /// half as big again on every fifth sweet step in a row.
 fn burst(h: &mut Hand, m: &Mark, c: [f64; 2], age: f64, ks: f64) {
-    let fifth = m.n > 0 && m.n % 5 == 0;
+    let fifth = m.n > 0 && m.n.is_multiple_of(5);
     let hold = if fifth { 0.2 } else { 0.12 };
     let fold = 0.12;
     if age > hold + fold {

@@ -167,7 +167,11 @@ impl Basilisk {
                     streak,
                     ..
                 } => {
-                    let h = if streak % 5 == 0 { HOLD_FIFTH } else { HOLD };
+                    let h = if streak.is_multiple_of(5) {
+                        HOLD_FIFTH
+                    } else {
+                        HOLD
+                    };
                     Some(h.min(0.5 * closes(self.run.x)))
                 }
                 Event::Step { .. } | Event::Stumble { .. } | Event::Caught { .. } => Some(0.0),
