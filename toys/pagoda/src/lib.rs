@@ -3,9 +3,10 @@
 //! each the opposite way to the next, knocking on the central pillar that stands free of them
 //! (`building.rs`). The longer and harder you go on, the bigger your quake: its magnitude climbs the scale
 //! beside the pagoda past Japan's own, and when you stop it is stencilled big, then kept as your mark. Too
-//! violent, past any quake, and the joints break and the pagoda comes down round its pillar. Pass the phone:
-//! up to four players' marks on the scale, the best behind a red disc. By touch, rub the screen to shake; a
-//! tap jolts the ground once.
+//! violent, past any quake, and the joints go red (the smoked drum's pen reaching its red lines), then break
+//! and the pagoda comes down round its pillar. Pass the phone: up to four players' marks on the scale, the
+//! best standing behind a red disc and on the banner beside the pagoda. By touch, rub the screen to shake;
+//! a tap jolts the ground once.
 //!
 //! Stencilled as Katsudō Shashin was (Japan, about 1907): each frame printed onto the clear film through cut
 //! stencils in red and black (`cut.rs`, `scene.rs`), sixteen a second, through a home projector's lamp
@@ -106,11 +107,14 @@ impl Pagoda {
         let q = &self.quake;
         let h = &q.heard;
         let ears = &self.ears;
-        ears.ground.set(q.env * 24.0 * 0.35);
+        // Japan's own quakes, left alone, rumble quieter than a hand's
+        let hist = if q.history().is_some() { 0.6 } else { 1.0 };
+        ears.ground.set(q.env * 24.0 * 0.35 * hist);
         for i in 0..building::STOREYS {
             ears.swing[i].set(q.b.a[i]);
         }
-        ears.strain.set(if q.down() { 0.0 } else { q.held });
+        // the timbers groan as the joints near what they hold (the sound's creak begins at 34)
+        ears.strain.set(q.danger() * 48.0);
         let mut knocked = false;
         for k in h.knocks.iter().take(6) {
             ears.send(sound::Ev::Knock {
@@ -150,6 +154,10 @@ impl Pagoda {
         }
         if h.jolt {
             ears.send(sound::Ev::Jolt);
+        }
+        if h.warned {
+            ears.send(sound::Ev::Crack);
+            ctx.feel(Haptic::Soft);
         }
         // the knocks felt in the hand, now and then
         if knocked && q.playing() && self.t - self.felt > 0.25 {
@@ -314,6 +322,7 @@ impl Toy for Pagoda {
             heard.best |= s.best;
             heard.set += s.set;
             heard.jolt |= s.jolt;
+            heard.warned |= s.warned;
         }
         heard.knocks.truncate(16);
         self.quake.heard = heard;
@@ -392,10 +401,9 @@ impl Toy for Pagoda {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The five-storey pagoda of Hōryū-ji, in Nara, standing since the Asuka period. Why has no quake brought it down?",
-            "Each storey sways the opposite way to the next, on joints that give, and a pillar up the middle, free of them, stops any going too far.",
-            "The rules are above. Shake the phone, or rub the screen: the longer and harder, the bigger your quake. Too violent and it comes down.",
-            "Pass the phone: each quake is marked beside Japan's own.",
+            "Why has no quake brought down Hōryū-ji's pagoda in 1,300 years? Each storey sways against the next, round a pillar touching none.",
+            "The rules are above. Shake the phone, or rub: the longer, the bigger your quake. Too hard, and the joints go red, then break.",
+            "Pass the phone: the biggest quake left standing wins.",
         ]))
     }
 

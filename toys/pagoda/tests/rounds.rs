@@ -91,3 +91,46 @@ fn a_tap_scores_little() {
     assert_eq!(q.marks.len(), 1);
     assert!(q.marks[0].m < 5.0, "{:?}", q.marks);
 }
+
+#[test]
+fn japans_own_quakes_never_strain_the_joints_red() {
+    let mut q = Quake::new(6);
+    let mut worst = 0.0f32;
+    let mut shapes = Vec::new();
+    for _ in 0..(200.0 * 240.0) as usize {
+        q.step(1.0 / 240.0, 0.0);
+        q.heard = Default::default();
+        worst = worst.max(q.danger());
+        shapes.push(q.shape.abs());
+    }
+    shapes.sort_by(|a, b| a.total_cmp(b));
+    println!(
+        "history: worst strain {worst:.2}; the ground's shape 90% {:.2} 99% {:.2}",
+        shapes[shapes.len() * 9 / 10],
+        shapes[shapes.len() * 99 / 100]
+    );
+    assert!(worst < pagoda::quake::WARN, "{worst}");
+    assert_eq!(q.damage, 0.0);
+}
+
+#[test]
+fn the_joints_go_red_before_they_break() {
+    let mut q = Quake::new(7);
+    let mut warned_at = None;
+    for n in 0..(10.0 * 240.0) as usize {
+        q.step(1.0 / 240.0, 3.0);
+        if q.heard.warned && warned_at.is_none() {
+            warned_at = Some(n);
+        }
+        q.heard = Default::default();
+        if q.damage > 0.0 {
+            let w = warned_at.expect("warned before any damage");
+            println!(
+                "warned {:.2} s before the first damage",
+                (n - w) as f32 / 240.0
+            );
+            return;
+        }
+    }
+    panic!("never broke");
+}

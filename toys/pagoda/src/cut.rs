@@ -119,27 +119,66 @@ impl<'a> Knife<'a> {
     }
 }
 
-/// The segments of a stencilled numeral on its cell (0..1 across, 0..1 down): the seven bars, each cut
-/// short of the next so the paper between holds the stencil together (its bridges).
-const BARS: [[f32; 4]; 7] = [
-    [0.0, 0.0, 1.0, 0.0], // top
-    [1.0, 0.0, 1.0, 0.5], // top right
-    [1.0, 0.5, 1.0, 1.0], // bottom right
-    [0.0, 1.0, 1.0, 1.0], // bottom
-    [0.0, 0.5, 0.0, 1.0], // bottom left
-    [0.0, 0.0, 0.0, 0.5], // top left
-    [0.0, 0.5, 1.0, 0.5], // middle
-];
-const DIGITS: [u8; 10] = [
-    0b0111111, 0b0000110, 0b1011011, 0b1001111, 0b1100110, 0b1101101, 0b1111101, 0b0000111,
-    0b1111111, 0b1101111,
-];
+/// A numeral's strokes, as a sign-writer cuts a figure stencil by hand: round bowls and swept stems, each
+/// stroke stopped short of the next so the paper between holds the stencil together (its bridges). Arcs
+/// on the figure's cell (0..1 across, 0..1 down): centre, radii, from and to (degrees, 0 right, 90 down);
+/// straight strokes are arcs of no turn between two points (`Cut::Line`).
+#[derive(Clone, Copy)]
+enum Cut {
+    Arc([f32; 6]),
+    Line([f32; 4]),
+}
+use Cut::{Arc, Line};
+
+fn figure(d: u32) -> &'static [Cut] {
+    match d {
+        0 => &[
+            Arc([0.5, 0.5, 0.5, 0.5, -74.0, 74.0]),
+            Arc([0.5, 0.5, 0.5, 0.5, 106.0, 254.0]),
+        ],
+        1 => &[
+            Line([0.62, 0.06, 0.62, 0.97]),
+            Line([0.05, 0.3, 0.46, 0.05]),
+        ],
+        2 => &[
+            Arc([0.5, 0.3, 0.46, 0.27, 196.0, 380.0]),
+            Line([0.86, 0.46, 0.1, 0.92]),
+            Line([0.2, 0.97, 1.0, 0.97]),
+        ],
+        3 => &[
+            Arc([0.48, 0.27, 0.42, 0.24, 205.0, 430.0]),
+            Arc([0.48, 0.73, 0.5, 0.26, -72.0, 160.0]),
+        ],
+        4 => &[
+            Line([0.66, 0.03, 0.04, 0.66]),
+            Line([0.12, 0.7, 1.0, 0.7]),
+            Line([0.74, 0.28, 0.74, 0.98]),
+        ],
+        5 => &[
+            Line([0.3, 0.03, 0.96, 0.03]),
+            Line([0.18, 0.1, 0.12, 0.44]),
+            Arc([0.48, 0.68, 0.48, 0.3, -140.0, 150.0]),
+        ],
+        6 => &[
+            Arc([0.66, 0.62, 0.6, 0.58, 255.0, 172.0]),
+            Arc([0.52, 0.7, 0.45, 0.27, 196.0, 524.0]),
+        ],
+        7 => &[Line([0.02, 0.03, 0.9, 0.03]), Line([0.98, 0.1, 0.34, 0.97])],
+        8 => &[
+            Arc([0.5, 0.25, 0.38, 0.22, 112.0, 428.0]),
+            Arc([0.5, 0.73, 0.48, 0.26, -68.0, 248.0]),
+        ],
+        _ => &[
+            Arc([0.48, 0.3, 0.45, 0.27, 16.0, 344.0]),
+            Arc([0.34, 0.38, 0.6, 0.58, 75.0, -8.0]),
+        ],
+    }
+}
 
 /// A number stencilled at `at` (px, its left top), `h` tall; "8.6", "1707". Returns its width.
 pub fn number(k: &mut Knife, at: [f32; 2], h: f32, text: &str, ink: [f32; 4]) -> f32 {
     let w = h * 0.5;
     let r = h * 0.085;
-    let gap = r * 1.5;
     // a small numeral's stencil is cut with a finer hand, or it would not read
     let hand = k.wobble;
     k.wobble = hand.min(h * 0.06);
@@ -154,35 +193,24 @@ pub fn number(k: &mut Knife, at: [f32; 2], h: f32, text: &str, ink: [f32; 4]) ->
             x += w * 0.6;
             continue;
         };
-        if d == 1 {
-            // a one: a single upright, a little flag at its top
-            let cx = x + w * 0.3;
-            k.line([cx, at[1] + gap], [cx, at[1] + h - gap * 0.5], r, ink);
-            k.line(
-                [cx - w * 0.25, at[1] + h * 0.18],
-                [cx - r * 0.3, at[1] + r],
-                r * 0.8,
-                ink,
-            );
-            x += w * 0.6 + h * 0.22;
-            continue;
-        }
-        let bits = DIGITS[d as usize];
-        for (i, b) in BARS.iter().enumerate() {
-            if bits & (1 << i) == 0 {
-                continue;
+        let cw = if d == 1 { w * 0.6 } else { w };
+        let p = |u: f32, v: f32| [x + u * cw, at[1] + v * h];
+        for c in figure(d) {
+            match *c {
+                Line([u0, v0, u1, v1]) => k.line(p(u0, v0), p(u1, v1), r, ink),
+                Arc([cu, cv, ru, rv, a0, a1]) => {
+                    let n = (((a1 - a0).abs() / 22.0).ceil() as usize).max(2);
+                    let at = |i: usize| {
+                        let a = (a0 + (a1 - a0) * i as f32 / n as f32).to_radians();
+                        p(cu + ru * a.cos(), cv + rv * a.sin())
+                    };
+                    for i in 0..n {
+                        k.line(at(i), at(i + 1), r, ink);
+                    }
+                }
             }
-            let (x0, y0, x1, y1) = (
-                x + b[0] * w,
-                at[1] + b[1] * h,
-                x + b[2] * w,
-                at[1] + b[3] * h,
-            );
-            let len = ((x1 - x0).powi(2) + (y1 - y0).powi(2)).sqrt().max(1e-3);
-            let (dx, dy) = ((x1 - x0) / len * gap, (y1 - y0) / len * gap);
-            k.line([x0 + dx, y0 + dy], [x1 - dx, y1 - dy], r, ink);
         }
-        x += w + h * 0.22;
+        x += cw + h * 0.22;
     }
     k.wobble = hand;
     x - at[0]

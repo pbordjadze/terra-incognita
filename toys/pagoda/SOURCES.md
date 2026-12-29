@@ -57,7 +57,11 @@ was built; how hard each shook Nara is not in these pages, and the toy does not 
 - The pagoda comes down only when the joints are strained past what they hold (`BREAK`) for long enough: with
   the pillar and loose joints, a hand only shaking harder than about 2.3 g for seconds does it; without the
   pillar, or with rigid joints, a firm shake does. That a shake harder than any real quake would bring it
-  down is the game's, not a source's.
+  down is the game's, not a source's. Japan's own quakes, left alone, shake the drawing gently and long (`HISTORIC`, well
+  under what the joints hold): magnitude is the size of a quake, how hard it shakes one place is another
+  thing (Japan measures that apart, as seismic intensity), so 1707's 8.6 stands and a violent 8.1 does not.
+  The joints' strain is drawn twice: the bracket sets go red from the eaves' ends in as it nears what they
+  hold (`WARN`), and the smoked drum's pen swings as wide as the strain, its red lines the limit.
 - The eave bells: bronze wind bells (fūtaku) are hung "from eaves of temple towers or halls (esp. four
   corners)" (a dictionary entry found by search, https://kanji.jepang.org/en/kosakata/%E9%A2%A8%E9%90%B8, not
   fetched); whether Hōryū-ji's pagoda has them now is not in the pages above: drawn. The four sickles on the

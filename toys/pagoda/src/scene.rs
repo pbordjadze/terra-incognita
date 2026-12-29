@@ -4,7 +4,7 @@
 
 use crate::building::{BODY, FLOOR, GAP, ROOF, STOREYS, TOP};
 use crate::cut::{mon, number, number_width, Knife, BLACK, CLEAR, RED};
-use crate::quake::{Phase, Quake, DRUM, HISTORY, M_HIGH, M_LOW, REBUILD_STEP};
+use crate::quake::{Phase, Quake, DRUM, HISTORY, M_HIGH, M_LOW, REBUILD_STEP, WARN};
 
 /// The sways drawn this many times what the model's metres are, so a phone shows them.
 pub const SWAY: f32 = 2.2;
@@ -155,10 +155,11 @@ pub fn cut(k: &mut Knife, f: &Frame) {
     }
     for i in 0..STOREYS {
         if p.there[i] {
-            storey(k, v, &p, i, f.q.damage);
+            storey(k, v, &p, i, f.q);
         }
     }
     spire(k, v, &p, f.q.on[0]);
+    banner(k, v, &p, f.q);
     tiles(k, v, f.q);
     scale(k, f);
     drum(k, v, f.q);
@@ -267,7 +268,8 @@ fn pillar(k: &mut Knife, v: &View, p: &Pose) {
 
 /// One storey: its frame of beams and posts round the red walls, a railing, the bracket sets, the roof
 /// with its wide eaves, and a bronze bell hung at each eave's tip.
-fn storey(k: &mut Knife, v: &View, p: &Pose, i: usize, damage: f32) {
+fn storey(k: &mut Knife, v: &View, p: &Pose, i: usize, q: &Quake) {
+    let damage = q.damage;
     let w = BODY[i] * 0.5;
     let f0 = FLOOR[i];
     let f1 = FLOOR[i + 1];
@@ -294,10 +296,19 @@ fn storey(k: &mut Knife, v: &View, p: &Pose, i: usize, damage: f32) {
             k.line(pl(x, f0 + 0.05), pl(x, f0 + 0.55), line * 0.45, BLACK);
         }
     }
-    // the bracket sets under the eaves, stepping out
-    for s in 0..7 {
+    // the bracket sets under the eaves, stepping out: the joints. Strained near what they hold they go
+    // red from the eaves' ends inwards, and at the edge of breaking they flash (three times a second)
+    let hot = ((q.danger() - WARN) / (1.0 - WARN)).clamp(0.0, 1.0);
+    let reds = (hot * 4.0).ceil() as usize;
+    let flash = hot >= 0.9 && (q.t * 6.0) as i64 % 2 == 0;
+    for s in 0..7usize {
         let x = (-w - 0.6) + (w + 0.6) * 2.0 * s as f32 / 6.0;
-        k.disc(pl(x, y1 - 0.1), v.s * 0.36, BLACK);
+        let out = 3 - s.abs_diff(3);
+        if out < reds && !flash {
+            k.disc(pl(x, y1 - 0.1), v.s * 0.62, RED);
+        } else {
+            k.disc(pl(x, y1 - 0.1), v.s * 0.36, BLACK);
+        }
     }
     roof(k, v, p, i);
     if i == 0 {
@@ -503,24 +514,33 @@ fn scale(k: &mut Knife, f: &Frame) {
     for (n, mark) in f.q.marks.iter().enumerate().take(4) {
         let y = v.scale_y(mark.m);
         // marks that would cover one another stand side by side, out from the line
-        let mut cx = x - v.s * 0.1;
+        // marks that would cover one another stand side by side, out from the line, then below
+        let (mut cx, mut cy) = (x - v.s * 0.1, y);
+        let left = v.s * 1.6;
         while placed
             .iter()
-            .any(|p| (p[0] - cx).abs() < v.s * 0.9 && (p[1] - y).abs() < v.s * 1.2)
+            .any(|p| (p[0] - cx).abs() < v.s * 2.4 && (p[1] - cy).abs() < v.s * 2.4)
         {
-            cx -= v.s * 2.7;
+            cx -= v.s * 2.8;
+            if cx < left {
+                cx = x - v.s * 0.1;
+                cy += v.s * 2.5;
+            }
         }
-        placed[n] = [cx, y];
-        let c = [cx, y];
+        placed[n] = [cx, cy];
+        let c = [cx, cy];
+        if (cy - y).abs() > 1.0 {
+            k.line([c[0], y], c, v.s * 0.08, BLACK);
+        }
         if f.q.best().is_some_and(|b| f.q.marks[b] == *mark) {
-            k.disc(c, v.s * 0.95, RED);
+            k.disc(c, v.s * 1.5, RED);
         }
-        mon(k, c, v.s * 0.58, mark.who, BLACK);
+        mon(k, c, v.s * 0.95, mark.who, BLACK);
         if mark.felled {
             k.line(
-                [c[0] - v.s * 0.7, c[1] + v.s * 0.6],
-                [c[0] + v.s * 0.7, c[1] - v.s * 0.6],
-                v.s * 0.1,
+                [c[0] - v.s * 1.2, c[1] + v.s * 1.0],
+                [c[0] + v.s * 1.2, c[1] - v.s * 1.0],
+                v.s * 0.2,
                 BLACK,
             );
         }
@@ -556,12 +576,21 @@ fn drum(k: &mut Knife, v: &View, q: &Quake) {
     let mid = (y0 + y1) * 0.5;
     let amp = (y1 - y0) * 0.45;
     let dx = (x1 - x0 - v.s) / DRUM as f32;
+    // the drum's trace is the joints' strain: the red lines across it are what they hold
     let at = |i: usize| {
-        let a = (q.drum[i] / 24.0).clamp(-1.0, 1.0);
+        let a = (q.drum[i] / 1.15).clamp(-1.0, 1.0);
         [x0 + v.s * 0.5 + i as f32 * dx, mid - a * amp]
     };
+    for side in [-1.0f32, 1.0] {
+        let y = mid - side * amp / 1.15;
+        let mut x = x0 + v.s * 0.3;
+        while x < x1 - v.s * 0.6 {
+            k.line([x, y], [x + v.s * 0.55, y], v.s * 0.09, RED);
+            x += v.s * 0.95;
+        }
+    }
     for i in 1..DRUM {
-        k.line(at(i - 1), at(i), v.s * 0.06, CLEAR);
+        k.line(at(i - 1), at(i), v.s * 0.07, CLEAR);
     }
     k.disc(at(DRUM - 1), v.s * 0.2, RED);
 }
@@ -619,7 +648,7 @@ fn payoff(k: &mut Knife, f: &Frame, t: f32) {
     let v = &f.v;
     let q = f.q;
     // the live numerals grow big in the sky over the spire, hold, then shrink down onto the scale
-    let fly = ease((t - 2.7) / 0.8);
+    let fly = ease((t - 1.9) / 0.8);
     let grow = ease(t / 0.35);
     let h = v.s * (3.2 + 3.4 * grow) * (1.0 - fly * 0.82);
     let text = format!("{:.1}", q.m);
@@ -648,4 +677,43 @@ fn payoff(k: &mut Knife, f: &Frame, t: f32) {
     }
     let ink = if felled { BLACK } else { RED };
     number(k, [c[0] - w * 0.5, c[1] - h * 0.5], h, &text, ink);
+}
+
+/// The best standing quake's banner (a nobori, as temples fly them): a red cloth on its pole beside the
+/// pagoda, the player's mon on it, swinging with the ground.
+fn banner(k: &mut Knife, v: &View, p: &Pose, q: &Quake) {
+    let Some(b) = q.best() else {
+        return;
+    };
+    let who = q.marks[b].who;
+    let g = p.ground;
+    let x = 9.9;
+    let top = 9.6;
+    k.line(v.px(g + x, -0.9), v.px(g + x, top), v.s * 0.14, BLACK);
+    k.line(
+        v.px(g + x, top - 0.3),
+        v.px(g + x - 1.9, top - 0.3),
+        v.s * 0.1,
+        BLACK,
+    );
+    // the cloth hangs from its crossbar and stirs with the ground's sway
+    let lean = (-p.ground * 0.4).clamp(-0.6, 0.6);
+    let cloth = [
+        v.px(g + x - 0.15, top - 0.3),
+        v.px(g + x - 1.9, top - 0.3),
+        v.px(g + x - 1.9 + lean, 2.6),
+        v.px(g + x - 0.15 + lean * 0.6, 2.6),
+    ];
+    k.fill(&cloth, RED);
+    let c = v.px(g + x - 1.02 + lean * 0.4, top - 2.1);
+    mon(k, c, v.s * 0.6, who, BLACK);
+    for n in 0..3 {
+        let y = top - 4.0 - n as f32 * 1.0;
+        k.line(
+            v.px(g + x - 1.55 + lean * 0.5, y),
+            v.px(g + x - 0.5 + lean * 0.5, y),
+            v.s * 0.09,
+            BLACK,
+        );
+    }
 }

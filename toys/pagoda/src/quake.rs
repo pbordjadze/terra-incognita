@@ -34,14 +34,22 @@ const GROUND: f32 = 24.0;
 const STILL: f32 = 0.3;
 /// The quake ends when the hand has been still this long (s), or at the longest a round takes.
 const QUIET: f32 = 1.4;
-const LONGEST: f32 = 40.0;
+const LONGEST: f32 = 30.0;
 /// How long the payoff shows (s), and how long the pagoda waits for a player before the next of Japan's.
-const PAYOFF: f32 = 3.6;
+const PAYOFF: f32 = 2.8;
 const WAIT: f32 = 7.0;
 /// The hardest shake the pagoda holds, with its pillar and joints (g): past every quake on the scale.
 const HOLDS: f32 = 2.45;
+/// How hard Japan's own quakes shake the drawing, left alone (g): long, not violent, well under `HOLDS`.
+const HISTORIC: f32 = 1.5;
 /// The joints' damage a second for each g past what they hold.
 const BREAKING: f32 = 2.0;
+/// How long the storeys take to come down (s).
+pub const FALLING: f32 = 1.5;
+/// The joints' strain (of what they hold) past which they show red and groan.
+pub const WARN: f32 = 0.72;
+/// The ground's shape's usual reach (its swings past this are clipped on the drum).
+const SHAPE: f32 = 1.4;
 /// Tiles on the eaves at the start (each roof's four corners and between).
 pub const TILES: usize = 40;
 
@@ -105,6 +113,8 @@ pub struct Heard {
     pub best: bool,
     pub set: u8,
     pub jolt: bool,
+    /// the joints' strain has come near what they hold
+    pub warned: bool,
 }
 
 pub struct Quake {
@@ -124,10 +134,10 @@ pub struct Quake {
     pub m: f32,
     /// the joints' damage (1: down)
     pub damage: f32,
-    /// the joints' strain, held over half a second (m/s², for the sound)
-    pub held: f32,
     /// the player's shake held over a second or so (g): what breaks the joints
     pub violence: f32,
+    /// the ground's shake's shape now (about -1..1, the envelope out)
+    pub shape: f32,
     pub tiles_left: usize,
     pub tiles: Vec<Tile>,
     pub marks: Vec<Mark>,
@@ -165,8 +175,8 @@ impl Quake {
             energy: 0.0,
             m: 3.0,
             damage: 0.0,
-            held: 0.0,
             violence: 0.0,
+            shape: 0.0,
             tiles_left: TILES,
             tiles: Vec::with_capacity(TILES),
             marks: Vec::with_capacity(MARKS),
@@ -238,7 +248,7 @@ impl Quake {
     fn begin(&mut self) {
         let ready = match self.phase {
             Phase::History { .. } | Phase::Ready { .. } => true,
-            Phase::Payoff { t } => t > 1.6 && self.damage < 1.0,
+            Phase::Payoff { t } => t > 1.0 && self.damage < 1.0,
             _ => false,
         };
         if ready {
@@ -248,7 +258,6 @@ impl Quake {
             self.phase = Phase::Playing { t: 0.0, quiet: 0.0 };
             // each player's pagoda whole: its joints sound, its tiles back on the eaves
             self.damage = 0.0;
-            self.violence = 0.0;
             self.tiles.clear();
             self.tiles_left = TILES;
             self.energy = 0.0;
@@ -276,7 +285,7 @@ impl Quake {
             let (pillar, loose) = (self.on[0], self.on[1]);
             self.b.step(h, self.ag, pillar, loose, weak);
             self.heard.knocks.extend(self.b.knocks.iter().copied());
-            self.strain(h, level);
+            self.strain(h, drive);
         } else {
             self.b.step(h, 0.0, self.on[0], true, 0.0);
         }
@@ -302,7 +311,7 @@ impl Quake {
                 level
             }
             Phase::Felled { t } => {
-                if t > 2.4 {
+                if t > FALLING {
                     self.phase = Phase::Payoff { t: 0.0 };
                     self.heard.payoff = true;
                 } else {
@@ -350,7 +359,7 @@ impl Quake {
     /// One of Japan's quakes, left alone: shaken as firmly as it takes to release its magnitude's energy.
     fn historic(&mut self, h: f32, quake: usize, t: f32, _level: f32) -> f32 {
         let (_, m) = HISTORY[quake % HISTORY.len()];
-        let l = 1.6;
+        let l = HISTORIC;
         let len = energy_of(m) / (l * l);
         let drive = if t < len {
             // a quake grows, holds and dies away
@@ -385,7 +394,15 @@ impl Quake {
         }
     }
 
-    /// The joints strained past what they hold: tiles slip from the eaves, then the joints break.
+    /// How near the joints are to what they hold (1: breaking), from how hard the ground has shaken for a
+    /// second or so; 0 while the pagoda is down.
+    pub fn danger(&self) -> f32 {
+        if self.down() {
+            return 0.0;
+        }
+        (self.violence / self.holds()).clamp(0.0, 1.3)
+    }
+
     /// How hard a shake the pagoda holds (g, held over a second or so): with its pillar and loose joints,
     /// more than any quake; without the pillar its storeys sway unchecked, and rigid, the timber takes
     /// the strain, and either holds far less.
@@ -399,15 +416,17 @@ impl Quake {
 
     /// The joints strained past what they hold: tiles slip from the eaves, then the joints break.
     fn strain(&mut self, h: f32, level: f32) {
-        let w = self.b.worst();
-        self.held += (w - self.held) * (1.0 - (-h / 0.6).exp());
-        let l = if self.playing() { level } else { 0.0 };
-        self.violence += (l - self.violence) * (1.0 - (-h / 1.2).exp());
+        let was = self.danger();
+        self.violence += (level - self.violence) * (1.0 - (-h / 1.2).exp());
         let over = self.violence - self.holds();
         if over > -0.45 && self.tiles_left > 0 && self.noise.uniform() < (over + 0.45) * h * 4.0 {
             self.loose_tile();
         }
-        if over > 0.0 {
+        if self.playing() && was < 0.9 && self.danger() >= 0.9 {
+            self.heard.warned = true;
+        }
+        // only a player's quake breaks them (Japan's own, left alone, never has)
+        if over > 0.0 && self.playing() {
             let before = self.damage;
             self.damage += (over * BREAKING + 0.2) * h;
             if (before * 4.0).floor() < (self.damage * 4.0).floor() {
@@ -490,6 +509,7 @@ impl Quake {
     fn rebuilt(&mut self) {
         self.damage = 0.0;
         self.b = Building::default();
+        self.violence = 0.0;
         self.tiles.clear();
         self.tiles_left = TILES;
         self.phase = Phase::Ready { t: 0.0 };
@@ -513,6 +533,7 @@ impl Quake {
             [0.0, 0.0]
         };
         let shake = self.bp[0] * w * w * 0.16;
+        self.shape = shake.clamp(-3.0, 3.0);
         self.ag = shake.clamp(-3.0, 3.0) * self.env * GROUND;
         if self.jolt != 0.0 {
             // a tap's jolt: the ground lurches, and the storeys, left behind, sway the other way
@@ -534,11 +555,13 @@ impl Quake {
 
     fn record(&mut self, h: f32) {
         self.drum_at += h * 30.0;
+        // the pen draws the ground's swing at the joints' strain: the red lines are what they hold
+        let pen = (1.8 * self.shape / SHAPE).tanh() * self.danger();
         while self.drum_at >= 1.0 {
             self.drum_at -= 1.0;
             self.drum.rotate_left(1);
             if let Some(last) = self.drum.last_mut() {
-                *last = self.ag;
+                *last = pen;
             }
         }
     }
@@ -581,4 +604,4 @@ impl Quake {
 }
 
 /// One storey set back up each this long (s), in a rebuild.
-pub const REBUILD_STEP: f32 = 0.45;
+pub const REBUILD_STEP: f32 = 0.25;
