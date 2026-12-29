@@ -61,6 +61,8 @@ pub struct Go {
     pub phase: Phase,
     /// The water behind the jam: 0 its usual level, 1 the crest.
     pub level: f32,
+    /// The highest the water has stood this spring: the wet mark it leaves on the bank.
+    pub mark: f32,
     /// How far the flood has spread over the terrace from the breach (world).
     pub flood_r: f32,
     /// The current's surge as a released jam's water runs out (1 usual).
@@ -96,6 +98,7 @@ impl Go {
             ice,
             phase: Phase::Drift,
             level: 0.0,
+            mark: 0.0,
             flood_r: 0.0,
             surge: 1.0,
             charges: CHARGES,
@@ -143,6 +146,7 @@ impl Go {
         self.ice.spring(&self.river, seed, true);
         self.phase = Phase::Drift;
         self.level = 0.0;
+        self.mark = 0.0;
         self.flood_r = 0.0;
         self.surge = 1.0;
         self.charges = CHARGES;
@@ -235,11 +239,15 @@ impl Go {
         }
     }
 
-    /// The water: rising behind a held jam (slower as it spreads up the wider bank), falling once it runs.
+    /// The water: rising behind a held jam, fastest at first and slower as it spreads up the wider bank
+    /// (the river's flow stored over a growing area), falling once the jam runs.
     fn water(&mut self, dt: f32) {
         let flood = matches!(self.phase, Phase::Flood { .. });
         if self.backwater && self.held > 0.6 {
-            let rise = dt / self.river.hard.flood_s * ((self.held - 0.6) / 0.3).min(1.0);
+            // dL/dt = 0.9 / (flood_s (0.4 + L)): from the usual level to the crest in flood_s seconds
+            let spread = 0.4 + self.level.clamp(0.0, 1.0);
+            let rise =
+                dt * 0.9 / (self.river.hard.flood_s * spread) * ((self.held - 0.6) / 0.3).min(1.0);
             // with no charge left nothing can free the jam: the water comes up three times as fast, so a
             // lost spring isn't a long wait for what is already settled
             let spent = if self.charges == 0 && self.throws.is_empty() {
@@ -257,6 +265,7 @@ impl Go {
             self.level -= (dt * 0.3).min(self.level);
         }
         self.level = self.level.clamp(0.0, 1.25);
+        self.mark = self.mark.max(self.level.min(1.0));
         // the jam gives way: the water stored behind it rushes out and carries the ice
         if self.peak > 0.02 && self.held < 0.3 {
             self.events.push(Event::Freed { level: self.peak });
@@ -275,7 +284,19 @@ impl Go {
             self.events.push(Event::Topped);
             return;
         }
-        let gone = self.ice.to_come == 0 && self.ice.afloat() <= 2 && self.level < 0.2;
+        // won once the last of the spring's ice is in and too thin to jam again: less of it left above the
+        // narrows than it takes to bridge them
+        let n = self.river.narrows;
+        let floe = self.river.floe_r[1] * self.river.floe_r[1];
+        let above: f32 = self
+            .ice
+            .floes
+            .iter()
+            .filter(|f| !f.stranded && f.p[1] < n + 0.03 && f.p[1] > n - 0.6)
+            .map(|f| f.r * f.r)
+            .sum();
+        let above = above > 5.0 * floe || self.held > 0.3;
+        let gone = self.ice.to_come == 0 && !above && self.level < 0.2;
         if gone && self.throws.is_empty() {
             self.saved += 1;
             self.phase = Phase::Clear { t: 0.0 };

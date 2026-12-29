@@ -2,10 +2,10 @@
 //! its ice breaks upstream first and comes down onto a river still colder below; floes lodge at a narrows
 //! between the village's bank and an island, the ice behind piles up against them, the push of it all
 //! carried floe to floe along a few force chains (`ice.rs`), and the water behind the jam rises up the bank
-//! toward the village (`go.rs`). The sappers have three charges a spring: tap the floe the chain runs
+//! toward the village (`go.rs`). The sappers have three bundles of dynamite a spring: tap the floe the chain runs
 //! through and the jam goes in a rush; tap another and the charge is spent. If the water tops the crest it
-//! spreads silver among the houses and leaves floes in the streets, the jam gives way of itself, and the
-//! next spring begins, a little harder (`river.rs`).
+//! spreads among the houses and leaves floes in the streets, the jam gives way of itself, and the
+//! next spring begins, a little harder (`river.rs`). What stands up off the map is in `town.rs`.
 //!
 //! Drawn as Mikhail Tsekhanovsky's Pochta (Leningrad, 1929; its sound version, 1930, coloured by hand):
 //! flat marionettes, paper cut out and laid on the stand under the camera, moved between exposures
@@ -19,6 +19,7 @@ pub mod river;
 pub mod scene;
 pub mod sound;
 pub mod stand;
+pub mod town;
 
 use camera::{Camera, Projector};
 use go::{Event, Go, Phase, IRIS_S};
@@ -345,9 +346,9 @@ impl Toy for IceJam {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Each May the Lena's ice breaks upstream first and drifts north past Yakutsk, toward ice that still holds.",
-            "Floes lodge at a narrows. The push of all the ice behind runs through a few of them, along the dark ridges. The rules are above.",
-            "Which floe holds the jam? The one the ridges run through. Tap it before the water tops the bank. Three charges a spring.",
+            "Each May the Lena's ice jams at a narrows below Yakutsk, and the water climbs the bank behind it.",
+            "The push runs along the dark lines. Tap the floe they meet in: you have three bundles of dynamite.",
+            "The rules are above: what happens if you switch one off?",
         ]))
     }
 

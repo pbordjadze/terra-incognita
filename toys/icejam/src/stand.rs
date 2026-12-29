@@ -17,7 +17,7 @@ pub struct Vert {
     pub sheet: [f32; 2],
     /// The paper's grey (0 black, 1 white card), the ink drawn on it, the dye it will get, the seed.
     pub look: [f32; 4],
-    /// Alpha (a shadow's darkness), the sheen of wet things (water, a flood's silver).
+    /// Alpha (a shadow's darkness), the sheen of wet things (water, a flood).
     pub alpha: [f32; 2],
 }
 
@@ -63,6 +63,8 @@ pub struct Look {
     pub dye: Dye,
     pub seed: f32,
     pub sheen: f32,
+    /// Whether its cut edge shows: the paper's pale core catching the lamp along the edge toward it.
+    pub rim: bool,
 }
 
 impl Look {
@@ -73,10 +75,16 @@ impl Look {
             dye,
             seed,
             sheen: 0.0,
+            rim: true,
         }
     }
     pub fn wet(mut self, sheen: f32) -> Look {
         self.sheen = sheen;
+        self
+    }
+    /// A piece too small or thin to show its edge (a chip, a band of paint, a line).
+    pub fn flat(mut self) -> Look {
+        self.rim = false;
         self
     }
 }
@@ -107,6 +115,7 @@ pub struct Stand {
     pub shadow: [f32; 2],
     work: Vec<[f32; 2]>,
     moved: Vec<[f32; 2]>,
+    tri: Vec<u32>,
     open: Layer,
 }
 
@@ -126,6 +135,7 @@ impl Stand {
             shadow: [1.3 * ppp, 1.8 * ppp],
             work: Vec::with_capacity(MAX_CORNERS),
             moved: Vec::with_capacity(MAX_CORNERS),
+            tri: Vec::with_capacity(3 * MAX_CORNERS),
             open: Layer::default(),
         }
     }
@@ -164,10 +174,14 @@ impl Stand {
         lift: f32,
     ) {
         self.cut(outline, look.seed);
-        if self.work.len() < 3 || self.verts.len() + 2 * self.work.len() > MAX_VERTS {
+        if self.work.len() < 3 || self.verts.len() + 3 * self.work.len() > MAX_VERTS {
             return;
         }
         let pts = std::mem::take(&mut self.work);
+        // the outline's triangles, clipped once: its shadow and its rim are the same outline moved
+        let mut tri = std::mem::take(&mut self.tri);
+        tri.clear();
+        triangulate(&pts, 0, &mut tri);
         if lift > 0.0 {
             let off = [self.shadow[0] * lift, self.shadow[1] * lift];
             self.moved.clear();
@@ -175,12 +189,46 @@ impl Stand {
                 .extend(pts.iter().map(|p| [p[0] + off[0], p[1] + off[1]]));
             let moved = std::mem::take(&mut self.moved);
             let base = self.lay(&moved, origin, turn, look, 0.26);
-            triangulate(&moved, base, &mut self.sidx);
+            self.sidx.extend(tri.iter().map(|i| i + base));
             self.moved = moved;
         }
+        // (a small piece's edge is lost at phone size: only the bigger ones show it)
+        if look.rim && lift >= 0.5 && pts.len() >= 14 {
+            let base = self.rim(&pts, origin, turn, look);
+            self.idx.extend(tri.iter().map(|i| i + base));
+        }
         let base = self.lay(&pts, origin, turn, look, 1.0);
-        triangulate(&pts, base, &mut self.idx);
+        self.idx.extend(tri.iter().map(|i| i + base));
+        self.tri = tri;
         self.work = pts;
+    }
+
+    /// The cut edge of a lifted piece: under it, the same outline a little larger and moved toward the
+    /// lamps, in the paper's pale core (no dye), so a hairline of it shows along the lit edges as the
+    /// edge of a thick sheet does under the camera.
+    fn rim(&mut self, pts: &[[f32; 2]], origin: [f32; 2], turn: f32, look: Look) -> u32 {
+        let n = pts.len();
+        let out = if area(pts) > 0.0 { 1.0 } else { -1.0 };
+        let (grow, toward) = (0.55 * self.ppp, -0.6 * self.ppp);
+        self.moved.clear();
+        for i in 0..n {
+            let (a, b) = (pts[(i + n - 1) % n], pts[(i + 1) % n]);
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l = dx.hypot(dy).max(1e-4);
+            let (nx, ny) = (dy / l * out, -dx / l * out);
+            let p = pts[i];
+            self.moved
+                .push([p[0] + nx * grow + toward, p[1] + ny * grow + toward]);
+        }
+        let moved = std::mem::take(&mut self.moved);
+        let mut core = look;
+        core.tone = (look.tone + 0.3).clamp(0.82, 0.97);
+        core.dye = Dye::None;
+        core.ink = Ink::None;
+        core.sheen = 0.0;
+        let base = self.lay(&moved, origin, turn, core, 1.0);
+        self.moved = moved;
+        base
     }
 
     /// Lays a long strip between two edges given row by row (`left[i]` across from `right[i]`): a river's

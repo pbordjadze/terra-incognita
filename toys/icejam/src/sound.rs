@@ -9,8 +9,11 @@
 //! - the piano: while the ice drifts, a slow walking bass; while a jam holds, Deshevov's repeated notes,
 //!   faster and higher as the water climbs the bank; a run down the keyboard when the jam gives way; a
 //!   low cluster when the water tops the crest;
-//! - a charge: the fuse's hiss as it flies, then the crack and the boom and the clatter of the shards;
-//!   an empty hand is a dry knock; the steamer's whistle when the river is clear.
+//! - a charge: the fuse's hiss as it flies, then the crack and the boom and the clatter of the shards,
+//!   everything else ducking under it for a moment; an empty hand is a dry knock;
+//! - the town's alarm bell, rung once the water is well up the bank, faster as it nears the crest, and
+//!   silent when the river is free or the water is over; a low cluster and the rush when it tops the bank;
+//! - the steamer's whistle and a rising chord on the piano when the river is clear.
 //!
 //! Drawn from sines and noise here, not recorded.
 
@@ -142,6 +145,16 @@ struct Track {
     boom: (f32, f32, f32),
     clatter: f32,
     knock: f32,
+    /// Seconds since the last blast (the bed ducks under it).
+    hit: f32,
+    /// The alarm bell: its clock, the age of its last stroke, its partials' phases; whether it may ring.
+    bell_clock: f32,
+    bell_t: f32,
+    bell_ph: [f32; 4],
+    alarm: bool,
+    /// The chord of a clear river: notes still to come, and their clock.
+    rise: u32,
+    rise_t: f32,
     whistle: (f32, [f32; 2]),
     track: optical::Track,
     dc: OnePole,
@@ -177,6 +190,13 @@ impl Track {
             boom: (0.0, 1e9, 0.0),
             clatter: 1e9,
             knock: 1e9,
+            hit: 1e9,
+            bell_clock: 0.0,
+            bell_t: 1e9,
+            bell_ph: [0.0; 4],
+            alarm: true,
+            rise: 0,
+            rise_t: 0.0,
             whistle: (1e9, [0.0; 2]),
             track: optical::Track::new(4200.0, 0.006),
             dc: OnePole::default(),
@@ -208,6 +228,7 @@ impl Track {
             // a bigger floe booms lower
             self.boom = (0.0, 0.0, 70.0 - 160.0 * r.min(0.12));
             self.fuse = 1e9;
+            self.hit = 0.0;
         }
         if e.empty.take() > 0.0 {
             self.knock = 0.0;
@@ -215,20 +236,38 @@ impl Track {
         if e.freed.take() > 0.0 {
             self.run = 14;
             self.run_t = 0.0;
+            self.alarm = true;
         }
         if e.topped.take() > 0.0 {
+            // the bell's last stroke, then it stops: the water is over
+            self.bell_t = 0.0;
+            self.alarm = false;
             for s in [0.0, 1.0, 3.0, 6.0] {
                 self.strike(semis(ROOT, s), 0.9);
             }
         }
         if e.whistle.take() > 0.0 {
             self.whistle = (0.0, [0.0; 2]);
+            self.rise = 7;
+            self.rise_t = 0.0;
+            self.alarm = true;
         }
     }
 
     /// The piano's part this sample: the bass, the repeated notes, the run.
     fn piano(&mut self, held: f32, level: f32) {
         let sr = self.sr;
+        if self.rise > 0 {
+            self.rise_t += 1.0 / sr;
+            if self.rise_t > 0.16 {
+                self.rise_t = 0.0;
+                self.rise -= 1;
+                // up an E major chord, from the bass to the top
+                let up = [0.0, 7.0, 12.0, 16.0, 19.0, 24.0, 28.0][(6 - self.rise) as usize];
+                self.strike(semis(ROOT, 12.0 + up), 0.42);
+            }
+            return;
+        }
         if self.run > 0 {
             self.run_t += 1.0 / sr;
             if self.run_t > 0.055 {
@@ -292,9 +331,10 @@ impl Track {
             self.keys[k] = key;
         }
         let w = self.noise.white();
+        let mut bed = 0.0;
         // the ice grinding: floe on floe, a dry band of noise, uneven
         let band = self.grind_f.tick(w, 520.0 + 300.0 * grind, 0.5, sr).band;
-        y += band * grind * 0.5;
+        bed += band * grind * 0.5;
         // the creak of a loaded floe: a low buzz that sticks and slips
         self.groan_ph = settled((self.groan_ph + (62.0 + 30.0 * groan) / sr).fract());
         let saw = self.groan_ph * 2.0 - 1.0;
@@ -303,12 +343,17 @@ impl Track {
         } else {
             1.0
         };
-        y += self.groan_lp.low(saw * slip, 380.0, sr) * groan * 0.35;
+        bed += self.groan_lp.low(saw * slip, 380.0, sr) * groan * 0.35;
         // the water: a rumble as it rises behind the jam, a rush as it runs out
         let rum = self.rumble.low(w, 90.0, sr);
-        y += rum * (0.25 + 1.6 * level * held);
+        bed += rum * (0.15 + 1.5 * level * held);
         let rush = self.rush.tick(w, 900.0, 1.2, sr).band;
-        y += rush * surge * 0.22;
+        bed += rush * surge * 0.22;
+        // under a blast everything else drops away for a moment, so the blast is heard as a hit
+        let duck = 1.0 - 0.85 * fall(self.hit.min(10.0), 0.45);
+        self.hit += 1.0 / sr;
+        y = (y + bed) * duck;
+        y += self.bell(held, level);
         y += self.charge(w);
         // the steamer's whistle: two pipes a minor third apart, then off
         let (wt, ph) = &mut self.whistle;
@@ -325,6 +370,35 @@ impl Track {
         rest((y * 1.4).tanh() * 0.55)
     }
 
+    /// The town's alarm bell: once the water is a third of the way up the bank behind a held jam, a stroke
+    /// every two seconds, every third of a second near the crest. A bell's partials are not harmonic (its
+    /// hum, prime, minor third and fifth here), each ringing on at its own rate.
+    fn bell(&mut self, held: f32, level: f32) -> f32 {
+        let sr = self.sr;
+        if self.alarm && held > 0.5 && level > 0.3 {
+            let every = 2.2 - 1.9 * ((level - 0.3) / 0.65).clamp(0.0, 1.0);
+            self.bell_clock += 1.0 / sr;
+            if self.bell_clock > every {
+                self.bell_clock = 0.0;
+                self.bell_t = 0.0;
+            }
+        }
+        if self.bell_t > 3.0 {
+            return 0.0;
+        }
+        let mut y = 0.0;
+        for (k, (ratio, decay)) in [(0.5, 1.4), (1.0, 0.9), (1.19, 0.6), (1.5, 0.4)]
+            .iter()
+            .enumerate()
+        {
+            let ph = &mut self.bell_ph[k];
+            *ph = settled((*ph + 610.0 * ratio / sr).fract());
+            y += sine(*ph) * fall(self.bell_t, *decay) / (1.0 + k as f32 * 0.5);
+        }
+        self.bell_t += 1.0 / sr;
+        y * 0.16 * (self.bell_t / 0.002).min(1.0)
+    }
+
     /// A charge: its fuse, crack, boom and clatter.
     fn charge(&mut self, w: f32) -> f32 {
         let sr = self.sr;
@@ -335,14 +409,16 @@ impl Track {
             self.fuse += dt;
         }
         if self.crack < 0.1 {
-            y += w * fall(self.crack, 0.012) * 1.1;
+            y += w * fall(self.crack, 0.014) * 1.6;
             self.crack += dt;
         }
         let (ph, t, hz) = &mut self.boom;
         if *t < 1.6 {
             let f = *hz * (1.0 + 1.2 * fall(*t, 0.05));
             *ph = settled((*ph + f / sr).fract());
-            y += sine(*ph) * fall(*t, 0.35) * 0.9;
+            y += sine(*ph) * fall(*t, 0.45) * 1.2;
+            // the ground's thump under it
+            y += sine(settled((*t * 34.0).fract())) * fall(*t, 0.25) * 0.8;
             *t += dt;
         }
         if self.clatter < 0.8 {

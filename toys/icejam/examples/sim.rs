@@ -69,7 +69,7 @@ fn main() {
         } else {
             wait = 0.0;
         }
-        if wait > 6.0 && who != "none" && go.charges > 0 && go.throws.is_empty() {
+        if wait > 5.0 && who != "none" && go.charges > 0 && go.throws.is_empty() {
             play(&mut go, &who);
             wait = 0.0;
         }
