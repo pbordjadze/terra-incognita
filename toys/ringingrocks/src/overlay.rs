@@ -48,6 +48,8 @@ pub struct Stroke {
     pub t: f64,
     pub scale: f32,
     pub steel: bool,
+    /// it rang (the hammer jumps back off it) or thudded (the blow stops dead)
+    pub rings: bool,
 }
 
 /// A bruise on a ringer where the steel struck it (world).
@@ -271,7 +273,12 @@ pub fn stroke(p: &mut Painter, v: &View, k: &Stroke, t: f64) {
     }
     // the hammer is in your hand near the lens: its size the screen's, whatever the stone's distance
     let s = v.size[1].min(v.size[0] * 2.0) * 0.55;
-    let lift = (age / 0.45).powf(0.6);
+    // off a ringer the hammer springs back at once; on a dead rock it stops on the stone, then is lifted
+    let lift = if k.rings {
+        (age / 0.45).powf(0.6)
+    } else {
+        ((age - 0.12) / 0.33).max(0.0).powf(1.5) * 0.6
+    };
     // the handle comes up from the bottom right, toward the stone
     let from = [v.size[0] * 0.92, v.size[1] * 1.05];
     let d = [k.at[0] - from[0], k.at[1] - from[1]];

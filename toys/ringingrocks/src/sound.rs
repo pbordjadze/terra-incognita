@@ -96,8 +96,8 @@ impl Line {
     }
 }
 
-/// The most lines a strike sounds: eight modes, three lines each.
-const MAX_LINES: usize = 24;
+/// The most lines a strike sounds: eight modes, three lines each, the steel's chink and the body's thump.
+const MAX_LINES: usize = 28;
 const MAX_NOTES: usize = 16;
 
 struct Note {
@@ -222,7 +222,7 @@ impl World {
             horn: [
                 Biquad::peak(640.0, 2.2, 3.5, rate),
                 Biquad::peak(1500.0, 2.8, 4.0, rate),
-                Biquad::peak(3100.0, 3.0, 3.0, rate),
+                Biquad::peak(3100.0, 3.0, 1.5, rate),
             ],
             hp: Biquad::highpass(170.0, 0.7, rate),
             lp: [
@@ -359,17 +359,7 @@ impl Voice {
                 len += 1;
             }
         }
-        // the hammer's own steel: a short chink high up
-        if s.steel && len + 2 <= MAX_LINES {
-            for (r, a) in [(5630.0, 0.10), (8240.0, 0.06)] {
-                if r < 0.42 * rate {
-                    let ph = self.noise() * 3.1;
-                    lines[len] =
-                        Line::new(r * (1.0 + 0.01 * self.noise()), a * vel, 0.022, rate, ph);
-                    len += 1;
-                }
-            }
-        }
+        len = self.extras(&s, vel, &mut lines, len);
         // a fresh note ducks the others a little, so a storm of strikes never piles up
         for n in &mut self.notes {
             n.gain *= 0.82;
@@ -398,6 +388,38 @@ impl Voice {
             self.notes.swap_remove(old);
         }
         self.notes.push(note);
+    }
+
+    /// The lines every blow adds to its rock's modes: the steel's chink and the block's thump.
+    fn extras(
+        &mut self,
+        s: &Strike,
+        vel: f32,
+        lines: &mut [Line; MAX_LINES],
+        mut len: usize,
+    ) -> usize {
+        let rate = self.rate;
+        // the hammer's own steel: a short chink high up
+        if s.steel && len + 2 <= MAX_LINES {
+            for (r, a) in [(5630.0, 0.10), (8240.0, 0.06)] {
+                if r < 0.42 * rate {
+                    let ph = self.noise() * 3.1;
+                    lines[len] =
+                        Line::new(r * (1.0 + 0.01 * self.noise()), a * vel, 0.022, rate, ph);
+                    len += 1;
+                }
+            }
+        }
+        // the whole block knocked on the rocks it rests on: a low, short thump under every blow, the heavier
+        // the lower; all a dead rock has besides its knock, under a ringer's bell only a touch
+        if len < MAX_LINES {
+            let f = (s.freq * 0.13).clamp(140.0, 360.0);
+            let (a, tau) = if s.ring { (0.15, 0.03) } else { (0.55, 0.045) };
+            let ph = self.noise() * 3.1;
+            lines[len] = Line::new(f, a * vel.sqrt(), tau, rate, ph);
+            len += 1;
+        }
+        len
     }
 
     /// The place's own sounds for one sample.

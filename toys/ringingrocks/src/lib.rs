@@ -38,7 +38,10 @@ const FPS: f64 = 40.0;
 /// The loop: a 50 ft band of 16 frames a foot (frames).
 const LOOP: f64 = 800.0;
 
-pub const RULES: [&str; 3] = ["Free to ring", "Steel hammer", "Ott's chisel"];
+pub const RULES: [&str; 3] = ["Free to ring", "Steel hammer", "Chipped in tune"];
+
+/// The most chips and specks of dust in the air at once.
+const MOTES: usize = 192;
 
 /// A rock ringing now, for the shiver: which, how far it moves at first (cast px), when, how long.
 #[derive(Clone, Copy, Debug)]
@@ -97,7 +100,7 @@ const DEVELOP: &str = include_str!("develop.wgsl");
 const FILM: &str = include_str!("film.wgsl");
 
 /// The cast's size for a screen: about two fifths of its pixels across, at most 560 wide.
-fn cast_size(size: [u32; 2]) -> [u32; 2] {
+pub fn cast_size(size: [u32; 2]) -> [u32; 2] {
     let w = ((size[0] as f32 * 0.42).round() as u32).clamp(8, 560);
     let h = ((w as f32 * size[1] as f32 / size[0].max(1) as f32).round() as u32).clamp(8, 1400);
     [w, h]
@@ -207,7 +210,7 @@ impl RingingRocks {
         });
         if rings {
             // the shiver in the cast's pixels, and how long the rock rings
-            let amp = (1.6 + 1.2 * vel) * (s / 120.0).clamp(0.6, 1.6);
+            let amp = (2.2 + 1.6 * vel) * (s / 120.0).clamp(0.6, 1.6);
             self.ringing.retain(|g| g.rock != k);
             if self.ringing.len() >= 12 {
                 self.ringing.remove(0);
@@ -226,17 +229,27 @@ impl RingingRocks {
             }
         }
         // chips of rind from steel on a ringer, a puff of dust from a dead one or a mallet
-        let n = if rings && steel { 9 } else { 6 };
+        let n = if rings && steel { 9 } else { 10 };
         for i in 0..n {
-            let a = self.rng.range(-2.6, -0.5);
-            let sp = self.rng.range(0.6, 1.6) * s;
+            // a dead rock's blow knocks its dust out low and wide; a ringer's throws chips up
+            let (a, sp) = if rings {
+                (self.rng.range(-2.6, -0.5), self.rng.range(0.6, 1.6) * s)
+            } else {
+                (self.rng.range(-3.3, 0.2), self.rng.range(0.25, 0.9) * s)
+            };
             let dust = !(rings && steel) || i == 0;
-            if self.motes.len() < 96 {
+            if self.motes.len() < MOTES - 24 {
                 self.motes.push(Mote {
                     p: q,
                     v: [a.cos() * sp, a.sin() * sp],
                     age: 0.0,
-                    life: if dust { 1.1 } else { 0.5 },
+                    life: if dust && !rings {
+                        1.6
+                    } else if dust {
+                        1.1
+                    } else {
+                        0.5
+                    },
                     size: if dust {
                         0.06 * s + 3.0
                     } else {
@@ -256,6 +269,7 @@ impl RingingRocks {
                 t: self.t,
                 scale: s,
                 steel,
+                rings,
             });
         }
         self.fresh = true;
@@ -344,6 +358,47 @@ impl RingingRocks {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
+    /// A ringing rock shakes dust and flakes of lichen off its top edge as long as it rings: specks falling
+    /// down its sides, so a singer is seen singing all through its ring, and a dead rock never does.
+    fn sift(&mut self, dt: f32) {
+        if self.still {
+            return;
+        }
+        let v = self.view();
+        for i in 0..self.ringing.len() {
+            let g = self.ringing[i];
+            let age = (self.t - g.t) as f32;
+            let amp = g.amp * (-age / (g.tau * 0.8)).exp();
+            let n = amp * dt * 28.0;
+            let mut count = n.floor() as usize + (self.rng.f() < n.fract()) as usize;
+            while count > 0 && self.motes.len() < MOTES {
+                count -= 1;
+                let r = self.field.rocks[g.rock];
+                let th = self.rng.range(0.0, std::f32::consts::TAU);
+                let (a, b) = (th.cos() * r.r[0] * 0.92, th.sin() * r.r[2] * 0.92);
+                let (sn, cs) = (r.cs[0], r.cs[1]);
+                let p = [
+                    r.c[0] + cs * a + sn * b,
+                    r.c[1] + r.r[1] * 0.45,
+                    r.c[2] - sn * a + cs * b,
+                ];
+                if let Some((q, sc)) = v.at(p) {
+                    self.motes.push(Mote {
+                        p: q,
+                        v: [
+                            self.rng.range(-0.1, 0.1) * sc,
+                            self.rng.range(0.0, 0.2) * sc,
+                        ],
+                        age: 0.0,
+                        life: 0.8,
+                        size: 0.012 * sc + 1.4,
+                        dust: false,
+                    });
+                }
+            }
+        }
+    }
+
     /// A ringer near the bottom of the screen (points), for the plans and the demo.
     fn ringer_pt(&self, ring: bool) -> [f64; 2] {
         let v = self.view();
@@ -398,7 +453,7 @@ impl Toy for RingingRocks {
             on: [true; 3],
             fingers: Vec::with_capacity(10),
             ringing: Vec::with_capacity(12),
-            motes: Vec::with_capacity(96),
+            motes: Vec::with_capacity(MOTES),
             strokes: Vec::with_capacity(8),
             bruises: Vec::with_capacity(160),
             played: -100.0,
@@ -562,6 +617,7 @@ impl Toy for RingingRocks {
             }
         }
         self.motes.retain(|m| m.age < m.life);
+        self.sift(dt);
         self.strokes.retain(|k| t - k.t < 0.4);
         self.ringing.retain(|g| ((t - g.t) as f32) < g.tau * 4.0);
         let frame = (t * if self.still { FPS / 4.0 } else { FPS }).floor() as i64;
@@ -671,8 +727,8 @@ impl Toy for RingingRocks {
         Some(info::Rules::lines(&[
             "At Ringing Rocks Park in Pennsylvania, about a third of the boulders ring like bells under a hammer. The rest go thud.",
             "Why? No one is sure: stress locked in the stone, perhaps, and each must rest free on the rocks below it.",
-            "The rules are above.",
             "Tap a rock to strike it. Drag to run the hammer across them. Hold one to quiet it.",
+            "The rules are above.",
         ]))
     }
 

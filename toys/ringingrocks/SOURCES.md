@@ -43,7 +43,7 @@ reproduces the textbook T2 = 2.501 and S2 = 2.640 at Poisson's ratio 0.25. c_s =
 chosen between the Karoo dolerite cores (Vp 5105, Vs 2718 m/s, 2.95 g/cm³, a borehole
 study on core.ac.uk whose PDF refused this session's fetch: from a search summary, not quoted) and Birch's diabase, which
 Christensen (1968) gives as faster than basalt at pressure; open microcracks near the surface slow a rock,
-so the lower end. The ringers' pitches come out 1.07 to 2.84 kHz. Ott's chisel (a switch) raises each ringer, as
+so the lower end. The ringers' pitches come out 1.07 to 2.84 kHz. "Chipped in tune" (a switch, after Ott's chisel) raises each ringer, as
 chipping only can, to the next note of a major pentatonic on D: the scale is invented (Ott's tunes are not
 recorded; "Home Sweet Home" is not pentatonic). "Free to ring" off makes every rock act wedged (its modes
 choked in about 15 ms), as McLaurin says. The man in the bowler is invented, after Ott; he plays phrases
