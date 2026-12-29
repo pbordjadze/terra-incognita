@@ -34,9 +34,14 @@ pub const PLACE: (f64, f64) = (-60.05, -3.2);
 pub const SEED: u64 = 0x1932_0730;
 /// Drawings a second: the studio's animation on twos, under a 24-frame camera.
 const DRAWINGS: f64 = 12.0;
-/// A tap: quicker than this, and moving less than this many points.
-const TAP_S: f64 = 0.5;
-const TAP_PT: f64 = 16.0;
+/// A touch moves on the nearest flower this near (points) when it misses every one.
+const NEAR_PT: f32 = 120.0;
+/// The rings a finger leaves: where it goes down, and along its wake every so many points (m, pt).
+const DROP_M: f32 = 0.35;
+const WAKE_M: f32 = 0.2;
+const WAKE_PT: f64 = 22.0;
+/// The least size of a finger's ring on the glass (points).
+const RING_PT: f32 = 26.0;
 /// Run ahead this far before the first frame, so a flower is already opening.
 const AHEAD_S: f32 = 3.2;
 
@@ -63,9 +68,8 @@ pub fn light(clock: f32) -> [f32; 3] {
 
 struct Finger {
     id: u64,
-    down: [f64; 2],
-    t: f64,
-    moved: f64,
+    /// where the finger last left a ring in its wake (pt)
+    wake: [f64; 2],
 }
 
 pub struct Victoria {
@@ -108,20 +112,87 @@ impl Victoria {
     }
 
     fn tap(&mut self, ctx: &mut Ctx, q: [f32; 2]) {
-        if let Some(i) = self.flower_at(q) {
-            if self.life.nudge(i) {
-                ctx.haptic();
-                return;
+        // the flower under the finger: moved on, or hurried along if it is already on its way; else the
+        // nearest that can be moved on (a bud is a small mark to hit)
+        let under = self.flower_at(q);
+        let moved = match under {
+            Some(i) if self.life.can_nudge(i) => self.life.nudge(i).then_some(i),
+            Some(i) => self.life.hurry(i).then_some(i),
+            None => None,
+        };
+        let moved = moved.or_else(|| {
+            self.flower_near(q, NEAR_PT * self.ppp as f32)
+                .filter(|&i| self.life.nudge(i))
+        });
+        if let Some(i) = moved {
+            // the flower stirs as it starts: a ring from its stem
+            let c = self.life.centre(i);
+            self.ripples.push(Ripple {
+                x: c[0],
+                z: c[2],
+                age: 0.0,
+                size: 0.45,
+                ink: 1.8,
+            });
+            ctx.haptic();
+        }
+    }
+
+    /// The nearest flower a tap can move on, within `reach` pixels of `q`.
+    fn flower_near(&self, q: [f32; 2], reach: f32) -> Option<usize> {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, f) in self.life.flowers.iter().enumerate() {
+            if !f.shown() || !self.life.can_nudge(i) {
+                continue;
+            }
+            let c = self.life.centre(i);
+            let Some(p) = self.cam.project([c[0], c[1] + 0.06, c[2]]) else {
+                continue;
+            };
+            // over the horizon, the flower below the finger: nearest across
+            let d = if q[1] < self.cam.horizon {
+                (q[0] - p[0]).abs()
+            } else {
+                (q[0] - p[0]).hypot((q[1] - p[1]) * 1.3)
+            };
+            if d < reach && best.is_none_or(|(_, b)| d < b) {
+                best = Some((i, d));
             }
         }
-        // the water: a drop, and its ring
-        if let Some(w) = self.cam.water(q) {
+        best.map(|b| b.0)
+    }
+
+    /// A finger in the water at `q` (px): a ring, and with `drop` the drop's note. On a pad, the ring
+    /// spreads from the pad's rim nearest the finger, where the pressed pad stirs the water.
+    fn splash(&mut self, q: [f32; 2], size: f32, drop: bool) {
+        let Some(mut w) = self.cam.water(q) else {
+            return;
+        };
+        if let Some(p) = self.pads.iter().find(|p| (w[0] - p.x).hypot(w[1] - p.z) < p.r) {
+            let (dx, dz) = (w[0] - p.x, w[1] - p.z);
+            let d = dx.hypot(dz).max(1e-3);
+            w = [p.x + dx / d * p.r * 1.02, p.z + dz / d * p.r * 1.02];
+        }
+        // never smaller on the glass than a fingertip, however far out on the lake
+        let size = size.max(RING_PT * self.ppp as f32 / self.cam.scale(w[1]));
+        self.ripples.push(Ripple {
+            x: w[0],
+            z: w[1],
+            age: 0.0,
+            size,
+            ink: if drop { 2.6 } else { 1.8 },
+        });
+        if drop {
+            // and a second, inner ring behind it, as an effects animator draws a drop
             self.ripples.push(Ripple {
                 x: w[0],
                 z: w[1],
                 age: 0.0,
-                size: 0.1,
+                size: size * 0.55,
+                ink: 2.0,
             });
+        }
+        if drop {
             self.drops += 1;
             self.sound.cue(sound::Cue::Drop(
                 [0, 2, 4, 2, 1, 3][self.drops as usize % 6],
@@ -183,6 +254,7 @@ impl Victoria {
                         z: c[2],
                         age: 0.0,
                         size: 0.4,
+                        ink: 1.0,
                     });
                     self.sound.cue(if matches!(e, Event::Sinks(_)) {
                         sound::Cue::Sink
@@ -279,25 +351,31 @@ impl Toy for Victoria {
                 if self.finger.is_none() {
                     self.finger = Some(Finger {
                         id: e.id,
-                        down: [e.x, e.y],
-                        t: e.t,
-                        moved: 0.0,
+                        wake: [e.x, e.y],
                     });
+                    // the finger meets the water at once: a drop's ring, and the flower it meant moves on
+                    let k = ctx.ppp as f32;
+                    let q = [e.x as f32 * k, e.y as f32 * k];
+                    self.splash(q, DROP_M, true);
+                    self.tap(ctx, q);
                 }
             }
             Phase::Move => {
+                let mut wake = None;
                 if let Some(f) = self.finger.as_mut().filter(|f| f.id == e.id) {
-                    f.moved = f.moved.max((e.x - f.down[0]).hypot(e.y - f.down[1]));
+                    // drawn through the water, it leaves a wake of rings
+                    if (e.x - f.wake[0]).hypot(e.y - f.wake[1]) > WAKE_PT {
+                        f.wake = [e.x, e.y];
+                        wake = Some(f.wake);
+                    }
+                }
+                if let Some(at) = wake {
+                    let k = ctx.ppp as f32;
+                    self.splash([at[0] as f32 * k, at[1] as f32 * k], WAKE_M, false);
                 }
             }
             Phase::Up | Phase::Cancel => {
-                let Some(f) = self.finger.take_if(|f| f.id == e.id) else {
-                    return;
-                };
-                if e.phase == Phase::Up && e.t - f.t < TAP_S && f.moved < TAP_PT {
-                    let k = ctx.ppp as f32;
-                    self.tap(ctx, [f.down[0] as f32 * k, f.down[1] as f32 * k]);
-                }
+                self.finger.take_if(|f| f.id == e.id);
             }
         }
     }

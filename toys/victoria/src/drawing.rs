@@ -20,6 +20,8 @@ pub struct Ripple {
     pub z: f32,
     pub age: f32,
     pub size: f32,
+    /// how heavy its line is (1 for the lily's own rings; a finger's drop is drawn bolder)
+    pub ink: f32,
 }
 
 /// A gold sparkle at the edge of a fill: where (pixels), how old (seconds), how big.
@@ -423,7 +425,7 @@ impl Scene<'_> {
         if ring.len() > 8 {
             sheet.fill(&ring, shadow, None);
         }
-        self.ring(sheet, [c[0], c[2]], rad * 1.12, 0.45, f.seed);
+        self.ring(sheet, [c[0], c[2]], rad * 1.12, 0.45, f.seed, 1.0);
     }
 
     /// One band of paint on the water from x0 to x1 at y, broken where a pad lies.
@@ -459,12 +461,12 @@ impl Scene<'_> {
             return;
         }
         let rad = r.size * (0.15 + 1.1 * u.sqrt());
-        self.ring(sheet, [r.x, r.z], rad, u, r.x * 7.0);
+        self.ring(sheet, [r.x, r.z], rad, u, r.x * 7.0, r.ink);
     }
 
     /// A ring on the water, lying flat: an effects line, painted, not inked, fuller on its far side where
     /// it catches the sky, thinner and more broken as `u` (its age, 0..1) grows.
-    fn ring(&self, sheet: &mut Sheet, at: [f32; 2], rad: f32, u: f32, seed: f32) {
+    fn ring(&self, sheet: &mut Sheet, at: [f32; 2], rad: f32, u: f32, seed: f32, ink: f32) {
         let Some(c) = self.cam.project([at[0], 0.0, at[1]]) else {
             return;
         };
@@ -487,7 +489,7 @@ impl Scene<'_> {
             let a1 = (i + 1) as f32 / n as f32 * std::f32::consts::TAU;
             // screen y grows downward: the far side is the top, sin < 0
             let far = 0.5 - 0.25 * (a0.sin() + a1.sin());
-            let w = hw * (0.25 + 1.5 * far * far);
+            let w = ink * hw * (0.25 + 1.5 * far * far);
             let p = |a: f32| [c[0] + rx * a.cos(), c[1] + ry * a.sin()];
             sheet.ink(&[p(a0), p(a1)], false, col, &|_| w);
         }
