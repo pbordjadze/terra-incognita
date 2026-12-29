@@ -513,7 +513,8 @@ impl Duet {
 }
 
 /// The phrase of `part` nearest song time `a` (a stray still sounds like that part's phrase).
-fn nearest_k(plan: &Plan, part: Part, a: f64) -> usize {
+/// The cycle position (0..4) of `part`'s slot nearest song time `a`.
+pub fn nearest_k(plan: &Plan, part: Part, a: f64) -> usize {
     let c = (a / plan.period()).floor().max(0.0) as usize * 4;
     let ks: [usize; 2] = if part == Part::She { [0, 2] } else { [1, 3] };
     ks.into_iter()

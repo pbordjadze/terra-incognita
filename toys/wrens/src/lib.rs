@@ -147,7 +147,9 @@ impl Wrens {
                 });
             }
         }
-        let due = (((st - over - 0.9) / 0.09).floor() + 1.0).clamp(0.0, self.count as f64) as u32;
+        // a step each, slow enough to see each cycle light, quick enough for a long song to finish
+        let step = (1.4 / self.count.max(1) as f64).min(0.2);
+        let due = (((st - over - 0.9) / step).floor() + 1.0).clamp(0.0, self.count as f64) as u32;
         while self.ticked < due {
             let f = 990.0 * 2f32.powf(self.ticked as f32 / 12.0);
             self.sound.hit(sound::Hit::Phrase {
@@ -178,57 +180,40 @@ impl Wrens {
         }
     }
 
-    /// The count's brightness: after a song, until the next.
-    fn tally_light(&self) -> f64 {
-        let s = &self.duet.song;
-        let Some(over) = s.over_at() else {
-            return 0.0;
-        };
-        if self.closed != s.plan.id {
-            return 0.0;
-        }
-        let since = self.duet.now(self.t) - s.plan.t0 - over;
-        smooth((since - 0.5) / 0.3) * (1.0 - smooth((since - REST + 0.5) / 0.4)) * 0.9
-    }
-
-    /// Friends' phrases as they come in: a ring opening on the diagonal where they sang.
+    /// Friends' phrases as they come in: the phrase they sang flashes where they sang it, in their part's
+    /// own form (her sail solid, his harp's strings), bright and wide, and is gone in under a second.
     fn marks(&mut self, win: &Window) {
         let songs = [Some(&self.duet.song), self.duet.prev.as_ref()];
+        let base = 1.6 * self.ppp;
         for m in &self.duet.marks {
             let age = self.t - m.t;
-            if !(0.0..0.8).contains(&age) {
+            if !(0.0..0.7).contains(&age) {
                 continue;
             }
             let Some(s) = songs.iter().flatten().find(|s| s.plan.id == m.n) else {
                 continue;
             };
-            let u = self.view.u(win, s.plan.t0 + m.a);
-            if !(0.0..1.0).contains(&u) {
-                continue;
-            }
-            let side = if m.part == Part::She { 1.0 } else { -1.0 };
-            let c = self.view.at(u, side * self.view.rise * 0.12);
-            let r = self.ppp * (5.0 + 34.0 * age);
-            let fade = (1.0 - age / 0.8).powi(2);
-            let at = [c[0] as f32, c[1] as f32];
-            self.painter.glow_ring(
-                at,
-                r as f32,
-                (1.8 * self.ppp) as f32,
-                1.0,
-                [1.0, 0.0, 0.0, fade as f32],
+            let k = duet::nearest_k(&s.plan, m.part, m.a);
+            let fade = (1.0 - age / 0.7).powi(2);
+            let cut = sheet::Cut {
+                bright: fade,
+                r: base * (1.0 + 1.6 * fade),
+                upto: f64::INFINITY,
+                double: false,
+                fill: 0.85 * fade,
+                grow: 1.0 + 0.35 * fade,
+            };
+            sheet::phrase(
+                &mut self.painter,
+                &mut self.pieces,
+                &self.view,
+                win,
+                &s.plan,
+                k,
+                s.plan.t0 + m.a,
+                s.plan.dur(k),
+                cut,
             );
-            // the moment it came: a spark where they sang
-            let spark = (1.0 - age / 0.25).max(0.0);
-            if spark > 0.0 {
-                self.painter.glow(
-                    at,
-                    at,
-                    (6.0 * self.ppp) as f32,
-                    (3.0 * self.ppp) as f32,
-                    [1.0, 0.0, 0.0, spark as f32],
-                );
-            }
         }
     }
 
@@ -248,6 +233,7 @@ impl Wrens {
             double,
             mine: self.duet.cast.me.map(Part::i),
             fade: 0.45,
+            counted: 0,
         };
         if let Some(prev) = &self.duet.prev {
             sheet::song(
@@ -262,6 +248,9 @@ impl Wrens {
         }
         show.flare = self.flare();
         show.fade = 0.0;
+        if self.closed == self.duet.song.plan.id {
+            show.counted = self.ticked;
+        }
         let s = &self.duet.song;
         sheet::song(
             &mut self.painter,
@@ -274,25 +263,15 @@ impl Wrens {
         );
         sheet::diagonal(&mut self.painter, &self.view, self.view.u(&win, now));
         self.marks(&win);
-        let light = self.tally_light();
-        sheet::tally(
-            &mut self.painter,
-            &self.view,
-            self.ticked,
-            self.duet.best,
-            light,
-        );
         for i in 0..4 {
             let q: Perch = self.view.perch(i / 2, i % 2);
             let place = self.stage.places[i];
             if let Some(old) = place.old {
-                let pose = self
-                    .stage
-                    .pose(i / 2, old, place.old_mine, place.out, self.t);
+                let pose = self.stage.pose(i / 2, old, place.out, self.t);
                 wren::wren(&mut self.pieces, &mut self.work, &q, &pose);
             }
             if let Some(who) = place.who {
-                let pose = self.stage.pose(i / 2, who, place.mine, place.here, self.t);
+                let pose = self.stage.pose(i / 2, who, place.here, self.t);
                 wren::wren(&mut self.pieces, &mut self.work, &q, &pose);
             }
         }
@@ -514,10 +493,10 @@ impl Toy for Wrens {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Plain-tailed wrens in the bamboo at Yanayacu, in Ecuador's cloud forest, sing in pairs. Which one is singing?",
-            "Both. She sings two phrases of each cycle and he the two between, so close it sounds like one bird. The song ends when he stops.",
-            "The rules are above.",
-            "Alone you sing hers, the solid shapes above the slanting line: tap as the bright mark sliding along it meets each one. A friend sings his, the striped ones.",
+            "Plain-tailed wrens in Ecuador's cloud forest sing in pairs. Which one is singing?",
+            "Both: she sings the solid shapes, he the striped ones between, so close it sounds like one bird.",
+            "Tap as the light on the slanting line meets your bird's shapes.",
+            "The rules are above. What if they didn't take turns?",
         ]))
     }
 

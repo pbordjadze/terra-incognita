@@ -307,6 +307,8 @@ pub struct Cut {
     /// how bright the part's own form under the line: her phrases a solid sail down to the diagonal, his
     /// a harp of strings (two of the film's kinds of form)
     pub fill: f64,
+    /// how far out from the diagonal the line goes, as a share of its usual height
+    pub grow: f64,
 }
 
 /// One phrase's line: slot position `k` of the song `plan`, from song time `start` (shared clock) for
@@ -343,7 +345,7 @@ pub fn phrase(
         }
         let height = ((pitch_at(&pitch, f) / LOW).ln() / span).clamp(0.05, 1.0) as f64;
         let env = (std::f64::consts::PI * f).sin().max(0.0).powf(0.55);
-        let q = v.at(u, side * v.rise * (0.2 + 0.8 * height) * env);
+        let q = v.at(u, side * v.rise * (0.2 + 0.8 * height) * env * cut.grow);
         edge[m] = q;
         base[m] = v.at(u, side * 1.5 * v.ppp);
         m += 1;
@@ -394,6 +396,8 @@ pub struct Show {
     pub double: [bool; 2],
     pub mine: Option<usize>,
     pub fade: f64,
+    /// how many of the song's cycles sung as one bird are counted out so far: each lights up in turn
+    pub counted: u32,
 }
 
 /// The song's lines: the score ahead faint, each sung phrase cut as it was sung (a person's clean through,
@@ -412,8 +416,21 @@ pub fn song(
     let r = 1.6 * v.ppp;
     let flare = show.flare;
     let keep = 1.0 - show.fade.clamp(0.0, 1.0);
+    let close = plan.close() as f32;
+    let mut rank = 0u32;
+    let mut lit = false;
     for (i, slot) in s.slots.iter().enumerate() {
         let k = i % 4;
+        if k == 0 {
+            // a cycle sung as one bird, lit as the count reaches it
+            let one = s.slots.get(i..i + 4).is_some_and(|c| {
+                c.iter()
+                    .all(|x| matches!(x, Slot::Sung(e, _) if e.abs() <= close))
+            });
+            lit = one && rank < show.counted;
+            rank += u32::from(one);
+        }
+        let lit_up = if lit { 0.45 } else { 0.0 };
         let at = plan.t0 + plan.at(i);
         let dur = plan.dur(i);
         let u = v.u(win, at);
@@ -426,11 +443,12 @@ pub fn song(
                 let mine = *who == Who::Me;
                 let lit = if person { 1.0 } else { 0.85 };
                 let c = Cut {
-                    bright: (lit + 0.3 * flare).min(1.0) * keep,
+                    bright: (lit + 0.3 * flare + lit_up).min(1.0) * keep,
                     r: if mine { r * 1.25 } else { r } * (1.0 + 0.35 * flare),
                     upto: now,
                     double: show.double[k % 2],
-                    fill: (if person { 0.34 } else { 0.2 } + 0.3 * flare) * keep,
+                    fill: (if person { 0.34 } else { 0.2 } + 0.3 * flare + 0.3 * lit_up) * keep,
+                    grow: 1.0 + 0.12 * lit_up,
                 };
                 phrase(p, cuts, v, win, plan, k, at + *e as f64, dur, c);
                 continue;
@@ -443,6 +461,7 @@ pub fn song(
                     upto: f64::INFINITY,
                     double: false,
                     fill: if ahead { 0.07 } else { 0.03 },
+                    grow: 1.0,
                 }
             }
             // a hole, the score's line still faintly there
@@ -452,6 +471,7 @@ pub fn song(
                 upto: f64::INFINITY,
                 double: false,
                 fill: 0.0,
+                grow: 1.0,
             },
         };
         phrase(p, cuts, v, win, plan, k, at, dur, cut);
@@ -464,6 +484,7 @@ pub fn song(
             upto: now,
             double: false,
             fill: 0.0,
+            grow: 1.0,
         };
         phrase(
             p,
@@ -476,26 +497,5 @@ pub fn song(
             plan.dur(k) * 0.6,
             cut,
         );
-    }
-}
-
-/// The count of a song: a short cut for each cycle sung as one bird, laid in one by one (`shown` of them so
-/// far), along the foot of the sheet; a longer one marks the best yet.
-pub fn tally(p: &mut Painter, v: &View, shown: u32, best: u32, bright: f64) {
-    if bright <= 0.0 {
-        return;
-    }
-    let y = v.h * 0.935;
-    let step = v.w * 0.026;
-    let x0 = v.w * 0.08;
-    let h = v.h * 0.018;
-    let r = 1.4 * v.ppp;
-    for i in 0..shown.min(crate::song::MOST_CYCLES) {
-        let x = x0 + step * i as f64;
-        light(p, [x, y - h], [x, y], r, bright);
-    }
-    if best > 0 {
-        let x = x0 + step * (best.min(crate::song::MOST_CYCLES) - 1) as f64;
-        light(p, [x, y + h * 0.6], [x, y + h * 1.3], r * 0.7, bright * 0.6);
     }
 }

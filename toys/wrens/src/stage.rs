@@ -1,8 +1,9 @@
-//! Who sits where on the sheet, and how each wren is posed. Each part has two perches (the first nearer
-//! the middle). A person who sings a part (you, or a friend on their phone) sits on its first perch, cut
-//! clean through; while the wild bird still sings that part (a friend come in but not yet singing), it
-//! sits beside them under its tissue, and when they take the part it is lifted off the sheet. A friend who
-//! leaves is lifted off, and the wild bird laid back in its place: every coming and going is seen.
+//! Who sits where on the sheet, and how each wren is posed. Each part has one wren on its perch (and a
+//! second perch, further out, for a second person of that sex: two sing in unison). A person in the room
+//! takes their part's perch as they come, the wild bird lifted off as they are laid in, cut clean through;
+//! until they sing, the part's phrases still come from that perch, so a part never has two wrens. A friend
+//! who leaves is lifted off, and the wild bird laid back in its place: every coming and going is one swap,
+//! seen.
 
 use crate::duet::{Duet, Sing};
 use crate::song::{Part, Who};
@@ -19,10 +20,8 @@ pub enum Occ {
 pub struct Place {
     pub who: Option<Occ>,
     pub here: f64,
-    pub mine: bool,
     /// the one lifted off as this one came, and how far on it still is
     pub old: Option<Occ>,
-    pub old_mine: bool,
     pub out: f64,
 }
 
@@ -46,15 +45,14 @@ impl Default for Stage {
 
 impl Stage {
     /// Who should sit where now.
-    fn want(d: &Duet) -> [(Option<Occ>, bool); 4] {
-        let mut want = [(None, false); 4];
+    fn want(d: &Duet) -> [Option<Occ>; 4] {
+        let mut want = [None; 4];
         for (p, part) in [Part::She, Part::He].into_iter().enumerate() {
             let mut people = [None::<Option<u8>>; 2];
             let mut n = 0;
             if d.here.is_empty() {
                 if d.cast.me == Some(part) {
                     people[0] = Some(None);
-                    n = 1;
                 }
             } else {
                 for s in d.here.iter().copied().filter(|s| Part::of_seat(*s) == part) {
@@ -64,40 +62,29 @@ impl Stage {
                     }
                 }
             }
-            let mine = |s: Option<u8>| s.is_none() || s == d.me;
-            let bird = d.cast.bird(part);
-            want[p * 2] = match people[0] {
-                Some(s) => (Some(Occ::Person(s)), mine(s)),
-                None => (Some(Occ::Bird), false),
-            };
-            want[p * 2 + 1] = match people[1] {
-                Some(s) => (Some(Occ::Person(s)), mine(s)),
-                None if n > 0 && bird => (Some(Occ::Bird), false),
-                None => (None, false),
-            };
+            want[p * 2] = Some(people[0].map_or(Occ::Bird, Occ::Person));
+            want[p * 2 + 1] = people[1].map(Occ::Person);
         }
         want
     }
 
     /// Seats the wrens, laying them in and lifting them off over `dt`.
     pub fn seat(&mut self, d: &Duet, dt: f64) {
-        for (place, (who, mine)) in self.places.iter_mut().zip(Self::want(d)) {
+        for (place, who) in self.places.iter_mut().zip(Self::want(d)) {
             if place.who != who {
                 if place.who.is_some() && place.here > 0.05 {
                     place.old = place.who;
-                    place.old_mine = place.mine;
                     place.out = place.here;
                 }
                 place.who = who;
                 place.here = 0.0;
             }
-            place.mine = mine;
             let goal = if place.who.is_some() { 1.0 } else { 0.0 };
             place.here += (goal - place.here) * (1.0 - (-dt / 0.35).exp());
             if (goal - place.here).abs() < 0.002 {
                 place.here = goal;
             }
-            place.out *= (-dt / 0.25).exp();
+            place.out *= (-dt / 0.4).exp();
             if place.out < 0.01 {
                 place.out = 0.0;
                 place.old = None;
@@ -121,10 +108,11 @@ impl Stage {
         self.voiced[s.part.i()][kind] = (t, s.dur);
     }
 
-    /// The pose of `occ` on a perch of `part` at local time `t`.
-    pub fn pose(&self, part: usize, occ: Occ, mine: bool, here: f64, t: f64) -> Pose {
-        let kind = usize::from(occ != Occ::Bird);
-        let (at, dur) = self.voiced[part.min(1)][kind];
+    /// The pose of `occ` on a perch of `part` at local time `t`: it sings its part's latest phrase,
+    /// whoever's voice (one wren a part).
+    pub fn pose(&self, part: usize, occ: Occ, here: f64, t: f64) -> Pose {
+        let [a, b] = self.voiced[part.min(1)];
+        let (at, dur) = if a.0 >= b.0 { a } else { b };
         let since = t - at;
         let sing = if since >= 0.0 && since < dur + 0.06 {
             (since / 0.03).min(1.0) * ((dur + 0.06 - since) / 0.06).min(1.0)
@@ -135,9 +123,30 @@ impl Stage {
             sing,
             since,
             dur,
-            mine,
+            part: part.min(1),
             person: occ != Occ::Bird,
             here,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_wren_a_part_whoever_is_here() {
+        let mut d = Duet::new(0.0);
+        for here in [vec![], vec![0], vec![0, 1], vec![1], vec![0, 1, 2, 3]] {
+            d.here = here.clone();
+            let w = Stage::want(&d);
+            // each part's first perch is always taken; the second only by a second person of that part
+            assert!(w[0].is_some() && w[2].is_some());
+            for (second, part) in [(w[1], Part::She), (w[3], Part::He)] {
+                let people = here.iter().filter(|s| Part::of_seat(**s) == part).count();
+                assert_eq!(second.is_some(), people >= 2, "{here:?}");
+                assert_ne!(second, Some(Occ::Bird));
+            }
         }
     }
 }

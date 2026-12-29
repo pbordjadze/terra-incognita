@@ -1,12 +1,14 @@
-//! A plain-tailed wren cut from the paper: one flat piece, as Eggeling's forms are cut, of true arcs and
-//! straight cuts: the round body an ellipse, the head a circle, the beak two blades, the cocked tail a
-//! wedge, the legs two strips. Laid in one flat colour they read as a single cut-out with no seam; its
-//! marks (the eye, the dark stripe through it, the wing's edge) are slits left in black paper.
+//! A plain-tailed wren cut from the paper in the song's own forms, as Eggeling built every figure of the
+//! film from a few: the body a lens of two true arcs, the head a circle, the beak two blades, the cocked
+//! tail a wedge that fans into a comb as it sings, one wedge down to the perch. Laid in one flat colour
+//! they read as a single cut-out with no seam.
 //!
-//! What it is says how it is cut: a wren a person sings (yours or a friend's) is cut clean through, white;
-//! a wild wren is cut and covered with tissue, under half the light, brightening as it sings, never white. Yours has a
-//! second cut round it, a thin line of light with black between. Singing, it lifts, throws its head back,
-//! opens its beak and fans its tail, and rings of light go out from the beak toward the song.
+//! Each part is cut as its phrases are: hers solid, as her sails are; his striped, black slits across the
+//! lens like the strings of his harps, so a wren and the shapes it sings are plainly one. A wren a person
+//! sings (yours or a friend's) is cut clean through, white; a wild wren is under tissue, under half the
+//! light, brightening as it sings. Singing, it rises on its foot, throws its head back, opens its beak, the
+//! breast swells and the tail fans, and arcs of light go out from the beak toward the song. A person laid
+//! in flares once as they come.
 
 use crate::cut::Pieces;
 use crate::sheet::Perch;
@@ -16,11 +18,11 @@ use crate::sheet::Perch;
 pub struct Pose {
     /// 0 quiet .. 1 singing (beak open, head up, tail fanned)
     pub sing: f64,
-    /// seconds since its last phrase began (for the rings from its beak), and that phrase's length
+    /// seconds since its part's last phrase began (for the arcs from its beak), and that phrase's length
     pub since: f64,
     pub dur: f64,
-    /// the reader's own: a cut round it
-    pub mine: bool,
+    /// which part: 0 hers (solid), 1 his (striped)
+    pub part: usize,
     /// cut clean through (a person's) rather than under tissue (a wild bird's)
     pub person: bool,
     /// how far in from off the sheet it has come (0 off .. 1 on its perch)
@@ -29,109 +31,160 @@ pub struct Pose {
 
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
-/// The wren's convex pieces in its own frame (x toward its face, y down, feet at 0, size 1).
-fn pieces(pose: &Pose, out: &mut Vec<Vec<[f64; 2]>>) {
-    let s = pose.sing;
-    let lift = 0.16 * s;
-    // the head thrown back about the neck
-    let tilt = -0.42 * s;
-    let neck = [0.32, -0.86 - lift];
-    let turn = |p: [f64; 2]| {
-        let (c, sn) = (tilt.cos(), tilt.sin());
-        let d = [p[0] - neck[0], p[1] - lift - neck[1]];
+/// The body's lens: its two tips (back, breast) and how far each arc bulges (belly, back).
+const BACK: [f64; 2] = [-0.5, -0.5];
+const BREAST: [f64; 2] = [0.42, -0.88];
+
+/// How the pose moves the wren's frame: risen on its foot, the head turned back about the neck.
+struct Frame {
+    lift: f64,
+    tilt: f64,
+    neck: [f64; 2],
+}
+
+impl Frame {
+    fn of(pose: &Pose) -> Frame {
+        let s = pose.sing;
+        let lift = 0.2 * s;
+        Frame {
+            lift,
+            tilt: -0.5 * s,
+            neck: [0.34, -0.9 - lift],
+        }
+    }
+    fn up(&self, p: [f64; 2]) -> [f64; 2] {
+        [p[0], p[1] - self.lift]
+    }
+    fn head(&self, p: [f64; 2]) -> [f64; 2] {
+        let (c, sn) = (self.tilt.cos(), self.tilt.sin());
+        let d = [p[0] - self.neck[0], p[1] - self.lift - self.neck[1]];
         [
-            neck[0] + d[0] * c - d[1] * sn,
-            neck[1] + d[0] * sn + d[1] * c,
+            self.neck[0] + d[0] * c - d[1] * sn,
+            self.neck[1] + d[0] * sn + d[1] * c,
         ]
-    };
-    let up = |p: [f64; 2]| [p[0], p[1] - lift];
-    // body: an ellipse tipped a little back as it sings
-    out.push(ellipse([0.0, -0.6 - lift], [0.5, 0.37], -0.12 * s, 22));
-    // neck, filling between body and head
-    out.push(
-        [[0.12, -0.92], [0.36, -1.12], [0.64, -0.86], [0.36, -0.66]]
-            .iter()
-            .map(|p| turn(*p))
-            .collect(),
-    );
-    // head
-    let hc = turn([0.5, -1.0]);
-    out.push(ellipse(hc, [0.25, 0.25], 0.0, 16));
-    // the beak's two blades, parting as it sings
-    let gape = 0.04 + 0.2 * s;
-    out.push(
-        [[0.68, -1.08], [1.14, -1.05 - gape], [0.72, -0.98]]
-            .iter()
-            .map(|p| turn(*p))
-            .collect(),
-    );
-    out.push(
-        [[0.72, -0.98], [1.08, -0.95 + gape], [0.66, -0.92]]
-            .iter()
-            .map(|p| turn(*p))
-            .collect(),
-    );
-    // the tail: a wedge cocked up and back, fanned wider as it sings
-    let ang = -2.05 - 0.15 * s;
-    let len = 0.64 + 0.06 * s;
-    let half = 0.07 + 0.11 * s;
-    let base = [up([-0.36, -0.88]), up([-0.5, -0.66])];
-    let mid = [
-        (base[0][0] + base[1][0]) * 0.5,
-        (base[0][1] + base[1][1]) * 0.5,
-    ];
-    let tip = [mid[0] + ang.cos() * len, mid[1] + ang.sin() * len];
-    let side = [-ang.sin() * half, ang.cos() * half];
-    out.push(vec![
-        base[0],
-        [tip[0] - side[0], tip[1] - side[1]],
-        [tip[0] + side[0], tip[1] + side[1]],
-        base[1],
-    ]);
-    // legs: two strips to the perch
-    for (top, foot) in [([-0.08, -0.3], [-0.13, 0.0]), ([0.1, -0.3], [0.11, 0.0])] {
-        out.push(strip(up(top), foot, 0.035));
     }
 }
 
-/// The slits left in black: the eye, the dark stripe through it, the wing's edge.
-fn marks(pose: &Pose, out: &mut Vec<Vec<[f64; 2]>>) {
-    let s = pose.sing;
-    let lift = 0.16 * s;
-    let tilt = -0.42 * s;
-    let neck = [0.32, -0.86 - lift];
-    let turn = |p: [f64; 2]| {
-        let (c, sn) = (tilt.cos(), tilt.sin());
-        let d = [p[0] - neck[0], p[1] - lift - neck[1]];
-        [
-            neck[0] + d[0] * c - d[1] * sn,
-            neck[1] + d[0] * sn + d[1] * c,
-        ]
-    };
-    out.push(ellipse(turn([0.6, -1.06]), [0.055, 0.055], 0.0, 10));
-    // the stripe through the eye, toward the nape
-    out.push(vec![
-        turn([0.36, -1.03]),
-        turn([0.72, -1.07]),
-        turn([0.36, -1.0]),
-    ]);
-    // the wing's edge: a thin blade from the shoulder back over the body
-    out.push(vec![
-        [0.26, -0.84 - lift],
-        [-0.34, -0.7 - lift],
-        [0.22, -0.8 - lift],
-    ]);
+/// A lens between `a` and `b`: two circular arcs, bulging `h1` to the chord's left (y down: below a chord
+/// that rises to the right) and `h2` to its right. Convex, in order round it.
+fn lens(a: [f64; 2], b: [f64; 2], h1: f64, h2: f64, n: usize) -> Vec<[f64; 2]> {
+    let v = [b[0] - a[0], b[1] - a[1]];
+    let c = (v[0] * v[0] + v[1] * v[1]).sqrt().max(1e-6);
+    let d = [v[0] / c, v[1] / c];
+    let nl = [-d[1], d[0]];
+    let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+    let mut out = Vec::with_capacity(2 * n);
+    for (h, side, from, to) in [(h1, 1.0, 0usize, n), (h2, -1.0, 0, n)] {
+        let h = h.clamp(1e-3, c * 0.5);
+        let r = (c * c * 0.25 + h * h) / (2.0 * h);
+        let th = (c * 0.5 / r).clamp(-1.0, 1.0).asin();
+        let nn = [nl[0] * side, nl[1] * side];
+        let o = [mid[0] - nn[0] * (r - h), mid[1] - nn[1] * (r - h)];
+        for i in from..to {
+            // the first arc a to b, the second b back to a
+            let f = i as f64 / n as f64;
+            let phi = if side > 0.0 {
+                -th + 2.0 * th * f
+            } else {
+                th - 2.0 * th * f
+            };
+            out.push([
+                o[0] + r * (phi.sin() * d[0] + phi.cos() * nn[0]),
+                o[1] + r * (phi.sin() * d[1] + phi.cos() * nn[1]),
+            ]);
+        }
+    }
+    out
 }
 
-fn ellipse(c: [f64; 2], r: [f64; 2], rot: f64, n: usize) -> Vec<[f64; 2]> {
+/// The body's lens as posed: the breast swelling as it sings.
+fn body(f: &Frame, s: f64) -> Vec<[f64; 2]> {
+    lens(
+        f.up(BACK),
+        f.up(BREAST),
+        0.33 + 0.05 * s,
+        0.17 + 0.05 * s,
+        12,
+    )
+}
+
+/// The wren's convex pieces in its own frame (x toward its face, y down, foot at 0, size 1).
+fn pieces(pose: &Pose, out: &mut Vec<Vec<[f64; 2]>>) {
+    let s = pose.sing;
+    let f = Frame::of(pose);
+    out.push(body(&f, s));
+    // the head, a circle, the neck's wedge filling between it and the breast
+    out.push(
+        [[0.16, -0.92], [0.36, -1.14], [0.62, -0.88], [0.4, -0.72]]
+            .iter()
+            .map(|p| f.head(*p))
+            .collect(),
+    );
+    out.push(circle(f.head([0.48, -1.0]), 0.21, 16));
+    // the beak's two blades, parting as it sings
+    let gape = 0.03 + 0.24 * s;
+    for blade in [
+        [[0.62, -1.08], [1.14, -1.05 - gape], [0.66, -0.98]],
+        [[0.66, -0.98], [1.08, -0.95 + gape], [0.62, -0.92]],
+    ] {
+        out.push(blade.iter().map(|p| f.head(*p)).collect());
+    }
+    // the tail: a wedge cocked up and back, fanning into a comb of three as it sings
+    let root = f.up([-0.4, -0.6]);
+    let ang = -2.02 - 0.18 * s;
+    let len = 0.66 + 0.08 * s;
+    for k in [-1.0, 0.0, 1.0] {
+        let a: f64 = ang + k * 0.3 * s;
+        let tip = [root[0] + a.cos() * len, root[1] + a.sin() * len];
+        let side = [-a.sin() * 0.075, a.cos() * 0.075];
+        let at = [root[0] + side[0] * 0.4, root[1] + side[1] * 0.4];
+        let bt = [root[0] - side[0] * 0.4, root[1] - side[1] * 0.4];
+        out.push(vec![
+            at,
+            [tip[0] + side[0], tip[1] + side[1]],
+            [tip[0] - side[0], tip[1] - side[1]],
+            bt,
+        ]);
+    }
+    // one wedge down to the perch, standing as it rises
+    out.push(vec![f.up([-0.14, -0.42]), f.up([0.16, -0.44]), [0.02, 0.0]]);
+}
+
+/// The slits left in black: the eye; hers a wing's thin lens; his the comb across his body.
+fn marks(pose: &Pose, out: &mut Vec<Vec<[f64; 2]>>) {
+    let s = pose.sing;
+    let f = Frame::of(pose);
+    out.push(circle(f.head([0.55, -1.05]), 0.048, 10));
+    if pose.part == 0 {
+        out.push(lens(
+            f.up([0.22, -0.82]),
+            f.up([-0.4, -0.6]),
+            0.035,
+            0.035,
+            6,
+        ));
+        return;
+    }
+    // strings across the lens, as his harps' strings stand on the diagonal
+    let (a, b) = (f.up(BACK), f.up(BREAST));
+    let v = [b[0] - a[0], b[1] - a[1]];
+    let c = (v[0] * v[0] + v[1] * v[1]).sqrt();
+    let n = [-v[1] / c, v[0] / c];
+    let (h1, h2) = (0.33 + 0.05 * s, 0.17 + 0.05 * s);
+    for t in [0.24, 0.38, 0.52, 0.66, 0.8] {
+        let bow = 1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0);
+        let p = [a[0] + v[0] * t, a[1] + v[1] * t];
+        let lo = [p[0] + n[0] * h1 * bow * 0.86, p[1] + n[1] * h1 * bow * 0.86];
+        let hi = [p[0] - n[0] * h2 * bow * 0.86, p[1] - n[1] * h2 * bow * 0.86];
+        out.push(strip(lo, hi, 0.034));
+    }
+}
+
+fn circle(c: [f64; 2], r: f64, n: usize) -> Vec<[f64; 2]> {
     (0..n)
         .map(|i| {
             let a = i as f64 / n as f64 * std::f64::consts::TAU;
-            let (x, y) = (a.cos() * r[0], a.sin() * r[1]);
-            [
-                c[0] + x * rot.cos() - y * rot.sin(),
-                c[1] + x * rot.sin() + y * rot.cos(),
-            ]
+            [c[0] + a.cos() * r, c[1] + a.sin() * r]
         })
         .collect()
 }
@@ -163,14 +216,11 @@ fn grown(rim: &[[f64; 2]], d: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
-/// Where the wren's beak is on the sheet (px), for the song's rings.
+/// Where the wren's beak is on the sheet (px), for the song's arcs.
 pub fn beak(q: &Perch, pose: &Pose) -> [f64; 2] {
     let (o, f, s) = place(q, pose);
-    let lift = 0.16 * pose.sing;
-    [
-        o[0] + f * 1.0 * s,
-        o[1] + (-1.02 - lift - 0.2 * pose.sing) * s,
-    ]
+    let t = Frame::of(pose).head([1.1, -1.0]);
+    [o[0] + f * t[0] * s, o[1] + t[1] * s]
 }
 
 fn place(q: &Perch, pose: &Pose) -> ([f64; 2], f64, f64) {
@@ -193,16 +243,6 @@ pub fn wren(out: &mut Pieces, work: &mut Vec<Vec<[f64; 2]>>, q: &Perch, pose: &P
     let body = work.len();
     marks(pose, work);
     let px = |v: &Vec<[f64; 2]>| v.iter().map(to).collect::<Vec<_>>();
-    if pose.mine {
-        // a second cut round it: light, then black paper between
-        let k = 4.0 / s.max(1.0);
-        for piece in &work[..body] {
-            out.over(&px(&grown(piece, 2.2 * k)), [1.0, 0.0, 0.0, 1.0]);
-        }
-        for piece in &work[..body] {
-            out.over(&px(&grown(piece, 1.2 * k)), BLACK);
-        }
-    }
     let lum = if pose.person {
         1.0
     } else {
@@ -213,6 +253,17 @@ pub fn wren(out: &mut Pieces, work: &mut Vec<Vec<[f64; 2]>>, q: &Perch, pose: &P
     }
     for piece in &work[body..] {
         out.over(&px(piece), BLACK);
+    }
+    // a person laid in flares once, halfway in: light through the cut, spilling past its edge
+    let flare = if pose.person {
+        (4.0 * pose.here * (1.0 - pose.here)).powi(2)
+    } else {
+        0.0
+    };
+    if flare > 0.02 {
+        for piece in &work[..body] {
+            out.light(&px(&grown(piece, 0.07)), 0.5 * flare);
+        }
     }
     rings(out, q, pose);
 }
