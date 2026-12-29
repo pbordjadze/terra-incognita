@@ -154,7 +154,7 @@ impl Pipe {
             self.overblown = false;
         }
         let to = if self.overblown { 1.0 } else { 0.0 };
-        self.over += (to - self.over) * v.k_wind * 0.3;
+        self.over = rest(self.over + (to - self.over) * v.k_wind * 0.3);
         // a flue pipe goes a little sharp as it is blown harder
         let hz = v.hz * (1.0 + 0.006 * (blow - 0.6));
         self.phase += hz / rate;

@@ -425,7 +425,7 @@ impl Toy for SeaOrgan {
                 "Ivan Stamać, Zagreb, 2005",
                 "Seven flights, two chords in turn, stopped flue pipes for their round tone. Here each pipe is modelled, on a 1961 optical track.",
             )
-            .see("Read the paper", "http://www.croatia.org/crown/articles/9359/1"),
+            .see("Read the paper", "https://www.croatia.org/crown/articles/9359/1/Nikola-Basic-author-of-the-Zadar-Sea-Organ.html"),
             Exhibit::real(
                 "Morske orgulje",
                 "Nikola Bašić, Zadar, 2005",

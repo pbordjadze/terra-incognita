@@ -6,7 +6,7 @@ toy's own invention is said under each heading.
 ## The real thing
 
 **The organ.** Ivan Stamać, the organ's acoustician and composer, on its design and tuning (Nikola Bašić's
-pages at Croatian World Network, http://www.croatia.org/crown/articles/9359/1):
+pages at Croatian World Network, https://www.croatia.org/crown/articles/9359/1/Nikola-Basic-author-of-the-Zadar-Sea-Organ.html):
 
 - "The 35 organ pipes are built subterraneanly, into tunnels attached to the flank of a central service
   channel."
