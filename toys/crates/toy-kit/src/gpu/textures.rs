@@ -26,6 +26,53 @@ pub fn decode(bytes: &[u8], channels: u32) -> anyhow::Result<Pixels> {
     Ok(widen(image::load_from_memory(bytes)?, channels))
 }
 
+/// How many of the globe's pictures are decoded at once: three took the Earth's from 0.61 s to 0.30 s here (four
+/// cores; two, 0.40). Each holds its picture as decoded (the largest 32 MB, RGBA at 4096 x 2048) until it is sent up,
+/// so at most four are held at once, ~130 MB for a moment at launch, against ~65 one after another.
+#[cfg(not(target_arch = "wasm32"))]
+const DECODERS: usize = 3;
+
+/// Decodes each of `files` (its bytes, the channels wanted) and hands it to `each` with its index as it is done:
+/// `DECODERS` at a time on their own threads where there are threads, one after another on the web.
+fn decode_all(
+    files: Vec<(Vec<u8>, u32)>,
+    mut each: impl FnMut(usize, Pixels) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        for (i, (bytes, channels)) in files.into_iter().enumerate() {
+            each(i, decode(&bytes, channels)?)?;
+        }
+        Ok(())
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let (files, next) = (&files, &AtomicUsize::new(0));
+        std::thread::scope(|s| {
+            // (handed over one at a time: a decoder waits while the last is sent up)
+            let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, anyhow::Result<Pixels>)>(0);
+            for _ in 0..DECODERS {
+                let tx = tx.clone();
+                s.spawn(move || loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((bytes, channels)) = files.get(i) else {
+                        break;
+                    };
+                    if tx.send((i, decode(bytes, *channels))).is_err() {
+                        break;
+                    }
+                });
+            }
+            drop(tx);
+            for (i, p) in rx {
+                each(i, p?)?;
+            }
+            Ok(())
+        })
+    }
+}
+
 /// Sends what was written so far and waits for it: wgpu keeps every `write_texture`'s copy of the
 /// pixels in a staging buffer until the next submission is done, so a launch that uploads the whole
 /// globe would otherwise hold all of it twice at once (on a phone the GPU's memory counts toward the
@@ -550,29 +597,50 @@ impl Textures {
         // (red and green only: every shader reads the coast's fine and coarse fields from geo, and the hills'
         // shade and the height from terrain; their blue (borders, rivers) and alpha go unread, so the two
         // textures take half what RGBA did, 45 MB of the Earth's 199, Dec 2026)
-        let geo = Texture::from_pixels(gpu, "geo", &decode(&assets.read("geo.png")?, 2)?, false);
-        let terrain = Texture::from_pixels(
-            gpu,
-            "terrain",
-            &decode(&assets.read("terrain.png")?, 2)?,
-            false,
-        );
-        let floor =
-            Texture::from_pixels(gpu, "floor", &decode(&assets.read("floor.png")?, 1)?, false);
-        let mut ice_sheets = Vec::with_capacity(12);
-        for m in 1..=12 {
-            ice_sheets.push(decode(&assets.read(&format!("ice-{m:02}.png"))?, 1)?);
-        }
-        let ice = Texture::months(gpu, "ice", &ice_sheets);
         let (ma, mb) = (ma % 12, mb % 12);
-        let land_a = Self::land(gpu, assets, ma)?;
-        let land_b = Self::land(gpu, assets, mb)?;
-        let lights = Texture::from_pixels(
-            gpu,
-            "lights",
-            &decode(&assets.read("night.jpg")?, 1)?,
-            false,
-        );
+        // geo, terrain, the floor, twelve months of ice, the two months' land, the night: read, then decoded side
+        // by side (`decode_all`) and each sent up as it comes (one after another they were ~0.6 s of Terra's 0.8
+        // opening on CI's Linux, Dec 2026)
+        let mut names = vec![
+            ("geo.png".to_string(), 2),
+            ("terrain.png".to_string(), 2),
+            ("floor.png".to_string(), 1),
+        ];
+        names.extend((1..=12).map(|m| (format!("ice-{m:02}.png"), 1)));
+        names.extend([ma, mb].map(|m| (format!("land-{:02}.jpg", m + 1), 4)));
+        names.push(("night.jpg".to_string(), 1));
+        let files = names
+            .iter()
+            .map(|(n, c)| Ok((assets.read(n)?, *c)))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        let mut up: Vec<Option<Texture>> = (0..names.len()).map(|_| None).collect();
+        let mut ice_sheets: Vec<Option<Pixels>> = (0..12).map(|_| None).collect();
+        decode_all(files, |i, p| {
+            match i {
+                3..=14 => ice_sheets[i - 3] = Some(p),
+                _ => {
+                    let label = match i {
+                        0 => "geo".to_string(),
+                        1 => "terrain".to_string(),
+                        2 => "floor".to_string(),
+                        15 => format!("land {}", ma + 1),
+                        16 => format!("land {}", mb + 1),
+                        _ => "lights".to_string(),
+                    };
+                    up[i] = Some(Texture::from_pixels(gpu, &label, &p, false));
+                }
+            }
+            Ok(())
+        })?;
+        let ice_sheets: Vec<Pixels> = ice_sheets.into_iter().flatten().collect();
+        let ice = Texture::months(gpu, "ice", &ice_sheets);
+        let mut take = |i: usize| {
+            up[i]
+                .take()
+                .ok_or_else(|| anyhow::anyhow!("{} wasn't decoded", names[i].0))
+        };
+        let (geo, terrain, floor) = (take(0)?, take(1)?, take(2)?);
+        let (land_a, land_b, lights) = (take(15)?, take(16)?, take(17)?);
         let noise = Texture::noise_tile(gpu);
         let sampler = |label, u, v, filter| {
             gpu.device.create_sampler(&wgpu::SamplerDescriptor {
