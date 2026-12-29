@@ -45,7 +45,7 @@ const POINT_PAUSE: f64 = 9.5;
 const FILL: (f64, f64) = (4.6, 7.4);
 /// The match's winner stands big from these seconds after the last liftoff; a touch may start another match
 /// after the second, and one starts by itself after the third.
-const WON: (f64, f64, f64) = (7.2, 9.0, 14.0);
+const WON: (f64, f64, f64) = (6.6, 10.0, 13.5);
 /// Two taps on one side closer than this are one touch reported twice; every other finger counts.
 const TAP_GAP: f64 = 0.04;
 /// How near a finger must come to a rival dancer to butt her (points; at least a bee and a third).

@@ -98,7 +98,9 @@ fn sea(b: &mut Brush, l: &Layout, sd: f64) {
 /// with the crayon's side, the thickets of bayberry and rose left darker.
 fn land(b: &mut Brush, l: &Layout, sd: f64) {
     let [w, h] = l.size;
-    let step = 15.0;
+    // the hand's strokes are the same on the paper whatever its size: smaller on a phone's island
+    let z = (w.min(h) / 700.0).clamp(0.6, 1.3);
+    let step = 15.0 * z;
     let (nx, ny) = ((w / step) as i32 + 2, (h / step) as i32 + 2);
     let thicket = |p: [f64; 2], d: f64| {
         let a = (p[1] - l.c[1]).atan2(p[0] - l.c[0]);
@@ -138,7 +140,7 @@ fn land(b: &mut Brush, l: &Layout, sd: f64) {
                 // the shade under the swarm's mount: hardly any crayon, so the bees stand out of the dark
                 let dc = (p[0] - l.c[0]).hypot(p[1] - l.c[1]) / l.r;
                 let shade = ((dc - 1.0) / 0.9).clamp(0.0, 1.0) as f32;
-                grass(b, p, dark, shade, sd);
+                grass(b, p, dark, shade, sd, z);
             }
         }
     }
@@ -168,7 +170,7 @@ fn land(b: &mut Brush, l: &Layout, sd: f64) {
 
 /// One hand's worth of heath at `p`: the crayon pressed hard in strokes that lean with the wind's sweep
 /// over the island, the paper bare between them for the ink; thickets a darker crayon in short scribbles.
-fn grass(b: &mut Brush, p: [f64; 2], dark: bool, shade: f32, sd: f64) {
+fn grass(b: &mut Brush, p: [f64; 2], dark: bool, shade: f32, sd: f64, z: f64) {
     if b.rng.unit() < if dark { 0.45 } else { 0.15 } {
         return;
     }
@@ -180,17 +182,17 @@ fn grass(b: &mut Brush, p: [f64; 2], dark: bool, shade: f32, sd: f64) {
         crayon::GREENS[g]
     };
     let k = if dark { 2 } else { 2 + b.rng.below(3) };
-    let len = if dark { 5.0 } else { 9.0 } + b.rng.unit() * 9.0;
+    let len = (if dark { 5.0 } else { 9.0 } + b.rng.unit() * 9.0) * z;
     let a = lean + b.rng.signed() * 0.18;
     let d = [a.cos() * len, a.sin() * len];
-    let across = [-a.sin() * 3.2, a.cos() * 3.2];
+    let across = [-a.sin() * 3.2 * z, a.cos() * 3.2 * z];
     for j in 0..k {
         let o = j as f64 - k as f64 * 0.5;
         let q = [
             p[0] + across[0] * o + b.rng.signed() * 2.0,
             p[1] + across[1] * o,
         ];
-        let r = 1.3 + b.rng.unit() * 1.1;
+        let r = (1.3 + b.rng.unit() * 1.1) * z;
         let hard = (0.86 + 0.14 * b.rng.unit() as f32) * (0.2 + 0.8 * shade);
         b.rub(q, [q[0] + d[0], q[1] + d[1]], r, hard);
     }
@@ -399,7 +401,16 @@ pub fn comb(b: &mut Brush, c: [f64; 2], r: f64, turn: f64, col: [f32; 3], filled
         b.rub_patch(c, r * 1.12, 0.95);
         for (k, &p) in cells.iter().enumerate() {
             b.crayon = if k == 0 { crayon::HONEY } else { crayon::GOLD };
-            b.rub_patch(p, cell * 0.78, 1.0);
+            // a six-sided cell: its middle, then its six sides rubbed in, the corners kept
+            b.rub_patch(p, cell * 0.5, 1.0);
+            for j in 0..6 {
+                b.rub(
+                    hex(p, cell * 0.6, j),
+                    hex(p, cell * 0.6, j + 1),
+                    cell * 0.2,
+                    1.0,
+                );
+            }
         }
         // the honey's shine: a fleck of paraffin in each
         b.crayon = crayon::PARAFFIN;
