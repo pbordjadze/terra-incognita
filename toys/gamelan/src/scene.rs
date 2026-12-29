@@ -123,9 +123,22 @@ pub fn sound_rings(b: &mut Brush, c: [f32; 2], r: f32, since: f32, beat: f32) {
             continue;
         }
         // the ombak: the ring swells and thins with the beat
-        let wob = 1.0 + 0.35 * (since * beat * TAU).sin();
+        let wob = 1.0 + 0.45 * (since * beat * TAU).sin();
         b.paint(GOLD[1 + k]);
         b.ring(c, rr, w * wob);
+    }
+}
+
+/// What a stroke leaves: the sound's rings if it rang, a dull grey ring, quickly gone, if it was dead.
+pub fn answer(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
+    if p.dead {
+        if p.since < 0.35 {
+            let u = p.since / 0.35;
+            b.paint([0.42, 0.4, 0.44]);
+            b.ring(c, r * (1.05 + 0.35 * u), r * 0.09 * (1.0 - u) + 0.6);
+        }
+    } else {
+        sound_rings(b, c, r, p.since, beat);
     }
 }
 
@@ -139,6 +152,19 @@ fn key(b: &mut Brush, x: f32, y: f32, w: f32, h: f32, p: &Piece) {
     b.paint(GOLD[0]);
     b.disc([x + w * 0.5, y + h * 0.14], w * 0.13);
     b.disc([x + w * 0.5, y + h * 0.86], w * 0.13);
+    // a key still ringing: short strokes of gold either side, fading as it dies away
+    if !p.dead && p.since < 2.4 {
+        let u = 1.0 - p.since / 2.4;
+        b.paint(GOLD[0]);
+        for side in [-1.0f32, 1.0] {
+            let cx = x + w * 0.5 + side * w * 0.72;
+            b.line(
+                [cx, y + h * 0.35],
+                [cx + side * w * 0.1, y + h * 0.65],
+                1.2 + 1.8 * u,
+            );
+        }
+    }
     // a dead stroke leaves a dull mark a moment
     if p.dead && p.since < 0.5 {
         b.paint(BRONZE[3]);
@@ -180,14 +206,10 @@ pub fn saron(b: &mut Brush, size: [f32; 2], keys: &[Piece; 7], mallet: (usize, f
         let len = d * (0.42 - 0.025 * i as f32);
         let x = left + kw * i as f32 + kw * 0.08;
         let y = top - len - (d * 0.42 - len) * 0.5;
-        sorot(
-            b,
-            [x + kw * 0.42, y + len * 0.5],
-            kw * 0.55,
-            p.lit,
-            i as f32,
-        );
+        let c = [x + kw * 0.42, y + len * 0.5];
         key(b, x, y, kw * 0.84, len, p);
+        answer(b, c, len * 0.55, p, 0.0);
+        sorot(b, c, kw * 0.55, p.lit, i as f32);
     }
     trough(b, left - w * 0.03, d * 0.12, span + w * 0.06, d * 0.3);
 }
@@ -226,6 +248,7 @@ fn trough(b: &mut Brush, x: f32, y: f32, w: f32, h: f32) {
 
 /// A bossed gong seen face on: its boss, its face in rings of steps, its rim.
 pub fn gong_face(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
+    // (beat 0: the halves in tune, no ombak)
     let lift = if p.struck() > 0.3 { 0 } else { 1 };
     // the boss, its highlight first
     b.paint(WHITE);
@@ -248,12 +271,13 @@ pub fn gong_face(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
         b.paint(*col);
         b.disc(c, r * (0.62 + 0.19 * i as f32));
     }
-    sound_rings(b, c, r, p.since, beat);
+    answer(b, c, r, p, beat);
 }
 
 /// The gong frame (gayor): the gong ageng in the middle, two kempul either side, hung by cords from a
 /// carved crossbar on two posts.
-pub fn gongs(b: &mut Brush, size: [f32; 2], gong: &Piece, kempul: &[Piece; 2], beat: f32) {
+pub fn gongs(b: &mut Brush, size: [f32; 2], gong: &Piece, kempul: &[Piece; 2], ombak: bool) {
+    let on = if ombak { 1.0 } else { 0.0 };
     let [w, d] = size;
     let bar = d * 0.9;
     let gc = [w * 0.5, d * 0.47];
@@ -275,15 +299,14 @@ pub fn gongs(b: &mut Brush, size: [f32; 2], gong: &Piece, kempul: &[Piece; 2], b
             1.6,
         );
     }
-    gong_face(b, gc, gr, gong, 1.3);
+    gong_face(b, gc, gr, gong, 1.3 * on);
     for (i, p) in kempul.iter().enumerate() {
-        gong_face(b, kc[i], kr, p, 2.2);
+        gong_face(b, kc[i], kr, p, 2.2 * on);
     }
     sorot(b, gc, gr, gong.lit, 0.0);
     for (i, p) in kempul.iter().enumerate() {
         sorot(b, kc[i], kr, p.lit, 0.4);
     }
-    let _ = beat;
     // the crossbar with its curled ends, and the posts
     b.paint(INK);
     b.frame_rect(w * 0.04, bar - d * 0.03, w * 0.92, d * 0.075, 2.0);
@@ -307,7 +330,7 @@ pub fn gongs(b: &mut Brush, size: [f32; 2], gong: &Piece, kempul: &[Piece; 2], b
 }
 
 /// A kenong (or the kethuk): a kettle gong sitting on crossed cords in its box, its boss up.
-fn kettle(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece) {
+fn kettle(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
     let lift = if p.struck() > 0.3 { 0 } else { 1 };
     // the boss on top, then the shoulder, then the body
     b.paint(WHITE);
@@ -330,22 +353,23 @@ fn kettle(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece) {
     b.ellipse([c[0], c[1] - r * 0.12], r * 0.8, r * 0.36, 0.0);
     b.paint(BRONZE[3]);
     b.ellipse(c, r, r * 0.55, 0.0);
-    sound_rings(b, [c[0], c[1] + r * 0.2], r, p.since, 3.0);
+    answer(b, [c[0], c[1] + r * 0.2], r, p, beat);
 }
 
 /// The kenong's frame: five kenong in a row and the small kethuk at the end, in their carved box.
-pub fn kenongs(b: &mut Brush, size: [f32; 2], kenong: &[Piece; 5], kethuk: &Piece) {
+pub fn kenongs(b: &mut Brush, size: [f32; 2], kenong: &[Piece; 5], kethuk: &Piece, ombak: bool) {
+    let beat = if ombak { 3.1 } else { 0.0 };
     let [w, d] = size;
     let r = (w * 0.068).min(d * 0.2);
     let y = d * 0.4;
     for (i, p) in kenong.iter().enumerate() {
         let c = [w * (0.13 + 0.135 * i as f32), y];
         sorot(b, [c[0], c[1] + r * 0.3], r * 1.05, p.lit, i as f32);
-        kettle(b, c, r, p);
+        kettle(b, c, r, p, beat);
     }
     let kc = [w * 0.86, y - r * 0.25];
     sorot(b, [kc[0], kc[1] + r * 0.2], r * 0.72, kethuk.lit, 2.0);
-    kettle(b, kc, r * 0.62, kethuk);
+    kettle(b, kc, r * 0.62, kethuk, 0.0);
     trough(b, w * 0.04, d * 0.06, w * 0.92, y - d * 0.09);
 }
 
@@ -370,6 +394,7 @@ pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2]) {
         b.ellipse([x, y], r * 0.2, r * 0.7, 0.0);
         b.paint([0.85, 0.75, 0.56]);
         b.ellipse([x, y], r * 0.34, r, 0.0);
+        answer(b, [x, y], r, p, 0.0);
     }
     // the lacing: Vs of hide from head to head
     b.paint(INK);
@@ -612,4 +637,23 @@ pub fn night(b: &mut Brush, size: [f32; 2], c: [f32; 2], border: f32) {
     }
     b.paint(NIGHT[3]);
     b.rect(0.0, 0.0, w, h);
+}
+
+/// Where a finger came down: a ring of gold opening from it (grey for a dead stroke), gone in half a second.
+pub fn finger(b: &mut Brush, q: [f32; 2], since: f32, dead: bool) {
+    if since > 0.45 {
+        return;
+    }
+    let u = since / 0.45;
+    let r = 10.0 + 34.0 * u;
+    let w = 5.0 * (1.0 - u) + 0.8;
+    if dead {
+        b.paint([0.5, 0.48, 0.52]);
+        b.ring(q, r * 0.7, w);
+    } else {
+        b.paint(GOLD[0]);
+        b.ring(q, r, w);
+        b.paint(INK);
+        b.ring(q, r, w + 2.0);
+    }
 }

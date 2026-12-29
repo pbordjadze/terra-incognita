@@ -56,6 +56,8 @@ pub struct Gamelan {
     coming: Vec<(f64, Inst)>,
     scratch: Vec<Stroke>,
     bloom: [f32; 16],
+    /// where fingers came down lately (points), how long ago, and whether they struck dead
+    touches: [([f32; 2], f32, bool); 8],
     lotus: f32,
     on: [bool; 3],
     t: f64,
@@ -78,7 +80,9 @@ impl Gamelan {
         self.cycle.beat - back / self.cycle.dur
     }
 
-    fn rules_to_sound(&self) {
+    fn rules_to_sound(&mut self) {
+        self.pieces.damp = self.on[0];
+        self.pieces.ombak = self.on[1];
         self.sound.rules(sound::Rules {
             damp: self.on[0],
             ombak: self.on[1],
@@ -86,7 +90,7 @@ impl Gamelan {
     }
 
     /// A finger came down in seat `part`.
-    fn strike(&mut self, ctx: &mut Ctx, part: Part, at: f64) {
+    fn strike(&mut self, ctx: &mut Ctx, part: Part, at: f64, xy: [f64; 2]) {
         let starting = matches!(self.table.m.stage(), Stage::Ready | Stage::Won { .. });
         let took = self.table.m.touch(at);
         if took && starting && self.table.m.playing() {
@@ -113,6 +117,10 @@ impl Gamelan {
             p.since = 0.0;
             p.dead = dead;
         });
+        // the oldest mark of a finger gives way to this one
+        if let Some(m) = self.touches.iter_mut().max_by(|a, b| a.1.total_cmp(&b.1)) {
+            *m = ([xy[0] as f32, xy[1] as f32], 0.0, dead);
+        }
         if let Some(s) = touched.stroke {
             if self.table.m.playing() {
                 let k = (cycle::keteg(s.pos.round() as i64) - 1) as usize;
@@ -206,8 +214,11 @@ impl Gamelan {
             self.size[1] as f64 / self.ppp,
         ];
         let k = self.ppp;
-        // the middle first (its wheel lies over the seats' inner edges)
+        // the middle first (its wheel lies over the seats' inner edges), and before it the fingers' marks
         b.frame([0.0, 0.0], [k, 0.0], [0.0, k]);
+        for &(q, since, dead) in &self.touches {
+            scene::finger(b, q, since, dead);
+        }
         let held = self.table.m.held().0;
         let density = if self.cycle.irama == cycle::Irama::Tanggung {
             2
@@ -242,8 +253,8 @@ impl Gamelan {
             let p = &self.pieces;
             match PARTS[i] {
                 Part::Saron => scene::saron(b, size, &p.keys, p.mallet),
-                Part::Gong => scene::gongs(b, size, &p.gong, &p.kempul, 1.3),
-                Part::Kenong => scene::kenongs(b, size, &p.kenong, &p.kethuk),
+                Part::Gong => scene::gongs(b, size, &p.gong, &p.kempul, p.ombak),
+                Part::Kenong => scene::kenongs(b, size, &p.kenong, &p.kethuk, p.ombak),
                 Part::Kendhang => scene::kendhang(b, size, &p.heads),
             }
         }
@@ -261,6 +272,42 @@ impl Gamelan {
 impl Toy for Gamelan {
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
         self.glass.ready()
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        use info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Gambar kaca",
+                "Java's glass painters; Sastro Gambar of Muntilan, shown in Yogyakarta, 1982",
+                "Painted on the back of the glass, so the first colour laid is the one at the front: outlines first, the background last.",
+            )
+            .see(
+                "Read the study (ISI Yogyakarta)",
+                "https://journal.isi.ac.id/index.php/corak/article/download/2355/837",
+            ),
+            Exhibit::sound(
+                "The gong ageng",
+                "A Javanese gamelan's great gong",
+                "One in Delft sounds at 44.5 Hz, with about a dozen partials. Here each instrument is its struck body's modes.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/Gong_ageng"),
+            Exhibit::real(
+                "The lancaran",
+                "A gamelan form of sixteen beats",
+                "Kethuk, kenong, kempul and gong divide the cycle in halves and halves again; the gong ends it.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/Lancaran"),
+            Exhibit::place(
+                "Yogyakarta, Java",
+                "Gamelan, on UNESCO's list since 2021",
+                "It is learnt in school and after school, and played at festivals and concerts, by men, women and children.",
+            )
+            .see(
+                "Read about it at UNESCO",
+                "https://ich.unesco.org/en/RL/gamelan-01607",
+            ),
+        ]
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -281,6 +328,7 @@ impl Toy for Gamelan {
             coming: Vec::with_capacity(256),
             scratch: Vec::with_capacity(64),
             bloom: [0.0; 16],
+            touches: [([0.0; 2], 99.0, false); 8],
             lotus: 0.0,
             on: [true; 3],
             t: 0.0,
@@ -313,7 +361,7 @@ impl Toy for Gamelan {
             return;
         }
         if let Some(i) = seat {
-            self.strike(ctx, PARTS[i.min(3)], e.t);
+            self.strike(ctx, PARTS[i.min(3)], e.t, [e.x, e.y]);
         }
     }
 
@@ -358,6 +406,9 @@ impl Toy for Gamelan {
         self.table.judge(&self.cycle);
         self.passages();
         self.table.m.update(t);
+        for m in &mut self.touches {
+            m.1 = (m.1 + dt as f32).min(99.0);
+        }
         for b in &mut self.bloom {
             *b = (*b - dt as f32 * 0.25).max(0.0);
         }

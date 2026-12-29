@@ -60,6 +60,10 @@ pub struct Pieces {
     pub kenong: [Piece; 5],
     pub kethuk: Piece,
     pub heads: [Piece; 2],
+    /// the saron player's other hand damps each key as the next is struck
+    pub damp: bool,
+    /// the gongs beat (ombak)
+    pub ombak: bool,
 }
 
 fn slot(n: u8) -> usize {
@@ -79,6 +83,13 @@ impl Pieces {
             Inst::Saron(n, _) => {
                 let k = slot(n) + 1;
                 self.mallet.0 = k;
+                if self.damp {
+                    for (j, key) in self.keys.iter_mut().enumerate() {
+                        if j != k {
+                            key.since = key.since.max(9.0);
+                        }
+                    }
+                }
                 f(&mut self.keys[k]);
             }
             Inst::Kethuk => f(&mut self.kethuk),
