@@ -26,7 +26,9 @@ pub fn lines(pad: &Pad, room: &Room, alone: bool) -> [Option<Line>; 3] {
     let first = pad.number(room).map(Line::Wolf);
     let t = pad.t;
     if let Some((a, at)) = pad.answered {
-        if t - at < 6.0 && t >= at {
+        // (for six seconds, and for as long as the screen says the answer is sounding)
+        let sounding = pad.world.as_ref().is_some_and(|w| w.k == 4);
+        if t >= at && (t - at < 6.0 || sounding) {
             let said = match a {
                 2 => Line::Pack,
                 1 => Line::Lone,
