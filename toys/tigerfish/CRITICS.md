@@ -94,3 +94,36 @@ critic would, before the thread's critics.
 - **Left:** the leaping fish can pass in front of the lowest strokes for a moment, since most catches are
   low by the tree's side of the lake; the side view still doesn't show the refraction the real fish corrects
   for.
+
+## Round 3: the thread's critic, the last (ship: no, close)
+
+- **Must:** the setting sun was drawn in front of the far shore, the horizon cutting through its lower half;
+  a catch at 1.8 s (the fish hunting alone, before the round) had a catch's whole fanfare and scored nothing;
+  and the playtest's bots (Dec 29) found mashing paid best, a median 24 a round against 6 to 10 for every
+  other thumb.
+- **Polish:** a stronger boil; last round's tally in full black at the restart read as the current score;
+  fewer dust specks and none on the water; "The concertina leads most of its bands" a little brochure.
+- **Changed (all of them):**
+  - A leap spends the fish. After a miss it dives back to its lie and must get its wind there (1.3 s) before
+    it can strike again, blowing a string of bubbles meanwhile so the reader sees it isn't ready; a touch
+    then gets the low short button. The belly flop frightens the swallows low near it, which pull up. A
+    catch costs only a short rest (0.35 s). A touch steers a leap onto a swallow only from 0.45 m now (was
+    0.65), so a tap in the middle no longer finds whatever passes. `thumbs.rs` plays nine rounds a thumb on
+    the hunt: medians aimed 19, mashing 7, random taps 2 (the test holds aimed at twice mashing or more).
+    The rules' fourth line says a miss leaves it winded; "The rules are above." is the last line again.
+  - The sun's disc is traced only where the far bank doesn't hide it, its rays likewise, and its course now
+    ends going down behind the bank, only its top showing as the iris closes.
+  - Before a round the fish's catches are no round's: no held beat, no star, no mark, a quiet two-button
+    pluck. Only a round's catch gets the fanfare, and every one of those lands a stroke.
+  - Between rounds the last round's strokes are washed out (a grey thinner than the round's ink, darker than
+    the best's pencil). Dust specks in fewer frames and over the sky only. The hand's wander 2.9 points (was
+    2.2), the nib's weight ±10% a drawing (was 7%); the flash gate's worst is 1.5 a second of its 3. The
+    sound card: "Bands of concertinas, accordions, guitars and pianos, from European roots", as its sources
+    say.
+  - The plans: their taps at fixed times mostly fell while the fish was winded or no swallow was low, a film
+    of a player who can't play. `tools/toys/tigerfish/plan_times.py` plays a plan with the toy's trace on
+    and moves each tap to the earliest time it catches (or, a wide one, misses); the start film's round is
+    now 19 led taps and two wide ones.
+- **Left:** the feathers of a catch, a few small ink flecks, can still read as distant birds; the fish
+  hunting alone still takes birds before a round (quietly), since it shows what to do. Three rounds done;
+  the maker calls it here.
