@@ -94,6 +94,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "barrel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "image",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "bats"
 version = "0.1.0"
 dependencies = [
