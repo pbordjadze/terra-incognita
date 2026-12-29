@@ -214,9 +214,16 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   // the belly's plates, browner than the cases, and between them the joints stretched pale and wet
   let under = select(0.0, smoothstep(-0.01, -0.05, q.y) * (1.0 - kp) * (1.0 - kh), q.y < 0.0);
   c = mix(c, vec3<f32>(0.1, 0.065, 0.045) * (0.7 + diff), under * 0.8);
+  // a full belly is stretched thin over the water: amber, the low sun through it, its rim lit
+  let full = under * min(belly, 1.0);
+  c = mix(c, vec3<f32>(0.66, 0.42, 0.19) * (0.95 + diff), full * 0.85);
+  // and the lamp's bounce off the sand caught in the water, low on its swell
+  let bounce = normalize(vec3<f32>(0.45, -0.55, 0.7));
+  c += vec3<f32>(1.0, 0.92, 0.78) * pow(max(dot(nn, bounce), 0.0), 16.0) * full * 0.9;
+  c += vec3<f32>(0.95, 0.72, 0.45) * sq(sq(1.0 - nn.z)) * full * (0.4 + 0.6 * lit);
   c = mix(c, vec3<f32>(0.62, 0.48, 0.36) * (0.5 + 0.5 * diff), membrane);
-  let wet = pow(max(dot(nn, hk), 0.0), 40.0) * under * min(belly * 1.3, 1.0);
-  c += vec3<f32>(1.0, 0.97, 0.9) * wet * 1.2;
+  let wet = (pow(max(dot(nn, hk), 0.0), 24.0) + pow(max(dot(nn, hf), 0.0), 30.0) * 0.5) * under * min(belly * 1.3, 1.0);
+  c += vec3<f32>(1.0, 0.97, 0.9) * wet * 1.6;
   return vec4<f32>(c, cover);
 }
 

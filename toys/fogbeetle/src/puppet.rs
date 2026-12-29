@@ -266,8 +266,8 @@ pub fn drinking(p: &mut Painter, pose: &Pose, catching: f64, fog: f64, sip: f64,
             let u = k as f64 / 6.0;
             let x = dune::along(u);
             let at = pose.to_screen([x, dune::back_at(x) + 0.03]);
-            let r = (l * (0.07 + 0.03 * (k % 3) as f64)) as f32;
-            p.disc(f(at), r, r * 0.9, [0.93, 0.95, 0.97, 0.22 * a]);
+            let r = (l * (0.08 + 0.035 * (k % 3) as f64)) as f32;
+            p.disc(f(at), r, r * 0.9, [0.93, 0.95, 0.97, 0.36 * a]);
         }
     }
     const GULP: f64 = 0.5;
@@ -370,7 +370,15 @@ pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, la
     }
     // the belly: its plates pushed apart as it fills, the pale joints between them showing
     let bc = [at[0] + l * 0.05, y + br * 0.35];
-    p.disc(f(bc), br as f32, 0.9, [0.17 * s, 0.11 * s, 0.08 * s, 1.0]);
+    // black and thin when empty, amber with the water when full
+    let w = belly.min(1.0) as f32;
+    let amber = |a: f32, b: f32| (a + (b - a) * w) * s;
+    p.disc(
+        f(bc),
+        br as f32,
+        0.9,
+        [amber(0.12, 0.46), amber(0.08, 0.28), amber(0.06, 0.13), 1.0],
+    );
     for k in 0..3 {
         let dy = (k as f64 - 1.0) * br * 0.42;
         p.line(

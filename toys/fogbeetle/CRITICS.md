@@ -20,7 +20,8 @@ What round 2 changed: the beetle left alone now stands timidly (its beads sit an
 drinks about a quarter of what a reader holding it near 23° does (`dune::tests`); the wind drags beads
 toward the tail, so the stance has to beat it; beads are drawn three times bigger, leave a wet trail as
 they run, and the last one is carried over the head into the mouth, which glistens; the belly swells as it
-drinks (its plates parting on pale joints) and the body rides up on it, and the kept beetles at the foot
-show it big; fog as soft banks drifting and parting round the body; the puppet cut in chisel planes,
+drinks (its plates parting on pale joints) and the body rides up on it, turning amber with the water
+showing through and the sand's light caught low on its swell, and the kept beetles at the foot show it big and
+amber (a thin black wafer if it drank little); the fog streaming onto a back held well thickened; fog as soft banks drifting and parting round the body; the puppet cut in chisel planes,
 brush-painted over wood with worn edges, photographed on twos; the beetle larger in the picture; the
 rules cut to 44 words, "tilt left" said, the number gone.
