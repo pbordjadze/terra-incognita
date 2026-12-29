@@ -10,6 +10,7 @@ use toy_kit::{Assets, Ctx, Globe, LonLat};
 
 use crate::rooms::Room;
 
+mod duels;
 mod fresh;
 mod places;
 pub use places::doors;

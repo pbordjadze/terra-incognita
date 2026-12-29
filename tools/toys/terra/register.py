@@ -96,7 +96,7 @@ def door(a: argparse.Namespace) -> None:
 
 def door_ids() -> list[str]:
     """Every light on the Earth, in places.rs's order: a new plan knows them all, so none beckons."""
-    return re.findall(r'id: "(\w+)"', (TERRA / 'src' / 'doors' / 'places.rs').read_text())
+    return re.findall(r'id: "(\w+)"', ''.join(p.read_text() for p in sorted((TERRA / 'src' / 'doors').glob('*.rs'))))
 
 
 def plans(a: argparse.Namespace) -> None:
