@@ -1,0 +1,536 @@
+//! The game as it is played across the table: whose throw, the dice thrown and read, a piece moved, the
+//! turn passed; the toy playing the sides no one has taken (`engine.rs`, a slice a frame), and what each
+//! thing did, for the sound (`Cue`). Fingers come in through `touch.rs`.
+
+use crate::dice::Dice;
+use crate::engine::{Strength, Think, SLICE};
+use crate::game::{Done, Game, Move, Rules, HOME};
+use crate::layout::Layout;
+use crate::pieces::{Pieces, Travel};
+
+/// Something that happened, for the sound and the hand.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cue {
+    /// A die struck the ground (or another die), this hard (points a second), here across the table (0 to 1).
+    Knock { hard: f32, other: bool, pan: f32 },
+    /// The dice picked up, rattled in the hand.
+    Rattle,
+    /// The dice came to rest showing this throw.
+    Read { throw: u8, side: usize },
+    /// A piece picked up.
+    Lift,
+    /// A piece set on a square on its way (route square, side).
+    Step { sq: u8, side: usize },
+    /// A piece set down at the end of its move.
+    Land { sq: u8, side: usize, rosette: bool },
+    /// A piece knocked off.
+    Capture { side: usize },
+    /// A piece borne off.
+    Home { side: usize, count: u8 },
+    /// A throw that moved nothing.
+    Pass,
+    /// It is this side's throw.
+    Turn { side: usize },
+    /// A game won.
+    Won { side: usize },
+    /// A piece dropped where it can't go, sliding back.
+    Back,
+    /// A piece set straight down where the hand put it, from route square `from` to `to`.
+    Strum { from: u8, to: u8, side: usize },
+}
+
+/// Where the play is.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Phase {
+    /// Waiting for `side`'s throw (since when).
+    Throw { since: f64 },
+    /// The dice in a hand.
+    Held { finger: u64 },
+    /// The dice tumbling.
+    Rolling,
+    /// The throw read; waiting for a move.
+    Read { since: f64, throw: u8 },
+    /// A piece on its way.
+    Moving,
+    /// A throw that moves nothing, showing a moment before the turn passes.
+    Passing { since: f64, throw: u8 },
+    /// The dice carried to the next thrower.
+    Carry {
+        since: f64,
+        from: [[f64; 2]; 4],
+        to: [[f64; 2]; 4],
+    },
+    /// The game won.
+    Over { since: f64 },
+}
+
+pub struct Table {
+    pub game: Game,
+    pub pieces: Pieces,
+    pub dice: Dice,
+    pub phase: Phase,
+    pub travel: Option<Travel>,
+    /// A knocked-off piece waiting for the mover to land before it flies.
+    pending_capture: Option<usize>,
+    /// Who plays each side: a person, or the toy at its strength.
+    pub human: [bool; 2],
+    pub strength: [Strength; 2],
+    think: Option<Think>,
+    pub cues: Vec<Cue>,
+    /// The last move's result, for the phase after it.
+    last: Done,
+    seed: u64,
+    /// Seconds each side's frieze has been rolling (it rolls on their turn).
+    pub rolled: [f64; 2],
+    /// A piece in a person's hand (side, id): left where the hand has it.
+    pub dragged: Option<(usize, usize)>,
+}
+
+/// Seconds the toy waits before it throws, before it moves, and a hop of a piece.
+const THROW_WAIT: f64 = 0.75;
+const MOVE_WAIT: f64 = 0.55;
+const HOP: f64 = 0.16;
+const CARRY: f64 = 0.55;
+const PASS_WAIT: f64 = 1.1;
+
+impl Table {
+    pub fn new(l: &Layout, rules: Rules, seed: u64) -> Table {
+        let mut t = Table {
+            game: Game::new(rules),
+            pieces: Pieces::new(l),
+            dice: Dice::new(seed),
+            phase: Phase::Throw { since: 0.0 },
+            travel: None,
+            pending_capture: None,
+            human: [false, false],
+            strength: [Strength::Player, Strength::Player],
+            think: None,
+            cues: Vec::with_capacity(32),
+            last: Done::default(),
+            seed: seed | 1,
+            rolled: [0.0, 0.0],
+            dragged: None,
+        };
+        t.dice.walls = l.dice_ground(0);
+        t.dice.gather(l.dice_rest(0), 0.0);
+        t
+    }
+
+    pub fn turn(&self) -> usize {
+        self.game.pos.turn as usize
+    }
+
+    fn cue(&mut self, c: Cue) {
+        if self.cues.len() < 64 {
+            self.cues.push(c);
+        }
+    }
+
+    fn rand(&mut self) -> f64 {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        (self.seed >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// A fresh game, the pieces swept back to wait, the first player's throw.
+    pub fn new_game(&mut self, l: &Layout, t: f64) {
+        let rules = self.game.rules;
+        self.game = Game::new(rules);
+        for side in 0..2 {
+            for id in 0..self.pieces.p[side].len() {
+                self.pieces.p[side][id].sq = 0;
+            }
+        }
+        self.travel = None;
+        self.pending_capture = None;
+        self.think = None;
+        self.dice.walls = l.dice_ground(0);
+        self.carry_to(l, 0, t);
+        self.cue(Cue::Turn { side: 0 });
+    }
+
+    /// The dice carried over to `side`'s rest.
+    fn carry_to(&mut self, l: &Layout, side: usize, t: f64) {
+        let from = self.dice.d.map(|d| [d.at[0], d.at[1]]);
+        let rest = l.dice_rest(side);
+        let r = crate::dice::EDGE * 0.95;
+        let mut to = [[0.0; 2]; 4];
+        for (i, q) in to.iter_mut().enumerate() {
+            let a = i as f64 * std::f64::consts::FRAC_PI_2 + 0.4;
+            *q = [rest[0] + r * a.cos(), rest[1] + r * a.sin()];
+        }
+        self.phase = Phase::Carry { since: t, from, to };
+    }
+
+    /// A side's throw: the dice let go from where they are with velocity `v`.
+    pub fn throw(&mut self, l: &Layout, v: [f64; 2]) {
+        let side = self.turn();
+        self.dice.walls = l.dice_ground(side);
+        self.dice.keep_in();
+        self.dice.throw(v);
+        self.phase = Phase::Rolling;
+    }
+
+    /// Whether `side` may act now (its turn, the game on).
+    pub fn may(&self, side: usize) -> bool {
+        side == self.turn() && !self.game.over()
+    }
+
+    /// The throw waiting to be used, if a move is being waited for.
+    pub fn waiting_throw(&self) -> Option<u8> {
+        match self.phase {
+            Phase::Read { throw, .. } => Some(throw),
+            _ => None,
+        }
+    }
+
+    /// Plays route square `from`'s move with the waiting throw, if it is legal: the piece hops there.
+    pub fn play(&mut self, l: &Layout, from: u8, direct: bool) -> bool {
+        let Some(throw) = self.waiting_throw() else {
+            return false;
+        };
+        let side = self.turn();
+        let Some(id) = self.pieces.on(side, from) else {
+            return false;
+        };
+        let Some(done) = self.game.play(Move {
+            throw,
+            from: Some(from),
+        }) else {
+            return false;
+        };
+        self.last = done;
+        let to = done.to;
+        let path = if direct {
+            // set down where the hand put it: straight there
+            vec![self.pieces.p[side][id].at, self.pieces.dest(l, side, to)]
+        } else {
+            self.pieces.path(l, side, id, from, to)
+        };
+        if direct {
+            self.cue(Cue::Strum { from, to, side });
+        }
+        self.pieces.place(side, id, to);
+        if done.captured {
+            // the piece knocked off stays drawn where it was until the mover lands on it
+            let other = 1 - side;
+            self.pending_capture = self.pieces.on(other, to);
+            if let Some(o) = self.pending_capture {
+                self.pieces.p[other][o].sq = 0;
+            }
+        }
+        self.travel = Some(Travel {
+            side,
+            id,
+            path,
+            t: 0.0,
+            hop: HOP,
+            reached: 0,
+        });
+        self.phase = Phase::Moving;
+        true
+    }
+
+    /// The frame: the dice, the pieces, the toy's own sides, the phases on.
+    pub fn update(&mut self, l: &Layout, t: f64, dt: f64) {
+        let dt = dt.clamp(0.0, 0.1);
+        self.run_dice(l, dt);
+        self.travel_on(l, dt);
+        let mut held = [None, None, self.dragged];
+        held[0] = self.travel.as_ref().map(|tr| (tr.side, tr.id));
+        held[1] = self.pending_capture.map(|o| (1 - self.turn_of_mover(), o));
+        self.pieces.ease(l, dt, &held);
+        let side = self.turn();
+        if !self.game.over() && !matches!(self.phase, Phase::Over { .. }) {
+            self.rolled[side] += dt;
+        }
+        match self.phase.clone() {
+            Phase::Throw { since } => {
+                if !self.human[side] && t - since > THROW_WAIT {
+                    self.toss(l, side);
+                }
+            }
+            Phase::Rolling => {
+                if self.dice.resting() {
+                    self.read_dice(t, side);
+                }
+            }
+            Phase::Read { since, .. } => {
+                if !self.human[side] {
+                    self.think_on(l, t - since > MOVE_WAIT, side);
+                }
+            }
+            Phase::Moving => {
+                if self.travel.is_none() {
+                    self.after_move(l, t);
+                }
+            }
+            Phase::Passing { since, throw } => {
+                if t - since > PASS_WAIT {
+                    self.cue(Cue::Pass);
+                    let _ = self.game.play(Move { throw, from: None });
+                    let next = self.turn();
+                    self.carry_to(l, next, t);
+                    self.cue(Cue::Turn { side: next });
+                }
+            }
+            Phase::Carry { since, from, to } => self.carrying(l, t, since, &from, &to, side),
+            Phase::Held { .. } | Phase::Over { .. } => {}
+        }
+        self.glow(side, dt);
+    }
+
+    /// The dice run on; their knocks become sounds.
+    fn run_dice(&mut self, l: &Layout, dt: f64) {
+        self.dice.run(dt);
+        for k in std::mem::take(&mut self.dice.knocks) {
+            let pan = (k.at[0] / l.across.max(1.0)) as f32;
+            self.cue(Cue::Knock {
+                hard: k.hard as f32,
+                other: k.other,
+                pan,
+            });
+        }
+    }
+
+    /// The toy's own throw for `side`: a flick toward the middle, a little to either hand.
+    fn toss(&mut self, l: &Layout, side: usize) {
+        let a = std::f64::consts::FRAC_PI_2 + (self.rand() - 0.5) * 1.6;
+        let s = 900.0 + 700.0 * self.rand();
+        let dir = if side == 0 { 1.0 } else { -1.0 };
+        self.throw(l, [a.cos() * s, a.sin() * s * dir]);
+    }
+
+    /// The dice have come to rest: the throw is read, and the side moves or passes.
+    fn read_dice(&mut self, t: f64, side: usize) {
+        let throw = self.dice.score();
+        self.cue(Cue::Read { throw, side });
+        let moves = self.game.pos.moves(&self.game.rules, throw);
+        if moves.is_empty() {
+            self.phase = Phase::Passing { since: t, throw };
+            return;
+        }
+        self.phase = Phase::Read { since: t, throw };
+        if !self.human[side] {
+            let seed = (self.rand() * 1e15) as u64;
+            self.think = Some(Think::new(
+                self.game.pos,
+                self.game.rules,
+                throw,
+                self.strength[side],
+                seed,
+            ));
+        }
+    }
+
+    /// The toy's side thinks on by a slice, and moves once it has chosen and `ready`.
+    fn think_on(&mut self, l: &Layout, ready: bool, side: usize) {
+        if let Some(th) = self.think.as_mut() {
+            if th.step(SLICE) && ready {
+                let m = th.chosen();
+                self.think = None;
+                if let Some(Move { from: Some(f), .. }) = m {
+                    self.cue(Cue::Lift);
+                    self.play(l, f, false);
+                }
+            }
+        } else if let Some(throw) = self.waiting_throw() {
+            // taken back from a person mid-move, or restored: think again
+            self.think = Some(Think::new(
+                self.game.pos,
+                self.game.rules,
+                throw,
+                self.strength[side],
+                7,
+            ));
+        }
+    }
+
+    /// The dice slid across to the next thrower.
+    fn carrying(
+        &mut self,
+        l: &Layout,
+        t: f64,
+        since: f64,
+        from: &[[f64; 2]; 4],
+        to: &[[f64; 2]; 4],
+        side: usize,
+    ) {
+        let k = ((t - since) / CARRY).clamp(0.0, 1.0);
+        let e = k * k * (3.0 - 2.0 * k);
+        for i in 0..4 {
+            let d = &mut self.dice.d[i];
+            d.at[0] = from[i][0] + (to[i][0] - from[i][0]) * e;
+            d.at[1] = from[i][1] + (to[i][1] - from[i][1]) * e;
+            d.resting = true;
+        }
+        if k >= 1.0 {
+            self.dice.walls = l.dice_ground(side);
+            self.phase = Phase::Throw { since: t };
+        }
+    }
+
+    /// The pieces that may move glow while a person is to move.
+    fn glow(&mut self, side: usize, dt: f64) {
+        let throw = match self.phase {
+            Phase::Read { throw, .. } if self.human[side] => Some(throw),
+            _ => None,
+        };
+        let moves = throw.map(|th| self.game.pos.moves(&self.game.rules, th));
+        let top = self.pieces.on(side, 0);
+        let k = 1.0 - (-dt * 6.0).exp();
+        for s in 0..2 {
+            for id in 0..self.pieces.p[s].len() {
+                let sq = self.pieces.p[s][id].sq;
+                let may = s == side
+                    && (sq != 0 || top == Some(id))
+                    && moves.as_ref().is_some_and(|m| m.contains(sq));
+                let g = &mut self.pieces.p[s][id].glow;
+                *g += (if may { 1.0 } else { 0.0 } - *g) * k;
+            }
+        }
+    }
+
+    /// The side whose piece is travelling (or whose turn it is).
+    fn turn_of_mover(&self) -> usize {
+        self.travel.as_ref().map(|t| t.side).unwrap_or(self.turn())
+    }
+
+    /// The travelling piece goes on a hop; the last hop lands it.
+    fn travel_on(&mut self, l: &Layout, dt: f64) {
+        let Some(tr) = self.travel.as_mut() else {
+            return;
+        };
+        tr.t += dt;
+        let (at, up) = tr.now();
+        let (side, id) = (tr.side, tr.id);
+        let hop = (tr.t / tr.hop).floor() as usize;
+        let n = tr.path.len();
+        let mut stepped = Vec::new();
+        while tr.reached < hop.min(n - 1) {
+            tr.reached += 1;
+            stepped.push(tr.reached);
+        }
+        let done = tr.done();
+        let pc = &mut self.pieces.p[side][id];
+        pc.at = at;
+        pc.lift = up * l.s * 0.35 + if done { 0.0 } else { l.s * 0.08 };
+        let to = pc.sq;
+        let from = to as i64 - (n as i64 - 1);
+        for k in stepped {
+            if k + 1 < n {
+                let sq = (from + k as i64).clamp(1, 14) as u8;
+                self.cue(Cue::Step { sq, side });
+            }
+        }
+        if done {
+            self.travel = None;
+            let rest = self.pieces.rest(l, side, id);
+            let pc = &mut self.pieces.p[side][id];
+            pc.lift = 0.0;
+            pc.at = rest;
+            let rosette = crate::game::rosette(to) && to != HOME;
+            if to == HOME {
+                let count = self.game.pos.home[side];
+                self.cue(Cue::Home { side, count });
+            } else {
+                self.cue(Cue::Land {
+                    sq: to,
+                    side,
+                    rosette,
+                });
+            }
+            if self.pending_capture.take().is_some() {
+                self.cue(Cue::Capture { side: 1 - side });
+            }
+        }
+    }
+
+    fn after_move(&mut self, l: &Layout, t: f64) {
+        let done = self.last;
+        let side = self.turn();
+        if done.won || self.game.over() {
+            let w = self.game.pos.winner().unwrap_or(0) as usize;
+            self.phase = Phase::Over { since: t };
+            self.cue(Cue::Won { side: w });
+        } else if done.again {
+            // the same side throws again: the dice gathered back to its rest
+            self.carry_to(l, side, t);
+        } else {
+            self.carry_to(l, side, t);
+            self.cue(Cue::Turn { side });
+        }
+    }
+
+    /// A person takes `side` from the toy (a touch on their side of the table).
+    pub fn take(&mut self, side: usize) {
+        if !self.human[side] {
+            self.human[side] = true;
+            if self.turn() == side {
+                self.think = None;
+            }
+        }
+    }
+
+    /// The table's layout changed: everything put where it now belongs.
+    pub fn relay(&mut self, l: &Layout) {
+        self.pieces.snap(l);
+        let side = self.turn();
+        self.dice.walls = l.dice_ground(side);
+        if let Some(tr) = self.travel.take() {
+            let _ = tr;
+            self.pending_capture = None;
+            self.phase = Phase::Moving;
+        }
+        match self.phase {
+            Phase::Rolling | Phase::Held { .. } => {
+                self.dice.gather(l.dice_rest(side), 0.0);
+                self.phase = Phase::Throw { since: 0.0 };
+            }
+            Phase::Carry { .. } => {}
+            _ => self.dice.gather(l.dice_rest(side), 0.0),
+        }
+        self.dice.keep_in();
+    }
+
+    /// The square a dragged piece of `side` from `from` would go to with the waiting throw.
+    pub fn target(&self, side: usize, from: u8) -> Option<u8> {
+        let throw = self.waiting_throw()?;
+        if side != self.turn() || !self.game.pos.moves(&self.game.rules, throw).contains(from) {
+            return None;
+        }
+        let mut p = self.game.pos;
+        let d = p.play(
+            &self.game.rules,
+            Move {
+                throw,
+                from: Some(from),
+            },
+        );
+        Some(d.to)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use toy_kit::seats::Edge;
+
+    #[test]
+    fn left_alone_the_toy_plays_whole_games() {
+        let l = Layout::new([390.0, 844.0], Edge::Bottom);
+        let mut tb = Table::new(&l, Rules::default(), 5);
+        let mut t = 0.0;
+        let mut last = (0usize, 0.0);
+        while !tb.game.over() && t < 900.0 {
+            tb.update(&l, t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+            if tb.game.record.len() != last.0 {
+                last = (tb.game.record.len(), t);
+            }
+            assert!(t - last.1 < 20.0, "stuck in {:?} at {t}", tb.phase);
+        }
+        assert!(tb.game.over(), "{t} {:?}", tb.phase);
+    }
+}

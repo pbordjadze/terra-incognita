@@ -1,0 +1,212 @@
+//! Fingers on the table. On your throw, a finger on your side picks the dice up (they rattle in the hand
+//! under it) and letting go throws them the way the finger was moving: a flick throws hard, a tap tosses.
+//! On your move, a finger on one of your pieces that may move lifts it, the square it may go to marked; set
+//! it down there (or just tap it) and it goes, anywhere else and it slides back. A touch on the toy's side
+//! takes that side over; a touch on the toy's clay token makes it play stronger or weaker.
+
+use crate::engine::Strength;
+use crate::layout::Layout;
+use crate::table::{Cue, Phase, Table};
+
+/// A piece in a hand.
+#[derive(Clone, Copy, Debug)]
+struct Drag {
+    finger: u64,
+    side: usize,
+    id: usize,
+    from: u8,
+    down: [f64; 2],
+    at: f64,
+    moved: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Hands {
+    drag: Option<Drag>,
+    /// The dice hand's last places and times (for the flick's velocity).
+    trail: Vec<([f64; 2], f64)>,
+    dice_finger: Option<(u64, usize)>,
+}
+
+/// How far up a hand holds what it carries, toward the middle (in squares), so the finger doesn't hide it.
+const ABOVE: f64 = 0.75;
+
+impl Hands {
+    /// Where the dragged piece is going, if one is lifted: (side, target route square).
+    pub fn lifted(&self, table: &Table) -> Option<(usize, u8)> {
+        let d = self.drag?;
+        table.target(d.side, d.from).map(|to| (d.side, to))
+    }
+
+    /// Everything let go (the toy paused, the table relaid).
+    pub fn clear(&mut self, table: &mut Table) {
+        self.drag = None;
+        table.dragged = None;
+        if let Some((_, side)) = self.dice_finger.take() {
+            if matches!(table.phase, Phase::Held { .. }) {
+                table.phase = Phase::Throw { since: 0.0 };
+                let _ = side;
+            }
+        }
+        self.trail.clear();
+    }
+
+    fn up_of(l: &Layout, side: usize) -> [f64; 2] {
+        let s = if side == 0 { 1.0 } else { -1.0 };
+        [0.0, s * ABOVE * l.s]
+    }
+
+    /// A finger came down at table point `q` in `side`'s half.
+    pub fn down(
+        &mut self,
+        table: &mut Table,
+        l: &Layout,
+        side: usize,
+        id: u64,
+        q: [f64; 2],
+        t: f64,
+    ) {
+        // the toy's token: tapped, it plays that side a step stronger (round again after the strongest)
+        if !table.human[side] {
+            let k = l.token(side);
+            if (q[0] - k[0]).hypot(q[1] - k[1]) < l.s * 0.75 {
+                let next = (table.strength[side].index() + 1) % Strength::ALL.len();
+                table.strength[side] = Strength::from_index(next);
+                table.cues.push(Cue::Lift);
+                return;
+            }
+        }
+        table.take(side);
+        if !table.may(side) {
+            return;
+        }
+        match table.phase {
+            Phase::Throw { .. } if self.dice_finger.is_none() => {
+                table.phase = Phase::Held { finger: id };
+                self.dice_finger = Some((id, side));
+                self.trail.clear();
+                self.trail.push((q, t));
+                let up = Self::up_of(l, side);
+                table.dice.hold([q[0] + up[0], q[1] + up[1]], l.s * 0.6, t);
+                table.cues.push(Cue::Rattle);
+            }
+            Phase::Read { .. } if self.drag.is_none() => {
+                let reach = l.s * 0.7;
+                let Some(mut pid) = table.pieces.near(side, q, reach) else {
+                    return;
+                };
+                let mut from = table.pieces.p[side][pid].sq;
+                if from == 0 {
+                    // from the waiting stack: the top one
+                    pid = table.pieces.on(side, 0).unwrap_or(pid);
+                    from = 0;
+                }
+                if table.target(side, from).is_none() {
+                    table.cues.push(Cue::Back);
+                    return;
+                }
+                self.drag = Some(Drag {
+                    finger: id,
+                    side,
+                    id: pid,
+                    from,
+                    down: q,
+                    at: t,
+                    moved: false,
+                });
+                table.dragged = Some((side, pid));
+                table.pieces.p[side][pid].lift = l.s * 0.5;
+                table.cues.push(Cue::Lift);
+            }
+            _ => {}
+        }
+    }
+
+    pub fn moved(&mut self, table: &mut Table, l: &Layout, id: u64, q: [f64; 2], t: f64) {
+        if let Some((f, side)) = self.dice_finger {
+            if f == id && matches!(table.phase, Phase::Held { .. }) {
+                self.trail.push((q, t));
+                if self.trail.len() > 12 {
+                    self.trail.remove(0);
+                }
+                let up = Self::up_of(l, side);
+                table.dice.hold([q[0] + up[0], q[1] + up[1]], l.s * 0.6, t);
+                let g = l.dice_ground(side);
+                for d in table.dice.d.iter_mut() {
+                    d.at[0] = d.at[0].clamp(g[0], g[2]);
+                    d.at[1] = d.at[1].clamp(g[1], g[3]);
+                }
+            }
+        }
+        if let Some(d) = self.drag.as_mut().filter(|d| d.finger == id) {
+            if (q[0] - d.down[0]).hypot(q[1] - d.down[1]) > l.s * 0.25 {
+                d.moved = true;
+            }
+            if d.moved {
+                let up = Self::up_of(l, d.side);
+                let pc = &mut table.pieces.p[d.side][d.id];
+                pc.at = [q[0] + up[0], q[1] + up[1]];
+                pc.lift = l.s * 0.5;
+            }
+        }
+    }
+
+    pub fn up(
+        &mut self,
+        table: &mut Table,
+        l: &Layout,
+        id: u64,
+        q: [f64; 2],
+        t: f64,
+        cancel: bool,
+    ) {
+        if let Some((f, _)) = self.dice_finger {
+            if f == id {
+                self.dice_finger = None;
+                if matches!(table.phase, Phase::Held { .. }) {
+                    if cancel {
+                        table.phase = Phase::Throw { since: t };
+                    } else {
+                        self.trail.push((q, t));
+                        let v = self.velocity(t);
+                        table.throw(l, v);
+                    }
+                }
+                self.trail.clear();
+            }
+        }
+        if let Some(d) = self.drag.filter(|d| d.finger == id) {
+            self.drag = None;
+            table.dragged = None;
+            let tap = !d.moved && t - d.at < 0.45;
+            let Some(to) = table.target(d.side, d.from) else {
+                return;
+            };
+            let dest = table.pieces.dest(l, d.side, to);
+            let at = table.pieces.p[d.side][d.id].at;
+            let near = (at[0] - dest[0]).hypot(at[1] - dest[1]) < l.s * 0.8;
+            if !cancel && (tap || near) {
+                table.play(l, d.from, !tap);
+            } else {
+                table.cues.push(Cue::Back);
+            }
+        }
+    }
+
+    /// The hand's velocity over its last tenth of a second (table points a second).
+    fn velocity(&self, t: f64) -> [f64; 2] {
+        let recent: Vec<&([f64; 2], f64)> =
+            self.trail.iter().filter(|(_, s)| t - s < 0.1).collect();
+        if recent.len() < 2 {
+            return [0.0, 0.0];
+        }
+        let (a, b) = (recent[0], recent[recent.len() - 1]);
+        let dt = (b.1 - a.1).max(1.0 / 120.0);
+        let v = [(b.0[0] - a.0[0]) / dt, (b.0[1] - a.0[1]) / dt];
+        if v[0].is_finite() && v[1].is_finite() {
+            v
+        } else {
+            [0.0, 0.0]
+        }
+    }
+}

@@ -213,7 +213,14 @@ impl Die {
             self.v[0] *= k;
             self.v[1] *= k;
         }
-        let slow = len(self.v) < 25.0 && len(self.w) < 2.5;
+        // lying on a face (three corners down) and barely moving: the contacts' chatter is not a roll
+        let flat = corners()
+            .iter()
+            .filter(|c| self.at[2] + self.turn.rotate(**c)[2] < 1.2)
+            .count()
+            >= 3;
+        let slow = (len(self.v) < 25.0 && len(self.w) < 2.5)
+            || (flat && len(self.v) < 70.0 && len(self.w) < 14.0);
         self.still = if slow { self.still + dt } else { 0.0 };
         if self.still > 0.12 || !self.whole() {
             self.come_to_rest();
