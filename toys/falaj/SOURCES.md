@@ -79,6 +79,15 @@ practice of aflaj in general.
 - The soil's water, its loss to the sun (less at night) and the palms' browning are invented numbers, set so
   that a garden left alone browns in about twenty seconds and a go can be won with planning
   (`level.rs`; `sim.rs`'s tests play every level with a handless player, `player.rs`).
+- When a go has an odd number of gardens, the place beside the lowest is the village's drying floor, the
+  harvest's dates spread on palm-leaf mats in the sun (drawn from common practice in Oman's date gardens, not
+  from a source on Daris); it has no gate and takes no water.
+- Once a go's outcome is settled (every garden holds water enough to stay green till the end, or a garden that
+  can get no more will dry before it), the sun goes on four times as fast to the end: the game's part, so that
+  no stretch is spent waiting.
+- The dial's athars are drawn as white stones, inked over as the shadow crosses them, the same stones as the
+  owners'; as each athar passes, the dial's stone and the stone each open garden spent in it glint in gold
+  together. A touch where nothing answers rings the page and a drop falls.
 - Mosque, houses, the ridge and the plots are drawn, not mapped: Daris's gardens are many and walled, its
   mosques several; this is one composed village.
 
@@ -111,15 +120,19 @@ What we took from looking at the folio, done the long way rather than as a filte
   parts on pins and in slots (the gate's slab lifted, the watcher's arm raised for the athar as the elephant
   clock's figure raises his, the fronds drooping on their pins), the shadow, the sun and stars, and the water's
   white waves stepping on ten times a second.
-- The leaf round the picture (`leaf.rs`, added after the first fresh critic): the folio's picture sits in a text
-  block with the scribe's naskh above and below it, ruled off by a jadwal, a gold band between ink lines with a
-  fine blue line outside, as the rulings of Mamluk manuscripts of the period are drawn; the text's sections
-  parted by gold roundels and its opening words in red. The script is the pen's rhythm of naskh (alifs, bowls,
-  loops, dots, right to left), made up, not words: nothing on the leaf is to be read.
+- The leaf round the picture (`leaf.rs`, added after the first fresh critic, changed after the second): the
+  picture is ruled off by a jadwal, a gold band between ink lines with a fine blue line outside, as the rulings
+  of Mamluk manuscripts of the period are drawn. The panels above and below it were made-up naskh, which an
+  Arabic reader saw at once was not writing; they are now illuminated as a heading is (a lapis band with a gold
+  vine scroll, white trefoils and red dots, a convention of the period's headpieces, not from this folio), and
+  the top one holds a cartouche with one real word, فلج (falaj), drawn stroke by stroke with the pen and checked
+  against the word set in DejaVu Sans and FreeSerif with Arabic shaping (fa's head and dot, lam, the final
+  jim's bowl and dot). The faint backwards lines of the verso showing through are left as a texture.
 - The figures (`owner.rs`): the owners stand at their gates as the book's figures stand at its machines, flat,
   in one-coloured robes with a gold tiraz band on the upper arm and white turbans, their arms on pins set to a few
-  poses. The gestures (pointing at a shut gate, open hands, a bowed head) are invented.
-- Spelling: the wakils' paper writes "ather"; the toy writes "athar" (the more usual transliteration of أثر)
+  poses. The gestures (hands to the turban and a shaking head by a shut gate, open hands, a bowed head, both
+  arms up and a hop for a won go) are invented, and kept apart so worry never reads as joy.
+- Spelling: the paper on the wakils (the falaj's keepers) writes "ather"; the toy writes "athar" (the more usual transliteration of أثر)
   everywhere, quoting the paper only here.
 - Invented: the composition (a village and its gardens, which the book does not show), the night's lapis and
   gold stars (lapis grounds with gold stars are a manuscript convention, not from this folio), the gold dust of a
@@ -147,6 +160,8 @@ four automatic musicians that floated on a lake."
   the half-flat a quarter tone low), with a frame drum's dum and tek. The tune is invented; rast and its
   quarter-tone third are the usual description of the maqam, not from a fetched page here.
 - A go lost: wind over dry ground (noise through a low band), a low drum, the pipe's note falling.
+- A touch on nothing: a single drop of water, a bubble and a tick, invented. The voice is capped by a soft knee
+  at -1.5 dBFS so its true peak stays under -1 dBFS.
 
 ## Switches
 

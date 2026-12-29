@@ -1,9 +1,10 @@
 //! Each garden's owner, standing at his gate by his stones as al-Jazari's figures stand at his machines:
 //! drawn flat, a robe in one colour with a gold band on the upper arm (the tiraz of a court robe), a white
 //! turban, each arm on a pin at the shoulder, set to one of a few poses as an automaton's arm is. He
-//! points at his shut gate when his garden thirsts with time still his, spreads his hands when his stones
-//! are spent, bows his head over a garden gone dry, and raises both arms when the go is won. And the cause
-//! of a loss, shown as it comes: the gate that stayed shut, or the stones that ran out, marked in gold.
+//! clutches his turban and shakes his head when his garden thirsts with time still his (its shut gate lit
+//! beside him), spreads his hands low when his stones are spent, bows his head over a garden gone dry, and
+//! raises both arms and hops when the go is won. And the cause of a loss, shown as it comes: the gate that stayed shut, or the
+//! stones that ran out, marked in gold.
 
 use crate::brush::{ink, mix, oval, Brush};
 use crate::garden::{branch, gate, stone_c};
@@ -27,12 +28,12 @@ const ROBES: [[f32; 3]; 6] = [
 enum Arm {
     Down,
     Up,
-    /// level, toward the gate
-    Point,
     /// out low, the hand open
     Open,
     /// to the face
     Face,
+    /// clutching the turban: alarm
+    Head,
 }
 
 impl Arm {
@@ -40,9 +41,9 @@ impl Arm {
         match self {
             Arm::Down => [2.5, -7.5],
             Arm::Up => [3.5, 9.5],
-            Arm::Point => [5.0, 8.0],
             Arm::Open => [6.5, -4.5],
             Arm::Face => [-0.5, 5.5],
+            Arm::Head => [-1.8, 8.8],
         }
     }
 }
@@ -63,20 +64,27 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
     let g = &w.gardens[i];
     let (a, _) = branch(n, g);
     // below his branch, in the strip between the spine and his wall, by his gate
-    let foot = [SPINE_X + g.side * 18.0, a[1] + 40.0];
     let s = g.side;
     let step = drawing.rem_euclid(4) < 2;
+    let hop = if matches!(w.phase, Phase::Won(_)) && step {
+        -3.0
+    } else {
+        0.0
+    };
+    let foot = [SPINE_X + g.side * 18.0, a[1] + 40.0 + hop];
     let lost_here = matches!(w.phase, Phase::Lost(j, _) if j == i);
     let spent = w.on[2] && g.done(w.gold);
     // (toward the gate, away from it)
+    let won = matches!(w.phase, Phase::Won(_));
+    // joy is both arms up and a hop; worry is never an arm raised high, but a hand to the head
     let (near, far, bow) = if lost_here {
-        (Arm::Face, Arm::Face, 1.0)
-    } else if matches!(w.phase, Phase::Won(_)) {
-        (Arm::Up, if step { Arm::Up } else { Arm::Open }, 0.0)
+        (Arm::Down, Arm::Face, 1.0)
+    } else if won {
+        (Arm::Up, Arm::Up, 0.0)
     } else if thirsty(w, i) && spent {
         (Arm::Open, Arm::Open, 0.0)
     } else if thirsty(w, i) {
-        (Arm::Point, if step { Arm::Up } else { Arm::Down }, 0.0)
+        (Arm::Head, Arm::Head, 0.0)
     } else if g.open {
         (Arm::Up, Arm::Down, 0.0)
     } else {
@@ -93,7 +101,17 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
     b.pen(&[p(-1.0, -13.0), p(-1.8, -1.0)], 0.45, ink::INK, 0.6);
     b.pen(&[p(1.2, -12.0), p(1.6, -1.0)], 0.45, ink::INK, 0.6);
     b.pen(&[p(-4.4, -1.4), p(4.4, -1.4)], 0.9, ink::GOLD, 0.9);
-    let head = p(s * bow * 1.6, -18.5 + bow * 2.5);
+    // a thirsting garden's owner shakes his head, a step each way
+    let shake = if thirsty(w, i) && !spent && !lost_here {
+        if step {
+            0.9
+        } else {
+            -0.9
+        }
+    } else {
+        0.0
+    };
+    let head = p(s * bow * 1.6 + shake, -18.5 + bow * 2.5);
     b.oval(
         head,
         [3.0 * k, 3.4 * k],

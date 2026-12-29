@@ -58,7 +58,12 @@ pub struct Falaj {
     athar_at: f64,
     /// fingers down, so each touches once
     down: Vec<u64>,
+    /// each touch's ring on the page, where (folio units) and when (the toy's clock)
+    ripples: Vec<([f64; 2], f64)>,
 }
+
+/// How long a touch's ring spreads on the page (s).
+const RIPPLE: f64 = 0.8;
 
 impl Falaj {
     fn lay(&self) -> Lay {
@@ -81,8 +86,16 @@ impl Falaj {
         garden::gold(&mut b, &self.water);
         page::sundial(&mut b, &m);
         page::wadi(&mut b, &m);
+        garden::floor(&mut b, self.water.gardens.len());
         for i in 0..self.water.gardens.len() {
-            garden::draw(&mut b, &self.water, i, m.drawing, m.spine_to);
+            garden::draw(
+                &mut b,
+                &self.water,
+                i,
+                m.drawing,
+                m.spine_to,
+                page::athar_pulse(&m),
+            );
         }
         leaf::panels(&mut b);
         let won = match self.water.phase {
@@ -90,6 +103,13 @@ impl Falaj {
             _ => None,
         };
         leaf::frame(&mut b, won);
+        for &(p, at) in &self.ripples {
+            let k = ((self.t - at) / RIPPLE).clamp(0.0, 1.0);
+            let a = (1.0 - k) as f32;
+            b.ring(p, 3.0 + 16.0 * k, 0.9, brush::ink::LAPIS, 0.9 * a);
+            b.ring(p, 1.5 + 9.0 * k, 0.6, brush::ink::WHITE, 0.8 * a);
+            b.glint(p, 10.0, 0.5 * a * a);
+        }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -231,6 +251,7 @@ impl Toy for Falaj {
             still: ctx.reduce_motion,
             athar_at: 0.0,
             down: Vec::with_capacity(10),
+            ripples: Vec::with_capacity(8),
         })
     }
 
@@ -255,10 +276,19 @@ impl Toy for Falaj {
                 }
                 self.down.push(e.id);
                 let p = self.lay().folio([e.x * self.ppp, e.y * self.ppp]);
+                // every touch rings the page at once, like a drop on water
+                if self.ripples.len() >= 8 {
+                    self.ripples.remove(0);
+                }
+                self.ripples.push((p, self.t));
+                self.dirty = true;
                 if let Some(i) = garden::at(&self.water, p) {
                     self.water.tap(i);
                     ctx.haptic();
                     self.hear();
+                } else {
+                    let pan = ((p[0] - page::SPINE_X) / page::SPINE_X).clamp(-1.0, 1.0) as f32;
+                    self.sound.hit(Hit::Drip { pan: pan * 0.6 });
                 }
             }
             Touch::Move => {}
@@ -277,6 +307,11 @@ impl Toy for Falaj {
             self.next_go();
         }
         self.hear();
+        let t = self.t;
+        self.ripples.retain(|&(_, at)| t - at < RIPPLE);
+        if !self.ripples.is_empty() {
+            self.dirty = true;
+        }
         let rate = if self.still { DRAWINGS / 4.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
         if d != self.drawing {
@@ -405,9 +440,9 @@ impl Toy for Falaj {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Falaj Daris, at Nizwa, shares its water by time. Can you keep every garden green till sunset?",
-            "Each white stone is its owner's half hour, an athar. The rules are above: what if you switch one off?",
-            "Tap a garden to open its gate. At night, hold on till dawn.",
+            "Falaj Daris shares water by time. Each white stone is an athar, half an hour with its gate open.",
+            "Keep every garden green till sunset; at night, till dawn.",
+            "The rules are above: what if you switch a rule off?",
         ]))
     }
 
@@ -452,13 +487,13 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::sound(
             "The elephant clock's half hour",
             "al-Jazari, Diyarbakır, 1206",
-            "A bowl sinks in water for half an hour, drops a ball, and a cymbal and a whistle sound. Here the water rings too.",
+            "A bowl sinks in water for half an hour, drops a ball, and a cymbal and a whistle sound. Here a cymbal strikes each athar.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Elephant_clock"),
         Exhibit::real(
             "Water Institutional Arrangements of Falaj Al Daris",
             "Ahmed Salim Al-Marshoudi, 2018",
-            "The wakils of Daris told him: an athar is half an hour of a 3 m stick's shadow, 48 to a day, shared over eight days.",
+            "The falaj's keepers told him: an athar is half an hour of a 3 m stick's shadow, 48 to a day, shared over eight days.",
         )
         .see(
             "Read the paper",

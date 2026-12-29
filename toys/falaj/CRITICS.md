@@ -59,3 +59,43 @@ its gate." A fixed bug: a left garden's inner ditch ran outside its wall.
 
 Still weak (for the next critic): the owners are small at phone size; the script is a rhythm, not real naskh, and
 a reader of Arabic will see that; the film is rendered at half size (disk was full on the build machine).
+
+## Fresh round 2 (a fresh critic, Dec 29, 2026; ship: no)
+
+Verdict: the folio's marks, the loss's cause and the gates were fixed. Weakest: the stones and the clock read as
+two separate puzzles; a newcomer can't tell what a white or a black stone is worth. Fixes ranked: (1) when an
+athar passes, show the dial and the stone together, a gold pulse on both, so the dial reads as a ruler; (2) the
+danger pose and the joy pose look alike (at night an owner raising both arms by his glowing gate reads as
+cheering); (3) fill or crop the bare quarter bottom right with three gardens; (4) cap the peaks (the film
+measured 0.0 dB; check the WAV); (5) the faux naskh reads fake to an Arabic reader: make it clearly decorative or
+use real, verified Arabic. Words: "At night, hold on till dawn" reads as a gesture; "what if you switch one
+off?" after "white stone" reads as switching off a stone; rules 47 words, cut to 40; "wakils" unexplained;
+"Here the water rings too" vague. Playtest: one of four first touches (the hold at 242,270) drew no answer.
+
+What changed (polish round 2, the last):
+1. The dial is drawn as a row of the same white stones as the owners', one an athar, inked over from the edge in
+   as the shadow crosses; as each athar passes, the dial's stone and the stone each open garden spent in that
+   half hour flash gold together (with the cymbal).
+2. Worry and joy kept apart: a thirsting garden's owner clutches his turban with both hands and shakes his head
+   (no arm raised); his gate is lit as before. A won go: both arms up and a hop. A lost garden: head bowed, one
+   arm hanging, a hand to his face.
+3. With an odd number of gardens the empty place is the village's drying floor: dates on palm-leaf mats in the
+   sun and a basket, inside a low wall, with no gate.
+4. Sound: the soft knee's ceiling lowered to -1.5 dBFS and a gentle low-pass (7.5 kHz) after it, so an
+   encoder's rebuilt wave doesn't overshoot; the loss's and the rustle's noise bursts softer, the gain raised to
+   keep the loudness. The start plan's WAV: -16.2 LUFS, true peak -1.7 dBFS (the AAC in start.mp4 measures
+   -0.4 dBTP).
+5. The made-up naskh is gone: the panels are illuminated as a heading is (lapis band, gold vine scroll, white
+   trefoils, red dots), and the top one's cartouche holds one real word, فلج (falaj), drawn stroke by stroke
+   and checked against the word set with Arabic shaping in two fonts.
+Also: every touch rings the page at once (a lapis and white ring and a glint); a touch on nothing drops a drop of
+water ("not there"). The palms' crowns nod with each drawing as the wind passes, so the gardens move from the first
+second. Once a go's outcome is settled (every garden watered enough to last, or a garden with no time left
+that will dry), the sun goes on four times as fast to the end. Words: rules 40 words, one question, "The rules
+are above" at the end ("Falaj Daris shares water by time. Each white stone is an athar, half an hour with its
+gate open." / "Keep every garden green till sunset; at night, till dawn." / "The rules are above: what if you
+switch a rule off?"); museum: "the falaj's keepers" for the wakils, "Here a cymbal strikes each athar."
+The film is full size again.
+
+Still weak: the ghost finger's timing is the kit's (not seen in the first 10 s by the playtest); the owners are
+still small at phone size; the faint backwards verso lines are still a scribble texture.

@@ -1,10 +1,9 @@
 //! The leaf round the picture, as the 1315 copy's leaves are made: the text block ruled off in a jadwal
-//! (a band of gold between ink lines, a fine blue line outside it), the scribe's naskh above the picture
-//! and below it, its sections parted by gold roundels, the first words in red; and the verso's hand
-//! showing faintly through the paper. The script is the pen's rhythm of naskh (its letters' heights,
-//! bowls, loops and dots, drawn right to left), not words: nothing on the leaf is to be read.
+//! (a band of gold between ink lines, a fine blue line outside it), the panels above the picture and below
+//! it illuminated as a heading is, with the one real word فلج in gold in the top one; and the verso's hand
+//! showing faintly through the paper.
 
-use crate::brush::{ink, mix, Brush};
+use crate::brush::{ink, mix, oval, rect, Brush};
 use crate::level::Rng;
 use crate::page::SPINE_X;
 
@@ -89,98 +88,156 @@ fn shine(b: &mut Brush, k: f64, y0: f64, y1: f64) {
     }
 }
 
-/// The text above the picture and below it: three lines over, one under, split by the channel where it
-/// runs out of the picture.
+/// The panels above the picture and below it, illuminated as a chapter's heading is: a lapis band with a gold
+/// scroll of vine, and in the top one a cartouche holding the one word فلج, falaj, written with the reed pen
+/// in ink, gold laid in its strokes. The bottom band is split by the channel where it runs out of the
+/// picture.
 pub fn panels(b: &mut Brush) {
-    let mut r = Rng::new(1206);
-    for (k, y) in [27.0, 41.0, 55.0].iter().enumerate() {
-        line(b, &mut r, *y, X1 - 8.0, X0 + 8.0, k == 0);
-    }
-    line(b, &mut r, 820.0, X1 - 8.0, SPINE_X + 12.0, false);
-    line(b, &mut r, 820.0, SPINE_X - 12.0, X0 + 8.0, false);
+    let (y0, y1) = (TEXT_TOP + 4.0, TEXT_BOTTOM - 4.0);
+    let mid = (y0 + y1) * 0.5;
+    band(b, X0 + 6.0, X1 - 6.0, y0, y1);
+    let cart = [SPINE_X, mid];
+    scroll(b, X0 + 10.0, cart[0] - 66.0, mid, 8.0, 34.0);
+    scroll(b, cart[0] + 66.0, X1 - 10.0, mid, 8.0, 34.0);
+    cartouche(b, cart, [54.0, 17.5]);
+    word(b, [cart[0], mid + 1.0], 0.86);
+    let (f0, f1) = (FOOT_TOP + 4.0, FOOT_BOTTOM - 4.0);
+    let fm = (f0 + f1) * 0.5;
+    band(b, X0 + 6.0, SPINE_X - 12.0, f0, f1);
+    band(b, SPINE_X + 12.0, X1 - 6.0, f0, f1);
+    scroll(b, X0 + 10.0, SPINE_X - 16.0, fm, 5.0, 22.0);
+    scroll(b, SPINE_X + 16.0, X1 - 10.0, fm, 5.0, 22.0);
 }
 
-/// One line of the scribe's hand from `x1` leftward to `x0`, its baseline at `y`.
-fn line(b: &mut Brush, r: &mut Rng, y: f64, x1: f64, x0: f64, rubric: bool) {
-    let mut x = x1;
-    let mut words = 0;
-    while x > x0 + 10.0 {
-        let w = r.range(12.0, 30.0).min(x - x0);
-        // the first words of the first line in red, as a chapter's opening is
-        let c = if rubric && words < 2 {
-            ink::VERMILION
-        } else {
-            ink::INK
-        };
-        word(b, r, [x, y], w, c);
-        x -= w + r.range(3.0, 6.0);
-        words += 1;
-        // a section's end: a gold roundel, ink-ringed, with its three dots
-        if words % 5 == 0 && x > x0 + 16.0 {
-            let c = [x - 3.0, y - 2.5];
-            b.dab(c, 2.6, ink::GOLD, 1.0);
-            b.ring(c, 2.9, 0.35, ink::INK, 0.9);
-            for k in 0..3 {
-                let a = k as f64 * std::f64::consts::TAU / 3.0 - 1.57;
-                b.dab(
-                    [c[0] + a.cos() * 1.1, c[1] + a.sin() * 1.1],
-                    0.4,
-                    ink::VERMILION,
-                    0.9,
-                );
-            }
-            x -= 9.0;
-        }
-    }
+/// A band of lapis ground, ruled in ink with a gold line inside.
+fn band(b: &mut Brush, x0: f64, x1: f64, y0: f64, y1: f64) {
+    let r = rect(x0, y0, x1, y1);
+    b.fill(&r, ink::LAPIS, 1.0);
+    b.outline(&r, 0.7);
+    let g = [
+        [x0 + 1.6, y0 + 1.6],
+        [x1 - 1.6, y0 + 1.6],
+        [x1 - 1.6, y1 - 1.6],
+        [x0 + 1.6, y1 - 1.6],
+        [x0 + 1.6, y0 + 1.6],
+    ];
+    b.pen(&g, 0.5, ink::GOLD, 0.9);
 }
 
-/// A word of naskh, `w` long ending at `at` (its right end; the pen goes leftward): a joined run along
-/// the line with teeth, tall alifs and lams rising from it, loops on it, a bowl below it at the end, and
-/// dots over and under.
-fn word(b: &mut Brush, r: &mut Rng, at: [f64; 2], w: f64, c: [f32; 3]) {
-    let (x1, y) = (at[0], at[1]);
-    let h = 3.0;
-    let mut x = x1;
-    let pen = 1.05;
-    while x > x1 - w + 3.0 {
-        let step = r.range(2.6, 4.6);
-        let kind = r.f();
-        if kind < 0.2 {
-            // an alif or a lam: a tall stroke, broad at its head
-            b.pen(&[[x + 0.6, y - h * 2.6], [x, y]], pen * 1.1, c, 0.92);
-        } else if kind < 0.32 {
-            // a loop sitting on the line (mim, waw, fa)
-            b.ring([x - 1.2, y - 1.3], 1.25, 0.45, c, 0.92);
-        } else if kind < 0.45 {
-            // a tooth
-            b.pen(&[[x, y], [x - 0.3, y - h * 0.8]], pen * 0.7, c, 0.92);
-        }
-        // the joining stroke along the line
-        b.pen(&[[x, y], [x - step, y + 0.1]], pen, c, 0.92);
-        if r.f() < 0.28 {
-            let d = if r.f() < 0.6 {
-                [x - step * 0.5, y - h * 1.5]
-            } else {
-                [x - step * 0.5, y + h * 0.9]
-            };
-            b.dab(d, 0.55, c, 0.92);
-            if r.f() < 0.3 {
-                b.dab([d[0] - 1.3, d[1]], 0.55, c, 0.92);
-            }
-        }
-        x -= step;
-    }
-    // the word's end: a bowl swung down under the line and up again (nun, ya), or a stroke down (ra)
-    if r.f() < 0.55 {
-        let bowl: Vec<[f64; 2]> = (0..=8)
-            .map(|k| {
-                let a = k as f64 / 8.0 * std::f64::consts::PI;
-                [x - 3.5 + 3.5 * a.cos(), y + 3.2 * a.sin()]
+/// The vine scroll: a gold stem waving along the band, a curl off each wave ending in a white trefoil,
+/// and red dots between, as a headpiece's ground is filled.
+fn scroll(b: &mut Brush, x0: f64, x1: f64, y: f64, amp: f64, period: f64) {
+    let stem: Vec<[f64; 2]> = (0..=((x1 - x0) / 1.5) as usize)
+        .map(|k| {
+            let x = x0 + k as f64 * 1.5;
+            [
+                x,
+                y + amp * (std::f64::consts::TAU * (x - x0) / period).sin(),
+            ]
+        })
+        .collect();
+    b.pen(&stem, 1.3, ink::INK, 0.9);
+    b.pen(&stem, 0.8, ink::GOLD, 1.0);
+    let half = period * 0.5;
+    let mut k = 0;
+    let mut x = x0 + period * 0.25;
+    while x < x1 - 4.0 {
+        // at each crest the curl turns into the hollow of the wave
+        let up = if k % 2 == 0 { -1.0 } else { 1.0 };
+        let c = [x + half * 0.3, y + up * amp * 0.55];
+        let curl: Vec<[f64; 2]> = (0..=10)
+            .map(|j| {
+                let t = j as f64 / 10.0;
+                let a = std::f64::consts::PI * (1.0 + 1.3 * t);
+                let r = amp * 0.5 * (1.0 - 0.55 * t);
+                [c[0] + r * a.cos(), c[1] - up * r * a.sin()]
             })
             .collect();
-        b.pen(&bowl, pen * 1.2, c, 0.92);
-    } else {
-        b.pen(&[[x, y], [x - 2.5, y + 3.0]], pen * 1.2, c, 0.92);
+        b.pen(&curl, 0.7, ink::GOLD, 1.0);
+        if let Some(&e) = curl.last() {
+            for j in 0..3 {
+                let a = j as f64 * 2.1 - 1.57;
+                let s = amp * 0.16;
+                b.dab(
+                    [e[0] + a.cos() * s, e[1] + a.sin() * s],
+                    s * 0.9,
+                    ink::WHITE,
+                    1.0,
+                );
+            }
+        }
+        b.dab(
+            [x + half * 0.5, y - up * amp * 0.75],
+            amp * 0.12,
+            ink::VERMILION,
+            1.0,
+        );
+        x += half;
+        k += 1;
+    }
+}
+
+/// The cartouche: a buff field with a gold edge and a gold finial at each end.
+fn cartouche(b: &mut Brush, c: [f64; 2], r: [f64; 2]) {
+    let edge = oval(c, r, 0.0, std::f64::consts::TAU, 40);
+    b.fill(&edge, mix(ink::WHITE, ink::ORPIMENT, 0.12), 1.0);
+    b.pen(&edge, 2.2, ink::GOLD, 1.0);
+    b.outline(&edge, 0.5);
+    for s in [-1.0, 1.0] {
+        let tip = [
+            [c[0] + s * (r[0] - 1.0), c[1] - 4.0],
+            [c[0] + s * (r[0] + 9.0), c[1]],
+            [c[0] + s * (r[0] - 1.0), c[1] + 4.0],
+        ];
+        b.fill(&tip, ink::GOLD, 1.0);
+        b.outline(&tip, 0.5);
+        b.dab([c[0] + s * (r[0] + 9.5), c[1]], 1.4, ink::VERMILION, 1.0);
+    }
+}
+
+/// فلج, falaj, as a scribe's reed pen writes it, in ink with a line of gold laid in it: the fa's head and its
+/// dot, joined along the line to the tall lam, and the final jim's head with its bowl swung under the line
+/// and its dot inside. Drawn in units of a box 60 wide (its baseline at 0, up negative), centred on `at`.
+fn word(b: &mut Brush, at: [f64; 2], k: f64) {
+    let p = |x: f64, y: f64| [at[0] + (x - 33.0) * k, at[1] + (y + 6.0) * k];
+    let head: Vec<[f64; 2]> = (0..=12)
+        .map(|a| {
+            let a = a as f64 / 12.0 * std::f64::consts::TAU;
+            p(51.0 + 4.0 * a.cos(), -6.0 + 3.6 * a.sin())
+        })
+        .collect();
+    let strokes: [&[[f64; 2]]; 5] = [
+        &head,
+        &[p(55.0, -5.0), p(55.0, -1.0), p(52.0, 0.0), p(37.0, 0.0)],
+        &[p(38.0, -26.0), p(37.5, -3.0), p(35.0, 0.0), p(31.0, 0.0)],
+        &[p(31.0, 0.0), p(26.0, -6.0), p(22.0, -8.5), p(12.0, -9.5)],
+        &[
+            p(17.0, -8.4),
+            p(12.0, -4.0),
+            p(9.5, 2.0),
+            p(11.5, 8.0),
+            p(17.0, 11.5),
+            p(26.0, 12.5),
+            p(34.0, 11.0),
+            p(39.0, 7.5),
+        ],
+    ];
+    let dots = [p(51.0, -14.0), p(21.0, 1.5)];
+    for (w, c) in [(3.4, ink::INK), (1.3, ink::GOLD)] {
+        for s in strokes {
+            b.pen(s, w * k, c, 1.0);
+        }
+        // the dots are the nib's own lozenge
+        for d in dots {
+            let r = if c == ink::INK { 2.5 } else { 1.1 } * k;
+            let lozenge = [
+                [d[0], d[1] - r],
+                [d[0] + r, d[1]],
+                [d[0], d[1] + r],
+                [d[0] - r, d[1]],
+            ];
+            b.fill(&lozenge, c, 1.0);
+        }
     }
 }
 

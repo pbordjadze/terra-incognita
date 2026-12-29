@@ -36,6 +36,8 @@ const RUN: f64 = 1.1;
 /// After the go ends: seconds of its ending shown before the next begins.
 pub const WON_FOR: f64 = 4.5;
 pub const LOST_FOR: f64 = 5.5;
+/// How much faster the sun goes once a go's outcome is decided.
+const HURRY: f64 = 4.0;
 /// A garden this far from its share's end is "nearly done": its last stone is shown wobbling.
 const NEAR: f64 = 0.15;
 
@@ -249,6 +251,12 @@ impl Water {
             }
             Phase::Running => {}
         }
+        // once the go's outcome is decided, the sun hurries on to it
+        let dt = if self.decided() {
+            (dt * HURRY).min(0.25)
+        } else {
+            dt
+        };
         let a = self.plan.athar;
         let before = (self.t / a).floor() as i64;
         self.t += dt;
@@ -266,6 +274,54 @@ impl Water {
             self.phase = Phase::Won(self.t);
             self.tally_push(true);
             self.events.push(Event::Won);
+        }
+        false
+    }
+
+    /// Whether the go's outcome is settled whatever is tapped now: every garden has water enough in its
+    /// soil to stay green till the end, or a garden that can get no more (its stones and the gold spent)
+    /// will go dry before it.
+    pub fn decided(&self) -> bool {
+        if self.phase != Phase::Running || self.t < self.plan.athar {
+            return false;
+        }
+        let a = self.plan.athar;
+        let left = self.length() - self.t;
+        let sun_now = self.sun();
+        if self
+            .gardens
+            .iter()
+            .all(|g| g.wet - sun_now * g.thirst * left / a > DRY + 0.02)
+        {
+            return true;
+        }
+        self.on[2]
+            && self
+                .gardens
+                .iter()
+                .any(|g| !g.open && g.done(self.gold) && self.dries(g, left))
+    }
+
+    /// Whether garden `g`, given no more water, loses its palms in the `left` seconds of the go.
+    fn dries(&self, g: &Garden, left: f64) -> bool {
+        let a = self.plan.athar;
+        let (mut wet, mut palms, mut t) = (g.wet, g.palms, 0.0);
+        let step = 0.25;
+        while t < left {
+            let d = ((self.t + t) / self.length()).clamp(0.0, 1.0);
+            let sun = match (self.on[1], self.plan.night) {
+                (false, _) => 0.0,
+                (true, true) => 0.55,
+                (true, false) => 1.0 - 0.25 * d,
+            };
+            wet = (wet - step / a * sun * g.thirst).max(0.0);
+            if wet < DRY {
+                palms -= step * BROWN * (1.0 - wet / DRY).max(0.15);
+                if palms <= 0.0 {
+                    return true;
+                }
+            }
+            t += step;
         }
         false
     }

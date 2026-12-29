@@ -17,11 +17,15 @@ pub const STONE_GAP: f64 = 15.5;
 
 /// A garden's plot: x0, y0, x1, y1 (folio units), for `n` gardens.
 pub fn plot(n: usize, g: &Garden) -> [f64; 4] {
+    plot_at(n, g.row, g.side)
+}
+
+fn plot_at(n: usize, row: usize, side: f64) -> [f64; 4] {
     let rows = n.div_ceil(2).max(1);
     let h = ((BOTTOM - TOP) / rows as f64).min(240.0);
-    let y0 = TOP + g.row as f64 * h + 6.0;
+    let y0 = TOP + row as f64 * h + 6.0;
     let y1 = y0 + h - 14.0;
-    if g.side < 0.0 {
+    if side < 0.0 {
         [22.0, y0, SPINE_X - STRIP, y1]
     } else {
         [SPINE_X + STRIP, y0, 368.0, y1]
@@ -88,7 +92,8 @@ fn palms(r: [f64; 4], k: usize) -> Vec<[f64; 2]> {
 }
 
 /// A garden: its wall, its soil, its palms, its branch and gate and stones.
-pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64, spine_to: f64) {
+/// `pulse`: the gold of the athar just passed, on the stone this garden spent in it if its gate is open.
+pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64, spine_to: f64, pulse: Option<f32>) {
     let n = w.gardens.len();
     let g = &w.gardens[i];
     let r = plot(n, g);
@@ -184,7 +189,7 @@ pub fn draw(b: &mut Brush, w: &Water, i: usize, drawing: i64, spine_to: f64) {
         water(b, a, held, 6.0, 0.8, 0);
     }
     slab(b, w, i, drawing);
-    stones(b, w, i);
+    stones(b, w, i, pulse);
     crate::owner::draw(b, w, i, drawing);
     if lost {
         if let Phase::Lost(_, at) = w.phase {
@@ -308,12 +313,9 @@ fn palm(b: &mut Brush, foot: [f64; 2], plot_h: f64, health: f64, k: usize, drawi
 fn crown(b: &mut Brush, top: [f64; 2], health: f64, rng: &mut Rng, k: usize, drawing: i64) {
     let col = frond_colour(health);
     let droop = (1.0 - health) * 1.1;
-    // a breath of wind every few drawings: the crown nods a step
-    let nod = if (drawing + k as i64).rem_euclid(9) < 3 {
-        0.05
-    } else {
-        0.0
-    };
+    // the wind through the gardens: each crown nods a step with each drawing, the gust passing from palm
+    // to palm
+    let nod = 0.075 * ((drawing as f64) * 0.7 + k as f64 * 1.3).sin();
     let fronds = 9;
     for f in 0..fronds {
         let u = f as f64 / (fronds - 1) as f64;
@@ -419,7 +421,7 @@ fn slab(b: &mut Brush, w: &Water, i: usize, drawing: i64) {
 
 /// The owner's stones on the wall's top by the inlet, one an athar of his share: white, then dark as the
 /// water's time is spent; then any gold of the falaj's rented share he has drawn.
-fn stones(b: &mut Brush, w: &Water, i: usize) {
+fn stones(b: &mut Brush, w: &Water, i: usize, pulse: Option<f32>) {
     let g = &w.gardens[i];
     let n = g.share.round() as usize;
     let m = w.gardens.len();
@@ -462,6 +464,13 @@ fn stones(b: &mut Brush, w: &Water, i: usize) {
             ));
             b.fill(&pie, ink::INK, 0.88);
         }
+    }
+    if let (Some(k), true, true) = (pulse, g.open, n > 0) {
+        let j = (g.spent.ceil() as usize).clamp(1, n) - 1;
+        let c = stone_c(m, g, j);
+        b.dab(c, STONE[0] + 1.0, ink::GOLD, 0.7 * k);
+        b.glint(c, 18.0, 0.9 * k);
+        b.ring(c, 11.0, 1.8, ink::GOLD, k);
     }
     let rented = g.rented.ceil() as usize;
     for k in 0..rented {
@@ -531,6 +540,104 @@ fn dust(b: &mut Brush, r: [f64; 4], since: f64, k: usize) {
             if j % 4 == 0 {
                 b.glint(p, 4.0, 0.4 * fade);
             }
+        }
+    }
+}
+
+/// With an odd number of gardens, the place of the one missing beside the lowest: the village's drying
+/// floor, where the harvest's dates are spread on palm-leaf mats in the sun, inside a low mud wall. It has
+/// no gate and takes no water.
+pub fn floor(b: &mut Brush, n: usize) {
+    if n.is_multiple_of(2) {
+        return;
+    }
+    let r = plot_at(n, n / 2, 1.0);
+    let ground = mix(ink::SOIL, ink::WHITE, 0.3);
+    b.fill(&rect(r[0], r[1], r[2], r[3]), ground, 1.0);
+    let mut st = Rng::new(4242);
+    for _ in 0..50 {
+        let p = [
+            st.range(r[0] + 3.0, r[2] - 3.0),
+            st.range(r[1] + 3.0, r[3] - 3.0),
+        ];
+        b.dab(p, st.range(0.5, 0.9), mix(ground, ink::UMBER, 0.45), 0.8);
+    }
+    // the mats in rows, each woven in a lattice of the pen, the dates heaped on them
+    let (w, h) = (r[2] - r[0], r[3] - r[1]);
+    let cols = 2;
+    let rows = ((h - 30.0) / 52.0).clamp(1.0, 4.0) as usize;
+    let (mw, mh) = ((w - 30.0) / cols as f64, (h - 30.0) / rows as f64 - 12.0);
+    let dates = [
+        mix(ink::VERMILION, ink::UMBER, 0.3),
+        mix(ink::VERMILION, ink::ORPIMENT, 0.45),
+        mix(ink::UMBER, ink::VERMILION, 0.3),
+    ];
+    for row in 0..rows {
+        for col in 0..cols {
+            let x0 = r[0] + 10.0 + col as f64 * (mw + 10.0);
+            let y0 = r[1] + 14.0 + row as f64 * (mh + 12.0);
+            mat(
+                b,
+                [x0, y0, x0 + mw, y0 + mh],
+                &mut st,
+                dates[(row * cols + col) % 3],
+            );
+        }
+    }
+    // a basket by the wall, of the same leaf
+    let c = [r[2] - 18.0, r[3] - 14.0];
+    let basket = [
+        [c[0] - 8.0, c[1] - 7.0],
+        [c[0] + 8.0, c[1] - 7.0],
+        [c[0] + 6.0, c[1] + 6.0],
+        [c[0] - 6.0, c[1] + 6.0],
+    ];
+    b.fill(&basket, ink::OCHRE, 1.0);
+    for k in 0..3 {
+        let y = c[1] - 4.0 + k as f64 * 3.6;
+        b.pen(&[[c[0] - 7.0, y], [c[0] + 7.0, y]], 0.4, ink::UMBER, 0.9);
+    }
+    b.outline(&basket, 0.7);
+    for k in 0..5 {
+        b.dab(
+            [c[0] - 5.0 + k as f64 * 2.5, c[1] - 7.5],
+            1.8,
+            dates[0],
+            1.0,
+        );
+    }
+    b.outline(&rect(r[0], r[1], r[2], r[3]), 1.3);
+    b.pen(
+        &[[r[0] + 1.6, r[1] + 1.6], [r[2] - 1.6, r[1] + 1.6]],
+        0.6,
+        ink::OCHRE,
+        0.9,
+    );
+}
+
+/// A palm-leaf mat with dates spread on it.
+fn mat(b: &mut Brush, m: [f64; 4], st: &mut Rng, date: [f32; 3]) {
+    let leaf = mix(ink::ORPIMENT, ink::OCHRE, 0.5);
+    b.fill(&rect(m[0], m[1], m[2], m[3]), leaf, 1.0);
+    let mut x = m[0] + 3.0;
+    while x < m[2] {
+        b.pen(&[[x, m[1]], [x, m[3]]], 0.35, ink::UMBER, 0.6);
+        x += 3.0;
+    }
+    b.outline(&rect(m[0], m[1], m[2], m[3]), 0.6);
+    // the dates in little heaps, the ripe ones amber and red-brown
+    let count = ((m[2] - m[0]) * (m[3] - m[1]) / 70.0) as usize;
+    for _ in 0..count.min(40) {
+        let p = [
+            st.range(m[0] + 4.0, m[2] - 4.0),
+            st.range(m[1] + 4.0, m[3] - 4.0),
+        ];
+        for j in 0..3 {
+            let q = [
+                p[0] + (j as f64 - 1.0) * 2.2,
+                p[1] + if j == 1 { -1.6 } else { 0.0 },
+            ];
+            b.dab(q, 1.35, mix(date, ink::ORPIMENT, st.range(0.0, 0.25)), 1.0);
         }
     }
 }
