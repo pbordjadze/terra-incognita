@@ -18,7 +18,9 @@ pub const COLOURS: [[f32; 3]; 4] = [
 /// The angler's own (no one's): a grizzle hackle.
 pub const NOBODY: [f32; 3] = [0.62, 0.60, 0.55];
 /// The trout are drawn this much bigger than they are, to be seen from the bank.
-pub const FISH_SCALE: f64 = 1.75;
+pub const FISH_SCALE: f64 = 2.5;
+/// The angler and the net are drawn this much bigger, to be found at once at the foot of the glass.
+const FIGURE: f64 = 1.7;
 
 /// The sRGB colour `c` (0..1) with alpha `a`, in the glass's light (a square, as the stream's shader).
 pub fn oil(c: [f32; 3], a: f32) -> [f32; 4] {
@@ -37,9 +39,13 @@ impl Pen {
         let q = self.view.at(p);
         [(q[0] * self.k) as f32, (q[1] * self.k) as f32]
     }
-    /// Glass px for `m` metres across.
+    /// Glass px for `m` metres across at the angler.
     pub fn m(&self, m: f64) -> f32 {
         (m * self.view.s * self.k) as f32
+    }
+    /// Glass px for `m` metres across, `y` m upstream.
+    pub fn m_at(&self, m: f64, y: f64) -> f32 {
+        (m * self.view.s_at(y) * self.k) as f32
     }
     /// Glass px for `pt` points.
     pub fn pt(&self, pt: f64) -> f32 {
@@ -80,10 +86,11 @@ fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
             oil([0.16, 0.17, 0.10], 0.30 * alpha),
             1.25,
         );
+        // a brown trout's olive-bronze back through the water, golder as it lifts to the surface
         let tone = [
-            0.30 + 0.20 * lift as f32,
-            0.27 + 0.16 * lift as f32,
-            0.16 + 0.08 * lift as f32,
+            0.30 + 0.24 * lift as f32,
+            0.29 + 0.16 * lift as f32,
+            0.17 + 0.07 * lift as f32,
         ];
         body(
             p,
@@ -120,17 +127,28 @@ fn body(
     c: [f32; 4],
     girth: f64,
 ) {
-    let n = 8;
+    let n = 12;
+    let mut tail = at;
     for k in 0..n {
         let u = k as f64 / (n - 1) as f64;
-        let y = at[1] + len * (0.45 - u);
+        let y = at[1] + len * (0.45 - u * 0.85);
         let x = at[0] + sway * u * u + off[0];
-        let w = len
-            * 0.11
-            * girth
-            * (1.0 - (2.0 * u - 0.7).powi(2) * 0.55).max(0.25)
-            * if u > 0.92 { 1.5 } else { 1.0 };
-        p.disc(pen.at([x, y + off[1], 0.0]), pen.m(w), pen.pt(1.5), c);
+        // a trout's taper: a blunt head, the girth a third back, a narrow wrist before the tail
+        let w = len * 0.105 * girth * ((u * 3.2).min(1.0).sqrt() * (1.0 - 0.78 * u * u)).max(0.12);
+        p.disc(pen.at([x, y + off[1], 0.0]), pen.m_at(w, y), pen.pt(1.2), c);
+        tail = [x, y + off[1]];
+    }
+    // the tail fin, spread in a fan behind the wrist
+    let back = len * 0.13;
+    for side in [-1.0, 1.0] {
+        let end = [tail[0] + sway * 0.6 + side * back * 0.55, tail[1] - back];
+        p.line(
+            pen.at([tail[0], tail[1], 0.0]),
+            pen.at([end[0], end[1], 0.0]),
+            pen.m_at(len * 0.03 * girth, tail[1]),
+            pen.pt(1.0),
+            c,
+        );
     }
 }
 
@@ -147,7 +165,7 @@ fn rings(p: &mut Painter, pen: &Pen, g: &Game) {
             if a <= 0.0 {
                 continue;
             }
-            let rad = pen.m(0.08 + a * (0.25 + 0.4 * r.size));
+            let rad = pen.m_at(0.08 + a * (0.25 + 0.4 * r.size), r.pos[1]);
             p.ring(
                 c,
                 rad,
@@ -216,16 +234,20 @@ fn line(p: &mut Painter, pen: &Pen, g: &Game) {
             oil([0.12, 0.14, 0.10], 0.22),
         );
     }
-    let mut from = tip;
-    for (i, b) in c.beads.iter().enumerate().skip(1) {
-        let gut = i + leader >= N;
-        let (w, col) = if gut {
-            (0.55, oil([0.75, 0.72, 0.62], 0.75))
-        } else {
-            (0.95, oil([0.30, 0.24, 0.12], 0.95))
-        };
-        p.line(pen.at(from), pen.at(*b), pen.pt(w), pen.pt(0.5), col);
-        from = *b;
+    // the silk line, ivory, edged dark so it reads on the bright water and on the dark alike
+    for pass in 0..2 {
+        let mut from = tip;
+        for (i, b) in c.beads.iter().enumerate().skip(1) {
+            let gut = i + leader >= N;
+            let (w, col) = match (pass, gut) {
+                (0, false) => (1.7, oil([0.14, 0.12, 0.07], 0.45)),
+                (0, true) => (1.0, oil([0.14, 0.12, 0.07], 0.25)),
+                (_, false) => (1.05, oil([0.96, 0.88, 0.62], 1.0)),
+                (_, true) => (0.6, oil([0.90, 0.90, 0.84], 0.85)),
+            };
+            p.line(pen.at(from), pen.at(*b), pen.pt(w), pen.pt(0.5), col);
+            from = *b;
+        }
     }
     if g.fly_shown() {
         fly(p, pen, g);
@@ -271,41 +293,51 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
     );
     p.ring(
         net,
-        pen.m(0.25),
+        pen.m(0.25 * FIGURE),
         pen.pt(1.0),
         pen.pt(0.6),
         oil([0.40, 0.30, 0.16], 0.9),
     );
-    p.disc(net, pen.m(0.22), pen.pt(1.0), oil([0.55, 0.55, 0.45], 0.35));
+    p.disc(
+        net,
+        pen.m(0.22 * FIGURE),
+        pen.pt(1.0),
+        oil([0.55, 0.55, 0.45], 0.35),
+    );
     // the angler from behind and above: shadow, tweed shoulders, the arm to the rod's butt, the hat
     p.disc(
         pen.at([feet[0] + 0.25, feet[1] - 0.5, 0.0]),
-        pen.m(0.42),
+        pen.m(0.42 * FIGURE),
         pen.pt(4.0),
         oil([0.10, 0.14, 0.06], 0.35),
     );
     let sh = pen.at([feet[0], feet[1], 1.35]);
     p.line(
-        [sh[0] - pen.m(0.24), sh[1]],
-        [sh[0] + pen.m(0.24), sh[1]],
-        pen.m(0.16),
+        [sh[0] - pen.m(0.24 * FIGURE), sh[1]],
+        [sh[0] + pen.m(0.24 * FIGURE), sh[1]],
+        pen.m(0.16 * FIGURE),
         pen.pt(1.2),
         oil([0.38, 0.35, 0.24], 1.0),
     );
     let hand = pen.at(HAND);
     p.line(
-        [sh[0] + pen.m(0.2), sh[1]],
+        [sh[0] + pen.m(0.2 * FIGURE), sh[1]],
         hand,
-        pen.m(0.06),
+        pen.m(0.06 * FIGURE),
         pen.pt(1.0),
         oil([0.36, 0.33, 0.22], 1.0),
     );
     let head = pen.at([feet[0], feet[1] + 0.05, 1.7]);
-    p.disc(head, pen.m(0.2), pen.pt(1.0), oil([0.45, 0.40, 0.26], 1.0));
+    p.disc(
+        head,
+        pen.m(0.2 * FIGURE),
+        pen.pt(1.0),
+        oil([0.45, 0.40, 0.26], 1.0),
+    );
     p.ring(
         head,
-        pen.m(0.14),
-        pen.m(0.035),
+        pen.m(0.14 * FIGURE),
+        pen.m(0.035 * FIGURE),
         pen.pt(0.6),
         oil(colour, 0.95),
     );
@@ -334,7 +366,7 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
         p.line(
             pen.at(prev),
             pen.at(q),
-            pen.pt(1.3 - 0.8 * u),
+            pen.pt(2.0 - 1.2 * u),
             pen.pt(0.5),
             oil([0.62, 0.45, 0.22], 1.0),
         );

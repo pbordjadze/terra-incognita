@@ -24,6 +24,7 @@ struct U {
     screen: [f32; 4],
     view: [f32; 4],
     more: [f32; 4],
+    depth: [f32; 4],
 }
 
 struct Pipes {
@@ -35,14 +36,20 @@ struct Pipes {
 struct Sheets {
     size: [u32; 2],
     wish: wgpu::TextureView,
+    /// What doesn't move (`ground.rs`), laid once for this size.
+    ground: wgpu::TextureView,
+    laid: bool,
     paint: [wgpu::TextureView; 2],
-    /// Bindings: (a, b) = (paint i, wish) for working from sheet i and showing it; and the wish pass's.
+    /// Bindings: (a, b) = (paint i, wish) for working from sheet i and showing it; and the wish pass's
+    /// (the ground).
     from: [wgpu::BindGroup; 2],
-    blank: wgpu::BindGroup,
+    grounded: wgpu::BindGroup,
 }
 
 pub struct Glass {
     pub painter: Painter,
+    /// The ground's own painter: its dabs are laid once and never mixed with a frame's shapes.
+    ground: Painter,
     pipes: toy_kit::later::Later<Pipes>,
     bgl: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
@@ -54,13 +61,14 @@ pub struct Glass {
     bare: bool,
 }
 
-/// What the stream's picture needs: the view on the glass (plan x 0 and y 0 in points, points a metre),
+/// What the stream's picture needs: the view on the glass (`river::View`'s, in points),
 /// the time, the hatch's light, the main current on.
 #[derive(Clone, Copy, Debug)]
 pub struct Scene {
-    pub x0: f64,
+    pub cx: f64,
     pub y0: f64,
     pub s: f64,
+    pub horizon: f64,
     pub t: f64,
     pub light: f64,
     pub thread: bool,
@@ -126,6 +134,7 @@ impl Glass {
         };
         Glass {
             painter: Painter::with_format(gpu, PAINT),
+            ground: Painter::with_format(gpu, PAINT),
             pipes,
             bgl,
             sampler,
@@ -175,6 +184,7 @@ impl Glass {
             .create_view(&Default::default())
         };
         let wish = make("flycast wish");
+        let ground = make("flycast ground");
         let paint = [make("flycast paint a"), make("flycast paint b")];
         let bind = |a: &wgpu::TextureView, b: &wgpu::TextureView| {
             gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -201,13 +211,15 @@ impl Glass {
             })
         };
         let from = [bind(&paint[0], &wish), bind(&paint[1], &wish)];
-        let blank = bind(&paint[0], &paint[1]);
+        let grounded = bind(&ground, &ground);
         self.sheets = Some(Sheets {
             size,
             wish,
+            ground,
+            laid: false,
             paint,
             from,
-            blank,
+            grounded,
         });
         self.bare = true;
         self.worked = None;
@@ -246,7 +258,7 @@ impl Glass {
                 size[1] as f32,
             ],
             view: [
-                (scene.x0 * k) as f32,
+                (scene.cx * k) as f32,
                 (scene.y0 * k) as f32,
                 (scene.s * k) as f32,
                 (scene.t % 10_000.0) as f32,
@@ -257,16 +269,29 @@ impl Glass {
                 (frame % 9973) as f32,
                 if self.bare { 1.0 } else { 0.0 },
             ],
+            depth: [
+                (scene.horizon * k) as f32,
+                crate::river::DEPTH as f32,
+                crate::river::MID as f32,
+                k as f32,
+            ],
         };
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
         let pipes = self.pipes.wait();
-        let Some(sh) = &self.sheets else { return };
+        let Some(sh) = &mut self.sheets else { return };
+        if !sh.laid {
+            crate::ground::dabs(&mut self.ground, &crate::river::View::new(pts), k, size);
+            self.ground
+                .render(gpu, &mut enc, &sh.ground, size, Some([0.0, 0.0, 0.0, 1.0]));
+            sh.laid = true;
+        }
+        let sh = &*sh;
         if due {
             {
                 let mut rp = pass(&mut enc, &sh.wish, "flycast wish");
                 rp.set_pipeline(&pipes.wish);
-                rp.set_bind_group(0, &sh.blank, &[]);
+                rp.set_bind_group(0, &sh.grounded, &[]);
                 rp.draw(0..3, 0..1);
             }
             self.painter.render(gpu, &mut enc, &sh.wish, size, None);

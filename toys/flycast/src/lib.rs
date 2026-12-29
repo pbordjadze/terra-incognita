@@ -10,6 +10,7 @@
 
 pub mod cast;
 pub mod glass;
+mod ground;
 pub mod river;
 pub mod round;
 pub mod scene;
@@ -312,9 +313,10 @@ impl Toy for Flycast {
         }
         let v = &self.view;
         let sc = glass::Scene {
-            x0: v.x0,
+            cx: v.cx,
             y0: v.y0,
             s: v.s,
+            horizon: v.horizon,
             t: self.game.t,
             light: 0.75 + 0.25 * self.game.hatch(),
             thread: self.game.on[0],
@@ -373,6 +375,74 @@ toy_kit::ios_shell!(Flycast);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A plan's helper: `FLYCAST_STROKES="1.0:0.3,1.8:0.5" cargo test --release -p flycast timeline --
+    /// --ignored --nocapture` plays strokes (seconds after the opening: power) on the opening's river and
+    /// prints what happens, to time a plan's flicks.
+    #[test]
+    #[ignore]
+    fn timeline() {
+        let mut game = Game::new(SEED);
+        let dt = 1.0 / 30.0;
+        for _ in 0..(40.0 / dt) as usize {
+            game.step(dt);
+            if game.t > 8.0
+                && matches!(game.cast.unrolling(), Some((cast::Kind::Forward, k)) if (0.35..0.6).contains(&k))
+            {
+                break;
+            }
+        }
+        let t0 = game.t;
+        let spec = std::env::var("FLYCAST_STROKES").unwrap_or_default();
+        let mut strokes: Vec<(f64, f64)> = spec
+            .split(',')
+            .filter_map(|s| {
+                let (a, b) = s.split_once(':')?;
+                Some((a.parse().ok()?, b.parse().ok()?))
+            })
+            .collect();
+        let seconds: f64 = std::env::var("FLYCAST_SECONDS")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(30.0);
+        let mut last = String::new();
+        for k in 0..(seconds / dt) as usize {
+            let t = k as f64 * dt;
+            while let Some(&(at, p)) = strokes.first() {
+                if at > t {
+                    break;
+                }
+                strokes.remove(0);
+                game.stroke(p, true);
+                println!("{t:6.2} STROKE {p:.2} -> next {:?}", game.cast.next());
+            }
+            game.step(dt);
+            let f = game.cast.fly();
+            let fish: Vec<String> = game
+                .fish
+                .iter()
+                .map(|f| format!("{:?}", f.state).chars().take(9).collect())
+                .collect();
+            let line = format!(
+                "{:?} tgt {}/{} due {:?} fly [{:.1},{:.1},{:.1}] drag {:.2} fish {:?} {:?}",
+                game.phase,
+                game.target,
+                game.aimed(),
+                game.cast.back_due().map(|d| (d * 10.0).round() / 10.0),
+                f[0],
+                f[1],
+                f[2],
+                game.cast.dragging,
+                fish,
+                game.cast.events
+            );
+            if line != last && (k % 6 == 0 || !game.cast.events.is_empty()) {
+                println!("{t:6.2} {line}");
+                last = line;
+            }
+        }
+        let _ = t0;
+    }
 
     #[test]
     fn a_flick_is_one_stroke_and_stillness_none() {

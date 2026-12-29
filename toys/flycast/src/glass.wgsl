@@ -8,10 +8,12 @@
 struct U {
   // the screen (px) and the glass (paint px)
   screen: vec4<f32>,
-  // plan x = 0 and y = 0 on the glass (paint px), paint px a metre across, the time (s)
+  // the plan's middle across and the angler's y = 0 on the glass (paint px), paint px a metre there, the time (s)
   view: vec4<f32>,
   // the hatch's light (0..1), the main current (1 on), the drawing's number, 1 on the first drawing
   more: vec4<f32>,
+  // where the water's lines meet (paint px), how far off that is (m), the plan's middle across (m), paint px a point
+  depth: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var ta: texture_2d<f32>;
@@ -38,20 +40,21 @@ fn sq(x: f32) -> f32 { return x * x; }
 fn lin(c: vec3<f32>) -> vec3<f32> { return c * c; }
 
 // the river's banks and current, as river.rs has them
-fn near_edge(y: f32) -> f32 { return 0.25 * sin(y * 0.23 + 0.4) - 0.12 * sin(y * 0.61); }
-fn far_edge(y: f32) -> f32 { return 7.0 + 0.45 * sin(y * 0.17 + 1.0) + 0.2 * cos(y * 0.47); }
+fn bend(y: f32) -> f32 { let k = clamp((-1.5 - y) / 5.5, 0.0, 1.0); return 11.0 * k * k * (3.0 - 2.0 * k); }
+fn near_edge(y: f32) -> f32 { return 0.25 * sin(y * 0.23 + 0.4) - 0.12 * sin(y * 0.61) + bend(y); }
+fn far_edge(y: f32) -> f32 { return 7.0 + 0.45 * sin(y * 0.17 + 1.0) + 0.2 * cos(y * 0.47) + bend(y) * 1.3; }
 fn current(x: f32, y: f32) -> f32 {
   let edge = max(min(x - near_edge(y), far_edge(y) - x), 0.0);
   let banks = max(min(edge / 0.6, 1.0), 0.35);
   if (u.more.y < 0.5) { return 0.55 * banks; }
-  let main = exp(-sq((x - 3.5 - 0.25 * sin(y * 0.13)) / 1.5));
-  return (0.24 + 0.62 * main) * banks;
+  let main = exp(-sq((x - 3.5 - 0.25 * sin(y * 0.13) - bend(y) * 1.15) / 1.5));
+  return (0.3 + 0.62 * main) * banks;
 }
 
 // the weed beds (river.rs BEDS): how much of a bed is here (0..1) and its strands
 fn beds(p: vec2<f32>, t: f32) -> vec2<f32> {
   var c = array<vec4<f32>, 7>(
-    vec4<f32>(1.55, 6.9, 0.55, 1.5), vec4<f32>(4.15, 11.3, 0.6, 1.7), vec4<f32>(5.25, 15.6, 0.55, 1.8),
+    vec4<f32>(0.95, 8.0, 0.5, 1.5), vec4<f32>(4.15, 11.3, 0.6, 1.7), vec4<f32>(5.25, 15.6, 0.55, 1.8),
     vec4<f32>(2.4, 2.2, 0.45, 1.1), vec4<f32>(5.6, 4.8, 0.5, 1.4), vec4<f32>(2.2, 13.4, 0.5, 1.2),
     vec4<f32>(6.0, 20.5, 0.6, 1.9));
   var m = 0.0;
@@ -61,7 +64,8 @@ fn beds(p: vec2<f32>, t: f32) -> vec2<f32> {
     // the strands stream downstream from the root and wave in the current
     let along = (b.y + b.w - p.y) / (2.0 * b.w);
     let wave = sin(p.y * 2.6 + t * 1.7 + f32(i)) * 0.12 * along;
-    let dx = (p.x - b.x - wave) / (b.z * (0.55 + 0.6 * sin(clamp(along, 0.0, 1.0) * 3.0)));
+    let rag = 0.75 + 0.5 * vnoise(vec2<f32>(p.y * 3.0 + f32(i) * 5.0, t * 0.3));
+    let dx = (p.x - b.x - wave) / (b.z * rag * (0.55 + 0.6 * sin(clamp(along, 0.0, 1.0) * 3.0)));
     let inside = (1.0 - dx * dx) * smoothstep(0.0, 0.12, along) * smoothstep(1.0, 0.82, along);
     if (inside > 0.0) {
       m = max(m, smoothstep(0.0, 0.35, inside));
@@ -71,25 +75,22 @@ fn beds(p: vec2<f32>, t: f32) -> vec2<f32> {
   return vec2<f32>(m, strand);
 }
 
-fn wish_water(p: vec2<f32>, q: vec2<f32>, t: f32, light: f32) -> vec3<f32> {
-  // the gravel bed through gin-clear water, olive and gold, darker in the deeper middle
-  let depth = smoothstep(0.0, 2.5, min(p.x - near_edge(p.y), far_edge(p.y) - p.x));
-  let gravel = fbm(p * vec2<f32>(2.2, 1.6));
-  var c = mix(vec3<f32>(0.62, 0.55, 0.30), vec3<f32>(0.28, 0.33, 0.18), depth * 0.8 + 0.2 * gravel);
-  c = c * (0.75 + 0.35 * vnoise(p * 6.0));
+fn wish_water(p: vec2<f32>, q: vec2<f32>, bed: vec3<f32>, t: f32, light: f32) -> vec3<f32> {
+  // the gravel bed (laid with the ground) through gin-clear water, the weed beds waving over it
+  var c = bed;
   let w = beds(p, t);
-  let weed = mix(vec3<f32>(0.20, 0.34, 0.12), vec3<f32>(0.40, 0.52, 0.18), w.y);
-  c = mix(c, weed, w.x * 0.92);
+  let weed = mix(vec3<f32>(0.17, 0.25, 0.14), vec3<f32>(0.36, 0.42, 0.20), w.y);
+  c = mix(c, weed, w.x * 0.85);
   // the sky lies on the water, more of it the farther up the stream you look
   let far = smoothstep(2.0, 21.0, p.y);
-  let sky = mix(vec3<f32>(0.70, 0.78, 0.80), vec3<f32>(1.0, 0.86, 0.58), far * light);
+  let sky = mix(vec3<f32>(0.62, 0.72, 0.74), vec3<f32>(1.0, 0.84, 0.55), far * light);
   var refl = 0.12 + 0.62 * far;
   // the current's seams: streaks of brighter, wrinkled water moving down at the stream's speed
   let v = current(p.x, p.y);
   let run = p.y + t * v;
   let seam = smoothstep(0.62, 0.9, vnoise(vec2<f32>(p.x * 2.6 + 0.4 * sin(run * 0.7), run * 0.55)));
   refl = refl + seam * (0.18 + 0.4 * v) * (1.0 - w.x);
-  let glare = exp(-sq((q.x - u.screen.z * 0.55) / (u.screen.z * 0.22))) * smoothstep(11.0, 22.0, p.y);
+  let glare = exp(-sq((q.x - u.screen.z * 0.56) / (u.screen.z * 0.16))) * smoothstep(14.0, 34.0, p.y);
   c = mix(c, sky, clamp(refl, 0.0, 0.9));
   c = c + vec3<f32>(1.0, 0.85, 0.55) * glare * 0.5 * light * (0.6 + 0.4 * seam);
   // crowfoot in flower on the beds: white with gold hearts, floating
@@ -105,55 +106,21 @@ fn wish_water(p: vec2<f32>, q: vec2<f32>, t: f32, light: f32) -> vec3<f32> {
   return c;
 }
 
-fn wish_bank(p: vec2<f32>, near: bool, light: f32) -> vec3<f32> {
-  let g = fbm(p * vec2<f32>(1.3, 0.9));
-  var c = mix(vec3<f32>(0.42, 0.52, 0.20), vec3<f32>(0.62, 0.62, 0.28), g);
-  // the mown path along the near bank, and the sedge at the water's edge
-  var edge = 0.0;
-  if (near) {
-    edge = near_edge(p.y) - p.x;
-    let path = smoothstep(0.5, 0.2, abs(p.x + 2.2 + 0.3 * sin(p.y * 0.2)));
-    c = mix(c, vec3<f32>(0.70, 0.68, 0.40), path * 0.6);
-  } else {
-    edge = p.x - far_edge(p.y);
-    c = mix(c, vec3<f32>(0.24, 0.32, 0.14), smoothstep(0.0, 1.6, edge));
-  }
-  let sedge = smoothstep(0.7, 0.0, edge) * (0.6 + 0.4 * vnoise(vec2<f32>(p.y * 9.0, p.x * 2.0)));
-  c = mix(c, vec3<f32>(0.20, 0.27, 0.10), sedge * 0.8);
-  // buttercups in the meadow
-  let cell = floor(p * 3.0);
-  if (hash(cell + 3.0) > 0.94 && near) {
-    let fq = fract(p * 3.0) - 0.5;
-    c = mix(c, vec3<f32>(0.98, 0.84, 0.20), smoothstep(0.16, 0.08, length(fq)));
-  }
-  return c * (0.85 + 0.2 * light);
-}
-
 @fragment fn fs_wish(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
   let q = fc.xy;
   let t = u.view.w;
   let light = u.more.x;
-  let p = vec2<f32>((q.x - u.view.x) / u.view.z, (u.view.y - q.y) / (u.view.z * 0.82));
-  var c = vec3<f32>(0.0);
-  if (p.x > near_edge(p.y) && p.x < far_edge(p.y)) {
-    c = wish_water(p, q, t, light);
-  } else {
-    c = wish_bank(p, p.x < 3.0, light);
-  }
-  // far up the stream the water meadows, the willows and the evening sky (painted, not projected)
+  // the ground, laid in dabs once (ground.rs), back from the paint's squares to the painter's colours
+  let ground = sqrt(max(textureSampleLevel(ta, samp, q / u.screen.zw, 0.0).rgb, vec3<f32>(0.0)));
+  let f = max((q.y - u.depth.x) / (u.view.y - u.depth.x), 1e-4);
+  let p = vec2<f32>(u.depth.z + (q.x - u.view.x) / (u.view.z * f), u.depth.y * (1.0 / f - 1.0));
+  // the willows' line and the sky above it are the ground's alone (ground.rs `hedge`)
   let top = u.screen.w * 0.115;
-  let hedge = top + u.screen.w * 0.02 * (0.5 + 0.5 * sin(q.x * 0.03) * cos(q.x * 0.011 + 1.0));
-  if (q.y < hedge + u.screen.w * 0.03) {
-    let k = smoothstep(hedge + u.screen.w * 0.03, hedge, q.y);
-    let willow = vec3<f32>(0.22, 0.28, 0.18) * (0.8 + 0.3 * fbm(q * 0.05));
-    c = mix(c, willow, k);
-  }
-  if (q.y < hedge) {
-    let h = q.y / max(hedge, 1.0);
-    var sky = mix(vec3<f32>(0.98, 0.84, 0.56), vec3<f32>(0.72, 0.80, 0.86), smoothstep(0.9, 0.0, h));
-    let sun = exp(-sq(length(vec2<f32>(q.x - u.screen.z * 0.55, q.y - hedge * 0.8)) / (u.screen.z * 0.1)));
-    sky = sky + vec3<f32>(1.0, 0.9, 0.6) * sun * light;
-    c = mix(c, sky, smoothstep(hedge, hedge - 3.0, q.y));
+  let x = q.x / max(u.depth.w, 1e-3);
+  let hedge = top + u.screen.w * 0.02 * (0.5 + 0.5 * sin(x * 0.03) * cos(x * 0.011 + 1.0));
+  var c = ground * (0.85 + 0.2 * light);
+  if (q.y > hedge + u.screen.w * 0.03 && p.x > near_edge(p.y) && p.x < far_edge(p.y)) {
+    c = wish_water(p, q, ground, t, light);
   }
   return vec4<f32>(lin(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);
 }
@@ -204,7 +171,19 @@ fn dens(c: vec3<f32>) -> vec3<f32> { return -log(clamp(c, vec3<f32>(0.004), vec3
   let ridge = sin(dot(px, n) * 1.9 + fbm(px * 0.06) * 7.0);
   let grain = fbm(px * 0.45) - 0.5;
   let edge = smoothstep(0.0, 0.25, length(g));
-  let thick = 1.0 + (0.05 + 0.12 * p.a) * ridge * (0.4 + 0.6 * edge) + 0.10 * grain;
+  // the fingers' strokes: along the current on the water (toward where its lines meet), swirling on the banks
+  let q = uv * size;
+  let f = max((q.y - u.depth.x) / (u.view.y - u.depth.x), 1e-4);
+  let pl = vec2<f32>(u.depth.z + (q.x - u.view.x) / (u.view.z * f), u.depth.y * (1.0 / f - 1.0));
+  let wet = pl.x > near_edge(pl.y) && pl.x < far_edge(pl.y) && q.y > size.y * 0.13;
+  var dir = normalize(vec2<f32>(u.view.x - q.x, u.depth.x - q.y) + vec2<f32>(0.0, -1e-3));
+  if (!wet) {
+    let a = fbm(pl * 0.35) * 6.0;
+    dir = vec2<f32>(cos(a), sin(a));
+  }
+  let side = vec2<f32>(-dir.y, dir.x);
+  let st = vnoise(vec2<f32>(dot(px, side) * 0.55, dot(px, dir) * 0.045));
+  let thick = 1.0 + (0.05 + 0.12 * p.a) * ridge * (0.4 + 0.6 * edge) + 0.07 * grain + 0.16 * (st - 0.5);
   // the lamp under the glass: a warm pool, brightest a little above the middle
   let c = uv - vec2<f32>(0.5, 0.42);
   let pool = 0.86 + 0.22 * exp(-dot(c * vec2<f32>(1.6, 1.0), c * vec2<f32>(1.6, 1.0)) * 3.0);

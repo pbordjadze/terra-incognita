@@ -139,6 +139,9 @@ impl Game {
         if self.cast.held.is_some() {
             self.cast.reset();
         }
+        if player.is_some() {
+            self.cast.settle();
+        }
         for (i, f) in self.fish.iter_mut().enumerate() {
             if !matches!(f.state, Fish::Holding | Fish::Rising { .. }) {
                 // a good lie is soon taken again
@@ -161,8 +164,14 @@ impl Game {
     /// A stroke of `power` (0..1), a reader's (`player`) or the angler's own.
     pub fn stroke(&mut self, power: f64, player: bool) {
         if player && self.opens() {
-            if matches!(self.phase, Phase::Take { .. } | Phase::Playing { .. }) {
-                return;
+            // the angler's own trout, if one was rising to its fly or on, is let go
+            if let Phase::Take { fish, .. } | Phase::Playing { fish, .. } = self.phase {
+                self.fish[fish].state = Fish::Holding;
+                self.cast.held = None;
+                if matches!(self.phase, Phase::Playing { .. }) {
+                    self.cast.reset();
+                }
+                self.phase = Phase::Fishing;
             }
             let p = self.next;
             self.next = (self.next + 1) % PLAYERS;
@@ -205,9 +214,20 @@ impl Game {
         }
     }
 
+    /// The trout the angler casts to: the last to rise, or, if it has gone down, the last of the others.
+    pub fn aimed(&self) -> usize {
+        if self.fish[self.target].looking() {
+            return self.target;
+        }
+        (0..3)
+            .filter(|&i| self.fish[i].looking())
+            .max_by(|&a, &b| self.fish[a].last_rise.total_cmp(&self.fish[b].last_rise))
+            .unwrap_or(self.target)
+    }
+
     /// Where the angler aims: a little above the trout that rose last.
     pub fn aim(&self) -> [f64; 2] {
-        let f = &self.fish[self.target];
+        let f = &self.fish[self.aimed()];
         [f.lie[0], f.lie[1] + 1.0]
     }
 
@@ -439,11 +459,17 @@ impl Game {
                     }
                     return;
                 }
-                let rose = self.t - self.fish[self.target].last_rise < 6.0;
+                let a = self.aimed();
+                let rose = self.t - self.fish[a].last_rise < 6.0;
                 let fly = self.cast.fly();
-                let past = fly[1] < self.fish[self.target].lie[1] - 1.0;
                 let idle = self.cast.unrolling().is_none();
-                let tired = self.cast.dragging > 0.4 || past || !self.cast.fishing();
+                if idle && fly[2] > 1e-6 {
+                    // still falling to the water
+                    return;
+                }
+                let past = fly[1] < self.fish[a].lie[1] - 1.0;
+                let grass = !river::wet(fly[0], fly[1]);
+                let tired = grass || self.cast.dragging > 0.4 || past;
                 if idle && rose && tired {
                     self.stroke(0.5, false);
                     self.later(0.3);

@@ -9,7 +9,7 @@ use crate::river;
 /// The three trout: where each lies (m) and how long it is (m). The biggest has the hardest lie, farthest
 /// out, across the main current.
 pub const LIES: [([f64; 2], f64); 3] = [
-    ([1.55, 4.9], 0.30),
+    ([0.85, 6.0], 0.30),
     ([4.15, 9.1], 0.41),
     ([5.25, 13.3], 0.53),
 ];

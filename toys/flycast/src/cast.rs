@@ -35,7 +35,7 @@ const BACK_STOP: f64 = 112.0;
 const FORWARD_STOP: f64 = 42.0;
 const STRIKE: f64 = 62.0;
 /// Air's grip on the line (1/s: a falling line's terminal speed is g over it) and gravity.
-const AIR: f64 = 3.6;
+const AIR: f64 = 3.0;
 const G: f64 = 9.8;
 
 pub type V3 = [f64; 3];
@@ -339,7 +339,7 @@ impl Cast {
 
     fn forward(&mut self, power: f64, phi: f64, timing: Timing) {
         let (carry, slack) = match timing {
-            Timing::Good => (1.0, 0.07),
+            Timing::Good => (1.0, 0.1),
             Timing::Late => (0.72, 0.14),
             Timing::Grounded => (0.5, 0.18),
             Timing::Early => (0.6, 0.0),
@@ -355,7 +355,7 @@ impl Cast {
         let stop = tip_at(self.phi, FORWARD_STOP);
         let h = heading(self.phi);
         // aimed to straighten a little over the water, so the line falls flat and the fly last
-        let drop = (0.8 - stop[2]) / len.max(1.0);
+        let drop = (0.45 - stop[2]) / len.max(1.0);
         let dir = unit(add(h, [0.0, 0.0, drop.clamp(-0.5, 0.1)]));
         let side = [h[1], -h[0], 0.0];
         let up = unit(add(mul(side, 0.75), [0.0, 0.0, 0.62]));
@@ -390,6 +390,13 @@ impl Cast {
             turned: None,
         });
         self.held = None;
+    }
+
+    /// A new angler takes the rod: whatever lies on the water or the meadow, their first stroke lifts it.
+    pub fn settle(&mut self) {
+        if self.aloft.is_none() {
+            self.last = Kind::Forward;
+        }
     }
 
     /// The strike: the rod lifted.
@@ -633,7 +640,8 @@ fn sample(b: &[V3; N], k: f64) -> V3 {
 
 /// The line out a cast needs to put the fly `d` m from the hand, as a stroke's power (0..1).
 pub fn power_for(d: f64) -> f64 {
-    ((d - 2.2 - SHORTEST) / (LONGEST - SHORTEST)).clamp(0.0, 1.0)
+    // (the line falls in curves and the rod comes down: the fly lands about nine tenths of the line out)
+    (((d - 1.65) / 0.9 - SHORTEST) / (LONGEST - SHORTEST)).clamp(0.0, 1.0)
 }
 
 #[cfg(test)]
