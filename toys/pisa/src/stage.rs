@@ -4,7 +4,7 @@
 //! they lie on the glass (first lowest). Luzzati built his films as theatre: a proscenium, wings and a
 //! curtain that comes down between acts.
 
-use crate::build::Cutting;
+use crate::build::{heap_fit, Cutting};
 use crate::cut::{bar, ellipse, hash, Ink, Look, Stand};
 use crate::game::{Game, Phase};
 use crate::scenery::{cathedral, cloud, crescent, curtain, ground, ledge, sky, star, sun};
@@ -41,8 +41,8 @@ impl Layout {
             s,
             foot: [w * 0.42, lawn],
             lawn,
-            deep: h * 0.885,
-            ledge: h * 0.885,
+            deep: h * 0.86,
+            ledge: h * 0.86,
             top,
             wing: w * 0.045,
         }
@@ -114,28 +114,34 @@ impl Shot<'_> {
         self.call(stand);
     }
 
-    /// 0 day, 1 night: the sky turns through the century's pause.
+    /// 0 day, 1 night (`Game::dusk`).
     fn night(&self) -> f32 {
-        let ph = self.game.days.rem_euclid(1.0);
-        let d = (ph - 0.75).abs().min(1.0 - (ph - 0.75).abs());
-        // the sun up from 0 to 0.5, the night from 0.5 to 1
-        let k = 1.0 - ((d - 0.2) / 0.1).clamp(0.0, 1.0);
+        let k = self.game.night.clamp(0.0, 1.0);
         k * k * (3.0 - 2.0 * k)
     }
 
-    /// The sun by day, the moon and stars by night, the clouds drifting, a magpie now and then.
+    /// The sun by day, setting as the dusk comes on; the moon and stars by night; the clouds drifting,
+    /// a magpie now and then.
     fn heavens(&self, st: &mut Stand, night: f32) {
         let at = self.at;
-        let ph = self.game.days.rem_euclid(1.0);
         let arc = |u: f32| {
             let x = at.w * (0.12 + 0.76 * u);
             let y = at.top + at.h * 0.07 + (1.0 - (std::f32::consts::PI * u).sin()) * at.h * 0.22;
             [x, y]
         };
-        if ph < 0.5 {
-            sun(st, at, arc(ph / 0.5), self.t);
-        } else {
-            let c = arc((ph - 0.5) / 0.5);
+        if night < 0.6 {
+            // it sets only into the centuries' night (the pause's dimming leaves it where it is)
+            let set = ((night - 0.4) / 0.2).clamp(0.0, 1.0);
+            // after the night (the moon has crossed), the dawn's sun rises from the east
+            let u = if self.game.moon > 0.0 {
+                0.25 * (1.0 - set)
+            } else {
+                (0.22 + 0.01 * self.game.t).min(0.55) + 0.45 * set * set
+            };
+            sun(st, at, arc(u), self.t);
+        }
+        if night > 0.5 {
+            let c = arc(0.08 + 0.6 * self.game.moon);
             let r = 16.0 * at.ppp;
             st.piece(
                 &crescent(c, r),
@@ -156,7 +162,7 @@ impl Shot<'_> {
                     q,
                     0.0,
                     Look::plain([1.0, 0.92, 0.6], 50.0 + k as f32),
-                    night,
+                    (night - 0.3) / 0.7,
                 );
             }
         }
@@ -282,7 +288,7 @@ impl Shot<'_> {
         if marks.is_empty() {
             return;
         }
-        let ms = (at.h - at.ledge) * 1.0 / 80.0;
+        let ms = (at.h - at.ledge) * 1.1 / 80.0;
         let base_y = at.h - (at.h - at.ledge) * 0.2;
         let real_h = 56.0 * ms;
         let thread = [
@@ -297,17 +303,28 @@ impl Shot<'_> {
             0.8,
         );
         for (k, m) in marks.iter().enumerate() {
-            // each as it stood when its ground gave way: its own lean, its own bends
-            let ch = chain(m.storeys.iter().copied(), m.lean, [0.0, 0.0]);
-            let cut = Cutting {
-                foot: [at.w * (0.2 + 0.2 * k as f32), base_y],
+            let slot = at.w * (0.2 + 0.2 * k as f32);
+            let mut cut = Cutting {
+                foot: [slot, base_y],
                 s: ms,
                 ppp: at.ppp,
                 colour: COLOURS[m.colour as usize % 4],
                 tinted: true,
                 seed: 150.0 + 10.0 * k as f32,
             };
-            cut.tower(st, &ch, true);
+            match &m.heap {
+                // a tower whose ground gave way: the heap it fell to, fitted to its place on the ledge
+                Some(h) => {
+                    let (squeeze, mid) = heap_fit(h, ms, at.w * 0.17);
+                    cut.foot[0] = slot - mid * ms;
+                    cut.heap(st, m, h, squeeze, |_| 0.0);
+                }
+                // one that stood to the end, as it stood: its own lean, its own bends, its pennant
+                None => {
+                    let ch = chain(m.storeys.iter().copied(), m.lean, [0.0, 0.0]);
+                    cut.tower(st, &ch, true);
+                }
+            }
         }
     }
 }
@@ -322,6 +339,7 @@ pub fn phase_name(g: &Game) -> &'static str {
     match g.phase {
         Phase::Lay { .. } => "lay",
         Phase::Pause { .. } => "pause",
+        Phase::Ages { .. } => "ages",
         Phase::Fall { .. } => "fall",
         Phase::Curtain { .. } => "curtain",
     }

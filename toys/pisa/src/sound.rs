@@ -31,8 +31,13 @@ pub enum Hit {
     /// The curtain's cloth running on its rail.
     Curtain,
     /// The curtain call: a bell for each of the round's `n` storeys, rung as they are counted, then the
-    /// bass drum and the cymbal.
-    Bow { n: u8 },
+    /// bass drum and the cymbal; for a heap (`stood` false), its stones knocking as they bow, then the
+    /// drum alone, softly.
+    Bow { n: u8, stood: bool },
+    /// The basses' pizzicato answering a push on the storey coming down (north lower, south higher).
+    Nudge { pan: f32 },
+    /// The side drums rolling for this long (the curtain coming down).
+    Roll { secs: f32 },
 }
 
 /// What the simulation says the music should be, written each frame (lock-free).
@@ -230,8 +235,11 @@ struct Voice {
     /// the clay's stick-slip: time to the next slip; the masonry's, as it topples
     slip: f32,
     crack: f32,
-    /// the curtain call's drum and cymbal: samples until they strike
+    /// the curtain call's drum and cymbal: samples until they strike, and whether the cymbal joins
     finale: u32,
+    cymbal_too: bool,
+    /// seconds of the side drums' roll left
+    rolling: f32,
     loud: f32,
 }
 
@@ -258,6 +266,8 @@ impl Voice {
             slip: 0.0,
             crack: 0.0,
             finale: 0,
+            cymbal_too: true,
+            rolling: 0.0,
             loud: 0.0,
         }
     }
@@ -356,6 +366,23 @@ impl Voice {
         });
     }
 
+    /// A block of stone knocked on stone: a short, low, inharmonic thud.
+    fn stone(&mut self, f: f32, vel: f32, pan: f32, wait: u32) {
+        let ring = [(1.0, 1.0, 0.16), (1.73, 0.5, 0.09), (2.61, 0.3, 0.05)];
+        let mut parts = [Partial::default(); PARTS];
+        for (p, &(r, a, tau)) in parts.iter_mut().zip(&ring) {
+            *p = Partial::new(f * r, a * vel * 0.12, tau, self.rate, 0.0);
+        }
+        self.push(Note {
+            parts,
+            len: ring.len(),
+            pan,
+            wait,
+            attack: 0.0,
+            age: 0.0,
+        });
+    }
+
     fn take_hits(&mut self) {
         // never wait on the game's thread here: if it holds the list, its hits come next block
         match self.shared.try_lock() {
@@ -395,22 +422,31 @@ impl Voice {
                     }
                 }
                 Hit::Curtain => self.cloth = 1.0,
-                Hit::Bow { n } => {
-                    // timed to the numerals as they are cut out (`call.rs`): the first after 0.13 s,
-                    // the count over 1.4 s; past seven the bells come round an octave up
+                Hit::Bow { n, stood } => {
+                    // timed to the numerals as they are cut out, or the heap's stones as they bow
+                    // (`call.rs`): the first after 0.13 s, the count over 1.4 s; past seven the bells come
+                    // round an octave up
                     let n = n.max(1) as usize;
                     for k in 0..n {
                         let at = 0.13 + 1.38 * k as f32 / n as f32;
-                        let f = BELLS[k % 7] * if k >= 7 { 2.0 } else { 1.0 };
-                        self.bell(
-                            f,
-                            0.8,
-                            -0.2 + 0.4 * k as f32 / n as f32,
-                            (at * self.rate) as u32,
-                        );
+                        let pan = -0.2 + 0.4 * k as f32 / n as f32;
+                        let wait = (at * self.rate) as u32;
+                        if stood {
+                            let f = BELLS[k % 7] * if k >= 7 { 2.0 } else { 1.0 };
+                            self.bell(f, 0.8, pan, wait);
+                        } else {
+                            self.stone(110.0 - 4.0 * k as f32, 0.8, pan, wait);
+                        }
                     }
                     self.finale = (1.65 * self.rate) as u32;
+                    self.cymbal_too = stood;
                 }
+                Hit::Nudge { pan } => {
+                    let d = if pan < 0.0 { 0 } else { 4 };
+                    self.string(degree_hz(82.4, d), 0.9, pan, 0.3, false);
+                    self.string(degree_hz(164.8, d), 0.5, pan, 0.2, false);
+                }
+                Hit::Roll { secs } => self.rolling = secs.clamp(0.0, 4.0),
             }
         }
         self.pending.clear();
@@ -456,12 +492,21 @@ impl Voice {
         // the snare roll: strokes ever closer and louder as it nears falling, and through its going over
         // a roll swelling to the crash, as an overture's drums carry a crescendo to its last chord
         let going = (topple * 1.2).min(1.0);
-        let roll_rate = 10.0 + 18.0 * danger + 14.0 * going;
+        self.rolling = (self.rolling - 1.0 / sr).max(0.0);
+        let curtain = self.rolling > 0.0;
+        let roll_rate = if curtain {
+            26.0
+        } else {
+            10.0 + 18.0 * danger + 14.0 * going
+        };
         self.roll = (self.roll - roll_rate / sr).max(0.0);
         let standing = danger > 0.25 && self.ears.playing.get() > 0.5;
-        if self.roll <= 0.0 && (standing || topple > 0.0) {
+        if self.roll <= 0.0 && (standing || topple > 0.0 || curtain) {
             self.roll = 1.0;
-            let v = if topple > 0.0 {
+            let v = if curtain {
+                // a crescendo into the bow
+                0.3 + 0.4 * (1.0 - self.rolling / 1.0).clamp(0.0, 1.0)
+            } else if topple > 0.0 {
                 0.35 + 0.5 * going
             } else {
                 (danger - 0.2) * 0.9
@@ -471,8 +516,12 @@ impl Voice {
         if self.finale > 0 {
             self.finale -= 1;
             if self.finale == 0 {
-                self.drum = (0.9, 0.0);
-                self.cymbal = 0.8;
+                if self.cymbal_too {
+                    self.drum = (0.9, 0.0);
+                    self.cymbal = 0.8;
+                } else {
+                    self.drum = (0.5, 0.0);
+                }
             }
         }
         self.snare = rest(self.snare * (1.0 - 28.0 / sr));

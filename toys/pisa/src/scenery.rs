@@ -34,8 +34,45 @@ pub fn sky(st: &mut Stand, at: Layout, night: f32) {
             &q,
             [0.0, y0],
             0.0,
-            Look::inked(rgb, Ink::Print, 0.0, 0.0, 10.0 + k as f32),
+            Look::inked(rgb, Ink::None, 0.0, 0.0, 10.0 + k as f32),
             [0.0, -1.8 * at.ppp],
+        );
+        blotches(st, at, k, [y0, y1], rgb);
+    }
+}
+
+/// A band's blotches: scraps of the next sheet's paint, a shade lighter or darker, torn by hand into
+/// rough rounds and laid on it, as Luzzati patched his skies.
+fn blotches(st: &mut Stand, at: Layout, k: usize, ys: [f32; 2], rgb: [f32; 3]) {
+    let kf = k as f32;
+    for j in 0..4 {
+        let jf = j as f32;
+        let c = [
+            at.w * (0.08 + 0.26 * jf + 0.14 * hash(kf, 20.0 + jf)),
+            ys[0] + (ys[1] - ys[0]) * (0.3 + 0.45 * hash(kf, 30.0 + jf)),
+        ];
+        let rx = at.w * (0.05 + 0.06 * hash(kf, 40.0 + jf));
+        let ry = (ys[1] - ys[0]) * (0.12 + 0.12 * hash(kf, 50.0 + jf));
+        let m = 14;
+        let q: Vec<[f32; 2]> = (0..m)
+            .map(|i| {
+                let a = std::f32::consts::TAU * i as f32 / m as f32;
+                let r = 0.75 + 0.45 * hash(kf * 7.0 + jf, i as f32);
+                [c[0] + rx * r * a.cos(), c[1] + ry * r * a.sin()]
+            })
+            .collect();
+        let light = (j + k).is_multiple_of(2);
+        let paint = if light {
+            mix3(rgb, [1.0, 0.97, 0.88], 0.14)
+        } else {
+            mix3(rgb, [0.05, 0.05, 0.2], 0.12)
+        };
+        st.torn(
+            &q,
+            c,
+            0.0,
+            Look::inked(paint, Ink::None, 0.0, 0.0, 200.0 + kf * 4.0 + jf),
+            [0.0, -1.2 * at.ppp],
         );
     }
 }

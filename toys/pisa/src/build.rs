@@ -4,7 +4,7 @@
 //! players' towers on the ledge and at the curtain call are cut the same way, smaller or larger.
 
 use crate::cut::{bar, ellipse, Ink, Look, Stand};
-use crate::game::DROP;
+use crate::game::{Rubble, DROP};
 use crate::stage::{mix3, Layout, Shot, COLOURS};
 use crate::tower::{chain, Chain, Drawn, Kind, Placed, MAX_STOREYS, REAL, SHOW};
 
@@ -107,6 +107,50 @@ impl Cutting {
         ];
         st.piece(&flag, pole, 0.0, Look::plain(self.colour, self.seed + 21.0));
     }
+}
+
+impl Cutting {
+    /// A heap: each storey lying where it came to rest, the line they fell along drawn together by
+    /// `squeeze` (1 as they lay) so the stones pile, `hop` lifting one now and then (pixels up, by storey),
+    /// as a heap takes its bow.
+    pub fn heap(
+        &self,
+        st: &mut Stand,
+        m: &crate::game::Mark,
+        rubble: &[Rubble],
+        squeeze: f32,
+        hop: impl Fn(usize) -> f32,
+    ) {
+        for (i, ((kind, _), (mid, angle))) in m.storeys.iter().zip(rubble).enumerate() {
+            let mid = [mid[0] * squeeze, mid[1]];
+            let (s, c) = angle.sin_cos();
+            let hh = 0.5 * kind.h();
+            let lift = hop(i) / self.s.max(1e-3);
+            let p = Placed {
+                foot: [mid[0] - hh * s, mid[1] + lift - hh * c],
+                angle: *angle,
+                kind: *kind,
+            };
+            self.storey(st, &p, i);
+        }
+    }
+}
+
+/// How to fit a heap `wide` pixels across at `s` pixels a metre: the squeeze that draws its stones together
+/// (`Cutting::heap`), and the middle of its reach (metres, squeezed) to centre on.
+pub fn heap_fit(rubble: &[Rubble], s: f32, wide: f32) -> (f32, f32) {
+    let (lo, hi) = rubble
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(lo, hi), (mid, _)| {
+            (lo.min(mid[0]), hi.max(mid[0]))
+        });
+    if lo > hi {
+        return (1.0, 0.0);
+    }
+    // the stones' own size (about 15 m) stays; the spread between their middles is drawn in
+    let spread = (hi - lo).max(1.0);
+    let squeeze = ((wide / s.max(1e-3) - 15.0) / spread).clamp(0.05, 1.0);
+    (squeeze, 0.5 * (lo + hi) * squeeze)
 }
 
 /// A storey's paper: the real ones marble (a different sheet each), the loggias past the real six another
