@@ -6,7 +6,7 @@ filled, at twice the sheet's resolution and brought down), dyed in the region's 
 black dyes, the yellow of the hide itself, and the white of the cuts, where the lamp shows through), then
 pressed flat.
 
-    python3 tools/toys/xiangqi/build.py [--font <MaShanZheng-Regular.ttf>] [--preview <png>]
+    python3 tools/toys/xiangqi/build.py [--font <LXGWWenKaiTC-Bold.ttf>] [--preview <png>]
 
 Writes toys/xiangqi/data/hide.png and toys/xiangqi/data/hide.json. Never hand-edit them; rebuild.
 
@@ -20,17 +20,19 @@ rod, and the Long Corridor where the games are played (scenery.py).
 hide.json: each piece's rectangle on the sheet (px: x, y, w, h), and for the board where its points are (the
 first point's centre and the spacing, px).
 
-The characters are carved from Ma Shan Zheng (SIL Open Font License 1.1, its authors at
-https://github.com/googlefonts/mashanzheng), a brush hand like the discs' painted characters; with no --font it
-is fetched from Google Fonts' repository into a cache beside this file's temporary directory. A cut character
-would drop the hide inside its closed strokes (the inside of 口), so each such island is tied back by a bridge
-across the nearest stroke, as a carver leaves one.
+The characters are carved from LXGW WenKai TC Bold (SIL Open Font License 1.1, its authors at
+https://github.com/lxgw/LxgwWenkaiTC), a brush-drawn regular hand with the traditional characters most sets carry;
+with no --font it is fetched from Google Fonts' repository into a cache in the temporary directory. A character
+is kept whole on its disc, its field pierced round it; the river's words are cut through their panel, and a cut
+character would drop the hide inside its closed strokes (the inside of 口), so each such island is tied back by a
+bridge across the nearest stroke, as a carver leaves one.
 """
 import argparse
 import json
 import math
 import tempfile
 import urllib.request
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -50,22 +52,21 @@ from carve import (
     G,
     H,
     W,
-    bridges,
     glyph_mask,
 )
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 from puppet import hand, lamp, rod, sleeve
 from scenery import corridor
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'toys' / 'xiangqi' / 'data'
-FONT_URL = 'https://raw.githubusercontent.com/google/fonts/main/ofl/mashanzheng/MaShanZheng-Regular.ttf'
+FONT_URL = 'https://raw.githubusercontent.com/google/fonts/main/ofl/lxgwwenkaitc/LXGWWenKaiTC-Bold.ttf'
 
 
 def font_path(given: str | None) -> Path:
     if given:
         return Path(given)
-    cache = Path(tempfile.gettempdir()) / 'xiangqi-font' / 'MaShanZheng-Regular.ttf'
+    cache = Path(tempfile.gettempdir()) / 'xiangqi-font' / 'LXGWWenKaiTC-Bold.ttf'
     if not cache.exists():
         cache.parent.mkdir(parents=True, exist_ok=True)
         urllib.request.urlretrieve(FONT_URL, cache)
@@ -73,42 +74,67 @@ def font_path(given: str | None) -> Path:
 
 
 def disc(font, kind: int, black: bool, seed: int) -> np.ndarray:
-    """One disc: a round of hide, its rim carved with plum blossoms, its field dyed, its character cut out."""
+    """One disc, carved as a figure's piece is: a round of hide, its rim dyed (red for Red, green for Black) and
+    pierced with a run of clouds between two kept rings; inside, the hide left its own yellow and pierced all
+    over with small diamonds so the lamp shines through it, except round the character, which is kept whole,
+    its strokes dyed (red, or black) and edged darker where the knife pressed."""
     c = Canvas(CELL, CELL)
     cx = cy = CELL / 2
     r = 112
-    rim_dye = GREEN if black else NATURAL
-    field_dye = BLACK if black else RED
+    rim_dye = GREEN if black else RED
+    word_dye = BLACK if black else RED * np.array([0.78, 0.4, 0.5])
     c.circle(cx, cy, r, dye=rim_dye)
-    # plum blossoms round the rim: five petals cut about a centre left whole
-    for k in range(18):
-        a = 2 * math.pi * k / 18 + (0.1 if black else 0.0)
-        px, py = cx + 0.9 * r * math.cos(a), cy + 0.9 * r * math.sin(a)
-        for j in range(5):
-            b = a + 2 * math.pi * j / 5
-            c.circle(px + 3.6 * math.cos(b), py + 3.6 * math.sin(b), 2.6, cut=True)
-    c.ring(cx, cy, 0.8 * r, 3.0, cut=True)
-    c.circle(cx, cy, 0.755 * r, dye=field_dye)
+    # the rim's fretwork: a cloud (a round cut and its curl) every so often between the kept rings
+    for k in range(14):
+        a = 2 * math.pi * k / 14 + (0.11 if black else 0.0)
+        for rr, dr, cr in ((0.885 * r, 0.0, 6.2), (0.885 * r, 0.16, 3.4)):
+            px, py = cx + rr * math.cos(a + dr), cy + rr * math.sin(a + dr)
+            c.circle(px, py, cr, cut=True)
+    # the gap between rim and field: cut, broken by eight ties so the field holds
+    for k in range(8):
+        a0 = 2 * math.pi * k / 8 + 0.09
+        pts = [(cx + 0.79 * r * math.cos(a0 + t), cy + 0.79 * r * math.sin(a0 + t)) for t in np.linspace(0, 0.62, 8)]
+        for p0, p1 in pairwise(pts):
+            c.line(p0, p1, 4.2, cut=True)
+    c.circle(cx, cy, 0.755 * r, dye=NATURAL)
     ch = (BLACK_CHARS if black else RED_CHARS)[kind]
     size = int(1.5 * r * SS)
     gm = glyph_mask(font, ch, size)
     at = (cx - size / SS / 2, cy - size / SS / 2)
-    field = Image.new('L', (size, size), 0)
-    ImageDraw.Draw(field).ellipse([size / 2 - 0.755 * r * SS, size / 2 - 0.755 * r * SS,
-                                   size / 2 + 0.755 * r * SS, size / 2 + 0.755 * r * SS], fill=255)
-    br = bridges(gm, field, 3.2 * SS)
-    c.paste_mask(gm, at, cut=True)
-    c.paste_mask(br, at, cut=False, dye=field_dye)
+    # the field's piercing: diamonds on a lattice, kept clear of the character by a margin of whole hide
+    pierce = Image.new('L', (size, size), 0)
+    d = ImageDraw.Draw(pierce)
+    step, half = 15.0 * SS, 3.4 * SS
+    rf = 0.69 * r * SS
+    n = int(size / step) + 2
+    for j in range(-n, n + 1):
+        for i in range(-n, n + 1):
+            x = size / 2 + (i + 0.5 * (j % 2)) * step
+            y = size / 2 + j * step * 0.866
+            if math.hypot(x - size / 2, y - size / 2) > rf:
+                continue
+            d.polygon([(x + half, y), (x, y + half), (x - half, y), (x, y - half)], fill=255)
+    pad = gm.filter(ImageFilter.MaxFilter(2 * int(7.5 * SS) + 1))
+    pierce = ImageChops.subtract(pierce, pad)
+    c.paste_mask(pierce, at, cut=True)
+    # the character kept whole and dyed, its edge darker (the dye pools along the knife's line)
+    edge = ImageChops.subtract(gm, gm.filter(ImageFilter.MinFilter(2 * int(1.2 * SS) + 1)))
+    c.paste_mask(gm, at, cut=False, dye=word_dye)
+    c.paste_mask(edge, at, cut=False, dye=word_dye * 0.45)
     return c.finish(seed)
 
 
 def rosette(seed: int) -> np.ndarray:
-    """The legal point's mark: a small round of hide dyed green, six petals cut round its eye."""
+    """The legal point's mark: a round of hide dyed deep red, a kept black heart, and six petals and a ring of
+    small holes cut so it glints with the lamp: bold enough to find at a glance on the board's yellow."""
     c = Canvas(128, 128)
-    c.circle(64, 64, 26, dye=GREEN)
+    c.circle(64, 64, 40, dye=RED * 0.8)
     for j in range(6):
         b = 2 * math.pi * j / 6
-        c.circle(64 + 13 * math.cos(b), 64 + 13 * math.sin(b), 6.5, cut=True)
+        c.circle(64 + 24 * math.cos(b), 64 + 24 * math.sin(b), 8.5, cut=True)
+        b2 = b + math.pi / 6
+        c.circle(64 + 33 * math.cos(b2), 64 + 33 * math.sin(b2), 3.2, cut=True)
+    c.circle(64, 64, 12, dye=BLACK)
     c.circle(64, 64, 4, cut=True)
     return c.finish(seed)
 

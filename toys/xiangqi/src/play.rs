@@ -54,8 +54,12 @@ pub struct Lifted {
     pub moved: bool,
 }
 
-/// How long the toy waits at least before its hand moves (seconds), so a move can be followed.
+/// How long the toy waits at least before its hand moves (seconds), so a move can be followed; playing
+/// itself, it is quicker (a move every second or two, so Terra's card is lively).
 const MIN_THINK: f64 = 0.55;
+const MIN_THINK_SELF: f64 = 0.2;
+/// The strongest the toy thinks when it plays itself (its card has no time for long thought).
+const SELF_STRENGTH: u8 = 2;
 /// Seconds after a game ends before the toy, playing itself, sets up the next.
 const SELF_RESET: f64 = 4.5;
 /// Seconds without a touch after which the toy goes back to playing itself.
@@ -102,7 +106,7 @@ impl Play {
             matched: Match::new(Rules {
                 players: 2,
                 play: Turns::Turns,
-                first_to: 3,
+                first_to: 1,
                 countdown: 0.0,
                 point_pause: 3.5,
                 won_pause: 2.5,
@@ -178,7 +182,11 @@ impl Play {
         self.hands_run(lay, t, dt);
         self.carry(lay);
         self.discs_run(lay, dt);
-        let toward = match self.to_move() {
+        // the light leans to whoever is to move, and once it is over to the winner (even, for a draw)
+        let toward = match self
+            .to_move()
+            .or_else(|| self.game.end.and_then(|e| e.winner()))
+        {
             Some(Side::Black) => 1.0,
             Some(Side::Red) => 0.0,
             None => 0.5,
@@ -213,8 +221,12 @@ impl Play {
 
     fn hands_run(&mut self, lay: &Layout, t: f64, dt: f64) {
         let thinking = self.engine.thinking() || self.chosen.is_some();
+        let pace = if self.self_play() { 0.72 } else { 1.0 };
         for k in 0..2 {
             let mine = thinking && self.toy_to_move().map(|s| s.index()) == Some(k);
+            // a hand waits raised toward the board on its turn, drawn back to its edge on the other's
+            self.hands[k].ready = self.toy_to_move().map(|s| s.index()) == Some(k);
+            self.hands[k].pace = pace;
             if let Some(did) = self.hands[k].run(lay, dt, mine) {
                 self.hand_did(lay, k, did);
             }
@@ -261,7 +273,12 @@ impl Play {
             return;
         }
         if self.chosen.is_none() && !self.engine.thinking() {
-            self.engine.start(&self.game, Strength(self.strength[k]));
+            let s = if self.self_play() {
+                self.strength[k].min(SELF_STRENGTH)
+            } else {
+                self.strength[k]
+            };
+            self.engine.start(&self.game, Strength(s));
             self.think_from = t;
         }
         if self.chosen.is_none() {
@@ -272,7 +289,12 @@ impl Play {
             }
         }
         if let Some(m) = self.chosen {
-            if t - self.think_from >= MIN_THINK && self.game.is_legal(m) {
+            let wait = if self.self_play() {
+                MIN_THINK_SELF
+            } else {
+                MIN_THINK
+            };
+            if t - self.think_from >= wait && self.game.is_legal(m) {
                 self.chosen = None;
                 self.hands[k].start(m);
             } else if !self.game.is_legal(m) {
@@ -375,7 +397,12 @@ impl Play {
             return;
         }
         if self.game.end.is_some() {
-            self.matched.touch(t);
+            // a touch after the end plays again, the same people in the same seats
+            if self.ended.is_some_and(|e| t - e > 0.8) {
+                self.matched.restart();
+                self.matched.touch(t);
+                self.new_game();
+            }
             return;
         }
         if !self.matched.playing() {
@@ -542,6 +569,11 @@ impl Play {
 
     pub fn now(&self) -> f64 {
         self.t
+    }
+
+    /// When the game ended (the clock's seconds), if it has.
+    pub fn ended_at(&self) -> Option<f64> {
+        self.ended
     }
 }
 

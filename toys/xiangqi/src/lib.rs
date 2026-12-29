@@ -66,7 +66,10 @@ pub fn museum() -> Vec<info::Exhibit> {
             "Asian and World Xiangqi Federations",
             "Mate or stalemate the general. In a repetition, the side that checked or chased with every move loses.",
         )
-        .see("Read the rules", "https://arxiv.org/html/2412.17334v1"),
+        .see(
+            "Read the federation's rules",
+            "https://www.wxf-xiangqi.org/images/wxf-rules/2018_World_XiangQi_Rules_English2018.pdf",
+        ),
         Exhibit::place(
             "The Long Corridor, Temple of Heaven, Beijing",
             "Seventy-two rooms opened into one gallery in 1937",
@@ -236,10 +239,15 @@ impl Toy for Xiangqi {
         let flick = ((self.t * 7.3).sin() * 0.6 + (self.t * 17.1).sin() * 0.4) * k;
         let age = (self.t - self.slap.1).clamp(0.0, 10.0);
         let at = self.play.slap_at;
+        // and its light falls on the mover's side of the table, the other side in the dusk: -1 Red's, 1 Black's
+        let tilt = self.play.lean * 2.0 - 1.0;
         let params = BackdropParams {
             time: self.t as f32,
-            scale: 1.0,
-            center: [0.0, 0.0],
+            scale: (5.2 * self.lay.g * self.ppp) as f32,
+            center: [
+                (self.lay.up[0] * tilt) as f32,
+                (self.lay.up[1] * tilt) as f32,
+            ],
             p: [
                 (light[0] * self.ppp) as f32,
                 (light[1] * self.ppp) as f32,
@@ -349,9 +357,9 @@ impl Toy for Xiangqi {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Xiangqi as it is played in the Long Corridor of Beijing's Temple of Heaven. Red moves first. Mate or stalemate the other general.",
-            "Generals and advisors keep to the palace, elephants to their side of the river. What does a cannon need to take? A disc to jump.",
+            "Generals and advisors keep to the palace, elephants to their side of the river. A cannon takes only by jumping one disc.",
             "The rules are above.",
-            "Touch your half to play the toy; a friend takes the other side by moving its disc. Tap the lamp for more flames, a stronger toy.",
+            "The light falls on the side to move. Touch your side to play the puppet's hand; a friend takes the other by moving its disc. Tap its lamp to light a flame: each makes it stronger.",
         ]))
     }
 

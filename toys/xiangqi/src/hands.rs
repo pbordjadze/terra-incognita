@@ -53,6 +53,10 @@ pub struct Hand {
     pub job: Option<Job>,
     /// drumming while the toy thinks
     pub drum: f64,
+    /// its side to move: it waits raised toward the board, else drawn back to its edge
+    pub ready: bool,
+    /// how quickly it moves (1 as a person would watch it; less is quicker)
+    pub pace: f64,
 }
 
 fn ease(u: f64) -> f64 {
@@ -72,12 +76,25 @@ impl Hand {
             closed: 0.0,
             job: None,
             drum: 0.0,
+            ready: false,
+            pace: 1.0,
         }
     }
 
-    /// Where it waits: at its player's left, in their strip.
+    /// Where it waits: at its player's left, in their strip, raised near the board when it is to move and
+    /// drawn back almost off the screen when it isn't.
     pub fn rest(side: Side, lay: &Layout) -> [f64; 2] {
         lay.strip(side, 0.27, lay.strip_depth() * 0.36)
+    }
+
+    fn waiting(&self, lay: &Layout) -> [f64; 2] {
+        let depth = lay.strip_depth();
+        let y = if self.ready {
+            depth * 0.78
+        } else {
+            depth * 0.04
+        };
+        lay.strip(self.side, 0.27, y)
     }
 
     /// Where its rod goes off the screen: beyond its player's edge, about under the hand.
@@ -113,12 +130,12 @@ impl Hand {
             0.0
         };
         let Some(mut j) = self.job else {
-            let rest = Hand::rest(self.side, lay);
-            self.pos = lerp(self.pos, rest, (dt * 6.0).min(1.0));
+            let rest = self.waiting(lay);
+            self.pos = lerp(self.pos, rest, (dt * 5.0).min(1.0));
             self.closed = (self.closed - dt * 4.0).max(0.0);
             return None;
         };
-        j.t += dt;
+        j.t += dt / self.pace.clamp(0.3, 2.0);
         let (a, b) = (lay.point(j.mv.from as usize), lay.point(j.mv.to as usize));
         let (len, next) = match j.stage {
             Stage::Reach => (REACH, Some(Stage::Grip)),
@@ -138,7 +155,7 @@ impl Hand {
             }
             Stage::Slap => self.pos = b,
             Stage::LetGo => self.closed = 1.0 - ease(u),
-            Stage::Back => self.pos = lerp(j.from, Hand::rest(self.side, lay), ease(u)),
+            Stage::Back => self.pos = lerp(j.from, self.waiting(lay), ease(u)),
         }
         let mut did = None;
         if u >= 1.0 {

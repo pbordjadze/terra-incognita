@@ -5,6 +5,8 @@
 //
 // p0: the lamp's place on the screen (px), its flicker (-1 to 1), 1 for Reduce Motion
 // p1: the last slap's place (px), seconds since it, pixels a point
+// center: toward the side to move from the screen's middle (a unit vector) times how much it is theirs (0 even)
+// scale: half the board's depth (px)
 // (SRGB, prepended: 1.0 when the target encodes for the display itself)
 
 fn sq(x: f32) -> f32 { return x * x; }
@@ -33,7 +35,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the screen's own edge, darker where the frame shades it
   let e = min(min(px.x, size.x - px.x), min(px.y, size.y - px.y)) / ppp;
   let edge = 0.86 + 0.14 * smoothstep(0.0, 22.0, e);
-  var c = lamp * weave * edge * t;
+  // the side to move in the lamp's light, the other in the dusk: a gradient across the table, so whose turn it
+  // is reads from either chair at a glance
+  let lean = length(u.center);
+  let along = dot(px - size * 0.5, u.center / max(lean, 1e-4)) / max(u.scale, 1.0);
+  let mine = smoothstep(-1.6, 1.0, along);
+  let side = mix(1.0, mix(0.42, 1.0, mine), clamp(lean, 0.0, 1.0));
+  var c = lamp * weave * edge * t * side;
   c = min(c, vec3<f32>(1.0));
   if (SRGB > 0.5) {
     c = pow(c, vec3<f32>(2.2));

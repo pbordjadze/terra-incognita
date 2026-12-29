@@ -8,7 +8,6 @@ use crate::hands::Hand;
 use crate::layout::Layout;
 use crate::play::{Play, Who};
 use crate::screen::{Laid, MOST};
-use toy_kit::rounds::tally;
 
 /// The pieces' rectangles on the hide sheet (px), read from hide.json.
 #[derive(Clone, Debug)]
@@ -189,8 +188,63 @@ impl Lay<'_> {
                 }
             }
             let size = if taken { 0.58 } else { 0.92 } * g * 256.0 / 224.0;
+            if kind == Kind::General && !taken {
+                if let Some(k) = self.fallen(play, side, t) {
+                    // the beaten one falls back toward its own player's edge
+                    let up = self.lay.seats.seat(side.index()).edge.up();
+                    let drop = 0.3 * g * k.max(0.0);
+                    let at = [d.pos[0] - up[0] * drop, d.pos[1] - up[1] * drop];
+                    self.ending(self.sheet.discs[slot], at, angle, size, [k, t]);
+                    continue;
+                }
+            }
             self.centred(self.sheet.discs[slot], d.pos, angle, size, d.lift);
         }
+    }
+
+    /// At the end, how far a side's general has gone: below 0 it is the winner's, held up to the lamp; above 0
+    /// the loser's, falling (0 to 1). None while the game is on, or for a draw.
+    fn fallen(&self, play: &Play, side: Side, t: f64) -> Option<f64> {
+        let e = play.ended_at()?;
+        let w = play.game.end?.winner()?;
+        let k = ((t - e - 0.35) / 0.9).clamp(0.0, 1.0);
+        let k = k * k * (3.0 - 2.0 * k);
+        Some(if side == w { -k } else { k })
+    }
+
+    /// A general at the end of the game: the loser's turns edge-on to the cloth and falls over (narrower,
+    /// tipped, its shadow softening); the winner's is raised a little toward the lamp, and bobs.
+    fn ending(&mut self, rect: [f64; 4], at: [f64; 2], angle: f64, size: f64, kt: [f64; 2]) {
+        let [k, t] = kt;
+        let s = size / rect[2];
+        let (sx, sy, turn, lod, fade) = if k >= 0.0 {
+            (
+                s * (1.0 - 0.55 * k),
+                s,
+                angle + 1.1 * k,
+                0.8 * k,
+                1.0 - 0.2 * k,
+            )
+        } else {
+            let up = -k;
+            let bob = 1.0 + 0.04 * up * (t * 3.1).sin();
+            (
+                s * (1.0 + 0.3 * up) * bob,
+                s * (1.0 + 0.3 * up) * bob,
+                angle,
+                0.0,
+                1.0,
+            )
+        };
+        self.put(Put {
+            rect,
+            anchor: [rect[2] * 0.5, rect[3] * 0.5],
+            at,
+            dir: dir_of(turn),
+            scale: [sx, sy],
+            lod,
+            fade,
+        });
     }
 
     /// The marks of a lifted disc: a rosette at each point it may go, a ring round each disc it may take.
@@ -209,7 +263,7 @@ impl Lay<'_> {
                 let s = if here { 1.16 } else { 1.06 } * g * breathe;
                 self.centred(self.sheet.ring, at, angle, s, 0.0);
             } else {
-                let s = if here { 1.25 } else { 0.95 } * g * breathe;
+                let s = if here { 1.15 } else { 0.9 } * g * breathe;
                 self.centred(self.sheet.mark, at, angle, s, 0.0);
             }
         }
@@ -270,8 +324,9 @@ impl Lay<'_> {
         });
     }
 
-    /// The toy's lamp for a side: as many flames as its strength.
-    pub fn lamp(&mut self, side: Side, strength: u8, t: f64) {
+    /// The toy's lamp for a side: as many flames as its strength, burning tall on its turn and banked low on
+    /// the other's; the next spout holds a spark that breathes, a flame waiting for a finger to light it.
+    pub fn lamp(&mut self, side: Side, strength: u8, lit: bool, t: f64) {
         let sh = self.sheet;
         let g = self.lay.g;
         let at = self.lamp_at(side);
@@ -288,7 +343,12 @@ impl Lay<'_> {
             lod: 0.0,
             fade: 1.0,
         });
-        for k in 0..strength.min(4) as usize {
+        let lit_n = strength.min(4) as usize;
+        for k in 0..4usize {
+            let spark = k == lit_n;
+            if k > lit_n {
+                break;
+            }
             // each spout's tip, on the lamp's own sheet
             let tip = [
                 66.0 + 57.0 * k as f64 - sh.lamp[2] * 0.5,
@@ -300,44 +360,28 @@ impl Lay<'_> {
             ];
             let flick =
                 1.0 + 0.08 * (t * 11.0 + k as f64 * 1.7).sin() + 0.05 * (t * 23.0 + k as f64).sin();
-            let fs = 0.5 * g / sh.flame[3] * flick;
+            let tall = if spark {
+                0.16 + 0.07 * (t * 2.2).sin()
+            } else if lit {
+                0.62
+            } else {
+                0.3
+            };
+            let fs = tall * g / sh.flame[3] * flick;
             self.put(Put {
                 rect: sh.flame,
                 anchor: [64.0, 114.0],
                 at: p,
                 dir: d,
                 scale: [fs, fs],
-                lod: 0.3,
-                fade: 1.0,
+                lod: if lit && !spark { 0.3 } else { 1.0 },
+                fade: if spark { 0.6 } else { 1.0 },
             });
         }
     }
 
     pub fn lamp_at(&self, side: Side) -> [f64; 2] {
         self.lay.strip(side, 0.73, self.lay.strip_depth() * 0.36)
-    }
-
-    /// The match's score: each player's medallions along their edge, dyed as they win.
-    pub fn score(&mut self, play: &Play) {
-        let g = self.lay.g;
-        let first = play.matched.rules().first_to;
-        for side in [Side::Red, Side::Black] {
-            let seat = self.lay.seats.seat(side.index());
-            let score = play
-                .matched
-                .scores()
-                .get(side.index())
-                .copied()
-                .unwrap_or(0);
-            for m in tally(seat, score, first, self.lay.strip_depth() * 0.13, g * 0.62) {
-                let rect = if m.won {
-                    self.sheet.tally_won
-                } else {
-                    self.sheet.tally
-                };
-                self.centred(rect, m.at, m.angle, 0.5 * g, 0.0);
-            }
-        }
     }
 
     /// The Long Corridor in each player's strip, upright for them, its bench along their edge.
@@ -369,12 +413,9 @@ impl Lay<'_> {
         for side in [Side::Red, Side::Black] {
             if play.who[side.index()] == Who::Toy {
                 self.hand(&play.hands[side.index()], t);
-                self.lamp(side, play.strength[side.index()], t);
+                let lit = play.to_move() == Some(side);
+                self.lamp(side, play.strength[side.index()], lit, t);
             }
         }
-        if !play.self_play() {
-            self.score(play);
-        }
-        let _ = Kind::General;
     }
 }

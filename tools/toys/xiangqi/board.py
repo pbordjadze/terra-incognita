@@ -1,8 +1,9 @@
 """The board as a scenery piece of carved hide (build.py's): a lattice of strips for its ten ranks and nine files, the
 palaces' diagonals, the marks at the cannons' and soldiers' points, a frame carved with clouds, and the river a
-panel of its own with waves and the words 楚河 汉界 (the Chu river, the Han border) cut through it, the second
+panel of its own with waves and the words 楚河 漢界 (the Chu river, the Han border) cut through it, the second
 turned to face the other player, as boards in the park have them."""
 import math
+from itertools import pairwise
 
 import numpy as np
 from carve import BOARD, GREEN, MARGIN, NATURAL, RED, SS, Canvas, G, bridges, glyph_mask
@@ -51,29 +52,52 @@ def marks(c):
                 c.line((ox, oy), (ox, oy + sy * arm), 6, dye=NATURAL)
 
 
+def key_run(c, a, b, v0, v1, horiz: bool, unit: float, w: float):
+    """A run of key fret along a band, from `a` to `b` along it and `v0` (outer) to `v1` (inner) across: two hooks
+    a unit, one rising from each kept border, interlocking without touching, as a fretwork band is cut."""
+    n = max(1, round((b - a) / unit))
+    p = (b - a) / n
+    h = v1 - v0
+
+    def at(u, v):
+        return (u, v) if horiz else (v, u)
+
+    for k in range(n):
+        u0 = a + k * p
+        hooks = [[(0.06, 1.0), (0.06, 0.22), (0.62, 0.22), (0.62, 0.58), (0.36, 0.58)],
+                 [(0.94, 0.0), (0.94, 0.78), (0.3, 0.78), (0.3, 0.42)]]
+        for hook in hooks:
+            pts = [at(u0 + fu * p, v0 + fv * h) for fu, fv in hook]
+            for q0, q1 in pairwise(pts):
+                c.line(q0, q1, w, dye=GREEN)
+
+
 def frame(c):
-    """The frame, its strips tying the lattice to it, carved with cloud scrolls and dyed green, red at the corners."""
+    """The frame: a band of green hide cut away between two kept borders, a key fret left standing in it so the
+    lamp shines through the fretwork; red rosettes at the corners; strips tying the lattice to it."""
     w, h = BOARD[2], BOARD[3]
-    inset, band = 24, 30
+    inset, band = 18, 72
     x0, y0, x1, y1 = inset, inset, w - inset, h - inset
-    c.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], dye=GREEN)
-    c.poly([(x0 + band, y0 + band), (x1 - band, y0 + band), (x1 - band, y1 - band), (x0 + band, y1 - band)],
-           cut=True)
-    # clouds: a curl and its tail, every so often round the band
+    edge = 9.0
+    # the two kept borders, the band between them open
+    for d in (edge / 2, band - edge / 2):
+        c.line((x0 + d, y0 + d), (x1 - d, y0 + d), edge, dye=GREEN)
+        c.line((x0 + d, y1 - d), (x1 - d, y1 - d), edge, dye=GREEN)
+        c.line((x0 + d, y0 + d), (x0 + d, y1 - d), edge, dye=GREEN)
+        c.line((x1 - d, y0 + d), (x1 - d, y1 - d), edge, dye=GREEN)
+    vo, vi = edge, band - edge
+    sq = band
+    key_run(c, x0 + sq, x1 - sq, y0 + vo, y0 + vi, True, 62, 6.0)
+    key_run(c, x0 + sq, x1 - sq, y1 - vo, y1 - vi, True, 62, 6.0)
+    key_run(c, y0 + sq, y1 - sq, x0 + vo, x0 + vi, False, 62, 6.0)
+    key_run(c, y0 + sq, y1 - sq, x1 - vo, x1 - vi, False, 62, 6.0)
     mid = band / 2
-    for xs, ys, n, horiz in [((x0, x1), y0 + mid, 22, True), ((x0, x1), y1 - mid, 22, True),
-                             ((y0, y1), x0 + mid, 24, False), ((y0, y1), x1 - mid, 24, False)]:
-        a, b = xs
-        for k in range(1, n):
-            u = a + (b - a) * k / n
-            cx, cy = (u, ys) if horiz else (ys, u)
-            c.circle(cx - 4, cy, 6.5, cut=True)
-            c.circle(cx + 7, cy + 2, 3.2, cut=True)
     for cx, cy in [(x0 + mid, y0 + mid), (x1 - mid, y0 + mid), (x0 + mid, y1 - mid), (x1 - mid, y1 - mid)]:
-        c.circle(cx, cy, 22, dye=RED)
-        for j in range(4):
-            b = math.pi / 4 + j * math.pi / 2
-            c.circle(cx + 10 * math.cos(b), cy + 10 * math.sin(b), 5, cut=True)
+        c.circle(cx, cy, band / 2 - 2, dye=RED)
+        for j in range(5):
+            b = math.pi / 2 + j * 2 * math.pi / 5
+            c.circle(cx + 15 * math.cos(b), cy + 15 * math.sin(b), 8, cut=True)
+        c.circle(cx, cy, 5, cut=True)
     # ties from the lattice's ends to the frame
     for f in range(9):
         c.line(pt(f, 9), (pt(f, 9)[0], y0 + band - 2), STRIP * 0.8, dye=NATURAL)
@@ -101,7 +125,7 @@ def river(c, font):
             x += 40
     size = int(G * 0.92 * SS)
     cy = (ya + yb) / 2
-    for chars, x_mid, turn in (('楚河', xa + 2.1 * G, False), ('汉界', xa + 5.9 * G, True)):
+    for chars, x_mid, turn in (('楚河', xa + 2.1 * G, False), ('漢界', xa + 5.9 * G, True)):
         for j, ch in enumerate(chars if not turn else chars[::-1]):
             gx = x_mid + (j - 0.5) * G * 0.95
             gm = glyph_mask(font, ch, size, turn=turn)

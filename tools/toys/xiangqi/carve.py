@@ -10,15 +10,16 @@ W, H = 2048, 2464
 SS = 2
 
 # the light through the hide and its dyes (linear, 0 to 1)
-HIDE = np.array([0.96, 0.76, 0.44])
-RED = np.array([0.93, 0.24, 0.12])
+HIDE = np.array([0.84, 0.60, 0.30])
+RED = np.array([0.88, 0.16, 0.08])
 GREEN = np.array([0.26, 0.60, 0.30])
 BLACK = np.array([0.10, 0.085, 0.07])
 NATURAL = np.array([1.0, 1.0, 1.0])
 
-# Beijing's park sets: simplified characters, the horse and chariot the same for both sides
-RED_CHARS = '帅仕相马车炮兵'
-BLACK_CHARS = '将士象马车炮卒'
+# the characters most sets carry: traditional ("even in mainland China", SOURCES.md), each side with its own
+# character for every piece (Wikipedia's Xiangqi lists them), so a disc's side reads from its word as well
+RED_CHARS = '帥仕相傌俥炮兵'
+BLACK_CHARS = '將士象馬車砲卒'
 
 CELL = 256
 BOARD = (0, 512, 1440, 1600)

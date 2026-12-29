@@ -7,8 +7,11 @@ rather than taken from a source is said under each heading.
 
 ## The rules
 
-The toy plays the modern rules of the Asian and World Xiangqi Federations, from Wikipedia's *Xiangqi*
-(https://en.wikipedia.org/wiki/Xiangqi):
+The toy plays the modern rules of the World Xiangqi Federation, *World Xiangqi Rules* (2018, English,
+https://www.wxf-xiangqi.org/images/wxf-rules/2018_World_XiangQi_Rules_English2018.pdf: its chapters "Chapter 1
+Playing the game", "Chapter 2 Basic Rules for competition", "Chapter 4 Detailed Rules"; the PDF's pages are scanned
+images, so its words are quoted here from the pages that state them in text), the museum card's link. From
+Wikipedia's *Xiangqi* (https://en.wikipedia.org/wiki/Xiangqi):
 
 - First move: "Generally, Red moves first in most modern tournaments."
 - The river: "only two pieces are affected by its presence: soldiers have an enhanced move after crossing the
@@ -80,8 +83,18 @@ find its red frames occupied by locals focusing hard on their game of cards, che
 rise early and head home before midday." "Visiting before 9am will put you in the heart of the action."
 Wikipedia's *Xiangqi* has a caption: "Xiangqi is a popular weekend activity in Beijing."
 
-The sets of the park are plain wooden discs with their characters painted on, in the simplified hand (马 and
-车 the same on both sides); the toy's discs keep that.
+**The characters.** Wikipedia's *Xiangqi*: "Pieces are flat circular disks labelled or engraved with a Chinese
+character identifying the piece type." "The pieces of the opposing sides are distinguished by the colours of the
+ink in which their names are written on them." "The sides may also be distinguished by the use of two different
+characters for each piece." "Even in mainland China, most sets still use traditional Chinese characters." Its
+names, followed on the toy's discs: "Horses (or knights) are labelled 馬 mǎ for Black and 傌 mǎ for Red."
+"Chariots (or rooks or cars) are labelled 車 jū for Black and 俥 jū for Red." "Cannons are labelled 砲 pào
+("catapult") for Black and 炮 pào ("cannon") for Red." "Soldiers (or pawns) are labelled 卒 zú ("pawn" or
+"private") for Black and 兵 bīng ("soldier") for Red." "Elephants (or bishops) are labeled 象 xiàng ("elephant")
+for Black and 相 xiàng ("minister") for Red." The generals are 將 for Black and 帥 for Red, the advisors 士 and
+仕. So Red's seven are 帥 仕 相 傌 俥 炮 兵 in red, Black's 將 士 象 馬 車 砲 卒 in black, and the river's words
+楚河 漢界. (Round 1 carried the simplified characters of the park's cheap sets; a critic found Black's hard to
+read, and the traditional set with its two characters for each piece is the one most sets carry.)
 
 **Drawn, not surveyed:** each player's edge holds the corridor carved as scenery: its green glazed roof, the red
 beam with its painted lozenges, the fretwork brackets, the red columns and a bench. It is the corridor's shape,
@@ -112,8 +125,16 @@ before the toy runs, on one sheet of hide: the hide is scraped (its thickness a 
 where scraped more), the design drawn as closed outlines, the openwork cut away at twice the sheet's
 resolution and brought down so a cut has a knife's clean edge, the cut edges a little darker where the hide is
 compressed, then dyed in the five colours: red and green and black dyes, the hide's own yellow, and the white
-of the cuts. A character carved from a brush hand (Ma Shan Zheng, below) keeps the hide inside its closed
-strokes by a bridge, as a carver leaves one. The sheet stores what light each point lets through; the toy lays
+of the cuts. The hide lets through about half the lamp's light, its dyes less, so every cut shines.
+
+Each disc is carved as a figure's piece: its rim dyed (red for Red, green for Black) and pierced with a run of
+clouds; a ring cut inside it, tied by eight bridges; the field left the hide's yellow and pierced all over with
+small diamonds, the lamp showing through, except a margin round the character, which is kept whole (the hide
+not cut away), dyed red or black and edged darker where the knife pressed. The board's frame is a band cut away
+between two kept borders with a key fret (回纹) left standing in it, red rosettes at its corners; the lattice is
+strips of hide; the river's words are cut through their panel, each island inside a closed stroke tied back by a
+bridge, as a carver leaves one. A legal point's mark is a round of deep red hide, a black heart, petals cut round
+it. The sheet stores what light each point lets through; the toy lays
 the pieces against a cloth screen lit from behind by one oil lamp, multiplying the light through each layer as
 hide over hide does, the cloth's weave showing in the light. A disc lifted off the cloth goes soft and pale, as
 a figure held toward the lamp does; a disc slapped down makes the cloth ripple. Each side's hand is a puppet's,
@@ -125,11 +146,20 @@ idea. The brief named donkey hide; the sources above say Hua County's troupes us
 hide belongs to other schools, so the toy's is ox.
 
 **The lamp.** A side played by the toy has a hide oil lamp with four spouts at its edge; the flames lit are the
-toy's strength, and a touch lights one more (after four, back to one). The lamp is drawn, not from a museum
-piece.
+toy's strength, and a touch lights one more (after four, back to one); the next spout holds a small spark that
+breathes, waiting to be lit. The flames burn tall on the toy's turn and are banked low on the other's. The lamp
+is drawn, not from a museum piece.
 
-**The font.** Ma Shan Zheng by Ma Shan Zheng and its contributors, SIL Open Font License 1.1
-(https://github.com/googlefonts/mashanzheng), fetched by the build and carved; it is not bundled as a font.
+**Whose turn, and the end.** The light behind the screen falls on the side to move, the other half of the table
+in the dusk (the toy's own staging, as the troupe's lamp lights the figure that speaks); the toy's hand waits
+raised near the board on its turn and drawn back to its edge on the other's. At the end the light goes to the
+winner, the beaten general turns edge-on to the cloth and falls, the winner's is held up toward the lamp. A touch
+then plays again.
+
+**The font.** LXGW WenKai TC Bold, by LXGW and its contributors, SIL Open Font License 1.1
+(https://github.com/lxgw/LxgwWenkaiTC; Google Fonts' copy, `ofl/lxgwwenkaitc`), a brush-drawn regular hand with
+the traditional characters; fetched by the build and carved, not bundled as a font. (Round 1's Ma Shan Zheng has
+no traditional characters: 俥, 傌, 帥, 將, 車, 馬 and 砲 are missing from it.)
 
 ## The sound
 

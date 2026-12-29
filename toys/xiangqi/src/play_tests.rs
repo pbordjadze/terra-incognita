@@ -107,3 +107,38 @@ fn a_second_person_takes_the_toys_side_by_moving_its_disc() {
     assert_eq!(p.who, [Who::Person, Who::Person]);
     assert_eq!(p.game.lines(), "h2e2 b9c7");
 }
+
+#[test]
+fn playing_itself_it_moves_every_second_or_two_even_at_a_films_frame_rate() {
+    let (lay, mut p) = table();
+    let dt = 1.0 / 24.0;
+    let mut t = 0.0;
+    while t < 12.0 {
+        t += dt;
+        p.update(&lay, t, dt);
+    }
+    let n = p.game.plies.len();
+    assert!(
+        (6..=12).contains(&n),
+        "{n} moves in 12 s: {}",
+        p.game.lines()
+    );
+}
+
+#[test]
+fn a_touch_after_the_end_plays_again() {
+    let (lay, mut p) = table();
+    p.who = [Who::Person, Who::Person];
+    // an end set directly (the game's own tests cover how one comes about)
+    p.game.end = Some(End::Mate { winner: Side::Red });
+    p.finished(End::Mate { winner: Side::Red });
+    let e = p.ended_at().expect("ended");
+    p.down(&lay, 1, lay.point(4), Side::Red, e + 0.3);
+    assert!(p.game.end.is_some(), "a touch at once is part of the end");
+    p.down(&lay, 1, lay.point(4), Side::Red, e + 1.5);
+    assert!(
+        p.game.end.is_none() && p.game.plies.is_empty(),
+        "a new game"
+    );
+    assert_eq!(p.who, [Who::Person, Who::Person], "the same seats");
+}
