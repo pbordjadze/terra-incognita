@@ -8,6 +8,10 @@ a patch never changes a public signature; a minor may, and its lines say how to 
 A minor: every toy builds unchanged (`Toy::demo` has a default), but the hand moves differently, and a
 shell must move to the one frame core.
 
+- **Seats and rounds** (Dec 28, 2026): `seats` (one to six people round one screen, each finger kept in the seat it
+  came down in, each seat's own upright frame) and `rounds` (a match of rounds to a score, against, in turns or
+  together, with events, tally marks' places and a save that survives a new clock), for games on one screen.
+  Additions only.
 - **The kit's invariants** (Nov 30, 2026: steam press 3). The frame core gives a toy the platform's clock from its
   first reading (`frame::Origin`: 1 s, then counting), so a phone up for weeks no longer hands shaders an f32 time
   that steps in sixteenths of a second; `In::time` and the new `Frame::shaken` are rebased the same way (the
