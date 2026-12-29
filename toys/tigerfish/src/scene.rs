@@ -196,28 +196,74 @@ fn sun(pen: &mut Pen, sun: f64, half: f64) {
     }
 }
 
-/// Two fair-weather clouds, scalloped as a cartoonist draws them, flat underneath.
+/// Two fair-weather cumulus, as a cartoonist inks them: a scalloped top over a flat base, solid (paper
+/// laid over what is behind, so a cloud hides the sun and the cloud behind it), the belly shaded with a
+/// few level strokes and a curl where two heaps meet.
 fn clouds(pen: &mut Pen, half: f64, t: f64) {
-    // drifting along the sky on the evening's breeze, off one side and in at the other
-    let span = 2.0 * half + 1.4;
-    let along = |x0: f64, rate: f64| (x0 + t * rate + half + 0.7).rem_euclid(span) - half - 0.7;
+    // drifting along the sky on the evening's breeze, off one side and in at the other; the far one first
+    let span = 2.0 * half + 1.6;
+    let along = |x0: f64, rate: f64| (x0 + t * rate + half + 0.8).rem_euclid(span) - half - 0.8;
     for (cx, cy, wd) in [
-        (along(half * 0.5, 0.05), 2.7, 0.42),
-        (along(-half * 0.2, 0.08), 1.95, 0.55),
+        (along(half * 0.5, 0.05), 2.75, 0.48),
+        (along(-half * 0.2, 0.08), 1.95, 0.62),
     ] {
-        let n = 5;
-        for k in 0..n {
-            let u = k as f64 / (n - 1) as f64;
-            let x = cx - wd + 2.0 * wd * u;
-            let r = wd * (0.22 + 0.16 * (u * std::f64::consts::PI).sin());
-            if (x.abs() + r) > half {
-                continue;
+        cloud(pen, [cx, cy], wd, half);
+    }
+}
+
+fn cloud(pen: &mut Pen, c: [f64; 2], wd: f64, half: f64) {
+    // its heaps: centres along the base and radii, the middle ones biggest
+    let heaps: [(f64, f64); 5] = [
+        (-0.8, 0.2),
+        (-0.42, 0.33),
+        (0.0, 0.42),
+        (0.4, 0.3),
+        (0.78, 0.19),
+    ];
+    let top = |x: f64| -> f64 {
+        heaps.iter().fold(0.0f64, |m, &(u, r)| {
+            let (hx, r) = (c[0] + u * wd, r * wd);
+            let d = (x - hx) / r;
+            if d.abs() < 1.0 {
+                m.max(r * 0.35 + r * 0.9 * (1.0 - d * d).sqrt())
+            } else {
+                m
             }
-            pen.arc([x, cy + r * 0.3], [r, r * 0.85], 0.1, 0.4, 0.8);
+        })
+    };
+    let (x0, x1) = (c[0] - wd * 1.0, c[0] + wd * 0.97);
+    let (a, b) = (x0.max(-half), x1.min(half));
+    if b < a + 0.05 {
+        return;
+    }
+    let n = 40;
+    let line: Vec<[f64; 2]> = (0..=n)
+        .map(|k| {
+            let x = a + (b - a) * k as f64 / n as f64;
+            [x, c[1] + top(x).max(0.02)]
+        })
+        .collect();
+    let mut poly = line.clone();
+    poly.push([b, c[1]]);
+    poly.push([a, c[1]]);
+    pen.paper(&poly);
+    pen.nib(&line, 1.1);
+    pen.line([a, c[1]], [b, c[1]], 0.8);
+    // the belly in shade: level strokes along the bottom, shorter as they go up
+    for (k, f) in [0.06, 0.13, 0.2].iter().enumerate() {
+        let y = c[1] + wd * f;
+        let inset = wd * (0.15 + 0.22 * k as f64);
+        let (l, r) = ((x0 + inset).max(a), (x1 - inset * 1.3).min(b));
+        if r > l + 0.04 {
+            pen.line([l, y], [r, y], 0.5);
         }
-        let (a, b) = ((cx - wd - 0.05).max(-half), (cx + wd + 0.08).min(half));
-        if b > a + 0.05 {
-            pen.line([a, cy], [b, cy], 0.6);
+    }
+    // a curl where two heaps meet
+    for &(u, r) in &heaps[1..4] {
+        let x = c[0] + (u - 0.18) * wd;
+        if x > a && x < b {
+            let y = c[1] + top(x) - r * wd * 0.35;
+            pen.arc([x, y], [r * wd * 0.3, r * wd * 0.28], 0.4, 0.38, 0.6);
         }
     }
 }
