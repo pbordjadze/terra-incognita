@@ -1,0 +1,23 @@
+[package]
+name = "peritomoreno"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Perito Moreno (a working title): the glacier dams the Brazo Rico, the water melts a tunnel through the ice and the roof falls. Scratched with a needle into fogged film, bleached and inked by hand, as Luis Bras made Bongo Rock (Rosario, 1969)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "peritomoreno-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
