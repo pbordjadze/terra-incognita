@@ -36,6 +36,23 @@ the duel is made fair), the ram's own mind that plays a side no one holds, and t
 clash (an observer's account of rams showing off their horns, not a study). Real contests last hours and are
 mostly displays; here a round is seconds.
 
+**What makes it a game (round 3), from those and invented.** The sources' rams "rear up on their hind legs"
+before they charge, and a ram "finally gives up": so a ram must be held up on its hind legs (0.3 s) before
+letting go runs it (a tap only stamps), can't stay up past 1.6 s (it drops, blown, until the finger lifts),
+and one that hasn't charged for 8 s while the other has turns away and loses the round. The Denver Zoo's
+hooves that dig in and hold give the brace: a ram standing settled on four hooves grips the rock 2 times as
+well against a shove, one caught up on its hind legs backing 0.4 times, so a charge into a rearing ram
+knocks it a long way and one into a braced ram gains a little. **Invented:** those numbers, the breath (a
+charge spends a quarter of it, standing gets it back, a blown ram runs at half the push and its breath
+steams), the footing's dice (±0.3 m/s on each shove), and the long round's end: past 16 s the ledge's ends
+crumble a bite at a time until one ram goes with them. A ram's own mind stands braced, goes at a ram it sees
+rearing, reeling or unsettled, and meets a charge when it is up; against a person it is slower to see and
+sometimes misses. `tests/bots.rs` holds the game to it.
+
+**The ewes below.** Ram Mountain's study follows its ewes as closely as its rams (Phys.org, above, is about
+the ewes' horns); here a band of ewes and lambs grazes the meadow far below in the mountain's shadow and
+looks up at each clash. Invented: where they graze and that they look up.
+
 **The rams of Ram Mountain.** D. W. Coltman, M. Festa-Bianchet, J. T. Jorgenson and C. Strobeck,
 "Age-dependent sexual selection in bighorn rams", *Proceedings of the Royal Society B* 269 (2002) 165–172
 (https://pmc.ncbi.nlm.nih.gov/articles/PMC1690873): of "Ram Mountain, Alberta, Canada", "Mating success
@@ -50,8 +67,9 @@ Wildlife staff almost 40 years ago".
 **The place, as drawn.** Invented from those: a bench of grey limestone high on the mountain, the valley of
 the Ram River far below with spruce, bare aspen, dry meadows and the first snow (the rut runs into late autumn,
 when aspens are bare). No source here describes a particular ledge. The sun is drawn from the west and higher
-than November's at 52° N (about 19° at noon), so a ram's shadow, its profile laid across the rock, stays on
-the bench.
+than November's at 52° N (about 19° at noon), so a ram's shadow keeps its body's shape beside it on the
+bench. The valley in the mountain's shadow is the same meadow darker and cooler, with talus, grey outcrops
+and spruce woods seen from above as small dark stars.
 
 ## The look
 
@@ -123,6 +141,8 @@ Built in `sound.rs` on `toy_kit::voice`, all from the simulation and played at o
 - **a snort** as a ram rears: a breath through cupped hands, noise through a narrow band-pass, fluttering;
 - **the count-in**: both rams stamp on each beat, the last harder with a snort;
 - under it, the wind over the ledge (pink noise in a slowly gusting band) and the river far below;
-- the mix goes through a peak limiter, as a mix goes to tape: the gain drops at once to keep a crack under
-  about -1 dBFS and comes back over a tenth of a second, so the whole sits near -16 LUFS.
+- the mix goes through a peak limiter that hears 2 ms ahead, as a mastering limiter does: the gain eases
+  down to meet a crack before it arrives (an instant drop squares its front, which overshoots between the
+  samples), holds the samples under -2.6 dBFS and the true peak under -1, and comes back over a tenth of a
+  second, so the whole sits near -16.5 LUFS; a stamp is a hoof's knock, a winded ram's breath has no sound.
 Invented: every number above; Foley artists' own recipes for a clash of horns aren't in the sources.

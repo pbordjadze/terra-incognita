@@ -29,3 +29,31 @@ winner's pulsing. 5. a ring under each thumb that curls round in the ram's horn 
 trembles at a full run; with no finger down it waits pale at its half's middle and fills as that side's own
 ram backs: hold here. Sound: a peak limiter at -1 dBFS and the mix raised: -16.2 LUFS on the start plan.
 Ready for critic round 2.
+
+## Round 2 (December 29, 2026): ship no
+
+Much prettier; the rams' colours, the tumble and the strain cue fixed. Weakest: from above the rams are
+capsules with horns (pills); their shadows are side-view silhouettes with stool legs. Fixes, ranked: 1. the
+near player's ghosted horns look fully painted from the first frame (reads as 3-0): dim them like the far
+side's; 2. bodies with shape from above (shoulders, rump, neck into the horns, legs at a stride), shadows
+matching the body; 3. the east third is flat navy with violet blobs (reads as night sea): paint it as
+mountain shadow, rock and spruce in shade, and the film still opens on navy; 4. the tumble falls clear of the
+score tray; 5. one more small life in the valley. Sound: the film peaks at -0.1 dBFS though the limiter is at
+-1. Playtest: mash won 11-0 and random swipes 19-1 against the ram's own side; mirrored play drew at the timer.
+
+What round 3 changed, point by point: 1. an unwon score horn is the same faint ghost for both players, barely
+lighter than its round; only a won one is painted in its ram's horn colour. 2. the body is one shape seen from
+above round its spine: narrow rump with the bighorn's pale rump patch and dark tail, haunches, waist, the deep
+barrel and shoulders, the withers, then the rutting ram's thick neck tapering into the head and horns; the
+sun catches the shoulder and the haunch, the back's darker line runs down it; the legs are thinner and stride
+out fore and aft, a hoof touched in at each foot; its shadow is that outline laid flat beside it (the sun drawn
+higher, 0.75 m of shadow a metre), legs thin lines. 3. the shaded valley repainted as the same meadow in the
+mountain's shadow (cool grey-green, not navy), with grey outcrops, talus fans at the mountain's foot, spruce
+woods as small dark stars, snow patches; clouds in shadow grey, the east flank and the ends' drop a warm grey.
+4. a tumbling ram goes off the bench's west side into the valley, clear of the score at the end. 5. a band of
+ewes and lambs grazing the shaded meadow far below, their white rumps showing; at each clash they all look
+up toward the ledge. Sound: the limiter now hears 2 ms ahead and holds -2.6 dBFS; the start plan's true peak
+is -1.4 dBFS (-1.6 as AAC), -16.5 LUFS. Playtest: a ram must be up on its hind legs to run (a tap stamps), tires
+held, spends breath charging (a winded one's breath steams), braces standing settled and is knocked far when
+caught rearing; one that stops charging gives up; a long round's ledge crumbles from both ends; a played seat
+stays its player's for the match. `tests/bots.rs` holds the numbers. Round 3 is the last critic round.
