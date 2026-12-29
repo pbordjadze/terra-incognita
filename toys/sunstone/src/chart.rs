@@ -59,8 +59,8 @@ pub fn lay(stand: &mut Stand, size: [f32; 2], ppp: f32, v: &Voyage, grow: f32, d
     card(stand, size);
     let (whole, close) = maps(size);
     stand.thin = 1.0 - grow;
-    lands(stand, &whole, ppp);
-    lands(stand, &close, ppp);
+    lands(stand, &whole);
+    lands(stand, &close);
     frame(stand, &whole, ppp);
     frame(stand, &close, ppp);
     latitude(stand, &close, ppp);
@@ -72,6 +72,11 @@ pub fn lay(stand: &mut Stand, size: [f32; 2], ppp: f32, v: &Voyage, grow: f32, d
         track(stand, &close, m, ppp, shown, now);
     }
     star(stand, &close, ppp);
+    if let Some(m) = v.last.and_then(|w| v.marks[w].as_ref()) {
+        if drop >= 1.0 {
+            reach(stand, &close, m, ppp);
+        }
+    }
     for m in v.marks.iter().flatten() {
         let now = v.last == Some(m.who);
         if now && grow < 1.0 {
@@ -110,7 +115,7 @@ fn outline(map: &Map, coast: &[(f64, f64)]) -> Vec<[f32; 2]> {
     coast.iter().map(|&(lat, lon)| map.px(lat, lon)).collect()
 }
 
-fn lands(stand: &mut Stand, map: &Map, ppp: f32) {
+fn lands(stand: &mut Stand, map: &Map) {
     let mut cut = Vec::with_capacity(64);
     for (k, coast) in [
         &geo::GREENLAND[..],
@@ -135,7 +140,6 @@ fn lands(stand: &mut Stand, map: &Map, ppp: f32) {
             stand.wobble = 1.0;
         }
     }
-    let _ = ppp;
 }
 
 fn frame(stand: &mut Stand, map: &Map, ppp: f32) {
@@ -182,6 +186,25 @@ fn star(stand: &mut Stand, map: &Map, ppp: f32) {
         })
         .collect();
     stand.piece(&pts, c, 0.0, foil(340.0));
+}
+
+/// How far this round's mark lies from the landing: a row of foil dots between them.
+fn reach(stand: &mut Stand, map: &Map, m: &Mark, ppp: f32) {
+    let l = geo::landing();
+    let a = map.km([l[0] as f32, l[1] as f32]);
+    let b = place(map, m);
+    let d = (b[0] - a[0]).hypot(b[1] - a[1]);
+    let n = ((d / (9.0 * ppp)) as usize).min(120);
+    for k in 1..n {
+        let u = k as f32 / n as f32;
+        let p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+        stand.piece(
+            &ellipse(p, [1.8 * ppp, 1.8 * ppp], 8, 0.0),
+            p,
+            0.0,
+            foil(600.0 + k as f32),
+        );
+    }
 }
 
 fn track(stand: &mut Stand, map: &Map, m: &Mark, ppp: f32, shown: f32, now: bool) {

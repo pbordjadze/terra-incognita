@@ -201,11 +201,11 @@ impl Synth for Sound {
             // the sea: the valves' hiss through the filter, a crest at a time
             let n = self.pink.tick(self.noise.white());
             let wash = self.sea.tick(n, 500.0 + 700.0 * swell, 1.2, sr).low;
-            let sea_v = wash * (0.05 + 0.07 * swell) * (0.4 + 0.6 * sailing);
+            let sea_v = wash * (0.05 + 0.06 * swell) * (0.4 + 0.6 * sailing);
             let mono = r + sw + lo;
             let body = self.room.tick(mono, 3000.0, 1.4, sr).low;
-            let lch = soft(s * pl * 1.4 + body + sea_v);
-            let rch = soft(s * pr * 1.4 + body + sea_v);
+            let lch = soft(s * pl * 2.4 + body * 1.7 + sea_v);
+            let rch = soft(s * pr * 2.4 + body * 1.7 + sea_v);
             put(frame, lch, rch);
             self.since_sight += dt;
             self.since_land += dt;

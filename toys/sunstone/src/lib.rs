@@ -35,7 +35,7 @@ use voyage::{Event, Hands, Phase, Voyage, CHART, RULES};
 /// Where it is: the open Atlantic on the route, between the Faroes and Greenland, south of Iceland (lon,
 /// lat).
 pub const PLACE: (f64, f64) = (-22.0, 61.0);
-pub const SEED: u64 = 0x5_0057_0ED;
+pub const SEED: u64 = 0x5005_70ED;
 /// The compass's jitter eased over this long (s).
 const SETTLE: f64 = 0.08;
 /// A turn this far (degrees) past where the phone lay ashore asks for the next crossing.
@@ -120,7 +120,9 @@ impl Sunstone {
                     self.facing = self.voyage.heading;
                     self.turned = 0.0;
                     self.ears.began.add(1.0);
-                    ctx.feel(Haptic::Tick);
+                    if self.voyage.rounds > 1 {
+                        ctx.feel(Haptic::Tick);
+                    }
                 }
                 Event::Sighted(..) => {
                     self.ears.sighted.add(1.0);

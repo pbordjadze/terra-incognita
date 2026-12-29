@@ -115,7 +115,7 @@ fn sky(stand: &mut Stand, eye: &Eye, s: &Scene) {
             }
         }
         if pts.len() >= 4 {
-            let rim = [0.0, -1.0 * eye.ppp];
+            let rim = [0.0, -eye.ppp];
             stand.torn(&pts, pts[0], 0.0, grey(c.tone, c.seed), rim);
         }
     }
@@ -231,7 +231,7 @@ fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
     let Some(c) = eye.far(az, (el as f32).max(0.4)) else {
         return;
     };
-    let r = eye.size[0] * 0.045;
+    let r = eye.size[0] * 0.07;
     let grow = (age / 0.6).min(1.0);
     let rays = ((age * 24.0) as usize).min(16);
     let gone = ((age - 2.2) / 0.8).clamp(0.0, 1.0);
@@ -247,8 +247,8 @@ fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         let a = k as f32 * std::f32::consts::TAU / 16.0;
         let (s, co) = a.sin_cos();
         let p = [c[0] + co * r * 1.35, c[1] + s * r * 1.35];
-        let q = [c[0] + co * r * 2.1, c[1] + s * r * 2.1];
-        stand.piece(&bar(p, q, 2.0 * eye.ppp), p, 0.0, foil(61.0 + k as f32));
+        let q = [c[0] + co * r * 2.4, c[1] + s * r * 2.4];
+        stand.piece(&bar(p, q, 3.0 * eye.ppp), p, 0.0, foil(61.0 + k as f32));
     }
     stand.wobble = 1.0;
     stand.thin = 0.0;
@@ -377,7 +377,7 @@ fn sun_line(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         return;
     }
     let (s, c) = (facing as f32).to_radians().sin_cos();
-    let n = ((age * 30.0) as usize).min(14);
+    let n = ((age * 30.0) as usize).min(15);
     stand.thin = ((age - 2.0) / 1.0).clamp(0.0, 1.0);
     let mut poly = Vec::with_capacity(8);
     let mut cut = Vec::with_capacity(8);
@@ -440,6 +440,26 @@ fn stone(stand: &mut Stand, eye: &Eye, v: &Voyage) {
         );
     }
     stand.wobble = 1.0;
+    // a sighting: the stone framed in foil a moment, and its two images alight
+    let lit = v.sighted.map_or(9.0, |(t0, _, _)| (v.t - t0) as f32);
+    if lit < 0.7 {
+        let big = [
+            corner(-0.75, -0.75),
+            corner(0.75, -0.75),
+            corner(0.75, 0.75),
+            corner(-0.75, 0.75),
+        ];
+        stand.wobble = 0.35;
+        for i in 0..4 {
+            stand.piece(
+                &bar(big[i], big[(i + 1) % 4], 5.0 * eye.ppp),
+                big[i],
+                0.0,
+                foil(105.0 + i as f32),
+            );
+        }
+        stand.wobble = 1.0;
+    }
     // the dot's two images, along the crystal's long diagonal
     let d = [(a[0] + b[0]) * 0.17, (a[1] + b[1]) * 0.17];
     let r = w * 0.058;

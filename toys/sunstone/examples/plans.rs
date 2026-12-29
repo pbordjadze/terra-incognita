@@ -174,7 +174,7 @@ fn play(v: &mut Voyage, styles: &[Style], events: &mut String, ashore: &mut Vec<
                 last_emit = t;
             }
             if let Phase::Ashore(since) = v.phase {
-                if since <= DT * 1.5 {
+                if ashore.len() == i {
                     ashore.push(t);
                 }
                 // the next player takes the phone with a touch once the chart is laid
@@ -264,4 +264,77 @@ fn main() {
         end + 0.5
     );
     std::fs::write(format!("{dir}/pass.json"), pass).expect("write pass.json");
+    drag(&dir, careful);
+}
+
+/// The touch way: the same navigator's first sightings played by a finger dragging the scene (drag left
+/// and the eye turns right), lifted and put down again when it nears the glass's edge.
+fn drag(dir: &str, style: Style) {
+    const W: f64 = 390.0;
+    const Y: f64 = 470.0;
+    let mut v = Voyage::new(sunstone::SEED);
+    let mut bot = Bot {
+        style,
+        facing: v.heading,
+        doing: Doing::Watch(2.0),
+    };
+    let mut ev = String::new();
+    let mut t = 0.0;
+    let mut x = W * 0.5;
+    let mut id = 1;
+    let mut down = false;
+    let mut last = -1.0;
+    let mut turned = 0.0;
+    while t < 16.0 {
+        let step = bot.step(&v);
+        turned += step.abs();
+        v.step(
+            DT,
+            &Hands {
+                facing: Some(bot.facing),
+                turning: step.abs() / DT,
+                played: turned > 10.0,
+                next: false,
+            },
+        );
+        v.events.clear();
+        t += DT;
+        let moving = step.abs() > 1e-6;
+        if moving && !down {
+            x = W * 0.5;
+            let _ = write!(
+                ev,
+                "{}{{\"t\": {:.3}, \"down\": [{:.1}, {Y}], \"id\": {id}}}",
+                if ev.is_empty() { "" } else { ", " },
+                t,
+                x
+            );
+            down = true;
+            last = t;
+        }
+        if down {
+            x -= step * W / 64.0;
+            if t - last >= 1.0 / 30.0 {
+                let _ = write!(
+                    ev,
+                    ", {{\"t\": {:.3}, \"move\": [{:.1}, {Y}], \"id\": {id}}}",
+                    t, x
+                );
+                last = t;
+            }
+            if !moving || !(30.0..=W - 30.0).contains(&x) {
+                let _ = write!(
+                    ev,
+                    ", {{\"t\": {:.3}, \"up\": [{:.1}, {Y}], \"id\": {id}}}",
+                    t, x
+                );
+                down = false;
+                id += 1;
+            }
+        }
+    }
+    let plan = format!(
+        "{{\"_\": \"The touch way: a finger drags the scene (drag left and the eye turns right) past the sun's line and back until the stone's two dots match, and holds; then back to the course post. Written by examples/plans.rs.\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": 16, \"fps\": 18, \"events\": [{ev}], \"shots\": [{{\"t\": 1.5, \"name\": \"before\"}}, {{\"t\": 3.6, \"name\": \"sighted\"}}, {{\"t\": 9.0, \"name\": \"again\"}}, {{\"t\": 15.5, \"name\": \"after\"}}], \"audio\": true}}\n"
+    );
+    std::fs::write(format!("{dir}/drag.json"), plan).expect("write drag.json");
 }
