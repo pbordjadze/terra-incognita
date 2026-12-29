@@ -79,7 +79,9 @@ impl Picture {
             };
             for k in 0..n as usize {
                 let (row, col) = (k / ROW, k % ROW);
-                let x = across as f32 * 0.5 + (col as f32 - 2.0) * d * 1.1;
+                // each row centred on the seat, so a short one sits in front of its player
+                let in_row = (n as usize - row * ROW).min(ROW);
+                let x = across as f32 * 0.5 + (col as f32 - (in_row as f32 - 1.0) * 0.5) * d * 1.1;
                 let y = d * (0.62 + row as f32 * 1.06);
                 let p = seat.to_screen([x as f64, y as f64]);
                 let mut c = [p[0] as f32 * ppp, p[1] as f32 * ppp];
@@ -88,8 +90,12 @@ impl Picture {
                     // round him, turning slowly, each set off a moment after the one before
                     let g = ease((gather * 1.6 - k as f32 * 0.6 / n as f32).clamp(0.0, 1.0));
                     let ang = k as f32 / n as f32 * TAU + e * 0.35;
-                    let rad = 0.36 * size[0].min(size[1]) * ppp;
-                    let q = [mid[0] + ang.cos() * rad, mid[1] + ang.sin() * rad];
+                    // an oval the screen's shape, clear of him and his raised claw
+                    let rad = [0.4 * size[0], (0.3 * size[1]).min(0.6 * size[0])];
+                    let q = [
+                        mid[0] + ang.cos() * rad[0] * ppp,
+                        mid[1] + ang.sin() * rad[1] * ppp,
+                    ];
                     c = [c[0] + (q[0] - c[0]) * g, c[1] + (q[1] - c[1]) * g];
                     dd *= 1.0 + 0.35 * g;
                 }
