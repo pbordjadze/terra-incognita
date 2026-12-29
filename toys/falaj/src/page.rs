@@ -4,6 +4,7 @@
 //! water in bands of blue with white waves.
 
 use crate::brush::{ink, mix, oval, rect, Brush};
+use crate::garden::STONE;
 use crate::level::Rng;
 use crate::sim::{Phase, Water};
 
@@ -122,6 +123,7 @@ pub fn banks(b: &mut Brush, a: [f64; 2], c: [f64; 2], width: f64) {
 pub fn sky(b: &mut Brush, m: &Moment) {
     let w = m.w;
     let d = w.day();
+    dial_stones(b, m);
     if w.plan.night {
         b.fill(&rect(16.0, SKY_TOP, 374.0, 160.0), ink::LAPIS, 1.0);
         let mut r = Rng::new(77);
@@ -449,8 +451,8 @@ pub fn sundial(b: &mut Brush, m: &Moment) {
     let ground = [
         [DIAL_X0 - 6.0, POLE[1] - 6.0],
         [POLE[0] + 6.0, POLE[1] - 6.0],
-        [POLE[0] + 10.0, POLE[1] + 6.0],
-        [DIAL_X0 - 10.0, POLE[1] + 6.0],
+        [POLE[0] + 12.0, POLE[1] + 16.0],
+        [DIAL_X0 - 12.0, POLE[1] + 16.0],
     ];
     b.fill(&ground, mix(ink::SOIL, ink::STONE, 0.4), 1.0);
     b.outline(&ground, 0.8);
@@ -478,6 +480,7 @@ pub fn sundial(b: &mut Brush, m: &Moment) {
         }
     }
     let d = w.day();
+    dial_stones(b, m);
     if w.plan.night {
         for k in 1..=passed.min(n) {
             let x = (tip_x((k - 1) as f64 / n as f64) + tip_x(k as f64 / n as f64)) * 0.5;
@@ -502,6 +505,55 @@ pub fn sundial(b: &mut Brush, m: &Moment) {
     );
     b.dab([POLE[0], POLE[1] - POLE_H], 1.5, ink::INK, 1.0);
     watcher(b, m, [POLE[0] + 6.0, POLE[1] + 4.0]);
+}
+
+/// A white stone in each athar of the dial, as the owners' stones are: the shadow inks it over as it
+/// crosses, and as each athar passes the stone just spent glints in gold, with the stone each open
+/// garden spent in the same half hour (`garden::stones`): the dial is the ruler their time is measured by.
+fn dial_stones(b: &mut Brush, m: &Moment) {
+    let w = m.w;
+    let n = w.plan.athars as usize;
+    let gone = w.day() * n as f64;
+    let cell = (tip_x(0.0) - tip_x(1.0)) / n as f64;
+    let r = [
+        STONE[0].min(cell * 0.4),
+        STONE[1].min(cell * 0.4) * STONE[1] / STONE[0],
+    ];
+    let y = POLE[1] + 9.0;
+    for k in 0..n {
+        let c = [tip_x((k as f64 + 0.5) / n as f64), y];
+        b.oval(c, r, ink::WHITE, 0.7);
+        let used = (gone - k as f64).clamp(0.0, 1.0);
+        if used > 0.0 {
+            // spent from the edge in, as the garden's are
+            let a = std::f64::consts::TAU * used;
+            let mut pie = vec![c];
+            pie.extend(oval(
+                c,
+                r,
+                -std::f64::consts::FRAC_PI_2,
+                -std::f64::consts::FRAC_PI_2 + a,
+                12,
+            ));
+            b.fill(&pie, ink::INK, 0.88);
+        }
+    }
+    if let Some(k) = athar_pulse(m) {
+        let last = (gone.floor() as usize).clamp(1, n) - 1;
+        let c = [tip_x((last as f64 + 0.5) / n as f64), y];
+        b.dab(c, r[0] + 1.0, ink::GOLD, 0.7 * k);
+        b.glint(c, 18.0, 0.9 * k);
+        b.ring(c, r[0] + 3.0, 1.8, ink::GOLD, k);
+    }
+}
+
+/// How bright the gold pulse of the athar just passed is now, if it still shows.
+pub fn athar_pulse(m: &Moment) -> Option<f32> {
+    let s = m.since_athar;
+    if m.w.phase != Phase::Running || m.w.t < m.w.plan.athar * 0.5 || !(0.0..1.4).contains(&s) {
+        return None;
+    }
+    Some((1.0 - s / 1.4).powf(0.7) as f32)
 }
 
 /// Where the shadow's tip lies at `d` of the go (0..1).

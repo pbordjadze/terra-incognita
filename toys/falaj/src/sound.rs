@@ -42,6 +42,10 @@ pub enum Hit {
     Rustle {
         pan: f32,
     },
+    /// a touch where nothing answers it: a drop of water falling on the page, "not there"
+    Drip {
+        pan: f32,
+    },
     Won,
     Lost {
         pan: f32,
@@ -50,8 +54,9 @@ pub enum Hit {
 }
 
 const MAX_HITS: usize = 64;
-/// The loudest the voice goes: -1 dBFS, so a phone's own converter never clips it.
-const CEILING: f32 = 0.891;
+/// The loudest the voice goes: -1.5 dBFS, so that even between samples (the true peak) it stays under
+/// -1 dBFS and a phone's own converter never clips it.
+const CEILING: f32 = 0.84;
 
 /// What the sim tells the sound each frame, read on the audio thread without a lock.
 #[derive(Default)]
@@ -175,6 +180,9 @@ struct Voice {
     /// the channel's rush: low-passed noise
     rush: f32,
     rush_l: f32,
+    /// the output's last samples, smoothed (a one-pole low-pass after the knee: the noise's edges rounded
+    /// so that an encoder's rebuilt wave doesn't overshoot)
+    out_lp: [f32; 2],
 }
 
 impl Voice {
@@ -190,6 +198,7 @@ impl Voice {
             seed: 0x0F41_A15D,
             rush: 0.0,
             rush_l: 0.0,
+            out_lp: [0.0; 2],
         }
     }
 
@@ -338,20 +347,24 @@ impl Voice {
                     }
                 }
                 Hit::Clock => self.clock(),
+                Hit::Drip { pan } => {
+                    self.bubble(1250.0, 0.11, pan);
+                    self.burst(2400.0, 6.0, 0.08, 0.03, pan, 0.0, 0.0);
+                }
                 Hit::Gulp { pan } => {
                     for k in 0..8 {
                         let f = 520.0 + 90.0 * k as f32;
                         self.bubble(f, 0.08, pan);
                     }
                 }
-                Hit::Rustle { pan } => self.burst(4200.0, 1.2, 0.2, 0.7, pan, 0.0, 0.92),
+                Hit::Rustle { pan } => self.burst(4200.0, 1.2, 0.14, 0.7, pan, 0.0, 0.92),
                 Hit::Begin => {
                     self.clock();
                     self.pipe(392.0, 0.2, 0.9, 0.025);
                 }
                 Hit::Won => self.won(),
                 Hit::Lost { pan } => {
-                    self.burst(700.0, 0.7, 0.5, 3.0, pan, 0.0, 0.0);
+                    self.burst(700.0, 0.7, 0.36, 3.0, pan, 0.0, 0.0);
                     self.burst(1600.0, 0.8, 0.25, 2.4, -pan, 0.6, 0.0);
                     self.drum(0.3, true, 0.12);
                     self.drum(1.5, true, 0.09);
@@ -493,14 +506,24 @@ impl Synth for Voice {
         }
         self.take_hits();
         let frames = out.len() / channels.max(1);
+        let smooth = 1.0 - (-std::f32::consts::TAU * 7500.0 / self.rate.max(8000.0)).exp();
         for f in 0..frames {
             let a = self.stream();
             let b = self.ring();
-            // a soft knee that never passes the ceiling, a decibel under full scale
-            let l = (a[0] + b[0]) * 4.6;
-            let r = (a[1] + b[1]) * 4.6;
+            // a soft knee that never passes the ceiling, a decibel and a half under full scale
+            let l = (a[0] + b[0]) * 6.3;
+            let r = (a[1] + b[1]) * 6.3;
             let l = CEILING * l / (1.0 + l.abs());
             let r = CEILING * r / (1.0 + r.abs());
+            self.out_lp[0] += smooth * (l - self.out_lp[0]);
+            self.out_lp[1] += smooth * (r - self.out_lp[1]);
+            for v in &mut self.out_lp {
+                // (never left to sink into subnormal numbers)
+                if v.abs() < 1e-20 {
+                    *v = 0.0;
+                }
+            }
+            let [l, r] = self.out_lp;
             if channels >= 2 {
                 out[f * channels] = l;
                 out[f * channels + 1] = r;
