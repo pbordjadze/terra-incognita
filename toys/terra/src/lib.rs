@@ -37,6 +37,8 @@ use doors::Life;
 use rooms::{Room, Shared};
 use veil::Veil;
 
+pub use clock::first_land;
+
 /// The Earth mark: bottom left, as the toy's own mark is bottom right (toy-kit info.rs).
 fn earth_spot(points: [f64; 2]) -> [f64; 2] {
     let m = toy_kit::info::Info::mark_scale(points);
@@ -112,6 +114,10 @@ fn under_reduce_motion_the_card_never_slides() {
     assert_eq!(rise(Some(up), 1.0, true), 1.0);
     assert_eq!(rise(Some(away), 2.0, true), 0.0);
 }
+
+/// Seconds after the last touch before the bare Earth is calm (`Toy::calm`): the hand's coast and the
+/// lights' stir are over by then.
+const CALM_AFTER: f64 = 2.0;
 
 /// The camera on its way somewhere (a light brought above its card, a gathering come down toward).
 #[derive(Clone, Copy)]
@@ -708,6 +714,19 @@ impl Toy for Terra {
 
     fn paused(&mut self) {
         self.tally.end();
+    }
+
+    fn calm(&self) -> bool {
+        // the bare Earth left alone: its slow turn (a few degrees a second, under a point a frame at 60), the
+        // lights' glints and the tagline's fade read the same at 60 frames as at 120; a finger, a fling, a flight
+        // or a card's rise want every frame, and a toy (open, or live in its card) is its own
+        matches!(self.state, State::Atlas)
+            && self.room.is_none()
+            && self.card.is_none()
+            && self.flight.is_none()
+            && self.downs.is_empty()
+            && !self.globe.hand.busy()
+            && self.t - self.last_touch > CALM_AFTER
     }
 
     fn senses(&self) -> toy_kit::Senses {
