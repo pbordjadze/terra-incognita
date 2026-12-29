@@ -153,7 +153,8 @@ is drawn, not from a museum piece.
 **Whose turn, and the end.** The light behind the screen falls on the side to move, the other half of the table
 in the dusk (the toy's own staging, as the troupe's lamp lights the figure that speaks); the toy's hand waits
 raised near the board on its turn and drawn back to its edge on the other's. At the end the light goes to the
-winner, the beaten general turns edge-on to the cloth and falls, the winner's is held up toward the lamp. A touch
+winner, the beaten general turns edge-on to the cloth and falls, the beaten side's figures go slack (their
+shadows soft and pale), the winner's general is held up toward the lamp and the winner's hand raised. A touch
 then plays again.
 
 **The font.** LXGW WenKai TC Bold, by LXGW and its contributors, SIL Open Font License 1.1

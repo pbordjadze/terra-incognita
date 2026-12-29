@@ -225,7 +225,9 @@ impl Play {
         for k in 0..2 {
             let mine = thinking && self.toy_to_move().map(|s| s.index()) == Some(k);
             // a hand waits raised toward the board on its turn, drawn back to its edge on the other's
-            self.hands[k].ready = self.toy_to_move().map(|s| s.index()) == Some(k);
+            // (and the winner's is raised at the end)
+            let won = self.game.end.and_then(|e| e.winner()).map(|s| s.index()) == Some(k);
+            self.hands[k].ready = won || self.toy_to_move().map(|s| s.index()) == Some(k);
             self.hands[k].pace = pace;
             if let Some(did) = self.hands[k].run(lay, dt, mine) {
                 self.hand_did(lay, k, did);

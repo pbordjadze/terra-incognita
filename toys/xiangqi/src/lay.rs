@@ -198,6 +198,26 @@ impl Lay<'_> {
                     continue;
                 }
             }
+            // the beaten side's figures go slack: their shadows soften and pale as they fall away
+            let slack = if taken {
+                0.0
+            } else {
+                self.fallen(play, side, t).unwrap_or(0.0).max(0.0)
+            };
+            if slack > 0.0 {
+                let rect = self.sheet.discs[slot];
+                let s = size / rect[2];
+                self.put(Put {
+                    rect,
+                    anchor: [rect[2] * 0.5, rect[3] * 0.5],
+                    at: d.pos,
+                    dir: dir_of(angle + 0.25 * slack),
+                    scale: [s * (1.0 - 0.12 * slack), s],
+                    lod: 0.9 * slack,
+                    fade: 1.0 - 0.4 * slack,
+                });
+                continue;
+            }
             self.centred(self.sheet.discs[slot], d.pos, angle, size, d.lift);
         }
     }
