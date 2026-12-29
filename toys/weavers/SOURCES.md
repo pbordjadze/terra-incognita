@@ -133,12 +133,14 @@ Siemon Allen, "Tin Whistle Jive and the Roots of Kwela (1951-1962)", *Electric J
 How the toy plays it (`sound.rs`, all live): the weavers are the whistlers. Every straw poked in is a
 whistled note on the next swung eighth (112 beats a minute), from the chord the guitar is on (G: I–IV–I–V),
 higher the further right along the nest it went: yours loud and centred with the whistle's chiff, other
-people's an octave lower, soft, without the chiff and one an eighth at most, to their side, the colony's a
-quick high chip. A plucked guitar (six Karplus–Strong strings) chops the shuffle as
+people's an octave lower, soft, without the chiff and two an eighth at most (a whistle section under yours
+when the nest is busy), to their side, the colony's a quick high chip. A plucked guitar (six Karplus–Strong
+strings, each swelling in over a few milliseconds, a thumb's pluck, so no beat clicks) chops the shuffle as
 hard as the colony has lately been building; a tea-box bass walks root and fifth while the sun is up. At
 night the band rests for crickets and wind. A tap is a whistled grace note at once; the pygmy falcon calls
 kik-kik when it goes out. It all goes through a cinema print's optical track (`toy_kit::voice::optical`):
-the top cut near 6.5 kHz and falling steeply past 7 kHz, the grain's hiss, a high-pass at 70 Hz and the
+the top cut near 4.8 kHz and falling steeply past 5 kHz (a worn release print's dull top: the figure is
+the toy's choice, not a measured print), the grain's hiss, a high-pass at 70 Hz and the
 print's rare crackle, with a limiter after it holding the peak under −1 dBFS.
 
 Invented: the drawtoon's own sound was not found (they were cinema advertisements; no track survives in the
