@@ -30,6 +30,9 @@ use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
+/// A comb filling (its box, which of the three, how far) and the winner standing big (seat, how grown).
+type Moments = (Option<(usize, usize, f64)>, Option<(usize, f64)>);
+
 /// How much of the swarm hangs on the mount, its flight (to which box, how long), and a new one arriving.
 type Shape = (f64, Option<(Option<usize>, f64)>, Option<f64>);
 
@@ -282,7 +285,7 @@ impl Swarm {
     }
 
     /// A comb being filled now (its box, which, how far) and the winner standing big (seat, how grown).
-    fn moments(&self) -> (Option<(usize, usize, f64)>, Option<(usize, f64)>) {
+    fn moments(&self) -> Moments {
         let filling = match self.hive.swarm {
             Flight::Flying {
                 site: Some(s),

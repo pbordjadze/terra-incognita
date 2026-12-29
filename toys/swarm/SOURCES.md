@@ -109,9 +109,11 @@ run aims at the box on the screen, as if the screen were the sky.
   measured: the waggle buzz's pitch (each box's a little apart so a table hears whose dance it was), the stop
   beep's pitch and length, the hum's and roar's make-up, the gull's call.
 
-## The game (`src/game.rs`)
+## The game (`src/game.rs`, on the kit's `toy_kit::seats` and `toy_kit::rounds`)
 
-Seats at the four edges of the screen, cut by its diagonals; a finger belongs to the seat it came down in.
-Rounds end when a swarm moves into a box, which fills one of its three combs; three combs win, and the match
-starts over. The seam is narrow on purpose (seats, a match, points per seat) so the toy can move onto the kit's
-shared party pieces by a rename.
+Four seats, one at each edge, laid out by the kit (`Seats::facing(4, …)`); a finger belongs to the seat it came
+down in, and on the swarm itself to the side of it that faces that seat's box. A round is one swarm choosing; it
+ends when the swarm lifts off for a box (`Match::point(Outcome::Seat(box))`), and that box's honeycomb fills as
+the swarm goes in. Three honeycombs win the match (`first_to: 3`); the winner's combs stand in the middle for a
+few seconds, then a touch, or a few seconds more, starts the next match. A box with no one at it is the bees'
+own and can win as a player's can, so one person plays against the swarm. A split liftoff scores nothing.
