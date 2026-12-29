@@ -70,20 +70,27 @@ impl Sheet {
     }
 }
 
-/// The inks: India ink, and a golden-brown drawing ink for the straws people bring (our invention).
+/// The inks: India ink; a red drawing ink for your own bird and the straws it brings, the one thing on the
+/// sheet to follow; India ink let down with water for everyone else's birds, so they stay quiet; and the
+/// pencil (the red and the wash are the toy's invention, SOURCES.md).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ink {
     Black,
-    Gold,
+    Red,
+    /// the red let dry on the thatch: your straws, a darker red than your bird
+    Rust,
+    Wash,
     /// the faint pencil of the guidelines, under where the ink will go
     Pencil,
 }
 
 impl Ink {
-    fn rgb(self) -> [f32; 3] {
+    pub fn rgb(self) -> [f32; 3] {
         match self {
             Ink::Black => [0.035, 0.03, 0.03],
-            Ink::Gold => [0.66, 0.43, 0.08],
+            Ink::Red => [0.74, 0.12, 0.06],
+            Ink::Rust => [0.5, 0.11, 0.07],
+            Ink::Wash => [0.36, 0.33, 0.31],
             Ink::Pencil => [0.42, 0.42, 0.46],
         }
     }
@@ -97,6 +104,8 @@ pub struct Stroke {
     pub dark: f64,
     pub ink: Ink,
     pub seed: u64,
+    /// a small drawing's line (a bird's): the nib's pieces short, so a little curve stays a curve
+    pub fine: bool,
 }
 
 impl Stroke {
@@ -107,6 +116,7 @@ impl Stroke {
             dark,
             ink: Ink::Black,
             seed,
+            fine: false,
         }
     }
     fn length(&self, sheet: &Sheet) -> f64 {
@@ -127,9 +137,10 @@ pub fn ink(painter: &mut Painter, sheet: &Sheet, s: &Stroke, u0: f64, u1: f64) {
     if !(len.is_finite()) || len < 0.2 || u1 <= u0 {
         return;
     }
-    let step = 5.0 * sheet.ppp;
+    let step = if s.fine { 1.5 } else { 5.0 } * sheet.ppp;
     let n = (len / step).ceil().clamp(1.0, 200.0) as usize;
     let mut r = Rng::new(s.seed);
+    let wander = if s.fine { 0.1 } else { 0.22 };
     let bow = r.signed() * 0.35 * sheet.ppp * (len / (40.0 * sheet.ppp)).min(3.0);
     let press0 = 0.75 + 0.25 * r.unit();
     let rgb = s.ink.rgb();
@@ -154,7 +165,7 @@ pub fn ink(painter: &mut Painter, sheet: &Sheet, s: &Stroke, u0: f64, u1: f64) {
         let dir = [(b[0] - a[0]) / seg, (b[1] - a[1]) / seg];
         ([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], dir)
     };
-    let wob: Vec<f64> = (0..=n).map(|_| r.signed() * 0.22 * sheet.ppp).collect();
+    let wob: Vec<f64> = (0..=n).map(|_| r.signed() * wander * sheet.ppp).collect();
     let k0 = (u0 * n as f64).floor() as usize;
     let k1 = ((u1 * n as f64).ceil() as usize).min(n);
     for k in k0..k1 {

@@ -204,6 +204,22 @@ impl Bird {
         });
     }
 
+    /// Down to the grass at `tuft` for a bunch, then a straw into `cell` (more after, from `next`).
+    pub fn fetch(&mut self, tuft: [f64; 2], cell: usize) {
+        self.legs.clear();
+        self.next.clear();
+        self.u = 1.0;
+        if self.inside {
+            self.push(Leg::Leave);
+        }
+        self.push(Leg::Fly {
+            to: tuft,
+            ret: false,
+        });
+        self.push(Leg::Pick);
+        self.errand_with(cell, true);
+    }
+
     /// A finger asked for a straw in `cell`: at once if it's on its way home, else next.
     pub fn ask(&mut self, cell: usize) {
         let returning = self.legs.is_empty()
@@ -449,67 +465,5 @@ impl Colony {
 impl Default for Colony {
     fn default() -> Self {
         Colony::new()
-    }
-}
-
-/// The pygmy falcon that lives in a chamber of the nest: perched on its edge, now and then out on a short
-/// flight and back.
-pub struct Falcon {
-    pub pos: [f64; 2],
-    pub perch: [f64; 2],
-    pub flying: bool,
-    pub face: f64,
-    pub next: f64,
-    t: f64,
-    out: [f64; 2],
-    /// when it last called (s of its own clock), for the sound
-    pub called: bool,
-}
-
-impl Falcon {
-    pub fn new() -> Falcon {
-        let perch = [-1.75, 4.74];
-        Falcon {
-            pos: perch,
-            perch,
-            flying: false,
-            face: 1.0,
-            next: 22.0,
-            t: 0.0,
-            out: [-4.2, 7.0],
-            called: false,
-        }
-    }
-    pub fn run(&mut self, dt: f64) {
-        self.called = false;
-        self.next -= dt;
-        if !self.flying && self.next <= 0.0 {
-            self.flying = true;
-            self.t = 0.0;
-            self.called = true;
-        }
-        if self.flying {
-            self.t += dt / 5.0;
-            let u = self.t;
-            self.pos = if u < 0.5 {
-                arc(self.perch, self.out, u * 2.0)
-            } else {
-                arc(self.out, self.perch, (u - 0.5) * 2.0)
-            };
-            self.face = if u < 0.5 { -1.0 } else { 1.0 };
-            if u >= 1.0 {
-                self.flying = false;
-                self.pos = self.perch;
-                self.face = 1.0;
-                self.next = 30.0 + 15.0 * (self.perch[0] * 7.0 + self.next).sin().abs();
-                self.called = true;
-            }
-        }
-    }
-}
-
-impl Default for Falcon {
-    fn default() -> Self {
-        Falcon::new()
     }
 }

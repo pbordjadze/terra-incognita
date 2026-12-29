@@ -168,7 +168,7 @@ fn forty_strangers_build_one_nest() {
             if weaving && t >= s.next {
                 s.next = t + 1.0 + 6.0 * rng.unit();
                 let home = nest::site(nest::site_of(s.net.seat));
-                if let Some(c) = play::pick(&base, &s.world.view(), home) {
+                if let Some(c) = play::pick(&base, &s.world.view(), home, &[]) {
                     s.world.weave(&s.net, c, t);
                 }
             }

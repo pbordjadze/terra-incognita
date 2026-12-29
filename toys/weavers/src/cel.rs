@@ -1,430 +1,451 @@
-//! The birds on cels over the drawing, as the studio's colourists did them: an ink line on the cel's face,
-//! flat paint behind it, a new cel for every drawing, twelve drawings a second. A sociable weaver is a
-//! small bird with a grey-brown cap, a black chin, a pale bill and a buff body with dark scalloping on its
-//! back and black bars on its flanks; the pygmy falcon that lodges with them is grey above and white below.
+//! The birds on cellophane over the drawing, as the studio's animators did the moving parts: each drawing
+//! (twelve a second) a new sheet with the bird drawn on it again by hand, in the same dip pen as the tree,
+//! so its line boils a little from one drawing to the next as a traced line does. Behind the line the cel is
+//! painted the paper's own white, so the thatch doesn't show through the bird, and nothing else: the birds
+//! are pen line, not painted shapes.
 //!
-//! Drawn a little larger than life (a weaver is 14 cm; here about 22), so a finger can follow one.
+//! A sociable weaver is a small finch-like bird with a stout pale bill, a black chin, a scalloped back and
+//! black bars on its flanks; the pygmy falcon that lodges with them is drawn in `falcon.rs`.
+//!
+//! Whose bird is in whose ink (`Hand`): the colony's in India ink, everyone else's in the same ink let down
+//! with water (quiet, all alike), and yours in red, the one thing on the sheet to follow, a little larger.
+//! Drawn half as big again as life, so a finger can follow one.
 
-use crate::birds::{Bird, Falcon, Feel, Who};
-use crate::ink::Sheet;
-use toy_kit::paint::Painter;
+use crate::birds::{Bird, Feel, Who};
+use crate::ink::{self, Ink, Rng, Sheet, Stroke};
+use std::f64::consts::PI;
+use toy_kit::paint::{pm, Painter};
 
-const INK: [f32; 4] = [0.04, 0.035, 0.035, 1.0];
-const BUFF: [f32; 4] = [0.86, 0.79, 0.64, 1.0];
-const CAP: [f32; 4] = [0.55, 0.46, 0.36, 1.0];
-const BACK: [f32; 4] = [0.6, 0.52, 0.42, 1.0];
-const BILL: [f32; 4] = [0.74, 0.78, 0.8, 1.0];
-const STRAW: [f32; 4] = [0.86, 0.76, 0.48, 1.0];
-const GOLD: [f32; 4] = [0.8, 0.56, 0.14, 1.0];
-// a person's bird: the colourist's gold over its back and cap, so no colony bird is taken for one
-const GILT_BACK: [f32; 4] = [0.78, 0.55, 0.2, 1.0];
-const GILT_CAP: [f32; 4] = [0.7, 0.5, 0.24, 1.0];
+/// The paper's white, for the back of a cel's drawing.
+pub const PAPER: [f32; 4] = [0.955, 0.94, 0.905, 1.0];
 
-/// A cel: the painter and the sheet's placing, and the drawing's number (for the shiver and the flap).
+/// A cel: the painter and the sheet's placing, and the drawing's number (for the boil and the flap).
 pub struct Cel<'a> {
     pub p: &'a mut Painter,
     pub sheet: Sheet,
     pub drawing: i64,
+    /// Reduce Motion: each bird drawn the same every drawing (no boil)
+    pub still: bool,
 }
 
-impl Cel<'_> {
+/// How a bird is drawn: whose ink, how dark, how heavy the line, how big.
+#[derive(Clone, Copy)]
+pub struct Hand {
+    pub ink: Ink,
+    pub dark: f64,
+    pub weight: f64,
+    pub k: f64,
+}
+
+impl Hand {
+    pub fn of(who: Who) -> Hand {
+        match who {
+            Who::Me => Hand {
+                ink: Ink::Red,
+                dark: 1.0,
+                weight: 1.35,
+                k: 2.7,
+            },
+            Who::Seat(_) => Hand {
+                ink: Ink::Wash,
+                dark: 0.7,
+                weight: 0.8,
+                k: 1.85,
+            },
+            Who::Colony => Hand {
+                ink: Ink::Black,
+                dark: 0.95,
+                weight: 0.95,
+                k: 1.9,
+            },
+        }
+    }
+}
+
+/// A point on an oval: centre `c`, half-axes `a` (along `th`) and `b`, at `phi`.
+pub fn oval(c: [f64; 2], a: f64, b: f64, th: f64, phi: f64) -> [f64; 2] {
+    let (s, co) = th.sin_cos();
+    let (x, y) = (a * phi.cos(), b * phi.sin());
+    [c[0] + x * co - y * s, c[1] + x * s + y * co]
+}
+
+/// Points along an oval from `p0` to `p1`.
+pub fn arc(c: [f64; 2], a: f64, b: f64, th: f64, p0: f64, p1: f64, n: usize) -> Vec<[f64; 2]> {
+    (0..=n)
+        .map(|i| oval(c, a, b, th, p0 + (p1 - p0) * i as f64 / n as f64))
+        .collect()
+}
+
+/// One drawing of one creature: where it stands (`o`), which way it faces (`f`), how big (`hand.k`), how
+/// far it leans (rad, forward), and its seed, so its lines are its own and boil from drawing to drawing.
+pub struct Sketch<'p> {
+    pub p: &'p mut Painter,
+    pub sheet: Sheet,
+    pub o: [f64; 2],
+    pub f: f64,
+    pub lean: f64,
+    pub hand: Hand,
+    pub seed: u64,
+    n: u64,
+    boil: f64,
+}
+
+impl<'p> Sketch<'p> {
+    pub fn new(cel: &'p mut Cel, o: [f64; 2], f: f64, hand: Hand, seed: u64) -> Sketch<'p> {
+        let boil = if cel.still { 0.0 } else { 1.0 };
+        let d = if cel.still { 0 } else { cel.drawing as u64 };
+        Sketch {
+            p: cel.p,
+            sheet: cel.sheet,
+            o,
+            f,
+            lean: 0.0,
+            hand,
+            seed: seed.wrapping_mul(0x2545_F491_4F6C_DD1D) ^ d.wrapping_mul(0x9E37_79B9),
+            n: 0,
+            boil,
+        }
+    }
+
+    /// A point of the drawing (its own units, facing right, before its size) in the world.
+    pub fn at(&self, p: [f64; 2]) -> [f64; 2] {
+        let (s, c) = (-self.lean).sin_cos();
+        let (x, y) = (p[0] * c - p[1] * s, p[0] * s + p[1] * c);
+        [
+            self.o[0] + self.f * x * self.hand.k,
+            self.o[1] + y * self.hand.k,
+        ]
+    }
     fn px(&self, p: [f64; 2]) -> [f32; 2] {
-        let q = self.sheet.px(p);
+        let q = self.sheet.px(self.at(p));
         [q[0] as f32, q[1] as f32]
     }
-    fn m(&self, m: f64) -> f32 {
-        (m * self.sheet.s) as f32
+    fn m(&self, r: f64) -> f32 {
+        (r * self.hand.k * self.sheet.s) as f32
     }
-    /// A part's ink: its outline, `line` points beyond its paint.
-    fn part(&mut self, a: [f64; 2], b: [f64; 2], r: f64, line: f64) {
+
+    /// A pen line through the drawing's points, each a hair off where it was last drawing.
+    pub fn pen(&mut self, pts: &[[f64; 2]], weight: f64) {
+        self.n += 1;
+        let seed = self.seed ^ self.n.wrapping_mul(0x0100_0000_01B3);
+        let mut r = Rng::new(seed);
+        let j = 0.0032 * self.boil;
+        let pts: Vec<[f64; 2]> = pts
+            .iter()
+            .map(|p| self.at([p[0] + j * r.signed(), p[1] + j * r.signed()]))
+            .collect();
+        let mut s = Stroke::new(pts, self.hand.weight * weight, self.hand.dark, seed);
+        s.ink = self.hand.ink;
+        s.fine = true;
+        ink::ink(self.p, &self.sheet, &s, 0.0, 1.0);
+    }
+
+    /// The paper's white behind the line, from `a` to `b`, `r` wide.
+    pub fn fill(&mut self, a: [f64; 2], b: [f64; 2], r: f64) {
         let (pa, pb) = (self.px(a), self.px(b));
         let soft = (0.5 * self.sheet.ppp.sqrt()) as f32;
+        let r = self.m(r);
+        self.p.line(pa, pb, r, soft, PAPER);
+    }
+
+    /// A patch filled solid with the ink (a weaver's black chin).
+    pub fn blob(&mut self, a: [f64; 2], b: [f64; 2], r: f64) {
+        let (pa, pb) = (self.px(a), self.px(b));
+        let soft = (0.5 * self.sheet.ppp.sqrt()) as f32;
+        let c = self.hand.ink.rgb();
+        let r = self.m(r);
         self.p.line(
             pa,
             pb,
-            self.m(r) + (line * self.sheet.ppp) as f32,
+            r,
             soft,
-            INK,
+            pm([c[0], c[1], c[2], self.hand.dark as f32]),
         );
     }
-    fn fill(&mut self, a: [f64; 2], b: [f64; 2], r: f64, paint: [f32; 4]) {
-        let (pa, pb) = (self.px(a), self.px(b));
-        let soft = (0.5 * self.sheet.ppp.sqrt()) as f32;
-        self.p.line(pa, pb, self.m(r), soft, paint);
-    }
 
-    /// One weaver: a plump little finch, its head up, a stout pale bill, its tail cocked down.
+    /// An eye: a dot of ink, or a short line shut.
+    pub fn eye(&mut self, at: [f64; 2], shut: bool) {
+        if shut {
+            self.pen(
+                &[[at[0] - 0.006, at[1]], [at[0] + 0.006, at[1] - 0.001]],
+                0.6,
+            );
+        } else {
+            let pe = self.px(at);
+            let c = self.hand.ink.rgb();
+            let s = self.sheet.ppp as f32 * (self.hand.k / 2.0).sqrt() as f32;
+            self.p.disc(
+                pe,
+                1.35 * s,
+                0.4,
+                pm([c[0], c[1], c[2], self.hand.dark as f32]),
+            );
+        }
+    }
+}
+
+impl Cel<'_> {
+    /// One weaver as this drawing has it.
     pub fn weaver(&mut self, b: &Bird) {
         if b.gone {
             return;
         }
-        let w = Pose::of(b, self.drawing);
-        if b.who == Who::Me {
-            // the animator's pencilled ring round the one to follow, as on a key drawing
-            let c = if b.inside { b.home } else { w.at(0.0, 0.025) };
-            self.ring(c, 0.13 * w.k / 2.4 + 0.08);
-            if b.heard > 0.0 {
-                self.heard(c, b.heard);
-            }
+        let hand = Hand::of(b.who);
+        let mut o = b.pos;
+        let puffed = b.feel == Feel::Cold;
+        if puffed && !self.still {
+            // a shiver: each drawing a little off the last
+            o[0] += (((self.drawing * 7919) % 5) as f64 - 2.0) * 0.005;
         }
-        if b.inside {
-            self.at_the_door(b, &w);
-            return;
-        }
-        self.ink_bird(b, &w);
-        self.paint_bird(b, &w);
-    }
-
-    /// Inside: only its head at the chamber's mouth, puffed or panting.
-    fn at_the_door(&mut self, b: &Bird, w: &Pose) {
-        let (f, k) = (w.f, w.k);
-        let h = [b.home[0], b.home[1] + 0.05];
-        let at = |x: f64, y: f64| [h[0] + f * x * k, h[1] + y * k];
-        self.part(at(0.0, 0.0), at(0.0, 0.0), 0.03 * k, 0.8);
-        self.part(at(0.022, -0.004), at(0.042, -0.008), 0.011 * k, 0.8);
-        self.fill(at(0.0, 0.0), at(0.0, 0.0), 0.03 * k, w.cap);
-        self.fill(at(0.01, -0.017), at(0.014, -0.014), 0.016 * k, INK);
-        self.fill(at(0.022, -0.004), at(0.042, -0.008), 0.011 * k, BILL);
-        self.eye(at(0.008, 0.008), w.puffed);
-    }
-
-    /// Ink first, every part's outline; a wing in flight is its spread of flight feathers.
-    fn ink_bird(&mut self, b: &Bird, w: &Pose) {
-        let k = w.k;
-        self.part(w.tail.0, w.tail.1, 0.012 * k, 0.8);
-        self.part(w.body.0, w.body.1, w.br, 0.8);
-        self.part(w.head, w.head, 0.029 * k * w.swell.sqrt(), 0.8);
-        self.part(w.bill.0, w.bill.1, 0.011 * k, 0.8);
-        if b.flying {
-            for (a, z) in w.feathers() {
-                self.part(a, z, 0.013 * k, 0.8);
-            }
-        } else {
-            self.part(w.wing.0, w.wing.1, 0.021 * k, 0.8);
-            for x in [-0.008, 0.01] {
-                self.part(w.at(x, -0.025), w.at(x + 0.004, -0.06), 0.0035 * k, 0.4);
-            }
-        }
-        for i in 0..b.straws.min(3) {
-            self.straw_line(w.bill.1, w.f, b.who, true, i);
-        }
-    }
-
-    /// Then the paint behind the ink.
-    fn paint_bird(&mut self, b: &Bird, w: &Pose) {
-        let (f, k) = (w.f, w.k);
-        self.fill(w.tail.0, w.tail.1, 0.012 * k, w.back);
-        self.fill(w.body.0, w.body.1, w.br, BUFF);
-        // the flanks' black bars
-        for x in [-0.018, 0.0] {
-            let y = if b.flying { -0.012 } else { 0.0 };
-            self.fill(w.at(x, y), w.at(x + 0.01, y - 0.014), 0.0035 * k, INK);
-        }
-        // the wing: in flight its feathers spread, folded its dark scallops
-        if b.flying {
-            for (a, z) in w.feathers() {
-                self.fill(a, z, 0.013 * k, w.back);
-            }
-        } else {
-            self.fill(w.wing.0, w.wing.1, 0.021 * k, w.back);
-        }
-        let wing = w.wing;
-        for u in [0.25, 0.55, 0.85] {
-            let p = [
-                wing.0[0] + (wing.1[0] - wing.0[0]) * u,
-                wing.0[1] + (wing.1[1] - wing.0[1]) * u,
-            ];
-            self.fill(p, [p[0] - f * 0.008 * k, p[1] - 0.008 * k], 0.004 * k, INK);
-        }
-        let head = w.head;
-        self.fill(head, head, 0.029 * k * w.swell.sqrt(), w.cap);
-        // the black chin and face
-        let chin = [head[0] + f * 0.014 * k, head[1] - 0.014 * k];
-        self.fill(
-            chin,
-            [chin[0] + f * 0.006 * k, chin[1] - 0.006 * k],
-            0.014 * k,
-            INK,
-        );
-        self.fill(w.bill.0, w.bill.1, 0.011 * k, BILL);
-        if w.hot {
-            // panting: the bill held open
-            self.fill(
-                w.bill.0,
-                [w.bill.1[0], w.bill.1[1] - 0.016 * k],
-                0.005 * k,
-                BILL,
-            );
-        }
-        self.eye([head[0] + f * 0.01 * k, head[1] + 0.006 * k], w.puffed);
-        for i in 0..b.straws.min(3) {
-            self.straw_line(w.bill.1, f, b.who, false, i);
-        }
-    }
-
-    fn straw_line(&mut self, tip: [f64; 2], f: f64, who: Who, ink: bool, i: u8) {
-        // held near one end, the rest trailing back and down, a bunch fanned a little
-        let fan = f64::from(i) * 0.035;
-        let a = [tip[0] + f * (0.02 + fan * 0.5), tip[1] + 0.01];
-        let b = [tip[0] - f * (0.1 - fan), tip[1] - 0.16 + fan * 0.3];
-        if ink {
-            self.part(a, b, 0.004, 0.45);
-        } else {
-            self.fill(a, b, 0.004, if who == Who::Colony { STRAW } else { GOLD });
-        }
-    }
-
-    /// It heard you: a burst of short lines round it, as a cartoon's start of surprise.
-    fn heard(&mut self, c: [f64; 2], left: f64) {
-        let grow = 1.0 - left / 0.6;
-        let soft = (0.5 * self.sheet.ppp.sqrt()) as f32;
-        let w = (1.1 * self.sheet.ppp) as f32;
-        for i in 0..8 {
-            let a = 0.4 + i as f64 * std::f64::consts::TAU / 8.0;
-            let (r0, r1) = (0.2 + 0.08 * grow, 0.27 + 0.1 * grow);
-            let (sa, ca) = a.sin_cos();
-            let pa = self.px([c[0] + ca * r0, c[1] + sa * r0 * 0.9]);
-            let pb = self.px([c[0] + ca * r1, c[1] + sa * r1 * 0.9]);
-            self.p.line(pa, pb, w, soft, INK);
-        }
-    }
-
-    fn ring(&mut self, c: [f64; 2], r: f64) {
-        let soft = (0.6 * self.sheet.ppp.sqrt()) as f32;
-        let w = (0.55 * self.sheet.ppp) as f32;
-        let wob = ((self.drawing * 31) % 7) as f64 * 0.01;
-        let n = 22;
-        for i in 0..n {
-            // a hand's circle: not quite closed, a little off round
-            let a0 = wob + i as f64 / n as f64 * 6.0;
-            let a1 = wob + (i + 1) as f64 / n as f64 * 6.0;
-            let p = |a: f64| {
-                let rr = r * (1.0 + 0.06 * (a * 2.0).sin());
-                self.px([c[0] + rr * a.cos(), c[1] + rr * 0.9 * a.sin()])
+        if b.who == Who::Me && b.heard > 0.0 {
+            let c = if b.inside {
+                b.home
+            } else {
+                [o[0], o[1] + 0.06]
             };
-            let (pa, pb) = (p(a0), p(a1));
-            self.p.line(pa, pb, w, soft, [0.42, 0.42, 0.46, 0.55]);
+            self.heard(c, b.heard, hand);
+        }
+        let flap = (self.drawing + b.seed as i64) % 2 == 0;
+        let mut s = Sketch::new(self, o, b.face, hand, b.seed);
+        if b.inside {
+            s.o = [b.home[0] - b.face * 0.034 * hand.k, b.home[1] - 0.01];
+            at_the_door(&mut s, puffed);
+        } else if b.flying {
+            flying(&mut s, flap, b.straws);
+        } else {
+            s.lean = 0.45 * b.poking;
+            perched(&mut s, puffed, b.feel == Feel::Hot, b.straws);
         }
     }
 
-    fn eye(&mut self, at: [f64; 2], shut: bool) {
-        let pe = self.px(at);
-        let s = self.sheet.ppp as f32;
-        if shut {
-            let a = self.px([at[0] - 0.008, at[1]]);
-            let b = self.px([at[0] + 0.008, at[1]]);
-            self.p.line(a, b, 0.6 * s, 0.4, INK);
-        } else {
-            self.p.disc(pe, 1.5 * s, 0.4, INK);
-            self.p.disc(
-                [pe[0] + 0.4 * s, pe[1] - 0.4 * s],
-                0.5 * s,
-                0.3,
-                [1.0, 1.0, 1.0, 0.9],
-            );
-        }
-    }
-
-    /// The pygmy falcon: a tiny falcon, grey back and wings, white face and front, sitting up on its perch.
-    pub fn falcon(&mut self, fl: &Falcon) {
-        let f = fl.face;
-        let o = fl.pos;
-        let k = 1.9;
-        let at = |x: f64, y: f64| [o[0] + f * x * k, o[1] + y * k];
-        let grey = [0.52, 0.54, 0.58, 1.0];
-        let white = [0.96, 0.95, 0.91, 1.0];
-        let orange = [0.88, 0.5, 0.18, 1.0];
-        let flap = fl.flying && self.drawing % 2 == 0;
-        let (body, head, tail, wing) = if fl.flying {
-            (
-                (at(-0.05, 0.03), at(0.04, 0.035)),
-                at(0.075, 0.045),
-                (at(-0.06, 0.03), at(-0.13, 0.03)),
-                if flap {
-                    (at(0.0, 0.04), at(-0.04, 0.15))
-                } else {
-                    (at(0.0, 0.03), at(-0.03, -0.09))
-                },
-            )
-        } else {
-            (
-                (at(0.0, 0.035), at(0.006, 0.105)),
-                at(0.012, 0.16),
-                (at(-0.008, 0.04), at(-0.028, -0.075)),
-                (at(-0.006, 0.125), at(-0.02, 0.02)),
-            )
-        };
-        let parts = [
-            (tail, 0.016),
-            (body, 0.045),
-            ((head, head), 0.036),
-            (wing, 0.028),
-        ];
-        for ((a, b), r) in parts {
-            self.part(a, b, r * k, 0.8);
-        }
-        self.fill(tail.0, tail.1, 0.016 * k, grey);
-        for u in [0.4, 0.7, 0.95] {
-            let p = [
-                tail.0[0] + (tail.1[0] - tail.0[0]) * u,
-                tail.0[1] + (tail.1[1] - tail.0[1]) * u,
-            ];
-            self.fill(p, p, 0.009 * k, white);
-        }
-        self.fill(body.0, body.1, 0.045 * k, white);
-        self.fill(wing.0, wing.1, 0.028 * k, grey);
-        self.fill(head, head, 0.036 * k, white);
-        // the grey crown and nape
-        let crown = [head[0] - f * 0.012 * k, head[1] + 0.016 * k];
-        self.fill(
-            crown,
-            [crown[0] - f * 0.012 * k, crown[1] - 0.012 * k],
-            0.022 * k,
-            grey,
+    /// It heard you: a burst of short strokes round it, as a cartoon's start of surprise.
+    fn heard(&mut self, c: [f64; 2], left: f64, hand: Hand) {
+        let grow = 1.0 - left / 0.6;
+        let mut s = Sketch::new(
+            self,
+            c,
+            1.0,
+            Hand {
+                k: 1.0,
+                weight: 0.9,
+                ..hand
+            },
+            77,
         );
-        // the hooked bill
-        let bill = [head[0] + f * 0.033 * k, head[1] - 0.004 * k];
-        self.part(
-            bill,
-            [bill[0] + f * 0.01 * k, bill[1] - 0.01 * k],
-            0.008 * k,
-            0.6,
-        );
-        self.fill(
-            bill,
-            [bill[0] + f * 0.01 * k, bill[1] - 0.01 * k],
-            0.008 * k,
-            [0.3, 0.3, 0.32, 1.0],
-        );
-        let eye = self.px([head[0] + f * 0.012 * k, head[1] + 0.002 * k]);
-        let s = self.sheet.ppp as f32;
-        self.p.ring(eye, 2.4 * s, 1.0 * s, 0.4, orange);
-        self.p.disc(eye, 1.9 * s, 0.4, INK);
-        self.p.disc(
-            [eye[0] + 0.5 * s, eye[1] - 0.5 * s],
-            0.6 * s,
-            0.3,
-            [1.0, 1.0, 1.0, 0.9],
-        );
-        if !fl.flying {
-            for x in [-0.004, 0.014] {
-                self.part(at(x, 0.0), at(x, -0.035), 0.004 * k, 0.4);
-                self.fill(at(x, 0.0), at(x, -0.035), 0.004 * k, orange);
-            }
+        for i in 0..7 {
+            let a = 0.5 + i as f64 * PI * 2.0 / 7.0;
+            let (r0, r1) = (0.19 + 0.07 * grow, 0.25 + 0.09 * grow);
+            let (sa, ca) = a.sin_cos();
+            s.pen(&[[ca * r0, sa * r0 * 0.9], [ca * r1, sa * r1 * 0.9]], 1.0);
         }
     }
 
     /// The sun or the moon, painted on a cel under the drawing: it shows between the drawing's lines.
     pub fn sky_disc(&mut self, at: [f64; 2], r: f64, paint: [f32; 4]) {
-        let c = self.px(at);
+        let q = self.sheet.px(at);
         let soft = (1.2 * self.sheet.ppp) as f32;
-        self.p.disc(c, self.m(r), soft, paint);
+        self.p.disc(
+            [q[0] as f32, q[1] as f32],
+            (r * self.sheet.s) as f32,
+            soft,
+            paint,
+        );
     }
 }
 
-type Seg = ([f64; 2], [f64; 2]);
-
-/// Where a weaver's parts are this drawing: upright when perched, level in flight.
-struct Pose {
-    o: [f64; 2],
-    f: f64,
-    k: f64,
-    back: [f32; 4],
-    cap: [f32; 4],
-    puffed: bool,
-    hot: bool,
-    swell: f64,
-    br: f64,
-    tail: Seg,
-    body: Seg,
-    head: [f64; 2],
-    bill: Seg,
-    wing: Seg,
+/// The straws in a bird's bill, trailing back and down from its tip, a bunch fanned a little.
+fn straws(s: &mut Sketch, tip: [f64; 2], n: u8) {
+    for i in 0..n.min(3) {
+        let fan = f64::from(i) * 0.022;
+        let a = [tip[0] + 0.012 + fan * 0.3, tip[1] + 0.004];
+        let b = [tip[0] - 0.05 + fan, tip[1] - 0.075 + fan * 0.6];
+        let z = [tip[0] - 0.1 + fan * 1.4, tip[1] - 0.13 + fan];
+        s.pen(&[a, b, z], 0.6);
+    }
 }
 
-impl Pose {
-    fn at(&self, x: f64, y: f64) -> [f64; 2] {
-        [self.o[0] + self.f * x * self.k, self.o[1] + y * self.k]
-    }
-
-    fn of(b: &Bird, drawing: i64) -> Pose {
-        let k = match b.who {
-            Who::Me => 2.4,
-            Who::Seat(_) => 2.1,
-            Who::Colony => 1.9,
-        };
-        let (back, cap) = if b.who == Who::Colony {
-            (BACK, CAP)
-        } else {
-            (GILT_BACK, GILT_CAP)
-        };
-        let puffed = b.feel == Feel::Cold;
-        let hot = b.feel == Feel::Hot;
-        let mut o = b.pos;
-        if puffed {
-            // a shiver: each drawing a little off the last
-            let j = ((drawing * 7919) % 5) as f64 - 2.0;
-            o[0] += j * 0.005;
-        }
-        let swell = if puffed { 1.3 } else { 1.0 };
-        let mut p = Pose {
-            o,
-            f: b.face,
-            k,
-            back,
-            cap,
-            puffed,
-            hot,
-            swell,
-            br: 0.036 * swell * k,
-            tail: ([0.0; 2], [0.0; 2]),
-            body: ([0.0; 2], [0.0; 2]),
-            head: [0.0; 2],
-            bill: ([0.0; 2], [0.0; 2]),
-            wing: ([0.0; 2], [0.0; 2]),
-        };
-        let at = |x: f64, y: f64| p.at(x, y);
-        let (tail, body, head, bill) = if b.flying {
-            (
-                (at(-0.05, 0.0), at(-0.1, -0.01)),
-                (at(-0.035, 0.0), at(0.03, 0.008)),
-                at(0.058, 0.024),
-                (at(0.078, 0.022), at(0.1, 0.016)),
-            )
-        } else {
-            (
-                (at(-0.035, -0.005), at(-0.075, -0.05)),
-                (at(-0.022, 0.0), at(0.012, 0.03)),
-                at(0.03, 0.063),
-                (at(0.052, 0.062), at(0.074, 0.056)),
-            )
-        };
-        let flap = b.flying && (drawing + b.seed as i64) % 2 == 0;
-        let wing = match (b.flying, flap, hot) {
-            (true, true, _) => (at(0.0, 0.015), at(-0.035, 0.11)),
-            (true, false, _) => (at(0.0, 0.01), at(-0.02, -0.08)),
-            // held out from the body to lose heat
-            (false, _, true) => (at(-0.005, 0.03), at(-0.055, -0.01)),
-            (false, _, false) => (at(0.005, 0.035), at(-0.045, 0.0)),
-        };
-        (p.tail, p.body, p.head, p.bill, p.wing) = (tail, body, head, bill, wing);
-        p
-    }
-
-    /// A wing in flight: its flight feathers fanned.
-    fn feathers(&self) -> [Seg; 3] {
-        let w = self.wing;
-        let f = self.f;
-        let d = [w.1[0] - w.0[0], w.1[1] - w.0[1]];
-        [-0.35f64, 0.0, 0.35].map(|a| {
-            let (s, c) = a.sin_cos();
-            (
-                w.0,
-                [
-                    w.0[0] + d[0] * c - d[1] * s * f,
-                    w.0[1] + d[1] * c + d[0] * s * f,
-                ],
-            )
+/// Perched: upright on its toes, the head up, the tail cocked down; leaning in as it pokes a straw.
+fn perched(s: &mut Sketch, puffed: bool, hot: bool, carrying: u8) {
+    let sw: f64 = if puffed { 1.22 } else { 1.0 };
+    let hc = [0.034, 0.06];
+    let hr = 0.026 * sw.sqrt();
+    let (bc, ba, bb, th): ([f64; 2], f64, f64, f64) =
+        ([-0.008, 0.012], 0.054 * sw.sqrt(), 0.037 * sw, 0.55);
+    let ax = [th.cos(), th.sin()];
+    let e = ba - bb;
+    // the cel's white behind the line
+    s.fill(
+        [bc[0] - ax[0] * e, bc[1] - ax[1] * e],
+        [bc[0] + ax[0] * e, bc[1] + ax[1] * e],
+        bb * 0.96,
+    );
+    s.fill(hc, hc, hr * 0.96);
+    s.fill([-0.05, -0.014], [-0.084, -0.05], 0.008);
+    // the crown and the back in one line, the throat and the belly in another
+    let mut back: Vec<[f64; 2]> = (0..=8)
+        .map(|i| {
+            let a = 0.35 + 3.25 * i as f64 / 8.0;
+            [hc[0] + hr * a.cos(), hc[1] + hr * a.sin()]
         })
+        .collect();
+    back.extend(arc(bc, ba, bb, th, 1.25, 2.95, 8));
+    s.pen(&back, 1.0);
+    let mut belly = vec![[hc[0] + hr * (-1.1f64).cos(), hc[1] + hr * (-1.1f64).sin()]];
+    belly.extend(arc(bc, ba, bb, th, -0.25, -2.75, 9));
+    s.pen(&belly, 1.0);
+    // the tail
+    s.pen(&[[-0.05, -0.008], [-0.072, -0.03], [-0.094, -0.05]], 0.9);
+    s.pen(&[[-0.046, -0.022], [-0.066, -0.042], [-0.088, -0.062]], 0.9);
+    s.pen(&[[-0.094, -0.05], [-0.088, -0.062]], 0.7);
+    // the folded wing, held out from the body in the heat, and the scallops of its feathers
+    let d = if hot { 0.016 } else { 0.0 };
+    s.pen(
+        &[
+            [0.016, 0.03],
+            [-0.02, 0.033 - d * 0.3],
+            [-0.068, -0.004 - d],
+        ],
+        0.85,
+    );
+    s.pen(&[[0.012, 0.012], [-0.03, -d], [-0.068, -0.004 - d]], 0.75);
+    for u in [0.2, 0.45, 0.7] {
+        let p = [0.012 - 0.07 * u, 0.022 - 0.024 * u - d * u];
+        s.pen(
+            &[
+                [p[0] + 0.006, p[1] + 0.004],
+                [p[0], p[1] - 0.003],
+                [p[0] - 0.006, p[1] + 0.004],
+            ],
+            0.55,
+        );
     }
+    // the back's brown in close strokes, nape to rump, above the wing
+    for i in 0..5 {
+        let u = i as f64 / 4.0;
+        let p = oval(bc, ba * 0.86, bb * 0.86, th, 1.0 + 1.5 * u);
+        s.pen(&[p, [p[0] - 0.012, p[1] - 0.016]], 0.5);
+    }
+    // the flanks' black bars
+    s.pen(&[[-0.004, -0.006], [0.001, -0.019]], 1.5);
+    s.pen(&[[0.011, -0.001], [0.017, -0.013]], 1.5);
+    // the bill, stout and pale, open when panting; the black chin under it
+    s.fill([0.058, 0.06], [0.074, 0.057], 0.007);
+    let low = if hot { [0.08, 0.044] } else { [0.083, 0.057] };
+    s.pen(&[[0.054, 0.071], [0.07, 0.066], [0.083, 0.057]], 0.85);
+    s.pen(&[[0.056, 0.048], low], 0.85);
+    s.blob([0.049, 0.047], [0.043, 0.037], 0.0095);
+    s.eye([0.041, 0.067], puffed);
+    // the cap's few strokes
+    for a in [1.35f64, 1.75, 2.15] {
+        let (sa, ca) = a.sin_cos();
+        s.pen(
+            &[
+                [hc[0] + hr * 0.82 * ca, hc[1] + hr * 0.82 * sa],
+                [hc[0] + hr * 0.4 * ca, hc[1] + hr * 0.45 * sa],
+            ],
+            0.45,
+        );
+    }
+    if puffed {
+        // feathers fluffed out against the cold
+        for phi in [-1.2f64, -1.9, 1.9, 2.4] {
+            let a = oval(bc, ba, bb, th, phi);
+            let z = oval(bc, ba * 1.18, bb * 1.18, th, phi + 0.08);
+            s.pen(&[a, z], 0.5);
+        }
+    }
+    // the legs and toes
+    s.pen(&[[-0.004, -0.022], [-0.008, -0.056]], 0.6);
+    s.pen(&[[0.01, -0.018], [0.012, -0.054]], 0.6);
+    s.pen(&[[-0.022, -0.058], [0.004, -0.057]], 0.55);
+    s.pen(&[[0.0, -0.056], [0.026, -0.055]], 0.55);
+    straws(s, [0.083, 0.057], carrying);
+}
+
+/// In flight: level, the wings up on one drawing and down on the next, legs tucked.
+fn flying(s: &mut Sketch, up: bool, carrying: u8) {
+    let hc = [0.062, 0.026];
+    let hr = 0.024;
+    let (bc, ba, bb, th) = ([0.0, 0.004], 0.056, 0.03, 0.1);
+    s.fill(
+        [bc[0] - 0.026, bc[1] - 0.003],
+        [bc[0] + 0.026, bc[1] + 0.003],
+        bb * 0.96,
+    );
+    s.fill(hc, hc, hr * 0.96);
+    let wing: [[f64; 2]; 3] = if up {
+        [[0.012, 0.022], [0.0, 0.08], [-0.035, 0.135]]
+    } else {
+        [[0.012, 0.0], [0.0, -0.05], [-0.02, -0.1]]
+    };
+    let trail: Vec<[f64; 2]> = if up {
+        vec![
+            [-0.035, 0.135],
+            [-0.046, 0.1],
+            [-0.033, 0.096],
+            [-0.05, 0.062],
+            [-0.036, 0.056],
+            [-0.046, 0.02],
+        ]
+    } else {
+        vec![
+            [-0.02, -0.1],
+            [-0.036, -0.07],
+            [-0.023, -0.064],
+            [-0.041, -0.035],
+            [-0.027, -0.03],
+            [-0.037, 0.0],
+        ]
+    };
+    s.fill(
+        wing[0],
+        [(wing[2][0] + trail[3][0]) * 0.5, wing[1][1]],
+        0.016,
+    );
+    let mut back: Vec<[f64; 2]> = (0..=8)
+        .map(|i| {
+            let a = 0.3 + 2.9 * i as f64 / 8.0;
+            [hc[0] + hr * a.cos(), hc[1] + hr * a.sin()]
+        })
+        .collect();
+    back.extend(arc(bc, ba, bb, th, 1.3, 3.0, 8));
+    s.pen(&back, 1.0);
+    let mut belly = vec![[hc[0] + hr * (-1.2f64).cos(), hc[1] + hr * (-1.2f64).sin()]];
+    belly.extend(arc(bc, ba, bb, th, -0.3, -2.9, 9));
+    s.pen(&belly, 1.0);
+    s.pen(&[[-0.052, 0.006], [-0.104, 0.012]], 0.9);
+    s.pen(&[[-0.05, -0.006], [-0.1, -0.012]], 0.9);
+    s.pen(&[[-0.104, 0.012], [-0.1, -0.012]], 0.7);
+    s.pen(&wing, 1.0);
+    s.pen(&trail, 0.8);
+    s.fill([0.084, 0.026], [0.098, 0.024], 0.006);
+    s.pen(&[[0.08, 0.036], [0.106, 0.024]], 0.85);
+    s.pen(&[[0.08, 0.014], [0.106, 0.024]], 0.85);
+    s.blob([0.074, 0.015], [0.068, 0.009], 0.009);
+    s.eye([0.068, 0.033], false);
+    s.pen(&[[0.004, -0.014], [0.01, -0.024]], 1.4);
+    for i in 0..4 {
+        let p = oval(bc, ba * 0.8, bb * 0.7, th, 1.1 + 0.45 * i as f64);
+        s.pen(&[p, [p[0] - 0.014, p[1] - 0.01]], 0.5);
+    }
+    straws(s, [0.106, 0.024], carrying);
+}
+
+/// Inside its chamber: only its head at the mouth, looking out.
+fn at_the_door(s: &mut Sketch, puffed: bool) {
+    let hc = [0.034, 0.06];
+    let hr = 0.026 * if puffed { 1.1 } else { 1.0 };
+    s.fill(hc, hc, hr * 0.96);
+    let ring: Vec<[f64; 2]> = (0..=12)
+        .map(|i| {
+            let a = -0.9 + 5.6 * i as f64 / 12.0;
+            [hc[0] + hr * a.cos(), hc[1] + hr * a.sin()]
+        })
+        .collect();
+    s.pen(&ring, 1.0);
+    s.fill([0.058, 0.06], [0.074, 0.057], 0.007);
+    s.pen(&[[0.054, 0.071], [0.07, 0.066], [0.083, 0.057]], 0.85);
+    s.pen(&[[0.056, 0.048], [0.083, 0.057]], 0.85);
+    s.blob([0.049, 0.047], [0.043, 0.037], 0.0095);
+    s.eye([0.041, 0.067], puffed);
 }

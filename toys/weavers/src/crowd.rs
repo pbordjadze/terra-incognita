@@ -88,7 +88,7 @@ impl Crowd {
                     home[0] + 0.4 * self.rng.signed(),
                     home[1] + 0.6 * self.rng.unit(),
                 ];
-                if let Some(c) = play::pick(&base, &s.world.view(), p) {
+                if let Some(c) = play::pick(&base, &s.world.view(), p, &[]) {
                     s.world.weave(&s.net, c, t);
                 }
             }

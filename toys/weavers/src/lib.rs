@@ -14,6 +14,7 @@ pub mod birds;
 pub mod cel;
 pub mod crowd;
 pub mod day;
+pub mod falcon;
 pub mod hub;
 pub mod ink;
 pub mod nest;
@@ -186,6 +187,7 @@ impl Toy for Weavers {
         match e.phase {
             Phase::Down => {
                 if self.finger.is_none() {
+                    self.play.touch(w);
                     self.finger = Some(Finger {
                         id: e.id,
                         from: [e.x, e.y],
@@ -315,6 +317,8 @@ impl Toy for Weavers {
             ("ground".to_string(), self.pt([1.2, -0.6])),
             ("sky".to_string(), self.pt([-1.5, 8.0])),
         ];
+        let tuft = birds::Bird::tuft_near([home[0], 0.0]);
+        out.push(("grass".to_string(), self.pt([tuft[0], tuft[1] + 0.05])));
         out.push((
             "beside".to_string(),
             self.pt([home[0] + 0.28, home[1] + 0.05]),
@@ -323,26 +327,43 @@ impl Toy for Weavers {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
+        // the gesture: a straw dragged up from the grass into the nest by your chamber, then a tap on the
+        // grass, which sends your bird down for more
         let home = self.play.me.home;
-        let s = home[0].signum();
-        let taps = (0..3)
-            .map(|k| {
-                let p = self.pt([home[0] + s * 0.2 * (k as f64 - 1.0), home[1] + 0.1]);
-                info::Stroke::tap(0.4 + 1.2 * k as f64, p)
+        let tuft = birds::Bird::tuft_near([home[0], 0.0]);
+        let from = [tuft[0], tuft[1] + 0.05];
+        let to = [home[0] + 0.05 * home[0].signum(), home[1] + 0.12];
+        let path = (0..=10)
+            .map(|i| {
+                let u = i as f64 / 10.0;
+                let e = u * u * (3.0 - 2.0 * u);
+                self.pt([
+                    from[0] + (to[0] - from[0]) * e
+                        - 0.5 * (std::f64::consts::PI * u).sin() * home[0].signum(),
+                    from[1] + (to[1] - from[1]) * e,
+                ])
             })
             .collect();
+        let other = scene::tufts()[2];
         Some(info::Demo::new(
-            "Weavers at one nest. Tap it to bring a straw.",
-            taps,
+            "Weavers at one nest. Drag a straw from the grass up into it.",
+            vec![
+                info::Stroke {
+                    start: 0.5,
+                    seconds: 1.6,
+                    path,
+                },
+                info::Stroke::tap(3.6, self.pt([other[0], other[1] + 0.1])),
+            ],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Sociable weavers in the Kalahari build one nest, a chamber for each pair.",
-            "Whose are the golden straws? People's: everyone with this open builds it with you.",
+            "Which bird is yours? The red one. Everyone with this open weaves into the same nest, and what they bring stays while anyone is here.",
             "The rules are above.",
-            "Tap the nest to bring a straw. Deep thatch keeps you warm by night, cool by noon.",
+            "Drag a straw from the grass up into the nest, or tap the grass. Deep thatch keeps you warm by night, cool by noon.",
         ]))
     }
 
@@ -383,6 +404,7 @@ impl Weavers {
             p: &mut self.cel_sky,
             sheet: self.sheet,
             drawing: self.drawing,
+            still: self.still,
         };
         let hour = self.play.day.hour;
         if let Some(u) = day::sun(hour) {
@@ -395,6 +417,7 @@ impl Weavers {
             p: &mut self.cel_paint,
             sheet: self.sheet,
             drawing: self.drawing,
+            still: self.still,
         };
         let play = &self.play;
         for b in &play.colony.birds {
@@ -408,6 +431,7 @@ impl Weavers {
             }
         }
         if play.on[1] {
+            cel.lizard(&play.lizard);
             cel.falcon(&play.falcon);
         }
         cel.weaver(&play.me);
