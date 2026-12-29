@@ -1,0 +1,25 @@
+[package]
+name = "aral"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Aral Sea (a working title): the sea drained by the canals that take its two rivers for cotton and rice, the ships of Moynaq left in the desert, the North Aral refilling behind the Kokaral dike; drawn as Khitruk's Story of a Crime (Soyuzmultfilm, 1962) was made, flat cut pieces under the camera."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "aral-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

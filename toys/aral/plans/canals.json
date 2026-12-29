@@ -1,0 +1,4 @@
+{"_": "With the sea gone, every canal on the Amu Darya shut one after another: the river runs full to the sea again, the fields go bare, and the shore walks back out across the seabed until the ships float.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 24.0, "tap": "amu1" }, { "t": 24.6, "tap": "amu2" }, { "t": 25.2, "tap": "amu3" }, { "t": 25.8, "tap": "amu4" } ],
+  "film": { "from": 23.0, "to": 40.0, "every": 0.1, "fingers": true },
+  "shots": [23.9, 24.1, 24.2, 24.5, 26.5, 30.0, 34.0, 40.0], "audio": true }
