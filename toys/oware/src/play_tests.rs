@@ -1,0 +1,140 @@
+use super::*;
+use crate::layout::Spot;
+
+/// Runs the table `secs` seconds at 60 frames a second.
+fn run(tb: &mut Table, from: f64, secs: f64) -> f64 {
+    let mut t = from;
+    while t < from + secs {
+        t += 1.0 / 60.0;
+        tb.update(t, crate::SLICE);
+    }
+    t
+}
+
+#[test]
+fn left_alone_it_plays_itself_from_the_first_second() {
+    let mut tb = Table::new(Rules::ABAPA);
+    run(&mut tb, 0.0, 2.5);
+    assert!(tb.alone());
+    assert!(!tb.game.moves.is_empty());
+    assert!(tb.events.iter().any(|e| matches!(e, Ev::Drop { .. })));
+}
+
+#[test]
+fn left_alone_it_plays_whole_games_and_begins_again() {
+    let mut tb = Table::new(Rules::ABAPA);
+    let mut t = 0.0;
+    let mut games = 0;
+    for _ in 0..40 {
+        t = run(&mut tb, t, 30.0);
+        games += tb
+            .events
+            .iter()
+            .filter(|e| matches!(e, Ev::Over { .. }))
+            .count();
+        tb.events.clear();
+        if games >= 2 {
+            break;
+        }
+    }
+    assert!(games >= 2, "{games} games in {t} s");
+}
+
+#[test]
+fn a_touch_takes_a_side_and_a_house_held_and_let_go_is_sown() {
+    let mut tb = Table::new(Rules::ABAPA);
+    let t = run(&mut tb, 0.0, 3.0);
+    tb.down(0, Spot::House(2), 1, t);
+    assert!(!tb.alone());
+    assert!(tb.human[0] && !tb.human[1]);
+    assert_eq!(tb.game.moves.len(), 0);
+    assert_eq!(tb.lift.map(|l| l.house), Some(2));
+    assert_eq!(tb.preview().unwrap().drops, vec![3, 4, 5, 6]);
+    tb.up(1, Spot::House(2), false, t + 0.2);
+    assert_eq!(tb.game.moves, vec![Move(2)]);
+    // the toy answers for north
+    run(&mut tb, t + 0.2, 6.0);
+    assert_eq!(tb.game.moves.len(), 2);
+    assert_eq!(tb.game.board().to_move, 0);
+}
+
+#[test]
+fn a_finger_that_slides_off_its_house_puts_the_seeds_back() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.down(0, Spot::House(4), 1, 0.5);
+    tb.moved(1, Spot::House(5));
+    tb.up(1, Spot::House(5), false, 0.7);
+    assert!(tb.game.moves.is_empty());
+}
+
+#[test]
+fn the_other_side_taken_on_its_turn_plays_two_people() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.down(0, Spot::House(0), 1, 0.5);
+    tb.up(1, Spot::House(0), false, 0.6);
+    // north touches its own house before the toy has moved
+    tb.down(1, Spot::House(7), 2, 0.7);
+    assert!(tb.human[1]);
+    run(&mut tb, 0.7, 3.0);
+    // the toy didn't move for north; north can now sow
+    assert_eq!(tb.game.moves.len(), 1);
+    tb.down(1, Spot::House(7), 3, 3.8);
+    tb.up(3, Spot::House(7), false, 3.9);
+    assert_eq!(tb.game.moves.len(), 2);
+}
+
+#[test]
+fn the_toys_square_turns_its_strength() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.down(0, Spot::House(0), 1, 0.5);
+    tb.up(1, Spot::House(0), false, 0.6);
+    let w = tb.wise[1];
+    tb.down(1, Spot::Strength(1), 2, 0.7);
+    assert_eq!(tb.wise[1], (w + 1) % 3);
+    // a person's own square does nothing
+    tb.down(0, Spot::Strength(0), 3, 0.8);
+    assert_eq!(tb.wise[0], 1);
+}
+
+#[test]
+fn a_save_gives_the_same_game_back_and_junk_changes_nothing() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.down(0, Spot::House(1), 1, 0.5);
+    tb.up(1, Spot::House(1), false, 0.6);
+    run(&mut tb, 0.6, 8.0);
+    let saved = tb.save();
+    let mut back = Table::new(Rules::ABAPA);
+    back.restore(&saved, Rules::ABAPA);
+    assert_eq!(back.game.board(), tb.game.board());
+    assert_eq!(back.human, tb.human);
+    assert!(!back.alone());
+    for junk in [
+        "",
+        "{}",
+        "null",
+        "{\"first\":0}",
+        &saved.replace("\"lines\":\"", "\"lines\":\"9 "),
+    ] {
+        let mut j = Table::new(Rules::ABAPA);
+        j.restore(junk, Rules::ABAPA);
+        assert!(j.alone(), "{junk}");
+        assert!(j.game.moves.is_empty());
+    }
+}
+
+#[test]
+fn the_shown_board_is_the_game_once_a_sowing_settles() {
+    let mut tb = Table::new(Rules::ABAPA);
+    let mut t = 0.0;
+    for _ in 0..30 {
+        t = run(&mut tb, t, 1.0);
+        if !tb.busy() && tb.status() == Status::Playing {
+            assert_eq!(tb.shown.houses, tb.game.board().houses);
+            assert_eq!(tb.shown.stores, tb.game.board().stores);
+        }
+        let all: u32 = tb.shown.houses.iter().map(|&h| h as u32).sum::<u32>()
+            + tb.shown.stores.iter().map(|&h| h as u32).sum::<u32>()
+            + tb.shown.hand as u32;
+        assert_eq!(all, 48);
+    }
+}
