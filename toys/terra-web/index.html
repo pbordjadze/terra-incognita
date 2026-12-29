@@ -88,6 +88,9 @@
     border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 12px; }
   #reacts button[aria-checked="true"] { background: rgba(255,255,255,.14); }
   #reacts hr { border: 0; border-top: 1px solid rgba(255,255,255,.16); margin: 3px 6px; }
+  /* a world everyone shares: the quiet count of the others, where the pill would be, with no control */
+  #tw { position: fixed; height: 18px; margin-top: -9px; font: .8125rem/18px var(--font); color: rgba(255,255,255,.62);
+    text-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 1.2s; }
   /* playing together: a small glass pill left of the reaction, and its panel above it */
   #tg { height: 36px; margin-top: -18px; border: 0; border-radius: 18px; padding: 0 14px; font: 500 .875rem var(--font);
     line-height: 36px; cursor: pointer; pointer-events: none; white-space: nowrap; letter-spacing: .02em; }
@@ -117,6 +120,7 @@
 <div id="reacts" class="glass" role="menu" aria-label="Your reaction"></div>
 <button id="tg" hidden class="glass" aria-haspopup="dialog" aria-expanded="false">Play together</button>
 <div id="tgs" class="glass" role="dialog" aria-label="Play together"></div>
+<div id="tw"></div>
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
@@ -456,6 +460,7 @@ function frame() {
   marks();
   showReaction(chrome.reaction ?? null);
   showTogether(chrome.together ?? null);
+  showWorld(chrome.world ?? null);
   history_(chrome.back !== null && chrome.back !== undefined && chrome.back_shown);
 }
 
@@ -584,6 +589,20 @@ function socket(op) {
     s.onmessage = e => { if (sock === s && typeof e.data === 'string') send({ together: { got: e.data } }); };
     s.onclose = () => { if (sock === s) { sock = null; send({ together: 'closed' }); } };
   } else if (op.op === 'send' && sock && sock.readyState === 1) sock.send(op.text);
+}
+// A world toy (toy-kit's world mode) joins its room by itself, through the same socket: the page shows only the kit's
+// quiet count of the others there ("3 others here"), fading in and out, and nothing while no one else is.
+let twKey = '';
+function showWorld(words) {
+  const el = $('tw'), at = chrome.mark.at;
+  const key = JSON.stringify([words, at]);
+  if (key === twKey) return;
+  twKey = key;
+  if (words && at) {
+    el.textContent = words;
+    el.style.right = (innerWidth - (at[0] - 52 - 26)) + 'px'; el.style.top = at[1] + 'px';
+  }
+  el.style.opacity = words && at ? 1 : 0;
 }
 let tg = null, tgKey = '';
 function showTogether(t) {

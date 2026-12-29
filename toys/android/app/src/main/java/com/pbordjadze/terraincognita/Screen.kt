@@ -158,7 +158,7 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
         // 260 dp; a line too long wraps to a second, never cut short before it
         c.title?.let {
             val left = if (c.back != null && c.backShown) 60 else 0
-            val right = if (c.together != null) 180 else if (c.reaction != null) 120 else if (c.mark.what != "none") 60 else 0
+            val right = if (c.together != null || c.world != null) 180 else if (c.reaction != null) 120 else if (c.mark.what != "none") 60 else 0
             val side = (maxOf(left, right) + 8).dp
             Text(
                 it,
@@ -174,6 +174,9 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
         Row(Modifier.align(Alignment.TopEnd), verticalAlignment = Alignment.CenterVertically) {
             AnimatedVisibility(c.together != null, enter = fadeIn(), exit = fadeOut()) {
                 c.together?.let { TogetherButton(it, view) }
+            }
+            AnimatedVisibility(c.world != null, enter = fadeIn(tween(1200)), exit = fadeOut(tween(1200))) {
+                c.world?.let { WorldCount(it) }
             }
             AnimatedVisibility(c.reaction != null, enter = fadeIn(), exit = fadeOut()) {
                 c.reaction?.let { ReactionButton(it, view) }

@@ -47,6 +47,9 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// Playing together (Together.swift): its button, the state its menu was made for, the socket to the relay.
     let togetherButton = GlassButton(symbol: "person.2", label: "Play together")
     var togetherNow: Chrome.Together?
+    /// A world's quiet count of the others there (Together.swift), where the together button would stand.
+    let worldLabel = UILabel()
+    var worldShown = false
     var socket: URLSessionWebSocketTask?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?
@@ -310,6 +313,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showControls(c)
         showReaction(c.reaction)
         showTogether(c.together)
+        showWorld(c.world)
         layoutTitle() // (its room is what the corner buttons leave)
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
@@ -392,7 +396,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     func layoutTitle() {
         let c = chrome
         let left = safeAreaInsets.left + (c?.back != nil && c?.backShown == true ? 60 : 0)
-        let right = safeAreaInsets.right + (c?.together != nil ? 164 : c?.reaction != nil ? 112 : c.map { $0.mark.what != "none" } == true ? 60 : 0)
+        let right = safeAreaInsets.right + (c?.together != nil || c?.world != nil ? 164 : c?.reaction != nil ? 112 : c.map { $0.mark.what != "none" } == true ? 60 : 0)
         let w = max(min(bounds.width - 2 * (max(left, right) + 16), 420), 0)
         let need = ((title.text ?? "") as NSString).size(withAttributes: [.font: title.font as Any]).width
         let two = need * title.minimumScaleFactor > w
@@ -531,6 +535,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
                 out.append(e)
             }
             if !togetherButton.isHidden { out.append(togetherButton) }
+            if worldShown { out.append(worldLabel) }
             if !reactButton.isHidden { out.append(reactButton) }
             if !infoButton.isHidden { out.append(infoButton) }
             return out

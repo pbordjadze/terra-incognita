@@ -4,6 +4,9 @@
 // address with the code, which a friend without the app opens in a browser), "Copy the code" and "Leave". The one
 // socket to the relay (tools/together/) is `Socket`'s: it passes what it hears to the kit as it is, on the main
 // thread. The relay keeps nothing and nothing names anyone.
+//
+// A world toy (toy-kit's world mode) has no menu: the kit opens and closes the same socket by itself, and the frame
+// shows only its quiet count of the others there (`WorldCount`, "3 others here"), nothing while no one is.
 package com.pbordjadze.terraincognita
 
 import android.content.ClipData
@@ -27,6 +30,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -164,4 +169,16 @@ fun TogetherButton(t: Chrome.Together, view: TerraView) {
 private fun sendLink(context: Context, game: String, code: String) {
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "$WEB_LINK#$game/$code")
     context.startActivity(Intent.createChooser(send, null))
+}
+
+/** A world's quiet count of the others there, where the together button would be: plain text, no control. */
+@Composable
+fun WorldCount(words: String) {
+    Text(
+        words,
+        Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+        color = Color.White.copy(alpha = 0.62f),
+        style = MaterialTheme.typography.labelMedium,
+        maxLines = 1,
+    )
 }

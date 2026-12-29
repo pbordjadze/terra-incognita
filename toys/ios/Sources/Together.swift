@@ -3,6 +3,9 @@
 // "Join with a code"; in a room, the code, "Send the link" (the web's address with the code, which a friend without
 // the app opens in a browser) and "Leave". The one socket to the relay (tools/together/) is this file's: it passes
 // what it hears to the kit as it is. The relay keeps nothing and nothing names anyone.
+//
+// A world toy (toy-kit's world mode) has no menu: the kit opens and closes the same socket by itself, and the frame
+// shows only its quiet count of the others there ("3 others here"), fading in and out, nothing while no one is.
 import UIKit
 
 extension ToyView {
@@ -119,5 +122,30 @@ extension ToyView {
         let share = UIActivityViewController(activityItems: [url], applicationActivities: nil)
         share.popoverPresentationController?.sourceView = togetherButton
         root.present(share, animated: true)
+    }
+}
+
+extension ToyView {
+    /// The world's count, made once: the system's footnote text, light and quiet, read but not announced.
+    func makeWorldLabel() {
+        worldLabel.font = UIFont.preferredFont(forTextStyle: .footnote)
+        worldLabel.adjustsFontForContentSizeCategory = true
+        worldLabel.maximumContentSizeCategory = .accessibilityMedium
+        worldLabel.textColor = UIColor(white: 1, alpha: 0.62)
+        worldLabel.textAlignment = .right
+        worldLabel.shadowColor = UIColor(white: 0, alpha: 0.4)
+        worldLabel.shadowOffset = CGSize(width: 0, height: 1)
+        worldLabel.alpha = 0
+        worldLabel.isAccessibilityElement = true
+        addSubview(worldLabel)
+    }
+
+    /// The count as the chrome says, faded in or out (its last words kept while it fades).
+    func showWorld(_ words: String?) {
+        if let words, words != worldLabel.text { worldLabel.text = words }
+        let shown = words != nil
+        guard shown != worldShown else { return }
+        worldShown = shown
+        UIView.animate(withDuration: 1.2) { self.worldLabel.alpha = shown ? 1 : 0 }
     }
 }

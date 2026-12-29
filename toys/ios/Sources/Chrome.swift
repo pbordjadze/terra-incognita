@@ -75,6 +75,9 @@ struct Chrome: Decodable, Equatable {
     /// the room's state ("alone", "opening", "open", "lost" or "full"), its code, and how many are in it.
     struct Together: Decodable, Equatable { let game: String; let most: Int; let state: String; let code: String?; let here: Int }
     let together: Together?
+    /// A world everyone shares is open (toy-kit's world mode): the quiet count of the others there ("3 others
+    /// here"), nil while there are none. No control: the kit joins and leaves by itself (Together.swift).
+    let world: String?
 }
 
 /// What the socket to the relay should do ("open" a path, "send" a text, "close").

@@ -22,6 +22,9 @@ data class Chrome(
     val reaction: Reaction?,
     /** Friends can play the open toy together, each on their own phone (Together.kt). */
     val together: Together?,
+    /** A world everyone shares is open (toy-kit's world mode): the quiet count of the others there, null while there
+     *  are none. No control: the kit joins and leaves by itself (Together.kt). */
+    val world: String?,
 ) {
     /** `state`: "alone", "opening", "open", "lost" or "full"; `here`: how many are in the room, you too. */
     data class Together(val game: String, val most: Int, val state: String, val code: String?, val here: Int)
@@ -100,6 +103,7 @@ data class Chrome(
                 together = o.obj("together")?.let {
                     Together(it.getString("game"), it.getInt("most"), it.getString("state"), it.text("code"), it.getInt("here"))
                 },
+                world = o.text("world"),
             )
         }
 
