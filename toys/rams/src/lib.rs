@@ -397,6 +397,31 @@ impl Rams {
         }
     }
 
+    /// Sounds and feels the match: the count-in's stamps, the go, the win.
+    fn tell_rounds(&mut self, ctx: &mut Ctx, rounds: &[Event]) {
+        for e in rounds {
+            match e {
+                Event::Beat(_) => {
+                    // both stamp on each beat of the count-in
+                    for i in 0..2 {
+                        let s = self.duel.ledge.s(i);
+                        self.fx.puff(s, ground::LANE, 0.6);
+                    }
+                    self.sound.hit(sound::Hit::Stamp { go: false });
+                    ctx.feel(Haptic::Tick);
+                }
+                Event::Go => {
+                    self.sound.hit(sound::Hit::Stamp { go: true });
+                    ctx.feel(Haptic::Soft);
+                }
+                Event::Won(_) => {
+                    self.sound.hit(sound::Hit::Won);
+                }
+                _ => {}
+            }
+        }
+    }
+
     /// Sounds and feels what happened.
     fn tell(&mut self, ctx: &mut Ctx, told: &duel::Told) {
         let v = self.view();
@@ -412,7 +437,10 @@ impl Rams {
                         echo: self.duel.ledge.on[ledge::ECHO],
                     });
                     let _ = slide;
-                    ctx.feel(Haptic::Thud);
+                    // the phone buzzes only once someone plays, not for the two playing themselves
+                    if !matches!(self.duel.m.stage(), Stage::Ready) {
+                        ctx.feel(Haptic::Thud);
+                    }
                     self.clashed = self.t;
                 }
                 Ev::Step { ram, hard } => {
@@ -448,7 +476,9 @@ impl Rams {
                     self.sound.hit(sound::Hit::Fall {
                         pan: if ram == 0 { -0.4 } else { 0.4 },
                     });
-                    ctx.feel(Haptic::Firm);
+                    if !matches!(self.duel.m.stage(), Stage::Ready) {
+                        ctx.feel(Haptic::Firm);
+                    }
                 }
                 Ev::Stamp { ram } => {
                     let s = self.duel.ledge.s(ram);
@@ -470,27 +500,7 @@ impl Rams {
                 }
             }
         }
-        for e in &told.rounds {
-            match e {
-                Event::Beat(_) => {
-                    // both stamp on each beat of the count-in
-                    for i in 0..2 {
-                        let s = self.duel.ledge.s(i);
-                        self.fx.puff(s, ground::LANE, 0.6);
-                    }
-                    self.sound.hit(sound::Hit::Stamp { go: false });
-                    ctx.feel(Haptic::Tick);
-                }
-                Event::Go => {
-                    self.sound.hit(sound::Hit::Stamp { go: true });
-                    ctx.feel(Haptic::Soft);
-                }
-                Event::Won(_) => {
-                    self.sound.hit(sound::Hit::Won);
-                }
-                _ => {}
-            }
-        }
+        self.tell_rounds(ctx, &told.rounds);
     }
 }
 
@@ -657,7 +667,7 @@ impl Toy for Rams {
         let a = self.duel.seats.seat(0).middle();
         let b = self.duel.seats.seat(1).middle();
         Some(info::Demo::new(
-            "Two of you. Hold your half to back up, let go to charge.",
+            "Two of you. Hold your half to rear, let go to charge.",
             vec![
                 info::Stroke::hold(0.4, 1.4, a),
                 info::Stroke::hold(0.6, 0.6, b),
@@ -667,7 +677,7 @@ impl Toy for Rams {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Bighorn rams in the rut on Ram Mountain, Alberta, rear, run and meet head on at about 20 mph.",
+            "Bighorn rams in the rut on Ram Mountain, Alberta, rear and meet head on at about 20 mph.",
             "Which gives way? The one with less momentum, or the one caught on its hind legs. The rules are above.",
             "Hold your half to rear and back up; let go to charge. Too quick a tap only stamps, too long a hold tires it. Lifted, it braces.",
             "Hit a ram as it rears. One that stops charging gives up. Shove the other off its end three times.",
