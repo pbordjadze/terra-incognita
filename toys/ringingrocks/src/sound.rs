@@ -374,15 +374,15 @@ impl Voice {
         for n in &mut self.notes {
             n.gain *= 0.82;
         }
-        let gain = vel * s.near * if s.ring { 0.85 } else { 0.6 };
+        let gain = vel * s.near * if s.ring { 0.85 } else { 1.0 };
         let note = Note {
             lines,
             len,
             id: s.id,
             gain,
             damp: 1.0,
-            knock: if s.ring { 0.25 } else { 1.0 } * if s.steel { 0.7 } else { 1.0 },
-            knock_decay: (-1.0 / (0.006 * rate)).exp(),
+            knock: if s.ring { 0.25 } else { 1.8 } * if s.steel { 0.7 } else { 1.0 },
+            knock_decay: (-1.0 / (if s.ring { 0.006 } else { 0.011 } * rate)).exp(),
             knock_bp: Biquad::bandpass(
                 if s.ring { 900.0 } else { 520.0 } * (0.8 + 0.4 * unit(s.seed ^ 9)),
                 1.4,

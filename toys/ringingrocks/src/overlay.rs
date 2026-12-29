@@ -365,14 +365,14 @@ pub fn horn(p: &mut Painter, v: &View) {
             grey(0.03, 1.0),
         );
     }
-    for i in 0..56 {
-        let a = i as f32 / 56.0 * std::f32::consts::TAU;
+    for i in 0..200 {
+        let a = i as f32 / 200.0 * std::f32::consts::TAU;
         let q = [
             mouth[0] + side[0] * big * a.cos() + axis[0] * minor * a.sin(),
             mouth[1] + side[1] * big * a.cos() + axis[1] * minor * a.sin(),
         ];
         let lit = 0.45 + 0.35 * a.cos().max(0.0);
-        p.disc(q, 0.011 * u, 0.8, grey(lit, 1.0));
+        p.disc(q, 0.008 * u, 1.2, grey(lit, 1.0));
     }
     let _ = EYE;
 }
