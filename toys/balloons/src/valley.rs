@@ -166,11 +166,13 @@ fn crest(u: f32) -> f32 {
     a + 0.012 * (u * 23.0).sin() + 0.007 * (u * 57.0 + 1.0).sin() + 0.004 * (u * 131.0).sin()
 }
 
-/// Where the sun is on the screen as the morning goes (`dawn` 0 the round's start, 1 the sun up): coming
-/// up from behind the crest, its path the morning's clock (marks.rs draws it).
+/// Where the sun is on the screen as the morning goes (`dawn` 0 the round's start, 1 the box breaking):
+/// coming up from behind the crest and climbing to the right (to the south of east, as an October sun
+/// does), along a gentle arc that is the morning's clock (marks.rs draws it).
 pub fn sun(v: &View, dawn: f32) -> [f32; 2] {
-    let u = 0.3;
-    [v.w * u, v.horizon - (crest(u) - 0.012 + 0.13 * dawn) * v.h]
+    let u = 0.2 + 0.2 * dawn;
+    let rise = 0.13 * dawn + 0.04 * dawn * (1.0 - dawn);
+    [v.w * u, v.horizon - (crest(0.2) - 0.012 + rise) * v.h]
 }
 
 /// How near the pole and its key a far balloon's envelope stands on the screen (1 over them, 0 clear):

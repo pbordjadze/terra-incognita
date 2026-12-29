@@ -83,6 +83,7 @@ impl Balloons {
                 b: self.round.b,
                 look,
                 age: 0.0,
+                landed: self.landed().then(|| self.since_end()),
             });
         }
         let aim = (draw::hash(self.mornings, 7) as f64 - 0.5) * 16.0;
@@ -94,6 +95,11 @@ impl Balloons {
         self.end_pitch = None;
         self.asked = false;
         self.ears.start.add(1.0);
+    }
+
+    /// Whether this morning ended with the balloon set down in the grass.
+    fn landed(&self) -> bool {
+        self.round.end.is_some_and(|e| e.1 == flight::End::Landed)
     }
 
     /// Seconds since the morning ended (0 while it is flown).
@@ -329,7 +335,16 @@ fn paint_flight(
     }
     let f = v.at(b.x, b.h, 1.0);
     turns::tether(wax, v, f, r.t, boil);
-    let parts = Parts::new(f, valley::ENVELOPE as f32 * v.s * (0.3 + 0.7 * fl.full));
+    let landed = r.end.is_some_and(|e| e.1 == flight::End::Landed);
+    let sag = if landed {
+        turns::deflated(fl.since as f64)
+    } else {
+        1.0
+    };
+    let parts = Parts::new(
+        f,
+        valley::ENVELOPE as f32 * v.s * (0.3 + 0.7 * fl.full) * sag,
+    );
     draw::balloon(wash, wax, &parts, look, 0.0, [1.0; 3], 7, boil);
     let flick = draw::hash(boil, 99);
     draw::flame(wax, light, &parts, b.burn as f32, flick, 1.0);

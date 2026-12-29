@@ -23,6 +23,8 @@ pub struct Leaving {
     pub b: Balloon,
     pub look: Look,
     pub age: f64,
+    /// For a balloon that set down: how long before this it came to rest (s), so it goes on deflating.
+    pub landed: Option<f64>,
 }
 
 impl Leaving {
@@ -38,10 +40,17 @@ impl Leaving {
 
     pub fn draw(&self, wash: &mut Brush, wax: &mut Brush, v: &View, air: [f32; 3], boil: u32) {
         let f = v.at(self.b.x, self.b.h, 1.0);
-        let parts = Parts::new(f, ENVELOPE as f32 * v.s);
+        let full = self.landed.map_or(1.0, |l| deflated(l + self.age));
+        let parts = Parts::new(f, ENVELOPE as f32 * v.s * full);
         let veil = (self.age / FADE).min(1.0) as f32 * 0.95;
         balloon(wash, wax, &parts, &self.look, veil, air, 11, boil);
     }
+}
+
+/// How full a balloon that set down still is, `since` seconds after its morning ended (1 full): its crew
+/// pulls the crown line and the envelope sinks onto the basket, so the end is seen in the field.
+pub fn deflated(since: f64) -> f32 {
+    1.0 - 0.7 * flight::smoothstep(0.2, 2.2, since) as f32
 }
 
 /// How full the next balloon is, `since` seconds after the last round ended (0 laid out, 1 full).

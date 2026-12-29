@@ -1,7 +1,7 @@
 //! Pass the phone: each colour's last flight stays while the toy is open: the crayon track of its last
 //! approach, ending at the key, with a big cross where its rim came nearest and a crayon bracket from
 //! there to the key, so who came closest is seen at the pole; or, for a key taken, a pennant on the pole
-//! and a small sun in its colour beside the sun's path, as high as the sun was then (the lower, the
+//! and a crayon sun in its colour on the sun's path, where the sun was then (the lower, the
 //! sooner). A flight that never came near the key leaves only its track.
 //! Kept through save and restore; up to four colours.
 
@@ -52,67 +52,103 @@ impl Mark {
     }
 }
 
-/// Where a colour's sun mark stands beside the sun's path: off to a side by colour, so four can be told
-/// apart.
-fn sun_side(player: usize) -> f32 {
-    [-1.0, 1.0, -2.0, 2.0][player % 4]
-}
-
-/// The sun's path up from the crest in crayon dots, a bar where it clears the crest and the box breaks:
-/// the morning's clock.
+/// The sun's path up from the crest, a crayon arc with a tick every few seconds of the morning and a bar
+/// where the box breaks: the morning's clock, on which every key taken leaves its sun.
 pub fn sun_path(wax: &mut Brush, v: &View, boil: u32) {
     let gold = [1.0, 0.80, 0.36];
-    let n = 12;
-    for i in 0..=n {
-        let p = crate::valley::sun(v, i as f32 / n as f32);
-        wax.disc(p, 0.5 * v.ppp, [gold[0], gold[1], gold[2], 0.75]);
+    let n = 24;
+    let mut arc = [[0.0f32; 2]; 25];
+    for (i, q) in arc.iter_mut().enumerate() {
+        *q = crate::valley::sun(v, i as f32 / n as f32);
     }
-    let top = crate::valley::sun(v, 1.0);
-    let a = 0.07 * v.w;
+    wax.crayon(&arc, 0.7 * v.ppp, gold, 0.55, 1690, boil);
+    for i in 1..n {
+        if i % 4 == 0 {
+            across(
+                wax,
+                v,
+                i as f32 / n as f32,
+                0.012 * v.w,
+                gold,
+                0.6,
+                1691 + i as u32,
+                boil,
+            );
+        }
+    }
+    across(wax, v, 1.0, 0.07 * v.w, gold, 0.8, 1700, boil);
+}
+
+/// A crayon stroke across the sun's path at `dawn`, `half` long each side.
+#[allow(clippy::too_many_arguments)] // (the brush, where, how long, and the crayon's colour, press and seed)
+fn across(
+    wax: &mut Brush,
+    v: &View,
+    dawn: f32,
+    half: f32,
+    c: [f32; 3],
+    press: f32,
+    seed: u32,
+    boil: u32,
+) {
+    let p = crate::valley::sun(v, dawn);
+    let u = beside(v, dawn);
+    let n = [u[0] * half, u[1] * half];
     wax.crayon(
-        &[[top[0] - a, top[1]], [top[0] + a, top[1]]],
+        &[[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]]],
         0.9 * v.ppp,
-        gold,
-        0.8,
-        1700,
+        c,
+        press,
+        seed,
         boil,
     );
 }
 
-/// A small crayon sun in a colour beside the sun's path, as high as the sun was when that colour took the
-/// key: the lower, the sooner.
+/// A crayon sun in a colour beside the sun's path, ticked to where the sun was when that colour took the key: the
+/// lower, the sooner.
 pub fn sun_mark(wax: &mut Brush, v: &View, player: usize, t: f64, boil: u32) {
     let c = PLAYERS[player % PLAYERS.len()];
-    let at = crate::valley::sun(v, (t / SUNUP).clamp(0.0, ROUND / SUNUP) as f32);
-    let p = [at[0] + sun_side(player) * 0.06 * v.w, at[1]];
-    let r = 0.022 * v.w;
+    let dawn = (t / SUNUP).clamp(0.0, ROUND / SUNUP) as f32;
+    let on = crate::valley::sun(v, dawn);
+    // beside the path, up in the sky, clear of the sun itself, with a tick across to its place on it
+    let n = beside(v, dawn);
+    let p = [on[0] + n[0] * 0.105 * v.w, on[1] + n[1] * 0.105 * v.w];
+    let r = 0.034 * v.w;
     let seed = 1720 + player as u32 * 40;
     let mut ring = [[0.0f32; 2]; 13];
     for (i, q) in ring.iter_mut().enumerate() {
         let a = i as f32 / 12.0 * std::f32::consts::TAU;
         *q = [p[0] + r * a.cos(), p[1] + r * a.sin()];
     }
-    wax.disc(p, r * 0.8, [c[0], c[1], c[2], 0.85]);
-    wax.crayon(&ring, 0.8 * v.ppp, c, 0.95, seed, boil);
+    wax.disc(p, r * 0.85, [c[0], c[1], c[2], 0.9]);
+    wax.crayon(&ring, 1.0 * v.ppp, c, 0.95, seed, boil);
     for i in 0..8u32 {
         let a = i as f32 * std::f32::consts::TAU / 8.0 + 0.3;
         let (s, cs) = a.sin_cos();
         wax.crayon(
             &[
-                [p[0] + cs * r * 1.35, p[1] + s * r * 1.35],
-                [p[0] + cs * r * 1.9, p[1] + s * r * 1.9],
+                [p[0] + cs * r * 1.3, p[1] + s * r * 1.3],
+                [p[0] + cs * r * 1.85, p[1] + s * r * 1.85],
             ],
-            0.7 * v.ppp,
+            0.9 * v.ppp,
             c,
             0.9,
             seed + 1 + i,
             boil,
         );
     }
-    // a tick across to the path, so its height reads against it
-    let q = [at[0] + sun_side(player).signum() * 0.012 * v.w, at[1]];
-    let e = [p[0] - sun_side(player).signum() * r * 1.4, p[1]];
-    wax.crayon(&[q, e], 0.6 * v.ppp, c, 0.7, seed + 20, boil);
+    let a = [on[0] + n[0] * 0.01 * v.w, on[1] + n[1] * 0.01 * v.w];
+    let b = [p[0] - n[0] * r * 2.0, p[1] - n[1] * r * 2.0];
+    wax.crayon(&[a, b], 0.8 * v.ppp, c, 0.85, seed + 20, boil);
+}
+
+/// The unit normal to the sun's path at `dawn` on its upper left, the sky's side.
+fn beside(v: &View, dawn: f32) -> [f32; 2] {
+    let p = crate::valley::sun(v, dawn);
+    let q = crate::valley::sun(v, dawn + 0.02);
+    let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+    let l = (dx * dx + dy * dy).sqrt().max(1e-3);
+    [dy / l, -dx / l]
 }
 
 /// A bracket from the key to where a colour's rim came nearest, and a big cross there, set off to the
