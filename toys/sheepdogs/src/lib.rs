@@ -210,9 +210,11 @@ impl Sheepdogs {
             scene::dog(&mut pen, k, &pose.dogs[k]);
         }
         if let Some(k) = pose.champion {
-            let ([x0, y0, x1, y1], _) = field.pen(k);
-            let c = [(x0 + x1) * 0.5, (y0 + y1) * 0.5];
-            marks::burst(&mut pen, c, 3.6, 6.0, 18, pose.t);
+            // the match: strokes bursting out of the winner's shut gate, two rings of them
+            let c = field.front(k);
+            let c = [0.0, c.0];
+            marks::burst(&mut pen, c, 2.4, 5.2, 22, pose.t);
+            marks::burst(&mut pen, c, 6.0, 8.4, 15, pose.t + 0.5);
         }
         // the score: a rosette for each round to win, pinned up beyond each player's right-hand wing
         for k in 0..2 {

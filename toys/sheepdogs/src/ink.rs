@@ -97,7 +97,10 @@ impl<'a> Pen<'a> {
         let c = INK[0] + (PAPER[0] - INK[0]) * tone;
         let col = pm([c, c, c, alpha]);
         // the hand's wander: two slow waves along the stroke, their phases new each drawing
-        let (p1, p2) = (self.rng.unit() * 6.283, self.rng.unit() * 6.283);
+        let (p1, p2) = (
+            self.rng.unit() * std::f64::consts::TAU,
+            self.rng.unit() * std::f64::consts::TAU,
+        );
         let (l1, l2) = (70.0 * ppp, 26.0 * ppp);
         let amp = (total / (30.0 * ppp)).clamp(0.35, 1.0);
         // where the whole stroke lands this time
@@ -125,7 +128,8 @@ impl<'a> Pen<'a> {
                 let s = walked + len * k as f64 / steps as f64;
                 let off = w
                     * amp
-                    * (0.9 * (s / l1 * 6.283 + p1).sin() + 0.45 * (s / l2 * 6.283 + p2).sin())
+                    * (0.9 * (s / l1 * std::f64::consts::TAU + p1).sin()
+                        + 0.45 * (s / l2 * std::f64::consts::TAU + p2).sin())
                     + self.rng.signed() * w * 0.12;
                 let u = k as f64 / steps as f64;
                 let p = [

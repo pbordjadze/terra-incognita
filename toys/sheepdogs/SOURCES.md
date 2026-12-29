@@ -25,9 +25,12 @@ recorded sheepdog trial in Britain in October 1873.
   master." Sources differ on the day (9 or 18 October); the toy names only the year.
 
 What is ours: a game, not a trial. Both handlers share one flock of eleven (a trial ran three sheep a dog)
-and race for it; the field is as long and wide as the screen gives it (about 18 m across), far smaller
-than Garth Coch's 500 and 800 yard courses; the pens stand against the field's ends with a gate 3.2 m wide
-(the 1873 pen's was about six feet) and the handler at it turns in a sheep at the mouth. The top player's
+and race for it; the field is as long and wide as the screen gives it (about 16 m across, 34 m long on a phone), far smaller
+than Garth Coch's 500 and 800 yard courses; the pens stand against the field's ends with a gate 3.8 m wide
+(the 1873 pen's was about six feet) and the handler at it turns in a sheep at the mouth.
+Two stone walls (the wings) run from each pen's front corners to the side walls, so the field's end narrows to
+the gate: a trial course has no such walls, they are ours, to keep a duel's flock from being pinned beside
+the pen. The top player's
 dog is black and tan, as Tweed was; the flock's one black ewe is ours.
 
 ## The flock and the dogs (`src/flock.rs`)
@@ -80,12 +83,31 @@ What we could not find, and so is our reading of the period: how each Jerry draw
 general practice of 1920s cartoons on paper that the sources point to (Felix, *Out of the Inkwell*): figures
 in pen line with solid black brushed in, or left white inside the line; every drawing a new sheet, so the
 lines boil from one drawing to the next; shot a frame at a time on 35 mm black-and-white and printed. Here
-every sheet is drawn anew twelve times a second (`src/ink.rs`, `src/scene.rs`), each photographed for two
+every sheet is drawn anew twelve times a second (the field's still parts are traced on three sheets that
+come round in turn, ours: a still thing traced again on each sheet boils, and three tracings do it without
+a new one each time) (`src/ink.rs`, `src/scene.rs`), each photographed for two
 frames of 24 (the print ran at 24 frames a second); the camera's print (`src/print.wgsl`) gives each sheet
 its own seat on the pegs and its own paper, each exposure its own density, a steep print, grain new in
 every frame, now and then a white emulsion scratch running down the frame and dust, and the projector's
-fall-off and rounded gate. No live action is used (Griffiths' own hand on the screen is the one part of the
-films we leave out). The view from above, the sheep, the dogs, the hurdles and the walls are drawn by us.
+fall-off and rounded gate. The pen line is a dip pen's, as we read it (ours, from how a flexible steel nib behaves): a bead where it
+touches down, thinning as it lifts, swelling on a pull stroke down the sheet and closing to a hairline
+pushing up or across, every stroke wandering a little off true and landing a little off where the last
+drawing had it, every outline drawn in two strokes. No live action is used (Griffiths' own hand on the screen is the one part of the
+films we leave out). The view from above, the sheep, the dogs, the handlers (a flat cap and a coat's shoulders, a crook), the
+hurdles and the walls are drawn by us; so is the pointing hand before a match (the printer's fist, which
+the period's posters and bills used), and the strokes of joy round a winner, which the period's cartoons
+drew round a figure beside itself, as we read them.
+
+## The walls
+
+Wikipedia, "Dry stone" (https://en.wikipedia.org/wiki/Dry_stone): "The walls are built up to the desired
+height layer-by-layer (course by course)"; "The voids between the facing stones are carefully packed with
+smaller stones (filling, hearting)"; "The topmost layer of the wall consists of large stones, called
+capstones, coping stones or copes"; "In some areas, such as South Wales, there is a tradition of placing
+the coping stones on a final layer". Drawn from above (`src/stone.rs`): the copes on edge across the top,
+alternately taller and shorter ("cock and hen" is the wallers' name; ours to use it), a course of the face's
+stones either side, the dark of the joints between them. The five-barred field gates and their squared
+gateposts are ours.
 
 ## The sound
 
