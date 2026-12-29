@@ -319,7 +319,7 @@ impl Voice {
     }
 
     fn take(&mut self) {
-        match self.shared.lock() {
+        match self.shared.try_lock() {
             Ok(mut s) => {
                 self.pending.append(&mut s.hits);
                 self.leaks = s.leaks;

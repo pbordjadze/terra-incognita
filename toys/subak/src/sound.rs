@@ -187,7 +187,7 @@ impl Voice {
     }
 
     fn take_hits(&mut self) {
-        match self.shared.lock() {
+        match self.shared.try_lock() {
             Ok(mut s) => self.pending.append(&mut s.hits),
             Err(_) => return,
         }

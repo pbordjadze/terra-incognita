@@ -406,7 +406,7 @@ impl Voice {
 
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
-        let aim = self.shared.lock().map(|l| *l).unwrap_or_default();
+        let aim = self.shared.try_lock().map(|l| *l).unwrap_or(self.heard);
         self.hear(aim);
         let r = rate as f32;
         let dt = 1.0 / r;
