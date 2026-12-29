@@ -20,8 +20,6 @@ pub const CHANGE: f64 = 1.8;
 /// How long the lights' setting off is spread over (the first leaves at once, the last this much later).
 const STAGGER: f64 = 0.45;
 
-/// Where a toy's light stands in a wing: the place its label there names (the first, if it has two), or its
-/// own place if the label names none, or if it has no label in that wing.
 /// How many wings the museum has (`Kind::ALL`).
 pub const WINGS: usize = Kind::ALL.len();
 
@@ -40,6 +38,8 @@ pub fn present(museum: &[Exhibit], kind: Kind, together: bool) -> bool {
     kind != Kind::Game || together || museum.iter().any(|e| e.kind == Kind::Game)
 }
 
+/// Where a toy's light stands in a wing: the place its label there names (the first, if it has two), or its
+/// own place if the label names none, or if it has no label in that wing.
 pub fn spot(door: &Door, museum: &[Exhibit], kind: Kind) -> [f64; 2] {
     if kind == Kind::Place {
         return door.at;

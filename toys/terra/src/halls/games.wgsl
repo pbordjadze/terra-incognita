@@ -131,8 +131,9 @@ fn kerf(d: f32, w: f32) -> f32 {
     let dpx = dc / fwc;                                   // the coast as cut, in screen pixels, land positive
     let land = smoothstep(-0.5, 0.5, dpx);
     // each land piece's leaf laid its own way: the grain's direction turns slowly across a continent
-    let turn = (vnoise(vec2f(lon, lat) * 0.02 + 11.0) - 0.5) * 1.2;
-    let lp = mat2x2f(cos(turn), sin(turn), -sin(turn), cos(turn)) * (vec2f(lon, lat) * 0.9);
+    // (read from the world point, so the grain runs on unbroken across the antimeridian)
+    let turn = (vnoise3(G.g * 1.3 + 11.0) - 0.5) * 14.0;
+    let lp = vec2f((G.g.x + G.g.z) * 48.0, lat * 0.9 + turn);
     let fwl = fwu * 15.0 * 0.9;
     let lg = grain(lp.x, lp.y * (1.0 + 0.2 * vnoise(lp * 0.05)), 7.0, fwl * 1.5);
     var wood = mix(hex(HARE) * (0.85 + 0.25 * lg), hex(SATIN) * (0.85 + 0.25 * lg), smoothstep(0.35, 0.65, F.dry));
@@ -154,9 +155,9 @@ fn kerf(d: f32, w: f32) -> f32 {
     let in_medal_l = in_medal;
     col = mix(col, hex(KERF), kerf(dpx, 0.8 * k) * 0.95);
     col = mix(col, hex(KERF), kerf(snd / fwsn, 1.0) * 0.7 * land);
-    // the medallion is one piece over everything: land and ice stop at its border
-    col = mix(col, medal, in_medal_l);
     col = mix(col, hex(KERF), kerf(hd / max(fwidth(hd), 1e-3), 0.6 * k) * 0.9 * land);
+    // the medallion is one piece over everything: land, ice and their joins stop at its border
+    col = mix(col, medal, in_medal_l);
 
     // ---- French polish: shellac rubbed on in many thin coats, a warm depth, and the lamp's gloss on the curve
     let n = G.v;

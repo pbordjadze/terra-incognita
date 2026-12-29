@@ -21,7 +21,8 @@ impl Terra {
 
     /// Into wing `kind`'s Earth: it dissolves in as every light travels to its place there.
     pub(crate) fn go_hall(&mut self, kind: Kind) {
-        if matches!(self.state, State::Atlas) {
+        // (a wing no light has a place in isn't offered, and a pick of one is ignored)
+        if matches!(self.state, State::Atlas) && self.life.lit_in(kind) {
             self.life.halls.go(kind, self.t, self.reduce_motion);
         }
     }

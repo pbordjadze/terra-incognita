@@ -24,7 +24,7 @@ pub struct Frame {
 }
 
 pub struct Passes {
-    /// Animation, Sound, Science, in that order.
+    /// Animation, Sound, Science, Games, in that order.
     pipes: [wgpu::RenderPipeline; 4],
     tex_layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
