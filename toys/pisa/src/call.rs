@@ -91,6 +91,17 @@ impl Shot<'_> {
         // the count, a numeral at a time as the bells ring it
         let shown = ((u - 0.16) / 0.45 * n as f32).ceil().clamp(0.0, n as f32) as usize;
         numeral(st, shown, [at.w * 0.5, floor + at.h * 0.075], at.h * 0.055);
+        // each storey counted gets its gold tally strip beside it, so the numeral says what it counts
+        for (k, d) in ch.storeys().iter().take(shown).enumerate() {
+            let q = cut.px(d.p.at(-1.0, 0.5));
+            let (a, b) = ([q[0] - 5.0 * at.ppp, q[1]], [q[0] - 22.0 * at.ppp, q[1]]);
+            st.piece(
+                &bar(a, b, 5.0 * at.ppp),
+                a,
+                0.0,
+                Look::inked(GOLD, Ink::Dots, 3.0, 0.0, 345.0 + 0.1 * k as f32),
+            );
+        }
         self.flowers(st, n, u, floor);
     }
 

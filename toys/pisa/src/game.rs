@@ -271,7 +271,7 @@ impl Game {
             Phase::Ages { t } if t < AGES_S - DAWN_S => (1.0, 1.3),
             Phase::Ages { .. } => (0.15, 1.1),
             Phase::Fall { .. } => (self.night, 1.0),
-            Phase::Curtain { .. } => (0.0, 0.6),
+            Phase::Curtain { .. } => (0.0, 1.0),
         };
         self.night += (aim - self.night) * (1.0 - (-dt / tau).exp());
         if self.night > 0.5 {
@@ -647,6 +647,27 @@ mod tests {
 
     fn plumb(g: &Game) -> Option<f32> {
         Some((-g.tower.top_angle() / BEND_MAX).clamp(-1.0, 1.0))
+    }
+
+    /// The sky never flickers: over a whole round left alone, it darkens and lightens at most a few
+    /// times, each slowly (no frame moves it more than a fiftieth of the way).
+    #[test]
+    fn the_centuries_pass_as_one_slow_dusk() {
+        let mut g = Game::new(1);
+        let (mut last, mut rising, mut turns) = (g.night, false, 0);
+        for _ in 0..(40 * 60) {
+            g.step(1.0 / 60.0);
+            let d = g.night - last;
+            assert!(d.abs() < 1.0 / 50.0, "{d}");
+            if d.abs() > 1e-4 {
+                if (d > 0.0) != rising {
+                    turns += 1;
+                }
+                rising = d > 0.0;
+            }
+            last = g.night;
+        }
+        assert!(turns <= 6, "{turns}");
     }
 
     #[test]

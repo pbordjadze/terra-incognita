@@ -41,8 +41,8 @@ impl Layout {
             s,
             foot: [w * 0.42, lawn],
             lawn,
-            deep: h * 0.885,
-            ledge: h * 0.885,
+            deep: h * 0.86,
+            ledge: h * 0.86,
             top,
             wing: w * 0.045,
         }
@@ -288,7 +288,7 @@ impl Shot<'_> {
         if marks.is_empty() {
             return;
         }
-        let ms = (at.h - at.ledge) * 1.0 / 80.0;
+        let ms = (at.h - at.ledge) * 1.1 / 80.0;
         let base_y = at.h - (at.h - at.ledge) * 0.2;
         let real_h = 56.0 * ms;
         let thread = [

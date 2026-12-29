@@ -61,7 +61,7 @@ fn blotches(st: &mut Stand, at: Layout, k: usize, ys: [f32; 2], rgb: [f32; 3]) {
                 [c[0] + rx * r * a.cos(), c[1] + ry * r * a.sin()]
             })
             .collect();
-        let light = (j + k) % 2 == 0;
+        let light = (j + k).is_multiple_of(2);
         let paint = if light {
             mix3(rgb, [1.0, 0.97, 0.88], 0.14)
         } else {
