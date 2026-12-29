@@ -1,0 +1,23 @@
+[package]
+name = "ijen"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Ijen (a working title): the blue fire of Kawah Ijen, East Java, at night, painted straight onto film as Stan Brakhage painted; tap the rock to open a vent or break the sulfur, drag for wind."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "ijen-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

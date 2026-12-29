@@ -1,0 +1,4 @@
+{"_": "The Small Aral's story: the Syr Darya's canals shut and the dike laid across the strait while the Large Aral is still drying; the Syr runs full across its old delta into the north, which swells behind the dike in steps as the south goes on dying.", "size": [1179, 2556], "ppp": 3, "seconds": 34, "fps": 30, "strict_taps": true,
+  "events": [ { "t": 13.0, "tap": "syr1" }, { "t": 13.6, "tap": "syr2" }, { "t": 14.2, "tap": "syr3" }, { "t": 16.0, "tap": "dike" } ],
+  "film": { "from": 11.0, "to": 34.0, "every": 0.1, "fingers": true },
+  "shots": [12.9, 14.5, 16.4, 19.0, 24.0, 34.0], "audio": true }
