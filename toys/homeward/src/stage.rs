@@ -198,6 +198,16 @@ pub fn sign(p: &mut Painter, k: usize, c: [f32; 2], s: f32, col: [f32; 4]) {
     }
 }
 
+/// The ant as the hand last set it on the table (in the world, metres).
+#[derive(Clone, Copy, Debug)]
+pub struct AntSet {
+    pub p: [f64; 2],
+    pub dir: f64,
+    pub stride: f64,
+    pub up: f64,
+    pub carrying: bool,
+}
+
 /// The ant's model: `len` pixels long, at `c` facing `dir`, its legs in step `stride`, risen `up` out of the
 /// hole (0..1).
 pub struct AntPose {
@@ -490,7 +500,9 @@ pub fn thread(p: &mut Painter, v: &View, a: [f64; 2], b: [f64; 2], k: f32, seed:
             pa[1] + d[1] * u + side[1] * s,
         ]
     };
-    let w = 1.5 * v.pt;
+    // a small miss is a light thread, a wide one the heaviest line on the board
+    let miss = ((b[0] - a[0]).hypot(b[1] - a[1]) / 4.0).clamp(0.3, 1.0) as f32;
+    let w = 1.5 * v.pt * miss;
     let shadow = [-v.sun[0] * w * 1.4, -v.sun[1] * w * 1.4];
     let last = (n as f32 * k) as u32;
     for i in 0..last {
@@ -501,9 +513,9 @@ pub fn thread(p: &mut Painter, v: &View, a: [f64; 2], b: [f64; 2], k: f32, seed:
             add(q1, shadow),
             w,
             1.2,
-            [0.0, 0.0, 0.0, 0.18],
+            [0.0, 0.0, 0.0, 0.18 * miss],
         );
-        p.line(q0, q1, w, 0.6, [0.42, 0.08, 0.07, 1.0]);
+        p.line(q0, q1, w, 0.6, [0.42, 0.08, 0.07, 0.5 + 0.5 * miss]);
         // its twist: a lit strand every few pixels
         if i % 2 == 0 {
             let m = [(q0[0] + q1[0]) * 0.5, (q0[1] + q1[1]) * 0.5];
@@ -516,6 +528,7 @@ pub fn thread(p: &mut Painter, v: &View, a: [f64; 2], b: [f64; 2], k: f32, seed:
         }
     }
     // the pin at the hole, its head catching the lamp
+    let w = 1.5 * v.pt;
     p.disc(
         add(pa, [w * 2.0, -w * 2.0]),
         w * 2.2,

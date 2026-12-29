@@ -34,6 +34,11 @@ pub struct Ears {
     pub judged: Ear,
     pub verdict: Ear,
     pub good: Ear,
+    /// This round's guess took the flag (0/1).
+    pub flag: Ear,
+    /// A touch that pointed the pencil, and a knock on the table while the ant ran.
+    pub tapped: Ear,
+    pub knocked: Ear,
 }
 
 /// The mode, as steps above its first: a Bayati-like scale with its second three quarters of a tone up
@@ -135,6 +140,10 @@ pub struct Sound {
     hum: f32,
     gate: f32,
     gate_env: Strike,
+    /// The gate's click, dulled: the projector heard through the club's wall, not a hiss.
+    gate_lp: Svf,
+    /// The drums' skins dulled: a naqqara's slap, not a hiss under every step.
+    skin_lp: Svf,
     turned: f32,
     /// A phrase under way: its notes (mode steps), how many played, the time to the next.
     phrase: [i32; 5],
@@ -175,6 +184,8 @@ impl Sound {
             hum: 0.0,
             gate: 0.0,
             gate_env: Strike::default(),
+            gate_lp: Svf::default(),
+            skin_lp: Svf::default(),
             turned: 0.0,
             phrase: [0; 5],
             phrase_len: 0,
@@ -205,10 +216,11 @@ impl Sound {
     /// The answer to a guess, once the thread is laid: as good as the ant, the 'ud climbs the mode to its
     /// octave and the tar rolls; nearer the ring, the more of the phrase it plays before coming home to
     /// the first note (never a sour one: the farthest still rests on it).
-    fn answer(&mut self, ring: u32, good: bool) {
-        if good {
+    fn answer(&mut self, ring: u32, good: bool, flag: bool) {
+        if good || flag {
             self.play(&[0, 2, 4, 5, 7]);
-            self.roll = 4;
+            // taking the flag: the tar rolls on, the club cheering its own
+            self.roll = if flag { 9 } else { 4 };
             self.roll_wait = 0.95;
         } else {
             let all = [4, 3, 1, 0];
@@ -254,11 +266,24 @@ impl Sound {
             self.naq[0].hit(150.0, 0.25, 0.15);
         }
         if e.judged.take() > 0.0 {
-            self.answer(e.verdict.get().max(1.0) as u32, e.good.get() > 0.5);
+            self.answer(
+                e.verdict.get().max(1.0) as u32,
+                e.good.get() > 0.5,
+                e.flag.get() > 0.5,
+            );
         }
         if e.marked.take() > 0.0 {
             self.tar.hit(110.0, 0.25, 0.9);
             self.tar_env.start(0.001, 0.22);
+        }
+        if e.tapped.take() > 0.0 {
+            // a touch: the 'ud answers at once, at the note of the way it now points
+            let k = aim_note(e.aim.get());
+            self.pluck(k, sr, 0.9);
+        }
+        if e.knocked.take() > 0.0 {
+            // a knuckle on the table
+            self.tar.hit(82.0, 0.14, 0.25);
         }
         if e.began.take() > 0.0 {
             self.play(&[0, 4]);
@@ -305,13 +330,14 @@ impl Synth for Sound {
             for c in self.ud.iter_mut() {
                 ud += c.tick();
             }
-            let naq = self.naq[0].tick(sr, n) + self.naq[1].tick(sr, n);
-            let tar_skin = self.tar.tick(sr, n);
+            let skin = self.skin_lp.tick(n, 1800.0, 0.7, sr).low * 1.6;
+            let naq = self.naq[0].tick(sr, skin) + self.naq[1].tick(sr, skin);
+            let tar_skin = self.tar.tick(sr, skin);
             let jingles = self.jingle.tick(n, 6500.0, 2.0, sr).band * self.tar_env.tick(sr);
             // graphite on the crust: a hiss with the hand's grain in it
             self.scratch_lv.to(drawing, g);
             self.scratch_am = rest(0.999 * self.scratch_am + 0.001 * n.abs() * 2.0);
-            let scratch = self.scratch.tick(n, 2600.0, 1.4, sr).band
+            let scratch = self.scratch.tick(skin, 1500.0, 1.2, sr).band
                 * self.scratch_lv.v
                 * (0.4 + 2.0 * self.scratch_am);
             // the projector: its motor, and its gate at eighteen frames a second
@@ -321,8 +347,11 @@ impl Synth for Sound {
                 self.gate -= 1.0;
                 self.gate_env.start(0.0005, 0.012);
             }
-            let proj = 0.008 * (self.hum * std::f32::consts::TAU).sin()
-                + 0.03 * n * self.gate_env.tick(sr);
+            let click = self
+                .gate_lp
+                .tick(n * self.gate_env.tick(sr), 420.0, 0.7, sr)
+                .low;
+            let proj = 0.008 * (self.hum * std::f32::consts::TAU).sin() + 0.05 * click;
             self.run_lv.to(running, g);
             let drums = naq * (0.3 - 0.1 * self.run_lv.v) + tar_skin * 0.3 + jingles * 0.35;
             let l = ud * 0.7 + drums + scratch * 0.025 + proj;
