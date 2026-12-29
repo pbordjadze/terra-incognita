@@ -99,15 +99,15 @@ impl Checkers {
                 Heard::Lift => self.sound.hit(Hit::Lift { pan }),
                 Heard::Slap { hard, jump } => {
                     self.sound.hit(Hit::Cap { hard, pan });
+                    let white = self.table.game.pos.to_move == Side::Black;
                     if let Some(m) = last {
-                        let white = self.table.game.pos.to_move == Side::Black;
                         self.sound.hit(sound::note_for(white, col(m.to()), jump));
                     }
-                    ctx.feel(if hard > 0.8 {
-                        Haptic::Firm
-                    } else {
-                        Haptic::Tick
-                    });
+                    // felt by the person who put it down, not when the toy plays
+                    let mover = if white { Side::White } else { Side::Black };
+                    if self.table.who[mover.index()] == Who::Person {
+                        ctx.feel(Haptic::Tick);
+                    }
                 }
                 Heard::Taken => self.sound.hit(Hit::Pile { pan: -pan }),
                 Heard::Crown => self.sound.hit(Hit::Crown { pan }),
@@ -314,9 +314,9 @@ impl Toy for Checkers {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Pool checkers, as Vine City in Atlanta plays it, with soda caps.",
-            "Black goes first. Men step forward and jump either way; a jump must be taken, to its end.",
+            "Black goes first. Men step forward and jump either way. A jump must be taken, to its end.",
             "A man on the far row is crowned with a second cap. Kings fly.",
-            "Touch a side's caps to play it, the bottles for the toy's skill. The rules are above: turn off the last two for straight checkers.",
+            "Touch a side's caps to play it; tap the bottles for its skill. The rules are above: the last two off make it straight checkers.",
         ]))
     }
 
