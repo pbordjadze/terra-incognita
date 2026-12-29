@@ -7,10 +7,11 @@
 //! taken up; a capture, seeds poured out of a house; a knock, a fingertip on bare wood.
 //!
 //! The guitar: two-finger palm-wine picking in the major scale, as the Kumasi Trio recorded it for Zonophone
-//! in London in 1928 (Kwame Asare, called Jacob Sam). The sowing plays it: every seed that falls is plucked,
-//! the thumb's bass on every other seed, the fingers walking up the chord as the seeds go round; each move is
-//! the next chord of a I–IV–I–V round; a capture is strummed, once a house; a won game ends on the round's
-//! cadence. Plucked strings by Karplus and Strong's method (1983), heard as the shellac disc heard them: a
+//! in London in 1928 (Kwame Asare, called Jacob Sam). The sowing plays it, in time: the seeds fall an eighth
+//! note apart, and each is the next note of a tune in thirds (the two fingers together, as palm-wine is
+//! picked), the thumb's alternating bass on every other seed; each move is the next bar of a I–IV–I–V round,
+//! so a game is the song played through; captured seeds landing in a store are a stamp's thud and a strum;
+//! a won game ends on the round's cadence. Plucked strings by Karplus and Strong's method (1983), heard as the shellac disc heard them: a
 //! narrow band, and the surface's hiss while the record plays.
 
 use std::f32::consts::TAU;
@@ -32,8 +33,10 @@ pub enum Hit {
     },
     /// A house's seeds scooped up.
     Scoop { x: f32, seeds: u8 },
-    /// A house's seeds taken (the `nth` of the run).
-    Take { x: f32, seeds: u8, nth: u8, mv: u16 },
+    /// A house's seeds taken up.
+    Take { x: f32, seeds: u8 },
+    /// Taken seeds landing in a store (the `nth` of the run).
+    Land { x: f32, seeds: u8, nth: u8, mv: u16 },
     /// A fingertip on wood: a house lifted (`soft`) or one that can't be played.
     Knock { x: f32, soft: bool },
     /// The game is over: `won` true for a win.
@@ -217,6 +220,22 @@ const ROUND: [([f32; 2], [f32; 5]); 4] = [
     ([43.0, 50.0], [62.0, 67.0, 71.0, 74.0, 79.0]),
 ];
 
+/// The tune's top line, a bar a chord: eight eighths, the seeds of a sowing one each.
+const TUNE: [[f32; 8]; 4] = [
+    [76.0, 74.0, 72.0, 74.0, 76.0, 79.0, 76.0, 74.0],
+    [77.0, 76.0, 74.0, 72.0, 74.0, 77.0, 81.0, 77.0],
+    [79.0, 76.0, 74.0, 72.0, 76.0, 74.0, 72.0, 67.0],
+    [74.0, 71.0, 67.0, 71.0, 74.0, 77.0, 74.0, 71.0],
+];
+
+/// The note a third below in C major (the second finger's).
+fn third_below(midi: f32) -> f32 {
+    match (midi as i32).rem_euclid(12) {
+        4 | 9 | 11 => midi - 4.0,
+        _ => midi - 3.0,
+    }
+}
+
 fn hz(midi: f32) -> f32 {
     440.0 * ((midi - 69.0) / 12.0).exp2()
 }
@@ -227,6 +246,7 @@ struct Voice {
     rate: f32,
     woods: [Wood; 12],
     knock: Wood,
+    thud: Wood,
     clicks: [Clicks; 16],
     strings: Vec<String_>,
     next_string: usize,
@@ -247,6 +267,7 @@ impl Voice {
             rate: 48_000.0,
             woods: [Wood::default(); 12],
             knock: Wood::default(),
+            thud: Wood::default(),
             clicks: [Clicks::default(); 16],
             strings: Vec::new(),
             next_string: 0,
@@ -276,10 +297,10 @@ impl Voice {
     }
 
     fn click(&mut self, house: usize, count: u16, gap_s: f32, vel: f32) {
-        let wood = if house < 12 {
-            self.woods[house]
-        } else {
-            self.knock
+        let wood = match house {
+            0..=11 => self.woods[house],
+            12 => self.knock,
+            _ => self.thud,
         };
         let quiet = (0.3 * self.rate) as u32;
         // a free voice, or else the one longest quiet
@@ -329,29 +350,32 @@ impl Voice {
                     let n = (seeds as u16).min(5);
                     self.click(house as usize, n, 0.009, 0.25);
                 }
-                let (bass, chord) = ROUND[mv as usize % 4];
+                let (bass, _) = ROUND[mv as usize % 4];
                 let k = nth as usize;
                 if k.is_multiple_of(2) {
-                    self.pluck(bass[(k / 2) % 2], 0.55, true, x * 0.3);
+                    self.pluck(bass[(k / 2) % 2], 0.6, true, x * 0.3);
                 }
-                // the fingers walk up the chord as the seeds go round, and back down
-                let step = k % 8;
-                let idx = if step < 5 { step } else { 8 - step };
-                self.pluck(chord[idx], 0.32, false, x * 0.5);
+                // the tune, in thirds: the bar's next eighth
+                let top = TUNE[mv as usize % 4][k % 8];
+                self.pluck(top, 0.42, false, x * 0.5);
+                self.pluck(third_below(top), 0.3, false, x * 0.5);
             }
             Hit::Scoop { x, seeds } => {
                 let house = (((x + 1.0) * 2.5).round() as usize).min(5);
                 self.click(house, (seeds as u16).clamp(2, 12), 0.012, 0.3);
             }
-            Hit::Take { x, seeds, nth, mv } => {
+            Hit::Take { x, seeds } => {
                 let house = (((x + 1.0) * 2.5).round() as usize).min(5) + 6;
                 self.click(house, (seeds as u16 * 2).clamp(3, 8), 0.016, 0.45);
-                // a strum: the chord's notes a few ms apart, down from the top
+            }
+            Hit::Land { x, seeds, nth, mv } => {
+                // the stamp's thud on the padded cloth, the seeds' rattle, and a strum
+                self.click(13, 1, 0.0, 1.0);
+                self.click(13, (seeds as u16).clamp(2, 5), 0.01, 0.3);
                 let (bass, chord) = ROUND[mv as usize % 4];
-                self.pluck(bass[0] + 12.0 * f32::from(nth % 2), 0.5, true, 0.0);
-                for (j, &c) in chord.iter().rev().enumerate() {
-                    let _ = j;
-                    self.pluck(c, 0.26, false, x * 0.4);
+                self.pluck(bass[0] + 12.0 * f32::from(nth % 2), 0.6, true, 0.0);
+                for &c in chord.iter().rev() {
+                    self.pluck(c, 0.3, false, x * 0.4);
                 }
             }
             Hit::Knock { x, soft } => {
@@ -406,9 +430,17 @@ impl Synth for Voice {
             *m = Mode::new(f, 0.03, self.rate);
         }
         self.knock = k;
+        // a calabash stamp pressed on cloth over a padded table: low and soft
+        let mut th = wood(3, self.rate);
+        for (m, f) in th.modes.iter_mut().zip([95.0, 170.0, 310.0, 520.0]) {
+            *m = Mode::new(f, 0.05, self.rate);
+        }
+        th.amp = [1.4, 0.7, 0.35, 0.15];
+        th.pan = 0.0;
+        self.thud = th;
         // strings long enough for the lowest bass (G2) at this rate
         let cap = (self.rate / 90.0) as usize + 4;
-        self.strings = (0..10).map(|_| String_::new(cap)).collect();
+        self.strings = (0..14).map(|_| String_::new(cap)).collect();
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
@@ -469,14 +501,14 @@ impl Synth for Voice {
             let gl = g + gl;
             let mut rec = [gl * 0.5, gr * 0.5];
             for (i, v) in rec.iter_mut().enumerate() {
-                let low = self.hp[i].low(*v, 140.0, sr);
-                *v = self.lp[i].low(*v - low, 4_200.0, sr);
+                let low = self.hp[i].low(*v, 110.0, sr);
+                *v = self.lp[i].low(*v - low, 5_000.0, sr);
             }
             self.surface = rest(self.surface * (1.0 - 1.0 / (2.5 * sr)));
             let hiss = self.noise.white() * 0.004 * self.surface;
-            l = l * 1.9 + (rec[0] * 2.6 + hiss);
-            r = r * 1.9 + (rec[1] * 2.6 + hiss);
-            put(frame, (l * 1.25).tanh(), (r * 1.25).tanh());
+            l = l * 1.5 + (rec[0] * 3.0 + hiss);
+            r = r * 1.5 + (rec[1] * 3.0 + hiss);
+            put(frame, (l * 1.1).tanh(), (r * 1.1).tanh());
         }
     }
 }

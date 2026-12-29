@@ -26,8 +26,15 @@ pub enum Ev {
         nth: usize,
         into: u8,
     },
-    /// A house's seeds taken into a store.
+    /// A house's seeds taken up, to fly to a store.
     Take {
+        house: usize,
+        seeds: u8,
+        side: u8,
+        nth: usize,
+    },
+    /// Taken seeds come down in their store, pressed like a stamp.
+    Land {
         house: usize,
         seeds: u8,
         side: u8,
@@ -65,11 +72,28 @@ pub enum Ev {
 #[derive(Clone, Copy, Debug)]
 enum Step {
     Scoop(usize),
+    /// The hand moves over a house, to drop a seed in it.
+    Reach(usize),
     Drop(usize, usize),
     Take(usize, usize),
+    Land(usize, usize),
     Forfeit(usize),
     Settle,
 }
+
+/// Seeds taken from a house on their way to a store.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Flight {
+    pub house: usize,
+    pub seeds: u8,
+    pub side: u8,
+    /// When they were taken up, and the store's place the first will land in.
+    pub at: f64,
+    pub slot: u8,
+}
+
+/// Seconds taken seeds fly.
+pub const FLIGHT: f64 = 0.55;
 
 /// What the cloth shows now: the houses and stores as the seeds have fallen so far, the seeds in hand and
 /// where they are, and when each house and store was last printed into.
@@ -78,12 +102,21 @@ pub struct Shown {
     pub houses: [u8; 12],
     pub stores: [u8; 2],
     pub hand: u8,
-    /// The house the hand is over (the last a seed fell in, or the one scooped).
+    /// The house the hand is over (the last a seed fell in, or the one scooped), the one it came from,
+    /// when it set off and the time it has between houses.
     pub over: usize,
+    pub from: usize,
+    pub moved_at: f64,
+    pub gap: f64,
     pub fresh: [f64; 12],
     pub store_fresh: [f64; 2],
     /// The houses that were captured last, and when.
     pub taken: [f64; 12],
+    /// Seeds flying to a store.
+    pub flights: Vec<Flight>,
+    /// The side whose turn it is (or that is sowing), and since when.
+    pub mover: u8,
+    pub mover_at: f64,
 }
 
 impl Shown {
@@ -93,9 +126,22 @@ impl Shown {
             stores: b.stores,
             hand: 0,
             over: 0,
+            from: 0,
+            moved_at: -10.0,
+            gap: DROP,
             fresh: [-10.0; 12],
             store_fresh: [-10.0; 2],
             taken: [-10.0; 12],
+            flights: Vec::with_capacity(12),
+            mover: b.to_move,
+            mover_at: -10.0,
+        }
+    }
+
+    fn pass_to(&mut self, side: u8, t: f64) {
+        if side != self.mover {
+            self.mover = side;
+            self.mover_at = t;
         }
     }
 }
@@ -127,6 +173,8 @@ pub struct Table {
     pub human: [bool; 2],
     /// The toy's strength on each side (index into STRENGTHS).
     pub wise: [usize; 2],
+    /// When each side's strength was last changed.
+    pub wise_at: [f64; 2],
     pub lift: Option<Lift>,
     pub m: Match,
     pub rules: Rules,
@@ -180,8 +228,8 @@ pub const LESSONS: [([u8; 12], [u8; 2], Move, Move); 4] = [
     ),
 ];
 
-/// Seconds a seed takes to fall, at most (a long sowing goes faster).
-const DROP: f64 = 0.17;
+/// Seconds between seeds falling, an eighth note of the guitar's time (a long sowing goes twice as fast).
+pub const DROP: f64 = 0.22;
 /// The toy playing itself: a little quicker, a little varied.
 const ALONE: Strength = Strength {
     wander: 12,
@@ -205,6 +253,7 @@ impl Table {
             game,
             human: [false; 2],
             wise: [1, 1],
+            wise_at: [-10.0; 2],
             lift: None,
             m,
             rules,
@@ -333,6 +382,7 @@ impl Table {
             Spot::Strength(side) if !self.human[side as usize] => {
                 let w = &mut self.wise[side as usize];
                 *w = (*w + 1) % STRENGTHS.len();
+                self.wise_at[side as usize] = t;
                 self.events.push(Ev::Wise { side, level: *w });
                 if self.game.board().to_move == side {
                     self.search = None;
@@ -404,25 +454,35 @@ impl Table {
         };
         self.search = None;
         let n = s.drops.len().max(1);
-        let dt = (2.6 / n as f64).clamp(0.07, DROP);
+        let dt = if n <= 12 { DROP } else { DROP * 0.5 };
+        self.shown.gap = dt;
+        let mut steps = Vec::with_capacity(2 * n + 2 * s.captured.len() + 3);
         let mut at = self.t;
-        self.steps.push_back((at, Step::Scoop(s.from)));
-        at += 0.3;
+        steps.push((at, Step::Scoop(s.from)));
+        at += 0.35;
         for (i, &h) in s.drops.iter().enumerate() {
-            self.steps.push_back((at + i as f64 * dt, Step::Drop(h, i)));
+            let when = at + i as f64 * dt;
+            steps.push((when - 0.6 * dt, Step::Reach(h)));
+            steps.push((when, Step::Drop(h, i)));
         }
         at += (n - 1) as f64 * dt + 0.45;
         if s.forfeited {
             let last = *s.drops.last().unwrap_or(&s.from);
-            self.steps.push_back((at, Step::Forfeit(last)));
+            steps.push((at, Step::Forfeit(last)));
             at += 0.4;
         }
         for (i, &(h, _)) in s.captured.iter().enumerate() {
-            self.steps
-                .push_back((at + i as f64 * 0.32, Step::Take(h, i)));
+            let when = at + i as f64 * 0.34;
+            steps.push((when, Step::Take(h, i)));
+            steps.push((when + FLIGHT, Step::Land(h, i)));
         }
-        at += s.captured.len() as f64 * 0.32 + 0.2;
-        self.steps.push_back((at, Step::Settle));
+        if !s.captured.is_empty() {
+            at += (s.captured.len() - 1) as f64 * 0.34 + FLIGHT + 0.3;
+        }
+        steps.push((at, Step::Settle));
+        // in time order (a capture's landing comes after the next one is taken up)
+        steps.sort_by(|a, b| a.0.total_cmp(&b.0));
+        self.steps.extend(steps);
         if self.m.playing() {
             self.m.pass();
         }
@@ -522,16 +582,30 @@ impl Table {
                 break;
             }
             self.steps.pop_front();
-            let s = &mut self.shown;
+            self.run_step(step);
+        }
+    }
+
+    fn run_step(&mut self, step: Step) {
+        let s = &mut self.shown;
+        {
             match step {
                 Step::Scoop(h) => {
                     s.hand = s.houses[h];
                     s.houses[h] = 0;
                     s.over = h;
+                    s.from = h;
+                    s.moved_at = self.t;
+                    s.pass_to(side_of(h), self.t);
                     self.events.push(Ev::Scoop {
                         house: h,
                         seeds: s.hand,
                     });
+                }
+                Step::Reach(h) => {
+                    s.from = s.over;
+                    s.over = h;
+                    s.moved_at = self.t;
                 }
                 Step::Drop(h, nth) => {
                     s.hand = s.hand.saturating_sub(1);
@@ -549,15 +623,40 @@ impl Table {
                     let side = 1 - side_of(h);
                     let seeds = s.houses[h];
                     s.houses[h] = 0;
-                    s.stores[side as usize] = s.stores[side as usize].saturating_add(seeds);
-                    s.store_fresh[side as usize] = self.t;
                     s.taken[h] = self.t;
+                    let flying: u8 = s
+                        .flights
+                        .iter()
+                        .filter(|f| f.side == side)
+                        .map(|f| f.seeds)
+                        .sum();
+                    s.flights.push(Flight {
+                        house: h,
+                        seeds,
+                        side,
+                        at: self.t,
+                        slot: s.stores[side as usize].saturating_add(flying),
+                    });
                     self.events.push(Ev::Take {
                         house: h,
                         seeds,
                         side,
                         nth,
                     });
+                }
+                Step::Land(h, nth) => {
+                    if let Some(i) = s.flights.iter().position(|f| f.house == h) {
+                        let f = s.flights.remove(i);
+                        let st = &mut s.stores[f.side as usize];
+                        *st = st.saturating_add(f.seeds);
+                        s.store_fresh[f.side as usize] = self.t;
+                        self.events.push(Ev::Land {
+                            house: h,
+                            seeds: f.seeds,
+                            side: f.side,
+                            nth,
+                        });
+                    }
                 }
                 Step::Forfeit(h) => self.events.push(Ev::Forfeit { house: h }),
                 Step::Settle => {
@@ -566,8 +665,10 @@ impl Table {
                     s.houses = b.houses;
                     s.stores = b.stores;
                     s.hand = 0;
+                    s.flights.clear();
                     self.ready_at = self.t + 0.5;
-                    if self.status() == Status::Playing {
+                    if b.status(&self.rules) == Status::Playing {
+                        s.pass_to(b.to_move, self.t);
                         self.events.push(Ev::Turn { side: b.to_move });
                     }
                 }
@@ -624,12 +725,15 @@ impl Table {
         for (at, _) in self.steps.iter_mut() {
             *at += d;
         }
-        for f in self
-            .shown
+        let s = &mut self.shown;
+        for f in s
             .fresh
             .iter_mut()
-            .chain(self.shown.taken.iter_mut())
-            .chain(self.shown.store_fresh.iter_mut())
+            .chain(s.taken.iter_mut())
+            .chain(s.store_fresh.iter_mut())
+            .chain(self.wise_at.iter_mut())
+            .chain([&mut s.moved_at, &mut s.mover_at])
+            .chain(s.flights.iter_mut().map(|f| &mut f.at))
         {
             *f += d;
         }

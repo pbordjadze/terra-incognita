@@ -1,9 +1,10 @@
 //! Where everything lies on the cloth. The board's frame is the south player's: x across from their left,
 //! y from their edge toward the north player's, in points, over the whole screen; the north player's half
-//! is the same turned half round. The cloth is ruled in squares a unit wide: the twelve houses in two rows
-//! across the middle with a narrow band between them, behind each row the player's store (a panel four
-//! squares by two, holding the 25 seeds that win) and the computer's square (the mate masie stamps of its
-//! strength), and every other square printed with the 1817 cloth's symbols.
+//! is the same turned half round. The cloth is ruled in squares a unit wide, the game filling the middle:
+//! the twelve houses in two rows across it, each a panel a square wide and `HOUSE` squares deep, with a
+//! narrow band between the rows; behind each row the player's store (a panel four squares by two, holding
+//! the 25 seeds that win) and the toy's seat (a panel a square by two, the toy's player printed in it with
+//! the mate masie of its strength), and every other square printed with the 1817 cloth's symbols.
 
 use crate::print::Place;
 use toy_kit::seats::Seats;
@@ -29,6 +30,8 @@ pub struct Layout {
     pub x0: f64,
     /// The band between the rows (points deep).
     pub band: f64,
+    /// A house's depth (points).
+    pub hd: f64,
     pub place: Place,
     /// Pixels a point.
     pub ppp: f64,
@@ -36,6 +39,9 @@ pub struct Layout {
 
 /// How the store's 25 places are laid: five across, five deep.
 pub const STORE_ACROSS: usize = 5;
+
+/// A house's depth, in squares.
+pub const HOUSE: f64 = 2.6;
 
 impl Layout {
     pub fn new(seats: &Seats, ppp: f64) -> Layout {
@@ -51,13 +57,17 @@ impl Layout {
             ey: [(ey[0] - o[0]) * ppp, (ey[1] - o[1]) * ppp],
         };
         let (w, d) = (w.max(1.0), d.max(1.0));
-        let u = (w / 6.7).min(d / 12.0).max(1.0);
+        // six houses across with a little cloth each side; deep enough for both halves' houses, stores and
+        // a row of the cloth behind them
+        let deep = if seats.len() > 1 { 2.0 } else { 1.0 } * (0.25 + HOUSE + 2.0 + 0.45);
+        let u = (w / 6.6).min(d / deep).max(1.0);
         Layout {
             w,
             d,
             u,
             x0: (w - 6.0 * u) * 0.5,
-            band: 0.42 * u,
+            band: 0.5 * u,
+            hd: HOUSE * u,
             place,
             ppp,
         }
@@ -72,10 +82,20 @@ impl Layout {
         }
     }
 
-    /// The south side's ruled line `j` (0 the houses' near edge to the band, then one a square toward the
-    /// edge).
+    /// The south side's ruled line `j`: 0 the houses' near edge to the band, 1 their far edge (a fraction
+    /// between is that far into a house), then one a square toward the player's edge.
     pub fn rule(&self, j: f64) -> f64 {
-        self.d * 0.5 - self.band * 0.5 - j * self.u
+        let near = self.d * 0.5 - self.band * 0.5;
+        if j <= 1.0 {
+            near - j * self.hd
+        } else {
+            near - self.hd - (j - 1.0) * self.u
+        }
+    }
+
+    /// The rows of squares from the houses' far edge out past the player's edge.
+    pub fn reach(&self) -> i64 {
+        ((self.rule(1.0) / self.u).ceil() as i64 + 2).max(2)
     }
 
     /// The middle of house `h`.
@@ -88,19 +108,24 @@ impl Layout {
     /// Place `i` (0 to 24, and on past for more than 25) of `side`'s store.
     pub fn slot(&self, side: u8, i: usize) -> [f64; 2] {
         let (c, r) = (i % STORE_ACROSS, i / STORE_ACROSS);
-        let pitch = [4.0 * self.u / STORE_ACROSS as f64, 2.0 * self.u / 5.0];
+        let pitch = [4.0 * self.u / STORE_ACROSS as f64, 1.84 * self.u / 5.0];
         // a sixth row and on squeezes in for a game that runs past 25
         let r = r as f64 + if r >= 5 { -4.5 } else { 0.0 };
         let q = [
             self.x0 + self.u + (c as f64 + 0.5) * pitch[0],
-            self.rule(1.0) - (r + 0.5) * pitch[1],
+            self.rule(1.0) - 0.08 * self.u - (r + 0.5) * pitch[1],
         ];
         self.turn(side, q)
     }
 
-    /// The middle of `side`'s computer square.
+    /// The middle of `side`'s seat (the toy's player, when the toy plays it).
     pub fn strength(&self, side: u8) -> [f64; 2] {
-        self.turn(side, [self.x0 + 5.5 * self.u, self.rule(1.5)])
+        self.turn(side, [self.x0 + 5.5 * self.u, self.rule(2.0)])
+    }
+
+    /// The middle of `side`'s store.
+    pub fn store(&self, side: u8) -> [f64; 2] {
+        self.turn(side, [self.x0 + 3.0 * self.u, self.rule(2.0)])
     }
 
     /// A screen point (points) in the board's frame.
@@ -129,12 +154,12 @@ impl Layout {
         let side = u8::from(q[1] > self.d * 0.5);
         let s = self.turn(side, q);
         let col = ((s[0] - self.x0) / self.u).floor();
-        let row = (self.rule(0.0) - s[1]) / self.u;
+        let into = self.rule(0.0) - s[1];
         // a finger a little into the band still means the house beside it
-        if (0.0..6.0).contains(&col) && (-0.45..1.0).contains(&row) {
+        if (0.0..6.0).contains(&col) && (-0.25 * self.u..self.hd).contains(&into) {
             return Spot::House(side as usize * 6 + col as usize);
         }
-        if col == 5.0 && (1.0..2.0).contains(&row) {
+        if col == 5.0 && (self.hd..self.hd + 2.0 * self.u).contains(&into) {
             return Spot::Strength(side);
         }
         Spot::Side(side)

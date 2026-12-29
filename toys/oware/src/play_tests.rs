@@ -134,7 +134,8 @@ fn the_shown_board_is_the_game_once_a_sowing_settles() {
         }
         let all: u32 = tb.shown.houses.iter().map(|&h| h as u32).sum::<u32>()
             + tb.shown.stores.iter().map(|&h| h as u32).sum::<u32>()
-            + tb.shown.hand as u32;
+            + tb.shown.hand as u32
+            + tb.shown.flights.iter().map(|f| f.seeds as u32).sum::<u32>();
         assert_eq!(all, 48);
     }
 }
@@ -186,4 +187,61 @@ fn a_switched_rule_sets_out_its_lesson_and_plays_it() {
     run(&mut tb, t, 4.0);
     assert_eq!(tb.game.moves.first(), Some(&Move(5)));
     assert_eq!(tb.game.board().stores[0], 13);
+}
+
+#[test]
+fn captured_seeds_fly_and_land_in_the_store_before_the_turn_passes() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.lesson(1, true);
+    let before = tb.shown.stores[0];
+    let (mut t, mut flew, mut landed) = (0.0, false, false);
+    while t < 8.0 {
+        t += 1.0 / 60.0;
+        tb.update(t, crate::SLICE);
+        if !tb.shown.flights.is_empty() {
+            flew = true;
+            // a store holds only the seeds that have come down
+            assert!(tb.shown.stores[0] < before + 7);
+        }
+        landed |= tb
+            .events
+            .iter()
+            .any(|e| matches!(e, Ev::Land { side: 0, .. }));
+        if flew && !tb.busy() {
+            break;
+        }
+    }
+    assert!(flew && landed);
+    assert_eq!(tb.shown.stores[0], before + 7);
+    assert_eq!(tb.shown.mover, 1);
+}
+
+#[test]
+fn the_mover_shown_is_the_side_to_move_once_a_sowing_settles() {
+    let mut tb = Table::new(Rules::ABAPA);
+    let mut t = 0.0;
+    for _ in 0..20 {
+        t = run(&mut tb, t, 0.7);
+        if !tb.busy() && tb.status() == Status::Playing {
+            assert_eq!(tb.shown.mover, tb.game.board().to_move);
+        }
+    }
+}
+
+#[test]
+fn the_hand_reaches_each_house_before_its_seed_falls() {
+    let mut tb = Table::new(Rules::ABAPA);
+    let t = run(&mut tb, 0.0, 0.1);
+    tb.down(0, Spot::House(2), 1, t);
+    tb.up(1, Spot::House(2), false, t + 0.1);
+    let mut t = t + 0.1;
+    while t < 4.0 {
+        t += 1.0 / 120.0;
+        tb.update(t, crate::SLICE);
+        for e in std::mem::take(&mut tb.events) {
+            if let Ev::Drop { house, .. } = e {
+                assert_eq!(tb.shown.over, house);
+            }
+        }
+    }
 }

@@ -12,8 +12,10 @@ pub mod draw;
 pub mod engine;
 pub mod game;
 pub mod layout;
+pub mod marks;
 pub mod play;
 pub mod print;
+pub mod seeds;
 pub mod sound;
 pub mod stamps;
 
@@ -89,9 +91,12 @@ impl Oware {
         if self.still {
             p.stray = 0.0;
         }
-        draw::grid(&mut p, &self.layout);
-        draw::fillers(&mut p, &self.layout, &mut self.cuts);
-        draw::game(&mut p, &self.layout, &self.table, self.t);
+        let look = draw::Look::of(&self.table, self.t);
+        let l = &self.layout;
+        draw::grid(&mut p, l, &look);
+        draw::fillers(&mut p, l, &look, &mut self.cuts);
+        marks::marks(&mut p, l, &self.table, &look, self.t, &mut self.cuts);
+        seeds::game(&mut p, l, &self.table, &look, self.t, &mut self.cuts);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -124,12 +129,16 @@ impl Oware {
                     x: x_of(house),
                     seeds,
                 },
-                Ev::Take {
-                    house, seeds, nth, ..
+                Ev::Take { house, seeds, .. } => Hit::Take {
+                    x: x_of(house),
+                    seeds,
+                },
+                Ev::Land {
+                    side, seeds, nth, ..
                 } => {
                     ctx.haptic();
-                    Hit::Take {
-                        x: x_of(house),
+                    Hit::Land {
+                        x: if side == 0 { 0.2 } else { -0.2 },
                         seeds,
                         nth: nth as u8,
                         mv,
@@ -325,10 +334,10 @@ impl Toy for Oware {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Oware abapa, as Kumasi plays it. The seeds of a house are sown one by one, counter-clockwise.",
+            "Oware abapa, as Kumasi plays it. Lift a house on your side: its seeds are sown one by one, counter-clockwise. The darker half is to move.",
             "A last seed making two or three on the far side takes them, and the houses behind while they hold two or three. 25 wins.",
             "The rules are above.",
-            "Touch your side to play the toy, or a friend across the table. Tap the toy's square to make it wiser.",
+            "Touch a house to sit down on that side; a friend sits across. The figure on a stool is the toy: tap it for more wisdom knots, one to three.",
         ]))
     }
 
