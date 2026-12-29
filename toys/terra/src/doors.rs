@@ -383,8 +383,8 @@ impl Life {
         }
     }
 
-    /// A stopped spin's thread from the finger to the light it picked: drawn out over a quarter second, then
-    /// fading over the next.
+    /// A stopped spin's thread from the finger to the light it picked: drawn out over a quarter second, held,
+    /// then fading by a second and a half.
     fn paint_thread(&self, p: &mut Painter, globe: &Globe, t: f64, k: f64, fade: f64) {
         let Some((from, i, t0)) = self.thread else {
             return;
@@ -392,20 +392,23 @@ impl Life {
         let u = t - t0;
         let (a, fa) = globe.project(from);
         let (b, fb) = self.spot(globe, i);
-        if !(0.0..1.0).contains(&u) || fa <= 0.0 || fb <= 0.0 {
+        if !(0.0..1.5).contains(&u) || fa <= 0.0 || fb <= 0.0 {
             return;
         }
         let grow = smooth(0.0, 0.25, u);
         let end = [a[0] + (b[0] - a[0]) * grow, a[1] + (b[1] - a[1]) * grow];
-        let al = ((1.0 - smooth(0.35, 1.0, u)) * 0.8 * fade) as f32;
+        let al = ((1.0 - smooth(0.8, 1.5, u)) * fade) as f32;
         let c = self.doors[i].tint;
         let px = |q: [f64; 2]| [(q[0] * k) as f32, (q[1] * k) as f32];
+        // (its colour laid over the ground, so it reads on pale ice as on the sea, with a soft glow along it)
+        let kf = k as f32;
+        p.line(px(a), px(end), 1.3 * kf, 0.8, [c[0], c[1], c[2], 0.95 * al]);
         p.glow(
             px(a),
             px(end),
-            1.2 * k as f32,
-            3.0 * k as f32,
-            [c[0], c[1], c[2], al],
+            2.0 * kf,
+            3.0 * kf,
+            [c[0], c[1], c[2], 0.35 * al],
         );
     }
 

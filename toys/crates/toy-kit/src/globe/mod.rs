@@ -692,9 +692,11 @@ impl Hand {
             // as at 120)
             let along = (1.0 - (-self.decay * dt).exp()) / self.decay;
             cam = if self.decay == FREE_SPIN_DECAY && disc.r > 0.0 {
-                // a free spin turns about the poles, as a desk globe does: north stays where it is
+                // a free spin turns about the poles, as a desk globe does, and stands it upright as it goes
+                let roll = (cam.roll + 180.0).rem_euclid(360.0) - 180.0;
                 Camera {
                     lon: cam.lon - (self.spin.0 * along / disc.r).to_degrees(),
+                    roll: roll * (-4.0 * dt).exp(),
                     ..cam
                 }
             } else {
