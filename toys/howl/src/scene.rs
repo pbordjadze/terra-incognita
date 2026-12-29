@@ -263,12 +263,14 @@ fn naturalist(out: &mut Vec<Dab>, l: &Layout, night: &Night, k: f32) {
 fn far_pack(s: &mut Strokes, night: &Night, l: &Layout, k: f32, drawing: i64) {
     let n = (night.listening.ceil() as usize).min(crate::pack::FAR);
     let pitch = |p: f32| l.pitch_y(p);
-    let len = 0.085 * k;
+    // (smaller on a tall glass, where the far shore lies behind the point)
+    let len = if l.wide { 0.085 } else { 0.05 } * k;
+    let spread = if l.wide { 0.06 } else { 0.05 };
     for i in 0..n {
         let f = i as f32;
         let a = (night.listening - f).clamp(0.0, 1.0);
         let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-        let x = l.far[0] + side * (f * 0.5).ceil() * 0.06 * l.w;
+        let x = l.far[0] + side * (f * 0.5).ceil() * spread * l.w;
         let foot = [x, l.far[1] + 0.006 * k * (f % 3.0)];
         let voice = night.far.get(i).map(|(v, _)| v);
         let lift = voice.map_or(0.0, |v| v.level);
