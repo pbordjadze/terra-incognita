@@ -5,11 +5,14 @@
 use crate::pen::{local, rgb, Pen};
 use crate::sky::{World, SEG};
 
-/// Each player's paper and manja.
-pub const PAPER: [[f32; 4]; 2] = [rgb(214, 42, 112), rgb(244, 178, 32)];
-pub const MARK: [[f32; 4]; 2] = [rgb(250, 196, 48), rgb(28, 112, 72)];
-pub const MANJA: [[f32; 4]; 2] = [rgb(150, 20, 60), rgb(24, 90, 52)];
-const KURTA: [[f32; 4]; 2] = [rgb(226, 92, 132), rgb(236, 160, 50)];
+/// Each player's colour: their kurta, their kite's paper, their score's kites, all one dye (rani pink,
+/// saffron); the kite's small patch and tail in cream; their manja dyed a darker shade of the same.
+pub const PAPER: [[f32; 4]; 2] = [rgb(222, 48, 120), rgb(246, 150, 22)];
+pub const MARK: [[f32; 4]; 2] = [rgb(250, 238, 216), rgb(250, 238, 216)];
+pub const MANJA: [[f32; 4]; 2] = [rgb(160, 22, 78), rgb(176, 86, 8)];
+const KURTA: [[f32; 4]; 2] = PAPER;
+/// The fighting kites' spine (points).
+pub const KITE: f64 = 70.0;
 const SKIN: [f32; 4] = rgb(150, 92, 60);
 const HAIR: [f32; 4] = rgb(34, 24, 22);
 const CAP: [[f32; 4]; 2] = [rgb(244, 240, 228), rgb(70, 52, 130)];
@@ -35,6 +38,10 @@ pub struct Flier {
     pub held: bool,
     /// The spool's turn (radians).
     pub spool: f64,
+    /// Seconds since this flier's last round won (or the match).
+    pub joy: f64,
+    /// The match is theirs.
+    pub champion: bool,
 }
 
 /// One drawing: everything the cels show.
@@ -54,6 +61,24 @@ pub struct Drawing {
     pub dropped: [Option<([[f64; 2]; SEG + 1], f64)>; 2],
     /// How long the wind has been gone (0 blowing .. 1 calm a while).
     pub calm: f64,
+    /// Seconds since each seat's newest score kite went up.
+    pub filled: [f64; 2],
+    /// The last cut's puff of glass and paper.
+    pub puff: Option<Puff>,
+    /// Each half's thumb (world), when one is down.
+    pub grips: [Option<[f64; 2]>; 2],
+    /// How plainly each half asks to be held (0..1): no one's thumb is on it.
+    pub cue: [f64; 2],
+    /// The match won: by whom, and how long ago.
+    pub party: Option<(usize, f64)>,
+}
+
+/// A line parting: where, how long ago, and whose.
+#[derive(Clone, Copy, Debug)]
+pub struct Puff {
+    pub at: [f64; 2],
+    pub age: f64,
+    pub seat: usize,
 }
 
 impl Default for Drawing {
@@ -68,6 +93,11 @@ impl Default for Drawing {
             t: 0.0,
             calm: 0.0,
             dropped: [None; 2],
+            filled: [9.0; 2],
+            puff: None,
+            grips: [None; 2],
+            cue: [0.0; 2],
+            party: None,
         }
     }
 }
@@ -88,16 +118,14 @@ pub fn patang(
     let q = |u: f64, v: f64| local(at, right, up, u * s, v * s);
     let (top, rt, bot, lt) = (q(0.0, 0.5), q(0.52, 0.04), q(0.0, -0.5), q(-0.52, 0.04));
     p.paint(&[top, rt, bot, lt], paper);
-    // the upper half in the second colour, as many patang are pasted
-    p.paint(&[top, rt, q(0.0, 0.04), lt], mark);
-    // a round patch of the first colour on it
+    // a round patch (a chand) of the second colour pasted on it, small, so the paper's dye leads
     let c = q(0.0, 0.2);
     let mut disc = [[0.0; 2]; 10];
     for (i, d) in disc.iter_mut().enumerate() {
         let a = i as f64 / 10.0 * std::f64::consts::TAU;
-        *d = local(c, right, up, a.cos() * s * 0.11, a.sin() * s * 0.11);
+        *d = local(c, right, up, a.cos() * s * 0.12, a.sin() * s * 0.12);
     }
-    p.paint(&disc, paper);
+    p.paint(&disc, mark);
     // the tail: a small triangle pasted at the foot
     let tail = [bot, q(0.13, -0.66), q(-0.13, -0.66)];
     p.paint(&tail, mark);
@@ -121,14 +149,16 @@ pub fn patang(
 }
 
 /// The far level: other people's kites over the city on both sides, and black kites circling.
-pub fn far(p: &mut Pen, w: &World, t: f64, calm: f64) {
+pub fn far(p: &mut Pen, w: &World, d: &Drawing) {
+    let (t, calm) = (d.t, d.calm);
     p.boil = 0.25;
+    // the neighbours' kites, in every colour but the two players' own
     let colours = [
-        (rgb(236, 120, 150), rgb(250, 230, 200)),
-        (rgb(120, 70, 160), rgb(240, 200, 60)),
-        (rgb(40, 120, 170), rgb(240, 240, 230)),
-        (rgb(230, 90, 40), rgb(40, 60, 120)),
-        (rgb(60, 150, 90), rgb(236, 120, 150)),
+        (rgb(60, 120, 168), rgb(240, 240, 230)),
+        (rgb(112, 76, 150), rgb(236, 230, 214)),
+        (rgb(236, 234, 222), rgb(52, 110, 160)),
+        (rgb(58, 132, 92), rgb(240, 236, 220)),
+        (rgb(84, 80, 130), rgb(200, 220, 236)),
     ];
     for seat in 0..2 {
         for (k, &(a, b)) in colours.iter().enumerate() {
@@ -147,15 +177,37 @@ pub fn far(p: &mut Pen, w: &World, t: f64, calm: f64) {
             patang(p, at, nose, s, a, b, 0.5);
         }
     }
-    // the black kites over the city, circling on a thermal
-    for k in 0..3 {
-        let a = t * 0.35 + k as f64 * 2.1;
+    // the black kites over the city, circling on a thermal; a line parting near them scatters them, and
+    // they come back to it
+    for k in 0..4 {
+        let a = t * 0.35 + k as f64 * 1.6;
         let c = [
-            w.across * (0.3 + 0.2 * k as f64),
-            w.deep * (0.47 + 0.03 * k as f64),
+            w.across * (0.25 + 0.17 * k as f64),
+            w.deep * (0.44 + 0.04 * k as f64),
         ];
-        let at = [c[0] + 46.0 * a.cos(), c[1] + 20.0 * a.sin()];
-        bird(p, at, a + std::f64::consts::FRAC_PI_2, t * 3.0 + k as f64);
+        let mut at = [c[0] + 46.0 * a.cos(), c[1] + 20.0 * a.sin()];
+        let mut heading = a + std::f64::consts::FRAC_PI_2;
+        let mut flap = t * 3.0 + k as f64;
+        if let Some(puff) = d.puff.filter(|p| p.age < 4.0) {
+            let off = [at[0] - puff.at[0], at[1] - puff.at[1]];
+            let r = off[0].hypot(off[1]).max(20.0);
+            // out fast, then a slow drift home
+            let e = (puff.age * 5.0).min(1.0) * (1.0 - (puff.age / 4.0)).powi(2);
+            let push = 150.0 * e;
+            at = [at[0] + off[0] / r * push, at[1] + off[1] / r * push];
+            if puff.age < 2.0 {
+                heading = off[0].atan2(off[1]);
+                flap = t * 14.0 + k as f64;
+            }
+        }
+        bird(p, at, heading, flap);
+    }
+}
+
+/// The far level's last: the neighbours' kites over the match's winner.
+pub fn far_party(p: &mut Pen, w: &World, d: &Drawing) {
+    if let Some((seat, age)) = d.party {
+        crate::beat::party(p, w, seat, age);
     }
 }
 
@@ -185,39 +237,68 @@ pub fn fliers(p: &mut Pen, w: &World, d: &Drawing) {
     p.boil = 0.3;
     for seat in 0..2 {
         flier(p, w, seat, &d.fliers[seat]);
-        for &(at, won) in &d.tally[seat] {
+        let won = d.tally[seat].iter().filter(|m| m.1).count();
+        for (j, &(at, filled)) in d.tally[seat].iter().enumerate() {
             let nose = if seat == 0 { 0.0 } else { std::f64::consts::PI };
-            // a fresh kite for each round won, leaning on the parapet; the rounds to come, blank paper
-            if won {
-                patang(p, at, nose + 0.15, 24.0, PAPER[seat], MARK[seat], 1.1);
+            // a fresh kite for each round won, leaning on the parapet; the rounds to come, blank paper.
+            // The one just won lands with a bounce.
+            if filled {
+                let age = if j + 1 == won { d.filled[seat] } else { 9.0 };
+                let k = if age < 0.15 {
+                    age / 0.15 * 1.9
+                } else {
+                    1.0 + 0.9 * (-(age - 0.15) * 5.0).exp()
+                };
+                let sway = 0.15 + 0.4 * (-(age * 3.0)).exp() * (age * 16.0).sin();
+                patang(p, at, nose + sway, TALLY * k, PAPER[seat], MARK[seat], 1.3);
             } else {
                 let blank = rgb(246, 240, 226);
-                patang(p, at, nose + 0.15, 24.0, blank, blank, 1.0);
+                patang(p, at, nose + 0.15, TALLY, blank, blank, 1.0);
             }
         }
     }
 }
 
+/// The score's kites on the parapet (spine, points).
+pub const TALLY: f64 = 36.0;
+
+/// Where on their roof (shares of across) the flier stands and their helper.
+const STANDS: f64 = 0.5;
+const HELPER: f64 = 0.71;
+
+/// How high a happy flier hops (points).
+fn hop(f: &Flier) -> f64 {
+    if f.champion {
+        10.0 * (f.joy * 7.0).sin().abs()
+    } else if f.cheer > 0.0 {
+        9.0 * (f.joy * 9.0).sin().abs() * (-f.joy * 1.2).exp()
+    } else {
+        0.0
+    }
+}
+
 fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
-    let x0 = w.across * 0.46;
-    let q = |x: f64, y: f64| w.of_seat(seat, [x, y]);
+    let x0 = w.across * STANDS;
+    let hy = hop(f);
+    let q = |x: f64, y: f64| w.of_seat(seat, [x, y + hy]);
     let lean = if f.held { 2.5 } else { 0.0 };
     let sh = w.deep * 0.082;
     helper(p, w, seat, f);
     // the kurta, from behind, cut off by the screen's edge, its shoulders rounded
     let body = [
-        q(x0 - 23.0, -4.0),
-        q(x0 + 23.0, -4.0),
+        q(x0 - 23.0, -4.0 - hy),
+        q(x0 + 23.0, -4.0 - hy),
         q(x0 + 22.0 + lean, sh - 8.0),
         q(x0 + 17.0 + lean, sh),
         q(x0 - 17.0 + lean, sh),
         q(x0 - 22.0 + lean, sh - 8.0),
     ];
-    // the arms behind the body first: the one that pulls line in, or both up for a won round
+    // the arms behind the body first: the one that pulls line in, or flung high for a won round
     let other = q(x0 - 17.0 + lean, sh - 4.0);
-    if f.cheer > 0.0 {
-        let up = q(x0 - 30.0, sh + 46.0 + 8.0 * f.cheer);
-        arm(p, other, q(x0 - 34.0, sh + 20.0), up, KURTA[seat]);
+    if f.cheer > 0.0 || f.champion {
+        let wave = 6.0 * (f.joy * 6.0).sin();
+        let up = q(x0 - 30.0 + wave, sh + 62.0);
+        arm(p, other, q(x0 - 38.0, sh + 26.0), up, KURTA[seat]);
     } else {
         let low = -f.cheer * 10.0;
         arm(
@@ -229,7 +310,7 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
         );
     }
     p.shape(&body, KURTA[seat], 1.3);
-    // a fold down the back, and the hem's border
+    // a fold down the back
     p.line(
         q(x0 + lean * 0.5, sh - 6.0),
         q(x0 + 1.0, w.deep * 0.012),
@@ -271,34 +352,38 @@ fn flier(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
 }
 
 /// The helper who holds the spool (the charkhi) beside the flier: a small child, the spool on its two
-/// handles turning as line runs off it or back.
+/// handles turning as line runs off it or back; for a won match, the spool held up high.
 fn helper(p: &mut Pen, w: &World, seat: usize, f: &Flier) {
-    let x0 = w.across * 0.75;
-    let q = |x: f64, y: f64| w.of_seat(seat, [x, y]);
+    let x0 = w.across * HELPER;
+    let hy = if f.champion { hop(f) * 0.8 } else { 0.0 };
+    let q = |x: f64, y: f64| w.of_seat(seat, [x, y + hy]);
     let sh = w.deep * 0.05;
+    let shirt = rgb(240, 232, 214);
     let body = [
-        q(x0 - 13.0, -4.0),
-        q(x0 + 13.0, -4.0),
+        q(x0 - 13.0, -4.0 - hy),
+        q(x0 + 13.0, -4.0 - hy),
         q(x0 + 11.0, sh),
         q(x0 - 11.0, sh),
     ];
-    p.shape(&body, rgb(240, 232, 214), 1.1);
+    p.shape(&body, shirt, 1.1);
     p.disc(q(x0, sh + 10.0), 10.0, HAIR, 1.1);
-    // the spool, held up in front at the chest: seen end on, its rim and spokes turning
-    let c = q(x0 - 20.0, sh + 8.0);
+    // the spool, held up in front at the chest (overhead for a won match): seen end on, its rim and
+    // spokes turning
+    let c = if f.champion {
+        q(x0 - 6.0, sh + 40.0)
+    } else {
+        q(x0 - 20.0, sh + 8.0)
+    };
     p.disc(c, 9.0, BAMBOO, 1.0);
     p.disc(c, 6.0, MANJA[seat], 0.0);
     for k in 0..4 {
         let a = f.spool + k as f64 * std::f64::consts::FRAC_PI_2;
         p.line(c, [c[0] + a.cos() * 9.0, c[1] + a.sin() * 9.0], 0.9);
     }
-    arm(
-        p,
-        q(x0 - 9.0, sh - 4.0),
-        q(x0 - 14.0, sh - 10.0),
-        c,
-        rgb(240, 232, 214),
-    );
+    arm(p, q(x0 - 9.0, sh - 4.0), q(x0 - 14.0, sh - 10.0), c, shirt);
+    if f.champion {
+        arm(p, q(x0 + 9.0, sh - 4.0), q(x0 + 6.0, sh + 22.0), c, shirt);
+    }
     // the line from the spool up to the flier's hand
     p.line_c(c, f.hand, 0.7, MANJA[seat]);
 }
@@ -326,8 +411,9 @@ fn arm(p: &mut Pen, a: [f64; 2], b: [f64; 2], c: [f64; 2], sleeve: [f32; 4]) {
 }
 
 /// The top level: the two lines and the two kites on them, and the glass's bite where they cross.
-pub fn fight(p: &mut Pen, d: &Drawing) {
+pub fn fight(p: &mut Pen, w: &World, d: &Drawing) {
     p.boil = 0.35;
+    crate::beat::ties(p, w, d);
     for i in 0..2 {
         let pts = &d.lines[i];
         let mut c = MANJA[i];
@@ -372,6 +458,6 @@ pub fn fight(p: &mut Pen, d: &Drawing) {
     }
     for i in 0..2 {
         let k = &d.kites[i];
-        patang(p, k.p, k.nose, 46.0, PAPER[i], MARK[i], 1.4);
+        patang(p, k.p, k.nose, KITE, PAPER[i], MARK[i], 1.6);
     }
 }

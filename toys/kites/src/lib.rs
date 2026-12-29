@@ -10,6 +10,7 @@
 //! at a time, twelve drawings a second each held for two frames, then printed (`camera.wgsl`). The sound is
 //! the roof's (`sound.rs`).
 
+pub mod beat;
 pub mod board;
 pub mod cel;
 pub mod fill;
@@ -38,6 +39,8 @@ const DRAWINGS: f64 = 12.0;
 const FRAMES: f64 = 24.0;
 /// A half left alone this long flies itself again (s).
 const LEFT_ALONE: f64 = 2.5;
+/// How far ahead of the thumb its kite flies (a share of the whole depth).
+pub const LEAD: f64 = 0.16;
 
 const CAMERA: &str = include_str!("camera.wgsl");
 
@@ -68,6 +71,12 @@ pub struct Kites {
     lengths: [f64; 2],
     spool: [f64; 2],
     calm: f64,
+    /// the last cut: where, when, whose
+    puff: Option<([f64; 2], f64, usize)>,
+    /// when each seat last won a round (s)
+    joy: [f64; 2],
+    /// how plainly each half asks to be held (0..1)
+    cue: [f64; 2],
     sound: sound::Sound,
     painter: Painter,
     fill: Fill,
@@ -117,16 +126,16 @@ impl Kites {
         self.seats.seat(0).to_screen(w)
     }
 
-    /// Where a finger in seat `i` at screen point `p` sends that seat's kite: the half is a map of the whole
-    /// sky, from the player's own roof (near their edge) to the other's (at the middle).
+    /// Where a finger in seat `i` at screen point `p` sends that seat's kite: straight ahead of the thumb,
+    /// a short way out from it toward the other roof (`LEAD`), so the kite flies just beyond the thumb.
     fn aim_of(&self, i: usize, p: [f64; 2]) -> [f64; 2] {
         let seat = self.seats.seat(i);
         let q = seat.to_local(p);
-        let [across, deep] = seat.size();
+        let across = seat.size()[0];
         let w = self.world();
-        let f = (q[1] / deep.max(1.0)).clamp(0.0, 1.0);
+        let y = (q[1] / w.deep + LEAD).clamp(0.24, 0.76);
         let x = q[0].clamp(0.0, across);
-        w.of_seat(i, [x, w.deep * (0.24 + 0.52 * f)])
+        w.of_seat(i, [x, w.deep * y])
     }
 
     fn rebuild(&mut self, ctx: &mut Ctx) {
@@ -164,12 +173,12 @@ impl Kites {
                 rounds::Event::Point(Outcome::Seat(s)) => {
                     self.cheer[s.min(1)] = 1.0;
                     self.cheer[1 - s.min(1)] = -1.0;
+                    self.joy[s.min(1)] = t;
                 }
                 rounds::Event::Won(_) => self.sound.hit(sound::Hit::Won),
                 _ => {}
             }
         }
-        let _ = t;
     }
 
     /// Who flies each kite now: a finger, the pilot, or no one (a slack line).
@@ -199,6 +208,9 @@ impl Kites {
                 Event::Cross => self.sound.hit(sound::Hit::Cross),
                 Event::Cut(i) => {
                     cut[i] = true;
+                    if let Some(at) = self.sky.last_cut {
+                        self.puff = Some((at, t, i));
+                    }
                     self.sound.hit(sound::Hit::Snap);
                     self.sound.hit(sound::Hit::Shout {
                         near: if self.m.playing() { 1.0 } else { 0.4 },
@@ -274,30 +286,66 @@ impl Kites {
             d.lines[i] = k.line.pts;
             d.dropped[i] = k.dropped;
             d.worn[i] = k.line.here();
+            let champion = matches!(
+                self.m.stage(),
+                Stage::Won { outcome: Outcome::Seat(s), .. } if s == i
+            );
+            let joy = match self.m.stage() {
+                Stage::Won { for_s, .. } if champion => for_s,
+                _ => (self.t - self.joy[i]).min(600.0),
+            };
             d.fliers[i] = Flier {
                 hand: w.hand(i),
                 tug: self.tug[i],
                 cheer: self.cheer[i],
                 held: self.fingers[i].is_some(),
                 spool: self.spool[i],
+                joy,
+                champion,
             };
+            d.filled[i] = (self.t - self.joy[i]).min(9.0);
+            d.grips[i] = self.fingers[i].map(|f| self.seats.seat(0).to_local(f.at));
+            d.cue[i] = self.cue[i];
             let seat = self.seats.seat(i);
             let marks = rounds::tally(
                 seat,
                 self.m.scores().get(i).copied().unwrap_or(0),
                 self.m.rules().first_to,
                 w.deep * 0.072,
-                30.0,
+                cel::TALLY,
             );
-            // along the parapet to the player's left, clear of the flier and the spool
-            let shift = if i == 0 { -0.22 } else { 0.22 } * w.across;
+            // along the parapet to the player's left, clear of the flier, the spool and both corners
+            let shift = if i == 0 { -0.235 } else { 0.235 } * w.across;
             let s0 = self.seats.seat(0);
             for (j, mk) in marks.iter().take(3).enumerate() {
                 let at = s0.to_local(mk.at);
                 d.tally[i][j] = ([at[0] + shift, at[1]], mk.won);
             }
         }
+        d.puff = self.puff.map(|(at, t0, seat)| cel::Puff {
+            at,
+            age: self.t - t0,
+            seat,
+        });
+        if let Stage::Won {
+            outcome: Outcome::Seat(s),
+            for_s,
+        } = self.m.stage()
+        {
+            d.party = Some((s.min(1), for_s));
+        }
         d
+    }
+
+    /// Each half asks to be held while no thumb is on it (and not while a result stands).
+    fn ask(&mut self, t: f64, dt: f64) {
+        let standing = matches!(self.m.stage(), Stage::Point { .. } | Stage::Won { .. });
+        for i in 0..2 {
+            let want = self.fingers[i].is_none() && t - self.touched[i] > 1.0 && !standing;
+            let to = if want { 1.0 } else { 0.0 };
+            let step = dt * if want { 1.5 } else { 6.0 };
+            self.cue[i] += (to - self.cue[i]).clamp(-step, step);
+        }
     }
 
     fn draw_sheet(&mut self, ctx: &mut Ctx) {
@@ -328,7 +376,7 @@ impl Kites {
         self.sheet.clear(&mut enc);
         self.board.composite(&mut enc, &self.sheet.view);
         let seed = if self.still { 5 } else { self.drawing as u64 };
-        for level in 0..3 {
+        for level in 0..4 {
             let mut p = Pen {
                 f,
                 fill: &mut self.fill,
@@ -338,9 +386,18 @@ impl Kites {
                 ink_c: cel::INK,
             };
             match level {
-                0 => cel::far(&mut p, &w, self.pose.t, self.pose.calm),
+                0 => {
+                    cel::far(&mut p, &w, &self.pose);
+                    cel::far_party(&mut p, &w, &self.pose);
+                }
                 1 => cel::fliers(&mut p, &w, &self.pose),
-                _ => cel::fight(&mut p, &self.pose),
+                2 => cel::fight(&mut p, &w, &self.pose),
+                // the puff on a level of its own, over the kites' ink
+                _ => {
+                    if let Some(u) = &self.pose.puff {
+                        beat::puff(&mut p, u);
+                    }
+                }
             }
             self.fill
                 .render(&ctx.gpu, &mut enc, &self.sheet.view, self.size, None);
@@ -388,6 +445,9 @@ impl Toy for Kites {
             lengths: [0.0; 2],
             spool: [0.0; 2],
             calm: 0.0,
+            puff: None,
+            joy: [f64::NEG_INFINITY; 2],
+            cue: [1.0; 2],
             sound: sound::Sound::default(),
             painter: Painter::new(&ctx.gpu),
             fill: Fill::new(&ctx.gpu),
@@ -464,6 +524,7 @@ impl Toy for Kites {
         self.sky.trail(dt);
         self.on_sky(ctx, t);
         self.listen(dt);
+        self.ask(t, dt);
         for i in 0..2 {
             self.tug[i] = (self.tug[i] - dt * 4.0).max(0.0);
         }

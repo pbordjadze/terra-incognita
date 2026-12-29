@@ -120,6 +120,25 @@ impl Fill {
         }
     }
 
+    /// A polygon with a colour at each corner, blended between them: a graded wash.
+    pub fn poly_shaded(&mut self, pts: &[[f32; 2]], cs: &[[f32; 4]]) {
+        if pts.len() < 3
+            || cs.len() < pts.len()
+            || pts.iter().any(|p| !(p[0].is_finite() && p[1].is_finite()))
+        {
+            return;
+        }
+        let pre = |c: [f32; 4]| [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]];
+        for i in 1..pts.len() - 1 {
+            for j in [0, i, i + 1] {
+                self.verts.push(Vert {
+                    p: pts[j],
+                    c: pre(cs[j]),
+                });
+            }
+        }
+    }
+
     /// A quadrilateral.
     pub fn quad(&mut self, a: [f32; 2], b: [f32; 2], c: [f32; 2], d: [f32; 2], col: [f32; 4]) {
         self.poly(&[a, b, c, d], col);

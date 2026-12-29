@@ -10,15 +10,20 @@
 use crate::pen::{rgb, Pen, Rng};
 use crate::sky::World;
 
-const SKY: [[f32; 4]; 5] = [
-    rgb(58, 128, 182),
-    rgb(92, 158, 196),
-    rgb(146, 193, 205),
-    rgb(205, 213, 190),
-    rgb(236, 205, 150),
+/// The sky's grade from a roof's horizon (depth as a share of the whole, 0.1) up to overhead (0.5, where
+/// the two halves meet): a winter haze, gold at the roofs, into a clear, dusty blue. Blended wet, so it has
+/// no edge anywhere.
+const SKY: [(f64, [f32; 4]); 6] = [
+    (0.10, rgb(236, 214, 174)),
+    (0.17, rgb(222, 214, 190)),
+    (0.22, rgb(186, 206, 210)),
+    (0.30, rgb(154, 192, 214)),
+    (0.40, rgb(136, 182, 212)),
+    (0.50, rgb(128, 176, 210)),
 ];
-const FAR: [f32; 4] = rgb(190, 160, 170);
-const FAR_SHADE: [f32; 4] = rgb(168, 138, 156);
+// the far roofs, lost in the haze: a shade off the sky behind them
+const FAR: [f32; 4] = rgb(214, 196, 178);
+const FAR_SHADE: [f32; 4] = rgb(200, 180, 166);
 const NEAR: [f32; 4] = rgb(208, 138, 104);
 const NEAR_SHADE: [f32; 4] = rgb(170, 100, 82);
 const WINDOW: [f32; 4] = rgb(92, 56, 64);
@@ -33,22 +38,30 @@ fn through(c: [f32; 4]) -> [f32; 4] {
     [c[0] * 0.95, c[1] * 0.95, c[2] * 0.96, 1.0]
 }
 
-/// A ragged edge: `n` points along the across at depth `y` (seat-local), wandering by `rag` points.
-fn ragged(w: &World, y: f64, rag: f64, rng: &mut Rng, n: usize) -> Vec<[f64; 2]> {
-    let mut v = Vec::with_capacity(n + 1);
-    let mut d = 0.0;
-    for i in 0..=n {
-        d = d * 0.6 + rng.signed() * rag;
-        v.push([w.across * i as f64 / n as f64, y + d]);
+/// The sky's colour at depth `f` (a share of the whole depth, from a roof's edge).
+pub fn sky_at(f: f64) -> [f32; 4] {
+    let f = f.clamp(SKY[0].0, SKY[SKY.len() - 1].0);
+    for k in 0..SKY.len() - 1 {
+        let ((f0, c0), (f1, c1)) = (SKY[k], SKY[k + 1]);
+        if f <= f1 {
+            let u = ((f - f0) / (f1 - f0)) as f32;
+            let u = u * u * (3.0 - 2.0 * u);
+            return through([
+                c0[0] + (c1[0] - c0[0]) * u,
+                c0[1] + (c1[1] - c0[1]) * u,
+                c0[2] + (c1[2] - c0[2]) * u,
+                1.0,
+            ]);
+        }
     }
-    v
+    through(SKY[SKY.len() - 1].1)
 }
 
 /// Paints the whole board.
 pub fn paint(p: &mut Pen, w: &World) {
     let (a, deep) = (w.across, w.deep);
     p.boil = 0.0;
-    // the deepest blue overhead, the whole board first
+    // overhead's blue, the whole board first
     p.paint(
         &[
             [-2.0, -2.0],
@@ -56,24 +69,22 @@ pub fn paint(p: &mut Pen, w: &World) {
             [a + 2.0, deep + 2.0],
             [-2.0, deep + 2.0],
         ],
-        through(SKY[0]),
+        sky_at(0.5),
     );
     for seat in 0..2 {
+        graded_sky(p, w, seat);
+    }
+    let mut rng = Rng::new(29);
+    sponge(p, w, &mut rng);
+    for &(x, y, r) in &CLOUDS {
+        cloud(
+            p,
+            [w.across * x, deep * y],
+            r * w.across.min(deep * 0.6) * 0.06,
+        );
+    }
+    for seat in 0..2 {
         let mut rng = Rng::new(11);
-        // the bands toward the horizon, each lighter, laid from the middle outward
-        let edges = [0.44, 0.36, 0.28, 0.215];
-        for (k, &e) in edges.iter().enumerate() {
-            let top = ragged(w, deep * e, deep * 0.006, &mut rng, 18);
-            let mut pts = vec![[a + 2.0, -2.0], [-2.0, -2.0]];
-            pts.extend(top);
-            let pts: Vec<[f64; 2]> = pts.iter().map(|&q| w.of_seat(seat, q)).collect();
-            // a band is a fan from the edge's corner: paint it in strips so the ragged top stays its own
-            strips(p, &pts, through(SKY[k + 1]));
-        }
-        brush_marks(p, w, seat, &mut rng);
-        for (x, y, r) in [(0.2, 0.30, 1.0), (0.78, 0.37, 0.75), (0.45, 0.45, 0.6)] {
-            cloud(p, w, seat, [w.across * x, deep * y], r * w.across * 0.055);
-        }
         roofline(
             p,
             w,
@@ -101,35 +112,51 @@ pub fn paint(p: &mut Pen, w: &World) {
     }
 }
 
-/// A polygon whose first two points are the edge's corners and the rest its ragged top, painted as a
-/// strip of quads (each convex).
-fn strips(p: &mut Pen, pts: &[[f64; 2]], c: [f32; 4]) {
-    let (c1, c0) = (pts[0], pts[1]);
-    let top = &pts[2..];
-    let n = top.len();
-    for i in 0..n - 1 {
-        let u0 = i as f64 / (n - 1) as f64;
-        let u1 = (i + 1) as f64 / (n - 1) as f64;
-        let b0 = [c0[0] + (c1[0] - c0[0]) * u0, c0[1] + (c1[1] - c0[1]) * u0];
-        let b1 = [c0[0] + (c1[0] - c0[0]) * u1, c0[1] + (c1[1] - c0[1]) * u1];
-        p.paint(&[b0, b1, top[i + 1], top[i]], c);
+/// Where the clouds are (shares of across and of the whole depth, and size): over both roofs and across
+/// the middle, where the two halves' sky is one.
+const CLOUDS: [(f64, f64, f64); 6] = [
+    (0.20, 0.33, 0.9),
+    (0.78, 0.41, 0.7),
+    (0.50, 0.50, 1.1),
+    (0.16, 0.58, 0.7),
+    (0.80, 0.66, 0.9),
+    (0.30, 0.74, 0.6),
+];
+
+/// One half's sky, graded from its roofs' haze up to overhead in thin strips, each blended across its
+/// depth into the next, so the grade has no edge.
+fn graded_sky(p: &mut Pen, w: &World, seat: usize) {
+    const N: usize = 24;
+    let (y0, y1) = (0.10, 0.5);
+    for k in 0..N {
+        let fa = y0 + (y1 - y0) * k as f64 / N as f64;
+        let fb = y0 + (y1 - y0) * (k + 1) as f64 / N as f64;
+        let (ca, cb) = (sky_at(fa), sky_at(fb));
+        let q = |x: f64, f: f64| w.of_seat(seat, [x, w.deep * f]);
+        p.paint_graded(
+            &[
+                q(-2.0, fa),
+                q(w.across + 2.0, fa),
+                q(w.across + 2.0, fb + 0.0005),
+                q(-2.0, fb + 0.0005),
+            ],
+            &[ca, ca, cb, cb],
+        );
     }
 }
 
-/// The dry brush's streaks across the sky, a shade off the band they're on.
-fn brush_marks(p: &mut Pen, w: &World, seat: usize, rng: &mut Rng) {
-    for _ in 0..34 {
-        let y = w.deep * (0.2 + rng.uniform() * 0.3);
+/// The grade's paint isn't perfectly even: a sponge dabbed over it leaves a fine mottle, a shade either
+/// way of the sky where it lands, and the same in every direction (no brush's direction to read as a
+/// current).
+fn sponge(p: &mut Pen, w: &World, rng: &mut Rng) {
+    let n = ((w.across * w.deep) / 900.0).clamp(80.0, 900.0) as usize;
+    for _ in 0..n {
+        let f = 0.16 + rng.uniform() * 0.68;
         let x = w.across * rng.uniform();
-        let len = 30.0 + rng.uniform() * 90.0;
-        let t = ((y / w.deep - 0.2) / 0.3).clamp(0.0, 1.0);
-        let k = (4.0 - t * 4.0).round() as usize;
-        let mut c = SKY[k.min(4)];
-        let lift = if rng.uniform() > 0.5 { 1.05 } else { 0.95 };
-        c = [c[0] * lift, c[1] * lift, c[2] * lift, 0.35];
-        let a = w.of_seat(seat, [x, y]);
-        let b = w.of_seat(seat, [x + len, y + rng.signed() * 2.0]);
-        p.line_c(a, b, 1.5 + rng.uniform() * 2.5, c);
+        let c = sky_at(if f > 0.5 { 1.0 - f } else { f });
+        let lift = 1.0 + rng.signed() as f32 * 0.035;
+        let c = [c[0] * lift, c[1] * lift, c[2] * lift, 0.55];
+        p.disc([x, w.deep * f], 1.5 + rng.uniform() * 3.0, c, 0.0);
     }
 }
 
@@ -358,32 +385,23 @@ fn terrace(p: &mut Pen, w: &World, seat: usize, rng: &mut Rng) {
     }
 }
 
-/// A winter cloud, in two flats: cream on top, a grey-violet underside, the edge left by the brush.
-fn cloud(p: &mut Pen, w: &World, seat: usize, c: [f64; 2], r: f64) {
+/// A winter cloud seen from below, in two flats: a grey-blue shadow, then the cream lit lobes over it,
+/// set a little off it toward the low sun, the edge left by the brush.
+fn cloud(p: &mut Pen, c: [f64; 2], r: f64) {
     let lobes = [
-        (-1.5, 0.0, 0.55),
-        (-0.7, 0.35, 0.8),
-        (0.2, 0.5, 0.95),
-        (1.1, 0.25, 0.7),
-        (1.8, -0.05, 0.45),
+        (-1.4, 0.0, 0.6),
+        (-0.6, 0.45, 0.8),
+        (0.3, 0.55, 0.95),
+        (1.2, 0.2, 0.7),
+        (0.6, -0.4, 0.75),
+        (-0.5, -0.35, 0.7),
     ];
-    let shade = through(rgb(170, 184, 204));
-    let top = through(rgb(232, 232, 222));
-    for (k, col) in [(0.0, shade), (0.22, top)] {
+    let shade = through(rgb(184, 198, 214));
+    let lit = through(rgb(238, 236, 226));
+    for (dx, dy, k, col) in [(0.18, -0.14, 1.0, shade), (-0.06, 0.05, 0.86, lit)] {
         for &(u, v, s) in &lobes {
-            let at = w.of_seat(seat, [c[0] + u * r, c[1] + (v + k) * r]);
-            p.disc(at, s * r, col, 0.0);
+            let at = [c[0] + (u + dx) * r, c[1] + (v + dy) * r];
+            p.disc(at, s * r * k, col, 0.0);
         }
-        // a flat foot
-        let q = |u: f64, v: f64| w.of_seat(seat, [c[0] + u * r, c[1] + v * r]);
-        p.paint(
-            &[
-                q(-1.9, -0.25 + k),
-                q(2.1, -0.25 + k),
-                q(2.1, 0.1 + k),
-                q(-1.9, 0.1 + k),
-            ],
-            col,
-        );
     }
 }

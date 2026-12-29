@@ -31,7 +31,7 @@ impl World {
     }
     /// The flier's hand, where the line leaves the roof.
     pub fn hand(&self, seat: usize) -> [f64; 2] {
-        self.of_seat(seat, [self.across * 0.53, self.deep * HAND])
+        self.of_seat(seat, [self.across * 0.57, self.deep * HAND])
     }
     /// Where a seat's kite is put up at the start of a round.
     pub fn home(&self, seat: usize) -> [f64; 2] {
@@ -224,6 +224,8 @@ pub struct Sky {
     pub events: Vec<Event>,
     /// The crossing now, in the world.
     pub crossing: Option<[f64; 2]>,
+    /// Where the last line parted.
+    pub last_cut: Option<[f64; 2]>,
     /// The wind across (points a second, + toward the first player's right).
     pub wind: f64,
     t: f64,
@@ -241,6 +243,7 @@ impl Sky {
             on: [true; 3],
             events: Vec::new(),
             crossing: None,
+            last_cut: None,
             wind: 1.0,
             t: 0.0,
             seed: 7,
@@ -555,6 +558,7 @@ impl Sky {
             ];
         }
         self.crossing = None;
+        self.last_cut = Some(at);
         self.events.push(Event::Cut(i));
     }
 

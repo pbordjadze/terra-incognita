@@ -44,6 +44,8 @@ none of it.
   that is in the catch, counted from its kite, so line let out or pulled in slides fresh glass through the
   catch and spreads its wear thin, while a held line is rubbed at one spot until it parts (1 a spot; 1/160
   of wear a second for each point a second of rubbing). Lines that don't move don't rub.
+- *The thumb and its kite.* A thumb flies its kite straight ahead of it, a sixth of the screen's depth
+  further toward the other roof (`lib.rs` `LEAD`), so the kite is always just beyond the thumb.
 - *The catch.* In the sky two lines cross in depth; drawn flat, two lines from roofs facing each other
   rarely cross. So a kite swept across the other's line catches it (a pech) and both stay hooked at that
   place until one parts or a kite comes back through the hook. Invented, to make the flat picture play
@@ -86,16 +88,31 @@ art and craft of animation filmmaking"; *Ek Anek Aur Ekta* "has had over 500 scr
 
 **How it is done here, the long way.** A cel film's two halves are made the two ways the unit made them:
 
-- *The background* (`board.rs`) is painted once, in flat poster colour, a dry brush's ragged edge on each
-  band and no ink line, and it holds still under everything, as a background did on the stand. Its sky's
-  flat bands and the old city's roofline (flat-roofed pol houses, a mosque's dome between minarets, a
-  temple's spire) are painted flat, two tones a house, toward the flatness of the miniatures the unit was
-  asked for.
+- *The background* (`board.rs`) is painted once, in poster colour, no ink line, and it holds still under
+  everything, as a background did on the stand. Its sky is one graded wash, blended wet from a winter haze
+  gold at each roof's horizon into a clear, dusty blue overhead, with no edge anywhere (painted as thin
+  strips, each blended across its depth into the next), then dabbed with a sponge, a fine mottle a shade
+  either way of the sky, the same in every direction. The clouds are seen from below, lit lobes over a
+  grey-blue shadow, and drift over both roofs and across the middle, where the two halves' sky is one. The
+  old city's roofline (flat-roofed pol houses, a mosque's dome between minarets, a temple's spire) is
+  painted flat, two tones a house, toward the flatness of the miniatures the unit was asked for; its far
+  row is lost in the haze, a shade off the sky behind it.
 - *The characters* (`cel.rs`, `pen.rs`, `fill.rs`) are inked and painted on cels: an ink line traced round
   each shape, then opaque flat paint inside it, each drawing traced anew, so the line of what moves wanders
   a little from one drawing to the next (a third of a point), as hand-traced cels do. The cels are laid in
-  three levels over the background, the far kites and birds, the fliers and the score, then the two
-  fighting kites; each level's paint goes down before its ink. The board is painted a little darker than
+  four levels over the background: the far kites and birds (and, for a match won, the neighbours' kites
+  going up in the winner's colour all along their side); the fliers and the score; the two fighting kites,
+  the ring under each held thumb and its dotted thread to the kite; and the puff where a line parts. Each
+  level's paint goes down before its ink.
+- *Each player's one colour.* A flier's kurta, their kite's paper and the score's kites on their parapet
+  are one dye (rani pink, saffron), the kite's chand and tail cream, the manja a darker shade of the same.
+  The neighbours' kites are in every colour but those two.
+- *The beats* (`beat.rs`). Where a line parts, a cartoon's puff: a star of glints, cream smoke that swells
+  and breaks into smaller puffs, the cut kite's paper torn off in bits; the black kites near it scatter
+  and drift back. The round's winner flings an arm high and hops; their new score kite lands on the
+  parapet with a bounce. A match won: the winner hops on, the helper holds the spool up overhead, and the
+  pol's kites go up. A half no one holds shows a dashed ring breathing where a thumb would rest, threaded
+  to its kite. All invented, drawn as the unit drew a gag. The board is painted a little darker than
   mixed, as three sheets of acetate over it dim it.
 - *The camera* (`camera.wgsl`): twelve drawings a second, each photographed for two frames of 24; the
   stand's two lamps, a little brighter in the middle of the field; a colour positive's soft toe and

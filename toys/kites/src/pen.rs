@@ -75,6 +75,16 @@ impl Pen<'_> {
         self.fill.poly(&v[..n], c);
     }
 
+    /// Paint graded between the colours at the outline's corners (`cs`, one a corner): a wash blended wet.
+    pub fn paint_graded(&mut self, pts: &[[f64; 2]], cs: &[[f32; 4]]) {
+        let mut v = [[0f32; 2]; 8];
+        let n = pts.len().min(8);
+        for i in 0..n {
+            v[i] = self.f.px(pts[i]);
+        }
+        self.fill.poly_shaded(&v[..n], cs);
+    }
+
     /// An ink stroke from `a` to `b`, `w` points wide.
     pub fn line(&mut self, a: [f64; 2], b: [f64; 2], w: f64) {
         let c = self.ink_c;
