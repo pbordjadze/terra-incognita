@@ -30,6 +30,8 @@ CASES = [
     (['toys/frost/src/lib.rs'], 'claude/x', '[toys-ipa frost] Frost', ['frost', 'terra'], ['terra'], False, True),
     (['toys/swell/src/lib.rs'], 'claude/x', '[toys-ipa swell] Swell', ['swell', 'terra'], [], False, True),
     (['README.md'], 'main', 'Docs', [], [], False, False),
+    # a crate beside the toys that is no toy (toys/against): the toys that name it are checked
+    (['toys/against/src/lib.rs'], 'claude/x', 'A loop', ['swell', 'terra'], [], False, True),
 ]
 
 
@@ -71,6 +73,7 @@ def repo_at(root):
     for plan in TERRA_PLANS:
         write(root / 'toys' / 'terra' / 'plans' / f'{plan}.json', '{}\n')
     write(root / 'toys' / 'terra' / 'Cargo.toml', '[dependencies]\nfrost = { path = "../frost" }\nbats = { path = "../bats" }\n')
+    write(root / 'toys' / 'swell' / 'Cargo.toml', '[dependencies]\nagainst = { path = "../against" }\n')
     git(root, 'init', '-q', '-b', 'main')
     git(root, 'add', '-A')
     git(root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'base')

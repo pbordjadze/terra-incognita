@@ -1,0 +1,12 @@
+[package]
+name = "against"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The loop the element toys share (after the owner's game Wrong Way): one thumb steers a creature against a flow that pours at it; shaving close is the score, a hit ends the run, one touch runs again."
+
+[dependencies]
+
+[lints]
+workspace = true

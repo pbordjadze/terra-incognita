@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(against_the_flow());
     all
 }
 
@@ -695,4 +696,18 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Going the wrong way (Dec 28): animals that go where everything else flees.
+fn against_the_flow() -> Vec<Door> {
+    vec![Door {
+        id: "firehawks",
+        name: "Firehawks",
+        place: "Kakadu, Australia",
+        line: "Kites fly into the fire, not away.",
+        at: [firehawks::PLACE.0, firehawks::PLACE.1],
+        tint: [0.95, 0.55, 0.22],
+        degree: 3,
+        open: rooms::open::<firehawks::Firehawks>,
+    }]
 }
