@@ -673,7 +673,8 @@ impl Toy for Pebbles {
         Some(info::Rules::lines(&[
             "Adélies at Cape Royds build nests of stones, one at a time. Where do they get them?",
             "From each other. A nest left alone gives up a stone; a watching bird fights back. The rules are above.",
-            "Take an edge each. Drag from yours to a stone or a nest; hold your nest to guard it. When the snow melts, the highest nest stays dry.",
+            "Take an edge each; your mark is round your nest and on your bird. Drag to a stone or a nest; hold yours to guard it.",
+            "When the snow melts, the highest nest stays dry. Three dry rounds wins.",
         ]))
     }
 
@@ -695,7 +696,7 @@ impl Toy for Pebbles {
             Exhibit::real(
                 "Maintenance of nest quality in Adélie penguins",
                 "Morandini, Dugger, Lescroël, Schmidt and Ballard, Polar Biology, 2021",
-                "They watched thieves at Cape Royds and Cape Crozier. Unattended nests lost a stone every time; edge nests most.",
+                "They watched thieves at Cape Royds and Cape Crozier. With its owner away, nothing stops a thief; guarded nests at the edge lose most.",
             )
             .see("Read the paper", "https://par.nsf.gov/servlets/purl/10278376"),
             Exhibit::place(

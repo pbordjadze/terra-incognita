@@ -1,5 +1,5 @@
 // The print: what the camera over the table records, made once a drawing from the set (`tex`: r the
-// surface's light, g its height in px, a whether a stone is there). What comes from the process:
+// surface's light, g its height in px). What comes from the process:
 //   the lamp: one lamp over the table to the upper left, its shadows found from the heights themselves
 //     (a stone standing higher shades what lies lower beside it), and the dark where stones crowd
 //   the melt: water standing at a level (p0.x, px), dark over what it covers, the farmhouse window over

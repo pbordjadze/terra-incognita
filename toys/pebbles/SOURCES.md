@@ -52,18 +52,32 @@ What is ours, not the paper's:
   that the driest bird makes it at the end of the round is ours.
 - The number of stones (seven a nest at the start, fifteen a seat loose on the moraine, at most seventy-one
   in a nest) and the nest's tiers. Real nests hold far more, smaller stones.
-- Four seats, each a nest at the middle of one edge of the screen.
+- Four seats, each a nest near the middle of one edge of the screen, and the seats' marks.
 
 ## The game
 
-Each player takes an edge. A finger belongs to the edge it came down nearest to (as a share of the screen's
-half across that edge) until it lifts. A finger held on your nest: your bird watches it, and comes home if it
-was out. A finger elsewhere on your side, or dragged from your nest: your bird goes for the loose stone or the
-rival's nest nearest where the finger is (it follows the finger as it moves), takes one stone and carries it
-home, where it is laid on the nest. A round lasts 58 seconds; from 40 seconds the melt comes; at the end the
-one highest nest gets a white quartz stone at its edge (a tie gets none), and the first to three wins. A seat
-nobody touches for 35 seconds is the colony's own again; with nobody playing, the colony plays its own rounds.
-`src/game.rs` is the seam the shared party pieces will take over.
+Each player takes an edge (the kit's `toy_kit::seats`: four seats, bottom, right, top and left; a finger
+belongs to the seat it came down in until it lifts). Each seat has a mark: a ring, a cross, a triangle or a
+square, laid in pale quartz pebbles round its nest, in small dark pebbles on its bird's white belly, where
+each of its fingers lands, and as its row of three marks along its edge, dark for the rounds to come and
+white for each round won. A finger held on your nest: your bird watches it, and comes home if it was out. A
+finger elsewhere, or dragged from your nest: your bird goes for the loose stone or the rival's nest nearest
+where the finger is (it follows the finger as it moves), takes one stone and carries it home, where it is
+laid on the nest. A thief stands beside the nest it raids; one beaten off is shoved back and tumbles. A
+round lasts 58 seconds; from 40 seconds the melt comes; at the end the lamp closes to a pool over the one
+dry nest while its mark of a round won is laid, the rest of the table dark (a tie runs on until a stone
+parts them, at most 12 seconds); the first to three wins, its pool held a while, and the next match begins
+by itself or at a touch. The match is the kit's `toy_kit::rounds`. A seat nobody touches for 35 seconds is
+the colony's own again (its birds rest more while people play, so a filled-in seat isn't the table's
+winner every time); with nobody playing, the colony plays its own rounds.
+
+A correction to the first build's museum card, which said "unattended nests lost a stone every time". The
+paper does not count that: it reasons that "without any birds to dissuade potential intruders, there was no
+barrier to successful stone removal (i.e., stone removal success = 100%)" and for that reason left
+unattended nests out of its second model ("we included only observations from attended source nests"). The
+card now says that with its owner away nothing stops a thief, and that guarded nests at the edge lose most
+("individuals were more successful removing stones from peripheral 'source nests' than from nests located
+progressively toward the subcolony" center, of attended nests).
 
 ## The look
 
@@ -101,6 +115,10 @@ Done the long way, as the film's own process:
   the film sitting a little differently in the gate each drawing, the grain new each frame, a speck of dirt
   now and then, the projector's fall-off at the corners.
 - The melt is water standing on the table, dark over what it covers, the lamp lying on it, the edge wet.
+- The seats' marks are laid out of pebbles as the film lays its patterns, and the verdict is an iris: the
+  lamp drawn in to a pool over the dry nest, a step a drawing, as the round's result stands. A nest's
+  height reads from its shadow, which the camera finds from the heights over six stones' lengths, and from
+  the overhead lens, which draws a higher stone a little larger and further from the middle.
 
 What is ours: that the camera hangs straight down over a table (so everyone round it sees their own side; the
 film's own angles are not described in the sources); the moraine's grey grit as the table's dressing; the
@@ -129,6 +147,8 @@ xylophone" (Labocine). Nothing is recorded; everything is made live from the col
   as the brays of the Adélies' displays are pulsed then long; ours, not a recording or a measured call.
 - The melt water: single bubbles, each a short decaying sine.
 - All of it on a 35 mm print's optical track: its highs softened above 6.5 kHz, the faint hiss of its grain.
+  A busy table (three stones a trip, with "One stone at a time" off) is held down gently by a slow follower
+  of the mix's power, and a bill's stones strike one bar, not three at once.
 
 ## Code and data
 

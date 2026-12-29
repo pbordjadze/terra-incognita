@@ -1,7 +1,7 @@
 //! The set: the table's grit (`GROUND`), then every stone on it as a small solid (an ellipsoid of its own size, turn and grey, with
 //! its own grain), lit by the lamp over the table, into a picture that keeps for each pixel how bright
-//! the surface is there and how high it stands (`Rgba16Float`: r its light, g its height in px, a
-//! whether a stone is there, 0 for the bare table). The print (`print.wgsl`) finds the shadows from the
+//! the surface is there and how high it stands (`Rg16Float`, two channels and no more, half the memory of
+//! four: r its light, g its height in px). The print (`print.wgsl`) finds the shadows from the
 //! heights and lays the melt water at its level; the camera (`camera.wgsl`) is the film.
 //!
 //! The camera hangs over the table, so a stone higher up is a little larger and further from the middle,
@@ -142,7 +142,7 @@ pub struct Set {
     buf: Option<(wgpu::Buffer, usize)>,
 }
 
-pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
 
 fn target(gpu: &Gpu, size: [u32; 2], format: wgpu::TextureFormat, label: &str) -> wgpu::Texture {
     gpu.texture(&wgpu::TextureDescriptor {
