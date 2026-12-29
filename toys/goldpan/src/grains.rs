@@ -4,17 +4,17 @@
 //! they catch the sun. And what has gone over the lip: the silt clouding off downstream, the pebbles
 //! splashing in, and any gold that went too, lying on the creek's bed beyond the lip where it fell.
 
+use crate::cam::Cam;
 use crate::pan::{Grain, Kind};
 use crate::round::{Stage, FILL_S, TAIL_S};
 use crate::scene::{grey, ink, Look, Place};
 use std::f32::consts::TAU;
-use toy_kit::paint::Painter;
 
 /// How long the silt of a wash hangs in the creek (s).
 const SILT_S: f32 = 2.6;
 
 /// What is in the pan, deepest first, and what has gone over the lip.
-pub fn contents(pt: &mut Painter, at: Place, look: &Look) {
+pub fn contents(pt: &mut Cam, at: Place, look: &Look) {
     let (fill, gone_to_scale) = match look.stage {
         Stage::Fill { .. } => (Some((look.t / FILL_S).clamp(0.0, 1.0) as f32), false),
         Stage::Weigh { .. } => (None, true),
@@ -33,9 +33,6 @@ pub fn contents(pt: &mut Painter, at: Place, look: &Look) {
     }
     for &i in look.order {
         let g = &look.grains[i as usize];
-        if gone_to_scale && g.kind.gold() {
-            continue;
-        }
         let mut p = g.p;
         let mut a = 1.0;
         if let Some(k) = fill {
@@ -71,10 +68,11 @@ pub fn contents(pt: &mut Painter, at: Place, look: &Look) {
     }
     // the gold: heaviest, it lies on the steel under everything, and shows as the bed over it thins (the
     // black sand is too fine and thin to hide it once the light bed is gone)
-    if !gone_to_scale {
+    {
         for &i in look.order {
             let g = &look.grains[i as usize];
-            if !g.kind.gold() {
+            // (weighing, what was picked out is on the scale; what wasn't is still in the dirt)
+            if !g.kind.gold() || (gone_to_scale && g.picked(look.clean)) {
                 continue;
             }
             let bare = g.bare.max(tail);
@@ -96,7 +94,7 @@ fn glint(g: &Grain, tcard: f32) -> f32 {
 
 /// A pebble of the creek's gravel: its own lumpy outline (two or three stones' worth of rounding), a hard
 /// shadow to the lower right, flecks of its minerals, the sun on its top and a wet highlight.
-fn pebble(pt: &mut Painter, at: Place, g: &Grain, q: [f32; 2], s: f32, a: f32) {
+fn pebble(pt: &mut Cam, at: Place, g: &Grain, q: [f32; 2], s: f32, a: f32) {
     let soft = 0.5 * at.ppp;
     let v = 0.3 + 0.36 * (g.turn * 3.1).sin().abs();
     let (c, sn) = (g.turn.cos(), g.turn.sin());
@@ -154,80 +152,110 @@ fn pebble(pt: &mut Painter, at: Place, g: &Grain, q: [f32; 2], s: f32, a: f32) {
 }
 
 /// A flake or the nugget, `shine` how hard it catches the sun now (0..1), `dim` the water over it (1 none):
-/// a flat platelet of metal dark at its rim where it turns from the light, with a hard white face where
-/// it catches it; the nugget a worn lump with its own shadow and creases.
-pub fn metal(pt: &mut Painter, at: Place, g: &Grain, q: [f32; 2], a: f32, shine: f32, dim: f32) {
-    let soft = 0.45 * at.ppp;
+/// heavy metal as a photograph sees it, not a light: a flat, bent platelet in two facets, one turned to
+/// the sky and one away, its edge dark and crisp, and where a facet catches the sun a small hard white
+/// glint with no glow round it; the nugget a worn, lumpy slug with its own deep shadow and creases.
+pub fn metal(pt: &mut Cam, at: Place, g: &Grain, q: [f32; 2], a: f32, shine: f32, dim: f32) {
+    let soft = 0.3 * at.ppp;
     let nug = g.kind == Kind::Nugget;
-    let s = g.size * at.r * if nug { 1.6 } else { 3.0 };
+    let s = g.size * at.r * if nug { 2.5 } else { 4.4 };
     let t = g.turn;
-    // its outline: three overlapping lobes at its own angles
+    // its outline: lobes at its own angles (a flake flattened, a nugget round-shouldered)
+    let flat = if nug { 0.85 } else { 0.55 };
+    let (ct, st) = (t.cos(), t.sin());
     let lobe = |k: usize| -> ([f32; 2], f32) {
-        let ang = t + k as f32 * 2.2 + (t * 3.0).sin();
-        let d = s * (0.32 + 0.12 * ((t * 5.0 + k as f32).sin()));
+        let ang = k as f32 * 2.1 + (t * 3.0).sin();
+        let d = s * (0.34 + 0.12 * ((t * 5.0 + k as f32).sin()));
+        let (x, y) = (ang.cos() * d, ang.sin() * d * flat);
         (
-            [q[0] + ang.cos() * d, q[1] + ang.sin() * d * 0.8],
-            s * (0.55 + 0.15 * ((t + k as f32) * 4.0).cos()),
+            [q[0] + x * ct - y * st, q[1] + x * st + y * ct],
+            s * (0.5 + 0.14 * ((t + k as f32) * 4.0).cos()),
         )
     };
-    // its shadow on the bed (a nugget's deeper)
-    let sd = if nug { 0.35 } else { 0.18 };
-    pt.disc(
-        [q[0] + s * sd, q[1] + s * sd * 1.2],
-        s * 0.85,
-        soft + s * 0.2,
-        grey(0.03, a * if nug { 0.8 } else { 0.5 }),
+    // its shadow on the bed, hard under the sun (a nugget's deeper)
+    let sd = if nug { 0.3 } else { 0.14 };
+    for k in 0..3 {
+        let (c, r) = lobe(k);
+        pt.disc(
+            [c[0] + s * sd, c[1] + s * sd * 1.3],
+            r,
+            soft,
+            grey(0.02, a * if nug { 0.85 } else { 0.6 }),
+        );
+    }
+    // the body, the dull facet turned from the sky: one irregular mass, darker toward the shadow side
+    let dull = if nug { 0.34 } else { 0.42 };
+    for k in 0..3 {
+        let (c, r) = lobe(k);
+        pt.disc(
+            [c[0] + s * 0.05, c[1] + s * 0.06],
+            r,
+            soft,
+            ink(dull * 0.5 * dim, 0.0, 0.0, a),
+        );
+    }
+    for k in 0..3 {
+        let (c, r) = lobe(k);
+        pt.disc(c, r * 0.94, soft, ink(dull * dim, 0.0, 0.1, a));
+    }
+    // the bent half turned to the sky, bright: a broad stroke across the flake, its own shape
+    let (c0, r0) = lobe(0);
+    let (c1, r1) = lobe(1);
+    let (c2, _) = lobe(2);
+    let lit = if nug { 0.6 } else { 0.72 };
+    let toward = |c: [f32; 2], k: f32| [c[0] + (q[0] - c[0]) * k, c[1] + (q[1] - c[1]) * k];
+    pt.line(
+        toward(c0, 0.2),
+        toward(c2, 0.45),
+        r0 * 0.55,
+        soft,
+        ink(lit * dim, 0.0, 0.2, a),
     );
-    // the dark rim, then the face
-    for k in 0..3 {
-        let (c, r) = lobe(k);
-        pt.disc(c, r + s * 0.12, soft, ink(0.22 * dim, 0.0, 0.1, a));
-    }
-    let face = if nug { 0.6 } else { 0.74 };
-    for k in 0..3 {
-        let (c, r) = lobe(k);
-        pt.disc(c, r, soft, ink(face * dim, 0.0, 0.45, a));
-    }
     if nug {
-        // worn creases and a hollow, dark; the lit shoulder
+        // worn creases and a hollow, dark; a pitted face
         let cr = [
             [q[0] - s * 0.4, q[1] + s * 0.15],
             [q[0] + s * 0.45, q[1] - s * 0.05],
         ];
-        pt.line(cr[0], cr[1], s * 0.07, soft, grey(0.18 * dim, a * 0.8));
+        pt.line(cr[0], cr[1], s * 0.06, soft, grey(0.12 * dim, a * 0.85));
         pt.disc(
-            [q[0] + s * 0.25, q[1] + s * 0.35],
-            s * 0.2,
-            s * 0.1,
-            grey(0.22 * dim, a * 0.7),
+            [q[0] + s * 0.22, q[1] + s * 0.3],
+            s * 0.16,
+            soft,
+            grey(0.16 * dim, a * 0.8),
         );
-        pt.disc(
-            [q[0] - s * 0.28, q[1] - s * 0.3],
-            s * 0.4,
-            s * 0.2,
-            ink(0.78 * dim, 0.0, 0.6, a),
-        );
+        for k in 0..4 {
+            let u = t * 3.0 + k as f32 * 1.9;
+            let pit = [q[0] + u.cos() * s * 0.3, q[1] + u.sin() * s * 0.25];
+            pt.disc(
+                pit,
+                s * 0.05 + 0.3 * at.ppp,
+                soft,
+                grey(0.25 * dim, a * 0.7),
+            );
+        }
     }
-    // the sun on its face: a hard white patch where the face turns to it, the brightest a point of light
-    // that spreads in the print (`card.wgsl`'s halation)
+    // the sun on the lit facet: a small, hard, white glint, the brighter the more squarely it turns to
+    // the sun (no halo: it is metal in a photograph, not a lamp)
     if shine > 0.05 {
-        let (c, r) = lobe(0);
-        let hp = [c[0] - r * 0.25, c[1] - r * 0.3];
+        let hp = toward(c0, 0.25);
+        let k = shine.min(1.0);
         pt.disc(
             hp,
-            r * (0.3 + 0.35 * shine),
+            r0 * (0.08 + 0.14 * k) + 0.4 * at.ppp,
             soft,
-            ink(1.0, 0.0, 1.0, a * shine.min(1.0)),
+            ink(0.9 + 0.1 * k, 0.0, 0.25 + 0.55 * k, a * k),
         );
-        if shine > 0.5 {
-            let k = (shine - 0.5) * 2.0 * a;
-            pt.disc(
+        if k > 0.85 && !nug {
+            // and the facet's edge, a thin bright line
+            let e = [c1[0] - r1 * 0.2, c1[1] - r1 * 0.5];
+            pt.line(
                 hp,
-                0.8 * at.ppp + s * 0.12,
-                0.3 * at.ppp,
-                ink(1.0, 0.0, 1.0, k),
+                e,
+                0.35 * at.ppp + s * 0.03,
+                soft,
+                ink(1.0, 0.0, 0.4, a * (k - 0.85) * 4.0),
             );
-            pt.glow(hp, hp, s * 0.5, s * 0.6 + at.ppp, grey(1.0, 0.25 * k * dim));
         }
     }
 }
@@ -235,7 +263,7 @@ pub fn metal(pt: &mut Painter, at: Place, g: &Grain, q: [f32; 2], a: f32, shine:
 /// A grain gone over the lip. Sand and black sand go as silt, clouding the creek downstream and thinning;
 /// a pebble splashes in and sinks; gold sinks at once (it is the heaviest thing there) and lies on the
 /// creek's bed just past the lip, glinting up through the water, until the next scoop.
-fn spill(pt: &mut Painter, at: Place, g: &Grain, tcard: f32) {
+fn spill(pt: &mut Cam, at: Place, g: &Grain, tcard: f32) {
     let r = (g.p[0] * g.p[0] + g.p[1] * g.p[1]).sqrt().max(1e-3);
     let out = [g.p[0] / r, g.p[1] / r];
     match g.kind {
@@ -252,21 +280,20 @@ fn spill(pt: &mut Painter, at: Place, g: &Grain, tcard: f32) {
             metal(pt, at, g, q, 1.0, shine, 0.85);
         }
         Kind::Gravel => {
-            if g.out > 0.9 {
-                return;
-            }
-            let k = g.out / 0.9;
+            let k = (g.out / 0.9).min(1.0);
             let p = [
                 g.p[0] + out[0] * (0.05 + 0.12 * k) + 0.06 * k,
                 g.p[1] + out[1] * (0.05 + 0.12 * k) + 0.02 * k,
             ];
             let q = at.px(p);
             let s = g.size * at.r;
+            // it sinks, and lies on the creek's bed past the lip with the rest of the pan's tailings,
+            // a heap that grows wash by wash: the pan's progress, seen
             pt.disc(
                 q,
                 s,
-                s * 0.4 + k * 4.0 * at.ppp,
-                ink(0.35, 0.6, 0.0, (1.0 - k) * 0.7),
+                s * 0.4 + k * 2.5 * at.ppp,
+                ink(0.35 - 0.1 * k, 0.6, 0.0, 0.75 - 0.3 * k),
             );
             if k < 0.5 {
                 let w = 0.9 * at.ppp;

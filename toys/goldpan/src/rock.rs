@@ -3,14 +3,14 @@
 //! the pan to the scale, the weights go on one by one until the beam lies level, and it is poured into a
 //! new poke, branded with its round's tally.
 
+use crate::cam::Cam;
 use crate::pan::Rng;
 use crate::round::{Mark, Stage};
 use crate::scene::{grey, ink, Look, Place};
-use toy_kit::paint::Painter;
 
 /// The bank: wet stones at the water's edge, and the broad flat rock in front, its top catching the sky,
 /// cracked and lichened, the tin scoop lying on it by the scale.
-pub fn slab(pt: &mut Painter, at: Place) {
+pub fn slab(pt: &mut Cam, at: Place) {
     let [w, h] = at.size;
     let top = at.rock_top();
     let mut r = Rng::new(51);
@@ -110,7 +110,7 @@ pub fn slab(pt: &mut Painter, at: Place) {
 }
 
 /// The little tin scoop the gold is shaken from into the scale, lying by its box.
-fn scoop(pt: &mut Painter, at: Place) {
+fn scoop(pt: &mut Cam, at: Place) {
     let u = at.u();
     let f = at.scale();
     let c = [f[0] + u * 9.0, f[1] - u * 14.0];
@@ -145,7 +145,8 @@ fn scoop(pt: &mut Painter, at: Place) {
 }
 
 /// The pokes of the rounds played, in a row along the rock's front; the newest grows as the gold goes in.
-pub fn pokes(pt: &mut Painter, at: Place, look: &Look) {
+/// While a player pans, their own poke lies waiting in the next place, empty, with their tally on it.
+pub fn pokes(pt: &mut Cam, at: Place, look: &Look) {
     let n = look.marks.len();
     for (i, m) in look.marks.iter().enumerate() {
         let fresh = i + 1 == n && matches!(look.stage, Stage::Fill { .. });
@@ -156,14 +157,28 @@ pub fn pokes(pt: &mut Painter, at: Place, look: &Look) {
         };
         poke(pt, at.poke(i), m, grow, at.u());
     }
+    let waiting = match look.stage {
+        Stage::Panning { who: Some(b), .. }
+        | Stage::Tail { who: Some(b), .. }
+        | Stage::Weigh { who: Some(b), .. } => Some(b),
+        _ => None,
+    };
+    if let Some(brand) = waiting.filter(|_| n < crate::round::MARKS) {
+        let empty = Mark {
+            brand,
+            gold: 0.0,
+            weights: 0,
+        };
+        poke(pt, at.poke(n), &empty, 1.0, at.u());
+    }
 }
 
 /// A buckskin poke: a drawstring bag, plumper the more gold in it, slumped on the rock, gathered at the
 /// neck by a thong with the hide's frill above it, its round's tally burnt into it (one stroke to four),
 /// and the weights it balanced stacked beside it.
-fn poke(pt: &mut Painter, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
-    let full = (m.gold / 60.0).sqrt().clamp(0.2, 1.6);
-    let r = u * (4.2 + 3.2 * full) * (0.4 + 0.6 * grow);
+fn poke(pt: &mut Cam, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
+    let full = (m.gold / 60.0).sqrt().clamp(0.0, 1.6);
+    let r = u * (4.2 + 3.4 * full) * (0.4 + 0.6 * grow);
     let hide = |v: f32, a: f32| ink(v, 0.55, 0.0, a);
     // slumped: wider at the foot, narrowing to the neck
     let foot = [p[0], p[1] - r * 0.75];
@@ -231,23 +246,30 @@ fn poke(pt: &mut Painter, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
         grey(0.17, 1.0),
     );
     let body = [foot[0], foot[1] - r * 0.1];
-    // the tally, burnt into the hide
+    // the tally, burnt deep into a pale scraped patch of the hide: one stroke to four, the player's own
     let n = m.brand as usize + 1;
+    pt.disc(
+        body,
+        u * (2.2 + 0.7 * n as f32),
+        u * 0.8,
+        hide(0.8, 0.8 * grow),
+    );
     for k in 0..n {
-        let x = body[0] + (k as f32 - (n as f32 - 1.0) * 0.5) * u * 1.4;
+        let x = body[0] + (k as f32 - (n as f32 - 1.0) * 0.5) * u * 1.5;
         pt.line(
-            [x, body[1] - u * 1.6],
-            [x, body[1] + u * 1.6],
-            u * 0.36,
-            u * 0.12,
-            grey(0.12, grow),
+            [x, body[1] - u * 2.0],
+            [x + u * 0.2, body[1] + u * 2.0],
+            u * 0.45,
+            u * 0.15,
+            grey(0.06, grow),
         );
     }
     for i in 0..m.weights.min(crate::round::MOST_WEIGHTS) {
-        let col = (i / 12) as f32;
+        // stacked in front of the poke, a little to its right, in columns of six
+        let col = (i / 6) as f32;
         let q = [
-            p[0] + r * 0.95 + u * (1.2 + col * 2.4),
-            p[1] - u * 0.4 - (i % 12) as f32 * u * 1.05,
+            p[0] + r * 0.55 + u * col * 2.0,
+            p[1] + u * 1.4 - (i % 6) as f32 * u * 1.05,
         ];
         crate::scale::weight(pt, q, u * 1.05);
     }

@@ -64,6 +64,11 @@ impl Grain {
     pub fn here(&self) -> bool {
         self.out < 0.0
     }
+    /// Whether it is picked out of a pan `clean` (`Pan::clean`): gold, and seen (its own share of the
+    /// pans in which it would be, so a pan half washed gives up some of its gold and keeps the rest).
+    pub fn picked(&self, clean: f32) -> bool {
+        self.kind.gold() && clean > 0.0 && (self.turn * 7.31).fract() < clean
+    }
     /// What it weighs, in the pan's own units: a flake a few, a nugget many.
     pub fn weight(&self) -> f32 {
         match self.kind {
@@ -329,6 +334,22 @@ impl Pan {
             .iter()
             .filter(|g| g.here() && matches!(g.kind, Kind::Gravel | Kind::Sand))
             .map(|g| g.size * g.size)
+            .sum()
+    }
+
+    /// How much of the gold a panner can pick out of the pan now (0..1): all of it once the gravel and the
+    /// sand are washed away and it lies bare on the black sand, none while the scoop is still dirt. (An
+    /// unwashed pan's gold is still in the gravel: it goes back to the creek with it.)
+    pub fn clean(&self) -> f32 {
+        ((0.45 - self.light_left) / 0.37).clamp(0.0, 1.0)
+    }
+
+    /// The gold a panner picks out of a pan `clean` (`Pan::clean`), by weight.
+    pub fn gold_kept(&self, clean: f32) -> f32 {
+        self.grains
+            .iter()
+            .filter(|g| g.here() && g.picked(clean))
+            .map(Grain::weight)
             .sum()
     }
 

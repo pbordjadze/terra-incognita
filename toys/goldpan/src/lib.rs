@@ -10,6 +10,7 @@
 //! through a hood (`scene.rs` paints each card's photograph, `card.wgsl` prints it and flips it). The
 //! sound is the machine's own and the pan's (`sound.rs`).
 
+mod cam;
 pub mod grains;
 mod hands;
 pub mod pan;
@@ -67,7 +68,7 @@ struct Finger {
 
 pub struct Goldpan {
     round: Round,
-    painter: Painter,
+    cam: cam::Cam,
     sheet: Layer,
     viewer: Backdrop,
     order: Vec<u32>,
@@ -260,6 +261,7 @@ impl Goldpan {
             marks: &self.round.marks,
             weighing: self.round.weighing,
             weights_on: self.round.weights_on(stage_t),
+            clean: self.round.clean,
             t: stage_t,
             card,
             water: self.round.pan.water,
@@ -267,9 +269,10 @@ impl Goldpan {
             shake: self.round.pan.shake,
             jolt: if self.still { [0.0; 2] } else { self.jolt },
         };
-        scene::paint(&mut self.painter, at, &look);
+        self.cam.aim(at, self.round.stage, stage_t);
+        scene::paint(&mut self.cam, at, &look);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.painter.render(
+        self.cam.pt.render(
             &ctx.gpu,
             &mut enc,
             &self.sheet.view,
@@ -319,7 +322,7 @@ impl Toy for Goldpan {
         };
         Ok(Goldpan {
             round,
-            painter: Painter::new(&ctx.gpu),
+            cam: cam::Cam::new(Painter::new(&ctx.gpu)),
             sheet,
             viewer,
             order: Vec::with_capacity(1400),
@@ -357,6 +360,14 @@ impl Toy for Goldpan {
         match e.phase {
             Phase::Down => {
                 if self.finger.is_none() {
+                    // a touch knocks the pan, as a panner taps its side to settle the gold: it jumps,
+                    // its bed is shaken a moment, and the card in view shows it at once
+                    self.rub = self.rub.max(0.8);
+                    let c = self.pan_pt();
+                    let d = [(p[0] - c[0]) as f32, (p[1] - c[1]) as f32];
+                    let m = d[0].hypot(d[1]).max(1.0);
+                    self.jolt = [-d[0] / m * 0.8, -d[1] / m * 0.8];
+                    self.drawn = None;
                     self.finger = Some(Finger {
                         id: e.id,
                         down: p,
@@ -428,8 +439,8 @@ impl Toy for Goldpan {
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                r.signed() * 2.0 * ppp,
                 r.signed() * 3.0 * ppp,
+                r.signed() * 4.5 * ppp,
                 r.signed() * 0.002,
                 (card.rem_euclid(9973)) as f32,
                 flip as f32,
@@ -473,7 +484,7 @@ impl Toy for Goldpan {
             })
             .collect();
         Some(info::Demo::new(
-            "Shake to settle the gold, tip to wash. Or rub the pan, then drag it.",
+            "Shake to settle the gold, tip to wash. Or tap the pan, then drag it.",
             vec![
                 info::Stroke {
                     start: 0.3,
@@ -488,8 +499,8 @@ impl Toy for Goldpan {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Bonanza Creek, the Klondike, 1896. Why does the water take the gravel and leave the gold?",
-            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water carries the gravel over the lip. Tip too soon and the gold goes too.",
-            "The rules are above. Shake the phone, then tip it away from you. Or rub the pan with a finger, then drag it. Pass it on: each pan's gold fills a poke.",
+            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water carries the gravel over the lip. Tip too soon and the gold goes too; stop too soon and it stays in the dirt.",
+            "The rules are above. Shake the phone, then tip it away from you. Or tap or rub the pan, then drag it. Pass it on: each pan's gold fills a poke.",
         ]))
     }
 

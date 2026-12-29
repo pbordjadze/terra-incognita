@@ -20,7 +20,7 @@ pub const TAIL_S: f64 = 3.2;
 pub const FILL_S: f64 = 1.3;
 /// The weighing: the gold's flight to the scale, a weight onto the other pan every `WEIGHT_S`, a look at
 /// the level beam, and the pour into the poke.
-pub const FLY_S: f64 = 0.9;
+pub const FLY_S: f64 = 1.8;
 pub const WEIGHT_S: f64 = 0.2;
 pub const POUR_S: f64 = 0.9;
 /// The most weights a pan's gold can take (the scale's box holds no more).
@@ -29,7 +29,7 @@ pub const MOST_WEIGHTS: u32 = 24;
 /// The weighing's times for `weights` weights: when the pour into the poke begins, and when it is done.
 pub fn weigh_span(weights: u32) -> (f64, f64) {
     let balanced = FLY_S + WEIGHT_S * weights.min(MOST_WEIGHTS) as f64 + 0.9;
-    let pour = balanced.max(2.6);
+    let pour = balanced.max(3.4);
     (pour, pour + POUR_S)
 }
 /// Left alone this long with a full pan, the old hand takes it up.
@@ -99,6 +99,8 @@ pub struct Round {
     /// The scoops shovelled so far (each a new pan's seed).
     scoops: u64,
     still_s: f64,
+    /// How clean the pan being weighed was (`Pan::clean`): which of its gold went to the scale.
+    pub clean: f32,
     nugget_seen: bool,
     last_weights: u32,
     pub told: Told,
@@ -118,6 +120,7 @@ impl Round {
             },
             scoops: seed,
             still_s: 0.0,
+            clean: 1.0,
             nugget_seen: false,
             last_weights: 0,
             told: Told::default(),
@@ -125,7 +128,8 @@ impl Round {
     }
 
     /// The old hand's own panning, `tau` seconds into his pan: a long shake to settle it, then tip and
-    /// wash, shake again, until it is down to the black sand.
+    /// wash, shake again, until it is down to the black sand. No two washes alike: he works round the
+    /// pan's lip, some washes long and some short, swirling it as he goes.
     fn auto(tau: f64, left: f32) -> ([f32; 2], f32) {
         if left < 0.05 {
             // down to the black sand: he holds it still to look
@@ -134,13 +138,25 @@ impl Round {
         if tau < 3.0 {
             return ([0.0, 0.0], 1.0);
         }
-        let c = (tau - 3.0) % 4.2;
-        if c < 3.2 {
-            // tipped away toward the far lip, with the swirl of a hand
-            let s = (c / 3.2) as f32;
-            let lean = 0.72 * (std::f32::consts::PI * s).sin().max(0.0).powf(0.4);
-            let sway = 0.16 * ((tau * 1.7).sin() as f32);
-            ([sway * lean, -lean], 0.0)
+        // the washes, each its own length and lean, in turn round a little of the lip
+        let mut c = tau - 3.0;
+        let mut k = 0u32;
+        let len = |k: u32| 3.4 + 1.3 * (((k as f64) * 2.39).sin() * 0.5 + 0.5);
+        while c >= len(k) {
+            c -= len(k);
+            k += 1;
+        }
+        let wash = len(k) - 1.0;
+        if c < wash {
+            let s = (c / wash) as f32;
+            let lean = (0.62 + 0.14 * ((k as f32) * 1.7).sin())
+                * (std::f32::consts::PI * s).sin().max(0.0).powf(0.4);
+            // which way he tips it: the far lip, a little to one side or the other each wash, and the
+            // swirl of his hands within it
+            let aim = -std::f32::consts::FRAC_PI_2
+                + 0.38 * ((k as f32) * 2.1).sin()
+                + 0.22 * ((tau * 1.3).sin() as f32);
+            ([lean * aim.cos(), lean * aim.sin()], 0.0)
         } else {
             ([0.0, 0.0], 0.85)
         }
@@ -155,7 +171,10 @@ impl Round {
                 self.tail(t - t0, dt);
                 if t - t0 > TAIL_S {
                     self.pan.tailing = 0.0;
-                    let gold = self.pan.gold();
+                    // only what the panner can see is picked out: an unwashed pan's gold is still in
+                    // the dirt, and goes back to the creek with it
+                    self.clean = self.pan.clean();
+                    let gold = self.pan.gold_kept(self.clean);
                     let weights = ((gold / UNIT).round() as u32).min(MOST_WEIGHTS);
                     self.weighing = Mark {
                         brand: who.unwrap_or(0),
@@ -339,6 +358,70 @@ mod tests {
             r.pan.light_left
         );
         assert!(r.pan.gold() > 20.0, "gold {}", r.pan.gold());
+    }
+
+    /// A person's round played out by `hands(tau)` from its start to its poke: the gold weighed.
+    fn played(seed: u64, hands: impl Fn(f64) -> Hands) -> f32 {
+        let mut r = Round::new(seed);
+        r.stage = Stage::Waiting { t0: 0.0 };
+        let dt = 1.0 / 30.0;
+        let mut t = 0.0;
+        let start = Hands {
+            busy: true,
+            ..Hands::default()
+        };
+        r.step(t, dt, start);
+        let t0 = t;
+        while t < 90.0 && r.marks.is_empty() {
+            t += dt;
+            r.step(t, dt, hands(t - t0));
+        }
+        assert_eq!(r.marks.len(), 1, "no poke");
+        r.marks[0].gold
+    }
+
+    /// Shaken, then tipped away and shaken again in turn, as a panner does (`plans/shake.json`).
+    fn careful(tau: f64) -> Hands {
+        let busy = true;
+        if tau < 3.5 {
+            return Hands {
+                tilt: [0.0; 2],
+                shake: 1.0,
+                busy,
+            };
+        }
+        let c = (tau - 3.5) % 4.5;
+        if c < 3.0 {
+            Hands {
+                tilt: [0.0, -0.6],
+                shake: 0.0,
+                busy,
+            }
+        } else {
+            Hands {
+                tilt: [0.0; 2],
+                shake: 0.9,
+                busy,
+            }
+        }
+    }
+
+    #[test]
+    fn an_untouched_pan_keeps_its_gold_in_the_dirt_and_a_panned_one_gives_it_up() {
+        for seed in [1u64, 2, 3, 4] {
+            let full = Pan::new(seed).gold();
+            let untouched = played(seed, |_| Hands::default());
+            let panned = played(seed, careful);
+            let rash = played(seed, |_| Hands {
+                tilt: [0.0, -1.0],
+                shake: 0.0,
+                busy: true,
+            });
+            println!("seed {seed}: full {full:.0} untouched {untouched:.0} panned {panned:.0} rash {rash:.0}");
+            assert!(untouched < 0.1 * full, "untouched {untouched} of {full}");
+            assert!(panned > 0.5 * full, "panned {panned} of {full}");
+            assert!(panned > 1.5 * rash, "panned {panned}, rash {rash}");
+        }
     }
 
     #[test]

@@ -4,11 +4,11 @@
 //! shirt (the Mackinaw cloth the stampeders wore), the cuff turned back, running off the card's side.
 //! Skin has a photograph's fine grain (`card.wgsl`'s grit) and the wet thumbnail a little sheen.
 
+use crate::cam::Cam;
 use crate::scene::{grey, ink, Place};
-use toy_kit::paint::Painter;
 
 /// Both hands, on the pan placed at `at` (they move with it).
-pub fn hands(pt: &mut Painter, at: Place) {
+pub fn hands(pt: &mut Cam, at: Place) {
     for side in [-1.0f32, 1.0] {
         hand(pt, at, side);
     }
@@ -17,7 +17,7 @@ pub fn hands(pt: &mut Painter, at: Place) {
 /// Where on the rim a hand holds the pan (radians below the side).
 const GRIP: f32 = 0.66;
 
-fn hand(pt: &mut Painter, at: Place, side: f32) {
+fn hand(pt: &mut Cam, at: Place, side: f32) {
     let r = at.r;
     let soft = r * 0.008;
     // the hand's own directions: out from the pan's middle through the grip, and along the rim upward
@@ -42,6 +42,30 @@ fn hand(pt: &mut Painter, at: Place, side: f32) {
             r * 0.018,
             soft * 2.0,
             skin(0.6, 0.6),
+        );
+    }
+    // the clefts between the fingers, dark, where they part over the rim, and each finger's
+    // middle joint creased where it bends under
+    for k in 0..3 {
+        let b = -0.085 + 0.09 * k as f32;
+        pt.line(
+            p(1.1, b),
+            p(0.995, b * 1.05),
+            r * 0.007,
+            soft,
+            skin(0.12, 0.85),
+        );
+    }
+    for k in 0..4 {
+        let b = -0.13 + 0.09 * k as f32;
+        let j = p(1.025, b * 1.03);
+        let side_t = [t[0] * r * 0.016, t[1] * r * 0.016];
+        pt.line(
+            [j[0] - side_t[0], j[1] - side_t[1]],
+            [j[0] + side_t[0], j[1] + side_t[1]],
+            r * 0.004,
+            soft,
+            skin(0.2, 0.6),
         );
     }
     // the sun on the back of the hand, its tendons faint
@@ -85,7 +109,7 @@ fn hand(pt: &mut Painter, at: Place, side: f32) {
 }
 
 /// The forearm from `elbow` to `wrist` in its checked wool sleeve, the cuff turned back; gives the wrist.
-fn sleeve(pt: &mut Painter, at: Place, elbow: [f32; 2], wrist: [f32; 2]) -> [f32; 2] {
+fn sleeve(pt: &mut Cam, at: Place, elbow: [f32; 2], wrist: [f32; 2]) -> [f32; 2] {
     let r = at.r;
     let soft = r * 0.008;
     let wool = |v: f32, a: f32| ink(v, 0.75, 0.0, a);

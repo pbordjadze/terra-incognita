@@ -59,7 +59,11 @@ lifts a grain more easily the lighter it is (a threshold, as in a river's bed); 
 thirds of a pan's steepest, the loose bed slumps over the lip, and gold that has not gone down to the steel
 is carried by the moving top. The grains' numbers and sizes, a nugget in three pans of four, the brass
 weight's worth and the round's minute are invented. "Tip too far too soon and the gold goes too" is the
-bulletin's warning played as a rule.
+bulletin's warning played as a rule. Its other half is the panner's plain fact: gold still in the gravel is
+not gold in the poke. A pan stopped before it is washed down gives up only the share of its gold that shows
+(`Pan::clean`: none while most of the gravel is in it, all once it is down to the black sand), and the rest
+goes back to the creek with the dirt. A tap on the pan is a knock on its side, as panners knock it to settle
+the gold.
 
 ## The look: the Mutoscope
 
@@ -87,7 +91,12 @@ reel's does. The print is a contact print, so it keeps the wide negative's fine 
 a silver print's warm black and the card's cream; its curve, and halation round the glints. Each card sits a
 little differently on the drum and was printed a little lighter or darker. The card in view is bent against
 the stop, its top nearer the lamp; as the crank turns it lets go and snaps away, the next one falling into
-place from the top, in the first part of each card's time. The hood rounds the view off into the dark.
+place from the top and jolting as it lands on the stop, in the first third of each card's time. The card is
+cut a little narrower than the lens's view, so its sides show against the dark of the drum; dust on the
+negative prints as a white speck here and there, and some cards carry a hairline scratch, each card its
+own. When the gold shows, the camera closes in on the pan, then follows the gold down to the scale for the
+weighing, and draws back for the next scoop: every mark is painted through the camera, so a close shot is
+sharp and keeps the print's own grain. The hood rounds the view off into the dark.
 Reduce Motion halves the cards and holds them still. Invented: the photograph itself (no Mutoscope reel of
 Bonanza Creek in 1896 is known to us; the rush was filmed later), its composition and light, and the
 flip's look, drawn from the description, not from a measured machine.
@@ -98,7 +107,8 @@ The Mutoscope was silent: the patron heard only the machine. **The sound** is th
 from the simulation (`sound.rs`): the cards ticking past the stop fourteen a second with the crank's gears
 under them; the steel pan ringing in five modes of our own choosing (212 to 2370 Hz, a reading of a thin
 dish, not measured), struck by the grains as fast as the shake is hard and the bed is full, under the grit
-of sand; the water's run to the lip, a band of noise that rises with the tip and sloshes; sand hissing over;
+of sand; the water's run to the lip, a band of noise that rises with the tip and sloshes; sand and water
+rushing over the lip, low-passed twice (below about 2 kHz) so it is water and gravel, not static;
 pebbles plopping into the creek, a falling tone; gold going over as small dull ticks; a nugget's knock on
 the steel as it shows; the brass weights' clink, four modes from 2.6 to 7.5 kHz; the gold poured into the
 poke; and the new scoop shovelled in. Nothing is recorded or borrowed.
