@@ -284,7 +284,13 @@ impl Bay {
     pub fn depth(&self, c: usize) -> f32 {
         let river = self.river[c];
         if self.wet[c] {
-            (self.sea - self.z[c]).max(river)
+            // as the ebb draws off, the sand it leaves is soaked, just under the water's skin, not foam
+            let over = self.sea - self.z[c];
+            if river > 0.0 {
+                over.max(river)
+            } else {
+                over.max(-0.4)
+            }
         } else {
             river
         }
@@ -395,7 +401,13 @@ impl Bay {
     pub fn surface(&self, c: usize) -> f32 {
         let river = self.river[c];
         if self.wet[c] {
-            (self.sea - self.z[c]).max(river)
+            // as the ebb draws off, the sand it leaves is soaked, just under the water's skin, not foam
+            let over = self.sea - self.z[c];
+            if river > 0.0 {
+                over.max(river)
+            } else {
+                over.max(-0.4)
+            }
         } else {
             self.bank[c].max((self.edge[c].min(0.99) - 1.0) * 0.3)
         }

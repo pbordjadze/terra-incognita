@@ -73,6 +73,8 @@ pub struct Tides {
     motion: bool,
     /// the sea's moving edge, smoothed (cells a second), for the sound
     filling: f32,
+    /// walkers pulled out so far (the phrase their notes walk)
+    freed: u32,
 }
 
 fn colour(seat: u8) -> [f32; 3] {
@@ -202,6 +204,15 @@ impl Tides {
                 });
             }
         }
+        for (seat, p, _) in &g.left {
+            figures_of(
+                &mut out,
+                &g.bay,
+                p,
+                (colour(*seat), island_foot(*seat)),
+                1.0,
+            );
+        }
         if let Some(own) = &g.own {
             let foot = [MOUNT[0] + 0.2, MOUNT[1] - bay::MOUNT_R * 0.8];
             figures_of(&mut out, &g.bay, own, (BAYS_OWN, foot), 1.0);
@@ -234,7 +245,10 @@ impl Tides {
     fn prints(&self) -> Vec<([f32; 2], f32)> {
         let g = &self.game;
         let mut out = Vec::new();
-        for p in std::iter::once(&g.mine).chain(g.own.as_ref()) {
+        for p in std::iter::once(&g.mine)
+            .chain(g.own.as_ref())
+            .chain(g.left.iter().map(|l| &l.1))
+        {
             let n = p.prints.len().max(1) as f32;
             for (i, at) in p.prints.iter().enumerate() {
                 if g.bay.at(*at).0 < 0.04 {
@@ -255,7 +269,10 @@ impl Tides {
             ctx.haptic();
         }
         if ev.freed > 0 {
-            self.sound.note(0.75, false);
+            // each pulled out a short note, the next up a little phrase, so a file freed one by one is a tune
+            self.freed = self.freed.wrapping_add(1);
+            let phrase = [0.45, 0.55, 0.65, 0.75, 0.62, 0.85];
+            self.sound.short(phrase[self.freed as usize % phrase.len()]);
         }
         if let Some(high) = ev.friend_led {
             self.sound.note(high, true);
@@ -336,6 +353,7 @@ impl Toy for Tides {
             drawn: None,
             motion: !ctx.reduce_motion,
             filling: 0.0,
+            freed: 0,
         })
     }
 
@@ -515,10 +533,10 @@ impl Toy for Tides {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The tide fills the bay of Mont-Saint-Michel at about walking pace. The rules are above.",
-            "Why do the river channels fill first? Deeper water runs faster.",
-            "A channel that moves leaves quicksand, and a walker who steps in sinks. Lead your guide beside them to pull them out.",
-            "Drag to lead your walkers to the Mount. Drag the moon: full and new bring the big tides.",
+            "The tide fills the bay of Mont-Saint-Michel at walking pace, channels first.",
+            "Drag to lead the guide with the staff. The walkers follow.",
+            "A moved channel leaves quicksand: bring the guide beside anyone stuck.",
+            "The rules are above. What if the moon stopped pulling?",
         ]))
     }
 

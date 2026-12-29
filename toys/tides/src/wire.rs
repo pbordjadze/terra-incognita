@@ -73,7 +73,7 @@ pub fn metres(p: [f32; 2]) -> [i32; 2] {
 }
 
 /// A point in metres back to the bay (km), if it lies on it.
-fn km(m: [i32; 2]) -> Option<[f32; 2]> {
+pub fn km(m: [i32; 2]) -> Option<[f32; 2]> {
     let p = [m[0] as f32 / 1000.0, m[1] as f32 / 1000.0];
     let ok = p[0] >= U0 - 1.0 && p[0] <= U1 + 1.0 && p[1] >= V0 - 1.0 && p[1] <= V1 + 1.0;
     ok.then_some(p)
@@ -149,9 +149,6 @@ pub fn trail(was: &mut [f32; 2], now: [f32; 2], dt: f32) {
     was[1] += (now[1] - was[1]) * k;
 }
 
-/// Seconds a friend's party takes to fade, walking home, once they have gone.
-pub const GOING_S: f32 = 4.0;
-
 /// A friend's party as last heard, eased toward on screen.
 #[derive(Clone, Debug)]
 pub struct Friend {
@@ -161,9 +158,8 @@ pub struct Friend {
     pub walkers: Vec<FriendWalker>,
     pub across: u32,
     pub leads: u32,
-    /// how present they are (0 to 1: fading in as they come, out as they go), and whether going
+    /// how present they are (0 to 1: fading in as they come)
     pub here: f32,
-    pub going: bool,
     pub stride: f32,
     /// where their guide was shown a moment ago
     pub was: [f32; 2],
@@ -179,7 +175,6 @@ impl Friend {
             across: 0,
             leads: 0,
             here: 0.0,
-            going: false,
             stride: 0.0,
             was: [0.0, 0.0],
         }
@@ -189,9 +184,6 @@ impl Friend {
     pub fn hear(&mut self, p: &PartyMsg) -> Heard {
         let mut h = Heard::default();
         let Some(g) = km(p.g) else { return h };
-        if self.going {
-            return h;
-        }
         if self.walkers.is_empty() && self.here < 0.05 {
             self.shown = g;
             self.was = g;
@@ -241,26 +233,25 @@ impl Friend {
             trail(&mut w.was, w.shown, dt);
         }
         trail(&mut self.was, self.shown, dt);
-        if self.going {
-            // gone from the room: the party turns and walks home to Genêts, fading as it goes
-            self.here = (self.here - dt / GOING_S).max(0.0);
-            let go = crate::party::pace() * 0.8 * dt;
-            let home = |p: &mut [f32; 2]| {
-                let to = [p[0], crate::bay::GENETS[1] - 0.4];
-                let d = crate::party::dist(*p, to).max(1e-4);
-                let s = go.min(d);
-                p[1] += (to[1] - p[1]) / d * s;
-            };
-            home(&mut self.guide);
-            for w in &mut self.walkers {
-                if w.state < 2 {
-                    w.state = 0;
-                    home(&mut w.at);
-                }
-            }
-        } else {
-            self.here += (1.0 - self.here) * (dt * 1.5).min(1.0);
-        }
+        self.here += (1.0 - self.here) * (dt * 1.5).min(1.0);
+    }
+
+    /// Back from a party the bay had taken on: shown where it stands, wholly here, so nothing jumps.
+    pub fn adopt_shown(&mut self, p: &crate::party::Party) {
+        self.guide = p.guide;
+        self.shown = p.guide;
+        self.was = p.guide_was;
+        self.here = 1.0;
+        self.walkers = p
+            .walkers
+            .iter()
+            .map(|w| FriendWalker {
+                at: w.at,
+                state: code(w.state),
+                shown: w.at,
+                was: w.was,
+            })
+            .collect();
     }
 }
 

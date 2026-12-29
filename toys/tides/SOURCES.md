@@ -21,6 +21,8 @@ bay, its channels, the Mount, the walkers and the sound are all made in code.
     spring tides, where the currents have just filled an abandoned channel: sand laid down at once, still
     soaked underneath). And the romantic legend: "Les auteurs romantiques ont joué un rôle important dans la
     légende de l'enlisement total".
+  - The bore (fetched December 29, 2026): "la formation d'un mascaret (“barre”) dans ces rivières"; "Le
+    phénomène du mascaret ne se produit que pour des marées de coefficient supérieur à 80".
   - The crossing: "Groupe de randonneurs effectuant la traversée de la baie du Mont-Saint-Michel à pied
     depuis Vains ou Genêts"; "depuis une vingtaine d'années la traversée des grèves avec un guide est devenue
     une approche du Mont".
@@ -101,20 +103,26 @@ bay, its channels, the Mount, the walkers and the sound are all made in code.
 
 ### As built
 
-One plate (a texture never cleared) under a camera. Twelve times a second the bay is painted onto it again
-over the last drawing, but wiped only in part, in patches as a rag leaves it (`sands.wgsl`: each pixel keeps
-between a quarter and most of what was there), and the walkers are painted on in pastel where they now
-stand; so whatever moves leaves its smear and each image holds a little of the ones before. The camera then
+One plate (a texture never cleared) under a camera. Twelve times a second a few sweeps of the hand (nine
+long, bent, ragged strokes, `sands.wgsl` `hand_at`) wipe the last drawing where they pass and lay the bay again
+in their own marks: the pastel dragged along the stroke, or along the forms where they are plain (the shore, a
+channel, a patch of quicksand), each sweep with a stick a little warmer or cooler than the last, the rag's
+ridges leaving lines of the old drawing through it. Outside the sweeps the old drawing stays, only breathed on
+(running water a little more, since it moves), so the plate is a patchwork of drawings of different moments, as
+an image on her glass "recèle l'histoire de tous les mouvements". The walkers are painted on in pastel where
+they now stand; so whatever moves leaves its smear and each image holds a little of the ones before. The camera then
 shoots the plate twenty-four times a second, lit from below: thin paint glows, the pastel's grain lets the
 lamp through, the glass keeps its dust (`camera.wgsl`). The colours are ours, chosen for the bay; the
-figures (dark coats, a coloured scarf, legs in stride, the guide's staff) are ours too. Each drawing's rag is laid at its own slant in long narrow strokes, so
-what it leaves of the drawings before shows as streaks; a figure that moves has its pastel dragged a little along
+figures (dark coats, a coloured scarf, legs in stride, the guide's staff) are ours too. A figure that moves has its pastel dragged a little along
 the way it came (as a wiped figure smears on the glass), and is drawn again a little differently each time (the
 hand never puts it down twice in the same place); the foam at the sea's edge is laid in broken strokes that change
 from drawing to drawing. The water's edge is painted where the water, a signed depth between the cells, crosses
 zero, so the shore runs smooth and moves on as the flood creeps rather than a cell at a time. High water, the
-tide's end, brings a dusk over the plate, the Mount's windows brighter in it. What is invented: the
-patch pattern of the wiping, the rag's slant, the exact palette, and that the bay itself is repainted at each drawing (in her
+tide's end, brings a dusk over the plate, the Mount's windows brighter in it. The rivers' water is drawn running out to sea until the flood's edge
+reaches it, then running in, and that edge climbing a channel is drawn as a broken line of white water (the
+bay's bore, the mascaret, comes only at the big tides, coefficient over 80; here every flood's edge is drawn so). The sand the ebb leaves
+is painted soaked and dark. What is invented: the
+sweeps' number, sizes and slants, the exact palette, and that the bay itself is repainted at each drawing (in her
 films the sets often stay while the figures change).
 
 ## The sound
@@ -143,8 +151,10 @@ together is not claimed: the pulling rule is ours.
 What a friend does is painted where it happens, in their party's colour (each guide carries a pennant of it):
 rings opening at Genêts as their party comes out, a dab of chalk where their finger leads, a ring pulsing round
 any walker stuck, the sand thrown up as one is pulled out (in the colour of the guide who pulled), a ring at the
-Mount's foot as one comes across, and as they leave a ring closing where their guide stood while their party turns
-and walks home, fading; the walkers they brought across keep their windows lit. Every phone paints the same
+Mount's foot as one comes across, and as they leave a ring closing where their guide stood and a low bell; their party is
+not taken away but taken on by the bay from exactly where it stood, so it walks on to the Mount (or turns back
+from the sea) on both phones alike: the friend's phone keeps the keeper's party the same way. The walkers they
+brought across keep their windows lit. Every phone paints the same
 water: the flood runs on the tide's own clock in steps all of one length, the keeper tells the moon the round's
 bay was laid at and the rules switched on (a switch flipped on any phone is the room's), and a phone that joins
 late, or comes back after its line dropped, floods on from the start of the tide to the keeper's moment before it

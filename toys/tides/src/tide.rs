@@ -9,6 +9,11 @@ pub const TIDE_DAYS: f64 = 12.0 / 24.0 + 25.0 / 1440.0;
 pub const FLOOD_S: f32 = 6.2 * 3600.0 / crate::bay::SCALE;
 /// Where a round starts in the flood (0 low water, 1 high water): the walkers set out on the turning tide.
 pub const START: f32 = 0.38;
+/// Where the plate opens, a little before: the first two seconds run the flood on fast up to `START`, the
+/// channels deepening as the walkers set out.
+pub const OPENING: f32 = 0.26;
+/// How much faster than the tide's own pace the opening runs.
+pub const OPENING_RUSH: f32 = 5.0;
 /// The range (m): the moon's tide, and the sun's, which adds to it at springs and takes from it at neaps.
 const RANGE_MEAN: f32 = 10.0;
 const RANGE_MOON: f32 = 4.2;

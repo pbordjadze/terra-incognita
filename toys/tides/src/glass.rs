@@ -1,7 +1,8 @@
 //! The glass under the camera, as Miailhe works (`sands.wgsl`, `camera.wgsl`): one plate that is never cleared.
-//! Twelve times a second the bay is painted again over the last drawing, wiping it only in places, and the
-//! walkers are painted on in pastel where they now stand, so what moved leaves its smear; the camera then
-//! shoots the plate lit from below, twenty-four frames a second.
+//! Twelve times a second a few sweeps of the hand wipe the last drawing where they pass and lay the bay again
+//! in their own strokes (the rest of the plate keeps the drawings before, fading slowly), and the walkers are
+//! painted on in pastel where they now stand, so what moved leaves its smear; the camera then shoots the
+//! plate lit from below, twenty-four frames a second.
 
 use crate::bay::{Bay, NU, NV};
 use crate::view::View;

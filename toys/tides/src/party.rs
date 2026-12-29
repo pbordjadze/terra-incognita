@@ -12,6 +12,8 @@ pub const WALKERS: usize = 6;
 pub const GAP: f32 = 0.032;
 /// How far each walker keeps to the side of the guide's line (km): a loose group, not a single file.
 const SIDE: f32 = 0.04;
+/// Each walker's place to the side of the guide's line, in `SIDE`s.
+const SIDES: [f32; 6] = [0.0, 1.0, -1.0, 0.5, -0.6, 1.3];
 const STEP: f32 = 0.012;
 const TRAIL_MOST: usize = 1400;
 /// A party's walking pace (km/h, slowed by children and the sand), and the guide's.
@@ -129,6 +131,75 @@ impl Party {
         p
     }
 
+    /// A party taken on from where a friend's stood as they left (their guide, and each walker's place and
+    /// state as sent, `wire::code`): the file laid back along the walkers' own places, so it walks on from
+    /// exactly there, as it does on the phone it came from.
+    pub fn adopt(guide: [f32; 2], walkers: &[([f32; 2], i32)]) -> Party {
+        let mut p = Party::new(0.0);
+        // the line the file stands on, from the back of it up to the guide
+        let mut line: Vec<[f32; 2]> = walkers
+            .iter()
+            .enumerate()
+            .filter(|(_, w)| w.1 <= 1)
+            .map(|(k, w)| [w.0[0] - SIDE * SIDES[k % 6], w.0[1]])
+            .rev()
+            .collect();
+        line.push(guide);
+        // arc lengths along it, then the trail laid a `STEP` apart (the spacing `on_trail` reads it by)
+        let mut at_s = Vec::with_capacity(line.len());
+        let mut s = 0.0;
+        for (i, q) in line.iter().enumerate() {
+            if i > 0 {
+                s += dist(line[i - 1], *q);
+            }
+            at_s.push(s);
+        }
+        let mut trail = VecDeque::new();
+        let mut seg = 0;
+        let steps = ((s / STEP).floor() as usize).min(TRAIL_MOST * 4);
+        for j in 0..=steps {
+            let want = j as f32 * STEP;
+            while seg + 2 < line.len() && at_s[seg + 1] < want {
+                seg += 1;
+            }
+            let (a, b) = (line[seg], line[(seg + 1).min(line.len() - 1)]);
+            let span = (at_s[(seg + 1).min(line.len() - 1)] - at_s[seg]).max(1e-6);
+            let f = ((want - at_s[seg]) / span).clamp(0.0, 1.0);
+            trail.push_back(([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], want));
+        }
+        if s - steps as f32 * STEP > 1e-4 {
+            trail.push_back((guide, s));
+        }
+        while trail.len() > TRAIL_MOST {
+            trail.pop_front();
+        }
+        p.trail = trail;
+        p.guide = guide;
+        p.guide_was = guide;
+        // the walkers on the line, front first (the line runs back to front)
+        let mut on = at_s.iter().rev().skip(1);
+        for (k, w) in p.walkers.iter_mut().enumerate() {
+            let Some((at, code)) = walkers.get(k).copied() else {
+                w.state = State::Gone;
+                continue;
+            };
+            w.at = at;
+            w.was = at;
+            w.state = match code {
+                0 => State::Walking,
+                1 => State::Stuck(0.6, 0.0),
+                2 => State::Across,
+                3 => State::Back(0.5),
+                _ => State::Gone,
+            };
+            if code <= 1 {
+                w.s = on.next().copied().unwrap_or(0.0);
+            }
+        }
+        p.idle = 99.0;
+        p
+    }
+
     fn s_guide(&self) -> f32 {
         self.trail.back().map(|t| t.1).unwrap_or(0.0)
     }
@@ -156,7 +227,7 @@ impl Party {
             let w = self.walkers[k];
             if matches!(w.state, State::Walking | State::Stuck(..)) {
                 let mut p = self.on_trail(w.s);
-                p[0] += SIDE * [0.0, 1.0, -1.0, 0.5, -0.6, 1.3][k % 6];
+                p[0] += SIDE * SIDES[k % 6];
                 self.walkers[k].west =
                     p[0] > w.at[0] + 1e-5 || (w.west && (p[0] - w.at[0]).abs() < 1e-5);
                 self.walkers[k].at = p;
@@ -430,5 +501,36 @@ mod tests {
         }
         assert_eq!(p.across(), WALKERS, "after {t} s");
         assert!(t < 50.0, "{t}");
+    }
+
+    /// A party taken on from a friend who left stands where theirs stood, and walks on to the Mount.
+    #[test]
+    fn a_party_taken_on_walks_on_from_where_it_was() {
+        let mut bay = Bay::new();
+        let ch = Channels::at(0.0);
+        bay.lay(&ch, &ch, 0.0, 1);
+        bay.flood(-5.0, 0.1);
+        let mut theirs = Party::new(0.16);
+        theirs.target = Some(MOUNT);
+        for _ in 0..(10 * 30) {
+            theirs.step(&bay, 1.0 / 30.0, &[]);
+        }
+        let sent: Vec<([f32; 2], i32)> = theirs
+            .walkers
+            .iter()
+            .map(|w| (w.at, crate::wire::code(w.state)))
+            .collect();
+        let mut p = Party::adopt(theirs.guide, &sent);
+        p.step(&bay, 1.0 / 30.0, &[]);
+        for (a, b) in p.walkers.iter().zip(&theirs.walkers) {
+            assert!(dist(a.at, b.at) < 0.01, "{:?} {:?}", a.at, b.at);
+        }
+        let mut t = 0.0;
+        while !p.done() && t < 120.0 {
+            p.autopilot(&bay, false);
+            p.step(&bay, 1.0 / 30.0, &[]);
+            t += 1.0 / 30.0;
+        }
+        assert_eq!(p.across(), WALKERS, "after {t} s");
     }
 }

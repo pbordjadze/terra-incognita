@@ -6,11 +6,13 @@
 //! Together: each friend leads their own party on their own phone, and a guide beside anyone's stuck walker
 //! pulls; the keeper (the lowest seat) keeps the tide, the moon and the channels, and the others follow it.
 //! Alone, the bay's own guide crosses with a party of the bay's walkers, and pulls too; when a friend comes,
-//! that party turns home, and it comes back the tide after the last friend has gone.
+//! that party turns home, and it comes back the tide after the last friend has gone. A friend who leaves
+//! leaves their party to the bay (`left`), walking on from where it stood, as each phone does with the other's,
+//! so both phones still show the same walkers.
 
 use crate::bay::{Bay, Channels};
 use crate::party::{self, Party, State};
-use crate::tide::{self, Part, EBB_S, FLOOD_S, HIGH_S, START, TIDE_DAYS};
+use crate::tide::{self, Part, EBB_S, FLOOD_S, HIGH_S, OPENING, OPENING_RUSH, START, TIDE_DAYS};
 use crate::wire::{self, Friend, Msg, PartyMsg, World};
 use toy_kit::together::{Line, News};
 
@@ -92,6 +94,9 @@ pub struct Game {
     /// the bay's own guide and walkers (alone)
     pub own: Option<Party>,
     pub friends: Vec<Friend>,
+    /// the parties of friends who have left, taken on by the bay (seat, party): they walk on from where they
+    /// were, as they do on the phone they came from, so both phones still show them
+    pub left: Vec<(u8, Party, u32)>,
     pub seat: u8,
     pub across: u32,
     pub own_across: u32,
@@ -101,7 +106,7 @@ pub struct Game {
     pub touched: bool,
     /// the moon's age this round's bay was laid at
     laid: f64,
-    /// how far through the flood the bay's water has come (a bay laid again floods on from `START`)
+    /// how far through the flood the bay's water has come (a bay laid again floods on from `OPENING`)
     flooded: f32,
     /// the walkers friends brought across before they left (their lights stay)
     banked: u32,
@@ -129,13 +134,14 @@ impl Game {
             now: Channels::at(0.0),
             round: 0,
             seed,
-            tau: START,
+            tau: OPENING,
             part: Part::Flood,
             part_t: 0.0,
             age,
             mine: Party::new(0.0),
             own: None,
             friends: Vec::new(),
+            left: Vec::new(),
             seat: 0,
             across: 0,
             own_across: 0,
@@ -144,7 +150,7 @@ impl Game {
             world_t: 0.0,
             touched: false,
             laid: age,
-            flooded: START,
+            flooded: OPENING,
             banked: 0,
             marks: Vec::with_capacity(MARKS),
             round_across: 0,
@@ -158,7 +164,7 @@ impl Game {
     pub fn start(&mut self, round: u32, alone: bool) {
         self.round = round;
         self.laid = self.age;
-        self.flooded = START;
+        self.flooded = OPENING;
         self.round_across = 0;
         self.parted = false;
         let before = Channels::at(phase(round.wrapping_sub(1), self.seed));
@@ -170,15 +176,18 @@ impl Game {
             spring,
             self.seed ^ round.wrapping_mul(7919),
         );
-        self.tau = START;
+        self.tau = OPENING;
         self.part = Part::Flood;
         self.part_t = 0.0;
         self.mine = Party::new(lane(self.seat));
         self.own = alone.then(|| Party::new(0.3));
+        for (_, _, n) in self.left.drain(..) {
+            self.banked = self.banked.saturating_add(n).min(10_000);
+        }
         // the tide has been rising since low water: the sea is already in the channels as the walkers set out
         let r = self.range();
         self.bay
-            .flood_span(|f| tide::level(START * f, r), START * FLOOD_S);
+            .flood_span(|f| tide::level(OPENING * f, r), OPENING * FLOOD_S);
     }
 
     pub fn range(&self) -> f32 {
@@ -201,10 +210,11 @@ impl Game {
         !self.parted
             && self.mine.done()
             && self.own.as_ref().is_none_or(|p| p.done())
+            && self.left.iter().all(|(_, p, _)| p.done())
             && self
                 .friends
                 .iter()
-                .all(|f| f.going || f.walkers.iter().all(|w| w.state >= 2))
+                .all(|f| f.walkers.iter().all(|w| w.state >= 2))
     }
 
     /// A finger leads the guide here (`new`: a finger just down, heard by friends).
@@ -251,6 +261,7 @@ impl Game {
             + self.own_across
             + self.banked
             + self.friends.iter().map(|f| f.across).sum::<u32>()
+            + self.left.iter().map(|l| l.2).sum::<u32>()
     }
 
     fn mark(&mut self, at: [f32; 2], seat: u8, kind: Kind) {
@@ -294,6 +305,7 @@ impl Game {
             .filter(|f| f.here > 0.5)
             .map(|f| f.shown)
             .chain(self.own.as_ref().map(|p| p.guide))
+            .chain(self.left.iter().map(|(_, p, _)| p.guide))
             .collect();
         let stuck = self
             .mine
@@ -329,13 +341,10 @@ impl Game {
                 self.own = None;
             }
         }
+        self.step_left(dt, late, &mut ev);
         for f in &mut self.friends {
             f.ease(dt);
         }
-        for f in self.friends.iter().filter(|f| f.going && f.here <= 0.0) {
-            self.banked = self.banked.saturating_add(f.across).min(10_000);
-        }
-        self.friends.retain(|f| !(f.going && f.here <= 0.0));
         for m in &mut self.marks {
             m.t += dt;
         }
@@ -345,12 +354,49 @@ impl Game {
         ev
     }
 
+    /// The parties friends left behind walk on as the bay's guides would lead them, pulling each other out.
+    fn step_left(&mut self, dt: f32, late: bool, ev: &mut Events) {
+        let guides: Vec<[f32; 2]> = self.left.iter().map(|(_, p, _)| p.guide).collect();
+        for (i, (seat, p, n)) in self.left.iter_mut().enumerate() {
+            p.autopilot(&self.bay, late);
+            let mut helpers = vec![self.mine.guide];
+            helpers.extend(
+                guides
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != i)
+                    .map(|(_, g)| *g),
+            );
+            let h = p.step(&self.bay, dt, &helpers);
+            if h.across > 0 {
+                *n = n.saturating_add(h.across).min(10_000);
+                ev.across += h.across;
+                let at = island_foot(*seat);
+                if self.marks.len() >= MARKS {
+                    self.marks.remove(0);
+                }
+                self.marks.push(Mark {
+                    at,
+                    seat: *seat,
+                    kind: Kind::Across,
+                    t: 0.0,
+                });
+            }
+        }
+    }
+
     fn clock(&mut self, line: &Line, dt: f32, ev: &mut Events) {
         // a friend who isn't the keeper waits at the end of the ebb for the keeper's next round
         let follower = line.with_friends() && !line.keeper();
         match self.part {
             Part::Flood => {
-                let speed = if self.all_done() { 6.0 } else { 1.0 };
+                let speed = if self.all_done() {
+                    6.0
+                } else if self.tau < START {
+                    OPENING_RUSH
+                } else {
+                    1.0
+                };
                 self.tau += dt * speed / FLOOD_S;
                 if self.tau >= 1.0 {
                     self.tau = 1.0;
@@ -409,6 +455,12 @@ impl Game {
 
     /// A friend's party heard: what they did, marked on the sand.
     fn heard(&mut self, seat: u8, p: &PartyMsg, ev: &mut Events) {
+        if !self.friends.iter().any(|f| f.seat == seat) && self.friends.len() < FRIENDS && seat < 8
+        {
+            if let Some(f) = wire::km(p.g).and_then(|g| self.back_from_left(seat, g)) {
+                self.friends.push(f);
+            }
+        }
         let Some(f) = self.friend(seat) else { return };
         let h = f.hear(p);
         let guide = f.guide;
@@ -471,17 +523,38 @@ impl Game {
         }
     }
 
-    /// Friends gone: each party turns home, marked where its guide stood.
+    /// Friends gone: a ring where each guide stood, and their party taken on by the bay from where it was, so
+    /// it walks on here as it does on their phone.
     fn part_from(&mut self, which: impl Fn(&Friend) -> bool) {
-        let mut at = Vec::new();
-        for f in self.friends.iter_mut().filter(|f| which(f) && !f.going) {
-            f.going = true;
-            at.push((f.shown, f.seat));
-        }
-        for (p, s) in at {
-            self.mark(p, s, Kind::Went);
+        let (gone, stay): (Vec<Friend>, Vec<Friend>) = std::mem::take(&mut self.friends)
+            .into_iter()
+            .partition(which);
+        self.friends = stay;
+        for f in gone {
+            self.mark(f.shown, f.seat, Kind::Went);
             self.parted = true;
+            let walkers: Vec<([f32; 2], i32)> = f.walkers.iter().map(|w| (w.at, w.state)).collect();
+            if self.left.len() < FRIENDS && !walkers.is_empty() {
+                self.left
+                    .push((f.seat, Party::adopt(f.guide, &walkers), f.across));
+            } else {
+                self.banked = self.banked.saturating_add(f.across).min(10_000);
+            }
         }
+    }
+
+    /// A friend back (after a drop, perhaps in another seat): the party the bay took on from them, if it is the
+    /// one their message is about (its guide near theirs), is theirs again.
+    fn back_from_left(&mut self, seat: u8, g: [f32; 2]) -> Option<Friend> {
+        let i = self
+            .left
+            .iter()
+            .position(|(_, p, _)| party::dist(p.guide, g) < 0.4)?;
+        // its lights go with it: their own message carries their count
+        let (_, p, _) = self.left.remove(i);
+        let mut f = Friend::new(seat);
+        f.adopt_shown(&p);
+        Some(f)
     }
 
     fn friend(&mut self, seat: u8) -> Option<&mut Friend> {
@@ -489,7 +562,6 @@ impl Game {
             return None;
         }
         if let Some(i) = self.friends.iter().position(|f| f.seat == seat) {
-            self.friends[i].going = false;
             return self.friends.get_mut(i);
         }
         if self.friends.len() >= FRIENDS {
@@ -608,123 +680,5 @@ fn add(ev: &mut Events, h: &party::Happened) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A phone that joins mid-flood and follows the keeper's tide paints the same water: its bay laid at the
-    /// keeper's moon, its flood caught up and then kept on the same tide.
-    #[test]
-    fn followers_flood_alike() {
-        let mut keeper = Game::new(19.0, 1);
-        let mut line = Line::default();
-        let dt = 1.0 / 30.0;
-        for _ in 0..(15 * 30) {
-            keeper.step(&mut line, dt);
-        }
-        let mut friend = Game::new(22.0, 1);
-        for i in 0..(24 * 30) {
-            if i % 15 == 0 {
-                friend.follow(World {
-                    r: keeper.round,
-                    t: keeper.tau,
-                    m: keeper.age,
-                    s: keeper.seed,
-                    p: 0,
-                    l: keeper.laid,
-                    o: 7,
-                });
-            }
-            keeper.step(&mut line, dt);
-            friend.step(&mut line, dt);
-        }
-        let differ = (0..crate::bay::NU * crate::bay::NV)
-            .filter(|&c| keeper.bay.wet[c] != friend.bay.wet[c])
-            .count();
-        let wet = keeper.bay.wet.iter().filter(|w| **w).count();
-        assert!(differ * 500 < wet, "{differ} of {wet} cells differ");
-    }
-
-    /// A guide led out past the Sée and then left alone goes back to pull out a walker stuck behind.
-    #[test]
-    fn led_then_left() {
-        let mut g = Game::new(19.541_666, 1);
-        g.mine = Party::new(lane(1));
-        g.seat = 1;
-        let mut line = Line::default();
-        let dt = 1.0 / 24.0;
-        let lerp =
-            |a: [f32; 2], b: [f32; 2], f: f32| [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-        // the plans' anchors: the Sée's channel where the walk meets it, east of the walk, the Mount's foot
-        let ford = (0..crate::bay::NV)
-            .map(|j| [0.1, crate::bay::V0 + (j as f32 + 0.5) * crate::bay::dv()])
-            .find(|p| p[1] > 1.0 && crate::bay::cell(*p).is_some_and(|c| g.bay.river[c] > 0.2))
-            .unwrap_or([0.1, 2.2]);
-        let (east, mount) = ([-0.5, 1.6], [0.3, 5.68]);
-        let start = g.mine.guide;
-        for i in 0..(45 * 24) {
-            let t = i as f32 * dt;
-            let at = if (4.0..7.0).contains(&t) {
-                Some(lerp(start, east, (t - 4.0) / 3.0))
-            } else if (8.0..12.0).contains(&t) {
-                Some(lerp(east, ford, (t - 8.0) / 4.0))
-            } else if (14.0..23.0).contains(&t) {
-                Some(lerp(ford, mount, (t - 14.0) / 9.0))
-            } else {
-                None
-            };
-            if let Some(p) = at {
-                g.lead(p, false);
-            }
-            g.step(&mut line, dt);
-        }
-        // left alone after leading, the guide has gone back for whoever the sand took
-        assert!(
-            !g.mine
-                .walkers
-                .iter()
-                .any(|w| matches!(w.state, State::Stuck(..))),
-            "{:?}",
-            g.mine.walkers.iter().map(|w| w.state).collect::<Vec<_>>()
-        );
-    }
-
-    /// Left alone, at springs, at the mean and at neaps: who gets across in the first tides.
-    #[test]
-    fn tides_alone() {
-        for age in [0.0, 5.0, 7.4, 19.0, 19.541_666] {
-            let mut g = Game::new(age, 1);
-            let mut line = Line::default();
-            let mut rounds = 0;
-            for i in 0..(400 * 30) {
-                let ev = g.step(&mut line, 1.0 / 24.0);
-                if age == 0.0 && i % 150 == 0 && i < 2000 {
-                    let w: Vec<String> = g
-                        .mine
-                        .walkers
-                        .iter()
-                        .map(|w| format!("{:?}@{:.2},{:.2}", w.state, w.at[0], w.at[1]))
-                        .collect();
-                    println!(
-                        "t={} tau={:.2} g={:.2},{:.2} tgt={:?} d={:.2} {:?}",
-                        i / 30,
-                        g.tau,
-                        g.mine.guide[0],
-                        g.mine.guide[1],
-                        g.mine.target,
-                        g.bay.at(g.mine.guide).0,
-                        w
-                    );
-                }
-                if ev.new_round {
-                    rounds += 1;
-                }
-            }
-            println!(
-                "age {age}: {rounds} tides, across {} of mine, {} of the bay's, range {:.1}",
-                g.across,
-                g.own_across,
-                g.range()
-            );
-        }
-    }
-}
+#[path = "game_tests.rs"]
+mod tests;

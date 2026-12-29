@@ -40,6 +40,8 @@ struct Levels {
     /// the note asked for (an index into MODE), mine and the friend's
     note: u32,
     friend_note: u32,
+    /// how long my last note is held (1 a full breath)
+    blow: f32,
     /// a bell's pitch (semitones from the bell's own)
     bell_semis: f32,
 }
@@ -84,8 +86,14 @@ impl Sound {
             } else {
                 l.notes = l.notes.wrapping_add(1);
                 l.note = i;
+                l.blow = 1.0;
             }
         });
+    }
+    /// A short note of mine (a walker pulled out): half a breath.
+    pub fn short(&self, high: f32) {
+        self.note(high, false);
+        self.with(|l| l.blow = 0.45);
     }
     pub fn synth(&self) -> Box<dyn Synth> {
         Box::new(Voice {
@@ -136,21 +144,28 @@ struct Clarinet {
     blow: f32,
     f: Svf,
     vib: f32,
+    /// how fast it is let go (a short note's quicker, so a run of them is heard as notes, not one long tone)
+    release: f32,
 }
 
 impl Clarinet {
-    fn start(&mut self, hz: f32) {
+    fn start(&mut self, hz: f32, blow: f32) {
         self.target = hz;
         if self.env < 0.02 {
             self.hz = hz;
         }
-        self.blow = 1.0;
+        self.blow = blow.clamp(0.4, 1.0);
+        self.release = if blow < 0.9 { 12.0 } else { 3.0 };
     }
     fn tick(&mut self, n: f32, sr: f32) -> f32 {
         // the note held for about a second and a half, then let go
         self.blow = rest(self.blow * (1.0 - 1.0 / (1.6 * sr)));
         let want = if self.blow > 0.35 { 1.0 } else { 0.0 };
-        let k = if want > self.env { 25.0 } else { 3.0 };
+        let k = if want > self.env {
+            25.0
+        } else {
+            self.release.max(3.0)
+        };
         self.env = settled(rest(self.env + (want - self.env) * k / sr));
         if self.env < 1e-5 {
             self.env = 0.0;
@@ -208,11 +223,11 @@ impl Voice {
         self.bells_due = (self.bells_due + l.bells.wrapping_sub(self.heard.bells)).min(6);
         if l.notes != self.heard.notes {
             let i = (l.note as usize).min(MODE.len() - 1);
-            self.clar[0].start(MODE[i]);
+            self.clar[0].start(MODE[i], l.blow);
         }
         if l.friend_notes != self.heard.friend_notes {
             let i = (l.friend_note as usize).min(MODE.len() - 1);
-            self.clar[1].start(MODE[i] * 0.5);
+            self.clar[1].start(MODE[i] * 0.5, 1.0);
         }
         self.heard = l;
         self.now = l;
