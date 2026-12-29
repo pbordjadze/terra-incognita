@@ -13,3 +13,38 @@ verdicts before it. Under each verdict, what the maker changed.
   on its own clearing (its whole square cleared instead), the toy's own moves buzzing the phone.
 - Open, for the critic: the margins are a lot of black table on a tall phone; whether the twelve-a-second
   boil of the paper is too busy; the sound has not been heard by a person, only measured.
+
+## Round 1 (a fresh critic, from the start film and stills)
+
+Verdict: ship no. A striking black-and-cream print that reads as checkers at once and plays itself fast; the
+taken caps lined up beside the taker loved. Weakest: whose turn it is can't be told (a faint fringe of ticks
+along one edge); dark star caps on hatched dark squares turn to mud mid-game. Asked for: a turn cue on the
+mover's side, part of the scene; dark caps apart from dark squares; a king in the demo; the end of a game
+to read; what the bottles mean (and why they go from one side) made readable; plainer words; the
+twelve-string to be heard. The maker's own open points: big black margins, the twelve-a-second reprint,
+loudness unmeasured.
+
+Changed:
+- **Whose turn:** the ticks are gone. A lamp over the table lights the mover's end: the press cuts the
+  grain there wide, so that end prints mostly paper and the other stays inked, swapping as each move
+  lands (0.45 s). It reads from both sides of the table and fills what were the black margins.
+- **Who plays:** the toy plays a side as a man in a coat and felt hat seen from above at that end, cut as
+  Woodruff cut Atlanta's people. He reaches with the hand on the cap's side, carries the cap, goes back to
+  rest; his soda bottles stand at his right (the bottles are his, so they go with him). A person who
+  lifts a cap at an end sends him off the sheet; left alone, he sits back down.
+- **Caps vs squares:** the dark squares cut lighter (more paper between the gouge's lines) and each cap
+  cleared wider round; a king's two caps stacked further apart.
+- **A king in the demo:** the toy opens on a game of its own 31 moves in, with its player's hand on the
+  cap at the first frame (it moves at once); a man is crowned about ten seconds in.
+- **The end:** the winner's end stays lit, the loser's goes dark, the winner's caps hop, and his taken caps
+  are laid out into rows one by one, a clink each, to be counted; the turnaround plays. `ending.json`
+  restores a game four moves from its end.
+- **Words:** the rules say the lamp shows the turn, that lifting a cap at your end plays the man in the
+  hat, and that more soda bottles by him means he plays better; "The rules are above: turn off the last
+  two and it is straight checkers."
+- **Sound:** the twelve-string at nearly twice its level, each move's note louder and a thumb's
+  alternating bass (low E, then its octave) under each move; the 78's drive eased so the whole sits at
+  -16.4 LUFS (start film; ending -14.9).
+- **iPad:** on a shallow margin a pile lies in rows of four and the bottles clear the frame; the lamp's
+  light fades across a wide screen's side strips.
+- Left as it was: twelve prints a second (no critic objected).
