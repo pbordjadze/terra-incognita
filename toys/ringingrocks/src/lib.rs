@@ -501,8 +501,8 @@ impl Toy for RingingRocks {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         if !self.photo.done() {
-            // after a resize: the cast goes on a slice a frame
-            self.photo.slice(&self.field);
+            // after a resize: the cast goes on, a small slice a frame
+            self.photo.slice_of(&self.field, photo::WORK / 3);
             self.upload(ctx);
         }
         // a finger held still on a ringing rock lays a hand on it: it stops ringing

@@ -30,7 +30,7 @@ pub struct Photo {
 }
 
 /// A slice's work, in ray tests (`find`'s, and `SHADE` a pixel shaded): a few milliseconds on a phone.
-const WORK: usize = 40_000;
+pub const WORK: usize = 22_000;
 const SHADE: usize = 12;
 
 impl Photo {
@@ -85,13 +85,18 @@ impl Photo {
     /// Casts the next rows, as many as a slice's work allows (counted in ray tests, so a slice costs the
     /// same few milliseconds wherever the rows fall: the woods are cheap, the near boulders dear).
     pub fn slice(&mut self, field: &Field) {
+        self.slice_of(field, WORK);
+    }
+
+    /// A slice of `budget` ray tests (a frame's share, after a resize, is smaller than a warming slice).
+    pub fn slice_of(&mut self, field: &Field, budget: usize) {
         let [w, h] = self.size;
         let aspect = w as f32 / h as f32;
         if self.boxes.len() != field.rocks.len() {
             self.boxes = field.rocks.iter().map(|r| bounds(r, aspect)).collect();
         }
         let mut work = 0usize;
-        while !self.done() && work < WORK {
+        while !self.done() && work < budget {
             let y = self.row;
             work += self.find(field, y) + w as usize * SHADE;
             self.shade(field, y, aspect);
