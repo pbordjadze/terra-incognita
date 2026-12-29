@@ -48,7 +48,7 @@ impl Company {
     }
 
     /// Its mark round a light at `c` (pixels) of size `r` (points; `k` pixels a point) and colour `tint`, the
-    /// beads turning slowly (still under Reduce Motion); `a` its light's alpha.
+    /// beads turning slowly (still under Reduce Motion); `a` its light's alpha; `chosen`, its card is up.
     #[allow(clippy::too_many_arguments)] // a drawing call: each argument is one thing it draws with
     pub fn paint(
         self,
@@ -61,6 +61,7 @@ impl Company {
         t: f64,
         seed: usize,
         reduce_motion: bool,
+        chosen: bool,
     ) {
         // (a hairline orbit of the light's colour, so it reads as a mark of the light's own and never as a
         // gathering's crown of toys, with beads on it: two for two people, five for a group)
@@ -71,13 +72,16 @@ impl Company {
         };
         let kf = k as f32;
         let orbit = r * 1.05 * k;
-        p.ring(
-            c,
-            orbit as f32,
-            0.9 * kf,
-            0.8,
-            [tint[0], tint[1], tint[2], 0.75 * a],
-        );
+        // (under the white ring of a chosen light, the beads alone: one ring round a light, not two)
+        if !chosen {
+            p.ring(
+                c,
+                orbit as f32,
+                0.9 * kf,
+                0.8,
+                [tint[0], tint[1], tint[2], 0.75 * a],
+            );
+        }
         // (each light starts its turn somewhere of its own, so the Earth's marks don't all point one way)
         let start = (seed as f64 * 2.399).rem_euclid(TAU);
         let turn = if reduce_motion { 0.0 } else { TAU * t / period };

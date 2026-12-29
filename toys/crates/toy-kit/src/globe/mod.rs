@@ -691,7 +691,15 @@ impl Hand {
             // the exact distance a decaying fling covers in dt (the same glide at 20 frames a second
             // as at 120)
             let along = (1.0 - (-self.decay * dt).exp()) / self.decay;
-            cam = turn(cam, &disc, self.spin.0 * along, self.spin.1 * along);
+            cam = if self.decay == FREE_SPIN_DECAY && disc.r > 0.0 {
+                // a free spin turns about the poles, as a desk globe does: north stays where it is
+                Camera {
+                    lon: cam.lon - (self.spin.0 * along / disc.r).to_degrees(),
+                    ..cam
+                }
+            } else {
+                turn(cam, &disc, self.spin.0 * along, self.spin.1 * along)
+            };
             let k = (-self.decay * dt).exp();
             self.spin = (self.spin.0 * k, self.spin.1 * k);
         } else {

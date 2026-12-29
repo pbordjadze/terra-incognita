@@ -85,6 +85,9 @@ pub struct Life {
     words: Vec<[[&'static str; 3]; 4]>,
     /// Who each toy is for (`play.rs`): its light shows it.
     pub company: Vec<play::Company>,
+    /// A spin stopped (`find.rs`): where the finger stopped it, the light it picked, and when: a thread of
+    /// that light's colour runs from the finger to it, and fades.
+    pub thread: Option<(LonLat, usize, f64)>,
 }
 
 impl Default for Life {
@@ -115,6 +118,7 @@ impl Life {
             .unzip();
         Life {
             company: doors.iter().map(|d| play::company(d.id)).collect(),
+            thread: None,
             words,
             now: doors.iter().map(|d| d.at).collect(),
             halls: Default::default(),
@@ -312,6 +316,7 @@ impl Life {
                 );
             }
         }
+        self.paint_thread(p, globe, t, k, fade);
         let view = globe.view();
         let [sw, sh] = [view.width as f64 / view.ppp, view.height as f64 / view.ppp];
         for s in self.shown(globe) {
@@ -341,7 +346,8 @@ impl Life {
                 );
             }
             Self::paint_light(p, c, r, k, tint, a, globe.night);
-            self.company[i].paint(p, c, r, k, tint, a, t, i, reduce_motion);
+            let mark = self.company[i];
+            mark.paint(p, c, r, k, tint, a, t, i, reduce_motion, chosen == Some(i));
             if chosen == Some(i) {
                 p.ring(
                     c,
@@ -375,6 +381,32 @@ impl Life {
                 );
             }
         }
+    }
+
+    /// A stopped spin's thread from the finger to the light it picked: drawn out over a quarter second, then
+    /// fading over the next.
+    fn paint_thread(&self, p: &mut Painter, globe: &Globe, t: f64, k: f64, fade: f64) {
+        let Some((from, i, t0)) = self.thread else {
+            return;
+        };
+        let u = t - t0;
+        let (a, fa) = globe.project(from);
+        let (b, fb) = self.spot(globe, i);
+        if !(0.0..1.0).contains(&u) || fa <= 0.0 || fb <= 0.0 {
+            return;
+        }
+        let grow = smooth(0.0, 0.25, u);
+        let end = [a[0] + (b[0] - a[0]) * grow, a[1] + (b[1] - a[1]) * grow];
+        let al = ((1.0 - smooth(0.35, 1.0, u)) * 0.8 * fade) as f32;
+        let c = self.doors[i].tint;
+        let px = |q: [f64; 2]| [(q[0] * k) as f32, (q[1] * k) as f32];
+        p.glow(
+            px(a),
+            px(end),
+            1.2 * k as f32,
+            3.0 * k as f32,
+            [c[0], c[1], c[2], al],
+        );
     }
 
     /// One plain light: a soft pale halo so it reads from across the Earth, its colour, a white rim.

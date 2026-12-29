@@ -97,6 +97,9 @@ impl Terra {
         self.catch.pending = None;
         if let Some(i) = self.pick(at, together) {
             self.catch.spun = true;
+            if let Some(ll) = self.globe.unproject(at[0], at[1]) {
+                self.life.thread = Some((ll, i, t));
+            }
             self.raise_card(ctx, i, t);
         }
     }
