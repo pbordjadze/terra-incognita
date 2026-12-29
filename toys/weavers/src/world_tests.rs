@@ -122,6 +122,7 @@ fn forty_strangers_build_one_nest() {
     let mut t = 0.0;
     let mut next_seat = 100;
     let mut toy_tap = 1.0;
+    let mut sheets = 0;
     let run = 180.0;
     while t < run + 20.0 {
         hub.borrow_mut().now = t;
@@ -181,6 +182,11 @@ fn forty_strangers_build_one_nest() {
             toy.tap(p);
         }
         toy.update(t, dt);
+        if toy.new_sheet {
+            // the sheet is drawn again only when the toy opens and each morning, never as straws cross
+            sheets += 1;
+            let _ = toy.sheet();
+        }
         assert!(toy.others.len() <= play::MAX_DRAWN);
         t += dt;
     }
@@ -195,6 +201,7 @@ fn forty_strangers_build_one_nest() {
         assert_eq!(s.world.view(), truth, "seat {}", s.net.seat);
     }
     assert_eq!(toy.world.view(), truth, "the toy");
+    assert!(sheets <= 1 + toy.day.days as usize, "{sheets} sheets");
     rates_hold(&hub.borrow().log, run + 20.0);
 }
 

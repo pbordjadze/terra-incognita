@@ -182,8 +182,8 @@ impl Play {
     /// there, as a drawtoon's ink went over its rubbed-out pencil.
     fn guide(&mut self, c: usize) {
         let view = self.world.view();
-        let k = 3 * (view[c] + self.me.next.iter().filter(|&&n| n == c).count() as u8);
-        for j in 0..3 {
+        let k = STROKES * (view[c] + self.me.next.iter().filter(|&&n| n == c).count() as u8);
+        for j in 0..STROKES - 1 {
             let mut s = people_straw(c, k + j, false, true);
             s.ink = Ink::Pencil;
             s.dark = 0.75;
@@ -386,7 +386,8 @@ impl Play {
             self.orders.extend(crate::sky::hatching(self, self.bottom));
         }
         if light > 0.2 && self.hatched && self.day.hour < 12.0 {
-            // morning: the night's sheet is put aside and the drawing made again on a clean one
+            // morning: the night's sheet is put aside and the drawing, made again on a clean one under the
+            // camera's shutter, comes up whole (`Weavers::new_sheet`), never a blank page re-inked
             self.hatched = false;
             self.new_sheet = true;
         }
@@ -490,15 +491,16 @@ impl Play {
                 if red {
                     self.mine_inked[c] += 1;
                 }
-                for j in 0..3 {
-                    self.orders.push(people_straw(c, 3 * k + j, edges[c], red));
+                for j in 0..STROKES {
+                    self.orders
+                        .push(people_straw(c, STROKES * k + j, edges[c], red));
                 }
                 self.inked[1][c] += 1;
             }
-            if self.inked[1][c] > view[c] {
-                // a straw taken back (the keeper never had it): the sheet is drawn again
-                self.new_sheet = true;
-            }
+            // A straw inked here that the keeper's nest doesn't hold yet (a phone's own straw on its way, or
+            // one the keeper never had) stays: ink isn't taken back mid-scene, and drawing the sheet again
+            // here wiped the whole tree off the friend's phone each time a nest crossed a straw in flight.
+            // The next straws here are inked once the nest holds more than the sheet shows.
         }
     }
 
@@ -507,8 +509,10 @@ impl Play {
         self.new_sheet = false;
         if self.scenery_for != self.bottom || self.scenery.is_empty() {
             let mut seed = 1;
-            let mut s = scene::ground(self.bottom, &mut seed);
-            s.extend(scene::tree(&mut seed));
+            let ground = scene::ground(self.bottom, &mut seed);
+            let (tree, trunk) = scene::tree(&mut seed);
+            let mut s = scene::hidden_by(ground, &trunk);
+            s.extend(tree);
             s.extend(scene::nest_lines(&mut seed));
             self.scenery = s;
             self.grass.clear();
@@ -529,8 +533,8 @@ impl Play {
             }
             self.inked[0][c] = self.colony_now[c];
             self.mine[c] = self.mine[c].min(view[c]);
-            for k in 0..3 * view[c] {
-                out.push(people_straw(c, k, edges[c], k / 3 < self.mine[c]));
+            for k in 0..STROKES * view[c] {
+                out.push(people_straw(c, k, edges[c], k / STROKES < self.mine[c]));
             }
             self.inked[1][c] = view[c];
             self.mine_inked[c] = self.mine[c];
@@ -570,40 +574,51 @@ impl Play {
     }
 }
 
-/// The cell a straw goes into for a finger at `p` (m): the nearest one the nest reaches that has room.
 /// What a stranger weaving into the nest might send now, for the kit's check (`Toy::stranger`): asked about
-/// once a second, a straw near its own chamber a fifth of the time; as keeper, the nest as this phone has it.
+/// once a second, a bunch of two straws a third of the time, by its own chamber or out on the nest's rim;
+/// as keeper, the nest as this phone has it.
 /// Sequence numbers from the clock, so each stranger's only rise.
 pub fn stranger(p: &Play, seat: u32, keeper: bool, roll: u64) -> Option<String> {
     if keeper {
         return roll.is_multiple_of(2).then(|| p.world.nest_text());
     }
-    if !roll.is_multiple_of(5) {
+    if !roll.is_multiple_of(3) {
         return None;
     }
     let home = nest::site(nest::site_of(seat));
     let u = |k: u32| ((roll >> k) & 0xffff) as f64 / 65535.0;
-    let at = [home[0] + 0.4 * (2.0 * u(8) - 1.0), home[1] + 0.6 * u(24)];
-    let c = pick(&p.base, &p.world.view(), at, &[])? as u16;
+    let at = if u(40) < 0.5 {
+        // by its own chamber, under the nest
+        [home[0] + 0.4 * (2.0 * u(8) - 1.0), home[1] + 0.6 * u(24)]
+    } else {
+        // or out at the nest's ends and crown, where a real nest's new lobes go
+        let a = std::f64::consts::TAU * u(8);
+        [2.7 * a.cos(), 4.15 + 1.25 * a.sin()]
+    };
+    // a bunch of two, as a bird carries them
+    let c: Vec<u16> = p.targets(at, 2).into_iter().map(|c| c as u16).collect();
+    if c.is_empty() {
+        return None;
+    }
     let s = (p.t.max(0.0) * 100.0) as u32 + 1;
-    Some(crate::world::encode(&crate::world::Msg::Weave {
-        s,
-        c: vec![c],
-    }))
+    Some(crate::world::encode(&crate::world::Msg::Weave { s, c }))
 }
 
+/// The cell a straw goes into for a finger at `p` (m): the nearest outside the colony's thatch that the
+/// nest reaches and has room.
 pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2], not: &[usize]) -> Option<usize> {
     let counts = |c: usize| base[c] + view[c];
     let mut best = None;
     let mut bd = f64::INFINITY;
     for c in 0..CELLS {
-        if view[c] >= ADDED_MAX || not.contains(&c) || !nest::reachable(&counts, c) {
+        // a straw brought goes on the nest's outside, past the colony's thatch, so the haystack swells
+        // where it's laid: the cells beyond the colony's that touch the nest, the emptier the likelier
+        if base[c] > 0 || view[c] >= ADDED_MAX || not.contains(&c) || !nest::reachable(&counts, c) {
             continue;
         }
         let q = nest::centre(c);
-        // a little preference for the nest's outside, where a straw makes it bigger
         let d =
-            ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt() + 0.04 * f64::from(counts(c));
+            ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt() + SPREAD * f64::from(view[c]);
         if d < bd {
             bd = d;
             best = Some(c);
@@ -611,6 +626,10 @@ pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2], not: &[usize]) 
     }
     best
 }
+
+/// How far (m) a straw would rather go than add to a cell that already holds one more: people's thatch
+/// spreads out a few straws deep, as a nest's new lobes do, rather than piling up in one place.
+const SPREAD: f64 = 0.15;
 
 /// One straw as the pen inks it: the colony's in black, a little lighter on the sunlit top and only a
 /// texture inside the thatch.
@@ -630,17 +649,40 @@ pub fn straw(c: usize, k: u8, whose: Whose, edge: bool) -> Stroke {
             Stroke::new(pts, if edge { 0.95 } else { 0.55 }, dark, seed)
         }
         // people's thatch is new grass on the nest's outside: firm, dark, hanging
-        Whose::People => Stroke::new(pts, if edge { 1.05 } else { 0.85 }, 0.92, seed),
+        // (lighter on the sunlit top, as the colony's)
+        Whose::People => Stroke::new(pts, if edge { 1.0 } else { 0.85 }, 0.95 - 0.35 * row, seed),
     }
 }
 
+/// The pen strokes of one straw someone brought: a bunch of grass blades and, the last, a stroke of the
+/// shadow under it where it hangs below the nest's middle, so that new thatch beyond the colony's reads as more of the haystack's body (its
+/// close dark underside), not a fringe.
+pub const STROKES: u8 = 5;
+
 /// A straw someone brought: in the thatch's own black ink, or in red if it is one of yours.
 pub fn people_straw(c: usize, k: u8, edge: bool, mine: bool) -> Stroke {
-    let mut s = straw(c, k, Whose::People, edge);
+    let under = nest::centre(c)[1] < 3.9;
+    let mut s = if under && k % STROKES == STROKES - 1 {
+        shadow(c, k)
+    } else {
+        straw(c, k, Whose::People, edge)
+    };
     if mine {
         s.ink = Ink::Rust;
         s.dark = 0.9;
         s.weight *= 0.85;
     }
     s
+}
+
+/// The shade under new thatch: a short stroke straight down through the cell, as `scene::nest_lines`
+/// shades the colony's floor.
+fn shadow(c: usize, k: u8) -> Stroke {
+    let mut r = crate::ink::Rng::new(c as u64 * 977 + k as u64 * 31 + 0xD0D);
+    let p = nest::centre(c);
+    let x = p[0] + r.signed() * nest::CW * 0.5;
+    let y = p[1] + nest::CH * (0.3 + 0.2 * r.unit());
+    let len = nest::CH * (0.9 + 0.7 * r.unit());
+    let pts = vec![[x, y], [x + 0.01 * r.signed(), y - len]];
+    Stroke::new(pts, 0.65, 0.85, 0x5AD0_0000 + c as u64 * 64 + k as u64)
 }

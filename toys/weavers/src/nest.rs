@@ -121,7 +121,7 @@ pub fn straw(c: usize, k: u8, whose: Whose) -> [[f64; 2]; 3] {
     let w = 0.55 + 0.25 * r.unit();
     let a = if whose == Whose::People {
         // new grass on the outside: laid out from the nest and hanging, a little looser than the old
-        out * (1.0 - w * 0.8) + down * w * 0.8 + r.signed() * 0.6
+        out * (1.0 - w * 0.8) + down * w * 0.8 + r.signed() * if at[1] > 4.0 { 0.3 } else { 0.6 }
     } else {
         out * (1.0 - w) + down * w + r.signed() * 0.45
     };

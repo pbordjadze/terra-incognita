@@ -118,7 +118,14 @@ fn clipped(pts: &[[f64; 2]], weight: f64, dark: f64, seed: &mut u64, out: &mut V
 
 /// A limb of the tree: two outlines from `a` (width `wa`) to `b` (`wb`), bending through `mid`, the bark's
 /// deep fissures between them.
-fn limb(a: [f64; 2], mid: [f64; 2], b: [f64; 2], wa: f64, wb: f64, seed: &mut u64) -> Vec<Stroke> {
+fn limb(
+    a: [f64; 2],
+    mid: [f64; 2],
+    b: [f64; 2],
+    wa: f64,
+    wb: f64,
+    seed: &mut u64,
+) -> (Vec<Stroke>, Vec<[f64; 2]>) {
     let n = 16;
     let pt = |u: f64| {
         let v = 1.0 - u;
@@ -164,21 +171,86 @@ fn limb(a: [f64; 2], mid: [f64; 2], b: [f64; 2], wa: f64, wb: f64, seed: &mut u6
         }
         clipped(&run, 0.6, 0.75, seed, &mut out);
     }
+    // its outline, round: what it hides
+    let mut outline = l;
+    outline.extend(rt.into_iter().rev());
+    (out, outline)
+}
+
+/// Whether a point is inside a closed outline (even-odd).
+fn inside(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
+    let mut odd = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + n - 1) % n]);
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < a[0] + (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1])
+        {
+            odd = !odd;
+        }
+    }
+    odd
+}
+
+/// Lines drawn before the trunk, broken where the trunk stands in front of them: an inker draws the dune
+/// up to the bark and lifts the pen, so the trunk is solid wood, not glass.
+pub fn hidden_by(strokes: Vec<Stroke>, trunk: &[[f64; 2]]) -> Vec<Stroke> {
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in trunk {
+        lo = [lo[0].min(p[0]), lo[1].min(p[1])];
+        hi = [hi[0].max(p[0]), hi[1].max(p[1])];
+    }
+    let near = |p: [f64; 2]| {
+        p[0] > lo[0] - 0.3 && p[0] < hi[0] + 0.3 && p[1] > lo[1] - 0.3 && p[1] < hi[1] + 0.3
+    };
+    let mut out = Vec::new();
+    for s in strokes {
+        if !s.pts.iter().any(|&p| near(p)) {
+            out.push(s);
+            continue;
+        }
+        // walked finely, so the break comes at the bark
+        let mut fine = Vec::new();
+        for w in s.pts.windows(2) {
+            let d = ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2)).sqrt();
+            let n = (d / 0.02).ceil().max(1.0) as usize;
+            for k in 0..n {
+                let u = k as f64 / n as f64;
+                fine.push([
+                    w[0][0] + (w[1][0] - w[0][0]) * u,
+                    w[0][1] + (w[1][1] - w[0][1]) * u,
+                ]);
+            }
+        }
+        fine.extend(s.pts.last().copied());
+        let mut run: Vec<[f64; 2]> = Vec::new();
+        let mut piece = 0u64;
+        let mut flush = |run: &mut Vec<[f64; 2]>, out: &mut Vec<Stroke>| {
+            if run.len() > 1 {
+                let mut t = s.clone();
+                t.pts = std::mem::take(run);
+                t.seed = s.seed.wrapping_add(piece.wrapping_mul(0x9E37_79B9));
+                piece += 1;
+                out.push(t);
+            }
+            run.clear();
+        };
+        for p in fine {
+            if inside(trunk, p) {
+                flush(&mut run, &mut out);
+            } else {
+                run.push(p);
+            }
+        }
+        flush(&mut run, &mut out);
+    }
     out
 }
 
 /// The camelthorn: a stout crooked trunk with fissured bark, its limbs spreading under and through the
-/// nest into a broad flat crown of small leaves, its grey half-moon pods hanging.
-pub fn tree(seed: &mut u64) -> Vec<Stroke> {
-    let mut out = Vec::new();
-    out.extend(limb(
-        [0.3, -0.05],
-        [0.05, 1.5],
-        [0.5, 2.95],
-        0.8,
-        0.55,
-        seed,
-    ));
+/// nest into a broad flat crown of small leaves, its grey half-moon pods hanging; and the trunk's outline.
+pub fn tree(seed: &mut u64) -> (Vec<Stroke>, Vec<[f64; 2]>) {
+    let (mut out, trunk) = limb([0.3, -0.05], [0.05, 1.5], [0.5, 2.95], 0.8, 0.55, seed);
     // the limbs, from the fork, up into the nest and out beyond it
     let fork = [0.5, 2.9];
     for (mid, end, w) in [
@@ -187,7 +259,7 @@ pub fn tree(seed: &mut u64) -> Vec<Stroke> {
         ([1.4, 3.15], [2.2, 3.6], 0.28),
         ([0.9, 3.6], [1.1, 4.4], 0.22),
     ] {
-        out.extend(limb(fork, mid, end, w + 0.1, w * 0.55, seed));
+        out.extend(limb(fork, mid, end, w + 0.1, w * 0.55, seed).0);
     }
     // the outer branches climbing out past the nest into the crown, crooked
     for (a, mid, b) in [
@@ -198,7 +270,7 @@ pub fn tree(seed: &mut u64) -> Vec<Stroke> {
         ([-0.6, 5.0], [-0.8, 5.6], [-1.15, 6.15]),
         ([0.9, 5.0], [1.2, 5.6], [1.45, 6.2]),
     ] {
-        out.extend(limb(a, mid, b, 0.1, 0.04, seed));
+        out.extend(limb(a, mid, b, 0.1, 0.04, seed).0);
     }
     // the crown: clumps of tiny leaves, a pen's close curling scribble, densest underneath where each clump
     // is in its own shade, with a lumpy line along its underside
@@ -265,7 +337,7 @@ pub fn tree(seed: &mut u64) -> Vec<Stroke> {
         out.push(path(pts.clone(), 2.2, 0.55, seed));
         out.push(path(pts, 0.8, 0.9, seed));
     }
-    out
+    (out, trunk)
 }
 
 /// The crown's clumps: centre and half-width (m).

@@ -235,7 +235,9 @@ impl Toy for Weavers {
         }
         self.play.update(t, dt);
         if self.play.new_sheet {
-            self.new_sheet(self.first || self.still);
+            // always whole: only the first sheet draws itself (from a part already inked), so the tree never
+            // leaves the screen once it's there
+            self.new_sheet(true);
         }
         for s in self.play.orders.drain(..) {
             self.pen.add(s);
