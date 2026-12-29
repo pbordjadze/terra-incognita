@@ -1,0 +1,25 @@
+[package]
+name = "dungbeetles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Dung Beetles (a working title): a duel for two on one phone. Two beetles roll their balls of dung away from the pile on the veld near Vryburg, steering by the Milky Way; a rival can wrestle a ball away. Shown as the Cape Observatory's astrographic plates were made, glass negatives of three graded exposures under a réseau."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "dungbeetles-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
