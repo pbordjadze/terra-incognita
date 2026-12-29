@@ -14,6 +14,28 @@ Nothing names a person or a device; the address a socket came from is used only 
 - A phone sends raw text up to 1024 bytes; the others hear `{"from":n,"m":"<text>"}`. Nobody hears their own.
 - 40 texts a second per socket; past that they are dropped. New sockets: 60 a minute per address.
 
+## World rooms (toy-kit's world mode)
+
+A world toy (`Together::world`) opens `/v1/world-<id>?most=<n>` by itself while it is open: the room `world-<id>`,
+everyone with the toy open, strangers too. Off in every shipping build (toy-kit's `world` feature) until the owner
+turns it on. The same fan-out, nothing kept but the day's count, with a budget so one room can't spend the free
+plan (`room.mjs` has the numbers):
+
+- up to 200 seats (`most`, 2 to 200, default 64; the first in sets it); the per-socket 40 a second and 1024 bytes
+  hold as above;
+- each seat paced to 4 texts a second, 12 at once; the room as a whole to 25 a second, 50 at once, the keeper's (the
+  lowest seat's) texts apart, so the shared world goes on; past either, texts are dropped;
+- a seat with more than 120 texts dropped in a minute is told `{"full":true}` and closed;
+- every text reaching the room counts against its day (UTC), dropped or not, and a socket opened counts 20; past
+  300,000 (15,000 requests) everyone is told `{"full":true}` and closed, and newcomers are refused until the next
+  day. The Worker keeps that count in the room's storage (`day`, written every 256 and once at the ceiling); the
+  local relay forgets it when a room empties;
+- a seat quiet for 60 s gives way to a newcomer the room has no other seat for (phones ping every 20 s).
+
+A refused or unreachable world leaves the toy playing alone, without a word. Pings are answered by the Worker's
+auto-response without waking the room; whether Cloudflare counts them as requests isn't settled in its docs, so the
+ceiling assumes they might.
+
 ## Where it runs
 
 The Cloudflare Worker `terra-together` on the owner's account (free plan), at
@@ -39,7 +61,8 @@ A later deploy leaves `migrations` out unless a class changes.
 
 - `node tools/together/relay.mjs [--port 8787] [--lag 0.1]`: the same relay on this machine, no dependencies.
 - `node tools/together/relay_check.mjs [ws://127.0.0.1:8787]`: three sockets through a running relay (seats, a
-  full room, texts, the flood limit, leaving and coming back, a bad code). Against the Worker from a cloud
+  full room, texts, the flood limit, leaving and coming back, a bad code), then thirty in a world's room (the
+  keeper handing over, each seat's pace and the room's, junk), and the world's day, flood and quiet seats in memory. Against the Worker from a cloud
   session: `NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS=~/.ccr/ca-bundle.crt node tools/together/relay_check.mjs
   wss://terra-together.paul-bordjadze.workers.dev`.
 - A toy's own check plays a second phone through an in-memory relay (`"friend"` in a plan; docs/kit.md).

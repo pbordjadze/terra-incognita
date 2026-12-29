@@ -4,7 +4,8 @@
 //   node tools/together/relay.mjs [--port 8787] [--lag 0.08]
 //
 // Then a web build opened with ?relay=ws://127.0.0.1:8787 uses it (toys/terra-web/index.html). `--lag` holds each
-// text that long on its way, as a phone's network would. It prints one line per arrival and departure.
+// text that long on its way, as a phone's network would. It prints one line per arrival and departure. A world's room
+// (`/v1/world-<id>`) is paced as the Worker's is, but its day's count goes with it when the last one leaves.
 
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -60,12 +61,12 @@ server.on('upgrade', (req, sock) => {
   if (!at || !key) { sock.end('HTTP/1.1 404 Not Found\r\n\r\n'); return; }
   const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
-  if (!rooms.has(at.room)) rooms.set(at.room, new Room(send, (sock) => sock.destroy()));
+  if (!rooms.has(at.room)) rooms.set(at.room, new Room(send, (sock) => later(() => sock.end(frame('', 8)))));
   const room = rooms.get(at.room);
   let seat = null;
   later(() => {
     if (sock.destroyed) return;
-    seat = room.arrive(sock, at.most, Date.now());
+    seat = room.arrive(sock, at.most, Date.now(), at.world);
     console.log(`${at.room}: ${seat === null ? 'full, refused' : `seat ${seat} in`}; here ${JSON.stringify(room.here())}`);
     if (seat === null) later(() => sock.end(frame('', 8)));
   });

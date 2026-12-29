@@ -3,9 +3,13 @@
 // Durable Object (`ROOMS`) that holds only its open sockets, hibernating between texts; it keeps nothing, and
 // nothing names a person or a device. The address a socket came from is used only by the rate limit (`LIMIT`).
 //
+// A world's room (/v1/world-<id>, room.mjs) is the same object with more seats and a budget: the one thing it keeps
+// is its day's count of texts (the storage key `day`, written every 256 texts and when the ceiling is reached), so a
+// room that hibernates or is moved can't start its day again; nothing anyone said is kept.
+//
 // Deploy: the Cloudflare API (README.md here: the script, its bindings and its migration).
 
-import { address, Room } from './room.mjs';
+import { address, Room, WORLD_DAY } from './room.mjs';
 
 export default {
   async fetch(request, env) {
@@ -21,15 +25,24 @@ export default {
   },
 };
 
+/** A world room writes its day's count this often (texts), and when its ceiling is reached. */
+const SAVE_EVERY = 256;
+
 export class Rooms {
   constructor(state) {
     this.state = state;
     // A phone's ping is answered without waking the room; its time is each socket's last word.
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    /** The room, built from its sockets once a wake (`room()`), and a world's day as last written. */
+    this.held = null;
+    this.saved = null;
+    state.blockConcurrencyWhile(async () => { this.saved = (await state.storage.get('day')) ?? null; });
   }
 
-  /** The room as its sockets say (each holds its seat): rebuilt on each wake, since a hibernated room forgets. */
+  /** The room as its sockets say (each holds its seat): built once a wake, since a hibernated room forgets, and
+   * kept while awake (a world's paces and day live on it). */
   room() {
+    if (this.held) return this.held;
     const room = new Room(
       (ws, text) => { try { ws.send(text); } catch { /* gone */ } },
       (ws) => { try { ws.serializeAttachment({}); ws.close(1001, 'gone quiet'); } catch { /* closed */ } },
@@ -39,11 +52,25 @@ export class Rooms {
       if (a && Number.isInteger(a.seat)) {
         room.seats.set(a.seat, ws);
         room.most = a.most;
+        room.world = a.world === true;
         const pinged = this.state.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? 0;
         room.heard.set(a.seat, Math.max(a.at ?? 0, pinged));
       }
     }
+    if (this.saved && Number.isInteger(this.saved.day) && Number.isInteger(this.saved.n)) room.day = { ...this.saved };
+    this.held = room;
     return room;
+  }
+
+  /** A world room's day to storage, every SAVE_EVERY texts and once past its ceiling. */
+  save(room, before) {
+    if (!room.world) return;
+    const { day, n } = room.day;
+    // (once past the ceiling it is written once: the refusals after it write nothing)
+    if (this.saved?.day === day && this.saved.n > WORLD_DAY) return;
+    if (n <= WORLD_DAY && Math.floor(before / SAVE_EVERY) === Math.floor(n / SAVE_EVERY)) return;
+    this.saved = { day, n };
+    this.state.storage.put('day', this.saved).catch(() => { /* the next one tries again */ });
   }
 
   async fetch(request) {
@@ -53,9 +80,11 @@ export class Rooms {
     this.state.acceptWebSocket(server);
     const room = this.room();
     const now = Date.now();
-    const seat = room.arrive(server, at.most, now);
+    const before = room.day.n;
+    const seat = room.arrive(server, at.most, now, at.world);
+    this.save(room, before);
     if (seat === null) server.close(1008, 'full');
-    else server.serializeAttachment({ seat, most: room.most, second: 0, n: 0, at: now });
+    else server.serializeAttachment({ seat, most: room.most, world: room.world, second: 0, n: 0, at: now });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -66,7 +95,9 @@ export class Rooms {
     // (the rate is kept on the socket: a woken room's own is new)
     room.rate.set(a.seat, { second: a.second, n: a.n });
     const now = Date.now();
+    const before = room.day.n;
     room.text(a.seat, ws, text, now);
+    this.save(room, before);
     const r = room.rate.get(a.seat);
     if (r) ws.serializeAttachment({ ...a, second: r.second, n: r.n, at: now });
   }
