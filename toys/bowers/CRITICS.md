@@ -35,3 +35,8 @@ What round 2 changed:
 4. Each male wears his player's colour as big leg bands, with a ring of it round him; before anyone plays a
    second ring spreads from each, saying hold here.
 5. The moss at the ends is gone (and the faint tallies along the edges with it).
+
+Round 2's evidence: `start.mp4` with sound, stills of the floor at the first second, a raid, a chase, her
+choice, and the match won (the new plan `won.json`, restored at two rounds to one). Gates on the
+toy's own target: every plan plays, flashes ok, chaos ok (seeds 1, 2, 3, and deep), listen ok (48 and 44.1
+kHz). Ready for critic round 2.
