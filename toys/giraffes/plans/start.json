@@ -1,0 +1,9 @@
+{ "_": "Opening alone: the two bulls fight each other by themselves. A touch at the near end starts a match: three orange suns count in, then the near player swipes toward the far bull and away while the far bull fights for itself; a bull that takes three good blows walks off and the round's dot is painted at the winner's edge.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 24,
+  "events": [ { "t": 3.0, "tap": "near" },
+    { "t": 6.4, "drag": ["near", "near-away"], "for": 0.4 }, { "t": 6.9, "drag": ["near-away", "near-toward"], "for": 0.25 },
+    { "t": 7.6, "drag": ["near-toward", "near-away"], "for": 0.35 }, { "t": 8.1, "drag": ["near-away", "near-toward"], "for": 0.22 },
+    { "t": 9.0, "drag": ["near", "near-away"], "for": 0.5 }, { "t": 9.6, "drag": ["near-away", "near-toward"], "for": 0.2 },
+    { "t": 10.4, "drag": ["near-toward", "near-away"], "for": 0.3 }, { "t": 10.8, "drag": ["near-away", "near-toward"], "for": 0.2 },
+    { "t": 11.6, "drag": ["near", "near-away"], "for": 0.4 }, { "t": 12.1, "drag": ["near-away", "near-toward"], "for": 0.2 },
+    { "t": 13.0, "drag": ["near-toward", "near-away"], "for": 0.3 }, { "t": 13.4, "drag": ["near-away", "near-toward"], "for": 0.2 } ],
+  "film": {"from": 0.0, "to": 18.0, "every": 0.0417, "fingers": true}, "shots": [1.0, 4.5, 7.0, 10.0, 14.0, 17.5], "audio": true }
