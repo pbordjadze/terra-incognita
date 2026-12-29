@@ -1,0 +1,3 @@
+{ "_": "One player: a touch on the near bird starts a match; the far bird sings by itself. The near player adds a call, the far bird copies and adds; then the near player waits too long, the red stitch runs out and the round is the far bird's.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "events": [{"t": 0.8, "tap": "bottom"}, {"t": 4.2, "tap": "bottom1"}],
+  "shots": [{"t": 3.0, "name": "counting"}, {"t": 5.5, "name": "answered"}, {"t": 9.0, "name": "waiting"}, {"t": 12.5, "name": "silent"}], "audio": true }
