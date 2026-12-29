@@ -93,6 +93,13 @@ fn ground(h: &mut Hand, feet: [f64; 2], u: f64) {
 /// under her middle, `u` the size of one unit (px; she is about 13 long and 13 high to her antlers'
 /// tips), `dir` the way her head is (+1 right, -1 left).
 pub fn doe(h: &mut Hand, feet: [f64; 2], u: f64, dir: f64) {
+    doe_body(h, feet, u, dir);
+    doe_head(h, feet, u, dir);
+    doe_near_legs(h, feet, u, dir);
+}
+
+/// The far legs, her back, rump, belly, chest, neck and mane.
+fn doe_body(h: &mut Hand, feet: [f64; 2], u: f64, dir: f64) {
     let q = |x: f64, y: f64| [feet[0] + dir * x * u, feet[1] - y * u];
     let line = |h: &mut Hand, pts: &[(f64, f64)], w: f64, k: f64| {
         let p: Vec<[f64; 2]> = pts.iter().map(|&(x, y)| q(x, y)).collect();
@@ -160,6 +167,15 @@ pub fn doe(h: &mut Hand, feet: [f64; 2], u: f64, dir: f64) {
         let a = q(3.9 + 1.3 * f, 5.3 + 1.9 * f);
         h.line(a, [a[0] - dir * 0.25 * u, a[1] + 0.9 * u], 0.8, 0.8);
     }
+}
+
+/// Her head, ear and antlers.
+fn doe_head(h: &mut Hand, feet: [f64; 2], u: f64, dir: f64) {
+    let q = |x: f64, y: f64| [feet[0] + dir * x * u, feet[1] - y * u];
+    let line = |h: &mut Hand, pts: &[(f64, f64)], w: f64, k: f64| {
+        let p: Vec<[f64; 2]> = pts.iter().map(|&(x, y)| q(x, y)).collect();
+        h.poly(&p, w, k);
+    };
     // the head: forehead, the long face, the broad hairy muzzle, the chin and jaw
     line(
         h,
@@ -201,6 +217,15 @@ pub fn doe(h: &mut Hand, feet: [f64; 2], u: f64, dir: f64) {
         line(h, &[o(4.25, 12.5), o(3.6, 13.1)], 0.7, k * 0.9);
         line(h, &[o(4.6, 12.8), o(5.4, 12.6)], 0.7, k * 0.9);
     }
+}
+
+/// The near legs, joints, tail and rump.
+fn doe_near_legs(h: &mut Hand, feet: [f64; 2], u: f64, dir: f64) {
+    let q = |x: f64, y: f64| [feet[0] + dir * x * u, feet[1] - y * u];
+    let line = |h: &mut Hand, pts: &[(f64, f64)], w: f64, k: f64| {
+        let p: Vec<[f64; 2]> = pts.iter().map(|&(x, y)| q(x, y)).collect();
+        h.poly(&p, w, k);
+    };
     // the near legs: the foreleg straight to its knee and the cannon, the hind leg's stifle and hock
     // bent back, each ending in a broad cloven hoof and the dew claw behind
     line(
