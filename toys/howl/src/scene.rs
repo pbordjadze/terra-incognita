@@ -265,7 +265,7 @@ fn far_pack(s: &mut Strokes, night: &Night, l: &Layout, k: f32, drawing: i64) {
     let pitch = |p: f32| l.pitch_y(p);
     // (smaller on a tall glass, where the far shore lies behind the point)
     let len = if l.wide { 0.115 } else { 0.06 } * k;
-    let spread = if l.wide { 0.05 } else { 0.05 };
+    let spread = 0.05;
     // (while they answer, those not howling this moment keep their heads up, listening to each other)
     let answering =
         matches!(night.phase, Phase::Heard { answer, .. } if answer != crate::pack::Answer::None);
