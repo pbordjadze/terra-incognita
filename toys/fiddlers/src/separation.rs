@@ -221,11 +221,16 @@ impl Camera {
             let pic = &self.ring[i];
             let params = BackdropParams {
                 time: pic.time,
-                scale: self.ppp,
-                center: [
-                    self.size[0] as f32 / self.ppp * 0.5,
-                    self.size[1] as f32 / self.ppp * 0.5,
-                ],
+                // the camera's view: the whole flat, or closing in on the winner
+                scale: self.ppp * pic.view.z,
+                center: if pic.view.z == 1.0 && pic.view.c == [0.0; 2] {
+                    [
+                        self.size[0] as f32 / self.ppp * 0.5,
+                        self.size[1] as f32 / self.ppp * 0.5,
+                    ]
+                } else {
+                    pic.view.c
+                },
                 p: [
                     pic.tide, pic.unit, pic.seed, pic.time, c as f32, 0.0, 0.0, 0.0,
                 ],

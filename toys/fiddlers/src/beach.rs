@@ -34,14 +34,17 @@ pub const AGAIN: f32 = CYCLE + 0.06;
 /// The quiet a wave must come after for a female to answer it: longer than a claw takes to go up again,
 /// so a male waving as fast as he can never leads himself (seconds).
 pub const QUIET: f32 = 1.05;
+/// How long after the quiet the beach's boldest male dares to lead (seconds): the window a player has to
+/// lead before the beach does.
+pub const DARE: f32 = 0.32;
 /// How long a female walks toward a male she answered before stopping to look again (seconds).
-const PULL_S: f32 = 2.4;
+const PULL_S: f32 = 7.0;
 /// Once she has turned to a male she walks on that long before another's lead can turn her (seconds), and
 /// once this near his burrow (carapace widths) she goes on to it.
-const COMMIT_S: f32 = 1.6;
+const COMMIT_S: f32 = 3.0;
 const NEAR_U: f32 = 2.6;
 /// A female's walk, in carapace widths a second: toward a male, and wandering.
-const WALK: f32 = 2.1;
+const WALK: f32 = 3.0;
 const AMBLE: f32 = 0.7;
 
 /// The length everything is measured in: a male's carapace width, points.
@@ -101,11 +104,14 @@ pub struct Male {
     /// Mud put back over his burrow (0..1): a pair sealed in.
     pub plug: f32,
     pub seed: f32,
+    /// His size (a carapace width each; a seat's male is the big one in front of his player).
+    pub scale: f32,
 }
 
 impl Male {
+    /// His claw's height: waving, or held up over a female gone down his burrow.
     pub fn height(&self) -> f32 {
-        wave_height(self.since)
+        wave_height(self.since).max(self.aside)
     }
     pub fn dir(&self) -> [f32; 2] {
         [self.face.cos(), self.face.sin()]
@@ -113,12 +119,13 @@ impl Male {
     /// His burrow's mouth, behind him.
     pub fn burrow(&self, u: f32) -> [f32; 2] {
         let d = self.dir();
-        [self.pos[0] - d[0] * 1.15 * u, self.pos[1] - d[1] * 1.15 * u]
+        let k = 1.15 * u * self.scale.sqrt();
+        [self.pos[0] - d[0] * k, self.pos[1] - d[1] * k]
     }
     /// Where he is drawn: stepped aside from the mouth when a female goes in.
     pub fn at(&self, u: f32) -> [f32; 2] {
         let d = self.dir();
-        let s = if self.right { -1.0 } else { 1.0 } * self.aside * 1.1 * u;
+        let s = if self.right { -1.0 } else { 1.0 } * self.aside * 1.1 * u * self.scale;
         [self.pos[0] - d[1] * s, self.pos[1] + d[0] * s]
     }
     fn ready(&self) -> bool {
@@ -165,12 +172,19 @@ pub struct Print {
     pub at: [f32; 2],
     pub t: f32,
     pub turn: f32,
+    /// The seat of the male she was walking to, if any (her trail is drawn in its colour).
+    pub seat: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Said {
-    /// A male began a wave; `lead`: a female answered it.
-    Wave { male: usize, lead: bool },
+    /// A male began a wave; `lead`: a female answered it; `fidget`: he hadn't waited out a quiet himself,
+    /// so no one heeded it.
+    Wave {
+        male: usize,
+        lead: bool,
+        fidget: bool,
+    },
     /// A female went down a male's burrow.
     Visit { male: usize },
     /// A pair sealed in at the end.
@@ -259,6 +273,7 @@ impl Beach {
             visited: false,
             plug: 0.0,
             seed: self.rand() * 100.0,
+            scale: 0.85 + 0.25 * self.rand(),
         };
         self.males.push(m);
     }
@@ -300,24 +315,27 @@ impl Beach {
         self.males.iter().position(|m| m.seat == Some(seat))
     }
 
-    /// Male i's claw goes up now: every female near enough sees it, and the males near him hear it.
+    /// Male i's claw goes up now: every female sees it, and the other males hear it. A male waving again
+    /// before he has waited out a quiet himself is only fidgeting: no one takes his waves for a lead, nor
+    /// for the noise that breaks a quiet, so a claw waved as fast as it goes wins nothing and spoils nothing.
     fn start_wave(&mut self, i: usize) {
         let t = self.t;
-        let short = self.size[0].min(self.size[1]);
-        let (view, near) = (0.36 * short, 0.5 * short);
+        let fidget = self.males[i].since < QUIET;
         self.males[i].since = 0.0;
-        let p = self.males[i].pos;
-        let lead = self.seen_by_females(i, view);
-        self.said.push(Said::Wave { male: i, lead });
+        let lead = !fidget && self.seen_by_females(i);
+        self.said.push(Said::Wave {
+            male: i,
+            lead,
+            fidget,
+        });
         if self.said.len() > 60 {
             self.said.drain(..30);
         }
+        if fidget {
+            return;
+        }
         for j in 0..self.males.len() {
             if j == i {
-                continue;
-            }
-            let q = self.males[j].pos;
-            if (q[0] - p[0]).hypot(q[1] - p[1]) > near {
                 continue;
             }
             let first = t - self.males[j].heard >= QUIET;
@@ -330,25 +348,28 @@ impl Beach {
             let m = &mut self.males[j];
             // an empty seat's crab dares less than the beach's own, so the players race each other first
             let shy = if m.seat.is_some() { 0.35 } else { 0.0 };
+            let joining = m.next > t && m.next < t + 0.35;
             m.next = if follow {
                 // he heard a neighbour go first: he joins in, as fast as his eye and claw allow
                 t + 0.1 + 0.2 * r
+            } else if joining {
+                // already about to join the one who went first: the others joining don't stop him
+                m.next
             } else {
                 // he waits out the quiet, and goes as soon after it as he dares
-                t + QUIET + 0.22 + shy + 0.5 * r
+                t + QUIET + DARE + shy + 0.5 * r
             };
         }
     }
 
-    /// Male i's wave as each female near enough sees it: she answers it if it is the first after a quiet
+    /// Male i's wave as each female sees it: she answers it if it is the first after a quiet
     /// moment (and she isn't already set on another, nor just come from him). Whether any answered.
-    fn seen_by_females(&mut self, i: usize, view: f32) -> bool {
+    fn seen_by_females(&mut self, i: usize) -> bool {
         let (t, u) = (self.t, self.u);
-        let p = self.males[i].pos;
         let mut lead = false;
         for f in 0..self.females.len() {
             let fe = self.females[f];
-            if (fe.pos[0] - p[0]).hypot(fe.pos[1] - p[1]) > view || fe.doing != Doing::Walk {
+            if fe.doing != Doing::Walk {
                 continue;
             }
             let first = !self.on[0] || t - fe.heard >= QUIET;
@@ -390,8 +411,8 @@ impl Beach {
             }
             let mut wave = false;
             if m.ready() && !(m.hiding && t >= m.hide_at) {
-                if m.visited || self.chosen == Some(i) || (m.human && m.queued) {
-                    // a female at his burrow: he waves on, over and over
+                if self.chosen == Some(i) || (m.human && m.queued) {
+                    // the one she chose at the end waves on over her, over and over
                     wave = true;
                 } else if !m.human {
                     if !self.on[0] {
@@ -407,7 +428,7 @@ impl Beach {
             if wave {
                 self.males[i].queued = false;
                 let r = self.rand();
-                self.males[i].next = t + QUIET + 0.1 + 0.4 * r;
+                self.males[i].next = t + QUIET + DARE + 0.5 * r;
                 self.males[i].pace = 1.5 + 0.9 * self.rand();
                 self.start_wave(i);
             }
@@ -502,7 +523,7 @@ impl Beach {
             let b = self.males.get(i).map_or(fe.pos, |m| m.pos);
             let away = [fe.pos[0] - b[0], fe.pos[1] - b[1]];
             fe.heading = away[1].atan2(away[0]) + jitter;
-            fe.passed = (i, self.t + 8.0);
+            fe.passed = (i, self.t + 5.0);
             fe.doing = Doing::Walk;
             fe.pull = 0.0;
         }
@@ -530,7 +551,7 @@ impl Beach {
             fe.inside += dt;
         }
         // he waves on over her a moment, then goes down after her
-        if fe.inside > 1.6 && stay && m.plug == 0.0 {
+        if fe.inside > 1.6 && stay && m.plug == 0.0 && self.t > self.flood_t + 7.2 {
             // he goes down after her and closes the burrow over them
             self.males[i].plug = 0.01;
             self.males[i].visited = false;
@@ -564,6 +585,12 @@ impl Beach {
             ],
             t,
             turn: fe.heading,
+            seat: self
+                .males
+                .get(fe.target)
+                .filter(|_| fe.pull > 0.0)
+                .and_then(|m| m.seat)
+                .map(|s| s as u8),
         };
         if self.prints.len() < PRINTS {
             self.prints.push(p);
@@ -661,8 +688,8 @@ mod tests {
     use super::*;
 
     fn homes(n: usize, size: [f32; 2]) -> Vec<([f32; 2], [f32; 2])> {
-        let s = crate::game::Seats::facing(n, size);
-        (0..n).map(|i| (s.seats[i].home, s.inward(i))).collect()
+        let s = crate::game::Seats::facing(n, [size[0] as f64, size[1] as f64]);
+        s.iter().map(|seat| crate::game::home(seat, 0.0)).collect()
     }
 
     /// Left alone, the beach falls into bursts: most waves begin within a moment of another.

@@ -36,6 +36,8 @@ pub struct Ears {
     /// Which seat sealed in (or -1 the beach's own), the water's level, and the round's end (0..1).
     pub sealed_seat: Ear,
     pub tide: Ear,
+    /// The seat ahead this low tide (or -1 none).
+    pub leader: Ear,
 }
 
 #[derive(Clone, Copy, Default)]

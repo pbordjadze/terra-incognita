@@ -4,6 +4,9 @@
 use super::Beach;
 use std::f32::consts::{PI, TAU};
 
+/// A seat's male is this much bigger than the beach's own, so each player finds theirs at a glance.
+pub const SEAT_SCALE: f32 = 1.45;
+
 /// The rounded ring the males stand on: its middle and half-widths.
 #[derive(Clone, Copy)]
 struct Ring {
@@ -62,11 +65,10 @@ impl Beach {
         let u = self.u;
         let inset = (0.21 * short).clamp(2.4 * u, 4.2 * u);
         let mid = [w * 0.5, h * 0.5];
-        // the males stand on a rounded ring round the middle, its long way at most a little longer than its
-        // short, so every seat's male is about as far from where the females walk
+        // the males stand on a rounded ring round the middle, near the screen's edges, each seat's in front
+        // of its player; the females walk the whole open mud inside, where everyone round the table sees
         let rx = (w * 0.5 - inset).max(u);
-        let ry = (h * 0.5 - inset).max(u).min(rx * 1.15);
-        let rx = rx.min(ry * 1.15);
+        let ry = (h * 0.5 - inset).max(u);
         self.ring = [rx, ry];
         let ring = Ring { mid, r: [rx, ry] };
         self.lay_males(ring, homes, inset);
@@ -108,6 +110,7 @@ impl Beach {
                 let inward = homes[seat].1;
                 m.seat = Some(seat);
                 m.face = inward[1].atan2(inward[0]);
+                m.scale = SEAT_SCALE;
             }
             let gap = ring.arc(s0, s1);
             let least = usize::from(gap > 1.5 * spacing);
