@@ -45,7 +45,7 @@ December 28, 2026; quotations are exact.
   *Science* 312 (2006), cited for stride integration by all the papers above; its title is the switch's
   reading (ants on stilts overshoot, on stumps fall short). Its own page could not be fetched (a bot check).
 
-What is drawn, not measured: the toy's ant walks out at 3 m a second and runs home at 3.4, about five times
+What is drawn, not measured: the toy's ant walks out at 3.6 m a second and runs home at 3.4, about five times
 the real ant's top speed, so a round is under half a minute; its forays are 5 to 10 m, not the real
 100 m and more; it is a model half a metre long (the real ant about a centimetre), so it can be seen. The
 outward walk (a drifting heading, loops now and then, a pull away from the nest's own ground) is ours, not
@@ -61,9 +61,9 @@ and look) are ours.
 The reader points home before the ant runs: by turning the phone (its compass heading, measured from where
 the phone pointed when the ant came out, so the pencil turns as the phone does) or with a finger (the
 pencil points from the ant at it). They can point from the moment the ant is out: the first touch or turn
-sets the pencil down by the ant, and it follows the ant's walk (about four seconds) so the way can be kept
+sets the pencil down by the ant, and it follows the ant's walk (two to four seconds) so the way can be kept
 in mind as it goes; once the fly is found, letting go (or a tap, or holding the phone still a moment) is the
-way. When no one points, a ghost hand shrugs the pencil round, well off the way: an untouched round keeps no
+way, and a way pointed during the walk with the finger already lifted is taken a moment after the fly. When no one points, a ghost hand shrugs the pencil round, well off the way: an untouched round keeps no
 mark and wins nothing. The pencil's line is drawn the length of the true way home; its end is the reader's
 mark, kept round the nest for up to four players (a cross, a triangle, a square, a star), with a dot for
 where each ant's own vector ended. Tilting the phone (from how it was held when the round began) leans the

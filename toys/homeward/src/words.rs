@@ -5,9 +5,9 @@ use toy_kit::info::{self, Exhibit};
 pub fn rules() -> info::Rules {
     info::Rules::new(
         &[
-            "On the salt by Maharès, Tunisia, a desert ant wanders far for food, then runs straight home.",
-            "It counted its steps and kept its bearing by the sky.",
-            "The rules are above. Point home before it runs: turn the phone, or drag.",
+            "On the salt by Maharès, Tunisia, a desert ant wanders for food, then runs straight home.",
+            "It counts its steps and keeps its way by the sky.",
+            "The rules are above. Point your pencil home before the ant runs: turn the phone, or drag.",
         ],
         "",
     )

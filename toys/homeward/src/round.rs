@@ -11,7 +11,7 @@ use crate::walk::{self, Rng, Spiral};
 
 /// How fast the ant walks out, runs home and searches, metres a second of the toy's time (the real ant's
 /// walk is slower: SOURCES.md).
-pub const OUT_SPEED: f64 = 3.0;
+pub const OUT_SPEED: f64 = 3.6;
 pub const RUN_SPEED: f64 = 3.4;
 pub const SEARCH_SPEED: f64 = 1.3;
 /// The distance a stride covers, metres of the toy's world: each is a step the ant counts.
@@ -20,8 +20,10 @@ pub const STRIDE: f64 = 0.5;
 pub const AIM_MOST: f64 = 10.0;
 /// The ghost hand, when no one points: this long into the aim it turns, this long it commits. Its guess is
 /// a shrug, well off (an untouched round scores nothing), and never kept.
-pub const GHOST_TURN: f64 = 2.2;
-pub const GHOST_GO: f64 = 4.4;
+pub const GHOST_TURN: f64 = 0.9;
+pub const GHOST_GO: f64 = 2.4;
+/// A way pointed during the wander, the finger lifted: the ant takes it this long after the food.
+pub const PRESET_GO: f64 = 0.7;
 /// How long the round's end rests on the marks before the next ant comes out by itself.
 pub const REST: f64 = 6.0;
 /// Players told apart by their mark.
@@ -282,8 +284,8 @@ impl Round {
     }
 
     fn emerge(&mut self, dt: f64) {
-        self.ant.up = (self.ant.up + dt / 0.9).min(1.0);
-        if self.age > 1.0 {
+        self.ant.up = (self.ant.up + dt / 0.5).min(1.0);
+        if self.age > 0.6 {
             self.to(Stage::Out);
         }
     }
@@ -305,6 +307,11 @@ impl Round {
         self.ant.dir = self
             .wander
             .turn(self.ant.dir, self.ant.p, hands.steer, dt, &mut self.rng);
+        if self.age > 2.0 && far < 5.2 && far > 0.01 && self.prey.is_none() {
+            // looped back near home too long: it heads out again, as a forager does
+            let away = self.ant.p[1].atan2(self.ant.p[0]);
+            self.ant.dir = wrap(self.ant.dir + wrap(away - self.ant.dir) * (dt * 3.0).min(1.0));
+        }
         self.walk(OUT_SPEED * dt, h);
         if dist(*self.trace.last().unwrap_or(&[0.0, 0.0]), self.ant.p) > 0.2
             && self.trace.len() < 600
@@ -313,7 +320,7 @@ impl Round {
         }
         // the dead insect lies ahead once it has come far enough (and always, given long enough)
         let ready =
-            (self.age > 3.4 && far > 6.0) || (self.age > 5.0 && far > 5.0) || self.age > 7.0;
+            (self.age > 1.6 && far > 5.0) || (self.age > 2.4 && far > 4.8) || self.age > 4.2;
         if ready && self.prey.is_none() {
             let (s, c) = self.ant.dir.sin_cos();
             self.prey = Some([self.ant.p[0] + c * 0.9, self.ant.p[1] + s * 0.9]);
@@ -321,7 +328,13 @@ impl Round {
         if let Some(q) = self.prey {
             // it walks to it
             let want = (q[1] - self.ant.p[1]).atan2(q[0] - self.ant.p[0]);
-            self.ant.dir += wrap(want - self.ant.dir) * (dt * 6.0).min(1.0);
+            // (near it, straight at it: it can't circle round it)
+            let k = if dist(q, self.ant.p) < 0.6 {
+                1.0
+            } else {
+                (dt * 6.0).min(1.0)
+            };
+            self.ant.dir += wrap(want - self.ant.dir) * k;
             if dist(q, self.ant.p) < 0.2 {
                 self.pickup = self.ant.p;
                 self.ant.carrying = true;
@@ -333,7 +346,7 @@ impl Round {
 
     fn find(&mut self, _dt: f64, h: &mut Happened) {
         let _ = h;
-        if self.age > 0.9 {
+        if self.age > 0.6 {
             if !self.touched {
                 self.aim = self.ant.dir;
             }
@@ -382,6 +395,7 @@ impl Round {
             self.aim = wrap(self.aim + d);
         }
         let go = (hands.commit && self.touched)
+            || (self.touched && hands.aim.is_none() && self.age > PRESET_GO)
             || (self.ghost && self.age > GHOST_GO)
             || self.age > AIM_MOST;
         if go {
@@ -668,12 +682,49 @@ mod tests {
                 r.step(1.0 / 60.0, if t > 2.0 { &hands } else { &none });
                 t += 1.0 / 60.0;
             }
-            assert!(t < 9.0, "seed {seed}: {t:.1} s to the food");
+            assert!(t < 5.5, "seed {seed}: {t:.1} s to the food");
             assert!(
                 r.touched && (r.aim - 1.0).abs() < 1e-9,
                 "seed {seed}: the pencil kept"
             );
         }
+    }
+
+    #[test]
+    fn left_alone_the_watching_before_the_run_is_about_five_seconds() {
+        let mut all = 0.0;
+        for seed in 1..80 {
+            let mut r = Round::new(seed);
+            let mut t = 0.0;
+            while r.stage != Stage::Run {
+                r.step(1.0 / 60.0, &Hands::default());
+                t += 1.0 / 60.0;
+            }
+            assert!(t < 8.0, "seed {seed}: {t:.1} s before the run");
+            all += t;
+        }
+        let mean = all / 79.0;
+        assert!(mean < 6.0, "{mean:.1} s on average before the run");
+    }
+
+    #[test]
+    fn a_way_pointed_during_the_wander_is_taken_soon_after_the_food() {
+        let mut r = Round::new(4);
+        while r.stage != Stage::Find {
+            r.step(
+                1.0 / 60.0,
+                &Hands {
+                    aim: Some(0.5),
+                    ..Default::default()
+                },
+            );
+        }
+        let mut t = 0.0;
+        while r.stage != Stage::Run {
+            r.step(1.0 / 60.0, &Hands::default());
+            t += 1.0 / 60.0;
+        }
+        assert!(t < 1.6, "{t:.1} s waiting with the way already pointed");
     }
 
     #[test]
@@ -698,7 +749,7 @@ mod tests {
         };
         r.step(1.0 / 60.0, &hands);
         r.step(1.0 / 60.0, &hands);
-        play(&mut r, 20.0, &Hands::default());
+        play(&mut r, 9.0, &Hands::default());
         let m = r.marks[0].expect("a mark");
         assert!(len(m.at) < 0.1, "{m:?}");
         assert_eq!(r.player, 1);

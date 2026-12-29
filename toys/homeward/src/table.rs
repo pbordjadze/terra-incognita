@@ -91,7 +91,7 @@ pub fn set_table(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, ant: &Ant
             Some(r.player_of_round())
         };
         let big = 16.0 * v.pt;
-        let (c, moved) = board::beside(v, r.line_end(), big * 1.4);
+        let (c, moved) = board::beside(v, r.line_end(), big * 2.0);
         if moved {
             board::tick(p, v, c, v.px(r.line_end()), 1.0);
         }
@@ -141,7 +141,7 @@ fn kept(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, shown: f32, judged
         if age == 0 && own && judged {
             continue;
         }
-        let (c, moved) = board::beside(v, m.at, 12.0 * v.pt);
+        let (c, moved) = board::beside(v, m.at, 16.0 * v.pt);
         if moved {
             board::tick(p, v, c, v.px(m.at), ink);
         }
@@ -168,7 +168,7 @@ fn flag(p: &mut toy_kit::paint::Painter, v: &View, r: &Round, shown: f32, judged
         return;
     };
     let own = fresh && age == 0;
-    let room = if own { 16.0 * 1.4 } else { 12.0 } * v.pt;
+    let room = if own { 16.0 * 2.0 } else { 16.0 } * v.pt;
     let (c, _) = board::beside(v, m.at, room);
     let k = match judged {
         Some(j) if own && r.took_flag => ((j - 1.3) / 0.5).clamp(0.0, 1.0) as f32,
