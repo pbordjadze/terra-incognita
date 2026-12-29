@@ -271,11 +271,13 @@ fn sound_at(xz: vec2<f32>, foot: f32) -> f32 {
         continue;
       }
       let soft = select(1.0, select(2.4, 1.0, air > 0.5), j == 1);
-      // the train: a front wire, then fainter wires a wavelength apart, ending at the last sound
+      // the front, a bright wire, and two or three fainter ones behind it a wavelength apart; and where
+      // the note ended, the last of its sound passing
       let into = n.x - d;
-      let env = smoothstep(-w, w * 0.5, into) * (1.0 - smoothstep(-w * 0.5, w, n.y - d));
-      let wire = 1.6 * exp(-sq(into / (w * soft))) + 0.4 * env * pow(0.5 + 0.5 * cos(TAU * into / (lam * soft)), 6.0) / soft;
-      glow = glow + amp * wire * mix(1.0, env, step(w * 3.0, into));
+      let behind = smoothstep(-w, w * 0.5, into) * exp(-max(into, 0.0) / (3.0 * lam * soft));
+      let wire = 1.6 * exp(-sq(into / (w * soft))) + 0.5 * behind * pow(0.5 + 0.5 * cos(TAU * into / (lam * soft)), 8.0) / soft
+        + 0.5 * exp(-sq((d - n.y) / (w * soft))) * step(0.5, n.y);
+      glow = glow + amp * wire;
     }
   }
   return glow;

@@ -228,11 +228,11 @@ impl Play {
                 self.next_at += beats * BEAT;
                 self.step += 1;
             } else {
-                // the phrase ends, and he waits while the wall gives it back, and a little more
+                // the phrase ends, and he waits while the wall gives it back (its last note comes back 1.7 s
+                // after it), and a breath more
                 sound.cue(Cue::Stop, lead);
                 self.end_sounding(self.next_at);
-                let long: f64 = phrase.iter().map(|p| p.1).sum::<f64>() * BEAT;
-                let wait = lake::TAPS[0].0 + long.min(2.4) + 0.9;
+                let wait = lake::TAPS[0].0 + 1.0;
                 self.next_at += wait;
                 self.step = 0;
                 self.phrase += 1;

@@ -11,7 +11,7 @@
 //! paths), and the rough rock smears each return over some milliseconds.
 //!
 //! What is drawn: the echo's level against the horn's (a real echo from 294 m is some 40 dB under the horn
-//! at the player's ear, heard because the lake is so quiet; here it is 10 dB under, for a phone's speaker).
+//! at the player's ear, heard because the lake is so quiet; here it is 6 dB under before the air and the rock take their share, for a phone's speaker).
 
 use crate::horn::Horn;
 use crate::lake;
@@ -105,7 +105,7 @@ const ECHO_S: f32 = 7.4;
 /// The rough rock's smear of one return: offsets (s) and weights.
 const SMEAR: [(f32, f32); 3] = [(0.0, 0.55), (0.0071, 0.3), (0.0173, 0.2)];
 /// The echo's level against the horn's (drawn: see the header).
-const ECHO_LEVEL: f32 = 0.32;
+const ECHO_LEVEL: f32 = 0.5;
 /// The valley's reverberation: four delay lines (s) and its decay to -60 dB (s).
 const VALLEY: [f32; 4] = [0.0891, 0.1129, 0.1373, 0.1667];
 const VALLEY_T60: f32 = 2.6;
@@ -341,7 +341,7 @@ impl Voice {
             self.track[c + 2] = rest(self.track[c + 2] + hi * (self.track[c] - self.track[c + 2]));
             let y = self.track[c] - self.track[c + 2];
             // the film's curve: soft at the top, never a hard clip
-            out[c] = y / (1.0 + 0.35 * y.abs());
+            out[c] = 0.97 * y / (1.0 + y * y).sqrt();
         }
         (out[0], out[1])
     }
@@ -378,8 +378,8 @@ impl Synth for Voice {
             let lap = self.lap(rate);
             // the boatman stands right of the middle, close
             let (hl, hr) = pan(0.25);
-            let l = 0.42 * (h * hl + el + 0.5 * vl) + lap;
-            let r = 0.42 * (h * hr + er + 0.5 * vr) + lap * 0.8;
+            let l = 1.1 * (h * hl + el + 0.5 * vl) + lap;
+            let r = 1.1 * (h * hr + er + 0.5 * vr) + lap * 0.8;
             let (l, r) = self.track(l, r);
             put(frame, l, r);
         }

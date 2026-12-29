@@ -54,6 +54,8 @@ pub struct Horn {
     /// seconds since the note began (for the vibrato's growing in)
     held: f32,
     vib: f32,
+    /// the rate it last played at (for the tongue's seed)
+    rate: f32,
 }
 
 impl Default for Horn {
@@ -73,6 +75,7 @@ impl Default for Horn {
             seed: 0x1F00_D5ED,
             held: 0.0,
             vib: 0.0,
+            rate: 48_000.0,
         }
     }
 }
@@ -82,11 +85,26 @@ impl Horn {
     pub fn blow(&mut self, k: u8, vel: f32) {
         self.lips_to = lips_for(k as f32);
         if self.breath < 0.05 {
-            // a tongued start: the lips set before the air comes
+            // a tongued start: the lips set before the air comes, and the tongue's release sends a
+            // pulse down the bore that is already the note (so it speaks in a few periods, as a played
+            // horn does, not in the many a blown-up oscillation would take)
             self.lips = self.lips_to;
             self.held = 0.0;
+            self.seed_bore(k as f32);
         }
         self.breath_to = 0.55 + 0.75 * vel.clamp(0.0, 1.0);
+    }
+
+    fn seed_bore(&mut self, k: f32) {
+        let period = self.rate / (PEDAL * k);
+        let w = self.w;
+        for i in 0..BORE {
+            // (the newest samples are the ones read last: the pulse fades toward them)
+            let age = ((w + BORE - i) % BORE) as f32 / BORE as f32;
+            self.bore[i] = 0.55 * (TAU * i as f32 / period).sin() * age.min(1.0);
+        }
+        self.x = 0.25;
+        self.v = 0.0;
     }
 
     /// The tongue stops the air for a moment between two notes of the same partial.
@@ -108,10 +126,11 @@ impl Horn {
     /// One sample at `rate`.
     #[inline]
     pub fn tick(&mut self, rate: f32) -> f32 {
+        self.rate = rate;
         let dt = 1.0 / rate;
-        // the breath rises in some 12 ms, falls in 40
+        // the breath rises in some 5 ms, falls in 40
         let k = if self.breath_to > self.breath {
-            1.0 - (-dt / 0.012).exp()
+            1.0 - (-dt / 0.005).exp()
         } else {
             1.0 - (-dt / 0.04).exp()
         };
@@ -234,6 +253,33 @@ mod tests {
                 );
                 assert!(peak > 0.05 && peak < 1.0, "partial {k}: peak {peak}");
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod onset {
+    use super::*;
+
+    /// How soon a blown note speaks: from the blow to the first millisecond at a third of its steady level.
+    fn speaks_ms(k: u8, rate: f32) -> f32 {
+        let mut h = Horn::default();
+        h.blow(k, 0.65);
+        let out: Vec<f32> = (0..(rate * 0.5) as usize).map(|_| h.tick(rate)).collect();
+        let ms = (rate / 1000.0) as usize;
+        let rms = |a: usize| (out[a..a + ms].iter().map(|x| x * x).sum::<f32>() / ms as f32).sqrt();
+        let steady = rms((rate * 0.4) as usize);
+        (0..400)
+            .find(|&i| rms(i * ms) > steady / 3.0)
+            .unwrap_or(400) as f32
+    }
+
+    #[test]
+    fn every_partial_speaks_at_once() {
+        for &k in &PARTIALS {
+            let ms = speaks_ms(k, 48_000.0);
+            eprintln!("partial {k}: speaks after {ms} ms");
+            assert!(ms <= 12.0, "partial {k} takes {ms} ms to speak");
         }
     }
 }
