@@ -25,7 +25,7 @@ pub fn tint(seat: u8) -> [f32; 3] {
 }
 
 /// A tap's flight (s), how long its trail stays, its flash's burst, and the haze over the tree it nudged.
-const FLY_S: f32 = 0.14;
+const FLY_S: f32 = 0.2;
 const TRAIL_S: f32 = 0.9;
 const BURST_S: f32 = 0.55;
 const HAZE_S: f32 = 1.8;
@@ -64,8 +64,11 @@ pub struct Flier {
 }
 
 impl Flier {
-    /// A firefly that flew `from` → `to` `flew` seconds ago and flashed there `lit` seconds ago.
+    /// A firefly that flew `from` → `to` `flew` seconds ago, tapped `lit` seconds ago: it flashes as it
+    /// arrives, a flight after the tap (so a friend's phone, hearing of the tap a moment late, shows the
+    /// flash when the tapper's does).
     pub fn tapped(from: [f32; 2], to: [f32; 2], flew: f32, lit: f32, seat: u8) -> Flier {
+        let lit = if flew <= lit { lit - FLY_S } else { lit };
         Flier {
             from,
             to,
@@ -149,7 +152,7 @@ impl Drawing<'_> {
         pt.glow(q, q, 6.0 * k, 6.0 * k, a(0.16));
         pt.ring(q, 6.0 * k, 0.9 * k, 0.8 * k, a(0.7));
         pt.disc(q, 1.7 * k, 0.8 * k, a(1.0));
-        if f.lit < BURST_S {
+        if (0.0..BURST_S).contains(&f.lit) {
             self.burst(pt, f);
         }
     }
@@ -191,7 +194,7 @@ impl Drawing<'_> {
 
     /// The haze of a player's colour over the tree it last nudged, fading (drawn under the fireflies).
     pub(crate) fn haze(&self, pt: &mut Painter, f: &Flier) {
-        if f.lit >= HAZE_S {
+        if !(0.0..HAZE_S).contains(&f.lit) {
             return;
         }
         let Some(i) = self.river.tree_near(f.flash) else {

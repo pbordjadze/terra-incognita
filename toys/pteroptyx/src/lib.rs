@@ -138,6 +138,7 @@ impl Pteroptyx {
         self.me.lit = 0.0;
         self.me.flew = 0.0;
         self.me.out = true;
+        self.me.coming = None;
         self.net.tap(&mut ctx.together, &mut self.world, p, self.t);
         let tree = self
             .world
@@ -332,6 +333,13 @@ impl Toy for Pteroptyx {
         if heard.went {
             self.ears.went.add(1.0);
         }
+        if let Some(seat) = heard.joined {
+            // in a room: your firefly flies in to the middle tree, as your friends see it come
+            self.me.from = net::edge(seat);
+            self.me.p = net::HOME;
+            self.me.out = true;
+            self.me.coming = Some((net::edge(seat), 0.0));
+        }
         let r = &self.world.river;
         if r.night != self.night_seen {
             // the boat has moved on: your firefly flies from it again
@@ -354,6 +362,9 @@ impl Toy for Pteroptyx {
         self.view.pan = self.world.river.pan();
         self.me.lit += dt;
         self.me.flew += dt;
+        if let Some((_, here)) = self.me.coming.as_mut() {
+            *here += dt;
+        }
         self.listen(dt);
     }
 

@@ -102,18 +102,25 @@ pub struct Friend {
 
 impl Friend {
     fn new(seat: u8) -> Friend {
-        // from the river's edge, low over the water
-        let x = if seat.is_multiple_of(2) { -0.08 } else { 1.08 };
         Friend {
             seat,
-            p: [0.5, 0.45],
-            from: [x, 0.7],
+            p: HOME,
+            from: edge(seat),
             lit: 9.0,
             flew: 0.0,
             here: 0.0,
             gone: None,
         }
     }
+}
+
+/// Where a firefly coming into a room flies to, on every phone (its own too).
+pub const HOME: [f32; 2] = [0.5, 0.45];
+
+/// Where a seat's firefly flies in from: the river's edge, low over the water.
+pub fn edge(seat: u8) -> [f32; 2] {
+    let x = if seat.is_multiple_of(2) { -0.08 } else { 1.08 };
+    [x, 0.7]
 }
 
 /// What the toy should do after hearing the line this frame.
@@ -124,6 +131,8 @@ pub struct Heard {
     /// A friend came, or went.
     pub came: bool,
     pub went: bool,
+    /// This phone came into a room, as this seat: its own firefly flies in as the others see it do.
+    pub joined: Option<u8>,
 }
 
 /// Messages sent in the current second.
@@ -300,7 +309,8 @@ impl Net {
                     }
                     self.heard = [None; 8];
                 }
-                News::Joined(_) => {
+                News::Joined(s) => {
+                    heard.joined = Some(s);
                     // a new room: its keeper's clock and river are learned afresh
                     self.synced = false;
                     self.samples.clear();
@@ -309,6 +319,8 @@ impl Net {
                     self.pieces = Pieces::default();
                     self.check = None;
                     self.want = true;
+                    // and its clock sent at once, for the keeper to echo
+                    self.next_clock = f64::MIN;
                 }
             }
         }
@@ -396,10 +408,12 @@ impl Net {
                 }
             }
             Msg::Clock { s } => {
-                if ok(s) {
-                    if let Some(h) = self.heard.get_mut(from as usize) {
-                        *h = Some((s, t));
+                if let Some(h) = self.heard.get_mut(from as usize).filter(|_| ok(s)) {
+                    // a phone's first clock is echoed at once, so it learns the shared clock soon
+                    if h.is_none() {
+                        self.next_world = self.next_world.min(t);
                     }
+                    *h = Some((s, t));
                 }
             }
             Msg::Ask => {

@@ -82,6 +82,9 @@ pub struct Me {
     pub flew: f32,
     /// Whether it has flown at all yet.
     pub out: bool,
+    /// Flying in from the river's edge (`edge`) since `here` seconds, as on a friend's phone, having just
+    /// come into a room; a tap ends it.
+    pub coming: Option<([f32; 2], f32)>,
 }
 
 /// How much of a player's firefly still shows `idle` seconds after it last flew: all of it for a few
@@ -464,8 +467,21 @@ impl Drawing<'_> {
         }
         if self.me.out {
             let m = self.me;
-            let mut fl = Flier::tapped(m.from, m.p, m.flew, m.lit, self.my_seat);
-            fl.fade *= settled(m.flew) * light;
+            let (mut fl, idle) = match m.coming {
+                Some((edge, here)) if here < COME_S => {
+                    (Flier::coming(edge, m.p, here, self.my_seat), here)
+                }
+                // just arrived: it flashes once, as a friend's does
+                Some((_, here)) => (
+                    Flier::tapped(m.p, m.p, 9.0, here - COME_S, self.my_seat),
+                    here,
+                ),
+                None => (
+                    Flier::tapped(m.from, m.p, m.flew, m.lit, self.my_seat),
+                    m.flew,
+                ),
+            };
+            fl.fade *= settled(idle) * light;
             out[7] = Some(fl);
         }
         out
