@@ -1,0 +1,2 @@
+{ "_": "Dominoes left alone until its toy players win a game (about 172 s in): the winners' chalk ringed, the sleeping tiles swept aside, the cheer. Too long for the plans CI plays, so it lives here. Run: (cd toys && cargo build --release -p dominoes --bins) then target/release/dominoes-check play tools/toys/dominoes/won.json /tmp/dom-won, and dominoes-check flashes tools/toys/dominoes/won.json for the win's flash test.",
+  "size": [590, 1278], "ppp": 1.5, "seconds": 175, "fps": 20, "events": [], "shots": [160.0, 172.0], "audio": false }

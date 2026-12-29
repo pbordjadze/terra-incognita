@@ -93,7 +93,8 @@ impl Dominoes {
             scene::face(b, p, p.first, p.second, 0.0);
         }
         // while the hands are counted the sleeping tiles are swept aside: they count for no one
-        let ns = if self.play.counting().is_some() {
+        let over = matches!(self.play.phase, Phase::Over { .. });
+        let ns = if self.play.counting().is_some() || over {
             0
         } else {
             self.play.game.hand.sleeping.len()
