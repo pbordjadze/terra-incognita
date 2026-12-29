@@ -37,14 +37,29 @@ fn columns(x: f32, y: f32, freq: f32, lit: f32, far: f32) -> vec3<f32> {
   return mix(c, vec3<f32>(0.58, 0.64, 0.68), far);
 }
 
+// where each wood grows, on the paper (x across the stage, y down it): the far rim's, the near rims'
+// over the walls' lips, and the near bank's
+fn far_rim(x: f32) -> f32 { return 0.06 + 0.035 * fbm(vec2<f32>(x * 7.0, 1.0)); }
+fn near_rim(x: f32) -> f32 { return 0.07 + 0.06 * fbm(vec2<f32>(x * 6.0, 4.0)); }
+fn left_wall(y: f32) -> f32 { return 0.34 + 0.06 * y + 0.03 * (fbm(vec2<f32>(y * 5.0, 2.0)) - 0.5); }
+fn right_wall(y: f32) -> f32 { return 0.70 - 0.04 * y + 0.03 * (fbm(vec2<f32>(y * 5.0, 7.0)) - 0.5); }
+fn bank_top(x: f32) -> f32 { return 0.44 + 0.03 * fbm(vec2<f32>(x * 8.0, 9.0)); }
+fn grows(wood: i32, at: vec2<f32>) -> bool {
+  if (wood == 1) { return at.y < far_rim(at.x) + 0.015 && at.y > 0.01; }
+  if (wood == 2) { return at.y < near_rim(at.x) && (at.x < left_wall(at.y) + 0.05 || at.x > right_wall(at.y) - 0.05); }
+  return at.y > bank_top(at.x);
+}
+
 // leaves laid as a background painter lays them: a dark ground, then round crowns of foliage brushed over
 // it one by one, the nearer (lower) over the farther, each lit on its upper left and shadowed under, then
-// a few leaves dabbed with the brush's tip on the lit sides
-fn leaves(p: vec2<f32>, dark: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
+// a few leaves dabbed with the brush's tip on the lit sides. A crown is laid only where its wood grows
+// (`grows`, judged at its centre), so a wood's edge is its crowns' outline, not a ruled line; the alpha
+// says whether one was laid. `scale` takes the paper's x and y to the leaves' p.
+fn leaves(p: vec2<f32>, scale: vec2<f32>, dark: vec3<f32>, light: vec3<f32>, wood: i32) -> vec4<f32> {
   let q = p * 0.55;
   let base = floor(q);
   var c = dark * 0.8;
-  var best = -1.0;
+  var best = -1e9;
   for (var j = -1; j <= 1; j = j + 1) {
     for (var i = -1; i <= 1; i = i + 1) {
       let cell = base + vec2<f32>(f32(i), f32(j));
@@ -54,7 +69,7 @@ fn leaves(p: vec2<f32>, dark: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
       let d = q - at;
       let k = length(d * vec2<f32>(1.0, 1.25)) / r;
       // the nearer crown (the lower on the paper) wins where they overlap
-      if (k < 1.0 && at.y > best) {
+      if (k < 1.0 && at.y > best && grows(wood, at / (0.55 * scale))) {
         best = at.y;
         let lit = clamp(0.55 - dot(d / r, vec2<f32>(0.55, 0.75)) * 0.6, 0.0, 1.0);
         let tone = 0.85 + 0.3 * hash2(cell + 6.6);
@@ -64,6 +79,13 @@ fn leaves(p: vec2<f32>, dark: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
       }
     }
   }
+  return vec4<f32>(c, step(-1e8, best));
+}
+
+// a wood laid over `c`: its crowns wherever they fall, and its dark ground between them `inside` (the
+// bank's, so the rims show the cliffs and the sky between their trees)
+fn wood(c: vec3<f32>, l: vec4<f32>, inside: bool) -> vec3<f32> {
+  if (inside || l.a > 0.5) { return l.rgb; }
   return c;
 }
 
@@ -78,11 +100,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     c = columns(sx + 2.0, y, 16.0, 0.6, clamp(0.32 - y * 0.5, 0.0, 0.32));
   }
   // the woods along the far rim
-  let far_rim = 0.06 + 0.035 * fbm(vec2<f32>(sx * 7.0, 1.0));
-  if (y < far_rim + 0.01 && y > 0.035) { c = leaves(vec2<f32>(sx * 22.0, y * 30.0), vec3<f32>(0.34, 0.48, 0.30), vec3<f32>(0.52, 0.64, 0.40)); }
+  let fs = vec2<f32>(22.0, 30.0);
+  let fl = leaves(vec2<f32>(sx, y) * fs, fs, vec3<f32>(0.34, 0.48, 0.30), vec3<f32>(0.52, 0.64, 0.40), 1);
+  c = wood(c, fl, false);
   // the near walls: left and right, closing in toward the river
-  let lw = 0.34 + 0.06 * y + 0.03 * (fbm(vec2<f32>(y * 5.0, 2.0)) - 0.5);
-  let rw = 0.70 - 0.04 * y + 0.03 * (fbm(vec2<f32>(y * 5.0, 7.0)) - 0.5);
+  let lw = left_wall(y);
+  let rw = right_wall(y);
   let in_wall = (sx < lw || sx > rw) && y < 0.42;
   if (in_wall) {
     var lit = 1.0;
@@ -95,14 +118,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     c = c * (0.7 + 0.3 * smoothstep(0.0, 0.05, edge));
   }
   // the woods on the near rims, deep green, hanging over the edges
-  let near_rim = 0.07 + 0.06 * fbm(vec2<f32>(sx * 6.0, 4.0));
-  let over = select(0.0, 0.05, sx < lw + 0.06 || sx > rw - 0.06);
-  if (y < near_rim && (sx < lw + over || sx > rw - over)) {
-    c = leaves(vec2<f32>(sx * 28.0, y * 30.0), vec3<f32>(0.20, 0.34, 0.16), vec3<f32>(0.46, 0.60, 0.30));
-  }
+  let ns = vec2<f32>(28.0, 30.0);
+  let nl = leaves(vec2<f32>(sx, y) * ns, ns, vec3<f32>(0.20, 0.34, 0.16), vec3<f32>(0.46, 0.60, 0.30), 2);
+  c = wood(c, nl, false);
   // Manai Falls, off the left wall's lip into the river: a white fall with streaks, spray at its foot
   let fx = lw - 0.035;
-  let lip = near_rim + 0.01;
+  let lip = near_rim(sx) + 0.01;
   let fw = 0.018 + 0.02 * smoothstep(lip, 0.39, y);
   let fall = smoothstep(fw, fw * 0.6, abs(sx - fx));
   if (y > lip && y < 0.40) {
@@ -123,10 +144,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     c = mix(c, water, river);
   }
   // the near bank behind the guests: cedars and bushes
-  let bank = 0.44 + 0.03 * fbm(vec2<f32>(sx * 8.0, 9.0));
-  if (y > bank && y < 0.7) {
-    c = leaves(vec2<f32>(sx * 26.0, y * 34.0), vec3<f32>(0.22, 0.34, 0.17), vec3<f32>(0.40, 0.54, 0.28));
-    c = c * (0.85 + 0.15 * smoothstep(bank, bank + 0.03, y));
+  let bank = bank_top(sx);
+  if (y > bank - 0.04 && y < 0.7) {
+    let bs = vec2<f32>(26.0, 34.0);
+    let bl = leaves(vec2<f32>(sx, y) * bs, bs, vec3<f32>(0.22, 0.34, 0.17), vec3<f32>(0.40, 0.54, 0.28), 3);
+    c = wood(c, bl, y > bank);
+    if (y > bank) { c = c * (0.85 + 0.15 * smoothstep(bank, bank + 0.03, y)); }
   }
   // the terrace's boards
   if (y > 0.70) {
