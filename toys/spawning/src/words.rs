@@ -8,7 +8,7 @@ pub const DEMO: &str = "Corals spawning at Heron Island. Hold, then let go.";
 pub const RULES: [&str; 3] = [
     "Heron Island's corals, a few nights after the November full moon. The rules are above.",
     "Why all in the same hour? An egg needs another colony's sperm, and the fish can't eat it all.",
-    "Hold until your colony's bundles show. Let go when the reef does. Drag to blow the slick.",
+    "Hold until your colony's bundles show. Let go when the reef does. Drag along the surface to push the floating eggs together.",
 ];
 
 /// The rules as switches: the reef spawns together; it waits for the dark; an egg needs another colony's
@@ -65,13 +65,40 @@ pub fn museum() -> Vec<Exhibit> {
     ]
 }
 
-/// The dawn's line: the night's larvae from the reader's colony (or the friends' colonies together), and
-/// the best night so far.
-pub fn dawn(mine: Option<u32>, together: bool, reef: u32, best: u32) -> String {
-    match mine {
-        Some(n) if together => format!("{n} larvae from your colonies together tonight."),
-        Some(n) if n >= best && n > 0 => format!("{n} larvae from your colony tonight, your best."),
-        Some(n) => format!("{n} larvae from your colony tonight. Your best is {best}."),
-        None => format!("The reef made {reef} larvae tonight. Yours kept its bundles."),
+/// The dawn's line: the night's larvae from the reader's colony (and, with friends, from theirs), and the
+/// best night so far.
+pub fn dawn(mine: Option<u32>, friends: Option<(u32, usize)>, reef: u32, best: u32) -> String {
+    match (mine, friends) {
+        (Some(n), Some((f, k))) => {
+            let whose = if k > 1 {
+                "your friends'"
+            } else {
+                "your friend's"
+            };
+            format!(
+                "{} larvae by dawn: {n} from your colony, {f} from {whose}.",
+                n + f
+            )
+        }
+        (Some(n), None) if n >= best && n > 0 => {
+            format!("{n} larvae from your colony tonight, your best.")
+        }
+        (Some(n), None) => format!("{n} larvae from your colony tonight. Your best is {best}."),
+        (None, _) => format!("The reef made {reef} larvae tonight. Yours kept its bundles."),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_dawn_names_each_part() {
+        assert_eq!(
+            dawn(Some(120), Some((80, 1)), 900, 0),
+            "200 larvae by dawn: 120 from your colony, 80 from your friend's."
+        );
+        assert!(dawn(Some(5), Some((6, 2)), 0, 0).contains("your friends'"));
+        assert!(dawn(None, Some((6, 1)), 40, 0).starts_with("The reef made 40"));
     }
 }

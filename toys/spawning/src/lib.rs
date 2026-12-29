@@ -10,6 +10,7 @@
 //! overhead projector, thrown onto a wall (`dye.rs`, `water.wgsl`, `projector.wgsl`), the reef's ink, the
 //! oil-drop bundles and the cut-out fish laid on the stage glass (`draw.rs`).
 
+mod dish;
 pub mod draw;
 pub mod dye;
 pub mod friends;
@@ -86,6 +87,12 @@ pub struct Spawning {
     sound: Sound,
     fingers: Vec<Finger>,
     presses: Vec<([f32; 2], f32, u8)>,
+    /// rings when a friend comes (spreading) or goes (closing): where (pixels), age, seat, inward
+    calls: Vec<([f32; 2], f32, u8, bool)>,
+    flares: Vec<draw::Flare>,
+    /// the dawn's count, a bead's colour each
+    tally: Vec<[f32; 3]>,
+    since_stir: f32,
     rules: Rules,
     /// seconds into the dawn, while it lasts
     dawn: Option<f32>,
@@ -177,6 +184,7 @@ impl Spawning {
         self.water.clear();
         self.dawn = None;
         self.line = None;
+        self.tally.clear();
         self.heard_larvae = None;
         for f in self.fingers.iter_mut() {
             f.sets = false;
@@ -252,25 +260,26 @@ impl Spawning {
             _ => self.water.larvae.to_vec(),
         };
         let reef: u32 = larvae.iter().sum();
-        let together = ctx.together.with_friends();
-        let mine = self.reef[self.mine()].spawned.then(|| {
-            if together {
-                self.reef
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, c)| c.seat.is_some())
-                    .map(|(i, _)| larvae[i])
-                    .sum()
-            } else {
-                larvae[self.mine()]
-            }
-        });
-        if let Some(n) = mine {
-            if !together {
-                self.best = self.best.max(n);
-            }
+        let me = self.mine();
+        let mine = self.reef[me].spawned.then(|| larvae[me]);
+        let friends: Vec<usize> = self
+            .reef
+            .iter()
+            .enumerate()
+            .filter(|(i, c)| *i != me && c.seat.is_some())
+            .map(|(i, _)| i)
+            .collect();
+        let theirs = (ctx.together.with_friends() && !friends.is_empty())
+            .then(|| (friends.iter().map(|i| larvae[*i]).sum(), friends.len()));
+        if let (Some(n), None) = (mine, theirs) {
+            self.best = self.best.max(n);
         }
-        self.line = Some(words::dawn(mine, together, reef, self.best));
+        let mut parts = vec![(me, mine.unwrap_or(0))];
+        if theirs.is_some() {
+            parts.extend(friends.iter().map(|i| (*i, larvae[*i])));
+        }
+        self.count(&parts);
+        self.line = Some(words::dawn(mine, theirs, reef, self.best));
     }
 
     fn update_night(&mut self, ctx: &mut Ctx, dt: f32) {
@@ -292,7 +301,7 @@ impl Spawning {
             Some(d) => {
                 let d = d + dt;
                 self.dawn = Some(d);
-                if d > 0.6 && self.line.is_none() {
+                if d > dish::TALLY_AT && self.line.is_none() {
                     self.dawn_line(ctx);
                 }
                 if d >= night::DAWN_S {
@@ -329,6 +338,7 @@ impl Spawning {
             .fold(0.0f32, f32::max);
         e.reef.set(reef);
         e.dark.set(1.0 - self.sun());
+        e.dusk.set(self.sun());
         e.moon.set(self.moon());
         e.rising.set((self.water.rising() as f32 / 200.0).min(1.0));
         if heard.fertilised > 0 {
@@ -337,6 +347,43 @@ impl Spawning {
         }
         if heard.bites > 0 {
             e.bites.add(heard.bites as f32);
+        }
+    }
+
+    /// A finger moving on the dish: past a little way it blows the slick and swirls the dish (told to the
+    /// friends as a place and a spin).
+    fn drag(&mut self, ctx: &mut Ctx, id: u64, p: [f64; 2]) {
+        let pts = self.points();
+        let w = pts[0] as f64;
+        let mut swirl = None;
+        if let Some(f) = self.fingers.iter_mut().find(|f| f.id == id) {
+            let dx = p[0] - f.at[0];
+            f.at = p;
+            if (p[0] - f.start[0]).hypot(p[1] - f.start[1]) > DRAG_PT {
+                f.moved = true;
+            }
+            if f.moved && !f.sets && dx.is_finite() && w > 0.0 {
+                let v = (dx / w) as f32 * 0.9;
+                self.water.blow(v);
+                self.blown += v;
+                swirl = Some(v);
+            }
+        }
+        if let Some(v) = swirl.filter(|_| self.since_stir >= 0.1) {
+            self.since_stir = 0.0;
+            let (x, y) = (p[0] as f32 / pts[0], p[1] as f32 / pts[1]);
+            if x.is_finite() && y.is_finite() {
+                let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
+                let spin = (v * 400.0).clamp(-30.0, 30.0);
+                self.stir(x, y, spin, self.seat);
+                ctx.together.send(
+                    Word {
+                        s: Some([x, y, spin]),
+                        ..Word::default()
+                    }
+                    .text(),
+                );
+            }
         }
     }
 
@@ -362,7 +409,7 @@ impl Toy for Spawning {
         let field = Field::new(
             &ctx.gpu,
             "spawning-water",
-            [NX as u32, NY as u32],
+            [2 * NX as u32, NY as u32],
             include_str!("water.wgsl"),
             None,
         );
@@ -386,6 +433,10 @@ impl Toy for Spawning {
             sound: Sound::default(),
             fingers: Vec::new(),
             presses: Vec::new(),
+            calls: Vec::with_capacity(8),
+            flares: Vec::with_capacity(90),
+            tally: Vec::with_capacity(40),
+            since_stir: 0.0,
             rules: Rules {
                 together: true,
                 dark: true,
@@ -409,7 +460,16 @@ impl Toy for Spawning {
             t: 0.0,
         };
         toy.begin(night);
-        // (the opening's dye already stirred, as if the show had been running)
+        // (the opening's dye already stirred and a few drops of clear oil going round, as if the show had
+        // been running)
+        for (x, y, r) in [
+            (0.22, 0.36, 2.6),
+            (0.7, 0.5, 3.0),
+            (0.45, 0.66, 2.2),
+            (0.82, 0.3, 1.8),
+        ] {
+            toy.dye.pour(x, y, draw::REEF_TINT, 1.0, r);
+        }
         for _ in 0..30 {
             toy.dye.step(0.2, toy.night.sun(), 0.0, true);
         }
@@ -465,27 +525,24 @@ impl Toy for Spawning {
                     sets,
                 });
                 let k = self.ppp as f32;
-                self.presses
-                    .push(([p[0] as f32 * k, p[1] as f32 * k], 0.0, self.seat));
-                if self.presses.len() > 12 {
-                    self.presses.remove(0);
-                }
+                self.press_at([p[0] as f32 * k, p[1] as f32 * k], self.seat);
+                self.sound.0.touch.add(1.0);
+                let pts = self.points();
+                let at = [
+                    (p[0] as f32 / pts[0]).clamp(0.0, 1.0),
+                    (p[1] as f32 / pts[1]).clamp(0.0, 1.0),
+                ];
+                ctx.together.send(
+                    Word {
+                        p: Some(at),
+                        ..Word::default()
+                    }
+                    .text(),
+                );
                 ctx.haptic();
             }
             Phase::Move => {
-                let w = self.points()[0] as f64;
-                if let Some(f) = self.fingers.iter_mut().find(|f| f.id == e.id) {
-                    let dx = p[0] - f.at[0];
-                    f.at = p;
-                    if (p[0] - f.start[0]).hypot(p[1] - f.start[1]) > DRAG_PT {
-                        f.moved = true;
-                    }
-                    if f.moved && !f.sets && dx.is_finite() && w > 0.0 {
-                        let v = (dx / w) as f32 * 0.9;
-                        self.water.blow(v);
-                        self.blown += v;
-                    }
-                }
+                self.drag(ctx, e.id, p);
             }
             _ => {
                 let Some(at) = self.fingers.iter().position(|f| f.id == e.id) else {
@@ -530,13 +587,6 @@ impl Toy for Spawning {
             .map(|c| c.emitting > 0.0)
             .collect::<Vec<_>>();
         let emitted = self.water.emit(&mut self.reef, dt, pts);
-        for (i, c) in self.reef.iter().enumerate() {
-            if emitted[i] > 0 || (before[i] && c.emitting > 0.0) {
-                let foot = c.foot(pts);
-                self.dye
-                    .stain(c.x, (foot[1] - 25.0) / pts[1], 1, 2.0 * dt, 2.5);
-            }
-        }
         let light = match self.dawn {
             Some(_) => self.sun(),
             None => self.night.light(),
@@ -546,28 +596,14 @@ impl Toy for Spawning {
             self.water.dawn(dt);
         }
         let heard = self.water.step(dt, light, pts[1] / pts[0].max(1.0));
-        for x in self.water.broke_at.drain(..) {
-            self.dye.stain(x, water::SURFACE + 0.006, 3, 0.06, 1.2);
-        }
-        // the hand at the projector adds a drop of colour now and then, which spreads and is swirled away
-        self.next_drop -= dt;
-        if self.next_drop <= 0.0 {
-            let h = &mut self.hand;
-            self.next_drop = h.range(4.0, 8.0);
-            let (x, y, k) = (h.range(0.1, 0.9), h.range(0.22, 0.62), 1 + h.below(2));
-            self.dye
-                .stain(x, y, k, h.range(0.8, 1.4), h.range(2.5, 4.5));
-        }
+        self.since_stir += dt;
+        self.dish(dt, &emitted, &before);
         self.dye.step(
             dt,
             self.sun(),
             self.water.current + self.water.wind,
             self.motion,
         );
-        for p in self.presses.iter_mut() {
-            p.1 += dt;
-        }
-        self.presses.retain(|p| p.1 < 1.2);
         self.tell(ctx, dt);
         let mine = self.reef[self.mine()].set;
         let holding = self.reef[self.mine()].holding;
@@ -576,7 +612,7 @@ impl Toy for Spawning {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.field.upload(&ctx.gpu, &self.dye.cells);
+        self.field.upload(&ctx.gpu, self.dye.cells());
         let m = if self.motion { 1.0 } else { 0.0 };
         let moon_x = 0.82 - 0.25 * ((self.night.t - self.night.moonrise()) / 30.0).clamp(0.0, 1.0);
         let params = BackdropParams {
@@ -596,25 +632,7 @@ impl Toy for Spawning {
         };
         self.field
             .render(&ctx.gpu, &mut enc, &self.stack, self.size, &params, true);
-        let stage = draw::Stage {
-            ppp: self.ppp as f32,
-            size: [self.size[0] as f32, self.size[1] as f32],
-            t: self.t,
-        };
-        let mine = self.mine();
-        for f in &self.water.fish {
-            stage.fish(&mut self.painter, f);
-        }
-        // (the back row first, the front row over it)
-        for back in [true, false] {
-            for (i, c) in self.reef.iter().enumerate().filter(|(_, c)| c.back == back) {
-                stage.colony(&mut self.painter, c, i == mine);
-            }
-        }
-        stage.drops(&mut self.painter, &self.water);
-        for p in &self.presses {
-            stage.press(&mut self.painter, p.0, p.1, p.2);
-        }
+        self.paint();
         self.painter
             .render(&ctx.gpu, &mut enc, &self.stack, self.size, None);
         let params = BackdropParams {

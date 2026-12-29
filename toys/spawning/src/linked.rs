@@ -1,5 +1,6 @@
 //! Playing together (`toy_kit::together`): who keeps which colony, what the room says and what this phone
-//! tells it (the words themselves are `friends.rs`).
+//! tells it (the words themselves are `friends.rs`), and how a friend shows: their colour, their touches,
+//! their swirls, a ring when they come and when they go.
 
 use crate::friends::{self, Word};
 use crate::night::{self, Night};
@@ -23,9 +24,17 @@ impl Spawning {
                 .iter()
                 .copied()
                 .find(|s| SEATS[*s as usize % SEATS.len()] == i && *s < MOST);
-            if c.seat.is_some() && seat.is_none() && !c.spawned {
-                // a friend gone: the reef takes their colony back, keeping the reef's time
-                c.holding = false;
+            if c.seat.is_some() && seat.is_none() {
+                // a reader gone: the reef takes their colony back, keeping the reef's time, and their
+                // colour fades from it
+                if !c.spawned {
+                    c.holding = false;
+                }
+                c.was = c.seat;
+                c.leaving = 1.0;
+            }
+            if seat.is_some() {
+                c.was = seat;
             }
             c.seat = seat;
         }
@@ -53,28 +62,43 @@ impl Spawning {
         match news {
             News::Came(s) | News::Joined(s) => {
                 let i = SEATS[s as usize % SEATS.len()];
-                if let Some(c) = self.reef.get_mut(i) {
-                    c.glow = 1.0;
-                }
+                self.reef[i].glow = 1.0;
                 self.sound.pluck(i);
-                let foot = self.reef[i].foot(self.points());
-                self.presses.push((
-                    [
-                        foot[0] * self.ppp as f32,
-                        (foot[1] - 30.0) * self.ppp as f32,
-                    ],
-                    0.0,
-                    s,
-                ));
+                // their colour poured into the dish over their colony, and a ring from it
+                let head = self.head(i);
+                let pts = self.points();
+                let tint = crate::draw::TINT[s as usize % 4];
+                self.dye
+                    .pour(head[0] / pts[0], head[1] / pts[1] - 0.06, tint, 1.0, 3.2);
+                self.call(head, s, false);
             }
             News::Went(s) => {
-                if let Some(c) = self.reef.get_mut(SEATS[s as usize % SEATS.len()]) {
-                    c.glow = 0.6;
-                    c.holding = false;
-                }
+                let i = SEATS[s as usize % SEATS.len()];
+                self.reef[i].glow = 0.8;
+                self.reef[i].holding = false;
+                self.sound.pluck(i);
+                let head = self.head(i);
+                self.call(head, s, true);
             }
             News::Parted => {}
         }
+    }
+
+    /// A colony's head on screen (points).
+    pub(crate) fn head(&self, i: usize) -> [f32; 2] {
+        let pts = self.points();
+        let c = &self.reef[i];
+        let foot = c.foot(pts);
+        [foot[0], foot[1] + c.top() * c.unit(pts[0]) * 0.55]
+    }
+
+    /// A ring in a seat's colour from a place (points), spreading or (`inward`) closing.
+    pub(crate) fn call(&mut self, at: [f32; 2], seat: u8, inward: bool) {
+        let k = self.ppp as f32;
+        if self.calls.len() >= 8 {
+            self.calls.remove(0);
+        }
+        self.calls.push(([at[0] * k, at[1] * k], 0.0, seat, inward));
     }
 
     /// One friend's word (checked), from their seat.
@@ -103,6 +127,16 @@ impl Spawning {
         }
         if let Some(b) = w.b {
             self.water.blow(b);
+        }
+        // where their finger is: a ring in their colour where they touch, their swirl in the dish
+        if let Some(p) = w.p {
+            let k = self.ppp as f32;
+            let pts = self.points();
+            self.press_at([p[0] * pts[0] * k, p[1] * pts[1] * k], from);
+            self.sound.0.touch.add(0.6);
+        }
+        if let Some(sw) = w.s {
+            self.stir(sw[0], sw[1], sw[2], from);
         }
         if let (Some(l), Some(z)) = (w.l, w.z) {
             if !keeper && z == self.night.round {

@@ -3,8 +3,9 @@
 //! lets go plucks the bass's string at its own note (left to right, low to high, panned where it stands),
 //! so the reef spawning together is a run of notes; a held finger is a mallet roll on a cymbal swelling as
 //! the polyps set; every egg fertilised at the surface is a small ping of the ride's bell, so a good slick
-//! glitters; a fish's bite is a stick's click on the rim; the dark is brushes circling the snare; the moon
-//! coming up is a bowed harmonic. All of it a small room's sound, a little dry.
+//! glitters; a fish's bite is a stick's click on the rim; brushes circle the snare, more in the dark; a finger
+//! on the dish is a mallet's stroke on the cymbal at once; the twilight is the bass bowed low on its open E;
+//! the moon coming up is a bowed harmonic. All of it a small room's sound, a little dry.
 //!
 //! The strings are plucked strings in Karplus and Strong's manner (a delay line of noise, averaged as it
 //! goes round); the cymbals sums of inharmonic partials; nothing recorded.
@@ -34,6 +35,10 @@ pub struct Ears {
     pub pings: Ear,
     pub ping_at: Ear,
     pub bites: Ear,
+    /// a finger on the dish (anyone's): the mallet's first stroke on the cymbal
+    pub touch: Ear,
+    /// the twilight left (0..1)
+    pub dusk: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -66,11 +71,14 @@ impl Sound {
             since_ping: 1.0,
             click: 9.0,
             roll: Svf::default(),
+            strike: 9.0,
+            strike_amp: 0.0,
+            arco: [0.0; 4],
+            air: [Svf::default(), Svf::default()],
             brush: Svf::default(),
             body: Svf::default(),
-            tone: OnePole::default(),
             dc: [OnePole::default(); 2],
-            levels: [Glide::default(); 5],
+            levels: [Glide::default(); 6],
             bow: 0.0,
             t: 0.0,
             gap: 0.0,
@@ -108,12 +116,18 @@ struct Voice {
     since_ping: f32,
     click: f32,
     roll: Svf,
+    /// seconds since a finger's stroke on the cymbal, and how hard
+    strike: f32,
+    strike_amp: f32,
+    /// the twilight's bowed bass: its partials' phases
+    arco: [f32; 4],
+    /// the drummer's noises, low-passed twice so no hiss reaches the top of the hearing
+    air: [Svf; 2],
     brush: Svf,
     body: Svf,
-    tone: OnePole,
     dc: [OnePole; 2],
-    /// mine, reef, dark, moon, rising
-    levels: [Glide; 5],
+    /// mine, reef, dark, moon, rising, dusk
+    levels: [Glide; 6],
     bow: f32,
     t: f32,
     gap: f32,
@@ -165,6 +179,11 @@ impl Voice {
         if self.ears.bites.take() > 0.0 && self.click > 0.15 {
             self.click = 0.0;
         }
+        let touch = self.ears.touch.take();
+        if touch > 0.0 && self.strike > 0.05 {
+            self.strike = 0.0;
+            self.strike_amp = touch.min(1.0);
+        }
     }
 
     fn sample(&mut self, block: f32) -> (f32, f32) {
@@ -174,6 +193,7 @@ impl Voice {
         self.t = (self.t + dt) % 1000.0;
         self.since_ping = (self.since_ping + dt).min(10.0);
         self.click = (self.click + dt).min(10.0);
+        self.strike = (self.strike + dt).min(10.0);
         // plucks queued: one at a time, a little apart
         self.gap -= dt;
         if self.gap <= 0.0 {
@@ -192,6 +212,7 @@ impl Voice {
         let dark = self.levels[2].to(self.ears.dark.get().clamp(0.0, 1.0), g * 0.2);
         let moon = self.levels[3].to(self.ears.moon.get().clamp(0.0, 1.0), g * 0.2);
         let rising = self.levels[4].to(self.ears.rising.get().clamp(0.0, 1.0), g);
+        let dusk = self.levels[5].to(self.ears.dusk.get().clamp(0.0, 1.0), g * 0.2);
         let (mut l, mut r) = (0.0, 0.0);
         // the bass
         for s in self.strings.iter_mut() {
@@ -233,17 +254,31 @@ impl Voice {
             l += v * 0.05 * p.loud * pl;
             r += v * 0.05 * p.loud * pr;
         }
-        // the noise the drummer makes: brushes in the dark, a mallet roll while polyps set, a rim click
+        // the noise the drummer makes: brushes circling the snare from the first light (more in the dark),
+        // a mallet's stroke on the cymbal the moment a finger touches and its roll while polyps set, a rim
+        // click
         let n = self.noise.white();
         let swirl = 0.55 + 0.45 * (self.t * 2.8).sin().abs();
-        let brush = self.brush.tick(n, 4200.0, 1.3, sr).band * dark * swirl * 0.05;
-        let roll_amp = (mine * 0.9 + reef * 0.3 + rising * 0.25).min(1.2);
+        let brush = self.brush.tick(n, 3200.0, 1.3, sr).band * (0.45 + 0.55 * dark) * swirl * 0.06;
+        let stroke = fall(self.strike, 0.5) * self.strike_amp;
+        let roll_amp = (mine.sqrt() * 0.8 + reef * 0.3 + rising * 0.25 + stroke).min(1.3);
         let roll =
-            self.roll.tick(n, 2600.0 + 1400.0 * mine, 0.25, sr).band * roll_amp * roll_amp * 0.07;
+            self.roll.tick(n, 2400.0 + 1200.0 * mine, 0.35, sr).band * roll_amp * roll_amp * 0.08;
         let tick = n * fall(self.click, 0.004) * 0.25;
-        let air = self.tone.low(brush + roll + tick, 7000.0, sr);
-        l += air * 0.9 + tick * 0.2;
-        r += air * 0.9 - tick * 0.1;
+        let a = self.air[0].tick(brush + roll + tick, 5200.0, 0.7, sr).low;
+        let air = self.air[1].tick(a, 6500.0, 0.7, sr).low;
+        l += air * 0.9;
+        r += air * 0.9;
+        // the twilight: the bass bowed long and low on its open E, fading as the dark comes
+        let arco = dusk * dusk * 0.05 * (0.8 + 0.2 * (self.t * 0.31).sin());
+        let mut bow = 0.0;
+        for (k, ph) in self.arco.iter_mut().enumerate() {
+            let hz = 82.41 * (k + 1) as f32 * (1.0 + 0.003 * (self.t * 4.6).sin());
+            *ph = (*ph + hz * dt).fract();
+            bow += (*ph * std::f32::consts::TAU).sin() / (k + 1) as f32;
+        }
+        l += bow * arco;
+        r += bow * arco * 0.9;
         // the moon: a bowed harmonic while it comes up
         let swell = moon * (1.0 - moon) * 4.0;
         self.bow = (self.bow + 392.0 * (1.0 + 0.004 * (self.t * 5.5).sin()) * dt).fract();

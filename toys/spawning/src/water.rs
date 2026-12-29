@@ -52,6 +52,8 @@ pub struct Drop {
     pub phase: f32,
     /// eaten (shrinking away), 0 alive
     pub gone: f32,
+    /// the colony whose sperm fertilised it (an embryo's father; its own colony until then)
+    pub by: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -97,7 +99,20 @@ pub struct Water {
     pub settling: bool,
     /// Where bundles opened this step (across), at most `BROKE` of them, for the dye's milk.
     pub broke_at: Vec<f32>,
+    /// Eggs fertilised this step: where (x, y) and whose egg met whose sperm, at most `MET` of them.
+    pub met: Vec<Met>,
 }
+
+/// An egg fertilised: where, and its mother's and father's colonies.
+#[derive(Clone, Copy, Debug)]
+pub struct Met {
+    pub x: f32,
+    pub y: f32,
+    pub egg: u8,
+    pub sperm: u8,
+}
+
+const MET: usize = 48;
 
 const BROKE: usize = 48;
 
@@ -130,6 +145,7 @@ impl Water {
             cross: true,
             settling: false,
             broke_at: Vec::with_capacity(BROKE),
+            met: Vec::with_capacity(MET),
         }
     }
 
@@ -149,6 +165,7 @@ impl Water {
             age: 0.0,
             phase,
             gone: 0.0,
+            by: from.min(ROWS - 1) as u8,
         });
     }
 
@@ -169,6 +186,7 @@ impl Water {
     /// One step: `light` is what the fish hunt by (0..1).
     pub fn step(&mut self, dt: f32, light: f32, aspect: f32) -> Heard {
         let mut heard = Heard::default();
+        self.met.clear();
         let drift = self.current + self.wind;
         self.wind *= (-dt / 3.0).exp();
         self.rise(dt, drift, &mut heard);
@@ -276,6 +294,25 @@ impl Water {
             let other = (total[b] - own).max(0.0) + if self.cross { 0.0 } else { own * SELF };
             let p = 1.0 - (-FERTILISE * other * dt).exp();
             if self.rng.f() < p {
+                // (the father: the colony with the most sperm here, the egg's own only if it may)
+                let mut by = d.from;
+                let mut most = 0.0;
+                for (r, row) in self.sperm.iter().enumerate() {
+                    let v = if r == d.from as usize { 0.0 } else { row[b] };
+                    if v > most {
+                        most = v;
+                        by = r as u8;
+                    }
+                }
+                d.by = by;
+                if self.met.len() < MET {
+                    self.met.push(Met {
+                        x: d.x,
+                        y: d.y,
+                        egg: d.from,
+                        sperm: by,
+                    });
+                }
                 d.kind = Kind::Embryo;
                 d.age = 0.0;
                 self.larvae[d.from as usize] += 1;

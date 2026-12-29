@@ -95,20 +95,26 @@ How the toy follows these (`reef.rs`, `water.rs`, `night.rs`):
 
 How the toy follows these:
 
-- One projector, its stage a stack of glasses: water dyed blue, rose and amber between clock glasses
-  (`dye.rs`, a coarse grid of the three dyes and a milky fourth), the lamp's white light filtered through
-  them (`water.wgsl`: each dye absorbs its own part of the light, so they mix as dyes do, darker, never
-  lighter). The lamp's heat stirs them in slow eddies and boils them a little. Where two liquids meet there
-  is a faint dark line, as at an oil-water meniscus. Now and then the hand adds a drop of colour that
-  spreads and is swirled away.
-- The bundles and eggs are drops of tinted oil in the water: each a small lens on the projector, so a dark
-  rim and a bright eye. The reef is ink on the lowest glass; the fish are black cut-outs on the glass,
-  moved by hand. A second projector throws the moon, a clear white spot added over the dish.
-- The throw on the wall (`projector.wgsl`): the Fresnel lens's rings faintly in the light, colours parting
-  a little toward the edges, corners darker and browner, specks on the stage glass, the plaster of the wall.
+- One projector, its stage a stack of glasses (`dye.rs`, `water.wgsl`): water dyed with food colouring
+  (cyan, magenta and yellow, which take away the red, the green and the blue of the lamp's white light, so
+  they mix as dyes do, darker, never lighter), and oil in it. Oil and water don't mix: where there is oil,
+  the water and its dye are pushed aside, and the oil's surface tension holds it in cells with a hard edge
+  and a dark meniscus round it; each cell is a lens, brighter where it is thick, bending what is under it.
+  Both are coarse grids carried along one slow flow: the lamp's heat stirring them in eddies, the oil rising
+  slowly and pooling under the surface. Above the surface is a glass of its own, the sky's dye.
+- When a colony lets go, drops of oil in its colour come from among its polyps and from its bundles on the
+  way up, so the water fills with cells of colour that the bundles shoulder aside as they pass. The sperm on
+  the surface dyes the water under it its colony's colour. The hand at the projector adds a drop of clear
+  oil now and then.
+- The bundles and eggs are drops of tinted oil on the stage glass: each a small lens, a dark rim and a
+  bright eye. The reef is ink on the lowest glass, the sea bed ink thinned with water; the fish are black
+  cut-outs on the glass, moved by hand. A second projector throws the moon, a clear white spot.
+- The throw on the wall (`projector.wgsl`): the clock glass's round rim cuts the corners, the liquids
+  climbing it in a dark meniscus and its thick edge catching the light, the bare wall beyond; the Fresnel
+  lens's rings faintly in the light, colours parting a little toward the edges, specks on the stage glass.
 - A finger is the hand on the glass: pressed, the liquid spreads from under it in a ring.
-- Invented: what each liquid stands for (blue the night and the depth, rose and amber the sunset), the reef
-  and fish as ink and cut-outs (Ham's pages name liquids, slides and film, not these), the lens's look.
+- Invented: what each liquid stands for (blue the night and the depth, rose and orange the sunset, a
+  colour for each reader's colony), the oil coming from the colonies, the reef and fish as ink and cut-outs (Ham's pages name liquids, slides and film, not these), the lens's look.
 - Why not Yoram Gross (the brief's suggestion): his aerial image is claimed by another toy of the same
   batch week (bowerbirds, Bunya Mountains). Other Australian styles fetched or checked (Bruce Petty, Harry
   Julius, the Cantrills, Dušan Marek, Hirschfeld-Mack) are claimed. Ellis D Fogg, Sydney's liquid light
@@ -132,8 +138,9 @@ How the toy follows these (`sound.rs`, `toy_kit::voice`):
   pentatonic from E2, left to right), a string in Karplus and Strong's manner; the reef spawning together
   is a run of notes. A held finger is a mallet roll on a cymbal, louder as the polyps set; each egg
   fertilised is a small ping of the ride's bell, so a rich slick glitters; a fish's bite is a stick on the
-  rim; the dark is brushes circling a snare; the moon coming up is a bowed harmonic. A friend's colony is
-  heard where it stands.
+  rim; brushes circle a snare from the first light, more in the dark; a finger on the dish is a mallet's
+  stroke on the cymbal at once, a friend's too; the twilight is the bass bowed low on its open E, fading as
+  the dark comes; the moon coming up is a bowed harmonic. A friend's colony is heard where it stands.
 - Attested: a bass and drums, experimental jazz, improvised beside Ham's light. Drawn: every sound's shape
   and which event plays which (the recordings were not heard).
 
@@ -145,6 +152,15 @@ lowest seat) sends the night (its round, seed and clock) three times a second; t
 starting that night if it is another one. Each reader's holding and letting go are sent as they happen;
 the wind on the slick five times a second at most; at dawn the keeper sends the night's larvae. A friend
 who leaves hands their colony back to the reef's own, which spawns on the reef's time if it hasn't yet.
+
+What shows a friend, the same on every phone: each seat has its colour (the first rose, then gold, green
+and orange), its colony lit from behind in it, its bundles, eggs and oil in it, and its sperm dyeing the
+surface in it. A friend coming pours a drop of their colour over their colony with a ring spreading from
+it; their touches are rings in their colour where they touch (sent as places), their drags swirl the dish
+with a thread of their dye; an egg met by another colony's sperm flares, ringed in the sperm's colour. At
+dawn the count is laid out as beads along the sky, the reader's run and then each friend's, and the line at
+the top gives the numbers. A friend leaving: a ring closing on their colony, and its colour fading back to
+the reef's over three seconds.
 Everything heard is checked (finite, in range, the right length) before it is used.
 
 ## A fact in the brief that the research corrected

@@ -31,13 +31,13 @@ pub const HOLD_S: f32 = 1.8;
 /// The far reef's top (a fraction of the height) at `x`: the line the back row stands on (water.wgsl
 /// `back_reef`, whose coral heads rise over it).
 pub fn back_bed(x: f32) -> f32 {
-    0.76 + 0.016 * (x * 5.3 + 1.1).sin() + 0.009 * (x * 13.7 + 0.3).sin()
+    0.785 + 0.016 * (x * 5.3 + 1.1).sin() + 0.009 * (x * 13.7 + 0.3).sin()
 }
 
 /// The sea bed's height (a fraction of the screen's height, from the top) at `x` (a fraction of the width).
 /// The water's shader draws the same line (water.wgsl `bed`).
 pub fn bed(x: f32) -> f32 {
-    0.875 + 0.014 * (x * 7.1 + 0.6).sin() + 0.009 * (x * 17.3 + 2.0).sin()
+    0.9 + 0.012 * (x * 7.1 + 0.6).sin() + 0.009 * (x * 17.3 + 2.0).sin()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +79,9 @@ pub struct Colony {
     pub holding: bool,
     /// A glow when a reader takes it or lets go (fades).
     pub glow: f32,
+    /// The seat that kept it last, and how much of its light is left since that reader went (1..0).
+    pub was: Option<u8>,
+    pub leaving: f32,
 }
 
 impl Colony {
@@ -312,6 +315,8 @@ pub fn grow() -> Vec<Colony> {
                 seat: None,
                 holding: false,
                 glow: 0.0,
+                was: None,
+                leaving: 0.0,
             }
         })
         .collect()

@@ -1,6 +1,7 @@
 //! What the phones say to each other when friends play (`toy_kit::together`): each reader's colony as they
-//! hold and let go, the wind they blow on the slick, and from the keeper (the lowest seat) the night itself
-//! (which night, its seed and its clock) and, at dawn, the night's larvae. Everything heard is checked before
+//! hold and let go, where they touch the dish and swirl it, the wind they blow on the slick, and from the
+//! keeper (the lowest seat) the night itself (which night, its seed and its clock) and, at dawn, the
+//! night's larvae. Everything heard is checked before
 //! it is used: numbers finite and in range, lists their length; anything else is dropped.
 
 use serde::{Deserialize, Serialize};
@@ -20,6 +21,12 @@ pub struct Word {
     /// a hand's wind on the slick (fractions of the width a second)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub b: Option<f32>,
+    /// a touch on the dish: where (fractions of the screen across and down)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub p: Option<[f32; 2]>,
+    /// a drag's swirl: where (fractions) and how hard
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub s: Option<[f32; 3]>,
     /// the keeper's larvae tonight, a count a colony, and the round they are of
     #[serde(skip_serializing_if = "Option::is_none")]
     pub l: Option<Vec<u32>>,
@@ -46,26 +53,54 @@ impl Word {
             return None;
         }
         let w: Word = serde_json::from_str(text).ok()?;
+        w.fine().then_some(w)
+    }
+
+    /// Whether every number it holds is finite and in range, and every list its length.
+    fn fine(&self) -> bool {
+        self.moves_fine() && self.keepers_fine()
+    }
+
+    /// A reader's moves: holding, letting go, wind, a touch, a swirl.
+    fn moves_fine(&self) -> bool {
+        let w = self;
         let unit = |v: Option<f32>| v.is_none_or(|v| v.is_finite() && (0.0..=1.0).contains(&v));
         if !unit(w.h) || !unit(w.g) {
-            return None;
+            return false;
         }
         if w.b.is_some_and(|b| !b.is_finite() || b.abs() > 1.0) {
-            return None;
+            return false;
         }
+        let place = |x: f32, y: f32| {
+            x.is_finite() && y.is_finite() && (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)
+        };
+        if w.p.is_some_and(|p| !place(p[0], p[1])) {
+            return false;
+        }
+        if w.s
+            .is_some_and(|s| !place(s[0], s[1]) || !s[2].is_finite() || s[2].abs() > 30.0)
+        {
+            return false;
+        }
+        true
+    }
+
+    /// The keeper's night and its larvae.
+    fn keepers_fine(&self) -> bool {
+        let w = self;
         if let Some(n) = w.n {
             let whole =
                 |v: f64| v.is_finite() && v >= 0.0 && v <= u32::MAX as f64 && v.fract() == 0.0;
             if !whole(n[0]) || !whole(n[1]) || !n[2].is_finite() || !(0.0..=200.0).contains(&n[2]) {
-                return None;
+                return false;
             }
         }
         if let Some(l) = &w.l {
             if l.len() != crate::reef::COLONIES || l.iter().any(|v| *v > 10_000_000) {
-                return None;
+                return false;
             }
         }
-        Some(w)
+        true
     }
 
     pub fn night(&self) -> Option<Heard> {
@@ -103,6 +138,10 @@ mod tests {
             r#"{"l": [1, 2]}"#,
             r#"{"g": "x"}"#,
             r#"{"n": [1, 2]}"#,
+            r#"{"p": [0.5, 2]}"#,
+            r#"{"p": [0.5]}"#,
+            r#"{"s": [0.5, 0.5, 1e9]}"#,
+            r#"{"s": [-0.1, 0.5, 1]}"#,
         ] {
             assert_eq!(Word::read(junk), None, "{junk}");
         }
