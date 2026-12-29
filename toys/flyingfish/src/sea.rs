@@ -1,5 +1,7 @@
-//! The sea off Speightstown: the trade-wind swell running west past the island, as two trains of deep-water
-//! waves (their speed the one their length gives them, c = √(gλ/2π)), and the chop on them. Heights in
+//! The sea off Speightstown: the trade-wind sea running west past the island, as two trains of deep-water
+//! waves (their speed the one their length gives them, c = √(gλ/2π)), and the chop on them. The first
+//! train is the steep wind sea whose white crests the fish times its tail to (one every 15 m, so one is
+//! always coming); the long swell under it only heaves them. Heights in
 //! metres above the still sea, x along the fish's way (m), t in seconds.
 
 use std::f64::consts::TAU;
@@ -42,8 +44,8 @@ impl Default for Sea {
     fn default() -> Sea {
         Sea {
             trains: [
-                Train::new(34.0, 0.55, 0.0),
-                Train::new(14.0, 0.22, 1.9),
+                Train::new(15.0, 0.6, 0.0),
+                Train::new(38.0, 0.35, 1.9),
                 Train::new(6.5, 0.08, 4.1),
             ],
             size: 1.0,

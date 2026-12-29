@@ -17,7 +17,7 @@ const G: f64 = 9.81;
 
 /// The rules' switches, in order.
 pub const RULES: [&str; 4] = [
-    "Taxi on the tail",
+    "Skim on the tail",
     "Waves lift it",
     "Frigatebird",
     "Dolphinfish",
@@ -32,6 +32,12 @@ pub const FLOAT_EVERY: f64 = 25.0;
 
 /// How near the top of the big swell (`Sea::crest`) a tail must drop in to fly on faster.
 pub const CREST: f64 = 0.72;
+
+/// How much deeper than its striking depth the dolphinfish follows while the fish is in the air (m).
+pub const MAHI_DEEP: f64 = 4.8;
+
+/// How high the frigatebird rides the wind over the fish (m): under the pennants' line, in the picture.
+pub const SOAR: f64 = 7.0;
 
 /// A small random stream, the same each run for a seed.
 #[derive(Clone, Copy, Debug)]
@@ -238,7 +244,7 @@ impl Game {
             },
             bird: Bird {
                 x: 12.0,
-                y: 9.5,
+                y: SOAR,
                 wing: Wing::Soar,
                 wait: 5.0,
                 beat: 0.0,
@@ -284,7 +290,7 @@ impl Game {
             beat: 0.0,
         };
         self.bird.x = x + 10.0;
-        self.bird.y = 9.5;
+        self.bird.y = SOAR;
         self.bird.wing = Wing::Soar;
         self.bird.wait = self.rng.range(5.5, 7.5);
         self.chain = 0;
@@ -477,7 +483,14 @@ impl Game {
         // its cruising chase quickens as the round goes on, and it closes harder when far behind
         let want = 12.0 + d / 100.0 + 0.45 * (gap - 5.5).max(0.0);
         m.v += (want.min(24.0) - m.v) * dt * 1.2;
-        let under = self.sea.height(m.x, self.t) - 1.3;
+        // while the fish is in the air it follows deep, out of the bright water; it rises for the take as
+        // the fish comes down (a dolphinfish shadows its flight from below)
+        let deep = if fish.state == State::Glide && gap > 2.0 {
+            MAHI_DEEP
+        } else {
+            0.0
+        };
+        let under = self.sea.height(m.x, self.t) - 1.3 - deep;
         m.y += (under - m.y) * dt * 3.0;
         m.beat += dt * (2.0 + m.v * 0.25);
         if !self.on[MAHI] {
@@ -532,7 +545,7 @@ impl Game {
                 // it keeps a little ahead and high, riding the wind
                 let want = [
                     fish.x + 7.0 + 2.0 * (self.t * 0.4).sin(),
-                    9.5 + (self.t * 0.7).sin(),
+                    SOAR + 0.6 * (self.t * 0.7).sin(),
                 ];
                 b.x += (want[0] - b.x) * dt * 1.5;
                 b.y += (want[1] - b.y) * dt * 1.0;
@@ -590,7 +603,7 @@ impl Game {
             Wing::Climb { t } => {
                 let t = t + dt;
                 b.x += (fish.vx * 0.8) * dt;
-                b.y += (9.5 - b.y) * dt * 1.5;
+                b.y += (SOAR - b.y) * dt * 1.5;
                 b.wing = Wing::Climb { t };
                 if t > 1.6 {
                     b.wing = Wing::Soar;

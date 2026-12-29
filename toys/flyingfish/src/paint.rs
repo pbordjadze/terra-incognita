@@ -63,6 +63,8 @@ pub struct Cast {
     pub mahi_pitch: f32,
     pub mahi_open: f32,
     pub mahi_beat: f32,
+    /// how deep it follows: 0 at its striking depth, 1 deep in the dark water (its paint dulled to it)
+    pub mahi_murk: f32,
     pub bird: [f64; 2],
     pub bird_pitch: f32,
     pub bird_hold: Option<Hold>,
@@ -106,7 +108,7 @@ pub fn draw(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     if let Some(hold) = p.cast.bird_hold {
         let f = p
             .view
-            .frame(p.cast.bird[0], p.cast.bird[1], p.cast.bird_pitch, 1.2);
+            .frame(p.cast.bird[0], p.cast.bird[1], p.cast.bird_pitch, 1.35);
         figures::bird(s, f, hold, buf);
     }
     let surf = surface(p);
@@ -116,11 +118,11 @@ pub fn draw(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     marks::boat(s, p, buf);
     marks::behind(s, p, buf);
     let c = &p.cast;
-    let mf = p.view.frame(c.mahi[0], c.mahi[1], c.mahi_pitch, 1.3);
-    figures::mahi(s, mf, c.mahi_open, c.mahi_beat, buf);
+    let mf = p.view.frame(c.mahi[0], c.mahi[1], c.mahi_pitch, 1.5);
+    figures::mahi(s, mf, c.mahi_open, c.mahi_beat, c.mahi_murk, buf);
     if c.fish_shown {
         shadow(s, p);
-        let mut ff = p.view.frame(c.fish[0], c.fish[1], c.fish_pitch, 1.7);
+        let mut ff = p.view.frame(c.fish[0], c.fish[1], c.fish_pitch, 1.95);
         ff.squash = c.fish_squash;
         figures::fish(s, ff, c.fish_pose, buf);
     }
@@ -148,6 +150,17 @@ fn shadow(s: &mut Sheet, p: &Picture) {
         *pt = [q[0] + rx * a.cos(), q[1] + 0.3 * ry + ry * a.sin()];
     }
     s.fill(&pts, INK, 0.45 * (1.0 - h / 7.5));
+    // over a white crest, a ring round it: drop the tail in now
+    if p.sea.crest(x, p.t) > crate::game::CREST {
+        for (pt, a) in pts.iter_mut().zip(0..) {
+            let a = a as f32 / 16.0 * std::f32::consts::TAU;
+            *pt = [
+                q[0] + 1.35 * rx * a.cos(),
+                q[1] + 0.3 * ry + 1.6 * ry * a.sin(),
+            ];
+        }
+        s.ink(&pts, true, FOAM, &|_| v.ppp * 1.8);
+    }
 }
 
 fn sky(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
@@ -342,29 +355,12 @@ fn sea_body(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]]) {
         .map(|q| [q[0], deep_y.max(q[1] + band)])
         .collect();
     s.band(surf, &low, SEA_TOP);
-    // the top of each swell, where a tail dropped in flies on faster, is lit: the light paint the
-    // poster gives a wave's shoulder, so the reader can see it coming
-    let lit = |q: &[f32; 2]| p.sea.crest(v.world_x(q[0]), p.t) > crate::game::CREST;
-    let mut i = 0;
-    while i < surf.len() {
-        if !lit(&surf[i]) {
-            i += 1;
-            continue;
-        }
-        let j = (i..surf.len())
-            .find(|&j| !lit(&surf[j]))
-            .unwrap_or(surf.len());
-        let deep: Vec<[f32; 2]> = surf[i..j]
-            .iter()
-            .map(|q| [q[0], q[1] + band * 1.25])
-            .collect();
-        s.band(&surf[i..j], &deep, CREST_LIT);
-        i = j;
-    }
     s.band(&low, &deep, SEA);
     if deep_y < v.h {
         s.band(&deep, &bottom, SEA_DEEP);
     }
+    // the top of each wave, where a tail dropped in flies on faster, is lit (`crests.rs`)
+    crate::crests::shoulders(s, p, surf, band);
     // the sun's light in the water: a few flat wedges, fixed in the sea
     let step = 11.0;
     let x0 = (v.world_x(-0.3 * v.w) / step).floor() as i64;
@@ -374,7 +370,7 @@ fn sea_body(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]]) {
         let top = v.px(x, p.sea.height(x, p.t) - 0.6);
         let w = 0.7 * v.s;
         let lean = 0.9 * v.s;
-        let lenp = (2.5 + 2.5 * hash(k as u64 + 3)) * v.s;
+        let lenp = (4.0 + 4.5 * hash(k as u64 + 3)) * v.s;
         s.fill(
             &[
                 [top[0], top[1]],
@@ -398,10 +394,12 @@ fn school(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     // they lie deep, so slide at half the pan, and swim slowly back against it
     let span = 2.0 * v.w;
     let shift = ((v.cam - p.start) as f32 * v.s * 0.5 + p.t as f32 * 0.6 * v.s).rem_euclid(span);
-    for i in 0..14u64 {
+    for i in 0..22u64 {
         let x = (v.w * 1.6 * hash(i * 13 + 5) - shift).rem_euclid(span) - 0.3 * v.w;
+        // two layers: one under the dolphinfish's depth, one far down at the picture's foot
+        let low = if i % 2 == 0 { 7.2 } else { 3.6 };
         let y = v.y0
-            + v.s * (3.4 + 1.6 * hash(i * 17 + 2))
+            + v.s * (low + 2.2 * hash(i * 17 + 2))
             + 0.25 * v.s * ((p.t as f32 * 0.9 + i as f32).sin());
         let k = 0.32 * v.s * (0.8 + 0.4 * hash(i * 3));
         buf.clear();
@@ -451,7 +449,7 @@ fn weed(s: &mut Sheet, p: &Picture, buf: &mut Vec<[f32; 2]>) {
     }
 }
 
-/// The surface's white line, and a curl of foam on each crest of the swell.
+/// The surface's white line, and the whitecap on each crest.
 fn foam(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]], buf: &mut Vec<[f32; 2]>) {
     let v = &p.view;
     s.ink(surf, false, FOAM, &|i| {
@@ -459,27 +457,12 @@ fn foam(s: &mut Sheet, p: &Picture, surf: &[[f32; 2]], buf: &mut Vec<[f32; 2]>) 
     });
     let mut crests = Vec::new();
     p.sea.crests(
-        v.world_x(-0.1 * v.w),
-        v.world_x(1.1 * v.w),
+        v.world_x(-0.1 * v.w) - 2.0,
+        v.world_x(1.1 * v.w) + 2.0,
         p.t,
         &mut crests,
     );
-    let r = (0.55 * v.s).max(7.0 * v.ppp);
-    for x in crests {
-        let q = v.px(x, p.sea.height(x, p.t));
-        buf.clear();
-        // a curl turning over the way the swell runs
-        for i in 0..14 {
-            let u = i as f32 / 13.0;
-            let a = std::f32::consts::PI * (1.0 + 1.3 * u);
-            let rr = r * (1.0 - 0.55 * u);
-            buf.push([
-                q[0] + r + rr * a.cos(),
-                q[1] - r * 0.15 + rr * a.sin() * 0.9,
-            ]);
-        }
-        s.ink(buf, false, FOAM, &|i| v.ppp * (3.4 - 0.2 * i as f32));
-    }
+    crate::crests::caps(s, p, &crests, buf);
 }
 
 fn wake(s: &mut Sheet, p: &Picture) {

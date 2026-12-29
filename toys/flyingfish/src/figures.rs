@@ -189,7 +189,16 @@ const MAHI_BOTTOM: [[f32; 2]; 6] = [
 
 /// The dolphinfish (mahi-mahi, Coryphaena hippurus): a bull's square forehead, a dorsal fin from head to
 /// tail, gold below and green-blue above. `open` is its mouth (0..1), `beat` its tail's swing.
-pub fn mahi(s: &mut Sheet, f: Frame, open: f32, beat: f32, buf: &mut Vec<[f32; 2]>) {
+pub fn mahi(s: &mut Sheet, f: Frame, open: f32, beat: f32, murk: f32, buf: &mut Vec<[f32; 2]>) {
+    // deep down its paint is dulled to the water's (a second, darker set of its colours)
+    let m = 0.62 * murk.clamp(0.0, 1.0);
+    let dull = |c: [f32; 3]| {
+        [
+            c[0] + (SEA_DEEP[0] - c[0]) * m,
+            c[1] + (SEA_DEEP[1] - c[1]) * m,
+            c[2] + (SEA_DEEP[2] - c[2]) * m,
+        ]
+    };
     let wl = f.line_w() * 1.1;
     let sw = beat * 0.25;
     let tail = [
@@ -199,7 +208,7 @@ pub fn mahi(s: &mut Sheet, f: Frame, open: f32, beat: f32, buf: &mut Vec<[f32; 2
         [-1.25, -0.42 + sw],
     ];
     f.pts(&tail, true, buf);
-    s.fill(buf, MAHI_BACK, 1.0);
+    s.fill(buf, dull(MAHI_BACK), 1.0);
     f.pts(&tail, false, buf);
     s.ink(buf, true, INK, &|_| wl * 0.6);
     // the dorsal fin, all along the back
@@ -214,17 +223,17 @@ pub fn mahi(s: &mut Sheet, f: Frame, open: f32, beat: f32, buf: &mut Vec<[f32; 2
         [0.5, 0.33],
     ];
     f.pts(&fin, true, buf);
-    s.fill(buf, MAHI_FIN, 1.0);
+    s.fill(buf, dull(MAHI_FIN), 1.0);
     f.pts(&fin[..5], false, buf);
     s.ink(buf, false, INK, &|_| wl * 0.6);
     let mut body: Vec<[f32; 2]> = MAHI_TOP.iter().chain(MAHI_BOTTOM.iter()).copied().collect();
     f.pts(&body, true, buf);
-    s.fill(buf, MAHI_GOLD, 1.0);
+    s.fill(buf, dull(MAHI_GOLD), 1.0);
     body.clear();
     body.extend_from_slice(&MAHI_TOP);
     body.extend_from_slice(&[[-0.6, 0.02], [0.0, 0.03], [0.6, 0.06], [1.0, 0.08]]);
     f.pts(&body, true, buf);
-    s.fill(buf, MAHI_BACK, 1.0);
+    s.fill(buf, dull(MAHI_BACK), 1.0);
     // its blue spots, in a loose row
     for (u, v) in [
         (0.5, -0.05),
@@ -233,7 +242,7 @@ pub fn mahi(s: &mut Sheet, f: Frame, open: f32, beat: f32, buf: &mut Vec<[f32; 2
         (-0.35, -0.02),
         (0.05, -0.12),
     ] {
-        s.disc(f.q(u, v), 0.035 * f.k, MAHI_SPOT, 1.0);
+        s.disc(f.q(u, v), 0.035 * f.k, dull(MAHI_SPOT), 1.0);
     }
     f.pts(&MAHI_TOP, false, buf);
     s.ink(buf, false, INK, &|_| wl);
@@ -244,12 +253,12 @@ pub fn mahi(s: &mut Sheet, f: Frame, open: f32, beat: f32, buf: &mut Vec<[f32; 2
     let mouth = [[1.1, 0.0 + o * 0.5], [0.86, -0.04], [1.08, -0.08 - o]];
     if o > 0.01 {
         f.pts(&mouth, false, buf);
-        s.fill(buf, MAHI_MOUTH, 1.0);
+        s.fill(buf, dull(MAHI_MOUTH), 1.0);
     }
     f.pts(&mouth, false, buf);
     s.ink(buf, false, INK, &|_| wl * 0.7);
     let e = f.p(0.86, 0.12);
-    s.disc(e, 0.06 * f.k, EYE_WHITE, 1.0);
+    s.disc(e, 0.06 * f.k, dull(EYE_WHITE), 1.0);
     s.disc([e[0] + 0.015 * f.k, e[1]], 0.032 * f.k, INK, 1.0);
 }
 

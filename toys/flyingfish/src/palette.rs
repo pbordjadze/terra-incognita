@@ -17,7 +17,7 @@ pub const FAR_SEA: [f32; 3] = c(74, 150, 156);
 pub const FAR_SEA_DASH: [f32; 3] = c(156, 206, 196);
 pub const SEA_TOP: [f32; 3] = c(36, 108, 150);
 /// the lit water at the top of a swell, where a tail dropped in flies on faster
-pub const CREST_LIT: [f32; 3] = c(96, 172, 178);
+pub const CREST_LIT: [f32; 3] = c(118, 196, 190);
 pub const SEA: [f32; 3] = c(28, 70, 118);
 pub const SEA_DEEP: [f32; 3] = c(22, 50, 92);
 pub const SHAFT: [f32; 3] = c(44, 92, 140);

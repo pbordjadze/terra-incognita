@@ -12,6 +12,7 @@
 //! colour stock (`camera.wgsl`). The sound is a small son band on the optical track (`sound.rs`).
 
 pub mod cel;
+pub mod crests;
 pub mod figures;
 pub mod game;
 pub mod marks;
@@ -102,20 +103,22 @@ impl FlyingFish {
     /// Pixels a metre in close, for this screen.
     fn base_scale(&self) -> f64 {
         let (w, h) = (self.size[0] as f64, self.size[1] as f64);
-        (w / 8.5).min(h / 17.0)
+        (w / 10.0).min(h / 19.5)
     }
 
     fn view(&self) -> View {
         let (w, h) = (self.size[0] as f32, self.size[1] as f32);
         let s0 = self.base_scale() as f32;
-        let y0 = h * 0.6;
+        // the sea's line a little above the middle, the horizon a third of the way down: the sky holds the
+        // pennants, the sun and the bird; the deep holds the dolphinfish following below
+        let y0 = h * 0.49;
         View {
             cam: self.cam,
             anchor: w * self.anchor as f32,
             s: s0 * self.zoom as f32,
             y0,
-            horizon: y0 - 3.2 * s0,
-            deep: y0 + 4.2 * s0,
+            horizon: y0 - 2.9 * s0,
+            deep: y0 + 3.3 * s0,
             w,
             h,
             ppp: self.ppp as f32,
@@ -136,8 +139,9 @@ impl FlyingFish {
         self.zoom = 1.0 + (zoom_end - 1.0) * u;
         // the fish sits further right while the dolphinfish is close behind it, so both are in the picture
         let gap = (g.fish.x - g.mahi.x).max(0.0);
-        let room = (0.1 + (gap + 1.0) * w_m.recip()).clamp(0.55, 0.8);
-        let room = if g.on[game::MAHI] { room } else { 0.55 };
+        // (but never so far that the crests coming can't be seen ahead of it)
+        let room = (0.1 + (gap + 1.0) * w_m.recip()).clamp(0.42, 0.6);
+        let room = if g.on[game::MAHI] { room } else { 0.42 };
         self.anchor += (room - self.anchor) * (dt * 1.5).min(1.0);
         // pulled back, the run's middle sits in the picture's middle
         let mid = g.start - 6.0 + run * 0.5;
@@ -211,6 +215,7 @@ impl FlyingFish {
                 ((to[1] - from[1]).atan2(to[0] - from[0]) as f32).clamp(-1.3, 0.0),
             ),
         };
+        let murk = ((g.sea.height(m.x, g.t) - 1.3 - m.y) / game::MAHI_DEEP).clamp(0.0, 1.0) as f32;
         Cast {
             fish: [f.x - self.cam, f.y],
             fish_pitch: pitch,
@@ -225,6 +230,7 @@ impl FlyingFish {
             mahi_pitch,
             mahi_open: open,
             mahi_beat: (m.beat * std::f64::consts::TAU).sin() as f32,
+            mahi_murk: murk,
             bird: [b.x - self.cam, b.y],
             bird_pitch,
             bird_hold: hold,
@@ -408,7 +414,7 @@ impl Toy for FlyingFish {
             wake: Vec::with_capacity(MAX_WAKE),
             cast: Cast::default(),
             cam,
-            anchor: 0.62,
+            anchor: 0.5,
             zoom: 1.0,
             frame: -1,
             drawn: None,
