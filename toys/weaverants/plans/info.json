@@ -1,0 +1,1 @@
+{"_": "The demo (toy-kit info.rs): its ghost finger holds in the gap and pulls down; a tap closes it.", "size": [1179, 2556], "ppp": 3, "seconds": 7, "fps": 20, "events": [{"t": 1.5, "show": "demo"}, {"t": 6.0, "tap": [195, 250], "inert": true}], "shots": [{"t": 1.4, "name": "mark"}, {"t": 2.6, "name": "ghost"}, {"t": 3.8, "name": "pulled"}, {"t": 6.5, "name": "closed"}]}
