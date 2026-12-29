@@ -1,0 +1,2 @@
+{ "_": "A quick look while building: the opening, and the angler fishing on.", "size": [590, 1278], "ppp": 1.5, "seconds": 6, "fps": 30,
+  "shots": [{ "t": 0.1, "name": "open" }, { "t": 1.0, "name": "one" }, { "t": 5.5, "name": "later" }] }
