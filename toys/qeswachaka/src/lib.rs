@@ -12,6 +12,7 @@
 //! stand's lamps and photographed a frame at a time on 35 mm (`clay.rs`, `camera.rs`), the figures moved
 //! and re-touched between exposures, twelve a second. The sound is the print's optical track (`sound.rs`).
 
+pub mod air;
 pub mod bridge;
 pub mod camera;
 pub mod clay;
@@ -23,6 +24,7 @@ pub mod set;
 pub mod sound;
 pub mod walker;
 
+use air::Puff;
 use camera::{Camera, Print};
 use clay::{Blob, Cam, Film, Light, Stand};
 use game::Game;
@@ -74,7 +76,18 @@ pub struct Qeswachaka {
     hauled: f64,
     /// a finger has moved a stone
     touched: bool,
+    /// the dust fingers have raised lately, and when a touch last missed the stones (the toy's clock)
+    puffs: Vec<Puff>,
+    missed: Option<f64>,
+    /// the stone whose cable parted this go, and when (the toy's clock)
+    burst: Option<(usize, f64)>,
+    /// the clouds as hung, and how far the wind has drawn them along (m)
+    clouds: Vec<Blob>,
+    drift: f64,
 }
+
+/// The most puffs of dust kept at once.
+const PUFFS: usize = 6;
 
 /// Where the camera stands for this screen: on the near bank behind the anchors, a little upstream, looking
 /// across the gorge and down to the river.
@@ -94,7 +107,22 @@ fn lens(size: [u32; 2]) -> Cam {
     Cam::look(eye, at, focal, [w, h], [w * 0.5, h * 0.46])
 }
 
+/// The key lamp on its stand above the set, up to the right of the camera, and where it is aimed: the
+/// middle of the span, so the bridge and the stones are in its pool and the far hills fall dark.
+const LAMP: [f64; 3] = [-8.0, 26.0, 20.0];
+const AIM: [f64; 3] = [14.0, -3.0, 1.0];
+/// A smaller lamp low on the left, aimed at the anchor stones, raking across them.
+const LAMP2: [f64; 3] = [-14.0, 12.0, -10.0];
+const AIM2: [f64; 3] = [-2.2, 0.2, 0.0];
+
 impl Qeswachaka {
+    /// Where the land at the back of the set meets the sky board on the film (px).
+    fn horizon(&self) -> f64 {
+        let x = 200.0;
+        let y = set::ground(x - set::river_x(0.0), set::lip(0.0), 0.0);
+        self.cam.px([x, y, 0.0]).0[1]
+    }
+
     fn sheet_dry(&self) -> f32 {
         self.g.go.dry()
     }
@@ -152,6 +180,8 @@ impl Qeswachaka {
         if (dry - self.set_dry).abs() > 1e-3 || self.set.is_empty() {
             self.set.clear();
             set::build(&mut self.set, dry);
+            self.clouds.clear();
+            set::clouds(&mut self.clouds, &mut set::Rng::new(0x0c10_0d5));
             let (mut v, mut i) = (Vec::new(), Vec::new());
             ground::mesh(dry, &mut v, &mut i);
             self.stand.set_ground(gpu, &v, &i);
@@ -159,13 +189,18 @@ impl Qeswachaka {
         }
         self.blobs.clear();
         self.blobs.extend_from_slice(&self.set);
-        let beckon = self.beckon();
+        let hand = figures::Hand {
+            beckon: self.beckon(),
+            missed: self.missed.map(|m| self.t - m),
+            grip: self.haul.as_ref().map(|h| h.which),
+            burst: self.burst.map(|(s, at)| (s, self.t - at)),
+        };
         figures::bridge(
             &mut self.blobs,
             &self.g.bridge,
             self.g.go.month,
             self.drawing,
-            beckon,
+            &hand,
         );
         figures::walker(
             &mut self.blobs,
@@ -178,8 +213,11 @@ impl Qeswachaka {
         }
         figures::pile(&mut self.blobs, self.g.pile);
         if self.g.bridge.rules.wind {
-            figures::dust(&mut self.blobs, &self.g.go, self.g.go.t, self.drawing);
+            air::dust(&mut self.blobs, &self.g.go, self.g.go.t, self.drawing);
         }
+        air::puffs(&mut self.blobs, &self.puffs, &self.cam, self.t);
+        air::sun(&mut self.blobs, &self.cam, self.g.go.t);
+        air::clouds(&mut self.blobs, &self.clouds, self.drift);
         figures::grass(
             &mut self.blobs,
             &self.g.go,
@@ -239,6 +277,11 @@ impl Toy for Qeswachaka {
             on: [true; 3],
             hauled: 0.0,
             touched: false,
+            puffs: Vec::with_capacity(PUFFS),
+            missed: None,
+            burst: None,
+            clouds: Vec::with_capacity(64),
+            drift: 0.0,
         })
     }
 
@@ -290,10 +333,23 @@ impl Toy for Qeswachaka {
                         slack0: self.g.bridge.slack[group],
                     });
                     self.hauled = 1.0;
+                    self.sound.0.grip.add(1.0);
                     ctx.haptic();
-                } else if self.held.is_none() {
-                    self.held = Some(e.id);
-                    self.g.walker.held = true;
+                } else {
+                    // not there: a puff of dust where the finger came down, a pebble's knock, and the three
+                    // stones hop to say which are to be dragged
+                    let px = [at[0] * self.ppp, at[1] * self.ppp];
+                    if self.puffs.len() >= PUFFS {
+                        self.puffs.remove(0);
+                    }
+                    self.puffs
+                        .push(Puff::at(&self.cam, px, self.ppp, 70.0, self.t));
+                    self.missed = Some(self.t);
+                    self.sound.0.tap.add(1.0);
+                    if self.held.is_none() {
+                        self.held = Some(e.id);
+                        self.g.walker.held = true;
+                    }
                 }
             }
             Phase::Move => {
@@ -334,6 +390,14 @@ impl Toy for Qeswachaka {
         self.hauled = (self.hauled - dt * 3.0).max(0.0);
         let h = self.g.step(dt);
         let e = &self.sound.0;
+        if let Some(c) = h.parted {
+            if self.burst.is_none() {
+                self.burst = Some((figures::stone_of(c), t));
+            }
+        }
+        // the clouds drawn along by the wind, faster as it builds
+        self.drift += dt * (0.9 + 1.2 * (self.g.go.building(self.g.go.t) - 1.0));
+        self.puffs.retain(|p| t - p.t0 < air::PUFF_S);
         if h.snapped {
             e.snap.add(1.0);
             ctx.feel(toy_kit::Haptic::Thud);
@@ -351,6 +415,7 @@ impl Toy for Qeswachaka {
             e.lost.add(1.0);
         }
         if h.new_go {
+            self.burst = None;
             // a finger held from the last go doesn't hold the next carrier
             self.g.walker.held = self.held.is_some();
         }
@@ -367,10 +432,16 @@ impl Toy for Qeswachaka {
         if self.drawn != Some(self.drawing) {
             self.pose(&ctx.gpu);
             let light = Light {
-                key: [-0.35, 0.75, 0.6],
+                lamp: LAMP,
+                aim: AIM,
+                beam: 22f64.to_radians(),
+                lamp2: LAMP2,
+                aim2: AIM2,
+                beam2: 11f64.to_radians(),
                 warm: if self.g.go.afternoon { 1.0 } else { 0.4 },
                 drawing: self.drawing as f64,
                 ppp: self.ppp,
+                dry: f64::from(self.g.go.dry()),
             };
             self.stand.expose(
                 &ctx.gpu,
@@ -397,6 +468,7 @@ impl Toy for Qeswachaka {
             still: self.still,
             ppp: self.ppp as f32,
             dry: self.g.go.dry(),
+            horizon: self.horizon() as f32,
         };
         self.camera
             .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &print);
@@ -445,16 +517,17 @@ impl Toy for Qeswachaka {
             self.size[1] as f64 / self.ppp * 0.14,
         ];
         Some(Demo::new(
-            "Drag the stones to tighten the bridge. Hold to make him wait.",
+            "Drag a roped stone back to tighten. Hold anywhere to make him wait.",
             vec![Stroke::drag(0.4, 1.0, f, to), Stroke::hold(2.0, 1.6, sky)],
         ))
     }
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Bring the carrier home to you over the Apurímac on Q'eswachaka, a bridge of grass.",
-            "Slack, it swings him off his feet in the gusts. Too tight, the grass parts.",
-            "Drag the stones to tighten it. Hold to make him wait. The rules are above: what if you switch one off?",
+            "Bring the carrier to you over Q'eswachaka, a grass bridge.",
+            "Slack, gusts throw him. Too tight, the grass parts.",
+            "Drag a roped stone to tighten. Hold to make him wait.",
+            "What if you switch one off? The rules are above.",
         ]))
     }
 

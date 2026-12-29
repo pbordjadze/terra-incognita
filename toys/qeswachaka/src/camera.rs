@@ -19,6 +19,8 @@ pub struct Print {
     pub still: bool,
     pub ppp: f32,
     pub dry: f32,
+    /// where the far land meets the sky board on the film (px down from the top)
+    pub horizon: f32,
 }
 
 pub struct Camera {
@@ -150,7 +152,7 @@ impl Camera {
             if p.still { 1.0 } else { 0.0 },
             p.ppp,
             p.dry,
-            0.0,
+            p.horizon,
             0.0,
         ];
         gpu.queue

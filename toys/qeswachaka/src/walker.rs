@@ -120,7 +120,9 @@ impl Walker {
             State::Coming | State::Arrived => false,
         };
         let want = if down { 1.0 } else { 0.0 };
-        self.crouch += (want - self.crouch) * (dt * 5.0).min(1.0);
+        // he drops at once when held, and comes up more slowly
+        let rate = if want > self.crouch { 14.0 } else { 5.0 };
+        self.crouch += (want - self.crouch) * (dt * rate).min(1.0);
         self.feel(b, dt);
         match self.state {
             State::Coming => self.walk(dt, 1.0, State::Crossing, SPAN - 0.2),

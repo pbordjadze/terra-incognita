@@ -43,6 +43,10 @@ pub struct Ears {
     pub splash: Ear,
     pub made: Ear,
     pub lost: Ear,
+    /// a finger came down off the stones (a pebble's knock: "not there") or took hold of one (its scrape on
+    /// the earth)
+    pub tap: Ear,
+    pub grip: Ear,
     /// how much of the toy's sound plays (the shell's quiet)
     pub on: Ear,
 }
@@ -118,6 +122,10 @@ struct Voice {
     pop_t: f32,
     pop_bp: Svf,
     coming_bp: Svf,
+    tap_t: f32,
+    tap_res: [Svf; 2],
+    grip_t: f32,
+    grip_lo: OnePole,
 }
 
 impl Voice {
@@ -154,6 +162,10 @@ impl Voice {
             pop_t: 9.0,
             pop_bp: Svf::default(),
             coming_bp: Svf::default(),
+            tap_t: 9.0,
+            tap_res: [Svf::default(); 2],
+            grip_t: 9.0,
+            grip_lo: OnePole::default(),
         }
     }
 
@@ -163,6 +175,12 @@ impl Voice {
         if s > 0.0 {
             self.step_t = 0.0;
             self.step_w = (s / 100.0).min(1.5);
+        }
+        if self.e.tap.take() > 0.0 {
+            self.tap_t = 0.0;
+        }
+        if self.e.grip.take() > 0.0 {
+            self.grip_t = 0.0;
         }
         if self.e.snap.take() > 0.0 {
             self.snap_t = 0.0;
@@ -306,6 +324,35 @@ impl Voice {
         y
     }
 
+    /// The answers to a finger: a pebble knocked on a pebble, twice, for a touch off the stones; the
+    /// grate of a stone shifted on earth for one that takes hold.
+    fn touches(&mut self, sr: f32) -> f32 {
+        let dt = 1.0 / sr;
+        let mut y = 0.0;
+        if self.tap_t < 0.3 {
+            let t = self.tap_t;
+            let click = |at: f32| {
+                if (t - at) >= 0.0 && (t - at) < 0.002 {
+                    1.0
+                } else {
+                    0.0
+                }
+            };
+            let x = click(0.0) + 0.6 * click(0.07);
+            let a = self.tap_res[0].tick(x, 1250.0, 0.03, sr).band;
+            let b = self.tap_res[1].tick(x, 2900.0, 0.05, sr).band;
+            y += (a + 0.5 * b) * 0.9;
+            self.tap_t += dt;
+        }
+        if self.grip_t < 0.35 {
+            let g = self.n.white() * fall(self.grip_t, 0.12) * (self.grip_t / 0.01).min(1.0);
+            let grain = if self.n.uniform() < 0.02 { 1.0 } else { 0.0 };
+            y += self.grip_lo.low(g + grain, 600.0, sr) * 0.9;
+            self.grip_t += dt;
+        }
+        y
+    }
+
     fn quena(&mut self, sr: f32) -> f32 {
         let q = &mut self.quena;
         if !q.playing {
@@ -350,7 +397,7 @@ impl Synth for Voice {
             let coming = self.coming(sr);
             cl += pops * 0.6 + coming * 0.3;
             cr += pops * 0.6 + coming * 1.2;
-            let hits = self.hits(sr);
+            let hits = self.hits(sr) + self.touches(sr);
             let q = self.quena(sr);
             let mono = wind + river + hits + q;
             // all of it on one optical track (mono, as a 35 mm print's was), opened out a little for the

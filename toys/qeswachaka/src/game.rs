@@ -14,6 +14,8 @@ pub const BUILT: [f64; 2] = [-0.3, -0.1];
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Happened {
     pub snapped: bool,
+    /// the cable that parted, if one did
+    pub parted: Option<usize>,
     pub dropped: bool,
     pub splash: bool,
     pub made: bool,
@@ -123,7 +125,8 @@ impl Game {
         if !self.bridge.sane() {
             self.bridge.hang();
         }
-        out.snapped = self.bridge.parted.take().is_some();
+        out.parted = self.bridge.parted.take();
+        out.snapped = out.parted.is_some();
         if let Some(f) = self.fall.as_mut() {
             out.splash = f.run(dt, wind);
         }
@@ -159,7 +162,8 @@ impl Game {
         }
         if let Some(o) = self.go.over {
             let won = self.walker.state == State::Arrived;
-            let pause = if won { 4.5 } else { 8.5 };
+            // long enough to see how it ended and hear the quena, no longer
+            let pause = if won { 4.0 } else { 5.5 };
             if t - o > pause {
                 // a parted bridge is made new before anyone crosses again
                 let n = if self.bridge.broken() {

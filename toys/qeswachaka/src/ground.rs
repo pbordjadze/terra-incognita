@@ -74,7 +74,11 @@ pub fn mesh(dry: f32, verts: &mut Vec<GV>, idx: &mut Vec<u32>) {
             let n = [-dx, 1.0, -dz];
             let l = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
             let steep = (dx * dx + dz * dz).sqrt();
-            let (c, mat) = colour(y, steep, dry, &mut r);
+            let mut c_m = colour(y, steep, dry, &mut r);
+            if f >= 1.0 && add > 0.0 && c_m.1 == 0.0 {
+                c_m.0 = field(add, z, dry, c_m.0);
+            }
+            let (c, mat) = c_m;
             verts.push(GV {
                 p: [(xr + s) as f32, y as f32, z as f32, mat],
                 n: [
@@ -131,4 +135,29 @@ fn colour(y: f64, steep: f64, dry: f32, r: &mut Rng) -> ([f32; 3], f32) {
         return (c, 2.0);
     }
     (hill(dry, r), 0.0)
+}
+
+/// The far bank's fields between the walls (set.rs › far_bank): each plot its own crop, stubble or
+/// ploughed earth, pressed into the sheet in its own clay.
+fn field(u: f64, z: f64, dry: f32, hill: [f32; 3]) -> [f32; 3] {
+    let band = crate::set::WALLS
+        .iter()
+        .filter(|&&b| u > b + 0.6 * (z / 4.0).sin())
+        .count()
+        + usize::from(u > 30.0);
+    if band == 0 || band >= 3 || z.abs() > 24.0 {
+        return hill;
+    }
+    let plot = ((z + 30.0) / (7.0 + band as f64 * 2.0) + band as f64 * 0.5).floor() as i64;
+    let k = (plot * 7 + band as i64 * 3).rem_euclid(4);
+    let wet = 1.0 - dry;
+    match k {
+        // ploughed earth
+        0 => [0.46, 0.32, 0.22],
+        // potatoes or beans in leaf (green in the rains, browner in the dry)
+        1 => [0.36 + 0.2 * dry, 0.48 - 0.06 * dry, 0.22],
+        // barley stubble, gold
+        2 => [0.8, 0.66 + 0.04 * wet, 0.36],
+        _ => hill,
+    }
 }

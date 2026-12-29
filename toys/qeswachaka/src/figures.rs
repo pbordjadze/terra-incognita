@@ -8,6 +8,7 @@ use crate::bridge::{
 };
 use crate::clay::{Blob, Mat};
 use crate::go::{Go, FRONT};
+
 use crate::set::{ground, lip, river_x, Rng};
 use crate::walker::{Fall, State, Walker};
 
@@ -32,7 +33,7 @@ pub fn rope(month: u32) -> [f32; 3] {
 /// The cables, their ties and the mat. A cable hauled near what its grass holds shows it: it thins as it
 /// stretches, its strands go pale where they open, it thrums (the animator nudges it a little each
 /// exposure, more the harder it pulls), and fibres start out of the braid.
-pub fn bridge(out: &mut Vec<Blob>, b: &Bridge, month: u32, drawing: i64, beckon: f64) {
+pub fn bridge(out: &mut Vec<Blob>, b: &Bridge, month: u32, drawing: i64, hand: &Hand) {
     let c = rope(month);
     let mut r = Rng::new(drawing as u64 ^ 0x7e45);
     for k in 0..CABLES {
@@ -77,7 +78,7 @@ pub fn bridge(out: &mut Vec<Blob>, b: &Bridge, month: u32, drawing: i64, beckon:
         };
         out.push(Blob::new(p, 0.075, q, 0.08, c, Mat::Cord, k as f32).moved());
     }
-    anchors(out, b, c, drawing, beckon);
+    anchors(out, b, c, drawing, hand);
     let tie = [c[0] * 0.92, c[1] * 0.9, c[2] * 0.85];
     for (rail, floor) in [(4usize, 0usize), (5, 3)] {
         for i in 1..N - 1 {
@@ -147,75 +148,69 @@ pub fn stone(slack: f64, which: usize) -> ([f64; 3], f64) {
     ([x, y, z], r)
 }
 
-/// The near bank's anchor stones and the ropes lashed round them: each a boulder of dark clay dragged
-/// back from the lip (two ridges of pushed earth along its track), leaning toward the gorge and shaking as
-/// its cables pull nearer what they hold. `beckon` rocks them a little, to say they move.
-fn anchors(out: &mut Vec<Blob>, b: &Bridge, c: [f32; 3], drawing: i64, beckon: f64) {
+/// What the reader's hand is doing to the anchor stones this drawing.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Hand {
+    /// rocks them a little, to say they move (0 none)
+    pub beckon: f64,
+    /// a touch that missed them, seconds ago: all three hop, to say "these" (None: none lately)
+    pub missed: Option<f64>,
+    /// the stone a finger has hold of (lifted a little off the earth)
+    pub grip: Option<usize>,
+    /// the stone whose cable parted, and how long ago (s): it was hauled too far for its grass
+    pub burst: Option<(usize, f64)>,
+}
+
+/// The stone each cable is lashed round (0 the floor's, 1 and 2 the handrails').
+pub fn stone_of(cable: usize) -> usize {
+    match cable {
+        4 => 1,
+        5 => 2,
+        _ => 0,
+    }
+}
+
+/// The near bank's anchor stones and the ropes lashed round them: each a rough grey boulder dragged back
+/// from the lip (two ridges of pushed earth along its track), leaning toward the gorge and shaking as its
+/// cables pull nearer what they hold.
+fn anchors(out: &mut Vec<Blob>, b: &Bridge, c: [f32; 3], drawing: i64, hand: &Hand) {
     let mut r = Rng::new(drawing as u64 ^ 0xa4c5);
-    let rock = beckon * 0.07 * (drawing as f64 * 1.9).sin();
+    let rock = hand.beckon * 0.07 * (drawing as f64 * 1.9).sin();
+    let hop = hand.missed.filter(|&a| a < 0.7).map_or(0.0, |a| {
+        0.14 * (std::f64::consts::PI * a / 0.35).sin().abs()
+    });
     for which in 0..3 {
         let g = usize::from(which > 0);
-        let (at, rad) = stone(b.slack[g], which);
+        let (mut at, rad) = stone(b.slack[g], which);
         let (_, k) = b.strain(g);
         let t = strained(k);
-        let lean = 0.06 + 0.14 * t + rock;
+        let mut lean = 0.06 + 0.14 * t + rock;
         let shake = 0.035 * t * t;
-        let at = [
+        at = [
             at[0] + shake * r.signed(),
-            at[1],
+            at[1] + hop,
             at[2] + shake * r.signed(),
         ];
-        let stone = [0.44, 0.36, 0.3];
-        let top = [at[0] + lean, at[1] + rad * 0.4, at[2]];
-        let foot = [at[0], at[1] - rad * 0.25, at[2]];
-        out.push(
-            Blob::new(
-                foot,
-                rad,
-                top,
-                rad * 0.8,
-                stone,
-                Mat::Clay,
-                60.0 + which as f32,
-            )
-            .moved(),
-        );
-        // the earth pushed up either side of the track it was dragged along
-        let earth = [0.5, 0.39, 0.26];
-        for side in [-1.0, 1.0] {
-            let z = at[2] + side * rad * 0.9;
-            let from = [
-                -1.35,
-                ground((-1.35 - river_x(z)).abs(), lip(z), z) - 0.02,
-                z,
-            ];
-            let to = [at[0] - rad * 0.2, at[1] - rad * 0.55, z];
-            if from[0] - to[0] > 0.1 {
-                out.push(Blob::new(
-                    from,
-                    0.05,
-                    to,
-                    0.08,
-                    earth,
-                    Mat::Clay,
-                    70.0 + side as f32,
-                ));
-            }
+        if hand.grip == Some(which) {
+            at[1] += 0.07;
+            lean -= 0.05;
         }
-        // the ropes lashed round it: two turns
-        let cc = mix(c, PALE, (t * 0.85) as f32);
-        for (j, h) in [-0.04, 0.09].into_iter().enumerate() {
-            let y = at[1] + h;
-            let rr = rad * (1.0 - h.abs() * 0.6) + 0.025;
-            const SIDES: usize = 10;
-            for e in 0..SIDES {
-                let a0 = e as f64 / SIDES as f64 * std::f64::consts::TAU;
-                let a1 = (e + 1) as f64 / SIDES as f64 * std::f64::consts::TAU;
-                let x0 = at[0] + lean * (h / rad + 0.3);
-                let p = [x0 + rr * a0.cos(), y, at[2] + rr * a0.sin()];
-                let q = [x0 + rr * a1.cos(), y, at[2] + rr * a1.sin()];
-                out.push(Blob::new(p, 0.04, q, 0.04, cc, Mat::Cord, (j * 13 + e) as f32).moved());
-            }
+        let burst = hand.burst.filter(|&(s, _)| s == which).map(|(_, a)| a);
+        if let Some(a) = burst {
+            // the pull let go all at once: the stone kicks back from the lip and settles tipped
+            let kick = 1.0 - (-a * 7.0).exp();
+            at[0] -= 0.28 * kick;
+            lean = -0.12 * kick + 0.1 * (-a * 5.0).exp() * (a * 30.0).sin();
+        }
+        boulder(out, at, rad, lean, which);
+        earth(out, at, rad);
+        let mut cc = mix(c, PALE, (t * 0.85) as f32);
+        if burst.is_some() {
+            cc = mix(c, PALE, 0.9);
+        }
+        lashing(out, at, rad, lean, cc, burst.is_some());
+        if let Some(a) = burst {
+            frayed(out, [at[0] + rad * 0.9, at[1] + 0.05, at[2]], a, drawing);
         }
         // each of its cables from the lip to the stone's gorge side
         let cables: &[usize] = match which {
@@ -236,6 +231,136 @@ fn anchors(out: &mut Vec<Blob>, b: &Bridge, c: [f32; 3], drawing: i64, beckon: f
             ];
             out.push(Blob::new(p, 0.075, lip_pt, 0.075, cc, Mat::Cord, k as f32).moved());
             out.push(Blob::new(lip_pt, 0.075, q, 0.08, cc, Mat::Cord, k as f32 + 0.5).moved());
+        }
+    }
+}
+
+/// A field boulder of rough grey stone: a body and the knobs and edges that keep it from being round.
+fn boulder(out: &mut Vec<Blob>, at: [f64; 3], rad: f64, lean: f64, which: usize) {
+    let s = 60.0 + which as f32 * 7.0;
+    let grey = [[0.56, 0.55, 0.52], [0.5, 0.5, 0.48], [0.6, 0.58, 0.54]][which.min(2)];
+    let top = [at[0] + lean, at[1] + rad * 0.35, at[2]];
+    let foot = [at[0], at[1] - rad * 0.25, at[2]];
+    out.push(Blob::new(foot, rad, top, rad * 0.78, grey, Mat::Stone, s).moved());
+    let mut r = Rng::new(0x5701 + which as u64);
+    for k in 0..4 {
+        let a = r.unit() * std::f64::consts::TAU;
+        let up = 0.1 + 0.45 * r.unit();
+        let p = [
+            at[0] + lean * up + a.cos() * rad * 0.55,
+            at[1] - rad * 0.1 + rad * up,
+            at[2] + a.sin() * rad * 0.55,
+        ];
+        let v = 0.92 + 0.12 * r.unit() as f32;
+        let c = [grey[0] * v, grey[1] * v, grey[2] * v * 0.98];
+        out.push(
+            Blob::ball(
+                p,
+                rad * (0.42 + 0.18 * r.unit()),
+                c,
+                Mat::Stone,
+                s + 1.0 + k as f32,
+            )
+            .moved(),
+        );
+    }
+    // a patch of pale lichen on its crown
+    out.push(
+        Blob::ball(
+            [top[0] - rad * 0.2, top[1] + rad * 0.45, top[2] - rad * 0.25],
+            rad * 0.22,
+            [0.72, 0.74, 0.6],
+            Mat::Stone,
+            s + 9.0,
+        )
+        .moved(),
+    );
+}
+
+/// The earth pushed up either side of the track a stone was dragged along.
+fn earth(out: &mut Vec<Blob>, at: [f64; 3], rad: f64) {
+    let earth = [0.5, 0.39, 0.26];
+    for side in [-1.0, 1.0] {
+        let z = at[2] + side * rad * 0.9;
+        let from = [
+            -1.35,
+            ground((-1.35 - river_x(z)).abs(), lip(z), z) - 0.02,
+            z,
+        ];
+        let to = [at[0] - rad * 0.2, at[1] - rad * 0.55, z];
+        if from[0] - to[0] > 0.1 {
+            out.push(Blob::new(
+                from,
+                0.05,
+                to,
+                0.08,
+                earth,
+                Mat::Clay,
+                70.0 + side as f32,
+            ));
+        }
+    }
+}
+
+/// The ropes lashed round a stone: two turns, the strands standing out of them where it has parted.
+fn lashing(out: &mut Vec<Blob>, at: [f64; 3], rad: f64, lean: f64, cc: [f32; 3], torn: bool) {
+    for (j, h) in [-0.04, 0.09].into_iter().enumerate() {
+        let y = at[1] + h;
+        let rr = rad * (1.0 - h.abs() * 0.6) + 0.025;
+        const SIDES: usize = 10;
+        for e in 0..SIDES {
+            let a0 = e as f64 / SIDES as f64 * std::f64::consts::TAU;
+            let a1 = (e + 1) as f64 / SIDES as f64 * std::f64::consts::TAU;
+            let x0 = at[0] + lean * (h / rad + 0.3);
+            let p = [x0 + rr * a0.cos(), y, at[2] + rr * a0.sin()];
+            let q = [x0 + rr * a1.cos(), y, at[2] + rr * a1.sin()];
+            out.push(Blob::new(p, 0.04, q, 0.04, cc, Mat::Cord, (j * 13 + e) as f32).moved());
+            if torn && e % 2 == 0 {
+                hairs(out, p, q, 0.9, cc, (j * 13 + e) as f32);
+            }
+        }
+    }
+}
+
+/// Where a cable parted at its stone: the grass bursting out of the lashing in a flash of pale fibres that
+/// fly out and then droop, a puff of the stone's dust, and the torn end left lying frayed.
+fn frayed(out: &mut Vec<Blob>, at: [f64; 3], age: f64, drawing: i64) {
+    let mut r = Rng::new(0xf7a);
+    let fly = (age / 0.35).min(1.0);
+    let droop = (age - 0.3).max(0.0).min(1.5);
+    for _ in 0..30 {
+        let a = r.unit() * std::f64::consts::TAU;
+        let up = r.signed();
+        let long = (0.35 + 0.6 * r.unit()) * fly;
+        let d = [
+            a.cos() * long * 0.8 + 0.3 * long,
+            up * long * 0.7 - droop * 0.35 * long,
+            a.sin() * long,
+        ];
+        let c = if age < 0.25 { [1.0, 0.97, 0.86] } else { PALE };
+        out.push(Blob::new(at, 0.016, add(at, d), 0.006, c, Mat::Cord, 3.0).moved());
+    }
+    if age < 1.2 {
+        let mut w = Rng::new(drawing as u64 ^ 0xd5);
+        let k = age / 1.2;
+        for i in 0..7 {
+            let a = i as f64 / 7.0 * std::f64::consts::TAU;
+            let d = [a.cos(), 0.25 + 0.05 * w.signed(), a.sin()];
+            let p = add([at[0] - 0.4, at[1] - 0.2, at[2]], scale(d, 0.3 + 0.9 * k));
+            let q = add(p, scale(d, 0.3 + 0.3 * k));
+            let rad = 0.06 * (1.0 - 0.6 * k);
+            out.push(
+                Blob::new(
+                    p,
+                    rad,
+                    q,
+                    rad * 0.3,
+                    [0.9, 0.82, 0.68],
+                    Mat::Cotton,
+                    i as f32,
+                )
+                .moved(),
+            );
         }
     }
 }
@@ -509,53 +634,6 @@ pub fn pile(out: &mut Vec<Blob>, n: u32) {
                 let at = [x, g + 0.12 + row as f64 * 0.21, z + row as f64 * 0.02];
                 roll(out, at, [0.0, 0.0, 1.0], 0.12, i as f32 * 3.0);
                 i += 1;
-            }
-        }
-    }
-}
-
-/// The dust a gust raises, carried on its front along the gorge: wisps of teased cotton wool on wires,
-/// moved along a little each exposure, seen coming up the gorge before the front reaches the bridge, and
-/// thinning once it has passed.
-pub fn dust(out: &mut Vec<Blob>, go: &Go, t: f64, drawing: i64) {
-    if go.over.is_some() {
-        return;
-    }
-    let mut wob = Rng::new(drawing as u64 ^ 0xd057);
-    for (n, g) in go.gusts.iter().enumerate() {
-        let lead = g.at - t;
-        if !(-4.0..7.0).contains(&lead) {
-            continue;
-        }
-        let a = (g.peak * go.building(g.at) / 14.0).clamp(0.35, 1.0);
-        let fade = if lead < 0.0 { 1.0 + lead / 4.0 } else { 1.0 };
-        let front = FRONT * lead;
-        let mut r = Rng::new(0xd0 + n as u64 * 977);
-        for _ in 0..40 {
-            let x = 3.0 + r.unit() * 32.0;
-            let y = if x > SPAN + 1.0 {
-                0.3 + r.unit() * 2.5
-            } else {
-                -13.0 + r.unit() * 15.0
-            };
-            let z = front + r.unit() * 5.0;
-            let rad = (0.3 + 0.35 * r.unit()) * a * fade;
-            let v = 0.92 + 0.08 * r.unit() as f32;
-            let c = [0.84 * v, 0.7 * v, 0.5 * v];
-            // a wisp: a few tufts teased out behind one another along the wind
-            let mut p = [
-                x + 0.1 * wob.signed(),
-                y + 0.1 * wob.signed() + 0.4 * (z * 0.7).sin(),
-                z,
-            ];
-            for k in 0..5 {
-                let rk = rad * (1.0 - 0.15 * k as f64);
-                out.push(Blob::ball(p, rk, c, Mat::Cotton, n as f32 * 3.0 + k as f32).moved());
-                p = [
-                    p[0] + 0.2 * r.signed(),
-                    p[1] + 0.2 * r.signed(),
-                    p[2] + rk * 1.1,
-                ];
             }
         }
     }
