@@ -1,4 +1,6 @@
-{ "_": "Left alone, the toy plays itself: each side's hide hand reaches in, grips a disc, carries it and slaps it down on its point, the drum rolling while it thinks; then a touch in Red's half takes Red and the board is laid out anew.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 24,
-  "events": [{"t": 14.0, "tap": "red-half"}, {"t": 16.0, "drag": ["h2", "e2"], "for": 0.8}],
-  "film": { "from": 0.0, "to": 20.0, "every": 0.041666667, "fingers": true },
-  "shots": [0.5, 4.0, 9.0, 13.5, 15.0, 17.2, 19.5], "audio": true }
+{ "_": "The start: the toy plays itself from the first frame, each side's hide hand reaching in on its turn while the lamp's light leans to the side to move; a touch in Red's half takes Red, the cannon is dragged to the middle file and the toy's hand answers; a tap on Black's lamp lights another flame; the horse is lifted by a tap, its points shown as red rosettes, and set down by a second.",
+  "size": [1179, 2556], "ppp": 3, "seconds": 19, "fps": 24,
+  "events": [{"t": 6.5, "tap": "red-half"}, {"t": 7.6, "drag": ["h2", "e2"], "for": 0.8},
+             {"t": 10.6, "tap": "lamp-black"}, {"t": 13.6, "tap": "b0"}, {"t": 15.0, "tap": "c2"}],
+  "film": { "from": 0.0, "to": 19.0, "every": 0.041666667, "fingers": true },
+  "shots": [{"t": 0.5, "name": "first-second"}, {"t": 3.2, "name": "self-play"}, {"t": 8.1, "name": "dragged"}, {"t": 11.2, "name": "lamp"}, {"t": 14.4, "name": "lifted"}, {"t": 18.5, "name": "answered"}], "audio": true }

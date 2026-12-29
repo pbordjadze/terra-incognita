@@ -328,10 +328,9 @@ impl Lay<'_> {
     /// the other's; the next spout holds a spark that breathes, a flame waiting for a finger to light it.
     pub fn lamp(&mut self, side: Side, strength: u8, lit: bool, t: f64) {
         let sh = self.sheet;
-        let g = self.lay.g;
         let at = self.lamp_at(side);
         let angle = self.lay.angle(side);
-        let s = 1.75 * g / sh.lamp[3];
+        let s = self.lamp_tall() / sh.lamp[3];
         let d = dir_of(angle);
         let e = [-d[1], d[0]];
         self.put(Put {
@@ -367,7 +366,7 @@ impl Lay<'_> {
             } else {
                 0.3
             };
-            let fs = tall * g / sh.flame[3] * flick;
+            let fs = tall * self.lamp_tall() / 1.75 / sh.flame[3] * flick;
             self.put(Put {
                 rect: sh.flame,
                 anchor: [64.0, 114.0],
@@ -380,8 +379,16 @@ impl Lay<'_> {
         }
     }
 
+    /// How tall the lamp stands (points): a board's spacing and three quarters, less where the strip is shallow
+    /// (an iPad's), so it stays on the screen.
+    fn lamp_tall(&self) -> f64 {
+        (1.75 * self.lay.g).min(0.62 * self.lay.strip_depth().max(0.0))
+    }
+
     pub fn lamp_at(&self, side: Side) -> [f64; 2] {
-        self.lay.strip(side, 0.73, self.lay.strip_depth() * 0.36)
+        let depth = self.lay.strip_depth();
+        let y = (depth * 0.36).max(0.55 * self.lamp_tall());
+        self.lay.strip(side, 0.73, y)
     }
 
     /// The Long Corridor in each player's strip, upright for them, its bench along their edge.

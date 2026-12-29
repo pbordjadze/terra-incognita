@@ -63,7 +63,7 @@ pub fn museum() -> Vec<info::Exhibit> {
         ),
         Exhibit::real(
             "The laws of xiangqi",
-            "Asian and World Xiangqi Federations",
+            "The World Xiangqi Federation's rules, 2018",
             "Mate or stalemate the general. In a repetition, the side that checked or chased with every move loses.",
         )
         .see(
