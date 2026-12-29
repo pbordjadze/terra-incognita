@@ -450,7 +450,9 @@ fn bridge(p: &mut Painter, c: &Course, eye: &Eye, s: f64) {
 /// pitches down into the drop.
 pub fn ride_eye(c: &Course, r: &crate::run::Ride, size: [f64; 2]) -> Eye {
     let k = (r.v / 30.0).clamp(0.0, 1.3);
-    let back = 3.7 - 0.5 * k;
+    // further back over the run-up, so the runner pushing off is seen whole, then in close
+    let run_up = (1.0 - (r.age - crate::run::RUNUP + 0.6) / 0.8).clamp(0.0, 1.0);
+    let back = 3.7 - 0.5 * k + 2.6 * run_up;
     let sc = r.s - back;
     // the camera follows the rider across, a little behind: they swing across the frame, never out of it
     let uc = r.u - (r.u * 0.35).clamp(-0.4, 0.4);
