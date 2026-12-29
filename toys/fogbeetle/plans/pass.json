@@ -1,5 +1,5 @@
-{ "_": "Passed between three players: each morning's beetle is kept at the dune's foot in its player's paint (yellow, vermilion, blue), its belly as full as it drank: a good stance, a level one, a steep one. The next morning starts by a touch after the payoff.", "size": [590, 1278], "ppp": 1.5, "seconds": 150, "fps": 20,
+{ "_": "Passed between three players: each morning's beetle is kept at the dune's foot in its player's paint (yellow, vermilion, blue), its belly as full as it drank: a good stance, one left level, one too steep. The next morning starts by a touch after the payoff.", "size": [590, 1278], "ppp": 1.5, "seconds": 150, "fps": 20,
   "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] }, { "t": 1.0, "gravity": [-0.25, -0.6, -0.76], "for": 0.5 },
-    { "t": 46.0, "tap": [200, 300] }, { "t": 47.0, "gravity": [-0.03, -0.6, -0.8], "for": 0.5 },
-    { "t": 98.0, "tap": [300, 300] }, { "t": 99.0, "gravity": [-0.4, -0.6, -0.69], "for": 0.5 } ],
+    { "t": 46.0, "tap": [200, 300] },
+    { "t": 98.0, "tap": [300, 300] }, { "t": 99.0, "gravity": [-0.6, -0.6, -0.53], "for": 0.5 } ],
   "shots": [{ "t": 45.0, "name": "one" }, { "t": 97.0, "name": "two" }, { "t": 149.5, "name": "three" }] }

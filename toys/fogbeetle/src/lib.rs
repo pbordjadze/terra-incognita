@@ -35,6 +35,8 @@ const NEUTRAL_QUICK: f64 = 0.25;
 const NEUTRAL_SLOW: f64 = 180.0;
 /// A finger's drag up the screen, as a part of its height, that tips the beetle 45°.
 const DRAG: f64 = 0.3;
+/// How quickly a stance a finger let go of sinks back level (s).
+const HELD: f64 = 2.5;
 /// The morning run before the first frame (s): it opens on the crest in the fog, beads on its back.
 const OPENING: f64 = 9.0;
 
@@ -96,6 +98,9 @@ impl FogBeetle {
         }
         if let Some((angle, lean)) = self.held {
             if (self.lean - lean).abs() * 57.3 * GAIN < TREMBLE || tilt.is_none() {
+                // let go, the puppet sinks back level within a few seconds: a stance is held, not set
+                let angle = angle * (-dt / HELD).exp();
+                self.held = Some((angle, lean));
                 return angle;
             }
             self.held = None;
@@ -187,6 +192,8 @@ impl FogBeetle {
         pose.angle += j(1.37) * 0.5;
         pose.at[0] += j(2.11) * 0.6;
         pose.at[1] += j(3.07) * 0.4;
+        // losing its hold, it shakes
+        pose.angle += d.slip * 3.0 * (n as f64 * 2.1).sin();
         self.shot = Some(Shot {
             pose,
             air: puppet::Air {
@@ -272,7 +279,12 @@ impl Toy for FogBeetle {
                         self.shown_at = None;
                     }
                 }
-                let base = self.dune.angle;
+                // a beetle no one had yet is taken up level: its stance is all the player's own
+                let base = if self.dune.player.is_none() {
+                    0.0
+                } else {
+                    self.dune.angle
+                };
                 self.finger = Some((e.id, y, base));
                 self.asked = base;
                 self.held = None;
@@ -355,6 +367,7 @@ impl Toy for FogBeetle {
         let floor = pose.at[1] + dune::STANCE * pose.length;
         puppet::legs(p, pose, |x| if front { floor } else { view.dune_y(x) });
         puppet::beads(p, pose, &s.beads);
+        puppet::trickle(p, &view, pose, s.slip, s.number);
         puppet::mark_dot(p, pose, self.dune.player, self.dune.next);
         // the beetles kept at the dune's foot, and the next player's empty place
         let showing = match self.dune.phase {

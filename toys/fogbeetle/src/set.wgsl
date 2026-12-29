@@ -122,7 +122,7 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   let px_l = 1.0 / L;
   // the wing cases: the top half of an ellipse; the belly: the bottom half of another, fuller as it drinks
   let el = part(q, vec2<f32>(0.0, 0.0), vec2<f32>(0.5, 0.26));
-  let bl = part(q, vec2<f32>(0.03, 0.0), vec2<f32>(0.43, 0.09 + 0.14 * belly));
+  let bl = part(q, vec2<f32>(0.03, 0.0), vec2<f32>(0.43, 0.09 + 0.22 * belly));
   let pr = part(q, vec2<f32>(-0.5, 0.01), vec2<f32>(0.12, 0.13));
   let hd = part(q, vec2<f32>(-0.63, -0.03), vec2<f32>(0.08, 0.075));
   var cover = 0.0;

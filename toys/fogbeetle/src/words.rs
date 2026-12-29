@@ -9,13 +9,13 @@ pub const RULES_TEXT: [&str; 4] = [
     "Before dawn at Gobabeb, in the Namib, fog blows in and a beetle climbs a dune to meet it.",
     "How does it drink? It stands on its head into the wind, about 23 degrees. Fog gathers on its back and runs to its mouth.",
     "Too steep in a gust and it tumbles. The fog lifts a few hours after sunrise.",
-    "The rules are above. Tilt the phone to tip it, or drag up. Pass it on: each beetle is kept, as full as it drank.",
+    "The rules are above. Tilt to tip it, or drag up and hold. Pass it on: each beetle is kept, as full as it drank.",
 ];
 
 pub fn style() -> info::Style {
     info::Style {
         name: "puppets moved a frame at a time, as in The Lion and the Song",
-        maker: "Břetislav Pojar, with puppets by Zdeněk Seydl",
+        maker: "Břetislav Pojar and Zdeněk Seydl",
         place: "Prague",
         year: 1959,
     }

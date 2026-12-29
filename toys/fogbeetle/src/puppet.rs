@@ -43,7 +43,7 @@ impl View {
     /// Where the kept beetle of `player` stands (px, its middle) and its length.
     pub fn slot(&self, player: usize) -> ([f64; 2], f64) {
         let [w, h] = self.size;
-        let l = self.length() * 0.62;
+        let l = self.length() * 0.5;
         ([w * (0.17 + 0.22 * player as f64), h * 0.9 - l * 0.2], l)
     }
 }
@@ -245,7 +245,7 @@ pub fn motes(p: &mut Painter, view: &View, middle: [f64; 2], air: &Air, motes: &
     if a <= 0.01 {
         return;
     }
-    let r = (l * 0.008).max(0.8) as f32;
+    let r = (l * 0.0045).max(0.8) as f32;
     for m in motes.iter().filter(|m| m.alive) {
         let x = middle[0] + m.x * l;
         let y = middle[1] - m.y * l;
@@ -253,7 +253,7 @@ pub fn motes(p: &mut Painter, view: &View, middle: [f64; 2], air: &Air, motes: &
             [(x - streak) as f32, y as f32],
             [x as f32, y as f32],
             r,
-            0.9,
+            r * 1.4,
             [0.95, 0.96, 0.98, a as f32],
         );
     }
@@ -286,7 +286,7 @@ pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, la
     }
     // the belly under, then the wing cases, the shield and head
     // the belly: its plates pushed apart as it fills, the pale joints between them showing
-    let br = l * (0.08 + 0.2 * belly);
+    let br = l * (0.05 + 0.27 * belly);
     let bc = [at[0] + l * 0.03, y + br * 0.45];
     p.disc(f(bc), br as f32, 0.9, [0.4 * s, 0.28 * s, 0.18 * s, 1.0]);
     for k in 0..3 {
@@ -403,7 +403,7 @@ pub fn pose(view: &View, d: &Dune, shown_angle: f64) -> Pose {
         },
         Phase::Show(at) => {
             let k = d.t - at;
-            let front = [w * 0.5, h * 0.68];
+            let front = [w * 0.56, h * 0.68];
             let big = l * 1.45;
             let come = smooth(0.0, 1.6, k);
             // its belly filled up before you as the tune is played, a note a tenth
@@ -440,4 +440,27 @@ fn lerp2(a: [f64; 2], b: [f64; 2], k: f64) -> [f64; 2] {
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
     let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// Sand trickling from under its feet down the slip face as it loses its hold (`slip` 0..1), the
+/// photograph's number `n` placing the grains.
+pub fn trickle(p: &mut Painter, view: &View, pose: &Pose, slip: f64, n: i64) {
+    if slip < 0.05 {
+        return;
+    }
+    let l = pose.length;
+    let foot = pose.at[0] + l * 0.3;
+    let count = (slip * 18.0) as i64;
+    for k in 0..count {
+        let h = ((k * 7919 + n * 104_729) % 1000) as f64 / 1000.0;
+        let g = ((k * 6271 + n * 3571) % 1000) as f64 / 1000.0;
+        let x = foot + h * l * 0.9;
+        let y = view.dune_y(x) - l * 0.01 - g * l * 0.03;
+        p.disc(
+            f([x, y]),
+            (l * 0.007).max(0.8) as f32,
+            0.6,
+            [0.72, 0.45, 0.26, 0.9],
+        );
+    }
 }
