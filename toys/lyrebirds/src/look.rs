@@ -13,7 +13,7 @@ impl Lyrebirds {
     /// song is short or the birds sing alone, fading as it grows), every open card at the add, and a card
     /// echoing the other bird's call as he sings it (so a call heard is matched to its card).
     fn hint(&self, s: usize, k: usize, turn: bool) -> f32 {
-        let c = &self.contest;
+        let c = &self.d.contest;
         let echo = {
             let o = &self.birds[1 - s];
             let since = (self.t - o.sang.1) as f32;
@@ -23,9 +23,9 @@ impl Lyrebirds {
                 0.0
             }
         };
-        let alone = matches!(self.game.stage(), Stage::Ready);
+        let alone = matches!(self.d.game.stage(), Stage::Ready);
         // (the birds alone, resting while the winner sings the song back: no card is next)
-        if !turn || (alone && self.t < self.rest_until) {
+        if !turn || (alone && self.t < self.d.rest_until) {
             return echo;
         }
         let song = c.song();
@@ -57,9 +57,9 @@ impl Lyrebirds {
         let mut pose = b.pose;
         pose.band = band;
         bird::draw(&mut self.table, &xf, &pose, &mut o);
-        let playing = self.game.playing() || matches!(self.game.stage(), Stage::Ready);
-        let turn = playing && self.contest.turn == s && self.contest.end.is_none();
-        let folded = if turn { self.contest.folded() } else { None };
+        let playing = self.d.game.playing() || matches!(self.d.game.stage(), Stage::Ready);
+        let turn = playing && self.d.contest.turn == s && self.d.contest.end.is_none();
+        let folded = if turn { self.d.contest.folded() } else { None };
         let bob = if self.still {
             0.0
         } else {
@@ -93,8 +93,8 @@ impl Lyrebirds {
             })
         });
         scene::roll(&mut self.table, &xf, &lay, (&list, b.at), band, &mut o);
-        if turn && self.game.playing() {
-            let left = self.contest.patience_left() as f32;
+        if turn && self.d.game.playing() {
+            let left = self.d.contest.patience_left() as f32;
             scene::patience(&mut self.table, &xf, &lay, left, band);
         }
         self.marks(s, &xf, &lay, &mut o);
@@ -129,7 +129,7 @@ impl Lyrebirds {
 
     /// The score as feathers beside each bird, and the count-in's discs punched out one a beat.
     fn marks(&mut self, s: usize, xf: &Xf, lay: &Lay, o: &mut Vec<[f32; 2]>) {
-        let first = self.game.rules().first_to.clamp(1, 3) as usize;
+        let first = self.d.game.rules().first_to.clamp(1, 3) as usize;
         let b = &self.birds[s];
         let score = b.scored.0 as usize;
         let since = (self.t - b.scored.1) as f32;
@@ -155,7 +155,7 @@ impl Lyrebirds {
             };
             scene::mark(t, xf, lay.mark(i), scene::BANDS[s], m, o);
         }
-        if let Stage::Countdown { left } = self.game.stage() {
+        if let Stage::Countdown { left } = self.d.game.stage() {
             let n = left.ceil().clamp(0.0, 3.0) as usize;
             let y = lay.deep - scene::BAND * 0.5;
             for i in 0..3 {

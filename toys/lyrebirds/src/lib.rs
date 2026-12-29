@@ -13,6 +13,9 @@
 
 pub mod bird;
 pub mod calls;
+pub mod duel;
+#[cfg(test)]
+mod duel_tests;
 mod look;
 pub mod paper;
 pub mod scene;
@@ -21,11 +24,12 @@ pub mod sound;
 
 use bird::{Pose, Xf};
 use calls::{Mode, CALLS};
+use duel::{Duel, ENCORE};
 use paper::{Press, Table};
 use scene::{Lay, Sewn};
 use song::{Contest, Sung};
 use sound::{Cmd, Sound};
-use toy_kit::rounds::{Event, Match, Outcome, Rules, Stage};
+use toy_kit::rounds::{Event, Match, Outcome, Stage};
 use toy_kit::seats::Seats;
 use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 
@@ -35,18 +39,12 @@ pub const PLACE: (f64, f64) = (145.36, -37.885);
 /// The rules as switches.
 pub const RULES: [&str; 2] = ["A new call each time", "Sing from the log"];
 
-/// A seat no finger has touched for this long sings by itself again (seconds).
-const LET_GO: f64 = 14.0;
 /// How many pieces each side of the roll keeps.
 const SEWN: usize = 10;
-/// The most calls an encore sings back.
-const ENCORE: usize = 12;
 
 /// One bird and the seat it sings for.
 #[derive(Clone, Debug)]
 struct Bird {
-    /// When a finger last touched this seat (None: no one is playing it).
-    held: Option<f64>,
     pose: Pose,
     /// Where he stands, 0 the log to 1 the mound.
     on_mound: f32,
@@ -70,7 +68,6 @@ struct Bird {
 impl Bird {
     fn new(seed: f32) -> Bird {
         Bird {
-            held: None,
             pose: Pose {
                 scale: 1.0,
                 face: 1.0,
@@ -112,9 +109,6 @@ impl Bird {
         self.place(now, lay, showing);
         // the roll runs on until the piece under the arm has passed
         self.at = (self.at + self.speed * now.dt).min(self.seq as f32);
-        if self.held.is_some_and(|h| now.t - h > LET_GO) {
-            self.held = None;
-        }
     }
 
     /// His dance and where his feet are: the log or the mound, a match's winner stepping on the beat, its
@@ -191,8 +185,10 @@ pub struct Lyrebirds {
     back_for: Option<[u32; 2]>,
     outline: Vec<[f32; 2]>,
     seats: Seats,
-    game: Match,
-    contest: Contest,
+    /// The match, the contest and who sings for each seat.
+    d: Duel,
+    /// The calls the birds no finger plays sang this frame (kept to reuse).
+    calls: Vec<duel::Call>,
     birds: [Bird; 2],
     mode: Mode,
     on: [bool; 2],
@@ -201,11 +197,6 @@ pub struct Lyrebirds {
     size: [u32; 2],
     ppp: f64,
     still: bool,
-    /// Before the first touch: when the two birds alone start their next song.
-    rest_until: f64,
-    /// ...and which of them won the last.
-    alone_won: Option<usize>,
-    seed: u64,
 }
 
 impl Lyrebirds {
@@ -245,14 +236,8 @@ impl Lyrebirds {
             .to_screen([(x + w * 0.5) as f64, (y + h * 0.5) as f64])
     }
 
-    fn new_contest(&mut self, first: usize) {
-        self.seed = self.seed.wrapping_add(1);
-        self.contest = Contest::new(first, self.on[0], self.seed);
-    }
-
-    /// Seat `s` sings call `k` (a finger or the bird by itself).
-    fn sing(&mut self, ctx: Option<&mut Ctx>, s: usize, k: usize) {
-        let sung = self.contest.sing(s, k);
+    /// Seat `s` sang call `k` (a finger, or the bird by itself), and it was `sung`.
+    fn heard(&mut self, ctx: Option<&mut Ctx>, s: usize, k: usize, sung: Sung) {
         let human = ctx.is_some();
         match sung {
             Sung::Ignored => {
@@ -290,18 +275,12 @@ impl Lyrebirds {
         self.birds[s].sang = (k, self.t);
     }
 
-    /// The winner sings the round's song back, quickly; how long that takes (seconds).
-    fn encore(&mut self, s: usize) -> f64 {
-        let song = self.contest.song();
+    /// The winner sings the round's song back, quickly (`duel::sung_back` long).
+    fn encore(&mut self, s: usize, song: &[u8]) {
         let n = song.len().min(ENCORE);
         let mut calls = [0u8; ENCORE];
         calls[..n].copy_from_slice(&song[song.len() - n..]);
         self.birds[s].encore = (calls, n, 0, self.t + 0.35);
-        let secs: f32 = calls[..n]
-            .iter()
-            .map(|&k| calls::call(self.mode, k as usize).seconds)
-            .sum();
-        0.35 + secs as f64 / 2.2
     }
 
     fn run_encores(&mut self) {
@@ -317,10 +296,9 @@ impl Lyrebirds {
     }
 
     fn match_events(&mut self, ctx: &mut Ctx) {
-        for ev in self.game.take_events() {
+        for ev in self.d.events() {
             match ev {
-                Event::Started(r) => {
-                    self.new_contest((r as usize + 1) % 2);
+                Event::Started(_) => {
                     self.birds.iter_mut().for_each(|b| b.encore.1 = 0);
                 }
                 Event::Beat(_) => {
@@ -330,7 +308,8 @@ impl Lyrebirds {
                 Event::Go => self.sound.send(Cmd::Go),
                 Event::Point(Outcome::Seat(w)) | Event::Won(Outcome::Seat(w)) => {
                     if self.birds[w].encore.1 == 0 {
-                        let _ = self.encore(w);
+                        let song = self.d.contest.clone();
+                        self.encore(w, song.song());
                     }
                     ctx.feel(Haptic::Soft);
                 }
@@ -339,45 +318,23 @@ impl Lyrebirds {
         }
     }
 
-    /// The round in play, or the two birds alone before the first touch.
+    /// The round in play, or the two birds alone before the first touch: the birds no finger plays sing.
     fn play(&mut self, dt: f64) {
-        let stage = self.game.stage();
-        let alone = matches!(stage, Stage::Ready);
-        if !(alone || self.game.playing()) {
-            return;
+        let mut calls = std::mem::take(&mut self.calls);
+        calls.clear();
+        let done = self.d.play(self.t, dt, self.mode, &mut calls);
+        for c in &calls {
+            self.heard(None, c.seat, c.k, c.sung);
         }
-        if alone && self.t < self.rest_until {
-            return;
-        }
-        for s in 0..2 {
-            let mine = !alone && self.birds[s].held.is_some();
-            if !mine {
-                if let Some(k) = self.contest.bird(s) {
-                    self.sing(None, s, k);
-                }
-            }
-        }
-        self.contest.run(dt);
-        if let Some(end) = self.contest.end {
-            if alone {
-                self.alone_won = end.loser().map(|l| 1 - l);
-                // they begin again as soon as the winner has sung the song back: no long silence
-                let sung = self.alone_won.map_or(0.0, |w| self.encore(w));
-                self.rest_until = self.t + (sung + 0.7).clamp(1.6, 4.0);
-                let first = end.loser().map_or(0, |l| 1 - l);
-                self.new_contest(first);
-            } else {
-                self.game.point(match end.loser() {
-                    Some(l) => Outcome::Seat(1 - l),
-                    None => Outcome::Draw,
-                });
-            }
+        self.calls = calls;
+        if let Some((w, song)) = done {
+            self.encore(w, song.song());
         }
     }
 
     /// Who won the round standing now (or the last of the birds alone), and who lost.
     fn standing(&self) -> Option<usize> {
-        match self.game.stage() {
+        match self.d.game.stage() {
             Stage::Point {
                 outcome: Outcome::Seat(w),
                 ..
@@ -386,14 +343,14 @@ impl Lyrebirds {
                 outcome: Outcome::Seat(w),
                 ..
             } => Some(w),
-            Stage::Ready if self.t < self.rest_until => self.alone_won,
+            Stage::Ready if self.t < self.d.rest_until => self.d.alone_won,
             _ => None,
         }
     }
 
     /// The match's winner while he stands (the whole dance is his).
     fn champion(&self) -> Option<usize> {
-        match self.game.stage() {
+        match self.d.game.stage() {
             Stage::Won {
                 outcome: Outcome::Seat(w),
                 ..
@@ -405,8 +362,8 @@ impl Lyrebirds {
     fn animate(&mut self, dt: f64) {
         let winner = self.standing();
         let champion = self.champion();
-        let open = self.contest.end.is_none()
-            && (self.game.playing() || matches!(self.game.stage(), Stage::Ready));
+        let open = self.d.contest.end.is_none()
+            && (self.d.game.playing() || matches!(self.d.game.stage(), Stage::Ready));
         for s in 0..2 {
             let won = winner == Some(s);
             let now = Now {
@@ -419,9 +376,9 @@ impl Lyrebirds {
                 lost: winner.is_some() && !won,
                 big: champion == Some(s),
                 out: champion.is_some() && champion != Some(s),
-                turn: self.contest.turn == s && self.contest.end.is_none(),
-                cards: open && self.contest.turn == s,
-                score: self.game.scores().get(s).copied().unwrap_or(0),
+                turn: self.d.contest.turn == s && self.d.contest.end.is_none(),
+                cards: open && self.d.contest.turn == s,
+                score: self.d.game.scores().get(s).copied().unwrap_or(0),
                 s,
             };
             let lay = self.lay(s);
@@ -447,12 +404,8 @@ impl Toy for Lyrebirds {
             back_for: None,
             outline: Vec::with_capacity(256),
             seats: Seats::facing(2, pts),
-            game: Match::new(Rules {
-                point_pause: 2.6,
-                won_pause: 2.0,
-                ..Rules::duel()
-            }),
-            contest: Contest::new(0, true, 1),
+            d: Duel::new(),
+            calls: Vec::with_capacity(4),
             birds: [Bird::new(11.0), Bird::new(23.0)],
             mode: Mode::Recital,
             on: [true, true],
@@ -461,9 +414,6 @@ impl Toy for Lyrebirds {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
-            rest_until: 0.0,
-            alone_won: None,
-            seed: 1,
         };
         // it opens on the two already singing: a few calls into a song
         let mut c = Contest::new(0, true, 7);
@@ -473,7 +423,7 @@ impl Toy for Lyrebirds {
             toy.birds[s].at = toy.birds[s].seq as f32;
         }
         c.quiet = 0.5;
-        toy.contest = c;
+        toy.d.contest = c;
         Ok(toy)
     }
 
@@ -497,21 +447,12 @@ impl Toy for Lyrebirds {
         if e.phase != Phase::Down {
             return;
         }
-        let fresh = matches!(self.game.stage(), Stage::Ready | Stage::Won { .. });
-        if self.game.touch(e.t) {
-            if fresh && !matches!(self.game.stage(), Stage::Ready | Stage::Won { .. }) {
-                // a new match: only the seat that started it is someone's, until the other is touched
-                self.birds.iter_mut().for_each(|b| b.held = None);
-            }
-            self.birds[s].held = Some(self.t);
-            self.match_events(ctx);
-            return;
-        }
-        self.birds[s].held = Some(self.t);
         let q = self.seats.seat(s).to_local([e.x, e.y]);
-        if let Some(k) = self.lay(s).button_at([q[0] as f32, q[1] as f32]) {
-            self.sing(Some(ctx), s, k);
+        let card = self.lay(s).button_at([q[0] as f32, q[1] as f32]);
+        if let (Some(sung), Some(k)) = (self.d.touch(s, e.t, card), card) {
+            self.heard(Some(ctx), s, k, sung);
         }
+        self.match_events(ctx);
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
@@ -521,7 +462,7 @@ impl Toy for Lyrebirds {
         } else {
             0.0
         };
-        self.game.update(t);
+        self.d.game.update(t);
         self.match_events(ctx);
         self.play(dt);
         self.match_events(ctx);
@@ -552,8 +493,8 @@ impl Toy for Lyrebirds {
 
     fn save(&self) -> Option<String> {
         serde_json::to_string(&Saved {
-            game: self.game.save(),
-            contest: self.contest.save(),
+            game: self.d.game.save(),
+            contest: self.d.contest.save(),
         })
         .ok()
     }
@@ -564,11 +505,11 @@ impl Toy for Lyrebirds {
         };
         if let (Some(g), Some(c)) = (
             Match::restored(&s.game),
-            Contest::restored(&s.contest, self.on[0], self.seed),
+            Contest::restored(&s.contest, self.on[0], 1),
         ) {
             if g.players() == 2 {
-                self.game = g;
-                self.contest = c;
+                self.d.game = g;
+                self.d.contest = c;
             }
         }
     }
@@ -666,7 +607,7 @@ impl Toy for Lyrebirds {
     }
 
     fn buttons(&self, _ctx: &Ctx) -> Vec<(String, [f64; 2])> {
-        let score = self.game.say();
+        let score = self.d.game.say();
         let mut out = Vec::new();
         for (s, side) in ["Near", "Far"].iter().enumerate() {
             for k in 0..CALLS {
@@ -685,9 +626,8 @@ impl Toy for Lyrebirds {
         if s > 1 {
             return;
         }
-        self.birds[s].held = Some(self.t);
-        if !self.game.touch(t) {
-            self.sing(Some(ctx), s, k);
+        if let Some(sung) = self.d.touch(s, t, Some(k)) {
+            self.heard(Some(ctx), s, k, sung);
         }
         self.match_events(ctx);
     }
@@ -700,7 +640,8 @@ impl Toy for Lyrebirds {
         if let Some(o) = self.on.get_mut(i) {
             *o = on;
         }
-        self.contest.variety = self.on[0];
+        self.d.contest.variety = self.on[0];
+        self.d.variety = self.on[0];
         self.mode = if self.on[1] {
             Mode::Recital
         } else {

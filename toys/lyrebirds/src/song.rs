@@ -1,18 +1,24 @@
 //! One round of the contest: two males on neighbouring territories, singing in turn. The one whose turn it
 //! is sings the song so far, call for call, then adds one; then it is the other's. A wrong copy, or too long
-//! a silence, loses the round. With the rule of immediate variety on, a call added may not be the one just
+//! a silence, loses the round; a song grown to [`LONGEST`] goes to the bird who sang its last call (the other
+//! has no room left to answer), so a round always ends with a winner. With the rule of immediate variety on, a call added may not be the one just
 //! sung (males sing "with immediate variety", Dalziell et al. 2022): its button folds away for the add.
 //!
 //! A bird no finger has taken sings by itself ([`Contest::bird`]), remembering less well as the song grows.
 
 use crate::calls::CALLS;
 
-/// The longest song a round can reach (then it is drawn).
+/// The longest song a round can reach (then the bird who sang its last call wins).
 pub const LONGEST: usize = 24;
 
 /// How long a bird may stay silent: before the first call of its turn, and between calls (seconds).
 pub const PATIENCE_FIRST: f64 = 4.5;
 pub const PATIENCE: f64 = 3.0;
+/// Sudden death: past a song of [`HURRY_FROM`] calls the patience between calls shortens by
+/// [`HURRY`] a call, to [`QUICKEST`], so a long round always comes to an end.
+pub const HURRY_FROM: usize = 5;
+pub const HURRY: f64 = 0.3;
+pub const QUICKEST: f64 = 0.6;
 
 /// Why a round ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -21,16 +27,15 @@ pub enum End {
     Wrong(usize),
     /// This seat was silent too long.
     Silent(usize),
-    /// The song reached [`LONGEST`].
-    Full,
+    /// The song reached [`LONGEST`]: this seat, whose turn it would be, has no room to answer.
+    Full(usize),
 }
 
 impl End {
-    /// The seat that lost, if one did.
-    pub fn loser(self) -> Option<usize> {
+    /// The seat that lost (every round has one).
+    pub fn loser(self) -> usize {
         match self {
-            End::Wrong(s) | End::Silent(s) => Some(s),
-            End::Full => None,
+            End::Wrong(s) | End::Silent(s) | End::Full(s) => s,
         }
     }
 }
@@ -133,7 +138,8 @@ impl Contest {
         let p = if self.pos == 0 {
             PATIENCE_FIRST
         } else {
-            PATIENCE
+            let over = self.len.saturating_sub(HURRY_FROM) as f64;
+            (PATIENCE - HURRY * over).max(QUICKEST)
         };
         (1.0 - self.quiet / p).clamp(0.0, 1.0)
     }
@@ -159,10 +165,10 @@ impl Contest {
             }
             self.song[self.len] = k as u8;
             self.len += 1;
-            if self.len >= LONGEST {
-                self.end = Some(End::Full);
-            }
             self.turn = 1 - self.turn;
+            if self.len >= LONGEST {
+                self.end = Some(End::Full(self.turn));
+            }
             self.pos = 0;
             self.quiet = 0.0;
             self.wait = 0.8 + 0.6 * self.rng.unit();
@@ -187,15 +193,19 @@ impl Contest {
     }
 
     /// The call a bird singing by itself sings now, if it is time (its seat's turn and its wait over).
-    /// It copies well, though less surely as the song grows, and adds a call unlike the last.
-    pub fn bird(&mut self, seat: usize) -> Option<usize> {
+    /// It copies well, though less surely as the song grows, and adds a call unlike the last. A `young`
+    /// bird (the side a lone player plays against, in a match) remembers far less well: a first-timer who
+    /// copies even a little beats him sometimes, and one who copies carefully beats him most rounds.
+    pub fn bird(&mut self, seat: usize, young: bool) -> Option<usize> {
         if self.end.is_some() || seat != self.turn || self.quiet < self.wait {
             return None;
         }
         if self.pos < self.len {
             let right = self.song[self.pos] as usize;
-            // each call of a song of n is misremembered about once in (60 / n) tries
-            let slip = 0.012 * self.len as f64;
+            // a grown bird misremembers each call of a song of n about once in (80 / n) tries; a young
+            // one about one call in four of a short song, almost one in two by a song of five
+            let n = self.len as f64;
+            let slip = if young { 0.2 + 0.05 * n } else { 0.012 * n };
             if self.rng.unit() < slip {
                 return Some((right + 1 + self.rng.below(CALLS - 1)) % CALLS);
             }
@@ -217,7 +227,7 @@ impl Contest {
             None => "-".to_string(),
             Some(End::Wrong(s)) => format!("w{s}"),
             Some(End::Silent(s)) => format!("s{s}"),
-            Some(End::Full) => "f".to_string(),
+            Some(End::Full(s)) => format!("f{s}"),
         };
         format!("{} {} {} {} {}", self.turn, self.pos, self.quiet, end, song)
     }
@@ -257,7 +267,8 @@ impl Contest {
 fn end_of(s: &str) -> Option<Option<End>> {
     Some(match s {
         "-" => None,
-        "f" => Some(End::Full),
+        "f0" => Some(End::Full(0)),
+        "f1" => Some(End::Full(1)),
         "w0" => Some(End::Wrong(0)),
         "w1" => Some(End::Wrong(1)),
         "s0" => Some(End::Silent(0)),
@@ -305,7 +316,7 @@ mod tests {
                 c.sing(1, 2);
                 // past its wait, at the add
                 c.quiet = 2.0;
-                if c.bird(1) == Some(2) {
+                if c.bird(1, false) == Some(2) {
                     repeats += 1;
                 }
             }
@@ -334,14 +345,14 @@ mod tests {
             let mut t = 0.0;
             while c.end.is_none() && t < 400.0 {
                 for s in 0..2 {
-                    if let Some(k) = c.bird(s) {
+                    if let Some(k) = c.bird(s, false) {
                         c.sing(s, k);
                     }
                 }
                 c.run(0.02);
                 t += 0.02;
             }
-            assert!(matches!(c.end, Some(End::Wrong(_)) | Some(End::Full)));
+            assert!(matches!(c.end, Some(End::Wrong(_)) | Some(End::Full(_))));
             lens.push(c.len());
         }
         let mean = lens.iter().sum::<usize>() as f64 / lens.len() as f64;
