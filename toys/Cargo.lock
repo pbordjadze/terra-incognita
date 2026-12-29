@@ -488,6 +488,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamelan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "gl_generator"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
