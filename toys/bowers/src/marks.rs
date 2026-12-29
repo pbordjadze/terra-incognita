@@ -30,31 +30,89 @@ pub fn stake_at(g: &Game, s: usize) -> [f64; 2] {
     [b.bower[0] - 64.0, (b.bower[1] - 40.0).max(18.0)]
 }
 
-/// One length of tape from `knot` streaming to the player's left, `len` long (points), stirred by the air.
-fn streamer(p: &mut Painter, pen: &Pen, knot: [f32; 2], len: f32, t: f32, s: usize, alpha: f32) {
-    const N: usize = 7;
+/// One length of flagging tape from `knot`, `len` long (points), streaming to the player's left in the air:
+/// a flat ribbon that twists as it flutters (narrow where it turns edge on, its paler back showing past
+/// each turn), its free end cut on the slant and fraying into two tails. `limp` hangs it straight down.
+#[allow(clippy::too_many_arguments)] // a ribbon's every measure, kept together where it is painted
+fn streamer(
+    p: &mut Painter,
+    pen: &Pen,
+    knot: [f32; 2],
+    len: f32,
+    t: f32,
+    s: usize,
+    alpha: f32,
+    limp: bool,
+) {
+    const N: usize = 12;
     let mut pts = [[0.0f32; 2]; N];
     for (i, q) in pts.iter_mut().enumerate() {
         let u = i as f32 / (N - 1) as f32;
-        let wave = (t * 5.5 - u * 4.0 + s as f32).sin() * 3.2 * u;
-        let droop = -9.0 * u * u * (1.0 - len / 60.0).max(0.2);
-        *q = [knot[0] - len * u, knot[1] + wave + droop];
+        *q = if limp {
+            [
+                knot[0] - 1.5 * u + (t * 1.3 + s as f32).sin() * 0.8 * u,
+                knot[1] - len * u,
+            ]
+        } else {
+            let wave = (t * 6.0 - u * 5.0 + s as f32).sin() * 4.2 * u;
+            let droop = -10.0 * u * u * (1.0 - len / 60.0).max(0.25);
+            [knot[0] - len * u, knot[1] + wave + droop]
+        };
     }
-    let width = 4.6;
-    let line = tone(TAPE_LINE[s], 1.0, alpha);
-    let fill = tone(TAPE[s], 1.0, alpha);
-    let light = tone(TAPE[s], 1.25, alpha);
-    for w in pts.windows(2) {
-        p.line(pen.at(w[0]), pen.at(w[1]), (width + 0.9) * pen.s, 0.9, line);
+    let width = 3.2;
+    let front = tone(TAPE[s], 1.0, alpha);
+    let back = tone(TAPE[s], 0.72, alpha);
+    let edge = tone(TAPE_LINE[s], 1.0, alpha * 0.7);
+    let soft = 1.0 + 0.4 * pen.s;
+    let face_at = |i: usize| {
+        let u = (i as f32 + 0.5) / (N - 1) as f32;
+        // the twist: how much of its face shows, and which face
+        let turn = (u * 1.7 - t * 2.4 + s as f32 * 0.7).cos();
+        let col = if turn >= 0.0 || limp { front } else { back };
+        (width * (0.2 + 0.8 * turn.abs()), col)
+    };
+    for (i, w) in pts.windows(2).enumerate() {
+        let (face, _) = face_at(i);
+        let (a, b) = (pen.at(w[0]), pen.at(w[1]));
+        let sink = |q: [f32; 2]| [q[0] + 0.6 * pen.s, q[1] + 0.9 * pen.s];
+        p.line(sink(a), sink(b), (face + 0.3) * pen.s, soft, edge);
     }
-    for w in pts.windows(2) {
-        p.line(pen.at(w[0]), pen.at(w[1]), width * pen.s, 0.9, fill);
+    for (i, w) in pts.windows(2).enumerate() {
+        let (face, col) = face_at(i);
+        p.line(pen.at(w[0]), pen.at(w[1]), face * pen.s, soft, col);
     }
-    for w in pts.windows(2) {
-        let a = [w[0][0], w[0][1] + 1.6];
-        let b = [w[1][0], w[1][1] + 1.6];
-        p.line(pen.at(a), pen.at(b), 1.0 * pen.s, 0.9, light);
+    // the cut end, fraying into two short tails
+    let end = pts[N - 1];
+    let prev = pts[N - 2];
+    let d = [end[0] - prev[0], end[1] - prev[1]];
+    let l = d[0].hypot(d[1]).max(1e-3);
+    let (dx, dy) = (d[0] / l, d[1] / l);
+    for side in [-1.0f32, 1.0] {
+        let flick = (t * 9.0 + side * 1.7 + s as f32).sin() * 1.2;
+        let tip = [
+            end[0] + dx * 5.0 - dy * side * (1.6 + flick),
+            end[1] + dy * 5.0 + dx * side * (1.6 + flick),
+        ];
+        p.line(pen.at(end), pen.at(tip), width * 0.38 * pen.s, soft, front);
     }
+}
+
+/// The knot round the stake: the tape wound twice, bunched, its short end sticking out.
+fn knot(p: &mut Painter, pen: &Pen, at: [f32; 2], s: usize, alpha: f32) {
+    let front = tone(TAPE[s], 1.0, alpha);
+    let shade = tone(TAPE[s], 0.7, alpha);
+    let edge = tone(TAPE_LINE[s], 1.0, alpha * 0.8);
+    let soft = 1.0 + 0.4 * pen.s;
+    for (dy, col) in [(1.5f32, shade), (-1.2, front)] {
+        let a = pen.at([at[0] - 3.4, at[1] + dy]);
+        let b = pen.at([at[0] + 4.2, at[1] + dy - 0.8]);
+        p.line(a, b, 2.4 * pen.s, soft, edge);
+        p.line(a, b, 1.8 * pen.s, soft, col);
+    }
+    // the short end, poking out to the right and down
+    let a = pen.at([at[0] + 3.4, at[1] - 0.5]);
+    let b = pen.at([at[0] + 8.0, at[1] - 5.0]);
+    p.line(a, b, 1.3 * pen.s, soft, front);
 }
 
 /// Seat `s`'s stake and its tapes: `score` rounds won of `first_to`, the newest unrolling (`unroll`, 0..1
@@ -103,13 +161,10 @@ pub fn stake(
     );
     let tf = t as f32;
     for k in 0..n {
-        let knot = [-1.0, top - 8.0 - 24.0 * k as f32];
+        let knot_at = [-1.0, top - 8.0 - 24.0 * k as f32];
         let won = k < score;
         let newest = won && k + 1 == score;
         if won {
-            // the knot round the stake
-            p.disc(pen.at([0.4, knot[1]]), 4.8 * pen.s, 0.9, TAPE_LINE[s]);
-            p.disc(pen.at([0.4, knot[1]]), 3.8 * pen.s, 0.9, TAPE[s]);
             let u = if newest {
                 unroll.clamp(0.0, 1.0) as f32
             } else {
@@ -118,23 +173,21 @@ pub fn stake(
             // unrolls, overshooting a little as the tape snaps out, and settles
             let e = 1.0 - (1.0 - u).powi(3);
             let snap = 1.0 + 0.15 * (u * std::f32::consts::PI).sin();
-            streamer(p, &pen, knot, 52.0 * e * snap, tf + k as f32, s, 1.0);
+            streamer(
+                p,
+                &pen,
+                knot_at,
+                52.0 * e * snap,
+                tf + k as f32,
+                s,
+                1.0,
+                false,
+            );
+            knot(p, &pen, [0.4, knot_at[1]], s, 1.0);
         } else {
-            // a loop of the tape, waiting to be tied
-            p.ring(
-                pen.at([0.4, knot[1]]),
-                5.0 * pen.s,
-                2.6 * pen.s,
-                0.9,
-                TAPE_LINE[s],
-            );
-            p.ring(
-                pen.at([0.4, knot[1]]),
-                5.0 * pen.s,
-                1.5 * pen.s,
-                0.9,
-                TAPE[s],
-            );
+            // a short tag of the tape tied on, hanging limp: a round still to win
+            streamer(p, &pen, knot_at, 10.0, tf + k as f32, s, 0.6, true);
+            knot(p, &pen, [0.4, knot_at[1]], s, 0.6);
         }
     }
 }

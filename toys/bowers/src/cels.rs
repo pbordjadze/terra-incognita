@@ -9,7 +9,7 @@
 //! A figure is drawn upright for the player it belongs to (its seat's own up), so each player's bird stands
 //! the right way up in their own half and stands on its head when it raids the other's.
 
-use crate::game::{At, Game, Item, Kind};
+use crate::game::{At, Item, Kind};
 use toy_kit::paint::Painter;
 use toy_kit::seats::Seat;
 
@@ -17,25 +17,19 @@ pub type Rgba = [f32; 4];
 
 pub const INK: Rgba = [0.07, 0.05, 0.07, 1.0];
 pub const SHADOW: Rgba = [0.05, 0.04, 0.02, 0.30];
-const STICK: Rgba = [0.64, 0.54, 0.35, 1.0];
-const STICK_DARK: Rgba = [0.38, 0.31, 0.20, 1.0];
-const STICK_LINE: Rgba = [0.22, 0.15, 0.08, 1.0];
-const STRAW: Rgba = [0.86, 0.79, 0.50, 1.0];
-const STRAW_DARK: Rgba = [0.70, 0.60, 0.33, 1.0];
-const STRAW_LINE: Rgba = [0.40, 0.31, 0.14, 1.0];
 // the blue things: one cel blue with its shadow tone, its highlight and its dark line
 const BLUE: Rgba = [0.13, 0.42, 0.95, 1.0];
 const BLUE_TONE: Rgba = [0.07, 0.25, 0.70, 1.0];
 const BLUE_LIGHT: Rgba = [0.62, 0.84, 1.0, 1.0];
-const BLUE_LINE: Rgba = [0.03, 0.08, 0.30, 1.0];
+const BLUE_LINE: Rgba = [0.05, 0.15, 0.46, 1.0];
 const PETAL: Rgba = [0.40, 0.48, 1.0, 1.0];
 const YOLK: Rgba = [0.98, 0.92, 0.60, 1.0];
 const LEAF: Rgba = [0.80, 0.66, 0.20, 1.0];
 const LEAF_TONE: Rgba = [0.62, 0.48, 0.14, 1.0];
-const LEAF_LINE: Rgba = [0.30, 0.20, 0.06, 1.0];
+const LEAF_LINE: Rgba = [0.46, 0.33, 0.10, 1.0];
 const SHELL: Rgba = [0.86, 0.76, 0.56, 1.0];
 const SHELL_BAND: Rgba = [0.48, 0.30, 0.16, 1.0];
-const SHELL_LINE: Rgba = [0.24, 0.14, 0.07, 1.0];
+const SHELL_LINE: Rgba = [0.38, 0.24, 0.12, 1.0];
 
 /// One shape of a figure, in its own units (x forward, y up).
 #[derive(Clone, Copy)]
@@ -134,28 +128,30 @@ impl Fig {
     /// The line traced round (`w` units at its heaviest, under the figure; about half that where the
     /// light falls on it), then the colours filled inside it.
     pub fn paint(&self, p: &mut Painter, pen: &Pen, w: f32) {
-        let edge = 0.9;
+        // a self-coloured edge, soft as a brush's: a hair on the lit side, a little more underneath
+        let edge = 1.0;
+        let soft = 1.2 + 0.5 * pen.s;
         let traced = self.n.min(self.inner);
-        let lit = 0.5 * w * pen.s;
-        let under = 0.55 * w * pen.s;
-        let sink = [0.15 * w, -0.5 * w];
+        let lit = 0.16 * w * pen.s;
+        let under = 0.38 * w * pen.s;
+        let sink = [0.1 * w, -0.42 * w];
         for (k, s) in self.shapes[..traced].iter().enumerate() {
             let j = pen.wobble(k);
             let o = |q: [f32; 2], d: [f32; 2]| pen.at([q[0] + j[0] + d[0], q[1] + j[1] + d[1]]);
             match *s {
                 Sh::Disc(c, r, _) => {
-                    p.disc(o(c, [0.0; 2]), r * pen.s + lit, edge, self.line);
-                    p.disc(o(c, sink), r * pen.s + under, edge, self.line);
+                    p.disc(o(c, [0.0; 2]), r * pen.s + lit, soft, self.line);
+                    p.disc(o(c, sink), r * pen.s + under, soft, self.line);
                 }
                 Sh::Line(a, b, r, _) => {
                     p.line(
                         o(a, [0.0; 2]),
                         o(b, [0.0; 2]),
                         r * pen.s + lit,
-                        edge,
+                        soft,
                         self.line,
                     );
-                    p.line(o(a, sink), o(b, sink), r * pen.s + under, edge, self.line);
+                    p.line(o(a, sink), o(b, sink), r * pen.s + under, soft, self.line);
                 }
             }
         }
@@ -287,132 +283,6 @@ pub fn item(p: &mut Painter, it: &Item, ppp: f64) {
         [0.03, 0.02, 0.0, 0.34 * k],
     );
     item_at(p, [c[0], c[1] - lift * s], it.kind, it.turn as f32, s);
-}
-
-/// A bower: its court of straw (behind, toward the middle), then the avenue's two walls of sticks.
-pub fn court(p: &mut Painter, g: &Game, s: usize, ppp: f64) {
-    let b = &g.bowers[s];
-    let seat = &b.seat;
-    let px = |q: [f64; 2]| {
-        let v = seat.to_screen(q);
-        [(v[0] * ppp) as f32, (v[1] * ppp) as f32]
-    };
-    let k = ppp as f32;
-    // the court: a mat of straw and pale grass stems the male has laid, thick at the middle, ragged
-    // at the rim
-    let [cx, cy] = b.court;
-    let [rx, ry] = b.reach;
-    // painted opaque on the cel, inked round a ragged rim of tufts
-    let mut r = crate::game::Rng::new(0x5AA ^ s as u64);
-    let rim: Vec<([f32; 2], f32)> = (0..40)
-        .map(|n| {
-            let a = n as f64 / 40.0 * std::f64::consts::TAU;
-            let w = 1.0 + 0.06 * r.signed();
-            let c = [cx + a.cos() * rx * 0.9 * w, cy + a.sin() * ry * 0.82 * w];
-            (px(c), ((ry * 0.28) * (0.8 + 0.4 * r.unit())) as f32 * k)
-        })
-        .collect();
-    let body = (ry * 0.84) as f32 * k;
-    let (l, rr) = (px([cx - rx + ry, cy]), px([cx + rx - ry, cy]));
-    p.line(l, rr, body + 0.7 * k, 0.8, STRAW_LINE);
-    for &(c, w) in &rim {
-        p.disc(c, w + 0.7 * k, 0.8, STRAW_LINE);
-    }
-    let base = [0.74, 0.64, 0.39, 1.0];
-    p.line(l, rr, body, 0.8, base);
-    for &(c, w) in &rim {
-        p.disc(c, w, 0.8, base);
-    }
-    let mut r = crate::game::Rng::new(0x57A ^ s as u64);
-    for n in 0..230 {
-        let u = r.signed();
-        let v = r.signed() * (1.0 - u * u).sqrt();
-        let c = [cx + u * rx * 1.02, cy + v * ry * 1.0];
-        let a = 0.5 * r.signed();
-        let l = 3.0 + 5.0 * r.unit();
-        let d = [a.cos() * l, a.sin() * l * 0.6];
-        let col = match n % 4 {
-            0 => STRAW_DARK,
-            1 => [0.93, 0.87, 0.62, 1.0],
-            _ => STRAW,
-        };
-        p.line(
-            px([c[0] - d[0], c[1] - d[1]]),
-            px([c[0] + d[0], c[1] + d[1]]),
-            0.8 * k,
-            0.7,
-            col,
-        );
-    }
-}
-
-/// The avenue's two walls, seen from its end as the player looks along it to the court: sticks pushed into
-/// the floor in two parallel rows, curving in toward each other, the dark avenue between them; the far end
-/// of each wall in its own shade behind the near, the inner faces painted.
-pub fn walls(p: &mut Painter, g: &Game, s: usize, ppp: f64, ink: f32) {
-    let b = &g.bowers[s];
-    let seat = &b.seat;
-    let px = |q: [f64; 2]| {
-        let v = seat.to_screen(q);
-        [(v[0] * ppp) as f32, (v[1] * ppp) as f32]
-    };
-    let k = ppp as f32;
-    let [bx, by] = b.bower;
-    let mut r = crate::game::Rng::new(0xB0 ^ s as u64);
-    p.line(
-        px([bx - 26.0, by - 3.0]),
-        px([bx + 26.0, by - 3.0]),
-        10.0 * k,
-        7.0 * k,
-        SHADOW,
-    );
-    // the avenue seen down its length: dark, the court's straw showing at its far mouth
-    p.line(
-        px([bx, by]),
-        px([bx, by + 34.0]),
-        6.0 * k,
-        3.0 * k,
-        [0.13, 0.10, 0.07, 0.9],
-    );
-    p.disc(
-        px([bx, by + 30.0]),
-        3.5 * k,
-        2.0 * k,
-        [0.80, 0.70, 0.44, 0.8],
-    );
-    // far rows first, standing higher (further) and in shade
-    for row in (0..4).rev() {
-        let d = row as f64 / 3.0;
-        let lift = 9.0 * d;
-        let shade = 1.0 - 0.32 * d as f32;
-        for side in [-1.0, 1.0] {
-            for n in 0..10 {
-                let u = n as f64 / 9.0;
-                // a wall is a band of sticks from the avenue's edge outward
-                let x0 = bx + side * (8.0 + 17.0 * u + 1.5 * r.signed()) * (1.0 - 0.1 * d);
-                let tall = (64.0 - 20.0 * u + 7.0 * r.signed()) * (1.0 - 0.12 * d);
-                let bend = -side * (6.0 + 5.0 * (1.0 - u) + 2.0 * r.signed());
-                let a = px([x0, by + lift]);
-                let m = px([x0 + bend * 0.35, by + lift + tall * 0.55]);
-                let top = px([x0 + bend, by + lift + tall]);
-                let c = match (n + row) % 4 {
-                    1 => STICK_DARK,
-                    3 => [0.74, 0.64, 0.44, 1.0],
-                    _ => STICK,
-                };
-                let col = [c[0] * shade, c[1] * shade, c[2] * shade, 1.0];
-                let wide = (1.0 + 0.6 * r.unit()) as f32 * k;
-                p.line(a, m, wide + ink * k, 0.8, STICK_LINE);
-                p.line(m, top, wide * 0.85 + ink * k, 0.8, STICK_LINE);
-                p.line(a, m, wide, 0.8, col);
-                p.line(m, top, wide * 0.85, 0.8, col);
-                if u < 0.3 {
-                    // the inner face, painted with chewed matter and saliva
-                    p.line(a, m, wide * 0.6, 0.8, [0.27, 0.21, 0.16, 0.8]);
-                }
-            }
-        }
-    }
 }
 
 /// The count-in: three blue berries at the middle, one taken away each beat.

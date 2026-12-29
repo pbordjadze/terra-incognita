@@ -19,6 +19,7 @@
 pub mod ai;
 pub mod birds;
 pub mod cels;
+pub mod court;
 pub mod duel;
 pub mod floor;
 pub mod game;
@@ -187,7 +188,7 @@ impl Bowers {
         let p = &mut self.painter;
         let stage = self.duel.m.stage();
         for s in 0..2 {
-            cels::court(p, g, s, ppp);
+            court::court(p, g, s, ppp);
         }
         for it in &g.items {
             if matches!(it.at, At::Loose | At::Court(_)) {
@@ -195,7 +196,7 @@ impl Bowers {
             }
         }
         for s in 0..2 {
-            cels::walls(p, g, s, ppp, 0.7);
+            court::walls(p, g, s, ppp, 0.5);
         }
         let first_to = self.duel.m.rules().first_to;
         let shown = |s: usize| {
@@ -463,7 +464,7 @@ impl Toy for Bowers {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Satin bowerbirds in the Bunya Mountains lay blue things on the court of their bower, and steal them from each other's.",
-            "A male at home flies at a thief, who drops what he holds. Which court does the female visit? The one with the most blue.",
+            "A male at home flies at a thief, who drops what he holds. Which court does the female visit? The one with the most blue. Level, she waits for one to lead.",
             "The rules are above.",
             "Hold your half and drag: your bird, banded in your colour, follows. Lift, and he flies home to guard. Each round she chooses you is tied on your stake.",
         ]))

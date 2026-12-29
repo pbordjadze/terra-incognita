@@ -72,7 +72,7 @@ impl Game {
         let (along, across) = if h >= w { (0, 1) } else { (1, 0) };
         let span = self.size[along];
         let from_start = self.rng.unit() < 0.5;
-        let speed = 230.0 + 60.0 * self.rng.unit();
+        let speed = 170.0 + 50.0 * self.rng.unit();
         let dir = if from_start { 1.0 } else { -1.0 };
         let drop_x = span * drop;
         let mut p = [0.0; 2];

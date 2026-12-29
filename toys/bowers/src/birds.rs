@@ -34,7 +34,7 @@ pub struct Plumage {
 }
 
 pub const MALE: Plumage = Plumage {
-    line: [0.02, 0.02, 0.08, 1.0],
+    line: [0.05, 0.07, 0.22, 1.0],
     body: [0.09, 0.09, 0.24, 1.0],
     under: [0.04, 0.04, 0.12, 1.0],
     sheen: [0.20, 0.30, 0.68, 1.0],
@@ -51,7 +51,7 @@ pub const MALE: Plumage = Plumage {
 };
 
 pub const FEMALE: Plumage = Plumage {
-    line: [0.17, 0.17, 0.06, 1.0],
+    line: [0.36, 0.34, 0.16, 1.0],
     body: [0.91, 0.89, 0.74, 1.0],
     under: [0.72, 0.70, 0.52, 1.0],
     sheen: [0.42, 0.48, 0.21, 1.0],
@@ -68,7 +68,7 @@ pub const FEMALE: Plumage = Plumage {
 };
 
 const CRIMSON: Rgba = [0.82, 0.11, 0.13, 1.0];
-const CRIMSON_LINE: Rgba = [0.30, 0.02, 0.04, 1.0];
+const CRIMSON_LINE: Rgba = [0.44, 0.05, 0.07, 1.0];
 const CHEEK: Rgba = [0.38, 0.62, 1.0, 1.0];
 const ROSELLA_BLUE: Rgba = [0.17, 0.43, 0.88, 1.0];
 const NAVY: Rgba = [0.08, 0.20, 0.52, 1.0];
@@ -221,16 +221,25 @@ fn legs_and_tail(f: &mut Fig, pl: &Plumage, pose: &Pose, y: f32, band: Option<Rg
         [([-2.0, 9.0], [-3.0, 0.0]), ([3.0, 9.0], [4.0, 0.0])]
     };
     for (a, b) in legs {
-        f.line(up(a, y), up(b, y), 1.3, pl.legs);
+        f.line(up(a, y), up(b, y), 1.1, pl.legs);
         if !pose.flying {
-            f.line(up(b, y), up([b[0] + 3.5, b[1]], y), 0.9, pl.legs);
+            // the foot: three toes forward, one back, gripping the floor
+            for (dx, dy) in [(3.6, 0.0), (2.6, -0.9), (-2.2, 0.0)] {
+                f.line(up(b, y), up([b[0] + dx, b[1] + dy], y), 0.6, pl.legs);
+            }
         }
     }
     if let Some(c) = band {
+        // a field worker's bands, high on each shank: the player's colour over a narrow metal band
         for (a, b) in legs {
-            let m = [a[0] + (b[0] - a[0]) * 0.5, a[1] + (b[1] - a[1]) * 0.5];
-            let n = [a[0] + (b[0] - a[0]) * 0.8, a[1] + (b[1] - a[1]) * 0.8];
-            f.line(up(m, y), up(n, y), 2.2, c);
+            let at = |u: f32| [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+            f.line(up(at(0.18), y), up(at(0.42), y), 1.7, c);
+            f.line(
+                up(at(0.52), y),
+                up(at(0.6), y),
+                1.4,
+                [0.80, 0.82, 0.84, 1.0],
+            );
         }
     }
     let tail_up = if pose.stunned { 7.0 } else { 0.0 };
@@ -289,7 +298,7 @@ fn face(f: &mut Fig, pl: &Plumage, h: [f32; 2], y: f32) {
     f.line(up([-3.5, 19.8], y), up([3.5, 21.6], y), 0.7, pl.catch);
     f.disc([h[0] - 0.6, h[1] + 3.8], 0.9, pl.catch);
     f.disc([h[0] + 1.6, h[1] + 1.0], 2.3, pl.eye);
-    f.disc([h[0] + 1.9, h[1] + 1.0], 0.95, pl.line);
+    f.disc([h[0] + 1.9, h[1] + 1.0], 0.95, crate::cels::INK);
     f.disc([h[0] + 1.2, h[1] + 1.8], 0.5, [1.0, 1.0, 1.0, 1.0]);
     f.line(
         [h[0] + 4.6, h[1] - 1.5],
@@ -388,7 +397,7 @@ pub fn female(p: &mut Painter, pen: &Pen, drawing: u32, flying: bool) {
 pub fn rosella(p: &mut Painter, r: &Rosella, seat: &Seat, ppp: f64, drawing: u32) {
     let ahead = seat.to_local([r.p[0] + r.v[0], r.p[1] + r.v[1]])[0] - seat.to_local(r.p)[0];
     let face = if ahead >= 0.0 { 1.0 } else { -1.0 };
-    let pen = Pen::new(r.p, seat, ppp, 1.15, face).drawing(drawing);
+    let pen = Pen::new(r.p, seat, ppp, 1.45, face).drawing(drawing);
     // its shadow, cast well down the floor (toward the seat's own edge)
     let q = seat.to_local(r.p);
     let sh = Pen::new(
