@@ -15,7 +15,9 @@ fn fbm(p: vec2<f32>) -> f32 {
   return s;
 }
 
-fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
+fn backdrop(px: vec2<f32>, flat: vec2<f32>) -> vec4<f32> {
+  // the camera looks down across the ice at 30 degrees: a metre deep takes half a metre across
+  let world = vec2<f32>(flat.x, u.center.y + (flat.y - u.center.y) / 0.5);
   let w = normalize(u.p0.xy);
   let side = vec2<f32>(-w.y, w.x);
   let speed = u.p0.z;
