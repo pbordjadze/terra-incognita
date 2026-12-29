@@ -176,8 +176,10 @@ impl Toy for Checkers {
         let ppp = ctx.ppp.max(0.1);
         let mut table = Table::new(Rules::POOL);
         // it opens on a game the toy is already well into with itself, a man two steps from his crown
-        let opening: Vec<String> = OPENING.iter().map(|l| l.to_string()).collect();
+        let (last, before) = OPENING.split_last().unwrap_or((&"", &[]));
+        let opening: Vec<String> = before.iter().map(|l| l.to_string()).collect();
         table.restore_game(Rules::POOL, &opening);
+        table.open_with(last);
         Ok(Checkers {
             table,
             sound: sound::Sound::default(),
@@ -326,9 +328,9 @@ impl Toy for Checkers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Pool checkers as Vine City in Atlanta plays it, with soda caps. Black moves first; the lamp lights the end whose turn it is.",
-            "Men step forward and jump either way. A jump must be taken, to its end. A man on the far row is crowned with a second cap, and a king flies.",
-            "Lift a cap at your end and you play that side; the man in the hat plays the other. The more soda bottles by him, the better he plays: tap them.",
+            "Pool checkers as Vine City in Atlanta plays it, with soda caps. The lamp lights whose turn it is.",
+            "Men step forward and jump either way; a jump must be taken, to its end. A man on the far row is crowned with a second cap; kings fly.",
+            "Lift a cap at your end to play the man in the hat. Tap his soda bottles: the more, the better he plays.",
             "The rules are above: turn off the last two and it is straight checkers.",
         ]))
     }

@@ -438,7 +438,7 @@ impl Voice {
         let a = self.lo[0].low(low, 4500.0, sr);
         let banded = self.lo[1].low(a, 4500.0, sr) + side * 0.5;
         // a cutting stylus's soft limit
-        let y = (banded * 2.4).tanh() * 0.5 + surface;
+        let y = (banded * 2.4).tanh() * 0.58 + surface;
         [y + side * 0.2, y - side * 0.2]
     }
 }

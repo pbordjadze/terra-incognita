@@ -103,6 +103,16 @@ impl Layout {
         ((long - 8.0 * self.sq) * 0.5 / self.sq).max(0.0)
     }
 
+    /// Caps in a row of a pile: six where the margin is deep, four on a shallow one (an iPad), leaving the
+    /// middle of the player's end for the toy's player.
+    pub fn per_row(&self) -> usize {
+        if self.margin() < 3.5 {
+            4
+        } else {
+            6
+        }
+    }
+
     /// Where a side's pile of taken caps lies (the board's frame): in that player's margin, toward their
     /// left hand. White's player sits past row 7 (v > 4), Black's past row 0.
     pub fn pile(&self, side: Side, k: usize) -> [f64; 2] {
@@ -111,8 +121,9 @@ impl Layout {
             ((x.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) as f64 / (1u64 << 24) as f64) - 0.5
         };
         let kk = k as u64;
-        let i = (k % 6) as f64;
-        let j = (k / 6) as f64;
+        let per = self.per_row();
+        let i = (k % per) as f64;
+        let j = (k / per) as f64;
         let deep = (self.margin() * 0.5).clamp(0.6, 2.2);
         let u = -3.2 + i * 0.62 + h(kk * 3 + 1) * 0.22;
         let v = 4.0 + deep * 0.55 + j * 0.5 + h(kk * 5 + 2) * 0.2;
@@ -126,7 +137,7 @@ impl Layout {
     /// Where a side's soda bottles stand: in its margin, at its player's right hand.
     pub fn bottles(&self, side: Side) -> [f64; 2] {
         let deep = (self.margin() * 0.5).clamp(0.6, 2.2);
-        let b = [2.9, 4.0 + deep * 0.62];
+        let b = [2.9, (4.0 + deep * 0.62).max(5.1)];
         match side {
             Side::White => b,
             Side::Black => [-b[0], -b[1]],

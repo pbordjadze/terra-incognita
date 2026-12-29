@@ -133,13 +133,22 @@ As built, the long way:
   rim), a crowned cap's second cap below it, a held cap's hatched shadow, the soda bottles (cut out white
   from the black table, as a cutter shows a thing in light), the taken caps' piles, a person's marks (a
   movable cap's square cleared, a ring where a lifted cap may land, two cuts across a cap a half-made jump
-  has taken), and a row of teeth along the frame on the side to move.
+  has taken).
+- **Whose turn, and who plays.** A lamp hangs over the table: at the end of the side to move the grain is cut
+  wide, so that end prints mostly paper with a few dark streaks, as a cutter shows light by clearing more of
+  the block; the other end stays inked. At a game's end the winner's end stays lit, the loser's goes dark,
+  the winner's caps hop and his taken caps are laid out in rows, one by one, to be counted. The toy plays a
+  side as a man at that end, seen from above as Woodruff cut the people of Atlanta's streets: a coat left
+  standing in ink with its folds gouged, a felt hat with its brim cleared, hands cleared to the paper with
+  the fingers' gaps left standing. He reaches with the hand on the cap's side, carries the cap, and goes
+  back to rest; his soda bottles stand at his right. A person who takes his side sends him off the sheet;
+  when the side is left alone he sits back down.
 - **The printing.** Twelve prints a second (four with Reduce Motion), each pulled anew: the block laid a
   little differently on the paper (the register, up to about a point and a half), the edges never quite where
   the cut was (hand burnishing), a brayer's faint bands and starved specks (salt), on a new sheet of cream
   mulberry paper with its own long fibres. Black ink, a warm black, thinner where fibres stand through it.
 - **Invented:** the motion itself (Woodruff's prints are stills; here a print is a frame), the soda caps'
-  and bottles' designs (no brand), the hatching angles, the knots.
+  and bottles' designs (no brand), the hatching angles, the knots, the lamp, and the player (no one real).
 
 ## The sound
 
@@ -165,7 +174,8 @@ As built (`sound.rs`), synthesised live from the game, nothing recorded:
   course two strings, the low four an octave apart and the top two in unison, a little apart in tune. Each
   move plucks a note on E's blues scale chosen by the column it lands on, White's on the treble, Black's on the
   bass; a jump a semitone up (a hammered blue note); a win a blues turnaround (a line falling by half steps
-  under the high E, then B7), a draw a soft E chord. Invented: the mapping from moves to notes.
+  under the high E, then B7), a draw a soft E chord. Under each move the thumb's alternating bass, the low
+  E and then its octave, as a Piedmont picker keeps it going. Invented: the mapping from moves to notes.
 - **The record:** everything through a 78's band, about 120 Hz to 4.5 kHz (electrical recording's reach in
   the late 1920s, an approximation not measured from a Victor side), a soft limit as a cutting stylus
   overloads, the shellac's hiss and crackle, a tick once a turn at 78 rpm, the turntable's slight wow.

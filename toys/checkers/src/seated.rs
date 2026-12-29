@@ -177,9 +177,10 @@ pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
 /// Where the winner's `k`th taken cap lies once counted out: in tidy rows of six before him.
 pub fn counted(lay: &Layout, side: Side, k: usize) -> [f64; 2] {
     let deep = (lay.margin() * 0.5).clamp(0.6, 2.2);
+    let per = lay.per_row();
     let p = [
-        -3.1 + (k % 6) as f64 * 0.8,
-        4.0 + deep * 0.4 + (k / 6) as f64 * 0.82,
+        -3.1 + (k % per) as f64 * if per == 6 { 0.8 } else { 0.62 },
+        4.0 + deep * 0.4 + (k / per) as f64 * 0.82,
     ];
     mine(side, p)
 }

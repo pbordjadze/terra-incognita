@@ -463,6 +463,15 @@ impl Table {
         }
     }
 
+    /// The toy's next move already chosen and its hand on the cap as the toy opens, so it moves at once.
+    pub fn open_with(&mut self, line: &str) {
+        if let Some(m) = self.game.from_line(line) {
+            self.pending = Some(m);
+            self.pending_t = self.t - REACH;
+            self.turn_t = self.t - PAUSE;
+        }
+    }
+
     /// Who plays `side` from `t`.
     fn sit(&mut self, side: Side, who: Who, t: f64) {
         if self.who[side.index()] != who {

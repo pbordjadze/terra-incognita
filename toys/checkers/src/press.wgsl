@@ -72,8 +72,8 @@ fn block(b: vec2<f32>, px_sq: f32) -> f32 {
   let g = fract(y / 0.15);
   // the lamp over the table lights the end of the side to move (p1.z White's, p1.w Black's): there the
   // gouge cleared the grain wide, so that end prints mostly paper, its grain a few dark streaks
-  let light = select(u.p1.w, u.p1.z, b.y > 0.0);
-  let pool = light * (1.0 - smoothstep(4.5, 8.5, length(vec2<f32>(b.x * 0.45, abs(b.y) - 4.3))));
+  let light = mix(u.p1.w, u.p1.z, smoothstep(-2.5, 2.5, b.y));
+  let pool = light * (1.0 - smoothstep(4.5, 8.5, length(vec2<f32>(b.x * 0.45, max(abs(b.y) - 4.3, 0.0)))));
   let row = floor(y / 0.15);
   let thick0 = 0.06 + 0.32 * noise2(vec2<f32>(b.x * 1.3, row * 0.77));
   let thick = mix(thick0, 0.7 + 0.22 * noise2(vec2<f32>(b.x * 0.9, row * 1.31 + 2.0)), pool);
