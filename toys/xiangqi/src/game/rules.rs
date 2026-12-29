@@ -110,6 +110,11 @@ impl Game {
         Some(g)
     }
 
+    /// The hash of the position the game began from.
+    pub fn start_hash(&self) -> u64 {
+        self.start_hash
+    }
+
     /// The moves so far as ICCS, space-separated.
     pub fn lines(&self) -> String {
         let v: Vec<String> = self.plies.iter().map(|p| p.mv.to_line()).collect();
