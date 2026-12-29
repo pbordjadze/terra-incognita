@@ -409,6 +409,8 @@ impl Moves {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Game {
     pub first: u8,
+    /// Where it began: the opening, or a position set out to show a rule.
+    pub start: Board,
     pub moves: Vec<Move>,
     pub rules: Rules,
     #[serde(skip)]
@@ -421,9 +423,14 @@ pub struct Game {
 
 impl Game {
     pub fn new(first: u8, rules: Rules) -> Game {
-        let b = Board::start(first);
+        Game::from(Board::start(first), rules)
+    }
+
+    /// A game from a position (one that could be a position of the game: `Board::whole`).
+    pub fn from(b: Board, rules: Rules) -> Game {
         Game {
-            first: first & 1,
+            first: b.to_move,
+            start: b,
             moves: Vec::new(),
             rules,
             board: Some(b),
@@ -434,7 +441,7 @@ impl Game {
 
     /// The position now.
     pub fn board(&self) -> Board {
-        self.board.unwrap_or_else(|| Board::start(self.first))
+        self.board.unwrap_or(self.start)
     }
 
     /// How the game stands, going round in circles included.
@@ -484,7 +491,15 @@ impl Game {
     /// A game given back from its first player, rules and move list, each move checked; None if any isn't
     /// legal where it is played.
     pub fn replay(first: u8, rules: Rules, lines: &str) -> Option<Game> {
-        let mut g = Game::new(first, rules);
+        Game::replay_from(Board::start(first), rules, lines)
+    }
+
+    /// The same from a position of the game (refused if it isn't one).
+    pub fn replay_from(start: Board, rules: Rules, lines: &str) -> Option<Game> {
+        if !start.whole() || start.houses.iter().any(|&h| h > SEEDS) {
+            return None;
+        }
+        let mut g = Game::from(start, rules);
         for l in lines.split_whitespace() {
             let m = Move::from_line(l, &g.board(), &g.rules)?;
             g.play(m)?;

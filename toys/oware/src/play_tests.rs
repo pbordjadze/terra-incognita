@@ -138,3 +138,52 @@ fn the_shown_board_is_the_game_once_a_sowing_settles() {
         assert_eq!(all, 48);
     }
 }
+
+#[test]
+fn each_lesson_is_a_whole_position_that_shows_its_rule() {
+    for (i, &(houses, stores, with, without)) in LESSONS.iter().enumerate() {
+        let b = Board {
+            houses,
+            stores,
+            to_move: 0,
+        };
+        assert!(b.whole(), "lesson {i}");
+        let on = Rules::ABAPA;
+        let mut off = Rules::ABAPA;
+        match i {
+            0 => off.skip_origin = false,
+            1 => off.chain = false,
+            2 => off.grand_slam_forfeit = false,
+            _ => off.feeding = false,
+        }
+        assert!(b.legal(&on).contains(&with));
+        assert!(b.legal(&off).contains(&without));
+        let a = b.sow(with, &on).0;
+        let z = b.sow(without, &off).0;
+        assert_ne!(a, z, "lesson {i} shows nothing");
+    }
+    // the feeding lesson's move is the only one allowed with the rule on
+    let (h, s, m, _) = LESSONS[3];
+    let b = Board {
+        houses: h,
+        stores: s,
+        to_move: 0,
+    };
+    assert_eq!(
+        b.legal(&Rules::ABAPA).iter().copied().collect::<Vec<_>>(),
+        vec![m]
+    );
+}
+
+#[test]
+fn a_switched_rule_sets_out_its_lesson_and_plays_it() {
+    let mut tb = Table::new(Rules::ABAPA);
+    let t = run(&mut tb, 0.0, 2.0);
+    let mut r = Rules::ABAPA;
+    r.chain = false;
+    tb.set_rules(r);
+    tb.lesson(1, false);
+    run(&mut tb, t, 4.0);
+    assert_eq!(tb.game.moves.first(), Some(&Move(5)));
+    assert_eq!(tb.game.board().stores[0], 13);
+}

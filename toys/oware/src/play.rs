@@ -111,7 +111,7 @@ pub struct Lift {
 /// What a save keeps.
 #[derive(Serialize, Deserialize)]
 struct Saved {
-    first: u8,
+    start: Board,
     lines: String,
     rules: Rules,
     human: [bool; 2],
@@ -141,7 +141,42 @@ pub struct Table {
     pub events: Vec<Ev>,
     t: f64,
     seed: u64,
+    /// A move the toy is to play next, whatever it thinks (a rule being shown).
+    forced: Option<Move>,
 }
+
+/// Positions that show each rule at work, and the move that shows it (with the rule on, and off): south to
+/// move, every one 48 seeds.
+pub const LESSONS: [([u8; 12], [u8; 2], Move, Move); 4] = [
+    // a house of thirteen: its sowing passes over the emptied house, or drops a seed back in it
+    (
+        [1, 2, 0, 1, 0, 13, 3, 2, 4, 1, 2, 3],
+        [8, 8],
+        Move(5),
+        Move(5),
+    ),
+    // three seeds making 2, 2 and 3: all three houses taken, or the last alone
+    (
+        [2, 3, 1, 2, 0, 3, 1, 1, 2, 4, 4, 4],
+        [10, 11],
+        Move(5),
+        Move(5),
+    ),
+    // a capture of every seed north has: given up, or taken
+    (
+        [1, 2, 0, 3, 0, 2, 1, 2, 0, 0, 0, 0],
+        [18, 19],
+        Move(5),
+        Move(5),
+    ),
+    // north has none: only the house that reaches them may be sown, or one that doesn't, and it ends
+    (
+        [3, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+        [20, 20],
+        Move(2),
+        Move(0),
+    ),
+];
 
 /// Seconds a seed takes to fall, at most (a long sowing goes faster).
 const DROP: f64 = 0.17;
@@ -179,6 +214,7 @@ impl Table {
             events: Vec::new(),
             t: 0.0,
             seed: 0x5EED,
+            forced: None,
         }
     }
 
@@ -212,6 +248,7 @@ impl Table {
     /// A fresh game, `first` to move.
     fn begin(&mut self, first: u8) {
         self.game = Game::new(first, self.rules);
+        self.forced = None;
         self.shown = Shown::of(&self.game.board());
         self.steps.clear();
         self.search = None;
@@ -232,6 +269,31 @@ impl Table {
         self.game.rules = rules;
         self.search = None;
         self.lift = None;
+    }
+
+    /// Rule `i` was switched while the toy plays itself: it sets out a position where the rule acts and
+    /// plays the move that shows it.
+    pub fn lesson(&mut self, i: usize, on: bool) {
+        let Some(&(houses, stores, with, without)) = LESSONS.get(i) else {
+            return;
+        };
+        if !self.alone() {
+            return;
+        }
+        let b = Board {
+            houses,
+            stores,
+            to_move: 0,
+        };
+        self.game = Game::from(b, self.rules);
+        self.shown = Shown::of(&b);
+        self.steps.clear();
+        self.search = None;
+        self.lift = None;
+        self.over_at = None;
+        self.ready_at = self.t + 1.2;
+        self.forced = Some(if on { with } else { without });
+        self.events.push(Ev::Begin);
     }
 
     /// A finger came down at `spot` in `seat`'s half at `t`.
@@ -382,6 +444,15 @@ impl Table {
     }
 
     fn think(&mut self, b: Board, slice: u32) {
+        if let Some(m) = self.forced {
+            if !self.busy() && self.t >= self.ready_at {
+                self.forced = None;
+                if b.legal(&self.rules).contains(&m) {
+                    self.play(m);
+                }
+            }
+            return;
+        }
         let strength = self.strength(b.to_move);
         if self.search.is_none() {
             self.seed = self
@@ -502,7 +573,7 @@ impl Table {
     /// The table as a save.
     pub fn save(&self) -> String {
         let s = Saved {
-            first: self.game.first,
+            start: self.game.start,
             lines: self.game.to_lines(),
             rules: self.rules,
             human: self.human,
@@ -521,7 +592,7 @@ impl Table {
         if s.lines.len() > 20_000 || s.wise.iter().any(|&w| w >= STRENGTHS.len()) {
             return;
         }
-        let Some(game) = Game::replay(s.first, rules, &s.lines) else {
+        let Some(game) = Game::replay_from(s.start, rules, &s.lines) else {
             return;
         };
         let Some(m) = Match::restored(&s.m) else {

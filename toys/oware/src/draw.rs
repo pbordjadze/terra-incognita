@@ -237,7 +237,18 @@ pub fn game(p: &mut Printer, l: &Layout, tb: &Table, t: f64) {
             let turn = (hash(h as u64, k as u64) % 628) as f64 / 100.0;
             if lifted == Some(h) {
                 // held up: only the dent where each seed lay
-                p.dry(stamps::SEED, at, size * 1.05, turn, 0.8);
+                p.dry(stamps::SEED, at, size * 1.05, turn, 1.0);
+                p.stamp(
+                    stamps::SEED,
+                    Press {
+                        at,
+                        size: size * 0.8,
+                        turn,
+                        dye: 0.1,
+                        wet: 0.0,
+                        id: hash(h as u64 * 64 + k as u64, 6),
+                    },
+                );
             } else {
                 // the seed that just fell is the wettest
                 let w = if k + 1 == n { w } else { w * 0.4 };
@@ -271,27 +282,62 @@ pub fn game(p: &mut Printer, l: &Layout, tb: &Table, t: f64) {
         hand(p, l, s.over, s.hand as usize);
     }
     turn_marks(p, l, tb);
-    if let (Some(h), Some(sw)) = (lifted, preview) {
-        // where the lifted seeds would go: a small print in each house they reach, a ring round the last
-        for (i, &d) in sw.drops.iter().enumerate() {
-            let (o, _) = seed_spot(l, d, 30 + i, 40);
-            let mid = l.house(d);
-            let at = [mid[0] + o[0] * 0.3, mid[1] - 0.38 * l.u * side_sign(d)];
-            p.dry(stamps::DIAMOND, at, 0.05 * l.u, 0.0, 0.9);
-        }
-        if let Some(&last) = sw.drops.last() {
-            p.dry(stamps::ADINKRAHENE, l.house(last), 0.45 * l.u, 0.0, 1.0);
-        }
-        for &(c, _) in &sw.captured {
-            p.dry(
-                &[Cut::Ring([0.0, 0.0], 0.9, 0.12)],
-                l.house(c),
-                0.36 * l.u,
-                0.0,
-                1.0,
-            );
-        }
-        let _ = h;
+    if let (Some(_), Some(sw)) = (lifted, preview) {
+        path(p, l, &sw);
+    }
+}
+
+/// Where a lifted house's seeds would go: a light print in each house they reach, a ring round the last
+/// and round each it would capture.
+fn path(p: &mut Printer, l: &Layout, sw: &crate::game::Sowing) {
+    // where the lifted seeds would go: a light print in each house they reach, a ring round the last
+    for (i, &d) in sw.drops.iter().enumerate() {
+        let mid = l.house(d);
+        let lap = (i / 11) as f64;
+        let at = [
+            mid[0] + lap * 0.14 * l.u,
+            mid[1] + 0.36 * l.u * side_sign(d),
+        ];
+        p.stamp(
+            stamps::DIAMOND,
+            Press {
+                at,
+                size: 0.075 * l.u,
+                turn: 0.0,
+                dye: 0.7,
+                wet: 0.0,
+                id: hash(i as u64, 0xFA7),
+            },
+        );
+    }
+    if let Some(&last) = sw.drops.last() {
+        let ring = [Cut::Ring([0.0, 0.0], 0.9, 0.05)];
+        p.stamp(
+            &ring,
+            Press {
+                at: l.house(last),
+                size: 0.47 * l.u,
+                turn: 0.0,
+                dye: 0.55,
+                wet: 0.0,
+                id: 0x1A57,
+            },
+        );
+        p.dry(stamps::ADINKRAHENE, l.house(last), 0.4 * l.u, 0.0, 1.0);
+    }
+    for &(c, _) in &sw.captured {
+        let ring = [Cut::Ring([0.0, 0.0], 0.9, 0.05)];
+        p.stamp(
+            &ring,
+            Press {
+                at: l.house(c),
+                size: 0.4 * l.u,
+                turn: 0.0,
+                dye: 0.55,
+                wet: 0.0,
+                id: 0xCA7 + c as u64,
+            },
+        );
     }
 }
 
@@ -319,7 +365,7 @@ fn hand(p: &mut Printer, l: &Layout, over: usize, n: usize) {
                 at,
                 size: size * 0.9,
                 turn,
-                dye: 0.14,
+                dye: 0.55,
                 wet: 0.0,
                 id: hash(k as u64, 0x4A4D),
             },

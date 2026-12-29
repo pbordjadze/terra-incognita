@@ -1,0 +1,1 @@
+{"_": "The toy's strength: after a touch takes the near side, the far side's square of mate masie is tapped, two, three, one.", "size": [1170, 2532], "ppp": 3, "seconds": 6, "fps": 20, "events": [{"t": 0.8, "tap": "house-5"}, {"t": 2.0, "tap": "wise-1"}, {"t": 3.5, "tap": "wise-1"}], "shots": [{"t": 1.8, "name": "two"}, {"t": 3.0, "name": "three"}, {"t": 5.0, "name": "one"}]}

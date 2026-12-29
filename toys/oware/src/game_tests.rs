@@ -321,3 +321,14 @@ fn a_played_move_that_isnt_legal_does_nothing() {
     assert!(g.play(Move(0)).is_none());
     assert!(g.play(Move(5)).is_some());
 }
+
+#[test]
+fn a_game_from_a_position_restores_from_it_and_a_false_one_is_refused() {
+    let b = board([3, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0], [20, 20]);
+    let mut g = Game::from(b, Rules::ABAPA);
+    g.play(Move(2)).unwrap();
+    let back = Game::replay_from(b, Rules::ABAPA, &g.to_lines()).unwrap();
+    assert_eq!(back.board(), g.board());
+    let bad = board([3, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0], [20, 21]);
+    assert!(Game::replay_from(bad, Rules::ABAPA, "").is_none());
+}

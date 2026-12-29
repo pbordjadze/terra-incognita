@@ -165,8 +165,9 @@ impl String_ {
         self.at = 0;
         self.last = 0.0;
         self.damp = 0.5;
-        // the longer the string the longer it rings
-        self.loss = 1.0 - 0.9 / (freq * 0.9);
+        // a nylon-strung guitar's notes die in two or three seconds, the bass a little longer
+        let t60 = if freq < 160.0 { 3.0 } else { 2.0 };
+        self.loss = (-6.9 / (freq * t60)).exp();
         self.pan = pan;
         self.age = 0;
     }
@@ -473,9 +474,9 @@ impl Synth for Voice {
             }
             self.surface = rest(self.surface * (1.0 - 1.0 / (2.5 * sr)));
             let hiss = self.noise.white() * 0.004 * self.surface;
-            l += (rec[0] + hiss) * 0.9;
-            r += (rec[1] + hiss) * 0.9;
-            put(frame, (l * 0.7).tanh(), (r * 0.7).tanh());
+            l = l * 1.9 + (rec[0] * 2.6 + hiss);
+            r = r * 1.9 + (rec[1] * 2.6 + hiss);
+            put(frame, (l * 0.8).tanh(), (r * 0.8).tanh());
         }
     }
 }
