@@ -55,7 +55,7 @@ def start():
         "fps": 16,
         "events": events,
         "film": {"from": 0.0, "to": round(end, 2), "every": 0.0625},
-        "shots": [3.0, 12.0, 20.0, round(caught + 0.3, 2), round(caught + 1.6, 2)],
+        "shots": [3.0, 9.25, 20.13, round(caught + 0.3, 2), round(caught + 1.6, 2)],
         "audio": True,
         "strict_taps": False,
     }

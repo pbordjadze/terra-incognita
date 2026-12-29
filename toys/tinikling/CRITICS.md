@@ -18,3 +18,31 @@ verdicts before it. Under each verdict, what the maker changed.
   the top tempo.
 - **Also:** the side crowd's stick legs; the near clapper's splayed legs; the plaza is bare between the dance
   and the crowd.
+
+## Round 1 (a fresh critic, from the film and stills)
+
+- **Verdict (ship: no):** a charming pencil fiesta, hand-drawn, not filtered. Weakest: the poles read as a
+  tall ladder seen from above while the dancer stands up; the far clapper's arms and the rails ran over her
+  and his head sat on hers, so she looked caged, and a newcomer couldn't see her feet against the gap.
+  Then: the clap unmistakable; a mark at the feet for every clean step; left and right readable; hold the
+  miss longer and make the restart obvious; a quiz line and a brochure line in the words; each step's note
+  not audible over the strings; the best's star unclear.
+- **Fixed, the weakest first:** the dance is turned on the plaza (its far end off to the right) and its
+  ground seen lower than the crowd's, so the poles lie on the ground at her ankles, the near clapper
+  kneels at the lower left and the far one at the upper right, clear of her; the poles are shaded along
+  their length (the across-hatching read as a ruler's ticks), the blocks have a face. The clap: the bamboo
+  bows where they meet and a big smack of strokes and dust jumps off it at the middle and both ends. Every
+  step now lands as an event: a new drawing at once (not at the next sixteenth), held 0.09 s (0.13 for a
+  perfect) with the frame jolted once in the gate, a burst of strokes thrown off her foot, and the note she
+  played drawn rising out of it (two beamed for a perfect step, one for a good, a crooked wilting one for a
+  rough). The score: every clean bar is a tally cut big in the dust below the dance, five to a gate, the
+  newest thick with its dust; the best round's tallies are ghosted ahead with a star after the last, so the
+  mark to beat is in sight from the first bar (the flags still hang overhead). Footprints, faint and
+  darkening as the beat nears, show where the next step lands: in the gap, or out on the far side on three.
+  The caught ankle is nursed 2.4 s (was 1.7), the knock's star beside her ankle, not over it; resting, she
+  waves the next round in. Sound: the guitar's chords and bass lower, every step's foot and note louder, a
+  perfect step's note doubled an octave up, a rough one slips a semitone sour; the clap louder than the
+  ground strikes. Words: the quiz folded into the demo, the cathedral cut, "The rules are above." last.
+- **Left:** "shade the foot that should move next": the footprints show where to land, and which half of the
+  screen is taken is only which foot she lands on, never wrong, so shading a foot would teach a rule the
+  game doesn't have. The far crowd and the strings are unchanged.
