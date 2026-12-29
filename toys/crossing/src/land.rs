@@ -90,8 +90,8 @@ fn thinly(pen: &mut Pen, k: f32, paint: impl FnOnce(&mut Pen)) {
 }
 
 /// How thickly the ground is laid back over each part a frame (12 a second).
-const PLAIN_BACK: f32 = 0.05;
-const RIVER_BACK: f32 = 0.15;
+const PLAIN_BACK: f32 = 0.035;
+const RIVER_BACK: f32 = 0.1;
 const BANK_BACK: f32 = 0.006;
 
 fn clouds(pen: &mut Pen, v: &View) {

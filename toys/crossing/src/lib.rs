@@ -245,7 +245,7 @@ impl Crossing {
 }
 
 /// How much of last frame's animal the ground painted over it covers.
-const GHOST_OUT: f32 = 0.8;
+const GHOST_OUT: f32 = 0.7;
 /// The most strokes kept to paint out, and the most strangers' animals marked at once.
 const MOST_GHOSTS: usize = 9_000;
 const MOST_MARKED: usize = 20;
