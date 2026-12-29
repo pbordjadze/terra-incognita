@@ -44,6 +44,12 @@ How the toy follows these (`pack.rs`, `voice.rs`):
   numbers are not.
 - Howls are kept within 190–760 Hz, inside the measured range.
 - The answer comes a few seconds after the chorus ends, not after 40 s: compressed for play.
+- As the chorus sounds bigger, wolves of the pack across come out onto the far shore to listen (Harrington
+  and Mech: the alpha males approached); a chorus that draws no answer sees them slip back. How many per
+  voice is ours.
+- The place's wolves howl only with the players: once anyone plays, a place's wolf sings only while a
+  player's wolf has sounded in the last 1.5 s, and a round no player howled in draws no answer (the
+  opening, before anyone plays, draws a lone wolf). Ours, so that trying beats doing nothing.
 - With the naturalist: alone, or before phones join, a human howls first (rising to its note and over,
   then down) and the place's wolves sing with your finger.
 
@@ -53,29 +59,56 @@ road.
 
 ## The look: Theodore Ushev's encaustic, The Physics of Sorrow (NFB, 2019)
 
-- Cartoon Brew's "How they did it" on the film, and Skwigly's interview with Ushev, in his own words:
-  the film was painted in encaustic, hot wax with pigment, on a temperature-controlled "pancake
-  electrical plate", with a soft brush, bleached wax and damar gum; the background in gouache and crayon
-  covered with heat-resistant palm (carnauba) wax, the top layer beeswax mixed with paraffin, the moving
-  figures in low-melt liquid wax with pigments; each image is melted with a heat gun and the next painted
-  over it: "You have a drawing, then you completely destroy it", about "six seconds of film per day".
-- The NFB's page for the film (https://www.nfb.ca/film/physics-of-sorrow/) and its press kit
-  (https://mediaspace.nfb.ca/epk/the-physics-of-sorrow/): director Theodore Ushev, 2019, the NFB in
-  Montreal; sound design by Olivier Calvert.
+Fetched again on December 29, 2026 (round two, after a critic found round one's look a filter: clean
+glowing lines on a navy night). Quoted from the fetch, or said to be paraphrased.
 
-How the toy follows these (`wax.rs` and its shaders):
+- Skwigly's interview with Ushev (https://www.skwigly.co.uk/theodore-ushev-physics-sorrow/), in his
+  words: the old encaustic painters "heated beeswax until it turned into a liquid, mixed it with
+  pigments, painted on wood while it was still hot"; his rig was "a pancake electrical plate (with
+  controllable temperature)", "It's all about the temperature that heats the wax"; "You have a drawing,
+  then you completely destroy it so you can create the next "frame."", "The wax melts in its own way, you
+  control the movement and let it dry, then melt it again"; "you paint very fast, with a soft brush, with
+  different mediums, bleached wax, damar gum"; "experimenting with carnauba palm wax, which raises the
+  melting temperature"; "After a few months, I was able to animate six seconds of film per day."
+- The NFB's press kit (https://mediaspace.nfb.ca/epk/the-physics-of-sorrow/): "the first fully animated
+  film made using the encaustic-painting technique"; Ushev "mixed slightly bleached beeswax with
+  pigments. "It was an old recipe that my father gave me""; "He then painted the ingredients onto paper and
+  let it dry out. "After that," adds Ushev, "I make it hot so that it becomes liquefied. Then I can change
+  the movement and colours. It's very physically demanding. You have to paint very fast because the hot
+  wax dries out quite quickly.""; and, of the recipe, "I was then able to paint 50 frames a day, with great
+  detail in every image." (The kit's 50 frames a day and Skwigly's six seconds a day disagree; the toy
+  claims neither.) Its five production stills, looked at: figures blocked in near-black and umber with
+  lights laid in thick cream and Naples yellow, edges dragged dry and broken, hair and folds cut into the
+  wax; grounds of warm red, orange and ochre washes seen soft through wax, or near-black scumbled with red.
+- Cartoon Brew's "How they did it" (https://www.cartoonbrew.com/shorts/how-they-did-it-inventing-a-new-animation-technique-for-the-physics-of-sorrow-180044.html),
+  paraphrased from the fetch (its tool quoted only fragments): he invented "the recipe for the paints,
+  the brushes, the hot plate temperature"; industrial paints failed; he imagined changing each image with
+  a heat gun, repainting the next and melting it again; the backgrounds in gouache and crayons under
+  heat-resistant palm wax, the upper layer beeswax and paraffin, the figures in a liquid wax needing less
+  heat, so only the moving figures change; "Stop-motion paintings."
 
-- The ground is painted once, as gouache and crayon (`ground.wgsl`): sky, hills and spruce, the lake and
-  the moon's road, the granite point, the crowd and the naturalist as dark gouache shapes.
-- Twelve times a second the wax board is melted (`melt.wgsl`: it runs and blurs a little, about a third
-  kept, the ghost of the last drawing showing under the next), then the moving figures are dabbed into it
-  stroke by stroke (`dab.wgsl`: a ragged brush with bristle streaks and wax piled at its edges).
-- The two are laid together under a palm-wax glaze (`compose.wgsl`): the ground seen diffused through the
-  wax, the wax's own relief catching a lamp, and thicker wax covering more. On a phone its words are
-  scratched through the wax (sgraffito), from a sheet set in Libertinus (`tools/toys/howl/words.py`).
+How the toy follows these, frame by frame (`wax.rs` and its shaders, `wolf.rs`, `mark.rs`, `scene.rs`):
 
-Invented: the glaze's tint, the lamp, the strokes' shapes and every figure; the wolves, the crowd and the
-night are ours, not Ushev's.
+1. The ground, once (`ground.wgsl`): gouache and crayon in the stills' earths, not blue: an umber-black
+   sky warming to Venetian red at the hills, laid in broad flat strokes of a wide brush; the moon cream,
+   its glow ochre; crayon dragged over it; the lake the sky mirrored in level strokes; the granite point
+   umber with ochre crayon where the moon catches it; the crowd a single row of soft dark heads.
+2. The palm wax over it (`compose.wgsl`): the ground seen diffused and warmed through a milky coat with
+   its brush's ridges.
+3. Twelve times a second, the heat gun (`melt.wgsl`): the last frame's figures pushed along a steady,
+   swirling air, spread, thin wax lifted and thick wax kept, so each frame is painted into the smeared
+   remains of the last; harder over the frame where the answer comes.
+4. The figures painted into it fast (`dab.wgsl`): each wolf blocked in dark with a loaded soft brush, the
+   half-light scumbled dry over it, the moonlight laid last in thick cream (strokes with ragged ends where
+   the wax set, piled edges and a dry brush skipping the tooth), then
+5. scraped (`dab.wgsl` drawn as an eraser): the ruff's and flank's fur, a howling wolf's open jaw, and
+   each player's number cut through its daub of pigment.
+6. The camera's look (`compose.wgsl`): the wax's thickness as relief under a copy stand's lamp.
+
+Invented: the night's palette mapped onto the stills' (the film has no such scene), the glaze's tint, the
+lamp, the heat gun's air, every stroke's shape and every figure; the wolves, the crowd, the howls'
+ribbons (each howl's pitch drawn as a line, read like a sonogram's trace) and the players' marks are
+ours, not Ushev's.
 
 ## The sound
 
@@ -89,6 +122,8 @@ night as a sound designer builds it now, every part made live from the simulatio
   wind in the pines, a cricket, and now and then a loon's wail.
 - A phone sounds only its own wolf (the howl comes out of the phone, so the room is the chorus); when its
   note sits on another wolf's, it beats against that note, and the phone buzzes. The screen sounds the
-  world: the lake, the place's wolves, the naturalist and the pack across, never a phone's wolf.
+  world: the lake, the place's wolves, the naturalist and the pack across (nearer and louder now), and
+  of the phones' wolves only the lake's echo, darkened and 420 ms late off the far shore, never the howl
+  itself.
 
 Invented: every voice's recipe, the reverb, the echo time and the ambience.
