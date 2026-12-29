@@ -1,12 +1,15 @@
 //! The sheet under the camera, as Eggeling and Niemeyer laid theirs: a black sheet of paper with shapes
-//! cut out of it, lit from behind so the cuts are lines of light, and cut-outs of tin foil laid on it,
-//! lit from the front. Here the foil is the bamboo and the wrens; the cuts are the song, drawn along the
-//! film's diagonal, her phrases on one side and his on the other, each as its pitch goes, so that a duet
-//! sung on time is one unbroken line crossing the diagonal, and a phrase missed leaves a hole.
+//! cut out of it, lit from behind so the cuts are lines and forms of light, and cut-outs of tin foil laid
+//! on it, lit from the front. Here the foil is the bamboo, laid back and dark; the wrens are cut from the
+//! paper (`wren.rs`); the song is cut along the film's diagonal, her phrases on one side and his on the
+//! other, each as its pitch goes, so that a duet sung on time is one unbroken line crossing the diagonal,
+//! and a phrase missed leaves a hole. Her phrases are sails, solid down to the diagonal; his are harps,
+//! strings from the diagonal up to his line: two of the film's own kinds of form, one for each part.
 //!
 //! The layer's channels are what lies there, not colours: red the light through a cut, green the foil
 //! (how much covers the paper), blue which piece of foil it is (each catches the lamp differently).
 
+use crate::cut::Pieces;
 use crate::song::{contour, Plan, Slot, Song, Who};
 use toy_kit::paint::Painter;
 
@@ -301,6 +304,9 @@ pub struct Cut {
     pub upto: f64,
     /// lines side by side (birds of one sex singing in unison)
     pub double: bool,
+    /// how bright the part's own form under the line: her phrases a solid sail down to the diagonal, his
+    /// a harp of strings (two of the film's kinds of form)
+    pub fill: f64,
 }
 
 /// One phrase's line: slot position `k` of the song `plan`, from song time `start` (shared clock) for
@@ -308,6 +314,7 @@ pub struct Cut {
 #[allow(clippy::too_many_arguments)] // a phrase is all of these; a struct for them would be one use
 pub fn phrase(
     p: &mut Painter,
+    cuts: &mut Pieces,
     v: &View,
     win: &Window,
     plan: &Plan,
@@ -317,10 +324,13 @@ pub fn phrase(
     cut: Cut,
 ) {
     let pitch = contour(k, plan.kind(k));
-    let side = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
+    let hers = k.is_multiple_of(2);
+    let side = if hers { 1.0 } else { -1.0 };
     let n = 14;
     let span = (HIGH / LOW).ln();
-    let mut last: Option<[f64; 2]> = None;
+    let mut edge = [[0.0; 2]; 15];
+    let mut base = [[0.0; 2]; 15];
+    let mut m = 0;
     for j in 0..=n {
         let f = j as f64 / n as f64;
         let tt = start + dur * f;
@@ -328,45 +338,80 @@ pub fn phrase(
             break;
         }
         let u = v.u(win, tt);
+        if !(-0.05..1.05).contains(&u) {
+            continue;
+        }
         let height = ((pitch_at(&pitch, f) / LOW).ln() / span).clamp(0.05, 1.0) as f64;
         let env = (std::f64::consts::PI * f).sin().max(0.0).powf(0.55);
         let q = v.at(u, side * v.rise * (0.2 + 0.8 * height) * env);
-        if let Some(l) = last {
-            if (-0.05..1.05).contains(&u) {
-                light(p, l, q, cut.r, cut.bright);
-                if cut.double {
-                    let o = [v.n[0] * cut.r * 2.6, v.n[1] * cut.r * 2.6];
-                    light(
-                        p,
-                        [l[0] + o[0], l[1] + o[1]],
-                        [q[0] + o[0], q[1] + o[1]],
-                        cut.r * 0.7,
-                        cut.bright * 0.7,
-                    );
-                }
-            }
+        edge[m] = q;
+        base[m] = v.at(u, side * 1.5 * v.ppp);
+        m += 1;
+        if cut.fill > 0.0 && !hers && j % 2 == 1 {
+            // his harp: a string from the diagonal up to the line
+            light(p, base[m - 1], q, cut.r * 0.5, cut.fill);
         }
-        last = Some(q);
+    }
+    if m < 2 {
+        return;
+    }
+    if hers && cut.fill > 0.0 {
+        // her sail, cut out between the diagonal and her line
+        cuts.light_band(&base[..m], &edge[..m], cut.fill);
+    }
+    // the line itself: one clean cut of even width along the phrase
+    let line = &edge[..m];
+    cut_line(cuts, line, cut.r, 0.0, cut.bright);
+    if cut.double {
+        cut_line(cuts, line, cut.r * 0.7, cut.r * 2.6, cut.bright * 0.7);
     }
 }
 
-/// The song's lines: the score ahead faint, each sung phrase cut as it was sung, a missed one a hole.
-/// `now` is the shared clock; `flare` lights a song that ran whole; `double` marks the parts sung in
-/// unison (hers, his); `mine` the reader's part, whose score ahead is brighter.
-#[allow(clippy::too_many_arguments)] // the sheet, the song and how to show it: all of them, each once
+/// A cut of half-width `r` along `line`, moved `off` px to the side, its light `amount`.
+fn cut_line(cuts: &mut Pieces, line: &[[f64; 2]], r: f64, off: f64, amount: f64) {
+    let n = line.len().min(15);
+    let mut a = [[0.0; 2]; 15];
+    let mut b = [[0.0; 2]; 15];
+    for i in 0..n {
+        let p = line[i.saturating_sub(1)];
+        let q = line[(i + 1).min(n - 1)];
+        let d = [q[0] - p[0], q[1] - p[1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
+        let nn = [-d[1] / l, d[0] / l];
+        let c = [line[i][0] + nn[0] * off, line[i][1] + nn[1] * off];
+        a[i] = [c[0] + nn[0] * r, c[1] + nn[1] * r];
+        b[i] = [c[0] - nn[0] * r, c[1] - nn[1] * r];
+    }
+    cuts.light_band(&a[..n], &b[..n], amount);
+}
+
+/// How a song is shown: `flare` lights a song that ran whole (0..1); `double` marks the parts sung in
+/// unison (hers, his); `mine` is the reader's part, whose score ahead is brighter; `fade` dims a song
+/// that is over and going.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Show {
+    pub flare: f64,
+    pub double: [bool; 2],
+    pub mine: Option<usize>,
+    pub fade: f64,
+}
+
+/// The song's lines: the score ahead faint, each sung phrase cut as it was sung (a person's clean through,
+/// the wild bird's under tissue, at half the light), a missed one a hole. `now` is the shared clock.
 pub fn song(
     p: &mut Painter,
+    cuts: &mut Pieces,
     v: &View,
     win: &Window,
     s: &Song,
     now: f64,
-    flare: f64,
-    double: [bool; 2],
-    mine: Option<usize>,
+    show: &Show,
 ) {
     let plan = &s.plan;
     let last = s.end.unwrap_or(s.slots.len());
     let r = 1.6 * v.ppp;
+    let flare = show.flare;
+    let keep = 1.0 - show.fade.clamp(0.0, 1.0);
     for (i, slot) in s.slots.iter().enumerate() {
         let k = i % 4;
         let at = plan.t0 + plan.at(i);
@@ -375,140 +420,82 @@ pub fn song(
         if !(-0.2..1.2).contains(&u) {
             continue;
         }
-        match slot {
+        let cut = match slot {
             Slot::Sung(e, who) => {
-                let start = at + *e as f64;
+                let person = *who != Who::Bird;
                 let mine = *who == Who::Me;
-                let cut = Cut {
-                    bright: (0.92 + 0.3 * flare).min(1.0),
+                let lit = if person { 1.0 } else { 0.85 };
+                let c = Cut {
+                    bright: (lit + 0.3 * flare).min(1.0) * keep,
                     r: if mine { r * 1.25 } else { r } * (1.0 + 0.35 * flare),
                     upto: now,
-                    double: double[k % 2],
+                    double: show.double[k % 2],
+                    fill: (if person { 0.34 } else { 0.2 } + 0.3 * flare) * keep,
                 };
-                phrase(p, v, win, plan, k, start, dur, cut);
+                phrase(p, cuts, v, win, plan, k, at + *e as f64, dur, c);
+                continue;
             }
             Slot::Open if i < last => {
-                let cut = Cut {
-                    bright: if mine == Some(k % 2) { 0.42 } else { 0.16 },
+                let ahead = show.mine == Some(k % 2);
+                Cut {
+                    bright: if ahead { 0.42 } else { 0.16 },
                     r: r * 0.55,
                     upto: f64::INFINITY,
                     double: false,
-                };
-                phrase(p, v, win, plan, k, at, dur, cut);
+                    fill: if ahead { 0.07 } else { 0.03 },
+                }
             }
-            _ => {
-                // a hole, the score's line still faintly there
-                let cut = Cut {
-                    bright: 0.07,
-                    r: r * 0.5,
-                    upto: f64::INFINITY,
-                    double: false,
-                };
-                phrase(p, v, win, plan, k, at, dur, cut);
-            }
-        }
+            // a hole, the score's line still faintly there
+            _ => Cut {
+                bright: 0.07 * keep,
+                r: r * 0.5,
+                upto: f64::INFINITY,
+                double: false,
+                fill: 0.0,
+            },
+        };
+        phrase(p, cuts, v, win, plan, k, at, dur, cut);
     }
     for st in &s.strays {
         let k = if st.part.i() == 0 { 0 } else { 1 };
         let cut = Cut {
-            bright: 0.55,
+            bright: 0.55 * keep,
             r: r * 0.8,
             upto: now,
             double: false,
+            fill: 0.0,
         };
-        phrase(p, v, win, plan, k, plan.t0 + st.at, plan.dur(k) * 0.6, cut);
+        phrase(
+            p,
+            cuts,
+            v,
+            win,
+            plan,
+            k,
+            plan.t0 + st.at,
+            plan.dur(k) * 0.6,
+            cut,
+        );
     }
 }
 
-/// How a wren is posed now.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Pose {
-    /// 0 quiet .. 1 singing (beak open, head up)
-    pub sing: f64,
-    /// the tail's flick
-    pub tail: f64,
-    /// the reader's own: lit from behind
-    pub mine: bool,
-    /// how far in from off the sheet it has come (0 off .. 1 on its perch)
-    pub here: f64,
-}
-
-/// A plain-tailed wren in tin foil: plump body, tail cocked, the head a separate piece, an eye cut through.
-pub fn wren(p: &mut Painter, q: &Perch, pose: &Pose) {
-    if pose.here <= 0.0 {
+/// The count of a song: a short cut for each cycle sung as one bird, laid in one by one (`shown` of them so
+/// far), along the foot of the sheet; a longer one marks the best yet.
+pub fn tally(p: &mut Painter, v: &View, shown: u32, best: u32, bright: f64) {
+    if bright <= 0.0 {
         return;
     }
-    let s = q.s;
-    let f = q.face;
-    // laid in from the sheet's edge it faces away from, a frame at a time
-    let off = -(1.0 - pose.here).powi(2) * 0.6 * f * s * 12.0;
-    let o = [q.at[0] + off, q.at[1] - (1.0 - pose.here) * s * 2.0];
-    let at = |x: f64, y: f64| [o[0] + f * x * s, o[1] + y * s];
-    let lift = pose.sing * 0.12;
-    let pieces: [([f64; 2], [f64; 2], f64, f32); 6] = [
-        // body: round, a wren's
-        (at(-0.3, -0.62), at(0.28, -0.68 - lift * 0.5), 0.46, 0.71),
-        // wing, a second piece over the body
-        (at(-0.3, -0.74), at(0.12, -0.78), 0.25, 0.93),
-        // tail, short and cocked up, flicking
-        (
-            at(-0.6, -0.8),
-            at(-1.0 - 0.08 * pose.tail, -1.3 - 0.2 * pose.tail),
-            0.1,
-            0.62,
-        ),
-        // head, close on the body
-        (
-            at(0.52, -1.02 - lift),
-            at(0.58, -1.06 - lift * 1.4),
-            0.28,
-            0.84,
-        ),
-        // legs
-        (at(-0.05, -0.3), at(-0.12, 0.0), 0.035, 0.55),
-        (at(0.12, -0.3), at(0.12, 0.0), 0.035, 0.55),
-    ];
-    if pose.mine {
-        // the reader's wren: a cut round it, so the lamp behind rims it with light
-        for (a, b, r, _) in pieces.iter().take(4) {
-            light(p, *a, *b, (r * s + 2.2 * q.s / 30.0).max(2.0), 0.55);
-        }
+    let y = v.h * 0.935;
+    let step = v.w * 0.026;
+    let x0 = v.w * 0.08;
+    let h = v.h * 0.018;
+    let r = 1.4 * v.ppp;
+    for i in 0..shown.min(crate::song::MOST_CYCLES) {
+        let x = x0 + step * i as f64;
+        light(p, [x, y - h], [x, y], r, bright);
     }
-    for (a, b, r, facet) in pieces {
-        foil(p, a, b, r * s, facet);
+    if best > 0 {
+        let x = x0 + step * (best.min(crate::song::MOST_CYCLES) - 1) as f64;
+        light(p, [x, y + h * 0.6], [x, y + h * 1.3], r * 0.7, bright * 0.6);
     }
-    // the beak, open as it sings
-    let gape = 0.05 + 0.32 * pose.sing;
-    let base = at(0.8, -1.07 - lift * 1.3);
-    let up = -0.2 - lift;
-    foil(
-        p,
-        base,
-        at(1.22, -1.07 - lift * 1.3 + up * 0.4 - gape * 0.5),
-        0.05 * s,
-        0.6,
-    );
-    foil(
-        p,
-        base,
-        at(1.18, -1.07 - lift * 1.3 + up * 0.2 + gape * 0.5),
-        0.04 * s,
-        0.6,
-    );
-    // the eye: a pinhole through the head's foil, and its pale stripe above
-    let eye = at(0.64, -1.13 - lift * 1.4);
-    p.disc(
-        [eye[0] as f32, eye[1] as f32],
-        (0.055 * s) as f32,
-        1.0,
-        [0.9, 0.0, 0.0, 1.0],
-    );
-    let brow = [at(0.4, -1.24 - lift * 1.4), at(0.78, -1.24 - lift * 1.4)];
-    p.line(
-        [brow[0][0] as f32, brow[0][1] as f32],
-        [brow[1][0] as f32, brow[1][1] as f32],
-        (0.025 * s) as f32,
-        1.0,
-        [0.45, 0.0, 0.0, 1.0],
-    );
 }

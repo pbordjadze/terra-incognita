@@ -32,6 +32,18 @@ struct Echo {
     sing: Sing,
 }
 
+/// A friend's phrase as it arrives: marked on the sheet at once, where they sang it.
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    /// when it arrived (local s)
+    pub t: f64,
+    /// the song and the song time it was sung at
+    pub n: u32,
+    pub a: f64,
+    pub part: Part,
+}
+
+const MARKS: usize = 16;
 const ECHOES: usize = 24;
 const SINGS: usize = 16;
 /// How often the keeper says the song, and others ask its clock (s).
@@ -67,6 +79,8 @@ pub struct Duet {
     was_keeper: bool,
     /// someone came in or left (for the wrens to be laid on or lifted off)
     pub news: Vec<News>,
+    /// friends' phrases as they came in, the last second's
+    pub marks: Vec<Mark>,
 }
 
 impl Duet {
@@ -100,6 +114,7 @@ impl Duet {
             next_ping: 0.0,
             was_keeper: true,
             news: Vec::with_capacity(8),
+            marks: Vec::with_capacity(MARKS),
         };
         d.skip_to(t);
         d
@@ -261,6 +276,16 @@ impl Duet {
                         *h = t;
                     }
                     self.heard(m.from, n, a);
+                    self.marks.retain(|k| t - k.t < 1.0 && k.t <= t);
+                    if self.marks.len() >= MARKS {
+                        self.marks.remove(0);
+                    }
+                    self.marks.push(Mark {
+                        t,
+                        n,
+                        a,
+                        part: Part::of_seat(m.from),
+                    });
                 }
                 Msg::World { .. } if Some(m.from) == lowest && !line.keeper() => {
                     self.world(msg, t);

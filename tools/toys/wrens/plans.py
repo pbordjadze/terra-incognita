@@ -113,12 +113,12 @@ def main() -> None:
     mine = taps(*s[1], 0) + taps(*s[2], 0) + taps(*s[3], 0)
     theirs = taps(*s[1], 1) + taps(*s[2], 1, skip=set()) + taps(*s[3], 1, before=s[3][0] + 4.0)
     leave = round(s[3][0] + 4.2, 2)
-    film = {'from': 0.0, 'to': 30.0, 'every': 1 / 24, 'fingers': True}
+    film = {'from': 0.0, 'to': 32.0, 'every': 1 / 24, 'fingers': True}
     write('together', {
         '_': "Two phones in one room: this one starts it and sings her part, the friend joins and sings his; each "
              "hears the other a cycle on; the songs run whole and grow; the friend leaves mid-song and the wild "
              "male takes his part again. The friend's shots and film are in <out>/friend/.",
-        'size': SIZE, 'ppp': 3, 'seconds': 30, 'fps': 24, 'lag': 0.12,
+        'size': SIZE, 'ppp': 3, 'seconds': 32, 'fps': 24, 'lag': 0.12,
         'events': [{'t': 0.5, 'together': 'start'}] + mine,
         'film': film, 'audio': True,
         'shots': [{'t': 3.0, 'name': 'joined'}, {'t': 9.0, 'name': 'duet'}, {'t': round(leave + 2.0, 2), 'name': 'left'}],

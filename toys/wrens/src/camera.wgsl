@@ -3,7 +3,7 @@
 //   g: tin foil over the paper (how much covers it);   b: which piece of foil (each sits at its own angle).
 // What comes from the process, not a filter:
 //   the cuts: light through paper glows past its edge on the film (halation), whiter at the core;
-//   the foil: crumpled tin foil lit by a lamp from the front, grey with glints that move as the lamp does;
+//   the foil: tin foil pressed flat, lit by a lamp from the front, dark with a dull sheen that moves with it;
 //   the paper: black card, its fibres just showing where the lamp catches them;
 //   the camera: shot a frame at a time, so each exposure is a little lighter or darker (p0.y) and the
 //     film sits a little differently in the gate (p0.x: the frame's number, for its weave and grain);
@@ -35,21 +35,19 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // foil lies on the paper over any cut: no light comes through it
   let cut = min(c.r, 1.0) * (1.0 - clamp(c.g, 0.0, 1.0));
 
-  // the foil: its crumple, a normal from noise, lit by a lamp that moves a little
+  // the foil: the bamboo, laid back from the lamp and smoothed flat under the glass, so it is a dark
+  // silver behind the cut wrens and the song: a little crumple, a dull sheen that moves as the lamp does
   let facet = c.b;
   let tp = q / ppp;
-  let n1 = noise2(tp * 0.09 + vec2<f32>(facet * 61.0, facet * 17.0));
-  let n2 = noise2(tp * 0.24 + vec2<f32>(facet * 23.0, 3.0));
-  let nx = (n1 - 0.5) * 1.5 + (n2 - 0.5) * 0.45 + (facet - 0.5) * 0.8;
-  let ny = (noise2(tp * 0.09 + vec2<f32>(7.0, facet * 41.0)) - 0.5) * 1.5 + (n2 - 0.5) * 0.3;
+  let n1 = noise2(tp * 0.05 + vec2<f32>(facet * 61.0, facet * 17.0));
+  let nx = (n1 - 0.5) * 0.5 + (facet - 0.25) * 0.6;
+  let ny = (noise2(tp * 0.05 + vec2<f32>(7.0, facet * 41.0)) - 0.5) * 0.5;
   let nrm = normalize(vec3<f32>(nx, ny, 1.0));
   let lamp = normalize(vec3<f32>(cos(u.p0.z) * 0.6, -0.55 + sin(u.p0.z) * 0.2, 0.75));
   let diffuse = max(dot(nrm, lamp), 0.0);
   let hv = normalize(lamp + vec3<f32>(0.0, 0.0, 1.0));
-  let glint = pow(max(dot(nrm, hv), 0.0), 18.0);
-  // the bamboo's pieces (facets under 0.5) sit further from the lamp than the wrens'
-  let near = select(0.42, 1.0, facet >= 0.5);
-  let foil = (0.1 + 0.42 * diffuse + 0.9 * glint) * near;
+  let glint = pow(max(dot(nrm, hv), 0.0), 10.0);
+  let foil = 0.03 + 0.1 * diffuse + 0.08 * glint;
 
   // the black card, its fibres faintly
   let fibre = noise2(tp * vec2<f32>(0.06, 0.7)) * 0.012 + noise2(tp * 0.2) * 0.008;

@@ -68,8 +68,15 @@ seat makes it so.
 Each phone runs the same song from the keeper's clock (`net.rs`: the keeper's song a few times a second, a phone's
 ask of the keeper's clock and its answer). A friend's phrase is judged on every phone by the same rule, and heard a
 cycle after it was sung, in the same place of the next cycle: the duet is a cycle repeated, so what a friend sang
-is heard as they sang it, with the line's delay hidden inside the cycle. A friend sings their part while they keep
-singing; silent for a while, or gone, the wild bird takes the part back from the next phrase. Invented.
+is heard as they sang it, with the line's delay hidden inside the cycle. As a friend's phrase arrives, a spark and
+an opening ring mark the diagonal where they sang it, and their line is cut there. A friend who comes in is laid
+on their part's perch, white, with a rising call on their part; the wild bird of that part sits beside them until
+they sing, then is lifted off. A friend silent for a while, or gone, gives the part back to the wild bird from the
+next phrase; one who leaves is lifted off with a falling call, and the wild bird laid back. Invented.
+
+The end of a song, invented: a whole song closes on both parts together, rising; a song he stopped on closes on
+his part falling away; then each cycle sung as one bird is counted out with a short note. The wrens do neither:
+their songs just stop when he fails to come in.
 
 ## The look: *Symphonie Diagonale* (Viking Eggeling, Berlin, 1924)
 
@@ -85,14 +92,32 @@ singing; silent for a while, or gone, the wild bird takes the part back from the
   (summary): 16 mm, black and white, silent, 7 min 29 s; white geometric shapes appearing over a black background,
   luminous lines; the work sets a "diagonal rupture" against the horizontal of Western musical notation.
 
+- Brussels' film festival page, https://www.filmfestival.be/en/film/symphonie-diaganale (fetched December 28,
+  2026): a figure "consisting largely of right angles at the beginning, grows by accretion", with "short straight
+  lines and curves which sprout from the existing design"; the figures "could be said to resemble any number of
+  things, an ear, a harp, panpipes, a grand piano with trombones".
+
 As built: every frame a black sheet under the camera (`sheet.rs`, `camera.wgsl`), lit from below through its cuts
-and from the front onto its foil, photographed at 24 frames a second. The song is cut along the frame's diagonal,
-time along it and pitch out from it, her phrases on one side and his on the other, each phrase's line cut a frame
-at a time as it is sung; the score still to come lies faintly ahead, as the scrolls were drawn before the film. A
-duet on time is one unbroken line crossing the diagonal; a missed phrase leaves a hole. At a song's end the camera
-draws back to show the whole song as one figure. Invented: the bamboo and the wrens in tin foil (the film is
-abstract), the lamp's slow movement over the foil, the light rim round the reader's own wren (a cut round its
-foil), halation, grain, weave and dust (the film stock and the camera, not Eggeling's design).
+and from the front onto its foil, photographed at 24 frames a second. Every cut is a hard-edged piece (`cut.rs`):
+straight cuts and true arcs, no rounded strokes. The song is cut along the frame's diagonal, time along it and
+pitch out from it, a phrase's line cut a frame at a time as it is sung, so each figure grows by accretion. Her
+phrases are solid sails down to the diagonal; his are harps, a row of strings from the diagonal up to his line:
+two kinds of form, so each part reads at a glance. The score still to come lies faintly ahead, as the scrolls
+were drawn before the film. A duet on time is one unbroken line crossing the diagonal; a missed phrase leaves a
+hole. At a song's end the camera draws back to show the whole song as one figure, and its cycles sung as one bird
+are counted out along the foot of the sheet, a short cut each (a mark below for the best yet).
+
+The wrens (`wren.rs`) are cut from the paper too, each one flat piece: an ellipse for the body, a circle for the
+head, two blades of beak, a wedge of tail, two strips of leg, its eye, eye-stripe and wing's edge left as slits of
+black. Singing, a wren lifts, throws back its head, opens its beak and fans its tail, and three arcs of light go
+out from the beak toward the song. A wren someone sings (yours or a friend's) is cut clean through, white; a wild
+wren's cut is covered with tissue, under half the light, brightening as it sings. Yours has a second cut round it,
+a line of light with black between.
+
+Invented: the bamboo and the wrens (the film is abstract), the bamboo in tin foil pressed flat and set back from
+the lamp so it stays dark behind the cuts, the tissue over the wild birds' cuts, the arcs from the beak, the count
+of cycles, the lamp's slow movement over the foil, halation, grain, weave and dust (the film stock and the camera,
+not Eggeling's design).
 
 ## The sound
 

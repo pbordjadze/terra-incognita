@@ -6,19 +6,25 @@
 //!
 //! It is drawn as Viking Eggeling and Erna Niemeyer made *Symphonie Diagonale* (Berlin, 1924): black paper
 //! with shapes cut out of it and tin-foil cut-outs, photographed a frame at a time, white forms growing
-//! along the frame's diagonal. Here the bamboo and the wrens are the foil, and the song is cut along the
-//! diagonal as it is sung (`sheet.rs`), photographed and projected by `camera.wgsl`. The sound is two
+//! along the frame's diagonal. Here the bamboo is the foil, the wrens are cut from the paper (`wren.rs`,
+//! `cut.rs`), and the song is cut along the diagonal as it is sung (`sheet.rs`), photographed and
+//! projected by `camera.wgsl`. Who sits where, and every coming and going, is `stage.rs`. The sound is two
 //! theremins (`sound.rs`).
 
+pub mod cut;
 pub mod duet;
 pub mod net;
 pub mod sheet;
 pub mod song;
 pub mod sound;
+pub mod stage;
+pub mod wren;
 
+use cut::{CutPass, Pieces};
 use duet::Duet;
-use sheet::{Perch, Pose, View, Window};
+use sheet::{Perch, Show, View, Window};
 use song::{contour, Part, Who, REST};
+use stage::{Occ, Stage};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
@@ -33,26 +39,22 @@ const FRAMES: f64 = 24.0;
 /// The most who sing together: two of each sex (groups sing in unison, sex by sex: Mann et al.).
 const MOST: u8 = 4;
 
-/// One of the four places a wren can sit (hers, hers behind, his, his behind): who is on it and how far
-/// it has been laid in.
-#[derive(Clone, Copy, Debug, Default)]
-struct Place {
-    /// who sits there: None empty, Some(None) the bird (or the reader alone), Some(Some(seat)) a friend
-    who: Option<Option<u8>>,
-    here: f64,
-    mine: bool,
-}
-
 pub struct Wrens {
     duet: Duet,
     sound: sound::Sound,
     painter: Painter,
+    cuts: CutPass,
+    pieces: Pieces,
+    /// room for one wren's pieces, reused
+    work: Vec<Vec<[f64; 2]>>,
     sheet: Layer,
     camera: Backdrop,
     view: View,
-    places: [Place; 4],
-    /// when each part last began a phrase (local s), and how long it was
-    voiced: [(f64, f64); 2],
+    stage: Stage,
+    /// the song whose end has sounded, the cycles it sang as one bird, and how many of them are counted out
+    closed: u32,
+    count: u32,
+    ticked: u32,
     t: f64,
     started: bool,
     size: [u32; 2],
@@ -87,37 +89,7 @@ impl Wrens {
         }
     }
 
-    /// Who sits where: the first of each part nearest the middle, the bird where no one sings.
-    fn seat_wrens(&mut self, dt: f64) {
-        let d = &self.duet;
-        let mut want: [(Option<Option<u8>>, bool); 4] = [(None, false); 4];
-        for p in 0..2 {
-            let part = if p == 0 { Part::She } else { Part::He };
-            let mut seats = d.here.iter().copied().filter(|s| Part::of_seat(*s) == part);
-            let first = seats.next();
-            let second = seats.next();
-            let mine_alone = d.here.is_empty() && d.cast.me == Some(part);
-            want[p * 2] = (
-                Some(first.filter(|_| !d.here.is_empty())),
-                mine_alone || (first.is_some() && first == d.me),
-            );
-            want[p * 2 + 1] = (second.map(Some), second.is_some() && second == d.me);
-        }
-        for (place, (who, mine)) in self.places.iter_mut().zip(want) {
-            if place.who != who {
-                place.who = who;
-                place.here = 0.0;
-            }
-            place.mine = mine;
-            let goal = if place.who.is_some() { 1.0 } else { 0.0 };
-            place.here += (goal - place.here) * (1.0 - (-dt / 0.35).exp());
-            if (goal - place.here).abs() < 0.002 {
-                place.here = goal;
-            }
-        }
-    }
-
-    /// The phrases due this frame, sounded.
+    /// The phrases due this frame, sounded, and the wrens that sing them posed.
     fn voice(&mut self) {
         for s in &self.duet.sings {
             let pitch = contour(s.k, s.plan.kind(s.k));
@@ -137,23 +109,126 @@ impl Wrens {
                 vel,
                 pan,
             });
-            self.voiced[s.part.i()] = (self.t, s.dur);
+            self.stage.voiced(s, self.t);
         }
     }
 
-    fn pose(&self, part: usize, mine: bool, here: f64) -> Pose {
-        let (at, dur) = self.voiced[part];
-        let since = self.t - at;
-        let sing = if since >= 0.0 && since < dur + 0.04 {
-            (since / 0.03).min(1.0) * ((dur + 0.04 - since) / 0.04).min(1.0)
-        } else {
-            0.0
+    /// A song's end, felt: a whole song closes on both parts at once, rising; one he stopped on, on his
+    /// part falling away. Then its cycles sung as one bird are counted out, a cut and a note each.
+    fn ending(&mut self) {
+        let s = &self.duet.song;
+        let Some(over) = s.over_at() else {
+            return;
         };
-        Pose {
-            sing,
-            tail: (-since.max(0.0) / 0.12).exp() * (since * 40.0).sin().abs(),
-            mine,
-            here,
+        let st = self.duet.now(self.t) - s.plan.t0;
+        if st < over || st > over + REST {
+            return;
+        }
+        if self.closed != s.plan.id {
+            self.closed = s.plan.id;
+            self.ticked = 0;
+            self.count = s.one_bird();
+            let whole = s.whole();
+            let calls: &[(u8, [f32; 4], f32, f32)] = if whole {
+                &[
+                    (0, [1180.0, 1320.0, 1480.0, 1570.0], 0.9, -0.45),
+                    (1, [790.0, 880.0, 990.0, 1050.0], 0.9, 0.45),
+                ]
+            } else {
+                &[(1, [820.0, 760.0, 640.0, 520.0], 0.75, 0.45)]
+            };
+            for (part, pitch, dur, pan) in calls {
+                self.sound.hit(sound::Hit::Phrase {
+                    part: *part,
+                    pitch: *pitch,
+                    dur: *dur,
+                    vel: 0.8,
+                    pan: *pan,
+                });
+            }
+        }
+        let due = (((st - over - 0.9) / 0.09).floor() + 1.0).clamp(0.0, self.count as f64) as u32;
+        while self.ticked < due {
+            let f = 990.0 * 2f32.powf(self.ticked as f32 / 12.0);
+            self.sound.hit(sound::Hit::Phrase {
+                part: 0,
+                pitch: [f, f, f, f],
+                dur: 0.035,
+                vel: 0.5,
+                pan: -0.6 + 0.05 * self.ticked as f32,
+            });
+            self.ticked += 1;
+        }
+    }
+
+    fn flare(&self) -> f64 {
+        let s = &self.duet.song;
+        let now = self.duet.now(self.t);
+        match s.over_at() {
+            Some(over) => {
+                let since = now - s.plan.t0 - over;
+                let (k, tau) = if s.whole() { (1.0, 2.2) } else { (0.35, 1.2) };
+                if since > 0.0 {
+                    k * (-since / tau).exp()
+                } else {
+                    0.0
+                }
+            }
+            None => 0.0,
+        }
+    }
+
+    /// The count's brightness: after a song, until the next.
+    fn tally_light(&self) -> f64 {
+        let s = &self.duet.song;
+        let Some(over) = s.over_at() else {
+            return 0.0;
+        };
+        if self.closed != s.plan.id {
+            return 0.0;
+        }
+        let since = self.duet.now(self.t) - s.plan.t0 - over;
+        smooth((since - 0.5) / 0.3) * (1.0 - smooth((since - REST + 0.5) / 0.4)) * 0.9
+    }
+
+    /// Friends' phrases as they come in: a ring opening on the diagonal where they sang.
+    fn marks(&mut self, win: &Window) {
+        let songs = [Some(&self.duet.song), self.duet.prev.as_ref()];
+        for m in &self.duet.marks {
+            let age = self.t - m.t;
+            if !(0.0..0.8).contains(&age) {
+                continue;
+            }
+            let Some(s) = songs.iter().flatten().find(|s| s.plan.id == m.n) else {
+                continue;
+            };
+            let u = self.view.u(win, s.plan.t0 + m.a);
+            if !(0.0..1.0).contains(&u) {
+                continue;
+            }
+            let side = if m.part == Part::She { 1.0 } else { -1.0 };
+            let c = self.view.at(u, side * self.view.rise * 0.12);
+            let r = self.ppp * (5.0 + 34.0 * age);
+            let fade = (1.0 - age / 0.8).powi(2);
+            let at = [c[0] as f32, c[1] as f32];
+            self.painter.glow_ring(
+                at,
+                r as f32,
+                (1.8 * self.ppp) as f32,
+                1.0,
+                [1.0, 0.0, 0.0, fade as f32],
+            );
+            // the moment it came: a spark where they sang
+            let spark = (1.0 - age / 0.25).max(0.0);
+            if spark > 0.0 {
+                self.painter.glow(
+                    at,
+                    at,
+                    (6.0 * self.ppp) as f32,
+                    (3.0 * self.ppp) as f32,
+                    [1.0, 0.0, 0.0, spark as f32],
+                );
+            }
         }
     }
 
@@ -161,34 +236,65 @@ impl Wrens {
         let frame = (self.t * FRAMES).floor() / FRAMES;
         let win = self.window();
         let now = self.duet.now(self.t);
-        let p = &mut self.painter;
-        sheet::bamboo(p, &self.view, frame, self.still);
+        self.pieces.clear();
+        sheet::bamboo(&mut self.painter, &self.view, frame, self.still);
+        let pl = &self.stage.places;
         let double = [
-            self.places[1].who.is_some_and(|w| w.is_some()),
-            self.places[3].who.is_some_and(|w| w.is_some()),
+            matches!(pl[1].who, Some(Occ::Person(_))),
+            matches!(pl[3].who, Some(Occ::Person(_))),
         ];
-        let mine = self.duet.cast.me.map(Part::i);
-        if let Some(prev) = &self.duet.prev {
-            sheet::song(p, &self.view, &win, prev, now, 0.0, double, mine);
-        }
-        let s = &self.duet.song;
-        let flare = match s.over_at() {
-            Some(over) if s.whole() => {
-                let since = now - s.plan.t0 - over;
-                if since > 0.0 {
-                    (-since / 1.6).exp()
-                } else {
-                    0.0
-                }
-            }
-            _ => 0.0,
+        let mut show = Show {
+            flare: 0.0,
+            double,
+            mine: self.duet.cast.me.map(Part::i),
+            fade: 0.45,
         };
-        sheet::song(p, &self.view, &win, s, now, flare, double, mine);
-        sheet::diagonal(p, &self.view, self.view.u(&win, now));
-        for (i, place) in self.places.iter().enumerate() {
+        if let Some(prev) = &self.duet.prev {
+            sheet::song(
+                &mut self.painter,
+                &mut self.pieces,
+                &self.view,
+                &win,
+                prev,
+                now,
+                &show,
+            );
+        }
+        show.flare = self.flare();
+        show.fade = 0.0;
+        let s = &self.duet.song;
+        sheet::song(
+            &mut self.painter,
+            &mut self.pieces,
+            &self.view,
+            &win,
+            s,
+            now,
+            &show,
+        );
+        sheet::diagonal(&mut self.painter, &self.view, self.view.u(&win, now));
+        self.marks(&win);
+        let light = self.tally_light();
+        sheet::tally(
+            &mut self.painter,
+            &self.view,
+            self.ticked,
+            self.duet.best,
+            light,
+        );
+        for i in 0..4 {
             let q: Perch = self.view.perch(i / 2, i % 2);
-            let pose = self.pose(i / 2, place.mine, place.here);
-            sheet::wren(&mut self.painter, &q, &pose);
+            let place = self.stage.places[i];
+            if let Some(old) = place.old {
+                let pose = self
+                    .stage
+                    .pose(i / 2, old, place.old_mine, place.out, self.t);
+                wren::wren(&mut self.pieces, &mut self.work, &q, &pose);
+            }
+            if let Some(who) = place.who {
+                let pose = self.stage.pose(i / 2, who, place.mine, place.here, self.t);
+                wren::wren(&mut self.pieces, &mut self.work, &q, &pose);
+            }
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -198,15 +304,45 @@ impl Wrens {
             self.sheet.size,
             Some([0.0, 0.0, 0.0, 0.0]),
         );
+        self.cuts.draw(
+            &ctx.gpu,
+            &mut enc,
+            &self.sheet.view,
+            self.sheet.size,
+            &self.pieces,
+        );
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
+    /// Someone came or went: felt, and heard as a call on their part, rising as they come, falling as
+    /// they go.
     fn arrivals(&mut self, ctx: &mut Ctx) {
         for n in std::mem::take(&mut self.duet.news) {
-            match n {
-                News::Came(_) => ctx.feel(toy_kit::Haptic::Soft),
-                News::Joined(_) | News::Went(_) | News::Parted => {}
-            }
+            let (seat, rise) = match n {
+                News::Came(s) => {
+                    ctx.feel(toy_kit::Haptic::Soft);
+                    (s, true)
+                }
+                News::Went(s) => (s, false),
+                News::Joined(_) | News::Parted => continue,
+            };
+            let part = Part::of_seat(seat);
+            let (base, pan, p) = match part {
+                Part::She => (1180.0f32, -0.45, 0u8),
+                Part::He => (820.0, 0.45, 1u8),
+            };
+            let k: [f32; 4] = if rise {
+                [0.84, 0.94, 1.12, 1.26]
+            } else {
+                [1.12, 1.0, 0.84, 0.7]
+            };
+            self.sound.hit(sound::Hit::Phrase {
+                part: p,
+                pitch: k.map(|x| base * x),
+                dur: 0.32,
+                vel: 0.75,
+                pan,
+            });
         }
     }
 }
@@ -229,11 +365,16 @@ impl Toy for Wrens {
             duet: Duet::new(0.0),
             sound: sound::Sound::default(),
             painter: Painter::new(&ctx.gpu),
+            cuts: CutPass::new(&ctx.gpu),
+            pieces: Pieces::with_capacity(4096),
+            work: Vec::with_capacity(16),
             sheet,
             camera,
             view: View::new(size[0] as f64, size[1] as f64, ctx.ppp),
-            places: [Place::default(); 4],
-            voiced: [(-10.0, 0.0); 2],
+            stage: Stage::default(),
+            closed: 0,
+            count: 0,
+            ticked: 0,
             t: 0.0,
             started: false,
             size,
@@ -282,16 +423,14 @@ impl Toy for Wrens {
             (self.duet.on, self.duet.best) = (keep.0, keep.1);
             self.duet.song.plan.level = keep.2;
             // the pair are already on their perches when it opens
-            self.seat_wrens(0.0);
-            for p in &mut self.places {
-                p.here = if p.who.is_some() { 1.0 } else { 0.0 };
-            }
+            self.stage.settle(&self.duet);
         }
         self.t = t;
         self.duet.run(t, dt, &mut ctx.together);
         self.voice();
+        self.ending();
         self.arrivals(ctx);
-        self.seat_wrens(dt);
+        self.stage.seat(&self.duet, dt);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -378,7 +517,7 @@ impl Toy for Wrens {
             "Plain-tailed wrens in the bamboo at Yanayacu, in Ecuador's cloud forest, sing in pairs. Which one is singing?",
             "Both. She sings two phrases of each cycle and he the two between, so close it sounds like one bird. The song ends when he stops.",
             "The rules are above.",
-            "Alone you sing hers: tap as the light reaches your line. Play together and a friend sings his. Each whole song, the next is longer.",
+            "Alone you sing hers, the solid shapes above the slanting line: tap as the bright mark sliding along it meets each one. A friend sings his, the striped ones.",
         ]))
     }
 
