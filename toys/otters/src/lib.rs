@@ -14,6 +14,7 @@
 mod bots;
 pub mod camera;
 pub mod cel;
+pub mod cue;
 pub mod duel;
 pub mod game;
 pub mod otter;
@@ -243,6 +244,9 @@ impl Otters {
                 seats: &self.seats,
                 at: self.at,
                 m: &self.d.m,
+                played: self.d.played,
+                reached: self.d.reached,
+                quiet: self.d.quiet,
                 t: drawing_t,
                 bell: self.bell,
             };

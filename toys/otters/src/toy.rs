@@ -98,7 +98,7 @@ impl Toy for Otters {
         Some(Rules::lines(&[
             "Sea otters in Elkhorn Slough crack shells on a stone held on the chest, and steal from each other all the time.",
             "How fast should you knock? Two blows a second, so the paws come all the way up. The rules are above.",
-            "Tap your half to knock, then to eat. Swipe to the middle to take an opened shell. More shells when the tide turns wins.",
+            "Tap your half to knock, then tap to eat. Swipe toward the middle to grab the shell your neighbour is eating. When the tide turns, whoever ate more wins the round.",
         ]))
     }
 

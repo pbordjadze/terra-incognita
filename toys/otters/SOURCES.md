@@ -47,7 +47,13 @@ in 3 to 6 full blows, not 35; a dive takes half a second, not 55, and the two ne
 (nothing below a fifth of the way up, all of it at the top, so two a second beats hammering; `game.rs` tests
 this); the three shells (bay mussel, gaper clam, Washington clam) and their hardnesses; the reach's speed
 (0.42 s across); without the stone a blow does a third as much; the bites; a round lasting one tide of
-20 seconds (a real tide runs about six hours); the tie broken by the shell furthest along.
+20 seconds (a real tide runs about six hours); level shells at the turn decided at slack water by the next
+shell eaten (after 8 s of it, by the shell furthest along). Invented for the duel's fairness: both otters start
+each round with the same kind of shell; a half a finger has played stays that player's for the whole match;
+an otter playing itself in a match is the toy's easy side (a blow a second or so, slow bites, seldom a reach),
+and in a match's first round it reaches once, plainly, to show the steal (`bots.rs` plays whole matches to hold
+these to account). The white glove that shows each half where to tap and which way to swipe is a ComiColor
+character's own hand: a four-fingered white glove with a rolled cuff, as the period's cartoon characters wore.
 
 **The tide.** The channel's current runs strongest at the start of a round and slackens to the turn, and the
 next round runs the other way, as an ebb follows a flood. A buoy in a current leans downstream and stands up at

@@ -103,21 +103,42 @@ pub fn draw(c: &mut Cels, pen: Pen, o: &Otter, coat: &Coat, mood: Mood) {
     match o.doing {
         Doing::Diving { for_s } => return under(c, pen, coat, (for_s / DIVE_S) as f32),
         Doing::Rolling { for_s } => {
+            // a roll is drawn as the cartoon draws a spin: never edge on (that read as a log), but a body
+            // narrowed only a little, flipping from belly to back between drawings, with the spin's arcs
+            // and a churn of water either side
             let u = (for_s / ROLL_S) as f32;
             let sx = (TAU * u).cos();
             let pen = Pen {
-                sx: if sx.abs() < 0.18 {
-                    0.18 * sx.signum()
-                } else {
-                    sx
-                },
+                sx: sx.signum() * sx.abs().max(0.7),
                 ..pen
             };
+            spin(c, pen, u);
             return body(c, pen, coat, sx < 0.0, mood, None);
         }
         _ => {}
     }
     body(c, pen, coat, false, mood, Some(o));
+}
+
+/// The spin's marks round a rolling otter: two arcs either side of the chest sweeping the way it turns,
+/// and white churn at its sides.
+fn spin(c: &mut Cels, pen: Pen, u: f32) {
+    let pen = Pen { sx: 1.0, ..pen };
+    for s in [-1.0f32, 1.0] {
+        for (j, y0) in [1.3f32, 2.1].iter().enumerate() {
+            let arc: Vec<[f32; 2]> = (0..7)
+                .map(|i| {
+                    let a = (i as f32 / 6.0 - 0.5) * 2.0 + 3.0 * u + j as f32;
+                    pen.p(s * (0.66 + 0.06 * a.cos()), y0 + 0.28 * a.sin())
+                })
+                .collect();
+            c.line(&arc, false, 2.4, INK, 0.9);
+        }
+        for k in 0..4 {
+            let q = pen.p(s * (0.7 + 0.08 * k as f32), 0.9 + 0.45 * k as f32);
+            c.dot(q, pen.px(0.05), WHITE, 0.85);
+        }
+    }
 }
 
 /// The ComiColor bounce, on the band's beat (two a second): squashed flat as it lands, stretched long and
@@ -529,10 +550,11 @@ fn under(c: &mut Cels, pen: Pen, coat: &Coat, u: f32) {
         origin: [pen.origin[0], pen.origin[1] + 0.18 * deep as f64 * pen.k],
         ..pen
     };
-    // seen through the water: the coat paled toward the sky's blue on the surface, never a black blob
-    let veil: Rgb = [0.42, 0.62, 0.8];
-    let fur = mix(coat.fur, veil, 0.35 + 0.25 * deep);
-    let line: Rgb = [0.1, 0.2, 0.36];
+    // seen through the water: mostly the water's own deeper blue, a hint of the coat's brown in it (a grey
+    // mix of the two read as a ghost), its outline in the deep channel's blue
+    let veil: Rgb = [0.2, 0.4, 0.66];
+    let fur = mix(coat.fur, veil, 0.68 + 0.14 * deep);
+    let line: Rgb = [0.06, 0.14, 0.32];
     let w = c.ink_pt;
     let fill_line = |c: &mut Cels, pts: &[[f32; 2]], col: Rgb| {
         c.paint(pts, col, 1.0);
@@ -550,7 +572,7 @@ fn under(c: &mut Cels, pen: Pen, coat: &Coat, u: f32) {
     fill_line(c, &tail, fur);
     for s in [-1.0f32, 1.0] {
         let f = pen.oval([0.3 * s, 0.62], [0.15, 0.3], 14, 0.55 * s);
-        fill_line(c, &f, mix(PAW, veil, 0.4 + 0.25 * deep));
+        fill_line(c, &f, mix(PAW, veil, 0.6 + 0.2 * deep));
     }
     let mut out = Vec::with_capacity(34);
     for i in 0..=16 {
@@ -567,15 +589,16 @@ fn under(c: &mut Cels, pen: Pen, coat: &Coat, u: f32) {
         fill_line(c, &ear, fur);
     }
     fill_line(c, &pen.oval([0.0, 2.62], [0.47, 0.43], 26, 0.0), fur);
-    // the water's surface over it: two long highlights across the back
-    for (j, y) in [1.2f32, 2.2].iter().enumerate() {
-        let arc: Vec<[f32; 2]> = (0..7)
+    // the water's surface over it: long painted highlights running right across the otter and out past
+    // it, as cartoon water's are, so it reads as under the water and not as a shadow on it
+    for (j, y) in [0.35f32, 0.95, 1.55, 2.15, 2.75].iter().enumerate() {
+        let arc: Vec<[f32; 2]> = (0..11)
             .map(|i| {
-                let x = (i as f32 / 6.0 - 0.5) * 1.1;
-                pen.p(x, y + 0.05 * (x * 6.0 + u * 9.0 + j as f32).sin())
+                let x = (i as f32 / 10.0 - 0.5) * 1.5;
+                pen.p(x, y + 0.06 * (x * 5.0 + u * 9.0 + j as f32 * 1.7).sin())
             })
             .collect();
-        c.line(&arc, false, 1.6, [0.88, 0.92, 0.96], 0.7 * deep);
+        c.line(&arc, false, 2.0, [0.88, 0.93, 0.98], 0.85);
     }
     // bubbles
     for k in 0..5 {

@@ -24,6 +24,8 @@ pub struct Duel {
     pub reached: [bool; 2],
     /// When each half was last touched (the clock).
     pub touched: [f64; 2],
+    /// Seconds since each half was last touched.
+    pub quiet: [f64; 2],
 }
 
 impl Duel {
@@ -39,6 +41,7 @@ impl Duel {
             played: [false; 2],
             reached: [false; 2],
             touched: [-1e9; 2],
+            quiet: [1e3; 2],
         }
     }
 
@@ -60,6 +63,7 @@ impl Duel {
             false
         } else {
             self.touched[s] = t;
+            self.quiet[s] = 0.0;
             self.played[s] = true;
             self.game.otters[s].alone = false;
             self.m.touch(t)
@@ -77,6 +81,7 @@ impl Duel {
             return;
         }
         self.touched[s] = t;
+        self.quiet[s] = 0.0;
         self.game.mode = self.mode();
         self.game.swipe(s);
     }
@@ -114,6 +119,9 @@ impl Duel {
     /// The clock moves on to `t` (`dt` since the last).
     pub fn step(&mut self, t: f64, dt: f64, out: &mut Vec<Event>) {
         self.m.update(t);
+        for q in &mut self.quiet {
+            *q = (*q + dt.max(0.0)).min(1e3);
+        }
         if let Stage::Won { for_s, .. } = self.m.stage() {
             if for_s > BACK_S {
                 self.m.restart();

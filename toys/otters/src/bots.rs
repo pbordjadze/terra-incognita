@@ -22,6 +22,8 @@ enum Bot {
     Mash,
     Sensible,
     Flail,
+    /// A knock every half second whatever it is at, never a reach: the demo's thumb.
+    Steady,
     Toy,
 }
 
@@ -76,6 +78,10 @@ fn act(d: &Duel, th: &mut Thumb, i: usize, t: f64) -> (bool, bool) {
         Bot::Idle | Bot::Toy => (false, false),
         Bot::Mash => {
             th.next = t + 0.125;
+            (true, false)
+        }
+        Bot::Steady => {
+            th.next = t + 0.5;
             (true, false)
         }
         Bot::Sensible => {
@@ -285,6 +291,41 @@ fn bots_rounds_end_with_a_winner() {
 #[test]
 #[ignore]
 fn bots_bias_probe() {
+    many([Bot::Steady, Bot::Toy], 60);
     many([Bot::Sensible, Bot::Sensible], 300);
     many([Bot::Flail, Bot::Flail], 300);
+}
+
+/// When win.json's match ends (its near half knocking twice a second from 6 s, the tide off).
+#[test]
+#[ignore]
+fn bots_win_plan_probe() {
+    let mut d = Duel::new(crate::SEED);
+    for _ in 0..150 {
+        d.game.step(DT);
+    }
+    d.game.set(crate::game::TIDE, false);
+    d.game.set(crate::game::STEAL, false);
+    let mut ev = Vec::new();
+    let mut t = 0.0;
+    let mut next = 6.0;
+    let mut started = false;
+    while t < 130.0 {
+        if !started && t >= 2.4 {
+            d.down(0, t, false);
+            started = true;
+        }
+        if t >= next {
+            d.down(0, t, false);
+            next += 0.5;
+        }
+        d.step(t, DT, &mut ev);
+        d.game.events.clear();
+        for e in ev.drain(..) {
+            if matches!(e, Event::Point(_) | Event::Won(_)) {
+                println!("{t:6.2} {e:?}");
+            }
+        }
+        t += DT;
+    }
 }

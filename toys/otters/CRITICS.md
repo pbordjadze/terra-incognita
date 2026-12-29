@@ -35,3 +35,42 @@ What the maker changed (round 2):
 5. The go is a splash out sideways from between the heads, drawn on the go's own frame, and the otters
    playing themselves wait 0.45 s after it before their first blow.
 A new plan (`win.json`, the tide switched off so rounds are short) plays a match to its end: win.mp4.
+
+## Round 2
+
+**Verdict (round 2): ship no, but close.** The dives are the right length, but the grey see-through otter reads
+as greyed out or a ghost, and the rolling otter's sideways sliver reads as a log; the win mostly fixed, but the
+match win's rays lie over the score shells and run off the screen; the count-in fixed. Weakest: nothing says
+where to touch or what a swipe does, and stealing is found only by accident. Fixes, ranked:
+1. a dive with more blue over the otter (water lines across it), less grey;
+2. the rays behind and clear of the score column, inside the screen;
+3. in the first round show the steal once, a reach players can see;
+4. each player's shells bolder against the water.
+Words: "More shells when the tide turns wins" is muddled. The pitch still is round 1's.
+
+The thread's playtest of all ten duels (bots) found here: an idle thumb won half its rounds against the toy's
+side (a half left alone went back to playing itself), the far seat won every mash-against-mash round (it began
+each round with a cracked shell), and no random thumb ever beat the toy's side.
+
+What the maker changed (round 3):
+1. Under water the otter is mostly the water's own deeper blue, a hint of the coat in it, outlined in the
+   channel's deep blue, with five long painted highlights running right across it and out past it. A roll is
+   never edge on: the body narrows only a little and flips from belly to back between drawings, with white
+   churn either side.
+2. The match's rays come from behind the winner and each stops short of the score's column, the bank and the
+   middle, so the burst stays in its own open water; the shells are drawn over them.
+3. The white glove of the period's cartoon characters shows each half what to do: knocking on the stone two a
+   second before the match, through the count-in, on a half no one has played yet and on a player's half gone
+   quiet; and in the first two rounds, until that player has done it once, sweeping across to the other's shell
+   while it is being eaten, a dashed trail behind it. The otter playing the toy's side reaches once, plainly,
+   in the first round, the first time the other has a shell open.
+4. Every score shell has a heavy ink edge; a won one is solid in its player's colour with ribs and a lit rim,
+   an empty one a faint place ringed in the player's colour. The far player's colour is now the print's
+   cream (the blue-green sank into the water and a won shell read as empty).
+Words: "Tap your half to knock, then tap to eat. Swipe toward the middle to grab the shell your neighbour is
+eating. When the tide turns, whoever ate more wins the round."
+Playtest: a half a finger has played stays the player's until the match ends (back to the show 20 s after
+the win); a half never touched is the toy's easy side; both otters start each round level; which otter steps
+first is a coin each frame; level shells at the turn go to slack water, the next shell eaten winning (after
+8 s, the shell furthest along). `bots.rs` plays whole matches with idle, mash, sensible and flailing thumbs.
+New plan `alone.json`: one person against the toy's side, the steal shown and the glove.

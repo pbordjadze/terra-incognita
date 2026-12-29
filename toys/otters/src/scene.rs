@@ -6,14 +6,16 @@
 //! reaching across.
 
 use crate::cel::{ellipse, Cels, Rgb, INK};
-use crate::game::Game;
+use crate::cue;
+use crate::game::{Doing, Game};
 use crate::otter::{self, Mood, Pen, COATS};
 use std::f32::consts::TAU;
 use toy_kit::rounds::{Match, Outcome, Stage};
 
-/// Each player's colour, the two dyes of the print: the near one's red-orange, the far one's blue-green.
-/// Their stones are washed with it and their score is painted in it.
-pub const MARKS: [Rgb; 2] = [[0.93, 0.42, 0.18], [0.45, 0.86, 0.78]];
+/// Each player's colour: the near one's the print's red-orange, the far one's its cream (the print's
+/// blue-green dye sank into the water's blue, and a won shell read as an empty one). Their stones are
+/// washed with it and their score is painted in it.
+pub const MARKS: [Rgb; 2] = [[0.93, 0.42, 0.18], [0.99, 0.9, 0.6]];
 use toy_kit::seats::Seats;
 
 /// Where things fall, in points.
@@ -113,6 +115,10 @@ pub struct Shot<'a> {
     pub seats: &'a Seats,
     pub at: Layout,
     pub m: &'a Match,
+    /// Each half played by a finger this match, has reached across this match, seconds since touched.
+    pub played: [bool; 2],
+    pub reached: [bool; 2],
+    pub quiet: [f64; 2],
     /// The drawing's time (seconds, stepped as the drawings are).
     pub t: f32,
     /// Seconds since the last count-in beat (the buoys' bells).
@@ -155,6 +161,44 @@ impl Shot<'_> {
         }
         for i in 0..2 {
             self.reach(c, &pens, i);
+        }
+        self.gloves(c, &pens);
+    }
+
+    /// The white glove on each half that needs showing what to do (`cue.rs`): knocking before the match,
+    /// through the count-in, on a half no one has played yet and on a player's half gone quiet; and in a
+    /// match's first two rounds, until a player has reached across once, sweeping toward the other's shell
+    /// while it is open.
+    fn gloves(&self, c: &mut Cels, pens: &[Pen; 2]) {
+        let stage = self.m.stage();
+        for i in 0..2 {
+            let o = &self.game.otters[i];
+            let other = &self.game.otters[1 - i];
+            let up = matches!(o.doing, Doing::Pounding | Doing::Eating { .. });
+            let knock = up
+                && match stage {
+                    Stage::Ready | Stage::Countdown { .. } => true,
+                    Stage::Playing { for_s } if !self.played[i] => for_s < 5.0 || for_s % 8.0 < 2.0,
+                    Stage::Playing { .. } => {
+                        self.quiet[i] > 3.0 && matches!(o.doing, Doing::Pounding)
+                    }
+                    _ => false,
+                };
+            let steal = matches!(stage, Stage::Playing { .. })
+                && self.played[i]
+                && !self.reached[i]
+                && self.m.round() <= 2
+                && self.game.on[crate::game::STEAL]
+                && other.takeable()
+                && o.reach.is_none()
+                && up;
+            // the glove's beat a little apart in the two halves
+            let t = self.t + 0.25 * i as f32;
+            if steal {
+                cue::reach(c, pens[i], pens[1 - i], t);
+            } else if knock {
+                cue::knock(c, pens[i], t);
+            }
         }
     }
 
@@ -201,25 +245,40 @@ impl Shot<'_> {
         }
     }
 
-    /// Round the match's winner, the period's glory: long rays out from it into the water, turning slowly
-    /// (no flash: they hold their paint, only turn), on its own side, clear of the other otter.
+    /// Round the match's winner, the period's glory: rays out from behind it into the water, turning slowly
+    /// (no flash: they hold their paint, only turn). Each ray stops short of the score's column, the bank and
+    /// the screen's edge, and the middle where the other otter lies, so the burst stays in the winner's own
+    /// open water and the shells over it read.
     fn rays(&self, c: &mut Cels, pen: Pen) {
         let spin = self.t * 0.35;
-        for j in 0..16 {
-            let a = spin + TAU * j as f32 / 16.0;
+        let room = room(pen, self.at);
+        // the open water's edges, in the otter's units
+        let right = room - 0.1;
+        let left = score_x(room) + 0.45;
+        let (low, high) = (-0.05, 3.15);
+        let at0 = [0.0f32, 1.75];
+        for j in 0..20 {
+            let a = spin + TAU * j as f32 / 20.0;
             let (x, y) = (a.cos(), a.sin());
-            // only the rays that point away from the middle (local -y) or across
-            if y > 0.3 {
+            let mut r1 = 2.2f32;
+            if x > 1e-3 {
+                r1 = r1.min((right - at0[0]) / x);
+            } else if x < -1e-3 {
+                r1 = r1.min((left - at0[0]) / x);
+            }
+            if y > 1e-3 {
+                r1 = r1.min((high - at0[1]) / y);
+            } else if y < -1e-3 {
+                r1 = r1.min((low - at0[1]) / y);
+            }
+            let r0 = 0.62;
+            if r1 - r0 < 0.3 {
                 continue;
             }
             // a long wedge, wide at its root, as a cartoon's burst of glory is cut
-            let at = |r: f32, w: f32| pen.p(x * r - y * w, 1.6 + (y * r + x * w) * 1.1);
-            let wedge = [
-                at(1.15, -0.13),
-                at(1.75, -0.05),
-                at(1.75, 0.05),
-                at(1.15, 0.13),
-            ];
+            let w = 0.1 * r1.min(1.4);
+            let p = |r: f32, w: f32| pen.p(at0[0] + x * r - y * w, at0[1] + y * r + x * w);
+            let wedge = [p(r0, -w), p(r1, -0.03), p(r1, 0.03), p(r0, w)];
             c.shape(&wedge, [0.98, 0.9, 0.62]);
         }
     }
@@ -414,9 +473,7 @@ impl Shot<'_> {
         let (joy, _) = self.moods();
         for (i, pen) in pens.iter().enumerate() {
             let score = self.m.scores().get(i).copied().unwrap_or(0);
-            let [a, _] = pen.seat.size();
-            let room = ((a * 0.5 - self.at.bank) / pen.k) as f32;
-            let x = -(room - 0.32).clamp(0.75, 1.02);
+            let x = score_x(room(*pen, self.at));
             let turn = pen.seat.angle() as f32;
             for k in 0..first {
                 let y = 0.55 + 0.68 * k as f32;
@@ -428,10 +485,21 @@ impl Shot<'_> {
                         r *= 1.0 + 0.55 * (-3.0 * s).exp() * (9.0 * s).cos().abs();
                     }
                 }
-                scallop(c, pen.p(x, y), r, turn, won.then_some(MARKS[i]));
+                scallop(c, pen.p(x, y), r, turn, MARKS[i], won);
             }
         }
     }
+}
+
+/// The open water either side of an otter, from its middle to the bank (otter units).
+fn room(pen: Pen, at: Layout) -> f32 {
+    let [a, _] = pen.seat.size();
+    ((a * 0.5 - at.bank) / pen.k) as f32
+}
+
+/// Where the score's column of shells stands, beside the otter on its left (otter units).
+fn score_x(room: f32) -> f32 {
+    -(room - 0.32).clamp(0.75, 1.02)
 }
 
 /// The empty halves of the shell just eaten, dropped beside the otter, sinking and gone in a moment (they
@@ -452,7 +520,7 @@ fn sinking(c: &mut Cels, pen: Pen, since: f32, i: usize) {
 }
 
 /// A clam shell (a fan of ribs from its hinge), upright for its player (`turn`, clockwise), painted if won.
-fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, won: Option<Rgb>) {
+fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, col: Rgb, won: bool) {
     let (s, co) = turn.sin_cos();
     let rot = |x: f32, y: f32| [p[0] + co * x - s * y, p[1] + s * x + co * y];
     let mut out = Vec::with_capacity(16);
@@ -464,17 +532,36 @@ fn scallop(c: &mut Cels, p: [f32; 2], r: f32, turn: f32, won: Option<Rgb>) {
         let rr = r * (1.0 + if k % 2 == 0 { 0.0 } else { 0.06 });
         out.push(rot(rr * a.cos(), -rr * a.sin() + 0.1 * r));
     }
-    if let Some(col) = won {
-        c.shape(&out, col);
+    // bold against the water: a heavy ink edge round every shell, won or not, as a title card's lettering
+    // is outlined to stand off a painted background
+    let heavy = c.ink_pt * 3.4;
+    if won {
+        c.line(&out, true, heavy, INK, 1.0);
+        c.paint(&out, col, 1.0);
         for k in 1..6 {
             let a = std::f32::consts::PI * (0.1 + 0.8 * k as f32 / 6.0);
             let a0 = rot(0.0, 0.45 * r);
             let b = rot(0.9 * r * a.cos(), -0.9 * r * a.sin() + 0.1 * r);
-            c.ink(&[a0, b], false, 1.0);
+            c.ink(&[a0, b], false, 1.6);
         }
+        // the light on its top edge
+        let rim: Vec<[f32; 2]> = (0..=8)
+            .map(|k| {
+                let a = std::f32::consts::PI * (0.25 + 0.5 * k as f32 / 8.0);
+                rot(0.8 * r * a.cos(), -0.8 * r * a.sin() + 0.1 * r)
+            })
+            .collect();
+        c.line(&rim, false, c.ink_pt * 1.2, [1.0, 0.97, 0.88], 0.9);
     } else {
-        c.paint(&out, [0.08, 0.18, 0.38], 0.4);
-        let w = c.ink_pt * 1.3;
-        c.line(&out, true, w, [0.9, 0.93, 0.96], 0.85);
+        // a shell still to win: its place cut in the water, dark, ringed in the player's own colour
+        c.line(&out, true, heavy, INK, 0.85);
+        c.paint(&out, [0.05, 0.12, 0.28], 0.3);
+        let w = c.ink_pt * 1.6;
+        let ring = [
+            col[0] + (1.0 - col[0]) * 0.3,
+            col[1] + (1.0 - col[1]) * 0.3,
+            col[2] + (1.0 - col[2]) * 0.3,
+        ];
+        c.line(&out, true, w, ring, 1.0);
     }
 }

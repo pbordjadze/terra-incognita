@@ -549,7 +549,7 @@ impl Game {
         let far = o.opened() < 0.6;
         let theirs = self.otters[1 - i].doing;
         let tempting = matches!(theirs, Doing::Eating { bites, .. } if bites + 1 < BITES);
-        let rate = if show { 0.55 } else { 0.12 };
+        let rate = if show { 0.55 } else { 0.05 };
         let teach = self.teach && !show && matches!(theirs, Doing::Eating { bites: 0, .. });
         if tempting && self.on[STEAL] && (teach || (far && chance < (dt * rate) as f32)) {
             self.teach = false;
