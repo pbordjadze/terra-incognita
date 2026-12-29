@@ -82,7 +82,7 @@ pub struct Echowand {
 
 /// The waterline's height on screen (s units).
 fn waterline() -> f64 {
-    YH - FOC * HC / lake::WALL_M
+    YH - FOC * HC / play::ECHO_M
 }
 
 fn build_passes(ctx: &Ctx, size: [u32; 2]) -> (Layer, Pass, Layer, Pass, Backdrop) {
@@ -126,7 +126,7 @@ impl Echowand {
         data[0] = self.size[0] as f32;
         data[1] = self.size[1] as f32;
         data[4] = waterline() as f32;
-        data[5] = lake::WALL_M as f32;
+        data[5] = play::ECHO_M as f32;
         data[6] = (self.exposure.rem_euclid(9973)) as f32 * 0.731;
         data[7] = (self.t % 10_000.0) as f32;
         data[8] = e.pose.raise as f32;
@@ -248,7 +248,8 @@ impl Toy for Echowand {
             .notes
             .last()
             .map_or(0.0, |n| (f64::from(n.k) - 4.5) / 3.5);
-        self.pose.tilt += (tilt - self.pose.tilt) * k;
+        // (the horn follows the lips at once: it is the cue to which way a finger moves the note)
+        self.pose.tilt += (tilt - self.pose.tilt) * kb;
         let rate = if self.still {
             EXPOSURES / 2.0
         } else {
@@ -322,8 +323,8 @@ impl Toy for Echowand {
         Some(info::Rules::lines(&[
             "On the Königssee the boat stops by a rock wall, and the boatman plays his horn to it. Who answers?",
             "The wall. Sound crosses 294 metres of water and back in 1.7 seconds, and the air softens it.",
-            "The rules are above.",
             "Touch high or low for a note. Hold it, slide it, and play in the gaps.",
+            "The rules are above.",
         ]))
     }
 

@@ -18,6 +18,11 @@ pub struct Note {
     pub vel: f32,
 }
 
+/// How far the answering rock is, as the sound hears it (m): half the way the strongest return travels in
+/// its delay. (`lake::WALL_M` is the single nearest piece of it; the rock's return, summed over its face,
+/// comes back later, and the picture keeps to what is heard.)
+pub const ECHO_M: f64 = lake::TAPS[0].0 * lake::SOUND / 2.0;
+
 /// The most notes kept in flight (the picture's rows).
 pub const MAX_NOTES: usize = 24;
 
@@ -244,7 +249,7 @@ impl Play {
         self.t = t;
         self.boatman(sound, t);
         // a note is let go once its sound has crossed the lake, come back and passed the boat
-        let gone = 2.0 * lake::WALL_M / lake::SOUND + 1.5;
+        let gone = 2.0 * ECHO_M / lake::SOUND + 1.5;
         self.notes
             .retain(|n| n.off.is_none_or(|off| t - off < gone));
     }
@@ -267,7 +272,7 @@ impl Play {
     /// When the wall's answer to the newest note reaches the boat, or None (s from now; negative once it has).
     pub fn answer(&self) -> Option<f64> {
         let n = self.notes.last()?;
-        Some(n.on + 2.0 * lake::WALL_M / lake::SOUND - self.t)
+        Some(n.on + 2.0 * ECHO_M / lake::SOUND - self.t)
     }
 }
 

@@ -147,9 +147,10 @@ fn boatman(p: vec2<f32>, base: vec2<f32>, col0: f32, aa: f32) -> f32 {
   let tilt = u.pose.z;
   // the whole rig of arms and horn turns about his shoulder: up to his lips, or down to rest
   let shoulder = base + vec2<f32>(0.0, 0.43) + jit(1.0);
-  let head = base + vec2<f32>(-0.012 - 0.01 * raise, 0.6 + 0.012 * tilt * raise) + jit(2.0);
-  // the horn's line: a little up for the high partials, down and away when he rests
-  let ang = mix(-0.55, 0.12 + 0.1 * tilt, raise);
+  let head = base + vec2<f32>(-0.012 - 0.01 * raise, 0.6 + 0.025 * tilt * raise) + jit(2.0);
+  // the horn's line: up for the high partials, down for the low (the lips tighten, the chin comes up),
+  // down and away when he rests
+  let ang = mix(-0.55, 0.12 + 0.3 * tilt, raise);
   let ax = vec2<f32>(-cos(ang), sin(ang));
   let lips_up = head + vec2<f32>(-0.083, -0.038);
   let lips_rest = shoulder + vec2<f32>(-0.12, -0.15);
@@ -245,43 +246,99 @@ fn rail(s: vec2<f32>, col0: f32, top: f32, aa: f32) -> f32 {
   return col;
 }
 
-// the sound's fronts at a point on the water (X across, z ahead, in m): a bright wire for each
-fn sound_at(xz: vec2<f32>, foot: f32) -> f32 {
-  let zw = u.a.y;
+// Where the sound goes on the picture: out from the horn's bell (as he holds it up to play) to the spot on
+// the rock that faces the boat, and from there back. Its way is drawn as fine silver wire bent to each
+// front and laid on a sheet of glass in the tank, between the boat and the lake (the camera sees the set
+// through it; drawn, not attested: the film never showed sound). The wire's place along the way is the
+// sound's place along its path, so the answer reaches the bell exactly when it is heard.
+const BELL: vec2<f32> = vec2<f32>(-0.302, -0.12);
+const SPOT: vec2<f32> = vec2<f32>(-0.2, 0.56);
+
+// how much of a fan round `dir` the point `q` (from the fan's centre) is in: full in the middle,
+// tapering to nothing at `wide` radians
+fn fan(q: vec2<f32>, dir: vec2<f32>, wide: f32) -> f32 {
+  let c = dot(q / max(length(q), 1e-5), dir);
+  return smoothstep(cos(wide), cos(wide * 0.4), c);
+}
+
+// one note's wires at path position `d` (s units along its way): a bright wire at its first sound, a train
+// of wires a wavelength apart behind it while it sounds, and one where its last sound is; `w` the wire's
+// half-width, `blur` how far the air has softened it (1 for crisp)
+fn wires(d: f32, n: vec4<f32>, kk: f32, w: f32, blur: f32) -> f32 {
+  let front = n.x * kk;
+  let back = n.y * kk;
+  let ww = w * blur;
+  if (d > front + 4.0 * ww || d < back - 4.0 * ww) {
+    return 0.0;
+  }
+  let lam = max(26.0 / max(n.w, 1.0) * kk, 3.0 * w);
+  let into = front - d;
+  let lead = exp(-sq(into / ww));
+  // the train behind the front: each wire a wavelength back, brightest near the front, never gone while
+  // the note sounds; softened by the air, its wires blur into a haze
+  let m = abs(fract(into / lam + 0.5) - 0.5) * lam;
+  let inside = smoothstep(0.0, ww, into) * smoothstep(back - ww, back + ww, d);
+  let train = inside * (0.3 + 0.5 * exp(-max(into, 0.0) / (3.0 * lam))) * exp(-sq(m / ww)) / blur;
+  let tail = 0.6 * exp(-sq((d - back) / ww)) * step(1e-4, n.y);
+  return 1.4 * lead + train + tail;
+}
+
+// the silver of the sound on the glass at `p` (s units); `px` a pixel in s units
+fn sound_glass(p: vec2<f32>, px: f32) -> f32 {
   let wall = u.flags.x;
   let air = u.flags.y;
+  let path = SPOT - BELL;
+  let dd = length(path);
+  let kk = dd / u.a.y;
+  let dir = path / dd;
+  let q1 = p - BELL;
+  let r1 = length(q1);
+  let q2 = p - SPOT;
+  let r2 = length(q2);
+  // out: a fan from the bell, its wire thinning as it goes away from the camera; it ends at the rock
+  let out_on = fan(q1, dir, 0.62) * (1.0 - smoothstep(dd - 0.02, dd + 0.01, r1));
+  // back: from the spot, a wider fan toward the boat, its wire thickening as it comes nearer; on the rock
+  // itself the whole ring, where the rock rings
+  let on_rock = step(u.a.x, p.y) * exp(-r2 / 0.16);
+  let back_on = max(fan(q2, -dir, 0.85), on_rock) * (1.0 - smoothstep(dd * 1.05, dd * 1.3, r2)) * wall;
+  if (out_on + back_on <= 0.0) {
+    return 0.0;
+  }
+  let f1 = clamp(r1 / dd, 0.0, 1.0);
+  let f2 = clamp(r2 / dd, 0.0, 1.3);
+  let w1 = px * mix(3.2, 1.2, f1);
+  let w2 = px * mix(1.3, 3.8, f2);
+  let blur = select(1.0, 1.7, air > 0.5);
   var glow = 0.0;
   for (var i = 0; i < 24; i = i + 1) {
     let n = u.notes[i];
     if (n.z <= 0.0) {
       continue;
     }
-    let lam = 6.0 * 4.0 / max(n.w, 1.0);
-    let w = 0.35 + 1.6 * foot;
-    // out from the horn
-    // each front a silver wire bent by hand: its own gentle bends, laid again a hair differently each
-    // exposure
-    let bend = (0.5 + 0.012 * xz.y) * (sin(xz.x * 0.09 + f32(i) * 1.7) + 0.5 * sin(xz.x * 0.23 + f32(i) * 4.1 + u.a.z * 0.05 * (1.0 - u.flags.z)));
-    let d1 = length(xz) + bend;
-    // back from the wall, as from its mirror image behind it; spread wider when the air has taken its top
-    let d2 = length(vec2<f32>(xz.x, 2.0 * zw - xz.y)) + bend;
-    for (var j = 0; j < 2; j = j + 1) {
-      let d = select(d1, d2, j == 1);
-      let amp = n.z * select(1.0, 0.55 * wall, j == 1) * 18.0 / (18.0 + d * 0.05);
-      if (amp <= 0.0 || d > n.x + 2.0 * w || d < n.y - 2.0 * w) {
-        continue;
-      }
-      let soft = select(1.0, select(2.4, 1.0, air > 0.5), j == 1);
-      // the front, a bright wire, and two or three fainter ones behind it a wavelength apart; and where
-      // the note ended, the last of its sound passing
-      let into = n.x - d;
-      let behind = smoothstep(-w, w * 0.5, into) * exp(-max(into, 0.0) / (3.0 * lam * soft));
-      let wire = 1.6 * exp(-sq(into / (w * soft))) + 0.5 * behind * pow(0.5 + 0.5 * cos(TAU * into / (lam * soft)), 8.0) / soft
-        + 0.5 * exp(-sq((d - n.y) / (w * soft))) * step(0.5, n.y);
-      glow = glow + amp * wire;
+    if (out_on > 0.0) {
+      glow = glow + n.z * out_on * (1.0 - 0.45 * f1) * wires(r1, n, kk, w1, 1.0);
+    }
+    if (back_on > 0.0) {
+      glow = glow + n.z * back_on * 0.75 * (0.6 + 0.4 * f2) * wires(dd + r2, n, kk, w2, mix(1.0, blur, f2));
     }
   }
-  return glow;
+  return min(glow, 1.6);
+}
+
+// the rock answering at `p`: the lamp's light caught on it round the spot while the sound is there
+// (rising and falling over a tenth of a second or more, never a flash)
+fn rock_answer(p: vec2<f32>) -> f32 {
+  let zw = u.a.y;
+  var lit = 0.0;
+  for (var i = 0; i < 24; i = i + 1) {
+    let n = u.notes[i];
+    if (n.z > 0.0) {
+      let w = 30.0;
+      lit = lit + n.z * smoothstep(-w, w, n.x - zw) * (1.0 - smoothstep(-w, w, n.y - zw));
+    }
+  }
+  let near = exp(-sq(length((p - SPOT) * vec2<f32>(1.0, 1.4)) / 0.2));
+  return min(lit, 0.9) * near * u.flags.x;
 }
 
 fn shade(px: vec2<f32>) -> vec4<f32> {
@@ -289,39 +346,21 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
   let s = vec2<f32>((px.x - u.size.x * 0.5) / hh, -(px.y - hh) / hh);
   let aa = 1.4 / hh;
   let yw = u.a.x;
-  let zw = u.a.y;
   let roll = u.pose.w;
   var col = 0.0;
   if (s.y >= yw) {
     col = textureSampleLevel(tex, samp, px / u.size, 0.0).r;
-    // the rock catching the sound where a front strikes it: faint, slow
-    let hm = HC + (s.y - YH) * zw / FOC;
-    let xm = s.x * zw / FOC;
-    let reach = length(vec3<f32>(xm, hm - 2.5, zw));
-    // the rock catching the sound while a note's sound is passing over it: brightest where the wall
-    // faces the boat, fading out over a hundred metres of it (a patch, never the whole picture)
-    let spot = exp(-sq(length(vec2<f32>(xm, hm - 2.5)) / 110.0));
-    var ring = 0.0;
-    for (var i = 0; i < 24; i = i + 1) {
-      let n = u.notes[i];
-      if (n.z > 0.0) {
-        let w = 6.0;
-        let inside = smoothstep(-w, w, n.x - reach) * (1.0 - smoothstep(-w, w, n.y - reach));
-        ring = ring + n.z * inside * u.flags.x;
-      }
-    }
-    ring = min(ring, 0.6) * spot;
-    col = col * (1.0 + 0.4 * ring) + 0.05 * ring;
+    // the rock answering: its relief lit up round the spot that faces the boat
+    let ans = rock_answer(s);
+    col = col * (1.0 + 1.1 * ans) + 0.08 * ans;
   } else {
     // the lake: the black glass and what it mirrors of the wall
     let z = FOC * HC / max(YH - s.y, 1e-4);
     let xw = s.x * z / FOC;
-    let foot = z * z / (FOC * HC) * (2.0 / u.size.y) * 3.0;
     let t = u.a.w;
     let rip = noise2(vec2<f32>(xw * 0.6, z * 1.4) + vec2<f32>(t * 0.15, t * 0.5)) - 0.5;
     let fine = noise2(vec2<f32>(xw * 2.5, z * 5.0) - vec2<f32>(t * 0.3, t * 0.9)) - 0.5;
-    let sound = sound_at(vec2<f32>(xw, z), foot);
-    let wob = (rip * 0.6 + fine * 0.4) * 0.012 * (1.0 - smoothstep(60.0, 250.0, z)) + sound * 0.004;
+    let wob = (rip * 0.6 + fine * 0.4) * 0.012 * (1.0 - smoothstep(60.0, 250.0, z));
     let my = 2.0 * yw - s.y + wob;
     let mpx = vec2<f32>(px.x + wob * hh * 0.5, hh - my * hh);
     // (a little blurred: the glass is never quite still)
@@ -334,8 +373,14 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
     col = 0.035 + mirrored * fres * (0.9 + 0.25 * fine);
     // the swell's own glints near the boat
     col = col + 0.12 * smoothstep(0.32, 0.5, fine + rip * 0.5) * (1.0 - smoothstep(10.0, 40.0, z));
-    col = col + 0.55 * min(sound, 1.6);
+    // and the rock's answer, mirrored
+    let mans = rock_answer(vec2<f32>(s.x, my));
+    col = col + (mirrored * 0.7 * mans + 0.04 * mans) * fres;
   }
+  // the silver wire of the sound on its glass, behind the boat; a hair of its shadow on the set beyond
+  let wire = sound_glass(s, 1.0 / hh);
+  let shadow = sound_glass(s + vec2<f32>(0.006, 0.008), 1.0 / hh);
+  col = col * (1.0 - 0.25 * min(shadow, 1.0)) + 0.5 * wire * (1.0 - 0.5 * col);
   // the boat rolls a little on the lake
   let top = -0.7 + 0.008 * roll + (s.x * 0.02 * roll);
   let base = vec2<f32>(0.2, top - 0.03 + 0.004 * roll);

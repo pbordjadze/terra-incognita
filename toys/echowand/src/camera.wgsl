@@ -37,10 +37,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   }
   // a fine scratch down the reel for a few frames, now and then
   let sk = floor(e / 11.0);
-  let sc_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 2.3)) > 0.88) * (1.0 - still);
+  let sc_on = select(0.0, 1.0, hash2(vec2<f32>(sk, 2.3)) > 0.93) * (1.0 - still);
   let sx = hash2(vec2<f32>(sk, 8.9)) * size.x + sin(uv.y * 9.0 + sk) * 2.0 * ppp;
   let sc = clamp(1.0 - abs(px.x - sx) / (0.6 * ppp), 0.0, 1.0);
-  lum = mix(lum, lum + 0.25, sc * sc_on);
+  lum = mix(lum, lum + 0.07, sc * sc_on);
   // the projector
   let vig = length((uv - 0.5) * vec2<f32>(1.0, 0.8)) * 1.35;
   lum = lum * (1.0 - 0.36 * vig * vig * vig);
