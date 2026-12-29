@@ -377,7 +377,7 @@ impl Voices {
             l += out * v.l;
             r += out * v.r;
             v.age = v.age.saturating_add(1);
-            if v.age % 256 == 0 {
+            if v.age.is_multiple_of(256) {
                 let e: f32 = v.modes[..v.n].iter().map(|m| m.y1.abs() + m.y2.abs()).sum();
                 if e * v.gain < 1e-5 && v.knock < 1e-5 {
                     v.on = false;
@@ -461,7 +461,7 @@ impl Synth for Voices {
             // a gentle high shelf off the top, as a room's air takes it
             self.hi[0] = rest(self.hi[0] + 0.6 * (l - self.hi[0]));
             self.hi[1] = rest(self.hi[1] + 0.6 * (r - self.hi[1]));
-            let (l, r) = (soft(self.hi[0] * 0.9), soft(self.hi[1] * 0.9));
+            let (l, r) = (soft(self.hi[0] * 0.55), soft(self.hi[1] * 0.55));
             let o = &mut out[fr * ch..fr * ch + ch];
             if ch >= 2 {
                 o[0] = l;
@@ -481,6 +481,6 @@ fn soft(x: f32) -> f32 {
     if a < 0.6 {
         x
     } else {
-        x.signum() * (0.6 + 0.4 * ((a - 0.6) / 0.4).tanh())
+        x.signum() * (0.6 + 0.34 * ((a - 0.6) / 0.34).tanh())
     }
 }

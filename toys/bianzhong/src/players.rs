@@ -4,7 +4,7 @@
 //! sends them ahead) and draws the pole back and swings it in to land on the beat, then lifts it home.
 
 use crate::bells::Rack;
-use crate::picture::{brush, px, tint, BLACK, DEEP, RED, YELLOW};
+use crate::picture::{brush, px, tint, BLACK, RED, YELLOW};
 use toy_kit::paint::Painter;
 
 /// How long before its strike a player begins the swing, and how long the pole takes to come home after.
@@ -170,9 +170,27 @@ pub fn paint(pa: &mut Painter, s: &Stance, tip: [f64; 2], lean: f64, ppp: f64, k
     let d = [tip[0] - hand[0], tip[1] - hand[1]];
     let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
     let butt = [hand[0] - d[0] / l * t * 0.25, hand[1] - d[1] / l * t * 0.25];
-    let elbow = [shoulder[0] + s.face * t * 0.02, shoulder[1] + t * 0.16];
-    brush(pa, &[shoulder, elbow, hand], 0.8, 1.6, ppp, DEEP);
+    // the arms: from the shoulder down and forward to each hand on the pole, bent at the elbow
+    let reach = [hand[0] + d[0] / l * t * 0.12, hand[1] + d[1] / l * t * 0.12];
+    for (j, grip) in [hand, reach].into_iter().enumerate() {
+        let elbow = [
+            (shoulder[0] + grip[0]) * 0.5 - s.face * t * 0.02,
+            (shoulder[1] + grip[1]) * 0.5 + t * (0.07 + 0.02 * j as f64),
+        ];
+        brush(
+            pa,
+            &[shoulder, elbow, grip],
+            0.9,
+            1.5,
+            ppp,
+            tint(RED, k * 7 + j as u32, 0.25, 1.0),
+        );
+        pa.disc(
+            px(grip, ppp),
+            (t * 0.025 * ppp) as f32,
+            (0.6 * ppp) as f32,
+            RED,
+        );
+    }
     brush(pa, &[butt, tip], 0.8, 1.3, ppp, YELLOW);
-    let reach = [hand[0] + d[0] / l * t * 0.10, hand[1] + d[1] / l * t * 0.10];
-    brush(pa, &[shoulder, reach], 0.8, 1.6, ppp, DEEP);
 }

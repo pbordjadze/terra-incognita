@@ -157,7 +157,7 @@ impl Round {
             if got >= n.saturating_sub(if n > 6 { 1 } else { 0 }) {
                 break;
             }
-            if self.rand() % 5 != 0 || got < 3 {
+            if !self.rand().is_multiple_of(5) || got < 3 {
                 pick[k] = true;
                 got += 1;
             }
@@ -186,7 +186,7 @@ impl Round {
                 Note {
                     beat: b,
                     bell: at,
-                    side: self.score >= 2 && self.rand() % 4 == 0,
+                    side: self.score >= 2 && self.rand().is_multiple_of(4),
                 }
             };
             self.phrase[k] = note;
@@ -197,7 +197,7 @@ impl Round {
             self.phrase[k] = Note {
                 beat: 2.0,
                 bell: MIDDLE.len() + (self.rand() % 4) as usize,
-                side: self.rand() % 3 == 0,
+                side: self.rand().is_multiple_of(3),
             };
             k += 1;
             self.phrase[..k].sort_by(|a, b| a.beat.total_cmp(&b.beat));

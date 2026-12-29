@@ -35,6 +35,8 @@ struct Body {
     /// strike (its mode's two halves out of step)
     wob: f64,
     side_wob: f64,
+    energy: f32,
+    struck_x: f32,
 }
 
 impl Body {
@@ -59,6 +61,8 @@ impl Body {
             ppp: f.ppp,
             wob,
             side_wob,
+            energy: ring.energy,
+            struck_x: ring.x,
         }
     }
     fn at(&self, u: f64, v: f64) -> [f64; 2] {
@@ -242,6 +246,24 @@ impl Body {
                 let (r, wd) = ((self.w * 0.07 * k) as f32, (0.9 * k) as f32);
                 pa.ring(px(p, k), r, wd, (0.5 * k) as f32, YELLOW);
             }
+        }
+        // where it was struck, while it rings: a ring of yellow widening as the sound dies
+        if self.energy > 0.02 {
+            let p = self.pl.spot(self.struck_x);
+            let r = self.w * (0.10 + 0.22 * (1.0 - self.energy as f64));
+            let c = [
+                YELLOW[0],
+                YELLOW[1],
+                YELLOW[2],
+                (self.energy * 0.9).min(1.0),
+            ];
+            pa.ring(
+                px(p, k),
+                (r * k) as f32,
+                (1.3 * k) as f32,
+                (0.6 * k) as f32,
+                c,
+            );
         }
         if filed {
             for n in 0..4 {
