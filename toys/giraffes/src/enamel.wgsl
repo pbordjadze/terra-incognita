@@ -223,6 +223,21 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
       p = lay(p, comb * ppu, cc.spot2, 0.6);
     }
   }
+  // the blows it has taken: three rings on its flank, white with a black edge, each filled with a red dot
+  // as a blow lands on it (a weak blow fills part of one); three and it walks away
+  let taken = b.hurt * 3.0;
+  for (var j = 0; j < 3; j++) {
+    let x = -0.055 - 0.07 * f32(j);
+    let c = vec2<f32>(x, -0.035 + (x + 0.01) * 0.1667);
+    let d = length(q - c);
+    let r = 0.027;
+    p = lay(p, (d - r) * ppu - 1.8, TIN_BLACK, 0.7);
+    p = lay(p, (d - r) * ppu, TIN_WHITE, 0.7);
+    let f = clamp(taken - f32(j), 0.0, 1.0);
+    if (f > 0.02) {
+      p = lay(p, (d - r * 0.78 * sqrt(f)) * ppu, TIN_RED, 0.6);
+    }
+  }
   // the ear's inside, the ossicones' knobs and the hooves, black
   p = lay(p, hh.inner * ppu, TIN_PINK, 0.5);
   p = lay(p, min(hh.knobs, hooves) * ppu, TIN_BLACK, 1.2);
@@ -257,24 +272,28 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
   return p;
 }
 
-// A good blow's burst, laid behind the bulls so both heads stay clear over it: a star of eight petals in
-// the striker's coat, opening and closing in a moment.
+// A blow's burst at the point where the ossicones land: a small sharp star of eight spikes in the
+// striker's coat (a good blow's larger), there and gone in a quarter of a second, laid behind the bulls so
+// both heads stay clear over it.
 fn bursts(p0: Paint, px: vec2<f32>) -> Paint {
   var p = p0;
   let ppp = u.s[0].z;
   for (var i = 26; i < 32; i++) {
     let s = u.s[i];
-    if (s.w <= 0.0 || u.s[i + 6].y < 0.5 || s.z >= 0.8) { continue; }
+    if (s.w <= 0.0 || s.z >= 0.3) { continue; }
     let rel = px - s.xy;
-    let open = min(s.z / 0.1, 1.0) * (1.0 - smoothstep(0.3, 0.8, s.z));
-    let rs = s.w * 62.0 * ppp * open;
+    let open = min(s.z / 0.04, 1.0) * (1.0 - smoothstep(0.12, 0.3, s.z));
+    let good = u.s[i + 6].y > 0.5;
+    let rs = s.w * select(17.0, 26.0, good) * ppp * open;
     if (length(rel) > rs + 4.0 * ppp) { continue; }
     let a = atan2(rel.y, rel.x);
-    let ds = length(rel) - rs * (0.55 + 0.45 * abs(cos(a * 4.0)));
+    // spikes: the radius dips deep between the eight points
+    let spike = pow(abs(cos(a * 4.0)), 6.0);
+    let ds = length(rel) - rs * (0.3 + 0.7 * spike);
     let cc = coat(u.s[i + 6].x);
-    p = lay(p, ds - 2.5 * ppp, TIN_BLACK, 0.8);
-    p = lay(p, ds, cc.fill, 0.8);
-    p = lay(p, length(rel) - rs * 0.34, cc.spot, 0.6);
+    p = lay(p, ds - 2.0 * ppp, TIN_BLACK, 0.8);
+    p = lay(p, ds, select(cc.fill, TIN_WHITE, u.s[i + 6].x > 1.5), 0.8);
+    p = lay(p, length(rel) - rs * 0.22, select(cc.spot, TIN_RED, good), 0.6);
   }
   return p;
 }
@@ -310,16 +329,17 @@ fn dots(p0: Paint, px: vec2<f32>) -> Paint {
       p = lay(p, length(px - c) - dr, cc.fill, 0.5);
     }
   }
-  // a blow's burst: a good one a star of eight petals in the striker's coat, opening and closing in a
-  // moment; every blow a ring of ochre dots opening out (two heads meeting, white)
+  // round a blow's burst (`bursts`), a small ring of cream dots thrown out from the contact point and gone
+  // in half a second (two heads meeting, white)
   for (var i = 26; i < 32; i++) {
     let s = u.s[i];
     if (s.w <= 0.0) { continue; }
     let by = u.s[i + 6].x;
     let rel = px - s.xy;
     let a = atan2(rel.y, rel.x);
-    let r = s.w * (28.0 + 70.0 * sqrt(s.z)) * ppp;
-    let dr = max(0.0, 1.0 - s.z / 1.4) * s.w * 7.0 * ppp;
+    if (s.z > 0.6) { continue; }
+    let r = s.w * (10.0 + 34.0 * sqrt(s.z)) * ppp;
+    let dr = max(0.0, 1.0 - s.z / 0.6) * s.w * 4.0 * ppp;
     let k = round(a / 0.6981) * 0.6981;
     let c = s.xy + vec2<f32>(cos(k), sin(k)) * r;
     p = lay(p, length(px - c) - dr, select(TIN_CREAM, TIN_WHITE, by > 1.5), 0.6);

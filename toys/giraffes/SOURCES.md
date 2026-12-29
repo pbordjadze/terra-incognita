@@ -38,17 +38,28 @@ How the toy follows them (`src/duel.rs`):
   bull gives up and walks away. The switch "A heavier skull lands a harder blow" off gives both bulls a skull
   0.42 as heavy (a young bull's sparring): their necks are quicker, their blows rarely good, their ossicones
   drawn thin and tufted.
-- "Front legs spread to brace": the front legs stand spread, and a blow's shove is smaller and springs back
-  sooner. Off, the legs stand together, a blow shoves a bull more than twice as far and counts 1.6 times.
-- "Lean away to dodge": a neck can lean back from upright, out of reach of the other's swing, and the lean is
-  its wind-up for the counter. Off, a neck can't lean back past upright: no dodging, and short swings only.
+- "Front legs spread to brace": a bull standing still (or rearing back) has its front legs spread, and a blow's
+  shove is smaller and springs back sooner; a bull caught mid-swing toward, or carried over by a swing that met
+  nothing, has its legs moving and takes a blow 1.6 times. Off, the legs stand together always, as a bull
+  caught mid-swing.
+- "Lean away to dodge": a neck can lean back from upright, and a lean just begun (half a second) rides a blow,
+  which lands with a quarter of its power; a lean held longer is a wind-up for the counter, and open. Off, a neck
+  can't lean back past upright: no dodging, and short swings only.
+- A blow is meant: a neck springing back upright after a blow taken, or one held at rest, lands none. A neck held
+  out over the middle tires (1.6 s) and sags back until it has rested; a swing that meets nothing is carried over,
+  open, for 0.7 s. These are the toy's, standing for what the sources say of a long bout ("slamming, parting,
+  clinging, pushing"), so a thumb hammering away does worse than one that waits its moment.
 - Two heads swinging into each other crack and both bounce (no blow).
-- A round that runs past 40 s goes to the less hurt bull (the low-intensity rule, "the male that can keep itself
-  more upright wins"), or is drawn. Real duels last much longer; the toy's are seconds.
+- A round that runs past 30 s goes to the less hurt bull (the low-intensity rule, "the male that can keep itself
+  more upright wins"), then to the one that has pushed the other's neck more, then to the next blow; only two
+  bulls level that have landed nothing are parted at 45 s, a draw. Real duels last much longer; the toy's are
+  seconds.
 - Invented: the bulls each stand on their own player's end of the board, their necks meeting over the middle,
   rather than side by side on one ground (a duel's board is shared by two people facing each other); the necks are
-  drawn longer and the bodies shorter than a real giraffe's, as Tingatinga's are. The bull left alone fights by a
-  simple plan of its own (lean, swing, watch; dodge a swing it sees coming half the time).
+  drawn longer and the bodies shorter than a real giraffe's, as Tingatinga's are. A bull no one has played this
+  match fights by a simple plan of its own, as a beginner would (lean a little, a short swing, a long watch; seldom
+  dodging); before the first touch both fight by a better one, so the card shows how it goes. Once a finger has
+  played a bull in a match it is that player's to the match's end: lifted, it stands.
 
 ## The place
 

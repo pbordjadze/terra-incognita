@@ -4,8 +4,10 @@
 //! bull's own when no one holds its half) through a heavy skull's inertia. The rules are the real ones:
 //! a blow is the ossicones landing on the other's neck, its power the skull's weight times the arc's speed
 //! (`power`); a bull dodges by leaning away, which is also how it winds up for the counter; two heads meeting
-//! crack and bounce; front legs spread brace a bull against a blow. Three good blows and a bull gives up and
-//! walks away.
+//! crack and bounce; front legs spread brace a bull standing still against a blow. Three good blows and a bull
+//! gives up and walks away. What a thumb hammering away pays for (the toy's, after the sources' "slamming,
+//! parting, clinging, pushing"): a neck held out tires, a swing at nothing leaves it open, a lean held is a
+//! wind-up and no dodge.
 //!
 //! Everything is in each bull's own frame (`toy_kit::seats::Seat`): x across from its player's left, y in
 //! from its player's edge, points. The other bull's neck is brought into it through the two seats.

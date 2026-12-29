@@ -38,9 +38,10 @@ pub enum Cue {
     /// a beat of the count-in, and go
     Beat,
     Go,
-    /// a round won, the match won
+    /// a round won, the match won, and the match's last beat: the winner's medallions one by one
     Point,
     Won,
+    Mark(usize),
 }
 
 #[derive(Default)]
@@ -261,6 +262,19 @@ impl Band {
                 self.fanfare = [329.6, 415.3, 493.9, 440.0];
                 self.fanfare_at = 0;
                 self.fanfare_wait = 0.05;
+            }
+            Cue::Mark(j) => {
+                // the band's last chord, a step higher with each medallion, the drum under it
+                self.horn_hz = [
+                    [440.0, 554.4, 659.3],
+                    [493.9, 622.3, 740.0],
+                    [554.4, 698.5, 830.6],
+                ][j.min(2)];
+                self.horn.start(0.02, if j >= 2 { 1.4 } else { 0.5 });
+                self.drum.start(0.002, 0.35);
+                self.drum_ph = 0.0;
+                self.drum_gain = 0.5;
+                self.strum(j % 2, 0.3, 0.6);
             }
         }
     }

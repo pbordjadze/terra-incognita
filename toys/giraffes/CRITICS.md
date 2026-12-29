@@ -48,3 +48,38 @@ What the maker did for round 2:
    bulls fight alone (`plans/won.json`) shows the match's end.
 
 Ready for critic round 2.
+
+## Round 2 (Dec 28, 2026): no, close
+
+The heads, the crowded middle and the round won are fixed; the hits mostly. Weakest: the top bull's head often
+swings past the right edge, out of sight (in the still of the cue and about 4 of the start film's 18 seconds).
+Fixes ranked: (1) both heads fully on the board; (2) each landed blow marked on the struck bull, in style (dots
+or rings building to three); (3) the hit an impact: a smaller, sharper burst at the contact point, not a big
+daisy over the head; (4) one more beat at the match's end; (5) the thumb rings nearer each player's edge, freeing
+the middle. Words: "toward the other bull" is vague when they face across the phone; bracing is named but not
+how; "three good blows" can't be checked until blows show. Sound: the music never pauses, even between rounds.
+
+The bot playtest (Dec 28) found: an idle thumb won 80% against the toy's side and 31-0 against a flailing one
+(the seat it left played itself); the toy's two sides 4-1 to the bottom; mirrored play drawing at the timer.
+
+What the maker did for round 3:
+
+1. Heads on the board: the head's whole drawing (ear and skull behind the ossicones, the muzzle in front) is held
+   on the board however the bull leans or staggers; the withers stand far enough in that a lean still reads.
+2. Blows on the struck bull: three white rings with a black edge on each bull's flank, each filled with a red
+   dot as a blow lands (a weak blow fills part of one); three and it walks away.
+3. The hit: a small sharp star of eight spikes at the point where the ossicones land (a good blow's larger, its
+   heart red), gone in a quarter of a second, and a small ring of cream dots; the big daisy is gone.
+4. The match's end: after the loser has walked off, the winner's three medallions swell again one by one, each
+   with a chord a step higher and the drum, the last held; a touch can't start another match until it is done.
+5. The thumb's ring sits low in each half, beside the bull's front legs.
+6. Words: "Your giraffe is on your left. Slide left to lean back, then swipe right to swing at the other's
+   neck"; "Stand still to brace"; "Each blow paints a red dot on the bull it hits; three and it walks away".
+7. Sound: the band's vamp rests between rounds and once the match is won (the turnaround and horns alone), and
+   the necks' guitar runs only play while the fight is on.
+8. The playtest: a seat a finger has played stays that player's to the match's end (a lifted thumb leaves the
+   bull standing); a seat no one has played fights as a beginner would. Real rules that cost a hammering thumb:
+   a neck held out tires and sags back, a swing at nothing is carried over (open, unbraced), a bull mid-swing
+   isn't braced, a lean dodges only when fresh (held, it is a wind-up, open), a neck springing back lands no
+   blow. At 30 s the less hurt bull wins the round, then the one that pushed more, then the next blow. The two
+   seats take turns being looked at first. `tests/bots.rs` holds it over many seeds.

@@ -23,10 +23,18 @@ const LEVEL: f64 = 0.05;
 /// The quickest a bull's guitar plays its run (seconds a note).
 const STEP_S: f64 = 0.035;
 
+/// Seconds after the match is won that the winner's `j`th medallion swells again, with a horn's note: the
+/// match's last beat, after the round's.
+pub fn mark_at(j: usize) -> f64 {
+    1.0 + 0.42 * j as f64
+}
+
 /// The match's rules: the kit's duel, with time for the round's loser to walk off.
 pub fn rules() -> Rules {
     Rules {
         point_pause: 2.4,
+        // the match's last beat (the medallions one by one) is seen before a touch can start another
+        won_pause: 3.2,
         ..Rules::duel()
     }
 }
@@ -49,6 +57,8 @@ pub struct Game {
     /// past the timer with the bulls level: the next blow takes the round; and the bull it landed on
     pub sudden: bool,
     struck: Option<usize>,
+    /// the match won: how many of the winner's medallions have swelled again
+    marked: usize,
     /// what is to be heard and felt, for the toy to take
     pub cues: Vec<Cue>,
     pub feels: Vec<Haptic>,
@@ -73,6 +83,7 @@ impl Game {
             claimed: [false; 2],
             sudden: false,
             struck: None,
+            marked: 0,
             cues: Vec::with_capacity(16),
             feels: Vec::with_capacity(4),
             log: Vec::new(),
@@ -272,28 +283,7 @@ impl Game {
         let stage = self.m.stage();
         self.duel.fighting = matches!(stage, Stage::Playing { .. } | Stage::Ready);
         match stage {
-            Stage::Playing { for_s } => {
-                let [a, b] = [self.duel.bulls[0].hurt, self.duel.bulls[1].hurt];
-                if let Some(l) = self.duel.beaten() {
-                    self.lose(l);
-                } else if let Some(l) = self.struck.take().filter(|_| self.sudden) {
-                    self.lose(l);
-                } else if for_s > ROUND_CAP_S {
-                    self.m.point(Outcome::Draw);
-                } else if for_s > ROUND_MOST_S && !self.sudden {
-                    // the low-intensity rule: the bull that stands straighter (less hurt) takes it
-                    if (a - b).abs() >= LEVEL {
-                        self.lose(if a > b { 0 } else { 1 });
-                    } else if let Some(l) = self.pushed_less() {
-                        // level: the bull that has pushed the other's neck more holds the ground
-                        self.lose(l);
-                    } else if a.max(b) <= 0.0 {
-                        self.m.point(Outcome::Draw);
-                    } else {
-                        self.sudden = true;
-                    }
-                }
-            }
+            Stage::Playing { for_s } => self.judge(for_s),
             Stage::Ready => {
                 // alone before the first touch: a bull that has had enough walks off, and the two start again
                 if let Some(l) = self.duel.beaten() {
@@ -307,10 +297,18 @@ impl Game {
             _ => {}
         }
         self.stood = match stage {
-            Stage::Won { for_s, .. } => for_s,
+            Stage::Won { for_s, outcome } => {
+                if matches!(outcome, Outcome::Seat(_)) {
+                    self.beat_marks(for_s);
+                }
+                for_s
+            }
             Stage::Point { left, .. } => (self.m.rules().point_pause - left).max(0.0),
             _ => 0.0,
         };
+        if !matches!(stage, Stage::Won { .. }) {
+            self.marked = 0;
+        }
         self.stage = stage;
         // a mark newly won fills with a beat
         for i in 0..2 {
@@ -319,6 +317,40 @@ impl Game {
                 self.scored_at[i] = self.t;
             }
             self.scores[i] = now;
+        }
+    }
+
+    /// A round being played, `for_s` seconds in: a bull beaten gives up; at the timer the less hurt bull takes
+    /// it, then the one that pushed more; level, the next blow does.
+    fn judge(&mut self, for_s: f64) {
+        let [a, b] = [self.duel.bulls[0].hurt, self.duel.bulls[1].hurt];
+        if let Some(l) = self.duel.beaten() {
+            self.lose(l);
+        } else if let Some(l) = self.struck.take().filter(|_| self.sudden) {
+            self.lose(l);
+        } else if for_s > ROUND_CAP_S {
+            self.m.point(Outcome::Draw);
+        } else if for_s > ROUND_MOST_S && !self.sudden {
+            // the low-intensity rule: the bull that stands straighter (less hurt) takes it
+            if (a - b).abs() >= LEVEL {
+                self.lose(if a > b { 0 } else { 1 });
+            } else if let Some(l) = self.pushed_less() {
+                // level: the bull that has pushed the other's neck more holds the ground
+                self.lose(l);
+            } else if a.max(b) <= 0.0 {
+                self.m.point(Outcome::Draw);
+            } else {
+                self.sudden = true;
+            }
+        }
+    }
+
+    /// The match won `for_s` ago: the winner's medallions swell again one by one, each with its chord.
+    fn beat_marks(&mut self, for_s: f64) {
+        let first = self.m.rules().first_to.clamp(1, 3) as usize;
+        while self.marked < first && for_s >= mark_at(self.marked) {
+            self.cues.push(Cue::Mark(self.marked));
+            self.marked += 1;
         }
     }
 

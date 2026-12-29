@@ -102,31 +102,37 @@ fn marks(s: &mut [[f32; 4]; SLOTS], g: &Game, ppp: f64, i: usize) {
     let score = g.m.scores().get(i).copied().unwrap_or(0) as usize;
     let r = (0.034 * geom.deep).clamp(8.0, 18.0).min(geom.across * 0.05);
     let age = g.t - g.scored_at[i];
+    // the match won: the winner's medallions swell again one after another, each throwing its dots
+    let won = matches!(g.stage, Stage::Won { outcome: Outcome::Seat(w), .. } if w == i);
     for j in 0..first {
+        let rebeat = won && g.stood >= crate::game::mark_at(j);
+        let age = if rebeat {
+            g.stood - crate::game::mark_at(j)
+        } else if j + 1 == score {
+            age
+        } else {
+            9.0
+        };
         let at = seat.to_screen([
             geom.across * 0.5 + (j as f64) * r * 2.9,
             (geom.ground * 0.58).max(r * 1.25),
         ]);
-        let fill = if j + 1 < score || (j + 1 == score && !(0.0..0.7).contains(&age)) {
+        let fill = if j >= score {
+            0.0
+        } else if !(0.0..0.7).contains(&age) {
             1.0
-        } else if j + 1 == score {
+        } else {
             // swells past full and settles, with the beat
             let a = age / 0.7;
-            (a * 1.6).min(1.0) + 0.3 * (a * std::f64::consts::PI).sin()
-        } else {
-            0.0
+            let swell = (a * std::f64::consts::PI).sin();
+            if rebeat {
+                1.0 + 0.45 * swell
+            } else {
+                (a * 1.6).min(1.0) + 0.3 * swell
+            }
         };
         s[20 + i * 3 + j] = [f(at[0] * ppp), f(at[1] * ppp), f(fill), f(r * ppp)];
-        s[38 + i * 3 + j] = [
-            if j + 1 == score {
-                f(age.clamp(0.0, 9.0))
-            } else {
-                9.0
-            },
-            i as f32,
-            0.0,
-            0.0,
-        ];
+        s[38 + i * 3 + j] = [f(age.clamp(0.0, 9.0)), i as f32, 0.0, 0.0];
     }
 }
 
