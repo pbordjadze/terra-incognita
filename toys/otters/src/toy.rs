@@ -52,7 +52,7 @@ impl Toy for Otters {
     }
 
     fn save(&self) -> Option<String> {
-        Some(serde_json::json!({ "match": self.m.save() }).to_string())
+        Some(serde_json::json!({ "match": self.d.m.save() }).to_string())
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
@@ -65,8 +65,8 @@ impl Toy for Otters {
             .and_then(Match::restored)
         {
             if m.players() == 2 {
-                self.m = m;
-                self.game.new_round();
+                self.d.m = m;
+                self.d.game.new_round();
             }
         }
     }
@@ -150,11 +150,11 @@ impl Toy for Otters {
     }
 
     fn switches(&self) -> Vec<Switch> {
-        Switch::all(&game::RULES, &self.game.on)
+        Switch::all(&game::RULES, &self.d.game.on)
     }
 
     fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        self.game.set(i, on);
+        self.d.game.set(i, on);
         self.now = true;
     }
 }

@@ -47,6 +47,9 @@ const BITE_S: f64 = 0.12;
 const BARE: f32 = 0.33;
 /// The lost moment after a reach comes back empty.
 const EMPTY_S: f64 = 0.7;
+/// Slack water: with the shells level when the tide turns, the next shell eaten has the round; if none is
+/// eaten in this long, the one further into its next.
+pub const SLACK_S: f64 = 8.0;
 
 /// What an otter brought up.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -241,6 +244,9 @@ pub struct Game {
     pub flow_dir: f32,
     pub mode: Mode,
     pub events: Vec<Ev>,
+    /// The otter playing itself in a match shows the steal once, plainly, the first chance it gets (set at a
+    /// match's first round).
+    pub teach: bool,
     rng: u32,
 }
 
@@ -253,6 +259,7 @@ impl Game {
             flow_dir: 1.0,
             mode: Mode::Show,
             events: Vec::with_capacity(32),
+            teach: false,
             rng: seed | 1,
         };
         g.otters[1].next = 0.55;
@@ -290,23 +297,30 @@ impl Game {
 
     /// The go: the otters playing themselves wait a moment after it, so the go is seen before anyone moves.
     pub fn go(&mut self) {
-        for (i, o) in self.otters.iter_mut().enumerate() {
-            o.next = o.next.max(0.45 + 0.2 * i as f64);
+        for i in 0..2 {
+            let wait = 0.45 + 0.2 * self.rand() as f64;
+            let o = &mut self.otters[i];
+            o.next = o.next.max(wait);
         }
     }
 
-    /// A fresh tide: every otter up with a new shell, nothing eaten, the current the other way.
+    /// A fresh tide: every otter up with a new shell, nothing eaten, the current the other way. Both start
+    /// level (the same kind of shell, none of it cracked): only the otters playing themselves before a match
+    /// are put a little out of step, so the two aren't seen doing the same thing at once.
     pub fn new_round(&mut self) {
         self.tide = 0.0;
         self.flow_dir = -self.flow_dir;
+        let p = Prey::of(self.rand());
+        let show = self.mode == Mode::Show;
         for i in 0..2 {
-            let p = Prey::of(self.rand());
             let o = &mut self.otters[i];
             let alone = o.alone;
             *o = Otter::new(p);
             o.alone = alone;
-            o.next = 0.3 + 0.25 * i as f64;
-            o.crack = 0.8 * i as f32;
+            o.next = 0.3 + if show { 0.25 * i as f64 } else { 0.0 };
+            if show {
+                o.crack = 0.8 * i as f32;
+            }
         }
     }
 
@@ -427,7 +441,9 @@ impl Game {
         if self.mode == Mode::Show && self.tide > ROUND_S + 1.5 {
             self.new_round();
         }
-        for i in 0..2 {
+        // which steps first is a coin each frame, so neither seat always dives first or reaches first
+        let first = usize::from(self.rand() < 0.5);
+        for i in [first, 1 - first] {
             self.step_otter(i, dt);
         }
         if self.acts() {
@@ -517,11 +533,15 @@ impl Game {
         }
     }
 
-    /// The otter nobody is playing: knocks near the right rhythm (not always), bites, and now and then
-    /// reaches for an opened shell across the way.
+    /// The otter nobody is playing. Before a match (the show, and Terra's card) it knocks near the right
+    /// rhythm, bites, and now and then reaches across. In a match, against a person, it is the toy's side
+    /// and an easy one, so one person alone can beat it by knocking in time: it knocks slower than it
+    /// should, eats slowly and seldom reaches. In a match's first round it reaches once, plainly, the first
+    /// time the other has a shell open, to show that it can be done.
     fn play_itself(&mut self, i: usize, dt: f64) {
-        let wobble = self.rand();
+        let wobble = self.rand() as f64;
         let chance = self.rand();
+        let show = self.mode == Mode::Show;
         let o = &mut self.otters[i];
         o.next -= dt;
         let ready = o.next <= 0.0;
@@ -529,7 +549,10 @@ impl Game {
         let far = o.opened() < 0.6;
         let theirs = self.otters[1 - i].doing;
         let tempting = matches!(theirs, Doing::Eating { bites, .. } if bites + 1 < BITES);
-        if tempting && far && self.on[STEAL] && chance < (dt * 0.55) as f32 {
+        let rate = if show { 0.55 } else { 0.12 };
+        let teach = self.teach && !show && matches!(theirs, Doing::Eating { bites: 0, .. });
+        if tempting && self.on[STEAL] && (teach || (far && chance < (dt * rate) as f32)) {
+            self.teach = false;
             self.swipe(i);
             return;
         }
@@ -537,25 +560,34 @@ impl Game {
             return;
         }
         let o = &mut self.otters[i];
-        o.next = match doing {
+        o.next = match (doing, show) {
             // a little off the beat: sometimes early, sometimes late
-            Doing::Pounding => RAISE_S * (0.82 + 0.5 * wobble as f64),
-            _ => 0.28 + 0.25 * wobble as f64,
+            (Doing::Pounding, true) => RAISE_S * (0.82 + 0.5 * wobble),
+            // the toy's side in a match: a blow every second or so, the paws idling at the top
+            (Doing::Pounding, false) => 0.78 + 0.4 * wobble,
+            (_, true) => 0.28 + 0.25 * wobble,
+            (_, false) => 0.4 + 0.3 * wobble,
         };
         self.tap(i);
     }
 
-    /// How the round came out, once it is over: the tide has turned (most eaten has it; level is a draw),
-    /// or with no tide, the first to `FIRST_TO`.
+    /// How the round came out, once it is over: the tide has turned (most eaten has it; level, the next
+    /// shell eaten at slack water, and after `SLACK_S` of that the one further into its next), or with no
+    /// tide, the first to `FIRST_TO`.
     pub fn result(&self) -> Option<Option<usize>> {
         let [a, b] = [self.otters[0].eaten, self.otters[1].eaten];
         if self.on[TIDE] {
             if self.tide < ROUND_S {
                 return None;
             }
-            // level on shells: the one further into its next has it
+            if a != b {
+                return Some(Some(if a > b { 0 } else { 1 }));
+            }
+            if self.tide < ROUND_S + SLACK_S {
+                return None;
+            }
             let (pa, pb) = (self.otters[0].progress(), self.otters[1].progress());
-            return Some(match a.cmp(&b).then(pa.total_cmp(&pb)) {
+            return Some(match pa.total_cmp(&pb) {
                 std::cmp::Ordering::Greater => Some(0),
                 std::cmp::Ordering::Less => Some(1),
                 std::cmp::Ordering::Equal => None,
