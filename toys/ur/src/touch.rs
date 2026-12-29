@@ -168,7 +168,12 @@ impl Hands {
                         table.phase = Phase::Throw { since: t };
                     } else {
                         self.trail.push((q, t));
-                        let v = self.velocity(t);
+                        let mut v = self.velocity(t);
+                        if v[0].hypot(v[1]) < 300.0 {
+                            // a tap or a let-go: a gentle toss toward the middle of the table
+                            let toward = if table.turn() == 0 { 1.0 } else { -1.0 };
+                            v = [0.0, 420.0 * toward];
+                        }
                         table.throw(l, v);
                     }
                 }

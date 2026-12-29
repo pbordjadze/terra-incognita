@@ -106,7 +106,8 @@ fn board(q: vec2<f32>) -> vec4<f32> {
 // ---- a seal's carved map: how deep at a point round it (0 to 1) and along it (0 to 1)
 fn seal_depth(p: u32, around: f32, along: f32) -> f32 {
   let x = fract(around) * SEAL_PX.x;
-  let y = clamp(along, 0.0, 1.0) * SEAL_PX.y;
+  // the figures stand with their heads away from the player whose strip it is
+  let y = (1.0 - clamp(along, 0.0, 1.0)) * SEAL_PX.y;
   return textureSampleLevel(atlas, samp, (vec2<f32>(x, SEAL_Y[p] + y) + 0.5) / ATLAS, 0.0).r;
 }
 
@@ -123,7 +124,7 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
   let contact = b.x + s * 0.25 + r;
   let along = (l.y - b.y) / (b.w - b.y);
   var h = 0.0; var hx = 0.0; var hy = 0.0;
-  let relief = s * 0.05;
+  let relief = s * 0.11;
   if (l.x > contact) {
     // rolled: the clay pushed up into every cut of the seal
     let a = (l.x - contact - offset(p)) / circ();
@@ -144,7 +145,7 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
   let toward = own_dir(p, tw);
   n = normalize(n + vec3<f32>(toward * slope, 0.0));
   let wet = 0.75 + 0.25 * noise2(l * 0.2);
-  let albedo = vec3<f32>(0.50, 0.40, 0.30) * (0.92 + 0.1 * noise2(l * 0.6)) * (1.0 - 0.18 * h);
+  let albedo = vec3<f32>(0.50, 0.40, 0.30) * (0.92 + 0.1 * noise2(l * 0.6)) * (1.0 - 0.10 * h);
   let c = lit(albedo, n, 0.16 * wet, 22.0);
   return vec4<f32>(c, smoothstep(0.0, 0.8, inset));
 }
@@ -359,7 +360,10 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
     let b = band();
     let r = circ() / 6.2831853;
     let cx = b.x + side() * 0.25 + r;
-    if (abs(lq.x - cx) < r && lq.y > b.y - side() * 0.1 && lq.y < b.w + side() * 0.1) { shade = max(shade, 0.4); }
+    // soft at its sides, as a round thing's shadow is
+    let across_c = 1.0 - smoothstep(r * 0.55, r * 1.05, abs(lq.x - cx));
+    let along_c = smoothstep(b.y - side() * 0.15, b.y + side() * 0.05, lq.y) * (1.0 - smoothstep(b.w - side() * 0.05, b.w + side() * 0.15, lq.y));
+    shade = max(shade, 0.36 * across_c * along_c);
   }
   c = c * (1.0 - shade);
   for (var p = 0u; p < 2u; p = p + 1u) { c = over(c, seal(p, q)); }

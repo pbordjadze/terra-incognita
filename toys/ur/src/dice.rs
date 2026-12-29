@@ -8,7 +8,7 @@
 //! Units are the screen's points (about a millimetre each on a phone), seconds and a mass of one.
 
 /// A die's edge (points).
-pub const EDGE: f64 = 21.0;
+pub const EDGE: f64 = 25.0;
 /// Gravity (points a second squared): a real 9.8 m/s² at a point a millimetre.
 const G: f64 = 9800.0;
 /// The physics' step (seconds).

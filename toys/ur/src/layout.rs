@@ -121,7 +121,7 @@ impl Layout {
     /// Player `p`'s strip of clay in their own frame: from their edge `v0` to `v1`, across `u0` to `u1`.
     pub fn band(&self) -> [f64; 4] {
         let v0 = (self.s * 1.3).max(self.deep * 0.06);
-        let v1 = v0 + self.s * 1.45;
+        let v1 = v0 + self.s * 2.4;
         let m = (self.s * 1.2).max(40.0);
         [m, v0, self.across - m, v1]
     }
