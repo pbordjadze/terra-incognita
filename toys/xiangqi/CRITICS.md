@@ -32,3 +32,10 @@ paper; nothing invited a tap on the lamp. Also: self-play slow (two moves in 13 
   it, at a film's 24 frames a second).
 - The end: `plans/ending.json` restores a game a ply from mate; the toy's hand mates, the light goes to the winner,
   the beaten general turns edge-on and falls back, the winner's is raised toward the lamp.
+
+**Evidence for round 2** (`/mnt/project-files/games/xiangqi/`): `start.mp4` (19 s with sound: the toy playing itself
+from the first frame, a seat taken, a drag, the lamp tapped, a horse lifted and set down), `red-to-move.png`,
+`black-to-move.png`, `lifted-marks.png`, `ended.png` (from `plans/ending.json`). Gates on the fixer's own target:
+`cargo test -p xiangqi` (35 passed, perft depth 4 ignored), chaos seeds 1–3 and `--deep` ok, listen ok, flashes ok
+on every plan, clippy and ruff clean; the hide sheet's upload now goes half a megabyte a warming slice (a slice
+had reached 28 ms with the machine at a load of 17).
