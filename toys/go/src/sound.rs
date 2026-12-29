@@ -348,7 +348,7 @@ impl Synth for Room {
             self.echo[2 * at + 1] = voice::rest(r + self.lp[1] * 0.3);
             self.echo_at = (at + 1) % n;
             self.clock = self.clock.wrapping_add(1);
-            voice::put(frame, voice::soft(ol * 0.8), voice::soft(or * 0.8));
+            voice::put(frame, voice::soft(ol * 0.17), voice::soft(or * 0.17));
         }
     }
 }

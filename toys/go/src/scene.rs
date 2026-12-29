@@ -458,6 +458,72 @@ impl Shot<'_> {
     }
 
     /// The computer's arms: a sleeve, a forearm and a hand, pinned at the elbow and the wrist.
+    /// A computer's sleeve (kasuri, with a darker cuff) and its forearm: a tapered cut-out, its two
+    /// edges drawn in pen, as a jointed paper figure's limb is.
+    fn sleeve_and_forearm(
+        &self,
+        s: &mut Stand,
+        seat: usize,
+        joints: [[f32; 2]; 3],
+        scale: f32,
+        lift: f32,
+    ) {
+        let k = self.ppp;
+        let [sh, el, wrist] = joints;
+        // the forearm first, from inside the sleeve, so the cuff hides where it begins
+        let dir = norm([wrist[0] - el[0], wrist[1] - el[1]]);
+        let side = [-dir[1], dir[0]];
+        let start = [el[0] - dir[0] * scale * 0.5, el[1] - dir[1] * scale * 0.5];
+        let along = |t: f32, w: f32| {
+            let c = lerp(start, wrist, t);
+            (
+                [c[0] + side[0] * w, c[1] + side[1] * w],
+                [c[0] - side[0] * w, c[1] - side[1] * w],
+            )
+        };
+        // wide at the elbow, a swell of muscle, narrow at the wrist
+        let widths = [(0.0, 0.42), (0.18, 0.5), (0.55, 0.36), (1.0, 0.24)];
+        let mut left = Vec::with_capacity(4);
+        let mut right = Vec::with_capacity(4);
+        for (t, w) in widths {
+            let (a, b) = along(t, w * scale);
+            left.push(a);
+            right.push(b);
+        }
+        let mut outline = left.clone();
+        outline.extend(right.iter().rev());
+        s.piece(
+            &outline,
+            el,
+            0.0,
+            Look::inked(0.82, Ink::Hatch, 0.12, 92.0),
+            lift + 2.0 * k,
+        );
+        for edge in [&left, &right] {
+            for w in edge.windows(2) {
+                s.strip(w[0], w[1], 1.7 * k, Look::plain(0.15, 96.0), 1.0);
+            }
+        }
+        // the sleeve over it, kasuri, ending in a darker cuff just past the elbow
+        let cuff_at = lerp(sh, el, 1.08);
+        let sleeve = bar(sh, cuff_at, scale * 1.9);
+        let tone = if seat == 0 { 0.2 } else { 0.42 };
+        s.piece(
+            &sleeve,
+            sh,
+            0.3,
+            Look::inked(tone, Ink::Kasuri, 0.5, 90.0 + seat as f32),
+            lift + 4.0 * k,
+        );
+        let cuff = bar(lerp(sh, el, 1.0), cuff_at, scale * 1.95);
+        s.flat(
+            &cuff,
+            cuff_at,
+            Look::plain(tone * 0.5, 95.0 + seat as f32),
+            1.0,
+        );
+    }
+
     fn arms(&self, s: &mut Stand) {
         let t = self.table;
         let k = self.ppp;
@@ -472,27 +538,8 @@ impl Shot<'_> {
             let hd = self.px(a.hand);
             let lift = (a.lift as f32 * 0.6 + 6.0) * k;
             let scale = (t.at.stone_r as f32 * 2.0 * k).max(14.0 * k);
-            // the sleeve: wide, hanging from the shoulder past the elbow
-            let sleeve_w = scale * 2.6;
-            let sl = bar(sh, lerp(sh, el, 1.12), sleeve_w);
-            let tone = if seat == 0 { 0.2 } else { 0.42 };
-            s.piece(
-                &sl,
-                sh,
-                0.3,
-                Look::inked(tone, Ink::Kasuri, 0.5, 90.0 + seat as f32),
-                lift + 4.0 * k,
-            );
-            // the forearm, then the hand with two fingers out and the stone between them
             let wrist = lerp(el, hd, 0.86);
-            let fa = bar(lerp(sh, el, 0.95), wrist, scale * 0.75);
-            s.piece(
-                &fa,
-                el,
-                0.0,
-                Look::inked(0.82, Ink::None, 0.0, 92.0),
-                lift + 2.0 * k,
-            );
+            self.sleeve_and_forearm(s, seat, [sh, el, wrist], scale, lift);
             let dir = norm([hd[0] - wrist[0], hd[1] - wrist[1]]);
             let side = [-dir[1], dir[0]];
             let pw = scale * 0.5;

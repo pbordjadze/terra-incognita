@@ -426,10 +426,10 @@ impl Toy for Go {
 
     fn rules(&self) -> Option<Words> {
         Some(Words::lines(&[
-            "Go by the Japanese rules, as the Honinbo house played it in Kyoto. Black and White set stones on the points in turn.",
-            "A chain with no empty point beside it is taken. You may not retake a ko at once, or fill your own last liberty. The rules are above.",
-            "Two passes stop the game. Tap stones to mark them dead; territory and prisoners count, and White adds 6.5.",
-            "Tap a point to play, your bowl to pass. The incense is the computer's strength.",
+            "Go as Japan plays it, by the Nihon Ki-in's rules. Black and White take turns to set a stone on a point.",
+            "A chain left with no empty point beside it is taken. A ko may not be retaken at once, and you may not fill your own last liberty.",
+            "Two passes stop it. Tap the dead stones; territory and prisoners count, and White adds 6.5.",
+            "Tap a point to play, your bowl to pass, the incense for the computer's strength. The rules are above.",
         ]))
     }
 

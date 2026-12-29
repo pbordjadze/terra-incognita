@@ -32,11 +32,11 @@ pub fn exhibits() -> Vec<Exhibit> {
         Exhibit::place(
             "Jakkō-ji, Kyoto",
             "Niōmon-dōri, Sakyō-ku",
-            "Honinbo Sansa lived in its sub-temple Honinbo and lies in its grounds. The temple keeps a go board and go verse.",
+            "Honinbo Sansa, first head of Japan's first go house, lived in its sub-temple, the Honinbo, and is buried here.",
         )
         .see(
-            "Read about Honinbo Sansa",
-            "https://en.wikipedia.org/wiki/Hon%27inb%C5%8D_Sansa",
+            "Read about Honinbo Sansa (in Japanese)",
+            "https://kotobank.jp/word/%E6%9C%AC%E5%9B%A0%E5%9D%8A%E7%AE%97%E7%A0%82-15010",
         ),
     ]
 }
