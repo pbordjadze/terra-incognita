@@ -6,7 +6,7 @@
 //!   first and roped behind the boat (NRK, 2009).
 //! - **Keep together.** Each keeps near its neighbours and not on top of them: toward the middle of those
 //!   round it, away from any too close (Hamilton's selfish herd, 1971).
-//! - **Balk at the edge.** At the water's edge a reindeer stops unless the one it follows is already
+//! - **Wait at the water's edge.** At the water's edge a reindeer stops unless the one it follows is already
 //!   swimming close in front, or the lead is near, or a herder presses it; a herd whose lead has gone too
 //!   far ahead stands at the edge and then turns back (NRK, 2017: startled, "the whole herd could turn back").
 //! - **Swim and drift.** In the water each swims at about 1 m/s and the current carries it; a reindeer

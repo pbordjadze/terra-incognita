@@ -55,7 +55,7 @@ the tidal current there as about 2.5 m/s, with the turbine at 50 m depth.
 
 These are the real rules, and they are the game's rules:
 - one lead animal is roped behind the boat;
-- the rest follow the one ahead of them, keep near the others, and balk at the water's edge;
+- the rest follow the one ahead of them, keep near the others, and wait at the water's edge;
 - animals already in the water draw the ones beside them in, so a herd goes in together;
 - the current carries the swimmers;
 - a startled swimmer circles;
@@ -67,9 +67,10 @@ These things are simplified or invented:
 - **The figures.** They are drawn 1.6 times larger than the sound's scale, so you can read them. The herd is
   18 to 38 animals, not the hundreds or thousands of a real herd.
 - **The tide.** It is fixed for each go: one direction and one strength, with gentle eddies. A real tide
-  barely changes during a ten-minute swim. No source says the herders time the swim to slack water, so the
+  barely changes during a ten-minute swim. The board is centred a little down-current each go, so the
+  animals it carries past the landing are still seen. No source says the herders time the swim to slack water, so the
   toy doesn't claim it.
-- **The current's strength.** It grows with the goes up to about 0.6 of the swimmers' speed. It starts gentle,
+- **The current's strength.** It grows with the goes up to about 0.6 of the swimmers' speed. It starts at about a quarter,
   where the real 2.5 m/s would be stronger than the swimmers.
 - **The landing.** The beach is a stretch of about 160 to 240 m. The first animals ashore stand there, and
   the swimmers behind make for them once they can see them.
@@ -90,9 +91,17 @@ These things are simplified or invented:
 - No legitimate copy of the film could be found to watch, so the museum card links to SNL only.
 
 The toy draws the way a lightning sketch is drawn and filmed:
-- **The board.** Each go's scenery is chalked onto the board stroke by stroke as the go begins: the sky, the
-  fells, Kvaløya's shore and beach, the sound, the mainland shore. Then come the tally strokes, five-bar gates
-  at the top left, one stroke for each herd brought over.
+- **The board.** Each go's scenery is chalked onto the board stroke by stroke in its first seconds, the opening
+  go too: the sky, the fells, Kvaløya's rocks and the landing's pale beach between two big boulders, the sound,
+  the mainland shore. The herds already brought over graze on the island's pasture, three drawn for each.
+- **The figures.** Each one is chalked in stroke by stroke as it first comes: the herders, the boat, the lead
+  doe, then the herd one by one. The boat is drawn side on, larger than the sound's scale (a cartoonist's
+  boat), with its herder at the outboard, the bell on its post at the bow and the rope to the doe.
+- **The tide.** The water's strokes run with the current, as long as it is quick there, each flicked back at
+  its end the way it runs. A swimmer the tide will carry past the landing trails a dotted track.
+- **The endings.** A herd brought over ends as a lightning sketch ends, with a flourish: one doe chalked large
+  on the fell above the landing, and the herder stands and waves. A go lost to the tide shows every swept
+  animal's whole track, and the herder sits bowed.
 - **What moves.** The herd, the herders, the boat and the water's dashes are rubbed out with a cloth and
   chalked again twelve times a second. Each rubbing leaves about an eighth of the last drawing behind as a ghost.
 - **The camera.** It photographs the board at a hand-cranked sixteen frames a second, adding:
@@ -100,9 +109,9 @@ The toy draws the way a lightning sketch is drawn and filmed:
   - the slate's mottling;
   - chalk dust round the strokes;
   - the exposure flickering from frame to frame, and the gate weaving;
-  - the print's grain, an occasional scratch and specks of dirt;
+  - the print's grain and specks of dirt;
   - the projector's hot middle.
-- **The end of a go.** The cloth wipes the whole board in zigzag rows, all but the tally, and the next go is
+- **The end of a go.** The cloth wipes the whole board in zigzag rows, and the next go is
   chalked in.
 
 ## The sound
@@ -122,7 +131,8 @@ decoration. It is mono, as a cylinder is:
   a splash as each animal goes in and as each comes out.
 - **The sound.** The tide, as pink noise that rises with the current.
 - **The boat.** Its outboard's two-stroke, which rises with its speed. Its bell, five inharmonic partials,
-  sounds on a tap at once.
+  sounds on a tap at once. A herd brought over: the bell rung three times and the herd grunting. A go lost: the
+  bell struck twice, low and held, and the water rising.
 - **The board.** Chalk tapping and squeaking while a go is chalked in. The cloth rubbing during the wipe.
 - **The machine's own marks.** The cylinder's speed wobbles at 2.67 Hz (160 rpm), played through a short delay
   line. The horn's band runs from about 260 Hz to 3.3 kHz, with resonances at 880 Hz and 2.25 kHz. The cutter

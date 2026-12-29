@@ -244,56 +244,150 @@ fn swimmer(
     }
 }
 
-/// The boat: a small open boat, its herder at the outboard, and the rope to the lead.
-pub fn boat(h: &mut Hand, v: &View, p: [f64; 2], face: f64, lead: Option<[f64; 2]>, bell: f64) {
-    let s = v.px(p);
-    let k = v.scale(p[1]) * FIG * 1.8;
-    let u = way(face);
-    let w = 0.8 * (k / (v.scale(0.0) * FIG)).sqrt();
-    let long = 5.5 * k + 1.0 * k;
-    let bow = at(s, u, long, 0.6 * k);
-    let stern = at(s, u, -long, 0.4 * k);
-    // across it, foreshortened as the heading is
-    let n = [-face.sin(), -face.cos() * 0.3];
-    // its beam, seen whole from astern
-    let beam = 2.2 * k;
-    let side = |sgn: f64| [s[0] + n[0] * beam * sgn, s[1] + n[1] * beam * sgn + 0.6 * k];
-    h.poly(&[stern, side(1.0), bow, side(-1.0), stern], w * 0.9, 0.95);
-    // the water at its sides, and the thwart across
-    h.line(side(-1.15), side(-0.6), w * 0.45, 0.4);
-    h.line(side(0.6), side(1.15), w * 0.45, 0.4);
-    h.line(
-        at(side(-0.8), u, 0.0, 0.3 * k),
-        at(side(0.8), u, 0.0, 0.3 * k),
-        w * 0.6,
-        0.7,
+/// How the boat is drawn this drawing: where, which way its bow, the rope's doe, the bell, the ending.
+pub struct BoatPose {
+    pub p: [f64; 2],
+    pub bow: f64,
+    pub lead: Option<[f64; 2]>,
+    pub bell: f64,
+    /// the herd over: the herder stands and waves; or the go lost: he sits bowed
+    pub cheer: bool,
+    pub bowed: bool,
+}
+
+/// The boat, as a cartoonist draws a boat however it lies: side on, a crescent of a hull with its
+/// transom, the outboard, the herder at the tiller, the bell on its post at the bow, and the rope paying
+/// back to the lead doe's head. It is drawn larger than the sound's scale (at least a tenth of a phone's
+/// width), so it reads as the thing you drag.
+pub fn boat(h: &mut Hand, v: &View, b: &BoatPose) {
+    let s = v.px(b.p);
+    let k = (v.scale(b.p[1]) * FIG * 0.9).max(2.7 * v.ppp);
+    let w = 1.0;
+    let dir = if b.bow < 0.0 { -1.0 } else { 1.0 };
+    // the boat's own frame: x toward the bow, y up, in units of k
+    let q = |x: f64, y: f64| [s[0] + dir * x * k, s[1] - y * k];
+    // the hull: gunwale, transom, and the bottom sweeping up to the stem
+    h.poly(
+        &[
+            q(-7.0, 3.0),
+            q(-2.0, 3.1),
+            q(3.0, 3.5),
+            q(6.4, 4.3),
+            q(8.0, 5.0),
+        ],
+        w * 1.15,
+        0.97,
     );
-    // the herder, sitting at the stern with a hand on the tiller
-    let seat = at(stern, u, 1.5 * k, 0.6 * k);
-    let head = at(seat, u, 0.0, 3.0 * k);
-    h.line(seat, at(head, u, 0.0, -0.8 * k), w * 1.0, 0.95);
-    h.ring(head, 0.65 * k, w * 0.6, 0.9);
-    h.line(
-        at(seat, u, 0.0, 1.9 * k),
-        at(stern, u, -0.8 * k, 0.8 * k),
-        w * 0.7,
-        0.8,
+    h.poly(
+        &[
+            q(-6.6, 0.2),
+            q(-3.0, -0.7),
+            q(2.5, -0.6),
+            q(5.6, 1.2),
+            q(8.0, 5.0),
+        ],
+        w * 1.15,
+        0.95,
     );
-    // the outboard
-    h.line(stern, at(stern, u, -0.9 * k, -1.6 * k), w * 1.1, 0.8);
-    if let Some(l) = lead {
-        let q = v.px(l);
-        h.line(stern, [q[0], q[1] - 2.0 * k], w * 0.45, 0.6);
+    h.line(q(-7.0, 3.0), q(-6.6, 0.2), w * 1.1, 0.95);
+    // a strake along its side, and the shading under the gunwale
+    h.poly(&[q(-6.5, 1.6), q(0.0, 1.4), q(5.2, 2.3)], w * 0.6, 0.55);
+    for i in 0..5 {
+        let x = -5.5 + 2.2 * f64::from(i);
+        h.line(q(x, 2.8), q(x + 0.8, 1.9), w * 0.5, 0.4);
     }
-    if bell < 0.6 {
-        // the bell's ringing, as a cartoonist draws a sound: short strokes standing out round it
-        let r0 = 3.0 * k + bell * 10.0 * k;
-        for i in 0..5 {
-            let a = -0.4 - i as f64 * 0.58;
-            let c = [head[0] + r0 * a.cos(), head[1] + r0 * a.sin()];
-            let e = [c[0] + 2.0 * k * a.cos(), c[1] + 2.0 * k * a.sin()];
-            h.line(c, e, w * 0.7, 0.9 * (1.0 - bell));
+    // the water along it, and the bow's wave
+    h.line(q(-9.5, 0.1), q(-6.8, 0.2), w * 0.6, 0.5);
+    h.line(q(4.0, 0.6), q(9.5, -0.2), w * 0.6, 0.5);
+    h.line(q(7.2, 2.0), q(9.8, 0.9), w * 0.55, 0.45);
+    // the outboard on the transom
+    h.line(q(-7.3, 4.0), q(-7.6, -1.6), w * 1.0, 0.85);
+    h.ring(q(-7.6, 4.4), 0.9 * k, w * 0.8, 0.9);
+    // the herder: sitting at the tiller, standing to wave when the herd is over, bowed when it is lost
+    let (hip, neck, head) = if b.cheer {
+        ([-4.6, 3.6], [-4.4, 9.6], [-4.3, 11.0])
+    } else if b.bowed {
+        ([-4.8, 3.6], [-3.6, 7.0], [-2.8, 7.9])
+    } else {
+        ([-4.8, 3.6], [-4.9, 8.0], [-4.9, 9.4])
+    };
+    h.line(q(hip[0], hip[1]), q(neck[0], neck[1]), w * 1.5, 0.97);
+    h.poly(
+        &[
+            q(neck[0] - 1.2, neck[1] - 2.2),
+            q(neck[0], neck[1]),
+            q(neck[0] + 1.2, neck[1] - 2.2),
+        ],
+        w * 0.9,
+        0.85,
+    );
+    h.ring(q(head[0], head[1]), 1.15 * k, w * 0.9, 0.95);
+    // a cap with its brim
+    h.line(
+        q(head[0] - 1.3, head[1] + 0.7),
+        q(head[0] + 1.4, head[1] + 0.9),
+        w * 0.9,
+        0.9,
+    );
+    if b.cheer {
+        h.poly(
+            &[
+                q(neck[0], neck[1] - 0.6),
+                q(neck[0] + 1.8, neck[1] + 1.6),
+                q(neck[0] + 1.4, neck[1] + 4.0),
+            ],
+            w * 0.9,
+            0.95,
+        );
+    } else {
+        h.poly(
+            &[q(neck[0], neck[1] - 0.8), q(-6.3, 5.6), q(-7.3, 4.6)],
+            w * 0.9,
+            0.9,
+        );
+    }
+    // the bell on its post at the bow
+    h.line(q(5.2, 3.9), q(5.2, 7.2), w * 0.7, 0.8);
+    h.poly(
+        &[q(4.4, 6.0), q(5.2, 7.3), q(6.0, 6.0), q(4.4, 6.0)],
+        w * 0.8,
+        0.9,
+    );
+    if b.bell < 1.0 {
+        // the bell's ringing, as a cartoonist draws a sound: strokes standing out all round it, going
+        // out as it sounds
+        let c = q(5.2, 6.6);
+        let r0 = (2.0 + b.bell * 9.0) * k;
+        for i in 0..10 {
+            let a = -f64::from(i) * 0.628;
+            let p0 = [c[0] + r0 * a.cos(), c[1] + r0 * a.sin()];
+            let p1 = [p0[0] + 2.4 * k * a.cos(), p0[1] + 2.4 * k * a.sin()];
+            h.line(p0, p1, w * 0.9, 0.97 * (1.0 - b.bell * 0.7));
         }
+    }
+    rope(h, v, b, q(-7.0, 2.6));
+}
+
+/// The rope from the transom, sagging, to the lead doe's head.
+fn rope(h: &mut Hand, v: &View, b: &BoatPose, from: [f64; 2]) {
+    let w = 1.0;
+    if let Some(l) = b.lead {
+        // the rope from the transom, sagging, to the doe's head
+        let to = {
+            let p = v.px(l);
+            let kd = v.scale(l[1]) * FIG;
+            [p[0], p[1] - 3.5 * kd]
+        };
+        let sag = 0.12 * (to[0] - from[0]).hypot(to[1] - from[1]);
+        let pts: [[f64; 2]; 7] = std::array::from_fn(|i| {
+            let f = i as f64 / 6.0;
+            let dip = sag * 4.0 * f * (1.0 - f);
+            [
+                from[0] + (to[0] - from[0]) * f,
+                from[1] + (to[1] - from[1]) * f + dip,
+            ]
+        });
+        h.poly(&pts, w * 0.6, 0.75);
     }
 }
 

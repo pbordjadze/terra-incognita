@@ -35,6 +35,9 @@ pub struct Ears {
     pub landed: Ear,
     pub startled: Ear,
     pub bell: Ear,
+    /// a go's ending: the herd over, or the go lost
+    pub won: Ear,
+    pub lost: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -107,6 +110,10 @@ struct Horn {
     cloth_f: Svf,
     cloth_ph: f32,
     lv: [Glide; 6],
+    /// the ending's bells still to strike (seconds to go, and how: bright or held)
+    strikes: [(f32, bool); 3],
+    /// the water's swell at a go lost to it
+    swell: f32,
     /// the cylinder: its turn, the wow's delay line, the horn's band, the stylus
     turn: f32,
     line: [f32; 2048],
@@ -135,6 +142,8 @@ impl Horn {
             cloth_f: Svf::default(),
             cloth_ph: 0.0,
             lv: [Glide::default(); 6],
+            strikes: [(-1.0, false); 3],
+            swell: 0.0,
             turn: 0.0,
             line: [0.0; 2048],
             write: 0,
@@ -173,14 +182,51 @@ impl Horn {
     }
 
     fn ring(&mut self) {
-        for (p, &(r, a, tau)) in self.bell.iter_mut().zip(&BELL) {
+        self.strike(1.0, 0.22, 1.0);
+    }
+
+    /// The bell struck at `pitch` of its own, `amp` loud, ringing `tau` of its own length (a hand held
+    /// on it damps it short).
+    fn strike(&mut self, pitch: f32, amp: f32, tau: f32) {
+        for (p, &(r, a, t)) in self.bell.iter_mut().zip(&BELL) {
             *p = Partial {
-                hz: 1180.0 * r,
+                hz: 1180.0 * pitch * r,
                 phase: 0.0,
-                amp: a * 0.22,
-                tau,
+                amp: a * amp,
+                tau: t * tau,
             };
         }
+    }
+
+    /// The endings: the herd over, the bell rung three times and the herd's grunting on the beach; a go
+    /// lost, the bell struck twice and held, low, and the water rising over it.
+    fn endings(&mut self, won: f32, lost: f32, dt: f32) {
+        if won > 0.0 {
+            self.strikes = [(0.0, true), (0.32, true), (0.64, true)];
+            for _ in 0..4 {
+                self.grunt(0.7);
+            }
+        }
+        if lost > 0.0 {
+            self.strikes = [(0.0, false), (0.9, false), (-1.0, false)];
+            self.swell = 1.0;
+        }
+        for i in 0..3 {
+            let (left, bright) = self.strikes[i];
+            if left < 0.0 {
+                continue;
+            }
+            let left = left - dt;
+            if left < 0.0 {
+                if bright {
+                    self.strike(1.0, 0.24, 1.0);
+                } else {
+                    self.strike(0.8, 0.26, 0.25);
+                }
+            }
+            self.strikes[i].0 = left;
+        }
+        self.swell = rest(self.swell * (1.0 - dt / 1.6));
     }
 
     /// Takes the world's events once a block and starts their sounds.
@@ -192,6 +238,7 @@ impl Horn {
             e.startled.take(),
             e.bell.take(),
         );
+        let (won, lost) = (e.won.take(), e.lost.take());
         for _ in 0..(splash as usize).min(4) {
             let hz = 700.0 + 900.0 * self.n.uniform();
             self.burst(0.32, hz, 0.9, 0.5);
@@ -207,6 +254,9 @@ impl Horn {
         }
         if bell > 0.0 {
             self.ring();
+        }
+        if won + lost > 0.0 {
+            self.endings(won, lost, 0.0);
         }
     }
 
@@ -244,8 +294,9 @@ impl Horn {
         // the tide running, and the lap of the swimmers in it
         let w = self.n.white();
         let p = self.pink.tick(w);
+        self.endings(0.0, 0.0, dt);
         let lw = self.lv[0].to(
-            0.05 + 0.25 * tide + 0.006 * swimming,
+            0.05 + 0.25 * tide + 0.006 * swimming + 0.35 * self.swell,
             Glide::rate(0.5, self.rate),
         );
         let r = self.water[0].tick(p, 520.0, 0.9, self.rate).band;

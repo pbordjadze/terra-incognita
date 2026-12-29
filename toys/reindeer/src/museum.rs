@@ -17,7 +17,7 @@ pub fn labels() -> Vec<Exhibit> {
         Exhibit::sound(
             "Karl Tirén's phonograph",
             "Sápmi, 1913–15",
-            "He recorded over a hundred joikers on a phonograph's wax cylinders. Here the horn hears only the herd and the water.",
+            "He recorded over a hundred joikers on a phonograph's wax cylinders. The toy sounds like his machine, but holds no joik: only the herd, the water and the boat.",
         )
         .see(
             "Read about the collection",
