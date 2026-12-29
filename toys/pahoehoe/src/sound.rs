@@ -11,6 +11,7 @@
 //! - steam and laze hiss; water on hot lava sizzles; a delta's slump is a low drum and a rumble.
 
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::{fall, rest};
 use toy_kit::Synth;
 
 #[derive(Clone, Copy, Debug)]
@@ -192,8 +193,9 @@ impl Record {
                 self.held.push((at, h));
             }
         }
-        self.brush += (s.brush - self.brush) * 0.2;
-        self.hiss += (s.hiss - self.hiss) * 0.2;
+        // (levels eased toward a silent scene come to rest at zero, never in slow subnormal numbers)
+        self.brush = rest(self.brush + (s.brush - self.brush) * 0.2);
+        self.hiss = rest(self.hiss + (s.hiss - self.hiss) * 0.2);
     }
 
     fn start(&mut self, h: Hit) {
@@ -283,13 +285,13 @@ impl Record {
         while i < self.drums.len() {
             let n = self.noise();
             let d = &mut self.drums[i];
-            let f = d.f0 * (1.0 + 0.5 * (-d.t / 0.012).exp()) * wow;
+            let f = d.f0 * (1.0 + 0.5 * fall(d.t, 0.012)) * wow;
             d.p1 = (d.p1 + f * dt).fract();
             d.p2 = (d.p2 + f * 1.52 * dt).fract();
-            let env = (d.t / 0.0015).min(1.0) * (-d.t / d.tau).exp();
+            let env = (d.t / 0.0015).min(1.0) * fall(d.t, d.tau);
             let tone = (d.p1 * std::f32::consts::TAU).sin()
-                + 0.35 * (d.p2 * std::f32::consts::TAU).sin() * (-d.t / 0.05).exp();
-            let slap = n * d.slap * (-d.t / 0.012).exp();
+                + 0.35 * (d.p2 * std::f32::consts::TAU).sin() * fall(d.t, 0.05);
+            let slap = n * d.slap * fall(d.t, 0.012);
             y += d.amp * (env * tone * 0.8 + slap * 0.9);
             d.t += dt;
             if d.t > d.tau * 7.0 {
@@ -322,7 +324,7 @@ impl Record {
             let p = &mut self.pings[i];
             p.p = (p.p + p.f * wow * dt).fract();
             let ph = p.p * std::f32::consts::TAU;
-            y += p.amp * (-p.t / p.tau).exp() * (ph.sin() + 0.5 * (ph * 2.76).sin());
+            y += p.amp * fall(p.t, p.tau) * (ph.sin() + 0.5 * (ph * 2.76).sin());
             p.t += dt;
             if p.t > p.tau * 6.0 {
                 self.pings.swap_remove(i);
@@ -379,7 +381,7 @@ impl Record {
         while i < self.bursts.len() {
             let m = self.noise();
             let b = &mut self.bursts[i];
-            let env = (b.t / 0.01).min(1.0) * (-b.t / b.tau).exp();
+            let env = (b.t / 0.01).min(1.0) * fall(b.t, b.tau);
             if b.dark {
                 b.lp += (1.0 - (-std::f32::consts::TAU * 180.0 * dt).exp()) * (m - b.lp);
                 y += b.lp * env * b.amp * 2.5;
