@@ -286,10 +286,11 @@ pub fn boat(h: &mut Hand, v: &View, b: &BoatPose) {
             q(5.6, 1.2),
             q(8.0, 5.0),
         ],
-        w * 1.15,
-        0.95,
+        w * 0.9,
+        0.45,
     );
-    h.line(q(-7.0, 3.0), q(-6.6, 0.2), w * 1.1, 0.95);
+    h.line(q(-7.0, 3.0), q(-6.6, 0.9), w * 1.1, 0.95);
+    afloat(h, &q, w);
     // a strake along its side, and the shading under the gunwale
     h.poly(&[q(-6.5, 1.6), q(0.0, 1.4), q(5.2, 2.3)], w * 0.6, 0.55);
     for i in 0..5 {
@@ -366,6 +367,37 @@ pub fn boat(h: &mut Hand, v: &View, b: &BoatPose) {
         }
     }
     rope(h, v, b, q(-7.0, 2.6));
+}
+
+/// The boat sits in the water: the water line pressed hard along the hull, lapping either side, and
+/// the hull's reflection broken in the ripples under it (`q` is the boat's own frame).
+fn afloat(h: &mut Hand, q: &dyn Fn(f64, f64) -> [f64; 2], w: f64) {
+    h.poly(
+        &[
+            q(-10.5, 0.9),
+            q(-6.6, 0.9),
+            q(-2.0, 0.6),
+            q(3.0, 0.8),
+            q(6.8, 1.6),
+            q(10.0, 1.1),
+        ],
+        w * 1.1,
+        0.9,
+    );
+    for (i, (x0, x1)) in [(-7.5, 5.5), (-6.0, 3.2), (-4.2, 1.6), (-2.6, 0.2)]
+        .iter()
+        .enumerate()
+    {
+        let y = -0.4 - 1.05 * i as f64;
+        let mid = 0.5 * (x0 + x1) + 0.6 * h.rng.signed();
+        h.line(q(*x0, y), q(mid - 0.5, y), w * 0.6, 0.5 - 0.09 * i as f64);
+        h.line(
+            q(mid + 0.5, y - 0.1),
+            q(*x1, y - 0.1),
+            w * 0.6,
+            0.45 - 0.09 * i as f64,
+        );
+    }
 }
 
 /// The rope from the transom, sagging, to the lead doe's head.

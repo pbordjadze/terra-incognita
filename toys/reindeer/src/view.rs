@@ -21,7 +21,7 @@ pub struct View {
 impl View {
     pub fn new(size: [f64; 2], ppp: f64) -> View {
         let (w, h) = (size[0].max(1.0), size[1].max(1.0));
-        let (near, far) = (0.67 * h, 0.27 * h);
+        let (near, far) = (0.82 * h, 0.30 * h);
         let k = (near - far) / (1.0 / BACK - 1.0 / (BACK + crate::water::SOUND));
         let horizon = near - k / BACK;
         // across: about 330 m of the near shore on a phone held upright, more on a wide screen

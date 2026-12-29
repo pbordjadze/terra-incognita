@@ -136,7 +136,9 @@ fn lead_well(s: &mut Sim) {
     let lead = s.herd[0].p;
     let w = s.water;
     let left = (w.far(w.beach) - lead[1]).max(0.0);
-    let up = -w.tide.signum() * (w.tide.abs() * 0.6 * left / 12.0).min(300.0);
+    // the tide builds as they cross: aim for the current it will be
+    let tide = w.tide_now().abs().max(w.tide.abs());
+    let up = -w.tide.signum() * (tide * 0.6 * left / 12.0).min(300.0);
     let target = if s.count(At::Land) > 0 {
         [lead[0], (lead[1] + 6.0).min(40.0)]
     } else {
@@ -189,6 +191,26 @@ fn one_harder_go() {
                 .map(|d| format!("({:.0},{:.0} c{:.1})", d.p[0], d.p[1], d.circling))
                 .collect();
             println!("   {}", w.join(" "));
+        }
+    }
+}
+
+#[test]
+#[ignore] // how fast a go runs as it goes: `-- --ignored hurry_tail --nocapture`
+fn hurry_tail() {
+    let mut s = Sim::new(0x5EED_2026);
+    s.begin(9, 4);
+    let mut real = 0.0;
+    for k in 0..(60 * 140) {
+        let h = s.hurry();
+        s.run(h / 60.0);
+        real += 1.0 / 60.0;
+        if k % 300 == 0 {
+            println!("real {real:5.1} hurry {h} {}", status(&s));
+        }
+        if !s.playing() {
+            println!("ended at real {real:.1}: {:?}", s.phase);
+            break;
         }
     }
 }

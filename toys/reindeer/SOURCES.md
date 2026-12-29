@@ -66,10 +66,14 @@ These things are simplified or invented:
 - **The clock.** It runs twelve times faster than life, so a ten-minute swim takes under a minute.
 - **The figures.** They are drawn 1.6 times larger than the sound's scale, so you can read them. The herd is
   18 to 38 animals, not the hundreds or thousands of a real herd.
-- **The tide.** It is fixed for each go: one direction and one strength, with gentle eddies. A real tide
-  barely changes during a ten-minute swim. The board is centred a little down-current each go, so the
-  animals it carries past the landing are still seen. No source says the herders time the swim to slack water, so the
-  toy doesn't claim it.
+- **The tide.** Each go has one direction. Its strength is invented to make a clock: it starts at 0.6 of
+  the go's run and builds to 1.2 of it over 90 s, as if hours of a tide's turning were pressed into one
+  swim. A real tide barely changes during a ten-minute swim. A sea mark by the landing (a notched pole with
+  a broom, after Norway's old sea marks) shows it: the water falls down its notches and its wake grows. The
+  board is centred a little down-current each go, so the animals it carries past the landing are still
+  seen. No source says the herders time the swim to slack water, so the toy doesn't claim it.
+- **The hurried tail.** Once a go's outcome can't change, or only the bell is left to do, the clock runs
+  three or four times faster until the go ends, as a hand-cranked camera turned slower would show it.
 - **The current's strength.** It grows with the goes up to about 0.6 of the swimmers' speed. It starts at about a quarter,
   where the real 2.5 m/s would be stronger than the swimmers.
 - **The landing.** The beach is a stretch of about 160 to 240 m. The first animals ashore stand there, and
@@ -99,9 +103,13 @@ The toy draws the way a lightning sketch is drawn and filmed:
   boat), with its herder at the outboard, the bell on its post at the bow and the rope to the doe.
 - **The tide.** The water's strokes run with the current, as long as it is quick there, each flicked back at
   its end the way it runs. A swimmer the tide will carry past the landing trails a dotted track.
-- **The endings.** A herd brought over ends as a lightning sketch ends, with a flourish: one doe chalked large
-  on the fell above the landing, and the herder stands and waves. A go lost to the tide shows every swept
-  animal's whole track, and the herder sits bowed.
+- **The endings.** Each ends as a lightning sketch ends, with a flourish: the cloth clears a space above the
+  landing and one large drawing is chalked there. For a herd brought over, a doe drawn with care (contour,
+  mane, joints, hooves, antlers), and the herder stands and waves. For a go lost to the tide, the tide as a
+  breaking wave carrying three heads, with every swept animal's whole track, and the herder bowed. For a
+  herd turned back, the ring of the mill. The wave and the ring are pictures of the cause, not of an event.
+- **A touch.** Every touch is answered at once with chalk rings and a small splash, and a held finger
+  draws the boat's dotted course to it.
 - **What moves.** The herd, the herders, the boat and the water's dashes are rubbed out with a cloth and
   chalked again twelve times a second. Each rubbing leaves about an eighth of the last drawing behind as a ghost.
 - **The camera.** It photographs the board at a hand-cranked sixteen frames a second, adding:

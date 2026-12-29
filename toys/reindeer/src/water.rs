@@ -36,6 +36,9 @@ pub struct Water {
     pub far_ph: f64,
     /// rules on: the tide runs
     pub runs: bool,
+    /// how far the tide has turned since the go began at slack water: the current's share of its full
+    /// run (it builds through a go, so the herd must be over before it runs hard)
+    pub strength: f64,
 }
 
 impl Water {
@@ -65,7 +68,12 @@ impl Water {
         let u = ((p[1] - self.near(p[0])) / (self.far(p[0]) - self.near(p[0]))).clamp(0.0, 1.0);
         let across = (std::f64::consts::PI * u).sin().powf(0.6);
         let eddy = 1.0 + 0.12 * (p[0] / 90.0 - t * 0.21).sin() * (p[1] / 70.0 + t * 0.13).cos();
-        [self.tide * across * eddy, 0.0]
+        [self.tide_now() * across * eddy, 0.0]
+    }
+
+    /// The current in mid-channel now (m/s, signed), as the tide has built.
+    pub fn tide_now(&self) -> f64 {
+        self.tide * self.strength
     }
 
     /// The wind's push now (m/s), gusting.
