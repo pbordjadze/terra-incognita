@@ -31,3 +31,20 @@ started from the building session); the thread that merges it runs fresh ones an
 
 Left for a fresh critic: the night half is near black (honest for a daylight exposure, but large); the
 twilight zone shows only by the sparks; at the phone's size are the others' birds legible as birds?
+
+## Round 3 (the thread's fresh critic and playtest, Dec 29, 2026; fixed by the maker)
+
+- The crowd's birds one stamped sprite, the same pose and facing, stuck on the globe like stickers; "Sing at
+  first light" off turned the land to glitter and the continents vanished. **Fixed:** others are small marks,
+  each its own size and facing, lit as their ground is lit, a light blooming as their dawn comes; at most 40
+  drawn. The wild song is rings, at most 48 at once, thinned evenly; switched off, a scatter at any hour.
+- Kinemacolor only a sepia and teal grade. **Fixed:** what moves fringes because it moves between the two
+  exposures: song rings growing, a bird flying, the ring under a touch.
+- The birds read as city lights. **Fixed:** the lights are faint; song is rings, not points.
+- Which one is mine was clear only by its ring. **Kept:** the ring, the size and colours mine alone.
+- A touch showed nothing until the bird flew. **Fixed:** a ring under the finger on the next exposure; held
+  still, the bird goes at 0.22 s without lifting.
+- The sound: straight glissandi like sine sweeps; hiss to 19 kHz; bare hiss after the drag. **Fixed:** slurred,
+  trilled, swelling notes per kind; the horn shut steeply over 4.8 kHz; the ear hears any bird in view.
+
+Left for a fresh critic: at the phone's size, do the others' marks read as birds or as specks?

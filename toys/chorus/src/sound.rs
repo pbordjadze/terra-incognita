@@ -22,6 +22,8 @@ const REV: f32 = 2.0;
 struct Sung {
     phrase: Phrase,
     gain: f32,
+    /// someone else's or a wild bird's: heard a little darker, farther off, than mine
+    far: bool,
 }
 
 struct Bus {
@@ -54,10 +56,18 @@ impl Gramophone {
         if let Ok(mut b) = self.0.lock() {
             let n = b.n;
             if n < QUEUE {
-                b.evs[n] = Some(Sung { phrase, gain });
+                b.evs[n] = Some(Sung {
+                    phrase,
+                    gain,
+                    far: !mine,
+                });
                 b.n += 1;
             } else if mine {
-                b.evs[QUEUE - 1] = Some(Sung { phrase, gain });
+                b.evs[QUEUE - 1] = Some(Sung {
+                    phrase,
+                    gain,
+                    far: false,
+                });
             }
         }
     }
@@ -67,8 +77,9 @@ impl Gramophone {
             bus: self.0.clone(),
             voices: [Whistle::default(); VOICES],
             noise: Noise::new(0x5E1B_0221),
-            hp: OnePole(0.0),
-            lp: [OnePole(0.0), OnePole(0.0), OnePole(0.0)],
+            hp: [Svf::default(), Svf::default()],
+            lp: [Svf::default(); 3],
+            limit: 0.0,
             res: [Svf::default(), Svf::default()],
             hiss: OnePole(0.0),
             crack: 0.0,
@@ -88,6 +99,8 @@ struct Whistle {
     t: f32,
     gain: f32,
     phase: f32,
+    far: bool,
+    dark: OnePole,
 }
 
 impl Default for Whistle {
@@ -100,6 +113,8 @@ impl Default for Whistle {
             t: 0.0,
             gain: 0.0,
             phase: 0.0,
+            far: false,
+            dark: OnePole(0.0),
         }
     }
 }
@@ -112,6 +127,7 @@ impl Whistle {
         self.at = 0;
         self.t = 0.0;
         self.gain = s.gain;
+        self.far = s.far;
     }
 
     /// One sample of the whistle (its rasp from the noise), the pitch bent by the cylinder's wow.
@@ -131,20 +147,41 @@ impl Whistle {
         }
         let u = ((self.t - n.t0) / n.dur).clamp(0.0, 1.0);
         let into = self.t - n.t0;
-        let env = (into / 0.008).min((n.dur - into) / 0.015).clamp(0.0, 1.0);
-        let glide = n.f0 * (n.f1 / n.f0).powf(u);
+        // a bird's note swells and dies away (a bell over it), never a flat-topped tone
+        let edges = (into / 0.006).min((n.dur - into) / 0.012).clamp(0.0, 1.0);
+        let swell = if n.dur > 0.06 {
+            0.4 + 0.6 * (std::f32::consts::PI * u.powf(0.7)).sin()
+        } else {
+            1.0
+        };
+        let beat = if n.beat > 0.0 {
+            let b = 0.5 - 0.5 * voice::sine(n.beat * into + 0.25);
+            b * b
+        } else {
+            1.0
+        };
+        let glide = n.f0
+            * (n.f1 / n.f0).powf(u)
+            * (1.0 + n.bend * (std::f32::consts::PI * u.powf(n.skew)).sin());
         let warble = 1.0 + n.depth * voice::sine(n.wob * into);
         let hz = (glide * warble * wow).clamp(50.0, sr * 0.45);
         self.phase = (self.phase + hz * dt).fract();
         let s = voice::sine(self.phase);
-        let pure = s + 0.06 * voice::sine(2.0 * self.phase);
+        // a syrinx is not a sine: a little of the second and third harmonics, more as it sings louder
+        let pure = s + 0.12 * voice::sine(2.0 * self.phase) + 0.04 * voice::sine(3.0 * self.phase);
         let tone = if n.harsh > 0.0 {
             let rasp = (3.0 * s).tanh() + 0.5 * noise.white() * (0.5 + 0.5 * s);
             pure * (1.0 - n.harsh) + rasp * n.harsh * 0.7
         } else {
             pure
         };
-        tone * env * n.amp * self.gain
+        let x = tone * edges * swell * beat * n.amp * self.gain;
+        if self.far {
+            // the far birds' highs lost on the way to the horn
+            self.dark.low(x, 2600.0, sr) * 1.2
+        } else {
+            x
+        }
     }
 }
 
@@ -152,8 +189,10 @@ struct Horn {
     bus: Arc<Mutex<Bus>>,
     voices: [Whistle; VOICES],
     noise: Noise,
-    hp: OnePole,
-    lp: [OnePole; 3],
+    hp: [Svf; 2],
+    lp: [Svf; 3],
+    /// the limiter's hold on the loudest of late
+    limit: f32,
     res: [Svf; 2],
     hiss: OnePole,
     crack: f32,
@@ -214,10 +253,12 @@ impl Synth for Horn {
                     x += v.tick(sr, wow, &mut self.noise);
                 }
             }
-            x *= 0.25;
-            // the horn and diaphragm: little under 300 Hz or over 4 kHz, two resonances between
-            let low = self.hp.low(x, 300.0, sr);
-            let band = x - low;
+            x *= 0.17;
+            // the horn and diaphragm: almost nothing under 200 Hz or over 5 kHz, two resonances between
+            let mut band = x;
+            for f in &mut self.hp {
+                band = f.tick(band, 220.0, 1.4, sr).high;
+            }
             let a = self.res[0].tick(band, 1100.0, 1.6, sr).band;
             let b = self.res[1].tick(band, 2700.0, 2.2, sr).band;
             let y = band * 0.55 + a * 0.5 + b * 0.45;
@@ -232,13 +273,15 @@ impl Synth for Horn {
                 .low(self.crack * self.noise.white(), 3500.0, sr);
             let thump =
                 0.012 * voice::sine(self.rev * 2.0) * (-12.0 * (self.rev * 2.0).fract()).exp();
-            // the reproducer plays the wax's noise through the same horn as the song
+            // the reproducer plays the wax's noise through the same horn as the song: steeply shut over 5 kHz
             let mut z = y * 1.4 + hiss + crack * 0.6 + thump;
-            z = self.lp[0].low(z, 4000.0, sr);
-            z = self.lp[1].low(z, 4600.0, sr);
-            z = self.lp[2].low(z, 5200.0, sr);
+            for f in &mut self.lp {
+                z = f.tick(z, 4800.0, 1.3, sr).low;
+            }
             let s = voice::soft(z * 1.25);
-            let s = voice::settled(s.clamp(-0.98, 0.98));
+            // a limiter: never past 0.85 (-1.4 dBFS), however many sing
+            self.limit = (self.limit * (1.0 - 8.0 / sr)).max(s.abs());
+            let s = voice::settled(s * (0.85 / self.limit.max(0.85)));
             voice::put(frame, s, s);
         }
         self.crack = voice::rest(self.crack);

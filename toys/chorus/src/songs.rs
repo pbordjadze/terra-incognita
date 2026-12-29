@@ -22,6 +22,13 @@ pub struct Note {
     pub amp: f32,
     /// 0 a pure whistle .. 1 a rasp (the kookaburra's laugh)
     pub harsh: f32,
+    /// the pitch's arch over the note: up by this share at its middle (down if less than 0), so a note is a
+    /// slur, not a straight sweep
+    pub bend: f32,
+    /// where the arch peaks: 1 its middle, under 1 early (a note that hooks up and falls away), over 1 late
+    pub skew: f32,
+    /// a trill's beat (Hz): the note pulsed that fast, a run of syllables too quick to count (0 none)
+    pub beat: f32,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -164,6 +171,28 @@ fn whistle(t0: f32, dur: f32, f0: f32, f1: f32, amp: f32) -> Note {
         depth: 0.0,
         amp,
         harsh: 0.0,
+        bend: 0.0,
+        skew: 1.0,
+        beat: 0.0,
+    }
+}
+
+/// A slurred note: arched by `bend` over its length.
+fn slur(t0: f32, dur: f32, f0: f32, f1: f32, bend: f32, amp: f32) -> Note {
+    // the arch's peak early or late by the note's own numbers (the same every time for the same note)
+    let h = ((f0 * 0.013 + dur * 91.0).sin() * 43_758.5).fract().abs();
+    Note {
+        bend,
+        skew: 0.4 + 2.2 * h,
+        ..whistle(t0, dur, f0, f1, amp)
+    }
+}
+
+/// A trill: one note pulsed `beat` times a second.
+fn trill(t0: f32, dur: f32, f0: f32, f1: f32, beat: f32, amp: f32) -> Note {
+    Note {
+        beat,
+        ..whistle(t0, dur, f0, f1, amp)
     }
 }
 
@@ -177,8 +206,8 @@ pub fn phrase(song: Song, seed: u32, pitch: f32) -> Phrase {
     let k = pitch.clamp(0.8, 1.25);
     use Song::*;
     match song {
-        Robin => warble(&mut p, &mut r, k, (2600.0, 6800.0), 0.09, 10, 0.4),
-        MagpieRobin => warble(&mut p, &mut r, k, (1500.0, 4200.0), 0.16, 8, 0.25),
+        Robin => warble(&mut p, &mut r, k, (2600.0, 5600.0), 0.09, 10, 0.35),
+        MagpieRobin => warble(&mut p, &mut r, k, (1500.0, 4200.0), 0.16, 8, 0.15),
         Blackbird => blackbird(&mut p, &mut r, k),
         Thrush => thrush(&mut p, &mut r, k),
         Wren => wren(&mut p, &mut r, k),
@@ -196,47 +225,81 @@ pub fn phrase(song: Song, seed: u32, pitch: f32) -> Phrase {
 }
 
 fn blackbird(p: &mut Phrase, r: &mut Noise, k: f32) {
+    // low, fluted, unhurried: each note an arch
     let mut t = 0.0;
     for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
-        let d = u(r, 0.16, 0.32);
-        let f = u(r, 1500.0, 2700.0) * k;
-        p.push(whistle(t, d, f, f * u(r, 0.85, 1.2), u(r, 0.7, 1.0)));
-        t += d + u(r, 0.03, 0.09);
+        let d = u(r, 0.14, 0.3);
+        let f = u(r, 1300.0, 2600.0) * k;
+        p.push(slur(
+            t,
+            d,
+            f,
+            f * u(r, 0.8, 1.2),
+            u(r, -0.1, 0.16),
+            u(r, 0.7, 1.0),
+        ));
+        t += d + u(r, 0.04, 0.1);
     }
-    // the squeaky flourish it ends on
-    for _ in 0..3 {
-        let f = u(r, 4500.0, 6500.0) * k;
-        p.push(whistle(t, 0.05, f, f * 0.8, 0.35));
+    // the squeaky chuckle it ends on
+    t += 0.05;
+    for _ in 0..(3 + (r.uniform() * 3.0) as usize) {
+        let f = u(r, 3800.0, 5000.0) * k;
+        p.push(slur(t, 0.045, f, f * 0.75, 0.1, 0.35));
         t += 0.06;
     }
 }
 
 fn thrush(p: &mut Phrase, r: &mut Noise, k: f32) {
+    // each motif said over two to four times, then a new one
     let mut t = 0.0;
     for _ in 0..3 {
-        let reps = 2 + (r.uniform() * 2.0) as usize;
-        let (f, d) = (u(r, 2000.0, 5000.0) * k, u(r, 0.07, 0.15));
-        let g = f * u(r, 0.7, 1.3);
+        let reps = 2 + (r.uniform() * 3.0) as usize;
+        let kind = (r.uniform() * 3.0) as u32;
+        let (f, d) = (u(r, 2000.0, 4600.0) * k, u(r, 0.06, 0.14));
+        let (g, bend) = (f * u(r, 0.7, 1.3), u(r, -0.2, 0.25));
         for _ in 0..reps {
-            p.push(whistle(t, d, f, g, 0.8));
-            t += d + 0.05;
+            match kind {
+                0 => p.push(slur(t, d, f, g, bend, 0.85)),
+                1 => {
+                    p.push(slur(t, 0.04, f * 1.3, f, 0.0, 0.8));
+                    p.push(slur(t + 0.06, d, f, g, bend, 0.85));
+                    t += 0.06;
+                }
+                _ => p.push(trill(t, d * 1.6, f, g, u(r, 28.0, 40.0), 0.75)),
+            }
+            t += d * if kind == 2 { 1.6 } else { 1.0 } + 0.06;
         }
-        t += 0.22;
+        t += u(r, 0.18, 0.3);
     }
 }
 
 fn wren(p: &mut Phrase, r: &mut Noise, k: f32) {
+    // loud and fast for so small a bird: a spray of notes, a hard reeling trill, more notes, a shorter trill
     let mut t = 0.0;
-    for i in 0..NOTES {
-        let f = u(r, 4000.0, 7000.0) * k;
-        let mut n = whistle(t, 0.035, f, f * u(r, 0.8, 1.15), 0.9);
-        if i % 7 == 6 {
-            n.dur = 0.22;
-            n.wob = 38.0;
-            n.depth = 0.08;
+    for part in 0..4 {
+        if part % 2 == 1 {
+            let f = u(r, 4000.0, 4800.0) * k;
+            let d = if part == 1 {
+                u(r, 0.35, 0.55)
+            } else {
+                u(r, 0.2, 0.3)
+            };
+            p.push(trill(t, d, f, f * u(r, 0.92, 1.05), u(r, 45.0, 60.0), 0.9));
+            t += d + 0.03;
+        } else {
+            for _ in 0..(4 + (r.uniform() * 4.0) as usize) {
+                let f = u(r, 3500.0, 5600.0) * k;
+                p.push(slur(
+                    t,
+                    0.035,
+                    f,
+                    f * u(r, 0.75, 1.2),
+                    u(r, -0.1, 0.15),
+                    0.9,
+                ));
+                t += 0.05;
+            }
         }
-        p.push(n);
-        t += n.dur + 0.012;
     }
 }
 
@@ -244,7 +307,14 @@ fn magpie(p: &mut Phrase, r: &mut Noise, k: f32) {
     let mut t = 0.0;
     for _ in 0..9 {
         let f = u(r, 700.0, 2400.0) * k;
-        let mut n = whistle(t, u(r, 0.08, 0.26), f, f * u(r, 0.6, 1.6), 0.8);
+        let mut n = slur(
+            t,
+            u(r, 0.08, 0.26),
+            f,
+            f * u(r, 0.6, 1.6),
+            u(r, -0.2, 0.3),
+            0.8,
+        );
         n.wob = u(r, 0.0, 24.0);
         n.depth = 0.04;
         n.harsh = 0.12;
@@ -254,21 +324,27 @@ fn magpie(p: &mut Phrase, r: &mut Noise, k: f32) {
 }
 
 fn cardinal(p: &mut Phrase, r: &mut Noise, k: f32) {
+    // "cheer, cheer, cheer", slurred down; then often a quicker "birdie, birdie"
     let mut t = 0.0;
     let f = u(r, 3600.0, 4300.0) * k;
-    for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
-        p.push(whistle(t, 0.22, f, f * 0.45, 0.9));
-        t += 0.3;
+    for _ in 0..(3 + (r.uniform() * 2.0) as usize) {
+        p.push(slur(t, 0.2, f, f * 0.5, 0.06, 0.9));
+        t += 0.28;
+    }
+    if r.uniform() < 0.7 {
+        for _ in 0..(4 + (r.uniform() * 3.0) as usize) {
+            p.push(slur(t, 0.06, f * 0.55, f * 0.75, 0.0, 0.8));
+            p.push(slur(t + 0.07, 0.07, f * 0.85, f * 0.6, 0.08, 0.85));
+            t += 0.17;
+        }
     }
 }
 
 fn sparrow(p: &mut Phrase, k: f32) {
-    p.push(whistle(0.0, 0.3, 3200.0 * k, 4200.0 * k, 0.8));
-    p.push(whistle(0.36, 0.3, 4400.0 * k, 3000.0 * k, 0.8));
-    let mut n = whistle(0.74, 0.7, 5200.0 * k, 4200.0 * k, 0.6);
-    n.wob = 22.0;
-    n.depth = 0.12;
-    p.push(n);
+    // the rufous-collared sparrow: two or three slurred whistles, "tee-teeoo", and a dry trill falling away
+    p.push(slur(0.0, 0.28, 3300.0 * k, 4000.0 * k, 0.06, 0.8));
+    p.push(slur(0.36, 0.3, 4300.0 * k, 3100.0 * k, 0.1, 0.8));
+    p.push(trill(0.76, 0.6, 4600.0 * k, 3500.0 * k, 22.0, 0.6));
 }
 
 fn robin_chat(p: &mut Phrase, r: &mut Noise, k: f32) {
@@ -276,9 +352,9 @@ fn robin_chat(p: &mut Phrase, r: &mut Noise, k: f32) {
     let base = u(r, 1500.0, 2200.0) * k;
     for rep in 0..4 {
         let a = 0.4 + 0.2 * rep as f32;
-        p.push(whistle(t, 0.14, base, base * 1.25, a));
-        p.push(whistle(t + 0.18, 0.12, base * 1.5, base * 1.3, a));
-        p.push(whistle(t + 0.34, 0.2, base * 1.2, base * 0.9, a));
+        p.push(slur(t, 0.14, base, base * 1.25, 0.1, a));
+        p.push(slur(t + 0.18, 0.12, base * 1.5, base * 1.3, -0.08, a));
+        p.push(slur(t + 0.34, 0.2, base * 1.2, base * 0.9, 0.15, a));
         t += 0.75;
     }
 }
@@ -293,7 +369,7 @@ fn dove(p: &mut Phrase, r: &mut Noise, k: f32) {
     ];
     let mut t = 0.0;
     for (d, a, b) in shape {
-        p.push(whistle(t, d, f * a, f * b, 0.85));
+        p.push(slur(t, d, f * a, f * b, 0.04, 0.85));
         t += d + 0.12;
     }
 }
@@ -313,7 +389,14 @@ fn koel(p: &mut Phrase, k: f32) {
     for rep in 0..5 {
         let up = 1.0 + 0.06 * rep as f32;
         p.push(whistle(t, 0.15, 650.0 * k * up, 700.0 * k * up, 0.7));
-        p.push(whistle(t + 0.2, 0.32, 700.0 * k * up, 1050.0 * k * up, 0.8));
+        p.push(slur(
+            t + 0.2,
+            0.32,
+            700.0 * k * up,
+            1050.0 * k * up,
+            0.08,
+            0.8,
+        ));
         t += 0.75 - 0.05 * rep as f32;
     }
 }
@@ -343,7 +426,8 @@ pub fn tsip(pitch: f32) -> Phrase {
     p
 }
 
-/// A run of varied high notes, glides and short trills (the robin's, the magpie-robin's).
+/// A run of varied high notes in short motifs, each a few slurred notes, a quick trill or one thin held
+/// note, the pitch jumping between them (the robin's, the magpie-robin's).
 fn warble(
     p: &mut Phrase,
     r: &mut Noise,
@@ -354,16 +438,51 @@ fn warble(
     trills: f32,
 ) {
     let mut t = 0.0;
-    for _ in 0..n + (r.uniform() * 5.0) as usize {
-        let d = u(r, 0.04, long);
-        let f = u(r, range.0, range.1) * k;
-        let mut note = whistle(t, d, f, f * u(r, 0.7, 1.4), u(r, 0.5, 1.0));
-        if r.uniform() < trills {
-            note.wob = u(r, 18.0, 45.0);
-            note.depth = u(r, 0.03, 0.1);
+    let motifs = 3 + (r.uniform() * 3.0) as usize;
+    for _ in 0..motifs {
+        if p.n >= n + 6 {
+            break;
         }
-        p.push(note);
-        t += d + u(r, 0.01, 0.08);
+        let f = u(r, range.0, range.1) * k;
+        let roll = r.uniform();
+        if roll < trills {
+            let d = u(r, 0.12, 0.26);
+            p.push(trill(
+                t,
+                d,
+                f,
+                f * u(r, 0.8, 1.1),
+                u(r, 25.0, 45.0),
+                u(r, 0.5, 0.8),
+            ));
+            t += d;
+        } else if roll < trills + 0.25 {
+            let d = u(r, long, long * 2.5);
+            p.push(slur(
+                t,
+                d,
+                f,
+                f * u(r, 0.9, 1.1),
+                u(r, -0.1, 0.12),
+                u(r, 0.5, 0.8),
+            ));
+            t += d;
+        } else {
+            let down = r.uniform() < 0.6;
+            let mut g = f;
+            for _ in 0..(2 + (r.uniform() * 3.0) as usize) {
+                let d = u(r, 0.04, long);
+                let h = g * if down {
+                    u(r, 0.8, 0.95)
+                } else {
+                    u(r, 1.05, 1.2)
+                };
+                p.push(slur(t, d, g, h, u(r, -0.15, 0.2), u(r, 0.6, 1.0)));
+                g = h.clamp(range.0 * 0.8, range.1 * 1.1);
+                t += d + 0.015;
+            }
+        }
+        t += u(r, 0.04, 0.12);
     }
 }
 
@@ -372,9 +491,10 @@ fn carol(p: &mut Phrase, r: &mut Noise, k: f32, lo: f32, hi: f32) {
     let mut t = 0.0;
     for _ in 0..(3 + (r.uniform() * 3.0) as usize) {
         let f = u(r, lo, hi) * k;
-        p.push(whistle(t, 0.12, f * 0.9, f * 1.1, 0.85));
-        p.push(whistle(t + 0.13, 0.13, f * 1.1, f * 0.85, 0.85));
-        t += 0.42;
+        // a two-note syllable, each arched ("cheer-ily")
+        p.push(slur(t, 0.14, f * 0.92, f * 1.05, 0.12, 0.85));
+        p.push(slur(t + 0.16, 0.13, f * 1.08, f * 0.85, 0.1, 0.75));
+        t += 0.4;
     }
 }
 

@@ -413,7 +413,7 @@ impl Film {
         let i = k.rem_euclid(2) as usize;
         let (wx, wy, fl) = (Self::roll(k, 1), Self::roll(k, 2), Self::roll(k, 3));
         let r = &mut self.records[i];
-        r.weave = [(wx - 0.5) * 0.9, (wy - 0.5) * 0.9];
+        r.weave = [(wx - 0.5) * 1.3, (wy - 0.5) * 1.3];
         r.flicker = 0.965 + 0.05 * fl;
         r.seed = (k.rem_euclid(997)) as f32;
         let mut enc = gpu.device.create_command_encoder(&Default::default());

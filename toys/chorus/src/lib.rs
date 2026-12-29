@@ -55,7 +55,15 @@ struct Finger {
     last_t: f64,
     moved: bool,
     vel: [f64; 2],
+    /// when it went down, and whether it has done its tap yet (a held finger acts without waiting to lift)
+    down_t: f64,
+    acted: bool,
 }
+
+/// A held finger places the bird after this long, without waiting for it to lift (seconds).
+const HOLD: f64 = 0.22;
+/// The most others' birds drawn (the nearest the middle of the view), so a crowd never clots.
+const OTHERS_DRAWN: usize = 40;
 
 struct Other {
     seat: u32,
@@ -76,6 +84,8 @@ pub struct Chorus {
     tilt: f64,
     spin: [f64; 2],
     fingers: Vec<Finger>,
+    /// the last touch's place (points) and when, drawn at once as a ring
+    touched: Option<([f64; 2], f64)>,
     t: f64,
     size: [f64; 2],
     ppp: f32,
@@ -201,6 +211,19 @@ impl Chorus {
         self.spin = [0.0; 2];
     }
 
+    /// A finger held still acts as a tap once it has been down [`HOLD`] (the bird goes at once, not on lifting).
+    fn held(&mut self, ctx: &mut Ctx) {
+        let due = self
+            .fingers
+            .iter()
+            .position(|f| !f.moved && !f.acted && self.t - f.down_t >= HOLD);
+        if let Some(i) = due {
+            self.fingers[i].acted = true;
+            let p = self.fingers[i].last;
+            self.tap(ctx, p);
+        }
+    }
+
     /// Everyone else's birds kept as the world has them: one lands as its person arrives, flies when they
     /// move it, falls quiet and fades as they leave.
     fn sync_others(&mut self) {
@@ -233,6 +256,28 @@ impl Chorus {
                 }
             }
         }
+    }
+
+    /// The others drawn: the [`OTHERS_DRAWN`] nearest the middle of the view.
+    fn drawn_others(&self, view: &View) -> Vec<&Other> {
+        let mut v: Vec<(f64, &Other)> = self
+            .others
+            .iter()
+            .map(|o| (sky::dot(sky::unit(o.bird.lon, o.bird.lat), view.f), o))
+            .filter(|(d, _)| *d > 0.0)
+            .collect();
+        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.into_iter().take(OTHERS_DRAWN).map(|(_, o)| o).collect()
+    }
+
+    /// How far into its dawn a bird's place is (0 asleep .. 1 the chorus there in full), and how lit its
+    /// ground (0 night .. 1 day, as the film's Earth is lit).
+    fn awake(&self, b: &Bird, sun: [f64; 3]) -> (f32, f32) {
+        let p = sky::unit(b.lon, b.lat);
+        let alt = sky::altitude(p, sun);
+        let awake = birds::eagerness(b.song, alt, birds::morning(p, sun), self.on[0]).min(1.0);
+        let lit = ((alt + 6.0) / 9.0).clamp(0.0, 1.0);
+        (awake as f32, lit as f32)
     }
 
     /// How loud someone else's bird is: by how near the middle of the view it sits.
@@ -303,6 +348,7 @@ impl Toy for Chorus {
             tilt: 18.0,
             spin: [0.0; 2],
             fingers: Vec::new(),
+            touched: None,
             t: 0.0,
             size,
             ppp: ctx.ppp as f32,
@@ -361,6 +407,15 @@ impl Toy for Chorus {
                     return;
                 }
                 self.spin = [0.0; 2];
+                self.touched = Some((p, self.t));
+                // a touch on my bird sings at once
+                let on_mine = self
+                    .me
+                    .as_ref()
+                    .is_some_and(|b| marks::on(b, &self.view(), p, self.t));
+                if on_mine {
+                    self.tap(ctx, p);
+                }
                 self.fingers.push(Finger {
                     id: e.id,
                     at: p,
@@ -368,6 +423,8 @@ impl Toy for Chorus {
                     last_t: e.t,
                     moved: false,
                     vel: [0.0; 2],
+                    down_t: self.t,
+                    acted: on_mine,
                 });
             }
             Phase::Move => {
@@ -378,7 +435,7 @@ impl Toy for Chorus {
             _ => {
                 if let Some(i) = self.fingers.iter().position(|f| f.id == e.id) {
                     let f = self.fingers.remove(i);
-                    if !f.moved && matches!(e.phase, Phase::Up) {
+                    if !f.moved && !f.acted && matches!(e.phase, Phase::Up) {
                         self.tap(ctx, p);
                     } else if f.moved
                         && e.t - f.last_t < 0.08
@@ -439,6 +496,7 @@ impl Toy for Chorus {
             0.0
         };
         self.t = t;
+        self.held(ctx);
         let pace = if self.reduce { 0.5 } else { 1.0 };
         self.clock.advance(dt * pace, now_days());
         let doy = day_of_year(self.clock.days);
@@ -471,11 +529,26 @@ impl Toy for Chorus {
         if !self.film.ready() {
             return;
         }
+        let others: Vec<marks::Figure> = self
+            .drawn_others(&view)
+            .into_iter()
+            .map(|o| {
+                let (awake, lit) = self.awake(&o.bird, sun);
+                marks::Figure {
+                    awake,
+                    lit,
+                    ..marks::of(&o.bird, t, o.alpha, false)
+                }
+            })
+            .collect();
         for k in self.film.due(t) {
             marks::wild(&mut self.film.painter, &self.wild, &view, t, px);
-            for o in &self.others {
-                let f = marks::of(&o.bird, t, o.alpha, false);
-                marks::figure(&mut self.film.painter, &f, &view, px);
+            for f in &others {
+                marks::other(&mut self.film.painter, f, &view, px);
+            }
+            if let Some((at, t0)) = self.touched {
+                let held = self.fingers.iter().any(|f| !f.moved);
+                marks::touch(&mut self.film.painter, at, t - t0, held, px);
             }
             if let Some(b) = &self.me {
                 marks::figure(
