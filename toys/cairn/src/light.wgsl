@@ -1,9 +1,11 @@
-// The scene's light (after scene.wgsl): the sky, the hills north-east of the summit and the summit's own
-// ground behind (fs_back), then each stone, lowest first (fs_stone), shadowed where the mask of the stones
-// lies between them and the sun. The camera looks north-east, so the low winter sun stands behind it on the
-// right: the stones' faces toward it take it, their left sides and the joints between them go into deep
-// shadow, and the cairn's shadow runs long to the left across the snow. The wind is westerly: from the
-// left, a little behind.
+// The scene's light (after scene.wgsl and far.wgsl): the sky, the land beyond the summit and the summit's
+// own ground behind (fs_back), then each stone, lowest first (fs_stone), shadowed where the mask of the
+// stones lies between them and the sun. The camera looks north-west, so the low winter sun stands behind it
+// on the left: the stones' faces toward it and their left sides take it, their right sides, their
+// undersides and the joints between them go into deep shadow, and the cairn's shadow runs long to the
+// right across the snow. The wind is westerly: from the left, a little ahead.
+// Each pass also writes how near what it shows is (one over its distance, in its blue channel), for the
+// lens's focus in the print.
 
 @group(0) @binding(2) var mask: texture_2d<f32>;
 
@@ -47,89 +49,6 @@ fn cloud(w: vec2<f32>) -> f32 {
   return 0.7 + 0.3 * smoothstep(0.3, 0.62, fbm(vec2<f32>(w.x * 0.22 - u.more.y * 0.8, w.y * 0.1 + 3.0)));
 }
 
-// the sky: bright toward the horizon, the cloud deck in perspective (big overhead, small and flat toward
-// the hills), carried right and away on the westerly; a cloud's body and underside grey, its edge
-// toward the sun lit; on a day of cloud on the hill the deck is low and heavy, and snow hangs from it
-fn sky(w: vec2<f32>) -> f32 {
-  let h = u.view.w;
-  let a = max(w.y - h, 0.0);
-  var e = 1.2 - 0.12 * clamp(a / 3.0, 0.0, 1.0) + 0.05 * clamp(w.x, -1.5, 1.5);
-  let dist = 1.0 / (a + 0.1);
-  let drift = u.more.y;
-  let cp = vec2<f32>(w.x * dist * 1.7 - drift * 1.7, dist * 3.2 - drift * 1.2);
-  let warp = vec2<f32>(fbm(cp * 0.6 + 4.0), fbm(cp * 0.6 + 9.0)) - 0.5;
-  let c = fbm(cp * 0.8 + warp * 1.4);
-  let heavy = u.weather.z;
-  let cover = 0.6 - 0.2 * heavy - 0.1 * u.weather.w;
-  let mass = smoothstep(cover - 0.06, cover + 0.1, c);
-  let body = fbm(cp * 2.1 + 1.7 + warp);
-  // lit where the cloud thins toward the sun's side, grey in its thick middle and underside
-  let lit = smoothstep(0.08, 0.0, c - cover) * 0.3;
-  let tone = 0.5 + 0.3 * body - 0.18 * heavy + lit;
-  e = mix(e, tone, mass);
-  // showers: grey veils hanging from the deck, leaning with the wind
-  let veil = smoothstep(0.45, 0.75, fbm(vec2<f32>((w.x - 0.3 * a) * 1.4 - drift * 2.0, a * 0.4)));
-  e = mix(e, 0.78, u.weather.w * veil * 0.6);
-  // the haze low over the hills
-  return mix(e, 1.12, exp(-a * 6.0) * 0.55);
-}
-
-// a tor on a far plateau's skyline: a squat block of granite standing up from it (m)
-fn tors(x: f32, every: f32, tall: f32) -> f32 {
-  let p = x * every;
-  let id = floor(p);
-  let f = fract(p);
-  let has = step(0.62, hash2(vec2<f32>(id, 3.1)));
-  let wide = 0.12 + 0.2 * hash2(vec2<f32>(id, 7.7));
-  let mid = 0.3 + 0.4 * hash2(vec2<f32>(id, 1.3));
-  let k = smoothstep(wide, wide * 0.7, abs(f - mid));
-  // stepped tops: the blocks of a tor lie in courses
-  let course = floor(k * 2.99) / 2.0;
-  return has * tall * (0.6 + 0.4 * hash2(vec2<f32>(id, 9.2))) * course;
-}
-
-// the near hills' line (Beinn Mheadhoin's broad back and the ridges beside it): their tops (m)
-fn mid_line(x: f32) -> f32 {
-  return u.view.w - 0.06 - 0.07 * fbm(vec2<f32>(x * 0.9 + 7.0, 1.3)) + 0.03 * sin(x * 1.5 + 0.4) + tors(x + 4.0, 3.0, 0.014);
-}
-// where the summit's own ground drops out of sight, a stone's throw off
-fn brow(x: f32) -> f32 {
-  return u.view.w - 0.27 - 0.04 * fbm(vec2<f32>(x * 0.7 + 1.0, 5.0)) - 0.015 * x;
-}
-
-// the hills east of the summit: the far plateau of Ben Avon on the skyline with its tors, pale with the
-// distance; nearer, the snow on broad backs, dark crags and gullies, the north (left) flank of each rise
-// in shadow; and below them the far side of the glen, darker, the cloud on the hill drifting across
-fn far_land(w: vec2<f32>) -> f32 {
-  let h = u.view.w;
-  let x = w.x;
-  let far = h - 0.012 - 0.012 * fbm(vec2<f32>(x * 0.5 + 2.0, 0.5)) + tors(x, 7.0, 0.009);
-  let mid = mid_line(x);
-  if (w.y > far) {
-    return sky(w);
-  }
-  var v: f32;
-  if (w.y > mid) {
-    let snowy = smoothstep(0.4, 0.62, fbm(vec2<f32>(x * 7.0, w.y * 70.0)));
-    v = mix(0.45, 0.8, snowy);
-    v = mix(v, 1.05, 0.3);
-  } else {
-    let slope = (mid_line(x + 0.02) - mid_line(x - 0.02)) / 0.04;
-    let shadow = smoothstep(0.0, 0.5, slope);
-    let below = mid - w.y;
-    let gully = fbm(vec2<f32>(x * 16.0 + w.y * 6.0, w.y * 55.0));
-    let crag = smoothstep(0.52, 0.66, gully) * smoothstep(0.0, 0.03, below);
-    v = mix(0.72, 0.14, crag) * (1.0 - 0.5 * shadow);
-    // lower, the glen's far wall in its own shadow
-    v = mix(v, 0.16 + 0.22 * gully, smoothstep(0.05, 0.16, below));
-    v = mix(v, 1.0, 0.12);
-  }
-  // cloud on the hill: banks of it carried across on the wind, and a veil over all on a day in cloud
-  let fog = u.weather.z;
-  let bank = smoothstep(0.5, 0.78, fbm(vec2<f32>(x * 1.1 - u.more.y * 2.4, w.y * 7.0 + 2.0)));
-  return mix(v, 1.08, fog * (0.06 + 0.6 * bank));
-}
-
 // whether the cairn's shadow lies on a ground point (X across, Z away, m): the ray from it toward the sun
 // passes under the cairn's top somewhere (the cairn a round heap whose front stands on the line 4.2 m off)
 fn cairn_shadow(X: f32, Z: f32) -> f32 {
@@ -163,8 +82,8 @@ fn summit(w: vec2<f32>, px: vec2<f32>) -> f32 {
   let rim = smoothstep(0.03, 0.16, c.x) * (0.6 + 0.4 * smoothstep(0.02, 0.1, c2.y - c2.x));
   var tone = mix(0.03, 0.3 + 0.22 * c.y, rim) * (0.8 + 0.3 * noise(p * 9.0));
   tone *= 1.0 - 0.45 * smoothstep(0.6, 0.8, fbm(p * 3.0 + c.y * 7.0));
-  // each block rounded: its faces toward the sun (right, and nearer) lit, the far and left ones in shade
-  let toward = cells2(p + vec2<f32>(0.06, -0.05));
+  // each block rounded: its faces toward the sun (left, and nearer) lit, the far and right ones in shade
+  let toward = cells2(p + vec2<f32>(0.08 * sign(u.sun.x), -0.05));
   let bevel = clamp(((c3.y - c3.x) - (toward.y - toward.x)) * 9.0, -0.7, 0.9) * rim;
   tone *= (0.55 + 0.7 * max(u.sun.y, 0.1) + 0.3 * smoothstep(0.1, 0.4, c.x) + 0.9 * bevel) * cloud(w);
   let s = u.weather.x;
@@ -214,7 +133,7 @@ fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
   // joint's shade
   let snow = u.weather.x;
   if (snow > 0.002 && dn > 0.5 && up < 0.5) {
-    let lodged = smoothstep(0.62, 0.48, fbm(w * 7.0 + 3.0) - snow * 4.0);
+    let lodged = smoothstep(0.56, 0.5, fbm(w * 9.0 + 3.0) - snow * 2.0);
     v = mix(v, 0.62 + 0.15 * noise(w * 70.0), lodged);
   }
   return v;
@@ -223,10 +142,18 @@ fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
 @fragment fn fs_back(i: VO) -> @location(0) vec4<f32> {
   let w = world_of(i.pos.xy);
   var e = 0.0;
+  // (how near: one over the distance, 0 for the far land and sky)
+  var near = 0.0;
   if (w.y > brow(w.x)) {
     e = far_land(w);
   } else {
     e = summit(w, i.pos.xy);
+    near = max(u.view.w - w.y, 0.0) / (4.2 * max(u.view.w - ground(w.x), 0.05));
+  }
+  let ws = station(w);
+  if (ws.y > 0.0) {
+    e = mix(e, ws.x * cloud(w), ws.y);
+    near = mix(near, 1.0 / 40.0, ws.y);
   }
   // inside the cairn: the dark between its stones
   let top = core_top(w.x);
@@ -235,11 +162,12 @@ fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
     let rub = cells2(w * 26.0);
     let small = smoothstep(0.02, 0.1, rub.y - rub.x) * (0.03 + 0.07 * rub.z);
     e = mix(e, 0.012 + small, k * (1.0 - banked(w)));
+    near = 1.0 / 4.2;
   }
   e = joint(i.pos.xy, w, e);
   // (only on the snow close by: the hills are kilometres behind it)
   e *= 1.0 - 0.7 * held(w) * smoothstep(0.1, -0.2, w.y);
-  return vec4<f32>(e, 1.0, 0.0, 1.0);
+  return vec4<f32>(e, 1.0, near, 1.0);
 }
 
 // rime: feathers of ice grown out into the wind (the westerly, from the left) from a stone's
@@ -267,77 +195,106 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
   return vec2<f32>(cover, light);
 }
 
+// snow lying on a block's top face: how thick (m), a pillow between the top's corners, deepest on a
+// flat top and none on a steep one, more on some stones than others (the wind scours some bare)
+fn snow_on(s: Stone, o: Outline) -> f32 {
+  let flat = smoothstep(0.5, 0.9, o.fw.y);
+  let pillow = sqrt(max(4.0 * o.t * (1.0 - o.t), 0.0));
+  let lumps = 0.55 + 0.9 * fbm(vec2<f32>(o.t * 5.0 + s.b.y * 40.0, s.b.y * 9.0));
+  let kept = smoothstep(0.5, 0.75, fract(s.b.y * 53.1) + 0.25 * smoothstep(0.004, 0.03, u.weather.x));
+  return u.weather.x * 0.8 * max(s.a.w / 0.12, 1.0) * flat * pillow * lumps * kept * step(-0.5, s.b.w);
+}
+
+// lichen on a block's face, with its years: the grey crusts pale to the silver, the map lichen's yellow dark,
+// each thallus ringed in black where it meets the next. (albedo, how much of it there is)
+fn lichen(q: vec2<f32>, seed: f32, age: f32) -> vec2<f32> {
+  if (age < 6.0) { return vec2<f32>(0.0); }
+  let grow = clamp((age - 6.0) / 60.0, 0.0, 1.0);
+  let lc = cells(q * 26.0 + seed * 13.0 + 1.2 * vec2<f32>(fbm(q * 40.0), fbm(q * 40.0 + 3.0)));
+  let size = 0.15 + 0.3 * grow * (0.5 + lc.y);
+  let on = step(lc.y, 0.1 + 0.4 * grow) * smoothstep(0.42, 0.55, fbm(q * 5.0 + seed * 3.0));
+  let lobes = 0.16 * noise(q * 220.0) + 0.1 * noise(q * 90.0);
+  let spot = smoothstep(size, size - 0.06, lc.x + lobes) * on;
+  let map = lc.y < 0.06 + 0.16 * grow;
+  let crust = select(0.66 + 0.1 * noise(q * 300.0), 0.12, map);
+  let ring = smoothstep(0.025, 0.0, abs(lc.x + lobes - size + 0.02)) * on;
+  return vec2<f32>(mix(crust, 0.04, ring * 0.8), max(spot, ring * 0.8));
+}
+
 @fragment fn fs_stone(i: SO) -> @location(0) vec4<f32> {
   let s = st.s[i.k];
   let seed = s.b.y;
   let o = outline(s, i.w);
   let q = o.q;
-  // its edge chipped and knobbled, a few millimetres in and out
-  let d = o.d + 0.006 * (fbm(q * 30.0 + seed * 70.0) - 0.5) + 0.002 * (noise(q * 140.0 + seed * 9.0) - 0.5);
+  let r = s.a.w;
+  // its edge chipped, a few millimetres in and out, the corners still sharp
+  let d = o.d + 0.004 * (fbm(q * 30.0 + seed * 70.0) - 0.5) + 0.0015 * (noise(q * 140.0 + seed * 9.0) - 0.5);
   let px = 1.0 / u.view.z;
   let own = f32(i.k) + 1.0;
+  // (how near: the cairn's stones at the cairn, a boulder in front at its own distance)
+  let near = select(1.0 / 4.2, (u.view.w - s.a.y) / (4.2 * u.view.w), s.b.w < -0.5);
+  let cap = snow_on(s, o);
   if (d > 0.5 * px) {
-    // snow lying on its top, a cap standing up off it, lumpy, its edge toward the sun lit
-    let cap = u.weather.x * 0.8 * smoothstep(0.55, 0.9, o.fw.y) * smoothstep(0.3, 0.6, fbm(o.q / max(s.a.w, 0.05) * 1.6 + seed * 40.0)) * max(s.a.w / 0.12, 1.0);
+    // the snow on its top stands up off it, a pillow, lumpy, its upper side lit by the sky and the sun
     if (cap > 0.003 && d < cap) {
-      let k = smoothstep(cap, cap * 0.6, d);
-      let white = (0.95 + 0.12 * o.fw.x + 0.05 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
-      return vec4<f32>(white * k, 0.0, 0.0, k);
+      let k = smoothstep(cap, cap - 1.5 * px, d);
+      let up = d / cap;
+      let white = (0.98 + 0.12 * up - 0.08 * o.fw.x * sign(u.sun.x) + 0.04 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
+      return vec4<f32>(white * k, 0.0, near * k, k);
     }
     let fe = feathers(s, o, i.w, d);
     if (fe.x < 0.01) { discard; }
     let ice = fe.y * (1.0 - 0.35 * shade(i.pos.xy, own));
-    return vec4<f32>(ice * fe.x, 0.0, 0.0, fe.x);
+    return vec4<f32>(ice * fe.x, 0.0, near * fe.x, fe.x);
   }
-  let r = s.a.w;
   let depth = max(-d, 0.0);
-  // a block of Cairngorm granite, weathered round: domed toward its middle, turned its own way, lumpy
-  let t = clamp(depth / max(0.35 * r, 0.03), 0.0, 1.0);
-  let slope = 1.5 * (1.0 - t) * (1.0 - t);
-  let turn = (vec2<f32>(fract(seed * 13.7), fract(seed * 29.3)) - 0.5) * 0.9;
-  let bump = vec2<f32>(fbm(q * 8.0 + seed * 40.0), fbm(q * 8.0 + seed * 40.0 + 5.3)) - 0.5;
+  let cs = cos(s.a.z);
+  let sn = sin(s.a.z);
+  let world = turned(cs, sn);
+  // A block of Cairngorm granite, split along its joints: a broad face toward the camera (split once along a
+  // joint of its own into two planes), and round it, sharp-edged, the faces it turns toward each side, the
+  // top foreshortened to a band along its upper edges, the sides narrower.
+  let upper = smoothstep(0.3, 0.7, o.fw.y);
+  let band = mix(0.08, 0.22, upper) * r * (0.8 + 0.4 * fract(seed * 3.3));
+  let edge = smoothstep(band + 0.7 * px, band - 0.7 * px, depth);
+  let ang = seed * 40.0;
+  let dir = vec2<f32>(cos(ang), sin(ang));
+  let cut = dot(q / max(r, 0.02), dir) - (fract(seed * 7.7) - 0.5) * 0.7;
+  let split = smoothstep(-0.6 * px / max(r, 0.02), 0.6 * px / max(r, 0.02), cut);
+  let tilt = (vec2<f32>(fract(seed * 13.7), fract(seed * 29.3)) - 0.5) * vec2<f32>(2.0, 1.0) + dir * 0.6 * (split - 0.5);
+  let front = normalize(vec3<f32>(world * tilt, 1.0));
+  let side = normalize(vec3<f32>(o.fw, 0.7));
   let grain = q * 60.0 + seed * 91.0;
   let knob = vec2<f32>(noise(grain) - 0.5, noise(grain + 7.0) - 0.5);
-  // (its upper part is its top, turned to the sky; its lower part the face toward the camera)
-  let up = 0.9 * smoothstep(-0.3, 0.7, dot(i.w - s.a.xy, vec2<f32>(0.0, 1.0)) / max(r, 0.02));
-  let nrm = normalize(vec3<f32>(o.fw * slope + turn + 1.2 * bump + 0.2 * knob + vec2<f32>(0.0, up), 1.0));
+  let nrm = normalize(mix(front, side, edge) + vec3<f32>(0.14 * knob + 0.1 * (vec2<f32>(fbm(q * 9.0 + seed * 40.0), fbm(q * 9.0 + seed * 47.0)) - 0.5), 0.0));
   let dark = shade(i.pos.xy, own);
-  let crack = cells2(q * 4.0 + seed * 23.0);
   // coarse granite: pink feldspar (dark to the silver), grey quartz, a speck of mica
-  var alb = 0.24 + 0.24 * fract(seed * 7.31) + 0.1 * (fbm(q * 9.0 + seed * 30.0) - 0.5);
+  var alb = 0.24 + 0.22 * fract(seed * 7.31) + 0.08 * (fbm(q * 9.0 + seed * 30.0) - 0.5);
   alb += 0.1 * smoothstep(0.55, 0.85, noise(grain * 0.7)) - 0.1 * smoothstep(0.75, 0.95, noise(grain * 1.5 + 4.0));
-  // lichen with the years: grey crust pale, the map lichen's yellow dark, ringed black
-  let age = s.b.z * u.more.w;
-  if (age > 6.0) {
-    let grow = clamp((age - 6.0) / 60.0, 0.0, 1.0);
-    let lc = cells(q * 30.0 + seed * 13.0 + 0.6 * vec2<f32>(fbm(q * 60.0), fbm(q * 60.0 + 3.0)));
-    let size = 0.12 + 0.3 * grow;
-    let on = step(lc.y, 0.08 + 0.3 * grow) * smoothstep(0.35, 0.55, fbm(q * 7.0 + seed * 3.0));
-    let spot = smoothstep(size, size - 0.1, lc.x + 0.12 * noise(q * 160.0)) * on;
-    let map = lc.y < 0.05 + 0.12 * grow;
-    let crust = select(0.62, 0.14, map);
-    let ring = smoothstep(0.03, 0.0, abs(lc.x - size + 0.03)) * on * select(0.0, 1.0, map);
-    alb = mix(alb, crust, spot * 0.6);
-    alb = mix(alb, 0.05, ring * 0.5);
-  }
+  // a stone newly laid: a fresh face, paler, before the weather's grime and the lichen darken it over the years
+  alb += 0.22 * (1.0 - smoothstep(0.0, 8.0, s.b.z)) * step(-0.5, s.b.w);
+  // lichen with the years, on the faces the weather reaches (not in the snow)
+  let li = lichen(q, seed, s.b.z * u.more.w);
+  alb = mix(alb, li.x, li.y * (1.0 - 0.6 * edge * upper));
   let lit = max(dot(nrm, normalize(u.sun.xyz)), 0.0) * (1.0 - 0.92 * dark) * cloud(i.w);
-  let sky = 0.05 + 0.25 * max(nrm.y, 0.0) + 0.05 * max(nrm.z, 0.0);
-  var e = alb * (sky + 2.3 * lit * u.sun.w);
-  e *= 1.0 - 0.5 * smoothstep(0.05, 0.0, crack.y - crack.x) * step(0.7, crack.z);
+  let sky = 0.04 + 0.3 * max(nrm.y, 0.0) + 0.04 * max(nrm.z, 0.0);
+  var e = alb * (sky + 2.4 * lit * u.sun.w);
+  // the joint that splits its face, a dark line, and the arris between faces catching the light
+  e *= 1.0 - 0.6 * smoothstep(1.2 * px / max(r, 0.02), 0.0, abs(cut)) * (1.0 - edge);
+  let arris = smoothstep(1.2 * px, 0.0, abs(depth - band)) * max(dot(side, normalize(u.sun.xyz)), 0.0);
+  e += 0.12 * arris * (1.0 - dark);
   // where it meets the stones round it: the joint goes dark into it
   let probe = o.fw * 0.016;
   let touch = max(step(0.5, abs(mask_at(i.pos.xy, probe) - own)) * step(0.5, mask_at(i.pos.xy, probe)),
     step(0.5, abs(mask_at(i.pos.xy, probe * 2.0) - own)) * step(0.5, mask_at(i.pos.xy, probe * 2.0)) * 0.6);
   e *= 1.0 - 0.8 * touch * (1.0 - smoothstep(0.0, 0.035, depth));
-  // its underside, turned from the sky
-  e *= 1.0 - 0.55 * smoothstep(0.0, -0.8, o.fw.y) * (1.0 - t);
-  // snow lying along its upper faces, deeper in the hollows of its top
-  // (patchy: some tops scoured bare by the wind, others holding a cap, thickest in a hollow)
-  let drift = smoothstep(0.25, 0.6, fbm(q / max(r, 0.05) * 1.4 + seed * 40.0)) * (0.5 + 0.9 * fract(seed * 53.1));
-  let snow = u.weather.x * max(r / 0.12, 1.0) * smoothstep(0.35, 0.85, o.fw.y) * drift;
-  if (snow > 0.002) {
-    let k = smoothstep(snow, snow * 0.4, depth);
-    let white = (1.08 + 0.08 * o.fw.x) * (1.0 - 0.5 * dark);
+  // the snow lying on its top, over the edge a little, and the shadow under the snow's lip on its face
+  if (cap > 0.003) {
+    let lip = 0.35 * cap + 0.15 * band * upper;
+    let k = smoothstep(lip, lip - 1.5 * px, depth);
+    let under = smoothstep(lip + 0.012, lip, depth) * (1.0 - k);
+    e *= 1.0 - 0.55 * under;
+    let white = (1.0 - 0.1 * smoothstep(0.0, lip, depth) - 0.08 * o.fw.x * sign(u.sun.x)) * (1.0 - 0.5 * dark);
     e = mix(e, white, k);
   }
   // the rime's crust on its windward faces, where the wind reaches them (no stone just to windward), lumpy
@@ -360,5 +317,10 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
     a *= smoothstep(-0.35, -0.05, foot);
   }
   // (green: what of the scene is the ground and sky behind, for the exposure's spindrift)
-  return vec4<f32>(e * a, 0.0, 0.0, a);
+  return vec4<f32>(e * a, 0.0, near * a, a);
+}
+
+// the stone's own turn, as a matrix from its frame to the world's
+fn turned(cs: f32, sn: f32) -> mat2x2<f32> {
+  return mat2x2<f32>(vec2<f32>(cs, sn), vec2<f32>(-sn, cs));
 }

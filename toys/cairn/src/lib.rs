@@ -57,6 +57,8 @@ pub struct Cairn {
     ask: bool,
     arrow: f64,
     arrow_down: Option<u64>,
+    /// how long the reader's stone has been at rest (s)
+    rested: f64,
     passage: Option<Passage>,
     /// seconds since the print started coming up
     develop: f64,
@@ -139,7 +141,7 @@ impl Cairn {
                 self.built += 1;
                 self.settling = 260;
             }
-            self.heap.step();
+            self.heap.step_on(false);
             self.settling -= 1;
             if self.built == stones::walkers().len()
                 && self.settling == 0
@@ -164,9 +166,11 @@ impl Cairn {
     }
 
     fn mine_rests(&self) -> bool {
-        self.heap
-            .loose()
-            .any(|i| self.heap.metas[i].who == Who::Mine && self.heap.world.bodies[i].asleep)
+        self.heap.loose().any(|i| {
+            let b = &self.heap.world.bodies[i];
+            // (asleep, or only rocking a hair in the gusts)
+            self.heap.metas[i].who == Who::Mine && (b.asleep || b.v[0].hypot(b.v[1]) < 0.03)
+        })
     }
 
     fn physics(&mut self, dt: f64) {
@@ -403,6 +407,7 @@ impl Toy for Cairn {
             ask: false,
             arrow: 0.0,
             arrow_down: None,
+            rested: 0.0,
             passage: None,
             develop: 0.0,
             now: gift::now(),
@@ -489,7 +494,13 @@ impl Toy for Cairn {
         };
         self.drift += dt * carried * 0.0025 + days * 0.04;
         self.physics(dt);
-        let want = if self.hand.is_none() && self.passage.is_none() && self.mine_rests() {
+        // (the reader's stone at rest for half a second: not a stone at the top of a bounce)
+        self.rested = if self.mine_rests() {
+            self.rested + dt
+        } else {
+            0.0
+        };
+        let want = if self.hand.is_none() && self.passage.is_none() && self.rested > 0.5 {
             1.0
         } else {
             0.0

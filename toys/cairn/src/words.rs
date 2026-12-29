@@ -66,7 +66,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::place(
             "Cairn Gorm, the Cairngorms, Scotland",
             "1,245 m, its cairn beside a weather station",
-            "Walk up from the ski area: there is normally no way onto the plateau from the funicular's top station.",
+            "Looking north-west past the station, down over the corries to Loch Morlich. Walk up from the ski area, not the funicular.",
         )
         .see("Read about the hill", "https://en.wikipedia.org/wiki/Cairn_Gorm"),
     ]

@@ -71,12 +71,13 @@ pub fn sun_at(secs: f64) -> (f64, f64) {
     (el, az.rem_euclid(std::f64::consts::TAU))
 }
 
-/// Where the camera looks: north-east from the summit (radians from north), toward Bynack More.
-pub const FACING: f64 = std::f64::consts::FRAC_PI_4;
+/// Where the camera looks: north-west from the summit (radians from north), over the weather station and
+/// the lip of the north corries to Glenmore and Loch Morlich (which lies at 328°, 6.5 km off).
+pub const FACING: f64 = 7.0 * std::f64::consts::FRAC_PI_4;
 
 /// The light a calotype is made by: the sun now if it is up, or else the day's noon sun (a paper negative
-/// needs daylight). As the shader takes it (the camera looks north-east, so the midday sun stands behind it
-/// to the right: x is south-east across the picture, y up, z south-west toward the camera), and how
+/// needs daylight). As the shader takes it (the camera looks north-west, so the midday sun stands behind it
+/// to the left: x is north-east across the picture, y up, z south-east toward the camera), and how
 /// strong.
 pub fn light(secs: f64) -> ([f64; 3], f64) {
     let (mut el, mut az) = sun_at(secs);

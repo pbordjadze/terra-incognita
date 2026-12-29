@@ -58,8 +58,9 @@
     let flake = smoothstep(0.16, 0.0, c.x) * step(c.y, 0.5 * fall);
     e = mix(e, 1.35, flake * 0.8);
   }
-  let old = textureLoad(before, p, 0).r;
+  // (and how near it is, in green, gathered the same way: the print's lens focuses by it)
+  let old = textureLoad(before, p, 0).rg;
   let k = u.t.w;
-  let v = mix(old, e, k);
-  return vec4<f32>(v, v, v, 1.0);
+  let v = mix(old, vec2<f32>(e, textureLoad(scene, p, 0).b), k);
+  return vec4<f32>(v, 0.0, 1.0);
 }

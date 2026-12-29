@@ -1,9 +1,10 @@
 //! The sound: the summit's wind playing an Aeolian harp, the household instrument of the Romantic years, a
 //! wooden box of gut strings all tuned to one note and set in an opened window, which the wind sounds in its
 //! overtones only, never the note itself, climbing to higher ones as it blows harder (the strings shed
-//! eddies, a von Kármán street, faster in a faster wind). Under it the wind's own rush, and the stones: each
-//! hit the physics reports is a clack of granite, higher for a smaller stone; a stone lifted from the
-//! ground grates.
+//! eddies, a von Kármán street, faster in a faster wind). Under it the wind's own rush, lower than the harp's
+//! overtones, and the stones: each hit the physics reports is a knock of granite on granite (the contact's
+//! sharp crack, the block's ringing modes, higher for a smaller stone, and the low thud of its weight); a stone
+//! lifted from the ground grates.
 //!
 //! What the simulation tells it: the wind now (`Ear`s), and the knocks and grates (a short queue).
 
@@ -92,7 +93,8 @@ impl Partial {
     }
 }
 
-/// A clack: a little noise through three of the stone's ringing modes.
+/// A knock of granite on granite: the crack of the contact (a millisecond of noise, high and bright), the
+/// stone's body thudding low under it, and its ringing modes between.
 #[derive(Clone, Copy, Default)]
 struct Clack {
     age: f32,
@@ -102,6 +104,8 @@ struct Clack {
     pan: f32,
     grate: bool,
     modes: [Svf; 3],
+    crack: Svf,
+    body: Svf,
 }
 
 struct Voice {
@@ -157,6 +161,8 @@ impl Voice {
                 pan: h.pan.clamp(-1.0, 1.0),
                 grate: h.grate,
                 modes: [Svf::default(); 3],
+                crack: Svf::default(),
+                body: Svf::default(),
             };
         }
         s.len = 0;
@@ -171,7 +177,8 @@ impl Voice {
                 + 0.002 * (self.noise.white() - 0.004 * self.breath[i]))
                 .clamp(-1.0, 1.0);
             let b = self.wander[i].to(self.breath[i], 0.02);
-            let reach = 1.0 + wind * (8.0 + 2.5 * b);
+            // (from the fourth overtone up even in a breeze: above the wind's own rush, which sits lower)
+            let reach = 3.0 + wind * (9.0 + 2.5 * b);
             for (k, p) in string.iter_mut().enumerate() {
                 let n = k as f32 + 2.0;
                 let d = (n - reach - 1.0) / 1.3;
@@ -220,11 +227,11 @@ impl Synth for Voice {
                 l += s * (1.0 - 0.5 * pan);
                 r += s * (0.5 + 0.5 * pan);
             }
-            let harp = 0.3;
+            let harp = 0.5;
             // the wind's rush, brighter as it rises
             let white = self.noise.white();
             let pink = self.pink.tick(white);
-            let rush = self.rush.tick(pink, 250.0 + 900.0 * wind, 1.2, sr).band * wind * 0.8;
+            let rush = self.rush.tick(pink, 250.0 + 900.0 * wind, 1.2, sr).band * wind * 0.5;
             l = l * harp + rush;
             r = r * harp + rush * 0.9;
             for c in self.clacks.iter_mut() {
@@ -247,14 +254,36 @@ impl Synth for Voice {
                 }
                 // (the modes ring at about 1/q: a twelfth keeps a hard knock under the harp's own peak)
                 let weight = 0.5 + 4.0 * c.size;
-                let v = rest(v * c.vel * weight * fall(c.age, tau) * 0.06);
+                let mut v = v * weight * fall(c.age, tau) * 0.06;
+                if !c.grate {
+                    // the crack of the contact, and the low thud of the stone's mass behind it (a head-sized
+                    // block near 140 Hz, a fist near 300)
+                    let crack = c
+                        .crack
+                        .tick(white * fall(c.age, 0.0005), 3800.0, 1.2, sr)
+                        .band;
+                    let thud = c
+                        .body
+                        .tick(
+                            white * fall(c.age, 0.003),
+                            (22.0 / c.size).clamp(110.0, 320.0),
+                            0.3,
+                            sr,
+                        )
+                        .band;
+                    v += 0.9 * crack
+                        + thud * (1.2 + 6.0 * c.size) * fall(c.age, 0.025 + 0.12 * c.size);
+                }
+                // (a knock heard clearly over the harp and the wind, its crack the loudest of it)
+                let v = rest(v * c.vel * 3.0);
                 l += v * (0.5 - 0.5 * c.pan);
                 r += v * (0.5 + 0.5 * c.pan);
                 if c.age > 0.6 {
                     c.vel = 0.0;
                 }
             }
-            toy_kit::voice::put(frame, limit(l), limit(r));
+            // (the whole near -16 LUFS)
+            toy_kit::voice::put(frame, limit(l * 0.68), limit(r * 0.68));
         }
     }
 }

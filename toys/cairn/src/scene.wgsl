@@ -1,7 +1,7 @@
 // What the camera's lens throws on the paper negative: the light of the scene as the calotype's silver
 // iodide sees it (blue and violet: the sky and snow brightest, the granite's pink and the map lichen's yellow
-// dark), before any paper or printing. The camera looks east along the plateau, so the winter sun at noon
-// comes from the right, low. Three draws: each stone's outline into a mask (fs_mask: whose it is), then the
+// dark), before any paper or printing. The camera looks north-west, so the winter sun at noon comes from
+// behind it on the left, low. Three draws: each stone's outline into a mask (fs_mask: whose it is), then the
 // hill behind (fs_back) and each stone, lowest first (fs_stone), both shadowed where the mask lies between
 // them and the sun.
 
@@ -39,10 +39,11 @@ fn corner(s: Stone, i: i32) -> vec2<f32> {
   return select(q.zw, q.xy, i % 2 == 0);
 }
 
-struct Outline { d: f32, q: vec2<f32>, fw: vec2<f32>, face: vec2<f32> };
+// (`t`: how far along its nearest face the point lies, 0..1, from one corner to the next)
+struct Outline { d: f32, q: vec2<f32>, fw: vec2<f32>, face: vec2<f32>, t: f32 };
 
 // a stone's outline at a world point: a soft distance to it (negative inside), the largest of its faces'
-// distances eased into one another, which rounds its corners as frost and wind round a granite block's,
+// distances eased into one another, which takes the very tip off each corner of a granite block,
 // and the outward direction there (`face` in the stone's own turn, `fw` in the world's), which turns
 // smoothly round a corner instead of creasing
 fn outline(s: Stone, w: vec2<f32>) -> Outline {
@@ -63,9 +64,12 @@ fn outline(s: Stone, w: vec2<f32>) -> Outline {
     let nn = normalize(vec2<f32>(e.y, -e.x));
     ns[k] = nn;
     ds[k] = dot(o.q - a, nn);
-    inner = max(inner, ds[k]);
+    if (ds[k] > inner) {
+      inner = ds[k];
+      o.t = clamp(dot(o.q - a, e) / max(dot(e, e), 1e-8), 0.0, 1.0);
+    }
   }
-  let soft = clamp(0.07 * s.a.w, 0.005, 0.015);
+  let soft = clamp(0.035 * s.a.w, 0.003, 0.008);
   var sum = 0.0;
   var g = vec2<f32>(0.0);
   for (var k = 0; k < 10; k++) {

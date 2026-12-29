@@ -6,13 +6,15 @@
 //! where it rests, x, y and turn (16 bits each in their ranges): ten bytes a stone, the last the sender's.
 //! The rest poses are kept exactly, not re-dropped: the friend's phone shows the cairn as it stood.
 
-use crate::physics::{Body, World, V2};
+use crate::physics::{self, Body, World, V2};
 use crate::stones::{self, Meta, Who};
 use toy_kit::gift::{Reader, Writer};
 
 /// The most loose stones a cairn keeps (a link of 6 + 10 × 90 bytes: about 1,250 characters).
 pub const MOST: usize = 90;
 const VERSION: u8 = 1;
+/// How fast the summit's snow and gravel take a stone's speed once it is down off the cairn (1/s).
+const GROUND_DRAG: f64 = 4.0;
 /// 2026-01-01 00:00 UTC, in seconds since 1970.
 pub const EPOCH_2026: f64 = 1_767_225_600.0;
 const Y_LO: f64 = -1.5;
@@ -99,6 +101,32 @@ impl Heap {
 
     /// One step, and the stones that have rolled off the hill taken away. True if any was.
     pub fn step(&mut self) -> bool {
+        self.step_on(true)
+    }
+
+    /// One step; `ground`: the snow and the flank take a moving stone's speed (not while the hill's own
+    /// walkers' stones are first laid, which settle as they always have).
+    pub fn step_on(&mut self, ground: bool) -> bool {
+        // a stone come down off the cairn onto the summit's snow and gravel: they take its speed (it
+        // ploughs in and stops within a stride or two of the foot, instead of skating away down the hill)
+        let held = (-physics::STEP * GROUND_DRAG).exp();
+        let tumble = (-physics::STEP * 2.5).exp();
+        for i in 0..self.metas.len() {
+            if !ground || matches!(self.metas[i].who, Who::Hill | Who::Ground) {
+                continue;
+            }
+            let b = &mut self.world.bodies[i];
+            let low = b.p[1] - stones::ground(b.p[0]) < 2.0 * b.shape.r;
+            let moving = b.v[0].hypot(b.v[1]) > 0.08;
+            if !b.asleep && moving && low && b.p[0].abs() > stones::CORE_HALF - 0.05 {
+                b.v = [b.v[0] * held, b.v[1].min(0.0) + b.v[1].max(0.0) * held];
+                b.w *= held;
+            } else if !b.asleep && b.p[0].abs() > 0.45 && b.v[0].hypot(b.v[1]) > 0.9 {
+                // (tumbling down the cairn's rough flank, each knock on its blocks takes some of it)
+                b.v = [b.v[0] * tumble, b.v[1] * tumble];
+                b.w *= tumble;
+            }
+        }
         self.world.step();
         self.world.listen();
         let gone: Vec<usize> = self
@@ -266,7 +294,8 @@ pub fn push(b: &mut Body, speed: f64, wake: bool) {
         b.wake();
     }
     if !b.asleep {
-        // (the camera looks north-east: a westerly pushes across the picture to the right, and away)
+        // (the camera looks north-west: a westerly comes from ahead on the left, and pushes across the picture
+        // to the right)
         b.force[0] += f * 0.7;
         b.torque -= f * 0.7 * tall * 0.25;
     }

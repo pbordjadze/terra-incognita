@@ -1,6 +1,7 @@
 //! The camera, the negative and the print on the GPU: the scene's light drawn at half size (the hill, then
 //! each stone), added to the negative a frame's share at a time (two textures, turn about), and the print made
-//! from the negative at full size (`scene.wgsl`, `expose.wgsl`, `print.wgsl`, over `common.wgsl`).
+//! from the negative at full size (`scene.wgsl`, `far.wgsl`, `light.wgsl`, `expose.wgsl`, `print.wgsl`, over
+//! `common.wgsl`).
 
 use toy_kit::later::Later;
 use toy_kit::Gpu;
@@ -13,6 +14,7 @@ const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 const COMMON: &str = include_str!("common.wgsl");
 const SCENE: &str = include_str!("scene.wgsl");
+const FAR: &str = include_str!("far.wgsl");
 const LIGHTS: &str = include_str!("light.wgsl");
 const EXPOSE: &str = include_str!("expose.wgsl");
 const PRINT: &str = include_str!("print.wgsl");
@@ -183,7 +185,7 @@ fn make_pipes(device: &wgpu::Device, format: wgpu::TextureFormat) -> Pipes {
             entry(2, tex_ty(false), false),
         ],
     );
-    let lights = format!("{SCENE}\n{LIGHTS}");
+    let lights = format!("{SCENE}\n{FAR}\n{LIGHTS}");
     let expose_layout = layout(
         "cairn expose",
         &[
