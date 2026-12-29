@@ -32,13 +32,20 @@ fn main() {
                 held: 2,
                 density: 2,
                 lotus_open: 0.5,
+                toy: [true, false, true, false],
             },
         );
         b.frame([0.0, h as f64 * k], [k, 0.0], [0.0, -k]);
-        instruments::saron(&mut b, [w, 213.0], &keys, (3, 0.5), true);
-        instruments::gongs(&mut b, [w, 213.0], &lit, &[lit; 2], true, true);
-        instruments::kenongs(&mut b, [426.0, 196.0], &[lit; 5], &lit, true, true);
-        instruments::kendhang(&mut b, [426.0, 196.0], &[lit; 2], true);
+        let look = |i: usize| scene::Look {
+            col: scene::SEAT[i],
+            coat: scene::COAT[i],
+            toy: true,
+            nod: 0.5,
+        };
+        instruments::saron(&mut b, [w, 213.0], &keys, (3, 0.5), &look(0));
+        instruments::gongs(&mut b, [w, 213.0], &lit, &[lit; 2], true, &look(2));
+        instruments::kenongs(&mut b, [426.0, 196.0], &[lit; 5], &lit, true, &look(3));
+        instruments::kendhang(&mut b, [426.0, 196.0], &[lit; 2], &look(1));
         b.frame([0.0, 0.0], [k, 0.0], [0.0, k]);
         scene::night(&mut b, [w, h], [w * 0.5, h * 0.5], 7.0);
     }

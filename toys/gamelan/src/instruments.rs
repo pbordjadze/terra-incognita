@@ -3,7 +3,8 @@
 
 use crate::pane::Brush;
 use crate::scene::{
-    answer, musician, sorot, stepped_disc, Piece, BRONZE, GOLD, INK, RED, WHITE, WOOD,
+    answer, beater, musician, reach, shoulders, sorot, stepped_disc, Look, Piece, BRONZE, GOLD,
+    INK, RED, WHITE, WOOD,
 };
 
 /// A key of the saron: a bronze bar seen from above, its two pins, struck lighter.
@@ -46,7 +47,7 @@ fn key(b: &mut Brush, x: f32, y: f32, w: f32, h: f32, p: &Piece) {
 }
 
 /// The saron: seven keys over its carved trough, the mallet over the key it strikes.
-pub fn saron(b: &mut Brush, size: [f32; 2], keys: &[Piece; 7], mallet: (usize, f32), own: bool) {
+pub fn saron(b: &mut Brush, size: [f32; 2], keys: &[Piece; 7], mallet: (usize, f32), look: &Look) {
     let [w, d] = size;
     let left = w * 0.08;
     let span = w * 0.84;
@@ -73,13 +74,13 @@ pub fn saron(b: &mut Brush, size: [f32; 2], keys: &[Piece; 7], mallet: (usize, f
         let y = top - len - (d * 0.42 - len) * 0.5;
         let c = [x + kw * 0.42, y + len * 0.5];
         key(b, x, y, kw * 0.84, len, p);
-        answer(b, c, len * 0.55, p, 0.0);
-        sorot(b, c, kw * 0.55, p.lit, i as f32);
+        answer(b, c, len * 0.55, p, 0.0, look.ink());
+        sorot(b, c, kw * 0.55, p.lit, i as f32, look.ink());
     }
     trough(b, left - w * 0.03, d * 0.12, span + w * 0.06, d * 0.3);
     let s = d * 0.52;
     let base = [w * 0.5, d * 0.97];
-    let hands = if own {
+    let hands = if look.toy {
         // the left hand damps the key struck before, the right holds the mallet
         let damp = left + kw * ((mk as f32 - 0.5).max(0.5));
         [[damp, top - d * 0.02], grip]
@@ -89,7 +90,7 @@ pub fn saron(b: &mut Brush, size: [f32; 2], keys: &[Piece; 7], mallet: (usize, f
             [base[0] + s * 0.22, base[1] + s * 0.1],
         ]
     };
-    musician(b, base, s, hands, [0.12, 0.14, 0.3]);
+    musician(b, base, s, hands, look.coat, look.nod);
 }
 
 /// A carved trough or frame (rancakan): vermilion, gold carving in a band, outlined.
@@ -125,7 +126,7 @@ fn trough(b: &mut Brush, x: f32, y: f32, w: f32, h: f32) {
 }
 
 /// A bossed gong seen face on: its boss, its face in rings of steps, its rim.
-pub fn gong_face(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
+pub fn gong_face(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32, col: [f32; 3]) {
     // (beat 0: the halves in tune, no ombak)
     let lift = if p.struck() > 0.3 { 0 } else { 1 };
     // the boss, its highlight first
@@ -149,7 +150,7 @@ pub fn gong_face(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
         b.paint(*col);
         b.disc(c, r * (0.62 + 0.19 * i as f32));
     }
-    answer(b, c, r, p, beat);
+    answer(b, c, r, p, beat, col);
 }
 
 /// The gong frame (gayor): the gong ageng in the middle, two kempul either side, hung by cords from a
@@ -160,7 +161,7 @@ pub fn gongs(
     gong: &Piece,
     kempul: &[Piece; 2],
     ombak: bool,
-    own: bool,
+    look: &Look,
 ) {
     let on = if ombak { 1.0 } else { 0.0 };
     let [w, d] = size;
@@ -184,13 +185,14 @@ pub fn gongs(
             1.6,
         );
     }
-    gong_face(b, gc, gr, gong, 1.3 * on);
+    let ink = look.ink();
+    gong_face(b, gc, gr, gong, 1.3 * on, ink);
     for (i, p) in kempul.iter().enumerate() {
-        gong_face(b, kc[i], kr, p, 2.2 * on);
+        gong_face(b, kc[i], kr, p, 2.2 * on, ink);
     }
-    sorot(b, gc, gr, gong.lit, 0.0);
+    sorot(b, gc, gr, gong.lit, 0.0, ink);
     for (i, p) in kempul.iter().enumerate() {
-        sorot(b, kc[i], kr, p.lit, 0.4);
+        sorot(b, kc[i], kr, p.lit, 0.4, ink);
     }
     // the crossbar with its curled ends, and the posts
     b.paint(INK);
@@ -214,8 +216,9 @@ pub fn gongs(
     }
     let s = d * 0.42;
     let base = [w * 0.66, d * 1.02];
-    let hands = if own {
-        // the padded beater toward whichever is next
+    let hands = if look.toy {
+        // the padded beater pointed at whichever is next, raised as its moment comes; the arm short, so
+        // it stays on the musician's side of the crossbar
         let to = if gong.lit >= kempul[0].lit.max(kempul[1].lit) {
             gc
         } else if kempul[0].lit > kempul[1].lit {
@@ -223,22 +226,22 @@ pub fn gongs(
         } else {
             kc[1]
         };
-        let lift = gong.lit.max(kempul[0].lit).max(kempul[1].lit) * s * 0.15;
-        [
-            [base[0] - s * 0.25, base[1] + s * 0.1],
-            [to[0], to[1] + gr * 0.25 + lift],
-        ]
+        let lift = gong.lit.max(kempul[0].lit).max(kempul[1].lit);
+        let sh = shoulders(base, s);
+        let hand = reach(sh[1], to, s * (0.42 - 0.14 * lift));
+        beater(b, hand, to, s * 0.3);
+        [[base[0] - s * 0.25, base[1] + s * 0.1], hand]
     } else {
         [
             [base[0] - s * 0.22, base[1] + s * 0.1],
             [base[0] + s * 0.22, base[1] + s * 0.1],
         ]
     };
-    musician(b, base, s, hands, [0.3, 0.1, 0.12]);
+    musician(b, base, s, hands, look.coat, look.nod);
 }
 
 /// A kenong (or the kethuk): a kettle gong sitting on crossed cords in its box, its boss up.
-fn kettle(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
+fn kettle(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32, col: [f32; 3]) {
     let lift = if p.struck() > 0.3 { 0 } else { 1 };
     // the boss on top, then the shoulder, then the body
     b.paint(WHITE);
@@ -261,7 +264,7 @@ fn kettle(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
     b.ellipse([c[0], c[1] - r * 0.12], r * 0.8, r * 0.36, 0.0);
     b.paint(BRONZE[3]);
     b.ellipse(c, r, r * 0.55, 0.0);
-    answer(b, [c[0], c[1] + r * 0.2], r, p, beat);
+    answer(b, [c[0], c[1] + r * 0.2], r, p, beat, col);
 }
 
 /// The kenong's frame: five kenong in a row and the small kethuk at the end, in their carved box.
@@ -271,25 +274,26 @@ pub fn kenongs(
     kenong: &[Piece; 5],
     kethuk: &Piece,
     ombak: bool,
-    own: bool,
+    look: &Look,
 ) {
     let beat = if ombak { 3.1 } else { 0.0 };
+    let ink = look.ink();
     let [w, d] = size;
     let r = (w * 0.068).min(d * 0.2);
     let y = d * 0.4;
     for (i, p) in kenong.iter().enumerate() {
         let c = [w * (0.13 + 0.135 * i as f32), y];
-        sorot(b, [c[0], c[1] + r * 0.3], r * 1.05, p.lit, i as f32);
-        kettle(b, c, r, p, beat);
+        sorot(b, [c[0], c[1] + r * 0.3], r * 1.05, p.lit, i as f32, ink);
+        kettle(b, c, r, p, beat, ink);
     }
     let kc = [w * 0.86, y - r * 0.25];
-    sorot(b, [kc[0], kc[1] + r * 0.2], r * 0.72, kethuk.lit, 2.0);
-    kettle(b, kc, r * 0.62, kethuk, 0.0);
+    sorot(b, [kc[0], kc[1] + r * 0.2], r * 0.72, kethuk.lit, 2.0, ink);
+    kettle(b, kc, r * 0.62, kethuk, 0.0, ink);
     trough(b, w * 0.04, d * 0.06, w * 0.92, y - d * 0.09);
     let s = d * 0.4;
     let base = [w * 0.86, d * 0.5];
-    let hands = if own {
-        // two beaters: one over the kenong to come, one over the kethuk
+    let hands = if look.toy {
+        // two short beaters: one pointed at the kenong to come, one at the kethuk, raised as each comes
         let (mut k, mut lit) = (0, 0.0);
         for (i, p) in kenong.iter().enumerate() {
             if p.lit > lit {
@@ -297,22 +301,25 @@ pub fn kenongs(
                 lit = p.lit;
             }
         }
-        let kx = w * (0.13 + 0.135 * k as f32);
-        [
-            [kx, y + r * (0.8 + lit)],
-            [kc[0], kc[1] + r * (0.6 + kethuk.lit)],
-        ]
+        let to = [w * (0.13 + 0.135 * k as f32), y + r * 0.6];
+        let tk = [kc[0], kc[1] + r * 0.4];
+        let sh = shoulders(base, s);
+        let left = reach(sh[0], to, s * (0.42 - 0.14 * lit));
+        let right = reach(sh[1], tk, s * (0.36 - 0.14 * kethuk.lit));
+        beater(b, left, to, s * 0.26);
+        beater(b, right, tk, s * 0.2);
+        [left, right]
     } else {
         [
             [base[0] - s * 0.22, base[1] + s * 0.1],
             [base[0] + s * 0.22, base[1] + s * 0.1],
         ]
     };
-    musician(b, base, s, hands, [0.1, 0.24, 0.2]);
+    musician(b, base, s, hands, look.coat, look.nod);
 }
 
 /// The kendhang lying on its stand: the big head on the left, the small one on the right, its lacing.
-pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2], own: bool) {
+pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2], look: &Look) {
     let [w, d] = size;
     let y = d * 0.36;
     let (x0, x1) = (w * 0.2, w * 0.7);
@@ -321,7 +328,7 @@ pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2], own: bool) {
     for (i, (x, r)) in [(x0, r0), (x1, r1)].into_iter().enumerate() {
         let p = &heads[i];
         let lift = if p.struck() > 0.3 { 0 } else { 1 };
-        sorot(b, [x, y], r * 1.05, p.lit, i as f32);
+        sorot(b, [x, y], r * 1.05, p.lit, i as f32, look.ink());
         b.paint(INK);
         b.outline([x, y], r * 0.34, r, 2.0);
         if p.dead && p.since < 0.5 {
@@ -332,7 +339,7 @@ pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2], own: bool) {
         b.ellipse([x, y], r * 0.2, r * 0.7, 0.0);
         b.paint([0.85, 0.75, 0.56]);
         b.ellipse([x, y], r * 0.34, r, 0.0);
-        answer(b, [x, y], r, p, 0.0);
+        answer(b, [x, y], r, p, 0.0, look.ink());
     }
     // the lacing: Vs of hide from head to head
     b.paint(INK);
@@ -380,11 +387,21 @@ pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2], own: bool) {
     drum_stand(b, size, (x0, x1), y);
     let s = d * 0.4;
     let base = [w * 0.9, d * 0.56];
-    let hands = if own {
-        // one hand on each head, lifted as its stroke comes
+    let hands = if look.toy {
+        // the hands toward the small head and the ketipung beside it, lifted as a stroke comes; the arms
+        // short, so they never lie across the drum
+        let sh = shoulders(base, s);
         [
-            [x1 + r1 * 0.3, y + r1 * (0.2 + 0.5 * heads[1].lit)],
-            [kx, y * 0.8 + d * (0.12 + 0.1 * heads[0].lit)],
+            reach(
+                sh[0],
+                [x1 + r1 * 0.3, y + r1 * 0.2],
+                s * (0.44 - 0.12 * heads[1].lit),
+            ),
+            reach(
+                sh[1],
+                [kx, y * 0.8 + d * 0.12],
+                s * (0.44 - 0.12 * heads[0].lit),
+            ),
         ]
     } else {
         [
@@ -392,7 +409,7 @@ pub fn kendhang(b: &mut Brush, size: [f32; 2], heads: &[Piece; 2], own: bool) {
             [base[0] + s * 0.22, base[1] + s * 0.1],
         ]
     };
-    musician(b, base, s, hands, [0.32, 0.2, 0.08]);
+    musician(b, base, s, hands, look.coat, look.nod);
 }
 
 /// The kendhang's stand, and the ketipung, the small drum beside it.

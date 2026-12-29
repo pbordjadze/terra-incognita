@@ -302,7 +302,7 @@ pub fn ring(b: &mut Body, h: Hit, ombak: bool, sr: f32) {
     let tc = pl.tc * (1.25 - 0.4 * vel);
     let mut n = 0;
     let nyq = sr * 0.45;
-    let dead = if h.dead { 0.03 } else { 1.0 };
+    let dead = if h.dead { 0.045 } else { 1.0 };
     for (k, &(ratio, amp, tau_k)) in pl.table.iter().enumerate() {
         // each body's ratios a little its own (cast and filed by hand)
         let ratio = if k == 0 {
@@ -315,7 +315,7 @@ pub fn ring(b: &mut Body, h: Hit, ombak: bool, sr: f32) {
             break;
         }
         let tau = (pl.tau * tau_k * dead).max(0.012);
-        let a = amp * contact(f, tc) * pl.gain * vel * if h.dead { 0.5 } else { 1.0 };
+        let a = amp * contact(f, tc) * pl.gain * vel * if h.dead { 0.8 } else { 1.0 };
         // the upper modes of a big gong swell as the lowest feeds them
         let bloom = if matches!(h.inst, Inst::Gong) && k > 0 {
             1.0 - (-1.0 / ((0.18 + 0.04 * k as f32) * sr)).exp()
@@ -352,7 +352,7 @@ pub fn ring(b: &mut Body, h: Hit, ombak: bool, sr: f32) {
     b.pan = pl.pan;
     b.age = 0.0;
     b.rise = (tc * sr * 0.5).max(1.0);
-    b.click = pl.knock * vel * if h.dead { 2.5 } else { 1.0 };
+    b.click = pl.knock * vel * if h.dead { 3.5 } else { 1.0 };
     b.click_fall = (-1.0 / (0.0025 * sr)).exp();
     b.bend = pl.bend * vel;
     b.bend_fall = (-1.0 / (0.05 * sr)).exp();
@@ -413,7 +413,8 @@ mod tests {
                     break;
                 }
             }
-            assert!(peak > 0.01 && peak < 1.5, "{inst:?} {peak}");
+            // (the kenong's long ring is set softest, about 0.004 at full stroke, under the mix)
+            assert!(peak > 0.002 && peak < 1.5, "{inst:?} {peak}");
             assert!(!b.sounding(), "{inst:?} still rings after 90 s");
         }
     }

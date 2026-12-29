@@ -33,8 +33,8 @@ pub const PLACE: (f64, f64) = (110.3695, -7.7956);
 /// The switches: the rules of the instruments and the music.
 pub const RULES: [&str; 3] = [
     "Damp each note",
-    "Gongs beat (ombak)",
-    "The drum changes irama",
+    "Gongs shimmer",
+    "The drum can halve the tempo",
 ];
 
 const GLASS: &str = include_str!("glass.wgsl");
@@ -57,8 +57,8 @@ pub struct Gamelan {
     coming: Vec<(f64, Inst)>,
     scratch: Vec<Stroke>,
     bloom: [f32; 16],
-    /// where fingers came down lately (points), how long ago, and whether they struck dead
-    touches: [([f32; 2], f32, bool); 8],
+    /// where fingers came down lately (points), how long ago, whether they struck dead, and their seat
+    touches: [([f32; 2], f32, bool, usize); 8],
     lotus: f32,
     on: [bool; 3],
     t: f64,
@@ -75,10 +75,21 @@ impl Gamelan {
         ]
     }
 
-    /// The beat position of a moment `at` on the toy's clock.
+    /// The beat position of a moment `at` on the toy's clock: a touch comes before the frame's update, so
+    /// one after the last update is that far ahead of the beat it shows (judged by its own time).
     fn pos_at(&self, at: f64) -> f64 {
-        let back = (self.t - at).clamp(0.0, 0.25);
+        let back = (self.t - at).clamp(-0.1, 0.25);
         self.cycle.beat - back / self.cycle.dur
+    }
+
+    /// The saron's key under a finger (`xy`, points), as the stroke a dead touch lands on: the mallet comes
+    /// down on the key the finger is on, still held by the damping hand.
+    fn key_under(&self, xy: [f64; 2]) -> Inst {
+        let s = self.seats.seat(Part::Saron.index());
+        let u = s.to_local(xy)[0] / s.size()[0].max(1.0);
+        // seven keys across 84% of the width from 8% (instruments.rs); the five notes on keys 1 to 5
+        let k = (((u - 0.08) / 0.12).floor() as i64).clamp(1, 5) as usize;
+        Inst::Saron([1, 2, 3, 5, 6][k - 1], 0)
     }
 
     fn rules_to_sound(&mut self) {
@@ -105,6 +116,7 @@ impl Gamelan {
         let touched = self.table.touch(&self.cycle, part, pos);
         let (inst, dead) = match touched.stroke {
             Some(s) => (s.inst, false),
+            None if part == Part::Saron => (self.key_under(xy), true),
             None => (touched.dead, true),
         };
         self.sound.hit(sound::Hit {
@@ -120,7 +132,7 @@ impl Gamelan {
         });
         // the oldest mark of a finger gives way to this one
         if let Some(m) = self.touches.iter_mut().max_by(|a, b| a.1.total_cmp(&b.1)) {
-            *m = ([xy[0] as f32, xy[1] as f32], 0.0, dead);
+            *m = ([xy[0] as f32, xy[1] as f32], 0.0, dead, part.index());
         }
         if let Some(s) = touched.stroke {
             if self.table.m.playing() {
@@ -143,13 +155,35 @@ impl Gamelan {
             );
             if let Some(s) = self.scratch.first().copied() {
                 let lit = (1.0 - (s.pos - self.cycle.beat) / ahead).clamp(0.0, 1.0) as f32;
-                let mine = !self.table.toys(part);
-                let lit = if mine { lit } else { lit * 0.32 };
-                self.pieces.of(s.inst, |p| p.lit = p.lit.max(lit));
+                let lit = if self.hot(part) { lit } else { lit * 0.32 };
+                self.pieces.cue(s.inst, |p| p.lit = p.lit.max(lit));
                 if part == Part::Saron {
                     self.pieces.mallet.1 = lit;
                 }
             }
+        }
+    }
+
+    /// Whether a seat's cues show in its colour: a person plays it, or (before anyone has joined) it is
+    /// the saron, the seat upright for one person holding the phone, inviting them.
+    fn hot(&self, part: Part) -> bool {
+        !self.table.toys(part) || (part == Part::Saron && PARTS.iter().all(|&p| self.table.toys(p)))
+    }
+
+    /// How a seat's instrument is painted this frame.
+    fn look(&self, i: usize) -> scene::Look {
+        // the musicians bow on each beat, through its first third
+        let ph = self.cycle.beat.rem_euclid(1.0) as f32;
+        let nod = if self.still {
+            0.0
+        } else {
+            (std::f32::consts::PI * (ph / 0.34).min(1.0)).sin()
+        };
+        scene::Look {
+            col: scene::SEAT[i],
+            coat: scene::COAT[i],
+            toy: !self.hot(PARTS[i]),
+            nod,
         }
     }
 
@@ -208,6 +242,8 @@ impl Gamelan {
 
     fn paint(&mut self) {
         let wheel_r = self.wheel_r();
+        let looks = [0, 1, 2, 3].map(|i| self.look(i));
+        let toy = PARTS.map(|p| self.table.toys(p));
         let b = &mut self.brush;
         b.clear();
         let [w, h] = [
@@ -217,8 +253,8 @@ impl Gamelan {
         let k = self.ppp;
         // the middle first (its wheel lies over the seats' inner edges), and before it the fingers' marks
         b.frame([0.0, 0.0], [k, 0.0], [0.0, k]);
-        for &(q, since, dead) in &self.touches {
-            scene::finger(b, q, since, dead);
+        for &(q, since, dead, seat) in &self.touches {
+            scene::finger(b, q, since, dead, scene::SEAT[seat.min(3)]);
         }
         let held = self.table.m.held().0;
         let density = if self.cycle.irama == cycle::Irama::Tanggung {
@@ -236,6 +272,7 @@ impl Gamelan {
                 held,
                 density,
                 lotus_open: self.lotus,
+                toy,
             },
         );
         // each seat's buds (the table's passages held), then its instrument
@@ -252,12 +289,12 @@ impl Gamelan {
             let size = seat.size();
             let size = [size[0] as f32, size[1] as f32];
             let p = &self.pieces;
-            let own = self.table.toys(PARTS[i]);
+            let look = &looks[i];
             match PARTS[i] {
-                Part::Saron => instruments::saron(b, size, &p.keys, p.mallet, own),
-                Part::Gong => instruments::gongs(b, size, &p.gong, &p.kempul, p.ombak, own),
-                Part::Kenong => instruments::kenongs(b, size, &p.kenong, &p.kethuk, p.ombak, own),
-                Part::Kendhang => instruments::kendhang(b, size, &p.heads, own),
+                Part::Saron => instruments::saron(b, size, &p.keys, p.mallet, look),
+                Part::Gong => instruments::gongs(b, size, &p.gong, &p.kempul, p.ombak, look),
+                Part::Kenong => instruments::kenongs(b, size, &p.kenong, &p.kethuk, p.ombak, look),
+                Part::Kendhang => instruments::kendhang(b, size, &p.heads, look),
             }
         }
         let b = &mut self.brush;
@@ -330,7 +367,7 @@ impl Toy for Gamelan {
             coming: Vec::with_capacity(256),
             scratch: Vec::with_capacity(64),
             bloom: [0.0; 16],
-            touches: [([0.0; 2], 99.0, false); 8],
+            touches: [([0.0; 2], 99.0, false, 0); 8],
             lotus: 0.0,
             on: [true; 3],
             t: 0.0,
@@ -491,8 +528,9 @@ impl Toy for Gamelan {
         Some(info::Rules::lines(&[
             "A village gamelan in Yogyakarta goes round in sixteen beats, and the great gong ends each round.",
             "Who keeps the time? The small gongs, each on its own beats. The drum can slow it all to half.",
-            "Up to four of you, one instrument each, and the toy plays the rest. The rules are above.",
-            "Tap on your instrument's beat. The note is chosen for you: only the timing is yours.",
+            "Up to four of you, one instrument each, in its colour; the toy plays the rest, quietly.",
+            "Tap as the rays in your colour reach their longest. The note is chosen for you: only the timing is yours.",
+            "The rules are above.",
         ]))
     }
 

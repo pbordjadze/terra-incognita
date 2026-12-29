@@ -37,6 +37,50 @@ pub const WHITE: [f32; 3] = [0.97, 0.95, 0.86];
 pub const PINK: [[f32; 3]; 3] = [[0.99, 0.82, 0.8], [0.95, 0.58, 0.6], [0.78, 0.32, 0.4]];
 pub const SKIN: [f32; 3] = [0.75, 0.52, 0.36];
 
+/// Each seat's colour, in `cycle::PARTS`' order (the saron, the kendhang, the gongs, the kenong): its musician's coat in the dark
+/// step, its cues, its rings and its player's finger marks in the light one, and its stations on the wheel.
+pub const SEAT: [[f32; 3]; 4] = [
+    [0.42, 0.84, 1.0],
+    [1.0, 0.7, 0.24],
+    [1.0, 0.42, 0.32],
+    [0.52, 0.88, 0.5],
+];
+pub const COAT: [[f32; 3]; 4] = [
+    [0.13, 0.19, 0.46],
+    [0.5, 0.29, 0.05],
+    [0.48, 0.09, 0.09],
+    [0.08, 0.34, 0.2],
+];
+/// What the toy's own seats' cues and rings are painted in: a quiet grey, no seat's colour.
+pub const QUIET: [f32; 3] = [0.4, 0.39, 0.44];
+
+/// A colour a step darker (the inner step of a gradation behind it).
+pub fn darker(c: [f32; 3]) -> [f32; 3] {
+    [c[0] * 0.66, c[1] * 0.66, c[2] * 0.66]
+}
+
+/// How a seat's instrument is painted this frame: in its seat's colour (`col`) where a person plays it, in
+/// the quiet blue where the toy does; `toy` the toy is playing it (its musician's hands on the beaters);
+/// `nod` how far the musicians' heads are bowed on the beat (0 to 1).
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    pub col: [f32; 3],
+    pub coat: [f32; 3],
+    pub toy: bool,
+    pub nod: f32,
+}
+
+impl Look {
+    /// The colour of this seat's cues and rings.
+    pub fn ink(&self) -> [f32; 3] {
+        if self.toy {
+            QUIET
+        } else {
+            self.col
+        }
+    }
+}
+
 /// What a piece of an instrument is doing: about to be struck (`lit`, 0 to 1 as its moment nears), how long
 /// since it was struck (s), and whether that was a dead stroke.
 #[derive(Clone, Copy, Debug)]
@@ -87,13 +131,13 @@ pub fn stepped_disc(b: &mut Brush, c: [f32; 2], r: f32, steps: &[[f32; 3]], lift
 }
 
 /// The rays round a piece about to be struck: gold, longer as its moment nears.
-pub fn sorot(b: &mut Brush, c: [f32; 2], r: f32, lit: f32, spin: f32) {
+pub fn sorot(b: &mut Brush, c: [f32; 2], r: f32, lit: f32, spin: f32, col: [f32; 3]) {
     if lit <= 0.02 {
         return;
     }
     let n = 14;
     let len = r * (0.1 + 0.6 * lit);
-    for (step, col) in [(0.0, GOLD[0]), (0.35, GOLD[1])] {
+    for (step, col) in [(0.0, col), (0.35, darker(col))] {
         b.paint(col);
         for k in 0..n {
             let a = spin + k as f32 / n as f32 * TAU;
@@ -108,7 +152,7 @@ pub fn sorot(b: &mut Brush, c: [f32; 2], r: f32, lit: f32, spin: f32) {
 }
 
 /// The struck body's sound, painted as two rings in steps going out from it.
-pub fn sound_rings(b: &mut Brush, c: [f32; 2], r: f32, since: f32, beat: f32) {
+pub fn sound_rings(b: &mut Brush, c: [f32; 2], r: f32, since: f32, beat: f32, col: [f32; 3]) {
     if since > 1.4 {
         return;
     }
@@ -118,29 +162,44 @@ pub fn sound_rings(b: &mut Brush, c: [f32; 2], r: f32, since: f32, beat: f32) {
             continue;
         }
         let rr = r * (1.08 + s * 0.55);
-        let w = r * 0.07 * (1.0 - s / 1.4).max(0.0);
+        // the toy's own strokes ring thinner than a player's
+        let thin = if col == QUIET { 0.5 } else { 1.0 };
+        let w = r * 0.07 * thin * (1.0 - s / 1.4).max(0.0);
         if w < 0.3 {
             continue;
         }
         // the ombak: the ring swells and thins with the beat
         let wob = 1.0 + 0.45 * (since * beat * TAU).sin();
-        b.paint(GOLD[1 + k]);
+        b.paint(if k == 0 { col } else { darker(col) });
         b.ring(c, rr, w * wob);
     }
 }
 
-/// What a stroke leaves: the sound's rings if it rang, a dull grey ring, quickly gone, if it was dead.
-pub fn answer(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32) {
+/// What a stroke leaves: the sound's rings going out if it rang; if it was dead, a thick ring in the seat's
+/// colour closing in on the piece (the sound held in, not spreading), and four short strokes of ink.
+pub fn answer(b: &mut Brush, c: [f32; 2], r: f32, p: &Piece, beat: f32, col: [f32; 3]) {
     if p.dead {
-        if p.since < 0.35 {
-            let u = p.since / 0.35;
-            b.paint([0.42, 0.4, 0.44]);
-            b.ring(c, r * (1.05 + 0.35 * u), r * 0.09 * (1.0 - u) + 0.6);
+        if p.since < DEAD {
+            let u = p.since / DEAD;
+            let rr = r * (1.7 - 0.6 * u);
+            b.paint(INK);
+            for k in 0..4 {
+                let a = PI * 0.25 + k as f32 * PI * 0.5;
+                let q = |m: f32| [c[0] + a.cos() * rr * m, c[1] + a.sin() * rr * m];
+                b.line(q(0.78), q(1.0), 2.4);
+            }
+            b.paint(col);
+            b.ring(c, rr * 0.9, r * 0.16 * (1.0 - u) + 1.2);
+            b.paint(INK);
+            b.ring(c, rr * 0.9, r * 0.16 * (1.0 - u) + 3.2);
         }
     } else {
-        sound_rings(b, c, r, p.since, beat);
+        sound_rings(b, c, r, p.since, beat, col);
     }
 }
+
+/// How long a dead stroke's mark stays (s).
+pub const DEAD: f32 = 0.6;
 
 /// The wheel of the gongan, in the middle where the players meet: sixteen stations round its rim (the
 /// kethuk's gold seeds, the kenong's green, the kempul's red, the gong's bronze at the top), the hand
@@ -157,6 +216,8 @@ pub struct Wheel<'a> {
     /// the irama: 1 lancar, 2 tanggung (the hand's tail doubles)
     pub density: u32,
     pub lotus_open: f32,
+    /// the seats the toy is playing (their stations painted quieter)
+    pub toy: [bool; 4],
 }
 
 fn station_angle(k: usize) -> f32 {
@@ -184,12 +245,19 @@ pub fn wheel(b: &mut Brush, w: &Wheel) {
     for k in 1..=16usize {
         let pos = p(station_angle(k), r * 0.86);
         let bl = w.bloom[k - 1];
-        let (col, size): ([f32; 3], f32) = match k {
-            16 => (BRONZE[1], 0.11),
-            4 | 8 | 12 => (GREEN[1], 0.075),
-            6 | 10 | 14 => (RED[0], 0.07),
-            _ if k % 2 == 1 => (GOLD[1], 0.045),
-            _ => (NIGHT[0], 0.03),
+        // each station in the colour of the seat that strikes it: the gong and the kempul the gongs' seat,
+        // the kenong and the kethuk the kenong's (the wela, beat 2, no one's)
+        let (seat, size): (Option<usize>, f32) = match k {
+            16 => (Some(2), 0.11),
+            4 | 8 | 12 => (Some(3), 0.075),
+            6 | 10 | 14 => (Some(2), 0.07),
+            _ if k % 2 == 1 => (Some(3), 0.045),
+            _ => (None, 0.03),
+        };
+        let col = match seat {
+            Some(i) if w.toy[i] => darker(SEAT[i]),
+            Some(i) => SEAT[i],
+            None => NIGHT[0],
         };
         if bl > 0.05 {
             // a jasmine flower opens on a station played well
@@ -302,36 +370,50 @@ pub fn night(b: &mut Brush, size: [f32; 2], c: [f32; 2], border: f32) {
     b.rect(0.0, 0.0, w, h);
 }
 
-/// Where a finger came down: a ring of gold opening from it (grey for a dead stroke), gone in half a second.
-pub fn finger(b: &mut Brush, q: [f32; 2], since: f32, dead: bool) {
-    if since > 0.45 {
+/// Where a finger came down, in its seat's colour: the fingertip's dot, and a ring opening from it if the
+/// stroke rang, closing on it if it was dead; gone in about half a second.
+pub fn finger(b: &mut Brush, q: [f32; 2], since: f32, dead: bool, col: [f32; 3]) {
+    if since > 0.55 {
         return;
     }
-    let u = since / 0.45;
-    let r = 10.0 + 34.0 * u;
-    let w = 5.0 * (1.0 - u) + 0.8;
-    if dead {
-        b.paint([0.5, 0.48, 0.52]);
-        b.ring(q, r * 0.7, w);
+    let u = since / 0.55;
+    let r = if dead {
+        30.0 - 18.0 * u
     } else {
-        b.paint(GOLD[0]);
-        b.ring(q, r, w);
+        12.0 + 34.0 * u
+    };
+    let w = 5.5 * (1.0 - u) + 1.0;
+    if since < 0.18 {
+        b.paint(col);
+        b.disc(q, 7.0);
         b.paint(INK);
-        b.ring(q, r, w + 2.0);
+        b.disc(q, 9.0);
     }
+    b.paint(col);
+    b.ring(q, r, w);
+    b.paint(INK);
+    b.ring(q, r, w + 2.4);
 }
 
 /// A musician sitting cross-legged on the far side of an instrument, facing its player: a blangkon (the
 /// headcloth, its bun at the back, as Yogyakarta ties it), a dark jacket and a batik cloth. `base` is the
 /// middle of the lap, `s` the figure's size (points from lap to crown), `hands` where each hand is (the
 /// toy's own playing: on the beater; a seat being played by someone: resting on the knees).
-pub fn musician(b: &mut Brush, base: [f32; 2], s: f32, hands: [[f32; 2]; 2], coat: [f32; 3]) {
+pub fn musician(
+    b: &mut Brush,
+    base: [f32; 2],
+    s: f32,
+    hands: [[f32; 2]; 2],
+    coat: [f32; 3],
+    nod: f32,
+) {
     let [x, y] = base;
-    let head = [x, y + s * 0.78];
+    // the head bows a little on each beat, keeping time
+    let head = [x, y + s * (0.78 - 0.07 * nod)];
     let hr = s * 0.13;
     face(b, x, head, hr);
     // the arms, in front of the body: shoulder to hand, the hands
-    let sh = [[x - s * 0.17, y + s * 0.56], [x + s * 0.17, y + s * 0.56]];
+    let sh = shoulders(base, s);
     for k in 0..2 {
         b.paint(SKIN);
         b.disc(hands[k], s * 0.045);
@@ -377,6 +459,40 @@ pub fn musician(b: &mut Brush, base: [f32; 2], s: f32, hands: [[f32; 2]; 2], coa
     b.outline([x, y + s * 0.04], s * 0.38, s * 0.12, 2.0);
     b.paint([0.66, 0.48, 0.3]);
     b.ellipse([x, y + s * 0.04], s * 0.38, s * 0.12, 0.0);
+}
+
+/// Where a hand reaching from `from` toward `to` gets to, no farther than `reach`.
+pub fn reach(from: [f32; 2], to: [f32; 2], reach: f32) -> [f32; 2] {
+    let d = [to[0] - from[0], to[1] - from[1]];
+    let l = d[0].hypot(d[1]);
+    if l <= reach || l < 1e-3 {
+        to
+    } else {
+        [from[0] + d[0] / l * reach, from[1] + d[1] / l * reach]
+    }
+}
+
+/// A musician's shoulders, for `reach`: left and right.
+pub fn shoulders(base: [f32; 2], s: f32) -> [[f32; 2]; 2] {
+    [
+        [base[0] - s * 0.17, base[1] + s * 0.56],
+        [base[0] + s * 0.17, base[1] + s * 0.56],
+    ]
+}
+
+/// A short beater in a musician's hand, pointing at `to`: its handle and its padded head.
+pub fn beater(b: &mut Brush, hand: [f32; 2], to: [f32; 2], len: f32) {
+    let d = [to[0] - hand[0], to[1] - hand[1]];
+    let l = d[0].hypot(d[1]).max(1e-3);
+    let tip = [hand[0] + d[0] / l * len, hand[1] + d[1] / l * len];
+    b.paint(WOOD[0]);
+    b.disc(tip, len * 0.2);
+    b.paint(INK);
+    b.disc(tip, len * 0.2 + 1.6);
+    b.paint(WOOD[1]);
+    b.line(hand, tip, 2.4);
+    b.paint(INK);
+    b.line(hand, tip, 4.6);
 }
 
 /// A musician's head: the face's marks, the blangkon, the face and neck.

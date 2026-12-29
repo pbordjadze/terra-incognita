@@ -77,13 +77,23 @@ fn slot(n: u8) -> usize {
 }
 
 impl Pieces {
-    /// The piece (or pieces) an instrument's stroke shows on.
-    pub fn of(&mut self, inst: Inst, mut f: impl FnMut(&mut Piece)) {
+    /// The piece (or pieces) an instrument's stroke shows on; on the saron, the damping hand stops the
+    /// key struck before.
+    pub fn of(&mut self, inst: Inst, f: impl FnMut(&mut Piece)) {
+        self.on(inst, true, f);
+    }
+
+    /// The piece a stroke to come is cued on (the saron's mallet moves over it; nothing is damped).
+    pub fn cue(&mut self, inst: Inst, f: impl FnMut(&mut Piece)) {
+        self.on(inst, false, f);
+    }
+
+    fn on(&mut self, inst: Inst, struck: bool, mut f: impl FnMut(&mut Piece)) {
         match inst {
             Inst::Saron(n, _) => {
                 let k = slot(n) + 1;
                 self.mallet.0 = k;
-                if self.damp {
+                if self.damp && struck {
                     for (j, key) in self.keys.iter_mut().enumerate() {
                         if j != k {
                             key.since = key.since.max(9.0);
