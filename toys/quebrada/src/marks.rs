@@ -22,6 +22,10 @@ const PAPER: [Rgb; DIVES] = [
     [0.97, 0.88, 0.55],
     [0.85, 0.25, 0.20],
 ];
+/// The flags' sizes: white water's banner plainly the big one, clean water's sheet small beside it.
+const BANNER: f64 = 2.8;
+const SHEET: f64 = 0.6;
+const SANDAL: f64 = 1.9;
 const SKY: Rgb = [0.99, 0.84, 0.55];
 const LEATHER: Rgb = [0.40, 0.22, 0.11];
 const SOLE: Rgb = [0.97, 0.84, 0.60];
@@ -77,11 +81,11 @@ pub fn string(ink: &mut Ink, m: &Moment, best: bool) {
         }
         let small = if best { 0.6 } else { 1.0 };
         match f {
-            Some(Grade::White) => banner(ink, top, 2.3 * small, sway, c, !best),
+            Some(Grade::White) => banner(ink, top, BANNER * small, sway, c, !best),
             Some(Grade::Clean) => {
-                sheet(ink, top, 0.75 * small, sway, c);
+                sheet(ink, top, SHEET * small, sway, c);
             }
-            Some(Grade::Shallow) => sandal(ink, top, 1.9 * small, m.t + i as f64),
+            Some(Grade::Shallow) => sandal(ink, top, SANDAL * small, m.t + i as f64),
             None => ink.blob([top[0], top[1] - 0.1], 0.08, INK),
         }
     }
@@ -174,28 +178,35 @@ fn sandal(ink: &mut Ink, top: [f64; 2], size: f64, t: f64) {
     ink.blob(thong, 0.045 * len, LEATHER);
 }
 
-/// The flags of the last show, carried off by the gust that clears the string.
+/// The flags of the last show, carried off by the gust that clears the string: each stays the flag it
+/// was (the cut banner, the plain sheet, the sandal), lifted off its place, flapping as it goes up and
+/// away over the cliff to the right.
 pub fn blown(ink: &mut Ink, m: &Moment) {
     let a = m.t - m.show.gust;
     if !(0.0..2.0).contains(&a) {
         return;
     }
+    let (l, r) = (STRING_L, [ink.l.right() - 0.8, STRING_L[1] - 1.0]);
     for (i, f) in m.show.blown.iter().enumerate() {
         let Some(g) = f else { continue };
         let u = (i as f64 + 1.0) / (DIVES as f64 + 1.0);
-        let x0 = STRING_L[0] + (ink.l.right() - STRING_L[0]) * u;
-        let p = [
-            x0 + 9.0 * a * a + 3.0 * a,
-            36.0 - 2.0 * a + 1.5 * (a * 6.0 + i as f64).sin(),
+        // from its place on the string (sagging as the string does), up and off to the right
+        let x0 = l[0] + (r[0] - l[0]) * u;
+        let y0 = l[1] + (r[1] - l[1]) * u - 2.2 * 4.0 * u * (1.0 - u);
+        let top = [
+            x0 + 7.0 * a * a + 2.0 * a,
+            y0 + 3.5 * a + 0.6 * (a * 6.0 + i as f64).sin(),
         ];
-        let tilt = 0.8 * (a * 5.0 + i as f64).sin();
-        let r = match g {
-            Grade::White => 0.7,
-            Grade::Clean => 0.35,
-            Grade::Shallow => 0.18,
-        };
-        let c = if *g == Grade::Shallow { SOLE } else { PAPER[i] };
-        ink.limb(p, [p[0] + tilt, p[1] - 2.2 * r], r, c);
+        // the foot flaps in the wind as it goes
+        let flap = 0.6 * (a * 11.0 + i as f64 * 1.7).sin();
+        let c = PAPER[i];
+        match g {
+            Grade::White => banner(ink, top, BANNER, flap, c, true),
+            Grade::Clean => {
+                sheet(ink, top, SHEET, flap, c);
+            }
+            Grade::Shallow => sandal(ink, top, SANDAL, m.t * 4.0 + i as f64),
+        }
     }
 }
 

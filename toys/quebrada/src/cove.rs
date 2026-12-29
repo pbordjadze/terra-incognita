@@ -84,8 +84,8 @@ pub fn swell(ink: &mut Ink, m: &Moment) {
     }
     // his wave: a big crest of a set glints as it lifts the boat
     for &(d, lift) in list.iter() {
-        let u = (d - m.boat) / 2.2;
-        if lift > 2.4 && u.abs() < 1.5 {
+        let u = (d - m.boat) / 3.5;
+        if lift > 2.4 && u.abs() < 1.8 {
             glint(ink, m, d, (-u * u).exp());
         }
     }
@@ -95,11 +95,15 @@ pub fn swell(ink: &mut Ink, m: &Moment) {
 fn glint(ink: &mut Ink, m: &Moment, d: f64, k: f64) {
     let (y, s) = far(d);
     let c = [ink.l.right() - 9.0, y + 0.9 * s];
-    let r = (0.4 + 1.1 * k) * (0.9 + 0.1 * (m.t * 20.0).sin());
+    let r = (0.7 + 2.0 * k) * (0.85 + 0.15 * (m.t * 20.0).sin());
     ink.rigid = Some(c);
-    ink.limb([c[0] - r, c[1]], [c[0] + r, c[1]], 0.09, WHITE);
-    ink.limb([c[0], c[1] - r * 1.3], [c[0], c[1] + r * 1.3], 0.09, WHITE);
-    ink.blob(c, 0.2 + 0.1 * k, WHITE);
+    ink.limb([c[0] - r, c[1]], [c[0] + r, c[1]], 0.13, WHITE);
+    ink.limb([c[0], c[1] - r * 1.3], [c[0], c[1] + r * 1.3], 0.13, WHITE);
+    // the short diagonals of a cartoon twinkle
+    let d = 0.45 * r;
+    ink.limb([c[0] - d, c[1] - d], [c[0] + d, c[1] + d], 0.07, WHITE);
+    ink.limb([c[0] - d, c[1] + d], [c[0] + d, c[1] - d], 0.07, WHITE);
+    ink.blob(c, 0.3 + 0.15 * k, WHITE);
     ink.rigid = None;
 }
 

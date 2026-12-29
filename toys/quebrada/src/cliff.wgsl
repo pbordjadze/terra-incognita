@@ -57,10 +57,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let under = step(deep, w.y) * step(w.y, h - 0.25);
     c = mix(c, vec3<f32>(0.42, 0.22, 0.14), under);
   }
-  let sv = w.y * 0.25 + w.x * 0.12 + 0.6 * noise2(w * 0.07);
-  // a seam about 0.1 m wide (sv runs about 0.28 a metre), broken where the noise says
-  let seam = smoothstep(0.014 + 0.28 * aa, 0.014, abs(fract(sv) - 0.5))
-    * step(0.4, noise2(vec2<f32>(floor(sv) * 2.3, w.x * 0.15)));
+  // the strata lie level: a seam about 0.08 m wide every 4 m or so, wavering a little, drawn only in
+  // short pieces near the sunlit edge, so it reads as the rock's bedding and never as a cable across it
+  let sv = w.y * 0.25 + 0.25 * noise2(w * 0.12);
+  let seam = smoothstep(0.01 + 0.28 * aa, 0.01, abs(fract(sv) - 0.5))
+    * step(0.6, noise2(vec2<f32>(floor(sv) * 2.3, w.x * 0.4)))
+    * step(f - 4.0, w.x);
   c = mix(c, vec3<f32>(0.12, 0.07, 0.05), seam);
   let ink_edge = smoothstep(f - 0.08 - aa, f - 0.08, w.x) + smoothstep(t - 0.08 - aa, t - 0.08, w.y);
   c = mix(c, vec3<f32>(0.08, 0.05, 0.04), clamp(ink_edge, 0.0, 1.0));

@@ -390,7 +390,7 @@ impl Toy for Quebrada {
             Exhibit::sound(
                 "Allá en el Rancho Grande",
                 "Fernando de Fuentes, Mexico City, 1936",
-                "The film that began Mexican cinema's golden age, with its song. The band you hear plays in its manner, on an optical track.",
+                "The film that began Mexican cinema's golden age, named for the song sung in it. The band you hear plays in its manner, on an optical track.",
             )
             .see("Read about the film", "https://en.wikipedia.org/wiki/All%C3%A1_en_el_Rancho_Grande"),
             Exhibit::real(
