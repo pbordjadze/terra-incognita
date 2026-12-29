@@ -16,6 +16,10 @@
 pub const BOTTOM: f32 = 0.62;
 /// The bed's resting density (gravel and sand), g/cm³.
 const RHO_BED: f32 = 2.6;
+/// How fast a tipped pan pours its water (a share a second for each unit of steepness past level), and
+/// how fast it fills again held level in the creek.
+const POUR: f32 = 0.55;
+const FILL: f32 = 0.8;
 /// The rules, as switches: heavy grains sink when shaken; water lifts the light ones.
 pub const RULES: [&str; 2] = ["Heavy sinks when shaken", "Water lifts the light"];
 
@@ -118,6 +122,9 @@ pub struct Pan {
     /// The water's slosh: where its weight sits, and how fast it moves.
     pub water: [f32; 2],
     water_v: [f32; 2],
+    /// How much water the pan holds (1 full, as dipped in the creek): a tip pours it over the lip, so
+    /// one wash carries only so much away, and held level in the creek the pan fills again (dip and tip).
+    pub held: f32,
     /// How much of the light bed is gone (0 full, 1 none left).
     pub light_left: f32,
     light0: f32,
@@ -268,6 +275,7 @@ impl Pan {
             shake: 0.0,
             water: [0.0; 2],
             water_v: [0.0; 2],
+            held: 1.0,
             light_left: 1.0,
             light0: 1.0,
             on: [true; 2],
@@ -303,6 +311,7 @@ impl Pan {
         self.light_left = 1.0;
         self.water = [0.0; 2];
         self.water_v = [0.0; 2];
+        self.held = 1.0;
     }
 
     fn grain(&mut self, kind: Kind) -> Grain {
@@ -396,7 +405,14 @@ impl Pan {
         };
         // the water's run: tipped, it runs to the low side; sloshing, it runs as it moves
         let wv = (self.water_v[0].powi(2) + self.water_v[1].powi(2)).sqrt();
-        let run = (steep * 0.9 + wv * 0.35).min(1.4);
+        // the water pours over the lip as the pan is tipped, and fills it again held level in the creek
+        if steep > 0.2 {
+            self.held -= dt * (steep - 0.1) * POUR;
+        } else {
+            self.held += dt * FILL;
+        }
+        self.held = self.held.clamp(0.0, 1.0);
+        let run = (steep * 0.9 + wv * 0.35).min(1.4) * (0.12 + 0.88 * self.held);
         self.heard.run = run.min(1.0);
         self.heard.rattle = shake * thick.sqrt();
         let (sinks, lifts) = (self.on[0], self.on[1]);

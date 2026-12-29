@@ -301,12 +301,23 @@ fn hung(
             u * 1.5,
             grey(0.08, 0.35),
         );
+        // the bowl's round underside, dark below and lit along its shoulder
+        for i in -6..=6 {
+            let f = i as f32 / 6.0;
+            let y = u * (0.4 + 1.9 * (1.0 - f * f));
+            pt.disc(
+                [p[0] + f * u * 5.8, p[1] + y],
+                u * 1.3,
+                u * 0.3,
+                brass(0.3 + 0.1 * (1.0 - f.abs()), 1.0),
+            );
+        }
         pt.line(
             [p[0] - u * 5.6, p[1] + u * 0.6],
             [p[0] + u * 5.6, p[1] + u * 0.6],
-            u * 2.4,
+            u * 1.6,
             u * 0.3,
-            brass(0.42, 1.0),
+            brass(0.5, 1.0),
         );
         pt.line(
             [p[0] - u * 6.6, p[1] - u * 0.5],

@@ -32,6 +32,8 @@ pub fn weigh_span(weights: u32) -> (f64, f64) {
     let pour = balanced.max(3.4);
     (pour, pour + POUR_S)
 }
+/// A player's pan held level and still this long, much of its dirt gone, is done.
+const PUT_DOWN_S: f64 = 6.0;
 /// Left alone this long with a full pan, the old hand takes it up.
 const IDLE_S: f64 = 9.0;
 
@@ -149,7 +151,7 @@ impl Round {
         let wash = len(k) - 1.0;
         if c < wash {
             let s = (c / wash) as f32;
-            let lean = (0.62 + 0.14 * ((k as f32) * 1.7).sin())
+            let lean = (0.74 + 0.08 * ((k as f32) * 1.7).sin())
                 * (std::f32::consts::PI * s).sin().max(0.0).powf(0.4);
             // which way he tips it: the far lip, a little to one side or the other each wash, and the
             // swirl of his hands within it
@@ -294,7 +296,9 @@ impl Round {
         let steep = (tilt[0] * tilt[0] + tilt[1] * tilt[1]).sqrt();
         let calm = steep < 0.35 && shake < 0.3;
         self.still_s = if calm { self.still_s + dt } else { 0.0 };
-        let done = self.pan.light_left < 0.06 && self.still_s > 0.8;
+        // a player who has stopped, the pan held level and still a while, is done with it too
+        let left = who.is_some() && self.still_s > PUT_DOWN_S && self.pan.light_left < 0.7;
+        let done = (self.pan.light_left < 0.06 && self.still_s > 0.8) || left;
         if done || tau > ROUND_S {
             self.told.shown = true;
             self.stage = Stage::Tail { t0: t, who };

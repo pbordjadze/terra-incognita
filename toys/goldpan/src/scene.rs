@@ -22,6 +22,8 @@ pub struct Look<'a> {
     pub t: f64,
     pub card: i64,
     pub water: [f32; 2],
+    /// how much water the pan holds (1 full: `Pan::held`)
+    pub held: f32,
     pub tilt: [f32; 2],
     /// the shake now (0..), and the hand's jolt for the pan's jiggle
     pub shake: f32,
@@ -212,7 +214,8 @@ fn water(pt: &mut Cam, at: Place, look: &Look) {
         [0.0, -1.0]
     };
     // how far from the middle the water's edge lies, along the tip (toward the high side, negative)
-    let edge = 0.95 - 2.6 * m;
+    // (the less water the pan holds, the less of it runs down to the lip)
+    let edge = 0.95 - 2.6 * m * (0.3 + 0.7 * look.held.clamp(0.0, 1.0));
     for i in 0..18 {
         // the body of the water, from the low lip back to its edge
         let u = i as f32 / 17.0;
