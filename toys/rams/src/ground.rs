@@ -78,7 +78,7 @@ fn reach(v: &View) -> (f64, f64) {
 
 /// The sunlit valley floor (west) and the floor in the mountain's shadow (east).
 pub const FLOOR_LIT: u32 = 0xa39c72;
-pub const FLOOR_SHADE: u32 = 0x6f7590;
+pub const FLOOR_SHADE: u32 = 0x5f6858;
 
 /// Where the mountain's shadow ends on the valley floor (x, m) at `s`.
 fn shadow_edge(s: f64) -> f64 {
@@ -91,8 +91,10 @@ pub fn floor(s: f64, x: f64) -> [f32; 3] {
         let k = ((-x - 1.2) / 1.3).clamp(0.0, 1.0);
         mix(hex(FLOOR_LIT), hex(0xd6c79a), k * 0.7)
     } else {
+        // the meadow in the mountain's shadow: the same grass, darker and cooler, lifting a little
+        // toward the east where more of the sky lights it
         let k = ((x - 1.2) / 1.3).clamp(0.0, 1.0);
-        mix(hex(FLOOR_SHADE), hex(0x9a9bb4), k * 0.6)
+        mix(hex(FLOOR_SHADE), hex(0x7d8573), k * 0.6)
     }
 }
 
@@ -147,8 +149,95 @@ pub fn valley(h: &mut Hand, v: &View) {
         },
         1.0,
     );
+    shade_rock(h, v, long, wide);
     stands(h, v, long, wide);
+    forest(h, v, long, wide);
     river(h, v, long);
+}
+
+/// In the mountain's shadow: talus fans at its foot and outcrops of grey limestone, cool and unlit, each
+/// a flat wash with its top a shade paler and a printed crack or two.
+fn shade_rock(h: &mut Hand, v: &View, long: f64, wide: f64) {
+    let mut r = Rng::new(57);
+    let n = (long * 2.0 * 1.3) as usize;
+    for _ in 0..n {
+        let s = r.range(-long, long);
+        let x = r.range(1.6, wide + 0.1);
+        let rr = r.range(0.1, 0.24);
+        let c = [s, x];
+        let pts = blob(&mut r, c, [rr * 1.5, rr], 24);
+        let vv = *v;
+        let (top, side) = (hex(0x86827b), hex(0x63615f));
+        h.shape(
+            &px_all(v, &pts),
+            v.along,
+            v.len(0.03),
+            |q, p| {
+                let g = vv.ground(p);
+                let k = ((g[1] - c[1]) / rr * 0.5 + 0.5).clamp(0.0, 1.0);
+                mix(top, side, k + 0.04 * q.signed())
+            },
+            1.0,
+        );
+        h.wash = 0.0;
+        h.rag = 0.1;
+        let a = v.px(s - rr * 0.8, x + r.signed() * rr * 0.3);
+        let b = v.px(s + rr * 0.6, x + r.signed() * rr * 0.3);
+        h.stroke(a, b, v.ppp * 0.45, hex(0x46443f), 0.6);
+        h.wash = 1.0;
+        h.rag = 0.15;
+    }
+    // the talus at the mountain's foot: paler fans of broken stone spread out of the gullies
+    for k in 0..5 {
+        let s = -long + (k as f64 + 0.5) * 2.0 * long / 5.0 + r.signed() * 0.4;
+        let c = [s, 1.75 + 0.08 * r.signed()];
+        let fan = blob(&mut r, c, [0.28, 0.2], 26);
+        let vv = *v;
+        h.shape(
+            &px_all(v, &fan),
+            v.across,
+            v.len(0.03),
+            |q, p| {
+                let g = vv.ground(p);
+                let out = ((g[1] - c[1]) / 0.2 * 0.5 + 0.5).clamp(0.0, 1.0);
+                mix(hex(0x77746e), hex(0x66675f), out + 0.08 * q.signed())
+            },
+            1.0,
+        );
+    }
+}
+
+/// The spruce forest on the shaded side: many crowns, each a small dark star seen from above (a
+/// spruce's whorls of branches), the sky's light on its east tips, close-set in woods and thinning out.
+fn forest(h: &mut Hand, v: &View, long: f64, wide: f64) {
+    let mut r = Rng::new(83);
+    let woods = (long * 2.0 * 0.9) as usize;
+    let (dark, tip) = (hex(0x2d3a33), hex(0x4a5a4c));
+    h.rag = 0.12;
+    for _ in 0..woods {
+        let c = [r.range(-long, long), r.range(1.9, wide + 0.3)];
+        let n = r.range(8.0, 18.0) as usize;
+        let spread = r.range(0.25, 0.5);
+        for _ in 0..n {
+            let p = [c[0] + r.signed() * spread, c[1] + r.signed() * spread * 0.6];
+            let rr = r.range(0.05, 0.09);
+            let star: Vec<[f64; 2]> = (0..14)
+                .map(|k| {
+                    let a = k as f64 / 14.0 * std::f64::consts::TAU;
+                    let m = if k % 2 == 0 { 1.0 } else { 0.55 };
+                    v.px(p[0] + a.cos() * rr * m, p[1] + a.sin() * rr * m)
+                })
+                .collect();
+            h.shape(&star, v.along, v.len(0.012), |_, _| dark, 1.0);
+            h.dab(
+                v.px(p[0], p[1] + rr * 0.35),
+                v.len(rr * 0.4),
+                v.along,
+                tip,
+                0.8,
+            );
+        }
+    }
 }
 
 /// The river: a winding pale ribbon down the valley's west side, gravel bars cream beside it.
@@ -202,7 +291,7 @@ fn stands(h: &mut Hand, v: &View, long: f64, wide: f64) {
         let (dark, lit) = if side < 0.0 {
             (hex(0x5d6644), hex(0x7d8557))
         } else {
-            (hex(0x5b5f77), hex(0x676b83))
+            (hex(0x34413a), hex(0x46534a))
         };
         // a stand: a few crowns of spruce run together
         for j in 0..3 {
@@ -233,7 +322,7 @@ fn stands(h: &mut Hand, v: &View, long: f64, wide: f64) {
                 &px_all(v, &q),
                 v.along,
                 v.len(0.025),
-                |_, _| hex(0xb8bcd2),
+                |_, _| hex(0xc3c8cf),
                 1.0,
             );
         }
@@ -292,7 +381,7 @@ fn flanks(h: &mut Hand, v: &View) {
         let (near, far) = if side < 0.0 {
             (hex(0xcaa784), hex(0xa48a72))
         } else {
-            (hex(0x686b82), hex(0x565a70))
+            (hex(0x7a7272), hex(0x625d60))
         };
         h.shape(
             &px_all(v, &pts),
@@ -320,7 +409,7 @@ fn flanks(h: &mut Hand, v: &View) {
             let c = if side < 0.0 {
                 hex(0x86684f)
             } else {
-                hex(0x44465a)
+                hex(0x47444a)
             };
             h.line(&line, v.ppp * 0.45, c, 0.55);
         }
@@ -354,7 +443,7 @@ fn ends(h: &mut Hand, v: &View) {
             |_, p| {
                 let g = vv.ground(p);
                 let k = ((g[0].abs() - BRINK - 0.2) / 0.8).clamp(0.0, 1.0);
-                mix(hex(0x5c586f), hex(0x8f8577), k)
+                mix(hex(0x57514e), hex(0x8f8577), k)
             },
             1.0,
         );
@@ -376,7 +465,7 @@ fn stone(h: &mut Hand, v: &View, s: f64, x: f64, size: f64, r: &mut Rng) {
         &px_all(v, &shadow),
         v.along,
         v.len(size * 0.3),
-        |_, _| hex(0x6e6578),
+        |_, _| hex(0x6a625f),
         1.0,
     );
     let body = blob(r, [s, x], [size, size * 0.8], 20);

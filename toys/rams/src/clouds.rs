@@ -51,7 +51,7 @@ pub fn paint(h: &mut Hand, v: &View, t: f64) {
                     let g = vv.ground(p);
                     mix(
                         scale(crate::ground::floor(g[0], g[1]), 0.72),
-                        hex(0x55546e),
+                        hex(0x4a5048),
                         0.2,
                     )
                 },
@@ -71,7 +71,7 @@ pub fn paint(h: &mut Hand, v: &View, t: f64) {
                     let g = vv.ground(p);
                     let east = ((g[1] - c[1]) / rr * 0.6 + 0.5).clamp(0.0, 1.0);
                     if in_shadow {
-                        mix(hex(0xaeaec2), hex(0x8b8ca6), east)
+                        mix(hex(0xb7b6b4), hex(0x95969a), east)
                     } else {
                         mix(hex(0xf3ecda), hex(0xc4bdcb), east * east)
                     }

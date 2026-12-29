@@ -44,10 +44,7 @@ struct Part {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
-    /// The torso, painted as one shape
-    Body,
     Coat,
-    Rump,
     Leg,
     Muzzle,
     Horn,
@@ -71,45 +68,21 @@ fn yaw(p: [f64; 3], c: [f64; 3], a: f64) -> [f64; 3] {
     [c[0] + f * cs - y * sn, c[1] + f * sn + y * cs, p[2]]
 }
 
-/// The figure in this pose: its parts, in its own frame.
-fn figure(p: &Pose) -> Vec<Part> {
+/// The figure in this pose: its parts (legs, head, horns) and its body's outline from above, in its own
+/// frame.
+fn figure(p: &Pose) -> (Vec<Part>, Vec<[f64; 3]>) {
     let mut parts = Vec::with_capacity(24);
     let hip = [-1.15, 0.0, 0.78];
     let rear = p.rear.clamp(0.0, 1.0) * 0.85;
     let up = |q: [f64; 3]| pitch(q, hip, rear);
     legs(p, &mut parts, hip, rear);
-    // the body: haunch, barrel and chest, the barrel widest, as a sheep is from above
-    for (a, b, r, kind) in [
-        ([-1.2, 0.0, 0.74], [-0.62, 0.0, 0.76], 0.22, Kind::Body),
-        ([-1.25, 0.0, 0.83], [-1.05, 0.0, 0.84], 0.2, Kind::Body),
-        ([-1.02, 0.0, 0.86], [-0.82, 0.0, 0.87], 0.25, Kind::Body),
-        ([-0.78, 0.0, 0.88], [-0.56, 0.0, 0.9], 0.2, Kind::Body),
-    ] {
-        parts.push(Part {
-            a: up(a),
-            b: up(b),
-            r,
-            kind,
-        });
-    }
-    parts.push(Part {
-        a: up([-1.39, 0.0, 0.8]),
-        b: up([-1.35, 0.0, 0.82]),
-        r: 0.11,
-        kind: Kind::Rump,
-    });
     // the neck and head: up, or dropped and forward for the blow
     let duck = p.duck.clamp(0.0, 1.0);
     let turn = p.turn.clamp(-1.0, 1.0) * 0.5;
     let neck0 = up([-0.5, 0.0, 0.95]);
     let skull = up([-0.2, 0.0, 1.02 - 0.22 * duck]);
     let skull = yaw(skull, neck0, turn);
-    parts.push(Part {
-        a: neck0,
-        b: skull,
-        r: 0.12,
-        kind: Kind::Coat,
-    });
+    let body = outline(&up, neck0, skull, turn);
     // the head pitches forward (horn bosses to the front) as it drops
     let head_pitch = -0.55 - 0.75 * duck;
     let dir = [head_pitch.cos(), 0.0, head_pitch.sin()];
@@ -128,7 +101,52 @@ fn figure(p: &Pose) -> Vec<Part> {
         kind: Kind::Muzzle,
     });
     horns(&mut parts, skull, head_pitch, turn);
-    parts
+    (parts, body)
+}
+
+/// The spine from the tail to the withers (ram's frame: f, z) and the body's half-width there from
+/// above (m): a narrow rump with its tail, the haunches, a waist, the deep barrel, the shoulders, the
+/// withers; then the thick neck of a ram in the rut, tapering into the head.
+const SPINE: [(f64, f64, f64); 10] = [
+    (-1.46, 0.79, 0.03),
+    (-1.43, 0.81, 0.1),
+    (-1.37, 0.83, 0.16),
+    (-1.25, 0.85, 0.215),
+    (-1.1, 0.86, 0.2),
+    (-0.95, 0.87, 0.235),
+    (-0.8, 0.89, 0.255),
+    (-0.66, 0.92, 0.245),
+    (-0.56, 0.94, 0.21),
+    (-0.49, 0.95, 0.18),
+];
+const NECK: [(f64, f64); 4] = [(0.3, 0.15), (0.55, 0.125), (0.8, 0.105), (0.97, 0.085)];
+
+/// The body's outline from above: round the spine (reared with the hips), then up the neck to the skull,
+/// the left side forward and the right side back.
+fn outline(
+    up: &dyn Fn([f64; 3]) -> [f64; 3],
+    neck0: [f64; 3],
+    skull: [f64; 3],
+    turn: f64,
+) -> Vec<[f64; 3]> {
+    let mut mid: Vec<([f64; 3], f64, f64)> = SPINE
+        .iter()
+        .map(|&(f, z, w)| (up([f, 0.0, z]), w, 0.0))
+        .collect();
+    for &(u, w) in &NECK {
+        let q = [
+            neck0[0] + (skull[0] - neck0[0]) * u,
+            neck0[1] + (skull[1] - neck0[1]) * u,
+            neck0[2] + (skull[2] - neck0[2]) * u,
+        ];
+        mid.push((q, w, turn * u));
+    }
+    let side = |q: [f64; 3], w: f64, a: f64, k: f64| {
+        [q[0] - a.sin() * w * k, q[1] + a.cos() * w * k, q[2]]
+    };
+    let mut pts: Vec<[f64; 3]> = mid.iter().map(|&(q, w, a)| side(q, w, a, 1.0)).collect();
+    pts.extend(mid.iter().rev().map(|&(q, w, a)| side(q, w, a, -1.0)));
+    pts
 }
 
 /// The legs: the hind ones stand; the front ones swing, and fold under when reared.
@@ -161,7 +179,7 @@ fn legs(p: &Pose, parts: &mut Vec<Part>, hip: [f64; 3], rear: f64) {
         parts.push(Part {
             a,
             b,
-            r: 0.055,
+            r: 0.042,
             kind: Kind::Leg,
         });
     }
@@ -198,11 +216,12 @@ fn horns(parts: &mut Vec<Part>, skull: [f64; 3], head_pitch: f64, turn: f64) {
 
 /// The world point (s, x, z) of a figure point.
 fn world(p: &Pose, q: [f64; 3]) -> [f64; 3] {
-    // fallen: gone back over the brink and down, smaller with the drop
-    let back = (p.down * 0.3).min(0.7);
+    // fallen: over the brink and down the scree off the bench's west side, into the sunlit valley and
+    // clear of the score at the ledge's end, smaller with the drop
+    let back = (p.down * 0.12).min(0.3);
     [
         p.s + p.facing * (q[0] - back),
-        LANE + p.facing * q[1],
+        LANE + p.facing * q[1] - p.down * 0.5,
         q[2] - p.down,
     ]
 }
@@ -249,111 +268,91 @@ fn scale3(c: [f32; 3], k: f32) -> [f32; 3] {
 
 /// The shadow on the stone: a cool violet grey, as a painter mixes it.
 pub const SHADE: u32 = 0x857a80;
+/// A ram's shadow's length for each metre of its height: the sun higher than the ledge's dust and stones
+/// have it, so a ram's shadow keeps its body's shape beside it.
+const SUN: f64 = 0.75;
 /// The printer's line under the paint.
 const PRINT: u32 = 0x33261d;
 
-/// Turns the figure as it tumbles: rolled about its length through its middle, then turned.
-fn tumble(parts: &mut [Part], p: &Pose) {
+/// Turns a point of the figure as it tumbles: rolled about its length through its middle, then turned.
+fn tumbled(q: [f64; 3], p: &Pose) -> [f64; 3] {
     if p.roll == 0.0 && p.spin == 0.0 {
-        return;
+        return q;
     }
     let c = [-0.75, 0.0, 0.6];
     let (cr, sr) = (p.roll.cos(), p.roll.sin());
-    let turn = |q: [f64; 3]| {
-        let (y, z) = (q[1] - c[1], q[2] - c[2]);
-        let q = [q[0], c[1] + y * cr - z * sr, c[2] + y * sr + z * cr];
-        yaw(q, c, p.spin)
-    };
-    for part in parts {
-        part.a = turn(part.a);
-        part.b = turn(part.b);
-    }
+    let (y, z) = (q[1] - c[1], q[2] - c[2]);
+    let q = [q[0], c[1] + y * cr - z * sr, c[2] + y * sr + z * cr];
+    yaw(q, c, p.spin)
 }
 
-/// Paints the ram: its shadow on the rock, then the parts in gouache from the lowest up, each a wash
-/// modelled from its shade into the sun's side, the torso as one shape, the printed line under it.
+/// Paints the ram: its shadow on the rock, its legs, the body as one shape seen from above with the
+/// printed line round it, then the head and horns, each a wash modelled from its shade into the sun's side.
 pub fn paint(h: &mut Hand, v: &View, p: &Pose) {
-    let mut parts = figure(p);
-    tumble(&mut parts, p);
+    let (mut parts, mut body) = figure(p);
+    for part in parts.iter_mut() {
+        part.a = tumbled(part.a, p);
+        part.b = tumbled(part.b, p);
+    }
+    for q in body.iter_mut() {
+        *q = tumbled(*q, p);
+    }
     let shrink = 1.0 / (1.0 + p.down * 0.12);
-    shadow(h, v, p, &parts);
-    // the parts, lowest first, so the higher cover the lower as the camera above sees
-    let mut order: Vec<(f64, usize)> = parts
-        .iter()
-        .enumerate()
-        .map(|(i, q)| {
-            (
-                (q.a[2] + q.b[2]) * 0.5 + if q.kind == Kind::Horn { 0.3 } else { 0.0 },
-                i,
-            )
-        })
-        .collect();
-    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    shadow(h, v, p, &parts, &body);
     let screen = |q: [f64; 3]| {
         let w = world(p, q);
         v.up(w[0], w[1], w[2].max(0.0) * shrink)
     };
     let c = coat(p.coat);
     let sun = [-v.across[0], -v.across[1]];
-    // upside down, the camera sees its pale belly
+    // upside down, the camera sees its pale belly, and its legs over it
     let belly_up = p.roll.cos() < -0.2;
-    let mut body_done = false;
-    // the printed line first, round every part but the legs, the paint laid over it
+    let mut order: Vec<(f64, usize)> = parts
+        .iter()
+        .enumerate()
+        .filter(|(_, q)| q.kind != Kind::Leg)
+        .map(|(i, q)| {
+            let z = (q.a[2] + q.b[2]) * 0.5 + if q.kind == Kind::Horn { 0.3 } else { 0.0 };
+            (z, i)
+        })
+        .collect();
+    order.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if !belly_up {
+        legs_paint(h, v, &parts, &screen, shrink, &c, sun);
+    }
+    let (lit, shade) = if belly_up {
+        (c.belly, mix(c.belly, c.shade, 0.5))
+    } else {
+        (c.lit, c.shade)
+    };
+    torso(h, v, &body, &screen, shrink, (lit, shade, c.rump), sun);
+    if belly_up {
+        legs_paint(h, v, &parts, &screen, shrink, &c, sun);
+    }
+    // the printed line round the head and horns, then their paint over it
     h.wash = 0.0;
     h.rag = 0.08;
     h.dry = 0.0;
     for &(_, i) in &order {
         let q = &parts[i];
-        if q.kind == Kind::Leg || q.kind == Kind::Body {
-            continue;
-        }
         let r = v.len(q.r) * shrink;
         h.stroke(screen(q.a), screen(q.b), r + v.ppp * 0.6, hex(PRINT), 0.9);
     }
     h.wash = 1.0;
     h.grain = 0.07;
     h.mixing = 0.02;
-    h.dry = 0.0;
     for &(_, i) in &order {
         let q = &parts[i];
-        if q.kind == Kind::Body {
-            if !body_done {
-                body_done = true;
-                let (lit, shade) = if belly_up {
-                    (c.belly, mix(c.belly, c.shade, 0.5))
-                } else {
-                    (c.lit, c.shade)
-                };
-                torso(h, v, &parts, &screen, shrink, lit, shade, sun);
-            }
-            continue;
-        }
         let (a, b) = (screen(q.a), screen(q.b));
         let r = v.len(q.r) * shrink;
         let (lit, shade) = match q.kind {
-            Kind::Body | Kind::Coat => (c.lit, c.shade),
-            Kind::Rump => (c.rump, mix(c.rump, c.shade, 0.35)),
-            Kind::Leg => (mix(c.leg, c.lit, 0.35), c.leg),
             Kind::Muzzle => (c.muzzle, mix(c.muzzle, c.shade, 0.4)),
             Kind::Horn => (c.horn, c.horn_shade),
+            _ => (c.lit, c.shade),
         };
         part(h, a, b, r, lit, shade, sun);
         if q.kind == Kind::Horn {
-            // the horn's yearly rings, a dark line across it
-            let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-            let d = [b[0] - a[0], b[1] - a[1]];
-            let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
-            let n = [-d[1] / l * r, d[0] / l * r];
-            h.wash = 0.0;
-            h.rag = 0.1;
-            h.stroke(
-                [m[0] - n[0] * 0.75, m[1] - n[1] * 0.75],
-                [m[0] + n[0] * 0.75, m[1] + n[1] * 0.75],
-                v.ppp * 0.5,
-                c.ring,
-                0.65,
-            );
-            h.wash = 1.0;
+            horn_ring(h, v, a, b, r, c.ring);
         }
     }
     // the eye and the dark of the nostrils, touched in last with a small brush
@@ -365,6 +364,46 @@ pub fn paint(h: &mut Hand, v: &View, p: &Pose) {
     h.rag = 0.1;
     h.dab(screen(tip), v.ppp * 1.5, v.along, hex(0x2b2420), 0.9);
     h.wash = 0.0;
+}
+
+/// A horn's yearly ring, a dark line across it.
+fn horn_ring(h: &mut Hand, v: &View, a: [f64; 2], b: [f64; 2], r: f64, col: [f32; 3]) {
+    let m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
+    let n = [-d[1] / l * r, d[0] / l * r];
+    h.wash = 0.0;
+    h.rag = 0.1;
+    h.stroke(
+        [m[0] - n[0] * 0.75, m[1] - n[1] * 0.75],
+        [m[0] + n[0] * 0.75, m[1] + n[1] * 0.75],
+        v.ppp * 0.5,
+        col,
+        0.65,
+    );
+    h.wash = 1.0;
+}
+
+/// The legs, under the body: from above only what reaches out of its outline shows, the lower legs and
+/// hooves striding out fore and aft as it runs; each a dark stroke, a hoof touched in at its foot.
+fn legs_paint(
+    h: &mut Hand,
+    v: &View,
+    parts: &[Part],
+    screen: &dyn Fn([f64; 3]) -> [f64; 2],
+    shrink: f64,
+    c: &Coat,
+    sun: [f64; 2],
+) {
+    h.wash = 1.0;
+    h.rag = 0.1;
+    h.dry = 0.0;
+    for q in parts.iter().filter(|q| q.kind == Kind::Leg) {
+        let (a, b) = (screen(q.a), screen(q.b));
+        let r = v.len(q.r) * shrink;
+        part(h, a, b, r, mix(c.leg, c.lit, 0.35), c.leg, sun);
+        h.dab(b, r * 1.1, v.along, hex(0x2a221c), 0.95);
+    }
 }
 
 /// One part as a painter lays it: a stroke of its shade the part's width, then a narrower stroke of its
@@ -400,48 +439,37 @@ fn part(
     );
 }
 
-/// The torso: the convex outline round its pieces, the printed line round it, then one wash modelled
-/// across it from the shade into the sun.
-#[allow(clippy::too_many_arguments)] // the figure, how it is seen, its two colours and the sun
+/// The body as one shape from above, as the film paints a figure's mass: the printed line round its
+/// outline, a wash modelled across it from the shade into the sun, then the shoulder and the haunch
+/// caught by the light, the darker line of the back, and the bighorn's pale rump patch with its dark tail.
 fn torso(
     h: &mut Hand,
     v: &View,
-    parts: &[Part],
+    body: &[[f64; 3]],
     screen: &dyn Fn([f64; 3]) -> [f64; 2],
     shrink: f64,
-    lit: [f32; 3],
-    shade: [f32; 3],
+    (lit, shade, rump): ([f32; 3], [f32; 3], [f32; 3]),
     sun: [f64; 2],
 ) {
-    let mut pts = Vec::with_capacity(96);
-    let (mut head, mut tail) = ([0.0; 2], [0.0; 2]);
-    let mut first = true;
-    for q in parts.iter().filter(|q| q.kind == Kind::Body) {
-        let r = v.len(q.r) * shrink;
-        for e in [q.a, q.b] {
-            let c = screen(e);
-            if first {
-                tail = c;
-                first = false;
-            }
-            head = c;
-            for k in 0..12 {
-                let t = k as f64 / 12.0 * std::f64::consts::TAU;
-                pts.push([c[0] + t.cos() * r, c[1] + t.sin() * r]);
-            }
-        }
-    }
-    let hull = hull(&pts);
-    if hull.len() < 3 {
+    let pts: Vec<[f64; 2]> = body.iter().map(|&q| screen(q)).collect();
+    let n = pts.len();
+    if n < 6 {
         return;
     }
-    // the printed line just outside it
+    let half = n / 2;
+    // the spine on the screen: each pair of sides' middle, tail to head
+    let spine: Vec<[f64; 2]> = (0..half)
+        .map(|k| {
+            let (a, b) = (pts[k], pts[n - 1 - k]);
+            [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]
+        })
+        .collect();
+    let (tail, head) = (spine[0], spine[half - 1]);
     h.wash = 0.0;
     h.rag = 0.08;
     let print = hex(PRINT);
-    let n = hull.len();
     for k in 0..n {
-        h.stroke(hull[k], hull[(k + 1) % n], v.ppp * 0.6, print, 0.85);
+        h.stroke(pts[k], pts[(k + 1) % n], v.ppp * 0.6, print, 0.85);
     }
     h.wash = 1.0;
     let d = [head[0] - tail[0], head[1] - tail[1]];
@@ -452,77 +480,67 @@ fn torso(
         v.along
     };
     let rad = v.len(0.25) * shrink;
-    let (ta, tb) = (tail, head);
     h.shape(
-        &hull,
+        &pts,
         dir,
-        (rad * 0.28).max(v.ppp),
+        (rad * 0.26).max(v.ppp),
         |rng, at| {
-            let k = sunward(ta, tb, rad, at, sun);
+            let k = sunward(tail, head, rad, at, sun);
             mix(shade, lit, k * k * (3.0 - 2.0 * k) + rng.signed() * 0.03)
         },
         1.0,
     );
+    let at = |k: usize| spine[k.min(half - 1)];
+    let sunny = |q: [f64; 2], m: f64| [q[0] + sun[0] * rad * m, q[1] + sun[1] * rad * m];
+    let bright = mix(lit, hex(0xf0dcb8), 0.25);
+    h.rag = 0.12;
+    // the shoulder and the haunch, caught by the sun
+    h.stroke(
+        sunny(at(5), 0.42),
+        sunny(at(8), 0.38),
+        rad * 0.22,
+        bright,
+        0.7,
+    );
+    h.stroke(
+        sunny(at(2), 0.3),
+        sunny(at(4), 0.36),
+        rad * 0.2,
+        bright,
+        0.6,
+    );
+    // the back's darker line, down the neck to the withers and along to the rump
+    for k in 1..half - 1 {
+        h.stroke(at(k), at(k + 1), rad * 0.07, mix(shade, lit, 0.3), 0.45);
+    }
+    // the rump patch and the tail
+    h.stroke(at(1), at(3), rad * 0.36, rump, 0.95);
+    h.dab(at(0), rad * 0.16, dir, hex(0x3a2a20), 0.9);
 }
 
-/// The convex hull of `pts` (a monotone chain).
-fn hull(pts: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    let mut p: Vec<[f64; 2]> = pts
-        .iter()
-        .copied()
-        .filter(|q| q[0].is_finite() && q[1].is_finite())
-        .collect();
-    if p.len() < 3 {
-        return p;
+/// The shadow on the rock: the body's outline and every part laid flat across it toward the east, a
+/// flat wash, so the shadow has the ram's shape and shows the rear and the run.
+fn shadow(h: &mut Hand, v: &View, p: &Pose, parts: &[Part], body: &[[f64; 3]]) {
+    if p.down >= 1.0 {
+        return;
     }
-    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-    let cross = |o: [f64; 2], a: [f64; 2], b: [f64; 2]| {
-        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    let shade = hex(SHADE);
+    h.wash = 1.0;
+    h.rag = 0.12;
+    h.dry = 0.0;
+    // past the bench's east edge a shadow goes down the cliff, seen edge on from above: it is lost in the
+    // cliff's own shade
+    let lay = |q: [f64; 3]| {
+        let w = world(p, q);
+        let edge = crate::ground::east(w[0]) - 0.06;
+        let x = (w[1] + w[2].max(0.0) * SUN).min(edge);
+        v.px(w[0], x)
     };
-    let mut out: Vec<[f64; 2]> = Vec::with_capacity(p.len() + 1);
-    for pass in 0..2 {
-        let start = out.len();
-        let iter: Box<dyn Iterator<Item = &[f64; 2]>> = if pass == 0 {
-            Box::new(p.iter())
-        } else {
-            Box::new(p.iter().rev())
-        };
-        for &q in iter {
-            while out.len() >= start + 2 && cross(out[out.len() - 2], out[out.len() - 1], q) <= 0.0
-            {
-                out.pop();
-            }
-            out.push(q);
-        }
-        out.pop();
-    }
-    out
-}
-
-/// The shadow: every part laid flat across the rock, toward the east.
-fn shadow(h: &mut Hand, v: &View, p: &Pose, parts: &[Part]) {
-    if p.down < 1.0 {
-        let shade = hex(SHADE);
-        h.wash = 1.0;
-        h.rag = 0.12;
-        h.dry = 0.0;
-        for part in parts {
-            let a = world(p, part.a);
-            let b = world(p, part.b);
-            // past the bench's east edge a shadow goes down the cliff, seen edge on from above: it
-            // is lost in the cliff's own shade
-            let lay = |q: [f64; 3]| {
-                let edge = crate::ground::east(q[0]) - 0.06;
-                let x = q[1] + q[2].max(0.0) * crate::view::SHADOW;
-                // (the east cliff is in shade already: a shadow on it can't be seen)
-                let x = x.min(edge);
-                v.px(q[0], x)
-            };
-            let pa = lay(a);
-            let pb = lay(b);
-            // a flat wash, a stroke of the part's width laid where its shadow falls
-            h.stroke(pa, pb, v.len(part.r) * 0.85, shade, 1.0);
-        }
+    let outline: Vec<[f64; 2]> = body.iter().map(|&q| lay(q)).collect();
+    h.shape(&outline, v.along, v.len(0.05), |_, _| shade, 1.0);
+    for part in parts {
+        let w = if part.kind == Kind::Leg { 0.45 } else { 0.85 };
+        h.stroke(lay(part.a), lay(part.b), v.len(part.r) * w, shade, 1.0);
     }
 }
 

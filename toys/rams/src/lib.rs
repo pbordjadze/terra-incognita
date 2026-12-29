@@ -18,6 +18,7 @@ pub mod brush;
 pub mod clouds;
 pub mod duel;
 pub mod eagle;
+pub mod ewes;
 pub mod fx;
 pub mod ground;
 pub mod layer;
@@ -218,6 +219,7 @@ impl Rams {
         clouds::paint(&mut self.hand, &v, t);
         self.hand.wash = 0.0;
         eagle::paint(&mut self.hand, &v, self.t, |_, _| false);
+        ewes::paint(&mut self.hand, &v, t, self.t - self.clashed);
         self.below = self.hand.strokes.len();
         self.paint_thumbs(false);
         // what flies is painted first, so the rams stand in their dust
