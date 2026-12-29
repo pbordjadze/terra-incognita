@@ -9,12 +9,15 @@ use crate::river::{River, Rng};
 
 pub const CHARGES: u32 = 3;
 /// Seconds a thrown charge flies from the depot to its floe.
-pub const THROW_S: f32 = 0.28;
+pub const THROW_S: f32 = 0.2;
 /// The village's houses at the first spring, and at most.
 pub const HOMES: usize = 9;
 pub const MOST_HOMES: usize = 16;
 /// Seconds the iris takes to close or open between springs.
 pub const IRIS_S: f32 = 0.9;
+/// The most seconds the opening's ice runs on unseen (until its jam has held a second), and how far up the water stands when it is first seen.
+const SETTLE_S: f32 = 8.0;
+const OPENING_LEVEL: f32 = 0.04;
 /// A spring that runs this long ends anyway (the ice all gone or not).
 const LONGEST_S: f32 = 170.0;
 
@@ -53,8 +56,24 @@ pub enum Event {
     Topped,
     /// The steamer's whistle as the river clears.
     Whistle,
+    /// The water reached gauge post `k` (0 the lowest).
+    Post { k: usize },
+    /// A touch that threw nothing: on open water, on the ice once the charges are spent, on the land.
+    Touch { on: Ground },
 }
 
+/// What a touch landed on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ground {
+    Water,
+    Ice,
+    Land,
+}
+
+/// Seconds a touch's mark lasts.
+pub const MARK_S: f32 = 1.2;
+
+#[derive(Clone)]
 pub struct Go {
     pub river: River,
     pub ice: Ice,
@@ -71,6 +90,8 @@ pub struct Go {
     pub throws: Vec<Throw>,
     /// Blasts' places and ages (for the drawing: the spray and the black smoke).
     pub blasts: Vec<([f32; 2], f32, f32)>,
+    /// Touches' places, ages and what they landed on (each drawn as rings: "here", or "not there").
+    pub marks: Vec<([f32; 2], f32, Ground)>,
     pub events: Vec<Event>,
     /// Springs come through, springs flooded; the next go's seed.
     pub saved: u32,
@@ -104,6 +125,7 @@ impl Go {
             charges: CHARGES,
             throws: Vec::with_capacity(8),
             blasts: Vec::with_capacity(8),
+            marks: Vec::with_capacity(8),
             events: Vec::with_capacity(16),
             saved: 0,
             flooded: 0,
@@ -120,6 +142,35 @@ impl Go {
             grace: 0.0,
             size,
         }
+        .settled()
+    }
+
+    /// The opening's ice run on for a moment, unseen, so the first wave has come to the narrows and
+    /// lodged when the spring is first shown: the jam holding and the water starting up the bank.
+    fn settled(mut self) -> Go {
+        self.settle();
+        self
+    }
+
+    fn settle(&mut self) {
+        let dt = 1.0 / 60.0;
+        let mut held = 0.0;
+        for _ in 0..(SETTLE_S / dt) as u32 {
+            self.ice.step(&self.river, self.rules, 1.0, dt);
+            held = if self.ice.held(&self.river) > 0.8 {
+                held + dt
+            } else {
+                0.0
+            };
+            if held > 1.0 {
+                break;
+            }
+        }
+        let held = self.ice.held(&self.river);
+        self.held = held;
+        // the water already a little way up: the jam lodged a few seconds before we look
+        self.level = if held > 0.6 { OPENING_LEVEL } else { 0.0 };
+        self.mark = self.level;
     }
 
     /// The go's number: how hard this spring is.
@@ -157,6 +208,7 @@ impl Go {
         self.peak = 0.0;
         self.steamer = 0.0;
         self.grace = 0.0;
+        self.settle();
     }
 
     /// The same spring on a screen of another shape: the reach cut again for it, the ice placed afresh.
@@ -175,18 +227,30 @@ impl Go {
         }
     }
 
-    /// A touch at `p` (world): a charge thrown at the floe there, if one is left. Whether it did anything.
+    /// A touch at `p` (world): a charge thrown at the floe there, if one is left; anywhere else, a ring
+    /// in the water or a puff on the land, so every touch answers at once. Whether a charge was thrown.
     pub fn tap(&mut self, p: [f32; 2]) -> bool {
-        if !matches!(self.phase, Phase::Drift) {
-            return false;
+        let floe = self.ice.at(p, 0.035);
+        let on = match floe {
+            Some(_) => Ground::Ice,
+            None if self.river.in_channel(p) || self.flood_r > 0.0 => Ground::Water,
+            None => Ground::Land,
+        };
+        if self.marks.len() >= 8 {
+            self.marks.remove(0);
         }
-        let Some(i) = self.ice.at(p, 0.035) else {
+        let at = floe.map_or(p, |i| self.ice.floes[i].p);
+        self.marks.push((at, 0.0, on));
+        let throw = matches!(self.phase, Phase::Drift) && self.charges > 0;
+        let Some(i) = floe.filter(|_| throw) else {
+            self.events
+                .push(if floe.is_some() && matches!(self.phase, Phase::Drift) {
+                    Event::Empty
+                } else {
+                    Event::Touch { on }
+                });
             return false;
         };
-        if self.charges == 0 {
-            self.events.push(Event::Empty);
-            return true;
-        }
         self.charges -= 1;
         let f = self.ice.floes[i];
         self.throws.push(Throw {
@@ -210,6 +274,10 @@ impl Go {
             b.1 += dt;
         }
         self.blasts.retain(|b| b.1 < 2.5);
+        for m in &mut self.marks {
+            m.1 += dt;
+        }
+        self.marks.retain(|m| m.1 < MARK_S);
         let held = self.ice.held(&self.river);
         self.held += (held - self.held) * (dt / 1.0).min(1.0);
         self.water(dt);
@@ -218,6 +286,7 @@ impl Go {
             Phase::Flood { t } => self.flood(t + dt, dt),
             Phase::Clear { t } => {
                 let t = t + dt;
+                self.surge = self.surge.max(2.2);
                 self.steamer += dt * FLOW * 1.6;
                 self.phase = if t > 7.0 {
                     Phase::Iris { t: 0.0 }
@@ -243,11 +312,19 @@ impl Go {
     /// (the river's flow stored over a growing area), falling once the jam runs.
     fn water(&mut self, dt: f32) {
         let flood = matches!(self.phase, Phase::Flood { .. });
-        if self.backwater && self.held > 0.6 {
-            // dL/dt = 0.9 / (flood_s (0.4 + L)): from the usual level to the crest in flood_s seconds
-            let spread = 0.4 + self.level.clamp(0.0, 1.0);
+        // the spring is over once it is won: what ice is left runs off, and no jam can hold the water
+        let over = matches!(self.phase, Phase::Clear { .. } | Phase::Iris { .. });
+        let under = |go: &Go, st: &[f32; 2]| go.level_at(st[0]) > st[1];
+        let mut was = [false; 8];
+        for (w, st) in was.iter_mut().zip(&self.river.stakes) {
+            *w = under(self, st);
+        }
+        if self.backwater && self.held > 0.6 && !over {
+            // dL/dt = 0.65 / (flood_s (0.15 + L)): from the usual level to the crest in flood_s seconds,
+            // fast at first (the narrow channel fills), slower as the water spreads up the bank
+            let spread = 0.15 + self.level.clamp(0.0, 1.0);
             let rise =
-                dt * 0.9 / (self.river.hard.flood_s * spread) * ((self.held - 0.6) / 0.3).min(1.0);
+                dt * 0.65 / (self.river.hard.flood_s * spread) * ((self.held - 0.6) / 0.3).min(1.0);
             // with no charge left nothing can free the jam: the water comes up three times as fast, so a
             // lost spring isn't a long wait for what is already settled
             let spent = if self.charges == 0 && self.throws.is_empty() {
@@ -266,6 +343,17 @@ impl Go {
         }
         self.level = self.level.clamp(0.0, 1.25);
         self.mark = self.mark.max(self.level.min(1.0));
+        for (k, st) in self.river.stakes.iter().enumerate().take(8) {
+            if under(self, st) && !was[k] {
+                self.events.push(Event::Post { k });
+                // the water closing over its foot
+                let foot = [self.river.left_at(st[0]) - self.river.up_bank(st[1]), st[0]];
+                if self.marks.len() >= 8 {
+                    self.marks.remove(0);
+                }
+                self.marks.push((foot, 0.0, Ground::Water));
+            }
+        }
         // the jam gives way: the water stored behind it rushes out and carries the ice
         if self.peak > 0.02 && self.held < 0.3 {
             self.events.push(Event::Freed { level: self.peak });
@@ -284,22 +372,24 @@ impl Go {
             self.events.push(Event::Topped);
             return;
         }
-        // won once the last of the spring's ice is in and too thin to jam again: less of it left above the
-        // narrows than it takes to bridge them
+        // won once no pan is left to come down or above the narrows, and the jam is gone: the drift
+        // still coming can't lodge without them, so the outcome is settled and the spring ends at once
         let n = self.river.narrows;
-        let floe = self.river.floe_r[1] * self.river.floe_r[1];
-        let above: f32 = self
-            .ice
-            .floes
-            .iter()
-            .filter(|f| !f.stranded && f.p[1] < n + 0.03 && f.p[1] > n - 0.6)
-            .map(|f| f.r * f.r)
-            .sum();
-        let above = above > 5.0 * floe || self.held > 0.3;
-        let gone = self.ice.to_come == 0 && !above && self.level < 0.2;
+        let pan_above = self.ice.floes.iter().any(|f| {
+            // (a pan hung up on the ice aground far above the gap for a long while counts as gone)
+            let hung = f.still > 10.0 && f.p[1] < n - 0.35;
+            f.pan && !f.grounded && !f.stranded && !hung && f.p[1] < n + 0.05
+        });
+        let gone = self.ice.pans_to_come(&self.river) == 0
+            && !pan_above
+            && self.held < 0.3
+            && self.level < 0.25;
         if gone && self.throws.is_empty() {
             self.saved += 1;
             self.phase = Phase::Clear { t: 0.0 };
+            // the last of the drift hurries off ahead of the steamer
+            self.ice.stop();
+            self.surge = self.surge.max(2.2);
             self.events.push(Event::Whistle);
         } else if self.t > LONGEST_S {
             self.phase = Phase::Iris { t: 0.0 };
@@ -314,7 +404,7 @@ impl Go {
             self.strand();
         }
         if t > 6.0 && t - dt <= 6.0 {
-            // the head of water behind it breaks the jam: the big loaded floes crushed, the field first
+            // the head of water behind it breaks the jam: the big loaded floes crushed, the pan first
             for _ in 0..3 {
                 let most = self
                     .ice
@@ -332,7 +422,7 @@ impl Go {
             }
             self.events.push(Event::Freed { level: self.level });
             self.surge = 2.4;
-            self.ice.to_come = 0;
+            self.ice.stop();
         }
         self.phase = if t > 14.0 {
             Phase::Iris { t: 0.0 }
@@ -409,6 +499,58 @@ impl Go {
         let t = ((n + 0.08 - y) / 0.3).clamp(0.0, 1.0);
         let below = 0.12 * (self.surge - 1.0).min(1.0);
         below + (self.level - below) * t * t * (3.0 - 2.0 * t)
+    }
+
+    /// The floor a contact's force must reach to be drawn as a dark line: a good share of the strongest,
+    /// so the lines are the chains, not every touch in the pile.
+    pub fn line_floor(&self) -> f32 {
+        let n = self.river.narrows;
+        let most = self
+            .ice
+            .contacts
+            .iter()
+            .filter(|c| c.at[1] > n - 0.5 && c.at[1] < n + 0.15)
+            .map(|c| c.force)
+            .fold(0.0, f32::max);
+        crate::scene::RIDGE.max(0.3 * most)
+    }
+
+    /// The dark lines on each floe (by index): how many of the drawn chains touch it.
+    pub fn lines(&self) -> Vec<u32> {
+        let floor = self.line_floor();
+        let mut on = vec![0u32; self.ice.floes.len()];
+        for c in self.ice.contacts.iter().filter(|c| c.force >= floor) {
+            if let Some(n) = on.get_mut(c.a) {
+                *n += 1;
+            }
+            if let Some(n) = c.b.and_then(|b| on.get_mut(b)) {
+                *n += 1;
+            }
+        }
+        on
+    }
+
+    /// The floe the lines meet in at the narrows (the one a reader of the chains taps): of the floes afloat
+    /// in the gap, the one carrying the most of the push from upstream to the bank and the island (its
+    /// load over its share of the gap: a chip wedged beside the pan carries the pan's push, not its own).
+    pub fn keystone(&self) -> Option<usize> {
+        let r = &self.river;
+        let n = r.narrows;
+        let isle = r.islands[0].c[0];
+        self.ice
+            .floes
+            .iter()
+            .enumerate()
+            .filter(|(_, f)| {
+                !f.stranded
+                    && !f.grounded
+                    && f.load > crate::scene::RIDGE
+                    && f.p[1] > n - 0.25
+                    && f.p[1] < n + 0.1
+                    && f.p[0] < isle
+            })
+            .max_by(|a, b| (a.1.load * a.1.r).total_cmp(&(b.1.load * b.1.r)))
+            .map(|(i, _)| i)
     }
 
     /// Where the charge in flight is: from the depot toward its floe, arcing up.

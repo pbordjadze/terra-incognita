@@ -76,3 +76,53 @@ Left open (the maker's own look at the new stills and film): on a first spring t
 so its size still hints at the answer before the lines do (later springs jam as arches of several floes);
 the last loose ice takes about fifteen seconds to come down after the last jam is freed; the blast's sound is
 a clear hit but the first jam's rise is still modest when a quick player taps (a fifth of the way up).
+
+## Fresh round 2 (Dec 29, 2026): a fresh critic, from the evidence, and the playtest
+
+Verdict (ship: no). Fixed since round 1: the flood reads as water, the charges are in the world, the force
+lines are bold; the blast's star is very Pochta. Fixes ranked: (1) hide the keystone: the lines must decide
+it, not the floe's size (both jams' keystones were the one big floe, so the answer was never in doubt);
+(2) the rise loud in the first seconds: wetter, faster, posts going under; (3) cut the ~16 s tail of loose
+ice after the last jam frees; (4) more torn-paper edge and grain, still clean vector at phone size;
+(5) the museum says no boat can cross, yet the win sends a boat. Make it a puzzle with real choice (decoy
+junctions where lines nearly meet). Words: rules ~49 words, cut to 40; the gesture its own line; the count as
+"Three bundles of dynamite." Playtest: three of four first touches drew no answer, nor did the sound; the tap
+took 0.5 s to show; the demo's ghost tapped open water.
+
+Changed in the polish:
+1. The keystone hidden among its equals: each wave of ice is led by one pan a little wider than the gap,
+   and one or two pans of an earlier drift lie aground on the shallows just above the narrows, as big or
+   bigger, with the drift pressing on them and lines running into them (decoy junctions); they hold nothing.
+   `examples/puzzle.rs` tries every answer in a copy of the spring: the biggest floe at the narrows frees
+   the jam 41 to 53% of the time; tapping the floe the lines meet in saves 10 of 10 first and third springs,
+   9 of 10 fifth, 7 of 10 seventh; a thumb choosing among the big floes at random saves 0 to 4 of 10.
+2. The rise: a go opens with its first jam already lodged (the ice run on unseen for up to 8 s) and the
+   water starting up; the rise is fastest at first, and the bank's foot drawn as a wide shelf, so the water
+   spreads visibly across it in the first seconds; the gauge posts respaced so the first goes under at once,
+   the second in about 2 s, each with a ring of foam, a knock, a gulp and a note a step higher; a broader
+   foam edge and a darker, wetter mark.
+3. The tail: the spring is won the moment the last wave's pan is through and no jam holds; the loose drift
+   hurries off under the steamer (no rise and no jam once won). Waves come every 12 s, so the next pan
+   reaches the gap a few seconds after the last goes.
+4. Torn paper: every lifted piece (and the banks' long strips) shows a ragged white margin of its pale core,
+   wider and uneven corner to corner; the paper has visible fibres, a pulp cloud and dark and light flecks.
+5. Museum: "the boats wait for it to clear".
+- Touch: every touch answers at once: on open water a spreading broken ring of foam over a paler splash
+  with a drop's plip and a high note; on the land a puff of dust in a dark ring with a knock and a lower
+  note; on the ice a bright ring snapping round the floe (and the throw, now 0.2 s). The stand is relaid on
+  the touch, not at the next drawing. Playtest (`icejam-check playtest --feel-only`, kit branch
+  claude/project-thread-9fxvx0): all four first touches answer, at 17, 100, 100 and 17 ms (was 517 ms and
+  three never); sound answers 1.44, 0.25, 0.25, 0.96 (was 0); 22–32% of the screen moving each of the
+  first 10 s.
+- Demo: "The Lena's ice jams in May. Tap the floe the dark lines meet in.", its ghost on the floe that
+  holds the jam (it is there from the first second; failing that, the pan coming down, never open water).
+- Rules, 40 words: "In May the Lena's ice jams at Yakutsk; the water climbs toward town." / "The push runs
+  along the dark lines." / "Tap the floe they meet in." / "Three bundles of dynamite." / "The rules are
+  above: what if you switch one off?"
+- Fixed on the way: after a blast the lines could be drawn between the wrong floes for a frame (the
+  contacts named floes by places the blast had moved), showing as long black strokes across the river.
+
+Left open (the maker's look at the new film): later springs (thicker ice) still often need a second charge
+as the broken pan's pieces lodge again, which reads as "it didn't work" the first time; the aground pans
+are told from the one in the gap by their lines and their place, which a newcomer may not see on the first
+go; no fresh critic has seen this build (the thread runs it).

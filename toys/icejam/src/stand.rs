@@ -193,7 +193,7 @@ impl Stand {
             self.moved = moved;
         }
         // (a small piece's edge is lost at phone size: only the bigger ones show it)
-        if look.rim && lift >= 0.5 && pts.len() >= 14 {
+        if look.rim && lift >= 0.2 && pts.len() >= 10 {
             let base = self.rim(&pts, origin, turn, look);
             self.idx.extend(tri.iter().map(|i| i + base));
         }
@@ -203,30 +203,26 @@ impl Stand {
         self.work = pts;
     }
 
-    /// The cut edge of a lifted piece: under it, the same outline a little larger and moved toward the
-    /// lamps, in the paper's pale core (no dye), so a hairline of it shows along the lit edges as the
-    /// edge of a thick sheet does under the camera.
+    /// The torn edge of a lifted piece: under it, the same outline a little larger, pushed out by an
+    /// uneven amount corner to corner and toward the lamps, in the paper's pale core (no dye), so a
+    /// ragged white margin of fibres shows round it as round a sheet torn rather than cut.
     fn rim(&mut self, pts: &[[f32; 2]], origin: [f32; 2], turn: f32, look: Look) -> u32 {
         let n = pts.len();
         let out = if area(pts) > 0.0 { 1.0 } else { -1.0 };
-        let (grow, toward) = (0.55 * self.ppp, -0.6 * self.ppp);
+        let toward = -0.45 * self.ppp;
         self.moved.clear();
         for i in 0..n {
             let (a, b) = (pts[(i + n - 1) % n], pts[(i + 1) % n]);
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
             let l = dx.hypot(dy).max(1e-4);
             let (nx, ny) = (dy / l * out, -dx / l * out);
+            let grow = (0.5 + 1.9 * hash(look.seed + 3.1, i as f32).powi(2)) * self.ppp;
             let p = pts[i];
             self.moved
                 .push([p[0] + nx * grow + toward, p[1] + ny * grow + toward]);
         }
         let moved = std::mem::take(&mut self.moved);
-        let mut core = look;
-        core.tone = (look.tone + 0.3).clamp(0.82, 0.97);
-        core.dye = Dye::None;
-        core.ink = Ink::None;
-        core.sheen = 0.0;
-        let base = self.lay(&moved, origin, turn, core, 1.0);
+        let base = self.lay(&moved, origin, turn, core(look), 1.0);
         self.moved = moved;
         base
     }
@@ -272,6 +268,19 @@ impl Stand {
             let moved = std::mem::take(&mut self.moved);
             let base = self.lay(&moved, origin, 0.0, look, 0.26);
             quads(base, &mut self.sidx);
+            self.moved = moved;
+        }
+        if look.rim && lift > 0.0 {
+            // its torn edges: a ragged white margin of the paper's core showing along both sides
+            self.moved.clear();
+            for (i, p) in pts.iter().enumerate() {
+                let side = if i < n { -1.0 } else { 1.0 };
+                let grow = (0.5 + 1.9 * hash(look.seed + 5.3, i as f32).powi(2)) * self.ppp;
+                self.moved.push([p[0] + side * grow, p[1] - 0.3 * self.ppp]);
+            }
+            let moved = std::mem::take(&mut self.moved);
+            let base = self.lay(&moved, origin, 0.0, core(look), 1.0);
+            quads(base, &mut self.idx);
             self.moved = moved;
         }
         let base = self.lay(&pts, origin, 0.0, look, 1.0);
@@ -346,6 +355,17 @@ impl Stand {
             });
         }
         base
+    }
+}
+
+/// A sheet's pale core, where it is torn: undyed, uninked, lighter than its face.
+fn core(look: Look) -> Look {
+    Look {
+        tone: (look.tone + 0.3).clamp(0.82, 0.97),
+        ink: Ink::None,
+        dye: Dye::None,
+        sheen: 0.0,
+        ..look
     }
 }
 

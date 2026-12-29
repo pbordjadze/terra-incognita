@@ -2,7 +2,7 @@
 //! cut in bands, the river's sheet (slid down under the camera as the current runs), the island and its
 //! shoal, the flood, the floes and their pressure ridges, then what stands up off the map (`town.rs`).
 
-use crate::go::Go;
+use crate::go::{Go, Ground, MARK_S};
 use crate::ice::FLOW;
 use crate::stand::{bar, blob, hash, Dye, Ink, Look, Stand};
 use crate::town::{standing, star, water_look};
@@ -43,6 +43,7 @@ pub fn lay(stand: &mut Stand, go: &Go, v: View, t: f32, s: &mut Scratch) {
     floes(stand, go, v, s);
     stand.layer();
     ridges(stand, go, v);
+    marks(stand, go, v, s);
     stand.layer();
     standing(stand, go, v, s);
     stand.layer();
@@ -141,14 +142,14 @@ fn land(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
         v,
         &mut s.a,
         &mut s.b,
-        |y| r.left_at(y) - r.slope * (go.level_at(y).max(wet * smooth_at(go, y))),
+        |y| r.left_at(y) - r.up_bank(go.level_at(y).max(wet * smooth_at(go, y))),
         |y| r.left_at(y) + 0.004,
     );
     stand.ribbon(
         &s.a,
         &s.b,
         [0.0, 0.0],
-        Look::new(0.36, Ink::None, Dye::Bank, 8.0).wet(0.6).flat(),
+        Look::new(0.3, Ink::Hatch, Dye::Bank, 8.0).wet(1.0).flat(),
         0.0,
     );
 }
@@ -215,21 +216,21 @@ fn water(stand: &mut Stand, go: &Go, v: View, t: f32, s: &mut Scratch) {
         v,
         &mut s.a,
         &mut s.b,
-        |y| r.left_at(y) - go.level_at(y) * r.slope,
+        |y| r.left_at(y) - r.up_bank(go.level_at(y)),
         |y| r.right_at(y) + go.level_at(y) * r.slope_right,
     );
     // the painted sheet slides down under the camera with the current (a pan of the stand's background)
     let run = (t * FLOW * 0.8 * go.surge.min(2.5) * v.u) % (900.0 * v.ppp);
     stand.ribbon(&s.a, &s.b, [0.0, -run], water_look(9.0), 0.0);
     // the water's edge as it climbs the bank: a broken line of white foam and slush
-    let edge = |y: f32| r.left_at(y) - go.level_at(y) * r.slope;
+    let edge = |y: f32| r.left_at(y) - r.up_bank(go.level_at(y));
     edges(
         go,
         v,
         &mut s.a,
         &mut s.b,
-        |y| edge(y) - 0.003,
-        |y| edge(y) + 0.006,
+        |y| edge(y) - 0.005,
+        |y| edge(y) + 0.009,
     );
     if go.flood_r <= 0.0 {
         let foam = Look::new(0.95, Ink::Ripple, Dye::Ice, 10.0).flat();
@@ -397,8 +398,13 @@ fn floes(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
 /// lines meet in the floe that holds the jam.
 fn ridges(stand: &mut Stand, go: &Go, v: View) {
     // only the contacts carrying a good share of the strongest: the chains, not every touch in the pile
-    let most = go.ice.contacts.iter().map(|c| c.force).fold(0.0, f32::max);
-    let floor = RIDGE.max(0.3 * most);
+    let floor = go.line_floor();
+    let most = go
+        .ice
+        .contacts
+        .iter()
+        .map(|c| c.force)
+        .fold(floor, f32::max);
     for c in &go.ice.contacts {
         if c.force < floor {
             continue;
@@ -451,5 +457,71 @@ fn rubble(stand: &mut Stand, v: View, c: &crate::ice::Contact, k: f32, seed: f32
             Look::new(tone, Ink::None, Dye::None, seed + j as f32).flat(),
             0.7,
         );
+    }
+}
+
+/// Each touch's mark, cut at once: on the water a broken ring of foam spreading ("not there"), on the
+/// ice a bright ring snapping tight round the floe ("this one"), on the land a puff of dust.
+fn marks(stand: &mut Stand, go: &Go, v: View, s: &mut Scratch) {
+    for (k, (p, age, on)) in go.marks.iter().enumerate() {
+        let c = v.px(*p);
+        let u = (age / MARK_S).clamp(0.0, 1.0);
+        let seed = 200.0 + k as f32 + p[0] * 31.0;
+        let (r, w, n, tone) = match on {
+            Ground::Water => ((0.02 + 0.1 * u.sqrt()) * v.u, 4.5 * (1.0 - u), 16, 0.97),
+            Ground::Ice => {
+                let f = go.ice.at(*p, 0.01).map_or(0.03, |i| go.ice.floes[i].r);
+                (
+                    (f + 0.012 + 0.04 * (1.0 - u).powi(2)) * v.u,
+                    4.5 * (1.0 - u),
+                    18,
+                    0.98,
+                )
+            }
+            Ground::Land => ((0.015 + 0.06 * u.sqrt()) * v.u, 5.0 * (1.0 - u), 10, 0.12),
+        };
+        if w * v.ppp < 0.4 * v.ppp {
+            continue;
+        }
+        // under the ring, what the finger stirred: a splash of paler water, or a puff of dust
+        let fade = (1.0 - u).powi(2);
+        let (puff, puff_look) = match on {
+            Ground::Water => (
+                (0.03 + 0.05 * u.sqrt()) * v.u * fade.sqrt(),
+                Look::new(0.62, Ink::Ripple, Dye::River, seed)
+                    .wet(1.0)
+                    .flat(),
+            ),
+            Ground::Land => (
+                (0.03 + 0.05 * u.sqrt()) * v.u * fade.sqrt(),
+                Look::new(0.55, Ink::Dots, Dye::Earth, seed),
+            ),
+            Ground::Ice => (0.0, Look::new(0.98, Ink::None, Dye::Ice, seed).flat()),
+        };
+        if puff > 2.0 * v.ppp {
+            blob(c, puff, 14, seed, seed, 0.6, &mut s.a);
+            stand.piece(&s.a, c, 0.0, puff_look, 0.6);
+        }
+        for j in 0..n {
+            // a dash of the ring, every other gap a little wider (torn bits of foam or dust)
+            let a0 = std::f32::consts::TAU * (j as f32 + 0.15 * hash(seed, j as f32)) / n as f32;
+            let a1 =
+                a0 + std::f32::consts::TAU / n as f32 * (0.55 + 0.2 * hash(seed + 1.0, j as f32));
+            let rr = r * (0.92 + 0.16 * hash(seed + 2.0, j as f32));
+            let q0 = [c[0] + a0.cos() * rr, c[1] + a0.sin() * rr];
+            let q1 = [c[0] + a1.cos() * rr, c[1] + a1.sin() * rr];
+            let dye = if matches!(on, Ground::Land) {
+                Dye::Earth
+            } else {
+                Dye::Ice
+            };
+            stand.piece(
+                &bar(q0, q1, w * v.ppp),
+                q0,
+                0.0,
+                Look::new(tone, Ink::None, dye, seed + j as f32).flat(),
+                1.2,
+            );
+        }
     }
 }

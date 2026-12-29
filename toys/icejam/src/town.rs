@@ -209,7 +209,7 @@ fn wet_foot(stand: &mut Stand, v: View, at: [f32; 2], half: [f32; 2], depth: f32
 fn post(stand: &mut Stand, go: &Go, v: View, st: [f32; 2], k: usize) {
     let r = &go.river;
     let (y, up) = (st[0], st[1]);
-    let f = v.px([r.left_at(y) - r.slope * up, y]);
+    let f = v.px([r.left_at(y) - r.up_bank(up), y]);
     let hp = 0.1 * v.u;
     let w = 5.0 * v.ppp;
     let seed = 40.0 + k as f32;

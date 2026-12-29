@@ -20,8 +20,9 @@ const MU_BANK: f32 = 0.25;
 const ITERATIONS: usize = 10;
 /// The smallest piece the ice breaks into: below it, brash that the current carries off.
 pub const BRASH: f32 = 0.012;
-/// One floe in so many is a field.
-const FIELD_EVERY: u32 = 48;
+/// Loose floes in a wave, after its pans, and seconds from one wave's start to the next's.
+pub const WAVE_LOOSE: u32 = 26;
+pub const WAVE_S: f32 = 12.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Floe {
@@ -42,6 +43,11 @@ pub struct Floe {
     pub still: f32,
     /// Carried over the crest into the village by a flood: out of the river.
     pub stranded: bool,
+    /// One of a wave's pans, the big sheets that lodge.
+    pub pan: bool,
+    /// Aground on the shallows by a bank: it doesn't move, and the ice behind it presses on it as on the
+    /// shore, but it holds nothing at the narrows.
+    pub grounded: bool,
     /// Seconds since it was made (a piece of a cracked floe flies apart for a moment).
     pub age: f32,
 }
@@ -49,6 +55,14 @@ pub struct Floe {
 impl Floe {
     fn mass(&self) -> f32 {
         self.r * self.r * (0.6 + 0.8 * self.thick)
+    }
+    /// One over its mass: none, aground (it can't be moved).
+    fn give(&self) -> f32 {
+        if self.grounded {
+            0.0
+        } else {
+            1.0 / self.mass()
+        }
     }
 }
 
@@ -75,13 +89,18 @@ pub struct Rules {
     pub current: bool,
 }
 
+#[derive(Clone)]
 pub struct Ice {
     pub floes: Vec<Floe>,
     pub contacts: Vec<Contact>,
-    /// The ice still to come down this spring.
+    /// The loose floes still to come in this wave, its pans still to come, the waves after it.
     pub to_come: u32,
+    pub pans: u32,
+    pub waves: u32,
+    /// Seconds since this wave began.
+    wave_t: f32,
     spawn_t: f32,
-    /// Floes placed this spring (every so many is a field).
+    /// Floes placed this spring.
     placed: u32,
     rng: Rng,
     /// Grinding: how much ice slid on ice this step (for the ear), and the strongest new pressure.
@@ -103,6 +122,9 @@ impl Ice {
             floes: Vec::with_capacity(MAX_FLOES),
             contacts: Vec::with_capacity(MAX_FLOES * 8),
             to_come: 0,
+            pans: 0,
+            waves: 0,
+            wave_t: 0.0,
             spawn_t: 0.0,
             placed: 0,
             rng: Rng::new(seed ^ 0x00a1_1ce5),
@@ -111,39 +133,132 @@ impl Ice {
         }
     }
 
-    /// The spring's ice: `supply` floes to come, and the river already drifting from the top down to just
-    /// above the narrows when `opening` (a go is under way from its first second).
+    /// The spring's ice: its waves to come, each a run of pans (the big sheets that lodge) and then the
+    /// loose drift behind them; and when `opening`, the first wave already arrived, its pans at the
+    /// narrows and the drift packed behind them up the reach (a go is under way from its first second).
     pub fn spring(&mut self, river: &River, seed: u32, opening: bool) {
         self.floes.clear();
         self.contacts.clear();
         self.rng = Rng::new(seed ^ 0x00a1_1ce5);
-        self.to_come = river.hard.supply;
+        self.waves = river.hard.waves;
+        self.pans = 0;
+        self.to_come = 0;
         self.spawn_t = 0.0;
+        self.wave_t = 0.0;
         self.placed = 0;
-        if opening {
-            let mut tries = 0;
-            let top = river.narrows - 0.12;
-            while self.to_come > 0 && tries < 900 {
-                tries += 1;
-                // thicker toward the narrows: the head of the drift is already arriving there
-                let u = self.rng.unit().sqrt();
-                let y = -0.05 + (top + 0.05) * u;
-                if self.try_place(river, y) {
-                    self.to_come -= 1;
-                }
-                if self.floes.len() as u32 > river.hard.supply * 2 / 5 {
-                    break;
-                }
+        self.aground(river);
+        if !opening {
+            self.next_wave(river);
+            return;
+        }
+        self.waves -= 1;
+        let n = river.narrows;
+        // the first wave's pans just above the gap, and more above them, the current bringing them on
+        let pans = river.hard.pans;
+        for _ in 0..pans * 8 {
+            if self.pans_placed() >= pans {
+                break;
             }
+            // coming into the gap, about to lodge
+            let y = n - self.rng.range(0.16, 0.24);
+            self.try_place(river, y, true);
+        }
+        let mut tries = 0;
+        let mut loose = 0;
+        while loose < WAVE_LOOSE + 14 && tries < 900 {
+            tries += 1;
+            // thicker toward the narrows: the head of the drift is already arriving there
+            let u = self.rng.unit().sqrt();
+            let y = -0.05 + (n - 0.12 + 0.05) * u;
+            if self.try_place(river, y, false) {
+                loose += 1;
+            }
+        }
+        // the next wave already starting in at the top, so it comes to the gap soon after this one goes
+        self.wave_t = WAVE_S - 1.0;
+    }
+
+    fn pans_placed(&self) -> u32 {
+        self.floes.iter().filter(|f| f.pan && !f.grounded).count() as u32
+    }
+
+    /// Pans of an earlier drift left aground on the shallows above the narrows, as big as the ones that
+    /// lodge: the ice behind piles on them, but they hold nothing back at the gap.
+    fn aground(&mut self, river: &River) {
+        let n = river.narrows;
+        let flip = self.rng.unit() < 0.5;
+        for k in 0..river.hard.aground {
+            // as big as the biggest that lodge, or bigger: its size says nothing of what holds the jam
+            let r = river.field_r[1] * self.rng.range(0.98, 1.1);
+            // one on the village's shallows, one by the far bank above the shoal
+            let (y, x) = if k.is_multiple_of(2) != flip {
+                let y = n - self.rng.range(0.3, 0.34);
+                (y, river.left_at(y) - r * 0.15)
+            } else {
+                let y = n - self.rng.range(0.5, 0.6);
+                (y, river.right_at(y) + r * 0.15)
+            };
+            if self
+                .floes
+                .iter()
+                .any(|f| f.grounded && (f.p[1] - y).abs() < 0.3)
+            {
+                continue;
+            }
+            self.floes.push(Floe {
+                p: [x, y],
+                v: [0.0, 0.0],
+                r,
+                turn: self.rng.range(0.0, std::f32::consts::TAU),
+                spin: 0.0,
+                seed: self.rng.unit() * 100.0,
+                thick: river.hard.thick * self.rng.range(0.7, 1.0),
+                load: 0.0,
+                shown_load: 0.0,
+                still: 10.0,
+                stranded: false,
+                age: 10.0,
+                pan: true,
+                grounded: true,
+            });
         }
     }
 
-    /// The floes a save held: (x, y, radius, thickness) each, kept to the river and its sizes.
-    pub fn place(&mut self, river: &River, floes: &[[f32; 4]]) {
+    /// The next wave starts in at the top: its pans first, then its loose drift.
+    fn next_wave(&mut self, river: &River) {
+        if self.waves == 0 {
+            return;
+        }
+        self.waves -= 1;
+        self.pans = river.hard.pans;
+        self.to_come = WAVE_LOOSE;
+        self.wave_t = 0.0;
+    }
+
+    /// Pans still to come this spring (in waves not yet in, and the wave coming in now).
+    pub fn pans_to_come(&self, river: &River) -> u32 {
+        self.pans + self.waves * river.hard.pans
+    }
+
+    /// No more ice this spring.
+    pub fn stop(&mut self) {
+        self.waves = 0;
+        self.pans = 0;
+        self.to_come = 0;
+    }
+
+    /// Ice still to come down this spring.
+    pub fn more_to_come(&self) -> bool {
+        self.waves > 0 || self.pans > 0 || self.to_come > 0
+    }
+
+    /// The floes a save held: (x, y, radius, thickness, aground) each, kept to the river and its sizes.
+    pub fn place(&mut self, river: &River, floes: &[[f32; 5]]) {
         self.floes.clear();
         let [w, h] = river.size;
         for f in floes.iter().take(MAX_FLOES) {
-            let r = f[2].clamp(BRASH * 0.5, river.field_r[1].max(river.floe_r[1]));
+            let r = f[2].clamp(BRASH * 0.5, 1.1 * river.field_r[1].max(river.floe_r[1]));
+            let grounded = f[4] > 0.5;
             let p = [f[0].clamp(-0.2, w + 0.2), f[1].clamp(-0.5, h + 0.1)];
             self.floes.push(Floe {
                 p,
@@ -158,17 +273,17 @@ impl Ice {
                 still: 2.0,
                 stranded: false,
                 age: 10.0,
+                pan: f[2] > 1.5 * river.floe_r[1],
+                grounded,
             });
         }
-        self.to_come = self.to_come.saturating_sub(self.floes.len() as u32 / 2);
     }
 
-    fn try_place(&mut self, river: &River, y: f32) -> bool {
+    fn try_place(&mut self, river: &River, y: f32, pan: bool) -> bool {
         let [r0, r1] = river.floe_r;
-        // now and then a field: a sheet of ice far bigger than the drift's floes, the kind that lodges
-        // across a gap and holds everything behind it
-        let field = self.placed % FIELD_EVERY == 2 && self.placed + 20 < river.hard.supply;
-        let r = if field {
+        // a pan: a sheet of ice far bigger than the drift's floes, the kind that lodges across a gap
+        // with another and holds everything behind it
+        let r = if pan {
             self.rng.range(river.field_r[0], river.field_r[1])
         } else {
             self.rng.range(r0, r1)
@@ -200,6 +315,8 @@ impl Ice {
             still: 0.0,
             stranded: false,
             age: 10.0,
+            pan,
+            grounded: false,
         });
         true
     }
@@ -233,7 +350,7 @@ impl Ice {
     /// One step of `dt` seconds.
     pub fn step(&mut self, river: &River, rules: Rules, surge: f32, dt: f32) {
         self.feed(river, dt);
-        for f in self.floes.iter_mut().filter(|f| !f.stranded) {
+        for f in self.floes.iter_mut().filter(|f| !f.stranded && !f.grounded) {
             if rules.current {
                 let u = Ice::current(river, f.p, surge);
                 let k = (dt / TAU).min(1.0);
@@ -293,9 +410,13 @@ impl Ice {
             .retain(|f| f.stranded || (f.p[1] < h + 0.2 && f.p[1] > -1.5 && f.r >= BRASH * 0.5));
     }
 
-    /// New floes come in at the top while the spring has ice to bring and there is room.
+    /// New floes come in at the top: a wave's pans, then its drift; a new wave every so often.
     fn feed(&mut self, river: &River, dt: f32) {
-        if self.to_come == 0 {
+        self.wave_t += dt;
+        if self.wave_t > WAVE_S && self.pans == 0 && self.to_come == 0 {
+            self.next_wave(river);
+        }
+        if self.pans == 0 && self.to_come == 0 {
             return;
         }
         self.spawn_t += dt;
@@ -304,10 +425,15 @@ impl Ice {
             return;
         }
         self.spawn_t = 0.0;
+        let pan = self.pans > 0;
         for _ in 0..4 {
-            let y = self.rng.range(-0.12, -0.06);
-            if self.try_place(river, y) {
-                self.to_come -= 1;
+            let y = self.rng.range(-0.12, -0.06) - if pan { 0.06 } else { 0.0 };
+            if self.try_place(river, y, pan) {
+                if pan {
+                    self.pans -= 1;
+                } else {
+                    self.to_come -= 1;
+                }
                 return;
             }
         }
@@ -410,9 +536,9 @@ impl Ice {
             for k in 0..self.contacts.len() {
                 let c = self.contacts[k];
                 let a = self.floes[c.a];
-                let ia = 1.0 / a.mass();
+                let ia = a.give();
                 let (vb, ib) = match c.b {
-                    Some(b) => (self.floes[b].v, 1.0 / self.floes[b].mass()),
+                    Some(b) => (self.floes[b].v, self.floes[b].give()),
                     None => ([0.0, 0.0], 0.0),
                 };
                 // the wall's normal points into the floe: as if the wall were a and the floe b
@@ -423,6 +549,9 @@ impl Ice {
                 let vn = dot(rel, c.n);
                 let bias = 0.25 * (c.depth - 0.002).max(0.0) / dt;
                 let m = ia + ib;
+                if m <= 0.0 {
+                    continue;
+                }
                 let jn = -(vn - bias) / m;
                 let jn_new = (c.jn + jn).max(0.0);
                 let djn = jn_new - c.jn;
@@ -471,10 +600,12 @@ impl Ice {
         let Some(f) = self.floes.get(i).copied() else {
             return 0;
         };
-        let k = 0.4 + 0.18 * f.thick;
+        let k = 0.34 + 0.12 * f.thick;
         let r = f.r * k;
         let count = ((1.0 / (k * k)) * 0.8).round().clamp(2.0, 6.0) as usize;
         self.floes.swap_remove(i);
+        // the contacts named floes by their places in the list, which this changes: found afresh next step
+        self.contacts.clear();
         if r < BRASH {
             return 0;
         }
@@ -499,6 +630,8 @@ impl Ice {
                 still: 0.0,
                 stranded: false,
                 age: 0.0,
+                pan: false,
+                grounded: false,
             });
             made += 1;
         }
@@ -511,7 +644,7 @@ impl Ice {
         let y = river.narrows;
         let mut area = 0.0;
         let mut moving = 0.0;
-        for f in self.floes.iter().filter(|f| !f.stranded) {
+        for f in self.floes.iter().filter(|f| !f.stranded && !f.grounded) {
             if f.p[1] > y - 0.3 && f.p[1] < y + 0.03 {
                 let a = f.r * f.r;
                 area += a;
