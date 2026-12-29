@@ -44,4 +44,7 @@ What the maker did for round 2:
 5. The match won: the loser walks off and stays gone, the birds of both halves fly up and circle the winner's
    head, two rows of flowers open in its grass, the sun's ring of dots turns to its coat, the horns' cadence.
 6. Before a match and while it counts in, each half shows a ring of its bull's coloured dots where the thumb
-   goes, turning slowly. Words: the museum now says 1968, as the card does.
+   goes, turning slowly. Words: the museum now says 1968, as the card does. A plan of a whole match the
+   bulls fight alone (`plans/won.json`) shows the match's end.
+
+Ready for critic round 2.
