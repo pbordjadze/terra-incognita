@@ -39,12 +39,12 @@ sashay across the red sand." Vivy Travel (https://www.vivytravel.com/parks/beren
 shaded environment dominated by ancient tamarind trees".
 
 **What is drawn, not measured.** The stride (1.0–1.3 m, the crossing split into even bounds), the bound's time (under half a
-second, a fifth of it on the ground) and arc (30 cm), the troop of five with one infant at its mother's chest, each one's own
+second, a fifth of it on the ground) and arc (30 cm), the troop of four with one infant at its mother's chest, each one's own
 pair of buttressed trunks (thickness, lean and place drawn, not surveyed), their crossing one after another
 (under a second and a half apart, the nearest leading every other time, a rest of under a second between
-crossings so the sand is not empty long) led by the one nearest the tap, the alarm sending every
+crossings so the sand is not empty long) a tap sending the one nearest it at once, the alarm sending every
 one up high at once and their coming down 2.5 s after the danger has gone, the poses' joint angles, and
-the scene's layout (a track through the open sand, the far wall of trees at 28 m, the camera 2.4 m up as from a bank), and the footprints each landing leaves, fading over 40 s. With "Legs longer than
+the scene's layout (a track through the open sand, the far wall of trees at 40 m, the camera 1.6 m up, the nearest crossing passing 1.6 m in front of it, its bounds half as long so they read across the picture), and the footprints each landing leaves, fading over 40 s. With "Legs longer than
 arms" off they shuffle on all fours, rump high, as their proportions would force; with "Arms up for
 balance" off they sway off true at each landing: both are what-ifs, not observations.
 
@@ -71,18 +71,20 @@ motion photographed it.
   "sensitive only to blue (and ultraviolet) light"; orthochromatic sensitising goes back to Vogel in 1873.
 
 **As built** (`plate.wgsl`): each picture is a fresh instantaneous exposure of the scene (no motion blur) on
-an emulsion that sees mostly blue: the sky and the white fur burn white, the red sand prints mid-grey, the
-leaves and the brown crowns dark. It is printed hard as a positive, warm black, with a new grain each
-picture. The pictures come round on a disc of 24, each from its own camera of the row: each has its own
-small misregistration, density and lens fall-off, and each plate of the disc its own dust and hair, which
-come round again every 24 pictures. The light behind is a spiral tube seen faintly through milk glass, its
-coils a slow spiral of brightness; each picture flashes up with its spark and fades a little before the
-next; the milk glass spreads the highlights a little; the window's edge darkens the frame.
+an emulsion that sees mostly blue: the sky burns white, the white fur prints pale but held below burning
+out so its lit and shaded sides both show, the red sand prints dark, the leaves and the brown crowns darker.
+It is printed hard as a positive, warm brown-black to cream, with a new grain each picture and a slow
+unevenness in the hand-poured emulsion. The pictures come round on a disc of 24, each from its own camera of
+the row: each has its own small misregistration, density and lens fall-off, and each plate of the disc its
+own dust and hair, which come round again every 24 pictures. The plate is seen through the machine's window
+in a black mask with rounded corners, cut by hand, as lantern plates were masked. The light behind is a
+spiral tube seen faintly through milk glass; each picture's spark shows in the light it spills round the
+plate's edge into the dark of the machine and in the tube's coils, while the picture itself brightens by only
+a few per cent: a full flash and dark between, fifteen times a second, would be a photosensitive hazard.
 
 **What is invented.** The rate: 15 pictures a second, half the wheel's (to keep the phone cool; 2 a second
 with Reduce Motion). The exact spectral weighting (0.04 red, 0.20 green, 0.76 blue), the print's curve, the
-grain's size, the discharge's faint violet-rose tint in the highlights (air in a Geissler tube glows pink to
-violet; the tube's gas is not recorded), and the coil's pattern on the glass. Anschütz photographed horses,
+grain's size, the warm tone of the positive and its mask (not documented for the Schnellseher's plates), and the coil's pattern on the glass. Anschütz photographed horses,
 storks and zoo animals, never a sifaka.
 
 ## The sound

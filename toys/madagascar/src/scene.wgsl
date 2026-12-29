@@ -1,5 +1,5 @@
 // The scene behind the trees, in its natural colours (the plate makes the photograph of it): a bright sky,
-// the gallery forest's far wall of leaves at about 28 m, and the open red sand in the low sun, a sandy track
+// the gallery forest's far wall of leaves at about 40 m, and the open red sand in the low sun, a sandy track
 // running away from us, dappled under the trees at the sides, littered with tamarind leaves and pods.
 // p0: horizon (px), lens (px a metre at 1 m), eye height (m), centre x (px). p1: pixels a point.
 
@@ -17,10 +17,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let k = u.p1.x;
   let sky_top = vec3<f32>(0.58, 0.72, 0.92);
   let sky_low = vec3<f32>(0.82, 0.86, 0.90);
-  // the far wall of the forest, 28 m off: its top a ragged line of crowns 11-16 m up
-  let zf = 28.0;
+  // the far wall of the forest, 40 m off: its top a ragged line of crowns 6-10 m up
+  let zf = 40.0;
   let xw = (px.x - cx) * zf / f;
-  let top_h = 11.0 + 4.5 * fbm(vec2<f32>(xw * 0.18, 3.0)) + 1.5 * noise2(vec2<f32>(xw * 0.9, 7.0));
+  let top_h = 6.0 + 3.5 * fbm(vec2<f32>(xw * 0.18, 3.0)) + 1.5 * noise2(vec2<f32>(xw * 0.9, 7.0));
   let wall_top = hor - f * (top_h - eye) / zf;
   if (px.y < hor) {
     let sky = mix(sky_top, sky_low, clamp(px.y / max(hor, 1.0), 0.0, 1.0));
@@ -50,17 +50,17 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let g = vec2<f32>(x, z);
   // red sand, rippled and trodden
   let grain = fbm(g * vec2<f32>(3.0, 3.0));
-  var sand = mix(vec3<f32>(0.70, 0.44, 0.30), vec3<f32>(0.82, 0.55, 0.39), grain);
+  var sand = mix(vec3<f32>(0.68, 0.40, 0.21), vec3<f32>(0.80, 0.50, 0.29), grain);
   // the track: paler, two wheel ruts, running away from us a little off centre
   let tx = x - 0.25 - 0.08 * z;
   let track = 1.0 - smoothstep(1.1, 1.6, abs(tx));
-  sand = mix(sand, vec3<f32>(0.86, 0.66, 0.50), track * 0.55);
+  sand = mix(sand, vec3<f32>(0.84, 0.62, 0.40), track * 0.55);
   let rut = (1.0 - smoothstep(0.05, 0.16, abs(abs(tx) - 0.62))) * track;
   sand = mix(sand, sand * 0.78, rut * (0.6 + 0.4 * noise2(g * 4.0)));
   // dappled shade under the crowns at the sides, deeper further from the track
   let side = smoothstep(0.30 * z + 0.2, 0.30 * z + 1.6, abs(x));
   let dapple = smoothstep(0.42, 0.58, fbm(g * 0.9 + vec2<f32>(3.0, 0.0)));
-  let shade = max(side * (0.35 + 0.65 * dapple), smoothstep(16.0, 26.0, z) * 0.85);
+  let shade = max(side * (0.35 + 0.65 * dapple), smoothstep(26.0, 38.0, z) * 0.85);
   sand = sand * (1.0 - 0.62 * shade);
   // fallen leaves and pods, dark specks thicker under the trees
   let cell = floor(g * 9.0);
@@ -68,9 +68,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   if (h > 0.985 - 0.02 * side) {
     let o = (vec2<f32>(hash2(cell + 3.1), hash2(cell + 7.7)) + cell) / 9.0;
     let d = length((g - o) * vec2<f32>(1.0, 1.8));
-    if (d < 0.012 + 0.01 * hash2(cell + 1.0)) { sand = sand * 0.6; }
+    if (d < 0.006 + 0.006 * hash2(cell + 1.0)) { sand = sand * 0.7; }
   }
   // the air's haze toward the far wall
-  sand = mix(sand, vec3<f32>(0.55, 0.52, 0.48), smoothstep(10.0, 28.0, z) * 0.35);
+  sand = mix(sand, vec3<f32>(0.55, 0.52, 0.48), smoothstep(12.0, 40.0, z) * 0.35);
   return vec4<f32>(sand, 1.0);
 }

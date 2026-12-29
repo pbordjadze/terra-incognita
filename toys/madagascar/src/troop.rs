@@ -1,4 +1,4 @@
-//! The troop: five Verreaux's sifakas (and one infant riding its mother) in the gallery forest at Berenty,
+//! The troop: four Verreaux's sifakas (and one infant riding its mother) in the gallery forest at Berenty,
 //! each with a trunk of its own on either side of a strip of open red sand. Trees there stand apart, so to
 //! go from one side to the other they come down and cross the open ground on their hind legs, in sideways
 //! bounds with their arms held up for balance, and leap back onto a trunk on the far side.
@@ -20,8 +20,9 @@ pub const ARMS: usize = 1;
 pub const CLIMB: usize = 2;
 
 /// Each sifaka's crossing line, metres from the camera: its own two trunks stand at this depth.
-pub const LANES: [f32; 5] = [2.4, 3.4, 4.3, 5.2, 6.3];
-pub const N: usize = 5;
+/// The nearest crosses just in front of us, its trunks at the picture's edges, large in the lower picture.
+pub const LANES: [f32; 4] = [1.55, 2.7, 4.1, 6.0];
+pub const N: usize = 4;
 /// The pelvis's height over the ground, crouched and stretched (metres, at size 1).
 pub const CROUCH: f32 = 0.14;
 pub const STAND: f32 = 0.30;
@@ -43,17 +44,28 @@ pub fn lane_trunk(lane: usize, side: usize) -> Trunk {
     let z = LANES[l];
     let s = if side == 0 { -1.0 } else { 1.0 };
     // each lane's trunks at their own place across the picture, so the forest is not a wall of pillars
+    // (the screen x of a trunk is set by x / z alone); the nearest pair at the picture's very edges
     let k = if side == 0 {
-        [0.38, 0.24, 0.30, 0.14, 0.08][l]
+        [0.52, 0.46, 0.30, 0.20][l]
     } else {
-        [0.40, 0.24, 0.12, 0.31, 0.18][l]
+        [0.50, 0.36, 0.43, 0.24][l]
     };
     Trunk {
         x: s * k * z,
         z: z + 0.15,
-        r: [0.12, 0.10, 0.15, 0.13, 0.18][l] + if side == 0 { 0.02 } else { 0.0 },
-        lean: s * [0.03, -0.02, 0.05, 0.0, 0.04][l],
+        r: [0.17, 0.15, 0.13, 0.2][l] + if side == 0 { 0.02 } else { 0.0 },
+        lean: s * [0.10, -0.12, 0.20, -0.10][l] + [0.0, 0.05, 0.10, 0.04][l],
     }
+}
+
+/// Where a sifaka clings on a trunk at height `h`: on its face toward us, a little round toward the sand.
+pub fn cling_at(tr: &Trunk, h: f32) -> [f32; 3] {
+    let open = if tr.x < 0.0 { 1.0 } else { -1.0 };
+    [
+        tr.x + tr.lean * h + open * 0.45 * tr.r,
+        h,
+        tr.z - tr.r - 0.06,
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,8 +127,7 @@ pub struct Sifaka {
 
 impl Sifaka {
     fn new(lane: usize, side: usize, h: f32, size: f32) -> Sifaka {
-        let tr = lane_trunk(lane, side);
-        let p = [tr.x, h, tr.z - tr.r - 0.06];
+        let p = cling_at(&lane_trunk(lane, side), h);
         Sifaka {
             pos: p,
             from: p,
@@ -228,7 +239,7 @@ const FIGURE: [usize; 6] = [0, 2, 4, 3, 5, 7];
 
 impl Troop {
     pub fn new() -> Troop {
-        let sizes = [1.0, 0.97, 1.03, 0.82, 0.99];
+        let sizes = [1.0, 0.97, 1.03, 0.86];
         let mut s = [Sifaka::new(0, 0, 1.4, 1.0); N];
         for (lane, x) in s.iter_mut().enumerate() {
             *x = Sifaka::new(lane, 0, 1.0 + 0.15 * lane as f32, sizes[lane]);
@@ -261,7 +272,7 @@ impl Troop {
     pub fn open(&mut self) {
         self.cross(1, 0);
         // run it on a little, so the first picture already has one in the air and one coming down
-        for _ in 0..(2.1 / 0.02) as usize {
+        for _ in 0..(0.9 / 0.02) as usize {
             self.step(0.02);
         }
         self.heard = Heard::default();
@@ -305,8 +316,8 @@ impl Troop {
         let z = LANES[lane];
         let mut x = start[0];
         if a.kind == Kind::Cling || start[1] > 0.5 {
-            // down off the trunk, a little out from it
-            x = start[0] + dir * 0.4;
+            // down off the trunk, a little out from it (the nearest less: its trunks are at the edges)
+            x = start[0] + dir * if lane == 0 { 0.3 } else { 0.4 };
             a.push(Move {
                 to: [x, 0.0, z],
                 kind: Kind::Down,
@@ -314,7 +325,7 @@ impl Troop {
                 apex: 0.18,
             });
         }
-        let land = to.x - dir * 0.4;
+        let land = to.x - dir * if lane == 0 { 0.3 } else { 0.4 };
         let gap = (land - x) * dir;
         if gap > 0.05 {
             let (stride, dur, apex, kind) = if legs {
@@ -329,6 +340,8 @@ impl Troop {
             } else {
                 (0.42 + 0.08 * r[1], 0.46 + 0.05 * r[2], 0.05, Kind::Shuffle)
             };
+            // the nearest's crossing in two bounds or three, so each one reads across the picture
+            let stride = if lane == 0 { stride * 0.5 } else { stride };
             let n = (gap / stride).ceil().max(1.0) as usize;
             for i in 1..=n.min(PLAN - 3) {
                 let xi = x + dir * gap * i as f32 / n as f32;
@@ -346,7 +359,7 @@ impl Troop {
             0.9 + 0.7 * r[4]
         };
         a.push(Move {
-            to: [to.x, h, to.z - to.r - 0.06],
+            to: cling_at(&to, h),
             kind: Kind::Up,
             dur: 0.50 + 0.08 * r[5],
             apex: 0.35,
@@ -372,33 +385,52 @@ impl Troop {
         self.calm = 0.0;
     }
 
-    /// A tap: while a crossing is under way the next one waiting goes at once; otherwise the troop crosses,
-    /// led by the one whose lane is nearest the tap.
+    /// A tap: the one whose lane is nearest goes at once. Waiting its turn, it goes now; settled on a trunk,
+    /// it leads the troop across (or, the troop being under way, crosses back by itself); already out on the
+    /// sand, the next one waiting goes instead.
     pub fn tap(&mut self, near_lane: usize) {
-        if let Some(k) = (0..N)
-            .filter(|&k| self.s[k].wait > 0.05 && self.s[k].i < self.s[k].n)
-            .min_by(|&a, &b| self.s[a].wait.total_cmp(&self.s[b].wait))
-        {
-            let w = self.s[k].wait;
-            for x in self.s.iter_mut() {
-                if x.i < x.n {
-                    x.wait = (x.wait - w).max(0.0);
-                }
-            }
-            let call = &mut self.s[k];
-            call.look = call.dir;
-            self.heard
-                .pluck(FIGURE[0] + call.lane, 0.6, call.dir * -0.5);
+        let k = near_lane.min(N - 1);
+        let waiting = |a: &Sifaka| a.wait > 0.05 && a.i < a.n && a.kind == Kind::Cling;
+        if waiting(&self.s[k]) {
+            self.hurry(k);
             return;
         }
-        let side = 1 - self.majority();
-        self.cross(side, near_lane);
-        let lead = &self.s[near_lane.min(N - 1)];
-        self.heard.pluck(
-            FIGURE[0] + lead.lane,
-            0.7,
-            if side == 1 { -0.5 } else { 0.5 },
-        );
+        if !self.s[k].busy() {
+            if self.s.iter().any(Sifaka::busy) {
+                let side = 1 - self.s[k].side;
+                self.plan_cross(k, side, 0.0, false);
+            } else {
+                self.cross(1 - self.majority(), k);
+            }
+            let a = &self.s[k];
+            self.heard.pluck(
+                FIGURE[0] + a.tooth,
+                0.7,
+                if a.side == 1 { -0.5 } else { 0.5 },
+            );
+            return;
+        }
+        if let Some(j) = (0..N)
+            .filter(|&j| waiting(&self.s[j]))
+            .min_by(|&a, &b| self.s[a].wait.total_cmp(&self.s[b].wait))
+        {
+            self.hurry(j);
+        }
+    }
+
+    /// One waiting its turn goes now, and the rest after it move up as much.
+    fn hurry(&mut self, k: usize) {
+        let w = self.s[k].wait;
+        for x in self.s.iter_mut() {
+            if x.i < x.n && x.wait >= w {
+                x.wait = (x.wait - w).max(0.0);
+            }
+        }
+        self.s[k].wait = 0.0;
+        let a = &mut self.s[k];
+        a.look = a.dir;
+        let (tooth, pan) = (FIGURE[0] + a.tooth, a.dir * -0.5);
+        self.heard.pluck(tooth, 0.6, pan);
     }
 
     /// The side most of the troop is on (or going to).
@@ -431,11 +463,12 @@ impl Troop {
             } else {
                 // already on a trunk (or leaping onto one): up it, high
                 let p = if a.kind == Kind::Cling { a.pos } else { a.to };
+                let tr = lane_trunk(a.lane, a.side);
                 let a = &mut self.s[k];
                 a.clear_plan();
                 a.wait = 0.0;
                 a.push(Move {
-                    to: [p[0], (p[1] + 0.7).clamp(2.0, 2.4), p[2]],
+                    to: cling_at(&tr, (p[1] + 0.7).clamp(2.0, 2.4)),
                     kind: Kind::Climb,
                     dur: 0.55,
                     apex: 0.0,
@@ -526,10 +559,10 @@ impl Troop {
     fn come_down(&mut self) {
         for a in self.s.iter_mut() {
             if a.kind == Kind::Cling && a.pos[1] > 1.95 {
-                let p = a.pos;
+                let tr = lane_trunk(a.lane, a.side);
                 a.clear_plan();
                 a.push(Move {
-                    to: [p[0], 1.0 + 0.15 * a.lane as f32, p[2]],
+                    to: cling_at(&tr, 1.0 + 0.15 * a.lane as f32),
                     kind: Kind::Climb,
                     dur: 1.1,
                     apex: 0.0,
@@ -706,5 +739,20 @@ mod tests {
         }
         eprintln!("longest empty: {worst:.2} s");
         assert!(worst < 2.0, "no one bounded for {worst} s");
+    }
+
+    #[test]
+    fn the_nearest_crosses_in_front_of_us_often() {
+        let mut t = Troop::new();
+        t.open();
+        let (mut gap, mut worst) = (0.0f32, 0.0f32);
+        for _ in 0..(90.0 / 0.02) as usize {
+            t.step(0.02);
+            let out = t.s[0].kind != Kind::Cling;
+            gap = if out { 0.0 } else { gap + 0.02 };
+            worst = worst.max(gap);
+        }
+        eprintln!("longest without the nearest moving: {worst:.2} s");
+        assert!(worst < 12.0, "the nearest sat still {worst} s");
     }
 }

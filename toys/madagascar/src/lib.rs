@@ -11,6 +11,7 @@
 //! natural colours (`view.rs`, `figure.rs`, `scene.wgsl`).
 
 pub mod figure;
+pub mod forest;
 pub mod fur;
 pub mod sound;
 pub mod troop;
@@ -106,7 +107,7 @@ impl Madagascar {
         };
         let sv = self.still.create_view(&Default::default());
         self.ground.render(&ctx.gpu, enc, &sv, self.size, &params);
-        view::still(&mut self.painter, &v);
+        forest::still(&mut self.painter, &v);
         self.painter.render(&ctx.gpu, enc, &sv, self.size, None);
         self.still_drawn = true;
     }
@@ -138,7 +139,7 @@ impl Madagascar {
             if !(0.0..40.0).contains(&age) {
                 continue;
             }
-            let a = 0.25 * (1.0 - age / 40.0);
+            let a = 0.09 * (1.0 - age / 40.0);
             let sc = v.scale(pr[1]);
             for side in [-1.0f32, 1.0] {
                 let q = v.project([pr[0] + side * 0.07, 0.0, pr[1]]);
@@ -169,20 +170,11 @@ impl Madagascar {
             if i >= 100 {
                 let j = i - 100;
                 let t = lane_trunk(j / 2, j % 2);
-                view::trunk(&mut self.painter, &v, &t, j as u32);
-                let top = [t.x + t.lean * 4.0, 3.9 + 0.3 * (j % 3) as f32, t.z];
-                view::crown(
-                    &mut self.painter,
-                    &v,
-                    top,
-                    2.2 + 0.2 * (j % 4) as f32,
-                    j as u32 + 60,
-                );
+                forest::tree(&mut self.painter, &v, &t, j as u32);
             } else {
                 fur::body(&mut self.painter, &v, &self.troop.s[i], &bones[i], pic);
             }
         }
-        view::framing(&mut self.painter, &v);
         self.painter
             .render(&ctx.gpu, enc, &self.scene_view, self.size, None);
         self.composed = true;
@@ -388,7 +380,7 @@ impl Toy for Madagascar {
                 .unwrap_or([200.0, 400.0])
         };
         Some(info::Demo::new(
-            "Sifakas crossing open sand. Tap and they cross.",
+            "Sifakas cross the sand. Tap near one and it goes now, leading.",
             vec![info::Stroke::tap(0.6, at("sand"))],
         ))
     }
@@ -406,7 +398,7 @@ impl Toy for Madagascar {
         Some(info::Rules::lines(&[
             "Why cross the sand sideways?",
             "Their legs are far longer than their arms, so on all fours sifakas can barely walk. They hop on two feet, arms up for balance. The rules are above.",
-            "Tap and they cross. Hold a finger on the sand: danger there. They call and climb.",
+            "They cross by themselves. Tap near one and it goes now, the rest after it. Hold a finger on the sand: danger there. They call and climb.",
         ]))
     }
 
@@ -458,7 +450,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "Berenty",
             "Mandrare valley, near Amboasary Sud, Madagascar",
-            "Gallery forest of old tamarinds. In the late afternoon they cross the track over the red sand; ask a guide where.",
+            "Gallery forest of old tamarinds. In the late afternoon the sifakas cross its red sand tracks between the trees.",
         )
         .see(
             "Read a visit to Berenty",

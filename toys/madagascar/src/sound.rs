@@ -151,14 +151,15 @@ impl Voice {
                 t.buzz *= 1.0 - 30.0 / sr;
             }
             // higher teeth are shorter and die sooner
-            let tau = 2.4 * (392.0 / f).sqrt();
+            // (short enough that each landing is heard as its own note, not a wash)
+            let tau = 0.75 * (392.0 / f).sqrt();
             t.amp[0] *= 1.0 - 1.0 / (tau * sr);
             t.amp[1] *= 1.0 - 1.0 / (0.12 * sr);
             let (gl, gr) = pan(t.pan * 0.7);
             l += y * gl;
             r += y * gr;
         }
-        (l * 0.30, r * 0.30)
+        (l * 0.36, r * 0.36)
     }
 
     fn pluck(&mut self, i: usize, v: f32, p: f32) {
@@ -224,7 +225,7 @@ impl Voice {
         }
         let w = self.noise.white();
         let crack = w - self.spark_hp.low(w, 2500.0, sr);
-        let s = crack * self.spark * 0.07;
+        let s = crack * self.spark * 0.035;
         self.spark = rest(self.spark * (1.0 - 900.0 / sr));
         // the coil's hammer, buzzing at its own rate behind the wall
         self.coil_ph = (self.coil_ph + 96.0 / sr).fract();
@@ -232,7 +233,7 @@ impl Voice {
         // the disc, turning once each 24 pictures
         self.disc_ph = (self.disc_ph + hz / 24.0 / sr).fract();
         let hum = self.whir.low(self.noise.white(), 180.0, sr) * (0.7 + 0.3 * sine(self.disc_ph));
-        s + ham * 0.012 + hum * 0.22
+        s + ham * 0.006 + hum * 0.07
     }
 
     fn sample(&mut self, sr: f32) -> (f32, f32) {
@@ -242,9 +243,9 @@ impl Voice {
             self.thump_ph = (self.thump_ph + 62.0 / sr).fract();
             let n = self.thump_lp.low(self.noise.white(), 260.0, sr);
             let y = (sine(self.thump_ph) * 0.6 + n * 2.0) * self.thump;
-            self.thump *= 1.0 - 28.0 / sr;
-            l += y * 0.5;
-            r += y * 0.5;
+            self.thump *= 1.0 - 45.0 / sr;
+            l += y * 0.8;
+            r += y * 0.8;
         } else {
             self.thump = 0.0;
             self.thump_lp.0 = rest(self.thump_lp.0);
