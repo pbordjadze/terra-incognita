@@ -1,0 +1,479 @@
+//! What goes on which cel. The background is painted once for the screen. The held cel carries what lies
+//! still (the line of play, the toy's tiles standing, the sleeping tiles, the chalk) and is drawn again
+//! only when something on it changes, as a held cel was; the action cel carries what moves (the players,
+//! a tile on its way, the people's own tiles, a turn's warm light) and is drawn anew every drawing.
+
+use crate::cel::Brush;
+use crate::game::SEATS;
+use crate::layout::Place;
+use crate::scene::{self, alpha, rgb, Pose, LOOKS};
+use crate::table::{Phase, Sit, HINT};
+use crate::Dominoes;
+use std::hash::{Hash, Hasher};
+use toy_kit::Ctx;
+
+fn ease(t: f64) -> f64 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+impl Dominoes {
+    fn brush<'a>(marks: &'a mut Vec<crate::cel::Mark>, ppp: f64, u: f64) -> Brush<'a> {
+        Brush {
+            marks,
+            ppp: ppp as f32,
+            line: (u * 0.075).clamp(0.9, 2.6) as f32,
+            ink: scene::INK,
+        }
+    }
+
+    pub(crate) fn paint_background(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
+        let hw = self.layout.tile[0];
+        let size = self.layout.size;
+        let mut b = Dominoes::brush(&mut self.cels.marks, self.ppp, hw);
+        scene::table(&mut b, size, hw);
+        self.cels
+            .render(&ctx.gpu, enc, (&self.bg, 0), [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// What the held cel shows, as a number: when it changes, the cel is drawn again.
+    pub(crate) fn held_key(&self) -> u64 {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let hand = &self.play.game.hand;
+        let sliding = self.play.slide() < 1.0;
+        (hand.line.len(), sliding, hand.sleeping.len()).hash(&mut h);
+        for x in &hand.hands {
+            x.len().hash(&mut h);
+        }
+        for c in &self.chalked {
+            ((c * 4.0) as i64).hash(&mut h);
+        }
+        (
+            self.play.sit,
+            self.play.counting().is_some(),
+            self.play.mixing().is_some(),
+        )
+            .hash(&mut h);
+        (self.layout.size[0] as i64, self.layout.size[1] as i64).hash(&mut h);
+        h.finish() | 1
+    }
+
+    /// The line's tiles (all but one on its way), the toy's rows, the sleeping tiles, the chalk.
+    pub(crate) fn draw_held(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
+        let hw = self.layout.tile[0];
+        let places = self.layout.line(&self.play.game.hand.line);
+        let sliding = self.play.slide() < 1.0 && self.play.slid.is_some();
+        let mixing = self.play.mixing().is_some();
+        let counting = self.play.counting().is_some();
+        let hand = &self.play.game.hand;
+        let mut b = Dominoes::brush(&mut self.cels.marks, self.ppp, hw);
+        if !mixing {
+            let n = places.len() - usize::from(sliding && !places.is_empty());
+            for p in &places[..n] {
+                scene::shadow(&mut b, p, 0.0);
+            }
+            for p in &places[..n] {
+                scene::face(&mut b, p, p.first, p.second, 0.0);
+            }
+            let ns = hand.sleeping.len();
+            for k in 0..ns {
+                let p = self.layout.sleeping(k, ns);
+                scene::shadow(&mut b, &p, 0.0);
+                scene::back(&mut b, &p);
+            }
+            for s in 0..SEATS {
+                if self.play.sit[s] == Sit::Person && !counting {
+                    continue;
+                }
+                let n = hand.hands[s].len();
+                for k in 0..n {
+                    let p = self.layout.in_hand(s, k, n, 0.0);
+                    if counting {
+                        let t = hand.hands[s][k];
+                        scene::shadow(&mut b, &p, 0.0);
+                        scene::face(&mut b, &p, t.0, t.1, 0.0);
+                    } else {
+                        let (c, across, w) = self.layout.standing(s, k, n);
+                        scene::standing(&mut b, c, across, w);
+                    }
+                }
+            }
+        }
+        // the chalk: each side's score at each of its players' edges, ten points a mark
+        let v = self.play.game.variant;
+        for s in 0..SEATS {
+            let score = self.chalked.get(v.side(s)).copied().unwrap_or(0.0);
+            let marks = self.layout.marks(s, 10);
+            let len = self.layout.tile[s] * 0.75;
+            for (k, m) in marks.iter().enumerate() {
+                let fill = (score / 10.0 - k as f64).clamp(0.0, 1.0);
+                // every fifth across the four before it, as a tally is kept
+                let fifth = k % 5 == 4;
+                if fifth && fill > 0.0 {
+                    let g = &marks[k - 4];
+                    let c = [(g.at[0] + m.at[0]) * 0.5, (g.at[1] + m.at[1]) * 0.5];
+                    let span = (g.at[0] - m.at[0]).hypot(g.at[1] - m.at[1]);
+                    scene::chalk(&mut b, c, m.angle + 1.25, span * 1.25, fill, 0.0);
+                } else {
+                    scene::chalk(&mut b, m.at, m.angle, len, fill, 0.08);
+                }
+            }
+        }
+        self.cels
+            .render(&ctx.gpu, enc, (&self.held, 1), [0.0, 0.0, 0.0, 0.0]);
+    }
+
+    /// The players, a tile on its way, the people's own tiles, a turn's light, the mixing.
+    pub(crate) fn draw_action(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
+        let hw = self.layout.tile[0];
+        let marks = std::mem::take(&mut self.cels.marks);
+        let mut marks = marks;
+        {
+            let mut b = Dominoes::brush(&mut marks, self.ppp, hw);
+            self.turn_light(&mut b);
+            if let Some(m) = self.play.mixing() {
+                self.mixing(&mut b, m);
+            }
+            self.people(&mut b);
+            for s in 0..SEATS {
+                if self.play.sit[s] == Sit::Toy {
+                    self.player(&mut b, s);
+                }
+            }
+            self.on_its_way(&mut b);
+        }
+        self.cels.marks = marks;
+        self.cels
+            .render(&ctx.gpu, enc, (&self.act, 2), [0.0, 0.0, 0.0, 0.0]);
+    }
+
+    fn turn_light(&self, b: &mut Brush) {
+        let Phase::Turn { for_s } = self.play.phase else {
+            return;
+        };
+        let s = self.play.turn();
+        let seat = self.layout.seat(s);
+        let k = ease(for_s / 0.4) as f32;
+        let across = seat.size()[0];
+        let c = seat.to_screen([across * 0.5, self.layout.depth[s] * 0.45]);
+        let up = seat.edge.up();
+        let along = [-up[1], up[0]];
+        b.soft(
+            c,
+            [across * 0.36, self.layout.depth[s] * 0.42],
+            along,
+            self.layout.depth[s] * 0.4,
+            self.layout.depth[s] * 0.35,
+            alpha(scene::WARM, 0.22 * k),
+        );
+    }
+
+    /// The tiles mixed face down in the middle, then drawn to the seats.
+    fn mixing(&self, b: &mut Brush, m: f64) {
+        let set = self.play.game.variant.set().len();
+        let bd = self.layout.board;
+        let mid = [bd[0] + bd[2] * 0.5, bd[1] + bd[3] * 0.5];
+        let r = bd[2].min(bd[3]) * 0.34;
+        let w = self.layout.tile[0] * 0.62;
+        let n = self.variant.hand();
+        let go = ease((m - 0.7) / 0.3);
+        for i in 0..set {
+            let fi = i as f64;
+            let a = fi * 2.399
+                + self.t * (0.9 + (i % 3) as f64 * 0.35) * if i % 2 == 0 { 1.0 } else { -1.0 };
+            let rr = r * (0.25 + 0.75 * ((fi * 0.618).fract()));
+            let mut c = [mid[0] + a.cos() * rr, mid[1] + a.sin() * rr];
+            let mut axis = [(a * 1.7).cos(), (a * 1.7).sin()];
+            let s = i / n;
+            if go > 0.0 {
+                let dest = if s < SEATS {
+                    self.layout.in_hand(s, i % n, n, 0.0)
+                } else {
+                    let k = i - SEATS * n;
+                    self.layout.sleeping(k, set - SEATS * n)
+                };
+                c = [
+                    c[0] + (dest.c[0] - c[0]) * go,
+                    c[1] + (dest.c[1] - c[1]) * go,
+                ];
+                axis = [
+                    axis[0] + (dest.axis[0] - axis[0]) * go,
+                    axis[1] + (dest.axis[1] - axis[1]) * go,
+                ];
+            }
+            let p = Place {
+                c,
+                axis,
+                w,
+                first: 0,
+                second: 0,
+            };
+            scene::shadow(b, &p, 2.0);
+            scene::back(b, &p);
+        }
+    }
+
+    /// The people's own tiles: face up for them (or standing, hidden, with others at the table), the
+    /// tiles that go lifting when they have waited a while, one picked up under the finger.
+    fn people(&self, b: &mut Brush) {
+        if self.play.mixing().is_some() || self.play.counting().is_some() {
+            return;
+        }
+        let hand = &self.play.game.hand;
+        let turn = self.play.persons_turn();
+        let wait = self.play.turn_for();
+        for s in 0..SEATS {
+            if self.play.sit[s] != Sit::Person {
+                continue;
+            }
+            let shown = self.shown(s);
+            let n = hand.hands[s].len();
+            let mine = turn == Some(s);
+            for k in 0..n {
+                let t = hand.hands[s][k];
+                if self
+                    .drag
+                    .is_some_and(|d| d.seat == s && d.tile == t && d.moved)
+                {
+                    continue;
+                }
+                let goes = mine && !hand.fits(t).is_empty();
+                let chosen = self.chosen == Some((s, t));
+                let bob = if goes && wait > HINT {
+                    let ph = (self.t * 3.0 + k as f64 * 0.6).sin() * 0.5 + 0.5;
+                    self.layout.tile[s] * (0.12 + 0.12 * ph)
+                } else {
+                    0.0
+                };
+                let lift = bob
+                    + if chosen {
+                        self.layout.tile[s] * 0.35
+                    } else {
+                        0.0
+                    };
+                let p = self.layout.in_hand(s, k, n, lift);
+                if shown {
+                    scene::shadow(b, &p, lift);
+                    let tint = if chosen {
+                        0.6
+                    } else if goes && wait > HINT {
+                        0.35
+                    } else {
+                        0.0
+                    };
+                    scene::face(b, &p, t.0, t.1, tint);
+                } else {
+                    let (c, across, w) = self.layout.standing(s, k, n);
+                    scene::standing(b, c, across, w);
+                }
+            }
+            if let Some((cs, ct)) = self.chosen.filter(|c| c.0 == s && mine) {
+                for (_, g) in self.ghosts(cs, ct) {
+                    ghost(b, &g, self.t);
+                }
+            }
+        }
+        if let Some(d) = self.drag.filter(|d| d.moved) {
+            let ghosts = self.ghosts(d.seat, d.tile);
+            for (_, g) in &ghosts {
+                ghost(b, g, self.t);
+            }
+            // under the finger, turned toward the end it would go on when it comes near
+            let w = self.layout.tile[d.seat];
+            let near = ghosts
+                .iter()
+                .min_by(|a, c| dist(a.1.c, d.at).total_cmp(&dist(c.1.c, d.at)));
+            let up = self.layout.seat(d.seat).edge.up();
+            let (axis, first, second) = match near {
+                Some((_, g)) if dist(g.c, d.at) < w * 4.0 => (g.axis, g.first, g.second),
+                _ => (up, d.tile.0, d.tile.1),
+            };
+            let p = Place {
+                c: [d.at[0], d.at[1] - w * 0.6],
+                axis,
+                w,
+                first,
+                second,
+            };
+            scene::shadow(b, &p, w * 0.5);
+            scene::face(b, &p, first, second, 0.2);
+        }
+    }
+
+    /// The last tile laid, sliding from its player's hand to its place.
+    fn on_its_way(&self, b: &mut Brush) {
+        let Some(sl) = self.play.slid else {
+            return;
+        };
+        let k = self.play.slide();
+        if k >= 1.0 {
+            return;
+        }
+        let places = self.layout.line(&self.play.game.hand.line);
+        let Some(to) = places.last() else {
+            return;
+        };
+        let e = ease(k);
+        let c = [
+            sl.from[0] + (to.c[0] - sl.from[0]) * e,
+            sl.from[1] + (to.c[1] - sl.from[1]) * e,
+        ];
+        let axis = [
+            sl.axis[0] + (to.axis[0] - sl.axis[0]) * e,
+            sl.axis[1] + (to.axis[1] - sl.axis[1]) * e,
+        ];
+        let lift = (1.0 - e) * to.w * 0.6;
+        let p = Place {
+            c,
+            axis,
+            w: to.w,
+            first: to.first,
+            second: to.second,
+        };
+        scene::shadow(b, &p, lift);
+        scene::face(b, &p, to.first, to.second, 0.0);
+    }
+
+    /// One of the toy's players and what it is doing.
+    fn player(&self, b: &mut Brush, s: usize) {
+        let seat = self.layout.seat(s);
+        let u = self.layout.tile[s];
+        let n = self.play.game.hand.hands[s].len().max(1);
+        let (first, _, bw) = self.layout.standing(s, 0, n);
+        let (last, _, _) = self.layout.standing(s, n - 1, n);
+        let row = dist(first, last) * 0.5 + bw * 0.5;
+        let mut pose = Pose {
+            row,
+            base: self.layout.base(s),
+            ..Pose::default()
+        };
+        match self.play.phase {
+            Phase::Turn { for_s } if self.play.turn() == s => pose.lean = ease(for_s / 0.35),
+            Phase::Slide { .. } => {
+                if let Some(sl) = self.play.slid.filter(|x| x.seat == s) {
+                    let k = self.play.slide();
+                    let places = self.layout.line(&self.play.game.hand.line);
+                    if let Some(to) = places.last() {
+                        let e = ease(k);
+                        let at = [
+                            sl.from[0] + (to.c[0] - sl.from[0]) * e,
+                            sl.from[1] + (to.c[1] - sl.from[1]) * e,
+                        ];
+                        let amount =
+                            (k * 3.0).min(1.0) * (1.0 - ((k - 0.8) / 0.2).clamp(0.0, 1.0) * 0.6);
+                        pose.reach = Some((at, amount, 1.0));
+                        pose.lean = 1.0;
+                    }
+                }
+            }
+            _ => {}
+        }
+        let since = self.t - self.knocked[s];
+        if (0.0..0.5).contains(&since) {
+            pose.knock = Some(since / 0.5);
+        }
+        if let Some(m) = self.play.mixing() {
+            let a0 = self.t * 2.2 + s as f64 * 1.57;
+            let reach = 1.0 - ease((m - 0.8) / 0.2);
+            if reach > 0.0 {
+                // the hands push the tiles round near their own edge (the middle is beyond reach)
+                let home = seat.to_screen([seat.size()[0] * 0.5, u * 3.2]);
+                let hand = |a: f64| {
+                    [
+                        home[0] + a.cos() * u * 1.6 * reach,
+                        home[1] + a.sin() * u * 1.1 * reach,
+                    ]
+                };
+                pose.mix = Some([hand(a0), hand(a0 + 2.4)]);
+            }
+        }
+        if let Some((t0, seat_won)) = self.cheer {
+            if self.play.game.variant.partners(s, seat_won) {
+                let c = ((self.t - t0) / 0.5).clamp(0.0, 1.0);
+                pose.cheer = c * (0.85 + 0.15 * (self.t * 5.0).sin().abs());
+            }
+        }
+        scene::player(b, seat, &LOOKS[s], &pose, u, self.t);
+    }
+
+    pub(crate) fn print(&self) -> crate::camera::U {
+        let frame = (self.t * 24.0).floor();
+        let mut r = crate::game::Rng(self.drawing as u64 ^ 0x9E3779B9);
+        let k = if self.still { 0.0 } else { 1.0 };
+        let jit = |r: &mut crate::game::Rng| {
+            [
+                ((r.unit() - 0.5) * 1.2 * self.ppp * k) as f32,
+                ((r.unit() - 0.5) * 1.0 * self.ppp * k) as f32,
+            ]
+        };
+        let jit_a = jit(&mut r);
+        let mut rh = crate::game::Rng(self.held_key);
+        let jit_h = jit(&mut rh);
+        // the lights: a slow breath, and now and then a dip as the welding next door pulls the voltage down
+        let mut f = crate::game::Rng(frame as u64 ^ 0xF11C);
+        let breathe = 1.0 + 0.012 * (f.unit() - 0.5) * k;
+        let dip_at = (self.t / 7.0).floor();
+        let mut d = crate::game::Rng(dip_at as u64 ^ 0xD1);
+        let dip = if d.unit() < 0.45 {
+            let u = self.t / 7.0 - dip_at;
+            let c = d.unit() * 0.7 + 0.1;
+            let x = ((u - c) / 0.03).abs();
+            0.05 * (1.0 - x).max(0.0) * k
+        } else {
+            0.0
+        };
+        crate::camera::U {
+            size: [self.px[0] as f32, self.px[1] as f32],
+            ppp: self.ppp as f32,
+            srgb: if self.camera.srgb { 1.0 } else { 0.0 },
+            jit_h,
+            jit_a,
+            print: [
+                (breathe - dip) as f32,
+                (frame % 10_000.0) as f32,
+                (self.drawing.rem_euclid(9973)) as f32,
+                1.0 - k as f32,
+            ],
+        }
+    }
+}
+
+fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// Where a tile would go: a chalked outline, breathing.
+fn ghost(b: &mut Brush, g: &Place, t: f64) {
+    let k = 0.55 + 0.25 * (t * 4.0).sin() as f32;
+    let n = [-g.axis[1], g.axis[0]];
+    let (l, s) = (g.w, g.w * 0.5);
+    let corner = |a: f64, c: f64| {
+        [
+            g.c[0] + g.axis[0] * a * l + n[0] * c * s,
+            g.c[1] + g.axis[1] * a * l + n[1] * c * s,
+        ]
+    };
+    let pts = [
+        corner(-1.0, -1.0),
+        corner(1.0, -1.0),
+        corner(1.0, 1.0),
+        corner(-1.0, 1.0),
+    ];
+    b.soft(
+        g.c,
+        [g.w * 1.1, g.w * 0.6],
+        g.axis,
+        g.w * 0.3,
+        g.w * 0.4,
+        alpha(scene::WARM, 0.55 * k),
+    );
+    for i in 0..4 {
+        b.stroke(
+            pts[i],
+            pts[(i + 1) % 4],
+            g.w * 0.07,
+            alpha(rgb(250, 246, 230), 0.95 * k),
+            false,
+        );
+    }
+}

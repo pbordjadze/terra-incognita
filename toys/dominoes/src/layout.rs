@@ -51,6 +51,8 @@ pub struct Table {
     pub inset: [f64; SEATS],
     /// the board: x, y, w, h
     pub board: [f64; 4],
+    /// the short side of the sleeping tiles, and where their band is (x, y, w, h)
+    pub pile: [f64; 5],
 }
 
 impl Table {
@@ -68,11 +70,15 @@ impl Table {
             if along_long {
                 tile[i] = hw * 0.8;
             }
-            // the bottom seat stands clear of the home bar; every seat clear of the rounded corners
-            inset[i] = if s.edge == Edge::Bottom && upright {
-                hw * 0.62
-            } else {
-                hw * 0.3
+            // the bottom seat stands clear of the home bar; the top one clear of the camera's island and,
+            // smaller, of the corners' buttons; every seat clear of the rounded corners
+            inset[i] = match s.edge {
+                Edge::Bottom if upright => hw * 0.62,
+                Edge::Top if upright => {
+                    tile[i] = hw * 0.72;
+                    hw * 1.25
+                }
+                _ => hw * 0.3,
             };
             depth[i] = inset[i] + tile[i] * 2.0 + hw * 0.75;
         }
@@ -86,12 +92,16 @@ impl Table {
             };
             edges[k] = edges[k].max(depth[i]);
         }
+        // the sleeping tiles lie in a band along the board's bottom edge, at its right
+        let pile = hw * 0.95;
+        edges[3] += pile;
         let board = [
             edges[0],
             edges[1],
             (size[0] - edges[0] - edges[2]).max(10.0),
             (size[1] - edges[1] - edges[3]).max(10.0),
         ];
+        let pile = [hw * 0.4, board[0], board[1] + board[3], board[2], pile];
         Table {
             size,
             seats,
@@ -99,11 +109,29 @@ impl Table {
             depth,
             inset,
             board,
+            pile,
         }
     }
 
     pub fn seat(&self, i: usize) -> &Seat {
         self.seats.seat(i)
+    }
+
+    /// Where sleeping tile `k` of `n` lies (two rows, from the band's right end).
+    pub fn sleeping(&self, k: usize, n: usize) -> Place {
+        let [w, x, y, bw, bh] = self.pile;
+        let cols = n.div_ceil(2).max(1);
+        let (col, row) = (k / 2, k % 2);
+        let pitch = (w * 2.15).min(bw / cols as f64);
+        let cx = x + bw - w * 1.1 - (cols - 1 - col.min(cols - 1)) as f64 * pitch;
+        let cy = y + bh * 0.5 + (row as f64 - 0.5) * w * 1.1;
+        Place {
+            c: [cx, cy],
+            axis: [1.0, 0.0],
+            w,
+            first: 0,
+            second: 0,
+        }
     }
 
     /// The seat whose strip along its edge holds a screen point.
@@ -158,6 +186,25 @@ impl Table {
         }
     }
 
+    /// Where tile `k` of `n` stands in a hand held standing on edge (the toy's players', or a person's
+    /// among others): its middle, the direction along the row, and its width. They stand close, side by
+    /// side, in front of the player.
+    pub fn standing(&self, i: usize, k: usize, n: usize) -> ([f64; 2], [f64; 2], f64) {
+        let s = self.seat(i);
+        let w = self.tile[i] * 0.78;
+        let pitch = w * 1.04;
+        let across = s.size()[0];
+        let x = across * 0.5 + (k as f64 - (n as f64 - 1.0) * 0.5) * pitch;
+        let y = self.inset[i] + self.tile[i] * 1.95;
+        let up = s.edge.up();
+        (s.to_screen([x, y]), [-up[1], up[0]], w)
+    }
+
+    /// How far in from its edge a seat's player sits.
+    pub fn base(&self, i: usize) -> f64 {
+        self.inset[i] - self.tile[0].max(self.tile[i]) * 0.3
+    }
+
     /// Where a seat's chalk marks go: `n` places along its edge, past its tiles.
     pub fn marks(&self, i: usize, n: u32) -> Vec<toy_kit::rounds::Tally> {
         let s = self.seat(i);
@@ -168,7 +215,8 @@ impl Table {
     /// The board's tile short side, before a long line makes it smaller.
     fn board_tile(&self) -> f64 {
         let [_, _, w, h] = self.board;
-        (w / 9.5).min(h / 9.5).min(self.tile[0] * 0.8)
+        let (long, short) = (w.max(h), w.min(h));
+        (short / 7.0).min(long / 12.0).min(self.tile[0] * 0.85)
     }
 
     /// The line of play's places, the first tile in the board's middle.
@@ -221,12 +269,19 @@ fn snake(line: &[Laid], board: [f64; 4], w: f64) -> Option<Vec<Place>> {
 
 fn snake_unbounded(line: &[Laid], board: [f64; 4], w: f64) -> Vec<Place> {
     let [bx, by, bw, bh] = board;
-    // rows run across the screen, one under another, as a page is read
-    let along = [1.0, 0.0];
-    let rows = [0.0, 1.0];
+    // rows run along the board's long side, one beside another
+    let (along, rows) = if bw >= bh {
+        ([1.0, 0.0], [0.0, 1.0])
+    } else {
+        ([0.0, 1.0], [1.0, 0.0])
+    };
     let mid = [bx + bw * 0.5, by + bh * 0.5];
-    let lo = bx;
-    let hi = bx + bw;
+    let (lo, hi) = if bw >= bh {
+        (bx, bx + bw)
+    } else {
+        (by, by + bh)
+    };
+    let proj = |p: [f64; 2]| p[0] * along[0] + p[1] * along[1];
     let mut out = Vec::with_capacity(line.len());
     let Some(first) = line.first() else {
         return out;
@@ -259,9 +314,9 @@ fn snake_unbounded(line: &[Laid], board: [f64; 4], w: f64) -> Vec<Place> {
         let cross = l.tile.double();
         let len = if cross { w } else { w * 2.0 };
         // past the board's edge along the row: turn the corner (one tile across the rows), then come back
-        let tip = add(a.c, a.d, len + w * 0.1);
-        let horizontal = a.d[1].abs() < 0.5;
-        if horizontal && (tip[0] > hi || tip[0] < lo) {
+        let tip = proj(add(a.c, a.d, len + w * 0.1));
+        let on_row = proj(a.d).abs() > 0.5;
+        if on_row && (tip > hi || tip < lo) {
             let back = [-a.d[0], -a.d[1]];
             let down = [rows[0] * a.turn, rows[1] * a.turn];
             // (round a double laid across, which reaches a whole tile out from the row)

@@ -12,7 +12,7 @@ use crate::game::{Game, Move, Result, Rng, Variant, SEATS};
 use crate::layout::{Place, Table};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Sit {
     Toy,
     Person,
@@ -80,15 +80,15 @@ pub struct Slid {
 }
 
 /// Seconds a slide takes.
-pub const SLIDE: f64 = 0.3;
-const MIX: f64 = 1.5;
-const COUNT: f64 = 2.8;
+pub const SLIDE: f64 = 0.22;
+const MIX: f64 = 1.3;
+const COUNT: f64 = 2.4;
 /// A person's turn: the tiles that go lift after this long...
-pub const HINT: f64 = 3.5;
+pub const HINT: f64 = 3.0;
 /// ...and the table plays for them after these (once, twice, then every time it has had to).
-const HELP: [f64; 3] = [12.0, 4.0, 1.5];
+const HELP: [f64; 3] = [6.0, 2.0, 0.8];
 /// A person who can't go knocks, or the table knocks for them after this long.
-const KNOCK: f64 = 2.2;
+const KNOCK: f64 = 1.6;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Play {
@@ -125,7 +125,9 @@ impl Play {
     }
 
     /// A new game at the same table (people keep their seats).
-    pub fn restart(&mut self, variant: Variant) {
+    pub fn restart(&mut self, variant: Variant, salt: u64) {
+        self.game.rng.0 ^= salt;
+        self.rng.0 ^= salt.rotate_left(17);
         self.game.restart(variant);
         self.phase = Phase::Mixing { left: MIX };
         self.slid = None;
@@ -164,7 +166,8 @@ impl Play {
         }
         let ok = self.apply(m, from, t);
         if ok && matches!(m, Move::Play(..)) {
-            self.helped[seat] = 0;
+            // (a person who plays again is waited for longer again, a step at a time)
+            self.helped[seat] = self.helped[seat].saturating_sub(1);
         }
         ok
     }
@@ -222,9 +225,9 @@ impl Play {
         self.phase = Phase::Turn { for_s: 0.0 };
         let moves = self.game.hand.moves().len();
         self.think = if moves <= 1 {
-            0.35 + 0.25 * self.rng.unit()
+            0.2 + 0.15 * self.rng.unit()
         } else {
-            0.5 + 0.55 * self.rng.unit()
+            0.3 + 0.3 * self.rng.unit()
         };
         self.events.push(Ev::Turn { seat: s });
     }
@@ -239,6 +242,7 @@ impl Play {
         if people_against == 0 {
             return 0.9;
         }
+        // against a person: a fair game, a kind one when far ahead
         let mine = self.game.scores.get(v.side(s)).copied().unwrap_or(0);
         let best_other = (0..v.sides())
             .filter(|&x| x != v.side(s))
@@ -246,9 +250,9 @@ impl Play {
             .max()
             .unwrap_or(0);
         if mine >= best_other + 40 {
-            0.35
+            0.25
         } else {
-            0.7
+            0.55
         }
     }
 
