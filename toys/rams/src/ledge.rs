@@ -443,8 +443,8 @@ impl Ledge {
             *r = Ram::new();
             r.d = d;
         }
-        // two placed horn to horn or past each other are put back in their places
-        if self.gap() < 0.0 {
+        // two placed past each other are put back in their places (horn to horn, as locked, is kept)
+        if self.gap() < -0.05 {
             for r in &mut self.rams {
                 r.d = START;
             }

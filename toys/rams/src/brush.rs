@@ -281,7 +281,7 @@ impl Hand {
         mut col: impl FnMut(&mut Rng, [f64; 2]) -> [f32; 3],
         cover: f64,
     ) {
-        if pts.len() < 3 || !(w > 0.2) {
+        if pts.len() < 3 || w.is_nan() || w <= 0.2 {
             return;
         }
         let (wash, rag, dry, row) = (self.wash, self.rag, self.dry, self.row);
