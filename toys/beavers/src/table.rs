@@ -140,6 +140,11 @@ impl Table<'_> {
 /// A twig as it lies on the paper: a slightly bent stroke from `a` to `b`, with a fork and a knot or two,
 /// its look fixed by `seed`. Drawn as shadow.
 pub fn twig(t: &mut Table, a: [f32; 2], b: [f32; 2], r: f32, lift: f32, seed: u64) {
+    twig_k(t, a, b, r, lift, seed, 0.96);
+}
+
+/// A twig stopping only `dark` of the light (a stick in a heap of them, its bark wet and thin).
+pub fn twig_k(t: &mut Table, a: [f32; 2], b: [f32; 2], r: f32, lift: f32, seed: u64, dark: f32) {
     let mut g = Rng::new(seed);
     let d = [b[0] - a[0], b[1] - a[1]];
     let n = [-d[1], d[0]];
@@ -148,8 +153,8 @@ pub fn twig(t: &mut Table, a: [f32; 2], b: [f32; 2], r: f32, lift: f32, seed: u6
         a[0] + d[0] * 0.5 + n[0] * bend,
         a[1] + d[1] * 0.5 + n[1] * bend,
     ];
-    t.shade(a, mid, r, lift, 0.96);
-    t.shade(mid, b, r * 0.85, lift, 0.96);
+    t.shade(a, mid, r, lift, dark);
+    t.shade(mid, b, r * 0.85, lift, dark);
     // a fork off one side
     if g.unit() < 0.6 {
         let u = 0.3 + 0.4 * g.unit() as f32;
@@ -160,12 +165,12 @@ pub fn twig(t: &mut Table, a: [f32; 2], b: [f32; 2], r: f32, lift: f32, seed: u6
             at[0] + (d[0] * 0.6 + n[0] * 0.5 * s) * len,
             at[1] + (d[1] * 0.6 + n[1] * 0.5 * s) * len,
         ];
-        t.shade(at, tip, r * 0.5, lift, 0.95);
+        t.shade(at, tip, r * 0.5, lift, dark * 0.99);
     }
     // a knot where a side shoot was
     if g.unit() < 0.5 {
         let u = 0.15 + 0.7 * g.unit() as f32;
-        t.blot([a[0] + d[0] * u, a[1] + d[1] * u], r * 1.5, lift, 0.96);
+        t.blot([a[0] + d[0] * u, a[1] + d[1] * u], r * 1.5, lift, dark);
     }
 }
 

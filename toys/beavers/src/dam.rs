@@ -6,7 +6,14 @@
 use crate::go::Go;
 use crate::rng::Rng;
 use crate::sim::{Cell, COL_W, ROWS, ROW_H};
-use crate::table::{twig, Table};
+
+/// How much of the light the dam's sticks stop: less than the lodge's black dome, so the eye goes to the
+/// door, and their tangle reads grey, a heap of wet sticks held a little over the paper.
+const STICKS: f32 = 0.55;
+
+/// How far below the dam (m) a gap under the stream boils up.
+pub const BOIL_Z: f64 = -0.45;
+use crate::table::{twig_k, Table};
 
 /// The face: mud where it is packed, then the sticks laid along each course of the dam, long ones
 /// reaching across several cells, as beavers lay them, and the crest's sticks poking up.
@@ -33,7 +40,7 @@ pub fn face(t: &mut Table, go: &Go) {
                 [b[0] - h * 0.4, b[1] - wob],
                 h * 0.8,
                 0.6,
-                0.42,
+                0.3,
             );
         }
     }
@@ -68,13 +75,14 @@ pub fn face(t: &mut Table, go: &Go) {
                     foot[0] + (g.signed() as f32) * m * 0.2,
                     foot[1] - m * (0.12 + 0.12 * g.unit() as f32),
                 ];
-                twig(
+                twig_k(
                     t,
                     foot,
                     tip,
                     m * 0.018,
-                    0.6,
+                    1.1,
                     go.seed + 1000 + c as u64 * 3 + k,
+                    STICKS,
                 );
             }
             // the crest's top, a little from above: a stick laid along it, each at its own slant
@@ -89,7 +97,7 @@ pub fn face(t: &mut Table, go: &Go) {
                 y + 0.04 * g.signed(),
                 0.06 + 0.1 * g.unit(),
             );
-            twig(t, l, r, m * 0.02, 0.6, go.seed + 2000 + c as u64);
+            twig_k(t, l, r, m * 0.02, 1.1, go.seed + 2000 + c as u64, STICKS);
         }
     }
 }
@@ -98,8 +106,10 @@ pub fn face(t: &mut Table, go: &Go) {
 pub fn earth(t: &mut Table, go: &Go) {
     let s = &go.stream;
     let half = s.cols as f64 * COL_W * 0.5 + 0.2;
-    let n = 120;
+    // thin columns, each as dark as its share of a wide one, so the bed's slope shows no steps
+    let n = 480;
     let step = 2.0 * half / n as f64;
+    let k = 1.0 - (1.0f32 - 0.72).powf(0.25);
     for i in 0..n {
         let x = -half + (i as f64 + 0.5) * step;
         let bed = s.bed_at(x);
@@ -111,7 +121,7 @@ pub fn earth(t: &mut Table, go: &Go) {
         let w = (t.v.m(0.0) * step) as f32;
         // beyond the dam's ends the earth thins into the banks' tissue
         let fade = (1.0 - (x.abs() - half + 0.4) / 0.4).clamp(0.0, 1.0) as f32;
-        t.fill(a, b, w, 1.8, 0.72 * fade);
+        t.fill(a, b, w, 1.8, k * fade);
     }
 }
 
@@ -123,7 +133,7 @@ fn course(t: &mut Table, go: &Go, cols: (usize, usize), r: usize, y: f64, m: f32
     let x0 = s.x0 + cols.0 as f64 * COL_W - 0.06;
     let x1 = s.x0 + cols.1 as f64 * COL_W + 0.06;
     let mut g = Rng::new(go.seed ^ 0x57C ^ ((r as u64) << 12 | cols.0 as u64));
-    let n = ((x1 - x0) / COL_W * 1.6).ceil() as usize + 1;
+    let n = ((x1 - x0) / COL_W * 1.25).ceil() as usize + 1;
     for k in 0..n {
         let len = COL_W * (1.1 + 1.6 * g.unit());
         let mid = x0 + (x1 - x0) * (k as f64 + 0.5) / n as f64 + COL_W * 0.3 * g.signed();
@@ -137,13 +147,14 @@ fn course(t: &mut Table, go: &Go, cols: (usize, usize), r: usize, y: f64, m: f32
         let nd = t.nudge(0.25);
         let p = t.at(a, y + dy - slant * 0.5, -0.01);
         let q = t.at(b, y + dy + slant * 0.5, -0.01);
-        twig(
+        twig_k(
             t,
             [p[0] + nd[0], p[1] + nd[1]],
             [q[0] + nd[0], q[1] + nd[1]],
             m * (0.02 + 0.014 * g.unit() as f32),
-            0.5,
+            1.1,
             go.seed.wrapping_mul(7) ^ ((r as u64) << 16 | (cols.0 * 31 + k) as u64),
+            STICKS,
         );
     }
 }
@@ -163,7 +174,7 @@ fn gap_ends(t: &mut Table, go: &Go, c: usize, r: usize, m: f32) {
             y + ROW_H * 0.3 * g.signed(),
             0.0,
         );
-        twig(t, p, q, m * 0.022, 0.5, seed + k as u64);
+        twig_k(t, p, q, m * 0.022, 1.1, seed + k as u64, STICKS);
     }
 }
 
@@ -173,7 +184,13 @@ pub fn leaks(t: &mut Table, go: &Go, clock: f64) {
     let m = t.v.m(0.0) as f32;
     for c in 0..s.cols {
         let crest = s.crest_row(c);
-        for r in 0..ROWS {
+        // everything over the crest pours as one sheet from its lip
+        let over: f64 = (crest..ROWS).map(|r| s.leaks[c][r].q).sum();
+        if over >= 2e-5 && crest < ROWS {
+            let seed = (c * ROWS + crest) as f64;
+            sheet(t, go, s.x_mid(c), crest as f64 * ROW_H, over, clock, seed);
+        }
+        for r in 0..ROWS.min(crest) {
             let leak = s.leaks[c][r];
             if leak.q < 2e-5 {
                 continue;
@@ -183,7 +200,6 @@ pub fn leaks(t: &mut Table, go: &Go, clock: f64) {
             let wet = 0.5 * (y0 + ((r + 1) as f64 * ROW_H).min(s.level));
             let seed = (c * ROWS + r) as f64;
             match s.cells[c][r] {
-                Cell::Open if r >= crest => sheet(t, go, x, y0, leak.q, clock, seed),
                 Cell::Open if leak.fall < 0.03 => boil(t, x, s.tail, leak.q, clock, seed),
                 Cell::Open => jet(t, go, x, wet, leak.q, clock, seed, m),
                 _ => threads(t, go, x, y0, leak.q, clock, seed),
@@ -212,15 +228,33 @@ fn jet(t: &mut Table, go: &Go, x: f64, y: f64, q: f64, clock: f64, seed: f64, m:
         let a = t.at(prev[0], prev[1], prev[2]);
         let b = t.at(p[0], p[1], p[2]);
         t.shade(a, b, r * 1.3, 0.8, 0.3);
-        t.glow(a, b, r * 0.6, 0.8, 1.15);
+        // its core whole near the mouth, thinning as it falls
+        let u = k as f32 / segs as f32;
+        t.glow(a, b, r * (0.6 - 0.3 * u), 0.8, 1.15 - 0.5 * u);
         prev = p;
     }
-    // drops running down it
-    for k in 0..3 {
-        let u = (clock * 2.2 + seed * 0.37 + k as f64 / 3.0).fract();
-        let p = at(u);
-        let a = t.at(p[0], p[1], p[2]);
-        t.glow(a, a, r * 0.9, 0.8, 0.6);
+    // a big jet breaks up as it falls: gouts of water running down it, each a little off the line
+    if r > 2.5 * t.ppp {
+        let mut g = Rng::new((clock * 12.0) as u64 ^ (seed as u64).wrapping_mul(613));
+        let n = 6;
+        for k in 0..n {
+            let u0 = (k as f64 + (clock * 2.0 + seed * 0.37).fract()) / n as f64;
+            if !(0.2..1.0).contains(&u0) {
+                continue;
+            }
+            let u1 = (u0 + 0.6 / n as f64).min(1.0);
+            let (p, q) = (at(u0), at(u1));
+            let off = (g.signed() as f32) * r * 0.5 * u0 as f32;
+            let a = t.at(p[0], p[1], p[2]);
+            let b = t.at(q[0], q[1], q[2]);
+            t.glow(
+                [a[0] + off, a[1]],
+                [b[0] + off * 1.4, b[1]],
+                r * 0.55,
+                0.8,
+                0.7,
+            );
+        }
     }
     // the mouth of the gap, where the lamp's light comes through with the water
     let mouth = t.at(x, y, 0.0);
@@ -243,47 +277,130 @@ fn threads(t: &mut Table, go: &Go, x: f64, y0: f64, q: f64, clock: f64, seed: f6
     }
 }
 
-/// A sheet over the crest: the column's whole width of water falling to the stream.
+/// A sheet over the crest: the column's width of water pouring over and falling to the stream, broken
+/// as falling water is: strands of it that tear into gouts as they fall, each drawing a little
+/// differently, a curl of light at the lip, dark between the strands, and white water thrown up below.
 fn sheet(t: &mut Table, go: &Go, x: f64, y0: f64, q: f64, clock: f64, seed: f64) {
     let tail = go.stream.tail;
-    let strands = 5;
     let k = (0.35 + q * 30.0).min(1.0) as f32;
     let throw = (q * 8.0).min(0.35);
+    let mut g = Rng::new((clock * 12.0) as u64 ^ (seed as u64).wrapping_mul(977));
+    let strands = 4 + (k * 4.0) as usize;
+    // the curl over the lip: the water bending the lamp's light into one bright edge, uneven
+    let l0 = t.at(x - COL_W * 0.48, y0 + 0.03, 0.05);
+    let l1 = t.at(x + COL_W * 0.48, y0 + 0.03, 0.05);
+    let mut prev = l0;
+    for s in 1..=6 {
+        let u = s as f32 / 6.0;
+        let p = [
+            l0[0] + (l1[0] - l0[0]) * u,
+            l0[1] + (l1[1] - l0[1]) * u + (g.signed() as f32) * 1.2 * t.ppp,
+        ];
+        t.glow(prev, p, (0.8 + 0.8 * k) * t.ppp, 0.8, 0.75 * k);
+        prev = p;
+    }
     for i in 0..strands {
-        let dx = ((i as f64 + 0.5) / strands as f64 - 0.5) * COL_W * 0.9;
-        let a = t.at(x + dx, y0 + 0.02, 0.05);
-        let mid = t.at(x + dx, (y0 + tail) * 0.5, -throw * 0.8);
-        let b = t.at(x + dx * 1.1, tail, -throw);
-        let r = (1.0 + 2.5 * k) * t.ppp;
-        t.shade(a, mid, r * 1.4, 0.8, 0.25);
-        t.glow(a, mid, r * 0.6, 0.8, 0.7 * k);
-        t.glow(mid, b, r * 0.6, 0.8, 0.7 * k);
-        let u = (clock * 2.5 + seed + i as f64 * 0.31).fract() as f32;
-        let d = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
-        t.glow(d, d, r, 0.8, 0.8 * k);
+        let dx =
+            ((i as f64 + 0.5) / strands as f64 - 0.5) * COL_W * 0.9 + COL_W * 0.05 * g.signed();
+        let fat = (0.4 + 0.5 * g.unit() as f32) * (1.0 + 1.2 * k) * t.ppp;
+        let spread = 1.1 + 0.3 * g.unit();
+        let at = |t: &Table, u: f64| {
+            // pouring off the lip, then falling, the strands spreading a little as they go
+            t.at(
+                x + dx * (1.0 + (spread - 1.0) * u),
+                y0 + 0.02 - (y0 + 0.02 - tail) * u * u.sqrt(),
+                -throw * u,
+            )
+        };
+        // the sheet's body between its gouts: thin, stopping a little light
+        let (top, foot) = (at(t, 0.0), at(t, 1.0));
+        t.shade(top, foot, fat * 1.2, 0.8, 0.18);
+        // its gouts: pieces of the strand torn apart, running down
+        let speed = 1.6 + 0.6 * g.unit();
+        let ph = g.unit();
+        let n = 7;
+        for s in 0..n {
+            let u0 = (s as f64 + (clock * speed + ph).fract()) / n as f64;
+            if u0 >= 1.0 {
+                continue;
+            }
+            let len = (0.45 + 0.4 * g.unit()) / n as f64;
+            let u1 = (u0 + len).min(1.0);
+            // nearer the lip the strand is still whole; lower down it breaks up
+            let whole = (1.0 - u0 * 1.4).max(0.0) as f32;
+            let r = fat * (0.45 + 0.35 * whole) * (1.0 - 0.3 * u0 as f32);
+            let a = at(t, u0);
+            let b = at(t, u1);
+            let wob = (g.signed() as f32) * fat * 0.6 * u0 as f32;
+            t.glow(
+                [a[0] + wob * 0.5, a[1]],
+                [b[0] + wob, b[1]],
+                r,
+                0.8,
+                (0.45 + 0.35 * whole) * k,
+            );
+        }
     }
     splash(t, [x, tail, -throw], q * 2.0, clock, seed);
+    // more thrown up where a whole column comes down
+    if k > 0.6 {
+        splash(
+            t,
+            [x - COL_W * 0.3, tail, -throw],
+            q,
+            clock + 0.5,
+            seed + 7.0,
+        );
+        splash(
+            t,
+            [x + COL_W * 0.3, tail, -throw],
+            q,
+            clock + 0.25,
+            seed + 13.0,
+        );
+    }
 }
 
 /// A gap under the stream below: its water comes up as a boil, a smooth glassy dome in the stream's
-/// rippled surface that gathers the lamp's light, slow rings going out from it, and no sound.
+/// rippled surface that gathers the lamp's light, a dark trough round it, slow rings going out from it,
+/// and no sound. Drawn large, since it is the one leak that has to be found by eye.
 fn boil(t: &mut Table, x: f64, tail: f64, q: f64, clock: f64, seed: f64) {
-    let k = (q * 120.0).clamp(0.3, 1.0);
-    let z = -0.3;
-    for i in 0..3 {
-        let u = (clock * 0.35 + seed * 0.13 + i as f64 / 3.0).fract();
-        crate::water::ring(t, x, tail, z, 0.12 + 0.4 * u, 1.3 * k * (1.0 - u));
+    let k = (q * 120.0).clamp(0.5, 1.0);
+    let z = BOIL_Z;
+    // its rings: wide across the stream, flat along it, so they stay below the dam
+    for i in 0..4 {
+        let u = (clock * 0.3 + seed * 0.13 + i as f64 / 4.0).fract();
+        let (rx, rz) = (0.25 + 0.65 * u, 0.1 + 0.25 * u);
+        let a = (1.5 * k * (1.0 - u) * 0.4) as f32;
+        let mut prev = t.at(x + rx, tail, z);
+        for s in 1..=16 {
+            let th = s as f64 / 16.0 * std::f64::consts::TAU;
+            let p = t.at(x + rx * th.cos(), tail, z + rz * th.sin());
+            t.glow(prev, p, 0.9 * t.ppp, 1.0, a);
+            prev = p;
+        }
     }
     let m = t.v.m(z) as f32;
     let c = t.at(x, tail, z);
-    let w = m * 0.1 * (0.6 + 0.4 * k as f32);
-    t.glow(
-        [c[0] - w, c[1]],
-        [c[0] + w, c[1]],
-        w * 0.45,
-        1.0,
-        0.55 * k as f32,
+    let w = m * 0.26 * (0.7 + 0.3 * k as f32);
+    // the trough round the dome, where the welling water bends the light away
+    t.shade(
+        [c[0] - w * 1.0, c[1]],
+        [c[0] + w * 1.0, c[1]],
+        w * 0.3,
+        3.0,
+        0.3,
     );
+    // the dome: smooth, so it gathers the light into one soft bright patch, swelling and settling
+    let swell = 1.0 + 0.12 * (clock * 1.7 + seed).sin() as f32;
+    t.p.glow(
+        [c[0] - w * 0.7 * swell, c[1]],
+        [c[0] + w * 0.7 * swell, c[1]],
+        w * 0.12 * swell,
+        w * 0.3,
+        [1.0, 1.0, 1.0, 0.55 * k as f32],
+    );
+    t.p.glow(c, c, w * 0.08, w * 0.15, [1.0, 1.0, 1.0, 0.45 * k as f32]);
 }
 
 /// White water where a fall lands: drops thrown up, new each drawing.

@@ -17,15 +17,16 @@ pub fn pond(t: &mut Table, go: &Go, clock: f64) {
         return;
     }
     let far = go.far();
-    surface(
-        t,
-        go,
-        far,
-        |z| (-go.half_at(z), go.half_at(z)),
-        1.0,
-        0.34,
-        false,
-    );
+    // the open water between the ice's two edges, laid row by row so its edges can be uneven
+    slices(t, go, |t, sl| {
+        let l = ice_edge(go, -1.0, sl.z);
+        let r = ice_edge(go, 1.0, sl.z);
+        if l + r > 0.005 {
+            let a = t.at(-l, sl.y, sl.z);
+            let b = t.at(r, sl.y, sl.z);
+            t.fill(a, b, sl.row, 1.0, tone(0.46, sl.thin) * sl.fade);
+        }
+    });
     // the net of light: the surface's wavelets each bending the lamp's light into a short bright curve,
     // drifting with the current toward the dam
     net(t, go, None, (0.1, far), clock, 0.08, go.seed);
@@ -48,31 +49,90 @@ pub fn pond(t: &mut Table, go: &Go, clock: f64) {
     }
 }
 
-/// A band over the pond's surface from depth `far` to the dam, between the edges `xs(z)` gives (m),
-/// laid in two pieces, far to the lodge and the lodge to the dam, since the surface is drawn raised
-/// toward the back (`Go::lifted`).
-fn surface(
-    t: &mut Table,
-    go: &Go,
-    far: f64,
-    xs: impl Fn(f64) -> (f64, f64),
-    lift: f32,
-    k: f32,
-    light: bool,
-) {
-    let mid = LODGE_Z.min(far);
-    for (za, zb) in [(far, mid), (mid, 0.0)] {
-        if za - zb < 1e-3 {
+/// One row of the pond's surface as laid: its depth (m), its height as drawn (m), its height on the
+/// screen (px), how much it fades out toward the far shallows, and its share of a 4-point row (so that a
+/// tone laid in thinner rows comes out the same).
+#[derive(Clone, Copy)]
+struct Slice {
+    z: f64,
+    y: f64,
+    row: f32,
+    fade: f32,
+    thin: f32,
+}
+
+/// The darkness of one row laid `thin` of a 4-point row tall, so the rows together lay `dark`.
+fn tone(dark: f32, thin: f32) -> f32 {
+    1.0 - (1.0 - dark.clamp(0.0, 0.999)).powf(thin)
+}
+
+/// Lays the pond's surface row by row up the screen, from the dam to its far shallows, each row at one
+/// depth (so straight on the screen), thin enough that an uneven edge shows no steps.
+fn slices(t: &mut Table, go: &Go, mut f: impl FnMut(&mut Table, Slice)) {
+    let far = go.far();
+    const N: usize = 96;
+    let mut ys = [0.0f32; N + 1];
+    for (i, y) in ys.iter_mut().enumerate() {
+        let z = far * i as f64 / N as f64;
+        *y = t.at(0.0, go.surf(z), z)[1];
+    }
+    let (near, back) = (ys[0], ys[N]);
+    let tall = near - back;
+    if tall <= 1.0 {
+        return;
+    }
+    let step = 2.5 * t.ppp;
+    let rows = (tall / step).ceil() as usize;
+    let row = tall / rows as f32;
+    // what lies lower on the screen than the dam's crest is behind the dam, hidden by it
+    let dam = behind_dam(t, go);
+    let mut i = 0;
+    for j in 0..rows {
+        let want = near - (j as f32 + 0.5) * row;
+        if want > dam {
             continue;
         }
-        let (a0, a1) = xs(za);
-        let (b0, b1) = xs(zb);
-        let ya = go.surf(za) + 0.01;
-        let yb = go.surf(zb) + 0.01;
-        let top = [t.at(a0, ya, za), t.at(a1, ya, za)];
-        let bottom = [t.at(b0, yb, zb), t.at(b1, yb, zb)];
-        t.band(&top, &bottom, lift, k, light);
+        while i + 1 < N && ys[i + 1] > want {
+            i += 1;
+        }
+        let span = (ys[i] - ys[i + 1]).max(1e-3);
+        let u = ((ys[i] - want) / span).clamp(0.0, 1.0) as f64;
+        let z = far * (i as f64 + u) / N as f64;
+        // the far end shoals out into the reeds' shadow, not a cut edge
+        let fade = ((far - z) / (0.16 * far)).clamp(0.0, 1.0) as f32;
+        let fade = fade * fade * (3.0 - 2.0 * fade);
+        f(
+            t,
+            Slice {
+                z,
+                y: go.surf(z),
+                row,
+                fade,
+                thin: row / (4.0 * t.ppp),
+            },
+        );
     }
+}
+
+/// How far in from a bank the ice has reached on side `side` (±1) at depth `z`, as its share of the
+/// pond's half width: uneven, since the sheet grows faster in the lee of the reeds and along the shallows,
+/// but nowhere at the start and everywhere at the close.
+fn ice_reach(go: &Go, side: f64, z: f64) -> f64 {
+    let i = go.ice;
+    if i <= 0.0 || i >= 1.0 {
+        return i.clamp(0.0, 1.0);
+    }
+    let s = (go.seed % 997) as f64 * 0.37 + if side > 0.0 { 0.0 } else { 11.0 };
+    let j = 0.6 * (z * 1.7 + s).sin()
+        + 0.3 * (z * 4.1 + 1.7 * s).sin()
+        + 0.1 * (z * 9.3 + 0.3 * s).sin();
+    let a = 0.22 * (4.0 * i * (1.0 - i)).min(1.0);
+    (i + a * j).clamp(0.0, 1.0)
+}
+
+/// The ice's edge at depth `z` on side `side`: its distance from the pond's middle (m).
+fn ice_edge(go: &Go, side: f64, z: f64) -> f64 {
+    go.half_at(z) * (1.0 - ice_reach(go, side, z))
 }
 
 /// The water's net of light between depths `zs` (m) at height `y`: short bright curves where the
@@ -90,7 +150,7 @@ fn net(t: &mut Table, go: &Go, y: Option<f64>, zs: (f64, f64), clock: f64, drift
             0.9 + 0.3 * (-z)
         };
         let x = half * 0.92 * g.signed();
-        if y.is_none() && x.abs() > half * (1.0 - go.ice) {
+        if y.is_none() && x.abs() > ice_edge(go, x.signum(), z) {
             continue;
         }
         let y = y.unwrap_or_else(|| go.surf(z));
@@ -112,80 +172,149 @@ fn net(t: &mut Table, go: &Go, y: Option<f64>, zs: (f64, f64), clock: f64, drift
     }
 }
 
-/// The ice: frosted glass slid in from both banks over the pond, brighter than the water (it scatters the
-/// lamp's light), its edge a dark line where the glass's edge bends the light away, then needles of ice
-/// reaching out over the open water.
+/// The ice: frosted glass slid in from both banks over the pond. It is grey on the paper, a little
+/// lighter than the open water and darker than the bare paper: frost scatters as much of the lamp's
+/// light as it lets through. Mottled where it is thicker, fern frost grown across it, glints of
+/// crystals, and its edge uneven and feathered with needles reaching out over the open water.
 pub fn ice(t: &mut Table, go: &Go) {
     let ice = go.ice;
     if ice <= 0.001 || go.stream.level < 0.03 {
         return;
     }
-    let far = go.far();
+    slices(t, go, |t, sl| {
+        for side in [-1.0, 1.0] {
+            let (h, e) = (go.half_at(sl.z), ice_edge(go, side, sl.z));
+            if h - e < 0.005 {
+                continue;
+            }
+            let a = t.at(side * h, sl.y, sl.z);
+            let b = t.at(side * e, sl.y, sl.z);
+            t.fill(a, b, sl.row, 1.2, tone(0.12, sl.thin) * sl.fade);
+            // the frost scatters a little of the lamp's light back up through the paper
+            t.p.glow(
+                a,
+                b,
+                sl.row * 0.25,
+                sl.row * 0.8,
+                [1.0, 1.0, 1.0, 0.09 * sl.thin * sl.fade],
+            );
+        }
+    });
     let mut g = Rng::new(go.seed ^ 0x1CE);
     for side in [-1.0, 1.0] {
-        let edge = |z: f64| side * go.half_at(z) * (1.0 - ice);
-        surface(
-            t,
-            go,
-            far,
-            |z| (side * go.half_at(z), edge(z)),
-            1.2,
-            0.62,
-            true,
-        );
-        // frost ferns grown across it: the crystals' edges bend the light away, fine dark hairlines
-        let ferns = (30.0 * ice).ceil() as usize;
-        for _ in 0..ferns {
-            let z = far * g.unit().powf(0.8);
-            let u = g.unit() * ice;
-            let x = side * go.half_at(z) * (1.0 - u);
-            let a = t.at(x, go.surf(z), z);
-            let len = t.v.m(z) as f32 * (0.15 + 0.25 * g.unit() as f32);
-            let ang = (g.signed() * 1.4) as f32;
-            let d = [ang.cos() * len, ang.sin() * len * 0.35];
-            let b = [a[0] + d[0], a[1] + d[1]];
-            t.shade(a, b, 0.45 * t.ppp, 0.6, 0.4);
-            for k in 1..4 {
-                let v = k as f32 / 4.0;
-                let p = [a[0] + d[0] * v, a[1] + d[1] * v];
-                let q = [p[0] - d[1] * 0.4 + d[0] * 0.15, p[1] + d[0] * 0.14];
-                t.shade(p, q, 0.4 * t.ppp, 0.6, 0.3);
-            }
+        frost(t, go, side, &mut g);
+        if ice < 0.999 {
+            feather(t, go, side, &mut g);
         }
-        if ice >= 0.999 {
+    }
+}
+
+/// The screen's height (px) of the dam's highest crest: what of the ice lies lower on the screen is behind
+/// the dam, so its marks are not laid there (the dam's sticks would show them through).
+fn behind_dam(t: &Table, go: &Go) -> f32 {
+    let s = &go.stream;
+    let top = (0..s.cols).map(|c| s.crest(c)).fold(0.0, f64::max);
+    t.at(0.0, top, 0.0)[1]
+}
+
+/// How the pond fades out into its far shallows at depth `z` (1: not at all).
+fn shoal(far: f64, z: f64) -> f32 {
+    ((far - z) / (0.16 * far)).clamp(0.0, 1.0) as f32
+}
+
+/// The frost's own marks on one sheet, each fixed where it grew: drawn once the sheet has reached it.
+fn frost(t: &mut Table, go: &Go, side: f64, g: &mut Rng) {
+    let far = go.far();
+    let fade = |z: f64| shoal(far, z);
+    let dam = behind_dam(t, go);
+    for k in 0..120 {
+        let z = far * g.unit().powf(0.8);
+        let v = g.unit();
+        let (len_u, ang_u, kind) = (g.unit() as f32, g.signed() as f32, k % 3);
+        if v > ice_reach(go, side, z) {
             continue;
         }
-        // the glass's edge, front to back through the lodge's depth
-        let zs = [0.0, LODGE_Z.min(far) * 0.5, LODGE_Z.min(far), far];
-        for w in zs.windows(2) {
-            let a = t.at(edge(w[0]), go.surf(w[0]), w[0]);
-            let b = t.at(edge(w[1]), go.surf(w[1]), w[1]);
-            t.shade(a, b, 1.1 * t.ppp, 0.4, 0.75);
-            let o = side as f32 * 1.6 * t.ppp;
-            t.glow([a[0] + o, a[1]], [b[0] + o, b[1]], 0.9 * t.ppp, 0.6, 0.8);
+        let x = side * go.half_at(z) * (1.0 - v);
+        let a = t.at(x, go.surf(z), z);
+        let m = t.v.m(z) as f32;
+        let f = fade(z);
+        if a[1] > dam {
+            continue;
         }
-        // the growing edge: needles of ice reaching out over the open water
-        for k in 0..14 {
-            let z = far * (k as f64 + g.unit()) / 14.0;
-            let a = t.at(edge(z), go.surf(z), z);
-            let reach = t.v.m(z) as f32
-                * (0.06 + 0.24 * (g.unit() as f32).powi(2))
-                * (ice * 6.0).min(1.0) as f32;
-            let ang = (g.signed() * 0.9) as f32;
-            let b = [
-                a[0] - side as f32 * reach * ang.cos(),
-                a[1] + reach * ang.sin() * 0.4,
-            ];
-            t.glow(a, b, 0.7 * t.ppp, 1.0, 0.6);
-            // a needle branches
-            let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-            t.glow(
-                mid,
-                [mid[0] - side as f32 * reach * 0.3, mid[1] - reach * 0.12],
-                0.5 * t.ppp,
-                1.0,
-                0.45,
-            );
+        match kind {
+            // thicker patches: a little darker, flat in the pond's plane
+            0 => {
+                let r = m * (0.12 + 0.3 * len_u);
+                t.shade([a[0] - r, a[1]], [a[0] + r, a[1]], r * 0.3, 1.6, 0.1 * f);
+            }
+            // fern frost: a stem and its fronds, fine dark hairlines
+            1 => {
+                let len = m * (0.12 + 0.22 * len_u);
+                let ang = ang_u * 1.4;
+                let d = [ang.cos() * len, ang.sin() * len * 0.35];
+                t.shade(a, [a[0] + d[0], a[1] + d[1]], 0.45 * t.ppp, 0.6, 0.38 * f);
+                for s in 1..4 {
+                    let u = s as f32 / 4.0;
+                    let p = [a[0] + d[0] * u, a[1] + d[1] * u];
+                    for w in [-1.0f32, 1.0] {
+                        let q = [
+                            p[0] + d[0] * 0.25 - w * d[1] * 0.5,
+                            p[1] + d[1] * 0.25 + w * d[0] * 0.12,
+                        ];
+                        t.shade(p, q, 0.35 * t.ppp, 0.6, 0.28 * f);
+                    }
+                }
+            }
+            // a crystal catching the lamp: a glint, never white
+            _ => t.glow(a, a, (0.6 + len_u) * t.ppp, 0.5, 0.3 * f),
+        }
+    }
+}
+
+/// One sheet's edge: uneven, dark where the glass's edge bends the light away, and feathered with
+/// needles of ice reaching out over the open water.
+fn feather(t: &mut Table, go: &Go, side: f64, g: &mut Rng) {
+    let (far, ice) = (go.far(), go.ice);
+    let fade = |z: f64| shoal(far, z);
+    let dam = behind_dam(t, go);
+    // the edge: uneven, a dark line where the sheet's edge bends the light away
+    let n = 48;
+    let edge = |t: &Table, k: usize| {
+        let z = far * k as f64 / n as f64;
+        (t.at(side * ice_edge(go, side, z), go.surf(z), z), fade(z))
+    };
+    let mut prev = edge(t, 0);
+    for k in 1..=n {
+        let p = edge(t, k);
+        if p.0[1] < dam {
+            t.shade(prev.0, p.0, 0.9 * t.ppp, 0.4, 0.55 * p.1);
+        }
+        prev = p;
+    }
+    // and feathered: needles of ice reaching out over the open water, each branching as frost does
+    let grow = (ice * 6.0).min(1.0) as f32;
+    for _ in 0..40 {
+        let z = far * g.unit();
+        let (r_u, ang_u) = (g.unit() as f32, g.signed() as f32);
+        let a = t.at(side * ice_edge(go, side, z), go.surf(z), z);
+        let f = fade(z);
+        if a[1] > dam {
+            continue;
+        }
+        let reach = t.v.m(z) as f32 * (0.05 + 0.22 * r_u * r_u) * grow;
+        let ang = ang_u * 0.9;
+        let d = [-(side as f32) * reach * ang.cos(), reach * ang.sin() * 0.4];
+        t.shade(a, [a[0] + d[0], a[1] + d[1]], 0.5 * t.ppp, 0.5, 0.5 * f);
+        for s in 1..3 {
+            let u = s as f32 / 3.0;
+            let p = [a[0] + d[0] * u, a[1] + d[1] * u];
+            for w in [-1.0f32, 1.0] {
+                let q = [
+                    p[0] + d[0] * 0.3 - w * d[1] * 0.9,
+                    p[1] + d[1] * 0.3 + w * d[0] * 0.25,
+                ];
+                t.shade(p, q, 0.4 * t.ppp, 0.5, 0.4 * f);
+            }
         }
     }
 }
@@ -400,7 +529,14 @@ pub fn ring(t: &mut Table, x: f64, y: f64, z: f64, radius: f64, k: f64) {
     let mut prev = t.at(x + radius, y, z);
     for s in 1..=segs {
         let a = s as f64 / segs as f64 * std::f64::consts::TAU;
-        let p = t.at(x + radius * a.cos(), y, (z + radius * a.sin()).max(0.02));
+        // (kept on its own side of the dam: on the pond, or on the stream below)
+        let zz = z + radius * a.sin();
+        let zz = if z >= 0.0 {
+            zz.max(0.02)
+        } else {
+            zz.min(-0.02)
+        };
+        let p = t.at(x + radius * a.cos(), y, zz);
         t.glow(prev, p, 0.8 * t.ppp, 1.0, (0.55 * k) as f32);
         prev = p;
     }
