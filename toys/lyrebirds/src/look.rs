@@ -4,7 +4,8 @@
 
 use crate::bird::{self, Xf};
 use crate::calls::{Mode, CALLS};
-use crate::scene::{self, Lay, Sewn};
+use crate::roll::{self, Lane, Read, Sewn};
+use crate::scene::{self, Lay};
 use crate::{Lyrebirds, SEWN};
 use toy_kit::rounds::Stage;
 
@@ -12,7 +13,8 @@ impl Lyrebirds {
     /// How far card `k` of seat `s` rises to say "this one": the next call of the copy (fully while the
     /// song is short or the birds sing alone, fading as it grows), every open card at the add, and a card
     /// echoing the other bird's call as he sings it (so a call heard is matched to its card).
-    fn hint(&self, s: usize, k: usize, turn: bool) -> f32 {
+    /// How far it rises, and how strongly it is ringed (only "this one next", never an echo).
+    fn hint(&self, s: usize, k: usize, turn: bool) -> (f32, f32) {
         let c = &self.d.contest;
         let echo = {
             let o = &self.birds[1 - s];
@@ -26,7 +28,7 @@ impl Lyrebirds {
         let alone = matches!(self.d.game.stage(), Stage::Ready);
         // (the birds alone, resting while the winner sings the song back: no card is next)
         if !turn || (alone && self.t < self.d.rest_until) {
-            return echo;
+            return (echo, 0.0);
         }
         let song = c.song();
         let here = if c.pos < song.len() {
@@ -45,7 +47,7 @@ impl Lyrebirds {
         } else {
             0.4
         };
-        here.max(echo)
+        (here.max(echo), here)
     }
 
     pub(crate) fn draw_seat(&mut self, s: usize) {
@@ -78,7 +80,8 @@ impl Lyrebirds {
                 stand: b.cards,
                 fold: if folded == Some(k) { 1.0 } else { 0.0 },
                 press,
-                hint: self.hint(s, k, turn) * (1.0 - press),
+                hint: self.hint(s, k, turn).0 * (1.0 - press),
+                ring: self.hint(s, k, turn).1 * (1.0 - press),
                 bob,
                 band,
             };
@@ -92,12 +95,85 @@ impl Lyrebirds {
                 seq: u32::MAX / 2,
             })
         });
-        scene::roll(&mut self.table, &xf, &lay, (&list, b.at), band, &mut o);
+        let lane = Lane {
+            pieces: &list,
+            at: b.at,
+            color: band,
+            read: self.reading(s),
+            jolt: self.jolt(),
+        };
+        roll::roll(&mut self.table, &xf, &lay, &lane, &mut o);
         if turn && self.d.game.playing() {
             let left = self.d.contest.patience_left() as f32;
             scene::patience(&mut self.table, &xf, &lay, left, band);
         }
         self.marks(s, &xf, &lay, &mut o);
+        self.outline = o;
+    }
+
+    /// The other bird copying seat `s`'s song: where on `s`'s roll, and how far (None: no one is).
+    pub(crate) fn reading(&self, s: usize) -> Option<Read> {
+        let c = &self.d.contest;
+        let copier = 1 - s;
+        let copying = match c.end {
+            None => matches!(self.d.game.stage(), Stage::Playing { .. } | Stage::Ready),
+            Some(crate::song::End::Wrong(w)) => w == copier,
+            _ => false,
+        };
+        let len = c.len();
+        // (the winner singing the song back: his roll runs on with it)
+        if c.end.is_some() && self.birds[s].encore.2 > 0 {
+            return None;
+        }
+        if c.turn != copier || !copying || c.pos >= len || (self.birds[s].seq as usize) < len {
+            return None;
+        }
+        Some(Read {
+            from: self.birds[s].seq - len as u32,
+            pos: c.pos,
+            len,
+            show: self.d.alone() || len <= 3,
+            color: scene::BANDS[copier],
+        })
+    }
+
+    /// A tear's tug on the roll: both halves jerk along and pull apart, settling in half a second.
+    pub(crate) fn jolt(&self) -> [f32; 2] {
+        match self.torn {
+            Some((_, t0)) if !self.still => {
+                let a = (self.t - t0) as f32;
+                if !(0.0..0.8).contains(&a) {
+                    return [0.0, 0.0];
+                }
+                [
+                    7.0 * (a * 52.0).sin() * (-a / 0.12).exp(),
+                    6.0 * (-a / 0.2).exp(),
+                ]
+            }
+            _ => [0.0, 0.0],
+        }
+    }
+
+    /// The tear across both halves of the roll, while the round it lost stands.
+    pub(crate) fn draw_tear(&mut self) {
+        let Some((s, t0)) = self.torn else {
+            return;
+        };
+        let open = if self.still {
+            1.0
+        } else {
+            ((self.t - t0) as f32 / 0.18).clamp(0.05, 1.0)
+        };
+        let (xf, lay) = (self.xf(s), self.lay(s));
+        let mut o = std::mem::take(&mut self.outline);
+        roll::tear(
+            &mut self.table,
+            &xf,
+            &lay,
+            open,
+            330.0 + (t0 as f32).fract() * 50.0,
+            &mut o,
+        );
         self.outline = o;
     }
 

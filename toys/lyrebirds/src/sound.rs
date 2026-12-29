@@ -208,18 +208,23 @@ impl Voice {
         let running = self.osc.iter().any(|o| o.call.is_some());
         let target = if running { 1.0 } else { 0.0 };
         self.roll = rest(self.roll + (target - self.roll) * (dt / 0.08).min(1.0));
-        let rip = self.tear_f.tick(w, 2600.0, 0.7, sr).band;
+        // the rip low and papery (it was a bright click): pink noise through a soft band
+        let rip = self.tear_f.tick(p, 1300.0, 0.9, sr).band;
         let mut out = [0.0; 2];
         for s in 0..2 {
-            let tear = if self.tear[s] < 0.35 {
+            let tear = if self.tear[s] < 0.6 {
+                let age = self.tear[s];
                 self.tear[s] += dt;
-                // a tear is a run of small rips, each a crackle of the fibres
-                let grit = if self.noise.uniform() < 0.25 {
-                    1.0
+                // a tear is a run of small rips, each a crackle of the fibres, swelling in rather than
+                // struck, and under it the roll's tug: a soft low thump of the paper going slack
+                let grit = if self.noise.uniform() < 0.3 {
+                    0.9
                 } else {
-                    0.2
+                    0.45
                 };
-                0.55 * grit * voice::fall(self.tear[s], 0.12) * rip
+                let swell = (age / 0.025).min(1.0);
+                let thump = (std::f32::consts::TAU * 80.0 * age).sin() * voice::fall(age, 0.07);
+                swell * (0.9 * grit * voice::fall(age, 0.2) * rip + 0.16 * thump)
             } else {
                 0.0
             };

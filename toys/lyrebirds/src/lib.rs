@@ -18,6 +18,7 @@ pub mod duel;
 mod duel_tests;
 mod look;
 pub mod paper;
+pub mod roll;
 pub mod scene;
 pub mod song;
 pub mod sound;
@@ -26,7 +27,8 @@ use bird::{Pose, Xf};
 use calls::{Mode, CALLS};
 use duel::{Duel, ENCORE};
 use paper::{Press, Table};
-use scene::{Lay, Sewn};
+use roll::Sewn;
+use scene::Lay;
 use song::{Contest, Sung};
 use sound::{Cmd, Sound};
 use toy_kit::rounds::{Event, Match, Outcome, Stage};
@@ -37,10 +39,10 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 pub const PLACE: (f64, f64) = (145.36, -37.885);
 
 /// The rules as switches.
-pub const RULES: [&str; 2] = ["A new call each time", "Sing from the log"];
+pub const RULES: [&str; 2] = ["A new call each time", "Songs, not alarm calls"];
 
 /// How many pieces each side of the roll keeps.
-const SEWN: usize = 10;
+const SEWN: usize = song::LONGEST + 4;
 
 /// One bird and the seat it sings for.
 #[derive(Clone, Debug)]
@@ -52,9 +54,14 @@ struct Bird {
     sang: (usize, f64),
     pieces: [Option<Sewn>; SEWN],
     seq: u32,
-    /// The roll on his side: where it is (in pieces) and how fast it runs to the next.
+    /// The roll on his side: where it is (in pieces), how fast it runs to the next, and where it stops
+    /// (at its last piece's end, or halfway through a torn one, under the arm).
     at: f32,
     speed: f32,
+    stop: f32,
+    /// While the other bird copies his song, where his roll is wound back to: the piece being copied
+    /// now, under the arm (None: his roll runs as he sings).
+    cue: Option<f32>,
     /// An encore still to sing: the calls, how many sung, when the next.
     encore: ([u8; ENCORE], usize, usize, f64),
     /// His cards: 0 lying flat (waiting) to 1 standing off the paper (his turn).
@@ -80,6 +87,8 @@ impl Bird {
             seq: 0,
             at: 0.0,
             speed: 1.0,
+            stop: 0.0,
+            cue: None,
             encore: ([0; ENCORE], 0, 0, 0.0),
             cards: 0.0,
             away: 0.0,
@@ -107,8 +116,17 @@ impl Bird {
         let head = if now.lost { -1.0 } else { on(now.turn) };
         self.pose.head += (head - self.pose.head) * k(0.2);
         self.place(now, lay, showing);
-        // the roll runs on until the piece under the arm has passed
-        self.at = (self.at + self.speed * now.dt).min(self.seq as f32);
+        if let Some(c) = self.cue {
+            // wound back to the piece the other bird copies now, and on as he copies
+            self.at += (c - self.at) * k(0.16);
+        } else {
+            // the roll runs back to its end after a winding, then on until the piece under the arm has passed
+            let behind = self.stop - 1.0 - self.at;
+            if behind > 0.0 {
+                self.at += behind * k(0.1);
+            }
+            self.at = (self.at + self.speed * now.dt).min(self.stop);
+        }
     }
 
     /// His dance and where his feet are: the log or the mound, a match's winner stepping on the beat, its
@@ -144,8 +162,11 @@ impl Bird {
     }
 
     fn sew(&mut self, k: usize, mode: Mode, wrong: bool, secs: f32) {
-        // the roll finishes the last piece's run at once, then carries this one under the arm
-        self.at = self.at.max(self.seq as f32);
+        // the roll finishes the last piece's run at once, then carries this one under the arm (unless it
+        // is still running back from a winding: then it catches up)
+        if self.seq as f32 - self.at < 1.5 {
+            self.at = self.at.max(self.seq as f32);
+        }
         let i = self.seq as usize % SEWN;
         self.pieces[i] = Some(Sewn {
             k: k as u8,
@@ -155,6 +176,8 @@ impl Bird {
         });
         self.speed = 1.0 / secs.max(0.1);
         self.seq = self.seq.wrapping_add(1);
+        // a torn piece stops halfway under the arm, where the tear is
+        self.stop = self.seq as f32 - if wrong { 0.5 } else { 0.0 };
     }
 }
 
@@ -197,6 +220,8 @@ pub struct Lyrebirds {
     size: [u32; 2],
     ppp: f64,
     still: bool,
+    /// The seat whose wrong copy tore the roll, and when (while the round it lost stands).
+    torn: Option<(usize, f64)>,
 }
 
 impl Lyrebirds {
@@ -247,6 +272,7 @@ impl Lyrebirds {
             }
             Sung::Wrong => {
                 self.voice(s, k, 1.0, true);
+                self.torn = Some((s, self.t));
                 self.sound.send(Cmd::Tear { seat: s });
                 if let Some(c) = ctx {
                     c.feel(Haptic::Firm);
@@ -300,6 +326,7 @@ impl Lyrebirds {
             match ev {
                 Event::Started(_) => {
                     self.birds.iter_mut().for_each(|b| b.encore.1 = 0);
+                    self.torn = None;
                 }
                 Event::Beat(_) => {
                     self.sound.send(Cmd::Beat);
@@ -382,6 +409,7 @@ impl Lyrebirds {
                 s,
             };
             let lay = self.lay(s);
+            self.birds[s].cue = self.reading(s).map(|r| r.from as f32 + r.pos as f32 + 0.5);
             self.birds[s].step(&now, &lay);
         }
     }
@@ -414,6 +442,7 @@ impl Toy for Lyrebirds {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
+            torn: None,
         };
         // it opens on the two already singing: a few calls into a song
         let mut c = Contest::new(0, true, 7);
@@ -421,6 +450,7 @@ impl Toy for Lyrebirds {
             c.sing(s, k);
             toy.birds[s].sew(k, Mode::Recital, false, 0.6);
             toy.birds[s].at = toy.birds[s].seq as f32;
+            toy.birds[s].stop = toy.birds[s].at;
         }
         c.quiet = 0.5;
         toy.d.contest = c;
@@ -467,6 +497,9 @@ impl Toy for Lyrebirds {
         self.play(dt);
         self.match_events(ctx);
         self.run_encores();
+        if self.torn.is_some_and(|(_, t0)| t - t0 > 0.5) && self.standing().is_none() {
+            self.torn = None;
+        }
         self.animate(dt);
     }
 
@@ -479,6 +512,7 @@ impl Toy for Lyrebirds {
         for s in 0..2 {
             self.draw_seat(s);
         }
+        self.draw_tear();
         let light = if ctx.night { 0.8 } else { 1.0 };
         self.press
             .load(&ctx.gpu, &self.table, self.size, self.ppp as f32, light);
@@ -552,9 +586,9 @@ impl Toy for Lyrebirds {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Two superb lyrebirds in Sherbrooke Forest, Victoria. Most of a male's song is other birds' calls, copied exactly.",
-            "From a log he sings other birds' songs, each unlike the last. Dancing on his mound, tail over his head, he copies only their alarm calls.",
+            "Perched on a log he copies other birds' songs; dancing on his mound, tail over his head, only their alarm calls.",
             "The rules are above.",
-            "Take your half: your bird wears your colour. Press his cards to copy the other's song call for call, then add one. A wrong copy, or a long silence, loses.",
+            "Take your half: your bird wears your colour. The lit piece on the roll is the call to copy next: press its card, call for call, then add one. A wrong copy, or a long silence, loses.",
         ]))
     }
 

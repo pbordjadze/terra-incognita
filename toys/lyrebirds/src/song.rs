@@ -106,6 +106,11 @@ impl Contest {
         }
     }
 
+    /// A bird singing by itself starts this song soon (the birds alone, after the last was sung back).
+    pub fn eager(&mut self) {
+        self.wait = 0.3 + 0.2 * self.rng.unit();
+    }
+
     pub fn len(&self) -> usize {
         self.len
     }

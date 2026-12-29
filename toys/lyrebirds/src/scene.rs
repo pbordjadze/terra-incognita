@@ -8,22 +8,22 @@ use crate::calls::{self, Mode, CALLS};
 use crate::paper::{ellipse, hash, Sheet, Table};
 
 pub const KRAFT: [f32; 4] = [0.56, 0.43, 0.30, 1.0];
-const ROLL: [f32; 4] = [0.74, 0.62, 0.46, 1.0];
+pub(crate) const ROLL: [f32; 4] = [0.74, 0.62, 0.46, 1.0];
 const FLOOR: [f32; 4] = [0.36, 0.26, 0.18, 1.0];
 const LITTER: [f32; 4] = [0.29, 0.21, 0.15, 1.0];
 const DIRT: [f32; 4] = [0.66, 0.50, 0.33, 1.0];
-const LOG: [f32; 4] = [0.45, 0.39, 0.33, 1.0];
+pub(crate) const LOG: [f32; 4] = [0.45, 0.39, 0.33, 1.0];
 const MOSS: [f32; 4] = [0.36, 0.46, 0.24, 1.0];
 const FERN: [f32; 4] = [0.28, 0.40, 0.22, 1.0];
 const FERN_DARK: [f32; 4] = [0.20, 0.30, 0.17, 1.0];
 const ASH: [f32; 4] = [0.80, 0.78, 0.71, 1.0];
 const BARK: [f32; 4] = [0.50, 0.40, 0.31, 1.0];
-const CARD: [f32; 4] = [0.92, 0.88, 0.78, 1.0];
+pub(crate) const CARD: [f32; 4] = [0.92, 0.88, 0.78, 1.0];
 pub const PINK: [f32; 4] = [0.90, 0.62, 0.64, 1.0];
-const THREAD: [f32; 4] = [0.93, 0.92, 0.86, 0.95];
+pub(crate) const THREAD: [f32; 4] = [0.93, 0.92, 0.86, 0.95];
 const DISC_BLUE: [f32; 4] = [0.34, 0.47, 0.70, 1.0];
 const DISC_WHITE: [f32; 4] = [0.95, 0.95, 0.92, 1.0];
-const HOLE: [f32; 4] = [0.20, 0.14, 0.09, 1.0];
+pub(crate) const HOLE: [f32; 4] = [0.20, 0.14, 0.09, 1.0];
 
 /// The papers the four calls' pitch graphs are cut from: mauve and green as on the machine (its pitch
 /// graphs were "mauve and greenish paper"), and a blue and a black for the other two.
@@ -39,7 +39,7 @@ pub const CALL_PAPER: [[f32; 4]; CALLS] = [
 /// the far.
 pub const BANDS: [[f32; 4]; 2] = [[0.80, 0.20, 0.15, 1.0], [0.96, 0.78, 0.16, 1.0]];
 
-fn mix(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
+pub(crate) fn mix(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
     [
         a[0] + (b[0] - a[0]) * k,
         a[1] + (b[1] - a[1]) * k,
@@ -119,7 +119,7 @@ impl Lay {
 }
 
 /// A rectangle's corners in the seat's frame, onto the screen.
-fn rect(xf: &Xf, x: f32, y: f32, w: f32, h: f32) -> [[f32; 2]; 4] {
+pub(crate) fn rect(xf: &Xf, x: f32, y: f32, w: f32, h: f32) -> [[f32; 2]; 4] {
     [
         xf.px([x, y]),
         xf.px([x + w, y]),
@@ -366,6 +366,8 @@ pub struct Button {
     pub fold: f32,
     pub press: f32,
     pub hint: f32,
+    /// 0..1 how strongly it is ringed with his thread ("this one next").
+    pub ring: f32,
     pub bob: f32,
     pub band: [f32; 4],
 }
@@ -420,19 +422,15 @@ pub fn button(t: &mut Table, xf: &Xf, lay: &Lay, b: &Button, o: &mut Vec<[f32; 2
         thread,
         b.k as f32,
     );
-    if b.hint > 0.05 {
-        // "this one": a running stitch of his thread round the card
-        let a = 0.4 + 0.6 * b.hint;
+    if b.ring > 0.05 {
+        // "this one": a solid ring of his thread round the card, a strip of his ribbon's paper
+        let a = 0.5 + 0.5 * b.ring.min(1.0);
         let th = [b.band[0], b.band[1], b.band[2], a];
-        let (x0, y0, x1, y1) = (x - 4.0, y + up - 4.0, x + w + 4.0, y + up + h + 4.0);
-        for (p, q) in [
-            ([x0, y0], [x1, y0]),
-            ([x1, y0], [x1, y1]),
-            ([x1, y1], [x0, y1]),
-            ([x0, y1], [x0, y0]),
-        ] {
-            t.stitch(xf.px(p), xf.px(q), 2.4, th, 80.0 + b.k as f32);
-        }
+        let (x0, y0, x1, y1) = (x - 5.0, y + up - 5.0, x + w + 5.0, y + up + h + 5.0);
+        let ring = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
+        let path: [[f32; 2]; 5] = std::array::from_fn(|i| xf.px(ring[i]));
+        let wide = 2.5 + 2.0 * b.ring.min(1.0);
+        t.strip(&path, wide, wide, Sheet::Paper, th, 80.0 + b.k as f32, 0.8);
     }
 }
 
@@ -475,130 +473,6 @@ pub fn ribbon(t: &mut Table, xf: &Xf, lay: &Lay, band: [f32; 4], seed: f32) {
             seed + 2.0 + i as f32,
         );
     }
-}
-
-/// A piece of a call sewn on the roll: which, how far along the roll (0 at the tone arm), and whether it
-/// was a wrong copy (torn).
-#[derive(Clone, Copy, Debug)]
-pub struct Sewn {
-    pub k: u8,
-    pub mode: Mode,
-    pub wrong: bool,
-    pub seq: u32,
-}
-
-/// The roll's half on this side, its pieces, and the tone arm reading the one under it.
-/// His half is tinted toward his colour and edged on his side with a selvage of it.
-pub fn roll(
-    t: &mut Table,
-    xf: &Xf,
-    lay: &Lay,
-    (pieces, at): (&[Sewn], f32),
-    color: [f32; 4],
-    o: &mut Vec<[f32; 2]>,
-) {
-    let y0 = lay.deep - BAND;
-    let band = rect(xf, -20.0, y0, lay.across + 40.0, BAND + 2.0);
-    t.piece(&band, Sheet::Kraft, mix(ROLL, color, 0.16), 90.0, 1.4, 0.3);
-    let edge = rect(xf, -20.0, y0 - 1.0, lay.across + 40.0, 7.0);
-    t.piece(&edge, Sheet::Paper, color, 92.0, 0.8, 0.4);
-    t.stitch(
-        xf.px([0.0, y0 + 2.5]),
-        xf.px([lay.across, y0 + 2.5]),
-        1.0,
-        THREAD,
-        91.0,
-    );
-    let ax = lay.arm_x();
-    let mut arm_y = y0 + 14.0;
-    for p in pieces {
-        let off = p.seq as f32 - at;
-        let x = ax + off * PIECE;
-        if x > ax + PIECE || x + PIECE < -10.0 {
-            continue;
-        }
-        let tone = if p.wrong { 0.55 } else { 1.0 };
-        graphs(
-            t,
-            xf,
-            p.mode,
-            p.k as usize,
-            [x, y0 + 7.0, PIECE - 3.0],
-            [10.0, BAND - 26.0],
-            tone,
-            100.0 + p.seq as f32,
-            o,
-        );
-        if p.wrong {
-            tear(t, xf, x, y0, p.seq as f32, o);
-        }
-        if (0.0..1.0).contains(&-off) {
-            let u = -off;
-            let (pp, _) = calls::graph(p.mode, p.k as usize, u);
-            arm_y = y0 + 7.0 + 6.0 + 3.0 + pp * (BAND - 26.0);
-        }
-    }
-    // the tone arm: a strip from its pivot, a blue-and-white disc riding the edge
-    let pivot = [ax + 46.0, lay.deep - 4.0];
-    let disc = [ax, arm_y + 4.0];
-    t.strip(
-        &[xf.px(pivot), xf.px(disc)],
-        3.0,
-        2.2,
-        Sheet::Paper,
-        LOG,
-        95.0,
-        1.2,
-    );
-    disc_at(t, xf, disc, 6.5, 96.0, o);
-}
-
-/// A tear across a wrong piece and the roll under it: a ragged gap down to the dark below, the paper's
-/// torn fibres pale along both its lips, and a corner of the piece folded back.
-fn tear(t: &mut Table, xf: &Xf, x: f32, y0: f32, seed: f32, o: &mut Vec<[f32; 2]>) {
-    const N: usize = 9;
-    let mut left = [[0.0f32; 2]; N];
-    let mut right = [[0.0f32; 2]; N];
-    let mid = x + PIECE * 0.5;
-    for i in 0..N {
-        let y = y0 - 3.0 + (BAND + 6.0) * i as f32 / (N - 1) as f32;
-        let j = (hash(seed, i as f32) - 0.5) * 16.0;
-        let open = 4.0 + 3.0 * (std::f32::consts::PI * i as f32 / (N - 1) as f32).sin();
-        left[i] = [mid + j - open - 2.0 * hash(seed + 1.0, i as f32), y];
-        right[i] = [mid + j + open + 2.0 * hash(seed + 2.0, i as f32), y];
-    }
-    o.clear();
-    o.extend(left.iter().map(|&p| xf.px(p)));
-    o.extend(right.iter().rev().map(|&p| xf.px(p)));
-    t.piece(o, Sheet::Paper, HOLE, seed, 0.0, 0.0);
-    let fibre = [0.97, 0.95, 0.89, 0.95];
-    for (k, lip) in [left, right].iter().enumerate() {
-        let path: [[f32; 2]; N] = std::array::from_fn(|i| xf.px(lip[i]));
-        t.strip(
-            &path,
-            2.6,
-            1.8,
-            Sheet::Tissue,
-            fibre,
-            seed + 3.0 + k as f32,
-            0.0,
-        );
-    }
-    // the corner of the right half, folded back on itself: the paper's pale back showing
-    let c = right[N - 3];
-    let flap = [
-        xf.px(c),
-        xf.px([c[0] + 15.0, c[1] + 5.0]),
-        xf.px([c[0] + 5.0, c[1] + 15.0]),
-    ];
-    t.piece(
-        &flap,
-        Sheet::Paper,
-        [0.88, 0.82, 0.70, 1.0],
-        seed + 6.0,
-        1.6,
-        0.3,
-    );
 }
 
 /// A blue-and-white disc (the machine's tone-strength discs were blue and white).

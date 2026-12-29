@@ -109,7 +109,9 @@ impl Duel {
         let evs = self.game.take_events();
         for ev in &evs {
             if let Event::Started(r) = *ev {
-                let first = (r as usize + 1 + self.matches as usize) % 2;
+                // (the first match's first round is the bottom's, as before any match)
+                let m = self.matches.saturating_sub(1) as usize;
+                let first = (r as usize + 1 + m) % 2;
                 self.new_contest(first);
             }
         }
@@ -146,9 +148,10 @@ impl Duel {
         if alone {
             self.alone_won = Some(winner);
             let done = self.contest.clone();
-            // they begin again as soon as the winner has sung the song back: no long silence
-            self.rest_until = t + (sung_back(done.song(), mode) + 0.7).clamp(1.6, 4.0);
+            // they begin again as soon as the winner has sung the song back: no silence between
+            self.rest_until = t + (sung_back(done.song(), mode) + 0.1).clamp(1.2, 4.0);
             self.new_contest(winner);
+            self.contest.eager();
             Some((winner, done))
         } else {
             self.game.point(toy_kit::rounds::Outcome::Seat(winner));

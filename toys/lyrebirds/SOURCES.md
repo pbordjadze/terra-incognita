@@ -45,14 +45,17 @@ copying a camera shutter and a chainsaw, two of the three were captive, so those
 
 **The rules as played.** The game is the two displays' rules made a contest: each bird copies the whole song
 so far and adds one call (`song.rs`); a wrong copy loses (accurate mimicry); with *A new call each time* on, the
-call added may not be the one just sung (immediate variety; its button folds away); *Sing from the log* on,
+call added may not be the one just sung (immediate variety; its button folds away); *Songs, not alarm calls* on,
 the birds sing from a perch, tails folded, the songs of four birds (eastern whipbird, laughing kookaburra, grey
 shrike-thrush, pilotbird); off, they come down to their mounds and dance with the tail over the head, and the
 calls are the alarm calls of the white-browed scrubwren, brown thornbill, eastern whipbird and eastern yellow
 robin. Invented, for the game: the turn-taking itself (real neighbours sing over each other, not in turns), the
-silence that loses (3 s between calls, 4.5 s for a turn's first), the winner coming down to his mound to sing the
-song back and the loser turning away, and the self-singing bird's memory (it slips about once in 60/n tries on a
-song of n calls). The calls' shapes (`calls.rs`) are drawn from how the models are commonly described (the
+silence that loses (3 s between calls, 4.5 s for a turn's first, shortening by 0.3 s a call past a song of five
+to 0.6 s, so a long round ends; a song of 24 goes to the bird who sang its last call), the winner coming down to his
+mound to sing the song back and the loser turning away, and the self-singing birds' memory (a grown bird, singing
+alone before a match, slips about once in 80/n tries on a song of n calls; the young bird a lone player meets in a
+match slips about one call in four of a short song, almost one in two by five, so a careful player beats him
+nearly always and a first-timer sometimes: `duel_tests.rs`). The calls' shapes (`calls.rs`) are drawn from how the models are commonly described (the
 whipbird's long note and whip-crack, the kookaburra's rising and falling laugh, the shrike-thrush's pips and
 "ho-eee", the pilotbird's "guinea-a-week"; scolding churrs, "tchik"s, "chuk"s and piped "chop"s for the alarms),
 not measured from recordings; the dial runs 330 Hz to 3.3 kHz, below the real whipbird crack's top.
