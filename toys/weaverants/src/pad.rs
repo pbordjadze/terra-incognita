@@ -21,11 +21,11 @@ pub struct Grip {
     pub down: f64,
 }
 
-/// How hard a finger pulls: held, a little; dragged down a quarter of the screen, its hardest.
+/// How hard a finger pulls: held, some; dragged down a quarter of the screen, its hardest.
 pub fn effort(g: Option<Grip>, height_pt: f64) -> f32 {
     match g {
         None => 0.0,
-        Some(g) => (0.25 + 0.75 * (g.down / (0.25 * height_pt).max(1.0)).clamp(0.0, 1.0)) as f32,
+        Some(g) => (0.4 + 0.6 * (g.down / (0.25 * height_pt).max(1.0)).clamp(0.0, 1.0)) as f32,
     }
 }
 

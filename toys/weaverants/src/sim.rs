@@ -33,6 +33,8 @@ const SHIFT_FOR: f32 = 2.2;
 const HOLD: f32 = 0.6;
 /// A pad's ant that hasn't gripped for this long steps to the back of its chain.
 const IDLE: f32 = 1.5;
+/// A player who hasn't gripped for this long no longer counts in the leaf's stiffness.
+const ENGAGED: f32 = 6.0;
 
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 3] = [
@@ -367,7 +369,12 @@ impl Nest {
         let mut reach = 0usize;
         for c in &self.chains {
             let run = c.run();
-            let players = c.ants.iter().filter(|a| a.player()).count();
+            // a phone put down a while ago doesn't stiffen the leaf: only the players still at it count
+            let players = c
+                .ants
+                .iter()
+                .filter(|a| a.player() && a.slack < ENGAGED)
+                .count();
             let s = team(c.ants.len().min(need.max(1) + 2), self.on[2]);
             capacity += s * players as f32;
             if run >= need && reach_ok {
@@ -381,7 +388,7 @@ impl Nest {
                     .sum::<f32>();
             }
         }
-        let r0 = (0.9 * capacity).max(1.0);
+        let r0 = (0.7 * capacity).max(1.0);
         let progress = 1.0 - self.gap / self.gap0.max(0.01);
         let spring = r0 * (0.8 + 0.2 * progress);
         let n = self.chains.len().max(1) as f32;
@@ -529,9 +536,16 @@ impl Nest {
             self.moving = moving;
         }
         self.stuck = if moving == -1 { 0.0 } else { self.stuck + dt };
-        let cap = if self.players() > 0 { 0.8 } else { 1.25 };
-        if self.stuck > 4.0 {
-            self.colony = (self.colony + dt * 0.035).min(cap);
+        // with phones in the room the colony only holds what they win: the room must pull. Alone (a finger
+        // or nobody) the colony can finish by itself, and a finger only makes it quicker
+        let phones = self
+            .chains
+            .iter()
+            .flat_map(|c| &c.ants)
+            .any(|a| matches!(a.who, Who::Pad(_)));
+        let (cap, rate) = if phones { (0.8, 0.035) } else { (1.25, 0.07) };
+        if self.stuck > 2.5 {
+            self.colony = (self.colony + dt * rate).min(cap);
         }
     }
 
@@ -657,5 +671,73 @@ mod tests {
         assert!(n.chains.iter().all(|c| c.ants.len() <= CHAIN_MAX));
         n.slots(2);
         assert_eq!(n.players(), 7);
+    }
+}
+
+#[cfg(test)]
+mod trying_wins {
+    //! A room's playtests found that doing nothing often beat trying: here pulling must always win, harder
+    //! faster, and a room of phones that does nothing never shuts a seam.
+    use super::*;
+
+    /// Seconds until the first seam is woven, with `f` playing the players each step.
+    fn woven(slots: usize, pads: u8, mut f: impl FnMut(&mut Nest, f32)) -> Option<f32> {
+        let mut n = Nest::new(slots, 1);
+        for s in 0..pads {
+            n.join(Who::Pad(s));
+        }
+        let mut t = 0.0;
+        while t < RAIN_AT - 1.0 {
+            f(&mut n, t);
+            n.step(1.0 / 30.0);
+            t += 1.0 / 30.0;
+            if n.seam > 0 || matches!(n.stage, Stage::Shift(_)) {
+                return Some(t);
+            }
+        }
+        None
+    }
+
+    fn pads(n: &mut Nest, k: u8, e: f32) {
+        for s in 0..k {
+            n.want(Who::Pad(s), e);
+        }
+    }
+
+    #[test]
+    fn alone_a_finger_only_makes_it_quicker() {
+        let idle = woven(8, 0, |_, _| {}).expect("the colony alone finishes");
+        let once = woven(8, 0, |n, t| {
+            if t < 0.1 {
+                n.join(Who::Hand);
+            }
+            n.want(Who::Hand, if t < 0.5 { 1.0 } else { 0.0 });
+        })
+        .expect("a touch and let go still finishes");
+        let pull = woven(8, 0, |n, t| {
+            if t < 0.1 {
+                n.join(Who::Hand);
+            }
+            n.want(Who::Hand, 1.0);
+        })
+        .expect("pulling finishes");
+        assert!(
+            once <= idle + 1.0,
+            "a touch never slows it ({once} vs {idle})"
+        );
+        assert!(
+            pull < 0.5 * idle,
+            "pulling is far quicker ({pull} vs {idle})"
+        );
+    }
+
+    #[test]
+    fn a_room_must_pull_and_harder_is_quicker() {
+        assert!(woven(8, 3, |_, _| {}).is_none(), "phones doing nothing");
+        let hold = woven(8, 3, |n, _| pads(n, 3, 0.4)).expect("holding");
+        let pull = woven(8, 3, |n, _| pads(n, 3, 1.0)).expect("pulling");
+        assert!(pull < 0.7 * hold, "{pull} vs {hold}");
+        // phones left on a table don't stop the ones that try
+        assert!(woven(8, 8, |n, _| pads(n, 3, 1.0)).is_some());
     }
 }
