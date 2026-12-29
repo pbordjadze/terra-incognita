@@ -124,10 +124,13 @@ forest behind it black), into an exposure, which is added to the plate. What kee
 density; what moves (a sac swelling, a female's kick, the bat) is laid down once a flash, a row of separate
 images with the dark between them. So that the plate can be a moving picture, its older images fade: each
 flash makes 0.3 of it, so an image five flashes older keeps about a sixth of the newest's light, and the newest
-is always the brightest. The sac's skin is drawn as a dark bubble with a hard bright edge, and it fills over
-most of the whine (drawn, not measured), so a call leaves a stack of outlines, one a flash. The bat is
-drawn as a solid silhouette, and its strike is straight down with its wings held up, in about seven flashes,
-each finding it lower by about its own height; its path and speeds are drawn. The plate is developed with a
+is always the brightest. The sac's skin is drawn as a dark bubble with a thin hard bright edge, and it fills evenly through
+the whole whine (drawn, not measured), so each of the whine's five flashes leaves an outline a size bigger,
+the full one, held through the chucks, the brightest. Each flash is painted at its own instant, not the
+screen's frame, so a moving thing's images fall evenly apart. The bat is drawn as a solid silhouette, small
+enough to clear its last image, and its strike is a column straight down with its wings held up, in seven
+flashes, each finding it a whole step lower with the dark between; it holds over the frog for three flashes
+(the brightest image) and is gone in two; its path and speeds are drawn. The plate is developed with a
 shoulder (density saturates), grain and the lens's fall-off, and printed in black and white. Ours, not the
 sources': the flash rate, the fading plate, the tone curve, the grain, the dawn's light in the sky between
 nights and the distant street lamp, steady on the open shutter.
@@ -153,8 +156,9 @@ the buzz at about 200 Hz through the upper keys for 45 ms, strongest in the band
 through the low keys, pulsing, is the bat's wings (louder as it closes, a rush when it strikes); through the
 middle keys in short wet bursts, a male kicking up the foam; through the upper keys, the rain, with a stop key
 for a drop now and then. Under the chorus the night goes on, quiet, on three machines of its own: a cricket
-(the buzz at 4.5 kHz through the top keys, chirps of four pulses), a katydid (the hiss through the highest
-keys, beating 55 times a second) and drips from the leaves (a short falling buzz through the middle keys).
+(the buzz at 4.5 kHz through the top keys, chirps of two to five pulses at an uneven pace, in bouts with
+rests between), a katydid (the hiss through the highest keys, beating about 55 times a second, its rate
+wandering, in long uneven stretches with silences) and drips from the leaves (a short falling buzz through the middle keys).
 The insects and their rates are ours: the pages found don't say which call at Gamboa's puddles. A loudspeaker's band (90 Hz to 6.5 kHz) and a soft limit after. Ours, not the
 sources': the ten bands' edges (0–225, 225–450, 450–700, 700–1000, 1000–1400, 1400–2000, 2000–2700, 2700–3800,
 3800–5400, 5400–7500 Hz), the keys' weights, the envelopes, the loudspeaker.
@@ -163,9 +167,11 @@ sources': the ten bands' edges (0–225, 225–450, 450–700, 700–1000, 1000�
 
 Each friend's phone is a frog in the same puddle, their seat's slot, and each sees the puddle from behind its
 own frog (the same world, the frogs' places turned). On every phone a friend's frog carries the light of their
-own lamp: he is brighter than the pond's males, the water round him lit, his ripples brighter. When a friend
-comes, their lamp comes up with a ring on the water and a splash; when they go, it goes out and their frog
-slips under, and after a few seconds a male of the pond's swims into the empty place. (The lamps are ours: a
+own lamp: he is brighter than the pond's males, a round soft spot of light about him, his ripples brighter.
+When a friend comes, their frog swims in, laid down by every third flash (a row of him coming), and their
+lamp comes up with a ring on the water and a splash; when they go, it goes out and their frog dives off in
+toward the middle, the stroboscope finding him three times in the leap (each pose painted by one flash, the
+dark between), then rings where he went in, and after a few seconds a male of the pond's swims into the empty place. (The lamps are ours: a
 way to see who is who on a black-and-white plate.) A friend's whine is heard when their word arrives (lag),
 their chucks when they let go. The lowest seat keeps the world: the frogs no one plays, the females, the bat,
 the night and the judging of every call it hears; when it leaves, the next carries on from the last world it

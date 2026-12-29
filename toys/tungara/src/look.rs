@@ -2,6 +2,8 @@
 //! bat are drawn (eased toward what the keeper says, so a late word never jumps), the chucks still to play
 //! for a call heard from afar, and one flash's picture of all of it (`paint`).
 
+use crate::bat;
+use crate::plate::FLASH_HZ;
 use crate::pond::{Call, Mode, Phase, Pond, CLASP, COMING, GAP, NIGHT, RAIN, SLOTS, WHINE};
 use crate::scene::{self, Pose, View, BANK};
 use std::collections::VecDeque;
@@ -27,6 +29,8 @@ pub struct Look {
     pub bat: Option<[f64; 3]>,
     bat_from: [f64; 3],
     bat_phase: Option<Phase>,
+    /// when `follow` last ran (the bat's age is the pond's then)
+    followed: f64,
     /// chucks already played of each frog's call, and when the last
     pub played: [u8; SLOTS],
     pub last: [f64; SLOTS],
@@ -39,8 +43,17 @@ pub struct Look {
     pub left: [f64; SLOTS],
 }
 
-/// How long a friend's frog takes to slip under when they go (s).
-pub const SINK: f64 = 1.1;
+/// How long a friend's frog takes to dive off when they go (s).
+pub const SINK: f64 = 0.6;
+
+/// The leap of a friend's frog who went, as the flashes find it: (the flash after the going, how far
+/// far (cm: toward the lens and in toward the middle), how high (cm), how far the nose is
+/// down (radians)).
+const DIVE: [(f64, f64, f64, f64); 3] = [
+    (0.0, 0.4, 0.3, -0.35),
+    (2.0, 3.4, 0.9, 0.0),
+    (4.0, 6.6, 0.3, 0.55),
+];
 
 impl Default for Look {
     fn default() -> Look {
@@ -50,6 +63,7 @@ impl Default for Look {
             bat: None,
             bat_from: [0.0, 13.0, 72.0],
             bat_phase: None,
+            followed: 0.0,
             played: [0; SLOTS],
             last: [-10.0; SLOTS],
             start: [-10.0; SLOTS],
@@ -74,9 +88,8 @@ pub fn sac(call: Option<Call>, now: f64) -> f64 {
         return 0.0;
     }
     if a < WHINE {
-        // (it fills over most of the whine, so the flashes find it at several sizes)
-        let u = (a / 0.27).min(1.0);
-        return (1.0 - (1.0 - u) * (1.0 - u)) * (1.0 - 0.1 * a / WHINE);
+        // (it fills evenly through the whole whine, so each of its five flashes finds it a size bigger)
+        return 0.12 + 0.88 * (a / WHINE).min(1.0);
     }
     let ch = a - WHINE;
     let k = (ch / GAP) as u8;
@@ -145,7 +158,7 @@ impl Look {
                     self.left[s] = now;
                     went |= 1 << s;
                 }
-                self.ripple(s, None, now, 1.6);
+                self.ripple(s, None, now, if f { 1.6 } else { 0.8 });
             }
             self.friend[s] = f;
         }
@@ -182,7 +195,8 @@ impl Look {
     }
 
     /// Eases the drawn females and bat toward where the pond says they are.
-    pub fn follow(&mut self, pond: &Pond, v: &View, me: usize, dt: f64) {
+    pub fn follow(&mut self, pond: &Pond, v: &View, me: usize, now: f64, dt: f64) {
+        self.followed = now;
         let k = 1.0 - (-dt / 0.35).exp();
         if self.females.len() != pond.females.len() {
             self.females = pond.females.iter().map(|q| female_at(q, v, me)).collect();
@@ -198,12 +212,16 @@ impl Look {
             return;
         };
         let prey = v.place(view_of(b.to, me));
-        if self.bat_phase != Some(b.phase) && b.phase == Phase::Stalk {
-            // (the stalk starts from wherever the circling bat is drawn)
-            self.bat_from = self.bat.unwrap_or([0.0, 13.0, 72.0]);
+        if self.bat_phase != Some(b.phase) && b.phase != Phase::Circle {
+            // (the stalk starts from wherever the circling bat is drawn; the getaway from the strike's
+            // foot, or from wherever it was when it gave up)
+            let drawn = self.bat.unwrap_or([0.0, 13.0, 72.0]);
+            let foot = bat::bat_at(Phase::Stalk, crate::pond::STALK, prey, drawn);
+            let struck = self.bat_phase == Some(Phase::Stalk) && drawn[1] < foot[1] + 2.0;
+            self.bat_from = if struck { foot } else { drawn };
         }
         self.bat_phase = Some(b.phase);
-        let t = scene::bat_at(b.phase, b.age, prey, self.bat_from);
+        let t = bat::bat_at(b.phase, b.age, prey, self.bat_from);
         // (the strike and the getaway are fast: followed closely, or the flashes would find a smear)
         let kb = if b.phase == Phase::Circle {
             k
@@ -299,17 +317,33 @@ impl Look {
                 ),
             }
         }
-        if let (Some(b), Some(ph)) = (self.bat, self.bat_phase) {
+        if let (Some(mut b), Some(ph)) = (self.bat, self.bat_phase) {
+            let mut striking = false;
+            if let Some(q) = pond.bat.filter(|q| q.phase != Phase::Circle) {
+                // (the strike and the getaway where they are at this flash's instant: fast things,
+                // found exactly, so their images fall evenly apart)
+                let prey = v.place(view_of(q.to, me));
+                let mut age = (q.age + now - self.followed).max(0.0);
+                let dive = crate::pond::STALK - bat::DIVE;
+                if q.phase == Phase::Stalk && age > dive {
+                    // (each flash of the strike finds it a whole step lower: the steps counted in
+                    // flashes from the strike's start, so none falls between two)
+                    let steps = (bat::DIVE * FLASH_HZ).round();
+                    let k0 = ((now - (age - dive)) * FLASH_HZ - 1e-6).ceil();
+                    let k = ((now * FLASH_HZ).round() - k0).clamp(0.0, steps);
+                    age = dive + bat::DIVE * k / steps;
+                    striking = true;
+                }
+                striking |= q.phase == Phase::Leave && age < bat::HOLD;
+                b = bat::bat_at(q.phase, age, prey, self.bat_from);
+            }
             // (in the strike its wings are held up: the same shape each flash, lower each time)
-            let striking = pond.bat.is_some_and(|q| {
-                q.phase == Phase::Stalk && q.age > crate::pond::STALK - scene::DIVE
-            });
             let flap = if striking {
                 1.1
             } else {
                 now * std::f64::consts::TAU * 9.0
             };
-            scene::bat(p, v, b, flap, ph);
+            bat::bat(p, v, b, flap, ph);
         }
         self.rain(p, v, pond.clock, now);
     }
@@ -325,8 +359,13 @@ impl Look {
             rise: 0.0,
             wave: 0.0,
             lit,
+            ..Pose::default()
         };
-        if lit > 0.01 {
+        if !self.friend[s] && (0.0..SINK).contains(&(now - self.left[s])) {
+            // (a friend just went: the dive, whatever the keeper's word on the frog has reached here)
+            return self.dive(p, v, s, c, now, pose);
+        }
+        if lit > 0.01 && f.mode != Mode::Gone {
             pool(p, v, c, lit, now - self.came[s]);
         }
         match f.mode {
@@ -352,21 +391,15 @@ impl Look {
                 };
                 scene::male(p, v, [c[0], c[1] + 0.2], on);
             }
-            Mode::Gone => {
-                // a friend who went: their frog slips under, his lamp going out
-                let u = (now - self.left[s]) / SINK;
-                if (0.0..1.0).contains(&u) {
-                    let under = Pose {
-                        rise: -0.75 * u * u,
-                        wave: 1.0,
-                        lit: (1.0 - u) * 1.5,
-                        ..pose
-                    };
-                    scene::male(p, v, c, under);
-                }
-            }
+            Mode::Gone => self.dive(p, v, s, c, now, pose),
             Mode::Coming => {
                 let u = (age / COMING).clamp(0.0, 1.0);
+                // (swimming in, he is drawn by every third flash only: a row of him coming, the dark
+                // between, not a smear; the last one, settled, by all of them)
+                let k = (now * FLASH_HZ).floor() - (f.since * FLASH_HZ).floor();
+                if u < 0.9 && k.rem_euclid(3.0) != 0.0 {
+                    return;
+                }
                 let e = 1.0 - (1.0 - u) * (1.0 - u);
                 let from = [c[0] + 9.0, c[1] + 12.0];
                 let at = [
@@ -380,6 +413,38 @@ impl Look {
                 };
                 scene::male(p, v, at, swim);
             }
+        }
+    }
+
+    /// A friend who went: their frog dives off. The stroboscope finds him at three points of the leap,
+    /// each pose painted by one flash only (so the plate keeps them apart, the dark between), his lamp
+    /// going out with him; then the rings where he went in.
+    fn dive(&self, p: &mut Painter, v: &View, s: usize, c: [f64; 2], now: f64, pose: Pose) {
+        let k = (now * FLASH_HZ).floor() - (self.left[s] * FLASH_HZ).floor();
+        // (in toward the middle and the lens, over the open water before the front frog, clear of the
+        // others and of the picture's edge)
+        let dir = if c[0] < 0.0 { 1.0 } else { -1.0 };
+        let to = |fwd: f64| [c[0] + dir * fwd * 0.45, c[1] - fwd * 0.6];
+        for (i, &(at, fwd, up, tilt)) in DIVE.iter().enumerate() {
+            if k == at {
+                let leap = Pose {
+                    rise: up,
+                    tilt,
+                    lit: 1.4 - 0.4 * i as f64,
+                    leap: true,
+                    face: dir,
+                    ..pose
+                };
+                scene::male(p, v, to(fwd), leap);
+            }
+        }
+        let last = DIVE[DIVE.len() - 1];
+        let gone = now - self.left[s] - (last.0 + 1.0) / FLASH_HZ;
+        if (0.0..2.6).contains(&gone) {
+            let w = to(last.1 + 1.0);
+            let amp = 1.4 * (-gone / 0.75).exp();
+            scene::ring(p, v, w, 0.3 + SPREAD * gone, amp);
+            scene::ring(p, v, w, 0.15 + SPREAD * 0.6 * gone, amp * 0.6);
         }
     }
 
@@ -426,10 +491,9 @@ fn pool(p: &mut Painter, v: &View, c: [f64; 2], lit: f64, since: f64) {
     } else {
         1.0
     };
-    let g = (0.075 * lit * hello) as f32;
-    // (a soft oval on the water, its middle under him: no edge to it)
-    let a = v.at(c[0] - 1.3, 0.0, c[1] + 0.3);
-    let b = v.at(c[0] + 1.3, 0.0, c[1] + 0.3);
-    p.glow(a, b, 0.05 * s, 0.9 * s, [1.0, 1.0, 1.0, g]);
-    p.glow(a, b, 0.05 * s, 0.6 * s, [1.0, 1.0, 1.0, g * 0.7]);
+    let g = (0.09 * lit * hello) as f32;
+    // (round and soft, centred on him: a lamp's spot, no edge to it)
+    let q = v.at(c[0] - 0.05, 0.3, c[1]);
+    p.glow(q, q, 0.1 * s, 1.15 * s, [1.0, 1.0, 1.0, g]);
+    p.glow(q, q, 0.05 * s, 0.6 * s, [1.0, 1.0, 1.0, g * 0.8]);
 }

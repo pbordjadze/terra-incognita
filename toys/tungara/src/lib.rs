@@ -9,6 +9,7 @@
 //! (`plate.rs`, `scene.rs`, `look.rs`). It is heard on Voders, Bell Labs' speaking machine of 1939
 //! (`voder.rs`).
 
+pub mod bat;
 pub mod flashes;
 pub mod look;
 pub mod net;
@@ -187,8 +188,15 @@ impl Tungara {
     /// The stroboscope fires: the puddle painted as it is now, kept for the plate.
     fn flash(&mut self) {
         let v = self.view();
+        // (at the flash's own instant, not the frame's: so the flashes find a moving thing evenly spaced
+        // whatever the frame rate)
+        let at = self
+            .flashed
+            .map(|f| f as f64 / FLASH_HZ)
+            .filter(|a| (0.0..1.0 / FLASH_HZ).contains(&(self.t - a)))
+            .unwrap_or(self.t);
         self.look
-            .paint(&mut self.painter, &v, &self.pond, self.me, self.t);
+            .paint(&mut self.painter, &v, &self.pond, self.me, at);
         self.flashes.take(&mut self.painter);
     }
 
@@ -314,7 +322,7 @@ impl Toy for Tungara {
             }
         }
         let v = self.view();
-        self.look.follow(&self.pond, &v, self.me, dt);
+        self.look.follow(&self.pond, &v, self.me, t, dt);
         self.look.age(t);
         self.look.lamps(dt);
         self.ears();
@@ -406,7 +414,6 @@ impl Toy for Tungara {
         Some(info::Rules::lines(&[
             "Túngara frogs at a puddle in Gamboa, Panama. Each male calls a whine, then chucks, in his rivals' silences. A whine laid over a chuck hides it.",
             "Females come to the chucks they can hear. Why not add them every time? Fringe-lipped bats come to them too, and to the ripples a call leaves.",
-            "The rules are above.",
             "Tap to call; hold to add chucks. When the bat comes, keep still.",
         ]))
     }

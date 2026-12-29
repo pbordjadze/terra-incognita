@@ -4,7 +4,7 @@
 //! The frogs, the females, the foam, the ripples, the bat and the rain are each laid down here as the
 //! flash finds them; plate.rs adds the flashes together.
 
-use crate::pond::{Phase, SLOTS};
+use crate::pond::SLOTS;
 use toy_kit::paint::Painter;
 
 /// The camera's height over the water (cm).
@@ -81,7 +81,7 @@ pub fn light(x: f64, y: f64, z: f64) -> f64 {
     (250.0 / d2.max(1.0)).min(1.25)
 }
 
-fn grey(v: f64) -> [f32; 4] {
+pub fn grey(v: f64) -> [f32; 4] {
     let v = v.clamp(0.0, 1.6) as f32;
     [v, v, v, 1.0]
 }
@@ -373,6 +373,11 @@ pub struct Pose {
     pub rise: f64,
     pub wave: f64,
     pub lit: f64,
+    /// the nose tipped down by this much (radians) and in the air, legs out behind (a dive)
+    pub tilt: f64,
+    pub leap: bool,
+    /// which way he faces (1 right, -1 left; 0: as his seed has it)
+    pub face: f64,
 }
 
 /// A floating male, side on: his back and head above the water, the eye the flash shines in, the vocal
@@ -385,18 +390,39 @@ pub fn male(p: &mut Painter, v: &View, at: [f64; 2], pose: Pose) {
         rise,
         wave,
         lit,
+        tilt: nose,
+        leap,
+        face,
     } = pose;
     let [x, z] = at;
     let l = light(x, 1.0, z) + 0.32 * lit.clamp(0.0, 1.0);
     let s = v.s(z);
     let o = v.at(x, 0.0, z);
-    let dir = if seed % 3 == 1 { -1.0 } else { 1.0 };
+    let dir = if face != 0.0 {
+        face.signum()
+    } else if seed % 3 == 1 {
+        -1.0
+    } else {
+        1.0
+    };
+    let (ns, nc) = nose.sin_cos();
     let px = |dx: f64, dy: f64| {
+        let (dx, dy) = (dx * nc + dy * ns, dy * nc - dx * ns);
         [
             o[0] + (dx * dir * s) as f32,
             o[1] - ((dy + rise) * s) as f32,
         ]
     };
+    if leap {
+        // (one flash only lays him down, a third of what the plate gives a frog sitting still: his pale
+        // wet skin, lit full in the air, brings him up to it)
+        let l = l * 2.6;
+        // in the air: the hind legs kicked straight out behind, the arms tucked, no sac, no reflection
+        // (his own is broken by the ripples he left)
+        leap_legs(p, &px, s, l);
+        body(p, &px, s, l, seed, 1.0);
+        return;
+    }
     let sac = sac.clamp(0.0, 1.2);
     let r = 0.13 + 0.46 * sac;
     let sc = [0.5 + r * 0.55, r * 0.62 - 0.03];
@@ -428,19 +454,20 @@ pub fn male(p: &mut Painter, v: &View, at: [f64; 2], pose: Pose) {
         c,
         (r * s) as f32,
         (0.02 * s) as f32 + 0.5,
-        grey((0.16 + 0.14 * full) * l),
+        grey((0.04 + 0.05 * full) * l),
     );
     if full > 0.05 {
+        // (a thin hard line: the flashes before it stay apart from it, the dark between)
         p.ring(
             c,
             (r * s) as f32,
-            (0.035 * s) as f32 + 0.6,
-            0.5,
-            grey((0.45 + 0.75 * full) * l),
+            (0.018 * s) as f32 + 0.45,
+            0.35,
+            grey((0.7 + 0.9 * full) * l),
         );
         p.disc(
             px(sc[0] - 0.3 * r, sc[1] + 0.42 * r),
-            (0.09 * r * s) as f32 + 0.35,
+            (0.07 * r * s) as f32 + 0.35,
             0.4,
             grey(1.7 * l * full),
         );
@@ -453,6 +480,32 @@ pub fn male(p: &mut Painter, v: &View, at: [f64; 2], pose: Pose) {
         (0.04 * s) as f32 + 0.3,
         0.5,
         grey(0.18 * l),
+    );
+}
+
+/// A leaping frog's limbs: the hind legs straightening out behind, the arms swept back.
+fn leap_legs(p: &mut Painter, px: &dyn Fn(f64, f64) -> [f32; 2], s: f64, l: f64) {
+    // (each hind leg thigh, shin and the long foot, straightening out behind; the far one a little
+    // higher and darker)
+    for (lift, g) in [(0.16, 0.13), (0.0, 0.24)] {
+        let w = (0.055 * s) as f32 + 0.3;
+        let (hip, knee, heel, toe) = (
+            px(-0.75, 0.18 + lift),
+            px(-1.2, -0.08 + lift),
+            px(-1.6, 0.08 + lift),
+            px(-1.95, 0.0 + lift),
+        );
+        p.line(hip, knee, w * 1.3, 0.5, grey(g * l));
+        p.line(knee, heel, w, 0.5, grey(g * l));
+        p.line(heel, toe, w * 0.6, 0.5, grey(g * 1.2 * l));
+    }
+    // the arms swept back along the belly
+    p.line(
+        px(0.35, 0.1),
+        px(-0.05, -0.08),
+        (0.04 * s) as f32 + 0.3,
+        0.5,
+        grey(0.2 * l),
     );
 }
 
@@ -480,24 +533,16 @@ fn reflection(
             p.line(px(x, -0.01), px(x, -t), w, w + 0.5, grey(0.07 * l));
         }
     }
-    let m = 10;
-    let deep = sc[1] + r;
-    let step = deep / m as f64;
-    for k in 0..m {
-        let d = (k as f64 + 0.5) * step;
-        let q = (d - sc[1]) / r;
-        if q.abs() < 1.0 {
-            let shift = wave * 0.07 * (k as f64 * 1.3 + seed as f64).sin();
-            let half = (1.0 - q * q).sqrt() * r;
-            let g = (0.26 * sac + 0.05) * (1.0 - 0.5 * d / deep);
-            p.line(
-                px(sc[0] - half + shift, -d),
-                px(sc[0] + half + shift, -d),
-                (step * 0.5 * s) as f32,
-                (step * 0.9 * s) as f32 + 0.6,
-                grey(g * l),
-            );
-        }
+    // the sac's outline in the water, dimmer, rocked by the swell
+    if sac > 0.05 {
+        let shift = wave * 0.07 * (seed as f64).sin();
+        p.ring(
+            px(sc[0] + shift, -sc[1] - 0.04),
+            (r * s) as f32,
+            (0.016 * s) as f32 + 0.45,
+            0.5,
+            grey(0.32 * sac.min(1.0) * l),
+        );
     }
 }
 
@@ -596,107 +641,6 @@ pub fn nest_at(c: [f64; 2], k: usize) -> [f64; 2] {
     [c[0] + side * (1.3 + 1.0 * row), c[1] + 3.4 + 1.4 * row]
 }
 
-/// The fringe-lipped bat: its body, the big ears, the wings at `flap` (radians) in the flash.
-pub fn bat(p: &mut Painter, v: &View, at: [f64; 3], flap: f64, phase: Phase) {
-    let [x, y, z] = at;
-    // (beyond the flash's reach it is only just there: the edge of the light, a pale wing)
-    let l = (light(x, y, z) * 1.6).clamp(0.45, 1.25);
-    // (never drawn larger than a near frog: close to the lens it would fill the plate)
-    let s = (v.s(z) * 0.5).min(v.s(16.0) * 0.3);
-    let o = v.at(x, y, z);
-    let px = |dx: f64, dy: f64| [o[0] + (dx * s) as f32, o[1] - (dy * s) as f32];
-    let lift = flap.sin();
-    let span = if phase == Phase::Stalk { 7.0 } else { 7.5 };
-    // (the skin is opaque and of one tone, so its strokes fill it solid: a silhouette, not a fan)
-    let skin = grey(0.4 * l);
-    let bone = grey(0.5 * l);
-    for side in [-1.0, 1.0] {
-        let shoulder = [0.45 * side, 0.5];
-        let wrist = [side * span * 0.42, 1.2 + lift * 3.0];
-        // the fingers fan from the wrist; the skin between them is cut in scallops
-        let fingers = [
-            [side * span, lift * 3.6 + 0.4],
-            [side * span * 0.82, lift * 1.6 - 1.6],
-            [side * span * 0.58, lift * 0.6 - 2.4],
-        ];
-        let hip = [0.35 * side, -0.9];
-        let mut edge = vec![fingers[0]];
-        for w in fingers.windows(2) {
-            let m = [(w[0][0] + w[1][0]) * 0.5, (w[0][1] + w[1][1]) * 0.5];
-            edge.push([m[0] * 0.92 + wrist[0] * 0.08, m[1] * 0.92 + wrist[1] * 0.08]);
-            edge.push(w[1]);
-        }
-        edge.push([
-            (fingers[2][0] + hip[0]) * 0.5,
-            (fingers[2][1] + hip[1]) * 0.5 + 0.5,
-        ]);
-        edge.push(hip);
-        // the membrane, filled as a fan of soft strokes from the arm to its edge
-        let n = 22;
-        for i in 0..=n {
-            let u = i as f64 / n as f64 * (edge.len() - 1) as f64;
-            let k = (u as usize).min(edge.len() - 2);
-            let f = u - k as f64;
-            let e = [
-                edge[k][0] + (edge[k + 1][0] - edge[k][0]) * f,
-                edge[k][1] + (edge[k + 1][1] - edge[k][1]) * f,
-            ];
-            let g = i as f64 / n as f64;
-            let root = [
-                wrist[0] + (shoulder[0] - wrist[0]) * g,
-                wrist[1] + (shoulder[1] - wrist[1]) * g,
-            ];
-            p.line(
-                px(root[0], root[1]),
-                px(e[0], e[1]),
-                (0.42 * s) as f32 + 0.5,
-                0.6,
-                skin,
-            );
-        }
-        p.line(
-            px(shoulder[0], shoulder[1]),
-            px(wrist[0], wrist[1]),
-            (0.12 * s) as f32 + 0.4,
-            0.6,
-            bone,
-        );
-        for f in fingers {
-            p.line(
-                px(wrist[0], wrist[1]),
-                px(f[0], f[1]),
-                (0.05 * s) as f32 + 0.3,
-                0.6,
-                bone,
-            );
-        }
-        // the ears, short and pointed, leaning out
-        p.line(
-            px(0.18 * side, 1.4),
-            px(0.42 * side, 1.8),
-            (0.12 * s) as f32 + 0.3,
-            0.6,
-            grey(0.55 * l),
-        );
-    }
-    p.line(
-        px(0.0, 0.5),
-        px(0.0, -0.7),
-        (0.42 * s) as f32,
-        (0.25 * s) as f32 + 0.6,
-        grey(0.5 * l),
-    );
-    p.disc(px(0.0, 1.05), (0.4 * s) as f32, 0.6, grey(0.55 * l));
-    for side in [-1.0, 1.0] {
-        p.disc(
-            px(0.15 * side, 1.12),
-            (0.06 * s) as f32 + 0.4,
-            0.4,
-            grey(1.2 * l),
-        );
-    }
-}
-
 /// A raindrop, frozen by the flash: a bright bead.
 pub fn drop(p: &mut Painter, v: &View, at: [f64; 3]) {
     let [x, y, z] = at;
@@ -709,49 +653,3 @@ pub fn drop(p: &mut Painter, v: &View, at: [f64; 3]) {
         grey(1.1 * light(x, y, z)),
     );
 }
-
-/// Where the bat is (cm) for its phase and age, closing on the frog at `prey`: circling beyond the bank,
-/// drifting in to hang just above the picture over its frog, then the strike, straight down with its
-/// wings raised in about seven flashes, each finding it lower by about its own height (speeds drawn); and
-/// up and away as fast.
-pub fn bat_at(phase: Phase, age: f64, prey: [f64; 2], from: [f64; 3]) -> [f64; 3] {
-    let stalk = crate::pond::STALK;
-    // (just above the picture's top edge at that depth)
-    let hang = [prey[0] + 1.0, 7.5 + 0.22 * (prey[1] + 3.0), prey[1] + 3.0];
-    match phase {
-        Phase::Circle => {
-            let a = age * 2.4 + 0.8;
-            [
-                26.0 * a.cos(),
-                13.0 + 2.0 * (age * 3.1).sin(),
-                76.0 + 14.0 * a.sin(),
-            ]
-        }
-        Phase::Stalk if age < stalk - DIVE => {
-            let u = (age / (stalk - DIVE)).clamp(0.0, 1.0);
-            let e = u * u * (3.0 - 2.0 * u);
-            [
-                from[0] + (hang[0] - from[0]) * e,
-                from[1] + (hang[1] - from[1]) * e,
-                from[2] + (hang[2] - from[2]) * e,
-            ]
-        }
-        Phase::Stalk => {
-            let u = ((age - (stalk - DIVE)) / DIVE).clamp(0.0, 1.0);
-            let e = 0.5 * u + 0.5 * u * u;
-            let to = [prey[0], 1.2, prey[1] + 1.0];
-            [
-                hang[0] + (to[0] - hang[0]) * e,
-                hang[1] + (to[1] - hang[1]) * e,
-                hang[2] + (to[2] - hang[2]) * e,
-            ]
-        }
-        Phase::Leave => {
-            let a = age.min(crate::pond::LEAVE);
-            [prey[0] + 12.0 * a, 1.5 + 40.0 * a, prey[1] + 1.0 + 25.0 * a]
-        }
-    }
-}
-
-/// The strike's length (s): the last of the stalk.
-pub const DIVE: f64 = 0.46;

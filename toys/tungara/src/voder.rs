@@ -232,6 +232,15 @@ struct Night {
     /// the cricket's chirp's age and the wait for the next; the drip's age, the wait and its pan
     chirp: f32,
     chirp_wait: f32,
+    /// this chirp's pulses and their rate; the chirps left in this bout of them
+    pulses: f32,
+    rate: f32,
+    bout: u32,
+    /// the katydid's beat (its phase, so its rate can wander) and its own bouts: on or off, and for how long
+    beat: f32,
+    trill_on: bool,
+    trill_wait: f32,
+    trill_gain: f32,
     drop: f32,
     drop_wait: f32,
     drop_pan: f32,
@@ -247,6 +256,13 @@ impl Night {
             drip: Voder::new(303),
             chirp: 10.0,
             chirp_wait: 0.3,
+            pulses: 4.0,
+            rate: 30.0,
+            bout: 6,
+            beat: 0.0,
+            trill_on: true,
+            trill_wait: 3.0,
+            trill_gain: 0.0,
             drop: 10.0,
             drop_wait: 1.2,
             drop_pan: 0.3,
@@ -263,15 +279,25 @@ impl Night {
     fn tick(&mut self, sr: f32) -> (f32, f32) {
         let dt = 1.0 / sr;
         self.t = (self.t + dt) % 1000.0;
-        // the cricket, off to the left: a chirp of four pulses, each 12 ms, 30 a second
+        // the cricket, off to the left: chirps of two to five pulses, each 12 ms, about 30 a second, in
+        // bouts of a few chirps at an uneven pace, then a rest (a live animal, never a metronome)
         self.chirp += dt;
         self.chirp_wait -= dt;
         if self.chirp_wait <= 0.0 {
+            let n = &mut self.cricket.noise;
             self.chirp = 0.0;
-            self.chirp_wait = 0.5 + 0.25 * self.cricket.noise.uniform();
+            self.pulses = (2.0 + 4.0 * n.uniform()).floor();
+            self.rate = 26.0 + 8.0 * n.uniform();
+            if self.bout == 0 {
+                self.bout = 3 + (7.0 * n.uniform()) as u32;
+                self.chirp_wait = 1.5 + 4.5 * n.uniform();
+            } else {
+                self.bout -= 1;
+                self.chirp_wait = 0.38 + 0.55 * n.uniform() * n.uniform() + 0.1 * n.uniform();
+            }
         }
-        let pulse = self.chirp % (1.0 / 30.0);
-        let on = self.chirp < 4.0 / 30.0 && pulse < 0.012;
+        let pulse = self.chirp % (1.0 / self.rate);
+        let on = self.chirp < self.pulses / self.rate && pulse < 0.012;
         let env = if on {
             (pulse / 0.002).min(1.0) * (1.0 - pulse / 0.012)
         } else {
@@ -283,10 +309,29 @@ impl Night {
             &Night::CRICKET_KEYS,
             sr,
         );
-        // the katydid, far off to the right: a hiss beating 55 times a second, swelling and fading
+        // the katydid, far off to the right: a hiss beating about 55 times a second, its rate wandering,
+        // sung in long uneven stretches with silences between
+        self.trill_wait -= dt;
+        if self.trill_wait <= 0.0 {
+            let n = &mut self.trill.noise;
+            self.trill_on = !self.trill_on;
+            self.trill_wait = if self.trill_on {
+                2.5 + 6.0 * n.uniform()
+            } else {
+                1.0 + 4.0 * n.uniform()
+            };
+        }
+        let to = if self.trill_on { 1.0 } else { 0.0 };
+        self.trill_gain += (to - self.trill_gain) * (dt / 0.4).min(1.0);
+        let wander = 55.0 + 4.0 * (TAU * 0.11 * self.t).sin() + 2.0 * (TAU * 0.037 * self.t).sin();
+        self.beat = (self.beat + wander * dt) % 1.0;
         let swell = 0.65 + 0.35 * (TAU * 0.07 * self.t).sin();
-        let beat = (TAU * 55.0 * self.t).sin().max(0.0);
-        let k = self.trill.hiss(0.22 * swell * beat, &Night::TRILL_KEYS, sr);
+        let beat = (TAU * self.beat).sin().max(0.0);
+        let k = self.trill.hiss(
+            0.22 * swell * beat * self.trill_gain,
+            &Night::TRILL_KEYS,
+            sr,
+        );
         // a drip from the leaves now and then, somewhere across the water
         self.drop += dt;
         self.drop_wait -= dt;
