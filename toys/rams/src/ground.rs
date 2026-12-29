@@ -615,3 +615,41 @@ fn marks(h: &mut Hand, v: &View) {
         stone(h, v, s, x, size, &mut r);
     }
 }
+
+/// What has gone of each end (m, seat 0's then seat 1's) in a round that ran too long: a broken lip of
+/// darker rock where the bench was, its new edge ragged with the stones about to go.
+pub fn crumbled(h: &mut Hand, v: &View, lost: [f64; 2]) {
+    let mut r = Rng::new(71);
+    for (i, &gone) in lost.iter().enumerate() {
+        if gone <= 0.01 {
+            continue;
+        }
+        let side = if i == 0 { -1.0 } else { 1.0 };
+        let (xw, xe) = (west(BRINK) - 0.05, east(BRINK) + 0.05);
+        let n = 12;
+        let edge = |x: f64, k: usize| end(x) - gone + 0.04 * ((k * 7 % 5) as f64 - 2.0);
+        let mut pts = Vec::with_capacity(2 * n + 2);
+        for k in 0..=n {
+            let x = xw + (xe - xw) * k as f64 / n as f64;
+            pts.push(v.px(side * edge(x, k), x));
+        }
+        for k in (0..=n).rev() {
+            let x = xw + (xe - xw) * k as f64 / n as f64;
+            pts.push(v.px(side * (BRINK + 0.9), x));
+        }
+        h.wash = 1.0;
+        h.rag = 0.2;
+        h.shape(
+            &pts,
+            v.across,
+            v.len(0.04),
+            |q, _| mix(hex(0x4e4846), hex(0x5f5853), 0.5 + 0.4 * q.signed()),
+            1.0,
+        );
+        for k in 0..10 {
+            let x = xw + (xe - xw) * (k as f64 + 0.5) / 10.0;
+            let s = side * (edge(x, k) + 0.05 + 0.1 * r.unit());
+            stone(h, v, s, x, 0.05 + 0.04 * r.unit(), &mut r);
+        }
+    }
+}

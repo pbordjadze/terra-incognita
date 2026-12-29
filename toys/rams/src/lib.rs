@@ -221,6 +221,8 @@ impl Rams {
         eagle::paint(&mut self.hand, &v, self.t, |_, _| false);
         ewes::paint(&mut self.hand, &v, t, self.t - self.clashed);
         self.below = self.hand.strokes.len();
+        let l = &self.duel.ledge.rams;
+        ground::crumbled(&mut self.hand, &v, [l[0].lost, l[1].lost]);
         self.paint_thumbs(false);
         // what flies is painted first, so the rams stand in their dust
         self.fx.paint(&mut self.hand, &v);
