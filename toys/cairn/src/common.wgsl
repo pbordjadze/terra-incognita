@@ -17,6 +17,8 @@ struct U {
   arrow: vec4<f32>,
   // the cairn's top (m), how far the wind has carried the clouds (m), spindrift 0..1, lichen shown 0..1
   more: vec4<f32>,
+  // the stone in the hand: where its shadow falls on what is behind it (m), its reach (m), held 0..1
+  hand: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 

@@ -56,7 +56,7 @@ impl Heap {
     pub fn put(&mut self, meta: Meta, p: V2, a: f64, set: f64) -> usize {
         let mut b = stones::body(meta.seed, p, a);
         let mut tries = 0;
-        while self.world.overlaps(&b) && tries < 80 {
+        while self.world.overlaps(&b) && tries < 400 {
             b.p[1] += 0.01;
             tries += 1;
         }
@@ -157,22 +157,7 @@ impl Heap {
     /// already moving feel it.
     pub fn gust(&mut self, speed: f64, wake: bool) {
         for i in self.exposed() {
-            let b = &mut self.world.bodies[i];
-            let tall = b.top() - b.bottom();
-            let depth = 1.6 * b.shape.r * 0.6;
-            // ½ ρ C_d A U², air at 1,245 m about 1.1 kg/m³
-            let f = 0.5 * 1.1 * 1.1 * tall * depth * speed * speed;
-            // the weight that holds it, and the push that would tip it
-            let w = b.mass() * crate::physics::G;
-            let could = f * tall * 0.5 > w * 0.25 * b.shape.r || f > 0.6 * w;
-            if b.asleep && wake && could {
-                b.wake();
-            }
-            if !b.asleep {
-                // (the camera looks north-east: a westerly pushes across the picture to the right, and away)
-                b.force[0] += f * 0.7;
-                b.torque -= f * 0.7 * tall * 0.25;
-            }
+            push(&mut self.world.bodies[i], speed, wake);
         }
     }
 
@@ -214,10 +199,13 @@ impl Heap {
         loose.sort_by_key(|&i| (self.metas[i].day, self.metas[i].who == Who::Mine, i));
         let skip = loose.len().saturating_sub(MOST);
         w.u8(VERSION).u32(minutes).u8((loose.len() - skip) as u8);
+        // (no stone laid after the sending, as the link reads it back: the clock may have been put back)
+        let sent_day = crate::weather::day_of(EPOCH_2026 + minutes as f64 * 60.0)
+            .clamp(0.0, u16::MAX as f64) as u16;
         for &i in &loose[skip..] {
             let (b, m) = (&self.world.bodies[i], &self.metas[i]);
             w.u16(m.seed)
-                .u16(m.day)
+                .u16(m.day.min(sent_day))
                 .unit(b.p[0], -stones::REACH, stones::REACH)
                 .unit(b.p[1], Y_LO, Y_HI)
                 .unit(
@@ -262,6 +250,25 @@ impl Heap {
         }
         c.wake_unsupported();
         Some((c, sent))
+    }
+}
+
+/// The wind's push on one stone in the open: woken by it only if `wake` and it could tip it.
+pub fn push(b: &mut Body, speed: f64, wake: bool) {
+    let tall = b.top() - b.bottom();
+    let depth = 1.6 * b.shape.r * 0.6;
+    // ½ ρ C_d A U², air at 1,245 m about 1.1 kg/m³
+    let f = 0.5 * 1.1 * 1.1 * tall * depth * speed * speed;
+    // the weight that holds it, and the push that would tip it
+    let w = b.mass() * crate::physics::G;
+    let could = f * tall * 0.5 > w * 0.25 * b.shape.r || f > 0.6 * w;
+    if b.asleep && wake && could {
+        b.wake();
+    }
+    if !b.asleep {
+        // (the camera looks north-east: a westerly pushes across the picture to the right, and away)
+        b.force[0] += f * 0.7;
+        b.torque -= f * 0.7 * tall * 0.25;
     }
 }
 

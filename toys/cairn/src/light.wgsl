@@ -35,6 +35,13 @@ fn mask_at(px: vec2<f32>, m: vec2<f32>) -> f32 {
   return textureLoad(mask, q, 0).r;
 }
 
+// the shadow of the stone in the hand on what is behind it: 0 none, 1 in it
+fn held(w: vec2<f32>) -> f32 {
+  if (u.hand.w < 0.5) { return 0.0; }
+  let d = length((w - u.hand.xy) * vec2<f32>(1.0, 1.3));
+  return smoothstep(u.hand.z, u.hand.z * 0.55, d);
+}
+
 // the clouds' shadows crossing the summit, carried on the wind
 fn cloud(w: vec2<f32>) -> f32 {
   return 0.7 + 0.3 * smoothstep(0.3, 0.62, fbm(vec2<f32>(w.x * 0.22 - u.more.y * 0.8, w.y * 0.1 + 3.0)));
@@ -230,6 +237,8 @@ fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
     e = mix(e, 0.012 + small, k * (1.0 - banked(w)));
   }
   e = joint(i.pos.xy, w, e);
+  // (only on the snow close by: the hills are kilometres behind it)
+  e *= 1.0 - 0.7 * held(w) * smoothstep(0.1, -0.2, w.y);
   return vec4<f32>(e, 1.0, 0.0, 1.0);
 }
 
@@ -340,6 +349,8 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
     e = mix(e, rough * (1.0 - 0.3 * dark), smoothstep(crust, crust * 0.5, depth) * 0.9);
   }
   e *= 1.0 + 0.35 * max(s.b.w, 0.0);
+  // (not its own shadow: the stone in the hand is the last drawn, and lit)
+  e *= 1.0 - 0.75 * held(i.w) * step(s.b.w, 0.3);
   // the foot of the cairn in its drift
   e = mix(e, 0.92 + 0.06 * noise(i.w * 40.0), banked(i.w) * step(-0.5, s.b.w));
   var a = clamp(-d / (1.3 * px) + 0.5, 0.0, 1.0);

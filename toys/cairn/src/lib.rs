@@ -23,7 +23,7 @@ pub mod view;
 pub mod weather;
 pub mod words;
 
-use hand::{Hand, LIFT, WAIT, WAIT_TURN};
+use hand::{flat_down, Hand, LIFT, WAIT};
 use heap::Heap;
 use passage::Passage;
 use stones::{Rng, Who};
@@ -311,6 +311,17 @@ impl Cairn {
                 spin as f32,
                 if self.on[words::LICHEN] { 1.0 } else { 0.0 },
             ],
+            hand: self.hand.as_ref().map_or([0.0; 4], |h| {
+                // (held in front of the cairn, the sun behind the camera: its shadow falls on the stones
+                // behind it a little to the left and below)
+                let r = stones::stone(h.seed).0.r;
+                [
+                    (h.at[0] - 0.13) as f32,
+                    (h.at[1] - 0.17) as f32,
+                    (r * 0.95) as f32,
+                    1.0,
+                ]
+            }),
         }
     }
 
@@ -344,10 +355,11 @@ impl Cairn {
             ));
         }
         if let Some(h) = &self.hand {
+            // (held up in the full light, out of the cairn's shade)
             let b = stones::body(h.seed, h.at, h.a);
-            self.drawn.push(drawn(&b, h.seed, 0.0, 0.0));
+            self.drawn.push(drawn(&b, h.seed, 0.0, 0.35));
         } else if self.passage.is_none() {
-            let b = stones::body(self.next, WAIT, WAIT_TURN);
+            let b = stones::body(self.next, WAIT, flat_down(self.next));
             self.drawn.push(drawn(&b, self.next, 0.0, 0.0));
         }
     }
@@ -579,7 +591,7 @@ impl Toy for Cairn {
         let nest = self.nest();
         vec![
             // (a hand's breadth over its nest: let go there it drops, knocks and settles)
-            ("top".into(), hold([nest[0], nest[1] + 0.14])),
+            ("top".into(), hold([nest[0], nest[1] + hand::DROP])),
             (
                 "shoulder".into(),
                 hold([-0.42, stones::core_top(-0.42) + 0.3]),
@@ -608,7 +620,7 @@ impl Toy for Cairn {
         let l = &self.layout;
         let from = l.point(WAIT);
         let nest = self.nest();
-        let top = l.point([nest[0], nest[1] + 0.1]);
+        let top = l.point([nest[0], nest[1] + hand::DROP]);
         let to = [top[0], top[1] + LIFT];
         Some(info::Demo::new(
             words::DEMO,

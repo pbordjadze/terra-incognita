@@ -72,7 +72,7 @@ pub fn sun_at(secs: f64) -> (f64, f64) {
 }
 
 /// Where the camera looks: north-east from the summit (radians from north), toward Bynack More.
-pub const FACING: f64 = 0.785_398_163_397_448_3;
+pub const FACING: f64 = std::f64::consts::FRAC_PI_4;
 
 /// The light a calotype is made by: the sun now if it is up, or else the day's noon sun (a paper negative
 /// needs daylight). As the shader takes it (the camera looks north-east, so the midday sun stands behind it

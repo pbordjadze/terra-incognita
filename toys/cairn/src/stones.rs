@@ -403,13 +403,7 @@ pub fn foreground() -> &'static [(u16, Body)] {
 fn make_foreground() -> Vec<(u16, Body)> {
     let mut r = Rng::new(1245);
     // (x, y on the picture; y below the cairn's foot is nearer)
-    let places = [
-        [-1.3, -0.3],
-        [1.05, -0.4],
-        [0.4, -1.0],
-        [1.25, -1.7],
-        [-1.2, -1.75],
-    ];
+    let places = [[-1.2, -1.25], [1.05, -0.4], [0.45, -1.05]];
     let mut out = Vec::new();
     for p in places {
         let seed = (r.u64() & 0xffff) as u16;

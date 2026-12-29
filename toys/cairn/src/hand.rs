@@ -7,10 +7,11 @@ use crate::{physics, sound, Cairn};
 use toy_kit::{Ctx, Phase, PointerEvent};
 
 /// The next stone, waiting at the cairn's foot in front: where it lies (m) and its turn.
-pub const WAIT: physics::V2 = [-0.58, -0.62];
-pub const WAIT_TURN: f64 = 0.12;
+pub const WAIT: physics::V2 = [-1.15, -0.42];
 /// How far above the finger a lifted stone hangs (points), so the finger doesn't hide it.
-pub const LIFT: f64 = 46.0;
+pub const LIFT: f64 = 60.0;
+/// how far over its nest the demo and the plans let a stone go (m)
+pub const DROP: f64 = 0.14;
 
 /// A stone in the hand.
 pub struct Hand {
@@ -45,24 +46,65 @@ impl Cairn {
             }
         }
         let (shape, _) = stones::stone(self.next);
-        let mut best = (f64::NEG_INFINITY, [0.0, stones::CORE_TALL + 0.2]);
-        for k in 0..7 {
-            let x = -0.3 + 0.1 * k as f64;
-            if let Some(b) = stones::settle(&self.heap.world, shape, x, WAIT_TURN) {
-                let score = b.p[1] - 0.5 * b.p[0].abs() - 2.0 * (b.p[0] - x).abs();
-                if score > best.0 {
-                    best = (score, b.p);
-                }
+        let mut found: Vec<(f64, physics::V2)> = (0..13)
+            .filter_map(|k| {
+                let x = -0.6 + 0.1 * k as f64;
+                let b = stones::settle(&self.heap.world, shape, x, flat_down(self.next))?;
+                Some((b.p[1] - 0.5 * b.p[0].abs() - 2.0 * (b.p[0] - x).abs(), b.p))
+            })
+            .collect();
+        found.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // the highest place a stone let go just over it stays, and knocks nothing off: tried
+        let best = found
+            .iter()
+            .find(|(_, p)| self.stays(*p))
+            .or(found.first())
+            .map_or([0.0, stones::CORE_TALL + 0.2], |f| f.1);
+        self.nest.set(Some((key, best)));
+        best
+    }
+
+    /// Whether the next stone, let go `DROP` over `p`, comes to rest within a hand's breadth
+    /// of it with nothing near it moved.
+    fn stays(&self, p: physics::V2) -> bool {
+        let mut w = self.heap.world.clone();
+        w.retain(|b| b.fixed || (b.p[0] - p[0]).abs() < 0.9);
+        let before: Vec<physics::V2> = w.bodies.iter().map(|b| b.p).collect();
+        let mine = w.add(stones::body(
+            self.next,
+            [p[0], p[1] + DROP],
+            flat_down(self.next),
+        ));
+        // (in the wind now, as `physics` pushes the stones in the open)
+        let wind = if self.on[crate::words::WIND] {
+            0.8 * self.wind_now()
+        } else {
+            0.0
+        };
+        for _ in 0..300 {
+            for b in w.bodies.iter_mut().filter(|b| !b.fixed) {
+                crate::heap::push(b, wind, false);
             }
+            w.step();
         }
-        self.nest.set(Some((key, best.1)));
-        best.1
+        let moved = w.bodies[..mine]
+            .iter()
+            .zip(&before)
+            .filter(|(_, q)| (q[0] - p[0]).hypot(q[1] - p[1]) < 0.45)
+            .any(|(b, q)| (b.p[0] - q[0]).hypot(b.p[1] - q[1]) > 0.06);
+        let m = w.bodies[mine].p;
+        !moved && (m[0] - p[0]).hypot(m[1] - p[1]) < 0.08
     }
 
     fn release(&mut self, ctx: &mut Ctx) {
         let Some(h) = self.hand.take() else {
             return;
         };
+        // let go down in the snow in front of the cairn, it is put back where it waited
+        let (shape, _) = stones::stone(h.seed);
+        if h.at[1] < stones::ground(h.at[0]) + 0.5 * shape.r {
+            return;
+        }
         let m = Meta {
             seed: h.seed,
             day: self.day_now().clamp(0.0, u16::MAX as f64) as u16,
@@ -145,7 +187,7 @@ impl Cairn {
     fn grab(&mut self, e: &PointerEvent) {
         let w = self.layout.world([e.x, e.y - LIFT]);
         // the waiting stone, picked up as it lay
-        let a = WAIT_TURN;
+        let a = flat_down(self.next);
         self.hand = Some(Hand {
             id: e.id,
             seed: self.next,
@@ -163,4 +205,22 @@ impl Cairn {
             grate: true,
         });
     }
+}
+
+/// The turn that sets stone `seed` down on its longest side, as a hand sets a stone on a cairn.
+pub fn flat_down(seed: u16) -> f64 {
+    let (shape, _) = stones::stone(seed);
+    let n = shape.n;
+    let long = (0..n)
+        .max_by(|&i, &j| {
+            let len = |k: usize| {
+                let (a, b) = (shape.v[k], shape.v[(k + 1) % n]);
+                (b[0] - a[0]).hypot(b[1] - a[1])
+            };
+            len(i).total_cmp(&len(j))
+        })
+        .unwrap_or(0);
+    let m = shape.nrm[long];
+    // (turned so that side's outward normal points straight down)
+    -std::f64::consts::FRAC_PI_2 - m[1].atan2(m[0])
 }
