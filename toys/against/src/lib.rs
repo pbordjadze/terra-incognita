@@ -259,7 +259,7 @@ impl Run {
         if self.chain == 0 {
             return 0.0;
         }
-        (1.0 - (self.t - self.last_near) / self.feel.chain).clamp(0.0, 1.0)
+        (1.0 - (self.t - self.last_near) / self.feel.chain.max(1e-3)).clamp(0.0, 1.0)
     }
 
     pub fn take_events(&mut self) -> Vec<Event> {
@@ -272,11 +272,12 @@ impl Run {
     }
 
     pub fn restore(&mut self, s: &str) {
+        // all three words or none: a word that doesn't parse leaves the run as it was
         let v: Vec<f64> = s
             .split_whitespace()
-            .filter_map(|w| w.parse().ok())
-            .filter(|x: &f64| x.is_finite())
-            .collect();
+            .map(|w| w.parse().ok().filter(|x: &f64| x.is_finite()))
+            .collect::<Option<Vec<f64>>>()
+            .unwrap_or_default();
         if v.len() == 3 {
             self.best = v[0].clamp(0.0, 1e7);
             self.best_nears = v[1].clamp(0.0, 1e6) as u32;

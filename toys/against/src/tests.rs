@@ -85,3 +85,12 @@ fn junk_is_harmless() {
     q.restore(&s);
     assert_eq!(q.runs, r.runs);
 }
+
+#[test]
+fn a_junk_save_changes_nothing() {
+    let mut r = Run::new(feel());
+    r.restore("120 4 7");
+    r.restore("x 5 3 2");
+    r.restore("NaN 1 2");
+    assert_eq!((r.best, r.best_nears, r.runs), (120.0, 4, 7));
+}

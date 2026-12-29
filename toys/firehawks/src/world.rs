@@ -153,7 +153,7 @@ impl World {
         self.life.run(&mut self.fire, dt, me, self.wind);
         self.marks.retain_mut(|m| m.age(dt) < 1.0);
         for h in self.life.take_heard() {
-            if let Heard::Dropped { x, z } = h {
+            if let (Heard::Dropped { x, z }, true) = (h, self.marks.len() < 32) {
                 self.marks.push(Mark::Flare { x, z, age: 0.0 });
             }
             self.heard.push(h);

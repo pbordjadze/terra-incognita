@@ -20,6 +20,9 @@ pub mod sound;
 pub mod view;
 pub mod world;
 
+#[cfg(test)]
+mod loop_tests;
+
 use against::{Event, Pilot};
 use glass::{Glass, SCALE};
 use rng::Rng;
@@ -71,7 +74,8 @@ struct Shot {
     idx: u64,
 }
 
-/// The most paintings kept for one frame: 24 repaintings leave nothing of what came before.
+/// The most paintings kept for one frame: 24 repaintings leave almost nothing of what came before on the
+/// ground (the sky, laid thinly and not pushed along, keeps a trace: the touch check finds a few blocks).
 const SHOTS: usize = 24;
 
 impl Firehawks {
@@ -250,6 +254,13 @@ impl Firehawks {
         ears.burning
             .set(w.fire.burning_near(me[1] + 2.0, me[0]) as f32);
         ears.close.set((1.0 - nearest / 5.0).clamp(0.0, 1.0) as f32);
+        // the fire heard on the side it burns: more to the right, the crackle pans right
+        let (l, r) = (
+            w.fire.burning_near(me[1] + 2.0, me[0] - 5.0),
+            w.fire.burning_near(me[1] + 2.0, me[0] + 5.0),
+        );
+        ears.side
+            .set(((r - l) / (r + l + 1e-3)).clamp(-1.0, 1.0) as f32);
         ears.speed.set(if w.run.going() {
             w.run.speed as f32
         } else {

@@ -291,7 +291,8 @@ impl Voice {
     fn sample(&mut self) -> (f32, f32) {
         let sr = self.sr;
         let dt = 1.0 / sr;
-        self.t += dt;
+        // wrapped at 100 s, whole cycles of the 11 Hz flutter, so it keeps its precision
+        self.t = (self.t + dt) % 100.0;
         let k = 1.0 - (-dt / 0.15).exp();
         self.burning += (settled(self.ears.burning.get()).clamp(0.0, 1.0) - self.burning) * k;
         self.close += (settled(self.ears.close.get()).clamp(0.0, 1.0) - self.close) * k;
