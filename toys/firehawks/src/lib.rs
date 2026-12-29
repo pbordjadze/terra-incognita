@@ -198,12 +198,10 @@ impl Firehawks {
             self.shoot();
         }
         let shots = std::mem::take(&mut self.shots);
-        for shot in &shots {
-            // a fresh glass is worked over a few times before it is first photographed
-            let n = if self.count == 0 { 4 } else { 1 };
-            for _ in 0..n {
-                self.paint(ctx, shot);
-            }
+        // after a long gap (the app in the background) only the last few: eight repaintings leave under
+        // 0.2% of what came before, and two dozen at once would be a hitch
+        for shot in shots.iter().skip(shots.len().saturating_sub(8)) {
+            self.paint(ctx, shot);
         }
         // the queue's room goes back, for the next frame's shots
         self.shots = shots;
