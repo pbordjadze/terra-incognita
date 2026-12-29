@@ -143,7 +143,9 @@ fn fish(px: vec2<f32>, i: i32) -> f32 {
   let len = 0.4 * (1.0 - 0.75 * b.w);
   // his own frame: facing the wall, away from his own edge; knocked askew when he is shoved back
   let q = rot(vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len, 0.55 * sin(3.1416 * b.z));
-  let pen = penumbra(z) / len;
+  // pressed to the cloth by the dalang (the stand-off's winner, the match's), his edge comes sharp
+  let press = clamp(u.v[15][2 + i], 0.0, 1.0);
+  let pen = penumbra(z) * (1.0 - 0.85 * press) / len;
   // (outside his reach, nothing to work out)
   if (length(q) > 1.1) { return 0.0; }
   let walk = u.v[0].z * 3.0 + f32(i) * 1.7;
@@ -232,20 +234,76 @@ fn marks(px: vec2<f32>) -> f32 {
   return c;
 }
 
-// The rod each fish is held by, from below his middle to the dalang's hand at the player's own edge.
+// A duel point at lift z, as the screen pixel its shadow falls on (the inverse of `at_lift`).
+fn to_screen(p: vec2<f32>, z: f32) -> vec2<f32> {
+  let k = 1.0 - 0.3 * clamp(z, 0.0, 1.0);
+  let q = center() + (across() * p.x + axis() * p.y) * unit();
+  return lamp() + (q - lamp()) / k;
+}
+
+// The rod each fish is held by, from the dalang's hand at the player's own edge to the fish's piece on the
+// mud; while he is up, it goes on from that sharp piece up to his lifted figure, softening as it rises, so
+// the two read as one fish raised.
 fn rods(px: vec2<f32>) -> f32 {
   var c = 0.0;
   for (var i = 0; i < 2; i = i + 1) {
     let a = u.v[6 + 2 * i];
     let b = u.v[7 + 2 * i];
+    let g = u.v[13 + i];
     let side = select(1.0, -1.0, i == 0);
-    // the rod slants back from the cloth toward the hand, so its shadow is soft and grows toward the edge
-    let p = at_lift(px, 0.18 + 0.5 * a.z);
-    let top = vec2<f32>(a.y, a.x + side * 0.05);
+    // the rod slants back from the cloth toward the hand, so its shadow softens toward the edge
+    let p = at_lift(px, 0.18);
+    let foot = vec2<f32>(g.y, g.x + side * 0.05);
     // (the hand off to his right, clear of the score behind his burrow)
-    let hand = vec2<f32>(a.y * 0.4 - side * 0.3, side * 1.3);
-    let d = sd_seg(p, top, hand) - 0.006;
-    c = max(c, cover(d, penumbra(0.3 + 0.4 * a.z)) * 0.9 * (1.0 - b.w));
+    let hand = vec2<f32>(g.y * 0.4 - side * 0.3, side * 1.3);
+    let d = sd_seg(p, foot, hand) - 0.006;
+    let keep = 1.0 - b.w;
+    c = max(c, cover(d, penumbra(0.3)) * 0.9 * keep);
+    // up to the lifted figure
+    if (a.z > 0.02) {
+      let m = to_screen(vec2<f32>(g.y, g.x), 0.0);
+      let f = to_screen(vec2<f32>(a.y, a.x + side * 0.04), a.z);
+      let pa = px - m;
+      let ba = f - m;
+      let h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+      let dd = length(pa - ba * h) / unit() - 0.005;
+      let pen = mix(penumbra(0.0), penumbra(a.z) * 0.6, h);
+      c = max(c, cover(dd, pen) * 0.85 * keep * smoothstep(0.02, 0.12, a.z));
+    }
+  }
+  return c;
+}
+
+// How wet each fish still is: three drops cut beside him on the mud, on his left, following him. A full
+// drop is solid; as a leap dries him the front one shrinks inside its outline, then the next; resting on
+// the wet mud fills them again.
+fn drops(px: vec2<f32>) -> f32 {
+  let p = at_lift(px, 0.0);
+  var c = 0.0;
+  for (var i = 0; i < 2; i = i + 1) {
+    let g = u.v[13 + i];
+    let b = u.v[7 + 2 * i];
+    let side = select(1.0, -1.0, i == 0);
+    let wet = clamp(u.v[15][i], 0.0, 1.0);
+    // (beside his hind half, back from the wall)
+    let base = vec2<f32>(g.y + side * 0.15, g.x + side * 0.11);
+    let q0 = (p - base) * (-side);
+    if (length(q0) > 0.2) { continue; }
+    for (var k = 0; k < 3; k = k + 1) {
+      // k 0 the hindmost, the last to go
+      let q = q0 - vec2<f32>(0.0, -0.075 + 0.075 * f32(k));
+      let full = clamp(wet * 3.0 - f32(k), 0.0, 1.0);
+      // a drop: a round foot drawn up to a point toward the wall
+      let r = 0.021;
+      let foot = length(q + vec2<f32>(0.0, 0.006)) - r;
+      let tip = max(abs(q.x) - r * (1.0 - smoothstep(-0.006, 0.034, q.y)), max(q.y - 0.034, -q.y - 0.006));
+      let d = min(foot, tip);
+      let ring = abs(d + 0.0035) - 0.0035;
+      // the fill shrinks toward the drop's foot
+      let fill = length(q + vec2<f32>(0.0, 0.006)) - r * full * 0.9;
+      let m = max(cover(ring, penumbra(0.0)), select(0.0, cover(min(fill, d), penumbra(0.0)), full > 0.02));
+      c = max(c, m * (1.0 - b.w));
+    }
   }
   return c;
 }
@@ -373,6 +431,7 @@ fn beringin(px: vec2<f32>) -> f32 {
   shade = max(shade, marks(px));
   shade = max(shade, cues(px));
   shade = max(shade, rods(px));
+  shade = max(shade, drops(px));
   shade = max(shade, mud_shadow(px, 0));
   shade = max(shade, mud_shadow(px, 1));
   shade = max(shade, fish(px, 0));

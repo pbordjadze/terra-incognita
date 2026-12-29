@@ -365,7 +365,8 @@ impl Duel {
         };
         let s = shadow * k;
         // to his own right as he rises (seat 0's right is +x, seat 1's is -x)
-        let x = f.x - side * 0.2 * (z / 0.7).min(1.0);
+        // (to a set place either side of the middle, whatever his wander on the mud: apart, never off the cloth)
+        let x = f.x + (-side * 0.17 - f.x) * (z / 0.6).min(1.0);
         let p = if self.winner == Some(i) {
             self.parade
         } else {

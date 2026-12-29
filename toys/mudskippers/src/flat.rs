@@ -461,7 +461,7 @@ impl Flat {
             }
             if let Some(w) = winner {
                 let step = if self.on[HIGHER] {
-                    0.07 + 0.34 * diff.abs()
+                    0.1 + 0.5 * diff.abs()
                 } else {
                     0.12
                 };

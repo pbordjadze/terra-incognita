@@ -518,3 +518,124 @@ fn trace() {
     let t = bout([Some(Mash), Some(Mash)], 1, 60.0);
     show([Some(Mash), Some(Mash)], &t);
 }
+
+/// Writes `plans/duel.json`: a match that goes back and forth (bottom, top, bottom, top, bottom), each
+/// exchange both players holding at once, the stronger coiling longer and letting go first. It plays the
+/// script on the duel at the film's own frame rate, so the plan's rounds come out as the film will show.
+/// `cargo test --release -p mudskippers --test bots duel_plan -- --ignored --nocapture`
+#[test]
+#[ignore]
+fn duel_plan() {
+    let fps = 24.0;
+    let dt = 1.0 / fps;
+    let frame = |t: f64| ((t - 1e-9) * fps).ceil() / fps;
+    let mut d = Duel::new(SIZE);
+    let seat = |d: &Duel, i: usize| d.seats.seat(i).middle();
+    // the round's winner, and the exchanges' stronger side in turn (the loser takes the first, after round 1)
+    let script = [0usize, 1, 0, 1, 0];
+    let mut events: Vec<String> = vec![r#"{"t": 1.0, "tap": "seat0"}"#.into()];
+    let mut holds: Vec<(f64, usize, f64)> = Vec::new();
+    let mut shots: Vec<f64> = vec![0.5, 2.6];
+    let mut t = 0.0;
+    let mut id = 10;
+    let mut round = 0;
+    let mut next_ex = f64::INFINITY;
+    let mut ex = 0;
+    let mut fingers: Vec<(u64, usize, f64)> = Vec::new();
+    let mut last = d.m.stage();
+    let mut first_clash = false;
+    let mut end = 0.0;
+    while t < 120.0 {
+        t += dt;
+        if (t - 1.0).abs() < dt * 0.5 {
+            let p = seat(&d, 0);
+            d.pointer(ev(1, Phase::Down, p, t));
+            d.pointer(ev(1, Phase::Up, p, t));
+        }
+        // exchanges: due holds go down and come up
+        if t + 1e-9 >= next_ex && round < script.len() {
+            let w = script[round];
+            let strong = if ex == 0 && round > 0 { 1 - w } else { w };
+            let a = frame(t);
+            for (who, start, len) in [(strong, a, 0.85), (1 - strong, a + 0.45, 0.3)] {
+                holds.push((start, who, len));
+                events.push(format!(
+                    r#"{{"t": {start:.3}, "hold": "seat{who}", "for": {len}}}"#
+                ));
+            }
+            ex += 1;
+            next_ex = a + 2.8;
+        }
+        for &(start, who, len) in &holds {
+            if (frame(start) - t).abs() < dt * 0.5 {
+                id += 1;
+                d.pointer(ev(id, Phase::Down, seat(&d, who), t));
+                fingers.push((id, who, start + len));
+            }
+        }
+        fingers.retain(|&(fid, who, up)| {
+            if (frame(up) - t).abs() < dt * 0.5 {
+                d.pointer(ev(fid, Phase::Up, seat(&d, who), t));
+                false
+            } else {
+                true
+            }
+        });
+        d.update(t, dt);
+        if d.hits.iter().any(|h| matches!(h, Hit::Pop(_))) && first_clash {
+            shots.push(t + 0.08);
+            first_clash = false;
+        }
+        d.hits.clear();
+        let stage = d.m.stage();
+        if std::mem::discriminant(&stage) != std::mem::discriminant(&last) {
+            match stage {
+                Stage::Playing { .. } => {
+                    next_ex = t + 0.6;
+                    ex = 0;
+                    first_clash = true;
+                }
+                Stage::Point { outcome, .. } => {
+                    println!("{t:.2} round {} -> {outcome:?}", round + 1);
+                    assert_eq!(outcome, Outcome::Seat(script[round]), "round {}", round + 1);
+                    shots.push(t + 0.8);
+                    round += 1;
+                    next_ex = f64::INFINITY;
+                }
+                Stage::Won { outcome, .. } => {
+                    println!("{t:.2} match -> {outcome:?}");
+                    assert_eq!(outcome, Outcome::Seat(0));
+                    shots.push(t + 1.5);
+                    shots.push(t + 2.8);
+                    end = t + 6.0;
+                    break;
+                }
+                _ => {}
+            }
+        }
+        last = stage;
+    }
+    assert!(end > 0.0, "the match didn't end");
+    write_plan(&events, &shots, end);
+}
+
+/// The duel plan's file, from its events and shots.
+fn write_plan(events: &[String], shots: &[f64], end: f64) {
+    let shots: Vec<String> = shots.iter().map(|s| format!("{s:.2}")).collect();
+    let json = format!(
+        concat!(
+            r#"{{"_": "Two of you, a match that goes back and forth: a tap starts it and the pohon beringin is drawn back on the count; in each exchange both halves hold at once, the stronger coils longer and lets go first, the other a moment late and lower. Bottom, top, bottom, top: the loser of each round takes its first stand-off. The bottom one wins 3-2 and is held up to the lamp, pressed sharp. Written by tests/bots.rs duel_plan.", "#,
+            r#""size": [1179, 2556], "ppp": 3, "seconds": {secs:.0}, "fps": 24, "events": [{ev}], "#,
+            r#""film": {{"from": 0.0, "to": {secs:.0}, "every": 0.041666667, "fingers": true}}, "shots": [{shots}], "audio": true}}"#,
+            "\n"
+        ),
+        secs = end.ceil(),
+        ev = events.join(", "),
+        shots = shots.join(", ")
+    );
+    std::fs::write(
+        concat!(env!("CARGO_MANIFEST_DIR"), "/plans/duel.json"),
+        json,
+    )
+    .unwrap();
+}
