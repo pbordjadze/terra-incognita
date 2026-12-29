@@ -406,8 +406,10 @@ impl SingingIce {
         let from = if self.figure.here && !self.passing {
             self.figure.at
         } else {
-            let foot = self.ice_at([0.5 * pt[0] + 0.25 * self.view.w as f64 / self.view.ppp as f64,
-                self.view.hgt as f64 / self.view.ppp as f64]);
+            let foot = self.ice_at([
+                0.5 * pt[0] + 0.25 * self.view.w as f64 / self.view.ppp as f64,
+                self.view.hgt as f64 / self.view.ppp as f64,
+            ]);
             [foot[0], foot[1] + 1.5]
         };
         self.stones.push(Stone::skimmed(from, to));

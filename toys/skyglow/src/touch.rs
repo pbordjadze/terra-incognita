@@ -185,7 +185,9 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
                         // and its neighbourhood: a tap puts out (or lights) a few blocks, enough for
                         // the sky over them to answer
                         for j in 0..toy.town.projectors.len() {
-                            if place(toy, j).is_some_and(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < BLOCKS) {
+                            if place(toy, j)
+                                .is_some_and(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < BLOCKS)
+                            {
                                 switch(toy, j, on);
                             }
                         }

@@ -271,7 +271,11 @@ impl Life {
     /// Whether a tap would move flower `i` on now.
     pub fn can_nudge(&self, i: usize) -> bool {
         self.flowers.get(i).is_some_and(|f| {
-            f.p >= 1.0 && matches!(f.stage, Stage::Bud | Stage::White | Stage::Closed | Stage::Pink)
+            f.p >= 1.0
+                && matches!(
+                    f.stage,
+                    Stage::Bud | Stage::White | Stage::Closed | Stage::Pink
+                )
         })
     }
 

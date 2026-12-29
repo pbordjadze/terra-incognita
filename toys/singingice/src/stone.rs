@@ -34,9 +34,16 @@ impl Stone {
     pub fn skimmed(from: [f32; 2], to: [f32; 2]) -> Stone {
         let (dx, dz) = (to[0] - from[0], to[1] - from[1]);
         let d = (dx * dx + dz * dz).sqrt();
-        let (ux, uz) = if d > 1.0 { (dx / d, dz / d) } else { (0.0, 1.0) };
+        let (ux, uz) = if d > 1.0 {
+            (dx / d, dz / d)
+        } else {
+            (0.0, 1.0)
+        };
         let first = d.clamp(1.0, FIRST_TOUCH);
-        let mut s = Stone::from_to([from[0], 1.0, from[1]], [from[0] + ux * first, from[1] + uz * first]);
+        let mut s = Stone::from_to(
+            [from[0], 1.0, from[1]],
+            [from[0] + ux * first, from[1] + uz * first],
+        );
         // as hard as it needs to carry out to `to` (sliding, it goes v^2 / 2 mu g)
         let vh = (2.0 * MU * G * d.max(20.0)).sqrt().clamp(9.0, 24.0);
         let k = vh / (s.v[0] * s.v[0] + s.v[2] * s.v[2]).sqrt().max(1e-3);

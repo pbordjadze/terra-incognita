@@ -168,7 +168,11 @@ impl Victoria {
         let Some(mut w) = self.cam.water(q) else {
             return;
         };
-        if let Some(p) = self.pads.iter().find(|p| (w[0] - p.x).hypot(w[1] - p.z) < p.r) {
+        if let Some(p) = self
+            .pads
+            .iter()
+            .find(|p| (w[0] - p.x).hypot(w[1] - p.z) < p.r)
+        {
             let (dx, dz) = (w[0] - p.x, w[1] - p.z);
             let d = dx.hypot(dz).max(1e-3);
             w = [p.x + dx / d * p.r * 1.02, p.z + dz / d * p.r * 1.02];
