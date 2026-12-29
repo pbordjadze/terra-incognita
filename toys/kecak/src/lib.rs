@@ -1,26 +1,29 @@
 //! Kecak (a working title): the kecak at Uluwatu, Bali, at dusk. A circle of men round a lamp chant "cak"
 //! in three interlocking parts, each on its own counts, so together the calls never stop (`chant.rs`).
-//! A party game for three or more round one phone or iPad: the circle is cut into six arcs, and whoever
-//! taps an arc keeps its part, tapping on its counts. Parts kept true together grow the fire; a part
-//! dropped goes quiet and thins it; alone, the rest of the circle chants every part for you. A passage
-//! lasts a minute, quickening; if the fire reaches the top the leader cries and the circle stops at once
-//! (`game.rs`), the men lie back, and a small flame is painted on the card's margin.
+//! A party game for three or more round one phone or iPad: the circle is cut into six arcs, one at each
+//! seat round the screen's edges (`game.rs`, on the kit's seats and rounds), each on its own piece of
+//! coloured plastic with the cycle's counts drawn on it. Whoever taps in a seat keeps its part, tapping as
+//! the ring slides onto their counts; parts kept true together grow the fire; a part dropped goes quiet,
+//! left in pencil; alone, the rest of the circle chants every part for you. A passage lasts a minute at
+//! most, quickening; if the fire reaches the top the leader cries and the circle stops at once, the men
+//! lie back, and a small flame is inked at every seat's edge. Three in a row is the match.
 //!
-//! It is painted as Joseph Plateau's phenakistiscope was (Ghent and Brussels, 1832–33): pictures in ink
-//! and transparent watercolour round a card disc with slits at its rim, spun before a mirror and seen in
-//! the mirror through the slits. Here each picture is painted anew from the chant (`hand.rs`, `men.rs`,
-//! `disc.rs`), two to each pulse, and the mirror's view shows it (`mirror.wgsl`). The sound is a chorus of
-//! bellows-and-reed speaking machines, as Kempelen built and Wheatstone rebuilt them (`sound.rs`).
+//! It is drawn as Dwi Koendoro and I Santosa made their first animation (Jakarta, 1974): pen and ink on
+//! kertas buram over a light box made from an old dish rack, a kerosene lamp under it, a little plastic
+//! tablecloth instead of cels, shot on 8 mm (`hand.rs`, `men.rs`, `sheet.rs`, `lightbox.wgsl`). The sound
+//! is the chorus as the kecak was first carried away from Bali: on a battery tape recorder in the field,
+//! two small microphones in the circle (`sound.rs`, `tape.rs`).
 
 pub mod chant;
-pub mod disc;
 pub mod game;
 pub mod hand;
 pub mod men;
+pub mod sheet;
 pub mod sound;
+pub mod tape;
 
 use chant::{Call, Chant, Keeper};
-use game::{Match, Phase, Seats, SEATS};
+use game::{Event, Match, Outcome, Ring, Seats, Stage, END, MEN, PASSAGE, SEATS};
 use hand::Hand;
 use std::f64::consts::TAU;
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -31,91 +34,129 @@ use toy_kit::{info, Ctx, Phase as Touch, PointerEvent, Synth, Toy};
 /// Where it is: the kecak's stage on the cliff beside Pura Luhur Uluwatu, Bali (lon, lat).
 pub const PLACE: (f64, f64) = (115.0849, -8.8291);
 
-const MIRROR: &str = include_str!("mirror.wgsl");
-/// Pictures a pulse (two looks through the slits for each count).
-const PICTURES: f64 = 2.0;
-/// Pictures a second while the circle lies back.
-const RESTING: f64 = 10.0;
+const LIGHTBOX: &str = include_str!("lightbox.wgsl");
+/// Drawings a second: the 8 mm camera's 18 frames, a drawing on each (half that with Reduce Motion).
+const FRAMES: f64 = 18.0;
+/// The pulse's place in the passage the circle keeps alone, before anyone sits down (s).
+const ALONE: f64 = 12.0;
 
 pub struct Kecak {
     seats: Seats,
+    ring: Ring,
     game: Match,
     chant: Chant,
     sound: sound::Sound,
     painter: Painter,
     sheet: Layer,
-    mirror: Backdrop,
-    /// the picture on the sheet now, the picture due, and the clock that counts them
+    light: Backdrop,
+    /// the drawing on the sheet now, the drawing due, and the clock that counts them
     drawn: Option<u64>,
     picture: u64,
     clock: f64,
-    state: disc::State,
-    /// the passage's start this chant was restarted for
-    began: f64,
-    tally: usize,
-    sway: f64,
-    /// the end of a passage's moments: the cut-off said
+    state: sheet::State,
+    /// the end of the last passage: when, and whether it was held; when the men last sat up
+    ended: Option<(f64, bool)>,
+    sat_up: f64,
+    /// the most the fire reached this passage, and how new the last flame at the edges is
+    peak: f64,
+    fresh: f64,
     cut: bool,
+    sway: f64,
+    /// where each seat's arc sits left to right, for the sound
+    pan: [f32; SEATS],
     t: f64,
     size: [u32; 2],
     ppp: f64,
     still: bool,
 }
 
+fn ease(x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 impl Kecak {
+    fn points(&self) -> [f64; 2] {
+        [
+            self.size[0] as f64 / self.ppp,
+            self.size[1] as f64 / self.ppp,
+        ]
+    }
+
+    /// The end of a passage, drawn: everyone's arms (0..1) and lying back (0..1).
     fn ends(&self) -> (f64, f64) {
-        let k = self.t - self.game.since;
-        match self.game.phase {
-            Phase::Playing => (0.0, 0.0),
-            Phase::Won { .. } => {
-                let back = ((k - 2.0) / 0.5).clamp(0.0, 1.0);
-                (1.0 - back, back * back * (3.0 - 2.0 * back))
+        let Some((at, _)) = self.ended else {
+            let up = ease((self.t - self.sat_up) / 0.6);
+            return (0.0, 1.0 - up);
+        };
+        let k = self.t - at;
+        let up = ease(k / 0.35);
+        let back = ease((k - END) / 0.5);
+        (up * (1.0 - back), back)
+    }
+
+    /// The fire as drawn: at the end of a held passage it flares past the top, and it sinks while the
+    /// circle lies back.
+    fn shown_fire(&self) -> f64 {
+        match self.ended {
+            Some((at, held)) => {
+                let k = self.t - at;
+                let base = if held { 1.12 } else { self.chant.fire };
+                if k < END {
+                    base
+                } else {
+                    base * (0.35 + 0.65 * (-(k - END) * 1.5).exp())
+                }
             }
-            Phase::Ready => {
-                let up = ((k - (game::REST - 0.8)) / 0.8).clamp(0.0, 1.0);
-                (0.0, 1.0 - up * up * (3.0 - 2.0 * up))
-            }
+            None => self.chant.fire,
         }
     }
 
     fn snapshot(&mut self) {
         let (all_up, back) = self.ends();
-        let mut s = disc::State {
+        let mut s = sheet::State {
+            pos: self.chant.pos,
             fire: self.shown_fire(),
+            peak: self.peak,
             sway: self.sway,
             all_up,
             back,
-            tally: self.tally,
+            held: self.game.held().0,
+            fresh: self.fresh,
+            won: matches!(
+                self.game.stage(),
+                Stage::Won {
+                    outcome: Outcome::Table { held: true },
+                    ..
+                }
+            ),
             picture: self.picture,
             ..Default::default()
         };
         for (i, p) in self.chant.parts.iter().enumerate() {
-            s.lift[i] = p.lift;
-            s.kept[i] = p.true_;
-            s.person[i] = matches!(p.keeper, Keeper::Person { .. });
-            s.answer[i] = p.answer;
-            s.quiet[i] = matches!(p.keeper, Keeper::Dropped { .. });
+            let part = &mut s.parts[i];
+            part.kept = match p.keeper {
+                Keeper::Circle => sheet::Kept::Circle,
+                Keeper::Person { .. } => sheet::Kept::Person,
+                Keeper::Dropped { .. } => sheet::Kept::Quiet,
+            };
+            for k in 0..MEN {
+                part.counts[k] = self.chant.calls_on(i, k as i64);
+            }
+            part.men = p.men;
+            part.hits = p.hits;
+            part.gaps = p.gaps;
+            part.lift = p.lift;
+            part.answer = p.answer;
         }
         self.state = s;
     }
 
-    /// The fire as painted: at the end of a passage that reached the top it flares, and it sinks while
-    /// the circle lies back.
-    fn shown_fire(&self) -> f64 {
-        let k = self.t - self.game.since;
-        match self.game.phase {
-            Phase::Won { top: true } => 1.0,
-            Phase::Won { top: false } => self.chant.fire,
-            Phase::Ready => self.chant.fire * (0.55 + 0.45 * (-k).exp()),
-            Phase::Playing => self.chant.fire,
-        }
-    }
-
     fn paint(&mut self, ctx: &mut Ctx) {
         let seed = if self.still { 7 } else { self.picture };
-        let (c, r) = (self.seats.centre, self.seats.radius);
-        let mut h = Hand::new(&mut self.painter, c, r, self.ppp, seed);
-        disc::paint(&mut h, &self.state);
+        let size = self.points();
+        let mut h = Hand::new(&mut self.painter, self.ppp, seed);
+        sheet::paint(&mut h, &self.ring, &self.seats, &self.state, size);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -131,19 +172,13 @@ impl Kecak {
     fn voice(&mut self) {
         let fire = self.chant.fire;
         for c in self.chant.calls.drain(..) {
-            if let Call::Cak {
-                seat, person: true, ..
-            } = c
-            {
-                self.game.point(seat);
-            }
             let hit = match c {
                 Call::Cak {
                     seat,
                     strength,
                     person,
                 } => sound::Hit::Cak {
-                    pan: pan_of(seat),
+                    pan: self.pan[seat.min(SEATS - 1)],
                     strength: strength as f32 * if person { 0.85 } else { 0.62 },
                     men: if person {
                         3 + (fire * 4.0) as u8
@@ -153,7 +188,7 @@ impl Kecak {
                     clash: false,
                 },
                 Call::Clash { seat } => sound::Hit::Cak {
-                    pan: pan_of(seat),
+                    pan: self.pan[seat.min(SEATS - 1)],
                     strength: 0.6,
                     men: 2,
                     clash: true,
@@ -165,17 +200,47 @@ impl Kecak {
         }
     }
 
-    /// The end of a passage: every arm up and the calls rolling round the whole circle, then the cut.
+    /// What the match did: a passage begun, a passage ended, the match over.
+    fn events(&mut self, ctx: &mut Ctx) {
+        for ev in self.game.take_events() {
+            match ev {
+                Event::Go => {
+                    self.chant.restart();
+                    self.peak = 0.0;
+                    if self.ended.take().is_some() {
+                        self.sat_up = self.t;
+                    }
+                    self.cut = false;
+                }
+                Event::Point(Outcome::Table { held }) => {
+                    self.ended = Some((self.t, held));
+                    self.sound.hit(sound::Hit::Cry { top: held });
+                    if held {
+                        self.fresh = 1.0;
+                    }
+                }
+                Event::Won(Outcome::Table { held: true }) => {
+                    ctx.feel(toy_kit::chrome::Haptic::Thud)
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// The end of a passage, heard: every arm up and the calls rolling round the whole circle, then the
+    /// cut-off.
     fn ending(&mut self, ctx: &mut Ctx, dt: f64) {
-        let k = self.t - self.game.since;
-        if k < 2.0 {
-            // the whole circle on every pulse, twice as fast
+        let Some((at, _)) = self.ended else {
+            return;
+        };
+        let k = self.t - at;
+        if k < END {
             let rate = 2.0 * chant::RATE[1];
             let (a, b) = (((k - dt) * rate).floor(), (k * rate).floor());
             if b > a {
                 let seat = (b as usize * 5) % SEATS;
                 self.sound.hit(sound::Hit::Cak {
-                    pan: pan_of(seat),
+                    pan: self.pan[seat],
                     strength: 0.85,
                     men: 6,
                     clash: false,
@@ -188,72 +253,97 @@ impl Kecak {
         }
     }
 
-    fn pulse_rate(&self) -> f64 {
+    /// Seconds into the passage the pulse's rate follows.
+    fn into_passage(&self) -> f64 {
         if self.game.playing() {
-            Chant::rate(self.game.elapsed(self.t))
+            self.game.round_time()
         } else {
-            chant::RATE[1]
+            ALONE
         }
     }
 
-    /// Where a seat's arc is, in points (for the plans and the demo).
+    /// The round being played: held when the fire reaches the top, lost when its minute runs out.
+    fn judge(&mut self) {
+        if !self.game.playing() {
+            return;
+        }
+        self.peak = self.peak.max(self.chant.fire);
+        if self.chant.topped {
+            self.game.point(Outcome::Table { held: true });
+        } else if self.game.round_time() > PASSAGE {
+            self.game.point(Outcome::Table { held: false });
+        }
+    }
+
+    /// Where a seat's counts are, in points (for the plans and the demo): the middle of its strip.
     fn seat_pt(&self, i: usize) -> [f64; 2] {
-        let p = disc::seat_point(&self.seats, i);
-        [p[0] / self.ppp, p[1] / self.ppp]
+        self.ring.at(self.ring.along(i, 0.5), 1.13)
+    }
+
+    fn lay_out(&mut self) {
+        let size = self.points();
+        self.seats.resize(size);
+        self.ring = Ring::new(&self.seats, size);
+        for i in 0..SEATS {
+            let p = self.ring.at(self.ring.along(i, 0.5), 1.0);
+            self.pan[i] = (((p[0] - self.ring.centre[0]) / self.ring.axes[0]) * 0.85) as f32;
+        }
     }
 }
 
-/// Where an arc sits left to right, for the sound.
-fn pan_of(seat: usize) -> f32 {
-    (Seats::angle(seat).cos() * 0.85) as f32
-}
-
 impl Toy for Kecak {
-    // (the mirror's pipeline is made on a thread of its own: toy_kit::backdrop)
+    // (the light box's pipeline is made on a thread of its own: toy_kit::backdrop)
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.mirror.ready()
+        self.light.ready()
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let sheet = Layer::new(&ctx.gpu, size);
-        let mirror = Backdrop::textured(&ctx.gpu, "kecak mirror", MIRROR, &sheet.view);
-        let seats = Seats::facing([size[0] as f64, size[1] as f64]);
-        // it opens mid-passage: the circle already chanting, the fire burning low
-        let game = Match::new(0.0, 12.0);
+        let light = Backdrop::textured(&ctx.gpu, "kecak light box", LIGHTBOX, &sheet.view);
+        let ppp = ctx.ppp.max(0.1);
+        let pts = [size[0] as f64 / ppp, size[1] as f64 / ppp];
+        let seats = Seats::facing(SEATS, pts);
+        let ring = Ring::new(&seats, pts);
+        // it opens mid-chant: the circle already calling, the fire burning low
         let mut chant = Chant::new();
-        chant.pos = 12.0 * Chant::rate(6.0);
+        chant.pos = ALONE * Chant::rate(ALONE * 0.5);
         chant.calls.clear();
-        Ok(Kecak {
+        let mut k = Kecak {
             seats,
-            began: game.began,
-            game,
+            ring,
+            game: Match::new(game::rules()),
             chant,
             sound: sound::Sound::default(),
             painter: Painter::new(&ctx.gpu),
             sheet,
-            mirror,
+            light,
             drawn: None,
             picture: 0,
             clock: 0.0,
-            state: disc::State::default(),
-            tally: 0,
-            sway: 0.0,
+            state: sheet::State::default(),
+            ended: None,
+            sat_up: -10.0,
+            peak: 0.0,
+            fresh: 0.0,
             cut: false,
+            sway: 0.0,
+            pan: [0.0; SEATS],
             t: 0.0,
             size,
-            ppp: ctx.ppp,
+            ppp,
             still: ctx.reduce_motion,
-        })
+        };
+        k.lay_out();
+        Ok(k)
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
-        self.ppp = ctx.ppp;
-        self.seats
-            .resize([self.size[0] as f64, self.size[1] as f64]);
+        self.ppp = ctx.ppp.max(0.1);
+        self.lay_out();
         self.sheet = Layer::new(&ctx.gpu, self.size);
-        self.mirror = Backdrop::textured(&ctx.gpu, "kecak mirror", MIRROR, &self.sheet.view);
+        self.light = Backdrop::textured(&ctx.gpu, "kecak light box", LIGHTBOX, &self.sheet.view);
         self.drawn = None;
     }
 
@@ -261,25 +351,27 @@ impl Toy for Kecak {
         self.still = ctx.reduce_motion;
     }
 
+    fn paused(&mut self) {
+        self.seats.lift_all();
+    }
+
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
-        let p = [e.x * self.ppp, e.y * self.ppp];
-        let Some(seat) = self.seats.finger(&e, p) else {
+        let Some(seat) = self.seats.finger(&e) else {
             return;
         };
         if e.phase != Touch::Down || !e.t.is_finite() {
             return;
         }
         let t = e.t.max(self.t);
-        if self.game.touch(t) {
-            // a new passage, from this touch: its first pulse is now
-            self.chant.restart();
-            // (pulse 0 falls on the touch itself, between two frames)
+        let was = self.game.playing();
+        self.game.touch(t);
+        if !was && self.game.playing() {
+            // a new passage, from this touch: its first pulse is the touch itself, between two frames
+            self.events(ctx);
             self.chant.pos = -(t - self.t) * chant::RATE[0];
-            self.began = self.game.began;
-            self.cut = false;
         }
         if self.game.playing() {
-            let rate = self.pulse_rate();
+            let rate = Chant::rate(self.into_passage());
             self.chant.tap(seat, t - self.t, rate);
             self.voice();
             ctx.haptic();
@@ -294,51 +386,34 @@ impl Toy for Kecak {
         };
         self.t = t;
         self.game.update(t);
-        if self.game.began != self.began {
-            // a passage started by itself after the rest
-            self.began = self.game.began;
-            self.chant.restart();
-            self.cut = false;
-        }
-        for ev in self.game.take_events() {
-            match ev {
-                game::Event::Won { top } => {
-                    self.sound.hit(sound::Hit::Cry { top });
-                    if top {
-                        self.tally = (self.tally + 1).min(disc::TALLY);
-                    }
-                }
-                game::Event::Started => {}
+        self.events(ctx);
+        // the match's end stands a while, then the circle sits up and chants on alone
+        if let Stage::Won { for_s, .. } = self.game.stage() {
+            if for_s > game::AFTER {
+                self.game.restart();
+                self.chant.restart();
+                self.ended = None;
+                self.sat_up = t;
+                self.peak = 0.0;
             }
         }
-        let into = self.game.elapsed(t);
-        let playing = self.game.playing();
-        self.chant.run(dt, into, playing);
-        if playing && self.chant.topped {
-            self.game.won(t, true);
-        }
-        if let Phase::Won { .. } = self.game.phase {
-            self.ending(ctx, dt);
-        }
-        // (KECAK_LOG=1 prints the chant each second: how tools/toys/kecak/plans.py's TOP is found)
-        if std::env::var_os("KECAK_LOG").is_some() && (t - dt).floor() != t.floor() {
-            eprintln!(
-                "t {t:.1} fire {:.2} people {} phase {:?} pos {:.1}",
-                self.chant.fire,
-                self.chant.people(),
-                self.game.phase,
-                self.chant.pos
-            );
-        }
+        let chanting = self.ended.is_none();
+        self.chant.run(dt, self.into_passage(), chanting);
+        self.judge();
+        self.events(ctx);
+        self.ending(ctx, dt);
         self.voice();
-        self.sound
-            .set(self.shown_fire(), matches!(self.game.phase, Phase::Playing));
+        self.fresh = (self.fresh - dt / 2.5).max(0.0);
+        self.sound.set(
+            self.shown_fire(),
+            chanting,
+            self.game.round_time() / PASSAGE,
+        );
         // the circle sways once every two cycles
-        let rate = self.pulse_rate();
+        let rate = Chant::rate(self.into_passage());
         self.sway = (self.sway + dt * rate / 16.0 * TAU) % TAU;
-        let pictures = if playing { PICTURES * rate } else { RESTING };
-        let pictures = if self.still { pictures * 0.5 } else { pictures };
-        self.clock += dt * pictures;
+        let frames = if self.still { FRAMES * 0.5 } else { FRAMES };
+        self.clock += dt * frames;
         if self.clock >= 1.0 || self.picture == 0 {
             self.clock = self.clock.fract().clamp(0.0, 1.0);
             self.picture = self.picture.wrapping_add(1);
@@ -351,30 +426,37 @@ impl Toy for Kecak {
             self.paint(ctx);
             self.drawn = Some(self.picture);
         }
-        let turn = (self.picture % disc::SLITS as u64) as f64 * TAU / disc::SLITS as f64;
         let mut r = hand::Rng::new(self.picture ^ 0x5117);
-        let look = if self.still {
-            1.0
+        let (weave, look) = if self.still {
+            ([0.0, 0.0], 1.0)
         } else {
-            1.0 + 0.012 * r.signed()
+            (
+                [0.35 * self.ppp * r.signed(), 0.5 * self.ppp * r.signed()],
+                1.0 + 0.015 * r.signed(),
+            )
         };
+        let c = self.ring.centre;
         let params = BackdropParams {
             time: (self.t % 1000.0) as f32,
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                self.seats.centre[0] as f32,
-                self.seats.centre[1] as f32,
-                self.seats.radius as f32,
-                (self.picture % 100_000) as f32,
-                if self.still { 0.0 } else { turn as f32 },
+                (c[0] * self.ppp) as f32,
+                (c[1] * self.ppp) as f32,
+                (self.ring.axes[0].min(self.ring.axes[1]) * self.ppp) as f32,
+                if self.still {
+                    7.0
+                } else {
+                    (self.picture % 10_000) as f32
+                },
+                weave[0] as f32,
+                weave[1] as f32,
                 look as f32,
                 self.ppp as f32,
-                if self.still { 1.0 } else { 0.0 },
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.mirror
+        self.light
             .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &params);
         ctx.gpu.queue.submit([enc.finish()]);
     }
@@ -384,18 +466,20 @@ impl Toy for Kecak {
     }
 
     fn save(&self) -> Option<String> {
-        Some(format!("{} {}", self.chant.fire, self.tally))
+        Some(format!("{}\n{}", self.chant.fire, self.game.save()))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let v: Vec<f64> = saved
-            .split_whitespace()
-            .filter_map(|s| s.parse().ok())
-            .filter(|x: &f64| x.is_finite())
-            .collect();
-        if v.len() == 2 {
-            self.chant.fire = v[0].clamp(0.0, chant::CHORUS_FIRE + 0.1);
-            self.tally = (v[1].max(0.0) as usize).min(disc::TALLY);
+        let mut lines = saved.splitn(2, '\n');
+        if let Some(f) = lines.next().and_then(|s| s.trim().parse::<f64>().ok()) {
+            if f.is_finite() {
+                self.chant.fire = f.clamp(0.0, chant::CHORUS_FIRE + 0.1);
+            }
+        }
+        if let Some(m) = lines.next().and_then(Match::restored) {
+            if m.rules().players == SEATS {
+                self.game = m;
+            }
         }
     }
 
@@ -403,8 +487,7 @@ impl Toy for Kecak {
         let mut out: Vec<(String, [f64; 2])> = (0..SEATS)
             .map(|i| (format!("seat{i}"), self.seat_pt(i)))
             .collect();
-        let c = self.seats.centre;
-        out.push(("fire".into(), [c[0] / self.ppp, c[1] / self.ppp]));
+        out.push(("fire".into(), self.ring.centre));
         out
     }
 
@@ -418,10 +501,10 @@ impl Toy for Kecak {
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "the phenakistiscope",
-            maker: "Joseph Plateau",
-            place: "Ghent",
-            year: 1833,
+            name: "8 mm animation on newsprint",
+            maker: "Dwi Koendoro and I Santosa",
+            place: "Jakarta",
+            year: 1974,
         })
     }
 
@@ -440,29 +523,28 @@ impl Toy for Kecak {
     }
 }
 
-const DEMO: &str = "The kecak at Uluwatu. Tap your arc on its counts.";
+const DEMO: &str = "The kecak at Uluwatu. Tap as the ring lands on your big dots.";
 
 const RULES_TEXT: [&str; 4] = [
     "The kecak at Uluwatu, in Bali: a circle of men round a lamp, chanting cak.",
-    "Who keeps the sound going? No one part. Three parts call on different counts, each filling the others' gaps.",
+    "Who keeps the sound going? No part alone: three call at different moments, filling each other's gaps.",
     "The rules are above.",
-    "Each of you taps the arc nearest you, on its counts. Keep together and the fire climbs.",
+    "Sit by an arc. Tap each time the ring lands on your big dots, and the fire climbs.",
 ];
 
 /// The demo's ghost fingers: three neighbouring arcs, each tapping its own counts for a few seconds,
 /// timed from the pulse as it will be when the demo plays (a fresh passage starts at the first tap).
 fn demo_taps(k: &Kecak) -> Vec<info::Stroke> {
-    let fresh = !k.game.joined || !k.game.playing();
+    let fresh = !k.game.playing();
     let (pos0, into0) = if fresh {
         (0.0, 0.0)
     } else {
-        (k.chant.pos, k.game.elapsed(k.t))
+        (k.chant.pos, k.game.round_time())
     };
     let start = 0.5;
     let mut taps = Vec::new();
     for seat in [0usize, 1, 5] {
         let at = k.seat_pt(seat);
-        // walk the pulses forward from the first tap
         let (mut pos, mut into, mut t) = (pos0, into0, start);
         let mut n = pos.ceil() as i64;
         while t < start + 4.5 && taps.len() < 40 {
@@ -485,19 +567,22 @@ fn museum() -> Vec<info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
-            "The phenakistiscope",
-            "Joseph Plateau, Ghent, 1832–33",
-            "Pictures painted round a card disc with slits at its rim. Spin it before a mirror, look through the slits, and they move.",
-        )
-        .see("Read about it", "https://en.wikipedia.org/wiki/Phenakistiscope"),
-        Exhibit::sound(
-            "The speaking machine",
-            "Wolfgang von Kempelen, 1791; rebuilt by Charles Wheatstone, 1837",
-            "Bellows for lungs, one reed for a voice, a rubber mouth shaped by hand. It could not say k, so cak comes out as chap.",
+            "Animation on a dish rack",
+            "Dwi Koendoro and I Santosa, Jakarta, 1974",
+            "Newsprint on a light box made from an old dish rack, lit by a kerosene lamp, a little tablecloth plastic for cels, an 8 mm camera.",
         )
         .see(
-            "Read about it",
-            "https://en.wikipedia.org/wiki/Wolfgang_von_Kempelen%27s_speaking_machine",
+            "Read Gotot Prakosa's history",
+            "https://imaji.ikj.ac.id/index.php/IMAJI/article/download/237/183/949",
+        ),
+        Exhibit::sound(
+            "A tape recorder in the field",
+            "David Lewiston, Bali, 1966",
+            "A battery tape recorder with five-inch reels and two borrowed microphones. His Golden Rain LP, 1969, carried a kecak far from Bali.",
+        )
+        .see(
+            "Read the interview",
+            "https://tapeop.com/interviews/57/david-lewiston",
         ),
         Exhibit::real(
             "Kecak: The Music",

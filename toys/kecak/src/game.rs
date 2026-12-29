@@ -1,223 +1,118 @@
-//! Rounds, sides and scores, kept small so the shared party pieces can take them over by a rename: the
-//! names follow the duel thread's `toy_kit::seats` and `toy_kit::rounds` (Dec 28 shape). The kecak is
-//! cooperative, so a round has no winner side: the whole circle reaches the top of the fire or it doesn't.
+//! Rounds, seats and the circle's shape, on the kit's shared pieces (`toy_kit::rounds`, `toy_kit::seats`).
+//! The kecak is cooperative: the whole table plays one result (`Play::Together`). A round is one passage
+//! of the chant, a minute at most; it is held when the fire reaches the top, and three held in a row is
+//! the match. A passage that runs out its minute is lost, and the match ends there.
 //!
-//! - `Seats`: the circle's six parts, each an arc of it, and which arc a finger came down in (a finger
-//!   belongs to the seat it came down in until it lifts).
-//! - `Match`: one passage of the chant, a minute long. Phases: `Playing` (the chant), `Won` (its end: the
-//!   whole circle's arms up and the cut-off, `top` when the fire reached the top), then `Ready` (the men lie
-//!   back; a touch starts the next at once, or it starts by itself). `touch` starts one from `Ready` and
-//!   restarts a passage nobody has joined yet; `scores` is each seat's true calls this passage.
+//! The six seats are the kit's six round the screen's edges; each seat's arc of the circle is the part of
+//! the ring of men that lies in that seat's part of the screen, so a finger lands in the arc it sees as its
+//! own. Every place here is in points, as the fingers are.
 
 use std::f64::consts::TAU;
-use toy_kit::{Phase as Touch, PointerEvent};
+pub use toy_kit::rounds::{Event, Match, Outcome, Play, Rules, Stage};
+pub use toy_kit::seats::Seats;
 
-/// How many parts the circle is cut into: up to six people round a table, an arc each.
+/// The circle is cut into six parts, one a seat: up to six people round a table.
 pub const SEATS: usize = 6;
+/// The men of one arc's front row: one for each pulse of the cycle, from its player's left.
+pub const MEN: usize = 8;
 /// The longest a passage runs (s) before the leader stops it.
 pub const PASSAGE: f64 = 60.0;
-/// The end: the whole circle's arms up, then the cut-off (s).
-pub const END: f64 = 3.2;
+/// The end of a passage: the whole circle's arms up, then the cut-off (s).
+pub const END: f64 = 2.2;
 /// The men lying back after it (s), before the next passage starts by itself.
-pub const REST: f64 = 4.0;
-/// How long the men lie still before a touch can start the next passage (s).
-pub const HOLD: f64 = 1.2;
+pub const REST: f64 = 2.4;
+/// Passages held in a row for the match.
+pub const HELD: u32 = 3;
+/// How long the match's end stands before the circle sits up and chants on alone (s).
+pub const AFTER: f64 = 7.0;
 
-/// The circle on the screen: its centre and radius (px), and the fingers down in it.
-#[derive(Clone, Debug)]
-pub struct Seats {
-    pub centre: [f64; 2],
-    pub radius: f64,
-    /// (finger id, the seat it came down in), the fingers now down (at most ten kept)
-    fingers: Vec<(u64, usize)>,
+/// The match's shape: the whole table together, three held in a row, no count-in (the touch that starts
+/// a passage is its first call).
+pub fn rules() -> Rules {
+    Rules {
+        players: SEATS,
+        play: Play::Together,
+        first_to: HELD,
+        countdown: 0.0,
+        point_pause: END + REST,
+        won_pause: END + 1.0,
+    }
 }
 
-impl Seats {
-    /// Six arcs round the screen's circle (`n` is always the circle's six: who sits where is free).
-    pub fn facing(size: [f64; 2]) -> Seats {
-        let mut s = Seats {
-            centre: [0.0, 0.0],
-            radius: 1.0,
-            fingers: Vec::with_capacity(16),
-        };
-        s.resize(size);
-        s
-    }
+/// The ring of men on the screen: an ellipse filling it (a circle on a square screen), and each seat's
+/// arc of it, as a range of the ellipse's angle.
+#[derive(Clone, Debug)]
+pub struct Ring {
+    /// the centre and the semi-axes (points)
+    pub centre: [f64; 2],
+    pub axes: [f64; 2],
+    /// each seat's arc: from its player's left to their right (the angle may run either way)
+    pub arcs: [[f64; 2]; SEATS],
+}
 
-    pub fn resize(&mut self, size: [f64; 2]) {
+/// The ring's size on the screen, a fraction of each side.
+const FILL: f64 = 0.37;
+
+impl Ring {
+    pub fn new(seats: &Seats, size: [f64; 2]) -> Ring {
         let (w, h) = (size[0].max(1.0), size[1].max(1.0));
-        self.centre = [w * 0.5, h * 0.5];
-        // on a tall phone the disc is as wide as the screen with its card margin just off the sides, so
-        // the circle itself is as large as it can be
-        self.radius = if h > w * 1.6 {
-            0.5 * w / 0.935
-        } else {
-            0.5 * w.min(h) * 0.97
+        let mut r = Ring {
+            centre: [w * 0.5, h * 0.5],
+            axes: [w * FILL, h * FILL],
+            arcs: [[0.0; 2]; SEATS],
         };
+        r.arcs = r.find_arcs(seats);
+        r
     }
 
-    /// The angle of a seat's middle (radians from the screen's right, clockwise as y runs down): seat 0
-    /// faces the bottom edge, and they go round clockwise from there.
-    pub fn angle(i: usize) -> f64 {
-        TAU * 0.25 + TAU * i as f64 / SEATS as f64
-    }
-
-    /// The seat a point is in: the arc whose middle is nearest its angle about the centre.
-    pub fn at(&self, p: [f64; 2]) -> usize {
-        let a = (p[1] - self.centre[1]).atan2(p[0] - self.centre[0]);
-        let k = ((a - TAU * 0.25) / TAU * SEATS as f64).round();
-        (k as i64).rem_euclid(SEATS as i64) as usize
-    }
-
-    /// A seat's place on the screen at `r` (a fraction of the radius) along its middle (px).
-    pub fn spot(&self, i: usize, r: f64) -> [f64; 2] {
-        let a = Seats::angle(i);
+    /// A point of the ring scaled by `s` (1 the front row) at angle `a`.
+    pub fn at(&self, a: f64, s: f64) -> [f64; 2] {
         [
-            self.centre[0] + a.cos() * r * self.radius,
-            self.centre[1] + a.sin() * r * self.radius,
+            self.centre[0] + a.cos() * self.axes[0] * s,
+            self.centre[1] + a.sin() * self.axes[1] * s,
         ]
     }
 
-    /// The seat a finger belongs to: where it came down, until it lifts. A down returns its seat.
-    pub fn finger(&mut self, e: &PointerEvent, p: [f64; 2]) -> Option<usize> {
-        match e.phase {
-            Touch::Down => {
-                let s = self.at(p);
-                self.fingers.retain(|f| f.0 != e.id);
-                if self.fingers.len() >= 10 {
-                    self.fingers.remove(0);
-                }
-                self.fingers.push((e.id, s));
-                Some(s)
-            }
-            Touch::Move => self.fingers.iter().find(|f| f.0 == e.id).map(|f| f.1),
-            Touch::Up | Touch::Cancel => {
-                let s = self.fingers.iter().find(|f| f.0 == e.id).map(|f| f.1);
-                self.fingers.retain(|f| f.0 != e.id);
-                s
-            }
+    /// The angle along seat `i`'s arc at `u` (0 its player's left end, 1 its right).
+    pub fn along(&self, i: usize, u: f64) -> f64 {
+        let [a, b] = self.arcs[i.min(SEATS - 1)];
+        a + (b - a) * u
+    }
+
+    /// Where man `k` of seat `i`'s front row sits (the angle), evenly along its arc.
+    pub fn man(&self, i: usize, k: usize) -> f64 {
+        self.along(i, (k as f64 + 0.5) / MEN as f64)
+    }
+
+    /// Each seat's arc: the run of the ring that lies in its part of the screen, sampled round the ring,
+    /// ordered from the player's left (their seat's own x). A seat the ring misses keeps a sixth of it.
+    fn find_arcs(&self, seats: &Seats) -> [[f64; 2]; SEATS] {
+        const N: usize = 720;
+        let owner: Vec<Option<usize>> = (0..N)
+            .map(|k| seats.at(self.at(TAU * k as f64 / N as f64, 1.0)))
+            .collect();
+        let mut arcs = [[0.0; 2]; SEATS];
+        for (i, arc) in arcs.iter_mut().enumerate() {
+            // the run starts where the sample before isn't this seat's
+            let start = (0..N).find(|&k| owner[k] == Some(i) && owner[(k + N - 1) % N] != Some(i));
+            let Some(start) = start else {
+                let a = TAU * (0.25 - i as f64 / SEATS as f64);
+                *arc = [a - TAU / 12.0, a + TAU / 12.0];
+                continue;
+            };
+            let len = (0..N)
+                .take_while(|&j| owner[(start + j) % N] == Some(i))
+                .count();
+            let a0 = TAU * start as f64 / N as f64;
+            let a1 = TAU * (start + len) as f64 / N as f64;
+            let seat = seats.seat(i);
+            let (x0, x1) = (
+                seat.to_local(self.at(a0, 1.0))[0],
+                seat.to_local(self.at(a1, 1.0))[0],
+            );
+            *arc = if x0 <= x1 { [a0, a1] } else { [a1, a0] };
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Phase {
-    /// Lying back after a passage: a touch starts the next.
-    Ready,
-    Playing,
-    /// The end of a passage: `top` when the fire reached the top.
-    Won {
-        top: bool,
-    },
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Event {
-    Started,
-    Won { top: bool },
-}
-
-#[derive(Clone, Debug)]
-pub struct Match {
-    pub phase: Phase,
-    /// when this phase began (s)
-    pub since: f64,
-    /// when this passage began (s)
-    pub began: f64,
-    /// whether anyone has joined this passage
-    pub joined: bool,
-    scores: [u32; SEATS],
-    events: Vec<Event>,
-}
-
-impl Match {
-    /// A passage already going (it opens mid-chant), `into` seconds in.
-    pub fn new(t: f64, into: f64) -> Match {
-        Match {
-            phase: Phase::Playing,
-            since: t - into,
-            began: t - into,
-            joined: false,
-            scores: [0; SEATS],
-            events: Vec::with_capacity(8),
-        }
-    }
-
-    fn start(&mut self, t: f64) {
-        self.phase = Phase::Playing;
-        self.since = t;
-        self.began = t;
-        self.joined = false;
-        self.scores = [0; SEATS];
-        self.push(Event::Started);
-    }
-
-    fn push(&mut self, e: Event) {
-        if self.events.len() < 8 {
-            self.events.push(e);
-        }
-    }
-
-    /// A touch: from `Ready` it starts a passage; in a passage nobody has joined, it starts it over so
-    /// the people who just sat down get the whole minute. True if it started one.
-    pub fn touch(&mut self, t: f64) -> bool {
-        let fresh = match self.phase {
-            // (lying back, the circle takes a breath before a touch can start it again)
-            Phase::Ready => t - self.since > HOLD,
-            Phase::Playing => !self.joined,
-            Phase::Won { .. } => false,
-        };
-        if fresh {
-            self.start(t);
-        }
-        if self.phase == Phase::Playing {
-            self.joined = true;
-        }
-        fresh
-    }
-
-    /// Seconds into the passage.
-    pub fn elapsed(&self, t: f64) -> f64 {
-        (t - self.began).max(0.0)
-    }
-
-    pub fn playing(&self) -> bool {
-        self.phase == Phase::Playing
-    }
-
-    /// Ends the passage now (the fire reached the top, or the minute ran out).
-    pub fn won(&mut self, t: f64, top: bool) {
-        if self.playing() {
-            self.phase = Phase::Won { top };
-            self.since = t;
-            self.push(Event::Won { top });
-        }
-    }
-
-    pub fn update(&mut self, t: f64) {
-        match self.phase {
-            Phase::Playing if t - self.began > PASSAGE => self.won(t, false),
-            Phase::Won { .. } if t - self.since > END => {
-                self.phase = Phase::Ready;
-                self.since = t;
-            }
-            Phase::Ready if t - self.since > REST => self.start(t),
-            _ => {}
-        }
-    }
-
-    pub fn point(&mut self, seat: usize) {
-        if let Some(s) = self.scores.get_mut(seat) {
-            *s = s.saturating_add(1);
-        }
-    }
-
-    pub fn scores(&self) -> [u32; SEATS] {
-        self.scores
-    }
-
-    pub fn take_events(&mut self) -> impl Iterator<Item = Event> + '_ {
-        self.events.drain(..)
+        arcs
     }
 }
 
@@ -226,26 +121,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seats_go_round_from_the_bottom() {
-        let s = Seats::facing([1000.0, 1000.0]);
-        assert_eq!(s.at([500.0, 990.0]), 0);
-        assert_eq!(s.at([500.0, 10.0]), 3);
-        for i in 0..SEATS {
-            assert_eq!(s.at(s.spot(i, 0.6)), i);
+    fn every_seat_has_its_arc_and_its_men_are_in_it() {
+        for size in [
+            [393.0, 852.0],
+            [1032.0, 1376.0],
+            [1376.0, 1032.0],
+            [500.0, 500.0],
+        ] {
+            let seats = Seats::facing(SEATS, size);
+            let ring = Ring::new(&seats, size);
+            for i in 0..SEATS {
+                for k in 0..MEN {
+                    let p = ring.at(ring.man(i, k), 1.0);
+                    assert_eq!(seats.at(p), Some(i), "{size:?} seat {i} man {k}");
+                }
+                // left to right for its player
+                let s = seats.seat(i);
+                let x0 = s.to_local(ring.at(ring.man(i, 0), 1.0))[0];
+                let x7 = s.to_local(ring.at(ring.man(i, MEN - 1), 1.0))[0];
+                assert!(x0 < x7, "{size:?} seat {i}");
+            }
         }
-    }
-
-    #[test]
-    fn a_touch_starts_a_fresh_passage_once() {
-        let mut m = Match::new(10.0, 20.0);
-        assert!(m.touch(10.0));
-        assert!(!m.touch(11.0));
-        m.update(10.0 + PASSAGE + 0.1);
-        assert!(matches!(m.phase, Phase::Won { top: false }));
-        m.update(10.0 + PASSAGE + END + 0.2);
-        assert_eq!(m.phase, Phase::Ready);
-        assert!(!m.touch(10.0 + PASSAGE + END + 0.3));
-        assert!(m.touch(10.0 + PASSAGE + END + 0.3 + HOLD));
-        assert!(m.playing());
     }
 }

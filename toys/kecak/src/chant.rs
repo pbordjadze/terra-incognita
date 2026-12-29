@@ -12,7 +12,7 @@
 //! chanted by the circle, steadily but without the push that grows the fire past a low burn.
 //! The pulse quickens through a passage (the placements and the numbers here are drawn, not measured).
 
-use crate::game::SEATS;
+use crate::game::{MEN, SEATS};
 
 /// Pulses in a cycle: two beats of four.
 pub const PULSES: i64 = 8;
@@ -75,6 +75,11 @@ pub struct Part {
     pub true_: f64,
     /// the fire's answer to a true call: a tongue thrown toward the arc (0..1, fading)
     pub answer: f64,
+    /// each front-row man's arms (0..1, fading): the man of the count that called
+    pub men: [f64; MEN],
+    /// each count's call just made true (0..1, fading), and each count missed, a gap (0..1, fading)
+    pub hits: [f64; MEN],
+    pub gaps: [f64; MEN],
     /// the last of its pulses settled (called, or a gap)
     settled: i64,
     /// the last of its pulses a tap has taken
@@ -104,6 +109,9 @@ impl Chant {
             lift: 0.0,
             true_: 0.0,
             answer: 0.0,
+            men: [0.0; MEN],
+            hits: [0.0; MEN],
+            gaps: [0.0; MEN],
             settled: -1,
             taken: -1,
         };
@@ -200,6 +208,9 @@ impl Chant {
             let q = 1.0 - (err / WINDOW) * 0.6;
             p.taken = n;
             p.lift = 1.0;
+            let k = count(n);
+            p.men[k] = 1.0;
+            p.hits[k] = 1.0;
             p.answer = q;
             p.true_ = (p.true_ * 0.7 + 0.3 * q).min(1.0);
             // parts locked together grow the fire faster
@@ -213,6 +224,8 @@ impl Chant {
             });
         } else {
             p.lift = p.lift.max(0.55);
+            let k = count(n);
+            p.men[k] = p.men[k].max(0.5);
             p.true_ *= 0.75;
             self.fire = (self.fire - 0.008).max(0.0);
             self.push(Call::Clash { seat });
@@ -250,6 +263,10 @@ impl Chant {
         for p in &mut self.parts {
             p.lift *= (-dt / 0.3).exp();
             p.answer *= (-dt / 0.22).exp();
+            let (fast, slow) = ((-dt / 0.16).exp(), (-dt / 0.7).exp());
+            p.men.iter_mut().for_each(|m| *m *= fast);
+            p.hits.iter_mut().for_each(|m| *m *= slow);
+            p.gaps.iter_mut().for_each(|m| *m *= slow);
             if matches!(p.keeper, Keeper::Circle) {
                 p.true_ *= (-dt / 2.0).exp();
             }
@@ -262,6 +279,8 @@ impl Chant {
             if self.parts[s].keeper == Keeper::Circle && self.calls_on(s, n) {
                 let strength = 0.45 + 0.15 * self.unit();
                 self.parts[s].lift = self.parts[s].lift.max(0.8);
+                let k = count(n);
+                self.parts[s].men[k] = self.parts[s].men[k].max(0.85);
                 if self.fire < CHORUS_FIRE + 0.04 {
                     self.fire += 0.0016;
                 }
@@ -289,6 +308,7 @@ impl Chant {
             };
             if gap {
                 self.parts[s].true_ *= 0.8;
+                self.parts[s].gaps[count(n)] = 1.0;
                 let k = if matches!(keeper, Keeper::Dropped { .. }) {
                     0.004
                 } else {
@@ -329,6 +349,11 @@ impl Chant {
             .filter(|p| matches!(p.keeper, Keeper::Person { .. }))
             .count()
     }
+}
+
+/// The count of the cycle pulse `n` falls on: which man of an arc's front row it is.
+pub fn count(n: i64) -> usize {
+    n.rem_euclid(PULSES) as usize
 }
 
 impl Default for Chant {
