@@ -626,13 +626,15 @@ impl Textures {
         if self.land_months == (ma, mb) {
             return Ok(false);
         }
+        // (each read before anything changes: a month not there yet, on the web, leaves the two as they were,
+        // to be asked again)
+        let b = Self::land(gpu, assets, mb)?;
         if self.land_months.1 == ma {
             std::mem::swap(&mut self.land_a, &mut self.land_b);
-            self.land_b = Self::land(gpu, assets, mb)?;
         } else {
             self.land_a = Self::land(gpu, assets, ma)?;
-            self.land_b = Self::land(gpu, assets, mb)?;
         }
+        self.land_b = b;
         self.land_months = (ma, mb);
         Ok(true)
     }
