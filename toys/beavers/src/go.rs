@@ -14,6 +14,9 @@ pub const FADE: f64 = 0.9;
 /// How far over the door's top the water must stand (m), and for how long (s).
 const OVER: f64 = 0.05;
 const HOLD: f64 = 2.0;
+/// The pond's floor by the lodge (m), and how much taller heights there are drawn (`Go::lifted`).
+pub const POND_BED: f64 = 0.3;
+const LIFT: f64 = 2.6;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum End {
@@ -97,6 +100,20 @@ impl Go {
         LODGE_Z + 1.2 + self.stream.level * 4.0
     }
 
+    /// How far a height `y` (m) at depth `z` is drawn raised: the pond's far reach, the lodge and its door
+    /// stand up in the picture as the dam's face does (`view::VEX`), more so the further back, so that the
+    /// water climbing the door can be seen across a room.
+    pub fn lifted(y: f64, z: f64) -> f64 {
+        let w = (z / LODGE_Z).clamp(0.0, 1.0);
+        let w = w * w * (3.0 - 2.0 * w);
+        y + (y - POND_BED).max(0.0) * (LIFT - 1.0) * w
+    }
+
+    /// The pond's surface as drawn at depth `z` (m).
+    pub fn surf(&self, z: f64) -> f64 {
+        Go::lifted(self.stream.level, z)
+    }
+
     /// Whether the door is under water.
     pub fn door_under(&self) -> bool {
         self.stream.level >= self.door + OVER
@@ -120,7 +137,7 @@ impl Go {
     fn play(&mut self, dt: f64) {
         let t = self.t;
         if self.stream.on[FREEZE] {
-            let want = (t / self.freeze_at).clamp(0.0, 1.0).powf(1.5);
+            let want = (t / self.freeze_at).clamp(0.0, 1.0).powf(1.1);
             self.ice = self.ice.max(want);
         } else {
             self.ice = (self.ice - dt * 0.3).max(0.0);
@@ -151,6 +168,8 @@ impl Go {
                 if self.stream.on[FREEZE] {
                     self.ice = (self.ice + dt / 2.5).min(1.0);
                 }
+                // under the ice the pond stands still, over the door with the lodge's top out of it
+                self.stream.level = self.stream.level.min(self.door + OVER + 0.08);
                 self.colony.home(dt, false);
             }
             End::Froze | End::Passed => self.colony.home(dt, true),

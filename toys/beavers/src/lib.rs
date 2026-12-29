@@ -157,6 +157,10 @@ impl Beavers {
                 self.go.colony.ask(c, r);
                 self.asked = Some(([px[0] as f32, px[1] as f32], self.t));
                 self.sound.hit(sound::Hit::Splash(0.6));
+                let leak = self.go.stream.leaks[c][r];
+                if leak.q > 1e-4 {
+                    self.sound.hit(sound::Hit::Listen(ears::trickle(&leak)));
+                }
                 ctx.haptic();
             }
             None => {
@@ -190,7 +194,7 @@ impl Beavers {
             hand: Rng::new(seed),
             wander: if self.still { 0.0 } else { 1.0 },
         };
-        // laid in three passes, back to front, so that what lies in front stops the light gathered behind
+        // laid in four passes, back to front, so that what lies in front stops the light gathered behind
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let season = match go.end {
             Some((End::Won | End::Froze, _)) => 1.0,
@@ -199,8 +203,7 @@ impl Beavers {
         scene::woods(&mut t, go.far(), clock, season);
         water::pond(&mut t, go, clock);
         water::ice(&mut t, go);
-        scene::lodge(&mut t, go, frost);
-        water::beavers(&mut t, go, &self.fx, clock);
+        water::seam(&mut t, go);
         let size = self.sheet.size;
         t.p.render(
             &ctx.gpu,
@@ -209,6 +212,10 @@ impl Beavers {
             size,
             Some([0.0, 0.0, 0.0, 0.0]),
         );
+        // the lodge stands up out of the water and the ice, so it stops the light they gather behind it
+        scene::lodge(&mut t, go, frost);
+        water::beavers(&mut t, go, &self.fx, clock);
+        t.p.render(&ctx.gpu, &mut enc, &self.sheet.view, size, None);
         water::tail(&mut t, go, clock);
         scene::banks(&mut t, go);
         dam::earth(&mut t, go);
@@ -439,17 +446,16 @@ impl Toy for Beavers {
         let (c, r) = self.quiet_leak();
         let at = self.cell_pt(c, r);
         Some(info::Demo::new(
-            "A beaver dam. Tap the leak they can't hear.",
+            "Beavers before the freeze. Tap the leak they can't hear.",
             vec![info::Stroke::tap(0.6, at), info::Stroke::tap(2.4, at)],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In the Biebrza valley, beavers dam the stream until the pond covers their lodge's door, before the ice closes over it.",
-            "They build where they hear running water. A gap down under the stream below leaks without a sound, so they never find it.",
-            "The rules are above.",
-            "Tap a leak and a beaver brings a stick, then mud.",
+            "In the Biebrza valley, beavers raise their pond over the lodge's door before the ice closes.",
+            "They mend only what they hear; one gap, deep at the dam's foot, leaks silently. If the ice closes first, the door stays dry. The rules are above: what if you switch one off?",
+            "Tap a leak to send a beaver with a stick, then mud.",
         ]))
     }
 

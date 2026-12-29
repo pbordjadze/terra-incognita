@@ -38,6 +38,11 @@ pub enum Hit {
     Ice(f32),
     /// a stick torn away and tumbling
     Tumble(f32),
+    /// the ice shutting over the pond: a boom under it and the sheet's falling whine
+    Crack(f32),
+    /// a finger on a leak: for a moment that leak alone is heard, the rest held down (the silent one
+    /// heard as a hush)
+    Listen(Trickle),
 }
 
 /// One leak as heard: bubbles a second, their radius (mm), how loud.
@@ -209,6 +214,10 @@ struct Voice {
     babble_due: f32,
     /// how much the leaks' bubbles are held down when many run at once (the track's level)
     crowd: f32,
+    /// the leak a finger is on, how long more it is heard alone, and its next bubble
+    listen: Trickle,
+    listen_left: f32,
+    listen_due: f32,
     bubbles: [Ring; BUBBLES],
     next_bubble: usize,
     notes: [Note; NOTES],
@@ -234,6 +243,9 @@ impl Voice {
             due: [0.0; VOICES],
             babble_due: 0.0,
             crowd: 1.0,
+            listen: Trickle::default(),
+            listen_left: 0.0,
+            listen_due: 0.0,
             bubbles: [Ring::default(); BUBBLES],
             next_bubble: 0,
             notes: [Note::default(); NOTES],
@@ -369,6 +381,28 @@ impl Voice {
                     self.note(f, v);
                     continue;
                 }
+                Hit::Listen(l) => {
+                    self.listen = l;
+                    self.listen_left = 1.1;
+                    self.listen_due = 0.0;
+                    continue;
+                }
+                Hit::Crack(v) => {
+                    // the whine runs down the sheet, falling in pitch as it goes
+                    for (f, a) in [(2400.0f32, 0.06f32), (1650.0, 0.04)] {
+                        self.bubbles[self.next_bubble] = Ring::new(f, a * v, 0.7, rate, -2.2);
+                        self.next_bubble = (self.next_bubble + 1) % BUBBLES;
+                    }
+                    self.note(55.0, 3.0 * v);
+                    Burst {
+                        bp: Biquad::bandpass(140.0, 1.2, rate),
+                        bp2: Biquad::bandpass(600.0, 1.0, rate),
+                        left: 0.5,
+                        amp: 1.4 * v,
+                        decay: 0.12,
+                        click: false,
+                    }
+                }
                 Hit::Ice(v) => {
                     for r in [(1.0f32, 1.0f32), (2.76, 0.5), (5.4, 0.3)] {
                         let f = 2900.0 * r.0;
@@ -384,8 +418,30 @@ impl Voice {
         self.pending.clear();
     }
 
+    /// A finger on a leak: it alone, the others held down; how much they are held (1: not at all).
+    fn listening(&mut self, dt: f32) -> f32 {
+        if self.listen_left > 0.0 {
+            self.listen_left -= dt;
+            let l = self.listen;
+            if l.rate > 0.01 && l.level > 0.0 {
+                self.listen_due -= dt;
+                if self.listen_due <= 0.0 {
+                    let u = 0.5 + 0.5 * self.noise();
+                    self.listen_due = -(u.max(1e-3)).ln() / l.rate;
+                    let r = l.radius * (1.0 + 0.35 * self.noise());
+                    let amp = 2.6 * l.level * (0.6 + 0.4 * self.noise().abs());
+                    self.bubble(r, amp);
+                }
+            }
+            0.15 + 0.85 * (1.0 - self.listen_left / 1.1).powi(3)
+        } else {
+            1.0
+        }
+    }
+
     /// One sample of everything.
     fn sample(&mut self, dt: f32) -> f32 {
+        let duck = self.listening(dt);
         // the leaks' bubbles, each leak at its own rate
         for i in 0..VOICES {
             let l = self.leaks[i];
@@ -397,7 +453,7 @@ impl Voice {
                 let u = 0.5 + 0.5 * self.noise();
                 self.due[i] = -(u.max(1e-3)).ln() / l.rate;
                 let r = l.radius * (1.0 + 0.35 * self.noise());
-                let amp = 2.2 * self.crowd * l.level * (0.6 + 0.4 * self.noise().abs());
+                let amp = 2.2 * duck * self.crowd * l.level * (0.6 + 0.4 * self.noise().abs());
                 self.bubble(r, amp);
             }
         }
