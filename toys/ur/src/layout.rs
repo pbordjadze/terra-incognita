@@ -30,8 +30,9 @@ pub const FRAME: f64 = 1.0 / 6.0;
 /// The clay strip's height and the gaps, in squares.
 const STRIP: f64 = 0.72;
 const GAP: f64 = 0.1;
-/// The least ground for the dice, in squares.
-const DICE: f64 = 1.3;
+/// The ground for the dice: at least this many points (a few dice's edges), or this many squares.
+const DICE: f64 = 0.85;
+const DICE_POINTS: f64 = 88.0;
 
 impl Layout {
     /// The layout for a screen `size` points, player 0 at `edge`.
@@ -42,10 +43,13 @@ impl Layout {
             rect: [0.0, 0.0, size[0], size[1]],
         };
         let [across, deep] = table.size();
-        let end = 0.2 + STRIP + 2.0 * GAP + DICE + 0.05;
-        let s = (across / 5.8)
-            .min(deep / (8.0 + 2.0 * FRAME + 2.0 * end))
-            .max(1.0);
+        // the dice are their own size whatever the board's: their ground needs a few of their edges, or
+        // (on a large screen) some of a square
+        let end = 0.25 + STRIP + 2.0 * GAP;
+        let board = 8.0 + 2.0 * FRAME;
+        let by_points = (deep - 2.0 * DICE_POINTS) / (board + 2.0 * end);
+        let by_squares = deep / (board + 2.0 * (end + DICE));
+        let s = (across / 5.8).min(by_points).min(by_squares).max(1.0);
         Layout {
             table,
             across,

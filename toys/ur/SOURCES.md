@@ -91,7 +91,7 @@ Expectiminimax over the dice (Wikipedia, *Expectiminimax*, <https://en.wikipedia
 leaf, the search and its slicing are written for this toy; nothing is taken from any engine (no GPL code).
 The search is an explicit stack of frames held between frames, 10,000 positions a slice, with no thread.
 
-Three strengths, chosen by touching the clay token at a player's right (one to three pits pressed in it):
+Three strengths, chosen by touching the toy's player at an end it plays, a clay tag sealed with a seated banqueter beside the board on that end's right (one to three pits pressed under him):
 looking no throw ahead with much noise on each move's worth, one throw ahead with a little, and four throws
 ahead with none. Measured (`cargo run --release -p ur --example think`, on this machine, shared): the
 deepest looks at about 67,000 positions a move on average, 4.9 ms of search spread over the frames, each
@@ -164,13 +164,21 @@ made from drilled heads and joints and graved limbs, as drill-and-graver seals a
 lapis with its gold flecks of pyrite and carries the banquet's servant with a jar; player two's is a dark
 stone (steatite or chlorite) and carries a rampant lion, the contest frieze's beast.
 
-The animation is the rolling. Each seal carries its figure four times round, in four poses. On a player's
-turn their seal rolls along its strip of clay a quarter-turn at a time, six times a second (two with the
-system's Reduce Motion): each figure pressed in the clay is replaced by the next pose, so the frieze walks
-or claws in place while the seal moves on, and the clay shows the raised impression, lit as relief. When the
-turn passes, the other seal rolls. The winner's seal rolls on after the game.
+The seal keeps the score. Each seal carries its figure four times round, in four poses, and lies at the
+head of a strip of smooth wet clay at its player's end. Each piece its player bears off rolls it a quarter
+turn on, pressing one more figure into the clay as raised relief, so the strip is the count: seven figures,
+a procession walking or clawing as it goes, is the game. On a player's throw their seal is held up off the
+clay (its shadow stands away from it) and turned in the hand, and a lamp lights their end of the table;
+the other end is in the dusk. The winner's strip, its seven figures done, is fired: the clay turns the red
+of baked terracotta and loses its wet shine, as a sealed record was hardened.
 
-The board is the British Museum's, built as the original was (`inlay.rs`): twenty shell plaques, each
+The toy's player, at an end no one has taken, is a clay tag sealed with a seated banqueter raising his
+cup, as the feasters of the cemetery's banquet seals sit (the banquet of Pu-abi's seal, above), cut with the
+same drill and graver on a flat block (`seal::banqueter`); the pits pressed under him are how deeply he
+plays. A touch on an end sits there, and he is taken away.
+
+The board is the British Museum's, built as the original was (`inlay.rs`), laid down the table from one
+player to the other (its big block at the far end) so it fills the phone: twenty shell plaques, each
 incised and filled with black and red paste, some set with lapis and red limestone; lapis strips between
 them and a black frame with small shell and lapis lozenges. Its designs and their places (the five rosettes,
 the "eyes", the circled dots, the dotted squares) are drawn from the British Museum's photograph. The
@@ -181,17 +189,21 @@ two white tips each, as Finkel describes.
 
 The four poses are this toy's drawing after the period's figures: no seal of Ur is known to have been cut as
 an animation, and rolling it a quarter-turn at a time is the toy's. The figures are simplified. Which design
-is on each of the board's squares follows the photograph; their line work is redrawn. The clay strips beside
-the board, the clay tokens for the strength, and the pits that mark where a lifted piece may go are the
-toy's.
+is on each of the board's squares follows the photograph; their line work is redrawn. The clay strips at each
+end, the seal as the score, the fired strip of the winner, the banqueter's tag for the toy's player, and the
+pits that mark where a lifted piece may go are the toy's.
 
 ## The sound
 
 The lyres of the royal cemetery are the oldest surviving stringed instruments: "Each lyre has 11 strings to
 play on that would produce a buzzing noise that is repeated throughout the song" (Wikipedia, *Lyres of Ur*,
-<https://en.wikipedia.org/wiki/Lyres_of_Ur>). The Penn Museum's bull-headed lyre: "ca. 2450 BCE", "Ur, Iraq"
-(Google Arts & Culture, *Lyre Fragment, Bull Head*,
-<https://artsandculture.google.com/asset/lyre-fragment-bull-head/xwFWpRfCWqVzUg>).
+<https://en.wikipedia.org/wiki/Lyres_of_Ur>). The Penn Museum's bull-headed lyre: "ca. 2450 BCE", "Ur, Iraq", "Bull's head in sheet gold with lapis
+beard found in grave 789 of the Royal Cemetery at Ur", object B17694B (Google Arts & Culture, *Lyre
+Fragment, Bull Head*, <https://artsandculture.google.com/asset/lyre-fragment-bull-head/xwFWpRfCWqVzUg>,
+fetched again December 29, 2026 to check the grave). Wikipedia's *Bull Headed Lyre of Ur*
+(<https://en.wikipedia.org/wiki/Bull_Headed_Lyre_of_Ur>): "The lyre was found in "The King's Grave", near the
+bodies of more than sixty soldiers and attendants." (Grave 1237, the Great Death Pit, held other lyres, not
+this one.)
 
 The Golden Lyre of Ur reconstruction (Tristan Le Govic, "The Golden Lyre of Ur", Harp Spectrum,
 <https://harpspectrum.org/historical/The%20Golden%20Lyre%20of%20Ur.shtml>): "Strings made of cow gut were
@@ -212,9 +224,15 @@ back down to one"; seven named heptatonic scales.
 Nine plucked gut strings (Karplus–Strong: a delay line a period long, a gentle low-pass in the loop), each
 with a clipping contact in the loop that makes the bridge's buzz, over two body resonances; tuned by pure
 fifths and fourths to a seven-note scale on D (147 Hz), its top two strings an octave over the lowest two.
-The game plays it: a hopping piece plucks the string of each square it passes, landing plucks fuller, a
-rosette two strings together, a piece knocked off the lowest strings struck hard, one borne off a high
-string, a game won every string swept up. The dice are four stone bodies knocking on dry clay and on each
+The game plays it, each player's hand on its own place on the strings (player 0 near the middle, round;
+player 1 near the bridge, bright): the thrower's own string sounds as their throw comes (D for player 0, the
+A over it for player 1); the white tips are counted on the high strings, one soft pluck each; a sliding
+piece plucks the string of each square it passes, louder the further along; landing plucks fuller, a
+rosette a fifth and then a fourth, as the tuning texts go; a piece knocked off the lowest strings struck
+hard and its owner's own falling after; one borne off a phrase that climbs higher as the strip fills, with
+the soft hush of the seal pressed into wet clay; a game won every string swept up and the winner's
+cadence on their own string. A throw that moves nothing is a string stopped by the palm. The mix is held
+2 dB under full scale by a soft limiter. The dice are four stone bodies knocking on dry clay and on each
 other, from the simulation's own contacts (a click and short ringing modes, brighter stone on stone), and
 rattling in a closed hand; the pieces click down onto shell.
 

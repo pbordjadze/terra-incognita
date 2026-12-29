@@ -204,7 +204,7 @@ fn seal_shadow(p: u32, q: vec2<f32>) -> f32 {
   let l3 = light();
   let s = side();
   let up = s * (0.3 + 0.7 * lifted(p));
-  let lq = own(p, q - l3.xy / l3.z * up) - vec2<f32>(0.0, seal_lift_off(p));
+  let lq = own(p, q + l3.xy / l3.z * up) - vec2<f32>(0.0, seal_lift_off(p));
   let b = band();
   let r = circ() / 6.2831853;
   let cx = seal_at(p);
