@@ -18,14 +18,10 @@ fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
 }
 
 impl Nardi {
-    /// The side whose end of the table holds the toy's wine horns: the one it plays against a person (the
-    /// far one while it plays itself); none when two people play.
-    pub(crate) fn horn_side(&self) -> Option<u8> {
-        match self.humans {
-            [true, true] => None,
-            [false, true] => Some(0),
-            _ => Some(1),
-        }
+    /// The sides whose ends of the table hold the toy's wine horns: every side it plays (both while it plays
+    /// itself, the one across from a person, none when two people play).
+    pub(crate) fn horn_sides(&self) -> impl Iterator<Item = u8> + '_ {
+        (0..2u8).filter(|&s| !self.humans[s as usize])
     }
 
     pub(crate) fn touch(&mut self, ctx: &mut Ctx, e: PointerEvent) {
@@ -123,21 +119,21 @@ impl Nardi {
     /// A touch on the wine horns sets how hard the toy plays.
     fn horn_touch(&mut self, ctx: &mut Ctx, p: [f64; 2]) -> bool {
         // the wine horns: how hard the toy plays
-        let hs = self.horn_side();
-        for k in 0..3 {
-            if hs.is_some_and(|hs| dist(p, self.table.cup(hs, k)) < self.table.cw * 0.7) {
-                let next = (self.strength.index() + 1) % 3;
-                self.strength = Strength::from_index(next);
-                self.sound.hit(Hit::Doli {
-                    low: false,
-                    vel: 0.5 + 0.2 * next as f32,
-                });
-                ctx.feel(toy_kit::chrome::Haptic::Tick);
-                self.dirty = true;
-                return true;
-            }
+        let hit = self
+            .horn_sides()
+            .any(|hs| (0..3).any(|k| dist(p, self.table.cup(hs, k)) < self.table.cw * 0.7));
+        if !hit {
+            return false;
         }
-        false
+        let next = (self.strength.index() + 1) % 3;
+        self.strength = Strength::from_index(next);
+        self.sound.hit(Hit::Doli {
+            low: false,
+            vel: 0.5 + 0.2 * next as f32,
+        });
+        ctx.feel(toy_kit::chrome::Haptic::Tick);
+        self.dirty = true;
+        true
     }
 
     /// Whether `p` is on a checker the side to move may move now.

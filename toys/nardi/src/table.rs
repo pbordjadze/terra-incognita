@@ -6,6 +6,9 @@
 
 use crate::game::{index, Variant, BAR, OFF};
 
+/// How far into the box a point's pile may reach, in its lengths: past five checkers they close up to fit.
+const STACK: f64 = 1.12;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Table {
     /// the screen, points
@@ -49,17 +52,18 @@ impl Table {
         let (top, bottom) = (sh * 0.064, sh * 0.045);
         let avail = (sh - top - bottom).max(1.0);
         let side = (sw * 0.02).max(6.0);
-        // at the least: two rows of points five checkers deep, each player's field for the dice between
+        // at the least: two rows of points a little short of five checkers deep (a pile of five stands a
+        // little past the point's tip, as on a real board), each player's field for the dice between
         // them, and each player's end of the cloth for the feast (in a point's widths)
-        let (depth0, field0, feast0) = (5.2, 2.6, 2.2);
+        let (depth0, field0, feast0) = (4.3, 2.6, 2.2);
         let least = 0.6 + 2.0 * depth0 + 2.0 * field0 + 2.0 * feast0;
         let cw = ((sw - 2.0 * side) / 13.4).min(avail / least);
         // what is left over goes half to the feasts, a little to the points, the rest to the fields
         let extra = (avail / cw - least).max(0.0);
-        let feast = (feast0 + extra * 0.25).min(4.2);
-        let depth = (depth0 + extra * 0.05).min(5.9);
+        let feast = (feast0 + extra * 0.3).min(5.0);
+        let depth = (depth0 + extra * 0.03).min(4.6);
         let field = field0 + (extra - 2.0 * (feast - feast0) - 2.0 * (depth - depth0)) * 0.5;
-        let field = field.min(4.6);
+        let field = field.min(3.7);
         let rail = cw * 0.3;
         let bar_w = cw * 0.8;
         let box_w = cw * 12.0 + bar_w + 2.0 * rail;
@@ -125,7 +129,7 @@ impl Table {
         if n <= 5 {
             d
         } else {
-            d.min((self.depth * 1.25 - d) / (n as f64 - 1.0))
+            d.min((self.depth * STACK - d) / (n as f64 - 1.0))
         }
     }
 
@@ -223,13 +227,13 @@ impl Table {
     pub fn feast(&self) -> (f64, f64) {
         let [_, y0, _, y1] = self.frame;
         let room = (self.sheet[1] - y1 - self.sheet[1] * 0.045).min(y0 - self.sheet[1] * 0.064);
-        (y1 + room * 0.5, room.min(self.cw * 3.2))
+        (y1 + room * 0.5, room.min(self.cw * 3.8))
     }
 
     /// The toy's three wine horns (its strength), in the feast of the side it plays, as that side sees it.
     pub fn cup(&self, side: u8, k: usize) -> [f64; 2] {
         let (y, s) = self.feast();
-        let x = self.frame[0] + (self.frame[2] - self.frame[0]) * (0.535 + 0.055 * k as f64);
+        let x = self.frame[0] + (self.frame[2] - self.frame[0]) * (0.51 + 0.07 * k as f64);
         self.facing(side, [x, y + s * 0.06])
     }
 
@@ -252,7 +256,7 @@ impl Table {
         let (b, dir) = self.base(i);
         let x_ok = (p[0] - b[0]).abs() <= self.cw * 0.5 + slack;
         let along = (p[1] - b[1]) * dir;
-        x_ok && along >= -self.rail - slack && along <= self.depth * 1.25 + slack
+        x_ok && along >= -self.rail - slack && along <= self.depth * STACK + slack
     }
 
     /// How far a sheet point is from where a checker of `side` would land on its point `to` (its own
@@ -274,8 +278,42 @@ impl Table {
         let dy = if along < 0.0 {
             -along
         } else {
-            (along - self.depth * 1.25).max(0.0)
+            (along - self.depth * STACK).max(0.0)
         };
         dx.hypot(dy)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Table;
+
+    /// Each side's dice wait inside its own tray and the trays keep to their own side of the hinge, on a
+    /// phone either way up and an iPad, so a turn's dice never lie on the bar.
+    #[test]
+    fn the_dice_rest_inside_their_own_tray() {
+        for screen in [
+            [390.0, 844.0],
+            [844.0, 390.0],
+            [1024.0, 1366.0],
+            [1366.0, 1024.0],
+        ] {
+            let t = Table::new(screen);
+            for side in 0..2u8 {
+                let r = t.dice_rect(side);
+                let (l, rt) = (r[0].min(r[2]), r[0].max(r[2]));
+                let clear = rt < t.bar_x - t.bar_w * 0.5 || l > t.bar_x + t.bar_w * 0.5;
+                assert!(clear, "{screen:?} side {side}: tray {r:?} over the bar");
+                for k in 0..2 {
+                    let p = t.dice_rest(side, k);
+                    let inside =
+                        p[0] >= l && p[0] <= rt && p[1] >= r[1].min(r[3]) && p[1] <= r[1].max(r[3]);
+                    assert!(
+                        inside,
+                        "{screen:?} side {side} die {k}: {p:?} outside {r:?}"
+                    );
+                }
+            }
+        }
     }
 }

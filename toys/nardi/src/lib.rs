@@ -317,7 +317,7 @@ impl Toy for Nardi {
         out.push(("white-8".into(), self.point_pt(0, 8)));
         out.push(("white-6".into(), self.point_pt(0, 6)));
         out.push(("black-13".into(), self.point_pt(1, 13)));
-        let hs = self.horn_side().unwrap_or(1);
+        let hs = self.horn_sides().last().unwrap_or(1);
         out.push(("cups".into(), self.table.to_screen(self.table.cup(hs, 1))));
         out.push(("middle".into(), self.table.to_screen(self.table.centre())));
         let c = self.table.centre();
@@ -375,10 +375,10 @@ impl Toy for Nardi {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Nardi as Tbilisi plays it. Throw, and move a checker by each die; a double moves four times.",
-            "A lone checker is hit to the bar and comes in first. Bring all fifteen home, bear them off; first off wins, two for a mars.",
-            "The rules are above. Off, short nardi turns long: one way round, nothing hit.",
-            "Touch the board to sit near. The toy plays far, as hard as its full wine horns. A friend sits across by touching the far dice.",
+            "Nardi as Tbilisi plays it: move a checker by each die; doubles move four times.",
+            "A lone checker is hit and re-enters first. Bring all fifteen home, bear them off: first off wins, two for a mars.",
+            "The rules are above. Short nardi off is long nardi: all start on one point, both run one way, no hitting.",
+            "Touch your end to sit; the toy plays the other, harder the more wine in its horns (touch them). A friend sits by touching the far dice.",
         ]))
     }
 

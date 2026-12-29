@@ -83,7 +83,7 @@ pub fn paint_horns(cv: &mut Canvas, side: u8, full: usize) {
             l.at(fx + lean, -0.06),
             l.at(fx, -0.24),
         ];
-        let widths = [0.012, 0.03, 0.05, 0.07, 0.085];
+        let widths = [0.016, 0.04, 0.066, 0.092, 0.11];
         for j in 0..4 {
             cv.stroke(
                 spine[j],
@@ -105,25 +105,38 @@ pub fn paint_horns(cv: &mut Canvas, side: u8, full: usize) {
             0.9,
             s + 5,
         );
-        // its mouth: the silver band, and the wine in it, or the dark of an empty one
-        let inside = if n < full { WINE } else { BLACK };
+        // its mouth: the wine standing in it to the brim, red where the lamp catches it and a drop run down
+        // its side, or the dark of an empty one
+        let full_one = n < full;
+        let inside = if full_one { WINE } else { BLACK };
         cv.stroke(
-            l.at(fx - 0.022, -0.255),
-            l.at(fx + 0.022, -0.255),
-            k * 0.045,
-            k * 0.045,
+            l.at(fx - 0.027, -0.255),
+            l.at(fx + 0.027, -0.255),
+            k * 0.06,
+            k * 0.06,
             inside,
             1.6,
             s + 6,
         );
-        if n < full {
-            cv.dab(l.at(fx - 0.008, -0.262), k * 0.018, RED, 0.9, s + 7);
+        if full_one {
+            cv.dab(l.at(fx - 0.01, -0.266), k * 0.032, RED, 0.95, s + 7);
+            cv.dab(l.at(fx - 0.016, -0.272), k * 0.012, ROSE, 0.9, s + 9);
+            cv.stroke(
+                l.at(fx + 0.026, -0.235),
+                l.at(fx + 0.03, -0.12),
+                k * 0.018,
+                k * 0.008,
+                WINE,
+                0.8,
+                s + 10,
+            );
         }
+        // the silver band round the mouth
         cv.stroke(
-            l.at(fx - 0.03, -0.225),
-            l.at(fx + 0.03, -0.225),
-            k * 0.022,
-            k * 0.02,
+            l.at(fx - 0.034, -0.222),
+            l.at(fx + 0.034, -0.222),
+            k * 0.026,
+            k * 0.024,
             WHITE,
             1.1,
             s + 8,

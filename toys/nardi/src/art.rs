@@ -22,6 +22,11 @@ pub const GREEN: Rgb = [0.2, 0.32, 0.17];
 /// The dark checkers: a walnut brown, dark but standing off the black of the box, and its light.
 pub const WALNUT: Rgb = [0.25, 0.14, 0.075];
 pub const WALNUT_LIGHT: Rgb = [0.5, 0.31, 0.16];
+/// The fields' floor boards: a honey wood lighter than the rails, so the dice and the walnut checkers both
+/// stand off it.
+pub const FLOOR: Rgb = [0.55, 0.37, 0.18];
+pub const FLOOR_LIGHT: Rgb = [0.62, 0.43, 0.22];
+pub const FLOOR_DARK: Rgb = [0.46, 0.3, 0.14];
 pub const BLACK: Rgb = [0.055, 0.05, 0.045];
 
 /// A small hash for the strokes' wobble.
@@ -206,6 +211,15 @@ pub fn paint_box(cv: &mut Canvas) {
         seed += 131;
         rail_run(cv, [x, y0], [x, y1], w, seed + k0);
     }
+    // each player's field, floored in boards of a lighter wood: the dice are thrown on its left half, its
+    // borne-off checkers laid on its right
+    for side in 0..2u8 {
+        let f = t.field(side);
+        for (lo, hi) in [(f[0], hinge - t.bar_w * 0.5), (hinge + t.bar_w * 0.5, f[2])] {
+            seed += 211;
+            paint_floor(cv, [lo, f[1], hi, f[3]], seed);
+        }
+    }
     // each player's dice tray, a low frame of the same wood in its half of the middle, toward its left
     for side in 0..2u8 {
         let [l, tp, r, bt] = t.dice_rect(side);
@@ -252,6 +266,61 @@ pub fn paint_box(cv: &mut Canvas) {
     }
 }
 
+/// A floor of boards across `rect` (left, top, right, bottom): each board a row of long brush runs laid
+/// side to side in the floor's honey wood, a second loading lighter or darker here and there, the black
+/// left in thin seams between the boards, and a few dark streaks of grain dragged along them.
+fn paint_floor(cv: &mut Canvas, rect: [f64; 4], seed: u32) {
+    let [l, tp, r, bt] = rect;
+    let cw = cv.t.cw;
+    let board = cw * 0.85;
+    let rows = ((bt - tp) / board).ceil().max(1.0) as u32;
+    let bh = (bt - tp) / rows as f64;
+    for row in 0..rows {
+        let y = tp + bh * (row as f64 + 0.5);
+        let s0 = seed + row * 53;
+        let mut u = l - cw * 0.3 * h(s0);
+        let mut k = 0u32;
+        while u < r {
+            let s = s0 + k * 11;
+            let len = cw * (2.2 + 2.0 * h(s));
+            let end = (u + len).min(r);
+            let c = match (s / 3) % 6 {
+                0 => FLOOR_LIGHT,
+                1 => FLOOR_DARK,
+                _ => FLOOR,
+            };
+            let w = bh * 0.56;
+            cv.stroke(
+                [u.max(l + w * 0.4), y + hs(s + 1) * bh * 0.04],
+                [end - w * 0.3, y + hs(s + 2) * bh * 0.05],
+                w,
+                w * (0.85 + 0.1 * h(s + 3)),
+                c,
+                1.5 + 0.2 * hs(s + 4),
+                s,
+            );
+            // its grain: a thin dark streak along the board, and now and then a light one
+            let (gc, gw) = if h(s + 5) < 0.7 {
+                (FLOOR_DARK, 0.07)
+            } else {
+                (OCHRE, 0.05)
+            };
+            let gy = y + hs(s + 6) * bh * 0.25;
+            cv.stroke(
+                [u + len * 0.1, gy],
+                [end - len * 0.15, gy + hs(s + 7) * bh * 0.08],
+                bh * gw,
+                bh * gw * 0.5,
+                gc,
+                0.75,
+                s + 8,
+            );
+            u += len * 0.7;
+            k += 1;
+        }
+    }
+}
+
 /// A run of wood from `a` to `b`, `w` half-wide: the brown laid in long overlapping strokes, as the points
 /// are, each narrowing a little and fraying as its load runs out, then a run of the light along one edge and of the dark
 /// along the other, the strokes shorter and thinner, gaps of black left between them.
@@ -290,46 +359,71 @@ fn rail_run(cv: &mut Canvas, a: [f64; 2], b: [f64; 2], w: f64, seed: u32) {
     }
 }
 
-/// One point: a long triangle of three strokes from the base to its tip, red or white.
+/// One point: a long triangle laid as Pirosmani laid a sign's letters, in several long strokes of a flat
+/// brush side by side from the base to the tip, each from its own loading (one runs dry early and leaves
+/// the black in a streak, one carries a second, lighter or darker mix of the colour), so the bristles' marks
+/// run down its length and its tip frays.
 fn paint_point(cv: &mut Canvas, i: usize) {
     let t = cv.t;
     let (b, dir) = t.base(i);
-    let tip = [b[0], b[1] + dir * t.depth * 0.97];
+    let len = t.depth * 0.97;
     let (top, col) = crate::table::place(i);
     let red = (col + usize::from(top)) % 2 == 0;
-    let (c0, c1) = if red { (RED, ROSE) } else { (GREYWHITE, WHITE) };
+    let (c0, light, dark) = if red {
+        (RED, ROSE, [0.55, 0.11, 0.06])
+    } else {
+        (GREYWHITE, WHITE, [0.6, 0.58, 0.53])
+    };
     let s = 1000 + i as u32 * 31;
     let hw = t.cw * 0.47;
-    // the middle stroke carries the point to its tip; the sides fill the base and thin out
-    cv.stroke(
-        [b[0], b[1]],
-        [tip[0] + hs(s) * 0.8, tip[1]],
-        hw * 0.55,
-        0.6,
-        c0,
-        1.25,
-        s,
-    );
-    for (k, sgn) in [(1u32, -1.0), (2, 1.0)] {
+    // the strokes, from one edge of the base to the other, each running to the tip's side of the middle
+    let n = 6u32;
+    for k in 0..n {
+        let f = (k as f64 + 0.5) / n as f64 * 2.0 - 1.0;
+        let sk = s + k * 5;
+        // how far down this stroke reaches before it gives out: the middle ones to the tip
+        let reach = len * (1.0 - 0.55 * f.abs() - 0.08 * h(sk));
+        let x0 = b[0] + f * hw * 0.86;
+        let x1 = b[0] + f * hw * (1.0 - reach / len) * 0.86 + hs(sk + 1) * 0.6;
+        let c = if h(sk + 2) < 0.22 { dark } else { c0 };
         cv.stroke(
-            [b[0] + sgn * hw * 0.55, b[1]],
-            [tip[0] + sgn * hw * 0.05, tip[1] - dir * t.depth * 0.18],
-            hw * 0.42,
-            0.5,
-            c0,
-            0.95,
-            s + k,
+            [x0, b[1]],
+            [x1, b[1] + dir * reach],
+            hw / n as f64 * 1.45,
+            0.45,
+            c,
+            0.85 + 0.45 * h(sk + 3),
+            sk,
         );
     }
-    // a lighter stroke of the same down one side, as a second loading of the brush
+    // the tip: one thin stroke carried to the point
     cv.stroke(
-        [b[0] - hw * 0.15, b[1] + dir * t.depth * 0.04],
-        [b[0] + hw * 0.02, b[1] + dir * t.depth * 0.6],
-        hw * 0.22,
+        [b[0], b[1] + dir * len * 0.4],
+        [b[0] + hs(s) * 0.8, b[1] + dir * len],
+        hw * 0.14,
+        0.35,
+        c0,
+        1.3,
+        s + 40,
+    );
+    // a second loading of the lighter mix dragged down one side, and a thin dark one down the other
+    cv.stroke(
+        [b[0] - hw * 0.35, b[1] + dir * len * 0.02],
+        [b[0] - hw * 0.05, b[1] + dir * len * 0.62],
+        hw * 0.13,
+        0.4,
+        light,
+        0.65 + 0.2 * h(s + 41),
+        s + 42,
+    );
+    cv.stroke(
+        [b[0] + hw * 0.5, b[1] + dir * len * 0.03],
+        [b[0] + hw * 0.12, b[1] + dir * len * 0.5],
+        hw * 0.07,
+        0.3,
+        dark,
         0.6,
-        c1,
-        0.7,
-        s + 5,
+        s + 43,
     );
 }
 
@@ -556,8 +650,8 @@ pub fn paint_mark(cv: &mut Canvas, at: [f64; 2], dir: f64, k: f64, seed: u32) {
 pub fn paint_tally(cv: &mut Canvas, side: u8, points: u32) {
     let t = cv.t;
     let start = t.tally(0);
-    let len = t.cw * 0.55;
-    let gap = t.cw * 0.2;
+    let len = t.cw * 0.75;
+    let gap = t.cw * 0.24;
     for k in 0..points.min(40) {
         let group = (k / 5) as f64;
         let i = k % 5;
@@ -572,33 +666,47 @@ pub fn paint_tally(cv: &mut Canvas, side: u8, points: u32) {
             ([x, start[1]], [x + hs(s) * 1.5, start[1] - len])
         };
         let (a, b) = (t.facing(side, a), t.facing(side, b));
-        cv.stroke(a, b, t.cw * 0.045, t.cw * 0.03, WHITE, 0.8, s);
+        cv.stroke(a, b, t.cw * 0.07, t.cw * 0.045, WHITE, 0.9, s);
     }
 }
 
-/// A game's count, chalked big across the winner's field as it is won, a stroke a point (two for a mars),
-/// each drawn down in turn as `u` goes 0 to 1, the way the tab is chalked on a tavern's board.
+/// A game's count, chalked big across the winner's tray as it is won, the way the tab is chalked on a
+/// tavern's board: a long stroke a point (two for a mars) drawn down in turn as `u` goes 0 to 1, then a line
+/// struck under them. The chalk is laid over a smear of the tray's dark, so it stands on the boards.
 pub fn paint_count(cv: &mut Canvas, winner: u8, points: u8, u: f64) {
     let t = cv.t;
     let f = t.dice_rect(0);
     let n = points.clamp(1, 3) as usize;
-    let tall = (f[3] - f[1]) * 0.95;
-    let mid = [(f[0] + f[2]) * 0.5, (f[1] + f[3]) * 0.5];
-    let gap = t.cw * 1.1;
+    let tall = (f[3] - f[1]) * 0.9;
+    let mid = [(f[0] + f[2]) * 0.5, (f[1] + f[3]) * 0.5 - tall * 0.04];
+    let gap = (f[2] - f[0]) * 0.3;
+    // the strokes take the first three quarters, the line under them the rest
+    let parts = n as f64 + 1.0;
+    let chalk = |cv: &mut Canvas, a: [f64; 2], e: [f64; 2], w: f64, s: u32| {
+        let (a, e) = (t.facing(winner, a), t.facing(winner, e));
+        cv.stroke(a, e, w * 1.25, w, DARKBROWN, 1.1, s + 1);
+        cv.stroke(a, e, w, w * 0.7, WHITE, 0.85, s);
+        cv.stroke(a, e, w * 0.35, w * 0.2, GREYWHITE, 0.6, s + 3);
+    };
     for k in 0..n {
-        let start = k as f64 / n as f64;
-        let v = ((u - start) * n as f64).clamp(0.0, 1.0);
+        let v = ((u * parts - k as f64) * 1.2).clamp(0.0, 1.0);
         if v <= 0.0 {
-            break;
+            return;
         }
         let s = 8700 + winner as u32 * 50 + k as u32 * 7;
         let x = mid[0] + (k as f64 - (n as f64 - 1.0) * 0.5) * gap;
-        let a = [x + tall * 0.08, mid[1] - tall * 0.5];
-        let b = [x - tall * 0.08, mid[1] + tall * 0.5];
+        let a = [x + tall * 0.1, mid[1] - tall * 0.5];
+        let b = [x - tall * 0.1, mid[1] + tall * 0.42];
         let e = [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v];
-        let (a, e) = (t.facing(winner, a), t.facing(winner, e));
-        cv.stroke(a, e, t.cw * 0.2, t.cw * 0.14, WHITE, 0.8, s);
-        cv.stroke(a, e, t.cw * 0.08, t.cw * 0.04, GREYWHITE, 0.6, s + 3);
+        chalk(cv, a, e, t.cw * 0.34, s);
+    }
+    let v = ((u * parts - n as f64) * 1.2).clamp(0.0, 1.0);
+    if v > 0.0 {
+        let half = gap * (n as f64 * 0.5 + 0.35);
+        let y = mid[1] + tall * 0.5;
+        let a = [mid[0] - half, y + tall * 0.02];
+        let e = [a[0] + 2.0 * half * v, y - tall * 0.03 * v];
+        chalk(cv, a, e, t.cw * 0.2, 8790 + winner as u32);
     }
 }
 

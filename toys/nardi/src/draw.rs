@@ -64,7 +64,7 @@ impl Nardi {
                 lamp[0] as f32,
                 lamp[1] as f32,
                 1.0,
-                0.0,
+                (self.glow[0] - self.glow[1]).abs() as f32,
             ],
         };
         let mut enc = gpu.device.create_command_encoder(&Default::default());
@@ -96,7 +96,7 @@ impl Nardi {
             })
             .collect();
         let marks = self.marks();
-        let horn_side = self.horn_side();
+        let horn_sides: Vec<u8> = self.horn_sides().collect();
         let ending = self.ending_count();
         let mut cv = Canvas {
             out: &mut self.brush.strokes,
@@ -119,7 +119,7 @@ impl Nardi {
             }
             art::paint_tally(&mut cv, s, self.points[s as usize]);
         }
-        if let Some(side) = horn_side {
+        for side in horn_sides {
             feast::paint_horns(&mut cv, side, self.strength.index() as usize + 1);
         }
 
@@ -128,7 +128,14 @@ impl Nardi {
             art::paint_slot(&mut cv, *slot, 9500 + k as u32 * 5);
         }
         let size = t.cw * 0.9;
-        for (k, d) in self.dice.iter().enumerate() {
+        // (the dice are taken up when a game is won: its tray is the winner's tab)
+        let dice: &[crate::dice::Die] = if ending.is_some() || matches!(self.show, Show::End { .. })
+        {
+            &[]
+        } else {
+            &self.dice
+        };
+        for (k, d) in dice.iter().enumerate() {
             art::paint_die(&mut cv, d, size, 6000 + k as u32 * 37 + d.face as u32 * 3);
         }
         // the count is chalked over everything in the winner's tray, its dice too

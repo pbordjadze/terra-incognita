@@ -27,6 +27,11 @@ const THINK_SECONDS: f64 = 0.0025;
 /// A step of the toy's every so often (s); faster when it plays itself.
 const STEP_GAP: f64 = 0.5;
 
+/// Whether a sheet point lies inside a rect (left, top, right, bottom).
+fn within(p: [f64; 2], r: [f64; 4]) -> bool {
+    p[0] >= r[0] && p[0] <= r[2] && p[1] >= r[1] && p[1] <= r[3]
+}
+
 impl Nardi {
     pub(crate) fn die_size(&self) -> f64 {
         self.table.cw * 0.9
@@ -447,11 +452,14 @@ impl Nardi {
     /// The dice slide over to the thrower, and the toy throws when it is its turn.
     fn waiting(&mut self, t: f64, at: f64) {
         let s = self.game.side;
+        let rect = self.table.dice_rect(s);
         for k in 0..2 {
             let goal = self.table.dice_rest(s, k);
             let d = &mut self.dice[k];
             if !d.moving {
-                let a = 0.18;
+                // gathered up from the other tray and set down in the thrower's (never slid over the
+                // hinge); slid to its place within its own
+                let a = if within(d.at, rect) { 0.18 } else { 1.0 };
                 d.at = [
                     d.at[0] + (goal[0] - d.at[0]) * a,
                     d.at[1] + (goal[1] - d.at[1]) * a,
@@ -484,10 +492,15 @@ impl Nardi {
         if !thrown {
             for k in 0..2 {
                 let goal = self.table.dice_rest(k as u8, k);
+                let a = if within(self.dice[k].at, self.table.dice_rect(k as u8)) {
+                    0.2
+                } else {
+                    1.0
+                };
                 let d = &mut self.dice[k];
                 d.at = [
-                    d.at[0] + (goal[0] - d.at[0]) * 0.2,
-                    d.at[1] + (goal[1] - d.at[1]) * 0.2,
+                    d.at[0] + (goal[0] - d.at[0]) * a,
+                    d.at[1] + (goal[1] - d.at[1]) * a,
                 ];
                 d.used = false;
             }
