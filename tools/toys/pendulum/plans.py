@@ -31,9 +31,9 @@ def main() -> None:
     seconds = round(t0 + spins + 3.0)
     plan = {
         "_": "Pass the phone: a first player turns the phone a little at each swing, in its rhythm, bringing the next "
-        f"standing peg under the bob as it comes ({swings} swings, written by tools/toys/pendulum/plans.py); their "
+        f"standing peg under the bob as it comes (misses: {swings}; written by tools/toys/pendulum/plans.py); their "
         "plate lifts into the first place. The ring stands again and the second player spins the phone flat out: "
-        "the bob comes down between pegs and on fallen ones, and the round takes many more swings.",
+        "the bob comes down between pegs and on fallen ones, a miss scratched under its plate each time.",
         "size": [1179, 2556], "ppp": 3, "seconds": seconds, "fps": 24, "events": events,
         "shots": [{"t": 1.0, "name": "held"}, {"t": 12.0, "name": "aiming"}, {"t": round(t + 1.0, 1), "name": "lifting"},
                   {"t": round(t + 3.0, 1), "name": "marked"},

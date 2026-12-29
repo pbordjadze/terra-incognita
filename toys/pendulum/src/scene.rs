@@ -182,11 +182,21 @@ pub fn gel(c: [f32; 3], k: f32) -> [f32; 4] {
     [c[0], c[1], c[2], k]
 }
 
+/// A touch's light: where it came down on the floor (the floor's own frame, m), if it did, on the screen
+/// (px), and when (swing time).
+#[derive(Clone, Copy, Debug)]
+pub struct Tap {
+    pub q: Option<[f32; 2]>,
+    pub s: [f32; 2],
+    pub at: f64,
+}
+
 /// What the picture needs beside the swing.
 pub struct Look<'a> {
     pub cam: &'a Cam,
     pub sand: &'a [([f32; 2], f32)],
     pub history: &'a History,
+    pub taps: &'a [Tap],
     /// The frame's time (swing time, on the film's 24 a second).
     pub t: f64,
     pub ppp: f32,
@@ -199,6 +209,7 @@ pub fn expose(p: &mut Painter, s: &Swing, l: &Look) {
     let light = s.playing().map_or(PLAIN, |c| GELS[c]);
     hall::floor(p, s, l, rot, light);
     hall::pegs(p, s, l, rot);
+    hall::taps(p, s, l, rot);
     sail(p, s, l, light);
     plates::marks(p, s, l);
 }
@@ -232,6 +243,12 @@ fn sail(p: &mut Painter, s: &Swing, l: &Look, light: [f32; 3]) {
         let foot = 1.5 + 3.0 * (((i * 7919) % 97) as f32 / 97.0);
         p.glow(up(foot), at, wide, 1.2 * l.ppp, gel(light, 1.6 * k));
         let br = BOB * cam.scale(b);
+        // the bob's lamp lights the marble under it as it goes: a pool swept along the floor
+        if i % 3 == 0 {
+            let g = cam.project([b[0], b[1], 0.0]);
+            let pool = 1.6 * cam.scale([b[0], b[1], 0.0]);
+            p.glow(g, g, pool * 0.3, pool, gel(light, 0.5 * k));
+        }
         // the bob's lamp: a band of light along its path, brightest where it lingers
         if let Some(prev) = last {
             p.glow(prev, at, br * 0.55, br * 0.6, gel(light, 3.2 * k));

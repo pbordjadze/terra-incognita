@@ -2,8 +2,9 @@
 //! on a 67 m wire from the dome and showed the Earth turning. The swing keeps its plane; the floor turns
 //! under it (at Paris 11.3° an hour), and the bob knocks over a ring of pegs one by one, as at the Griffith
 //! Observatory (`swing.rs`). The phone is the floor: turn it and the floor turns faster, and the swing stays
-//! where it was in the room. A finger dragged round the ring turns the floor too. Knock the ring down and
-//! the round's swings are kept as a mark in the player's colour; pass the phone on.
+//! where it was in the room. A finger dragged round the ring turns the floor too, and a tap on the floor
+//! nudges it, the spot tapped a step toward the swing. Knock the ring down and the round's passes are kept
+//! as a mark in the player's colour, its misses scratched under it; pass the phone on.
 //!
 //! Drawn as Alexeieff and Parker's totalisation (Paris, from 1947): in the dark, a light on a pendulum filmed
 //! with the shutter held open, so its path is a solid of light on every frame (`scene.rs`, `plate.rs`).
@@ -17,7 +18,7 @@ pub mod scene;
 mod sound;
 pub mod swing;
 
-use scene::{Cam, History, Look};
+use scene::{Cam, History, Look, Tap};
 use sound::{Ears, Hit, RATIOS};
 use std::f32::consts::PI;
 use std::sync::Arc;
@@ -27,6 +28,8 @@ use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Toy};
 
 /// Where it is: the Panthéon, Paris (lon, lat).
 pub const PLACE: (f64, f64) = (2.3463, 48.8462);
+/// The touches' lights kept at once.
+const TAPS: usize = 6;
 /// How far the phone must turn (degrees) from where it has lately rested before a round is the player's.
 const START_TURN: f32 = 6.0;
 /// How quickly "where it has lately rested" follows the phone (s): a compass's slow wander or jitter never
@@ -34,6 +37,24 @@ const START_TURN: f32 = 6.0;
 const REST: f32 = 2.5;
 /// The compass eased this quickly (s): its readings jitter.
 const SETTLE: f32 = 0.12;
+/// How far from where it lately rested the phone is turned (degrees) while its player is at it.
+const PLAY_TURN: f32 = 2.0;
+/// A tap's nudge: at most this far (radians of floor, half a peg's spacing), given over about `NUDGE_EASE` s.
+const NOTCH: f32 = 0.16;
+const NUDGE_EASE: f32 = 0.1;
+/// A touch that lifts within this long (s), having moved less than this (points), is a tap.
+const TAP_TIME: f64 = 0.4;
+const TAP_MOVE: f32 = 14.0;
+
+/// A finger down: which, when, where (px), the floor under it (the picture's frame) and how far it went.
+#[derive(Clone, Copy)]
+struct Press {
+    id: u64,
+    at: f64,
+    floor: Option<[f32; 2]>,
+    moved: f32,
+    last: [f32; 2],
+}
 
 pub struct Pendulum {
     swing: Swing,
@@ -49,6 +70,11 @@ pub struct Pendulum {
     /// The finger on the ring: its id and the floor angle it holds.
     finger: Option<(u64, f32)>,
     finger_turn: f32,
+    press: Option<Press>,
+    /// A tap's nudge still to give the floor (radians).
+    nudge: f32,
+    /// The touches' lights on the floor, newest last.
+    taps: Vec<Tap>,
     t: f64,
     ppp: f64,
     ears: Arc<Ears>,
@@ -72,6 +98,10 @@ impl Pendulum {
                     let pan = self.pan_of(i);
                     self.ears.hit(Hit::Land { vel: v, pan });
                 }
+                Event::Miss(a) => {
+                    let pan = (a + self.swing.touch).cos().clamp(-1.0, 1.0);
+                    self.ears.hit(Hit::Scrape { pan });
+                }
                 Event::Cleared(marked) => {
                     self.ears.hit(Hit::Lift);
                     if marked {
@@ -87,6 +117,42 @@ impl Pendulum {
         }
         self.swing.events = events;
         self.swing.events.clear();
+    }
+
+    /// A touch came down at `s` (px), over `floor` (the picture's frame, m) if it looks onto the floor.
+    fn touched(&mut self, s: [f32; 2], floor: Option<[f32; 2]>, width: f32) {
+        if self.taps.len() >= TAPS {
+            self.taps.remove(0);
+        }
+        // kept in the floor's own frame, so the light turns with the floor it was put on
+        let back = -self.swing.touch;
+        let q = floor.map(|q| {
+            let (sn, cs) = back.sin_cos();
+            [q[0] * cs - q[1] * sn, q[0] * sn + q[1] * cs]
+        });
+        self.taps.push(Tap {
+            q,
+            s,
+            at: self.swing.t,
+        });
+        let pan = (s[0] / width.max(1.0) * 2.0 - 1.0).clamp(-1.0, 1.0);
+        self.ears.hit(Hit::Tick { pan });
+    }
+
+    /// A tap on the floor: the floor is nudged to bring the spot tapped a step toward the nearer end of the
+    /// swing (half a peg's spacing at most).
+    fn tapped(&mut self, floor: Option<[f32; 2]>) {
+        let Some(q) = floor.filter(|q| (0.8..11.0).contains(&q[0].hypot(q[1]))) else {
+            return;
+        };
+        let a = q[1].atan2(q[0]);
+        let end = self.swing.alpha + self.swing.touch;
+        let d = [swing::wrap(end - a), swing::wrap(end + PI - a)]
+            .into_iter()
+            .min_by(|x, y| x.abs().total_cmp(&y.abs()))
+            .unwrap_or(0.0);
+        self.nudge = (self.nudge + d.clamp(-NOTCH, NOTCH)).clamp(-2.0 * NOTCH, 2.0 * NOTCH);
+        self.swing.play();
     }
 
     /// Where peg `i` is across the screen, -1..1.
@@ -148,6 +214,9 @@ impl Toy for Pendulum {
             rest: 0.0,
             finger: None,
             finger_turn: 0.0,
+            press: None,
+            nudge: 0.0,
+            taps: Vec::with_capacity(TAPS),
             t: 0.0,
             ppp: ctx.ppp.max(0.1),
             ears: Arc::default(),
@@ -158,25 +227,37 @@ impl Toy for Pendulum {
         self.cam = Cam::new([ctx.width as f32, ctx.height as f32]);
         self.ppp = ctx.ppp.max(0.1);
         self.finger = None;
+        self.press = None;
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let s = [(e.x * ctx.ppp) as f32, (e.y * ctx.ppp) as f32];
         // the finger's place on the floor as the picture shows it (turned by what the finger turned)
-        let angle = self
-            .cam
-            .floor(s)
+        let floor = self.cam.floor(s);
+        let angle = floor
             .filter(|q| q[0].hypot(q[1]) > 1.2)
             .map(|q| q[1].atan2(q[0]));
         match e.phase {
             Phase::Down => {
+                // every touch is answered at once: a light where it came down, and its tick on the stone
+                self.touched(s, floor, ctx.width as f32);
                 if self.finger.is_none() {
                     self.finger = angle.map(|a| (e.id, a));
+                    self.press = Some(Press {
+                        id: e.id,
+                        at: self.t,
+                        floor,
+                        moved: 0.0,
+                        last: s,
+                    });
                     self.swing.begin(self.swing.t);
-                    self.ears.hit(Hit::Drop);
                 }
             }
             Phase::Move => {
+                if let Some(p) = self.press.as_mut().filter(|p| p.id == e.id) {
+                    p.moved += (s[0] - p.last[0]).hypot(s[1] - p.last[1]) / self.ppp as f32;
+                    p.last = s;
+                }
                 if let (Some((id, last)), Some(a)) = (self.finger, angle) {
                     if id == e.id {
                         let d = swing::wrap(a - last).clamp(-0.6, 0.6);
@@ -188,6 +269,11 @@ impl Toy for Pendulum {
             _ => {
                 if self.finger.is_some_and(|f| f.0 == e.id) {
                     self.finger = None;
+                }
+                if let Some(p) = self.press.take_if(|p| p.id == e.id) {
+                    if self.t - p.at < TAP_TIME && p.moved < TAP_MOVE {
+                        self.tapped(p.floor);
+                    }
                 }
             }
         }
@@ -204,7 +290,21 @@ impl Toy for Pendulum {
         if (self.eased - self.rest).abs() > START_TURN {
             self.swing.begin(self.swing.t);
         }
-        let by_touch = std::mem::take(&mut self.finger_turn);
+        if (self.eased - self.rest).abs() > PLAY_TURN {
+            self.swing.play();
+        }
+        let dragged = std::mem::take(&mut self.finger_turn);
+        if dragged.abs() > 1e-3 {
+            self.swing.play();
+        }
+        // a tap's nudge, given over a tenth of a second
+        let give = self.nudge * (1.0 - (-dts / NUDGE_EASE).exp());
+        self.nudge = if (self.nudge - give).abs() < 1e-4 {
+            0.0
+        } else {
+            self.nudge - give
+        };
+        let by_touch = dragged + give;
         // the picture turns with the finger: the floor under it turns the same, beyond the picture
         self.swing.step(dt, phone + by_touch, by_touch);
         self.history
@@ -231,6 +331,7 @@ impl Toy for Pendulum {
                 cam: &self.cam,
                 sand: &self.sand,
                 history: &self.history,
+                taps: &self.taps,
                 t: frame as f64 / scene::FPS,
                 ppp: ctx.ppp as f32,
                 size: [ctx.width as f32, ctx.height as f32],
@@ -324,9 +425,9 @@ impl Toy for Pendulum {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::new(
             &[
-                "The Panthéon, Paris, 1851: a 28 kg bob on a 67 m wire. Why does its swing turn?",
-                "It doesn't: the Earth turns the floor under it, 11° an hour at Paris, a tick on the floor. Here an hour takes six seconds. The rules are above.",
-                "Turn the phone, or drag the ring, to bring a standing peg under each swing as it comes. Spin it and the bob falls between them. Fewest swings, then pass it on.",
+                "The Panthéon, Paris, 1851. The swing keeps its plane; the Earth turns the floor under it, 11° an hour.",
+                "Here an hour is six seconds. The rules are above.",
+                "Turn the phone, or drag the ring. Too fast and the bob falls between pegs. Fewest misses, then pass it on.",
             ],
             "",
         ))
