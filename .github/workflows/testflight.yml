@@ -18,8 +18,13 @@ name: TestFlight
 # validates. macOS runners are shared with every app: one run at a time.
 # Secrets (the same values as Paint by Moonlight's): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8
 # file's text), APPLE_TEAM_ID. The key needs the Admin role (cloud signing and making profiles ask for it).
-# The version is 1.0, the build <run>.<attempt>: every run, and every re-run of one, uploads a build
-# number App Store Connect hasn't seen. External testers (a Beta App Review) are a later, separate step.
+# The version is 1.0, the build <run + 100>.<attempt>: every run, and every re-run of one, uploads a build
+# number App Store Connect hasn't seen, and above the ones Xcode uploaded by hand (up to 11, Nov 21).
+# `ref` builds an earlier commit of main instead of main as it is (a release picked while main moves on);
+# the workflow, the lint and `testers` stay main's. `friends` also gives the build to the external group
+# "Friends" (a public link, for people not on the team) and sends it to Beta App Review
+# (tools/toys/testflight.py friends: the review contact and feedback email are entered once in App Store
+# Connect › TestFlight › Test Information, never here).
 
 on:
   workflow_dispatch:
@@ -31,6 +36,13 @@ on:
       what_to_test:
         description: 'What to Test, shown to testers (empty: the standing text)'
         required: false
+      ref:
+        description: 'Commit of main to build, its full 40-character sha, from Dec 1 2026 on (empty: main as it is now)'
+        required: false
+      friends:
+        description: 'Also give it to the external group Friends (public link) and send it to Beta App Review'
+        type: boolean
+        default: false
   push:
     branches: ['claude/testflight*']
     paths: ['toys/**', 'tools/toys/**', '.github/workflows/testflight.yml', 'ci/xcode.sh', 'ci/rust.sh', 'rust-toolchain.toml']
@@ -66,13 +78,19 @@ jobs:
       # The uploaded build, for `testers` (kept when a failed `testers` alone is re-run).
       build: ${{ steps.upload.outputs.build }}
     env:
-      TF_BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+      RUN_NUMBER: ${{ github.run_number }}
+      RUN_ATTEMPT: ${{ github.run_attempt }}
       UPLOAD: ${{ github.event_name == 'workflow_dispatch' && inputs.upload && 'true' || 'false' }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
+      - name: Friends needs Upload
+        if: github.event_name == 'workflow_dispatch' && inputs.friends && !inputs.upload
+        run: |
+          echo "::error::Friends gives the uploaded build to the external group: tick Upload too"
+          exit 1
       - name: From main only
         # Upload sends App Store Connect and the testers what this run checked out: only main's reviewed
         # code goes.
@@ -81,6 +99,26 @@ jobs:
           echo "::error::Upload runs from main only, and this run is on $GITHUB_REF_NAME: run it again from main, or without Upload"
           exit 1
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: ${{ inputs.ref && '0' || '1' }}
+      - name: The commit is main's
+        # an earlier commit of main may be picked, never a branch's
+        if: inputs.ref
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::$REF is not a commit of main"; exit 1
+          fi
+          # build.sh's STORE and BUILD_NUMBER arrived in 18e89a8: an older commit can't make a store build
+          if ! git merge-base --is-ancestor 18e89a8 HEAD; then
+            echo "::error::$REF is older than the store build (18e89a8, Dec 1 2026)"; exit 1
+          fi
+          echo "Building $(git rev-parse HEAD), a commit of main: $(git log -1 --format=%s)"
+      - name: Build number
+        # above the builds Xcode uploaded by hand (up to 11): an expression can't add, the shell can
+        run: echo "TF_BUILD=$((RUN_NUMBER + 100)).$RUN_ATTEMPT" >> "$GITHUB_ENV"
       - name: Xcode (the one version, ci/xcode.sh)
         run: bash ci/xcode.sh
       - name: Rust (the version rust-toolchain.toml names)
@@ -222,3 +260,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography
           "$RUNNER_TEMP/venv/bin/python" tools/toys/testflight.py testers
+      - name: The external group Friends and Beta App Review
+        if: inputs.friends
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          BUILD: ${{ needs.upload.outputs.build }}
+          WHAT_TO_TEST: ${{ inputs.what_to_test }}
+        run: '"$RUNNER_TEMP/venv/bin/python" tools/toys/testflight.py friends'
