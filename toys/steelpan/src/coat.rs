@@ -6,8 +6,11 @@
 //! spread, specks creep out over the steel and off the rim, the stripes turn a little, and each is laid
 //! again by hand for every drawing, so its edge is never twice the same.
 //!
-//! Paint is kept as a list of marks (`Mark`), drawn afresh at each drawing; old paint dries and is painted
-//! over (it fades after a minute), so the pan never chokes.
+//! Every mark is laid with a brush, not a compass: a stripe is a stroke the brush pulls round its dent, heavy
+//! where it starts and dry at its tail, never a closed ring; a hard blow's dab runs, the wet enamel creeping
+//! downhill into the pan's bowl. Paint is kept as a list of marks (`Mark`), drawn afresh at each drawing; it
+//! dries duller within half a minute and is painted over soon after, so the face keeps changing and the newest
+//! notes are always the brightest.
 
 use crate::pan::Note;
 use std::f64::consts::TAU;
@@ -33,8 +36,16 @@ impl Rng {
 pub enum Shape {
     /// a dab where the stick landed, spreading as it's worked
     Dab,
-    /// a stripe of the awning round its dent's centre: radius and width (face units)
-    Stripe { r: f64, w: f64 },
+    /// a stripe of the awning, brushed round its dent's centre: radius and width (face units), where the
+    /// stroke starts (radians) and how far round it goes
+    Stripe {
+        r: f64,
+        w: f64,
+        from: f64,
+        sweep: f64,
+    },
+    /// a run of wet paint from a hard blow's dab, creeping downhill toward the bowl's centre
+    Run { len: f64 },
     /// a speck, creeping (its velocity, face units a second)
     Speck { v: [f64; 2] },
     /// a stray grey drip: a drop that landed on no stick
@@ -58,9 +69,10 @@ pub struct Mark {
 
 /// The most marks kept: past this the oldest is painted over.
 pub const MOST: usize = 900;
-/// How long paint lasts before it is painted over (s), and how long it takes to go.
-const LIFE: f64 = 70.0;
-const GOING: f64 = 15.0;
+/// How long paint lasts before it is painted over (s), how long it takes to go, and how long it takes to dry.
+const LIFE: f64 = 30.0;
+const GOING: f64 = 10.0;
+const DRYING: f64 = 18.0;
 
 pub struct Coat {
     pub marks: Vec<Mark>,
@@ -115,14 +127,17 @@ impl Coat {
         let k = self.coats[dent];
         self.coats[dent] += 1;
         if tuned {
-            // the awning: stripes from the groove inward, the note's colour and white in turn
-            let band = (k % 5) as f64;
-            let r = n.wide * (0.92 - 0.17 * band);
+            // the awning: stripes from the groove inward, the note's colour and its neighbour round the
+            // fifths' in turn (a chord's colours), each a brush stroke pulled part way round
+            let band = (k % 4) as f64;
+            let r = n.wide * (0.86 - 0.17 * band);
             let col = if k.is_multiple_of(2) {
                 colour
             } else {
-                [0.97, 0.95, 0.9]
+                neighbour(colour)
             };
+            let from = self.rng.unit() * TAU;
+            let sweep = TAU * (0.45 + 0.4 * self.rng.unit()) * (0.8 + 0.3 * vel);
             self.push(Mark {
                 at: n.at,
                 r,
@@ -130,7 +145,9 @@ impl Coat {
                 born: t,
                 shape: Shape::Stripe {
                     r,
-                    w: n.wide * 0.11,
+                    w: n.wide * (0.09 + 0.06 * vel),
+                    from,
+                    sweep,
                 },
                 seed,
                 dent: Some(dent),
@@ -154,6 +171,36 @@ impl Coat {
                     life: LIFE,
                 });
             }
+        }
+        self.throw(n, dent, at, size, colour, vel, t);
+    }
+
+    /// What a blow throws: a hard one's dab runs downhill, and specks fly off to creep over the steel.
+    #[allow(clippy::too_many_arguments)] // the blow's dent, where, its dab's size, colour, how hard and when
+    fn throw(
+        &mut self,
+        n: &Note,
+        dent: usize,
+        at: [f64; 2],
+        size: f64,
+        colour: [f32; 3],
+        vel: f64,
+        t: f64,
+    ) {
+        // a hard blow's dab runs: downhill, toward the bowl's centre
+        if vel > 0.6 {
+            let s = (self.rng.unit() * 1e12) as u64;
+            let len = n.wide * (0.5 + 0.6 * self.rng.unit());
+            self.push(Mark {
+                at,
+                r: size * 0.32,
+                colour,
+                born: t,
+                shape: Shape::Run { len },
+                seed: s,
+                dent: Some(dent),
+                life: LIFE,
+            });
         }
         // and specks thrown off, to creep away over the steel
         let throws = if vel > 0.55 { 2 } else { 1 };
@@ -274,60 +321,48 @@ impl Coat {
             }
             let mut r = Rng(m.seed ^ d.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xABCD);
             r.unit();
-            let c = [m.colour[0], m.colour[1], m.colour[2], 0.94 * fade];
+            let c = dried(m.colour, age, 0.94 * fade);
             match m.shape {
-                Shape::Dab | Shape::Drip => {
-                    // a dab is worked outward over its first second, then creeps a little
-                    let grow = if m.dent.is_some() {
-                        1.0 - (-age / 0.35).exp() * 0.25
-                    } else {
-                        1.0
-                    };
-                    let creep = 1.0 + 0.25 * (age / 30.0).min(1.0);
-                    let rr = m.r * grow * creep * scale;
-                    let at = px(m.at);
-                    // enamel pools at its edge, darker
-                    let edge = [c[0] * 0.62, c[1] * 0.62, c[2] * 0.62, c[3]];
-                    p.disc(at, (rr * 1.06) as f32, 1.2, edge);
-                    p.disc(at, rr as f32, 1.4, c);
-                    // its edge, laid by hand: lobes that differ each drawing
-                    for _ in 0..3 {
-                        let a = r.unit() * TAU;
-                        let off = rr * (0.45 + 0.25 * r.unit());
-                        let q = [
-                            at[0] + (off * a.cos()) as f32,
-                            at[1] + (off * a.sin()) as f32,
-                        ];
-                        p.disc(q, (rr * (0.45 + 0.2 * r.unit())) as f32, 1.4, c);
-                    }
-                    // wet paint holds the bulb's light, dulling as it dries
-                    let wet = (-age / 25.0).exp() as f32;
-                    if wet > 0.05 && rr > 3.0 {
-                        let g = [at[0] - (rr * 0.38) as f32, at[1] - (rr * 0.42) as f32];
-                        p.disc(
-                            g,
-                            (rr * 0.16) as f32,
-                            (rr * 0.08) as f32,
-                            [1.0, 0.97, 0.9, 0.55 * wet * fade],
-                        );
-                    }
-                }
-                Shape::Stripe { r: sr, w } => {
-                    // the stripe turns slowly round its dent: drawn as a ring with a few lumps on it
+                Shape::Dab | Shape::Drip => dab(p, m, &mut r, age, fade, c, px, scale),
+                Shape::Stripe {
+                    r: sr,
+                    w,
+                    from,
+                    sweep,
+                } => {
                     let centre = m.dent.map(|i| notes[i].at).unwrap_or(m.at);
-                    let at = px(centre);
-                    let grow = 1.0 - (-age / 0.25).exp();
-                    let width = (w * grow * scale).max(0.5);
-                    p.ring(at, (sr * scale) as f32, width as f32, 1.3, c);
-                    let spin = age * 0.15 + (m.seed % 628) as f64 * 0.01;
-                    for k in 0..3 {
-                        let a = spin + k as f64 * TAU / 3.0 + r.signed() * 0.05;
-                        let q = [
-                            at[0] + (sr * scale * a.cos()) as f32,
-                            at[1] + (sr * scale * a.sin()) as f32,
-                        ];
-                        p.disc(q, (width * (0.75 + 0.2 * r.unit())) as f32, 1.3, c);
+                    stripe(
+                        p,
+                        &mut r,
+                        px(centre),
+                        sr * scale,
+                        w * scale,
+                        from,
+                        sweep,
+                        age,
+                        c,
+                    );
+                }
+                Shape::Run { len } => {
+                    // the run lengthens over its first seconds, slowing as the enamel skins
+                    let go = len * (1.0 - (-age / 2.5).exp());
+                    let l = (m.at[0] * m.at[0] + m.at[1] * m.at[1]).sqrt().max(1e-3);
+                    let dir = [-m.at[0] / l, -m.at[1] / l];
+                    let steps = 6;
+                    let mut last = px(m.at);
+                    for k in 1..=steps {
+                        let u = k as f64 / steps as f64;
+                        let wob = 0.12 * go * r.signed();
+                        let q = px([
+                            m.at[0] + dir[0] * go * u - dir[1] * wob,
+                            m.at[1] + dir[1] * go * u + dir[0] * wob,
+                        ]);
+                        let w = (m.r * scale * (1.0 - 0.55 * u)) as f32;
+                        p.line(last, q, w.max(0.6), 1.2, c);
+                        last = q;
                     }
+                    // the drop at its foot, where the paint gathers
+                    p.disc(last, (m.r * scale * 0.62) as f32, 1.2, c);
                 }
                 Shape::Speck { v } => {
                     // creeping away, slower as it dries
@@ -339,5 +374,121 @@ impl Coat {
                 }
             }
         }
+    }
+}
+
+/// A paint's colour as it dries: fresh enamel full and bright, dry paint duller and a little darker, so the
+/// newest notes always lead.
+fn dried(c: [f32; 3], age: f64, alpha: f32) -> [f32; 4] {
+    let k = (age / DRYING).clamp(0.0, 1.0) as f32 * 0.55;
+    let l = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+    let f = |x: f32| (x + (l - x) * k * 0.7) * (1.0 - 0.3 * k);
+    [f(c[0]), f(c[1]), f(c[2]), alpha]
+}
+
+/// The colour next round the fifths from `c` (a paint of `PAINTS`): the awning's other stripe.
+fn neighbour(c: [f32; 3]) -> [f32; 3] {
+    let k = crate::pan::PAINTS.iter().position(|p| *p == c).unwrap_or(0);
+    crate::pan::PAINTS[(k + 1) % 12]
+}
+
+/// A dab: worked outward over its first second, its edge lobed by hand, wet enamel holding the bulb.
+#[allow(clippy::too_many_arguments)] // a dab is laid from its mark, the hand's stream, its age and fade, colour and place
+fn dab(
+    p: &mut Painter,
+    m: &Mark,
+    r: &mut Rng,
+    age: f64,
+    fade: f32,
+    c: [f32; 4],
+    px: &dyn Fn([f64; 2]) -> [f32; 2],
+    scale: f64,
+) {
+    let grow = if m.dent.is_some() {
+        1.0 - (-age / 0.35).exp() * 0.25
+    } else {
+        1.0
+    };
+    let creep = 1.0 + 0.2 * (age / 20.0).min(1.0);
+    let rr = m.r * grow * creep * scale;
+    let at = px(m.at);
+    // enamel pools at its edge, darker
+    let edge = [c[0] * 0.62, c[1] * 0.62, c[2] * 0.62, c[3]];
+    p.disc(at, (rr * 1.06) as f32, 1.2, edge);
+    p.disc(at, rr as f32, 1.4, c);
+    // its edge, laid by hand: lobes that differ each drawing
+    for _ in 0..3 {
+        let a = r.unit() * TAU;
+        let off = rr * (0.45 + 0.25 * r.unit());
+        let q = [
+            at[0] + (off * a.cos()) as f32,
+            at[1] + (off * a.sin()) as f32,
+        ];
+        p.disc(q, (rr * (0.45 + 0.2 * r.unit())) as f32, 1.4, c);
+    }
+    // wet paint holds the bulb's light, dulling as it dries
+    let wet = (-age / 6.0).exp() as f32;
+    if wet > 0.05 && rr > 3.0 {
+        let g = [at[0] - (rr * 0.38) as f32, at[1] - (rr * 0.42) as f32];
+        p.disc(
+            g,
+            (rr * 0.16) as f32,
+            (rr * 0.08) as f32,
+            [1.0, 0.97, 0.9, 0.55 * wet * fade],
+        );
+    }
+}
+
+/// A stripe: one brush stroke pulled round a dent (`at`, radius `sr` and width `w` in pixels), the brush
+/// travelling over its first third of a second, loaded where it starts and dry at its tail, where the bristles
+/// part into streaks; the hand lays it a little differently each drawing.
+#[allow(clippy::too_many_arguments)] // a stroke is its hand, its centre, radius, width, where it starts, how far, its age and colour
+fn stripe(
+    p: &mut Painter,
+    r: &mut Rng,
+    at: [f32; 2],
+    sr: f64,
+    w: f64,
+    from: f64,
+    sweep: f64,
+    age: f64,
+    c: [f32; 4],
+) {
+    let reach = sweep * (1.0 - (-age / 0.12).exp());
+    let steps = ((reach / 0.22).ceil() as usize).clamp(2, 28);
+    let pt = |a: f64, rad: f64| {
+        [
+            at[0] + (rad * a.cos()) as f32,
+            at[1] + (rad * a.sin()) as f32,
+        ]
+    };
+    let mut last = pt(from, sr);
+    for k in 1..=steps {
+        let u = k as f64 / steps as f64;
+        let a = from + reach * u;
+        // the brush's pressure: full from the start, lifting over the tail
+        let press = (1.0 - (u - 0.55).max(0.0) / 0.45 * 0.8) * (0.85 + 0.15 * r.signed());
+        let rad = sr * (1.0 + 0.04 * r.signed());
+        let q = pt(a, rad);
+        let dry = u > 0.7 && r.unit() < 0.35;
+        if !dry {
+            p.line(last, q, (0.5 * w * press).max(0.5) as f32, 1.1, c);
+        }
+        // the bristles' streaks: two hairlines either side, where the load thins
+        if u > 0.45 {
+            for side in [-1.0, 1.0] {
+                let off = side * w * 0.38 * press;
+                let a0 = pt(a - reach / steps as f64, sr + off);
+                let a1 = pt(a, sr + off);
+                p.line(
+                    a0,
+                    a1,
+                    (0.09 * w).max(0.4) as f32,
+                    0.8,
+                    [c[0], c[1], c[2], c[3] * 0.8],
+                );
+            }
+        }
+        last = q;
     }
 }

@@ -184,6 +184,7 @@ impl Steelpan {
                 vel: vel as f32,
                 tuned,
                 along,
+                mine: true,
             },
         });
         self.rang[d] = t;
@@ -201,11 +202,20 @@ impl Steelpan {
             }
         }
         if finger {
+            let in_round = matches!(self.band.mode, Mode::Round { .. });
             if let Some(c) = self.band.struck(midi, t) {
                 // struck on its drop: a stripe of its colour round the rim, and the dealt list knows
                 if let Some(x) = self.dealt.get_mut(c) {
                     *x = true;
                 }
+            } else if in_round {
+                // in the section, a stroke off its drop is a player's real slip: the stick catching the
+                // note's groove, a dull clank under the note
+                self.sound.play(Ev {
+                    t,
+                    x: at[0] as f32,
+                    kind: Kind::Dead { vel: 0.55 },
+                });
             }
         }
         self.drawn = None;
@@ -344,6 +354,7 @@ impl Steelpan {
                 vel: vel as f32,
                 tuned,
                 along,
+                mine: false,
             },
         });
     }
@@ -389,7 +400,8 @@ impl Toy for Steelpan {
             drawn: None,
             rng: Rng(0xC0FF_EE11),
         };
-        // it opens with the player some bars into the tune: paint already on the pan
+        // it opens with the player twice through the tune already, in the two keys before C (E, then A flat),
+        // so the paint is on the whole face, the oldest of it drying and going
         toy.sticks[0] = Stick {
             from: [-0.3, 0.6],
             from_t: 0.0,
@@ -403,9 +415,14 @@ impl Toy for Steelpan {
             to_t: 0.0,
         };
         toy.band.touched = -100.0;
-        for &(bar, step, midi, strong) in music::TUNE.iter() {
+        let history = [0i64, 1]
+            .into_iter()
+            .flat_map(|p| music::TUNE.iter().map(move |n| (p, n)));
+        for (pass, &(bar, step, midi, strong)) in history {
+            let first = -16 + 8 * pass;
+            let midi = music::in_key(midi, music::shift_of(first));
             if let Some(d) = toy.dent_of(midi) {
-                let at = -30.0 + (bar as f64 * 16.0 + step as f64) * music::STEP;
+                let at = ((first + bar as i64) as f64 * 16.0 + step as f64) * music::STEP - 0.2;
                 let n = toy.notes[d];
                 let vel = if strong { 0.62 } else { 0.45 };
                 let mut r = toy.rng;

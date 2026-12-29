@@ -131,6 +131,8 @@ pub struct Band {
     pub auto: Vec<(f64, u8, f32)>,
     /// how far the auto player's tune is scheduled
     auto_sent: f64,
+    /// the iron's last open strokes (their times), for the picture's rod
+    pub iron_at: [f64; 4],
 }
 
 /// A round's bars: one counted in, the tune twice (16), one for the closing roll.
@@ -149,6 +151,7 @@ impl Band {
             hits: 0,
             auto: Vec::with_capacity(64),
             auto_sent: t,
+            iron_at: [-10.0; 4],
         }
     }
 
@@ -326,7 +329,7 @@ impl Band {
                 let at = bar_start + step as f64 * STEP;
                 if at > self.auto_sent && at > t {
                     let vel = if strong { 0.62 } else { 0.45 };
-                    self.auto.push((at, in_key(midi, key_of(bar_i)), vel));
+                    self.auto.push((at, in_key(midi, shift_of(bar_i)), vel));
                 }
             }
             // follow the tune's chords while the toy plays it
@@ -347,6 +350,7 @@ impl Band {
         if counting {
             // the iron counts the bar in: four open strokes on the beats
             if k.is_multiple_of(4) {
+                self.struck_iron(at);
                 sound.play(Ev {
                     t: at,
                     x: -0.4,
@@ -374,9 +378,31 @@ impl Band {
                 self.chord = ((root + key_of(bar_i)) % 12, minor);
             }
         }
+        if self.auto_playing(at) && in_break(bar, k) {
+            // the break: the band out, the pan alone to the bar's end
+            return;
+        }
+        if IRON[k] == 2 {
+            self.struck_iron(at);
+        }
         self.engine(k, at, sound);
         self.harmony(k, at, sound);
         self.section(at, sound);
+    }
+
+    /// The iron's open stroke at `at`, kept for the picture.
+    fn struck_iron(&mut self, at: f64) {
+        self.iron_at.rotate_right(1);
+        self.iron_at[0] = at;
+    }
+
+    /// The iron's latest open stroke at or before `t`.
+    pub fn iron_before(&self, t: f64) -> f64 {
+        self.iron_at
+            .iter()
+            .copied()
+            .filter(|&a| a <= t)
+            .fold(-10.0, f64::max)
     }
 
     /// The engine room's sixteenth: the iron and the scratcher.
@@ -471,6 +497,7 @@ impl Band {
 
     /// The round's close: the whole band on C, the iron's last open stroke.
     fn close(&mut self, at: f64, sound: &Sound) {
+        self.struck_iron(at);
         sound.play(Ev {
             t: at,
             x: -0.4,
@@ -514,16 +541,33 @@ impl Band {
     }
 }
 
-/// The toy's own player walks the tune round the circle of fifths, a key each time through (C, G, D, ...),
-/// so over a few minutes its paint goes round the whole face, as the fifths do.
+/// The toy's own player takes the tune a major third on each time through (C, E, A flat, C again): a key's
+/// seven notes cover seven neighbours round the fifths, and the three keys a third apart together cover all
+/// twelve, so its paint goes round the whole face in under a minute. Each change comes out of the tune's
+/// break, the band crashing back in on the new key, as a Panorama arrangement's modulations do. E and A flat
+/// are taken below C (by a minor sixth and a major third), so the tune reaches down into the outer circle's
+/// big low notes as well as the middle's.
+pub const SHIFTS: [i32; 3] = [0, -8, -4];
+
+/// How far the tune is moved in bar `bar` of the toy's own playing (semitones).
+pub fn shift_of(bar: i64) -> i32 {
+    SHIFTS[bar.div_euclid(8).rem_euclid(3) as usize]
+}
+
+/// The key (pitch class) of bar `bar`.
 pub fn key_of(bar: i64) -> u8 {
-    let cycle = bar.div_euclid(8).rem_euclid(12) as usize;
-    pan::FIFTHS[cycle]
+    shift_of(bar).rem_euclid(12) as u8
+}
+
+/// Whether sixteenth `k` of bar `bar` is in the break: the tune's last bar, the band out after its downbeat
+/// and the pan alone, while the toy's own player has it.
+pub fn in_break(bar: i64, k: usize) -> bool {
+    bar.rem_euclid(8) == 7 && k > 0
 }
 
 /// A note of the tune moved into `key`, folded into the tenor's range (C4..E6).
-pub fn in_key(midi: u8, key: u8) -> u8 {
-    let mut m = midi as i32 + key as i32;
+pub fn in_key(midi: u8, shift: i32) -> u8 {
+    let mut m = midi as i32 + shift;
     while m > 88 {
         m -= 12;
     }
@@ -585,7 +629,13 @@ mod tests {
     fn every_key_stays_on_the_pan() {
         for k in 0..12 {
             for &(_, _, midi, _) in TUNE {
-                let m = in_key(midi, pan::FIFTHS[k]);
+                let m = in_key(midi, pan::FIFTHS[k] as i32);
+                assert!((60..=88).contains(&m));
+            }
+        }
+        for shift in SHIFTS {
+            for &(_, _, midi, _) in TUNE {
+                let m = in_key(midi, shift);
                 assert!((60..=88).contains(&m));
             }
         }
