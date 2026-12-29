@@ -53,6 +53,8 @@ pub struct Crossing {
     camera: Backdrop,
     view: View,
     primed: bool,
+    /// the strokes waiting begin a fresh canvas (it is cleared to its ground first)
+    fresh: bool,
     /// the frame now on the canvas, and the one due
     painted: Option<i64>,
     frame: i64,
@@ -67,9 +69,15 @@ pub struct Crossing {
 }
 
 impl Crossing {
+    /// Lays the frame's strokes, after any not yet laid on the canvas (`draw` lays them all, in order, so the
+    /// canvas comes out the same however often it is shown).
     fn paint_frame(&mut self, ctx: &mut Ctx) {
         let ppp = ctx.ppp as f32;
         let v = self.view;
+        if self.canvas.strokes.len() > MOST_PENDING {
+            // not shown for a while: lay what is waiting now rather than hold it all
+            self.lay(ctx);
+        }
         let mut strokes = std::mem::take(&mut self.canvas.strokes);
         {
             let mut pen = Pen {
@@ -79,8 +87,11 @@ impl Crossing {
                 dry: 0.25,
             };
             if !self.primed {
+                pen.out.clear();
                 land::prime(&mut pen, &v);
                 self.ghosts.clear();
+                self.fresh = true;
+                self.primed = true;
             }
             land::refresh(&mut pen, &v, self.t, self.frame);
             // last frame's animals painted out with the ground behind them, not quite: a little of each
@@ -99,9 +110,15 @@ impl Crossing {
             land::near_grass(&mut pen, &v, 1.0);
         }
         self.canvas.strokes = strokes;
-        let ground = (!self.primed).then_some(scene::paint::TONED);
-        self.canvas.paint(&ctx.gpu, ppp, ground);
-        self.primed = true;
+    }
+
+    /// Lays the strokes waiting on the canvas, in order.
+    fn lay(&mut self, ctx: &mut Ctx) {
+        if !self.canvas.strokes.is_empty() {
+            let ground = self.fresh.then_some(scene::paint::TONED);
+            self.canvas.paint(&ctx.gpu, ctx.ppp as f32, ground);
+            self.fresh = false;
+        }
     }
 
     /// The herd and the crocodiles, far to near; each animal's strokes kept to paint it out next frame.
@@ -232,6 +249,8 @@ const GHOST_OUT: f32 = 0.8;
 /// The most strokes kept to paint out, and the most strangers' animals marked at once.
 const MOST_GHOSTS: usize = 9_000;
 const MOST_MARKED: usize = 20;
+/// The most strokes kept waiting for the canvas while it isn't shown.
+const MOST_PENDING: usize = 60_000;
 
 /// Where a sound sits left and right, from where it is.
 fn pan(x: f64, z: f64) -> f32 {
@@ -258,6 +277,7 @@ impl Toy for Crossing {
             camera,
             view: View::new(size, ctx.ppp),
             primed: false,
+            fresh: false,
             painted: None,
             frame: 0,
             ghosts: Vec::with_capacity(MOST_GHOSTS),
@@ -283,6 +303,7 @@ impl Toy for Crossing {
         self.primed = false;
         self.painted = None;
         self.ghosts.clear();
+        self.canvas.strokes.clear();
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -340,13 +361,16 @@ impl Toy for Crossing {
         self.sound.listen(&self.herd, mine.as_ref());
         let rate = if self.still { FRAMES / 3.0 } else { FRAMES };
         self.frame = (t * rate).floor() as i64;
-    }
-
-    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        // the canvas is painted here, on the sim's clock, not as often as it is shown: what is on it
+        // depends only on what happened, however many times the screen asks to see it
         if self.painted != Some(self.frame) || !self.primed {
             self.paint_frame(ctx);
             self.painted = Some(self.frame);
         }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        self.lay(ctx);
         let expo = (Rng::new(self.frame as u64 ^ 0xE7).s() * 0.018) as f32;
         let params = BackdropParams {
             time: self.t as f32,

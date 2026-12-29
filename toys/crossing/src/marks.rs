@@ -332,23 +332,23 @@ pub fn pool(pen: &mut Pen, v: &View, a: &Beast) {
     }
 }
 
-/// The reader's push gathering while the finger is held: dabs of light laid one by one round its feet,
-/// clockwise from the top, until the ring closes and it goes.
+/// The reader's push gathering while the finger is held: beads of light laid one by one round its feet,
+/// from its left across the front and on round, until the ring closes and it goes.
 pub fn gathering(pen: &mut Pen, v: &View, a: &Beast, full: f64) {
     let s = v.scale(a.z) as f32;
-    let c = v.px(a.x + 0.15, a.z - 0.2, a.y);
+    let c = v.px(a.x, a.z - 0.1, a.y);
     let squash = ((crate::scene::EYE / a.z.max(1.0)) as f32).clamp(0.42, 1.0);
     let n = 12;
     let lit = (full.clamp(0.0, 1.0) * n as f64).ceil() as usize;
-    let r = 1.5 * s;
+    let r = 1.0 * s;
     for k in 0..lit.max(1) {
-        let ang = -std::f32::consts::FRAC_PI_2 + k as f32 / n as f32 * TAU as f32;
+        let ang = std::f32::consts::PI - k as f32 / n as f32 * TAU as f32;
         let p = [c[0] + r * ang.cos(), c[1] + r * squash * ang.sin()];
         pen.dab(
             p,
             ang + std::f32::consts::FRAC_PI_2,
-            0.28 * s,
-            0.12 * s + 1.0,
+            0.26 * s,
+            0.11 * s + 1.0,
             MARK,
             0.95,
         );

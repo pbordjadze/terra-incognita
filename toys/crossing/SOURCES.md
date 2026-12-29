@@ -56,7 +56,7 @@ excitement, which raises the nerve of those near the slide fast, and dies in a f
 pours in, and stops when the jumping dies away or it takes fright (a small chance each second, growing the longer it
 goes on, and sometimes after a crocodile strikes): all invented, a reading of "when one decides to jump in, they all
 start to pour in after one another" and "difficult to predict". The numbers (about 260 animals, one in eleven a zebra,
-three crocodiles, a crocodile striking at most every 45 s and never a person's animal) are the toy's, not the river's.
+three crocodiles, a crocodile striking at most every 45 s, and never closing on or taking a person's animal) are the toy's, not the river's.
 An animal taken goes under in a swirl and is gone: nothing more is shown. One swept past the picture is lost to the
 river; a person's comes ashore downstream instead. Zebras cross with the wildebeest as the reports say; that they bark
 is from the plains zebra's well-known call, not from a source fetched here.
@@ -93,35 +93,51 @@ Phoebe Boswell, Jim Chuchu, Peterson Kamwathi), and "The Ethiopian artist, Ezra 
 engage with his experience of migration, identity and memories of home". Of these, Wube's process is the one
 documented step by step in fetchable sources, made with a brush, and of animals in an East African tale: so it is his.
 
-**As built** (`brush.rs`, `brush.wgsl`, `land.rs`, `beasts.rs`, `camera.wgsl`):
+**As built** (`brush.rs`, `brush.wgsl`, `land.rs`, `beasts.rs`, `marks.rs`, `camera.wgsl`):
 
 - One canvas, never wiped (`brush::Canvas`). It is primed once with a toned ground, and the land laid on it in two coats
   of stiff-brush acrylic dabs (`land::prime`), the second broken so the first shows through.
-- Twelve frames a second, each painted over the last. What moved is painted out with the ground behind it, three frames
-  running, so it fades rather than vanishes (`paint_out`); the plain the herd stands on and the river are painted again
-  each frame, a little thinly, so the frames before show through as ghosts of the animals that were there. That trace is
-  the look of his single canvas, where each scene leads into the next.
-- Every animal a dozen strokes on its own skeleton (`beasts.rs`), each frame painted fresh, so it boils a little as a
-  hand-repainted figure does. The colours are paint from the tube: slate wildebeest with white beards, white and black
-  zebras, laterite for the cut, a muddy river.
+- Twelve frames a second, each painted over the last, as his are "painted on top of the previous one". Last frame's
+  animals are painted out stroke by stroke with the ground behind them (each stroke laid again wider, in the ground's
+  colour, four fifths covering), so a fifth of every pose stays under the next; where an animal stood a while, or
+  went down the slide, its ghosts build up. The ground itself is laid back only thinly: the river a little each frame
+  (it runs), the plain the herd stands on less, the banks least, a band at a time with their own strata and runnels, so
+  the mud carried down the slide and up the ramp piles up over the crossings and weathers only slowly. Hoof-scuffs,
+  wet mud and the trodden water behind swimmers are laid and never painted out (`marks::trace`). The river's marks are
+  laid where they are now over where they were, so each trails its smear downstream, with tufts and sticks drifting.
+- Every animal a score of strokes on its own skeleton (`beasts.rs`), each frame painted fresh, so it boils a little as
+  a hand-repainted figure does. The wildebeest as the sources above describe it: slate grey, the forequarters darker
+  and banded with brindling, an upright black mane and a black face, a small pale beard, horns like parentheses, the
+  shoulders high and the back sloping away; swimming, its head held up and its hindquarters low. Zebras keep their
+  broad stripes at any distance and from in front. Colours are paint from the tube; laterite for the cut, a muddy river.
+- The crocodiles are not alike: a big one under the far bank showing little, one lying out in the stream with its
+  back up, a small one that is only eyes and nostrils; they drift about their places and sink a while and come up
+  again (invented, from how crocodiles lie; the paper above gives only their numbers).
+- The reader's animal: the light caught round its edge and a warm pool of it on the ground under it, which the canvas
+  keeps a while, so its path shows as a fading track. Held, a ring of light is laid bead by bead round its feet as it
+  gathers itself, and it goes when the ring closes. A stranger's animal has only a faint warm edge, and no more than
+  twenty are marked at once. All invented: nothing of the kind is in his films.
 - The camera (`camera.wgsl`): the canvas lit from the side, its cotton weave showing where the paint is thin, the paint's
   ridges catching the light, and each photograph a little lighter or darker than the last.
 - Invented: the brush (it is Hatchlings' stiff-brush stroke, `toys/hatchlings/src/brush.wgsl`), the frame rate (none of
-  the sources gives his), the palette (his are brighter and freer; this one is the river's own), the mark on a person's
-  animal (painted warmer, as if the light picked it out). *Hisab* itself is not shown here, nor any frame of his.
+  the sources gives his), how much of a pose is left under the next, the palette (his are brighter and freer; this one
+  is the river's own). *Hisab* itself is not shown here, nor any frame of his.
 
 ## The sound
 
 Attested: Wube on *At the same moment* (Video Data Bank, above): "I collected sounds from the places and environments I
-painted and edited them together with the captured frames to realize the piece." Nothing here is recorded: everything is made live from the herd (`sound.rs`),
-as a hand-held recorder on the near bank would take it. The river's low roar and its gurgles over stones; the herd's
-nasal grunting ("ga-noo", Wikipedia above), a pulse train through two formants, more of it as the herd's excitement
-grows; zebras' two-syllable barks; hooves as a rumble and thuds by how many run; a splash for each animal that hits the
-water, a leap off the cut louder than a slide; the slosh of the swimmers by their number; a heavy swirl where one goes
-under. The recorder: wind on its microphone, its low cut, a gentle limit, and a cut to a new take every 7 to 13 seconds,
-a little louder or softer, warmer or brighter, wider or narrower, as an edit between recordings is. A finger is heard at
-once: the reader's own animal grunts close by as it is pushed on, and keeps grunting while held. The formants, the
-pitches and every level are invented by ear and by meter, not measured from a recording.
+painted and edited them together with the captured frames to realize the piece." Nothing here is recorded: everything is
+made live from the herd (`sound.rs`), as a hand-held recorder on the near bank would take it. The river's low roar and
+its gurgles over stones; the herd's voice, the "ga-noo" (Wikipedia above) as two syllables, a short low "ga" and a
+longer nasal "noo" rising a little and falling, a rounded voiced buzz through a nasal resonance and two formants, each
+animal at its own pitch, more of them as the herd's excitement grows; zebras' two-syllable barks; hooves as a rumble
+and knocks by how many run; for each animal that hits the water a thump, a short dark rush and the bubbles after it
+(a leap off the cut louder than a slide; a stranger's quieter, darker and with fewer bubbles); the slosh of the
+swimmers by their number; a heavy swirl where one goes under. The recorder: wind on its microphone, its low cut, a
+soft limit and a limiter at -1.5 dBFS, and a cut to a new take every 7 to 13 seconds, a little louder or softer,
+warmer or brighter, wider or narrower, as an edit between recordings is. A finger is heard at once: the reader's own
+animal calls close by as it is pushed on, and keeps calling while held. The formants, the pitches and every level
+are invented by ear and by meter, not measured from a recording.
 
 ## The world it shares
 

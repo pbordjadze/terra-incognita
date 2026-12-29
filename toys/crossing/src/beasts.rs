@@ -17,7 +17,7 @@ const GNU_DARK: [f32; 3] = [0.13, 0.12, 0.13];
 const GNU_FORE: [f32; 3] = [0.21, 0.20, 0.21];
 const GNU_LEG: [f32; 3] = [0.22, 0.19, 0.18];
 const GNU_LIGHT: [f32; 3] = [0.52, 0.52, 0.55];
-const BEARD: [f32; 3] = [0.78, 0.75, 0.68];
+const BEARD: [f32; 3] = [0.64, 0.61, 0.55];
 const ZEBRA: [f32; 3] = [0.84, 0.82, 0.76];
 const STRIPE: [f32; 3] = [0.10, 0.09, 0.09];
 /// The reader's animal: the sun caught on it, warm.
@@ -170,11 +170,11 @@ fn gnu(a: &Beast) -> Vec<Bone> {
     let mut beard = bone(
         [0.62, 0.98 - 0.5 * d, 0.0],
         [0.66, 0.86 - 0.5 * d, 0.0],
-        [0.7, 0.76 - 0.5 * d, 0.0],
-        0.035,
+        [0.7, 0.8 - 0.5 * d, 0.0],
+        0.028,
         BEARD,
     );
-    beard.5 = 0.8;
+    beard.5 = 0.7;
     v.push(beard);
     // the horns, out sideways and curving up and in
     for s in [-1.0, 1.0] {
@@ -210,7 +210,7 @@ fn lifted(a: &Beast) -> f64 {
 fn zebra(a: &Beast) -> Vec<Bone> {
     let mut v: Vec<Bone> = Vec::with_capacity(16);
     // (striped legs, grey from any distance)
-    legs(a, [0.5, 0.49, 0.46], &mut v);
+    legs(a, [0.38, 0.37, 0.35], &mut v);
     let d = lifted(a);
     v.push(bone(
         [-0.6, 0.98, 0.0],
@@ -283,6 +283,12 @@ pub fn beast(pen: &mut Pen, v: &View, a: &Beast, look: Look) {
         }
         let Some(px) = seen(v, &pose, [p, q, r]) else {
             continue;
+        };
+        // a far zebra's stripes and white run together to a pale grey
+        let col = if far && a.kind == Kind::Zebra {
+            col.map(|c| c * 0.85)
+        } else {
+            col
         };
         let col = warm(shade(col, a.seed, i), look);
         pen.curve(px, (w as f32 * s).max(min), col, alpha, 0.1);
@@ -377,13 +383,13 @@ fn stripes(pen: &mut Pen, v: &View, pose: &Pose, s: f32, far: bool) {
         }
     }
     // and round the chest and down the face, seen from in front
-    for side in [-0.14, 0.0, 0.14] {
+    for side in [-0.2, -0.1, 0.0, 0.1, 0.2] {
         if let Some([a, _, b]) = seen(
             v,
             pose,
             [[0.47, 1.12, side], [0.48, 0.95, side], [0.46, 0.78, side]],
         ) {
-            pen.line(a, b, (w * s).max(0.65 * pen.ppp), STRIPE, 0.9, 0.3);
+            pen.line(a, b, (w * s).max(0.8 * pen.ppp), STRIPE, 0.9, 0.3);
         }
     }
 }

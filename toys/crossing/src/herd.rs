@@ -707,7 +707,7 @@ fn cell_at(cx: i64, cz: i64) -> Option<usize> {
 
 /// How fast a beast at the lip gathers its nerve: the press behind, the jumping near, a finger.
 fn nerve_rate(a: &Beast, press: f64, social: f64, near: f64) -> f64 {
-    let pushed = if a.hold { 0.75 } else { 0.0 };
+    let pushed = if a.hold { 0.6 } else { 0.0 };
     // alone, the press takes most of them only part way: only the boldest go by themselves
     let cap = 0.7 + 0.32 * (a.bold - 0.5);
     let alone = if a.nerve < cap {
