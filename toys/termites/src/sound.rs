@@ -4,11 +4,12 @@
 //! (so every pitch is a whole number of the processor's steps), a click is the pin left high for a moment,
 //! a hiss is the pin flipped at random, and two sounds at once take turns at the pin. What sounds here:
 //!
-//! - the mound's breath: the pin flipped at random as often as the air moves, a rush that swells and
-//!   thins with the loop's flow and turns over at dusk and dawn;
+//! - the mound's breath: the pin flipped at random as often as the air moves, in slow puffs that come
+//!   quicker and fuller with the loop's flow, nearly quiet between, turning over at dusk and dawn;
 //! - the soldiers' alarm: a click for every strike of a head on the floor, eleven a second (Hager and
 //!   Kirchner measured Macrotermes natalensis soldiers drumming so);
-//! - the workers' digging and plugging: a scratch of quick random clicks, and a blip at the touch;
+//! - the workers' digging and plugging: a scratch of quick random clicks, and a blip at the touch; a knock
+//!   away from the tunnels a low dull tock;
 //! - the veld outside: birds at dawn as quick falling chirps, cicadas at noon as a buzz gated in pulses,
 //!   crickets at night, and the gusts as bursts of hiss;
 //! - a day survived: a small rising tune as the mushrooms come; a garden lost: a long falling slide while
@@ -30,6 +31,8 @@ pub struct Ears {
     pub work: Ear,
     /// events not yet heard: a touch, a day survived, a garden lost, a gust
     pub taps: Ear,
+    /// a knock away from the tunnels
+    pub knocks: Ear,
     pub won: Ear,
     pub lost: Ear,
     pub gust: Ear,
@@ -86,6 +89,8 @@ const LOST: [(u16, u16); 24] = [
     (0, 10),
 ];
 const TAP: [(u16, u16); 2] = [(80, 22), (60, 26)];
+/// A knock on the glass away from any tunnel: a low dull tock, "not there".
+const KNOCK: [(u16, u16); 3] = [(260, 26), (0, 14), (330, 30)];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tune {
@@ -93,6 +98,7 @@ enum Tune {
     Won,
     Lost,
     Tap,
+    Knock,
 }
 
 struct Pin {
@@ -119,6 +125,8 @@ struct Pin {
     buzz_t: f32,
     buzz_in: f32,
     gust_t: f32,
+    /// the breath's own swell (0..1 of a puff): the mound breathes in puffs, not a steady rush
+    puff: f32,
     /// smoothed readings
     flow: f32,
     wind: f32,
@@ -146,6 +154,7 @@ impl Pin {
             buzz_t: 9.0,
             buzz_in: 2.0,
             gust_t: 9.0,
+            puff: 0.0,
             flow: 0.0,
             wind: 0.0,
         }
@@ -156,6 +165,7 @@ impl Pin {
             Tune::Won => &WON,
             Tune::Lost => &LOST,
             Tune::Tap => &TAP,
+            Tune::Knock => &KNOCK,
             Tune::None => &[],
         }
     }
@@ -260,16 +270,20 @@ impl Pin {
             return p;
         }
         self.gust_t += dt;
-        // the breath: the pin flipped at random, as often as the air moves (and the gusts, harder)
+        // the breath: the pin flipped at random, as often as the air moves (and the gusts, harder), in puffs
+        // that come quicker as the flow runs stronger, a near-silence between them
+        let f = self.flow.abs().min(1.5);
+        self.puff = (self.puff + dt * (0.35 + 0.5 * f)).fract();
+        let swell = (self.puff * std::f32::consts::PI).sin().powi(2);
         let gusting = (1.0 - self.gust_t / 0.9).max(0.0);
-        let density = (0.004 + 0.02 * self.flow.abs() + 0.05 * gusting * self.wind).min(0.15);
+        let density = (0.0015 + 0.02 * f * swell + 0.05 * gusting * self.wind).min(0.15);
         if self.noise.uniform() < density {
             self.level = -self.level.signum();
             if self.level == 0.0 {
                 self.level = 1.0;
             }
         }
-        self.level * (0.35 + 0.25 * self.flow.abs().min(1.0))
+        self.level * (0.12 + 0.3 * swell * f.min(1.0) + 0.3 * gusting * self.wind.min(1.0))
     }
 }
 
@@ -283,6 +297,7 @@ impl Synth for Pin {
         self.rate = sr;
         let dt = 1.0 / sr;
         let taps = self.ears.taps.take();
+        let knocks = self.ears.knocks.take();
         let won = self.ears.won.take();
         let lost = self.ears.lost.take();
         if self.ears.gust.take() > 0.0 {
@@ -294,6 +309,8 @@ impl Synth for Pin {
             self.start(Tune::Lost);
         } else if taps > 0.0 && !matches!(self.tune, Tune::Won | Tune::Lost) {
             self.start(Tune::Tap);
+        } else if knocks > 0.0 && !matches!(self.tune, Tune::Won | Tune::Lost) {
+            self.start(Tune::Knock);
         }
         let ch = channels.max(1);
         for frame in out.chunks_mut(ch) {
@@ -303,7 +320,7 @@ impl Synth for Pin {
             let hump = self.cone.tick(x, 1900.0, 0.9, sr).band;
             let y = self.lp.low(x * 0.55 + hump * 0.5, 5200.0, sr);
             let y = self.lp2.low(y, 7000.0, sr);
-            let v = rest(y * 0.37);
+            let v = rest(y * 0.27);
             for c in frame.iter_mut() {
                 *c = v;
             }
