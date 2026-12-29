@@ -75,6 +75,23 @@ impl Layout {
         (self.deep * 0.5 / self.sq - 4.0).max(0.0)
     }
 
+    /// Each side's light (the toy's candle or a person's lamp): its middle and its card's size, squares.
+    /// It stands right of its player's middle, halfway out to them, as big as the margin allows.
+    pub fn light_at(&self, side: u8) -> ([f64; 2], f64) {
+        let m = self.margin();
+        let size = (m * 0.55).clamp(1.2, 3.2);
+        // far enough in from the edge to keep clear of the corners' buttons
+        let v = (m * 0.5).clamp(size * 0.5 + 0.15, (m - size * 0.5 - 0.3).max(size * 0.5));
+        let x = 4.0 + (self.width() * 0.5 - size * 0.5 - 0.35).clamp(1.5, 2.3);
+        let p = [x, v - m];
+        let p = if side == 0 {
+            p
+        } else {
+            [8.0 - p[0], 8.0 - p[1]]
+        };
+        (p, size)
+    }
+
     /// How wide the table is across a player's edge (squares, the board's 8 in the middle).
     pub fn width(&self) -> f64 {
         self.across / self.sq

@@ -55,16 +55,6 @@ pub fn prize_at(by: u8, slot: usize) -> [f64; 2] {
     }
 }
 
-/// Where a side's candle stands, squares.
-pub fn candle_at(side: u8) -> [f64; 2] {
-    let p = [7.25, -1.05];
-    if side == WHITE {
-        p
-    } else {
-        [8.0 - p[0], 8.0 - p[1]]
-    }
-}
-
 pub fn square_middle(s: u8) -> [f64; 2] {
     [file(s) as f64 + 0.5, rank(s) as f64 + 0.5]
 }
@@ -155,7 +145,7 @@ pub enum Ev {
 /// Seconds the toy thinks at least, before it moves (so its move can be seen coming).
 const LEAST_THOUGHT: f64 = 0.9;
 /// Seconds between the Opera Game's moves, the toy playing itself.
-const OPERA_PACE: f64 = 2.3;
+const OPERA_PACE: f64 = 1.6;
 /// Seconds after a game ends before a touch plays again, and before the Opera Game begins again alone.
 pub const END_PAUSE: f64 = 1.5;
 const OPERA_AGAIN: f64 = 6.0;
@@ -206,7 +196,8 @@ impl Table {
             choice: None,
             engine: Engine::new(),
             pending: None,
-            turn_since: 0.0,
+            // the first of the Opera Game's moves comes in the first second
+            turn_since: 0.5 - OPERA_PACE,
             ended: None,
             wins: [0, 0],
             events: Vec::new(),

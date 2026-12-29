@@ -10,14 +10,13 @@
 use crate::layout::Layout;
 use toy_kit::paint::Painter;
 
-/// The greys.
-pub const TABLE: f32 = 0.6;
-const PAPER: f32 = 0.88;
-const WASH: f32 = 0.7;
-const INK: f32 = 0.08;
+/// The colours: the board's card, the brown ink, the interlace's gilt.
+const PAPER: [f32; 3] = [0.95, 0.91, 0.81];
+const INK: [f32; 3] = [0.20, 0.13, 0.09];
+const GILT: [f32; 3] = [0.84, 0.64, 0.30];
 
-fn grey(v: f32, a: f32) -> [f32; 4] {
-    [v, v, v, a]
+fn col(c: [f32; 3], a: f32) -> [f32; 4] {
+    [c[0], c[1], c[2], a]
 }
 
 /// A fixed wobble for the `i`th mark of kind `k`, -1 to 1.
@@ -92,39 +91,42 @@ impl Brush<'_> {
     }
 }
 
-/// The board: paper, the dark squares hatched, the lines between, the interlace round it.
+/// The board's pen work over its washes (`bay.wgsl`): the dark squares hatched lightly, the lines
+/// between, the interlace round it.
 pub fn board(b: &mut Brush) {
-    b.wash([-0.5, -0.5], [8.5, 8.5], grey(PAPER, 1.0));
     for f in 0..8 {
         for r in 0..8 {
             if (f + r) % 2 == 1 {
                 continue;
             }
             let (x, y) = (f as f64, r as f64);
-            b.wash([x, y], [x + 1.0, y + 1.0], grey(WASH, 1.0));
-            // the pen's hatching, corner to corner, eight strokes a square
+            // the pen's hatching, corner to corner, five strokes a square, a stroke now and then left out
             let k = (f * 8 + r) as u32;
-            for i in 0..8 {
-                let t = (i as f64 + 0.5) / 8.0 * 2.0;
+            for i in 0..5 {
+                if wob(k + 500, i) > 0.7 {
+                    continue;
+                }
+                let t = (i as f64 + 0.5) / 5.0 * 2.0;
                 let (a, c) = if t < 1.0 {
                     ([x, y + t], [x + t, y])
                 } else {
                     ([x + t - 1.0, y + 1.0], [x + 1.0, y + t - 1.0])
                 };
-                let j = wob(k, i) as f64 * 0.02;
+                let j = wob(k, i) as f64 * 0.05;
+                let short = 0.04 + 0.08 * wob(k + 900, i).abs() as f64;
                 b.line(
-                    [a[0] + 0.03, a[1] - 0.03 + j],
-                    [c[0] - 0.03 + j, c[1] + 0.03],
-                    0.022,
-                    grey(INK, 0.75),
+                    [a[0] + short, a[1] - short + j],
+                    [c[0] - 0.05 + j, c[1] + 0.05],
+                    0.016 + 0.006 * wob(k + 300, i),
+                    col(INK, 0.35),
                 );
             }
         }
     }
     for i in 0..=8 {
         let v = i as f64;
-        b.wavy([v, 0.0], [v, 8.0], 0.02, grey(INK, 0.9), 100 + i, 8);
-        b.wavy([0.0, v], [8.0, v], 0.02, grey(INK, 0.9), 200 + i, 8);
+        b.wavy([v, 0.0], [v, 8.0], 0.022, col(INK, 0.9), 100 + i, 8);
+        b.wavy([0.0, v], [8.0, v], 0.022, col(INK, 0.9), 200 + i, 8);
     }
     interlace(b);
 }
@@ -146,10 +148,10 @@ fn round_frame(t: f64) -> ([f64; 2], [f64; 2]) {
 
 /// Two ribbons running round the frame, over and under each other, inked at their edges.
 fn interlace(b: &mut Brush) {
-    b.line([-0.5, -0.5], [8.5, -0.5], 0.03, grey(INK, 1.0));
-    b.line([8.5, -0.5], [8.5, 8.5], 0.03, grey(INK, 1.0));
-    b.line([8.5, 8.5], [-0.5, 8.5], 0.03, grey(INK, 1.0));
-    b.line([-0.5, 8.5], [-0.5, -0.5], 0.03, grey(INK, 1.0));
+    b.line([-0.5, -0.5], [8.5, -0.5], 0.03, col(INK, 1.0));
+    b.line([8.5, -0.5], [8.5, 8.5], 0.03, col(INK, 1.0));
+    b.line([8.5, 8.5], [-0.5, 8.5], 0.03, col(INK, 1.0));
+    b.line([-0.5, 8.5], [-0.5, -0.5], 0.03, col(INK, 1.0));
     const N: u32 = 288;
     let waves = 36.0;
     let path = |ribbon: u32, i: u32| {
@@ -173,185 +175,104 @@ fn interlace(b: &mut Brush) {
                     continue;
                 }
                 let (a, c) = (path(ribbon, i), path(ribbon, i + 1));
-                b.line(a, c, 0.1, grey(INK, 1.0));
-                b.line(a, c, 0.06, grey(PAPER, 1.0));
+                b.line(a, c, 0.1, col(INK, 1.0));
+                b.line(a, c, 0.06, col(GILT, 1.0));
             }
         }
-    }
-}
-
-/// Uig, the right way up for side `side`'s player, between their edge and their candle.
-pub fn bay(b: &mut Brush, side: u8) {
-    let m = b.l.margin();
-    let reach = m - 2.0;
-    if reach < 0.9 {
-        return;
-    }
-    let half = b.l.width() * 0.5;
-    // a place in the player's own view: x across from the board's middle, v up from their edge
-    let at = |x: f64, v: f64| -> [f64; 2] {
-        let q = [4.0 + x, -m + v];
-        if side == 0 {
-            q
-        } else {
-            [8.0 - q[0], 8.0 - q[1]]
-        }
-    };
-    let hz = reach * 0.78;
-    hills(b, &at, half, hz, reach);
-    sea(b, &at, half, hz, reach);
-    dunes(b, &at, half, reach, side);
-}
-
-/// The hills over the bay, hatched on their shaded sides.
-fn hills(b: &mut Brush, at: &dyn Fn(f64, f64) -> [f64; 2], half: f64, hz: f64, reach: f64) {
-    let hills: [(f64, f64); 7] = [
-        (-half, 0.0),
-        (-2.6, 0.32),
-        (-1.4, 0.18),
-        (0.2, 0.44),
-        (1.6, 0.2),
-        (3.1, 0.36),
-        (half, 0.05),
-    ];
-    for w in hills.windows(2) {
-        let (a, c) = (w[0], w[1]);
-        b.line(
-            at(a.0, hz + a.1 * reach * 0.3),
-            at(c.0, hz + c.1 * reach * 0.3),
-            0.02,
-            grey(INK, 0.85),
-        );
-        if c.1 > a.1 {
-            let n = ((c.0 - a.0) * 5.0) as u32;
-            for k in 0..n {
-                let x = a.0 + (k as f64 + 0.5) / n as f64 * (c.0 - a.0);
-                let top = a.1 + (c.1 - a.1) * (x - a.0) / (c.0 - a.0);
-                b.line(
-                    at(x, hz + top * reach * 0.3 - 0.03),
-                    at(x - 0.05, hz + 0.02),
-                    0.012,
-                    grey(INK, 0.5),
-                );
-            }
-        }
-    }
-}
-
-/// The sea under the hills: short strokes of the swell.
-fn sea(b: &mut Brush, at: &dyn Fn(f64, f64) -> [f64; 2], half: f64, hz: f64, reach: f64) {
-    for row in 0..4u32 {
-        let v = hz - 0.08 - row as f64 * 0.12 * reach / 2.5;
-        let mut x = -half + 0.2 + wob(row, 0).abs() as f64 * 0.4;
-        let mut i = 0;
-        while x < half - 0.2 {
-            let len = 0.25 + 0.2 * wob(row, i).abs() as f64;
-            b.line(at(x, v), at(x + len, v + 0.01), 0.012, grey(INK, 0.6));
-            x += len + 0.25 + 0.3 * wob(row + 9, i).abs() as f64;
-            i += 1;
-        }
-    }
-}
-
-/// The sands' edge, and the dunes of the machair with their marram grass.
-fn dunes(b: &mut Brush, at: &dyn Fn(f64, f64) -> [f64; 2], half: f64, reach: f64, side: u8) {
-    let sand = reach * 0.3;
-    b.wavy(
-        at(-half, sand + 0.05),
-        at(half, sand - 0.05),
-        0.015,
-        grey(INK, 0.6),
-        300 + side as u32,
-        14,
-    );
-    let dunes: [(f64, f64); 7] = [
-        (-half, 0.1),
-        (-2.9, 0.26),
-        (-1.6, 0.12),
-        (-0.2, 0.3),
-        (1.2, 0.14),
-        (2.7, 0.28),
-        (half, 0.12),
-    ];
-    // the crest: rounded, eased from one height to the next (sand blown smooth, never peaked)
-    let crest = |x: f64| -> f64 {
-        let i = dunes
-            .windows(2)
-            .position(|w| x <= w[1].0)
-            .unwrap_or(dunes.len() - 2);
-        let (a, c) = (dunes[i], dunes[i + 1]);
-        let t = ((x - a.0) / (c.0 - a.0).max(1e-6)).clamp(0.0, 1.0);
-        let e = 0.5 - 0.5 * (t * std::f64::consts::PI).cos();
-        (a.1 + (c.1 - a.1) * e) * reach
-    };
-    let steps = (half * 2.0 * 8.0) as u32;
-    let x_at = |k: u32| -half + 2.0 * half * k as f64 / steps.max(1) as f64;
-    for k in 0..steps {
-        let (x0, x1) = (x_at(k), x_at(k + 1));
-        b.line(at(x0, crest(x0)), at(x1, crest(x1)), 0.022, grey(INK, 0.9));
-    }
-    // the marram grass in tufts along the crest
-    let mut x = -half + 0.3;
-    let mut j = 0u32;
-    while x < half - 0.2 {
-        let v = crest(x) - 0.01;
-        for k in 0..3u32 {
-            let lean = (k as f64 - 1.0) * 0.05 + wob(j, k + side as u32 * 7) as f64 * 0.03;
-            let tall = 0.11 + 0.05 * wob(j + 40, k).abs() as f64;
-            b.line(
-                at(x + k as f64 * 0.02, v),
-                at(x + lean + k as f64 * 0.02, v + tall),
-                0.009,
-                grey(INK, 0.8),
-            );
-        }
-        x += 0.35 + 0.45 * wob(j + 80, 1).abs() as f64;
-        j += 1;
     }
 }
 
 /// The marks of a lifted piece: a disc of card on each square it may go to, a ring round each it may
 /// take, its own square ringed.
 pub fn marks(b: &mut Brush, from: [f64; 2], to: &[([f64; 2], bool)]) {
-    b.ring(from, 0.44, 0.05, grey(INK, 0.55));
+    b.ring(from, 0.44, 0.05, col(INK, 0.55));
     for &(c, take) in to {
         if take {
-            b.ring([c[0] + 0.03, c[1] - 0.03], 0.42, 0.08, grey(0.0, 0.3));
-            b.ring(c, 0.42, 0.08, grey(PAPER, 1.0));
-            b.ring(c, 0.42, 0.012, grey(INK, 1.0));
+            b.ring(
+                [c[0] + 0.03, c[1] - 0.03],
+                0.42,
+                0.08,
+                [0.1, 0.06, 0.03, 0.3],
+            );
+            b.ring(c, 0.42, 0.08, col(PAPER, 1.0));
+            b.ring(c, 0.42, 0.012, col(INK, 1.0));
         } else {
-            b.disc([c[0] + 0.025, c[1] - 0.025], 0.15, grey(0.0, 0.3));
-            b.disc(c, 0.15, grey(PAPER, 1.0));
-            b.ring(c, 0.15, 0.025, grey(INK, 1.0));
+            b.disc([c[0] + 0.025, c[1] - 0.025], 0.15, [0.1, 0.06, 0.03, 0.3]);
+            b.disc(c, 0.15, col(PAPER, 1.0));
+            b.ring(c, 0.15, 0.025, col(INK, 1.0));
         }
     }
 }
 
-/// The last move's two squares, washed a little darker in pencil.
+/// The last move: both its squares washed in ochre (the square it came to deeper), and a pencil line
+/// from one to the other with its arrowhead, so the move reads after it is made.
 pub fn last(b: &mut Brush, from: [f64; 2], to: [f64; 2]) {
-    for c in [from, to] {
+    let ochre = [0.93, 0.66, 0.20];
+    for (c, a) in [(from, 0.32), (to, 0.55)] {
         b.wash(
             [c[0] - 0.47, c[1] - 0.47],
             [c[0] + 0.47, c[1] + 0.47],
-            grey(0.25, 0.16),
+            col(ochre, a),
         );
+    }
+    let d = [to[0] - from[0], to[1] - from[1]];
+    let l = d[0].hypot(d[1]).max(1e-6);
+    let u = [d[0] / l, d[1] / l];
+    let a = [from[0] + u[0] * 0.2, from[1] + u[1] * 0.2];
+    let tip = [to[0] - u[0] * 0.32, to[1] - u[1] * 0.32];
+    let pencil = col([0.55, 0.28, 0.08], 0.8);
+    b.wavy(a, tip, 0.05, pencil, 700 + (l * 10.0) as u32, 6);
+    for s in [-1.0, 1.0] {
+        let back = [
+            tip[0] - u[0] * 0.22 + s * u[1] * 0.15,
+            tip[1] - u[1] * 0.22 - s * u[0] * 0.15,
+        ];
+        b.line(tip, back, 0.05, pencil);
     }
 }
 
-/// The games a side has won, as tally strokes by its candle: four upright, the fifth across.
-pub fn tally(b: &mut Brush, side: u8, wins: u32) {
+/// A flame's light on the table round it: warm, soft, as strong as its lamp is up.
+pub fn glow(b: &mut Brush, at: [f64; 2], size: f32, k: f32) {
+    let (c, s) = (b.px(at), b.l.sq as f32 * b.ppp);
+    b.p.glow(
+        c,
+        c,
+        0.9 * size * s,
+        0.8 * size * s,
+        [1.0, 0.72, 0.3, 0.32 * k],
+    );
+    b.p.glow(
+        c,
+        c,
+        0.3 * size * s,
+        0.25 * size * s,
+        [1.0, 0.85, 0.5, 0.4 * k],
+    );
+}
+
+/// The games a side has won, as tally strokes in ink beside its light (`at`, `size` squares): four
+/// upright, the fifth across.
+pub fn tally(b: &mut Brush, side: u8, at: [f64; 2], size: f64, wins: u32) {
     let wins = wins.min(40);
+    let start = if side == 0 {
+        at
+    } else {
+        [8.0 - at[0], 8.0 - at[1]]
+    };
     for i in 0..wins {
         let gate = i / 5;
         let k = i % 5;
-        let base = [5.3 + gate as f64 * 0.42, -1.6];
+        let base = [
+            start[0] - size * 0.4 - 0.9 - gate as f64 * 0.8,
+            start[1] - size * 0.42,
+        ];
         let (a, c) = if k < 4 {
-            let x = base[0] + k as f64 * 0.08;
-            ([x, base[1]], [x + 0.01, base[1] + 0.3])
+            let x = base[0] + k as f64 * 0.15;
+            ([x, base[1]], [x + 0.02, base[1] + 0.55])
         } else {
             (
-                [base[0] - 0.05, base[1] + 0.05],
-                [base[0] + 0.3, base[1] + 0.25],
+                [base[0] - 0.1, base[1] + 0.08],
+                [base[0] + 0.56, base[1] + 0.45],
             )
         };
         let m = |q: [f64; 2]| {
@@ -361,6 +282,6 @@ pub fn tally(b: &mut Brush, side: u8, wins: u32) {
                 [8.0 - q[0], 8.0 - q[1]]
             }
         };
-        b.line(m(a), m(c), 0.028, grey(INK, 0.95));
+        b.line(m(a), m(c), 0.05, col(INK, 0.95));
     }
 }

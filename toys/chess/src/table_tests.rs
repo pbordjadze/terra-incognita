@@ -123,7 +123,7 @@ fn candles_give_a_side_to_the_toy_and_set_its_strength() {
 #[test]
 fn alone_it_plays_the_opera_game_to_mate_then_again() {
     let mut t = Table::new(Rules::default());
-    run(&mut t, 0.0, 79.0);
+    run(&mut t, 0.0, 55.0);
     assert!(t.alone);
     assert_eq!(
         t.outcome(),
@@ -131,7 +131,7 @@ fn alone_it_plays_the_opera_game_to_mate_then_again() {
         "{}",
         t.game.line()
     );
-    run(&mut t, 79.0, 92.0);
+    run(&mut t, 55.0, 63.0);
     assert!(t.game.moves.len() < 6, "and begins again");
 }
 

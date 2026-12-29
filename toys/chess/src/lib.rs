@@ -11,6 +11,7 @@
 
 pub mod bassoon;
 pub mod cards;
+pub mod cine;
 pub mod engine;
 pub mod game;
 pub mod hands;
@@ -30,7 +31,7 @@ use game::board::*;
 use layout::Layout;
 use sound::{Hit, Sound};
 use stand::{Sprite, Stand};
-use table::{candle_at, choice_at, square_middle, Ev, Place, Table, Who, CHOICES};
+use table::{choice_at, square_middle, Ev, Place, Table, Who, CHOICES};
 use toy_kit::paint::Painter;
 use toy_kit::{Ctx, Haptic, Phase, PointerEvent, Synth};
 
@@ -66,6 +67,8 @@ pub struct Chess {
     /// whether each side's light burned last frame, and when it went out
     lit: [bool; 2],
     out_at: [f64; 2],
+    /// each side's lamp over the table, 0 down to 1 up, turned up and down slowly
+    lamp: [f32; 2],
     tock: bool,
 }
 
@@ -244,10 +247,8 @@ impl Chess {
         for side in [WHITE, BLACK] {
             let si = (side >> 3) as usize;
             let up = if side == WHITE { 1.0 } else { -1.0 };
-            let c = candle_at(side);
-            let base = [c[0], c[1] - up * 0.55];
-            let size = 1.25;
-            let center = [base[0], base[1] + up * size * 0.5];
+            let (center, size) = self.layout.light_at(side);
+            let base = [center[0], center[1] - up * size * 0.5];
             let (cell, top, aside) = if t.who[si] == Who::Toy {
                 let len = [0.22, 0.46, 0.72][t.strength[si].index()];
                 (stand::CANDLE + t.strength[si].index(), 0.16 + len, 0.0)
@@ -256,12 +257,8 @@ impl Chess {
             };
             out.push(self.sprite(cell, center, size, side, 0.0, false));
             let wick = [base[0] + up * aside * size, base[1] + up * top * size];
-            let lit = match (t.ended, t.outcome()) {
-                (Some(_), Some(o)) => o.winner() == Some(side),
-                _ => t.game.side() == side && t.choice.is_none(),
-            };
-            if lit {
-                let f = 0.7;
+            if self.lit[si] {
+                let f = 0.9 * size;
                 let at = [wick[0], wick[1] + up * (f * 0.5 - 0.04 * f)];
                 let k = if self.still {
                     1
@@ -271,22 +268,40 @@ impl Chess {
                 out.push(self.sprite(stand::FLAME + k, at, f, side, 0.0, false));
             } else if self.t - self.out_at[si] < 1.4 {
                 let age = self.t - self.out_at[si];
-                let at = [wick[0], wick[1] + up * (0.35 + 0.35 * age)];
-                out.push(self.sprite(stand::SMOKE, at, 0.7, side, 0.0, false));
+                let at = [wick[0], wick[1] + up * (0.3 + 0.3 * age) * size];
+                out.push(self.sprite(stand::SMOKE, at, 0.55 * size, side, 0.0, false));
             }
         }
     }
 
+    /// Where a side's flame burns, squares (for its glow).
+    fn wick(&self, side: u8) -> [f64; 2] {
+        let si = (side >> 3) as usize;
+        let up = if side == WHITE { 1.0 } else { -1.0 };
+        let (c, size) = self.layout.light_at(side);
+        let (top, aside) = if self.table.who[si] == Who::Toy {
+            (
+                0.16 + [0.22, 0.46, 0.72][self.table.strength[si].index()],
+                0.0,
+            )
+        } else {
+            (0.31, 0.27)
+        };
+        [
+            c[0] + up * aside * size,
+            c[1] - up * size * 0.5 + up * (top + 0.12) * size,
+        ]
+    }
+
     /// The background, the marks and the tallies, painted into the film's scene.
     fn paint(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
+        let wicks = [self.wick(WHITE), self.wick(BLACK)];
         let t = &self.table;
         let mut b = scene::Brush {
             p: &mut self.painter,
             l: &self.layout,
             ppp: self.ppp as f32,
         };
-        scene::bay(&mut b, WHITE);
-        scene::bay(&mut b, BLACK);
         scene::board(&mut b);
         if let Some(m) = t.game.last() {
             scene::last(&mut b, square_middle(m.from), square_middle(m.to));
@@ -303,26 +318,74 @@ impl Chess {
         if let Some(ch) = &t.choice {
             for i in 0..4 {
                 let at = choice_at(ch.to, i);
-                b.disc([at[0] + 0.04, at[1] - 0.05], 0.5, [0.0, 0.0, 0.0, 0.35]);
-                b.disc(at, 0.5, [0.9, 0.9, 0.9, 1.0]);
-                b.ring(at, 0.5, 0.03, [0.08, 0.08, 0.08, 1.0]);
+                b.disc([at[0] + 0.04, at[1] - 0.05], 0.5, [0.1, 0.06, 0.03, 0.35]);
+                b.disc(at, 0.5, [0.95, 0.91, 0.81, 1.0]);
+                b.ring(at, 0.5, 0.03, [0.2, 0.13, 0.09, 1.0]);
             }
         }
         for side in [WHITE, BLACK] {
-            scene::tally(&mut b, side, t.wins[(side >> 3) as usize]);
+            let si = (side >> 3) as usize;
+            if self.lamp[si] > 0.01 {
+                let (_, size) = self.layout.light_at(side);
+                scene::glow(&mut b, wicks[si], size as f32, self.lamp[si]);
+            }
+            let (c, size) = self.layout.light_at(side);
+            scene::tally(&mut b, side, c, size, t.wins[si]);
         }
-        let g = scene::TABLE as f64;
-        self.painter.render(
-            &ctx.gpu,
-            enc,
-            &self.stand.film.scene,
-            self.size,
-            Some([g, g, g, 1.0]),
-        );
+        let bay = self.bay_params();
+        self.stand.lay_bay(&ctx.gpu, enc, &bay);
+        self.painter
+            .render(&ctx.gpu, enc, &self.stand.cine.scene, self.size, None);
     }
 
-    fn track_lights(&mut self) {
+    /// Where the table lies, for the painted background: the screen's pixels to squares, each margin's
+    /// depth, the board's shadow's offset.
+    fn bay_params(&self) -> toy_kit::backdrop::BackdropParams {
+        let ppp = self.ppp;
+        let b0 = self.layout.to_board([0.0, 0.0]);
+        let bx = self.layout.to_board([1.0, 0.0]);
+        let by = self.layout.to_board([0.0, 1.0]);
+        let m = [
+            (bx[0] - b0[0]) / ppp,
+            (by[0] - b0[0]) / ppp,
+            (bx[1] - b0[1]) / ppp,
+            (by[1] - b0[1]) / ppp,
+        ];
+        let s = self.sq_px();
+        toy_kit::backdrop::BackdropParams {
+            time: 0.0,
+            scale: ppp as f32,
+            center: [0.09 * s, 0.12 * s],
+            p: [
+                m[0] as f32,
+                m[1] as f32,
+                m[2] as f32,
+                m[3] as f32,
+                b0[0] as f32,
+                b0[1] as f32,
+                self.layout.margin() as f32,
+                0.0,
+            ],
+        }
+    }
+
+    /// The print's gate and the rostrum's lamps for exposure `d`.
+    fn exposure(&self, d: i64) -> cine::Exposure {
+        let mid = self.px([4.0, 4.0]);
+        let edge = self.px([4.0, -4.0]);
+        let (dx, dy) = (edge[0] - mid[0], edge[1] - mid[1]);
+        let l = dx.hypot(dy).max(1e-3);
+        cine::Exposure {
+            gate: self.gate(d),
+            lamps: [self.lamp[0], self.lamp[1], mid[0], mid[1]],
+            way: [dx / l, dy / l, 4.0 * self.sq_px(), 0.0],
+        }
+    }
+
+    fn track_lights(&mut self, dt: f64) {
         let t = &self.table;
+        // the lamps take about half a second to turn up or down (never a flash)
+        let k = (1.0 - (-dt.clamp(0.0, 1.0) / 0.25).exp()) as f32;
         for side in [WHITE, BLACK] {
             let si = (side >> 3) as usize;
             let lit = match (t.ended, t.outcome()) {
@@ -333,6 +396,8 @@ impl Chess {
                 self.out_at[si] = self.t;
             }
             self.lit[si] = lit;
+            let want = if lit { 1.0 } else { 0.0 };
+            self.lamp[si] += (want - self.lamp[si]) * k;
         }
     }
 
@@ -342,10 +407,8 @@ impl Chess {
         match e.phase {
             Phase::Down => {
                 for side in [WHITE, BLACK] {
-                    let c = candle_at(side);
-                    let up = if side == WHITE { 1.0 } else { -1.0 };
-                    let mid = [c[0], c[1] + up * 0.1];
-                    if (b[0] - mid[0]).abs() < 0.6 && (b[1] - mid[1]).abs() < 0.75 {
+                    let (c, size) = self.layout.light_at(side);
+                    if (b[0] - c[0]).abs() < size * 0.4 && (b[1] - c[1]).abs() < size * 0.5 {
                         self.table.candle(side, e.t);
                         return;
                     }
@@ -363,6 +426,7 @@ impl Chess {
     }
 
     fn update_at(&mut self, ctx: &mut Ctx, t: f64) {
+        let dt = t - self.t;
         self.t = t;
         self.table.update(t, SLICE_NODES);
         let want = (t * MOVES_HZ).floor() as i64;
@@ -374,7 +438,7 @@ impl Chess {
             }
             self.step = want;
         }
-        self.track_lights();
+        self.track_lights(dt);
         self.hear(ctx);
     }
 

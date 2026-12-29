@@ -4,37 +4,42 @@
 //! hands to their cheeks; the bishops stand in low mitres with croziers; the knights ride small stout
 //! horses with spear and shield; the rooks are warders, here all four berserkers biting the tops of their
 //! shields; the pawns are plain slabs. White's are the ivory; Black's are stained, as some pieces were red
-//! when found (on black-and-white film, a deep grey).
+//! when found (cinnabar red).
 
 use crate::game::board::*;
 use crate::pen::*;
 
-/// A side's greys: the card, its shading washes, the pen.
+/// A side's colours: the card, its shading washes, the pen.
 #[derive(Clone, Copy)]
 pub struct Palette {
-    pub card: f32,
-    pub shade: f32,
-    pub deep: f32,
-    pub ink: f32,
+    pub card: C,
+    pub shade: C,
+    pub deep: C,
+    pub ink: C,
     /// the eyes' whites, a highlight
-    pub light: f32,
+    pub light: C,
 }
 
+/// White's pieces: walrus ivory, yellowed with age, drawn in a brown-black ink.
 pub const IVORY: Palette = Palette {
-    card: 0.93,
-    shade: 0.78,
-    deep: 0.62,
-    ink: 0.05,
-    light: 1.0,
+    card: [0.96, 0.91, 0.78],
+    shade: [0.86, 0.77, 0.60],
+    deep: [0.69, 0.58, 0.42],
+    ink: [0.15, 0.10, 0.07],
+    light: [1.0, 0.99, 0.94],
 };
 
+/// Black's pieces: the ivory stained red with cinnabar, as some of the pieces were when found (SOURCES.md).
 pub const STAINED: Palette = Palette {
-    card: 0.40,
-    shade: 0.31,
-    deep: 0.22,
-    ink: 0.03,
-    light: 0.80,
+    card: [0.76, 0.26, 0.17],
+    shade: [0.60, 0.17, 0.11],
+    deep: [0.44, 0.11, 0.07],
+    ink: [0.12, 0.04, 0.03],
+    light: [0.97, 0.88, 0.72],
 };
+
+/// The card the pieces are painted on, showing in the margin the scissors leave.
+pub const CARD_STOCK: C = [0.97, 0.95, 0.89];
 
 /// The pen's weights: outline, inner lines, fine marks.
 const OUT: f32 = 0.022;
@@ -217,6 +222,32 @@ fn crown(s: &mut Sheet, p: Palette, y: f32, w: f32) {
     }
 }
 
+/// The king's crown, taller than the queen's: a band and three tall points, each tipped with a ball, the
+/// middle one highest, so that even small his head stands above hers.
+fn king_crown(s: &mut Sheet, p: Palette) {
+    let y = 0.83;
+    let w = 0.13;
+    let pts = vec![
+        [-w, y],
+        [w, y],
+        [w * 1.05, y + 0.1],
+        [w * 0.55, y + 0.055],
+        [0.0, y + 0.14],
+        [-w * 0.55, y + 0.055],
+        [-w * 1.05, y + 0.1],
+    ];
+    s.shape(&pts, p.shade, p.ink, MID);
+    s.line(&[[-w, y + 0.03], [w, y + 0.03]], FINE, p.ink);
+    for (x, t) in [(-w * 1.05, 0.1), (0.0, 0.14), (w * 1.05, 0.1)] {
+        s.shape(
+            &ellipse([x, y + t + 0.012], [0.022, 0.022], 12),
+            p.deep,
+            p.ink,
+            FINE,
+        );
+    }
+}
+
 fn king(s: &mut Sheet, p: Palette) {
     throne(s, p);
     robe(s, p, 1.0);
@@ -237,7 +268,7 @@ fn king(s: &mut Sheet, p: Palette) {
         s.line(&[[x, 0.67], [x * 0.7, 0.56]], FINE, p.ink);
     }
     face(s, c, r, p, false);
-    crown(s, p, 0.83, 0.12);
+    king_crown(s, p);
     // the sword across his knees, held at the hilt in his right hand
     let blade = vec![
         [-0.38, 0.415],
@@ -372,17 +403,19 @@ fn bishop(s: &mut Sheet, p: Palette) {
     let c = [0.0, 0.74];
     let r = [0.11, 0.115];
     face(s, c, r, p, false);
-    // the low mitre, one peak to the front, its bands
+    // the mitre, its two peaks rising to either side of the cleft, as a bishop's mitre is known
     let mitre = vec![
         [-0.12, 0.83],
         [0.12, 0.83],
-        [0.1, 0.9],
-        [0.0, 0.99],
-        [-0.1, 0.9],
+        [0.13, 0.9],
+        [0.07, 1.0],
+        [0.0, 0.92],
+        [-0.07, 1.0],
+        [-0.13, 0.9],
     ];
     s.shape(&mitre, p.light, p.ink, MID);
-    s.line(&[[0.0, 0.83], [0.0, 0.98]], MID, p.ink);
-    s.line(&[[-0.115, 0.855], [0.115, 0.855]], FINE, p.ink);
+    s.line(&[[0.0, 0.84], [0.0, 0.91]], MID, p.ink);
+    s.line(&[[-0.12, 0.855], [0.12, 0.855]], FINE, p.ink);
     // the crozier in his right hand: the staff, its crook curling at the top
     s.pen(&[[0.3, 0.04], [0.3, 0.86]], &[0.03], p.deep, true);
     s.line(&[[0.284, 0.05], [0.285, 0.85]], FINE, p.ink);
@@ -391,8 +424,8 @@ fn bishop(s: &mut Sheet, p: Palette) {
     for i in 0..=40 {
         let t = i as f32 / 40.0;
         let a = std::f32::consts::PI * (1.0 - 2.2 * t);
-        let rr = 0.08 * (1.0 - 0.55 * t);
-        crook.push([0.3 - rr * a.cos(), 0.9 + rr * a.sin()]);
+        let rr = 0.11 * (1.0 - 0.6 * t);
+        crook.push([0.3 - rr * a.cos(), 0.86 + rr * a.sin()]);
     }
     s.pen(&crook, &[0.03, 0.026, 0.02], p.deep, true);
     s.line(&crook, FINE, p.ink);
@@ -672,8 +705,8 @@ fn pawn(s: &mut Sheet, p: Palette) {
     );
 }
 
-/// Draws a piece's card: (grey, alpha) for each pixel of an `n`-pixel square.
-pub fn draw(piece: u8, n: usize) -> (Vec<f32>, Vec<f32>) {
+/// Draws a piece's card: (colour, alpha) for each pixel of an `n`-pixel square.
+pub fn draw(piece: u8, n: usize) -> (Vec<C>, Vec<f32>) {
     let p = if colour(piece) == WHITE {
         IVORY
     } else {
@@ -689,12 +722,12 @@ pub fn draw(piece: u8, n: usize) -> (Vec<f32>, Vec<f32>) {
         _ => pawn(&mut s, p),
     }
     let alpha = s.cut(n as f32 * 0.012);
-    // the card's margin outside the outline: the card's own colour
+    // the card's margin outside the outline: the white card it was painted on
     let tone = s
         .tone
         .iter()
         .zip(&s.body)
-        .map(|(&t, &b)| if b > 0.01 { t } else { p.card })
+        .map(|(&t, &b)| if b > 0.01 { t } else { CARD_STOCK })
         .collect();
     (tone, alpha)
 }

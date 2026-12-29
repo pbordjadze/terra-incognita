@@ -30,6 +30,7 @@ impl Toy for Chess {
             on: [true; 3],
             lit: [false; 2],
             out_at: [-10.0; 2],
+            lamp: [0.0, 0.0],
             tock: false,
         })
     }
@@ -62,7 +63,7 @@ impl Toy for Chess {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        let Some(d) = self.stand.film.next(&ctx.gpu, target, self.t) else {
+        let Some(d) = self.stand.cine.next(&ctx.gpu, target, self.t) else {
             return;
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -72,9 +73,9 @@ impl Toy for Chess {
         } else {
             self.stand.lay(&[]);
         }
-        let gate = self.gate(d);
-        self.stand.expose(&ctx.gpu, &mut enc, d, gate);
-        self.stand.film.film(&mut enc, target);
+        let e = self.exposure(d);
+        self.stand.expose(&ctx.gpu, &mut enc, d, &e);
+        self.stand.cine.show(&mut enc, target);
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
@@ -111,7 +112,7 @@ impl Toy for Chess {
             out.push((name(s), self.layout.to_screen(square_middle(s))));
         }
         for (side, n) in [(WHITE, "white"), (BLACK, "black")] {
-            let c = crate::table::candle_at(side);
+            let (c, _) = self.layout.light_at(side);
             out.push((format!("{n}-light"), self.layout.to_screen(c)));
         }
         out

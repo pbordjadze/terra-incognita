@@ -1,11 +1,13 @@
 //! The animation table and its camera. The cards (`cards.rs`) are drawn and cut out once, a few each frame
 //! while the toy warms, into one sheet (the atlas); each exposure lays the background (`scene.rs`, painted
 //! with the kit's painter) and then every card where it lies, its thin shadow under the lamps, a card held
-//! up off the table throwing a longer one; and the camera shoots it onto black-and-white 16 mm and prints
-//! it (`print.wgsl` on `toy_kit::film`).
+//! up off the table throwing a longer one; and the camera shoots it onto colour 16 mm and prints it
+//! (`cine.rs`, `print.wgsl`). The painted background under them (`bay.wgsl`) is painted once for the
+//! screen's size and laid under the camera again each exposure.
 
 use crate::cards;
-use toy_kit::film::Film;
+use crate::cine::{Cine, Exposure};
+use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::Gpu;
 use wgpu::util::DeviceExt;
 
@@ -35,6 +37,8 @@ pub struct Vert {
     uv: [f32; 2],
     /// mode (0 card, 1 shadow), strength, brightness, the shadow's blur (uv)
     k: [f32; 4],
+    /// toward the lamp on the sheet (uv): how far the card's face is seen from its cut edge
+    e: [f32; 2],
 }
 
 /// One card to lay: its cell, its middle (px), its size (px, the cell's square), its turn (radians,
@@ -65,21 +69,33 @@ pub struct Stand {
     bind: Option<wgpu::BindGroup>,
     cutting: Option<Cutting>,
     verts: Vec<Vert>,
-    pub film: Film,
+    pub cine: Cine,
+    bay: Backdrop,
+    /// the painted background at the screen's size, once painted
+    bg: Option<wgpu::Texture>,
+    bg_painted: bool,
     size: [u32; 2],
 }
 
-fn film(gpu: &Gpu, size: [u32; 2]) -> Film {
-    // one cell a pixel: the grain is the film's, the screen's own resolution
-    let short = size[0].min(size[1]).max(1) as f32;
-    Film::new(
-        gpu,
-        "chess print",
-        include_str!("print.wgsl"),
-        short,
-        HZ,
-        size,
-    )
+fn cine(gpu: &Gpu, size: [u32; 2]) -> Cine {
+    Cine::new(gpu, "chess print", include_str!("print.wgsl"), HZ, size)
+}
+
+fn bg_texture(gpu: &Gpu, size: [u32; 2]) -> wgpu::Texture {
+    gpu.texture(&wgpu::TextureDescriptor {
+        label: Some("chess bay"),
+        size: wgpu::Extent3d {
+            width: size[0].max(1),
+            height: size[1].max(1),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: gpu.format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    })
 }
 
 impl Stand {
@@ -128,7 +144,7 @@ impl Stand {
             bind_group_layouts: &[Some(&layout)],
             immediate_size: 0,
         });
-        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4];
+        let attrs = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x2];
         let pipe = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("stand"),
             layout: Some(&pl),
@@ -171,10 +187,13 @@ impl Stand {
             bind: None,
             cutting: Some(Cutting {
                 next: 0,
-                pixels: vec![0; COLS * CELL * ROWS * CELL * 2],
+                pixels: vec![0; COLS * CELL * ROWS * CELL * 4],
             }),
             verts: Vec::with_capacity(6 * 80),
-            film: film(gpu, size),
+            cine: cine(gpu, size),
+            bay: Backdrop::new(gpu, "chess bay", include_str!("bay.wgsl")),
+            bg: None,
+            bg_painted: false,
             size,
         }
     }
@@ -195,10 +214,13 @@ impl Stand {
                 let w = COLS * CELL;
                 for y in 0..CELL {
                     for x in 0..CELL {
-                        let o = ((cy + y) * w + cx + x) * 2;
-                        c.pixels[o] = (tone[y * CELL + x].clamp(0.0, 1.0) * 255.0).round() as u8;
-                        c.pixels[o + 1] =
-                            (alpha[y * CELL + x].clamp(0.0, 1.0) * 255.0).round() as u8;
+                        let o = ((cy + y) * w + cx + x) * 4;
+                        let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+                        let rgb = tone[y * CELL + x];
+                        c.pixels[o] = q(rgb[0]);
+                        c.pixels[o + 1] = q(rgb[1]);
+                        c.pixels[o + 2] = q(rgb[2]);
+                        c.pixels[o + 3] = q(alpha[y * CELL + x]);
                     }
                 }
                 c.next += 1;
@@ -208,7 +230,8 @@ impl Stand {
             self.cutting = None;
             self.upload(gpu, &pixels);
         }
-        self.film.ready()
+        let bay = self.bay.ready();
+        self.cine.ready() && bay
     }
 
     fn upload(&mut self, gpu: &Gpu, pixels: &[u8]) {
@@ -225,7 +248,7 @@ impl Stand {
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rg8Unorm,
+                format: wgpu::TextureFormat::Rgba8Unorm,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             },
@@ -255,10 +278,33 @@ impl Stand {
 
     pub fn resize(&mut self, gpu: &Gpu, size: [u32; 2]) {
         if size != self.size {
-            self.film = film(gpu, size);
+            self.cine = cine(gpu, size);
             self.size = size;
+            self.bg = None;
         }
-        self.film.drawn = None;
+        self.bg_painted = false;
+        self.cine.drawn = None;
+    }
+
+    /// The painted background laid under the camera: painted first if the screen is new (`p`: where the
+    /// table lies, `bay.wgsl`).
+    pub fn lay_bay(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, p: &BackdropParams) {
+        let size = self.size;
+        let bg = self.bg.get_or_insert_with(|| bg_texture(gpu, size));
+        if !self.bg_painted {
+            let view = bg.create_view(&Default::default());
+            self.bay.render(gpu, enc, &view, size, p);
+            self.bg_painted = true;
+        }
+        enc.copy_texture_to_texture(
+            bg.as_image_copy(),
+            self.cine.scene_texture().as_image_copy(),
+            wgpu::Extent3d {
+                width: size[0].max(1),
+                height: size[1].max(1),
+                depth_or_array_layers: 1,
+            },
+        );
     }
 
     /// The quads of the cards to lay this exposure, shadows first.
@@ -288,10 +334,18 @@ impl Stand {
         } else {
             [0.0, 1.0, s.bright, 0.0]
         };
+        // the lamp is up and to the left of the screen: on the sheet, that way turned back by the card's turn
+        let edge = 0.012 * cw;
+        let (lx, ly) = (-0.6f32, -0.8f32);
+        let e = [
+            (lx * c + ly * sn) * edge,
+            (-lx * sn + ly * c) * edge * cw / ch,
+        ];
         let v = |x: f32, y: f32, u: f32, w: f32| Vert {
             pos: corner(x, y),
             uv: [u0 + u * cw, v0 + w * ch],
             k,
+            e,
         };
         let q = [
             v(-h, -h, 0.0, 0.0),
@@ -309,9 +363,9 @@ impl Stand {
         self.bind.is_some()
     }
 
-    /// Exposure `d`: the background the painter drew into the film's scene, the cards laid on it, shot
-    /// and printed, then shown on `out`. `gate`: the print's weave, flicker and scratch (`print.wgsl`).
-    pub fn expose(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, d: i64, gate: [f32; 4]) {
+    /// Exposure `d`: the background laid and painted on in the film's scene, the cards laid on it, shot
+    /// and printed. `e`: the print's gate and lamps (`print.wgsl`).
+    pub fn expose(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, d: i64, e: &Exposure) {
         let size = [self.size[0] as f32, self.size[1] as f32];
         gpu.queue.write_buffer(
             &self.ubuf,
@@ -329,7 +383,7 @@ impl Stand {
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("cards"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.film.scene,
+                    view: &self.cine.scene,
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
@@ -347,6 +401,6 @@ impl Stand {
             rp.set_vertex_buffer(0, vb.slice(..));
             rp.draw(0..self.verts.len() as u32, 0..1);
         }
-        self.film.read(gpu, enc, d, gate);
+        self.cine.print(gpu, enc, d, e);
     }
 }

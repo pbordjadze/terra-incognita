@@ -7,11 +7,13 @@
 //! Shapes are in the figure's own units: x from -0.5 to 0.5 across, y from 0 (its foot) to 1 up.
 
 pub type P = [f32; 2];
+/// A colour on the card (display RGB, 0 to 1).
+pub type C = [f32; 3];
 
 pub struct Sheet {
     pub n: usize,
-    /// the grey drawn at each pixel (0 black, 1 white), rows from the top
-    pub tone: Vec<f32>,
+    /// the colour drawn at each pixel, rows from the top
+    pub tone: Vec<C>,
     /// how much of the figure covers each pixel (0 to 1): the card is cut round it
     pub body: Vec<f32>,
     /// a pen's coverage for the stroke being drawn (reused)
@@ -28,8 +30,8 @@ fn px(n: usize, p: P) -> [f32; 2] {
 }
 
 impl Sheet {
-    /// A sheet of card of grey `card`.
-    pub fn new(n: usize, card: f32) -> Sheet {
+    /// A sheet of card of colour `card`.
+    pub fn new(n: usize, card: C) -> Sheet {
         Sheet {
             n,
             tone: vec![card; n * n],
@@ -40,11 +42,13 @@ impl Sheet {
 
     /// Lays `cover` (0 to 1 per pixel, in `scratch`) on the sheet in `tone`; `body`: it is part of the
     /// figure the card is cut round.
-    fn lay(&mut self, tone: f32, body: bool) {
+    fn lay(&mut self, tone: C, body: bool) {
         for i in 0..self.n * self.n {
             let a = self.scratch[i];
             if a > 0.0 {
-                self.tone[i] += (tone - self.tone[i]) * a;
+                for (c, &v) in self.tone[i].iter_mut().zip(&tone) {
+                    *c += (v - *c) * a;
+                }
                 if body {
                     self.body[i] = self.body[i].max(a);
                 }
@@ -55,7 +59,7 @@ impl Sheet {
 
     /// Fills a closed polygon (even-odd) with `tone`, antialiased: four scanlines a pixel, each span's
     /// ends covered by the fraction of the pixel they reach.
-    pub fn fill(&mut self, poly: &[P], tone: f32, body: bool) {
+    pub fn fill(&mut self, poly: &[P], tone: C, body: bool) {
         if poly.len() < 3 {
             return;
         }
@@ -113,7 +117,7 @@ impl Sheet {
 
     /// A pen line through `pts`, its width (figure units) at each point, in `tone`. A nib's line: round
     /// ends, its weight swelling and thinning as the points say.
-    pub fn pen(&mut self, pts: &[P], widths: &[f32], tone: f32, body: bool) {
+    pub fn pen(&mut self, pts: &[P], widths: &[f32], tone: C, body: bool) {
         let n = self.n;
         let s = n as f32;
         for i in 0..pts.len().saturating_sub(1) {
@@ -144,13 +148,13 @@ impl Sheet {
     }
 
     /// A pen line of one width.
-    pub fn line(&mut self, pts: &[P], w: f32, tone: f32) {
+    pub fn line(&mut self, pts: &[P], w: f32, tone: C) {
         self.pen(pts, &[w], tone, false);
     }
 
     /// Hatching over a shape: parallel pen strokes `gap` apart at `angle` (radians), clipped to the
     /// polygon, as a pen shades.
-    pub fn hatch(&mut self, poly: &[P], angle: f32, gap: f32, tone: f32) {
+    pub fn hatch(&mut self, poly: &[P], angle: f32, gap: f32, tone: C) {
         let (c, sn) = (angle.cos(), angle.sin());
         let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         for q in poly {
@@ -186,7 +190,7 @@ impl Sheet {
     }
 
     /// The figure's outline drawn in pen round a filled shape: the fill, then the line round it.
-    pub fn shape(&mut self, poly: &[P], tone: f32, ink: f32, w: f32) {
+    pub fn shape(&mut self, poly: &[P], tone: C, ink: C, w: f32) {
         self.fill(poly, tone, true);
         let mut ring: Vec<P> = poly.to_vec();
         ring.push(poly[0]);

@@ -3,6 +3,30 @@
 //! out, and a person's lamp.
 
 use crate::cards::{Palette, IVORY};
+
+/// Iron, for the candle's dish and the lamp.
+const IRON: Palette = Palette {
+    card: [0.55, 0.52, 0.49],
+    shade: [0.42, 0.40, 0.38],
+    deep: [0.30, 0.28, 0.27],
+    ink: [0.08, 0.07, 0.07],
+    light: [0.80, 0.77, 0.72],
+};
+
+/// The candle's tallow and its iron pricket.
+const CANDLE: Palette = Palette {
+    card: IVORY.card,
+    light: IVORY.light,
+    shade: IRON.shade,
+    deep: IRON.deep,
+    ink: IVORY.ink,
+};
+
+/// A flame's colours: its yellow, its orange edge, the white heart, the blue root.
+const FLAME_YELLOW: C = [1.0, 0.84, 0.40];
+const FLAME_EDGE: C = [0.80, 0.36, 0.08];
+const FLAME_HEART: C = [1.0, 0.98, 0.86];
+const FLAME_ROOT: C = [0.30, 0.30, 0.52];
 use crate::pen::*;
 
 const OUT: f32 = 0.022;
@@ -72,7 +96,7 @@ fn flame(s: &mut Sheet, lean: f32, tall: f32) {
         let y = 0.04 + t * tall;
         f.push([-0.1 * shape(t) / peak + lean * t * t, y]);
     }
-    s.shape(&f, 1.0, 0.1, MID);
+    s.shape(&f, FLAME_YELLOW, FLAME_EDGE, MID);
     let inner: Vec<P> = f
         .iter()
         .map(|q| [q[0] * 0.45, 0.04 + (q[1] - 0.04) * 0.55])
@@ -80,10 +104,11 @@ fn flame(s: &mut Sheet, lean: f32, tall: f32) {
     s.pen(
         &[inner.clone(), vec![inner[0]]].concat(),
         &[FINE],
-        0.35,
+        [0.98, 0.66, 0.22],
         false,
     );
-    s.fill(&ellipse([0.0, 0.07], [0.025, 0.04], 12), 0.2, false);
+    s.fill(&inner, FLAME_HEART, false);
+    s.fill(&ellipse([0.0, 0.07], [0.025, 0.04], 12), FLAME_ROOT, false);
 }
 
 /// A wisp of smoke from a candle put out.
@@ -93,7 +118,7 @@ fn smoke(s: &mut Sheet) {
         let t = i as f32 / 40.0;
         w.push([0.06 * (t * 9.0).sin() * t, 0.02 + t * 0.6]);
     }
-    s.pen(&w, &[0.035, 0.05, 0.02], 0.55, true);
+    s.pen(&w, &[0.035, 0.05, 0.02], [0.66, 0.64, 0.62], true);
 }
 
 /// An iron pan lamp of the crusie kind (pans of iron or brass that burned fish oil on a wick of twisted
@@ -134,11 +159,11 @@ fn lamp(s: &mut Sheet, p: Palette) {
 
 /// The other cards on the table: candles of three lengths (0 to 2), three flames (3 to 5), smoke (6),
 /// the lamp (7).
-pub fn draw_other(i: usize, n: usize) -> (Vec<f32>, Vec<f32>) {
-    let mut s = Sheet::new(n, IVORY.card);
+pub fn draw_other(i: usize, n: usize) -> (Vec<C>, Vec<f32>) {
+    let mut s = Sheet::new(n, crate::cards::CARD_STOCK);
     match i {
-        0..=2 => candle(&mut s, IVORY, [0.22, 0.46, 0.72][i]),
-        7 => lamp(&mut s, IVORY),
+        0..=2 => candle(&mut s, CANDLE, [0.22, 0.46, 0.72][i]),
+        7 => lamp(&mut s, IRON),
         3..=5 => flame(&mut s, [-0.15, 0.0, 0.18][i - 3], [0.3, 0.36, 0.32][i - 3]),
         _ => smoke(&mut s),
     }
