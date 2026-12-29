@@ -32,6 +32,8 @@ pub enum Hit {
     Knock { pan: f32 },
     /// water closing over something
     Glug { vel: f32 },
+    /// a drop leaping off the water, its pitch flying up: a sweet step's own sound
+    Plip { vel: f32, pan: f32 },
 }
 
 const MAX_HITS: usize = 64;
@@ -127,6 +129,8 @@ struct Splash {
     hz: f32,
     /// a glug: a falling tone with it
     glug: f32,
+    /// a plip: a rising tone, and no noise
+    plip: f32,
     ph: f32,
 }
 
@@ -160,7 +164,7 @@ impl Voice {
             pink: Pink::default(),
             creek: OnePole::default(),
             buzz: OnePole::default(),
-            track: Track::new(7000.0, 0.004),
+            track: Track::new(5200.0, 0.0012),
             level: 1.0,
         }
     }
@@ -227,6 +231,14 @@ impl Voice {
                     glug: 1.0,
                     ..Splash::default()
                 }),
+                Hit::Plip { vel, pan } => self.splash(Splash {
+                    left: 0.07,
+                    vel: 0.5 * vel,
+                    pan,
+                    hz: 3000.0,
+                    plip: 1.0,
+                    ..Splash::default()
+                }),
             }
         }
         self.pending.clear();
@@ -273,7 +285,13 @@ impl Voice {
             let band = lo - s.hp.low(lo, s.hz * 0.3, rate);
             let env = (s.left * 40.0).min(1.0);
             let mut x = band * s.vel * env * 2.0;
-            if s.glug > 0.0 {
+            if s.plip > 0.0 {
+                // a drop's note: up from 700 Hz to near 2 kHz in its first moments, ringing off
+                let a = 1.0 - s.left / 0.07;
+                let f = 700.0 + 1300.0 * (a * 3.0).min(1.0);
+                s.ph = (s.ph + f * dt).fract();
+                x = (s.ph * TAU).sin() * s.vel * (1.0 - a).powi(2) + band * 0.15 * s.vel * env;
+            } else if s.glug > 0.0 {
                 // a falling tone, and a pop of a bubble near the end
                 let f = 140.0 + 520.0 * (s.left / 0.28).powi(2);
                 s.ph = (s.ph + f * dt).fract();

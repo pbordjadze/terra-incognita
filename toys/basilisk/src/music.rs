@@ -44,7 +44,18 @@ impl Music {
                         pan: pan(foot),
                     });
                 }
-                Event::Caught { .. } => sound.hit(Hit::Glug { vel: 0.8 }),
+                Event::Caught { foot } => {
+                    // the water holds the foot: a glug, and the player's mallets land on a sour pair
+                    sound.hit(Hit::Glug { vel: 0.9 });
+                    for n in [-13, -12] {
+                        sound.hit(Hit::Bar {
+                            freq: hz(n),
+                            vel: 0.7,
+                            pan: pan(foot),
+                            after: 0.0,
+                        });
+                    }
+                }
                 Event::Sink { .. } => {
                     sound.hit(Hit::Glug { vel: 1.3 });
                     // the melody runs down to the tonic
@@ -89,7 +100,25 @@ impl Music {
             sound.hit(Hit::Knock { pan: pan(foot) });
             return;
         }
-        let vel = if q == Quality::Sweet { 0.95 } else { 0.6 };
+        let vel = if q == Quality::Sweet { 1.0 } else { 0.55 };
+        if q == Quality::Sweet {
+            // a sweet step's own sound, at once: a drop leaping off the water
+            sound.hit(Hit::Plip {
+                vel: 0.9 + 0.02 * streak.min(10) as f32,
+                pan: pan(foot),
+            });
+        }
+        if q == Quality::Sweet && streak > 0 && streak % 5 == 0 {
+            // every fifth sweet step in a row, the melody player strikes the top bars, an octave up
+            for (i, d) in [7, 9, 11].iter().enumerate() {
+                sound.hit(Hit::Bar {
+                    freq: hz(degree(d + (streak / 5 % 3) as i32)),
+                    vel: 0.7,
+                    pan: 0.3,
+                    after: 0.05 * i as f32,
+                });
+            }
+        }
         if foot == 0 {
             // the bass: root, then fifth, an octave below the tonic
             let fifth = (self.steps / 2) % 2 == 1;
