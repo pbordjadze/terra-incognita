@@ -51,6 +51,8 @@ const FILL: (f64, f64) = (4.6, 7.4);
 const WON: (f64, f64, f64) = (6.6, 10.0, 13.5);
 /// Two taps on one side closer than this are one touch reported twice; every other finger counts.
 const TAP_GAP: f64 = 0.04;
+/// Seconds after a seat's last touch that it still counts as playing.
+const IDLE: f64 = 40.0;
 /// How near a finger must come to a rival dancer to butt her (points; at least a bee and a third).
 const REACH: f64 = 30.0;
 
@@ -81,6 +83,8 @@ pub struct Swarm {
     /// the combs the ground shows (each box's score once its comb has filled), and the winner it shows
     shown: [u32; SITES],
     shown_winner: Option<usize>,
+    /// the seats the ground shows faint: nobody has touched there lately while someone else has
+    shown_idle: [bool; SITES],
 }
 
 const GROUND: &str = include_str!("ground.wgsl");
@@ -252,7 +256,11 @@ impl Swarm {
                 self.new_swarm(14.0);
             }
         }
-        // the combs and the winner the ground shows, as they come in
+        self.show();
+    }
+
+    /// The combs, the winner and the idle seats the ground shows, as they come in.
+    fn show(&mut self) {
         let mut shown = self.shown;
         let since = self.flown();
         for (i, s) in self.game.scores().iter().enumerate().take(SITES) {
@@ -269,9 +277,18 @@ impl Swarm {
             } if for_s >= WON.0 => Some(w),
             _ => None,
         };
-        if shown != self.shown || winner != self.shown_winner {
+        // who is playing: a seat touched in the last while; when anyone is, the others' things go faint
+        let t = self.t;
+        let playing = self.last_tap.map(|l| l >= 0.0 && t - l < IDLE);
+        let anyone = playing.iter().any(|p| *p);
+        let idle = playing.map(|p| anyone && !p);
+        if let (Some(w), None) = (winner, self.shown_winner) {
+            self.sound.hit(sound::Hit::Won { site: w });
+        }
+        if shown != self.shown || winner != self.shown_winner || idle != self.shown_idle {
             self.shown = shown;
             self.shown_winner = winner;
+            self.shown_idle = idle;
             self.ground_dirty = true;
         }
     }
@@ -339,7 +356,14 @@ impl Swarm {
     fn paint_ground(&mut self, ctx: &mut Ctx) {
         {
             let mut b = brush::Brush::new(&mut self.wax, &mut self.ink, self.ppp, 31);
-            ground::paint(&mut b, &self.layout, &self.shown, self.shown_winner, 31);
+            ground::paint(
+                &mut b,
+                &self.layout,
+                &self.shown,
+                self.shown_winner,
+                &self.shown_idle,
+                31,
+            );
         }
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let clear = Some([0.0, 0.0, 0.0, 0.0]);
@@ -482,6 +506,7 @@ impl Toy for Swarm {
             next_gull: 6.0,
             shown: [0; SITES],
             shown_winner: None,
+            shown_idle: [false; SITES],
         };
         s.bind(ctx);
         // it opens with the choosing well under way: scouts dancing, the boxes filling
@@ -676,7 +701,7 @@ impl Toy for Swarm {
             Exhibit::sound(
                 "Moonbird's soundtrack",
                 "Mark and Ray Hubley, recorded by their parents",
-                "Two boys' own play at bedtime, taped and edited into the film. Here the swarm itself is the recording, on the same kind of tape.",
+                "Their film's sound is their two sons at play, taped at bedtime. Here the swarm makes the sound: wings, waggle buzzes and piping, taped the way theirs was.",
             )
             .see(
                 "Read about it at Skwigly",

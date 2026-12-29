@@ -37,8 +37,16 @@ fn on_shore(l: &Layout, a: f64, inset: f64, sd: f64) -> [f64; 2] {
 }
 
 /// The background. `scores` are the combs each box has filled; `winner`, when a match is just won: the
-/// winner's things rubbed as hard as ever, everyone else's lightly, so the ink darkens them.
-pub fn paint(b: &mut Brush, l: &Layout, scores: &[u32], winner: Option<usize>, seed: u64) {
+/// winner's things rubbed as hard as ever, everyone else's lightly, so the ink darkens them; `idle`, the
+/// seats nobody is playing, rubbed lightly too, so the table sees whose boxes are in play.
+pub fn paint(
+    b: &mut Brush,
+    l: &Layout,
+    scores: &[u32],
+    winner: Option<usize>,
+    idle: &[bool],
+    seed: u64,
+) {
     let sd = (seed % 97) as f64 * 0.37;
     sea(b, l, sd);
     land(b, l, sd);
@@ -47,6 +55,7 @@ pub fn paint(b: &mut Brush, l: &Layout, scores: &[u32], winner: Option<usize>, s
     for (i, n) in l.nests.iter().enumerate() {
         b.press = match winner {
             Some(w) if w != i => 0.3,
+            _ if idle.get(i).copied().unwrap_or(false) => 0.4,
             _ => 1.0,
         };
         territory(b, l, n, i, sd);
@@ -215,7 +224,7 @@ fn near_swarm(l: &Layout, p: [f64; 2], k: f64) -> bool {
 /// grass blown one way.
 fn heath(b: &mut Brush, l: &Layout, sd: f64) {
     let [w, h] = l.size;
-    let n = ((w * h) / 2400.0) as usize;
+    let n = ((w * h) / 3600.0) as usize;
     for _ in 0..n {
         let p = [b.rng.unit() * w, b.rng.unit() * h];
         if inside(l, p, sd) < 22.0 || near_swarm(l, p, 1.25) {
@@ -224,7 +233,7 @@ fn heath(b: &mut Brush, l: &Layout, sd: f64) {
         let a = -1.1 + b.rng.signed() * 0.3;
         let len = 6.0 + b.rng.unit() * 9.0;
         let d = [a.cos() * len, a.sin() * len];
-        let across = [-a.sin() * 2.6, a.cos() * 2.6];
+        let across = [-a.sin() * 3.6, a.cos() * 3.6];
         let k = 3 + b.rng.below(3);
         b.crayon = if b.rng.unit() < 0.7 {
             crayon::GREENS[1]
@@ -234,8 +243,9 @@ fn heath(b: &mut Brush, l: &Layout, sd: f64) {
         for j in 0..k {
             let o = j as f64 - k as f64 * 0.5;
             let q = [p[0] + across[0] * o, p[1] + across[1] * o];
-            let r = 0.6 + b.rng.unit() * 0.3;
-            b.rub(q, [q[0] + d[0], q[1] + d[1]], r, 0.8);
+            // pressed hard: a waxy line the ink runs off and pools beside
+            let r = 1.1 + b.rng.unit() * 0.6;
+            b.rub(q, [q[0] + d[0], q[1] + d[1]], r, 0.92);
         }
     }
 }

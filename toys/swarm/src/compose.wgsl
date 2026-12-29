@@ -25,8 +25,9 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
   let q = p / ppp;
   let h = tooth(q, u.p0.y);
   let wx = textureSample(t1, samp, uv);
-  let wax = wx.a;
-  let crayon = wx.rgb / max(wax, 0.001);
+  // a hard stroke's wax is solid: the tooth shows only where the hand pressed lightly
+  let wax = clamp(wx.a * 1.3, 0.0, 1.2);
+  let crayon = wx.rgb / max(wx.a, 0.001);
   let ink = textureSample(t2, samp, uv);
   // the tooth's height spread to 0..1: a rubbing of strength w covers its highest w of it
   let hn = clamp((h - 0.5) * 3.2 + 0.5, 0.0, 1.0);

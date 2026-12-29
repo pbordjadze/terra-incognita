@@ -74,7 +74,10 @@ impl Layout {
                 let along = s.size()[0];
                 // the board: fifteen places in a row along the edge, a little gap between each five
                 // (clear of the corners, where the info mark and the screen's rounding are)
-                let slot = (bee * 1.05).min((along - 120.0).max(along * 0.5) / 16.0);
+                // (at least 26 points, so a phone's long sides get boards to count, not rails)
+                let slot = (bee * 1.05)
+                    .max(26.0)
+                    .min((along - 120.0).max(along * 0.5) / 16.0);
                 let by = game::clear(s.edge) + 14.0 + slot * 0.62;
                 let slots: [[f64; 2]; QUORUM] = std::array::from_fn(|k| {
                     let x = slot * (k as f64 + 0.5 + 0.5 * (k / 5) as f64) - slot * 8.0;

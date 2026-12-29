@@ -242,6 +242,36 @@ impl Hive {
         n
     }
 
+    /// Somewhere on the cluster's face for a new dance (angle, fraction of the radius): the best of a few
+    /// places tried, the one farthest from every dance going on, so the dances spread over the swarm and a
+    /// finger can pick out one.
+    fn room(&mut self) -> [f64; 2] {
+        let xy = |a: [f64; 2]| [a[0].cos() * a[1], a[0].sin() * a[1]];
+        let mut best = [0.0, 0.5];
+        let mut far = -1.0;
+        for _ in 0..8 {
+            let c = [
+                self.rng.unit() * std::f64::consts::TAU,
+                0.15 + 0.75 * self.rng.unit().sqrt(),
+            ];
+            let p = xy(c);
+            let near = self
+                .scouts
+                .iter()
+                .filter(|o| o.state == State::Dance)
+                .map(|o| {
+                    let q = xy(o.at);
+                    (p[0] - q[0]).hypot(p[1] - q[1])
+                })
+                .fold(f64::INFINITY, f64::min);
+            if near > far {
+                far = near;
+                best = c;
+            }
+        }
+        best
+    }
+
     /// One circuit danced for `site`: it may send a free scout there.
     fn circuit(&mut self, site: usize, chance: f64, player: bool) {
         self.recent[site] += 1.0;
@@ -406,11 +436,7 @@ impl Hive {
                             s.circuits = s.next;
                             s.next = if shorten { s.next - 1 } else { s.next };
                             s.left = CIRCUIT * (0.3 + 0.7 * self.rng.unit());
-                            // somewhere on the cluster's face, nearer its middle than its edge
-                            s.at = [
-                                self.rng.unit() * std::f64::consts::TAU,
-                                0.2 + 0.65 * self.rng.unit().sqrt(),
-                            ];
+                            s.at = self.room();
                         }
                     }
                 }

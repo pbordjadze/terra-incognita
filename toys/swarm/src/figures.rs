@@ -227,11 +227,13 @@ fn cluster(b: &mut Brush, v: &View) {
 /// The scouts: dancing on the swarm, in the air, at the boxes.
 fn scouts(b: &mut Brush, v: &View) {
     let l = v.l;
-    // the bees round each dancer make room for her: dark crayon under them all first, so she shows on the
-    // gold and no dancer's clearing covers another dancer
-    b.crayon = [0.13, 0.08, 0.03];
-    for (_, _, at) in v.hive.dancers() {
-        b.rub_patch(l.on_swarm(at), l.bee * 0.75, 0.85);
+    // the dances drawn whole: the fingers' first, then each bee's whose figure has room among them; the
+    // rest dance without one, so the middle stays a few clear figures a finger can pick out
+    let mut room = Room::default();
+    for d in v.dances {
+        if (0.0..0.9).contains(&(v.t - d.t0)) {
+            room.take(d.at, l.bee * 2.6);
+        }
     }
     let mut at_box = [0usize; SITES];
     for s in v.hive.scouts.iter() {
@@ -273,43 +275,112 @@ fn scouts(b: &mut Brush, v: &View) {
                     );
                 }
             }
-            State::Dance => dancer(b, v, s.at, site, s.circuits, s.left, l.bee),
+            State::Dance => {
+                let whole = room.take(l.on_swarm(s.at), l.bee * FIGURE);
+                dancer(b, v, s.at, site, s.circuits, s.left, whole);
+            }
             _ => {}
         }
     }
 }
 
-/// Where a dancer is `u` (0..1) through one circuit of her figure-eight: the waggle run straight toward
-/// her box, then the loop back round side `sgn`. Her place and heading.
-fn eight(c: [f64; 2], dir: [f64; 2], len: f64, u: f64, sgn: f64) -> ([f64; 2], [f64; 2]) {
-    let side = [-dir[1], dir[0]];
-    let u = u.clamp(0.0, 1.0);
-    if u < 0.45 {
-        (add(c, dir, (u / 0.45 - 0.5) * len), dir)
-    } else {
-        let a = PI * (u - 0.45) / 0.55;
-        let o = [
-            dir[0] * (0.5 * len * a.cos()) + side[0] * sgn * 0.42 * len * a.sin(),
-            dir[1] * (0.5 * len * a.cos()) + side[1] * sgn * 0.42 * len * a.sin(),
-        ];
-        let t = [
-            -dir[0] * a.sin() * 0.5 + side[0] * sgn * 0.42 * a.cos(),
-            -dir[1] * a.sin() * 0.5 + side[1] * sgn * 0.42 * a.cos(),
-        ];
-        let tl = t[0].hypot(t[1]).max(1e-6);
-        (add(c, o, 1.0), [t[0] / tl, t[1] / tl])
+/// A bee's figure-eight's length, in bee lengths.
+const FIGURE: f64 = 1.8;
+
+/// The figures already drawn on the swarm this drawing, so another is drawn only where it has room.
+#[derive(Default)]
+struct Room {
+    at: [[f64; 3]; 16],
+    n: usize,
+}
+
+impl Room {
+    /// Take room for a figure of length `len` at `c`, if no figure there already crowds it.
+    fn take(&mut self, c: [f64; 2], len: f64) -> bool {
+        let clear = self.at[..self.n]
+            .iter()
+            .all(|o| (c[0] - o[0]).hypot(c[1] - o[1]) > (len + o[2]) * 0.9);
+        if clear && self.n < self.at.len() {
+            self.at[self.n] = [c[0], c[1], len];
+            self.n += 1;
+            true
+        } else {
+            false
+        }
     }
 }
 
-/// The figure-eight's trail in crayon: the run as a zigzag (the waggle) with its head an arrow toward the
-/// box, the two loops as dashes. `broken` 0 whole, 1 knocked apart (a head-butt).
-fn trail(b: &mut Brush, c: [f64; 2], dir: [f64; 2], len: f64, col: [f32; 3], w: f64, broken: f64) {
+/// Where a dancer is `u` (0..1) through one circuit of her figure-eight: the waggle run straight toward
+/// her box, then the loop back round side `sgn`, most of a circle beside the run, so the two loops make an
+/// eight with the run across its waist. Her place and heading.
+fn eight(c: [f64; 2], dir: [f64; 2], len: f64, u: f64, sgn: f64) -> ([f64; 2], [f64; 2]) {
+    let side = [-dir[1] * sgn, dir[0] * sgn];
+    let u = u.clamp(0.0, 1.0);
+    if u < 0.45 {
+        return (add(c, dir, (u / 0.45 - 0.5) * len), dir);
+    }
+    // the loop's middle beside the run, its circle through both ends of the run
+    let (half, d) = (0.5 * len, 0.32 * len);
+    let rr = half.hypot(d);
+    let from = (-d).atan2(half);
+    let span = TAU - 2.0 * half.atan2(d);
+    let f = from + span * (u - 0.45) / 0.55;
+    let mid = add(c, side, d);
+    let at = add(add(mid, dir, rr * f.cos()), side, rr * f.sin());
+    let t = [
+        -dir[0] * f.sin() + side[0] * f.cos(),
+        -dir[1] * f.sin() + side[1] * f.cos(),
+    ];
+    (at, t)
+}
+
+/// The figure-eight's trail in crayon: the run as a zigzag (the waggle), carried on past the loops as a
+/// line with an arrow's head toward the box; the two loops either side. Dark crayon goes under it all so it
+/// stands on the gold. `now`, for a dance going on, is how far she is through this circuit and on which
+/// side she loops back: what she has run of it is pressed hard, the rest of the figure lighter, so the
+/// drawing moves with her. `broken` 0 whole, 1 knocked apart (a head-butt).
+#[allow(clippy::too_many_arguments)] // a figure's place, aim, size, colour, line, state and progress
+fn trail(
+    b: &mut Brush,
+    c: [f64; 2],
+    dir: [f64; 2],
+    len: f64,
+    col: [f32; 3],
+    w: f64,
+    broken: f64,
+    now: Option<(f64, f64)>,
+) {
     let side = [-dir[1], dir[0]];
-    b.crayon = col;
     // (knocked apart, the crayon fades out with it, so a busy cluster's butts don't tangle)
     let hard = 0.95 * (1.0 - broken as f32 * 0.85);
-    let scatter = |b: &mut Brush, p: [f64; 2], k: f64| {
-        add(p, [b.rng.signed(), b.rng.signed()], len * 0.35 * broken * k)
+    let scatter =
+        |b: &mut Brush, p: [f64; 2]| add(p, [b.rng.signed(), b.rng.signed()], len * 0.35 * broken);
+    // the bees make room along the figure: dark crayon under its lines
+    if broken < 0.5 {
+        b.crayon = [0.13, 0.08, 0.03];
+        b.rub(
+            add(c, dir, -0.55 * len),
+            add(c, dir, 0.95 * len),
+            w * 2.6,
+            0.8,
+        );
+        for sgn in [-1.0, 1.0] {
+            for q in 0..12 {
+                let (p, _) = eight(c, dir, len, 0.45 + 0.55 * q as f64 / 12.0, sgn);
+                let (e, _) = eight(c, dir, len, 0.45 + 0.55 * (q as f64 + 1.0) / 12.0, sgn);
+                b.rub(p, e, w * 2.4, 0.75);
+            }
+        }
+    }
+    b.crayon = col;
+    // how hard each piece is pressed: what she has run of this circuit hard, the rest lighter
+    let (u, cur) = now.unwrap_or((1.0, 0.0));
+    let press = |at: f64, sgn: f64| -> f32 {
+        if now.is_none() || (at <= u && (at < 0.45 || sgn == cur)) {
+            hard
+        } else {
+            hard * 0.4
+        }
     };
     // the run
     let zig = 7;
@@ -323,51 +394,65 @@ fn trail(b: &mut Brush, c: [f64; 2], dir: [f64; 2], len: f64, col: [f32; 3], w: 
         } else {
             -1.0
         } * len
-            * 0.09;
+            * 0.1;
         let p = add(add(c, dir, (k - 0.5) * len), side, o);
         if broken < 0.5 || i % 2 == 0 {
-            let (a, e) = (scatter(b, last, 1.0), scatter(b, p, 1.0));
-            b.rub(a, e, w, hard);
+            let (a, e) = (scatter(b, last), scatter(b, p));
+            b.rub(a, e, w, press(k * 0.45, 0.0));
         }
         last = p;
     }
-    // the arrow's head at the run's end, toward the box
+    // past the loops, the line on toward the box and its arrow's head
     if broken < 0.3 {
-        let tip = add(c, dir, 0.62 * len);
+        let tip = add(c, dir, 0.95 * len);
+        b.rub(add(c, dir, 0.5 * len), tip, w * 0.9, hard);
         for sgn in [-1.0, 1.0] {
-            let back = add(add(tip, dir, -len * 0.18), side, sgn * len * 0.12);
-            b.rub(tip, back, w, hard);
+            let back = add(add(tip, dir, -len * 0.22), side, sgn * len * 0.15);
+            b.rub(tip, back, w * 0.9, hard);
         }
     }
     // the loops
     for sgn in [-1.0, 1.0] {
-        for q in 0..8 {
+        for q in 0..14 {
             if q % 2 == 1 && broken > 0.0 {
                 continue;
             }
-            let (p, _) = eight(c, dir, len, 0.45 + 0.55 * q as f64 / 8.0, sgn);
-            let (e, _) = eight(c, dir, len, 0.45 + 0.55 * (q as f64 + 0.6) / 8.0, sgn);
-            let (p, e) = (scatter(b, p, 1.0), scatter(b, e, 1.0));
-            b.rub(p, e, w * 0.8, hard * 0.85);
+            let (ua, ue) = (q as f64 / 14.0, (q as f64 + 0.8) / 14.0);
+            let (p, _) = eight(c, dir, len, 0.45 + 0.55 * ua, sgn);
+            let (e, _) = eight(c, dir, len, 0.45 + 0.55 * ue, sgn);
+            let (p, e) = (scatter(b, p), scatter(b, e));
+            b.rub(p, e, w * 0.85, press(0.45 + 0.55 * ua, sgn) * 0.95);
         }
     }
 }
 
-/// A scout dancing: her figure-eight drawn on the bees in her box's colour, aimed at her box, and she on it.
-fn dancer(b: &mut Brush, v: &View, at: [f64; 2], site: usize, circuits: u8, left: f64, s: f64) {
+/// A scout dancing: her figure-eight drawn on the bees in her box's colour, aimed at her box, and she on it
+/// (`whole` false: she dances without the figure drawn, where another's has the room).
+fn dancer(
+    b: &mut Brush,
+    v: &View,
+    at: [f64; 2],
+    site: usize,
+    circuits: u8,
+    left: f64,
+    whole: bool,
+) {
     let l = v.l;
+    let s = if whole { l.bee } else { l.bee * 0.75 };
     let c = l.on_swarm(at);
     let dir = l.toward(site);
     let side = [-dir[1], dir[0]];
     let u = (1.0 - left / CIRCUIT).clamp(0.0, 1.0);
-    let len = s * 2.0;
+    let len = s * FIGURE;
     let col = ink::SITE[site % SITES];
-    trail(b, c, dir, len, col, s * 0.07, 0.0);
     let sgn = if circuits.is_multiple_of(2) {
         1.0
     } else {
         -1.0
     };
+    if whole {
+        trail(b, c, dir, len, col, s * 0.1, 0.0, Some((u, sgn)));
+    }
     let (p, head) = eight(c, dir, len, u, sgn);
     if u < 0.45 {
         // the waggle: her body thrown side to side as she runs
@@ -406,8 +491,6 @@ fn fingers(b: &mut Brush, v: &View) {
         let side = [-dir[1], dir[0]];
         let col = ink::SITE[d.site % SITES];
         let len = l.bee * 2.6;
-        b.crayon = [0.13, 0.08, 0.03];
-        b.rub_patch(d.at, l.bee * 1.3, 0.9);
         circle(
             b,
             d.at,
@@ -417,7 +500,7 @@ fn fingers(b: &mut Brush, v: &View) {
             0.95,
             k * 3.0,
         );
-        trail(b, d.at, dir, len, col, l.bee * 0.1, 0.0);
+        trail(b, d.at, dir, len, col, l.bee * 0.12, 0.0, None);
         let (p, head) = eight(
             d.at,
             dir,
@@ -484,15 +567,16 @@ fn butts(b: &mut Brush, v: &View) {
         let k = age / 0.8;
         // her dance knocked apart: the figure-eight's crayon scattered and fading (a finger's butt drawn
         // whole, the bees' own lighter)
-        if h.by_finger || k < 0.5 {
+        if h.by_finger {
             trail(
                 b,
                 h.at,
                 l.toward(h.site),
-                l.bee * 2.0,
+                l.bee * FIGURE,
                 ink::SITE[h.site % SITES],
-                l.bee * 0.07,
+                l.bee * 0.1,
                 0.3 + 0.7 * k,
+                None,
             );
         }
         let from = l.toward(h.by);

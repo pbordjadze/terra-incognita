@@ -2,8 +2,9 @@
 // crayons in colours) where it should be light, then washed over with dark watercolour inks, the wax
 // resisting them. What comes from the process:
 //   the paper's tooth: wax catches on its peaks first, so a light rubbing leaves the hollows bare;
+//   a crayon pressed hard fills the tooth solid; only its lighter edge and a light rubbing catch on peaks;
 //   the ink: soaks the bare paper, pools darker in the hollows (granulation), gathers in a dark rim at a
-//     wash's edge as it dries, and beads into the hollows inside the wax;
+//     wash's edge as it dries, runs off the wax and pools in a dark ring round each stroke;
 //   the ink is transparent: a filter over the paper, never paint over it.
 // t0: the wax (premultiplied: its crayon's colour and how hard it was rubbed); t1: the inks (premultiplied colour: what each ink lets through of white light).
 // p0.x: pixels a point; p0.y: the paper's seed.
@@ -22,8 +23,20 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
   let q = px / ppp;
   let h = tooth(q, u.p0.y);
   let wx = textureSample(t0, samp, uv);
-  let wax = wx.a;
-  let crayon = wx.rgb / max(wax, 0.001);
+  // a hard stroke's wax is solid: the tooth shows only where the hand pressed lightly
+  let wax = clamp(wx.a * 1.3, 0.0, 1.2);
+  // the wax nearby: ink that ran off it lies round its edge, a pool a couple of points wide
+  let ow = vec2<f32>(3.2 * ppp) / u.size;
+  let wnear = (textureSample(t0, samp, uv + vec2<f32>(ow.x, 0.0)).a
+             + textureSample(t0, samp, uv - vec2<f32>(ow.x, 0.0)).a
+             + textureSample(t0, samp, uv + vec2<f32>(0.0, ow.y)).a
+             + textureSample(t0, samp, uv - vec2<f32>(0.0, ow.y)).a
+             + textureSample(t0, samp, uv + ow * 0.7).a
+             + textureSample(t0, samp, uv - ow * 0.7).a
+             + textureSample(t0, samp, uv + vec2<f32>(ow.x, -ow.y) * 0.7).a
+             + textureSample(t0, samp, uv + vec2<f32>(-ow.x, ow.y) * 0.7).a) * 0.125;
+  let pool = clamp((wnear - wx.a) * 2.2, 0.0, 0.9);
+  let crayon = wx.rgb / max(wx.a, 0.001);
   let ink = textureSample(t1, samp, uv);
   let o = vec2<f32>(3.5 * ppp) / u.size;
   let near = (textureSample(t1, samp, uv + vec2<f32>(o.x, 0.0)).a
@@ -41,7 +54,7 @@ fn backdrop(px: vec2<f32>) -> vec4<f32> {
   // tide lines: where a wash dried unevenly its pigment was pushed into a dark line (a bloom's edge)
   let tn = noise2(q * 0.014 + vec2<f32>(7.0, u.p0.y * 2.0)) * 0.7 + noise2(q * 0.05 + vec2<f32>(u.p0.y, 9.0)) * 0.3;
   let tide = 1.0 - smoothstep(0.0, 0.018, abs(tn - 0.52));
-  let take = a * (1.0 - 0.95 * dep) * (0.72 + 0.5 * (1.0 - h) + edge + 0.45 * tide) * lay;
+  let take = a * (1.0 - 0.95 * dep) * (0.72 + 0.5 * (1.0 - h) + edge + 0.45 * tide + pool) * lay;
   let paper = vec3<f32>(0.96, 0.93, 0.85) * (0.95 + 0.05 * h);
   var c = paper * mix(vec3<f32>(1.0), col, clamp(take, 0.0, 1.0));
   // where it pooled past one layer, a second layer's darkness

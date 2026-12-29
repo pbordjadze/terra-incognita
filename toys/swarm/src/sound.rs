@@ -26,6 +26,8 @@ pub enum Hit {
     Liftoff { go: bool },
     /// a herring gull calling over the island
     Gull { pan: f32 },
+    /// the match won by `site`: its scouts' piping as a chord, note by note, then held
+    Won { site: usize },
 }
 
 const MAX_HITS: usize = 48;
@@ -85,6 +87,7 @@ enum Kind {
     Pipe,
     Roar,
     Gull,
+    Chord,
 }
 
 #[derive(Clone, Copy)]
@@ -205,6 +208,14 @@ impl Tape {
                 pan,
                 ..OFF
             },
+            Hit::Won { site } => Voice {
+                kind: Kind::Chord,
+                dur: 3.4,
+                f: 200.0 * (1.0 + 0.06 * site as f32),
+                amp: 0.15,
+                pan: PAN[site % 4] * 0.6,
+                ..OFF
+            },
         };
         // a free voice, or the oldest quiet one
         let slot = self
@@ -288,6 +299,25 @@ impl Tape {
                 let s = (TAU * v.ph[0]).sin() * 0.7 + (TAU * v.ph[1]).sin() * 0.3;
                 let env = (t / 0.04).min(1.0) * (1.0 - k) * (1.0 - k);
                 s * env * v.amp
+            }
+            Kind::Chord => {
+                // the piping's ~200 Hz, its fifth and its major third come in one by one, each revving up
+                // into its note as a pipe does, then sound together and die away
+                let mut s = 0.0;
+                for (j, ratio) in [1.0f32, 1.5, 1.25].into_iter().enumerate() {
+                    let on = t - 0.3 * j as f32;
+                    if on < 0.0 {
+                        continue;
+                    }
+                    let f = v.f * ratio * (0.9 + 0.1 * (on / 0.18).min(1.0));
+                    v.ph[j] = (v.ph[j] + f * dt).fract();
+                    let p = v.ph[j];
+                    let tone =
+                        (TAU * p).sin() + 0.4 * (TAU * 2.0 * p).sin() + 0.2 * (TAU * 3.0 * p).sin();
+                    s += tone * (on / 0.04).min(1.0);
+                }
+                let env = (1.0 - k).powf(1.4);
+                s * 0.4 * env * v.amp
             }
             Kind::Off => 0.0,
         }
