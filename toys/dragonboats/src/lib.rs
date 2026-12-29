@@ -10,20 +10,24 @@
 //! natural history museum). Its sound is the troupe's band as Laufer's wax cylinders heard such bands
 //! (`sound.rs`).
 
+pub mod course;
 pub mod figures;
 pub mod glyphs;
 pub mod hide;
+pub mod marks;
 pub mod pad;
 pub mod padview;
 pub mod race;
 pub mod room;
 pub mod scene;
+pub mod screen;
 pub mod sound;
 
 use figures::Cuts;
 use glyphs::Glyphs;
 use hide::{Hides, LampLight, Shapes, Table};
-use race::{drive_time, Event, Phase, Race};
+use race::{Event, Phase, Race};
+use screen::Pieces;
 use sound::{Hit, Sound};
 use toy_kit::together::{News, Role, Together};
 use toy_kit::{info, Ctx, Haptic, PointerEvent, Synth, Toy};
@@ -37,7 +41,7 @@ const WORLD_EVERY: f64 = 0.2;
 
 pub struct Dragonboats {
     race: Race,
-    cuts: Cuts,
+    pieces: Pieces,
     glyphs: Glyphs,
     hides: Hides,
     table: Table,
@@ -53,45 +57,11 @@ pub struct Dragonboats {
     out: Vec<String>,
     /// the crowd's roar now (0..1)
     cheer: f32,
+    /// the drums' beats printed as they strike, for the room plan's maker (`DRAGONBOATS_BEATS=1`)
+    beats: bool,
 }
 
 impl Dragonboats {
-    fn lay_screen(&mut self) {
-        let (w, h) = (self.size[0] as f32, self.size[1] as f32);
-        let v = scene::View::new(w, h, self.cam as f32);
-        self.table.begin(w, h, v.s * 0.05);
-        scene::banks(&mut self.table, &self.cuts, &v, self.t, self.cheer);
-        let winner = match self.race.phase {
-            Phase::Done { since, winner } => Some((winner, (self.t - since) as f32)),
-            _ => None,
-        };
-        for i in 0..2 {
-            let b = &self.race.boats[i];
-            let period = b.drum.interval;
-            let drive = drive_time(b.drum.rate());
-            // the winners' dragon rears its head
-            let rear = match winner {
-                Some((w, s)) if w == i => (s * 2.0).min(1.0) * (1.0 + 0.3 * (s * 6.0).sin()),
-                _ => 0.0,
-            };
-            // the far boat held a little back from the gauze
-            let back = if i == 0 { 0.25 } else { 0.0 };
-            scene::boat(
-                &mut self.table,
-                &self.cuts,
-                &v,
-                b,
-                i,
-                self.t,
-                period,
-                drive,
-                back,
-                rear,
-            );
-            scene::water(&mut self.table, &self.cuts, &v, i, self.t);
-        }
-    }
-
     /// The race's events heard on the screen (or alone): the drums, the village's catches, the gongs.
     fn play(&mut self) {
         for e in self.race.events.drain(..) {
@@ -101,13 +71,18 @@ impl Dragonboats {
                         vel: if n == 3 { 1.0 } else { 0.55 },
                     });
                 }
-                Event::Drum { boat, hard } => self.sound.hit(Hit::Drum {
-                    boat: boat as u8,
-                    vel: if hard { 1.0 } else { 0.8 },
-                }),
+                Event::Drum { boat, hard } => {
+                    self.sound.hit(Hit::Drum {
+                        boat: boat as u8,
+                        vel: if hard { 1.0 } else { 0.8 },
+                    });
+                    if self.beats {
+                        eprintln!("beat {boat} {:.3}", self.race.boats[boat].drum.last);
+                    }
+                }
                 Event::Catch { quality, human, .. } => {
                     if !human {
-                        self.sound.hit(Hit::Splash { vel: 0.22, quality });
+                        self.sound.hit(Hit::Splash { vel: 0.2, quality });
                     }
                 }
                 Event::Finish { first, .. } => {
@@ -115,8 +90,19 @@ impl Dragonboats {
                         self.sound.hit(Hit::Cymbals { vel: 1.0 });
                         self.sound.hit(Hit::Gong { vel: 0.9 });
                         self.sound.hit(Hit::Suona);
+                        self.sound.hit(Hit::Crackers);
                     } else {
                         self.sound.hit(Hit::Cymbals { vel: 0.5 });
+                    }
+                }
+                Event::Together { boat, together } => {
+                    // the whole boat's strokes landing as one: the hull surges and its bank shouts
+                    self.sound.hit(Hit::Surge { vel: together });
+                    if together > 0.6 {
+                        self.sound.hit(Hit::Shout {
+                            vel: (together - 0.5) * 2.0 * (0.5 + self.cheer),
+                            boat: boat as u8,
+                        });
                     }
                 }
             }
@@ -126,7 +112,7 @@ impl Dragonboats {
             Phase::Race { .. } => {
                 let near = (lead / race::RACE_M).clamp(0.0, 1.0) as f32;
                 let close = (1.0 - gap as f32 / 12.0).clamp(0.0, 1.0);
-                0.2 + 0.55 * near * near + 0.25 * close * near
+                0.3 + 0.45 * near * near + 0.25 * close * near
             }
             Phase::Done { since, .. } => {
                 (1.0 - (self.t - since) as f32 / race::DONE_S as f32).clamp(0.15, 1.0)
@@ -156,7 +142,6 @@ impl Dragonboats {
         for m in ctx.together.take() {
             self.screen.heard(&mut self.race, m.from, &m.text, self.t);
         }
-        self.screen.idle(&mut self.race, self.t);
         if self.t - self.screen.sent >= WORLD_EVERY || self.screen.sent > self.t {
             self.screen.sent = self.t;
             let w = self.screen.world(&self.race, self.t);
@@ -208,13 +193,10 @@ impl Dragonboats {
             );
         }
         let (a, b) = (self.race.boats[0].x, self.race.boats[1].x);
-        // upright, the view holds the bows: the drums, the dragons and the front benches
-        let bows = if self.size[1] > self.size[0] {
-            4.2
-        } else {
-            1.0
-        };
-        let goal = 0.5 * (a + b) - figures::HULL as f64 * 0.5 + bows;
+        // the view holds both boats while it can, then follows the leader and lets the other fall behind
+        let v = screen::view(self.size, 0.0);
+        let half = (v.w / v.s) as f64 * 0.5;
+        let goal = (0.5 * (a + b) - figures::HULL as f64 * 0.5).max(a.max(b) - half + 1.0);
         let k = if self.still {
             1.0
         } else {
@@ -227,66 +209,41 @@ impl Dragonboats {
         }
     }
 
-    /// Every piece laid out large, and a paddler in eight poses through his stroke, to look at the cuts
-    /// (`DRAGONBOATS_SHEET=1` with any plan: tools/toys/dragonboats/README.md).
-    fn lay_sheet(&mut self) {
-        let (w, h) = (self.size[0] as f32, self.size[1] as f32);
-        self.table.begin(w, h, 4.0);
-        let c = self.cuts;
-        let s = h / 9.0;
-        let look = hide::Look::new(scene::YELLOW).rim(0.03);
-        let pieces = [
-            c.head, c.mane, c.tail, c.torso, c.face, c.paddle, c.drum, c.steerer, c.flag, c.willow,
-            c.strand, c.temple, c.parasol,
-        ];
-        for (k, p) in pieces.iter().enumerate() {
-            let x = (k % 7) as f32 * w / 7.0 + w / 14.0;
-            let y = if k < 7 { h * 0.3 } else { h * 0.62 };
-            self.table.lay(*p, [x, y], 0.0, s, &look);
-        }
-        let d = scene::dress(0, false, 0.0);
-        for k in 0..8 {
-            let b = race::Bench {
-                caught: 0.0,
-                len: 1.0,
-                quality: 1.0,
-                ..race::Bench::default()
-            };
-            let p = scene::pose(&b, k as f64 * 0.833 / 8.0, 0.833, 0.416);
-            self.table.lay(
-                c.hull,
-                [(k as f32 + 0.5) * w / 8.0, h * 0.92],
-                0.0,
-                s * 0.5,
-                &hide::Look::new(scene::RED).rim(0.03),
-            );
-            scene::paddler(
-                &mut self.table,
-                &c,
-                [(k as f32 + 0.5) * w / 8.0, h * 0.9],
-                s * 0.8,
-                p,
-                &d,
-            );
-        }
+    /// Where the drum is to tap (points): upright, the drum below the race; on a wide screen, its middle.
+    fn drum_anchor(&self) -> [f64; 2] {
+        let v = screen::view(self.size, 0.0);
+        let at = if v.h > v.w {
+            [v.drum[0], v.drum[1] - v.drum[2] * 0.3]
+        } else {
+            [v.w * 0.5, v.h * 0.5]
+        };
+        [at[0] as f64 / self.ppp, at[1] as f64 / self.ppp]
     }
 
-    fn drum_anchor(&self) -> [f64; 2] {
-        [
-            self.size[0] as f64 / self.ppp * 0.5,
-            self.size[1] as f64 / self.ppp * 0.5,
-        ]
+    /// The room's paddlers' marks: (seat, mark, boat).
+    fn marks(&self) -> Vec<(u8, u8, usize)> {
+        self.screen
+            .parts
+            .iter()
+            .map(|(s, p)| (*s, p.mark, p.boat))
+            .collect()
     }
 }
 
 /// Whether the sheet of pieces was asked for (never on the web: no environment there).
 fn sheet_asked() -> bool {
+    asked("DRAGONBOATS_SHEET")
+}
+
+/// Whether a tool asked for something by the environment (`tools/toys/dragonboats/README.md`).
+fn asked(name: &str) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::env::var_os("DRAGONBOATS_SHEET").is_some()
+        std::env::var_os(name).is_some()
     }
     #[cfg(target_arch = "wasm32")]
     {
+        let _ = name;
         false
     }
 }
@@ -295,14 +252,18 @@ impl Toy for Dragonboats {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let mut shapes = Shapes::default();
-        let cuts = Cuts::cut(&mut shapes);
+        let pieces = Pieces {
+            cuts: Cuts::cut(&mut shapes),
+            flags: marks::Flags::cut(&mut shapes),
+            more: course::More::cut(&mut shapes),
+        };
         let glyphs = Glyphs::cut(&mut shapes);
         let hides = Hides::new(&ctx.gpu, &shapes, size);
         let mut race = Race::new(7);
         race.hand = Some(0);
         Ok(Dragonboats {
             race,
-            cuts,
+            pieces,
             glyphs,
             hides,
             table: Table::default(),
@@ -317,6 +278,7 @@ impl Toy for Dragonboats {
             still: ctx.reduce_motion,
             out: Vec::new(),
             cheer: 0.15,
+            beats: asked("DRAGONBOATS_BEATS"),
         })
     }
 
@@ -395,7 +357,7 @@ impl Toy for Dragonboats {
             let ok = ctx.together.screen().is_some() || self.pad.world.is_some();
             padview::lay(
                 &mut self.table,
-                &self.cuts,
+                &self.pieces,
                 &self.glyphs,
                 &self.pad,
                 self.t,
@@ -403,9 +365,18 @@ impl Toy for Dragonboats {
                 ok,
             );
         } else if sheet_asked() {
-            self.lay_sheet();
+            screen::sheet(&mut self.table, &self.pieces, self.size);
         } else {
-            self.lay_screen();
+            let marks = self.marks();
+            let now = screen::Now {
+                race: &self.race,
+                t: self.t,
+                cam: self.cam,
+                cheer: self.cheer,
+                marks: &marks,
+                drums: self.screen.parts.is_empty(),
+            };
+            screen::lay(&mut self.table, &self.pieces, self.size, &now);
         }
         let flick = if self.still {
             0.0
@@ -469,7 +440,7 @@ impl Toy for Dragonboats {
             "Two crews race on the Miluo River in Hunan at Duanwu. What carries a boat?",
             "Twenty strokes landing as one. The drum keeps them together; a stroke far off it checks the boat, and each bench follows the one in front.",
             "The rules are above.",
-            "Alone, you are the red boat's drummer: tap in time. On a big screen, each phone pulls a bench.",
+            "Alone, you drum for the red boat; its crew pulls hard for a steady drum and goes slack without one. On a big screen, each phone pulls a bench, and an idle bench pulls nothing.",
         ]))
     }
 

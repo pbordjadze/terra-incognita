@@ -4,7 +4,7 @@
 //! its dragon's head and tail, the drum and the banks are cut whole. Holes (an eye, a window) are cut by
 //! a keyhole: the knife goes in and round and back out along the same line.
 
-use crate::hide::{Shape, Shapes};
+use crate::hide::{Shape, Shapes, BREAK};
 use std::f32::consts::{PI, TAU};
 
 /// Every piece, by name.
@@ -17,19 +17,21 @@ pub struct Cuts {
     pub tail: Shape,
     pub torso: Shape,
     pub face: Shape,
+    pub painted: Shape,
+    pub hollow: Shape,
+    pub scarf: Shape,
     pub upper: Shape,
     pub fore: Shape,
     pub paddle: Shape,
     pub drum: Shape,
     pub drummer: Shape,
     pub drummer_face: Shape,
+    pub drummer_painted: Shape,
     pub stick: Shape,
     pub steerer: Shape,
     pub sweep: Shape,
     pub flag: Shape,
     pub wave: Shape,
-    /// The near bank under its crowd: one long strip, so the crowd's tiles never show their joins.
-    pub ground: Shape,
     pub hill: Shape,
     pub willow: Shape,
     pub crown: Shape,
@@ -41,7 +43,6 @@ pub struct Cuts {
     pub pole: Shape,
     pub banner: Shape,
     pub coin: Shape,
-    pub band: Shape,
     pub lamp_glass: Shape,
 }
 
@@ -84,7 +85,7 @@ fn capsule(len: f32, w: f32) -> Vec<[f32; 2]> {
 }
 
 /// `outer` with `hole` cut through it by a keyhole from its nearest vertex.
-fn with_hole(outer: &[[f32; 2]], hole: &[[f32; 2]]) -> Vec<[f32; 2]> {
+pub fn with_hole(outer: &[[f32; 2]], hole: &[[f32; 2]]) -> Vec<[f32; 2]> {
     let h0 = hole[0];
     let (k, _) = outer
         .iter()
@@ -241,8 +242,9 @@ fn torso() -> Vec<[f32; 2]> {
     ]
 }
 
-/// A head, cut separately and set in the collar as the Beijing figures' were: a face in profile toward
-/// the bow, its eye cut through, a knot of headscarf behind. From the neck.
+/// A head, cut separately and set in the collar as the Beijing figures' were: a solid face in profile
+/// toward the bow, a knot of headscarf behind, its features painted on (`painted`), as the troupes left the
+/// faces of comic and common figures. From the neck.
 fn face() -> Vec<[f32; 2]> {
     let mut p = vec![
         [-0.05, -0.04],
@@ -262,8 +264,88 @@ fn face() -> Vec<[f32; 2]> {
         [-0.09, 0.12],
         [-0.06, 0.04],
     ]);
-    let eye = ellipse([0.09, 0.24], [0.028, 0.02], 6, 0.0, TAU);
-    with_hole(&p, &eye)
+    p
+}
+
+/// A common face's features, painted dark on the solid hide: the brow, a long eye, the mouth's line.
+fn painted() -> Vec<[f32; 2]> {
+    vec![
+        [0.035, 0.29],
+        [0.125, 0.295],
+        BREAK,
+        [0.05, 0.235],
+        [0.085, 0.25],
+        [0.12, 0.236],
+        BREAK,
+        [0.085, 0.085],
+        [0.115, 0.09],
+    ]
+}
+
+/// A hollow face, as the troupes cut the faces of their heroes: the face itself cut away, so the lamp's
+/// light comes straight through, leaving only fine lines of hide for the profile (forehead, nose, lips,
+/// chin), the brow and the long eye. The room's own paddlers are cut so. Strokes, from the neck.
+fn hollow() -> Vec<[f32; 2]> {
+    vec![
+        [-0.08, 0.1],
+        [-0.06, 0.02],
+        [0.0, -0.03],
+        [0.07, 0.01],
+        [0.1, 0.055],
+        [0.085, 0.082],
+        [0.112, 0.105],
+        [0.122, 0.148],
+        [0.185, 0.198],
+        [0.137, 0.252],
+        [0.14, 0.3],
+        [0.125, 0.36],
+        BREAK,
+        [0.03, 0.288],
+        [0.13, 0.296],
+        BREAK,
+        [0.045, 0.232],
+        [0.085, 0.252],
+        [0.128, 0.234],
+        [0.085, 0.222],
+        [0.045, 0.232],
+        BREAK,
+        [0.0, 0.17],
+        [0.03, 0.19],
+    ]
+}
+
+/// The hollow face's headscarf: the crown and back of the head, and its knot, solid and dyed.
+fn scarf() -> Vec<[f32; 2]> {
+    let mut p = vec![[0.15, 0.33]];
+    p.extend(ellipse([0.0, 0.27], [0.15, 0.135], 9, 0.3, PI * 1.02));
+    p.extend([
+        [-0.14, 0.3],
+        [-0.27, 0.38],
+        [-0.23, 0.26],
+        [-0.13, 0.22],
+        [-0.1, 0.13],
+        [-0.07, 0.13],
+        [-0.06, 0.25],
+        [0.02, 0.34],
+    ]);
+    p
+}
+
+/// An arm's part, its joint end cut as a wheel with spokes: the troupes cut joints so, so that where two
+/// pieces overlap the light still passes and no dark spot falls on the screen.
+fn limb(len: f32, w: f32) -> Vec<[f32; 2]> {
+    let mut p = capsule(len, w);
+    for k in 0..4 {
+        let a = k as f32 * PI / 2.0 + PI / 4.0;
+        let (r0, r1, half) = (0.3 * w, 0.78 * w, 0.42);
+        let hole = vec![
+            [r0 * a.cos(), r0 * a.sin()],
+            [r1 * (a - half).cos(), r1 * (a - half).sin()],
+            [r1 * (a + half).cos(), r1 * (a + half).sin()],
+        ];
+        p = with_hole(&p, &hole);
+    }
+    p
 }
 
 /// Where the head sits on the body (m from the hip).
@@ -549,13 +631,6 @@ fn banner() -> Vec<[f32; 2]> {
     p
 }
 
-fn band() -> Vec<[f32; 2]> {
-    // a strip for the pad's beats: a rounded bar
-    let mut p = ellipse([1.0, 0.0], [0.08, 0.08], 6, -PI / 2.0, PI / 2.0);
-    p.extend(ellipse([-1.0, 0.0], [0.08, 0.08], 6, PI / 2.0, 1.5 * PI));
-    p
-}
-
 impl Cuts {
     pub fn cut(s: &mut Shapes) -> Cuts {
         let near = s.add(&crowd(0.9, 7, 0.2));
@@ -567,23 +642,26 @@ impl Cuts {
             tail: s.add(&tail()),
             torso: s.add(&torso()),
             face: s.add(&face()),
-            upper: s.add(&capsule(UPPER, 0.065)),
-            fore: s.add(&capsule(FORE, 0.055)),
+            painted: s.strokes(&painted()),
+            hollow: s.strokes(&hollow()),
+            scarf: s.add(&scarf()),
+            upper: s.add(&limb(UPPER, 0.065)),
+            fore: s.add(&limb(FORE, 0.055)),
             paddle: s.add(&paddle()),
             drum: s.add(&drum()),
             drummer: s.add(&mirror(torso())),
             drummer_face: s.add(&mirror(face())),
+            drummer_painted: s.strokes(
+                &painted()
+                    .iter()
+                    .map(|p| if p[0] > 1e5 { *p } else { [-p[0], p[1]] })
+                    .collect::<Vec<_>>(),
+            ),
             stick: s.add(&capsule(0.4, 0.025)),
             steerer: s.add(&steerer()),
             sweep: s.add(&capsule(2.6, 0.04)),
             flag: s.add(&flag()),
             wave: s.add(&water(0.85)),
-            ground: s.add(&[
-                [WATER_FROM, -12.0],
-                [WATER_TO, -12.0],
-                [WATER_TO, 0.0],
-                [WATER_FROM, 0.0],
-            ]),
             hill: s.add(&hill()),
             willow: s.add(&willow()),
             crown: s.add(&crown()),
@@ -595,7 +673,6 @@ impl Cuts {
             pole: s.add(&capsule(2.2, 0.03)),
             banner: s.add(&banner()),
             coin: s.add(&ellipse([0.0, 0.0], [0.5, 0.5], 16, 0.0, TAU)),
-            band: s.add(&band()),
             lamp_glass: s.add(&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]),
         }
     }

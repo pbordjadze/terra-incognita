@@ -4,6 +4,7 @@
 
 use crate::figures::{self, bench_x, Cuts, CROWD_TILE, HULL, NECK, PADDLE, SHOULDER};
 use crate::hide::{Cut, Look, Table};
+use crate::marks::Flags;
 use crate::race::{Bench, Boat, RACE_M};
 use std::f32::consts::PI;
 
@@ -36,24 +37,36 @@ pub struct View {
     pub s: f32,
     pub cam: f32,
     pub lanes: [f32; 2],
+    /// the course's strip along the foot (`course::strip`), and upright alone, the drum to tap
+    pub strip_y: f32,
+    pub drum: [f32; 3],
 }
 
 impl View {
     pub fn new(w: f32, h: f32, cam: f32) -> View {
         let portrait = h > w;
-        // upright, the picture comes in close on the boats' bows, the drums and the dragons
+        // upright, both whole boats across the glass, and the drum below them
         let s = if portrait {
-            w / 7.5
+            w / 13.0
         } else {
             (w / 21.0).min(h / 9.5)
         };
-        let far = if portrait { h * 0.5 } else { h * 0.535 };
+        let far = if portrait { h * 0.3 } else { h * 0.5 };
+        let near = far + 2.55 * s;
+        let strip_y = if portrait {
+            near + 2.6 * s
+        } else {
+            (near + 2.4 * s).min(h - 0.35 * s)
+        };
+        let r = w * 0.36;
         View {
             w,
             h,
             s,
             cam,
-            lanes: [far, far + 2.55 * s],
+            lanes: [far, near],
+            strip_y,
+            drum: [w * 0.5, (strip_y + 0.8 * s + r * 1.3).min(h - r * 1.15), r],
         }
     }
     /// The river's metre `x` (at depth `k`: 1 the lanes, less is further back) on the screen (px).
@@ -122,12 +135,19 @@ pub struct Dress {
     pub face: Look,
     pub arm: Look,
     pub paddle: Look,
+    /// the room's paddler: a hollow face, a headscarf and a back flag of the phone's dye and sign
+    pub mark: Option<u8>,
+    /// whether he wears the back flag (the phone shows it apart, large)
+    pub flag: bool,
 }
 
-pub fn dress(boat: usize, human: bool, back: f32) -> Dress {
-    let tunic = if human {
-        // the room's own paddlers: pale coats, cut through, so a player finds their own
-        Look::new(PALE).cut(Cut::Cloth, 0.07).rim(0.025)
+pub fn dress(boat: usize, mark: Option<u8>, back: f32) -> Dress {
+    let human = mark.is_some();
+    let tunic = if let Some(m) = mark {
+        // the room's own paddlers: coats of their phone's dye, cut through, so a player finds their own
+        Look::new(crate::marks::dye(m))
+            .cut(Cut::Cloth, 0.07)
+            .rim(0.025)
     } else {
         // blue coats cut through with cloth, a shade apart in each boat
         Look::new(if boat == 0 {
@@ -145,11 +165,14 @@ pub fn dress(boat: usize, human: bool, back: f32) -> Dress {
             .rim(0.012)
             .back(back),
         paddle: Look::new([0.55, 0.36, 0.2]).rim(0.015).back(back),
+        mark,
+        flag: true,
     }
 }
 
 /// Lays one paddler: his hip at `hip` (px), `s` px a metre, in `pose`.
-pub fn paddler(t: &mut Table, c: &Cuts, hip: [f32; 2], s: f32, p: Pose, d: &Dress) {
+#[allow(clippy::too_many_arguments)] // (a figure and where its flag's cut is)
+pub fn paddler(t: &mut Table, c: &Cuts, f: &Flags, hip: [f32; 2], s: f32, p: Pose, d: &Dress) {
     let lean = -p.lean;
     let rot = |v: [f32; 2], a: f32| {
         [
@@ -158,9 +181,34 @@ pub fn paddler(t: &mut Table, c: &Cuts, hip: [f32; 2], s: f32, p: Pose, d: &Dres
         ]
     };
     let at = |m: [f32; 2]| [hip[0] + m[0] * s, hip[1] - m[1] * s];
+    let back = d.face.back;
+    if let Some(m) = d.mark.filter(|_| d.flag) {
+        // the back flag, its staff in the coat behind the shoulders, held a little upright of the lean
+        let dye = crate::marks::dye(m);
+        let flag = Look::new(dye).rim(0.022).back(back);
+        t.lay(
+            f.of(m),
+            at(rot([-0.1, 0.3], lean)),
+            lean * 0.55,
+            s * 1.5,
+            &flag,
+        );
+    }
     t.lay(c.torso, hip, lean, s, &d.tunic);
     let neck = rot(NECK, lean);
-    t.lay(c.face, at(neck), lean * 0.6, s, &d.face);
+    let ink = Look::new(BLACK).rim(0.012).back(back);
+    if let Some(m) = d.mark {
+        // a hero's hollow face: lines of hide, and the light straight through
+        let scarf = Look::new(crate::marks::dye(m))
+            .cut(Cut::Dots, 0.045)
+            .rim(0.016)
+            .back(back);
+        t.lay(c.scarf, at(neck), lean * 0.6, s, &scarf);
+        t.lay(c.hollow, at(neck), lean * 0.6, s, &ink.rim(0.011));
+    } else {
+        t.lay(c.face, at(neck), lean * 0.6, s, &d.face);
+        t.lay(c.painted, at(neck), lean * 0.6, s, &ink.rim(0.009));
+    }
     let sh = rot(SHOULDER, lean);
     // the paddle hangs from the lower hand at the gunwale, its tip where the stroke has it
     let up = [-p.swing.sin(), p.swing.cos()];
@@ -184,20 +232,29 @@ pub fn paddler(t: &mut Table, c: &Cuts, hip: [f32; 2], s: f32, p: Pose, d: &Dres
     t.lay(c.paddle, at(tip), p.swing, s, &d.paddle);
 }
 
+/// What a boat is drawn with: the pieces, the room's marks (seat, mark), the moment and the stroke's timing.
+pub struct Crew<'a> {
+    pub c: &'a Cuts,
+    pub f: &'a Flags,
+    pub marks: &'a [(u8, u8)],
+    pub now: f64,
+    pub period: f64,
+    pub drive: f64,
+    /// the finish's standard (`course::More`), for a drummer who has pulled it down
+    pub standard: crate::hide::Shape,
+}
+
+impl Crew<'_> {
+    /// The mark of the room's paddler on a bench, if one of the room paddles it.
+    pub fn mark(&self, b: &Bench) -> Option<u8> {
+        let seat = b.human?;
+        self.marks.iter().find(|m| m.0 == seat).map(|m| m.1)
+    }
+}
+
 /// One boat in its lane: the hull, the dragon, the crew, the drummer and the steerer.
-#[allow(clippy::too_many_arguments)] // (each is a different part of what the picture needs)
-pub fn boat(
-    t: &mut Table,
-    c: &Cuts,
-    v: &View,
-    b: &Boat,
-    i: usize,
-    now: f64,
-    period: f64,
-    drive: f64,
-    back: f32,
-    rear: f32,
-) {
+pub fn boat(t: &mut Table, k: &Crew, v: &View, b: &Boat, i: usize, back: f32, rear: f32) {
+    let (c, now, period, drive) = (k.c, k.now, k.period, k.drive);
     let s = v.s;
     let y = v.lanes[i];
     let mid = v.x(b.x as f32 - HULL / 2.0, 1.0);
@@ -222,42 +279,20 @@ pub fn boat(
     t.lay(c.mane, neck, rear * 0.35, s * 1.45, &mane);
     t.lay(c.head, neck, rear * 0.35, s * 1.45, &gold);
     t.lay(c.tail, at([-HULL / 2.0 + 0.2, 0.42]), 0.0, s, &gold);
-    for (k, bench) in b.benches.iter().enumerate() {
+    for (n, bench) in b.benches.iter().enumerate() {
         let p = pose(bench, now, period, drive);
-        let d = dress(i, bench.human.is_some(), back);
-        paddler(t, c, at([bench_x(k), 0.3]), s * FIGURE, p, &d);
+        let mark = k.mark(bench);
+        // the village's paddlers held a hair back from the gauze; the room's pressed flat to it, sharpest
+        let d = dress(i, mark, if mark.is_some() { back } else { back + 0.15 });
+        paddler(t, c, k.f, at([bench_x(n), 0.3]), s * FIGURE, p, &d);
     }
-    // the drummer in the bow facing his crew, the drum between them
-    let dx = bench_x(0) + 0.95;
-    let drum = Look::new(RED).cut(Cut::Coins, 0.18).rim(0.03).back(back);
-    t.lay(c.drum, at([dx - 0.45, 0.32]), 0.0, s, &drum);
+    drummer(t, k, b, i, at, back);
+    // the steerer at the stern with the long sweep oar, a flag behind him
+    let sx = -HULL / 2.0 + 0.9;
     let coat = Look::new([0.2, 0.16, 0.14])
         .cut(Cut::Cloth, 0.08)
         .rim(0.02)
         .back(back);
-    t.lay(c.drummer, at([dx, 0.32]), 0.12, s, &coat);
-    t.lay(
-        c.drummer_face,
-        at([dx - 0.06, 0.32 + NECK[1]]),
-        0.1,
-        s,
-        &Look::new(PALE).rim(0.02).back(back),
-    );
-    let since = (now - b.struck) as f32;
-    let lift = if since < 0.12 {
-        0.2 + since * 3.0
-    } else {
-        (1.1 - (since - 0.12) * 2.0).clamp(0.2, 1.1)
-    };
-    t.lay(
-        c.stick,
-        at([dx - 0.1, 0.78]),
-        PI - lift,
-        s,
-        &Look::new(BLACK).back(back),
-    );
-    // the steerer at the stern with the long sweep oar, a flag behind him
-    let sx = -HULL / 2.0 + 0.9;
     t.lay(c.steerer, at([sx, 0.3]), 0.0, s, &coat);
     t.lay(
         c.face,
@@ -286,6 +321,105 @@ pub fn boat(
     );
 }
 
+/// The drummer in the bow facing his crew, the drum between them; at the finish, the standard in his hand.
+fn drummer(
+    t: &mut Table,
+    k: &Crew,
+    b: &Boat,
+    i: usize,
+    at: impl Fn([f32; 2]) -> [f32; 2],
+    back: f32,
+) {
+    let (c, now) = (k.c, k.now);
+    let s = (at([1.0, 0.0])[0] - at([0.0, 0.0])[0]).abs();
+    let dx = bench_x(0) + 1.2;
+    let drum = Look::new(RED).cut(Cut::Coins, 0.18).rim(0.03).back(back);
+    t.lay(c.drum, at([dx - 0.45, 0.32]), 0.0, s, &drum);
+    let coat = Look::new([0.2, 0.16, 0.14])
+        .cut(Cut::Cloth, 0.08)
+        .rim(0.02)
+        .back(back);
+    t.lay(c.drummer, at([dx, 0.32]), 0.12, s, &coat);
+    let head = at([dx - 0.06, 0.32 + NECK[1]]);
+    t.lay(
+        c.drummer_face,
+        head,
+        0.1,
+        s,
+        &Look::new(PALE).rim(0.02).back(back),
+    );
+    t.lay(
+        c.drummer_painted,
+        head,
+        0.1,
+        s,
+        &Look::new(BLACK).rim(0.009).back(back),
+    );
+    if let Some(at_) = b.flag {
+        // the finish's standard pulled down: he holds it up and waves it
+        let age = (now - at_) as f32;
+        let wave = 0.35 * (age * 7.0).sin() * (-age * 0.3).exp();
+        let up = (age / 0.3).min(1.0);
+        let hand = at([dx - 0.1, 0.9 + 0.9 * up]);
+        t.lay(
+            c.pole,
+            hand,
+            PI / 2.0 + wave * 0.3,
+            s * 0.5,
+            &Look::new(BLACK).back(back),
+        );
+        let look = Look::new(hull_dye(i))
+            .cut(Cut::Coins, 0.2)
+            .rim(0.03)
+            .back(back);
+        let top = [hand[0] - wave * 0.4 * s, hand[1] - 1.05 * s];
+        t.lay(k.standard, top, wave, s * 1.1, &look);
+    } else {
+        let since = (now - b.struck) as f32;
+        let lift = if since < 0.12 {
+            0.2 + since * 3.0
+        } else {
+            (1.1 - (since - 0.12) * 2.0).clamp(0.2, 1.1)
+        };
+        t.lay(
+            c.stick,
+            at([dx - 0.1, 0.78]),
+            PI - lift,
+            s,
+            &Look::new(BLACK).back(back),
+        );
+    }
+}
+
+/// The splashes the blades throw up as they catch, in front of the water: a crew in time throws one line
+/// of spray, a ragged one a scatter; a check slaps flat and dark. The room's paddlers throw theirs in their
+/// own dye.
+pub fn splashes(t: &mut Table, k: &Crew, spray: crate::hide::Shape, v: &View, b: &Boat, i: usize) {
+    let s = v.s;
+    let y = v.lanes[i] + 0.12 * s;
+    let mid = v.x(b.x as f32 - HULL / 2.0, 1.0);
+    for (n, bench) in b.benches.iter().enumerate() {
+        let age = (k.now - bench.caught) as f32;
+        if !(0.0..0.4).contains(&age) {
+            continue;
+        }
+        let u = age / 0.4;
+        let x = mid + bench_x(n) * s + 0.85 * FIGURE * s;
+        let (dye, size) = if bench.quality < 0.0 {
+            ([0.3, 0.36, 0.34], 0.35)
+        } else {
+            let d = match k.mark(bench) {
+                Some(m) => crate::marks::dye(m),
+                None => [0.86, 0.95, 0.92],
+            };
+            (d, 0.45 + 0.75 * bench.quality * bench.len.clamp(0.3, 1.0))
+        };
+        let grow = (u * 4.0).min(1.0) * (1.0 - u * u);
+        let look = Look::new(dye).rim(0.035);
+        t.lay(spray, [x, y], 0.0, s * size * grow, &look);
+    }
+}
+
 /// The water of lane `i`: one long strip of carved wave, moved by whole tiles as the view follows.
 pub fn water(t: &mut Table, c: &Cuts, v: &View, i: usize, now: f64) {
     let s = v.s;
@@ -296,7 +430,7 @@ pub fn water(t: &mut Table, c: &Cuts, v: &View, i: usize, now: f64) {
     t.lay(c.wave, [v.x(0.0, 1.0), y], 0.0, s, &look);
 }
 
-fn hash(x: i64) -> f32 {
+pub fn hash(x: i64) -> f32 {
     let mut h = (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     h ^= h >> 31;
     (h % 10_000) as f32 / 10_000.0
@@ -325,7 +459,8 @@ pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
         );
     }
     // hills, far back: soft, and they move slowly
-    let hill = Look::new(HILL).rim(0.0).back(4.0);
+    // the mountains are a cut set piece, as the troupes' were: dyed hide, its strata carved through
+    let hill = Look::new(HILL).cut(Cut::Cloth, 0.32).rim(0.03).back(0.6);
     let k = 0.25;
     let step = 9.0;
     let left = (v.cam * k - v.w / s) / step;
@@ -372,34 +507,28 @@ pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
         }
     }
     // the crowd on the far bank, and on the near bank across the foot of the screen
-    let far = Look::new(BLACK).rim(0.0).back(0.6);
-    let bob = |n: i64| (cheer * 0.06 * ((now as f32 * 9.0 + n as f32 * 1.7).sin()).max(0.0)) * s;
+    // the crowds are dyed hide too, their clothes cut through, the far bank's paler and softer
+    let far = Look::new([0.42, 0.45, 0.66])
+        .cut(Cut::Cloth, 0.07)
+        .rim(0.03)
+        .back(0.5);
+    let bob = |n: i64| {
+        ((0.01 + 0.16 * cheer * cheer) * ((now as f32 * 9.0 + n as f32 * 1.7).sin()).max(0.0)) * s
+    };
     parasols(t, c, v, 0.85, bank + 0.3 * s, s * 0.9, 0.6, &bob);
     tiles(t, c.crowd, v, 0.85, bank + 0.08 * s, s * 0.95, &far, &bob);
-    let near = Look::new(BLACK).rim(0.0);
+    let near = Look::new([0.66, 0.44, 0.32])
+        .cut(Cut::Cloth, 0.08)
+        .rim(0.03);
     let ny = v.lanes[1] + 1.75 * s;
-    // the near bank's stone, carved through as the sets' balustrades are
-    let stone = Look::new([0.5, 0.32, 0.2]).cut(Cut::Lattice, 0.3).rim(0.03);
-    t.lay(c.ground, [v.x(0.0, 1.15), ny + 0.1 * s], 0.0, s, &stone);
     tiles(t, c.near_crowd, v, 1.15, ny, s * 0.9, &near, &bob);
     parasols(t, c, v, 1.15, ny - 0.3 * s, s * 1.2, 0.0, &bob);
-    // the course: a pole every 50 m, the finish's two poles and banner
+    // the course: a pole every 25 m (the finish is `course::finish`)
     let pole = Look::new(BLACK).rim(0.0);
-    for m in (0..=RACE_M as i64).step_by(50) {
+    for m in (0..RACE_M as i64).step_by(25) {
         let x = v.x(m as f32, 1.0);
-        let tall = if m == RACE_M as i64 { 1.25 } else { 0.7 };
-        t.lay(c.pole, [x, v.lanes[0] + 0.2 * s], PI / 2.0, s * tall, &pole);
-        t.lay(c.pole, [x, v.lanes[1] + 0.2 * s], PI / 2.0, s * tall, &pole);
-        if m == RACE_M as i64 {
-            let ban = Look::new(RED).cut(Cut::Coins, 0.25).rim(0.04);
-            t.lay(
-                c.banner,
-                [x - 0.05 * s, v.lanes[0] + 0.2 * s - 2.7 * s],
-                0.0,
-                s * 0.9,
-                &ban,
-            );
-        }
+        t.lay(c.pole, [x, v.lanes[0] + 0.2 * s], PI / 2.0, s * 0.7, &pole);
+        t.lay(c.pole, [x, v.lanes[1] + 0.2 * s], PI / 2.0, s * 0.7, &pole);
     }
 }
 

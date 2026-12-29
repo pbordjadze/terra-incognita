@@ -79,8 +79,9 @@ pub struct Pad {
     /// the last world heard, and when (phone)
     pub world: Option<World>,
     pub heard_at: f64,
-    /// this phone's boat and bench, as the screen last said
+    /// this phone's boat and bench, and its mark, as the screen last said
     pub part: Option<(usize, usize)>,
+    pub mark: Option<u8>,
     /// my boat's drum: its next beat (screen clock), number and interval, as last heard and run on
     pub next: f64,
     pub n: i64,
@@ -128,9 +129,12 @@ impl Pad {
             let boat = num(v.first().copied(), 0.0, 1.0).map(|b| b as usize);
             let bench = num(v.get(1).copied(), 0.0, 9.0).map(|b| b as usize);
             self.part = boat.zip(bench);
+            if let Some(m) = num(v.get(2).copied(), 0.0, (crate::marks::MARKS - 1) as f64) {
+                self.mark = Some(m as u8);
+            }
             if let (Some(c), Some(at)) = (
-                num(v.get(2).copied(), -1e9, 1e9),
                 num(v.get(3).copied(), -1e9, 1e9),
+                num(v.get(4).copied(), -1e9, 1e9),
             ) {
                 if c >= 0.0 && at >= 0.0 {
                     self.clock.heard(c, at, now);

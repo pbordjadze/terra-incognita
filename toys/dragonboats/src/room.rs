@@ -9,7 +9,9 @@
 //!
 //! The screen sends, five times a second: `{"t":<its clock>,"ph":"l"|"r"|"d","win":<boat>,"d":[[next beat,
 //! its number, interval] for each boat],"x":[each boat's distance],"w":[wins],"s":{"<seat>":[boat, bench,
-//! ping's clock, when the screen heard it, the last stroke's timing, its number]}}`.
+//! mark, ping's clock, when the screen heard it, the last stroke's timing, its number]}}`. The mark is the
+//! phone's own dye and sign (`marks.rs`), the same on its paddler on the screen and on the phone, so each
+//! player finds their own from across the room.
 //!
 //! Everything heard is checked (numbers finite and in range, seats the room's, a stroke number new): junk,
 //! repeats and old strokes are dropped, and nothing heard grows without bound.
@@ -66,6 +68,8 @@ pub struct Part {
     pub ping: Option<(f64, f64)>,
     pub stroke: i64,
     pub quality: f32,
+    /// its dye and sign (`marks::Mark`), the lowest free when it came
+    pub mark: u8,
 }
 
 /// The screen's side: who paddles where.
@@ -88,8 +92,14 @@ impl Screen {
         else {
             return;
         };
-        race.boats[boat].benches[bench].human = Some(seat);
-        race.boats[boat].benches[bench].heard = f64::NEG_INFINITY;
+        let b = &mut race.boats[boat].benches[bench];
+        b.human = Some(seat);
+        b.heard = f64::NEG_INFINITY;
+        b.heat = crate::race::NEUTRAL;
+        b.awake = false;
+        let mark = (0..crate::marks::MARKS as u8)
+            .find(|m| !self.parts.values().any(|p| p.mark == *m))
+            .unwrap_or(0);
         self.parts.insert(
             seat,
             Part {
@@ -98,6 +108,7 @@ impl Screen {
                 ping: None,
                 stroke: -1,
                 quality: 0.0,
+                mark,
             },
         );
     }
@@ -111,6 +122,7 @@ impl Screen {
                 .and_then(|b| b.benches.get_mut(p.bench))
             {
                 b.human = None;
+                b.heat = 0.0;
             }
         }
     }
@@ -160,7 +172,7 @@ impl Screen {
                     return;
                 }
                 part.stroke = i;
-                part.quality = race.pull(part.boat, part.bench, o, l, now);
+                part.quality = race.pull(part.boat, part.bench, n, o, l, now);
             }
             _ => {}
         }
@@ -198,6 +210,7 @@ impl Screen {
                 vec![
                     p.boat as f64,
                     p.bench as f64,
+                    p.mark as f64,
                     r3(c),
                     r3(at),
                     (p.quality as f64 * 100.0).round() / 100.0,
@@ -211,17 +224,8 @@ impl Screen {
         }
         // (fifteen phones' pings don't all fit: the parts alone, then)
         for v in w.s.values_mut() {
-            v.truncate(2);
+            v.truncate(3);
         }
         serde_json::to_string(&w).unwrap_or_default()
-    }
-
-    /// The village's paddlers take back benches whose phones have gone quiet; a phone that pulls again
-    /// takes its bench back.
-    pub fn idle(&self, race: &mut Race, now: f64) {
-        for p in self.parts.values() {
-            let b = &mut race.boats[p.boat].benches[p.bench];
-            b.awake = now - b.heard < crate::race::IDLE_S;
-        }
     }
 }

@@ -1,14 +1,17 @@
-//! A phone's view, cut in the same hide on the same gauze: your paddler close up in his place in the boat,
-//! his neighbours either side pulling to the drum, the water under the blade; above him the drum's beats
-//! coming along a strip to the catch, and a mark where your own catch fell; a few big plain words.
+//! A phone's view, cut in the same hide on the same gauze. At the top, your own back flag (your dye, your
+//! sign: the same your paddler carries on the big screen) and your boat's name; in the middle, your boat's
+//! drum, a ring closing on it to each beat, and what your catch did shown on the drum itself (in time, a
+//! burst of spray in your dye; early or late, your sign on the drum's rim before or after the top; a check,
+//! the head split); below, your paddler close up, pulling as your finger does, and a big arrow down until
+//! the strokes come in time. One big word at a time.
 
-use crate::figures::{bench_x, Cuts};
 use crate::glyphs::{Glyphs, ADVANCE, TALL};
 use crate::hide::{Cut, Look, Table};
+use crate::marks;
 use crate::pad::{Pad, FULL_PULL};
-use crate::race::Bench;
-use crate::scene::{self, dress, hull_dye, paddler, Pose, BLACK, WATER, YELLOW};
-use std::f32::consts::PI;
+use crate::scene::{dress, hull_dye, paddler, Pose, BLACK, WATER};
+use crate::screen::Pieces;
+use std::f32::consts::{PI, TAU};
 
 /// Lays `text` centred at `at` (px), its capitals `tall` px high.
 pub fn words(t: &mut Table, g: &Glyphs, text: &str, at: [f32; 2], tall: f32, look: &Look) {
@@ -71,7 +74,7 @@ fn own_pose(pad: &Pad, now: f64, h: f64) -> Pose {
 /// What the phone shows now.
 pub fn lay(
     t: &mut Table,
-    c: &Cuts,
+    p: &Pieces,
     g: &Glyphs,
     pad: &Pad,
     now: f64,
@@ -79,194 +82,190 @@ pub fn lay(
     role_ok: bool,
 ) {
     let (w, h) = (size[0], size[1]);
-    let portrait = h >= w;
-    let s = if portrait { w / 2.5 } else { h / 4.0 };
-    t.begin(w, h, s * 0.05);
+    let u = w.min(h * 0.55);
+    t.begin(w, h, u * 0.01);
+    let c = &p.cuts;
     let boat = pad.part.map(|p| p.0).unwrap_or(0);
-    let bench = pad.part.map(|p| p.1).unwrap_or(0);
-    let hip = [
-        w * if portrait { 0.47 } else { 0.5 },
-        h * if portrait { 0.67 } else { 0.7 },
-    ];
-    let at = |m: [f32; 2]| [hip[0] + m[0] * s, hip[1] - m[1] * s];
-    // the boat, its scales, this bench's place in it
+    let mark = pad.mark;
+    let dye = mark.map(marks::dye).unwrap_or([0.9, 0.85, 0.7]);
+    // your flag and your boat
+    if let Some(m) = mark {
+        let fk = h * 0.15 / 1.3;
+        let sway = 0.04 * (now as f32 * 1.9).sin();
+        t.lay(
+            p.flags.of(m),
+            [w * 0.5 + 0.31 * fk, h * 0.2],
+            sway,
+            fk,
+            &Look::new(dye).rim(0.02),
+        );
+    }
+    let big = u * 0.1;
+    words(
+        t,
+        g,
+        boat_name(boat),
+        [w / 2.0, h * 0.245],
+        big * 0.8,
+        &Look::new(hull_dye(boat)).rim(0.5),
+    );
+    // your paddler, close up, in his boat over the water
+    let sp = u / 2.6;
+    let hip = [w * 0.36, h * 0.905];
     let hull = Look::new(hull_dye(boat)).cut(Cut::Scales, 0.3).rim(0.04);
     t.lay(
         c.hull,
-        at([-bench_x(bench) * 1.3, -0.3 * 1.3]),
+        [hip[0] - 2.0 * sp, hip[1] + 0.35 * sp],
         0.0,
-        s * 1.3,
+        sp,
         &hull,
     );
-    // the neighbours, in front and behind, to the drum as the phone keeps it
-    let iv = pad.interval.max(0.3);
-    let local_beat = pad.clock.offset.map(|o| pad.next - o).unwrap_or(now);
-    let last_beat = local_beat - ((local_beat - now) / iv).ceil() * iv;
-    for d in [-1i32, 1] {
-        let k = bench as i32 + d;
-        if !(0..10).contains(&k) {
-            continue;
-        }
-        let nb = Bench {
-            caught: if pad.racing { last_beat } else { -10.0 },
-            len: 0.9,
-            quality: 1.0,
-            ..Bench::default()
-        };
-        let p = scene::pose(&nb, now, iv, crate::race::drive_time(60.0 / iv));
-        let dx = (bench_x(k as usize) - bench_x(bench)) * 1.3;
-        paddler(t, c, at([dx, 0.0]), s * 1.3, p, &dress(boat, false, 0.6));
-    }
-    // your own paddler, close up: a gold coat, so he is plainly yours
-    let mut own = dress(boat, false, 0.0);
-    own.tunic = Look::new(YELLOW).cut(Cut::Cloth, 0.06).rim(0.025);
-    own.face = own.face.rim(0.03);
-    paddler(t, c, hip, s * 1.3, own_pose(pad, now, h as f64), &own);
+    let mut d = dress(boat, Some(mark.unwrap_or(5)), 0.0);
+    // (the flag is at the top, large: none on his back here)
+    d.flag = false;
+    paddler(
+        t,
+        c,
+        &p.flags,
+        hip,
+        sp * 1.1,
+        own_pose(pad, now, h as f64),
+        &d,
+    );
     let water = Look::new(WATER).cut(Cut::Waves, 0.32).rim(0.03);
     t.lay(
         c.wave,
-        [hip[0] - 40.0 * s, hip[1] + 0.15 * s],
+        [hip[0] - 40.0 * sp, hip[1] + 0.3 * sp],
         0.0,
-        s,
+        sp,
         &water,
     );
-    strip(t, c, pad, now, [w, h], portrait, boat);
-    say(t, g, pad, now, [w, h], role_ok, boat, bench);
+    drum(t, p, pad, now, [w * 0.5, h * 0.44, u * 0.3], boat, dye);
+    say(t, p, g, pad, now, [w, h], role_ok, boat, dye);
 }
 
-/// The drum's beats coming along a strip to the catch line, and where your catches fell.
-#[allow(clippy::too_many_arguments)] // (what the strip depends on)
-fn strip(
-    t: &mut Table,
-    c: &Cuts,
-    pad: &Pad,
-    now: f64,
-    size: [f32; 2],
-    portrait: bool,
-    boat: usize,
-) {
-    let (w, h) = (size[0], size[1]);
-    let y = h * if portrait { 0.3 } else { 0.28 };
-    let line_x = w * 0.28;
-    let speed = w * 0.32;
-    let r = (w.min(h) * 0.055).max(8.0);
-    let band = Look::new([0.75, 0.6, 0.42]).rim(0.03);
-    t.lay(c.band, [w * 0.5, y], 0.0, w * 0.47, &band);
-    t.lay(
-        c.pole,
-        [line_x, y + r * 1.8],
-        PI / 2.0,
-        r * 1.6,
-        &Look::new(BLACK).rim(0.0),
-    );
-    let Some(off) = pad.clock.offset else { return };
-    let ts = now + off;
-    let iv = pad.interval.max(0.3) as f32;
-    if pad.racing {
-        let first = pad.next - ((pad.next - ts) / iv as f64).ceil() * iv as f64 - iv as f64;
-        for k in 0..8 {
-            let bt = first + k as f64 * iv as f64;
-            let x = line_x + (bt - ts) as f32 * speed;
-            if x < -r || x > w + r {
-                continue;
-            }
-            // a beat swells as it is struck
-            let near = 1.0 + 0.35 * (1.0 - ((bt - ts).abs() as f32 / 0.12)).max(0.0);
-            let coin = Look::new(hull_dye(boat)).cut(Cut::Coins, 0.5).rim(0.05);
-            t.lay(c.coin, [x, y], 0.0, r * 2.0 * near, &coin);
-        }
+/// The drum: a ring closing on it to each beat; what your catch did, on it.
+#[allow(clippy::too_many_arguments)] // (what the drum depends on)
+fn drum(t: &mut Table, p: &Pieces, pad: &Pad, now: f64, at: [f32; 3], boat: usize, dye: [f32; 3]) {
+    let c = &p.cuts;
+    let [x, y, r] = at;
+    let iv = pad.interval.max(0.3);
+    let ts = pad.screen_now(now);
+    let since_beat = ts
+        .filter(|_| pad.racing)
+        .map(|ts| (ts - pad.beat_near(ts).1 + iv).rem_euclid(iv))
+        .unwrap_or(iv * 0.5) as f32;
+    let struck = (1.0 - since_beat / 0.14).max(0.0);
+    // the drum seen end on: its shell of the boat's dye, coins cut round it, the pale head inside, the
+    // cut edges as lines of hide
+    let swell = 1.0 + 0.07 * struck;
+    crate::course::drum_face(t, &p.more, [x, y], r * swell, hull_dye(boat));
+    if pad.racing && ts.is_some() {
+        // the ring closes on the drum's rim at the beat
+        let u = (since_beat / iv as f32).clamp(0.0, 1.0);
+        let k = r * (1.0 + 0.45 * (1.0 - u));
+        t.lay(p.more.circle, [x, y], 0.0, k, &Look::new(BLACK).rim(0.022));
     }
-    if let Some((q, _, at)) = pad.last {
-        let age = (now - at) as f32;
-        if age < 2.0 {
-            let x = line_x + (at - now) as f32 * speed;
-            let dye = if q > 0.8 {
-                [0.98, 0.85, 0.45]
-            } else {
-                [0.3, 0.25, 0.2]
-            };
-            t.lay(
-                c.pole,
-                [x, y + r * 1.2],
-                PI / 2.0,
-                r * 1.2,
-                &Look::new(dye).rim(0.06),
-            );
+    let Some((q, off, at)) = pad.last else { return };
+    let age = (now - at) as f32;
+    if age > 1.2 || !pad.racing {
+        return;
+    }
+    if q < 0.0 {
+        let look = Look::new([0.2, 0.15, 0.1]).rim(0.0);
+        t.lay(p.more.crack, [x, y], 0.3, r * 0.95, &look);
+    } else if q > 0.8 {
+        // in time: spray bursts from the drum in your dye
+        let grow = (age / 0.25).min(1.0);
+        for k in 0..8 {
+            let a = k as f32 * TAU / 8.0;
+            let d = r * (1.05 + 0.4 * grow);
+            let look = Look::new(dye).rim(0.06);
+            let at = [x + d * a.sin(), y - d * a.cos()];
+            t.lay(c.coin, at, a, r * 0.3 * (1.0 - age / 1.2), &look);
         }
+    } else if let Some(m) = pad.mark {
+        // early or late: your sign on the rim, before (left of) or after the top as far as you missed
+        let a = (off / iv).clamp(-0.45, 0.45) as f32 * TAU;
+        let d = r * 1.18;
+        let fk = r * 0.5;
+        let look = Look::new(dye).rim(0.025);
+        t.lay(
+            p.flags.of(m),
+            [x + d * a.sin() + 0.31 * fk, y - d * a.cos() + 0.6 * fk],
+            0.0,
+            fk,
+            &look,
+        );
     }
 }
 
 #[allow(clippy::too_many_arguments)] // (what the words depend on)
 fn say(
     t: &mut Table,
+    p: &Pieces,
     g: &Glyphs,
     pad: &Pad,
     now: f64,
     size: [f32; 2],
     role_ok: bool,
     boat: usize,
-    bench: usize,
+    dye: [f32; 3],
 ) {
     let (w, h) = (size[0], size[1]);
-    let big = (w * 0.075).min(h * 0.05);
+    let u = w.min(h * 0.55);
+    let big = u * 0.12;
     let ink = ink(0.0);
-    let top = h * 0.1;
+    let y = h * 0.635;
     if !role_ok {
-        words(t, g, "JOINING", [w / 2.0, top], big, &ink);
+        words(t, g, "JOINING", [w / 2.0, y], big, &ink);
         return;
     }
     if !pad.connected(now) {
-        words(t, g, "WAITING FOR", [w / 2.0, top], big * 0.8, &ink);
-        words(
-            t,
-            g,
-            "THE SCREEN",
-            [w / 2.0, top + big * 1.5],
-            big * 0.8,
-            &ink,
-        );
-    } else {
-        let name = boat_name(boat);
-        words(
-            t,
-            g,
-            name,
-            [w / 2.0, top],
-            big,
-            &Look::new(hull_dye(boat)).rim(0.5),
-        );
-        let seat = format!("BENCH {} OF 10", bench + 1);
-        words(t, g, &seat, [w / 2.0, top + big * 1.6], big * 0.6, &ink);
+        words(t, g, "WAITING", [w / 2.0, y], big, &ink);
+        return;
     }
-    let low = h * 0.9;
     let phase = pad.world.as_ref().map(|w| w.ph.as_str()).unwrap_or("");
+    // a phone left still: its bench pulls nothing, so it asks again
+    let idle = pad.last.is_none_or(|l| now - l.2 > 2.5);
     let line = match (phase, pad.last) {
         ("d", _) => {
             let win = pad.world.as_ref().and_then(|w| w.win).unwrap_or(0) as usize;
             if win == boat {
-                "YOUR BOAT WON".to_string()
+                "YOU WON"
+            } else if win == 0 {
+                "RED WON"
             } else {
-                format!("{} WON", boat_name(win.min(1)))
+                "GREEN WON"
             }
         }
-        ("l", _) => "READY".to_string(),
-        (_, Some((q, off, at))) if now - at < 0.9 => (if q > 0.8 {
-            "IN TIME"
-        } else if q < 0.0 {
-            "CHECK"
-        } else if off < 0.0 {
-            "EARLY"
-        } else {
-            "LATE"
-        })
-        .to_string(),
-        _ if pad.good < 3 => "PULL DOWN ON THE DRUM".to_string(),
-        _ => String::new(),
+        ("l", _) => "READY",
+        (_, Some((q, off, at))) if now - at < 0.9 => {
+            if q > 0.8 {
+                "IN TIME"
+            } else if q < 0.0 {
+                "CHECK"
+            } else if off < 0.0 {
+                "EARLY"
+            } else {
+                "LATE"
+            }
+        }
+        _ if pad.good < 3 || idle => "PULL",
+        _ => "",
     };
-    let size = if line.len() > 14 {
-        big * 0.55
-    } else {
-        big * 0.85
-    };
-    words(t, g, &line, [w / 2.0, low], size, &ink);
+    words(t, g, line, [w / 2.0, y], big, &ink);
+    if (pad.good < 3 || idle) && phase != "d" && pad.finger.is_none() {
+        // the gesture: a big arrow down, falling to the drum's beat
+        let iv = pad.interval.max(0.3) as f32;
+        let bob = ((now as f32 % iv) / iv * PI).sin() * u * 0.05;
+        let look = Look::new(dye).rim(0.03);
+        t.lay(
+            p.more.arrow,
+            [w * 0.84, h * 0.71 + bob],
+            0.0,
+            h * 0.16,
+            &look,
+        );
+    }
 }

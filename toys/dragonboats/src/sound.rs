@@ -2,7 +2,8 @@
 //! bands in 1901 and 1902 (`Cylinder`). The troupe's drums are the boats' drums, one each, deep for the red
 //! and higher for the green, struck on every beat the race's drummers strike; the big gong calls the start
 //! three times and sends them off; the crash cymbals and the gong roll at the finish and a suona plays the
-//! winners in; the crowd on the banks roars as the boats near the line. Every village paddler's catch is a
+//! winners in, firecrackers going off on the bank; the crowd on the banks roars as the boats near the line,
+//! and shouts with a boat whose whole crew lands as one, the hull surging under them. Every village paddler's catch is a
 //! splash, so a crew in time lands as one heavy slap of water and a ragged one patters.
 //!
 //! On a phone round the screen, the sound is only that bench's: its blade's catch (a clean bite on the drum,
@@ -33,6 +34,12 @@ pub enum Hit {
     Suona,
     /// a phone's own pull through the water (its length)
     Pull { len: f32 },
+    /// a whole boat's strokes landing as one: the hull's surge through the water (how together, 0..1)
+    Surge { vel: f32 },
+    /// a bank's crowd shouting with a boat's stroke
+    Shout { vel: f32, boat: u8 },
+    /// a string of firecrackers going off on the bank
+    Crackers,
 }
 
 const MAX_HITS: usize = 96;
@@ -240,6 +247,8 @@ pub struct Band {
     suona_f: [Svf; 2],
     pull: (f32, f32),
     pull_f: Svf,
+    /// the firecrackers: how long they have been going (s; past their end, none)
+    crackers: f32,
 }
 
 impl Band {
@@ -260,6 +269,7 @@ impl Band {
             suona_f: [Svf::default(); 2],
             pull: (f32::INFINITY, 0.0),
             pull_f: Svf::default(),
+            crackers: f32::INFINITY,
         }
     }
 
@@ -363,6 +373,43 @@ impl Band {
             Hit::Pull { len } => {
                 self.pull = (0.0, len.clamp(0.2, 1.0));
             }
+            Hit::Surge { .. } | Hit::Shout { .. } => self.strike_room(h, sr),
+            Hit::Crackers => self.crackers = 0.0,
+        }
+    }
+
+    /// What the room does together, heard on the screen: a boat's strokes landing as one, its bank's shout.
+    fn strike_room(&mut self, h: Hit, sr: f32) {
+        match h {
+            Hit::Surge { vel } => {
+                // the hull thrown forward: a deep knock of wood and a heavy rush of water
+                let vel = vel.clamp(0.0, 1.0);
+                let v = self.voice();
+                *v = Struck::default();
+                v.modes[0].set(190.0, vel * 0.45, 0.12, sr, 0.0);
+                v.modes[1].set(285.0, vel * 0.2, 0.08, sr, 0.0);
+                v.n = 2;
+                v.noise = vel * 0.9;
+                v.noise_tau = 0.11;
+                v.hz = 520.0;
+                v.q = 0.8;
+                v.live = true;
+            }
+            Hit::Shout { vel, boat } => {
+                // a crowd's "hey": many voices, two of the vowel's formants
+                let vel = vel.clamp(0.0, 1.0);
+                let lift = if boat == 0 { 1.0 } else { 1.12 };
+                for (hz, q, a) in [(620.0, 2.5, 1.0), (1850.0, 3.0, 0.55)] {
+                    let v = self.voice();
+                    *v = Struck::default();
+                    v.noise = vel * a * 1.4;
+                    v.noise_tau = 0.13;
+                    v.hz = hz * lift;
+                    v.q = q;
+                    v.live = true;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -391,6 +438,28 @@ impl Band {
         y * env * 0.35
     }
 
+    /// The firecrackers: sharp pops at random, thickening then thinning, for about three seconds.
+    fn crackers(&mut self, sr: f32) {
+        let t = self.crackers;
+        if t > 3.0 {
+            return;
+        }
+        self.crackers = t + 1.0 / sr;
+        let rate = 40.0 * (t / 0.3).min(1.0) * (1.0 - t / 3.0);
+        if self.noise.uniform() < rate / sr {
+            let vel = 0.5 + 0.5 * self.noise.uniform();
+            let v = self.voice();
+            *v = Struck::default();
+            v.noise = vel * 1.6;
+            v.noise_tau = 0.005;
+            v.hz = 2400.0;
+            v.q = 0.6;
+            v.modes[0].set(900.0, vel * 0.15, 0.01, sr, 0.0);
+            v.n = 1;
+            v.live = true;
+        }
+    }
+
     fn crowd(&mut self, white: f32, sr: f32) -> f32 {
         self.crowd += (self.crowd_goal - self.crowd) * (1.0 / (0.6 * sr));
         if self.crowd < 1e-4 {
@@ -398,7 +467,7 @@ impl Band {
         }
         let a = self.crowd_f[0].tick(white, 520.0, 0.9, sr).band;
         let b = self.crowd_f[1].tick(white, 1400.0, 1.4, sr).band;
-        (a + 0.6 * b) * self.crowd * 0.3
+        (a + 0.6 * b) * self.crowd * 0.55
     }
 
     fn pull(&mut self, white: f32, sr: f32) -> f32 {
@@ -429,6 +498,7 @@ impl Synth for Band {
         let ch = channels.max(1);
         let frames = out.len() / ch;
         for f in 0..frames {
+            self.crackers(sr);
             let white = self.noise.white();
             let mut x = 0.0;
             for v in &mut self.voices {
@@ -437,7 +507,7 @@ impl Synth for Band {
             x += self.suona(sr);
             x += self.crowd(white, sr);
             x += self.pull(white, sr);
-            let y = self.cylinder.tick(x * 0.56, &mut self.noise, sr);
+            let y = self.cylinder.tick(x * 0.36, &mut self.noise, sr);
             let y = (y * 1.2) / (1.0 + (y * 1.2).abs());
             for c in 0..ch {
                 out[f * ch + c] = if c < 2 { y } else { 0.0 };
