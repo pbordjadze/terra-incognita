@@ -11,7 +11,8 @@ const DT: f64 = 1.0 / 24.0;
 const SETTLE: f32 = 0.12;
 const RAMP: f64 = 0.3;
 
-/// Plays from plan time `t0` (heading `h0`) until the ring is down; returns the heading events and when.
+/// Plays from plan time `t0` (heading `h0`) until the ring is down; returns the heading events, when, and
+/// the round's misses.
 pub fn play(t0: f64, h0: f32) -> (Vec<(f64, f32)>, f64, usize) {
     let mut s = Swing::new();
     let (mut eased, mut wanted, mut heading) = (h0, h0, h0);
@@ -37,6 +38,9 @@ pub fn play(t0: f64, h0: f32) -> (Vec<(f64, f32)>, f64, usize) {
             begun = true;
         }
         let before = (omega() * s.t).sin();
+        if step.abs() > 0.01 {
+            s.play();
+        }
         s.step(DT, -step.to_radians(), 0.0);
         let now = (omega() * s.t).sin();
         // the bob crosses the middle: turn to put the nearest standing peg under the end it goes to
@@ -60,7 +64,7 @@ pub fn play(t0: f64, h0: f32) -> (Vec<(f64, f32)>, f64, usize) {
         }
         t += DT;
         if !s.marks.is_empty() {
-            return (events, t, s.marks[0].swings.len());
+            return (events, t, s.marks[0].misses());
         }
     }
     (events, t, 0)
@@ -70,8 +74,8 @@ pub fn play(t0: f64, h0: f32) -> (Vec<(f64, f32)>, f64, usize) {
 mod tests {
     #[test]
     fn aimed() {
-        let (events, t, swings) = super::play(1.5, 200.0);
-        assert!(swings > 0 && t < 60.0, "{t} s, {swings} swings");
+        let (events, t, misses) = super::play(1.5, 200.0);
+        assert!(t < 60.0, "{t} s, {misses} misses");
         let json: Vec<String> = events
             .iter()
             .map(|(t, h)| {
@@ -81,6 +85,6 @@ mod tests {
                 )
             })
             .collect();
-        println!("AIMED {t:.2} {swings} [{}]", json.join(", "));
+        println!("AIMED {t:.2} {misses} [{}]", json.join(", "));
     }
 }

@@ -26,9 +26,17 @@ pub enum Hit {
         vel: f32,
         pan: f32,
     },
-    /// The needle lifted (the ring down) or dropped (it stands again, or a finger came down).
+    /// The needle lifted (the ring down) or dropped (it stands again).
     Lift,
     Drop,
+    /// The bob went between pegs: its stylus scraping through the sand.
+    Scrape {
+        pan: f32,
+    },
+    /// A finger came down on the glass: a fingernail's tick on the marble.
+    Tick {
+        pan: f32,
+    },
 }
 
 const MAX_HITS: usize = 48;
@@ -232,6 +240,12 @@ pub struct Sound {
     lifted: bool,
     drop_click: f32,
     level: [f32; 3],
+    /// The sand under a scrape: its band and its loudness, falling away, and where.
+    sand: Svf,
+    scrape: f32,
+    scrape_pan: f32,
+    /// The rest of the hall held down under a knock, so the knock stands out of it.
+    duck: f32,
 }
 
 impl Sound {
@@ -256,6 +270,10 @@ impl Sound {
             lifted: false,
             drop_click: 0.0,
             level: [0.0; 3],
+            sand: Svf::default(),
+            scrape: 0.0,
+            scrape_pan: 0.0,
+            duck: 0.0,
         }
     }
 
@@ -301,7 +319,7 @@ impl Sound {
         };
         let mut parts = [Partial::default(); 4];
         for (p, (m, a, tau)) in parts.iter_mut().zip(modes) {
-            *p = Partial::new(f * m, a * vel * 0.45, tau, rate);
+            *p = Partial::new(f * m, a * vel * if land { 0.45 } else { 0.8 }, tau, rate);
         }
         if self.wood.len() >= MAX_WOOD {
             let old = (0..self.wood.len())
@@ -312,7 +330,7 @@ impl Sound {
         self.wood.push(Wood {
             parts,
             pan,
-            click: 0.3 * vel,
+            click: if land { 0.3 } else { 0.9 } * vel,
             age: 0.0,
         });
     }
@@ -323,7 +341,17 @@ impl Sound {
         }
         for i in 0..self.pending.len() {
             match self.pending[i] {
-                Hit::Knock { ratio, vel, pan } => self.wood(392.0 * ratio, vel, pan, false),
+                Hit::Knock { ratio, vel, pan } => {
+                    // the knock, and under it the peg's body, an octave down
+                    self.wood(392.0 * ratio, vel.max(0.6), pan, false);
+                    self.wood(196.0 * ratio, vel.max(0.6) * 0.6, pan, true);
+                    self.duck = 1.0;
+                }
+                Hit::Scrape { pan } => {
+                    self.scrape = 1.0;
+                    self.scrape_pan = pan;
+                }
+                Hit::Tick { pan } => self.wood(1320.0, 0.15, pan, false),
                 Hit::Land { vel, pan } => self.wood(165.0, vel * 0.8, pan, true),
                 Hit::Lift => {
                     self.lifted = true;
@@ -359,16 +387,23 @@ impl Sound {
             .air
             .tick(n, 180.0 + 520.0 * speed.abs(), 0.9, rate)
             .band;
-        let air = air * self.level[0] * 0.3;
+        // under a knock the air and the stone are held down for a moment
+        self.duck = rest(self.duck * (1.0 - 1.0 / (0.12 * rate)));
+        let under = 1.0 - 0.75 * self.duck;
+        let air = air * self.level[0] * 0.22 * under;
         // the floor turned: stone grinding on its bearing
         let grind = self
             .grind
             .tick(self.noise.white(), 90.0 + 60.0 * turn, 0.5, rate)
             .band;
-        let grind = grind * self.level[1] * 0.30;
+        let grind = grind * self.level[1] * 0.30 * under;
+        // the stylus through the sand: a bright hiss, quick in, falling away
+        self.scrape = rest(self.scrape * (1.0 - 1.0 / (0.07 * rate)));
+        let sand = self.sand.tick(n, 2600.0, 0.7, rate).band * self.scrape * 0.5;
         // the wood
-        let mut l = air * (0.5 - 0.4 * pan) + grind * 0.5;
-        let mut r = air * (0.5 + 0.4 * pan) + grind * 0.5;
+        let sp = self.scrape_pan;
+        let mut l = air * (0.5 - 0.4 * pan) + grind * 0.5 + sand * (0.5 - 0.4 * sp);
+        let mut r = air * (0.5 + 0.4 * pan) + grind * 0.5 + sand * (0.5 + 0.4 * sp);
         let mut dry = 0.0;
         let dt = 1.0 / rate;
         for w in self.wood.iter_mut() {
@@ -395,7 +430,7 @@ impl Sound {
             rest(b.dull[1] * hold + dry * 0.35),
         ];
         b.at = (b.at + 1) % len;
-        let lp = [l + back[0] * 0.55, r + back[1] * 0.55];
+        let lp = [l + back[0] * 0.45 * under, r + back[1] * 0.45 * under];
         let wet = b.dome.run((lp[0] + lp[1]) * 0.5);
         // the disc's own surface: hiss, a crackle now and then, and the swish of each turn
         self.turn_phase = (self.turn_phase + 1.3 / rate).fract();
@@ -409,7 +444,7 @@ impl Sound {
         let click = self.drop_click * self.noise.white();
         let mut out = [0.0; 2];
         for c in 0..2 {
-            let x = (lp[c] + wet[c] * 0.22) * 4.4 + surface + click;
+            let x = (lp[c] + wet[c] * 0.22) * 3.4 + surface + click;
             let hp = b.band[c][0].run(x);
             let y = b.band[c][1].run(hp);
             out[c] = y / (1.0 + y.abs());

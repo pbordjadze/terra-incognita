@@ -1,12 +1,13 @@
 //! The hall under the dome, as the totalisation camera keeps it: lit only where a lamp was carried along it
 //! during the exposure, so the Panthéon's floor and its piers are drawn by moving light, as the swing is.
 //! The floor's marble rings and square, its compass rose, a tick for every hour of the Earth's turn at Paris
-//! round the pegs, and the crossing's far piers rising out of the frame. The sand of the stylus's ridge, the
-//! stylus's line at every swing of the round (piling up into the rosette that becomes the player's plate),
-//! and the pegs: lit where they stand, in shadow where they lie, and the sand a knock throws up.
+//! round the pegs, and the crossing's far piers and arches rising out of the frame. The sand of the stylus's
+//! ridge, the stylus's line to every end of the round's swings (piling up into the rosette that becomes the
+//! player's plate), the furrow it cuts in the sand where the bob went between pegs, and the pegs: lit where
+//! they stand, shivering when the bob goes by, in shadow where they lie, and the sand a knock throws up.
 
 use crate::scene::{gel, Cam, Look};
-use crate::swing::{Swing, AMP, PEG_H, PEG_R, RING};
+use crate::swing::{Pass, Swing, AMP, PEG_H, PEG_R, RING};
 use std::f32::consts::{FRAC_PI_2, TAU};
 use toy_kit::paint::Painter;
 
@@ -62,16 +63,109 @@ pub fn floor(p: &mut Painter, s: &Swing, l: &Look, rot: f32, light: [f32; 3]) {
         let r = (0.025 * cam.scale([w[0], w[1], 0.0])).max(0.6 * l.ppp);
         p.glow(at, at, r, r, [0.85, 0.74, 0.58, 0.05 + 0.26 * k]);
     }
-    // the stylus's line across the floor at every swing this round: they pile up into the round's rosette
-    for &a in &s.trace {
-        let (sn, cs) = (a + rot).sin_cos();
-        let pts: Vec<[f32; 3]> = (0..=6)
+    // the stylus's line to every end the bob reached this round: they pile up into the round's rosette
+    for pass in &s.trace {
+        let (sn, cs) = (pass.a + rot).sin_cos();
+        let pts: Vec<[f32; 3]> = (0..=3)
             .map(|k| {
-                let x = -AMP + 2.0 * AMP * k as f32 / 6.0;
+                let x = AMP * k as f32 / 3.0;
                 [x * cs, x * sn, 0.0]
             })
             .collect();
-        trail(p, cam, &pts, 0.02, gel(light, 0.2), l.ppp);
+        let k = if pass.hit { 0.22 } else { 0.1 };
+        trail(p, cam, &pts, 0.02, gel(light, k), l.ppp);
+        if !pass.hit {
+            furrow(p, l, pass, rot, light);
+        }
+    }
+}
+
+/// Cold sand: a miss is lit a pale grey, in the shade between the pegs, never in a hit's warm burst.
+const COLD: [f32; 3] = [0.78, 0.8, 0.86];
+
+/// Where the bob went between pegs: the furrow its stylus cut in the sand ridge, a groove that catches the
+/// light and runs on out through the ring of pegs (as a miss's notch cuts the plate's rim), and the sand it
+/// flicked out over the ring, cold and low, fresh for a moment.
+fn furrow(p: &mut Painter, l: &Look, pass: &Pass, rot: f32, light: [f32; 3]) {
+    let cam = l.cam;
+    let (sn, cs) = (pass.a + rot).sin_cos();
+    let at = |r: f32, side: f32| [r * cs - side * sn, r * sn + side * cs, 0.0];
+    // its two lips, thrown up either side of the groove
+    for side in [-0.12f32, 0.12] {
+        let pts = [
+            at(AMP - 0.6, side * 0.4),
+            at(AMP - 0.3, side),
+            at(AMP + 0.1, side * 0.6),
+        ];
+        trail(p, cam, &pts, 0.025, gel(light, 0.22), l.ppp);
+    }
+    // the cut on out through the ring, kept for the round
+    trail(
+        p,
+        cam,
+        &[at(AMP - 0.5, 0.0), at(RING + 0.7, 0.0)],
+        0.03,
+        gel(COLD, 0.3),
+        l.ppp,
+    );
+    let age = (l.t - pass.at) as f32;
+    if !(0.0..0.8).contains(&age) {
+        return;
+    }
+    let u = age / 0.8;
+    let fade = (1.0 - u) * (1.0 - u);
+    // the sand flicked on past the end, out between the pegs
+    for j in 0..7 {
+        let side = (j as f32 - 3.0) * 0.12;
+        let reach = AMP + 0.2 + (0.4 + 0.15 * (j % 3) as f32) * (0.3 + 1.6 * u.sqrt());
+        let pts = [at(AMP + 0.1, side * 0.5), at(reach, side)];
+        trail(p, cam, &pts, 0.03, gel(COLD, 0.55 * fade), l.ppp);
+    }
+    // and the groove itself, bright while it's new
+    trail(
+        p,
+        cam,
+        &[at(AMP - 0.8, 0.0), at(AMP + 0.2, 0.0)],
+        0.06,
+        gel(COLD, 0.8 * fade),
+        l.ppp,
+    );
+}
+
+/// The touches' lights: a ring of lamplight opening where a finger came down, on the floor if it was over
+/// it (and turning with the floor), else where it touched the glass.
+pub fn taps(p: &mut Painter, s: &Swing, l: &Look, rot: f32) {
+    for tap in l.taps {
+        let age = (s.t - tap.at) as f32;
+        if !(0.0..0.9).contains(&age) {
+            continue;
+        }
+        let u = age / 0.9;
+        let fade = (1.0 - u) * (1.0 - u);
+        let c = [1.0, 0.93, 0.8, 0.75 * fade];
+        match tap.q {
+            Some(q) => {
+                let w = turned(q, rot);
+                let r = 0.25 + 1.1 * u.sqrt();
+                let ring = circle(r, 0.0, 0.0, 0.0)
+                    .into_iter()
+                    .map(|v| [v[0] + w[0], v[1] + w[1], 0.0])
+                    .collect::<Vec<_>>();
+                trail(p, l.cam, &ring, 0.05, c, l.ppp);
+                let at = l.cam.project([w[0], w[1], 0.0]);
+                p.glow(
+                    at,
+                    at,
+                    3.0 * l.ppp,
+                    9.0 * l.ppp,
+                    [c[0], c[1], c[2], c[3] * 0.6],
+                );
+            }
+            None => {
+                let r = (8.0 + 30.0 * u.sqrt()) * l.ppp;
+                p.glow_ring(tap.s, r, 1.2 * l.ppp, 1.6 * l.ppp, c);
+            }
+        }
     }
 }
 
@@ -165,7 +259,7 @@ fn piers(p: &mut Painter, l: &Look, rot: f32) {
                     cam,
                     &[[q[0], q[1], z0], [q[0], q[1], z1]],
                     0.03,
-                    gel(STONE, 0.17 * fade),
+                    gel(STONE, 0.21 * fade),
                     l.ppp,
                 );
             }
@@ -192,6 +286,32 @@ fn piers(p: &mut Painter, l: &Look, rot: f32) {
                 l.ppp,
             );
         }
+        // an arch from this column to the next over the cornice, and the gallery's rail above it
+        let arch: Vec<[f32; 3]> = (0..=10)
+            .map(|m| {
+                let u = m as f32 / 10.0;
+                let a = a + (b - a) * u;
+                let q = turned([R * a.cos(), R * a.sin()], rot);
+                [q[0], q[1], 7.0 + 2.1 * (u * std::f32::consts::PI).sin()]
+            })
+            .collect();
+        trail(
+            p,
+            cam,
+            &arch,
+            0.035,
+            gel(STONE, 0.16 * seen.min(seen_d)),
+            l.ppp,
+        );
+        let rail: Vec<[f32; 3]> = arch.iter().map(|v| [v[0], v[1], 11.6]).collect();
+        trail(
+            p,
+            cam,
+            &rail,
+            0.03,
+            gel(STONE, 0.1 * seen.min(seen_d)),
+            l.ppp,
+        );
         // its base, a step of stone
         let b0 = [c[0] - side[0] * 0.6, c[1] - side[1] * 0.6, 0.35];
         let b1 = [c[0] + side[0] * 0.6, c[1] + side[1] * 0.6, 0.35];
@@ -203,7 +323,9 @@ pub fn pegs(p: &mut Painter, s: &Swing, l: &Look, rot: f32) {
     let cam = l.cam;
     for (i, peg) in s.pegs.iter().enumerate() {
         let base = turned([RING * peg.psi.cos(), RING * peg.psi.sin()], rot);
-        let dir = turned([peg.dir.cos(), peg.dir.sin()], rot);
+        // a standing peg rocks away from the ring's middle; a knocked one falls the way the bob was going
+        let away = if peg.hit { peg.dir } else { peg.psi };
+        let dir = turned([away.cos(), away.sin()], rot);
         if peg.hit {
             thrown(p, cam, l, base, dir, (l.t - peg.at) as f32, i);
         }
@@ -211,6 +333,11 @@ pub fn pegs(p: &mut Painter, s: &Swing, l: &Look, rot: f32) {
         let (lo, hi, n) = if peg.fall > 0.0 && peg.fall < FRAC_PI_2 {
             let back = (peg.spin.abs() * 0.5).min(peg.fall);
             (peg.fall - back, peg.fall, 7)
+        } else if !peg.hit && (0.0..0.7).contains(&(l.t - peg.shook)) {
+            // the bob went by it, missing: it rocks on its foot and settles, left as a short fan
+            let u = ((l.t - peg.shook) / 0.7) as f32;
+            let rock = 0.2 * (1.0 - u) * (1.0 - u);
+            (0.0, rock, 4)
         } else {
             (peg.fall.abs(), peg.fall.abs(), 1)
         };
