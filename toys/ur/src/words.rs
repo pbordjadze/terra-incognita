@@ -31,7 +31,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::sound(
             "Lyre with a bull's head",
             "Grave 789, Royal Cemetery of Ur, about 2450 BC",
-            "Gut strings over a wide bridge that buzzes. Here nine strings, tuned by fifths and fourths as Old Babylonian tablets from Ur say.",
+            "Gut strings over a wide bridge that buzzes. Here nine strings, tuned by fifths and fourths as later Babylonian tablets say.",
         )
         .see(
             "See it in the Penn Museum",

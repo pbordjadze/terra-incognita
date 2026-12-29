@@ -185,13 +185,19 @@ impl Ur {
     }
 
     /// The anchor of the first piece the side to move may move (for the plans and the demo).
-    fn movable(&self) -> Option<[f64; 2]> {
+    /// A piece the side to move may move now, and where it would go (on the screen).
+    fn movable(&self) -> Option<([f64; 2], [f64; 2])> {
         let side = self.table.turn();
         let throw = self.table.waiting_throw()?;
         let moves = self.table.game.pos.moves(&self.table.game.rules, throw);
         let from = *moves.as_slice().last()?;
         let id = self.table.pieces.on(side, from)?;
-        Some(self.layout.screen(self.table.pieces.p[side][id].at))
+        let to = self.table.target(side, from)?;
+        let l = &self.layout;
+        Some((
+            l.screen(self.table.pieces.p[side][id].at),
+            l.screen(self.table.pieces.dest(l, side, to)),
+        ))
     }
 }
 
@@ -203,7 +209,7 @@ impl Toy for Ur {
         let layout = Layout::new(points, seats.seat(0).edge);
         let texels = canvas::atlas_texels();
         let canvas = Canvas::new(&ctx.gpu, &texels);
-        let mut table = Table::new(&layout, Rules::default(), 0x0A11_0E5);
+        let mut table = Table::new(&layout, Rules::default(), 0x00A1_10E5);
         // it opens on a game already going: the toy has played some throws against itself
         let mut t = 0.0;
         while table.game.record.len() < 18 && t < 120.0 {
@@ -385,9 +391,13 @@ impl Toy for Ur {
             ("token".to_string(), l.screen(l.token(1))),
             ("board".to_string(), l.screen(l.mid)),
         ];
-        if let Some(p) = self.movable() {
-            out.push(("piece".to_string(), p));
-        }
+        // with nothing to move, both name the near side's waiting pieces (a touch there is turned away)
+        let (p, to) = self.movable().unwrap_or_else(|| {
+            let w = l.screen(l.waiting(0, 0));
+            (w, w)
+        });
+        out.push(("piece".to_string(), p));
+        out.push(("target".to_string(), to));
         out
     }
 

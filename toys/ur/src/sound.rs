@@ -1,10 +1,11 @@
 //! The sound: the table's own things, and a lyre of the royal cemetery played by the game.
 //!
 //! The lyre: nine gut strings plucked (a Karplus–Strong string each: a delay line a period long, its loss a
-//! gentle low-pass), each touching a wide bridge that buzzes, as the reconstructed Gold Lyre of Ur's long gut
-//! strings "buzz in a satisfying growl" (Bill Taylor, quoted by the Lyre of Ur project); the sound box's
-//! two low resonances under them. The strings are tuned as the Old Babylonian tuning texts from Ur instruct
-//! (UET VII 74): nine strings, numbered one to five and back, set by fifths and fourths in turn; here a
+//! gentle low-pass), each touching a wide bridge that buzzes, as the reconstructed Golden Lyre of Ur's "long gut
+//! strings ... buzz in a satisfying growl" (Bill Taylor, quoted in Tristan Le Govic's "The Golden Lyre of
+//! Ur", Harp Spectrum); the sound box's two low resonances under them. The strings are tuned as the later
+//! Babylonian tuning texts instruct (UET VI/3 899, UET VII 74: by fifths and fourths in turn; a nine-string
+//! harp's strings numbered one to five and back, British Museum U. 3011); here a
 //! seven-note scale on D by pure fifths and fourths, its two top strings an octave over the two lowest.
 //! Which modern mode each Babylonian tuning name is remains a modern reading; this is one of them.
 //!

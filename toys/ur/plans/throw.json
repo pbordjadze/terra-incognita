@@ -1,0 +1,1 @@
+{"_": "The flick: a person takes the near seat and flicks the four dice; they tumble, knock and settle on their faces, white tips counted.", "size": [1179, 2556], "ppp": 3, "seconds": 8, "fps": 30, "events": [{"t": 1.0, "tap": "near"}, {"t": 3.0, "drag": ["near", "board"], "dur": 0.15}], "shots": [3.0, 3.25, 3.5, 4.0, 5.0, 7.5], "audio": true}

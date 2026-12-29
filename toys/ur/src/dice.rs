@@ -326,10 +326,13 @@ impl Dice {
             let r = EDGE * 0.95;
             let p = [at[0] + r * a.cos(), at[1] + r * a.sin()];
             let face = (self.rand() * 4.0) as usize % 4;
-            let turn = Quat::about([0.0, 0.0, 1.0], self.rand() * 6.283);
+            let turn = Quat::about([0.0, 0.0, 1.0], self.rand() * std::f64::consts::TAU);
             let mut d = Die::new(p, turn);
             d.lie_with_up(face);
-            d.turn = mul_q(Quat::about([0.0, 0.0, 1.0], self.rand() * 6.283), d.turn);
+            d.turn = mul_q(
+                Quat::about([0.0, 0.0, 1.0], self.rand() * std::f64::consts::TAU),
+                d.turn,
+            );
             d.settle_on_floor();
             self.d[i] = d;
         }

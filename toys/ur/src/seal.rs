@@ -5,7 +5,7 @@
 //! lion (the period's commonest frieze).
 //!
 //! Each seal carries one figure four times round, in four poses one after another, so a frieze rolled
-//! from it is a strip of four frames, repeating: the toy turns it a quarter at a time (`frieze.rs`) and
+//! from it is a strip of four frames, repeating: the toy turns it a quarter at a time (`lib.rs`, `scene.wgsl`) and
 //! the figures walk and claw. The poses are a drawing of this toy's, after the period's figures; no seal of
 //! Ur is known to have been cut as an animation.
 
@@ -43,7 +43,7 @@ pub fn cut(m: Motif) -> Stone {
     for k in 0..POSES {
         let ox = k as f32 * SLOT;
         // pose k of the cycle; the poses run backward along the map so the frieze, stepped forward a pose
-        // at a time, plays forward at each place (frieze.rs)
+        // at a time, plays forward at each place (lib.rs)
         let phase = ((POSES - k) % POSES) as f32 / POSES as f32;
         match m {
             Motif::Servant => servant(&mut s, ox, phase),

@@ -1,5 +1,5 @@
-//! The toy's opponent: expectiminimax over the dice (Michie 1966; the Chess Programming Wiki's
-//! "Expectimax"), written for this toy. Each throw is a chance node, its five scores weighed by their
+//! The toy's opponent: expectiminimax over the dice (Michie 1966; Wikipedia's
+//! "Expectiminimax"), written for this toy. Each throw is a chance node, its five scores weighed by their
 //! chances in sixteen (1, 4, 6, 4, 1); each move a max node for the side thinking and a min node for the
 //! other; a rosette's second throw is the same side's chance node again. The leaves are `eval.rs`.
 //!
