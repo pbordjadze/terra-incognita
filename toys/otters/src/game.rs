@@ -710,7 +710,7 @@ mod tests {
         let mut g = Game::new(5);
         g.mode = Mode::Play;
         let mut out = None;
-        for _ in 0..(ROUND_S as usize + 1) * 60 {
+        for _ in 0..((ROUND_S + SLACK_S) as usize + 1) * 60 {
             g.step(1.0 / 60.0);
             if let Some(r) = g.result() {
                 out = Some(r);
