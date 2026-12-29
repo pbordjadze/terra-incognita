@@ -17,8 +17,11 @@ impl Herd {
             // let go, a person's animal swims on easily and the current takes it further down
             _ => 0.75,
         };
-        // aim upstream of the ramp, so the current carries it on to it
-        let aim = RAMP - 2.5 - 3.5 * flow;
+        // aim upstream of the ramp, so the current carries it on to it; each a line of its own across, so
+        // the swimmers spread out over the stream with water between them rather than one wedge
+        let lane = ((a.seed >> 4) % 9) as f64 - 4.0;
+        let spread = (a.z - Z_NEAR).clamp(0.0, 12.0) / 12.0;
+        let aim = RAMP - 2.5 - 3.5 * flow + lane * 1.1 * spread;
         let (dx, dz) = (aim - a.x, Z_NEAR - 0.6 - a.z);
         let d = dx.hypot(dz).max(1e-3);
         let (wx, wz) = (dx / d * pace + flow, dz / d * pace);
@@ -89,11 +92,17 @@ impl Herd {
                 let i = self.grid[c][k] as usize;
                 let (x, z) = (self.b[i].x, self.b[i].z);
                 let mut push = [0.0, 0.0];
-                self.around(x, z, 1.5, |j, o| {
+                // swimmers keep further apart than the crush on the bank: water shows between them
+                let reach = if self.b[i].state == State::Swim {
+                    2.3
+                } else {
+                    1.5
+                };
+                self.around(x, z, reach, |j, o| {
                     if j != i && o.state == self.b[i].state {
                         let (dx, dz) = (x - o.x, (z - o.z) * 1.6);
                         let d = dx.hypot(dz).max(0.05);
-                        let k = (1.5 - d) / d;
+                        let k = ((reach - d) / d).max(0.0);
                         push[0] += dx * k;
                         push[1] += dz * k * 0.6;
                     }
@@ -101,7 +110,7 @@ impl Herd {
                 let a = &mut self.b[i];
                 a.x += push[0] * dt * 0.9;
                 let lip = if a.state == State::Plain {
-                    Z_LIP + 0.3
+                    lip_for(a)
                 } else {
                     Z_NEAR + 0.2
                 };

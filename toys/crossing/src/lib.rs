@@ -135,6 +135,13 @@ impl Crossing {
         by_z.sort_by(|a, b| b.z.total_cmp(&a.z));
         let mut ci = 0;
         let mut marked = 0;
+        let few = self
+            .herd
+            .b
+            .iter()
+            .filter(|a| matches!(a.who, Who::Seat(_)))
+            .count()
+            <= 6;
         for (z, i) in order {
             while ci < by_z.len() && by_z[ci].z > z {
                 if self.herd.on[herd::CROCS] {
@@ -153,8 +160,13 @@ impl Crossing {
                 }
                 _ => Look::Wild,
             };
-            if look == Look::Mine {
-                marks::pool(pen, v, a);
+            match look {
+                Look::Mine => marks::pool(pen, v, a, beasts::MARK, 0.28),
+                // a few others' each a faint pool of their own; a crowd's only their light
+                Look::Theirs if few => {
+                    marks::pool(pen, v, a, beasts::MARK_THEIRS, 0.1 * a.rim as f32)
+                }
+                _ => {}
             }
             marks::wake(pen, v, a);
             let from = pen.out.len();
@@ -180,15 +192,24 @@ impl Crossing {
 
     fn dust(&self, pen: &mut Pen, v: &View) {
         let amount = (0.25 + 0.75 * self.herd.excite.min(1.0)) as f32;
+        let me = self.herd.me().map(|i| self.herd.b[i]);
+        let surge = self.herd.surge as f32;
         for a in self
             .herd
             .b
             .iter()
             .filter(|a| a.state == State::Plain && a.z < herd::Z_LIP + 8.0)
         {
-            if (a.seed >> 5) % 5 == 0 && a.speed() > 0.2 {
-                marks::dust(pen, v, a.x, a.z, amount);
+            // pushed on, the ones pressing behind the reader's kick up more of it
+            let pressed = me.is_some_and(|m| (a.x - m.x).abs() < 5.0 && a.z - m.z < 9.0);
+            let some = if pressed && surge > 0.05 { 2 } else { 5 };
+            if (a.seed >> 5) % some == 0 && a.speed() > 0.2 {
+                let more = if pressed { 0.9 * surge } else { 0.0 };
+                marks::dust(pen, v, a.x, a.z, amount + more);
             }
+        }
+        if let Some(m) = me.filter(|m| m.state == State::Plain && surge > 0.05) {
+            marks::plume(pen, v, &m, surge.into());
         }
     }
 

@@ -53,8 +53,35 @@ pub fn croc(pen: &mut Pen, v: &View, c: &Croc) {
     if c.show > 0.1 {
         croc_back(pen, v, c, s, l);
     }
-    croc_head(pen, v, c, s, l, head);
+    // the head turned as far as it looks toward the lane
+    let h = Croc {
+        face: c.head_face(),
+        ..*c
+    };
     croc_water(pen, v, c, s, l, head);
+    croc_parting(pen, v, c, s, l, head);
+    croc_head(pen, v, &h, s, l, head);
+}
+
+/// The water standing up against it: a faint pale line along each side of the head, which is how one
+/// reads from the bank, a long low shape the river parts round. Along its body, not its turning head, and
+/// thin, so a turn leaves no fan of them on the canvas.
+fn croc_parting(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
+    let at = |f: f64, side: f64| along(c, f, side);
+    let p = |q: [f64; 2], y: f64| v.px(q[0], q[1], y);
+    for side in [-1.0, 1.0] {
+        pen.curve(
+            [
+                p(at(head - 1.0 * l, side * 0.2 * l), 0.0),
+                p(at(head - 0.45 * l, side * 0.17 * l), 0.0),
+                p(at(head - 0.1 * l, side * 0.07 * l), 0.0),
+            ],
+            0.015 * s + 0.5,
+            FOAM,
+            0.22,
+            0.4,
+        );
+    }
 }
 
 /// A point along a crocodile (`f` forward, `side` to its left) on the water's plane.
@@ -112,23 +139,26 @@ fn croc_head(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
     // the head: a flat dark snout, the eyes and the nostrils standing out of the water
     pen.curve(
         [
-            p(at(head - 0.75 * l, 0.0), 0.03),
-            p(at(head - 0.3 * l, 0.0), 0.04),
+            p(at(head - 0.85 * l, 0.0), 0.03),
+            p(at(head - 0.35 * l, 0.0), 0.04),
             p(at(head + 0.05, 0.0), 0.02),
         ],
-        (0.08 * l) as f32 * s + 0.4,
+        (0.13 * l) as f32 * s + 0.6,
         CROC,
-        0.9,
+        0.95,
         0.25,
     );
-    for side in [-0.11, 0.11] {
+    for side in [-0.13, 0.13] {
+        let e = p(at(head - 0.8 * l, side * l), 0.12);
+        pen.dab(e, 0.0, 0.15 * s, 0.07 * s + 0.8, [0.15, 0.15, 0.09], 1.0);
+        // the light on the wet top of each eye
         pen.dab(
-            p(at(head - 0.75 * l, side * l), 0.12),
+            [e[0], e[1] - 0.04 * s],
             0.0,
-            0.1 * s,
-            0.055 * s + 0.6,
-            [0.17, 0.17, 0.10],
-            1.0,
+            0.06 * s,
+            0.02 * s + 0.4,
+            CROC_PALE,
+            0.8,
         );
     }
     pen.dab(
@@ -293,6 +323,21 @@ pub fn dust(pen: &mut Pen, v: &View, x: f64, z: f64, amount: f32) {
     pen.dab(p, 0.0, 3.5 * s, 0.7 * s, DUST, amount * (0.10 + 0.08 * r));
 }
 
+/// The dust going up behind the reader's animal as the bank presses after it: soft dabs rising off the lip
+/// and drifting back, laid thinly each frame so the canvas builds them into a cloud that hangs and thins.
+pub fn plume(pen: &mut Pen, v: &View, a: &Beast, surge: f64) {
+    let s = v.scale(a.z) as f32;
+    for _ in 0..4 {
+        let up = pen.r();
+        let x = a.x + 3.0 * pen.rng.s();
+        let z = a.z + 0.8 + 5.0 * pen.r();
+        let p = v.px(x, z, a.y + 0.6 + 3.2 * up * surge);
+        let w = (1.6 + 2.4 * up as f32) * s;
+        let alpha = (0.10 + 0.08 * pen.r() as f32) * surge as f32;
+        pen.dab(p, 0.0, w * 1.6, w * 0.45, DUST, alpha);
+    }
+}
+
 /// What a moving animal leaves on the canvas where it went: scuffs of hoof on the bank, the wet mud it
 /// carries down the slide and up the ramp, the trodden water behind a swimmer. Kept, not painted out.
 pub fn trace(pen: &mut Pen, v: &View, a: &Beast) {
@@ -314,9 +359,10 @@ pub fn trace(pen: &mut Pen, v: &View, a: &Beast) {
     pen.dab(p, ang, len * s, 0.06 * s + 0.5, col, alpha);
 }
 
-/// The light on the ground round the reader's animal: a warm pool the brush lays under it each frame. The
-/// canvas keeps it a while, so where it has been shows as a fading track of light.
-pub fn pool(pen: &mut Pen, v: &View, a: &Beast) {
+/// The light on the ground round a person's animal: a pool the brush lays under it each frame (warm and
+/// full for the reader's, pale and faint for another's). The canvas keeps it a while, so where it has been
+/// shows as a fading track of light.
+pub fn pool(pen: &mut Pen, v: &View, a: &Beast, col: [f32; 3], alpha: f32) {
     if matches!(a.state, State::Gone | State::Under) {
         return;
     }
@@ -328,7 +374,7 @@ pub fn pool(pen: &mut Pen, v: &View, a: &Beast) {
         let ang = k as f32 / 9.0 * TAU as f32 + pen.r() as f32 * 0.6;
         let r = (0.5 + 0.9 * pen.r() as f32) * s;
         let p = [c[0] + r * ang.cos(), c[1] + r * squash * ang.sin()];
-        pen.dab(p, 0.0, 1.1 * s, 0.3 * s + 0.6, MARK, 0.28);
+        pen.dab(p, 0.0, 1.1 * s, 0.3 * s + 0.6, col, alpha);
     }
 }
 
@@ -339,18 +385,27 @@ pub fn gathering(pen: &mut Pen, v: &View, a: &Beast, full: f64) {
     let c = v.px(a.x, a.z - 0.1, a.y);
     let squash = ((crate::scene::EYE / a.z.max(1.0)) as f32).clamp(0.42, 1.0);
     let n = 12;
-    let lit = (full.clamp(0.0, 1.0) * n as f64).ceil() as usize;
-    let r = 1.0 * s;
-    for k in 0..lit.max(1) {
+    let full = full.clamp(0.0, 1.0);
+    let lit = (full * n as f64).ceil() as usize;
+    // the ring draws in as it fills: wide at the first bead, close round its feet as it is about to go
+    let r = (1.75 - 0.55 * full as f32) * s;
+    for k in 0..n {
         let ang = std::f32::consts::PI - k as f32 / n as f32 * TAU as f32;
         let p = [c[0] + r * ang.cos(), c[1] + r * squash * ang.sin()];
+        let on = k < lit.max(1);
+        // the beads still to come faint, so the ring to fill shows from the first moment
+        let (len, alpha) = if on {
+            (0.34 * s, 0.95)
+        } else {
+            (0.16 * s, 0.3)
+        };
         pen.dab(
             p,
             ang + std::f32::consts::FRAC_PI_2,
-            0.26 * s,
-            0.11 * s + 1.0,
+            len,
+            0.12 * s + 1.0,
             MARK,
-            0.95,
+            alpha,
         );
     }
 }

@@ -52,7 +52,7 @@ impl View {
         (d > 0.5).then(|| self.f * (EYE - y) / d)
     }
 
-    fn x_at(&self, sx: f64, z: f64) -> f64 {
+    pub fn x_at(&self, sx: f64, z: f64) -> f64 {
         (sx - self.w * 0.5) * z / self.f
     }
 }
@@ -300,7 +300,13 @@ pub fn cover(pen: &mut Pen, v: &View, rect: [f32; 4], alpha: f32, flow: f64) {
                 // the river's marks move with it: the same marks, a little further along
                 sx += flow * v.scale(z) % (step_x as f64);
             }
-            let here = surface(v, sx, jy as f64);
+            let mut here = surface(v, sx, jy as f64);
+            if let Surface::Water(wx, wz) = here {
+                // and its paint is the river's where the current has carried it: the light on it drifts
+                // downstream as the water does, rather than lying still under the moving marks
+                let along = flow / 0.9 * crate::herd::current(wz);
+                here = Surface::Water(wx - along, wz);
+            }
             let r = pen.r();
             let col = ground(here, v, jy as f64, r);
             let w = size * (0.56 + 0.2 * pen.r() as f32);
