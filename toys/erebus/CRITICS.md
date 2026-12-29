@@ -29,3 +29,43 @@ What the maker did:
    lies there as lit pieces until the drift covers them.
 Sound: a peak limiter at -4 dBFS. The start film now peaks at -3.4 dB, with a mean of -21.3 dB.
 Layers are closer in shade, so a tower reads as one piece of ice rather than a stack of plates.
+
+## Round 2 (Dec 28)
+
+Verdict: not ready to ship, but close; the caves are what's left. A dark volcano lit from behind by a low
+sun, the summit flaring in the first second; three blue towers breathing steam; the magma vein below; the
+burst is the best part (a tower tips over rigidly, then breaks into chunks). Weakest: each cave read as a
+black jellyfish or mushroom cap hanging under its tower on a stick, not a hollow in the ice, and when four
+vents crowded (the hold film) the domes overlapped like bubbles; the towers stood in a near-symmetric row,
+so the scene felt staged. The credit (Bob Stenhouse, *The Frog, the Dog and the Devil*, 1986) to keep,
+every mention agreeing.
+
+Ranked fixes: (1) cut the caves into one ice mass: shared walls, the tower's foot opening straight into the
+roof, no post; (2) vary where the towers stand and how they lean; (3) make each tower one piece of ice,
+not stacked slats; (4) drop or soften the sky's long thin arcs; (5) fewer falls: about four in 24 s made a
+slow process a demolition loop. Also: what GPU memory the toy holds once it is left.
+
+What the maker did:
+1. The caves are one hollow: wherever any vent's heat reaches, the ice is cut away, so caves that meet run
+   into one hall, and where two vaults meet the ice between them hangs down as their shared wall. Each
+   vault is broad and flattened, its crown a third of a metre under the snow, and over its vent it rises
+   in one curve straight into the hole under the tower's foot, as wide as the tower's inside: no throat, no
+   post. The floor rises to meet the roof at the ends, so a cave ends rounded, not in a skirt's point. The
+   inside is the dark of the far ice wall, warmer by each vent, not black; the hoarfrost is a short fine
+   fringe on the roof, not hanging strands.
+2. The towers stand where a field puts them, not in a row: a squat one and a young one close together
+   under the sun, their caves one hall, and a tall one apart. Each leans its own way (3 to 10 degrees,
+   wandering as it grows, a little more downwind) and goes over the way it leans. Five farther towers stand
+   out on the plateau, small, unevenly spaced, each with a thread of steam, so the three near ones are part
+   of a field. The towers are a little narrower, so neighbours crowd less.
+3. Each tower is one card: one shade for the whole column (lighter toward the top, the new rime paling over
+   its last nine layers), its sides run smooth from layer to layer instead of a round end at each, and its
+   lit rim, thin-wall glow and cold rim run along the whole height. The ledge line on every layer is gone;
+   two faint flutes run down the face instead. A pale vertical bar that stood off each leaning tower (its
+   glow, drawn straight up from the foot) now follows the wall.
+4. The sky's thin cloud arcs are gone.
+5. The towers grow at three-fifths the speed (a layer about a second), so left alone one tower falls early
+   in the opening film and one or two in 24 s (a test holds it to that on three seeds).
+GPU once left: `tests/left.rs` opens the toy at 1179 x 2556, plays and draws it, lets it go and reads the
+GPU's live bytes: 12.0 MB before (the target), 35.1 MB open (23 MB of it the float negative), 12.0 MB once
+left. It keeps nothing, and no static holds any of its state.

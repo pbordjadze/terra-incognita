@@ -54,40 +54,9 @@ pub fn sun(b: &mut Brush) {
     b.dab(SUN, 1.1, 0.9, [0.45, 0.28, 0.13]);
 }
 
-/// High cloud cut from thin card, dark against the sky, its edge toward the sun lit gold.
-fn clouds(b: &mut Brush) {
-    let [l, r, _, top] = b.sheet.bounds();
-    let mut rng = Rng::new(29);
-    for k in 0..4 {
-        let y = 8.5 + k as f64 * ((top - 9.0).max(4.0) / 4.0) + rng.signed() * 0.6;
-        let x0 = l - 1.0 + rng.unit() * (r - l) * 0.7;
-        let len = 3.0 + 5.0 * rng.unit();
-        let thick = 0.05 + 0.08 * rng.unit();
-        let n = 14;
-        let body = scale([0.13, 0.08, 0.18], 0.45 + 0.2 * rng.unit());
-        for j in 0..n {
-            let u0 = j as f64 / n as f64;
-            let u1 = (j + 1) as f64 / n as f64;
-            let w = |u: f64| thick * (std::f64::consts::PI * u).sin().max(0.15);
-            let sag = |u: f64| y - 0.25 * (u * 2.0 - 1.0).powi(2);
-            let (a, c) = ([x0 + u0 * len, sag(u0)], [x0 + u1 * len, sag(u1)]);
-            b.card(a, c, w(u0.max(u1 - 0.5 / n as f64)), body);
-            let near = (-((a[0] - SUN[0]).powi(2) + (a[1] - SUN[1]).powi(2)) / 60.0).exp();
-            let edge = |p: [f64; 2], u: f64| [p[0], p[1] - w(u) * 0.85];
-            b.rim(
-                edge(a, u0),
-                edge(c, u1),
-                0.012,
-                scale(GOLD, 0.15 + 1.3 * near),
-            );
-        }
-    }
-}
-
 /// The summit cone: one piece of card against the sky, snow gullies cut into it running down the slope,
 /// its skyline lit from behind by the sun, and the crater's rim by the lake.
 pub fn summit(b: &mut Brush, plume: &Plume) {
-    clouds(b);
     let [l, r, _, _] = b.sheet.bounds();
     b.card_between(
         |_| HORIZON - 0.6,
@@ -191,8 +160,9 @@ pub fn plume(b: &mut Brush, p: &Plume) {
     }
 }
 
-/// The far plateau between the summit's foot and the near snow: pale card, its far edge catching the sun.
-pub fn plateau(b: &mut Brush) {
+/// The far plateau between the summit's foot and the near snow: pale card, its far edge catching the sun,
+/// and the field's farther towers standing on it, small, each with its thread of steam.
+pub fn plateau(b: &mut Brush, _w: &World, t: f64) {
     let [l, r, _, _] = b.sheet.bounds();
     let far = |x: f64| HORIZON + 0.04 * (x * 0.7).sin();
     b.card_between(
@@ -205,6 +175,7 @@ pub fn plateau(b: &mut Brush) {
             mix([0.13, 0.14, 0.26], [0.3, 0.22, 0.22], glare)
         },
     );
+    far_towers(b, far, t);
     // a nearer drift, a shade paler, cut along its crest
     let near = |x: f64| surface(x) + 0.35 + 0.12 * (x * 0.45 + 2.0).sin();
     b.card_between(
@@ -387,6 +358,58 @@ fn magma(b: &mut Brush, w: &World, t: f64, bottom: f64) {
             };
             b.rim(a, e, 0.018, c);
             a = e;
+        }
+    }
+}
+
+/// The fumarole field's farther towers, out on the plateau toward the summit: dark card against the low
+/// light, their sunward edge lit, a thread of steam off each. Where they stand, how tall and how they lean
+/// is the field's own, the same every time.
+fn far_towers(b: &mut Brush, ground: impl Fn(f64) -> f64, t: f64) {
+    // (x, height, foot's half width, lean over its height) in world m: a few far, small and close to the
+    // horizon, scattered unevenly
+    const FIELD: [(f64, f64, f64, f64); 5] = [
+        (-7.4, 1.6, 0.3, 0.15),
+        (-4.9, 0.9, 0.22, -0.06),
+        (-1.2, 2.3, 0.32, -0.3),
+        (4.4, 1.2, 0.26, 0.12),
+        (6.7, 1.9, 0.34, 0.3),
+    ];
+    for (k, &(x, h, r, lean)) in FIELD.iter().enumerate() {
+        let foot = ground(x) - 0.15;
+        let glare = (-((x - SUN[0]).powi(2)) / 30.0).exp();
+        let c = mix([0.1, 0.12, 0.25], [0.2, 0.14, 0.18], glare);
+        let rows = 7;
+        let at = |u: f64| {
+            let w = r * (1.0 - 0.45 * u) * (1.0 + 0.12 * (u * 9.0 + k as f64).sin());
+            (x + lean * u, foot + h * u, w)
+        };
+        for j in 0..rows {
+            let (u0, u1) = (j as f64 / rows as f64, (j + 1) as f64 / rows as f64);
+            let (x0, y0, w0) = at(u0);
+            let (x1, y1, w1) = at(u1);
+            b.card([x0, y0], [x1, y1], w0.max(0.05), c);
+            b.rim(
+                [x0 - w0 + 0.02, y0],
+                [x1 - w1 + 0.02, y1],
+                0.01,
+                scale(GOLD, 0.15 + 0.7 * glare),
+            );
+        }
+        // its steam, a faint thread drawn up and away
+        let (cx, cy, _) = at(1.0);
+        for j in 0..3 {
+            let f = (t * 0.15 + j as f64 / 3.0 + hash(k as u32, 9)).fract();
+            let p = [cx + f * 0.9, cy + 0.1 + f * 1.6];
+            let a = 0.05 * (1.0 - f) * (f * 5.0).min(1.0);
+            strands(
+                b,
+                p,
+                [0.4, 1.0],
+                0.18 + 0.3 * f,
+                k as u32 * 13 + j,
+                scale([0.9, 0.8, 0.75], a),
+            );
         }
     }
 }

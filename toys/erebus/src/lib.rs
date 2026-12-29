@@ -93,7 +93,7 @@ impl Erebus {
             |b, _, _| scenery::sun(b),
             |b, w, _| scenery::summit(b, &w.plume),
             |b, w, _| scenery::plume(b, &w.plume),
-            |b, _, _| scenery::plateau(b),
+            scenery::plateau,
             scenery::section,
             figures::caves,
             |b, w, _| figures::steam(b, w),

@@ -39,8 +39,9 @@ on December 3, 2026; quotes are as fetched.
 
 **What is drawn, not measured.** The towers' growth is sped up: a tower grows several metres a minute
 (months in the real thing; the time is not measured here). The heights at which towers fall are drawn
-between 7 and 10 m. The caves' size following their vent's strength, the towers leaning downwind and
-narrowing toward the crest, the wear of a tower whose steam stops freezing, the lake's bursts every half
+between 7 and 10 m. The caves' size following their vent's strength, neighbouring caves running into one
+hall, each tower leaning its own way (a little more downwind) and going over the way it leans, the towers
+narrowing toward the crest, the farther towers out on the plateau, the wear of a tower whose steam stops freezing, the lake's bursts every half
 minute or so (the real lake bursts far less often), its glow breathing every 47 s (really about ten
 minutes), and the hot rock at the bottom of the cut are the toy's. A cut-away through the ice under the
 towers is a diagram's view: nobody sees the caves and towers at once. The low sun is the summer midnight

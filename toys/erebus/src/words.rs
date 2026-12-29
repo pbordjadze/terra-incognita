@@ -4,7 +4,7 @@ use crate::sim::{World, LAYER, MAX_LAYERS, MAX_VENTS, SPAN};
 use toy_kit::info::{Demo, Exhibit, Stroke, Style};
 
 /// Where the demo's finger holds the snow (world m): between the opening's vents, so a new one opens.
-pub const DEMO_AT: [f64; 2] = [-1.2, -0.6];
+pub const DEMO_AT: [f64; 2] = [-0.5, -0.6];
 
 pub fn demo(at: [f64; 2]) -> Demo {
     Demo::new(

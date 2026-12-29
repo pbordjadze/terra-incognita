@@ -22,8 +22,9 @@ pub const FALL: usize = 2;
 /// A layer of rime (m) and the most a tower holds.
 pub const LAYER: f64 = 0.22;
 pub const MAX_LAYERS: usize = 64;
-/// How fast a tower grows, metres a second for a vent at full strength (sped up from months).
-const GROW: f64 = 0.5;
+/// How fast a tower grows, metres a second for a vent at full strength (sped up from months, but slow
+/// enough that a fall is an event: one or two a half-minute left alone).
+const GROW: f64 = 0.3;
 /// The most vents, steam puffs and fallen pieces.
 pub const MAX_VENTS: usize = 5;
 const MAX_PUFFS: usize = 260;
@@ -51,6 +52,9 @@ pub struct Tower {
     pub fall_at: f64,
     /// the wear of the bare ice when nothing freezes onto it (m)
     pub wear: f64,
+    /// how far each layer's centre stands from the one below (m, + to the right): the way this tower
+    /// leans, its own, wandering a little as it grows
+    pub lean: f64,
 }
 
 impl Tower {
@@ -91,6 +95,10 @@ impl Vent {
             cave: [0.6, 0.5],
             tower: Tower {
                 fall_at: 7.0 + rng.unit() * 3.0,
+                lean: {
+                    let k = rng.signed();
+                    k.signum() * (0.015 + 0.025 * k.abs())
+                },
                 ..Tower::default()
             },
             seed,
@@ -208,11 +216,18 @@ impl World {
             t: 0.0,
             since_puff: vec![0.0; MAX_VENTS],
         };
-        // three fumaroles already working: one tall, near its fall, one half grown, one young
-        for (x, base, grown) in [(-3.3, 0.75, 6.4), (1.0, 0.6, 2.6), (4.4, 0.5, 0.2)] {
+        // three fumaroles already working, not in a row: a tall one standing apart and leaning off the
+        // sun, near its fall; a squat one and a young one close together under the sun, their caves run
+        // into one, leaning toward each other
+        for (x, base, grown, lean) in [
+            (2.4, 0.75, 6.4, 0.042),
+            (-3.4, 0.6, 3.2, -0.03),
+            (-6.4, 0.5, 1.0, 0.04),
+        ] {
             let s = w.seed();
             let mut v = Vent::new(x, base, s, &mut w.rng);
             v.tower.fall_at = 12.0;
+            v.tower.lean = lean;
             v.cave = [1.0 + 1.5 * base, 0.5 + 0.6 * base];
             while v.tower.height() < grown {
                 add_layer(&mut v.tower, 0.0, &mut w.rng);
@@ -225,7 +240,7 @@ impl World {
         }
         // the first just under its fall, so the opening's first seconds see one come down; the others
         // with their own heights to grow to
-        for (k, more) in [(0, 1.4), (1, 4.5), (2, 6.5)] {
+        for (k, more) in [(0, 1.2), (1, 4.4), (2, 6.5)] {
             let h = w.vents[k].tower.height();
             w.vents[k].tower.fall_at = h + more;
         }
@@ -375,8 +390,16 @@ impl World {
     /// Tower `i` snaps low down and its upper part goes over as one column.
     fn topple(&mut self, i: usize) {
         let x = self.vents[i].x;
-        let dir = if self.wind >= 0.0 { 1.0 } else { -1.0 };
         let t = &mut self.vents[i].tower;
+        // it goes over the way it leans, unless it stands nearly straight and the wind decides
+        let top = t.layers.last().map_or(0.0, |l| l.cx);
+        let dir = if top.abs() > 0.4 {
+            top.signum()
+        } else if self.wind >= 0.0 {
+            1.0
+        } else {
+            -1.0
+        };
         let height = t.height();
         let keep = (t.layers.len() as f64 * (0.15 + 0.2 * self.rng.unit())) as usize;
         let fallen: Vec<Layer> = t.layers.drain(keep..).collect();
@@ -560,19 +583,23 @@ fn add_layer(t: &mut Tower, wind: f64, rng: &mut Rng) {
     let y = n as f64 * LAYER;
     let below = t.layers.last().copied().unwrap_or(Layer {
         y: 0.0,
-        r: 1.6,
+        r: 1.35,
         cx: 0.0,
         seed: 0,
     });
     // the tower's profile: a broad foot, a chimney that narrows, swelling and pinching as the steam's
     // freezing wanders (a slow wave up the tower, its own for each tower), and lumps of rime
     let u = (y / 9.0).min(1.2);
-    let profile = 1.5 - 0.6 * u + 0.35 * (-y * 1.5).exp();
+    let profile = 1.25 - 0.5 * u + 0.35 * (-y * 1.5).exp();
     let ph = t.fall_at * 3.7;
     let wave = 0.2 * (y * 1.3 + ph).sin() + 0.12 * (y * 3.1 + ph * 1.7).sin();
     let r = (profile + wave + rng.signed() * 0.07).max(0.5);
     let r = 0.6 * r + 0.4 * below.r.max(0.5);
-    let cx = below.cx + wind.clamp(-2.0, 2.0) * 0.015 + rng.signed() * 0.04;
+    t.lean = (t.lean + rng.signed() * 0.003).clamp(-0.055, 0.055);
+    let cx = below.cx
+        + t.lean * (n > 0) as u8 as f64
+        + wind.clamp(-2.0, 2.0) * 0.012
+        + rng.signed() * 0.03;
     t.layers.push(Layer {
         y,
         r,
@@ -605,6 +632,27 @@ mod tests {
     }
 
     #[test]
+    fn left_alone_a_fall_is_an_event_not_a_loop() {
+        for seed in 1..4 {
+            let mut w = World::new(seed);
+            let mut fell = 0;
+            for _ in 0..(24 * 60) {
+                w.step(1.0 / 60.0);
+                fell += w
+                    .events
+                    .iter()
+                    .filter(|e| matches!(e, Event::Fell { .. }))
+                    .count();
+                w.events.clear();
+            }
+            assert!(
+                (1..=2).contains(&fell),
+                "{fell} falls in 24 s (seed {seed})"
+            );
+        }
+    }
+
+    #[test]
     fn without_freezing_the_towers_wear_away() {
         let mut w = World::new(5);
         let h0 = w.vents[0].tower.height();
@@ -618,7 +666,7 @@ mod tests {
     #[test]
     fn a_held_finger_opens_a_vent_and_its_tower_starts_at_once() {
         let mut w = World::new(9);
-        let i = w.warm(-0.9 - 1.0);
+        let i = w.warm(-0.5);
         let n = w.vents.len();
         assert!(i < n);
         for _ in 0..60 {
