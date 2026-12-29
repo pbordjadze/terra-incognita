@@ -55,7 +55,7 @@ fn load() {
   for (var i = 0; i < 10; i = i + 1) { C[i] = fld(vec2<f32>(f32(i) + 0.5, 0.5)); }
   for (var i = 0; i < 9; i = i + 1) { C[16 + i] = fld(vec2<f32>(f32(i) + 0.5, 1.5)); }
   for (var i = 0; i < 16; i = i + 1) { C[32 + i] = fld(vec2<f32>(f32(i) + 0.5, 2.5)); }
-  for (var i = 0; i < 3; i = i + 1) { C[48 + i] = fld(vec2<f32>(f32(i) + 0.5, 3.5)); }
+  for (var i = 0; i < 5; i = i + 1) { C[48 + i] = fld(vec2<f32>(f32(i) + 0.5, 3.5)); }
 }
 fn cell(c: f32, r: f32) -> vec4<f32> {
   let i = clamp(i32(r) * 16 + i32(c), 0, 63);
@@ -126,8 +126,9 @@ fn sky(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
   // scalloped clouds, cut round in the block
   for (var i = 0; i < 2; i = i + 1) {
     let fi = f32(i);
-    let c = vec2<f32>(-3.0 + fi * 5.2 + 0.25 * sin(t * 0.03 + fi), 9.3 - fi * 0.9);
-    let q = (p - c) * vec2<f32>(0.6, 1.5);
+    let cx = fract(t * 0.03 + fi * 0.55 + 0.1) * 14.0 - 7.0;
+    let c = vec2<f32>(cx, 9.6 - fi * 1.6);
+    let q = (p - c) * vec2<f32>(0.45, 1.1);
     let a = atan2(q.y, q.x);
     let rr = 0.5 + 0.09 * abs(sin(a * 4.0 + fi));
     if (length(q) < rr && q.y > -0.25) { put(h, PAPER, 0.0, 2.0 + fi, 0.0); }
@@ -179,8 +180,10 @@ fn sky(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
 }
 
 // a plane tree: its foot at b (sheet units), k its scale
-fn tree(h: ptr<function, Hit>, p: vec2<f32>, b: vec2<f32>, k: f32, pc: f32, px: f32) {
-  let q = (p - b) / k;
+fn tree(h: ptr<function, Hit>, p: vec2<f32>, b: vec2<f32>, k: f32, pc: f32, px: f32, t: f32) {
+  var q = (p - b) / k;
+  // the crown leans and comes back in the wind off the hills
+  q.x = q.x - max(q.y - 1.2, 0.0) * 0.05 * sin(t * 1.4 + pc * 2.0);
   let trunk = abs(q.x + 0.05 * sin(q.y * 2.0)) < 0.13 - 0.02 * q.y && q.y > 0.0 && q.y < 2.0;
   if (trunk) {
     // the plane's bark comes off in patches
@@ -226,23 +229,24 @@ fn country(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
   // the plain running back to the river: strips of fields, narrower toward the hills, vines, stubble and
   // fallow, each field's rows cut its own way
   let d = max(HORIZON + 0.1 - p.y, 0.0);
-  let strip_v = sqrt(d) * 2.2;
+  let strip_v = sqrt(d) * 1.2;
   let strip = floor(strip_v);
-  let fx = p.x * (0.5 + 0.12 * strip) + hash2(vec2<f32>(strip, 1.0)) * 7.0;
+  let fx = p.x * (0.26 + 0.08 * strip) + hash2(vec2<f32>(strip, 1.0)) * 7.0;
   let field = floor(fx);
   let kind = hash2(vec2<f32>(field, strip));
   let pc = 11.0 + strip * 7.0 + field;
   let lean = (hash2(vec2<f32>(field, strip + 9.0)) - 0.5) * 1.2;
-  let edge = max(band((fract(strip_v + 0.5) - 0.5) / (1.1 / max(sqrt(d), 0.3)), 0.008, px), band(fract(fx) - 0.5, 0.012, px * (0.5 + 0.12 * strip)));
-  if (kind < 0.45) {
-    // vines: short ticks in rows
-    let rows = rep(p.x + lean * p.y, 0.09 + 0.02 * strip, 0.012, px) * step(0.5, fract(p.y * (4.0 + strip * 0.5)));
-    put(h, GRASS, 0.35 + 0.04 * strip, pc, rows * 0.8 + edge * 0.7);
-  } else if (kind < 0.75) {
-    // stubble, hatched across
-    put(h, STONE, 0.75, pc, rep(p.y + lean * p.x * 0.2, 0.05 + 0.01 * strip, 0.006, px) * 0.5 + edge * 0.7);
+  let edge = max(band((fract(strip_v + 0.5) - 0.5) / (1.1 / max(sqrt(d), 0.3)), 0.008, px), band(fract(fx) - 0.5, 0.012, px * (0.26 + 0.08 * strip)));
+  if (kind < 0.3) {
+    // vines: short ticks in rows, wide apart
+    let rows = rep(p.x + lean * p.y, 0.16 + 0.03 * strip, 0.01, px) * step(0.6, fract(p.y * (3.0 + strip * 0.4)));
+    put(h, GRASS, 0.22 + 0.03 * strip, pc, rows * 0.5 + edge * 0.6);
+  } else if (kind < 0.62) {
+    // stubble, hatched across, faint
+    put(h, STONE, 0.55, pc, rep(p.y + lean * p.x * 0.2, 0.09 + 0.01 * strip, 0.005, px) * 0.3 + edge * 0.6);
   } else {
-    put(h, GRASS, 0.12, pc, edge * 0.7);
+    // fallow, the paper's own buff
+    put(h, STONE, 0.22, pc, edge * 0.6);
   }
 }
 
@@ -274,7 +278,7 @@ fn water(h: ptr<function, Hit>, p: vec2<f32>, z: f32, zw: f32, pc: f32, px: f32,
   let below = zw - z;
   // under the surface: the cut water, darker as it deepens; a few ripples cut as short dashes
   let row = floor(below / 0.9);
-  let dash = step(0.55 - 0.3 * stir, noise2(vec2<f32>(p.x * 4.0 + t * 0.6 * stir * sin(row * 1.7), row)));
+  let dash = step(0.55 - 0.3 * stir, noise2(vec2<f32>(p.x * 4.0 + t * (0.6 * stir + 0.25) * sin(row * 1.7 + 0.5), row)));
   let rip = rep(below + 0.15 * sin(p.x * 6.0 + row), 0.9, 0.05, px / KZ) * dash * step(0.3, below);
   put(h, WATER, clamp(0.5 + below * 0.09, 0.5, 1.0), pc, rip * 0.7 + band(below, 0.045, px / KZ));
 }
@@ -385,7 +389,7 @@ fn pound(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
 }
 
 // the plane trees along the long pound's towpaths, far to near
-fn pound_trees(h: ptr<function, Hit>, p: vec2<f32>, px: f32) {
+fn pound_trees(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
   let y0 = pound_y();
   if (p.x < G0 + 4.0 * CW || p.y < y0) { return; }
   for (var i = 6; i >= 0; i = i - 1) {
@@ -397,7 +401,7 @@ fn pound_trees(h: ptr<function, Hit>, p: vec2<f32>, px: f32) {
       let b = vec2<f32>(cx + side * PHALF * f * 1.3, y);
       let k = 0.95 * f;
       if (abs(p.x - b.x) < 1.2 * k && p.y > y - 0.05 && p.y < y + 3.5 * k) {
-        tree(h, p, b, k, 30.0 + f32(i) + side * 0.25, px);
+        tree(h, p, b, k, 30.0 + f32(i) + side * 0.25, px, t);
       }
     }
   }
@@ -495,117 +499,22 @@ fn gear(h: ptr<function, Hit>, p: vec2<f32>, g: f32, px: f32, t: f32) {
   let yt = ys(copz(g + 1.0)) + 0.12;
   // the beam over the coping of the chamber above; swung back with the gate it seems shorter
   let len = 0.62 * (1.0 - 0.55 * open);
-  let nod = 0.05 * waited * max(sin(t * 3.0), 0.0) * (1.0 - open);
+  // the beam of the gate a boat waits at lifts and dips as its keeper leans on it
+  let nod = 0.16 * waited * sin(t * 3.0) * (1.0 - open);
   let a = vec2<f32>(x0, yt + 0.06);
   let b = vec2<f32>(x0 + len, yt + 0.02 - nod);
   let d = segd(p, a, b);
-  if (d < 0.045) { put(h, select(WOOD, HULL, waited > 0.5), 0.95, 100.0 + g, band(d - 0.045, 0.012, px)); }
+  let bw = 0.045 + 0.025 * waited;
+  if (d < bw) { put(h, select(WOOD, HULL, waited > 0.5), 0.95, 100.0 + g, band(d - bw, 0.012, px)); }
   // the paddle rack rises as the paddle is wound up, the windlass on top
   let ry1 = yt + 0.18 + 0.32 * rods;
   if (abs(p.x - x0) < 0.022 && p.y > yt - 0.1 && p.y < ry1) { put(h, WOOD, 0.4, 102.0 + g, rep(p.y, 0.04, 0.006, px) * 0.8); }
   let cap = length(vec2<f32>(p.x - x0, (p.y - ry1) * 1.4));
   if (cap < 0.05) { put(h, FACE, 1.0, 103.0 + g, band(cap - 0.05, 0.01, px)); }
-  if (waited > 0.5) { keeper(h, p, vec2<f32>(x0 + len + 0.06, yt - 0.12), px / 1.5, t, open); }
-}
-
-// the lock keeper: blue smock, red cap, his hands on the beam's end
-fn keeper(h: ptr<function, Hit>, p: vec2<f32>, foot: vec2<f32>, px: f32, t: f32, open: f32) {
-  let q = (p - foot) / 1.5;
-  if (abs(q.x) > 0.3 || q.y < -0.02 || q.y > 0.62) { return; }
-  let lean = 0.05 * (1.0 - open) + 0.02 * sin(t * 3.0);
-  let legs = min(segd(q, vec2<f32>(-0.03, 0.0), vec2<f32>(0.0, 0.2)), segd(q, vec2<f32>(0.05, 0.0), vec2<f32>(0.02, 0.2)));
-  if (legs < 0.022) { put(h, WOOD, 0.95, 110.0, 0.0); }
-  let body = segd(q, vec2<f32>(0.01, 0.2), vec2<f32>(-lean, 0.42));
-  if (body < 0.06) { put(h, SKY, 1.0, 111.0, rep(q.y, 0.06, 0.006, px) * 0.4); }
-  let arm = segd(q, vec2<f32>(-lean, 0.38), vec2<f32>(-0.12, 0.3));
-  if (arm < 0.02) { put(h, SKY, 1.0, 112.0, 0.0); }
-  let head = length(q - vec2<f32>(-lean - 0.01, 0.48));
-  if (head < 0.045) { put(h, PAPER, 0.0, 113.0, band(head - 0.045, 0.01, px)); }
-  let cap = length((q - vec2<f32>(-lean, 0.525)) * vec2<f32>(1.0, 1.6));
-  if (cap < 0.05 && q.y > 0.51) { put(h, HULL, 1.0, 114.0, 0.0); }
-}
-
-fn heron(h: ptr<function, Hit>, p: vec2<f32>, b: vec2<f32>, k: f32, face: f32, px: f32, t: f32) {
-  let q = (p - b) / k * vec2<f32>(face, 1.0);
-  if (abs(q.x) > 0.7 || q.y < -0.05 || q.y > 1.4) { return; }
-  let step_ = 0.06 * sin(t * 2.0);
-  let leg = min(segd(q, vec2<f32>(-0.05 + step_, 0.0), vec2<f32>(-0.05, 0.48)), segd(q, vec2<f32>(0.07 - step_, 0.0), vec2<f32>(0.0, 0.48)));
-  if (leg < 0.022) { put(h, WOOD, 0.9, 120.0, 0.0); }
-  let body = length((q - vec2<f32>(-0.08, 0.62)) * vec2<f32>(0.85, 1.8));
-  let neck = min(segd(q, vec2<f32>(0.12, 0.7), vec2<f32>(0.22, 0.95)), segd(q, vec2<f32>(0.22, 0.95), vec2<f32>(0.14, 1.12)));
-  let beak = segd(q, vec2<f32>(0.16, 1.14), vec2<f32>(0.46, 1.08));
-  let tailfeathers = segd(q, vec2<f32>(-0.3, 0.6), vec2<f32>(-0.48, 0.48));
-  if (body < 0.28 || neck < 0.045 || tailfeathers < 0.04) {
-    put(h, HERON, 0.6, 121.0, rep(q.y - q.x * 0.6, 0.07, 0.008, px / k) * 0.6);
-  }
-  if (beak < 0.025) { put(h, SUN, 0.5, 122.0, 0.0); }
-  // the black plume back from the eye
-  if (segd(q, vec2<f32>(0.14, 1.15), vec2<f32>(-0.05, 1.2)) < 0.015) { put(h, HERON, 0.0, 123.0, 1.0); }
-  if (length(q - vec2<f32>(0.18, 1.14)) < 0.02) { put(h, PAPER, 0.0, 124.0, 1.0); }
+  if (waited > 0.5) { keeper(h, p, vec2<f32>(x0 + len * 0.8, yt - 0.12), 2.3, px, t, open); }
 }
 
 // ---- the boats ----
-
-// a barque in side view, its middle on the waterline at the origin, bow toward +x; s its units' scale
-fn barque(h: ptr<function, Hit>, p0: vec2<f32>, base: vec2<f32>, k: f32, dir: f32, tilt: f32, look: f32,
-          lamp: f32, pc: f32, px: f32, zwy: f32) {
-  var p = (p0 - base) / k;
-  p.x = p.x * dir;
-  let ct = cos(tilt); let st = sin(tilt);
-  p = vec2<f32>(ct * p.x - st * p.y, st * p.x + ct * p.y);
-  let pxk = px / k;
-  if (abs(p.x) > 0.6 || p.y < -0.4 || p.y > 1.15) { return; }
-  let L = 0.37;
-  let ax = abs(p.x) / L;
-  let deck = 0.19 + 0.07 * pow(ax, 4.0);
-  let keel = -KEEL * (1.0 - pow(ax, 3.0));
-  let in_hull = ax < 1.0 && p.y < deck && p.y > keel;
-  let wet = p0.y < zwy;
-  if (in_hull) {
-    let edge = band(p.y - deck, 0.012, pxk) + band(p.y - keel, 0.012, pxk) + band(ax - 1.0, 0.03, pxk / L);
-    let planks = rep(p.y, 0.065, 0.005, pxk) * 0.6;
-    if (wet) {
-      // below the waterline, seen through the cut water
-      put(h, HULL, 0.45, pc, edge + planks * 0.6 + rep(p.y - p.x * 0.3, 0.05, 0.006, pxk) * 0.5);
-    } else {
-      let stripe = step(abs(p.y - 0.12), 0.028);
-      put(h, select(HULL, SAIL, stripe > 0.5), 0.9, pc + 0.1, edge + planks * (1.0 - stripe));
-    }
-  }
-  // the cabin at the stern, its window
-  if (p.x > -0.3 && p.x < -0.08 && p.y >= deck - 0.005 && p.y < 0.35) {
-    let win = step(abs(p.x + 0.19), 0.04) * step(abs(p.y - 0.28), 0.03);
-    let lit = lamp * win;
-    if (lit > 0.3) { put(h, LAMP, 1.0, pc + 0.2, 0.0); }
-    else { put(h, SAIL, 0.75, pc + 0.2, win + band(p.y - 0.35, 0.012, pxk)); }
-  }
-  if (p.x > -0.32 && p.x < -0.06 && p.y >= 0.35 && p.y < 0.38) { put(h, HULL, 1.0, pc + 0.25, 0.0); }
-  // the rudder and the tiller at the stern
-  if (segd(p, vec2<f32>(-0.39, 0.2), vec2<f32>(-0.45, -0.12)) < 0.02) { put(h, WOOD, 0.9, pc + 0.3, 0.0); }
-  // the mast, the lateen yard with its sail furled along it, the pennant
-  let mb = vec2<f32>(0.08, deck);
-  let mt = vec2<f32>(0.08 + 0.01 * sin(look * 6.0), 0.95);
-  if (segd(p, mb, mt) < 0.016) { put(h, WOOD, 0.9, pc + 0.4, 1.0); }
-  let y0 = vec2<f32>(-0.25, 0.42);
-  let y1 = vec2<f32>(0.42, 0.98);
-  let dy = segd(p, y0, y1);
-  if (dy < 0.03) { put(h, SAIL, 0.85, pc + 0.5, rep(dot(p - y0, vec2<f32>(0.73, 0.68)), 0.06, 0.006, pxk) * 0.8); }
-  let fl = p - mt;
-  let wave = 0.02 * sin(fl.x * 25.0 + look * 20.0);
-  if (fl.x < 0.0 && fl.x > -0.2 && abs(fl.y - wave + 0.03) < 0.035 * (1.0 + fl.x / 0.2)) { put(h, HULL, 1.0, pc + 0.6, 0.0); }
-  // the bargee at the tiller
-  let mq = p - vec2<f32>(-0.36, deck);
-  if (segd(mq, vec2<f32>(0.0, 0.0), vec2<f32>(0.0, 0.13)) < 0.025) { put(h, SKY, 1.0, pc + 0.7, 0.0); }
-  if (length(mq - vec2<f32>(0.0, 0.17)) < 0.03) { put(h, PAPER, 0.0, pc + 0.75, 1.0); }
-  if (length((mq - vec2<f32>(0.0, 0.2)) * vec2<f32>(1.0, 1.6)) < 0.032 && mq.y > 0.195) { put(h, HULL, 1.0, pc + 0.8, 0.0); }
-  // a lantern at night, on the mast
-  if (lamp > 0.05) {
-    let lq = p - vec2<f32>(0.08, 0.55);
-    let lr = length(lq);
-    if (lr < 0.04) { put(h, LAMP, 1.0, pc + 0.9, band(lr - 0.04, 0.008, pxk)); }
-    else if (lr < 0.04 + 0.18 * lamp && fract(atan2(lq.y, lq.x) * 1.6) < 0.25) { put(h, LAMP, 0.35 * lamp, pc + 0.95, 0.0); }
-  }
-}
 
 fn boats(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
   let still = cell(2.0, 3.0).z;
@@ -640,7 +549,8 @@ fn boats(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let p = vec2<f32>(world.x, -world.y);
   load();
-  let t = cell(1.0, 3.0).w;
+  // the clock in full precision (the cells are half floats)
+  let t = u.time - 600.0 * floor(u.time / 600.0);
   let pxu = 1.0 / u.scale;
   var h: Hit;
   h.mat = PAPER; h.shade = 0.0; h.piece = 0.0; h.ink = 0.0;
@@ -652,7 +562,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let yb = ys(ground) + select(0.0, PL + 0.18, r < 0.5);
   if (p.y > yb || (r < 0.5 && z > 0.0) || r > 8.5) { country(&h, p, pxu, t); }
   if (r > 8.5) { pound(&h, p, pxu, t); }
-  pound_trees(&h, p, pxu);
+  pound_trees(&h, p, pxu, t);
   // the plane trees along the towpaths behind
   if (p.y > ys(copz(r)) - 0.1) {
     var tops = array<vec3<f32>, 3>(
@@ -662,7 +572,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     for (var i = 0; i < 3; i = i + 1) {
       let tb = tops[i];
       if (abs(p.x - tb.x) < 1.2 * tb.z && p.y > tb.y && p.y < tb.y + 3.6 * tb.z) {
-        tree(&h, p, tb.xy, tb.z, 140.0 + f32(i), pxu);
+        tree(&h, p, tb.xy, tb.z, 140.0 + f32(i), pxu, t);
       }
     }
   }
@@ -678,7 +588,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   staff(&h, p, pxu);
   for (var g = 0; g < 9; g = g + 1) {
     let fg = f32(g);
-    if (abs(p.x - xg(fg) - 0.3) < 0.75) { gear(&h, p, fg, pxu, t); }
+    if (abs(p.x - xg(fg) - 0.35) < 1.0) { gear(&h, p, fg, pxu, t); }
   }
   boats(&h, p, pxu, t);
   // herons come to the mud when the pound runs low
@@ -688,14 +598,19 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let y0 = pound_y();
     let wf = clamp((cell(0.0, 3.0).x - MUD) / (RISE - MUD), 0.0, 1.0);
     let mid = 0.5 * (1.0 + 0.1 + 0.78 * wf);
-    for (var i = 0; i < 2; i = i + 1) {
-      let v = select(0.12, 0.32, i == 1);
-      let side = select(1.0, -1.0, i == 1);
-      let f = 1.0 - v;
-      let cx = mix(PFRONT + 0.4, VP.x, v);
-      let x = cx + side * PHALF * f * (mid + 0.9 * (1.0 - herons));
-      heron(&h, p, vec2<f32>(x, y0 + v * (VP.y - y0)), 1.05 * f, -side, pxu, t + f32(i));
-    }
+    // one on the flats back along the pound (another walks into the gauge's circle: figures.wgsl)
+    let v = 0.3;
+    let f = 1.0 - v;
+    let x1 = mix(PFRONT + 0.4, VP.x, v) - PHALF * f * (mid + 0.9 * (1.0 - herons));
+    heron(&h, p, vec2<f32>(x1, y0 + v * (VP.y - y0)), 0.9 * f, 1.0, pxu, t + 1.0);
   }
+  // as the pound nears its mud while the day is played, a heron comes looking, circling lower
+  let danger = cell(2.0, 3.0).w;
+  if (danger > 0.0) {
+    let hb = vec2<f32>(mix(6.5, 0.9, danger) + 0.5 * cos(t * 0.8), 7.7 - 0.3 * danger + 0.25 * sin(t * 1.6));
+    heron_flying(&h, p, hb, 0.6, select(1.0, -1.0, sin(t * 0.8) > 0.0), pxu, t);
+  }
+  gauge(&h, p, pxu, t);
+  touch_ring(&h, p, pxu);
   return vec4<f32>(h.mat / 15.0, clamp(h.shade, 0.0, 1.0), fract(h.piece * 0.618034 + 0.05), clamp(h.ink, 0.0, 1.0));
 }

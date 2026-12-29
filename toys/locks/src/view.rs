@@ -78,6 +78,14 @@ pub fn gate_near(u: [f64; 2]) -> usize {
         .unwrap_or(0)
 }
 
+/// The gate a finger at `u` means, if it's near enough one to mean any (about a gate's pitch and a half).
+pub fn gate_hit(u: [f64; 2]) -> Option<usize> {
+    let g = gate_near(u);
+    let a = gate_at(g);
+    let (dx, dy) = (a[0] - u[0], (a[1] - u[1]) * 0.5);
+    (dx * dx + dy * dy < 1.25 * 1.25).then_some(g)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,6 +94,12 @@ mod tests {
     fn each_gate_is_its_own_nearest() {
         for g in 0..GATES {
             assert_eq!(gate_near(gate_at(g)), g);
+            assert_eq!(gate_hit(gate_at(g)), Some(g));
         }
+    }
+
+    #[test]
+    fn the_fields_are_no_gate() {
+        assert_eq!(gate_hit([-4.0, 4.0]), None);
     }
 }

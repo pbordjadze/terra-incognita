@@ -76,13 +76,13 @@ fn area(r: usize) -> f64 {
 }
 
 /// The flow through raised paddles, in chamber levels a second, under a head of `d` m.
-const PADDLE: f64 = 1.1;
+const PADDLE: f64 = 1.9;
 /// Through an open gate leaf: far more.
 const LEAF: f64 = 3.2;
 /// Seconds for a gate's leaves to swing open or shut.
-pub const SWING: f64 = 1.1;
+pub const SWING: f64 = 0.6;
 /// Seconds for the paddle gear to wind up or drop.
-const WIND: f64 = 0.45;
+const WIND: f64 = 0.3;
 
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Gate {

@@ -68,6 +68,8 @@ enum Cue {
     Mud,
     Dusk,
     Splash,
+    /// a finger where no gate is: a drop into the water
+    Plip,
 }
 
 impl Cue {
@@ -81,6 +83,7 @@ impl Cue {
             Cue::Mud => 6,
             Cue::Dusk => 7,
             Cue::Splash => 8,
+            Cue::Plip => 9,
         }
     }
     fn of(c: u32) -> Option<Cue> {
@@ -94,6 +97,7 @@ impl Cue {
             6 => Cue::Mud,
             7 => Cue::Dusk,
             8 => Cue::Splash,
+            9 => Cue::Plip,
             _ => return None,
         })
     }
@@ -112,6 +116,11 @@ impl Sound {
         let w = s.written.load(Ordering::Relaxed);
         s.ring[w % RING].store(c.code(), Ordering::Relaxed);
         s.written.store(w + 1, Ordering::Release);
+    }
+
+    /// A finger that met no gate: answered at once with a drop into the water.
+    pub fn plip(&self) {
+        self.cue(Cue::Plip);
     }
 
     /// The frame's news, from the simulation.
@@ -248,6 +257,9 @@ struct Voice {
     owl: f32,
     heron_t: f32,
     splash: f32,
+    /// the drop: seconds since it fell (past 0.3, silent), and its phase
+    plip_t: f32,
+    plip_ph: f32,
     rate: f32,
 }
 
@@ -279,6 +291,8 @@ impl Voice {
             owl: 0.0,
             heron_t: 10.0,
             splash: 0.0,
+            plip_t: 1.0,
+            plip_ph: 0.0,
             rate: 48_000.0,
         }
     }
@@ -351,6 +365,10 @@ impl Voice {
                 self.owl_t = 1.5;
             }
             Cue::Splash => self.splash = 1.0,
+            Cue::Plip => {
+                self.plip_t = 0.0;
+                self.plip_ph = 0.0;
+            }
         }
     }
 
@@ -523,6 +541,15 @@ impl Voice {
                     .band;
                 out += c * pulse * (0.5 + 0.5 * phrase.abs()) * 0.06 * self.heat;
             }
+        }
+        // a drop into the water where a finger met no gate: the bubble's ring rising in pitch as it closes
+        if self.plip_t < 0.3 {
+            self.plip_t += 1.0 / sr;
+            let a = self.plip_t;
+            let hz = 900.0 + 1600.0 * (a / 0.05).min(1.0);
+            self.plip_ph = (self.plip_ph + hz / sr).fract();
+            let env = (a / 0.002).min(1.0) * (-a / 0.045).exp();
+            out += (self.plip_ph * TAU).sin() * env * 0.35;
         }
         // a scops owl's one note at night
         if night > 0.6 {

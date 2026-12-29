@@ -32,7 +32,7 @@ use view::Sheet;
 /// Where it is: the Fonserannes locks, Béziers (lon, lat).
 pub const PLACE: (f64, f64) = (3.1979, 43.3449);
 
-const CUT: &str = include_str!("cut.wgsl");
+const CUT: &str = concat!(include_str!("cut.wgsl"), include_str!("figures.wgsl"));
 const PRESS: &str = include_str!("press.wgsl");
 /// The state the cut-outs are drawn from: 16 by 4 cells.
 const GRID: [u32; 2] = [16, 4];
@@ -52,6 +52,9 @@ pub struct Locks {
     still: bool,
     /// when the last finger came down (s), for the hurry
     touched: f64,
+    /// where it came down (sheet units), and whether a gate took it
+    touch_at: [f64; 2],
+    touch_gate: bool,
 }
 
 impl Locks {
@@ -61,13 +64,21 @@ impl Locks {
 
     fn tap(&mut self, ctx: &mut Ctx, e: &PointerEvent) {
         let u = self.sheet_view().unit([e.x, e.y]);
-        if self.game.playing() {
-            let g = view::gate_near(u);
+        // every finger is answered where it lands: a gate's gear winds, or the water rings "not there"
+        let gate = if self.game.playing() {
+            view::gate_hit(u)
+        } else {
+            self.game.hurry();
+            None
+        };
+        if let Some(g) = gate {
             self.flight.tap(g);
             ctx.haptic();
         } else {
-            self.game.hurry();
+            self.sound.plip();
         }
+        self.touch_at = u;
+        self.touch_gate = gate.is_some();
         self.touched = self.t;
     }
 
@@ -131,7 +142,21 @@ impl Locks {
             self.game.wins.min(40) as f32,
             (self.t % 600.0) as f32,
         ];
-        c[50] = [kind, et as f32, if self.still { 1.0 } else { 0.0 }, 0.0];
+        c[50] = [
+            kind,
+            et as f32,
+            if self.still { 1.0 } else { 0.0 },
+            self.game.danger(f) as f32,
+        ];
+        let age = (self.t - self.touched).clamp(0.0, 9.0);
+        c[51] = [
+            self.touch_at[0] as f32,
+            self.touch_at[1] as f32,
+            age as f32,
+            f32::from(u8::from(self.touch_gate)),
+        ];
+        // the pound over its mud, kept fine for the gauge (a half float near 21 m steps by 1.6 cm)
+        c[52] = [(f.pound() - flight::MUD) as f32, 0.0, 0.0, 0.0];
     }
 }
 
@@ -159,6 +184,8 @@ impl Toy for Locks {
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
             touched: -10.0,
+            touch_at: [0.0, 0.0],
+            touch_gate: false,
         })
     }
 
@@ -320,25 +347,26 @@ impl Toy for Locks {
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        // the gate above the climbing boat (or the first boat's next gate)
-        let g = self
+        // the gate the waiting boat needs (its keeper waves there), or the first boat's next gate
+        let boat = self
             .boats
             .live()
-            .find(|b| b.resting())
-            .and_then(|b| b.gate())
-            .unwrap_or(4);
+            .find(|b| b.resting() && b.gate().is_some());
+        let g = boat.and_then(|b| b.gate()).unwrap_or(4);
         let at = self.sheet_view().point(view::gate_at(g));
-        Some(info::Demo::new(
-            "A staircase of locks up a hill. Tap a gate to let the water down.",
-            vec![info::Stroke::tap(0.6, at)],
-        ))
+        let line = if boat.is_some_and(|b| b.dir < 0) {
+            "A staircase of locks down a hill. Tap a gate to lower the boat."
+        } else {
+            "A staircase of locks up a hill. Tap a gate to lift the boat."
+        };
+        Some(info::Demo::new(line, vec![info::Stroke::tap(0.6, at)]))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Eight locks climb the hill at Fonserannes. How does a boat get up?",
-            "Water runs down from the lock above until both are level; only then can the gate open. The rules are above: what if you switch one off?",
-            "Tap a gate. Every boat up or down by dusk, without draining the canal on top.",
+            "Eight locks climb a hill at Fonserannes. How do boats rise?",
+            "Water runs down until two locks are level; then the gate opens.",
+            "Tap gates. Bring every boat through by dusk, before the gauge shows red. The rules are above.",
         ]))
     }
 
