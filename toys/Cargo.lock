@@ -1280,6 +1280,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "otters"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pahoehoe"
 version = "0.1.0"
 dependencies = [
