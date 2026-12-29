@@ -52,6 +52,8 @@ pub struct Mark {
     pub seed: u64,
     /// the dent it's in (for the stripes' turning), or none
     pub dent: Option<usize>,
+    /// how long it lasts before it is painted over (s)
+    pub life: f64,
 }
 
 /// The most marks kept: past this the oldest is painted over.
@@ -107,6 +109,7 @@ impl Coat {
             shape: Shape::Dab,
             seed,
             dent: Some(dent),
+            life: LIFE,
         });
         let k = self.coats[dent];
         self.coats[dent] += 1;
@@ -130,13 +133,14 @@ impl Coat {
                 },
                 seed,
                 dent: Some(dent),
+                life: LIFE,
             });
         } else {
             // untuned, the paint goes on any old how
             for _ in 0..5 {
                 let a = self.rng.next() * TAU;
                 let d = n.wide * (0.3 + 0.9 * self.rng.next());
-                let r = n.wide * (0.05 + 0.12 * self.rng.next());
+                let r = n.wide * (0.14 + 0.2 * self.rng.next());
                 let s = (self.rng.next() * 1e12) as u64;
                 self.push(Mark {
                     at: [at[0] + d * a.cos(), at[1] + d * a.sin()],
@@ -146,6 +150,7 @@ impl Coat {
                     shape: Shape::Dab,
                     seed: s,
                     dent: Some(dent),
+                    life: LIFE,
                 });
             }
         }
@@ -166,6 +171,7 @@ impl Coat {
                 },
                 seed: s,
                 dent: None,
+                life: LIFE,
             });
         }
     }
@@ -177,12 +183,13 @@ impl Coat {
         let s = (self.rng.next() * 1e12) as u64;
         self.push(Mark {
             at: [n.at[0] + d * a.cos(), n.at[1] + d * a.sin()],
-            r: n.wide * 0.16,
+            r: n.wide * 0.07,
             colour,
             born: t,
-            shape: Shape::Dab,
+            shape: Shape::Speck { v: [0.0, 0.0] },
             seed: s,
             dent: Some(dent),
+            life: 5.0,
         });
     }
 
@@ -199,6 +206,22 @@ impl Coat {
             shape: Shape::Drip,
             seed: s,
             dent: None,
+            life: LIFE,
+        });
+    }
+
+    /// A dead stroke on the steel between notes: the rubber's dark scuff.
+    pub fn scuff(&mut self, at: [f64; 2], t: f64) {
+        let s = (self.rng.next() * 1e12) as u64;
+        self.push(Mark {
+            at,
+            r: 0.03,
+            colour: [0.16, 0.15, 0.15],
+            born: t,
+            shape: Shape::Drip,
+            seed: s,
+            dent: None,
+            life: 20.0,
         });
     }
 
@@ -220,6 +243,7 @@ impl Coat {
                 shape: Shape::Dab,
                 seed: s,
                 dent: None,
+                life: LIFE,
             });
         }
     }
@@ -243,7 +267,7 @@ impl Coat {
     ) {
         for m in &self.marks {
             let age = (t - m.born).max(0.0);
-            let fade = (1.0 - (age - LIFE) / GOING).clamp(0.0, 1.0) as f32;
+            let fade = (1.0 - (age - m.life) / GOING.min(m.life)).clamp(0.0, 1.0) as f32;
             if fade <= 0.0 {
                 continue;
             }

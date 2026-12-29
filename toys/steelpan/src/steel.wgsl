@@ -97,10 +97,10 @@ fn pan_face(w: vec2<f32>, notes: bool) -> vec3<f32> {
       }
     }
   }
-  let cl = cell(w * 46.0);
-  g += cl.xy * 0.07;
+  let cl = cell(w * 80.0);
+  g += cl.xy * 0.045 + (vec2<f32>(noise2(w * 23.0), noise2(w * 23.0 + 9.0)) - 0.5) * 0.05;
   let n = normalize(vec3<f32>(g, 1.0));
-  var col = chrome(n, hash2(floor(w * 46.0)));
+  var col = chrome(n, 0.6 + 0.4 * hash2(floor(w * 80.0)));
   // the groove: the chisel's line, dark
   col *= 1.0 - 0.6 * groove;
   return col;

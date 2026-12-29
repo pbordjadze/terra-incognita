@@ -441,18 +441,18 @@ impl Voices {
         let mut len = 0;
         let ring = if open { 1.0 } else { 0.25 };
         for (f, a, tau) in [
-            (1187.0f32, 0.5f32, 0.35f32),
-            (2741.0, 0.65, 0.22),
-            (3914.0, 0.45, 0.16),
-            (5268.0, 0.3, 0.1),
-            (6620.0, 0.18, 0.06),
-            (8150.0, 0.1, 0.03),
+            (1187.0f32, 0.5f32, 0.16f32),
+            (2741.0, 0.65, 0.11),
+            (3914.0, 0.45, 0.08),
+            (5268.0, 0.3, 0.05),
+            (6620.0, 0.18, 0.03),
+            (8150.0, 0.1, 0.02),
         ] {
             if f > 0.45 * rate {
                 break;
             }
             let ph = self.noise.white() * 3.1;
-            modes[len] = Mode::new(f, a * 0.09 * vel, tau * ring, 0.0, rate, ph);
+            modes[len] = Mode::new(f, a * 0.065 * vel, tau * ring, 0.0, rate, ph);
             len += 1;
         }
         let (l, r) = pan(x);

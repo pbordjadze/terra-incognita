@@ -458,6 +458,7 @@ impl Toy for Steelpan {
                     ctx.haptic();
                 } else if r < 1.07 {
                     self.dead(f, 0.8, e.t);
+                    self.coat.scuff(f, e.t);
                     self.band.touched = e.t;
                 } else {
                     // off the pan: a fleck of paint on the floor, and the stick's tap on the concrete
