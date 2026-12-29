@@ -2,6 +2,8 @@
 
 Run: python3 tools/toys/seaorgan/listen.py <file.wav> [--window 1.2] [--from 0] [--onsets]
 --onsets prints where the sound starts after silence (ms), for touch-to-sound timing.
+--bands prints each window's energy in six bands (dB, the same arbitrary scale for every file), and their
+means: the organ's stem against the sea's (examples/stems.rs) says whether the pipes are over the surf.
 Standard library and numpy only.
 """
 
@@ -41,14 +43,34 @@ def peaks(seg: np.ndarray, rate: int, k: int = 6) -> list[tuple[float, float]]:
     return sorted(out)
 
 
+BANDS = [(20, 150), (150, 300), (300, 700), (700, 1500), (1500, 4000), (4000, 8000)]
+
+
+def bands(x: np.ndarray, rate: int, window: float) -> None:
+    seg = int(rate * window)
+    print("window " + " ".join(f"{lo}-{hi}".rjust(9) for lo, hi in BANDS))
+    rows = []
+    for i in range(0, len(x) - seg + 1, seg):
+        s = np.abs(np.fft.rfft(x[i : i + seg] * np.hanning(seg))) ** 2
+        f = np.fft.rfftfreq(seg, 1 / rate)
+        row = [10 * np.log10(s[(f >= lo) & (f < hi)].sum() / seg + 1e-20) for lo, hi in BANDS]
+        rows.append(row)
+        print(f"{i / rate:5.1f}s " + " ".join(f"{v:9.1f}" for v in row))
+    print("mean   " + " ".join(f"{v:9.1f}" for v in np.mean(rows, axis=0)))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("wav")
     ap.add_argument("--window", type=float, default=1.2)
     ap.add_argument("--from", dest="start", type=float, default=0.0)
     ap.add_argument("--onsets", action="store_true")
+    ap.add_argument("--bands", action="store_true")
     a = ap.parse_args()
     x, rate = read(a.wav)
+    if a.bands:
+        bands(x, rate, a.window)
+        return
     print(f"{len(x) / rate:.2f} s at {rate} Hz, peak {np.max(np.abs(x)):.3f}")
     if a.onsets:
         env = np.convolve(np.abs(x), np.ones(48) / 48, mode="same")

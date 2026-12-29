@@ -160,7 +160,9 @@ impl Pipe {
         self.phase += hz / rate;
         self.phase -= self.phase.floor();
         // the jet's flap: a sine bent by how hard it is driven, a little off centre (some even harmonic)
-        let drive = 1.1 + 2.6 * blow;
+        // (driven hard, as a narrow plastic pipe with a low cut-up is: its odd partials only some 10 dB under
+        // the note, so a chord is a chord through a phone's speaker too, not only a hum under 250 Hz)
+        let drive = 1.8 + 4.2 * blow;
         let s = (TAU * self.phase).sin() * (1.0 - self.over)
             + (TAU * 3.0 * self.phase).sin() * self.over;
         let jet = (drive * (s + 0.12)).tanh() - (drive * 0.12).tanh();

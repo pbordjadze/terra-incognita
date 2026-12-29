@@ -110,6 +110,32 @@ impl Cavity {
     }
 }
 
+/// The openings in the top step's face: each is small beside the wavelengths the pipes sound (a 98 Hz
+/// note is 3.5 m long), and a small opening radiates a note the better the higher it is (its radiation
+/// rising some 6 dB an octave until the opening is a sizeable part of the wavelength). So what reaches the
+/// promenade is the pipes' partials more than their fundamentals: a lift from about 160 Hz to 1.4 kHz.
+#[derive(Default)]
+struct Openings {
+    lo: [f32; 2],
+    hi: [f32; 2],
+    k_lo: f32,
+    k_hi: f32,
+}
+
+impl Openings {
+    const LIFT: f32 = 4.0;
+    fn tune(&mut self, rate: f32) {
+        self.k_lo = 1.0 - (-std::f32::consts::TAU * 160.0 / rate).exp();
+        self.k_hi = 1.0 - (-std::f32::consts::TAU * 1400.0 / rate).exp();
+    }
+    #[inline]
+    fn tick(&mut self, c: usize, x: f32) -> f32 {
+        self.lo[c] = settled(rest(self.lo[c] + (x - self.lo[c]) * self.k_lo));
+        self.hi[c] = settled(rest(self.hi[c] + (x - self.hi[c]) * self.k_hi));
+        (x + Self::LIFT * (self.hi[c] - self.lo[c])) / (1.0 + 0.35 * Self::LIFT)
+    }
+}
+
 /// A gull's call: a falling, nasal cry, its pitch through a formant (a few in a row).
 #[derive(Default)]
 struct Gull {
@@ -141,6 +167,7 @@ pub struct Voice {
     wash_f: [Svf; 2],
     pink: [Pink; 2],
     cavity: [Cavity; 2],
+    openings: Openings,
     gull: Gull,
     horn: Horn,
     track: [optical::Track; 2],
@@ -171,6 +198,7 @@ impl Voice {
             wash_f: Default::default(),
             pink: Default::default(),
             cavity: [Cavity::new(), Cavity::new()],
+            openings: Openings::default(),
             gull: Gull::default(),
             horn: Horn::default(),
             track: [optical::Track::new(7000.0, 0.0025); 2],
@@ -206,6 +234,8 @@ impl Voice {
             l += x * a;
             r += x * b;
         }
+        let l = self.openings.tick(0, l);
+        let r = self.openings.tick(1, r);
         // the slow limiter: the organ held under a level, whatever the sea does
         let level = (l.abs() + r.abs()) * 0.5 * 0.16;
         let want = if level * self.gain > 0.55 {
@@ -233,7 +263,7 @@ impl Voice {
             let w = self.noise.white();
             let p = self.pink[c].tick(w);
             let f = self.wash_f[c].tick(p, 380.0 + 260.0 * wash, 1.2, rate);
-            frame[c] += f.low * wash * 0.035;
+            frame[c] += f.low * wash * 0.025;
         }
         for s in 0..SECTIONS {
             if self.slaps[s] < 1e-5 {
@@ -241,7 +271,7 @@ impl Voice {
             }
             let w = self.noise.white();
             let f = self.slap_f[s].tick(w, 900.0 + 300.0 * s as f32 / 7.0, 0.9, rate);
-            let x = (f.band + 0.4 * f.low) * self.slaps[s] * 0.11;
+            let x = (f.band + 0.4 * f.low) * self.slaps[s] * 0.08;
             self.slaps[s] = rest(self.slaps[s] * (1.0 - 9.0 / rate));
             let (a, b) = toy_kit::voice::pan(pan_of(s));
             frame[0] += x * a;
@@ -325,6 +355,7 @@ impl Synth for Voice {
         self.pipes.iter_mut().for_each(Pipe::hush);
         self.cavity[0].tune(rate, 1.0);
         self.cavity[1].tune(rate, 1.07);
+        self.openings.tune(rate);
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
