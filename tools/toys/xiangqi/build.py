@@ -10,12 +10,12 @@ pressed flat.
 
 Writes toys/xiangqi/data/hide.png and toys/xiangqi/data/hide.json. Never hand-edit them; rebuild.
 
-hide.png, RGBA8, 2048 x 2112: in RGB, the colour of the lamp's light coming through the hide (1 lets all
-through, 0 none); in A, where there is hide at all (0 is cut away or no piece). The toy multiplies the light by
-mix(1, rgb, a). The pieces: the fourteen discs (Red's seven kinds, then Black's), the legal point's rosette, the
+hide.png, RGBA8, 2048 x 2464: in RGB, the colour of the lamp's light let through there (1 all of it, where the
+hide is cut away or there is no piece; less through the hide and its dyes); in A, where there is hide at all.
+The toy multiplies the light by RGB. The pieces: the fourteen discs (Red's seven kinds, then Black's), the legal point's rosette, the
 ring round a disc that can be taken, the score's medallion (bare and dyed), a lamp flame, the board (a lattice
-of hide strips with its river panel), a puppet's sleeve and its hand open and closed, the strength's lamp, and
-a rod.
+of hide strips with its river panel), a puppet's sleeve and its hand open and closed, the strength's lamp, a
+rod, and the Long Corridor where the games are played (scenery.py).
 
 hide.json: each piece's rectangle on the sheet (px: x, y, w, h), and for the board where its points are (the
 first point's centre and the spacing, px).
@@ -55,6 +55,7 @@ from carve import (
 )
 from PIL import Image, ImageDraw, ImageFont
 from puppet import hand, lamp, rod, sleeve
+from scenery import corridor
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / 'toys' / 'xiangqi' / 'data'
@@ -181,7 +182,8 @@ def main():
                               ('hand-open', hand(False, 61), (1440, 736, 304, 304)),
                               ('hand-closed', hand(True, 62), (1744, 736, 304, 304)),
                               ('lamp', lamp(63), (1440, 1040, 304, 384)),
-                              ('rod', rod(64), (1744, 1040, 304, 32))]:
+                              ('rod', rod(64), (1744, 1040, 304, 32)),
+                              ('corridor', corridor(65), (0, 2112, 2048, 352))]:
         compose(atlas, piece, rect[0], rect[1])
         rects[name] = list(rect)
     OUT.mkdir(parents=True, exist_ok=True)
@@ -192,8 +194,7 @@ def main():
     (OUT / 'hide.json').write_text(json.dumps(meta, indent=1) + '\n')
     if a.preview:
         lamp_lit = np.array([1.0, 0.82, 0.55])
-        t = 1 - atlas[..., 3:4] * (1 - atlas[..., :3])
-        Image.fromarray(np.clip(t * lamp_lit * 255, 0, 255).astype(np.uint8), 'RGB').save(a.preview)
+        Image.fromarray(np.clip(atlas[..., :3] * lamp_lit * 255, 0, 255).astype(np.uint8), 'RGB').save(a.preview)
 
 
 if __name__ == '__main__':

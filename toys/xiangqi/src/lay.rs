@@ -26,6 +26,7 @@ pub struct Sheet {
     pub hand_closed: [f64; 4],
     pub lamp: [f64; 4],
     pub rod: [f64; 4],
+    pub corridor: [f64; 4],
     /// the board's first point on the sheet and its spacing (px)
     pub first: [f64; 2],
     pub spacing: f64,
@@ -62,6 +63,7 @@ impl Sheet {
             hand_closed: rect("hand-closed")?,
             lamp: rect("lamp")?,
             rod: rect("rod")?,
+            corridor: rect("corridor")?,
             first: [num(&v["board"]["first"][0]), num(&v["board"]["first"][1])],
             spacing: num(&v["board"]["spacing"]).max(1.0),
         })
@@ -312,7 +314,7 @@ impl Lay<'_> {
     }
 
     pub fn lamp_at(&self, side: Side) -> [f64; 2] {
-        self.lay.strip(side, 0.86, self.lay.strip_depth() * 0.5)
+        self.lay.strip(side, 0.86, self.lay.strip_depth() * 0.36)
     }
 
     /// The match's score: each player's medallions along their edge, dyed as they win.
@@ -327,7 +329,7 @@ impl Lay<'_> {
                 .get(side.index())
                 .copied()
                 .unwrap_or(0);
-            for m in tally(seat, score, first, self.lay.strip_depth() * 0.16, g * 0.62) {
+            for m in tally(seat, score, first, self.lay.strip_depth() * 0.13, g * 0.62) {
                 let rect = if m.won {
                     self.sheet.tally_won
                 } else {
@@ -338,8 +340,29 @@ impl Lay<'_> {
         }
     }
 
+    /// The Long Corridor in each player's strip, upright for them, its bench along their edge.
+    pub fn corridor(&mut self) {
+        let r = self.sheet.corridor;
+        for side in [Side::Red, Side::Black] {
+            let seat = self.lay.seats.seat(side.index());
+            let across = seat.size()[0];
+            let s = across / r[2];
+            let at = self.lay.strip(side, 0.5, self.lay.strip_depth() * 0.7);
+            self.put(Put {
+                rect: r,
+                anchor: [r[2] * 0.5, r[3] * 0.5],
+                at,
+                dir: dir_of(self.lay.angle(side)),
+                scale: [s, s],
+                lod: 0.6,
+                fade: 0.55,
+            });
+        }
+    }
+
     /// Everything, in any order: the shadows multiply.
     pub fn all(&mut self, play: &Play, t: f64) {
+        self.corridor();
         self.board();
         self.marks(play, t);
         self.discs(play, t);

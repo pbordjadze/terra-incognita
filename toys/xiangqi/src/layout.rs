@@ -103,7 +103,7 @@ impl Layout {
         let step = (self.g * 0.62).min(across * 0.8 / 16.0);
         let x0 = across * 0.5 - step * 7.5;
         let row = (k / 16) as f64;
-        let y = self.strip_depth() * 0.55 + row * self.g * 0.4;
+        let y = self.strip_depth() * 0.3 + row * self.g * 0.4;
         s.to_screen([x0 + step * (k % 16) as f64, y])
     }
 }

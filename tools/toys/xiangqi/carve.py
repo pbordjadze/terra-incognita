@@ -6,7 +6,7 @@ from collections import deque
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 2048, 2112
+W, H = 2048, 2464
 SS = 2
 
 # the light through the hide and its dyes (linear, 0 to 1)
@@ -109,9 +109,10 @@ class Canvas:
         edge = np.clip(1.0 - blur(a, 2, 2), 0, 1) * (a > 0.02)
         light = HIDE[None, None, :] * d / np.clip(thick[..., None], 0.7, 1.4) ** 2
         light *= (1.0 - 0.55 * np.clip(edge * 2.2, 0, 1))[..., None]
-        rgba = np.concatenate([np.clip(light, 0, 1), a[..., None]], axis=2)
-        rgba[a <= 0.0] = [1, 1, 1, 0]
-        return rgba
+        # stored as the light let through where the texel is: the hide's where it covers, all where it is cut,
+        # so the toy's mips average exactly what a softer shadow lets through
+        t = 1.0 - a[..., None] * (1.0 - np.clip(light, 0, 1))
+        return np.concatenate([t, a[..., None]], axis=2)
 
 
 def dye_rgb(d: np.ndarray):

@@ -77,7 +77,7 @@ impl Hand {
 
     /// Where it waits: at its player's left, in their strip.
     pub fn rest(side: Side, lay: &Layout) -> [f64; 2] {
-        lay.strip(side, 0.2, lay.strip_depth() * 0.42)
+        lay.strip(side, 0.18, lay.strip_depth() * 0.36)
     }
 
     /// Where its rod goes off the screen: beyond its player's edge, about under the hand.

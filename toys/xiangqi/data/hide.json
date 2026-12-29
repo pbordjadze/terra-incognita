@@ -2,7 +2,7 @@
  "_": "Built by tools/toys/xiangqi/build.py; never hand-edit.",
  "size": [
   2048,
-  2112
+  2464
  ],
  "rects": {
   "red-0": [
@@ -154,6 +154,12 @@
    1040,
    304,
    32
+  ],
+  "corridor": [
+   0,
+   2112,
+   2048,
+   352
   ]
  },
  "board": {
