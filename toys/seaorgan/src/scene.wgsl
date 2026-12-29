@@ -195,8 +195,18 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
   let xs = q.x * 7.0;
   for (var i = 0; i < 10; i = i + 1) {
     let p = fld(vec2<f32>(f32(i) + 0.5, 3.5));
-    // drawn while the finger is down: let go, the water it heaped has gone in with its swell
-    if (p.z < 0.01 || p.w < 0.5) { continue; }
+    // let go: the water heaped there closes over in a ripple, widening and gone in a second
+    if (p.w <= 0.0) {
+      let age = -p.w;
+      let yp = Y_WATER + (1.0 - Y_WATER) * pow(max(p.y, 0.0), 1.25);
+      let off = vec2<f32>((xs - p.x) / 7.0 * u.p0.w, (q.y - yp) * 2.6);
+      let r = 0.02 + 0.07 * age;
+      if (age < 1.0 && abs(length(off) - r) < 0.004 + 0.003 * age) {
+        c = mix(c, vec3<f32>(0.85, 0.92, 0.9), 0.55 * (1.0 - age));
+      }
+      continue;
+    }
+    if (p.z < 0.01) { continue; }
     let dx = abs(xs - p.x);
     let lift = min(p.z, 1.6);
     let half = 0.45 + 0.2 * lift;

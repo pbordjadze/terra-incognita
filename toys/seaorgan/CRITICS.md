@@ -20,3 +20,42 @@ Judged from the start film, the taps, drag and hold plans' stills and the start 
   the wakes' diagonals can cross into hatching when a set comes in.
 
 Ready for critic round 1.
+
+## Round 1 (Dec 29, 2026)
+
+**Verdict.** A finished-looking Zagreb-cel postcard, sounding from the first quarter-second, but not to
+ship: the weakest thing was the sound. Under 150 Hz carried the clip and the pipes' partials sat 20–35 dB
+under it; on a phone's speaker the organ would be faint, on headphones it was surf. Fixes, ranked: the
+pipes 15–20 dB over the surf, the chord first heard; a touch in the deep water visibly raising a swell that
+travels to the steps; swells with a crest that rolls in, not white ropes; each shape of the sound pinned
+to its flight's opening; a visible touch in the film. Words: "G, then C with an A, in turn" muddled; cut
+"The rules are above." Couldn't judge latency, a drag's feel, phone playback, a ferry, skill against random.
+
+**What the maker changed.**
+- The sound, first. Split into stems (`examples/stems.rs`, read with `listen.py --bands`), the low end
+  was the pipes' own fundamentals, not surf: the organ really is tuned 60–250 Hz (Krvavica, Ružić and
+  Ožanić's paper, now in SOURCES.md), and a stopped pipe's partials are weak. So the openings in the top
+  step now radiate as small openings do, their partials better than their fundamentals (a lift from 160 Hz
+  to 1.4 kHz), the jet is driven harder, and the wash and slaps are 3 dB lower: the organ is some 20 dB
+  over the sea from 300 Hz to 1.5 kHz (it was 10), the tuning unchanged.
+- A finger sends a swell in from where it touches: an arc that widens as it runs and plays its flight
+  again as it arrives (a held finger sends one about every second); the chord still answers at once.
+  The scene had read distance out to sea on a different curve from the touch, so the finger's heap sat
+  below the finger: one curve now.
+- The swells: nearly parallel to the shore as refracted swells come, bowed, their faces in two flat
+  tones, standing taller near the steps, foam teeth of uneven height only where they break, the ends
+  smooth; the opening's swells lean as the wake does, so it is no longer a hatching.
+- Each shape of the sound puffs out of its own pipe's opening and stays over it as it fades.
+- The opening film shows fingers (the kit's rings): a tap far out at 6 s whose arc runs in, a beginner's
+  seven taps anywhere from 8.6 s, a drag along the steps at 13.2 s, two fingers held from 17.6 s.
+- The rules: "G major, then C major with an added A, by turns", and "the swell you raise runs in and
+  plays the flight it reaches".
+
+**Left, and why.** "The rules are above." stays as the closing rules line: it is the app's convention
+for the sheet (the switches are shown above it), and reads in place, not out of context. A ferry is still
+rare in the first minute (its timetable is the sea's; one opens the toy as a wake). Phone-speaker playback
+is measured, not heard.
+
+**Measured.** Touch to sound in the start plan's audio: the breath starts 16 ms after the tap's frame
+(+4 dB), the chord fully in by about 64 ms as the jet locks (a low pipe takes ten periods to speak, as a
+real one does). The playtest: every touch answers in the first frame (17 ms), in sight and in sound.

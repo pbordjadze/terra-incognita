@@ -103,6 +103,8 @@ pub struct Push {
     pub down: bool,
     /// when it last sent a swell in to the steps (its `held`)
     sent: f64,
+    /// seconds since it was let go
+    pub gone: f64,
 }
 
 /// How fast a finger's swell runs in to the steps (picture heights a second), how often a held finger
@@ -295,6 +297,7 @@ impl Sea {
             held: 0.0,
             down: true,
             sent: 0.0,
+            gone: 0.0,
         });
         self.send(x, d, strength(d));
     }
@@ -353,9 +356,12 @@ impl Sea {
                 p.lift += (want - p.lift) * (dt / 0.16).min(1.0);
             } else {
                 p.lift *= (-dt / 0.55).exp();
+                p.gone += dt;
             }
         }
-        self.pushes.retain(|p| p.down || p.lift > 0.01);
+        // (kept a second after it is let go, for the ripple where it was)
+        self.pushes
+            .retain(|p| p.down || p.lift > 0.01 || p.gone < 1.0);
         for &(x, d, k) in &sends[..n] {
             self.send(x, d, k);
         }

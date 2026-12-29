@@ -101,7 +101,7 @@ impl Drawing {
                 p.x as f32,
                 p.d as f32,
                 p.lift as f32,
-                f32::from(u8::from(p.down)),
+                if p.down { 1.0 } else { -(p.gone as f32) },
             ];
         }
         c[3 * w + 12] = match sea.ferry {
