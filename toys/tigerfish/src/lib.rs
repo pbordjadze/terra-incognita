@@ -23,7 +23,7 @@ pub mod scene;
 pub mod sound;
 
 use game::{Event, Fish, Hunt, ROUND};
-use marks::Board;
+use marks::Tally;
 use pen::{Pen, Sheet};
 use rng::Rng;
 use scene::{Bird, Pose};
@@ -283,7 +283,7 @@ impl Tigerfish {
             Mode::Iris { start } => {
                 let k = self.t - start;
                 // held on the board, its marks counted out one by one, the best then pencilled in
-                let n = self.score.min(Board::of(&self.layout()).holds());
+                let n = self.score.min(Tally::of(&self.layout()).holds());
                 let step = (1.2 / n.max(1) as f64).min(0.12);
                 let due = if k < IRIS[0] + 0.15 {
                     0
@@ -319,9 +319,8 @@ impl Tigerfish {
     /// board, holds the board in a ring while the marks are counted, shuts, and opens on a new sheet.
     fn iris(&self) -> ([f64; 2], f64) {
         let sheet = self.layout();
-        let b = Board::of(&sheet);
-        let c = sheet.px(b.centre());
-        let ring = 0.62 * sheet.s * (b.hi[0] - b.lo[0]).hypot(b.hi[1] - b.lo[1]);
+        let (c, ring) = Tally::of(&sheet).ring(self.score.max(self.best));
+        let (c, ring) = (sheet.px(c), ring * sheet.s);
         let open = 2.0 * (self.size[0] as f64).hypot(self.size[1] as f64);
         let r = match self.mode {
             Mode::Iris { start } => {

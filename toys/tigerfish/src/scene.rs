@@ -4,7 +4,7 @@
 //! (`marks.rs`). What the hand draws for each is here; `pen.rs` is the hand.
 
 use crate::game::{Drop, Ripple, LENGTH};
-use crate::marks::{self, Board};
+use crate::marks::{self, Tally};
 use crate::pen::Pen;
 use std::f64::consts::TAU;
 
@@ -42,7 +42,7 @@ pub struct Pose {
     pub speed: f64,
     /// the catch's held beat: how long the fish hangs with its bird (s)
     pub hold: f64,
-    /// a mark on its way to the board: from where, and how far along (0..1)
+    /// a mark on its way to the tally: from where, and how far along (0..1)
     pub flier: Option<([f64; 2], f64)>,
     /// the jaws' snap on nothing: where, how long ago (s)
     pub snap: Option<([f64; 2], f64)>,
@@ -77,13 +77,13 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
     pen.rule_px([w - m, m], [w - m, h - m], 1.4);
     pen.rule_px([w - m, h - m], [m, h - m], 1.4);
     pen.rule_px([m, h - m], [m, m], 1.4);
-    let board = Board::of(&sh);
+    let tally = Tally::of(&sh);
     let top = sh.world([0.0, m])[1];
     evening(pen, pose, half, top);
     sun(pen, pose.sun, half);
     clouds(pen, half, pose.t);
     far_bank(pen, half);
-    board.draw(pen, pose.score, pose.best);
+    tally.draw(pen, pose.score, pose.best);
     let bottom = sh.world([0.0, h - m])[1];
     // (the lake's close rows traced with a steadier hand: boiling as hard as the rest, they would flicker)
     let hand = pen.wobble;
@@ -115,7 +115,7 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
         marks::snap(pen, at, age, pose.angle.cos().signum());
     }
     if let Some((from, u)) = pose.flier {
-        marks::flier(pen, from, board.spot(pose.score), u);
+        marks::flier(pen, from, tally.spot(pose.score), u);
     }
 }
 

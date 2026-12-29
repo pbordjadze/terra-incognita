@@ -161,6 +161,26 @@ impl<'a> Pen<'a> {
         self.nib(&[a, b], w);
     }
 
+    /// A plain stroke between world points: even in width along its length, blunt at both ends, a hand's
+    /// tremor along it (a tally's cut, not a drawn line's swell).
+    pub fn plain(&mut self, a: [f64; 2], b: [f64; 2], w: f64) {
+        let (a, b) = (self.sheet.px(a), self.sheet.px(b));
+        let ppp = self.sheet.ppp;
+        let wob = self.wobble * ppp * 0.5;
+        let drift = [self.rng.signed() * wob, self.rng.signed() * wob];
+        let r = 0.5 * ppp * w * self.weight;
+        let mut last = [a[0] + drift[0], a[1] + drift[1]];
+        for k in 1..=4 {
+            let u = k as f64 / 4.0;
+            let q = [
+                a[0] + (b[0] - a[0]) * u + drift[0] + self.rng.signed() * wob * 0.3,
+                a[1] + (b[1] - a[1]) * u + drift[1] + self.rng.signed() * wob * 0.3,
+            ];
+            self.put(last, q, r, self.tone);
+            last = q;
+        }
+    }
+
     /// A line of even width, as a ruling pen draws (the panel's border, a hair).
     pub fn rule_px(&mut self, a: [f64; 2], b: [f64; 2], w: f64) {
         let r = 0.5 * self.sheet.ppp * w;
