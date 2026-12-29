@@ -67,8 +67,9 @@ fn hash2(p: vec2f) -> f32 {
     col += vec3f(0.62, 0.34, 0.2) * dawn * 0.035;
     // the cities' lights by night, out as the light comes
     let night = 1.0 - smoothstep(-0.12, -0.02, mu);
-    let lamps = pow(tex.a, 1.3) * night;
-    col += vec3f(1.0, 0.78, 0.45) * lamps * 0.9;
+    // (faint: a camera of 1908 would hardly have caught them, and they must never be taken for the birds)
+    let lamps = pow(tex.a, 1.8) * night;
+    col += vec3f(1.0, 0.78, 0.45) * lamps * 0.3;
     // the limb darker, the air thickening there on the day side
     col *= 0.72 + 0.28 * z;
     col += vec3f(0.35, 0.42, 0.48) * pow(1.0 - z, 4.0) * day * 0.35;

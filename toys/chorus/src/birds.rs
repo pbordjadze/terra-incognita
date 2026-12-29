@@ -11,10 +11,13 @@ const SITES: &[u8] = include_bytes!("../data/sites.bin");
 
 /// The sun's height (degrees) by which the chorus has thinned out.
 pub const DONE: f64 = 12.0;
-/// The ear: birds this close to the middle of the view (the cosine of the angle) are heard.
-const EAR: f64 = 0.87;
+/// The ear: birds on the side facing the eye this far round from the limb (the cosine of the angle from the
+/// middle) are heard, the nearer the middle the louder; so wherever the band of song is in view, it is heard.
+const EAR: f64 = 0.3;
+/// If no wild bird has been heard for this long and one sings in view, it is heard whatever the count.
+const QUIET: f64 = 0.9;
 /// The most wild phrases started for the ear a second.
-const HEARD_A_SECOND: usize = 7;
+const HEARD_A_SECOND: usize = 5;
 
 /// Whether the sun is rising at a place (the Earth turns it east, toward the sun): the dawn, not the dusk.
 pub fn morning(p: [f64; 3], sun: [f64; 3]) -> bool {
@@ -25,7 +28,8 @@ pub fn morning(p: [f64; 3], sun: [f64; 3]) -> bool {
 /// height, full through sunrise, thinning by [`DONE`].
 pub fn eagerness(song: Song, alt: f64, morning: bool, first_light: bool) -> f64 {
     if !first_light {
-        return 0.6;
+        // any hour alike: a scatter of song all over the land, day and night
+        return 0.3;
     }
     if !morning {
         return 0.0;
@@ -95,6 +99,7 @@ pub struct Wild {
     rng: Noise,
     heard_t: f64,
     heard_n: usize,
+    last_heard: f64,
 }
 
 fn read_sites() -> Vec<(f64, f64)> {
@@ -145,6 +150,7 @@ impl Wild {
             rng,
             heard_t: f64::NEG_INFINITY,
             heard_n: 0,
+            last_heard: f64::NEG_INFINITY,
         }
     }
 
@@ -186,10 +192,14 @@ impl Wild {
             s.voice.t0 = t;
             s.voice.len = p.len() as f64;
             s.voice.next = t + s.voice.len + 0.3 + self.rng.uniform() as f64 * 1.6 / eager.max(0.3);
-            if facing > EAR && self.heard_n < HEARD_A_SECOND {
+            let near = facing > EAR && self.heard_n < HEARD_A_SECOND;
+            // (and never silence while any bird in view sings: the nearest of them, quietly, from the limb)
+            let quiet = facing > 0.05 && t - self.last_heard > QUIET;
+            if near || quiet {
                 self.heard_n += 1;
-                let near = ((facing - EAR) / (1.0 - EAR)) as f32;
-                out.sing(p, 0.18 + 0.5 * near * near, false);
+                self.last_heard = t;
+                let near = ((facing - EAR).max(0.0) / (1.0 - EAR)) as f32;
+                out.sing(p, 0.14 + 0.46 * near * near, false);
             }
         }
     }
