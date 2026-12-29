@@ -41,6 +41,10 @@ pub struct Dye {
     crowd: Vec<f32>,
     spare_c: Vec<f32>,
     pub swirls: Vec<Swirl>,
+    cols: Vec<[f32; 5]>,
+    rows: Vec<[f32; 4]>,
+    /// the oil in the dish (cells' worth), as of the last step and the pours since
+    oil_total: f32,
     t: f32,
     /// the dawn: the hand wipes the oil away
     pub wiping: bool,
@@ -87,6 +91,9 @@ impl Dye {
             crowd: vec![0.0; n],
             spare_c: vec![0.0; n],
             swirls: Vec::with_capacity(SWIRLS),
+            cols: vec![[0.0; 5]; NX],
+            rows: vec![[0.0; 4]; NY],
+            oil_total: 0.0,
             t: 0.0,
             wiping: false,
         };
@@ -108,20 +115,38 @@ impl Dye {
         &self.both
     }
 
-    /// The stirring flow at a cell (cells a second): a few slow overturning eddies, the lamp's heat lifting
-    /// the middle, the wind along the surface, and the hand's swirls.
-    fn flow(&self, x: f32, y: f32, wind: f32) -> (f32, f32) {
+    /// The eddies' sines for this step, a column's and a row's (so no cell needs its own).
+    fn tables(&mut self) {
         use std::f32::consts::TAU;
         let t = self.t;
-        let (u, v) = (x / NX as f32, y / NY as f32);
-        let a = TAU * (u * 1.3 + t * 0.011);
-        let b = TAU * (v * 2.1 - t * 0.007);
-        let c = TAU * (u * 2.7 - v * 1.4 + t * 0.017);
+        for (i, c) in self.cols.iter_mut().enumerate() {
+            let u = (i as f32 + 0.5) / NX as f32;
+            let a = TAU * (u * 1.3 + t * 0.011);
+            let cu = TAU * (u * 2.7 + t * 0.017);
+            let lift = -0.45 * (-((u - 0.5) * (u - 0.5)) / 0.03).exp();
+            *c = [a.sin(), a.cos(), cu.sin(), cu.cos(), lift];
+        }
+        for (j, r) in self.rows.iter_mut().enumerate() {
+            let v = (j as f32 + 0.5) / NY as f32;
+            let b = TAU * (v * 2.1 - t * 0.007);
+            let cv = TAU * v * 1.4;
+            *r = [b.sin(), b.cos(), cv.sin(), cv.cos()];
+        }
+    }
+
+    /// The stirring flow at a cell (cells a second): a few slow overturning eddies, the lamp's heat lifting
+    /// the middle, the wind along the surface, and the hand's swirls.
+    fn flow(&self, i: usize, j: usize, wind: f32) -> (f32, f32) {
+        use std::f32::consts::TAU;
+        let (x, y) = (i as f32 + 0.5, j as f32 + 0.5);
+        let [sa, ca, scu, ccu, lift] = self.cols[i];
+        let [sb, cb, scv, ccv] = self.rows[j];
+        // c = cu − cv
+        let cc = ccu * ccv + scu * scv;
         // ψ = sin a · sin b + 0.45 sin c; u = ∂ψ/∂y, v = −∂ψ/∂x (in cells)
-        let dpsi_dv = a.sin() * b.cos() * TAU * 2.1 + 0.45 * c.cos() * -TAU * 1.4;
-        let dpsi_du = a.cos() * b.sin() * TAU * 1.3 + 0.45 * c.cos() * TAU * 2.7;
+        let dpsi_dv = sa * cb * TAU * 2.1 + 0.45 * cc * -TAU * 1.4;
+        let dpsi_du = ca * sb * TAU * 1.3 + 0.45 * cc * TAU * 2.7;
         let k = 0.12;
-        let lift = -0.45 * (-((u - 0.5) * (u - 0.5)) / 0.03).exp();
         let near = (y - surface_row()).max(0.0);
         let surf = (1.0 - near / 8.0).max(0.0);
         let mut fx = dpsi_dv * k + wind * NX as f32 * surf;
@@ -130,8 +155,9 @@ impl Dye {
             let (dx, dy) = (x - s.x, y - s.y);
             let q = dx * dx + dy * dy;
             let fade = (1.0 - s.age / SWIRL_S).max(0.0);
-            // a vortex with a soft core, five cells across, thinning as it ages
-            let w = s.spin * fade * 5.0 / (q + 25.0) * (-q / 400.0).exp();
+            // a vortex with a soft core, five cells across, thinning as it ages and with distance
+            let far = 1.0 / (1.0 + q / 400.0);
+            let w = s.spin * fade * 5.0 / (q + 25.0) * far * far;
             fx += -dy * w;
             fy += dx * w;
         }
@@ -200,13 +226,14 @@ impl Dye {
             self.swirls.retain(|s| s.age < SWIRL_S);
         }
         self.blur_crowd();
+        self.tables();
         let before: f32 = self.oil.iter().map(|o| o[0]).sum();
         let top = surface_row();
         for j in 0..NY {
             for i in 0..NX {
                 let (x, y) = (i as f32 + 0.5, j as f32 + 0.5);
                 let (u, v) = if motion {
-                    self.flow(x, y, wind)
+                    self.flow(i, j, wind)
                 } else {
                     (0.0, 0.0)
                 };
@@ -233,6 +260,7 @@ impl Dye {
         if !self.wiping {
             self.keep_oil(before);
         }
+        self.oil_total = self.oil.iter().map(|o| o[0]).sum();
         for c in self.crowd.iter_mut() {
             *c = 0.0;
         }
@@ -324,17 +352,20 @@ impl Dye {
     /// Lays a drop of oil, dyed `tint` (cyan, magenta, yellow), around a place: `r` cells across. A dish
     /// holds only so much (`MOST_OIL`): past it, nothing more is poured.
     pub fn pour(&mut self, x: f32, y: f32, tint: [f32; 3], amount: f32, r: f32) {
-        if self.oil.iter().map(|o| o[0]).sum::<f32>() > MOST_OIL {
+        if self.oil_total > MOST_OIL {
             return;
         }
+        let mut poured = 0.0;
         each_near(x, y, r, |i, q| {
             let o = &mut self.oil[i];
             let add = (amount * q).min(1.3 - o[0]).max(0.0);
             o[0] += add;
+            poured += add;
             for k in 0..3 {
                 o[k + 1] = (o[k + 1] + tint[k] * add).min(4.0);
             }
         });
+        self.oil_total += poured;
     }
 
     /// The dye of the oil around a cell (its tint a unit of oil) and how much oil is there.

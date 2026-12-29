@@ -75,6 +75,7 @@ impl Sound {
             strike_amp: 0.0,
             arco: [0.0; 4],
             air: [Svf::default(), Svf::default()],
+            out: [Svf::default(), Svf::default()],
             brush: Svf::default(),
             body: Svf::default(),
             dc: [OnePole::default(); 2],
@@ -123,6 +124,8 @@ struct Voice {
     arco: [f32; 4],
     /// the drummer's noises, low-passed twice so no hiss reaches the top of the hearing
     air: [Svf; 2],
+    /// the whole, left and right, low-passed once more
+    out: [Svf; 2],
     brush: Svf,
     body: Svf,
     dc: [OnePole; 2],
@@ -259,7 +262,7 @@ impl Voice {
         // click
         let n = self.noise.white();
         let swirl = 0.55 + 0.45 * (self.t * 2.8).sin().abs();
-        let brush = self.brush.tick(n, 3200.0, 1.3, sr).band * (0.45 + 0.55 * dark) * swirl * 0.06;
+        let brush = self.brush.tick(n, 3200.0, 1.3, sr).band * (0.65 + 0.35 * dark) * swirl * 0.07;
         let stroke = fall(self.strike, 0.5) * self.strike_amp;
         let roll_amp = (mine.sqrt() * 0.8 + reef * 0.3 + rising * 0.25 + stroke).min(1.3);
         let roll =
@@ -270,7 +273,7 @@ impl Voice {
         l += air * 0.9;
         r += air * 0.9;
         // the twilight: the bass bowed long and low on its open E, fading as the dark comes
-        let arco = dusk * dusk * 0.05 * (0.8 + 0.2 * (self.t * 0.31).sin());
+        let arco = dusk * dusk * 0.12 * (0.8 + 0.2 * (self.t * 0.31).sin());
         let mut bow = 0.0;
         for (k, ph) in self.arco.iter_mut().enumerate() {
             let hz = 82.41 * (k + 1) as f32 * (1.0 + 0.003 * (self.t * 4.6).sin());
@@ -288,7 +291,12 @@ impl Voice {
         let _ = block;
         // (a blocker for what the strings' pull leaves off centre)
         let (dl, dr) = (self.dc[0].low(l, 18.0, sr), self.dc[1].low(r, 18.0, sr));
-        (soft((l - dl) * 2.1) * 0.85, soft((r - dr) * 2.1) * 0.85)
+        let (l, r) = (soft((l - dl) * 2.1) * 0.85, soft((r - dr) * 2.1) * 0.85);
+        // (the small room's air: nothing much above eleven kilohertz)
+        (
+            self.out[0].tick(l, 11_000.0, 0.7, sr).low,
+            self.out[1].tick(r, 11_000.0, 0.7, sr).low,
+        )
     }
 }
 
