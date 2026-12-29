@@ -250,8 +250,8 @@ impl Steelpan {
             let mut rolls = f.rolls;
             // fourteen strokes a second, the two sticks in turn, sent a little ahead so each sounds at its time
             while next < t + 0.05 {
-                let alt = if rolls % 2 == 0 { 0.0 } else { 0.06 };
-                let paint = rolls % 4 == 0;
+                let alt = if rolls.is_multiple_of(2) { 0.0 } else { 0.06 };
+                let paint = rolls.is_multiple_of(4);
                 self.strike(d, f.at, 0.4 + alt, next, paint, false);
                 next += 1.0 / 14.0;
                 rolls += 1;
@@ -463,7 +463,7 @@ impl Toy for Steelpan {
                 } else {
                     // off the pan: a fleck of paint on the floor, and the stick's tap on the concrete
                     // the brighter half of the paints, so it reads on the dark floor
-                    let c = pan::PAINTS[[1, 2, 3, 5, 9, 10][(self.rng.next() * 6.0) as usize % 6]];
+                    let c = pan::PAINTS[[1, 2, 3, 5, 9, 10][(self.rng.unit() * 6.0) as usize % 6]];
                     self.coat.floor(f, c, e.t);
                     self.dead(f, 0.35, e.t);
                 }
@@ -558,7 +558,7 @@ impl Toy for Steelpan {
             self.drawn = Some(d);
         }
         let mut r = Rng(self.drawing as u64 ^ 0xA11CE);
-        r.next();
+        r.unit();
         let k = if self.still { 0.0 } else { 1.0 };
         let weave = [
             r.signed() * 1.1 * self.ppp * k,

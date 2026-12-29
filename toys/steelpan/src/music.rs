@@ -346,7 +346,7 @@ impl Band {
         }
         if counting {
             // the iron counts the bar in: four open strokes on the beats
-            if k % 4 == 0 {
+            if k.is_multiple_of(4) {
                 sound.play(Ev {
                     t: at,
                     x: -0.4,
@@ -393,13 +393,13 @@ impl Band {
                 },
             }),
         }
-        if k % 2 == 0 {
+        if k.is_multiple_of(2) {
             sound.play(Ev {
                 t: at,
                 x: 0.3,
                 kind: Kind::Scratch {
-                    vel: if k % 4 == 0 { 0.8 } else { 0.5 },
-                    long: k % 4 == 0,
+                    vel: if k.is_multiple_of(4) { 0.8 } else { 0.5 },
+                    long: k.is_multiple_of(4),
                 },
             });
         }
