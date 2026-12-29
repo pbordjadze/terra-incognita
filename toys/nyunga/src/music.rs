@@ -104,7 +104,7 @@ fn voice(m: usize, c: usize, j: usize, full: bool) -> Option<Note> {
 pub fn part(m: usize, p: usize, interlock: bool, full: bool) -> Option<Note> {
     let p = p % CYCLE;
     let own = if m == 1 && interlock {
-        if p % 2 == 0 {
+        if p.is_multiple_of(2) {
             return None;
         }
         p - 1

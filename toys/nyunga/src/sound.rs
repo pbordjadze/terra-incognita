@@ -8,6 +8,7 @@
 //! block, at once), or a pulse of the cycle a little ahead, which the synth plays at its exact sample by
 //! counting samples against the sim's clock, so the parts keep time however the frames jitter.
 
+use crate::hosho::Hosho;
 use crate::lamella::{Cap, Key};
 use crate::music;
 use std::f32::consts::TAU;
@@ -15,7 +16,11 @@ use std::sync::{Arc, Mutex};
 use toy_kit::voice::{pan, put, rest, settled, soft, Noise, OnePole};
 use toy_kit::Synth;
 
-/// A key plucked: on instrument `m`, key `k`, how hard, at sim time `at`.
+/// `Pluck::k` for a knock on the board or gourd (instrument `m`), and for a shake of hosho `m`.
+pub const KNOCK: u8 = 15;
+pub const SHAKE: u8 = 16;
+
+/// A key plucked: on instrument `m`, key `k` (or a knock, or a shake), how hard, at sim time `at`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pluck {
     pub m: u8,
@@ -117,6 +122,9 @@ struct Mbira {
     vb: f32,
     low: OnePole,
     pan: f32,
+    /// a knuckle's knock on the wood or the gourd: its fall and its thump's phase
+    knock: f32,
+    thump: f32,
 }
 
 impl Mbira {
@@ -129,6 +137,8 @@ impl Mbira {
             xb: 0.0,
             vb: 0.0,
             low: OnePole::default(),
+            knock: 0.0,
+            thump: 0.0,
             pan: if m == 0 { -0.22 } else { 0.22 },
         };
         b.tune(m, rate);
@@ -160,6 +170,14 @@ impl Mbira {
         let mut s = 0.0;
         for k in &mut self.keys {
             s += k.tick(noise, rate);
+        }
+        if self.knock > 1e-4 {
+            // a knock: a short low thump of the wood and the gourd's air, and a click of the knuckle
+            self.thump = (self.thump + 95.0 / rate).fract();
+            s += self.knock * (0.5 * (TAU * self.thump).sin() + 0.25 * noise.white());
+            self.knock *= (-1.0 / (0.012 * rate)).exp();
+        } else {
+            self.knock = 0.0;
         }
         let wood = 0.55 * s
             + 0.9 * self.board[0].tick(s)
@@ -237,6 +255,7 @@ pub struct Voice {
     shared: Arc<Mutex<Shared>>,
     rate: f32,
     mbira: [Mbira; 2],
+    hosho: [Hosho; 2],
     room: Room,
     noise: Noise,
     queue: [Pluck; MAX_QUEUED],
@@ -255,6 +274,7 @@ impl Voice {
             shared,
             rate,
             mbira: [Mbira::new(0, rate), Mbira::new(1, rate)],
+            hosho: [Hosho::new(0, rate), Hosho::new(1, rate)],
             room: Room::new(rate),
             noise: Noise::new(0x6b1a),
             queue: [Pluck::default(); MAX_QUEUED],
@@ -274,7 +294,8 @@ impl Voice {
         };
         let now = s.now;
         for p in s.plucks.drain(..) {
-            if self.queued < MAX_QUEUED {
+            // (one sent for a time far ahead of the sim's clock would sit in the queue for good)
+            if self.queued < MAX_QUEUED && p.at < now + 1.0 {
                 self.queue[self.queued] = p;
                 self.queued += 1;
             }
@@ -292,7 +313,19 @@ impl Voice {
     }
 
     fn start(&mut self, p: Pluck) {
-        let m = &mut self.mbira[(p.m as usize).min(1)];
+        let i = (p.m as usize).min(1);
+        match p.k {
+            KNOCK => {
+                self.mbira[i].knock = (self.mbira[i].knock + 0.35 * p.vel).min(0.6);
+                return;
+            }
+            SHAKE => {
+                self.hosho[i].shake(p.vel);
+                return;
+            }
+            _ => {}
+        }
+        let m = &mut self.mbira[i];
         // the newest note leads: the others on that instrument give way a little
         for (k, key) in m.keys.iter_mut().enumerate() {
             if k != p.k as usize {
@@ -314,6 +347,7 @@ impl Synth for Voice {
                 b.tune(m, r);
             }
             self.room = Room::new(r);
+            self.hosho = [Hosho::new(0, r), Hosho::new(1, r)];
         }
     }
 
@@ -361,6 +395,13 @@ impl Synth for Voice {
                 l += s * gl;
                 r += s * gr;
                 dry += s;
+            }
+            for (i, h) in self.hosho.iter_mut().enumerate() {
+                let x = h.tick(&mut self.noise);
+                let (gl, gr) = pan(if i == 0 { -0.45 } else { 0.45 });
+                l += x * gl;
+                r += x * gr;
+                dry += x;
             }
             let wet = self.room.tick(dry) * 0.22;
             let l = soft(0.75 * (l + wet));

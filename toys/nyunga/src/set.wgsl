@@ -264,11 +264,36 @@ fn lamp_draw(c: vec3<f32>, px: vec2<f32>, mid: vec2<f32>, unit: f32, seed: f32, 
   return o;
 }
 
+// A hosho: a dried gourd, seeds inside, lying on the floor by the lamp; shaken, it is caught off its place,
+// a little blurred, at each exposure.
+fn hosho(c: vec3<f32>, px: vec2<f32>, at: vec2<f32>, unit: f32, e: f32, seed: f32, i: f32, aa: f32, flick: f32) -> vec3<f32> {
+  let jit = (vec2(h1(seed + i * 9.0), h1(seed + i * 9.0 + 4.0)) - 0.5) * 0.05 * e * (1.0 - u.p1.x);
+  let p = (px - at) / unit - jit;
+  let r = 0.062;
+  let lampq = -(at - u.size * 0.5) / unit - jit;
+  let away = normalize(p - lampq + vec2(1e-4));
+  let sh = cover(length(p - away * 0.018) - r, 0.03);
+  var o = c * (1.0 - 0.55 * sh);
+  let d = length(p) - r;
+  if (d > aa * 3.0 + 0.02) { return o; }
+  let uu = length(p) / r;
+  let n = normalize(vec3(p / r * 0.95, sqrt(max(1.0 - uu * uu * 0.9, 0.05))));
+  var skin = mix(vec3(0.66, 0.5, 0.2), vec3(0.45, 0.3, 0.12), noise2(p * 40.0 + i * 3.0));
+  // the stalk's scar, and the seam of the hole the seeds went in by, plugged
+  skin = mix(skin, vec3(0.2, 0.12, 0.05), cover(length(p - vec2(0.018, -0.02)) - 0.008, aa));
+  let s = skin * light(n, p, lampq, flick) + vec3(1.0, 0.9, 0.7) * spec(n, p, lampq, 25.0) * 0.4;
+  // shaken: a little blur round its edge, as a moving thing exposes
+  let soft = aa + 0.03 * e;
+  return mix(o, s, cover(d, soft));
+}
+
 // One seat's whole instrument, in its frame: `q` units from its middle and its edge; `m` its row.
 fn seat(c0: vec3<f32>, q: vec2<f32>, m: f32, lamp: vec2<f32>, flick: f32, aa: f32, seed: f32, gourd_on: f32) -> vec3<f32> {
   var c = c0;
   // a hand on the set between exposures: the gourd and the board never sit exactly where they did
-  let j = (vec2(h1(seed + m * 3.0), h1(seed + m * 3.0 + 1.0)) - 0.5) * 0.003 * (1.0 - u.p1.x);
+  let knock = fld(vec2(6.5, 3.5));
+  let jolt = select(knock.z, knock.w, m > 0.5);
+  let j = (vec2(h1(seed + m * 3.0), h1(seed + m * 3.0 + 1.0)) - 0.5) * (0.003 + 0.02 * jolt) * (1.0 - u.p1.x);
   if (gourd_on > 0.5) { c = gourd(c, q, lamp, flick, aa, j); }
   if (abs(q.x) > 0.5 || q.y > 1.05) { return c; }
   c = board(c, q, lamp, flick, aa, j);
@@ -337,6 +362,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let sp = px / unit + vec2(0.37, 0.11);
   var c = floor_tin(sp, lamp, q, flick);
   c = seat(c, q, m, lamp, flick, aa, seed, gourd_on);
+  let hs = fld(vec2(7.5, 3.5));
+  var off = vec2(0.3 * unit, 0.0);
+  if (!upright) { off = vec2(0.0, 0.3 * unit); }
+  c = hosho(c, px, size * 0.5 - off, unit, hs.x, seed, 0.0, aa, flick);
+  c = hosho(c, px, size * 0.5 + off, unit, hs.y, seed, 1.0, aa, flick);
   c = lamp_draw(c, px, size * 0.5, unit, seed, flick, aa);
   // the lens's fall-off at the frame's corners
   let e = (px / size - 0.5) * 2.0;

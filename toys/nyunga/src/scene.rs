@@ -61,6 +61,30 @@ pub fn key_under(q: [f64; 2]) -> Option<usize> {
         })
 }
 
+/// What a point of a seat's frame touches.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Zone {
+    Key(usize),
+    /// the board behind the keys, or the gourd: a knuckle's knock
+    Wood,
+    /// the floor between: the hosho lying there
+    Floor,
+}
+
+pub fn zone(q: [f64; 2]) -> Zone {
+    if let Some(k) = key_under(q) {
+        return Zone::Key(k);
+    }
+    let [x, y] = q;
+    let on_board = x.abs() < BOARD[0] && (BOARD[1]..BOARD[2]).contains(&y);
+    let on_gourd = (x * x + (y - GOURD[0]).powi(2)).sqrt() < GOURD[1];
+    if on_board || on_gourd {
+        Zone::Wood
+    } else {
+        Zone::Floor
+    }
+}
+
 /// The finger that plays key `k`: 0 the left thumb, 1 the right thumb, 2 the right index finger.
 pub fn finger_of(k: usize) -> usize {
     let (n, upper, _) = KEYS[k];

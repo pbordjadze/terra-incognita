@@ -81,6 +81,10 @@ pub struct Band {
     due: [[Due; 6]; 2],
     /// the switches: the answer a pulse behind (else in unison with the lead)
     pub interlock: bool,
+    /// the last knock on each instrument, the last shake of each hosho, and when a person last shook one
+    pub knocked: [Struck; 2],
+    pub shaken: [Struck; 2],
+    pub shook: f64,
 }
 
 impl Band {
@@ -96,7 +100,38 @@ impl Band {
                 found: true,
             }; 6]; 2],
             interlock: true,
+            knocked: [Struck::default(); 2],
+            shaken: [Struck::default(); 2],
+            shook: -100.0,
         }
+    }
+
+    /// A knuckle knocks instrument `m`'s wood.
+    pub fn knock(&mut self, sound: &Sound, m: usize, at: f64) {
+        self.players[m].touched = at;
+        self.knocked[m] = Struck { at, vel: 0.8 };
+        sound.pluck(Pluck {
+            m: m as u8,
+            k: crate::sound::KNOCK,
+            vel: 0.8,
+            at,
+        });
+    }
+
+    /// A person shakes the hosho (the one on the side they touched).
+    pub fn shake(&mut self, sound: &Sound, h: usize, at: f64) {
+        self.shook = at;
+        self.shake_at(sound, h, 0.9, at);
+    }
+
+    fn shake_at(&mut self, sound: &Sound, h: usize, vel: f32, at: f64) {
+        self.shaken[h] = Struck { at, vel };
+        sound.pluck(Pluck {
+            m: h as u8,
+            k: crate::sound::SHAKE,
+            vel,
+            at,
+        });
     }
 
     pub fn pulse_at(&self, p: i64) -> f64 {
@@ -142,6 +177,14 @@ impl Band {
             self.next += 1;
             let at = self.pulse_at(p);
             let full = self.full(t);
+            // the hosho keep the beat (three pulses), the second hand just before it, unless a person has them
+            if t - self.shook > IDLE {
+                match p.rem_euclid(3) {
+                    0 => self.shake_at(sound, 0, 0.75, at),
+                    2 => self.shake_at(sound, 1, 0.3, at),
+                    _ => {}
+                }
+            }
             for m in 0..2 {
                 if let Some(n) =
                     music::part(m, p.rem_euclid(CYCLE as i64) as usize, self.interlock, full)

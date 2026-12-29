@@ -11,6 +11,7 @@
 //! modelled (`lamella.rs`, `sound.rs`); the instrument and the piece are `music.rs`, the players `band.rs`.
 
 pub mod band;
+pub mod hosho;
 pub mod lamella;
 pub mod music;
 pub mod scene;
@@ -62,6 +63,8 @@ pub struct Nyunga {
     seed: f32,
     /// the shutter's count: twelve a second
     shot: i64,
+    /// when the exposure on screen was taken: everything is posed as it was then
+    shot_t: f64,
 }
 
 const GRID: [u32; 2] = [16, 4];
@@ -88,11 +91,30 @@ impl Nyunga {
             .to_screen([across * 0.5 + q[0] * unit, q[1] * unit])
     }
 
-    /// The seat and key under a screen point.
-    fn key_at(&self, s: usize, p: [f64; 2]) -> Option<usize> {
+    /// What a screen point in seat `s` touches.
+    fn zone(&self, s: usize, p: [f64; 2]) -> scene::Zone {
         let (unit, across) = self.frame_of(s);
         let l = self.seats.seat(s).to_local(p);
-        scene::key_under([(l[0] - across * 0.5) / unit, l[1] / unit])
+        scene::zone([(l[0] - across * 0.5) / unit, l[1] / unit])
+    }
+
+    /// The key under a screen point in seat `s`.
+    fn key_at(&self, s: usize, p: [f64; 2]) -> Option<usize> {
+        match self.zone(s, p) {
+            scene::Zone::Key(k) => Some(k),
+            _ => None,
+        }
+    }
+
+    /// The hosho nearer a screen point (0 on the screen's left or top, 1 on its right or bottom).
+    fn hosho_at(&self, p: [f64; 2]) -> usize {
+        let pts = self.points();
+        let upright = pts[1] >= pts[0];
+        usize::from(if upright {
+            p[0] > pts[0] * 0.5
+        } else {
+            p[1] > pts[1] * 0.5
+        })
     }
 
     /// How hard a finger at `p` plucks key `k`: nearer the tip, the longer the lever and the louder.
@@ -105,7 +127,12 @@ impl Nyunga {
 
     fn pluck(&mut self, s: usize, k: usize, vel: f32, at: f64) {
         self.band.touch(&self.sound, s, k, vel, at);
-        // the touch is photographed at once: a fresh exposure
+        self.fresh_shot(at);
+    }
+
+    /// A touch is photographed at once: a fresh exposure.
+    fn fresh_shot(&mut self, at: f64) {
+        self.shot_t = self.shot_t.max(at);
         self.exposure = self.exposure.wrapping_add(1) % 1_000_000;
         if !self.still {
             self.seed = fresh(self.exposure);
@@ -114,7 +141,7 @@ impl Nyunga {
 
     /// The field: the keys as each instrument's are now, their places, the hands.
     fn fill(&mut self) {
-        let t = self.t;
+        let t = self.shot_t;
         let still = self.still;
         for m in 0..2 {
             let pl = self.band.players[m];
@@ -152,11 +179,12 @@ impl Nyunga {
                 .map(|k| self.cells[m * 16 + k][0] as f64)
                 .sum::<f64>()
                 .min(1.0);
-            if m == 0 {
-                self.cells[3 * 16 + 6][0] = rattle as f32;
-            } else {
-                self.cells[3 * 16 + 6][1] = rattle as f32;
-            }
+            let jolt = fall(t - self.band.knocked[m].at, 0.12);
+            let rattle = (rattle + jolt).min(1.0);
+            self.cells[3 * 16 + 6][m] = rattle as f32;
+            self.cells[3 * 16 + 6][2 + m] = jolt as f32;
+            let h = self.band.shaken[m];
+            self.cells[3 * 16 + 7][m] = (h.vel as f64 * fall(t - h.at, 0.1)) as f32;
             for f in 0..3 {
                 self.cells[3 * 16 + m * 3 + f] = self.hand(m, f);
             }
@@ -174,7 +202,7 @@ impl Nyunga {
 
     /// Finger `f` of seat `m`'s puppet hands: where its tip is, how hard it presses, how much it is there.
     fn hand(&self, m: usize, f: usize) -> [f32; 4] {
-        let t = self.t;
+        let t = self.shot_t;
         let ((k0, t0), (k1, t1)) = self.band.finger(m, f, t);
         let a = scene::key_at(k0);
         let b = scene::key_at(k1);
@@ -205,6 +233,15 @@ impl Nyunga {
             }
         }
         h
+    }
+}
+
+/// `exp(-age / tau)` from a time on, 0 before it.
+fn fall(age: f64, tau: f64) -> f64 {
+    if age < 0.0 {
+        0.0
+    } else {
+        (-age / tau).exp()
     }
 }
 
@@ -241,6 +278,7 @@ impl Toy for Nyunga {
             exposure: 0,
             seed: 0.0,
             shot: 0,
+            shot_t: 0.0,
         })
     }
 
@@ -262,12 +300,27 @@ impl Toy for Nyunga {
         match e.phase {
             Phase::Down => {
                 let Some(s) = seat else { return };
-                let key = self.key_at(s, p);
-                if let Some(k) = key {
-                    let v = self.strength(s, k, p);
-                    self.pluck(s, k, v, e.t);
-                    ctx.haptic();
+                let zone = self.zone(s, p);
+                let key = match zone {
+                    scene::Zone::Key(k) => Some(k),
+                    _ => None,
+                };
+                match zone {
+                    scene::Zone::Key(k) => {
+                        let v = self.strength(s, k, p);
+                        self.pluck(s, k, v, e.t);
+                    }
+                    scene::Zone::Wood => {
+                        self.band.knock(&self.sound, s, e.t);
+                        self.fresh_shot(e.t);
+                    }
+                    scene::Zone::Floor => {
+                        let h = self.hosho_at(p);
+                        self.band.shake(&self.sound, h, e.t);
+                        self.fresh_shot(e.t);
+                    }
                 }
+                ctx.haptic();
                 self.fingers.retain(|f| f.id != e.id);
                 if self.fingers.len() < 12 {
                     self.fingers.push(Finger {
@@ -310,8 +363,17 @@ impl Toy for Nyunga {
             EXPOSURES
         };
         let shot = (t * rate).floor() as i64;
-        if shot != self.shot {
+        // a key struck since the last exposure is photographed at once, so picture and sound agree
+        let struck = self
+            .band
+            .struck
+            .iter()
+            .flatten()
+            .chain(&self.band.shaken)
+            .any(|s| s.at > self.shot_t && s.at <= t);
+        if shot != self.shot || struck || !(self.shot_t <= t) {
             self.shot = shot;
+            self.shot_t = t;
             self.exposure = self.exposure.wrapping_add(1) % 1_000_000;
             self.seed = if self.still {
                 0.5
