@@ -264,16 +264,21 @@ fn far_pack(s: &mut Strokes, night: &Night, l: &Layout, k: f32, drawing: i64) {
     let n = (night.listening.ceil() as usize).min(crate::pack::FAR);
     let pitch = |p: f32| l.pitch_y(p);
     // (smaller on a tall glass, where the far shore lies behind the point)
-    let len = if l.wide { 0.085 } else { 0.05 } * k;
-    let spread = if l.wide { 0.06 } else { 0.05 };
+    let len = if l.wide { 0.115 } else { 0.06 } * k;
+    let spread = if l.wide { 0.05 } else { 0.05 };
+    // (while they answer, those not howling this moment keep their heads up, listening to each other)
+    let answering =
+        matches!(night.phase, Phase::Heard { answer, .. } if answer != crate::pack::Answer::None);
     for i in 0..n {
         let f = i as f32;
         let a = (night.listening - f).clamp(0.0, 1.0);
         let side = if i % 2 == 0 { 1.0 } else { -1.0 };
         let x = l.far[0] + side * (f * 0.5).ceil() * spread * l.w;
-        let foot = [x, l.far[1] + 0.006 * k * (f % 3.0)];
+        let foot = [x, l.far[1] + 0.008 * k * (f % 3.0)];
         let voice = night.far.get(i).map(|(v, _)| v);
-        let lift = voice.map_or(0.0, |v| v.level);
+        let lift = voice
+            .map_or(0.0, |v| v.level)
+            .max(if answering { 0.3 } else { 0.0 });
         let pose = Pose {
             lift,
             gait: 0.0,
@@ -286,7 +291,7 @@ fn far_pack(s: &mut Strokes, night: &Night, l: &Layout, k: f32, drawing: i64) {
         let seed = 50.0 + f * 2.3 + (drawing % 5) as f32 * 0.11;
         let tip = wolf(s, foot, len, pose, coat, a, seed);
         if let Some(v) = voice.filter(|v| v.trail()) {
-            let pts = ribbon_pts(v, tip, -1.0, l, &pitch, FAR_BLUE, 0.0115 * k, 20.0 + f);
+            let pts = ribbon_pts(v, tip, -1.0, l, &pitch, FAR_BLUE, 0.013 * k, 20.0 + f);
             trail(&mut s.paint, &pts, 20.0 + f, 0.0);
             reflect(&mut s.paint, &pts, l, 30.0 + f);
         }

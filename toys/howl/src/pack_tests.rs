@@ -179,3 +179,37 @@ fn doing_nothing_never_beats_trying() {
     }
     assert!(packs >= 7, "{packs} of 11 drew the pack");
 }
+
+#[test]
+fn a_token_touch_does_not_draw_the_pack() {
+    // a phone's quick plain tap while the place's wolves sing along: rarely the pack across, far less often
+    // than two players holding and bending (above)
+    let mut packs = 0;
+    for seed in 1..24 {
+        let mut n = Night::new(seed);
+        n.arrive(Who::Pad(1));
+        run(&mut n, 0.0, 60.0);
+        let mut t = 60.0;
+        let mut tapped: Option<f64> = None;
+        let mut heard = false;
+        while t < 120.0 && !heard {
+            t += 1.0 / 30.0;
+            let chorus = matches!(n.phase, Phase::Chorus { .. } | Phase::Call { .. });
+            if tapped.is_none() && chorus {
+                tapped = Some(t);
+            }
+            let on = tapped.is_some_and(|a| t - a < 0.5);
+            n.heard(1, on.then_some(0.5));
+            n.step(t, 1.0 / 30.0);
+            heard = matches!(
+                n.phase,
+                Phase::Heard {
+                    answer: Answer::Pack,
+                    ..
+                }
+            );
+        }
+        packs += heard as u32;
+    }
+    assert!(packs <= 3, "{packs} of 23 token taps drew the pack");
+}

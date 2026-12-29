@@ -18,6 +18,7 @@ pub struct Singer {
     most: u32,
     phase: f32,
     lone: bool,
+    yip: bool,
 }
 
 impl Singer {
@@ -31,6 +32,7 @@ impl Singer {
             most: 3,
             phase: 0.0,
             lone: false,
+            yip: false,
         }
     }
 
@@ -52,6 +54,12 @@ impl Singer {
     pub fn lone(&mut self) {
         self.lone = true;
         self.base = 0.12 + 0.2 * self.base;
+    }
+
+    /// A wolf of the pack across stirring before it answers: short, high yips and whines.
+    pub fn yips(&mut self) {
+        self.yip = true;
+        self.base = 0.55 + 0.35 * self.base;
     }
 
     /// Moves its own note (keeping off another's, or onto the lead's).
@@ -86,20 +94,32 @@ impl Singer {
         if v.on {
             if t >= self.end || t + 30.0 < self.end {
                 v.release();
-                let breath = if self.lone { 2.5 } else { 0.7 } + 2.2 * self.rand() as f64;
+                let breath = if self.yip {
+                    0.15 + 0.5 * self.rand() as f64
+                } else {
+                    (if self.lone { 2.5 } else { 0.7 }) + 2.2 * self.rand() as f64
+                };
                 self.start = Some(t + breath);
                 self.howls += 1;
-                if self.howls >= self.most || (self.lone && self.howls >= 3) {
+                let most = if self.yip { self.most + 3 } else { self.most };
+                if self.howls >= most || (self.lone && self.howls >= 3) {
                     self.start = Some(t + 1e6);
                 }
             } else {
                 v.hold(self.note(v, t, bends));
             }
         } else if t >= start {
-            let long = if self.lone { 4.0 } else { 2.2 } + 3.5 * self.rand() as f64;
+            let long = if self.yip {
+                0.2 + 0.35 * self.rand() as f64
+            } else {
+                (if self.lone { 4.0 } else { 2.2 }) + 3.5 * self.rand() as f64
+            };
             self.end = t + long;
             self.phase = self.rand() * std::f32::consts::TAU;
-            if !self.lone && self.rand() < 0.5 {
+            if self.yip {
+                // (each yip a little higher or lower than the last)
+                self.base = (self.base + 0.2 * (self.rand() - 0.5)).clamp(0.45, 0.95);
+            } else if !self.lone && self.rand() < 0.5 {
                 // a new howl a little off the last, as a wolf moves about its own range
                 self.base = (self.base + 0.12 * (self.rand() - 0.5)).clamp(0.08, 0.92);
             }

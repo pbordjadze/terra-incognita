@@ -85,6 +85,8 @@ pub struct Night {
     /// wolves has howled in this chorus, and when one last sounded
     pub opening: bool,
     pub joined: bool,
+    /// a loon's wail wanted (taken by the sound)
+    pub loon_due: bool,
     led_at: f64,
     pub t: f64,
     seed: u32,
@@ -109,6 +111,7 @@ impl Night {
             listening: 0.0,
             opening: true,
             joined: false,
+            loon_due: false,
             led_at: -99.0,
             t: 0.0,
             seed: mix(seed),
@@ -378,11 +381,15 @@ impl Night {
                     .count()
                     > 1;
         }
-        // (with the third rule off an answer under way stops at once)
+        // (with the third rule off an answer under way stops at once; while the room waits, the pack
+        // across that will answer is already stirring)
         let answering = self.on[2]
             && matches!(
                 self.phase,
                 Phase::Heard {
+                    answer: Answer::Pack | Answer::Lone,
+                    ..
+                } | Phase::Wait {
                     answer: Answer::Pack | Answer::Lone,
                     ..
                 }
@@ -419,14 +426,25 @@ impl Night {
             .map(|w| w.voice.pitch)
     }
 
-    /// How many wolves the pack sounds like now.
+    /// How many wolves the pack sounds like now, as the pack across hears it. Once anyone plays, what the
+    /// players' own wolves add counts in full and the place's (who only sing along) at half, so it is the
+    /// players' howling, held and bent, that draws an answer, never a token touch with the place doing the rest.
     pub fn size(&self) -> f32 {
-        let v: Vec<(f32, f32, f32)> = self
-            .wolves
-            .iter()
-            .map(|w| (w.voice.pitch, w.voice.level, w.voice.bend))
-            .collect();
-        voice::sounds_like(&v)
+        let of = |players: bool| {
+            let v: Vec<(f32, f32, f32)> = self
+                .wolves
+                .iter()
+                .filter(|w| !players || w.who != Who::Place)
+                .map(|w| (w.voice.pitch, w.voice.level, w.voice.bend))
+                .collect();
+            voice::sounds_like(&v)
+        };
+        let all = of(false);
+        if !self.players_here() {
+            return all;
+        }
+        let own = of(true);
+        own + 0.5 * (all - own).max(0.0)
     }
 
     fn any_howling(&self) -> bool {
@@ -501,17 +519,18 @@ impl Night {
         let quiet = self.wolves.iter().all(|w| !w.voice.sounding());
         let s = t - at;
         let ended =
-            (quiet && s > 4.0 && self.wolves.iter().all(|w| w.voice.quiet > 2.2)) || s > 45.0;
+            (quiet && s > 4.0 && self.wolves.iter().all(|w| w.voice.quiet > 1.2)) || s > 45.0;
         if (quiet && s > 12.0) || ended {
             self.rounds += 1;
             let answer = self.decide(size);
             self.opening = false;
             self.joined = false;
-            let wait = 1.5 + 2.0 * self.rand() as f64;
+            let wait = 1.4 + 1.2 * self.rand() as f64;
             self.phase = Phase::Wait {
                 until: t + wait,
                 answer,
             };
+            self.stir(t, answer);
             for w in &mut self.wolves {
                 if let Some(s) = w.singer.as_mut() {
                     s.rest();
@@ -554,6 +573,22 @@ impl Night {
         } else {
             Answer::None
         }
+    }
+
+    /// The wait before an answer, never dead air: the pack across that will answer stirs (a wolf's yips
+    /// and whines on the far shore), and one that won't leaves the lake to a loon (`loon_due`).
+    fn stir(&mut self, t: f64, answer: Answer) {
+        self.far.clear();
+        if answer == Answer::None {
+            self.loon_due = true;
+            return;
+        }
+        let p = self.rand();
+        let seed = (self.rand() * 1e6) as u32;
+        let mut s = Singer::new(seed, p);
+        s.yips();
+        s.begin(t + 0.2);
+        self.far.push((Voice::new(p), s));
     }
 
     fn answer(&mut self, t: f64, answer: Answer) {

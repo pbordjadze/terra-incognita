@@ -52,7 +52,13 @@ fn cut(px: vec2<f32>) -> f32 {
      + textureSampleLevel(ground, samp, i.uv + vec2(-0.3 * gk.x, gk.y), 0.0).rgb
      + textureSampleLevel(ground, samp, i.uv - vec2(-0.3 * gk.x, gk.y), 0.0).rgb) * 0.15;
   let t = 1.0 / u.wsize;
-  let w = textureSampleLevel(wax, samp, i.uv, 0.0);
+  // the figures' wax still liquid under the lamps as the frame is shot: its edges stir a pixel or two, a
+  // little differently each frame of the film
+  let kk = u.size.y / 1080.0;
+  let wq = px / (26.0 * kk) + vec2(u.frame * 0.37, 0.0);
+  let wob = (vec2(noise2(wq), noise2(wq + vec2(5.1, 2.3))) - 0.5) * 2.4 * kk * u.motion / u.size;
+  let wuv = i.uv + wob;
+  let w = textureSampleLevel(wax, samp, wuv, 0.0);
   let a = w.a;
   let col = w.rgb / max(a, 1e-3);
   // the palm wax over the ground: a warm, slightly milky coat with its brush's ridges (long, level strokes)
@@ -61,8 +67,8 @@ fn cut(px: vec2<f32>) -> f32 {
   // (palm wax is a little milky and yellow: the darks lifted toward a warm umber, the lights warmed)
   var base = g * vec3(0.97, 0.92, 0.80) * (0.94 + 0.12 * gz) + vec3(0.022, 0.014, 0.008) * (0.6 + 0.8 * gz);
   // the wax's relief from its thickness: a normal from its slope
-  let hx = textureSampleLevel(wax, samp, i.uv + vec2(t.x, 0.0), 0.0).a - textureSampleLevel(wax, samp, i.uv - vec2(t.x, 0.0), 0.0).a;
-  let hy = textureSampleLevel(wax, samp, i.uv + vec2(0.0, t.y), 0.0).a - textureSampleLevel(wax, samp, i.uv - vec2(0.0, t.y), 0.0).a;
+  let hx = textureSampleLevel(wax, samp, wuv + vec2(t.x, 0.0), 0.0).a - textureSampleLevel(wax, samp, wuv - vec2(t.x, 0.0), 0.0).a;
+  let hy = textureSampleLevel(wax, samp, wuv + vec2(0.0, t.y), 0.0).a - textureSampleLevel(wax, samp, wuv - vec2(0.0, t.y), 0.0).a;
   let q = px / k;
   let g0 = glaze(q);
   let gx = (glaze(q + vec2(1.5, 0.0)) - g0) * 0.9;

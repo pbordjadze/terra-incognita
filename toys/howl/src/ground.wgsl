@@ -171,6 +171,21 @@ fn scene(p: vec2<f32>) -> vec3<f32> {
   if (p.y > h2) { c = mix(c, vec3(0.15, 0.072, 0.045) * (0.85 + 0.3 * noise2(p / (0.03 * k))), 0.85); }
   if (p.y > h1 || trees(p, h1, k) > 0.5) { c = vec3(0.036, 0.022, 0.017) + vec3(0.014, 0.008, 0.005) * noise2(p / (0.01 * k)); }
   if (p.y > shore) { c = lake(p, k); }
+  // on a wide picture, a low spit of the far shore runs out into the lake on the right, nearer than the
+  // hills: where the pack across comes out to listen (layout.rs's `far`)
+  if (u.p1.w > 0.5) {
+    let sx = (p.x - u.p2.w) / (0.24 * u.size.x);
+    let lip = u.p3.x + 0.004 * k;
+    let top = lip - 0.03 * k * pow(max(1.0 - sx * sx, 0.0), 0.35) - 0.005 * k * noise2(vec2(p.x / (0.01 * k), 2.0));
+    if (abs(sx) < 1.0 && p.y > top && p.y < lip + 0.012 * k) {
+      let d = (p.y - top) / (0.008 * k);
+      c = vec3(0.07, 0.046, 0.032) + vec3(0.03, 0.018, 0.01) * noise2(p / (0.008 * k));
+      c = c + vec3(0.34, 0.24, 0.12) * exp(-d * 2.0) * (0.35 + 0.65 * crayon(p, 0.1, 0.003 * k));
+      c = c * (1.0 - 0.4 * clamp((p.y - top) / (0.03 * k), 0.0, 1.0));
+    }
+    // and its dark doubled under it in the water
+    if (abs(sx) < 1.0 && p.y >= lip + 0.012 * k && p.y < lip + 0.03 * k) { c = c * 0.7; }
+  }
   // the ridge, and its dark mirrored under it
   let top = ridge_top(p.x);
   let foot = u.p1.x;
@@ -181,13 +196,6 @@ fn scene(p: vec2<f32>) -> vec3<f32> {
   let rt = ridge_top(p.x);
   if (rt < 1e8 && (p.x - u.p0.z) / (u.p0.w - u.p0.z) < 0.22 && trees(p, rt + 0.006 * k, k * 1.25) > 0.5 && p.y < foot) {
     c = vec3(0.030, 0.019, 0.015);
-  }
-  // the road's edge where the crowd stands
-  if (p.y > near) {
-    // the road's gravel shoulder, grey in the moonlight, darker toward us
-    let g = crayon(p, -1.2, 0.0025 * k);
-    let d = (p.y - near) / max(u.size.y - near, 1.0);
-    c = (vec3(0.075, 0.052, 0.038) + vec3(0.05, 0.035, 0.02) * g) * (1.0 - 0.45 * d);
   }
   return crowd(p, c);
 }
@@ -251,42 +259,63 @@ fn naturalist(p: vec2<f32>, under: vec3<f32>, x: f32, k: f32) -> vec3<f32> {
   return mix(under, body + vec3(0.62, 0.46, 0.24) * lit, smoothstep(1.5, -1.5, d + 1.2 * (noise2(p / (0.004 * k)) - 0.5)));
 }
 
-// The crowd on the road's edge, its backs to us: one row of heads and shoulders along the foot of the
-// picture, cut by its edge, painted once into the ground as soft dark gouache with the moon catching the
-// crowns; a gap where the naturalist stands at the water.
+// The near shore at the foot of the picture: granite boulders and reeds at the water's edge, and the
+// naturalist standing out on a rock in the moon's road, a few of the crowd beside them, sunk behind the
+// boulders to their shoulders, only their crowns catching the moon (the rest of the crowd is the room).
+// Painted once into the ground as soft dark gouache, the boulders' tops crayoned in ochre.
+fn shore_top(x: f32, k: f32) -> f32 {
+  let near = u.p0.y;
+  let b = noise2(vec2(x / (0.05 * k), 0.5)) * 0.7 + noise2(vec2(x / (0.016 * k), 1.5)) * 0.3;
+  return near + 0.03 * k - 0.032 * k * smoothstep(0.25, 0.85, b);
+}
+
 fn crowd(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
   let near = u.p0.y;
   let k = min(u.size.y, u.size.x * 1.7);
-  if (p.y < near - 0.08 * k) { return under; }
+  if (p.y < near - 0.07 * k) { return under; }
   let wide = u.p1.w > 0.5;
   let gap = u.p2.x - select(0.12 * u.size.x, 0.07 * u.size.x, wide);
-  var c = naturalist(p, under, gap, k);
-  let r = 0.024 * k;
-  let step = 2.9 * r;
-  let base = near + 0.022 * k;
-  let i0 = floor(p.x / step);
+  var c = under;
+  // a few of the crowd by the naturalist, behind the rocks
+  let r = 0.017 * k;
   var d = 1e9;
   var hd = 1e9;
   var lit_side = 1e9;
-  for (var j = -1; j <= 1; j = j + 1) {
-    let i = i0 + f32(j);
-    let x = (i + 0.25 + 0.5 * hash2(vec2(i, 1.0))) * step;
-    if (abs(x - gap) < 0.04 * k || hash2(vec2(i, 9.0)) > 0.86) { continue; }
-    let tall = 0.85 + 0.3 * hash2(vec2(i, 0.3));
-    let y = base - (tall - 1.0) * 2.0 * r;
-    let e = person(p, x, y, r, i);
+  for (var j = 0; j < 5; j = j + 1) {
+    let f = f32(j);
+    let side = select(-1.0, 1.0, j % 2 == 0);
+    let x = gap + side * (0.045 + 0.022 * floor(f * 0.5) + 0.01 * hash2(vec2(f, 1.0))) * k;
+    let y = shore_top(x, k) - (2.1 + 0.8 * hash2(vec2(f, 6.0))) * r;
+    let e = person(p, x, y, r, f + 40.0);
     d = min(d, e.x);
     hd = min(hd, e.y);
-    // (the same shape a little toward the moon, high on the right: what it leaves uncovered is lit)
-    lit_side = min(lit_side, person(p + vec2(0.12 * r, -0.12 * r), x, y, r, i).x);
+    lit_side = min(lit_side, person(p + vec2(0.12 * r, -0.12 * r), x, y, r, f + 40.0).x);
   }
-  // a soft gouache edge, not a cut-out
-  let edge = (noise2(p / (0.004 * k)) - 0.5) * 2.0;
-  let inside = smoothstep(1.8, -1.8, d + edge);
-  let tex = vec3(0.030, 0.020, 0.016) * (0.8 + 0.4 * noise2(p / (0.02 * k)));
+  let pe = (noise2(p / (0.004 * k)) - 0.5) * 2.0;
+  let inside = smoothstep(1.8, -1.8, d + pe);
+  let tex = vec3(0.03, 0.02, 0.016) * (0.8 + 0.4 * noise2(p / (0.02 * k)));
   let head_near = smoothstep(0.6 * r, 0.0, hd + 0.3 * r);
-  let lit = smoothstep(-1.0, 1.0, lit_side) * 0.22 * (0.4 + 0.6 * head_near);
-  return mix(c, tex + vec3(0.62, 0.45, 0.24) * lit, inside * 0.94);
+  let lit = smoothstep(-1.0, 1.0, lit_side) * 0.24 * (0.4 + 0.6 * head_near);
+  c = mix(c, tex + vec3(0.62, 0.45, 0.24) * lit, inside * 0.9);
+  // reeds standing out of the shallows along the edge, here and there
+  let rc = floor(p.x / (0.0035 * k));
+  let reed_x = (rc + 0.5 + 0.3 * (hash2(vec2(rc, 2.0)) - 0.5)) * 0.0035 * k;
+  let reed_h = 0.035 * k * hash2(vec2(rc, 4.0)) * smoothstep(0.45, 0.8, noise2(vec2(p.x / (0.04 * k), 7.0)));
+  let st = shore_top(reed_x, k);
+  if (abs(p.x - reed_x + (st - p.y) * 0.08) < 0.0009 * k && p.y > st - reed_h && reed_h > 0.004 * k) {
+    c = vec3(0.04, 0.026, 0.02);
+  }
+  // the boulders over them, their tops catching the moon
+  let top = shore_top(p.x, k);
+  let edge = (noise2(p / (0.004 * k)) - 0.5) * 1.6;
+  let rock = smoothstep(-1.2, 1.2, p.y - top + edge);
+  let rd = (p.y - top) / (0.01 * k);
+  var rc3 = vec3(0.028, 0.019, 0.015) + vec3(0.02, 0.013, 0.009) * noise2(p / (0.015 * k));
+  rc3 = rc3 + vec3(0.30, 0.21, 0.10) * exp(-max(rd, 0.0) * 1.6) * (0.25 + 0.75 * crayon(p, 0.12, 0.003 * k));
+  rc3 = rc3 + vec3(0.05, 0.03, 0.015) * crayon(p, -0.7, 0.004 * k);
+  rc3 = rc3 * (1.0 - 0.5 * clamp((p.y - near) / (0.12 * k), 0.0, 1.0));
+  c = mix(c, rc3, rock);
+  return naturalist(p, c, gap, k);
 }
 
 // A phone's own ground: the same night, mostly sky, the treeline low.

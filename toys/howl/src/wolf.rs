@@ -208,7 +208,7 @@ fn block_in(pen: &mut Pen, h: &Head, sw: f32) {
 
 /// The head: the skull, the short muzzle tapering to its nose, the jaw and the ears.
 fn head(pen: &mut Pen, h: &Head) {
-    // the skull, the long muzzle tapering to its nose, the jaw
+    // the skull, the short muzzle tapering to its nose, the jaw
     pen.at(
         h.at(-0.02, 0.0),
         h.at(0.06, -0.004),

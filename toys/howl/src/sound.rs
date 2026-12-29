@@ -12,6 +12,9 @@ use std::sync::Arc;
 use toy_kit::voice::{self, Ear, Glide, Noise, OnePole, Pink, Svf};
 use toy_kit::Synth;
 
+/// A phone's level: its own howl alone, set by the loudness meter to sit near -16 LUFS.
+pub const PAD_GAIN: f32 = 0.72;
+
 /// The voices one device can sound at once.
 pub const SLOTS: usize = 16;
 
@@ -135,6 +138,7 @@ struct Mix {
     allp_i: [usize; 2],
     echo: Vec<f32>,
     echo_i: usize,
+    echo_lp: f32,
     t: f32,
 }
 
@@ -142,6 +146,8 @@ struct Mix {
 const COMBS: [f32; 4] = [53.3, 61.9, 67.1, 73.7];
 const ALLP: [f32; 2] = [6.1, 1.9];
 const ECHO_MS: f32 = 420.0;
+/// How much of the echo goes round again.
+const ECHO_AGAIN: f32 = 0.55;
 
 impl Mix {
     fn new(shared: Arc<Shared>, rate: f32) -> Mix {
@@ -167,6 +173,7 @@ impl Mix {
             allp_i: [0; 2],
             echo: Vec::new(),
             echo_i: 0,
+            echo_lp: 0.0,
             t: 0.0,
         };
         m.build(rate);
@@ -212,12 +219,14 @@ impl Mix {
         y
     }
 
-    /// The far shore's echo: what reaches it comes back once, darker.
+    /// The far shore's echo: what reaches it comes back, darker, and goes over again and again, fainter
+    /// each time, as a still lake's echo rolls between its shores.
     fn shore(&mut self, x: f32) -> f32 {
         let n = self.echo.len();
         let j = self.echo_i % n;
         let out = self.echo[j];
-        self.echo[j] = voice::rest(voice::settled(x));
+        self.echo_lp = voice::rest(out + (self.echo_lp - out) * 0.5);
+        self.echo[j] = voice::rest(voice::settled(x + self.echo_lp * ECHO_AGAIN));
         self.echo_i = (j + 1) % n;
         out
     }
@@ -263,7 +272,7 @@ impl Mix {
             4 => {
                 // the lake's echo of a phone's howl: darkened, and only as it comes back off the far shore
                 let y = g.air.low(x, 1100.0, sr);
-                return (0.0, 0.0, y * 0.5, pan);
+                return (0.0, 0.0, y * 0.65, pan);
             }
             _ => {
                 // across the lake, nearer now: the air takes the highs, and the room much of it

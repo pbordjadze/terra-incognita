@@ -86,7 +86,7 @@ impl Layout {
                 rbase: 0.76 * h,
                 rh: 0.19 * h,
                 moon: [0.66 * w, 0.16 * h, 0.042 * h],
-                far: [0.85 * w, 0.535 * h],
+                far: [0.83 * w, 0.585 * h],
                 wolf: 0.20 * h,
                 low: 0.42 * h,
                 high: 0.07 * h,

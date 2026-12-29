@@ -44,7 +44,8 @@ struct O { @builtin(position) pos: vec4<f32>, @location(0) p: vec2<f32>, @locati
     + 0.10 * (noise2(vec2(alongpx / max(r * 0.15, 0.5), seed + 3.0)) - 0.5);
   let d = length(q) / (r * rag);
   if (d > 1.0) { discard; }
-  let edge = smoothstep(1.0, 0.82, d);
+  // (hot wax on a hot plate spreads as it lands: the edge feathers out, it isn't cut)
+  let edge = smoothstep(1.0, 0.68, d);
   // bristle streaks along the stroke
   let br = noise2(vec2(across * (3.0 + 4.0 * grain) + seed * 13.0, alongpx / (r * 6.0) + seed));
   let streak = mix(1.0, 0.40 + 0.85 * br, 0.6 * grain);

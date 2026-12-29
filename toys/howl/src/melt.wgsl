@@ -1,7 +1,8 @@
 // The heat gun between two frames: the hot air goes over the last frame's wax figures and they run: pushed a
 // few pixels along the air's way (a slow, swirling field that keeps its course from frame to frame, so a
-// figure that moves leaves a smear behind it), spread and mostly lifted off, thin wax first, so the next
-// frame is painted into the remains of the last ("you have a drawing, then you completely destroy it").
+// figure that moves leaves a smear behind it), spread, and its thick body mostly lifted off, so the next
+// frame is painted into the remains of the last ("you have a drawing, then you completely destroy it"),
+// and the thin film left behind stays a while, sunk into the wax under it.
 struct M { size: vec2<f32>, frame: f32, keep: f32, heat: f32, unit: f32, _a: f32, _b: f32 };
 @group(0) @binding(0) var<uniform> u: M;
 @group(0) @binding(1) var last: texture_2d<f32>;
@@ -19,7 +20,7 @@ struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
   let q = px / (46.0 * k);
   let slow = u.frame * 0.045;
   let swirl = vec2(noise2(q + vec2(slow, 1.7)), noise2(q + vec2(4.3, slow))) - 0.5;
-  let flow = (vec2(0.55, -0.20) + swirl * 1.6) * u.heat * 1.6 * k;
+  let flow = (vec2(0.55, -0.20) + swirl * 1.6) * u.heat * 1.9 * k;
   let uv = i.uv - flow * t;
   let r = (0.9 + 0.8 * u.heat) * k;
   let c = textureSampleLevel(last, samp, uv, 0.0) * 0.36
@@ -27,11 +28,14 @@ struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
      + textureSampleLevel(last, samp, uv - vec2(t.x * r, 0.0), 0.0)
      + textureSampleLevel(last, samp, uv + vec2(0.0, t.y * r), 0.0)
      + textureSampleLevel(last, samp, uv - vec2(0.0, t.y * r), 0.0)) * 0.16;
-  // thin wax runs off; thick wax only softens, and its skin stays a frame longer
-  let thick = smoothstep(0.25, 1.1, c.a);
-  let keep = clamp(u.keep * mix(0.7, 1.3, thick) / max(0.6 + 0.4 * u.heat, 0.3), 0.0, 0.8);
+  // thick wax runs: most of a figure's body is lifted with the gun and spread, so the next frame is
+  // painted into its remains; the thin film it leaves has sunk into the palm wax under it and stays, a
+  // stain that fades over a second or two, drifting on with the air: so each figure bleeds into the
+  // ground behind it as it moves, and a howl's line, no longer repainted, melts away slowly
+  let thick = smoothstep(0.12, 0.9, c.a);
+  let keep = clamp(mix(0.92, u.keep, thick) / max(0.6 + 0.4 * u.heat, 0.3), 0.0, 0.94);
   var o = c * keep;
   // a film too thin to see is lifted off with the rest
-  if (o.a < 0.02) { o = vec4(0.0); }
+  if (o.a < 0.012) { o = vec4(0.0); }
   return o;
 }

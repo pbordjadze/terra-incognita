@@ -215,6 +215,11 @@ impl Howl {
     fn maybe_loon(&mut self, t: f64) {
         let quiet = matches!(self.night.phase, Phase::Night { .. })
             && self.night.wolves.iter().all(|w| !w.voice.sounding());
+        // (a round that draws no answer: the loon calls instead, as it often did at the park's howls)
+        if std::mem::take(&mut self.night.loon_due) && t - self.loon_at > 6.0 {
+            self.loon_at = t;
+            self.sound.loon();
+        }
         if quiet && t - self.loon_at > 26.0 {
             self.loon_at = t + 20.0 * self.night.rand() as f64;
             self.sound.loon();
@@ -242,7 +247,7 @@ fn gain(role: Role) -> f32 {
     match role {
         Role::Alone => 0.55,
         Role::Screen => 0.8,
-        Role::Pad => 1.0,
+        Role::Pad => crate::sound::PAD_GAIN,
     }
 }
 

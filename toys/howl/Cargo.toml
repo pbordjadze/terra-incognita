@@ -21,5 +21,9 @@ serde_json = { workspace = true }
 name = "howl-check"
 path = "src/bin/check.rs"
 
+[[bin]]
+name = "howl-pad-sound"
+path = "src/bin/pad_sound.rs"
+
 [lints]
 workspace = true

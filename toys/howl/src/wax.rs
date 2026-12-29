@@ -24,8 +24,9 @@ pub const MOST: usize = 30_000;
 /// The longest side of the wax board and of the ground (px): the picture is filmed at most this fine.
 const WAX_SIDE: f32 = 1600.0;
 const GROUND_SIDE: f32 = 2600.0;
-/// How much of the last frame's wax the heat gun leaves where it was thin (thick wax keeps more: it doesn't
-/// all run off in one pass), so each frame is painted into the smeared remains of the last.
+/// How much of the last frame's wax the heat gun leaves where it lay thick (a figure's body: it runs and is
+/// lifted with the gun); thinner wax keeps more, up to a stain that stays a second or two (`melt.wgsl`),
+/// so each frame is painted into the smeared remains of the last.
 pub const KEEP: f32 = 0.36;
 
 /// One frame's work at the board: the strokes of hot wax, then the scrapes into them.
