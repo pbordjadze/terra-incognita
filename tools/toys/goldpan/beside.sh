@@ -26,6 +26,6 @@ PY
 done
 ffmpeg -loglevel error -y -framerate 30 -i "$TMP/left/film/%04d.png" -framerate 30 -i "$TMP/right/film/%04d.png" \
   -i "$TMP/right/audio.wav" -filter_complex "[0:v][1:v]hstack=2[v]" -map "[v]" -map 2:a -c:a aac -shortest \
-  -c:v libx264 -pix_fmt yuv420p -crf 26 "$OUT"
+  -c:v libx264 -pix_fmt yuv420p -crf 30 "$OUT"
 rm -rf "${TMP:?}/left/film" "${TMP:?}/right/film"
 ls -l "$OUT"
