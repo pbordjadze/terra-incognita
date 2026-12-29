@@ -109,8 +109,14 @@ fn candles_give_a_side_to_the_toy_and_set_its_strength() {
     t.candle(BLACK, 1.0);
     assert_eq!(t.strength[1].index(), 2);
     t.candle(BLACK, 1.1);
-    assert_eq!(t.strength[1].index(), 0);
-    t.candle(WHITE, 1.2);
+    assert_eq!(
+        t.who[1],
+        Who::Person,
+        "after the tallest, the lamp: a person plays"
+    );
+    t.candle(BLACK, 1.2);
+    assert_eq!((t.who[1], t.strength[1].index()), (Who::Toy, 0));
+    t.candle(WHITE, 1.3);
     assert_eq!(t.who, [Who::Toy, Who::Toy]);
 }
 

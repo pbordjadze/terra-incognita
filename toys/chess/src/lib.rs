@@ -1,14 +1,420 @@
-//! Chess at Uig (a working title).
+//! Chess at Uig (a working title): chess by FIDE's Laws of Chess with the Lewis chessmen, found in the
+//! dunes at Uig on the Isle of Lewis before 1831. Two people play it facing each other across a phone flat
+//! on a table, White's at the bottom; one alone plays the toy, which thinks a few milliseconds a frame
+//! (`engine/`) at the strength its candle shows. Before anyone touches it, it plays the Opera Game (Paris,
+//! 1858) to itself.
+//!
+//! It is filmed as Smallfilms made *Noggin the Nog* (BBC, 1959), whose look Peter Firmin took from these
+//! chessmen: each piece drawn once on card and cut out (`cards.rs`, `pen.rs`), laid on a drawn background
+//! (`scene.rs`) and pushed a little at a time by hand between exposures (`hands.rs`), under a 16 mm camera
+//! shooting black-and-white film (`stand.rs`, `print.wgsl`). The game itself (`game/`) has no drawing in it.
 
+pub mod bassoon;
 pub mod cards;
 pub mod engine;
 pub mod game;
 pub mod hands;
+pub mod layout;
+pub mod lights;
 pub mod opera;
 pub mod pen;
+pub mod scene;
+pub mod sound;
+pub mod stand;
 pub mod table;
 #[cfg(test)]
 mod table_tests;
+mod toy;
+
+use game::board::*;
+use layout::Layout;
+use sound::{Hit, Sound};
+use stand::{Sprite, Stand};
+use table::{candle_at, choice_at, square_middle, Ev, Place, Table, Who, CHOICES};
+use toy_kit::paint::Painter;
+use toy_kit::{Ctx, Haptic, Phase, PointerEvent, Synth};
 
 /// Nodes the engine searches in a frame: about 2 ms on this VM (`examples/think.rs` measures it).
 pub const SLICE_NODES: u64 = 3000;
+
+/// Where it is: Uig, on the west of the Isle of Lewis (lon, lat).
+pub const PLACE: (f64, f64) = (-7.026, 58.179);
+
+/// The rules a reader can switch off.
+pub const RULES: [&str; 3] = ["Pawns may step two", "Castling", "En passant"];
+
+/// Drawings a second: the hand moves the cards on twos (every second exposure of 24).
+const MOVES_HZ: f64 = 12.0;
+/// A card's size on its square (squares), and a prize's beside the board.
+const CARD: f64 = 0.98;
+const PRIZE: f64 = 0.62;
+
+pub struct Chess {
+    table: Table,
+    layout: Layout,
+    stand: Stand,
+    painter: Painter,
+    sound: Sound,
+    sprites: Vec<Sprite>,
+    size: [u32; 2],
+    ppp: f64,
+    t: f64,
+    /// the hand's moves made (one each drawing on twos)
+    step: i64,
+    still: bool,
+    on: [bool; 3],
+    /// whether each side's light burned last frame, and when it went out
+    lit: [bool; 2],
+    out_at: [f64; 2],
+    tock: bool,
+}
+
+fn weight(piece: u8) -> f32 {
+    [0.1, 0.1, 0.45, 0.5, 0.6, 0.8, 1.0][kind(piece) as usize]
+}
+
+impl Chess {
+    fn rules_on(&self) -> Rules {
+        Rules {
+            double_step: self.on[0],
+            castling: self.on[1],
+            en_passant: self.on[2],
+        }
+    }
+
+    /// The table's events heard and felt.
+    fn hear(&mut self, ctx: &mut Ctx) {
+        for e in std::mem::take(&mut self.table.events) {
+            match e {
+                Ev::Lift { .. } => {
+                    self.sound.hit(Hit::Lift { x: 0.5 });
+                    ctx.feel(Haptic::Tick);
+                }
+                Ev::Set { piece, x } => {
+                    self.sound.hit(Hit::Knock {
+                        weight: weight(piece),
+                        x,
+                    });
+                    ctx.feel(Haptic::Soft);
+                }
+                Ev::Take { piece, x } => {
+                    self.sound.hit(Hit::Take {
+                        weight: weight(piece),
+                        x,
+                    });
+                    ctx.feel(Haptic::Firm);
+                }
+                Ev::Castle => self.sound.hit(Hit::Tune(bassoon::Tune::Castle)),
+                Ev::Promote => self.sound.hit(Hit::Tune(bassoon::Tune::Promote)),
+                Ev::Check => {
+                    self.sound.hit(Hit::Tune(bassoon::Tune::Check));
+                    ctx.feel(Haptic::Firm);
+                }
+                Ev::Over { winner } => self.sound.hit(Hit::Tune(match winner {
+                    Some(w) => bassoon::Tune::Mate(w >> 3),
+                    None => bassoon::Tune::Draw,
+                })),
+                Ev::Refused => self.sound.hit(Hit::Scrape { x: 0.5 }),
+                Ev::NotYours => self.sound.hit(Hit::Lift { x: 0.5 }),
+                Ev::NewGame => {
+                    self.sound.hit(Hit::Scrape { x: 0.3 });
+                    self.sound.hit(Hit::Tune(bassoon::Tune::Start));
+                }
+                Ev::Candle { strength, .. } => {
+                    self.sound
+                        .hit(Hit::Tune(bassoon::Tune::Candle(strength as u8)));
+                    ctx.feel(Haptic::Tick);
+                }
+                Ev::Tick { .. } => {
+                    self.tock = !self.tock;
+                    self.sound.hit(Hit::Tick { tock: self.tock });
+                }
+            }
+        }
+    }
+
+    fn px(&self, b: [f64; 2]) -> [f32; 2] {
+        let q = self.layout.to_screen(b);
+        [(q[0] * self.ppp) as f32, (q[1] * self.ppp) as f32]
+    }
+
+    fn sq_px(&self) -> f32 {
+        (self.layout.sq * self.ppp) as f32
+    }
+
+    /// A card's sprite at `pos` (squares), `size` squares, upright for side `c`, turned by `tilt`.
+    fn sprite(
+        &self,
+        cell: usize,
+        pos: [f64; 2],
+        size: f64,
+        c: u8,
+        tilt: f64,
+        held: bool,
+    ) -> Sprite {
+        let s = self.sq_px();
+        let (off, soft, dark) = if held {
+            ([0.1 * s, 0.14 * s], 0.035, 0.42)
+        } else {
+            ([0.025 * s, 0.035 * s], 0.008, 0.33)
+        };
+        Sprite {
+            cell,
+            at: self.px(pos),
+            size: (size * self.layout.sq * self.ppp) as f32,
+            angle: (self.layout.angle(c) + tilt) as f32,
+            bright: 1.0,
+            shadow: off,
+            soft,
+            dark,
+        }
+    }
+
+    /// Every card to lay this exposure, in the order they lie: the prizes and the cards at rest, those
+    /// being pushed, a pawn's four choices, the card in a hand.
+    fn lay_cards(&mut self, d: i64) {
+        let mut out = std::mem::take(&mut self.sprites);
+        out.clear();
+        let t = &self.table;
+        let held = t.lift.as_ref().filter(|l| l.dragged).map(|l| l.card);
+        let checked = if t.game.in_check() && t.outcome().is_none() {
+            Some(t.game.board.kings[(t.game.side() >> 3) as usize])
+        } else {
+            None
+        };
+        let mut moving = Vec::new();
+        for (i, c) in t.cards.iter().enumerate() {
+            if Some(i) == held {
+                continue;
+            }
+            let g = t.goal(i);
+            let size = match c.place {
+                Place::Taken { .. } => PRIZE,
+                _ => CARD,
+            };
+            let mut tilt = c.tilt;
+            if c.down {
+                tilt += std::f64::consts::FRAC_PI_2;
+            }
+            if Some(c.place) == checked.map(Place::Square) && !self.still {
+                tilt += 0.07 * ((d / 2) as f64 * 2.3).sin();
+            }
+            let s = self.sprite(
+                stand::piece_cell(c.piece),
+                c.pos,
+                size,
+                colour(c.piece),
+                tilt,
+                false,
+            );
+            if (c.pos[0] - g[0]).hypot(c.pos[1] - g[1]) > 0.02 {
+                moving.push(s);
+            } else {
+                out.push(s);
+            }
+        }
+        out.extend(moving);
+        self.lights(&mut out, d);
+        if let Some(ch) = &t.choice {
+            let side = colour(t.cards[ch.card].piece);
+            for (i, k) in CHOICES.iter().enumerate() {
+                let at = choice_at(ch.to, i);
+                out.push(self.sprite(stand::piece_cell(k | side), at, CARD, side, 0.0, true));
+            }
+        }
+        if let Some(i) = held {
+            let c = &t.cards[i];
+            out.push(self.sprite(
+                stand::piece_cell(c.piece),
+                c.pos,
+                CARD * 1.1,
+                colour(c.piece),
+                c.tilt,
+                true,
+            ));
+        }
+        self.stand.lay(&out);
+        self.sprites = out;
+    }
+
+    /// Each side's light: the person's oil lamp or the toy's candle (taller for a stronger toy), its flame
+    /// burning on that side's turn, a wisp of smoke when it goes out.
+    fn lights(&self, out: &mut Vec<Sprite>, d: i64) {
+        let t = &self.table;
+        for side in [WHITE, BLACK] {
+            let si = (side >> 3) as usize;
+            let up = if side == WHITE { 1.0 } else { -1.0 };
+            let c = candle_at(side);
+            let base = [c[0], c[1] - up * 0.55];
+            let size = 1.25;
+            let center = [base[0], base[1] + up * size * 0.5];
+            let (cell, top, aside) = if t.who[si] == Who::Toy {
+                let len = [0.22, 0.46, 0.72][t.strength[si].index()];
+                (stand::CANDLE + t.strength[si].index(), 0.16 + len, 0.0)
+            } else {
+                (stand::LAMP, 0.31, 0.27)
+            };
+            out.push(self.sprite(cell, center, size, side, 0.0, false));
+            let wick = [base[0] + up * aside * size, base[1] + up * top * size];
+            let lit = match (t.ended, t.outcome()) {
+                (Some(_), Some(o)) => o.winner() == Some(side),
+                _ => t.game.side() == side && t.choice.is_none(),
+            };
+            if lit {
+                let f = 0.7;
+                let at = [wick[0], wick[1] + up * (f * 0.5 - 0.04 * f)];
+                let k = if self.still {
+                    1
+                } else {
+                    ((d / 2) as usize + si) % 3
+                };
+                out.push(self.sprite(stand::FLAME + k, at, f, side, 0.0, false));
+            } else if self.t - self.out_at[si] < 1.4 {
+                let age = self.t - self.out_at[si];
+                let at = [wick[0], wick[1] + up * (0.35 + 0.35 * age)];
+                out.push(self.sprite(stand::SMOKE, at, 0.7, side, 0.0, false));
+            }
+        }
+    }
+
+    /// The background, the marks and the tallies, painted into the film's scene.
+    fn paint(&mut self, ctx: &mut Ctx, enc: &mut wgpu::CommandEncoder) {
+        let t = &self.table;
+        let mut b = scene::Brush {
+            p: &mut self.painter,
+            l: &self.layout,
+            ppp: self.ppp as f32,
+        };
+        scene::bay(&mut b, WHITE);
+        scene::bay(&mut b, BLACK);
+        scene::board(&mut b);
+        if let Some(m) = t.game.last() {
+            scene::last(&mut b, square_middle(m.from), square_middle(m.to));
+        }
+        if let Some(l) = &t.lift {
+            let to: Vec<([f64; 2], bool)> = l
+                .moves
+                .iter()
+                .filter(|m| m.promo == 0 || m.promo == QUEEN)
+                .map(|m| (square_middle(m.to), m.is_capture()))
+                .collect();
+            scene::marks(&mut b, square_middle(l.from), &to);
+        }
+        if let Some(ch) = &t.choice {
+            for i in 0..4 {
+                let at = choice_at(ch.to, i);
+                b.disc([at[0] + 0.04, at[1] - 0.05], 0.5, [0.0, 0.0, 0.0, 0.35]);
+                b.disc(at, 0.5, [0.9, 0.9, 0.9, 1.0]);
+                b.ring(at, 0.5, 0.03, [0.08, 0.08, 0.08, 1.0]);
+            }
+        }
+        for side in [WHITE, BLACK] {
+            scene::tally(&mut b, side, t.wins[(side >> 3) as usize]);
+        }
+        let g = scene::TABLE as f64;
+        self.painter.render(
+            &ctx.gpu,
+            enc,
+            &self.stand.film.scene,
+            self.size,
+            Some([g, g, g, 1.0]),
+        );
+    }
+
+    fn track_lights(&mut self) {
+        let t = &self.table;
+        for side in [WHITE, BLACK] {
+            let si = (side >> 3) as usize;
+            let lit = match (t.ended, t.outcome()) {
+                (Some(_), Some(o)) => o.winner() == Some(side),
+                _ => t.game.side() == side && t.choice.is_none(),
+            };
+            if self.lit[si] && !lit {
+                self.out_at[si] = self.t;
+            }
+            self.lit[si] = lit;
+        }
+    }
+
+    fn pointer_at(&mut self, e: &PointerEvent) {
+        let seat = self.layout.seats.finger(e);
+        let b = self.layout.to_board([e.x, e.y]);
+        match e.phase {
+            Phase::Down => {
+                for side in [WHITE, BLACK] {
+                    let c = candle_at(side);
+                    let up = if side == WHITE { 1.0 } else { -1.0 };
+                    let mid = [c[0], c[1] + up * 0.1];
+                    if (b[0] - mid[0]).abs() < 0.6 && (b[1] - mid[1]).abs() < 0.75 {
+                        self.table.candle(side, e.t);
+                        return;
+                    }
+                }
+                let side = match seat {
+                    Some(1) => BLACK,
+                    _ => WHITE,
+                };
+                self.table.down(e.id, b, side, e.t);
+            }
+            Phase::Move => self.table.moved(e.id, b),
+            Phase::Up => self.table.up(e.id, b, false),
+            Phase::Cancel => self.table.up(e.id, b, true),
+        }
+    }
+
+    fn update_at(&mut self, ctx: &mut Ctx, t: f64) {
+        self.t = t;
+        self.table.update(t, SLICE_NODES);
+        let want = (t * MOVES_HZ).floor() as i64;
+        if want != self.step {
+            // a restored clock may jump: at most a few of the hand's moves at once
+            let n = (want - self.step).clamp(0, 3);
+            for k in 0..n {
+                self.table.step_cards((self.step + k) as u64);
+            }
+            self.step = want;
+        }
+        self.track_lights();
+        self.hear(ctx);
+    }
+
+    /// The print's gate for exposure `d`: its weave (px), the lamps' flicker, whether it holds still.
+    fn gate(&self, d: i64) -> [f32; 4] {
+        if self.still {
+            return [0.0, 0.0, 0.0, 1.0];
+        }
+        let h = |k: u64| {
+            let mut x = (d as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                ^ k.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            x ^= x >> 31;
+            (x % 10_000) as f32 / 10_000.0 - 0.5
+        };
+        let p = self.ppp as f32;
+        // the flicker kept to ±1.2%: more, changing 24 times a second, counts as flashing
+        [
+            h(1) * 0.8 * p + 0.4 * p * (d as f32 * 0.19).sin(),
+            h(2) * 1.1 * p,
+            h(3) * 0.024,
+            0.0,
+        ]
+    }
+
+    fn new_size(&mut self, ctx: &Ctx) {
+        self.size = [ctx.width.max(1), ctx.height.max(1)];
+        self.ppp = if ctx.ppp.is_finite() && ctx.ppp > 0.0 {
+            ctx.ppp
+        } else {
+            1.0
+        };
+        self.layout = Layout::new([
+            self.size[0] as f64 / self.ppp,
+            self.size[1] as f64 / self.ppp,
+        ]);
+    }
+
+    fn synth_box(&self) -> Box<dyn Synth> {
+        self.sound.synth()
+    }
+}
+
+toy_kit::ios_shell!(Chess);

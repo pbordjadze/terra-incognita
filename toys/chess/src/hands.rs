@@ -8,7 +8,8 @@ use crate::table::*;
 
 /// How far (squares) a finger must move before a touch is a drag.
 const DRAG: f64 = 0.25;
-/// How far above the finger (squares, toward its player's far side) a dragged card rides, so it shows.
+/// How far above the finger (squares, toward its player's far side) a dragged card rides, so it and the
+/// square under the finger both show.
 const ABOVE: f64 = 0.35;
 
 /// A small hash for the hand's unsteadiness.
@@ -144,12 +145,8 @@ impl Table {
             return;
         }
         self.lift = None;
-        let up = if colour(self.cards[l.card].piece) == WHITE {
-            ABOVE
-        } else {
-            -ABOVE
-        };
-        let at = [p[0], p[1] + up];
+        // the square under the finger (the card rides above it, so the finger never hides its square)
+        let at = p;
         match square_under(at).filter(|&to| !cancel && l.moves.iter().any(|m| m.to == to)) {
             Some(to) => self.move_to(l, to),
             None => self.events.push(Ev::Refused),
@@ -194,20 +191,23 @@ impl Table {
         }
     }
 
-    /// A candle touched: a person's side is given to the toy; the toy's is lit at the next length (it
-    /// thinks longer, up to the tallest, then the shortest again).
+    /// A light touched: a person's oil lamp becomes the toy's candle, the shortest; the toy's candle is
+    /// lit a length taller (it thinks longer), and after the tallest the lamp comes back (a person plays).
     pub fn candle(&mut self, side: u8, t: f64) {
+        use crate::engine::Strength;
         self.touched(t);
         let si = (side >> 3) as usize;
         if self.alone {
+            // alone, both sides are the toy's: the other side is the toucher's, against this candle
             self.alone = false;
             self.opera = None;
             let mut who = [Who::Person; 2];
             who[si] = Who::Toy;
-            self.strength[si] = crate::engine::Strength::Beginner;
+            self.strength[si] = Strength::Beginner;
             self.new_game(who);
         } else if self.who[si] == Who::Person {
             self.who[si] = Who::Toy;
+            self.strength[si] = Strength::Beginner;
             if self
                 .lift
                 .as_ref()
@@ -215,14 +215,29 @@ impl Table {
             {
                 self.lift = None;
             }
-        } else {
-            let n = (self.strength[si].index() + 1) % 3;
-            self.strength[si] = crate::engine::Strength::from_index(n);
+            if self
+                .choice
+                .as_ref()
+                .is_some_and(|c| colour(self.cards[c.card].piece) == side)
+            {
+                self.choice = None;
+            }
+        } else if self.strength[si] == Strength::Strong {
+            self.who[si] = Who::Person;
             self.engine.stop();
+            self.pending = None;
+        } else {
+            self.strength[si] = Strength::from_index(self.strength[si].index() + 1);
+            self.engine.stop();
+            self.pending = None;
         }
         self.events.push(Ev::Candle {
             side,
-            strength: self.strength[si].index(),
+            strength: if self.who[si] == Who::Toy {
+                self.strength[si].index() + 1
+            } else {
+                0
+            },
         });
     }
 

@@ -231,6 +231,14 @@ impl Table {
         }
     }
 
+    /// Every card at its place at once, and nothing to hear of it (a table restored).
+    pub fn settle(&mut self) {
+        for i in 0..self.cards.len() {
+            self.cards[i].pos = self.goal(i);
+        }
+        self.events.clear();
+    }
+
     /// The cards set out for the game's start position (each card kept, so they slide home from wherever
     /// they lay).
     fn deal(&mut self) {

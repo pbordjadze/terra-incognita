@@ -14,7 +14,7 @@ fn main() {
         .and_then(|s| s.parse().ok())
         .unwrap_or(192);
     let kinds = [KING, QUEEN, BISHOP, KNIGHT, ROOK, PAWN];
-    let (w, h) = (n * 6, n * 4);
+    let (w, h) = (n * 7, n * 4);
     let mut img = vec![0u8; w * h];
     for (row, (col, ground)) in [
         (WHITE, 0.80f32),
@@ -33,6 +33,21 @@ fn main() {
                     let v = ground + (tone[y * n + x] - ground) * a;
                     img[(row * n + y) * w + i * n + x] = (v.clamp(0.0, 1.0) * 255.0) as u8;
                 }
+            }
+        }
+    }
+    for i in 0..7 {
+        let (tone, alpha) = cards::draw_other(i, n);
+        let (row, col) = (i % 4, 6);
+        let off = if i >= 4 { n / 2 } else { 0 };
+        for y in 0..n / 2 {
+            for x in 0..n {
+                let (sx, sy) = (x, y * 2);
+                let a = alpha[sy * n + sx];
+                let v = 0.7 + (tone[sy * n + sx] - 0.7) * a;
+                let _ = off;
+                img[(row * n + y + (i / 4) * (n / 2)) * w + col * n + x] =
+                    (v.clamp(0.0, 1.0) * 255.0) as u8;
             }
         }
     }
