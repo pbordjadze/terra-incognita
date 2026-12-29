@@ -21,6 +21,8 @@ const EARTH: [f32; 3] = [0.16, 0.12, 0.08];
 const GRASS: Yarn = Yarn::new([0.7, 0.58, 0.34]).fuzz(0.2);
 const BARK: Yarn = Yarn::new([0.28, 0.2, 0.16]).fuzz(0.3);
 pub const RED: Yarn = Yarn::new([0.74, 0.1, 0.1]).fuzz(0.4);
+/// The catch's ring of thrown yarn: the lamp's warm straw gold.
+const GOLD: Yarn = Yarn::new([0.97, 0.74, 0.24]).fuzz(0.5);
 pub const BUTTON: Yarn = Yarn::new([0.2, 0.34, 0.72]).fuzz(0.1);
 
 /// How much bigger than life the fox is laid, so it reads at a phone's size (the hunt keeps life size).
@@ -114,7 +116,7 @@ pub fn ground(w: &mut Wool, h: &Hunt, snow: bool) {
     // two bare oaks at the meadow's edge
     let oaks = [
         [-half[0] + 0.15, -half[1] + 0.5],
-        [half[0] - 0.1, half[1] - 1.45],
+        [half[0] - 0.1, half[1] - 1.8],
     ];
     for (n, c) in oaks.iter().enumerate() {
         oak(w, *c, 3000 + n as u64 * 50);
@@ -132,8 +134,14 @@ pub fn ground(w: &mut Wool, h: &Hunt, snow: bool) {
                 DRIFT,
                 hole.seed,
             );
-            w.wash(c, [c[0], c[1] + 0.02], 0.2, LEE, 0.35);
-            w.tuft(c, 0.16, SNOW, 10, hole.seed + 1);
+            // an empty hollow: deep blue inside, the snow thrown up round its rim
+            w.wash(c, [c[0], c[1] + 0.03], 0.22, LEE, 0.55);
+            let mut rim = Rng::new(hole.seed + 1);
+            for k in 0..6 {
+                let a = k as f64 / 6.0 * std::f64::consts::TAU + 0.4 * rim.signed();
+                let p = [c[0] + a.sin() * 0.17, c[1] + a.cos() * 0.14];
+                w.tuft(p, 0.05, SNOW, 6, hole.seed + 2 + k);
+            }
         } else {
             w.ring(c, [0.1, 0.08], -hole.turn, 0.03, VOLE, hole.seed);
         }
@@ -189,10 +197,6 @@ fn vole(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
     if v.taken {
         return;
     }
-    if let Some(a) = h.peek {
-        peek(w, v.p, a, snow);
-        return;
-    }
     if snow {
         // under the snow: only the snow over it trembles while it moves
         // the run it has made just under the surface, the newest marks the most heaved
@@ -202,17 +206,33 @@ fn vole(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
             w.tuft(*p, 0.05 + 0.04 * (1.0 - age), SNOW, n, 200 + k as u64);
         }
         if v.twitch > 0.02 {
-            w.boil = 2.0 * v.twitch;
-            let n = (30.0 * v.twitch) as usize + 2;
-            w.tuft(v.p, 0.11 + 0.05 * v.twitch, SNOW, n, 77);
-            w.tuft(v.p, 0.08, DRIFT, (12.0 * v.twitch) as usize, 78);
+            // the snow over it stirs: a hump heaved up and shivering, its shadow to the north, crumbs
+            // jumping off its sides
             w.wash(
                 v.p,
-                [v.p[0], v.p[1] + 0.12],
-                0.2,
+                [v.p[0] + 0.02, v.p[1] + 0.2],
+                0.34,
                 LEE,
-                0.18 * v.twitch as f32,
+                0.4 * v.twitch as f32,
             );
+            w.boil = 2.5 * v.twitch;
+            let n = (36.0 * v.twitch) as usize + 2;
+            w.ring(
+                v.p,
+                [0.15 * v.twitch, 0.12 * v.twitch],
+                0.0,
+                0.03,
+                DRIFT,
+                79,
+            );
+            w.tuft(v.p, 0.13 + 0.05 * v.twitch, WHITE, n, 77);
+            let mut jig = Rng::new(0x5717 ^ (t * 24.0) as u64);
+            for k in 0..4 {
+                let a = jig.unit() * std::f64::consts::TAU;
+                let r = 0.2 + 0.08 * jig.unit();
+                let c = [v.p[0] + a.sin() * r, v.p[1] + a.cos() * r];
+                w.tuft(c, 0.035 * v.twitch, WHITE, 6, 260 + k);
+            }
             w.boil = 0.0;
         }
     } else {
@@ -228,50 +248,6 @@ fn vole(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
         w.tuft(b.at(0.075, 0.0), 0.012, BLACK, 4, 82);
         w.boil = 0.0;
     }
-}
-
-/// The vole that got away, its head up out of the snow where it really was, `a` seconds after the miss:
-/// up quick, a look round, down again.
-fn peek(w: &mut Wool, p: [f64; 2], a: f64, snow: bool) {
-    let up = (a / 0.12).min(1.0) * ((hunt::PEEK - a) / 0.15).clamp(0.0, 1.0);
-    let k = 1.4 * up;
-    if snow {
-        w.wash(p, [p[0], p[1] + 0.03], 0.3, LEE, 0.5);
-        w.ring(p, [0.13, 0.11], 0.0, 0.035, DRIFT, 90);
-        w.tuft(p, 0.15, SNOW, 14, 91);
-    }
-    if k < 0.05 {
-        return;
-    }
-    let look = 0.04 * (a * 7.0).sin() * k;
-    let c = [p[0] + look, p[1] + 0.02];
-    w.tuft(c, 0.075 * k, VOLE, 30, 92);
-    for s in [-1.0, 1.0] {
-        w.tuft(
-            [c[0] + 0.06 * s * k, c[1] + 0.05 * k],
-            0.025 * k,
-            VOLE,
-            10,
-            93,
-        );
-        w.tuft(
-            [c[0] + 0.028 * s * k, c[1] + 0.005 * k],
-            0.012 * k,
-            BLACK,
-            5,
-            94,
-        );
-        w.strand(
-            &[
-                [c[0] + 0.02 * s * k, c[1] - 0.05 * k],
-                [c[0] + 0.09 * s * k, c[1] - 0.04 * k],
-            ],
-            0.006,
-            BLACK,
-            95,
-        );
-    }
-    w.tuft([c[0], c[1] - 0.05 * k], 0.014 * k, BLACK, 5, 96);
 }
 
 /// The fox's body in rows of wool. `front` cuts it off ahead of that line (in the snow), `crouch` 0..1.
@@ -486,16 +462,25 @@ fn fox(w: &mut Wool, h: &Hunt, t: f64, snow: bool) {
             let shake = if caught {
                 0.0
             } else {
-                (u * 26.0).sin() * 0.35 * (1.0 - u).max(0.0)
+                (u * 26.0).sin() * 0.5 * (1.0 - u).max(0.0)
             };
             let b = Body::new(f.p, f.heading + shake, FOX_K);
             shadow(w, f.p, f.heading, 0.0, 1.0, snow);
             lay_fox(w, b, 0.0, 0.0, wag, 1.0, 1.0, 0.0);
             if caught {
                 in_jaws(w, b, (u * 9.0).sin() * 0.4 * (1.0 - u));
-            } else if snow && u < 0.8 {
-                // a beard of snow on its face
-                w.tuft(b.at(0.5, 0.0), 0.09, SNOW, 26, 87);
+            } else if u < 0.8 {
+                // a beard of snow on its face, flung off both ways as it shakes
+                let y = if snow { WHITE } else { GRASS };
+                w.tuft(b.at(0.5, 0.0), 0.11 * (1.0 - u), y, 26, 87);
+                let fly = 0.15 + 0.9 * u;
+                for (k, s) in [-1.0f64, 1.0].iter().enumerate() {
+                    for j in 0..3 {
+                        let a = 0.42 + 0.06 * j as f64;
+                        let side = s * (fly + 0.1 * j as f64);
+                        w.tuft(b.at(a, side), 0.05, y, 8, 140 + k as u64 * 3 + j);
+                    }
+                }
             }
             if u < 0.35 {
                 spray(w, b.at(0.15, 0.0), 0.55 + u, snow, caught);
@@ -520,14 +505,31 @@ fn strike(w: &mut Wool, c: [f64; 2], d: f64, held: bool, snow: bool) {
         w.tuft(p, 0.08, y, 14, 150 + k);
     }
     w.boil = if held { 0.0 } else { 0.8 };
-    w.ring(c, [0.42 * open, 0.42 * open], 0.0, 0.05, RED, 170);
+    w.ring(c, [0.42 * open, 0.42 * open], 0.0, 0.06, GOLD, 170);
+    w.ring(c, [0.5 * open, 0.5 * open], 0.0, 0.03, GOLD, 172);
     w.boil = 0.0;
     if held {
+        // the vole jerked up out of the snow in the fox's jaws: its back, its head and ears, its tail
         w.strand(
-            &[[c[0] - 0.1, c[1]], [c[0] + 0.1, c[1] + 0.02]],
-            0.12,
+            &[
+                [c[0] - 0.13, c[1] - 0.01],
+                [c[0], c[1] + 0.03],
+                [c[0] + 0.12, c[1]],
+            ],
+            0.15,
             VOLE,
             171,
+        );
+        w.tuft([c[0] + 0.16, c[1] + 0.01], 0.06, VOLE, 16, 173);
+        for s in [-1.0, 1.0] {
+            w.tuft([c[0] + 0.15, c[1] + 0.01 + 0.06 * s], 0.025, VOLE, 8, 174);
+        }
+        w.tuft([c[0] + 0.19, c[1] + 0.03], 0.014, BLACK, 5, 175);
+        w.strand(
+            &[[c[0] - 0.13, c[1]], [c[0] - 0.24, c[1] - 0.05]],
+            0.02,
+            VOLE,
+            176,
         );
     }
 }

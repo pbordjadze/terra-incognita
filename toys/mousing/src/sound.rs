@@ -45,8 +45,10 @@ pub enum Hit {
     Sneeze {
         pan: f32,
     },
-    /// the leap's rush of air
-    Whoosh,
+    /// the leap's push off: the snow crunching under the hind feet
+    Whoosh {
+        pan: f32,
+    },
     /// the jaws closing on a catch, sharp and dry
     Snap {
         pan: f32,
@@ -345,15 +347,31 @@ impl Voice {
     fn call(&mut self, h: Hit) {
         let base = Burst::base();
         match h {
-            Hit::Whoosh => self.burst(Burst {
-                left: 0.32,
-                len: 0.32,
-                vel: 0.3,
-                hz: 500.0,
-                q: 1.4,
-                sweep: 3.0,
-                ..base
-            }),
+            Hit::Whoosh { pan } => {
+                // a short, low push and a crunch of packed snow, done in a tenth of a second
+                self.burst(Burst {
+                    left: 0.08,
+                    len: 0.08,
+                    vel: 0.7,
+                    pan,
+                    hz: 260.0,
+                    q: 0.8,
+                    ..base
+                });
+                for k in 0..2 {
+                    self.burst(Burst {
+                        left: 0.06,
+                        len: 0.06,
+                        vel: 0.55,
+                        pan,
+                        hz: 1700.0 + 500.0 * k as f32,
+                        q: 1.1,
+                        grains: true,
+                        delay: 0.035 * k as f32,
+                        ..base
+                    });
+                }
+            }
             Hit::Snap { pan } => self.burst(Burst {
                 left: 0.05,
                 len: 0.05,

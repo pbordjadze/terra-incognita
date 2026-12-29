@@ -44,6 +44,8 @@ pub struct Mousing {
     ground_key: Option<(usize, u64, bool)>,
     drawn: Option<i64>,
     frame: i64,
+    /// the catch's held frame has been laid
+    held: bool,
     finger: Option<u64>,
     t: f64,
     size: [u32; 2],
@@ -112,7 +114,9 @@ impl Mousing {
                         len: 3,
                         dur: 0.06,
                     });
-                    self.sound.hit(Hit::Whoosh);
+                    self.sound.hit(Hit::Whoosh {
+                        pan: pan_of(self.hunt.pan(self.hunt.fox.p)),
+                    });
                 }
                 Event::Land { pan } => {
                     self.sound.hit(Hit::Thump {
@@ -233,6 +237,7 @@ impl Toy for Mousing {
             ground_key: None,
             drawn: None,
             frame: 0,
+            held: false,
             finger: None,
             t: 0.0,
             size,
@@ -290,8 +295,12 @@ impl Toy for Mousing {
         self.hear(ctx);
         let rate = if self.still { FRAMES / 4.0 } else { FRAMES };
         if self.hunt.beat <= 0.0 {
-            // (held on the catch: the same frame stands, the wool unmoved)
             self.frame = (t * rate).floor() as i64;
+            self.held = false;
+        } else if !self.held {
+            // held on the catch: the strike is laid once, and that frame stands, the wool unmoved
+            self.held = true;
+            self.drawn = None;
         }
     }
 
@@ -338,6 +347,9 @@ impl Toy for Mousing {
             .and_then(|s| s.parse::<u32>().ok())
         {
             self.hunt.best = b.min(99);
+            if self.hunt.attract {
+                self.hunt.mark = self.hunt.best;
+            }
         }
     }
 
@@ -352,7 +364,7 @@ impl Toy for Mousing {
         let v = self.vole_pt();
         let len = hunt::dist(self.hunt.fox.p, self.hunt.vole.p) - 0.2;
         Some(info::Demo::new(
-            "Touch where it rustles. Hold to crouch, let go to leap.",
+            "Hold where the snow stirs. Let go to leap.",
             vec![info::Stroke::hold(0.5, hunt::hold_for(len).max(0.3), v)],
         ))
     }
@@ -362,7 +374,7 @@ impl Toy for Mousing {
             "A red fox in a snowy South Bohemian meadow hears a vole under the snow, leaps high and dives nose first.",
             "Hold where the snow stirs: the fox turns and crouches, and the longer you hold, the further it leaps. Let go to leap.",
             "Which way should it face? Leaps aimed a little east of north, the violet line on the compass, catch most often. No one knows why for sure.",
-            "Each vole caught hangs on the red yarn. Three dives into empty snow knock off the three snowballs, and the night comes.",
+            "Each vole caught hangs on the red yarn; the blue button marks your best round. Three dives into empty snow drop the three balls of wool, and night comes.",
             "The rules are above.",
         ]))
     }
@@ -397,7 +409,7 @@ impl Toy for Mousing {
             Exhibit::real(
                 "Directional preference may enhance hunting accuracy in foraging foxes",
                 "Červený, Begall, Koubek, Nováková and Burda, Biology Letters, 2011",
-                "They watched 592 leaps. Aimed a little east of north, 73% caught something; aimed the opposite way, 60%; in every other direction, 18%.",
+                "They watched 592 leaps. Aimed a little east of north, 73% caught a vole; aimed the opposite way, 60%; aimed any other way, east, west or between, only 18%.",
             )
             .see("Read the paper", "https://doi.org/10.1098/rsbl.2010.1145"),
             Exhibit::place(

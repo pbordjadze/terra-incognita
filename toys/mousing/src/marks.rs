@@ -1,17 +1,19 @@
 //! The marks that keep the score and show the way, laid in the same wool as the meadow: the red yarn
 //! along the top with a vole hung from it by the tail for each one caught this round, the best round's
-//! blue button sewn on just past the last of them, three snowballs on the yarn's end for the misses
-//! left (a miss knocks one off), and the knot flying up from the fox's jaws at a catch; a compass rose
+//! blue button sewn on just past the last of them, three balls of wool on the yarn's end for the misses
+//! left (a miss drops one), and the knot flying up from the fox's jaws at a catch; a compass rose
 //! stitched into the snow, its north arm red and the line the fox leaps best along in the shade's violet.
 
 use crate::hunt::{self, ahead, Hunt};
-use crate::scene::{BLACK, BUTTON, DRIFT, RED, SNOW, VOLE, WHITE};
+use crate::scene::{BLACK, BUTTON, RED, VOLE, WHITE};
 use crate::wool::{Wool, Yarn};
 
 /// The shade's violet: the line on the compass and the ring a crouch along it lays ahead.
 pub const SHADE: Yarn = Yarn::new([0.42, 0.3, 0.7]).fuzz(0.2).alpha(0.85);
 const LINE: Yarn = Yarn::new([0.34, 0.27, 0.6]).fuzz(0.15);
 const BARK: Yarn = Yarn::new([0.28, 0.2, 0.16]).fuzz(0.3);
+/// The balls of wool on the yarn's end: a creamier white than the snow, combed tight.
+const BALL: Yarn = Yarn::new([0.99, 0.95, 0.84]).fuzz(0.15);
 const TAIL: Yarn = Yarn::new([0.36, 0.28, 0.23]).fuzz(0.3);
 
 /// Where the yarn runs and its slots: (y at the ends, x0, x1, the slot spacing, how many slots).
@@ -26,8 +28,8 @@ struct Line {
 impl Line {
     fn new(half: [f64; 2], wanted: u32) -> Line {
         let (x0, x1) = (-half[0] + 0.25, half[0] - 0.25);
-        // the right end keeps room for the snowballs; past it the voles hang closer
-        let span = x1 - x0 - 0.35 - 0.75;
+        // the right end keeps room for the balls of wool; past it the voles hang closer
+        let span = x1 - x0 - 0.35 - 0.85;
         let gap = (span / wanted.max(1) as f64).clamp(0.2, 0.36);
         Line {
             y: half[1] - 0.5,
@@ -47,10 +49,12 @@ impl Line {
     }
 }
 
-/// The score: the yarn, its voles, the best round's button, the snowballs, the knot in flight.
+/// The score: the yarn, its voles, the best round's button, the balls of wool, the knot in flight.
 pub fn yarn(w: &mut Wool, h: &Hunt, t: f64) {
     let half = w.view.half();
-    let line = Line::new(half, h.knots.max(h.best + 1).max(6));
+    // the slots are spaced for the round: the button doesn't move until the yarn is full
+    let room = (h.mark + 2).max(8);
+    let line = Line::new(half, if h.knots >= room { h.knots + 1 } else { room });
     let mut pts = [[0.0; 2]; 16];
     for (k, p) in pts.iter_mut().enumerate() {
         *p = line.at_x(line.x0 + (line.x1 - line.x0) * k as f64 / 15.0);
@@ -77,22 +81,30 @@ pub fn yarn(w: &mut Wool, h: &Hunt, t: f64) {
         };
         hung_vole(w, line.slot(i), swing, 9100 + i as u64 * 10);
     }
-    if h.best > 0 {
+    if h.mark > 0 {
         // sewn on just past the best round's last vole: the mark to hang one more past
-        let a = line.slot(h.best - 1);
+        let a = line.slot(h.mark - 1);
         let c = line.at_x(a[0] + line.gap * 0.5);
-        w.ring(c, [0.07, 0.07], 0.0, 0.035, BUTTON, 9500);
-        w.tuft([c[0] - 0.022, c[1]], 0.014, BLACK, 4, 9501);
-        w.tuft([c[0] + 0.022, c[1]], 0.014, BLACK, 4, 9502);
+        w.ring(c, [0.075, 0.075], 0.0, 0.04, BUTTON, 9500);
+        w.tuft([c[0] - 0.024, c[1]], 0.014, BLACK, 4, 9501);
+        w.tuft([c[0] + 0.024, c[1]], 0.014, BLACK, 4, 9502);
         w.strand(
             &[[c[0] - 0.035, c[1]], [c[0] + 0.035, c[1]]],
             0.016,
             RED,
             9503,
         );
+        // and a blue thread hanging from it to where the best round's last vole hung
+        w.strand(
+            &[[c[0], c[1] - 0.07], [c[0], c[1] - 0.38]],
+            0.014,
+            BUTTON,
+            9504,
+        );
     }
-    snowballs(w, &line, h);
-    if let (Some(u), Some((from, _))) = (flying, h.prize) {
+    balls(w, &line, h);
+    // (held on the catch, the knot waits in the jaws: the vole is what's seen)
+    if let (Some(u), Some((from, _)), true) = (flying, h.prize, h.beat <= 0.0) {
         let to = line.slot(h.knots - 1);
         knot(w, from, to, u);
     }
@@ -135,27 +147,56 @@ fn hung_vole(w: &mut Wool, c: [f64; 2], swing: f64, seed: u64) {
     }
 }
 
-/// The misses left, as snowballs on the yarn's end; the one just knocked off falls away.
-fn snowballs(w: &mut Wool, line: &Line, h: &Hunt) {
+/// The misses left: three balls of white wool hung on the yarn's end. A miss drops one, falling and
+/// unwinding a thread behind it back to the yarn.
+fn balls(w: &mut Wool, line: &Line, h: &Hunt) {
     let left = hunt::MISSES.saturating_sub(h.misses);
     for i in 0..hunt::MISSES {
-        let mut c = line.at_x(line.x1 - 0.18 - i as f64 * 0.22);
-        c[1] += 0.06;
-        let fall = if i == left && h.since_miss < 0.8 && h.night.is_none() {
-            h.since_miss / 0.8
+        let top = line.at_x(line.x1 - 0.18 - i as f64 * 0.32);
+        let fall = if i == left && h.since_miss < 1.0 && h.night.is_none() {
+            h.since_miss / 1.0
         } else if i < left {
             0.0
         } else {
             continue;
         };
-        c[1] -= 1.4 * fall * fall;
-        c[0] += 0.15 * fall;
-        let r = 0.1 * (1.0 - 0.5 * fall);
-        w.wash(c, [c[0], c[1] + 0.06], r * 2.4, [0.4, 0.5, 0.82], 0.35);
-        w.ring(c, [r, r], 0.0, 0.03, DRIFT, 9600 + i as u64);
-        w.tuft(c, r, SNOW, 22, 9610 + i as u64);
-        w.tuft(c, r * 0.6, WHITE, 10, 9620 + i as u64);
+        let mut c = [top[0], top[1] - 0.2];
+        c[1] -= 2.6 * fall * fall;
+        c[0] -= 0.25 * fall;
+        let r = 0.12;
+        let seed = 9600 + i as u64 * 20;
+        // its thread: hung from the yarn, or paying out behind it as it falls
+        w.strand(&[top, [c[0], c[1] + r]], 0.014, WHITE, seed);
+        ball(w, c, r, fall * 9.0, seed + 1);
     }
+}
+
+/// A ball of white wool wound from one strand, turned by `spin` (radians): an outline and the turns of
+/// yarn crossing it at three angles.
+fn ball(w: &mut Wool, c: [f64; 2], r: f64, spin: f64, seed: u64) {
+    w.wash(
+        [c[0] + 0.03, c[1] - 0.03],
+        [c[0] + 0.04, c[1] - 0.05],
+        r * 2.0,
+        [0.4, 0.5, 0.82],
+        0.45,
+    );
+    w.ring(c, [r, r], 0.0, 0.035, BALL, seed);
+    for k in 0..3 {
+        let a = spin + k as f64 * 1.05;
+        for j in 0..2 {
+            let off = (j as f64 - 0.5) * 0.5 * r;
+            w.ring(
+                [c[0] - a.sin() * off, c[1] + a.cos() * off],
+                [r * 0.92, r * 0.42],
+                a,
+                0.022,
+                BALL,
+                seed + 1 + k * 2 + j as u64,
+            );
+        }
+    }
+    w.ring(c, [r * 1.05, r * 1.05], 0.0, 0.012, LINE, seed + 9);
 }
 
 /// The knot on its way from where the vole was taken (`from`, metres) to its slot on the yarn, `u` 0..1.

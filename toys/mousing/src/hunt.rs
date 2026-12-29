@@ -189,9 +189,9 @@ pub struct Hunt {
     pub beat: f64,
     /// the vole just caught, its knot on its way to the yarn: where it was taken and seconds since
     pub prize: Option<([f64; 2], f64)>,
-    /// the vole that got away, its head up out of the snow where it is: seconds since
-    pub peek: Option<f64>,
-    /// seconds since the last miss (a snowball knocked off the yarn)
+    /// the best round as it stood when this round began: the button sewn on the yarn stays put all round
+    pub mark: u32,
+    /// seconds since the last miss (a ball of wool dropped off the yarn)
     pub since_miss: f64,
 }
 
@@ -200,8 +200,6 @@ pub const BEAT: f64 = 0.25;
 /// How long the knot takes to fly from the fox's jaws to the yarn (s), and how long it is shown at all.
 pub const PRIZE_FLY: f64 = 0.7;
 pub const PRIZE: f64 = 1.5;
-/// How long a vole that got away looks up out of the snow (s).
-pub const PEEK: f64 = 1.1;
 
 /// Seconds left alone before the fox hunts by itself again.
 const ATTRACT_AFTER: f64 = 14.0;
@@ -252,7 +250,7 @@ impl Hunt {
             holes_made: 0,
             beat: 0.0,
             prize: None,
-            peek: None,
+            mark: 0,
             since_miss: 10.0,
         };
         h.spawn();
@@ -269,7 +267,6 @@ impl Hunt {
     }
 
     fn spawn(&mut self) {
-        self.peek = None;
         let reach = 1.3 + (0.12 * self.knots as f64).min(1.4);
         let b = self.bounds;
         let mut p = self.fox.p;
@@ -332,6 +329,7 @@ impl Hunt {
             self.attract = false;
             self.knots = 0;
             self.misses = 0;
+            self.mark = self.best;
             if !matches!(self.fox.pose, Pose::Air { .. }) {
                 self.fox.pose = Pose::Idle;
             }
@@ -414,6 +412,7 @@ impl Hunt {
     }
 
     fn new_round(&mut self) {
+        self.mark = self.best;
         self.knots = 0;
         self.misses = 0;
         self.night = None;
@@ -444,12 +443,6 @@ impl Hunt {
                 self.prize = None;
             }
         }
-        if let Some(a) = self.peek.as_mut() {
-            *a += dt;
-            if *a > PEEK {
-                self.peek = None;
-            }
-        }
         self.idle += dt;
         if !self.attract && self.idle > ATTRACT_AFTER && self.finger.is_none() && self.ready() {
             self.attract = true;
@@ -471,11 +464,6 @@ impl Hunt {
     fn run_vole(&mut self, dt: f64) {
         let b = self.bounds;
         let v = &mut self.vole;
-        if self.peek.is_some() && !v.taken {
-            // looking up out of the snow: it stays put until it ducks and runs
-            v.twitch += (0.0 - v.twitch) * (dt * 10.0).min(1.0);
-            return;
-        }
         if v.taken {
             v.wait -= dt;
             if v.wait <= 0.0 && matches!(self.fox.pose, Pose::Idle) {
@@ -593,6 +581,11 @@ impl Hunt {
             }
             Pose::Up { t, caught } => {
                 let t = t + dt;
+                if !caught && t < 0.3 {
+                    // out of the empty hole backwards, so it shows: nothing in it
+                    let back = scale(ahead(self.fox.heading), -1.3 * dt);
+                    self.fox.p = clamp_in(add(self.fox.p, back), self.bounds);
+                }
                 self.fox.pose = if t > 1.0 {
                     Pose::Idle
                 } else {
@@ -653,7 +646,9 @@ impl Hunt {
             self.beat = BEAT;
             self.prize = Some((nose, 0.0));
         } else if !self.vole.taken {
-            self.peek = Some(0.0);
+            // it heard that: wherever it is, the snow over it heaves as it runs
+            self.vole.moving = true;
+            self.vole.left = self.vole.left.max(0.8);
         }
         self.fox.pose = Pose::Dive { t: 0.0, caught };
     }
