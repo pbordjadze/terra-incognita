@@ -183,14 +183,14 @@ pub fn plot(
         Stage::Cut => {
             let good = f.harvest() >= GOOD;
             let sheaves = if good {
-                3
+                2
             } else {
                 usize::from(f.harvest() > 0.2)
             };
             for j in 0..sheaves {
                 sheaf(
                     k,
-                    at(0.2 + 0.3 * j as f64, 0.92),
+                    at(0.28 + 0.44 * j as f64, 0.92),
                     h * if good { 0.85 } else { 0.5 },
                 );
             }
@@ -233,18 +233,24 @@ fn tufts(
 ) {
     let tall = h * 0.62 * grown;
     let blades: &[f64] = if head > 0.3 {
-        &[-0.6, 0.6]
+        &[-0.7]
     } else {
         &[-1.0, 0.0, 1.0]
     };
-    for row in 0..2 {
+    // ripe, a field is one row of heavy heads, so it reads as gold at a glance, not as hatching
+    let rows = if head > 0.3 { 1 } else { 2 };
+    for row in 0..rows {
         for j in 0..3 {
             if sparse && (row + j) % 2 == 1 {
                 continue;
             }
             let b = at(
                 0.18 + 0.3 * j as f64 + 0.1 * row as f64,
-                0.6 + 0.32 * row as f64,
+                if rows == 1 {
+                    0.85
+                } else {
+                    0.6 + 0.32 * row as f64
+                },
             );
             let lean = if wilt { 0.5 } else { 0.0 };
             for &s in blades {
@@ -265,7 +271,7 @@ fn tufts(
                         top[1] + (bend[1] - top[1]) * u * u,
                     ]
                 });
-                for g in 1..4 {
+                for g in [1, 3] {
                     let u = g as f64 / 4.0;
                     let p = [
                         top[0] + (bend[0] - top[0]) * u,
@@ -351,11 +357,17 @@ pub fn hoppers(k: &mut Knife, l: &Leaf, f: &Field, y: &Year, clock: f64, i: usiz
 
 /// The planthoppers crossing from leaf to leaf: they leave a leaf at its edge and come in at the
 /// neighbour's facing edge, so a stream of them can be followed down (or up) the terraces.
-pub fn crossings(k: &mut Knife, leaves: &[Leaf], y: &Year, clock: f64) {
+pub fn crossings(
+    k: &mut Knife,
+    leaves: &[Leaf],
+    y: &Year,
+    clock: f64,
+    keep: &dyn Fn(usize) -> bool,
+) {
     let s = leaves.first().map_or(1.0, |l| l.h * 0.12);
     for (i, f) in y.fields.iter().enumerate() {
         for (dir, &m) in f.moved.iter().enumerate() {
-            if m < 0.004 {
+            if m < 0.004 || !keep(i) {
                 continue;
             }
             let Some(j) = (if dir == 0 {
@@ -423,34 +435,39 @@ pub fn burnt_at(p: &[[f64; 4]; 5], u: f64, v: f64) -> bool {
     })
 }
 
-/// Hopperburn: the patches cut dark with close cross-hatching, the rice in them fallen.
+/// Hopperburn: each patch shaded with one direction of broken strokes at the knife's own spacing (a
+/// shade, not a scribble), the rice in it fallen.
 pub fn burn(k: &mut Knife, l: &Leaf, harm: f64, i: usize) {
     let len = l.len();
-    for e in patches(i, harm) {
+    for (pi, e) in patches(i, harm).into_iter().enumerate() {
         if e[2] <= 0.0 {
             continue;
         }
         let rx = len * e[2];
         let ry = l.h * e[3];
         let c = l.at(e[0], e[1]);
-        // the hatching's spacing is the knife's, not the patch's: a small patch is a few lines, never a blot
-        let gap = (l.h * 0.04 / rx.min(ry).max(1.0)).max(0.11);
-        for (dir, step) in [(0.5f64, gap), (-0.6f64, gap * 1.2)] {
-            let (s, co) = dir.sin_cos();
-            let n = (1.0 / step) as i64;
-            for j in -n..=n {
-                let d = j as f64 * step;
-                if d.abs() >= 1.0 {
+        // strokes about 5 points apart, however big the patch
+        let gap = (5.0 * k.ppp / rx.min(ry).max(1.0)).max(0.22);
+        let (s, co) = 0.55f64.sin_cos();
+        let n = (1.0 / gap) as i64;
+        for j in -n..=n {
+            let d = j as f64 * gap;
+            if d.abs() >= 1.0 {
+                continue;
+            }
+            let half = (1.0 - d * d).sqrt() * 0.85;
+            // each stroke broken once, where the knife lifted
+            let lift = 0.25 * hash(pi * 41 + (j + 50) as usize, 9) - 0.12;
+            for (a0, a1) in [(-half, lift - 0.08), (lift + 0.08, half)] {
+                if a1 - a0 < 0.1 {
                     continue;
                 }
-                // a chord a little short of the edge, so the patch's rim frays
-                let half = (1.0 - d * d).sqrt() * (0.85 + 0.15 * ((j * 7) % 3) as f64 / 2.0);
-                let a = [-co * half - s * d, -s * half + co * d];
-                let b = [co * half - s * d, s * half + co * d];
+                let a = [co * a0 - s * d, s * a0 + co * d];
+                let b = [co * a1 - s * d, s * a1 + co * d];
                 k.cut(
                     [c[0] + a[0] * rx, c[1] + a[1] * ry],
                     [c[0] + b[0] * rx, c[1] + b[1] * ry],
-                    0.8,
+                    0.75,
                 );
             }
         }

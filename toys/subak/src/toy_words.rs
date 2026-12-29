@@ -2,18 +2,19 @@
 
 use toy_kit::info::{Exhibit, Style};
 
-pub const DEMO: &str = "Bali's rice terraces. Drag down the leaves to plant together.";
+pub const DEMO: &str =
+    "Bali's rice terraces. Drag down across them: each terrace you cross is planted.";
 
 pub const RULES: [&str; 3] = [
-    "A subak is the farmers who share one canal down Bali's terraces. Who keeps the pests down?",
-    "Neighbours who plant together: their fields go bare together and the pests starve. Plant all at once, and the water stops partway down. The rules are above: what if you switch one off?",
-    "Drag down the leaves to plant them.",
+    "A subak is farmers sharing one canal. How do they beat the pests?",
+    "Plant with neighbours and the pests starve between harvests. Plant all at once and the water runs short.",
+    "Drag down to plant. The rules are above.",
 ];
 
 pub const STYLE: Style = Style {
     name: "prasi",
     maker: "a lontar book's maker",
-    place: "Gianyar, Bali",
+    place: "Bali",
     year: 1958,
 };
 
@@ -21,7 +22,7 @@ pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
             "Prasi",
-            "A lontar book from Gianyar, Bali, before 1958",
+            "A lontar book of Bali, before 1958",
             "Pictures cut into boiled palm leaf with a small knife, rubbed with burnt candlenut, then wiped so only the cuts stay black.",
         )
         .see(
@@ -47,7 +48,7 @@ pub fn museum() -> Vec<Exhibit> {
             "https://pmc.ncbi.nlm.nih.gov/articles/PMC3048997",
         ),
         Exhibit::place(
-            "Jatiluwih, Tabanan, Bali",
+            "Jatiluwih, Tabanan",
             "On the slopes of Batukaru, a World Heritage site since 2012",
             "Walk the paths between the terraces in the wet season and listen for the water and the frogs.",
         )

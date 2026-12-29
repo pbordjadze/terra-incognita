@@ -149,7 +149,7 @@ impl<'a> Knife<'a> {
         // rounded corners
         let bands = 26;
         let rb = h / (2.0 * bands as f64);
-        let rc = h * 0.1;
+        let rc = h * 0.05;
         let paper = [0.0, 0.0, 1.0, 1.0];
         let pt = |c: P, along: f64, across: f64| {
             [
@@ -180,7 +180,7 @@ impl<'a> Knife<'a> {
             let c = [a[0] + d[0] * u, a[1] + d[1] * u];
             self.painter.disc(
                 [c[0] as f32, c[1] as f32],
-                (h * 0.07) as f32,
+                (h * 0.045) as f32,
                 0.8,
                 [0.0, 0.0, 0.0, 1.0],
             );

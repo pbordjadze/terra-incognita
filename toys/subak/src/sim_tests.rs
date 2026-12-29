@@ -13,7 +13,8 @@ fn play(kind: Kind, seed: u64, plan: &dyn Fn(usize, usize) -> Option<f64>) -> Ye
                 }
             }
         }
-        y.step(1.0 / 60.0);
+        let pace = y.pace();
+        y.step(pace / 60.0);
         y.events.clear();
     }
     y
