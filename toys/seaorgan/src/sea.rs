@@ -10,6 +10,7 @@
 //! finger reaching the tubes at once.
 
 use crate::organ::{PER, PIPES, SECTIONS};
+use std::f64::consts::TAU;
 
 /// A swell's crest: a line across the sea, `d = d0 + slope (x - xc) - v (t - born)`, felt along the
 /// front as a rise and fall of the water as it reaches each place.
@@ -129,7 +130,7 @@ impl Sea {
             swells: Vec::with_capacity(32),
             pushes: Vec::with_capacity(12),
             ferry: None,
-            next_swell: 6.0,
+            next_swell: 4.5,
             next_ferry: 34.0,
             level: [0.0; PIPES],
             flow: [0.0; PIPES],
@@ -187,7 +188,7 @@ impl Sea {
             let slope = (self.rand() - 0.5) * 0.14;
             let xc = 7.0 * self.rand();
             let w = 2.5 + 4.0 * self.rand();
-            let v = 0.17 + 0.05 * self.rand();
+            let v = 0.24 + 0.08 * self.rand();
             self.swells.push(Swell {
                 xc,
                 w,
@@ -293,7 +294,11 @@ impl Sea {
     /// The water at the steps at `x`: the sea's, and the fingers'.
     fn water(&self, x: f64) -> (f64, f64) {
         let t = self.t;
-        let sea: f64 = self.swells.iter().map(|s| s.lift(x, t)).sum();
+        let mut sea: f64 = self.swells.iter().map(|s| s.lift(x, t)).sum();
+        // and the chop: small waves slapping at each flight all the while, out of step with each other
+        let s = x.floor().clamp(0.0, 6.0);
+        sea += 0.11 * (TAU * 0.52 * t + 1.7 * s + 0.4 * x).sin()
+            + 0.07 * (TAU * 0.83 * t + 2.9 * s).sin();
         let mine: f64 = self
             .pushes
             .iter()

@@ -164,7 +164,7 @@ impl SeaOrgan {
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                (self.drawing.n % 97) as f32,
+                (self.due.rem_euclid(97)) as f32,
                 f32::from(u8::from(self.still)),
                 f32::from(u8::from(untuned)),
                 size[0] as f32 / size[1].max(1) as f32,

@@ -105,12 +105,14 @@ fn steps(q: vec2<f32>) -> vec3<f32> {
   let f = fract(k);
   let warm = 1.0 - 0.06 * floor(k) / n;
   var c = vec3<f32>(0.83, 0.74, 0.74) * warm;
-  // the tread's front edge catches the low sun
-  if (f < 0.2) { c = vec3<f32>(0.98, 0.9, 0.84); }
+  // the tread's front edge catches the low sun; the riser darkens down to the next tread's shadow
+  let tread = max(0.2, 0.011 * n / span);
+  if (f < tread) { c = vec3<f32>(0.98, 0.9, 0.84); }
+  if (f > 0.82) { c = c * 0.9; }
   // the seam between flights
   if (abs(fract(xs) - 0.5) > 0.49) { c = c * 0.82; }
   // the 35 openings in the top step's face, five a flight
-  let top = Y_TOWN + span / n * 0.32;
+  let top = Y_TOWN + span / n * tread + 0.006;
   let fx = fract(xs) * 5.0;
   let j = fract(fx);
   if (q.y > top && q.y < top + 0.013 && j > 0.25 && j < 0.75) {
@@ -146,7 +148,7 @@ fn swells(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     let along = abs(xs - b.x) / max(b.y, 0.1);
     let reach = select(exp(-(along - 1.0) * 4.0), 1.0, along <= 1.0);
     let amp = a.z * reach;
-    if (amp < 0.04 || dc < -0.02) { continue; }
+    if (amp < 0.04 || dc < 0.012) { continue; }
     // nearer, bigger: the band's depth grows toward you
     let th = (0.02 + 0.05 * amp) * (0.5 + 0.8 * dc);
     let teeth = abs(fract(xs * 3.0 + f32(i) * 0.37) - 0.5) * 0.012 * (0.5 + dc);
@@ -169,17 +171,21 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     if (p.z < 0.01) { continue; }
     let dx = abs(xs - p.x);
     let lift = min(p.z, 1.6);
-    // the path: narrowing as it goes in
-    if (d < p.y && dx < 0.25 + 0.3 * d) { c = mix(c, vec3<f32>(0.35, 0.62, 0.66), 0.45 * min(lift, 1.0)); }
-    // the heap under the finger: a swell raised there, its crest cut with teeth like the others
-    let half = 0.6 + 0.15 * lift;
-    if (dx < half) {
-      let edge = 1.0 - sq(dx / half);
-      let th = (0.025 + 0.03 * lift) * edge * (0.6 + 0.8 * p.y);
-      let teeth = abs(fract(xs * 3.0 + 0.2) - 0.5) * 0.012 * (0.5 + p.y);
-      if (d > p.y - th - teeth && d < p.y + th) {
-        c = vec3<f32>(0.12, 0.3, 0.44);
-        if (d < p.y - th + 0.008 + 0.01 * p.y) { c = vec3<f32>(0.93, 0.95, 0.9); }
+    // the swell raised under the finger: crests like the sea's, the nearest a flight and more wide, two
+    // shorter ones running in ahead of it to the steps
+    for (var k = 0; k < 3; k = k + 1) {
+      let fk = f32(k);
+      let dk = p.y - fk * (0.045 + 0.03 * p.y);
+      if (dk < 0.0) { break; }
+      let half = (0.9 + 0.25 * lift) * (1.0 - 0.25 * fk);
+      if (dx < half) {
+        let end = sqrt(max(1.0 - sq(max(dx - half * 0.6, 0.0) / (half * 0.4)), 0.0));
+        let th = (0.012 + 0.022 * lift) * end * (0.6 + 0.8 * dk) * (1.0 - 0.3 * fk);
+        let teeth = abs(fract(xs * 3.0 + 0.2 + fk * 0.3) - 0.5) * 0.014 * (0.5 + dk) * end;
+        if (d > dk - teeth && d < dk + th) {
+          c = c * 0.62;
+          if (d < dk + 0.006 + 0.01 * dk) { c = vec3<f32>(0.93, 0.95, 0.9); }
+        }
       }
     }
   }
@@ -223,7 +229,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   // the cels over the background: the water, its level at each flight drawn anew each drawing
   let s = clamp(floor(q.x * 7.0), 0.0, 6.0);
   let sec = fld(vec2<f32>(s + 0.5, 0.5));
-  let line = Y_WATER - sec.x * LEVEL;
+  // the water is one surface: its drawn heights at the flights' middles, joined straight between them
+  let xm = clamp(q.x * 7.0 - 0.5, 0.0, 6.0);
+  let s0 = floor(xm);
+  let l0 = fld(vec2<f32>(s0 + 0.5, 0.5)).x;
+  let l1 = fld(vec2<f32>(min(s0 + 1.0, 6.0) + 0.5, 0.5)).x;
+  let line = Y_WATER - mix(l0, l1, xm - s0) * LEVEL;
   if (q.y > line) {
     let d = d_of(q.y);
     var w = water_colour(q.y);

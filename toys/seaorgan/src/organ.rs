@@ -100,7 +100,7 @@ impl Voicing {
     pub fn new(hz: f32, rate: f32) -> Voicing {
         let rate = rate.clamp(8_000.0, MAX_RATE);
         let hz = hz.clamp(30.0, rate * 0.2);
-        let a = 0.72;
+        let a = 0.86;
         // the low-pass delays the wave (1 - a) / a samples at low frequencies: the column is that much shorter
         let len = (rate / (2.0 * hz) - (1.0 - a) / a).clamp(2.0, COLUMN as f32 - 2.0);
         // a lower pipe takes longer to speak: some ten periods, and never under 15 ms
@@ -160,7 +160,7 @@ impl Pipe {
         self.phase += hz / rate;
         self.phase -= self.phase.floor();
         // the jet's flap: a sine bent by how hard it is driven, a little off centre (some even harmonic)
-        let drive = 0.7 + 1.8 * blow;
+        let drive = 1.1 + 2.6 * blow;
         let s = (TAU * self.phase).sin() * (1.0 - self.over)
             + (TAU * 3.0 * self.phase).sin() * self.over;
         let jet = (drive * (s + 0.12)).tanh() - (drive * 0.12).tanh();
