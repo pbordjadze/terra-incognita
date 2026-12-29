@@ -219,7 +219,7 @@ impl Breath {
                 self.acc[p] = self.acc[p].min(0.6);
                 continue;
             }
-            self.acc[p] += dt * wind * 1.6;
+            self.acc[p] += dt * wind * 2.4;
             if self.acc[p] >= 1.0 && notes.len() < MAX_NOTES {
                 self.acc[p] -= 1.0;
                 let voice = (p % PER) as u8;
@@ -232,7 +232,7 @@ impl Breath {
                     voice,
                     chord: chord_of(p / PER) as u8,
                     drift: (((p * 37) % 11) as f64 - 5.0) * 0.012,
-                    size: (0.24 - 0.025 * voice as f64) * (0.6 + 0.5 * wind.min(1.2)),
+                    size: (0.3 - 0.03 * voice as f64) * (0.6 + 0.5 * wind.min(1.2)),
                 });
             }
         }

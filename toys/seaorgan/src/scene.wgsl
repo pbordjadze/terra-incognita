@@ -5,8 +5,8 @@
 // fingers' swells and the ferry. p0 = (drawing, still, untuned, aspect).
 
 const Y_TOWN: f32 = 0.30;
-const Y_WATER: f32 = 0.55;
-const Y_FLOOR: f32 = 0.69;
+const Y_WATER: f32 = 0.5;
+const Y_FLOOR: f32 = 0.64;
 const LEVEL: f32 = 0.035;
 
 fn sq(x: f32) -> f32 { return x * x; }

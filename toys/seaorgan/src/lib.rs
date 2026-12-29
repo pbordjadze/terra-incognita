@@ -32,7 +32,7 @@ pub const PLACE: (f64, f64) = (15.2201, 44.1176);
 
 /// The picture's heights, as fractions of the screen (the same as `scene.wgsl`'s).
 pub const Y_TOWN: f64 = 0.30;
-pub const Y_WATER: f64 = 0.55;
+pub const Y_WATER: f64 = 0.5;
 /// Drawings a second at most (on threes), and frames.
 const DRAWINGS: f64 = 8.0;
 const FRAMES: f64 = 24.0;
