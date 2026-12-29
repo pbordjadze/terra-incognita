@@ -54,10 +54,12 @@ mud are told quickly, three times faster, as a story is.
 
 What the toy keeps: a crew in a country boat, rowing in on the flood, a torch's smoke that drives the
 bees off, the comb cut and carried home in pots. Drawn, not sourced: two of the crew shown (of seven or
-eight), the boat's thatched shelter, its painted band and eye, the time a smoking takes (1.8 s).
+eight), the boat's thatched shelter, its painted band and eye, the time a smoking takes (2.4 s).
 
-The tiger is kept gentle, as asked: pugmarks on the upper creeks' mud, a small painted tiger walking in
-the band above the panel, a low call far off once a boat sits on the mud. No tiger comes near the boat.
+The tiger is kept gentle, as asked: pugmarks on the upper creeks' mud, a large painted tiger lying in the
+forest above the creeks, watching. When a boat sits on the mud it walks out over the mud, slowly, sits a
+little way off and watches, and goes back into the trees when the water lifts the boat; a low call as it
+gets up. It never touches the boat. Drawn as a story's danger, not as a tiger's real behaviour.
 
 ## The look: the Gazir pat
 
@@ -91,8 +93,12 @@ Done the long way, as built:
 - **The panel and its bands**: each go is one panel; between panels the bands are ruled as the patua
   divides the cloth, black rules, a vermilion stripe and a row of small circles, and the panel's own
   border of black and vermilion lines down each side.
-- **The figures** (`figures.rs`): every figure flat and in profile (the boat, its crew, the trees, the
-  deer, the tiger), even on a ground seen from above, as a scroll mixes them; each drawn first as its
+- **The figures** (`figures.rs`, `crew.rs`, `tiger.rs`): every figure flat and in profile (the boat, its
+  crew, the trees, the deer, the tiger), even on a ground seen from above, as a scroll mixes them; the
+  story's figures (the boat and its three men, each with the pat's one big almond eye; the comb; the
+  tiger) drawn large, the creeks' map only their ground, and acting the go out (rowing; the torch held up
+  to the comb while its curtain of bees peels off and the honey shows; the comb held up going home; the
+  steersman pointing back to the river on the ebb; heads down on the mud); each drawn first as its
   outline in soot and then filled in flat pigment over it, so the black remains only at the edges.
 - **The ground** (`panel.wgsl`): the creeks painted flat, indigo where deep and sky-blue where shallow,
   with rows of little painted waves, the mud in gopimati, the forest floor green, every edge between
@@ -100,12 +106,17 @@ Done the long way, as built:
 - **The palette**: soot black, conch white, vermilion, indigo, turmeric and gopimati, and the mixes the
   page names (crimson, pink, grey, sky-blue) plus green from indigo and turmeric (ours).
 - **The scroll's turn**: when a go ends the scroll moves on to the next panel, as the performer unrolls it.
-- **The bamboo staff**: the reader's finger is the performer's pointer; a thin bamboo staff is drawn from
-  below the scroll to it, and the boat rows where it points.
-- **The tally**: the honey brought home is counted as small painted combs in the band, notch by notch.
+- **The bamboo staff**: the reader's finger is the performer's pointer; a short bamboo stick is laid on
+  the panel to it, kept inside the panel, and the boat rows where it points.
+- **The tally**: the honey brought home hangs as small painted combs on a cord across the band below.
+- **The tide in the band above**: the day's tide painted as a hill of water (indigo, with the pat's
+  waves), the sun riding its top at the go's hour; where the water would be too low for the boat to get
+  home from where it is (its creek's shallowest bed on the way to the river, plus its draught; in the
+  river, the first comb's), the hill is mud, with a vermilion dashed line at that depth. So the sun
+  walking toward the mud is the time left, and the farther up a creek, the sooner it comes. Ours.
 
-Invented: the scene (no Gazir pat we found shows this exact panel), the sun crossing the band with the
-go's hours and the moon in its phase, the gold of the evening, the deer.
+Invented: the scene (no Gazir pat we found shows this exact panel), the tide's hill and the sun on it,
+the moon in its phase, the gold of the evening, the deer.
 
 ## The sound
 
@@ -126,7 +137,8 @@ So every sound is the performance's own, made live from the go (`sound.rs`):
 - the dhol's bass head keeps the oars' stroke, louder the harder they pull; its treble head answers a
   touch at once;
 - the judi's small cymbals ring when a comb is cut and when the boat is home;
-- a low groan for a tiger far off, once, when low water comes with the boat on the mud.
+- a low groan for the tiger, once, as it gets up to walk out to a boat on the mud;
+- at high water the gayen's call that the tide has turned, over a roll on the dhol: time to turn back.
 
 And between them the water, drawn: the flood's wash while the tide rises, the ebb's trickle and plips while
 it falls, a mudskipper's plip as one comes out, a scrape when the boat runs against the mud, a

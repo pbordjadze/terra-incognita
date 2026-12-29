@@ -7,12 +7,13 @@
 //! half that at the quarters (neaps). Each go is a few days of the moon on from the last.
 
 use crate::creeks::{Map, Rng, BANK, GX, GY, RIVER_ROW};
+use crate::tiger::Tiger;
 
 /// The rules, as their switches name them.
 pub const RULES: [&str; 3] = [
     "The tide rises and falls",
     "The tide carries the boat",
-    "The moon sets the range",
+    "The moon sets how high",
 ];
 
 /// The boat's draught (m): the water it needs under it.
@@ -95,6 +96,8 @@ pub struct Heard {
     pub plops: u32,
     pub tiger: bool,
     pub lifted: bool,
+    /// high water: the tide has turned
+    pub turn: bool,
 }
 
 pub struct Go {
@@ -118,9 +121,12 @@ pub struct Go {
     /// the combs brought home before this go
     pub tally: u32,
     pub left_river: bool,
+    turned: bool,
     /// the evening's gold over the panel (0..1)
     pub gold: f32,
     pub on: [bool; 3],
+    /// Dakshin Rai's tiger, in the forest above the creeks
+    pub tiger: Tiger,
     /// the crew rows themselves for the opening's first seconds, to this point
     lead: Option<[f32; 2]>,
     rng: Rng,
@@ -152,12 +158,20 @@ impl Go {
             combs: 0,
             tally: 0,
             left_river: false,
+            turned: false,
             gold: 0.0,
             on,
+            tiger: Tiger::at([GX as f32 * 0.5, 6.0]),
             lead: None,
             rng: Rng::new(seed ^ 0xC0FFEE),
         };
         go.place_hives(&mut rng);
+        let near = go
+            .hives
+            .first()
+            .map(|h| h.p)
+            .unwrap_or([GX as f32 * 0.5, 50.0]);
+        go.tiger = Tiger::new(&go.map, near);
         go.place_critters();
         // the go opens on the young flood, the creeks' lower reaches already filling
         let open = ((-0.35 * amp).max(-2.4 + DRAFT + 0.3) / -amp).clamp(-1.0, 1.0);
@@ -167,7 +181,38 @@ impl Go {
         go
     }
 
-    fn tide_at(&self, phi: f32) -> f32 {
+    /// The water the boat needs (m) to come home from where it is: its creek's highest bed on the way
+    /// down to the river, or its own, and its draught. In the river, setting out, the water it will need
+    /// at the first comb still hanging.
+    pub fn need(&self) -> f32 {
+        let b = self.boat.p;
+        if self.map.in_river(b) {
+            return match self.first_hive() {
+                Some(h) if self.combs == 0 && matches!(self.phase, Phase::Rowing) => {
+                    self.need_at(h.stand)
+                }
+                _ => -10.0,
+            };
+        }
+        self.need_at(b)
+    }
+
+    fn need_at(&self, b: [f32; 2]) -> f32 {
+        let near = self
+            .map
+            .nodes
+            .iter()
+            .min_by(|x, y| {
+                let dx = (x.p[0] - b[0]).hypot(x.p[1] - b[1]);
+                let dy = (y.p[0] - b[0]).hypot(y.p[1] - b[1]);
+                dx.total_cmp(&dy)
+            })
+            .map(|n| n.sill)
+            .unwrap_or(-10.0);
+        near.max(self.map.at(b)) + DRAFT
+    }
+
+    pub fn tide_at(&self, phi: f32) -> f32 {
         -self.amp * (phi * std::f32::consts::TAU).cos()
     }
 
@@ -361,6 +406,7 @@ impl Go {
         self.amp_aim = amplitude(self.moon, self.on[2]);
         self.amp += (self.amp_aim - self.amp).clamp(-0.4 * dt, 0.4 * dt);
         self.step_tide(dt);
+        heard.turn = self.turned;
         match self.phase {
             Phase::Rowing => {
                 self.row(dt, finger, &mut heard);
@@ -374,6 +420,18 @@ impl Go {
             }
         }
         self.step_critters(dt, &mut heard);
+        let boat = match self.phase {
+            Phase::Stranded {
+                at, afloat: None, ..
+            } if self.t - at > 1.5 => Some(self.boat.p),
+            _ => None,
+        };
+        if boat.is_some() && self.tiger.walking == 0.0 && self.tiger.sit >= 1.0 {
+            let d =
+                (self.tiger.p[0] - self.tiger.lair[0]).hypot(self.tiger.p[1] - self.tiger.lair[1]);
+            heard.tiger |= d < 0.1;
+        }
+        self.tiger.step(dt, boat);
         let gold = match self.phase {
             Phase::Stranded { .. } => 0.7,
             Phase::Home { .. } => 0.45,
@@ -391,7 +449,9 @@ impl Go {
             Phase::Stranded { .. } => 0.0,
             _ => 1.0,
         };
+        let before_phi = self.phi;
         self.phi += dt / PERIOD * speed;
+        self.turned = before_phi < 0.5 && self.phi >= 0.5 && matches!(self.phase, Phase::Rowing);
         let stranded = matches!(self.phase, Phase::Stranded { .. });
         let before = self.level;
         if self.on[0] || stranded {
@@ -567,7 +627,6 @@ impl Go {
         self.boat.pull *= 0.9;
         if low.is_none() && self.phi >= 1.0 {
             low = Some(self.t);
-            heard.tiger = true;
         }
         if low.is_some() && afloat.is_none() && self.depth(self.boat.p) > DRAFT + 0.15 {
             afloat = Some(self.t);
