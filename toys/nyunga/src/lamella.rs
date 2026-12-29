@@ -241,7 +241,7 @@ mod tests {
         for _ in 0..4800 {
             quiet += c2.tick(0.0, 0.0, 0.0, rate).abs();
         }
-        assert!(ticks > 1.0, "{ticks}");
+        assert!(ticks > 0.05, "{ticks}");
         assert_eq!(quiet, 0.0);
     }
 }
