@@ -118,3 +118,37 @@ fn tides_alone() {
         );
     }
 }
+
+/// A friend who drops and comes back takes their party back from the bay (it isn't kept twice, nor its lights
+/// counted twice), and my own party walks on from what I last sent them, as it does on their phone.
+#[test]
+fn a_friend_back_is_one_party() {
+    let mut g = Game::new(19.0, 1);
+    let mut ev = Events::default();
+    let them = Party::new(lane(1));
+    let msg = |p: &Party, a: u32| PartyMsg {
+        g: wire::metres(p.guide),
+        k: p.walkers
+            .iter()
+            .map(|w| {
+                let [x, y] = wire::metres(w.at);
+                [x, y, wire::code(w.state)]
+            })
+            .collect(),
+        a,
+        n: 1,
+    };
+    g.sent = Some(msg(&g.mine, 0));
+    g.heard(1, &msg(&them, 2), &mut ev);
+    g.part_from(|_| true);
+    assert_eq!((g.friends.len(), g.left.len()), (0, 1));
+    assert!(
+        g.mine.idle > IDLE,
+        "my party walks on by itself, as theirs does"
+    );
+    // back: the room says they came before their first message
+    g.friend(1);
+    g.heard(1, &msg(&them, 2), &mut ev);
+    assert_eq!((g.friends.len(), g.left.len()), (1, 0));
+    assert_eq!(g.lights(), 2);
+}

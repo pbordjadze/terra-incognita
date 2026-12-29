@@ -278,9 +278,9 @@ fn ground(px: vec2<f32>, k: f32) -> vec4<f32> {
     w = mix(w, vec3<f32>(0.9, 0.9, 0.84), smoothstep(0.62, 0.84, run) * 0.42 * smoothstep(0.05, 0.3, depth));
     // the flood's front in a channel (the bore, the mascaret of the big tides): where the sea's edge creeps
     // up the river's water, a broken line of white water running inland
-    let bore = smoothstep(0.03, 0.25, edge) * (1.0 - smoothstep(0.75, 0.97, edge)) * smoothstep(0.05, 0.2, depth);
+    let bore = smoothstep(0.3, 0.6, edge) * (1.0 - smoothstep(0.8, 0.97, edge)) * smoothstep(0.2, 0.35, depth);
     let churn = noise2(vec2<f32>(ac / 3.0 + u.p0.x * 0.7, al / 9.0));
-    w = mix(w, vec3<f32>(0.96, 0.95, 0.9), bore * (0.45 + 0.4 * churn));
+    w = mix(w, vec3<f32>(0.96, 0.95, 0.9), bore * (0.25 + 0.35 * churn));
     water = smoothstep(0.02, 0.12, depth);
     w = mix(w, w * 0.8, dash * 0.3);
     c = mix(c, w, smoothstep(0.02, 0.12, depth));

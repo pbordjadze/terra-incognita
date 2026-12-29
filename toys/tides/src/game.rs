@@ -115,6 +115,8 @@ pub struct Game {
     pub round_across: u32,
     /// a friend left during this tide
     parted: bool,
+    /// the last of my party sent: what a friend who goes takes it on from, so I take it on from there too
+    sent: Option<PartyMsg>,
 }
 
 /// The channels' meander for a round of a bay.
@@ -155,6 +157,7 @@ impl Game {
             marks: Vec::with_capacity(MARKS),
             round_across: 0,
             parted: false,
+            sent: None,
         };
         g.start(0, true);
         g
@@ -167,6 +170,7 @@ impl Game {
         self.flooded = OPENING;
         self.round_across = 0;
         self.parted = false;
+        self.sent = None;
         let before = Channels::at(phase(round.wrapping_sub(1), self.seed));
         self.now = Channels::at(phase(round, self.seed));
         let spring = 0.5 + 0.5 * tide::spring(self.age);
@@ -455,10 +459,15 @@ impl Game {
 
     /// A friend's party heard: what they did, marked on the sand.
     fn heard(&mut self, seat: u8, p: &PartyMsg, ev: &mut Events) {
-        if !self.friends.iter().any(|f| f.seat == seat) && self.friends.len() < FRIENDS && seat < 8
-        {
+        // first heard since they came (back): the party the bay took on from them, if this is it, is theirs again
+        let known = self.friends.iter().position(|f| f.seat == seat);
+        let unheard = known.is_none_or(|i| self.friends[i].walkers.is_empty());
+        if unheard && seat < 8 && (known.is_some() || self.friends.len() < FRIENDS) {
             if let Some(f) = wire::km(p.g).and_then(|g| self.back_from_left(seat, g)) {
-                self.friends.push(f);
+                match known {
+                    Some(i) => self.friends[i] = f,
+                    None => self.friends.push(f),
+                }
             }
         }
         let Some(f) = self.friend(seat) else { return };
@@ -530,6 +539,9 @@ impl Game {
             .into_iter()
             .partition(which);
         self.friends = stay;
+        if !gone.is_empty() {
+            self.mine_as_sent();
+        }
         for f in gone {
             self.mark(f.shown, f.seat, Kind::Went);
             self.parted = true;
@@ -541,6 +553,24 @@ impl Game {
                 self.banked = self.banked.saturating_add(f.across).min(10_000);
             }
         }
+    }
+
+    /// A friend gone takes my party on from the last they heard of it and leads it as the bay's guide would; so
+    /// do I (unless a finger is leading it now), from the same message, so both phones walk it on alike.
+    fn mine_as_sent(&mut self) {
+        if self.mine.idle < 0.5 {
+            return;
+        }
+        let Some(sent) = self.sent.take() else { return };
+        let mut heard = Friend::new(self.seat);
+        heard.hear(&sent);
+        if heard.walkers.is_empty() {
+            return;
+        }
+        let walkers: Vec<([f32; 2], i32)> = heard.walkers.iter().map(|w| (w.at, w.state)).collect();
+        let mut p = Party::adopt(heard.guide, &walkers);
+        p.prints = std::mem::take(&mut self.mine.prints);
+        self.mine = p;
     }
 
     /// A friend back (after a drop, perhaps in another seat): the party the bay took on from them, if it is the
@@ -621,6 +651,9 @@ impl Game {
             });
             if let Ok(t) = serde_json::to_string(&m) {
                 line.send(t);
+            }
+            if let Msg::Party(p) = m {
+                self.sent = Some(p);
             }
         }
         if line.keeper() {

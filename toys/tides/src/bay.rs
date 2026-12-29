@@ -175,8 +175,9 @@ pub fn flats(p: [f32; 2]) -> f32 {
     if u > 1.0 {
         z -= 0.9 * (u - 1.0).min(2.0);
     }
-    if u > 2.6 {
-        z -= 2.4 * (u - 2.6);
+    // the open bay falls away west of the walk, so the sea is in sight from low water and runs in from there
+    if u > 2.2 {
+        z -= 3.0 * (u - 2.2);
     }
     z = z.max(-9.0);
     if u < -3.0 {
