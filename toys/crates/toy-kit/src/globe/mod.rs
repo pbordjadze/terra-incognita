@@ -610,27 +610,9 @@ impl Hand {
         }
     }
 
-    /// The fling's velocity, points a second, from the drag's last samples (Adrift's `velocity`).
+    /// The fling's velocity, points a second, from the drag's last samples (`feel::velocity`).
     fn velocity(&self, now: f64) -> (f64, f64) {
-        let recent: Vec<_> = self
-            .samples
-            .iter()
-            .filter(|s| now - s.0 <= FLING_WINDOW)
-            .collect();
-        let (first, last) = if recent.len() >= 2 {
-            (*recent[0], *recent[recent.len() - 1])
-        } else {
-            let n = self.samples.len();
-            if n < 2 || now - self.samples[n - 1].0 > FLING_STOPPED {
-                return (0.0, 0.0);
-            }
-            (self.samples[n - 2], self.samples[n - 1])
-        };
-        let dt = last.0 - first.0;
-        if dt < 0.005 {
-            return (0.0, 0.0);
-        }
-        ((last.1 - first.1) / dt, (last.2 - first.2) / dt)
+        velocity(&self.samples, now)
     }
 
     /// The camera's own motion this frame: Home's flight, the fling, and a pinch out easing back.

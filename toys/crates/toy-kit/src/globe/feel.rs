@@ -33,3 +33,25 @@ pub fn free_spin(v: (f64, f64), may: bool) -> ((f64, f64), f64) {
         FREE_SPIN_DECAY,
     )
 }
+
+/// The fling's velocity, points a second, from a drag's last samples (t, x, y) (Adrift's `velocity`).
+pub fn velocity(samples: &std::collections::VecDeque<(f64, f64, f64)>, now: f64) -> (f64, f64) {
+    let recent: Vec<_> = samples
+        .iter()
+        .filter(|s| now - s.0 <= FLING_WINDOW)
+        .collect();
+    let (first, last) = if recent.len() >= 2 {
+        (*recent[0], *recent[recent.len() - 1])
+    } else {
+        let n = samples.len();
+        if n < 2 || now - samples[n - 1].0 > FLING_STOPPED {
+            return (0.0, 0.0);
+        }
+        (samples[n - 2], samples[n - 1])
+    };
+    let dt = last.0 - first.0;
+    if dt < 0.005 {
+        return (0.0, 0.0);
+    }
+    ((last.1 - first.1) / dt, (last.2 - first.2) / dt)
+}
