@@ -196,9 +196,15 @@ impl Band {
         for m in 0..2 {
             let pl = &mut self.players[m];
             let active = pl.active(t);
-            // a part given back: the hands come back; a part taken: they give way
-            let want = if active { 0.0 } else { 1.0 };
-            pl.hands += (want - pl.hands) * (1.0 - (-dt / 0.6).exp());
+            // a part given back: the hands come back; a person playing: they lift off the keys at once and
+            // draw back as the part becomes the person's, gone when it is all theirs
+            let want = if active {
+                0.7 * (1.0 - pl.engage / 0.75).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let tau = if want < pl.hands { 0.25 } else { 0.8 };
+            pl.hands += (want - pl.hands) * (1.0 - (-dt / tau).exp());
             if !active {
                 pl.engage *= (-dt / 3.0).exp();
             }

@@ -145,12 +145,14 @@ impl Nyunga {
         let still = self.still;
         for m in 0..2 {
             let pl = self.band.players[m];
-            let cue = pl.cue.filter(|_| pl.active(t) && pl.engage < 0.98);
+            let cue = pl.cue.filter(|_| pl.active(t));
             for k in 0..15 {
                 let s = self.band.struck[m][k];
                 let age = t - s.at;
+                // a struck key flares as it is let go, then rings on more quietly
                 let ring = if age >= 0.0 {
-                    s.vel as f64 * (-age / 0.7).exp()
+                    (s.vel as f64 * (0.55 * (-age / 0.8).exp() + 0.45 * (-age / 0.15).exp()))
+                        .min(1.0)
                 } else {
                     0.0
                 };
@@ -162,9 +164,11 @@ impl Nyunga {
                 if self.fingers.iter().any(|f| f.seat == m && f.key == Some(k)) {
                     press = press.max(0.6);
                 }
+                // the part's next key: lit from the moment it is next, brightest on its pulse
                 let glint = match cue {
                     Some((ck, at)) if ck == k => {
-                        (1.0 - pl.engage * 0.6) * (1.0 - ((at - t) / 0.45).clamp(0.0, 1.0))
+                        let near = 1.0 - ((at - t) / 0.45).clamp(0.0, 1.0);
+                        (1.0 - pl.engage * 0.3) * (0.6 + 0.4 * near * near)
                     }
                     _ => 0.0,
                 };
@@ -214,11 +218,15 @@ impl Nyunga {
         let u = u * u * (3.0 - 2.0 * u);
         let press = (-(t - t0).max(0.0) / 0.05).exp() + (-(t1 - t).max(0.0) / 0.04).exp() * 0.5;
         let lift = 0.04 * (u * (1.0 - u) * 4.0);
+        // a hand giving the part over lifts off the keys and draws back toward its edge
+        let there = self.band.players[m].hands;
+        let away = (1.0 - there) / 0.3;
+        let back = (away - 1.0).max(0.0) * 0.75;
         [
             (p0[0] + (p1[0] - p0[0]) * u) as f32,
-            (p0[1] + (p1[1] - p0[1]) * u - lift * 0.3) as f32,
-            press.min(1.0) as f32,
-            self.band.players[m].hands as f32,
+            (p0[1] + (p1[1] - p0[1]) * u - lift * 0.3 - back) as f32,
+            (press * (1.0 - away.min(1.0) * 0.7)).min(1.0) as f32,
+            there as f32,
         ]
     }
 
@@ -472,8 +480,8 @@ impl Toy for Nyunga {
         Some(info::Rules::lines(&[
             "The nyunga nyunga mbira of Manicaland, Zimbabwe: fifteen steel keys on a board in a gourd, with bottle tops that buzz.",
             "Two play it. The kushaura leads; the kutsinhira answers a pulse behind, in its gaps.",
-            "The rules are above.",
             "Touch any key. Play the glinting key on its pulse and the hands let the part go to you. A friend can take the far one.",
+            "The rules are above.",
         ]))
     }
 

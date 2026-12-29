@@ -182,9 +182,15 @@ fn key_d(q: vec2<f32>, g: vec4<f32>, v: vec4<f32>) -> f32 {
 }
 fn key_draw(c: vec3<f32>, q: vec2<f32>, g: vec4<f32>, v: vec4<f32>, lamp: vec2<f32>, flick: f32, aa: f32, k: f32) -> vec3<f32> {
   let away = normalize(q - lamp + vec2(1e-4));
-  let lift = select(0.012, 0.03, g.w > 0.5);
+  let upper = g.w > 0.5;
+  // the upper manual stands on its own higher bridge: its shadow falls well across the keys below
+  let bend = v.x * sin(v.w * 6.2832);
+  let lift = select(0.012, 0.045, upper) * (1.0 - 0.35 * bend);
   let ds = key_d(q - away * lift, g, v);
-  var o = c * (1.0 - 0.6 * cover(ds, 0.014));
+  var o = c * (1.0 - select(0.6, 0.75, upper) * cover(ds, select(0.014, 0.02, upper)));
+  // the part's next key: the lamp's light pools on the wood round its tip
+  let tipq = q - vec2(g.x, g.z - 0.015);
+  o += vec3(1.0, 0.7, 0.32) * (v.z * 1.1) * exp(-dot(tipq, tipq) / sq(0.055));
   let d = key_d(q, g, v);
   if (d > aa) { return o; }
   let across = clamp((q.x - g.x) / (g.y * 0.5), -1.0, 1.0);
@@ -198,13 +204,21 @@ fn key_draw(c: vec3<f32>, q: vec2<f32>, g: vec4<f32>, v: vec4<f32>, lamp: vec2<f
   steel *= 0.94 + 0.06 * noise2(vec2(q.x * 420.0, q.y * 6.0 + k));
   steel *= 1.0 - 0.35 * smoothstep(0.7, 1.0, abs(across));
   // the upper manual's keys are newer, brighter steel; the lower worn dark by thumbs
-  steel *= select(0.82, 1.12, g.w > 0.5);
+  steel *= select(0.7, 1.2, upper);
   // pressed under a thumb, it dips into shadow
   steel *= 1.0 - 0.35 * v.y;
   var s = steel * light(n, q, lamp, flick) + vec3(1.0, 0.93, 0.8) * spec(n, q, lamp, 60.0) * (0.9 + v.x * 0.6);
-  // the part's next key catches the lamp at its tip
-  let glint = v.z * exp(-sq((q.y - tip - 0.035) / 0.035)) * (1.0 - abs(across) * 0.4);
-  s = s * (1.0 + 0.45 * v.z) + vec3(1.0, 0.78, 0.4) * glint * 1.4;
+  // the upper keys' edges catch the lamp, so the two ranks part
+  s += vec3(0.9, 0.85, 0.75) * select(0.0, 0.25, upper) * smoothstep(0.75, 1.0, abs(across));
+  // ringing, the key bends to and fro over the bridge and the lamp's highlight runs along it; each
+  // exposure catches it somewhere in its swing
+  let along = clamp((q.y - tip) / max(BRIDGE - tip, 0.01), 0.0, 1.0);
+  let hp = 0.45 - 0.4 * sin(v.w * 6.2832);
+  let run = v.x * exp(-sq((along - hp) / 0.13));
+  s = s * (1.0 + 0.6 * v.x) + vec3(1.0, 0.95, 0.85) * run * 0.9;
+  // the part's next key catches the lamp along its length and brightest at its tip
+  let glint = v.z * (0.5 + exp(-sq((q.y - tip - 0.035) / 0.05))) * (1.0 - abs(across) * 0.4);
+  s = s * (1.0 + 0.9 * v.z) + vec3(1.0, 0.76, 0.36) * glint * 1.3;
   return mix(o, s, cover(d, aa));
 }
 
@@ -216,9 +230,11 @@ fn finger(c: vec3<f32>, q: vec2<f32>, f: vec4<f32>, fi: f32, lamp: vec2<f32>, fl
   let base = vec2(f.x + select(-0.22, 0.22, fi > 0.5) * select(1.0, 0.6, fi > 1.5), -0.25);
   let r = select(0.028, 0.022, fi > 1.5);
   let away = normalize(q - lamp + vec2(1e-4));
-  let lift = 0.05 * (1.0 - f.z * 0.6);
+  // lifted off the keys (a hand giving its part over), its shadow falls further and softer
+  let up = clamp((1.0 - f.w) / 0.3, 0.0, 1.0);
+  let lift = 0.05 * (1.0 - f.z * 0.6) + 0.09 * up;
   let ds = sd_seg(q - away * lift, base, tip) - r;
-  var o = mix(c, c * (1.0 - 0.6 * cover(ds, 0.03)), f.w);
+  var o = c * (1.0 - (0.6 - 0.2 * up) * cover(ds, 0.03 + 0.04 * up));
   let d = sd_seg(q, base, tip) - r;
   if (d > aa) { return o; }
   let ax = normalize(tip - base);
@@ -236,7 +252,7 @@ fn finger(c: vec3<f32>, q: vec2<f32>, f: vec4<f32>, fi: f32, lamp: vec2<f32>, fl
   let nail = step(lt - 0.03, along) * step(abs(side), 0.7);
   tin = mix(tin, vec3(0.78, 0.78, 0.8), nail);
   let s = tin * light(n, q, lamp, flick) + vec3(1.0, 0.95, 0.85) * spec(n, q, lamp, 30.0) * 0.5;
-  return mix(o, s, cover(d, aa) * f.w);
+  return mix(o, s, cover(d, aa));
 }
 
 // The lamp: a tin with a wick through its lid, a flame cut from orange cellophane, a fresh one each exposure.
@@ -254,6 +270,11 @@ fn lamp_draw(c: vec3<f32>, px: vec2<f32>, mid: vec2<f32>, unit: f32, seed: f32, 
     tin += vec3(0.6, 0.35, 0.12) * (1.0 - u) * 0.6;
     o = mix(o, tin, cover(can, aa));
   }
+  // its wire handle, bent from a coat hanger, laid over to one side; soot on the lid round the wick
+  let bail = abs(length(p - vec2(0.0, -0.018)) - 0.085) - 0.004;
+  let bw = cover(bail, aa) * step(p.y, -0.01);
+  o = mix(o, vec3(0.32, 0.3, 0.28) * (0.7 + 0.6 * flick), bw);
+  o *= 1.0 - 0.5 * exp(-r * r / 0.0012) * step(r, 0.055);
   // the flame from above: a teardrop of cellophane, its cut edges a little different each time
   let a = atan2(p.y, p.x);
   let wob = 0.004 * sin(a * 5.0 + seed * 6.0) + 0.003 * sin(a * 9.0 + seed * 13.0);
@@ -264,23 +285,35 @@ fn lamp_draw(c: vec3<f32>, px: vec2<f32>, mid: vec2<f32>, unit: f32, seed: f32, 
   return o;
 }
 
-// A hosho: a dried gourd, seeds inside, lying on the floor by the lamp; shaken, it is caught off its place,
-// a little blurred, at each exposure.
+// A hosho: a dried gourd on its neck, seeds inside, lying on the floor by the lamp with its neck turned
+// outward; shaken, it is caught off its place and turned a little, blurred at its edge, at each exposure.
 fn hosho(c: vec3<f32>, px: vec2<f32>, at: vec2<f32>, unit: f32, e: f32, seed: f32, i: f32, aa: f32, flick: f32) -> vec3<f32> {
-  let jit = (vec2(h1(seed + i * 9.0), h1(seed + i * 9.0 + 4.0)) - 0.5) * 0.05 * e * (1.0 - u.p1.x);
+  let jit = (vec2(h1(seed + i * 9.0), h1(seed + i * 9.0 + 4.0)) - 0.5) * 0.07 * e * (1.0 - u.p1.x);
   let p = (px - at) / unit - jit;
   let r = 0.062;
+  // its neck points away from the lamp, swung a little when shaken
+  let out = normalize(at - u.size * 0.5 + vec2(1e-3));
+  let tw = (h1(seed + i * 5.0) - 0.5) * 0.5 * e * (1.0 - u.p1.x);
+  let dir = vec2(out.x * cos(tw) - out.y * sin(tw), out.x * sin(tw) + out.y * cos(tw));
   let lampq = -(at - u.size * 0.5) / unit - jit;
   let away = normalize(p - lampq + vec2(1e-4));
-  let sh = cover(length(p - away * 0.018) - r, 0.03);
-  var o = c * (1.0 - 0.55 * sh);
-  let d = length(p) - r;
+  let body = length(p) - r;
+  let neck = sd_seg(p, dir * 0.03, dir * 0.135) - 0.019 + 0.006 * clamp(dot(p, dir) / 0.135, 0.0, 1.0);
+  let d = min(body, neck);
+  let ps = p - away * 0.018;
+  let dsh = min(length(ps) - r, sd_seg(ps, dir * 0.03, dir * 0.135) - 0.017);
+  var o = c * (1.0 - 0.55 * cover(dsh, 0.03));
   if (d > aa * 3.0 + 0.02) { return o; }
-  let uu = length(p) / r;
-  let n = normalize(vec3(p / r * 0.95, sqrt(max(1.0 - uu * uu * 0.9, 0.05))));
+  let uu = clamp(length(p) / r, 0.0, 1.0);
+  var n = normalize(vec3(p / r * 0.95, sqrt(max(1.0 - uu * uu * 0.9, 0.05))));
+  if (neck < body) {
+    let side = dot(p, vec2(-dir.y, dir.x)) / 0.019;
+    n = normalize(vec3(vec2(-dir.y, dir.x) * clamp(side, -1.0, 1.0) * 0.9, 0.6));
+  }
   var skin = mix(vec3(0.7, 0.6, 0.38), vec3(0.5, 0.4, 0.24), noise2(p * 40.0 + i * 3.0));
-  // the stalk's scar, and the seam of the hole the seeds went in by, plugged
-  skin = mix(skin, vec3(0.2, 0.12, 0.05), cover(length(p - vec2(0.018, -0.02)) - 0.008, aa));
+  // the neck's end cut off and darkened by hands; the seam of the hole the seeds went in by, plugged
+  skin = mix(skin, vec3(0.36, 0.26, 0.14), smoothstep(0.09, 0.13, dot(p, dir)));
+  skin = mix(skin, vec3(0.2, 0.12, 0.05), cover(length(p + dir * 0.03 - vec2(-dir.y, dir.x) * 0.015) - 0.008, aa));
   let s = skin * light(n, p, lampq, flick) + vec3(1.0, 0.9, 0.7) * spec(n, p, lampq, 12.0) * 0.12;
   // shaken: a little blur round its edge, as a moving thing exposes
   let soft = aa + 0.03 * e;
@@ -299,7 +332,7 @@ fn seat(c0: vec3<f32>, q: vec2<f32>, m: f32, lamp: vec2<f32>, flick: f32, aa: f3
   c = board(c, q, lamp, flick, aa, j);
   // the tops on the board's far end, and on the gourd's rim near the player
   let rat = fld(vec2(6.5, 3.5));
-  let shake = select(rat.x, rat.y, m > 0.5) * 0.006 * (1.0 - u.p1.x);
+  let shake = select(rat.x, rat.y, m > 0.5) * 0.016 * (1.0 - u.p1.x);
   for (var i = 0; i < 2; i = i + 1) {
     let fi = f32(i);
     let at = vec2(select(-0.2, 0.2, i == 1), 0.84) + (vec2(h1(seed * 1.3 + fi + m * 5.0), h1(seed * 2.1 + fi + m)) - 0.5) * shake;
@@ -318,14 +351,14 @@ fn seat(c0: vec3<f32>, q: vec2<f32>, m: f32, lamp: vec2<f32>, flick: f32, aa: f3
   // the lower manual, then the bridge, then the upper manual over it
   for (var k = 0; k < 15; k = k + 1) {
     let g = fld(vec2(f32(k) + 0.5, 2.5));
-    if (g.w < 0.5 && abs(q.x - g.x) < 0.06) {
+    if (g.w < 0.5 && abs(q.x - g.x) < 0.11) {
       c = key_draw(c, q, g, fld(vec2(f32(k) + 0.5, m + 0.5)), lamp, flick, aa, f32(k));
     }
   }
   c = bar(c, q, BRIDGE, 0.009, lamp, flick, aa, false);
   for (var k = 0; k < 15; k = k + 1) {
     let g = fld(vec2(f32(k) + 0.5, 2.5));
-    if (g.w > 0.5 && abs(q.x - g.x) < 0.06) {
+    if (g.w > 0.5 && abs(q.x - g.x) < 0.11) {
       c = key_draw(c, q, g, fld(vec2(f32(k) + 0.5, m + 0.5)), lamp, flick, aa, f32(k));
     }
   }
