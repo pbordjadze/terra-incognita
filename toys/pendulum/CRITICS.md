@@ -21,3 +21,25 @@ bringing a peg under each swing clears the ring in about 10 swings, spinning tak
 lamp. 4: the stylus's lines stay and pile into the round's rosette, which lifts onto the plate. 5: one place
 per colour, a tally of swings in fives under each plate, a second rim on the quickest, the next player's
 place waiting. Review: all five fixed.
+
+## Round 2 · 2026-12-28 ET · build 5249fc9 · critic: a fresh subagent started by the batch's thread
+First: close and lovely; hits plain, the rosette lifting into plates, plates compared | Weakest: no miss is
+ever visible, so speed still looks like the whole game | Sound: no distinct knock heard at a hit | Words:
+about 75, cut to 40-50; "Spin it" and "a tick on the floor" unclear cold | Ship: close
+Ranked fixes: 1 a miss in the world (the bob between pegs, its own mark and sound); 2 the Panthéon's floor and
+dome in the same light, a place; 3 bigger tally marks; 4 the next player's empty place lit; 5 rosette and
+tally agreeing at a glance.
+Playtest (touch-only bots on the round-1 build): idle, mash, tap and hold each cleared the ring in 83 s, the
+Earth doing it unaided; a tap did nothing visible.
+Maker's answer (round 3, the last): playtest first. A round no one turns for 8 s is let go: what the Earth
+clears alone leaves no mark (a tap then nothing: lit in the player's colour, then plain, then cleared, no
+plate). Every touch is answered at once (a ring of lamplight where it came down, a tick), and a tap on the
+floor nudges it, the spot tapped a step toward the swing, so taps alone can play. 1: each end of a swing is a
+hit or a miss; a miss cuts a furrow in the sand, flicks sand out between the pegs, rocks the two pegs either
+side, and is heard as a scrape; the score is misses, and 20 fill the tally and end the round (no round
+drags past a minute). 2: the bob's lamp lights the marble it passes over, and
+the far side has an arcade and gallery rail over the cornice; the dome itself is out of the gallery
+camera's view, so not drawn. 3: the tally about 1.5x. 4: the next player's empty place lit, breathing, its
+pegs standing round it. 5: the tally counts misses, and each miss is the same stroke notched through the
+plate's rim; hits are spokes to the pegs they felled, and the plate fills in its place as the round goes. The
+knock is now about 16 dB over the hall, the air ducked under it. Rules cut to 49 words.

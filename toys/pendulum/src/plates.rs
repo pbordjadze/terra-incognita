@@ -6,7 +6,7 @@
 //! the player whose turn is next waits lit, its rim breathing.
 
 use crate::scene::{gel, Look, GELS};
-use crate::swing::{misses, Pass, Swing, MARKS, PEGS};
+use crate::swing::{misses, Pass, Phase, Swing, MARKS, MOST_MISSES, PEGS};
 use std::f32::consts::TAU;
 use toy_kit::paint::Painter;
 
@@ -23,14 +23,14 @@ fn stroke(ppp: f32) -> f32 {
     1.5 * ppp
 }
 
-/// A tally of `n` strokes under a plate at `c` of radius `r`: fives, two to a row, three rows at most.
+/// A tally of `n` strokes under a plate at `c` of radius `r`: fives, two to a row (a full tally, two rows).
 fn tally(p: &mut Painter, c: [f32; 2], r: f32, n: usize, col: [f32; 3], k: f32, ppp: f32) {
     let gw = 31.0 * ppp;
     let sh = 19.0 * ppp;
     let x0 = c[0] - gw + 4.0 * ppp;
     let y0 = c[1] + r + 16.0 * ppp;
     let w = stroke(ppp);
-    for i in 0..n.min(30) {
+    for i in 0..n.min(MOST_MISSES) {
         let (g, j) = (i / 5, i % 5);
         let (row, gc) = (g / 2, g % 2);
         let gx = x0 + gc as f32 * gw;
@@ -107,7 +107,8 @@ fn best(s: &Swing) -> Option<usize> {
 pub fn marks(p: &mut Painter, s: &Swing, l: &Look) {
     let ppp = l.ppp;
     let best = best(s);
-    let playing = s.started.is_some();
+    // (a ring lying down is nobody's round: its player's colour has moved on)
+    let playing = s.started.is_some() && s.phase == Phase::Playing;
     let lifting = s.lifted.is_some_and(|(_, at)| s.t - at < 1.4);
     for (i, m) in s.marks.iter().enumerate() {
         let (mut c, mut r) = slot(m.colour, l.size, ppp);

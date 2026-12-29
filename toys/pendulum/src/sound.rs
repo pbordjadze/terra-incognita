@@ -444,7 +444,7 @@ impl Sound {
         let click = self.drop_click * self.noise.white();
         let mut out = [0.0; 2];
         for c in 0..2 {
-            let x = (lp[c] + wet[c] * 0.22) * 4.4 + surface + click;
+            let x = (lp[c] + wet[c] * 0.22) * 3.4 + surface + click;
             let hp = b.band[c][0].run(x);
             let y = b.band[c][1].run(hp);
             out[c] = y / (1.0 + y.abs());

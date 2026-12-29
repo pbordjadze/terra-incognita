@@ -44,10 +44,11 @@ pub const RISE: f32 = 0.7;
 const JITTER: [f32; 7] = [0.0, 1.6, -1.1, 2.3, -2.0, 0.7, -1.7];
 /// The most marks kept: one for each of four players.
 pub const MARKS: usize = 4;
-/// A player's round with no peg down for this long (s) is let go (no mark): the Earth carries on alone.
-pub const LAPSE: f64 = 20.0;
-/// A player's round no one has turned the floor in for this long (s) is let go too: what the Earth clears
-/// alone is nobody's.
+/// A round's tally is full at this many misses: the round is over, the pegs still standing go down with
+/// it, and its plate is kept as it is.
+pub const MOST_MISSES: usize = 20;
+/// A player's round no one has turned the floor in for this long (s) is let go (no mark): what the Earth
+/// clears alone is nobody's.
 pub const IDLE: f64 = 8.0;
 /// The most passes a round keeps (more than any round takes: the Earth alone takes about 64).
 const MOST_PASSES: usize = 192;
@@ -392,12 +393,19 @@ impl Swing {
     fn round(&mut self) {
         match self.phase {
             Phase::Playing => {
-                if self.started.is_some_and(|_| {
-                    self.t - self.last_knock > LAPSE || self.t - self.played > IDLE
-                }) {
-                    // nothing down, or no one turning, for a long while: the round is let go, the Earth
-                    // plays on alone
+                if self.started.is_some_and(|_| self.t - self.played > IDLE) {
+                    // no one turning for a while: the round is let go, the Earth plays on alone
                     self.started = None;
+                }
+                if self.started.is_some() && misses(&self.trace) >= MOST_MISSES {
+                    // the tally is full: the round is over, and the pegs still standing fall outward
+                    for p in self.pegs.iter_mut().filter(|p| !p.hit) {
+                        p.hit = true;
+                        p.dir = p.psi;
+                        p.spin = 1.2;
+                        p.fall = 0.001;
+                        p.at = self.t;
+                    }
                 }
                 if self.pegs.iter().all(|p| p.hit) {
                     self.phase = Phase::Lying(self.t);
@@ -543,6 +551,17 @@ mod tests {
         run(&mut s, 120.0, 0.0);
         assert!(s.risen > 0.0, "the Earth cleared it and it stood again");
         assert!(s.marks.is_empty(), "nobody's round: no mark");
+    }
+
+    #[test]
+    fn a_full_tally_ends_the_round_with_its_mark() {
+        let mut s = Swing::new();
+        s.begin(s.t);
+        // turned against the Earth, the plane stays over the same two places: miss after miss
+        let secs = clear(&mut s, 120.0, |_, dt| -EARTH * dt);
+        assert_eq!(s.marks.len(), 1, "{secs}");
+        assert_eq!(s.marks[0].misses(), MOST_MISSES);
+        assert!(secs < 60.0, "{secs}");
     }
 
     #[test]
