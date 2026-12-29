@@ -11,15 +11,26 @@
 //! ```
 //!
 //! A plan with a friend isn't touch-checked: a touch's shadow would play without the friend.
+//!
+//! For a world toy (`together::Together::world`) both phones join its world by themselves (no `together`
+//! events needed), and a plan's `"world": N` adds N strangers to it (check_world.rs), so it can film a crowd.
 
+use super::world::Strangers;
 use super::*;
 use crate::chrome::{In, Out};
 use crate::together::{relay::Relay, Ask};
 
+/// The relay between the phones, the friend if there is one, and the strangers if the plan asks for them.
 pub(super) struct Pair<T: Toy> {
+    relay: Relay,
+    mate: Option<Mate<T>>,
+    strangers: Option<Strangers>,
+}
+
+/// The friend's phone.
+struct Mate<T: Toy> {
     friend: Run<T>,
     plan: Plan,
-    relay: Relay,
     target: Offscreen,
     out: PathBuf,
     size: [u32; 2],
@@ -30,14 +41,45 @@ pub(super) struct Pair<T: Toy> {
 }
 
 impl<T: Toy> Pair<T> {
+    /// The pair for `plan`, if it has a friend or strangers (the phone's line then allowed a world).
     pub(super) fn new(
+        gpu: &Gpu,
+        name: &str,
+        plan: &Plan,
+        out: &Path,
+        size: [u32; 2],
+        ppp: f64,
+        run: &mut Run<T>,
+    ) -> anyhow::Result<Option<Pair<T>>> {
+        let mate = Mate::new(gpu, name, plan, out, size, ppp)?;
+        if mate.is_none() && plan.world == 0 {
+            return Ok(None);
+        }
+        let world = run.host.toy.together().is_some_and(|g| g.world);
+        if plan.world > 0 && !world {
+            anyhow::bail!(
+                "\"world\": {} needs a world toy (Toy::together: Together::world)",
+                plan.world
+            );
+        }
+        run.host.ctx.together.allow_world();
+        Ok(Some(Pair {
+            relay: Relay::new(plan.lag.unwrap_or(0.08)),
+            mate,
+            strangers: (plan.world > 0).then(|| Strangers::new(plan.world, 0x0057_A4E5, 2, false)),
+        }))
+    }
+}
+
+impl<T: Toy> Mate<T> {
+    fn new(
         gpu: &Gpu,
         name: &str,
         plan: &Plan,
         out: &Path,
         [w, h]: [u32; 2],
         ppp: f64,
-    ) -> anyhow::Result<Option<Pair<T>>> {
+    ) -> anyhow::Result<Option<Mate<T>>> {
         let Some(fp) = plan.friend.as_deref() else {
             return Ok(None);
         };
@@ -67,7 +109,7 @@ impl<T: Toy> Pair<T> {
         fplan.night = plan.night;
         fplan.reduce_motion = plan.reduce_motion;
         fplan.native_chrome = plan.native_chrome;
-        let friend = Run::<T>::new(
+        let mut friend = Run::<T>::new(
             gpu.clone(),
             name,
             &fplan,
@@ -76,6 +118,7 @@ impl<T: Toy> Pair<T> {
             ppp,
             schedule(&fplan.events),
         )?;
+        friend.host.ctx.together.allow_world();
         let mut shots: Vec<(f64, String)> = fplan
             .shots
             .iter()
@@ -87,11 +130,10 @@ impl<T: Toy> Pair<T> {
         shots.sort_by(|a, b| a.0.total_cmp(&b.0));
         let out = out.join("friend");
         std::fs::create_dir_all(&out)?;
-        Ok(Some(Pair {
+        Ok(Some(Mate {
             friend,
             film_next: fplan.film.as_ref().map(|f| f.from),
             plan: fplan,
-            relay: Relay::new(plan.lag.unwrap_or(0.08)),
             target: Offscreen::new(gpu, w, h),
             out,
             size: [w, h],
@@ -102,8 +144,8 @@ impl<T: Toy> Pair<T> {
     }
 }
 
-/// Before the phones' updates at `t`: the friend's events, both plans' `together` events, and what the
-/// relay delivers by now.
+/// Before the phones' updates at `t`: the friend's events, both plans' `together` events, what the relay
+/// delivers by now, and the strangers' frame.
 pub(super) fn step<T: Toy>(
     pair: &mut Option<Pair<T>>,
     run: &mut Run<T>,
@@ -113,19 +155,48 @@ pub(super) fn step<T: Toy>(
         run.asks.clear();
         return Ok(());
     };
-    p.friend.dispatch(&p.plan.events, t)?;
+    if let Some(m) = p.mate.as_mut() {
+        m.friend.dispatch(&m.plan.events, t)?;
+    }
+    asks(p, run, t)?;
+    let g = run.host.toy.together();
+    for (phone, a) in p.relay.due(t) {
+        match (&mut p.strangers, &g) {
+            (Some(s), Some(g)) if s.holds(phone) => s.deliver(phone, a, g),
+            _ => {
+                if let Some(h) = phone_host(run, &mut p.mate, phone) {
+                    h.send(In::Together(a));
+                }
+            }
+        }
+    }
+    if let (Some(s), Some(g)) = (p.strangers.as_mut(), g.as_ref()) {
+        s.step(&run.host.toy, g, &mut p.relay, t);
+    }
+    if let Some(m) = p.mate.as_mut() {
+        m.friend.host.update(t);
+    }
+    Ok(())
+}
+
+/// Both plans' `together` events due now.
+fn asks<T: Toy>(p: &mut Pair<T>, run: &mut Run<T>, t: f64) -> anyhow::Result<()> {
     for phone in 0..2 {
-        let asks = std::mem::take(if phone == 0 {
-            &mut run.asks
-        } else {
-            &mut p.friend.asks
-        });
+        let asks = match (phone, p.mate.as_mut()) {
+            (0, _) => std::mem::take(&mut run.asks),
+            (_, Some(m)) => std::mem::take(&mut m.friend.asks),
+            (_, None) => continue,
+        };
         for a in asks {
-            let other = if phone == 0 { &p.friend } else { &*run };
+            let other = match (phone, p.mate.as_ref()) {
+                (0, Some(m)) => Some(&m.friend),
+                (0, None) => None,
+                _ => Some(&*run),
+            };
             let ask = match a.as_str() {
                 "start" => Ask::Start,
                 "leave" => Ask::Leave,
-                "join" => match other.host.ctx.together.code() {
+                "join" => match other.and_then(|o| o.host.ctx.together.code()) {
                     Some(c) => Ask::Join(c.to_string()),
                     None => anyhow::bail!(
                         "together \"join\" at t={t:.2}: the other phone is in no room (\"start\" first)"
@@ -137,24 +208,25 @@ pub(super) fn step<T: Toy>(
                 }
                 other => anyhow::bail!("together {other:?} at t={t:.2}: start, join, leave or drop"),
             };
-            let host = if phone == 0 {
-                &mut run.host
-            } else {
-                &mut p.friend.host
-            };
-            host.send(In::Together(ask));
+            if let Some(h) = phone_host(run, &mut p.mate, phone) {
+                h.send(In::Together(ask));
+            }
         }
     }
-    for (phone, a) in p.relay.due(t) {
-        let host = if phone == 0 {
-            &mut run.host
-        } else {
-            &mut p.friend.host
-        };
-        host.send(In::Together(a));
-    }
-    p.friend.host.update(t);
     Ok(())
+}
+
+/// Phone 0's host or the friend's (phone 1), if there is one.
+fn phone_host<'a, T: Toy>(
+    run: &'a mut Run<T>,
+    mate: &'a mut Option<Mate<T>>,
+    phone: usize,
+) -> Option<&'a mut Host<T>> {
+    match phone {
+        0 => Some(&mut run.host),
+        1 => mate.as_mut().map(|m| &mut m.friend.host),
+        _ => None,
+    }
 }
 
 /// After the updates: each phone's socket ops to the relay, and the friend's shots and film.
@@ -165,17 +237,24 @@ pub(super) fn events<T: Toy>(
     log: &mut dyn Write,
 ) -> anyhow::Result<()> {
     let ours = host.take_events();
-    let Some(p) = pair else {
+    let Some(pr) = pair else {
         return Ok(());
     };
-    let theirs = p.friend.host.take_events();
+    let theirs = pr
+        .mate
+        .as_mut()
+        .map(|m| m.friend.host.take_events())
+        .unwrap_or_default();
     for (phone, evs) in [(0, ours), (1, theirs)] {
         for e in evs {
             if let Out::Together { together } = e {
-                p.relay.op(phone, together, t);
+                pr.relay.op(phone, together, t);
             }
         }
     }
+    let Some(p) = pr.mate.as_mut() else {
+        return Ok(());
+    };
     let shot_now = p.shots.first().is_some_and(|s| s.0 <= t + 1e-9);
     let film_end = p.plan.film.as_ref().map(|f| f.to).unwrap_or(0.0);
     let film_now = matches!(p.film_next, Some(n) if n <= t + 1e-9 && t <= film_end + 1e-9);

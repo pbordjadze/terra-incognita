@@ -24,6 +24,8 @@ pub struct Plan {
     pub friend: Option<Box<Plan>>,
     /// The seconds each word takes through the relay, between the phones (`friend`).
     pub lag: Option<f64>,
+    /// Strangers in a world toy's room, as many as this (check_world.rs), so a plan can film a crowd.
+    pub world: usize,
 }
 
 /// One event of a plan. The point fields hold the places given as points; `places` holds every

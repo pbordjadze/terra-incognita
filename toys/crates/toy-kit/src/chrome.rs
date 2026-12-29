@@ -50,6 +50,9 @@ pub struct Chrome {
     /// Friends can play what is open with you, each on their own phone (`Toy::together`): the frame offers
     /// "Play together" (a new code), "Join" (a code typed) and, in a room, its code to share and "Leave".
     pub together: Option<crate::together::Shown>,
+    /// What is open is a world everyone shares (`together::Together::world`): the frame shows these words
+    /// quietly by the mark ("3 others here"), and nothing at all while no one else is here. No control.
+    pub world: Option<String>,
 }
 
 /// The reader's own word on a toy, for deciding which toys stay (Nov 30 2026: little reaction buttons in
@@ -397,7 +400,16 @@ impl<T: Toy> Host<T> {
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
             reaction: self.toy.reaction(),
-            together: self.toy.together().map(|t| self.ctx.together.shown(&t)),
+            together: self
+                .toy
+                .together()
+                .filter(|t| !t.world)
+                .map(|t| self.ctx.together.shown(&t)),
+            world: self
+                .toy
+                .together()
+                .filter(|t| t.world)
+                .and_then(|_| self.ctx.together.world_words()),
         }
     }
 

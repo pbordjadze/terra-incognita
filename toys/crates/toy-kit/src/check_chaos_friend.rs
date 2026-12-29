@@ -2,16 +2,43 @@
 //! room through the relay in memory (`together::relay`), which says back what it hears (now and then
 //! mangled), while the monkey starts rooms, leaves them, drops the friend's line and hands the toy junk from
 //! the relay. On a stream of its own, so a toy alone plays as it always did.
+//!
+//! A world toy (`together::Together::world`) gets strangers instead (check_world.rs): a seeded few to forty,
+//! coming and going, saying what the toy says a stranger might, replaying and mangling what they hear, while
+//! the monkey drops the phone's line, kills its socket quietly and hands it junk from the relay.
 
 use super::monkey::{Monkey, Rng};
+use crate::check::world::Strangers;
 use crate::chrome::{In, Out};
-use crate::together::{relay::Relay, Ask, Line, State};
+use crate::together::{relay::Relay, Ask, Line, State, Together};
 use crate::Toy;
+
+/// What the relay might say that no relay should.
+const FRIENDS_JUNK: [&str; 6] = [
+    r#"{"you":250,"here":[0,1,1e9]}"#,
+    r#"{"from":1,"m":""}"#,
+    r#"{"from":7,"m":"{\"x\":1e308}"}"#,
+    r#"{"from":1,"m":"null"}"#,
+    r#"{"here":[]}"#,
+    "][",
+];
+/// What the relay might say that no relay should.
+const WORLD_JUNK: [&str; 6] = [
+    r#"{"you":250,"here":[0,1,1e9]}"#,
+    r#"{"here":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,199,200,255]}"#,
+    r#"{"from":199,"m":"{\"k\":\"x\"}"}"#,
+    r#"{"from":3,"m":"null"}"#,
+    r#"{"here":[]}"#,
+    "][",
+];
 
 pub(super) struct Friend {
     rng: Rng,
     relay: Relay,
     line: Line,
+    /// A world toy's strangers, made on its first frame.
+    strangers: Option<Strangers>,
+    seed: u64,
 }
 
 impl Friend {
@@ -22,6 +49,8 @@ impl Friend {
             rng,
             relay: Relay::new(lag),
             line: Line::default(),
+            strangers: None,
+            seed,
         }
     }
 
@@ -39,6 +68,16 @@ impl Friend {
             self.line.tick(t, None);
             return;
         };
+        if g.world {
+            self.world(k, &g, dt);
+        } else {
+            self.friends(k, &g, dt);
+        }
+    }
+
+    /// A friends' toy's frame: rooms started and left, the friend joining and dropping, junk, the echo.
+    fn friends<T: Toy>(&mut self, k: &mut Monkey<T>, g: &Together, dt: f64) {
+        let t = k.t;
         let r = &mut self.rng;
         let ours = k.host.ctx.together.state();
         if ours == State::Alone && r.every(0.5, dt) {
@@ -52,7 +91,7 @@ impl Friend {
         if let (Some(code), State::Alone) = (code, self.line.state()) {
             if r.every(1.0, dt) {
                 k.act(format!("together: a friend joins {code}"));
-                self.line.ask(Ask::Join(code), Some(&g));
+                self.line.ask(Ask::Join(code), Some(g));
             }
         }
         if self.line.state() == State::Open && r.every(0.05, dt) {
@@ -64,20 +103,8 @@ impl Friend {
                 self.relay.vanish(1, t);
             }
         }
-        if r.every(0.08, dt) {
-            let junk = [
-                r#"{"you":250,"here":[0,1,1e9]}"#,
-                r#"{"from":1,"m":""}"#,
-                r#"{"from":7,"m":"{\"x\":1e308}"}"#,
-                r#"{"from":1,"m":"null"}"#,
-                r#"{"here":[]}"#,
-                "][",
-            ];
-            let j = junk[r.below(junk.len())];
-            k.act(format!("together: the relay says {j}"));
-            k.host.send(In::Together(Ask::Got(j.into())));
-        }
-        self.line.tick(t, Some(&g));
+        lie(k, r, dt, &FRIENDS_JUNK);
+        self.line.tick(t, Some(g));
         for op in self.line.take_ops() {
             self.relay.op(1, op, t);
         }
@@ -85,7 +112,7 @@ impl Friend {
             if p == 0 {
                 k.host.send(In::Together(a));
             } else {
-                self.line.ask(a, Some(&g));
+                self.line.ask(a, Some(g));
             }
         }
         for m in self.line.take() {
@@ -98,5 +125,48 @@ impl Friend {
             self.line.send(text);
         }
         let _ = self.line.take_news();
+    }
+}
+
+impl Friend {
+    /// A world toy's frame: strangers in its room, the phone's line dropped and lied to now and then.
+    fn world<T: Toy>(&mut self, k: &mut Monkey<T>, g: &Together, dt: f64) {
+        let t = k.t;
+        k.host.ctx.together.allow_world();
+        let seed = self.seed;
+        let r = &mut self.rng;
+        let strangers = self.strangers.get_or_insert_with(|| {
+            let n = [0, 40, 12, 3, 1][(seed % 5) as usize];
+            k.act(format!("together: a world with {n} strangers"));
+            Strangers::new(n, seed, 2, true)
+        });
+        if r.every(0.03, dt) {
+            k.act("together: the phone's line drops".into());
+            self.relay.drop_phone(0, t);
+        } else if r.every(0.015, dt) {
+            k.act("together: the phone's socket dies without a close".into());
+            self.relay.vanish(0, t);
+        }
+        lie(k, r, dt, &WORLD_JUNK);
+        for (p, a) in self.relay.due(t) {
+            if p == 0 {
+                k.host.send(In::Together(a));
+            } else {
+                strangers.deliver(p, a, g);
+            }
+        }
+        strangers.step(&k.host.toy, g, &mut self.relay, t);
+        for said in strangers.take_said() {
+            k.act(format!("together: {said}"));
+        }
+    }
+}
+
+/// Now and then, junk from the relay to the phone.
+fn lie<T: Toy>(k: &mut Monkey<T>, r: &mut Rng, dt: f64, junk: &[&str]) {
+    if r.every(0.08, dt) {
+        let j = junk[r.below(junk.len())];
+        k.act(format!("together: the relay says {j}"));
+        k.host.send(In::Together(Ask::Got(j.into())));
     }
 }

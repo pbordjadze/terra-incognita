@@ -333,6 +333,7 @@ fn full_chrome() -> Chrome {
             code: Some("BKTW".into()),
             here: 2,
         }),
+        world: Some("3 others here".into()),
     }
 }
 

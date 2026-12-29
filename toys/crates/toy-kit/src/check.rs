@@ -89,9 +89,10 @@ use std::collections::BTreeMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-/// A friend on a second phone (check_together.rs).
 #[path = "check_together.rs"]
-mod together;
+mod together; // (a friend on a second phone)
+#[path = "check_world.rs"]
+pub mod world; // (strangers in a world toy's room)
 
 /// The plan's format (check_plan.rs).
 #[path = "check_plan.rs"]
@@ -711,7 +712,7 @@ pub fn play_with<T: Toy>(
     let ppp = opts.ppp.or(plan.ppp).unwrap_or(3.0);
     let target = Offscreen::new(gpu, w, h);
     let mut run = Run::<T>::new(gpu.clone(), name, plan, w, h, ppp, schedule(&plan.events))?;
-    let mut pair = together::Pair::<T>::new(gpu, name, plan, out, [w, h], ppp)?;
+    let mut pair = together::Pair::<T>::new(gpu, name, plan, out, [w, h], ppp, &mut run)?;
     let fps = plan.fps.unwrap_or(30.0);
     let mut shots: Vec<(f64, String)> = plan
         .shots

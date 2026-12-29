@@ -18,6 +18,22 @@
 //! Relay to frame, one JSON text each: `{"you":1,"here":[0,1]}` (you are seat 1 of those here), then
 //! `{"here":[0,1,2]}` whenever that changes, `{"from":0,"m":"<text>"}` for each message, `{"full":true}` (the
 //! room has its `most` already: the relay closes). Frame to relay: the toy's text, as it is.
+//!
+//! **World mode** (`Together::world`, Dec 29, 2026): a toy everyone who has it open shares at once, strangers
+//! too. No menu and no code: while the toy is open the line joins the room `world-<id>` by itself
+//! (`/v1/world-<id>?most=<n>`, up to `WORLD_MOST` seats), and leaves when it closes. A lost line tries again
+//! quietly; a refusal (the room full, or past the relay's budget for the day) or a line that can't be found
+//! leaves the toy alone, without a word, until it is opened again. The frame shows no control for it, only
+//! a quiet count of the real others here (`chrome::Chrome::world`, "3 others here", none when there are
+//! none). The same calls as with friends (`me`, `here`, `keeper`, `send`, `take`), a toy reaching them through
+//! `Mailbox` if it holds its line apart from `Ctx`. Sends are paced here as the relay paces them
+//! (`WORLD_RATE`, `WORLD_BURST`: past them a send is dropped), so a toy should send its part when it changes
+//! and a "still here" every few seconds, and its keeper the shared world a couple of times a second at most.
+//! The relay keeps nothing (`tools/together/`): when the last one leaves, the world ends.
+//!
+//! The line is off unless the kit is built with its `world` feature (`WORLD`): no shipping build has it, so a
+//! world toy plays alone, opening nothing, until the owner turns it on. The headless check turns it on for a
+//! plan with a `friend` or `world` strangers, and for chaos (`Line::allow_world`).
 
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -46,12 +62,19 @@ const PENDING: f64 = 30.0;
 /// The most a toy can be played by at once.
 pub const MOST: u8 = 8;
 
+#[path = "together_world.rs"]
+mod world;
+pub use world::{others_words, Mailbox, WORLD, WORLD_BURST, WORLD_MOST, WORLD_PING, WORLD_RATE};
+
 /// What a toy that can be played together says (`Toy::together`): its id (the room's first half, so a
 /// code is one toy's) and how many may play at once (2 to `MOST`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Together {
     pub game: String,
     pub most: u8,
+    /// Everyone who has the toy open is in one room, by themselves (world mode, the module's head).
+    #[serde(default)]
+    pub world: bool,
 }
 
 impl Together {
@@ -60,6 +83,17 @@ impl Together {
         Together {
             game: game.to_ascii_lowercase(),
             most: most.clamp(2, MOST),
+            world: false,
+        }
+    }
+
+    /// A toy everyone shares at once (world mode): `game` its id, `most` the most seats its room takes
+    /// (2 to `WORLD_MOST`; the first one in sets it).
+    pub fn world(game: &str, most: u8) -> Together {
+        Together {
+            game: game.to_ascii_lowercase(),
+            most: most.clamp(2, WORLD_MOST),
+            world: true,
         }
     }
 }
@@ -181,6 +215,13 @@ pub struct Line {
     made: u64,
     /// When this line last spoke to the relay (a ping is due `PING` after).
     spoke: f64,
+    /// The room is a world's (`Together::world`).
+    world: bool,
+    /// World mode allowed in a build without the `world` feature (`allow_world`: the checks).
+    world_allowed: bool,
+    /// The sends a world line may still make now, and when that was counted (`WORLD_RATE`).
+    tokens: f64,
+    tokens_at: f64,
 }
 
 impl Line {
@@ -235,6 +276,9 @@ impl Line {
         if self.state != State::Open || text.len() > MOST_TEXT || text.is_empty() {
             return;
         }
+        if self.world && !self.paced() {
+            return;
+        }
         if self.sent.len() >= OUTBOX {
             self.sent.pop_front();
         }
@@ -267,6 +311,10 @@ impl Line {
     /// The reader's ask or the socket's word, for the toy `t` (None: the toy open now can't be played
     /// together, so only a link's join is kept, for the toy it opens).
     pub fn ask(&mut self, a: Ask, t: Option<&Together>) {
+        // (a world toy has no controls: the line comes and goes with the toy)
+        if t.is_some_and(|t| t.world) && matches!(a, Ask::Start | Ask::Join(_) | Ask::Leave) {
+            return;
+        }
         match (a, t) {
             (Ask::Start, Some(t)) => {
                 let code = self.make_code();
@@ -312,8 +360,11 @@ impl Line {
                 if self.game.as_deref().is_some_and(|g| g != t.game) {
                     self.leave();
                 }
-                if let Some((code, _)) = self.pending.take() {
+                if let Some((code, _)) = self.pending.take().filter(|_| !t.world) {
                     self.open(t, code);
+                }
+                if t.world && self.state == State::Alone && self.world_on() {
+                    self.open_world(t);
                 }
                 self.most = t.most;
             }
@@ -325,25 +376,34 @@ impl Line {
         {
             self.pending = None;
         }
-        if let (State::Lost, Some(at)) = (self.state, self.lost_at) {
-            if self.now - at > RETRY * (1 + self.tries) as f64 || self.now < at {
-                self.tries += 1;
-                if self.tries > TRIES {
-                    self.leave();
-                } else if let (Some(g), Some(c)) = (self.game.clone(), self.code.clone()) {
-                    self.state = State::Opening;
-                    self.lost_at = None;
-                    self.ops.push(Op::Open {
-                        path: path(&g, &c, self.most),
-                    });
-                }
-            }
-        }
-        if self.state == State::Open && (self.now - self.spoke > PING || self.now < self.spoke) {
+        self.retry();
+        let ping = if self.world { WORLD_PING } else { PING };
+        if self.state == State::Open && (self.now - self.spoke > ping || self.now < self.spoke) {
             self.spoke = self.now;
             self.ops.push(Op::Send {
                 text: PING_TEXT.into(),
             });
+        }
+    }
+
+    /// A lost line, after a wait that grows with each try: the room again, or alone after `TRIES`.
+    fn retry(&mut self) {
+        let (State::Lost, Some(at)) = (self.state, self.lost_at) else {
+            return;
+        };
+        if self.now - at > RETRY * (1 + self.tries) as f64 || self.now < at {
+            self.tries += 1;
+            if self.tries > TRIES {
+                if self.world {
+                    self.give_up();
+                } else {
+                    self.leave();
+                }
+            } else if let Some(p) = self.room_path() {
+                self.state = State::Opening;
+                self.lost_at = None;
+                self.ops.push(Op::Open { path: p });
+            }
         }
     }
 
@@ -386,6 +446,7 @@ impl Line {
         if self.state != State::Alone {
             self.leave();
         }
+        self.world = false;
         self.most = t.most;
         self.ops.push(Op::Open {
             path: path(&t.game, &code, t.most),
@@ -407,6 +468,7 @@ impl Line {
         self.state = State::Alone;
         self.code = None;
         self.game = None;
+        self.world = false;
         self.part();
     }
 
@@ -444,7 +506,7 @@ impl Line {
             self.refused();
             return;
         }
-        if let Some(you) = w.you.filter(|s| *s < MOST) {
+        if let Some(you) = w.you.filter(|s| *s < self.seats()) {
             let was = self.state == State::Open;
             self.me = Some(you);
             self.state = State::Open;
@@ -484,13 +546,15 @@ impl Line {
             self.state = State::Lost;
             self.lost_at = Some(self.now);
         } else {
+            // (a world's game is kept, so the line stays alone while its toy is open and joins again after)
             self.state = State::Full;
         }
     }
 
     /// Who the room says is here: the news of who came and went.
     fn seen(&mut self, mut here: Vec<u8>) {
-        here.retain(|s| *s < MOST);
+        let seats = self.seats();
+        here.retain(|s| *s < seats);
         here.sort_unstable();
         here.dedup();
         if let Some(me) = self.me {
@@ -538,13 +602,17 @@ pub fn clean(code: &str) -> Option<String> {
 
 /// The relay's path for a room, with how many it takes (the first in sets it; 2 to `MOST`).
 pub fn path(game: &str, code: &str, most: u8) -> String {
-    let game: String = game
-        .chars()
+    let game = clean_game(game);
+    format!("/v1/{game}/{code}?most={}", most.clamp(2, MOST))
+}
+
+/// A game's id as the relay takes it: `[a-z0-9-]`, 32 at most.
+fn clean_game(game: &str) -> String {
+    game.chars()
         .map(|c| c.to_ascii_lowercase())
         .filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '-')
         .take(32)
-        .collect();
-    format!("/v1/{game}/{code}?most={}", most.clamp(2, MOST))
+        .collect()
 }
 
 #[path = "together_relay.rs"]
@@ -553,3 +621,7 @@ pub mod relay;
 #[cfg(test)]
 #[path = "together_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "together_world_tests.rs"]
+mod world_tests;

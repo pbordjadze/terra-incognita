@@ -1,9 +1,43 @@
 //! The relay in memory, for the checks: several hosts in one process (a plan's `friend`, the monkey's), as
 //! if each were on its own phone, their sockets to one relay that does what `tools/together/room.mjs` does,
-//! each word arriving `lag` seconds after it was sent.
+//! each word arriving `lag` seconds after it was sent. A world's room (`/v1/world-<id>`) takes up to
+//! `WORLD_MOST` and paces each seat and the whole room as room.mjs does (its day's ceiling is left out: a
+//! check never reaches it).
 
-use super::{Ask, Op, MOST, MOST_TEXT, PING_TEXT};
+use super::{Ask, Op, MOST, MOST_TEXT, PING_TEXT, WORLD_MOST};
 use std::collections::BTreeMap;
+
+/// room.mjs's WORLD_SEAT_RATE, WORLD_SEAT_BURST, WORLD_ROOM_RATE and WORLD_ROOM_BURST.
+pub const WORLD_SEAT_RATE: f64 = 4.0;
+pub const WORLD_SEAT_BURST: f64 = 12.0;
+pub const WORLD_ROOM_RATE: f64 = 25.0;
+pub const WORLD_ROOM_BURST: f64 = 50.0;
+
+/// A token bucket: `rate` a second, `burst` at most.
+#[derive(Clone, Copy, Default)]
+struct Bucket {
+    left: f64,
+    at: f64,
+}
+
+impl Bucket {
+    fn full(burst: f64, now: f64) -> Bucket {
+        Bucket {
+            left: burst,
+            at: now,
+        }
+    }
+    fn take(&mut self, rate: f64, burst: f64, now: f64) -> bool {
+        self.left = (self.left + (now - self.at).max(0.0) * rate).min(burst);
+        self.at = now;
+        if self.left >= 1.0 {
+            self.left -= 1.0;
+            true
+        } else {
+            false
+        }
+    }
+}
 
 /// One phone's socket.
 pub type Phone = usize;
@@ -14,6 +48,12 @@ struct Room {
     seats: BTreeMap<u8, Phone>,
     /// Each seat's last word (a text, a ping, its arrival).
     heard: BTreeMap<u8, f64>,
+    /// A world's: each seat's pace and the room's.
+    world: bool,
+    paced: BTreeMap<u8, Bucket>,
+    pace: Bucket,
+    /// Texts a world's room dropped for its pace (for tests).
+    dropped: usize,
 }
 
 /// A seat not heard from for this long goes to a newcomer the room has no other seat for (room.mjs, STALE).
@@ -82,25 +122,35 @@ impl Relay {
     /// What reaches each phone by `now`.
     pub fn due(&mut self, now: f64) -> Vec<(Phone, Ask)> {
         let mut out = Vec::new();
-        while let Some(i) = self.going.iter().position(|(at, _)| *at <= now) {
-            let (_, g) = self.going.remove(i);
-            match g {
-                Going::Arrive(p, path) => self.arrive(p, &path, now, &mut out),
-                Going::Text(p, text) => self.pass(p, text, now),
-                Going::To(p, a) => out.push((p, a)),
+        // (all that is due, in the order sent; what that sends at once is due in the next round)
+        while self.going.iter().any(|(at, _)| *at <= now) {
+            let (due, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.going)
+                .into_iter()
+                .partition(|(at, _)| *at <= now);
+            self.going = rest;
+            for (_, g) in due {
+                match g {
+                    Going::Arrive(p, path) => self.arrive(p, &path, now, &mut out),
+                    Going::Text(p, text) => self.pass(p, text, now),
+                    Going::To(p, a) => out.push((p, a)),
+                }
             }
         }
         out
     }
 
     fn arrive(&mut self, p: Phone, path: &str, now: f64, out: &mut Vec<(Phone, Ask)>) {
+        let world = path.starts_with("/v1/world-");
+        let top = if world { WORLD_MOST } else { MOST };
         let (room, most) = match path.split_once("?most=") {
-            Some((r, m)) => (r.to_string(), m.parse::<u8>().unwrap_or(2).clamp(2, MOST)),
-            None => (path.to_string(), 2),
+            Some((r, m)) => (r.to_string(), m.parse::<u8>().unwrap_or(2).clamp(2, top)),
+            None => (path.to_string(), if world { 64 } else { 2 }),
         };
         out.push((p, Ask::Opened));
         let r = self.rooms.entry(room.clone()).or_insert_with(|| Room {
             most,
+            world,
+            pace: Bucket::full(WORLD_ROOM_BURST, now),
             ..Room::default()
         });
         if r.seats.len() >= r.most as usize {
@@ -122,6 +172,7 @@ impl Relay {
         };
         r.seats.insert(seat, p);
         r.heard.insert(seat, now);
+        r.paced.insert(seat, Bucket::full(WORLD_SEAT_BURST, now));
         self.on.insert(p, (room.clone(), Some(seat)));
         let here = self.here(&room);
         out.push((p, Ask::Got(format!(r#"{{"you":{seat},"here":{here}}}"#))));
@@ -135,8 +186,22 @@ impl Relay {
         if text.len() > MOST_TEXT || text.is_empty() {
             return;
         }
-        if let Some(r) = self.rooms.get_mut(&room) {
-            r.heard.insert(seat, now);
+        let Some(r) = self.rooms.get_mut(&room) else {
+            return;
+        };
+        r.heard.insert(seat, now);
+        if text != PING_TEXT && r.world {
+            let keeper = r.seats.keys().next() == Some(&seat);
+            let own = r
+                .paced
+                .entry(seat)
+                .or_insert_with(|| Bucket::full(WORLD_SEAT_BURST, now))
+                .take(WORLD_SEAT_RATE, WORLD_SEAT_BURST, now);
+            // (the keeper's world goes through however busy the room is: only its own pace holds it)
+            if !own || !(keeper || r.pace.take(WORLD_ROOM_RATE, WORLD_ROOM_BURST, now)) {
+                r.dropped += 1;
+                return;
+            }
         }
         if text == PING_TEXT {
             self.going
@@ -158,6 +223,7 @@ impl Relay {
             if let Some(s) = seat.filter(|s| r.seats.get(s) == Some(&p)) {
                 r.seats.remove(&s);
                 r.heard.remove(&s);
+                r.paced.remove(&s);
             }
             if r.seats.is_empty() {
                 self.rooms.remove(&room);
@@ -185,5 +251,12 @@ impl Relay {
             self.going
                 .push((now + self.lag, Going::To(q, Ask::Got(text.clone()))));
         }
+    }
+}
+
+impl Relay {
+    /// How many texts the world rooms dropped for their pace.
+    pub fn dropped(&self) -> usize {
+        self.rooms.values().map(|r| r.dropped).sum()
     }
 }
