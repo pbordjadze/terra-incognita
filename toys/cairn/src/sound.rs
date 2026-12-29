@@ -57,7 +57,7 @@ impl Sound {
 /// The harp's strings, all on one note, a little out with each other as gut is: each its own few cents
 /// off, unevenly (strings spaced evenly beat together like a clock).
 const STRINGS: usize = 10;
-const CENTS: [f32; STRINGS] = [-7.0, 3.0, -2.5, 8.0, -11.0, 5.5, 0.0, -4.0, 10.5, -6.0];
+const CENTS: [f32; STRINGS] = [-0.8, 0.35, -0.25, 1.0, -1.3, 0.6, 0.05, -0.5, 1.2, -0.7];
 /// The overtones the wind can find (2nd to 13th).
 const OVERTONES: usize = 12;
 const NOTE: f32 = 98.0;

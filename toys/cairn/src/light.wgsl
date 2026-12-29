@@ -190,7 +190,7 @@ fn banked(w: vec2<f32>) -> f32 {
 // the dark of a joint between stones: a point between two of them, or snow lodged there on a winter's day
 fn joint(px: vec2<f32>, w: vec2<f32>, e: f32) -> f32 {
   // (only between stones: not under one)
-  if (mask_at(px, vec2<f32>(0.0)) > 0.5) { return e; }
+  if (mask_at(px, vec2<f32>(0.0)) > 0.5 || banked(w) > 0.5) { return e; }
   let r = 0.024;
   let up = mask_at(px, vec2<f32>(0.0, r));
   let dn = mask_at(px, vec2<f32>(0.0, -r));
@@ -252,7 +252,9 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
   if (ragged > 1.0) { return vec2<f32>(0.0); }
   let half = 0.1 + 0.28 * along;
   let cover = smoothstep(0.06, -0.04, abs(f) - half) * smoothstep(1.0, 0.8, ragged);
-  let light = 1.0 - 0.45 * smoothstep(-0.1, -half, f);
+  // its upper side lit, its under side and the grain of its needles grey with shade
+  let grain = noise(vec2<f32>(d * 400.0, w.y * 160.0));
+  let light = mix(0.5, 1.12, smoothstep(-half, half * 0.6, f)) * (0.85 + 0.2 * grain);
   return vec2<f32>(cover, light);
 }
 
@@ -266,9 +268,16 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
   let px = 1.0 / u.view.z;
   let own = f32(i.k) + 1.0;
   if (d > 0.5 * px) {
+    // snow lying on its top, a cap standing up off it, lumpy, its edge toward the sun lit
+    let cap = u.weather.x * 0.8 * smoothstep(0.55, 0.9, o.fw.y) * smoothstep(0.3, 0.6, fbm(o.q / max(s.a.w, 0.05) * 1.6 + seed * 40.0)) * max(s.a.w / 0.12, 1.0);
+    if (cap > 0.003 && d < cap) {
+      let k = smoothstep(cap, cap * 0.6, d);
+      let white = (0.95 + 0.12 * o.fw.x + 0.05 * noise(i.w * 90.0)) * (1.0 - 0.45 * shade(i.pos.xy, own));
+      return vec4<f32>(white * k, 0.0, 0.0, k);
+    }
     let fe = feathers(s, o, i.w, d);
     if (fe.x < 0.01) { discard; }
-    let ice = 1.05 * fe.y * (1.0 - 0.35 * shade(i.pos.xy, own));
+    let ice = fe.y * (1.0 - 0.35 * shade(i.pos.xy, own));
     return vec4<f32>(ice * fe.x, 0.0, 0.0, fe.x);
   }
   let r = s.a.w;
@@ -322,10 +331,13 @@ fn feathers(s: Stone, o: Outline, w: vec2<f32>, d: f32) -> vec2<f32> {
     let white = (1.08 + 0.08 * o.fw.x) * (1.0 - 0.5 * dark);
     e = mix(e, white, k);
   }
-  // the rime's crust on its windward faces
-  let crust = min(u.weather.y, 0.025) * smoothstep(0.2, 0.8, -o.fw.x) * (0.5 + 0.5 * noise(q * 50.0 + seed * 50.0));
+  // the rime's crust on its windward faces, where the wind reaches them (no stone just to windward), lumpy
+  let windward = step(mask_at(i.pos.xy, vec2<f32>(-0.05, 0.0)), 0.5);
+  let crust = min(u.weather.y, 0.03) * smoothstep(0.2, 0.8, -o.fw.x) * windward
+    * smoothstep(0.3, 0.7, fbm(q * 25.0 + seed * 50.0)) * 1.6;
   if (crust > 0.002) {
-    e = mix(e, 1.0 * (1.0 - 0.3 * dark), smoothstep(crust, crust * 0.4, depth) * 0.9);
+    let rough = 0.8 + 0.3 * noise(q * 140.0);
+    e = mix(e, rough * (1.0 - 0.3 * dark), smoothstep(crust, crust * 0.5, depth) * 0.9);
   }
   e *= 1.0 + 0.35 * max(s.b.w, 0.0);
   // the foot of the cairn in its drift

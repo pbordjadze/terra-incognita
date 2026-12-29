@@ -7,10 +7,10 @@
 //! `passage.rs`). Alone, the hill's own walkers' cairn stands, and you add yours.
 //!
 //! It is photographed as David Octavius Hill and Robert Adamson made their calotypes at Rock House in
-//! Edinburgh (1843–47): the scene's light as silver iodide takes it, exposed over seconds so that what
-//! moves leaves a ghost, on a paper negative whose sky is inked out, printed out in the sun on salted
-//! paper brushed with silver nitrate (`scene.wgsl`, `expose.wgsl`, `print.wgsl`). The wind plays an Aeolian
-//! harp; the stones clack (`sound.rs`).
+//! Edinburgh (1843–47): in full sun, broad masses of light and shadow, the scene's light as silver iodide
+//! takes it on a paper negative whose fibres print through, printed out in the sun on salted paper brushed
+//! with silver nitrate (`scene.wgsl`, `light.wgsl`, `expose.wgsl`, `print.wgsl`). The wind gusts, carrying
+//! the clouds and the spindrift and playing an Aeolian harp; the stones knock (`sound.rs`).
 
 pub mod gfx;
 mod hand;

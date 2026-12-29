@@ -16,9 +16,22 @@ quotations are verbatim. What is drawn or invented rather than measured is said 
 - Wikipedia, *Cairngorms* (https://en.wikipedia.org/wiki/Cairngorms): a granite pluton; its screes "glow a warm
   red in the sun"; a tundra climate on the plateau.
 
-Invented: the cairn's exact shape. It is drawn as a round heap about 2 m across and 1.2 m high, laid of granite
-blocks weathered round, with sixteen walkers' stones on top, looking east along the plateau. The real cairn is
-larger and the weather station stands in it; neither is drawn. The boulder field is noise, not a survey.
+- Wikipedia, *Bynack More* (https://en.wikipedia.org/wiki/Bynack_More): "1090 metres"; it and Cairn Gorm "are
+  joined by a high col to the south west called The Saddle (807 metres)", so it stands north-east of the summit;
+  "huge granite tors dotted across it, known as the Barns of Bynack", "the highest ones are roughly six metres
+  high".
+- Wikipedia, *Ben Avon* (https://en.wikipedia.org/wiki/Ben_Avon): "a sprawling mountain with a broad summit
+  plateau", "dotted with granite tors", 1,171 m.
+- Wikipedia, *Beinn Mheadhoin* (https://en.wikipedia.org/wiki/Beinn_Mheadhoin): "noted for its summit tors",
+  1,182 m.
+
+The camera stands a few metres from the cairn and looks north-east, over the summit's snow toward Bynack More,
+so the low winter sun is behind it on the right. Invented: the cairn's exact shape (a round heap about 2 m
+across and 1.2 m high of granite blocks, with sixteen walkers' stones on top; the real cairn is larger and the
+weather station stands in it, and neither is drawn); the skyline (hills with tors on them, below the summit's
+height as the real ones are, but their shapes are noise, not a survey, and the band of hills is drawn a little
+taller than the true angles); the boulders in front and the boulder field. The wind is taken as westerly, from
+the left of the picture; the station's own wind record was not found.
 
 ## The weather
 
@@ -29,8 +42,12 @@ larger and the weather station stands in it; neither is drawn. The boulder field
 
 Invented: each day's weather is drawn from those averages by a hash of the date (the same day is the same
 weather for everyone), not from the day's record. Lying snow is a degree-day model (`Lying::after`), capped at
-45 cm on the summit (wind strips the plateau); rime grows in freezing fog and is capped at 12 cm. Gales move
-loose stones by drag (½ρC_dAU², air at 1.1 kg/m³); frosts lift a stone a few millimetres and set it down askew.
+45 cm on the summit (wind strips the plateau); rime grows in freezing fog and is capped at 12 cm, drawn as
+feathers grown into the wind from the windward faces that the wind reaches. Gales move loose stones by drag
+(½ρC_dAU², air at 1.1 kg/m³); a frost heaves a loose stone one to two centimetres and lets it down askew
+(frost heave's size is not from a source). The day's wind gusts on a process of the toy's own (a wander of a
+few seconds and now and then a gust), which the clouds, the spindrift (lifted once the wind passes about
+7 m/s, an invented threshold) and the harp all follow.
 
 ## The custom
 
@@ -63,12 +80,23 @@ The saying is often written "Cuiridh mi clach air do chàrn"; Nicolson's spellin
 - Wikipedia, *Orthochromasia*: early emulsions saw only blue and violet light, so blue skies and snow come out
   brightest, and red granite and yellow lichen dark.
 
-How it is followed (`gfx.rs` and its shaders): the scene is lit as blue-sensitive silver iodide sees it; the
-negative is an exposure that gathers light over about half a second, so a falling stone leaves a ghost (the lens
-switch); the paper negative's mottling and fibres hold back light of their own; the sky is inked on the negative
-down to the hills, with a brush, so it prints as paper; the print comes up in the sun, the shadows first, in the
-browns of salted paper; the sensitiser's brushed edges show round the sheet. Invented: the exact curves, and the
-half second, which stands in for the minutes a real plate took.
+- University of Glasgow Library (the same pages): "Virtually all the images were taken out of doors in order to
+  gain as much light as possible."
+- The Museum of Modern Art, press release for its Hill exhibition, September 1941
+  (https://www.moma.org/documents/moma_press-release_325255.pdf), quoting Beaumont Newhall: "exposures, even in
+  the bright sunlight, lasted two or three minutes"; "the fibrous structure of the paper negative was reproduced
+  on the print together with its silver image"; "The lack of sharpness produced a pleasant elimination of
+  details and a broadening of effect without loss of structure".
+
+How it is followed (`gfx.rs` and its shaders): the scene is lit by full sun, as they worked, low in the south
+in winter, so the stones stand in broad masses of light and deep shadow, the joints between them dark; it is
+lit as blue-sensitive silver iodide sees it; the negative gathers each frame's light over a twentieth of a
+second, so only a stone moving fast blurs; the paper negative's mottling and fibres hold back light of their
+own, most visibly in the shadows, where the negative is thin; edges are soft; the print comes up in the sun, the
+shadows first, in the browns of salted paper; the sensitiser's brushed edges show round the sheet. Hill inked
+out many of their skies; this sky is left uninked, as some of theirs were, so that the day's weather shows.
+Invented: the exact curves, and the exposure, which stands far short of the minutes a real one took (a toy's
+stones must be seen to move).
 
 ## The sound: the Aeolian harp
 
@@ -76,7 +104,8 @@ half second, which stands in for the minutes a real plate took.
   the wind's strength decides which overtones sound; the tone comes from the von Kármán vortex street behind
   each string; a household instrument of the Romantic era, set in a slightly opened window.
 
-`sound.rs` is ten strings tuned to one note (98 Hz), a little out with one another, whose overtones 2 to 13 rise
-and fall as the summit's wind rises and falls, over the wind's rush; a stone's knock on stone is a short burst
-through three granite modes, its pitch by its size. Invented: the note and the strings' count. No link between
-the harp and Scotland is documented; it is chosen as the period's instrument of wind.
+`sound.rs` is ten strings tuned to one note (98 Hz), each a cent or so out, unevenly, whose overtones 2 to 13
+rise and fall, and swell louder, as the summit's gusts rise and fall, over the wind's rush; a stone's knock on
+stone is a short burst through three granite modes, lower, longer and heavier for a bigger stone. Invented: the
+note, the strings' count and their detuning. No link between the harp and Scotland is documented; it is chosen
+as the period's instrument of wind.
