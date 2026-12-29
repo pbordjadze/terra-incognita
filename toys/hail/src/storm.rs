@@ -44,7 +44,7 @@ pub const PLAYERS: usize = 4;
 /// till then, one left alone falls in seconds.
 const DIES: (f64, f64) = (30.0, 46.0);
 /// How far the updraft's core wanders from the middle (km) and how fast (radians a second).
-const WANDER: (f64, f64) = (1.35, 0.30);
+const WANDER: (f64, f64) = (1.6, 0.30);
 /// The storm-relative wind aloft (m/s).
 const SHEAR: f64 = 7.0;
 /// A ring thinner than this (cm) changes its kind rather than starting another.
@@ -522,7 +522,7 @@ mod tests {
                 s.step(1.0 / 30.0, p);
                 t += 1.0 / 30.0;
             }
-            s.d
+            t
         };
         assert!(run(false) > run(true));
     }

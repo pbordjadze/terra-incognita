@@ -295,7 +295,9 @@ impl Toy for Hail {
             }
             _ => {
                 if self.finger.is_some_and(|f| f.0 == e.id) {
+                    // let go, the stone is the storm's wind's again: it must be held to be kept up
                     self.finger = None;
+                    self.target = None;
                 }
             }
         }

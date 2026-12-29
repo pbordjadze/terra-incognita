@@ -27,6 +27,7 @@ fn maker() {
     }
     let mut events = vec![r#"{"t": 0.0, "gravity": [0, -0.6, -0.8]}"#.to_string()];
     let mut target: Option<f64> = None;
+    let mut span = (0.0, 0.0);
     let mut last = 0.0;
     let mut t = 0.0;
     let mut first = true;
@@ -35,12 +36,16 @@ fn maker() {
     while t < SECONDS {
         let dt = 1.0 / FPS;
         t += dt;
-        // a new aim every 0.6 s while the first round flies
-        if kept == 0 && s.phase == Phase::Flying && t > 1.5 && t - last > 0.6 {
+        // a finger held and moved to a new aim every 0.4 s while the first round flies (lifted for a
+        // frame between: a plan's drag is a finger down, moved and lifted)
+        if target.is_some() && t - last > 0.38 {
+            target = None;
+        }
+        if kept == 0 && s.phase == Phase::Flying && t > 1.5 && t - last > 0.4 {
             let aim = s.core + 1.2 * smooth(7.5, 9.5, s.z);
             let from = target.unwrap_or(s.x);
             events.push(format!(
-                r#"{{"t": {:.3}, "drag": [[{:.1}, {y:.1}], [{:.1}, {y:.1}]], "for": 0.2}}"#,
+                r#"{{"t": {:.3}, "drag": [[{:.1}, {y:.1}], [{:.1}, {y:.1}]], "for": 0.37}}"#,
                 t,
                 px(from),
                 px(aim)
@@ -50,10 +55,13 @@ fn maker() {
                 first = false;
             }
             target = Some(aim);
+            span = (from, aim);
             last = t;
         }
+        // the finger moves from the stone to the aim over the drag
+        let k = ((t - last) / 0.37).clamp(0.0, 1.0);
         let steer = match target {
-            Some(a) => ((a - s.x) * 2.2).clamp(-1.0, 1.0),
+            Some(_) => ((span.0 + (span.1 - span.0) * k - s.x) * 2.2).clamp(-1.0, 1.0),
             None => 0.0,
         };
         if s.step(dt, steer) {
