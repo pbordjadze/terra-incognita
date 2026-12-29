@@ -1,6 +1,7 @@
 //! The picture's marks for each drawing: the paint, a struck dent's shimmer, the round's drops and the rim's
 //! score, the toy's own player's sticks, the iron's glint (lib.rs lays the steel under them and photographs it).
 
+use crate::music::Mode;
 use crate::{pan, Steelpan, Stick};
 use toy_kit::Ctx;
 
@@ -18,22 +19,28 @@ impl Steelpan {
         let seed = if self.still { 3 } else { d as u64 };
         self.coat
             .draw(&mut self.painter, t, seed, &px, pl.r, &self.notes);
-        // a dent just struck shimmers: its steel catching the bulb as it moves
+        // a dent just struck shimmers: its steel, moving, throws the bulb's highlight across it (toward the
+        // bulb, up and left), a soft bloom of light on the paint, never a ring
         for (i, n) in self.notes.iter().enumerate() {
             let age = t - self.rang[i];
             if (0.0..0.35).contains(&age) {
                 let k = (1.0 - age / 0.35) as f32;
-                self.painter.glow_ring(
-                    px(n.at),
-                    (n.wide * pl.r * 0.7) as f32,
-                    (n.wide * pl.r * 0.25) as f32,
-                    (n.wide * pl.r * 0.2) as f32,
-                    [1.0, 0.95, 0.85, 0.35 * k],
+                let sway = (age * 40.0).sin() * 0.12;
+                let at = [
+                    n.at[0] - n.wide * (0.3 + sway),
+                    n.at[1] - n.long * (0.35 - sway),
+                ];
+                self.painter.disc(
+                    px(at),
+                    (n.wide * pl.r * 0.28) as f32,
+                    (n.wide * pl.r * 0.3) as f32,
+                    [1.0, 0.96, 0.86, 0.45 * k],
                 );
             }
         }
         self.draw_round(&px, pl.r);
         self.draw_sticks(&px, pl.r);
+        self.draw_iron_rod(pl.iron, pl.iron_r);
         // the iron's ring, seen as a glint
         let ia = t - self.iron_struck;
         if (0.0..0.3).contains(&ia) {
@@ -99,6 +106,57 @@ impl Steelpan {
                     );
                 }
             }
+        }
+    }
+
+    /// The engine room's iron man's rod on the brake drum, striking with the band's iron: down on each open
+    /// stroke, its lip glinting, and lifting between, so the drum on the floor keeps visible time.
+    fn draw_iron_rod(&mut self, iron: [f64; 2], ir: f64) {
+        if matches!(self.band.mode, Mode::Done { .. }) {
+            return;
+        }
+        let t = self.t;
+        let since = t - self.band.iron_before(t);
+        let lift = (since / 0.1).clamp(0.0, 1.0);
+        // the lip it strikes, upper right, toward the pan; the hand off to the lower right
+        let a = -0.55f64;
+        let tip = [
+            iron[0] + ir * (0.93 + 0.12 * lift) * a.cos(),
+            iron[1] + ir * (0.93 + 0.12 * lift) * a.sin() - ir * 0.18 * lift,
+        ];
+        let hand = [iron[0] + ir * 2.3, iron[1] + ir * 1.15];
+        let off = (0.04 + 0.16 * lift) * ir;
+        let f = |p: [f64; 2]| [p[0] as f32, p[1] as f32];
+        self.painter.line(
+            f([tip[0] + off, tip[1] + off]),
+            f([hand[0] + off * 0.4, hand[1] + off * 0.4]),
+            (0.045 * ir) as f32,
+            3.0,
+            [0.0, 0.0, 0.0, 0.4],
+        );
+        self.painter.line(
+            f(tip),
+            f(hand),
+            (0.04 * ir) as f32,
+            1.2,
+            [0.55, 0.55, 0.57, 1.0],
+        );
+        self.painter.line(
+            f([tip[0] - 0.01 * ir, tip[1] - 0.015 * ir]),
+            f([hand[0] - 0.01 * ir, hand[1] - 0.015 * ir]),
+            (0.012 * ir) as f32,
+            1.0,
+            [0.85, 0.85, 0.82, 0.8],
+        );
+        if since < 0.15 {
+            let k = (1.0 - since / 0.15) as f32;
+            let lip = [iron[0] + ir * 0.93 * a.cos(), iron[1] + ir * 0.93 * a.sin()];
+            self.painter.disc(
+                f(lip),
+                (0.12 * ir) as f32,
+                (0.12 * ir) as f32,
+                [1.0, 0.88, 0.65, 0.5 * k],
+            );
         }
     }
 

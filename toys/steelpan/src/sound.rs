@@ -25,13 +25,15 @@ use toy_kit::Synth;
 /// What to sound, and where (`x` -1 left .. 1 right).
 #[derive(Clone, Copy, Debug)]
 pub enum Kind {
-    /// a tenor note: its frequency, how hard (0..1), whether its partials are tuned, and the notes that ring
-    /// along with it (a partial's frequency and its strength; zero strength: none)
+    /// a tenor note: its frequency, how hard (0..1), whether its partials are tuned, the notes that ring
+    /// along with it (a partial's frequency and its strength; zero strength: none), and whether a finger
+    /// played it (the band then drops back under it, as a section does under a soloist)
     Pan {
         hz: f32,
         vel: f32,
         tuned: bool,
         along: [(f32, f32); 4],
+        mine: bool,
     },
     /// a stick on the steel between notes, or a note's groove: no note, a dead clank
     Dead {
@@ -226,6 +228,8 @@ struct Voices {
     rate: f32,
     /// the mix's gain riding under a pile of notes
     ride: f32,
+    /// the band's gain, dropping back under a finger's note and coming up again over a second or two
+    duck: f32,
 }
 
 impl Voices {
@@ -243,6 +247,7 @@ impl Voices {
             synced: false,
             rate: 0.0,
             ride: 1.0,
+            duck: 1.0,
         }
     }
 
@@ -267,7 +272,11 @@ impl Voices {
                 vel,
                 tuned,
                 along,
+                mine,
             } => {
+                if mine {
+                    self.duck = self.duck.min(0.5);
+                }
                 self.pan_note(hz, vel, tuned, e.x, false, 1.0);
                 for (f, a) in along {
                     if a > 0.0 && f < 0.45 * self.rate {
@@ -528,6 +537,7 @@ impl Synth for Voices {
         let hp_k = (-TAU * 70.0 / sr).exp();
         let lp_k = 1.0 - (-TAU * 6500.0 / sr).exp();
         let bp_w = 2.0 * (TAU * 3200.0 / sr).sin();
+        let duck_k = 1.0 - (-1.0 / (1.2 * sr)).exp();
         for f in 0..frames {
             let now = start + f as f64 / rate;
             while next < due && self.pending[next].t <= now {
@@ -582,7 +592,8 @@ impl Synth for Voices {
             t.lp1 = rest(t.lp1);
             t.lp2 = rest(t.lp2);
             let hiss = self.pink.tick(self.noise.white()) * 0.0012;
-            let tape = (t.lp2 * 1.8).tanh() * 0.62 + hiss;
+            self.duck += (1.0 - self.duck) * duck_k;
+            let tape = ((t.lp2 * 1.8).tanh() * 0.62 + hiss) * self.duck;
             // ride the whole under a pile-up, then a last soft limit
             let peak = (l.abs().max(r.abs()) + tape.abs()).max(1e-6);
             let want = if peak * self.ride > 0.8 {
