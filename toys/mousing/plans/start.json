@@ -7,4 +7,4 @@
     {"t": 32.0, "tap": "vole"},
     {"t": 33.2, "hold": "vole", "for": 0.4}
   ],
-  "film": {"from": 0, "to": 36, "every": 0.041666667}, "shots": [3.0, 14.0, 20.5, 30.6], "audio": true}
+  "film": {"from": 0, "to": 36, "every": 0.041666667}, "shots": [3.0, 15.1, 20.2, 30.8], "audio": true}

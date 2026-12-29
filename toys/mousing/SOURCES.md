@@ -74,9 +74,9 @@ As built (`wool.rs`, `scene.rs`, `glass.wgsl`):
 
 Ours, not attested: the colours of the yarns, the card's colours, the lamp's place, the snow and grass as
 wool, the score (each vole caught hung by its tail from a red yarn, the blue button sewn on past the best
-round, three snowballs on the yarn's end for the misses left), the beat the meadow holds still on a catch
-with a loop of red yarn thrown round it, the vole looking up out of the snow after a miss (a real vole
-would not), the compass rose stitched in the snow (its north arm red and lettered, the line 20° east of
+round, three balls of wound white wool on the yarn's end for the misses left), the beat the meadow holds still
+on a catch with a ring of straw-gold yarn thrown round it, the fox backing out of an empty hole after a
+miss, the compass rose stitched in the snow (its north arm red and lettered, the line 20° east of
 it in the shade's violet), the fox laid about a third bigger than life so it reads at a phone's size, and that the
 film's snow looked like this at all (the film itself was not seen; only its credits and synopsis).
 
@@ -97,7 +97,7 @@ square, brighter the harder it is blown), the drone two octaves under the chante
 slides from note to note without a break (ours: a bagpipe's way, not from a fetched page on the dudy). A held crouch climbs the scale as
 the leap grows, so the leap's length can be heard; a leap is a quick run up; a catch the jaws' snap and the vole's
 three falling squeaks at once, then a cadence home, longer the more voles hang on the yarn; the best round an octave leap; a miss a soft low flump of empty snow, the bag's falling groan, the fox's sneeze and
-the vole's two rising chirps from where it looks up. The drone
+the vole's two rising chirps from where it is; the leap's push a tenth of a second of crunched snow. The drone
 sags and dies as the light goes and starts again with a squawk at dawn. The meadow's own sounds: the vole
 under the snow as a crackle of tiny high grains, placed left or right where it is (the game is listening
 for it: kept in stereo, though a 1966 print was mono), the snow's crunch at a step, the dive's thump, the

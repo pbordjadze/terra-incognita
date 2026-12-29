@@ -55,3 +55,44 @@ verdicts before it. Under each verdict, what the maker changed.
 - **Gates:** chaos (seeds 1–3, 30 s) ok, frames 0.02 ms 1 in 100, heap under 2.2 MB; flashes ok (at most
   1.0 a second over a quarter of the view, limit 3); play-all 5 of 5; lint's Python, shell, silenced,
   switches and ratchet steps and clippy on the crate clean.
+
+## Round 2: a fresh critic, from the start film and stills (December 29, 2026)
+
+- **Verdict:** ship: no, close. Round 1's fixes seen (the catch at the fox, north stitched in, the violet
+  patch, the fox's anatomy, loudness). Weakest: a newcomer can't count the chances or read a miss: the
+  miss's hole held a brown tangle (read as a vole sitting there, or dirt); the three snowballs looked like
+  every other tuft of snow; a blue knot slid along the yarn unexplained. Ranked: an empty hole and the fox
+  shaking off snow; the snowballs plainly separate, one visibly falling; explain or drop the blue knot;
+  the catch's red ring reads as "wrong"; the leap's ~1 s hiss toward a crunch. Words: "rustles" in the
+  demo and "stirs" in the rules (one wording, and make the stir seen); the museum's 18% still ambiguous.
+  Show a round's end and a touch restarting.
+- **Fixed:**
+  - Found while fixing: the held beat on a catch froze the frame laid *before* the landing, so the strike
+    was never on screen. Now the strike is laid once and that frame stands six frames: the vole jerked up
+    in the jaws (back, head, ears, tail) inside a ring of straw-gold yarn (no longer red), then the knot
+    flies to the yarn.
+  - A miss: the brown tangle was the vole looking up out of the snow where it was; it's gone. The fox
+    backs out of its hole, which stays a hollow with nothing in it (deep blue inside, snow thrown round
+    the rim), and flings the snow off its face both ways as it shakes. The vole, startled, runs: its snow
+    heaves.
+  - The chances: three balls of wound cream wool (an outline and turns of yarn crossing it, combed tight)
+    hung by threads from the yarn's end, nothing like a tuft; a miss drops one, spinning, paying its
+    thread out behind it.
+  - The blue knot was the best round's button, re-spaced as the round's count grew. It stays put all
+    round now (the slots are spaced for the round), a blue thread hangs from it, and the rules say it:
+    "the blue button marks your best round".
+  - The stir is plainly seen: a hump of snow heaved and shivering, its shadow north, crumbs jumping off
+    it. One wording, demo and rules: "Hold where the snow stirs."
+  - The museum: "those aimed any other way only 18%", as rates, from the paper's own "only 18% of their
+    pounces were successful".
+  - The leap's push is a tenth of a second of crunched snow (a low push and two grains bursts), not a
+    rising hiss.
+  - The start film (36 s) plays a round to its end: two catches, three misses dropping the three balls,
+    the night, a tap in the dark bringing the morning, and the next round's first catch with the button
+    sewn on at the last round's two.
+- **Left, and why:** the hung voles stay their size (the
+  critic did not name them). The catch's vole in the jaws is small against the gold ring; enlarging the
+  fox's head further breaks the top-down drawing.
+- **Gates:** chaos (seeds 1–3, 30 s, own target) ok, frames 0.03 ms 1 in 100, heap under 2.2 MB;
+  flashes ok (at most 1.0 a second over a quarter of the view, limit 3); play-all 5 of 5; lint clean but
+  for the iOS and wasm clippy steps (no targets here); the start film at -16.0 LUFS.

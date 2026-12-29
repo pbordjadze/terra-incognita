@@ -409,7 +409,7 @@ impl Toy for Mousing {
             Exhibit::real(
                 "Directional preference may enhance hunting accuracy in foraging foxes",
                 "Červený, Begall, Koubek, Nováková and Burda, Biology Letters, 2011",
-                "They watched 592 leaps. Aimed a little east of north, 73% caught a vole; aimed the opposite way, 60%; aimed any other way, east, west or between, only 18%.",
+                "Of 592 leaps, those aimed a little east of north killed 73% of the time, those aimed the opposite way 60%, and those aimed any other way only 18%.",
             )
             .see("Read the paper", "https://doi.org/10.1098/rsbl.2010.1145"),
             Exhibit::place(
