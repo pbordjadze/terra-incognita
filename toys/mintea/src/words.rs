@@ -3,7 +3,7 @@
 use crate::tea::{Mark, Tea, PLAYERS};
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Mint tea. Tip the phone to pour, stand it up to lift. Or hold and drag up.";
+pub const DEMO: &str = "Mint tea. Tip to pour, stand the phone up to lift. Or hold and drag up.";
 
 pub const RULES_TEXT: [&str; 3] = [
     "In Marrakech mint tea is poured from high above the glass. Why so high?",
