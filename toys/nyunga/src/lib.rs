@@ -371,7 +371,7 @@ impl Toy for Nyunga {
             .flatten()
             .chain(&self.band.shaken)
             .any(|s| s.at > self.shot_t && s.at <= t);
-        if shot != self.shot || struck || !(self.shot_t <= t) {
+        if shot != self.shot || struck || self.shot_t > t || self.shot_t.is_nan() {
             self.shot = shot;
             self.shot_t = t;
             self.exposure = self.exposure.wrapping_add(1) % 1_000_000;

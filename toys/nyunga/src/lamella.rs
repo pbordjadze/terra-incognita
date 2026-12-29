@@ -227,7 +227,7 @@ mod tests {
         let (mut ticks, mut quiet) = (0.0f32, 0.0f32);
         for i in 0..4800 {
             let t = i as f32 / rate;
-            let a = 0.2;
+            let a = 0.4;
             let s = c.tick(
                 a / w * (w * t).sin(),
                 a * (w * t).cos(),
