@@ -1,26 +1,43 @@
-//! The deer, in pastel, seen as from the hill above the glen: a little from the side, so every animal
-//! shows its legs, its flank, a neck and a head (a point `h` metres up is drawn `OBL * h` toward +v, the
-//! same way for both players, so neither's stag is favoured). The sun is low across the glen from +v and
-//! each animal's long shadow falls toward −v: the same skeleton laid flat on the ground in deep violet,
-//! its legs walking in it (`Look::Shadow`). One skeleton for a stag (the swollen dark neck of the rut, a
-//! royal's antlers) and for a hind (no antlers, the big ears), standing, walking, running or lying.
+//! The deer, in pastel, each drawn for its own player: seen from behind and above, as from where that
+//! player sits at their end of the glen, so their stag stands up the right way for them, rump toward them,
+//! legs down toward their edge, neck, head and antlers rising toward the rival (a point `h` metres up is
+//! drawn `OBL * h` toward the middle, its depth from them foreshortened by `DEPTH`). Each player sees the
+//! other's stag upside down, as the other player does theirs. The sun is low across the glen from +v and
+//! each animal's long shadow falls toward −v on the ground both share: the same skeleton laid flat in deep
+//! violet, its legs walking in it (`Look::Shadow`). One skeleton for a stag (the swollen dark neck of the
+//! rut, a royal's antlers) and for a hind (no antlers, the big ears), standing, walking, galloping or lying.
 
 use crate::pastel::{
     Body, Chalk, Rgb, ANTLER, ANTLER_DARK, COAT, COAT_LIT, HEAD, HIND, MANE, RUMP, SHADOW,
 };
 use std::f64::consts::TAU;
 
-/// How far a point's height leans it across the drawing (v per metre up): the hill's view.
-pub const OBL: f64 = 1.0;
-/// How much of an animal's breadth (its depth from the hill) is seen.
-const DEPTH: f64 = 0.4;
+/// How far a point's height leans it toward the middle (u per metre up): the player's view from behind.
+pub const OBL: f64 = 0.85;
+/// How much of an animal's depth (along the line from its player) is seen.
+const DEPTH: f64 = 0.6;
+/// How far round the player's view is turned from straight behind (radians): enough to see a flank.
+const AZ: f64 = 0.62;
+/// How far to the player's right an animal is drawn (m), so that two stags facing each other, each
+/// turned so for its own player, meet head to head in the middle.
+const LEAN: f64 = 0.62;
 /// Where a point's shadow falls (v, u per metre up): the low sun from +v, behind the deer as the hill
 /// sees them, so their shadows reach out toward it.
 pub const SUN: [f64; 2] = [-0.6, 0.1];
 
-/// Where a stag is drawn across the glen from where it stands (v, m): standing tall in the hill's view,
-/// it is moved over so the stag and its shadow together sit in the middle.
-pub const SHIFT: f64 = -0.95;
+/// Where a point near a stag standing at `o`, `h` up, is drawn for the player `vd` (+1 bottom, −1 top):
+/// its breath, the turf it flings (`Sk::cam`).
+pub fn seen_by(o: [f64; 2], g: [f64; 2], h: f64, vd: f64) -> [f64; 2] {
+    seen(o, g, h, vd, LEAN)
+}
+
+fn seen(o: [f64; 2], g: [f64; 2], h: f64, vd: f64, lean: f64) -> [f64; 2] {
+    let (dx, dy) = ((g[0] - o[0]) * vd, (g[1] - o[1]) * vd);
+    let (sa, ca) = AZ.sin_cos();
+    let x = dx * ca - dy * sa + lean;
+    let y = (dx * sa + dy * ca) * DEPTH + OBL * h;
+    [o[0] + vd * x, o[1] + vd * y]
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Look {
@@ -42,7 +59,7 @@ pub const STAG: Kind = Kind {
     stag: true,
 };
 pub const HINDK: Kind = Kind {
-    scale: 0.82,
+    scale: 0.9,
     coat: HIND,
     stag: false,
 };
@@ -65,6 +82,8 @@ pub struct Stance {
     pub alpha: f32,
     /// its player's chalk, rubbed round it as a glow
     pub mine: Option<Rgb>,
+    /// whose eyes it is drawn for: +1 the bottom player's (stag 0's), −1 the top's
+    pub view: f64,
 }
 
 /// A point of the animal: body frame (x right, y forward, h up), metres before its scale.
@@ -80,6 +99,8 @@ struct Sk<'a> {
     hb: f64,
     poll: P3,
     a: f32,
+    /// +1 seen from the bottom player's end, −1 from the top's
+    vd: f64,
 }
 
 impl Sk<'_> {
@@ -88,12 +109,17 @@ impl Sk<'_> {
         let g = self.b.at(q[0] * s, q[1] * s);
         let h = q[2] * s;
         match self.look {
-            Look::Shadow => [g[0] + SUN[0] * h, g[1] + SUN[1] * h],
-            Look::Figure => {
-                let o = self.b.origin();
-                [o[0] + (g[0] - o[0]) * DEPTH + OBL * h, g[1]]
-            }
+            Look::Shadow => self.cam([g[0] + SUN[0] * h, g[1] + SUN[1] * h], 0.0),
+            Look::Figure => self.cam(g, h),
         }
+    }
+
+    /// The player's camera: a point on the ground near the animal (v, u) and `h` up, on the drawing. In
+    /// the player's own frame (x to their right, y toward the middle) the view is turned `AZ` round, from
+    /// behind and a little to the side, the depth foreshortened and the height leaning toward the middle.
+    fn cam(&self, g: [f64; 2], h: f64) -> [f64; 2] {
+        let lean = if self.k.stag { LEAN } else { 0.0 };
+        seen(self.b.origin(), g, h, self.vd, lean)
     }
 
     /// A point in the head's frame (relative to the poll), turned by the head's pitch.
@@ -104,6 +130,15 @@ impl Sk<'_> {
             self.poll[1] + y * c + h * s,
             self.poll[2] - y * s + h * c,
         ]
+    }
+
+    /// How near a point of the body frame (x, y) is to the viewer (m; + nearer).
+    fn near(&self, x: f64, y: f64) -> f64 {
+        let g = self.b.at(x, y);
+        let o = self.b.origin();
+        let (dx, dy) = ((g[0] - o[0]) * self.vd, (g[1] - o[1]) * self.vd);
+        let (sa, ca) = AZ.sin_cos();
+        -(dx * sa + dy * ca)
     }
 
     fn col(&self, c: Rgb) -> Rgb {
@@ -161,6 +196,7 @@ pub fn deer(c: &mut Chalk, k: &Kind, s: &Stance) {
         hb,
         poll,
         a: s.alpha,
+        vd: if s.view < 0.0 { -1.0 } else { 1.0 },
     };
     skeleton(c, &sk, s);
     sk.look = Look::Figure;
@@ -172,23 +208,55 @@ pub fn deer(c: &mut Chalk, k: &Kind, s: &Stance) {
 
 fn skeleton(c: &mut Chalk, sk: &Sk, s: &Stance) {
     let lie = s.lie.clamp(0.0, 1.0);
-    // the legs on the far side first, then the body, then the near ones (the viewer is up the hill at −v)
-    let near_sign = if sk.b.right_v() > 0.0 { -1.0 } else { 1.0 };
+    // what is further from the viewer first: the far legs, the body, the near legs, the neck and head;
+    // the antler on the far side of the head behind it, the near one over it
     if lie < 0.6 {
-        legs(c, sk, s, -near_sign);
+        legs(c, sk, s, false);
     }
     body(c, sk, s);
     if lie < 0.6 {
-        legs(c, sk, s, near_sign);
+        legs(c, sk, s, true);
+    } else {
+        folded(c, sk);
     }
     neck(c, sk);
-    if sk.k.stag {
-        antlers(c, sk, -near_sign, false);
+    let near_x = if sk.near(1.0, 0.0) > 0.0 { 1.0 } else { -1.0 };
+    // facing away, both antlers rise clear over the back of the head
+    let away = sk.near(0.0, 1.0) < -0.7;
+    if sk.k.stag && !away {
+        antlers(c, sk, -near_x, false);
     }
-    head(c, sk, s, near_sign);
+    head(c, sk, s, near_x);
     if sk.k.stag {
-        antlers(c, sk, near_sign, true);
+        if away {
+            antlers(c, sk, -near_x, true);
+        }
+        antlers(c, sk, near_x, true);
     }
+}
+
+/// A lying deer's legs folded under it: a knee showing at the chest, a hock at the haunch.
+fn folded(c: &mut Chalk, sk: &Sk) {
+    let hb = sk.hb;
+    let side = if sk.near(1.0, 0.0) > 0.0 { 1.0 } else { -1.0 };
+    let x = side * 0.2;
+    sk.line(
+        c,
+        [x, 0.42, hb - 0.12],
+        [x, 0.62, hb - 0.3],
+        0.1,
+        sk.k.coat,
+        1.6,
+    );
+    sk.rub(c, [x, 0.64, hb - 0.32], 0.05, MANE, 1.4);
+    sk.line(
+        c,
+        [x, -0.5, hb - 0.05],
+        [x, -0.72, hb - 0.3],
+        0.13,
+        sk.k.coat,
+        1.6,
+    );
 }
 
 /// The player's chalk rubbed round the animal: a glow on the card that says whose it is.
@@ -201,30 +269,50 @@ fn glow(c: &mut Chalk, sk: &Sk, m: Rgb) {
     sk.rub(c, sk.poll, 0.3, m, 0.6);
 }
 
-fn legs(c: &mut Chalk, sk: &Sk, s: &Stance, side: f64) {
+/// Faster than this (m/s) a deer gallops: fore and hind legs in pairs, reaching out and gathered in.
+const GALLOP: f64 = 2.6;
+
+/// The four legs, those nearer the viewer than the body's middle (`near`) or further.
+fn legs(c: &mut Chalk, sk: &Sk, s: &Stance, near: bool) {
     let hb = sk.hb;
-    let run = (s.speed / 3.0).min(1.0);
-    for (y, ph, fore) in [(0.4, 0.0, true), (-0.6, 0.5, false)] {
-        let ph = ph + if side > 0.0 { 0.25 } else { 0.0 };
-        let sw = (TAU * (s.gait + ph)).sin() * run;
-        let lift = (TAU * (s.gait + ph)).cos().max(0.0) * run * 0.25;
-        let x = side * 0.15;
-        // the far legs stand a little apart from the near ones, so all four show
-        let y = y + if side * sk.b.right_v() > 0.0 {
-            0.12
-        } else {
-            0.0
-        };
-        let top = [x, y, hb - 0.2];
-        let knee = [
-            x,
-            y + sw * 0.18 + if fore { 0.02 } else { -0.1 },
-            (hb - 0.25) * 0.5 + lift,
-        ];
-        let hoof = [x, y + sw * 0.42, lift * 0.6];
-        sk.line(c, top, knee, 0.17, sk.k.coat, 1.8);
-        sk.line(c, knee, hoof, 0.1, mix(sk.k.coat, MANE, 0.6), 1.8);
-        sk.rub(c, hoof, 0.05, MANE, 1.4);
+    let gallop = s.speed > GALLOP;
+    let run = (s.speed / 2.4).min(1.0);
+    // a gallop drawn on its four clear poses (gathered, pushing off, flying, landing): between them the
+    // chain of mixes would blur a stride into a tangle
+    let gait = if gallop {
+        (s.gait * 4.0).round() / 4.0
+    } else {
+        s.gait
+    };
+    for (y, fore) in [(0.4, true), (-0.6, false)] {
+        for side in [-1.0, 1.0] {
+            let x = side * 0.16;
+            if (sk.near(x, y) >= 0.0) != near {
+                continue;
+            }
+            let ph = if gallop {
+                (if fore { 0.0 } else { 0.5 }) + if side > 0.0 { 0.06 } else { 0.0 }
+            } else {
+                (if fore { 0.0 } else { 0.5 }) + if side > 0.0 { 0.25 } else { 0.0 }
+            };
+            let a = TAU * (gait + ph);
+            let (sw, up) = (a.sin(), a.cos().max(0.0));
+            let (reach, lift) = if gallop { (0.62, 0.42) } else { (0.42, 0.25) };
+            let sw = sw * run;
+            let lift = up * run * lift;
+            let top = [x, y, hb - 0.2];
+            // a lifted foreleg folds its knee forward and its hoof back; a hind leg its hock back
+            let fold = if fore { 0.18 } else { -0.18 } * lift / 0.42;
+            let knee = [
+                x,
+                y + sw * reach * 0.45 + if fore { 0.02 } else { -0.1 } + fold,
+                (hb - 0.25) * 0.5 + lift,
+            ];
+            let hoof = [x, y + sw * reach - fold * 0.5, lift * 0.5];
+            sk.line(c, top, knee, 0.17, sk.k.coat, 1.8);
+            sk.line(c, knee, hoof, 0.1, mix(sk.k.coat, MANE, 0.6), 1.8);
+            sk.rub(c, hoof, 0.05, MANE, 1.4);
+        }
     }
 }
 
@@ -296,36 +384,37 @@ fn neck(c: &mut Chalk, sk: &Sk) {
 
 fn head(c: &mut Chalk, sk: &Sk, s: &Stance, near: f64) {
     let poll = sk.poll;
+    let away = sk.near(0.0, 1.0) < -0.7;
     let muzzle = sk.head(0.0, 0.6, -0.3);
     let cheek = sk.head(0.0, 0.22, -0.13);
     let col = if sk.k.stag { HEAD } else { sk.k.coat };
-    // the ears, back and out from the poll; a hind's are big
-    let ear = if sk.k.stag { 0.24 } else { 0.34 };
-    for side in [-near, near] {
-        let tip = sk.head(side * ear * 0.8, -0.1, ear * 0.7);
-        sk.line(
-            c,
-            sk.head(side * 0.05, 0.0, 0.02),
-            tip,
-            ear * 0.45,
-            col,
-            1.6,
-        );
-        if sk.look == Look::Figure {
-            sk.line(
-                c,
-                sk.head(side * 0.06, 0.0, 0.03),
-                lerp3(sk.head(side * 0.06, 0.0, 0.03), tip, 0.75),
-                ear * 0.18,
-                RUMP,
-                0.8,
-            );
+    let figure = sk.look == Look::Figure;
+    // facing away, the face is beyond the back of the head: drawn first, under it
+    if away {
+        sk.line(c, cheek, muzzle, 0.22, col, 1.8);
+        if figure {
+            sk.rub(c, muzzle, 0.08, MANE, 1.4);
         }
     }
     sk.rub(c, sk.head(0.0, 0.08, -0.06), 0.17, col, 1.8);
-    sk.line(c, cheek, muzzle, 0.22, col, 1.8);
     sk.line(c, poll, cheek, 0.3, col, 1.8);
-    if sk.look == Look::Shadow {
+    if !away {
+        sk.line(c, cheek, muzzle, 0.22, col, 1.8);
+    }
+    // the ears, back and out from the poll; a hind's are big, rimmed dark, pale inside
+    let ear = if sk.k.stag { 0.24 } else { 0.4 };
+    for side in [-near, near] {
+        let base = sk.head(side * 0.06, 0.0, 0.03);
+        let tip = sk.head(side * ear * 0.85, -0.1, ear * 0.75);
+        if figure && !sk.k.stag {
+            sk.line(c, base, tip, ear * 0.62, MANE, 1.4);
+        }
+        sk.line(c, base, tip, ear * 0.45, col, 1.7);
+        if figure {
+            sk.line(c, base, lerp3(base, tip, 0.75), ear * 0.2, RUMP, 1.0);
+        }
+    }
+    if !figure || away {
         return;
     }
     // the open mouth of a roar, the dark muzzle, the eye
@@ -343,7 +432,11 @@ fn head(c: &mut Chalk, sk: &Sk, s: &Stance, near: f64) {
         COAT_LIT,
         0.8,
     );
-    sk.rub(c, sk.head(near * 0.08, 0.16, -0.02), 0.045, MANE, 2.0);
+    for side in [-1.0, 1.0] {
+        if sk.near(side, 0.0) > -0.5 {
+            sk.rub(c, sk.head(side * 0.1, 0.16, -0.02), 0.05, MANE, 2.0);
+        }
+    }
 }
 
 /// One antler of a royal (twelve points): the beam rising and sweeping back from the head, brow, bez and

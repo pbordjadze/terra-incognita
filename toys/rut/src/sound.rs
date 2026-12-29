@@ -37,9 +37,18 @@ pub enum Hit {
     Clash {
         hard: f32,
     },
+    /// A heave in the lock: a grunt and the antlers' clatter.
     Shove {
         i: usize,
         hard: f32,
+    },
+    /// A roar cut off: a broken cough.
+    Choke {
+        i: usize,
+    },
+    /// Hooves slipping in the lock: a scrape and a knock.
+    Slip {
+        i: usize,
     },
     Point {
         i: usize,
@@ -98,6 +107,16 @@ struct Sax {
 }
 
 impl Sax {
+    /// A short bark from the same reed: a grunt as it heaves, or a cough as a roar breaks.
+    fn bark(&mut self, hz: f32, len: f32, amp: f32, pan: f32) {
+        self.on = true;
+        self.t = 0.0;
+        self.len = len;
+        self.hz = hz;
+        self.amp = amp;
+        self.pan = pan;
+    }
+
     fn start(&mut self, hz: f32, strength: f32, pan: f32) {
         self.on = true;
         self.t = 0.0;
@@ -232,6 +251,46 @@ impl Voice {
         }
     }
 
+    /// The lock's sounds: a heave's grunt and clatter, a choked roar, slipping hooves.
+    fn play_lock(&mut self, h: Hit) {
+        let side = |i: usize| if i == 0 { -0.35 } else { 0.35 };
+        match h {
+            Hit::Shove { i, hard } => {
+                // a grunt from deep in the chest, and the antlers clattering as they grind
+                let hz = if i == 0 { 77.8 } else { 103.8 };
+                self.sax[i.min(1)].bark(hz, 0.22 + 0.12 * hard, 0.25 + 0.35 * hard, side(i));
+                for k in 0..3 {
+                    let r = self.noise.uniform();
+                    self.card(Card {
+                        hz: 800.0 + 700.0 * r,
+                        frames: 1.0,
+                        amp: (0.03 + 0.06 * hard) * (1.0 - 0.25 * k as f32),
+                        hard: true,
+                        pan: side(i) * 0.5 + (r - 0.5) * 0.3,
+                        after: k as f32 * (1.0 + (r * 2.0).floor()),
+                    });
+                }
+            }
+            Hit::Choke { i } => {
+                let hz = if i == 0 { 92.0 } else { 123.0 };
+                self.sax[i.min(1)].bark(hz, 0.16, 0.3, side(i));
+            }
+            Hit::Slip { i } => {
+                for (k, hz) in [52.0f32, 46.0].iter().enumerate() {
+                    self.card(Card {
+                        hz: *hz,
+                        frames: 2.0,
+                        amp: 0.12,
+                        hard: true,
+                        pan: side(i),
+                        after: k as f32 * 2.0,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
     fn play(&mut self, h: Hit) {
         let side = |i: usize| if i == 0 { -0.35 } else { 0.35 };
         match h {
@@ -269,17 +328,7 @@ impl Voice {
                     });
                 }
             }
-            Hit::Shove { i, hard } => {
-                let r = self.noise.uniform();
-                self.card(Card {
-                    hz: 900.0 + 500.0 * r,
-                    frames: 1.0,
-                    amp: 0.05 * hard,
-                    hard: true,
-                    pan: side(i),
-                    after: 0.0,
-                });
-            }
+            Hit::Shove { .. } | Hit::Choke { .. } | Hit::Slip { .. } => self.play_lock(h),
             Hit::Point { i } => {
                 let base = if i == 0 { 233.1 } else { 311.1 };
                 for (k, st) in [0.0f32, 4.0, 7.0, 12.0].iter().enumerate() {

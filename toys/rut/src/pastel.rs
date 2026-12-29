@@ -72,6 +72,8 @@ const BRACKEN: Rgb = [0.80, 0.44, 0.18];
 const PEAT: Rgb = [0.24, 0.16, 0.24];
 const SKY_WATER: Rgb = [0.86, 0.90, 1.0];
 const STONE: Rgb = [0.70, 0.68, 0.72];
+/// Grass pressed flat where a hind has lain: a pale, dry, chalky straw.
+const DRY_GRASS: Rgb = [0.93, 0.88, 0.72];
 pub(crate) const COAT: Rgb = [0.50, 0.22, 0.12];
 pub(crate) const HEAD: Rgb = [0.74, 0.58, 0.44];
 pub(crate) const COAT_LIT: Rgb = [0.98, 0.62, 0.32];
@@ -108,10 +110,6 @@ impl Body {
             f: [s, c],
             r: [c, -s],
         }
-    }
-    /// How far its right side lies toward +v (which flank the hill sees).
-    pub fn right_v(&self) -> f64 {
-        self.r[0]
     }
     pub fn origin(&self) -> [f64; 2] {
         self.o
@@ -386,9 +384,10 @@ pub struct Pose {
 }
 
 /// A stag in the low sun, with its long shadow and its player's glow (`deer.rs`).
-pub fn stag(c: &mut Chalk, s: &Stag, pose: Pose, mine: Rgb) {
+pub fn stag(c: &mut Chalk, s: &Stag, pose: Pose, mine: Rgb, view: f64) {
     let st = deer::Stance {
-        at: [s.at[0] + deer::SHIFT, s.at[1]],
+        at: s.at,
+        view,
         heading: s.heading,
         gait: s.gait,
         speed: s.speed,
@@ -403,17 +402,17 @@ pub fn stag(c: &mut Chalk, s: &Stag, pose: Pose, mine: Rgb) {
 }
 
 /// A puff of breath on the cold air.
-pub fn puff(c: &mut Chalk, p: &Puff) {
+pub fn puff(c: &mut Chalk, p: &Puff, view: f64, stag: [f64; 2]) {
     if p.size <= 0.0 {
         return;
     }
     let k = (p.age / 2.4).clamp(0.0, 1.0);
     let r = p.size * (0.16 + 0.45 * k.sqrt());
     let a = ((1.0 - k) * (1.0 - k) * 1.1) as f32;
-    // breathed out at the mouth's height, it rises as it drifts (the hill's view leans it toward +v)
-    let lean = deer::SHIFT + deer::OBL * (1.45 + 0.6 * k);
+    // breathed out at the mouth's height, it rises as it drifts (its player's view leans it toward the
+    // middle)
     let p = &Puff {
-        at: [p.at[0] + lean, p.at[1]],
+        at: deer::seen_by(stag, p.at, 1.45 + 0.6 * k, view),
         ..*p
     };
     // a breath is a few wisps, curling apart as they rise and thin
@@ -432,18 +431,27 @@ pub fn puff(c: &mut Chalk, p: &Puff) {
     }
 }
 
-/// A hind's bed in the heather, ringed in its player's chalk (a round still to win), and the hind on it
-/// or walking to it (a round won).
+/// A hind's bed in the heather: grass pressed flat and pale, rubbed in with the side of a light chalk
+/// and touched with its player's colour (a round still to win), and the hind on it or walking to it (a
+/// round won).
 pub fn hind(c: &mut Chalk, bed: [f64; 2], mine: Rgb, hind: Option<&deer::Stance>) {
-    let b = Body::new(bed, std::f64::consts::FRAC_PI_2);
-    c.rub([bed[0], bed[1] - 0.25], 0.4, PEAT, 0.5);
-    c.rub([bed[0], bed[1] + 0.25], 0.4, PEAT, 0.5);
-    for k in 0..10 {
-        let t = k as f64 / 10.0 * std::f64::consts::TAU;
-        let p = b.at(t.cos() * 0.64, t.sin() * 0.36);
-        let q = b.at((t + 0.66).cos() * 0.64, (t + 0.66).sin() * 0.36);
-        c.stroke(p, q, 0.09, mine, 1.4);
+    let pale = mixc(DRY_GRASS, mine, 0.25);
+    for k in 0..7 {
+        let t = k as f64 / 7.0 * std::f64::consts::TAU;
+        let q = [bed[0] + t.cos() * 0.42, bed[1] + t.sin() * 0.16];
+        c.rub(q, 0.26, pale, 0.55);
     }
+    // the flattened stems, laid round the way she turned before lying down
+    for k in 0..9 {
+        let t = k as f64 / 9.0 * std::f64::consts::TAU;
+        let p = [bed[0] + t.cos() * 0.58, bed[1] + t.sin() * 0.24];
+        let q = [
+            bed[0] + (t + 0.5).cos() * 0.6,
+            bed[1] + (t + 0.5).sin() * 0.25,
+        ];
+        c.stroke(p, q, 0.05, mixc(pale, [1.0, 1.0, 0.95], 0.4), 0.9);
+    }
+    c.rub(bed, 0.2, mixc(pale, mine, 0.35), 0.5);
     if let Some(s) = hind {
         deer::deer(c, &deer::HINDK, s);
     }

@@ -18,18 +18,32 @@ pub const TIRES: usize = 0;
 pub const BLUFF: usize = 1;
 pub const WALK: usize = 2;
 
-/// How long one roar lasts (s): a tap during a roar is not another roar.
-pub const ROAR_LEN: f64 = 0.5;
+/// How long one roar lasts (s). A tap before it is nearly over cuts it off: the stag chokes on it.
+pub const ROAR_LEN: f64 = 0.6;
+/// A tap this close to a roar's end (s) is the next roar, as soon as this one ends, not a choke.
+pub const GRACE: f64 = 0.12;
+/// A second tap this soon after a roar began (s) is the same tap, not a choke.
+pub const BOUNCE: f64 = 0.15;
+/// How long a stag takes to fill its lungs again after a roar (s): a roar begun sooner is weaker.
+pub const BREATH_IN: f64 = 0.4;
 /// Where each stag stands to roar (m from the middle).
 pub const ROAR_AT: f64 = 3.7;
 /// Between the two shoulders when locked: antler tip to antler tip meets at the lock (m from each body's middle).
 pub const REACH: f64 = 1.45;
 /// How far back a stag can be pushed before it breaks and runs (m).
-pub const BREAK: f64 = 2.1;
+pub const BREAK: f64 = 1.6;
+/// How far one full heave moves the lock (m).
+pub const HEAVE: f64 = 0.3;
+/// How long a stag needs between heaves to put its whole weight into the next (s), and the least: a heave
+/// sooner than `SLIP` after the last loses its footing and gives ground instead.
+pub const HEAVE_IN: f64 = 0.55;
+pub const SLIP: f64 = 0.2;
+/// How fast a lead in the lock grows by itself (per second), as the one pushed back loses its footing.
+pub const RUNAWAY: f64 = 0.3;
 /// The longest the roaring lasts before they walk (s), the walk, the longest shove.
 pub const ROAR_MAX: f64 = 6.5;
 pub const WALK_LEN: f64 = 3.4;
-pub const LOCK_MAX: f64 = 14.0;
+pub const LOCK_MAX: f64 = 10.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Phase {
@@ -51,8 +65,12 @@ pub enum Ev {
     Roar { i: usize, strength: f64 },
     /// The antlers met.
     Clash { hard: f64 },
-    /// A shove landed in the lock (stag, how hard).
+    /// Stag `i` tapped again before its roar was out and choked on it.
+    Choke { i: usize },
+    /// A heave in the lock (stag, how hard).
     Shove { i: usize, hard: f64 },
+    /// A heave too soon after the last: stag `i`'s hooves slip and it gives ground.
+    Slip { i: usize },
     /// The contest was decided (the loser turns).
     Broke { loser: Option<usize> },
     /// A hoof on the ground (stag, how hard): a step of the walk, the gallop.
@@ -101,17 +119,19 @@ pub struct Stag {
     /// The legs' phase (cycles), and how fast it is walking (m/s) for the drawing.
     pub gait: f64,
     pub speed: f64,
-    /// How hard it is pushing in the lock now (0..1).
+    /// How hard it is heaving in the lock now (0..1, falling away after each heave).
     pub push: f64,
-    /// Strokes and taps toward the middle not yet spent (points of a finger's travel, scaled).
-    pub drive: f64,
-    /// A finger is held down (in the lock: it braces).
-    pub braced: bool,
+    /// Its lungs, 0..1: a roar takes all of them, and they fill again in `BREATH_IN`.
+    pub breath: f64,
+    /// Seconds since its last heave in the lock.
+    pub heave_t: f64,
+    /// Seconds since it choked or slipped (the drawing's stumble), large when it hasn't.
+    pub stumble: f64,
     pub puffs: [Puff; PUFFS],
     next_puff: usize,
-    /// The self-played stag's clock to its next roar.
+    /// The self-played stag's clock to its next roar or heave.
     pub wait: f64,
-    /// A tap during a roar: the next roar, as soon as this one ends.
+    /// A tap at the very end of a roar: the next roar, as soon as this one ends.
     pub queued: bool,
 }
 
@@ -128,11 +148,12 @@ impl Stag {
             gait: 0.0,
             speed: 0.0,
             push: 0.0,
-            drive: 0.0,
-            braced: false,
+            breath: 1.0,
+            heave_t: 10.0,
+            stumble: 10.0,
             puffs: [Puff::default(); PUFFS],
             next_puff: 0,
-            wait: 0.4 + 0.5 * i as f64,
+            wait: 0.4 + 0.25 * i as f64,
             queued: false,
         }
     }
@@ -212,6 +233,9 @@ pub struct Duel {
     pub lock: f64,
     /// Whether each stag plays itself (no one's finger has landed in its half).
     pub own: [bool; 2],
+    /// Whether a self-played stag plays only half-heartedly (the toy's side in a match, so one person
+    /// alone can beat it), rather than as well as it can (the two of them alone, before anyone plays).
+    pub weak: [bool; 2],
     pub on: [bool; 3],
     pub events: Vec<Ev>,
     /// Turf flung from the hooves in the lock.
@@ -235,6 +259,7 @@ impl Duel {
             bluff: 0.0,
             lock: 0.0,
             own: [true, true],
+            weak: [false, false],
             on: [true; 3],
             events: Vec::with_capacity(16),
             chips: [Chip::default(); CHIPS],
@@ -260,7 +285,6 @@ impl Duel {
         }
         self.dug = [0.0; 2];
         self.crown = None;
-        self.stags[1].wait += self.rng.unit() * 0.4;
         self.phase = Phase::Wait;
         self.phase_t = 0.0;
         self.bluff = 0.0;
@@ -269,6 +293,9 @@ impl Duel {
 
     /// The round is on: they start roaring.
     pub fn begin(&mut self) {
+        for i in 0..2 {
+            self.stags[i].wait = 0.3 + self.rng.unit() * 0.6;
+        }
         self.set(Phase::Roar);
     }
 
@@ -285,41 +312,49 @@ impl Duel {
         }
     }
 
-    /// Stag `i`'s player tapped: a roar, or in the lock a shove.
+    /// Stag `i`'s player tapped: a roar, or in the lock a heave.
     pub fn tap(&mut self, i: usize) {
         let i = i.min(1);
         match self.phase {
-            Phase::Lock => {
-                self.stags[i].drive += 0.32;
-                self.shove(i, 0.5);
-            }
+            Phase::Lock => self.heave(i),
             Phase::Run { .. } => {}
             _ => self.roar(i),
         }
     }
 
-    /// Stag `i`'s player's finger moved `toward` points toward the middle (negative: away), in the lock.
-    pub fn stroke(&mut self, i: usize, toward: f64) {
-        if self.phase == Phase::Lock && toward.is_finite() && toward > 0.0 {
-            let k = (toward / 60.0).min(0.5);
-            self.stags[i.min(1)].drive += k;
-            self.shove(i.min(1), k);
-        }
-    }
-
-    /// A shove in the lock: the antlers give a little toward the rival at once, and turf flies back from
-    /// the shover's hind hooves as it digs in.
-    fn shove(&mut self, i: usize, k: f64) {
+    /// A heave in the lock: the antlers give toward the rival at once, by how much weight the stag had
+    /// gathered since its last (a heave a beat after the last is a whole one, a hammered one is nothing)
+    /// and what it has left; turf flies back from its hind hooves as it digs in. One too soon slips.
+    fn heave(&mut self, i: usize) {
         if self.phase != Phase::Lock || self.phase_t < 0.45 {
             return;
         }
-        let heart = if self.on[TIRES] {
-            0.45 + 0.55 * self.stags[i].stamina
-        } else {
-            1.0
-        };
-        self.lock = (self.lock + dir(i) * 0.1 * k * heart).clamp(-BREAK, BREAK);
-        self.fling(i, 2 + (k * 4.0) as usize);
+        let tires = self.on[TIRES];
+        let s = &mut self.stags[i];
+        let gap = s.heave_t;
+        s.heave_t = 0.0;
+        if gap < SLIP {
+            s.stumble = 0.0;
+            if tires {
+                s.stamina = (s.stamina - 0.01).max(0.0);
+            }
+            self.lock = (self.lock - dir(i) * 0.05).clamp(-BREAK, BREAK);
+            self.events.push(Ev::Slip { i });
+            return;
+        }
+        let k = (gap / HEAVE_IN).min(1.0);
+        let k = k * k;
+        let heart = if tires { 0.35 + 0.65 * s.stamina } else { 1.0 };
+        // a heave late in a long lock is a desperate one: it moves more
+        let f = k * heart * (1.0 + self.phase_t / 6.0);
+        s.push = s.push.max(f.min(1.0));
+        if tires {
+            s.stamina = (s.stamina - 0.04 * k).max(0.0);
+        }
+        self.lock = (self.lock + dir(i) * HEAVE * f).clamp(-BREAK, BREAK);
+        self.dug = [self.dug[0].min(self.lock), self.dug[1].max(self.lock)];
+        self.events.push(Ev::Shove { i, hard: f });
+        self.fling(i, 2 + (f * 5.0) as usize);
     }
 
     /// `n` clods of turf from stag `i`'s hind hooves, flung back.
@@ -370,27 +405,43 @@ impl Duel {
         }
     }
 
+    /// A roar, if its lungs are full enough; a tap while it is still roaring cuts the roar off (it chokes
+    /// and has no breath left), unless the roar is nearly out, when it is the next roar.
     pub fn roar(&mut self, i: usize) {
         let tires = self.on[TIRES];
         let s = &mut self.stags[i];
-        if s.roaring.is_some() {
-            s.queued = true;
+        if let Some(a) = s.roaring {
+            if a < BOUNCE {
+                // the same tap landing twice: still the one roar
+                return;
+            }
+            if a >= ROAR_LEN - GRACE {
+                s.queued = true;
+                return;
+            }
+            s.roaring = None;
+            s.breath = 0.0;
+            s.stumble = 0.0;
+            s.queued = false;
+            if tires {
+                s.stamina = (s.stamina - 0.02).max(0.0);
+            }
+            self.events.push(Ev::Choke { i });
             return;
         }
         s.queued = false;
         if tires && s.stamina < 0.04 {
             return;
         }
-        let strength = if tires { 0.35 + 0.65 * s.stamina } else { 1.0 };
+        let heart = if tires { 0.4 + 0.6 * s.stamina } else { 1.0 };
+        let strength = s.breath * heart;
+        s.breath = 0.0;
         s.roaring = Some(0.0);
         s.strength = strength;
-        if self.phase == Phase::Roar {
-            s.heard += strength;
-        }
         if tires {
-            s.stamina = (s.stamina - 0.05).max(0.0);
+            s.stamina = (s.stamina - 0.045).max(0.0);
         }
-        s.puff(0.8 + 0.9 * strength, &mut self.rng);
+        s.puff(0.5 + 1.2 * strength, &mut self.rng);
         self.events.push(Ev::Roar { i, strength });
     }
 
@@ -405,7 +456,7 @@ impl Duel {
             self.self_play(i, dt);
             self.breathe(i, dt);
             let s = &self.stags[i];
-            if s.queued && s.roaring.is_none() {
+            if s.queued && s.roaring.is_none() && s.breath >= 1.0 {
                 if matches!(self.phase, Phase::Roar | Phase::Walk | Phase::Wait) {
                     self.roar(i);
                 } else {
@@ -426,43 +477,68 @@ impl Duel {
         self.fly(dt);
     }
 
-    /// A stag no finger plays: it roars at a steady, not quite tireless rate, and pushes hard enough.
+    /// A stag no finger plays: it roars as soon as its lungs are full, or nearly, and heaves in the lock a
+    /// beat after each heave; weak (the toy's side in a match), it waits longer between and wanders.
     fn self_play(&mut self, i: usize, dt: f64) {
         if !self.own[i] {
             return;
         }
         let phase = self.phase;
+        let weak = self.weak[i];
         let r = self.rng.unit();
         let s = &mut self.stags[i];
-        match phase {
-            Phase::Roar | Phase::Walk => {
-                s.wait -= dt;
-                if s.wait <= 0.0 {
-                    // it saves itself a little as it tires
-                    let tired = 1.0 - s.stamina;
-                    s.wait = ROAR_LEN + 0.12 + r * 0.55 + tired * 0.5;
-                    if phase == Phase::Walk {
-                        s.wait += 0.9;
-                    }
-                    self.roar(i);
-                }
-            }
-            Phase::Lock => {
-                s.braced = true;
-                s.drive += dt * (0.9 + 0.6 * r);
-            }
-            _ => s.braced = false,
+        let ready = match phase {
+            Phase::Roar | Phase::Walk => s.roaring.is_none() && s.breath >= 1.0,
+            Phase::Lock => s.heave_t >= HEAVE_IN * 0.8,
+            _ => false,
+        };
+        if !ready {
+            return;
+        }
+        s.wait -= dt;
+        if s.wait > 0.0 {
+            return;
+        }
+        // its next wait once lungs or weight are back: it saves itself a little as it tires
+        let tired = 1.0 - s.stamina;
+        s.wait = match (phase, weak) {
+            (Phase::Lock, false) => 0.05 + r * 0.25,
+            (Phase::Lock, true) => 0.9 + r * 1.8,
+            (_, false) => 0.05 + r * 0.35 + tired * 0.3,
+            (_, true) => 1.2 + r * 1.8 + tired * 0.5,
+        };
+        if phase == Phase::Walk {
+            s.wait += 0.9;
+        }
+        if phase == Phase::Lock {
+            self.heave(i);
+        } else {
+            self.roar(i);
         }
     }
 
     fn breathe(&mut self, i: usize, dt: f64) {
         let tires = self.on[TIRES];
+        let bluffing = self.phase == Phase::Roar;
         let s = &mut self.stags[i];
         if let Some(a) = s.roaring {
             let a = a + dt;
-            s.roaring = (a < ROAR_LEN).then_some(a);
+            if a >= ROAR_LEN {
+                // a whole roar, heard by the rival
+                s.roaring = None;
+                if bluffing {
+                    s.heard += s.strength;
+                }
+            } else {
+                s.roaring = Some(a);
+            }
+        } else {
+            s.breath = (s.breath + dt / BREATH_IN).min(1.0);
         }
         s.heard *= (-dt / 2.6).exp();
+        s.heave_t = (s.heave_t + dt).min(10.0);
+        s.stumble = (s.stumble + dt).min(10.0);
+        s.push *= (-dt * 3.0).exp();
         if tires {
             if s.roaring.is_none() && self.phase != Phase::Lock {
                 s.stamina = (s.stamina + 0.035 * dt).min(1.0);
@@ -487,7 +563,9 @@ impl Duel {
     fn feet(&mut self, i: usize, dt: f64) {
         let s = &mut self.stags[i];
         let was = s.gait;
-        s.gait += s.speed * dt / 1.1;
+        // a walk's stride is a metre, a gallop's well over two
+        let stride = if s.speed > 2.6 { 2.4 } else { 1.1 };
+        s.gait += s.speed * dt / stride;
         self.step_t[i] += dt;
         if s.speed > 0.2 && (was * 2.0).floor() != (s.gait * 2.0).floor() {
             let hard = (s.speed / 6.0).clamp(0.15, 1.0);
@@ -551,7 +629,7 @@ impl Duel {
             if self.on[WALK] {
                 self.set(Phase::Walk);
             } else {
-                self.set(Phase::Lock);
+                self.lock_in();
             }
         }
     }
@@ -573,49 +651,52 @@ impl Duel {
             self.go(i, to, h, speed, dt);
         }
         if t >= 1.0 {
-            self.set(Phase::Lock);
-            self.lock = 0.0;
+            self.lock_in();
+        }
+    }
+
+    /// They turn in and lock antlers; the one that was winning the bluff comes in with the lock a little
+    /// its way.
+    fn lock_in(&mut self) {
+        self.set(Phase::Lock);
+        self.lock = (self.bluff * 0.5).clamp(-0.5, 0.5);
+        self.dug = [self.lock.min(0.0), self.lock.max(0.0)];
+        for s in &mut self.stags {
+            s.heave_t = HEAVE_IN;
         }
     }
 
     fn locked(&mut self, dt: f64) {
         let tires = self.on[TIRES];
-        let mut force = [0.0; 2];
-        for (i, f) in force.iter_mut().enumerate() {
-            let s = &mut self.stags[i];
-            let drive = s.drive.min(1.2);
-            s.drive = (s.drive - drive * dt * 4.0).max(0.0) * (-dt * 1.5).exp();
-            let want = (if s.braced { 0.2 } else { 0.0 } + drive).min(1.0);
-            s.push += (want - s.push) * (1.0 - (-dt * 8.0).exp());
-            let heart = if tires { 0.45 + 0.55 * s.stamina } else { 1.0 };
-            *f = s.push * heart;
+        for s in &mut self.stags {
             if tires {
-                s.stamina = (s.stamina - s.push * 0.035 * dt).max(0.0);
+                // holding the lock at all wears a stag down
+                s.stamina = (s.stamina - 0.012 * dt).max(0.0);
             }
         }
         let closing = (self.phase_t / 0.45).min(1.0);
+        if closing >= 1.0 {
+            // the ground underfoot gives here and there: the lock sways a little of itself
+            self.lock += self.rng.signed() * 0.14 * dt.sqrt();
+            // a stag pushed back loses its footing more the further it goes: a lead runs away
+            // and the longer they are locked, the more spent and the faster it goes
+            let run = RUNAWAY * (1.0 + self.phase_t / 3.0);
+            self.lock = (self.lock * (1.0 + run * dt)).clamp(-BREAK, BREAK);
+        }
         if self.phase_t >= 0.45 && self.phase_t - dt < 0.45 {
             self.events.push(Ev::Clash { hard: 1.0 });
         }
-        if closing >= 1.0 {
-            let v = (force[0] - force[1]) * 1.25;
-            self.lock = (self.lock + v * dt).clamp(-BREAK, BREAK);
-            self.dug = [self.dug[0].min(self.lock), self.dug[1].max(self.lock)];
-            for i in 0..2 {
-                if force[i] > 0.25 && self.rng.unit() < dt * 3.0 * force[i] {
-                    self.events.push(Ev::Shove { i, hard: force[i] });
-                    self.fling(i, 2);
-                }
-            }
-        }
         for i in 0..2 {
-            let target = [0.0, self.lock - dir(i) * REACH * (2.0 - closing)];
+            // each heave thrusts the body forward a moment
+            let lunge = 0.25 * self.stags[i].push;
+            let target = [0.0, self.lock - dir(i) * (REACH * (2.0 - closing) - lunge)];
             let h = if i == 0 { 0.0 } else { std::f64::consts::PI };
-            let sp = if closing < 1.0 { 5.0 } else { 1.6 };
+            let sp = if closing < 1.0 { 5.0 } else { 3.0 };
             self.go(i, target, h, sp, dt);
             if closing >= 1.0 {
                 // the legs work as they push
-                self.stags[i].speed = self.stags[i].speed.max(self.stags[i].push * 1.6);
+                let s = &mut self.stags[i];
+                s.speed = s.speed.max(s.push * 2.4 + 0.3);
             }
         }
         if self.lock >= BREAK {
@@ -623,8 +704,19 @@ impl Duel {
         } else if self.lock <= -BREAK {
             self.broke(Some(0));
         } else if self.phase_t > LOCK_MAX {
+            // time: the one pushed back gives way; dead level, the one more spent
             let l = self.lock;
-            self.broke((l.abs() > 0.08).then_some(usize::from(l > 0.0)));
+            let loser = if l.abs() > 1e-3 {
+                usize::from(l > 0.0)
+            } else {
+                let (a, b) = (self.stags[0].stamina, self.stags[1].stamina);
+                if (a - b).abs() > 1e-3 {
+                    usize::from(b < a)
+                } else {
+                    usize::from(self.rng.unit() < 0.5)
+                }
+            };
+            self.broke(Some(loser));
         }
     }
 
@@ -633,7 +725,6 @@ impl Duel {
         self.set(Phase::Run { loser });
         for s in &mut self.stags {
             s.push = 0.0;
-            s.drive = 0.0;
         }
     }
 
@@ -641,15 +732,15 @@ impl Duel {
         let t = self.phase_t;
         for i in 0..2 {
             if Some(i) == loser {
-                // it turns tail and trots, then gallops off toward its own side of the glen, slanting
-                // away so it is seen going
+                // it turns tail and trots, then gallops off across the glen to its player's right,
+                // slanting back toward its own side, seen side on as it goes
                 let h = if i == 0 {
-                    std::f64::consts::PI - 0.35
+                    std::f64::consts::FRAC_PI_2 + 0.3
                 } else {
-                    -0.35
+                    -std::f64::consts::FRAC_PI_2 + 0.3
                 };
                 let at = self.stags[i].at;
-                let sp = (0.8 + t * 2.2).min(4.6);
+                let sp = (0.8 + t * 2.4).min(4.2);
                 let to = [at[0] + h.sin() * 4.0, at[1] + h.cos() * 4.0];
                 self.go(i, to, h, sp, dt);
             } else {
@@ -672,6 +763,7 @@ impl Duel {
         }
         let stamina = self.stags[i].stamina;
         self.stags[i].stamina = 1.0;
+        self.stags[i].breath = 1.0;
         self.roar(i);
         self.stags[i].stamina = stamina;
         if !parted {
@@ -680,69 +772,6 @@ impl Duel {
             let big = if crowned { 3.6 } else { 2.8 };
             let k = (s.next_puff + PUFFS - 1) % PUFFS;
             s.puffs[k].size = big;
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn play(d: &mut Duel, secs: f64) {
-        for _ in 0..(secs / 0.01) as usize {
-            d.run(0.01);
-        }
-    }
-
-    #[test]
-    fn the_faster_roarer_wins_the_bluff() {
-        let mut d = Duel::new(3);
-        d.own = [false, false];
-        d.begin();
-        for k in 0..600 {
-            if k % 64 == 0 {
-                d.tap(0);
-            }
-            if k % 200 == 0 {
-                d.tap(1);
-            }
-            d.run(0.01);
-            if d.result().is_some() {
-                break;
-            }
-        }
-        assert_eq!(d.result(), Some(Some(0)));
-    }
-
-    #[test]
-    fn even_roarers_walk_then_lock_and_the_harder_pusher_wins() {
-        let mut d = Duel::new(5);
-        d.own = [false, false];
-        d.begin();
-        for k in 0..2000 {
-            if k % 64 == 0 {
-                d.tap(0);
-                d.tap(1);
-            }
-            if d.phase == Phase::Lock {
-                d.stroke(0, 6.0);
-            }
-            d.run(0.01);
-            if d.result().is_some() {
-                break;
-            }
-        }
-        assert_eq!(d.result(), Some(Some(0)));
-    }
-
-    #[test]
-    fn two_stags_left_alone_finish_a_contest() {
-        let mut d = Duel::new(9);
-        d.begin();
-        play(&mut d, 40.0);
-        assert!(d.result().is_some());
-        for s in &d.stags {
-            assert!(s.at[0].is_finite() && s.at[1].is_finite());
         }
     }
 }

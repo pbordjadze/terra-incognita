@@ -17,17 +17,19 @@
 pub mod camera;
 pub mod deer;
 pub mod duel;
+pub mod game;
 pub mod pastel;
 pub mod sound;
 
 use camera::{Camera, Shot};
-use duel::{Duel, Ev, Phase as DPhase, Rng};
+use duel::{Duel, Phase as DPhase, Rng};
+use game::{Cue, Game};
 use pastel::{Chalk, Pose, View};
 use toy_kit::layer::Layer;
 use toy_kit::paint::Painter;
-use toy_kit::rounds::{self, Event, Match, Outcome, Rules, Stage};
+use toy_kit::rounds::{self, Match, Outcome, Stage};
 use toy_kit::seats::Seats;
-use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
+use toy_kit::{info, Ctx, PointerEvent, Synth, Toy};
 
 /// Where it is: Kilmory Glen, Isle of Rùm (lon, lat).
 pub const PLACE: (f64, f64) = (-6.355, 57.05);
@@ -36,40 +38,12 @@ pub const PLACE: (f64, f64) = (-6.355, 57.05);
 const STATE: f64 = 0.125;
 /// The same under Reduce Motion: fewer, slower changes.
 const STATE_STILL: f64 = 0.4;
-/// A player whose half has had no finger for this long (s) hands their stag back to itself.
-const IDLE: f64 = 6.0;
 /// How long a won hind takes to walk to its bed and lie down (s).
 const HIND_WALK: f64 = 2.4;
 
-/// The match: the kit's duel, with a round's result standing long enough to see the loser go and the
-/// hind walk over.
-fn rules() -> Rules {
-    Rules {
-        point_pause: 2.8,
-        ..Rules::duel()
-    }
-}
-
-/// A finger down: its seat and how far toward the middle it was (points, the seat's own frame).
-#[derive(Clone, Copy)]
-struct Finger {
-    id: u64,
-    seat: usize,
-    toward: f64,
-}
-
 pub struct Rut {
-    seats: Seats,
+    g: Game,
     view: View,
-    m: Match,
-    duel: Duel,
-    /// a seat a finger has landed in this match: its stag is the player's, not self-played
-    human: [bool; 2],
-    /// when a finger last came down in each seat (a player who has gone hands it back to its stag)
-    touched: [f64; 2],
-    fingers: Vec<Finger>,
-    /// whether the round being played has been scored
-    scored: bool,
     sound: sound::Sound,
     painter: Painter,
     ground: Layer,
@@ -85,10 +59,6 @@ pub struct Rut {
     size: [u32; 2],
     ppp: f64,
     still: bool,
-    /// the clock when a self-played contest ended (for the next)
-    rest_t: f64,
-    /// when each seat last won a hind (it walks over to its bed)
-    hind_t: [f64; 2],
 }
 
 impl Rut {
@@ -107,8 +77,8 @@ impl Rut {
             1.0
         };
         let p = self.points();
-        self.seats.resize(p);
-        self.view = View::new(&self.seats, self.ppp);
+        self.g.seats.resize(p);
+        self.view = View::new(&self.g.seats, self.ppp);
     }
 
     fn make_sheets(&mut self, ctx: &Ctx) {
@@ -131,92 +101,27 @@ impl Rut {
         }
     }
 
-    /// Whether the stags are playing themselves (no match on).
-    fn alone(&self) -> bool {
-        match self.m.stage() {
-            Stage::Ready => true,
-            Stage::Won { for_s, .. } => for_s > 4.0,
-            _ => false,
-        }
-    }
-
-    fn match_events(&mut self, ctx: &mut Ctx) {
-        for e in self.m.take_events() {
-            match e {
-                Event::Started(_) => {
-                    self.duel.reset();
-                    self.scored = false;
-                    self.hind_t = [-100.0; 2];
-                }
-                Event::Beat(_) => self.sound.hit(sound::Hit::Beat { last: false }),
-                Event::Go => {
-                    self.sound.hit(sound::Hit::Beat { last: true });
-                    self.duel.begin();
-                    self.scored = false;
-                }
-                Event::Point(Outcome::Seat(i)) => {
-                    self.sound.hit(sound::Hit::Point { i });
-                    self.hind_t[i.min(1)] = self.t;
-                    ctx.haptic();
-                }
-                Event::Won(o) => {
-                    if let Outcome::Seat(i) = o {
-                        self.duel.crown = Some(i.min(1));
-                    }
-                    ctx.haptic();
-                }
-                _ => {}
+    fn cues(&mut self, ctx: &mut Ctx) {
+        for c in self.g.cues.drain(..) {
+            match c {
+                Cue::Hit(h) => self.sound.hit(h),
+                Cue::Haptic => ctx.haptic(),
             }
-        }
-    }
-
-    fn duel_events(&mut self, ctx: &mut Ctx) {
-        for e in self.duel.events.drain(..) {
-            match e {
-                Ev::Roar { i, strength } => self.sound.hit(sound::Hit::Roar {
-                    i,
-                    strength: strength as f32,
-                }),
-                Ev::Clash { hard } => {
-                    self.sound.hit(sound::Hit::Clash { hard: hard as f32 });
-                    ctx.haptic();
-                }
-                Ev::Shove { i, hard } => self.sound.hit(sound::Hit::Shove {
-                    i,
-                    hard: hard as f32,
-                }),
-                Ev::Step { i, hard } => self.sound.hit(sound::Hit::Step {
-                    i,
-                    hard: hard as f32,
-                }),
-                Ev::Broke { .. } => {}
-            }
-        }
-    }
-
-    /// The stags play themselves: a contest, a rest, the next.
-    fn self_play(&mut self, t: f64) {
-        self.duel.own = [true, true];
-        match self.duel.phase {
-            DPhase::Wait if t - self.rest_t > 1.2 => self.duel.begin(),
-            DPhase::Run { .. } if self.duel.phase_t > 3.2 => {
-                self.duel.reset();
-                self.rest_t = t;
-            }
-            _ => {}
         }
     }
 
     fn pose(&self, i: usize) -> Pose {
-        let s = &self.duel.stags[i];
-        let lower = match self.duel.phase {
+        let s = &self.g.duel.stags[i];
+        let lower = match self.g.duel.phase {
             DPhase::Lock => 1.0,
-            DPhase::Walk => (self.duel.phase_t / duel::WALK_LEN - 0.75).clamp(0.0, 0.25) * 4.0,
+            DPhase::Walk => (self.g.duel.phase_t / duel::WALK_LEN - 0.75).clamp(0.0, 0.25) * 4.0,
             _ => 0.0,
         };
+        // a choked roar or a slip: the head drops and jerks a moment
+        let stumble = (1.0 - s.stumble / 0.35).max(0.0) * 0.6;
         Pose {
             lift: s.lift(),
-            lower,
+            lower: (lower + stumble).min(1.0),
             tired: 1.0 - s.stamina,
         }
     }
@@ -282,12 +187,12 @@ impl Rut {
             lit: false,
         };
         pastel::mist(&mut c, self.t);
-        let (seats, duel) = (&self.seats, &self.duel);
-        paint_cues(&mut c, seats, self.human, duel);
-        paint_hinds(&mut c, seats, &self.m, duel, self.hind_t, self.t);
-        paint_ground_work(&mut c, &self.duel);
-        if let Stage::Countdown { left } = self.m.stage() {
-            let gone = (self.m.rules().countdown - left).max(0.0);
+        let (seats, duel) = (&self.g.seats, &self.g.duel);
+        paint_cues(&mut c, seats, self.g.human, duel);
+        paint_hinds(&mut c, seats, &self.g.m, self.g.hind_t, self.t);
+        paint_ground_work(&mut c, &self.g.duel);
+        if let Stage::Countdown { left } = self.g.m.stage() {
+            let gone = (self.g.m.rules().countdown - left).max(0.0);
             for k in 0..3 {
                 let lit = if (k as f64) < gone.floor() + 1.0 {
                     1.0
@@ -298,18 +203,18 @@ impl Rut {
             }
         }
         for i in 0..2 {
-            let s = self.duel.stags[i];
-            pastel::stag(&mut c, &s, poses[i], pastel::MINE[i]);
+            let s = self.g.duel.stags[i];
+            pastel::stag(&mut c, &s, poses[i], pastel::MINE[i], duel::dir(i));
         }
         for i in 0..2 {
-            for p in &self.duel.stags[i].puffs {
-                pastel::puff(&mut c, p);
+            for p in &self.g.duel.stags[i].puffs {
+                pastel::puff(&mut c, p, duel::dir(i), self.g.duel.stags[i].at);
             }
         }
     }
 
     fn mid(&self, i: usize) -> [f64; 2] {
-        self.seats.seat(i).middle()
+        self.g.seats.seat(i).middle()
     }
 }
 
@@ -335,7 +240,7 @@ fn paint_cues(c: &mut Chalk, seats: &Seats, human: [bool; 2], duel: &Duel) {
 
 /// The score: each player's hinds in their beds along their edge. A hind just won walks in from the
 /// side of the glen and lies down; the match's winner's hinds stand and watch it.
-fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f64; 2], t: f64) {
+fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, hind_t: [f64; 2], t: f64) {
     let first = m.rules().first_to;
     let crowned = match m.stage() {
         Stage::Won {
@@ -348,7 +253,6 @@ fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f6
     for i in 0..2 {
         let seat = seats.seat(i);
         let score = m.scores().get(i).copied().unwrap_or(0);
-        let stag = duel.stags[i].at;
         for (k, mark) in rounds::tally(seat, score, first, 50.0, 84.0)
             .iter()
             .enumerate()
@@ -358,10 +262,11 @@ fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f6
                 pastel::hind(c, bed, pastel::MINE[i], None);
                 continue;
             }
-            let lying = if k % 2 == 0 {
-                0.0
+            // side on to her player, facing along the row toward the middle of their edge
+            let lying = if bed[0] > 0.05 {
+                -std::f64::consts::FRAC_PI_2
             } else {
-                std::f64::consts::PI
+                std::f64::consts::FRAC_PI_2
             };
             let mut st = deer::Stance {
                 at: [bed[0] - 0.05, bed[1]],
@@ -369,15 +274,16 @@ fn paint_hinds(c: &mut Chalk, seats: &Seats, m: &Match, duel: &Duel, hind_t: [f6
                 lie: 1.0,
                 alpha: 1.0,
                 mine: Some(pastel::MINE[i]),
+                view: duel::dir(i),
                 ..Default::default()
             };
             let age = t - hind_t[i];
             if k + 1 == score as usize && (0.0..HIND_WALK).contains(&age) {
                 hind_walk(&mut st, [bed[0] - 0.05, bed[1]], [rv + 1.2, 0.0], age);
             } else if crowned == Some(i) {
+                // they get up and look to the stag that won them
                 st.lie = 0.0;
-                st.heading = (stag[0] - bed[0]).atan2(stag[1] - bed[1]);
-                st.lift = 0.4;
+                st.lift = 0.5;
             }
             pastel::hind(c, bed, pastel::MINE[i], Some(&st));
         }
@@ -409,20 +315,28 @@ fn hind_walk(st: &mut deer::Stance, bed: [f64; 2], from: [f64; 2], age: f64) {
 /// flung up as they dig in.
 fn paint_ground_work(c: &mut Chalk, d: &Duel) {
     for (i, &dug) in d.dug.iter().enumerate() {
-        // stag 0 is pushed back as the lock goes −, stag 1 as it goes +
+        if d.phase != duel::Phase::Lock {
+            break;
+        }
+        // stag 0 is pushed back as the lock goes −, stag 1 as it goes +: two furrows from its hind hooves
+        // toward the middle, as long as it has been driven back, seen as its player sees it
         let back = if i == 0 { -dug } else { dug };
         if back < 0.05 {
             continue;
         }
-        let from = -duel::dir(i) * (duel::REACH + 0.6);
-        let to = from - duel::dir(i) * back;
-        for x in [deer::SHIFT - 0.12, deer::SHIFT + 0.12] {
-            c.stroke([x, from], [x, to], 0.1, pastel::FURROW, 1.4);
+        let (o, vd) = (d.stags[i].at, duel::dir(i));
+        let hooves = o[1] - vd * 0.6;
+        for x in [-0.14, 0.14] {
+            let a = deer::seen_by(o, [o[0] + x, hooves], 0.0, vd);
+            let b = deer::seen_by(o, [o[0] + x, hooves + vd * back.min(1.6)], 0.0, vd);
+            c.stroke(a, b, 0.1, pastel::FURROW, 1.4);
         }
     }
     for ch in d.chips.iter().filter(|ch| ch.live) {
         let k = (1.0 - ch.age / 1.6).clamp(0.0, 1.0) as f32;
-        let at = [ch.at[0] + deer::SHIFT + deer::OBL * ch.h, ch.at[1]];
+        // a clod is seen as its stag is, by that stag's player
+        let i = usize::from(ch.at[1] > 0.0);
+        let at = deer::seen_by(d.stags[i].at, ch.at, ch.h, duel::dir(i));
         c.rub(at, 0.07, pastel::FURROW, 1.4 * k);
         c.rub([at[0] + 0.02, at[1]], 0.04, pastel::TURF, 1.2 * k);
     }
@@ -440,24 +354,11 @@ impl Toy for Rut {
         } else {
             1.0
         };
-        let seats = Seats::facing(2, [size[0] as f64 / ppp, size[1] as f64 / ppp]);
-        let view = View::new(&seats, ppp);
-        let mut duel = Duel::new(11);
-        // it opens with the roaring already under way
-        duel.begin();
-        for _ in 0..120 {
-            duel.run(0.01);
-        }
-        duel.events.clear();
+        let g = Game::new([size[0] as f64 / ppp, size[1] as f64 / ppp], 11);
+        let view = View::new(&g.seats, ppp);
         let mut r = Rut {
-            seats,
+            g,
             view,
-            m: Match::new(rules()),
-            duel,
-            human: [false; 2],
-            touched: [0.0; 2],
-            fingers: Vec::with_capacity(16),
-            scored: false,
             sound: sound::Sound::new(),
             painter: Painter::new(&ctx.gpu),
             ground: Layer::new(&ctx.gpu, [1, 1]),
@@ -472,8 +373,6 @@ impl Toy for Rut {
             size,
             ppp,
             still: ctx.reduce_motion,
-            rest_t: -10.0,
-            hind_t: [-100.0; 2],
         };
         r.make_sheets(ctx);
         Ok(r)
@@ -489,84 +388,19 @@ impl Toy for Rut {
         self.still = ctx.reduce_motion;
     }
 
-    fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
-        let seat = self.seats.finger(&e);
-        let toward = |r: &Rut, s: usize| r.seats.seat(s).to_local([e.x, e.y])[1];
-        match e.phase {
-            Phase::Down => {
-                let Some(s) = seat.map(|s| s.min(1)) else {
-                    return;
-                };
-                let took = self.m.touch(e.t);
-                self.touched[s] = e.t;
-                if !matches!(self.m.stage(), Stage::Ready | Stage::Won { .. }) {
-                    if !self.human[s] {
-                        self.human[s] = true;
-                    }
-                    self.duel.own[s] = false;
-                }
-                if self.fingers.len() < 16 {
-                    let tw = toward(self, s);
-                    self.fingers.push(Finger {
-                        id: e.id,
-                        seat: s,
-                        toward: tw,
-                    });
-                }
-                if !took {
-                    self.duel.tap(s);
-                }
-            }
-            Phase::Move => {
-                if let Some(k) = self.fingers.iter().position(|f| f.id == e.id) {
-                    let s = self.fingers[k].seat;
-                    let now = toward(self, s);
-                    let d = now - self.fingers[k].toward;
-                    self.fingers[k].toward = now;
-                    if self.m.playing() {
-                        self.duel.stroke(s, d);
-                    }
-                }
-            }
-            Phase::Up | Phase::Cancel => self.fingers.retain(|f| f.id != e.id),
-        }
+    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        self.g.pointer(&e);
+        self.cues(ctx);
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
-        self.m.update(t);
-        self.match_events(ctx);
-        if self.alone() {
-            if self.human != [false; 2] {
-                self.human = [false; 2];
-            }
-            self.self_play(t);
-        } else {
-            for i in 0..2 {
-                let held = self.fingers.iter().any(|f| f.seat == i);
-                if self.human[i] && !held && t - self.touched[i] > IDLE {
-                    self.human[i] = false;
-                }
-                self.duel.own[i] = !self.human[i];
-                if self.human[i] {
-                    self.duel.stags[i].braced = self.fingers.iter().any(|f| f.seat == i);
-                }
-            }
-        }
-        self.duel.run(dt);
-        if self.m.playing() && !self.scored {
-            if let Some(w) = self.duel.result() {
-                self.scored = true;
-                self.m.point(match w {
-                    Some(i) => Outcome::Seat(i),
-                    None => Outcome::Draw,
-                });
-            }
-        }
-        self.match_events(ctx);
-        self.duel_events(ctx);
-        let strain = if self.duel.phase == DPhase::Lock {
-            [self.duel.stags[0].push, self.duel.stags[1].push]
+        self.g.update(t, dt);
+        self.cues(ctx);
+        let d = &self.g.duel;
+        // the lock groans the whole time it holds, louder with each heave
+        let strain = if d.phase == DPhase::Lock {
+            [0.35 + d.stags[0].push, 0.35 + d.stags[1].push]
         } else {
             [0.0; 2]
         };
@@ -612,29 +446,26 @@ impl Toy for Rut {
 
     fn save(&self) -> Option<String> {
         let on: Vec<String> = self
+            .g
             .duel
             .on
             .iter()
             .map(|b| u8::from(*b).to_string())
             .collect();
-        Some(format!("{}\n{}", on.join(" "), self.m.save()))
+        Some(format!("{}\n{}", on.join(" "), self.g.m.save()))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         let mut lines = saved.splitn(2, '\n');
         if let Some(on) = lines.next() {
             let v: Vec<bool> = on.split_whitespace().map(|s| s == "1").collect();
-            if v.len() == self.duel.on.len() {
-                self.duel.on.copy_from_slice(&v);
+            if v.len() == self.g.duel.on.len() {
+                self.g.duel.on.copy_from_slice(&v);
             }
         }
         if let Some(m) = lines.next().and_then(Match::restored) {
             if m.players() == 2 {
-                self.m = m;
-                self.duel.reset();
-                if self.m.playing() {
-                    self.duel.begin();
-                }
+                self.g.restored(m);
             }
         }
     }
@@ -645,7 +476,7 @@ impl Toy for Rut {
             ("top".to_string(), self.mid(1)),
         ];
         for (i, name) in ["bottom-stag", "top-stag"].iter().enumerate() {
-            out.push((name.to_string(), self.view.pt(self.duel.stags[i].at)));
+            out.push((name.to_string(), self.view.pt(self.g.duel.stags[i].at)));
         }
         out
     }
@@ -653,12 +484,12 @@ impl Toy for Rut {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let (a, b) = (self.mid(0), self.mid(1));
         let mut strokes = Vec::new();
-        for k in 0..6 {
-            strokes.push(info::Stroke::tap(0.3 + k as f64 * 0.62, a));
-            strokes.push(info::Stroke::tap(0.6 + k as f64 * 0.7, b));
+        for k in 0..5 {
+            strokes.push(info::Stroke::tap(0.3 + k as f64 * 1.05, a));
+            strokes.push(info::Stroke::tap(0.6 + k as f64 * 1.1, b));
         }
         Some(info::Demo::new(
-            "Two of you, a half each. Tap to roar faster than the other.",
+            "Two of you, a half each. Roar again each time your roar ends.",
             strokes,
         ))
     }
@@ -668,7 +499,7 @@ impl Toy for Rut {
             "Two red deer stags in the October rut on Rùm. Which one gives way?",
             "The one that can't keep roaring as fast. If neither, they walk side by side, then lock antlers and push. Roaring tires a stag.",
             "The rules are above.",
-            "Your stag glows in your colour, its hinds' beds by your edge. Tap to roar. Locked, tap fast or slide toward the other stag to shove.",
+            "Your stag glows in your colour, its hinds' beds by your edge. Tap to roar, and again as it ends; sooner, he chokes. Locked, tap to heave, a beat apart; hammer, and he slips.",
         ]))
     }
 
@@ -682,11 +513,11 @@ impl Toy for Rut {
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
-        toy_kit::switches::Switch::all(&duel::RULES, &self.duel.on)
+        toy_kit::switches::Switch::all(&duel::RULES, &self.g.duel.on)
     }
 
     fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        if let Some(o) = self.duel.on.get_mut(i) {
+        if let Some(o) = self.g.duel.on.get_mut(i) {
             *o = on;
         }
     }
@@ -697,7 +528,7 @@ impl Toy for Rut {
             place: "Kilmory Glen, Isle of Rùm, Scotland".into(),
             line: format!(
                 "Two red deer stags roar, then lock antlers. {}",
-                self.m.say()
+                self.g.m.say()
             ),
         })
     }
