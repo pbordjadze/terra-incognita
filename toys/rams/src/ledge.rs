@@ -30,10 +30,28 @@ const G: f64 = 9.81;
 /// The hooves' grip on the rock: the friction that stops a shove. Off, they slide as on ice.
 const MU: f64 = 0.6;
 const MU_ICE: f64 = 0.07;
+/// How much better a ram standing braced grips (its four hooves planted, head down to take the blow), and
+/// how much worse one caught up on its hind legs backing does: a charge into a braced ram gains little
+/// ground, into a rearing one a great deal.
+const BRACED: f64 = 2.0;
+const REARING: f64 = 0.4;
+/// Standing this long settles a ram into its brace (s).
+pub const SETTLE: f64 = 0.3;
 /// After a clash both stand, heads up, turning them to show their horns (s).
 const REEL: f64 = 0.75;
 /// How long a fallen ram takes to come back up its end (s).
 const DOWN: f64 = 2.4;
+/// How long a ram must be held to be up on its hind legs (s): let go sooner and it drops back onto its
+/// forefeet with a stamp, and doesn't run. A hammering thumb only stamps.
+pub const REAR_UP: f64 = 0.3;
+/// How long a ram can stay up backing (s): held longer, it drops onto all fours, blown, and stands until
+/// the finger lifts.
+pub const HOLD_MAX: f64 = 1.6;
+/// A charge's cost of breath, and how fast breath comes back standing (a second's worth).
+const WIND_COST: f64 = 0.25;
+const WIND_BACK: f64 = 0.3;
+/// The footing: how much a clash's shove varies with the loose stones under the hooves (m/s).
+const FOOTING: f64 = 0.3;
 
 /// The real rules, in the sheet's switches.
 pub const RULES: [&str; 4] = [
@@ -92,6 +110,18 @@ pub struct Ram {
     pub roll: f64,
     /// Standing proud, reared at the brink, after shoving the other off (s left).
     pub proud: f64,
+    /// Its breath (0 blown, 1 fresh): a charge spends it, standing gets it back; a blown ram runs slow.
+    pub wind: f64,
+    /// This charge's strength (0.45..1), from its breath when it went.
+    pub power: f64,
+    /// Held too long: down on all fours until the finger lifts.
+    pub spent: bool,
+    /// Let go before it was up: it stamped (for the sound), taken by the ledge.
+    stamped: bool,
+    /// When the rock at its end next gives (s), once a round has gone on too long, and how much of its
+    /// end has gone (m): its brink is that much nearer the middle.
+    slip: f64,
+    pub lost: f64,
 }
 
 impl Ram {
@@ -110,6 +140,42 @@ impl Ram {
             hit: 0.0,
             roll: 0.0,
             proud: 0.0,
+            wind: 1.0,
+            power: 1.0,
+            spent: false,
+            stamped: false,
+            slip: 0.0,
+            lost: 0.0,
+        }
+    }
+
+    /// Up on its hind legs, backed and ready to go when let go.
+    pub fn loaded(&self) -> bool {
+        self.act == Act::Back && self.since >= REAR_UP
+    }
+
+    /// Standing settled and braced, to take a blow.
+    pub fn braced(&self) -> bool {
+        self.act == Act::Stand && !self.spent && self.since >= SETTLE
+    }
+
+    /// How well its hooves hold the rock against a shove (times the rock's grip).
+    fn grip(&self) -> f64 {
+        if self.braced() {
+            BRACED
+        } else if self.act == Act::Back || self.spent {
+            REARING
+        } else {
+            1.0
+        }
+    }
+
+    /// How tired its hold is (0 fresh, 1 about to drop).
+    pub fn strain(&self) -> f64 {
+        if self.act == Act::Back {
+            ((self.since - REAR_UP) / (HOLD_MAX - REAR_UP)).clamp(0.0, 1.0)
+        } else {
+            0.0
         }
     }
 
@@ -122,84 +188,123 @@ impl Ram {
 
     /// One step of what it is doing.
     fn act_step(&mut self, dt: f64, flat: bool) {
+        if !self.held {
+            self.spent = false;
+        }
+        if matches!(self.act, Act::Stand | Act::Reel | Act::Walk) {
+            self.wind = (self.wind + WIND_BACK * dt).min(1.0);
+        }
         match self.act {
-            Act::Stand | Act::Reel => {
-                self.v *= (-dt / 0.15).exp();
-                self.d += self.v * dt;
-                self.proud = (self.proud - dt).max(0.0);
-                let up = if self.proud > 0.0 { 1.0 } else { 0.0 };
-                self.rear = ease_to(self.rear, up, dt, 0.2);
-                self.duck = ease_to(self.duck, 0.0, dt, 0.25);
-                if self.act == Act::Reel && self.since > REEL {
-                    self.set(Act::Stand);
-                }
-                if self.held && (self.act == Act::Stand || self.since > REEL * 0.5) {
-                    self.set(Act::Back);
-                }
-            }
-            Act::Back => {
-                self.v = ease_to(self.v, -BACK_SPEED, dt, 0.12);
-                self.d += self.v * dt;
-                if self.d <= NEAREST {
-                    self.d = NEAREST;
-                    self.v = 0.0;
-                }
-                self.rear = ease_to(
-                    self.rear,
-                    if self.since > 0.25 { 1.0 } else { 0.25 },
-                    dt,
-                    0.3,
-                );
-                self.duck = ease_to(self.duck, 0.0, dt, 0.2);
-                if !self.held {
-                    self.v = if flat { FLAT } else { 0.4 };
-                    self.set(Act::Run);
-                }
-            }
-            Act::Run => {
-                self.v = if flat {
-                    FLAT
-                } else {
-                    (self.v.max(0.0) + ACCEL * dt).min(TOP)
-                };
-                self.d += self.v * dt;
-                // up on the hind legs for the run, dropping the head into the blow
-                self.rear = ease_to(self.rear, 0.7, dt, 0.15);
-                self.duck = ease_to(self.duck, 1.0, dt, 0.18);
-            }
+            Act::Stand | Act::Reel => self.stand_step(dt),
+            Act::Back => self.back_step(dt, flat),
+            Act::Run => self.run_step(dt, flat),
             Act::Locked => {
                 self.rear = ease_to(self.rear, 0.0, dt, 0.08);
                 self.duck = 1.0;
             }
-            Act::Fall => {
-                // down the scree, then back up it (only out of play: see `places`)
-                // tumbling over and over, slowing as the scree takes it
-                if self.since < DOWN * 0.5 {
-                    let k = 1.0 - self.since / (DOWN * 0.5);
-                    self.down += 2.6 * dt;
-                    self.d -= 0.6 * dt;
-                    self.roll += 11.0 * k * dt;
-                } else {
-                    self.down = (self.down - 4.0 * dt).max(0.0);
-                    self.roll = 0.0;
-                }
-                self.rear = 0.0;
-                self.duck = 0.0;
-            }
-            Act::Walk => {
-                let go = self.to - self.d;
-                self.v = ease_to(self.v, go.signum() * 1.3, dt, 0.15);
-                if go.abs() < 0.04 {
-                    self.d = self.to;
-                    self.v = 0.0;
-                    self.set(Act::Stand);
-                } else {
-                    self.d += self.v.abs().min(go.abs() / dt) * go.signum() * dt;
-                }
-                self.rear = ease_to(self.rear, 0.0, dt, 0.2);
-                self.duck = ease_to(self.duck, 0.0, dt, 0.2);
-            }
+            Act::Fall => self.fall_step(dt),
+            Act::Walk => self.walk_step(dt),
         }
+    }
+
+    /// Standing, or reeling after a blow: braced once settled; held, it backs.
+    fn stand_step(&mut self, dt: f64) {
+        self.v *= (-dt / 0.15).exp();
+        self.d += self.v * dt;
+        self.proud = (self.proud - dt).max(0.0);
+        let up = if self.proud > 0.0 { 1.0 } else { 0.0 };
+        self.rear = ease_to(self.rear, up, dt, 0.2);
+        // braced, the head goes down to take a blow
+        let head = if self.braced() && self.proud <= 0.0 {
+            0.45
+        } else {
+            0.0
+        };
+        self.duck = ease_to(self.duck, head, dt, 0.25);
+        if self.act == Act::Reel && self.since > REEL {
+            self.set(Act::Stand);
+        }
+        if self.held && !self.spent && (self.act == Act::Stand || self.since > REEL * 0.5) {
+            self.set(Act::Back);
+        }
+    }
+
+    /// Held: backing and rearing; let go, it runs if it's up, stamps if not; held too long, it's blown.
+    fn back_step(&mut self, dt: f64, flat: bool) {
+        self.v = ease_to(self.v, -BACK_SPEED, dt, 0.12);
+        // it backs no nearer its brink than a body and a little (a slip may put it nearer)
+        let near = NEAREST + self.lost;
+        let to = (self.d + self.v * dt).max(self.d.min(near));
+        if to <= near {
+            self.v = 0.0;
+        }
+        self.d = to;
+        self.rear = ease_to(
+            self.rear,
+            if self.since > 0.25 { 1.0 } else { 0.25 },
+            dt,
+            0.3,
+        );
+        self.duck = ease_to(self.duck, 0.0, dt, 0.2);
+        if !self.held && self.since >= REAR_UP {
+            self.power = 0.45 + 0.55 * self.wind;
+            self.wind = (self.wind - WIND_COST).max(0.0);
+            self.v = if flat { FLAT * self.power } else { 0.4 };
+            self.set(Act::Run);
+        } else if !self.held {
+            // not up yet: down onto its forefeet with a stamp
+            self.stamped = true;
+            self.v = 0.0;
+            self.set(Act::Stand);
+        } else if self.since > HOLD_MAX {
+            // it can't stay up: down on all fours, blown, until the finger lifts
+            self.spent = true;
+            self.stamped = true;
+            self.v = 0.0;
+            self.set(Act::Stand);
+        }
+    }
+
+    fn run_step(&mut self, dt: f64, flat: bool) {
+        self.v = if flat {
+            FLAT * self.power
+        } else {
+            (self.v.max(0.0) + ACCEL * self.power * dt).min(TOP * self.power.max(0.6))
+        };
+        self.d += self.v * dt;
+        // up on the hind legs for the run, dropping the head into the blow
+        self.rear = ease_to(self.rear, 0.7, dt, 0.15);
+        self.duck = ease_to(self.duck, 1.0, dt, 0.18);
+    }
+
+    fn fall_step(&mut self, dt: f64) {
+        // down the scree, then back up it (only out of play: see `places`)
+        // tumbling over and over, slowing as the scree takes it
+        if self.since < DOWN * 0.5 {
+            let k = 1.0 - self.since / (DOWN * 0.5);
+            self.down += 2.6 * dt;
+            self.d -= 0.6 * dt;
+            self.roll += 11.0 * k * dt;
+        } else {
+            self.down = (self.down - 4.0 * dt).max(0.0);
+            self.roll = 0.0;
+        }
+        self.rear = 0.0;
+        self.duck = 0.0;
+    }
+
+    fn walk_step(&mut self, dt: f64) {
+        let go = self.to - self.d;
+        self.v = ease_to(self.v, go.signum() * 1.3, dt, 0.15);
+        if go.abs() < 0.04 {
+            self.d = self.to;
+            self.v = 0.0;
+            self.set(Act::Stand);
+        } else {
+            self.d += self.v.abs().min(go.abs() / dt) * go.signum() * dt;
+        }
+        self.rear = ease_to(self.rear, 0.0, dt, 0.2);
+        self.duck = ease_to(self.duck, 0.0, dt, 0.2);
     }
 
     /// Whether it can be told anything (not locked, fallen or walked).
@@ -225,6 +330,10 @@ pub enum Ev {
     Fell { ram: usize },
     /// A rear onto the hind legs.
     Rear { ram: usize },
+    /// Down onto its forefeet before it was up (let go too soon) or after too long up (blown).
+    Stamp { ram: usize },
+    /// Given up: it turns away (the round is the other's).
+    Quit { ram: usize },
 }
 
 pub struct Ledge {
@@ -233,6 +342,10 @@ pub struct Ledge {
     pub events: Vec<Ev>,
     /// The pair's common speed while locked (+ toward seat 1).
     slide: f64,
+    /// The loose stones' dice (a xorshift's state): the footing of each clash, the slips of a long round.
+    dice: u64,
+    /// The two rams' grip on the rock while locked (times the rock's own).
+    grip: f64,
 }
 
 impl Default for Ledge {
@@ -248,6 +361,44 @@ impl Ledge {
             on: [true; 4],
             events: Vec::new(),
             slide: 0.0,
+            dice: 0x9E37_79B9_7F4A_7C15,
+            grip: 1.0,
+        }
+    }
+
+    /// The loose stones' dice from `seed`.
+    pub fn seed(&mut self, seed: u64) {
+        self.dice = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    }
+
+    /// A die's throw, 0..1.
+    fn throw(&mut self) -> f64 {
+        let mut x = self.dice;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.dice = x;
+        (x >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// A round gone on too long: the rock at the ledge's ends gives, a bite at a time and each end its
+    /// own, stones going over, so the ledge grows shorter until one ram goes with it (the one that has given
+    /// more ground goes first).
+    pub fn crumble(&mut self, dt: f64, hard: f64) {
+        for i in 0..2 {
+            let wait = self.throw();
+            let bite = self.throw();
+            let r = &mut self.rams[i];
+            r.slip -= dt;
+            if r.slip > 0.0 || r.lost > BRINK - 0.4 {
+                continue;
+            }
+            r.slip = 0.45 + 0.6 * wait;
+            r.lost += (0.09 + 0.1 * bite) * (1.0 + hard);
+            self.events.push(Ev::Scree {
+                ram: i,
+                amount: 0.7,
+            });
         }
     }
 
@@ -270,6 +421,10 @@ impl Ledge {
     pub fn places(&mut self) {
         for r in &mut self.rams {
             r.held = false;
+            r.wind = 1.0;
+            r.spent = false;
+            r.slip = 0.0;
+            r.lost = 0.0;
             if r.act != Act::Fall {
                 r.to = START;
                 r.set(Act::Walk);
@@ -298,13 +453,13 @@ impl Ledge {
             if r.act == Act::Fall || r.act == Act::Walk {
                 continue;
             }
-            if r.d < BODY + 0.25 && r.act == Act::Locked && self.slide.abs() > 0.05 {
+            if r.d < BODY + 0.25 + r.lost && r.act == Act::Locked && self.slide.abs() > 0.05 {
                 self.events.push(Ev::Scree {
                     ram: i,
                     amount: self.slide.abs().min(3.0) / 3.0,
                 });
             }
-            if r.d < BODY - 0.1 {
+            if r.d < BODY - 0.1 + r.lost {
                 if falls {
                     r.held = false;
                     r.v = -1.0;
@@ -320,7 +475,7 @@ impl Ledge {
                     o.proud = 1.6;
                     self.slide = 0.0;
                 } else {
-                    r.d = BODY - 0.1;
+                    r.d = BODY - 0.1 + r.lost;
                 }
             }
         }
@@ -334,6 +489,9 @@ impl Ledge {
         r.act_step(dt, flat);
         if r.rear > 0.6 && was_rear <= 0.6 {
             self.events.push(Ev::Rear { ram: i });
+        }
+        if std::mem::take(&mut r.stamped) {
+            self.events.push(Ev::Stamp { ram: i });
         }
         // the gait: strides as far as it goes, a hoof down every half stride
         let pace = if r.act == Act::Run { 1.6 } else { 0.9 };
@@ -364,7 +522,7 @@ impl Ledge {
         if a.act != Act::Locked || b.act != Act::Locked {
             return;
         }
-        let mu = if self.on[GRIP] { MU } else { MU_ICE };
+        let mu = self.grip * if self.on[GRIP] { MU } else { MU_ICE };
         let u = self.slide;
         // ram 0's d grows with the pair's travel toward seat 1, ram 1's shrinks
         a.d += u * dt;
@@ -400,6 +558,17 @@ impl Ledge {
                 let over = -gap * 0.5;
                 self.rams[0].d -= over;
                 self.rams[1].d -= over;
+            } else {
+                // one free and one not (walking back, down the scree): the free one stops at the other
+                for i in 0..2 {
+                    if free(&self.rams[i]) {
+                        let r = &mut self.rams[i];
+                        r.d += gap;
+                        r.v = 0.0;
+                        r.set(Act::Reel);
+                        break;
+                    }
+                }
             }
             return;
         }
@@ -418,18 +587,43 @@ impl Ledge {
             }
             return;
         }
+        let footing = (self.throw() * 2.0 - 1.0) * FOOTING;
         let slide = if self.on[MOMENTUM] {
-            (MASS * va - MASS * vb) / (2.0 * MASS)
+            (MASS * va - MASS * vb) / (2.0 * MASS) + footing
         } else {
             0.0
         };
         self.slide = slide;
+        // the one shoved back grips with its own footing, the shover with its own
+        self.grip = 0.5 * (self.rams[0].grip() + self.rams[1].grip());
         for r in &mut self.rams {
             r.hit = r.v.max(0.0);
             r.held = false;
             r.set(Act::Locked);
         }
         self.events.push(Ev::Clash { closing, slide, at });
+    }
+
+    /// Out of play (counted in, a result standing): a ram up on its hind legs comes down where it is
+    /// rather than run.
+    pub fn stand_down(&mut self) {
+        for r in &mut self.rams {
+            r.held = false;
+            if r.act == Act::Back {
+                r.v = 0.0;
+                r.set(Act::Stand);
+            }
+        }
+    }
+
+    /// Ram `i` gives up and turns away; the other rears where it stands.
+    pub fn turn_away(&mut self, i: usize) {
+        let i = i.min(1);
+        let r = &mut self.rams[i];
+        r.held = false;
+        r.v = -0.6;
+        r.set(Act::Reel);
+        self.rams[1 - i].proud = 1.6;
     }
 
     /// Takes a saved ledge's numbers (the rams' places), never anything outside the ledge.
@@ -512,7 +706,7 @@ mod tests {
         l.rams[1].d = NEAREST;
         l.rams[0].d = 2.0 * BRINK - NEAREST - 3.4;
         l.rams[0].held = true;
-        run(&mut l, 0.3);
+        run(&mut l, 0.4);
         l.rams[0].held = false;
         run(&mut l, 3.0);
         assert!(l.events.contains(&Ev::Fell { ram: 1 }));

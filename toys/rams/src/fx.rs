@@ -12,6 +12,8 @@ pub struct Bit {
     pub age: f64,
     pub life: f64,
     pub dust: bool,
+    /// a breath steaming in the cold (drawn pale, rising)
+    pub breath: bool,
     pub size: f64,
 }
 
@@ -48,6 +50,7 @@ impl Fx {
                 age: 0.0,
                 life: r.range(0.7, 1.4),
                 dust: true,
+                breath: false,
                 size: r.range(0.12, 0.25),
             };
             self.push(b);
@@ -62,6 +65,7 @@ impl Fx {
                 age: 0.0,
                 life: 3.0,
                 dust: false,
+                breath: false,
                 size: r.range(0.025, 0.05),
             };
             self.push(b);
@@ -79,7 +83,26 @@ impl Fx {
                 age: 0.0,
                 life: r.range(0.4, 0.8),
                 dust: true,
+                breath: false,
                 size: r.range(0.07, 0.14) * (0.6 + k),
+            };
+            self.push(b);
+        }
+    }
+
+    /// A breath steaming from a ram's nostrils at (s, x), blown out toward `ahead` (+1 toward seat 1),
+    /// as heavy as `k` (0..1): a winded ram's breath shows in the November air.
+    pub fn breath(&mut self, s: f64, x: f64, ahead: f64, k: f64) {
+        for _ in 0..(1.0 + 2.0 * k) as usize {
+            let r = self.rng();
+            let b = Bit {
+                p: [s, x + r.signed() * 0.05, 0.85],
+                v: [ahead * r.range(0.4, 0.8), r.signed() * 0.15, 0.25],
+                age: 0.0,
+                life: r.range(0.6, 1.0),
+                dust: true,
+                breath: true,
+                size: r.range(0.06, 0.1) * (0.7 + 0.5 * k),
             };
             self.push(b);
         }
@@ -95,6 +118,7 @@ impl Fx {
                 age: 0.0,
                 life: 3.0,
                 dust: false,
+                breath: false,
                 size: r.range(0.03, 0.07),
             };
             self.push(b);
@@ -131,9 +155,16 @@ impl Fx {
     pub fn paint(&self, h: &mut Hand, v: &View) {
         let dust = hex(0xd8c9a8);
         let chip = hex(0x8e8270);
+        let steam = hex(0xf2efe8);
         for b in &self.bits {
             let u = b.age / b.life;
-            if b.dust {
+            if b.breath {
+                // a soft round touch of white, thinning as it spreads
+                h.rag = 0.4;
+                h.dry = 0.3;
+                let c = v.up(b.p[0], b.p[1], b.p[2]);
+                h.dab(c, v.len(b.size), v.along, steam, (1.0 - u) * 0.5);
+            } else if b.dust {
                 // dust scumbled on with a dry brush, dragged the way it drifts
                 h.rag = 1.0;
                 h.dry = 0.9;

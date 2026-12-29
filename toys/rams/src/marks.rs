@@ -1,7 +1,7 @@
 //! The players' marks, painted on each sheet in their ram's own colours (`ram::TEAM`): the score, a horn's
 //! curl on a dark round for each round to win, filled in its ram's horn colour as it's won (painted in,
 //! curling round, with a swell); and the mark under each thumb, a ring that curls full round as the ram
-//! backs up, so the run-up's strength is under the finger. With no finger down it waits at the middle of its
+//! rears (full: it's up, and goes when let go) and trembles as the hold tires it. With no finger down it waits at the middle of its
 //! half, pale, and fills as that side's own ram backs: hold here.
 
 use crate::brush::{hex, mix, Hand};
@@ -93,34 +93,39 @@ pub fn score(
     if won {
         curl(h, c, r * k, angle, horn, horn_shade, 1.0, fresh);
     } else {
+        // unwon: a ghost of the horn, barely lighter than its round, the same for both players (the
+        // near one's amber mustn't read as won from the first frame)
+        let ghost = mix(dark, hex(0x8a8070), 0.3);
         curl(
             h,
             c,
             r,
             angle,
-            mix(dark, horn, 0.4),
-            mix(dark, horn, 0.25),
-            1.0,
+            mix(ghost, horn, 0.1),
+            mix(dark, ghost, 0.5),
+            0.8,
             1.0,
         );
     }
 }
 
 /// The mark under a thumb (or waiting at its half's middle): a dark ring and, round it, the horn colour
-/// curling as far as `k` (0..1) of the way round; it trembles a little with the strain of a full run.
-#[allow(clippy::too_many_arguments)] // where, how big, whose, how full, how strong, the time
+/// curling as far as `k` (0..1) of the way round (full: the ram is up and goes when let go); it trembles
+/// with the `strain` of a hold that is tiring it.
+#[allow(clippy::too_many_arguments)] // where, how big, whose, how full, how tired, how strong, the time
 pub fn thumb(
     h: &mut Hand,
     c: [f64; 2],
     r: f64,
     team: [u32; 4],
     k: f64,
+    strain: f64,
     cover: f64,
     t: f64,
     ppp: f64,
 ) {
     let (horn, dark) = (hex(team[2]), hex(team[1]));
-    let shake = k * k * 0.9 * ppp;
+    let shake = (0.3 * k + 2.2 * strain * strain) * ppp;
     let c = [
         c[0] + (t * 47.0).sin() * shake,
         c[1] + (t * 39.0).cos() * shake,

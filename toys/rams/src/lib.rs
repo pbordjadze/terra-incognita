@@ -13,6 +13,7 @@
 //! in their ram's own colours (`marks.rs`); and the scanner reads it (`scan.wgsl`). The sound is a Foley
 //! stage's and the valley's echo, through a limiter (`sound.rs`).
 
+pub mod bots;
 pub mod brush;
 pub mod clouds;
 pub mod duel;
@@ -22,6 +23,7 @@ pub mod ground;
 pub mod layer;
 pub mod ledge;
 pub mod marks;
+pub mod mind;
 pub mod museum;
 pub mod ram;
 pub mod sound;
@@ -105,8 +107,9 @@ pub struct Rams {
     scored_at: [f64; 2],
     /// the moment held still when a ram goes over (s left)
     freeze: f64,
-    /// the last time a tumbling ram threw up dust
+    /// the last time a tumbling ram threw up dust, and each ram last breathed out
     dusted: f64,
+    breathed: [f64; 2],
 }
 
 impl Rams {
@@ -288,12 +291,16 @@ impl Rams {
     /// half's middle under the rams.
     fn paint_thumbs(&mut self, held: bool) {
         let l = &self.duel.ledge;
-        let full =
-            ((l.gap() - 0.8) / (2.0 * ledge::BRINK - 2.0 * ledge::NEAREST - 0.8)).clamp(0.0, 1.0);
         for i in 0..2 {
             let r = &l.rams[i];
-            let backing = r.act == Act::Back;
-            let k = if backing { full } else { 0.0 };
+            // the ring curls round as the ram rears: full, it's up and goes when let go; it trembles as
+            // the hold tires it
+            let k = if r.act == Act::Back {
+                (r.since / ledge::REAR_UP).min(1.0)
+            } else {
+                0.0
+            };
+            let strain = r.strain();
             match (held, self.duel.thumb(i)) {
                 (true, Some(p)) => {
                     let c = [p[0] * self.ppp, p[1] * self.ppp];
@@ -303,6 +310,7 @@ impl Rams {
                         46.0 * self.ppp,
                         ram::TEAM[i],
                         k,
+                        strain,
                         1.0,
                         self.t,
                         self.ppp,
@@ -317,6 +325,7 @@ impl Rams {
                         46.0 * self.ppp,
                         ram::TEAM[i],
                         k,
+                        strain,
                         0.55,
                         self.t,
                         self.ppp,
@@ -335,6 +344,52 @@ impl Rams {
                 self.scored_at[i] = t;
             }
             self.scored[i] = now;
+        }
+    }
+
+    /// What goes on round the rams: a tumbling one's dust, a winded one's breath, what flies, and each
+    /// turning its head.
+    fn life(&mut self, t: f64, dt: f64, sim: f64) {
+        // a tumbling ram throws up dust as it goes
+        for i in 0..2 {
+            let r = &self.duel.ledge.rams[i];
+            if r.act == Act::Fall && r.roll > 0.0 && t - self.dusted > 0.07 {
+                self.dusted = t;
+                let s = self.duel.ledge.s(i) - if i == 0 { 0.7 } else { -0.7 };
+                self.fx.puff(s, ground::LANE, 1.0);
+            }
+        }
+        // a winded ram's breath steams, quicker and heavier the more it's blown
+        for i in 0..2 {
+            let r = &self.duel.ledge.rams[i];
+            let blown = 1.0 - r.wind;
+            if blown > 0.25 && r.act != Act::Fall && t - self.breathed[i] > 0.9 - 0.6 * blown {
+                self.breathed[i] = t;
+                let ahead = if i == 0 { 1.0 } else { -1.0 };
+                self.fx.breath(
+                    self.duel.ledge.s(i) + ahead * 0.1,
+                    ground::LANE,
+                    ahead,
+                    blown,
+                );
+            }
+        }
+        self.fx.step(sim, |s, x| {
+            s.abs() < ledge::BRINK + 0.2 && x > ground::west(s) && x < ground::east(s)
+        });
+        // after a clash each turns its head side to side, showing its horns
+        for i in 0..2 {
+            let r = &self.duel.ledge.rams[i];
+            let quit = self.duel.giving_up(i);
+            let target = if quit > 0.0 {
+                // giving up: it looks away down the valley
+                quit
+            } else if r.act == Act::Reel || (r.act == Act::Stand && t - self.clashed < 2.5) {
+                ((t - self.clashed) * 2.2 + i as f64 * 1.3).sin()
+            } else {
+                0.0
+            };
+            self.turn[i] += (target - self.turn[i]) * (1.0 - (-dt / 0.3).exp());
         }
     }
 
@@ -368,11 +423,8 @@ impl Rams {
                 }
                 Ev::Scree { ram, amount } => {
                     if self.fx.bits.len() < 120 {
-                        let s = if ram == 0 {
-                            -ledge::BRINK
-                        } else {
-                            ledge::BRINK
-                        };
+                        let edge = ledge::BRINK - self.duel.ledge.rams[ram].lost;
+                        let s = if ram == 0 { -edge } else { edge };
                         self.fx.stones(s, ground::LANE, 1);
                     }
                     self.sound.hit(sound::Hit::Scree {
@@ -393,6 +445,19 @@ impl Rams {
                         pan: if ram == 0 { -0.4 } else { 0.4 },
                     });
                     ctx.feel(Haptic::Firm);
+                }
+                Ev::Stamp { ram } => {
+                    let s = self.duel.ledge.s(ram);
+                    self.fx.puff(s, ground::LANE, 0.5);
+                    self.sound.hit(sound::Hit::Hoof {
+                        hard: 0.7,
+                        pan: pan_of(&self.view(), s),
+                    });
+                }
+                Ev::Quit { ram } => {
+                    self.sound.hit(sound::Hit::Snort {
+                        pan: pan_of(&self.view(), self.duel.ledge.s(ram)),
+                    });
                 }
                 Ev::Rear { ram } => {
                     self.sound.hit(sound::Hit::Snort {
@@ -469,6 +534,7 @@ impl Toy for Rams {
             scored_at: [-10.0; 2],
             freeze: 0.0,
             dusted: 0.0,
+            breathed: [0.0; 2],
         };
         toy.poses = [toy.pose(0), toy.pose(1)];
         Ok(toy)
@@ -516,28 +582,7 @@ impl Toy for Rams {
             self.tell(ctx, &told);
         }
         self.track_score(t);
-        // a tumbling ram throws up dust as it goes
-        for i in 0..2 {
-            let r = &self.duel.ledge.rams[i];
-            if r.act == Act::Fall && r.roll > 0.0 && t - self.dusted > 0.07 {
-                self.dusted = t;
-                let s = self.duel.ledge.s(i) - if i == 0 { 0.7 } else { -0.7 };
-                self.fx.puff(s, ground::LANE, 1.0);
-            }
-        }
-        self.fx.step(sim, |s, x| {
-            s.abs() < ledge::BRINK + 0.2 && x > ground::west(s) && x < ground::east(s)
-        });
-        // after a clash each turns its head side to side, showing its horns
-        for i in 0..2 {
-            let r = &self.duel.ledge.rams[i];
-            let target = if r.act == Act::Reel || (r.act == Act::Stand && t - self.clashed < 2.5) {
-                ((t - self.clashed) * 2.2 + i as f64 * 1.3).sin()
-            } else {
-                0.0
-            };
-            self.turn[i] += (target - self.turn[i]) * (1.0 - (-dt / 0.3).exp());
-        }
+        self.life(t, dt, sim);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
         if d != self.drawing {
@@ -618,9 +663,10 @@ impl Toy for Rams {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Bighorn rams in the rut on Ram Mountain, Alberta. They rear, run and meet head on at about 20 mph.",
-            "Which one gives way? The one with less momentum: its mass times its speed. The rules are above.",
-            "Hold your half to back up; the longer the run, the harder the blow. Let go to charge. Shove the other off its end three times.",
+            "Bighorn rams in the rut on Ram Mountain, Alberta, rear, run and meet head on at about 20 mph.",
+            "Which gives way? The one with less momentum, or the one caught on its hind legs. The rules are above.",
+            "Hold your half to rear and back up; let go to charge. Too quick a tap only stamps, too long a hold tires it. Lifted, it braces.",
+            "Hit a ram as it rears. One that stops charging gives up. Shove the other off its end three times.",
         ]))
     }
 
