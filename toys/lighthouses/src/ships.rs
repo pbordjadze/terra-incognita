@@ -4,7 +4,7 @@
 //! its passage and allows for the tide; an unsure one wanders and is set by the race. Bound for the Raz,
 //! a ship that sees La Vieille's red or green knows it is over the rocks and turns back into the white.
 
-use crate::sea::{on_rock, sector, World, AT, SECTORS, VIEILLE};
+use crate::sea::{on_rock, sector, World, AR_MEN, AT, SECTORS, VIEILLE};
 
 /// The ships' speed (plane units a second): a passage takes about forty seconds.
 pub const SPEED: f32 = 0.026;
@@ -43,8 +43,6 @@ pub struct Ship {
     pub heard: f32,
     pub seed: f32,
     pub kind: u8,
-    /// Seconds to its next whistle while it is unsure (a ship in fog sounds its own).
-    pub toot: f32,
     /// How lately it whistled (1 just now).
     pub called: f32,
 }
@@ -83,8 +81,17 @@ impl Ship {
             heard: 0.0,
             seed,
             kind: kind % 3,
-            toot: 1.0,
             called: 0.0,
+        }
+    }
+
+    /// The light whose waters this ship is making for (its route: outside Ar-Men, or through the Raz by
+    /// La Vieille), so whose keeper it calls when it is lost.
+    pub fn light(&self) -> usize {
+        if self.route == 0 {
+            AR_MEN
+        } else {
+            VIEILLE
         }
     }
 
@@ -151,17 +158,14 @@ impl Ship {
             self.fate = Fate::Through;
             self.age = 0.0;
         }
-        // unsure in the dark, it sounds its whistle now and then
+        // unsure in the dark, it sounds its whistle now and then: on the night's clock, every few seconds
+        // its own (its seed is its id's), so it whistles at the same moment on both phones
+        let period = 5.0 + 3.0 * crate::cut::hash(self.seed, 1.0);
+        let beat = |t: f32| ((t + period * crate::cut::hash(self.seed, 2.0)) / period).floor();
         let mut whistled = false;
-        if self.fix < 0.3 && w.dark() {
-            self.toot -= dt;
-            if self.toot <= 0.0 {
-                self.toot = 5.0 + 3.0 * crate::cut::hash(self.seed, self.age);
-                whistled = true;
-                self.called = 1.0;
-            }
-        } else {
-            self.toot = self.toot.max(0.6);
+        if self.fix < 0.3 && w.dark() && beat(w.t) != beat(w.t - dt) {
+            whistled = true;
+            self.called = 1.0;
         }
         Did { turned, whistled }
     }

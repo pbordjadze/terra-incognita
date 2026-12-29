@@ -194,29 +194,17 @@ impl Shot<'_> {
         self.ship_light(st, s, &pose);
     }
 
-    /// The ripple of a horn reaching a sailing ship; a wreck's white water.
+    /// A wreck's white water (a horn reaching a sailing ship is seen in its lantern, `lanterns`).
     fn ship_light(&self, st: &mut Stand, s: &crate::ships::Ship, pose: &Pose) {
-        let p = &self.p;
         let u = pose.len / 0.22;
-        if s.fate == Fate::Sailing {
-            if s.heard > 0.02 {
-                let rr = u * (0.3 + 0.35 * (1.0 - s.heard));
-                let ring = ellipse(pose.o, [rr, rr * 0.3], 18, 0.0);
-                let inner = ellipse(pose.o, [rr * 0.9, rr * 0.27], 18, 0.0);
-                let tone = p.at([0.75, 0.78, 0.85], [0.95, 0.95, 0.95]);
-                st.band(
-                    &inner,
-                    &ring,
-                    Look::of(Kind::Tissue, tone, 0.4 * s.heard, s.seed),
-                );
-            }
-        } else if s.fate == Fate::Wrecked {
+        if s.fate == Fate::Wrecked {
             self.surf(st, pose.o, pose.len * 0.7, u * 0.05, s.seed);
         }
     }
 
     /// Each sailing ship's masthead lantern (dim when it is unsure, dimmer inside a bank, but seen through
-    /// its paper), and the breath of its whistle rising out of the fog.
+    /// its paper; turned up when a horn reaches it), and the breath of its whistle rising out of the fog:
+    /// a strip of paper in the colour of the light whose keeper it is calling, blown towards that tower.
     pub fn lanterns(&self, st: &mut Stand) {
         let p = &self.p;
         let night = 1.0 - p.day;
@@ -228,20 +216,36 @@ impl Shot<'_> {
             let top = pose.put(a, b);
             let u = pose.len / 0.22;
             let veil = 0.3 + 0.7 * (-2.5 * self.w.fog(s.x, s.d)).exp();
-            let lamp = (0.35 + 0.65 * s.fix) * night * veil;
-            let r = (u * 0.025).max(self.at.pt(1.2));
+            let heard = s.heard * s.heard;
+            let lamp = ((0.35 + 0.65 * s.fix) * veil + 0.6 * heard).min(1.2) * night;
+            let r = (u * 0.025).max(self.at.pt(1.2)) * (1.0 + 0.8 * heard);
             let halo = ellipse(top, [r * 3.0, r * 3.0], 10, 0.0);
             st.fan(top, &halo, Look::of(Kind::Glow, WARM, 0.9 * lamp, 9.0));
             if s.called > 0.02 {
+                // a thin strip of paper puffed up from the masthead, blown towards the tower it calls,
+                // shrinking as the whistle dies
                 let up = 1.0 - s.called;
-                let c = [top[0], top[1] - u * (0.06 + 0.16 * up)];
-                let r = u * (0.03 + 0.06 * up);
-                let tone = p.at([0.8, 0.82, 0.88], [0.97, 0.97, 0.97]);
-                st.fan(
-                    c,
-                    &ellipse(c, [r * 1.4, r], 12, 0.0),
-                    Look::of(Kind::Tissue, tone, 0.8 * s.called, s.seed + 5.0),
-                );
+                let to = self.lantern(s.light());
+                let side = (to[0] - top[0]).signum();
+                let c = [
+                    top[0] + side * u * (0.04 + 0.3 * up),
+                    top[1] - u * (0.05 + 0.14 * up),
+                ];
+                let half = u * (0.05 + 0.08 * up) * s.called.sqrt();
+                let thick = (u * 0.026 * s.called.sqrt()).max(self.at.pt(1.5));
+                let curve = |off: f32| {
+                    (0..=6).map(move |j| {
+                        let a = (j as f32 / 6.0 - 0.5) * 1.5;
+                        [
+                            c[0] + side * (half * 0.6 * (a.cos() - 1.0) + off),
+                            c[1] + half * a.sin(),
+                        ]
+                    })
+                };
+                let mut pts: Vec<[f32; 2]> = curve(0.0).collect();
+                let outer: Vec<[f32; 2]> = curve(thick).collect();
+                pts.extend(outer.into_iter().rev());
+                st.flat(&pts, c, Look::paper(self.strips(s.light()), s.seed + 5.0));
             }
         }
     }

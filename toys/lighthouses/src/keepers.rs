@@ -1,8 +1,9 @@
 //! The keepers, cut as Laguionie cut his figures: a few pieces of painted paper, a smock, trousers, a
 //! head and a cap, one arm jointed at the shoulder. A person keeping a light stands on its gallery beside
-//! the lantern: you in a rust smock, a friend in blue. A keeper arriving climbs up through the gallery
-//! and waves; one leaving waves and goes down; winding, the arm turns the crank; sounding, it reaches up
-//! to the horn's cord. A light that keeps itself has no one on its gallery.
+//! the lantern: La Vieille's keeper in a rust smock, Ar-Men's in blue, the same on both phones. A keeper
+//! arriving climbs up through the gallery and waves; one leaving waves and goes down; winding, the arm
+//! turns the crank; sounding, it reaches up to the horn's cord. A light that keeps itself has no one on
+//! its gallery.
 //!
 //! Down the tower runs the slit where the clockwork's weight hangs, lit from inside: high when wound,
 //! sinking as the lens turns, flushing red when nearly run down (every tower's, a friend's too).
@@ -15,12 +16,13 @@ use crate::sea::Keep;
 const CLIMB: f32 = 1.1;
 const WAVE: f32 = 1.8;
 
-/// The smock of whoever keeps a light (and the colour of their horn's strips).
-pub fn coat(k: Keep) -> [f32; 3] {
+/// The smock of whoever keeps light `i` (and the colour of its horn's strips): La Vieille's keeper wears
+/// rust and Ar-Men's blue, on both phones, whoever is holding which phone.
+pub fn coat(k: Keep, i: usize) -> [f32; 3] {
     match k {
-        Keep::Me => [0.86, 0.34, 0.18],
-        Keep::Friend => [0.26, 0.5, 0.92],
         Keep::Itself => [0.78, 0.8, 0.84],
+        _ if i == crate::sea::AR_MEN => [0.3, 0.47, 0.8],
+        _ => [0.8, 0.36, 0.2],
     }
 }
 
@@ -96,7 +98,7 @@ impl Shot<'_> {
         let y = g.walk + (1.0 - up) * h * 1.05;
         let lit = 0.72 + 0.28 * p.day;
         let shade = |c: [f32; 3]| [c[0] * lit, c[1] * lit, c[2] * lit];
-        let smock = shade(coat(who));
+        let smock = shade(coat(who, i));
         let dark = shade([0.12, 0.12, 0.15]);
         let skin = shade([0.86, 0.7, 0.56]);
         let cut = |pts: &[[f32; 2]]| clip_above(pts, g.walk);

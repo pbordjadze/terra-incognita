@@ -389,9 +389,9 @@ impl Toy for Lighthouses {
 
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
-            "Two lights guard the Raz de Sein: Ar-Men far out, La Vieille by the cliff. In fog, what guides a ship?",
-            "Their horns, each sounding its own pattern. The rules are above.",
-            "Tap your tower for its horn; hold to wind its clockwork. A friend can keep Ar-Men.",
+            "Ar-Men stands far out, La Vieille by the cliff. In fog, what guides a ship?",
+            "Each light's own rhythm, and its horn's. The rules are above: what if both kept one rhythm?",
+            "Tap your tower for its horn; hold to wind its clockwork.",
         ]))
     }
 

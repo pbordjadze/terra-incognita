@@ -3,11 +3,13 @@
 //!
 //! - each light's flash is a pizzicato on the cello (Ar-Men's three on A, La Vieille's return after each
 //!   eclipse on D), so the lights' characters are heard as they are seen;
-//! - a horn's blast is its own reed, in its pattern (Ar-Men three on a low G, La Vieille two and one on
-//!   the D a fifth above, brighter), duller the thicker the fog; the sea draws back under it;
+//! - a horn's blast is its own reed, in its pattern (Ar-Men three on a low A, a dark buzz; La Vieille two
+//!   and one on the D an eleventh above, a bright one), each from its own side, duller the thicker the fog
+//!   and always well over the sea, which draws back under it;
 //! - a ship through is a phrase rising up D minor's triad; a wreck a low falling semitone; a ship turned
 //!   by the red a plucked grace note; the dawn an open fifth, held;
-//! - a ship unsure of itself in the dark sounds its whistle, a call to the keepers;
+//! - a ship unsure of itself in the dark sounds its whistle, a call to the keeper whose waters it is in,
+//!   heard from that tower's side; a wreck is heard there too;
 //! - the clockwork's ratchet as it is wound, and the sea under all.
 //!
 //! Drawn, not recorded; the cello is a sawtooth through a body's three resonances, not a model of one.
@@ -25,14 +27,17 @@ const D3: f32 = 146.83;
 const F3: f32 = 174.61;
 const A3: f32 = 220.0;
 const D4: f32 = 293.66;
-/// The horns' notes, a fifth apart (Ar-Men's a low G, La Vieille's the D above), each its own reed: how
-/// much of a cycle the reed is open, and how bright it sounds.
-const HORN: [f32; 2] = [98.0, 146.83];
-const REED: [f32; 2] = [0.42, 0.2];
-const BRIGHT: [f32; 2] = [800.0, 1900.0];
-/// The horns over the sea: how loud, and how far the sea draws back under them.
-const HORN_GAIN: f32 = 0.66;
-const DUCK: f32 = 0.55;
+/// The horns' notes, far apart so each is known at once (Ar-Men's a low A, La Vieille's the D an eleventh
+/// above), each its own reed: how much of a cycle the reed is open, and how bright it sounds.
+const HORN: [f32; 2] = [110.0, 293.66];
+const REED: [f32; 2] = [0.45, 0.16];
+const BRIGHT: [f32; 2] = [1300.0, 3400.0];
+/// The horns over the sea: how loud, the bark as the air first strikes the reed, and how far the sea
+/// draws back under them.
+/// (La Vieille's narrow reed has less in it, so it is given more.)
+const HORN_GAIN: [f32; 2] = [0.82, 1.45];
+const BARK: f32 = 0.6;
+const DUCK: f32 = 0.88;
 const PANS: [f32; 2] = [-0.55, 0.5];
 
 /// What the sea tells the ear (`lib.rs`, each frame).
@@ -199,13 +204,13 @@ impl Track {
                 }
             }
             Event::Click { .. } => self.click = 1.0,
-            Event::Whistle { x, d } => {
+            Event::Whistle { x, d, light } => {
                 let k = self.whistles.iter().position(|w| !w.on).unwrap_or(0);
                 self.whistles[k] = Whistle {
                     t: 0.0,
                     on: true,
-                    pan: x.clamp(-1.0, 1.0) * 0.6,
-                    amp: 0.16 / (1.0 + 2.5 * d.max(0.0)),
+                    pan: x.clamp(-1.0, 1.0) * 0.2 + PANS[light.min(1)] * 0.75,
+                    amp: 0.2 / (1.0 + 2.0 * d.max(0.0)),
                     ..self.whistles[k]
                 };
             }
@@ -215,8 +220,8 @@ impl Track {
                 self.note(0.28, F3, 0.3, 0.3, p);
                 self.note(0.56, A3, 1.1, 0.32, p);
             }
-            Event::Wreck { x } => {
-                let p = x.clamp(-1.0, 1.0) * 0.5;
+            Event::Wreck { x, light } => {
+                let p = x.clamp(-1.0, 1.0) * 0.2 + PANS[light.min(1)] * 0.7;
                 self.note(0.0, D2, 0.9, 0.42, p);
                 self.note(0.85, CS2, 1.4, 0.38, p);
             }
@@ -303,8 +308,9 @@ impl Track {
         h.phase = (h.phase + HORN[k] * sag * dt).fract();
         let open = REED[k];
         let pulse = if h.phase < open { 1.0 - open } else { -open };
-        let env = (t / 0.05).min(1.0) * ((end - t) / 0.3).clamp(0.0, 1.0);
-        let dull = BRIGHT[k] * (1.0 - 0.55 * fog.clamp(0.0, 1.0));
+        let bark = 1.0 + BARK * (-t / 0.18).exp();
+        let env = (t / 0.03).min(1.0) * ((end - t) / 0.3).clamp(0.0, 1.0) * bark;
+        let dull = BRIGHT[k] * (1.0 - 0.4 * fog.clamp(0.0, 1.0)) * (0.8 + 0.4 * (bark - 1.0));
         h.tone.low(pulse, dull, sr) * env * h.power
     }
 }
@@ -365,8 +371,8 @@ impl Synth for Track {
                     loud += self.horns[k].power;
                 }
                 let (hl, hr) = pan(PANS[k]);
-                l += h * hl * HORN_GAIN;
-                r += h * hr * HORN_GAIN;
+                l += h * hl * HORN_GAIN[k];
+                r += h * hr * HORN_GAIN[k];
             }
             self.duck +=
                 ((loud.min(1.0) * DUCK) - self.duck) * (if loud > 0.0 { 40.0 } else { 3.0 }) * dt;
@@ -394,7 +400,7 @@ impl Synth for Track {
             let surf = self.surf.tick(white, 3000.0, 1.2, sr).band
                 * (0.5 + 0.5 * sine(self.t * 0.13 + 0.3));
             let under = 1.0 - self.duck;
-            let bed = (sea * 0.5 + surf * 0.028) * under;
+            let bed = (sea * 0.5 + surf * 0.026) * under;
             l += bed;
             r += bed * 0.95 + surf * 0.008 * under;
             put(frame, soft(l * 0.9), soft(r * 0.9));

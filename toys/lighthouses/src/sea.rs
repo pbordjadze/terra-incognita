@@ -96,6 +96,9 @@ pub struct Ring {
     pub power: f32,
     /// The night's second it was sounded (each ring is torn its own way).
     pub born: f32,
+    /// The first blast of its group: the one whose ring is drawn on the sea (the rest are heard, and
+    /// seen leaving the horn's mouth).
+    pub lead: bool,
 }
 
 impl Ring {
@@ -136,8 +139,10 @@ pub enum Event {
     Through {
         x: f32,
     },
+    /// A ship struck, in the waters of light `light` (the one whose passage it was making for).
     Wreck {
         x: f32,
+        light: usize,
     },
     /// A ship saw a light's red or green and turned.
     Turned {
@@ -147,6 +152,7 @@ pub enum Event {
     Whistle {
         x: f32,
         d: f32,
+        light: usize,
     },
     /// A friend came to keep a light, or left it.
     Came {
@@ -413,7 +419,8 @@ impl World {
             rx: self.rng.range(0.45, 0.8),
             rd: self.rng.range(0.09, 0.17),
             thick: self.rng.range(0.7, 1.15) + grow,
-            seed: self.rng.range(0.0, 100.0),
+            // to a tenth, as the keeper's snapshot says it, so a bank is torn the same on both phones
+            seed: (self.rng.range(0.0, 100.0) * 10.0).round() / 10.0,
         }
     }
 
@@ -423,7 +430,8 @@ impl World {
         }
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1).max(1);
-        let seed = self.rng.range(0.0, 1000.0);
+        // from its id, as a friend's phone makes it from the keeper's snapshot (`net::apply_ships`)
+        let seed = crate::cut::hash(id as f32, 7.0) * 1000.0;
         let kind = (self.rng.unit() * 3.0) as u8;
         self.ships.push(Ship::new(id, x, d, route, seed, kind));
     }
@@ -441,17 +449,18 @@ impl World {
         l.horn = 0.0;
         l.idle = 0.0;
         let power = l.power;
-        self.blast(i, power, mine);
+        self.blast(i, power, mine, true);
         true
     }
 
-    fn blast(&mut self, i: usize, power: f32, mine: bool) {
+    fn blast(&mut self, i: usize, power: f32, mine: bool, lead: bool) {
         if self.rings.len() < MAX_RINGS {
             self.rings.push(Ring {
                 light: i,
                 age: 0.0,
                 power,
                 born: self.t,
+                lead,
             });
         }
         self.event(Event::Blast {
@@ -564,7 +573,7 @@ impl World {
             self.event(Event::Click { light: i });
         }
         for _ in 0..blasts {
-            self.blast(i, power, false);
+            self.blast(i, power, false, false);
         }
         if auto_horn {
             self.sound(i, false);
@@ -650,7 +659,11 @@ impl World {
                 self.event(Event::Turned { x: s.x });
             }
             if did.whistled {
-                self.event(Event::Whistle { x: s.x, d: s.d });
+                self.event(Event::Whistle {
+                    x: s.x,
+                    d: s.d,
+                    light: s.light(),
+                });
             }
             if before == Fate::Sailing && s.fate == Fate::Through {
                 self.through = self.through.saturating_add(1);
@@ -659,7 +672,10 @@ impl World {
             }
             if before == Fate::Sailing && s.fate == Fate::Wrecked {
                 self.lost = self.lost.saturating_add(1);
-                self.event(Event::Wreck { x: s.x });
+                self.event(Event::Wreck {
+                    x: s.x,
+                    light: s.light(),
+                });
             }
         }
         ships.retain(|s| s.age < 6.0 || s.fate == Fate::Sailing);

@@ -1,6 +1,6 @@
 //! What lies on the stand for one drawing, back to front: the painted sky and sea (a backdrop in gouache,
 //! as Laguionie painted his landscapes), then the cut pieces by their distance (the island, the Chaussée's
-//! rocks and their surf, the towers, the Pointe du Raz, the ships) with the fog's torn sheets between them,
+//! rocks and their surf, the towers, the Pointe du Raz, the ships) with the fog's torn wisps between them,
 //! then the ships' lanterns glowing through it, the lamps' light and the horns' rings. The night's count
 //! is in the sea: the ships brought through ride at anchor along the horizon (`boats.rs`), and the lost
 //! stay on the rocks.
@@ -138,7 +138,7 @@ enum Item {
     Rock(usize),
     Light(usize),
     Ship(usize),
-    Bank(usize, bool),
+    Bank(usize, usize),
 }
 
 impl<'a> Shot<'a> {
@@ -169,7 +169,7 @@ impl<'a> Shot<'a> {
         self.fleet(st);
         self.lit_water(st);
         self.race(st);
-        let mut items: Vec<(f32, Item)> = Vec::with_capacity(48);
+        let mut items: Vec<(f32, Item)> = Vec::with_capacity(64);
         items.push((0.64, Item::Island));
         items.push((0.47, Item::Point));
         items.push((TEVENNEC[1], Item::Tevennec));
@@ -183,8 +183,9 @@ impl<'a> Shot<'a> {
             items.push((s.d, Item::Ship(i)));
         }
         for (i, b) in self.w.banks.iter().enumerate() {
-            items.push((b.d - b.rd * crate::fog::BACK, Item::Bank(i, false)));
-            items.push((b.d - b.rd * crate::fog::FRONT, Item::Bank(i, true)));
+            for k in 0..crate::fog::WISPS {
+                items.push((crate::fog::wisp_depth(b, k), Item::Bank(i, k)));
+            }
         }
         items.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, it) in items {
@@ -292,7 +293,7 @@ impl<'a> Shot<'a> {
             let amp = at.unit(d) * 0.035;
             let wave = at.w / (2.5 + 5.0 * (1.0 - kf / bands as f32));
             let ph = t * (0.4 + 0.07 * kf) + kf * 1.7;
-            let mut pts = Vec::with_capacity(48);
+            let mut pts = Vec::with_capacity(64);
             let n = 40;
             for i in 0..=n {
                 let x = at.w * (i as f32 / n as f32) * 1.04 - at.w * 0.02;
