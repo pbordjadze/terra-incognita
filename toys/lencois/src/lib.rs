@@ -15,6 +15,7 @@
 pub mod background;
 pub mod brush;
 pub mod cels;
+pub mod field;
 pub mod life;
 pub mod score;
 pub mod sim;
@@ -59,6 +60,8 @@ pub struct Lencois {
     /// the painted background, and how many of its parts are laid
     bg: Layer,
     bg_parts: usize,
+    /// the dune field behind as this screen shows it (its rows and its pools' troughs)
+    field: field::Field,
     sheet: Layer,
     camera: Backdrop,
     drawn: Option<i64>,
@@ -86,7 +89,7 @@ impl Lencois {
 
     /// Whether a finger at `w` is in the sky (gathers a cloud) rather than on the land or the water.
     fn in_sky(&self, w: [f64; 2]) -> bool {
-        w[1] > ground(w[0]).max(self.weather.water_at(w[0])) + 0.8 && w[1] > 7.4
+        w[1] > ground(w[0]).max(self.weather.water_at(w[0])) + 0.8 && w[1] > 6.0
     }
 
     /// Lays the background parts not yet painted.
@@ -112,6 +115,7 @@ impl Lencois {
         let mut b = Brush::new(&mut self.painter, st, seed);
         let drawing = cels::Drawing {
             w: &self.weather,
+            f: &self.field,
             l: &self.lagoon,
             t: d as f64 / DRAWINGS,
         };
@@ -140,6 +144,7 @@ impl Toy for Lencois {
             painter: Painter::new(&ctx.gpu),
             bg,
             bg_parts: 0,
+            field: field::Field::new(&Stage::fit(size, ctx.ppp)),
             sheet,
             camera,
             drawn: None,
@@ -164,6 +169,7 @@ impl Toy for Lencois {
         self.sheet = Layer::new(&ctx.gpu, self.size);
         self.bg = Layer::new(&ctx.gpu, self.size);
         self.bg_parts = 0;
+        self.field = field::Field::new(&self.stage());
         self.camera = Backdrop::textured(&ctx.gpu, "lencois camera", CAMERA, &self.sheet.view);
         self.drawn = None;
     }
@@ -288,19 +294,19 @@ impl Toy for Lencois {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         let lvl = self.weather.level.max(0.6);
         vec![
-            ("sky".to_string(), self.pt([0.2, 12.0])),
-            ("sky-right".to_string(), self.pt([2.6, 12.4])),
+            ("sky".to_string(), self.pt([0.2, 14.4])),
+            ("sky-right".to_string(), self.pt([2.6, 14.8])),
             ("water".to_string(), self.pt([0.6, (lvl * 0.5).max(0.4)])),
             (
                 "water-left".to_string(),
-                self.pt([-1.2, (lvl * 0.6).max(1.4)]),
+                self.pt([-1.4, (lvl * 0.6).max(1.0)]),
             ),
         ]
     }
 
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
-        let a = self.pt([-0.6, 12.0]);
-        let c = self.pt([1.6, 12.2]);
+        let a = self.pt([-0.6, 14.4]);
+        let c = self.pt([1.6, 14.6]);
         Some(info::Demo::new(
             "A dune lagoon. Hold the sky to rain.",
             vec![info::Stroke::drag(0.4, 3.2, a, c)],
@@ -369,11 +375,11 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::look(
             "Sinfonia Amazônica",
             "Anélio Latini Filho, Rio de Janeiro, 1953",
-            "Brazil's first animated feature, drawn almost alone in his family's house over six years. The drawings were in colour; the film is black and white.",
+            "Brazil's first animated feature, drawn almost alone in his family's house over nearly six years. The drawings were in colour; the film is black and white.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Amazon_Symphony"),
         Exhibit::sound(
-            "Chorinho Jabuti",
+            "Jabuti",
             "Elio Latini; Altamiro Carrilho, flute; Rio de Janeiro, 1953",
             "The film's own choro, in two-four: flute, cavaquinho, guitar, tambourine. Latini timed his drawings to music on a gramophone. Here the band plays what happens.",
         )
@@ -384,7 +390,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::real(
             "Cladocera of the Lençóis Maranhenses",
             "Kay Van Damme and Henri Dumont, 2010",
-            "They dried mud from the dune pools and added water. Twelve years later the eggs in it still hatched.",
+            "Mud they gathered from the dune pools still hatched water fleas when it was wetted twelve years later.",
         )
         .see(
             "Read the paper",
@@ -392,7 +398,7 @@ fn museum() -> Vec<info::Exhibit> {
         ),
         Exhibit::place(
             "Lençóis Maranhenses, Maranhão, Brazil",
-            "A national park of dunes on the coast east of São Luís",
+            "A national park of white dunes and rain lagoons in Maranhão, Brazil",
             "The lagoons are fullest around July. By December most are dry.",
         )
         .see(

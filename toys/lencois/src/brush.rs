@@ -98,7 +98,8 @@ impl<'a> Brush<'a> {
         let len = to - from;
         // pieces small enough for the pen's pressure to show, never fewer than six
         let n = ((len / 0.1).ceil() as usize).clamp(6, 64);
-        let w = self.wobble * 0.55 * self.st.ppp;
+        // the hand's unsteadiness, in pixels: a stroke bows a little to one side, its own way each drawing
+        let w = self.wobble * 0.95 * self.st.ppp;
         let bow = self.rng.signed() * w;
         let press = 0.78 + 0.45 * self.rng.unit();
         let phase = self.rng.unit() * std::f64::consts::TAU;
@@ -107,7 +108,7 @@ impl<'a> Brush<'a> {
         for k in 1..=n {
             let u = k as f64 / n as f64;
             let q = self.st.px(at(from + len * u));
-            let off = bow * (std::f64::consts::PI * u).sin() + self.rng.signed() * w * 0.2;
+            let off = bow * (std::f64::consts::PI * u).sin() + self.rng.signed() * w * 0.22;
             let q = [q[0] + off, q[1] - off * 0.5];
             let um = (k as f64 - 0.5) / n as f64;
             // the pen set down, pressed, and lifted off a little quicker than it went down
@@ -167,10 +168,48 @@ impl<'a> Brush<'a> {
         }
         let n = poly.len() as f64;
         self.fill(poly, col([cx / n, cy / n], 0.0));
+        self.strokes(poly, (y0, y1), &col, (row, 1.3), seed, 0.12);
+    }
+
+    /// A glaze: a wash with no flat body under it and soft-ended strokes, so where its paint fades to the
+    /// paper's (`col` choosing it) it shows no edge.
+    pub fn glaze(
+        &mut self,
+        poly: &[[f64; 2]],
+        col: impl Fn([f64; 2], f64) -> [f32; 3],
+        row: f64,
+        seed: u64,
+    ) {
+        if poly.len() < 3 {
+            return;
+        }
+        let (mut y0, mut y1) = (f64::MAX, f64::MIN);
+        for p in poly {
+            y0 = y0.min(p[1]);
+            y1 = y1.max(p[1]);
+        }
+        // short strokes, so the paint's fading shows no stroke's length
+        self.strokes(poly, (y0, y1), &col, (row, row * 4.0), seed, 0.6);
+    }
+
+    /// A wash's or a glaze's rows of strokes across `poly`, between heights `ys`, `row` apart and about `seg` long.
+    fn strokes(
+        &mut self,
+        poly: &[[f64; 2]],
+        ys: (f64, f64),
+        col: &dyn Fn([f64; 2], f64) -> [f32; 3],
+        (row, seg): (f64, f64),
+        seed: u64,
+        softness: f32,
+    ) {
+        let (y0, y1) = ys;
         let r = (row * 0.72 * self.st.s) as f32;
-        let soft = (0.12 * r).max(1.0);
+        let soft = (softness * r).max(1.0);
         let inset = row * 0.45;
-        let mut xs: Vec<f64> = Vec::with_capacity(16);
+        // a stroke is as thick as its brush: it keeps inside the shape across its whole width, so it never
+        // overhangs a nearly level edge, and the flat body's edge is the shape's
+        let half = row * 0.72;
+        let mut spans: Vec<(f64, f64)> = Vec::with_capacity(8);
         let mut j = (y0 / row).floor() as i64;
         while (j as f64) * row < y1 {
             let jitter = hash(seed, j, 0) * 0.12 * row;
@@ -179,23 +218,24 @@ impl<'a> Brush<'a> {
             if y <= y0 || y >= y1 {
                 continue;
             }
-            xs.clear();
-            for i in 0..poly.len() {
-                let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
-                if (a[1] <= y) != (b[1] <= y) {
-                    let t = (y - a[1]) / (b[1] - a[1]);
-                    xs.push(a[0] + t * (b[0] - a[0]));
+            let (mid, lo, hi) = (runs(poly, y), runs(poly, y - half), runs(poly, y + half));
+            spans.clear();
+            for &(a, b) in &mid {
+                let mut span = (a, b);
+                for side in [&lo, &hi] {
+                    match side.iter().find(|&&(c, d)| c < span.1 && d > span.0) {
+                        Some(&(c, d)) => span = (span.0.max(c), span.1.min(d)),
+                        None => span = (0.0, -1.0),
+                    }
                 }
+                spans.push(span);
             }
-            xs.sort_by(|a, b| a.total_cmp(b));
-            for pair in xs.chunks(2) {
-                let [a, b] = pair else { continue };
+            for &(a, b) in &spans {
                 let (a, b) = (a + inset, b - inset);
                 if b <= a {
                     continue;
                 }
                 // the strokes along this row, each from where the last ended, of its own length
-                let seg = 1.3;
                 let mut k = (a / seg).floor() as i64;
                 while (k as f64) * seg < b {
                     let s0 = (k as f64 + 0.45 * hash(seed, j, k)) * seg;
@@ -253,6 +293,22 @@ impl<'a> Brush<'a> {
     }
 }
 
+/// Where a polygon crosses the level `y`: the runs inside it, left to right.
+fn runs(poly: &[[f64; 2]], y: f64) -> Vec<(f64, f64)> {
+    let mut xs: Vec<f64> = Vec::with_capacity(16);
+    for i in 0..poly.len() {
+        let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+        if (a[1] <= y) != (b[1] <= y) {
+            let t = (y - a[1]) / (b[1] - a[1]);
+            xs.push(a[0] + t * (b[0] - a[0]));
+        }
+    }
+    xs.sort_by(|a, b| a.total_cmp(b));
+    xs.chunks(2)
+        .filter_map(|p| if let [a, b] = p { Some((*a, *b)) } else { None })
+        .collect()
+}
+
 /// Fills a polygon in pixels with flat colour: close horizontal strokes, each the polygon's runs on its row.
 pub fn fill_px(painter: &mut Painter, px: &[[f64; 2]], col: [f32; 3], ppp: f64) {
     if px.len() < 3 {
@@ -287,6 +343,17 @@ pub fn fill_px(painter: &mut Painter, px: &[[f64; 2]], col: [f32; 3], ppp: f64) 
             }
         }
         y += step;
+    }
+    // its edge traced round in the same paint, so a sloping edge is the brush's, not the rows' steps
+    for i in 0..px.len() {
+        let (a, b) = (px[i], px[(i + 1) % px.len()]);
+        painter.line(
+            [a[0] as f32, a[1] as f32],
+            [b[0] as f32, b[1] as f32],
+            (step * 0.5) as f32,
+            0.8,
+            colour,
+        );
     }
 }
 

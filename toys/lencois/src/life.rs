@@ -17,6 +17,8 @@ pub struct Egg {
     pub wait: f64,
     /// still sinking to the floor (a new egg), or lodged
     pub sinking: bool,
+    /// its own shape: how big, how it lies, how its two eggs show (`cels::egg`)
+    pub seed: u64,
 }
 
 /// A water flea.
@@ -71,8 +73,8 @@ pub struct Traira {
 pub const BURROW: [f64; 2] = [0.35, -0.8];
 /// How deep the lagoon must stand before the traíra wakes (it sleeps through the first rains), and how
 /// shallow before it goes back down.
-pub const WAKES_AT: f64 = 3.0;
-pub const SLEEPS_AT: f64 = 0.85;
+pub const WAKES_AT: f64 = 1.55;
+pub const SLEEPS_AT: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Life {
@@ -104,25 +106,35 @@ pub struct Lagoon {
     deep: f64,
 }
 
-/// An egg's place in the sand at x: a little under the surface.
+/// An egg's place in the sand at x: a little under the surface, most near it, a few deeper.
 fn lodged(x: f64, r: &mut Rng) -> [f64; 2] {
-    [x, ground(x) - 0.12 - 0.35 * r.unit()]
+    let u = r.unit();
+    [x, ground(x) - 0.08 - 0.4 * u]
 }
 
 impl Lagoon {
     pub fn new(seed: u64, w: &Weather) -> Lagoon {
         let mut rng = Rng::new(seed);
         let mut eggs = Vec::with_capacity(MAX_EGGS);
+        // in drifts along the hollow, where the wind and the last water left them: a few clumps on the
+        // floor, where the water stands longest, and strays between
+        let mut drifts = [0.0f64; 6];
+        for (k, d) in drifts.iter_mut().enumerate() {
+            *d = -2.0 + 4.9 * (k as f64 + 0.2 + 0.6 * rng.unit()) / 6.0;
+        }
         for i in 0..44 {
-            // spread along the hollow, thickest on the floor, where the water stands longest
-            let u = (i as f64 + rng.unit()) / 44.0;
-            let x = -1.7 + 3.6 * u;
+            let x = if i % 5 == 4 {
+                -2.2 + 5.0 * rng.unit()
+            } else {
+                drifts[i % 6] + 0.28 * (rng.signed() + rng.signed())
+            };
             let wait = 0.6 + rng.unit() * 7.0;
             eggs.push(Egg {
                 p: lodged(x, &mut rng),
                 wet: 0.0,
                 wait,
                 sinking: false,
+                seed: (rng.unit() * 1e9) as u64,
             });
         }
         let mut l = Lagoon {
@@ -143,12 +155,12 @@ impl Lagoon {
             deep: 0.0,
         };
         // a year that opens with water in the hollow: the eggs under it have hatched already
-        if w.level > 0.6 {
-            l.eggs.retain(|e| ground(e.p[0]) > w.level - 0.6);
+        if w.level > 0.4 {
+            l.eggs.retain(|e| ground(e.p[0]) > w.level - 0.4);
             for k in 0..16 {
-                let x = -2.0 + 4.0 * (k as f64 + 0.5) / 16.0;
-                if ground(x) + 0.6 < w.level {
-                    let y = ground(x) + 0.4 + l.rng.unit() * (w.level - ground(x) - 0.6);
+                let x = -2.0 + 4.5 * (k as f64 + 0.5) / 16.0;
+                if ground(x) + 0.4 < w.level {
+                    let y = ground(x) + 0.25 + l.rng.unit() * (w.level - ground(x) - 0.4);
                     let size = 0.8 + 0.3 * l.rng.unit();
                     l.add_flea([x, y], size);
                 }
@@ -289,7 +301,7 @@ impl Lagoon {
             f.brood -= dt;
             if f.brood <= 0.0 && f.age > 3.0 {
                 f.brood = 7.0 + 6.0 * self.rng.unit();
-                if falling || w.level < 1.2 {
+                if falling || w.level < 0.6 {
                     if w.on[EGGS] && self.rng.unit() < 0.7 {
                         born.push([f.p[0], -f.p[1]]);
                     }
@@ -311,6 +323,7 @@ impl Lagoon {
                         wet: -1000.0,
                         wait,
                         sinking: true,
+                        seed: (self.rng.unit() * 1e9) as u64,
                     });
                     self.events.push(Life::Laid(p[0]));
                 }

@@ -53,8 +53,10 @@ Geographic says, and the traíra waits in the mud.
 fullest lagoons in early July when the rivers join them, the fall from August, dry by December, the clay that
 holds the water, the water table rising under the dunes, the north-easterly wind of October and November, eggs
 that hatch when wetted after waiting dry, the wolf fish dormant in the mud. Invented, for the toy: a year
-passes in eighty seconds; the depth is drawn about three times deeper than the hollow is wide would make it,
-as a cutaway is; the fleas, eggs and fish are drawn hundreds of times larger than life (a water flea is a
+passes in eighty seconds; the lagoon is drawn about a hundred metres across (the "more than 300 feet long" of
+National Geographic) and its depth some fifteen times deeper than that would make it, as a cutaway is; the
+dune field behind is a painter's, its pools filling and drying with the near one's year, each a little
+sooner or later; the fleas, eggs and fish are drawn hundreds of times larger than life (a water flea is a
 millimetre or two); an egg hatches seconds after it is wetted, not days or weeks; the water fleas' other ways
 (bearing live young while the water is good, laying resting eggs as it falls) are the textbook account of
 Cladocera, not measured here; the fish are drawn as lambaris (small silver characins with a dark spot behind

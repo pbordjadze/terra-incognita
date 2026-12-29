@@ -7,7 +7,7 @@ use crate::background::SAND_CUT;
 use crate::brush::{Brush, INK};
 use crate::life::{Lagoon, Wolf};
 use crate::sim::{Weather, CLAY};
-use crate::stage::{ground, shores, CHANNEL_X, SILL, SILL_X};
+use crate::stage::{ground, river_banks, shores, SILL};
 
 // The lagoon's paint a deep blue-green the stock barely sees, so the water prints all but black against the
 // white sand; the wet sand a middle grey.
@@ -25,11 +25,13 @@ const CLOUD_DARK: [f32; 3] = [0.62, 0.64, 0.70];
 /// Motion draws the same line each time).
 pub struct Drawing<'w> {
     pub w: &'w Weather,
+    pub f: &'w crate::field::Field,
     pub l: &'w Lagoon,
     pub t: f64,
 }
 
 pub fn draw(b: &mut Brush, d: &Drawing) {
+    d.f.draw(b, d.w);
     crate::soil::wet_sand(b, d.w);
     if !d.w.on[CLAY] {
         crate::soil::cracks(b, d.t);
@@ -93,7 +95,7 @@ fn lagoon(b: &mut Brush, d: &Drawing) {
     };
     let (l, mut r) = shores(lvl.min(SILL - 0.001));
     if w.joined {
-        r = CHANNEL_X + 0.1;
+        r = river_banks(lvl, crate::background::span(&b.st).1).1;
     }
     let poly = water_poly(lvl, l, r);
     water(b, &poly, lvl);
@@ -142,14 +144,7 @@ fn river(b: &mut Brush, d: &Drawing) {
     let (_, x1) = crate::background::span(&b.st);
     let lvl = w.river;
     // its water from where it meets the saddle's far side to the screen's edge
-    let mut l = SILL_X;
-    while l < CHANNEL_X && ground(l) > lvl {
-        l += 0.02;
-    }
-    let mut r = CHANNEL_X;
-    while r < x1 && ground(r) < lvl {
-        r += 0.02;
-    }
+    let (l, r) = river_banks(lvl, x1);
     if r <= l {
         return;
     }
@@ -182,21 +177,13 @@ fn surface(b: &mut Brush, d: &Drawing) {
         };
         let (l, mut r) = shores(lvl.min(SILL - 0.001));
         if w.joined {
-            r = CHANNEL_X + 0.1;
+            r = river_banks(lvl, crate::background::span(&b.st).1).1;
         }
         runs.push(wave_line(l, r, lvl, d.t, w.wind));
     }
     if !w.joined {
         let lvl = w.river;
-        let mut l = SILL_X;
-        while l < CHANNEL_X && ground(l) > lvl {
-            l += 0.02;
-        }
-        let (_, x1) = crate::background::span(&b.st);
-        let mut r = CHANNEL_X;
-        while r < x1 && ground(r) < lvl {
-            r += 0.02;
-        }
+        let (l, r) = river_banks(lvl, crate::background::span(&b.st).1);
         runs.push(wave_line(l, r, lvl, d.t, w.wind));
     }
     for run in runs {
@@ -220,35 +207,50 @@ fn wave_line(l: f64, r: f64, lvl: f64, t: f64, wind: f64) -> Vec<[f64; 2]> {
         .collect()
 }
 
-/// The resting eggs in the sand: small dark saddles, two eggs showing in each.
+/// The resting eggs in the sand: small dark saddles (ephippia), one or two eggs showing in each, each its
+/// own size and shape and lying its own way.
 fn eggs(b: &mut Brush, l: &Lagoon) {
     for e in &l.eggs {
-        egg(b, e.p);
+        egg(b, e.p, e.seed);
     }
 }
 
-pub fn egg(b: &mut Brush, p: [f64; 2]) {
-    let s = 0.075;
-    let pts: Vec<[f64; 2]> = (0..10)
+pub fn egg(b: &mut Brush, p: [f64; 2], seed: u64) {
+    let mut r = crate::sim::Rng::new(seed);
+    let s = 0.05 + 0.04 * r.unit();
+    let long = 1.25 + 0.6 * r.unit();
+    let tilt = r.signed() * 0.7;
+    // a saddle: one side rounder than the other, its back a little hollowed
+    let bulge = 0.15 + 0.25 * r.unit();
+    let (sn, cs) = tilt.sin_cos();
+    let rot = |q: [f64; 2]| [p[0] + q[0] * cs - q[1] * sn, p[1] + q[0] * sn + q[1] * cs];
+    let pts: Vec<[f64; 2]> = (0..12)
         .map(|k| {
-            let a = k as f64 / 10.0 * std::f64::consts::TAU;
-            [p[0] + s * 1.5 * a.cos(), p[1] + s * a.sin()]
+            let a = k as f64 / 12.0 * std::f64::consts::TAU;
+            let back = if a.sin() > 0.0 {
+                1.0 - bulge * a.sin() * a.sin() * 0.6
+            } else {
+                1.0 + bulge * 0.3
+            };
+            rot([s * long * a.cos(), s * a.sin() * back])
         })
         .collect();
-    b.fill(&pts, EGG);
-    b.ink_loop(&pts, 0.8);
-    b.dot(
-        [p[0] - s * 0.6, p[1]],
-        s * b.st.s / b.st.ppp * 0.35,
-        [0.85, 0.7, 0.4],
-        1.0,
-    );
-    b.dot(
-        [p[0] + s * 0.6, p[1]],
-        s * b.st.s / b.st.ppp * 0.35,
-        [0.85, 0.7, 0.4],
-        1.0,
-    );
+    let shade = 0.85 + 0.3 * r.unit() as f32;
+    b.fill(&pts, [EGG[0] * shade, EGG[1] * shade, EGG[2] * shade]);
+    b.ink_loop(&pts, 0.6 + 0.3 * r.unit());
+    let er = s * b.st.s / b.st.ppp * (0.28 + 0.12 * r.unit());
+    let two = r.unit() < 0.7;
+    for side in [-1.0, 1.0] {
+        if side > 0.0 && !two {
+            continue;
+        }
+        let at = if two {
+            side * (0.45 + 0.2 * r.unit())
+        } else {
+            0.1 * r.signed()
+        };
+        b.dot(rot([s * long * at, -s * 0.05]), er, [0.85, 0.7, 0.4], 1.0);
+    }
 }
 
 /// The water fleas: a rounded shell, a big dark eye, and two branched antennae that row.
@@ -632,36 +634,54 @@ fn cloud(b: &mut Brush, x: f64, y: f64, size: f64, rain: f64, seed: u64) {
             rad.max(size * 0.08),
         ));
     }
+    // each puff drawn round by hand: never a true circle, a little fuller here and flatter there
+    let wob: Vec<[f64; 3]> = (0..n)
+        .map(|_| [r.unit() * 6.3, r.unit() * 6.3, r.unit() * 6.3])
+        .collect();
+    let edge = |i: usize, a: f64| -> f64 {
+        let w = wob[i];
+        puffs[i].1
+            * (1.0
+                + 0.075 * (2.0 * a + w[0]).sin()
+                + 0.05 * (3.0 * a + w[1]).sin()
+                + 0.025 * (5.0 * a + w[2]).sin())
+    };
     let dark = mix3(CLOUD, CLOUD_DARK, (0.3 + 0.7 * rain) as f32);
-    // the grey belly beneath, the darker the more it rains, the white puffs over its top
-    let belly: Vec<[f64; 2]> = (0..20)
+    // the grey belly beneath, the darker the more it rains, flat underneath, the white puffs over its top
+    let bw = r.unit() * 6.3;
+    let belly: Vec<[f64; 2]> = (0..28)
         .map(|k| {
-            let a = k as f64 / 20.0 * std::f64::consts::TAU;
+            let a = k as f64 / 28.0 * std::f64::consts::TAU;
+            let flat = if a.sin() < 0.0 { 0.55 } else { 1.0 };
+            let lump = 1.0 + 0.06 * (3.0 * a + bw).sin();
             [
-                x + size * 0.82 * broad * a.cos(),
-                y + size * 0.05 + size * (0.14 + 0.08 * heap) * a.sin(),
+                x + size * 0.82 * broad * a.cos() * lump,
+                y + size * 0.05 + size * (0.14 + 0.08 * heap) * a.sin() * flat * lump,
             ]
         })
         .collect();
     b.fill(&belly, dark);
     b.ink_loop(&belly, 1.1);
-    for (c, rad) in &puffs {
+    for (i, (c, _)) in puffs.iter().enumerate() {
         let pts: Vec<[f64; 2]> = (0..48)
             .map(|k| {
                 let a = k as f64 / 48.0 * std::f64::consts::TAU;
-                [c[0] + rad * a.cos(), c[1] + rad * a.sin()]
+                let e = edge(i, a);
+                [c[0] + e * a.cos(), c[1] + e * a.sin()]
             })
             .collect();
         b.fill(&pts, CLOUD);
     }
-    // the outline: each puff's arc where no other covers it, and the flat base
-    for (i, (c, rad)) in puffs.iter().enumerate() {
+    // the outline: each puff's arc where no other covers it
+    for (i, (c, _)) in puffs.iter().enumerate() {
         let mut run: Vec<[f64; 2]> = Vec::new();
         for k in 0..=64 {
             let a = k as f64 / 64.0 * std::f64::consts::TAU;
-            let q = [c[0] + rad * a.cos(), c[1] + rad * a.sin()];
-            let hidden = puffs.iter().enumerate().any(|(j, (o, ro))| {
-                j != i && ((q[0] - o[0]).powi(2) + (q[1] - o[1]).powi(2)).sqrt() < ro - 0.01
+            let e = edge(i, a);
+            let q = [c[0] + e * a.cos(), c[1] + e * a.sin()];
+            let hidden = puffs.iter().enumerate().any(|(j, (o, _))| {
+                let d = [q[0] - o[0], q[1] - o[1]];
+                j != i && (d[0] * d[0] + d[1] * d[1]).sqrt() < edge(j, d[1].atan2(d[0])) - 0.01
             });
             if hidden {
                 if run.len() > 1 {

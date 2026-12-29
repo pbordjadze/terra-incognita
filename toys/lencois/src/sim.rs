@@ -7,7 +7,11 @@
 //! falls and the levels drop by up to a metre a month; by December most are dry, and the north-easterly
 //! wind drives the sand. A year here passes in `YEAR` seconds.
 
-use crate::stage::{self, ground, CHANNEL_X, RIVER_HIGH, RIVER_LOW, SILL, SILL_X};
+use crate::stage::{self, ground, CHANNEL_X, DEPTH, RIVER_HIGH, RIVER_LOW, SILL, SILL_X};
+
+/// How high the clouds float (world y), and where the season's clouds sail in.
+pub const CLOUD_LO: f64 = 13.0;
+pub const CLOUD_HI: f64 = 15.8;
 
 /// Seconds a year takes.
 pub const YEAR: f64 = 80.0;
@@ -114,6 +118,10 @@ pub struct Weather {
     pub joined: bool,
     /// the highest the lagoon has stood this year (where its mud dries and cracks after)
     pub high: f64,
+    /// how full the dune field's other pools stand (0..1), following the near one a little behind, and the
+    /// fullest they have stood this year (the wet sand they leave as they fall)
+    pub field: f64,
+    pub field_high: f64,
     pub clouds: Vec<Cloud>,
     pub drops: Vec<Drop>,
     pub ripples: Vec<Ripple>,
@@ -144,7 +152,7 @@ pub fn wet(y: f64) -> f64 {
 pub fn river(y: f64) -> f64 {
     let m = y.rem_euclid(1.0) * 12.0;
     let u = if m < 6.3 {
-        (m / 6.3).powf(1.6)
+        (m / 6.3).powf(3.0)
     } else {
         1.0 - ((m - 6.3) / 4.0).min(1.0)
     };
@@ -156,10 +164,12 @@ impl Weather {
         let mut w = Weather {
             year: OPENS,
             level: OPENS_LEVEL,
-            table: OPENS_LEVEL - 0.3,
+            table: OPENS_LEVEL - 0.3 * DEPTH,
             river: river(OPENS),
             joined: false,
             high: OPENS_LEVEL,
+            field: 0.0,
+            field_high: 0.0,
             clouds: Vec::with_capacity(MAX_CLOUDS),
             drops: Vec::with_capacity(MAX_DROPS),
             ripples: Vec::with_capacity(MAX_RIPPLES),
@@ -176,7 +186,7 @@ impl Weather {
             let seed = (w.rng.unit() * 1e6) as u64;
             w.clouds.push(Cloud {
                 x,
-                y: 12.2 + w.rng.signed() * 0.4,
+                y: 14.2 + w.rng.signed() * 0.4,
                 size,
                 rain: 0.85,
                 grown: 1.0,
@@ -196,7 +206,7 @@ impl Weather {
 
     /// A finger begins a cloud at `p` (world), or takes hold of the one it touched.
     pub fn hold(&mut self, id: u64, p: [f64; 2]) {
-        let y = p[1].clamp(10.6, 13.6);
+        let y = p[1].clamp(CLOUD_LO, CLOUD_HI);
         if let Some(c) = self
             .clouds
             .iter_mut()
@@ -233,7 +243,7 @@ impl Weather {
     pub fn drag(&mut self, id: u64, p: [f64; 2]) {
         if let Some(c) = self.clouds.iter_mut().find(|c| c.held == Some(id)) {
             c.x = p[0].clamp(-9.0, 9.0);
-            c.y = p[1].clamp(10.6, 13.6);
+            c.y = p[1].clamp(CLOUD_LO, CLOUD_HI);
         }
     }
 
@@ -252,6 +262,7 @@ impl Weather {
         if self.year < was {
             // a new year: last year's mud is buried by the sand
             self.high = self.level;
+            self.field_high = self.field;
         }
         self.weather(dt);
         self.rain(dt);
@@ -271,7 +282,7 @@ impl Weather {
                 let seed = (self.rng.unit() * 1e6) as u64;
                 self.clouds.push(Cloud {
                     x: 6.5 + self.rng.unit() * 2.0,
-                    y: 11.6 + self.rng.unit() * 1.6,
+                    y: CLOUD_LO + 0.6 + self.rng.unit() * 2.0,
                     size: 2.4 + self.rng.unit() * 1.2,
                     rain: 0.0,
                     grown: 0.0,
@@ -314,7 +325,7 @@ impl Weather {
             if r <= 0.01 {
                 continue;
             }
-            let over_hollow = if (-4.0..SILL_X + 0.5).contains(&c.x) {
+            let over_hollow = if (-2.8..SILL_X + 0.5).contains(&c.x) {
                 1.0
             } else {
                 0.4
@@ -386,28 +397,28 @@ impl Weather {
     fn water(&mut self, dt: f64) {
         let wet = wet(self.year);
         // rain on the dunes soaks into the sand and raises the table; rain on the water raises it at once
-        self.table += self.raining * 0.1 * dt;
-        let fill = self.raining * 0.15 * dt;
+        self.table += self.raining * 0.1 * DEPTH * dt;
+        let fill = self.raining * 0.15 * DEPTH * dt;
         // the sun and the wind take water from the lagoon and the sand, more in the dry season
-        let sun = (0.03 + 0.19 * (1.0 - wet)) * dt;
+        let sun = (0.03 + 0.19 * (1.0 - wet)) * DEPTH * dt;
         self.table -= sun * 0.9;
         // the table sinks slowly through the clay into the rock, and fast where nothing holds it up
         let leak = if self.on[CLAY] { 0.02 } else { 0.9 };
-        self.table -= leak * dt;
+        self.table -= leak * DEPTH * dt;
         if !self.on[CLAY] {
-            self.level -= 0.55 * dt;
+            self.level -= 0.55 * DEPTH * dt;
         }
         // the lagoon and the table even out through the sand
         let k = 0.35 * dt;
         let d = (self.table - self.level) * k;
         self.level += d + fill - sun;
         self.table -= d * 0.6;
-        self.table = self.table.clamp(stage::CLAY_TOP + 0.2, SILL + 1.2);
+        self.table = self.table.clamp(stage::CLAY_TOP + 0.2, SILL + 1.2 * DEPTH);
         // the river beyond the saddle
         let want = if self.on[RIVERS] {
             river(self.year)
         } else {
-            river(self.year).min(SILL - 0.9)
+            river(self.year).min(SILL - 0.9 * DEPTH)
         };
         self.river += (want - self.river) * (dt * 0.6).min(1.0);
         // a river standing over the saddle spills into the lagoon
@@ -425,8 +436,14 @@ impl Weather {
             self.events
                 .push(if joined { Event::Joined } else { Event::Parted });
         }
-        self.level = self.level.clamp(-0.4, stage::RIVER_HIGH + 0.4);
+        self.level = self
+            .level
+            .clamp(-0.4 * DEPTH, stage::RIVER_HIGH + 0.4 * DEPTH);
         self.high = self.high.max(self.level);
+        // the field's pools rise and fall with the same rains and the same clay, a little behind this one
+        let want = (self.level / SILL).clamp(0.0, 1.0);
+        self.field += (want - self.field) * (dt * 0.35).min(1.0);
+        self.field_high = self.field_high.max(self.field);
     }
 
     /// The dry season's north-easterly takes sand off the crest and the saddle.
@@ -487,9 +504,11 @@ impl Weather {
     pub fn restore(&mut self, v: &[f64]) {
         if v.len() >= 4 && v.iter().all(|x| x.is_finite()) {
             self.year = v[0].rem_euclid(1.0);
-            self.level = v[1].clamp(-0.4, stage::RIVER_HIGH + 0.4);
+            self.level = v[1].clamp(-0.4 * DEPTH, stage::RIVER_HIGH + 0.4 * DEPTH);
             self.high = self.level;
-            self.table = v[2].clamp(stage::CLAY_TOP + 0.2, SILL + 1.2);
+            self.field = (self.level / SILL).clamp(0.0, 1.0);
+            self.field_high = self.field;
+            self.table = v[2].clamp(stage::CLAY_TOP + 0.2, SILL + 1.2 * DEPTH);
             self.river = v[3].clamp(RIVER_LOW - 1.0, RIVER_HIGH + 0.5);
         }
     }
@@ -524,7 +543,7 @@ mod tests {
             joined |= w.joined;
         }
         assert!(joined, "never joined; most {most}");
-        assert!(least < 0.3, "never dried; least {least}");
+        assert!(least < 0.15, "never dried; least {least}");
     }
 
     /// With the clay switched off, the lagoon drains within seconds.
@@ -532,12 +551,12 @@ mod tests {
     fn without_clay_it_drains() {
         let mut w = Weather::new(2);
         w.on[CLAY] = false;
-        (w.level, w.table) = (4.0, 4.0);
+        (w.level, w.table) = (2.0, 2.0);
         let start = w.level;
         for _ in 0..90 {
             w.run(1.0 / 30.0);
         }
-        assert!(w.level < start - 1.0, "{start} -> {}", w.level);
+        assert!(w.level < start - 0.4, "{start} -> {}", w.level);
     }
 }
 

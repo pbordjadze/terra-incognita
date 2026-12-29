@@ -5,7 +5,8 @@
 
 use crate::brush::hash;
 use crate::brush::Brush;
-use crate::stage::{clay_top, ground, Stage, CREST};
+use crate::field::{nearness, ridge, HORIZON, ROWS};
+use crate::stage::{clay_top, ground, Stage};
 
 // The paints, chosen for the grey each prints on the stock (`camera.wgsl`): the sky a middle grey (its blue
 // is deep), the dunes all but white, the lagoons all but black (a deep blue-green the stock barely sees).
@@ -14,11 +15,9 @@ pub const SKY_LOW: [f32; 3] = [0.50, 0.60, 0.70];
 pub const SAND: [f32; 3] = [1.0, 0.99, 0.96];
 pub const SAND_SHADE: [f32; 3] = [0.74, 0.74, 0.80];
 pub const SAND_CUT: [f32; 3] = [0.92, 0.88, 0.78];
-pub const CLAY: [f32; 3] = [0.50, 0.30, 0.20];
+pub const CLAY: [f32; 3] = [0.66, 0.50, 0.38];
 pub const FAR_WATER: [f32; 3] = [0.03, 0.12, 0.20];
 pub const SCRUB: [f32; 3] = [0.35, 0.45, 0.22];
-/// Where the far dune field meets the sky.
-pub const HORIZON: f64 = 9.3;
 
 fn mix(a: [f32; 3], b: [f32; 3], t: f64) -> [f32; 3] {
     let t = t.clamp(0.0, 1.0) as f32;
@@ -30,15 +29,15 @@ fn mix(a: [f32; 3], b: [f32; 3], t: f64) -> [f32; 3] {
 }
 
 /// The parts of the painting, in the order they are laid (one a warming slice).
-pub const PARTS: usize = 12;
+pub const PARTS: usize = 3 + ROWS + 2;
 
 /// Paints part `k` of the background.
 pub fn paint(b: &mut Brush, k: usize) {
     match k {
         0 | 1 => sky(b, k),
-        2..=8 => far_dunes(b, k - 2),
-        9 => near_dunes(b),
-        10 => near_detail(b),
+        k if k < 2 + ROWS => far_dunes(b, k - 2),
+        k if k == 2 + ROWS => near_dunes(b),
+        k if k == 3 + ROWS => near_detail(b),
         _ => clay(b),
     }
 }
@@ -75,115 +74,74 @@ fn sky(b: &mut Brush, half: usize) {
     );
 }
 
-/// The dune field behind: ridges running off to the horizon, each smaller and paler, lagoons lying in the
-/// hollows between them, and a line of green scrub far off.
+/// The dune field behind: rows of broad low dunes running off to the horizon, each smaller and paler (its
+/// pools are cels, `field.rs`), and a line of green scrub far off.
 fn far_dunes(b: &mut Brush, r: usize) {
     let (x0, x1) = b.st.x_range();
-    let rows = 7;
-    {
-        let u = r as f64 / (rows - 1) as f64;
-        // far rows near the horizon, near rows lower and bigger
-        let base = HORIZON - 0.25 - u * 2.6;
-        let amp = 0.2 + 0.8 * u;
-        let wave = 0.9 + 1.6 * u;
-        let phase = r as f64 * 1.7;
-        let far = 1.0 - u;
-        let ridge = |x: f64| {
-            base + amp
-                * (0.6
-                    + 0.4
-                        * ((x / wave + phase).sin()
-                            + 0.4 * (x / (wave * 0.37) + phase * 2.0).sin()))
-        };
-        // the ridge's sand down to below the row in front, lit on top and shaded on its lee
-        let mut poly = Vec::with_capacity(64);
-        let mut x = x0 - 0.5;
-        while x <= x1 + 0.5 {
-            poly.push([x, ridge(x)]);
-            x += 0.15;
-        }
-        // the nearest row runs down behind the near dunes, so nothing of the sky shows under it
-        let foot = if r == rows - 1 { -3.0 } else { base - 0.2 };
-        poly.push([x1 + 0.5, foot]);
-        poly.push([x0 - 0.5, foot]);
-        let lit = mix(SAND, SKY_LOW, 0.3 + far * 0.35);
-        b.wash(
-            &poly,
-            |p, nudge| {
-                mix(
-                    lit,
-                    SAND_SHADE,
-                    0.06 + 0.04 * nudge + 0.03 * (p[0] * 1.7).sin(),
-                )
-            },
-            0.14 + 0.1 * u,
-            0xF4 + r as u64,
-        );
-        let shade = mix(SAND_SHADE, SKY_LOW, 0.3 + far * 0.35);
-        let mut x = x0 - 0.5;
-        while x <= x1 + 0.5 {
-            let y = ridge(x);
-            let lee = ridge(x + 0.15) < y;
-            if lee {
-                b.daub(
-                    [x, y - 0.03],
-                    [x + 0.15, ridge(x + 0.15) - 0.06],
-                    3.0 + 5.0 * u,
-                    shade,
-                    0.04,
-                );
-            }
-            x += 0.15;
-        }
-        // its crest in a fine brown line, as a background painter edges a form
-        let pts: Vec<[f64; 2]> = poly[..poly.len() - 2].to_vec();
-        b.wobble = 0.5;
-        b.ink_col(&pts, 0.5 + 0.6 * u, [0.55, 0.5, 0.45], 0.55);
-        b.wobble = 1.0;
-        // a lagoon in each trough of the ridge, its far shore on the ridge's foot
-        let mut x = x0 - 0.5;
-        while x <= x1 + 0.5 {
-            let (l, m, r) = (ridge(x - 0.1), ridge(x), ridge(x + 0.1));
-            if m < l && m <= r && b.rng.unit() < 0.85 {
-                let w = wave * (0.9 + 0.6 * b.rng.unit());
-                let h = 0.06 + 0.16 * u;
-                let col = mix(FAR_WATER, SKY_LOW, far * 0.3);
-                b.fill(&lens([x, m - h * 0.6], w, h), col);
-                b.ink_col(
-                    &lens([x, m - h * 0.6], w, h),
-                    0.4 + 0.4 * u,
-                    [0.3, 0.35, 0.4],
-                    0.5,
-                );
-            }
-            x += 0.1;
-        }
-        if r == 0 {
-            // a line of green scrub on the horizon (the restinga behind the dunes)
-            let mut x = x0;
-            while x < x1 {
-                let h = 0.05 + 0.06 * b.rng.unit();
-                b.daub(
-                    [x, HORIZON - 0.05],
-                    [x + 0.2, HORIZON + h],
-                    3.0,
-                    mix(SCRUB, SKY_LOW, 0.45),
-                    0.08,
-                );
-                x += 0.12;
-            }
+    let u = nearness(r);
+    let far = 1.0 - u;
+    // the row's sand down to below the row in front, lit on its windward backs, shaded on its lees
+    let mut poly = Vec::with_capacity(160);
+    let mut x = x0 - 0.5;
+    while x <= x1 + 0.5 {
+        poly.push([x, ridge(r, x)]);
+        x += 0.06;
+    }
+    let crest: Vec<[f64; 2]> = poly.clone();
+    let foot = if r == ROWS - 1 {
+        -3.0
+    } else {
+        ridge(r + 1, 0.0).min(ridge(r, 0.0)) - 1.5
+    };
+    poly.push([x1 + 0.5, foot]);
+    poly.push([x0 - 0.5, foot]);
+    let lit = mix(SAND, SKY_LOW, 0.2 + far * 0.4);
+    b.wash(
+        &poly,
+        |_, nudge| mix(lit, SAND_SHADE, 0.05 + 0.015 * nudge),
+        0.1 + 0.12 * u,
+        0xF4 + r as u64,
+    );
+    // the lee of each dune shaded, in strokes down its slope
+    let shade = mix(SAND_SHADE, SKY_LOW, 0.25 + far * 0.4);
+    for w in crest.windows(2) {
+        let (p, q) = (w[0], w[1]);
+        let fall = p[1] - q[1];
+        if fall > 0.0 {
+            let k = (fall / 0.06 * 2.5).min(1.0);
+            b.daub(
+                [p[0], p[1] - 0.02],
+                [q[0], q[1] - 0.03 - 0.25 * u * k],
+                2.0 + 6.0 * u * k,
+                mix(lit, shade, 0.5 + 0.5 * k),
+                0.03,
+            );
         }
     }
-}
-
-/// A flat lens of water seen from low down.
-fn lens(c: [f64; 2], w: f64, h: f64) -> Vec<[f64; 2]> {
-    (0..20)
-        .map(|k| {
-            let a = k as f64 / 20.0 * std::f64::consts::TAU;
-            [c[0] + w * 0.5 * a.cos(), c[1] + h * a.sin()]
-        })
-        .collect()
+    // its crest in a fine brown line, as a background painter edges a form
+    b.wobble = 0.5;
+    b.ink_col(
+        &crest,
+        0.35 + 0.6 * u,
+        [0.55, 0.5, 0.45],
+        0.5 + 0.2 * u as f32,
+    );
+    b.wobble = 1.0;
+    if r == 0 {
+        // a line of green scrub on the horizon (the restinga behind the dunes)
+        let mut x = x0;
+        while x < x1 {
+            let h = 0.04 + 0.05 * b.rng.unit();
+            b.daub(
+                [x, HORIZON - 0.04],
+                [x + 0.2, HORIZON + h],
+                3.0,
+                mix(SCRUB, SKY_LOW, 0.45),
+                0.08,
+            );
+            x += 0.12;
+        }
+    }
 }
 
 /// The near dunes, cut through: their sand from the surface down to the clay, the slip faces shaded, the
@@ -203,13 +161,11 @@ fn near_dunes(b: &mut Brush) {
     b.wash(
         &poly,
         |p, nudge| {
-            mix(
-                SAND_CUT,
-                SAND,
-                0.6 + 0.15 * nudge + 0.15 * (p[1] * 2.1 + p[0] * 0.4).sin(),
-            )
+            // the cut's sand a shade warmer the deeper it lies, each stroke barely lighter or darker
+            let deep = ((ground(p[0]) - p[1]) / 3.0).clamp(0.0, 1.0);
+            mix(SAND, SAND_CUT, 0.25 + 0.5 * deep + 0.04 * nudge)
         },
-        0.12,
+        0.16,
         0xC07,
     );
     // the dune's own face above the cut: a band of lit sand along its surface, shaded where it faces away
@@ -217,11 +173,11 @@ fn near_dunes(b: &mut Brush) {
         let (a, c) = (w[0], w[1]);
         let slope = (c[1] - a[1]) / (c[0] - a[0]);
         let col = if slope > 0.5 {
-            mix(SAND, SAND_SHADE, ((slope - 0.5) * 0.5).min(0.9))
+            mix(SAND, SAND_SHADE, ((slope - 0.5) * 0.4).min(0.6))
         } else {
             SAND
         };
-        b.daub([a[0], a[1] - 0.12], [c[0], c[1] - 0.12], 10.0, col, 0.03);
+        b.daub([a[0], a[1] - 0.1], [c[0], c[1] - 0.1], 9.0, col, 0.015);
     }
 }
 
@@ -235,12 +191,13 @@ fn near_detail(b: &mut Brush) {
         x += 0.08;
     }
     // the bedding: long, shallow curving laminae in the cut, as wind-laid sand shows
-    for k in 0..26 {
-        let y = -0.2 + k as f64 * 0.45 + b.rng.signed() * 0.15;
-        let tilt = 0.12 + 0.2 * b.rng.unit();
+    for k in 0..12 {
+        let y = -0.2 + k as f64 * 0.42 + b.rng.signed() * 0.15;
+        // sets of laminae laid by the wind, each set at its own slant
+        let tilt = (0.15 + 0.3 * b.rng.unit()) * if b.rng.unit() < 0.3 { -1.0 } else { 1.0 };
         let mut x = x0 - 0.5 + b.rng.unit();
         while x < x1 {
-            let len = 1.5 + 2.5 * b.rng.unit();
+            let len = 0.8 + 1.4 * b.rng.unit();
             let pts: Vec<[f64; 2]> = (0..=8)
                 .map(|i| {
                     let u = i as f64 / 8.0;
@@ -253,7 +210,7 @@ fn near_detail(b: &mut Brush) {
                 .filter(|p| p[1] < ground(p[0]) - 0.35 && p[1] > clay_top(p[0]) + 0.15)
                 .collect();
             if pts.len() > 2 {
-                b.ink_col(&pts, 0.7, [0.78, 0.70, 0.56], 0.6);
+                b.ink_col(&pts, 0.55, [0.80, 0.73, 0.60], 0.45);
             }
             x += len + 0.4 + b.rng.unit();
         }
@@ -275,10 +232,10 @@ fn near_detail(b: &mut Brush) {
     b.ink(&top, 1.8);
     // low tufts on the saddle and the right dune's flank
     for i in 0..7 {
-        let x = if i < 3 {
-            1.95 + i as f64 * 0.25
+        let x = if i < 4 {
+            2.95 + i as f64 * 0.22
         } else {
-            3.6 + (i - 3) as f64 * 0.22
+            -3.65 + (i - 4) as f64 * 0.3
         } + b.rng.signed() * 0.06;
         let g = ground(x);
         for k in 0..5 {
@@ -288,14 +245,6 @@ fn near_detail(b: &mut Brush) {
             b.ink_col(&[[x, g - 0.02], tip], 1.1, SCRUB, 1.0);
         }
     }
-    // the left crest's sharp brink
-    b.ink(
-        &[
-            [CREST[0] - 0.25, CREST[1] - 0.06],
-            [CREST[0] + 0.05, CREST[1] + 0.01],
-        ],
-        1.2,
-    );
 }
 
 /// Under the sand: the clay that holds the water up, a bed under the dunes that dips under the hollow, laid
@@ -316,11 +265,7 @@ fn clay(b: &mut Brush) {
         &poly,
         |p, nudge| {
             let depth = (clay_top(p[0]) - p[1]).max(0.0);
-            mix(
-                CLAY,
-                [0.30, 0.18, 0.12],
-                0.2 * depth + 0.08 * nudge + 0.06 * (depth * 7.0).sin(),
-            )
+            mix(CLAY, [0.52, 0.38, 0.28], 0.3 * depth + 0.05 * nudge)
         },
         0.09,
         0xC1A,
@@ -339,7 +284,7 @@ fn clay(b: &mut Brush) {
                 .filter(|p| p[1] > y0 - 0.2)
                 .collect();
             if pts.len() > 2 {
-                b.ink_col(&pts, 0.7, [0.24, 0.14, 0.09], 0.7);
+                b.ink_col(&pts, 0.6, [0.36, 0.25, 0.18], 0.6);
             }
             x += len + 0.25 + 0.5 * b.rng.unit();
         }
