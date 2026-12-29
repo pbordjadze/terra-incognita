@@ -72,6 +72,12 @@ pub struct Chess {
     tock: bool,
 }
 
+/// A card's size for its piece, of a square's: the kings the tallest, the pawns the least, as the Lewis
+/// pieces are (the kings and queens about 10 cm, the pawns 3.5 to 6), so each rank reads by its height.
+fn stature(piece: u8) -> f64 {
+    [1.0, 0.84, 0.97, 1.0, 0.95, 1.05, 1.13][kind(piece) as usize]
+}
+
 fn weight(piece: u8) -> f32 {
     [0.1, 0.1, 0.45, 0.5, 0.6, 0.8, 1.0][kind(piece) as usize]
 }
@@ -185,15 +191,22 @@ impl Chess {
         } else {
             None
         };
+        // at a mate the winner's king is lifted from the table, held up over his square
+        let crowned = match (t.ended, t.outcome().and_then(|o| o.winner())) {
+            (Some(_), Some(w)) => Some(Place::Square(t.game.board.kings[(w >> 3) as usize])),
+            _ => None,
+        };
         let mut moving = Vec::new();
+        let mut raised = None;
         for (i, c) in t.cards.iter().enumerate() {
             if Some(i) == held {
                 continue;
             }
             let g = t.goal(i);
-            let size = match c.place {
-                Place::Taken { .. } => PRIZE,
-                _ => CARD,
+            // a prize lies the right way up for the player who took it
+            let (size, facing) = match c.place {
+                Place::Taken { by, .. } => (PRIZE * stature(c.piece), by),
+                _ => (CARD * stature(c.piece), colour(c.piece)),
             };
             let mut tilt = c.tilt;
             if c.down {
@@ -202,14 +215,22 @@ impl Chess {
             if Some(c.place) == checked.map(Place::Square) && !self.still {
                 tilt += 0.07 * ((d / 2) as f64 * 2.3).sin();
             }
-            let s = self.sprite(
-                stand::piece_cell(c.piece),
-                c.pos,
-                size,
-                colour(c.piece),
-                tilt,
-                false,
-            );
+            if Some(c.place) == crowned {
+                let k = ((self.t - t.ended.unwrap_or(self.t)) / 0.4).clamp(0.0, 1.0);
+                let up = if colour(c.piece) == WHITE { 1.0 } else { -1.0 };
+                let at = [c.pos[0], c.pos[1] + up * 0.18 * k];
+                let s = self.sprite(
+                    stand::piece_cell(c.piece),
+                    at,
+                    CARD * stature(c.piece) * (1.0 + 0.16 * k),
+                    colour(c.piece),
+                    tilt,
+                    k > 0.5,
+                );
+                raised = Some(s);
+                continue;
+            }
+            let s = self.sprite(stand::piece_cell(c.piece), c.pos, size, facing, tilt, false);
             if (c.pos[0] - g[0]).hypot(c.pos[1] - g[1]) > 0.02 {
                 moving.push(s);
             } else {
@@ -217,6 +238,7 @@ impl Chess {
             }
         }
         out.extend(moving);
+        out.extend(raised);
         self.lights(&mut out, d);
         if let Some(ch) = &t.choice {
             let side = colour(t.cards[ch.card].piece);
@@ -230,7 +252,7 @@ impl Chess {
             out.push(self.sprite(
                 stand::piece_cell(c.piece),
                 c.pos,
-                CARD * 1.1,
+                CARD * 1.1 * stature(c.piece),
                 colour(c.piece),
                 c.tilt,
                 true,
@@ -257,14 +279,12 @@ impl Chess {
             };
             out.push(self.sprite(cell, center, size, side, 0.0, false));
             if t.who[si] == Who::Toy {
-                // the toy's player, rocking a little as he thinks on his turn
+                // the toy's player, rocking a little as he thinks on his turn; at a mate the winner
+                // hops on his stool and the loser slumps, as a cut-out is moved on its pin
                 let (pc, ps) = self.layout.player_at(side);
-                let think = if self.lit[si] && !self.still && t.ended.is_none() {
-                    0.035 * (self.t * 2.6).sin()
-                } else {
-                    0.0
-                };
-                out.push(self.sprite(stand::PLAYER, pc, ps, side, think, false));
+                let (lean, rise) = self.player_pose(side);
+                let pc = [pc[0], pc[1] + up * rise * ps];
+                out.push(self.sprite(stand::PLAYER, pc, ps, side, lean, false));
             }
             let wick = [base[0] + up * aside * size, base[1] + up * top * size];
             if self.lit[si] {
@@ -281,6 +301,29 @@ impl Chess {
                 let at = [wick[0], wick[1] + up * (0.3 + 0.3 * age) * size];
                 out.push(self.sprite(stand::SMOKE, at, 0.55 * size, side, 0.0, false));
             }
+        }
+    }
+
+    /// The toy's player's lean (radians) and rise (of his card's size): thinking, winning or beaten.
+    fn player_pose(&self, side: u8) -> (f64, f64) {
+        let t = &self.table;
+        let si = (side >> 3) as usize;
+        if self.still {
+            return (0.0, 0.0);
+        }
+        match (t.ended, t.outcome().and_then(|o| o.winner())) {
+            (Some(end), Some(w)) => {
+                // eased in over a third of a second, so the pose is a movement and never a jump
+                let k = ((self.t - end) / 0.35).clamp(0.0, 1.0);
+                if w == side {
+                    let hop = (self.t - end) * 5.0;
+                    (0.07 * hop.sin() * k, 0.12 * hop.sin().abs() * k)
+                } else {
+                    (-0.3 * k, -0.06 * k)
+                }
+            }
+            (None, _) if self.lit[si] => (0.035 * (self.t * 2.6).sin(), 0.0),
+            _ => (0.0, 0.0),
         }
     }
 
@@ -315,6 +358,11 @@ impl Chess {
         scene::board(&mut b);
         if let Some(m) = t.game.last() {
             scene::last(&mut b, square_middle(m.from), square_middle(m.to));
+        }
+        if let (Some(_), Some(w)) = (t.ended, t.outcome().and_then(|o| o.winner())) {
+            // the beaten king's square stained cinnabar, under his tipped card
+            let k = t.game.board.kings[((w ^ 8) >> 3) as usize];
+            scene::fallen(&mut b, square_middle(k));
         }
         if let Some(l) = &t.lift {
             let to: Vec<([f64; 2], bool)> = l
@@ -490,6 +538,7 @@ impl Chess {
             self.size[0] as f64 / self.ppp,
             self.size[1] as f64 / self.ppp,
         ]);
+        self.table.prize_row = self.layout.prize_row();
     }
 
     fn synth_box(&self) -> Box<dyn Synth> {

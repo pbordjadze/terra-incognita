@@ -98,6 +98,20 @@ impl Layout {
         ([8.0 - c[0], c[1]], size)
     }
 
+    /// The prizes' row for White (`table::prize_at`): its first card's x, the step and its y, squares.
+    /// Along the whole board's edge where the margin is deep enough to keep it clear of the player
+    /// and the light; where it is not (an iPad), in the gap between them.
+    pub fn prize_row(&self) -> [f64; 3] {
+        let (c, size) = self.light_at(0);
+        let row = crate::table::PRIZE_ROW;
+        if c[1] + size * 0.5 < row[2] - 0.35 {
+            return row;
+        }
+        let left = 8.0 - c[0] + size * 0.4 + 0.35;
+        let right = c[0] - size * 0.4 - 0.35;
+        [left, ((right - left) / 14.0).clamp(0.1, row[1]), row[2]]
+    }
+
     /// How wide the table is across a player's edge (squares, the board's 8 in the middle).
     pub fn width(&self) -> f64 {
         self.across / self.sq

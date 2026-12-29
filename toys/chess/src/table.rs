@@ -44,10 +44,11 @@ pub struct Card {
 }
 
 /// Where a side's prize `slot` lies, squares: two rows along its own edge, outside the board.
-pub fn prize_at(by: u8, slot: usize) -> [f64; 2] {
-    let col = (slot % 8) as f64;
-    let row = (slot / 8) as f64;
-    let p = [0.45 + col * 0.62, -0.72 - row * 0.62];
+/// Where a side's `slot`th prize lies: one row along its player's edge of the board, clear of its gilt
+/// border, overlapping a little as cards laid down in a line do. `row` is the row's first card's x,
+/// the step between cards and the row's y (squares, for White; `Layout::prize_row`).
+pub fn prize_at(by: u8, slot: usize, row: [f64; 3]) -> [f64; 2] {
+    let p = [row[0] + slot.min(15) as f64 * row[1], row[2]];
     if by == WHITE {
         p
     } else {
@@ -55,15 +56,18 @@ pub fn prize_at(by: u8, slot: usize) -> [f64; 2] {
     }
 }
 
+/// The prizes' row on a tall screen.
+pub const PRIZE_ROW: [f64; 3] = [0.35, 0.48, -0.9];
+
 pub fn square_middle(s: u8) -> [f64; 2] {
     [file(s) as f64 + 0.5, rank(s) as f64 + 0.5]
 }
 
 impl Card {
-    pub fn target(&self) -> [f64; 2] {
+    pub fn target(&self, row: [f64; 3]) -> [f64; 2] {
         match self.place {
             Place::Square(s) => square_middle(s),
-            Place::Taken { by, slot } => prize_at(by, slot),
+            Place::Taken { by, slot } => prize_at(by, slot, row),
         }
     }
 }
@@ -158,6 +162,8 @@ pub struct Table {
     pub who: [Who; 2],
     pub strength: [Strength; 2],
     pub cards: Vec<Card>,
+    /// Where the prizes lie (`prize_at`), set from the screen's layout.
+    pub prize_row: [f64; 3],
     /// Playing the Opera Game to itself, at this ply (None once it has left the game's moves).
     pub opera: Option<usize>,
     /// Before anyone has touched it, or after a long while alone.
@@ -205,10 +211,11 @@ impl Table {
             last_touch: 0.0,
             next_tick: 0.0,
             seed: 1,
+            prize_row: PRIZE_ROW,
         };
         t.deal();
         for c in &mut t.cards {
-            c.pos = c.target();
+            c.pos = c.target(PRIZE_ROW);
         }
         t
     }
@@ -217,8 +224,9 @@ impl Table {
     pub fn rebuild_cards(&mut self) {
         self.cards.clear();
         self.deal();
+        let row = self.prize_row;
         for c in &mut self.cards {
-            c.pos = c.target();
+            c.pos = c.target(row);
         }
     }
 

@@ -14,10 +14,12 @@ impl Toy for Chess {
         } else {
             1.0
         };
-        let table = Table::new(Rules::default());
+        let layout = Layout::new([size[0] as f64 / ppp, size[1] as f64 / ppp]);
+        let mut table = Table::new(Rules::default());
+        table.prize_row = layout.prize_row();
         Ok(Chess {
             table,
-            layout: Layout::new([size[0] as f64 / ppp, size[1] as f64 / ppp]),
+            layout,
             stand: Stand::new(&ctx.gpu, size),
             painter: Painter::new(&ctx.gpu),
             sound: Sound::default(),
@@ -100,7 +102,13 @@ impl Toy for Chess {
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        if let Some(t) = restored(saved, self.rules_on()) {
+        if let Some(mut t) = restored(saved, self.rules_on()) {
+            t.prize_row = self.layout.prize_row();
+            for c in &mut t.cards {
+                if matches!(c.place, crate::table::Place::Taken { .. }) {
+                    c.pos = c.target(t.prize_row);
+                }
+            }
             self.table = t;
         }
     }
@@ -132,7 +140,7 @@ impl Toy for Chess {
         Some(info::Rules::lines(&[
             "The Lewis chessmen, found in the dunes at Uig, play by FIDE's Laws of Chess.",
             "The lit side moves. Touch a piece to see where it may go, then touch a square or drag it there. A pawn on the last rank becomes the piece you touch.",
-            "Alone, you play the toy by its candle: the taller, the stronger. Touch the candle to make it taller; past the tallest it becomes a lamp, and a friend plays that side.",
+            "Alone, you play the old islander by the candle. Touch the candle to make him stronger; past the tallest it becomes a lamp, and a friend plays that side.",
             "The rules are above.",
         ]))
     }

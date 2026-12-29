@@ -261,7 +261,7 @@ impl Table {
                 return square_middle(c.to);
             }
         }
-        self.cards[i].target()
+        self.cards[i].target(self.prize_row)
     }
 
     /// A drawing: every card not in a hand pushed a step nearer its place, set down a little askew.

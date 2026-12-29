@@ -208,7 +208,7 @@ pub fn marks(b: &mut Brush, from: [f64; 2], to: &[([f64; 2], bool)]) {
 /// from one to the other with its arrowhead, so the move reads after it is made.
 pub fn last(b: &mut Brush, from: [f64; 2], to: [f64; 2]) {
     let ochre = [0.93, 0.66, 0.20];
-    for (c, a) in [(from, 0.32), (to, 0.55)] {
+    for (c, a) in [(from, 0.45), (to, 0.62)] {
         b.wash(
             [c[0] - 0.47, c[1] - 0.47],
             [c[0] + 0.47, c[1] + 0.47],
@@ -220,15 +220,27 @@ pub fn last(b: &mut Brush, from: [f64; 2], to: [f64; 2]) {
     let u = [d[0] / l, d[1] / l];
     let a = [from[0] + u[0] * 0.2, from[1] + u[1] * 0.2];
     let tip = [to[0] - u[0] * 0.32, to[1] - u[1] * 0.32];
-    let pencil = col([0.55, 0.28, 0.08], 0.8);
-    b.wavy(a, tip, 0.05, pencil, 700 + (l * 10.0) as u32, 6);
+    let pencil = col([0.5, 0.22, 0.06], 0.9);
+    b.wavy(a, tip, 0.085, pencil, 700 + (l * 10.0) as u32, 6);
     for s in [-1.0, 1.0] {
         let back = [
-            tip[0] - u[0] * 0.22 + s * u[1] * 0.15,
-            tip[1] - u[1] * 0.22 - s * u[0] * 0.15,
+            tip[0] - u[0] * 0.3 + s * u[1] * 0.2,
+            tip[1] - u[1] * 0.3 - s * u[0] * 0.2,
         ];
-        b.line(tip, back, 0.05, pencil);
+        b.line(tip, back, 0.085, pencil);
     }
+}
+
+/// The square of a king who has been mated: a cinnabar wash with an inked edge, the colour of the red
+/// side's stain, laid on the board under his card.
+pub fn fallen(b: &mut Brush, at: [f64; 2]) {
+    let red = [0.72, 0.16, 0.08];
+    b.wash(
+        [at[0] - 0.48, at[1] - 0.48],
+        [at[0] + 0.48, at[1] + 0.48],
+        col(red, 0.6),
+    );
+    b.ring(at, 0.46, 0.04, col(red, 0.95));
 }
 
 /// A flame's light on the table round it: warm, soft, as strong as its lamp is up.
@@ -263,16 +275,16 @@ pub fn tally(b: &mut Brush, side: u8, at: [f64; 2], size: f64, wins: u32) {
         let gate = i / 5;
         let k = i % 5;
         let base = [
-            start[0] - size * 0.4 - 0.9 - gate as f64 * 0.8,
-            start[1] - size * 0.42,
+            start[0] - size * 0.4 - 1.0 - gate as f64 * 1.1,
+            start[1] - size * 0.45,
         ];
         let (a, c) = if k < 4 {
-            let x = base[0] + k as f64 * 0.15;
-            ([x, base[1]], [x + 0.02, base[1] + 0.55])
+            let x = base[0] + k as f64 * 0.2;
+            ([x, base[1]], [x + 0.03, base[1] + 0.75])
         } else {
             (
-                [base[0] - 0.1, base[1] + 0.08],
-                [base[0] + 0.56, base[1] + 0.45],
+                [base[0] - 0.12, base[1] + 0.1],
+                [base[0] + 0.74, base[1] + 0.6],
             )
         };
         let m = |q: [f64; 2]| {
@@ -282,6 +294,6 @@ pub fn tally(b: &mut Brush, side: u8, at: [f64; 2], size: f64, wins: u32) {
                 [8.0 - q[0], 8.0 - q[1]]
             }
         };
-        b.line(m(a), m(c), 0.05, col(INK, 0.95));
+        b.line(m(a), m(c), 0.075, col(INK, 0.95));
     }
 }
