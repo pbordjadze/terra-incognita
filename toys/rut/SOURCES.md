@@ -40,12 +40,14 @@ contest"; their standard playback was "a standard bout of three roars of compara
 and "the total duration of each bout varied between 6 and 7 s."
 
 **What is invented.** Everything is quicker than on the hill: a real roaring match runs for minutes, here a
-round for seconds; the roar lasts half a second (a real one a second or two); the bluff's arithmetic (each
-roar heard by its strength, fading over a few seconds, the difference moving the balance) is ours, as is the
-stamina a roar costs and the lock's push, which is a tug of forces with no real measurement behind it. The
-stags stand about seven metres apart to roar (on the hill, often much further). The hinds lying at each
-player's edge are the score, not a harem's behaviour. The glen floor (lawns, heather, peat pools, stones) is
-drawn, not mapped, and turned half round onto itself so both players have the same ground.
+round for seconds; the roar lasts about half a second (a real one a second or two). The game's arithmetic is
+ours: each whole roar heard by its strength, fading over a few seconds, the difference moving the balance; a
+roar needing a whole breath (a tap before it ends cuts it off, and a roar begun before the lungs are full is
+weaker); the stamina a roar and a heave cost; the lock as heaves a beat apart, a hammered heave slipping, the
+one pushed back losing footing faster the further it goes, and the leader winning when the lock's time runs
+out. The stags stand about seven metres apart to roar (on the hill, often much further). The hinds lying at
+each player's edge are the score, not a harem's behaviour. The glen floor (lawns, heather, peat pools,
+stones) is drawn, not mapped, and turned half round onto itself so both players have the same ground.
 
 ## The look
 
@@ -81,9 +83,12 @@ under two lamps, on a colour stock's grain. **What differs, and why:** McLaren's
 (nearly two seconds); a duel's stags have to answer a thumb at once, so here a state lasts an eighth of a
 second (three frames) and its mix the same. The card's colour is our choice (the notes don't say what the
 card was): a mid-tone dusk violet-grey, as a pastel is usually drawn on toned paper, so the chalk's lights
-glow off it and its darks sink in. The deer are drawn as seen from the hill beside the glen, a little from
-the side, so each shows its legs, flank, mane and head, with its long shadow on the ground; that view, each
-player's chalk glowing round their stag and hinds, and the turf flung up in the lock are ours.
+glow off it and its darks sink in. Each deer is drawn for its own player, as seen from where that player sits
+at their end of the glen: from behind and a little to the side, standing up the right way for them, its
+legs, flank, mane, head and antlers showing, with its long shadow on the ground; the other player's stag is
+upside down for them, as theirs is for the other. That view, each player's chalk glowing round their stag
+and hinds, the gallop drawn on its four poses so the mixes don't blur it, and the turf flung up in the lock
+are ours.
 
 ## The sound
 
@@ -104,8 +109,9 @@ alto, each a reed tone growled by a fluttering tongue, through two formants that
 of the roar as the stag pulls its larynx down (Reby et al.); a tired stag's roar is shorter, softer and
 flatter. Everything else is animated sound held for whole frames of 1/24 s: the count-in three soft-striped
 cards and a longer one for go, the hooves one low card a frame, the clash of antlers a clatter of hard-striped
-cards a frame each, a round won a run of four cards up the winner's arpeggio. The lock's strain is a low
-held groan, wind blows over the glen, and now and then a far stag roars on the hill. All of it goes through
+cards a frame each, a round won a run of four cards up the winner's arpeggio. In the lock each heave is a short grunt
+from the stag's own saxophone and a clatter of hard cards, a slip two low hard cards, a choked roar a broken
+cough from the reed; the lock's strain is a low held groan, wind blows over the glen, and now and then a far stag roars on the hill. All of it goes through
 one optical track (`voice::optical::Track`: its top cut near 5 kHz and the grain's faint hiss). **Drawn, not
 attested:** the growl, the formants' numbers, which saxophone is which stag, the notes the cards play, the
 strain, the wind and the far stag are ours; Blackburn's score itself is not reproduced.

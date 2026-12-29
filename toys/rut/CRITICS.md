@@ -48,3 +48,41 @@ wrong claim. pitch.png and roar.png were the same file.
 - *Museum:* the Synchromy label claimed it was A Phantasy's score; it is a separate, later film (1971).
   The label now says so, as do the toy's header and SOURCES.md (A Phantasy's score is Maurice Blackburn's).
 - *pitch.png and roar.png* are now different stills.
+
+## Round 2 (ship: no)
+
+Pretty now, the dark fixed, the bodies fixed, the push visible. The weakest thing: both stags are drawn side
+on with their legs pointing at the left edge, so for two players holding the phone at its ends nobody sees
+a deer standing up. Fixes, ranked: (1) draw the deer for the seats, each stag upright for its own player (or
+a true top-down view that suits a table with two ends); (2) the lock left alone sits nearly still for about
+ten seconds with almost no sound: it must strain and grunt by itself; (3) the hind needs a readable head,
+ears and legs at phone size; (4) the loser's flight should be a recognisable gallop, not a tangle; (5) the
+empty beds read as interface slots: lighter, chalkier ovals. "Slide toward the other stag" is still
+ambiguous. Sound: the lock nearly silent; add clatter. And a bot playtest: a thumb mashing eight taps a
+second won 19-0 against the toy's stag in 1.8 s rounds, two taps a second 16-0, and flail against flail
+went 13-4 to the bottom seat: stamina must really cost a hammering thumb, and the sides must be even.
+
+**What the maker changed (round 3):**
+
+1. *Each stag upright for its own player.* Every deer is now drawn through its own player's camera
+   (`deer.rs`): from behind and a little to the side, as from where that player sits, so their stag stands
+   on its legs with its rump toward them and its neck, head and antlers rising toward the rival, its flank
+   showing. Each player sees the other's stag upside down, as the other sees their own. The two are set
+   over so that, each turned for its player, they meet head to head in the middle, and their breath, turf
+   and furrows are seen through the same camera. Hinds are drawn for their own player too.
+2. *The lock strains by itself.* The lock is now heaves: each one lurches the antlers, flings turf, and
+   sounds a grunt from the stag's reed and a clatter of hard cards; the ground gives a little under them so
+   the lock sways; the one pushed back loses footing faster the further it goes, so a lead runs away and a
+   lock left alone ends in a few seconds; the whole lock groans under it.
+3. *The hind.* Bigger, big ears rimmed dark and pale inside, dark nose and eye, the legs folded under her
+   as she lies side on to her player; standing for the match's winner.
+4. *The gallop.* A gallop is drawn on its four clear poses (fore and hind legs in pairs, a knee folding as
+   it lifts) with a gallop's long stride, so the chain of mixes no longer blurs it into a tangle; the loser
+   turns and gallops across the glen side on, slower, so it is seen going.
+5. *The beds.* Pale pressed grass rubbed in with a light chalk, only touched with the player's colour.
+- *Words.* No more sliding: "Tap to roar, and again as it ends; sooner, he chokes. Locked, tap to heave, a
+  beat apart; hammer, and he slips." The demo: "Roar again each time your roar ends."
+- *The playtest.* A roar now takes a whole breath: a tap before it is out chokes it (a broken cough, no
+  credit, no breath), and a heave too soon after the last slips (gives ground). A seat a finger has played
+  stays its player's until the match ends (or 20 s untouched between rounds); a seat never played is the
+  toy's side and plays half-heartedly. At the lock's time the leader wins. `tests/bots.rs` proves it.
