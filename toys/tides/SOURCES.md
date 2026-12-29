@@ -44,6 +44,16 @@ bay, its channels, the Mount, the walkers and the sound are all made in code.
   full and new moons, "Neap tides occur during the first and third quarter moon", the sun and moon at right
   angles "seven days after a spring tide".
 
+- **Mont-Saint-Michel**, English Wikipedia, https://en.wikipedia.org/wiki/Mont-Saint-Michel: "its highest point
+  is 92 m (302 ft) above sea level"; the abbey builders "daringly placing the transept crossing at the top of the
+  mount"; "a long curtain wall-terrace overlooking the woods"; "A statue of Archangel Michael atop the spire".
+- **Abbaye du Mont-Saint-Michel**, French Wikipedia, https://fr.wikipedia.org/wiki/Abbaye_du_Mont-Saint-Michel:
+  the Merveille's "six salles réparties sur trois étages (40 m de hauteur)"; the tower and spire "s'élevant à plus
+  de 170 mètres au-dessus de la mer"; "dont la croisée du transept est établie sur le sommet du rocher". The
+  Mount's silhouette (`sands.wgsl`) follows these proportions: the granite to a little over half the height, the
+  buildings as a few blocks stacked over it (the Merveille the tallest), the church's roof across the summit,
+  its tower and spire with the archangel; where each block stands is drawn, not surveyed.
+
 ### What is real, what is drawn
 
 - Real: the flood at walking pace, slower on the sand and faster in the channels (the edge creeps on at
@@ -97,8 +107,14 @@ between a quarter and most of what was there), and the walkers are painted on in
 stand; so whatever moves leaves its smear and each image holds a little of the ones before. The camera then
 shoots the plate twenty-four times a second, lit from below: thin paint glows, the pastel's grain lets the
 lamp through, the glass keeps its dust (`camera.wgsl`). The colours are ours, chosen for the bay; the
-figures (dark coats, a coloured scarf, legs in stride, the guide's staff) are ours too. What is invented: the
-patch pattern of the wiping, the exact palette, and that the bay itself is repainted at each drawing (in her
+figures (dark coats, a coloured scarf, legs in stride, the guide's staff) are ours too. Each drawing's rag is laid at its own slant in long narrow strokes, so
+what it leaves of the drawings before shows as streaks; a figure that moves has its pastel dragged a little along
+the way it came (as a wiped figure smears on the glass), and is drawn again a little differently each time (the
+hand never puts it down twice in the same place); the foam at the sea's edge is laid in broken strokes that change
+from drawing to drawing. The water's edge is painted where the water, a signed depth between the cells, crosses
+zero, so the shore runs smooth and moves on as the flood creeps rather than a cell at a time. High water, the
+tide's end, brings a dusk over the plate, the Mount's windows brighter in it. What is invented: the
+patch pattern of the wiping, the rag's slant, the exact palette, and that the bay itself is repainted at each drawing (in her
 films the sets often stay while the figures change).
 
 ## The sound
@@ -123,3 +139,13 @@ round, the tide's progress, the moon and the bay's seed; everyone sends their gu
 second. A guide standing beside anyone's stuck walker pulls them out (two guides twice as fast). Alone, the
 bay's own guide crosses beside you with a party in undyed wool. That this is how the real guides work
 together is not claimed: the pulling rule is ours.
+
+What a friend does is painted where it happens, in their party's colour (each guide carries a pennant of it):
+rings opening at Genêts as their party comes out, a dab of chalk where their finger leads, a ring pulsing round
+any walker stuck, the sand thrown up as one is pulled out (in the colour of the guide who pulled), a ring at the
+Mount's foot as one comes across, and as they leave a ring closing where their guide stood while their party turns
+and walks home, fading; the walkers they brought across keep their windows lit. Every phone paints the same
+water: the flood runs on the tide's own clock in steps all of one length, the keeper tells the moon the round's
+bay was laid at and the rules switched on (a switch flipped on any phone is the room's), and a phone that joins
+late, or comes back after its line dropped, floods on from the start of the tide to the keeper's moment before it
+paints.

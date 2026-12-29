@@ -4,8 +4,8 @@
 // p0: the drawing's number, pixels a point, the moon's age (0 to 1 of its month), the lights in the Mount.
 // p1: how much of the last drawing a stroke wipes, the sea's level (m), motion (0 with Reduce Motion),
 //     the night (0 to 1).
-// The field, a cell each: the ground (m), the water over it (m), its quicksand (0 to 1), the water's edge
-// creeping in (0 to 1). The view's numbers are view.rs's.
+// The field, a cell each: the ground (m), the water over it (m; below zero on dry sand, `Bay::surface`), its
+// quicksand (0 to 1), the water's edge creeping in (0 to 1). The view's numbers are view.rs's.
 
 const YH: f32 = 0.2;
 const VN: f32 = 0.3;
@@ -25,27 +25,65 @@ fn fbm(p: vec2<f32>) -> f32 {
   return noise2(p) * 0.55 + noise2(p * 2.1 + 3.1) * 0.3 + noise2(p * 4.3 + 7.7) * 0.15;
 }
 
-// the Mount against the sky, from the north-east, as one soft mass painted in a few strokes: the granite
-// rising out of the sand with the town up its eastern slope (left), the abbey's walls on the summit, the
-// church and its spire. Its half-width at a height (x across from the spire, y up from its foot, in shares
-// of its height), and the abbey's.
+// the Mount against the sky, from the north, as from Genêts, painted in a few strokes: the granite rising
+// steep out of the sand, wooded low on its western side; the town and its ramparts low on the eastern (left);
+// above the rock the abbey's sheer walls (the Merveille's buttressed north face), the church's long roof on
+// the summit, its square tower and the spire with the archangel. Half-widths at a height (x across from the
+// spire, y up from the foot, in shares of the height to the spire's tip): the rock rises 92 m of the
+// spire's 170 and more above the sea; the Merveille stands three storeys.
 fn mount_rock(y: f32, west: bool) -> f32 {
-  return 0.63 * pow(max(1.0 - y / 0.6, 0.0), 1.05) * select(1.0, 0.8, west);
+  return select(0.72, 0.64, west) * pow(max(1.0 - y / 0.6, 0.0), 0.8);
 }
-fn mount_abbey(y: f32, west: bool) -> f32 {
-  var a = 0.0;
-  // terraced, narrowing as they rise; the Merveille's walls to the north stand a little higher
-  let terrace = 0.018 * fract((y - 0.25) * 11.0);
-  if (y > 0.25 && y < 0.62) { a = 0.25 - 0.12 * (y - 0.25) / 0.37 - terrace; }
-  if (west && y > 0.25 && y < 0.65) { a = max(a, 0.19 - 0.05 * (y - 0.25) / 0.4); }
-  return a;
+// the buildings as a few blocks, unevenly placed, as they stand: the Merveille's tall buttressed block on
+// the north-west (right), the abbey's lodgings lower on the east, older halls below them on both sides.
+// Each is (x from, x to, y from, y to); `mount_blocks` is how much of a point lies in one (0 to 1), and how
+// near that block's top the point is (0 at the top), for the roofs.
+fn mount_block(x: f32, y: f32, b: vec4<f32>) -> vec2<f32> {
+  // painted by hand: the walls not quite plumb, the roofs not quite level
+  let xh = x + 0.012 * (noise2(vec2<f32>(y * 38.0, b.x * 9.0)) - 0.5);
+  let yh = y + 0.008 * (noise2(vec2<f32>(x * 30.0, b.w * 9.0)) - 0.5);
+  let e = min(min(xh - b.x, b.y - xh), min(yh - b.z, b.w - yh));
+  return vec2<f32>(smoothstep(-0.007, 0.007, e), b.w - yh);
+}
+fn mount_blocks(x: f32, y: f32) -> vec2<f32> {
+  // in any block; and under the tallest it is in, how far below that block's top
+  var best = vec2<f32>(0.0, 0.0);
+  let bs = array<vec4<f32>, 5>(
+    vec4<f32>(-0.06, 0.29, 0.24, 0.555),
+    vec4<f32>(-0.3, -0.03, 0.27, 0.47),
+    vec4<f32>(-0.42, -0.2, 0.19, 0.37),
+    vec4<f32>(0.2, 0.37, 0.2, 0.41),
+    vec4<f32>(-0.19, 0.19, 0.5, 0.592),
+  );
+  for (var i = 0; i < 5; i = i + 1) {
+    let m = mount_block(x, y, bs[i]);
+    best.x = max(best.x, m.x);
+    if (m.x > 0.5) { best.y = max(best.y, m.y); }
+  }
+  return best;
 }
 fn mount_church(y: f32) -> f32 {
   var c = 0.0;
-  if (y < 0.7) { c = 0.11 - 0.05 * smoothstep(0.63, 0.7, y); }
-  if (y < 0.77) { c = max(c, 0.038); }
-  if (y >= 0.77) { c = 0.028 * (1.0 - (y - 0.77) / 0.23); }
+  // the nave's long roof, its gables sloping in
+  if (y >= 0.585 && y < 0.625) { c = 0.165; }
+  if (y >= 0.625 && y < 0.67) { c = 0.18 - (y - 0.625) * 1.4; }
+  // the square tower over the crossing, its pinnacles
+  if (y < 0.775) { c = max(c, 0.05); }
+  if (y >= 0.775 && y < 0.795) { c = max(c, 0.058); }
+  // the spire, and the archangel at its tip
+  if (y >= 0.775 && y < 0.975) { c = max(c, 0.034 * (1.0 - (y - 0.775) / 0.2) + 0.003); }
+  if (y >= 0.975 && y < 1.0) { c = max(c, 0.007); }
   return c;
+}
+// the town on the eastern slope (roofs stepping up) and the ramparts round its foot (round towers)
+fn mount_town(x: f32, y: f32) -> f32 {
+  if (x > 0.0) { return 0.0; }
+  let roofs = 0.84 - y * 1.9 + 0.025 * step(0.5, fract(y * 26.0));
+  let towers = 0.88 + 0.035 * smoothstep(0.6, 0.9, abs(fract(-x * 3.3) * 2.0 - 1.0));
+  var e = 0.0;
+  if (y < 0.24) { e = roofs; }
+  if (y < 0.075) { e = max(e, towers - y * 0.6); }
+  return e;
 }
 // how much of a point is the Mount (0 to 1, its edge soft as paint)
 fn mount_shape(q: vec2<f32>) -> f32 {
@@ -53,13 +91,14 @@ fn mount_shape(q: vec2<f32>) -> f32 {
   let y = q.y;
   if (y < -0.05 || y > 1.0) { return 0.0; }
   let west = x > 0.0;
-  let jag = 0.008 * sin(x * 37.0) + 0.006 * sin(x * 91.0 + 1.0);
-  var e = max(mount_rock(y - jag, west), mount_abbey(y, west));
-  if (y > 0.5) { e = max(e, mount_church(y)); }
+  let jag = 0.01 * sin(x * 37.0) + 0.007 * sin(x * 91.0 + 1.0);
+  var e = mount_rock(y - jag, west);
+  e = max(e, mount_church(y));
+  e = max(e, mount_town(x, y));
   if (y < 0.035) { e = max(e, mount_rock(0.0, west) * 1.04 + 0.015 * sin(x * 40.0) - y * 1.6); }
   // its foot rubbed into the sand, unevenly, not cut along a line
   let foot = smoothstep(-0.045, 0.03, y + 0.012 * sin(x * 29.0) + 0.008 * sin(x * 71.0 + 2.0));
-  return smoothstep(-0.006, 0.006, e - abs(x)) * foot;
+  return max(smoothstep(-0.006, 0.006, e - abs(x)), mount_blocks(x, y).x) * foot;
 }
 
 fn sky(px: vec2<f32>, y: f32, k: f32) -> vec3<f32> {
@@ -138,8 +177,13 @@ fn ground(px: vec2<f32>, k: f32) -> vec4<f32> {
     c = mix(c, w, smoothstep(0.02, 0.12, depth));
   }
   // the sea's edge: a line of foam, broken
-  let foam = smoothstep(0.0, 0.4, edge) * smoothstep(1.0, 0.7, edge) + select(0.0, 1.0, edge > 0.99 && depth < 0.15 && depth > 0.02) * 0.5;
-  c = mix(c, vec3<f32>(0.97, 0.95, 0.88), clamp(foam * (0.5 + 0.5 * st), 0.0, 1.0) * 0.8);
+  // the sea's edge: a line of foam along where the water meets the sand (the signed water crosses zero
+  // between the cells, so it runs smooth), laid in broken strokes that the hand puts down a little
+  // differently at each drawing
+  let shore = 1.0 - smoothstep(0.0, 0.09, abs(depth - 0.03));
+  let hand = noise2(vec2<f32>(uu * 34.0 + fract(u.p0.x * 0.13) * 50.0, v * 110.0));
+  let foam = shore * smoothstep(0.05, 0.4, edge) * (0.45 + 0.55 * smoothstep(0.3, 0.7, hand));
+  c = mix(c, vec3<f32>(0.97, 0.95, 0.88), clamp(foam * (0.6 + 0.4 * st), 0.0, 1.0) * 0.85);
   // the far shore past the bay, its polders and hedges
   if (v > VF - 0.35) {
     let hedge = smoothstep(0.45, 0.7, fbm(vec2<f32>(px.x / (30.0 * k), px.y / (6.0 * k))));
@@ -150,10 +194,10 @@ fn ground(px: vec2<f32>, k: f32) -> vec4<f32> {
   }
   // the wet flats mirror the sky, the more the wetter
   let sky_low = mix(vec3<f32>(0.95, 0.86, 0.66), vec3<f32>(0.62, 0.66, 0.72), clamp((y - YH) * 2.2, 0.0, 1.0));
-  c = mix(c, sky_low, (damp_amt * 0.22 + select(0.0, 0.25, depth > 0.05)));
+  c = mix(c, sky_low, damp_amt * 0.22 + 0.25 * smoothstep(0.02, 0.1, depth));
   // the far bay pales into the haze
   c = mix(c, vec3<f32>(0.86, 0.80, 0.70), pow(clamp(v / VF, 0.0, 1.0), 1.6) * 0.4);
-  return vec4<f32>(c * (0.94 + 0.12 * fine), clamp(damp_amt + select(0.0, 1.0, depth > 0.05), 0.0, 1.0));
+  return vec4<f32>(c * (0.94 + 0.12 * fine), clamp(damp_amt + smoothstep(0.02, 0.1, depth), 0.0, 1.0));
 }
 
 fn lights(px: vec2<f32>, b: vec2<f32>, s: f32, c: vec3<f32>) -> vec3<f32> {
@@ -190,16 +234,26 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let q = vec2<f32>((px.x - b.x) / s, (b.y - px.y) / s);
   let wob = (fbm(px / (8.0 * k) + u.p0.x * 0.0) - 0.5) * 0.02;
   let ms = mount_shape(q + vec2<f32>(wob, wob * 0.5));
+  var glow = vec3<f32>(0.0);
   if (ms > 0.0) {
     let x = q.x + 0.02;
     let west = x > 0.0;
     // lit from the east, the left: the western side in shadow, in long upright strokes
-    let side = smoothstep(-0.16, 0.22, x);
     let stroke = fbm(vec2<f32>(q.x * 18.0, q.y * 5.0));
+    let side = smoothstep(-0.28, 0.3, x + (stroke - 0.5) * 0.12);
     var mc = mix(vec3<f32>(0.66, 0.56, 0.50), vec3<f32>(0.31, 0.29, 0.37), side) * (0.92 + 0.14 * stroke);
-    // the abbey's walls catch the light, paler than the rock
-    let abbey = smoothstep(-0.01, 0.01, mount_abbey(q.y, west) - abs(x)) * smoothstep(0.22, 0.32, q.y);
-    mc = mix(mc, mc * 1.14 + vec3<f32>(0.03, 0.03, 0.02), abbey * (1.0 - side * 0.6));
+    // the buildings' walls stand paler than the granite, a roof of slate along each block's top
+    let bl = mount_blocks(x, q.y);
+    let wall = bl.x;
+    mc = mix(mc, mc * 1.16 + vec3<f32>(0.04, 0.035, 0.02), wall * (1.0 - side * 0.45));
+    let roof = wall * smoothstep(0.02, 0.012, bl.y);
+    mc = mix(mc, mix(vec3<f32>(0.40, 0.39, 0.46), vec3<f32>(0.25, 0.26, 0.33), side), roof * 0.8);
+    // the Merveille's buttresses: upright strokes of shadow down its wall
+    let rib = smoothstep(0.7, 0.98, abs(fract(x * 22.0 + 0.3 + 0.15 * noise2(vec2<f32>(q.y * 20.0, x * 5.0))) * 2.0 - 1.0)) * step(-0.06, x) * step(q.y, 0.555) * step(0.24, q.y);
+    mc = mix(mc, mc * 0.78, rib * wall * (1.0 - roof) * 0.5);
+    // the church's roofs and the spire in slate
+    let slate = smoothstep(0.59, 0.6, q.y) * smoothstep(-0.01, 0.01, mount_church(q.y) - abs(x));
+    mc = mix(mc, mix(vec3<f32>(0.36, 0.36, 0.44), vec3<f32>(0.24, 0.25, 0.33), side), slate * 0.85);
     // the town: small dabs of stone and slate up the eastern slope
     if (x < 0.0 && q.y > 0.03 && q.y < 0.3) {
       let dab = noise2(vec2<f32>(q.x * 90.0, q.y * 130.0));
@@ -209,7 +263,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     // the woods low on the north-west side
     let wood = smoothstep(0.02, 0.14, x) * smoothstep(0.3, 0.12, q.y);
     mc = mix(mc, vec3<f32>(0.27, 0.32, 0.27), wood * 0.6);
-    c = mix(c, lights(px, b, s, mc), ms);
+    c = mix(c, mc, ms);
+    glow = (lights(px, b, s, vec3<f32>(0.0)) * ms);
   }
   // the Mount's reflection in the water at its foot
   let rq = vec2<f32>(q.x, -q.y * 1.6);
@@ -222,8 +277,15 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   c = mix(c, c * 1.12 + vec3<f32>(0.05, 0.045, 0.035), tooth * 0.45);
   // the night, when the tide comes in the dark
   c = mix(c, c * vec3<f32>(0.32, 0.36, 0.55), u.p1.w * 0.85);
+  // the windows lit in the Mount, brighter as the dusk falls
+  c = c + glow * (1.0 + u.p1.w * 1.2);
   // the wipe: patchy, as a rag leaves it, different each drawing
-  let rag = fbm(px / (55.0 * k) + vec2<f32>(fract(u.p0.x * 0.618) * 97.0, fract(u.p0.x * 0.377) * 89.0));
+  // the rag's strokes: long and narrow, each drawing's laid at its own slant, so what the wipe leaves of the
+  // drawings before shows as streaks
+  let ang = fract(u.p0.x * 0.271) * 3.14159265;
+  let dir = vec2<f32>(cos(ang), sin(ang));
+  let rp = vec2<f32>(dot(px, dir) / (140.0 * k), dot(px, vec2<f32>(-dir.y, dir.x)) / (16.0 * k));
+  let rag = fbm(rp + vec2<f32>(fract(u.p0.x * 0.618) * 97.0, fract(u.p0.x * 0.377) * 89.0));
   let a = clamp(u.p1.x + (rag - 0.5) * 1.1, 0.24, 1.0);
   return vec4<f32>(c * a, a);
 }

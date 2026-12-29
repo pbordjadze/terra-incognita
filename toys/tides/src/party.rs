@@ -45,11 +45,13 @@ pub struct Walker {
     pub s: f32,
     pub at: [f32; 2],
     pub state: State,
-    /// their stride's phase, and a moment safe from the sand after being pulled out (s)
+    /// their stride's phase, and seconds safe from the sand after being pulled out (counted only on firm sand)
     pub stride: f32,
     pub safe: f32,
     /// facing right (west)
     pub west: bool,
+    /// where they were a moment ago (the smear behind them)
+    pub was: [f32; 2],
 }
 
 /// What happened in a step, for the sound and the score.
@@ -58,6 +60,8 @@ pub struct Happened {
     pub across: u32,
     pub stuck: u32,
     pub freed: u32,
+    /// where the last was pulled out
+    pub freed_at: Option<[f32; 2]>,
     pub back: u32,
     /// steps taken (footfalls), and how many of them in water
     pub steps: u32,
@@ -78,6 +82,8 @@ pub struct Party {
     pub west: bool,
     /// footprints left on the sand, oldest first
     pub prints: VecDeque<[f32; 2]>,
+    /// where the guide was a moment ago
+    pub guide_was: [f32; 2],
 }
 
 /// Footprints kept a party.
@@ -103,6 +109,7 @@ impl Party {
                 stride: i as f32 * 1.7,
                 safe: 0.0,
                 west: false,
+                was: guide,
             })
             .collect();
         let mut p = Party {
@@ -116,6 +123,7 @@ impl Party {
             leaving: None,
             west: false,
             prints: VecDeque::new(),
+            guide_was: guide,
         };
         p.place();
         p
@@ -226,7 +234,10 @@ impl Party {
         for k in 0..self.walkers.len() {
             let mut w = self.walkers[k];
             let (depth, quick) = bay.at(w.at);
-            w.safe = (w.safe - dt).max(0.0);
+            // one pulled out is safe until they are off the soft patch and a few seconds on firm sand
+            if quick < 0.3 {
+                w.safe = (w.safe - dt).max(0.0);
+            }
             match w.state {
                 State::Walking => {
                     let want = if arrived {
@@ -247,6 +258,7 @@ impl Party {
                         w.state = State::Walking;
                         w.safe = 4.0;
                         h.freed += 1;
+                        h.freed_at = Some(w.at);
                     } else {
                         w.state = State::Stuck(sunk, pulled);
                     }
@@ -275,6 +287,10 @@ impl Party {
         }
         self.place();
         self.trim();
+        crate::wire::trail(&mut self.guide_was, self.guide, dt);
+        for w in &mut self.walkers {
+            crate::wire::trail(&mut w.was, w.at, dt);
+        }
         h
     }
 
@@ -325,14 +341,16 @@ impl Party {
         let Some(t) = self.target else { return };
         let d = dist(t, self.guide);
         // the guide waits for the file when it has fallen behind (someone is stuck)
-        let last = self
+        let hind = self
             .walkers
             .iter()
             .filter(|w| matches!(w.state, State::Walking | State::Stuck(..)))
-            .map(|w| w.s)
-            .fold(f32::MAX, f32::min);
+            .min_by(|a, b| a.s.total_cmp(&b.s));
         let n = self.out() as f32;
-        let waiting = last < f32::MAX && self.s_guide() - last > (n + 3.0) * GAP;
+        // (but not when the finger, or the guide's own sense, leads back toward them)
+        let waiting = hind.is_some_and(|w| {
+            self.s_guide() - w.s > (n + 3.0) * GAP && dist(t, w.at) >= dist(self.guide, w.at)
+        });
         if d < 0.004 || waiting {
             return;
         }

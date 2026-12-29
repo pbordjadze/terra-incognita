@@ -23,8 +23,8 @@ pub mod view;
 pub mod wire;
 
 use bay::{Bay, MOUNT};
-use game::{Events, Game};
-use glass::{Figure, Glass, Scene};
+use game::{island_foot, Events, Game};
+use glass::{Dab, Figure, Glass, Scene};
 use party::{Party, State};
 use sound::Sound;
 use toy_kit::switches::Switch;
@@ -79,11 +79,42 @@ fn colour(seat: u8) -> [f32; 3] {
     COLOURS[seat as usize % COLOURS.len()]
 }
 
-fn figures_of(out: &mut Vec<Figure>, bay: &Bay, p: &Party, colour: [f32; 3], alpha: f32) {
+/// Where the `i`th walker of a party stands once across: up on the rocks at the Mount's foot, in a loose row.
+fn on_rocks(foot: [f32; 2], i: usize) -> [f32; 2] {
+    [
+        foot[0] + (i as f32 - 2.5) * 0.02,
+        foot[1] + (i % 2) as f32 * 0.014,
+    ]
+}
+
+/// A walker who has come across, standing on the rocks.
+fn standing(at: [f32; 2], colour: [f32; 3], alpha: f32) -> Figure {
+    Figure {
+        at,
+        was: at,
+        guide: false,
+        colour,
+        stride: 0.0,
+        sunk: 0.0,
+        depth: 0.0,
+        stuck: false,
+        alpha,
+        west: false,
+    }
+}
+
+fn figures_of(
+    out: &mut Vec<Figure>,
+    bay: &Bay,
+    p: &Party,
+    (colour, foot): ([f32; 3], [f32; 2]),
+    alpha: f32,
+) {
     let fade = alpha * (1.0 - p.leaving.unwrap_or(0.0));
     let (depth, _) = bay.at(p.guide);
     out.push(Figure {
         at: p.guide,
+        was: p.guide_was,
         guide: true,
         colour,
         stride: if p.moving { p.stride } else { 0.0 },
@@ -93,16 +124,21 @@ fn figures_of(out: &mut Vec<Figure>, bay: &Bay, p: &Party, colour: [f32; 3], alp
         alpha: fade,
         west: p.west,
     });
-    for w in &p.walkers {
+    for (i, w) in p.walkers.iter().enumerate() {
         let (a, sunk, stuck) = match w.state {
             State::Walking => (1.0, 0.0, false),
             State::Stuck(s, _) => (1.0, s, true),
             State::Back(f) => (1.0 - f, 0.0, false),
-            State::Across | State::Gone => continue,
+            State::Across => {
+                out.push(standing(on_rocks(foot, i), colour, fade));
+                continue;
+            }
+            State::Gone => continue,
         };
         let (depth, _) = bay.at(w.at);
         out.push(Figure {
             at: w.at,
+            was: w.was,
             guide: false,
             colour,
             stride: w.stride,
@@ -115,6 +151,16 @@ fn figures_of(out: &mut Vec<Figure>, bay: &Bay, p: &Party, colour: [f32; 3], alp
     }
 }
 
+/// The dusk that falls at high water, the tide's end (0 to 1), and lifts as the ebb is painted over.
+fn dusk(part: tide::Part, t: f32) -> f32 {
+    const MOST: f32 = 0.55;
+    match part {
+        tide::Part::Flood => 0.0,
+        tide::Part::High => MOST * (t / 1.5).min(1.0),
+        tide::Part::Ebb => MOST * (1.0 - t / tide::EBB_S).max(0.0),
+    }
+}
+
 impl Tides {
     fn figures(&self) -> Vec<Figure> {
         let g = &self.game;
@@ -123,6 +169,7 @@ impl Tides {
             let c = colour(f.seat);
             out.push(Figure {
                 at: f.shown,
+                was: f.was,
                 guide: true,
                 colour: c,
                 stride: f.stride,
@@ -130,32 +177,58 @@ impl Tides {
                 depth: g.bay.at(f.shown).0,
                 stuck: false,
                 alpha: f.here,
-                west: false,
+                west: f.shown[0] > f.was[0],
             });
-            for (_, state, at) in &f.walkers {
-                if *state >= 2 && *state != 3 {
+            for (i, w) in f.walkers.iter().enumerate() {
+                if w.state == 2 {
+                    out.push(standing(on_rocks(island_foot(f.seat), i), c, f.here));
                     continue;
                 }
+                if w.state == 4 {
+                    continue;
+                }
+                let at = w.shown;
                 out.push(Figure {
-                    at: *at,
+                    at,
+                    was: w.was,
                     guide: false,
                     colour: c,
                     stride: f.stride + at[1] * 300.0,
-                    sunk: if *state == 1 { 0.6 } else { 0.0 },
-                    depth: g.bay.at(*at).0,
-                    stuck: *state == 1,
-                    alpha: f.here * if *state == 3 { 0.5 } else { 1.0 },
-                    west: false,
+                    sunk: if w.state == 1 { 0.6 } else { 0.0 },
+                    depth: g.bay.at(at).0,
+                    stuck: w.state == 1,
+                    alpha: f.here * if w.state == 3 { 0.5 } else { 1.0 },
+                    west: at[0] > w.was[0],
                 });
             }
         }
         if let Some(own) = &g.own {
-            figures_of(&mut out, &g.bay, own, BAYS_OWN, 1.0);
+            let foot = [MOUNT[0] + 0.2, MOUNT[1] - bay::MOUNT_R * 0.8];
+            figures_of(&mut out, &g.bay, own, (BAYS_OWN, foot), 1.0);
         }
-        figures_of(&mut out, &g.bay, &g.mine, colour(g.seat), 1.0);
+        figures_of(
+            &mut out,
+            &g.bay,
+            &g.mine,
+            (colour(g.seat), island_foot(g.seat)),
+            1.0,
+        );
         // the far ones first, so the near stand over them
         out.sort_by(|a, b| b.at[1].total_cmp(&a.at[1]));
         out
+    }
+
+    fn dabs(&self) -> Vec<Dab> {
+        self.game
+            .marks
+            .iter()
+            .map(|m| Dab {
+                at: m.at,
+                colour: colour(m.seat),
+                kind: m.kind,
+                f: m.t / m.life(),
+            })
+            .collect()
     }
 
     fn prints(&self) -> Vec<([f32; 2], f32)> {
@@ -187,6 +260,13 @@ impl Tides {
         if let Some(high) = ev.friend_led {
             self.sound.note(high, true);
         }
+        // a friend's walker taken by the sand, or pulled out, is heard too, a little quieter
+        if ev.friend_stuck > 0 {
+            self.sound.gulp();
+        }
+        if ev.friend_freed > 0 {
+            self.sound.note(0.6, true);
+        }
         if ev.came > 0 {
             self.sound.bell(7.0);
             self.sound.bell(12.0);
@@ -197,6 +277,12 @@ impl Tides {
         if ev.island {
             for _ in 0..3 {
                 self.sound.bell(-12.0);
+            }
+        }
+        // high water, the tide's end: a peal, a bell for each walker brought across
+        if ev.high {
+            for _ in 0..self.game.round_across.min(6) {
+                self.sound.bell(5.0);
             }
         }
         let rate = self.game.bay.filled as f32 / dt.max(1e-3);
@@ -347,11 +433,15 @@ impl Toy for Tides {
                 sea: g.sea(),
                 motion: if self.motion { 1.0 } else { 0.0 },
                 aim: g.mine.target.filter(|_| leading),
+                night: dusk(g.part, g.part_t),
             };
-            let figures = self.figures();
-            let prints = self.prints();
+            let on = glass::OnTheSand {
+                figures: self.figures(),
+                prints: self.prints(),
+                dabs: self.dabs(),
+            };
             self.glass
-                .paint(&ctx.gpu, &mut enc, &self.view, &scene, &figures, &prints);
+                .paint(&ctx.gpu, &mut enc, &self.view, &scene, &on);
         }
         let frame = (self.t * 24.0).floor() as f32;
         let m = if self.motion { 1.0 } else { 0.0 };
@@ -427,7 +517,7 @@ impl Toy for Tides {
         Some(info::Rules::lines(&[
             "The tide fills the bay of Mont-Saint-Michel at about walking pace. The rules are above.",
             "Why do the river channels fill first? Deeper water runs faster.",
-            "A channel that moves leaves quicksand. Stand beside a stuck walker to pull them out.",
+            "A channel that moves leaves quicksand, and a walker who steps in sinks. Lead your guide beside them to pull them out.",
             "Drag to lead your walkers to the Mount. Drag the moon: full and new bring the big tides.",
         ]))
     }
@@ -440,10 +530,8 @@ impl Toy for Tides {
         Switch::all(&bay::RULES, &self.game.bay.on)
     }
 
-    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        if let Some(r) = self.game.bay.on.get_mut(i) {
-            *r = on;
-        }
+    fn set_switch(&mut self, ctx: &mut Ctx, i: usize, on: bool) {
+        self.game.set_rule(&mut ctx.together, i, on);
     }
 }
 

@@ -26,6 +26,8 @@ pub const SCALE: f32 = 240.0;
 /// water and about 2 m/s at 3 m; without the rule, 0.6 everywhere.
 const EDGE_K: f32 = 1.1;
 const EDGE_FLAT: f32 = 0.6;
+/// The flood's step (seconds of the tide): the fastest edge crosses well under a cell in it.
+const FLOOD_STEP: f32 = 0.06;
 /// River water in a channel at low tide (m), at its deepest.
 const RIVER: f32 = 0.45;
 
@@ -173,8 +175,8 @@ pub fn flats(p: [f32; 2]) -> f32 {
     if u > 1.0 {
         z -= 0.9 * (u - 1.0).min(2.0);
     }
-    if u > 3.0 {
-        z -= 2.4 * (u - 3.0);
+    if u > 2.6 {
+        z -= 2.4 * (u - 2.6);
     }
     z = z.max(-9.0);
     if u < -3.0 {
@@ -199,6 +201,8 @@ pub fn flats(p: [f32; 2]) -> f32 {
 pub struct Bay {
     pub z: Vec<f32>,
     pub river: Vec<f32>,
+    /// the river's water, signed: below zero past its banks
+    bank: Vec<f32>,
     pub quick: Vec<f32>,
     /// reached by the sea, and how far the water's edge has crept into a dry cell (0 to 1)
     pub wet: Vec<bool>,
@@ -209,6 +213,13 @@ pub struct Bay {
     pub on: [bool; 3],
     /// the cells the sea reached this step, for the sound
     pub filled: u32,
+    /// the cells reached in a step, kept between steps
+    newly: Vec<usize>,
+    /// the tide's time not yet flooded (less than a step)
+    carry: f32,
+    /// the dry cells beside the water, and whether each cell is among them
+    front: Vec<usize>,
+    queued: Vec<bool>,
 }
 
 impl Bay {
@@ -217,12 +228,17 @@ impl Bay {
         Bay {
             z: vec![0.0; n],
             river: vec![0.0; n],
+            bank: vec![0.0; n],
             quick: vec![0.0; n],
             wet: vec![false; n],
             edge: vec![0.0; n],
             sea: -6.0,
             on: [true; 3],
             filled: 0,
+            newly: Vec::with_capacity(n),
+            carry: 0.0,
+            front: Vec::with_capacity(n),
+            queued: vec![false; n],
         }
     }
 
@@ -234,11 +250,14 @@ impl Bay {
             let (inside, cut) = now.cut(p);
             let flat = flats(p);
             self.z[c] = flat - cut;
-            self.river[c] = if inside > 0.35 && flat < 40.0 {
-                RIVER * inside
+            // the river's water, shallowing to nothing toward the banks (below zero beyond, for the painting)
+            let bank = if flat < 40.0 {
+                RIVER * (inside - 0.3) / 0.7
             } else {
-                0.0
+                -0.3
             };
+            self.bank[c] = bank;
+            self.river[c] = bank.max(0.0);
             let (old, _) = before.cut_by(p, 2.2);
             let soaked = (old * 1.3 - inside * 2.0).clamp(0.0, 1.0);
             // in patches, with firm sand between
@@ -252,6 +271,12 @@ impl Bay {
             };
             self.wet[c] = c % NU == NU - 1;
             self.edge[c] = 0.0;
+        }
+        self.carry = 0.0;
+        self.front.clear();
+        self.queued.fill(false);
+        for j in 0..NV {
+            self.beside(j * NU + NU - 1);
         }
     }
 
@@ -279,21 +304,12 @@ impl Bay {
         self.sea = sea;
         self.filled = 0;
         let cell_m = 0.5 * (du() + dv()) * 1000.0;
-        let mut newly = Vec::new();
-        for c in 0..NU * NV {
-            if self.wet[c] {
-                continue;
-            }
+        let mut newly = std::mem::take(&mut self.newly);
+        newly.clear();
+        // only the dry cells beside the water can be reached: the front, kept as it moves
+        for &c in &self.front {
             let h = sea - self.z[c];
-            if h <= 0.02 {
-                continue;
-            }
-            let (i, j) = (c % NU, c / NU);
-            let near = (i > 0 && self.wet[c - 1])
-                || (i + 1 < NU && self.wet[c + 1])
-                || (j > 0 && self.wet[c - NU])
-                || (j + 1 < NV && self.wet[c + NU]);
-            if !near {
+            if self.wet[c] || h <= 0.02 {
                 continue;
             }
             let speed = if self.on[0] {
@@ -306,10 +322,82 @@ impl Bay {
                 newly.push(c);
             }
         }
-        for c in newly {
+        for &c in &newly {
             self.wet[c] = true;
             self.edge[c] = 1.0;
             self.filled += 1;
+        }
+        for &c in &newly {
+            self.beside(c);
+        }
+        if !newly.is_empty() {
+            let wet = &self.wet;
+            self.front.retain(|&c| !wet[c]);
+        }
+        self.newly = newly;
+    }
+
+    /// The dry cells beside a wet one join the front.
+    fn beside(&mut self, c: usize) {
+        let (i, j) = (c % NU, c / NU);
+        let mut add = |n: usize| {
+            if !self.wet[n] && !self.queued[n] {
+                self.queued[n] = true;
+                self.front.push(n);
+            }
+        };
+        if i > 0 {
+            add(c - 1);
+        }
+        if i + 1 < NU {
+            add(c + 1);
+        }
+        if j > 0 {
+            add(c - NU);
+        }
+        if j + 1 < NV {
+            add(c + NU);
+        }
+    }
+
+    /// The flood over `secs` seconds of the tide's own time while the sea rises as `sea` says (m, a share of
+    /// the way through the span), in
+    /// steps of the tide's time all of one length (`FLOOD_STEP`, the rest carried to the next call): a tide
+    /// run fast, caught up after a jump, or played at another frame rate fills the bay as it would have at its
+    /// own pace, so two phones on one tide paint the same water.
+    pub fn flood_span(&mut self, sea: impl Fn(f32) -> f32, secs: f32) {
+        let secs = if secs.is_finite() {
+            secs.clamp(0.0, 400.0)
+        } else {
+            0.0
+        };
+        let total = self.carry + secs;
+        let mut filled = 0;
+        let mut done = 0.0;
+        while total - done >= FLOOD_STEP {
+            done += FLOOD_STEP;
+            let f = if secs > 0.0 {
+                ((done - self.carry) / secs).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            self.flood(sea(f), FLOOD_STEP);
+            filled += self.filled;
+        }
+        self.carry = total - done;
+        self.sea = sea(1.0);
+        self.filled = filled;
+    }
+
+    /// The water over a cell for the painting, signed: the depth where the sea or a river is, and below zero
+    /// on dry sand, rising toward zero as the sea's edge creeps in, so the painted shore runs smoothly between
+    /// the cells and the edge moves on as it creeps instead of a cell at a time.
+    pub fn surface(&self, c: usize) -> f32 {
+        let river = self.river[c];
+        if self.wet[c] {
+            (self.sea - self.z[c]).max(river)
+        } else {
+            self.bank[c].max((self.edge[c].min(0.99) - 1.0) * 0.3)
         }
     }
 

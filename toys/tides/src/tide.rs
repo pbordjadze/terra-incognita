@@ -8,7 +8,7 @@ pub const TIDE_DAYS: f64 = 12.0 / 24.0 + 25.0 / 1440.0;
 /// The flood, low water to high (seconds of play: six hours and twelve minutes at the bay's `SCALE`).
 pub const FLOOD_S: f32 = 6.2 * 3600.0 / crate::bay::SCALE;
 /// Where a round starts in the flood (0 low water, 1 high water): the walkers set out on the turning tide.
-pub const START: f32 = 0.34;
+pub const START: f32 = 0.38;
 /// The range (m): the moon's tide, and the sun's, which adds to it at springs and takes from it at neaps.
 const RANGE_MEAN: f32 = 10.0;
 const RANGE_MOON: f32 = 4.2;

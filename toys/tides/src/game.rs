@@ -19,6 +19,41 @@ const IDLE: f32 = 6.0;
 /// The most friends kept (the room holds four).
 const FRIENDS: usize = 7;
 
+/// A moment painted on the sand for a while, so what a friend does can be seen: their party coming out from
+/// Genêts, their finger leading, a walker of theirs stuck or pulled out (theirs or yours), one reaching the
+/// Mount, their party turning home as they go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    Came,
+    Led,
+    Freed,
+    Across,
+    Went,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    pub at: [f32; 2],
+    pub seat: u8,
+    pub kind: Kind,
+    /// seconds since it was made
+    pub t: f32,
+}
+
+impl Mark {
+    /// How long it stays (seconds).
+    pub fn life(&self) -> f32 {
+        match self.kind {
+            Kind::Came | Kind::Went => 4.0,
+            Kind::Led => 1.2,
+            Kind::Freed | Kind::Across => 2.0,
+        }
+    }
+}
+
+/// The most marks kept at once.
+const MARKS: usize = 24;
+
 /// What happened in a step: for the sound, the haptics and the score.
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Events {
@@ -32,7 +67,12 @@ pub struct Events {
     pub went: u32,
     /// a friend's finger led, this far out (0 to 1)
     pub friend_led: Option<f32>,
+    /// a friend's walker newly stuck, or pulled out
+    pub friend_stuck: u32,
+    pub friend_freed: u32,
     pub island: bool,
+    /// high water: the round's end
+    pub high: bool,
     pub new_round: bool,
 }
 
@@ -57,6 +97,15 @@ pub struct Game {
     send_t: f32,
     world_t: f32,
     pub touched: bool,
+    /// the moon's age this round's bay was laid at
+    laid: f64,
+    /// how far through the flood the bay's water has come (a bay laid again floods on from `START`)
+    flooded: f32,
+    /// the walkers friends brought across before they left (their lights stay)
+    banked: u32,
+    pub marks: Vec<Mark>,
+    /// walkers brought across this tide, everyone's
+    pub round_across: u32,
 }
 
 /// The channels' meander for a round of a bay.
@@ -90,6 +139,11 @@ impl Game {
             send_t: 0.0,
             world_t: 0.0,
             touched: false,
+            laid: age,
+            flooded: START,
+            banked: 0,
+            marks: Vec::with_capacity(MARKS),
+            round_across: 0,
         };
         g.start(0, true);
         g
@@ -98,6 +152,9 @@ impl Game {
     /// Lays a round's bay and sets the parties out.
     pub fn start(&mut self, round: u32, alone: bool) {
         self.round = round;
+        self.laid = self.age;
+        self.flooded = START;
+        self.round_across = 0;
         let before = Channels::at(phase(round.wrapping_sub(1), self.seed));
         self.now = Channels::at(phase(round, self.seed));
         let spring = 0.5 + 0.5 * tide::spring(self.age);
@@ -112,7 +169,10 @@ impl Game {
         self.part_t = 0.0;
         self.mine = Party::new(lane(self.seat));
         self.own = alone.then(|| Party::new(0.3));
-        self.bay.flood(self.sea(), 0.0);
+        // the tide has been rising since low water: the sea is already in the channels as the walkers set out
+        let r = self.range();
+        self.bay
+            .flood_span(|f| tide::level(START * f, r), START * FLOOD_S);
     }
 
     pub fn range(&self) -> f32 {
@@ -136,7 +196,7 @@ impl Game {
             && self
                 .friends
                 .iter()
-                .all(|f| f.going || f.walkers.iter().all(|w| w.1 >= 2))
+                .all(|f| f.going || f.walkers.iter().all(|w| w.state >= 2))
     }
 
     /// A finger leads the guide here (`new`: a finger just down, heard by friends).
@@ -165,16 +225,59 @@ impl Game {
         }
     }
 
+    /// A rule switched here: the room's, so everyone is told.
+    pub fn set_rule(&mut self, line: &mut Line, i: usize, on: bool) {
+        let Some(r) = self.bay.on.get_mut(i) else {
+            return;
+        };
+        *r = on;
+        if line.with_friends() {
+            if let Ok(t) = serde_json::to_string(&Msg::On(wire::bits(&self.bay.on))) {
+                line.send(t);
+            }
+        }
+    }
+
     pub fn lights(&self) -> u32 {
-        self.across + self.own_across + self.friends.iter().map(|f| f.across).sum::<u32>()
+        self.across
+            + self.own_across
+            + self.banked
+            + self.friends.iter().map(|f| f.across).sum::<u32>()
+    }
+
+    fn mark(&mut self, at: [f32; 2], seat: u8, kind: Kind) {
+        if self.marks.len() >= MARKS {
+            self.marks.remove(0);
+        }
+        self.marks.push(Mark {
+            at,
+            seat,
+            kind,
+            t: 0.0,
+        });
     }
 
     pub fn step(&mut self, line: &mut Line, dt: f32) -> Events {
         let mut ev = Events::default();
         self.hear(line, &mut ev);
         self.clock(line, dt, &mut ev);
-        if self.part != Part::Ebb {
-            self.bay.flood(self.sea(), dt);
+        // the flood runs on the tide's own clock: a tide run on fast, or a phone caught up to the keeper's,
+        // floods as far as the tide has come, the sea rising along the way as the tide does
+        let from = self.flooded;
+        self.flooded = self.flooded.max(self.tau);
+        let r = self.range();
+        if self.part == Part::Ebb {
+            self.bay.sea = self.sea();
+            self.bay.filled = 0;
+        } else {
+            let to = self.tau.max(from);
+            let more = if self.part == Part::High { dt } else { 0.0 };
+            let span = (to - from) * FLOOD_S;
+            let secs = span + more;
+            self.bay.flood_span(
+                |f| tide::level(from + (to - from) * (f * secs / span.max(1e-6)).min(1.0), r),
+                secs,
+            );
         }
         let late = self.tau > 0.55;
         let helpers: Vec<[f32; 2]> = self
@@ -190,6 +293,18 @@ impl Game {
         let h = self.mine.step(&self.bay, dt, &helpers);
         self.across += h.across;
         add(&mut ev, &h);
+        if let Some(at) = h.freed_at {
+            // pulled out by whoever stood beside them: a friend's colour if it was theirs
+            let by = self
+                .friends
+                .iter()
+                .find(|f| f.here > 0.5 && party::dist(f.shown, at) < party::BESIDE * 1.5)
+                .map_or(self.seat, |f| f.seat);
+            self.mark(at, by, Kind::Freed);
+        }
+        if h.across > 0 {
+            self.mark(island_foot(self.seat), self.seat, Kind::Across);
+        }
         if let Some(own) = self.own.as_mut() {
             if own.leaving.is_none() {
                 own.autopilot(&self.bay, late);
@@ -204,7 +319,15 @@ impl Game {
         for f in &mut self.friends {
             f.ease(dt);
         }
-        self.friends.retain(|f| !(f.going && f.here < 0.02));
+        for f in self.friends.iter().filter(|f| f.going && f.here <= 0.0) {
+            self.banked = self.banked.saturating_add(f.across).min(10_000);
+        }
+        self.friends.retain(|f| !(f.going && f.here <= 0.0));
+        for m in &mut self.marks {
+            m.t += dt;
+        }
+        self.marks.retain(|m| m.t < m.life());
+        self.round_across = self.round_across.saturating_add(ev.across);
         self.tell(line, dt);
         ev
     }
@@ -220,6 +343,7 @@ impl Game {
                     self.tau = 1.0;
                     self.part = Part::High;
                     self.part_t = 0.0;
+                    ev.high = true;
                     ev.island = self
                         .bay
                         .depth(crate::bay::cell(island_point()).unwrap_or(0))
@@ -256,19 +380,43 @@ impl Game {
             }
             match wire::read(&m.text) {
                 Some(Msg::World(w)) if !keeper => self.follow(w),
-                Some(Msg::Party(p)) => {
-                    if let Some(f) = self.friend(m.from) {
-                        if f.hear(&p) && !f.going {
-                            ev.friend_led = Some(((f.guide[1] - 0.2) / 5.8).clamp(0.0, 1.0));
-                        }
-                    }
-                }
+                Some(Msg::Party(p)) => self.heard(m.from, &p, ev),
                 Some(Msg::Moon(a)) => {
                     self.age = a;
                     self.world_t = 0.0;
                 }
+                Some(Msg::On(b)) => {
+                    self.bay.on = wire::rules(b);
+                    self.world_t = 0.0;
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// A friend's party heard: what they did, marked on the sand.
+    fn heard(&mut self, seat: u8, p: &PartyMsg, ev: &mut Events) {
+        let Some(f) = self.friend(seat) else { return };
+        let h = f.hear(p);
+        let guide = f.guide;
+        if h.led {
+            ev.friend_led = Some(((guide[1] - 0.2) / 5.8).clamp(0.0, 1.0));
+            self.mark(guide, seat, Kind::Led);
+        }
+        ev.friend_stuck += h.stuck;
+        if let Some(at) = h.freed {
+            ev.friend_freed += 1;
+            // pulled out by their guide, or by yours if it stood beside them
+            let by = if party::dist(self.mine.guide, at) < party::BESIDE * 1.5 {
+                self.seat
+            } else {
+                seat
+            };
+            self.mark(at, by, Kind::Freed);
+        }
+        if h.across > 0 {
+            ev.across += h.across;
+            self.mark(island_foot(seat), seat, Kind::Across);
         }
     }
 
@@ -287,23 +435,38 @@ impl Game {
                 News::Came(s) => {
                     ev.came += 1;
                     self.friend(s);
+                    self.mark(
+                        [crate::bay::GENETS[0] + lane(s), crate::bay::GENETS[1]],
+                        s,
+                        Kind::Came,
+                    );
+                    // tell them the tide at once
+                    self.world_t = 0.0;
                     if let Some(own) = self.own.as_mut() {
                         own.leaving.get_or_insert(0.0);
                     }
                 }
                 News::Went(s) => {
                     ev.went += 1;
-                    for f in self.friends.iter_mut().filter(|f| f.seat == s) {
-                        f.going = true;
-                    }
+                    self.part_from(|f| f.seat == s);
                 }
                 News::Parted => {
                     ev.went += self.friends.len().min(1) as u32;
-                    for f in &mut self.friends {
-                        f.going = true;
-                    }
+                    self.part_from(|_| true);
                 }
             }
+        }
+    }
+
+    /// Friends gone: each party turns home, marked where its guide stood.
+    fn part_from(&mut self, which: impl Fn(&Friend) -> bool) {
+        let mut at = Vec::new();
+        for f in self.friends.iter_mut().filter(|f| which(f) && !f.going) {
+            f.going = true;
+            at.push((f.shown, f.seat));
+        }
+        for (p, s) in at {
+            self.mark(p, s, Kind::Went);
         }
     }
 
@@ -329,9 +492,11 @@ impl Game {
             1 => Part::High,
             _ => Part::Ebb,
         };
-        if w.r != self.round || w.s != self.seed {
+        self.bay.on = wire::rules(w.o);
+        if w.r != self.round || w.s != self.seed || (w.l - self.laid).abs() > 1e-3 {
+            // the keeper's bay: its channels, and its quicksand as laid at the moon of its round
             self.seed = w.s;
-            self.age = w.m;
+            self.age = w.l;
             self.start(w.r, false);
             self.tau = w.t;
         } else if (w.t - self.tau).abs() > 0.04 {
@@ -387,6 +552,8 @@ impl Game {
                     m: self.age,
                     s: self.seed,
                     p,
+                    l: self.laid,
+                    o: wire::bits(&self.bay.on),
                 });
                 if let Ok(t) = serde_json::to_string(&m) {
                     line.send(t);
@@ -402,6 +569,14 @@ impl Game {
             .iter()
             .any(|w| matches!(w.state, State::Stuck(..)) && party::dist(w.at, p) < 0.15)
     }
+}
+
+/// Where a seat's walkers stand once across: on the rocks at the Mount's foot, each party a little apart.
+pub fn island_foot(seat: u8) -> [f32; 2] {
+    [
+        crate::bay::MOUNT[0] + lane(seat) * 0.6,
+        crate::bay::MOUNT[1] - crate::bay::MOUNT_R * 0.8,
+    ]
 }
 
 /// A point on the sand by the Mount's foot, to see whether the sea has closed round it.
@@ -422,16 +597,49 @@ fn add(ev: &mut Events, h: &party::Happened) {
 mod tests {
     use super::*;
 
+    /// A phone that joins mid-flood and follows the keeper's tide paints the same water: its bay laid at the
+    /// keeper's moon, its flood caught up and then kept on the same tide.
+    #[test]
+    fn followers_flood_alike() {
+        let mut keeper = Game::new(19.0, 1);
+        let mut line = Line::default();
+        let dt = 1.0 / 30.0;
+        for _ in 0..(15 * 30) {
+            keeper.step(&mut line, dt);
+        }
+        let mut friend = Game::new(22.0, 1);
+        for i in 0..(24 * 30) {
+            if i % 15 == 0 {
+                friend.follow(World {
+                    r: keeper.round,
+                    t: keeper.tau,
+                    m: keeper.age,
+                    s: keeper.seed,
+                    p: 0,
+                    l: keeper.laid,
+                    o: 7,
+                });
+            }
+            keeper.step(&mut line, dt);
+            friend.step(&mut line, dt);
+        }
+        let differ = (0..crate::bay::NU * crate::bay::NV)
+            .filter(|&c| keeper.bay.wet[c] != friend.bay.wet[c])
+            .count();
+        let wet = keeper.bay.wet.iter().filter(|w| **w).count();
+        assert!(differ * 500 < wet, "{differ} of {wet} cells differ");
+    }
+
     /// Left alone, at springs, at the mean and at neaps: who gets across in the first tides.
     #[test]
     fn tides_alone() {
-        for age in [0.0, 5.0, 7.4, 19.0] {
+        for age in [0.0, 5.0, 7.4, 19.0, 19.541_666] {
             let mut g = Game::new(age, 1);
             let mut line = Line::default();
             let mut rounds = 0;
             for i in 0..(400 * 30) {
-                let ev = g.step(&mut line, 1.0 / 30.0);
-                if age == 0.0 && i % 150 == 0 && i < 2400 {
+                let ev = g.step(&mut line, 1.0 / 24.0);
+                if age == 0.0 && i % 150 == 0 && i < 2000 {
                     let w: Vec<String> = g
                         .mine
                         .walkers
