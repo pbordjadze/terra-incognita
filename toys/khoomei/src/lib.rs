@@ -109,6 +109,12 @@ impl Khoomei {
         for (k, db) in self.choir.combs.iter().enumerate() {
             self.cells[row + k] = [*db, 0.0, 0.0, 0.0];
         }
+        // the loudest comb, laid last so its teeth stand over the strip above
+        let loud = (5..=31usize)
+            .filter(|&k| self.choir.combs[k] > -40.0)
+            .max_by(|&a, &b| self.choir.combs[a].total_cmp(&self.choir.combs[b]))
+            .map_or(-1.0, |k| k as f32);
+        self.cells[row + 40] = [loud, 0.0, 0.0, 0.0];
         let voiced = if self.choir.rules.folds { 1.0 } else { 0.0 };
         self.cells[row + 44] = [voiced, 0.0, 0.0, 0.0];
         for (i, base) in [(0usize, 45usize), (1, 50)] {
@@ -118,11 +124,17 @@ impl Khoomei {
             let vowel = ((m.focus - 280.0) / 540.0).clamp(0.0, 1.0);
             let open =
                 a * (m.karg * (0.35 + 0.65 * vowel) + (1.0 - m.karg) * (0.3 - 0.25 * m.sharp));
-            let lift = s.amp * m.sharp * (1.0 - m.karg);
+            // the head goes up with the note: the higher the harmonic, the higher his chin
+            let pitch = ((m.focus / F0 - 5.0) / 8.0).clamp(0.0, 1.0);
+            let lift = s.amp * m.sharp.max(0.3) * (1.0 - m.karg) * (0.25 + 0.75 * pitch);
             let lean = s.amp * m.karg;
             self.cells[row + base] = [open, 0.0, 0.0, 0.0];
             self.cells[row + base + 1] = [lift, 0.0, 0.0, 0.0];
             self.cells[row + base + 2] = [lean, 0.0, 0.0, 0.0];
+            // the strip he is singing, for his thread: the focus as a half-harmonic of the drone
+            let k = (2.0 * m.focus / F0).round().clamp(5.0, 31.0);
+            self.cells[row + base + 3] = [k, 0.0, 0.0, 0.0];
+            self.cells[row + base + 4] = [s.amp, 0.0, 0.0, 0.0];
         }
     }
 }
@@ -279,8 +291,8 @@ impl Toy for Khoomei {
         Some(info::Rules::lines(&[
             "One singer, two notes at once, on the steppe by Kyzyl in Tuva. How?",
             "The throat holds a drone. The tongue narrows the mouth until one of the drone's own overtones rings out, so the tune is never out of tune.",
-            "The rules are above.",
             "Hold the sky and slide to sing. Hold the ground for kargyraa, an octave down. Two fingers, two singers.",
+            "The rules are above.",
         ]))
     }
 
