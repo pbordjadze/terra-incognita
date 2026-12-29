@@ -1,0 +1,24 @@
+[package]
+name = "fogbeetle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Fog Beetle (a working title): the fog-basking beetle on a dune by Gobabeb in the Namib; tilt the phone to stand it on its head into the dawn fog wind, and the drops that gather on its back run down to its mouth until the sun burns the fog off. Passed between players, each beetle kept, its belly as full as it drank."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "fogbeetle-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
