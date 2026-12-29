@@ -2,16 +2,31 @@
 //! else's, the shared nest, and what the pen is to ink next. The toy (`lib.rs`) draws it and plays it; the
 //! world's tests (`world_tests.rs`) step it with forty strangers.
 
-use crate::birds::{Bird, Colony, Did, Falcon, Feel, Leg, Who};
+use crate::birds::{Bird, Colony, Did, Feel, Leg, Who};
 use crate::day::{self, Day};
+use crate::falcon::{Falcon, Lizard};
 use crate::ink::{Ink, Stroke};
 use crate::nest::{self, Whose, ADDED_MAX, CELLS, ROWS};
 use crate::scene;
 use crate::sound::{Hit, Sound};
 use crate::world::{Net, World};
 
-/// The most of everyone else's birds drawn at once (their straws all count).
-pub const MAX_DRAWN: usize = 24;
+/// The most of everyone else's birds drawn at once (their straws all count), and the most perched at one
+/// chamber's mouth: the rest wait out on the boughs.
+pub const MAX_DRAWN: usize = 12;
+pub const MAX_PERCHED: usize = 6;
+
+/// Where everyone else's birds wait when their chamber's mouth is taken: the boughs' ends, out of the way.
+const BOUGHS: [[f64; 2]; 8] = [
+    [-3.3, 4.6],
+    [3.4, 4.65],
+    [-2.6, 5.85],
+    [2.8, 5.85],
+    [-1.15, 6.2],
+    [1.45, 6.25],
+    [-2.95, 3.95],
+    [3.05, 4.0],
+];
 
 /// The rules, as switches.
 pub const RULES: [&str; 3] = [
@@ -28,6 +43,10 @@ pub struct Play {
     pub me: Bird,
     pub others: Vec<Bird>,
     pub falcon: Falcon,
+    pub lizard: Lizard,
+    /// my own straws in each cell (inked red), and how many of them are on the sheet
+    pub mine: [u8; CELLS],
+    mine_inked: [u8; CELLS],
     pub on: [bool; 3],
     pub sound: Sound,
     /// the colony's straws: what its nest will hold, and what it holds now (it opens still thatching)
@@ -75,6 +94,9 @@ impl Play {
             me,
             others: Vec::new(),
             falcon: Falcon::new(),
+            lizard: Lizard::new(),
+            mine: [0; CELLS],
+            mine_inked: [0; CELLS],
             on: [true; 3],
             sound,
             base,
@@ -98,7 +120,32 @@ impl Play {
 
     /// The cell a straw goes into for a finger at `p` (m): the nearest one the nest reaches that has room.
     pub fn target(&self, p: [f64; 2]) -> Option<usize> {
-        pick(&self.base, &self.world.view(), p)
+        pick(&self.base, &self.world.view(), p, &[])
+    }
+
+    /// Up to `n` cells near `p` for a bunch of straws, the nearest first, none twice.
+    pub fn targets(&self, p: [f64; 2], n: usize) -> Vec<usize> {
+        let view = self.world.view();
+        let mut out = Vec::new();
+        for _ in 0..n {
+            match pick(&self.base, &view, p, &out) {
+                Some(c) => out.push(c),
+                None => break,
+            }
+        }
+        out
+    }
+
+    /// A finger came down at `p`: your bird shows it heard at once, and whistles.
+    pub fn touch(&mut self, p: [f64; 2]) {
+        let x = ((p[0] + 3.4) / 6.8) as f32;
+        self.sound.hit(Hit::Call { x });
+        self.me.heard = 0.6;
+    }
+
+    /// Whether a point is down on the sand, where the grass is.
+    pub fn on_ground(p: [f64; 2]) -> bool {
+        p[1] < scene::horizon(p[0]) + 0.1
     }
 
     pub fn night(&self) -> bool {
@@ -106,13 +153,24 @@ impl Play {
     }
 
     /// A tap at `p` (m): your bird takes a straw there, or by night lines its chamber.
+    /// On the grass, it goes down for a bunch of straws there and weaves them in by its chamber; on the
+    /// nest, it weaves one where the finger was.
     pub fn tap(&mut self, p: [f64; 2]) {
-        let x = ((p[0] + 3.4) / 6.8) as f32;
-        self.sound.hit(Hit::Call { x });
-        self.me.heard = 0.6;
         if self.night() {
             if let Some(c) = self.target(self.me.home) {
                 self.me.line(c);
+            }
+        } else if Play::on_ground(p) {
+            let home = self.me.home;
+            let cells = self.targets([home[0], home[1] + 0.1], self.me.bunch() as usize);
+            if let Some(&c) = cells.first() {
+                self.me.fetch(Bird::tuft_near(p), c);
+                for &n in &cells[1..] {
+                    self.me.next.push(n);
+                }
+                for c in cells {
+                    self.guide(c);
+                }
             }
         } else if let Some(c) = self.target(p) {
             self.me.ask(c);
@@ -126,27 +184,13 @@ impl Play {
         let view = self.world.view();
         let k = 3 * (view[c] + self.me.next.iter().filter(|&&n| n == c).count() as u8);
         for j in 0..3 {
-            let mut s = straw(c, k + j, Whose::People, false);
+            let mut s = people_straw(c, k + j, false, true);
             s.ink = Ink::Pencil;
             s.dark = 0.75;
             s.weight = 0.9;
             if self.pencil.len() < 24 {
                 self.pencil.push(s);
             }
-        }
-        // and the animator's quick loop round the place, as a key drawing marks where the action goes
-        let p = nest::centre(c);
-        let tilt = (c % 7) as f64 * 0.3;
-        let pts: Vec<[f64; 2]> = (0..=12)
-            .map(|i| {
-                let a = tilt + i as f64 / 12.0 * 6.0;
-                [p[0] + 0.16 * a.cos(), p[1] + 0.12 * a.sin()]
-            })
-            .collect();
-        let mut ring = Stroke::new(pts, 0.8, 0.7, c as u64 ^ 0x100F);
-        ring.ink = Ink::Pencil;
-        if self.pencil.len() < 24 {
-            self.pencil.push(ring);
         }
     }
 
@@ -164,30 +208,33 @@ impl Play {
         }
         b.pos = [b.pos[0] + dx * k, b.pos[1] + (to[1] - b.pos[1]) * k];
         b.flying = true;
-        if b.straws == 0 && b.pos[1] < 0.5 {
+        if b.straws < b.bunch() && Play::on_ground(b.pos) {
+            // a straw pulled from the grass where the finger is
             b.straws = b.bunch();
         }
     }
 
     /// The finger let your bird go at `p`: the straw goes in there if the nest is near, and it goes home.
+    /// The finger let your bird go at `p`: what's in its bill goes into the nest nearest there, and it
+    /// goes home.
     pub fn drop_at(&mut self, p: [f64; 2]) {
-        let near = self.target(p).filter(|&c| {
-            let q = nest::centre(c);
-            ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt() < 0.9
-        });
-        let b = &mut self.me;
-        b.flying = false;
-        match near {
-            Some(c) if b.straws > 0 => {
-                b.ask(c);
-                self.guide(c);
-            }
-            _ => {
-                b.push(Leg::Fly {
-                    to: b.home,
-                    ret: true,
-                });
-            }
+        self.me.flying = false;
+        let cells = if self.me.straws > 0 && !self.night() {
+            self.targets(p, self.me.straws as usize)
+        } else {
+            Vec::new()
+        };
+        if cells.is_empty() {
+            let home = self.me.home;
+            self.me.push(Leg::Fly {
+                to: home,
+                ret: true,
+            });
+            return;
+        }
+        for c in cells {
+            self.me.ask(c);
+            self.guide(c);
         }
     }
 
@@ -228,7 +275,8 @@ impl Play {
         }
         self.others.retain(|b| !b.gone);
         if self.on[1] {
-            self.falcon.run(dt);
+            self.lizard.run(dt);
+            self.falcon.run(dt, &mut self.lizard);
             if self.falcon.called {
                 self.sound.hit(Hit::Falcon);
             }
@@ -248,27 +296,7 @@ impl Play {
     /// Who came and went; what the others wove.
     fn people(&mut self) {
         for seat in std::mem::take(&mut self.world.arrived) {
-            if self.others.len() >= MAX_DRAWN
-                || self.others.iter().any(|b| b.who == Who::Seat(seat))
-            {
-                continue;
-            }
-            let site = nest::site_of(seat);
-            let mut home = nest::site(site);
-            // two or three can share a site: each its own perch along it
-            home[0] += ((seat * 37) % 9) as f64 * 0.04 - 0.16;
-            home[1] -= ((seat * 11) % 3) as f64 * 0.05;
-            let mut b = Bird::new(Who::Seat(seat), home, 31 + seat as u64);
-            b.straws = b.bunch();
-            b.chamber = Some(site);
-            // it flies in from far off over the dunes
-            b.pos = [if home[0] > 0.0 { 4.6 } else { -4.6 }, 7.5];
-            b.push(Leg::Fly {
-                to: home,
-                ret: false,
-            });
-            self.others.push(b);
-            self.door(site);
+            self.arrive(seat);
         }
         for seat in std::mem::take(&mut self.world.left) {
             if let Some(b) = self.others.iter_mut().find(|b| b.who == Who::Seat(seat)) {
@@ -281,6 +309,10 @@ impl Play {
         }
         let night = self.night();
         for (seat, cell) in std::mem::take(&mut self.world.events) {
+            if !self.others.iter().any(|b| b.who == Who::Seat(seat)) {
+                // someone not drawn yet: in, if there's room in the picture
+                self.arrive(seat);
+            }
             match self.others.iter_mut().find(|b| b.who == Who::Seat(seat)) {
                 Some(b) if b.legs.len() < 10 => {
                     if night {
@@ -297,12 +329,48 @@ impl Play {
         }
     }
 
+    /// Someone new: their weaver flies in from over the dunes to their chamber's mouth, or, with that
+    /// taken, to a bough's end to wait; with the picture full, it isn't drawn (its straws still go in).
+    fn arrive(&mut self, seat: u32) {
+        if self.others.len() >= MAX_DRAWN || self.others.iter().any(|b| b.who == Who::Seat(seat)) {
+            return;
+        }
+        let site = nest::site_of(seat);
+        let taken = |h: [f64; 2], others: &[Bird], me: &Bird| {
+            std::iter::once(me)
+                .chain(others.iter())
+                .any(|b| (b.home[0] - h[0]).abs() < 0.2 && (b.home[1] - h[1]).abs() < 0.2)
+        };
+        let mut home = nest::site(site);
+        let perched = self.others.iter().filter(|b| b.chamber.is_some()).count();
+        let mut perch = true;
+        if perched >= MAX_PERCHED || taken(home, &self.others, &self.me) {
+            let Some(&h) = BOUGHS.iter().find(|&&h| !taken(h, &self.others, &self.me)) else {
+                return;
+            };
+            home = h;
+            perch = false;
+        }
+        let mut b = Bird::new(Who::Seat(seat), home, 31 + seat as u64);
+        b.straws = b.bunch();
+        b.chamber = perch.then_some(site);
+        b.pos = [if home[0] > 0.0 { 4.6 } else { -4.6 }, 7.5];
+        b.push(Leg::Fly {
+            to: home,
+            ret: false,
+        });
+        self.others.push(b);
+        if perch {
+            self.door(site);
+        }
+    }
+
     /// Into the chambers at nightfall, out at dawn; a new sheet each morning.
     fn night_and_day(&mut self) {
         let light = day::light(self.day.hour);
         let night = light < 0.3;
         for b in std::iter::once(&mut self.me).chain(self.others.iter_mut()) {
-            if night && !b.inside && b.legs.is_empty() {
+            if night && !b.inside && b.legs.is_empty() && b.chamber.is_some() {
                 let home = b.home;
                 b.push(Leg::Fly {
                     to: home,
@@ -341,6 +409,7 @@ impl Play {
                     }
                     Who::Me => {
                         if self.world.weave(self.net.as_ref(), cell, t) {
+                            self.mine[cell] = (self.mine[cell] + 1).min(ADDED_MAX);
                             self.sound.hit(Hit::Straw {
                                 who: 0,
                                 x,
@@ -417,9 +486,12 @@ impl Play {
             }
             while self.inked[1][c] < view[c] {
                 let k = self.inked[1][c];
+                let red = self.mine_inked[c] < self.mine[c];
+                if red {
+                    self.mine_inked[c] += 1;
+                }
                 for j in 0..3 {
-                    self.orders
-                        .push(straw(c, 3 * k + j, Whose::People, edges[c]));
+                    self.orders.push(people_straw(c, 3 * k + j, edges[c], red));
                 }
                 self.inked[1][c] += 1;
             }
@@ -456,10 +528,12 @@ impl Play {
                 out.push(straw(c, k, Whose::Colony, edges[c]));
             }
             self.inked[0][c] = self.colony_now[c];
+            self.mine[c] = self.mine[c].min(view[c]);
             for k in 0..3 * view[c] {
-                out.push(straw(c, k, Whose::People, edges[c]));
+                out.push(people_straw(c, k, edges[c], k / 3 < self.mine[c]));
             }
             self.inked[1][c] = view[c];
+            self.mine_inked[c] = self.mine[c];
         }
         self.orders.clear();
         let doors = std::mem::take(&mut self.doors);
@@ -510,7 +584,7 @@ pub fn stranger(p: &Play, seat: u32, keeper: bool, roll: u64) -> Option<String> 
     let home = nest::site(nest::site_of(seat));
     let u = |k: u32| ((roll >> k) & 0xffff) as f64 / 65535.0;
     let at = [home[0] + 0.4 * (2.0 * u(8) - 1.0), home[1] + 0.6 * u(24)];
-    let c = pick(&p.base, &p.world.view(), at)? as u16;
+    let c = pick(&p.base, &p.world.view(), at, &[])? as u16;
     let s = (p.t.max(0.0) * 100.0) as u32 + 1;
     Some(crate::world::encode(&crate::world::Msg::Weave {
         s,
@@ -518,12 +592,12 @@ pub fn stranger(p: &Play, seat: u32, keeper: bool, roll: u64) -> Option<String> 
     }))
 }
 
-pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2]) -> Option<usize> {
+pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2], not: &[usize]) -> Option<usize> {
     let counts = |c: usize| base[c] + view[c];
     let mut best = None;
     let mut bd = f64::INFINITY;
     for c in 0..CELLS {
-        if view[c] >= ADDED_MAX || !nest::reachable(&counts, c) {
+        if view[c] >= ADDED_MAX || not.contains(&c) || !nest::reachable(&counts, c) {
             continue;
         }
         let q = nest::centre(c);
@@ -538,8 +612,8 @@ pub fn pick(base: &[u8; CELLS], view: &[u8; CELLS], p: [f64; 2]) -> Option<usize
     best
 }
 
-/// One straw as the pen inks it: the colony's in black, a little lighter on the sunlit top; people's in
-/// the golden-brown.
+/// One straw as the pen inks it: the colony's in black, a little lighter on the sunlit top and only a
+/// texture inside the thatch.
 pub fn straw(c: usize, k: u8, whose: Whose, edge: bool) -> Stroke {
     let mut pts = nest::straw(c, k, whose).to_vec();
     if edge {
@@ -552,14 +626,21 @@ pub fn straw(c: usize, k: u8, whose: Whose, edge: bool) -> Stroke {
     let seed = c as u64 * 64 + k as u64 + if whose == Whose::People { 1 << 30 } else { 0 };
     match whose {
         Whose::Colony => {
-            // the sunlit top lighter, the underside dark; inside the thatch, only a texture
             let dark = (0.92 - 0.45 * row) * if edge { 1.0 } else { 0.7 };
             Stroke::new(pts, if edge { 0.95 } else { 0.55 }, dark, seed)
         }
-        Whose::People => {
-            let mut s = Stroke::new(pts, if edge { 1.5 } else { 1.3 }, 0.95, seed);
-            s.ink = Ink::Gold;
-            s
-        }
+        // people's thatch is new grass on the nest's outside: firm, dark, hanging
+        Whose::People => Stroke::new(pts, if edge { 1.05 } else { 0.85 }, 0.92, seed),
     }
+}
+
+/// A straw someone brought: in the thatch's own black ink, or in red if it is one of yours.
+pub fn people_straw(c: usize, k: u8, edge: bool, mine: bool) -> Stroke {
+    let mut s = straw(c, k, Whose::People, edge);
+    if mine {
+        s.ink = Ink::Rust;
+        s.dark = 0.9;
+        s.weight *= 0.85;
+    }
+    s
 }

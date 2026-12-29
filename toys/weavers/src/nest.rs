@@ -99,7 +99,7 @@ pub fn reachable(counts: &impl Fn(usize) -> u8, c: usize) -> bool {
     })
 }
 
-/// Whose a straw is: the colony's (black ink) or someone's (the second ink).
+/// Whose a straw is: the colony's or someone's (laid a little differently).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Whose {
     Colony,
@@ -120,13 +120,8 @@ pub fn straw(c: usize, k: u8, whose: Whose) -> [[f64; 2]; 3] {
     let down = -std::f64::consts::FRAC_PI_2;
     let w = 0.55 + 0.25 * r.unit();
     let a = if whose == Whose::People {
-        // people's straws are pushed in every which way: a tangle, a lobe of thatch
-        r.signed() * 0.7
-            + if r.unit() < 0.5 {
-                0.0
-            } else {
-                std::f64::consts::PI
-            }
+        // new grass on the outside: laid out from the nest and hanging, a little looser than the old
+        out * (1.0 - w * 0.8) + down * w * 0.8 + r.signed() * 0.6
     } else {
         out * (1.0 - w) + down * w + r.signed() * 0.45
     };
@@ -136,7 +131,7 @@ pub fn straw(c: usize, k: u8, whose: Whose) -> [[f64; 2]; 3] {
         a
     };
     let len = if whose == Whose::People {
-        0.07 + 0.09 * r.unit()
+        0.12 + 0.12 * r.unit()
     } else {
         0.1 + 0.13 * r.unit()
     };
