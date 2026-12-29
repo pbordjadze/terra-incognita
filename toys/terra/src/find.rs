@@ -44,6 +44,9 @@ impl Terra {
             if e.t - *t0 <= TOGETHER {
                 fingers.push((e.id, [e.x, e.y]));
                 ctx.feel(Haptic::Firm);
+                if let Some(ll) = self.globe.unproject(e.x, e.y) {
+                    self.life.ring(ll, e.t);
+                }
                 return true;
             }
             return false;
@@ -94,12 +97,14 @@ impl Terra {
             .iter()
             .fold([0.0, 0.0], |m, f| [m[0] + f.1[0] / n, m[1] + f.1[1] / n]);
         let together = fingers.len() > 1;
+        let froms: Vec<_> = fingers
+            .iter()
+            .filter_map(|f| self.globe.unproject(f.1[0], f.1[1]))
+            .collect();
         self.catch.pending = None;
         if let Some(i) = self.pick(at, together) {
             self.catch.spun = true;
-            if let Some(ll) = self.globe.unproject(at[0], at[1]) {
-                self.life.thread = Some((ll, i, t));
-            }
+            self.life.thread = Some((froms, i, t));
             self.raise_card(ctx, i, t);
         }
     }

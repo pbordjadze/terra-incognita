@@ -85,9 +85,9 @@ pub struct Life {
     words: Vec<[[&'static str; 3]; 4]>,
     /// Who each toy is for (`play.rs`): its light shows it.
     pub company: Vec<play::Company>,
-    /// A spin stopped (`find.rs`): where the finger stopped it, the light it picked, and when: a thread of
-    /// that light's colour runs from the finger to it, and fades.
-    pub thread: Option<(LonLat, usize, f64)>,
+    /// A spin stopped (`find.rs`): where the fingers stopped it, the light it picked, and when: a thread of
+    /// that light's colour runs from each finger to it, and fades.
+    pub thread: Option<(Vec<LonLat>, usize, f64)>,
 }
 
 impl Default for Life {
@@ -386,13 +386,31 @@ impl Life {
     /// A stopped spin's thread from the finger to the light it picked: drawn out over a quarter second, held,
     /// then fading by a second and a half.
     fn paint_thread(&self, p: &mut Painter, globe: &Globe, t: f64, k: f64, fade: f64) {
-        let Some((from, i, t0)) = self.thread else {
+        let Some((froms, i, t0)) = self.thread.as_ref() else {
             return;
         };
         let u = t - t0;
-        let (a, fa) = globe.project(from);
-        let (b, fb) = self.spot(globe, i);
-        if !(0.0..1.5).contains(&u) || fa <= 0.0 || fb <= 0.0 {
+        let (b, fb) = self.spot(globe, *i);
+        if !(0.0..1.5).contains(&u) || fb <= 0.0 {
+            return;
+        }
+        for &from in froms {
+            self.paint_one_thread(p, globe.project(from), b, *i, u, k, fade);
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)] // a drawing call: each argument is one thing it draws with
+    fn paint_one_thread(
+        &self,
+        p: &mut Painter,
+        (a, fa): ([f64; 2], f64),
+        b: [f64; 2],
+        i: usize,
+        u: f64,
+        k: f64,
+        fade: f64,
+    ) {
+        if fa <= 0.0 {
             return;
         }
         let grow = smooth(0.0, 0.25, u);
