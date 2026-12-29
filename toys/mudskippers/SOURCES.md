@@ -49,9 +49,11 @@ Kuala Selangor Nature Park, at the mouth of the Selangor river, Malaysia (about 
   the back of each patch, the blue spots, the gape and its low pulse, the tide coming back over the flat.
 - Invented, for the game: that a stand-off is decided at the moment both are in the air, by height alone
   (the toy's rule, after the documentary's "the one that leaps the highest", which is a female's choice,
-  not a neighbour's); that the wall moves by how much higher; that a leap dries him and the next is lower
-  (out of water mudskippers do need to stay wet, but the curve is made up); the tide's 19 seconds (a real
-  tide takes hours). Which species: the blue spots, the walls and the leaping display are
+  not a neighbour's); that the wall moves by how much higher; that a leap dries him and the next is lower, and
+  only rest on the mud wets him again (out of water mudskippers do need to stay wet, but the curve is made
+  up; his three drops are the toy's way of showing it); that one who springs late leaps lower, that a hop
+  claims no ground, and that a coil held too long gives out; that held even at the tide, the next ground
+  gained wins; the tide's 19 seconds (a real tide takes hours). Which species: the blue spots, the walls and the leaping display are
   *Boleophthalmus*; the park's boardwalk guides don't say which mudskippers are seen there.
 
 ## The look: Wayang Kulit Siam, the Kelantan shadow play

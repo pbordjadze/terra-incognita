@@ -268,7 +268,7 @@ impl Toy for Mudskippers {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Low tide on the Kuala Selangor mudflat. Each male mudskipper holds his walled patch by leaping, fins up.",
-            "When neighbours leap at once, who keeps the ground? The higher, and the one who leaps late leaps lower. Each leap costs a drop of wet; rest on the mud to get it back.",
+            "When neighbours leap at once, who keeps the ground? The higher, and the one who leaps late leaps lower. Each leap dries him: a drop beside him empties, and rest on the mud fills it.",
             "The rules are above.",
             "One half each: hold to coil, let go to leap. Hold too long and he gives out. At the tide, more of the flat wins. First to three.",
         ]))
