@@ -7,8 +7,8 @@ pub const DEMO: &str = "Mint tea. Tip to pour, hold upright to lift. Or hold and
 
 pub const RULES_TEXT: [&str; 3] = [
     "In Marrakech mint tea is poured from high. Why?",
-    "The falling stream drags air in, and it rises as foam, more from higher. Too high, it breaks into drops.",
-    "The rules are above. Tip the phone to pour and hold it upright to lift, or drag up. Pass it on.",
+    "The falling stream drags air in, which rises as foam: more the higher. Too high, it breaks into drops.",
+    "The rules are above. Tip to pour, hold upright to lift, or drag up. Pass it on.",
 ];
 
 pub fn style() -> info::Style {

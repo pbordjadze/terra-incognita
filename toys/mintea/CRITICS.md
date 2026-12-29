@@ -17,5 +17,5 @@ Maker's answer: taken, all five (round 2). The rosette is sized by the glass's h
 dark at its heart so the cream head shows, and the best glass yet takes the sprig of mint as it is held up;
 beads carry little air down and their spill pools on the tray and stays at the player's place; once a glass
 is kept the pot waits upright, lowered over the next glass, carried in from its player's place; the glass
-sits right of the middle at a scale that keeps the pot and hand in frame. The rules cut to 49 words, the
+sits right of the middle at a scale that keeps the pot and hand in frame. The rules cut to 45 words, the
 lift now "hold it upright". The sound is left as it was this round.
