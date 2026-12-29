@@ -1,5 +1,4 @@
-// The plate developed and printed (plate.rs): the last K flashes' exposures added, each a Kth of the
-// light; the film's shoulder; its grain, finer than the exposures; the lens's fall-off at the corners; the
+// The plate developed and printed (plate.rs): the flashes added, the older fading; the film's shoulder; its grain, finer than the exposures; the lens's fall-off at the corners; the
 // dawn's first light in the sky behind the bank; a black-and-white print.
 
 struct U {
@@ -16,13 +15,8 @@ struct U {
   _c: f32,
 };
 @group(0) @binding(0) var<uniform> u: U;
-@group(0) @binding(1) var e0: texture_2d<f32>;
-@group(0) @binding(2) var e1: texture_2d<f32>;
-@group(0) @binding(3) var e2: texture_2d<f32>;
-@group(0) @binding(4) var e3: texture_2d<f32>;
-@group(0) @binding(5) var e4: texture_2d<f32>;
-@group(0) @binding(6) var e5: texture_2d<f32>;
-@group(0) @binding(7) var s: sampler;
+@group(0) @binding(1) var acc: texture_2d<f32>;
+@group(0) @binding(2) var s: sampler;
 
 struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
 @vertex fn vs_main(@builtin(vertex_index) vi: u32) -> VO {
@@ -35,13 +29,9 @@ struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
 
 fn hash(q: vec2<f32>) -> f32 { return fract(sin(dot(q, vec2<f32>(127.1, 311.7))) * 43758.5453); }
 
-fn grey(c: vec4<f32>) -> f32 { return dot(c.rgb, vec3<f32>(0.3333, 0.3334, 0.3333)); }
-
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let uv = i.uv;
-  var e = grey(textureSample(e0, s, uv)) + grey(textureSample(e1, s, uv)) + grey(textureSample(e2, s, uv))
-        + grey(textureSample(e3, s, uv)) + grey(textureSample(e4, s, uv)) + grey(textureSample(e5, s, uv));
-  e = e / u.k;
+  var e = textureSample(acc, s, uv).r;
   // the dawn behind the bank: no flash's light, the sky itself, rising from the horizon
   let up = clamp((u.sky - uv.y) / max(u.sky, 0.01), 0.0, 1.0);
   e = e + u.dawn * (0.08 + 0.32 * (1.0 - up) * (1.0 - up)) * step(uv.y, u.sky + 0.01);

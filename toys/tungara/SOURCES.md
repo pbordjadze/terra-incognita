@@ -117,16 +117,20 @@ bank are drawn.
 - The lamp (Wikipedia, "Flashtube", https://en.wikipedia.org/wiki/Flashtube): "The flashtube was invented by
   Harold Edgerton in the 1930s as a means to take sharp photographs of moving objects."
 
-**Here** (`src/plate.rs`, `plate.wgsl`, `scene.rs`): the shutter is open and the puddle is dark; a stroboscope
-beside the lens fires 15 times a second. Each flash paints the puddle as it is at that instant, lit only by the
-lamp, its light falling with the square of the distance (so the bank is dim and the forest behind it black),
-into an exposure of its own. The plate is the last six flashes added, each a sixth of the light: what keeps
-still builds up to full density, what moves (a sac swelling, a female's kick, the bat's wings) is laid down
-once a flash, a row of fainter images. The plate is developed with a shoulder (density saturates), grain and
-the lens's fall-off, and printed in black and white. Ours, not the sources': the flash rate, the window of six
-(a sliding plate, so it can be a moving picture; the film's own high-speed cinematography isn't modelled), the
-tone curve, the grain, the dawn's light in the sky between nights and the distant street lamp, steady on the
-open shutter.
+**Here** (`src/plate.rs`, `plate.wgsl`, `plate_add.wgsl`, `scene.rs`): the shutter is open and the puddle is
+dark; a stroboscope beside the lens fires 15 times a second. Each flash paints the puddle as it is at that
+instant, lit only by the lamp, its light falling with the square of the distance (so the bank is dim and the
+forest behind it black), into an exposure, which is added to the plate. What keeps still builds up to full
+density; what moves (a sac swelling, a female's kick, the bat) is laid down once a flash, a row of separate
+images with the dark between them. So that the plate can be a moving picture, its older images fade: each
+flash makes 0.3 of it, so an image five flashes older keeps about a sixth of the newest's light, and the newest
+is always the brightest. The sac's skin is drawn as a dark bubble with a hard bright edge, and it fills over
+most of the whine (drawn, not measured), so a call leaves a stack of outlines, one a flash. The bat is
+drawn as a solid silhouette, and its strike is straight down with its wings held up, in about seven flashes,
+each finding it lower by about its own height; its path and speeds are drawn. The plate is developed with a
+shoulder (density saturates), grain and the lens's fall-off, and printed in black and white. Ours, not the
+sources': the flash rate, the fading plate, the tone curve, the grain, the dawn's light in the sky between
+nights and the distant street lamp, steady on the open shutter.
 
 ## The sound: the chorus on Voders
 
@@ -148,14 +152,21 @@ over 330 ms, through the keys that hold its first five harmonics, loudest at the
 the buzz at about 200 Hz through the upper keys for 45 ms, strongest in the band round 2500 Hz. The hiss
 through the low keys, pulsing, is the bat's wings (louder as it closes, a rush when it strikes); through the
 middle keys in short wet bursts, a male kicking up the foam; through the upper keys, the rain, with a stop key
-for a drop now and then. A loudspeaker's band (90 Hz to 6.5 kHz) and a soft limit after. Ours, not the
+for a drop now and then. Under the chorus the night goes on, quiet, on three machines of its own: a cricket
+(the buzz at 4.5 kHz through the top keys, chirps of four pulses), a katydid (the hiss through the highest
+keys, beating 55 times a second) and drips from the leaves (a short falling buzz through the middle keys).
+The insects and their rates are ours: the pages found don't say which call at Gamboa's puddles. A loudspeaker's band (90 Hz to 6.5 kHz) and a soft limit after. Ours, not the
 sources': the ten bands' edges (0–225, 225–450, 450–700, 700–1000, 1000–1400, 1400–2000, 2000–2700, 2700–3800,
 3800–5400, 5400–7500 Hz), the keys' weights, the envelopes, the loudspeaker.
 
 ## Played together
 
 Each friend's phone is a frog in the same puddle, their seat's slot, and each sees the puddle from behind its
-own frog (the same world, the frogs' places turned). A friend's whine is heard when their word arrives (lag),
+own frog (the same world, the frogs' places turned). On every phone a friend's frog carries the light of their
+own lamp: he is brighter than the pond's males, the water round him lit, his ripples brighter. When a friend
+comes, their lamp comes up with a ring on the water and a splash; when they go, it goes out and their frog
+slips under, and after a few seconds a male of the pond's swims into the empty place. (The lamps are ours: a
+way to see who is who on a black-and-white plate.) A friend's whine is heard when their word arrives (lag),
 their chucks when they let go. The lowest seat keeps the world: the frogs no one plays, the females, the bat,
 the night and the judging of every call it hears; when it leaves, the next carries on from the last world it
-was sent. A friend who drops leaves a frog the keeper plays. (`src/room.rs`, `src/net.rs`.)
+was sent. (`src/room.rs`, `src/net.rs`, `src/look.rs`.)

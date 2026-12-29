@@ -770,6 +770,17 @@ impl Pond {
         }
     }
 
+    /// A friend's frog slips under as they go: the slot is empty a while, then a male swims in.
+    pub fn leave(&mut self, slot: usize, now: f64) {
+        if let Some(f) = self.frogs.get_mut(slot) {
+            if f.mode != Mode::Gone {
+                f.mode = Mode::Gone;
+                f.since = now;
+                f.call = None;
+            }
+        }
+    }
+
     /// A new male swims in to a slot (a friend came: theirs).
     pub fn newcomer(&mut self, slot: usize, now: f64) {
         if let Some(f) = self.frogs.get_mut(slot) {

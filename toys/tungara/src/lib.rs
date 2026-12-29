@@ -1,7 +1,7 @@
 //! Túngara (a working title): túngara frogs calling in a puddle at Gamboa, Panama, at night. Each male
 //! floats and calls a whine and then chucks; the females come to the calls they hear best; the
 //! fringe-lipped bat comes to the chucks and the ripples (`pond.rs`). You are the front frog: tap to whine,
-//! hold on past the whine for chucks. Played together, each friend is a frog in the same puddle, on their
+//! hold past the whine for chucks. Played together, each friend is a frog in the same puddle, on their
 //! own phone (`room.rs`, `net.rs`); alone, the puddle's other males call.
 //!
 //! It is photographed as Harold Edgerton made his multiflash pictures (MIT, from 1931; *Quicker'n a Wink*,
@@ -157,7 +157,25 @@ impl Tungara {
         }
     }
 
+    /// A friend coming or going, seen and heard: their lamp, a ring on the water, a splash; a friend
+    /// gone leaves a frog that slips under (the keeper's word), and after a while a male of the pond's swims in.
+    fn comings(&mut self, ctx: &mut Ctx, now: f64, moved: bool) {
+        let (came, went) = self.look.friends(&self.pond.people, self.me, now, moved);
+        let keep = ctx.together.keeper();
+        for s in 0..SLOTS {
+            if (came | went) & (1 << s) != 0 {
+                self.sound.play(Ev::Kick { slot: s as u8 });
+            }
+            if went & (1 << s) != 0 && keep {
+                self.pond.leave(s, now);
+            }
+        }
+    }
+
     fn taken(&mut self, ctx: &mut Ctx, slot: usize) {
+        if self.look.sinking(slot, self.t) {
+            return;
+        }
         self.sound.play(Ev::Swoop);
         if slot == self.me {
             self.hold = None;
@@ -250,10 +268,12 @@ impl Toy for Tungara {
         self.t = t;
         let old_me = self.me;
         self.news(ctx, t);
-        if self.me != old_me {
+        let moved = self.me != old_me;
+        if moved {
             self.mix();
             self.hold = None;
         }
+        self.comings(ctx, t, moved);
         self.hear(ctx, t);
         if self.hold.is_some() {
             self.pond.chuck(self.me, t);
@@ -286,6 +306,7 @@ impl Toy for Tungara {
         let v = self.view();
         self.look.follow(&self.pond, &v, self.me, dt);
         self.look.age(t);
+        self.look.lamps(dt);
         self.ears();
         let f = (t * FLASH_HZ).floor() as i64;
         if self.flashed != Some(f) {
@@ -298,17 +319,19 @@ impl Toy for Tungara {
         let v = self.view();
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         if self.flash_due {
+            // one flash: the puddle painted as it is now, then added to the open plate
             self.flash_due = false;
-            let first = self.plate.made == 0;
-            let k = if first { plate::K } else { 1 };
-            for _ in 0..k {
-                self.look
-                    .paint(&mut self.painter, &v, &self.pond, self.me, self.t);
-                let size = self.plate.size;
-                let view = self.plate.flash();
-                self.painter
-                    .render(&ctx.gpu, &mut enc, view, size, Some([0.0, 0.0, 0.0, 1.0]));
-            }
+            self.look
+                .paint(&mut self.painter, &v, &self.pond, self.me, self.t);
+            let size = self.plate.size;
+            self.painter.render(
+                &ctx.gpu,
+                &mut enc,
+                self.plate.exposure(),
+                size,
+                Some([0.0, 0.0, 0.0, 1.0]),
+            );
+            self.plate.expose(&mut enc);
         }
         let grain = if self.still {
             1.0
@@ -374,7 +397,7 @@ impl Toy for Tungara {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let at = self.mine_pt();
         Some(info::Demo::new(
-            "Frogs calling at night. Tap to call; hold on to add chucks.",
+            "Frogs calling at night. Tap to call; hold to add chucks.",
             vec![
                 info::Stroke::tap(0.4, at),
                 info::Stroke::hold(2.2, 0.75, at),
@@ -387,7 +410,7 @@ impl Toy for Tungara {
             "Túngara frogs at a puddle in Gamboa, Panama. Each male calls a whine, then chucks, in his rivals' silences. A whine laid over a chuck hides it.",
             "Females come to the chucks they can hear. Why not add them every time? Fringe-lipped bats come to them too, and to the ripples a call leaves.",
             "The rules are above.",
-            "Tap to call; hold on to add chucks. When the bat comes, keep still.",
+            "Tap to call; hold to add chucks. When the bat comes, keep still.",
         ]))
     }
 

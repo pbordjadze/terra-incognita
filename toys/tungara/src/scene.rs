@@ -5,7 +5,7 @@
 //! flash finds them; plate.rs adds the flashes together.
 
 use crate::pond::{Phase, SLOTS};
-use toy_kit::paint::{pm, Painter};
+use toy_kit::paint::Painter;
 
 /// The camera's height over the water (cm).
 pub const EYE: f64 = 5.0;
@@ -84,15 +84,6 @@ pub fn light(x: f64, y: f64, z: f64) -> f64 {
 fn grey(v: f64) -> [f32; 4] {
     let v = v.clamp(0.0, 1.6) as f32;
     [v, v, v, 1.0]
-}
-
-fn greya(v: f64, a: f64) -> [f32; 4] {
-    pm([
-        v.clamp(0.0, 1.6) as f32,
-        v.clamp(0.0, 1.6) as f32,
-        v.clamp(0.0, 1.6) as f32,
-        a.clamp(0.0, 1.0) as f32,
-    ])
 }
 
 /// A small hash for placing the same warts and pebbles every flash.
@@ -372,12 +363,31 @@ fn body(p: &mut Painter, head: &dyn Fn(f64, f64) -> [f32; 2], s: f64, l: f64, se
     );
 }
 
+/// How a male is drawn at one flash: the vocal sac (0 slack to 1 full), his seed (warts, which way he
+/// faces), how far he is lifted (on a female's back), the water's rocking about him, and the light of a
+/// friend's own lamp on him (0 none, 1 full).
+#[derive(Clone, Copy, Default)]
+pub struct Pose {
+    pub sac: f64,
+    pub seed: u64,
+    pub rise: f64,
+    pub wave: f64,
+    pub lit: f64,
+}
+
 /// A floating male, side on: his back and head above the water, the eye the flash shines in, the vocal
-/// sac swelling under the chin (`sac`, 0 slack to 1 full) as the head tips up; and all of it again upside
-/// down in the water, broken by the ripples (`wave`). `rise` lifts him (on a female's back).
-pub fn male(p: &mut Painter, v: &View, at: [f64; 2], sac: f64, seed: u64, rise: f64, wave: f64) {
+/// sac swelling under the chin as the head tips up; and all of it again upside down in the water, broken
+/// by the ripples.
+pub fn male(p: &mut Painter, v: &View, at: [f64; 2], pose: Pose) {
+    let Pose {
+        sac,
+        seed,
+        rise,
+        wave,
+        lit,
+    } = pose;
     let [x, z] = at;
-    let l = light(x, 1.0, z);
+    let l = light(x, 1.0, z) + 0.32 * lit.clamp(0.0, 1.0);
     let s = v.s(z);
     let o = v.at(x, 0.0, z);
     let dir = if seed % 3 == 1 { -1.0 } else { 1.0 };
@@ -409,26 +419,32 @@ pub fn male(p: &mut Painter, v: &View, at: [f64; 2], sac: f64, seed: u64, rise: 
         (0.1 * s) as f32 + 0.5,
         grey(0.06 * l),
     );
-    // the sac: thin skin blown up, pale where the flash goes through it, its sheen sharp
+    // the sac: thin skin blown up, dark inside where the flash goes through it, its edge catching the
+    // light in a hard bright line (each flash lays that line down where the skin is then, so a call
+    // stacks a row of outlines as the sac fills)
     let c = px(sc[0], sc[1]);
+    let full = sac.min(1.0);
     p.disc(
         c,
         (r * s) as f32,
         (0.02 * s) as f32 + 0.5,
-        grey((0.4 + 0.35 * sac) * l),
+        grey((0.16 + 0.14 * full) * l),
     );
-    p.disc(
-        px(sc[0] - 0.08 * r, sc[1] + 0.1 * r),
-        (r * 0.82 * s) as f32,
-        (0.3 * r * s) as f32 + 0.5,
-        grey((0.55 + 0.4 * sac) * l),
-    );
-    p.disc(
-        px(sc[0] - 0.3 * r, sc[1] + 0.42 * r),
-        (0.12 * r * s) as f32 + 0.35,
-        (0.05 * r * s) as f32 + 0.4,
-        grey(1.7 * l),
-    );
+    if full > 0.05 {
+        p.ring(
+            c,
+            (r * s) as f32,
+            (0.035 * s) as f32 + 0.6,
+            0.5,
+            grey((0.45 + 0.75 * full) * l),
+        );
+        p.disc(
+            px(sc[0] - 0.3 * r, sc[1] + 0.42 * r),
+            (0.09 * r * s) as f32 + 0.35,
+            0.4,
+            grey(1.7 * l * full),
+        );
+    }
     body(p, &head, s, l, seed, 1.0);
     // the arm, down into the water
     p.line(
@@ -584,15 +600,16 @@ pub fn nest_at(c: [f64; 2], k: usize) -> [f64; 2] {
 pub fn bat(p: &mut Painter, v: &View, at: [f64; 3], flap: f64, phase: Phase) {
     let [x, y, z] = at;
     // (beyond the flash's reach it is only just there: the edge of the light, a pale wing)
-    let l = (light(x, y, z) * 1.6).clamp(0.25, 1.2);
+    let l = (light(x, y, z) * 1.6).clamp(0.45, 1.25);
     // (never drawn larger than a near frog: close to the lens it would fill the plate)
-    let s = (v.s(z) * 0.7).min(v.s(16.0) * 0.42);
+    let s = (v.s(z) * 0.5).min(v.s(16.0) * 0.3);
     let o = v.at(x, y, z);
     let px = |dx: f64, dy: f64| [o[0] + (dx * s) as f32, o[1] - (dy * s) as f32];
     let lift = flap.sin();
     let span = if phase == Phase::Stalk { 7.0 } else { 7.5 };
-    let skin = greya(0.42 * l, 0.75);
-    let bone = grey(0.62 * l);
+    // (the skin is opaque and of one tone, so its strokes fill it solid: a silhouette, not a fan)
+    let skin = grey(0.4 * l);
+    let bone = grey(0.5 * l);
     for side in [-1.0, 1.0] {
         let shoulder = [0.45 * side, 0.5];
         let wrist = [side * span * 0.42, 1.2 + lift * 3.0];
@@ -632,8 +649,8 @@ pub fn bat(p: &mut Painter, v: &View, at: [f64; 3], flap: f64, phase: Phase) {
             p.line(
                 px(root[0], root[1]),
                 px(e[0], e[1]),
-                (0.35 * s) as f32,
-                0.8,
+                (0.42 * s) as f32 + 0.5,
+                0.6,
                 skin,
             );
         }
@@ -693,30 +710,48 @@ pub fn drop(p: &mut Painter, v: &View, at: [f64; 3]) {
     );
 }
 
-/// Where the bat is (cm) for its phase and age, closing on the frog at `prey`.
+/// Where the bat is (cm) for its phase and age, closing on the frog at `prey`: circling beyond the bank,
+/// drifting in to hang just above the picture over its frog, then the strike, straight down with its
+/// wings raised in about seven flashes, each finding it lower by about its own height (speeds drawn); and
+/// up and away as fast.
 pub fn bat_at(phase: Phase, age: f64, prey: [f64; 2], from: [f64; 3]) -> [f64; 3] {
+    let stalk = crate::pond::STALK;
+    // (just above the picture's top edge at that depth)
+    let hang = [prey[0] + 1.0, 7.5 + 0.22 * (prey[1] + 3.0), prey[1] + 3.0];
     match phase {
         Phase::Circle => {
-            let a = age * 1.25 + 0.8;
+            let a = age * 2.4 + 0.8;
             [
-                16.0 * a.cos(),
-                13.0 + 1.5 * (age * 2.3).sin(),
-                72.0 + 12.0 * a.sin(),
+                26.0 * a.cos(),
+                13.0 + 2.0 * (age * 3.1).sin(),
+                76.0 + 14.0 * a.sin(),
+            ]
+        }
+        Phase::Stalk if age < stalk - DIVE => {
+            let u = (age / (stalk - DIVE)).clamp(0.0, 1.0);
+            let e = u * u * (3.0 - 2.0 * u);
+            [
+                from[0] + (hang[0] - from[0]) * e,
+                from[1] + (hang[1] - from[1]) * e,
+                from[2] + (hang[2] - from[2]) * e,
             ]
         }
         Phase::Stalk => {
-            let u = (age / crate::pond::STALK).clamp(0.0, 1.0);
-            let e = u * u * (3.0 - 2.0 * u);
-            let y = from[1] + (1.2 - from[1]) * e * e;
+            let u = ((age - (stalk - DIVE)) / DIVE).clamp(0.0, 1.0);
+            let e = 0.5 * u + 0.5 * u * u;
+            let to = [prey[0], 1.2, prey[1] + 1.0];
             [
-                from[0] + (prey[0] - from[0]) * e,
-                y,
-                from[2] + (prey[1] + 1.0 - from[2]) * e,
+                hang[0] + (to[0] - hang[0]) * e,
+                hang[1] + (to[1] - hang[1]) * e,
+                hang[2] + (to[2] - hang[2]) * e,
             ]
         }
         Phase::Leave => {
-            let u = age / crate::pond::LEAVE;
-            [prey[0] + 20.0 * u, 1.5 + 14.0 * u * u, prey[1] + 30.0 * u]
+            let a = age.min(crate::pond::LEAVE);
+            [prey[0] + 12.0 * a, 1.5 + 40.0 * a, prey[1] + 1.0 + 25.0 * a]
         }
     }
 }
+
+/// The strike's length (s): the last of the stalk.
+pub const DIVE: f64 = 0.46;

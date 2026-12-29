@@ -7,7 +7,10 @@
 //!   hold its harmonics, loudest at the start;
 //! - a chuck: a stop key, the buzz at about 200 Hz through the upper keys for 45 ms, its strength near
 //!   2500 Hz (the chuck's dominant frequency);
-//! - the foam a male kicks, the bat's wings and the rain: the hiss through the lower or the upper keys.
+//! - the foam a male kicks, the bat's wings and the rain: the hiss through the lower or the upper keys;
+//! - the night under it all, quiet: a cricket's chirps (the buzz, high, through the top keys in short
+//!   pulses), a katydid's trill (the hiss through the highest key, beating), and drips falling from the
+//!   leaves (a stop key on a short falling buzz), never quite silent between the chorus's bouts.
 //!
 //! Each machine sits where its frog is in this phone's view (loud and in the middle for the front one).
 //! Nothing here allocates on the audio thread: events go in a fixed queue under a lock the audio thread
@@ -91,6 +94,7 @@ impl Sound {
     }
     pub fn synth(&self) -> Box<dyn Synth> {
         Box::new(Voders {
+            night: Night::new(),
             shared: self.shared.clone(),
             bat: self.bat.clone(),
             rain: self.rain.clone(),
@@ -220,7 +224,94 @@ impl Voder {
     }
 }
 
+/// The night's own sounds under the chorus: three more machines, quiet, never silent.
+struct Night {
+    cricket: Voder,
+    trill: Voder,
+    drip: Voder,
+    /// the cricket's chirp's age and the wait for the next; the drip's age, the wait and its pan
+    chirp: f32,
+    chirp_wait: f32,
+    drop: f32,
+    drop_wait: f32,
+    drop_pan: f32,
+    drop_f: f32,
+    t: f32,
+}
+
+impl Night {
+    fn new() -> Night {
+        Night {
+            cricket: Voder::new(301),
+            trill: Voder::new(302),
+            drip: Voder::new(303),
+            chirp: 10.0,
+            chirp_wait: 0.3,
+            drop: 10.0,
+            drop_wait: 1.2,
+            drop_pan: 0.3,
+            drop_f: 1400.0,
+            t: 0.0,
+        }
+    }
+
+    const CRICKET_KEYS: [f32; BANDS] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.35, 1.0, 0.2];
+    const TRILL_KEYS: [f32; BANDS] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.6, 1.0];
+    const DRIP_KEYS: [f32; BANDS] = [0.0, 0.0, 0.0, 0.3, 1.0, 0.8, 0.3, 0.1, 0.0, 0.0];
+
+    /// One sample of the night: (left, right).
+    fn tick(&mut self, sr: f32) -> (f32, f32) {
+        let dt = 1.0 / sr;
+        self.t = (self.t + dt) % 1000.0;
+        // the cricket, off to the left: a chirp of four pulses, each 12 ms, 30 a second
+        self.chirp += dt;
+        self.chirp_wait -= dt;
+        if self.chirp_wait <= 0.0 {
+            self.chirp = 0.0;
+            self.chirp_wait = 0.5 + 0.25 * self.cricket.noise.uniform();
+        }
+        let pulse = self.chirp % (1.0 / 30.0);
+        let on = self.chirp < 4.0 / 30.0 && pulse < 0.012;
+        let env = if on {
+            (pulse / 0.002).min(1.0) * (1.0 - pulse / 0.012)
+        } else {
+            0.0
+        };
+        self.cricket.phase = (self.cricket.phase + 4500.0 / sr) % 1.0;
+        let c = self.cricket.filter(
+            (1.0 - 2.0 * self.cricket.phase) * env * 0.7,
+            &Night::CRICKET_KEYS,
+            sr,
+        );
+        // the katydid, far off to the right: a hiss beating 55 times a second, swelling and fading
+        let swell = 0.65 + 0.35 * (TAU * 0.07 * self.t).sin();
+        let beat = (TAU * 55.0 * self.t).sin().max(0.0);
+        let k = self.trill.hiss(0.22 * swell * beat, &Night::TRILL_KEYS, sr);
+        // a drip from the leaves now and then, somewhere across the water
+        self.drop += dt;
+        self.drop_wait -= dt;
+        if self.drop_wait <= 0.0 {
+            self.drop = 0.0;
+            self.drop_wait = 0.9 + 3.0 * self.drip.noise.uniform();
+            self.drop_pan = self.drip.noise.uniform() * 1.6 - 0.8;
+            self.drop_f = 1100.0 + 900.0 * self.drip.noise.uniform();
+        }
+        let d = if self.drop < 0.03 {
+            let a = self.drop;
+            let f = self.drop_f * (1.0 - 8.0 * a);
+            self.drip.phase = (self.drip.phase + f / sr) % 1.0;
+            (1.0 - 2.0 * self.drip.phase) * (a / 0.001).min(1.0) * (-a / 0.008).exp() * 0.6
+        } else {
+            0.0
+        };
+        let d = self.drip.filter(d, &Night::DRIP_KEYS, sr);
+        let (dl, dr) = toy_kit::voice::pan(self.drop_pan);
+        (c * 0.85 + k * 0.35 + d * dl, c * 0.35 + k * 0.85 + d * dr)
+    }
+}
+
 struct Voders {
+    night: Night,
     shared: Arc<Mutex<Shared>>,
     bat: Arc<Ear>,
     rain: Arc<Ear>,
@@ -321,6 +412,9 @@ impl Synth for Voders {
         let ch = channels.max(1);
         for frame in out.chunks_mut(ch) {
             let (mut l, mut r) = self.noises(sr);
+            let (nl, nr) = self.night.tick(sr);
+            l += nl;
+            r += nr;
             for s in 0..SLOTS {
                 let y = self.frogs[s].tick(sr) * self.mix[s][0];
                 let (pl, pr) = toy_kit::voice::pan(self.mix[s][1]);
