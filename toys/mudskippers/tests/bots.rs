@@ -639,3 +639,20 @@ fn write_plan(events: &[String], shots: &[f64], end: f64) {
     )
     .unwrap();
 }
+
+/// Untouched (Ready, and Terra's card) the two sides keep at it: leaps in every few seconds, a minute long.
+#[test]
+fn untouched_it_keeps_moving() {
+    let mut d = Duel::new(SIZE);
+    let mut t = 0.0;
+    let mut leaps = [0usize; 12];
+    while t < 60.0 {
+        t += DT;
+        d.update(t, DT);
+        let n = d.hits.iter().filter(|h| matches!(h, Hit::Leap(..))).count();
+        leaps[((t / 5.0) as usize).min(11)] += n;
+        d.hits.clear();
+    }
+    println!("leaps each 5 s, untouched: {leaps:?}");
+    assert!(leaps.iter().all(|&n| n >= 1), "{leaps:?}");
+}
