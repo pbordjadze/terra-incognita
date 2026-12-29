@@ -92,7 +92,7 @@ pub fn draw(
         };
         ant(st, dye, [cx + shake, cy], [0.0, -1.0], a, pose);
         if you {
-            ring(st, work, [cx, cy], a, ppp, mine);
+            ring(st, dye, work, [cx, cy], a, ppp, mine);
         }
     }
     if rain {
@@ -146,9 +146,10 @@ fn leaves(
     foot
 }
 
-/// Your ant's chalk ring and its number beside it.
+/// Your ant's chalk ring, and the card tag with its inked number that the big screen shows beside it too.
 fn ring(
     st: &mut Stand,
+    dye: &mut Dye,
     work: &mut Vec<[f32; 2]>,
     [cx, cy]: [f32; 2],
     a: f32,
@@ -163,15 +164,23 @@ fn ring(
         .collect();
     st.chalk(&ring, 2.4 * ppp, 0.95, 8.0, Kind::Chalk, 0.95);
     if let Some(m) = mine {
+        let digits = if m.a >= 10 { 2.0 } else { 1.0 };
+        let th = 0.3 * a;
+        let tc = [cx + 0.5 * a, cy - 0.1 * a];
+        let tag =
+            crate::stand::ellipse(tc, [0.15 * a + 0.1 * a * (digits - 1.0), 0.2 * a], 0.0, 16);
+        st.piece(&tag, tc, 0.0, [0.97, Kind::Paper as u32 as f32, 0.0, 600.0]);
+        dye.wash(&tag, [1.0, 1.0, 1.0], 1.0, 0.03 * a, 6.0);
+        let w = th * 0.62 * digits * 1.05;
         chalk::number(
             st,
             work,
             u32::from(m.a),
-            [cx - 0.95 * a, cy - 0.3 * a],
-            0.5 * a,
+            [tc[0] - 0.5 * w, tc[1] - 0.5 * th],
+            th,
             0.95,
             21.0,
-            Kind::Chalk,
+            Kind::Ink,
         );
     }
 }
