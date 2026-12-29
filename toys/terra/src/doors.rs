@@ -349,6 +349,10 @@ impl Life {
             let a = vis as f32;
             if s.doors.len() > 1 {
                 self.paint_many(p, &s.doors, c, r, k, a);
+                // (a new toy gathered in it: the gathering wears the mark, so it is counted from afar)
+                if let Some(&i) = s.doors.iter().find(|&&i| self.marked_new(i)) {
+                    self.paint_new(p, i, c, r * 1.3, k, t, a, reduce_motion);
+                }
                 continue;
             }
             let i = s.doors[0];

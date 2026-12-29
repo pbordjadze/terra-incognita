@@ -5,9 +5,17 @@
 
 use super::Door;
 
-/// The study's lights and who each is for, if `TERRA_CROWD` names a readable file.
-pub fn study() -> Vec<(&'static str, [f64; 2], char)> {
-    #[cfg(not(target_arch = "wasm32"))]
+type Study = Vec<(&'static str, [f64; 2], char)>;
+
+/// The study's lights and who each is for, if `TERRA_CROWD` names a readable file (read once; never on a
+/// phone or the web).
+pub fn study() -> &'static Study {
+    static STUDY: std::sync::OnceLock<Study> = std::sync::OnceLock::new();
+    STUDY.get_or_init(read)
+}
+
+fn read() -> Study {
+    #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
     if let Some(t) = std::env::var_os("TERRA_CROWD").and_then(|p| std::fs::read_to_string(p).ok()) {
         return t
             .lines()
@@ -25,9 +33,9 @@ pub fn study() -> Vec<(&'static str, [f64; 2], char)> {
 /// The study's lights as doors, each like `like` but its own place, name and colour.
 pub fn doors(like: &Door) -> Vec<Door> {
     study()
-        .into_iter()
+        .iter()
         .enumerate()
-        .map(|(k, (id, at, _))| {
+        .map(|(k, &(id, at, _))| {
             let h = (k as f32 * 0.618).fract() * std::f32::consts::TAU;
             Door {
                 id,

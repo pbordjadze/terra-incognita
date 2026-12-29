@@ -49,6 +49,8 @@ impl Life {
     /// The line, into the painter (pixels: `k` a point); `fade` dims it with the lights.
     pub(super) fn paint_kept(&self, p: &mut Painter, globe: &Globe, k: f64, fade: f64) {
         let kf = k as f32;
+        // (quieter under an open fan, whose spokes are the thing then)
+        let dim = if self.fan.is_some() { 0.3 } else { 1.0 };
         for w in self.kept.windows(2) {
             let (a, b) = (self.at(w[0]), self.at(w[1]));
             let (pa, pb) = (xyz(a), xyz(b));
@@ -61,11 +63,11 @@ impl Life {
                     let f = f0.min(here.1);
                     if f > 0.05 {
                         // (faint toward the rim, so the line goes round the Earth rather than ending)
-                        let al = (0.55 * (f / 0.35).min(1.0) * fade) as f32;
+                        let al = (0.75 * (f / 0.35).min(1.0) * dim * fade) as f32;
                         p.line(
                             [(p0[0] * k) as f32, (p0[1] * k) as f32],
                             [(here.0[0] * k) as f32, (here.0[1] * k) as f32],
-                            0.6 * kf,
+                            0.8 * kf,
                             0.7,
                             [GOLD[0], GOLD[1], GOLD[2], al],
                         );

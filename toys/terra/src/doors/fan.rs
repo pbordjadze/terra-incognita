@@ -18,28 +18,54 @@ const OPENS: f64 = 0.28;
 #[derive(Clone, Debug)]
 pub struct Fan {
     pub doors: Vec<usize>,
-    at: LonLat,
+    /// The Earth's zoom when it opened.
+    zoom: f64,
     /// How open (0 to 1), and whether it is closing.
     open: f64,
     closing: bool,
 }
 
 impl Life {
-    /// Fans out the gathered neighbours `all` round their middle.
-    pub fn open_fan(&mut self, all: Vec<usize>) {
-        let n = all.len().max(1) as f64;
-        let mut m = [0.0, 0.0, 0.0];
-        for &i in &all {
-            let p = LonLat::new(self.at(i)[0], self.at(i)[1]).to_xyz();
-            m = [m[0] + p[0] / n, m[1] + p[1] / n, m[2] + p[2] / n];
-        }
-        let at = LonLat::from_xyz(m);
+    /// Fans out the gathered neighbours `all` round their middle, at the Earth's zoom now.
+    pub fn open_fan(&mut self, all: Vec<usize>, zoom: f64) {
         self.fan = Some(Fan {
             doors: all,
-            at,
+            zoom,
             open: 0.0,
             closing: false,
         });
+    }
+
+    /// The fan's place: its lights' middle now (a wing of the museum moves them).
+    fn fan_at(&self, f: &Fan) -> LonLat {
+        let n = f.doors.len().max(1) as f64;
+        let mut m = [0.0, 0.0, 0.0];
+        for &i in &f.doors {
+            let p = LonLat::new(self.at(i)[0], self.at(i)[1]).to_xyz();
+            m = [m[0] + p[0] / n, m[1] + p[1] / n, m[2] + p[2] / n];
+        }
+        LonLat::from_xyz(m)
+    }
+
+    /// Closes the fan once its place has turned away, or the Earth has been pinched far nearer or farther.
+    pub fn keep_fan_in_view(&mut self, globe: &Globe) {
+        let Some(f) = self.fan.as_ref() else {
+            return;
+        };
+        let ratio = globe.camera.zoom / f.zoom.max(1e-6);
+        if globe.project(self.fan_at(f)).1 < 0.35 || !(0.6..1.7).contains(&ratio) {
+            self.close_fan();
+        }
+    }
+
+    /// Where light `i` is shown now (points) and how far it faces the reader: on its spoke if fanned, else at
+    /// its place.
+    pub fn seen_at(&self, globe: &Globe, i: usize) -> ([f64; 2], f64) {
+        self.fan_shown(globe)
+            .into_iter()
+            .find(|s| s.doors[0] == i)
+            .map(|s| (s.at, s.facing))
+            .unwrap_or_else(|| self.spot(globe, i))
     }
 
     /// Closes the fan, if one is open.
@@ -77,10 +103,10 @@ impl Life {
         let Some(f) = self.fan.as_ref() else {
             return Vec::new();
         };
-        let (c, facing) = globe.project(f.at);
+        let (c, facing) = globe.project(self.fan_at(f));
         let n = f.doors.len();
         let r = Self::size(globe);
-        let reach = (r * (1.2 + 0.32 * n as f64)).max(r * 2.8) * ease(f.open);
+        let reach = (r * (1.4 + 0.36 * n as f64)).max(r * 3.0) * ease(f.open);
         f.doors
             .iter()
             .enumerate()
@@ -100,7 +126,7 @@ impl Life {
         let Some(f) = self.fan.as_ref() else {
             return;
         };
-        let (c, facing) = globe.project(f.at);
+        let (c, facing) = globe.project(self.fan_at(f));
         if facing <= 0.3 {
             return;
         }

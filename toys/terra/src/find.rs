@@ -118,7 +118,7 @@ impl Terra {
             (0..self.life.doors.len())
                 .filter(|&i| !want || self.life.company[i].together())
                 .filter_map(|i| {
-                    let (p, f) = self.life.spot(&self.globe, i);
+                    let (p, f) = self.life.seen_at(&self.globe, i);
                     (f > 0.35).then(|| (i, (p[0] - at[0]).hypot(p[1] - at[1])))
                 })
                 .min_by(|a, b| a.1.total_cmp(&b.1))

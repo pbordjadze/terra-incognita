@@ -25,6 +25,11 @@ const BEAT: f64 = 3.2;
 
 /// The most new lights marked at once.
 pub const AT_ONCE: usize = 6;
+/// The face of the Earth round the first new light (degrees of arc) its fellows are marked within first.
+const FACE: f64 = 60.0;
+/// The least arc (degrees) between two marked lights while any new light farther from the others is left: two
+/// rings closer than this read as one mark.
+const APART: f64 = 12.0;
 
 impl Life {
     /// The toys no longer new (to keep with the camera).
@@ -71,6 +76,7 @@ impl Life {
             .collect();
         let brought = |i: usize| mapped.is_none_or(|m| !m.iter().any(|id| id == self.doors[i].id));
         let first = (0..self.new.len()).find(|&i| self.new[i] && brought(i));
+        self.ringed = vec![false; self.new.len()];
         self.spread_new(first);
         let first = first?;
         // the light that beckons is the new one the Earth opens turned toward
@@ -88,8 +94,10 @@ impl Life {
     }
 
     /// Which new lights wear the mark: those already marked keep it (a mark never hops while it is looked
-    /// for), then, from `first` if given, each time the new light farthest from every one marked, until
-    /// `AT_ONCE` are.
+    /// for), then, from `first` if given (the one the Earth opens turned toward), each time the new light
+    /// farthest from every one marked, among those on the face of the Earth the first one is on (within
+    /// `FACE` degrees of it, so the launch's first look counts them all) before any beyond, and never within
+    /// `APART` of another while a light farther off is left, until `AT_ONCE` are.
     fn spread_new(&mut self, first: Option<usize>) {
         let n = self.new.len();
         self.ringed.resize(n, false);
@@ -102,8 +110,37 @@ impl Life {
         let xyz = |i: usize| LonLat::new(self.doors[i].at[0], self.doors[i].at[1]).to_xyz();
         while self.ringed.iter().filter(|&&r| r).count() < AT_ONCE {
             let marked: Vec<[f64; 3]> = (0..n).filter(|&i| self.ringed[i]).map(xyz).collect();
-            let far = (0..n)
-                .filter(|&i| self.new[i] && !self.ringed[i])
+            let face = first.map(xyz);
+            let near_face = |i: usize| {
+                face.is_none_or(|f| {
+                    let p = xyz(i);
+                    (p[0] * f[0] + p[1] * f[1] + p[2] * f[2]) > FACE.to_radians().cos()
+                })
+            };
+            let apart = |i: usize| {
+                let p = xyz(i);
+                marked
+                    .iter()
+                    .all(|q| p[0] * q[0] + p[1] * q[1] + p[2] * q[2] < APART.to_radians().cos())
+            };
+            let open: Vec<usize> = (0..n).filter(|&i| self.new[i] && !self.ringed[i]).collect();
+            // on the first face and apart, then apart anywhere, then whatever is left
+            let pool: Vec<usize> = [
+                &(|i: usize| near_face(i) && apart(i)) as &dyn Fn(usize) -> bool,
+                &apart,
+                &|_| true,
+            ]
+            .into_iter()
+            .map(|keep| {
+                open.iter()
+                    .copied()
+                    .filter(|&i| keep(i))
+                    .collect::<Vec<_>>()
+            })
+            .find(|p| !p.is_empty())
+            .unwrap_or_default();
+            let far = pool
+                .into_iter()
                 .map(|i| {
                     let p = xyz(i);
                     let near = marked
@@ -252,7 +289,7 @@ mod tests {
             .map(|(a, b)| arc(a, b))
             .fold(f64::MAX, f64::min);
         assert!(
-            closest > 30.0,
+            closest > APART,
             "spread round the Earth: two only {closest:.0} degrees apart"
         );
         // one opened: its mark goes to another new one; the others keep theirs

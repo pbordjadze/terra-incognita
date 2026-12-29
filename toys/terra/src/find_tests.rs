@@ -224,7 +224,7 @@ fn a_fanned_crowd_shows_each_light_alone_and_a_bare_touch_closes_it() {
         .take(5)
         .collect();
     assert_eq!(crowd.len(), 5, "five lights in view");
-    terra.life.open_fan(crowd.clone());
+    terra.life.open_fan(crowd.clone(), terra.globe.camera.zoom);
     assert!(terra.life.fanned(&crowd));
     t = frames(&mut terra, &mut ctx, t, 0.5);
     let shown = terra.life.shown(&terra.globe);

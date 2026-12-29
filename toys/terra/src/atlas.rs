@@ -90,11 +90,12 @@ impl Terra {
             Some(Hit::Neighbours(all)) if all.len() > crate::doors::FAN_AT => {
                 // a crowd of one place: fanned out round it, each light its own (`doors/fan.rs`)
                 self.put_card_away(t);
-                self.life.open_fan(all);
+                self.life.open_fan(all, self.globe.camera.zoom);
                 self.strike(2, 0.18, 0.0);
                 ctx.haptic();
             }
             Some(Hit::Neighbours(all)) => {
+                self.life.close_fan();
                 // lights no nearness parts: the first's card, and each touch after it the next one's
                 let up = self.card.is_some_and(|c| c.gone.is_none());
                 // (from the one held back by `card::RAISE_GAP`, if any, so fast touches still go round)
@@ -338,6 +339,7 @@ impl Terra {
     /// Each frame on the Earth: a flight under way, the slow turn, and a card going away.
     pub(crate) fn atlas_step(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.catch_step(ctx, t);
+        self.life.keep_fan_in_view(&self.globe);
         if let Some(f) = self.flight {
             let u = (t - f.t0) / f.dur;
             self.globe.camera = fly(f.from, f.to, u.min(1.0));
