@@ -21,18 +21,19 @@ fn note_at(i: i32) -> vec4<f32> {
 }
 
 fn cell(p: vec2<f32>) -> vec3<f32> {
-  // the hammer's peen: the nearest blow's offset and its own tilt
+  // the hammer's peen: the nearest blow's offset (its cup's tilt) and that blow's own grain, so the grain
+  // follows the blows' round cups and never the square grid they are found by
   let i = floor(p);
-  var best = 9.0; var tilt = vec2<f32>(0.0);
+  var best = 9.0; var tilt = vec2<f32>(0.0); var id = vec2<f32>(0.0);
   for (var y = -1; y <= 1; y++) {
     for (var x = -1; x <= 1; x++) {
       let c = i + vec2<f32>(f32(x), f32(y));
       let o = c + vec2<f32>(hash2(c), hash2(c + 17.0));
       let d = length(p - o);
-      if (d < best) { best = d; tilt = (p - o); }
+      if (d < best) { best = d; tilt = (p - o); id = c; }
     }
   }
-  return vec3<f32>(tilt, best);
+  return vec3<f32>(tilt, hash2(id + 5.0));
 }
 
 fn env(r: vec3<f32>) -> vec3<f32> {
@@ -100,7 +101,7 @@ fn pan_face(w: vec2<f32>, notes: bool) -> vec3<f32> {
   let cl = cell(w * 80.0);
   g += cl.xy * 0.045 + (vec2<f32>(noise2(w * 23.0), noise2(w * 23.0 + 9.0)) - 0.5) * 0.05;
   let n = normalize(vec3<f32>(g, 1.0));
-  var col = chrome(n, 0.6 + 0.4 * hash2(floor(w * 80.0)));
+  var col = chrome(n, 0.6 + 0.4 * cl.z);
   // the groove: the chisel's line, dark
   col *= 1.0 - 0.6 * groove;
   return col;
@@ -149,7 +150,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   }
   // the tenor pan
   if (r < 1.0) {
-    col = pan_face(w, true);
+    // four looks a pixel: the peen's cups are a few pixels across, and one look a pixel steps at their edges
+    let h = 0.25 / ppw;
+    col = 0.25 * (pan_face(w + vec2<f32>(-h, -h), true) + pan_face(w + vec2<f32>(h, -h), true)
+      + pan_face(w + vec2<f32>(-h, h), true) + pan_face(w + vec2<f32>(h, h), true));
   } else if (r < 1.06) {
     // the rolled rim: a torus, bright where it turns to the bulb
     let k = (r - 1.0) / 0.06;
