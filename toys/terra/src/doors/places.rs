@@ -22,6 +22,9 @@ pub fn doors() -> Vec<Door> {
     all.extend(caucasus_and_iran());
     all.extend(tropics());
     all.extend(africa_and_the_hum());
+    // (a study of the Earth crowded, for the headless check only: `crowd.rs`)
+    let study = super::crowd::doors(&all[1]);
+    all.extend(study);
     all
 }
 

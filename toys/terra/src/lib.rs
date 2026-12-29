@@ -689,6 +689,7 @@ impl Toy for Terra {
     fn react(&mut self, r: toy_kit::Reaction) {
         if matches!(self.state, State::Inside) {
             self.tally.react(self.life.doors[self.door].id, r);
+            self.life.keep(&self.tally);
         }
     }
 

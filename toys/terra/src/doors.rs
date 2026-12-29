@@ -10,7 +10,11 @@ use toy_kit::{Assets, Ctx, Globe, LonLat};
 
 use crate::rooms::Room;
 
+mod crowd;
+mod fan;
 mod fresh;
+pub use fan::FAN_AT;
+mod kept;
 mod places;
 pub mod play;
 pub use places::doors;
@@ -88,6 +92,13 @@ pub struct Life {
     /// A spin stopped (`find.rs`): where the fingers stopped it, the light it picked, and when: a thread of
     /// that light's colour runs from each finger to it, and fades.
     pub thread: Option<(Vec<LonLat>, usize, f64)>,
+    /// The reader's own constellation (`kept.rs`): the toys they loved or kept coming back to, in the order
+    /// its gold line joins them.
+    pub kept: Vec<usize>,
+    /// The new lights wearing the gold mark now: a few at a time, spread round the Earth (`fresh.rs`).
+    ringed: Vec<bool>,
+    /// A crowd of one place fanned out round it (`fan.rs`).
+    pub fan: Option<fan::Fan>,
 }
 
 impl Default for Life {
@@ -119,6 +130,9 @@ impl Life {
         Life {
             company: doors.iter().map(|d| play::company(d.id)).collect(),
             thread: None,
+            kept: Vec::new(),
+            ringed: vec![false; n],
+            fan: None,
             words,
             now: doors.iter().map(|d| d.at).collect(),
             halls: Default::default(),
@@ -133,8 +147,9 @@ impl Life {
         }
     }
 
-    pub fn update(&mut self, t: f64, _dt: f64) {
+    pub fn update(&mut self, t: f64, dt: f64) {
         self.rings.retain(|r| t - r.1 < 1.6);
+        self.fan_step(dt);
         let n = self.doors.len();
         for (i, w) in self.wings.iter().enumerate() {
             self.now[i] = self.halls.now(t, i, n, w);
@@ -208,7 +223,9 @@ impl Life {
                 let (p, f) = self.spot(globe, i);
                 (i, p, f)
             })
-            .filter(|&(_, _, f)| f > 0.3)
+            .filter(|&(i, _, f)| {
+                f > 0.3 && !self.fan.as_ref().is_some_and(|w| w.doors.contains(&i))
+            })
             .collect();
         let dist = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
         lit.sort_by(|a, b| dist(a.1, mid).total_cmp(&dist(b.1, mid)));
@@ -232,6 +249,7 @@ impl Life {
                 }),
             }
         }
+        out.extend(self.fan_shown(globe));
         out
     }
 
@@ -316,6 +334,8 @@ impl Life {
                 );
             }
         }
+        self.paint_kept(p, globe, k, fade);
+        self.paint_fan(p, globe, k, fade);
         self.paint_thread(p, globe, t, k, fade);
         let view = globe.view();
         let [sw, sh] = [view.width as f64 / view.ppp, view.height as f64 / view.ppp];

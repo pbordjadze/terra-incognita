@@ -68,6 +68,7 @@ impl Terra {
         let new = self.life.know(s.known.as_deref(), s.mapped.as_deref());
         self.introduced = s.introduced.unwrap_or(true);
         self.tally = s.tally;
+        self.life.keep(&self.tally);
         self.catch.spun = s.spun;
         self.seen = s
             .shown

@@ -23,8 +23,10 @@ const TOGETHER: f64 = 0.22;
 /// A stopping finger that slides this far (points) before the pick is grabbing the Earth again, not stopping it.
 const SLIDE: f64 = 22.0;
 /// Opened this many toys, and never yet stopped a spin: the hint may come up.
-const HINT_AFTER: usize = 2;
+const HINT_AFTER: usize = 1;
 pub const SPIN_HINT: &str = "Spin the Earth hard. Stop it with a finger.";
+/// While the Earth spins free and no one has yet stopped one: what to do now.
+pub const STOP_HINT: &str = "Put a finger down to stop it.";
 
 /// A spin being stopped: when the first finger landed, and every finger that stopped it (id, where).
 type Stopping = (f64, Vec<(u64, [f64; 2])>);
@@ -128,19 +130,19 @@ impl Terra {
             .or_else(|| near(false))
     }
 
-    /// The line at the top of the Earth left alone: now and then the spin's hint, until the reader has used
-    /// it; else the tagline.
+    /// The line at the top of the Earth: while it spins free for someone who has never stopped one, how to;
+    /// left alone, the first time after a toy and every other time after, the spin's hint, until the reader
+    /// has used it; else the tagline.
     pub(crate) fn earth_line(&self) -> Option<&'static str> {
+        let (v, free) = self.globe.hand.spinning();
+        if !self.catch.spun && free && v > CATCH_AT && self.card.is_none() {
+            return Some(STOP_HINT);
+        }
         let line = self.tagline.now()?;
         let hint = !self.catch.spun
             && self.seen.len() >= HINT_AFTER
             && !self.reduce_motion
-            && crate::words::TAGLINES
-                .iter()
-                .position(|&l| l == line)
-                .unwrap_or(0)
-                % 2
-                == 0;
+            && self.tagline.shown % 2 == 1;
         Some(if hint { SPIN_HINT } else { line })
     }
 

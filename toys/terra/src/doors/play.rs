@@ -21,6 +21,14 @@ pub enum Company {
 /// Who toy `id` is for. A game's toy adds its id here as it lands on the Earth (`tools/toys/company_check.py`
 /// holds the list to what each toy's code plays with: seats, a link, a gift, a room, the world).
 pub fn company(id: &str) -> Company {
+    // (a crowd study's light says its own: `crowd.rs`)
+    if let Some((_, _, c)) = super::crowd::study().into_iter().find(|s| s.0 == id) {
+        return match c {
+            't' => Company::Two,
+            'm' => Company::Many,
+            _ => Company::Alone,
+        };
+    }
     match id {
         // two on one phone
         "kites" | "bowers" | "rut" | "mudskippers" | "lyrebirds" | "dungbeetles" | "otters"

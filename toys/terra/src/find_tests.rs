@@ -58,6 +58,11 @@ fn a_hard_fling_spins_on_and_a_finger_stopping_it_raises_the_nearest_lights_card
     t = frames(&mut terra, &mut ctx, t, 1.2);
     let (v, free) = terra.globe.hand.spinning();
     assert!(free && v > 400.0, "a hard fling spins on: {v} {free}");
+    assert_eq!(
+        terra.title().as_deref(),
+        Some(find::STOP_HINT),
+        "never stopped one: how"
+    );
     let [w, h] = ctx.points();
     let at = [w * 0.4, h * 0.45];
     finger(&mut terra, &mut ctx, 41, Phase::Down, at, t);
@@ -71,6 +76,7 @@ fn a_hard_fling_spins_on_and_a_finger_stopping_it_raises_the_nearest_lights_card
     );
     assert!(terra.catch.spun);
     assert!(!terra.globe.hand.spinning().1, "the finger stopped it");
+    assert_ne!(terra.title().as_deref(), Some(find::STOP_HINT));
 }
 
 #[test]
@@ -188,7 +194,7 @@ fn the_hint_comes_up_only_for_someone_who_has_opened_toys_and_never_spun() {
         !lines.contains(&Some(find::SPIN_HINT.into())),
         "not before any toy"
     );
-    terra.seen.extend([0, 1]);
+    terra.seen.extend([0]);
     lines.clear();
     for _ in 0..words::TAGLINES.len() {
         lines.insert(alone(&mut terra, &mut ctx, &mut t));
@@ -207,4 +213,33 @@ fn the_hint_comes_up_only_for_someone_who_has_opened_toys_and_never_spun() {
         !lines.contains(&Some(find::SPIN_HINT.into())),
         "never once it is used"
     );
+}
+
+#[test]
+fn a_fanned_crowd_shows_each_light_alone_and_a_bare_touch_closes_it() {
+    let (mut terra, mut ctx) = terra();
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 1.0);
+    let crowd: Vec<usize> = (0..terra.life.doors.len())
+        .filter(|&i| terra.light_at(i).is_some())
+        .take(5)
+        .collect();
+    assert_eq!(crowd.len(), 5, "five lights in view");
+    terra.life.open_fan(crowd.clone());
+    assert!(terra.life.fanned(&crowd));
+    t = frames(&mut terra, &mut ctx, t, 0.5);
+    let shown = terra.life.shown(&terra.globe);
+    for &i in &crowd {
+        let s = shown
+            .iter()
+            .find(|s| s.doors.contains(&i))
+            .expect("each fanned light shown");
+        assert_eq!(s.doors, vec![i], "alone, on its own spoke");
+        assert!(matches!(
+            terra.life.hit(&terra.globe, s.at),
+            Some(doors::Hit::Door(d)) if d == i
+        ));
+    }
+    terra.life.close_fan();
+    frames(&mut terra, &mut ctx, t, 0.5);
+    assert!(terra.life.fan.is_none(), "closed and gone");
 }

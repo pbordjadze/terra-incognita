@@ -87,6 +87,13 @@ impl Terra {
     fn tap(&mut self, ctx: &mut Ctx, at: [f64; 2], t: f64) {
         match self.life.hit(&self.globe, at) {
             Some(Hit::Door(i)) => self.raise_card(ctx, i, t),
+            Some(Hit::Neighbours(all)) if all.len() > crate::doors::FAN_AT => {
+                // a crowd of one place: fanned out round it, each light its own (`doors/fan.rs`)
+                self.put_card_away(t);
+                self.life.open_fan(all);
+                self.strike(2, 0.18, 0.0);
+                ctx.haptic();
+            }
             Some(Hit::Neighbours(all)) => {
                 // lights no nearness parts: the first's card, and each touch after it the next one's
                 let up = self.card.is_some_and(|c| c.gone.is_none());
@@ -101,6 +108,7 @@ impl Terra {
             Some(Hit::Many(ll)) => {
                 // a gathering: the Earth comes down toward it until its lights part
                 self.put_card_away(t);
+                self.life.close_fan();
                 let from = self.globe.camera;
                 let to = Camera {
                     lon: ll.lon,
@@ -113,8 +121,9 @@ impl Terra {
             }
             None => {
                 // something happens anywhere: a soft ring where the finger was, and the nearest light answers;
-                // a card up goes away
+                // a card up goes away, a fan closes
                 self.put_card_away(t);
+                self.life.close_fan();
                 if let Some(ll) = self.globe.unproject(at[0], at[1]) {
                     self.life.ring(ll, t);
                     let pan = ((at[0] / ctx.points()[0]) * 2.0 - 1.0) as f32;
@@ -298,6 +307,8 @@ impl Terra {
 
     /// Back toward the Earth: the toy shrinks into its card, which stays up over the Earth where the reader was.
     pub(crate) fn leave(&mut self, ctx: &mut Ctx, t: f64) {
+        // (a toy come back to on a third day joins the reader's constellation as they come out of it)
+        self.life.keep(&self.tally);
         self.strike(self.life.doors[self.door].degree - 5, 0.18, 0.0);
         ctx.haptic();
         // the toy lets go of every finger still on it, and its demo stops (it would play on into the Earth)
