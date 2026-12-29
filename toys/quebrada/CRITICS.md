@@ -85,3 +85,28 @@ Left, and why: the reader's show still climbs from 12 m to the platform (fix 4 i
 fall takes a different lead (1.7, 2.4, 2.8 s) and the boat rows to a new mooring for each, so the climb
 is the show's difficulty ramp and the thing a second round teaches; all from the top would be one
 fixed lead five times.
+
+## Round 3 (Dec 29, 2026): ship: yes after one must-fix (the last round)
+
+The critic's verdict, in short: the miss now reads (the diver dazed on the rocks, the crowd ducking),
+the sandal reads, every dive starts from the top, the wave's glint and the cel-plane cliff work, the
+demo and the rules agree. Must: when the reader's first touch takes the show over (about 5 s, just
+after the first hit) and when a show ends, the flags blown off the string fell as tumbling orange
+capsules, reading as "you lost your flag". Polish: a bigger, longer glint; the cliff's diagonal seams
+read as stray cables; big and small flags should differ more boldly; "with its song" slightly brochure.
+The playtest bots found random touches pay out little: kept.
+
+Fixed:
+- **Blown flags stay flags.** The gust lifts each flag off its own place on the string and carries it up
+  and away to the right as the flag it was (the cut banner, the plain sheet, the sandal), its foot
+  flapping in the wind, at its own size; no capsule is drawn.
+- **Flags bolder:** white water's banner a fifth bigger (2.8), clean water's sheet a fifth smaller (0.6),
+  so the big one is plainly about five times the small one's area.
+- **The glint** is about twice the size, with a cartoon twinkle's short diagonals, and lasts across a
+  wider stretch of the crest's pass by the boat.
+- **The cliff's seams** lie level (the rock's bedding), short and sparse, only near the sunlit edge.
+- The Rancho Grande card: "named for the song sung in it".
+
+Left, and why: the reader's show still climbs from 12 m to the platform (as in round 2: the climb is
+the difficulty ramp). The hit was already held a beat with its spray, sound and the crowd's roar since
+round 1; the critic didn't name it this round, so it is unchanged. Done after three rounds.
