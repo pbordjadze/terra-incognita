@@ -112,11 +112,11 @@ impl Termites {
                 }
                 let c = seg.ink.rgb();
                 let g = seg.gain;
+                let ghost = [0.042 * seg.ghost, 0.048 * seg.ghost, 0.046 * seg.ghost, 1.0];
                 for cap in &self.panel.caps[seg.from..seg.to] {
                     let (a, b, r) = (at(cap.a), at(cap.b), cap.r * s);
                     if !pass {
                         // an unlit anode: its phosphor a pale grey film, seen faintly through the dark glass
-                        let ghost = [0.042, 0.048, 0.046, 1.0];
                         if cap.ring > 0.0 {
                             self.painter.ring(a, r, cap.ring * s, 0.8, ghost);
                         } else {
@@ -163,7 +163,9 @@ impl Termites {
             }
         }
         let m = &self.mound;
-        ears.flow.set(m.q as f32);
+        // a lost garden's held moment is quiet but for its slide
+        let still = show::held(m).is_some();
+        ears.flow.set(if still { 0.0 } else { m.q as f32 });
         ears.wind.set(m.wind as f32);
         ears.alarm.set(
             m.alarm()
@@ -334,17 +336,16 @@ impl Toy for Termites {
         let side = self.to_points(panel::DOOR_AT[mound::BASE_L]);
         let top = self.to_points(panel::DOOR_AT[mound::APEX]);
         Some(info::Demo::new(
-            "Tap a tunnel: the workers plug it or dig it open.",
+            "Tap a hole: the workers plug it or dig it open.",
             vec![info::Stroke::tap(0.6, side), info::Stroke::tap(2.4, top)],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Under a termite mound near Otjiwarongo, in Namibia, the colony farms a fungus that needs warm, fresh, damp air.",
-            "What moves the air? The sun. By day it rises up the warm skin and sinks down the chimney; at night it turns over.",
-            "The rules are above.",
-            "Tap a tunnel and the workers plug it with wet soil, or dig it open. Keep the combs yellow until dawn.",
+            "Termites near Otjiwarongo, in Namibia, farm a fungus under their mound. What keeps its air fresh?",
+            "The sun. By day air rises up the mound's sunny sides; at night it sinks there. The rules are above: what if one is off?",
+            "Tap a hole to plug it or dig it open. Keep the combs yellow till dawn.",
         ]))
     }
 
@@ -392,11 +393,14 @@ fn museum() -> Vec<info::Exhibit> {
             "https://github.com/mamedev/mame/blob/master/src/mame/handheld/hh_ucom4.cpp",
         ),
         Exhibit::real(
-            "Termite mounds harness diurnal temperature oscillations for ventilation",
-            "H. King, S. Ocko and L. Mahadevan, PNAS, 2015",
-            "Sensors inside the mounds found the air rising in the outer channels by day and the loop turning over at night.",
+            "Solar-powered ventilation",
+            "H. King, S. Ocko and L. Mahadevan, Macrotermes mounds, southern Africa",
+            "First measured in mounds in India, then in these: the sun warms the outer channels, air rises in them, and at night it runs back.",
         )
-        .see("Read the paper", "https://arxiv.org/abs/1703.08067"),
+        .see(
+            "Read the abstract",
+            "https://sicb.org/abstracts/solar-powered-ventilation-in-african-termite-mounds/",
+        ),
         Exhibit::place(
             "Otjiwarongo, Namibia",
             "Cheetah View field station, Cheetah Conservation Fund",
