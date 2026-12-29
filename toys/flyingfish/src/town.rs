@@ -1,5 +1,7 @@
 //! Speightstown's waterfront on the background card, far off behind the chase: the parish church of St
-//! Peter with its square tower, the town's jetty running out on its piles, and the day boats moored off it.
+//! Peter with its square tower, a row of chattel houses (the island's small wooden houses on blocks, gable
+//! roofs, each painted its own colour), the town's jetty running out on its piles, and the day boats
+//! moored off it.
 //! Flat paint and a few ink lines, as the coast's hills are; left behind as the chase goes out.
 
 use crate::cel::Sheet;
@@ -66,6 +68,7 @@ pub fn waterfront(s: &mut Sheet, v: &View, x0: f32, len: f32, buf: &mut Vec<[f32
         INK,
         &|_| ink * 1.6,
     );
+    houses(s, v, tx, tw, ink);
     // the jetty: a deck on piles, out from the shore onto the far water
     let jx = tx + 0.12 * v.w;
     let jl = 0.16 * v.w;
@@ -99,6 +102,54 @@ pub fn waterfront(s: &mut Sheet, v: &View, x0: f32, len: f32, buf: &mut Vec<[f32
             false,
             INK,
             &|_| ink * 0.7,
+        );
+    }
+}
+
+/// The chattel houses along the shore road, either side of the church at `tx` (its tower `tw` wide).
+fn houses(s: &mut Sheet, v: &View, tx: f32, tw: f32, ink: f32) {
+    let hz = v.horizon;
+    for k in 0..7u64 {
+        let side = if k < 4 { -1.0 } else { 1.0 };
+        let j = if k < 4 { k as f32 } else { (k - 4) as f32 };
+        let hx = if side < 0.0 {
+            tx - (0.035 + 0.032 * j) * v.w
+        } else {
+            tx + tw + 0.08 * v.w + 0.032 * j * v.w
+        };
+        let (hw, hh) = (
+            0.024 * v.w * (0.9 + 0.25 * hash(k + 40)),
+            0.014 * v.h * (0.9 + 0.3 * hash(k + 50)),
+        );
+        let hy = hz - 0.002 * v.h;
+        let wall = [[hx, hy - hh], [hx + hw, hy - hh], [hx + hw, hy], [hx, hy]];
+        let paint = [
+            FAR_SEA_DASH,
+            SUN_PALE,
+            FLAG_WHITE,
+            CREST_LIT,
+            SKY_LOW,
+            FISH_FIN,
+            CLOUD,
+        ][k as usize];
+        s.fill(&wall, paint, 1.0);
+        let roof = [
+            [hx - 0.08 * hw, hy - hh],
+            [hx + 0.5 * hw, hy - hh - 0.45 * hw],
+            [hx + 1.08 * hw, hy - hh],
+        ];
+        s.fill(&roof, if k % 2 == 0 { FLOAT_RED } else { POLE }, 1.0);
+        s.ink(&roof, false, INK, &|_| ink * 0.8);
+        // its door, dark, in the middle
+        s.fill(
+            &[
+                [hx + 0.4 * hw, hy - 0.6 * hh],
+                [hx + 0.6 * hw, hy - 0.6 * hh],
+                [hx + 0.6 * hw, hy],
+                [hx + 0.4 * hw, hy],
+            ],
+            INK,
+            0.8,
         );
     }
 }
