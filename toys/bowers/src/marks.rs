@@ -2,7 +2,7 @@
 //! with coloured leg bands and tie coloured flagging tape on a stake by each bower they watch; here each
 //! player has one colour, worn as their male's leg bands, ringed on the floor where he stands, and tied as
 //! tape on the stake by their bower: one long streamer for each round the female chose them, and a short
-//! tag waiting for each round still to win. A new streamer unrolls on the beat it is won.
+//! notch cut in the stake for each round still to win. A new streamer unrolls on the beat it is won.
 
 use crate::cels::{Pen, Rgba};
 use crate::game::Game;
@@ -185,9 +185,15 @@ pub fn stake(
             );
             knot(p, &pen, [0.4, knot_at[1]], s, 1.0);
         } else {
-            // a short tag of the tape tied on, hanging limp: a round still to win
-            streamer(p, &pen, knot_at, 10.0, tf + k as f32, s, 0.6, true);
-            knot(p, &pen, [0.4, knot_at[1]], s, 0.6);
+            // a bare notch cut in the stake where a round's tape will be tied: nothing won yet, so no
+            // colour (a tag of tape here read, cold, as a round already won)
+            p.line(
+                pen.at([-0.6, knot_at[1]]),
+                pen.at([2.2, knot_at[1] - 0.8]),
+                0.5 * pen.s,
+                0.9,
+                [0.52, 0.42, 0.28, 0.85],
+            );
         }
     }
 }
