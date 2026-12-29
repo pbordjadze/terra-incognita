@@ -218,6 +218,15 @@ impl Crown {
                 x += 0.23 + 0.11 * ((k * 31) % 5) as f64 / 5.0;
             }
         }
+        // after rain, grass across the earth in front too
+        if herd.grass > 0.05 {
+            for k in 0..28u64 {
+                let x = -2.9 + 5.8 * ((k * 7919 + 13) % 97) as f64 / 97.0;
+                let y = -0.1 - 1.9 * ((k * 104_729 + 5) % 89) as f64 / 89.0;
+                let h = herd.grass * (0.1 + 0.06 * ((k * 31) % 7) as f64 / 7.0);
+                tuft(z, v, [x, y], h, 0.03 * herd.grass * (t * 1.3 + x).sin(), f);
+            }
+        }
         for sd in &herd.seedlings {
             let grown = ((herd.t - sd.born) / 16.0).clamp(0.05, 1.0);
             seedling(z, v, [sd.x, sd.y], grown, f);

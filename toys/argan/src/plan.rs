@@ -108,10 +108,10 @@ impl Herd {
     /// A place on the ground in front of the tree, near `x`'s side, away from the other goats there.
     fn ground_spot(&mut self, i: usize, spread: f64) -> (f64, f64) {
         let mut best = ([0.0, 0.0], -1.0);
-        for _ in 0..8 {
+        for _ in 0..12 {
             let g = &mut self.goats[i];
             let x =
-                (g.pos[0] + g.rng.signed() * 2.0 * spread).clamp(GROUND.0 + 0.5, GROUND.1 - 0.5);
+                (g.pos[0] + g.rng.signed() * 2.0 * spread).clamp(GROUND.0 + 0.1, GROUND.1 - 0.1);
             let p = [x, g.rng.range(FIELD.0, FIELD.1)];
             let room = self
                 .goats
@@ -119,7 +119,12 @@ impl Herd {
                 .enumerate()
                 .filter(|&(j, o)| j != i && o.at == At::Ground)
                 .map(|(_, o)| {
-                    let dx = (o.pos[0] - p[0]).abs();
+                    // where it is, or where it is walking to
+                    let ox = match o.act {
+                        Act::Walk { to } => to,
+                        _ => o.pos[0],
+                    };
+                    let dx = (o.pos[0] - p[0]).abs().min((ox - p[0]).abs());
                     let dy = (o.lane - p[1]).abs().min((o.pos[1] - p[1]).abs());
                     (dx / 1.1).max(dy / 0.6)
                 })

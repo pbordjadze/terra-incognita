@@ -10,7 +10,7 @@
 //   the cloth: a faint weave
 // p0.z: pixels a point; p0.w: 1 for Reduce Motion. p1.x: the horizon (px), p1.y: time (s), p1.z: the
 // ground line at the trunk's foot (px): below it the glass is painted as the bare red earth in front of
-// the tree, where the goats lie.
+// the tree, where the goats lie; p1.w: the grass on it, 0 bare to 1 green after rain.
 
 fn sky(day: f32, y: f32) -> vec3<f32> {
   // y: 0 at the top of the screen, 1 at the horizon
@@ -98,7 +98,11 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   if (ground > 0.0 && px.y > ground - 2.0 * ppp) {
     let near = clamp((px.y - ground) / max(size.y - ground, 1.0), 0.0, 1.0);
     let lit = sky(day, 1.0);
-    let earth = lit * mix(vec3<f32>(0.78, 0.52, 0.34), vec3<f32>(0.5, 0.3, 0.2), near);
+    var earth = lit * mix(vec3<f32>(0.78, 0.52, 0.34), vec3<f32>(0.5, 0.3, 0.2), near);
+    // after rain the earth greens, in patches first
+    let greens = smoothstep(0.25, 0.75, noise2(q * 0.004) + 0.6 * u.p1.w - 0.2);
+    let green = lit * mix(vec3<f32>(0.42, 0.5, 0.26), vec3<f32>(0.24, 0.32, 0.16), near);
+    earth = mix(earth, green, u.p1.w * greens);
     let scuff = noise2(vec2<f32>(q.x * 0.02, q.y * 0.09)) * 0.6 + noise2(q * 0.06) * 0.4;
     let ek = smoothstep(ground - 2.0 * ppp, ground + 1.0 * ppp, px.y);
     c = mix(c, earth * (0.86 + 0.24 * scuff), ek);

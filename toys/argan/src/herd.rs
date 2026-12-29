@@ -22,7 +22,7 @@ const MAX_DROPS: usize = 24;
 const MAX_NUTS: usize = 24;
 const MAX_SEEDLINGS: usize = 6;
 /// The ground in front of the tree where goats lie and graze: lower on the screen is nearer (m).
-pub const FIELD: (f64, f64) = (-1.7, -0.45);
+pub const FIELD: (f64, f64) = (-2.0, -0.45);
 /// A leap's reach between branches (m).
 pub(crate) const REACH: f64 = 1.35;
 const G: f64 = 9.8;

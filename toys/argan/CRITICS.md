@@ -29,12 +29,16 @@ Fixed for round 2:
   take-off and landing. Goats keep apart: no goat goes to a perch another is at or bound for, so no two
   shadows merge.
 - The crown: its own plate (`Plane::Leaf`), cut about each leafy node and riding on the branches as they
-  sway, dark green-black; the grey second argan is gone. Goats stand only on open perches, where nothing
-  of the crown is behind their bodies: on the top of the crown and the outer branches, against the sky.
+  sway, dark green-black; the grey second argan is gone. Goats stand only on open perches, where no
+  leafy node stands over them: on the top of the crown and the outer branches, black against the sky or
+  the dark green.
 - Fruit: small olives of gel, lit by the painted sky behind; fallen ones dark on the earth.
 - The sea is painted wet into the sky's last stroke: no line.
 - The lower quarter is bare red earth in front of the tree, painted on the glass: goats come down, walk
   out onto it, lie and chew, spit stones that land around them, and the stones come up. The opening has
-  one goat lying and spitting and two seedlings already up; a third comes up within the first film.
+  one goat lying and spitting and two seedlings already up; a third comes up within the first film. A lying
+  goat's legs fold under it (front knees forward, hooves tucked back). On the ground goats pick a spot away
+  from where the others are and are walking to. With the "bare ground" rule off the earth greens in patches
+  and grass comes up across it.
 - Sound: the shake is single leaves pattering, thinning as the tree comes to rest, three low notes, and
   each fallen fruit a soft thud on the earth.

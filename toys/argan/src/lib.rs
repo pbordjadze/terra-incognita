@@ -278,7 +278,7 @@ impl Toy for Argan {
                 horizon as f32,
                 (t % 1000.0) as f32,
                 v.o[1] as f32,
-                0.0,
+                self.herd.grass as f32,
             ],
         };
         self.screen

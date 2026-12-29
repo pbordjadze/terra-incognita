@@ -233,7 +233,9 @@ impl Figure<'_> {
             return [a[0] + (b[0] - a[0]) * tuck, a[1] + (b[1] - a[1]) * tuck];
         }
         if matches!(g.act, Act::Lie { .. }) {
-            return at(if front { 0.2 } else { -0.05 }, -0.17);
+            // folded under it: a front leg's knee forward on the ground and the hoof tucked back beneath
+            // the chest, a hind leg's hock back and the hoof forward under the belly
+            return at(if front { -0.11 } else { -0.05 }, -0.17);
         }
         // on its line, below the hip: on the branch's top where the branch is
         let rel = [hip[0] - p.foot[0], hip[1] - p.foot[1]];
