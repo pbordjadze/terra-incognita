@@ -117,8 +117,9 @@ impl Castells {
         for m in self.crowd[..split].iter().filter(|m| m.x.abs() < half) {
             dolls.push(scene::member(c, m, self.t));
         }
-        scene::rings(c, &mut dolls);
+        scene::rings(c, &mut dolls, false);
         scene::tower(c, &mut dolls);
+        scene::rings(c, &mut dolls, true);
         // the folre's and the pinya's near ones stand in front of the tower's foot
         let mut near: Vec<Doll> = Vec::new();
         for m in self.crowd[split..].iter().filter(|m| m.x.abs() < half) {
@@ -230,20 +231,14 @@ impl Castells {
         ]
     }
 
-    /// The iris: open while the tower climbs; closing a little round the raised hand at the top; closing
-    /// on the pile when it falls, and opening on the next pinya.
+    /// The iris: open while the tower stands; closing on the pile when it falls, the end of the scene, and
+    /// opening on the next pinya.
     fn run_iris(&mut self, dt: f64) {
         let v = self.view();
         let (w, h) = (v.size[0], v.size[1]);
         let open = (w * w + h * h).sqrt() * 1.3;
         let c = &self.tower;
         let target = match c.stage {
-            Stage::Aleta | Stage::Descending
-                if c.carregat && c.built >= c.plan.levels as f64 - 0.5 =>
-            {
-                let top = v.px([0.0, scene::feet(c, c.plan.levels) + 0.5], 0.0);
-                [0.72 * h.max(w), top[1]]
-            }
             Stage::Fallen if c.age < AFTER_IRIS => {
                 let pile = v.px([0.0, 1.4], 0.0);
                 [0.36 * h.max(w), pile[1]]
@@ -337,6 +332,7 @@ impl Toy for Castells {
             Phase::Down => {
                 // after a fall, a touch starts the next run at once
                 self.game.touch(e.t);
+                self.game.sat(seat);
                 self.tower.down(e.id, x, seat);
                 self.fingers.retain(|f| f.id != e.id);
                 if self.fingers.len() < marks::RINGS {
@@ -534,7 +530,8 @@ impl Toy for Castells {
         Some(info::Rules::lines(&[
             "In Tarragona's old bullring, castellers stand on each other's shoulders, up to ten high. The child on top raises a hand, then all must come down whole.",
             "The rules are above.",
-            "Every finger is a pair of hands in the pinya at the foot. More hands, a taller tower. Where it leans, put a finger down.",
+            "Every finger is a pair of hands in the pinya, in your side's colour. More hands, a taller tower. Where it leans, put a finger down.",
+            "Towers brought down whole line up at your edge. A fall starts the count again.",
         ]))
     }
 

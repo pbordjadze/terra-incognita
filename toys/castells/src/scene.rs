@@ -263,8 +263,10 @@ fn standing(c: &Castell, l: u8, i: usize, n: usize, s: f64, at: [f64; 2]) -> Dol
     d
 }
 
-/// The folre and manilles, standing on the shoulders of the ring below, hands on the tronc's backs.
-pub fn rings(c: &Castell, out: &mut Vec<Doll>) {
+/// The folre and manilles, standing on the shoulders of the ring below, hands on the tronc's backs: the
+/// back half of each ring (`front` false) behind the tronc, the front half before it, hiding its foot as a
+/// real folre does.
+pub fn rings(c: &Castell, out: &mut Vec<Doll>, front: bool) {
     if !c.on[FOLRE] || matches!(c.stage, Stage::Fallen) {
         return;
     }
@@ -279,6 +281,9 @@ pub fn rings(c: &Castell, out: &mut Vec<Doll>) {
         for i in 0..count {
             let a = std::f64::consts::TAU * (i as f64 + turn) / count as f64;
             let (x, z) = (r * a.cos(), r * a.sin());
+            if (z >= 0.0) != front {
+                continue;
+            }
             let y = (l as f64 - 1.0) * 1.3 * up;
             let (dx, tilt) = bend(c, y + 0.8);
             let hip = [x + dx * 0.8, y + 0.84];

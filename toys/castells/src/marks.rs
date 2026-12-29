@@ -55,7 +55,7 @@ impl Row<'_> {
     /// times its size; `solid` chalked hard, or only sketched while it climbs.
     fn castell(&self, pen: &mut Pen, at: [f64; 2], levels: u8, up: u8, k: f64, solid: bool) {
         let d = self.dot * k;
-        let r = d * 0.36 * self.ppp;
+        let r = d * 0.3 * self.ppp;
         let a = if solid { 1.0 } else { 0.55 };
         for l in 1..=up.min(levels) {
             let n = people(levels, l);
@@ -95,7 +95,7 @@ impl Row<'_> {
 
 /// Every seat's row: the run, the tower going up, the record.
 pub fn rows(pen: &mut Pen, game: &Game, c: &Castell, t: f64, ppp: f64, big: bool) {
-    let dot = if big { 9.0 } else { 6.0 };
+    let dot = if big { 13.0 } else { 8.0 };
     let inset = if big { 30.0 } else { 26.0 };
     let gap = dot * 4.2;
     let climbing = c.standing() || matches!(c.stage, Stage::Forming);
@@ -110,6 +110,9 @@ pub fn rows(pen: &mut Pen, game: &Game, c: &Castell, t: f64, ppp: f64, big: bool
         _ => 10.0,
     };
     for (i, seat) in game.seats.iter().enumerate() {
+        if !game.sat.get(i).copied().unwrap_or(false) {
+            continue;
+        }
         let row = Row {
             seat,
             dye: i as u8,

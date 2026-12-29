@@ -49,7 +49,10 @@ the tower (two for seven, four for eight with a folre, six for nine, eight for t
 "more people, bigger towers", not a rule any colla states. The climb's times (about 3 s a grown level, 2 s a
 child's; coming down a little faster). That the pinya catches everyone who comes off (it is there to soften a
 fall; the toy shows no one hurt). The pom de dalt wear helmets, as they have in real colles for years; their
-history isn't sourced here. Sizes, the people's clothes beyond the white trousers, black faixa and a colla's
+history isn't sourced here. That a tower going over hangs a moment at its worst, trembling, before it can come apart (`tower.rs`'s
+`HANG`), and is drawn leaning further than the sim's number, is ours: a table has to see it coming. The folre
+drawn a tone lighter than the pinya, standing up out of its shade, the stands cut into sections with each
+colla's supporters sitting together in their colour, are drawn, not sourced. Sizes, the people's clothes beyond the white trousers, black faixa and a colla's
 shirt, and every crowd in the stands are drawn.
 
 ## The look: Segundo de Chomón's dolls, one turn of the crank at a time
@@ -86,8 +89,25 @@ and holds the gate still.
 
 **Invented or ours.** No surviving frame of Chomón's was copied or consulted for this; the dolls' build, the
 studio light, the 16 a second (a common silent rate, not a measured one of his), the orthochromatic weights (in
-the spirit of the stock, not measured) and the amber tint are ours. The stencil colour Chomón's workshops were
-known for is left out: the toy's print is black and white dyed in a bath.
+the spirit of the stock, not measured) and the amber tint are ours. The iris that closes on a fall is the era's
+common device, not one of Chomón's shots.
+
+**The stencil colour, one dye a seat.** Wikipedia, "Pathécolor" (https://en.wikipedia.org/wiki/Path%C3%A9color,
+fetched December 29, 2026): "Each frame of an extra print of the black-and-white film to be colored was
+rear-projected onto a sheet of frosted glass"; "The stylus was connected to a reducing pantograph"; "This had to
+be done for each individual frame"; "as many different stencil films had to be made as there were different
+colors to be added", each "run through a machine that applied the corresponding dye through the stencil". With
+Chomón's own workshop for stencil-coloured prints (above), that is how the toy tells the players apart: each
+seat round the table is one stencil and one dye, cut for every exposure (`dolls.rs`'s `Pen::stencil`) on a
+quarter-size sheet below the picture, as a reducing pantograph would, and laid a little off the picture each
+print, as registration wandered. The dye goes on the newcomers' white shirts, the rings under the fingers and
+each seat's row of marks, and takes the amber bath's place where it lies, strong on the light parts of the print
+and hardly showing on the dark (`camera.wgsl`). The six dyes themselves are ours, chosen to stay apart.
+
+**The score as built** (`marks.rs`, `game.rs`): scratched into the print at each seat's edge, the right way up
+for whoever sits there: a mark for each castell this run brought down whole, three dots a level like the
+barrera's chalk; the one going up grows as it climbs; a line at tonight's record. A fall strikes the run through.
+Ours, not a Concurs scoreboard.
 
 ## The sound: gralles and timbal on a Pathé disc
 

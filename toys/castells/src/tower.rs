@@ -43,7 +43,7 @@ pub const HANG: f64 = 1.3;
 pub const FORMING: f64 = 2.2;
 
 /// What the colla's own pinya holds, the instability a level adds, and what each finger brings.
-const K0: f64 = 8.4;
+const K0: f64 = 7.9;
 const KG: f64 = 0.18;
 const KF: f64 = 1.15;
 const K_FOLRE: f64 = 3.0;
@@ -264,7 +264,7 @@ impl Castell {
             for h in &self.hands {
                 let side = (h.x / self.reach).clamp(-1.0, 1.0);
                 // a pair of hands holds most on the side the tower leans to, and some from anywhere
-                let w = 0.45 + 0.9 * (side * s).max(0.0);
+                let w = 0.25 + 1.25 * (side * s).max(0.0);
                 k += KF * w;
             }
         }
@@ -367,7 +367,7 @@ impl Castell {
             // hands that were holding go, and the tower lurches into the gap they leave (a quick tap
             // is only a push)
             let reach = (self.built / 10.0).min(1.0);
-            self.turn += 0.02 * self.side(h.x) * reach;
+            self.turn += 0.035 * self.side(h.x) * reach;
         }
         for j in self.joiners.iter_mut().filter(|j| j.id == id) {
             j.leaving = true;
@@ -513,7 +513,9 @@ impl Castell {
         for _ in 0..n {
             let k = self.brace() - self.tips();
             let damp = 1.2 + 0.05 * self.hands.len().min(10) as f64;
-            let kick = SIGMA * top * h.sqrt() * self.rng.gauss();
+            // a tower in danger shakes: the people in it can't hold still
+            let shake = if self.warn > 0.0 { 1.5 } else { 1.0 };
+            let kick = shake * SIGMA * top * h.sqrt() * self.rng.gauss();
             self.turn += (-k * self.lean - damp * self.turn) * h + kick;
             self.lean += self.turn * h;
         }

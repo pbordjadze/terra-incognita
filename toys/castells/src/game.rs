@@ -99,6 +99,8 @@ pub struct Game {
     pub ended: Option<(f64, Outcome)>,
     /// when the record was last raised (s)
     pub raised: f64,
+    /// the seats someone has played from tonight: only theirs carry a row (the bottom always does)
+    pub sat: [bool; 6],
 }
 
 fn rules(players: usize) -> Rules {
@@ -121,6 +123,7 @@ impl Game {
             record: 0,
             ended: None,
             raised: -100.0,
+            sat: [true, false, false, false, false, false],
         }
     }
 
@@ -131,6 +134,13 @@ impl Game {
         if n != self.seats.len() {
             self.seats.set_count(n);
             while self.m.players() < n && self.m.join().is_some() {}
+        }
+    }
+
+    /// Someone played from seat `i`.
+    pub fn sat(&mut self, i: u8) {
+        if let Some(s) = self.sat.get_mut(i as usize) {
+            *s = true;
         }
     }
 

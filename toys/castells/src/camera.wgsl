@@ -94,7 +94,9 @@ fn flat(m: vec2<f32>, ppp: f32, s: f32) -> vec3<f32> {
       let bx = (dx - lean * (fr - 0.1)) / wide;
       let by = (fr - 0.1) / (0.62 * tall);
       // shoulders: squarer than a dome, narrowing to the neck
-      let body = max(abs(bx) * 1.3 + max(by - 0.55, 0.0) * 0.9, abs(by - 0.2) * 1.15);
+      let qx = abs(bx) * 1.3;
+      let qy = (by - 0.25) * 1.2;
+      let body = max(length(vec2<f32>(qx, max(qy, 0.0) * 1.4)) * 0.9 + 0.1 * qx, abs(qy));
       let head = length(vec2<f32>((dx - lean * 0.6) * 1.15, (fr - 0.62 * tall - 0.12) * 1.3));
       paint = mix(paint, cloth * (0.78 + 0.3 * h2), smoothstep(0.62, 0.5, body));
       paint = mix(paint, vec3<f32>(0.78, 0.6, 0.5) * (0.8 + 0.25 * h), smoothstep(0.27, 0.17, head));
