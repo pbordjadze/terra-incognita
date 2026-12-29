@@ -2,11 +2,12 @@
 //! rung full circle by whoever is round the table and the tower's band, seen from the middle of the ringing
 //! circle looking up the ropes. Each bell strikes once in every row; in the changes the order moves by
 //! neighbours swapping places, row by row (`tower.rs`). A touch is rounds, the plain hunt until it comes
-//! round, rounds and stand; struck well by hand, it gilds a petal of the ceiling's rose (`game.rs`).
+//! round, rounds and stand; struck well by hand, it gilds an arc of the garland round the ceiling's rose,
+//! and the rose's petals show each row as it is struck (`game.rs`, `marks.rs`).
 //!
 //! Every finger counts: a finger coming down near a rope takes it from the band's ringer (whose hands let go
-//! and slide away) and pulls it, on time if the rope has just come down to the hands. Ropes no one holds are
-//! rung by the band; a rope dropped for two blows goes back to them.
+//! and slide away), marks it in that rope's own colour, and pulls it, on time if its disc has just filled.
+//! Ropes no one holds are rung by the band; a rope dropped for two blows goes back to them.
 //!
 //! Drawn as Smallfilms made Ivor the Engine at Blean, a few miles away: watercolour on cardboard cut-outs,
 //! moved by hand a frame at a time under a 16 mm camera (`cut.rs`, `scene.rs`, `hands.rs`, `camera.rs`).
@@ -16,14 +17,15 @@ pub mod camera;
 pub mod cut;
 pub mod game;
 pub mod hands;
+pub mod marks;
 pub mod scene;
 pub mod sound;
 pub mod tower;
 
 use camera::{Camera, HZ, MOVES};
 use cut::Stand;
-use game::{Match, Phase as Round, Rules as MatchRules};
-use scene::{BellPose, Pose, View};
+use game::{Match, Outcome, Ringers, Stage};
+use scene::{BellPose, PlacePose, Pose, View};
 use sound::{Hit, Phrase, Sound};
 use tower::{Call, Event, Holder, Tower, N};
 use toy_kit::info::{Demo, Exhibit, Rules, Stroke, Style};
@@ -43,6 +45,14 @@ const FALL_S: f64 = 3.0;
 pub struct Ringing {
     tower: Tower,
     round: Match,
+    ringers: Ringers,
+    /// when the last touch ended, and how: held (gilded), lost (the gold off) or neither
+    ended_at: f64,
+    ended: Option<bool>,
+    /// the run of touches held that a bad touch has just ended (its gold coming off)
+    lost_run: u32,
+    /// the table's best striker in the touch just ended
+    best: Option<usize>,
     sound: Sound,
     camera: Camera,
     stand: Stand,
@@ -57,20 +67,10 @@ pub struct Ringing {
     fingers: Vec<(u64, usize)>,
     placed: i64,
     laid: Option<i64>,
-    gilded_at: f64,
     t: f64,
     size: [u32; 2],
     ppp: f64,
     still: bool,
-}
-
-fn rules() -> MatchRules {
-    MatchRules {
-        players: 1,
-        first_to: N as u32,
-        countdown: 2.6,
-        point_pause: 4.5,
-    }
 }
 
 impl Ringing {
@@ -130,40 +130,93 @@ impl Ringing {
         }
         self.tower.events = events;
         if stood && self.round.playing() {
-            let well = self.tower.well_struck();
-            self.round.point(well.then_some(0), t);
-            if well {
-                self.gilded_at = t;
-            }
+            self.end_touch(t);
         }
-        while let Some(e) = self.round.next_event() {
+        for e in self.round.take_events() {
             match e {
-                game::Event::Started => self.sound.hit(Hit::Call(Phrase::LookTo)),
+                game::Event::Started(_) => self.sound.hit(Hit::Call(Phrase::LookTo)),
                 game::Event::Go => self.tower.begin(t + 0.35),
-                game::Event::Point(Some(_)) => self.sound.hit(Hit::Call(Phrase::Gilded)),
-                game::Event::Won(_) => self.sound.hit(Hit::Call(Phrase::Rose)),
-                game::Event::Point(None) => {}
+                game::Event::Point(Outcome::Table { held: true }) => {
+                    self.sound.hit(Hit::Call(Phrase::Gilded))
+                }
+                game::Event::Won(Outcome::Table { held: true }) => {
+                    self.sound.hit(Hit::Call(Phrase::Rose))
+                }
+                game::Event::Won(Outcome::Table { held: false }) => {
+                    self.sound.hit(Hit::Call(Phrase::Lost))
+                }
+                _ => {}
             }
         }
     }
 
+    /// The bells are stood: the touch is scored, and its result shown.
+    fn end_touch(&mut self, t: f64) {
+        let well = self.tower.well_struck();
+        let blows = self.tower.tally[0];
+        let (held, _) = self.round.held();
+        if blows == 0 && held == 0 {
+            // the band rang it alone: straight into the next, with no result to wait on
+            self.round.restart();
+            self.round.touch(t);
+            self.ended = None;
+            return;
+        }
+        self.lost_run = held;
+        self.round.point(game::outcome(blows, well));
+        self.ended_at = t;
+        self.ended = (blows > 0).then_some(well);
+        let top = (0..N)
+            .filter(|&b| self.ringers.claimed[b])
+            .max_by_key(|&b| self.tower.good[b]);
+        self.best = top.filter(|&b| self.tower.good[b] > 0);
+    }
+
     fn pose_now(&mut self, t: f64) -> Pose {
+        let since = t - self.ended_at;
+        let (held, _) = self.round.held();
+        let won = matches!(self.round.stage(), Stage::Won { .. });
         let mut pose = Pose {
-            petals: self.round.scores()[0],
+            garland: held,
             seed: self.placed as u32,
             ..Pose::default()
         };
-        if self.round.phase() == Round::Won {
-            pose.petals = N as u32;
-        }
-        pose.gilding = ((t - self.gilded_at) / GILD_S).clamp(0.0, 1.0) as f32;
-        let fall = (t - self.gilded_at) / FALL_S;
-        if (0.0..1.0).contains(&fall) {
-            pose.flecks = fall.max(1e-3) as f32;
-            pose.fleck_n = if self.round.phase() == Round::Won {
-                64
+        // the result's moment: the rose and the marks come up big, and go back as the next touch is called
+        let showing = !self.round.playing() && self.ended.is_some();
+        if showing {
+            let hold = if won {
+                game::AGAIN
             } else {
-                40
+                game::rules().point_pause
+            };
+            let up = (since / 0.5).clamp(0.0, 1.0);
+            let down = ((hold + 0.3 - since) / 0.6).clamp(0.0, 1.0);
+            pose.big = up.min(down) as f32;
+        }
+        match self.ended {
+            Some(true) if showing => {
+                pose.gilding = ((since - 0.3) / GILD_S).clamp(0.0, 1.0) as f32;
+            }
+            Some(false) if showing && won => {
+                // the run so far, and its gold coming off
+                pose.garland = self.lost_run;
+                pose.lost = ((since - 0.4) / GILD_S).clamp(0.0, 1.0) as f32;
+            }
+            _ => pose.gilding = 1.0,
+        }
+        let fall = (since - 0.3) / FALL_S;
+        if showing && (0.0..1.0).contains(&fall) {
+            pose.flecks = fall.max(1e-3) as f32;
+            pose.fleck_n = if won { 64 } else { 40 };
+        }
+        let row = self.tower.places.iter().map(|p| p.row).max().unwrap_or(0);
+        for k in 0..N {
+            let p = self.tower.places[k];
+            pose.places[k] = PlacePose {
+                lit: p.row == row,
+                bell: p.bell,
+                age: (t - p.at).clamp(0.0, 10.0) as f32,
+                good: p.good,
             };
         }
         for b in 0..N {
@@ -175,7 +228,13 @@ impl Ringing {
             let swing = 0.035 * (-since / 1.4).exp() + 0.12 * clash;
             let sway = swing * (std::f64::consts::TAU * 0.8 * since + b as f64).sin();
             let puff = (t - self.good_at[b]) / 0.5;
+            let cue = self.tower.cue(b, t) as f32;
             pose.bells[b] = BellPose {
+                claimed: self.ringers.claimed[b],
+                own: matches!(bell.holder, Holder::Hand { .. }),
+                cue,
+                good: self.tower.good[b],
+                best: self.best == Some(b),
                 phi: phi as f32,
                 jerk: jerk as f32,
                 hand: self.hands[b],
@@ -208,16 +267,21 @@ impl Toy for Ringing {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let ppp = ctx.ppp;
-        let mut round = Match::new(rules());
+        let mut round = Match::new(game::rules());
         // it opens with the band already ringing rounds
-        round.start(-rules().countdown);
+        round.touch(-game::rules().countdown);
         round.update(0.0);
-        round.take_events().for_each(drop);
+        drop(round.take_events());
         let mut tower = Tower::new();
         tower.begin(0.3);
         Ok(Ringing {
             tower,
             round,
+            ringers: Ringers::default(),
+            ended_at: -100.0,
+            ended: None,
+            best: None,
+            lost_run: 0,
             sound: Sound::default(),
             camera: Camera::new(&ctx.gpu, size, ppp as f32),
             stand: Stand::new(ppp as f32),
@@ -229,7 +293,6 @@ impl Toy for Ringing {
             fingers: Vec::with_capacity(FINGERS),
             placed: -1,
             laid: None,
-            gilded_at: -10.0,
             t: 0.0,
             size,
             ppp,
@@ -267,21 +330,17 @@ impl Toy for Ringing {
                 if self.fingers.len() < FINGERS {
                     self.fingers.push((e.id, b));
                 }
-                match self.round.phase() {
-                    Round::Playing => self.tower.touch(b, e.t.max(self.t)),
-                    Round::Countdown => {
-                        // taking hold before "Go": the rope is theirs from the first blow
-                        if self.tower.bells[b].holder == Holder::Band {
-                            self.tower.bells[b].holder = Holder::Hand { misses: 0 };
-                        }
-                        self.tower.events.push(Event::Grab { bell: b });
-                    }
-                    _ => {
-                        // a touch while the bells are stood: "Look to", at once
-                        self.round.touch(self.t);
+                self.ringers.claim(b, &mut self.round);
+                if self.round.playing() {
+                    self.tower.touch(b, e.t.max(self.t));
+                } else {
+                    // a touch while the bells are stood takes hold of the rope (and from rest calls "Look
+                    // to"): the rope is theirs from the next touch's first blow
+                    self.round.touch(self.t);
+                    if self.tower.bells[b].holder == Holder::Band {
                         self.tower.bells[b].holder = Holder::Hand { misses: 0 };
-                        self.tower.events.push(Event::Grab { bell: b });
                     }
+                    self.tower.events.push(Event::Grab { bell: b });
                 }
                 self.hear(ctx, self.t);
             }
@@ -293,9 +352,16 @@ impl Toy for Ringing {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         self.round.update(t);
-        if self.round.phase() == Round::Won && self.round.age(t) > 8.0 {
-            // the rose admired: the band starts again by itself
-            self.round.start(t);
+        if let Stage::Won { for_s, .. } = self.round.stage() {
+            if for_s > game::AGAIN {
+                // the result admired: the band starts again by itself
+                self.round.restart();
+                self.round.touch(t);
+            }
+        }
+        if self.round.playing() && !self.tower.ringing {
+            // a match restored mid-touch: the band sets off again
+            self.tower.begin(t + 0.35);
         }
         self.tower.run(t);
         self.hear(ctx, t);
@@ -328,25 +394,25 @@ impl Toy for Ringing {
     }
 
     fn save(&self) -> Option<String> {
-        let on: Vec<&str> = self
+        let on: String = self
             .tower
             .on
             .iter()
-            .map(|&o| if o { "1" } else { "0" })
+            .map(|&o| if o { '1' } else { '0' })
             .collect();
-        Some(format!("{} {}", self.round.scores()[0], on.join(" ")))
+        Some(format!("{on} {}", self.round.save()))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let v: Vec<u32> = saved
-            .split_whitespace()
-            .filter_map(|s| s.parse().ok())
-            .collect();
-        if let Some(&s) = v.first() {
-            self.round.set_score(0, s);
+        let (on, m) = saved.split_once(' ').unwrap_or((saved, ""));
+        for (i, c) in on.chars().take(3).enumerate() {
+            self.tower.on[i] = c != '0';
         }
-        for (i, &o) in v.iter().skip(1).take(3).enumerate() {
-            self.tower.on[i] = o != 0;
+        if let Some(m) = Match::restored(m) {
+            // the ringers round the table are whoever touches next: the match's seats start again
+            if m.rules().play == game::Play::Together && m.rules().first_to == N as u32 {
+                self.round = m;
+            }
         }
     }
 
@@ -372,7 +438,7 @@ impl Toy for Ringing {
             .map(|k| Stroke::tap(0.5 + k as f64 * row, at))
             .collect();
         Some(Demo::new(
-            "Eight bells rung in turn. Tap your rope as it comes to you.",
+            "Eight bells rung in turn. Tap your rope as its disc fills.",
             taps,
         ))
     }
@@ -380,8 +446,8 @@ impl Toy for Ringing {
     fn rules(&self) -> Option<Rules> {
         Some(Rules::lines(&[
             "The ring of eight at Boughton under Blean, in Kent. Each bell strikes once a row. How does the order change?",
-            "Only by neighbours swapping places, a pair at a time, until the rows come round. The rules are above.",
-            "Tap the rope nearest you as its sally, then its tail end, comes down to you. The band rings the rest.",
+            "Only by neighbours swapping places, until the rows come round. The rose's petals show each row as it is struck. The rules are above.",
+            "Tap a rope to take it, then tap as its disc fills. Ring the touch well and the garland is gilded. The band rings the rest.",
         ]))
     }
 

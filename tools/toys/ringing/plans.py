@@ -62,38 +62,53 @@ def grip(bell: int, size: list[int]) -> list[float]:
 
 
 def taps(
-    bell: int, lean: float, upto: float, every: int = 1, size: list[int] | None = None
+    bell: int,
+    lean: float,
+    upto: float,
+    every: int = 1,
+    size: list[int] | None = None,
+    slip: int = 0,
 ) -> list[dict]:
-    """A finger down on the rope at each blow (a pull), held a little as a hand stays on the sally."""
+    """A finger down on the rope at each blow (a pull), held a little as a hand stays on the sally; with
+    `slip`, every slip-th blow comes an eighth of a second late (struck out of its time)."""
     # a point where one is given (the film draws a finger only at a point), else the toy's own name for it
     anchor = grip(bell, size) if size else f"bell-{bell + 1}"
     return [
-        {"t": round(t + lean, 3), "hold": anchor, "dur": 1.2}
+        {
+            "t": round(t + lean + (0.13 if slip and k % slip == slip - 1 else 0.0), 3),
+            "hold": anchor,
+            "dur": 1.2,
+        }
         for k, t in enumerate(ideals(bell))
         if t < upto and k % every == 0
     ]
 
 
 def main() -> None:
-    # three people round the table: the 2nd, the 5th and the 7th, from the fourth blow on, until 40 s
+    # three people round the table: the 2nd, the 5th and the 7th, from the fourth blow on, to the stand;
+    # the 7th's ringer lets a blow slip every so often
     party = []
-    for bell, lean in [(1, -0.03), (4, 0.02), (6, 0.04)]:
-        party += [e for e in taps(bell, lean, 40.0, size=[1032, 1376]) if e["t"] > 2.0]
+    for bell, lean, slip in [(1, -0.03, 0), (4, 0.02, 0), (6, 0.04, 5)]:
+        party += [
+            e for e in taps(bell, lean, 60.0, size=[1032, 1376], slip=slip) if e["t"] > 2.0
+        ]
     party.sort(key=lambda e: e["t"])
     plan = {
-        "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band and ring them through "
-        "the plain hunt, each a little early or late in their own way; the band rings the other five.",
+        "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band, each marked in its "
+        "own colour, and ring them through the plain hunt, each a little early or late in their own way (the "
+        "7th's slipping now and then); the band rings the other five. The bells stood, the touch is shown: "
+        "the rose and each ringer's tally big, an arc of the garland gilded, the best striker's card gilt.",
         "size": [1032, 1376],
         "ppp": 1,
-        "film": {"from": 8.0, "to": 16.0, "every": 0.041666667, "fingers": True},
+        "film": {"from": 40.0, "to": 60.0, "every": 0.041666667, "fingers": True},
         "seconds": 62,
         "fps": 24,
         "events": party,
         "shots": [
             {"t": 9.0, "name": "three"},
             {"t": 24.0, "name": "hunting"},
-            {"t": 54.0, "name": "stood"},
-            {"t": 57.0, "name": "gilded"},
+            {"t": 53.0, "name": "stood"},
+            {"t": 54.4, "name": "gilded"},
         ],
         "audio": True,
     }

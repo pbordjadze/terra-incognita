@@ -89,9 +89,10 @@ fn wash(c: vec3<f32>, q: vec2<f32>, wet: f32, s: f32) -> vec3<f32> {
     // a sally: bands of red, white and blue wool across it, each tuft fuzzed
     let fuzz = vnoise(q * vec2<f32>(0.6, 1.8) + s) - 0.5;
     let band = fract(q.x / 7.0 + fuzz * 0.18);
-    var wool = vec3<f32>(0.72, 0.12, 0.1);
+    // the band's: red, white and blue; a ringer's (wet 1): their colour, white and its darker shade
+    var wool = col;
     if (band > 0.36 && band < 0.62) { wool = vec3<f32>(0.93, 0.91, 0.85); }
-    if (band >= 0.62 && band < 0.86) { wool = vec3<f32>(0.14, 0.22, 0.52); }
+    if (band >= 0.62 && band < 0.86) { wool = mix(vec3<f32>(0.14, 0.22, 0.52), col * 0.55, wet); }
     col = wash(wool, q, 0.25, s);
     col = col * (0.88 + 0.18 * vnoise(q * vec2<f32>(1.6, 0.5) + s * 2.0));
     return vec4<f32>(col * a, a);

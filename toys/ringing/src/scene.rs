@@ -46,14 +46,38 @@ pub struct BellPose {
     pub sway: f32,
     /// since a good blow by hand: chalk off the sally (0..1, 0 none)
     pub puff: f32,
+    /// taken by someone round the table (ever), and on their rope now
+    pub claimed: bool,
+    pub own: bool,
+    /// its next blow coming (0..1, 1 at its moment)
+    pub cue: f32,
+    /// its ringer's good blows this touch, and whether they were the table's best at the end
+    pub good: u32,
+    pub best: bool,
+}
+
+/// A place in the row, as last struck: which bell, how long ago (s), how well.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PlacePose {
+    /// struck yet in the row being rung
+    pub lit: bool,
+    pub bell: usize,
+    pub age: f32,
+    pub good: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pose {
     pub bells: [BellPose; N],
-    /// petals gilded, and the newest one's gilding (0..1)
-    pub petals: u32,
+    /// the row being struck, place by place (the rose's petals, clockwise from the top)
+    pub places: [PlacePose; N],
+    /// the garland's arcs gilded (touches held in a row), the newest one's gilding (0..1), and the gold
+    /// coming off after a touch struck badly (0..1, 0 none)
+    pub garland: u32,
     pub gilding: f32,
+    pub lost: f32,
+    /// the result's moment: the rose and the ringers' marks shown big (0..1)
+    pub big: f32,
     /// gold leaf falling from the rose as a petal is gilded (0..1 through the fall, 0 none), and how much
     pub flecks: f32,
     pub fleck_n: u32,
@@ -380,22 +404,6 @@ fn ceiling(st: &mut Stand, v: &View) {
                 .ink(1.1),
         );
     }
-    // the rose in the middle: eight petals round a boss, the petals plain until a touch is struck well
-    let c = v.at([0.0, 0.0, HC]);
-    let r = v.width(ROSE, HC);
-    for i in 0..N {
-        let pts = petal(c, r, i);
-        st.piece(
-            &pts,
-            c,
-            0.0,
-            Look::wash([0.62, 0.36, 0.3], 50.0 + i as f32)
-                .ink(1.0)
-                .wet(0.6),
-        );
-    }
-    let boss = ellipse(c, [r * 0.3, r * 0.3], 18, 0.0);
-    st.piece(&boss, c, 0.0, Look::wash([0.35, 0.45, 0.32], 60.0).ink(1.1));
     // each rope's hole, a wooden boss round it
     for b in 0..N {
         let an = angle(b);
@@ -413,24 +421,6 @@ fn ceiling(st: &mut Stand, v: &View) {
         let hole = ellipse(h, [rr * 0.45, rr * 0.45], 10, 0.0);
         st.painted(&hole, h, 0.0, Look::wash([0.12, 0.09, 0.07], 80.0).ink(0.0));
     }
-}
-
-/// A petal of the rose: `i` of eight, round `c`, `r` pixels out.
-pub fn petal(c: [f32; 2], r: f32, i: usize) -> Vec<[f32; 2]> {
-    let a = TAU * (i as f32 + 0.5) / N as f32 - PI * 0.5;
-    let n = 12;
-    (0..n)
-        .map(|k| {
-            let t = k as f32 / n as f32;
-            // a teardrop: out along the petal's axis and back, widest two thirds out
-            let s = if t < 0.5 { t * 2.0 } else { 2.0 - t * 2.0 };
-            let half = 0.36 * (PI * s).sin().max(0.0) * (1.0 - 0.3 * s);
-            let dir = if t < 0.5 { 1.0 } else { -1.0 };
-            let out = r * (0.3 + 0.7 * s);
-            let ang = a + dir * half;
-            [c[0] + out * ang.cos(), c[1] + out * ang.sin()]
-        })
-        .collect()
 }
 
 /// A strip of rope from `p0` to `p1` (world), its width at each end following the height, as one piece.
@@ -456,15 +446,29 @@ fn strip(v: &View, pts: &[[f32; 3]], wide: f32, out: &mut Vec<[f32; 2]>) {
 
 /// Lays the moving pieces: the ropes, sallies and tail ends, the band's hands, the gilt.
 pub fn moving(st: &mut Stand, v: &View, pose: &Pose, work: &mut Vec<[f32; 2]>) {
-    gilt(st, v, pose);
+    crate::marks::rose(st, v, pose);
+    // the band's cues under the ropes, a ringer's own over theirs
+    for b in 0..N {
+        if !pose.bells[b].own {
+            crate::marks::cue(st, v, b, &pose.bells[b]);
+        }
+    }
     for b in 0..N {
         rope(st, v, b, &pose.bells[b], work);
+    }
+    for b in 0..N {
+        if pose.bells[b].own {
+            crate::marks::cue(st, v, b, &pose.bells[b]);
+        }
     }
     for b in 0..N {
         let bp = &pose.bells[b];
         if bp.hand > 0.01 {
             crate::hands::hands(st, v, b, bp);
         }
+    }
+    for b in 0..N {
+        crate::marks::tally(st, v, b, &pose.bells[b], pose.big);
     }
     flecks(st, v, pose);
 }
@@ -480,7 +484,7 @@ fn flecks(st: &mut Stand, v: &View, pose: &Pose) {
     for k in 0..pose.fleck_n.min(64) {
         let kf = k as f32;
         let a = TAU * h(kf, 1.0);
-        let r0 = ROSE * (0.2 + 0.8 * h(kf, 2.0));
+        let r0 = ROSE * (1.0 + 0.6 * pose.big) * (0.5 + 0.7 * h(kf, 2.0));
         let speed = 0.6 + 0.6 * h(kf, 3.0);
         let fall = (u * speed).min(1.0);
         let z = HC - 0.05 - (HC - 0.75) * fall * fall;
@@ -503,30 +507,6 @@ fn flecks(st: &mut Stand, v: &View, pose: &Pose) {
             Look::wash([0.86, 0.68, 0.28], 140.0 + kf)
                 .kind(Kind::Gilt)
                 .ink(0.0),
-        );
-    }
-}
-
-fn gilt(st: &mut Stand, v: &View, pose: &Pose) {
-    let c = v.at([0.0, 0.0, HC]);
-    let r = v.width(ROSE, HC);
-    let n = (pose.petals as usize).min(N);
-    for i in 0..n {
-        let g = if i + 1 == n { pose.gilding } else { 1.0 };
-        if g <= 0.0 {
-            continue;
-        }
-        let pts: Vec<[f32; 2]> = petal(c, r * (0.25 + 0.75 * g), i)
-            .iter()
-            .map(|p| [p[0], p[1]])
-            .collect();
-        st.painted(
-            &pts,
-            c,
-            0.0,
-            Look::wash([0.85, 0.66, 0.26], 90.0 + i as f32)
-                .kind(Kind::Gilt)
-                .ink(0.7),
         );
     }
 }
@@ -610,9 +590,18 @@ fn rope(st: &mut Stand, v: &View, b: usize, bp: &BellPose, work: &mut Vec<[f32; 
             &w,
             origin,
             -a,
-            Look::wash([0.7, 0.1, 0.1], seed + 0.7)
-                .kind(Kind::Wool)
-                .ink(0.9),
+            // the band's sallies in the tower's red, white and blue; a ringer's in their own colour
+            if bp.own {
+                Look::wash(crate::game::COLOURS[b], seed + 0.7)
+                    .kind(Kind::Wool)
+                    .wet(1.0)
+                    .ink(1.4)
+            } else {
+                Look::wash([0.7, 0.1, 0.1], seed + 0.7)
+                    .kind(Kind::Wool)
+                    .wet(0.0)
+                    .ink(0.9)
+            },
         );
         *work = w;
         if bp.puff > 0.0 {

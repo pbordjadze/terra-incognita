@@ -27,6 +27,9 @@ pub const GOOD: f64 = 0.085;
 pub const CLASH: f64 = 0.07;
 /// Misses running before the band takes a rope back.
 pub const GIVE_UP: u32 = 2;
+/// How long a rope takes to rise or fall after a pull, the bell swinging through the bottom to its balance
+/// (s); then it waits there for its ringer.
+pub const SWING: f64 = 0.8;
 
 /// The switches.
 pub const RULES: [&str; 3] = [
@@ -73,6 +76,16 @@ pub enum Event {
     Stood,
 }
 
+/// A place in the row, as last struck.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Place {
+    pub bell: usize,
+    /// the row it was struck in
+    pub row: usize,
+    pub at: f64,
+    pub good: bool,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Holder {
     Band,
@@ -117,6 +130,10 @@ pub struct Tower {
     pub events: Vec<Event>,
     /// this touch's blows by hand: all, good, clashes
     pub tally: [u32; 3],
+    /// this touch's good blows by hand, each bell's
+    pub good: [u32; N],
+    /// the row as it is being struck: in each place, the bell that last struck there, when, and how well
+    pub places: [Place; N],
     calls: [bool; 3],
     seed: u64,
     pub t: f64,
@@ -172,6 +189,13 @@ impl Tower {
             ringing: false,
             events: Vec::with_capacity(64),
             tally: [0; 3],
+            good: [0; N],
+            places: std::array::from_fn(|i| Place {
+                bell: i,
+                row: 0,
+                at: -10.0,
+                good: true,
+            }),
             calls: [false; 3],
             seed,
             t: 0.0,
@@ -187,6 +211,15 @@ impl Tower {
         self.stand_at = None;
         self.calls = [false; 3];
         self.tally = [0; 3];
+        self.good = [0; N];
+        for (i, p) in self.places.iter_mut().enumerate() {
+            *p = Place {
+                bell: i,
+                row: 0,
+                at: -10.0,
+                good: true,
+            };
+        }
         self.ringing = true;
         for b in self.bells.iter_mut() {
             b.row = 0;
@@ -277,13 +310,24 @@ impl Tower {
         } else {
             bell.pulled + N as f64 * BEAT
         };
-        let span = (arrive - bell.pulled).max(0.4);
+        // the rope rushes through its travel as the bell swings down and up, then waits at the balance
+        let span = (arrive - bell.pulled).clamp(0.4, SWING);
         let u = ((t - bell.pulled) / span).clamp(0.0, 1.0);
         // the bell swings fast through the bottom and slows to its balance: the rope likewise
         let s = 0.5 - 0.5 * (std::f64::consts::PI * u).cos();
         let pull = ((t - bell.pulled) / 0.22).clamp(0.0, 1.0);
         let jerk = (std::f64::consts::PI * pull).sin() * (1.0 - pull);
         (bell.from + (to - bell.from) * s, jerk)
+    }
+
+    /// How near bell `b`'s next blow is, for its ringer to see it coming: 0 more than `EARLY` before its
+    /// moment, rising to 1 at the moment, and 0 again once struck.
+    pub fn cue(&mut self, b: usize, t: f64) -> f64 {
+        if b >= N || !self.due(b) {
+            return 0.0;
+        }
+        let left = self.ideal(b) - t;
+        (1.0 - left / EARLY).clamp(0.0, 1.0)
     }
 
     /// A finger came down on bell `b`'s rope: it is theirs now, and pulled if it's ready.
@@ -312,6 +356,8 @@ impl Tower {
 
     fn strike(&mut self, b: usize, t: f64, ideal: f64, by_hand: bool) {
         let err = t - ideal;
+        let row = self.bells[b].row;
+        let place = self.place(b, row);
         // a clash: another bell struck right on top of this one
         let clash = self
             .bells
@@ -333,11 +379,19 @@ impl Tower {
         if clash {
             bell.clashed = t;
         }
+        let good = bell.good;
         if by_hand {
             self.tally[0] += 1;
-            self.tally[1] += u32::from(bell.good);
+            self.tally[1] += u32::from(good);
             self.tally[2] += u32::from(clash);
+            self.good[b] += u32::from(good);
         }
+        self.places[place.min(N - 1)] = Place {
+            bell: b,
+            row,
+            at: t,
+            good,
+        };
         self.events.push(Event::Pull { bell: b, by_hand });
         self.events.push(Event::Strike {
             bell: b,

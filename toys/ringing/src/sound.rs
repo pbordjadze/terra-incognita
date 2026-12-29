@@ -49,6 +49,8 @@ pub enum Phrase {
     Gilded,
     /// the rose done
     Rose,
+    /// a touch struck badly: the gold comes off
+    Lost,
 }
 
 /// The phrases: (semitones above F♯2, beats). F♯2 is 92.5 Hz, low in the bassoon's voice.
@@ -83,6 +85,8 @@ fn notes(p: Phrase) -> &'static [(f32, f32)] {
             (19.0, 0.4),
             (24.0, 1.8),
         ],
+        // down the minor third and the fifth, slowly
+        Phrase::Lost => &[(12.0, 0.6), (10.0, 0.6), (7.0, 0.6), (3.0, 1.8)],
     }
 }
 

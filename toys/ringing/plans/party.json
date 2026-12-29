@@ -1,13 +1,13 @@
 {
- "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band and ring them through the plain hunt, each a little early or late in their own way; the band rings the other five.",
+ "_": "Three people round the table take the 2nd, 5th and 7th ropes from the band, each marked in its own colour, and ring them through the plain hunt, each a little early or late in their own way (the 7th's slipping now and then); the band rings the other five. The bells stood, the touch is shown: the rose and each ringer's tally big, an arc of the garland gilded, the best striker's card gilt.",
  "size": [
   1032,
   1376
  ],
  "ppp": 1,
  "film": {
-  "from": 8.0,
-  "to": 16.0,
+  "from": 40.0,
+  "to": 60.0,
   "every": 0.041666667,
   "fingers": true
  },
@@ -103,7 +103,7 @@
    "dur": 1.2
   },
   {
-   "t": 10.59,
+   "t": 10.72,
    "hold": [
     875.8,
     886.7
@@ -207,7 +207,7 @@
    "dur": 1.2
   },
   {
-   "t": 20.09,
+   "t": 20.22,
    "hold": [
     875.8,
     886.7
@@ -335,7 +335,7 @@
    "dur": 1.2
   },
   {
-   "t": 30.34,
+   "t": 30.47,
    "hold": [
     875.8,
     886.7
@@ -445,6 +445,126 @@
     886.7
    ],
    "dur": 1.2
+  },
+  {
+   "t": 40.77,
+   "hold": [
+    156.2,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 41.57,
+   "hold": [
+    665.0,
+    208.3
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 42.22,
+   "hold": [
+    875.8,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 43.02,
+   "hold": [
+    156.2,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 43.82,
+   "hold": [
+    665.0,
+    208.3
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 44.34,
+   "hold": [
+    875.8,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 45.02,
+   "hold": [
+    156.2,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 45.82,
+   "hold": [
+    665.0,
+    208.3
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 46.34,
+   "hold": [
+    875.8,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 47.27,
+   "hold": [
+    156.2,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 48.07,
+   "hold": [
+    665.0,
+    208.3
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 48.59,
+   "hold": [
+    875.8,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 49.27,
+   "hold": [
+    156.2,
+    886.7
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 50.07,
+   "hold": [
+    665.0,
+    208.3
+   ],
+   "dur": 1.2
+  },
+  {
+   "t": 50.59,
+   "hold": [
+    875.8,
+    886.7
+   ],
+   "dur": 1.2
   }
  ],
  "shots": [
@@ -457,11 +577,11 @@
    "name": "hunting"
   },
   {
-   "t": 54.0,
+   "t": 53.0,
    "name": "stood"
   },
   {
-   "t": 57.0,
+   "t": 54.4,
    "name": "gilded"
   }
  ],
