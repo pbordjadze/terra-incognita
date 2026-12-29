@@ -36,3 +36,35 @@ mound, tail over his head, he copies only their alarm calls."; the switch is "Si
 alone begin again as soon as the winner has sung the song back (the rest was a fixed 3.2 s).
 
 Ready for critic round 2.
+
+## Round 2 (December 29, 2026): ship, no (but close)
+
+Lanes, score and the end of the match fixed; the cards mostly read as pressable, though their rise is small
+and the next card's ring is a thin dotted line. Weakest: cold, it isn't clear how a song becomes the pieces on
+the roll, or which piece you are copying now; no "you are here". Ranked fixes: (1) light up the piece on the
+roll you're copying now, in your colour, matching the ringed card; (2) the tear bigger, across both lanes, with
+a jolt; (3) the next card's ring a solid ring of your thread; (4) fill the ~2 s gap after the winner sings back;
+(5) soften the tear's harsh click. Words: rules line 2 carries two ideas; "Sing from the log" unclear cold.
+The playtest beside it: an idle seat won 43% against the toy's side (a lifted thumb handed the seat back to the
+toy), and no random thumb ever beat it.
+
+What changed:
+1. While one bird copies, the other's half of the roll winds back to the call being copied now and holds it
+   under the arm, backed and ringed in the copier's colour; it steps on a call as he copies. Calls already
+   copied lie face up behind it, the ones still to come face down ahead (face up while the song is three calls
+   or fewer, when the card to press is ringed too), so the song is the pieces, and the lit one is "you are here".
+2. A wrong copy rips the roll across both halves, from the middle out (a ragged dark gap, pale fibres on both
+   lips, a corner folded back each side), and both halves jerk along and pull apart for half a second.
+3. The card to press next is ringed with a solid strip of the player's thread; a card echoing the other bird's
+   call only rises, so one ring means one thing.
+4. The birds alone start their next song as the winner finishes singing the last one back (0.1 s, and the
+   first call in 0.3 to 0.5 s; it was 0.7 s and 0.9 to 1.4 s).
+5. The rip is pink noise through a soft band at 1.3 kHz (it was white at 2.6 kHz), swelling in over 25 ms,
+   with a low thump of the paper under it.
+Words: line 2 is one idea ("Perched on a log he copies other birds' songs; dancing on his mound, tail over his
+head, only their alarm calls."); the switch is "Songs, not alarm calls"; the how-to names the lit piece.
+Playtest: a seat touched in a match stays its finger's (a lifted thumb is silent and loses); an untouched seat
+is a young bird that misremembers often; past five calls the patience shortens to 0.6 s, and a song of 24 goes
+to its last singer, so every round ends with a winner. `duel_tests.rs` plays it out with bots.
+
+This was the last critic round: what Paul sees.
