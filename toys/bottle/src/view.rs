@@ -59,6 +59,10 @@ pub struct View {
     pub f: f64,
     pub size: [f64; 2],
     pub ppp: f64,
+    /// the stand's camera trucked in on the chart: the point of the unmoved picture it centres, and how near
+    /// (1: the whole sea)
+    pub focus: [f64; 2],
+    pub zoom: f64,
 }
 
 impl View {
@@ -82,6 +86,8 @@ impl View {
             up,
             f,
             size: [w, h],
+            focus: [w * 0.5, h * 0.5],
+            zoom: 1.0,
             ppp: if ppp.is_finite() && ppp > 0.0 {
                 ppp
             } else {
@@ -97,10 +103,42 @@ impl View {
         if z < 1.0 {
             return None;
         }
-        Some([
+        let raw = [
             self.size[0] * 0.5 + self.f * dot(q, self.right) / z,
             self.size[1] * 0.5 - self.f * dot(q, self.up) / z,
-        ])
+        ];
+        Some(self.lensed(raw))
+    }
+
+    /// Where a point of the unmoved picture is on screen, the camera trucked in as it is.
+    pub fn lensed(&self, raw: [f64; 2]) -> [f64; 2] {
+        [
+            self.size[0] * 0.5 + (raw[0] - self.focus[0]) * self.zoom,
+            self.size[1] * 0.5 + (raw[1] - self.focus[1]) * self.zoom,
+        ]
+    }
+
+    /// Trucks the camera in on `focus` (a point of the unmoved picture) `zoom` times, kept so the picture still
+    /// fills the screen.
+    pub fn truck(&mut self, focus: [f64; 2], zoom: f64) {
+        let z = if zoom.is_finite() {
+            zoom.clamp(1.0, 3.0)
+        } else {
+            1.0
+        };
+        let (hw, hh) = (self.size[0] * 0.5 / z, self.size[1] * 0.5 / z);
+        let f = |v: f64, lo: f64, hi: f64| {
+            if v.is_finite() {
+                v.clamp(lo, hi)
+            } else {
+                (lo + hi) * 0.5
+            }
+        };
+        self.focus = [
+            f(focus[0], hw, self.size[0] - hw),
+            f(focus[1], hh, self.size[1] - hh),
+        ];
+        self.zoom = z;
     }
 
     /// Where a place is on screen (pixels).
@@ -110,6 +148,10 @@ impl View {
 
     /// The place under a pixel, if it is the sea's or the land's (not the sky's).
     pub fn place(&self, px: [f64; 2]) -> Option<(f64, f64)> {
+        let px = [
+            self.focus[0] + (px[0] - self.size[0] * 0.5) / self.zoom,
+            self.focus[1] + (px[1] - self.size[1] * 0.5) / self.zoom,
+        ];
         let d = [
             self.fwd[0] * self.f + self.right[0] * (px[0] - self.size[0] * 0.5)
                 - self.up[0] * (px[1] - self.size[1] * 0.5),
@@ -175,6 +217,12 @@ mod tests {
         let h = v.horizon();
         assert!(h > 0.0 && h < 2556.0 * 0.3, "{h}");
         assert!(v.place([500.0, h - 10.0]).is_none());
+        // trucked in, a place still comes back from where it is drawn
+        let mut t = v;
+        t.truck([400.0, 1500.0], 2.0);
+        let q = t.px(-60.0, 38.0).unwrap();
+        let (lon, lat) = t.place(q).unwrap();
+        assert!((lon + 60.0).abs() < 1e-6 && (lat - 38.0).abs() < 1e-6);
         // Ireland lies under the horizon, on screen
         let ie = v.px(-9.0, 53.0).unwrap();
         assert!(ie[1] > h && ie[1] < 2556.0 * 0.4, "{ie:?}");

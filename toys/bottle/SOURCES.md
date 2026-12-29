@@ -34,7 +34,7 @@ copied from it. The Bottle loads nothing of its own: the month's currents and th
   Canaries, 21 ; Iceland, 3 ; Norway, 22 ; British Islands, 29 ; France (West), 36 ; Spain (North), 14; Africa
   (West), 7 ; Antilles, 2 3 ; Central America, 1 ; Bermuda, 4 ; open sea, 3 ; various, 5". He threw them
   from his yacht *Hirondelle*. The toy's own bottles are thrown on his 1887 line (from the Azores to the
-  Grand Banks) and off Hatteras, and the note in them is a sketch of a schooner.
+  Grand Banks), and the note in them is a sketch of a schooner.
 - **The coast.** The globe's (`Globe/geo.png`, Natural Earth's coast as a distance field): a three-hour step
   that ends on land ends at the shore, found by halving the step.
 - **The place.** Cape Hatteras (https://en.wikipedia.org/wiki/Cape_Hatteras): "The treacherous waters off
@@ -44,8 +44,9 @@ copied from it. The Bottle loads nothing of its own: the month's currents and th
 
 ## Drawn
 
-- The bottles thrown by the toy itself: one every thirty days from January 1, 2026, at each of the two
-  places, kept two years; they are there so the sea is not empty the first time.
+- The bottles thrown by the toy itself: one every 36 days from January 1, 2026, along Albert I's 1887 line
+  (Hatteras is left to the reader), kept a year (about ten afloat); they are there so the sea is not empty the first time, drawn smaller and
+  greyer than a reader's.
 - The longest a drift is worked out: three years (1,096 days). A bottle that reaches the chart's edge
   (100° W to 20° E, 5° S to 80° N) stops there.
 - The futures shown when you throw: five other seeds of the same eddies, fifty-six days on.

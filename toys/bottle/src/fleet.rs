@@ -1,5 +1,5 @@
-//! The bottles on the sea: the sea's own, thrown by the toy every twelve days for the last three years from where
-//! Albert I threw his floats and off Cape Hatteras, the same for everyone; the reader's own; and a friend's,
+//! The bottles on the sea: the sea's own, thrown by the toy every 36 days for the last year from where
+//! Albert I threw his floats, the same for everyone; the reader's own; and a friend's,
 //! opened from a link. Each is drifted from each of its throws for the real time since (`drift.rs`), a slice at a
 //! time; a newly thrown one shows its next eight weeks as faint ghosts.
 
@@ -7,9 +7,10 @@ use crate::drift::{Drift, End, Rules, Sea, MOST_DAYS};
 use crate::note::{Leg, Note, Stroke};
 
 const DAY: f64 = 86_400.0;
-/// The sea's own bottles: one thrown every this many days, from this day (2026-01-01), for the last `KEEP` days.
-const EVERY: f64 = 30.0;
-const KEEP: f64 = 2.0 * 365.0;
+/// The sea's own bottles: one thrown every this many days, from this day (2026-01-01), for the last `KEEP` days:
+/// about ten afloat at once, enough that the sea is not empty, few enough that a reader's own bottle leads.
+const EVERY: f64 = 36.0;
+const KEEP: f64 = 365.0;
 const FROM: f64 = 1_767_225_600.0;
 /// The reader's own bottles kept on the sea at once.
 const MINE: usize = 5;
@@ -17,12 +18,9 @@ const MINE: usize = 5;
 pub const GHOSTS: usize = 5;
 pub const GHOST_DAYS: f64 = 56.0;
 
-/// Where the sea's own are thrown, in turn: off Cape Hatteras, and along the longest of Albert I's lines of
-/// floats, 1887's, "from the Azores to the Grand Banks of Newfoundland" (the Scottish Geographical Magazine, 1892).
-const SITES: [[(f64, f64); 2]; 2] = [
-    [(-75.0, 35.0), (-74.6, 35.6)],
-    [(-31.2, 39.5), (-50.0, 45.0)],
-];
+/// Where the sea's own are thrown: along the longest of Albert I's lines of floats, 1887's, "from the Azores to
+/// the Grand Banks of Newfoundland" (the Scottish Geographical Magazine, 1892). Hatteras is left to the reader.
+const SITES: [[(f64, f64); 2]; 1] = [[(-31.2, 39.5), (-50.0, 45.0)]];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -241,7 +239,11 @@ impl Fleet {
     pub fn add(&mut self, kind: Kind, note: Note, sea: &Sea) -> Option<usize> {
         let b = Bottle::new(kind, note, sea, self.rules)?;
         if kind == Kind::Friend {
-            self.bottles.retain(|b| b.kind != Kind::Friend);
+            // a reader opening their own link watches their own bottle: it is the friend's now, not two of it
+            let legs = &b.note.legs;
+            self.bottles.retain(|o| {
+                o.kind != Kind::Friend && !(o.kind == Kind::Mine && &o.note.legs == legs)
+            });
         }
         if kind == Kind::Mine {
             let mine: Vec<usize> = (0..self.bottles.len())

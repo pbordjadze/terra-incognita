@@ -14,7 +14,7 @@ pub const TWOS: i64 = 2;
 pub const CYCLE: i64 = 16;
 
 /// The bands each picture painted once is painted in, one a slice of the warm-up.
-const BANDS: usize = 48;
+const BANDS: usize = 64;
 
 const STILL: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
@@ -34,15 +34,17 @@ pub struct Stage {
     size: [u32; 2],
 }
 
-/// The uniform for a view, with the film's numbers and the card.
+/// The uniform for a view, with the film's numbers, the card, the iris, the close view and the camera's truck.
+#[allow(clippy::too_many_arguments)] // each argument is one named vec4 of the uniform
 pub fn uniform(
     view: &View,
     coast: [f32; 4],
     film: [f32; 4],
     card: [f32; 4],
     card2: [f32; 4],
-    inset: [f32; 4],
-    inset2: [f32; 4],
+    iris: [f32; 4],
+    close: [f32; 4],
+    lens: [f32; 4],
 ) -> [f32; FLOATS] {
     let mut u = [0.0f32; FLOATS];
     u[..20].copy_from_slice(&view.uniform());
@@ -50,8 +52,9 @@ pub fn uniform(
     u[24..28].copy_from_slice(&film);
     u[28..32].copy_from_slice(&card);
     u[32..36].copy_from_slice(&card2);
-    u[36..40].copy_from_slice(&inset);
-    u[40..44].copy_from_slice(&inset2);
+    u[36..40].copy_from_slice(&iris);
+    u[40..44].copy_from_slice(&close);
+    u[44..48].copy_from_slice(&lens);
     u
 }
 

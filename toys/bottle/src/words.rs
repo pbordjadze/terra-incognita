@@ -52,6 +52,15 @@ pub fn found(ago_days: f64, drifted_km: f64, ashore_after: Option<f64>) -> Strin
     }
 }
 
+/// The two lines lettered on the chart beside a found bottle: the days since it was thrown and how far the sea
+/// carried it, or how long it floated before it came ashore.
+pub fn label(ago_days: f64, drifted_km: f64, ashore_after: Option<f64>) -> [String; 2] {
+    match ashore_after {
+        Some(a) => ["ashore after".into(), days(a)],
+        None => [days(ago_days), format!("{} km", km(drifted_km))],
+    }
+}
+
 pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
@@ -100,6 +109,10 @@ mod tests {
             "Thrown 31 days ago. The sea has carried it 1,840 km. Tap it to uncork it."
         );
         assert!(found(212.0, 0.0, Some(1.0)).contains("after 1 day."));
+        assert_eq!(
+            label(30.2, 1480.4, None),
+            ["30 days".to_string(), "1,480 km".into()]
+        );
         for e in museum() {
             assert!(e.how.len() <= 160, "{}", e.how);
         }

@@ -1,8 +1,8 @@
 // The camera: each frame the held background (t0), the waves' drawing of the cycle that is due (t1..t4, four
 // drawings to a picture, one in each channel) and the cel of the moment (t5: the bottles, their tracks, the
 // note's ink, drawn in black and white India ink) laid one on another under the lens and shot onto black-and-white
-// stock. A close view (`u.spare0`, its frame; `u.spare1.x` on, `.y` its horizon) is shot as the film's insets
-// are: the picture framed on a grey board, the cel over it alone. The note is a sheet of paper laid over all
+// stock. A close view (`u.spare1.x` on, `.y` its horizon) fills the frame with its own held sky and sea, the cel
+// over it alone; an iris (`u.spare0`) opens and closes on it; the camera can truck in on the chart (`u.spare2`). The note is a sheet of paper laid over all
 // (`u.card`), its own cel of ink over it (t6). The print carries what the film's own surviving prints carry: the
 // gate's weave, the lamp's flicker, grain, dust, and scratches that live a few frames each and wander. `u.film`
 // holds seconds, the frame shot, the waves' drawing and points to a pixel; `u.card2.y` is 0 under Reduce Motion
@@ -14,26 +14,31 @@ fn card_sd(p: vec2<f32>, half_size: vec2<f32>, r: f32) -> f32 {
 }
 
 
-// The board an inset is mounted on, its pale mat and drawn rule, and inside it the close view's held
-// background: a grey wash of sky with crayon dragged across it over a level horizon, the sea a white void.
-fn inset_board(px: vec2<f32>, r: vec4<f32>, horizon: f32, ppp: f32) -> f32 {
-  let p = px - r.xy;
-  let sd = card_sd(p, r.zw, 4.0 * ppp);
-  let board = 0.30 + (fbm(px * 0.004) - 0.5) * 0.06;
-  let mat = 10.0 * ppp;
-  if (sd > mat) { return board; }
-  if (sd > 0.0) {
-    let rule = 1.0 - smoothstep(0.5 * ppp, 1.3 * ppp, abs(sd - 2.5 * ppp));
-    return mix(0.86, 0.35, rule * 0.8);
-  }
-  if (px.y < horizon) {
-    let above = clamp((horizon - px.y) / max(r.w, 1.0), 0.0, 1.0);
-    let streak = fbm(vec2<f32>(px.x * 0.0035 + px.y * 0.002, px.y * 0.03));
-    var s = mix(0.80, 0.55, pow(above, 0.8));
-    s = s + smoothstep(0.5, 0.75, streak) * 0.18 * smoothstep(0.3, 0.6, noise2(px * 0.9));
-    return s;
-  }
-  return 0.90 - (fbm(px * 0.003) - 0.5) * 0.04;
+// The close view's held background, filling the frame as the film's close shots do: a grey wash of sky with
+// crayon dragged across it over a level horizon (`horizon`), and below it the same net of long pen lines the
+// chart's sea is drawn with, seen from a few feet above the water, rolling through the cycle's drawing `k`.
+fn close_sea(px: vec2<f32>, horizon: f32, k: f32, ppp: f32) -> f32 {
+  let h = u.cam.z;
+  let above = clamp((horizon - px.y) / max(horizon, 1.0), 0.0, 1.0);
+  let streak = fbm(vec2<f32>(px.x * 0.0022 + px.y * 0.0015, px.y * 0.012));
+  var s = mix(0.80, 0.52, pow(above, 0.8));
+  s = s + smoothstep(0.5, 0.75, streak) * 0.2 * smoothstep(0.3, 0.6, noise2(px * 0.9));
+  s = s - smoothstep(0.55, 0.8, fbm(vec2<f32>(px.x * 0.0015, px.y * 0.01 + 3.0))) * 0.08;
+  s = mix(s, 0.84, (1.0 - smoothstep(0.0, 18.0 * ppp, horizon - px.y)) * 0.6);
+  // (the sea worked out everywhere, so its derivatives stay in uniform control flow)
+  // the water seen in perspective: depth from the height under the horizon, across from the side
+  let dy = max(px.y - horizon, 0.5);
+  let kk = GAP * (h * 0.6) * (h * 0.6) / (40.0 * ppp);
+  let a = kk / dy;
+  let b = (px.x - u.cam.y * 0.5) * a / (h * 0.6);
+  let near = clamp(dy / (h - horizon), 0.0, 1.0);
+  let pen = mix(0.6, 1.7, near);
+  let ph = k / 16.0;
+  let one = family(b, a, 1.0, ph, k, pen);
+  let two = family(b, a, -1.0, ph + 0.37, k, pen);
+  let line = max(one, two * 0.85);
+  let sea = 0.90 - (fbm(px * 0.003) - 0.5) * 0.04 - 0.05 * (1.0 - near);
+  return select(mix(sea, 0.22, line * 0.85), s, px.y < horizon);
 }
 
 // The note's sheet: laid paper's grey-white on the film's stock, its fibres and a foxed spot or two, its torn
@@ -96,7 +101,12 @@ fn scratches(px: vec2<f32>, frame: f32, ppp: f32, g0: f32, motion: f32) -> f32 {
             + vec2<f32>(0.0, sin(u.film.x * 0.7) * 0.8 * ppp * motion);
   let px = i.uv * u.cam.yz + weave;
   let uv = px / u.cam.yz;
-  var g = textureSampleLevel(t0, samp, uv, 0.0).r;
+  // the stand's camera trucked in on the held artwork (`u.spare2`: the point it centres, how near): the
+  // background and the waves' drawings magnified, the cels inked for the nearer camera already
+  let lens = u.spare2;
+  let zoom = max(lens.z, 1.0);
+  let art = (lens.xy + (px - u.cam.yz * 0.5) / zoom) / u.cam.yz;
+  var g = textureSampleLevel(t0, samp, art, 0.0).r;
   // the sea's cel: the bottles and their tracks (premultiplied)
   var cel = textureSampleLevel(t5, samp, uv, 0.0);
   // the waves' drawing due now
@@ -104,18 +114,16 @@ fn scratches(px: vec2<f32>, frame: f32, ppp: f32, g0: f32, motion: f32) -> f32 {
   let sheet = floor(k / 4.0);
   let ch = i32(k - sheet * 4.0);
   var w = vec4<f32>(0.0);
-  if (sheet < 0.5) { w = textureSampleLevel(t1, samp, uv, 0.0); }
-  else if (sheet < 1.5) { w = textureSampleLevel(t2, samp, uv, 0.0); }
-  else if (sheet < 2.5) { w = textureSampleLevel(t3, samp, uv, 0.0); }
-  else { w = textureSampleLevel(t4, samp, uv, 0.0); }
+  if (sheet < 0.5) { w = textureSampleLevel(t1, samp, art, 0.0); }
+  else if (sheet < 1.5) { w = textureSampleLevel(t2, samp, art, 0.0); }
+  else if (sheet < 2.5) { w = textureSampleLevel(t3, samp, art, 0.0); }
+  else { w = textureSampleLevel(t4, samp, art, 0.0); }
   let line = w[ch];
-  g = mix(g, 0.30, line * 0.8);
-  // a close view, as the film's own insets: a picture framed on a grey board, the cel shot over it alone
-  let inset = u.spare0;
+  // magnified by the truck the pen's lines would thicken: they are laid lighter, as a nearer drawing's would be
+  g = mix(g, 0.30, line * 0.8 / sqrt(zoom));
+  // a close view filling the frame: its own held background, the cel shot over it
   if (u.spare1.x > 0.5) {
-    g = inset_board(px, inset, u.spare1.y, ppp);
-    // the close view's cel shows only inside its frame
-    cel = cel * (1.0 - smoothstep(-1.0, 0.5, card_sd(px - inset.xy, inset.zw, 4.0 * ppp)));
+    g = close_sea(px, u.spare1.y, k, ppp);
   }
   g = cel.r + (1.0 - cel.a) * g;
   // the note: a sheet of paper unrolled, its edge torn, the creases of the roll across it, its shadow on the sea
@@ -126,9 +134,15 @@ fn scratches(px: vec2<f32>, frame: f32, ppp: f32, g0: f32, motion: f32) -> f32 {
   // the note's cel over the paper (premultiplied)
   let note = textureSampleLevel(t6, samp, uv, 0.0);
   g = note.r + (1.0 - note.a) * g;
+  // the iris (`u.spare0`: its centre, radius, on), as silent films open on and close down to what matters
+  if (u.spare0.w > 0.5) {
+    let r = u.spare0.z;
+    let soft = max(r * 0.08, 6.0 * ppp);
+    g = mix(g, 0.03, smoothstep(r - soft, r, length(px - u.spare0.xy)));
+  }
   // the print: a little contrast, the lamp's flicker, the grain, the lens's fall-off
   g = clamp((g - 0.5) * 1.12 + 0.5, 0.0, 1.0);
-  let flick = 1.0 + (hash2(vec2<f32>(frame, 9.0)) - 0.5) * 0.07 * motion;
+  let flick = 1.0 + (hash2(vec2<f32>(frame, 9.0)) - 0.5) * 0.05 * motion;
   let gp = floor(i.uv * u.cam.yz / max(1.2 * ppp, 1.0));
   let grain = (hash2(gp + vec2<f32>(frame * 1.37, frame * 0.71)) - 0.5) * 0.11
             + (noise2(gp * 0.5 + frame) - 0.5) * 0.06;

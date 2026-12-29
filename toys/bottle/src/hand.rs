@@ -66,6 +66,9 @@ impl Bottle {
             lat: at.1,
             t: self.now,
         });
+        // the bottle kept here is the one the link carries, its place and time rounded as the link rounds them,
+        // so its eddies (seeded by both) take it the same way on the friend's phone as on this one
+        let note = Note::read(&note.bytes(), self.now).unwrap_or(note);
         if let Some(i) = from {
             self.fleet.remove(i);
         }

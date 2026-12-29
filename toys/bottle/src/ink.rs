@@ -15,7 +15,7 @@ pub const WHITE: [f32; 4] = [0.95, 0.95, 0.95, 1.0];
 /// How big a bottle is drawn at a place (pixels from cork to base).
 pub fn size_at(view: &View, near: f64, lon: f64, lat: f64) -> f32 {
     let k = (near / view.depth(lon, lat)).powf(0.7).clamp(0.22, 1.35);
-    (17.0 * view.ppp * k) as f32
+    (17.0 * view.ppp * k * view.zoom.powf(0.8)) as f32
 }
 
 /// A bottle at `p` (pixels), `len` long, at `angle` (radians from upright); `glint` its white highlight's
@@ -89,8 +89,19 @@ fn track(
     let n = d.track.len();
     let end = ((n as f64 - 1.0) * upto.clamp(0.0, 1.0)).floor() as usize;
     let mut last: Option<[f32; 2]> = None;
+    // a chart's track: the days' points joined by a curve in the pen's line, a little heavier and lighter by turns
+    let mut run: Vec<[f32; 2]> = Vec::new();
+    let nib = crate::curve::Nib {
+        weight: width,
+        ink,
+        soft: 0.7,
+        boil: 0.0,
+    };
+    let mut work = Vec::new();
     for (i, q) in d.track.iter().enumerate().take(end + 1).skip(from_day) {
         let Some(p) = view.px(q[0] as f64, q[1] as f64) else {
+            crate::curve::ink(pt, &run, nib, f32::MAX, 7, 0, &[], &mut work);
+            run.clear();
             last = None;
             continue;
         };
@@ -114,9 +125,6 @@ fn track(
         }
         if let Some(a) = last {
             if chart {
-                // the pen's line, a little heavier and lighter by turns
-                let w = width * (0.8 + 0.35 * ((i as f32) * 0.9).sin().abs());
-                pt.line(a, p, w, 0.7, ink);
                 if i % 7 == 0 {
                     let (dx, dy) = (p[0] - a[0], p[1] - a[1]);
                     let l = (dx * dx + dy * dy).sqrt().max(1e-3);
@@ -134,8 +142,12 @@ fn track(
                 pt.line(a, p, width, 0.7, ink);
             }
         }
+        if chart {
+            run.push(p);
+        }
         last = Some(p);
     }
+    crate::curve::ink(pt, &run, nib, f32::MAX, 7, 0, &[], &mut work);
 }
 
 /// Everything on the sea for this drawing.
@@ -173,7 +185,7 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
                 0
             };
             let alpha = if own {
-                0.35
+                0.25
             } else {
                 0.8 - 0.06 * (b.legs.len() - 1 - k) as f32
             };
@@ -197,34 +209,7 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
         if Some(i) == s.held {
             continue;
         }
-        let (lon, lat) = if reveal < 1.0 {
-            let d = b.last();
-            let j = ((d.track.len() as f64 - 1.0) * reveal).floor() as usize;
-            let q = d.track[j.min(d.track.len() - 1)];
-            (q[0] as f64, q[1] as f64)
-        } else {
-            b.at(s.now)
-        };
-        let Some(p) = s.view.px(lon, lat) else {
-            continue;
-        };
-        let len = size_at(s.view, s.near, lon, lat);
-        let t = s.t as f32 + b.bob as f32;
-        let ashore = b.ashore() && reveal >= 1.0;
-        let (angle, lift) = if ashore {
-            (1.45, 0.0)
-        } else {
-            (0.32 * (2.1 * t).sin(), len * 0.08 * (1.3 * t).sin())
-        };
-        let p = [p[0] as f32, p[1] as f32 - len * 0.2 + lift];
-        if !ashore {
-            ripple(pt, p, len, t * 1.7, if own { 0.55 } else { 0.85 });
-        }
-        let glint = if own { 0.5 } else { 0.95 };
-        bottle(pt, p, len, angle, BLACK, glint);
-        if b.kind == Kind::Friend && s.ringed > 0.01 && reveal >= 1.0 {
-            ring(pt, p, len * 1.6, ppp, s.ringed);
-        }
+        afloat(pt, s, b, reveal);
     }
     ghosts(pt, s);
     if let Some(w) = s.waiting {
@@ -235,6 +220,48 @@ pub fn sea(pt: &mut Painter, s: &Sea) {
         let p = [p[0], p[1] - len * 0.2 + lift];
         ripple(pt, p, len, t * 1.7, 0.9);
         bottle(pt, p, len, 0.45 * (2.3 * t).sin(), BLACK, 0.95);
+    }
+}
+
+/// One bottle where it is now (or as far along its track as it has drawn itself), rocking on the swell or lying
+/// ashore; the friend's ringed.
+fn afloat(pt: &mut Painter, s: &Sea, b: &crate::fleet::Bottle, reveal: f64) {
+    let ppp = s.view.ppp as f32;
+    let own = matches!(b.kind, Kind::Own(_));
+    let (lon, lat) = if reveal < 1.0 {
+        let d = b.last();
+        let j = ((d.track.len() as f64 - 1.0) * reveal).floor() as usize;
+        let q = d.track[j.min(d.track.len() - 1)];
+        (q[0] as f64, q[1] as f64)
+    } else {
+        b.at(s.now)
+    };
+    let Some(p) = s.view.px(lon, lat) else {
+        return;
+    };
+    // the sea's own set back: smaller and greyer, so a reader's bottle and its path lead
+    let len = size_at(s.view, s.near, lon, lat) * if own { 0.78 } else { 1.0 };
+    let t = s.t as f32 + b.bob as f32;
+    let ashore = b.ashore() && reveal >= 1.0;
+    let (angle, lift) = if ashore {
+        (1.45, 0.0)
+    } else {
+        // trucked in, the same rocking covers more of the screen: it is kept to the same few pixels
+        let calm = (1.0 / s.view.zoom as f32).powi(2);
+        (
+            0.32 * calm * (2.1 * t).sin(),
+            len * 0.08 * calm * (1.3 * t).sin(),
+        )
+    };
+    let p = [p[0] as f32, p[1] as f32 - len * 0.2 + lift];
+    if !ashore {
+        ripple(pt, p, len, t * 1.7, if own { 0.4 } else { 0.85 });
+    }
+    let glint = if own { 0.35 } else { 0.95 };
+    let body = if own { [0.3, 0.3, 0.3, 0.85] } else { BLACK };
+    bottle(pt, p, len, angle, body, glint);
+    if b.kind == Kind::Friend && s.ringed > 0.01 && reveal >= 1.0 {
+        ring(pt, p, len * 1.6, ppp, s.ringed);
     }
 }
 

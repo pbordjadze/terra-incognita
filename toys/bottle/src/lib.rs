@@ -12,10 +12,13 @@
 //! twos at sixteen frames a second onto black-and-white film with its grain and weave (`camera.wgsl`).
 
 mod closeup;
+mod curve;
 pub mod drift;
 pub mod fleet;
+mod glass;
 mod hand;
 pub mod ink;
+mod letters;
 pub mod note;
 pub mod pass;
 mod pen;
@@ -40,12 +43,16 @@ use view::View;
 
 /// Terra's light: off Cape Hatteras, where the Gulf Stream leaves the coast (lon, lat).
 pub const PLACE: (f64, f64) = (-75.5, 35.25);
-/// Where a throw off Hatteras goes in, a little out to sea, and where the bottle waits to be taken up.
+/// Where a throw off Hatteras goes in, a little out to sea, and where the bottle waits to be taken up: in the
+/// Gulf Stream's core as the climatology has it (about 1 m/s there, at 35.25 to 35.75 N, 74.75 to 74.25 W).
 const OFF_HATTERAS: (f64, f64) = (-74.7, 35.4);
-pub(crate) const HATTERAS_TAP: (f64, f64) = (OFF_HATTERAS.0 + 0.3, OFF_HATTERAS.1 - 0.4);
-/// A friend's bottle found: the close view of it riding the swells (seconds), then its track drawing itself.
-pub(crate) const CLOSE: f64 = 5.0;
+pub(crate) const HATTERAS_TAP: (f64, f64) = (-74.55, 35.45);
+/// A friend's bottle found: the close view of it riding the swells (seconds), then its track drawing itself,
+/// then the chart held on it before the camera trucks back out to the whole sea.
+pub(crate) const CLOSE: f64 = 5.5;
 pub(crate) const TRACK: f64 = 3.5;
+pub(crate) const HOLD: f64 = 14.0;
+pub(crate) const OUT: f64 = 3.0;
 
 const RULES: [&str; 3] = [
     "The currents carry them",
@@ -116,6 +123,10 @@ pub struct Bottle {
     reveal: Option<f64>,
     /// the words, and from when until when they show
     notice: Option<(String, f64, f64)>,
+    /// the chart's framing of a friend's bottle's journey (the unmoved picture's point and how near), and its
+    /// label's two lines
+    framing: Option<([f64; 2], f64)>,
+    label: [String; 2],
     told: bool,
     rerun: bool,
     motion: bool,
@@ -184,8 +195,8 @@ impl Bottle {
 
     /// A point of open sea near (lon, lat) that no bottle answers a tap at, on a widening ring.
     fn open_sea(&self, lon: f64, lat: f64) -> Option<[f64; 2]> {
-        for k in 0..24 {
-            let (r, a) = (0.5 * (k / 6) as f64, k as f64 * 1.047 + 0.5);
+        for k in 0..36 {
+            let (r, a) = (0.2 * (k / 6) as f64, k as f64 * 1.047 + 0.5);
             let (x, y) = (lon + r * a.cos(), lat + r * a.sin());
             let land = self.sea.as_ref().is_some_and(|s| s.is_land(x, y));
             match self.view.px(x, y) {
@@ -277,6 +288,12 @@ impl Bottle {
             );
             let shown = self.t + CLOSE + TRACK;
             self.notice = Some((line, shown, shown + 8.0));
+            self.label = words::label(
+                (self.now - d.t0) / 86_400.0,
+                drift::km(d.start, b.at(self.now)),
+                b.ashore().then(|| d.days()),
+            );
+            self.framing = Some(framing(&self.view, d, b.at(self.now)));
             self.reveal = Some(self.t);
             // the glass, knocking as it comes up out of the swell
             self.sound.hit(Hit::Bell, 1174.66, 0.3);
@@ -305,6 +322,43 @@ impl Bottle {
             })
         });
     }
+}
+
+/// The chart framed on a journey: the middle of its track (the unmoved picture's pixels) and how near the camera
+/// comes so the whole of it, the throw to today, fills the screen with room for the label.
+fn framing(view: &View, d: &drift::Drift, now: (f64, f64)) -> ([f64; 2], f64) {
+    let mut v = *view;
+    v.truck([v.size[0] * 0.5, v.size[1] * 0.5], 1.0);
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    let mut grow = |p: [f64; 2]| {
+        for k in 0..2 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+    };
+    for q in d
+        .track
+        .iter()
+        .chain(std::iter::once(&[now.0 as f32, now.1 as f32]))
+    {
+        if let Some(p) = v.px(q[0] as f64, q[1] as f64) {
+            grow(p);
+        }
+    }
+    if lo[0] > hi[0] {
+        return ([v.size[0] * 0.5, v.size[1] * 0.5], 1.0);
+    }
+    let span = [(hi[0] - lo[0]).max(1.0), (hi[1] - lo[1]).max(1.0)];
+    let zoom = (v.size[0] * 0.62 / span[0])
+        .min(v.size[1] * 0.42 / span[1])
+        .clamp(1.0, 2.2);
+    (
+        [
+            (lo[0] + hi[0]) * 0.5,
+            (lo[1] + hi[1]) * 0.5 + v.size[1] * 0.04 / zoom,
+        ],
+        zoom,
+    )
 }
 
 /// A point on the paper's note: higher up the paper, higher up the keys.
@@ -341,6 +395,8 @@ impl Toy for Bottle {
             ghost_t: -100.0,
             reveal: None,
             notice: None,
+            framing: None,
+            label: Default::default(),
             told: false,
             rerun: false,
             motion: !ctx.reduce_motion,
@@ -426,6 +482,7 @@ impl Toy for Bottle {
             }
         }
         self.tell();
+        self.frame_chart();
         self.pen(dt as f32);
         if let Some(o) = &self.out {
             if o.closing.is_some_and(|c| t - c > 0.35) {

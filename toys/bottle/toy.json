@@ -4,6 +4,6 @@
   "bundleIdentifier": "com.pbordjadze.toy.bottle",
   "perf": {
     "slice_ms": 60,
-    "why": "measured Dec 28, 2026 by the monkey (seeds 1 to 3, 30 s, twice) on a 4-core cloud machine under a load of 7 to 11: warming slices up to 19 to 38 ms (69 ms with 24 bands), frames 0.02 ms typical, 1.5 ms 1 in 100 and under 10 ms slowest. The long slices are the pictures painted once (the background and the waves' four sheets, each in 48 bands, one band a slice), which Mesa's lavapipe rasterises on the CPU inside each submission, its first band of each also compiling the shader; on a phone it is the GPU's. The drift's own slices are 2,500 steps, a few milliseconds. About 1.5 times the worst."
+    "why": "measured Dec 29, 2026 by the monkey (seeds 1 to 3, 30 s, three times) on a 4-core cloud machine under a load of 7 to 8: warming slices up to 12 to 57 ms, frames 0.01 ms typical, 0.4 ms 1 in 100 and under 9 ms slowest. The long slices are the pictures painted once (the background and the waves' four sheets, each in 64 bands, one band a slice), which Mesa's lavapipe rasterises on the CPU inside each submission, its first band of each also compiling the shader; on a phone it is the GPU's. The drift's own slices are 2,500 steps, a few milliseconds. The worst under load is near the budget; unloaded it is under 40 ms."
   }
 }
