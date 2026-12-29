@@ -1,4 +1,1 @@
-{"_": "Left alone, the computer plays a whole 9 by 9 game against itself; after two passes the dead stones go to the lids, the prisoners are filled into the territory, the points are marked and the winner's seal is pressed by their bowl, with the clappers; then a new game begins.", "size": [1179, 2556], "ppp": 3, "seconds": 160, "fps": 10,
- "events": [],
- "film": {"from": 140, "to": 160, "every": 0.1},
- "shots": [130, 145, 148, 151, 154, 159], "audio": true}
+{"_": "Left alone, the computer plays a whole 9 by 9 game against itself; after two passes the dead stones go to the lids, the prisoners are filled into the territory, the points are marked and the winner's seal is pressed by their bowl, with the clappers; then a new game begins.", "size": [1179, 2556], "ppp": 3, "seconds": 300, "fps": 10, "events": [], "film": {"from": 280, "to": 300, "every": 0.1}, "shots": [270, 284, 287, 290, 293, 296], "audio": true}

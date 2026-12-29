@@ -109,13 +109,26 @@ impl Engine {
         game.move_at(pick)
     }
 
-    /// Whether playing at `p` only fills a point the playouts already give to one side, once the other
-    /// side has passed (before that, a move there may be the answer to an invasion).
+    /// Whether playing at `p` only fills a point the playouts already give to one side, late in the game.
+    /// Before the other side has passed, only far from its last move and surer still (a move near it may
+    /// be the answer to an invasion).
     fn settled(&self, b: &Board, p: u16) -> bool {
         let size = b.size() * b.size();
-        if b.passes == 0 || b.empties().len() * 10 > size * 4 {
+        if b.empties().len() * 10 > size * 4 {
             return false;
         }
+        let sure = if b.passes > 0 {
+            0.93
+        } else {
+            let near = b.last.is_some_and(|q| {
+                let ((x, y), (u, v)) = (b.xy(p), b.xy(q));
+                x.abs_diff(u) + y.abs_diff(v) <= 3
+            });
+            if near {
+                return false;
+            }
+            0.97
+        };
         let me = b.to_play;
         // a capture or a save is never "settled"
         for q in b.around(p) {
@@ -130,7 +143,7 @@ impl Engine {
         );
         let all = (bl + wh).max(1) as f32;
         let mine = if me == Color::Black { bl } else { wh } as f32 / all;
-        mine > 0.93 || mine < 0.07
+        mine > sure || mine < 1.0 - sure
     }
 }
 
