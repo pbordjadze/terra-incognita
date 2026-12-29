@@ -1,0 +1,23 @@
+[package]
+name = "ringingrocks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Ringing Rocks (a working title): the boulder field at Ringing Rocks Park, Upper Black Eddy, Pennsylvania, where some diabase boulders ring like bells under a hammer and most go thud. Shot as W. K. L. Dickson shot the first film with recorded sound, for Edison's Kinetoscope (the Black Maria, West Orange, New Jersey, 1894-95)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "ringingrocks-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

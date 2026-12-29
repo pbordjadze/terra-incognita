@@ -1,0 +1,6 @@
+{ "_": "A finger strikes a dead rock (thud, dust), then a ringer twice (it rings and shivers, chips fly, a bruise stays), then runs the hammer across the field and holds a rock to quiet it.", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 40, "events": [
+  {"t": 1.0, "tap": "thud"}, {"t": 2.0, "tap": "ringer"}, {"t": 3.2, "tap": "ringer"},
+  {"t": 4.5, "drag": [[100, 640], [300, 560], [200, 480]], "for": 1.0},
+  {"t": 6.5, "hold": "ringer", "for": 1.5}],
+  "film": { "from": 0.0, "to": 9.0, "every": 0.025, "fingers": true },
+  "shots": [0.9, 1.05, 2.05, 2.3, 3.3, 5.0, 7.5], "audio": true }
