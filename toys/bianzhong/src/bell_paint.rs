@@ -132,7 +132,15 @@ impl Body {
         for k in 0..rows {
             let v = (k as f64 + 0.5) / rows as f64;
             let r = self.h / rows as f64 * 0.78;
-            let c = tint(RED, (self.i * 97 + k) as u32, 0.22, 1.0);
+            // a ringing bell's red lightens toward the yellow as hard as it rings, and darkens back as it dies
+            let e = (self.energy * 0.45).min(0.45);
+            let warm = [
+                RED[0] + (YELLOW[0] - RED[0]) * e,
+                RED[1] + (YELLOW[1] - RED[1]) * e,
+                RED[2] + (YELLOW[2] - RED[2]) * e,
+                1.0,
+            ];
+            let c = tint(warm, (self.i * 97 + k) as u32, 0.22, 1.0);
             if v <= mid {
                 self.line(pa, self.at(-0.98, v), self.at(0.98, v), r, c);
             } else {

@@ -317,6 +317,20 @@ impl Toy for Bianzhong {
                     // the floor: a stroke on the drum
                     self.sound.now(What::Drum { force: 0.7 });
                     self.drum = 1.0;
+                    let [w, h] = self.rack.size;
+                    let c = [w * 0.5, h - (h * 0.06).clamp(14.0, 60.0)];
+                    if self.curls.len() >= CURLS {
+                        self.curls.remove(0);
+                    }
+                    for (k, dir) in [-2.4f64, -0.7].into_iter().enumerate() {
+                        self.curls.push(Curl {
+                            p: [c[0] + (k as f64 - 0.5) * w * 0.08, c[1] - h * 0.02],
+                            born: t,
+                            dir,
+                            size: w * 0.09,
+                            yellow: true,
+                        });
+                    }
                     ctx.haptic();
                 }
                 self.fingers.push(Finger {
