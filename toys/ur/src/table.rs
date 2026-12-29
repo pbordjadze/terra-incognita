@@ -46,6 +46,12 @@ pub enum Phase {
     Throw { since: f64 },
     /// The dice in a hand.
     Held { finger: u64 },
+    /// The toy's hand picking the dice up and flicking them toward the board, as a person would.
+    Toss {
+        since: f64,
+        from: [f64; 2],
+        to: [f64; 2],
+    },
     /// The dice tumbling.
     Rolling,
     /// The throw read; waiting for a move.
@@ -80,18 +86,34 @@ pub struct Table {
     /// The last move's result, for the phase after it.
     last: Done,
     seed: u64,
-    /// Seconds each side's frieze has been rolling (it rolls on their turn).
-    pub rolled: [f64; 2],
+    /// The two seals: how far each has rolled out its strip, lifted and turning on its side's turn.
+    pub seals: Seals,
     /// A piece in a person's hand (side, id): left where the hand has it.
     pub dragged: Option<(usize, usize)>,
 }
 
-/// Seconds the toy waits before it throws, before it moves, and a hop of a piece.
-const THROW_WAIT: f64 = 0.75;
-const MOVE_WAIT: f64 = 0.55;
-const HOP: f64 = 0.16;
-const CARRY: f64 = 0.55;
-const PASS_WAIT: f64 = 1.1;
+/// Seconds the toy waits before it throws and before it moves, a person's and the toy's slide (squares a
+/// second), the dice carried over, a throw that moves nothing shown, and the toy's flick.
+const THROW_WAIT: f64 = 0.15;
+const MOVE_WAIT: f64 = 0.2;
+const SLIDE: f64 = 7.5;
+const CARRY: f64 = 0.3;
+const PASS_WAIT: f64 = 0.75;
+const TOSS: f64 = 0.28;
+
+/// Each player's seal and their end of the table: how far the seal has rolled (points), how far it has
+/// turned in the hand on its own (points of its round), how high it is held (0 lying, 1 lifted), the light on
+/// that end (0 to 1), and the toy's tag there (0 gone, 1 sitting).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Seals {
+    pub roll: [f64; 2],
+    pub spin: [f64; 2],
+    pub lift: [f64; 2],
+    pub lit: [f64; 2],
+    pub tag: [f64; 2],
+    /// The winner's strip, its seven figures done, fired hard and red as a record is (0 wet, 1 fired).
+    pub fired: [f64; 2],
+}
 
 impl Table {
     pub fn new(l: &Layout, rules: Rules, seed: u64) -> Table {
@@ -108,7 +130,10 @@ impl Table {
             cues: Vec::with_capacity(32),
             last: Done::default(),
             seed: seed | 1,
-            rolled: [0.0, 0.0],
+            seals: Seals {
+                tag: [1.0, 1.0],
+                ..Seals::default()
+            },
             dragged: None,
         };
         t.dice.walls = l.dice_ground(0);
@@ -220,12 +245,14 @@ impl Table {
                 self.pieces.p[other][o].sq = 0;
             }
         }
+        let speed = SLIDE;
         self.travel = Some(Travel {
             side,
             id,
             path,
             t: 0.0,
-            hop: HOP,
+            speed,
+            square: l.s,
             reached: 0,
         });
         self.phase = Phase::Moving;
@@ -242,15 +269,14 @@ impl Table {
         held[1] = self.pending_capture.map(|o| (1 - self.turn_of_mover(), o));
         self.pieces.ease(l, dt, &held);
         let side = self.turn();
-        if !self.game.over() && !matches!(self.phase, Phase::Over { .. }) {
-            self.rolled[side] += dt;
-        }
+        self.seals_on(l, dt);
         match self.phase.clone() {
             Phase::Throw { since } => {
                 if !self.human[side] && t - since > THROW_WAIT {
-                    self.toss(l, side);
+                    self.pick_up(l, side, t);
                 }
             }
+            Phase::Toss { since, from, to } => self.tossing(l, t, since, from, to),
             Phase::Rolling => {
                 if self.dice.resting() {
                     self.read_dice(t, side);
@@ -294,12 +320,88 @@ impl Table {
         }
     }
 
-    /// The toy's own throw for `side`: a flick toward the middle, a little to either hand.
-    fn toss(&mut self, l: &Layout, side: usize) {
-        let a = std::f64::consts::FRAC_PI_2 + (self.rand() - 0.5) * 1.6;
-        let s = 900.0 + 700.0 * self.rand();
+    /// The toy's hand picks `side`'s dice up to flick them: toward the board, a little to either hand.
+    fn pick_up(&mut self, l: &Layout, side: usize, t: f64) {
+        let from = l.dice_rest(side);
+        let a = (self.rand() - 0.5) * 1.4;
+        let reach = l.s * 0.55;
         let dir = if side == 0 { 1.0 } else { -1.0 };
-        self.throw(l, [a.cos() * s, a.sin() * s * dir]);
+        let to = [
+            from[0] + a.sin() * reach * 1.4,
+            from[1] + a.cos() * reach * dir,
+        ];
+        self.phase = Phase::Toss { since: t, from, to };
+        self.cue(Cue::Rattle);
+    }
+
+    /// The toy's hand carrying the dice along its flick, and letting go at its end.
+    fn tossing(&mut self, l: &Layout, t: f64, since: f64, from: [f64; 2], to: [f64; 2]) {
+        let k = ((t - since) / TOSS).clamp(0.0, 1.0);
+        let e = k * k;
+        let at = [
+            from[0] + (to[0] - from[0]) * e,
+            from[1] + (to[1] - from[1]) * e,
+        ];
+        self.dice.hold(at, l.s * 0.6 * (k * 2.0).min(1.0), t);
+        if k >= 1.0 {
+            let fast = 2.6 + 1.6 * self.rand();
+            let v = [
+                (to[0] - from[0]) / TOSS * fast,
+                (to[1] - from[1]) / TOSS * fast,
+            ];
+            self.throw(l, v);
+        }
+    }
+
+    /// The seals and the ends of the table follow the play: the side to throw lifts its seal and turns it
+    /// in the hand, its end lit; a piece borne off rolls the seal one figure on; the game won, the winner's
+    /// seal is held up and its end stays lit.
+    fn seals_on(&mut self, l: &Layout, dt: f64) {
+        let k = 1.0 - (-dt * 5.0).exp();
+        let side = self.turn();
+        let over = self.game.over() || matches!(self.phase, Phase::Over { .. });
+        let winner = self.game.pos.winner().map(|w| w as usize);
+        let pitch = l.pitch();
+        for p in 0..2 {
+            let up = if over { winner == Some(p) } else { p == side };
+            let want_lift = if up { 1.0 } else { 0.0 };
+            let sl = &mut self.seals;
+            sl.lift[p] += (want_lift - sl.lift[p]) * k;
+            sl.lit[p] += (want_lift - sl.lit[p]) * k * 0.8;
+            let fire = if over && winner == Some(p) && sl.roll[p] > pitch * 6.9 {
+                1.0
+            } else {
+                0.0
+            };
+            sl.fired[p] += (fire - sl.fired[p]) * (1.0 - (-dt * 1.6).exp());
+            let tag = if self.human[p] { 0.0 } else { 1.0 };
+            sl.tag[p] += (tag - sl.tag[p]) * k;
+            // rolled on at a hand's pace, one figure for each piece home (or back, the clay smoothed)
+            let flying = self
+                .travel
+                .as_ref()
+                .is_some_and(|tr| tr.side == p && self.pieces.p[p][tr.id].sq == HOME);
+            let want = (self.game.pos.home[p] as f64 - f64::from(u8::from(flying))) * pitch;
+            let d = want - sl.roll[p];
+            let pace = pitch * 2.2 * dt;
+            sl.roll[p] += d.clamp(-pace * 6.0, pace);
+            if d.abs() > 0.5 {
+                sl.spin[p] = 0.0;
+            } else if up {
+                sl.spin[p] += pitch * 1.2 * dt;
+            }
+            for x in [
+                &mut sl.roll[p],
+                &mut sl.spin[p],
+                &mut sl.lift[p],
+                &mut sl.lit[p],
+                &mut sl.tag[p],
+            ] {
+                if !x.is_finite() {
+                    *x = 0.0;
+                }
+            }
+        }
     }
 
     /// The dice have come to rest: the throw is read, and the side moves or passes.
@@ -363,6 +465,9 @@ impl Table {
             let d = &mut self.dice.d[i];
             d.at[0] = from[i][0] + (to[i][0] - from[i][0]) * e;
             d.at[1] = from[i][1] + (to[i][1] - from[i][1]) * e;
+            // carried up over the board in a hand, and set down
+            d.settle_on_floor();
+            d.at[2] += (k * std::f64::consts::PI).sin() * l.s * 0.9;
             d.resting = true;
         }
         if k >= 1.0 {
@@ -405,7 +510,7 @@ impl Table {
         tr.t += dt;
         let (at, up) = tr.now();
         let (side, id) = (tr.side, tr.id);
-        let hop = (tr.t / tr.hop).floor() as usize;
+        let hop = tr.passed();
         let n = tr.path.len();
         let mut stepped = Vec::new();
         while tr.reached < hop.min(n - 1) {
@@ -415,7 +520,7 @@ impl Table {
         let done = tr.done();
         let pc = &mut self.pieces.p[side][id];
         pc.at = at;
-        pc.lift = up * l.s * 0.35 + if done { 0.0 } else { l.s * 0.08 };
+        pc.lift = up * l.s * 0.3 + if done { 0.0 } else { l.s * 0.06 };
         let to = pc.sq;
         let from = to as i64 - (n as i64 - 1);
         for k in stepped {
@@ -484,7 +589,7 @@ impl Table {
             self.phase = Phase::Moving;
         }
         match self.phase {
-            Phase::Rolling | Phase::Held { .. } => {
+            Phase::Rolling | Phase::Held { .. } | Phase::Toss { .. } => {
                 self.dice.gather(l.dice_rest(side), 0.0);
                 self.phase = Phase::Throw { since: 0.0 };
             }
@@ -532,5 +637,9 @@ mod tests {
             assert!(t - last.1 < 20.0, "stuck in {:?} at {t}", tb.phase);
         }
         assert!(tb.game.over(), "{t} {:?}", tb.phase);
+        // brisk: a throw every two seconds or so, a game in a few minutes
+        let throws = tb.game.record.len() as f64;
+        eprintln!("a game of {throws} throws in {t:.0} s");
+        assert!(t / throws < 2.6, "{} s a throw", t / throws);
     }
 }

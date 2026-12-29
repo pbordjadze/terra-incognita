@@ -134,7 +134,7 @@ impl Die {
     }
 
     /// Lowers it so its lowest corner touches the floor.
-    fn settle_on_floor(&mut self) {
+    pub fn settle_on_floor(&mut self) {
         let low = self
             .world()
             .iter()

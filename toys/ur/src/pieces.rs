@@ -1,6 +1,6 @@
 //! The fourteen pieces as things on the table: each one's place in the game (waiting, on a route square,
 //! borne off), where it is drawn now, how high it is lifted, and its way across the board when it moves
-//! (a hop a square, as a hand moves a piece along a route, so a move can be counted).
+//! (slid through each square, as a hand pushes a piece along a route, so a move can be counted).
 
 use crate::game::{Pos, HOME, PIECES};
 use crate::layout::Layout;
@@ -19,7 +19,8 @@ pub struct Piece {
     pub glow: f64,
 }
 
-/// A piece on its way: hops from square to square, then a set down.
+/// A piece on its way: slid along the route through every square's middle, eased off and set down, the
+/// way a hand pushes a piece along the board so the squares can be counted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Travel {
     pub side: usize,
@@ -27,32 +28,69 @@ pub struct Travel {
     pub path: Vec<[f64; 2]>,
     /// Seconds in.
     pub t: f64,
-    /// Seconds a hop.
-    pub hop: f64,
-    /// The hop last reached (for a click each square).
+    /// Squares a second at full speed (a square is `square` points).
+    pub speed: f64,
+    pub square: f64,
+    /// The path's points passed so far (for a pluck at each square).
     pub reached: usize,
 }
 
 impl Travel {
+    /// The path's length (points) up to each of its points.
+    fn run(&self, i: usize) -> f64 {
+        self.path
+            .windows(2)
+            .take(i)
+            .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+            .sum()
+    }
+    /// Seconds the whole slide takes: a moment to start and stop, then the squares at the hand's pace.
     pub fn length(&self) -> f64 {
-        (self.path.len().saturating_sub(1)) as f64 * self.hop
+        let n = self.path.len().saturating_sub(1);
+        0.12 + self.run(n) / (self.square.max(1.0) * self.speed.max(0.1))
     }
     pub fn done(&self) -> bool {
         self.t >= self.length()
     }
-    /// Where it is now, and how high.
+    /// How far along (points), eased in and out.
+    fn along(&self) -> f64 {
+        let k = (self.t / self.length()).clamp(0.0, 1.0);
+        let e = k * k * (3.0 - 2.0 * k);
+        e * self.run(self.path.len().saturating_sub(1))
+    }
+    /// The path's points passed by now.
+    pub fn passed(&self) -> usize {
+        let d = self.along();
+        (1..self.path.len())
+            .take_while(|&i| self.run(i) <= d + 1e-6)
+            .count()
+    }
+    /// Where it is now, and how high (0 to about 1, more on a long flight).
     pub fn now(&self) -> ([f64; 2], f64) {
         let n = self.path.len();
         if n < 2 {
             return (self.path.first().copied().unwrap_or([0.0, 0.0]), 0.0);
         }
-        let k = (self.t / self.hop).clamp(0.0, (n - 1) as f64);
-        let i = (k.floor() as usize).min(n - 2);
-        let f = k - i as f64;
-        let (a, b) = (self.path[i], self.path[i + 1]);
-        let e = f * f * (3.0 - 2.0 * f);
-        let up = (f * std::f64::consts::PI).sin();
-        ([a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e], up)
+        let mut d = self.along();
+        let k = (self.t / self.length()).clamp(0.0, 1.0);
+        let total = self.run(n - 1);
+        let up =
+            (k * std::f64::consts::PI).sin() * (0.35 + 0.1 * total / self.square.max(1.0)).min(1.6);
+        for w in self.path.windows(2) {
+            let seg = (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+            if d <= seg || seg <= 0.0 && d <= 0.0 {
+                let f = if seg > 0.0 { d / seg } else { 1.0 };
+                return (
+                    [
+                        w[0][0] + (w[1][0] - w[0][0]) * f,
+                        w[0][1] + (w[1][1] - w[0][1]) * f,
+                    ],
+                    up,
+                );
+            }
+            d -= seg;
+        }
+        (self.path[n - 1], up)
     }
 }
 
@@ -266,10 +304,19 @@ mod tests {
             id: 6,
             path,
             t: 0.0,
-            hop: 0.2,
+            speed: 6.0,
+            square: l.s,
             reached: 0,
         };
-        t.t = 0.8;
+        t.t = 0.3;
+        assert!(!t.done());
+        // it slides on smoothly: a frame later it has moved, but less than a square
+        let (a, _) = t.now();
+        t.t += 1.0 / 60.0;
+        let (b, _) = t.now();
+        let step = (b[0] - a[0]).hypot(b[1] - a[1]);
+        assert!(step > 0.1 && step < l.s * 0.5, "{step}");
+        t.t = t.length();
         assert!(t.done());
         let (at, up) = t.now();
         let end = l.square(0, 8);

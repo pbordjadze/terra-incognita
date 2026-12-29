@@ -39,8 +39,17 @@ fn across() -> f32 { return u.v[2].w; }
 fn deep() -> f32 { return u.v[3].x; }
 fn mid() -> vec2<f32> { return u.v[3].yz; }
 fn band() -> vec4<f32> { return u.v[4]; }  // u0, v0, u1, v1 in a player's own frame
-fn offset(p: u32) -> f32 { return u.v[5][p]; } // how far each frieze has been rolled on (points)
+fn roll(p: u32) -> f32 { return u.v[5][p]; }   // how far each seal has rolled out its strip (points)
 fn circ() -> f32 { return u.v[5].z; }      // the seals' circumference (points)
+fn spin(p: u32) -> f32 { return u.v[6][p]; }   // how far it has turned in the hand besides (points)
+fn lifted(p: u32) -> f32 { return u.v[6][2u + p]; } // held up off the clay (0 to 1)
+fn lamp(p: u32) -> f32 { return u.v[7][p]; }   // the light on each player's end (0 to 1)
+fn fired(p: u32) -> f32 { return u.v[7][2u + p]; } // the winner's strip fired red (0 to 1)
+// where a seal's middle lies along its strip, in its player's own frame
+fn seal_start() -> f32 { return band().x + side() * 0.25 + circ() / 6.2831853; }
+fn seal_cx(p: u32) -> f32 { return seal_start() + roll(p); }
+// the seal itself lies just past the end of what it has rolled, set down beside it so the figures show
+fn seal_at(p: u32) -> f32 { return seal_cx(p) + circ() / 6.2831853 * 1.2; }
 fn light() -> vec3<f32> { return normalize(vec3<f32>(-0.62, 0.30, 0.72)); }
 
 // a player's own frame from the table's, and a direction back
@@ -74,18 +83,21 @@ fn ground(q: vec2<f32>) -> vec3<f32> {
 }
 
 // ---- the board
+// the board runs down the table: its columns along v (column 0 at player 1's end), its rows across u
 fn board_rect() -> vec4<f32> {
   let s = side();
   let f = s * FRAME_FRAC;
   let m = mid();
-  return vec4<f32>(m.x - 4.0 * s - f, m.y - 1.5 * s - f, 8.0 * s + 2.0 * f, 3.0 * s + 2.0 * f);
+  return vec4<f32>(m.x - 1.5 * s - f, m.y - 4.0 * s - f, 3.0 * s + 2.0 * f, 8.0 * s + 2.0 * f);
 }
 fn board_texel(q: vec2<f32>) -> vec2<f32> {
   let r = board_rect();
-  return (q - r.xy) / r.zw * BOARD_PX;
+  let k = (q - r.xy) / r.zw;
+  return vec2<f32>((1.0 - k.y) * BOARD_PX.x, k.x * BOARD_PX.y);
 }
 fn board_at(t: vec2<f32>) -> vec4<f32> {
-  if (t.x < 0.0 || t.y < 0.0 || t.x > BOARD_PX.x || t.y > BOARD_PX.y) { return vec4<f32>(0.0); }
+  // (a texel short of the edges: past them the atlas holds the seals)
+  if (t.x < 0.5 || t.y < 0.5 || t.x > BOARD_PX.x - 0.5 || t.y > BOARD_PX.y - 1.0) { return vec4<f32>(0.0); }
   return textureSampleLevel(atlas, samp, t / ATLAS, 0.0);
 }
 // the board's surface over the table: colour and how high (0 off it)
@@ -95,7 +107,8 @@ fn board(q: vec2<f32>) -> vec4<f32> {
   if (c.a < 0.004) { return vec4<f32>(0.0); }
   let hx = board_at(t + vec2(1.0, 0.0)).a - board_at(t - vec2(1.0, 0.0)).a;
   let hy = board_at(t + vec2(0.0, 1.0)).a - board_at(t - vec2(0.0, 1.0)).a;
-  let n = normalize(vec3<f32>(-hx * 3.0, -hy * 3.0, 1.0));
+  // a texel step in x is a step toward player 0 (down v), in y a step across (up u)
+  let n = normalize(vec3<f32>(-hy * 3.0, hx * 3.0, 1.0));
   // lapis and bitumen polished, shell a soft sheen
   let blue = step(c.b, 0.7) * step(c.r * 2.2, c.b);
   let dark = step(c.r + c.g + c.b, 0.3);
@@ -111,7 +124,8 @@ fn seal_depth(p: u32, around: f32, along: f32) -> f32 {
   return textureSampleLevel(atlas, samp, (vec2<f32>(x, SEAL_Y[p] + y) + 0.5) / ATLAS, 0.0).r;
 }
 
-// the strip of wet clay along a player's edge, rolled with their seal: colour, or none
+// the strip of wet clay at a player's end, rolled out by their seal as far as it has gone: one figure for
+// each piece they have borne off; colour, or none
 fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
   let l = own(p, q);
   let b = band();
@@ -120,20 +134,21 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
   let wob = (noise2(l * 0.09 + f32(p) * 31.0) - 0.5) * s * 0.16;
   let inset = min(min(l.x - b.x, b.z - l.x), min(l.y - b.y, b.w - l.y)) + wob;
   if (inset < 0.0) { return vec4<f32>(0.0); }
-  let r = circ() / 6.2831853;
-  let contact = b.x + s * 0.25 + r;
+  let x0 = seal_start();
   let along = (l.y - b.y) / (b.w - b.y);
-  var h = 0.0; var hx = 0.0; var hy = 0.0;
+  var hx = 0.0; var hy = 0.0; var h = 0.0;
   let relief = s * 0.11;
-  if (l.x > contact) {
+  // pressed only where the seal has rolled (lifted, it turns in the hand and presses nothing)
+  let pressed = smoothstep(x0 - 1.0, x0 + 1.0, l.x) * (1.0 - smoothstep(seal_cx(p) - 1.0, seal_cx(p) + 1.0, l.x));
+  if (pressed > 0.0) {
     // rolled: the clay pushed up into every cut of the seal
-    let a = (l.x - contact - offset(p)) / circ();
+    let a = (l.x - x0) / circ();
     let du = 1.0 / SEAL_PX.x; let dv = 1.0 / SEAL_PX.y;
-    h = seal_depth(p, a, along);
-    hx = (seal_depth(p, a + du, along) - seal_depth(p, a - du, along)) * relief / (2.0 * circ() * du);
-    hy = (seal_depth(p, a, along + dv) - seal_depth(p, a, along - dv)) * relief / (2.0 * (b.w - b.y) * dv);
+    h = seal_depth(p, a, along) * pressed;
+    hx = (seal_depth(p, a + du, along) - seal_depth(p, a - du, along)) * relief * pressed / (2.0 * circ() * du);
+    hy = (seal_depth(p, a, along + dv) - seal_depth(p, a, along - dv)) * relief * pressed / (2.0 * (b.w - b.y) * dv);
   }
-  // the rounded edge of the slab, and the finger's smoothing elsewhere
+  // the rounded edge of the slab
   let edge = clamp(inset / (s * 0.18), 0.0, 1.0);
   let g = own_dir(p, vec2<f32>(hx, hy));
   var n = normalize(vec3<f32>(-g.x, -g.y, 1.0));
@@ -144,26 +159,31 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
   if (dr == least) { tw = vec2<f32>(1.0, 0.0); } else if (db == least) { tw = vec2<f32>(0.0, -1.0); } else if (dt == least) { tw = vec2<f32>(0.0, 1.0); }
   let toward = own_dir(p, tw);
   n = normalize(n + vec3<f32>(toward * slope, 0.0));
+  // the smooth clay ahead of the seal is wetter, shinier; the pressed clay matt in its cuts
   let wet = 0.75 + 0.25 * noise2(l * 0.2);
-  let albedo = vec3<f32>(0.50, 0.40, 0.30) * (0.92 + 0.1 * noise2(l * 0.6)) * (1.0 - 0.10 * h);
-  let c = lit(albedo, n, 0.16 * wet, 22.0);
+  // fired, the clay turns the red of baked terracotta and loses its wet shine
+  let clay = mix(vec3<f32>(0.50, 0.40, 0.30), vec3<f32>(0.64, 0.37, 0.24), fired(p));
+  let albedo = clay * (0.92 + 0.1 * noise2(l * 0.6)) * (1.0 - 0.10 * h);
+  let c = lit(albedo, n, 0.16 * wet * (1.0 - 0.5 * pressed) * (1.0 - fired(p)), 22.0);
   return vec4<f32>(c, smoothstep(0.0, 0.8, inset));
 }
 
-// the seal lying at its strip's end: a cylinder of lapis (player 0) or dark chlorite (player 1), its
+// where a seal is drawn: lifted off the clay toward the board, as a hand holds it up to turn
+fn seal_lift_off(p: u32) -> f32 { return lifted(p) * side() * 0.38; }
+
+// the seal at the head of its strip: a cylinder of lapis (player 0) or dark chlorite (player 1), its
 // carving showing as it turns; colour and coverage
 fn seal(p: u32, q: vec2<f32>) -> vec4<f32> {
-  let l = own(p, q);
+  let l = own(p, q) - vec2<f32>(0.0, seal_lift_off(p));
   let b = band();
   let s = side();
-  let r = circ() / 6.2831853;
-  let cx = b.x + s * 0.25 + r;
-  let x = (l.x - cx) / r;
+  let r = circ() / 6.2831853 * (1.0 + 0.22 * lifted(p));
+  let x = (l.x - seal_at(p)) / r;
   let y0 = b.y - s * 0.1; let y1 = b.w + s * 0.1;
   if (abs(x) >= 1.0 || l.y < y0 || l.y > y1) { return vec4<f32>(0.0); }
   let theta = asin(clamp(x, -1.0, 1.0));
-  // the part of the surface facing up: the stone turned on by as much as the frieze has rolled
-  let around = offset(p) / circ() + 0.5 + theta / 6.2831853;
+  // the part of the surface facing up: the stone turned on by as much as it has rolled and been turned
+  let around = (roll(p) + spin(p)) / circ() + 0.5 + theta / 6.2831853;
   let along = (l.y - b.y) / (b.w - b.y);
   let d = seal_depth(p, -around, along);
   let ends = smoothstep(0.0, s * 0.06, min(l.y - y0, y1 - l.y));
@@ -177,6 +197,21 @@ fn seal(p: u32, q: vec2<f32>) -> vec4<f32> {
   let albedo = stone * (1.0 - 0.45 * d) + vec3<f32>(0.06) * d;
   let c = lit(albedo, n, 0.5 * (1.0 - d), 40.0);
   return vec4<f32>(c, ends);
+}
+
+// the seal's shadow: long and soft beside it, longer when it is held up
+fn seal_shadow(p: u32, q: vec2<f32>) -> f32 {
+  let l3 = light();
+  let s = side();
+  let up = s * (0.3 + 0.7 * lifted(p));
+  let lq = own(p, q - l3.xy / l3.z * up) - vec2<f32>(0.0, seal_lift_off(p));
+  let b = band();
+  let r = circ() / 6.2831853;
+  let cx = seal_at(p);
+  let soft = 0.55 - 0.25 * lifted(p);
+  let across_c = 1.0 - smoothstep(r * soft, r * 1.05 + s * 0.2 * lifted(p), abs(lq.x - cx));
+  let along_c = smoothstep(b.y - s * 0.15, b.y + s * 0.05, lq.y) * (1.0 - smoothstep(b.w - s * 0.05, b.w + s * 0.15, lq.y));
+  return (0.36 - 0.12 * lifted(p)) * across_c * along_c;
 }
 
 // ---- the pieces
@@ -306,29 +341,53 @@ fn marks(q: vec2<f32>) -> vec4<f32> {
   return vec4<f32>(vec3<f32>(0.5, 0.14, 0.07), a * 0.9);
 }
 
-// ---- the token by a side the toy plays: a clay ball pressed with one, two or three drill pits
+// ---- the toy's player at an end it plays: a clay tag sealed with a seated banqueter raising his cup, and
+// under him one, two or three drill pits, how deeply he plays; upright for that end's player
+const FIG_X: f32 = 520.0;
+const FIG_Y: f32 = 320.0;
+const FIG_PX: vec2<f32> = vec2<f32>(192.0, 288.0);
+fn figure_depth(t: vec2<f32>) -> f32 {
+  if (t.x < 0.0 || t.y < 0.0 || t.x > 1.0 || t.y > 1.0) { return 0.0; }
+  return textureSampleLevel(atlas, samp, (vec2<f32>(FIG_X, FIG_Y) + t * FIG_PX) / ATLAS, 0.0).r;
+}
 fn token(k: u32, q: vec2<f32>) -> vec4<f32> {
   let t = u.v[60u + k];
-  if (t.w <= 0.0) { return vec4<f32>(0.0); }
-  let r = side() * 0.42;
-  let d = q - t.xy;
-  let dist = length(d);
-  if (dist > r) { return vec4<f32>(0.0); }
-  let z = sqrt(max(1.0 - sq(dist / r), 0.0));
-  var h = vec2<f32>(0.0);
+  if (t.w <= 0.004) { return vec4<f32>(0.0); }
+  let hs = u.v[62].xy;
+  let s = side();
+  // in its player's own frame: across, and up toward the board
+  let d = own_dir(k, q - t.xy);
+  let wob = (noise2(d * 0.11 + f32(k) * 17.0) - 0.5) * s * 0.08;
+  let inset = min(hs.x - abs(d.x), hs.y - abs(d.y)) + wob;
+  if (inset < 0.0) { return vec4<f32>(0.0); }
+  let edge = clamp(inset / (s * 0.16), 0.0, 1.0);
+  // the sealing: the figure raised where the seal was cut, in the upper three quarters
+  let fy0 = -hs.y * 0.52; let fy1 = hs.y * 0.97;
+  let fw = (fy1 - fy0) * FIG_PX.x / FIG_PX.y;
+  let tc = vec2<f32>(d.x / fw + 0.5, (fy1 - d.y) / (fy1 - fy0));
+  let e = 1.5 / FIG_PX.x;
+  let gx = (figure_depth(tc + vec2(e, 0.0)) - figure_depth(tc - vec2(e, 0.0))) * 2.2;
+  let gy = (figure_depth(tc + vec2(0.0, e)) - figure_depth(tc - vec2(0.0, e))) * 2.2;
+  var g = vec2<f32>(gx, -gy);
+  // the pits pressed below him, one for each step of strength
   let lvl = i32(t.z + 0.5);
   var pit = 0.0;
   for (var j = 0; j < 3; j = j + 1) {
     if (j >= lvl) { continue; }
-    let ang = f32(j) * 2.094 + 1.571 + select(0.0, 3.1416, k == 1u);
-    var c = t.xy + vec2<f32>(cos(ang), sin(ang)) * r * 0.42;
-    if (lvl == 1) { c = t.xy; }
-    let e = length(q - c) / (r * 0.24);
-    if (e < 1.0) { pit = max(pit, sqrt(1.0 - e * e)); h = h + (q - c) / (r * 0.24) * 0.9; }
+    let c = vec2<f32>((f32(j) - f32(lvl - 1) * 0.5) * s * 0.3, -hs.y * 0.74);
+    let r = s * 0.09;
+    let ee = length(d - c) / r;
+    if (ee < 1.0) { pit = max(pit, sqrt(1.0 - ee * ee)); g = g + (d - c) / r * 0.9; }
   }
-  let n = normalize(vec3<f32>(d / r + h, z + 0.1));
-  let albedo = vec3<f32>(0.62, 0.48, 0.34) * (1.0 - 0.35 * pit);
-  return vec4<f32>(lit(albedo, n, 0.05, 10.0), smoothstep(r, r - 1.0, dist) * t.w);
+  let nd = own_dir(k, g);
+  var n = normalize(vec3<f32>(-nd, 1.0));
+  // the tag's rounded edge
+  var out_d = vec2<f32>(sign(d.x), 0.0);
+  if (hs.y - abs(d.y) < hs.x - abs(d.x)) { out_d = vec2<f32>(0.0, sign(d.y)); }
+  n = normalize(n + vec3<f32>(own_dir(k, out_d) * (1.0 - edge) * 0.9, 0.0));
+  let fig = figure_depth(tc);
+  let albedo = vec3<f32>(0.62, 0.48, 0.34) * (1.0 - 0.35 * pit) * (1.0 - 0.12 * fig) * (0.94 + 0.08 * noise2(d * 0.7));
+  return vec4<f32>(lit(albedo, n, 0.05, 10.0), smoothstep(0.0, 1.0, inset * ppp()) * t.w);
 }
 
 fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, clamp(src.a, 0.0, 1.0)); }
@@ -354,25 +413,20 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
   var shade = 0.0;
   for (var k = 0u; k < PIECES; k = k + 1u) { shade = max(shade, piece_shadow(k, q)); }
   for (var d = 0u; d < 4u; d = d + 1u) { shade = max(shade, die_shadow(d, q)); }
-  for (var p = 0u; p < 2u; p = p + 1u) {
-    // the seal's shadow, a long one beside it
-    let lq = own(p, q - l.xy / l.z * side() * 0.35);
-    let b = band();
-    let r = circ() / 6.2831853;
-    let cx = b.x + side() * 0.25 + r;
-    // soft at its sides, as a round thing's shadow is
-    let across_c = 1.0 - smoothstep(r * 0.55, r * 1.05, abs(lq.x - cx));
-    let along_c = smoothstep(b.y - side() * 0.15, b.y + side() * 0.05, lq.y) * (1.0 - smoothstep(b.w - side() * 0.05, b.w + side() * 0.15, lq.y));
-    shade = max(shade, 0.36 * across_c * along_c);
-  }
+  for (var p = 0u; p < 2u; p = p + 1u) { shade = max(shade, seal_shadow(p, q)); }
   c = c * (1.0 - shade);
   for (var p = 0u; p < 2u; p = p + 1u) { c = over(c, seal(p, q)); }
   for (var k = 0u; k < 2u; k = k + 1u) { c = over(c, token(k, q)); }
   // pieces, the lifted ones last (their order is set on the CPU: lowest first)
   for (var k = 0u; k < PIECES; k = k + 1u) { c = over(c, piece_shade(k, q)); }
   for (var d = 0u; d < 4u; d = d + 1u) { c = over(c, die(d, q)); }
-  // the room's light falls off a little toward the table's ends
-  let edge = abs(q.y / deep() - 0.5) * 2.0;
-  c = c * (1.0 - 0.12 * sq(edge));
+  // a lamp over the end of the player to throw: their end warm and bright, the other's in the dusk
+  var lamp_k = 0.0;
+  for (var p = 0u; p < 2u; p = p + 1u) {
+    let f = own(p, q).y / deep();
+    lamp_k = lamp_k + lamp(p) * (1.0 - smoothstep(0.05, 0.55, f));
+  }
+  let dusk = 1.0 - smoothstep(0.0, 0.45, abs(q.y / deep() - 0.5));
+  c = c * (0.78 + 0.06 * dusk + 0.34 * lamp_k) * mix(vec3<f32>(1.0), vec3<f32>(1.06, 1.0, 0.88), lamp_k);
   return vec4<f32>(c, 1.0);
 }

@@ -77,8 +77,8 @@ struct Str {
     last: f32,
     /// How long it rings: the loop's loss a period.
     keep: f32,
-    /// Plucks waiting their moment (seconds to go, strength): a strum's notes one after another.
-    queued: [(f32, f32); 4],
+    /// Plucks waiting their moment (seconds to go, strength, where): a strum's notes one after another.
+    queued: [(f32, f32, f32); 4],
     noise: Noise,
 }
 
@@ -91,7 +91,7 @@ impl Str {
             i: 0,
             last: 0.0,
             keep: 0.996,
-            queued: [(0.0, 0.0); 4],
+            queued: [(0.0, 0.0, 0.2); 4],
             noise: Noise::new(seed),
         }
     }
@@ -109,8 +109,14 @@ impl Str {
 
     /// Plucked this hard: the string drawn aside in a fingertip's soft triangle, a little noise in it.
     fn pluck(&mut self, vel: f32) {
+        self.pluck_at(vel, 0.2);
+    }
+
+    /// Plucked at `at` of its length from the bridge: nearer the middle round and full, nearer the bridge
+    /// thin and bright (each player's hand has its own place on the strings).
+    fn pluck_at(&mut self, vel: f32, at: f32) {
         let n = self.len.max(2);
-        let at = n / 5;
+        let at = ((n as f32 * at.clamp(0.05, 0.5)) as usize).clamp(1, n - 1);
         for k in 0..n {
             let tri = if k < at {
                 k as f32 / at as f32
@@ -123,8 +129,12 @@ impl Str {
     }
 
     fn later(&mut self, delay: f32, vel: f32) {
+        self.later_at(delay, vel, 0.2);
+    }
+
+    fn later_at(&mut self, delay: f32, vel: f32, at: f32) {
         if let Some(q) = self.queued.iter_mut().find(|q| q.1 <= 0.0) {
-            *q = (delay, vel);
+            *q = (delay, vel, at);
         }
     }
 
@@ -134,9 +144,9 @@ impl Str {
             if self.queued[k].1 > 0.0 {
                 self.queued[k].0 -= dt;
                 if self.queued[k].0 <= 0.0 {
-                    let v = self.queued[k].1;
+                    let (v, at) = (self.queued[k].1, self.queued[k].2);
                     self.queued[k].1 = 0.0;
-                    self.pluck(v);
+                    self.pluck_at(v, at);
                 }
             }
         }
@@ -205,6 +215,9 @@ struct Voice {
     burst_lp: Svf,
     /// The hand's rattle: seconds left of knocks.
     rattle: f32,
+    /// The seal rolled on over the clay: seconds left of its soft pressing hush.
+    press: f32,
+    press_lp: Svf,
     body: [Svf; 2],
     noise: Noise,
     rate: f32,
@@ -223,6 +236,8 @@ impl Voice {
             burst_pan: 0.0,
             burst_lp: Svf::default(),
             rattle: 0.0,
+            press: 0.0,
+            press_lp: Svf::default(),
             body: [Svf::default(), Svf::default()],
             noise: Noise::new(99),
             rate: 0.0,
@@ -298,45 +313,11 @@ impl Voice {
     }
 
     fn play(&mut self, c: Cue) {
-        let side_pan = |side: usize| if side == 0 { -0.15 } else { 0.15 };
         match c {
             Cue::Knock { hard, other, pan } => self.knock(hard, other, pan * 1.2 - 0.6),
             Cue::Rattle => self.rattle = 0.45,
-            Cue::Read { .. } => {}
             Cue::Lift => self.click(0.35, 0.0),
-            Cue::Step { sq, .. } => {
-                let s = string_of(sq);
-                self.strings[s].pluck(0.28);
-                self.click(0.25, 0.0);
-            }
-            Cue::Land { sq, side, rosette } => {
-                let s = string_of(sq);
-                self.strings[s].pluck(0.55);
-                if rosette {
-                    // a dichord: the string and the one a fifth over it (or under, at the top)
-                    let pair = if s + 4 < 9 { s + 4 } else { s - 3 };
-                    self.strings[pair].later(0.02, 0.5);
-                }
-                self.click(0.8, side_pan(side));
-            }
-            Cue::Strum { from, to, side } => {
-                let a = string_of(from.max(1));
-                let b = if to >= 15 { 8 } else { string_of(to) };
-                for (k, s) in (a..=b).enumerate() {
-                    self.strings[s].later(k as f32 * 0.045, 0.3 + 0.25 * (s == b) as u8 as f32);
-                }
-                self.click(0.8, side_pan(side));
-            }
-            Cue::Capture { .. } => {
-                self.strings[0].pluck(0.85);
-                self.strings[1].later(0.01, 0.7);
-                self.strings[3].later(0.16, 0.45);
-                self.strings[2].later(0.3, 0.35);
-            }
-            Cue::Home { count, .. } => {
-                self.strings[8].pluck(0.55);
-                self.strings[7].later(0.12, 0.3 + 0.03 * count as f32);
-            }
+            Cue::Back => self.click(0.3, 0.0),
             Cue::Pass => {
                 // a muted string: plucked and stopped at once by the palm
                 self.strings[0].pluck(0.2);
@@ -344,16 +325,81 @@ impl Voice {
                     self.strings[0].line[k] *= 0.3;
                 }
             }
-            Cue::Turn { .. } => {}
-            Cue::Won { .. } => {
-                for s in 0..9 {
-                    self.strings[s].later(s as f32 * 0.07, 0.45);
+            c => self.lyre(c),
+        }
+    }
+
+    /// The game played on the lyre.
+    fn lyre(&mut self, c: Cue) {
+        let side_pan = |side: usize| if side == 0 { -0.15 } else { 0.15 };
+        // each player's hand on the strings: player 0 plucks near the middle (round), player 1 near the
+        // bridge (bright), so who moved is heard as well as seen
+        let hand = |side: usize| if side == 0 { 0.32 } else { 0.11 };
+        // each player's own string, the one the toy sounds when it is their throw: D and the A over it
+        let own = |side: usize| if side == 0 { 0 } else { 4 };
+        match c {
+            Cue::Read { throw, side } => {
+                // the white tips counted on the high strings, one soft pluck each, falling
+                for k in 0..throw as usize {
+                    self.strings[8 - k].later_at(0.05 + k as f32 * 0.09, 0.16, hand(side));
                 }
-                self.strings[0].later(0.8, 0.6);
-                self.strings[4].later(0.82, 0.55);
-                self.strings[7].later(0.84, 0.5);
             }
-            Cue::Back => self.click(0.3, 0.0),
+            Cue::Step { sq, side } => {
+                // louder the further along the route
+                let s = string_of(sq);
+                let v = 0.16 + 0.012 * sq as f32;
+                self.strings[s].pluck_at(v, hand(side));
+                self.click(0.2, side_pan(side));
+            }
+            Cue::Land { sq, side, rosette } => {
+                let s = string_of(sq);
+                self.strings[s].pluck_at(0.5, hand(side));
+                if rosette {
+                    // a dichord: the string and the one a fifth over it (or under, at the top)
+                    let pair = if s + 4 < 9 { s + 4 } else { s - 3 };
+                    self.strings[pair].later_at(0.02, 0.45, hand(side));
+                    // and the fourth under, rung after, as the texts tune by fifths and fourths in turn
+                    let fourth = if s >= 3 { s - 3 } else { s + 3 };
+                    self.strings[fourth].later_at(0.22, 0.3, hand(side));
+                }
+                self.click(0.8, side_pan(side));
+            }
+            Cue::Strum { from, to, side } => {
+                let a = string_of(from.max(1));
+                let b = if to >= 15 { 8 } else { string_of(to) };
+                for (k, s) in (a..=b).enumerate() {
+                    let v = 0.26 + 0.22 * (s == b) as u8 as f32;
+                    self.strings[s].later_at(k as f32 * 0.045, v, hand(side));
+                }
+                self.click(0.8, side_pan(side));
+            }
+            Cue::Capture { side } => {
+                // struck hard and low; the one knocked off hears its own string fall after
+                self.strings[0].pluck_at(0.8, 0.4);
+                self.strings[1].later(0.01, 0.6);
+                self.strings[own(side) + 3].later_at(0.16, 0.4, hand(side));
+                self.strings[own(side) + 2].later_at(0.3, 0.32, hand(side));
+            }
+            Cue::Home { count, side } => {
+                // a phrase that climbs as the strip fills: the higher strings for each piece home
+                let top = (2 + count as usize).min(8);
+                self.strings[top].pluck_at(0.5, hand(side));
+                self.strings[top - 2].later_at(0.12, 0.35, hand(side));
+                self.strings[top].later_at(0.3, 0.3, hand(side));
+                self.press = 0.6;
+            }
+            Cue::Turn { side } => self.strings[own(side)].pluck_at(0.2, hand(side)),
+            Cue::Won { side } => {
+                for s in 0..9 {
+                    self.strings[s].later_at(s as f32 * 0.07, 0.4, hand(side));
+                }
+                // the winner's cadence, on their own string
+                let o = own(side);
+                self.strings[o].later_at(0.8, 0.5, hand(side));
+                self.strings[o + 3].later_at(0.82, 0.45, hand(side));
+                self.strings[o + 4].later_at(0.84, 0.4, hand(side));
+            }
+            _ => {}
         }
     }
 }
@@ -398,6 +444,16 @@ impl Synth for Voice {
             }
             let mut l = lyre;
             let mut r = lyre;
+            // the seal rolled on over wet clay: a soft low hush
+            if self.press > 0.0 {
+                self.press -= dt;
+                let env = (self.press / 0.6).clamp(0.0, 1.0)
+                    * (1.0 - (self.press / 0.6)).clamp(0.0, 1.0)
+                    * 4.0;
+                let x = self.press_lp.tick(self.noise.white(), 380.0, 0.7, rate).low * 0.12 * env;
+                l += x;
+                r += x;
+            }
             for p in self.pings.iter_mut() {
                 if p.re != 0.0 || p.im != 0.0 {
                     let x = p.tick();
@@ -431,18 +487,18 @@ impl Synth for Voice {
 }
 
 /// The mix's level into the limiter (to about -16 LUFS over a game).
-const LEVEL: f32 = 3.5;
+const LEVEL: f32 = 3.0;
 
-/// Straight below 0.6, then bent smoothly toward 0.95, never past it.
+/// Straight below 0.5, then bent smoothly toward 0.79 (about 2 dB under full), never past it.
 fn soft(x: f32) -> f32 {
     let a = x.abs();
-    if a <= 0.6 {
+    if a <= 0.5 {
         return x;
     }
-    let over = (a - 0.6) / 0.4;
+    let over = (a - 0.5) / 0.4;
     // a rational tanh: odd, smooth, under 1
     let t = over * (27.0 + over * over) / (27.0 + 9.0 * over * over);
-    (0.6 + 0.35 * t.min(1.0)).copysign(x)
+    (0.5 + 0.29 * t.min(1.0)).copysign(x)
 }
 
 #[cfg(test)]

@@ -2,13 +2,13 @@
 
 use toy_kit::info::Exhibit;
 
-pub const DEMO: &str = "Flick the four dice on your side, then slide a piece along.";
+pub const DEMO: &str = "Flick your four dice at the board, then slide a piece on.";
 
 pub const RULES: &[&str] = &[
-    "From the royal graves at Ur, about 2600 BC: race seven pieces along the board and off.",
-    "Throw four dice; the white tips up are the throw. A rosette throws again, and on the middle one no piece can be knocked off.",
-    "Land on a piece in the middle row and it goes back to start. A piece leaves only with the exact throw.",
-    "The rules are above. Lift a piece to see where it may go. Each end is a player.",
+    "From the royal graves of Ur, about 2600 BC: race your seven pieces round and off.",
+    "Flick the four dice: the white tips up are your throw. A rosette throws again.",
+    "Landing on the other's piece in the middle lane sends it back, except on the rosette. Leave by an exact throw.",
+    "Each piece home rolls your seal one figure on; seven wins. The clay man plays an empty end: tap him to play harder, touch the end to sit. The rules are above.",
 ];
 
 pub const SWITCHES: [&str; 3] = [
@@ -30,7 +30,7 @@ pub fn museum() -> Vec<Exhibit> {
         ),
         Exhibit::sound(
             "Lyre with a bull's head",
-            "Grave 789, Royal Cemetery of Ur, about 2450 BC",
+            "Grave 789, the King's Grave, Royal Cemetery of Ur, about 2450 BC",
             "Gut strings over a wide bridge that buzzes. Here nine strings, tuned by fifths and fourths as later Babylonian tablets say.",
         )
         .see(

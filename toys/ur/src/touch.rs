@@ -2,7 +2,8 @@
 //! under it) and letting go throws them the way the finger was moving: a flick throws hard, a tap tosses.
 //! On your move, a finger on one of your pieces that may move lifts it, the square it may go to marked; set
 //! it down there (or just tap it) and it goes, anywhere else and it slides back. A touch on the toy's side
-//! takes that side over; a touch on the toy's clay token makes it play stronger or weaker.
+//! takes that side over; a touch on the toy's clay tag (the seated banqueter) makes it play stronger, round
+//! again after the strongest.
 
 use crate::engine::Strength;
 use crate::layout::Layout;
@@ -69,7 +70,10 @@ impl Hands {
         // the toy's token: tapped, it plays that side a step stronger (round again after the strongest)
         if !table.human[side] {
             let k = l.token(side);
-            if (q[0] - k[0]).hypot(q[1] - k[1]) < l.s * 0.75 {
+            let h = l.token_half();
+            let reach = l.s * 0.15;
+            // the tag is upright for its end's player, so its sides are the same either way round
+            if (q[0] - k[0]).abs() < h[0] + reach && (q[1] - k[1]).abs() < h[1] + reach {
                 let next = (table.strength[side].index() + 1) % Strength::ALL.len();
                 table.strength[side] = Strength::from_index(next);
                 table.cues.push(Cue::Lift);

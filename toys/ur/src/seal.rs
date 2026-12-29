@@ -5,9 +5,9 @@
 //! lion (the period's commonest frieze).
 //!
 //! Each seal carries one figure four times round, in four poses one after another, so a frieze rolled
-//! from it is a strip of four frames, repeating: the toy turns it a quarter at a time (`lib.rs`, `scene.wgsl`) and
-//! the figures walk and claw. The poses are a drawing of this toy's, after the period's figures; no seal of
-//! Ur is known to have been cut as an animation.
+//! from it is a procession that walks or claws as it goes: the seal is rolled a quarter turn, one figure,
+//! for each piece its player bears off (`table.rs`, `scene.wgsl`). The poses are a drawing of this toy's,
+//! after the period's figures; no seal of Ur is known to have been cut so.
 
 use crate::carve::Stone;
 use std::f32::consts::TAU;
@@ -260,6 +260,83 @@ fn lion(s: &mut Stone, ox: f32, phase: f32) {
     s.drill(p(ox, 20.0 + sway, 98.0), 7.0, 0.8);
 }
 
+/// The banqueter's sealing's size: across and up (pixels).
+pub const FIGURE: [usize; 2] = [192, 288];
+
+/// The toy's player, as the banquet seals of the royal cemetery show the feasters: a man seated on a
+/// stool, facing right, his cup raised, in the tufted skirt, his head shaven. Cut on a flat block (a stamp
+/// rather than a cylinder, it does not wrap), for the clay tag at an end the toy plays.
+pub fn banqueter() -> Stone {
+    let [w, h] = [FIGURE[0] as f32, FIGURE[1] as f32];
+    let mut s = Stone::new(FIGURE[0], FIGURE[1], false);
+    // the ground line under the stool's feet
+    s.graver([10.0, h - 18.0], [w - 10.0, h - 18.0], 5.0, 0.4);
+    // the head drilled, the nose gouged forward, the large eye drilled deep
+    s.drill([92.0, 62.0], 17.0, 0.95);
+    s.gouge([110.0, 66.0], 10.0, 5.0, 0.3, 0.9);
+    s.drill([99.0, 57.0], 4.5, 1.0);
+    s.graver([90.0, 80.0], [90.0, 94.0], 11.0, 0.85);
+    // the upper body, broad shoulders to the waist, leaning a little toward his cup
+    s.hollow(
+        &[[66.0, 92.0], [114.0, 96.0], [104.0, 152.0], [72.0, 152.0]],
+        7.0,
+        0.9,
+    );
+    // the arm raised, the cup held out before his face
+    s.stroke(
+        &[
+            [110.0, 102.0, 10.0],
+            [134.0, 120.0, 8.0],
+            [146.0, 92.0, 7.0],
+        ],
+        0.85,
+    );
+    s.hollow(
+        &[[136.0, 64.0], [160.0, 64.0], [154.0, 88.0], [142.0, 88.0]],
+        3.0,
+        0.85,
+    );
+    // the other arm across to the lap
+    s.stroke(
+        &[[72.0, 104.0, 9.0], [80.0, 136.0, 8.0], [104.0, 150.0, 7.0]],
+        0.75,
+    );
+    // the skirt over the knees, to the shins, its locks cut in rows
+    s.hollow(
+        &[
+            [64.0, 148.0],
+            [110.0, 150.0],
+            [142.0, 168.0],
+            [140.0, 214.0],
+            [66.0, 214.0],
+        ],
+        6.0,
+        0.8,
+    );
+    for row in 0..3 {
+        let top = 160.0 + row as f32 * 18.0;
+        let n = 5 + row;
+        for k in 0..n {
+            let x = 72.0 + (k as f32 + 0.5) * (64.0 + 4.0 * row as f32) / n as f32;
+            s.graver([x, top], [x + 2.0, top + 15.0], 4.0, 1.0);
+        }
+    }
+    // the shins and feet
+    s.stroke(
+        &[
+            [122.0, 212.0, 9.0],
+            [126.0, 250.0, 8.0],
+            [140.0, 262.0, 6.0],
+        ],
+        0.8,
+    );
+    // the stool: its seat and crossed legs
+    s.graver([40.0, 206.0], [78.0, 206.0], 8.0, 0.85);
+    s.graver([44.0, 208.0], [72.0, h - 20.0], 6.0, 0.8);
+    s.graver([74.0, 208.0], [46.0, h - 20.0], 6.0, 0.8);
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -287,5 +364,14 @@ mod tests {
             assert!(same > 200, "{m:?}: poses alike");
             assert!(s.depth.iter().all(|d| d.is_finite() && *d <= 1.1));
         }
+    }
+
+    #[test]
+    fn the_banqueter_is_cut_whole() {
+        let s = banqueter();
+        let cut: f32 = s.depth.iter().sum();
+        assert!(cut > 3000.0, "{cut}");
+        // nothing cut past the block's edges
+        assert!((0..FIGURE[1]).all(|y| s.at(0, y) < 0.05 && s.at(FIGURE[0] - 1, y) < 0.05));
     }
 }

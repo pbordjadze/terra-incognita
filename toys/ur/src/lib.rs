@@ -1,9 +1,11 @@
 //! The Royal Game of Ur (a working title): the Game of Twenty Squares from the royal cemetery at Ur, about
 //! 2600 BC, played by Irving Finkel's rules (`game.rs`) with four tetrahedral dice thrown as real bodies
 //! (`dice.rs`), on a board of shell, lapis and red limestone (`inlay.rs`), across a phone laid flat between
-//! two players, or one and the toy (`engine.rs`). Each player's turn is their cylinder seal rolled across a
-//! strip of wet clay by their edge, a quarter turn at a time, so its four carved poses play as a frieze that
-//! moves (`seal.rs`, `carve.rs`, `scene.wgsl`). The sound is the game played on a lyre of the cemetery and
+//! two players, or one and the toy (`engine.rs`), the board running between them (`layout.rs`). Each player
+//! keeps the score with their cylinder seal (`seal.rs`, `carve.rs`, `scene.wgsl`): it is rolled one figure on
+//! along a strip of wet clay at their end for each piece they bear off, seven figures the game; on their
+//! throw it is lifted and turned in the hand and a lamp lights their end. An end the toy plays has its
+//! player there: a clay tag sealed with a seated banqueter, its pits how deeply he plays. The sound is the game played on a lyre of the cemetery and
 //! the stones' own knocks (`sound.rs`).
 
 pub mod canvas;
@@ -32,9 +34,6 @@ use toy_kit::{info, Ctx, Haptic, Phase as Finger, PointerEvent, Synth, Toy};
 
 /// Where it is: Ur, Tell el-Muqayyar, Dhi Qar, Iraq (lon, lat).
 pub const PLACE: (f64, f64) = (46.1031, 30.9626);
-
-/// Frieze steps a second: each a quarter turn of the seal, the next of its four poses.
-const STEPS: f64 = 6.0;
 
 pub struct Ur {
     table: Table,
@@ -130,12 +129,13 @@ impl Ur {
         let b = l.band();
         r[4] = [f(b[0]), f(b[1]), f(b[2]), f(b[3])];
         let circ = (b[3] - b[1]) * seal::AROUND as f64 / seal::TALL as f64;
-        let rate = if self.still { STEPS / 3.0 } else { STEPS };
-        let step = |p: usize| {
-            let n = (self.table.rolled[p] * rate).floor() as i64;
-            n.rem_euclid(seal::POSES as i64) as f64 * circ / seal::POSES as f64
-        };
-        r[5] = [f(step(0)), f(step(1)), f(circ), 0.0];
+        let sl = &self.table.seals;
+        // the seal's own turn in the hand, wrapped to its round (the picture only needs where it is)
+        let calm = if self.still { 0.3 } else { 1.0 };
+        let spin = |p: usize| (sl.spin[p] * calm / circ.max(1.0)).fract() * circ;
+        r[5] = [f(sl.roll[0]), f(sl.roll[1]), f(circ), 0.0];
+        r[6] = [f(spin(0)), f(spin(1)), f(sl.lift[0]), f(sl.lift[1])];
+        r[7] = [f(sl.lit[0]), f(sl.lit[1]), f(sl.fired[0]), f(sl.fired[1])];
         // the pieces, lowest first so the lifted are drawn over the rest
         let mut order: Vec<(usize, usize, f64)> = Vec::with_capacity(14);
         for side in 0..2 {
@@ -171,16 +171,16 @@ impl Ur {
             r[52] = [f(at[0]), f(at[1]), 1.0, 1.0];
         }
         for side in 0..2 {
-            if !self.table.human[side] && self.round.stage() != Stage::Ready {
-                let k = l.token(side);
-                r[60 + side] = [
-                    f(k[0]),
-                    f(k[1]),
-                    (self.table.strength[side].index() + 1) as f32,
-                    1.0,
-                ];
-            }
+            let k = l.token(side);
+            r[60 + side] = [
+                f(k[0]),
+                f(k[1]),
+                (self.table.strength[side].index() + 1) as f32,
+                f(self.table.seals.tag[side]),
+            ];
         }
+        let h = l.token_half();
+        r[62] = [f(h[0]), f(h[1]), f(l.pitch()), 0.0];
         r
     }
 
@@ -212,7 +212,7 @@ impl Toy for Ur {
         let mut table = Table::new(&layout, Rules::default(), 0x00A1_10E5);
         // it opens on a game already going: the toy has played some throws against itself
         let mut t = 0.0;
-        while table.game.record.len() < 18 && t < 120.0 {
+        while (table.game.record.len() < 18 || table.phase != Phase::Rolling) && t < 240.0 {
             table.update(&layout, t, 1.0 / 30.0);
             t += 1.0 / 30.0;
         }
@@ -305,14 +305,11 @@ impl Toy for Ur {
             0.0
         };
         self.table.update(&self.layout, t, dt);
-        if let (Phase::Over { .. }, Some(w)) = (&self.table.phase, self.table.game.pos.winner()) {
-            self.table.rolled[w as usize] += dt;
-        }
         self.keep_score();
         // before anyone has touched it, it plays itself, game after game
         if self.round.stage() == Stage::Ready {
             if let Phase::Over { since } = self.table.phase {
-                if t - since > 4.0 {
+                if t - since > 6.5 {
                     self.table.new_game(&self.layout, t);
                     self.told = 0;
                 }
@@ -382,6 +379,13 @@ impl Toy for Ur {
         };
         self.told = self.table.turn();
         self.table.relay(&self.layout);
+        // the strips as the record left them, each end's player sitting or gone
+        let pitch = self.layout.pitch();
+        for p in 0..2 {
+            let sl = &mut self.table.seals;
+            sl.roll[p] = self.table.game.pos.home[p] as f64 * pitch;
+            sl.tag[p] = if self.table.human[p] { 0.0 } else { 1.0 };
+        }
         self.hands.clear(&mut self.table);
     }
 
@@ -407,7 +411,7 @@ impl Toy for Ur {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let l = &self.layout;
         let from = l.screen(l.dice_rest(0));
-        let to = l.screen([l.dice_rest(0)[0] + l.s * 0.6, l.dice_rest(0)[1] + l.s * 1.6]);
+        let to = l.screen([l.dice_rest(0)[0] + l.s * 0.5, l.dice_rest(0)[1] + l.s * 0.9]);
         Some(info::Demo::new(
             words::DEMO,
             vec![info::Stroke::drag(0.5, 0.35, from, to)],
@@ -454,6 +458,7 @@ impl Ur {
         let shift = |x: &mut f64| *x += by;
         match &mut self.table.phase {
             Phase::Throw { since }
+            | Phase::Toss { since, .. }
             | Phase::Read { since, .. }
             | Phase::Passing { since, .. }
             | Phase::Carry { since, .. }
