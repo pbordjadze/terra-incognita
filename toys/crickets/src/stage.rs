@@ -364,12 +364,17 @@ pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
     for &s in &shown {
         let sl = l.slots[s];
         let player = m.chorus.players.iter().find(|q| q.slot == s);
-        let Some(q) = player else {
-            continue;
+        // on a phone its own cricket sits on its leaf from the first frame, waiting for a tap
+        let (singing, b, gone, in_time) = match player {
+            Some(q) => (
+                q.singing(m.t) || m.mine == Some(s),
+                buzz(m.t - q.last, m.dur),
+                q.gone_at.is_some(),
+                q.in_time,
+            ),
+            None if l.framing != Framing::Wide => (false, 0.0, false, false),
+            None => continue,
         };
-        let singing = q.singing(m.t) || m.mine == Some(s);
-        let b = buzz(m.t - q.last, m.dur);
-        let gone = q.gone_at.is_some();
         let mut cc = Cel::new(
             m.line,
             if gone {
@@ -390,7 +395,7 @@ pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
                     0.0
                 },
                 buzz: b,
-                glow: if q.in_time && singing { 1.0 } else { 0.0 },
+                glow: if in_time && singing { 1.0 } else { 0.0 },
                 t: m.t as f32 + s as f32 * 0.7,
             },
         );

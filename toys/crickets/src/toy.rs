@@ -90,13 +90,27 @@ pub struct Crickets {
     rng: chorus::Rng,
 }
 
+/// How large the painted set is made for a view of `w`×`h`: at most about a 1080p screen's, since the cards
+/// are soft paint (the cel and the camera stay at the view's size); a 4K TV's set costs a quarter as much.
+fn set_size(w: u32, h: u32) -> [u32; 2] {
+    let k = (2200.0 / w.max(h).max(1) as f32).min(1.0);
+    [
+        ((w as f32 * k) as u32).max(1),
+        ((h as f32 * k) as u32).max(1),
+    ]
+}
+
 fn target(ctx: &Ctx, label: &str) -> wgpu::TextureView {
+    target_sized(ctx, label, [ctx.width, ctx.height])
+}
+
+fn target_sized(ctx: &Ctx, label: &str, size: [u32; 2]) -> wgpu::TextureView {
     ctx.gpu
         .texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
-                width: ctx.width.max(1),
-                height: ctx.height.max(1),
+                width: size[0].max(1),
+                height: size[1].max(1),
                 depth_or_array_layers: 1,
             },
             mip_level_count: 1,
@@ -121,7 +135,7 @@ impl Crickets {
     fn rebuild(&mut self, ctx: &Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
-        self.set_tex = target(ctx, "crickets-set");
+        self.set_tex = target_sized(ctx, "crickets-set", set_size(ctx.width, ctx.height));
         self.stack = target(ctx, "crickets-stack");
         self.blit = Backdrop::textured(
             &ctx.gpu,
@@ -430,7 +444,7 @@ impl Toy for Crickets {
         let seed = (toy_kit::wall_clock().to_bits() ^ 0x9E37_79B9_7F4A_7C15) | 1;
         let mut rng = chorus::Rng(seed);
         let id = (rng.next_u64() as u32) | 1;
-        let set_tex = target(ctx, "crickets-set");
+        let set_tex = target_sized(ctx, "crickets-set", set_size(ctx.width, ctx.height));
         let stack = target(ctx, "crickets-stack");
         let mut c = Crickets {
             chorus: Chorus::new(0x00C2_1C4E_7500 ^ (seed & 0xff), 0.0),
@@ -580,6 +594,8 @@ impl Toy for Crickets {
         let mut fresh = false;
         if self.set_drawn != Some(sd) {
             let cam = self.layout.cam;
+            let ss = set_size(self.size[0], self.size[1]);
+            let k = ss[0] as f32 / self.size[0].max(1) as f32;
             let params = BackdropParams {
                 time: self.t as f32,
                 scale: 1.0,
@@ -588,7 +604,7 @@ impl Toy for Crickets {
                     self.pan,
                     night as f32,
                     (sd % 997) as f32,
-                    self.ppp as f32,
+                    self.ppp as f32 * k,
                     cam[0],
                     cam[1],
                     cam[2],
@@ -596,7 +612,7 @@ impl Toy for Crickets {
                 ],
             };
             self.set
-                .render(&ctx.gpu, &mut enc, &self.set_tex, self.size, &params);
+                .render(&ctx.gpu, &mut enc, &self.set_tex, ss, &params);
             self.set_drawn = Some(sd);
             fresh = true;
         }
