@@ -1,4 +1,4 @@
-//! The voice, as source and filter (Bergevin et al. 2020, eLife 9:e50476: "a linear source/filter
+//! The voice, as source and filter (Bergevin et al. 2020, eLife article 50476: "a linear source/filter
 //! model" in which the vocal folds are the source and the tract the filter, its focused state "formed by
 //! merging two formants", F3 moving down onto F2). Shared by the sound, which runs it sample by sample, and
 //! the picture, which reads off the same filter how loud each harmonic is.

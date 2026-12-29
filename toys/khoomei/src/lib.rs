@@ -267,7 +267,7 @@ impl Toy for Khoomei {
         let a = [x, self.y_of(8.0)];
         let b = [x, self.y_of(12.0)];
         Some(info::Demo::new(
-            "Hold the sky to sing; slide to choose the overtone.",
+            "Throat singers in Tuva. Hold the sky and slide to sing.",
             vec![info::Stroke {
                 start: 0.4,
                 seconds: 3.2,
@@ -278,11 +278,44 @@ impl Toy for Khoomei {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "In Tuva one singer makes two sounds: a drone from the throat, and a whistle the mouth picks from the drone's overtones.",
-            "The tongue pulls two of the mouth's resonances together until one harmonic gets through, so the tune can never be out of tune.",
+            "One singer, two notes at once, on the steppe by Kyzyl in Tuva. How?",
+            "The throat holds a drone. The tongue narrows the mouth until one of the drone's own overtones rings out, so the tune is never out of tune.",
             "The rules are above.",
-            "Hold the sky to sing and slide to choose the overtone. Hold the ground for kargyraa, an octave down. A second finger is a second singer.",
+            "Hold the sky and slide to sing. Hold the ground for kargyraa, an octave down. Two fingers, two singers.",
         ]))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        use info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Paper sound",
+                "Nikolai Voinov, Moscow Film Factory, 1931–34",
+                "He cut sound waves from paper as combs of teeth, the louder the taller, and shot them a frame at a time.",
+            )
+            .see("Read about him", "https://archiv.ima.or.at/en/nikolai-voinov/"),
+            Exhibit::sound(
+                "Tuva: Voices from the Center of Asia",
+                "Eduard Alekseev, Zoya Kirgiz and Ted Levin, 1990",
+                "Khoomei, sygyt and kargyraa recorded in Tuva, the first Tuvan album issued in the West.",
+            )
+            .see(
+                "Read about it",
+                "https://en.wikipedia.org/wiki/Theodore_Levin_(ethnomusicologist)",
+            ),
+            Exhibit::real(
+                "Overtone focusing in biphonic Tuvan throat singing",
+                "Bergevin and colleagues, eLife, 2020",
+                "MRI of a singer's mouth: the tongue merges two resonances into one sharp peak, and one overtone sings.",
+            )
+            .see("Read the paper", "https://pmc.ncbi.nlm.nih.gov/articles/PMC7064340/"),
+            Exhibit::place(
+                "Kyzyl, Tuva, Russia",
+                "Where the Great and Little Yenisei meet",
+                "Every two years throat singers come to Kyzyl's khoomei festival to compete. Go and listen.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/Kyzyl"),
+        ]
     }
 
     fn style(&self) -> Option<info::Style> {

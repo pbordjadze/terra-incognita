@@ -324,6 +324,12 @@ impl Choir {
             a.breath = (0.5 * (1.0 - ((t / INHALE) * std::f64::consts::PI).cos())) as f32 * 0.5;
             a.lungs = (a.lungs + dt as f32 / INHALE as f32).min(1.0);
             a.f0 = F0;
+            // an open throat drawing breath, not a whistle
+            a.mouth = Mouth {
+                focus: 700.0,
+                sharp: 0.0,
+                karg: 0.0,
+            };
         } else if t < length {
             a.breath = 0.0;
             a.f0 = F0;
@@ -392,7 +398,7 @@ impl Choir {
         }
         let rms = p.sqrt().max(1e-6);
         // kargyraa and the whisper are a little quieter than a whistle, as they are
-        let want = if self.rules.folds { 0.12 } else { 0.045 } * (1.0 - 0.2 * s.mouth.karg);
+        let want = if self.rules.folds { 0.12 } else { 0.045 } * (1.0 - 0.08 * s.mouth.karg);
         Level {
             gain: (want / rms).min(40.0),
         }

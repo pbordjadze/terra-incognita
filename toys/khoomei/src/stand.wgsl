@@ -102,7 +102,9 @@ fn combs(s0: Sheet, p: vec2<f32>, x0: f32, x1: f32, top: f32, bottom: f32) -> Sh
   let span = (bottom - top) / 13.0;
   let voiced = cell(44.0);
   let phase0 = u.time * 0.018;
-  for (var k = 5; k <= 31; k = k + 1) {
+  // the half rungs first, so the drone's own combs lie over them
+  for (var j = 0; j < 27; j = j + 1) {
+    let k = select(6 + (j - 14) * 2, 5 + j * 2, j < 14);
     let n = f32(k) * 0.5;
     let y0 = bottom - (n - 2.5) * span;
     if (abs(p.y - y0) > span * 1.1) { continue; }
@@ -113,7 +115,7 @@ fn combs(s0: Sheet, p: vec2<f32>, x0: f32, x1: f32, top: f32, bottom: f32) -> Sh
     let thin = (k % 2) == 1;
     if (thin && a < 0.13) { continue; }
     let th = select(0.30, 0.15, thin) * span;
-    let h = a * span * select(0.78, 0.5, thin);
+    let h = a * span * select(0.68, 0.34, thin);
     let teeth = n * 7.0;
     let rough = (1.0 - voiced) * 0.7;
     // laid by hand: each strip a little longer or shorter, a little askew
@@ -285,7 +287,7 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let px = px0 + weave;
   let hpx = u.size.y;
   let p = px / hpx;
-  let tw = max(u.size.x * 0.075, 18.0);
+  let tw = max(u.size.x * 0.09, 18.0);
   let x0 = (tw * 1.05) / hpx;
   let x1 = u.size.x / hpx;
   let w = x1 - x0;

@@ -69,8 +69,19 @@ impl Scope {
         }
         let n = out.len().max(1);
         for (j, o) in out.iter_mut().enumerate() {
-            let i = start + j * span / n;
-            *o = f32::from_bits(self.w[i % RING].load(Ordering::Relaxed));
+            // each cell the widest the track opens or closes within it, as the eye sees a print's peaks
+            let (a, b) = (
+                start + j * span / n,
+                start + ((j + 1) * span / n).max(j * span / n + 1),
+            );
+            let mut best = 0.5f32;
+            for i in a..b {
+                let w = f32::from_bits(self.w[i % RING].load(Ordering::Relaxed));
+                if (w - 0.5).abs() > (best - 0.5).abs() {
+                    best = w;
+                }
+            }
+            *o = best;
         }
     }
 }
