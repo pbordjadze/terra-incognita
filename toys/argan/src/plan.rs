@@ -113,27 +113,38 @@ impl Herd {
             let x =
                 (g.pos[0] + g.rng.signed() * 2.0 * spread).clamp(GROUND.0 + 0.1, GROUND.1 - 0.1);
             let p = [x, g.rng.range(FIELD.0, FIELD.1)];
-            let room = self
-                .goats
-                .iter()
-                .enumerate()
-                .filter(|&(j, o)| j != i && o.at == At::Ground)
-                .map(|(_, o)| {
-                    // where it is, or where it is walking to
-                    let ox = match o.act {
-                        Act::Walk { to } => to,
-                        _ => o.pos[0],
-                    };
-                    let dx = (o.pos[0] - p[0]).abs().min((ox - p[0]).abs());
-                    let dy = (o.lane - p[1]).abs().min((o.pos[1] - p[1]).abs());
-                    (dx / 1.1).max(dy / 0.6)
-                })
-                .fold(f64::MAX, f64::min);
+            let room = self.room(i, p);
             if room > best.1 {
                 best = (p, room);
             }
         }
         (best.0[0], best.0[1])
+    }
+
+    /// How clear `p` on the ground is of the other goats there or bound there (where each is and where it
+    /// is walking to), in goat-widths: under 1, two shadows would run together.
+    fn room(&self, me: usize, p: [f64; 2]) -> f64 {
+        let far = |q: [f64; 2]| ((q[0] - p[0]).abs() / 1.1).max((q[1] - p[1]).abs() / 0.85);
+        self.goats
+            .iter()
+            .enumerate()
+            .filter(|&(j, _)| j != me)
+            .map(|(_, o)| {
+                let going =
+                    o.at == At::Ground || o.route.iter().any(|s| matches!(s, Step::Walk(_)));
+                let here = if o.at == At::Ground {
+                    far(o.pos)
+                } else {
+                    f64::MAX
+                };
+                let there = if going {
+                    far([o.bound_x(), o.lane])
+                } else {
+                    f64::MAX
+                };
+                here.min(there)
+            })
+            .fold(f64::MAX, f64::min)
     }
 
     fn lie_spot(&mut self, i: usize) -> f64 {
@@ -164,12 +175,17 @@ impl Herd {
     /// Fallen fruit on the ground: walk to the nearest no one is after.
     fn plan_pick(&mut self, i: usize) -> bool {
         let x = self.goats[i].pos[0];
+        // not where another goat on the ground is or is going: two would run together into one shadow
         let best = self
             .drops
-            .iter_mut()
-            .filter(|d| d.landed.is_some() && !d.claimed && d.p[0].abs() < GROUND.1 - 0.4)
-            .min_by(|a, b| (a.p[0] - x).abs().total_cmp(&(b.p[0] - x).abs()));
-        let Some(d) = best else { return false };
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| d.landed.is_some() && !d.claimed && d.p[0].abs() < GROUND.1 - 0.4)
+            .filter(|(_, d)| self.room(i, [d.p[0], d.floor]) >= 1.0)
+            .min_by(|a, b| (a.1.p[0] - x).abs().total_cmp(&(b.1.p[0] - x).abs()))
+            .map(|(k, _)| k);
+        let Some(k) = best else { return false };
+        let d = &mut self.drops[k];
         d.claimed = true;
         let (id, dx, floor) = (d.id, d.p[0], d.floor);
         let g = &mut self.goats[i];

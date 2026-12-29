@@ -295,7 +295,7 @@ impl Herd {
                 g.pos = [-0.95, -1.55];
                 g.lane = -1.55;
             } else if i == 4 {
-                g.pos = [-1.9, -0.7];
+                g.pos = [-1.55, -0.7];
                 g.lane = -0.7;
             }
         }
@@ -746,6 +746,21 @@ impl Herd {
         } else if t >= until {
             g.fed = 0;
             g.act = Act::Stand { until: t + 0.5 };
+        }
+    }
+}
+
+impl Goat {
+    /// Where on the ground it is going: the last walk of its route, the walk it is on, or where it is.
+    pub fn bound_x(&self) -> f64 {
+        let queued = self.route.iter().rev().find_map(|s| match s {
+            Step::Walk(x) => Some(*x),
+            _ => None,
+        });
+        match (queued, self.act) {
+            (Some(x), _) => x,
+            (None, Act::Walk { to }) => to,
+            _ => self.pos[0],
         }
     }
 }
