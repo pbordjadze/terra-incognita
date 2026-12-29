@@ -337,7 +337,7 @@ impl Synth for Sound {
             // graphite on the crust: a hiss with the hand's grain in it
             self.scratch_lv.to(drawing, g);
             self.scratch_am = rest(0.999 * self.scratch_am + 0.001 * n.abs() * 2.0);
-            let scratch = self.scratch.tick(n, 2600.0, 1.4, sr).band
+            let scratch = self.scratch.tick(skin, 1500.0, 1.2, sr).band
                 * self.scratch_lv.v
                 * (0.4 + 2.0 * self.scratch_am);
             // the projector: its motor, and its gate at eighteen frames a second
