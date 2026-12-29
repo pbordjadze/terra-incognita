@@ -129,7 +129,13 @@ pub struct Voice {
     track: [Track; 2],
     rate: f32,
     hits: Vec<Hit>,
+    /// the mix's power, followed over a second or so, and the gain it sets
+    power: f32,
 }
+
+/// The mix's power past which a busy table is held down (an RMS of about -19 dBFS): a colony laying three
+/// stones a trip strikes three times the bars, and would otherwise be heard well over every other toy.
+const BUSY: f32 = 0.0126;
 
 impl Voice {
     fn new(shared: Arc<Mutex<Shared>>) -> Voice {
@@ -142,6 +148,7 @@ impl Voice {
             track: [Track::new(6500.0, 0.0015); 2],
             rate: 48000.0,
             hits: Vec::with_capacity(MAX_HITS),
+            power: 0.0,
         }
     }
 
@@ -318,6 +325,7 @@ impl Synth for Voice {
         self.rate = rate as f32;
         self.struck = [Struck::default(); STRUCK];
         self.calls = [Call::default(); CALLS];
+        self.power = 0.0;
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
@@ -357,7 +365,15 @@ impl Synth for Voice {
             // the print's optical track: its highs gone soft, the faint hiss of its grain, the hum
             let tl = self.track[0].tick(l, rate);
             let tr = self.track[1].tick(r, rate);
-            let gain = 0.9;
+            // held down gently when the whole table is busy, never in a single strike's time
+            let k = 1.0 / (1.2 * rate);
+            self.power = rest(self.power + ((tl * tl + tr * tr) * 0.5 - self.power) * k);
+            let gain = 0.9
+                * if self.power > BUSY {
+                    (BUSY / self.power).powf(0.4)
+                } else {
+                    1.0
+                };
             put(
                 frame,
                 toy_kit::voice::soft(gain * tl),

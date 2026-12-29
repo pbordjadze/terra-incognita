@@ -339,7 +339,14 @@ impl Colony {
         }
         self.birds[s].think = self.clock + 0.25 + 0.6 * self.rng.unit();
         self.birds[s].alert = r < 0.35;
-        if self.rng.unit() > 0.85 {
+        // with people playing, the colony's own birds go out less often: a seat filled in, not a rival
+        // that never rests
+        let rests = if self.hands.iter().any(|h| h.human) {
+            0.5
+        } else {
+            0.15
+        };
+        if self.rng.unit() < rests {
             return;
         }
         let loose = self.nearest_loose(c, 1e9);

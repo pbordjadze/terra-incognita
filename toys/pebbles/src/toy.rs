@@ -195,7 +195,6 @@ impl Pebbles {
 
     /// The colony's sounds and the round's end.
     fn colony_events(&mut self) {
-        let n = self.colony.nests.len();
         let pan_of = |s: usize| -> f32 {
             match s % 4 {
                 1 => 0.8,
@@ -203,22 +202,35 @@ impl Pebbles {
                 _ => 0.0,
             }
         };
+        // stones laid on one nest at once (three from one bill) strike one bar, not three on top of each other
+        let mut laid = [false; 8];
+        let mut picked = [false; 8];
         for ev in std::mem::take(&mut self.colony.events) {
             match ev {
                 Event::Laid { seat, tier } => {
+                    let again = laid.get(seat).copied().unwrap_or(false);
+                    if let Some(l) = laid.get_mut(seat) {
+                        *l = true;
+                    }
                     // a pentatonic step a tier, from C5
                     let steps = [0.0, 2.0, 4.0, 7.0, 9.0, 12.0, 14.0, 16.0, 19.0, 21.0];
                     let f = 523.25 * 2f32.powf(steps[tier.min(9)] / 12.0);
                     self.sound.hit(Hit::Bar {
                         freq: f,
-                        vel: 0.8,
+                        vel: if again { 0.25 } else { 0.8 },
                         pan: pan_of(seat),
                     });
                 }
-                Event::Picked { seat } => self.sound.hit(Hit::Click {
-                    vel: 0.7,
-                    pan: pan_of(seat),
-                }),
+                Event::Picked { seat } => {
+                    // (a bill closing on three stones clicks once, with the others' small knocks)
+                    let k = seat.min(7);
+                    let again = picked[k];
+                    picked[k] = true;
+                    self.sound.hit(Hit::Click {
+                        vel: if again { 0.2 } else { 0.7 },
+                        pan: pan_of(seat),
+                    })
+                }
                 Event::Stolen { from, by } => {
                     self.sound.hit(Hit::Knock {
                         freq: 196.0,
@@ -259,7 +271,6 @@ impl Pebbles {
                 }
             }
         }
-        let _ = n;
     }
 
     /// The music box: the cylinder turns as fast as the spring lets it; a note on each pin.
@@ -383,7 +394,9 @@ impl Pebbles {
             None => 0.0,
         };
         if let Some(w) = who {
-            self.iris.0 = self.nest(w);
+            // over the nest and its row of rounds won at the edge
+            let (c, up, u) = (self.nest(w), self.colony.up(w), self.colony.u);
+            self.iris.0 = [c[0] - up[0] * 2.6 * u, c[1] - up[1] * 2.6 * u];
         }
         // a drawing's step at a time, as an iris turned by hand between exposures
         let k = (dt * 6.0).min(1.0);
@@ -458,7 +471,7 @@ impl Pebbles {
                 (d.rem_euclid(10_000)) as f32,
                 (self.iris.0[0] * self.ppp) as f32,
                 (self.iris.0[1] * self.ppp) as f32,
-                (10.5 * self.colony.u * self.ppp) as f32,
+                (11.0 * self.colony.u * self.ppp) as f32,
                 self.iris.1 as f32,
                 self.ppp as f32,
             ],

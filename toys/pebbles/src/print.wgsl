@@ -86,7 +86,7 @@ fn backdrop(px0: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let r = max(u.p1.y, 1.0);
     let off = length(px - vec2<f32>(u.p0.w, u.p1.x)) / r;
     let pool = 1.0 - smoothstep(0.75, 1.25, off);
-    lum = lum * mix(1.0, mix(0.16, 1.12, pool), close);
+    lum = lum * mix(1.0, mix(0.24, 1.12, pool), close);
   }
   return vec4<f32>(lum, lum, lum, 1.0);
 }
