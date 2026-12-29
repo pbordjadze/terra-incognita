@@ -111,13 +111,14 @@ Every quotation below is from the page named, fetched on December 28, 2026.
   into a crackle fixed in the cloth (most where wax lay longest), a thread's bleed under each wax edge, the
   unevenness of a bath, and the weave. The sky and cloud are one indigo series of baths; the tea is brushed
   greens. The cloth is dyed again four times a second, as the cloud moves: a new cloth under the camera.
-- **The air** (`src/air.rs`): strips of white paper folded to a point, the point up, pulled through on ones
-  and carried by the storm's own wind, not a stone's fall: fastest up the core's middle, a bigger fold and a
-  longer tail for a faster one (as a cut-out animator swaps in a longer piece), blown out under the anvil;
+- **The air** (`src/air.rs`): slivers of torn white tissue, pointed ahead and thinning to a thread behind,
+  curved and swaying, pulled through on ones and carried by the storm's own wind, not a stone's fall:
+  fastest up the core's middle, a longer sliver for a faster one (as a cut-out animator swaps in a longer
+  piece), blown out under the anvil;
   still and sinking air is left to the cloth. The cloud's
   billows are waxed a little higher on each new cloth, rising with the updraft.
 - **A new ring** is laid on the stone as a cut-out is: lifted, larger, its shadow further off, then
-  pressed down. A falling stone sheds slivers of paper above it and trembles; a rising one leaves a wake.
+  pressed down. A new pellet's card is lit twice in the next player's colour, then keeps a tint of it. A falling stone sheds slivers of paper above it and trembles; a rising one leaves a wake.
 - **The landing** (`src/show.rs`): the stone bounces on the tea, is lifted to the middle and enlarged (at
   one scale for every stone, so a bigger stone shows bigger), a knife is drawn across it, and its face shows ring by ring from the embryo out, each ring plucked on the
   lyre, beside its thing from the size chart; then it is laid in its player's place. No one's stone is cut
@@ -125,7 +126,7 @@ Every quotation below is from the page named, fetched on December 28, 2026.
 - **The cut-outs** move on twos (twelve drawings a second), each laid a hair off where it was meant to go,
   with a small shadow on the cloth: the stone cut open on a card of its player's colour, each ring a layer
   of torn paper with a torn edge's pale fringe of fibres, lumpier the bigger the stone, as big stones are
-  lobed (`src/paper.rs`; clear ice is tracing paper, the card's colour faintly through it and a shine on
+  lobed, a little oblate, each layer a little off the one inside it, as hail grows unevenly (`src/paper.rs`; clear ice is tracing paper, the card's colour faintly through it and a shine on
   it, white ice white paper), the drops, the stones kept. What *Shiku's Song*'s own cut-outs looked
   like is not documented in what could be fetched: the colours, cards and shapes are drawn.
 
