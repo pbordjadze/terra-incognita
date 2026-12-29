@@ -24,7 +24,8 @@ pub struct Mark {
 }
 
 const WGSL: &str = r#"
-struct U { size: vec2<f32>, _p: vec2<f32> };
+// seed: the drawing's number (each drawing inked anew, so its line boils); ppp: pixels a point
+struct U { size: vec2<f32>, seed: f32, ppp: f32 };
 @group(0) @binding(0) var<uniform> u: U;
 struct M {
   @location(0) c: vec2<f32>, @location(1) half: vec2<f32>, @location(2) axis: vec2<f32>,
@@ -33,29 +34,53 @@ struct M {
 struct O {
   @builtin(position) pos: vec4<f32>, @location(0) q: vec2<f32>, @location(1) half: vec2<f32>,
   @location(2) ris: vec4<f32>, @location(3) fill: vec4<f32>, @location(4) line: vec4<f32>,
+  @location(5) p: vec2<f32>, @location(6) reg: vec2<f32>,
 };
+fn hash2(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453); }
+fn noise2(p: vec2<f32>) -> f32 {
+  let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), w.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), w.x), w.y);
+}
 @vertex fn vs_main(@builtin(vertex_index) vi: u32, m: M) -> O {
   let corner = array<vec2<f32>, 6>(vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,1.0))[vi];
-  let pad = m.ris.z * 1.5 + 1.5;
+  let pad = m.ris.z * 1.5 + 1.5 + 2.0 * u.ppp;
   let q = corner * (m.half + vec2(pad));
   let ax = m.axis;
   let p = m.c + vec2(q.x * ax.x - q.y * ax.y, q.x * ax.y + q.y * ax.x);
   var o: O;
   o.pos = vec4<f32>(p.x / u.size.x * 2.0 - 1.0, 1.0 - p.y / u.size.y * 2.0, 0.0, 1.0);
-  o.q = q; o.half = m.half; o.ris = m.ris; o.fill = m.fill; o.line = m.line;
+  o.q = q; o.half = m.half; o.ris = m.ris; o.fill = m.fill; o.line = m.line; o.p = p;
+  // the paint laid on the back by another hand, never quite in register with the line: up to a point off
+  let h = vec2(hash2(m.c * 0.37 + vec2(u.seed, 1.7)), hash2(m.c * 0.53 + vec2(3.1, u.seed))) - vec2(0.5);
+  o.reg = h * 2.2 * u.ppp;
   return o;
+}
+fn box(q: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
+  let b = abs(q) - half + vec2(r);
+  return length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - r;
 }
 @fragment fn fs_main(i: O) -> @location(0) vec4<f32> {
   let r = min(i.ris.x, min(i.half.x, i.half.y));
-  let b = abs(i.q) - i.half + vec2(r);
-  let d = length(max(b, vec2(0.0))) + min(max(b.x, b.y), 0.0) - r;
   let s = max(i.ris.z, 0.7);
-  let outer = clamp(0.5 - d / s, 0.0, 1.0);
-  let inner = select(outer, clamp(0.5 - (d + i.ris.y) / s, 0.0, 1.0), i.ris.y > 0.0);
-  // paint behind the line: the fill where the line isn't, the line over it
-  let fill = vec4(i.fill.rgb * i.fill.a, i.fill.a) * inner;
-  let line = vec4(i.line.rgb * i.line.a, i.line.a) * (outer - inner);
-  return fill + line;
+  let hard = i.ris.z < 2.0;
+  let pt = i.p / max(u.ppp, 0.5);
+  // the pen's hand: the edge wanders a little, and the line swells and thins along its length
+  let boil = vec2(u.seed * 17.31, u.seed * 5.13);
+  let wob = (noise2(pt / 5.0 + boil) - 0.5) * select(0.0, 1.1 * u.ppp, hard);
+  let d = box(i.q, i.half, r) + wob;
+  if (i.ris.y <= 0.0) {
+    let cov = clamp(0.5 - d / s, 0.0, 1.0);
+    return vec4(i.fill.rgb * i.fill.a, i.fill.a) * cov;
+  }
+  let weight = 0.5 + 1.0 * noise2(pt / 23.0 + boil.yx * 0.3);
+  let ink = i.ris.y * weight;
+  // the line: a band just inside the edge; the paint behind it, off register
+  let line_a = clamp(0.5 - (abs(d + ink * 0.5) - ink * 0.5) / s, 0.0, 1.0) * i.line.a;
+  let qf = i.q - i.reg;
+  let df = box(qf, i.half, r) + wob * 0.5 + i.ris.y * 0.5;
+  let paint_a = clamp(0.5 - df / s, 0.0, 1.0) * i.fill.a;
+  let paint = vec4(i.fill.rgb * paint_a, paint_a);
+  return vec4(i.line.rgb * line_a, line_a) + paint * (1.0 - line_a);
 }
 "#;
 
@@ -101,6 +126,9 @@ pub struct Cels {
     /// writes all land before the frame's passes run, so each sheet's marks need their own buffer)
     slots: Vec<Slot>,
     pub marks: Vec<Mark>,
+    /// the next render's drawing (its line boils from one to the next) and pixels a point
+    pub seed: f32,
+    pub ppp: f32,
 }
 
 struct Slot {
@@ -121,7 +149,7 @@ impl Cels {
             label: Some("cel"),
             entries: &[wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
+                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -193,6 +221,8 @@ impl Cels {
             pipeline,
             slots,
             marks: Vec::with_capacity(1024),
+            seed: 0.0,
+            ppp: 1.0,
         }
     }
 
@@ -224,7 +254,12 @@ impl Cels {
         gpu.queue.write_buffer(
             &sl.uniform,
             0,
-            bytemuck::cast_slice(&[sheet.size[0] as f32, sheet.size[1] as f32, 0.0, 0.0]),
+            bytemuck::cast_slice(&[
+                sheet.size[0] as f32,
+                sheet.size[1] as f32,
+                self.seed.rem_euclid(997.0),
+                self.ppp,
+            ]),
         );
         if !self.marks.is_empty() {
             gpu.queue

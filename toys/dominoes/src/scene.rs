@@ -158,50 +158,75 @@ pub fn standing(b: &mut Brush, c: [f64; 2], across: [f64; 2], w: f64) {
     b.rbox(c, [w * 0.5, w * 0.2], across, w * 0.08, IVORY, true);
 }
 
-/// The look of one of the toy's players.
+/// The look of one of the players.
 #[derive(Clone, Copy)]
 pub struct Look {
     pub skin: Rgba,
     pub shirt: Rgba,
     pub hat: Option<(Rgba, Rgba)>,
     pub hair: Rgba,
-    pub flower: bool,
+    /// a flower in the hair, its petals' colour
+    pub flower: Option<Rgba>,
+    pub stripes: bool,
 }
 
-pub const LOOKS: [Look; 4] = [
-    // a young man in a striped shirt, bare-headed
-    Look {
-        skin: rgb(124, 78, 52),
-        shirt: rgb(214, 86, 60),
-        hat: None,
-        hair: rgb(34, 24, 20),
-        flower: false,
-    },
-    // an old man in a white guayabera and a straw hat
-    Look {
-        skin: rgb(198, 142, 102),
-        shirt: rgb(240, 236, 222),
-        hat: Some((rgb(228, 198, 128), rgb(56, 40, 32))),
-        hair: rgb(220, 220, 214),
-        flower: false,
-    },
-    // a woman in yellow, a red flower in her hair
-    Look {
-        skin: rgb(92, 58, 40),
-        shirt: rgb(236, 190, 52),
-        hat: None,
-        hair: rgb(26, 20, 18),
-        flower: true,
-    },
-    // a man in a grey felt hat and a blue shirt
-    Look {
-        skin: rgb(170, 116, 80),
-        shirt: rgb(70, 112, 170),
-        hat: Some((rgb(120, 118, 114), rgb(40, 34, 30))),
-        hair: rgb(40, 30, 24),
-        flower: false,
-    },
-];
+const RED: Rgba = rgb(214, 70, 52);
+const BLUE: Rgba = rgb(54, 104, 178);
+const GUAYABERA: Rgba = rgb(240, 236, 222);
+const YELLOW: Rgba = rgb(236, 190, 52);
+/// the mariposa, Cuba's white flower, and a hibiscus red
+const MARIPOSA: Rgba = rgb(252, 250, 240);
+const HIBISCUS: Rgba = rgb(220, 40, 46);
+
+/// Seat `s`'s player. In pairs, partners wear the same colour, red facing red and blue facing blue, as a
+/// street table's partners are told apart; each for themselves, everyone wears their own.
+pub fn look(s: usize, pairs: bool) -> Look {
+    let mut l = match s % 4 {
+        // a young man in a striped shirt, bare-headed
+        0 => Look {
+            skin: rgb(124, 78, 52),
+            shirt: RED,
+            hat: None,
+            hair: rgb(34, 24, 20),
+            flower: None,
+            stripes: true,
+        },
+        // an old man in a guayabera and a straw hat
+        1 => Look {
+            skin: rgb(198, 142, 102),
+            shirt: GUAYABERA,
+            hat: Some((rgb(228, 198, 128), rgb(56, 40, 32))),
+            hair: rgb(220, 220, 214),
+            flower: None,
+            stripes: false,
+        },
+        // a woman, a flower in her hair
+        2 => Look {
+            skin: rgb(92, 58, 40),
+            shirt: YELLOW,
+            hat: None,
+            hair: rgb(26, 20, 18),
+            flower: Some(HIBISCUS),
+            stripes: false,
+        },
+        // a man in a grey felt hat
+        _ => Look {
+            skin: rgb(170, 116, 80),
+            shirt: BLUE,
+            hat: Some((rgb(120, 118, 114), rgb(40, 34, 30))),
+            hair: rgb(40, 30, 24),
+            flower: None,
+            stripes: false,
+        },
+    };
+    if pairs {
+        l.shirt = if s.is_multiple_of(2) { RED } else { BLUE };
+        if s == 2 {
+            l.flower = Some(MARIPOSA);
+        }
+    }
+    l
+}
 
 /// How a player is moving now.
 #[derive(Clone, Copy, Default)]
@@ -220,60 +245,96 @@ pub struct Pose {
     pub row: f64,
     /// how far in from the screen's edge the player sits (points)
     pub base: f64,
+    /// a hand lifted, a tile in it, deciding (0 to 1)
+    pub think: f64,
+    /// standing up from the table: the game won (0 to 1)
+    pub stand: f64,
+    /// sitting back, beaten (0 to 1)
+    pub slump: f64,
+    /// a person's own seat: only their shoulders and arms show, past the screen's edge
+    pub own: bool,
 }
 
-/// One of the toy's players, leaning in at its seat's edge, `u` points a unit (its tile's short side).
+/// Where a hand is (`k` -1 left, 1 right), seat-local through `side`, before its arm's reach is applied.
+fn hand_at(
+    pose: &Pose,
+    k: f64,
+    side: &dyn Fn(f64, f64) -> [f64; 2],
+    u: f64,
+    lean: f64,
+) -> [f64; 2] {
+    let rest_y = 2.0 * u;
+    let pull = 1.0 - 0.3 * pose.slump;
+    let mut hand = side(
+        k * (pose.row + 0.45 * u).max(2.4 * u) * pull,
+        rest_y + lean * 0.4,
+    );
+    if let Some(m) = pose.mix {
+        hand = m[if k < 0.0 { 0 } else { 1 }];
+    }
+    let toward =
+        |h: [f64; 2], to: [f64; 2], a: f64| [h[0] + (to[0] - h[0]) * a, h[1] + (to[1] - h[1]) * a];
+    if k > 0.0 && pose.think > 0.0 {
+        // a tile picked up and held over the row while deciding where it goes
+        hand = toward(hand, side(0.9 * u, rest_y + 1.5 * u + lean), pose.think);
+    }
+    if let Some((to, amount, which)) = pose.reach {
+        if (which < 0.0) == (k < 0.0) {
+            hand = toward(hand, to, amount);
+        }
+    }
+    if let Some(kn) = pose.knock {
+        if k > 0.0 {
+            let lift = (kn * std::f64::consts::TAU * 2.0).sin().abs() * 0.5 * u;
+            hand = side(pose.row * 0.3, rest_y + 0.9 * u - lift);
+        }
+    }
+    if pose.cheer > 0.0 {
+        hand = toward(hand, side(k * 2.6 * u, -0.6 * u), pose.cheer);
+    }
+    hand
+}
+
+/// A player leaning in at its seat's edge, `u` points a unit (its tile's short side): one of the toy's,
+/// or a person's own shoulders and arms (`pose.own`).
 pub fn player(b: &mut Brush, seat: &Seat, look: &Look, pose: &Pose, u: f64, t: f64) {
+    // standing up from the table: nearer the camera, so larger, and back from the edge
+    let u = u * (1.0 + 0.16 * pose.stand);
     let across = seat.size()[0];
     let up = seat.edge.up();
     let along = [-up[1], up[0]];
-    let base = pose.base;
+    let base = pose.base - pose.stand * 0.6 * u;
     let side = |x: f64, y: f64| seat.to_screen([across * 0.5 + x, y + base]);
-    let lean = pose.lean * 0.35 * u;
+    let lean = (pose.lean * 0.8 - pose.slump * 0.45) * u;
     let breath = (t * 1.3 + across).sin() * 0.04 * u;
     let shoulders = side(0.0, -0.1 * u + lean * 0.6);
-    // the arms first, under the body: from each shoulder to its hand, resting by the tiles
-    let rest_y = 2.0 * u;
+    // the arms first, under the body: from each shoulder to its hand
     for k in [-1.0, 1.0] {
         let sh = side(k * 2.1 * u, 0.2 * u + lean * 0.5);
-        let mut hand = side(k * (pose.row + 0.45 * u).max(2.4 * u), rest_y + lean * 0.4);
-        if let Some(m) = pose.mix {
-            hand = m[if k < 0.0 { 0 } else { 1 }];
-        }
-        if let Some((to, amount, which)) = pose.reach {
-            if (which < 0.0) == (k < 0.0) {
-                hand = [
-                    hand[0] + (to[0] - hand[0]) * amount,
-                    hand[1] + (to[1] - hand[1]) * amount,
-                ];
-            }
-        }
-        if let Some(kn) = pose.knock {
-            if k > 0.0 {
-                let lift = (kn * std::f64::consts::TAU * 2.0).sin().abs() * 0.5 * u;
-                hand = side(pose.row * 0.3, rest_y + 0.9 * u - lift);
-            }
-        }
-        if pose.cheer > 0.0 {
-            let c = pose.cheer;
-            let air = side(k * 2.6 * u, -0.6 * u);
-            hand = [
-                hand[0] + (air[0] - hand[0]) * c,
-                hand[1] + (air[1] - hand[1]) * c,
-            ];
-        }
+        let mut hand = hand_at(pose, k, &side, u, lean);
         // an arm is only so long: past it, the tile is pushed on and slides alone
         let (dx, dy) = (hand[0] - sh[0], hand[1] - sh[1]);
         let long = dx.hypot(dy);
-        if long > 5.0 * u {
-            let k = 5.0 * u / long;
-            hand = [sh[0] + dx * k, sh[1] + dy * k];
+        let reach = if pose.own { 7.0 } else { 5.0 } * u;
+        if long > reach {
+            hand = [sh[0] + dx * reach / long, sh[1] + dy * reach / long];
         }
         // elbow: a little out from the straight line, so the arm reads as an arm
         let mid = [(sh[0] + hand[0]) * 0.5, (sh[1] + hand[1]) * 0.5];
         let elbow = add(mid, up, 0.55 * u);
         b.stroke(sh, elbow, 0.42 * u, look.shirt, true);
         b.stroke(elbow, hand, 0.34 * u, look.skin, true);
+        if k > 0.0 && pose.think > 0.3 && pose.reach.is_none() && pose.knock.is_none() {
+            // the tile held up in the fingers, its back to the table
+            let tile = Place {
+                c: add(hand, up, 0.35 * u),
+                axis: along,
+                w: 0.62 * u,
+                first: 0,
+                second: 0,
+            };
+            back(b, &tile);
+        }
         b.disc(hand, 0.42 * u, look.skin, true);
     }
     b.rbox(
@@ -284,30 +345,31 @@ pub fn player(b: &mut Brush, seat: &Seat, look: &Look, pose: &Pose, u: f64, t: f
         look.shirt,
         true,
     );
-    if look.shirt[0] > 0.8 && look.shirt[1] < 0.4 {
-        // the stripes
+    if look.stripes {
         for k in [-1.2, -0.4, 0.4, 1.2] {
             let a = side(k * u, -1.15 * u + lean * 0.6);
             let c = side(k * u, 0.95 * u + lean * 0.6);
             b.stroke(a, c, 0.1 * u, rgb(246, 226, 200), false);
         }
     }
-    let head = side(0.0, 0.45 * u + lean);
-    head_of(b, look, head, up, along, u);
+    if !pose.own {
+        let head = side(0.0, (0.45 - 0.25 * pose.slump) * u + lean);
+        head_of(b, look, head, up, along, u);
+    }
 }
 
 /// A chalk mark: a short stroke at `c`, turned by `angle`, `len` points long, `k` of it drawn (0 to 1).
-pub fn chalk(b: &mut Brush, c: [f64; 2], angle: f64, len: f64, k: f64, slant: f64) {
+pub fn chalk(b: &mut Brush, c: [f64; 2], angle: f64, len: f64, k: f64, slant: f64, a: f32) {
     if k <= 0.0 {
         return;
     }
     // upright for its player: along the player's "up"
     let up = [angle.sin(), -angle.cos()];
     let across = [-up[1], up[0]];
-    let a = add(add(c, up, -len * 0.5), across, -slant * len * 0.5);
+    let p = add(add(c, up, -len * 0.5), across, -slant * len * 0.5);
     let full = add(add(c, up, len * 0.5), across, slant * len * 0.5);
-    let e = [a[0] + (full[0] - a[0]) * k, a[1] + (full[1] - a[1]) * k];
-    b.stroke(a, e, len * 0.07, alpha(CHALK, 0.92), false);
+    let e = [p[0] + (full[0] - p[0]) * k, p[1] + (full[1] - p[1]) * k];
+    b.stroke(p, e, len * 0.07, alpha(CHALK, 0.92 * a), false);
 }
 
 /// The table, painted once: planks of ochre wood with their grain, the rim at the screen's edge, and the
@@ -419,18 +481,13 @@ fn head_of(b: &mut Brush, look: &Look, head: [f64; 2], up: [f64; 2], along: [f64
         }
         None => {
             b.disc(head, 0.98 * u, look.hair, true);
-            if look.flower {
+            if let Some(petal) = look.flower {
                 let bun = add(head, up, -0.55 * u);
                 b.disc(bun, 0.55 * u, look.hair, true);
                 let f = add(add(head, along, 0.75 * u), up, 0.15 * u);
                 for k in 0..5 {
                     let a = k as f64 * std::f64::consts::TAU / 5.0 + 0.3;
-                    b.disc(
-                        add(f, [a.cos(), a.sin()], 0.26 * u),
-                        0.22 * u,
-                        rgb(220, 40, 46),
-                        true,
-                    );
+                    b.disc(add(f, [a.cos(), a.sin()], 0.26 * u), 0.22 * u, petal, true);
                 }
                 b.disc(f, 0.14 * u, rgb(250, 210, 70), false);
             } else {

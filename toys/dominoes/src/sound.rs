@@ -561,11 +561,15 @@ impl Voice {
 /// The whole mix's gain.
 const LOUD: f32 = 2.1;
 
+/// The limiter's ceiling (linear).
+const CEILING: f32 = 0.74;
+
 fn soft_limit(x: f32) -> f32 {
     let x = if x.is_finite() { x } else { 0.0 };
-    // near straight while quiet, never past -1 dBFS
-    let x = x / 0.89;
-    0.89 * x / (1.0 + x.abs().powi(3)).cbrt()
+    // near straight while quiet, never past about -2.6 dBFS: a clack's edge is so steep that a phone's
+    // or a film's AAC rebuilds it up to 1.5 dB higher, and it should still land under -1 dBFS
+    let x = x / CEILING;
+    CEILING * x / (1.0 + x.abs().powi(3)).cbrt()
 }
 
 impl Synth for Voice {

@@ -97,6 +97,8 @@ pub struct Dominoes {
     pub(crate) stir: u64,
     /// when the last tile was slammed (the line's tiles jump)
     pub(crate) slammed: f64,
+    /// the lamp's pool over whoever's turn it is: x, y, half sizes, how bright (0 to 1)
+    pub(crate) lamp: [f64; 5],
 }
 
 fn rules() -> Rules {
@@ -321,6 +323,7 @@ impl Toy for Dominoes {
             idle_won: 0.0,
             stir: 0,
             slammed: -10.0,
+            lamp: [0.0; 5],
         })
     }
 
@@ -367,6 +370,7 @@ impl Toy for Dominoes {
         self.score(&evs);
         self.round.take_events();
         self.chalk_up(dt);
+        self.move_lamp(dt);
         match self.round.stage() {
             Stage::Ready => {
                 // the table plays on by itself; a game it finishes starts again

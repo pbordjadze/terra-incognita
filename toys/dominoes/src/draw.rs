@@ -6,7 +6,7 @@
 use crate::cel::Brush;
 use crate::game::SEATS;
 use crate::layout::Place;
-use crate::scene::{self, alpha, rgb, Pose, LOOKS};
+use crate::scene::{self, alpha, rgb, Pose};
 use crate::table::{Phase, Sit, HINT};
 use crate::Dominoes;
 use std::hash::{Hash, Hasher};
@@ -32,6 +32,7 @@ impl Dominoes {
         let size = self.layout.size;
         let mut b = Dominoes::brush(&mut self.cels.marks, self.ppp, hw);
         scene::table(&mut b, size, hw);
+        (self.cels.seed, self.cels.ppp) = (0.0, self.ppp as f32);
         self.cels
             .render(&ctx.gpu, enc, (&self.bg, 0), [0.0, 0.0, 0.0, 1.0]);
     }
@@ -76,6 +77,9 @@ impl Dominoes {
             self.chalk_marks(&mut b);
         }
         self.cels.marks = marks;
+        // a held cel is one drawing photographed again and again: it holds still until it is redrawn
+        self.cels.seed = (self.held_key % 991) as f32;
+        self.cels.ppp = self.ppp as f32;
         self.cels
             .render(&ctx.gpu, enc, (&self.held, 1), [0.0, 0.0, 0.0, 0.0]);
     }
@@ -109,7 +113,9 @@ impl Dominoes {
     /// The toy's hands standing on edge, or every hand face up while a hand's pips are counted.
     fn held_tiles(&self, b: &mut Brush) {
         let hand = &self.play.game.hand;
-        let counting = self.play.counting().is_some();
+        // counted, and at the game's end the beaten hands turned over for all to see
+        let counting =
+            self.play.counting().is_some() || matches!(self.play.phase, Phase::Over { .. });
         for s in 0..SEATS {
             if self.play.sit[s] == Sit::Person && !counting {
                 continue;
@@ -133,7 +139,17 @@ impl Dominoes {
     /// Each side's score at each of its players' edges, ten points a mark; the winners' ringed.
     fn chalk_marks(&self, b: &mut Brush) {
         let v = self.play.game.variant;
+        let won = match (self.play.phase, self.cheer) {
+            (Phase::Over { .. }, Some((_, w))) => Some(w),
+            _ => None,
+        };
         for s in 0..SEATS {
+            // the beaten side's chalk half rubbed out under a sleeve: the winners' stands
+            let a = if won.is_some_and(|w| !v.partners(s, w)) {
+                0.4
+            } else {
+                1.0
+            };
             let score = self.chalked.get(v.side(s)).copied().unwrap_or(0.0);
             let marks = self.layout.marks(s, 10);
             let len = self.layout.tile[s] * 0.75;
@@ -145,13 +161,13 @@ impl Dominoes {
                     let g = &marks[k - 4];
                     let c = [(g.at[0] + m.at[0]) * 0.5, (g.at[1] + m.at[1]) * 0.5];
                     let span = (g.at[0] - m.at[0]).hypot(g.at[1] - m.at[1]);
-                    scene::chalk(b, c, m.angle + 1.25, span * 1.25, fill, 0.0);
+                    scene::chalk(b, c, m.angle + 1.25, span * 1.25, fill, 0.0, a);
                 } else {
-                    scene::chalk(b, m.at, m.angle, len, fill, 0.08);
+                    scene::chalk(b, m.at, m.angle, len, fill, 0.08, a);
                 }
             }
         }
-        if let (Phase::Over { .. }, Some((_, w))) = (self.play.phase, self.cheer) {
+        if let Some(w) = won {
             for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
                 ring(b, &self.layout.marks(s, 10), self.layout.tile[s]);
             }
@@ -169,6 +185,12 @@ impl Dominoes {
             if let Some(m) = self.play.mixing() {
                 self.mixing(&mut b, m);
             }
+            // a person's own shoulders and arms under their tiles; the toy's players over theirs
+            for s in 0..SEATS {
+                if self.play.sit[s] == Sit::Person {
+                    self.player(&mut b, s);
+                }
+            }
             self.people(&mut b);
             for s in 0..SEATS {
                 if self.play.sit[s] == Sit::Toy {
@@ -179,6 +201,13 @@ impl Dominoes {
             self.knock_lines(&mut b);
         }
         self.cels.marks = marks;
+        // each drawing of what moves is inked anew: on twos, its line boils
+        self.cels.seed = if self.still {
+            0.0
+        } else {
+            self.drawing.rem_euclid(997) as f32
+        };
+        self.cels.ppp = self.ppp as f32;
         self.cels
             .render(&ctx.gpu, enc, (&self.act, 2), [0.0, 0.0, 0.0, 0.0]);
     }
@@ -201,24 +230,81 @@ impl Dominoes {
         );
     }
 
-    fn turn_light(&self, b: &mut Brush) {
-        let v = self.play.game.variant;
-        match self.play.phase {
-            Phase::Turn { for_s } => self.light(b, self.play.turn(), ease(for_s / 0.4) as f32),
-            Phase::Count { .. } | Phase::Over { .. } => {
-                // the hand's (or the game's) winners: their edges warm, slowly
-                let w = match self.cheer {
-                    Some((_, seat)) if matches!(self.play.phase, Phase::Over { .. }) => Some(seat),
-                    _ => self.play.shown.and_then(|r| r.winner()),
-                };
-                let k = ease(self.play.counting().unwrap_or(1.0) * 2.5) as f32;
-                if let Some(w) = w {
-                    for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
-                        self.light(b, s, k * 1.6);
+    /// Where the lamp's pool should lie now (x, y and its half sizes): over the seat whose turn it is.
+    fn lamp_target(&self) -> Option<[f64; 4]> {
+        let s = match self.play.phase {
+            Phase::Turn { .. } => self.play.turn(),
+            Phase::Slide { .. } => self.play.slid.map_or(self.play.turn(), |x| x.seat),
+            _ => return None,
+        };
+        let seat = self.layout.seat(s);
+        let across = seat.size()[0];
+        let d = self.layout.depth[s];
+        let u = self.layout.tile[s];
+        // reaching out past the tiles onto the table, where it can be seen
+        let c = seat.to_screen([across * 0.5, d * 0.62]);
+        let along = (self.row_half(s) + 2.6 * u).min(across * 0.5);
+        let deep = d * 0.8;
+        Some(if seat.edge.up()[1].abs() > 0.5 {
+            [c[0], c[1], along, deep]
+        } else {
+            [c[0], c[1], deep, along]
+        })
+    }
+
+    /// The lamp's pool glides round the table to whoever's turn it is, and goes out between hands.
+    pub(crate) fn move_lamp(&mut self, dt: f64) {
+        let k = 1.0 - (-dt * 9.0).exp();
+        match self.lamp_target() {
+            Some(t) => {
+                if self.lamp[4] < 0.02 {
+                    self.lamp[..4].copy_from_slice(&t);
+                } else {
+                    for (l, t) in self.lamp.iter_mut().zip(t) {
+                        *l += (t - *l) * k;
                     }
                 }
+                self.lamp[4] += (1.0 - self.lamp[4]) * k;
             }
-            _ => {}
+            None => self.lamp[4] -= self.lamp[4] * k * 0.6,
+        }
+    }
+
+    fn turn_light(&self, b: &mut Brush) {
+        let [x, y, hx, hy, a] = self.lamp;
+        if a > 0.01 {
+            let r = hx.min(hy);
+            let a = a as f32;
+            b.soft(
+                [x, y],
+                [hx, hy],
+                [1.0, 0.0],
+                r * 0.95,
+                r * 0.55,
+                alpha(scene::WARM, 0.5 * a),
+            );
+            b.soft(
+                [x, y],
+                [hx * 0.72, hy * 0.62],
+                [1.0, 0.0],
+                r * 0.6,
+                r * 0.5,
+                alpha(rgb(255, 236, 180), 0.24 * a),
+            );
+        }
+        let v = self.play.game.variant;
+        if let Phase::Count { .. } | Phase::Over { .. } = self.play.phase {
+            // the hand's (or the game's) winners: their edges warm, slowly
+            let w = match self.cheer {
+                Some((_, seat)) if matches!(self.play.phase, Phase::Over { .. }) => Some(seat),
+                _ => self.play.shown.and_then(|r| r.winner()),
+            };
+            let k = ease(self.play.counting().unwrap_or(1.0) * 2.5) as f32;
+            if let Some(w) = w {
+                for s in (0..SEATS).filter(|&s| v.partners(s, w)) {
+                    self.light(b, s, k * 1.8);
+                }
+            }
         }
     }
 
@@ -334,7 +420,8 @@ impl Dominoes {
     /// The people's own tiles: face up for them (or standing, hidden, with others at the table), the
     /// tiles that go lifting when they have waited a while, one picked up under the finger.
     fn people(&self, b: &mut Brush) {
-        if self.play.mixing().is_some() || self.play.counting().is_some() {
+        let over = matches!(self.play.phase, Phase::Over { .. });
+        if self.play.mixing().is_some() || self.play.counting().is_some() || over {
             return;
         }
         for s in 0..SEATS {
@@ -464,42 +551,57 @@ impl Dominoes {
         scene::face(b, &p, to.first, to.second, 0.0);
     }
 
-    /// One of the toy's players and what it is doing.
+    /// How far the game's end has come for seat `s`: (standing, sitting back), each 0 to 1.
+    fn ending(&self, s: usize) -> (f64, f64) {
+        let (Phase::Over { for_s }, Some((_, w))) = (self.play.phase, self.cheer) else {
+            return (0.0, 0.0);
+        };
+        let k = ease((for_s - 0.25) / 0.6);
+        if self.play.game.variant.partners(s, w) {
+            (k, 0.0)
+        } else {
+            (0.0, k)
+        }
+    }
+
+    /// Half a seat's row, standing or (a person's, shown) face up.
+    pub(crate) fn row_half(&self, s: usize) -> f64 {
+        if self.play.sit[s] == Sit::Person && self.shown(s) {
+            let n = self.play.game.hand.hands[s].len().max(1);
+            let a = self.layout.in_hand(s, 0, n, 0.0);
+            let z = self.layout.in_hand(s, n - 1, n, 0.0);
+            dist(a.c, z.c) * 0.5 + a.w * 0.5
+        } else {
+            self.toy_row_half(s)
+        }
+    }
+
+    /// A player and what it is doing: one of the toy's, or a person's own shoulders and arms.
     fn player(&self, b: &mut Brush, s: usize) {
         let seat = self.layout.seat(s);
         let u = self.layout.tile[s];
-        let row = self.toy_row_half(s);
+        let own = self.play.sit[s] == Sit::Person;
         let mut pose = Pose {
-            row,
-            base: self.layout.base(s),
+            row: self.row_half(s),
+            base: if own { -0.4 * u } else { self.layout.base(s) },
+            own,
             ..Pose::default()
         };
         match self.play.phase {
-            Phase::Turn { for_s } if self.play.turn() == s => pose.lean = ease(for_s / 0.35),
-            Phase::Slide { .. } => {
-                if let Some(sl) = self.play.slid.filter(|x| x.seat == s) {
-                    let k = self.play.slide();
-                    let places = self.layout.line(&self.play.game.hand.line);
-                    if let Some(to) = places.last() {
-                        let e = ease(k);
-                        let at = [
-                            sl.from[0] + (to.c[0] - sl.from[0]) * e,
-                            sl.from[1] + (to.c[1] - sl.from[1]) * e,
-                        ];
-                        let amount =
-                            (k * 3.0).min(1.0) * (1.0 - ((k - 0.8) / 0.2).clamp(0.0, 1.0) * 0.6);
-                        pose.reach = Some((at, amount, 1.0));
-                        pose.lean = 1.0;
-                    }
+            Phase::Turn { for_s } if self.play.turn() == s => {
+                pose.lean = ease(for_s / 0.3);
+                if !own && self.play.game.hand.can_go() {
+                    pose.think = ease((for_s - 0.05) / 0.25);
                 }
             }
+            Phase::Slide { .. } => self.reaching(&mut pose, s),
             _ => {}
         }
         let since = self.t - self.knocked[s];
         if (0.0..0.5).contains(&since) {
             pose.knock = Some(since / 0.5);
         }
-        if let Some(m) = self.play.mixing() {
+        if let Some(m) = self.play.mixing().filter(|_| !own) {
             let a0 = self.t * 2.2 + s as f64 * 1.57;
             let reach = 1.0 - ease((m - 0.8) / 0.2);
             if reach > 0.0 {
@@ -514,13 +616,38 @@ impl Dominoes {
                 pose.mix = Some([hand(a0), hand(a0 + 2.4)]);
             }
         }
+        (pose.stand, pose.slump) = self.ending(s);
         if let Some((t0, seat_won)) = self.cheer {
             if self.play.game.variant.partners(s, seat_won) {
                 let c = ((self.t - t0) / 0.5).clamp(0.0, 1.0);
                 pose.cheer = c * (0.85 + 0.15 * (self.t * 5.0).sin().abs());
             }
         }
-        scene::player(b, seat, &LOOKS[s], &pose, u, self.t);
+        let look = scene::look(s, self.play.game.variant.pairs);
+        scene::player(b, seat, &look, &pose, u, self.t);
+    }
+
+    /// The player whose tile is sliding reaches after it (a person's tile slides from their finger alone).
+    fn reaching(&self, pose: &mut Pose, s: usize) {
+        let Some(sl) = self.play.slid.filter(|x| x.seat == s) else {
+            return;
+        };
+        if pose.own {
+            pose.lean = 1.0;
+            return;
+        }
+        let k = self.play.slide();
+        let places = self.layout.line(&self.play.game.hand.line);
+        if let Some(to) = places.last() {
+            let e = ease(k);
+            let at = [
+                sl.from[0] + (to.c[0] - sl.from[0]) * e,
+                sl.from[1] + (to.c[1] - sl.from[1]) * e,
+            ];
+            let amount = (k * 3.0).min(1.0) * (1.0 - ((k - 0.8) / 0.2).clamp(0.0, 1.0) * 0.6);
+            pose.reach = Some((at, amount, 1.0));
+            pose.lean = 1.0;
+        }
     }
 
     pub(crate) fn print(&self) -> crate::camera::U {
@@ -621,7 +748,7 @@ fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
 
 /// Where a tile would go: a chalked outline, breathing.
 fn ghost(b: &mut Brush, g: &Place, t: f64) {
-    let k = 0.55 + 0.25 * (t * 4.0).sin() as f32;
+    let k = 0.75 + 0.25 * (t * 4.0).sin() as f32;
     let n = [-g.axis[1], g.axis[0]];
     let (l, s) = (g.w, g.w * 0.5);
     let corner = |a: f64, c: f64| {
@@ -636,20 +763,29 @@ fn ghost(b: &mut Brush, g: &Place, t: f64) {
         corner(1.0, 1.0),
         corner(-1.0, 1.0),
     ];
+    // the open end it would go on, glowing like a lamp held over it
     b.soft(
         g.c,
-        [g.w * 1.1, g.w * 0.6],
+        [g.w * 1.6, g.w * 1.1],
+        g.axis,
+        g.w * 0.9,
+        g.w * 0.8,
+        alpha(scene::WARM, 0.5 * k),
+    );
+    b.soft(
+        g.c,
+        [g.w * 1.05, g.w * 0.55],
         g.axis,
         g.w * 0.3,
-        g.w * 0.4,
-        alpha(scene::WARM, 0.55 * k),
+        g.w * 0.25,
+        alpha(rgb(255, 232, 160), 0.8 * k),
     );
     for i in 0..4 {
         b.stroke(
             pts[i],
             pts[(i + 1) % 4],
-            g.w * 0.07,
-            alpha(rgb(250, 246, 230), 0.95 * k),
+            g.w * 0.09,
+            alpha(rgb(255, 250, 236), k),
             false,
         );
     }

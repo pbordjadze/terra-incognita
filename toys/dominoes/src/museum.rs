@@ -5,7 +5,7 @@ use toy_kit::info::{self, Exhibit};
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Dominoes on a Havana street table: the double-nine set, two pairs, partners facing.",
-        "Match an open end; doubles lie across. Can't go? Knock. The pair out first, or holding the lightest hand when no one can go, scores the pips left in the other pair's hands. First to 100.",
+        "Match a number at an open end; doubles lie across. Can't go? Tap the table to pass. The pair out first, or with the fewest spots when no one can go, scores the other pair's spots. First to 100.",
         "The rules are above.",
         "Touch your edge to sit. Drag a tile to an open end.",
     ])

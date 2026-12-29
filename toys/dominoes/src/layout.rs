@@ -54,6 +54,8 @@ pub struct Table {
     pub depth: [f64; SEATS],
     /// how far in from its edge a seat's tiles stand
     pub inset: [f64; SEATS],
+    /// how far in from its edge a seat's chalk marks sit (their middles)
+    pub chalk: [f64; SEATS],
     /// the board: x, y, w, h
     pub board: [f64; 4],
     /// the short side of the sleeping tiles, and where their band is (x, y, w, h)
@@ -70,6 +72,7 @@ impl Table {
         let mut tile = [hw; SEATS];
         let mut depth = [0.0; SEATS];
         let mut inset = [0.0; SEATS];
+        let mut chalk = [0.0; SEATS];
         for (i, s) in seats.iter().enumerate() {
             let along_long = matches!(s.edge, Edge::Left | Edge::Right) == upright;
             if along_long {
@@ -87,8 +90,15 @@ impl Table {
                 Edge::Left => (hw * 0.3).max(EDGE),
                 _ => hw * 0.3,
             };
-            // the tiles, then the players' resting hands, then the chalk
-            depth[i] = inset[i] + tile[i] * 2.0 + hw * 1.45;
+            // the tiles, then the players' resting hands, then the chalk; along the long sides the chalk
+            // comes in close behind the tiles, so the line of play has the table's width
+            if along_long {
+                chalk[i] = inset[i] + tile[i] * 2.0 + hw * 0.42;
+                depth[i] = chalk[i] + hw * 0.4;
+            } else {
+                chalk[i] = inset[i] + tile[i] * 2.95;
+                depth[i] = inset[i] + tile[i] * 2.0 + hw * 1.45;
+            }
         }
         let mut edges = [0.0f64; 4]; // left, top, right, bottom
         for (i, s) in seats.iter().enumerate() {
@@ -116,6 +126,7 @@ impl Table {
             tile,
             depth,
             inset,
+            chalk,
             board,
             pile,
         }
@@ -230,8 +241,7 @@ impl Table {
     pub fn marks(&self, i: usize, n: u32) -> Vec<toy_kit::rounds::Tally> {
         let s = self.seat(i);
         // past the tiles and the hands that rest by them
-        let inset = self.inset[i] + self.tile[i] * 2.0 + self.tile[i] * 0.95;
-        toy_kit::rounds::tally(s, 0, n, inset, self.tile[i] * 0.55)
+        toy_kit::rounds::tally(s, 0, n, self.chalk[i], self.tile[i] * 0.55)
     }
 
     /// The board's tile short side, before a long line makes it smaller.
@@ -277,16 +287,33 @@ fn add(a: [f64; 2], b: [f64; 2], k: f64) -> [f64; 2] {
     [a[0] + b[0] * k, a[1] + b[1] * k]
 }
 
-/// The line laid in a board (None if it doesn't fit at this size).
+/// The line laid in a board (None if it doesn't fit at this size): laid from the middle, then moved so
+/// that what it covers sits in the middle of the board (one arm may have run on further than the other).
 fn snake(line: &[Laid], board: [f64; 4], w: f64) -> Option<Vec<Place>> {
-    let v = snake_unbounded(line, board, w);
+    let mut v = snake_unbounded(line, board, w);
     let pad = w * 0.05;
     let [x, y, bw, bh] = board;
-    let fits = v.iter().all(|p| {
+    let mut bb = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+    for p in &v {
         let b = p.bounds();
-        b[0] >= x - pad && b[1] >= y - pad && b[2] <= x + bw + pad && b[3] <= y + bh + pad
-    });
-    fits.then_some(v)
+        bb = [
+            bb[0].min(b[0]),
+            bb[1].min(b[1]),
+            bb[2].max(b[2]),
+            bb[3].max(b[3]),
+        ];
+    }
+    if v.is_empty() || bb[2] - bb[0] > bw + 2.0 * pad || bb[3] - bb[1] > bh + 2.0 * pad {
+        return v.is_empty().then_some(v);
+    }
+    let shift = [
+        x + bw * 0.5 - (bb[0] + bb[2]) * 0.5,
+        y + bh * 0.5 - (bb[1] + bb[3]) * 0.5,
+    ];
+    for p in &mut v {
+        p.c = add(p.c, shift, 1.0);
+    }
+    Some(v)
 }
 
 fn snake_unbounded(line: &[Laid], board: [f64; 4], w: f64) -> Vec<Place> {
