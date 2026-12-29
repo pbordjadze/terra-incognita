@@ -10,7 +10,7 @@ const STRIDE: f64 = 1.5;
 const EXTRA: f64 = 12.0;
 /// How far from a rival's nest's middle a thief stands to reach in (stones' sizes): its figure beside
 /// the owner's, not over it.
-const STANDOFF: f64 = 5.4;
+const STANDOFF: f64 = 6.0;
 /// How long a beaten thief tumbles back (s).
 const BEATEN: f64 = 0.9;
 
@@ -224,7 +224,7 @@ impl Colony {
     /// Birds out walking keep a body's width apart, so two never lie over each other as one shape.
     fn part(&mut self, dt: f64) {
         let u = self.u;
-        let room = 4.4 * u;
+        let room = 5.6 * u;
         let n = self.birds.len();
         for a in 0..n {
             for b in (a + 1)..n {

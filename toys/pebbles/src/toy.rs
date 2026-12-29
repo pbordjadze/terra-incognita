@@ -177,18 +177,15 @@ impl Pebbles {
     /// The match's moments: a new round deals the stones back out, and the spring is wound.
     fn match_events(&mut self) {
         for ev in self.game.take_events() {
-            match ev {
-                MatchEvent::Started(_) => {
-                    self.colony.deal(false);
-                    self.spring = 1.0;
-                    for k in 0..6 {
-                        self.sound.hit(Hit::Click {
-                            vel: 0.5 + 0.05 * k as f32,
-                            pan: 0.0,
-                        });
-                    }
+            if let MatchEvent::Started(_) = ev {
+                self.colony.deal(false);
+                self.spring = 1.0;
+                for k in 0..6 {
+                    self.sound.hit(Hit::Click {
+                        vel: 0.5 + 0.05 * k as f32,
+                        pan: 0.0,
+                    });
                 }
-                _ => {}
             }
         }
     }
