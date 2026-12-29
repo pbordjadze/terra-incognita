@@ -350,7 +350,7 @@ impl Pan {
     /// sand are washed away and it lies bare on the black sand, none while the scoop is still dirt. (An
     /// unwashed pan's gold is still in the gravel: it goes back to the creek with it.)
     pub fn clean(&self) -> f32 {
-        ((0.45 - self.light_left) / 0.37).clamp(0.0, 1.0)
+        ((0.5 - self.light_left) / 0.38).clamp(0.0, 1.0)
     }
 
     /// The gold a panner picks out of a pan `clean` (`Pan::clean`), by weight.

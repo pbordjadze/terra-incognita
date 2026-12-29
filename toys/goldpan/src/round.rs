@@ -101,6 +101,8 @@ pub struct Round {
     /// The scoops shovelled so far (each a new pan's seed).
     scoops: u64,
     still_s: f64,
+    /// How long the pan has been down to the black sand.
+    bare_s: f64,
     /// How clean the pan being weighed was (`Pan::clean`): which of its gold went to the scale.
     pub clean: f32,
     nugget_seen: bool,
@@ -122,6 +124,7 @@ impl Round {
             },
             scoops: seed,
             still_s: 0.0,
+            bare_s: 0.0,
             clean: 1.0,
             nugget_seen: false,
             last_weights: 0,
@@ -238,6 +241,7 @@ impl Round {
             self.told.started = true;
         }
         self.still_s = 0.0;
+        self.bare_s = 0.0;
         self.stage = Stage::Panning { t0: t, who };
     }
 
@@ -298,7 +302,13 @@ impl Round {
         self.still_s = if calm { self.still_s + dt } else { 0.0 };
         // a player who has stopped, the pan held level and still a while, is done with it too
         let left = who.is_some() && self.still_s > PUT_DOWN_S && self.pan.light_left < 0.7;
-        let done = (self.pan.light_left < 0.06 && self.still_s > 0.8) || left;
+        // and down to the black sand and the gold, the pan is done however it is still being worked
+        self.bare_s = if self.pan.light_left < 0.04 {
+            self.bare_s + dt
+        } else {
+            0.0
+        };
+        let done = (self.pan.light_left < 0.06 && self.still_s > 0.8) || self.bare_s > 1.5 || left;
         if done || tau > ROUND_S {
             self.told.shown = true;
             self.stage = Stage::Tail { t0: t, who };
