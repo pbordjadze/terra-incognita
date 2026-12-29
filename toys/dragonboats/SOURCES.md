@@ -12,8 +12,15 @@ consisted of 22 members — 20 paddlers, one drummer and one helmsman"; "the 500
 "he committed suicide by drowning himself in the Miluo River". `PLACE` is the Miluo below the town
 (113.08 E, 28.80 N).
 
-Invented: the toy's race is 200 m, not 500 m, so that a room gets a race in about a minute; two boats, not
-twenty; the boats' red and green and the names "red boat" and "green boat".
+Invented: the toy's race is 100 m, not 500 m, so that a room gets a race in about half a minute; two boats,
+not twenty; the boats' red and green and the names "red boat" and "green boat".
+
+**The flag at the finish.** "Dragon Boat - Rowing since Remote Antiquity", China Educational Tours
+(https://chinaeducationaltours.com/guide/dragon-boat-festival-what-is-dragon-boat.htm): "There needs to be a flag
+for each boat to pull at the finish line"; "To grab the flag signals that the boat has finished the race". So a
+standard hangs over each lane at the finish (`course::finish`) and the boat's drummer pulls it down as the bow
+passes under it, then waves it. Invented: that the drummer is the one who grabs it (the page doesn't say who
+does on the Miluo), the post's shape, the banner let down for the winners and the firecrackers on the bank.
 
 **The boat and the stroke.** Gomory, Stokes and Ball, "2D kinematic and kinetic characteristics of the dragon
 boat paddling stroke", ISBS 2012 (https://ojs.ub.uni-konstanz.de/cpa/article/view/5296/4868): "teams of 20
@@ -29,9 +36,19 @@ the paddle from about 40° ahead (`scene::pose`).
 Invented, and said so in the rules only as the toy's own: how much a stroke off the drum costs. The paper above
 shows a blade can brake; how a crew's timing scatter turns into lost speed is not measured there. The toy's
 numbers are ours: a stroke within 0.08 s of the drum is whole, worse to half at 0.3 s, and past 0.3 s it checks
-the boat (`race::quality`); each bench follows the one in front by 0.55 of its error; a stroke shortens as the
-rate climbs (`race::length`); the two drums start half a beat apart. Tuned with `examples/race.rs` so that a crew
-scattered by a tenth of a second loses about ten metres in 200.
+the boat (`race::quality`); a second stroke on one beat checks it too; each bench follows the one in front by
+0.55 of its error; a stroke shortens as the rate climbs (`race::length`); the two drums start half a beat apart;
+a drummer whose boat is three metres behind pushes the pace from 72 to 78, and both push to 90 for the last
+25 m.
+
+Invented too, and the game's own rule: a crew's spirit (`race::warmth`). The village's own home crew pulls
+steadily; a crew with the room's phones in it pulls for them, harder the more of their strokes land on the
+drum, slack when they sit still; a phone's bench left idle pulls nothing and the bench behind it has no one to
+follow; alone, the red crew pulls for the reader's drum the same way. No study says a crew does this; it is
+there so that in a room trying always beats doing nothing. `examples/race.rs` races each way of paddling a
+boat against the home crew over 100 m: one phone idle loses by about 19 m, pulling wildly (strokes at random)
+by 2, raggedly (a fifth of a second off) wins by 7, well by 11; alone, not drumming ties, a steady drum wins
+by 13.
 
 ## The look: Peking leather shadow figures
 
@@ -50,6 +67,34 @@ persona"; "the skin was painted on both sides with vegetable dyes"; "An applicat
 was applied in order to saturate the colors"; "The puppeteer attached iron alloy wires with bamboo handles to the
 figures for manipulation"; and "When the puppet moves back, its shadow becomes larger and less distinct."
 
+**Faces, solid and hollow.** Kronthal again: "The faces of noble gentlemen and women are usually completely
+cut away, leaving graceful outlines of eyes, nose, lips, and forehead (see fig. 5), while those of the comic
+actors, warriors, mythological, and hell figures are most often left solid or painted". A making guide
+hosted at Stanford's CCRMA (https://ccrma.stanford.edu/~bt5/shadow/text-puppet_making.html; it describes
+Taiwan's figures, which come from the same tradition) names the two ways: "Yang Ke (i.e. face part is
+hollowed out, leaving only facial lines)" with "straight side-face feature, so the remaining facial lines are
+colored with black", and "Yin Ke technique (i.e. the face is solid, only the lines are carved), so the facial
+part must be painted with colors"; its carvers use "all kinds of carving knives ... for carving the facial line
+pattern", "a wooden hammer" and "a wooden board ... placing under the skin for easy hammering"; "In early
+times, there were only 3 basic colors, red, green and black". So the village's paddlers, drummers and
+steerers have solid faces with their brow, eye and mouth painted dark on (`figures::painted`), and the room's
+own paddlers, the heroes of the piece, have hollow faces: the face cut away and only fine strips of hide left
+for the profile, the brow and the long eye (`figures::hollow`), the lamp straight through.
+
+**Joints.** Kronthal: "The puppet maker cuts joints between the legs, arms, and torso into shapes resembling
+wheels with spokes. These radial cuts prevent a large dark spot from appearing on the screen where parts
+inevitably overlap, creating two layers for the light to penetrate." So every arm's part is cut at its joint
+end as a wheel of four spokes (`figures::limb`).
+
+**Scenery is cut hide too, close to the screen.** Kronthal: "Several performers manipulated the puppets and
+scenery at once"; "When the puppets are held very close to the screen, the colors and details in carving are
+all sharply in focus"; "When the puppet moves back, its shadow becomes larger and less distinct." Round one the
+hills were soft blurs held far back and the crowds were solid black; now the hills are a set piece of dyed hide
+with strata cut through, held near the gauze, and both banks' crowds are dyed hide with their clothes cut
+through (the far bank's paler and a little softer), as every figure of the troupe's is. The village's paddlers
+are held a hair back from the gauze, the room's pressed flat to it, so a player's own figure is the sharpest
+in the boat.
+
 **The screen.** Berthold Laufer, *Oriental Theatricals*, Field Museum guide, 1923
 (https://archive.org/details/orientaltheatric00chic): "When held against the light they are transparent. A
 screen of white gauze (Case 8), lighted by means of oil lamps from behind, is stretched between two poles; and
@@ -66,8 +111,15 @@ softer, as Kronthal says; paddlers are jointed parts (torso, head in its collar,
 round joints; two oil lamps behind the gauze flicker. The scenery is the stage requisites Laufer lists: water,
 clouds, hills, a temple, boats.
 
+Laufer's guide says the figures are "cut out of parchment, usually ox or sheep skin evenly colored and varnished
+on both sides" and "Head, arms, and legs being cut out separately"; Kronthal says donkey was traditional. The
+toy follows the knife, not the animal.
+
 Invented: every figure's design (no Laufer figure is copied); the carving patterns, drawn as procedures rather
-than cut by a knife; the crowds, parasols and willows; the capital letters the phone shows, cut as strips of hide.
+than cut by a knife; the crowds, parasols and willows; the back flags with a sign cut through, which the room's
+paddlers wear so each player can find their own (after the pennants a stage general wears on his back), and
+their dyes, which go past the three early colours; the course strip along the foot of the screen; the
+capital letters the phone shows, cut as strips of hide.
 
 ## The sound: Laufer's cylinders
 
@@ -84,7 +136,9 @@ be found between 120-160 rpm"; "During playback one can hear a distinctive, scra
 How the toy follows it (`sound.rs`): everything plays live through one mono chain, a horn's three resonances,
 a narrow band, hiss, crackle and a slow wow at the turning of a cylinder at about 144 rpm. The band is a small
 percussion band of the kind that went with a shadow play: barrel drums (a membrane's first modes), a gong at the
-start, cymbals and a suona at the finish.
+start, cymbals and a suona at the finish. The race's own sounds go through the same horn: the splash of each
+village blade, the hull's knock and rush when a whole crew lands as one, the bank's shout with it, the crowd's
+roar as the boats near the line and firecrackers at the finish. A phone plays only its own blade.
 
 Invented: the chain's numbers (resonances, band edges, wow depth) are our reading of the medium, not a
 measurement of Laufer's cylinders; the suona's phrase is our own, on a pentatonic scale, not a transcription.

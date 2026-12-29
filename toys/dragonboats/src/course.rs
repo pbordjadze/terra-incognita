@@ -297,7 +297,7 @@ pub fn crackers(t: &mut crate::hide::Table, c: &Cuts, v: &View, race: &Race, now
 /// A drum seen end on, `r` px across its rim: its shell of `dye`, coins cut round it, the pale head inside,
 /// the cut edges as lines of hide.
 pub fn drum_face(t: &mut crate::hide::Table, m: &More, at: [f32; 2], r: f32, dye: [f32; 3]) {
-    let shell = Look::new(dye).cut(Cut::Coins, 0.09).rim(0.0);
+    let shell = Look::new(dye).cut(Cut::Coins, 0.09).rim(0.0005);
     t.lay(m.shell, at, 0.0, r, &shell);
     let head = Look::new([0.98, 0.9, 0.7]).rim(0.0);
     t.lay(m.disc, at, 0.0, r * 0.8, &head);
