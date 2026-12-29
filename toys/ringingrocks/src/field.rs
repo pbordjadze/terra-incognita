@@ -7,8 +7,8 @@
 use crate::modes;
 
 /// The eye's height over the ground (m) and how far it looks down (radians).
-pub const EYE: f32 = 3.6;
-pub const PITCH: f32 = 0.6;
+pub const EYE: f32 = 3.3;
+pub const PITCH: f32 = 0.5;
 /// Where the field ends and the woods begin (m ahead).
 pub const WOODS: f32 = 46.0;
 /// Joint faces a block has.

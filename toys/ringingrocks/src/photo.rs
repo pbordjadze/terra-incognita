@@ -191,7 +191,11 @@ impl Photo {
         let low = ((p[1] + 0.25) / 1.4).clamp(0.12, 1.0);
         let near = self.crowd(field, me, p);
         let sky = 0.62 * up * low * near;
-        albedo * (1.25 * sun + sky) * 2.3
+        // the stone's edges turn away from the lens and darken: its roundness
+        let to_eye = norm([-p[0], EYE - p[1], -p[2]]);
+        let facing = dot(n, to_eye).clamp(0.0, 1.0);
+        let rim = 0.55 + 0.45 * facing.sqrt();
+        albedo * (1.25 * sun + sky) * 2.4 * rim
     }
 
     /// Whether another boulder stands between a point and the sun.
