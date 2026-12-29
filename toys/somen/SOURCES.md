@@ -12,7 +12,7 @@ December 28–29, 2026.
   "may have originated" in Takachiho; before refrigeration villagers cooled boiled noodles in the spring
   water of Tamadare Falls; Sato Mitsuyoshi made a business of it with long bamboo channels, because the
   health authorities would not allow food that had run over bare rock; his restaurant, Chiho no Ie, opened
-  near the gorge in 1955, and still runs four bamboo gutters fed by the falls. The rules say "since 1955";
+  near the gorge in 1955, and still runs four bamboo gutters fed by the falls. The museum card says "since 1955";
   the toy draws one gutter. Other accounts call the origin story a legend; the rules don't claim it is the
   first.
 - **The gorge.** Takachiho's tourist association (https://takachiho-kanko.info/en/, in Japanese): the gorge
@@ -21,6 +21,11 @@ December 28–29, 2026.
   agency's database, as quoted by a search (Manai Falls): the cliffs "on average … 80 meters high, though some
   areas reach 100 meters". The same database calls the columns lava; the toy says only "columned rock". The painting is drawn, not traced: the
   falls are on the left wall, a rowboat on the river below, the rims wooded.
+
+- **The flume, drawn.** A culm of bamboo split lengthwise, the walls of its nodes knocked out inside so the
+  water runs (the nodes still ridge the green skin outside), the pale inside showing, lengths laid one into
+  the next on poles crossed and lashed with rope. Drawn from the commentary's "long bamboo channels", not
+  measured from Chiho no Ie's.
 
 ## The rules it follows
 
@@ -38,9 +43,14 @@ December 28–29, 2026.
   (`flume::catch_rate`), and the faster it goes the shorter it is in reach. So a flume left as it was held
   (6°, 2.3 m/s) feeds nobody, and a flat one feeds the first guest nearly everything. The second switch lets
   chopsticks catch at any speed.
-- **The game, drawn.** The guest with the emptiest bowl holds it up for the next bundle; a round is five
-  bundles; what reached the asker fills a small bowl on the player's tray. A bundle comes when the last has
-  been eaten or reached the tub (in a real restaurant, the server sends them at their own pace).
+- **The game, drawn.** The guest with the emptiest bowl rises with it held up for the next bundle; a round
+  is five bundles. When a bundle is done, a guest it fed (at least 40 % of its strands reached them) bows
+  and their bowl goes onto the player's stack on the bench; one it didn't feed droops. Each mouthful of the
+  asker's bundle that another guest eats shows on the asker's face as a loss. A round left untouched (the
+  flume as it was held, the water too fast for any chopsticks) stacks no bowls; the pilot's good hand
+  stacks five (`flume::tests`). The players' stacks stand side by side, each tray in its player's mark.
+  A bundle comes when the last has been eaten or reached the tub (in a real restaurant, the server sends
+  them at their own pace).
 
 ## The look: Kenzō Masaoka's cels, *Kumo to Chūrippu* (Shochiku Dōga Kenkyūsho, 1943)
 
@@ -57,9 +67,11 @@ December 28–29, 2026.
 - National Film Archive of Japan, Japanese Animated Film Classics, Kenzo Masaoka
   (https://animation.filmarchives.jp/en/writer19.html): he improved animation's quality "by using cel
   animation", expensive then, and made Japan's first talkie animation (1933).
-- **As built.** The background is painted once in colour (`bg.wgsl`: flat poster tones laid in soft steps
-  on a paper's grain). Each drawing (12 a second, shot on twos) is a stack of cels: every shape inked with a
-  dark line and painted on the back in colour, with a second, lighter tone for the modelling (`cels.rs`,
+- **As built.** The background is painted once in colour (`bg.wgsl`: the gorge's basalt columns as prisms in
+  three soft tones, lit face, front and shadow, cracked across, mossed in the joints; the woods laid as a
+  dark ground with clumps dabbed lighter, leaf by leaf, on a paper's grain). Each drawing (12 a second, shot on twos) is a stack of cels: every shape inked with a
+  dark line and painted on the back in colour, modelled in soft tones inside the line: a shadow tone, the
+  body's tone feathered over it toward the light, a soft light on top (`cels.rs`,
   `people.rs`); the cels are laid on the background and photographed (`stage.rs`, `camera.wgsl`): colours
   become greys through a panchromatic stock's sensitivity (reds darker, greens lighter: drawn weights, no
   measured curve), the print's toe and shoulder, grain new each frame, the frame's weave in the gate, the

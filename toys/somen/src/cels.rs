@@ -8,13 +8,13 @@ use crate::look::View;
 use toy_kit::paint::Painter;
 
 /// The inker's line (points) and ink.
-pub const INK: f64 = 1.1;
+pub const INK: f64 = 0.9;
 pub const INK_C: [f32; 4] = [0.07, 0.06, 0.06, 1.0];
 /// The paints (straight colours: what was brushed on the cels' backs).
-pub const BAMBOO: [f32; 4] = [0.62, 0.70, 0.34, 1.0];
-pub const BAMBOO_DARK: [f32; 4] = [0.36, 0.44, 0.20, 1.0];
-pub const BAMBOO_LIGHT: [f32; 4] = [0.86, 0.88, 0.62, 1.0];
-pub const WATER: [f32; 4] = [0.22, 0.42, 0.62, 1.0];
+pub const BAMBOO: [f32; 4] = [0.44, 0.54, 0.25, 1.0];
+pub const BAMBOO_DARK: [f32; 4] = [0.28, 0.34, 0.15, 1.0];
+pub const BAMBOO_LIGHT: [f32; 4] = [0.66, 0.74, 0.44, 1.0];
+pub const WATER: [f32; 4] = [0.12, 0.27, 0.42, 1.0];
 pub const FOAM: [f32; 4] = [0.62, 0.78, 0.9, 1.0];
 pub const NOODLE: [f32; 4] = [0.99, 0.98, 0.93, 1.0];
 pub const WOOD: [f32; 4] = [0.58, 0.40, 0.22, 1.0];
@@ -42,27 +42,31 @@ impl Brush<'_> {
         let (c, r, w) = (self.px(c), (r * self.k) as f32, (w * self.k) as f32);
         self.p.ring(c, r, w, 0.7, col);
     }
-    /// A disc with its inked outline, and the painter's soft light on its upper left (the modelling the
-    /// studio's painters gave a cel with a second, lighter tone).
+    /// A disc with its inked outline, painted as the studio's painters modelled a cel: a shadow tone, the
+    /// body's tone laid soft over it toward the light (upper left), and a soft light on top, all inside the
+    /// line, so the greys run smoothly as the film's did.
     pub fn blob(&mut self, c: [f64; 2], r: f64, col: [f32; 4]) {
         self.disc(c, r + INK, INK_C);
-        self.disc(c, r, col);
-        if r > 2.0 {
+        self.disc(c, r, shade(col));
+        if r > 1.5 {
             let k = self.k;
-            let at = self.px([c[0] - r * 0.28, c[1] - r * 0.3]);
+            let at = self.px([c[0] - r * 0.07, c[1] - r * 0.08]);
+            self.p
+                .disc(at, (r * 0.68 * k) as f32, (r * 0.14 * k) as f32, col);
+            let hi = self.px([c[0] - r * 0.34, c[1] - r * 0.38]);
             self.p.disc(
-                at,
-                (r * 0.38 * k) as f32,
-                (r * 0.35 * k) as f32,
+                hi,
+                (r * 0.24 * k) as f32,
+                (r * 0.16 * k) as f32,
                 lighter(col),
             );
         }
     }
-    /// A stroke with its inked outline, lit along its upper side.
+    /// A stroke with its inked outline, modelled as `blob`: lit along its upper side.
     pub fn bar(&mut self, a: [f64; 2], b: [f64; 2], r: f64, col: [f32; 4]) {
         self.line(a, b, r + INK, INK_C);
-        self.line(a, b, r, col);
-        if r > 2.0 {
+        self.line(a, b, r, shade(col));
+        if r > 1.5 {
             let k = self.k;
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
             let l = (dx * dx + dy * dy).sqrt().max(1e-6);
@@ -70,7 +74,14 @@ impl Brush<'_> {
             if n[1] > 0.0 {
                 n = [-n[0], -n[1]];
             }
-            let o = [n[0] * r * 0.38, n[1] * r * 0.38];
+            let o = [n[0] * r * 0.1, n[1] * r * 0.1];
+            let (pa, pb) = (
+                self.px([a[0] + o[0], a[1] + o[1]]),
+                self.px([b[0] + o[0], b[1] + o[1]]),
+            );
+            self.p
+                .line(pa, pb, (r * 0.68 * k) as f32, (r * 0.14 * k) as f32, col);
+            let o = [n[0] * r * 0.42, n[1] * r * 0.42];
             let (pa, pb) = (
                 self.px([a[0] + o[0], a[1] + o[1]]),
                 self.px([b[0] + o[0], b[1] + o[1]]),
@@ -78,11 +89,17 @@ impl Brush<'_> {
             self.p.line(
                 pa,
                 pb,
-                (r * 0.22 * k) as f32,
-                (r * 0.3 * k) as f32,
+                (r * 0.18 * k) as f32,
+                (r * 0.16 * k) as f32,
                 lighter(col),
             );
         }
+    }
+    /// A soft wash of paint (no line): a brushed tone, its edge feathered `soft` points.
+    pub fn wash(&mut self, a: [f64; 2], b: [f64; 2], r: f64, soft: f64, col: [f32; 4]) {
+        let (a, b) = (self.px(a), self.px(b));
+        self.p
+            .line(a, b, (r * self.k) as f32, (soft * self.k) as f32, col);
     }
     /// A wavy strand through points, drawn as short strokes.
     pub fn strand(&mut self, pts: &[[f64; 2]], r: f64, col: [f32; 4]) {
@@ -92,14 +109,19 @@ impl Brush<'_> {
     }
 }
 
-/// The second, lighter tone of a paint, half laid on.
-fn lighter(c: [f32; 4]) -> [f32; 4] {
+/// The lighter tone of a paint, half laid on.
+pub fn lighter(c: [f32; 4]) -> [f32; 4] {
     [
-        c[0] + (1.0 - c[0]) * 0.35,
-        c[1] + (1.0 - c[1]) * 0.35,
-        c[2] + (1.0 - c[2]) * 0.35,
-        0.55,
+        c[0] + (1.0 - c[0]) * 0.4,
+        c[1] + (1.0 - c[1]) * 0.4,
+        c[2] + (1.0 - c[2]) * 0.4,
+        0.6,
     ]
+}
+
+/// The shadow tone of a paint.
+pub fn shade(c: [f32; 4]) -> [f32; 4] {
+    [c[0] * 0.7, c[1] * 0.68, c[2] * 0.72, c[3]]
 }
 
 fn add(a: [f64; 2], b: [f64; 2], k: f64) -> [f64; 2] {
@@ -113,112 +135,221 @@ pub struct Moment {
     pub drawing: i64,
 }
 
-/// The trough's half width on the glass (points).
+/// The trough's half width on the glass (points): a madake culm, split.
 pub fn trough(v: &View) -> f64 {
-    v.stage().1 * 0.032
+    v.stage().1 * 0.05
 }
 
-/// The flume's stands: crossed poles from the ground to the trough, at three places.
+/// The paints of split bamboo: the culm's skin, its shadow, the pale inside and the cut edge.
+pub const INSIDE: [f32; 4] = [0.90, 0.85, 0.62, 1.0];
+pub const CUT: [f32; 4] = [0.96, 0.93, 0.78, 1.0];
+
+/// The flume's stands: bamboo poles crossed and lashed with rope, from the ground to the trough.
 pub fn stands(b: &mut Brush, v: &View, f: &Flume) {
-    let ground = v.h() * 0.74;
-    let r = v.stage().1 * 0.006;
-    for s in [0.08, 0.5, 0.93] {
+    let ground = v.h() * 0.76;
+    let r = v.stage().1 * 0.008;
+    for s in [0.07, 0.5, 0.93] {
         let top = v.at(s, f.shown());
-        let spread = v.stage().1 * 0.05;
-        b.bar(
-            [top[0] - spread, ground],
-            [top[0] + spread * 0.3, top[1]],
-            r,
-            BAMBOO_DARK,
-        );
-        b.bar(
-            [top[0] + spread, ground],
-            [top[0] - spread * 0.3, top[1]],
-            r,
-            BAMBOO_DARK,
-        );
+        let spread = v.stage().1 * 0.06;
+        let tie = [top[0], top[1] + trough(v) * 1.3];
+        for e in [-1.0, 1.0] {
+            let foot = [top[0] + e * spread, ground];
+            let head = [top[0] - e * spread * 0.35, top[1] - trough(v) * 0.2];
+            b.bar(foot, head, r, BAMBOO_DARK);
+            // a node or two along the pole
+            for k in [0.3, 0.62] {
+                let p = [
+                    foot[0] + (head[0] - foot[0]) * k,
+                    foot[1] + (head[1] - foot[1]) * k,
+                ];
+                b.line([p[0] - r, p[1]], [p[0] + r, p[1]], r * 0.3, INK_C);
+            }
+        }
+        // the rope's lashing where they cross
+        for k in 0..3 {
+            let y = tie[1] + (k as f64 - 1.0) * r * 0.9;
+            b.line(
+                [tie[0] - r * 1.6, y - r * 0.4],
+                [tie[0] + r * 1.6, y + r * 0.4],
+                r * 0.42,
+                [0.78, 0.70, 0.52, 1.0],
+            );
+        }
     }
 }
 
-/// The trough's back wall and the water in it, the water's streaks running at its speed.
+/// The inside of the split culm (its far wall, pale) and the water running in its hollow, thinner the
+/// faster it runs, the light on it carried at its speed.
 pub fn trough_back(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
-    let (a, z) = (v.at(-0.01, f.shown()), v.at(1.0, f.shown()));
-    let (d, n) = View::along(f.shown());
+    let sl = f.shown();
+    let (a, z) = (v.at(-0.01, sl), v.at(1.0, sl));
+    let (d, n) = View::along(sl);
     let w = trough(v);
-    b.bar(add(a, n, w * 0.35), add(z, n, w * 0.35), w, BAMBOO);
-    // the inside: shadowed back, then the water, thinner the faster it runs (the same water let in)
+    let len = v.stage().1 * 0.94;
+    // the far wall's cut edge, then its inside, darker toward the hollow
+    b.line(
+        add(a, n, w * 0.78),
+        add(z, n, w * 0.78),
+        w * 0.2 + INK,
+        INK_C,
+    );
+    b.line(add(a, n, w * 0.78), add(z, n, w * 0.78), w * 0.12, CUT);
     b.line(
         add(a, n, w * 0.2),
         add(z, n, w * 0.2),
-        w * 0.72,
-        BAMBOO_DARK,
+        w * 0.56,
+        shade(INSIDE),
     );
-    let depth = (w * 0.62 * (1.25 / f.water.max(0.5)).sqrt()).clamp(w * 0.32, w * 0.8);
-    b.line(add(a, n, -w * 0.1), add(z, n, -w * 0.1), depth, WATER);
-    // streaks: short white dashes carried at the water's speed (fixed to the water, so they read its pace)
-    let spacing = 0.035;
+    b.wash(
+        add(a, n, w * 0.42),
+        add(z, n, w * 0.42),
+        w * 0.28,
+        w * 0.14,
+        INSIDE,
+    );
+    // the water in the hollow: deep and slow, or thin and quick (the same water let in)
+    let depth = (w * 0.36 * (1.25 / f.water.max(0.5)).sqrt()).clamp(w * 0.24, w * 0.42);
+    let wc = [-0.22 * w, 0.0];
+    b.line(add(a, n, wc[0]), add(z, n, wc[0]), depth, WATER);
+    b.wash(
+        add(a, n, wc[0] + depth * 0.35),
+        add(z, n, wc[0] + depth * 0.35),
+        depth * 0.4,
+        depth * 0.3,
+        [0.26, 0.44, 0.60, 0.7],
+    );
+    // the light on the water: long soft glints fixed to the water, so they run at its speed, and longer
+    // the faster it runs
+    let spacing = 0.06;
     let run = f.t * f.water / LENGTH;
-    let phase = run.rem_euclid(spacing);
-    let len = (f.water / LENGTH * 0.09).clamp(0.006, 0.03);
-    let mut s = phase;
+    let streak = (f.water / LENGTH * 0.16).clamp(0.01, 0.05);
     let mut i = 0;
+    let mut s = run.rem_euclid(spacing) - spacing;
     while s < 1.0 {
-        let lane = [-0.35, 0.15, -0.05][i % 3] * w;
-        let p = add(v.at(s, f.shown()), n, lane);
-        let q = add(p, d, len * 2.0 * v.stage().1 * 0.46);
-        b.line(p, q, w * 0.09, FOAM);
+        let lane = [0.45, -0.2, 0.15, -0.45][i % 4] * depth + wc[0];
+        let jitter = ((i as f64) * 2.39 + (run / spacing).floor() * 0.7).sin() * 0.012;
+        let s0 = (s + jitter).clamp(0.0, 1.0);
+        let s1 = (s + jitter + streak).clamp(0.0, 1.0);
+        if s1 > s0 {
+            let p = add(v.at(s0, sl), n, lane);
+            let q = add(v.at(s1, sl), n, lane);
+            b.wash(p, q, depth * 0.12, depth * 0.1, [0.86, 0.93, 0.98, 0.85]);
+        }
         s += spacing;
         i += 1;
     }
-    let _ = m;
-}
-
-/// The noodles in the water: each strand a curl of white, the bundle a tangle that strings out.
-pub fn noodles(b: &mut Brush, v: &View, f: &Flume) {
-    let (d, n) = View::along(f.shown());
-    let w = trough(v);
-    let long = v.stage().1 * 0.085;
-    for s in f.strands.iter().flatten() {
-        if s.at != Where::Flowing {
-            continue;
+    // ripples where the water crosses a joint between lengths of bamboo
+    for j in JOINTS {
+        let p = v.at(j, sl);
+        let wob = ((m.drawing as f64) * 1.9 + j * 20.0).sin() * 0.25;
+        for k in 0..3 {
+            let o = add(p, d, (k as f64 * 0.012 + 0.006) * len);
+            b.wash(
+                add(o, n, -depth * (0.6 + wob * 0.3)),
+                add(add(o, d, 0.006 * len), n, depth * (0.6 - wob * 0.3)),
+                depth * 0.08,
+                depth * 0.08,
+                [0.88, 0.94, 0.98, 0.8],
+            );
         }
-        let c = add(
-            v.at(s.s, f.shown()),
-            n,
-            -w * 0.1 + (s.curl * 0.7).sin() * w * 0.3,
-        );
-        let mut pts = [[0.0; 2]; 9];
-        for (j, p) in pts.iter_mut().enumerate() {
-            let u = j as f64 / 8.0 - 0.5;
-            let wig = (s.curl + u * 11.0).sin() * w * 0.4;
-            *p = add(add(c, d, u * long), n, wig);
-        }
-        b.strand(&pts, w * 0.1 + 0.7, INK_C);
-        b.strand(&pts, w * 0.1, NOODLE);
     }
 }
 
-/// The trough's front rim and its joints (the nodes of the bamboo).
-pub fn trough_front(b: &mut Brush, v: &View, f: &Flume) {
-    let (a, z) = (v.at(-0.01, f.shown()), v.at(1.0, f.shown()));
-    let (_, n) = View::along(f.shown());
+/// Where one length of bamboo lies into the next (fractions along the flume).
+const JOINTS: [f64; 2] = [0.355, 0.68];
+
+/// The noodles in the water: each bundle a skein of long white strands, combed out longer the faster the
+/// water runs, the strands working loose as the bundle strings out.
+pub fn noodles(b: &mut Brush, v: &View, f: &Flume) {
+    let sl = f.shown();
+    let (d, n) = View::along(sl);
     let w = trough(v);
-    b.bar(
-        add(a, n, -w * 0.92),
-        add(z, n, -w * 0.92),
-        w * 0.2,
-        BAMBOO_LIGHT,
+    let sw = v.stage().1;
+    for pass in 0..2 {
+        for s in f.strands.iter().flatten() {
+            if s.at != Where::Flowing {
+                continue;
+            }
+            let long = sw * (0.1 + 0.07 * (s.v / 2.4).clamp(0.0, 1.6));
+            let c = add(
+                v.at(s.s, sl),
+                n,
+                -w * 0.2 + (s.curl * 0.37).sin() * w * 0.12,
+            );
+            let mut pts = [[0.0; 2]; 11];
+            for (j, p) in pts.iter_mut().enumerate() {
+                let u = j as f64 / 10.0;
+                // the strand trails behind its head, waving less the faster it is drawn out
+                let wave = w * (0.22 - 0.08 * (s.v / 3.0).min(1.0));
+                let wig = (s.curl * 0.6 + u * 7.0 + s.k * 40.0).sin() * wave * (0.3 + u);
+                *p = add(add(c, d, -u * long), n, wig);
+            }
+            if pass == 0 {
+                b.strand(&pts, w * 0.12 + INK * 0.7, [0.20, 0.22, 0.24, 1.0]);
+            } else {
+                b.strand(&pts, w * 0.12, NOODLE);
+            }
+        }
+    }
+}
+
+/// The trough's near wall: the culm's green skin, round, its cut edge on top, its nodes (whose walls inside
+/// are knocked out so the water runs), and the joints between lengths.
+pub fn trough_front(b: &mut Brush, v: &View, f: &Flume) {
+    let sl = f.shown();
+    let (a, z) = (v.at(-0.01, sl), v.at(1.0, sl));
+    let (d, n) = View::along(sl);
+    let w = trough(v);
+    let len = v.stage().1 * 0.94;
+    let lo = -w * 0.9;
+    b.bar(add(a, n, lo), add(z, n, lo), w * 0.3, BAMBOO);
+    // the cut edge, pale, along its top
+    b.line(
+        add(a, n, lo + w * 0.3),
+        add(z, n, lo + w * 0.3),
+        w * 0.08 + INK,
+        INK_C,
     );
-    let mut s = 0.06;
+    b.line(
+        add(a, n, lo + w * 0.3),
+        add(z, n, lo + w * 0.3),
+        w * 0.065,
+        CUT,
+    );
+    // nodes: a ridge across the skin, a dark line under a light one
+    let mut s = 0.03;
     while s < 1.0 {
-        let p = v.at(s, f.shown());
+        let p = v.at(s, sl);
         b.line(
-            add(p, n, -w * 1.05),
-            add(p, n, w * 1.2),
-            w * 0.14,
+            add(p, n, lo + w * 0.22),
+            add(p, n, lo - w * 0.28),
+            w * 0.05,
             BAMBOO_DARK,
         );
-        s += 0.115;
+        let p2 = add(p, d, w * 0.1);
+        b.line(
+            add(p2, n, lo + w * 0.2),
+            add(p2, n, lo - w * 0.26),
+            w * 0.035,
+            BAMBOO_LIGHT,
+        );
+        s += 0.105;
+    }
+    // where one length lies into the next: the upper one's end, a ring over the lower
+    for j in JOINTS {
+        let p = add(v.at(j, sl), d, -0.004 * len);
+        b.line(
+            add(p, n, lo + w * 0.38),
+            add(p, n, lo - w * 0.36),
+            w * 0.11 + INK,
+            INK_C,
+        );
+        b.line(
+            add(p, n, lo + w * 0.36),
+            add(p, n, lo - w * 0.34),
+            w * 0.1,
+            BAMBOO,
+        );
     }
 }
 
@@ -329,17 +460,28 @@ pub fn tub(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
             WOOD_DARK,
         );
     }
-    // the heap of what reached it (a bundle's worth shows; it never overflows)
+    // the heap of what reached it, a tangle of strands mounding over the rim (it never overflows)
     let heap = ((f.missed as f64) / (STRANDS as f64 * 3.0)).min(1.0);
     if heap > 0.0 {
-        let r = half * (0.25 + 0.55 * heap);
-        b.disc([c[0], c[1] + half * 0.15], r, NOODLE);
-        b.ring(
-            [c[0], c[1] + half * 0.15],
-            r * 0.55,
-            0.7,
-            [0.85, 0.84, 0.78, 1.0],
-        );
+        let hr = half * (0.3 + 0.6 * heap);
+        let base = [c[0], c[1] + half * 0.2];
+        let loops = 4 + (heap * 10.0) as usize;
+        for i in 0..loops {
+            let a = i as f64 * 2.4;
+            let rr = hr * (0.35 + 0.6 * ((i * 7 % 5) as f64 / 4.0));
+            let mut pts = [[0.0; 2]; 7];
+            for (j, p) in pts.iter_mut().enumerate() {
+                let u = j as f64 / 6.0;
+                let th = std::f64::consts::PI * (1.0 - u);
+                let o = (a + u * 4.0).sin() * hr * 0.12;
+                *p = [
+                    base[0] + th.cos() * rr + o,
+                    base[1] - th.sin() * rr * 0.75 * (0.6 + 0.4 * heap),
+                ];
+            }
+            b.strand(&pts, half * 0.05 + INK * 0.7, [0.30, 0.31, 0.30, 1.0]);
+            b.strand(&pts, half * 0.05, NOODLE);
+        }
     }
     b.line(
         [c[0] - half, c[1]],

@@ -72,13 +72,13 @@ impl View {
         let (x0, sw) = self.stage();
         let slot = sw / PLAYERS as f64;
         let i = player.min(PLAYERS - 1) as f64;
-        ([x0 + slot * (i + 0.5), self.h() * 0.89], slot * 0.45)
+        ([x0 + slot * (i + 0.5), self.h() * 0.905], slot * 0.45)
     }
 
     /// The middle of the stage, where a finished round's tray is shown.
     pub fn centre(&self) -> ([f64; 2], f64) {
         let (x0, sw) = self.stage();
-        ([x0 + sw * 0.5, self.h() * 0.33], sw * 0.4)
+        ([x0 + sw * 0.5, self.h() * 0.4], sw * 0.15)
     }
 
     /// A finger's height as a control (-1 flattest .. 1 steepest), from where it went down.

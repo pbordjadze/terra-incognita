@@ -51,6 +51,9 @@ pub struct Somen {
     /// What the flume had done when last heard: drops, snaps, mouthfuls, the score, the tub, rounds.
     heard: [f64; 6],
     revealed: usize,
+    /// The asker's mouthfuls eaten by others, and the bowls landed on the stack, when last heard.
+    heard_stolen: u32,
+    heard_landed: usize,
 }
 
 impl Somen {
@@ -112,6 +115,21 @@ impl Somen {
             }
         }
         self.heard = now;
+        if f.stolen != self.heard_stolen {
+            self.heard_stolen = f.stolen;
+            if f.player.is_some() {
+                sound::Ears::bump(&e.stolen);
+            }
+        }
+        let landed = people::landed(f);
+        if landed != self.heard_landed {
+            if landed > self.heard_landed && f.player.is_some() {
+                sound::Ears::bump(&e.bowl);
+                e.bowl_n.set(landed as f32);
+                ctx.feel(Haptic::Soft);
+            }
+            self.heard_landed = landed;
+        }
         if let Phase::Shown(at) = f.phase {
             let age = f.t - at;
             let n = (((age - REVEAL_FROM) / REVEAL_EVERY).floor() + 1.0).clamp(0.0, BUNDLES as f64)
@@ -125,7 +143,7 @@ impl Somen {
                     .unwrap_or(0.0);
                 e.reveal_fill.set(fill);
                 sound::Ears::bump(&e.reveal);
-                if fill > 0.5 {
+                if fill >= flume::BOWL {
                     ctx.feel(Haptic::Soft);
                 }
             }
@@ -155,12 +173,13 @@ impl Somen {
         people::arms(&mut b, v, f, m);
         cels::spout_and_server(&mut b, v, f, m);
         cels::tub(&mut b, v, f, m);
-        trays(&mut b, v, f, self.revealed, self.drawing);
+        trays(&mut b, v, f, self.revealed, m);
     }
 }
 
-/// The trays on the bench, the one being played raised, a finished one shown big in the middle first.
-fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, drawing: i64) {
+/// The players' stacks on the bench: the one being played raised, its bowls landing as bundles feed their
+/// askers; a finished one carried to the middle, its bowls set on it one by one, then put back.
+fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, m: cels::Moment) {
     let shown = match f.phase {
         Phase::Shown(at) => f.player.map(|p| (p, f.t - at)),
         _ => None,
@@ -168,7 +187,7 @@ fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, drawing: i64
     for p in 0..PLAYERS {
         let (c, half) = v.tray(p);
         if let Some((sp, age)) = shown.filter(|s| s.0 == p) {
-            let Some(m) = f.marks[p] else { continue };
+            let Some(mk) = f.marks[p] else { continue };
             let (cc, ch) = v.centre();
             let back = ((age - (SHOWN - 0.6)) / 0.6).clamp(0.0, 1.0);
             let grow = (age / 0.3).clamp(0.0, 1.0);
@@ -176,37 +195,26 @@ fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, drawing: i64
             let at = [c[0] + (cc[0] - c[0]) * k, c[1] + (cc[1] - c[1]) * k];
             let h = half + (ch - half) * k;
             let n = if back > 0.0 { BUNDLES } else { revealed };
-            people::tray(b, at, h, sp, &m.fills, n, None);
+            people::stack(b, at, h, sp, flume::bowls(&mk.fills[..n]), None);
             continue;
         }
-        if let (Some(pp), Phase::Playing(at)) = (f.player, f.phase) {
+        if let (Some(pp), Phase::Playing(_)) = (f.player, f.phase) {
             if pp == p {
-                people::tray(
-                    b,
-                    [c[0], c[1] - half * 0.12],
-                    half,
-                    p,
-                    &f.fills,
-                    BUNDLES,
-                    Some(at),
-                );
+                let at = [c[0], c[1] - half * 0.1];
+                let fly = people::flight(f).map(|k| {
+                    let from = people::bowl_of(v, f, f.last_asker, m);
+                    (from, k)
+                });
+                people::stack(b, at, half, p, people::landed(f), fly);
                 continue;
             }
         }
-        if let Some(m) = f.marks[p] {
-            people::tray(b, c, half, p, &m.fills, BUNDLES, None);
+        if let Some(mk) = f.marks[p] {
+            people::stack(b, c, half, p, flume::bowls(&mk.fills), None);
         } else if f.player.is_none() && p == f.next {
             // whose turn: the next player's tray, empty, bobbing
-            let bob = ((drawing as f64) * 0.5).sin().abs() * half * 0.08;
-            people::tray(
-                b,
-                [c[0], c[1] - bob],
-                half,
-                p,
-                &[0.0; BUNDLES],
-                BUNDLES,
-                None,
-            );
+            let bob = ((m.drawing as f64) * 0.5).sin().abs() * half * 0.08;
+            people::stack(b, [c[0], c[1] - bob], half, p, 0, None);
         }
     }
 }
@@ -233,6 +241,7 @@ impl Toy for Somen {
             flume.step(1.0 / 30.0, u);
         }
         let heard = [0.0; 6];
+        let stolen = flume.stolen;
         let mut s = Somen {
             stage: stage::Stage::new(&ctx.gpu, [ctx.width, ctx.height], ctx.ppp),
             view: View { size: ctx.points() },
@@ -246,6 +255,8 @@ impl Toy for Somen {
             ears: Default::default(),
             heard,
             revealed: 0,
+            heard_stolen: stolen,
+            heard_landed: 0,
         };
         let f = &s.flume;
         let eaten: u32 = f.guests.iter().map(|g| g.eaten).sum();

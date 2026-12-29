@@ -34,8 +34,15 @@ pub const LIFT: f64 = 0.7;
 /// How long a round's tray is shown in the middle (s), and from when a move starts the next round.
 pub const SHOWN: f64 = 3.6;
 pub const NEXT_AFTER: f64 = 2.2;
-/// The gap after a bundle is done before the next is dropped (s).
-const GAP: f64 = 0.9;
+/// The gap after a bundle is done before the next is dropped (s): the asker's bow, the bowl set down.
+const GAP: f64 = 1.3;
+/// How much of a bundle must reach the guest who asked for their bowl to go on the player's stack.
+pub const BOWL: f32 = 0.4;
+
+/// The bowls a round's fills put on the stack: one for each bundle that fed its asker.
+pub fn bowls(fills: &[f32]) -> usize {
+    fills.iter().filter(|f| **f >= BOWL).count()
+}
 
 /// The rules, as the switches name them.
 pub const RULES: [&str; 3] = [
@@ -152,6 +159,15 @@ pub struct Flume {
     seed: u64,
     /// When the bamboo was last knocked (a touch), so it rocks on its stand.
     pub knocked: f64,
+    /// Bundles of the round done, when the last was, what reached its asker and who that was.
+    pub settled: usize,
+    pub settled_at: f64,
+    pub last_fill: f32,
+    pub last_asker: usize,
+    /// Mouthfuls of a round's bundle eaten by a guest who didn't ask (ever), the last one's time and eater.
+    pub stolen: u32,
+    pub stolen_at: f64,
+    pub thief: usize,
 }
 
 impl Flume {
@@ -181,6 +197,13 @@ impl Flume {
             on: [true; 3],
             seed: seed | 1,
             knocked: -9.0,
+            settled: 0,
+            settled_at: -9.0,
+            last_fill: 0.0,
+            last_asker: 0,
+            stolen: 0,
+            stolen_at: -9.0,
+            thief: 0,
         };
         f.asker = f.emptiest();
         f
@@ -213,6 +236,11 @@ impl Flume {
             .iter()
             .flatten()
             .any(|s| s.bundle == bundle && s.at == Where::Flowing)
+    }
+
+    /// Whether anything of a bundle is left: running, or caught and on its way up to a mouth.
+    pub fn left(&self, bundle: u32) -> bool {
+        self.strands.iter().flatten().any(|s| s.bundle == bundle)
     }
 
     /// Where the newest bundle's strands are, on average (None once none runs).
@@ -271,6 +299,7 @@ impl Flume {
         self.phase = Phase::Playing(0);
         self.fills = [0.0; BUNDLES];
         self.missed = 0;
+        self.settled = 0;
         // fresh bowls for the guests
         for g in self.guests.iter_mut() {
             g.eaten = 0;
@@ -368,6 +397,11 @@ impl Flume {
                 if b < BUNDLES && g == self.asked[b % BUNDLES] {
                     self.fills[b] = (self.fills[b] + 1.0 / STRANDS as f32).min(1.0);
                     self.cheered = self.t;
+                } else if b < BUNDLES {
+                    // the asker's noodles in someone else's mouth
+                    self.stolen = self.stolen.wrapping_add(1);
+                    self.stolen_at = self.t;
+                    self.thief = g;
                 }
             }
         }
@@ -381,11 +415,12 @@ impl Flume {
                 self.player = None;
             }
         }
-        if self.running(self.bundle) {
+        if self.left(self.bundle) {
             return;
         }
         let Some(due) = self.next_drop else {
             self.next_drop = Some(self.t + GAP);
+            self.settle();
             return;
         };
         if self.t < due {
@@ -406,6 +441,17 @@ impl Flume {
                 self.drop_bundle();
                 self.next_drop = None;
             }
+        }
+    }
+
+    /// The newest bundle is done: what reached its asker is known (their bow, their bowl to the stack).
+    fn settle(&mut self) {
+        if let Phase::Playing(b) = self.phase {
+            let b = b.min(BUNDLES - 1);
+            self.settled = b + 1;
+            self.settled_at = self.t;
+            self.last_fill = self.fills[b];
+            self.last_asker = self.asked[b];
         }
     }
 
@@ -476,7 +522,7 @@ mod tests {
                     f.marks[0].map(|m| m.fills),
                     f.guests.map(|g| g.eaten)
                 );
-                return f.marks[0].map(|m| m.fills.iter().sum()).unwrap_or(-1.0);
+                return f.marks[0].map(|m| bowls(&m.fills) as f32).unwrap_or(-1.0);
             }
         }
         -1.0
@@ -506,10 +552,10 @@ mod tests {
             flat += f;
             good += g;
         }
-        eprintln!("idle {idle} flat {flat} good {good} (of 25)");
+        eprintln!("idle {idle} flat {flat} good {good} (bowls of 25)");
         assert!(idle < 1.0, "idle {idle}");
-        assert!(good > flat * 1.5, "good {good} flat {flat}");
-        assert!(good > 10.0, "good {good}");
+        assert!(good > flat * 2.0, "good {good} flat {flat}");
+        assert!(good >= 20.0, "good {good}");
     }
 
     #[test]

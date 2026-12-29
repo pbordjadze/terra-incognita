@@ -6,9 +6,9 @@ use toy_kit::info::{self, Exhibit};
 pub const DEMO: &str = "Sōmen down a bamboo flume. Tilt it steeper or flatter, or drag.";
 
 pub const RULES_TEXT: [&str; 3] = [
-    "At Takachiho, since 1955, sōmen noodles have run down split bamboo in cold spring water, and you catch them with chopsticks.",
-    "Steeper runs faster. Who gets the noodles? Whoever they pass slowly enough: too fast, they slip through every pair.",
-    "The rules are above. Tilt the phone, or drag: rush each bundle past the others, slow it for the guest holding up a bowl. Pass it on: each tray is kept.",
+    "At Takachiho, sōmen noodles run down split bamboo in cold spring water to guests with chopsticks.",
+    "Steeper runs faster, and too fast slips through the chopsticks.",
+    "The rules are above. Tilt, or drag: hurry each bundle past the others, slow it for the raised bowl. Pass the phone on.",
 ];
 
 pub fn style() -> info::Style {

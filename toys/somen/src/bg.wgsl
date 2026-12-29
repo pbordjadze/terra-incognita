@@ -2,7 +2,7 @@
 // artists painted a black-and-white film's grounds in colour (SOURCES.md). The walls are columns of
 // volcanic rock under the woods on the rims, Manai Falls drops from the left rim into the green river where
 // a rowboat sits, and nearer, the bank behind the guests, the terrace's boards and the bench the trays
-// stand on; maple branches hang in front at the top. p0: the stage's left (px), its width (px), the height (px).
+// stand on. p0: the stage's left (px), its width (px), the height (px).
 
 fn fbm(p: vec2<f32>) -> f32 {
   var a = 0.0; var w = 0.5; var q = p;
@@ -10,36 +10,51 @@ fn fbm(p: vec2<f32>) -> f32 {
   return a;
 }
 
-// a column face: rock in tall facets, each its own tone, lit on one bevel, dark in the joints between,
-// moss in the joints, broken here and there; `far` pales it
+// a wall of basalt columns as a background painter lays them: each column a prism, its lit face, its front
+// and its shadowed face in three soft tones, cracked across here and there, moss in the joints, ferns hung
+// over it; `far` hazes it with distance
 fn columns(x: f32, y: f32, freq: f32, lit: f32, far: f32) -> vec3<f32> {
-  let w = x * freq + (fbm(vec2<f32>(x * 2.0, y * 1.2)) - 0.5) * 3.0 + y * 2.0 * (fbm(vec2<f32>(x * 3.0, 1.0)) - 0.5);
+  let w = x * freq + (fbm(vec2<f32>(x * 2.0, y * 1.2)) - 0.5) * 1.6 + y * 1.2 * (fbm(vec2<f32>(x * 3.0, 1.0)) - 0.5);
   let id = floor(w);
   let f = fract(w);
-  let tone = 0.55 + 0.3 * hash2(vec2<f32>(id, 3.0));
-  let bevel = mix(1.12, 0.78, smoothstep(0.15, 0.85, f)) * mix(1.0, 1.08, lit);
-  let joint = smoothstep(0.07, 0.0, f) + smoothstep(0.94, 1.0, f);
-  let rough = 0.85 + 0.3 * fbm(vec2<f32>(x * 40.0, y * 25.0));
-  let brk = smoothstep(0.02, 0.0, abs(y - (0.1 + 0.3 * hash2(vec2<f32>(id, 9.0)))) - 0.002) * step(0.6, hash2(vec2<f32>(id, 5.0)));
-  var c = vec3<f32>(0.58, 0.54, 0.48) * tone * bevel * rough * (1.0 - 0.45 * joint) * (1.0 - 0.4 * brk);
-  let moss = smoothstep(0.55, 0.72, fbm(vec2<f32>(x * 11.0, y * 7.0))) * (0.3 + 0.7 * joint);
-  c = mix(c, vec3<f32>(0.32, 0.46, 0.22), moss * 0.7);
-  // the walls are hung with ferns and shrubs: rock shows between them
+  let tone = 0.85 + 0.25 * hash2(vec2<f32>(id, 3.0));
+  // three faces of the prism: lit, front, shadow
+  let face = mix(mix(1.14, 0.96, smoothstep(0.18, 0.36, f)), 0.76, smoothstep(0.62, 0.8, f));
+  let joint = smoothstep(0.05, 0.0, f) + smoothstep(0.95, 1.0, f);
+  let brush = 0.9 + 0.2 * fbm(vec2<f32>(x * freq * 2.0, y * 14.0));
+  var c = vec3<f32>(0.40, 0.37, 0.34) * tone * face * brush * mix(0.9, 1.08, lit) * (1.0 - 0.6 * joint);
+  // cracks across a column, every so often
+  let cy = y * (9.0 + 5.0 * hash2(vec2<f32>(id, 7.0))) + hash2(vec2<f32>(id, 8.0)) * 4.0;
+  let crack = smoothstep(0.03, 0.0, abs(fract(cy + 0.3 * (f - 0.5)) - 0.5) - 0.47) * step(0.82, hash2(vec2<f32>(id, floor(cy))));
+  c = c * (1.0 - 0.3 * crack);
+  let moss = smoothstep(0.55, 0.70, fbm(vec2<f32>(x * 11.0, y * 7.0))) * (0.35 + 0.65 * joint);
+  c = mix(c, vec3<f32>(0.30, 0.44, 0.20), moss * 0.6);
+  // ferns and shrubs hung on the walls: rock shows between them
   let veg = fbm(vec2<f32>(x * 4.0 + 11.0, y * 5.0));
-  let cover = smoothstep(0.52, 0.58, veg + 0.1 * fbm(vec2<f32>(x * 30.0, y * 30.0)));
-  let green = mix(vec3<f32>(0.20, 0.34, 0.16), vec3<f32>(0.44, 0.58, 0.28), smoothstep(0.3, 0.8, fbm(vec2<f32>(x * 25.0, y * 22.0))));
+  let cover = smoothstep(0.56, 0.62, veg + 0.12 * fbm(vec2<f32>(x * 30.0, y * 30.0)));
+  let green = mix(vec3<f32>(0.18, 0.30, 0.14), vec3<f32>(0.42, 0.56, 0.26), smoothstep(0.3, 0.8, fbm(vec2<f32>(x * 25.0, y * 22.0))));
   c = mix(c, green, cover);
-  return mix(c, vec3<f32>(0.72, 0.78, 0.80), far);
+  return mix(c, vec3<f32>(0.58, 0.64, 0.68), far);
 }
 
 // leaves laid as a background painter lays them: a dark ground, then clumps of a lighter green dabbed
 // over it, each clump lit on its top
 fn leaves(p: vec2<f32>, dark: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
-  let q = p * 0.5;
-  let clump = noise2(q) * 0.65 + noise2(q * 2.1 + 3.0) * 0.35;
-  let lit = smoothstep(0.45, 0.62, clump);
-  let top = smoothstep(0.0, 0.5, noise2(q * 2.1 + vec2<f32>(3.0, 2.6)) - noise2(q * 2.1 + vec2<f32>(3.0, 3.4)) + 0.3);
-  return mix(dark, light, lit * (0.6 + 0.4 * top));
+  let q = p * 0.9;
+  let clump = noise2(q) * 0.6 + noise2(q * 2.3 + 3.0) * 0.4;
+  let lit = smoothstep(0.3, 0.8, clump);
+  var c = mix(dark, mix(dark, light, 0.55), lit);
+  // then the leaves themselves, dabbed one by one with the brush's tip, lighter where the clump is lit
+  for (var k = 0; k < 2; k = k + 1) {
+    let s = 3.4 + f32(k) * 2.6;
+    let cell = floor(p * s + f32(k) * 7.3);
+    let fp = fract(p * s + f32(k) * 7.3) - 0.5;
+    let o = vec2<f32>(hash2(cell + 1.3), hash2(cell + 2.7)) - 0.5;
+    let d = length((fp - o * 0.5) * vec2<f32>(1.0, 1.6));
+    let dab = smoothstep(0.30, 0.16, d) * step(0.2, hash2(cell));
+    c = mix(c, mix(dark * 1.15, light * 1.1, lit), dab * 0.8);
+  }
+  return c;
 }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
@@ -50,7 +65,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var c = mix(vec3<f32>(0.86, 0.91, 0.96), vec3<f32>(0.66, 0.78, 0.90), clamp(y * 8.0, 0.0, 1.0));
   // the far wall, up the gorge: pale with distance
   if (y > 0.05 + 0.02 * fbm(vec2<f32>(sx * 6.0, 0.0))) {
-    c = columns(sx + 2.0, y, 24.0, 0.6, 0.6 - y * 0.6);
+    c = columns(sx + 2.0, y, 16.0, 0.6, clamp(0.32 - y * 0.5, 0.0, 0.32));
   }
   // the woods along the far rim
   let far_rim = 0.06 + 0.035 * fbm(vec2<f32>(sx * 7.0, 1.0));
@@ -62,7 +77,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   if (in_wall) {
     var lit = 1.0;
     if (sx > rw) { lit = 0.55; }
-    c = columns(sx, y, 10.0, lit, 0.0);
+    c = columns(sx, y, 7.0, lit, 0.0);
     // the walls darken into the gorge's depth
     c = c * (0.8 + 0.25 * smoothstep(0.42, 0.05, y));
     // the inner edges in shadow
@@ -117,12 +132,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let plank = mix(vec3<f32>(0.36, 0.24, 0.14), vec3<f32>(0.46, 0.33, 0.20), fbm(vec2<f32>(sx * 30.0, y * 3.0)));
     c = mix(c, plank, bench);
     c = c * (1.0 - 0.45 * smoothstep(0.01, 0.0, abs(y - 0.84)));
-  }
-  // maple branches in front, top corners, leaves against the sky
-  let ml = fbm(vec2<f32>(sx * 9.0, y * 9.0));
-  let corner = max(smoothstep(0.26, 0.0, length(vec2<f32>(sx + 0.05, y * 2.2))), smoothstep(0.3, 0.0, length(vec2<f32>(sx - 1.05, y * 2.0 + 0.02))));
-  if (ml * corner > 0.18) {
-    c = mix(vec3<f32>(0.40, 0.52, 0.18), vec3<f32>(0.62, 0.72, 0.30), smoothstep(0.3, 0.6, fbm(vec2<f32>(sx * 30.0, y * 30.0))));
   }
   return vec4<f32>(c * paper, 1.0);
 }

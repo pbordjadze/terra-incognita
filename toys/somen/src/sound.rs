@@ -27,6 +27,10 @@ pub struct Ears {
     pub reveal: Ear,
     pub reveal_fill: Ear,
     pub ended: Ear,
+    /// The asker's noodles in another's mouth; a bowl set on the player's stack (and how many there are).
+    pub stolen: Ear,
+    pub bowl: Ear,
+    pub bowl_n: Ear,
 }
 
 impl Ears {
@@ -91,7 +95,7 @@ struct Pending {
 
 pub struct Sound {
     ears: Arc<Ears>,
-    heard: [f32; 9],
+    heard: [f32; 11],
     noise: Noise,
     pink: Pink,
     tones: [Tone; 20],
@@ -123,7 +127,7 @@ impl Sound {
     pub fn new(ears: Arc<Ears>) -> Sound {
         Sound {
             ears,
-            heard: [0.0; 9],
+            heard: [0.0; 11],
             noise: Noise::new(0x50_4E),
             pink: Pink::default(),
             tones: [Tone::default(); 20],
@@ -199,10 +203,12 @@ impl Sound {
             e.tub.get(),
             e.reveal.get(),
             e.ended.get(),
+            e.stolen.get(),
+            e.bowl.get(),
             0.0,
         ];
-        let mut fresh = [false; 8];
-        for i in 0..8 {
+        let mut fresh = [false; 10];
+        for i in 0..10 {
             fresh[i] = now[i] != self.heard[i];
             self.heard[i] = now[i];
         }
@@ -244,12 +250,31 @@ impl Sound {
         }
         if fresh[6] {
             let fill = e.reveal_fill.get().clamp(0.0, 1.0);
-            if fill > 0.02 {
+            if fill >= 0.4 {
                 let step = 5 + (fill * 4.0).round() as i32;
                 self.strike(step_hz(step, 523.25), 4.0, 0.4, 0.22, 1.2, 0.0, 0.0);
             } else {
                 self.strike(130.8, 2.0, 0.2, 0.12, 0.35, 0.0, 0.0);
             }
+        }
+        if fresh[8] {
+            // someone else's mouthful: a soft fall of two pizzicato notes, a sigh, never a jeer
+            self.strike(step_hz(4, 196.0), 2.0, 0.3, 0.16, 0.35, -0.3, 0.0);
+            self.strike(step_hz(2, 196.0), 2.0, 0.3, 0.14, 0.5, -0.3, 0.12);
+        }
+        if fresh[9] {
+            // a bowl set on the stack: porcelain's clink, a step higher for each
+            let n = e.bowl_n.get().clamp(1.0, 5.0) as i32;
+            self.strike(step_hz(6 + n, 523.25), 2.76, 0.6, 0.2, 0.5, 0.25, 0.0);
+            self.strike(
+                step_hz(6 + n, 523.25) * 1.5,
+                2.3,
+                0.4,
+                0.08,
+                0.3,
+                0.25,
+                0.03,
+            );
         }
         if fresh[7] {
             for (k, s) in [0, 2, 4, 5].iter().enumerate() {
