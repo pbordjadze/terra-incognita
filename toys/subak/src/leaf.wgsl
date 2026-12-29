@@ -8,9 +8,9 @@
 //   the cut: a groove has a lit lip and a shadowed one under a lamp from the upper left; the oil darkens
 //     the leaf a little at the cut's edge
 //   the leaf: its fibres, a ribbed sheen along them, its edges browner, a little shadow on the table
-//   p0.y: pixels a point; p0.z: 1 for Reduce Motion; p0.w: the warmth of a good harvest (the lamp turned
-//   up over the book); p1.x: the leaves being rubbed black for the next year, 0..1; p1.y: the year's seed
-//   for the leaves' own grain.
+//   p0.y: pixels a point; p0.z: 1 for Reduce Motion; p1.x: 0 while the finger of soot rubs the old year
+//   over, top to bottom, 1 while the cloth wipes the new year clean, top to bottom; p1.z: where that
+//   pass's edge is down the screen (0..1); p1.y: the year's seed for the leaves' own grain.
 
 fn fibre(q: vec2<f32>, sd: f32) -> f32 {
   // a palm leaf's veins: fine parallel lines along it, each wandering a little, a few stronger ones
@@ -25,10 +25,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let size = u.size;
   let ppp = max(u.p0.y, 1.0);
   let still = u.p0.z;
-  let warm = u.p0.w;
-  let rub = u.p1.x;
+  let wiping = u.p1.x;
+  let front = u.p1.z;
   let uv = px / size;
   let o = ppp / size;
+  // the pass of soot or cloth: a ragged edge running down the leaves
+  let ragged = front + 0.025 * (noise2(vec2<f32>(px.x / ppp * 0.03, front * 9.0)) - 0.5);
+  let above = smoothstep(ragged + 0.02, ragged - 0.02, uv.y);
+  let rub = mix(above, 1.0 - above, wiping);
   // the sheet, and its neighbours for the cut's lips and the leaf's shadow and edge
   let c = textureSample(tex, samp, uv);
   let lit = textureSample(tex, samp, uv - o * vec2<f32>(0.8, 0.8)).r;
@@ -69,9 +73,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   leaf = mix(leaf, soot * (0.8 + 0.4 * grain), rub * (0.75 + 0.25 * wipe));
 
   var col = mix(table, leaf, paper);
-  // the lamp over the book, turned up a little for a good harvest
+  // the lamp over the book
   let pool = length((uv - vec2<f32>(0.45, 0.42)) * vec2<f32>(1.0, 0.55));
-  let lamp = (1.0 - 0.38 * pool * pool) * (1.0 + 0.16 * warm);
-  col = col * lamp * vec3<f32>(1.0 + 0.1 * warm, 1.0 + 0.03 * warm, 1.0 - 0.12 * warm);
+  col = col * (1.0 - 0.38 * pool * pool);
   return vec4<f32>(col, 1.0);
 }

@@ -2,21 +2,25 @@
 //! first, on the slopes of Batukaru. It plays Lansing and Kremer's model of the subaks (`sim.rs`): a finger
 //! plants a subak's fields, and neighbours who plant together leave the pests nowhere to go after their
 //! harvest; but if everyone floods at once, the water runs out before the bottom of the canal. A year is
-//! a go of about a minute: gold rice everywhere is a good year (a notch on the calendar leaf, and the next
-//! year has more subaks, a dry year or pests already in); pests sweeping the terraces or fields cracking
-//! dry is the other kind, drawn as carefully. Then the next year.
+//! a go of about a minute, its clock the moon crossing the top leaf: a sheaf on every peg of the village's
+//! barn is a good year (a notch cut in the barn's beam, a kite flown, and the next year has more subaks, a
+//! dry year or pests already in); planthoppers crossing the terraces or the canal stopping partway down is
+//! the other kind, shown on the leaf where it happens and marked on the barn's empty peg. Then the soot is
+//! rubbed down the book and the next year is cut.
 //!
 //! It is drawn as prasi, the pictures of Bali's lontar books: lines cut into boiled palm leaf with a small
 //! knife, rubbed with burnt candlenut and wiped (`knife.rs`, `leaf.wgsl`). Each drawing of the film is
 //! cut anew, twelve a second, on the leaves of one book laid out down the table (`layout.rs`, `scene.rs`,
 //! `rice.rs`). Its sound is the fields' and the village's (`sound.rs`).
 
+pub mod figures;
 pub mod knife;
 pub mod layout;
 pub mod rice;
 pub mod scene;
 pub mod sim;
 pub mod sound;
+pub mod top;
 mod toy_words;
 
 #[cfg(test)]
@@ -202,15 +206,21 @@ impl Subak {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
-    /// How far the leaves are rubbed black: at the end of a year, before the next is cut.
-    fn rub(&self) -> f64 {
+    /// The cloth of soot passing down the book between years: where its edge is (0 the top of the screen,
+    /// 1 the bottom), and whether it is rubbing the old year over (above its edge black) or wiping the new
+    /// one clean (below its edge still black).
+    fn rub(&self) -> (f64, f64) {
         let y = &self.year;
-        let fresh = (1.0 - y.t / 0.9).clamp(0.0, 1.0);
-        let end = match y.done {
-            Some(d) => ((y.t - (d + sim::SHOW - 1.1)) / 1.0).clamp(0.0, 1.0),
-            None => 0.0,
-        };
-        fresh.max(end)
+        if y.t < 0.8 {
+            return (1.0, ((y.t - 0.05) / 0.7).clamp(0.0, 1.0) * 1.15 - 0.05);
+        }
+        match y.done {
+            Some(d) if y.t > d + sim::SHOW - 0.8 => (
+                0.0,
+                ((y.t - (d + sim::SHOW - 0.8)) / 0.75).clamp(0.0, 1.0) * 1.15 - 0.05,
+            ),
+            _ => (0.0, -0.1),
+        }
     }
 
     fn mid(&self, i: usize) -> [f64; 2] {
@@ -350,10 +360,7 @@ impl Toy for Subak {
             self.draw_sheet(ctx, d);
             self.drawn = Some(d);
         }
-        let warm = match self.year.done {
-            Some(d) if self.year.gold() => ((self.year.t - d) / 1.5).clamp(0.0, 1.0),
-            _ => 0.0,
-        };
+        let (wiping, front) = self.rub();
         let wipe = if self.still {
             3.0
         } else {
@@ -367,10 +374,10 @@ impl Toy for Subak {
                 wipe,
                 self.ppp as f32,
                 if self.still { 1.0 } else { 0.0 },
-                warm as f32,
-                self.rub() as f32,
-                (self.seed % 97) as f32 * 3.1,
                 0.0,
+                wiping as f32,
+                (self.seed % 97) as f32 * 3.1,
+                front as f32,
                 0.0,
             ],
         };

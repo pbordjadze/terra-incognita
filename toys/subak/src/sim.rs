@@ -45,7 +45,11 @@ const ARRIVE: f64 = 0.0025;
 const HARM: f64 = 0.18;
 
 /// The rules a switch can turn off.
-pub const RULES: [&str; 3] = ["Pests move next door", "Upstream drinks first", "The rains"];
+pub const RULES: [&str; 3] = [
+    "Pests move next door",
+    "Upstream drinks first",
+    "The dry season comes",
+];
 pub const R_PESTS: usize = 0;
 pub const R_UPSTREAM: usize = 1;
 pub const R_RAIN: usize = 2;
@@ -87,7 +91,7 @@ pub struct Field {
     pub need: f64,
     /// water standing in it, 0..1 (follows what it gets)
     pub wet: f64,
-    /// pests that left it this step toward each neighbour (up, down), for the rats drawn running
+    /// pests that left it this step toward each neighbour (up, down), for the planthoppers drawn crossing
     pub moved: [f64; 2],
 }
 
@@ -370,6 +374,8 @@ impl Year {
                     for j in nb.into_iter().flatten() {
                         if host[j] {
                             dp[i] += SPREAD * (p[j] - p[i]);
+                            // the ones crossing from here to there, for the eye
+                            moved[i][usize::from(j > i)] += SPREAD * (p[i] - p[j]).max(0.0);
                         }
                     }
                 }
