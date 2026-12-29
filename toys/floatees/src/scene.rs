@@ -49,32 +49,43 @@ fn lerp_lon(a: f32, b: f32, t: f32) -> f32 {
     a + d * t
 }
 
-/// How crowded each stretch of beach is (cells of 0.15 degrees), so where the coast gathers hundreds into one
-/// corner they share a few toys' light between them: a line of toys along the shore, never a white clump.
-struct Beach(std::collections::HashMap<u32, u16>);
+/// How crowded each stretch of sea and beach is (cells of 0.15 degrees, the beach's and the water's counted
+/// apart), so where the coast gathers hundreds into one corner, or a current packs the toys into one ribbon,
+/// they share a few toys' light between them: a line of toys along the shore, never a white clump.
+#[derive(Default)]
+pub struct Beach(std::collections::HashMap<u32, u16>);
+
+/// The most toys in a cell that each keep their whole light: on the beach, and afloat.
+const BEACH_MOST: f32 = 3.0;
+const AFLOAT_MOST: f32 = 10.0;
 
 impl Beach {
-    fn cell(lon: f32, lat: f32) -> u32 {
+    fn cell(lon: f32, lat: f32, ashore: bool) -> u32 {
         let x = ((lon + 180.0) / 0.15) as u32 % 2400;
         let y = (((90.0 - lat) / 0.15) as u32).min(1199);
-        y * 2400 + x
+        (y * 2400 + x) * 2 + ashore as u32
     }
-    fn count(spill: &Spill) -> Beach {
-        let mut m = std::collections::HashMap::with_capacity(4096);
+    /// Counted again from the spill (it changes slowly: a few times a second is enough).
+    pub fn count(&mut self, spill: &Spill) {
+        let m = &mut self.0;
+        m.clear();
         for i in 0..drift::COUNT {
-            if matches!(spill.state[i], State::Ashore { .. }) {
-                let n = m
-                    .entry(Beach::cell(spill.lon[i], spill.lat[i]))
-                    .or_insert(0u16);
-                *n = n.saturating_add(1);
-            }
+            let ashore = matches!(spill.state[i], State::Ashore { .. });
+            let n = m
+                .entry(Beach::cell(spill.lon[i], spill.lat[i], ashore))
+                .or_insert(0u16);
+            *n = n.saturating_add(1);
         }
-        Beach(m)
     }
-    /// A beached toy's share of its cell's light: whole for up to three there, less past.
-    fn share(&self, lon: f32, lat: f32) -> f32 {
-        let n = self.0.get(&Beach::cell(lon, lat)).copied().unwrap_or(1) as f32;
-        (3.0 / n).min(1.0).powf(0.8)
+    /// A toy's share of its cell's light: whole while few are there, less past.
+    fn share(&self, lon: f32, lat: f32, ashore: bool) -> f32 {
+        let n = self
+            .0
+            .get(&Beach::cell(lon, lat, ashore))
+            .copied()
+            .unwrap_or(1) as f32;
+        let most = if ashore { BEACH_MOST } else { AFLOAT_MOST };
+        (most / n).min(1.0).powf(if ashore { 0.8 } else { 0.6 })
     }
 }
 
@@ -96,6 +107,7 @@ pub const FIGURES: usize = 16;
 pub fn parts(
     out: &mut Vec<Part>,
     spill: &Spill,
+    beach: &Beach,
     alpha: f32,
     open: f32,
     sparks: &Sparks,
@@ -110,18 +122,15 @@ pub fn parts(
     let size = 1.25 * zoom.sqrt();
     // (the streak: back along the sea's carry under it for the shutter's days, from where it is now)
     let back = open * drift::STEP as f32;
-    let beach = Beach::count(spill);
     for i in 0..drift::COUNT {
         let (pl, pa, l, a) = (spill.plon[i], spill.plat[i], spill.lon[i], spill.lat[i]);
         let ashore = matches!(spill.state[i], State::Ashore { .. });
         let t1 = spill.alpha(i, alpha);
         let p1 = [lerp_lon(pl, l, t1), pa + (a - pa) * t1];
         let p0 = [p1[0] - spill.vlon[i] * back, p1[1] - spill.vlat[i] * back];
-        let mut c = spill_colour(spill, i, fade, bleach, now);
-        if ashore {
-            let k = beach.share(l, a);
-            c = c.map(|x| x * k);
-        }
+        let c = spill_colour(spill, i, fade, bleach, now);
+        let k = beach.share(l, a, ashore);
+        let c = c.map(|x| x * k);
         out.push(Part {
             a: [p0[0], p0[1], 0.0, if ashore { size * 0.8 } else { size }],
             b: [p1[0], p1[1], 0.0, 0.0],

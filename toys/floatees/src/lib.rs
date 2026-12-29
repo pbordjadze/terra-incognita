@@ -76,6 +76,8 @@ pub struct Floatees {
     voiced_at: f64,
     /// when a finger last touched (the eye follows my toy only once the hand has been still a while)
     touched_at: f64,
+    /// the beach's crowding, and the sea's step it was counted at
+    beach: (u64, scene::Beach),
 }
 
 impl Floatees {
@@ -118,6 +120,7 @@ impl Floatees {
             wake_at: 0.0,
             voiced_at: 0.0,
             touched_at: f64::NEG_INFINITY,
+            beach: (u64::MAX, scene::Beach::default()),
         })
     }
 
@@ -410,9 +413,14 @@ impl Toy for Floatees {
         let view = self.cam.view();
         let alpha = (self.owed / drift::STEP) as f32;
         let zoom = HOME / self.cam.dist;
+        if self.spill.steps.abs_diff(self.beach.0) >= 16 {
+            self.beach.1.count(&self.spill);
+            self.beach.0 = self.spill.steps;
+        }
         scene::parts(
             &mut self.parts,
             &self.spill,
+            &self.beach.1,
             alpha,
             scene::shutter(DAYS_PER_S),
             &self.sparks,
