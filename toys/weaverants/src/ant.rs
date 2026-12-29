@@ -50,7 +50,7 @@ pub fn ant(st: &mut Stand, dye: &mut Dye, c: [f32; 2], dir: [f32; 2], len: f32, 
     };
     legs(st, dye, &f);
     let head = body(st, &f);
-    feelers(st, &f, head);
+    feelers(st, dye, &f, head);
     dabs(dye, &f, head);
 }
 
@@ -105,12 +105,28 @@ fn legs(st: &mut Stand, dye: &mut Dye, f: &Fig) {
             let bend = side * (0.55 - 0.3 * p.hang + 0.2 * (k as f32 - 1.0));
             let shin = rot(thigh, if k == 0 { -bend } else { bend } * 0.8);
             let foot = [knee[0] + shin[0] * 0.33 * l, knee[1] + shin[1] * 0.33 * l];
-            let thigh_o = bar(hip, knee, 0.03 * l, 0.024 * l);
-            let shin_o = bar(knee, foot, 0.022 * l, 0.012 * l);
+            let thigh_o = bar(hip, knee, 0.034 * l, 0.027 * l);
+            let shin_o = bar(knee, foot, 0.025 * l, 0.016 * l);
             st.piece(&thigh_o, hip, 0.0, f.look(kf));
             st.piece(&shin_o, knee, 0.0, f.look(kf + 10.0));
-            dye.wash(&thigh_o, LEGS, 0.8, 0.012 * l, f.seed + kf);
-            dye.wash(&shin_o, LEGS, 0.8, 0.012 * l, f.seed + kf + 10.0);
+            // a leg is thinner than the brush: the colourist's stroke runs a little over its edges
+            let brush = |a: [f32; 2], b: [f32; 2], w0: f32, w1: f32| {
+                bar(a, b, w0.max(0.05 * l), w1.max(0.04 * l))
+            };
+            dye.wash(
+                &brush(hip, knee, 0.034 * l, 0.027 * l),
+                LEGS,
+                0.8,
+                0.003 * l,
+                f.seed + kf,
+            );
+            dye.wash(
+                &brush(knee, foot, 0.025 * l, 0.016 * l),
+                LEGS,
+                0.8,
+                0.003 * l,
+                f.seed + kf + 10.0,
+            );
         }
     }
 }
@@ -142,7 +158,7 @@ fn body(st: &mut Stand, f: &Fig) -> [f32; 2] {
 }
 
 /// The jaws (two long blades, closed hard when it pulls) and the elbowed antennae, always feeling.
-fn feelers(st: &mut Stand, f: &Fig, head: [f32; 2]) {
+fn feelers(st: &mut Stand, dye: &mut Dye, f: &Fig, head: [f32; 2]) {
     let (p, l, d) = (f.p, f.l, f.d);
     let open = 0.45 - 0.35 * p.pull + 0.25 * p.limp;
     for side in [-1.0f32, 1.0] {
@@ -155,6 +171,8 @@ fn feelers(st: &mut Stand, f: &Fig, head: [f32; 2]) {
             0.0,
             f.look(25.0 + side),
         );
+        let s = f.seed + 25.0 + side;
+        dye.wash(&bar(root, tip, 0.05 * l, 0.03 * l), LEGS, 0.8, 0.003 * l, s);
         let root = at(head, d, 0.05 * l, side * 0.035 * l);
         let sd = rot(d, side * (0.7 + 0.15 * f.wob(side * 2.0, 0.6)));
         let elbow = [root[0] + sd[0] * 0.2 * l, root[1] + sd[1] * 0.2 * l];
@@ -171,6 +189,21 @@ fn feelers(st: &mut Stand, f: &Fig, head: [f32; 2]) {
             elbow,
             0.0,
             f.look(29.0 + side),
+        );
+        let s = f.seed + 27.0 + side;
+        dye.wash(
+            &bar(root, elbow, 0.04 * l, 0.04 * l),
+            LEGS,
+            0.7,
+            0.003 * l,
+            s,
+        );
+        dye.wash(
+            &bar(elbow, tip, 0.04 * l, 0.045 * l),
+            LEGS,
+            0.7,
+            0.003 * l,
+            s + 2.0,
         );
     }
 }

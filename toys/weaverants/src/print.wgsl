@@ -35,10 +35,10 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32) -> f32 {
   v = 0.03 + 0.94 * mix(v, s, 0.7);
   v = v * (1.0 + p.a.z);
   let r = (fc.xy / p.size - 0.5) * vec2<f32>(1.0, 0.8);
-  v = v * (1.0 - 0.38 * dot(r, r));
+  v = v * (1.0 - 0.75 * dot(r, r));
   let gq = floor(fc.xy / max(1.0, scale * 0.5));
   let g = hash(gq + vec2<f32>(p.drawing * 1.37, p.drawing * 0.71)) + hash(gq * 1.7 + p.drawing) - 1.0;
-  v = v + g * (0.035 + 0.16 * v * (1.0 - v));
+  v = v + g * (0.05 + 0.18 * v * (1.0 - v));
   var white = 0.0;
   var black = 0.0;
   for (var k = 0; k < 4; k++) {

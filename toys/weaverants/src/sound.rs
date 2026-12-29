@@ -400,8 +400,8 @@ impl Synth for Voice {
             // the hall: a little of everything back off the walls, a beat late
             self.room[0] = rest(self.room[0] * 0.995 + l * 0.005);
             self.room[1] = rest(self.room[1] * 0.995 + r * 0.005);
-            let lo = soft(1.1 * (l + 0.6 * self.room[1]));
-            let ro = soft(1.1 * (r + 0.6 * self.room[0]));
+            let lo = soft(1.45 * (l + 0.6 * self.room[1]));
+            let ro = soft(1.45 * (r + 0.6 * self.room[0]));
             put(frame, lo, ro);
         }
     }

@@ -27,11 +27,12 @@ impl Layout {
         let (w, h) = (size[0].max(1) as f32, size[1].max(1) as f32);
         let wide = w >= h;
         let a = if wide {
-            (w / 14.0).min(h / 7.4)
+            (w / 14.0).min(h / 8.6)
         } else {
-            (w / 5.6).min(h / 10.0)
+            (w / 4.6).min(h / 9.0)
         };
-        let seam = h * if wide { 0.3 } else { 0.34 };
+        // low enough that the longest chain, reaching across the widest gap, keeps its back ant on the screen
+        let seam = (3.8 * a + 0.03 * h).max(h * if wide { 0.3 } else { 0.42 });
         let slots = ((w * 0.8 / (1.45 * a)).floor() as usize).clamp(3, SLOTS_MAX);
         Layout {
             size: [w, h],
@@ -308,39 +309,29 @@ fn chain(
     let reach =
         run >= need && (nest.on[0] || nest.gap <= 1.05) && !matches!(nest.stage, Stage::Rain(_));
     let walk_in = |age: f32| ((0.8 - age) / 0.8).clamp(0.0, 1.0);
+    let brink = !nest.on[0] && !reach;
+    let wide = (l.size[0] * 0.78 / n.max(1) as f32 * 0.8 / ants.len().max(1) as f32).min(0.55 * a);
+    let moving = if v.steady { 0.0 } else { 1.0 };
+    let swing = moving * (v.t * 1.3 + ci as f32).sin();
     for (k, ant_) in ants.iter().enumerate() {
-        let kf = k as f32;
-        let (mut cx, mut cy, hang);
-        if reach {
-            let front = ym - 0.45 * a;
-            let back = yf - 0.3 * a;
-            let sp = if need > 1 {
-                ((front - back) / (need - 1) as f32).clamp(0.92 * a, 1.05 * a)
-            } else {
-                0.8 * a
-            };
-            if k < need {
-                cy = front - kf * sp;
-                hang = if cy > yf { 1.0 } else { 0.0 };
-            } else {
-                cy = front - (need - 1) as f32 * sp - (kf - need as f32 + 1.0) * 0.95 * a;
-                hang = 0.0;
-            }
-            cx = x;
+        let spot = Spot {
+            x,
+            yf,
+            ym,
+            need,
+            k,
+            len: ants.len(),
+            ci,
+            wide,
+        };
+        let (mut cx, mut cy, hang) = if brink {
+            spot.brink(l)
+        } else if reach {
+            spot.reach(a)
         } else {
-            // hanging from the far leaf, short of the near one, swinging
-            let top = yf - 0.3 * a - (ants.len().saturating_sub(need.max(1))) as f32 * 0.0;
-            let down = ants.len() - 1 - k;
-            cy = (top + down as f32 * 0.95 * a).min(ym - 0.75 * a);
-            let swing = if v.steady {
-                0.0
-            } else {
-                (v.t * 1.3 + ci as f32).sin()
-            };
-            cx = x + swing * 0.12 * a * down as f32;
-            hang = if cy > yf { 1.0 } else { 0.0 };
-        }
-        if !ant_.grips() {
+            spot.hang(a, swing)
+        };
+        if !ant_.grips() && !brink {
             cx += 0.28 * a;
         }
         // a newcomer walks in from up the leaf
@@ -350,21 +341,76 @@ fn chain(
         let player = ant_.player();
         let pose = Pose {
             pull: ant_.effort.min(1.0) * if reach { 1.0 } else { 0.3 },
-            hang,
-            limp: if ant_.grips() { 0.0 } else { 1.0 },
+            hang: if brink { 0.6 } else { hang },
+            limp: if ant_.grips() || brink { 0.0 } else { 1.0 },
             walk: if wi > 0.0 { v.t * 2.5 } else { 0.0 },
             t: v.t,
-            scale: 1.0,
+            // each card cut by hand: no two quite the same size
+            scale: 0.93 + 0.1 * hash(ant_.seed as f32, 17.0),
             tone: if player { 0.97 } else { 0.86 },
             seed: ant_.seed,
         };
-        let jitter = if v.steady {
-            0.0
-        } else {
-            (hash(v.frame, ant_.seed as f32) - 0.5) * 0.03 * a * ant_.effort
-        };
-        ant(st, dye, [cx + jitter, cy], [0.0, 1.0], a, pose);
+        let jitter = moving * (hash(v.frame, ant_.seed as f32) - 0.5) * 0.03 * a * ant_.effort;
+        // and none quite square on the line
+        let tilt = (hash(ant_.seed as f32, 19.0) - 0.5) * if brink { 0.7 } else { 0.1 };
+        ant(
+            st,
+            dye,
+            [cx + jitter, cy],
+            [tilt.sin(), tilt.cos()],
+            a,
+            pose,
+        );
         mark(st, dye, l, ant_, (v.number)(ant_.who), [cx, cy], work);
+    }
+}
+
+/// One ant's place in its chain, for working out where it stands.
+struct Spot {
+    x: f32,
+    yf: f32,
+    ym: f32,
+    need: usize,
+    k: usize,
+    len: usize,
+    ci: usize,
+    wide: f32,
+}
+
+impl Spot {
+    /// No ant holds another: each stands alone at the far leaf's edge, reaching into the gap.
+    fn brink(&self, l: &Layout) -> (f32, f32, f32) {
+        let kf = self.k as f32;
+        let cx = self.x + (kf - 0.5 * (self.len as f32 - 1.0)) * self.wide;
+        let cy = l.edge_f(cx) - 0.25 * l.a + 0.12 * l.a * hash(kf, self.ci as f32);
+        (cx, cy, 0.0)
+    }
+
+    /// Across the gap: the front one's jaws in the near leaf, the rest back up the far one.
+    fn reach(&self, a: f32) -> (f32, f32, f32) {
+        let (k, kf, need) = (self.k, self.k as f32, self.need);
+        let front = self.ym - 0.45 * a;
+        let back = self.yf - 0.3 * a;
+        let sp = if need > 1 {
+            ((front - back) / (need - 1) as f32).clamp(0.92 * a, 1.05 * a)
+        } else {
+            0.8 * a
+        };
+        if k < need {
+            let cy = front - kf * sp;
+            (self.x, cy, if cy > self.yf { 1.0 } else { 0.0 })
+        } else {
+            let cy = front - (need - 1) as f32 * sp - (kf - need as f32 + 1.0) * 0.95 * a;
+            (self.x, cy, 0.0)
+        }
+    }
+
+    /// Hanging from the far leaf, short of the near one, swinging.
+    fn hang(&self, a: f32, swing: f32) -> (f32, f32, f32) {
+        let down = self.len - 1 - self.k;
+        let cy = (self.yf - 0.3 * a + down as f32 * 0.95 * a).min(self.ym - 0.75 * a);
+        let cx = self.x + swing * 0.12 * a * down as f32;
+        (cx, cy, if cy > self.yf { 1.0 } else { 0.0 })
     }
 }
 
