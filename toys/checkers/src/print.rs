@@ -180,7 +180,7 @@ impl Cutter<'_> {
                 // the cork liner's edge, and its grain left in specks
                 self.ring(c, r * 0.58, 0.024, INK);
                 for _ in 0..5 {
-                    let a = h.signed() as f64 * 3.14;
+                    let a = h.signed() as f64 * std::f64::consts::PI;
                     let d = r * 0.4 * (0.2 + 0.8 * h.signed().abs() as f64);
                     self.disc(
                         [c[0] + a.cos() * d, c[1] + a.sin() * d],

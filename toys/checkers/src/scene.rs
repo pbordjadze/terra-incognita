@@ -217,7 +217,6 @@ fn marks(tb: &Table, c: &mut Cutter, pos: &Position, print: i64) {
                 }
             }
         }
-        return;
     }
 }
 

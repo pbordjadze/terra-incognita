@@ -140,7 +140,7 @@ impl<'a> Search<'a> {
                 alpha = alpha.max(s);
             }
         }
-        out.sort_by(|a, b| b.1.cmp(&a.1));
+        out.sort_by_key(|x| std::cmp::Reverse(x.1));
         if let Some((m, s)) = out.first() {
             self.store(key, depth, *s, 1, m);
         }

@@ -52,7 +52,7 @@ pub const fn row(s: usize) -> usize {
 /// A square's column (0 to 7).
 pub const fn col(s: usize) -> usize {
     let r = s / 4;
-    2 * (s % 4) + if r % 2 == 0 { 1 } else { 0 }
+    2 * (s % 4) + if r.is_multiple_of(2) { 1 } else { 0 }
 }
 
 /// The square at a row and column, if it is a dark one on the board.

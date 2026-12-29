@@ -110,10 +110,7 @@ impl Checkers {
                     });
                 }
                 Heard::Taken => self.sound.hit(Hit::Pile { pan: -pan }),
-                Heard::Crown => {
-                    self.sound.hit(Hit::Crown { pan });
-                    ctx.feel(Haptic::Soft);
-                }
+                Heard::Crown => self.sound.hit(Hit::Crown { pan }),
                 Heard::Back => self.sound.hit(Hit::Back { pan }),
                 Heard::Won(_) => self.sound.hit(Hit::Turnaround { win: true }),
                 Heard::Drawn => self.sound.hit(Hit::Turnaround { win: false }),
@@ -316,10 +313,10 @@ impl Toy for Checkers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Pool checkers, as the players of Vine City, Atlanta, play it with soda caps.",
-            "Black moves first. A man steps forward but jumps forward or back; a jump on the board must be taken, to its end.",
-            "A man on the far row is crowned with a second cap. A king flies the whole diagonal.",
-            "Touch a side's caps to play it. Tap the bottles for a stronger toy. The rules are above.",
+            "Pool checkers, as Vine City in Atlanta plays it, with soda caps.",
+            "Black goes first. Men step forward and jump either way; a jump must be taken, to its end.",
+            "A man on the far row is crowned with a second cap. Kings fly.",
+            "Touch a side's caps to play it, the bottles for the toy's skill. The rules are above: turn off the last two for straight checkers.",
         ]))
     }
 
@@ -379,7 +376,7 @@ pub fn museum() -> Vec<info::Exhibit> {
         )
         .see(
             "Read the rules",
-            "http://www.americanpoolcheckers.us/index.php/history-of-the-apca/tournament-results/the-rules-of-apca-tournament-play",
+            "https://www.americanpoolcheckers.us/index.php/history-of-the-apca/tournament-results/the-rules-of-apca-tournament-play",
         ),
         Exhibit::place(
             "Vine City, Atlanta, Georgia",
