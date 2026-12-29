@@ -416,7 +416,7 @@ impl Synth for Voice {
             }
             let mid = pung + sing + cry + self.air(n, sr);
             let (a, b) = self.tape.tick(l + mid, r + mid, sr);
-            let gain = 1.3;
+            let gain = 3.4;
             put(frame, soft(a * gain), soft(b * gain));
         }
     }

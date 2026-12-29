@@ -60,7 +60,7 @@ pub struct State {
 const BACK_ROW: f64 = 0.74;
 const BACK_MEN: usize = 4;
 const COUNTS: f64 = 1.13;
-const FLAMES: f64 = 1.255;
+const FLAMES: f64 = 1.19;
 const STRIP: [f64; 2] = [1.06, 1.32];
 
 /// The size of a front-row man (points): the shortest gap between two of them, a little more.
@@ -70,7 +70,7 @@ fn man_size(ring: &Ring) -> f64 {
         let (a, b) = (ring.at(ring.man(i, 0), 1.0), ring.at(ring.man(i, 1), 1.0));
         gap = gap.min((a[0] - b[0]).hypot(a[1] - b[1]));
     }
-    (gap * 2.3).clamp(14.0, 140.0)
+    (gap * 2.05).clamp(14.0, 140.0)
 }
 
 /// The direction to the centre from `p`.
@@ -136,30 +136,33 @@ fn fire(h: &mut Hand, ring: &Ring, s: &State) {
         let r = base + (top - base) * s.peak;
         h.ring(c, [r, r], 0.45, 0.75, 0);
     }
-    // each tongue a chain of strokes, wide at the lamp and thinning to its tip, bent a little
+    // each tongue a chain of strokes, wide at the lamp and thinning to its tip, bent a little;
     let mut segs: [([f64; 2], [f64; 2], f64); 96] = [([0.0; 2], [0.0; 2], 0.0); 96];
     let mut n = 0;
-    let mut tongue =
-        |h: &mut Hand, a: f64, len: f64, wide: f64, segs: &mut [([f64; 2], [f64; 2], f64); 96]| {
-            let bend = 0.35 * h.rng.signed();
-            let mut last = c;
-            for j in 1..=4 {
-                let u = j as f64 / 4.0;
-                let ang = a + bend * u * u;
-                let p = [c[0] + ang.cos() * len * u, c[1] + ang.sin() * len * u];
-                if n < segs.len() {
-                    segs[n] = (last, p, wide * (1.0 - 0.8 * u));
-                    n += 1;
-                }
-                last = p;
+    // each tongue's length, width and bend breathe smoothly from drawing to drawing (a fire redrawn at
+    // random every frame would flicker past what is safe to watch)
+    let t = s.picture as f64;
+    let mut tongue = |a: f64, len: f64, wide: f64, segs: &mut [([f64; 2], [f64; 2], f64); 96]| {
+        let bend = 0.3 * (t * 0.23 + a * 2.3).sin();
+        let mut last = c;
+        for j in 1..=4 {
+            let u = j as f64 / 4.0;
+            let ang = a + bend * u * u;
+            let p = [c[0] + ang.cos() * len * u, c[1] + ang.sin() * len * u];
+            if n < segs.len() {
+                segs[n] = (last, p, wide * (1.0 - 0.8 * u));
+                n += 1;
             }
-        };
+            last = p;
+        }
+    };
     let tongues = 9;
     for k in 0..tongues {
-        let a = TAU * (k as f64 + 0.3 * h.rng.signed()) / tongues as f64;
-        let len = reach * (0.8 + 0.3 * h.rng.unit());
-        let wide = base * (0.9 + 0.3 * h.rng.unit());
-        tongue(h, a, len, wide, &mut segs);
+        let kf = k as f64;
+        let a = TAU * (kf + 0.12 * (t * 0.17 + kf).sin()) / tongues as f64;
+        let len = reach * (0.85 + 0.15 * (t * 0.31 + kf * 1.7).sin());
+        let wide = base * (1.45 + 0.2 * (t * 0.27 + kf * 2.9).sin());
+        tongue(a, len, wide, &mut segs);
     }
     // a true call answered: a tongue thrown out toward the arc that made it
     for (i, part) in s.parts.iter().enumerate() {
@@ -168,7 +171,7 @@ fn fire(h: &mut Hand, ring: &Ring, s: &State) {
         }
         let p = ring.at(ring.along(i, 0.5), 1.0);
         let a = (p[1] - c[1]).atan2(p[0] - c[0]);
-        tongue(h, a, reach + top * 0.4 * part.answer, base * 0.8, &mut segs);
+        tongue(a, reach + top * 0.22 * part.answer, base, &mut segs);
     }
     let segs = &segs[..n];
     for &(a, b, w) in segs {
@@ -334,16 +337,21 @@ fn counts(h: &mut Hand, ring: &Ring, s: &State, i: usize, size: f64) {
 /// inked when held, pencilled while still to hold; the newest drawn big for a moment, every one at the
 /// match's end.
 fn flames(h: &mut Hand, ring: &Ring, seats: &Seats, s: &State, size: f64) {
-    let unit = (size * 0.34).clamp(8.0, 22.0);
     for i in 0..SEATS {
         let up = seats.seat(i).edge.up();
+        // as big as the strip's width at its middle allows
+        let mid = ring.along(i, 0.5);
+        let (p0, p1) = (ring.at(mid, STRIP[0]), ring.at(mid, STRIP[1]));
+        let across = (p1[0] - p0[0]).hypot(p1[1] - p0[1]);
+        let unit = (size * 0.62).min(across * 0.78).clamp(9.0, 40.0);
         for k in 0..HELD as usize {
-            let u = 0.5 + (k as f64 - (HELD as f64 - 1.0) * 0.5) * 0.11;
+            // (between the count dots, an eighth of the arc apart)
+            let u = 0.5 + (k as f64 - (HELD as f64 - 1.0) * 0.5) * 0.125;
             let at = ring.at(ring.along(i, u), FLAMES);
             let won = (k as u32) < s.held;
             let newest = won && k + 1 == s.held as usize;
             let grow = if s.won {
-                1.45
+                1.3
             } else if newest {
                 1.0 + 0.7 * s.fresh
             } else {
@@ -359,10 +367,10 @@ fn flames(h: &mut Hand, ring: &Ring, seats: &Seats, s: &State, size: f64) {
                 h.paper(foot, foot, l * 0.24, FLAME, 1.0);
                 h.paper(foot, foot, l * 0.11, HEART, 1.0);
             } else {
-                h.ink(foot, tip, l * 0.2 + 0.4, 0.55);
-                h.ink(foot, foot, l * 0.27 + 0.4, 0.55);
-                h.paper(foot, tip, l * 0.2, [0.93, 0.9, 0.84], 0.85);
-                h.paper(foot, foot, l * 0.27, [0.93, 0.9, 0.84], 0.85);
+                h.ink(foot, tip, l * 0.2 + 1.0, 0.7);
+                h.ink(foot, foot, l * 0.27 + 1.0, 0.7);
+                h.paper(foot, tip, l * 0.2, SEAT[i], 1.0);
+                h.paper(foot, foot, l * 0.27, SEAT[i], 1.0);
             }
         }
     }

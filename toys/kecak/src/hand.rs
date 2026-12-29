@@ -199,18 +199,27 @@ impl<'a> Hand<'a> {
         );
     }
 
-    /// A ring in ink, drawn round in short strokes.
+    /// A ring in ink, drawn round in short strokes, each joined to the next (the hand strays once a point).
     pub fn ring(&mut self, c: [f64; 2], r: [f64; 2], w: f64, dark: f32, dashes: usize) {
-        let n = 72usize;
+        let n = 48usize;
+        let stray = self.stray;
+        let mut pts = [[0.0f64; 2]; 49];
+        for (k, p) in pts.iter_mut().enumerate().take(n) {
+            let a = std::f64::consts::TAU * k as f64 / n as f64;
+            let e = 1.0 + 0.004 * self.rng.signed();
+            *p = [
+                c[0] + a.cos() * r[0] * e + 0.3 * stray * self.rng.signed(),
+                c[1] + a.sin() * r[1] * e + 0.3 * stray * self.rng.signed(),
+            ];
+        }
+        pts[n] = pts[0];
+        self.stray = 0.0;
         for k in 0..n {
             if dashes > 0 && (k * dashes / n) % 2 == 1 {
                 continue;
             }
-            let a0 = std::f64::consts::TAU * k as f64 / n as f64;
-            let a1 = std::f64::consts::TAU * (k + 1) as f64 / n as f64;
-            let p = [c[0] + a0.cos() * r[0], c[1] + a0.sin() * r[1]];
-            let q = [c[0] + a1.cos() * r[0], c[1] + a1.sin() * r[1]];
-            self.ink(p, q, w, dark);
+            self.ink(pts[k], pts[k + 1], w, dark);
         }
+        self.stray = stray;
     }
 }
