@@ -33,7 +33,14 @@ impl Barrel {
     /// A card starts to be found, from the barrel or the ship it is on.
     pub(crate) fn begin_find(&mut self) {
         let ship = self.carried();
-        let from = if ship {
+        // a card carried the last of its way comes up from below, handed over; one at sea, off its ship
+        let handed = self
+            .gift
+            .as_ref()
+            .is_some_and(|g| matches!(g.journey.at(self.now), crate::log::Where::Home { .. }));
+        let from = if handed {
+            [self.layout.size[0] * 0.62, self.layout.size[1] + 40.0]
+        } else if ship {
             self.layout.offing
         } else {
             self.layout.barrel
@@ -44,7 +51,10 @@ impl Barrel {
             landed: false,
         });
         self.keeper.wait_until(self.t + WAIT + ALL);
-        self.sound.hit(Hit::Find { ship });
+        self.sound.hit(Hit::Find {
+            ship: ship && !handed,
+            handed,
+        });
     }
 
     /// The find moves on; true while it lasts.
@@ -70,20 +80,27 @@ impl Barrel {
         let held = [l.size[0] * 0.5, l.size[1] * 0.47];
         let big = (l.size[0] * 0.9 / (2.0 * l.card_half[0])).clamp(1.0, 1.3);
         let half = |s: f32| [l.card_half[0] * s, l.card_half[1] * s];
+        // (a card handed over comes from below at its size; one from the barrel or a ship, from far off)
+        let handed = f.from[1] > l.size[1];
+        let s0 = if handed { big * 0.95 } else { 0.05 };
         if dt < 0.0 {
-            return (f.from, half(0.05), 0.0, 0.0, 0.0);
+            return (f.from, half(s0), 0.0, 0.0, 0.0);
         }
         let (rise, hold) = (RISE as f32, HOLD as f32);
         if dt < rise {
             let e = ease(dt / rise);
             // up out of the barrel first, then toward the eye
-            let up = (1.0 - e) * (1.0 - e) * 30.0 * l.fit;
+            let up = if handed {
+                0.0
+            } else {
+                (1.0 - e) * (1.0 - e) * 30.0 * l.fit
+            };
             let c = [
                 f.from[0] + (held[0] - f.from[0]) * e,
                 f.from[1] + (held[1] - f.from[1]) * e - up * e * 4.0,
             ];
-            let s = 0.05 + (big - 0.05) * e;
-            let turn = 0.55 * (1.0 - e) + 0.015 * e;
+            let s = s0 + (big - s0) * e;
+            let turn = if handed { -0.12 } else { 0.55 } * (1.0 - e) + 0.015 * e;
             return (c, half(s), turn, (dt / 0.12).min(1.0), e);
         }
         if dt < rise + hold {

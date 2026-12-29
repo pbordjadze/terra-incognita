@@ -46,6 +46,7 @@ impl Barrel {
             },
             seed,
             shown,
+            pause: 0.0,
         }
     }
 
@@ -78,15 +79,17 @@ impl Barrel {
             let y = lay.row_y(r);
             let age = ((today - row.day) as f32 / 40.0).clamp(0.0, 1.0) * 0.55 + 0.06;
             let seed = |k: u32| hash3(row.day as i32, k as i32, 0x10C) as u64;
-            self.keeper.add(self.job(
-                On::Page,
-                row.place,
-                [lay.place_x, y],
-                0.55,
-                age,
-                seed(99),
-                shown,
-            ));
+            if row.place != Kind::Hand {
+                self.keeper.add(self.job(
+                    On::Page,
+                    row.place,
+                    [lay.place_x, y],
+                    0.55,
+                    age,
+                    seed(99),
+                    shown,
+                ));
+            }
             let mut x = lay.remarks[0];
             for (k, &kind) in row.remarks.iter().enumerate() {
                 let b = self.size_of(kind);
@@ -95,6 +98,14 @@ impl Barrel {
                 }
                 let mut r = Rng::new(seed(k as u32));
                 let at = [x + b[0] * 0.5, y + r.signed() * lay.row_h * 0.05];
+                if kind == Kind::Hand {
+                    // handed over: the keeper stops a moment, then presses the hand hard, beside the date
+                    let mut j = self.job(On::Page, kind, at, 0.92, 0.05, seed(77), shown);
+                    j.pause = 0.9;
+                    j.turn = -0.04;
+                    self.keeper.add(j);
+                    break;
+                }
                 self.keeper.add(self.job(
                     On::Page,
                     kind,
@@ -199,7 +210,13 @@ impl Barrel {
                 continue;
             };
             if row.gap {
-                work.push(line([x0, y - 2.4], [x1, y - 2.4], 0.58, next()));
+                // days passed over: the break ruled double, wide, and struck through with the pen's wave
+                work.push(line([x0, y - 6.5], [x1, y - 6.5], 0.62, next()));
+                work.push(Work::Wave {
+                    a: [l.rules[0] + 3.0, y - 3.25],
+                    b: [x1 - 6.0, y - 3.25],
+                    seed: next(),
+                });
             }
             let (_, m, d) = pen::civil(row.day);
             let ry = l.row_y(i);
@@ -328,6 +345,18 @@ impl Barrel {
         (c, l.card_half, l.card_turn, shown, 0.0)
     }
 
+    /// How many days the card on the page has been on its way: a friend's since it was left, one of the
+    /// barrel's own a while (its own, from which it is), the reader's fresh one none.
+    pub(crate) fn card_days(&self) -> f32 {
+        if self.own_shown {
+            let h = hash3(self.own_next as i32, 0, 0xA6E) % 140;
+            return 4.0 + h as f32;
+        }
+        self.gift.as_ref().map_or(0.0, |g| {
+            ((self.now - g.left) / log::DAY).clamp(0.0, 4000.0) as f32
+        })
+    }
+
     /// How far the stamp box has dropped out of sight (points).
     fn tray_drop(&self) -> f32 {
         (1.0 - self.tray_in) * (self.layout.size[1] - self.layout.tray[1] + 10.0)
@@ -341,7 +370,7 @@ impl Barrel {
         };
         let (cc, half, turn, shown, lift) = self.card_now();
         u.card = [cc[0], cc[1], half[0], half[1]];
-        u.card2 = [turn, shown, lift, 0.0];
+        u.card2 = [turn, shown, lift, self.card_days()];
         let drop = self.tray_drop();
         u.tray = [l.tray[0], l.tray[1] + drop, l.tray[2], l.tray[3]];
         let wet_pad = if self.rules[INK] { 1.0 } else { 0.35 };
@@ -355,7 +384,14 @@ impl Barrel {
             let at = [l.slots[i][0], l.slots[i][1] + drop];
             let at = if picked { [at[0], at[1] - 3.0] } else { at };
             u.blocks[n] = self
-                .draw_of(k, at, 0.0, lift, true, if away { 0.0 } else { 1.0 })
+                .draw_of(
+                    k,
+                    at,
+                    l.slot_turn[i],
+                    lift,
+                    true,
+                    if away { 0.0 } else { 1.0 },
+                )
                 .pack();
             // (in the box the blocks lie smaller than they print)
             let t = l.tray_fit / l.fit;

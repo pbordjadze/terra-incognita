@@ -1,11 +1,11 @@
 // The page: laid paper with its tooth (the same sum as noise.rs's `tooth`, so the ink sits in it as it was
 // pressed), the ink pressed and written on it (the log's ruling too), the card lying on the page with its own ink, the cards
-// waiting in the barrel, the stamp box and its pad, and the carved blocks, lit from their own heights.
+// waiting in the barrel, the ink pad, and the carved blocks lying on the page, lit from their own heights.
 
 struct U {
   screen: vec4<f32>,   // px w, px h, points a px... (ppp), time
   card: vec4<f32>,     // centre (pt), half size (pt)
-  card2: vec4<f32>,    // turn, shown (0..1), lift, 0
+  card2: vec4<f32>,    // turn, shown (0..1), lift, the days since it was left
   log: vec4<f32>,      // (unused: the log is ruled by the pen, in the page's ink)
   log2: vec4<f32>,     // (unused)
   tray: vec4<f32>,     // the box: x, y, w, h (pt)
@@ -58,7 +58,7 @@ fn tooth(p: vec2<f32>) -> f32 {
   let c = fract((p.x + wander) / CHAIN) - 0.5;
   let k = c * CHAIN / 1.6;
   let chain = max(1.0 - k * k, 0.0);
-  return clamp(0.55 * fibre + 0.32 * laid - 0.55 * chain, -1.0, 1.0);
+  return clamp(0.55 * fibre + 0.32 * laid - 0.10 * chain, -1.0, 1.0);
 }
 
 fn rot(v: vec2<f32>, a: f32) -> vec2<f32> {
@@ -133,9 +133,9 @@ fn wood(stuff: f32, g: f32, p: vec2<f32>) -> vec3<f32> {
     let late = pow(g, 3.0);
     return mix(vec3(0.76, 0.58, 0.37), vec3(0.52, 0.34, 0.19), late) * (0.94 + 0.06 * value(p * 0.7, 9u));
   } else if (stuff < 1.5) {
-    return mix(vec3(0.83, 0.79, 0.68), vec3(0.90, 0.87, 0.78), g);
+    return mix(vec3(0.84, 0.76, 0.58), vec3(0.90, 0.83, 0.66), g);
   }
-  return mix(vec3(0.95, 0.92, 0.84), vec3(0.88, 0.84, 0.74), g * 0.5);
+  return mix(vec3(0.94, 0.88, 0.72), vec3(0.88, 0.80, 0.62), g * 0.5);
 }
 
 // block `i` at `p`: its colour and cover (face up: the carving lit; face down: its back), or its shadow
@@ -158,6 +158,19 @@ fn block_at(i: i32, p: vec2<f32>) -> Hit {
   let inside = q.x >= 0.0 && q.y >= 0.0 && q.x <= 1.0 && q.y <= 1.0;
   let s = textureSampleLevel(atlas, samp, uv, 0.0);
   if (!inside || s.a < 0.5) {
+    // lying face up on the page, its side shows below and right of the face: the block's thickness
+    if (c.z > 0.5 && lift < 0.5) {
+      var qd = (local - rot(vec2(1.1, 1.9), -c.x)) / (2.0 * half) + vec2(0.5);
+      qd.x = 1.0 - qd.x;
+      if (qd.x >= 0.0 && qd.y >= 0.0 && qd.x <= 1.0 && qd.y <= 1.0) {
+        let sd2 = textureSampleLevel(atlas, samp, mix(b.xy, b.zw, qd), 0.0);
+        if (sd2.a > 0.5) {
+          h.c = wood(d.x, sd2.b, p) * 0.46;
+          h.a = c.w;
+          return h;
+        }
+      }
+    }
     // its shadow on what lies below, longer the higher it is held
     let off = vec2(2.0, 3.0) * (1.0 + lift * 3.0);
     var qs = (local - rot(off, -c.x)) / (2.0 * half) + vec2(0.5);
@@ -181,7 +194,8 @@ fn block_at(i: i32, p: vec2<f32>) -> Hit {
     col = wood(d.x, s.b, p) * (0.35 + 0.8 * lam) * ao;
     let spec = pow(clamp(dot(reflect(normalize(vec3(0.5, 0.6, -0.65)), n), vec3(0.0, 0.0, 1.0)), 0.0, 1.0), 18.0);
     let wet = smoothstep(0.0, 0.35, s.g);
-    col = mix(col, INK_FRESH * (0.6 + 0.5 * lam), clamp(wet * smoothstep(0.86, 0.95, ht) * 0.82, 0.0, 0.85)) + vec3(0.34) * spec * wet * smoothstep(0.86, 0.95, ht);
+    let top = smoothstep(0.80, 0.92, ht);
+    col = mix(col, INK_FRESH * (0.55 + 0.5 * lam), clamp(wet * top * 0.86, 0.0, 0.86)) + vec3(0.42) * spec * wet * top;
   } else {
     // face down: the block's back, sawn and planed
     col = wood(d.x, s.b, p) * 0.92;
@@ -192,35 +206,130 @@ fn block_at(i: i32, p: vec2<f32>) -> Hit {
   return h;
 }
 
-// ---- the box and its pad
+// ---- the pad: the blocks lie loose on the page beside a pad of cloth soaked in ink, which has stained the
+// page round it where it was set down before
 fn tray(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
   let r = u.tray;
   if (r.z <= 0.0) { return under; }
-  let cen = r.xy + r.zw * 0.5;
-  let sd = box_sd(p - cen, r.zw * 0.5, 6.0);
   var c = under;
-  // its shadow on the page
-  let sh = box_sd(p - cen - vec2(3.0, 5.0), r.zw * 0.5, 6.0);
-  c = c * (1.0 - 0.35 * (1.0 - smoothstep(-2.0, 9.0, sh)));
+  let q = rot(p - u.pad.xy, 0.06);
+  let half = vec2(u.pad.z * 1.2, u.pad.z * 0.95);
+  // the board the cloth is tacked to, and the cloth on it
+  let board = box_sd(q, half, 2.0);
+  let rag = 0.5 * (value(q * 0.6, 43u) - 0.5);
+  let sd = box_sd(q, half - vec2(2.6), 2.5) + rag;
+  // the old stain, ink soaked into the page a little off where the pad lies now
+  let st = box_sd(q - vec2(-3.0, 3.5), half * 1.06, 3.0) + 2.4 * (value(q * 0.2, 53u) - 0.5);
+  let ring = (1.0 - smoothstep(0.0, 1.8, abs(st))) * 0.35 + (1.0 - smoothstep(-6.0, 0.0, st)) * 0.10;
+  c = mix(c, c * vec3(0.58, 0.53, 0.50), ring);
+  // its shadow, close under it
+  let sh = box_sd(q - vec2(1.2, 2.0), half, 2.0);
+  c = c * (1.0 - 0.34 * (1.0 - smoothstep(-0.5, 2.0, sh)));
+  if (board < 0.0) {
+    let g = sin((q.x + 4.0 * value(q * vec2(0.04, 0.3), 31u)) * 1.1) * 0.5 + 0.5;
+    c = mix(vec3(0.62, 0.45, 0.28), vec3(0.47, 0.32, 0.19), pow(g, 3.0));
+    c = c * (0.86 + 0.18 * smoothstep(-2.0, 0.0, board) * step(q.x + q.y, 0.0));
+  }
   if (sd < 0.0) {
-    let g = sin((p.y + 6.0 * fbm(p * vec2(0.015, 0.08), 31u, 3u)) * 1.4) * 0.5 + 0.5;
-    let rim = mix(vec3(0.40, 0.26, 0.15), vec3(0.30, 0.18, 0.10), pow(g, 3.0));
-    let inner = box_sd(p - cen, r.zw * 0.5 - vec2(5.0), 3.0);
-    if (inner < 0.0) {
-      // the felt the blocks lie on
-      let felt = 0.92 + 0.08 * value(p * 1.3, 41u);
-      c = vec3(0.17, 0.20, 0.17) * felt * (0.75 + 0.25 * smoothstep(-8.0, -1.0, -inner - 6.0));
+    // the cloth: a coarse weave, black and wet with ink where the blocks are dabbed, drier at its edges
+    let wx = sin(q.x * 2.4 + 0.7 * sin(q.y * 0.8));
+    let wy = sin(q.y * 2.4 + 0.5 * sin(q.x * 0.7));
+    let weave = 0.5 + 0.25 * (wx + wy);
+    let wet = u.pad.w * (0.6 + 0.4 * smoothstep(0.0, 4.0, -sd));
+    var cl = mix(vec3(0.33, 0.30, 0.27), vec3(0.085, 0.078, 0.072), wet) * (0.7 + 0.55 * weave);
+    // the wet ink's sheen, from the top left
+    let g = value(q * 0.22, 59u);
+    let lit = clamp((-q.x - q.y) / (u.pad.z * 2.0) + 0.5, 0.0, 1.0);
+    cl = cl + vec3(0.20, 0.20, 0.21) * wet * smoothstep(0.4, 0.8, g) * lit * weave * weave;
+    c = cl;
+  }
+  return c;
+}
+
+// ---- the card: a piece of the same laid paper, cut, aged by the days it has waited: toned toward the log's
+// own brown, foxed, its edges browned with handling, folded once across (the crease opening as it is
+// carried), its corners worn round, and after months one corner turned down on itself.
+fn card_on(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
+  var c = under;
+  let l = rot(p - u.card.xy, -u.card2.x);
+  let half = u.card.zw;
+  let days = max(u.card2.w, 0.0);
+  let old = 1.0 - exp(-days / 90.0);
+  let s = half.x / 120.0;
+  // the corners worn round, the more the longer it was carried
+  let wear = (1.2 + 9.0 * sqrt(smoothstep(2.0, 300.0, days))) * s;
+  let deckle = 0.7 * (value(l * 0.7, 61u) - 0.5) + 0.5 * (value(l * 0.16, 67u) - 0.5) * (0.4 + old);
+  var sd = box_sd(l, half, wear) + deckle;
+  // one corner (the top left) turned down after a couple of months
+  let dog = 26.0 * s * smoothstep(50.0, 160.0, days);
+  let corner = -half.x - half.y;
+  let fold = corner + dog * 1.41;
+  let k = l.x + l.y;
+  var flap = false;
+  var flap_l = l;
+  if (dog > 0.5) {
+    if (k < fold) {
+      sd = max(sd, 0.6);
     } else {
-      c = rim * (0.85 + 0.25 * smoothstep(-5.0, 0.0, sd));
+      // the turned-down corner lies over the card: the mirror of the corner across the fold
+      let m = l - vec2(k - fold) ;
+      if (box_sd(m, half, wear) < 0.0 && m.x + m.y < fold) {
+        flap = true;
+        flap_l = m;
+      }
     }
-    // the pad: a tin, its cloth black with ink
-    let pd = length(p - u.pad.xy) - u.pad.z;
-    if (pd < 0.0) {
-      let tin = vec3(0.44, 0.43, 0.40) * (0.8 + 0.3 * smoothstep(-3.0, 0.0, pd));
-      let cloth_w = 0.5 + 0.25 * (sin(p.x * 3.1) + sin(p.y * 3.1));
-      let cloth = mix(vec3(0.16, 0.15, 0.15), vec3(0.04, 0.035, 0.035), u.pad.w) * (0.85 + 0.15 * cloth_w);
-      c = select(tin, cloth, pd < -2.2);
+  }
+  // lying flat on the page it shows only a thin dark line of shadow; held up, a soft one
+  let lift = u.card2.z;
+  let off = vec2(0.9, 1.3) + vec2(2.0, 3.5) * lift * 2.0;
+  var shs = box_sd(l - off, half, wear) + deckle;
+  if (dog > 0.5 && l.x + l.y - off.x - off.y < fold) { shs = max(shs, 0.6); }
+  let soft = 1.2 + lift * 12.0;
+  c = c * (1.0 - (0.26 - 0.08 * lift) * u.card2.y * (1.0 - smoothstep(-soft, soft, shs)));
+  if (sd < 0.0 || flap) {
+    let q = l + half;
+    // the log's paper, toning toward its brown as the days go
+    // (a fresh card is the same paper, newer: a shade lighter than the log's old leaves)
+    let base = mix(vec3(0.952, 0.922, 0.835), vec3(0.905, 0.842, 0.712), old);
+    var cc = paper(q, 3u, base, 0.1 + 0.4 * old);
+    // more foxing on a card left out in the sea air: spots that come with the months
+    let fox = value(q * 0.45, 71u) * value(q * 0.06, 73u) * value(q * 0.013, 77u);
+    let spots = smoothstep(0.30 - 0.12 * old, 0.38 - 0.12 * old, fox);
+    cc = mix(cc, cc * vec3(0.80, 0.66, 0.50), spots * 0.55 * old);
+    // the edges browned and grubby with handling
+    let edge = 1.0 - smoothstep(0.0, (3.0 + 14.0 * old) * s, -sd);
+    cc = mix(cc, cc * vec3(0.80, 0.70, 0.57), edge * (0.18 + 0.55 * old));
+    // its cut edge catches the light along the top and left
+    cc = cc * (1.0 - 0.07 * (1.0 - smoothstep(0.0, 0.9, -sd)));
+    let uv = q / (2.0 * half);
+    cc = inked(cc, card_ink, uv, 1.0 / vec2<f32>(textureDimensions(card_ink)), p);
+    // the crease: folded once across to carry, opening into a valley lit on one side, rubbed along its ridge
+    let crease = smoothstep(8.0, 60.0, days);
+    if (crease > 0.0) {
+      let n = normalize(vec2(0.16, 1.0));
+      let along = value(vec2(l.x * 0.05, 0.0), 79u) * 1.5;
+      let dl = dot(l, n) - half.y * 0.08 + along;
+      let w = 1.1 * s;
+      let ridge = exp(-dl * dl / (w * w));
+      let side = smoothstep(-6.0 * s, 0.0, dl) - smoothstep(0.0, 6.0 * s, dl);
+      cc = cc * (1.0 - 0.16 * crease * ridge) * (1.0 + 0.035 * crease * side);
+      cc = mix(cc, cc * vec3(0.86, 0.78, 0.66), ridge * crease * old * 0.6);
     }
+    if (flap) {
+      // the back of the card: unprinted, a little shadowed under the fold's lip
+      let fd = (k - fold) / 1.41;
+      var back = paper(flap_l + half, 5u, base * 0.96, 0.4 + 0.6 * old);
+      back = mix(back, back * vec3(0.82, 0.72, 0.58), (1.0 - smoothstep(0.0, 5.0 * s, box_sd(flap_l, half, wear) * -1.0)) * 0.5);
+      back = back * (0.90 + 0.10 * smoothstep(0.0, 4.0 * s, fd));
+      cc = back;
+    } else if (dog > 0.5) {
+      // the turned-down corner's shadow on the card beside it
+      let l2 = l - vec2(1.0, 1.5) * s;
+      let k2 = l2.x + l2.y;
+      let m2 = l2 - vec2(k2 - fold);
+      if (k2 > fold && m2.x + m2.y < fold && box_sd(m2, half, wear) < 0.0) { cc = cc * 0.84; }
+    }
+    c = mix(c, cc, u.card2.y);
   }
   return c;
 }
@@ -245,26 +354,13 @@ fn tray(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
       let sh = box_sd(l - vec2(1.0, 1.6), vec2(10.0, 6.5), 0.8);
       c = c * (1.0 - 0.3 * m.w * (1.0 - smoothstep(-0.5, 2.5, sh)));
       if (sd < 0.0) {
-        c = mix(c, paper(l * 3.0, 7u, vec3(0.95, 0.93, 0.87), 0.2) * (0.9 + 0.1 * smoothstep(-1.5, 0.0, -sd)), m.w);
+        c = mix(c, paper(l * 3.0, 7u, vec3(0.935, 0.90, 0.80), 0.3) * (0.9 + 0.1 * smoothstep(-1.5, 0.0, -sd)), m.w);
       }
     }
   }
   // the card
   if (u.card2.y > 0.0) {
-    let l = rot(p - u.card.xy, -u.card2.x);
-    let half = u.card.zw;
-    let deckle = 0.6 * (value(l * 0.7, 61u) - 0.5);
-    let sd = box_sd(l, half, 1.5) + deckle;
-    let lift = u.card2.z;
-    let sh = box_sd(l - vec2(2.0, 3.5) * (1.0 + lift * 2.0), half, 4.0);
-    c = c * (1.0 - 0.32 * u.card2.y * (1.0 - smoothstep(-3.0, 7.0 + lift * 6.0, sh)));
-    if (sd < 0.0) {
-      var cc = paper(l + half, 3u, vec3(0.955, 0.935, 0.875), 0.15);
-      cc = cc * (0.93 + 0.07 * smoothstep(-2.0, 0.0, -sd - 0.5));
-      let uv = (l + half) / (2.0 * half);
-      cc = inked(cc, card_ink, uv, 1.0 / vec2<f32>(textureDimensions(card_ink)), p);
-      c = mix(c, cc, u.card2.y);
-    }
+    c = card_on(p, c);
   }
   c = tray(p, c);
   // the blocks: the box's first, then the one in the hand and the keeper's over them

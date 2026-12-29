@@ -16,13 +16,14 @@
 //!
 //! The stamps are carved as height fields (`carve.rs`), dipped and pressed on laid paper (`press.rs`); the
 //! keeper makes the presses (`keeper.rs`); `scene.rs` lays them out; `page.wgsl` shows the paper, the ink,
-//! the card and the box; `sound.rs` is the wood, the ink, the cask, the bell and the surf.
+//! the card, the stamps and their pad; `sound.rs` is the wood, the ink, the cask, the bell and the surf.
 
 pub mod bay;
 pub mod card;
 pub mod carve;
 pub mod designs;
 mod find;
+pub mod hand;
 pub mod keeper;
 pub mod layout;
 pub mod log;
@@ -319,7 +320,7 @@ impl Barrel {
                 t0: e.t,
             });
             self.sound.hit(Hit::Thud {
-                weight: 0.5,
+                weight: 0.38 + 0.3 * noise::Rng::new((e.t * 7919.0) as u64).unit(),
                 stuff: self.stuff(i),
                 size: self.size_of(KINDS[i])[0] / 100.0,
                 pan: self.pan(p),
@@ -562,6 +563,9 @@ impl Toy for Barrel {
                     On::Card => self.layout.card_point(h.job.at),
                 };
                 let stuff = self.stuff(h.job.kind as usize);
+                if h.job.kind == designs::Kind::Hand {
+                    self.sound.hit(Hit::Handed { pan: self.pan(p) });
+                }
                 self.sound.hit(Hit::Thud {
                     weight: h.job.weight,
                     stuff,

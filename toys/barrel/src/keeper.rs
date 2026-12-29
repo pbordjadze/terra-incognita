@@ -39,6 +39,8 @@ pub struct Job {
     pub seed: u64,
     /// the keeper's hand is seen making it
     pub shown: bool,
+    /// a shown press waits this long (s) after the one before has lifted
+    pub pause: f32,
 }
 
 /// A press being made: its job, its pixels, how far down them it has got.
@@ -284,6 +286,9 @@ impl Keeper {
                     }
                     self.lifting = self.hand.take();
                     self.hand = Some(Hand { job: j, start: t });
+                    if let Some(after) = self.queue.get(1).filter(|a| a.shown && a.pause > 0.0) {
+                        self.next = t + DOWN + HELD + UP + after.pause as f64;
+                    }
                 }
                 self.queue.pop_front();
                 // (a shown press is made as its block comes down, under it; it is seen as the block lifts)

@@ -23,8 +23,10 @@ pub enum Hit {
     },
     /// a hand bearing down on a block held on the page (the book under it gives)
     Bear { weight: f32, pan: f32 },
-    /// a card found: out of the barrel, or off a ship
-    Find { ship: bool },
+    /// a card found: out of the barrel, off a ship, or handed over
+    Find { ship: bool, handed: bool },
+    /// the hand pressed in the log, the day a card was handed over
+    Handed { pan: f32 },
     /// a card laid down on the page
     Land { pan: f32 },
     /// a block lifted off, the ink it left
@@ -166,6 +168,9 @@ pub struct Voice {
     slide_up: bool,
     slide_wait: f32,
     slide_band: Svf,
+    /// when the last block struck, and how many have
+    last_thud: f32,
+    thuds: u32,
 }
 
 impl Voice {
@@ -190,6 +195,8 @@ impl Voice {
             slide_up: true,
             slide_wait: 0.0,
             slide_band: Svf::default(),
+            last_thud: -10.0,
+            thuds: 0,
         }
     }
 
@@ -260,7 +267,8 @@ impl Voice {
                     self.rings[i].click_amp = 0.05;
                 }
             }
-            Hit::Find { ship } => self.find(ship),
+            Hit::Find { ship, handed } => self.find(ship, handed),
+            Hit::Handed { pan } => self.handed(pan),
             Hit::Land { pan } => {
                 self.ring(
                     &[(150.0, 0.07, 0.04), (310.0, 0.03, 0.03)],
@@ -333,6 +341,26 @@ impl Voice {
     /// longer than wood), and the paper's slap, brighter for a harder hand. A heavy press often rocks once
     /// on its face as the hand settles.
     fn thud(&mut self, weight: f32, stuff: u8, size: f32, pan: f32, wobble: f32) {
+        // presses coming fast never strike alike: the hand lands a little off each time, harder or
+        // softer, on a different part of the book (its boards ring at the edge, thud at the spine), and
+        // the two hands alternate
+        let since = self.clock - self.last_thud;
+        self.last_thud = self.clock;
+        self.thuds = self.thuds.wrapping_add(1);
+        let quick = (1.0 - (since - 0.12) / 0.5).clamp(0.0, 1.0);
+        let n = &mut self.noise;
+        let mut spread = |k: f32| 1.0 + k * (0.3 + 0.7 * quick) * n.white();
+        let weight = weight * spread(0.22);
+        let wobble = wobble
+            * spread(0.06)
+            * if self.thuds.is_multiple_of(2) {
+                1.0
+            } else {
+                0.95
+            };
+        let place = spread(0.10);
+        let bright = spread(0.35);
+        let tail = spread(0.25);
         let wt = weight.clamp(0.0, 1.0);
         let w = 0.3 + 0.7 * wt;
         let sz = size.clamp(0.15, 3.5);
@@ -343,18 +371,18 @@ impl Voice {
             _ => (1120.0, 2260.0, 3650.0, 0.045),
         };
         let down = (0.5 / sz).sqrt().clamp(0.45, 1.5) * wobble;
-        let desk = 92.0 * (1.12 - 0.12 * big) * wobble;
+        let desk = 92.0 * (1.12 - 0.12 * big) * wobble * (1.0 + 0.12 * pan.abs()) * place;
         let modes = [
-            (desk, (0.35 + 0.3 * big) * w, 0.055 + 0.045 * wt),
-            (desk * 1.91, 0.30 * w, 0.045),
-            (a * down, 0.20 * w, tau),
-            (b * down, 0.12 * w, tau * 0.75),
-            (c * down, 0.07 * w, tau * 0.5),
+            (desk, (0.35 + 0.3 * big) * w, (0.055 + 0.045 * wt) * tail),
+            (desk * 1.91 * place, 0.30 * w * bright.min(1.3), 0.045),
+            (a * down, 0.20 * w * bright, tau * tail),
+            (b * down * place, 0.12 * w * bright, tau * 0.75),
+            (c * down, 0.07 * w * bright * bright, tau * 0.5),
         ];
         self.ring(
             &modes,
-            0.16 * w + 0.08 * wt,
-            1700.0 + 2600.0 * wt,
+            (0.16 * w + 0.08 * wt) * bright,
+            (1700.0 + 2600.0 * wt) * bright,
             0.004 + 0.006 * wt,
             pan,
         );
@@ -372,8 +400,21 @@ impl Voice {
     /// A card found. Out of the barrel: the cask knocked hollow as the hand goes in, the dry creak of a
     /// stave, and the card drawn out over the others. Off a ship: her timbers' slower creak and the water
     /// at her side, then the card. Either way it ends in the paper's flutter as it is held up.
-    fn find(&mut self, ship: bool) {
+    fn find(&mut self, ship: bool, handed: bool) {
         let rate = self.rate;
+        if handed {
+            // no cask and no timbers: a card drawn from a pocket and held out
+            self.slide = 0.55;
+            self.slide_len = 0.55;
+            self.slide_up = true;
+            self.slide_wait = 0.05;
+            for k in 0..3 {
+                if let Some(i) = self.ring(&[], 0.05, 1400.0 + 350.0 * k as f32, 0.025, 0.1) {
+                    self.rings[i].delay = (rate * (0.9 + 0.08 * k as f32)) as u32;
+                }
+            }
+            return;
+        }
         if ship {
             if let Some(i) = self.ring(&[(84.0, 0.10, 0.4)], 0.10, 420.0, 0.9, 0.0) {
                 self.rings[i].delay = 0;
@@ -423,6 +464,19 @@ impl Voice {
                 self.rings[i].delay = (rate * (1.15 + 0.09 * k as f32)) as u32;
             }
         }
+    }
+
+    /// The hand pressed the day a card was handed over: the block borne down hard, a low warm knock of the
+    /// desk, and the paper's long breath as the card is laid flat under it.
+    fn handed(&mut self, pan: f32) {
+        let modes = [(74.0, 0.42, 0.16), (141.0, 0.20, 0.10), (236.0, 0.08, 0.06)];
+        if let Some(i) = self.ring(&modes, 0.10, 600.0, 0.03, pan) {
+            self.rings[i].delay = (self.rate * 0.05) as u32;
+        }
+        self.slide = 0.6;
+        self.slide_len = 0.6;
+        self.slide_up = false;
+        self.slide_wait = 0.25;
     }
 
     /// A card's slide on paper, a sample.

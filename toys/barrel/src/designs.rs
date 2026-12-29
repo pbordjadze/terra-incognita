@@ -42,9 +42,10 @@ pub enum Kind {
     Barrel = 6,
     Island = 7,
     Bay = 8,
+    Hand = 9,
 }
 
-pub const KINDS: [Kind; 9] = [
+pub const KINDS: [Kind; 10] = [
     Kind::Whale,
     Kind::Flukes,
     Kind::Bark,
@@ -54,9 +55,10 @@ pub const KINDS: [Kind; 9] = [
     Kind::Barrel,
     Kind::Island,
     Kind::Bay,
+    Kind::Hand,
 ];
 
-/// The stamps a reader may press (the box holds them; the island and the bay are the log's own).
+/// The stamps a reader may press (the box holds them; the island, the bay and the hand are the log's own).
 pub const IN_BOX: usize = 7;
 
 impl Kind {
@@ -74,6 +76,7 @@ impl Kind {
             Kind::Barrel => "barrel",
             Kind::Island => "island",
             Kind::Bay => "bay",
+            Kind::Hand => "hand",
         }
     }
 }
@@ -187,6 +190,7 @@ pub fn design(k: Kind) -> Design {
         Kind::Barrel => barrel(),
         Kind::Island => island(),
         Kind::Bay => crate::bay::bay(),
+        Kind::Hand => crate::hand::hand(),
     }
 }
 

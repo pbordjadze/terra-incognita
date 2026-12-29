@@ -2,7 +2,7 @@
 //! Office Bay before it and its beach, the barrel on its post on the beach, the ships at anchor and one in
 //! the offing), the log's hand-ruled columns (the month, the day, where the card was, what the day saw),
 //! its rows, the last of them today's (or the day a friend's card reached), tall enough to hold the card
-//! tucked into the page at that day, and the stamp box at the foot with its pad.
+//! tucked into the page at that day, and the stamps lying loose at the foot beside their pad.
 
 use crate::carve::TEX;
 use crate::designs::{Kind, IN_BOX};
@@ -12,7 +12,7 @@ use crate::log::ROWS;
 pub struct Layout {
     pub size: [f32; 2],
     pub ppp: f32,
-    /// how big the stamps are pressed (1: their own size), and how big they lie in the box
+    /// how big the stamps are pressed (1: their own size), and how big they lie at the foot
     pub fit: f32,
     pub tray_fit: f32,
     pub col: [f32; 2],
@@ -40,7 +40,51 @@ pub struct Layout {
     pub card_turn: f32,
     pub tray: [f32; 4],
     pub slots: [[f32; 2]; IN_BOX],
+    /// how each block lies turned, set down by hand
+    pub slot_turn: [f32; IN_BOX],
     pub pad: [f32; 3],
+}
+
+/// Where the stamps lie at the foot of the page: the strip they take, each one's place and turn, the pad.
+struct Foot {
+    tray: [f32; 4],
+    slots: [[f32; 2]; IN_BOX],
+    slot_turn: [f32; IN_BOX],
+    pad: [f32; 3],
+}
+
+/// The blocks (their sizes as they lie) in a row across the page's middle `w / 2`, ending at `bottom`.
+fn foot(blocks: &[[f32; 2]], tray_fit: f32, w: f32, bottom: f32) -> Foot {
+    let gap = 5.0 * tray_fit;
+    let pad_r = 15.0 * tray_fit;
+    let inner_w: f32 = blocks.iter().map(|b| b[0]).sum::<f32>()
+        + gap * (IN_BOX as f32 - 1.0)
+        + gap * 2.0
+        + pad_r * 2.4;
+    let tray_h = blocks.iter().map(|b| b[1]).fold(0.0, f32::max) + 12.0 * tray_fit;
+    let tray_w = inner_w + 12.0 * tray_fit;
+    let tray_y = bottom - tray_h;
+    let tray = [w * 0.5 - tray_w * 0.5, tray_y, tray_w, tray_h];
+    let mut slots = [[0.0; 2]; IN_BOX];
+    let mut slot_turn = [0.0; IN_BOX];
+    let mut x = tray[0] + 6.0 * tray_fit + gap * 0.5;
+    let mut r = crate::noise::Rng::new(0x51075);
+    for (i, b) in blocks.iter().enumerate().take(IN_BOX) {
+        // (left loose on the page, not quite in a row)
+        slots[i] = [
+            x + b[0] * 0.5,
+            tray_y + tray_h * 0.5 + r.signed() * 3.5 * tray_fit,
+        ];
+        slot_turn[i] = r.signed() * 0.07;
+        x += b[0] + gap;
+    }
+    let pad = [x + gap * 0.5 + pad_r * 1.2, tray_y + tray_h * 0.5, pad_r];
+    Foot {
+        tray,
+        slots,
+        slot_turn,
+        pad,
+    }
 }
 
 /// A stamp's face on the page, in points, at fit 1 (its block, with the wood round it).
@@ -62,7 +106,7 @@ impl Layout {
             .map(|&(bw, _)| bw as f32 / TEX)
             .sum::<f32>()
             + 6.0 * (IN_BOX as f32 + 1.0)
-            + 34.0
+            + 40.0
             + 14.0;
         let fit = s.clamp(0.7, 1.6).min(col_w * 0.97 / natural);
         let tray_fit = fit * 0.78;
@@ -88,27 +132,17 @@ impl Layout {
         ];
         let offing = [bay[0] - bw[0] * 0.34, horizon + bark[1] * 0.16];
         let minis = [barrel[0] + bar[0] * 0.95, barrel[1] + bar[1] * 0.3];
-        // the box: the blocks in a row, the pad at its end
-        let gap = 5.0 * tray_fit;
-        let pad_r = 15.0 * tray_fit;
+        // the blocks lying in a row at the foot, the pad at its end
         let blocks: Vec<[f32; 2]> = (0..IN_BOX)
             .map(|i| bp(crate::designs::KINDS[i], tray_fit))
             .collect();
-        let inner_w: f32 = blocks.iter().map(|b| b[0]).sum::<f32>()
-            + gap * (IN_BOX as f32 - 1.0)
-            + gap * 2.0
-            + pad_r * 2.0;
-        let tray_h = blocks.iter().map(|b| b[1]).fold(0.0, f32::max) + 12.0 * tray_fit;
-        let tray_w = inner_w + 12.0 * tray_fit;
-        let tray_y = v(0.935) - tray_h;
-        let tray = [w * 0.5 - tray_w * 0.5, tray_y, tray_w, tray_h];
-        let mut slots = [[0.0; 2]; IN_BOX];
-        let mut x = tray[0] + 6.0 * tray_fit + gap * 0.5;
-        for (i, b) in blocks.iter().enumerate() {
-            slots[i] = [x + b[0] * 0.5, tray_y + tray_h * 0.5];
-            x += b[0] + gap;
-        }
-        let pad = [x + gap * 0.5 + pad_r, tray_y + tray_h * 0.5, pad_r];
+        let Foot {
+            tray,
+            slots,
+            slot_turn,
+            pad,
+        } = foot(&blocks, tray_fit, w, v(0.935));
+        let tray_y = tray[1];
         // the log's columns, ruled by hand
         let rules = [x0 + 6.0 * s, x0 + 26.0 * s, x0 + 50.0 * s, x0 + 92.0 * s];
         let remarks = [rules[3] + 8.0 * s, x0 + col_w - 8.0 * s];
@@ -145,6 +179,7 @@ impl Layout {
             card_turn: -0.028,
             tray,
             slots,
+            slot_turn,
             pad,
         };
         l.place_card(ROWS);

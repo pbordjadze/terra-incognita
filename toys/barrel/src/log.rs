@@ -236,7 +236,8 @@ pub fn barrel_rows(now: f64) -> Vec<Row> {
 }
 
 /// A card's log: the day it was left, the ships that called while it waited, the day it went aboard, days
-/// at sea, the day it came in, and today; at most `ROWS`, the latest kept when there are more.
+/// at sea, the day it came in, and the day it was handed over (the hand pressed in its row); at most
+/// `ROWS`, the latest kept when there are more.
 pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
     let today = day_of(now).max(j.left_day);
     let hour = hour_of(now);
@@ -248,9 +249,15 @@ pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
         .map(|a| a.0)
         .filter(|&a| a <= today);
     let end = arrive.unwrap_or(today);
+    // the day it was carried the last of its way and handed over
+    let home = taken
+        .and_then(|_| j.arrives())
+        .map(|a| a.1)
+        .filter(|&h| h <= today);
     let row = |d: i64| -> Row {
         let aboard = taken.filter(|c| d >= c.day);
         let place = match (aboard, arrive) {
+            _ if Some(d) == home => Kind::Hand,
             (_, Some(a)) if d >= a => Kind::Schooner,
             (Some(_), _) => Kind::Bark,
             _ => Kind::Barrel,
@@ -264,7 +271,10 @@ pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
         {
             remarks.push(Kind::Bark);
         }
-        if place != Kind::Schooner {
+        if Some(d) == home {
+            remarks.push(Kind::Hand);
+        }
+        if place != Kind::Schooner && place != Kind::Hand {
             let (s, n) = seen(d, aboard.map(|c| c.day));
             remarks.extend(
                 s[..n]
@@ -281,7 +291,7 @@ pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
             gap: false,
         }
     };
-    let mut days = choose(j, taken.map(|c| c.day), end, &row);
+    let mut days = choose(j, taken.map(|c| c.day), end, home, &row);
     days.sort_unstable();
     days.dedup();
     let mut rows: Vec<Row> = days.iter().map(|&d| row(d)).collect();
@@ -291,12 +301,20 @@ pub fn card_rows(j: &Journey, now: f64) -> Vec<Row> {
     rows
 }
 
-/// The days a card's log shows: the day it was left, the day it went aboard, the last day; then ships that
-/// called and passed it by while it waited (two at most); then the latest days something was seen.
-fn choose(j: &Journey, taken: Option<i64>, end: i64, row: &dyn Fn(i64) -> Row) -> Vec<i64> {
+/// The days a card's log shows: the day it was left, the day it went aboard, the last day at sea and the day
+/// it was handed over; then ships that called and passed it by while it waited (two at most); then the
+/// latest days something was seen.
+fn choose(
+    j: &Journey,
+    taken: Option<i64>,
+    end: i64,
+    home: Option<i64>,
+    row: &dyn Fn(i64) -> Row,
+) -> Vec<i64> {
     let mut days = vec![j.left_day];
     days.extend(taken);
     days.push(end);
+    days.extend(home);
     let wait_end = taken.unwrap_or(end);
     let passed: Vec<i64> = (j.left_day + 1..wait_end)
         .filter(|&d| row(d).remarks.contains(&Kind::Bark))
@@ -344,6 +362,11 @@ mod tests {
         assert!(matches!(j.at(t(c.day + 1)), Where::Aboard { .. }));
         assert!(matches!(j.at(t(arrive - 1)), Where::Aboard { .. }));
         assert!(matches!(j.at(t(home)), Where::Home { .. }));
+        let last = card_rows(&j, t(home + 40));
+        assert_eq!(
+            last.last().map(|r| r.remarks.clone()),
+            Some(vec![Kind::Hand])
+        );
         for now in [NOON, t(c.day + 3), t(home + 40)] {
             let rows = card_rows(&j, now);
             assert!(!rows.is_empty() && rows.len() <= ROWS);

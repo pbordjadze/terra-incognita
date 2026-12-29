@@ -32,6 +32,8 @@ pub enum Work {
         size: f32,
         seed: u64,
     },
+    /// a ruled break where days were passed over: a wavering stroke from `a` to `b`
+    Wave { a: [f32; 2], b: [f32; 2], seed: u64 },
 }
 
 impl Work {
@@ -39,6 +41,7 @@ impl Work {
         match *self {
             Work::Rule { a, b, ink, seed } => rule(sheet, a, b, ink, seed),
             Work::Write { n, at, size, seed } => write(sheet, n, at, size, seed),
+            Work::Wave { a, b, seed } => wave(sheet, a, b, seed),
         }
     }
 }
@@ -153,6 +156,28 @@ pub fn rule(sheet: &mut Sheet, a: [f32; 2], b: [f32; 2], ink: f32, seed: u64) {
         })
         .collect();
     stroke(sheet, &pts, 0.3, 0.55, ink, seed ^ 0x2B1E);
+}
+
+/// The keeper's mark for days passed over with nothing to log: a long free wavering stroke between the
+/// break's two rules, as a ledger strikes out the space it skips.
+pub fn wave(sheet: &mut Sheet, a: [f32; 2], b: [f32; 2], seed: u64) {
+    let mut r = Rng::new(seed);
+    let l = (b[0] - a[0]).abs().max(1.0);
+    let n = (l / 2.0).ceil() as usize;
+    let waves = (l / r.range(15.0, 19.0)).round().max(2.0);
+    let amp = r.range(1.3, 1.7);
+    let ph = r.range(0.0, std::f32::consts::TAU);
+    let pts: Vec<[f32; 2]> = (0..=n)
+        .map(|i| {
+            let k = i as f32 / n as f32;
+            let w = (k * waves * std::f32::consts::TAU + ph).sin();
+            [
+                a[0] + (b[0] - a[0]) * k,
+                a[1] + (b[1] - a[1]) * k + amp * w + 0.15 * r.signed(),
+            ]
+        })
+        .collect();
+    stroke(sheet, &pts, 0.55, 0.45, 0.8, seed ^ 0x3A7E);
 }
 
 /// The figures' strokes, in a box 0.62 wide and 1 high (y down), each a list of points for a smooth path.

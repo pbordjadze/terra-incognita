@@ -62,7 +62,7 @@ pub fn tooth(x: f32, y: f32) -> f32 {
     let wander = value(y * 0.02, 0.0, 5) * 3.0;
     let c = ((x + wander) / CHAIN).fract() - 0.5;
     let chain = (1.0 - (c * CHAIN / 1.6).powi(2)).max(0.0);
-    (0.55 * fibre + 0.32 * laid - 0.55 * chain).clamp(-1.0, 1.0)
+    (0.55 * fibre + 0.32 * laid - 0.10 * chain).clamp(-1.0, 1.0)
 }
 
 /// The laid lines' spacing, in points.
