@@ -245,8 +245,6 @@ fn dab_cell(
     }
 }
 
-/// A flame's tongue: a few dabs up a path that licks from side to side, wide and white-hot at the foot
-
 /// A burning cell: its foot dragged dark and ember-red, and its flames, each a tongue dragged up from the
 /// grass, flickering and leaning with the wind toward the kite (down the glass).
 #[allow(clippy::too_many_arguments)] // one cell's place, size and clock, as dab_cell has them
@@ -306,7 +304,8 @@ fn burning(
     );
 }
 
-/// (wiped back to the lamp), narrowing through orange to a dark red tip that breaks off.
+/// A flame's tongue: dragged up a path that licks from side to side, white-hot at the foot, narrowing
+/// through orange to a dark red tip that breaks off.
 fn tongue(b: &mut Brush, foot: [f64; 2], top: f64, rw: f64, heat: f32, t: f64, seed: f64) {
     // the flame as one upward drag of the finger: hot paint at the foot, thinning to a dark-red tip that
     // curls with the flicker
