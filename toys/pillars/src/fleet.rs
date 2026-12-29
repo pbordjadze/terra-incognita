@@ -127,7 +127,8 @@ impl Fleet {
             phase_at: 0.0,
             events: Vec::new(),
         };
-        for &i in &[0usize, 2, 3, 4, 5] {
+        // three lit when you come, with dark sea between them for a boat of yours
+        for &i in &[0usize, 3, 5] {
             let (a, d, lamp) = BERTHS[i];
             f.light(a, d, lamp);
         }
