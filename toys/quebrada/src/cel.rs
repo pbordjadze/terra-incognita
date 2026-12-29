@@ -253,11 +253,11 @@ pub fn stars(ink: &mut Ink, c: [f64; 2], t: f64) {
     ink.rigid = Some(c);
     for i in 0..4 {
         let a = t * 5.0 + i as f64 * std::f64::consts::FRAC_PI_2;
-        let p = [c[0] + 0.55 * a.cos(), c[1] + 0.2 * a.sin() + 0.25];
-        for j in 0..3 {
-            let b = j as f64 * 2.094 + a * 0.3;
-            let q = [p[0] + 0.12 * b.cos(), p[1] + 0.12 * b.sin()];
-            ink.limb(p, q, 0.03, [1.0, 0.9, 0.4]);
+        let p = [c[0] + 1.2 * a.cos(), c[1] + 0.4 * a.sin() + 0.5];
+        for j in 0..5 {
+            let b = j as f64 * 1.2566 + a * 0.3;
+            let q = [p[0] + 0.32 * b.cos(), p[1] + 0.32 * b.sin()];
+            ink.limb(p, q, 0.07, [1.0, 0.9, 0.4]);
         }
     }
     ink.rigid = None;

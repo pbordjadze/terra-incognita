@@ -178,26 +178,11 @@ fn pose(m: &Moment) -> Option<(Pose, f32, bool)> {
             ];
             Some((p, 0.0, false))
         }
-        Phase::Under { since, grade } => {
-            let a = t - since;
-            let level = m.sea.level(since);
-            p.torches = false;
-            if grade == Grade::Shallow {
-                // head first into the sand, legs up out of the water, kicking
-                p.turn = PI;
-                p.at = [LAND, bed(LAND) + 1.0 * FIG];
-                p.step = (a * 14.0).sin() * 0.5;
-                p.arms = PI * 0.95;
-                Some((p, 0.0, true))
-            } else {
-                let deep = (level + sea::FLOOR - 0.6).max(1.0);
-                let k = smooth(0.0, 0.7, a);
-                p.turn = PI * (1.0 - 0.9 * smooth(0.5, 1.3, a));
-                p.arms = PI * 0.95;
-                p.at = [LAND + 0.6 * a, level - deep * k + 0.6 * FIG * (1.0 - k)];
-                Some((p, 0.55 + 0.25 * k as f32, true))
-            }
-        }
+        Phase::Under { since, grade } => Some(under(t - since, m.sea.level(since), grade, p)),
+        Phase::Up {
+            since,
+            grade: Grade::Shallow,
+        } => Some((dazed(t - since, m), 0.0, false)),
         Phase::Up { since, grade } => {
             let a = t - since;
             let x = LAND + 0.5 + 1.3 * a;
@@ -211,6 +196,51 @@ fn pose(m: &Moment) -> Option<(Pose, f32, bool)> {
             Some((p, 0.2, true))
         }
         Phase::Rest { .. } => None,
+    }
+}
+
+/// Under the water: head first into the sand for the shallows, legs up and kicking; else down into the
+/// deep and turning to come up.
+fn under(a: f64, level: f64, grade: Grade, mut p: Pose) -> (Pose, f32, bool) {
+    p.torches = false;
+    if grade == Grade::Shallow {
+        p.turn = PI;
+        p.at = [LAND, bed(LAND) + 1.0 * FIG];
+        p.step = (a * 14.0).sin() * 0.5;
+        p.arms = PI * 0.95;
+        (p, 0.0, true)
+    } else {
+        let deep = (level + sea::FLOOR - 0.6).max(1.0);
+        let k = smooth(0.0, 0.7, a);
+        p.turn = PI * (1.0 - 0.9 * smooth(0.5, 1.3, a));
+        p.arms = PI * 0.95;
+        p.at = [LAND + 0.6 * a, level - deep * k + 0.6 * FIG * (1.0 - k)];
+        (p, 0.55 + 0.25 * k as f32, true)
+    }
+}
+
+/// After the shallows: he pulls his head out of the sand, hauls himself onto the rock beside the
+/// landing (never through it) and sits there dazed, arms hanging, stars round his head, then slides off.
+fn dazed(a: f64, m: &Moment) -> Pose {
+    let (rx, rtop) = cove::SEAT;
+    let k = smooth(0.0, 0.35, a);
+    let off = smooth(show::UP - 0.25, show::UP, a);
+    let from = [LAND + 0.4, m.sea.level(m.t) + 0.3 * FIG];
+    let seat = [rx, rtop + 0.18 * FIG];
+    Pose {
+        at: [
+            from[0] + (seat[0] - from[0]) * k + 1.5 * off,
+            from[1] + (seat[1] - from[1]) * k + 0.6 * (PI * k).sin() - 1.2 * off,
+        ],
+        // slumped forward, knees up, arms hanging between them
+        turn: 0.28 - 0.25 * (1.0 - k),
+        arms: 0.22 + 0.5 * (1.0 - k),
+        bend: 1.1 * k,
+        step: 0.0,
+        flail: 0.0,
+        phase: 0.0,
+        torches: false,
+        arch: 0.0,
     }
 }
 
@@ -321,10 +351,6 @@ pub fn back(ink: &mut Ink, m: &Moment) {
                 grade: Grade::Shallow,
                 ..
             } => cel::stars(ink, [LAND, surface(m, LAND) + 0.2], m.t),
-            Phase::Up {
-                grade: Grade::Shallow,
-                ..
-            } => cel::stars(ink, [p.at[0], p.at[1] + 0.75 * FIG], m.t),
             _ => {}
         }
     }
@@ -337,6 +363,14 @@ pub fn front(ink: &mut Ink, m: &Moment) {
     marks::blown(ink, m);
     if let Some((p, tint, false)) = pose(m) {
         cel::diver(ink, &p, tint);
+        if let Phase::Up {
+            grade: Grade::Shallow,
+            ..
+        } = m.show.phase
+        {
+            let head = [p.at[0] + 0.7 * FIG * p.turn.sin(), p.at[1] + 0.75 * FIG];
+            cel::stars(ink, head, m.t);
+        }
     }
     splash(ink, m);
     cove::impact(ink, m);

@@ -34,6 +34,9 @@ const ROCKS: [(f64, f64, f64); 4] = [
     (11.0, 1.9, 1.1),
 ];
 
+/// The rock the diver sits on, dazed, after the shallows (x, its top; m): the second of `ROCKS`.
+pub const SEAT: (f64, f64) = (ROCKS[1].0, ROCKS[1].1);
+
 /// Where the fisherman's boat should be moored for a dive lasting `fall`: as far out as a crest is when
 /// a diver pushed off now meets its surge (crests reach the mouth half a second before the surge peaks,
 /// and the best entry is just after the peak).
@@ -79,6 +82,25 @@ pub fn swell(ink: &mut Ink, m: &Moment) {
     if !boat_drawn {
         boat(ink, m, lift_at_boat, tip);
     }
+    // his wave: a big crest of a set glints as it lifts the boat
+    for &(d, lift) in list.iter() {
+        let u = (d - m.boat) / 2.2;
+        if lift > 2.4 && u.abs() < 1.5 {
+            glint(ink, m, d, (-u * u).exp());
+        }
+    }
+}
+
+/// A cartoon's glint, a four-pointed star of white with its ink, on the crest at the boat's bow.
+fn glint(ink: &mut Ink, m: &Moment, d: f64, k: f64) {
+    let (y, s) = far(d);
+    let c = [ink.l.right() - 9.0, y + 0.9 * s];
+    let r = (0.4 + 1.1 * k) * (0.9 + 0.1 * (m.t * 20.0).sin());
+    ink.rigid = Some(c);
+    ink.limb([c[0] - r, c[1]], [c[0] + r, c[1]], 0.09, WHITE);
+    ink.limb([c[0], c[1] - r * 1.3], [c[0], c[1] + r * 1.3], 0.09, WHITE);
+    ink.blob(c, 0.2 + 0.1 * k, WHITE);
+    ink.rigid = None;
 }
 
 fn crest(ink: &mut Ink, d: f64, lift: f64) {

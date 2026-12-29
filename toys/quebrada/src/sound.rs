@@ -201,6 +201,14 @@ const DIANA: [(f32, f32, f32); 10] = [
     (1.46, 12.0, 0.7),
 ];
 
+/// The shallows' answer from the band: four falling steps, the last held.
+const WAH: [(f32, f32, f32); 4] = [
+    (0.35, 0.0, 0.26),
+    (0.66, -1.0, 0.26),
+    (0.97, -2.0, 0.26),
+    (1.28, -3.0, 0.95),
+];
+
 impl Voice {
     fn new(shared: Arc<Shared>) -> Voice {
         Voice {
@@ -305,6 +313,9 @@ impl Voice {
                 self.roar.start(0.2, 1.2);
             }
             _ => {
+                // the band's sad trombone, played on the trumpets: wah, wah, wah, waah
+                self.horns[0].play(&WAH, 233.1);
+                self.horns[1].len = 0;
                 self.block.start(0.001, 0.12);
                 self.boing = (Strike::default(), 0.0);
                 self.boing.0.start(0.005, 1.1);

@@ -10,6 +10,7 @@ pub const O: Vowel = (450.0, 800.0);
 pub const E: Vowel = (480.0, 1900.0);
 pub const A: Vowel = (750.0, 1200.0);
 pub const U: Vowel = (330.0, 700.0);
+pub const I: Vowel = (300.0, 2300.0);
 
 /// One shout: (start s, pitch from, pitch to (Hz), vowel from, vowel to, length s).
 #[derive(Clone, Copy, Default)]
@@ -107,12 +108,22 @@ pub const AH: [Shout; 1] = [Shout {
     len: 0.6,
     amp: 0.1,
 }];
-/// "Oof", falling, for the shallows.
-pub const OOF: [Shout; 1] = [Shout {
-    at: 0.05,
-    hz: (200.0, 120.0),
-    from: O,
-    to: U,
-    len: 0.8,
-    amp: 0.24,
-}];
+/// "Ay!" and a long falling "aaaw" for the shallows: the crowd's wince, then its groan.
+pub const OOF: [Shout; 2] = [
+    Shout {
+        at: 0.02,
+        hz: (330.0, 300.0),
+        from: A,
+        to: I,
+        len: 0.24,
+        amp: 0.3,
+    },
+    Shout {
+        at: 0.3,
+        hz: (240.0, 130.0),
+        from: A,
+        to: U,
+        len: 1.2,
+        amp: 0.36,
+    },
+];

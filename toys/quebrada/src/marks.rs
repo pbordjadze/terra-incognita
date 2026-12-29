@@ -1,7 +1,7 @@
 //! The score, in the world: the paper flags on the string over the cove (a big cut banner for a dive into
 //! white water, a small plain sheet for clean water, the diver's own sandal for the shallows), the best
 //! show's paler string above, the gust that clears them, and the crowd on the rocks in front, who throw
-//! their hats for white water and slump, hands on their heads, for the shallows.
+//! their hats for white water and sink, hands over their eyes, heads shaking, for the shallows.
 
 use crate::cel::{self, Ink, Rgb, INK};
 use crate::scene::{smooth, Moment};
@@ -23,7 +23,8 @@ const PAPER: [Rgb; DIVES] = [
     [0.85, 0.25, 0.20],
 ];
 const SKY: Rgb = [0.99, 0.84, 0.55];
-const LEATHER: Rgb = [0.55, 0.32, 0.17];
+const LEATHER: Rgb = [0.40, 0.22, 0.11];
+const SOLE: Rgb = [0.97, 0.84, 0.60];
 
 /// One string (the show's, or the best show's above it): from the cliff's top to the pole at the right,
 /// sagging, a flag at each place; the flag just hung drops onto it.
@@ -80,7 +81,7 @@ pub fn string(ink: &mut Ink, m: &Moment, best: bool) {
             Some(Grade::Clean) => {
                 sheet(ink, top, 0.75 * small, sway, c);
             }
-            Some(Grade::Shallow) => sandal(ink, top, 1.5 * small, m.t + i as f64),
+            Some(Grade::Shallow) => sandal(ink, top, 1.9 * small, m.t + i as f64),
             None => ink.blob([top[0], top[1] - 0.1], 0.08, INK),
         }
     }
@@ -131,24 +132,46 @@ fn banner(ink: &mut Ink, top: [f64; 2], size: f64, sway: f64, c: Rgb, cut: bool)
     }
 }
 
-/// The diver's sandal, knocked off on the rocks and hung on the string for the shallows.
+/// The diver's sandal, knocked off on the rocks and hung on the string by its toe for the shallows: a
+/// huarache seen flat, its sole a footprint (the ball, the arch, the heel) in pale leather, its woven
+/// straps dark across it.
 fn sandal(ink: &mut Ink, top: [f64; 2], size: f64, t: f64) {
-    let sw = 0.25 * (t * 1.7).sin();
-    let a = [top[0], top[1] - 0.15];
-    let b = [top[0] + sw, top[1] - 1.1 * size];
-    ink.stroke(a, [b[0], b[1] + 0.25 * size], ink.line * 0.7);
-    ink.limb(
-        [b[0] - 0.05, b[1] + 0.1],
-        [b[0] + sw * 0.3, b[1] - 0.55 * size],
-        0.17 * size,
-        LEATHER,
-    );
-    ink.paint(
-        [b[0], b[1] - 0.05],
-        [b[0] + 0.12, b[1] - 0.2 * size],
-        0.06 * size,
-        [0.30, 0.17, 0.09],
-    );
+    let len = 1.7 * size;
+    let sw = 0.18 * (t * 1.7).sin();
+    // down the sandal from the toe, and across it
+    let (dn, ac) = ([sw.sin(), -sw.cos()], [sw.cos(), sw.sin()]);
+    let at = |along: f64, across: f64| -> [f64; 2] {
+        [
+            top[0] + dn[0] * along * len + ac[0] * across * len,
+            top[1] + dn[1] * along * len + ac[1] * across * len,
+        ]
+    };
+    ink.stroke(top, at(0.12, 0.0), ink.line * 0.8);
+    let ball = (at(0.33, 0.0), 0.2 * len);
+    let arch = (at(0.55, 0.05), at(0.75, 0.02), 0.13 * len);
+    let heel = (at(0.84, 0.01), 0.15 * len);
+    for pass in 0..2 {
+        let paint = |ink: &mut Ink, a: [f64; 2], b: [f64; 2], r: f64| {
+            if pass == 0 {
+                ink.limb(a, b, r, SOLE);
+            } else {
+                ink.paint(a, b, r, SOLE);
+            }
+        };
+        paint(ink, ball.0, ball.0, ball.1);
+        paint(ink, ball.0, arch.0, 0.15 * len);
+        paint(ink, arch.0, arch.1, arch.2);
+        paint(ink, heel.0, heel.0, heel.1);
+    }
+    // the straps as a sandal is known at a glance: a Y from the thong between the toes out to either
+    // side of the instep, and the band round the heel
+    let w = 0.03 * len;
+    let thong = at(0.2, 0.0);
+    ink.limb(thong, at(0.42, 0.0), w, LEATHER);
+    ink.limb(at(0.42, 0.0), at(0.56, -0.17), w, LEATHER);
+    ink.limb(at(0.42, 0.0), at(0.56, 0.2), w, LEATHER);
+    ink.limb(at(0.8, -0.15), at(0.8, 0.17), w, LEATHER);
+    ink.blob(thong, 0.045 * len, LEATHER);
 }
 
 /// The flags of the last show, carried off by the gust that clears the string.
@@ -171,11 +194,7 @@ pub fn blown(ink: &mut Ink, m: &Moment) {
             Grade::Clean => 0.35,
             Grade::Shallow => 0.18,
         };
-        let c = if *g == Grade::Shallow {
-            LEATHER
-        } else {
-            PAPER[i]
-        };
+        let c = if *g == Grade::Shallow { SOLE } else { PAPER[i] };
         ink.limb(p, [p[0] + tilt, p[1] - 2.2 * r], r, c);
     }
 }
@@ -195,7 +214,7 @@ fn mood(m: &Moment) -> (f64, f64) {
 }
 
 /// The crowd in front, on the rocks across the cove: heads in sombreros, dark against the water; arms
-/// and hats up for white water, a few arms for clean, heads down and hands on them for the shallows.
+/// and hats up for white water, a few arms for clean, heads sunk, hands over the eyes, for the shallows.
 pub fn crowd(ink: &mut Ink, m: &Moment) {
     let (l, r) = (ink.l.left(), ink.l.right());
     let n = ((r - l) / 3.4) as usize + 1;
@@ -206,12 +225,15 @@ pub fn crowd(ink: &mut Ink, m: &Moment) {
         let near = rr.unit();
         let bounce = (roar * (m.t * 9.0 + i as f64).sin().abs() * 0.4)
             + m.cheer * 0.05 * (m.t * 3.0 + i as f64).sin()
-            - slump * (0.3 + 0.08 * (m.t * 3.0 + i as f64).sin());
+            - slump * (0.9 + 0.1 * (m.t * 3.0 + i as f64).sin());
+        // for the shallows every head sinks into its shoulders and shakes: no, no
+        let shake = slump * 0.35 * (m.t * 7.0 + i as f64 * 1.3).sin();
         let y = CROWD - 0.6 * near + bounce;
+        let x = x + shake;
         let s = 2.3 + 0.6 * near;
         let light = rr.unit() > 0.4;
         let arms = if slump > 0.1 {
-            Arms::OnHead
+            Arms::OverEyes
         } else if roar > 0.05 && (roar > 0.5 || i.is_multiple_of(3)) && i.is_multiple_of(2) {
             Arms::Up
         } else {
@@ -241,7 +263,7 @@ pub fn crowd(ink: &mut Ink, m: &Moment) {
 enum Arms {
     Down,
     Up,
-    OnHead,
+    OverEyes,
 }
 
 /// One of the crowd, from behind: a shirt to the bottom of the picture, the head, the hat.
@@ -274,17 +296,27 @@ fn person(ink: &mut Ink, at: [f64; 2], s: f64, i: usize, arms: Arms, hat: bool, 
         );
         ink.blob([x + 0.85 * side * s, y + 0.75 * s], 0.12 * s, cel::SKIN);
     }
-    ink.blob([x, y], 0.4 * s, dark);
-    ink.blob([x + 0.38 * s, y - 0.05 * s], 0.08 * s, cel::SKIN);
-    if hat {
-        sombrero(ink, [x, y + 0.18 * s], s, light);
-    }
-    if arms == Arms::OnHead {
-        // both hands to the face: the crowd's oof
+    if arms == Arms::OverEyes {
+        // both hands over the eyes, seen from behind: elbows out flat to the sides, the hands hidden
+        // in front of the face, the hat pushed down and tipped forward over them
         for k in [-1.0, 1.0] {
-            let hand = [x + 0.4 * k * s, y - 0.15 * s];
-            ink.limb([x + 0.5 * k * s, y - 0.95 * s], hand, 0.12 * s, shirt);
-            ink.blob(hand, 0.12 * s, cel::SKIN);
+            let elbow = [x + 1.0 * k * s, y - 0.25 * s];
+            ink.limb([x + 0.45 * k * s, y - 0.95 * s], elbow, 0.13 * s, shirt);
+            ink.limb(elbow, [x + 0.3 * k * s, y + 0.05 * s], 0.12 * s, shirt);
+        }
+    }
+    ink.blob([x, y], 0.4 * s, dark);
+    if arms != Arms::OverEyes {
+        ink.blob([x + 0.38 * s, y - 0.05 * s], 0.08 * s, cel::SKIN);
+    }
+    if hat {
+        let down = if arms == Arms::OverEyes { -0.12 } else { 0.18 };
+        sombrero(ink, [x, y + down * s], s, light);
+    }
+    if arms == Arms::OverEyes {
+        // the hands, at the sides of the face under the brim
+        for k in [-1.0, 1.0] {
+            ink.blob([x + 0.36 * k * s, y - 0.08 * s], 0.14 * s, cel::SKIN);
         }
     }
     ink.rigid = None;
