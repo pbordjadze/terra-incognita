@@ -385,14 +385,14 @@ fn bishop(s: &mut Sheet, p: Palette) {
     s.line(&[[-0.115, 0.855], [0.115, 0.855]], FINE, p.ink);
     // the crozier in his right hand: the staff, its crook curling at the top
     s.pen(&[[0.3, 0.04], [0.3, 0.86]], &[0.03], p.deep, true);
-    s.line(&[[0.285, 0.05], [0.285, 0.85]], FINE, p.ink);
-    s.line(&[[0.318, 0.05], [0.318, 0.85]], FINE, p.ink);
+    s.line(&[[0.284, 0.05], [0.285, 0.85]], FINE, p.ink);
+    s.line(&[[0.316, 0.05], [0.316, 0.85]], FINE, p.ink);
     let mut crook = Vec::new();
     for i in 0..=40 {
         let t = i as f32 / 40.0;
         let a = std::f32::consts::PI * (1.0 - 2.2 * t);
         let rr = 0.08 * (1.0 - 0.55 * t);
-        crook.push([0.24 + rr * a.cos() * -1.0 + 0.06, 0.9 + rr * a.sin()]);
+        crook.push([0.3 - rr * a.cos(), 0.9 + rr * a.sin()]);
     }
     s.pen(&crook, &[0.03, 0.026, 0.02], p.deep, true);
     s.line(&crook, FINE, p.ink);

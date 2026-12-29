@@ -131,7 +131,7 @@ impl Toy for Chess {
         Some(info::Rules::lines(&[
             "The Lewis chessmen, carved about 1150 and found in the dunes at Uig, play by FIDE's Laws of Chess.",
             "Touch a piece and its squares show; touch one, or drag it there. A pawn on the last rank becomes the piece you touch.",
-            "Alone, you play the toy. A taller candle thinks longer; touch it, and the lamp comes back for a person.",
+            "Alone, you play the toy, whose light is a candle: the taller it is, the longer it thinks. Touch a light to change it; a lamp is a person.",
             "The rules are above.",
         ]))
     }

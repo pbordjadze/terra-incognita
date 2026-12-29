@@ -43,7 +43,7 @@ impl Strength {
     pub fn limits(self, seed: u64) -> Limits {
         match self {
             // one move in five it plays from a glance: one ply and a wide randomness (a blunder, often)
-            Strength::Beginner if seed % 5 == 0 => Limits {
+            Strength::Beginner if seed.is_multiple_of(5) => Limits {
                 depth: 1,
                 nodes: 2_000,
                 noise: 220,

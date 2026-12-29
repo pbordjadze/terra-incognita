@@ -37,7 +37,7 @@ fn main() {
         }
     }
     for i in 0..7 {
-        let (tone, alpha) = cards::draw_other(i, n);
+        let (tone, alpha) = chess::lights::draw_other(i, n);
         let (row, col) = (i % 4, 6);
         let off = if i >= 4 { n / 2 } else { 0 };
         for y in 0..n / 2 {

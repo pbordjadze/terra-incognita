@@ -157,7 +157,7 @@ impl Default for Ensemble {
             env: 0.0,
             held: 0.0,
             formant: [Svf::default(); 3],
-            breath: Noise::new(0xBA55_00),
+            breath: Noise::new(0x00BA_5500),
             piano: [Piano::default(); 3],
             next_piano: 0,
             gain: 1.0,
