@@ -22,6 +22,8 @@ pub fn doors() -> Vec<Door> {
     all.extend(caucasus_and_iran());
     all.extend(tropics());
     all.extend(africa_and_the_hum());
+    all.extend(deserts_and_rain());
+    all.extend(fire_and_reef());
     all
 }
 
@@ -652,4 +654,104 @@ fn africa_and_the_hum() -> Vec<Door> {
         open: rooms::open::<schumann::Schumann>,
         museum: schumann::museum,
     }]
+}
+
+/// Sun, rain and drying water, in the dry heart of four continents.
+fn deserts_and_rain() -> Vec<Door> {
+    vec![
+        Door {
+            id: "gates",
+            name: "The Gates",
+            place: "Lalibela, Ethiopia",
+            line: "The sun, stepping through its gates.",
+            at: [gates::PLACE.0, gates::PLACE.1],
+            tint: [0.96, 0.72, 0.34],
+            degree: 0,
+            museum: gates::museum,
+            open: rooms::open::<gates::Gates>,
+        },
+        Door {
+            id: "atacama",
+            name: "Atacama",
+            place: "Atacama Desert, Chile",
+            line: "The driest desert, in flower.",
+            at: [atacama::PLACE.0, atacama::PLACE.1],
+            tint: [0.92, 0.46, 0.70],
+            degree: 3,
+            museum: atacama::museum,
+            open: rooms::open::<atacama::Atacama>,
+        },
+        Door {
+            id: "aral",
+            name: "The Aral Sea",
+            place: "Moynaq, Uzbekistan",
+            line: "A sea, drained away.",
+            at: [aral::PLACE.0, aral::PLACE.1],
+            tint: [0.44, 0.74, 0.80],
+            degree: 5,
+            museum: aral::museum,
+            open: rooms::open::<aral::Aral>,
+        },
+        Door {
+            id: "uluru",
+            name: "Uluṟu",
+            place: "Uluṟu, Australia",
+            line: "Rain, falling off the rock.",
+            at: [uluru::PLACE.0, uluru::PLACE.1],
+            tint: [0.86, 0.40, 0.24],
+            degree: 7,
+            museum: uluru::museum,
+            open: rooms::open::<uluru::Uluru>,
+        },
+    ]
+}
+
+/// Fire, flood, forest and reef, in the tropics the globe left dark.
+fn fire_and_reef() -> Vec<Door> {
+    vec![
+        Door {
+            id: "floods",
+            name: "The Floods",
+            place: "Niamey, Niger",
+            line: "The Niger, rising into the streets.",
+            at: [floods::PLACE.0, floods::PLACE.1],
+            tint: [0.40, 0.62, 0.92],
+            degree: 2,
+            museum: floods::museum,
+            open: rooms::open::<floods::Floods>,
+        },
+        Door {
+            id: "ijen",
+            name: "Ijen",
+            place: "Kawah Ijen, Java",
+            line: "Fire that burns blue.",
+            at: [ijen::PLACE.0, ijen::PLACE.1],
+            tint: [0.36, 0.56, 1.00],
+            degree: 4,
+            museum: ijen::museum,
+            open: rooms::open::<ijen::Ijen>,
+        },
+        Door {
+            id: "paradise",
+            name: "Paradise",
+            place: "Tari, Papua New Guinea",
+            line: "A bird of paradise, dancing.",
+            at: [paradise::PLACE.0, paradise::PLACE.1],
+            tint: [0.74, 0.90, 0.30],
+            degree: 6,
+            museum: paradise::museum,
+            open: rooms::open::<paradise::Paradise>,
+        },
+        Door {
+            id: "fakarava",
+            name: "Fakarava",
+            place: "Fakarava, French Polynesia",
+            line: "Groupers spawn. Sharks wait.",
+            at: [fakarava::PLACE.0, fakarava::PLACE.1],
+            tint: [0.30, 0.86, 0.78],
+            degree: 8,
+            museum: fakarava::museum,
+            open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
 }

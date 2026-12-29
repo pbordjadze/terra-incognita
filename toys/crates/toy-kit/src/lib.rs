@@ -39,6 +39,8 @@ pub mod layer;
 pub mod model;
 pub mod museum;
 pub mod paint;
+pub mod rounds;
+pub mod seats;
 pub mod shake;
 #[cfg(target_os = "ios")]
 pub mod shell;

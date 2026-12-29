@@ -1,0 +1,25 @@
+[package]
+name = "floods"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Floods (a working title): the Niger at Niamey and its two floods, the red of the Sahel's rains and the black from Guinea held months by the inland delta; drawn as Moustapha Alassane drew La Mort de Gandji (1965), stills on paper with pen drawn straight onto the film."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "floods-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
