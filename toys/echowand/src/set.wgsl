@@ -27,7 +27,7 @@ struct U {
 
 const YH: f32 = 0.34;
 const FOC: f32 = 2.0;
-const HC: f32 = 5.0;
+const HC: f32 = 12.0;
 const TAU: f32 = 6.2831853;
 const L: vec3<f32> = vec3<f32>(-0.5735, 0.6258, 0.5281);
 
@@ -149,10 +149,10 @@ fn boatman(p: vec2<f32>, base: vec2<f32>, col0: f32, aa: f32) -> f32 {
   let shoulder = base + vec2<f32>(0.0, 0.43) + jit(1.0);
   let head = base + vec2<f32>(-0.012 - 0.01 * raise, 0.6 + 0.012 * tilt * raise) + jit(2.0);
   // the horn's line: a little up for the high partials, down and away when he rests
-  let ang = mix(-1.05, 0.12 + 0.1 * tilt, raise);
+  let ang = mix(-0.55, 0.12 + 0.1 * tilt, raise);
   let ax = vec2<f32>(-cos(ang), sin(ang));
   let lips_up = head + vec2<f32>(-0.083, -0.038);
-  let lips_rest = shoulder + vec2<f32>(-0.07, -0.12);
+  let lips_rest = shoulder + vec2<f32>(-0.12, -0.15);
   let lips = mix(lips_rest, lips_up, raise) + jit(3.0);
 
   // the far arm, behind everything: holding the valves from below
@@ -297,10 +297,10 @@ fn shade(px: vec2<f32>) -> vec4<f32> {
     // the rock catching the sound where a front strikes it: faint, slow
     let hm = HC + (s.y - YH) * zw / FOC;
     let xm = s.x * zw / FOC;
-    let reach = length(vec3<f32>(xm, hm - HC, zw));
+    let reach = length(vec3<f32>(xm, hm - 2.5, zw));
     // the rock catching the sound while a note's sound is passing over it: brightest where the wall
     // faces the boat, fading out over a hundred metres of it (a patch, never the whole picture)
-    let spot = exp(-sq(length(vec2<f32>(xm, hm - HC)) / 110.0));
+    let spot = exp(-sq(length(vec2<f32>(xm, hm - 2.5)) / 110.0));
     var ring = 0.0;
     for (var i = 0; i < 24; i = i + 1) {
       let n = u.notes[i];

@@ -31,10 +31,11 @@ pub const PLACE: (f64, f64) = (lake::BOAT.1, lake::BOAT.0);
 /// Exposures a second (each shown for two frames of 24).
 const EXPOSURES: f64 = 12.0;
 const FRAMES: f64 = 24.0;
-/// The picture's perspective (as `set.wgsl`): eye level, focal length (s units), eye above the water (m).
+/// The picture's perspective (as `set.wgsl`): eye level, focal length (s units), and the camera's height over
+/// the water (m): up on the set's gantry, looking down across the lake, so the sound's way over it opens out.
 const YH: f64 = 0.34;
 const FOC: f64 = 2.0;
-const HC: f64 = 5.0;
+const HC: f64 = 12.0;
 
 /// The rules, switchable.
 pub const RULES: [&str; 3] = ["The wall answers", "Sound takes time", "The air softens it"];
