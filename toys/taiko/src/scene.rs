@@ -72,6 +72,8 @@ pub struct View<'a> {
     pub strokes: &'a [Stroke],
     /// the bar's progress 0..1
     pub progress: f64,
+    /// the hide slack in the sea air (the "Dry hide" switch off)
+    pub damp: bool,
 }
 
 fn lerp(a: [f64; 2], b: [f64; 2], k: f64) -> [f64; 2] {
@@ -179,11 +181,14 @@ fn tip_of(
     (lerp(hit, rest, k), k)
 }
 
+/// How long a stroke's rings take to cross the head and fade (s).
+const RING: f64 = 0.85;
+
 /// The rings a stroke sends across the head, and the short lines of its force round the bachi's tip.
 fn rings(c: &mut Cut, strokes: &[Stroke], drum: Drum, t: f64, centre: [f64; 2], r: f64) {
     for s in strokes.iter().filter(|s| s.drum == drum && s.at <= t) {
         let age = t - s.at;
-        if age > 0.4 {
+        if age > RING {
             continue;
         }
         let b = if s.who == Who::Sensei {
@@ -195,7 +200,7 @@ fn rings(c: &mut Cut, strokes: &[Stroke], drum: Drum, t: f64, centre: [f64; 2], 
             centre[0] + s.spot[0] as f64 * r,
             centre[1] + s.spot[1] as f64 * r,
         ];
-        let k = age / 0.4;
+        let k = age / RING;
         let fade = ((1.0 - k) * (0.4 + 0.6 * s.vel as f64)) as f32;
         if s.dead {
             c.wash(Block::Grey, at, r * 0.1, r * 0.06, 0.6 * fade);
@@ -210,8 +215,8 @@ fn rings(c: &mut Cut, strokes: &[Stroke], drum: Drum, t: f64, centre: [f64; 2], 
             }
             Kind::Ka => {
                 let a = (s.spot[1] as f64).atan2(s.spot[0] as f64);
-                let spread = 0.15 + 0.5 * k;
-                c.arc(b, centre, r * 1.0, a - spread, a + spread, 2.2, fade);
+                let spread = 0.32 + 0.55 * k;
+                c.arc(b, centre, r * 1.0, a - spread, a + spread, 3.4, fade);
                 c.arc(
                     b,
                     centre,
@@ -239,9 +244,30 @@ fn rings(c: &mut Cut, strokes: &[Stroke], drum: Drum, t: f64, centre: [f64; 2], 
     }
 }
 
+/// A hide slack in damp air, stippled where the moisture sits in it.
+fn damp(c: &mut Cut, o: [f64; 2], r: f64) {
+    let mut k = 0x9E37_79B9u64;
+    for _ in 0..140 {
+        k ^= k << 13;
+        k ^= k >> 7;
+        k ^= k << 17;
+        let a = (k % 6283) as f64 / 1000.0;
+        let d = r * 0.92 * (((k >> 20) % 1000) as f64 / 1000.0).sqrt();
+        c.disc(
+            Block::Grey,
+            [o[0] + d * a.cos(), o[1] + d * a.sin()],
+            1.1 + (k >> 40) as f64 % 3.0 * 0.5,
+            1.0,
+        );
+    }
+}
+
 /// The big drum's half: the drum, the rings, both bachi.
 pub fn big_half(c: &mut Cut, l: &Layout, v: &View) {
     big_drum(c, l);
+    if v.damp {
+        damp(c, l.big_c, l.big_r);
+    }
     rings(c, v.strokes, Drum::Odaiko, v.t, l.big_c, l.big_r);
     let r = l.big_r;
     let w = l.big.size[0];
@@ -266,6 +292,9 @@ pub fn big_half(c: &mut Cut, l: &Layout, v: &View) {
 /// The shime's half: the drum, its rings, its thinner bachi.
 pub fn small_half(c: &mut Cut, l: &Layout, v: &View) {
     small_drum(c, l);
+    if v.damp {
+        damp(c, l.small_c, l.small_r);
+    }
     rings(c, v.strokes, Drum::Shime, v.t, l.small_c, l.small_r);
     let r = l.small_r;
     for hand in 0..2u8 {
@@ -403,40 +432,66 @@ fn tub_boat(c: &mut Cut, bc: [f64; 2], t: f64) {
     );
 }
 
-/// A drummer at a drum, small, in one of the book's poses: `kind` None stands ready, bachi raised.
-fn figure(c: &mut Cut, base: [f64; 2], size: f64, kind: Option<Kind>, b: Block, ink: f32) {
+/// A drummer at a drum, small, in one of the book's poses: `kind` None stands ready, bachi raised. `full`
+/// prints the figure whole (the key block's full lines, the coat's grey, the face's flesh); otherwise only
+/// its fine lines, as the step still to be played.
+fn figure(c: &mut Cut, base: [f64; 2], size: f64, kind: Option<Kind>, full: bool, ink: f32) {
     let at = |x: f64, y: f64| [base[0] + x * size, base[1] + y * size];
-    // the drum at the figure's left, its head toward them
-    let drum = at(-0.42, 0.42);
-    c.disc(Block::Grey, drum, size * 0.2, ink);
-    c.ring(b, drum, size * 0.2, 1.2, ink);
-    c.line(b, at(-0.55, 0.0), at(-0.45, 0.24), 1.1, ink);
-    c.line(b, at(-0.3, 0.0), at(-0.4, 0.24), 1.1, ink);
-    // legs wide, the weight low
-    let hip = at(0.06, 0.42);
-    c.brush(b, hip, at(-0.16, 0.02), 2.4, ink);
-    c.brush(b, hip, at(0.3, 0.03), 2.4, ink);
-    // the coat, then the body's line
+    let lw = if full { 1.0 } else { 0.55 };
+    let k = Block::Key;
+    // the drum at the figure's left on its low stand, its head toward them
+    let drum = at(-0.44, 0.44);
+    if full {
+        c.disc(Block::Grey, drum, size * 0.19, ink);
+    }
+    c.ring(k, drum, size * 0.19, 1.3 * lw, ink);
+    c.ring(k, drum, size * 0.15, 0.7 * lw, ink);
+    c.line(k, at(-0.58, 0.0), at(-0.5, 0.27), 1.2 * lw, ink);
+    c.line(k, at(-0.3, 0.0), at(-0.38, 0.27), 1.2 * lw, ink);
+    // the legs in their tight trousers, wide and low: hip, knee, foot
+    let hip = at(0.07, 0.4);
+    let (kf, ff) = (at(-0.12, 0.24), at(-0.18, 0.02));
+    let (kb, fb) = (at(0.3, 0.2), at(0.36, 0.02));
+    for (a, b) in [(hip, kf), (kf, ff), (hip, kb), (kb, fb)] {
+        c.brush(k, a, b, 2.6 * lw, ink);
+    }
+    c.line(k, ff, at(-0.27, 0.02), 1.4 * lw, ink);
+    c.line(k, fb, at(0.44, 0.02), 1.4 * lw, ink);
+    // the happi coat: its body tinted, its edges in the key block
     let sh = at(0.0, 0.74);
-    c.line(Block::Grey, hip, sh, size * 0.17, ink);
-    c.brush(b, hip, sh, 2.0, ink);
-    // the head and the hachimaki's tails
-    let head = at(-0.02, 0.88);
-    c.disc(Block::Flesh, head, size * 0.075, ink);
-    c.ring(b, head, size * 0.075, 1.1, ink);
-    c.line(b, at(0.04, 0.9), at(0.16, 0.95), 1.0, ink);
-    c.line(b, at(0.04, 0.89), at(0.15, 0.84), 1.0, ink);
-    // the arms and bachi as the pose has them
+    let hem = [at(-0.1, 0.36), at(0.2, 0.38)];
+    if full {
+        c.line(Block::Grey, at(0.04, 0.42), at(0.01, 0.7), size * 0.2, ink);
+    }
+    c.brush(k, at(-0.08, 0.72), hem[0], 1.8 * lw, ink);
+    c.brush(k, at(0.1, 0.73), hem[1], 1.8 * lw, ink);
+    c.line(k, hem[0], hem[1], 1.3 * lw, ink);
+    c.line(k, at(-0.04, 0.72), at(0.06, 0.56), 0.9 * lw, ink);
+    // the head: its shape, the hair, the hachimaki tied with its tails flying
+    let head = at(-0.03, 0.86);
+    if full {
+        c.disc(Block::Flesh, head, size * 0.07, ink);
+    }
+    c.arc(k, head, size * 0.07, -2.4, 2.0, 1.1 * lw, ink);
+    c.arc(k, head, size * 0.055, 0.3, 2.6, 2.2 * lw, ink);
+    c.line(k, at(-0.09, 0.88), at(0.04, 0.9), 1.4 * lw, ink);
+    c.brush(k, at(0.04, 0.9), at(0.17, 0.97), 1.6 * lw, ink);
+    c.brush(k, at(0.04, 0.89), at(0.16, 0.85), 1.6 * lw, ink);
+    // the arms in their wide sleeves, and the bachi as the pose has them
     let (hand, tip) = match kind {
-        Some(Kind::Don) => (at(-0.24, 0.56), at(-0.4, 0.44)),
-        Some(Kind::Ka) => (at(-0.22, 0.7), at(-0.42, 0.64)),
-        None => (at(-0.06, 1.04), at(0.08, 1.22)),
+        Some(Kind::Don) => (at(-0.25, 0.56), at(-0.42, 0.46)),
+        Some(Kind::Ka) => (at(-0.23, 0.72), at(-0.44, 0.64)),
+        None => (at(-0.08, 1.06), at(0.1, 1.24)),
     };
     let elbow = lerp(sh, hand, 0.5);
-    let elbow = [elbow[0] + 0.04 * size, elbow[1] - 0.06 * size];
-    c.brush(b, sh, elbow, 2.0, ink);
-    c.brush(b, elbow, hand, 2.0, ink);
-    c.line(b, hand, tip, 1.8, ink);
+    let elbow = [elbow[0] + 0.05 * size, elbow[1] - 0.07 * size];
+    if full {
+        c.line(Block::Grey, sh, elbow, size * 0.1, ink);
+    }
+    c.brush(k, sh, elbow, 2.4 * lw, ink);
+    c.brush(k, elbow, hand, 2.0 * lw, ink);
+    c.line(k, hand, tip, 2.2 * lw, ink);
+    c.disc(k, hand, 1.6 * lw, ink);
 }
 
 /// The page's row: ruled cells read from the right, a figure for each stroke of the phrase, a dot for each
@@ -458,7 +513,7 @@ pub fn row(c: &mut Cut, l: &Layout, v: &View) {
             if heavy { 1.0 } else { 0.6 },
         );
     }
-    let size = (l.row_h * 0.82).min(l.cell * 1.25);
+    let size = (l.row_h * 0.8).min(l.cell * 1.05);
     let showing = !matches!(v.part, Part::Rest | Part::Oroshi);
     for i in 0..SLOTS {
         let m = l.cell_at(i);
@@ -467,17 +522,14 @@ pub fn row(c: &mut Cut, l: &Layout, v: &View) {
             Some(k) if showing => {
                 let played = (v.marks[i] == Mark::Hit && v.part == Part::Answer)
                     || (v.part == Part::Call && v.slot.is_some_and(|s| s >= i));
-                figure(c, base, size, Some(k), Block::Grey, 1.0);
-                if played {
-                    figure(c, base, size, Some(k), Block::Key, 1.0);
-                }
+                figure(c, base, size, Some(k), played, 1.0);
                 if matches!(v.marks[i], Mark::Missed | Mark::Wrong) && v.part == Part::Answer {
                     // a drop of ink where the stroke should have been
                     c.wash(Block::Key, [m[0] - l.cell * 0.22, y1 - 9.0], 4.0, 1.6, 0.9);
                 }
             }
             _ if showing => c.disc(Block::Key, [m[0], y0 + l.row_h * 0.3], 1.6, 0.8),
-            _ => figure(c, base, size, None, Block::Grey, 0.7),
+            _ => figure(c, base, size, None, false, 1.0),
         }
     }
     if let Some(i) = v.slot {

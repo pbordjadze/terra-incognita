@@ -5,7 +5,7 @@ use toy_kit::info::Exhibit;
 pub const DEMO: &str = "A taiko lesson. Strike the centre or the rim, as the sensei did.";
 
 pub const RULES_TEXT: [&str; 4] = [
-    "At Ogi, on Sado Island, the shime keeps the ji, the steady beat, and the sensei calls a bar on the big drum.",
+    "At Ogi, on Sado Island, who keeps the time? The shime, playing the ji, while the sensei calls a bar on the big drum.",
     "You answer it the next bar. Each clean answer adds a stroke; three gone wrong and the lesson ends.",
     "The rules are above.",
     "Tap the centre for don, the rim for ka. A friend across the table can keep the ji.",

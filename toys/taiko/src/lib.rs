@@ -138,7 +138,7 @@ impl Taiko {
                 j += 1;
             }
         }
-        self.seen.retain(|s| t - s.at < 1.0);
+        self.seen.retain(|s| t - s.at < 1.2);
         self.seen.sort_by(|a, b| a.at.total_cmp(&b.at));
         if self.seen.len() > 48 {
             let extra = self.seen.len() - 48;
@@ -163,7 +163,7 @@ impl Taiko {
             mix(*m as u64);
         }
         // a stroke still moving: a drawing every 1/30 s
-        let busy = self.seen.iter().any(|s| t - s.at < 0.45);
+        let busy = self.seen.iter().any(|s| t - s.at < 0.9);
         mix(if busy { (t * 30.0).floor() as u64 } else { 0 });
         mix(self.seen.len() as u64);
         mix((t * 4.0).floor() as u64);
@@ -182,6 +182,7 @@ impl Taiko {
             wrong: l.wrong,
             strokes: &self.seen,
             progress: ((self.t - l.bar.start) / l.bar.len).clamp(0.0, 1.0),
+            damp: !self.on[3],
         };
         let lay = self.layout;
         {
