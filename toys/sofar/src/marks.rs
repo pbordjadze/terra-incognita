@@ -5,10 +5,10 @@
 //! listening posts). A third ring picks which: the point it passes through is lit full, the other dimmed.
 //! The answerer may have swum on since; a crossing is where it was when it answered, never where it is.
 //!
-//! **Who is here.** Once a friend has been in the sea, a row of small cut-out whales stands in the sky: this
-//! one, then every other, a friend's lit from behind by a ring in the style of their rings on the chart, the
-//! sea's own dark. A friend coming in flares as they come; a friend going leaves their whale to the sea, and
-//! its light goes out.
+//! **Who is here.** While friends are in the sea, each of their whales, and this one, is a bulb under the
+//! table, its own pool of light under the glass (the same seat in the same place on every phone). A friend
+//! coming switches theirs on with a swell of light; a friend going leaves their whale to the sea, and their
+//! bulb dies down.
 
 use crate::world::{dist, Ring, Who, World, RING_S, WHALES};
 
@@ -18,8 +18,6 @@ const BASE_KM: f64 = 12.0;
 const AGREE_KM: f64 = 40.0;
 /// Rings that miss each other by this little (km) are taken to touch.
 const TOUCH_KM: f64 = 40.0;
-/// How long a friend's whale stays in the sky's row after they leave (s).
-const LINGER_S: f64 = 7.0;
 
 /// A crossing: where (km on the chart), whose rings, how bright (0..1).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,61 +124,36 @@ pub fn crossings(world: &World) -> Vec<Mark> {
     out
 }
 
-/// The sky's row of whales: for each seat, how lit from behind (a friend's), how shown, and its flare.
+/// One bulb under the table for each whale a friend swims, this one's too, while friends are here: how
+/// lit (0..1), and the brief swell of a bulb just switched on or failing.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Seat {
+pub struct Bulb {
     pub lit: f64,
-    pub shown: f64,
     pub flare: f64,
-    left: f64,
-    was_friend: bool,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Presence {
-    pub seats: [Seat; WHALES],
-    /// Whether a friend has been in this sea: the row shows only then.
-    pub ever: bool,
+    pub bulbs: [Bulb; WHALES],
 }
 
 impl Presence {
     /// One step: `news` is who came (true) and went (false) since the last.
     pub fn step(&mut self, world: &World, news: &[(usize, bool)], dt: f64) {
-        let now = world.now;
-        for (s, came) in news {
-            if let Some(seat) = self.seats.get_mut(*s) {
-                seat.flare = 1.0;
-                if !*came {
-                    seat.left = now;
-                }
+        for (s, _) in news {
+            if let Some(b) = self.bulbs.get_mut(*s) {
+                b.flare = 1.0;
             }
         }
-        for (i, seat) in self.seats.iter_mut().enumerate() {
+        let friend = |w: &crate::world::Whale| w.who == Who::Friend && w.pos[0] < 9e4;
+        let with = world.whales.iter().any(friend);
+        for (i, b) in self.bulbs.iter_mut().enumerate() {
             let w = &world.whales[i];
-            let friend = w.who == Who::Friend && w.pos[0] < 9e4;
-            if friend {
-                self.ever = true;
-            }
-            if seat.was_friend && !friend && seat.left < now - 0.5 {
-                seat.left = now;
-            }
-            seat.was_friend = friend;
-            let lingers = w.here() && now - seat.left < LINGER_S && now >= seat.left;
-            let shown = if i == world.me || friend || lingers {
-                1.0
-            } else {
-                0.0
-            };
-            let lit = if friend { 1.0 } else { 0.0 };
-            let k = (dt * 2.0).min(1.0);
-            seat.shown += (shown - seat.shown) * k;
-            seat.lit += (lit - seat.lit) * (dt * 1.4).min(1.0);
-            seat.flare *= (-dt / 0.9).exp();
-        }
-        if !self.ever {
-            for seat in self.seats.iter_mut() {
-                seat.shown = 0.0;
-            }
+            let on = with && (i == world.me || friend(w));
+            // (a bulb warms up quickly and dies slowly, as a filament does)
+            let k = if on { dt * 2.5 } else { dt * 0.8 };
+            b.lit += ((on as u8 as f64) - b.lit) * k.min(1.0);
+            b.flare *= (-dt / 0.7).exp();
         }
     }
 }

@@ -204,7 +204,13 @@ impl Ondes {
             return 0.0;
         }
         let x = (a / CALL_S).min(1.0);
-        let hz = 16.0 * (23.0 - 5.0 * x) * v.pitch * (1.0 + 0.004 * sine(t * 5.5));
+        // (a friend's key rocked wider and quicker: their vibrato is their own)
+        let (depth, rate) = if v.kind == Kind::Friend {
+            (0.022, 6.4)
+        } else {
+            (0.004, 5.5)
+        };
+        let hz = 16.0 * (23.0 - 5.0 * x) * v.pitch * (1.0 + depth * sine(t * rate));
         v.phase = settled((v.phase + hz * dt).fract());
         let s = if v.kind == Kind::Friend {
             // the full-wave rectified sine (an octave's brightness over the fundamental) with a narrow

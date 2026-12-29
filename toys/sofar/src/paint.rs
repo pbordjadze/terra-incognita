@@ -7,21 +7,16 @@ use crate::season::{Phase, Season};
 use crate::ships;
 use crate::world::{dist, Who, World, SEE_KM, WHALES};
 
-/// The camera (km): behind the whale, above the sea, looking down at `PITCH`; the face's depths drawn
-/// `EXAGGERATE` times deeper than they are.
+/// The camera (km): behind the whale, above the sea, looking down at `PITCH`.
 pub const BACK_KM: f32 = 650.0;
 pub const HIGH_KM: f32 = 600.0;
 pub const PITCH: f32 = 0.576; // 33°
-pub const EXAGGERATE: f32 = 175.0;
 /// The focal length as a share of the screen's height.
 pub const FOCAL: f32 = 0.563;
 /// Where the camera's axis meets the screen, as a share of its height down: below the middle, so the
-/// table fills the screen down to the water's column.
+/// whale stands low on the table with the sea round it.
 pub const CY: f32 = 0.58;
 const HAZE_KM: f32 = 1900.0;
-/// The standing plate shows the water under the whale this many times closer than the chart's edge, so a
-/// convergence zone's 50 to 60 km is a wide arch, not a stitch.
-pub const FACE_ZOOM: f32 = 3.5;
 /// Another whale is drawn, lit round in its rings' style, once this near (km): found.
 pub const SHOW_KM: f64 = SEE_KM * 1.6;
 
@@ -64,7 +59,8 @@ pub fn screen_of(rel: [f64; 2], heading: f64, size: [f64; 2]) -> Option<[f64; 2]
         rel[0] * heading.cos() - rel[1] * heading.sin(),
         rel[0] * heading.sin() + rel[1] * heading.cos(),
     );
-    if y < 0.0 {
+    // (the chart runs on under and behind the whale, to the screen's foot)
+    if y < -BACK_KM as f64 * 0.8 {
         return None;
     }
     let (phi, d, h) = (PITCH as f64, BACK_KM as f64, HIGH_KM as f64);
@@ -79,19 +75,34 @@ pub fn screen_of(rel: [f64; 2], heading: f64, size: [f64; 2]) -> Option<[f64; 2]
 }
 
 impl Lay<'_> {
-    /// A seat's style, as its rings are drawn: 0 for the first other whale on.
+    /// A whale's mark, as its rings, its calls and its halo are drawn, the same on every phone: the sea's
+    /// own whales plain (0); a whale a person swims (a friend's, and this one while friends are here) by
+    /// its seat (1 dashed, 3 doubled, 2 dotted).
     fn style(&self, who: usize) -> f32 {
-        let me = self.world.me;
-        ((who + WHALES - me) % WHALES).saturating_sub(1) as f32
+        let w = &self.world.whales;
+        let friends = w.iter().any(|x| x.who == Who::Friend);
+        let person = w
+            .get(who)
+            .is_some_and(|x| x.who == Who::Friend || (x.who == Who::Me && friends));
+        if person {
+            [1.0, 3.0, 2.0, 1.0][who % WHALES]
+        } else {
+            0.0
+        }
     }
 
-    /// The crossings (u[44..48] on the chart, u[48..52] on the screen) and the sky's row (u[52..56]).
+    /// The crossings (u[44..48] on the chart, u[48..52] on the screen, u[57] the answerer's heading) and
+    /// the bulbs under the table (u[52..56]).
     fn marks(&self, u: &mut [[f32; 4]]) {
         let w = self.world;
         let size = [self.size[0] as f64, self.size[1] as f64];
         for (i, m) in self.marks.iter().take(4).enumerate() {
             let c = rel(w, m.at);
             u[44 + i] = [c[0], c[1], self.style(m.who), m.strength as f32];
+            u[57][i] = w
+                .whales
+                .get(m.who)
+                .map_or(0.0, |x| x.heading - self.cam_heading) as f32;
             let r = [c[0] as f64, c[1] as f64];
             if let Some(p) = screen_of(r, self.cam_heading, size) {
                 // (px a km there, for the shaft's width)
@@ -100,9 +111,8 @@ impl Lay<'_> {
                 u[48 + i] = [p[0] as f32, p[1] as f32, kpx, 1.0];
             }
         }
-        for (i, s) in self.presence.seats.iter().enumerate() {
-            let order = if i == w.me { -1.0 } else { self.style(i) };
-            u[52 + i] = [s.lit as f32, s.shown as f32, s.flare as f32, order];
+        for (i, b) in self.presence.bulbs.iter().enumerate() {
+            u[52 + i] = [b.lit as f32, b.flare as f32, 0.0, 0.0];
         }
     }
 
@@ -112,7 +122,7 @@ impl Lay<'_> {
         let (sx, sy) = (self.size[0], self.size[1]);
         u[0] = [sx, sy, (self.t % 1000.0) as f32, self.k];
         u[1] = [BACK_KM, HIGH_KM, PITCH, FOCAL * sy];
-        u[2] = [sy * CY, EXAGGERATE, self.cam_heading as f32, HAZE_KM];
+        u[2] = [sy * CY, 0.0, self.cam_heading as f32, HAZE_KM];
         let me = w.mine();
         u[3] = [
             me.pos[0] as f32,
@@ -149,7 +159,13 @@ impl Lay<'_> {
                 -1.0
             };
         }
-        u[11] = [self.called as f32, FACE_ZOOM, 0.0, 0.0];
+        let mine = self.style(w.me);
+        u[11] = [
+            self.called as f32,
+            0.0,
+            if mine > 0.0 { mine } else { -1.0 },
+            0.0,
+        ];
         for (i, r) in w.rings.iter().take(12).enumerate() {
             let grow = ((w.now - r.born) / 0.6).clamp(0.0, 1.0);
             let c = rel(w, r.at);

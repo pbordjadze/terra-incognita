@@ -90,11 +90,15 @@ whale-watching advisory, which is about humpbacks, not fin whales: dropped.)
   Rings that miss each other by under 40 km are taken to touch (a whale that swims between answers moves its
   ring). Each crossing is drawn as a pinhole of light
   with a shaft standing over it: invented, as a picture of the reckoning.
-- **Who is here.** Once a friend has been in the sea, a row of small card whales stands in the sky, a
-  friend's lit from behind by a ring in the style of their rings on the chart, the sea's own dark; a friend
-  coming flares and calls once as they arrive, a friend leaving goes dark and their whale goes back to the
-  sea. A friend's whale, once within 256 km, is drawn lit round by that same ring: all invented, to show who
-  is who.
+- **Who is here.** Each whale a person swims has its mark, the same on every phone: its rings, its calls'
+  fronts and the ring of light round its card are drawn by its seat (the first dashed, the second doubled,
+  the third dotted); the sea's own whales are plain. A friend's whale, once within 256 km, is drawn lit
+  round in its mark. While friends are here, each person's whale is a bulb under the table, a pool of light
+  under the glass in its seat's own place: a friend coming switches theirs on with a swell; a friend
+  leaving goes back to the sea, their rings turn plain, and their bulb dies down. All invented, to show
+  who is who.
+- **The found whale.** Where a crossing is lit, the card of the whale that answered stands over it, lit
+  round by the pinhole's light, turned the way that whale now heads: invented, as the reckoning's answer.
 
 ## The style: Berthold Bartosch, *L'Idée* (Paris, 1932)
 
@@ -106,20 +110,21 @@ only with a few 100-watt bulbs."; Bartosch "spent two years animating the film, 
 Masereel."; it is a black-and-white film; Honegger's score, in the sound version of 1934, used an ondes Martenot,
 "one of the first instances of electronic music being used in film."
 
-**As built.** The table is drawn as plates of glass over a lamp (`look.rs`, `scene.wgsl`): the chart one plate,
+**As built.** The table is drawn as a plate of glass over a lamp (`look.rs`, `scene.wgsl`): the chart,
 seen from above and behind the whale, cut in sheets a kilometre of depth each so the lamp shines through more of
-them over the deep, its light leaking round every sheet's cut edge; the water's column a second plate standing
-under its near edge (drawn three and a half times closer than the chart, and 175 times deeper than wide, as sound-channel
-diagrams always are); land, the floor, the ships and the whales opaque card that stops the light (the whale's
-flukes hinged at the tail stock, as Bartosch hinged his card figures); rings and rays light let through, bloomed
-by soap smeared in long strokes. The table is kept near black, as most of *L'Idée*'s frames are, so what light
-there is (the rings, the crossings' shafts, the moon, the coasts' leaking edges) stands out; the chart's plate
-fades into that dark well before its edge, so no cut edge of it is ever seen. The water's column lights only
-while a call's pulse runs through it. Each exposure (24 a second) is drawn at half the screen's pixels, as a lens took
-the table, and printed full size on black-and-white stock: its curve, its grain, its weave in the gate, the bulbs'
-flicker (held to ±1.5 %), dust (`print.wgsl`). Invented: the block-diagram view (Bartosch's plates were stacked
-flat before the camera, not tilted), the moon that crosses the sky as the winter goes, and the flukes in the
-sky, one for each winter met.
+them over the shallows, a faint leak of light round every sheet's cut edge; land, the ships and the whales
+opaque card that stops the light (the whale's flukes hinged at the tail stock, as Bartosch hinged his card
+figures); rings and calls light let through, bloomed by soap smeared in long strokes. A call's front runs out
+over the chart followed by the zones where the channel brings it back up near the surface, read from the
+traced rays' top rows: every 50 to 60 km while the channel holds, gone within a few hundred km when a switch
+breaks it. The table is kept near black, as most of *L'Idée*'s frames are, so what light there is (the rings,
+the crossings' shafts, the moon, the coasts' leaking edges) stands out; the chart fades into the dark under
+the sky's card, one soft band of the lamp's glow over both, so no cut edge of it is seen. Each exposure (24 a
+second) is drawn at half the screen's pixels, as a lens took the table, and printed full size on
+black-and-white stock: its curve, its grain, its weave in the gate, the bulbs' flicker (held to ±1.5 %), dust
+(`print.wgsl`). The bulbs under the table for the friends here follow the film's "few 100-watt bulbs".
+Invented: the tilted view (Bartosch's plates were stacked flat before the camera, not tilted), the moon that
+crosses the sky as the winter goes, and a pinhole star in the sky for each winter met.
 
 Not claimed by any other toy (painting-company's `terra-toy-claims.md` and `docs/voices.md`, Dec 28, 2026).
 
@@ -135,9 +140,11 @@ laced with strings tuned to all 12 semitones of an octave."
 **As built** (`sound.rs`): each call is the ring slid down the wire, a sine with a fifth of the peak-limited
 triangle, the key's slight vibrato, the lozenge pressed and let go. The whales' 20 Hz is below a phone's speaker, so
 it is played four octaves up (368 falling to 288 Hz), its length kept: a choice, as recordings of fin whales are
-usually sped up to be heard. Your own call goes through the principal speaker, dry. A friend's call is in another of the
-instrument's waves, the full-wave rectified sine with a narrow pulse (reedier), so a friend's answer is told
-from the sea's whale's at once; the sea's whales keep the sine. A wait measured, and a friend coming or
+usually sped up to be heard. Your own call goes through the principal speaker, dry. Each seat has its own pitch (a third, a
+sixth and a second apart). A friend's call is in another of the instrument's waves, the full-wave rectified
+sine with a narrow pulse (reedier), with a wider, quicker vibrato (the key rocked further), and kept nearer
+and drier than the sea's, so a friend's answer is told from the sea's whale's at once; the sea's whales keep
+the sine. A wait measured, and a friend coming or
 going, are a soft stroke across the palme's strings alone. A far call comes as several
 arrivals spread over a fraction of a second (longer the further it came; the real spread at these ranges is a few
 seconds of real time, a few hundredths of the toy's clock, so it is drawn out to be heard), each louder than the

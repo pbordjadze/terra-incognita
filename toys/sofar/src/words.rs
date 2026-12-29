@@ -13,8 +13,8 @@ pub const RULES: [&str; 3] = [
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Two fin whales, far apart off Bermuda. How do they find each other?",
-        "By the wait. An answer's wait is its distance, drawn as a ring. Call from two places, and the rings cross where the other whale was.",
-        "Tap to call. Hold to swim, and drag to turn. The rules are above.",
+        "By the wait. Each answer's wait is a ring. Call from two places, and the rings cross where the other whale was.",
+        "Tap to call. Hold to swim, drag to turn. The rules are above: what if the deep weren't cold?",
     ])
 }
 
@@ -40,7 +40,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::sound(
             "The ondes Martenot",
             "Maurice Martenot, 1928; Arthur Honegger's score for L'Idée, 1934",
-            "A ring slid along a wire, and a speaker strung for all twelve semitones of an octave. One of the first electronic instruments in film.",
+            "Played by sliding a ring along a wire, so each note glides into the next, like a theremin. One of the first electronic instruments in film.",
         )
         .see("Read about the instrument", "https://en.wikipedia.org/wiki/Ondes_Martenot"),
         Exhibit::real(

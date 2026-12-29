@@ -1,11 +1,11 @@
 //! The animation table: the sea drawn as Bartosch shot *L'Idée* (Paris, 1930–32), a lamp under layers of
-//! glass. The chart of the sea round Bermuda lies on one plate, seen from above and behind the whale, its
-//! near edge cut away so that the plate's thickness, the water down to the floor, shows as a second plate
-//! standing under it, where the call's rays run. Land, the floor, the ships and the whales are opaque
-//! cut-outs that stop the lamp's light; the rings and the rays are light let through, and the soap
-//! smeared on the glass blooms round them (`scene.wgsl`). Each exposure (24 a second) is drawn at half the
-//! screen's pixels, as the camera saw the table through its lens, and printed on black-and-white stock at
-//! full size with its grain, its weave in the gate and the lamps' flicker (`print.wgsl`).
+//! glass. The chart of the sea round Bermuda lies on one plate, seen from above and behind the whale, and
+//! runs on into the dark of the table under the sky's card. Land, the ships and the whales are opaque
+//! cut-outs that stop the lamp's light; the rings and the calls are light let through, a call's front
+//! followed by the zones where the deep channel brings it back up (the traced rays' top rows), and the
+//! soap smeared on the glass blooms round them (`scene.wgsl`). Each exposure (24 a second) is drawn at half
+//! the screen's pixels, as the camera saw the table through its lens, and printed on black-and-white stock
+//! at full size with its grain, its weave in the gate and the lamps' flicker (`print.wgsl`).
 
 use crate::channel::{RH, RW};
 use crate::sea;
@@ -15,7 +15,7 @@ use toy_kit::Gpu;
 /// The exposures a second.
 pub const HZ: f64 = 24.0;
 /// The uniform's vec4s (the scene's `U` in scene.wgsl).
-pub const UNIFORM_VEC4S: usize = 57;
+pub const UNIFORM_VEC4S: usize = 58;
 
 pub struct Look {
     pipes: Later<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,

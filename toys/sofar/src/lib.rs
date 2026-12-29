@@ -42,8 +42,9 @@ pub const PLACE: (f64, f64) = (-64.8, 32.3);
 /// The most whales in a room.
 pub const MOST: u8 = 4;
 
-/// Each whale's own pitch, as a ratio of the call's.
-const PITCH: [f32; 4] = [1.0, 0.94, 1.07, 0.89];
+/// Each seat's own pitch, as a ratio of the call's: a third, a sixth and a second apart, so two whales
+/// are two voices.
+const PITCH: [f32; 4] = [1.0, 1.26, 0.84, 1.12];
 /// A finger held this long, or moved this far (points), swims.
 const HOLD_S: f64 = 0.22;
 const MOVE_PT: f64 = 10.0;
@@ -71,7 +72,7 @@ pub struct Sofar {
     cam_heading: f64,
     called: f64,
     last_call: f64,
-    /// Calls heard lately, for the face: where from, when made, how loud.
+    /// Calls heard lately, for the chart: where from, when made, how loud.
     incoming: Vec<Front>,
     phase_was: Phase,
     /// A switch's water being traced in `warm`.
@@ -165,7 +166,9 @@ impl Sofar {
                         gain: gain as f32,
                         pitch: PITCH[from % 4],
                         pan: (side.sin() * 0.8) as f32,
-                        far: (km / 1100.0).clamp(0.05, 1.0) as f32,
+                        // (a friend's voice kept nearer and drier, so it is heard as theirs)
+                        far: ((km / 1100.0).clamp(0.05, 1.0) * if friend { 0.45 } else { 1.0 })
+                            as f32,
                         spread: (0.1 + km / 1000.0 * 0.4) as f32,
                         kind: if friend { Kind::Friend } else { Kind::Sea },
                     });
@@ -366,7 +369,7 @@ impl Toy for Sofar {
         self.world.hear(&|w| keeps.get(w).copied().unwrap_or(false));
         self.room.step(&mut self.world, &mut ctx.together, dt);
         room::ease(&mut self.world, &ctx.together, dt);
-        // a friend coming or going is felt, seen in the sky's row and heard on the strings
+        // a friend coming or going is felt, seen in their bulb under the table and heard on the strings
         let news = std::mem::take(&mut self.room.news);
         self.presence.step(&self.world, &news, dt);
         for (_, came) in &news {
