@@ -89,9 +89,9 @@ pub struct Play {
     pub fps: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slow: Option<u32>,
-    /// The GPU's own time for a frame, in whole milliseconds: the median, and the one frame in twenty that
-    /// took longest (the frame core's timestamps, where the GPU has them: `gpu/timer.rs`). Unlike `fps`, not
-    /// held to the screen's rate, so it says how much room a toy has left.
+    /// A frame's time on the GPU's clock, in whole milliseconds: the median, and the one frame in twenty that
+    /// took longest (the frame core's timestamps, where the GPU has them, first work to last: `gpu/timer.rs`).
+    /// Unlike `fps`, not held to the screen's rate, so it says how much room a toy has left.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gpu_ms: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]

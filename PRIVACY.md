@@ -21,7 +21,8 @@ Each time you leave a toy, the app sends one note:
   how many you left off, and, in games, how many rounds you played, the best score, how many players, and
   whether you started or joined a game with a friend by link (and whether that failed);
 - how smoothly it ran: the frame rate you saw, the share of slow frames, how long your device's graphics chip
-  took to draw a frame (where it can say), and whether your device grew warm (on iPhone, iPad and Android).
+  took to draw a frame (where it can say), and whether your device grew warm (on iPhone, iPad and Android 10 or
+  later).
 
 The app also sends three other kinds of note:
 
@@ -38,7 +39,7 @@ Every note also says the platform (iPhone or iPad, Android, or web), the app's b
 version (iOS's major version, such as 18, or Android's API level, such as 35; not on the web). It also says
 roughly how new or capable the device is, in a few broad groups and never the model: on an iPhone, which of
 four generations of Apple's chips it has; on Android, and in Chrome on the web, whether it has under 4 GB of
-memory, 4 to 8, or more (or that the system calls it a low-memory device). Safari and Firefox don't say, so
+memory, 4 to 8, or 8 or more (or that the system calls it a low-memory device). Safari and Firefox don't say, so
 nothing is sent from them. The notes about a toy and about the app being open also say whether the screen is
 phone-sized or larger.
 

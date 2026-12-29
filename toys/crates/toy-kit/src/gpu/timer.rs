@@ -1,8 +1,11 @@
 //! The GPU's own time for a frame (Dec 29 2026, for the visits' `gpu_ms`: frames a second stop at the screen's
 //! 60, so a toy that only just keeps up reads the same as one with room to spare). The frame core (`frame.rs`)
-//! writes a timestamp in an empty compute pass before the host draws and another after it, on the same queue,
-//! and reads the two back a few frames later, never waiting: the time from the frame's first work to its last
-//! on the GPU, whole frames only. Only where the device offers WebGPU's `timestamp-query` (Metal on Apple's
+//! writes a timestamp in a compute pass of one empty workgroup before the host draws and another after it, on
+//! the same queue, and reads the two back a few frames later, never waiting: the time on the GPU's clock from
+//! the frame's first work to its last. Where the GPU is the bottleneck that is its own time; where it is idle,
+//! the CPU's time making the frame's work is in it too (the first stamp runs at once, then the GPU waits for the
+//! toy's), so it reads as the frame's whole cost, an upper bound on the GPU's. (A pass with no work at all can
+//! leave a Metal counter unwritten, wgpu-hal's metal/command.rs says: hence the one workgroup.) Only where the device offers WebGPU's `timestamp-query` (Metal on Apple's
 //! GPUs, Vulkan, WebGPU in Safari 26 and Chrome 144); elsewhere (WebGL2, a GPU without it) it measures nothing.
 
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -15,6 +18,9 @@ const SLOTS: usize = 4;
 const FREE: u8 = 0;
 const FLYING: u8 = 1;
 const READY: u8 = 2;
+
+/// A workgroup that does nothing, for the stamps' passes to hold.
+const NOTHING: &str = "@compute @workgroup_size(1) fn main() {}";
 
 struct Slot {
     set: wgpu::QuerySet,
@@ -30,6 +36,7 @@ pub struct Timer {
     period: f64,
     /// The slot this frame writes, between `begin` and `end`.
     open: Option<usize>,
+    nothing: wgpu::ComputePipeline,
 }
 
 impl Timer {
@@ -42,6 +49,18 @@ impl Timer {
             return None;
         }
         let d = &gpu.device;
+        let module = d.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("frame time"),
+            source: wgpu::ShaderSource::Wgsl(NOTHING.into()),
+        });
+        let nothing = d.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("frame time"),
+            layout: None,
+            module: &module,
+            entry_point: Some("main"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
         let slots = (0..SLOTS)
             .map(|_| Slot {
                 set: d.create_query_set(&wgpu::QuerySetDescriptor {
@@ -68,6 +87,7 @@ impl Timer {
             slots,
             period: gpu.queue.get_timestamp_period() as f64,
             open: None,
+            nothing,
         })
     }
 
@@ -80,7 +100,7 @@ impl Timer {
             .position(|s| s.state.load(Ordering::Acquire) == FREE);
         if let Some(i) = self.open {
             let mut enc = gpu.device.create_command_encoder(&Default::default());
-            stamp(&mut enc, &self.slots[i].set, 0);
+            stamp(&mut enc, &self.slots[i].set, 0, &self.nothing);
             gpu.queue.submit([enc.finish()]);
         }
     }
@@ -90,7 +110,7 @@ impl Timer {
         let Some(i) = self.open.take() else { return };
         let s = &self.slots[i];
         let mut enc = gpu.device.create_command_encoder(&Default::default());
-        stamp(&mut enc, &s.set, 1);
+        stamp(&mut enc, &s.set, 1, &self.nothing);
         enc.resolve_query_set(&s.set, 0..2, &s.resolve, 0);
         enc.copy_buffer_to_buffer(&s.resolve, 0, &s.read, 0, 16);
         gpu.queue.submit([enc.finish()]);
@@ -131,9 +151,14 @@ impl Timer {
     }
 }
 
-/// One timestamp at `index`, in a pass of its own that does nothing else.
-fn stamp(enc: &mut wgpu::CommandEncoder, set: &wgpu::QuerySet, index: u32) {
-    enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+/// One timestamp at `index`, in a pass of its own that does nothing else (one empty workgroup).
+fn stamp(
+    enc: &mut wgpu::CommandEncoder,
+    set: &wgpu::QuerySet,
+    index: u32,
+    nothing: &wgpu::ComputePipeline,
+) {
+    let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
         label: Some("frame time"),
         timestamp_writes: Some(wgpu::ComputePassTimestampWrites {
             query_set: set,
@@ -141,6 +166,8 @@ fn stamp(enc: &mut wgpu::CommandEncoder, set: &wgpu::QuerySet, index: u32) {
             end_of_pass_write_index: None,
         }),
     });
+    pass.set_pipeline(nothing);
+    pass.dispatch_workgroups(1, 1, 1);
 }
 
 #[cfg(test)]

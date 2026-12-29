@@ -179,7 +179,6 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         if (s.isValid) s.setFrameRate(if (calm) 60f else 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
     }
 
-    /** What the reader did in the frame's controls (Say's JSON). */
     private var heatWatched = false
 
     /** The phone's heat (Android 10 on), told to the kit as iOS's four steps (`In::Heat`): each visit keeps its
@@ -193,6 +192,7 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         pm.addThermalStatusListener(context.mainExecutor) { say(it) }
     }
 
+    /** What the reader did in the frame's controls (Say's JSON). */
     fun tell(json: String) {
         if (handle != 0L) TerraNative.send(handle, json)
     }

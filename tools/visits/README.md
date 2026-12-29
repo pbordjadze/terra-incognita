@@ -14,14 +14,16 @@ weighed: which stay, which are mended, which go.
   open), `screen` (small, large), `os`, and toy-kit's `play::Play`: `first_touch_ms`, `touches`, `sheet`,
   `museum`, `show_me`, `demo` (watched, cut), `flips`, `off`, `fps`, `slow` (percent of frames over 50 ms),
   `rounds`, `best`, `players`, `hosted`, `joined`, `failed`, and from December 29 `gpu_ms` and `gpu_slow_ms`
-  (the GPU's own time for a frame, median and 1-in-20, from the frame core's timestamps where the device has
-  WebGPU's `timestamp-query`: `toy-kit/src/gpu/timer.rs`) and `hot` (the hottest thermal state, 0–3, from the
-  frame's `In::Heat`: iOS and Android only). The kit measures all of it at its `Host`
+  (a frame's time on the GPU's clock, median and 1-in-20, from the frame core's timestamps where the device has
+  WebGPU's `timestamp-query`: `toy-kit/src/gpu/timer.rs`; first work to last, so on an idle GPU the CPU's time
+  making the frame is in it: an upper bound on the GPU's own, and the frame's whole cost) and `hot` (the
+  hottest thermal state, 0–3, from the frame's `In::Heat`: iOS and Android 10 on). The kit measures all of it at its `Host`
   (`toy-kit/src/play.rs`) for whatever toy a host holds, so no toy does anything; a game adds what only it
   knows with `ctx.round_over(score, players)` and `ctx.linked(Link::…)`.
 - **cards** (`toys/terra/src/notes.rs`): toy, `how` (light, reader, link), `seconds` up, `opened`, `warm_ms`.
 - **sessions**: `seconds`, `cards`, `opened`, `first` (before the reader's first touch ever), and the Earth's own
-  `touches`, `first_touch_ms`, `fps`, `slow`, `gpu_ms`, `gpu_slow_ms`, `hot`, `screen`.
+  `touches`, `first_touch_ms`, `fps`, `slow`, `gpu_ms`, `gpu_slow_ms`, `screen` (all of the Earth's own
+  stretch), and `hot`, the hottest over the whole time in front, toys included.
 - **troubles**: toy, `what` (gpu, gpu-late, error).
 - Every row: `platform`, `build`, `os`, and from December 29 `tier`, the phone's rough group, added by the frame:
   iPhone by chip from the model identifier's first number (`a12-a13`, `a14-a15`, `a16-a17`, `a18+`; nothing on
