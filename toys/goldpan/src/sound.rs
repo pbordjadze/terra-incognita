@@ -212,8 +212,7 @@ impl Sound {
         }
         // (twice low-passed: water and gravel, never the hiss of static)
         let hiss = self.top.low(hiss + grit + bubble, 2000.0, sr);
-        let hiss = self.top2.low(hiss, 2400.0, sr) * 1.3;
-        hiss
+        self.top2.low(hiss, 2400.0, sr) * 1.3
     }
 
     fn sample(&mut self, sr: f32) -> f32 {

@@ -76,7 +76,8 @@ pub fn contents(pt: &mut Cam, at: Place, look: &Look) {
                 continue;
             }
             let bare = g.bare.max(tail);
-            let a = ((bare - 0.12) / 0.4).clamp(0.0, 1.0) * fill.unwrap_or(1.0);
+            // (quickly: a half-seen piece of metal drawn translucent reads as a bubble)
+            let a = ((bare - 0.12) / 0.14).clamp(0.0, 1.0) * fill.unwrap_or(1.0);
             if a <= 0.0 {
                 continue;
             }
@@ -156,6 +157,9 @@ fn pebble(pt: &mut Cam, at: Place, g: &Grain, q: [f32; 2], s: f32, a: f32) {
 /// the sky and one away, its edge dark and crisp, and where a facet catches the sun a small hard white
 /// glint with no glow round it; the nugget a worn, lumpy slug with its own deep shadow and creases.
 pub fn metal(pt: &mut Cam, at: Place, g: &Grain, q: [f32; 2], a: f32, shine: f32, dim: f32) {
+    if g.kind == Kind::Flake {
+        return flake(pt, at, g, q, a, shine, dim);
+    }
     let soft = 0.3 * at.ppp;
     let nug = g.kind == Kind::Nugget;
     let s = g.size * at.r * if nug { 2.5 } else { 4.4 };
@@ -320,6 +324,125 @@ fn spill(pt: &mut Cam, at: Place, g: &Grain, tcard: f32) {
             let s = g.size * at.r * 2.5 + k * at.r * 0.1;
             let v = if g.kind == Kind::Black { 0.22 } else { 0.5 };
             pt.disc(q, s, s * 0.8, ink(v, 0.5, 0.0, (1.0 - k).powf(1.5) * 0.16));
+        }
+    }
+}
+
+/// A flake: a flat, hammered scrap of metal with straight torn edges and sharp corners, bent along one
+/// fold into two facets, the one turned to the sky bright and the other dull; its rim a crisp dark line,
+/// and where the lit facet meets the sun a hard white glint along the fold, no glow.
+fn flake(pt: &mut Cam, at: Place, g: &Grain, q: [f32; 2], a: f32, shine: f32, dim: f32) {
+    let s = g.size * at.r * 6.0;
+    let t = g.turn;
+    let (ct, st) = (t.cos(), t.sin());
+    // six torn corners, each at its own angle and reach, the scrap flattened along its turn
+    let mut v = [[0.0f32; 2]; 6];
+    for (k, p) in v.iter_mut().enumerate() {
+        let kf = k as f32;
+        let ang = kf * TAU / 6.0 + 0.45 * (t * 4.1 + kf * 2.3).sin();
+        let d = s * (0.36 + 0.2 * (t * 6.7 + kf * 1.9).sin().abs());
+        let (x, y) = (ang.cos() * d, ang.sin() * d * 0.62);
+        *p = [x * ct - y * st, x * st + y * ct];
+    }
+    let at_q = |p: [f32; 2], k: f32| [q[0] + p[0] * k, q[1] + p[1] * k];
+    let rr = (0.45 * at.ppp).max(s * 0.04);
+    let crisp = 0.25 * at.ppp;
+    // its shadow on the bed, thin (it lies flat; the fan's strokes overlap, so a light alpha builds up)
+    let sh = [q[0] + s * 0.1, q[1] + s * 0.13];
+    poly(pt, sh, &v, 1.0, rr, crisp, grey(0.02, a * 0.2));
+    // the rim, then the dull facet and the lit one either side of the fold (corner 0 to corner 3)
+    poly(pt, q, &v, 1.0, rr, crisp, ink(0.14 * dim, 0.0, 0.0, a));
+    let dull = [[0.0, 0.0], v[3], v[4], v[5], v[0]];
+    poly(pt, q, &dull, 0.8, rr, crisp, ink(0.28 * dim, 0.0, 0.08, a));
+    let lit = [[0.0, 0.0], v[0], v[1], v[2], v[3]];
+    let k = shine.min(1.0);
+    poly(
+        pt,
+        q,
+        &lit,
+        0.8,
+        rr,
+        crisp,
+        ink((0.38 + 0.3 * k) * dim, 0.0, 0.15 + 0.2 * k, a),
+    );
+    // hammer marks on the lit face: two short dark strokes
+    let m = |i: usize, j: usize, f: f32| {
+        let (p, r) = (v[i], v[j]);
+        at_q([p[0] + (r[0] - p[0]) * f, p[1] + (r[1] - p[1]) * f], 0.5)
+    };
+    pt.line(
+        m(1, 2, 0.3),
+        m(1, 2, 0.7),
+        rr * 0.6,
+        crisp,
+        grey(0.3 * dim, a * 0.5),
+    );
+    // the glint: the fold's edge struck by the sun, a hard thin line and a point at its brightest
+    if k > 0.05 {
+        let (f0, f1) = (at_q(v[0], 0.8), at_q(v[3], 0.8));
+        let mid = [(f0[0] + f1[0]) * 0.5, (f0[1] + f1[1]) * 0.5];
+        let lift = [(v[1][0] + v[2][0]) * 0.06, (v[1][1] + v[2][1]) * 0.06];
+        let (f0, f1) = (
+            [f0[0] + lift[0], f0[1] + lift[1]],
+            [f1[0] + lift[0], f1[1] + lift[1]],
+        );
+        let half = 0.25 + 0.5 * k;
+        let e0 = [
+            mid[0] + (f0[0] - mid[0]) * half,
+            mid[1] + (f0[1] - mid[1]) * half,
+        ];
+        let e1 = [
+            mid[0] + (f1[0] - mid[0]) * half,
+            mid[1] + (f1[1] - mid[1]) * half,
+        ];
+        pt.line(
+            e0,
+            e1,
+            0.35 * at.ppp,
+            crisp,
+            ink(1.0, 0.0, 0.3 + 0.5 * k, a * k),
+        );
+        if k > 0.7 {
+            let c = [mid[0] + lift[0], mid[1] + lift[1]];
+            pt.disc(
+                c,
+                0.7 * at.ppp,
+                crisp,
+                ink(1.0, 0.0, 0.9, a * (k - 0.7) / 0.3),
+            );
+        }
+    }
+}
+
+/// A flat polygon round `c` (its corners `v` relative to it, scaled by `k`), filled as a fan of thin
+/// strokes from its centre to its edges, so its corners stay sharp.
+fn poly(pt: &mut Cam, c: [f32; 2], v: &[[f32; 2]], k: f32, rr: f32, soft: f32, col: [f32; 4]) {
+    let n = v.len();
+    // the fan's centre: the corners' mean, so a facet's fan stays inside it
+    let mut o = [0.0f32; 2];
+    for p in v {
+        o = [o[0] + p[0] / n as f32, o[1] + p[1] / n as f32];
+    }
+    let pin = |p: [f32; 2]| {
+        let (dx, dy) = (p[0] - o[0], p[1] - o[1]);
+        let d = (dx * dx + dy * dy).sqrt().max(1e-3);
+        let f = (1.0 - rr / d).max(0.0);
+        [c[0] + (o[0] + dx * f) * k, c[1] + (o[1] + dy * f) * k]
+    };
+    let oc = [c[0] + o[0] * k, c[1] + o[1] * k];
+    for i in 0..n {
+        let (p, r) = (pin(v[i]), pin(v[(i + 1) % n]));
+        let len = ((r[0] - p[0]).powi(2) + (r[1] - p[1]).powi(2)).sqrt();
+        let steps = ((len / (1.4 * rr)).ceil() as usize).clamp(1, 24);
+        for j in 0..steps {
+            let f = j as f32 / steps as f32;
+            pt.line(
+                oc,
+                [p[0] + (r[0] - p[0]) * f, p[1] + (r[1] - p[1]) * f],
+                rr,
+                soft,
+                col,
+            );
         }
     }
 }

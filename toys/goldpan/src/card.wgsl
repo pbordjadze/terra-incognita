@@ -55,7 +55,9 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     - vec2<f32>(0.0, fall);
 
   // the flip: the last card's top let go of the stop, sweeping down out of view; above its edge, the new card
-  let edge = smoothstep(0.0, FLIP, flip) * size.y * 1.05;
+  // (its edge bowed, as a card bent round a drum is, and a little askew, so it reads as a card's edge)
+  let ux = px.x / size.x - 0.5;
+  let edge = smoothstep(0.0, FLIP, flip) * size.y * 1.05 + (14.0 * (1.0 - 4.0 * ux * ux) + 10.0 * ux * sin(card)) * ppp;
   let old = select(0.0, 1.0, px.y > edge && flip < FLIP);
   // the leaving card, bent away: what is left of it squeezed toward its foot
   let k = clamp((px.y - edge) / max(size.y - edge, 1.0), 0.0, 1.0);
@@ -71,9 +73,14 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let tw = hash2(floor(q / (1.4 * ppp)) + vec2<f32>(card * 0.61, card * 1.27));
   lum = lum + smoothstep(0.35, 1.0, mat.b) * smoothstep(0.93, 0.995, tw) * 0.9;
   // its back is dark and its edge throws a shadow on the new one
+  // its back is dark and its edge throws a soft shadow up onto the new one; the edge itself, the card's
+  // cut core, catches the lamp as a fine bright line
+  let flipping = select(0.0, 1.0, flip < FLIP);
   let shade = select(1.0, 0.93 + 0.05 * k, old > 0.5);
-  let lip = 1.0 - 0.5 * exp(-abs(px.y - edge) / (2.0 * ppp)) * select(0.0, 1.0, flip < FLIP);
-  lum = lum * shade * lip;
+  let above = max(edge - px.y, 0.0);
+  let thrown = 1.0 - 0.3 * exp(-above / (9.0 * ppp)) * select(1.0, 0.0, old > 0.5) * flipping;
+  lum = lum * shade * thrown;
+  lum = lum + 0.35 * exp(-sq((px.y - edge) / (0.7 * ppp))) * flipping;
 
   // the card's own print: dust that lay on the negative printing as white specks, and a hairline scratch
   // down the emulsion on some cards, each card its own (the mounted reel was printed card by card)

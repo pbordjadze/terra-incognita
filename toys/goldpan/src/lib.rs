@@ -511,8 +511,8 @@ impl Toy for Goldpan {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Bonanza Creek, the Klondike, 1896. Why does the water take the gravel and leave the gold?",
-            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water carries the gravel over the lip. Tip too soon and the gold goes too; stop too soon and it stays in the dirt.",
-            "The rules are above. Shake the phone, then tip it away from you. Or tap or rub the pan, then drag it. Pass it on: each pan's gold fills a poke.",
+            "Gold is seven times as heavy. Shaken, it sinks; tipped, the water takes the gravel over the lip. Too soon, and the gold goes too.",
+            "The rules are above. Shake the phone, then tip it away. Or tap or rub the pan, then drag it. Pass it on: each pan fills a poke.",
         ]))
     }
 

@@ -180,35 +180,51 @@ fn poke(pt: &mut Cam, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
     let full = (m.gold / 60.0).sqrt().clamp(0.0, 1.6);
     let r = u * (4.2 + 3.4 * full) * (0.4 + 0.6 * grow);
     let hide = |v: f32, a: f32| ink(v, 0.55, 0.0, a);
-    // slumped: wider at the foot, narrowing to the neck
-    let foot = [p[0], p[1] - r * 0.75];
-    let waist = [p[0] - r * 0.05, p[1] - r * 1.5];
-    let neck = [p[0] - r * 0.1, p[1] - r * 2.15];
+    // slumped: wider at the foot, narrowing to the neck; an empty one lies slack, flat on the rock, its
+    // neck flopped over to the side, and catches no sky
+    let slack = (1.0 - full / 0.45).clamp(0.0, 1.0);
+    let h = 1.0 - 0.5 * slack;
+    let foot = [p[0], p[1] - r * (0.75 - 0.3 * slack)];
+    let waist = [p[0] + r * (0.6 * slack - 0.05), p[1] - r * 1.5 * h];
+    let neck = [
+        p[0] + r * (1.3 * slack - 0.1),
+        p[1] - r * (2.15 - 1.4 * slack),
+    ];
+    let spread = r * 0.55 * slack;
+    let (fl, fr) = ([foot[0] - spread, foot[1]], [foot[0] + spread, foot[1]]);
+    let fat = r * (1.0 - 0.38 * slack);
     pt.line(
         [p[0] - r, p[1] + u * 0.2],
         [p[0] + r * 1.6, p[1] + u * 0.4],
-        r * 0.35,
+        r * 0.35 * h,
         u * 1.5,
         grey(0.08, 0.5),
     );
-    pt.disc(foot, r * 1.02, u * 0.3, hide(0.22, 1.0));
-    pt.line(foot, waist, r * 0.76, u * 0.3, hide(0.22, 1.0));
-    pt.disc(foot, r * 0.95, u * 0.4, hide(0.62, 1.0));
-    pt.line(foot, waist, r * 0.7, u * 0.4, hide(0.62, 1.0));
-    pt.line(waist, neck, r * 0.32, u * 0.3, hide(0.6, 1.0));
+    pt.line(fl, fr, fat * 1.02, u * 0.3, hide(0.22, 1.0));
+    pt.line(foot, waist, r * 0.76 * h, u * 0.3, hide(0.22, 1.0));
+    pt.line(fl, fr, fat * 0.95, u * 0.4, hide(0.62 - 0.1 * slack, 1.0));
+    pt.line(
+        foot,
+        waist,
+        r * 0.7 * h,
+        u * 0.4,
+        hide(0.62 - 0.1 * slack, 1.0),
+    );
+    pt.line(waist, neck, r * 0.32, u * 0.3, hide(0.6 - 0.1 * slack, 1.0));
     // the sky on its shoulder
+    let sky = 1.0 - 0.8 * slack;
     pt.disc(
-        [foot[0] - r * 0.35, foot[1] - r * 0.4],
-        r * 0.45,
+        [foot[0] - r * 0.35, foot[1] - r * 0.4 * h],
+        r * 0.45 * h,
         r * 0.4,
-        hide(0.82, 0.7),
+        hide(0.82, 0.7 * sky),
     );
     pt.line(
         [waist[0] - r * 0.3, waist[1]],
         [foot[0] - r * 0.5, foot[1] - r * 0.2],
         r * 0.15,
         r * 0.2,
-        hide(0.78, 0.5),
+        hide(0.78, 0.5 * sky),
     );
     // creases gathered up to the neck
     for k in [-0.5f32, 0.0, 0.5] {
@@ -245,14 +261,18 @@ fn poke(pt: &mut Cam, p: [f32; 2], m: &Mark, grow: f32, u: f32) {
         u * 0.12,
         grey(0.17, 1.0),
     );
-    let body = [foot[0], foot[1] - r * 0.1];
+    tally(pt, p, [foot[0], foot[1] - r * 0.1], m, grow, u, r);
+}
+
+/// The poke's round's tally burnt into it, and the weights it balanced stacked beside it.
+fn tally(pt: &mut Cam, p: [f32; 2], body: [f32; 2], m: &Mark, grow: f32, u: f32, r: f32) {
     // the tally, burnt deep into a pale scraped patch of the hide: one stroke to four, the player's own
     let n = m.brand as usize + 1;
     pt.disc(
         body,
         u * (2.2 + 0.7 * n as f32),
         u * 0.8,
-        hide(0.8, 0.8 * grow),
+        ink(0.8, 0.55, 0.0, 0.8 * grow),
     );
     for k in 0..n {
         let x = body[0] + (k as f32 - (n as f32 - 1.0) * 0.5) * u * 1.5;
