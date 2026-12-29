@@ -82,13 +82,19 @@ impl Drawing {
         c[7] = [self.n as f32 % 97.0, 0.0, f32::from(u8::from(untuned)), 0.0];
         let t = sea.t;
         for (i, s) in sea.swells.iter().take(24).enumerate() {
+            let half = s.half(t);
+            let spread = if s.kind == 2 {
+                (s.w / half).sqrt()
+            } else {
+                1.0
+            };
             c[w + i] = [
-                s.d(0.0, t) as f32,
-                s.d(SECTIONS as f64, t) as f32,
-                s.amp as f32,
-                0.0,
+                s.d(s.xc, t) as f32,
+                s.slope as f32,
+                (s.amp * spread) as f32,
+                s.bow() as f32,
             ];
-            c[2 * w + i] = [s.xc as f32, s.w as f32, f32::from(s.kind), 0.0];
+            c[2 * w + i] = [s.xc as f32, half as f32, f32::from(s.kind), 0.0];
         }
         for (i, p) in sea.pushes.iter().take(10).enumerate() {
             c[3 * w + i] = [
@@ -114,7 +120,9 @@ impl Drawing {
                 continue;
             }
             let at = [(n.x / 7.0 * w) as f32, (n.y * h) as f32];
-            let r = (n.size * unit * (0.4 + 0.6 * k)) as f32;
+            // puffed out of the opening (growing in its first fifth of a second), then fading smaller
+            let grow = (n.age / 0.2).min(1.0);
+            let r = (n.size * unit * (0.35 + 0.65 * grow) * (0.55 + 0.45 * k)) as f32;
             let col = note_colour(n.chord, n.voice);
             // five pipes, five figures: a disc, a ring, a bar, a dot, a small ring (Klee's alphabet of signs)
             match n.voice {
@@ -195,6 +203,15 @@ fn note_colour(chord: u8, voice: u8) -> [f32; 4] {
     pm([c[0], c[1], c[2], 1.0])
 }
 
+/// The middle of section `s`'s row of openings, as a fraction of the screen's height (`scene.wgsl`'s
+/// `steps`: the top step's face, under its tread).
+pub fn hole_y(s: usize) -> f64 {
+    let n = 2.0 + s.min(SECTIONS - 1) as f64;
+    let span = 0.64 - crate::Y_TOWN;
+    let tread = (0.011 * n / span).max(0.2);
+    crate::Y_TOWN + span / n * tread + 0.006 + 0.0065
+}
+
 /// Each pipe's rate of making shapes, carried over between frames.
 pub struct Breath {
     acc: [f64; PIPES],
@@ -205,11 +222,12 @@ impl Breath {
         Breath { acc: [0.37; PIPES] }
     }
 
-    /// New shapes from the pipes that sound, and the old ones rising and going.
-    pub fn run(&mut self, notes: &mut Vec<Note>, sea: &Sea, dt: f64, slot_y: f64) {
+    /// New shapes from the pipes that sound, each puffed out of its own opening and held over it as it
+    /// fades, so the seven flights read as seven voices; the old ones lifting a little and going.
+    pub fn run(&mut self, notes: &mut Vec<Note>, sea: &Sea, dt: f64) {
         for n in notes.iter_mut() {
             n.age += dt;
-            n.y -= dt * (0.035 + 0.01 * n.voice as f64);
+            n.y -= dt * (0.012 + 0.004 * n.voice as f64);
             n.x += dt * n.drift;
         }
         notes.retain(|n| n.age < n.life);
@@ -226,13 +244,13 @@ impl Breath {
                 let x = crate::sea::pipe_x(p);
                 notes.push(Note {
                     x,
-                    y: slot_y,
+                    y: hole_y(p / PER) - 0.012,
                     age: 0.0,
-                    life: 1.3 + 0.7 * wind,
+                    life: 1.0 + 0.6 * wind,
                     voice,
                     chord: chord_of(p / PER) as u8,
-                    drift: (((p * 37) % 11) as f64 - 5.0) * 0.012,
-                    size: (0.3 - 0.03 * voice as f64) * (0.6 + 0.5 * wind.min(1.2)),
+                    drift: 0.0,
+                    size: (0.17 - 0.015 * voice as f64) * (0.6 + 0.5 * wind.min(1.2)),
                 });
             }
         }

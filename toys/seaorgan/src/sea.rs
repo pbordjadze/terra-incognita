@@ -24,28 +24,56 @@ pub struct Swell {
     pub v: f64,
     pub amp: f64,
     pub born: f64,
-    /// 0 the open sea's, 1 a ferry's wake
+    /// 0 the open sea's, 1 a ferry's wake, 2 a finger's
     pub kind: u8,
 }
 
 impl Swell {
+    /// Half its length along the front now: a finger's spreads as it runs in.
+    pub fn half(&self, t: f64) -> f64 {
+        if self.kind == 2 {
+            self.w + 1.6 * self.v * (t - self.born).max(0.0)
+        } else {
+            self.w
+        }
+    }
+    /// How much its crest bows: its middle ahead of its ends, as a crest refracting in to the shore does
+    /// (a finger's most, as a ring's arc spreading from where it touched).
+    pub fn bow(&self) -> f64 {
+        if self.kind == 2 {
+            0.05
+        } else {
+            0.03
+        }
+    }
     /// How far out its crest is at `x` (negative once it has reached the steps there).
     pub fn d(&self, x: f64, t: f64) -> f64 {
-        self.d0 + self.slope * (x - self.xc) - self.v * (t - self.born)
+        let along = ((x - self.xc) / self.half(t).max(0.1)).min(1.5);
+        self.d0 + self.slope * (x - self.xc) + self.bow() * along * along - self.v * (t - self.born)
     }
     /// How much it lifts the water at the steps at `x`, now.
     fn lift(&self, x: f64, t: f64) -> f64 {
         let tau = -self.d(x, t) / self.v;
-        let along = ((x - self.xc) / self.w).abs();
+        let w = self.half(t);
+        let along = ((x - self.xc) / w).abs();
         let reach = if along > 1.0 {
             (-(along - 1.0) * 4.0).exp()
         } else {
             1.0
         };
-        self.amp * reach * bump(tau)
+        // a finger's swell spreads its water along the front as it widens
+        let spread = if self.kind == 2 {
+            (self.w / w).sqrt()
+        } else {
+            1.0
+        };
+        self.amp * reach * spread * bump(tau)
     }
     fn gone(&self, t: f64) -> bool {
-        let far = self.d(0.0, t).max(self.d(SECTIONS as f64, t));
+        let far = self
+            .d(0.0, t)
+            .max(self.d(SECTIONS as f64, t))
+            .max(self.d(self.xc, t) + self.bow() * 2.25);
         far < -6.0 * self.v
     }
 }
@@ -73,7 +101,15 @@ pub struct Push {
     pub lift: f64,
     pub held: f64,
     pub down: bool,
+    /// when it last sent a swell in to the steps (its `held`)
+    sent: f64,
 }
+
+/// How fast a finger's swell runs in to the steps (picture heights a second), how often a held finger
+/// sends one, and how long one is along the front (sections, each side).
+const FINGER_V: f64 = 0.42;
+const FINGER_EVERY: f64 = 1.1;
+const FINGER_W: f64 = 0.55;
 
 /// The rules, as switches.
 pub const RULES: [&str; 3] = ["Swells come in", "Each section a chord", "Ferries pass"];
@@ -183,9 +219,9 @@ impl Sea {
     /// The open sea's next swell, and a ferry when one is due.
     fn spawn(&mut self) {
         let t = self.t;
-        if self.on[0] && t >= self.next_swell && self.swells.len() < 24 {
+        if self.on[0] && t >= self.next_swell && self.swells.len() < 20 {
             let amp = 0.3 + 0.45 * self.rand();
-            let slope = (self.rand() - 0.5) * 0.14;
+            let slope = (self.rand() - 0.5) * 0.06;
             let xc = 7.0 * self.rand();
             let w = 2.5 + 4.0 * self.rand();
             let v = 0.24 + 0.08 * self.rand();
@@ -257,6 +293,29 @@ impl Sea {
             lift: 0.0,
             held: 0.0,
             down: true,
+            sent: 0.0,
+        });
+        self.send(x, d, strength(d));
+    }
+
+    /// A swell raised where a finger is, running in to the steps: the water the finger pushed, seen
+    /// travelling, which plays its flight again as it arrives.
+    fn send(&mut self, x: f64, d: f64, k: f64) {
+        if d < 0.06 {
+            return;
+        }
+        if self.swells.len() >= 24 {
+            self.swells.remove(0);
+        }
+        self.swells.push(Swell {
+            xc: x.clamp(0.0, SECTIONS as f64),
+            w: FINGER_W,
+            d0: d.clamp(0.0, 1.0),
+            slope: 0.0,
+            v: FINGER_V,
+            amp: 0.55 * k,
+            born: self.t,
+            kind: 2,
         });
     }
 
@@ -275,9 +334,16 @@ impl Sea {
     }
 
     fn run_pushes(&mut self, dt: f64) {
+        let mut sends = [(0.0, 0.0, 0.0); 10];
+        let mut n = 0;
         for p in &mut self.pushes {
             if p.down {
                 p.held += dt;
+                if p.held - p.sent >= FINGER_EVERY && n < sends.len() {
+                    p.sent = p.held;
+                    sends[n] = (p.x, p.d, p.strength * 0.8);
+                    n += 1;
+                }
                 // held, the water keeps rising and rocks in the tubes as a swell held against the steps
                 // does: the chord holds on, breathing a little under a second apart
                 let rock =
@@ -289,6 +355,9 @@ impl Sea {
             }
         }
         self.pushes.retain(|p| p.down || p.lift > 0.01);
+        for &(x, d, k) in &sends[..n] {
+            self.send(x, d, k);
+        }
     }
 
     /// The water at the steps at `x`: the sea's, and the fingers'.

@@ -94,11 +94,6 @@ impl SeaOrgan {
         [x / SECTIONS as f64 * w, y * h]
     }
 
-    /// The opening row in the top step's face, as a fraction of the screen's height.
-    fn slot_y(&self) -> f64 {
-        Y_TOWN + 0.01
-    }
-
     fn tell_ears(&self) {
         for p in 0..PIPES {
             self.ears.wind[p].set(self.sea.wind[p] as f32);
@@ -294,8 +289,7 @@ impl Toy for SeaOrgan {
         self.t = t;
         self.sea.run(dt);
         self.tell_ears();
-        let slot = self.slot_y();
-        self.breath.run(&mut self.notes, &self.sea, dt, slot);
+        self.breath.run(&mut self.notes, &self.sea, dt);
         self.run_gulls(dt);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = if t.is_finite() {

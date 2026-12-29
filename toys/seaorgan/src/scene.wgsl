@@ -1,7 +1,8 @@
 // The Sea Organ's picture as Zagreb Film made one: a background painted once in gouache (the sky, the town,
 // the marble steps) and over it the cels, flat opaque colour with no outline (the water and its swells, the
 // foam, the ferry), each changed only when the animator made a new drawing. The field holds the drawing:
-// row 0 the seven sections (level, foam, how much they sound, chord), row 1 and 2 the swells, row 3 the
+// row 0 the seven sections (level, foam, how much they sound, chord), row 1 the swells (crest at the
+// middle, slope, height, bow) and row 2 (middle, half length, kind), row 3 the
 // fingers' swells and the ferry. p0 = (drawing, still, untuned, aspect).
 
 const Y_TOWN: f32 = 0.30;
@@ -136,7 +137,10 @@ fn d_of(y: f32) -> f32 {
   return pow(max(y - Y_WATER, 0.0) / (1.0 - Y_WATER), 1.25);
 }
 
-// the swells: a darker band behind a pale crest with teeth, as a cel painter cut a wave
+// the swells, as a cel painter cut a wave rolling in: its face toward you in two flat tones, deeper as it
+// nears the steps and stands up, under a pale crest whose teeth lean toward the steps; it tapers to nothing
+// at its ends, so each reads as one wave and not a rope across the sea. A finger's (kind 2) is short and
+// high, the brightest; a ferry's wake white; the open sea's pale green.
 fn swells(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
   var c = c0;
   let xs = q.x * 7.0;
@@ -144,25 +148,45 @@ fn swells(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     let a = fld(vec2<f32>(f32(i) + 0.5, 1.5));
     if (a.z < 0.005) { continue; }
     let b = fld(vec2<f32>(f32(i) + 0.5, 2.5));
-    let dc = a.x + (a.y - a.x) * xs / 7.0;
+    let mine = b.z > 1.5;
     let along = abs(xs - b.x) / max(b.y, 0.1);
-    let reach = select(exp(-(along - 1.0) * 4.0), 1.0, along <= 1.0);
-    let amp = a.z * reach;
-    if (amp < 0.04 || dc < 0.012) { continue; }
-    // nearer, bigger: the band's depth grows toward you
-    let th = (0.02 + 0.05 * amp) * (0.5 + 0.8 * dc);
-    let teeth = abs(fract(xs * 3.0 + f32(i) * 0.37) - 0.5) * 0.012 * (0.5 + dc);
+    // its crest: a line across the sea, bowed, its middle ahead (sea.rs `Swell::d`)
+    let dc = a.x + a.y * (xs - b.x) + a.w * sq(min(along, 1.5));
+    // the wave's length: full along its middle, tapering to its ends (a finger's: a round hump)
+    var taper = select(exp(-(along - 1.0) * 4.0), 1.0, along <= 1.0);
+    if (mine) {
+      taper = sqrt(max(1.0 - sq(along / 1.6), 0.0));
+    } else {
+      taper = taper * clamp(1.6 - 0.75 * along, 0.0, 1.0);
+    }
+    let amp = a.z * taper;
+    if (amp < 0.04 || dc < 0.006) { continue; }
+    // shoaling: nearer the steps the wave stands taller; nearer you, the picture's perspective makes it deeper
+    let stand = 1.0 + 1.2 * clamp(1.0 - dc / 0.3, 0.0, 1.0);
+    let th = (0.024 + 0.075 * amp) * (0.45 + 0.9 * dc) * stand;
+    // the crest's foam: teeth leaning in toward the steps, each cut its own height, only where the wave
+    // is high enough to break (its middle), so its ends are smooth water
+    let cut = xs * 3.2 + f32(i) * 0.37;
+    let saw = fract(cut);
+    let tall = 0.35 + 0.65 * hash2(vec2<f32>(floor(cut), f32(i)));
+    let teeth = saw * saw * 0.02 * (0.4 + dc) * tall * clamp(amp * 2.5 - 0.4, 0.0, 1.0);
     if (d > dc - teeth && d < dc + th) {
-      c = c * 0.78;
-      if (d < dc + 0.006 + 0.01 * dc) {
-        c = select(vec3<f32>(0.62, 0.8, 0.82), vec3<f32>(0.9, 0.93, 0.9), b.z > 0.5);
+      // the face: its upper half lighter (the light through the crest), its lower half the shadow under it
+      let u0 = (d - dc) / th;
+      c = c0 * select(0.66, 0.84, u0 < 0.45);
+      let lip = 0.005 + 0.012 * dc + select(0.0, 0.006, mine) + 0.006 * amp;
+      if (d < dc + lip) {
+        if (mine) { c = vec3<f32>(0.97, 0.97, 0.92); }
+        else if (b.z > 0.5) { c = vec3<f32>(0.9, 0.93, 0.9); }
+        else { c = vec3<f32>(0.66, 0.84, 0.84); }
       }
     }
   }
   return c;
 }
 
-// a finger's swell: the water heaped where it touches, and a lighter path up to the steps
+// a finger on the water: the water heaped round it, one crest ringing it on the steps' side, a lighter
+// path up to the steps while it holds (the swells it sends are drawn with the sea's, above)
 fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
   var c = c0;
   let xs = q.x * 7.0;
@@ -171,22 +195,20 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     if (p.z < 0.01) { continue; }
     let dx = abs(xs - p.x);
     let lift = min(p.z, 1.6);
-    // the swell raised under the finger: crests like the sea's, the nearest a flight and more wide, two
-    // shorter ones running in ahead of it to the steps
-    for (var k = 0; k < 3; k = k + 1) {
-      let fk = f32(k);
-      let dk = p.y - fk * (0.045 + 0.03 * p.y);
-      if (dk < 0.0) { break; }
-      let half = (0.9 + 0.25 * lift) * (1.0 - 0.25 * fk);
-      if (dx < half) {
-        let end = sqrt(max(1.0 - sq(max(dx - half * 0.6, 0.0) / (half * 0.4)), 0.0));
-        let th = (0.012 + 0.022 * lift) * end * (0.6 + 0.8 * dk) * (1.0 - 0.3 * fk);
-        let teeth = abs(fract(xs * 3.0 + 0.2 + fk * 0.3) - 0.5) * 0.014 * (0.5 + dk) * end;
-        if (d > dk - teeth && d < dk + th) {
-          c = c * 0.62;
-          if (d < dk + 0.006 + 0.01 * dk) { c = vec3<f32>(0.93, 0.95, 0.9); }
-        }
+    let half = 0.45 + 0.2 * lift;
+    if (dx < half) {
+      let end = sqrt(max(1.0 - sq(dx / half), 0.0));
+      let th = (0.01 + 0.02 * lift) * end * (0.6 + 0.8 * p.y);
+      let dk = p.y - 0.01;
+      // the heap: the water mounded under the finger, the shadow on its far side
+      if (d > dk - th * 0.6 && d < dk + th) {
+        c = c0 * select(0.7, 1.12, d < dk + th * 0.3);
+        if (d < dk - th * 0.6 + 0.006 + 0.008 * p.y) { c = vec3<f32>(0.97, 0.97, 0.92); }
       }
+    }
+    // held: the path the swells run in by, a lighter lane to the steps
+    if (p.w > 0.5 && d < p.y - 0.02 && dx < 0.18 * (0.5 + d)) {
+      c = mix(c, vec3<f32>(0.6, 0.78, 0.8), 0.18);
     }
   }
   return c;

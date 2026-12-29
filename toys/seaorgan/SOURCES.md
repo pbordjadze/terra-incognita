@@ -32,11 +32,19 @@ Wikipedia (https://en.wikipedia.org/wiki/Sea_organ): "The device was made by the
 as part of the project to redesign the new city coast", opened "on 15 April 2005"; "Concealed under these
 steps … is a system of polyethylene tubes and a resonating cavity."
 
+Nino Krvavica, Igor Ružić and Nevenka Ožanić, "Integrated computational model for Sea Organ simulation",
+*Građevinar* 4/2018 (https://hrcak.srce.hr/file/296497, fetched December 29, 2026): "the water movement then
+pushes the air into the acoustical pipe and out through the labium, which finally produces a sound of a
+predefined frequency. The sound is released through special openings into the surrounding area"; "All
+tones correspond to the frequencies ranging from 60 to 250 Hz". This confirms the octaves above (C2 is 65 Hz,
+h is 247 Hz).
+
 Built from it: seven flights, five pipes each, the two chords in that order and those octaves (Helmholtz's
 letters: C is C2, 65.4 Hz; c is C3; h is the German B), the step counts two to eight, the 35 openings in
 the top step's face, the overblowing. Equal temperament is assumed: the paper does not say.
 
-**Invented:** the sizes, speeds and frequency of the swells and the chop, each tube's threshold, the ferry
+**Invented:** how much the openings lift the partials over the fundamentals (a small opening radiates
+higher notes better; the amount, and the band 160 Hz to 1.4 kHz, are the toy's), the sizes, speeds and frequency of the swells and the chop, each tube's threshold, the ferry
 timetable (ferries and their wakes do cross the Zadar channel; how often here is made up), and the finger:
 a finger's push reaches the tubes at once, which no swell does. The town behind is Zadar's skyline drawn
 loosely (the bell tower of St Anastasia's cathedral, the round church of St Donatus, roofs and pines), not
