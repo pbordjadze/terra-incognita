@@ -2,7 +2,7 @@
 //! rules, counting blows, good blows, clashes and bulls that gave up. `cargo test --release -p giraffes
 //! --test sim -- --nocapture` prints them; the test holds that a minute of the bulls alone has good blows
 //! and ends rounds with every rule on, and that no number in the fight goes bad.
-use giraffes::duel::{Duel, Heard, ENOUGH};
+use giraffes::duel::{Duel, Heard, Mind, ENOUGH};
 use toy_kit::seats::Seats;
 
 fn run(on: [bool; 3], seconds: f64) -> (u32, u32, u32, u32) {
@@ -13,7 +13,7 @@ fn run(on: [bool; 3], seconds: f64) -> (u32, u32, u32, u32) {
     let dt = 1.0 / 60.0;
     let mut t = 0.0;
     while t < seconds {
-        d.step([seats.seat(0), seats.seat(1)], dt, t);
+        d.step([seats.seat(0), seats.seat(1)], dt, [Mind::Strong; 2]);
         for h in d.heard.drain(..) {
             match h {
                 Heard::Blow { power, .. } => {

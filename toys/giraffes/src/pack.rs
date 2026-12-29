@@ -2,6 +2,7 @@
 
 use crate::canvas::SLOTS;
 use crate::duel::{BRACE, ENOUGH, HEAVY};
+use crate::game::Game;
 use crate::Giraffes;
 use toy_kit::rounds::{Outcome, Stage};
 use toy_kit::Ctx;
@@ -14,9 +15,10 @@ fn f(x: f64) -> f32 {
     }
 }
 
-pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
+pub fn pack(toy: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
     let mut s = [[0.0f32; 4]; SLOTS];
-    let ppp = g.ppp;
+    let g = &toy.game;
+    let ppp = toy.ppp;
     s[0] = [ctx.width as f32, ctx.height as f32, f(ppp), f(g.t % 1000.0)];
     let (left, code, winner) = match g.stage {
         Stage::Ready => (0.0, 0.0, -1.0),
@@ -28,7 +30,7 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
     s[1] = [left as f32, code, winner, f(g.stood / 1.6)];
     let on = |i: usize| if g.duel.on[i] { 1.0 } else { 0.0 };
     s[2] = [
-        if g.motion { 1.0 } else { 0.0 },
+        if toy.motion { 1.0 } else { 0.0 },
         on(HEAVY),
         on(BRACE),
         f(g.duel.since_blow),
@@ -52,7 +54,7 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
         // front legs spread wide to brace, or stood together
         let spread = if walking {
             0.0
-        } else if g.duel.on[BRACE] {
+        } else if g.duel.braced(i) {
             0.09 + 0.02 * hurt
         } else {
             -0.025
@@ -75,14 +77,14 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
             0.0,
         ];
         let head = seat.to_screen(b.head(&geom));
-        let cue = g.anchors_named()[i * 3].1;
+        let cue = g.thumb(i);
         s[k + 6] = [
             f(head[0] * ppp),
             f(head[1] * ppp),
             f(cue[0] * ppp),
             f(cue[1] * ppp),
         ];
-        marks(&mut s, g, i);
+        marks(&mut s, g, ppp, i);
     }
     for (j, p) in g.duel.puffs.iter().take(6).enumerate() {
         s[26 + j] = [f(p.at[0] * ppp), f(p.at[1] * ppp), f(p.age), f(p.size)];
@@ -93,10 +95,9 @@ pub fn pack(g: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
 
 /// The score's marks: a row of medallions on the grass in front of bull `i`'s front legs, one filled in its
 /// coat's colours for each round it has won; the newest swells as it fills.
-fn marks(s: &mut [[f32; 4]; SLOTS], g: &Giraffes, i: usize) {
+fn marks(s: &mut [[f32; 4]; SLOTS], g: &Game, ppp: f64, i: usize) {
     let seat = g.seats.seat(i);
     let geom = g.duel.geom;
-    let ppp = g.ppp;
     let first = g.m.rules().first_to.clamp(1, 3) as usize;
     let score = g.m.scores().get(i).copied().unwrap_or(0) as usize;
     let r = (0.034 * geom.deep).clamp(8.0, 18.0).min(geom.across * 0.05);

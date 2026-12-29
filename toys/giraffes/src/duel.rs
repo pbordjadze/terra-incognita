@@ -10,6 +10,7 @@
 //! Everything is in each bull's own frame (`toy_kit::seats::Seat`): x across from its player's left, y in
 //! from its player's edge, points. The other bull's neck is brought into it through the two seats.
 
+pub use crate::bull::{Bull, Mind};
 use toy_kit::seats::Seat;
 
 /// The rules that can be switched off (the sheet's switches), in order.
@@ -32,8 +33,23 @@ const GOOD_OMEGA: f64 = 2.3;
 /// The neck's length, in units of the bull's drawing (`enamel.wgsl`'s NECK): Tingatinga's giraffes are
 /// mostly neck.
 pub const NECK: f64 = 0.95;
-/// Seconds without a finger in its half before a bull fights on its own.
-pub const ALONE_S: f64 = 2.0;
+/// The narrowest gap kept between a head's drawing and the board's side (points).
+pub(crate) const MARGIN: f64 = 6.0;
+/// How far the head's drawing reaches behind its ossicones' end (the ear, the skull) and in front of it (the
+/// muzzle), in units of the bull's drawing (`enamel.wgsl`'s `head_of`).
+pub(crate) const HEAD_BACK: f64 = 0.15;
+pub(crate) const HEAD_FORE: f64 = 0.23;
+/// The least aim (radians toward) of a neck swung to strike: a neck springing back upright, or held at
+/// rest, lands no blow.
+pub(crate) const MEANT: f64 = 0.35;
+/// A neck leant this far away (radians) rides a blow, which lands with only `1 - RIDES` of its power.
+const LEANT: f64 = 0.28;
+const RIDES: f64 = 0.75;
+/// A lean dodges for this long after it starts (seconds); held longer, it is a wind-up.
+const DODGE_S: f64 = 0.5;
+/// A neck swinging toward faster than this (radians a second) is not braced: its legs are moving under it
+/// (one leaning back, rearing, keeps them spread).
+const STILL_OM: f64 = 1.1;
 /// How fast a bull walks off, or back in (units of its drawing a second).
 const WALK: f64 = 2.2;
 
@@ -60,15 +76,19 @@ impl Geom {
     pub fn new(size: [f64; 2]) -> Geom {
         let across = finite(size[0], 390.0).max(40.0);
         let deep = finite(size[1], 420.0).max(40.0);
-        // drawn to the seat's depth, held to its width on a wide short seat
+        // drawn to the seat's depth (the necks must reach each other over the middle), held to its width on
+        // a wide short seat
         let unit = (0.8 * deep).min(across);
         let ground = 0.085 * deep;
         let neck = NECK * unit;
+        // the withers far enough in that the head leant well away is still on the board (`move_bull` holds
+        // it there past that)
+        let back = MARGIN + HEAD_BACK * unit + neck * 0.3f64.sin();
         let gap = (0.3 * across).min(0.38 * neck);
         Geom {
             across,
             deep,
-            px: (across - gap) * 0.5,
+            px: ((across - gap) * 0.5).max(back).min(0.5 * across),
             py: ground + 0.30 * unit,
             ground,
             neck,
@@ -84,157 +104,6 @@ fn finite(x: f64, or: f64) -> f64 {
         x
     } else {
         or
-    }
-}
-
-/// What a bull does when no one holds its half.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Plan {
-    /// leaning away to wind up (or to dodge)
-    Lean,
-    /// the swing
-    Swing,
-    /// back to upright, watching
-    Watch,
-}
-
-#[derive(Clone, Debug)]
-pub struct Bull {
-    /// the neck's angle and its speed (radians, radians a second; + toward the other bull)
-    pub th: f64,
-    pub om: f64,
-    /// where it aims its neck
-    pub aim: f64,
-    /// the stagger a blow gives it, across its frame (points) and its speed
-    pub sway: f64,
-    sway_v: f64,
-    /// blows taken this round (a good blow is one)
-    pub hurt: f64,
-    /// walking: how far it has walked off (units of its drawing; 0 home, < 0 walked away), where it is going,
-    /// and its stride's phase
-    pub walk: f64,
-    pub walk_to: f64,
-    pub stride: f64,
-    /// a blow's or a clash's seconds of grace before its head can land again
-    cool: f64,
-    /// the head knocked askew by a blow taken (radians, springing back) and its speed; seconds left dazed
-    /// (its eye shut)
-    pub jolt: f64,
-    jolt_v: f64,
-    pub daze: f64,
-    /// the round won: it stands tall, its neck upright
-    pub tall: bool,
-    /// the last time a finger was in its half (its clock), and the finger steering it
-    pub held_at: f64,
-    pub finger: Option<u64>,
-    plan: Plan,
-    plan_left: f64,
-    /// how many steps of its guitar's run it has swung through (the sound's), and its last step
-    pub step: i32,
-    seed: u32,
-}
-
-impl Bull {
-    fn new(seed: u32) -> Bull {
-        Bull {
-            th: 0.0,
-            om: 0.0,
-            aim: 0.0,
-            sway: 0.0,
-            sway_v: 0.0,
-            hurt: 0.0,
-            walk: 0.0,
-            walk_to: 0.0,
-            stride: 0.0,
-            cool: 0.0,
-            jolt: 0.0,
-            jolt_v: 0.0,
-            daze: 0.0,
-            tall: false,
-            held_at: f64::NEG_INFINITY,
-            finger: None,
-            plan: Plan::Watch,
-            plan_left: 0.5 + (seed % 7) as f64 * 0.1,
-            step: 0,
-            seed,
-        }
-    }
-
-    /// A bull as the toy opens, already fighting: one leaning back to wind up, the other's swing coming in.
-    fn opening(seed: u32, swinging: bool) -> Bull {
-        let mut b = Bull::new(seed);
-        if swinging {
-            (b.th, b.om, b.plan, b.plan_left) = (-0.2, 2.5, Plan::Swing, 0.3);
-        } else {
-            (b.th, b.plan, b.plan_left) = (-0.3, Plan::Lean, 0.5);
-        }
-        b
-    }
-
-    fn rand(&mut self) -> f64 {
-        self.seed ^= self.seed << 13;
-        self.seed ^= self.seed >> 17;
-        self.seed ^= self.seed << 5;
-        self.seed as f64 / u32::MAX as f64
-    }
-
-    /// Whether a person is steering it now.
-    pub fn held(&self, t: f64) -> bool {
-        self.finger.is_some() || t - self.held_at < ALONE_S
-    }
-
-    /// The withers in its own frame (points), staggered and walked.
-    pub fn withers(&self, g: &Geom) -> [f64; 2] {
-        let sag = (self.hurt / ENOUGH).clamp(0.0, 1.0) * 0.025 * g.unit;
-        [g.px + self.sway + self.walk * g.unit, g.py - sag]
-    }
-
-    /// The head (the ossicones' end of the neck) in its own frame.
-    pub fn head(&self, g: &Geom) -> [f64; 2] {
-        let w = self.withers(g);
-        [w[0] + g.neck * self.th.sin(), w[1] + g.neck * self.th.cos()]
-    }
-
-    /// Whether it is out of the fight (walking off, or away).
-    pub fn gone(&self) -> bool {
-        self.walk_to < -0.01 || self.walk < -0.05
-    }
-
-    /// Pressed against the other's neck: when it next thinks, it leans away to part.
-    fn part(&mut self) {
-        if self.plan != Plan::Lean {
-            self.plan = Plan::Lean;
-            self.plan_left = 0.3 + self.rand() * 0.35;
-        }
-    }
-
-    /// Its own aim when no one holds its half: lean away and wind up, swing, watch; and dodge a swing it
-    /// sees coming (`threat`: the other bull's head moving at it, 0..1).
-    fn think(&mut self, dt: f64, threat: f64, dodge: bool) {
-        self.plan_left -= dt;
-        if dodge && threat > 0.55 && self.plan != Plan::Lean && self.rand() < 0.5 * dt * 10.0 {
-            self.plan = Plan::Lean;
-            self.plan_left = 0.35 + self.rand() * 0.4;
-        }
-        if self.plan_left <= 0.0 {
-            let r = self.rand();
-            (self.plan, self.plan_left) = match self.plan {
-                Plan::Watch => (Plan::Lean, 0.45 + r * 0.7),
-                Plan::Lean => (Plan::Swing, 0.38),
-                Plan::Swing => (Plan::Watch, 0.35 + r * 0.9),
-            };
-        }
-        self.aim = match self.plan {
-            Plan::Lean => {
-                if dodge {
-                    BACK * 0.9
-                } else {
-                    0.0
-                }
-            }
-            Plan::Swing => FORE,
-            Plan::Watch => 0.06,
-        };
     }
 }
 
@@ -274,14 +143,25 @@ pub struct Duel {
     /// seconds since the last blow or clash, and its power (the birds start at it)
     pub since_blow: f64,
     pub blow_power: f64,
+    /// steps taken: which bull's head is looked at first alternates, so neither seat strikes first
+    frames: u64,
 }
 
 impl Duel {
     pub fn new(size: [f64; 2]) -> Duel {
+        Duel::seeded(size, 0)
+    }
+
+    /// A duel whose bulls think with their own seeds from `seed` (the tests play many).
+    pub fn seeded(size: [f64; 2], seed: u64) -> Duel {
+        let mix = |k: u64| {
+            let x = (seed ^ k).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            ((x >> 32) as u32) | 1
+        };
         Duel {
             bulls: [
-                Bull::opening(0x9E37_79B9, false),
-                Bull::opening(0x85EB_CA6B, true),
+                Bull::opening(mix(0x9E37_79B9), false),
+                Bull::opening(mix(0x85EB_CA6B), true),
             ],
             geom: Geom::new(size),
             on: [true; 3],
@@ -290,6 +170,7 @@ impl Duel {
             fighting: true,
             since_blow: 9.0,
             blow_power: 0.0,
+            frames: 0,
         }
     }
 
@@ -311,6 +192,10 @@ impl Duel {
     pub fn new_round(&mut self) {
         for b in &mut self.bulls {
             b.hurt = 0.0;
+            b.tired = 0.0;
+            b.spent = false;
+            b.pushed = 0.0;
+            b.over = 0.0;
             b.walk_to = 0.0;
             b.cool = 0.4;
             b.tall = false;
@@ -328,11 +213,10 @@ impl Duel {
     }
 
     /// A finger steering bull `i` at `local` (its own frame).
-    pub fn steer(&mut self, i: usize, local: [f64; 2], t: f64) {
+    pub fn steer(&mut self, i: usize, local: [f64; 2]) {
         let g = self.geom;
         let dodge = self.on[DODGE];
         if let Some(b) = self.bulls.get_mut(i) {
-            b.held_at = t;
             if !local[0].is_finite() {
                 return;
             }
@@ -341,17 +225,36 @@ impl Duel {
         }
     }
 
-    pub fn step(&mut self, seats: [&Seat; 2], dt: f64, t: f64) {
+    /// Whether bull `i` is braced: the rule on, and its neck still enough that its front legs are spread
+    /// (a bull mid-swing is caught with its legs moving).
+    pub fn braced(&self, i: usize) -> bool {
+        self.on[BRACE]
+            && self
+                .bulls
+                .get(i)
+                .is_some_and(|b| b.om < STILL_OM && b.over <= 0.0 && !b.gone())
+    }
+
+    pub fn step(&mut self, seats: [&Seat; 2], dt: f64, minds: [Mind; 2]) {
         let dt = finite(dt, 0.0).clamp(0.0, 0.05);
         if dt <= 0.0 {
             return;
         }
-        for i in 0..2 {
+        self.frames = self.frames.wrapping_add(1);
+        for (i, mind) in minds.into_iter().enumerate() {
             let threat = self.threat(seats, i);
-            let alone = !self.bulls[i].held(t);
+            let open = self.bulls[1 - i].spent;
             let dodge = self.on[DODGE];
-            if alone && !self.bulls[i].tall {
-                self.bulls[i].think(dt, threat, dodge);
+            let b = &mut self.bulls[i];
+            match mind {
+                _ if b.tall => {}
+                Mind::Person => {
+                    // a lifted thumb leaves the neck to settle upright, watching
+                    if b.finger.is_none() {
+                        b.aim += (0.06 - b.aim) * (3.0 * dt).min(1.0);
+                    }
+                }
+                Mind::Strong | Mind::Weak => b.think(dt, (threat, open), dodge, mind == Mind::Weak),
             }
             self.move_bull(i, dt);
         }
@@ -386,6 +289,14 @@ impl Duel {
             58.0 / skull.max(0.3).sqrt(),
             7.5 / skull.max(0.3).powf(0.25),
         );
+        b.tire(dt);
+        let aim = if b.spent {
+            aim.min(-0.05)
+        } else if b.over > 0.0 {
+            FORE
+        } else {
+            aim
+        };
         let droop = if b.tall {
             0.0
         } else {
@@ -401,6 +312,10 @@ impl Duel {
             b.th = FORE + 0.12;
             b.om = b.om.min(0.0) * 0.3;
         }
+        if !gone {
+            b.keep_on_board(&g);
+        }
+        b.over = (b.over - dt).max(0.0);
         // the stagger springs back; braced legs take it sooner
         let (ks, cs) = if brace { (60.0, 11.0) } else { (22.0, 5.0) };
         b.sway_v += (-ks * b.sway - cs * b.sway_v) * dt;
@@ -455,7 +370,8 @@ impl Duel {
         if self.clash(seats) {
             return;
         }
-        for i in 0..2 {
+        let first = (self.frames % 2) as usize;
+        for i in [first, 1 - first] {
             if !(self.bulls[i].gone() || self.bulls[1 - i].gone()) {
                 self.against(seats, i);
             }
@@ -504,13 +420,19 @@ impl Duel {
             return;
         }
         let om = self.bulls[i].om;
-        if self.bulls[i].cool <= 0.0 && om > 0.9 {
+        // a blow is meant: the neck driven at the other's (its aim well over), not one springing back
+        // upright after a blow of its own taken
+        let meant = self.bulls[i].aim >= MEANT;
+        if self.bulls[i].cool <= 0.0 && om > 0.9 && meant {
             self.blow(seats, i, om, head, along);
         } else if om > 0.0 {
             // pressing, not striking: the necks lean on each other, and a bull left to itself parts to
             // wind up again ("slamming, parting, clinging, pushing")
             let b = &mut self.bulls[i];
             b.om = -0.3 * om;
+            if b.aim > b.th {
+                b.pushed += 1.0 / 60.0;
+            }
             b.part();
         }
         // back to this bull's side of the other's neck
@@ -527,8 +449,16 @@ impl Duel {
 
     fn blow(&mut self, seats: [&Seat; 2], i: usize, om: f64, head: [f64; 2], along: f64) {
         let j = 1 - i;
-        let power = self.power(om);
-        let brace = self.on[BRACE];
+        // a neck leaning away just in time (meaning to, not knocked back) rides the blow: it lands glancing,
+        // the further leant the less; one held leaning, wound up to swing, is open to it
+        let o = &self.bulls[j];
+        let lean = if self.on[DODGE] && o.aim < -0.1 && o.leant < DODGE_S {
+            (-self.bulls[j].th / LEANT).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let power = self.power(om) * (1.0 - RIDES * lean);
+        let brace = self.braced(j);
         let g = self.geom;
         // a good blow is one of the three; a weak one a part; unbraced legs give way to more
         let hurt_by = power.min(1.0) * if brace { 1.0 } else { 1.6 };

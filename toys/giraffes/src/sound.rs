@@ -47,9 +47,8 @@ pub enum Cue {
 struct Shared {
     cues: [Cue; EVENTS],
     written: u32,
-    /// how busy the fight is (0..1), and whether a round is being played
-    busy: f32,
-    playing: bool,
+    /// how loud the vamp plays (0 rests the band)
+    band: f32,
 }
 
 #[derive(Clone, Default)]
@@ -63,14 +62,13 @@ impl Sound {
             s.written = s.written.wrapping_add(1);
         }
     }
-    pub fn set(&self, busy: f32, playing: bool) {
+    pub fn set(&self, band: f32) {
         if let Ok(mut s) = self.0.lock() {
-            s.busy = if busy.is_finite() {
-                busy.clamp(0.0, 1.0)
+            s.band = if band.is_finite() {
+                band.clamp(0.0, 1.0)
             } else {
                 0.0
             };
-            s.playing = playing;
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
@@ -154,8 +152,7 @@ struct Band {
     /// the vamp's clock (beats) and how loud it is
     beat: f32,
     vamp: f32,
-    busy: f32,
-    playing: bool,
+    band: f32,
     /// the tape: its band, its hiss, the amplifier's edge
     hp: OnePole,
     lp: OnePole,
@@ -193,8 +190,7 @@ impl Band {
             fanfare_wait: 0.0,
             beat: 0.0,
             vamp: 0.0,
-            busy: 0.0,
-            playing: false,
+            band: 0.0,
             hp: OnePole::default(),
             lp: OnePole::default(),
             lp2: OnePole::default(),
@@ -205,10 +201,9 @@ impl Band {
         let Ok(s) = self.shared.try_lock() else {
             return;
         };
-        let (busy, playing, written, cues) = (s.busy, s.playing, s.written, s.cues);
+        let (band, written, cues) = (s.band, s.written, s.cues);
         drop(s);
-        self.busy = busy;
-        self.playing = playing;
+        self.band = band;
         let behind = written.wrapping_sub(self.heard).min(EVENTS as u32);
         let from = written.wrapping_sub(behind);
         for k in 0..behind {
@@ -282,12 +277,10 @@ impl Band {
         let sr = self.rate;
         let dt = 1.0 / sr;
         // the vamp: off-beat chops, the chord changing each bar, louder as the fight is busier
-        let aim = if self.playing {
-            0.35 + 0.65 * self.busy
-        } else {
-            0.25 + 0.4 * self.busy
-        };
-        self.vamp += (aim - self.vamp) * 0.5 * dt;
+        // it swells in slowly and stops within a beat, so the rests between rounds are heard
+        let aim = self.band;
+        let rate = if aim < self.vamp { 6.0 } else { 0.5 };
+        self.vamp += (aim - self.vamp) * rate * dt;
         let before = self.beat;
         self.beat += BEAT_HZ * dt;
         if self.beat >= 8.0 {
