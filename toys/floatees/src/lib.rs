@@ -150,8 +150,8 @@ impl Floatees {
         false
     }
 
-    /// The keeper's calendar, for a phone that isn't the keeper: run to it (from the start again if it is
-    /// behind), or nudge the pace when it is near.
+    /// The keeper's calendar, for a phone that isn't the keeper: run to it (from the storm again if this
+    /// phone is on another cycle or far ahead), wait while it is a little ahead, or nudge the pace when near.
     fn follow(&mut self) -> f64 {
         let Some((c, t)) = self.world.sync else {
             return 1.0;
@@ -160,8 +160,13 @@ impl Floatees {
             return 1.0;
         }
         let ahead = t - self.spill.day();
-        if c != self.spill.cycle || ahead < -3.0 {
+        // (far ahead of the keeper, or on another cycle: the storm again, and run on to where it is; a little
+        // ahead, as a phone that warmed sooner is: wait for it, the sea still)
+        if c != self.spill.cycle || ahead < -120.0 {
             self.spill.restart(c);
+        }
+        if ahead < -3.0 && c == self.spill.cycle && self.spill.day() > t {
+            return 0.0;
         }
         if ahead > 3.0 || c != self.spill.cycle {
             self.run_to(t, 8);
