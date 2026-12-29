@@ -6,6 +6,9 @@
 //!     its square root: haul it in and it creaks higher), louder the more the bridge moves; hauling on a
 //!     cable makes it creak at once
 //!   the wind in the gorge, rising and whistling higher with its speed, so a gust is heard coming
+//!   a cable near parting: fibres popping in the braid, faster and louder the nearer it is, and its creak
+//!     drawn out into a groan
+//!   a gust on its way: the rush of it coming up the gorge from the right, swelling until it arrives
 //!   the river far below, a steady low roar thinned by the height
 //!   his steps on the mat; a cable parting, a crack and the whip of its ends; the bundle's fall, the air
 //!     past it, and a small splash long after; a quena's phrase when a crossing is made, and a slower,
@@ -28,6 +31,10 @@ pub struct Ears {
     /// how fast the bridge moves (m/s, the deck's), and a haul being made (0..1)
     pub motion: Ear,
     pub haul: Ear,
+    /// how near the cables are to parting (0 an ordinary pull, 1 about to part), and a gust coming up the
+    /// gorge (0 none, 1 strong and about to arrive)
+    pub strain: Ear,
+    pub coming: Ear,
     /// events: a step (its weight), a cable parting, the bundle going over, its splash, a crossing made,
     /// a crossing lost
     pub step: Ear,
@@ -105,6 +112,12 @@ struct Voice {
     on: Glide,
     motion: Glide,
     haul: Glide,
+    strain: Glide,
+    coming: Glide,
+    pop_next: f32,
+    pop_t: f32,
+    pop_bp: Svf,
+    coming_bp: Svf,
 }
 
 impl Voice {
@@ -135,6 +148,12 @@ impl Voice {
             on: Glide { v: 1.0 },
             motion: Glide::default(),
             haul: Glide::default(),
+            strain: Glide::default(),
+            coming: Glide::default(),
+            pop_next: 0.0,
+            pop_t: 9.0,
+            pop_bp: Svf::default(),
+            coming_bp: Svf::default(),
         }
     }
 
@@ -200,7 +219,8 @@ impl Voice {
             160.0 * (rail / 2.0).sqrt(),
         ];
         // slips come faster the more the fibres move against each other
-        let rate = (motion * 18.0 + haul * 60.0).min(90.0);
+        let pull = self.strain.v;
+        let rate = (motion * 18.0 + haul * 60.0 + pull * 50.0).min(110.0);
         let (mut l, mut r) = (0.0, 0.0);
         for (k, c) in self.creaks.iter_mut().enumerate() {
             let hz = c.hz.to(tones[k].clamp(40.0, 900.0), Glide::rate(0.05, sr));
@@ -212,12 +232,46 @@ impl Voice {
             }
             let a = c.res[0].tick(x, hz, 0.04, sr).band;
             let b = c.res[1].tick(x, hz * 2.31, 0.08, sr).band;
-            let y = (a + 0.5 * b) * (0.25 + 0.5 * (motion * 2.0 + haul).min(1.0));
+            let y = (a + 0.5 * b) * (0.25 + 0.5 * (motion * 2.0 + haul + pull).min(1.4));
             let (pl, pr) = pan(c.pan);
             l += y * pl;
             r += y * pr;
         }
         (l * 0.35, r * 0.35)
+    }
+
+    /// A cable near parting: single fibres giving in the braid, a dry tick each, coming faster the nearer
+    /// it is (none at an ordinary pull).
+    fn pops(&mut self, sr: f32) -> f32 {
+        let k = self
+            .strain
+            .to(self.e.strain.get().clamp(0.0, 1.0), Glide::rate(0.05, sr));
+        let rate = 45.0 * k * k;
+        self.pop_next -= 1.0 / sr;
+        if rate > 0.3 && self.pop_next <= 0.0 {
+            self.pop_t = 0.0;
+            self.pop_next = (0.2 + self.n.uniform() * 1.6) / rate;
+        }
+        let mut x = 0.0;
+        if self.pop_t < 0.02 {
+            x = self.n.white() * fall(self.pop_t, 0.003);
+            self.pop_t += 1.0 / sr;
+        }
+        let y = self.pop_bp.tick(x, 2400.0, 0.5, sr).band;
+        y * (0.4 + 0.8 * k)
+    }
+
+    /// A gust coming up the gorge: a rush from the right that swells as it nears.
+    fn coming(&mut self, sr: f32) -> f32 {
+        let c = self
+            .coming
+            .to(self.e.coming.get().clamp(0.0, 1.0), Glide::rate(0.2, sr));
+        if c < 1e-4 {
+            return 0.0;
+        }
+        let w = self.n.white();
+        let y = self.coming_bp.tick(w, 500.0 + 500.0 * c, 0.5, sr).band;
+        y * c * c * 0.22
     }
 
     fn hits(&mut self, sr: f32) -> f32 {
@@ -291,7 +345,11 @@ impl Synth for Voice {
                 .to(self.e.on.get().clamp(0.0, 1.0), Glide::rate(0.1, sr));
             let wind = self.wind(sr);
             let river = self.river(sr) * 0.3;
-            let (cl, cr) = self.creaks(sr);
+            let (mut cl, mut cr) = self.creaks(sr);
+            let pops = self.pops(sr);
+            let coming = self.coming(sr);
+            cl += pops * 0.6 + coming * 0.3;
+            cr += pops * 0.6 + coming * 1.2;
             let hits = self.hits(sr);
             let q = self.quena(sr);
             let mono = wind + river + hits + q;

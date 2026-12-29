@@ -42,9 +42,15 @@ struct GO {
   let mat = i.m.x;
   let mk = marks(i.w * 0.8, mat, i.m.y, 0.0);
   n = normalize(n + vec3<f32>(mk.x, mk.y, 0.0) * 0.45);
+  // the thumbs that smoothed the clay over the frame: their presses on the plane the surface mostly faces
+  var pl = i.w.xz;
+  if (abs(wn.x) > 0.6) { pl = i.w.zy; } else if (abs(wn.z) > 0.6) { pl = i.w.xy; }
+  let near = clamp(1.0 - i.z / 45.0, 0.0, 1.0);
+  let th = thumbs(pl * 1.4, i.m.y) * near;
+  n = normalize(n + vec3<f32>(th.x, th.y, 0.0) * 0.45);
   // the clay's colours are mixed by hand and never quite even: streaks of the tones it was kneaded from
   let streak = noise3(i.w * vec3<f32>(0.25, 0.9, 0.25)) - 0.5;
-  let c = i.c * (1.0 + 0.16 * streak);
+  let c = i.c * (1.0 + 0.16 * streak) * (1.0 - 0.2 * th.z);
   o.color = vec4<f32>(shade(n, c, mat, i.w, 1.0, 0.0), 1.0);
   o.info = info_of(o.depth, 0.0);
   return o;
