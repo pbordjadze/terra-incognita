@@ -1,0 +1,257 @@
+//! What the block shows at one print: every cap where the table says it is (on its square, carried, sliding,
+//! hopping, flying to a pile, stacked), the marks a person needs, the piles, the bottles and the turn.
+
+use crate::game::board::Side;
+use crate::game::Position;
+use crate::layout::Layout;
+use crate::print::{Cutter, Face};
+use crate::table::{Table, Who};
+
+fn face(side: Side) -> Face {
+    match side {
+        Side::Black => Face::Up,
+        Side::White => Face::Down,
+    }
+}
+
+fn lerp(a: [f64; 2], b: [f64; 2], f: f64) -> [f64; 2] {
+    [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
+}
+
+/// An arc through the air from `a` to `b`: how far along, and how high.
+fn toss(a: [f64; 2], b: [f64; 2], f: f64) -> ([f64; 2], f64) {
+    let e = f * f * (3.0 - 2.0 * f);
+    (lerp(a, b, e), (std::f64::consts::PI * f).sin() * 0.8)
+}
+
+/// Cuts the whole scene at `t`.
+pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
+    let lay = c.lay;
+    let shown = tb.showing.as_ref();
+    let pos: Position = shown.map(|s| s.before).unwrap_or(tb.game.pos);
+    let mut piles = tb.piles;
+    if let Some(s) = shown {
+        if s.crown_from.is_some() && s.crown_at(t) > 0.0 {
+            piles[1 - s.side.index()] = piles[1 - s.side.index()].saturating_sub(1);
+        }
+    }
+    // the piles: each side's taken caps, the other side's colour
+    for side in [Side::White, Side::Black] {
+        for k in 0..piles[side.index()] {
+            let at = lay.pile(side, k);
+            c.cap(
+                at,
+                face(side.other()),
+                0.0,
+                900 + k as u64 * 2 + side.index() as u64,
+                1,
+            );
+        }
+    }
+    bottles(tb, c, print);
+    turn(tb, c, t);
+    // the caps on the board
+    let moving_from = shown.map(|s| s.mv.from());
+    let held = tb.hold.as_ref();
+    let held_from = held.map(|h| h.chosen[0] as usize);
+    let back_to = tb.back.map(|b| b.to);
+    let won = tb.game.end.and_then(|e| match e {
+        crate::game::End::Won(s) => Some(s),
+        _ => None,
+    });
+    let since = tb.ended_for(t);
+    for s in 0..32 {
+        let Some(side) = pos.side_at(s) else {
+            continue;
+        };
+        if Some(s) == moving_from || Some(s) == held_from || Some(s) == back_to {
+            continue;
+        }
+        if shown.is_some_and(|sh| sh.order.contains(&s)) {
+            continue;
+        }
+        let stack = if pos.is_king(s) { 2 } else { 1 };
+        // the winner's caps hop for joy, a wave along the board
+        let lift = match won {
+            Some(w) if w == side && since < 3.5 => {
+                let ph = since * 5.0 - Layout::square_b(s)[0] * 0.5;
+                (ph.sin().max(0.0) * 0.5) * (1.0 - since / 3.5)
+            }
+            _ => 0.0,
+        };
+        c.cap(Layout::square_b(s), face(side), lift, s as u64, stack);
+    }
+    if let Some(sh) = shown {
+        moving(tb, sh, c, t);
+    }
+    if let Some(b) = tb.back {
+        let f = ((t - b.t0) / 0.22).clamp(0.0, 1.0);
+        let from = lay.board(b.from);
+        if let Some(side) = pos.side_at(b.to) {
+            let stack = if pos.is_king(b.to) { 2 } else { 1 };
+            c.cap(
+                lerp(from, Layout::square_b(b.to), f * f * (3.0 - 2.0 * f)),
+                face(side),
+                0.4 * (1.0 - f),
+                b.to as u64,
+                stack,
+            );
+        }
+    }
+    marks(tb, c, &pos, print);
+    if let Some(h) = held {
+        let from = h.chosen[0] as usize;
+        if let Some(side) = pos.side_at(from) {
+            let stack = if pos.is_king(from) { 2 } else { 1 };
+            let here = *h.chosen.last().unwrap_or(&0) as usize;
+            let (at, lift) = if h.waiting {
+                (Layout::square_b(here), 0.5)
+            } else {
+                // carried a little above the finger, so the finger doesn't hide it
+                let b = lay.board(h.at);
+                ([b[0], b[1] - 0.25 * flip(&lay, side)], 1.0)
+            };
+            c.cap(at, face(side), lift, from as u64, stack);
+        }
+    }
+}
+
+/// +1 if this side's player sits past row 7 in the board's frame (White), -1 for Black.
+fn flip(_lay: &Layout, side: Side) -> f64 {
+    match side {
+        Side::White => 1.0,
+        Side::Black => -1.0,
+    }
+}
+
+fn moving(tb: &Table, sh: &crate::table::Showing, c: &mut Cutter, t: f64) {
+    let lay = c.lay;
+    let side = sh.side;
+    let other = side.other();
+    // the taken caps, standing until the cap has landed, then tossed to the pile
+    let mut slot = sh.pile_from[0];
+    for (i, &s) in sh.order.iter().enumerate() {
+        let king = sh.before.is_king(s);
+        let f = sh.sweep_at(i, t);
+        for k in 0..(1 + usize::from(king)) {
+            let to = lay.pile(side, slot + k);
+            if f <= 0.0 {
+                if k == 0 {
+                    c.cap(
+                        Layout::square_b(s),
+                        face(other),
+                        0.0,
+                        s as u64,
+                        1 + usize::from(king),
+                    );
+                }
+            } else {
+                let (at, lift) = toss(Layout::square_b(s), to, f);
+                c.cap(
+                    at,
+                    face(other),
+                    lift,
+                    900 + (slot + k) as u64 * 2 + side.index() as u64,
+                    1,
+                );
+            }
+        }
+        slot += 1 + usize::from(king);
+    }
+    let (at, lift) = sh.cap_at(t);
+    let was_king = sh.before.is_king(sh.mv.from());
+    let crowned = sh.mv.crowns && sh.crown_at(t) >= 1.0;
+    let stack = if was_king || crowned { 2 } else { 1 };
+    c.cap(at, face(side), lift, sh.mv.to() as u64, stack);
+    // the crown: a cap of its own colour, from the other side's pile (or the box beside the board)
+    if sh.mv.crowns {
+        let f = sh.crown_at(t);
+        if f > 0.0 && f < 1.0 {
+            let from = match sh.crown_from {
+                Some(k) => lay.pile(other, k),
+                None => [-5.2 * flip(&lay, side), 4.6 * flip(&lay, side)],
+            };
+            let (p, l) = toss(from, at, f);
+            c.cap(p, face(side), l, 77, 1);
+        }
+    }
+    let _ = tb;
+}
+
+fn marks(tb: &Table, c: &mut Cutter, pos: &Position, print: i64) {
+    let _ = print;
+    if let Some(h) = &tb.hold {
+        let n = h.chosen.len();
+        let mut done = 0u32;
+        for m in tb.going_on(&h.chosen) {
+            for (k, &s) in m.stops()[n..].iter().enumerate() {
+                // the next landing, and where the jump ends
+                if (k == 0 || n + k == m.len as usize - 1) && done & (1 << s) == 0 {
+                    done |= 1 << s;
+                    c.may_go(s as usize, s as u64 + 300);
+                }
+            }
+        }
+        // a half-made jump: what it has taken so far, crossed out
+        if n > 1 {
+            if let Some(m) = tb.going_on(&h.chosen).next() {
+                let order = crate::table::taken_order(pos, m);
+                let hops = n - 1;
+                for &s in order.iter().take(hops) {
+                    c.crossed(s);
+                }
+            }
+        }
+        return;
+    }
+    let side = pos.to_move;
+    if tb.showing.is_none() && tb.may_move(side) {
+        let mut done = 0u32;
+        for m in tb.game.legal() {
+            if done & (1 << m.from()) == 0 {
+                done |= 1 << m.from();
+                c.movable(m.from());
+            }
+        }
+    }
+}
+
+fn bottles(tb: &Table, c: &mut Cutter, print: i64) {
+    let _ = print;
+    let lay = c.lay;
+    for side in [Side::White, Side::Black] {
+        if tb.who[side.index()] != Who::Toy {
+            continue;
+        }
+        let at = lay.bottles(side);
+        let up = flip(&lay, side);
+        let n = tb.strength.index() + 1;
+        for k in 0..n {
+            let dx = (k as f64 - (n as f64 - 1.0) * 0.5) * 0.62 * up;
+            c.bottle(
+                [at[0] + dx, at[1]],
+                up,
+                k as u64 + 40 + side.index() as u64 * 7,
+            );
+        }
+    }
+}
+
+fn turn(tb: &Table, c: &mut Cutter, t: f64) {
+    if tb.game.end.is_some() {
+        return;
+    }
+    let side = tb
+        .showing
+        .as_ref()
+        .map(|s| s.side.other())
+        .unwrap_or(tb.game.pos.to_move);
+    let fill = if tb.showing.is_some() {
+        0.0
+    } else {
+        ((t - tb.turn_began()) / 0.4).clamp(0.0, 1.0)
+    };
+    if fill > 0.0 {
+        c.turn(flip(&c.lay, side), 11, fill);
+    }
+}

@@ -1,0 +1,295 @@
+//! The block: what is cut for each print. Hale Woodruff cut his Atlanta prints in linoleum and printed them in
+//! black: what the gouge clears prints as paper, what it leaves stands up, takes the ink and prints. Here the
+//! board, its frame and the table's grain are cut by the press's own shader (`press.wgsl`, the same block
+//! every print); the caps, the marks, the piles and the bottles are cut here, again for every print, into a
+//! sheet the press reads: red where the gouge cleared, green where the surface stands to take ink, blue where
+//! it is cut in fine parallel lines (a shadow, as a cutter hatches one).
+//!
+//! Every cut that a hand would make a little differently is seeded by what it belongs to (the cap's square,
+//! the bottle's place), so a cap keeps its own nicks print after print and only what moves is cut anew.
+
+use crate::layout::Layout;
+use std::f32::consts::TAU;
+use toy_kit::paint::Painter;
+
+/// What the gouge did: cleared it (paper), left it (ink), or lined it (a hatched tone).
+const CUT: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const INK: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+const LINED: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+
+/// A cap's radius, squares.
+pub const CAP: f64 = 0.39;
+
+/// Which face a cap shows: Black's caps face up (the crown's top, inked), White's face down (the cork
+/// liner, cleared to the paper with its rim left standing).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Face {
+    Up,
+    Down,
+}
+
+/// A small seeded hand: the same seed, the same nicks.
+#[derive(Clone, Copy)]
+pub struct Hand(u64);
+
+impl Hand {
+    pub fn new(seed: u64) -> Hand {
+        Hand(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xD1B5_4A32_D192_ED03)
+    }
+    /// -1 to 1.
+    pub fn signed(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        ((self.0 >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
+    }
+}
+
+/// The cutter: a painter and where the board lies on the sheet.
+pub struct Cutter<'a> {
+    pub p: &'a mut Painter,
+    pub lay: Layout,
+    /// Pixels a point.
+    pub ppp: f64,
+}
+
+impl Cutter<'_> {
+    /// A point in the board's frame (squares) on the sheet (pixels).
+    pub fn px(&self, b: [f64; 2]) -> [f32; 2] {
+        let s = self.lay.screen(b);
+        [(s[0] * self.ppp) as f32, (s[1] * self.ppp) as f32]
+    }
+    /// Squares to pixels.
+    pub fn len(&self, x: f64) -> f32 {
+        (x * self.lay.sq * self.ppp) as f32
+    }
+    fn soft(&self) -> f32 {
+        (0.7 * self.ppp) as f32
+    }
+
+    fn disc(&mut self, c: [f64; 2], r: f64, what: [f32; 4]) {
+        let (c, r, s) = (self.px(c), self.len(r), self.soft());
+        self.p.disc(c, r, s, what);
+    }
+    fn ring(&mut self, c: [f64; 2], r: f64, w: f64, what: [f32; 4]) {
+        let (c, r, w, s) = (self.px(c), self.len(r), self.len(w), self.soft());
+        self.p.ring(c, r, w, s, what);
+    }
+    fn line(&mut self, a: [f64; 2], b: [f64; 2], w: f64, what: [f32; 4]) {
+        let (a, b, w, s) = (self.px(a), self.px(b), self.len(w), self.soft());
+        self.p.line(a, b, w, s, what);
+    }
+
+    /// A cap at `c` (board frame), its face, how high it is held (0 to 1), `seed` its own nicks; `stack`
+    /// two for a king (a second cap on the first).
+    pub fn cap(&mut self, c: [f64; 2], face: Face, lift: f64, seed: u64, stack: usize) {
+        let lift = lift.clamp(0.0, 1.0);
+        // the shadow it throws while held: a hatched crescent where it will land
+        if lift > 0.02 {
+            let off = 0.06 + 0.16 * lift;
+            self.disc(
+                [c[0] + off * 0.7, c[1] + off],
+                CAP * (1.0 + 0.04 * lift),
+                LINED,
+            );
+        }
+        let up = 0.07 * lift;
+        let grow = 1.0 + 0.12 * lift;
+        let top = [c[0] - up, c[1] - up * 1.3];
+        if stack >= 2 {
+            // the lower cap shows below the upper, a rim's thickness down
+            let low = [top[0] + 0.05, top[1] + 0.1];
+            self.one(low, face, grow, seed ^ 0xABCD);
+        }
+        let t = if stack >= 2 {
+            [top[0] - 0.03, top[1] - 0.08]
+        } else {
+            top
+        };
+        self.one(t, face, grow, seed);
+    }
+
+    fn one(&mut self, c: [f64; 2], face: Face, grow: f64, seed: u64) {
+        let mut h = Hand::new(seed);
+        let r = CAP * grow;
+        // the cutter clears round each cap first, so it stands clear of the hatching
+        self.disc(c, r + 0.06 + 0.01 * h.signed() as f64, CUT);
+        // the crown's 21 flutes round the rim
+        let flutes = 21;
+        let turn = h.signed() as f64 * 0.3;
+        match face {
+            Face::Up => {
+                self.disc(c, r, INK);
+                // the rim's flutes: short cuts, each a slightly different length
+                for k in 0..flutes {
+                    let a = turn + k as f64 / flutes as f64 * TAU as f64;
+                    let (s, co) = a.sin_cos();
+                    let l = 0.05 + 0.02 * h.signed() as f64;
+                    let o = r * 0.99;
+                    self.line(
+                        [c[0] + co * o, c[1] + s * o],
+                        [c[0] + co * (o - l), c[1] + s * (o - l)],
+                        0.01,
+                        CUT,
+                    );
+                }
+                // where the crimp turns over to the flat top: a cut ring, broken where the gouge slipped
+                self.ring(c, r * 0.72, 0.022, CUT);
+                for k in 0..3 {
+                    let a = turn * 3.0 + k as f64 * 2.1 + h.signed() as f64 * 0.4;
+                    let (s, co) = a.sin_cos();
+                    self.disc([c[0] + co * r * 0.7, c[1] + s * r * 0.7], 0.03, INK);
+                }
+                // the maker's mark on the top: a five-pointed star cut in five strokes
+                for k in 0..5 {
+                    let a = turn + k as f64 * TAU as f64 / 5.0 - std::f64::consts::FRAC_PI_2;
+                    let (s, co) = a.sin_cos();
+                    let l = r * (0.3 + 0.04 * h.signed() as f64);
+                    self.line(c, [c[0] + co * l, c[1] + s * l], 0.016, CUT);
+                }
+                // a gleam: one curved cut on the shoulder
+                let g0 = -2.3 + h.signed() as f64 * 0.15;
+                for k in 0..4 {
+                    let a = g0 + k as f64 * 0.16;
+                    let b = a + 0.16;
+                    self.line(
+                        [c[0] + a.cos() * r * 0.82, c[1] + a.sin() * r * 0.82],
+                        [c[0] + b.cos() * r * 0.82, c[1] + b.sin() * r * 0.82],
+                        0.02,
+                        CUT,
+                    );
+                }
+            }
+            Face::Down => {
+                // cleared to the paper inside a standing rim
+                self.disc(c, r, INK);
+                self.disc(c, r * 0.86, CUT);
+                // the flutes left standing as short ticks inside the rim
+                for k in 0..flutes {
+                    let a = turn + (k as f64 + 0.5) / flutes as f64 * TAU as f64;
+                    let (s, co) = a.sin_cos();
+                    let l = 0.05 + 0.02 * h.signed() as f64;
+                    let o = r * 0.86;
+                    self.line(
+                        [c[0] + co * o, c[1] + s * o],
+                        [c[0] + co * (o - l), c[1] + s * (o - l)],
+                        0.013,
+                        INK,
+                    );
+                }
+                // the cork liner's edge, and its grain left in specks
+                self.ring(c, r * 0.58, 0.024, INK);
+                for _ in 0..5 {
+                    let a = h.signed() as f64 * 3.14;
+                    let d = r * 0.4 * (0.2 + 0.8 * h.signed().abs() as f64);
+                    self.disc(
+                        [c[0] + a.cos() * d, c[1] + a.sin() * d],
+                        0.012 + 0.008 * h.signed().abs() as f64,
+                        INK,
+                    );
+                }
+            }
+        }
+    }
+
+    /// A mark on a square a lifted cap may go to: a ring cleared in the hatching.
+    pub fn may_go(&mut self, s: usize, seed: u64) {
+        let c = Layout::square_b(s);
+        let mut h = Hand::new(seed);
+        self.disc(c, 0.21, INK);
+        self.ring(c, 0.15 + 0.01 * h.signed() as f64, 0.06, CUT);
+    }
+
+    /// A cap that may be moved now: a thin ring cut round it.
+    pub fn movable(&mut self, s: usize) {
+        let c = Layout::square_b(s);
+        self.ring(c, CAP + 0.055, 0.03, CUT);
+    }
+
+    /// A cap a half-made jump has taken: two cuts across it.
+    pub fn crossed(&mut self, s: usize) {
+        let c = Layout::square_b(s);
+        let d = CAP * 0.7;
+        self.line([c[0] - d, c[1] - d], [c[0] + d, c[1] + d], 0.045, CUT);
+        self.line([c[0] - d, c[1] + d], [c[0] + d, c[1] - d], 0.045, CUT);
+    }
+
+    /// A soda bottle standing at `c` (board frame), upright for a player whose "up" is `up` (+1 White's, -1
+    /// Black's), `seed` its own cuts. On the inked table it is cut out white, as a cutter shows a thing in
+    /// light against the dark: the glass cleared, its outline and the label's lines left standing.
+    pub fn bottle(&mut self, c: [f64; 2], up: f64, seed: u64) {
+        let mut h = Hand::new(seed);
+        let tall = 1.5;
+        let w = 0.24;
+        let base = [c[0], c[1] + up * tall * 0.5];
+        let shoulder = [c[0], c[1] - up * tall * 0.05];
+        let neck = [c[0], c[1] - up * tall * 0.45];
+        // cleared round it first, a little wider, then the glass itself cleared inside a standing outline
+        self.line(base, shoulder, w + 0.07, CUT);
+        self.line(shoulder, neck, w * 0.48 + 0.07, CUT);
+        self.line(base, shoulder, w + 0.02, INK);
+        self.line(shoulder, neck, w * 0.48 + 0.02, INK);
+        self.line(base, shoulder, w - 0.02, CUT);
+        self.line(shoulder, neck, w * 0.48 - 0.02, CUT);
+        // the cap on it, inked, its crimp cut
+        let top = [neck[0], neck[1] - up * 0.04];
+        self.disc(top, w * 0.62, INK);
+        self.line(
+            [top[0] - w * 0.5, top[1]],
+            [top[0] + w * 0.5, top[1]],
+            0.008,
+            CUT,
+        );
+        // the soda inside, up to the shoulder: cut in lines
+        let fill = [
+            c[0],
+            c[1] - up * tall * (0.02 + 0.04 * h.signed().abs() as f64),
+        ];
+        self.line([base[0], base[1] - up * 0.06], fill, w - 0.05, LINED);
+        // the glass's gleam: one long line left standing down the body
+        let x = -0.09 + 0.015 * h.signed() as f64;
+        self.line(
+            [base[0] + x, base[1] - up * 0.14],
+            [shoulder[0] + x, shoulder[1] + up * 0.05],
+            0.016,
+            CUT,
+        );
+        // the paper label: a band of ink with two lines cut in it
+        let l0 = c[1] + up * tall * 0.15;
+        self.line([c[0] - w * 0.7, l0], [c[0] + w * 0.7, l0], 0.08, INK);
+        self.line(
+            [c[0] - w * 0.55, l0 - up * 0.02],
+            [c[0] + w * 0.55, l0 - up * 0.02],
+            0.008,
+            CUT,
+        );
+        self.line(
+            [c[0] - w * 0.55, l0 + up * 0.025],
+            [c[0] + w * 0.35, l0 + up * 0.025],
+            0.008,
+            CUT,
+        );
+    }
+
+    /// The turn: a row of short teeth cut into the frame along the edge of the side to move (`up` +1
+    /// White's, the bottom in the board's frame; -1 Black's).
+    pub fn turn(&mut self, up: f64, seed: u64, fill: f64) {
+        let mut h = Hand::new(seed);
+        let n = 23;
+        let v = up * 4.16;
+        for k in 0..n {
+            let u = -3.9 + 7.8 * k as f64 / (n - 1) as f64;
+            let grow = ((fill * n as f64) - k as f64).clamp(0.0, 1.0);
+            if grow <= 0.0 {
+                continue;
+            }
+            let j = 0.01 * h.signed() as f64;
+            self.line(
+                [u + j, v - up * 0.07 * grow],
+                [u - j, v + up * 0.07 * grow],
+                0.022,
+                INK,
+            );
+        }
+    }
+}
