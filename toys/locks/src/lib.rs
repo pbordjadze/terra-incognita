@@ -240,22 +240,30 @@ impl Toy for Locks {
             &params,
             true,
         );
-        // each stencil laid a little off the key block, the same all day (they were cut once)
+        // each stencil laid a little off the key block, cut once for the day; and the sheet pulled
+        // again five times a second, as a run of prints is, each pull's stencils a hair off the last
         let k = self.ppp as f32;
         let seed = (self.game.go % 7) as f32;
+        let pull = if self.still {
+            0.0
+        } else {
+            (self.t * 5.0).floor() as f32
+        };
+        let j = |i: f32| ((pull * 12.9898 + i * 78.233).sin() * 43_758.547).fract() - 0.5;
+        let o = |base: f32, i: f32| (base + 0.9 * j(i)) * k;
         let press = BackdropParams {
             time: self.t as f32,
             scale: self.ppp as f32,
             center: [self.game.night() as f32, if self.still { 1.0 } else { 0.0 }],
             p: [
-                (1.6 + 0.3 * seed.sin()) * k,
-                -0.9 * k,
-                -1.3 * k,
-                1.1 * k,
-                0.7 * k,
-                (1.5 + 0.2 * seed.cos()) * k,
-                -1.8 * k,
-                -0.6 * k,
+                o(1.6 + 0.3 * seed.sin(), 1.0),
+                o(-0.9, 2.0),
+                o(-1.3, 3.0),
+                o(1.1, 4.0),
+                o(0.7, 5.0),
+                o(1.5 + 0.2 * seed.cos(), 6.0),
+                o(-1.8, 7.0),
+                o(-0.6, 8.0),
             ],
         };
         self.press

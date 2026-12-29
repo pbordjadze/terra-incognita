@@ -183,7 +183,7 @@ fn sky(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
 fn tree(h: ptr<function, Hit>, p: vec2<f32>, b: vec2<f32>, k: f32, pc: f32, px: f32, t: f32) {
   var q = (p - b) / k;
   // the crown leans and comes back in the wind off the hills
-  q.x = q.x - max(q.y - 1.2, 0.0) * 0.05 * sin(t * 1.4 + pc * 2.0);
+  q.x = q.x - max(q.y - 1.0, 0.0) * 0.08 * sin(t * 1.4 + pc * 2.0);
   let trunk = abs(q.x + 0.05 * sin(q.y * 2.0)) < 0.13 - 0.02 * q.y && q.y > 0.0 && q.y < 2.0;
   if (trunk) {
     // the plane's bark comes off in patches
@@ -277,9 +277,10 @@ fn masonry(h: ptr<function, Hit>, p: vec2<f32>, z: f32, pc: f32, px: f32) {
 fn water(h: ptr<function, Hit>, p: vec2<f32>, z: f32, zw: f32, pc: f32, px: f32, t: f32, stir: f32) {
   let below = zw - z;
   // under the surface: the cut water, darker as it deepens; a few ripples cut as short dashes
-  let row = floor(below / 0.9);
-  let dash = step(0.55 - 0.3 * stir, noise2(vec2<f32>(p.x * 4.0 + t * (0.6 * stir + 0.25) * sin(row * 1.7 + 0.5), row)));
-  let rip = rep(below + 0.15 * sin(p.x * 6.0 + row), 0.9, 0.05, px / KZ) * dash * step(0.3, below);
+  // (the rows drift both ways all the time, as the wind works the water; faster while it runs)
+  let row = floor(below / 0.6);
+  let dash = step(0.55 - 0.3 * stir, noise2(vec2<f32>(p.x * 4.0 + t * (1.2 * stir + 0.9) * sin(row * 1.7 + 0.5), row)));
+  let rip = rep(below + 0.12 * sin(p.x * 6.0 + row + t * 0.8), 0.6, 0.05, px / KZ) * dash * step(0.3, below);
   put(h, WATER, clamp(0.5 + below * 0.09, 0.5, 1.0), pc, rip * 0.7 + band(below, 0.045, px / KZ));
 }
 
@@ -324,7 +325,7 @@ fn basin(h: ptr<function, Hit>, p: vec2<f32>, px: f32, t: f32) {
   // its surface running back toward the river, the queued boats on it
   let v = (p.y - ys(0.0)) / PL;
   if (v < 1.0) {
-    let rip = rep(p.y + 0.02 * sin(p.x * 9.0), 0.07 + 0.05 * v, 0.006, px) * step(0.5, noise2(vec2<f32>(p.x * 3.0 + t * 0.2, floor(p.y / 0.06))));
+    let rip = rep(p.y + 0.02 * sin(p.x * 9.0), 0.07 + 0.05 * v, 0.006, px) * step(0.5, noise2(vec2<f32>(p.x * 3.0 + t * 0.8, floor(p.y / 0.06))));
     put(h, WATER, 0.45 - 0.2 * v, 62.0, rip * 0.7 + band(v, 0.03, px / PL));
     return;
   }
@@ -604,13 +605,13 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let x1 = mix(PFRONT + 0.4, VP.x, v) - PHALF * f * (mid + 0.9 * (1.0 - herons));
     heron(&h, p, vec2<f32>(x1, y0 + v * (VP.y - y0)), 0.9 * f, 1.0, pxu, t + 1.0);
   }
+  gauge(&h, p, pxu, t);
   // as the pound nears its mud while the day is played, a heron comes looking, circling lower
   let danger = cell(2.0, 3.0).w;
   if (danger > 0.0) {
-    let hb = vec2<f32>(mix(6.5, 0.9, danger) + 0.5 * cos(t * 0.8), 7.7 - 0.3 * danger + 0.25 * sin(t * 1.6));
+    let hb = vec2<f32>(mix(6.6, 2.4, danger) + 0.5 * cos(t * 0.8), 8.4 - 0.6 * danger + 0.25 * sin(t * 1.6));
     heron_flying(&h, p, hb, 0.6, select(1.0, -1.0, sin(t * 0.8) > 0.0), pxu, t);
   }
-  gauge(&h, p, pxu, t);
   touch_ring(&h, p, pxu);
   return vec4<f32>(h.mat / 15.0, clamp(h.shade, 0.0, 1.0), fract(h.piece * 0.618034 + 0.05), clamp(h.ink, 0.0, 1.0));
 }

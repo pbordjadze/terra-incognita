@@ -6,7 +6,7 @@
 //! 300 m long and 21.5 m high). A point `s` metres along from the bottom gate and `z` high lands at
 //! `(G0 + s CW / PITCH, ZY0 + z KZ)` in sheet units, the sheet 10.4 units across a phone.
 
-use crate::flight::{h, GATES, PITCH};
+use crate::flight::{coping, GATES, PITCH};
 
 /// The bottom gate's place across the sheet, and the width a chamber takes.
 pub const G0: f64 = -3.95;
@@ -60,9 +60,10 @@ pub fn at(s: f64, z: f64) -> [f64; 2] {
     [G0 + s * CW / PITCH, ZY0 + z * KZ]
 }
 
-/// Where gate `g` shows (its leaf's middle), in sheet units.
+/// Where gate `g` is worked, in sheet units: its balance beam over the coping, where its keeper stands
+/// (the leaf below it counts too: `gate_hit`).
 pub fn gate_at(g: usize) -> [f64; 2] {
-    at(PITCH * g as f64, h(g) + 0.3)
+    at(PITCH * g as f64 + 11.0, coping(g + 1) + 0.35)
 }
 
 /// The gate a finger at `u` (sheet units) means: the nearest, the climb's height counting for less than

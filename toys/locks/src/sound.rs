@@ -601,8 +601,8 @@ impl Synth for Voice {
             let n = self.nature(sr);
             let l = settled(wl + gl + k + hl + n);
             let r = settled(wr + gr + k * 0.9 + hr + n * 0.8);
-            // a ceiling of -3 dB: the loudest roar and the bag together are rounded off below it
-            put(frame, soft(l * 1.6) * 0.7, soft(r * 1.6) * 0.7);
+            // a ceiling of -2.6 dB: the loudest roar and the bag together are rounded off below it
+            put(frame, soft(l * 1.95) * 0.74, soft(r * 1.95) * 0.74);
         }
     }
 }
