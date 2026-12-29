@@ -196,6 +196,14 @@ impl<'a> Hand<'a> {
         self.scratch(&[a, b], weight);
     }
 
+    /// A line of ink laid with a fine brush along the points (design), `r` its half-width: inks laid
+    /// over each other darken what is clear under them, so heavy ones draw a dark line.
+    pub fn line_ink(&mut self, pts: &[[f64; 2]], r: f64, ink: Ink, amount: f64) {
+        for w in pts.windows(2) {
+            self.dye(w[0], w[1], r, ink, amount);
+        }
+    }
+
     /// A pricked dot (the needle's point pushed in).
     pub fn prick(&mut self, c: [f64; 2], r: f64) {
         self.open(c, c, r, 0.3, 0.9);

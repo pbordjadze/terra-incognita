@@ -33,6 +33,8 @@ pub struct Pose {
     pub moved: f64,
     pub flow: f64,
     pub moving: bool,
+    /// seconds since the roof fell (while the channel is open)
+    pub fell: f64,
     pub blocks: Vec<Block>,
     /// splashes: where (design x), how big (m), and how long ago (s)
     pub splashes: Vec<[f64; 3]>,
@@ -73,15 +75,40 @@ impl Slab {
                 water + 4.0 - b.vy * b.wet * 3.0
             },
         ];
-        let r = 0.85 * b.size * K / if falling { 1.0 } else { 1.0 + 0.4 * b.wet };
-        let (s, co) = b.turn.sin_cos();
-        let seed = b.seed as f64 * 0.37;
-        let n = 7;
-        let pts = (0..n)
-            .map(|i| {
-                let a = TAU * (i as f64 + 0.4 * hash(seed + i as f64)) / n as f64;
-                let rr = r * (0.55 + 0.5 * hash(seed * 1.9 + i as f64 * 3.1));
-                let (x, y) = (rr * a.cos(), rr * a.sin() * if falling { 1.0 } else { 0.5 });
+        let r = 0.6 * b.size * K / if falling { 1.0 } else { 1.0 + 0.4 * b.wet };
+        let squash = if falling { 1.0 } else { 0.5 };
+        Slab::shape(c, r, b.seed as f64 * 0.37, b.turn, squash, falling)
+    }
+    /// A slab of broken ice: a block with its corners knocked off and its faces notched where it split
+    /// (half-length `r`, its depth less), turned `turn`, squashed `squash` up and down (afloat, seen flat).
+    pub fn shape(c: [f64; 2], r: f64, seed: f64, turn: f64, squash: f64, falling: bool) -> Slab {
+        let (s, co) = turn.sin_cos();
+        let deep = 0.5 + 0.35 * hash(seed * 2.3);
+        let corners = [[1.0, deep], [-1.0, deep], [-1.0, -deep], [1.0, -deep]];
+        let mut pts = Vec::with_capacity(20);
+        for (i, k) in corners.iter().enumerate() {
+            let fi = i as f64;
+            let next = corners[(i + 1) % 4];
+            // the corner, knocked off on some
+            let cut = 0.12 + 0.3 * hash(seed + fi * 1.7);
+            let at = |u: f64| [k[0] + (next[0] - k[0]) * u, k[1] + (next[1] - k[1]) * u];
+            pts.push(at(cut * 0.5));
+            // the face split unevenly: notches and spurs along it
+            let nrm = [(next[1] - k[1]) * 0.5, -(next[0] - k[0]) * 0.5];
+            for j in 0..3 {
+                let fj = j as f64;
+                let u = cut * 0.5
+                    + (1.0 - cut) * (fj + 0.3 + 0.4 * hash(seed * 1.3 + fi * 3.0 + fj)) / 3.0;
+                let m = at(u);
+                let out = (hash(seed * 3.7 + fi * 5.0 + fj * 1.9) - 0.5) * 0.36;
+                pts.push([m[0] + nrm[0] * out, m[1] + nrm[1] * out]);
+            }
+            pts.push(at(1.0 - cut * 0.5));
+        }
+        let pts = pts
+            .into_iter()
+            .map(|p| {
+                let (x, y) = (p[0] * r, p[1] * r * squash);
                 [c[0] + x * co - y * s, c[1] + x * s + y * co]
             })
             .collect();
@@ -112,7 +139,7 @@ impl Slab {
 }
 
 /// Points the far water climbs for each metre of the dammed arm's rise.
-pub const LIFT: f64 = 3.6;
+pub const LIFT: f64 = 2.6;
 
 /// The geometry of this frame: every outline, and so what lies in front of what.
 pub struct Look<'a> {
@@ -131,6 +158,11 @@ impl<'a> Look<'a> {
             lake: 398.0 - p.head * LIFT,
             slabs: p.blocks.iter().map(|b| Slab::of(b, water)).collect(),
         }
+    }
+    /// The far water's edge at x: the arm's level, ruffled by the wind and the swell running along it.
+    pub fn lake_y(&self, x: f64) -> f64 {
+        let t = self.p.t;
+        self.lake + 1.8 * (x * 0.045 + t * 0.8).sin() + 1.0 * (x * 0.12 - t * 1.9).sin()
     }
     /// The ice front's top: seracs moving right with the ice.
     pub fn ice_top(&self, x: f64) -> f64 {
@@ -167,7 +199,7 @@ impl<'a> Look<'a> {
         285.0 - peaks - 18.0 * bumps(x, 30.0, 5.0)
     }
     pub fn hills(&self, x: f64) -> f64 {
-        352.0 - 30.0 * bumps(x, 70.0, 6.0) - 0.08 * (x - 200.0)
+        345.0 - 48.0 * bumps(x, 64.0, 6.0) - 0.08 * (x - 200.0)
     }
 
     /// The seep's mouth at the foot of a shut dam (its half-width in points), 0 when there is none.
@@ -176,7 +208,7 @@ impl<'a> Look<'a> {
             return 0.0;
         }
         let k = (self.p.head / 18.0).min(1.4) + self.p.arch * 0.35;
-        10.0 + 18.0 * k
+        26.0 + 14.0 * k
     }
     /// The tunnel's mouth: in the ice, by the shore (a half ellipse on the water), or the seep's.
     pub fn in_tunnel(&self, q: [f64; 2]) -> bool {
@@ -250,10 +282,10 @@ impl<'a> Look<'a> {
             || q[1] > self.water
     }
     pub fn in_lake(&self, q: [f64; 2]) -> bool {
-        q[1] > self.lake && !self.hidden(q)
+        q[1] > self.lake_y(q[0]) && !self.hidden(q)
     }
     pub fn in_hills(&self, q: [f64; 2]) -> bool {
-        q[1] > self.hills(q[0]) && q[1] <= self.lake && !self.hidden(q)
+        q[1] > self.hills(q[0]) && q[1] <= self.lake_y(q[0]) && !self.hidden(q)
     }
     pub fn in_mountains(&self, q: [f64; 2]) -> bool {
         q[1] > self.ridge(q[0]) && !self.in_hills(q) && !self.in_lake(q) && !self.hidden(q)
@@ -368,22 +400,30 @@ fn far_side(h: &mut Hand, l: &Look, x0: f64, x1: f64) {
             tree(h, q, 5.0 + 3.0 * hash(x), 0.5);
         } else if l.in_lake(q) && y < l.lake + 14.0 {
             // drowned: only the top shows
-            h.tick([x, l.lake + 0.5], -FRAC_PI_2, 3.5, 0.5);
+            h.tick([x, l.lake_y(x) + 0.5], -FRAC_PI_2, 3.5, 0.5);
         }
         x += 3.5 + 3.0 * hash(x + row as f64);
         row += 1;
     }
     let lake = |q: [f64; 2]| l.in_lake(q);
     let (lo, hi) = ([x0, l.lake - 2.0], [x1, WATER_Y]);
-    h.bleach(lo, hi, 0.0, 3.5, 0.42, &lake);
+    // its water washed in broken rows, the swell's lines between them left dark
+    let frame = (l.p.t * 24.0).floor();
+    let rows = |q: [f64; 2]| {
+        let row = ((q[1] - l.lake) / 2.6).floor();
+        lake(q) && hash(row * 1.7 + (q[0] / 26.0 + row * 0.4).floor() * 0.31) > 0.38
+    };
+    h.bleach(lo, hi, 0.0, 2.0, 0.3, &rows);
     h.ink(lo, hi, 0.0, 5.0, MILK, 0.6, &lake);
     // the high water's edge along the hills, and wind on the arm
     let edge: Vec<[f64; 2]> = (0..=((x1 - x0) / 6.0) as usize)
-        .map(|i| [x0 + i as f64 * 6.0, l.lake])
+        .map(|i| {
+            let x = x0 + i as f64 * 6.0;
+            [x, l.lake_y(x)]
+        })
         .filter(|q| l.in_lake([q[0], q[1] + 2.0]))
         .collect();
     // scratched hard and wavering, so the line is seen to climb the hills while the dam holds
-    let frame = (l.p.t * 24.0).floor();
     for w in edge.windows(2) {
         let j = hash(w[0][0] * 0.37 + frame * 0.11) - 0.5;
         h.scratch(&[w[0], [w[1][0], w[1][1] + j]], 1.4);
@@ -392,8 +432,8 @@ fn far_side(h: &mut Hand, l: &Look, x0: f64, x1: f64) {
     for k in 0..28 {
         let kf = k as f64;
         let x = x0 + (x1 - x0) * hash(kf * 2.17) + l.p.t * 2.0 * (hash(kf * 0.3) - 0.5);
-        if l.in_lake([x, l.lake + 2.0]) {
-            let y = l.lake + 1.0 + 2.0 * hash(kf * 5.0);
+        if l.in_lake([x, l.lake_y(x) + 2.0]) {
+            let y = l.lake_y(x) + 1.0 + 2.0 * hash(kf * 5.0);
             h.tick(
                 [x, y],
                 0.2 * (hash(kf) - 0.5),
@@ -406,8 +446,8 @@ fn far_side(h: &mut Hand, l: &Look, x0: f64, x1: f64) {
         }
     }
     // the band just under it, the water's newest strip, bleached brighter
-    let fresh = |q: [f64; 2]| lake(q) && q[1] < l.lake + 7.0;
-    h.bleach(lo, [hi[0], l.lake + 8.0], 0.0, 2.0, 0.5, &fresh);
+    let fresh = |q: [f64; 2]| lake(q) && q[1] < l.lake_y(q[0]) + 5.0;
+    h.bleach(lo, [hi[0], l.lake + 8.0], 0.0, 1.6, 0.45, &fresh);
     for k in 0..14 {
         let y = l.lake + 4.0 + 3.0 * k as f64;
         let x = x0 + (x1 - x0) * hash(k as f64 * 3.1 + (l.p.t * 8.0).floor() * 0.01);
@@ -566,7 +606,7 @@ fn front(h: &mut Hand, l: &Look, x0: f64) {
         let top = l.ice_top(x);
         let len = 30.0 + 120.0 * hash(k * 1.7);
         let start = top + 4.0 + 20.0 * hash(k * 2.3);
-        let mut pts = Vec::with_capacity(12);
+        let mut pts = Vec::with_capacity(20);
         let mut y = start;
         while y < start + len {
             let q = [x + 2.0 * (hash(k + y * 0.1) - 0.5), y];

@@ -41,6 +41,9 @@ const ADVANCE: f64 = 5.0;
 const DRAIN: f64 = 3.0e-4;
 /// The roof breaks when it is thinner than this (m).
 const ROOF_MIN: f64 = 9.0;
+/// How fast the front closes an open channel (m/s): quicker than its advance on the shore, because the
+/// channel's ice walls also slump and calve into it (shortened further than the rest).
+const CLOSE: f64 = 9.0;
 
 /// Something that happened this step, for the drawing and the sound.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -69,6 +72,8 @@ pub struct Block {
     pub spin: f64,
     /// seconds in the water (they drift off and are gone)
     pub wet: f64,
+    /// seconds it still hangs where it broke (a roof's slabs go one after another)
+    pub hold: f64,
     pub seed: u64,
 }
 
@@ -162,11 +167,18 @@ impl Dam {
 
     /// A block comes off at (x, y) (m), of `size`.
     pub fn drop_block(&mut self, x: f64, y: f64, size: f64) {
+        let turn = self.rand() * 6.0;
+        self.hang(x, y, size, 0.0, turn);
+        self.events.push(Event::Block { x, y, size });
+    }
+
+    /// A block broken loose at (x, y) that hangs there `hold` seconds before it drops (its crack is heard
+    /// when it goes), turned `turn`.
+    fn hang(&mut self, x: f64, y: f64, size: f64, hold: f64, turn: f64) {
         if self.blocks.len() >= MAX_BLOCKS {
             self.blocks.remove(0);
         }
         let r = self.rand();
-        let s = self.rand();
         self.seed = self.seed.wrapping_add(0x9E37);
         self.blocks.push(Block {
             x,
@@ -174,12 +186,12 @@ impl Dam {
             vx: (r - 0.5) * 2.0,
             vy: 0.0,
             size,
-            turn: s * 6.0,
+            turn,
             spin: (r - 0.5) * 1.6,
             wet: -1.0,
+            hold,
             seed: self.seed,
         });
-        self.events.push(Event::Block { x, y, size });
     }
 
     /// A finger knocks the ice at (x, y) (m): over the tunnel the roof loses a slab from beneath; on the
@@ -238,7 +250,15 @@ impl Dam {
             self.moved += ADVANCE * dt;
             let was = self.closed();
             if self.front < FRONT_MAX {
-                self.front = (self.front + ADVANCE * dt).min(FRONT_MAX);
+                // (an open channel waits a few seconds, while the roof's wreck goes down it)
+                let v = if was {
+                    ADVANCE
+                } else if self.since_fall < 3.0 {
+                    0.0
+                } else {
+                    CLOSE
+                };
+                self.front = (self.front + v * dt).min(FRONT_MAX);
             }
             if !was && self.closed() {
                 self.close();
@@ -253,6 +273,18 @@ impl Dam {
                 let x = -16.0 - 70.0 * self.rand();
                 let y = ICE * (0.4 + 0.5 * self.rand());
                 let size = 5.0 + 9.0 * self.rand();
+                self.drop_block(x, y, size);
+            }
+            // an open channel's walls, undercut by the water running between them, slump into it
+            if !self.closed() && self.rand() < 1.3 * dt {
+                let side = self.rand() < 0.55;
+                let x = if side {
+                    self.front + 1.0 + 2.0 * self.rand()
+                } else {
+                    -self.pillar - 1.0 - 2.0 * self.rand()
+                };
+                let size = 3.0 + 5.0 * self.rand();
+                let y = ICE * (0.35 + 0.5 * self.rand());
                 self.drop_block(x, y, size);
             }
         }
@@ -273,6 +305,13 @@ impl Dam {
         self.strain = 0.0;
         self.broke = false;
         self.events.push(Event::Closed);
+        // the front grinding onto the shore: ice crushed off where they meet
+        for _ in 0..3 {
+            let x = -2.0 - 10.0 * self.rand();
+            let y = ICE * (0.3 + 0.5 * self.rand());
+            let size = 4.0 + 5.0 * self.rand();
+            self.drop_block(x, y, size);
+        }
     }
 
     /// The conduit under the dam: opened by the melting of flowing water, closed by the ice's weight.
@@ -331,17 +370,34 @@ impl Dam {
         }
     }
 
-    /// The roof comes down: a span of blocks into the channel, a gap where it was, a wall left on the shore.
+    /// The roof comes down: it cracks into slabs where it stands, two courses of them, and they go from
+    /// the middle out over a second or two, a gap where it was, a wall left on the shore.
     fn collapse(&mut self) {
         let span = (self.half * 2.0).max(16.0);
         let left = ARCH_X - span * 0.5;
-        // the roof breaks up as it comes down: big pieces and small, at every height of it
-        let n = ((span / 4.5) as usize).clamp(6, 16);
-        for k in 0..n {
-            let x = left + span * (k as f64 + self.rand()) / n as f64;
-            let size = 4.0 + 13.0 * self.rand() * self.rand();
-            let y = self.arch + (ICE - self.arch) * (0.1 + 0.8 * self.rand());
-            self.drop_block(x, y, size);
+        let roof = (ICE - self.arch).max(6.0);
+        let cols = ((span / 9.0).round() as usize).clamp(4, 9);
+        let w = span / cols as f64;
+        for row in 0..2 {
+            for c in 0..cols {
+                let x = left + w * (c as f64 + 0.5) + (self.rand() - 0.5) * w * 0.25;
+                let y = self.arch + roof * (0.27 + 0.48 * row as f64);
+                let size = w * (0.75 + 0.12 * self.rand());
+                let out = ((x - ARCH_X).abs() / (span * 0.5)).min(1.0);
+                let hold = 0.1 + 0.5 * out + 0.2 * row as f64 + 0.15 * self.rand();
+                let turn = (self.rand() - 0.5) * 0.4;
+                self.hang(x, y, size, hold, turn);
+            }
+        }
+        // and the broken edges of the walls after them
+        for _ in 0..4 {
+            let side = if self.rand() < 0.5 { -0.5 } else { 0.5 };
+            let x = ARCH_X + span * side + (self.rand() - 0.5) * 4.0;
+            let y = self.arch * (0.4 + 0.6 * self.rand());
+            let hold = 0.6 + 0.8 * self.rand();
+            let turn = self.rand() * 6.0;
+            let size = 2.5 + 3.0 * self.rand();
+            self.hang(x, y, size, hold, turn);
         }
         self.pillar = (-(ARCH_X + span * 0.5)).max(4.0) + self.front.max(0.0);
         self.front = left;
@@ -356,8 +412,17 @@ impl Dam {
         let current = (self.flow * 4.0e-4).min(12.0);
         let mut landed = std::mem::take(&mut self.events);
         for b in &mut self.blocks {
-            if b.wet < 0.0 {
-                b.vy -= 9.81 * 1.6 * dt;
+            if b.hold > 0.0 {
+                b.hold -= dt;
+                if b.hold <= 0.0 {
+                    landed.push(Event::Block {
+                        x: b.x,
+                        y: b.y,
+                        size: b.size,
+                    });
+                }
+            } else if b.wet < 0.0 {
+                b.vy -= 9.81 * 2.2 * dt;
                 b.y += b.vy * dt;
                 b.x += b.vx * dt;
                 b.turn += b.spin * dt;

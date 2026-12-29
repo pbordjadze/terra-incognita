@@ -34,6 +34,9 @@ const FRAMES: f64 = 24.0;
 /// The film's texels a screen pixel: the frame is small and the needle coarse.
 const FILM: f64 = 0.5;
 
+/// The most splashes drawn at once (a roof's slabs land in a second or two).
+const SPLASHES: usize = 32;
+
 const PROJECTOR: &str = include_str!("projector.wgsl");
 
 /// A finger: where it came down (design points), when, and whether it has dragged.
@@ -117,6 +120,7 @@ impl PeritoMoreno {
             moved: d.moved,
             flow: d.flow,
             moving: d.on[2],
+            fell: d.since_fall,
             blocks: d.blocks.clone(),
             splashes: self.splashes.clone(),
         }
@@ -152,19 +156,15 @@ impl PeritoMoreno {
                         size: size as f32,
                         pan: pan_of(x),
                     });
-                    if self.splashes.len() >= 24 {
+                    if self.splashes.len() >= SPLASHES {
                         self.splashes.remove(0);
                     }
                     self.splashes.push([SHORE_X + x * K, size, 0.0]);
                 }
-                Event::Collapse { span } => {
+                Event::Collapse { .. } => {
+                    // the roof cracking: its slabs' splashes and the surge follow as they land
                     self.sound.hit(Hit::Fall);
                     ctx.haptic();
-                    // the surge: the roof's whole weight in the water at once
-                    if self.splashes.len() >= 24 {
-                        self.splashes.remove(0);
-                    }
-                    self.splashes.push([SHORE_X + ARCH_X * K, span * 0.7, 0.0]);
                 }
                 Event::Closed | Event::Breakthrough => self.sound.hit(Hit::Knock {
                     point: false,
@@ -245,7 +245,7 @@ impl Toy for PeritoMoreno {
             pose: Pose::default(),
             drawn: None,
             frame: 0,
-            splashes: Vec::with_capacity(24),
+            splashes: Vec::with_capacity(SPLASHES),
             hold: None,
             t: 0.0,
             size,
@@ -342,14 +342,20 @@ impl Toy for PeritoMoreno {
             s[2] += dt;
         }
         self.splashes.retain(|s| s[2] < 3.0);
-        let roar = (self.dam.flow / 12_000.0).sqrt().min(1.0);
+        let mut roar = (self.dam.flow / 12_000.0).sqrt().min(1.0);
+        if !self.dam.closed() {
+            // the river down the open channel: loud while the gap is wide, quieter as it closes
+            roar = roar.max(0.78 + 0.22 * (self.dam.gap() / 50.0).min(1.0));
+        }
         let tone = if self.dam.closed() {
             0.5 + 0.5 * (self.dam.head / 26.0).min(1.0)
         } else {
             0.15
         };
-        let press = if self.dam.closed() && self.dam.arch < 3.0 {
-            0.65 + 0.35 * (self.dam.head / 24.0).min(1.0)
+        // the groan of the shut dam, handing over to the roar as the tunnel opens
+        let press = if self.dam.closed() {
+            let opening = ((self.dam.arch - 3.0) / 12.0).clamp(0.0, 1.0);
+            (0.65 + 0.35 * (self.dam.head / 24.0).min(1.0)) * (1.0 - opening)
         } else {
             0.0
         };
@@ -439,7 +445,7 @@ impl Toy for PeritoMoreno {
         let ice = self.screen_of([150.0, 470.0]);
         let roof = self.screen_of([SHORE_X + ARCH_X * K, 425.0]);
         Some(info::Demo::new(
-            "A glacier's dam. Drag the lake up, tap ice.",
+            "A glacier's dam. Drag the far water up, tap ice.",
             vec![
                 info::Stroke::drag(0.4, 1.2, a, b),
                 info::Stroke::tap(2.0, ice),
@@ -450,7 +456,7 @@ impl Toy for PeritoMoreno {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "The Perito Moreno glacier pushes across the lake onto the shore and cuts off an arm of it. The arm rises, 10 to 26 metres.",
+            "The Perito Moreno glacier pushes across the lake onto the shore and cuts off an arm of it. The arm rises behind it, 10 to 26 metres in different years.",
             "What breaks the dam? The water. Running under the ice it melts a tunnel faster than the ice squeezes it shut, the arm pours out, and the roof comes down.",
             "The rules are above. Drag the far water up. Tap the ice.",
         ]))
@@ -486,13 +492,13 @@ impl Toy for PeritoMoreno {
             Exhibit::real(
                 "The 2004 outburst flood at Glaciar Perito Moreno",
                 "Guillermo Chinni and Charles Warren, Journal of Glaciology, 2004",
-                "The arm rose 10.5 m, water broke a tunnel through the dam, and its roof came down on the third evening.",
+                "In 2004 the arm rose 10.5 m before water broke a tunnel through the dam; its roof came down at 19:10 on 14 March.",
             )
             .see("Read the paper", "https://doi.org/10.3189/172756504781829792"),
             Exhibit::place(
                 "Glaciar Perito Moreno, Santa Cruz, Argentina",
                 "Los Glaciares National Park, 80 km from El Calafate",
-                "Walkways on the Península de Magallanes face the front. The park says a rupture can't be predicted.",
+                "Walkways on the Península de Magallanes face the front.",
             )
             .see(
                 "See the walkways' map",
