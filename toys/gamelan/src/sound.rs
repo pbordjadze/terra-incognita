@@ -85,18 +85,30 @@ const MAX_WAIT: usize = 128;
 
 /// One delay line of the roof's reverberation.
 struct Line {
+    /// made once for the highest rate; `len` of it is used at the rate now
     buf: Vec<f32>,
+    len: usize,
     at: usize,
     lp: OnePole,
 }
 
+/// The highest rate the roof's lines are made for.
+const MOST_RATE: f32 = 192_000.0;
+
 impl Line {
-    fn new(len: usize) -> Line {
+    fn new(ms: f32) -> Line {
         Line {
-            buf: vec![0.0; len.max(1)],
+            buf: vec![0.0; (ms * 0.001 * MOST_RATE) as usize + 1],
+            len: 1,
             at: 0,
             lp: OnePole::default(),
         }
+    }
+    /// The line's length for `sr` (no memory asked: the audio thread may call it).
+    fn tune(&mut self, ms: f32, sr: f32) {
+        self.len = ((ms * 0.001 * sr) as usize).clamp(1, self.buf.len());
+        self.at = 0;
+        self.buf.iter_mut().for_each(|x| *x = 0.0);
     }
     fn out(&self) -> f32 {
         self.buf[self.at]
@@ -104,7 +116,7 @@ impl Line {
     fn push(&mut self, x: f32, sr: f32) {
         let y = self.lp.low(x, 4200.0, sr);
         self.buf[self.at] = rest(y);
-        self.at = (self.at + 1) % self.buf.len();
+        self.at = (self.at + 1) % self.len;
     }
 }
 
@@ -182,7 +194,7 @@ impl Voice {
             wait: Vec::with_capacity(MAX_WAIT),
             taken: Vec::with_capacity(MAX_HITS),
             noise: Noise::new(0x6A3E),
-            roof: Vec::new(),
+            roof: ROOF_MS.iter().map(|&ms| Line::new(ms)).collect(),
             night: Night::default(),
             rate: 0.0,
             last: [None; 4],
@@ -254,10 +266,9 @@ impl Synth for Voice {
             return;
         }
         self.rate = sr;
-        self.roof = ROOF_MS
-            .iter()
-            .map(|ms| Line::new((ms * 0.001 * sr) as usize))
-            .collect();
+        for (line, &ms) in self.roof.iter_mut().zip(ROOF_MS.iter()) {
+            line.tune(ms, sr);
+        }
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {

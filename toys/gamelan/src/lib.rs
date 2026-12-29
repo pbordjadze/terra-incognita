@@ -12,6 +12,7 @@
 //! beater (`modes.rs`, `sound.rs`).
 
 pub mod cycle;
+pub mod instruments;
 pub mod modes;
 pub mod pane;
 pub mod play;
@@ -251,11 +252,12 @@ impl Gamelan {
             let size = seat.size();
             let size = [size[0] as f32, size[1] as f32];
             let p = &self.pieces;
+            let own = self.table.toys(PARTS[i]);
             match PARTS[i] {
-                Part::Saron => scene::saron(b, size, &p.keys, p.mallet),
-                Part::Gong => scene::gongs(b, size, &p.gong, &p.kempul, p.ombak),
-                Part::Kenong => scene::kenongs(b, size, &p.kenong, &p.kethuk, p.ombak),
-                Part::Kendhang => scene::kendhang(b, size, &p.heads),
+                Part::Saron => instruments::saron(b, size, &p.keys, p.mallet, own),
+                Part::Gong => instruments::gongs(b, size, &p.gong, &p.kempul, p.ombak, own),
+                Part::Kenong => instruments::kenongs(b, size, &p.kenong, &p.kethuk, p.ombak, own),
+                Part::Kendhang => instruments::kendhang(b, size, &p.heads, own),
             }
         }
         let b = &mut self.brush;
@@ -487,10 +489,10 @@ impl Toy for Gamelan {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "A village gamelan in Yogyakarta plays a lancaran: sixteen beats, the great gong on the last.",
-            "Who keeps the time? The small gongs, each on its own beats, and the drum, which slows it to half.",
-            "Up to four of you sit round the phone, one instrument each, and the toy plays the rest. The rules are above.",
-            "Tap on your instrument's beat. The gamelan picks the note: only your timing is yours.",
+            "A village gamelan in Yogyakarta goes round in sixteen beats, and the great gong ends each round.",
+            "Who keeps the time? The small gongs, each on its own beats. The drum can slow it all to half.",
+            "Up to four of you, one instrument each, and the toy plays the rest. The rules are above.",
+            "Tap on your instrument's beat. The note is chosen for you: only the timing is yours.",
         ]))
     }
 
