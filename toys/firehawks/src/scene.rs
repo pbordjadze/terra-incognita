@@ -215,40 +215,7 @@ fn dab_cell(
                 }
             }
         }
-        State::Burning { heat, .. } => {
-            let s = v.scale(at[1]);
-            let base = mix(CHAR, EMBER, heat);
-            b.dab(a, e, h, base, 0.5);
-            // flames: tongues from the grass up, each a dab of red-orange with its core wiped back to the
-            // lamp, flickering and leaning with the wind toward the kite (down the glass)
-            let tongues = if w > 10.0 {
-                3
-            } else if w > 4.0 {
-                2
-            } else {
-                1
-            };
-            for k in 0..tongues {
-                let seed = hash(r, c as i64 * 7 + k, 3) * 40.0;
-                let flick = 0.7 + 0.3 * (t * (9.0 + k as f64 * 2.3) + seed).sin();
-                let top =
-                    cell.flame().max(0.3) * s * flick * (0.6 + 0.6 * hash(r, c as i64, k as u64));
-                let foot = [
-                    p[0] + (k as f64 - 1.0) * w * 0.3 + b.rng.signed() * w * 0.15,
-                    p[1],
-                ];
-                tongue(
-                    b,
-                    foot,
-                    top,
-                    (w * 0.16).max(0.7).min(top * 0.2 + 0.7),
-                    heat,
-                    t,
-                    seed,
-                );
-            }
-            b.wipe(p, p, w * 0.6, FLAME, 0.07 * heat);
-        }
+        State::Burning { heat, .. } => burning(b, v, cell, p, size, at, r, c, t, heat),
         State::Black { age } => {
             let ash = (age / 30.0).clamp(0.0, 1.0);
             let g = mix(mix(CHAR, ASH, ash * 0.6), HAZE, haze * 0.8);
@@ -279,6 +246,66 @@ fn dab_cell(
 }
 
 /// A flame's tongue: a few dabs up a path that licks from side to side, wide and white-hot at the foot
+
+/// A burning cell: its foot dragged dark and ember-red, and its flames, each a tongue dragged up from the
+/// grass, flickering and leaning with the wind toward the kite (down the glass).
+#[allow(clippy::too_many_arguments)] // one cell's place, size and clock, as dab_cell has them
+fn burning(
+    b: &mut Brush,
+    v: &View,
+    cell: &crate::fire::Cell,
+    p: [f64; 2],
+    size: [f64; 2],
+    at: [f64; 2],
+    r: i64,
+    c: usize,
+    t: f64,
+    heat: f32,
+) {
+    let [w, h] = size;
+    let a = [p[0] - w * 0.8, p[1]];
+    let e = [p[0] + w * 0.8, p[1] + b.rng.signed() * h * 0.25];
+    let h = h * 0.7;
+    let s = v.scale(at[1]);
+    let base = mix(CHAR, EMBER, heat * 0.6);
+    let mid = [p[0], p[1] + b.rng.signed() * h * 0.2];
+    b.finger(&[a, mid, e], h * 1.6, h * 1.2, base, CHAR, 0.5);
+    // flames: tongues from the grass up, each a dab of red-orange with its core wiped back to the
+    // lamp, flickering and leaning with the wind toward the kite (down the glass)
+    let tongues = if w > 10.0 {
+        3
+    } else if w > 4.0 {
+        2
+    } else {
+        1
+    };
+    for k in 0..tongues {
+        let seed = hash(r, c as i64 * 7 + k, 3) * 40.0;
+        let flick = 0.7 + 0.3 * (t * (9.0 + k as f64 * 2.3) + seed).sin();
+        let top = cell.flame().max(0.3) * s * flick * (0.6 + 0.6 * hash(r, c as i64, k as u64));
+        let foot = [
+            p[0] + (k as f64 - 1.0) * w * 0.3 + b.rng.signed() * w * 0.15,
+            p[1],
+        ];
+        tongue(
+            b,
+            foot,
+            top,
+            (w * 0.16).max(0.7).min(top * 0.2 + 0.7),
+            heat,
+            t,
+            seed,
+        );
+    }
+    b.wipe(
+        [p[0] - w * 0.4, p[1]],
+        [p[0] + w * 0.4, p[1]],
+        h * 0.4,
+        FLAME,
+        0.05 * heat,
+    );
+}
+
 /// (wiped back to the lamp), narrowing through orange to a dark red tip that breaks off.
 fn tongue(b: &mut Brush, foot: [f64; 2], top: f64, rw: f64, heat: f32, t: f64, seed: f64) {
     // the flame as one upward drag of the finger: hot paint at the foot, thinning to a dark-red tip that
@@ -291,9 +318,10 @@ fn tongue(b: &mut Brush, foot: [f64; 2], top: f64, rw: f64, heat: f32, t: f64, s
         let wave = (t * 7.0 + seed - u * 4.0).sin() * top * 0.12 * u;
         *q = [foot[0] + wave + top * 0.06 * u, foot[1] - top * u];
     }
-    b.finger(&path[..3], rw * 2.0, rw * 1.3, FLAME_CORE, FLAME, 0.7);
-    b.finger(&path[2..], rw * 1.3, rw * 0.35, FLAME, FLAME_TIP, 0.6);
-    b.wipe(path[0], path[2], rw * 0.6, FLAME, 0.4 * heat);
+    b.finger(&path[..3], rw * 1.1, rw * 0.9, FLAME_CORE, FLAME, 0.7);
+    b.finger(&path[2..], rw * 0.9, rw * 0.25, FLAME, FLAME_TIP, 0.6);
+    // the lamp through the thinnest paint, along the flame, not round its foot
+    b.wipe(path[1], path[3], rw * 0.3, FLAME, 0.3 * heat);
     // now and then a scrap of flame breaks off the tip
     if (t * 5.0 + seed).sin() > 0.6 {
         let last = path[n];
@@ -368,11 +396,11 @@ pub fn upper(b: &mut Brush, v: &View, w: &World, t: f64) {
         b.dab(
             [q[0], q[1] + r * 0.5],
             [e[0], e[1] + r * 0.5],
-            r * 1.2,
+            r * 0.9,
             [0.16, 0.12, 0.06],
-            0.8,
+            0.7,
         );
-        b.dab(q, e, r, [0.72, 0.62, 0.32], 0.95);
+        b.dab(q, e, r * 0.8, [0.64, 0.5, 0.24], 0.95);
         // the head, a darker knob at the front, and the big hind leg folded up over the body: a thin
         // stroke up to the knee and back down to the foot
         b.dab(
@@ -514,7 +542,13 @@ fn me(b: &mut Brush, v: &View, w: &World, t: f64) {
     // the chain's warmth: the light of the flames on its underside
     let heat = run.heat() as f32;
     if heat > 0.0 {
-        b.wipe(q, q, 0.35 * s, FLAME, 0.25 * heat);
+        b.wipe(
+            [q[0] - 0.3 * s, q[1] + 0.05 * s],
+            [q[0] + 0.3 * s, q[1] + 0.05 * s],
+            0.08 * s,
+            FLAME,
+            0.2 * heat,
+        );
     }
 }
 

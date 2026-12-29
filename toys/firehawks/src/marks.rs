@@ -39,12 +39,12 @@ fn take(b: &mut Brush, v: &View, at: [f64; 2], how: f64, chain: u32, age: f64) {
     // nearer the flames (how 0), brighter and wider
     let hot = (1.0 - how) as f32;
     let r = s * (0.1 + 0.25 * age.min(0.4)) * (0.8 + 0.5 * hot as f64);
-    b.wipe(q, q, r, LIGHT, (0.35 + 0.4 * hot) * life);
+    b.wipe(q, q, r * 0.6, LIGHT, (0.25 + 0.3 * hot) * life);
     let n = 4 + (chain.min(6) as usize);
     for k in 0..n {
         let a = k as f64 / n as f64 * std::f64::consts::TAU + chain as f64 * 0.7;
-        let d0 = s * (0.12 + 0.6 * age);
-        let d1 = d0 + s * 0.12;
+        let d0 = s * (0.1 + 0.5 * age) * (0.7 + 0.6 * ((k * 7 + chain as usize) % 5) as f64 / 4.0);
+        let d1 = d0 + s * 0.08;
         let p0 = [q[0] + a.cos() * d0, q[1] + a.sin() * d0 * 0.6];
         let p1 = [q[0] + a.cos() * d1, q[1] + a.sin() * d1 * 0.6];
         b.dab(p0, p1, (0.018 * s).max(0.7), FLICK, 0.8 * life);
@@ -68,14 +68,20 @@ fn flare(b: &mut Brush, v: &View, at: [f64; 2], age: f64) {
                 [f[0] + k * s * 0.1, f[1] - top * 0.5],
                 [f[0] + s * 0.1, f[1] - top],
             ],
-            s * 0.25,
-            s * 0.06,
-            LIGHT,
+            s * 0.16,
+            s * 0.04,
             FLICK,
+            [0.75, 0.18, 0.06],
             0.85 * life,
         );
     }
-    b.wipe(q, q, s * 0.4, FLICK, 0.3 * life);
+    b.wipe(
+        [q[0] - s * 0.3, q[1]],
+        [q[0] + s * 0.3, q[1]],
+        s * 0.15,
+        FLICK,
+        0.25 * life,
+    );
 }
 
 /// The chain, while it holds: a notch for each take in a row, painted in an arc under the kite.
