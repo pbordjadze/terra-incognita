@@ -40,6 +40,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "330a5ed07fa54e4702c9d6c4174f74427fc0ef6e214bbd677ae50a5099946470"
 
 [[package]]
+name = "aral"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "ararat"
 version = "0.1.0"
 dependencies = [
@@ -63,6 +75,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0bb44936d800fea8f016d7f2311c6a4f97aebd5dc86f09906139ec848cf3a46f"
 dependencies = [
  "libloading",
+]
+
+[[package]]
+name = "atacama"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -428,6 +452,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fakarava"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -457,6 +491,18 @@ dependencies = [
  "crc32fast",
  "miniz_oxide 0.9.1",
  "zlib-rs",
+]
+
+[[package]]
+name = "floods"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -507,6 +553,18 @@ dependencies = [
  "futures-task",
  "pin-project-lite",
  "slab",
+]
+
+[[package]]
+name = "gates"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
@@ -663,6 +721,16 @@ dependencies = [
 
 [[package]]
 name = "huddle"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
+name = "ijen"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1253,6 +1321,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "paradise"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1712,7 +1790,9 @@ version = "0.1.0"
 dependencies = [
  "acquaalta",
  "anyhow",
+ "aral",
  "ararat",
+ "atacama",
  "aurora",
  "balloons",
  "bats",
@@ -1727,8 +1807,11 @@ dependencies = [
  "cresta",
  "delta",
  "elkmont",
+ "fakarava",
+ "floods",
  "flytrap",
  "frost",
+ "gates",
  "glowworms",
  "goldpan",
  "grunion",
@@ -1737,6 +1820,7 @@ dependencies = [
  "hoh",
  "homeward",
  "huddle",
+ "ijen",
  "jellylake",
  "lanterns",
  "leafcutters",
@@ -1753,6 +1837,7 @@ dependencies = [
  "olives",
  "pahoehoe",
  "pando",
+ "paradise",
  "pendulum",
  "pillars",
  "pisa",
@@ -1769,6 +1854,7 @@ dependencies = [
  "strokkur",
  "throats",
  "toy-kit",
+ "uluru",
  "uyuni",
  "victoria",
  "waterbears",
@@ -1906,6 +1992,16 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "wgpu",
+]
+
+[[package]]
+name = "uluru"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
  "wgpu",
 ]
 

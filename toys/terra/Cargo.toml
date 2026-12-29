@@ -67,6 +67,14 @@ ararat = { path = "../ararat" }
 lokbatan = { path = "../lokbatan" }
 minarets = { path = "../minarets" }
 schumann = { path = "../schumann" }
+gates = { path = "../gates" }
+atacama = { path = "../atacama" }
+aral = { path = "../aral" }
+uluru = { path = "../uluru" }
+floods = { path = "../floods" }
+ijen = { path = "../ijen" }
+paradise = { path = "../paradise" }
+fakarava = { path = "../fakarava" }
 pendulum = { path = "../pendulum" }
 goldpan = { path = "../goldpan" }
 balloons = { path = "../balloons" }

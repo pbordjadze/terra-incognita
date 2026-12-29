@@ -55,6 +55,14 @@ the owner's to decide):
 | Olives: an olive tree near Jaén at harvest, cels shot in Dufaycolor as Garbancito de la Mancha was; shake the phone and the ripest let go first, tip it to roll them into the crate; each player's crate on the cart track | `olives/` | `com.pbordjadze.toy.olives` | inside Terra |
 | Homeward: a desert ant on the salt pan by Maharès, objects moved a frame at a time as in Tunisia's first animated film; it wanders out, finds food and runs straight home by sun compass and step count; turn the phone (or drag) to point home first | `homeward/` | `com.pbordjadze.toy.homeward` | inside Terra |
 | Hail: a thunderstorm over Kericho's tea in cut-outs on batik after Shiku's Song; a hailstone stays up only while the updraft outruns its fall, freezing clear in wet cloud and white in cold; tilt (or drag) to keep yours in the updraft, then hand the phone on | `hail/` | `com.pbordjadze.toy.hail` | inside Terra |
+| The Gates: sunrise over the eastern ridge from the terrace by Bete Giyorgis, Lalibela, walking along the horizon through the year, six spans of ridge between seven marks, a month in each, the clouds letting out rain, hail or wind; cut-paper collage as Larry Jordan's; a drag moves the year, a hold stops the day, a tap on the sky opens a cloud | `gates/` | `com.pbordjadze.toy.gates` | inside Terra |
+| Atacama: the desierto florido, the driest desert flowering after a rare rain, in Quirino Cristiani's cut-out animation of 1931; a hold on the ground rains there, a swipe across the sky is wind | `atacama/` | `com.pbordjadze.toy.atacama` | inside Terra |
+| The Aral Sea: the sea drained by the canals that feed the cotton fields, its basins parting and its seabed turning to dust, in Khitruk's flat 1962 Soyuzmultfilm style; a tap on a red gate shuts its canal, on the dike holds the north | `aral/` | `com.pbordjadze.toy.aral` | inside Terra |
+| Uluṟu: rain on the rock, seen from the sunset viewing area, falls pouring off its face as it darkens and shines, claypans filling and burrowing frogs calling, in pen and wash as Bruce Petty drew *Leisure*; a touch on the sky brings a cloud, a drag takes it over the rock | `uluru/` | `com.pbordjadze.toy.uluru` | inside Terra |
+| The Floods: the Niger rising at Niamey in its two floods, the red one from rain on the near bank and the black one later from far upstream, its frogs' legs drawn in pen straight onto the film as Moustapha Alassane's were in *La Mort de Gandji*; a touch on the bank rains there, on the sky far upstream | `floods/` | `com.pbordjadze.toy.floods` | inside Terra |
+| Ijen: the blue fire of Kawah Ijen's burning sulfur at night, running down the rock and setting yellow, painted straight onto film as Brakhage painted *The Dante Quartet*; a tap on the rock opens a vent and on yellow sulfur breaks it, a drag sets the wind | `ijen/` | `com.pbordjadze.toy.ijen` | inside Terra |
+| Paradise: a Lawes's parotia dancing on his court in the Tari valley, a stop-motion puppet under a spot as in Marek's *Light of the Darkness*; a tap on the branch calls a watcher, on the court drops a leaf | `paradise/` | `com.pbordjadze.toy.paradise` | inside Terra |
+| Fakarava: groupers spawning in Fakarava's south pass on the full moon while the grey reef sharks hunt them, in Man Ray's rayographs, objects laid straight on the film; a tap on a grouper, a drag pushes the tide | `fakarava/` | `com.pbordjadze.toy.fakarava` | inside Terra |
 | Moonbow: the lunar rainbow in the spray of Victoria Falls, seen from the Knife-Edge; white to the eye, a held finger is a long exposure and it colours in band by band, as the Thuillier workshop coloured Méliès' prints by hand, in Paint by Moonlight's paints | `moonbow/` | `com.pbordjadze.toy.moonbow` | inside Terra |
 | Victoria: *Victoria amazonica* on Lago Janauari by Manaus, opening white and warm at dusk, closing on its beetles, opening pink the next night to let them go; 1932 ink-and-paint cels in Paint by Moonlight's night; a tap moves a flower on | `victoria/` | `com.pbordjadze.toy.victoria` | inside Terra |
 | Grunion Run: grunion spawning on Cabrillo Beach after the spring tide's high water, on one charcoal sheet drawn and erased as Kentridge's drawings for projection are; a tap sends a wave | `grunion/` | `com.pbordjadze.toy.grunion` | inside Terra |
@@ -145,6 +153,14 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
     an instrument. Built on `toy_kit::voice` (`docs/kit.md`); the toy's SOURCES.md says under "The sound"
     what is attested and what is drawn; a plan records it (`"audio": true`), near -16 LUFS;
     `tools/toys/voices_check.py` (in `ci/lint.sh`) fails a globe toy without them.
+  - Games for several people on one screen (Dec 28, 2026): `seats` lays one to six seats round the screen's
+    edges (`Seats::facing`: two face each other across the middle, more go round a phone flat on a table), each
+    with its own frame the right way up for its player (`Seat::to_local`/`to_screen`), and keeps each finger in
+    the seat it came down in (`Seats::finger`); `rounds` is a match (`Match`: one touch starts it, a count-in,
+    rounds won by a seat, drawn, or held by the whole table, turns and elimination, first to `first_to`, one
+    touch plays again) whose `Event`s the toy sounds and feels, and `rounds::tally` places each player's score
+    marks along their edge, drawn in the toy's own style (no words on the screen; `Match::say` is the screen
+    reader's). A saved match carries on after a relaunch's new clock (`Match::restored`).
   - `field` (field.rs): a grid of four numbers a cell the toy writes on the CPU, uploaded as half floats and
     drawn by a full-screen fragment of its own (the backdrop's, with `fld(cell)` to sample it):
     Bubblers' sand, Barchans' heights.

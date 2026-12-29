@@ -1,11 +1,7 @@
 {
-  "land_km": 4770,
-  "sea_km": 5704,
+  "land_km": 4345,
+  "sea_km": 4895,
   "empty": [
-    "Central Asia",
-    "Melanesia",
-    "Polynesia",
-    "Seven seas (open ocean)",
-    "Western Africa"
+    "Seven seas (open ocean)"
   ]
 }
