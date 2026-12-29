@@ -17,7 +17,7 @@ pub fn exhibits() -> Vec<Exhibit> {
         Exhibit::sound(
             "The valiha",
             "Madagascar's tube zither",
-            "Strings along a bamboo tube, once strips of its own skin, now often bicycle brake cable. Here the silk is its strings.",
+            "Strings along a bamboo tube, once strips of its own skin, now often bicycle brake cable. Each thread she lays here is plucked as one.",
         )
         .see("Read about it", "https://en.wikipedia.org/wiki/Valiha"),
         Exhibit::real(

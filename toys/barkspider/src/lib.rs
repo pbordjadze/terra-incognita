@@ -12,7 +12,9 @@
 //! over the page in a 3-D framework (`page.wgsl`); each go a new page. Heard on a valiha (`sound.rs`).
 
 pub mod bugs;
+pub mod camera;
 pub mod go;
+pub mod hand;
 pub mod ink;
 mod keep;
 mod museum;
@@ -78,6 +80,8 @@ pub struct BarkSpider {
     blooms: f64,
     /// the events of a frame, heard (kept to be filled again)
     heard: Vec<Ev>,
+    /// when each of the evening's sketches across the top was inked (a catch)
+    inked: [f64; 9],
 }
 
 impl BarkSpider {
@@ -104,58 +108,10 @@ impl BarkSpider {
             .world(self.cam.page([e.x * self.ppp, e.y * self.ppp]))
     }
 
-    /// Where the camera wants to be: the whole page for the cast, near the web once there is one.
-    fn aim(&self) -> Cam {
-        let size = [self.size[0] as f64, self.size[1] as f64];
-        let mut c = Cam::whole(size);
-        c.zoom = 1.03;
-        let p = &self.play;
-        match p.phase {
-            Phase::Across | Phase::Drop(_) => {
-                if let Some(l) = p.bridge() {
-                    let mid = Play::along(l, 0.5);
-                    let f = self.page.px([mid[0], mid[1] - 2.5]);
-                    c.focus = [f[0] * 0.6 + size[0] * 0.2, f[1] * 0.6 + size[1] * 0.2];
-                    c.zoom = 1.2;
-                }
-            }
-            Phase::Build | Phase::Catch | Phase::Torn(_) => {
-                if let Some(w) = &p.web {
-                    let f = self.page.px([w.hub[0], w.hub[1] + 0.4 * w.r]);
-                    let want = 0.42 * size[0] / (2.0 * w.r * self.page.s).max(1.0);
-                    c.zoom = want.clamp(1.3, 2.8);
-                    c.focus = f;
-                }
-            }
-            _ => {}
-        }
-        c
-    }
-
     fn ease_camera(&mut self, dt: f64) {
-        let want = self.aim();
-        let k = if self.still { 1.0 } else { (dt / 1.1).min(1.0) };
-        let before = self.cam;
-        self.cam.screen = want.screen;
-        self.cam.zoom += (want.zoom - self.cam.zoom) * k;
-        for i in 0..2 {
-            self.cam.focus[i] += (want.focus[i] - self.cam.focus[i]) * k;
-        }
-        // keep the page under the whole screen
-        let size = want.screen;
-        for i in 0..2 {
-            let half = size[i] * 0.5 / self.cam.zoom;
-            self.cam.focus[i] = self.cam.focus[i].clamp(half, (size[i] - half).max(half));
-        }
-        // the page plane leans away a little while the camera travels, and breathes when it rests
-        let moving = (self.cam.zoom - before.zoom).abs() * 40.0;
-        let breathe = if self.still {
-            0.0
-        } else {
-            0.012 * (self.t * 0.23).sin()
-        };
-        let tilt = (moving * 0.6).min(0.12) + breathe * (self.cam.zoom - 1.0);
-        self.cam.tilt += (tilt - self.cam.tilt) * (dt * 2.0).min(1.0);
+        let size = [self.size[0] as f64, self.size[1] as f64];
+        let want = camera::aim(&self.play, &self.page, size);
+        camera::ease(&mut self.cam, want, dt, self.still, self.t);
     }
 
     /// The game's events heard and felt.
@@ -166,60 +122,78 @@ impl BarkSpider {
         let sp = self.play.spider();
         let pan = ((self.screen(sp)[0] * self.ppp / self.size[0].max(1) as f64) * 2.0 - 1.0) as f32;
         for &e in &events {
-            let h = match e {
-                Ev::Cast => Some(Hit::Cast { pan }),
-                Ev::Water => {
-                    for f in [1175.0, 880.0, 1318.0] {
-                        self.sound.hit(Hit::Pluck {
-                            freq: on_row(f),
-                            vel: 0.25,
-                            pan,
-                            bright: 0.8,
-                        });
-                    }
-                    None
-                }
-                Ev::Tangled => Some(pluck(110.0, 0.4, pan, 0.2)),
-                Ev::Slipped => Some(pluck(660.0, 0.35, 0.6, 0.5)),
-                Ev::Snagged(k) => {
-                    ctx.haptic();
-                    let f = match k {
-                        Kind::Branch => 294.0,
-                        Kind::Leafy => 587.0,
-                        Kind::Reed => 196.0,
-                    };
-                    Some(pluck(f, 0.6, 0.6, 0.5))
-                }
-                Ev::Tight(t) => {
-                    ctx.haptic();
-                    Some(pluck(98.0 + 120.0 * t, 0.9, 0.0, 0.4))
-                }
-                Ev::Dropped => Some(pluck(392.0, 0.3, pan, 0.3)),
-                Ev::Anchored => {
-                    ctx.haptic();
-                    Some(pluck(147.0, 0.7, pan, 0.4))
-                }
-                Ev::Radius(l) => Some(pluck(220.0 * 0.94 / l.max(0.2), 0.45, pan, 0.5)),
-                Ev::Caught(s, l) => {
-                    let v = match s {
-                        Sort::Mayfly => 0.5,
-                        Sort::Damselfly => 0.65,
-                        Sort::Dragonfly => 1.0,
-                    };
-                    Some(pluck(330.0 * 0.94 / l.max(0.2), v, pan, 0.7))
-                }
-                Ev::Tear => {
-                    ctx.haptic();
-                    Some(Hit::Snap { pan })
-                }
-                Ev::Turn => Some(Hit::Rustle),
-                Ev::Dusk | Ev::NewGo => None,
-            };
-            if let Some(h) = h {
+            if let Some(h) = self.hit_for(ctx, e, pan) {
                 self.sound.hit(h);
             }
         }
         self.heard = events;
+    }
+
+    /// Something caught: its sketch across the top inked now, and the radius it hit plucked.
+    fn caught(&mut self, s: Sort, l: f64, pan: f32) -> Hit {
+        if let Some(k) = self.inked.get_mut(self.play.got.len().saturating_sub(1)) {
+            if *k < 0.0 {
+                *k = self.t;
+            }
+        }
+        let v = match s {
+            Sort::Mayfly => 0.5,
+            Sort::Damselfly => 0.65,
+            Sort::Dragonfly => 1.0,
+        };
+        pluck(330.0 * 0.94 / l.max(0.2), v, pan, 0.7)
+    }
+
+    /// What one of the game's events sounds as (and whether it is felt).
+    fn hit_for(&mut self, ctx: &mut Ctx, e: Ev, pan: f32) -> Option<Hit> {
+        match e {
+            Ev::Cast => Some(Hit::Cast { pan }),
+            Ev::Water => {
+                for f in [1175.0, 880.0, 1318.0] {
+                    self.sound.hit(Hit::Pluck {
+                        freq: on_row(f),
+                        vel: 0.25,
+                        pan,
+                        bright: 0.8,
+                    });
+                }
+                None
+            }
+            Ev::Tangled => Some(pluck(110.0, 0.4, pan, 0.2)),
+            Ev::Slipped => Some(pluck(660.0, 0.35, 0.6, 0.5)),
+            Ev::Snagged(k) => {
+                ctx.haptic();
+                let f = match k {
+                    Kind::Branch => 294.0,
+                    Kind::Leafy => 587.0,
+                    Kind::Reed => 196.0,
+                };
+                Some(pluck(f, 0.6, 0.6, 0.5))
+            }
+            Ev::Tight(t) => {
+                ctx.haptic();
+                Some(pluck(98.0 + 120.0 * t, 0.9, 0.0, 0.4))
+            }
+            Ev::Dropped => Some(pluck(392.0, 0.3, pan, 0.3)),
+            Ev::Anchored => {
+                ctx.haptic();
+                Some(pluck(147.0, 0.7, pan, 0.4))
+            }
+            Ev::Radius(l) => Some(pluck(220.0 * 0.94 / l.max(0.2), 0.45, pan, 0.5)),
+            Ev::Caught(s, l) => Some(self.caught(s, l, pan)),
+            Ev::Tear => {
+                ctx.haptic();
+                self.sound.hit(Hit::Phrase { up: false, pan });
+                Some(Hit::Snap { pan })
+            }
+            Ev::Turn => Some(Hit::Rustle),
+            Ev::Won => {
+                ctx.haptic();
+                Some(Hit::Phrase { up: true, pan })
+            }
+            Ev::Dusk => Some(Hit::Phrase { up: false, pan }),
+            Ev::NewGo => None,
+        }
     }
 
     /// The continuous sound: the wind, the bridge's hum, the rain, a dragonfly near.
@@ -295,7 +269,9 @@ impl BarkSpider {
         }
         pen.touch = painted;
         // the setting is the same strokes every drawing; what moves boils
+        hand::underdrawing(&mut pen, &p.go);
         scene::setting(&mut pen, &p.go);
+        hand::notes(&mut pen, p.seed ^ p.n as u64);
         pen.rng = Rng::new(boil);
         pen.touch = painted;
         scene::wind_marks(&mut pen, p, boil);
@@ -315,10 +291,15 @@ impl BarkSpider {
         if let Some(w) = &p.web {
             let shiver = (1.0 - (self.t - self.plucked) / 0.6).max(0.0);
             scene::web(&mut pen, w, self.t + shiver * 3.0);
+            if let Phase::Won(s) = p.phase {
+                scene::lit(&mut pen, w, s);
+            }
         }
         scene::bugs(&mut pen, &p.bugs.b, self.t);
         scene::spider(&mut pen, p.spider(), !scene::hanging(p.phase), self.t);
-        scene::tally(&mut pen, &p.tally);
+        scene::snag(&mut pen, p, self.t);
+        let screen = [self.size[0] as f64, self.size[1] as f64];
+        scene::tally(&mut pen, p, &self.inked, self.t, screen);
         if p.raining() {
             let size = [self.size[0] as f64, self.size[1] as f64];
             scene::rain(&mut pen, p.wind([p.go.w * 0.5, 5.0])[0], self.t, size);
@@ -409,7 +390,7 @@ impl Toy for BarkSpider {
             page,
             cam: {
                 let mut c = Cam::whole([size[0] as f64, size[1] as f64]);
-                c.zoom = 1.03;
+                c.zoom = camera::WHOLE;
                 c
             },
             size,
@@ -422,13 +403,14 @@ impl Toy for BarkSpider {
             rain: Rng::new(0x4A1),
             blooms: 0.0,
             heard: Vec::with_capacity(16),
+            inked: [-10.0; 9],
         })
     }
 
-    /// The first page is painted before the first frame, a few hundred brushfuls a slice.
+    /// The first page is painted before the first frame, in one or two slices of a few hundred brushfuls.
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
         if self.laid < self.painting.dabs.len() {
-            let upto = self.laid + 350;
+            let upto = self.laid + 400;
             self.lay_washes(ctx, upto);
             return false;
         }
@@ -443,7 +425,7 @@ impl Toy for BarkSpider {
         self.new_page();
         self.painted_from = -10.0;
         let mut c = Cam::whole([self.size[0] as f64, self.size[1] as f64]);
-        c.zoom = 1.03;
+        c.zoom = camera::WHOLE;
         self.cam = c;
     }
 
@@ -506,6 +488,7 @@ impl Toy for BarkSpider {
             self.play = self.play.next();
             self.new_page();
             self.finger = None;
+            self.inked = [-10.0; 9];
         }
         self.hear(ctx);
         self.ears();
@@ -527,10 +510,12 @@ impl Toy for BarkSpider {
             Phase::Turn(s) => (s / TURN_S).min(1.0),
             _ => 0.0,
         };
+        // the sun, lifted out of the sky's wash: where it is on the page and how big
+        let sun = self.page.px(scene::sun(&self.play.go, self.play.light));
         let params = BackdropParams {
             time: self.t as f32,
-            scale: 1.0,
-            center: [0.0, 0.0],
+            scale: (scene::SUN_R * self.page.s) as f32,
+            center: [sun[0] as f32, sun[1] as f32],
             p: [
                 self.cam.focus[0] as f32,
                 self.cam.focus[1] as f32,
@@ -562,6 +547,10 @@ impl Toy for BarkSpider {
             self.play = p;
             self.new_page();
             self.finger = None;
+            self.inked = [-10.0; 9];
+            for (k, i) in self.inked.iter_mut().enumerate().take(self.play.got.len()) {
+                *i = -5.0 - k as f64;
+            }
         }
     }
 
@@ -591,23 +580,23 @@ impl Toy for BarkSpider {
                 let u = ((x - a[0]) / (b[0] - a[0]).abs().max(0.5)).clamp(0.04, 0.96);
                 let to = self.screen(Play::along(l, u));
                 return Some(info::Demo::new(
-                    "Drag her along the bridge; let go over a reed.",
+                    "Drag her out over the mayflies, then let go.",
                     vec![info::Stroke::drag(0.4, 1.6, from, to)],
                 ));
             }
         }
         let to = self.screen(Go::trunk(10.5));
         Some(info::Demo::new(
-            "Drag the spider up her tree; let go on the wind.",
+            "Drag the spider up her tree, then let go.",
             vec![info::Stroke::drag(0.4, 1.4, from, to)],
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Darwin's bark spider hangs the largest orb webs known over the rivers of Andasibe-Mantadia, Madagascar.",
-            "How does she cross? She lets silk out on the wind until it catches on the far bank, and reels it tight. The rules are above.",
-            "Drag her up her tree and let go on a good gust. Then drag her along the bridge and let go over a reed.",
+            "Darwin's bark spider hangs the largest orb webs known across Madagascar's rivers. How does she cross?",
+            "On the wind, until her silk catches. The rules are above: what if you switch one off?",
+            "Drag her up her tree and let go. Then drag her over the mayflies and let go, before sunset.",
         ]))
     }
 

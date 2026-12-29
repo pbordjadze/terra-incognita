@@ -1,5 +1,5 @@
-//! What a go keeps when the app is put away: which go and river, how late it is, where she sits, the
-//! tally, and a web if one is up (its bridge, its drop and how it gives). Restored, the go goes on from
+//! What a go keeps when the app is put away: which go and river, how late it is, where she sits, what
+//! the web has caught this go, and a web if one is up (its bridge, its drop and how it gives). Restored, the go goes on from
 //! there; a line in the air isn't kept (she casts again).
 
 use crate::go::Kind;
@@ -9,7 +9,7 @@ use crate::web::{Sort, Web};
 
 pub fn save(p: &Play) -> String {
     let tally: String = p
-        .tally
+        .got
         .iter()
         .map(|s| match s {
             Sort::Mayfly => 'm',
@@ -18,7 +18,7 @@ pub fn save(p: &Play) -> String {
         })
         .collect();
     let mut s = format!(
-        "bark1 {} {} {:.4} {:.3} {}",
+        "bark2 {} {} {:.4} {:.3} {}",
         p.n,
         p.seed,
         p.light,
@@ -42,7 +42,7 @@ pub fn save(p: &Play) -> String {
 
 pub fn restore(saved: &str, on: [bool; 3]) -> Option<Play> {
     let f: Vec<&str> = saved.split_whitespace().collect();
-    if f.len() < 6 || f[0] != "bark1" {
+    if f.len() < 6 || f[0] != "bark2" {
         return None;
     }
     let num = |i: usize| {
@@ -60,7 +60,7 @@ pub fn restore(saved: &str, on: [bool; 3]) -> Option<Play> {
             'D' => Some(Sort::Dragonfly),
             _ => None,
         })
-        .take(120)
+        .take(Play::wanted(n) - 1)
         .collect();
     let mut p = Play::new(n, seed, tally, on);
     p.light = num(3)?.clamp(0.05, 1.0);

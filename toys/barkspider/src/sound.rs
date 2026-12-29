@@ -5,7 +5,10 @@
 //! tight. Every radius she lays is plucked as it is laid, its note from its length, on a pentatonic row as
 //! a valiha's strings are tuned in steps; an insect caught plucks the radius it hits. A line lost on the
 //! water falls away in a run of small glittering notes; a torn web is strings snapping; a turned page is
-//! paper. Nothing is recorded: every sound is made here from the game.
+//! paper. The evening's ending is a phrase on the valiha: the full web played up its strings when the
+//! catch is made, a slow fall of low notes when the sun goes first or the web tears. As the light goes the
+//! frogs start along the banks, short whistled calls (made up, not a recording of a species). Nothing is
+//! recorded: every sound is made here from the game.
 
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
@@ -27,6 +30,28 @@ pub enum Hit {
     Rustle,
     /// silk let go on the wind: a breath
     Cast { pan: f32 },
+    /// the evening's ending: up the strings (the catch made) or down (the sun first, or a tear)
+    Phrase { up: bool, pan: f32 },
+}
+
+/// A note waiting its turn in a phrase: seconds to wait, pitch, how hard, where.
+#[derive(Clone, Copy, Default)]
+struct Later {
+    wait: f32,
+    freq: f32,
+    vel: f32,
+    pan: f32,
+}
+
+/// A frog's call on the bank: a short whistle sliding up, now and then doubled.
+#[derive(Clone, Copy, Default)]
+struct Frog {
+    left: f32,
+    len: f32,
+    hz: f32,
+    phase: f32,
+    pan: f32,
+    amp: f32,
 }
 
 const MAX_HITS: usize = 48;
@@ -158,6 +183,8 @@ struct Voice {
     hum_a: f32,
     wind_s: f32,
     t: f32,
+    later: [Later; 12],
+    frogs: [Frog; 3],
 }
 
 impl Voice {
@@ -185,6 +212,8 @@ impl Voice {
             hum_a: 0.0,
             wind_s: 0.0,
             t: 0.0,
+            later: [Later::default(); 12],
+            frogs: [Frog::default(); 3],
         }
     }
 
@@ -252,6 +281,7 @@ impl Voice {
                     flutter: 23.0,
                     f: Svf::default(),
                 }),
+                Hit::Phrase { up, pan } => self.phrase(up, pan),
                 Hit::Cast { pan } => self.burst(Burst {
                     left: 0.7,
                     len: 0.7,
@@ -265,6 +295,89 @@ impl Voice {
             }
         }
         self.taken.clear();
+    }
+
+    fn phrase(&mut self, up: bool, pan: f32) {
+        // up: the web's strings from the lowest, quickening, to a high one held; down: three slow low falls
+        let notes: &[(f32, f32, f32)] = if up {
+            &[
+                (0.0, 220.0, 0.6),
+                (0.22, 262.0, 0.6),
+                (0.42, 330.0, 0.65),
+                (0.6, 392.0, 0.7),
+                (0.76, 440.0, 0.7),
+                (0.9, 523.0, 0.75),
+                (1.02, 659.0, 0.8),
+                (1.5, 880.0, 0.9),
+                (1.52, 440.0, 0.5),
+            ]
+        } else {
+            &[
+                (0.0, 330.0, 0.5),
+                (0.7, 262.0, 0.45),
+                (1.5, 196.0, 0.45),
+                (2.4, 147.0, 0.55),
+                (2.42, 74.0, 0.35),
+            ]
+        };
+        for &(wait, f, vel) in notes {
+            if let Some(slot) = self.later.iter_mut().find(|l| l.freq <= 0.0) {
+                *slot = Later {
+                    wait,
+                    freq: on_row(f),
+                    vel,
+                    pan: pan * 0.5,
+                };
+            }
+        }
+    }
+
+    /// Phrase notes whose turn has come, `secs` on.
+    fn due(&mut self, secs: f32, rate: f32) {
+        for i in 0..self.later.len() {
+            let l = &mut self.later[i];
+            if l.freq <= 0.0 {
+                continue;
+            }
+            l.wait -= secs;
+            if l.wait <= 0.0 {
+                let Later { freq, vel, pan, .. } = *l;
+                l.freq = 0.0;
+                self.pluck(freq, vel, pan, 0.55, rate);
+            }
+        }
+    }
+
+    /// The frogs: more of them, and nearer, as the light goes.
+    fn frogs(&mut self, rate: f32) -> (f32, f32) {
+        let dusk = (1.0 - self.ears.light.get().clamp(0.0, 1.0) - 0.25).max(0.0) / 0.75;
+        if dusk > 0.0 && self.noise.uniform() < dusk * 1.6 / rate {
+            if let Some(f) = self.frogs.iter_mut().find(|f| f.left <= 0.0) {
+                let u = self.noise.uniform();
+                let len = 0.05 + 0.08 * u;
+                *f = Frog {
+                    left: len,
+                    len,
+                    hz: 1900.0 + 1300.0 * self.noise.uniform(),
+                    phase: 0.0,
+                    pan: self.noise.uniform() * 1.6 - 0.8,
+                    amp: 0.035 * (0.4 + 0.6 * dusk),
+                };
+            }
+        }
+        let (mut l, mut r) = (0.0, 0.0);
+        for f in self.frogs.iter_mut().filter(|f| f.left > 0.0) {
+            f.left -= 1.0 / rate;
+            let u = 1.0 - f.left / f.len;
+            let hz = f.hz * (0.88 + 0.2 * u);
+            f.phase = (f.phase + hz / rate).fract();
+            let env = (u * 8.0).min(1.0) * (1.0 - u) * (0.6 + 0.4 * (u * 40.0).sin());
+            let s = (f.phase * TAU).sin() * env * f.amp;
+            let (a, b) = toy_kit::voice::pan(f.pan);
+            l += s * a;
+            r += s * b;
+        }
+        (l, r)
     }
 
     /// The river: pink noise low and steady, with now and then a bubble's little rising note.
@@ -320,8 +433,9 @@ impl Voice {
         let buzz = self.ears.buzz.get().clamp(0.0, 1.0);
         let am = 0.5 + 0.5 * (self.t * TAU * 31.0).sin();
         let bz = self.buzzf.tick(w, 220.0, 3.0, rate).band * buzz * am * 0.35;
-        let mut l = river * 0.55 + g + r + bz;
-        let mut rr = river * 0.55 + g * 0.9 + r * 0.9 + bz;
+        let (fl, fr) = self.frogs(rate);
+        let mut l = river * 0.55 + g + r + bz + fl;
+        let mut rr = river * 0.55 + g * 0.9 + r * 0.9 + bz + fr;
         let (hl, hr) = toy_kit::voice::pan(self.ears.hum_pan.get().clamp(-1.0, 1.0));
         l += hum * hl;
         rr += hum * hr;
@@ -364,6 +478,7 @@ impl Synth for Voice {
         let rate = rate as f32;
         self.take(rate);
         let ch = channels.max(1);
+        self.due(out.len() as f32 / ch as f32 / rate, rate);
         for frame in out.chunks_mut(ch) {
             let (l, r) = self.frame(rate);
             toy_kit::voice::put(frame, l, r);

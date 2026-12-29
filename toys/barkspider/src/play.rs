@@ -4,9 +4,12 @@
 //! A go: she casts a line from a perch on the near tree (a finger drags her up or down the trunk and
 //! lets go when the wind is right). Caught across the river, she reels it tight; then a finger drags her
 //! along the bridge and lets go to drop a line to something standing out of the water, and the web is
-//! spun there. Until dusk it catches what flies through it. A go ends at dusk (with or without a web) or
-//! when a dragonfly tears a slack web, and the page turns to the next river. Left alone she does it all
-//! herself, less well: she casts from wherever she happens to be, whatever the wind.
+//! spun there. It catches what flies through it. A go is won when the web has caught the evening's
+//! number of insects (drawn as pencilled sketches across the top, inked in one by one as they're caught)
+//! before the sun goes behind the far trees; it is lost at sunset, or when a dragonfly tears a slack web.
+//! Each ending is its own beat (the web lit and played, or the dark coming down), then the page turns to
+//! the next river. Left alone she does it all herself, less well: she casts from wherever she happens to
+//! be, whatever the wind.
 
 use crate::bugs::Bugs;
 use crate::go::{Go, Kind, PERCH};
@@ -15,14 +18,24 @@ use crate::silk::{self, Event as LineEvent, Line, State};
 use crate::web::{Sort, Web};
 
 /// The rules a switch turns off.
-pub const RULES: [&str; 3] = ["Wind carries the silk", "Gusts turn", "Reel it tight"];
+pub const RULES: [&str; 3] = [
+    "Wind carries the silk",
+    "Wind comes in gusts",
+    "She tightens the line",
+];
 
 /// Seconds of afternoon before dark if no web is up (the real ones are renewed between 4 and 6 pm).
 pub const DAY_S: f64 = 95.0;
-/// Seconds a finished web fishes before dusk.
-pub const CATCH_S: f64 = 30.0;
+/// Seconds a finished web fishes at most before the sun is down.
+pub const CATCH_S: f64 = 40.0;
+/// The endings' beats: the web lit and played; the dark coming down; a torn web blowing.
+pub const WON_S: f64 = 4.5;
+pub const DARK_S: f64 = 4.0;
+pub const TORN_S: f64 = 4.5;
 /// The page turning, and when the new page is under it.
 pub const TURN_S: f64 = 1.3;
+/// The light when the sun goes behind the far trees (`light` runs 1 to 0).
+pub const SUNSET: f64 = 0.06;
 /// Seconds without a finger before she does the next thing herself.
 pub const IDLE_S: f64 = 5.0;
 
@@ -40,6 +53,10 @@ pub enum Phase {
     Catch,
     /// a dragonfly went through it: seconds since
     Torn(f64),
+    /// the evening's catch made: seconds since
+    Won(f64),
+    /// the sun went down first: seconds since
+    Dark(f64),
     /// the page turning: seconds since
     Turn(f64),
 }
@@ -60,6 +77,8 @@ pub enum Ev {
     /// something caught, on a radius this long
     Caught(Sort, f64),
     Tear,
+    /// the last insect the evening wanted
+    Won,
     Dusk,
     Turn,
     NewGo,
@@ -84,7 +103,11 @@ pub struct Play {
     pub u_target: f64,
     pub web: Option<Web>,
     pub bugs: Bugs,
-    pub tally: Vec<Sort>,
+    /// what the web has caught this go, and how many the evening wants
+    pub got: Vec<Sort>,
+    pub want: usize,
+    /// where and when the silk last caught (or slipped) across the water, for its moment
+    pub snag: Option<([f64; 2], f64, bool)>,
     pub on: [bool; 3],
     pub idle: f64,
     /// after a lost line, a breath before she can cast again
@@ -96,7 +119,7 @@ pub struct Play {
 }
 
 impl Play {
-    pub fn new(n: u32, seed: u64, tally: Vec<Sort>, on: [bool; 3]) -> Play {
+    pub fn new(n: u32, seed: u64, got: Vec<Sort>, on: [bool; 3]) -> Play {
         let go = Go::new(n, seed);
         let mut rng = Rng::new(seed ^ 0xCA57 ^ n as u64);
         let perch = if n == 0 { 6.5 } else { 3.0 + 8.0 * rng.unit() };
@@ -117,7 +140,9 @@ impl Play {
             u_target: 0.15,
             web: None,
             bugs,
-            tally,
+            got,
+            want: Play::wanted(n),
+            snag: None,
             on,
             idle: 0.0,
             rest: 0.0,
@@ -135,8 +160,22 @@ impl Play {
         p.t = 0.0;
         p.light = 1.0;
         p.idle = 0.0;
+        p.snag = None;
         p.events.clear();
         p
+    }
+
+    /// How many insects the evening wants: five the first time, one more a go, up to nine.
+    pub fn wanted(n: u32) -> usize {
+        5 + (n as usize).min(4)
+    }
+
+    /// Whether the go is over and its ending playing.
+    pub fn ending(&self) -> bool {
+        matches!(
+            self.phase,
+            Phase::Torn(_) | Phase::Won(_) | Phase::Dark(_) | Phase::Turn(_)
+        )
     }
 
     /// The next go's river.
@@ -146,7 +185,7 @@ impl Play {
             .wrapping_mul(6364136223846793005)
             .wrapping_add(1442695040888963407);
         seed ^= seed >> 29;
-        Play::new(self.n + 1, seed, self.tally.clone(), self.on)
+        Play::new(self.n + 1, seed, Vec::new(), self.on)
     }
 
     pub fn sink(&self) -> f64 {
@@ -206,13 +245,15 @@ impl Play {
                 let top = Play::along(l, self.u);
                 [top[0], top[1] - len]
             }),
-            Phase::Build | Phase::Catch | Phase::Torn(_) => self.web.as_ref().map(|w| {
-                if self.phase == Phase::Build {
-                    w.spinning_at()
-                } else {
-                    w.hub
-                }
-            }),
+            Phase::Build | Phase::Catch | Phase::Torn(_) | Phase::Won(_) | Phase::Dark(_) => {
+                self.web.as_ref().map(|w| {
+                    if self.phase == Phase::Build {
+                        w.spinning_at()
+                    } else {
+                        w.hub
+                    }
+                })
+            }
             _ => None,
         }
         .unwrap_or_else(|| {
@@ -324,13 +365,7 @@ impl Play {
             Phase::Drop(len) => self.dropping(len, dt),
             Phase::Build => self.building(dt),
             Phase::Catch => self.catching(dt),
-            Phase::Torn(s) => {
-                self.phase = Phase::Torn(s + dt);
-                if s > 5.0 {
-                    self.light = 0.0;
-                }
-            }
-            Phase::Turn(_) => {}
+            Phase::Torn(_) | Phase::Won(_) | Phase::Dark(_) | Phase::Turn(_) => {}
         }
         self.run_bugs(dt);
         if let Some(w) = &mut self.web {
@@ -340,9 +375,34 @@ impl Play {
     }
 
     fn run_light(&mut self, dt: f64) {
+        let over = |s: f64, len: f64| s + dt >= len;
         match self.phase {
             Phase::Turn(s) => {
                 self.phase = Phase::Turn(s + dt);
+                return;
+            }
+            Phase::Won(s) => {
+                self.phase = Phase::Won(s + dt);
+                if over(s, WON_S) {
+                    self.turn();
+                }
+                return;
+            }
+            Phase::Dark(s) => {
+                // the sun is down: the last of the light goes in a few seconds
+                self.light = (self.light - dt / 2.5).max(0.0);
+                self.phase = Phase::Dark(s + dt);
+                if over(s, DARK_S) {
+                    self.turn();
+                }
+                return;
+            }
+            Phase::Torn(s) => {
+                self.light = (self.light - dt / 12.0).max(0.0);
+                self.phase = Phase::Torn(s + dt);
+                if over(s, TORN_S) {
+                    self.turn();
+                }
                 return;
             }
             Phase::Catch => {
@@ -350,14 +410,19 @@ impl Play {
                     - dt * self.light.max(0.2) / (CATCH_S - self.catch_t).max(1.0))
                 .max(0.0);
             }
-            Phase::Torn(_) => self.light = (self.light - dt / 6.0).max(0.0),
             _ => self.light = (self.light - dt / DAY_S).max(0.0),
         }
-        if self.light <= 0.0 {
+        if self.light <= SUNSET {
+            // the sun touches the far trees: too late
             self.events.push(Ev::Dusk);
-            self.events.push(Ev::Turn);
-            self.phase = Phase::Turn(0.0);
+            self.held = false;
+            self.phase = Phase::Dark(0.0);
         }
+    }
+
+    fn turn(&mut self) {
+        self.events.push(Ev::Turn);
+        self.phase = Phase::Turn(0.0);
     }
 
     fn run_line(&mut self, dt: f64) {
@@ -394,6 +459,8 @@ impl Play {
             }
             Some(LineEvent::Caught(k)) => {
                 self.events.push(Ev::Snagged(k));
+                let e = self.line.as_ref().map_or([0.0; 2], Line::end);
+                self.snag = Some((e, self.t, true));
                 if self.on[2] {
                     self.phase = Phase::Reel;
                 } else if let Some(l) = &mut self.line {
@@ -404,6 +471,10 @@ impl Play {
             }
             Some(LineEvent::Slipped) => {
                 self.events.push(Ev::Slipped);
+                if let Some(s) = &mut self.snag {
+                    s.1 = self.t;
+                    s.2 = false;
+                }
                 self.phase = Phase::Perch;
             }
             Some(LineEvent::Tight) => {
@@ -521,13 +592,20 @@ impl Play {
         let len = len + 2.6 * dt;
         let bottom = top[1] - len;
         let below = self.go.below(top[0]);
-        if let Some((h, kind)) = below.filter(|b| bottom <= b.0 && top[1] - b.0 > 0.3) {
+        // she ties the line where it meets the stem, or lower down it, so the orb has room under the bridge
+        let tie = |h: f64| h.min(top[1] - 1.9).max(0.1);
+        if let Some((h, kind)) = below.filter(|b| bottom <= tie(b.0) && top[1] - tie(b.0) > 0.9) {
             let slack = self.slack(kind);
-            self.web = Some(Web::new(top, [top[0], h], slack, self.seed ^ self.n as u64));
+            self.web = Some(Web::new(
+                top,
+                [top[0], tie(h)],
+                slack,
+                self.seed ^ self.n as u64,
+            ));
             self.radii = 0;
             self.phase = Phase::Build;
             self.events.push(Ev::Anchored);
-        } else if bottom <= 0.02 || below.is_some_and(|b| top[1] - b.0 <= 0.3) {
+        } else if bottom <= 0.02 || below.is_some_and(|b| top[1] - tie(b.0) <= 0.9) {
             // nothing to tie to: the line goes on the water and she climbs back up it
             let mut l = Line::new(top);
             l.p.clear();
@@ -590,8 +668,13 @@ impl Play {
             self.radii += 1;
         }
         if done {
-            self.phase = Phase::Catch;
             self.catch_t = 0.0;
+            if self.got.len() >= self.want {
+                self.events.push(Ev::Won);
+                self.phase = Phase::Won(0.0);
+            } else {
+                self.phase = Phase::Catch;
+            }
         }
     }
 
@@ -611,6 +694,9 @@ impl Play {
         let w = self.go.w;
         self.bugs
             .run(dt, self.t, wind, swarm, 1.0 - self.light, w, perch);
+        if !matches!(self.phase, Phase::Build | Phase::Catch) {
+            return;
+        }
         let Some(web) = &mut self.web else { return };
         for (i, b) in self.bugs.b.iter_mut().enumerate() {
             let z0 = before.get(i).copied().unwrap_or(b.z);
@@ -622,6 +708,7 @@ impl Play {
                 Sort::Dragonfly if web.slack > 0.5 => {
                     web.torn = Some(0.0);
                     self.events.push(Ev::Tear);
+                    self.held = false;
                     self.phase = Phase::Torn(0.0);
                     b.v = [b.v[0] * 1.5, b.v[1] + 1.0, b.v[2]];
                     return;
@@ -638,8 +725,13 @@ impl Play {
                         web.catch(b.p, s);
                         let len = web.spoke_len([b.p[0] - web.hub[0], b.p[1] - web.hub[1]]);
                         self.events.push(Ev::Caught(s, len));
-                        if self.tally.len() < 120 {
-                            self.tally.push(s);
+                        if self.got.len() < self.want {
+                            self.got.push(s);
+                        }
+                        if self.got.len() >= self.want && self.phase == Phase::Catch {
+                            self.events.push(Ev::Won);
+                            self.phase = Phase::Won(0.0);
+                            return;
                         }
                     }
                 }

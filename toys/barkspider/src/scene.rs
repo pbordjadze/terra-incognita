@@ -6,8 +6,8 @@
 
 use crate::bugs::Bug;
 use crate::go::{Go, Kind, NEAR_TALL};
-use crate::ink::{Pen, Rng, WHITE};
-use crate::play::{Phase, Play};
+use crate::ink::{Pen, Rng, GRAPHITE, INK, WHITE};
+use crate::play::{Phase, Play, SUNSET};
 use crate::silk::{Line, State};
 use crate::web::{Sort, Web};
 
@@ -42,8 +42,15 @@ pub fn setting(p: &mut Pen, go: &Go) {
                 top[0] + t.crown * 0.6 * p.rng.signed(),
                 top[1] - t.crown * 0.4 * p.rng.unit(),
             ];
-            p.scribble(c, t.crown * 0.55, t.crown * 0.35, 1.3, 0.6, 0.5);
+            p.scribble(c, t.crown * 0.55, t.crown * 0.35, 1.0, 0.5, 0.35);
         }
+        leaves(
+            p,
+            [top[0], top[1] - t.crown * 0.3],
+            t.crown * 1.05,
+            t.crown * 0.6,
+            (t.crown * 16.0) as usize,
+        );
     }
     p.touch = 0.9;
     for r in &go.reeds {
@@ -98,8 +105,8 @@ fn near_tree(p: &mut Pen) {
         .collect();
     let left: Vec<[f64; 2]> = ys.iter().map(|&y| side(y, -1.0)).collect();
     let right: Vec<[f64; 2]> = ys.iter().map(|&y| side(y, 1.0)).collect();
-    p.path(&left, 1.6, 0.95);
-    p.path(&right, 1.3, 0.9);
+    p.path(&left, 1.0, 0.85);
+    p.path(&right, 2.1, 0.95);
     // the bark: short broken strokes across the trunk, a bark spider's own ground
     for k in 0..34 {
         let y = 0.6 + k as f64 * 0.48 + 0.2 * p.rng.signed();
@@ -131,8 +138,9 @@ fn near_tree(p: &mut Pen) {
             -0.8 + 1.2 * k as f64,
             NEAR_TALL - 0.8 + 0.6 * p.rng.signed(),
         ];
-        p.scribble(c, 1.3, 0.9, 2.0, 0.7, 0.55);
+        p.scribble(c, 1.3, 0.9, 1.0, 0.5, 0.35);
     }
+    leaves(p, [0.6, NEAR_TALL - 0.6], 2.8, 1.5, 70);
     // the near bank, its roots and ferns
     p.path(
         &[[-3.8, 1.7], [-1.0, 1.1], [0.2, 0.5], [1.0, 0.0]],
@@ -412,18 +420,235 @@ pub fn spider(p: &mut Pen, at: [f64; 2], up: bool, t: f64) {
     }
 }
 
-/// The notebook's tally in its top margin: one small sketch for every insect caught, row on row.
-pub fn tally(p: &mut Pen, caught: &[Sort]) {
-    let page = p.page;
-    for (i, s) in caught.iter().enumerate() {
-        let col = i % 22;
-        let row = i / 22;
-        let q = [
-            page.size[0] * (0.09 + 0.039 * col as f64),
-            page.size[1] * (0.035 + 0.024 * row as f64),
-        ];
-        let w = page.world(q);
-        insect(p, w, *s, 1.5, 0.3);
+/// The sun's radius on the page (m of the river's world; drawn large, as a sketcher draws it).
+pub const SUN_R: f64 = 1.1;
+
+/// The sun, the go's clock: high over the far bank at four, it goes down behind the tallest far tree,
+/// and when it is behind the trees the evening is over.
+pub fn sun(go: &Go, light: f64) -> [f64; 2] {
+    let tall = go
+        .trees
+        .iter()
+        .max_by(|a, b| (a.foot[1] + a.tall).total_cmp(&(b.foot[1] + b.tall)));
+    let (x, set) = tall.map_or((go.w + 2.5, 11.0), |t| {
+        (
+            t.foot[0] + 0.03 * t.tall,
+            (t.foot[1] + t.tall - 0.8 * t.crown).clamp(7.0, 15.0),
+        )
+    });
+    let u = (light - SUNSET) / (1.0 - SUNSET);
+    [x - 0.6 * u, set + (19.5 - set) * u]
+}
+
+/// The silk's catch on the far side, the moment it happens: a knot inked hard, and a sketcher's burst of
+/// short strokes round it; a twig that let go springs back.
+pub fn snag(p: &mut Pen, play: &Play, t: f64) {
+    let Some((at, t0, held)) = play.snag else {
+        return;
+    };
+    let age = play.t - t0;
+    if !(0.0..1.4).contains(&age) {
+        return;
+    }
+    let fade = 1.0 - age / 1.4;
+    let k = 1.0 / p.cam.zoom.sqrt();
+    if held {
+        p.blot(at, 0.09 * k, 0.95);
+        p.glint(at, 2.4 * fade, fade);
+        let mut r = Rng::new(7 + (t * 12.0) as u64);
+        for i in 0..9 {
+            let a = i as f64 / 9.0 * std::f64::consts::TAU + 0.2 * r.signed();
+            let (r0, r1) = ((0.22 + 0.5 * age) * k, (0.45 + 0.7 * age) * k);
+            p.line(
+                [at[0] + r0 * a.cos(), at[1] + r0 * a.sin()],
+                [at[0] + r1 * a.cos(), at[1] + r1 * a.sin()],
+                0.9 + 0.5 * fade,
+                0.9 * fade,
+            );
+        }
+    } else {
+        // the twig springs back: its quick arcs of motion
+        for j in 0..3 {
+            let rr = (0.3 + 0.18 * j as f64) * k;
+            let pts: Vec<[f64; 2]> = (0..6)
+                .map(|i| {
+                    let a = 0.9 + 0.25 * i as f64;
+                    [at[0] + rr * a.cos(), at[1] + rr * a.sin()]
+                })
+                .collect();
+            p.path(&pts, 0.7, 0.8 * fade);
+        }
+    }
+}
+
+/// One small sketch of an insect, in screen pixels (`u` a point): for the evening's row across the top.
+fn glyph(p: &mut Pen, c: [f64; 2], sort: Sort, u: f64, weight: f64, dark: f64) {
+    let (body, wings) = match sort {
+        Sort::Mayfly => (8.0, 1),
+        Sort::Damselfly => (11.0, 2),
+        Sort::Dragonfly => (13.0, 4),
+    };
+    let at = |x: f64, y: f64| [c[0] + x * u, c[1] + y * u];
+    // the body, curved, thick at the thorax and thinning to the tail; the head a dot
+    p.stroke_px(at(body * 0.55, -1.5), at(0.0, 0.0), weight * 2.0, dark);
+    p.stroke_px(at(0.0, 0.0), at(-body, 1.5), weight * 1.1, dark);
+    let (cl, a) = (p.colour, (dark * p.touch).clamp(0.0, 1.0) as f32);
+    p.painter.disc(
+        [
+            at(body * 0.7, -1.8)[0] as f32,
+            at(body * 0.7, -1.8)[1] as f32,
+        ],
+        (1.6 * u * weight.sqrt()) as f32,
+        0.8,
+        toy_kit::paint::pm([cl[0], cl[1], cl[2], a]),
+    );
+    if sort == Sort::Mayfly {
+        // the three long tails, and the wings held up together like a sail
+        for (dx, dy) in [(-12.0, -3.0), (-13.0, 1.5), (-11.5, 5.5)] {
+            p.stroke_px(
+                at(-body, 1.5),
+                at(-body + dx, 1.5 + dy),
+                weight * 0.45,
+                dark,
+            );
+        }
+        p.stroke_px(at(2.5, -1.0), at(-1.5, -14.0), weight * 0.9, dark);
+        p.stroke_px(at(-1.5, -14.0), at(-5.0, -0.5), weight * 0.8, dark);
+        p.stroke_px(at(0.0, -6.0), at(-3.0, -6.5), weight * 0.5, dark * 0.7);
+        return;
+    }
+    for w in 0..wings {
+        let x = if w < 2 { 2.0 } else { -2.5 };
+        let s = if w % 2 == 0 { -1.0 } else { 1.0 };
+        p.stroke_px(at(x, -0.5), at(x - 3.0, s * 9.0), weight * 0.8, dark);
+    }
+}
+
+/// The evening's catch across the top of the page: one pencilled sketch for each insect the web must
+/// hold before the sun goes, each inked over (with a fresh-ink gleam) the moment one is caught.
+pub fn tally(p: &mut Pen, play: &Play, inked: &[f64; 9], t: f64, screen: [f64; 2]) {
+    if matches!(play.phase, Phase::Turn(_)) {
+        return;
+    }
+    let u = p.page.ppp * 1.2;
+    let n = play.want.min(inked.len());
+    let gap = 33.0 * u;
+    let y = 68.0 * u;
+    let x0 = screen[0] * 0.5 - gap * (n as f64 - 1.0) * 0.5;
+    let (clip, touch) = (p.clip, p.touch);
+    p.clip = f64::INFINITY;
+    p.touch = 1.0;
+    let won = matches!(play.phase, Phase::Won(_));
+    for i in 0..n {
+        let c = [x0 + gap * i as f64, y + 2.0 * u * ((i as f64 * 1.7).sin())];
+        match play.got.get(i) {
+            Some(&s) => {
+                let age = t - inked[i];
+                let swell = if (0.0..0.7).contains(&age) {
+                    1.0 + 0.5 * (1.0 - age / 0.7)
+                } else {
+                    1.0
+                };
+                p.colour = INK;
+                glyph(p, c, s, u * swell, 1.1, 1.0);
+                if (0.0..0.7).contains(&age) || won {
+                    let g = if won {
+                        0.5 + 0.5 * (t * 5.0 + i as f64).sin()
+                    } else {
+                        1.0 - age / 0.7
+                    };
+                    p.painter.disc(
+                        [c[0] as f32, (c[1] - 4.0 * u) as f32],
+                        (3.5 * u * swell) as f32,
+                        (2.5 * u) as f32,
+                        [WHITE[0], WHITE[1], WHITE[2], (0.8 * g) as f32],
+                    );
+                }
+            }
+            None => {
+                p.colour = GRAPHITE;
+                glyph(p, c, Sort::Mayfly, u, 0.7, 0.85);
+            }
+        }
+    }
+    if let Phase::Won(s) = play.phase {
+        // the row signed off: a quick flourish of the pen drawn under it
+        let run = (s / 0.8).clamp(0.0, 1.0);
+        let (a, b) = (x0 - 14.0 * u, x0 + gap * (n as f64 - 1.0) + 14.0 * u);
+        let pts: Vec<[f64; 2]> = (0..=16)
+            .map(|i| {
+                let f = i as f64 / 16.0 * run;
+                [
+                    a + (b - a) * f,
+                    y + 14.0 * u + 3.0 * u * (f * 9.0).sin() * (1.0 - f),
+                ]
+            })
+            .collect();
+        p.colour = INK;
+        for w in pts.windows(2) {
+            p.stroke_px(w[0], w[1], 1.4, 0.95);
+        }
+    }
+    p.colour = INK;
+    p.clip = clip;
+    p.touch = touch;
+}
+
+/// The web lit when the evening's catch is made: the low sun running out along every radius in beads
+/// of gouache, as the valiha's strings are played up.
+pub fn lit(p: &mut Pen, w: &Web, s: f64) {
+    let c = p.colour;
+    p.colour = WHITE;
+    let fade = (1.0 - (s - 3.2) / 1.3).clamp(0.0, 1.0);
+    for (k, &(a, l)) in w.spokes.iter().enumerate() {
+        let run = (s * 1.4 - k as f64 * 0.04).clamp(0.0, 1.0);
+        let tip = [w.hub[0] + l * run * a.cos(), w.hub[1] + l * run * a.sin()];
+        p.thread(w.hub, tip, 0.9, 0.9 * fade);
+        for j in 0..4 {
+            let f = (run - j as f64 * 0.18).clamp(0.0, 1.0);
+            if f <= 0.0 {
+                continue;
+            }
+            let q = [w.hub[0] + l * f * a.cos(), w.hub[1] + l * f * a.sin()];
+            p.glint(q, 1.2 + 0.8 * (1.0 - j as f64 * 0.25), 0.95 * fade);
+        }
+    }
+    // the spiral's turns lit after the radii
+    let turns = ((s - 0.8) * 1.6).clamp(0.0, 1.0);
+    let gap = w.r / 6.5;
+    let steps = ((w.r * 0.65 / gap) * 24.0 * turns) as usize;
+    let mut last: Option<[f64; 2]> = None;
+    for i in 0..=steps.min(200) {
+        let u = i as f64 / 24.0;
+        let rad = w.r * 0.95 - u * gap;
+        let an = u * std::f64::consts::TAU;
+        let q = [w.hub[0] + rad * an.cos(), w.hub[1] + rad * an.sin()];
+        if let Some(l) = last {
+            p.thread(l, q, 0.7, 0.75 * fade);
+        }
+        last = Some(q);
+    }
+    p.colour = c;
+}
+
+/// Leaves in a crown: many small ticks of the pen, crowded on the shadow side and under it.
+pub fn leaves(p: &mut Pen, c: [f64; 2], rx: f64, ry: f64, n: usize) {
+    for _ in 0..n {
+        let a = p.rng.unit() * std::f64::consts::TAU;
+        let d = p.rng.unit().sqrt();
+        // more of them low and to the right, where the crown is in its own shade
+        let shade = (0.5 + 0.5 * a.cos() * 0.6 - 0.4 * a.sin()).clamp(0.2, 1.0);
+        if p.rng.unit() > shade {
+            continue;
+        }
+        let q = [c[0] + rx * d * a.cos(), c[1] + ry * d * a.sin()];
+        let s = 0.16 + 0.14 * p.rng.unit();
+        let tilt = 0.5 * p.rng.signed();
+        let l = [q[0] - s * (0.8 + tilt), q[1] + s * 0.55];
+        let r = [q[0] + s * (0.8 - tilt), q[1] + s * 0.6];
+        let w = 0.45 + 0.5 * p.rng.unit();
+        p.line(l, q, w, 0.5 + 0.35 * shade);
+        p.line(q, r, w * 0.8, 0.45 + 0.35 * shade);
     }
 }
 

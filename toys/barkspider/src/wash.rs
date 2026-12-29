@@ -77,7 +77,8 @@ impl Painting {
             a,
             b,
             r,
-            soft: r * 0.7,
+            // wet on dry: each brushful dries with a hard edge
+            soft: r * 0.1 + 0.6,
             pig: [pig[0] * k, pig[1] * k, pig[2] * k],
         });
     }
