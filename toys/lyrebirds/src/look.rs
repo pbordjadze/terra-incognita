@@ -23,10 +23,11 @@ impl Lyrebirds {
                 0.0
             }
         };
-        if !turn {
+        let alone = matches!(self.game.stage(), Stage::Ready);
+        // (the birds alone, resting while the winner sings the song back: no card is next)
+        if !turn || (alone && self.t < self.rest_until) {
             return echo;
         }
-        let alone = matches!(self.game.stage(), Stage::Ready);
         let song = c.song();
         let here = if c.pos < song.len() {
             let teach = if alone {
