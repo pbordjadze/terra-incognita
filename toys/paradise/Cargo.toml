@@ -1,0 +1,23 @@
+[package]
+name = "paradise"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Paradise (a working title): Lawes's parotia dancing on his cleared court in the Tari valley, Papua New Guinea, for the females watching from the branch above; shot a frame at a time in plasticine."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "paradise-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
