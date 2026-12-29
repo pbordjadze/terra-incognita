@@ -100,7 +100,7 @@ fn land(b: &mut Brush, l: &Layout, sd: f64) {
     let [w, h] = l.size;
     // the hand's strokes are the same on the paper whatever its size: smaller on a phone's island
     let z = (w.min(h) / 700.0).clamp(0.6, 1.3);
-    let step = 15.0 * z;
+    let step = 15.0 * z.max(0.8);
     let (nx, ny) = ((w / step) as i32 + 2, (h / step) as i32 + 2);
     let thicket = |p: [f64; 2], d: f64| {
         let a = (p[1] - l.c[1]).atan2(p[0] - l.c[0]);

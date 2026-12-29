@@ -83,9 +83,18 @@ paper, pools in the hollows, gathers at a wash's edge, and runs off the wax. The
 made once (again when a comb is filled). The figures are a new sheet for each drawing, twelve a second on twos,
 and the camera exposes them over the background at less than full strength, adding their light, so they are
 semi-transparent where they are dark. The print has Eastmancolor's warmth and a print's grain, weave and
-flicker, all slight. Invented: the Hubleys' palette for a summer day on the island (Moonbird is set at night);
-the dark crayon under each dancer (the bees making room for her) and the ring of her box's colour round her,
-which is the game's, not the film's.
+flicker, all slight. The paper's grain is a couple of points across, so the crayon catches on it in flecks
+of that size; the heath is crayon strokes pressed hard, leaning with the wind, with bare paper between them
+that the ink takes; a wash dries with tide lines. The figures' sheet is washed black unevenly, so its own
+brushwork lies faintly over the whole frame, as the second exposure carries it. Invented: the Hubleys' palette
+for a summer day on the island (Moonbird is set at night); the dark crayon under each dancer (the bees making
+room for her), her figure-eight drawn in her box's colour, the landing boards with their fifteen places, the
+honeycombs and each seat's colour along its shore: the game's, not the film's.
+
+The waggle dance's figure (`figures.rs`, `eight`): a run straight ahead, waggling, then a loop back to its start
+round one side, the next run, the loop round the other; the run's direction on the comb points the way to the
+site. On a swarm's surface the dance is the same figure (Seeley, Visscher and Passino 2006, as above). Here the
+run aims at the box on the screen, as if the screen were the sky.
 
 ## The sound (`sound.rs`)
 
