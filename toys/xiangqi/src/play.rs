@@ -78,6 +78,7 @@ pub struct Play {
     /// where the last disc was slapped down (points)
     pub slap_at: [f64; 2],
     landed: Vec<usize>,
+    finger_at: [f64; 2],
     engine: Engine,
     think_from: f64,
     chosen: Option<Move>,
@@ -111,6 +112,7 @@ impl Play {
             shown: None,
             slap_at: [0.0; 2],
             landed: Vec::with_capacity(32),
+            finger_at: [0.0; 2],
             engine: Engine::new(),
             think_from: 0.0,
             chosen: None,
@@ -433,10 +435,11 @@ impl Play {
     /// Where a held disc is drawn: a little ahead of the finger, toward the middle, so it isn't under it.
     fn held_at(lay: &Layout, side: Side, s: [f64; 2]) -> [f64; 2] {
         let up = lay.seats.seat(side.index()).edge.up();
-        [s[0] + up[0] * lay.g * 0.7, s[1] + up[1] * lay.g * 0.7]
+        [s[0] + up[0] * lay.g * 0.45, s[1] + up[1] * lay.g * 0.45]
     }
 
     pub fn follow(&mut self, lay: &Layout, id: u64, s: [f64; 2]) {
+        self.finger_at = s;
         let Some(l) = self.lifted.as_mut() else {
             return;
         };
@@ -458,10 +461,23 @@ impl Play {
         d.lift = 1.0;
     }
 
-    /// The point a held disc is over now (where it would go if let go).
+    /// The point a held disc would go to if let go now: the legal point nearest the disc, or else nearest
+    /// the finger under it.
     pub fn over(&self, lay: &Layout) -> Option<usize> {
         let l = self.lifted.as_ref()?;
-        lay.point_at(self.discs.d[l.disc].pos, 0.5)
+        let near = |at: [f64; 2], reach: f64| {
+            l.moves
+                .iter()
+                .map(|m| m.to as usize)
+                .map(|p| {
+                    let q = lay.point(p);
+                    (p, (q[0] - at[0]).hypot(q[1] - at[1]))
+                })
+                .filter(|&(_, d)| d < reach * lay.g)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(p, _)| p)
+        };
+        near(self.discs.d[l.disc].pos, 0.62).or_else(|| near(self.finger_at, 0.5))
     }
 
     pub fn up(&mut self, lay: &Layout, id: u64, cancel: bool) {
@@ -476,8 +492,9 @@ impl Play {
             l.finger = None;
             return;
         }
-        let over = lay.point_at(self.discs.d[l.disc].pos, 0.5);
-        let m = over.and_then(|p| l.moves.iter().copied().find(|m| m.to as usize == p));
+        let moves = l.moves.clone();
+        let over = self.over(lay);
+        let m = over.and_then(|p| moves.iter().copied().find(|m| m.to as usize == p));
         match m {
             Some(m) if !cancel => self.drop_at(lay, m),
             _ => self.put_back(lay),
@@ -523,3 +540,7 @@ impl Play {
         self.t
     }
 }
+
+#[cfg(test)]
+#[path = "play_tests.rs"]
+mod tests;

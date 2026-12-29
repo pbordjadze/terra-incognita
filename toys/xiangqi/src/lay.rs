@@ -207,7 +207,7 @@ impl Lay<'_> {
                 let s = if here { 1.16 } else { 1.06 } * g * breathe;
                 self.centred(self.sheet.ring, at, angle, s, 0.0);
             } else {
-                let s = if here { 0.62 } else { 0.42 } * g * breathe;
+                let s = if here { 1.25 } else { 0.95 } * g * breathe;
                 self.centred(self.sheet.mark, at, angle, s, 0.0);
             }
         }

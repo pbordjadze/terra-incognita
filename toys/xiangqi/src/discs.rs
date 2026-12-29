@@ -118,7 +118,15 @@ impl Discs {
     /// The discs move on by `dt`: each slides toward its home and settles onto the cloth. The discs that
     /// came to rest on the cloth this step (for the sound of their landing).
     pub fn run(&mut self, lay: &Layout, dt: f64, landed: &mut Vec<usize>) {
-        let dt = dt.clamp(0.0, 0.05);
+        // in steps of at most a 240th of a second, so the springs stay steady at any frame rate
+        let dt = dt.clamp(0.0, 0.1);
+        let n = (dt * 240.0).ceil().max(1.0) as usize;
+        for _ in 0..n {
+            self.step(lay, dt / n as f64, landed);
+        }
+    }
+
+    fn step(&mut self, lay: &Layout, dt: f64, landed: &mut Vec<usize>) {
         let w = 16.0;
         for i in 0..self.d.len() {
             let target = self.target(i, lay);
