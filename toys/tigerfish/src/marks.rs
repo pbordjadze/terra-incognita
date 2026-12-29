@@ -268,6 +268,9 @@ pub fn star(pen: &mut Pen, at: [f64; 2], age: f64, hold: f64, streak: u32) {
                 [at[0] + a.cos() * rr, at[1] + a.sin() * rr]
             })
             .collect();
+        // paper inside it: the star is a white burst the fish and its bird are drawn over, not lines
+        // across them
+        pen.paper(&pts);
         pen.nib(&pts, 1.9);
         // a second, inner star, a hand's echo of the first
         let inner: Vec<[f64; 2]> = pts

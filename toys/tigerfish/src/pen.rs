@@ -71,7 +71,7 @@ impl<'a> Pen<'a> {
             painter,
             rng: Rng::new(seed),
             sheet,
-            wobble: 1.5,
+            wobble: 2.2,
             weight: 1.0,
             tone: 0.97,
             white: false,

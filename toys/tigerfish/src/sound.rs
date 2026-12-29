@@ -52,6 +52,8 @@ pub enum Hit {
     Best,
     /// the first note of a round
     Start,
+    /// a touch while the fish is in the air or still going down: a button pressed short, low
+    Turn,
 }
 
 const MAX_HITS: usize = 32;
@@ -307,6 +309,10 @@ impl Voice {
                 for s in [-12.0, 0.0, 4.0, 7.0, 12.0] {
                     self.press_at(s, 0.5, 1.4, 0.45);
                 }
+            }
+            Hit::Turn => {
+                self.press(-8.0, 0.3, 0.05, 0.0);
+                self.clack = 0.7;
             }
             Hit::Start => {
                 self.eighth = -1;

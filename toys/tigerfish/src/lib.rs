@@ -42,7 +42,7 @@ const DRAWINGS: f64 = 16.0;
 /// on a new sheet (s).
 const IRIS: [f64; 5] = [0.7, 1.7, 0.3, 0.25, 0.8];
 /// A catch's held beat: the fish hangs in the air with its bird while the star stands (s).
-const HOLD: f64 = 0.34;
+const HOLD: f64 = 0.5;
 /// The mark's flight from the catch to the board (s).
 const FLY: f64 = 0.5;
 
@@ -179,6 +179,8 @@ impl Tigerfish {
         let sheet = self.layout();
         let seed = if self.still { 7 } else { d as u64 };
         let mut pen = Pen::new(&mut self.painter, sheet, seed);
+        // a new drawing: the nib a little heavier or lighter than the last one's
+        pen.weight = 1.0 + 0.07 * pen.rng.signed();
         scene::draw(&mut pen, &self.pose);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
@@ -415,6 +417,9 @@ impl Toy for Tigerfish {
         }
         if self.hunt.leap(w, true) {
             ctx.feel(Haptic::Tick);
+        } else {
+            // the fish not ready: it turns to the spot, and the touch still gets its answer
+            self.sound.hit(Hit::Turn);
         }
     }
 
@@ -550,7 +555,7 @@ impl Toy for Tigerfish {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "At Schroda Dam in Limpopo, swallows skim the lake to drink, and tigerfish leap out and take them in flight.",
-            "The fish that strike from deep water, unseen, took about one swallow in three tries. The ones chasing at the surface, one in seven.",
+            "A fish rising from the deep water comes up unseen. One lying at the surface is seen, and the swallow pulls away.",
             "The rules are above.",
             "Tap where a swallow will be: the fish leaps to meet that spot. A round lasts until the sun is on the hills.",
         ]))
@@ -580,7 +585,7 @@ impl Toy for Tigerfish {
             Exhibit::sound(
                 "Boeremusiek",
                 "South Africa's dance bands",
-                "The concertina leads most of its bands. Here one plays a vastrap of its own in the bioscope, quicker as the sun sets.",
+                "The concertina leads most of its bands. Here one plays a vastrap of its own under the picture, quicker as the sun sets.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Boeremusiek"),
             Exhibit::real(

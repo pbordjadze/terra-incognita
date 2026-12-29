@@ -576,12 +576,14 @@ impl Hunt {
     fn splash(&mut self, x: f64, big: f64, n: usize, flat: bool) {
         // a flop throws its water out sideways and low; a clean entry up in a column
         let spread = if flat { 1.25 } else { 0.55 };
+        // (a flop's water goes out low and short: spray on the surface, not ink thrown into the sky)
+        let (s0, s1) = if flat { (1.2, 1.4) } else { (1.6, 2.4) };
         for _ in 0..n {
             if self.drops.len() >= 96 {
                 break;
             }
             let a = std::f64::consts::FRAC_PI_2 + self.rng.signed() * spread;
-            let sp = (1.6 + 2.4 * self.rng.unit()) * big;
+            let sp = (s0 + s1 * self.rng.unit()) * big;
             self.drops.push(Drop {
                 p: [x + self.rng.signed() * 0.12, 0.02],
                 v: [a.cos() * sp, a.sin() * sp],

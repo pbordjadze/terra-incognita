@@ -96,7 +96,7 @@ pub fn draw(pen: &mut Pen, pose: &Pose) {
     }
     for b in &pose.birds {
         if b.p[0].abs() < half - 0.1 {
-            swallow(pen, b);
+            swallow(pen, b, 1.0);
         }
     }
     if let Some((at, age)) = pose.burst {
@@ -495,23 +495,21 @@ fn drop(pen: &mut Pen, d: &Drop) {
     }
     let v = d.v;
     let sp = (v[0] * v[0] + v[1] * v[1]).sqrt().max(1e-3);
-    // a drop of water: a teardrop, its round head leading
-    let l = (0.03 + 0.02 * sp).min(0.1);
+    // a drop of water: a teardrop drawn in outline, its round head leading and paper inside (a solid black
+    // one reads as a fly)
+    let l = (0.035 + 0.015 * sp).min(0.08);
     let (ux, uy) = (v[0] / sp, v[1] / sp);
-    let r = 0.012;
+    let r = 0.016;
     let tail = [d.p[0] - ux * l, d.p[1] - uy * l];
-    pen.fill(&[
-        tail,
-        [d.p[0] - uy * r, d.p[1] + ux * r],
-        [d.p[0] + ux * r, d.p[1] + uy * r],
-        [d.p[0] + uy * r, d.p[1] - ux * r],
-    ]);
+    let side = |s: f64| [d.p[0] - uy * r * s, d.p[1] + ux * r * s];
+    let head = [d.p[0] + ux * r, d.p[1] + uy * r];
+    pen.nib(&[tail, side(1.0), head, side(-1.0), tail], 0.55);
 }
 
 /// A barn swallow from the side: the steel-blue back and wings inked solid, the white belly left as paper,
 /// the rufous throat dark (the period's film saw red as black), the long forked tail.
-fn swallow(pen: &mut Pen, b: &Bird) {
-    let s = 0.14;
+fn swallow(pen: &mut Pen, b: &Bird, size: f64) {
+    let s = 0.14 * size;
     let d = b.dir;
     let tilt = b.climb * 0.45;
     let at = |u: f64, v: f64| {
@@ -568,21 +566,26 @@ fn swallow(pen: &mut Pen, b: &Bird) {
     ]);
 }
 
-/// The swallow in the fish's jaws, wings flailing.
+/// The swallow in the fish's jaws, wings flailing, drawn a size up so it reads at a glance (the
+/// cartoonist's licence: the thing that matters is drawn big).
 fn held(pen: &mut Pen, pose: &Pose) {
     let a = pose.angle;
+    // held across the middle, its body out ahead of the jaws, not hidden in them
     let m = [
-        pose.fish[0] + a.cos() * 0.5 * LENGTH,
-        pose.fish[1] + a.sin() * 0.5 * LENGTH,
+        pose.fish[0] + a.cos() * 0.62 * LENGTH,
+        pose.fish[1] + a.sin() * 0.62 * LENGTH - 0.02,
     ];
+    // the wings flung up and down in turn, eight times a second: its widest shapes
+    let up = (pose.t * 8.0).fract() < 0.5;
     swallow(
         pen,
         &Bird {
             p: m,
-            dir: -a.cos().signum(),
-            beat: (pose.t * 9.0).fract(),
-            climb: -0.8,
+            dir: a.cos().signum(),
+            beat: if up { 0.1 } else { 0.6 },
+            climb: -0.35,
         },
+        1.45,
     );
 }
 
