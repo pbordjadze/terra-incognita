@@ -302,40 +302,83 @@ pub fn paint_lid(cv: &mut Canvas) {
     let t = cv.t;
     let [_, y0, x1, y1] = t.frame;
     let hinge = t.bar_x;
-    let n = 14;
-    for k in 0..n {
-        let y = y0 + (y1 - y0) * (k as f64 + 0.5) / n as f64;
-        let s = 2000 + k * 7;
-        let c = [BROWN, OCHRE, DARKBROWN, BROWN][(k % 4) as usize];
+    let (w, len) = (x1 - hinge, y1 - y0);
+    // the lid's outside hides the board under it: first a coat as dark as the cloth, thick enough to cover
+    for k in 0..4 {
+        let x = hinge + w * (k as f64 + 0.5) / 4.0;
+        let s = 1990 + k;
         cv.lid(
-            [hinge + 2.0, y + hs(s) * 2.0],
-            [x1 - 2.0, y + hs(s + 1) * 2.0],
-            (y1 - y0) / n as f64 * 0.62,
-            c,
-            1.3,
+            [x, y0 + 1.0],
+            [x, y1 - 1.0],
+            w * 0.16,
+            [0.03, 0.025, 0.02],
+            4.0,
             s,
         );
     }
+    // the wood: one brown laid down its length in wide overlapping strokes, the black between them
+    let cols = 6;
+    for k in 0..cols {
+        let x = hinge + w * (k as f64 + 0.5) / cols as f64;
+        for (j, (ya, yb)) in [(0.0, 0.55), (0.45, 1.0)].iter().enumerate() {
+            let s = 2000 + k * 11 + j as u32 * 5;
+            let c = if (k + j as u32) % 3 == 1 {
+                DARKBROWN
+            } else {
+                BROWN
+            };
+            cv.lid(
+                [x + hs(s) * 2.0, y0 + len * ya + 2.0],
+                [x + hs(s + 1) * 2.0, y0 + len * yb - 2.0],
+                w / cols as f64 * 0.62,
+                c,
+                1.8,
+                s,
+            );
+        }
+    }
+    // its grain, a few thin strokes of the lighter wood with a wander in them
+    for k in 0..9u32 {
+        let s = 2050 + k * 13;
+        let x = hinge + w * (0.08 + 0.84 * h(s));
+        let ya = y0 + len * 0.6 * h(s + 1);
+        let yb = (ya + len * (0.25 + 0.3 * h(s + 2))).min(y1 - 3.0);
+        cv.lid(
+            [x, ya],
+            [x + hs(s + 3) * w * 0.05, yb],
+            w * 0.012,
+            OCHRE,
+            0.9,
+            s,
+        );
+    }
+    // the inlaid border: a row of red and white dabs round the edge, as on the board's points
+    let inset = w * 0.1;
+    let n = 9;
+    for k in 0..n {
+        let y = y0 + inset + (len - 2.0 * inset) * k as f64 / (n - 1) as f64;
+        for (q, x) in [hinge + inset, x1 - inset].iter().enumerate() {
+            let c = if (k + q) % 2 == 0 { RED } else { WHITE };
+            let s = 2150 + k as u32 * 3 + q as u32;
+            cv.lid([*x, y - w * 0.02], [*x, y + w * 0.02], w * 0.03, c, 1.2, s);
+        }
+    }
+    // the rosette: eight petals, red and white, round a brass dab
     let c = [(hinge + x1) * 0.5, (y0 + y1) * 0.5];
-    let r = (x1 - hinge) * 0.22;
+    let r = w * 0.2;
     for k in 0..8u32 {
         let a = k as f64 / 8.0 * std::f64::consts::TAU;
         let p = [c[0] + r * a.cos(), c[1] + r * a.sin()];
-        cv.lid(
-            c,
-            p,
-            r * 0.18,
-            if k % 2 == 0 { RED } else { WHITE },
-            1.0,
-            2100 + k,
-        );
+        let m = [c[0] + r * 0.25 * a.cos(), c[1] + r * 0.25 * a.sin()];
+        let col = if k % 2 == 0 { RED } else { WHITE };
+        cv.lid(m, p, r * 0.13, col, 1.2, 2100 + k);
     }
     cv.lid(
         [c[0] - 1.0, c[1]],
         [c[0] + 1.0, c[1]],
-        r * 0.2,
+        r * 0.22,
         OCHRE,
-        1.5,
+        1.6,
         2200,
     );
 }
@@ -538,6 +581,8 @@ pub fn paint_feast(cv: &mut Canvas) {
     if room < t.cw * 1.2 {
         return;
     }
+    // the feast lies on the cloth, not in the box: it stays where it is while the box shuts
+    let fold = std::mem::replace(&mut cv.fold, 0.0);
     for side in 0..2u8 {
         let l = Lay {
             t,
@@ -553,6 +598,7 @@ pub fn paint_feast(cv: &mut Canvas) {
         jug(cv, &l, s + 30);
         greens(cv, &l, s + 50);
     }
+    cv.fold = fold;
 }
 
 /// The shoti: a long loaf pointed at both ends.
