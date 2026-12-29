@@ -1,0 +1,23 @@
+[package]
+name = "bowers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Bowers (a working title): two satin bowerbirds at the Bunya Mountains, Queensland, each fetching blue things for his own bower and raiding the other's while its owner is away; a duel for two on one phone. Hand-painted cels laid over a projected live-action plate of the forest floor, as Yoram Gross made Dot and the Kangaroo (Sydney, 1977)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "bowers-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
