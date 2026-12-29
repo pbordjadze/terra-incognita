@@ -91,26 +91,14 @@ impl Cutter<'_> {
             self.disc([c[0], c[1] + fwd * o], 0.36 * s, INK);
         }
         self.ring(c, 0.4 * s, 0.03 * s, CUT);
-        // the lamp's light on the crown: a curved cut on its shoulder, a shorter one inside it
-        for (r, n) in [(0.27, 5), (0.17, 3)] {
-            for k in 0..n {
-                let a = 3.5 + k as f64 * 0.24 + 0.04 * h.signed() as f64;
-                let b = a + 0.24;
-                let r = r * s;
-                self.line(
-                    [
-                        c[0] + a.cos() * r * up,
-                        c[1] + (a.sin() * r + fwd * 0.04 * s) * up,
-                    ],
-                    [
-                        c[0] + b.cos() * r * up,
-                        c[1] + (b.sin() * r + fwd * 0.04 * s) * up,
-                    ],
-                    0.03 * s,
-                    CUT,
-                );
-            }
-        }
+        // the crown's crease, front to back
+        let _ = h.signed();
+        self.line(
+            [c[0], c[1] + fwd * 0.22 * s],
+            [c[0], c[1] - fwd * 0.22 * s],
+            0.05 * s,
+            CUT,
+        );
     }
 
     /// An arm from the shoulder to the hand, bent at the elbow, the sleeve inked with its folds cut across it
