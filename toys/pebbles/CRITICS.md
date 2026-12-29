@@ -41,5 +41,11 @@ Also: the match is the kit's `toy_kit::rounds` and the seats `toy_kit::seats`; t
 corrected (SOURCES.md, The game); the switches plan is -17.5 LUFS (a bill's three stones strike one bar,
 and a slow follower holds a busy mix down); the colony's own birds rest more while people play.
 
-Evidence: `r2-*` stills and `start.mp4`, `party.mp4` in the evidence folder.
+Evidence (half size, 590x1278, the same layout in points): `start.mp4` (the colony alone, 48 s, through a
+round's melt and its iris), `party.mp4` (three players, 20 s, fingers shown), `alone.mp4` (one person, 18 s),
+and stills `pitch.png`, `r2-three-players.png` (three players' fingers, each seat's mark), `r2-guard.png`,
+`r2-mounds.png`, `r2-melt.png`, `r2-dry-nest.png` (the iris on the dry nest after the party round, its
+first white mark laid in its row). Still open to the builder's eye: two birds out walking can still lie
+end to end (two eyes, two marks, but one dark line), and the colony's own seat sometimes is the dry nest
+against three people.
 
