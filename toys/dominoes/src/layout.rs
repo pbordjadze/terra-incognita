@@ -87,7 +87,8 @@ impl Table {
                 Edge::Left => (hw * 0.3).max(EDGE),
                 _ => hw * 0.3,
             };
-            depth[i] = inset[i] + tile[i] * 2.0 + hw * 0.75;
+            // the tiles, then the players' resting hands, then the chalk
+            depth[i] = inset[i] + tile[i] * 2.0 + hw * 1.45;
         }
         let mut edges = [0.0f64; 4]; // left, top, right, bottom
         for (i, s) in seats.iter().enumerate() {
@@ -228,7 +229,8 @@ impl Table {
     /// Where a seat's chalk marks go: `n` places along its edge, past its tiles.
     pub fn marks(&self, i: usize, n: u32) -> Vec<toy_kit::rounds::Tally> {
         let s = self.seat(i);
-        let inset = self.inset[i] + self.tile[i] * 2.0 + self.tile[i] * 0.42;
+        // past the tiles and the hands that rest by them
+        let inset = self.inset[i] + self.tile[i] * 2.0 + self.tile[i] * 0.95;
         toy_kit::rounds::tally(s, 0, n, inset, self.tile[i] * 0.55)
     }
 

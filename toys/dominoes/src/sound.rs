@@ -210,6 +210,8 @@ struct Voice {
     sparrow_ph: f32,
     next_sparrow: f32,
     track: [Track; 2],
+    /// a DC blocker on each channel: the last input and output
+    dc: [[f32; 2]; 2],
     mix_left: f32,
 }
 
@@ -268,6 +270,7 @@ impl Voice {
             sparrow_ph: 0.0,
             next_sparrow: 3.0,
             track: [Track::new(7_500.0, 0.0015), Track::new(7_500.0, 0.0015)],
+            dc: [[0.0; 2]; 2],
             mix_left: 0.0,
         }
     }
@@ -539,7 +542,19 @@ impl Voice {
         // up to the toys' loudness (about -16 LUFS), the limiter keeping the slam's peak
         let l = self.track[0].tick(l * LOUD, self.rate);
         let r = self.track[1].tick(r * LOUD, self.rate);
-        (soft_limit(l), soft_limit(r))
+        (
+            soft_limit(self.unbiased(0, l)),
+            soft_limit(self.unbiased(1, r)),
+        )
+    }
+
+    /// A channel with its offset taken off (a one-pole high pass at about 8 Hz).
+    fn unbiased(&mut self, c: usize, x: f32) -> f32 {
+        let [x1, y1] = self.dc[c];
+        let y = x - x1 + 0.999 * y1;
+        let y = if y.abs() < 1e-20 { 0.0 } else { y };
+        self.dc[c] = [x, y];
+        y
     }
 }
 

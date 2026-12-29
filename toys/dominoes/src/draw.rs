@@ -600,7 +600,7 @@ fn ring(b: &mut Brush, marks: &[toy_kit::rounds::Tally], u: f64) {
     ];
     let n = [-along[1], along[0]];
     let pt = |t: f64| {
-        let (x, y) = (t.cos() * half, t.sin() * u * 0.75);
+        let (x, y) = (t.cos() * half, t.sin() * u * 0.6);
         [
             c[0] + along[0] * x + n[0] * y,
             c[1] + along[1] * x + n[1] * y,
