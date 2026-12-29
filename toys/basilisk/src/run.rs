@@ -11,7 +11,11 @@
 //! because it is going faster (the tightening is the game's).
 
 /// The rules as switches (`Toy::switches`), in order.
-pub const RULES: [&str; 3] = ["Slap, then stroke", "The pocket closes", "Small and light"];
+pub const RULES: [&str; 3] = [
+    "Slap, then stroke",
+    "The pocket closes",
+    "Young and light enough",
+];
 
 /// Bank to bank (m): the creek mouth it crosses (a size of ours; young ones run 10 to 20 m).
 pub const CREEK: f64 = 10.0;

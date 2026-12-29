@@ -128,7 +128,7 @@ impl Basilisk {
 
     fn draw_sheet(&mut self, ctx: &mut Ctx, e: i64) {
         let v = self.view();
-        let nudge = if self.still { 0.0 } else { 0.9 * self.ppp };
+        let nudge = if self.still { 0.0 } else { 1.3 * self.ppp };
         let pose = self.pose;
         let k = pose.k();
         let best = self.run.best;
@@ -138,6 +138,7 @@ impl Basilisk {
             set::far(&mut h, follow);
             strip::strip(&mut h, &pose, &self.run.marks, best, self.run.best_t);
             set::creek(&mut h);
+            set::along(&mut h, pose.t);
             set::flag(&mut h, best, 1.0);
             puppet::egret(&mut h, &pose);
             hits::marks(&mut h, &self.run.marks, pose.t, k);
@@ -404,8 +405,8 @@ impl Toy for Basilisk {
         Some(info::Rules::lines(&[
             "A young basilisk runs across a creek at Corcovado, in Costa Rica, on top of the water. How does it stay up?",
             "Each foot slaps the surface, strokes down to open a pocket of air, and comes out before the pocket closes on it.",
-            "Tap left for the orange foot, right for the lime, in turn. Step when the pocket's rim shows gold: that step is sweet.",
-            "The strip above is the creek bank to bank. The red flag on it marks your furthest run.",
+            "Tap left for the orange foot, right for the lime, in turn. Step when the pocket's rim shows gold, and the water stands up in a crown.",
+            "The strip at the top is the creek bank to bank, a stake for every metre. The red flag marks your furthest run.",
             "The rules are above.",
         ]))
     }
@@ -461,7 +462,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::place(
             "Corcovado National Park, Osa Peninsula, Costa Rica",
             "The Sirena ranger station, on the coastal track",
-            "Every visitor goes with a certified guide. On this Pacific coast the common basilisk keeps near rivers and streams.",
+            "On this Pacific coast the common basilisk keeps near rivers and streams. When the run fails, it swims.",
         )
         .see(
             "Read about the park",

@@ -387,7 +387,7 @@ pub fn camera(p: &Pose, size: [f64; 2]) -> (f64, [f64; 2]) {
     };
     let cx = follow - 0.12 * e;
     // the surface sits a little below the middle
-    let cy = 0.1 * size[1] / s;
+    let cy = 0.13 * size[1] / s;
     (s, [cx, cy])
 }
 

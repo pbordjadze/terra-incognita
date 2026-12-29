@@ -83,6 +83,8 @@ pub struct Hand<'a> {
     pub rng: Rng,
     /// how far a piece may sit off (px)
     pub nudge: f64,
+    /// how far a piece's cut may differ between exposures (a fraction of its length)
+    pub cut: f64,
 }
 
 impl<'a> Hand<'a> {
@@ -92,6 +94,7 @@ impl<'a> Hand<'a> {
             v,
             rng: Rng::new(seed),
             nudge,
+            cut: if nudge > 0.0 { 0.035 } else { 0.0 },
         }
     }
     fn off(&mut self) -> [f32; 2] {
@@ -103,7 +106,16 @@ impl<'a> Hand<'a> {
     /// A capsule of card from `a` to `b` (m), half as thick as `r` (m), cut cleanly.
     pub fn piece(&mut self, a: [f64; 2], b: [f64; 2], r: f64, c: [f32; 3]) {
         let o = self.off();
-        let (pa, pb) = (self.v.px(a), self.v.px(b));
+        let (pa, mut pb) = (self.v.px(a), self.v.px(b));
+        // a replacement piece is never cut quite the same: a hair longer or shorter, a hair fatter
+        // (for a long piece, the bank or the water, never more than a few pixels)
+        let cut = self.rng.signed() * self.cut;
+        let d = [pb[0] - pa[0], pb[1] - pa[1]];
+        let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
+        let most = (3.0 * self.v.ppp) as f32;
+        let grow = (len * cut as f32).clamp(-most, most) / len;
+        pb = [pb[0] + d[0] * grow, pb[1] + d[1] * grow];
+        let r = r * (1.0 + 0.8 * cut);
         let soft = 0.7 * self.v.ppp as f32;
         self.p.line(
             [pa[0] + o[0], pa[1] + o[1]],
@@ -143,20 +155,58 @@ pub fn shade(c: [f32; 3], k: f32) -> [f32; 3] {
     ]
 }
 
-/// What hangs on the far sweep: the sun, big leaves in from the top, the far trees over the water. It
-/// slides a little against the creek as the camera follows (a far plane), and never zooms.
+/// What hangs on the far sweep: the sun, big leaves in from the top, the forest over the water, and,
+/// as the run nears the end, the far bank's trees coming in from the right. It slides a little against
+/// the creek as the camera follows (a far plane), and never zooms.
 pub fn far(h: &mut Hand, follow: f64) {
     let (w, ht) = (h.v.size[0] as f32, h.v.size[1] as f32);
     let u = w / 390.0;
     let water_y = h.v.px([0.0, 0.0])[1];
-    // the sun, a disc of card high on the right
+    // the sun, a disc of card on the right, under the strip
     h.flat(
-        [w * 0.78, ht * 0.14],
-        [w * 0.78, ht * 0.14],
+        [w * 0.8, ht * 0.21],
+        [w * 0.8, ht * 0.21],
         34.0 * u,
         card::SUN,
         1.0,
     );
+    // the forest behind: tall trees of card, a trunk and a crown of three discs each
+    let tslide = (follow * 22.0) as f32 * u;
+    let tstep = 64.0 * u;
+    let tfirst = (-tslide / tstep).floor() as i32 - 1;
+    for k in tfirst..tfirst + (w / tstep) as i32 + 3 {
+        let hk = |s: f64| ((k as f64 * s).sin() * 43758.5453).fract().abs() as f32;
+        let x = k as f32 * tstep + tslide + (hk(3.1) - 0.5) * 20.0 * u;
+        let top = water_y - (150.0 + 150.0 * hk(7.7)) * u;
+        let col = shade(card::FAR, 0.78 + 0.1 * hk(5.3));
+        h.flat(
+            [x, water_y],
+            [x, top],
+            4.0 * u,
+            shade(card::STICK, 1.1),
+            1.0,
+        );
+        let r = (28.0 + 16.0 * hk(2.9)) * u;
+        for (dx, dy, rk) in [(-0.7, 0.35, 0.8), (0.65, 0.3, 0.85), (0.0, -0.1, 1.0)] {
+            let c = [x + dx * r, top + dy * r];
+            h.flat(c, c, r * rk, col, 1.0);
+        }
+    }
+    // the far bank, ahead: its trees come in from the right over the last few metres
+    let ahead = ((1.0 - (CREEK - follow) / 3.5).clamp(0.0, 1.0)) as f32;
+    if ahead > 0.0 {
+        let edge = w * (1.12 - 0.45 * ahead);
+        for j in 0..5 {
+            let x = edge + j as f32 * 52.0 * u;
+            let top = water_y - (190.0 + 40.0 * (j % 2) as f32) * u;
+            h.flat([x, water_y], [x, top], 6.0 * u, card::STICK, 1.0);
+            for (dx, dy, rk) in [(-0.6, 0.3, 0.85), (0.6, 0.35, 0.8), (0.0, -0.15, 1.0)] {
+                let r = 44.0 * u;
+                let c = [x + dx * r, top + dy * r];
+                h.flat(c, c, r * rk, card::LEAF, 1.0);
+            }
+        }
+    }
     // the far trees: a band of scallops of card standing behind the water
     let slide = (follow * 40.0) as f32 * u;
     let step = 46.0 * u;
@@ -174,7 +224,7 @@ pub fn far(h: &mut Hand, follow: f64) {
     for k in lfirst..lfirst + (w / lstep) as i32 + 3 {
         let x = k as f32 * lstep + lslide;
         let hk = ((k as f64 * 78.233).sin() * 43758.5453).fract().abs() as f32;
-        let tip = [x + (hk - 0.5) * 60.0 * u, ht * (0.2 + 0.14 * hk)];
+        let tip = [x + (hk - 0.5) * 60.0 * u, ht * (0.22 + 0.12 * hk)];
         let col = if k % 2 == 0 { card::LEAF } else { card::LEAF2 };
         h.flat(
             [x, -10.0],
@@ -192,6 +242,77 @@ pub fn far(h: &mut Hand, follow: f64) {
             ];
             let r = (22.0 * (1.0 - (2.0 * f - 0.8).powi(2)).max(0.15)) * u;
             h.flat(p, p, r, col, 1.0);
+        }
+    }
+}
+
+/// What the run passes on the creek, so the crossing is seen to go somewhere: a stake for every metre
+/// out from the near bank, its tally cut on a white card tied to it (the same stakes as the strip's),
+/// and leaves of card floating on the surface.
+pub fn along(h: &mut Hand, t: f64) {
+    let left = h.v.world([0.0, 0.0])[0] - 0.1;
+    let right = h.v.world([h.v.size[0], 0.0])[0] + 0.1;
+    // floating leaves, one every few hand-spans
+    let step = 0.23;
+    let first = (left / step).floor() as i64;
+    let last = ((right / step).ceil() as i64).min(first + 2000);
+    for i in first..last {
+        let hk = |k: f64| {
+            ((i as f64 * 39.346 + k * 11.135).sin() * 43758.5453)
+                .fract()
+                .abs()
+        };
+        let x = i as f64 * step + step * hk(1.0);
+        if !(0.15..CREEK - 0.15).contains(&x) || hk(2.0) < 0.35 {
+            continue;
+        }
+        let bob = 0.0015 * (t * 3.0 + hk(3.0) * 6.0).sin();
+        let len = 0.012 + 0.01 * hk(4.0);
+        let y = 0.001 + bob;
+        let col = if hk(5.0) > 0.5 {
+            card::LEAF2
+        } else {
+            card::LEAF
+        };
+        h.piece([x - len, y], [x + len, y], 0.0045, shade(col, 0.95));
+        h.piece(
+            [x + len, y],
+            [x + len + 0.008, y + 0.004],
+            0.001,
+            card::STICK,
+        );
+    }
+    // the stakes, a metre apart
+    let a = left.ceil().max(1.0) as i64;
+    let b = right.floor().min(CREEK - 1.0) as i64;
+    for m in a..=b {
+        let x = m as f64;
+        let top = if m == 5 { 0.15 } else { 0.11 };
+        h.piece([x, FLOOR + 0.01], [x, top], 0.004, card::STICK);
+        h.piece(
+            [x - 0.004, top],
+            [x + 0.004, top],
+            0.005,
+            shade(card::STICK, 0.8),
+        );
+        // its card, and the tally cut into it in ink: a stroke a metre, every fifth struck through
+        let cy = top - 0.03;
+        let end = x + 0.014 + 0.0062 * m as f64 + 0.006 * (m / 5) as f64;
+        h.piece([x + 0.004, cy], [end, cy], 0.016, card::FOAM);
+        let ink = [0.16, 0.1, 0.06];
+        for s in 0..m {
+            let gx = x + 0.01 + 0.0062 * s as f64 + 0.006 * (s / 5) as f64;
+            if s % 5 == 4 {
+                let g0 = gx - 4.0 * 0.0062;
+                h.piece(
+                    [g0 - 0.002, cy - 0.006],
+                    [gx + 0.002, cy + 0.007],
+                    0.0011,
+                    ink,
+                );
+            } else {
+                h.piece([gx, cy - 0.009], [gx, cy + 0.009], 0.0011, ink);
+            }
         }
     }
 }
@@ -292,7 +413,7 @@ pub fn flag(h: &mut Hand, at: f64, k: f64) {
 }
 
 /// How deep the creek is where it runs (m): its bed.
-pub const FLOOR: f64 = -0.27;
+pub const FLOOR: f64 = -0.23;
 
 /// The creek's bed, seen through the glass: pebbles of card and a few weeds, so the run is seen to move.
 fn bed(h: &mut Hand, left: f64, right: f64) {

@@ -31,18 +31,18 @@ impl Panel {
 pub fn strip(h: &mut Hand, p: &Pose, marks: &[Mark], best: f64, best_t: f64) {
     let (w, ht) = (h.v.size[0] as f32, h.v.size[1] as f32);
     let u = w / 390.0;
-    let y = ht * 0.4;
+    let y = ht * 0.105;
     let (l, r) = (w * 0.06, w * 0.94);
     // the two threads it hangs on, then the panel: ink, and the cream card inside it
     for x in [l + 34.0 * u, r - 34.0 * u] {
-        h.flat([x, -4.0], [x, y - 26.0 * u], 0.9 * u, INK, 1.0);
+        h.flat([x, -4.0], [x, y - 32.0 * u], 0.9 * u, INK, 1.0);
     }
-    h.flat([l + 28.0 * u, y], [r - 28.0 * u, y], 30.0 * u, INK, 1.0);
-    h.flat([l + 28.0 * u, y], [r - 28.0 * u, y], 27.0 * u, CREAM, 1.0);
+    h.flat([l + 34.0 * u, y], [r - 34.0 * u, y], 36.0 * u, INK, 1.0);
+    h.flat([l + 34.0 * u, y], [r - 34.0 * u, y], 33.0 * u, CREAM, 1.0);
     let pn = Panel {
         x0: l + 40.0 * u,
         x1: r - 40.0 * u,
-        y: y + 8.0 * u,
+        y: y + 12.0 * u,
         u,
     };
     // the banks at either end, the far one with its trees, and the water between
@@ -98,7 +98,7 @@ fn trail(h: &mut Hand, pn: &Panel, marks: &[Mark]) {
             _ => (shade(card::SKIN, 0.75), 1.5),
         };
         let x = pn.x(m.x);
-        h.flat([x, pn.y], [x, pn.y], r * u, col, 1.0);
+        h.flat([x, pn.y], [x, pn.y], 1.3 * r * u, col, 1.0);
     }
 }
 
@@ -124,7 +124,7 @@ fn flag(h: &mut Hand, pn: &Panel, best: f64, since: f64) {
 /// The lizard's own small card on the strip: upright on the water while it runs, under it once sunk,
 /// hopping on the far bank once across.
 fn token(h: &mut Hand, pn: &Panel, p: &Pose) {
-    let u = pn.u;
+    let u = pn.u * 1.7;
     let x = pn.x(p.x);
     let (dy, lean) = match p.stage {
         2 => (5.0, 0.0),
