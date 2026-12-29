@@ -45,6 +45,24 @@ pub enum Hit {
     Sneeze {
         pan: f32,
     },
+    /// the leap's rush of air
+    Whoosh,
+    /// the jaws closing on a catch, sharp and dry
+    Snap {
+        pan: f32,
+    },
+    /// the vole caught: three falling squeaks
+    Squeal {
+        pan: f32,
+    },
+    /// the dive into empty snow: a soft, low flump
+    Poof {
+        pan: f32,
+    },
+    /// the vole that got away, up out of the snow: two rising chirps
+    Chirp {
+        pan: f32,
+    },
     /// the drone stops (the bag emptied) or starts
     Drone {
         on: bool,
@@ -117,9 +135,28 @@ struct Burst {
     svf: Svf,
     /// waits before it sounds (a sneeze's two parts)
     delay: f32,
+    /// how its pitch moves (octaves a second): a whoosh rises, a squeak falls
+    sweep: f32,
 }
 
-const MAX_BURSTS: usize = 12;
+const MAX_BURSTS: usize = 16;
+
+impl Burst {
+    fn base() -> Burst {
+        Burst {
+            left: 0.0,
+            len: 0.0,
+            vel: 0.0,
+            pan: 0.0,
+            hz: 400.0,
+            q: 0.7,
+            grains: false,
+            svf: Svf::default(),
+            delay: 0.0,
+            sweep: 0.0,
+        }
+    }
+}
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
@@ -214,89 +251,158 @@ impl Voice {
         }
         for i in 0..self.pending.len() {
             let h = self.pending[i];
-            let base = Burst {
-                left: 0.0,
-                len: 0.0,
-                vel: 0.0,
-                pan: 0.0,
-                hz: 400.0,
-                q: 0.7,
-                grains: false,
-                svf: Svf::default(),
-                delay: 0.0,
-            };
-            match h {
-                Hit::Phrase { notes, len, dur } => {
-                    self.phrase = notes;
-                    self.phrase_len = len.min(8);
-                    self.phrase_at = 0.0;
-                    self.phrase_dur = dur.max(0.04);
-                    self.playing = true;
-                    self.groan = 0.0;
-                }
-                Hit::Groan => {
-                    self.playing = false;
-                    self.groan = 0.7;
-                }
-                Hit::Thump { vel, pan } => self.burst(Burst {
-                    left: 0.22,
-                    len: 0.22,
-                    vel,
-                    pan,
-                    hz: 180.0,
-                    q: 0.6,
-                    ..base
-                }),
-                Hit::Crunch { pan } => {
-                    for k in 0..2 {
-                        self.burst(Burst {
-                            left: 0.07,
-                            len: 0.07,
-                            vel: 0.35,
-                            pan,
-                            hz: 2400.0,
-                            q: 0.9,
-                            grains: true,
-                            delay: 0.17 * k as f32,
-                            ..base
-                        });
-                    }
-                }
-                Hit::Sneeze { pan } => {
-                    self.burst(Burst {
-                        left: 0.18,
-                        len: 0.18,
-                        vel: 0.18,
-                        pan,
-                        hz: 1300.0,
-                        q: 2.0,
-                        ..base
-                    });
-                    self.burst(Burst {
-                        left: 0.1,
-                        len: 0.1,
-                        vel: 0.6,
-                        pan,
-                        hz: 3200.0,
-                        q: 1.0,
-                        delay: 0.2,
-                        ..base
-                    });
-                }
-                Hit::Drone { on } => {
-                    self.drone_want = if on { 1.0 } else { 0.0 };
-                    if on {
-                        // the bag filling: the chanter squawks as it catches
-                        self.phrase = [7, 0, 2, 0, 0, 0, 0, 0];
-                        self.phrase_len = 4;
-                        self.phrase_at = 0.0;
-                        self.phrase_dur = 0.07;
-                        self.playing = true;
-                    }
-                }
-            }
+            self.play(h);
         }
         self.pending.clear();
+    }
+
+    /// A hit on the chanter or the drone, or else a noise of the meadow.
+    fn play(&mut self, h: Hit) {
+        match h {
+            Hit::Phrase { notes, len, dur } => {
+                self.phrase = notes;
+                self.phrase_len = len.min(8);
+                self.phrase_at = 0.0;
+                self.phrase_dur = dur.max(0.04);
+                self.playing = true;
+                self.groan = 0.0;
+            }
+            Hit::Groan => {
+                self.playing = false;
+                self.groan = 0.7;
+            }
+            Hit::Drone { on } => {
+                self.drone_want = if on { 1.0 } else { 0.0 };
+                if on {
+                    // the bag filling: the chanter squawks as it catches
+                    self.phrase = [7, 0, 2, 0, 0, 0, 0, 0];
+                    self.phrase_len = 4;
+                    self.phrase_at = 0.0;
+                    self.phrase_dur = 0.07;
+                    self.playing = true;
+                }
+            }
+            _ => self.noise(h),
+        }
+    }
+
+    /// A noise of the meadow: a burst of shaped noise, or a few.
+    fn noise(&mut self, h: Hit) {
+        let base = Burst::base();
+        match h {
+            Hit::Thump { vel, pan } => self.burst(Burst {
+                left: 0.22,
+                len: 0.22,
+                vel,
+                pan,
+                hz: 180.0,
+                q: 0.6,
+                ..base
+            }),
+            Hit::Crunch { pan } => {
+                for k in 0..2 {
+                    self.burst(Burst {
+                        left: 0.07,
+                        len: 0.07,
+                        vel: 0.35,
+                        pan,
+                        hz: 2400.0,
+                        q: 0.9,
+                        grains: true,
+                        delay: 0.17 * k as f32,
+                        ..base
+                    });
+                }
+            }
+            Hit::Sneeze { pan } => {
+                self.burst(Burst {
+                    left: 0.18,
+                    len: 0.18,
+                    vel: 0.18,
+                    pan,
+                    hz: 1300.0,
+                    q: 2.0,
+                    ..base
+                });
+                self.burst(Burst {
+                    left: 0.1,
+                    len: 0.1,
+                    vel: 0.6,
+                    pan,
+                    hz: 3200.0,
+                    q: 1.0,
+                    delay: 0.2,
+                    ..base
+                });
+            }
+            _ => self.call(h),
+        }
+    }
+
+    /// The hunt's own noises: the leap's rush, the jaws, the vole's squeal and chirp.
+    fn call(&mut self, h: Hit) {
+        let base = Burst::base();
+        match h {
+            Hit::Whoosh => self.burst(Burst {
+                left: 0.32,
+                len: 0.32,
+                vel: 0.3,
+                hz: 500.0,
+                q: 1.4,
+                sweep: 3.0,
+                ..base
+            }),
+            Hit::Snap { pan } => self.burst(Burst {
+                left: 0.05,
+                len: 0.05,
+                vel: 1.1,
+                pan,
+                hz: 1500.0,
+                q: 1.2,
+                ..base
+            }),
+            Hit::Squeal { pan } => {
+                for k in 0..3 {
+                    self.burst(Burst {
+                        left: 0.07,
+                        len: 0.07,
+                        vel: 0.9,
+                        pan,
+                        hz: 4200.0 - 500.0 * k as f32,
+                        q: 14.0,
+                        delay: 0.06 + 0.09 * k as f32,
+                        sweep: -2.5,
+                        ..base
+                    });
+                }
+            }
+            Hit::Poof { pan } => self.burst(Burst {
+                left: 0.4,
+                len: 0.4,
+                vel: 0.8,
+                pan,
+                hz: 110.0,
+                q: 0.6,
+                sweep: -1.0,
+                ..base
+            }),
+            Hit::Chirp { pan } => {
+                for k in 0..2 {
+                    self.burst(Burst {
+                        left: 0.06,
+                        len: 0.06,
+                        vel: 0.8,
+                        pan,
+                        hz: 2900.0,
+                        q: 14.0,
+                        delay: 0.45 + 0.12 * k as f32,
+                        sweep: 4.0,
+                        ..base
+                    });
+                }
+            }
+            _ => {}
+        }
     }
 
     fn chanter_target(&mut self, dt: f32) -> f32 {
@@ -374,6 +480,9 @@ impl Voice {
                 continue;
             }
             b.left -= dt;
+            if b.sweep != 0.0 {
+                b.hz = (b.hz * (b.sweep * dt * std::f32::consts::LN_2).exp()).clamp(40.0, 9000.0);
+            }
             let env = (b.left / b.len).max(0.0);
             let mut x = self.noise.white();
             if b.grains && self.noise.uniform() > 0.2 {

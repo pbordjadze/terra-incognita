@@ -10,6 +10,7 @@
 //! (`glass.wgsl`). The sound is a South Bohemian dudy playing to the hunt (`sound.rs`).
 
 pub mod hunt;
+pub mod marks;
 pub mod scene;
 pub mod sound;
 pub mod wool;
@@ -81,7 +82,7 @@ impl Mousing {
             l = l * (1.0 - k) + 0.32 * k;
         }
         let f = (1.0 - self.flash / 0.35).max(0.0);
-        l + 0.06 * f
+        l + 0.14 * f
     }
 
     fn hear(&mut self, ctx: &mut Ctx) {
@@ -111,17 +112,21 @@ impl Mousing {
                         len: 3,
                         dur: 0.06,
                     });
+                    self.sound.hit(Hit::Whoosh);
                 }
                 Event::Land { pan } => {
                     self.sound.hit(Hit::Thump {
-                        vel: 0.9,
+                        vel: 0.6,
                         pan: pan_of(pan),
                     });
-                    buzz(ctx, Haptic::Soft);
                 }
                 Event::Catch { knots } => {
                     self.flash = 0.0;
                     buzz(ctx, Haptic::Firm);
+                    // the snap of the jaws and the vole's squeal, at once
+                    let pan = pan_of(self.hunt.pan(self.hunt.fox.p));
+                    self.sound.hit(Hit::Snap { pan });
+                    self.sound.hit(Hit::Squeal { pan });
                     // a cadence home, longer the more knots there are
                     let run: [i8; 8] = [4, 3, 2, 1, 4, 2, 1, 0];
                     let n = (3 + knots.min(5)) as usize;
@@ -141,8 +146,13 @@ impl Mousing {
                     });
                 }
                 Event::Miss { pan } => {
+                    buzz(ctx, Haptic::Soft);
+                    self.sound.hit(Hit::Poof { pan: pan_of(pan) });
                     self.sound.hit(Hit::Groan);
                     self.sound.hit(Hit::Sneeze { pan: pan_of(pan) });
+                    // and the vole, up out of the snow somewhere else, chirps at it
+                    let at = pan_of(self.hunt.pan(self.hunt.vole.p));
+                    self.sound.hit(Hit::Chirp { pan: at });
                 }
                 Event::Step { pan } => self.sound.hit(Hit::Crunch { pan: pan_of(pan) }),
                 Event::Dusk => self.sound.hit(Hit::Drone { on: false }),
@@ -279,7 +289,10 @@ impl Toy for Mousing {
         self.hunt.run(dt);
         self.hear(ctx);
         let rate = if self.still { FRAMES / 4.0 } else { FRAMES };
-        self.frame = (t * rate).floor() as i64;
+        if self.hunt.beat <= 0.0 {
+            // (held on the catch: the same frame stands, the wool unmoved)
+            self.frame = (t * rate).floor() as i64;
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -347,9 +360,10 @@ impl Toy for Mousing {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "A red fox in a snowy South Bohemian meadow hears a vole under the snow, leaps high and dives nose first.",
-            "Which way should it face? Leaps aimed a little east of north catch most often. No one knows why for sure.",
+            "Hold where the snow stirs: the fox turns and crouches, and the longer you hold, the further it leaps. Let go to leap.",
+            "Which way should it face? Leaps aimed a little east of north, the violet line on the compass, catch most often. No one knows why for sure.",
+            "Each vole caught hangs on the red yarn. Three dives into empty snow knock off the three snowballs, and the night comes.",
             "The rules are above.",
-            "Touch to turn the fox. Hold to crouch: the longer, the longer the leap. Let go to leap; tap to step.",
         ]))
     }
 
@@ -383,7 +397,7 @@ impl Toy for Mousing {
             Exhibit::real(
                 "Directional preference may enhance hunting accuracy in foraging foxes",
                 "Červený, Begall, Koubek, Nováková and Burda, Biology Letters, 2011",
-                "They watched 592 leaps. Aimed a little east of north, 73% caught something; the other way, 60%; any other way, 18%.",
+                "They watched 592 leaps. Aimed a little east of north, 73% caught something; aimed the opposite way, 60%; in every other direction, 18%.",
             )
             .see("Read the paper", "https://doi.org/10.1098/rsbl.2010.1145"),
             Exhibit::place(

@@ -1,10 +1,10 @@
-{ "_": "Left alone the fox hunts by itself: it hears a vole under the snow, crouches, leaps and dives, catches some and misses some, a knot in the yarn for each. Then a finger joins in: a short hold and a catch, a long hold and a long leap and a catch, a tap to step, a hold that misses, and one more catch.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 24,
+{ "_": "Left alone the fox hunts by itself: it hears a vole under the snow, crouches, leaps and dives, catches some (the meadow holds still a beat, a vole is hung on the red yarn) and misses some (the vole looks up out of the snow somewhere else). Then a finger joins in: a long hold and a catch, a shorter one and a catch, a tap to step, a hold far too short that misses and knocks a snowball off the yarn, and one more catch.", "size": [1179, 2556], "ppp": 3, "seconds": 26, "fps": 24,
   "events": [
-    {"t": 13.0, "hold": "vole", "for": 0.65},
-    {"t": 16.0, "hold": "vole", "for": 1.1},
+    {"t": 13.0, "hold": "vole", "for": 1.05},
+    {"t": 16.8, "hold": "vole", "for": 0.75},
     {"t": 19.4, "tap": "vole"},
     {"t": 20.4, "hold": "vole", "for": 0.2},
-    {"t": 23.0, "hold": "vole", "for": 0.7}
+    {"t": 23.0, "hold": "vole", "for": 0.65}
   ],
   "film": {"from": 0, "to": 26, "every": 0.041666667},
-  "shots": [2.0, 8.0, 14.4, 17.9, 24.5], "audio": true }
+  "shots": [2.0, 14.75, 21.5, 25.5], "audio": true }
