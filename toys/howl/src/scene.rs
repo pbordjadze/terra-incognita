@@ -97,8 +97,11 @@ impl Pen<'_> {
     }
 }
 
-/// The body's strokes that don't move: (from, to, width, seed, grain).
-const BODY: [([f32; 2], [f32; 2], f32, f32, f32); 5] = [
+/// A stroke in a figure's units: (from, to, width, seed, grain).
+type Part = ([f32; 2], [f32; 2], f32, f32, f32);
+
+/// The body's strokes that don't move.
+const BODY: [Part; 5] = [
     // hips, back and the deep chest, and the belly tucked up under it
     ([-0.28, -0.43], [-0.04, -0.44], 0.105, 0.5, 0.7),
     ([-0.04, -0.44], [0.15, -0.42], 0.13, 0.6, 0.7),
