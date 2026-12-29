@@ -101,17 +101,9 @@ fn add(a: [f64; 2], d: [f64; 2], k: f64) -> [f64; 2] {
     [a[0] + d[0] * k, a[1] + d[1] * k]
 }
 
-/// An ellipse of crayon, `rx` along `ax` and `ry` across it, broken where the crayon skipped.
-fn ellipse(
-    c: &mut Crayon,
-    at: [f64; 2],
-    ax: [f64; 2],
-    rx: f64,
-    ry: f64,
-    w: f64,
-    col: Rgb,
-    press: f64,
-) {
+/// An ellipse of crayon, `r[0]` along `ax` and `r[1]` across it, broken where the crayon skipped.
+fn ellipse(c: &mut Crayon, at: [f64; 2], ax: [f64; 2], r: [f64; 2], w: f64, col: Rgb, press: f64) {
+    let [rx, ry] = r;
     if !(rx.is_finite() && ry.is_finite() && rx > 0.5) || press <= 0.01 {
         return;
     }
@@ -227,8 +219,7 @@ fn slap(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
             c,
             a,
             side,
-            rx,
-            ry,
+            [rx, ry],
             3.2 - k as f64,
             col,
             0.9 * fade * s.vel.min(1.0),
