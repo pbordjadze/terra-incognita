@@ -10,7 +10,6 @@ pub mod flock;
 pub mod plate;
 pub mod printer;
 pub mod sound;
-pub mod stand;
 
 #[cfg(test)]
 mod finger_tests;
@@ -23,20 +22,14 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 /// Penguins in the huddle.
 const N: usize = 480;
 /// Points a metre on screen, and how many times the real pace the huddle moves.
-const PT_PER_M: f64 = 180.0;
+const PT_PER_M: f64 = 50.0;
 const PACE: f32 = 4.0;
 /// Seconds (real, before `PACE`) the huddle has already stood when the toy opens.
 const PREWARM_S: f32 = 50.0;
 /// The step the huddle runs ahead by (`Toy::warm`), seconds.
 const RUN_AHEAD_DT: f32 = 0.5;
-/// A penguin's shadow on the ice, metres (along x west and y south, the way it falls): the sun a few
-/// degrees up in the north.
+/// A penguin's shadow on the ice, metres (x west, y south): the sun a few degrees up.
 const SHADOW: [f32; 2] = [0.6, 1.3];
-/// How far south of the huddle's middle the camera aims (m): the birds stand up from their feet, so
-/// this sets the huddle in the glass's middle, not above it.
-const LIFT: f32 = 0.7;
-/// Half a standing bird's height on the glass (points): a finger on its body.
-const BODY_PT: f64 = PT_PER_M * 0.5 * stand::RISE as f64;
 /// The day's wind, metres a second (the paper's days ran to 8.3 m/s).
 const WIND: f32 = 7.0;
 /// Snowflakes blowing over the scene.
@@ -64,8 +57,6 @@ pub struct Huddle {
     /// the world point (metres) at the screen's middle
     eye: [f32; 2],
     flakes: Vec<[f32; 3]>,
-    /// the birds far to near (scratch for the drawing)
-    order: Vec<usize>,
     touch: Option<Touch>,
     t: f64,
     size_pt: [f64; 2],
@@ -78,14 +69,14 @@ impl Huddle {
     fn to_screen(&self, p: [f32; 2]) -> [f64; 2] {
         [
             self.size_pt[0] * 0.5 + (p[0] - self.eye[0]) as f64 * PT_PER_M,
-            self.size_pt[1] * 0.5 + (p[1] - self.eye[1]) as f64 * PT_PER_M * stand::TILT as f64,
+            self.size_pt[1] * 0.5 + (p[1] - self.eye[1]) as f64 * PT_PER_M,
         ]
     }
 
     fn to_world(&self, q: [f64; 2]) -> [f32; 2] {
         [
             self.eye[0] + ((q[0] - self.size_pt[0] * 0.5) / PT_PER_M) as f32,
-            self.eye[1] + ((q[1] - self.size_pt[1] * 0.5) / (PT_PER_M * stand::TILT as f64)) as f32,
+            self.eye[1] + ((q[1] - self.size_pt[1] * 0.5) / PT_PER_M) as f32,
         ]
     }
 
@@ -118,9 +109,8 @@ impl Huddle {
         if t.dragging {
             return;
         }
-        // a finger on a bird's body: its feet stand a little below
-        let w = self.to_world([q[0], q[1] + BODY_PT]);
-        if let Some(i) = self.flock.at(w, flock::SPACING * 1.6) {
+        let w = self.to_world(q);
+        if let Some(i) = self.flock.at(w, flock::SPACING * 1.2) {
             self.flock.nudge(i);
             self.ears
                 .call_step
@@ -131,19 +121,107 @@ impl Huddle {
     }
 
     fn paint_penguins(&mut self, k: f32) {
-        let view = stand::View {
-            eye: self.eye,
-            size: self.size_pt,
-            s: PT_PER_M as f32,
-            k,
+        let s = (PT_PER_M as f32) * k;
+        let px = |p: [f32; 2], eye: [f32; 2], size: [f64; 2]| -> [f32; 2] {
+            [
+                (size[0] as f32 * 0.5 + (p[0] - eye[0]) * PT_PER_M as f32) * k,
+                (size[1] as f32 * 0.5 + (p[1] - eye[1]) * PT_PER_M as f32) * k,
+            ]
         };
-        stand::paint(
-            &mut self.painter,
-            &self.flock.birds,
-            &view,
-            SHADOW,
-            &mut self.order,
-        );
+        let (eye, size) = (self.eye, self.size_pt);
+        // long shadows first: the sun is low in the north, so each falls to the south (down the
+        // screen) and a little west
+        for b in &self.flock.birds {
+            let a = px(b.p, eye, size);
+            let z = px([b.p[0] - SHADOW[0] * 0.35, b.p[1] + SHADOW[1]], eye, size);
+            self.painter
+                .line(a, z, 0.085 * s, 0.07 * s, [0.20, 0.26, 0.45, 0.16]);
+        }
+        for (i, b) in self.flock.birds.iter().enumerate() {
+            // each its own: a little bigger or smaller, its head turned its own way, and inside the
+            // huddle its head mostly down, so its gold shows less
+            let h = |n: u32| {
+                let x = (i as u32)
+                    .wrapping_mul(2_654_435_761)
+                    .wrapping_add(n.wrapping_mul(40_503));
+                ((x ^ (x >> 15)).wrapping_mul(2_246_822_519) >> 8) as f32 / (1u32 << 24) as f32
+            };
+            let s = s * (0.88 + 0.22 * h(1)) * printer::BODY;
+            let turn_head = (h(2) - 0.5) * 0.06;
+            let shown = (0.30 + 0.7 * b.exposed.max(b.moving)) * (0.6 + 0.4 * h(3));
+            let f = b.face;
+            let side = [-f[1], f[0]];
+            // the waddle: a sway side to side as it walks or steps
+            let sway = (b.gait).sin() * 0.018 * b.moving.max(if b.step < 1.4 { 0.6 } else { 0.0 });
+            let at = |a: f32, x: f32| {
+                px(
+                    [
+                        b.p[0] + f[0] * a + side[0] * (x + sway),
+                        b.p[1] + f[1] * a + side[1] * (x + sway),
+                    ],
+                    eye,
+                    size,
+                )
+            };
+            // the back: near black with a blue sheen, frosted where the wind has caught it
+            let tone = 0.85 + 0.3 * h(4);
+            let back = [0.07 * tone, 0.08 * tone, 0.11 * tone, 1.0];
+            self.painter
+                .line(at(-0.09, 0.0), at(0.05, 0.0), 0.115 * s, 0.6, back);
+            // the low sun on the round of each back; a step shrugs it, so a wave of steps runs as a
+            // ripple of light through the huddle
+            let shrug = if b.step < 1.4 {
+                (std::f32::consts::PI * b.step / 1.4).sin()
+            } else {
+                0.0
+            };
+            let sheen = [0.46, 0.52, 0.66, 0.16 + 0.22 * h(5) + 0.55 * shrug];
+            self.painter.line(
+                at(-0.06, -0.03),
+                at(0.03, -0.03),
+                0.045 * s,
+                0.05 * s,
+                sheen,
+            );
+            if b.frost > 0.02 {
+                let fr = [0.90, 0.94, 0.99, 0.8 * b.frost];
+                self.painter
+                    .line(at(-0.09, 0.0), at(0.02, 0.0), 0.085 * s, 0.035 * s, fr);
+            }
+            // the head, its gold ear patches, the bill
+            self.painter
+                .disc(at(0.12, turn_head), 0.062 * s, 0.6, [0.05, 0.05, 0.07, 1.0]);
+            let gold = [0.98, 0.80, 0.36, 0.9 * shown];
+            // the ear patches, seen from above: gold streaks down the sides of the head and neck
+            self.painter.line(
+                at(0.12, 0.05 + turn_head),
+                at(0.06, 0.06),
+                0.014 * s,
+                0.01 * s,
+                gold,
+            );
+            self.painter.line(
+                at(0.12, -0.05 + turn_head),
+                at(0.06, -0.06),
+                0.014 * s,
+                0.01 * s,
+                gold,
+            );
+            self.painter.line(
+                at(0.16, turn_head * 1.6),
+                at(0.22, turn_head * 2.6),
+                0.012 * s,
+                0.6,
+                [0.12, 0.10, 0.10, 1.0],
+            );
+            self.painter.line(
+                at(0.165, turn_head * 1.7),
+                at(0.20, turn_head * 2.4),
+                0.007 * s,
+                0.6,
+                [0.95, 0.55, 0.42, 1.0],
+            );
+        }
     }
 
     fn paint_snow(&mut self, k: f32) {
@@ -168,7 +246,7 @@ impl Huddle {
         let v = 0.7 * self.flock.gust;
         let half = [
             (self.size_pt[0] / PT_PER_M * 0.5) as f32 + 0.3,
-            (self.size_pt[1] / (PT_PER_M * stand::TILT as f64) * 0.5) as f32 + 0.3,
+            (self.size_pt[1] / PT_PER_M * 0.5) as f32 + 0.3,
         ];
         let eye = self.eye;
         for (i, fl) in self.flakes.iter_mut().enumerate() {
@@ -200,7 +278,7 @@ impl Huddle {
         }
         // the eye on the huddle, the snow round it
         let (c, _) = self.flock.middle();
-        self.eye = [c[0], c[1] - LIFT];
+        self.eye = c;
         let mut seed = 0x1234_5678u32;
         let mut r = || {
             seed ^= seed << 13;
@@ -209,10 +287,7 @@ impl Huddle {
             (seed >> 8) as f32 / (1u32 << 24) as f32
         };
         let pts = self.size_pt;
-        let span = [
-            (pts[0] / PT_PER_M) as f32,
-            (pts[1] / (PT_PER_M * stand::TILT as f64)) as f32,
-        ];
+        let span = [(pts[0] / PT_PER_M) as f32, (pts[1] / PT_PER_M) as f32];
         self.flakes = (0..FLAKES)
             .map(|_| {
                 [
@@ -229,10 +304,8 @@ impl Huddle {
 impl Toy for Huddle {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let gpu = &ctx.gpu;
-        // the wind off the ice cap to the south, blowing north and a little west; the camera stands on
-        // the huddle's north side looking south, so down the glass is north and right is west, and the
-        // birds, their backs to the wind, face it
-        let flock = Flock::new(N, [0.35, 0.94], 0x5EA1_CE01);
+        // the wind off the ice cap to the south, blowing north and a little west
+        let flock = Flock::new(N, [-0.35, -0.94], 0x5EA1_CE01);
         let (c, _) = flock.middle();
         let pts = ctx.points();
         Ok(Huddle {
@@ -246,7 +319,6 @@ impl Toy for Huddle {
             scratch: None,
             eye: c,
             flakes: Vec::new(),
-            order: Vec::with_capacity(N),
             touch: None,
             t: 0.0,
             size_pt: pts,
@@ -346,7 +418,7 @@ impl Toy for Huddle {
         let (c, _) = self.flock.middle();
         let k = (dt * 0.25).min(1.0);
         self.eye[0] += (c[0] - self.eye[0]) * k;
-        self.eye[1] += (c[1] - LIFT - self.eye[1]) * k;
+        self.eye[1] += (c[1] - self.eye[1]) * k;
         self.blow_flakes(dt);
         self.hear(dt);
         // a gust the finger raised dies back to the day's wind; its direction stays

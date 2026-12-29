@@ -48,16 +48,12 @@ penguins are worked out from the constants and rules in `src/`.
   onto paper using the alphanumeric printing device ACPU-128" and transferred to film
   (https://en.wikipedia.org/wiki/Kitten_(film)); "printing hundreds of cat shaped numerical patterns on
   paper and photographing them one at a time" (https://www.animatsiya.net/film.php?filmid=617).
-- Here (`src/stand.rs`, `src/printer.rs`, `src/printer.wgsl`): the huddle drawn standing, from a camera
-  raised over the ice and looking across it at 30° (Zitterbart's huddles were filmed from 12 m up and from
-  the side; from straight above a huddle at 21 birds a square metre is one dark mass), close enough that
-  each bird is a figure many characters tall, as Kitty's cat was: a grey, snow-dusted back, a black head
-  with its gold, the white front where it faces the camera, and a rim of the snow's light that leaves
-  paper between it and the birds behind. Read into 128 character places across (the ACPU-128's line), a digit or mark struck at each by how
+- Here (`src/printer.rs`, `src/printer.wgsl`): the huddle drawn as before (each bird drawn for the printer
+  about one character place in size), read into character places, a digit or mark struck at each by how
   dark it is beneath (`tools/toys/printer_glyphs.py` cuts them from
   DejaVu Sans Mono Bold and sorts them by ink); a sheet twelve times a second.
-- **Drawn, not sourced:** the type's face and the places' shape (a usual line printer's 10 by 6 to the
-  inch, not the ACPU-128's measured), the camera's height and angle, the snow on the backs, the rims, the darkest places struck twice, the drum's characters standing a little
+- **Drawn, not sourced:** the type's face and the 10-by-6-to-the-inch places (a usual line printer's,
+  not the ACPU-128's measured), the darkest places struck twice, the drum's characters standing a little
   high or low, the worn ribbon, the paper's colour, each sheet a little askew under the camera.
 
 ## The sound: the huddle read as an ANS plate

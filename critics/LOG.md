@@ -300,3 +300,11 @@ Maker's answer: taken, by eye after the round: the band comes in on a soft knee 
 
 Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
 
+
+## First touch and readability (Dec 28-29): Singing Ice, Dark Sky, Victoria, Huddle, Light Pillars
+
+Led by a playtest (`<toy>-check playtest`: a tap in the middle, a tap low left, a drag and a hold, each timed to a visible answer) and fresh blind readers given six frames. Three critic rounds from stills only, a fresh critic each.
+- Round 1: Singing Ice better, but its first touch's dark slide blacked the screen for two frames ("reads as a crash"); Dark Sky's sky tap shows; Victoria's far ripple tiny and dashed; Huddle's penguins faint under a noisy blizzard; Light Pillars clearly better, new pillar stands out. All "ship with polish". Maker's answer: taken: the touch's plate change came out from behind the slide; solid rings; darker birds.
+- Round 2: Singing Ice's walker band cut out in one frame (still a glitch); Victoria landed; Huddle half landed (birds outweigh the snow, still not told apart). Maker's answer: taken: what crossed the old plate fades over 0.3 s while the still lake is laid again; rings closed; the huddle lowered, heads larger.
+- Round 3: Singing Ice ship; Victoria ship with polish (a darker ink line); Huddle no ("cobblestones", the original read as one huddle). A blind reader the same night called the standing view "probably penguins", countable, against the original's "one rounded mass".
+- Called by the maker: Singing Ice, Dark Sky, Victoria and Light Pillars ship. Huddle's standing view is held back (the cap reached with one reader for and the critic against): it waits, whole, on a branch of its own for another way at it.

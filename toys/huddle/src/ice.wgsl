@@ -1,4 +1,4 @@
-// The sea ice of Atka Bay on a winter's day near noon, seen across it from the north at 30 degrees: wind-carved snow, drift
+// The sea ice of Atka Bay on a winter's day near noon, seen from above: wind-carved snow, drift
 // streaming over it, the low light of a sun just under the horizon, and a little of the aurora's green
 // in it. A backdrop (toy-kit backdrop.rs): world in metres; u.p0 = (the wind's direction x, y, its
 // speed, the light 0..1); u.p1 = (the huddle's middle x, y, its radius, 0).
@@ -15,9 +15,7 @@ fn fbm(p: vec2<f32>) -> f32 {
   return s;
 }
 
-fn backdrop(px: vec2<f32>, flat: vec2<f32>) -> vec4<f32> {
-  // the camera looks down across the ice at 30 degrees: a metre deep takes half a metre across
-  let world = vec2<f32>(flat.x, u.center.y + (flat.y - u.center.y) / 0.5);
+fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let w = normalize(u.p0.xy);
   let side = vec2<f32>(-w.y, w.x);
   let speed = u.p0.z;
