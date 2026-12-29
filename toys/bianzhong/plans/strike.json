@@ -1,0 +1,3 @@
+{ "_": "The gesture: a bell struck at its centre rings its A-tone, at its side the B-tone a third above, between them a little of both and the mallet's knock; then a bass bell, and the floor's drum.", "size": [1179, 2556], "ppp": 3, "seconds": 8, "fps": 20,
+  "events": [ {"t": 0.8, "tap": "bell3"}, {"t": 1.6, "tap": "side3"}, {"t": 2.6, "tap": "bell8"}, {"t": 3.4, "tap": "side8"}, {"t": 4.6, "tap": "drum"} ],
+  "shots": [ {"t": 0.9, "name": "centre"}, {"t": 1.7, "name": "side"}, {"t": 2.8, "name": "bass"}, {"t": 4.7, "name": "drum"} ], "audio": true }

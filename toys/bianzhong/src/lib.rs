@@ -15,6 +15,7 @@ pub mod bells;
 pub mod game;
 pub mod museum;
 pub mod picture;
+pub mod players;
 pub mod sound;
 
 use bells::{Cast, Rack, COUNT};
@@ -57,6 +58,8 @@ pub struct Bianzhong {
     gloss: Backdrop,
     fingers: Vec<Finger>,
     hints: Vec<([f64; 2], f32, bool, bool)>,
+    /// each painted player's last strike (time, point)
+    last: [Option<(f64, [f64; 2])>; 2],
     drum: f32,
     wiped: f32,
     wiped_score: u32,
@@ -139,7 +142,7 @@ impl Bianzhong {
         if self.mallets.len() >= MALLETS {
             self.mallets.remove(0);
         }
-        if ghost || self.motion {
+        if !ghost && self.motion {
             self.mallets.push(Mallet {
                 p,
                 born: t,
@@ -147,6 +150,27 @@ impl Bianzhong {
                 from_left: x < 0.0 || (x == 0.0 && pl.cx > self.rack.size[0] * 0.5),
             });
         }
+    }
+
+    /// Which painted player strikes bell `i`: the left one the left half of the rack.
+    fn player_of(&self, i: usize) -> usize {
+        usize::from(self.rack.places[i].cx >= self.rack.size[0] * 0.5)
+    }
+
+    /// Each painted player as it stands and swings now.
+    fn players(&self) -> [(players::Stance, [f64; 2], f64); 2] {
+        let st = players::stances(&self.rack);
+        std::array::from_fn(|k| {
+            let next = self
+                .due
+                .iter()
+                .filter_map(|&(at, n)| n.map(|n| (at, n)))
+                .filter(|&(at, n)| at >= self.t && self.player_of(n.bell) == k)
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .map(|(at, n)| (at, self.rack.places[n.bell].spot(n.x())));
+            let (tip, lean) = players::pose(&st[k], self.t, next, self.last[k]);
+            (st[k], tip, lean)
+        })
     }
 
     fn strike_now(&mut self, i: usize, x: f32, force: f32, t: f64) {
@@ -246,6 +270,7 @@ impl Toy for Bianzhong {
             gloss,
             fingers: Vec::new(),
             hints: Vec::with_capacity(16),
+            last: [None; 2],
             drum: 0.0,
             wiped: 0.0,
             wiped_score: 0,
@@ -283,6 +308,11 @@ impl Toy for Bianzhong {
                 let hit = self.rack.hit(p);
                 if let Some((i, x)) = hit {
                     self.strike_now(i, x, 0.85, t);
+                    ctx.haptic();
+                } else if p[1] > self.rack.floor() && p[1].is_finite() {
+                    // the floor: a stroke on the drum
+                    self.sound.now(What::Drum { force: 0.7 });
+                    self.drum = 1.0;
                     ctx.haptic();
                 }
                 self.fingers.push(Finger {
@@ -325,7 +355,11 @@ impl Toy for Bianzhong {
             if t >= at {
                 self.due.swap_remove(k);
                 match note {
-                    Some(n) => self.seen(n.bell, n.x(), 0.72, at, true),
+                    Some(n) => {
+                        self.seen(n.bell, n.x(), 0.72, at, true);
+                        let p = self.rack.places[n.bell].spot(n.x());
+                        self.last[self.player_of(n.bell)] = Some((at, p));
+                    }
                     None => self.drum = 1.0,
                 }
             } else {
@@ -350,7 +384,9 @@ impl Toy for Bianzhong {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        let players = self.players();
         let f = Frame {
+            players,
             rack: &self.rack,
             rings: &self.rings,
             curls: &self.curls,

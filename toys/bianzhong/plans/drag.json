@@ -1,0 +1,3 @@
+{ "_": "A finger drawn along the middle tier runs the mallet along the bells: each it enters rings, a pentatonic run.", "size": [1179, 2556], "ppp": 3, "seconds": 6, "fps": 20,
+  "events": [ {"t": 1.0, "drag": [[30, 290], [360, 290]], "for": 1.2} ],
+  "shots": [ {"t": 1.6, "name": "running"}, {"t": 2.4, "name": "rung"} ], "audio": true }

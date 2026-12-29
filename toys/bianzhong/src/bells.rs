@@ -283,7 +283,8 @@ impl Rack {
         }
     }
 
-    /// The bell under a point (its slot), and where across its face (−1..1).
+    /// The bell under a point (its slot), and where across its face (−1..1); a point between a tier's
+    /// bells strikes the nearer at its edge.
     pub fn hit(&self, p: [f64; 2]) -> Option<(usize, f32)> {
         if !(p[0].is_finite() && p[1].is_finite()) {
             return None;
@@ -294,7 +295,29 @@ impl Rack {
                 return Some((i, pl.across(p).clamp(-1.2, 1.2) as f32));
             }
         }
-        None
+        if p[1] < self.beams[0] - 8.0 || p[1] > self.floor() {
+            return None;
+        }
+        let tier = self.tier_at(p[1]);
+        let (from, to) = if tier == 0 {
+            (0, MIDDLE.len())
+        } else {
+            (MIDDLE.len(), COUNT)
+        };
+        (from..to)
+            .min_by(|&a, &b| {
+                let d = |i: usize| (self.places[i].cx - p[0]).abs();
+                d(a).total_cmp(&d(b))
+            })
+            .map(|i| (i, self.places[i].across(p).clamp(-0.9, 0.9) as f32))
+    }
+
+    /// Below this (points) is the floor: the drum and the players, under the bottom tier's mouths.
+    pub fn floor(&self) -> f64 {
+        self.places[MIDDLE.len()..]
+            .iter()
+            .map(|p| p.top + p.h * 1.08)
+            .fold(self.beams[1], f64::max)
     }
 
     /// The tier a point is in (by height), for a finger that missed every bell.

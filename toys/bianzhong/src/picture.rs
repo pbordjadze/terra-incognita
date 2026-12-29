@@ -45,6 +45,8 @@ pub struct Mallet {
 
 /// Everything drawn, for one frame.
 pub struct Frame<'a> {
+    /// the painted players: stance, pole tip, lean
+    pub players: [(crate::players::Stance, [f64; 2], f64); 2],
     pub rack: &'a Rack,
     pub rings: &'a [Ring; COUNT],
     pub curls: &'a [Curl],
@@ -211,7 +213,7 @@ fn drum(pa: &mut Painter, f: &Frame) {
 
 fn curl(pa: &mut Painter, f: &Frame, c: &Curl) {
     let age = (f.t - c.born).max(0.0);
-    let life = 1.6;
+    let life = 2.4;
     if age > life {
         return;
     }
@@ -320,13 +322,16 @@ pub fn paint(pa: &mut Painter, f: &Frame) {
             );
         }
     }
+    drum(pa, f);
+    for (k, (s, tip, lean)) in f.players.iter().enumerate() {
+        crate::players::paint(pa, s, *tip, *lean, f.ppp, k as u32);
+    }
     for c in f.curls {
         curl(pa, f, c);
     }
     for m in f.mallets {
         mallet(pa, f, m);
     }
-    drum(pa, f);
     scrolls(
         pa,
         f,
