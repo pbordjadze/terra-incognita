@@ -78,8 +78,8 @@ fn shallows(c: &mut Crayon, size: [f64; 2]) {
             a * 2.0,
         );
     }
-    c.fill(mid, r * 0.75, TURQUOISE, 0.35, -0.5);
-    c.fill(mid, r * 0.45, TURQUOISE, 0.3, 0.7);
+    c.fill(mid, r * 0.75, TURQUOISE, 0.28, -0.5);
+    c.fill(mid, r * 0.45, TURQUOISE, 0.24, 0.7);
 }
 
 /// One stroke's marks on the water at `t`.
@@ -154,7 +154,7 @@ fn rings(c: &mut Crayon, s: &Splash, age: f64, size: f64) {
             continue;
         }
         let r = 14.0 * size + ra * RING_SPEED * (1.0 + 0.2 * k as f64);
-        let fade = (1.0 - ra / (s.life() - 0.2)).max(0.0);
+        let fade = (1.0 - ra / (s.life() - 0.2)).max(0.0).sqrt();
         c.ring(
             a,
             r,

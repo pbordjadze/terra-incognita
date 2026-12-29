@@ -140,6 +140,7 @@ impl Waterdrum {
 
     fn plan_out(&mut self) {
         self.band.take(&mut self.taken);
+        let air = self.air_of(true);
         for p in self.taken.drain(..) {
             let msg = match p.what {
                 Plan::Stroke {
@@ -147,7 +148,7 @@ impl Waterdrum {
                     kind,
                     vel,
                     finale,
-                } => sound::stroke(kind, vel, self.air, finale, seat),
+                } => sound::stroke(kind, vel, air, finale, seat),
                 Plan::Note { note, group, secs } => Msg::Note {
                     semis: note.semis,
                     vowel: note.vowel,
@@ -160,6 +161,15 @@ impl Waterdrum {
             if matches!(p.what, Plan::Stroke { .. }) && self.coming.len() < 64 {
                 self.coming.push(p);
             }
+        }
+    }
+
+    /// How much air a hand holds: all of it on her pulse, some off it, none with the rule switched off.
+    fn air_of(&self, on_pulse: bool) -> f32 {
+        match (self.air, on_pulse) {
+            (false, _) => 0.06,
+            (true, true) => 1.0,
+            (true, false) => 0.4,
         }
     }
 
@@ -240,7 +250,7 @@ impl Toy for Waterdrum {
                     0.85
                 };
                 self.sound
-                    .now(sound::stroke(kind, vel as f32, air && self.air, false, s));
+                    .now(sound::stroke(kind, vel as f32, self.air_of(air), false, s));
                 let at = e.t.min(self.t + 0.1).max(self.t - 0.5);
                 self.show(s, kind, at, air, false, vel);
                 ctx.feel(if kind == song::Kind::Plunge {

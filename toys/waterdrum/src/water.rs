@@ -14,9 +14,9 @@
 //! - the spray: drops thrown up that fall back over the next few hundred milliseconds, each a tick on
 //!   the surface and, for some, a tiny bubble's "plink".
 //!
-//! A stroke off the woman's pulse is the real mistake: the hand goes in at the wrong angle and holds no air,
-//! so the pocket and its bubble hardly sound (a dead stroke); with the rule "air under the hand" off, every
-//! stroke is so.
+//! A stroke off the woman's pulse is the real mistake: the hand goes in at the wrong angle and holds less
+//! air, so the pocket and its bubble sound thin (a dead stroke, still water); with the rule "air under the
+//! hand" off, no stroke holds any.
 
 use crate::song::Kind;
 use toy_kit::voice::{rest, sine, Noise, Svf};
@@ -107,8 +107,8 @@ pub struct Water {
 pub struct Stroke {
     pub kind: Kind,
     pub vel: f32,
-    /// whether the hand held air (on her pulse, with the rule on)
-    pub air: bool,
+    /// how much air the hand held: all of it on her pulse, some off it, almost none with the rule off
+    pub air: f32,
     /// the piece's last stroke, thrown high by all of them
     pub big: bool,
     /// a little of each woman's own hands: 0 to 1 (pitch and brightness move by it)
@@ -226,7 +226,7 @@ impl Water {
             b.amp *= 0.85;
         }
         let v = s.vel.clamp(0.1, 1.2);
-        let air = if s.air { 1.0 } else { 0.1 };
+        let air = s.air.clamp(0.0, 1.0);
         // each woman's hands are her own: a little higher or lower, a little brighter
         let own = 1.0 + 0.12 * (s.hand - 0.5);
         let w = wait;
@@ -321,7 +321,7 @@ mod tests {
                 Stroke {
                     kind,
                     vel: 1.0,
-                    air: true,
+                    air: 1.0,
                     big: true,
                     hand: 0.5,
                 },

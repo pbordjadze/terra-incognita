@@ -274,8 +274,8 @@ impl Synth for Voice {
     }
 }
 
-/// A stroke's sound: its kind, how hard, and whether the hand held air.
-pub fn stroke(kind: Kind, vel: f32, air: bool, big: bool, seat: usize) -> Msg {
+/// A stroke's sound: its kind, how hard, and how much air the hand held (0 to 1).
+pub fn stroke(kind: Kind, vel: f32, air: f32, big: bool, seat: usize) -> Msg {
     Msg::Stroke(Stroke {
         kind,
         vel,
