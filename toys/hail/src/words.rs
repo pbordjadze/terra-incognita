@@ -6,10 +6,10 @@ use toy_kit::info::{self, Exhibit};
 pub const DEMO: &str = "A hailstone over Kericho's tea. Tilt to steer it, or drag.";
 
 pub const RULES_TEXT: [&str; 4] = [
-    "Kericho's tea grows under thunderstorms on more than 200 days a year, and nine in ten carry hail.",
-    "A stone stays up while the updraft rises faster than it falls. Bigger stones fall faster, and the wind blows them out.",
-    "It grows only in the cloud's wet middle; too high, it starves. Wet cloud freezes on clear, colder cloud white.",
-    "The rules are above. Tilt to steer your stone, or drag. Pass it on: each stone is kept in its player's colour.",
+    "Kericho's tea has thunderstorms on more than 200 days a year, and nine in ten carry hail.",
+    "Keep your stone in the updraft's wet middle and it grows, ring on ring.",
+    "Heavier stones need a stronger updraft, and the wind blows them out.",
+    "The rules are above. Tilt to steer your stone, or drag. Pass it on.",
 ];
 
 pub fn style() -> info::Style {

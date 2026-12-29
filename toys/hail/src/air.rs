@@ -1,11 +1,12 @@
-//! The storm's rising air made visible: strips of paper folded to a point, the point up, pulled through
-//! on ones (every frame, as a cut-out animator pulls a long piece on a thread, so the eye sees which way
-//! it goes), carried by the storm's own wind (`Storm::updraft`, `Storm::outflow`), not by any stone's fall:
+//! The storm's rising air made visible: wisps of torn tissue, a ragged head and a strip trailing under
+//! it, pulled through on ones (every frame, as a cut-out animator pulls a long piece on a thread, so the
+//! eye sees which way it goes), carried by the storm's own wind (`Storm::updraft`, `Storm::outflow`), not by any stone's fall:
 //! fastest up the middle of the core, slower at its edges, blown out sideways under the anvil. A faster
-//! strip is a bigger fold with a longer tail, as a cut-out animator swaps in a longer piece to show a
-//! faster thing; still and sinking air is left to the cloth. White paper, each with its shadow.
+//! wisp is bigger with a longer tail; still and sinking air is left to the cloth. White tissue, each
+//! with its shadow.
 
 use crate::cuts::View;
+use crate::paper;
 use crate::storm::{self, Rng, Storm};
 use toy_kit::paint::Painter;
 
@@ -103,41 +104,66 @@ impl Air {
             let j = ((i as f64 * 7.31 + jitter).sin() * 0.6) as f32;
             let head = [(at[0] as f32 + j) * ppp, at[1] as f32 * ppp];
             let a = (fade * (0.35 + 0.65 * rise)) as f32;
-            chevron(p, head, rise as f32, (k.u * 0.08) as f32, ppp, a);
+            let look = Wisp {
+                rise: rise as f32,
+                lean: (k.u * 0.08) as f32,
+                phase: (k.age * 2.1) as f32 + i as f32,
+                seed: i as u32 * 7919 + 1,
+            };
+            wisp(p, head, look, ppp, a);
         }
     }
 }
 
-/// A cut strip folded to a point, its point up: the faster the air, the bigger the fold and the longer
-/// the tail of paper it trails below it. `lean` tips it as the air turns sideways under the anvil.
-fn chevron(p: &mut Painter, head: [f32; 2], rise: f32, lean: f32, ppp: f32, a: f32) {
-    let size = (4.0 + 7.0 * rise) * ppp;
-    let width = (0.9 + 0.8 * rise) * ppp;
-    let tail = (6.0 + 46.0 * rise) * ppp;
-    let lean = lean.clamp(-1.0, 1.0);
-    let dir = [lean, -1.0f32];
-    let n = (dir[0] * dir[0] + 1.0).sqrt();
-    let (ux, uy) = (dir[0] / n, dir[1] / n);
+/// A sliver of torn tissue riding the air, as long thin torn strips are pulled up through a cut-out
+/// scene: pointed at its leading end, widest a little behind it, thinning to a thread behind, curved
+/// and swaying as it goes, its edges torn a little unevenly (each sliver its own tear, `seed`). The
+/// faster the air, the longer the sliver, as a cut-out animator swaps in a longer piece for a faster
+/// thing. `lean` tips it as the air turns sideways under the anvil.
+fn wisp(p: &mut Painter, head: [f32; 2], w: Wisp, ppp: f32, a: f32) {
+    const BITS: usize = 9;
+    let rise = w.rise;
+    let width = (1.3 + 1.5 * rise) * ppp;
+    let tail = (10.0 + 46.0 * rise) * ppp;
+    let lean = (w.lean + 0.3 * (paper::hash(w.seed ^ 0x3c) - 0.5)).clamp(-1.0, 1.0);
+    let n = (lean * lean + 1.0).sqrt();
+    let (ux, uy) = (lean / n, -1.0 / n);
     let (px, py) = (-uy, ux);
-    let arm = |s: f32| {
+    let bend = (paper::hash(w.seed) - 0.5) * 7.0 * ppp;
+    // the sliver's spine, from its point down: a curve, swaying a little as it trails
+    let spine = |k: f32| {
+        let sway = (k * 3.4 + w.phase).sin() * k * 2.2 * ppp + bend * k * k;
         [
-            head[0] - ux * size + px * size * 0.8 * s,
-            head[1] - uy * size + py * size * 0.8 * s,
+            head[0] - ux * tail * k + px * sway,
+            head[1] - uy * tail * k + py * sway,
         ]
     };
-    let paper = [0.98, 0.97, 0.92, 0.92 * a];
-    let shadow = [0.02, 0.04, 0.14, 0.38 * a];
-    let sh = 1.2 * ppp;
-    let off = |q: [f32; 2]| [q[0] + sh, q[1] + sh * 1.4];
-    let end = [head[0] - ux * tail, head[1] - uy * tail];
-    for (col, o) in [(shadow, true), (paper, false)] {
-        let m = |q: [f32; 2]| if o { off(q) } else { q };
-        let w = if o { width + 0.4 * ppp } else { width };
-        p.line(m(head), m(arm(1.0)), w, 0.7, col);
-        p.line(m(head), m(arm(-1.0)), w, 0.7, col);
-        // the tail thins to nothing: two pieces, the lower thinner
-        let mid = [(head[0] + end[0]) * 0.5, (head[1] + end[1]) * 0.5];
-        p.line(m(head), m(mid), w * 0.8, 0.7, col);
-        p.line(m(mid), m(end), w * 0.45, 0.7, col);
+    let paper = [0.98, 0.97, 0.92, 0.85 * a];
+    let shadow = [0.02, 0.04, 0.14, 0.30 * a];
+    let sh = 1.0 * ppp;
+    for (col, o) in [(shadow, sh), (paper, 0.0)] {
+        let m = |q: [f32; 2]| [q[0] + o, q[1] + o * 1.4];
+        for b in 0..BITS {
+            let (k0, k1) = (b as f32 / BITS as f32, (b + 1) as f32 / BITS as f32);
+            let k = (k0 + k1) * 0.5;
+            // pointed ahead, widest a fifth of the way back, a thread at the end
+            let shape = if k < 0.2 {
+                k / 0.2
+            } else {
+                ((1.0 - k) / 0.8).powf(0.8)
+            };
+            let rag = 0.85 + 0.3 * paper::hash(w.seed ^ (b as u32 * 2654));
+            let wd = width * shape * rag + 0.3 * ppp;
+            p.line(m(spine(k0)), m(spine(k1)), wd, 0.6, col);
+        }
     }
+}
+
+/// How one wisp looks this drawing.
+#[derive(Clone, Copy)]
+struct Wisp {
+    rise: f32,
+    lean: f32,
+    phase: f32,
+    seed: u32,
 }

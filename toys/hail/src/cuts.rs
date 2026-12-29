@@ -93,7 +93,7 @@ pub fn fly_scale(outer_cm: f64) -> f64 {
 /// How lumpy a layer of radius `r` (cm) is: a pellet nearly round, a big stone lobed.
 pub fn lumpy(r: f32) -> f32 {
     let k = ((r - 0.4) / 2.6).clamp(0.0, 1.0);
-    0.035 + 0.09 * k * k * (3.0 - 2.0 * k)
+    0.06 + 0.12 * k * k * (3.0 - 2.0 * k)
 }
 
 fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
@@ -117,9 +117,12 @@ pub fn stone(p: &mut Painter, v: &View, s: &Piece) {
     let a = s.alpha;
     let sh = (1.4 * v.ppp) as f32;
     let card_r = outer * k + (2.6 * v.ppp * s.scale.sqrt().max(1.0)) as f32;
-    let card = paper::Piece::round(c, card_r, lumpy(outer) * 0.8, 99);
+    let mut card = paper::Piece::round(c, card_r, lumpy(outer) * 0.8, 99);
+    card.squash = [1.0, 0.86 + 0.1 * paper::hash(s.seed ^ 0x5a)];
     paper::lay(p, &lumps, &card, [s.card[0], s.card[1], s.card[2], a], sh);
     let last = rings.len() - 1;
+    let centres = off_centre(c, rings.iter().map(|r| r.r * k), s.seed);
+    let squash = card.squash;
     for (i, r) in rings.iter().enumerate().rev() {
         // a ring not yet shown on the cut face is the stone's frosted outside
         let col = if i >= shown {
@@ -130,13 +133,17 @@ pub fn stone(p: &mut Painter, v: &View, s: &Piece) {
         } else {
             WHITE
         };
-        let mut piece = paper::Piece::round(c, r.r * k, lumpy(r.r), i as u32);
+        let mut piece = paper::Piece::round(centres[i], r.r * k, lumpy(r.r), i as u32);
+        piece.squash = squash;
         let mut shadow = sh * 0.7;
         if i == last && s.paste > 0.0 && last > 0 {
             // the new ring, still in the hand: bigger, higher, its shadow on the stone below
             let lift = s.paste * s.paste;
             piece.r *= 1.0 + 0.45 * lift;
-            piece.c = [c[0] - sh * 2.0 * lift, c[1] - sh * 3.0 * lift];
+            piece.c = [
+                centres[i][0] - sh * 2.0 * lift,
+                centres[i][1] - sh * 3.0 * lift,
+            ];
             shadow = sh * (1.0 + 5.0 * lift);
         }
         paper::lay(
@@ -150,6 +157,26 @@ pub fn stone(p: &mut Painter, v: &View, s: &Piece) {
             sheen(p, &lumps, &piece, rings[i - 1].r * k, a);
         }
     }
+}
+
+/// Where each layer of a stone is centred (pixels), from radii (pixels) inside out: a hailstone doesn't
+/// grow evenly, so each layer sits a little off the one inside it, toward the side that caught more
+/// cloud, but never so far that the one inside shows past it.
+fn off_centre(
+    c: [f32; 2],
+    radii: impl Iterator<Item = f32>,
+    seed: u32,
+) -> [[f32; 2]; storm::RINGS] {
+    let mut out = [c; storm::RINGS];
+    let radii: Vec<f32> = radii.collect();
+    // from the outside in: the outermost layer is the stone's place, each inner one is moved off it
+    for i in (0..radii.len().saturating_sub(1)).rev() {
+        let gap = radii[i + 1] - radii[i];
+        let a = paper::hash(seed ^ (i as u32).wrapping_mul(0x9e37)) * std::f32::consts::TAU;
+        let d = gap * 0.28;
+        out[i] = [out[i + 1][0] + a.cos() * d, out[i + 1][1] + a.sin() * d];
+    }
+    out
 }
 
 /// Tracing paper's shine: a soft light along the upper left of a clear layer, between its edge and the
@@ -373,6 +400,11 @@ pub fn draw(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
         );
     }
     let paste = (1.0 - f.since_ring / 0.4).clamp(0.0, 1.0) as f32;
+    let card = if s.player.is_none() {
+        mix(card, CARDS[s.next], turn(f.since_begin))
+    } else {
+        card
+    };
     stone(
         p,
         v,
@@ -388,6 +420,19 @@ pub fn draw(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
         },
     );
     beside(p, v, s, at, (r, fly), f.since_step);
+}
+
+/// A round begins: the new pellet's card is lit twice in the next player's colour, then settles to a
+/// tint of it until someone takes the stone (0 the cotton's own, 1 their colour).
+fn turn(since: f64) -> f32 {
+    const FLASHES: f64 = 2.0;
+    const EACH: f64 = 0.7;
+    if since < FLASHES * EACH {
+        (0.5 - 0.5 * (since / EACH * std::f64::consts::TAU).cos()) as f32
+    } else {
+        let k = ((since - FLASHES * EACH) / 0.4).min(1.0) as f32;
+        0.35 * k
+    }
 }
 
 /// A round begins: a ring of the next player's colour closes in on the new pellet from the picture's
