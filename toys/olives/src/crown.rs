@@ -7,7 +7,7 @@
 //! in a flat stripe and its fissures drawn with the pen. A shaken crown turns its leaves over, and the
 //! silver of their undersides shows (olive leaves are grey-white beneath), drawn as flecks of the pen.
 
-use crate::cels::{mix, Cel, INK};
+use crate::cels::{mix, Cel};
 use crate::tree::{At, Tree};
 use std::f32::consts::TAU;
 
@@ -128,19 +128,39 @@ impl Cel<'_> {
             let d = r * (0.25 + 0.65 * hash(seed, 80 + k));
             let q = [c[0] + a.cos() * d * 1.05, c[1] + a.sin() * d * 0.8];
             let tilt = 0.5 + 1.2 * hash(seed, 100 + k) + stir * (k as f32 * 1.3).sin();
-            let e = [tilt.cos() * r * 0.11, tilt.sin() * r * 0.05];
+            let (along, across) = (
+                [tilt.cos(), tilt.sin() * 0.6],
+                [-tilt.sin() * 0.6, tilt.cos()],
+            );
+            let (l, w) = (r * 0.14, r * 0.035);
+            // a leaf: long and narrow, pointed at both ends
+            let leaf = [
+                [q[0] - along[0] * l, q[1] - along[1] * l],
+                [
+                    q[0] + across[0] * w - along[0] * l * 0.3,
+                    q[1] + across[1] * w - along[1] * l * 0.3,
+                ],
+                [
+                    q[0] + across[0] * w + along[0] * l * 0.4,
+                    q[1] + across[1] * w + along[1] * l * 0.4,
+                ],
+                [q[0] + along[0] * l, q[1] + along[1] * l],
+                [
+                    q[0] - across[0] * w + along[0] * l * 0.3,
+                    q[1] - across[1] * w + along[1] * l * 0.3,
+                ],
+                [
+                    q[0] - across[0] * w - along[0] * l * 0.4,
+                    q[1] - across[1] * w - along[1] * l * 0.4,
+                ],
+            ];
             // at rest the leaves show their green tops; shaken, their silver undersides
             let col = mix(
                 mix(BODY, LIGHT, 0.7),
                 SILVER,
                 (stir * 1.6 - k as f32 * 0.08).clamp(0.0, 1.0),
             );
-            self.pen(
-                [q[0] - e[0], q[1] - e[1]],
-                [q[0] + e[0], q[1] + e[1]],
-                0.85,
-                col,
-            );
+            self.fill(&leaf, col);
         }
     }
 
@@ -233,6 +253,5 @@ impl Cel<'_> {
             self.trace(&[s[3], s[4], s[5]], false, 1.1);
         }
         self.trace(&foot_cw[..7], false, 1.15);
-        let _ = INK;
     }
 }

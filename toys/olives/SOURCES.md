@@ -79,11 +79,18 @@ light".
 
 How it is done here, the long way (`cels.rs`, `cart.rs`, `camera.wgsl`): every moving thing is a cel, an ink
 line traced round the figure on the front with a pen, flat gouache on the back, a new set for every one of the
-film's 24 frames a second. The pen's line is laid as the figure's shape a line wider under its paint, twice,
-the second pushed toward the lower right, so the line is thin where the light falls and pressed heavier on the
-shadow side, as inkers of the Disney-school features did; its weight changes a little from line to line and
-sheet to sheet, as a tracer's hand does. The paint is flat: a few colours a figure (three greens for the
-crown, two for the bark), its light and shade painted as hard-edged shapes of their own, never blended; a
+film's 24 frames a second. Each shape is painted the way a cel's back is filled: flat gouache laid in
+close strokes of the brush across the outline, stopping at its edge (`Cel::fill`), never stamped from circles;
+then the pen goes round the outline on the front (`Cel::trace`), its weight swelling where the edge faces away
+from the light (the lower right) and thinning where it faces it, wavering a little along the line and from
+sheet to sheet, as a tracer's hand does. The crown (`crown.rs`) is nine big masses of leaves, each outlined
+as a whole and feathered at its rim into the narrow points of olive leaves, painted in three flat tones (its
+shade below, its body, its light on the upper left) with sprays of leaves drawn in its shade with the pen; a
+shaken crown shows the silver of its leaves' undersides (olive leaves are grey-white beneath) as flecks that
+grow with the shaking. The trunk is twisted, tapered limbs, each filled and inked down both sides, its lit
+side a flat stripe, the bole's fissures drawn with the pen; the mule in the cart's shafts (`mule.rs`) is made
+the same way, part by part, its far legs a shade darker. The olives, the crates and the wheels are round, so
+they are inked round as discs. A
 shadow on the earth (under the lifted net, under the cart) is a cel of its own in the earth's shade. Under
 them a painted background (sky, the Sierra Mágina, hills of olive groves dabbed in rows with a round brush, the
 ploughed earth and the cart track) in the camera's shader, as gouache on paper. The camera shoots it through a
@@ -110,7 +117,12 @@ player's crate set down on the cart is a strum down six strings on E, each kilo 
 and the sprig laid on the fullest crate a rasgueado on E, the cadence come home. The crown rustles as hard as it is
 shaken (filtered noise), the cloth takes each olive with a soft thump and bare earth with a duller one, the
 pole clacks on the branches (two wooden resonances), the tipped net's olives rumble down it and clatter into the
-crate. All of it passes through a film's optical track (its highs gone above about 6.5 kHz, its hiss).
+crate. When the next tree is reached a bandurria (the Spanish rondalla's tremolo lead) calls the next
+player with a rising E, G sharp, A; the sprig landing on the fullest crate brings a roll of castanets. All of it
+passes through a film's optical track (its highs gone above about 5 kHz, its hiss) and then a picture house
+of 1945: the projector's slow wow (a delay line swayed under a third of a percent), a speck of dust on the
+track now and then, and a horn speaker's narrow voice (no deep bass, a forward middle). Invented: those
+amounts are chosen by ear, not measured from a print or a period theatre.
 Invented: no recording of the film's score is used or followed; the cadence is the region's commonplace, not a
 tune of Guerrero's.
 
@@ -121,8 +133,12 @@ carried down to the mule cart on the cart track and set on its bed, painted red,
 four kept while the toy is open (and in its saved state; a fifth pushes the oldest off the back). The olives
 show heaped over its rim as high as it is full (one drawn for four of the tree's), and its kilos are chalked
 on its boards a stroke each, in fives, as tallies are kept; the fullest crate on the cart gets an olive sprig
-laid on its heap (invented: the sprig, and chalking a crate's kilos, are ours, not a custom of Jaén's
-groves). When the crew walks on to the next tree the cart rolls on with them: the next player's turn. The
-basket and the sieve on the near earth are El Salto's canasta and criba. Left alone for 12 seconds, an unseen
-picker beats the tree with his pole and tips the net, and his crate goes off along the row with no colour:
-the toy plays itself.
+laid on its heap: it drops in on the first crate, and flies over from the crate it lay on when a fuller one
+comes (invented: the sprig, and chalking a crate's kilos, are ours, not a custom of Jaén's groves). When the
+crew walks on to the next tree the mule walks the cart on with them, and the new tree stirs: the next
+player's turn; a shake or a touch while the crate is chalked or the crew walks makes the next tree theirs as
+soon as it comes. Left alone for 12 seconds, an unseen picker beats the tree gently with his pole and tips
+the net, and his crate goes off along the row with no colour: the toy plays itself. A player who takes the
+tree from him takes the net with what is on it, never his crate; a pole beaten faster than a man swings it
+knocks less, so one tap brings down a handful and only a shake and a tip pick a tree clean
+(`tests/scores.rs`).

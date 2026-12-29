@@ -5,7 +5,7 @@
 //! pressed heavier on the shadow side, and a little different on every sheet. Here a figure's ink is laid
 //! as its shape a line wider, twice (the second pushed toward the lower right), under its paint, which is
 //! how a traced line over gouache on the back looks from the front; the paint is flat, a few numbered
-//! colours a figure, its light and shade painted as hard-edged shapes of their own. A shadow on the
+//! colours a figure, its light and shade painted as hard-edged shapes of their own (`fill`, `trace`; the tree in `crown.rs`). A shadow on the
 //! ground is a cel of its own, painted in the earth's shade. A new set of cels for every frame of film;
 //! the painted background behind them is the camera's (`camera.wgsl`); the crates and the cart are in
 //! `cart.rs`.
