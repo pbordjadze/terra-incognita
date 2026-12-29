@@ -1,4 +1,4 @@
-{"_": "The demo (toy-kit info.rs): tapped, its ghost finger sets a stone on a point and then taps the reader's bowl to pass; a tap closes it.",
+{"_": "The demo (toy-kit info.rs): tapped, its ghost finger sets a stone on a point and then taps the other player's lid to pass; a tap closes it.",
  "size": [1179, 2556], "ppp": 3, "seconds": 8, "fps": 20,
  "events": [{"t": 1.0, "show": "demo"}, {"t": 7.0, "tap": "board", "inert": true}],
  "shots": [{"t": 0.9, "name": "mark"}, {"t": 2.0, "name": "ghost"}, {"t": 5.0, "name": "answer"}, {"t": 7.6, "name": "closed"}]}
