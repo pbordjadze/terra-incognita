@@ -312,6 +312,20 @@ impl Voice {
     }
 }
 
+/// The whole mix's level (about -19 LUFS over a game; the knocks' peaks are rounded by `soft`).
+const GAIN: f32 = 0.6;
+
+/// A soft knee over the top: unchanged below 0.5, rounded toward 0.95 above, never past it.
+fn soft(x: f32) -> f32 {
+    let a = x.abs();
+    if a <= 0.5 {
+        x
+    } else {
+        let over = a - 0.5;
+        x.signum() * (0.5 + 0.45 * over / (0.45 + over))
+    }
+}
+
 impl Synth for Voice {
     fn render(&mut self, out: &mut [f32], channels: usize, rate: f64) {
         let sr = rate as f32;
@@ -322,7 +336,7 @@ impl Synth for Voice {
             // one track for both ears, as the print had: mono, then a breath of width put back
             let m = self.track.tick((l + r) * 0.5, sr);
             let side = (l - r) * 0.3;
-            let (a, b) = (m + side, m - side);
+            let (a, b) = (soft((m + side) * GAIN), soft((m - side) * GAIN));
             if ch == 1 {
                 f[0] = a.clamp(-1.0, 1.0);
             } else {
