@@ -101,7 +101,7 @@ Fixed:
   and away to the right as the flag it was (the cut banner, the plain sheet, the sandal), its foot
   flapping in the wind, at its own size; no capsule is drawn.
 - **Flags bolder:** white water's banner a fifth bigger (2.8), clean water's sheet a fifth smaller (0.6),
-  so the big one is plainly about five times the small one's area.
+  so the big one is nearly five times as tall as the small one.
 - **The glint** is about twice the size, with a cartoon twinkle's short diagonals, and lasts across a
   wider stretch of the crest's pass by the boat.
 - **The cliff's seams** lie level (the rock's bedding), short and sparse, only near the sunlit edge.
