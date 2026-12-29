@@ -226,7 +226,7 @@ impl Toy for Nardi {
             points: [0; 2],
             rules,
             sound: sound::Sound::default(),
-            rng: 0x6E61_7264_6931_7a1d,
+            rng: 0x6e61_7264_6931_7a1d,
             t: 0.0,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
@@ -370,16 +370,16 @@ impl Toy for Nardi {
             "Nardi as Tbilisi plays it. Throw, and move a checker by each die; a double moves four times.",
             "Hit a lone checker to the bar; it must come back in before anything moves. Bring all fifteen home, then bear them off.",
             "The rules are above. The cups are how hard the toy plays.",
-            "Flick the dice. Slide a checker to a marked point. Touch the far side to play a friend.",
+            "Flick the dice. Slide a checker to a marked point. A friend sits across by touching the far dice or checkers.",
         ]))
     }
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "the tavern signboards",
+            name: "Tavern signs",
             maker: "Niko Pirosmani",
             place: "Tbilisi",
-            year: 1912,
+            year: 1901,
         })
     }
 

@@ -430,7 +430,7 @@ impl Synth for Voice {
         let rate = (rate as f32).max(8000.0);
         self.rate = rate;
         if let Ok(mut s) = self.shared.try_lock() {
-            self.pending.extend(s.hits.drain(..));
+            self.pending.append(&mut s.hits);
             self.drone = s.drone;
             self.slide = s.slide;
         }
