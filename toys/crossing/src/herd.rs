@@ -13,6 +13,9 @@
 use std::f64::consts::PI;
 
 mod crocs;
+mod follow;
+pub use follow::lip_for;
+use follow::{behind_of, heading};
 mod water;
 
 /// The far bank's foot, at the water (z), and its lip at the top of the cut.
@@ -121,6 +124,8 @@ pub struct Beast {
     pub leap: bool,
     /// the painted mark on a person's animal, 0 to 1, fading in and out
     pub rim: f64,
+    /// what is left of the keeper's correction to where it is (m, x and z), eased in over a moment
+    pub nudge: [f64; 2],
 }
 
 impl Beast {
@@ -147,6 +152,7 @@ impl Beast {
             dur: 1.0,
             leap: false,
             rim: 0.0,
+            nudge: [0.0; 2],
         }
     }
 
@@ -180,6 +186,10 @@ pub struct Croc {
     pub len: f64,
     pub show: f64,
     pub wander: f64,
+    /// how far it has turned its head toward the lane, where someone is pushing on (0 to 1)
+    pub look: f64,
+    /// where the keeper's crocodile is (x, z, face), for a phone that follows the keeper's world
+    pub seen: Option<[f64; 3]>,
 }
 
 /// Something the drawing and the sound show once.
@@ -252,6 +262,12 @@ pub struct Herd {
     pub since: f64,
     pub crossings: u32,
     pub events: Vec<Event>,
+    /// this phone follows the keeper's herd (`world.rs`): its own animals and crocodiles don't decide
+    /// anything (who jumps, who is taken, who arrives); the keeper's world says
+    pub follow: bool,
+    /// how hard the reader is pushing on at the lip (0 to 1, eased): the animals behind press after, the
+    /// dust goes up, the nearest crocodile turns its head
+    pub surge: f64,
     rng: Rng,
     last_take: f64,
     /// neighbours by cell (2 m), rebuilt each step
@@ -310,6 +326,8 @@ impl Herd {
             since: 0.0,
             crossings: 0,
             events: Vec::with_capacity(64),
+            follow: false,
+            surge: 0.0,
             rng,
             last_take: -60.0,
             grid: vec![Vec::new(); GX * GZ],
@@ -383,12 +401,19 @@ impl Herd {
         self.since += dt;
         self.excite *= (-dt / 3.5).exp();
         self.rebuild_grid();
+        let press = self.pushing_at(dt);
         for i in 0..self.b.len() {
-            self.step(i, dt);
+            self.step(i, dt, press);
         }
         self.separate(dt);
-        self.crocs_run(dt);
-        self.arrive(dt);
+        self.nudged(dt);
+        if self.follow {
+            self.crocs_follow(dt);
+        } else {
+            self.crocs_run(dt);
+            self.arrive(dt);
+        }
+        self.crocs_look(dt);
         self.phase(dt);
         self.voices(dt);
         self.pass_me_on();
@@ -407,11 +432,11 @@ impl Herd {
         }
     }
 
-    fn step(&mut self, i: usize, dt: f64) {
+    fn step(&mut self, i: usize, dt: f64, press: Option<[f64; 2]>) {
         let s = self.b[i].state;
         self.b[i].t += dt;
         match s {
-            State::Plain => self.plain(i, dt),
+            State::Plain => self.plain(i, dt, press),
             State::Down => self.down(i, dt),
             State::Swim => self.swim(i, dt),
             State::Climb => self.climb(i, dt),
@@ -466,13 +491,17 @@ impl Herd {
         }
     }
 
-    fn plain(&mut self, i: usize, dt: f64) {
+    fn plain(&mut self, i: usize, dt: f64, pushing: Option<[f64; 2]>) {
         let press = self.press(i);
         let social = if self.on[FOLLOW] { self.excite } else { 0.0 };
         let crossing = self.crossing;
         let r1 = self.rng.s();
         let r2 = self.rng.f();
+        let surge = self.surge;
+        let follow = self.follow;
         let a = &mut self.b[i];
+        // the ones just behind the reader's, pushing on, press after it
+        let behind = pushing.map_or(0.0, |p| surge * behind_of(a, p));
         let at_lip = a.z < Z_LIP + 1.4;
         let near = (-((a.x - GULLY).abs() - GULLY_W).max(0.0) / 4.0).exp();
         // the nerve: the press behind, the jumping near, a finger
@@ -481,36 +510,24 @@ impl Herd {
         } else if !crossing {
             a.nerve = a.nerve.min(0.6);
         }
-        // where it heads: on toward the lip, and along it to the gully while the herd is going
-        let toward = if a.hold || crossing {
-            1.6
-        } else {
-            0.45 * a.bold
-        };
-        let mut want_z = -(a.z - (Z_LIP + 0.35)).clamp(0.0, 1.0) * toward;
-        if a.z > Z_LIP + 10.0 {
-            want_z = -1.3;
-        }
-        if a.nerve < 0.0 {
-            // shied back: it steps away from the edge a while
-            want_z = 0.6;
-        }
-        let funnel = if crossing || a.hold { 0.9 } else { 0.0 };
-        let mut want_x = (GULLY - a.x).clamp(-1.0, 1.0) * funnel * near.max(0.25) + 0.25 * r1;
-        if a.x.abs() > REACH {
-            want_x = -a.x.signum() * 0.5;
-        }
+        let (want_x, want_z) = heading(a, crossing, near, (pushing, behind), r1, dt);
+        let lip = lip_for(a);
         a.vx += (want_x - a.vx) * (dt * 2.0).min(1.0);
         a.vz += (want_z - a.vz) * (dt * 2.0).min(1.0);
         a.x += a.vx * dt;
-        a.z = (a.z + a.vz * dt).max(Z_LIP + 0.3);
+        a.z = (a.z + a.vz * dt).max(lip);
         a.y = far_ground(a.x, a.z);
         // a calm beast standing still grazes
-        let calm = a.speed() < 0.2 && !crossing && !a.hold;
+        let calm = a.speed() < 0.2 && !crossing && !a.hold && behind < 0.05;
         let g = if calm && r2 < 0.5 { 1.0 } else { 0.0 };
         a.head += (g - a.head) * (dt * 0.7).min(1.0);
         // a stranger's animal goes when its own phone says it went (world.rs)
-        let free = !matches!(a.who, Who::Seat(_));
+        // and on a phone following the keeper's world, the herd's own go when the keeper's do
+        let free = match a.who {
+            Who::Seat(_) => false,
+            Who::Wild => !follow,
+            Who::Me => true,
+        };
         if free && at_lip && a.nerve >= 1.0 && (a.x - GULLY).abs() < 4.5 && self.room(i) {
             self.go_down(i);
         }
@@ -522,7 +539,7 @@ impl Herd {
         !self
             .b
             .iter()
-            .any(|o| o.state == State::Down && o.t < 1.1 && (o.x - x).abs() < 1.8)
+            .any(|o| o.state == State::Down && o.t < 1.3 && (o.x - x).abs() < 2.4)
     }
 
     pub fn go_down(&mut self, i: usize) {
@@ -600,7 +617,7 @@ impl Herd {
         if self.excite < 0.12 && self.since > 3.0 {
             self.crossing = false;
             self.since = 0.0;
-        } else if self.rng.f() < dt * fright {
+        } else if !self.follow && self.rng.f() < dt * fright {
             self.spook();
         }
     }
@@ -657,7 +674,22 @@ impl Herd {
             return;
         }
         let ok = |a: &Beast| a.state == State::Plain && a.who == Who::Wild && a.kind == Kind::Gnu;
-        if let Some(n) = self.nearest(GULLY + 2.0, Z_LIP + 1.0, ok) {
+        // one of the few nearest the slide, not always the nearest: two in a shared world passing on at
+        // once seldom pick the same one
+        let mut near: Vec<(f64, usize)> = (0..self.b.len())
+            .filter(|&j| ok(&self.b[j]))
+            .map(|j| {
+                (
+                    (self.b[j].x - GULLY - 2.0).hypot(self.b[j].z - Z_LIP - 1.0),
+                    j,
+                )
+            })
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.truncate(8);
+        let pick =
+            (!near.is_empty()).then(|| near[(self.rng.bits() % near.len() as u64) as usize].1);
+        if let Some(n) = pick {
             self.b[me].who = Who::Wild;
             self.b[me].hold = false;
             self.b[me].rim = 0.0;

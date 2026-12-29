@@ -51,7 +51,14 @@ impl Herd {
             c.z = (c.z + dz / d * sp * dt).clamp(Z_NEAR + 1.0, Z_FOOT - 1.0);
             if sp > 0.05 {
                 // it lies along the stream, turning only a little toward what it's after
-                let along = if dx < 0.0 { PI } else { 0.0 };
+                // and turns about only for something well off one way, never for its own small drifting to
+                // and fro (it lets the stream take it back), so it never spins on the spot
+                let lies = if c.face.cos() < 0.0 { PI } else { 0.0 };
+                let along = match dx {
+                    d if d < -3.0 => PI,
+                    d if d > 3.0 => 0.0,
+                    _ => lies,
+                };
                 let want = along + (wrap(dz.atan2(dx) - along)).clamp(-0.45, 0.45);
                 c.face += wrap(want - c.face) * (dt * 1.5).min(1.0);
             }
@@ -103,6 +110,8 @@ impl Croc {
             len,
             show,
             wander,
+            look: 0.0,
+            seen: None,
         }
     }
 }
