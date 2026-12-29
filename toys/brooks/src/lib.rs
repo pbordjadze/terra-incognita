@@ -77,7 +77,8 @@ pub struct Brooks {
     away: Option<painter::Away>,
     /// the picture's half floats, when the painter isn't filling them
     out: Option<Vec<u16>>,
-    /// the next row of the painter's last frame to send to the GPU
+    /// the next row of the painter's last frame to send to the GPU (the painter is off-thread, not on wasm)
+    #[cfg(not(target_arch = "wasm32"))]
     band: Option<usize>,
     painted: usize,
     falls: Falls,
@@ -228,6 +229,7 @@ impl Toy for Brooks {
             #[cfg(not(target_arch = "wasm32"))]
             away: Some(painter::Away::start(Studio::new())),
             out: Some(vec![0; NX * NY * 4]),
+            #[cfg(not(target_arch = "wasm32"))]
             band: None,
             painted: 0,
             falls: Falls::new(),
