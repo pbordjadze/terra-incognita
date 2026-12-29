@@ -221,7 +221,8 @@ impl Dragonboats {
             1.0 - (-dt * 2.5).exp()
         };
         self.cam += (goal - self.cam) * k;
-        if !self.cam.is_finite() {
+        // back to the line after a race: a cut, not a sweep past the whole course (which flickers)
+        if !self.cam.is_finite() || (goal - self.cam).abs() > 25.0 {
             self.cam = goal;
         }
     }
