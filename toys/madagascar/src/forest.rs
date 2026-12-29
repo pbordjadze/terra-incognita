@@ -218,7 +218,7 @@ pub fn clump(p: &mut Painter, v: &View, c: [f32; 3], r: f32, seed: u32) {
         return;
     }
     let soft = v.k;
-    if rp > 0.3 * v.w {
+    if rp > 0.16 * v.w {
         // a near tree's crown is above the picture: only its lowest leaves hang into it
         fringe(p, v, c, r, seed);
         return;
@@ -269,11 +269,11 @@ pub fn clump(p: &mut Painter, v: &View, c: [f32; 3], r: f32, seed: u32) {
 /// The underside of a crown too near to see whole: sprays hanging from along its lower edge.
 fn fringe(p: &mut Painter, v: &View, c: [f32; 3], r: f32, seed: u32) {
     let s = v.scale(c[2]);
-    for i in 0..24u32 {
+    for i in 0..12u32 {
         let x = c[0] + (hash(seed * 83 + i) - 0.5) * 1.8 * r;
         let y = c[1] - 0.6 * r * (1.0 - 0.7 * hash(seed * 89 + i));
         let at = v.project([x, y, c[2]]);
-        let len = (0.45 + 0.45 * hash(seed * 97 + i)) * s;
+        let len = (0.35 + 0.35 * hash(seed * 97 + i)) * s;
         if at[1] + len < 0.0 || at[0] < -len || at[0] > v.w + len {
             continue;
         }

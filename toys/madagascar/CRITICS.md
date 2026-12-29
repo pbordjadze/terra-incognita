@@ -63,5 +63,5 @@ leaflets, the far ones stand whole against the sky; the far wall is lower and fu
 prints darker, as a blue-sensitive plate would. (5) A tap now sends the one nearest it at once (waiting
 its turn, it goes now; settled, it leads; while the troop is under way, it crosses alone); the demo says
 "Tap near one and it goes now, leading." The museum's Berenty line no longer mentions a guide. The comb's
-notes ring a third as long, the disc's hum and the coil's buzz are a third as loud and the landings' thud
+notes ring about a seventh as long, the disc's hum and the coil's buzz are a third as loud and the landings' thud
 is louder, so each landing is its own note.

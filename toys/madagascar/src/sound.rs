@@ -152,7 +152,7 @@ impl Voice {
             }
             // higher teeth are shorter and die sooner
             // (short enough that each landing is heard as its own note, not a wash)
-            let tau = 0.75 * (392.0 / f).sqrt();
+            let tau = 0.32 * (392.0 / f).sqrt();
             t.amp[0] *= 1.0 - 1.0 / (tau * sr);
             t.amp[1] *= 1.0 - 1.0 / (0.12 * sr);
             let (gl, gr) = pan(t.pan * 0.7);
