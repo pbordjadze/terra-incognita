@@ -23,7 +23,7 @@ so only what the maker changed after each is recorded here, from the commits.
 
 Verdict: a pink dusk band over a teal sea, the sky full of birds, motion in the first second; penguins come
 up the sand in small groups, nearer and larger as night falls; calm and lovely. Ship: no: fly-like birds and
-birds that look dead would make Paul add a caveat. Weakest: at phone size the shearwaters look like flies;
+birds that look dead would make the owner add a caveat. Weakest: at phone size the shearwaters look like flies;
 the lamps' coloured fringes blur at that scale and read as smears, not lit card; landed shearwaters lie flat
 on the sand and grass and look dead (clearest in still-dusk centre); the lamp-and-stencil idea shows only in
 those fringes, so most reads as a gradient illustration, not a light play. Fixes ranked: (1) near birds

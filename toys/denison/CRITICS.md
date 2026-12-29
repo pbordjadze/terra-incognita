@@ -43,7 +43,7 @@ the farther man walks higher up the board.
 ## Round 3 (maker's reading) and the call
 
 Round 2's weakest thing was polish, and so is round 3's (the drift's look). Called done after this round, by the
-loop's rule (two rounds running of only polish). Left open for Paul and a fresh critic: whether the white card
+loop's rule (two rounds running of only polish). Left open for the owner and a fresh critic: whether the white card
 men read as the expedition's men or as spacemen; whether the cotton reads as blowing snow at phone scale; the
 wind machine and pit piano by ear.
 

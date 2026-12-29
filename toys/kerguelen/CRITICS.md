@@ -5,7 +5,7 @@ by the check) and the earlier verdicts, answers in the shape of the company's cr
 
 No fresh critic could be spawned in this builder's session (it has no tool to start a helper), so each
 round below is the maker judging the evidence against the critic brief, from the stills and contact sheets
-only; the rounds are marked so. The thread or Paul's look should treat them as weaker than a fresh critic.
+only; the rounds are marked so. The thread or the owner's look should treat them as weaker than a fresh critic.
 
 ## Round 1 · 2026-12-03 11:10 ET · build 0ea4f9f7 · critic: the maker (no fresh critic available)
 First: a blue sea with an ochre island at the top and a fat green-and-yellow plume curling down from it, a
@@ -35,8 +35,8 @@ stays round for a while before the eddies take it, reading as a target rather th
 taken this round: it is polish (two rounds of real change came before), and it shows the real thing (slow
 water between fronts). The sound's glass drone was turned down by half and the tape's saturation eased,
 from its spectrogram: the steady 392 Hz loop sat over everything. | Couldn't judge: the sound by ear; the
-dissolve on a phone. | Ship: yes, for Paul's look.
-Maker's answer: declined (polish). · Conductor: done after three rounds. Left for Paul: a fresh critic's eye
+dissolve on a phone. | Ship: yes, for the owner's look.
+Maker's answer: declined (polish). · Conductor: done after three rounds. Left for the owner: a fresh critic's eye
 (none could be spawned here), the sound by ear, and whether six drawings a second feels alive on a phone.
 
 ## Round 4 · 2026-12-03 13:10 ET · build 8da3584a · critic: a fresh critic (via the conductor)

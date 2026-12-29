@@ -74,7 +74,7 @@ fn cowrie(px: vec2<f32>, sh: vec4<f32>, age: f32) -> vec2<f32> {
   // the dome's height and its tilt toward the lamp (over the middle of the paper)
   let z = sqrt(max(1.0 - e * e, 0.0));
   let to_lamp = normalize(s.size * 0.5 - sh.xy + vec2<f32>(0.0, -0.4 * s.size.y));
-  let lit = dot(normalize(vec2<f32>(q.x, q.y / 0.64)), to_lamp) * (1.0 - z);
+  let lit = dot(normalize(vec2<f32>(q.x, q.y / 0.64) + vec2<f32>(1e-4, 0.0)), to_lamp) * (1.0 - z);
   // a pale, glossy back under the lamp, darker as it curves down to the water
   // (each shell its own: some paler, some a little more honey-dark, as cowries are)
   let tone = 0.86 + 0.14 * hash(vec2<f32>(sh.z * 3.1, 1.7));
