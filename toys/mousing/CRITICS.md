@@ -52,3 +52,6 @@ verdicts before it. Under each verdict, what the maker changed.
   tap still steps, which is found by touching). The fox from above is still a fox from above: a dive
   reads by its tail, the strike and the red loop, not by its head. The study's success rates aren't
   dice: the line's advantage is the shade and a longer reach, so the player feels it rather than rolls it.
+- **Gates:** chaos (seeds 1–3, 30 s) ok, frames 0.02 ms 1 in 100, heap under 2.2 MB; flashes ok (at most
+  1.0 a second over a quarter of the view, limit 3); play-all 5 of 5; lint's Python, shell, silenced,
+  switches and ratchet steps and clippy on the crate clean.
