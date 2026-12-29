@@ -22,6 +22,10 @@
 //! first run's `open` holds seconds-long stalls (Swell 3.4 s, Huddle 1.8 s, the Earth 0.5 s, Nov 30) that a
 //! second run doesn't; `--slow` shows where.
 //!
+//! `in-gpu` and `in-heap` are what the app holds with each toy open, a few seconds played, over the Earth's alone:
+//! the toy's own memory, which on an older iPhone (3 GB, the iPhone XR) counts against the app's limit with the
+//! Earth's.
+//!
 //! A long session (`--laps 2` or more): the tour again and again. `gpu` and `heap` are what the app holds after
 //! leaving each toy, against the Earth's before the first (the GPU's live buffers and textures, the Rust
 //! heap's live bytes); a toy left is let go, so what a lap leaves behind it is a leak, and the run fails when
@@ -178,7 +182,7 @@ impl Run {
 
     /// A touch on `id`'s light, the toy played for `seconds` and left by the Earth mark, its card put away:
     /// the worst opening frame, the inside's frames, the worst leaving frame. None: it never opened.
-    fn visit(&mut self, id: &str, seconds: f64) -> Option<(f64, Parts, f64)> {
+    fn visit(&mut self, id: &str, seconds: f64) -> Option<(f64, Parts, f64, [f64; 2])> {
         let mut opening = Parts::default();
         // a card left up (the Earth's turn above taps a light, and an update's new light beckons) would keep
         // the passage from raising this toy's: put away first, outside the timing
@@ -199,6 +203,8 @@ impl Run {
         self.idle(1.0, &mut opening);
         let mut inside = Parts::default();
         self.play(seconds, &mut inside);
+        // (what the app holds with the toy open: the Earth's, Terra's, and the toy's own)
+        let open = memory(&self.host.ctx.gpu);
         let mut leaving = Parts::default();
         if let Some(at) = self.anchor("earth") {
             self.tap(at, &mut leaving);
@@ -207,7 +213,7 @@ impl Run {
         // the toy's card stays up over the Earth: swiped away, as a reader would, before the next
         self.card_away(&mut leaving);
         self.idle(1.5, &mut leaving);
-        Some((opening.worst(), inside, leaving.worst()))
+        Some((opening.worst(), inside, leaving.worst(), open))
     }
 
     fn idle(&mut self, seconds: f64, into: &mut Parts) {
@@ -283,14 +289,14 @@ fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> ([f64; 2], Vec<&'static str>)
         if a.slow {
             println!("  {} at {:.2} s:", door.id, run.t);
         }
-        let Some((open, inside, leave)) = run.visit(door.id, a.seconds) else {
+        let Some((open, inside, leave, held)) = run.visit(door.id, a.seconds) else {
             println!("{:<12} never opened", door.id);
             never.push(door.id);
             continue;
         };
         let m = memory(&run.host.ctx.gpu);
         println!(
-            "{:<12} {open:7.1} {:7.1} {:7.1} {:7.1} {:7.1} {leave:7.1} {:+7.1} {:+7.1}",
+            "{:<12} {open:7.1} {:7.1} {:7.1} {:7.1} {:7.1} {leave:7.1} {:+7.1} {:+7.1} {:+7.1} {:+7.1}",
             door.id,
             pct(&inside.cpu, 0.99),
             pct(&inside.draw(), 0.5),
@@ -298,6 +304,8 @@ fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> ([f64; 2], Vec<&'static str>)
             inside.worst(),
             m[0] - base[0],
             m[1] - base[1],
+            held[0] - base[0],
+            held[1] - base[1],
         );
     }
     (memory(&run.host.ctx.gpu), never)
@@ -343,8 +351,8 @@ fn main() -> anyhow::Result<()> {
     run.play(a.seconds, &mut earth);
     let base = memory(&gpu);
     println!(
-        "{:<12} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7}  ms; MB held after leaving (GPU, heap) against the Earth's {:.0}, {:.0}",
-        "", "open", "cpu", "draw", "draw99", "worst", "leave", "gpu", "heap", base[0], base[1]
+        "{:<12} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7}  ms; MB held after leaving (gpu, heap) and with it open (in-gpu, in-heap) against the Earth's {:.0}, {:.0}",
+        "", "open", "cpu", "draw", "draw99", "worst", "leave", "gpu", "heap", "in-gpu", "in-heap", base[0], base[1]
     );
     println!(
         "{:<12} {:7.1} {:7.1} {:7.1} {:7.1} {:7.1}",
