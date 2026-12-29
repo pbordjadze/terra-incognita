@@ -66,8 +66,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let th = atan2(pc.y, pc.x);
   let coil = 0.5 + 0.5 * cos(6.2831 * (rr * 2.6 - th / 6.2831));
   var lamp = (0.94 + 0.06 * coil * smoothstep(1.6, 0.2, rr)) * (1.04 - 0.10 * rr * rr / 4.0);
-  // each spark flashes and fades in the moment its picture is in the window
-  lamp = lamp * (1.0 - 0.07 * m * smoothstep(0.0, 0.06, since));
+  // each picture is lit by its own spark: bright as it strikes, falling off before the next
+  lamp = lamp * (1.0 + m * (0.16 * exp(-since / 0.022) - 0.06));
   // the image's silver, warm black, lit by the discharge's faint violet-rose
   let dark = vec3<f32>(0.035, 0.027, 0.030);
   let light = vec3<f32>(0.97, 0.92, 0.98);

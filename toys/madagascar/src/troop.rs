@@ -20,7 +20,7 @@ pub const ARMS: usize = 1;
 pub const CLIMB: usize = 2;
 
 /// Each sifaka's crossing line, metres from the camera: its own two trunks stand at this depth.
-pub const LANES: [f32; 5] = [2.1, 2.9, 3.9, 5.3, 7.2];
+pub const LANES: [f32; 5] = [2.4, 3.4, 4.3, 5.2, 6.3];
 pub const N: usize = 5;
 /// The pelvis's height over the ground, crouched and stretched (metres, at size 1).
 pub const CROUCH: f32 = 0.14;
@@ -44,14 +44,14 @@ pub fn lane_trunk(lane: usize, side: usize) -> Trunk {
     let s = if side == 0 { -1.0 } else { 1.0 };
     // each lane's trunks at their own place across the picture, so the forest is not a wall of pillars
     let k = if side == 0 {
-        [0.39, 0.29, 0.38, 0.25, 0.33][l]
+        [0.38, 0.24, 0.30, 0.14, 0.08][l]
     } else {
-        [0.36, 0.43, 0.27, 0.39, 0.30][l]
+        [0.40, 0.24, 0.12, 0.31, 0.18][l]
     };
     Trunk {
         x: s * k * z,
         z: z + 0.15,
-        r: 0.058 + 0.022 * l as f32 + if side == 0 { 0.01 } else { 0.0 },
+        r: [0.12, 0.10, 0.15, 0.13, 0.18][l] + if side == 0 { 0.02 } else { 0.0 },
         lean: s * [0.03, -0.02, 0.05, 0.0, 0.04][l],
     }
 }
@@ -116,7 +116,7 @@ pub struct Sifaka {
 impl Sifaka {
     fn new(lane: usize, side: usize, h: f32, size: f32) -> Sifaka {
         let tr = lane_trunk(lane, side);
-        let p = [tr.x, h, tr.z - 0.18];
+        let p = [tr.x, h, tr.z - tr.r - 0.06];
         Sifaka {
             pos: p,
             from: p,
@@ -239,7 +239,7 @@ impl Troop {
             on: [true; 3],
             goal: 0,
             calm: 0.0,
-            rest: 3.0,
+            rest: 0.6,
             danger: None,
             since_danger: 99.0,
             heard: Heard::default(),
@@ -259,7 +259,7 @@ impl Troop {
 
     /// The opening: a crossing already half done, the leader out on the sand mid-bound.
     pub fn open(&mut self) {
-        self.cross(1, 2);
+        self.cross(1, 0);
         // run it on a little, so the first picture already has one in the air and one coming down
         for _ in 0..(2.1 / 0.02) as usize {
             self.step(0.02);
@@ -321,8 +321,8 @@ impl Troop {
                 let fast = if flee { 1.25 } else { 1.0 };
                 let wobble = if arms { 1.0 } else { 0.8 };
                 (
-                    (1.55 + 0.35 * r[1]) * fast * wobble,
-                    0.50 + 0.05 * r[2],
+                    (1.0 + 0.3 * r[1]) * fast * wobble,
+                    0.44 + 0.05 * r[2],
                     0.30 * fast * wobble,
                     Kind::Bound,
                 )
@@ -346,7 +346,7 @@ impl Troop {
             0.9 + 0.7 * r[4]
         };
         a.push(Move {
-            to: [to.x, h, to.z - 0.18],
+            to: [to.x, h, to.z - to.r - 0.06],
             kind: Kind::Up,
             dur: 0.50 + 0.08 * r[5],
             apex: 0.35,
@@ -367,7 +367,7 @@ impl Troop {
                 continue;
             }
             self.plan_cross(k, side, wait, false);
-            wait += 1.2 + 0.9 * self.rand();
+            wait += 0.5 + 0.5 * self.rand();
         }
         self.calm = 0.0;
     }
@@ -509,8 +509,13 @@ impl Troop {
                 self.come_down();
             }
             if self.calm > self.rest && self.since_danger > 5.0 {
-                let first = (self.rand() * N as f32) as usize;
-                self.rest = 2.0 + 2.5 * self.rand();
+                // the nearest leads one crossing in two, so the hop's rhythm is often close to us
+                let first = if self.rand() < 0.5 {
+                    0
+                } else {
+                    (self.rand() * N as f32) as usize
+                };
+                self.rest = 0.3 + 0.5 * self.rand();
                 self.cross(1 - self.majority(), first.min(N - 1));
             }
         } else {
@@ -668,17 +673,38 @@ mod tests {
             let mut t = Troop::new();
             t.rest = 1e9;
             t.on[LEGS] = legs;
-            t.cross(1, 4);
-            let mut s = 0.0;
-            while t.s[4].kind != Kind::Cling || t.s[4].side != 1 || t.s[4].busy() {
+            t.cross(1, 3);
+            // the time spent out on the sand, between leaving the trunk and leaping onto the next
+            let (mut s, mut all) = (0.0, 0.0);
+            while t.s[3].kind != Kind::Cling || t.s[3].side != 1 || t.s[3].busy() {
                 t.step(0.02);
-                s += 0.02;
-                if s > 60.0 {
+                all += 0.02;
+                if matches!(t.s[3].kind, Kind::Bound | Kind::Shuffle) {
+                    s += 0.02;
+                }
+                if all > 60.0 {
                     break;
                 }
             }
             s
         };
         assert!(time(false) > time(true) * 1.5);
+    }
+
+    #[test]
+    fn the_sand_is_never_empty_long() {
+        let mut t = Troop::new();
+        t.open();
+        let (mut gap, mut worst) = (0.0f32, 0.0f32);
+        for _ in 0..(60.0 / 0.02) as usize {
+            t.step(0.02);
+            let out =
+                t.s.iter()
+                    .any(|a| matches!(a.kind, Kind::Bound | Kind::Shuffle));
+            gap = if out { 0.0 } else { gap + 0.02 };
+            worst = worst.max(gap);
+        }
+        eprintln!("longest empty: {worst:.2} s");
+        assert!(worst < 2.0, "no one bounded for {worst} s");
     }
 }

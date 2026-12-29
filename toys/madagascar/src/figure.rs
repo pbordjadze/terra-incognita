@@ -8,16 +8,6 @@ use crate::troop::{Kind, Sifaka, CROUCH, STAND};
 use crate::view::View;
 use toy_kit::paint::Painter;
 
-const WHITE: [f32; 4] = [0.95, 0.94, 0.90, 1.0];
-const CREAM: [f32; 4] = [0.86, 0.83, 0.76, 1.0];
-const FLANK: [f32; 4] = [0.62, 0.48, 0.36, 1.0];
-const ARM: [f32; 4] = [0.76, 0.64, 0.52, 1.0];
-const CROWN: [f32; 4] = [0.52, 0.38, 0.27, 1.0];
-const FACE: [f32; 4] = [0.07, 0.06, 0.06, 1.0];
-const EYE: [f32; 4] = [0.85, 0.62, 0.15, 1.0];
-const SOLE: [f32; 4] = [0.30, 0.26, 0.24, 1.0];
-const SHADE_SIDE: [f32; 4] = [0.50, 0.50, 0.58, 0.40];
-
 /// The skeleton, local metres: x to the sifaka's travel side on the screen, y up, the root at (0, 0).
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Bones {
@@ -254,99 +244,5 @@ pub fn shadow(p: &mut Painter, v: &View, s: &Sifaka, b: &Bones) {
     }
     for a in &b.arms {
         p.line(at(a[0]), at(a[2]), r * 0.3, soft, col);
-    }
-}
-
-/// The animal itself.
-pub fn body(p: &mut Painter, v: &View, s: &Sifaka, b: &Bones) {
-    let k = s.size;
-    let sc = v.scale(s.pos[2]) * k;
-    let root = v.project(s.pos);
-    let at = |q: [f32; 2]| [root[0] + q[0] * sc, root[1] - q[1] * sc];
-    let soft = 0.7 * v.k;
-    // fur: every edge a little soft
-    let fur = soft + 0.008 * sc;
-    // the tail, behind
-    for w in b.tail.windows(2) {
-        p.line(at(w[0]), at(w[1]), 0.026 * sc, soft + 0.01 * sc, CREAM);
-    }
-    // the hind legs: thick white thighs, brown-washed shins, black soles
-    for leg in &b.legs {
-        p.line(at(leg[0]), at(leg[1]), 0.052 * sc, fur, WHITE);
-        p.line(at(leg[1]), at(leg[2]), 0.030 * sc, fur, CREAM);
-        p.line(at(leg[2]), at(leg[3]), 0.018 * sc, soft, SOLE);
-    }
-    // the body: brown flanks, a white front
-    // the body: pear-shaped, broad at the haunches, brown on the flanks, the front white
-    p.disc(at(add(b.pelvis, [0.0, 0.03])), 0.098 * sc, fur, FLANK);
-    p.line(at(b.pelvis), at(b.chest), 0.082 * sc, fur, FLANK);
-    p.disc(at(add(b.pelvis, [0.0, 0.04])), 0.080 * sc, fur, WHITE);
-    p.line(
-        at(add(b.pelvis, [0.0, 0.03])),
-        at(b.chest),
-        0.064 * sc,
-        fur + 0.01 * sc,
-        WHITE,
-    );
-    // the shade side (the sun is on our left)
-    p.line(
-        at(add(b.pelvis, [0.05, 0.02])),
-        at(add(b.chest, [0.05, 0.0])),
-        0.03 * sc,
-        0.03 * sc,
-        SHADE_SIDE,
-    );
-    if s.baby {
-        // the infant clinging at its mother's chest, its small face peeping out
-        let c = add(b.chest, [0.0, -0.08]);
-        p.disc(at(c), 0.045 * sc, soft, WHITE);
-        p.disc(at(add(c, [0.0, -0.01])), 0.017 * sc, soft, FACE);
-        p.disc(at(add(c, [0.0, 0.025])), 0.02 * sc, soft, CROWN);
-    }
-    // the arms, brown-washed, with dark hands
-    for arm in &b.arms {
-        p.line(at(arm[0]), at(arm[1]), 0.028 * sc, fur, ARM);
-        p.line(at(arm[1]), at(arm[2]), 0.022 * sc, fur, ARM);
-        let dir = [arm[2][0] - arm[1][0], arm[2][1] - arm[1][1]];
-        let l = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-4);
-        let tip = add(arm[2], [dir[0] / l * 0.022, dir[1] / l * 0.022]);
-        p.line(at(arm[2]), at(tip), 0.009 * sc, soft, SOLE);
-    }
-    head(p, b, s, &at, sc, soft);
-}
-
-fn head<F: Fn([f32; 2]) -> [f32; 2]>(
-    p: &mut Painter,
-    b: &Bones,
-    s: &Sifaka,
-    at: &F,
-    sc: f32,
-    soft: f32,
-) {
-    let h = b.head;
-    let turn = s.look * 0.018;
-    let down = s.down * 0.012;
-    p.disc(at(h), 0.064 * sc, soft + 0.01 * sc, WHITE);
-    // the brown crown
-    p.line(
-        at(add(h, [turn * 0.4 - 0.022, 0.048])),
-        at(add(h, [turn * 0.4 + 0.022, 0.048])),
-        0.012 * sc,
-        soft + 0.008 * sc,
-        CROWN,
-    );
-    // the bare black face, its muzzle
-    let f = add(h, [turn, -0.012 - down]);
-    p.line(
-        at(add(f, [0.0, 0.006])),
-        at(add(f, [0.0, -0.024])),
-        0.020 * sc,
-        soft,
-        FACE,
-    );
-    for e in [-1.0f32, 1.0] {
-        let q = at(add(f, [e * 0.017, 0.010]));
-        p.disc(q, 0.0075 * sc, soft, EYE);
-        p.disc(q, 0.0035 * sc, soft, FACE);
     }
 }

@@ -11,6 +11,7 @@
 //! natural colours (`view.rs`, `figure.rs`, `scene.wgsl`).
 
 pub mod figure;
+pub mod fur;
 pub mod sound;
 pub mod troop;
 pub mod view;
@@ -126,6 +127,7 @@ impl Madagascar {
         );
         let v = self.view;
         let arms = self.troop.on[troop::ARMS];
+        let pic = self.picture.unwrap_or(0) as u32;
         let mut bones = [figure::Bones::default(); N];
         for (b, s) in bones.iter_mut().zip(self.troop.s.iter()) {
             *b = figure::pose(s, arms);
@@ -168,8 +170,16 @@ impl Madagascar {
                 let j = i - 100;
                 let t = lane_trunk(j / 2, j % 2);
                 view::trunk(&mut self.painter, &v, &t, j as u32);
+                let top = [t.x + t.lean * 4.0, 3.9 + 0.3 * (j % 3) as f32, t.z];
+                view::crown(
+                    &mut self.painter,
+                    &v,
+                    top,
+                    2.2 + 0.2 * (j % 4) as f32,
+                    j as u32 + 60,
+                );
             } else {
-                figure::body(&mut self.painter, &v, &self.troop.s[i], &bones[i]);
+                fur::body(&mut self.painter, &v, &self.troop.s[i], &bones[i], pic);
             }
         }
         view::framing(&mut self.painter, &v);

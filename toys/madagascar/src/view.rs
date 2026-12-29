@@ -81,9 +81,9 @@ impl View {
 
 /// The scene's natural colours (straight RGB).
 pub mod ink {
-    pub const BARK: [f32; 4] = [0.36, 0.33, 0.31, 1.0];
-    pub const BARK_LIT: [f32; 4] = [0.55, 0.52, 0.50, 1.0];
-    pub const BARK_DARK: [f32; 4] = [0.18, 0.16, 0.15, 1.0];
+    pub const BARK: [f32; 4] = [0.24, 0.21, 0.19, 1.0];
+    pub const BARK_LIT: [f32; 4] = [0.37, 0.34, 0.32, 1.0];
+    pub const BARK_DARK: [f32; 4] = [0.10, 0.09, 0.08, 1.0];
     pub const LEAF: [f32; 4] = [0.13, 0.20, 0.09, 1.0];
     pub const LEAF_LIT: [f32; 4] = [0.33, 0.45, 0.20, 1.0];
     pub const SHADE: [f32; 4] = [0.20, 0.11, 0.08, 0.58];
@@ -93,12 +93,12 @@ pub mod ink {
 const STANDING: [(f32, f32, f32); 8] = [
     (-0.95, 1.7, 0.16),
     (1.05, 2.1, 0.12),
-    (-5.6, 12.5, 0.34),
-    (6.3, 13.5, 0.38),
-    (-9.5, 11.0, 0.42),
-    (10.5, 10.5, 0.40),
-    (2.9, 17.0, 0.30),
-    (-2.6, 19.5, 0.28),
+    (-4.9, 12.5, 0.46),
+    (7.1, 14.5, 0.52),
+    (-9.8, 10.0, 0.55),
+    (9.6, 9.5, 0.48),
+    (3.4, 18.0, 0.40),
+    (-1.4, 21.5, 0.36),
 ];
 
 fn hash(i: u32) -> f32 {
@@ -109,103 +109,130 @@ fn hash(i: u32) -> f32 {
     (x & 0xFFFF) as f32 / 65535.0
 }
 
-/// One tamarind: a short thick trunk, dark and rough, flared at its foot and lit on its left by the low
-/// sun, parting at three or four metres into limbs that climb out of the picture.
+/// One tamarind: a short, thick, crooked trunk, dark and rough, buttressed at its foot and lit on its left
+/// by the low sun, parting at three or four metres into heavy limbs that climb out of the picture.
 pub fn trunk(p: &mut Painter, v: &View, t: &Trunk, seed: u32) {
     let s = v.scale(t.z);
     let r = t.r * s;
     let soft = 0.8 * v.k;
-    let fork = 3.0 + 1.5 * hash(seed * 3 + 1);
-    let base = v.project([t.x, 0.0, t.z]);
-    let mid = v.project([t.x + t.lean * fork, fork, t.z]);
-    // the foot's flare and roots
-    p.disc(
-        [base[0], base[1] - r * 0.4],
-        r * 1.6,
-        soft + r * 0.2,
-        ink::BARK,
-    );
-    for (i, d) in [-1.0f32, 1.0].iter().enumerate() {
-        let a = [
-            base[0] + d * r * (2.0 + hash(seed + i as u32)),
-            base[1] + r * 0.15,
-        ];
+    let fork = 2.6 + 1.6 * hash(seed * 3 + 1);
+    // a crooked line from the foot to the fork: three bends of its own
+    let mut spine = [[0.0f32; 2]; 4];
+    let mut wide = [0.0f32; 4];
+    for (i, q) in spine.iter_mut().enumerate() {
+        let a = i as f32 / 3.0;
+        let y = fork * a;
+        let kink = if i == 0 {
+            0.0
+        } else {
+            (hash(seed * 19 + i as u32) - 0.5) * 0.7 * t.r
+        };
+        *q = v.project([t.x + t.lean * y + kink, y, t.z]);
+        wide[i] = r * (1.25 - 0.35 * a) * (0.92 + 0.16 * hash(seed * 23 + i as u32));
+    }
+    buttresses(p, v, t, seed, spine[0], r, soft);
+    // the body, then its light and its dark side, each one stroke from foot to fork (no rings)
+    for i in 0..3 {
         p.line(
-            [base[0], base[1] - r],
-            a,
-            r * 0.35,
-            soft + r * 0.2,
+            spine[i],
+            spine[i + 1],
+            wide[i].max(wide[i + 1]),
+            soft,
             ink::BARK,
         );
     }
-    // the trunk, tapering a little to the fork
-    let steps = 4;
-    for i in 0..steps {
-        let a = i as f32 / steps as f32;
-        let b = (i + 1) as f32 / steps as f32;
-        let pa = [
-            base[0] + (mid[0] - base[0]) * a,
-            base[1] + (mid[1] - base[1]) * a,
-        ];
-        let pb = [
-            base[0] + (mid[0] - base[0]) * b,
-            base[1] + (mid[1] - base[1]) * b,
-        ];
-        let ri = r * (1.15 - 0.3 * a);
-        p.line(pa, pb, ri, soft, ink::BARK);
+    for (off, w, col) in [
+        (-0.52f32, 0.36f32, ink::BARK_LIT),
+        (0.55, 0.34, ink::BARK_DARK),
+    ] {
+        for i in 0..3 {
+            let pa = [spine[i][0] + off * wide[i], spine[i][1]];
+            let pb = [spine[i + 1][0] + off * wide[i + 1], spine[i + 1][1]];
+            p.line(pa, pb, w * wide[i], wide[i] * 0.35 + soft, col);
+        }
+    }
+    // the bark's furrows: long dark cracks running the trunk's length
+    let n = 2 + (r / (10.0 * v.k)).min(5.0) as u32;
+    for i in 0..n {
+        let u = (hash(seed * 97 + i) - 0.5) * 1.3;
+        let a = 0.25 * hash(seed * 131 + i * 7);
+        let b = 0.6 + 0.4 * hash(seed * 17 + i * 3);
+        let at = |f: f32| {
+            let k = (f * 3.0).min(2.999);
+            let j = k as usize;
+            let g = k - j as f32;
+            let x = spine[j][0] + (spine[j + 1][0] - spine[j][0]) * g;
+            let y = spine[j][1] + (spine[j + 1][1] - spine[j][1]) * g;
+            [x + u * (wide[j] + (wide[j + 1] - wide[j]) * g), y]
+        };
         p.line(
-            [pa[0] - ri * 0.5, pa[1]],
-            [pb[0] - ri * 0.5, pb[1]],
-            ri * 0.32,
-            ri * 0.3 + soft,
-            ink::BARK_LIT,
-        );
-        p.line(
-            [pa[0] + ri * 0.55, pa[1]],
-            [pb[0] + ri * 0.55, pb[1]],
-            ri * 0.3,
-            ri * 0.2 + soft,
-            ink::BARK_DARK,
+            at(a),
+            at(b),
+            (0.06 * r).max(0.6 * v.k),
+            soft,
+            [0.07, 0.06, 0.05, 0.55],
         );
     }
-    // the limbs, leaning out and up out of the picture
+    // the limbs, heavy and spreading, out of the picture
+    let mid = spine[3];
     let limbs = 2 + (hash(seed * 7) * 2.0) as u32;
+    let top_x = mid[0];
     for i in 0..limbs {
-        let ang = (hash(seed * 11 + i) - 0.5) * 1.3 + if i == 0 { -0.35 } else { 0.35 };
-        let len = 6.0 + 4.0 * hash(seed * 13 + i);
+        let ang = (hash(seed * 11 + i) - 0.5) * 0.7 + if i % 2 == 0 { -0.95 } else { 0.85 };
+        let len = 1.3 + 0.9 * hash(seed * 13 + i);
+        let elbow = v.project([
+            t.x + t.lean * fork + ang.sin() * len * 0.45 + (hash(seed * 41 + i) - 0.5) * 0.6,
+            fork + ang.cos() * len * 0.45,
+            t.z,
+        ]);
         let top = v.project([
-            t.x + t.lean * fork + ang.sin() * len,
+            t.x + t.lean * fork + ang.sin() * len * 1.2,
             fork + ang.cos() * len,
             t.z,
         ]);
-        let rl = r * (0.55 + 0.15 * hash(seed * 17 + i));
-        p.line(mid, top, rl, soft, ink::BARK);
+        let rl = wide[3] * (0.55 + 0.2 * hash(seed * 17 + i));
+        p.line([top_x, mid[1]], elbow, rl, soft, ink::BARK);
+        p.line(elbow, top, rl * 0.7, soft, ink::BARK);
         p.line(
-            [mid[0] - rl * 0.45, mid[1]],
-            [top[0] - rl * 0.45, top[1]],
+            [top_x - rl * 0.45, mid[1]],
+            [elbow[0] - rl * 0.4, elbow[1]],
             rl * 0.3,
             rl * 0.3 + soft,
             ink::BARK_LIT,
         );
     }
-    // the bark's furrows: short dark runs up the trunk
-    let n = 2 + (r / (12.0 * v.k)).min(4.0) as u32;
+}
+
+/// The buttresses: three or four roots flaring out from a metre up the trunk into the sand.
+fn buttresses(p: &mut Painter, v: &View, t: &Trunk, seed: u32, base: [f32; 2], r: f32, soft: f32) {
+    let n = 3 + (hash(seed * 5 + 2) * 2.0) as u32;
     for i in 0..n {
-        let a = hash(seed * 97 + i);
-        let b = hash(seed * 131 + i * 7);
-        let y0 = a * (fork - 0.5);
-        let len = 0.3 + 0.6 * b;
-        let dx = (hash(seed * 17 + i * 3) - 0.5) * 1.4 * t.r;
-        let p0 = v.project([t.x + dx + t.lean * y0, y0, t.z - t.r * 0.5]);
-        let p1 = v.project([t.x + dx + t.lean * (y0 + len), y0 + len, t.z - t.r * 0.5]);
+        let side = if i % 2 == 0 { -1.0 } else { 1.0 };
+        let reach = t.r * (1.4 + 0.8 * hash(seed * 29 + i));
+        let dz = (hash(seed * 31 + i) - 0.5) * t.r;
+        let up = 0.35 + 0.45 * hash(seed * 37 + i);
+        let top = v.project([t.x + t.lean * up + side * t.r * 0.4, up, t.z]);
+        let foot = v.project([t.x + side * reach, 0.0, t.z + dz]);
+        let col = if side < 0.0 {
+            ink::BARK_LIT
+        } else {
+            ink::BARK_DARK
+        };
+        p.line(top, foot, r * 0.42, soft + r * 0.15, ink::BARK);
         p.line(
-            p0,
-            p1,
-            (0.07 * r).max(0.6 * v.k),
-            soft,
-            [0.08, 0.07, 0.06, 0.6],
+            [top[0] - r * 0.15, top[1]],
+            [foot[0] - r * 0.1, foot[1]],
+            r * 0.12,
+            r * 0.12 + soft,
+            col,
         );
     }
+    p.disc(
+        [base[0], base[1] - r * 0.5],
+        r * 1.5,
+        soft + r * 0.3,
+        ink::BARK,
+    );
 }
 
 /// A trunk's long shadow across the sand (to the right and away, the sun being low on our left).
@@ -220,7 +247,7 @@ pub fn trunk_shadow(p: &mut Painter, v: &View, t: &Trunk) {
 /// A crown of feathery tamarind leaves: clusters of small leaf masses with the sky through them.
 pub fn crown(p: &mut Painter, v: &View, c: [f32; 3], spread: f32, seed: u32) {
     let s = v.scale(c[2]);
-    let n = 70;
+    let n = (28.0 * spread) as u32;
     for i in 0..n {
         let a = hash(seed * 7 + i) * std::f32::consts::TAU;
         let d = hash(seed * 13 + i * 5).sqrt() * spread;
@@ -271,10 +298,10 @@ pub fn still(p: &mut Painter, v: &View) {
             v,
             [
                 x + 1.5 * (hash(i as u32) - 0.5),
-                5.2 + 1.5 * hash(i as u32 + 9),
+                4.6 + 1.4 * hash(i as u32 + 9),
                 z,
             ],
-            2.6,
+            3.4 + 1.6 * hash(i as u32 + 21),
             i as u32,
         );
     }

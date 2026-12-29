@@ -38,9 +38,11 @@ location (ask your guide) you can see the sifaka crossing the road. It is quite 
 sashay across the red sand." Vivy Travel (https://www.vivytravel.com/parks/berenty-private-reserve/): "a
 shaded environment dominated by ancient tamarind trees".
 
-**What is drawn, not measured.** The stride (1.55–1.9 m), the bound's time (about half a second, a fifth of
-it on the ground) and arc (30 cm), the troop of five with one infant at its mother's chest, each one's own
-pair of trunks, their crossing one after another led by the one nearest the tap, the alarm sending every
+**What is drawn, not measured.** The stride (1.0–1.3 m, the crossing split into even bounds), the bound's time (under half a
+second, a fifth of it on the ground) and arc (30 cm), the troop of five with one infant at its mother's chest, each one's own
+pair of buttressed trunks (thickness, lean and place drawn, not surveyed), their crossing one after another
+(under a second and a half apart, the nearest leading every other time, a rest of under a second between
+crossings so the sand is not empty long) led by the one nearest the tap, the alarm sending every
 one up high at once and their coming down 2.5 s after the danger has gone, the poses' joint angles, and
 the scene's layout (a track through the open sand, the far wall of trees at 28 m, the camera 2.4 m up as from a bank), and the footprints each landing leaves, fading over 40 s. With "Legs longer than
 arms" off they shuffle on all fours, rump high, as their proportions would force; with "Arms up for
