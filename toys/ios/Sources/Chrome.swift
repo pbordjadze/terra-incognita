@@ -72,8 +72,14 @@ struct Chrome: Decodable, Equatable {
     struct Reaction: Decodable, Equatable { let feel: String?; let laggy: Bool }
     let reaction: Reaction?
     /// Friends can play the open toy together, each on their own phone (toy-kit's together.rs; Together.swift):
-    /// the room's state ("alone", "opening", "open", "lost" or "full"), its code, and how many are in it.
-    struct Together: Decodable, Equatable { let game: String; let most: Int; let state: String; let code: String?; let here: Int }
+    /// the room's state ("alone", "opening", "open", "lost" or "full"), its code, and how many are in it. Played round
+    /// one big screen (`screen`; together_screen.rs): this device's part ("alone", "screen" or "pad") and, while it is
+    /// the screen, what it shows so a phone can join (the link, the code, and the link's QR code as rows of 1 and 0).
+    struct Together: Decodable, Equatable {
+        let game: String; let most: Int; let state: String; let code: String?; let here: Int
+        let screen: Bool; let role: String; let join: Join?
+        struct Join: Decodable, Equatable { let url: String; let code: String; let qr: [String] }
+    }
     let together: Together?
 }
 

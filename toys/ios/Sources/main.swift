@@ -47,6 +47,9 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// Playing together (Together.swift): its button, the state its menu was made for, the socket to the relay.
     let togetherButton = GlassButton(symbol: "person.2", label: "Play together")
     var togetherNow: Chrome.Together?
+    /// Round a big screen (TogetherScreen.swift): the corner's card with the code to join, and the sheet with it large.
+    var joinCorner: JoinCorner?
+    weak var joinSheet: JoinSheet?
     var socket: URLSessionWebSocketTask?
     let edgePan = UIScreenEdgePanGestureRecognizer()
     var sheet: ToySheet?

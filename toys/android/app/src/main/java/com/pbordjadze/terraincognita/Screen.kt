@@ -193,6 +193,10 @@ private fun Around(c: Chrome, view: TerraView, reader: Boolean) {
                 }
             }
         }
+        // round a big screen, while this is the screen: the code to join, in a corner while it plays (Together.kt)
+        c.together?.takeIf { it.screen && it.role == "screen" && it.state == "open" }?.join?.let {
+            JoinCorner(it, Modifier.align(Alignment.BottomStart).padding(16.dp))
+        }
         AnimatedVisibility(
             c.caption != null,
             Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 24.dp, end = 24.dp),
