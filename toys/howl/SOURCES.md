@@ -43,13 +43,17 @@ How the toy follows these (`pack.rs`, `voice.rs`):
   answering more, and silence being common, are from Harrington and Mech and the park's record; the
   numbers are not.
 - Howls are kept within 190–760 Hz, inside the measured range.
-- The answer comes a few seconds after the chorus ends, not after 40 s: compressed for play.
+- The answer comes a few seconds after the chorus ends, not after 40 s: compressed for play. While the
+  room waits, a wolf of the pack that will answer stirs on the far shore with short yips; when none will
+  answer, a loon calls instead. Both ours, so the wait is never dead air.
 - As the chorus sounds bigger, wolves of the pack across come out onto the far shore to listen (Harrington
   and Mech: the alpha males approached); a chorus that draws no answer sees them slip back. How many per
   voice is ours.
 - The place's wolves howl only with the players: once anyone plays, a place's wolf sings only while a
   player's wolf has sounded in the last 1.5 s, and a round no player howled in draws no answer (the
-  opening, before anyone plays, draws a lone wolf). Ours, so that trying beats doing nothing.
+  opening, before anyone plays, draws a lone wolf); and once anyone plays, the players' own wolves count
+  in full toward how big the pack sounds and the place's at half, so it takes held, bent howls, not a
+  token touch, to draw the pack. Ours, so that trying beats doing nothing.
 - With the naturalist: alone, or before phones join, a human howls first (rising to its note and over,
   then down) and the place's wolves sing with your finger.
 
@@ -85,25 +89,49 @@ glowing lines on a navy night). Quoted from the fetch, or said to be paraphrased
   the brushes, the hot plate temperature"; industrial paints failed; he imagined changing each image with
   a heat gun, repainting the next and melting it again; the backgrounds in gouache and crayons under
   heat-resistant palm wax, the upper layer beeswax and paraffin, the figures in a liquid wax needing less
-  heat, so only the moving figures change; "Stop-motion paintings."
+  heat, so only the moving figures change; "Stop-motion paintings." Fetched again on December 29, 2026
+  (round three), quoted: "I imagined that I could change every image with a hot gun, repaint the next
+  one, melt it again"; "decor that doesn't get destroyed when hundreds of frames are animated on top of
+  it"; "This is how I was able to change only the moving figures, without any multiple camera shots in
+  complex settings."
+- Skwigly, fetched again December 29, 2026, for what happens to a frame: "It can become a liquid or a
+  paste, depending on what you need"; "You don't have time to attend to details, to fix your mistakes";
+  "The wax melts in its own way, you control the movement and let it dry, then melt it again"; "It was
+  like memory sculpting."
+- POV Magazine, Pat Mullen, September 6, 2019 (https://povmagazine.com/physics-of-sorrow-theodore-ushev/):
+  the panels were 30 cm by 42 cm, and "It gave a tonality to the film because you cannot go into
+  details." (The article's own words; Ushev's quoted.) James Gurney's post of October 5, 2019 points to
+  the NFB's making-of video, not fetched (a video); nothing here is taken from it.
+
+What that says about a frame, which round two's build missed (a critic found its figures crisp, nothing
+smearing between frames): the figures are animated on top of the same board, hundreds of frames over
+the one decor, by melting the last frame's figures and pushing the melted wax ("you control the
+movement") into the next; so each new frame is painted into what the melt left, the old figure's wax
+never wholly gone, and nothing is detailed or clean-edged on a panel that small, painted that fast.
 
 How the toy follows these, frame by frame (`wax.rs` and its shaders, `wolf.rs`, `mark.rs`, `scene.rs`):
 
 1. The ground, once (`ground.wgsl`): gouache and crayon in the stills' earths, not blue: an umber-black
    sky warming to Venetian red at the hills, laid in broad flat strokes of a wide brush; the moon cream,
    its glow ochre; crayon dragged over it; the lake the sky mirrored in level strokes; the granite point
-   umber with ochre crayon where the moon catches it; the crowd a single row of soft dark heads.
+   umber with ochre crayon where the moon catches it; a low spit of the far shore on the right, where the
+   pack across comes out; the near shore granite boulders and reeds, the naturalist on a rock and a few
+   of the crowd sunk behind the boulders by them (the rest of the crowd is the room).
 2. The palm wax over it (`compose.wgsl`): the ground seen diffused and warmed through a milky coat with
    its brush's ridges.
 3. Twelve times a second, the heat gun (`melt.wgsl`): the last frame's figures pushed along a steady,
-   swirling air, spread, thin wax lifted and thick wax kept, so each frame is painted into the smeared
-   remains of the last; harder over the frame where the answer comes.
-4. The figures painted into it fast (`dab.wgsl`): each wolf blocked in dark with a loaded soft brush, the
+   swirling air and spread; their thick body mostly lifted (it runs off with the gun), and the thin film
+   it leaves sunk into the palm wax as a stain that fades over a second or two, drifting on, so every
+   figure bleeds into the ground behind it, a raised head that drops leaves its ghost a moment, and a
+   howl's line, no longer repainted, melts away slowly; harder over the frame where the answer comes.
+4. The figures painted into it fast (`dab.wgsl`), each stroke's edge feathered as hot wax spreads where
+   it lands (no detail finer than a panel of 30 by 42 cm allows): each wolf blocked in dark with a loaded soft brush, the
    half-light scumbled dry over it, the moonlight laid last in thick cream (strokes with ragged ends where
    the wax set, piled edges and a dry brush skipping the tooth), then
 5. scraped (`dab.wgsl` drawn as an eraser): the ruff's and flank's fur, a howling wolf's open jaw, and
    each player's number cut through its daub of pigment.
-6. The camera's look (`compose.wgsl`): the wax's thickness as relief under a copy stand's lamp.
+6. The camera's look (`compose.wgsl`): the wax's thickness as relief under a copy stand's lamp, the
+   figures' wax still liquid as the frame is shot, so their edges stir a pixel or two from frame to frame.
 
 Invented: the night's palette mapped onto the stills' (the film has no such scene), the glaze's tint, the
 lamp, the heat gun's air, every stroke's shape and every figure; the wolves, the crowd, the howls'
@@ -118,12 +146,13 @@ night as a sound designer builds it now, every part made live from the simulatio
 - Each wolf a voice: a sine at its note with a few harmonics and its breath, swelling in, bending as its
   ribbon bends, and fading off its note at the end. The naturalist's is a human voice: a saw through three
   formant filters.
-- The lake: a reverb of four combs and two allpasses, and the far shore's echo at 420 ms. Water lapping,
+- The lake: a reverb of four combs and two allpasses, and the far shore's echo at 420 ms, going round
+  again fainter and darker each time, as a still lake's echo rolls. Water lapping,
   wind in the pines, a cricket, and now and then a loon's wail.
 - A phone sounds only its own wolf (the howl comes out of the phone, so the room is the chorus); when its
   note sits on another wolf's, it beats against that note, and the phone buzzes. The screen sounds the
   world: the lake, the place's wolves, the naturalist and the pack across (nearer and louder now), and
   of the phones' wolves only the lake's echo, darkened and 420 ms late off the far shore, never the howl
-  itself.
+  itself. The far wolves' yips before an answer are short, high howls of the same voice.
 
 Invented: every voice's recipe, the reverb, the echo time and the ambience.

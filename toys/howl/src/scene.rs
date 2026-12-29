@@ -206,10 +206,10 @@ fn reflect(out: &mut Vec<Dab>, pts: &[Pt], l: &Layout, seed: f32) {
 }
 
 /// The moon's glints on the lake: dry, level drags of cream under it, a few broad and many small, never
-/// the same two frames running.
+/// the same two frames running (thin: each leaves its stain in the wax a while, so the road builds of them).
 fn glints(out: &mut Vec<Dab>, l: &Layout, drawing: i64) {
     let k = l.h.min(l.w * 1.7);
-    for i in 0..30 {
+    for i in 0..16 {
         let s = (drawing % 4093) as f32 * 0.618 + i as f32 * 7.31;
         let depth = hash(s).powf(0.8);
         let y = l.shore + 4.0 + depth * (l.near - l.shore - 8.0);
@@ -229,7 +229,7 @@ fn glints(out: &mut Vec<Dab>, l: &Layout, drawing: i64) {
             [x + len, y],
             0.0032 * k * (1.0 + depth),
             [0.95, 0.84, 0.58],
-            a * 1.1,
+            a * 0.6,
             s,
             1.0,
         );

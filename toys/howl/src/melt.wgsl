@@ -35,6 +35,8 @@ struct VO { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32> };
   let thick = smoothstep(0.12, 0.9, c.a);
   let keep = clamp(mix(0.92, u.keep, thick) / max(0.6 + 0.4 * u.heat, 0.3), 0.0, 0.94);
   var o = c * keep;
+  // (a keep below zero: the board scraped clean for a new picture)
+  if (u.keep < 0.0) { o = vec4(0.0); }
   // a film too thin to see is lifted off with the rest
   if (o.a < 0.012) { o = vec4(0.0); }
   return o;

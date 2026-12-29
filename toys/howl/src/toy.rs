@@ -86,6 +86,7 @@ impl Howl {
         }
         self.pad.voice.release();
         self.role = role;
+        self.drawing = None;
         self.sound.gain(gain(role));
     }
 
@@ -346,13 +347,17 @@ impl Toy for Howl {
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let pad = self.role == Role::Pad;
+        // (a new picture, the board scraped clean first: the last one's stains don't carry into it)
+        let mut keep = KEEP;
         if self.wax.ground_due || self.ground_pad != Some(pad) {
             self.wax
                 .ground(&ctx.gpu, &mut enc, self.layout.uniform(), pad);
             self.ground_pad = Some(pad);
+            keep = -1.0;
+            self.due = true;
         }
         if self.due {
-            self.wax.frame(&ctx.gpu, &mut enc, &self.strokes, KEEP);
+            self.wax.frame(&ctx.gpu, &mut enc, &self.strokes, keep);
             self.due = false;
         }
         let cuts = if pad {
