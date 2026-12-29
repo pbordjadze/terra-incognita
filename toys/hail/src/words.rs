@@ -6,10 +6,10 @@ use toy_kit::info::{self, Exhibit};
 pub const DEMO: &str = "A hailstone over Kericho's tea. Tilt to steer it, or drag.";
 
 pub const RULES_TEXT: [&str; 4] = [
-    "Kericho's tea grows under thunderstorms on more than 200 days a year, and nine in ten carry hail.",
-    "A stone stays up only while the updraft rises faster than it falls. The bigger it grows, the faster it falls.",
-    "What makes its rings? Not trips up and down: the cloud it crosses. Wet cloud freezes on clear, colder cloud white.",
-    "The rules are above. Tilt to steer your stone into the updraft, or drag. Pass it on: each stone is kept in its player's colour.",
+    "Kericho's tea has thunderstorms on more than 200 days a year, and nine in ten carry hail.",
+    "Keep your stone in the updraft's wet middle and it grows, ring on ring.",
+    "Heavier stones need a stronger updraft, and the wind blows them out.",
+    "The rules are above. Tilt to steer your stone, or drag. Pass it on.",
 ];
 
 pub fn style() -> info::Style {
@@ -53,6 +53,8 @@ pub fn museum() -> Vec<Exhibit> {
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Kept {
     marks: Vec<(usize, Vec<Ring>)>,
+    #[serde(default)]
+    seeds: Vec<u32>,
     next: usize,
     on: [bool; 3],
 }
@@ -65,8 +67,10 @@ pub fn save(s: &Storm) -> String {
         .flatten()
         .map(|m| (m.player, m.rings.all().to_vec()))
         .collect();
+    let seeds = s.marks.iter().flatten().map(|m| m.seed).collect();
     serde_json::to_string(&Kept {
         marks,
+        seeds,
         next: s.next,
         on: s.on,
     })
@@ -81,7 +85,8 @@ pub fn restore(s: &mut Storm, saved: &str) {
     s.on = k.on;
     s.clear_marks();
     s.next = k.next % PLAYERS;
-    for (player, rings) in k.marks.into_iter().take(PLAYERS) {
+    for (i, (player, rings)) in k.marks.into_iter().take(PLAYERS).enumerate() {
+        let seed = k.seeds.get(i).copied().unwrap_or(i as u32);
         if player >= PLAYERS || rings.is_empty() {
             continue;
         }
@@ -99,7 +104,11 @@ pub fn restore(s: &mut Storm, saved: &str) {
             r.n += 1;
         }
         if r.n > 0 {
-            s.marks[player] = Some(Mark { player, rings: r });
+            s.marks[player] = Some(Mark {
+                player,
+                rings: r,
+                seed,
+            });
         }
     }
 }
@@ -114,6 +123,7 @@ mod tests {
         s.marks[2] = Some(Mark {
             player: 2,
             rings: Rings::default(),
+            seed: 4,
         });
         s.next = 3;
         s.on[1] = false;

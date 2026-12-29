@@ -3,15 +3,20 @@
 //! the stone in the storm's updraft: it grows ring by ring, clear where the cloud is wet, white where it
 //! is cold, until the updraft can't hold it and it falls on the tea. Then it is cut open and kept, in its
 //! player's colour, and the phone goes to the next: up to four players' stones lie side by side on the
-//! tea. Left alone, the storm plays its own rounds. Drawn as cut-outs on a batik (`cloth.rs`, `cuts.rs`),
+//! tea. Left alone, the storm's wind carries the stone out of the updraft and it falls small, and the next
+//! pellet rises, waiting. Drawn as cut-outs on a batik (`cloth.rs`, `cuts.rs`),
 //! heard on a Kipsigis lyre (`sound.rs`).
 
 pub mod air;
 pub mod cloth;
 pub mod cuts;
+#[cfg(test)]
+mod maker;
+pub mod paper;
 pub mod show;
 mod sound;
 pub mod storm;
+pub mod things;
 mod words;
 
 use std::sync::Arc;
@@ -32,8 +37,8 @@ const FULL_LEAN: f64 = 0.16;
 const TREMBLE: f64 = 0.045;
 /// How slowly the held-as-neutral follows the phone (s): a player shifting on the sofa.
 const NEUTRAL_EASE: f64 = 25.0;
-/// The storm run before the first frame (s), so it opens mid-round, the stone already ringed.
-const OPENING: f64 = 18.0;
+/// The storm run before the first frame (s), so it opens with the stone already rising in the core.
+pub(crate) const OPENING: f64 = 2.5;
 
 pub struct Hail {
     storm: Storm,
@@ -63,6 +68,14 @@ pub struct Hail {
     rings_seen: u32,
     /// Rings shown so far on a landed stone's cut face.
     revealed: usize,
+    /// The last touch (points) and when (toy s), answered at once with a mark under the finger.
+    touch: Option<([f64; 2], f64)>,
+    /// When this round began (toy s), whether its stone is falling out of the updraft, and the size chart's
+    /// step it has reached and when.
+    begun_at: f64,
+    falling: bool,
+    step: usize,
+    step_at: f64,
 }
 
 impl Hail {
@@ -83,7 +96,8 @@ impl Hail {
             return ((target - s.x) * 2.2).clamp(-1.0, 1.0);
         }
         if s.player.is_none() {
-            return s.pilot();
+            // no one's: the storm's own wind carries it
+            return 0.0;
         }
         let l = self.lean;
         let l = l.signum() * (l.abs() - TREMBLE * 0.5).max(0.0);
@@ -95,6 +109,9 @@ impl Hail {
         let s = &self.storm;
         if s.round != self.round {
             self.round = s.round;
+            self.begun_at = self.t;
+            self.falling = false;
+            self.step = 0;
             self.neutral = ctx.sensors.downhill().map(|g| g[0]);
             self.lean = 0.0;
             if self.finger.is_none() {
@@ -109,12 +126,11 @@ impl Hail {
             self.revealed = 0;
             ctx.feel(Haptic::Thud);
         }
+        self.flight(ctx);
+        let s = &self.storm;
         if s.rings_begun != self.rings_seen {
             self.rings_seen = s.rings_begun;
             self.ring_at = self.t;
-            if s.player.is_some() {
-                ctx.feel(Haptic::Tick);
-            }
         }
         if let Phase::Landed(at) = s.phase {
             let k = s.t - at;
@@ -126,6 +142,34 @@ impl Hail {
                     ctx.feel(Haptic::Soft);
                 }
                 self.strum();
+            }
+        }
+    }
+
+    /// The stone in the storm: leaving the updraft, or reaching the next size on the chart.
+    fn flight(&mut self, ctx: &mut Ctx) {
+        let s = &self.storm;
+        if s.phase != Phase::Flying {
+            return;
+        }
+        // the stone leaving the updraft: it shakes, a trail streams off it, the lyre runs down
+        let net = s.net();
+        let falling = if self.falling { net < 1.0 } else { net < -1.5 };
+        if falling && !self.falling && s.z > storm::BASE {
+            self.ears.fall.set((self.ears.fall.get() + 1.0) % 100_000.0);
+            if s.player.is_some() {
+                ctx.feel(Haptic::Soft);
+            }
+        }
+        self.falling = falling;
+        let step = show::step(s.d);
+        if step > self.step {
+            // as big as the next thing on the chart: it is swapped in beside the stone
+            self.step = step;
+            self.step_at = self.t;
+            self.ears.step.set((self.ears.step.get() + 1.0) % 100_000.0);
+            if s.player.is_some() {
+                ctx.feel(Haptic::Tick);
             }
         }
     }
@@ -175,8 +219,7 @@ impl Toy for Hail {
         let mut storm = Storm::new(SEED);
         let steps = (OPENING * 30.0) as usize;
         for _ in 0..steps {
-            let p = storm.pilot();
-            storm.step(1.0 / 30.0, p);
+            storm.step(1.0 / 30.0, 0.0);
         }
         let view = cuts::View {
             size: ctx.points(),
@@ -190,6 +233,11 @@ impl Toy for Hail {
             ring_at: -9.0,
             rings_seen: storm.rings_begun,
             revealed: 0,
+            touch: None,
+            begun_at: -9.0,
+            falling: false,
+            step: show::step(storm.d),
+            step_at: -9.0,
             round: storm.round,
             landed: storm.landed,
             storm,
@@ -221,10 +269,15 @@ impl Toy for Hail {
         match e.phase {
             Touch::Down => {
                 self.finger = Some((e.id, x));
-                // a touch on a landed stone starts the next round, once the stone is cut open
+                self.touch = Some(([e.x, e.y], self.t));
+                // the stone is drawn again at once, not at the next drawing
+                self.drawing = i64::MIN;
+                // a touch on a landed stone cuts it open at once; once it is open, starts the next round
                 if let Phase::Landed(at) = self.storm.phase {
                     if self.storm.t - at > show::CUT {
                         self.storm.begin();
+                    } else {
+                        self.storm.hurry(show::CUT);
                     }
                 }
                 self.storm.claim();
@@ -236,12 +289,15 @@ impl Toy for Hail {
                 if let Some(f) = self.finger.as_mut().filter(|f| f.0 == e.id) {
                     f.1 = x;
                     self.target = Some(x);
+                    self.touch = Some(([e.x, e.y], self.t));
                     self.storm.claim();
                 }
             }
             _ => {
                 if self.finger.is_some_and(|f| f.0 == e.id) {
+                    // let go, the stone is the storm's wind's again: it must be held to be kept up
                     self.finger = None;
+                    self.target = None;
                 }
             }
         }
@@ -271,6 +327,8 @@ impl Toy for Hail {
             }
         }
         self.storm.step(dt, steer);
+        // the air's strips are pulled through on ones, so the eye sees which way they go
+        self.air.step(&self.storm, dt);
         // the billows rise with the updraft (km, a third of its speed)
         self.churn =
             (self.churn + dt * storm::PRESS * self.storm.strength() * 0.33 / 1000.0) % 1000.0;
@@ -287,7 +345,6 @@ impl Toy for Hail {
             let j = ((d as f64 * 1.37).sin() * 0.6, (d as f64 * 2.11).cos() * 0.6);
             let at = self.view.at(s.x, s.z);
             self.shown = [at[0] + j.0, at[1] + j.1];
-            self.air.step(&self.storm, 1.0 / DRAWINGS_HZ);
         }
         let size = [ctx.width, ctx.height];
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -312,6 +369,10 @@ impl Toy for Hail {
             at: self.shown,
             jitter: self.jitter,
             since_ring: self.t - self.ring_at,
+            since_begin: self.t - self.begun_at,
+            since_step: self.t - self.step_at,
+            falling: self.falling,
+            touch: self.touch.map(|(at, when)| (at, self.t - when)),
             t: self.t,
         };
         cuts::draw(&mut self.painter, &self.view, s, &frame);

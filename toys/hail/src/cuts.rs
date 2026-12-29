@@ -4,8 +4,10 @@
 //! updraft; the stones kept, one a player, laid out on the near ridge of tea; the next player's place
 //! marked out in their colour. Paper casts a small shadow on the cloth under the rostrum's lamp.
 
+use crate::paper;
 use crate::show;
 use crate::storm::{self, Mark, Phase, Rings, Storm, PLAYERS};
+use crate::things;
 use toy_kit::paint::Painter;
 
 /// A stone's radius on screen, points for each cm of its radius (the same for the stone in the storm and
@@ -24,8 +26,8 @@ pub const CARDS: [[f32; 3]; PLAYERS] = [
     [0.52, 0.22, 0.52],
 ];
 const KRAFT: [f32; 3] = [0.66, 0.52, 0.36];
-const CLEAR: [f32; 4] = [0.40, 0.52, 0.64, 0.92];
-const WHITE: [f32; 4] = [0.98, 0.97, 0.93, 1.0];
+const CLEAR: [f32; 3] = [0.44, 0.60, 0.79];
+const WHITE: [f32; 4] = [0.97, 0.96, 0.92, 1.0];
 const FROST: [f32; 4] = [0.90, 0.92, 0.94, 1.0];
 
 /// The picture: points across and down, and the storm's half width.
@@ -67,7 +69,8 @@ impl View {
 }
 
 /// A shown stone: its place (points), its rings, its card, how large (1 as in the storm), how freshly
-/// its outer ring was pasted on (1 just lifted, 0 down) and how many rings show (from the inside).
+/// its outer ring was pasted on (1 just lifted, 0 down), how many rings show (from the inside), and its
+/// own bulges' seed.
 pub struct Piece<'a> {
     pub at: [f64; 2],
     pub rings: &'a Rings,
@@ -76,62 +79,130 @@ pub struct Piece<'a> {
     pub alpha: f32,
     pub paste: f32,
     pub upto: usize,
+    pub seed: u32,
 }
 
-/// A stone cut open, on its card, with its shadow. Its outer ring, if freshly cut, is still being laid
-/// down: larger, lifted off the stone, its shadow further off.
+/// The stone in the storm is drawn at one scale until it would be wider than this (points of radius),
+/// then shrunk to fit, the thing beside it with it.
+const FLY_MOST: f64 = 58.0;
+
+pub fn fly_scale(outer_cm: f64) -> f64 {
+    (FLY_MOST / (outer_cm.max(0.01) * PT_PER_CM)).min(1.0)
+}
+
+/// How lumpy a layer of radius `r` (cm) is: a pellet nearly round, a big stone lobed.
+pub fn lumpy(r: f32) -> f32 {
+    let k = ((r - 0.4) / 2.6).clamp(0.0, 1.0);
+    0.06 + 0.12 * k * k * (3.0 - 2.0 * k)
+}
+
+fn mix(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
+    [
+        a[0] + (b[0] - a[0]) * k,
+        a[1] + (b[1] - a[1]) * k,
+        a[2] + (b[2] - a[2]) * k,
+    ]
+}
+
+/// A stone cut open, on its torn card: each ring a layer of torn paper laid on the last, white paper
+/// for white ice, tracing paper for clear (the card's colour shows through it, and it shines). Its outer
+/// ring, if freshly torn, is still being laid down: larger, lifted off the stone, its shadow further off.
 pub fn stone(p: &mut Painter, v: &View, s: &Piece) {
     let c = v.px(s.at);
     let k = (PT_PER_CM * s.scale * v.ppp) as f32;
     let rings = s.rings.all();
     let shown = s.upto.clamp(1, s.rings.n);
-    let outer = rings[rings.len() - 1].r * k;
-    let card = outer + (2.6 * v.ppp * s.scale.sqrt().max(1.0)) as f32;
+    let outer = rings[rings.len() - 1].r;
+    let lumps = paper::Lumps::of(s.seed);
     let a = s.alpha;
     let sh = (1.4 * v.ppp) as f32;
-    p.disc(
-        [c[0] + sh, c[1] + sh * 1.4],
-        card + 0.5,
-        sh * 1.6,
-        [0.0, 0.0, 0.05, 0.38 * a],
-    );
-    p.disc(c, card, 0.8, [s.card[0], s.card[1], s.card[2], a]);
+    let card_r = outer * k + (2.6 * v.ppp * s.scale.sqrt().max(1.0)) as f32;
+    let mut card = paper::Piece::round(c, card_r, lumpy(outer) * 0.8, 99);
+    card.squash = [1.0, 0.86 + 0.1 * paper::hash(s.seed ^ 0x5a)];
+    paper::lay(p, &lumps, &card, [s.card[0], s.card[1], s.card[2], a], sh);
     let last = rings.len() - 1;
+    let centres = off_centre(c, rings.iter().map(|r| r.r * k), s.seed);
+    let squash = card.squash;
     for (i, r) in rings.iter().enumerate().rev() {
         // a ring not yet shown on the cut face is the stone's frosted outside
         let col = if i >= shown {
             FROST
         } else if r.clear {
-            CLEAR
+            let t = mix(s.card, CLEAR, 0.86);
+            [t[0], t[1], t[2], 1.0]
         } else {
             WHITE
         };
-        let (mut rr, mut cc) = (r.r * k, c);
+        let mut piece = paper::Piece::round(centres[i], r.r * k, lumpy(r.r), i as u32);
+        piece.squash = squash;
+        let mut shadow = sh * 0.7;
         if i == last && s.paste > 0.0 && last > 0 {
             // the new ring, still in the hand: bigger, higher, its shadow on the stone below
             let lift = s.paste * s.paste;
-            rr *= 1.0 + 0.45 * lift;
-            cc = [c[0] - sh * 2.0 * lift, c[1] - sh * 3.0 * lift];
-            let o = sh * (1.0 + 5.0 * lift);
-            p.disc(
-                [cc[0] + o, cc[1] + o * 1.4],
-                rr,
-                sh * 2.0,
-                [0.0, 0.0, 0.05, 0.35 * a],
-            );
+            piece.r *= 1.0 + 0.45 * lift;
+            piece.c = [
+                centres[i][0] - sh * 2.0 * lift,
+                centres[i][1] - sh * 3.0 * lift,
+            ];
+            shadow = sh * (1.0 + 5.0 * lift);
         }
-        // clear ice lets the card show through
-        p.disc(cc, rr, 0.7, [s.card[0], s.card[1], s.card[2], a]);
-        p.disc(cc, rr, 0.7, [col[0], col[1], col[2], col[3] * a]);
-        if i >= shown {
-            continue;
+        paper::lay(
+            p,
+            &lumps,
+            &piece,
+            [col[0], col[1], col[2], col[3] * a],
+            shadow,
+        );
+        if i < shown && r.clear && i > 0 {
+            sheen(p, &lumps, &piece, rings[i - 1].r * k, a);
         }
-        p.ring(
-            cc,
-            rr,
-            (0.35 * v.ppp * s.scale.sqrt()) as f32,
-            0.6,
-            [0.35, 0.40, 0.50, 0.45 * a],
+    }
+}
+
+/// Where each layer of a stone is centred (pixels), from radii (pixels) inside out: a hailstone doesn't
+/// grow evenly, so each layer sits a little off the one inside it, toward the side that caught more
+/// cloud, but never so far that the one inside shows past it.
+fn off_centre(
+    c: [f32; 2],
+    radii: impl Iterator<Item = f32>,
+    seed: u32,
+) -> [[f32; 2]; storm::RINGS] {
+    let mut out = [c; storm::RINGS];
+    let radii: Vec<f32> = radii.collect();
+    // from the outside in: the outermost layer is the stone's place, each inner one is moved off it
+    for i in (0..radii.len().saturating_sub(1)).rev() {
+        let gap = radii[i + 1] - radii[i];
+        let a = paper::hash(seed ^ (i as u32).wrapping_mul(0x9e37)) * std::f32::consts::TAU;
+        let d = gap * 0.28;
+        out[i] = [out[i + 1][0] + a.cos() * d, out[i + 1][1] + a.sin() * d];
+    }
+    out
+}
+
+/// Tracing paper's shine: a soft light along the upper left of a clear layer, between its edge and the
+/// layer inside it.
+fn sheen(p: &mut Painter, lumps: &paper::Lumps, piece: &paper::Piece, inner: f32, a: f32) {
+    let band = piece.r - inner;
+    if band < 2.5 {
+        return;
+    }
+    let mid = (inner + band * 0.5) / piece.r;
+    let w = (band * 0.18).clamp(0.6, 3.0);
+    for j in 0..6 {
+        let t0 = 3.55 + j as f32 * 0.13;
+        let e0 = piece.edge(lumps, t0);
+        let e1 = piece.edge(lumps, t0 + 0.11);
+        p.line(
+            [piece.c[0] + e0[0] * mid, piece.c[1] + e0[1] * mid],
+            [piece.c[0] + e1[0] * mid, piece.c[1] + e1[1] * mid],
+            w,
+            w,
+            [
+                1.0,
+                1.0,
+                1.0,
+                0.45 * a * (1.0 - (j as f32 - 2.5).abs() / 3.5),
+            ],
         );
     }
 }
@@ -161,7 +232,12 @@ fn marks(p: &mut Painter, v: &View, s: &Storm, arriving: Option<usize>, t: f64) 
         if arriving == Some(i) {
             continue;
         }
-        if let Some(Mark { player, rings }) = &s.marks[i] {
+        if let Some(Mark {
+            player,
+            rings,
+            seed,
+        }) = &s.marks[i]
+        {
             let n = rings.n;
             stone(
                 p,
@@ -174,6 +250,7 @@ fn marks(p: &mut Painter, v: &View, s: &Storm, arriving: Option<usize>, t: f64) 
                     alpha: 1.0,
                     paste: 0.0,
                     upto: n,
+                    seed: *seed,
                 },
             );
         }
@@ -228,17 +305,24 @@ pub struct Frame {
     pub at: [f64; 2],
     pub jitter: f64,
     pub since_ring: f64,
+    /// Seconds since the round began and since the stone reached its size on the chart; whether it is
+    /// falling out of the updraft; the last touch (points) and how long ago.
+    pub since_begin: f64,
+    pub since_step: f64,
+    pub falling: bool,
+    pub touch: Option<([f64; 2], f64)>,
     pub t: f64,
 }
 
 /// How the stone is moving, drawn: falling, slivers of paper streaming up off it and the stone
 /// trembling as the air lets it go; rising, a short wake under it.
-fn motion(p: &mut Painter, v: &View, s: &Storm, at: [f64; 2], r: f64, jitter: f64) -> [f64; 2] {
+fn motion(p: &mut Painter, v: &View, s: &Storm, f: &Frame, r: f64) -> [f64; 2] {
+    let (at, jitter) = (f.at, f.jitter);
     let net = s.net();
     let c = v.px(at);
     let ppp = v.ppp as f32;
-    if net < -1.0 {
-        let fall = (-net).min(30.0);
+    if f.falling {
+        let fall = (-net).clamp(4.0, 30.0);
         let len = (fall * 3.0) as f32 * ppp;
         for (i, o) in [-0.55f32, 0.0, 0.55, -0.25, 0.3].iter().enumerate() {
             let x = c[0] + o * r as f32 * ppp;
@@ -252,8 +336,12 @@ fn motion(p: &mut Painter, v: &View, s: &Storm, at: [f64; 2], r: f64, jitter: f6
                 [0.98, 0.96, 0.90, 0.85],
             );
         }
-        let shake = (fall * 0.18).min(4.0);
-        return [at[0] + (jitter * 2.7).sin() * shake, at[1]];
+        // the stone trembles as the air lets it go
+        let shake = (2.0 + fall * 0.2).min(6.0);
+        return [
+            at[0] + (jitter * 2.7).sin() * shake,
+            at[1] + (jitter * 1.9).cos() * shake * 0.4,
+        ];
     }
     if net > 2.0 {
         let len = (net.min(26.0) * 1.4) as f32 * ppp;
@@ -285,6 +373,7 @@ pub fn draw(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
         _ => None,
     };
     marks(p, v, s, arriving, f.t);
+    touched(p, v, s, f);
     let card = card(s.player);
     if let Some(k) = landed {
         let to = kept.map(|pl| (v.slot(pl).0, fit(v, s)));
@@ -293,8 +382,10 @@ pub fn draw(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
         }
         return;
     }
-    let r = s.rings.outer() as f64 * PT_PER_CM + 2.6;
-    let at = motion(p, v, s, f.at, r, f.jitter);
+    let fly = fly_scale(s.rings.outer() as f64);
+    let r = s.rings.outer() as f64 * PT_PER_CM * fly + 2.6;
+    let at = motion(p, v, s, f, r);
+    announce(p, v, s, at, r, f.since_begin);
     if s.player.is_none() {
         // no one's yet: the next player's colour round it, asking
         let c = CARDS[s.next];
@@ -309,6 +400,11 @@ pub fn draw(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
         );
     }
     let paste = (1.0 - f.since_ring / 0.4).clamp(0.0, 1.0) as f32;
+    let card = if s.player.is_none() {
+        mix(card, CARDS[s.next], turn(f.since_begin))
+    } else {
+        card
+    };
     stone(
         p,
         v,
@@ -316,10 +412,96 @@ pub fn draw(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
             at,
             rings: &s.rings,
             card,
-            scale: 1.0,
+            scale: fly,
             alpha: 1.0,
             paste,
             upto: s.rings.n,
+            seed: s.round,
         },
+    );
+    beside(p, v, s, at, (r, fly), f.since_step);
+}
+
+/// A round begins: the new pellet's card is lit twice in the next player's colour, then settles to a
+/// tint of it until someone takes the stone (0 the cotton's own, 1 their colour).
+fn turn(since: f64) -> f32 {
+    const FLASHES: f64 = 2.0;
+    const EACH: f64 = 0.7;
+    if since < FLASHES * EACH {
+        (0.5 - 0.5 * (since / EACH * std::f64::consts::TAU).cos()) as f32
+    } else {
+        let k = ((since - FLASHES * EACH) / 0.4).min(1.0) as f32;
+        0.35 * k
+    }
+}
+
+/// A round begins: a ring of the next player's colour closes in on the new pellet from the picture's
+/// edges, so whoever holds the phone knows it is theirs.
+fn announce(p: &mut Painter, v: &View, s: &Storm, at: [f64; 2], r: f64, since: f64) {
+    const CLOSE: f64 = 1.1;
+    if since > CLOSE || s.player.is_some() {
+        return;
+    }
+    let k = since / CLOSE;
+    let g = 1.0 - (1.0 - k) * (1.0 - k);
+    let far = v.size[0] * 0.55;
+    let rr = far + (r + 6.0 - far) * g;
+    let c = CARDS[s.next];
+    let w = (6.0 - 3.0 * g) * v.ppp;
+    p.ring(
+        v.px([at[0] + 2.0, at[1] + 3.0]),
+        (rr * v.ppp) as f32,
+        w as f32,
+        (2.0 * v.ppp) as f32,
+        [0.0, 0.0, 0.05, 0.30 * (1.0 - k as f32)],
+    );
+    p.ring(
+        v.px(at),
+        (rr * v.ppp) as f32,
+        w as f32,
+        0.8,
+        [c[0], c[1], c[2], 1.0],
+    );
+}
+
+/// Beside the stone, at its own scale, the thing on the chart it is as big as; swapped for the next as
+/// it grows, the new one put down from the hand.
+fn beside(p: &mut Painter, v: &View, s: &Storm, at: [f64; 2], r: (f64, f64), since: f64) {
+    let (r, fly) = r;
+    let (thing, d) = things::of(things::step(s.d));
+    let tr = d * 0.5 * PT_PER_CM * fly;
+    let side = if at[0] > v.size[0] * 0.5 { -1.0 } else { 1.0 };
+    let gap = r + tr + 8.0;
+    let lift = (1.0 - since / 0.45).clamp(0.0, 1.0);
+    let o = [at[0] + side * gap, at[1] + tr * 0.2];
+    let grow = 1.0 + 0.35 * lift * lift;
+    things::draw(
+        p,
+        thing,
+        v.px(o),
+        (tr * grow * v.ppp) as f32,
+        ((1.0 + 9.0 * lift) * v.ppp) as f32,
+        0.96,
+    );
+}
+
+/// The last touch, answered where the finger is: a ring of paper put down under it, fading.
+pub fn touched(p: &mut Painter, v: &View, s: &Storm, f: &Frame) {
+    let Some((at, ago)) = f.touch else {
+        return;
+    };
+    const FADE: f64 = 0.6;
+    if !(0.0..FADE).contains(&ago) {
+        return;
+    }
+    let k = ago / FADE;
+    let c = card(s.player.or(Some(s.next)));
+    let r = (14.0 + 10.0 * k) * v.ppp;
+    p.ring(
+        v.px(at),
+        r as f32,
+        (2.4 * v.ppp) as f32,
+        0.8,
+        [c[0], c[1], c[2], 0.9 * (1.0 - k as f32)],
     );
 }
