@@ -11,7 +11,9 @@
 
 pub mod cart;
 pub mod cels;
+mod crown;
 pub mod harvest;
+mod mule;
 mod sound;
 pub mod tree;
 
@@ -55,6 +57,8 @@ pub struct Olives {
     harvest: Harvest,
     painter: Painter,
     sheet: Layer,
+    /// the painter's scratch for filling shapes
+    xs: Vec<f32>,
     camera: Backdrop,
     ears: Arc<sound::Ears>,
     size: [u32; 2],
@@ -179,6 +183,9 @@ impl Olives {
             ears.send(sound::Ev::Strum);
             ctx.feel(Haptic::Thud);
         }
+        if h.new_tree {
+            ears.send(sound::Ev::Turn);
+        }
         for _ in 0..h.chalk.min(3) {
             ears.send(sound::Ev::Chalk);
         }
@@ -199,7 +206,14 @@ impl Olives {
         let line = (1.25 * self.ppp) as f32;
         // each sheet traced anew, unless motion is to be kept still
         let sheet = if self.still { 0 } else { self.frame };
-        cels::paint(&mut self.painter, v, &self.harvest, line, sheet);
+        cels::paint(
+            &mut self.painter,
+            &mut self.xs,
+            v,
+            &self.harvest,
+            line,
+            sheet,
+        );
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -246,6 +260,7 @@ impl Toy for Olives {
             harvest,
             painter: Painter::new(&ctx.gpu),
             sheet,
+            xs: Vec::with_capacity(64),
             camera,
             ears: Arc::new(sound::Ears::new()),
             size,

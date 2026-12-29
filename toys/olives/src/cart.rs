@@ -6,7 +6,7 @@
 //! player's turn. Up to four crates ride on it; a fifth pushes the oldest off the back.
 
 use crate::cels::{mix, Cel, View, EARTH_SHADE, INK, LEAF};
-use crate::harvest::{best, Harvest, Phase, CRATE_HALF, CRATE_X, MARKS};
+use crate::harvest::{Harvest, Phase, Sprig, CRATE_HALF, CRATE_X, MARKS};
 use crate::tree::{Ripe, OLIVES};
 
 const WOOD: [f32; 3] = [0.72, 0.53, 0.31];
@@ -14,9 +14,6 @@ const WOOD_DARK: [f32; 3] = [0.46, 0.30, 0.17];
 const INSIDE: [f32; 3] = [0.30, 0.19, 0.11];
 const CHALK: [f32; 3] = [0.96, 0.94, 0.86];
 const IRON: [f32; 3] = [0.25, 0.23, 0.22];
-const STRAW: [f32; 3] = [0.80, 0.64, 0.36];
-/// How much bigger a player's crate is drawn on the cart, near the camera.
-pub const MARK_SIZE: f32 = 1.5;
 /// Each player's colour, painted on their crate: red, blue, green, yellow.
 pub const PLAYERS: [[f32; 3]; MARKS] = [
     [0.78, 0.19, 0.13],
@@ -24,20 +21,40 @@ pub const PLAYERS: [[f32; 3]; MARKS] = [
     [0.20, 0.52, 0.26],
     [0.92, 0.72, 0.16],
 ];
-/// The cart's bed: its middle across the screen, how far below the tree's foot (m), its wheels.
-const CART_X: f32 = 0.47;
-pub const BED: f32 = 2.45;
-const WHEEL: f32 = 0.42;
-const SLOT: f32 = 1.36;
+/// The mule's length along the track (m), and the most a slot on the bed takes (m).
+const MULE: f32 = 1.7;
+/// How big the mule is drawn (its own metres to the track's).
+const MULE_SIZE: f32 = 1.15;
+const SLOT_MOST: f32 = 1.5;
 
-/// Where the cart's bed is (px: its middle, its top).
-fn bed(v: &View) -> [f32; 2] {
-    [v.size[0] * CART_X, v.ground + BED * v.s]
+/// Where the cart stands, low on the near earth: its bed's left end and top (px), a slot's width (px),
+/// how big a player's crate is drawn there, its wheels' radius (px).
+pub struct Lay {
+    pub left: f32,
+    pub top: f32,
+    pub slot: f32,
+    pub mark: f32,
+    pub wheel: f32,
+}
+
+pub fn lay(v: &View) -> Lay {
+    let wide = v.size[0] / v.s;
+    let below = (v.size[1] - v.ground) / v.s;
+    let bed = (wide - MULE - 0.25).min(MARKS as f32 * SLOT_MOST);
+    let slot = bed / MARKS as f32;
+    let left = ((wide - bed - MULE) * 0.5).max(0.05);
+    Lay {
+        left: left * v.s,
+        top: v.ground + (below * 0.52).clamp(2.4, 4.0) * v.s,
+        slot: slot * v.s,
+        mark: (slot * 0.97 / (2.0 * CRATE_HALF)).min(1.75),
+        wheel: 0.5 * v.s,
+    }
 }
 
 /// Slot `i`'s middle on the bed (px across), `i` may run past the ends as crates slide.
-fn slot(v: &View, i: f32) -> f32 {
-    bed(v)[0] + (i - (MARKS as f32 - 1.0) * 0.5) * SLOT * v.s
+fn slot(l: &Lay, i: f32) -> f32 {
+    l.left + (i + 0.5) * l.slot
 }
 
 /// A crate at `c` (px, its bottom middle), `k` times its size, `held` olives heaped in it; a player's
@@ -160,31 +177,42 @@ fn chalk(cel: &mut Cel, c: [f32; 2], w: f32, hgt: f32, n: u16, k: f32) {
     }
 }
 
-/// The olive sprig laid on the fullest crate's heap: a twig, its narrow leaves, three black olives.
-fn sprig(cel: &mut Cel, c: [f32; 2], k: f32, full: f32) {
+/// The top of a crate's heap (px), `full` 0..1 of a tree.
+fn heap_top(cel: &Cel, c: [f32; 2], k: f32, full: f32) -> [f32; 2] {
     let s = cel.v.s * k;
     let w = CRATE_HALF * s;
     let rows = (full * OLIVES as f32 / 4.0 / 7.0).min(11.0);
-    let top = c[1] - 1.2 * w - rows * (2.0 * w * 0.86 / 8.0) * 0.56 - s * 0.02;
-    let a = [c[0] - w * 0.75, top + s * 0.06];
-    let b = [c[0] + w * 0.7, top - s * 0.08];
+    [
+        c[0],
+        c[1] - 1.2 * w - rows * (2.0 * w * 0.86 / 8.0) * 0.56 - s * 0.02,
+    ]
+}
+
+/// The olive sprig on a heap's top `c` (px): a twig, its narrow leaves, three black olives; `turn` its
+/// tilt (radians) as it flies.
+fn sprig(cel: &mut Cel, c: [f32; 2], k: f32, turn: f32) {
+    let s = cel.v.s * k;
+    let w = CRATE_HALF * s;
+    let (co, si) = (turn.cos(), turn.sin());
+    let rot = |dx: f32, dy: f32| [c[0] + dx * co - dy * si, c[1] + dx * si + dy * co];
+    let a = rot(-w * 0.75, s * 0.06);
+    let b = rot(w * 0.7, -s * 0.08);
     cel.ink_line(a, b, s * 0.012);
     cel.paint_line(a, b, s * 0.012, [0.42, 0.33, 0.24]);
     for i in 0..7 {
         let u = 0.1 + i as f32 * 0.13;
         let p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
         let side = if i % 2 == 0 { -1.0 } else { 1.0 };
-        let e = [p[0] + s * 0.11, p[1] + side * s * 0.07];
+        let d = [s * 0.11, side * s * 0.07];
+        let e = [p[0] + d[0] * co - d[1] * si, p[1] + d[0] * si + d[1] * co];
         cel.ink_line(p, e, s * 0.022);
         cel.paint_line(p, e, s * 0.022, if i % 2 == 0 { LEAF[2] } else { LEAF[1] });
     }
     for i in 0..3 {
         let u = 0.3 + i as f32 * 0.18;
-        let p = [
-            a[0] + (b[0] - a[0]) * u,
-            a[1] + (b[1] - a[1]) * u + s * 0.04,
-        ];
-        cel.olive(p, Ripe::Black, 1.3 * k, 0.4);
+        let p = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+        let p = [p[0] - si * s * 0.04, p[1] + co * s * 0.04];
+        cel.olive(p, Ripe::Black, 1.3 * k, 0.4 + turn);
     }
 }
 
@@ -193,41 +221,54 @@ fn fullness(held: [u16; 3]) -> f32 {
     held.iter().sum::<u16>() as f32 / OLIVES as f32
 }
 
-/// The cart on the track below: its bed, its wheels (turned as far as it has rolled, m), the shafts off
-/// to the mule beyond the right edge; on it the players' crates, the sprig on the fullest.
+/// The cart low on the near earth: its bed, its two wheels (turned as far as it has rolled, m), the
+/// shafts to the mule; on it the players' crates, the sprig on the fullest (flying to a new fullest).
 pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
     let v = cel.v;
-    let [bx, by] = bed(&v);
-    let half = (MARKS as f32 * 0.5) * SLOT * v.s + v.s * 0.1;
-    let thick = v.s * 0.07;
-    // its shadow on the track
-    let sy = by + (0.12 + 2.0 * WHEEL) * v.s;
-    cel.paint_line([bx - half, sy], [bx + half, sy], v.s * 0.09, EARTH_SHADE);
+    let l = lay(&v);
+    let by = l.top;
+    let (x0, x1) = (
+        l.left - 0.08 * v.s,
+        l.left + MARKS as f32 * l.slot + 0.08 * v.s,
+    );
+    let thick = v.s * 0.08;
+    let ground = by + thick + 0.1 * v.s + 2.0 * l.wheel;
+    // the shadow under the cart and the mule
+    cel.paint_line(
+        [x0, ground],
+        [x1 + MULE * v.s, ground],
+        v.s * 0.08,
+        EARTH_SHADE,
+    );
+    let walking = (h.walk() * std::f32::consts::PI).sin().clamp(0.0, 1.0);
+    let ms = v.s * MULE_SIZE;
+    let mule = [x1 + 0.6 * v.s, ground];
+    cel.mule(mule, ms, rolled / MULE_SIZE, walking.sqrt());
+    // the shafts, from the bed to the mule's collar
+    let collar = [mule[0] + 0.42 * ms, ground - 0.86 * ms];
+    let sh = [x1 - 0.1 * v.s, by + thick * 0.5];
+    cel.ink_line(sh, collar, thick * 0.35);
+    cel.paint_line(sh, collar, thick * 0.35, WOOD_DARK);
     // the wheels under the bed, spoked, an iron tyre
-    let turn = rolled / WHEEL;
-    for wx in [-0.62, 0.62] {
-        let c = [bx + wx * half, by + (0.12 + WHEEL) * v.s];
-        let r = WHEEL * v.s;
+    let turn = rolled * v.s / l.wheel;
+    for wx in [0.22, 0.78] {
+        let c = [x0 + (x1 - x0) * wx, by + thick + 0.1 * v.s + l.wheel];
+        let r = l.wheel;
         cel.ink_disc(c, r);
         cel.paint_disc(c, r, IRON);
-        cel.paint_disc(c, r * 0.86, WOOD_DARK);
-        cel.paint_disc(c, r * 0.74, mix(EARTH_SHADE, WOOD_DARK, 0.4));
-        for k in 0..8 {
-            let a = turn + k as f32 * std::f32::consts::TAU / 8.0;
-            let e = [c[0] + a.cos() * r * 0.8, c[1] + a.sin() * r * 0.8];
-            cel.ink_line(c, e, r * 0.045);
-            cel.paint_line(c, e, r * 0.045, WOOD);
+        cel.paint_disc(c, r * 0.87, WOOD_DARK);
+        cel.paint_disc(c, r * 0.76, mix(EARTH_SHADE, WOOD_DARK, 0.4));
+        for k in 0..10 {
+            let a = turn + k as f32 * std::f32::consts::TAU / 10.0;
+            let e = [c[0] + a.cos() * r * 0.82, c[1] + a.sin() * r * 0.82];
+            cel.ink_line(c, e, r * 0.04);
+            cel.paint_line(c, e, r * 0.04, WOOD);
         }
-        cel.ink_disc(c, r * 0.16);
-        cel.paint_disc(c, r * 0.16, WOOD_DARK);
+        cel.ink_disc(c, r * 0.17);
+        cel.paint_disc(c, r * 0.17, WOOD_DARK);
     }
-    // the shafts, off to the right where the mule stands
-    let sh = [bx + half, by + thick * 0.5];
-    let far = [v.size[0] + v.s, by - v.s * 0.35];
-    cel.ink_line(sh, far, thick * 0.4);
-    cel.paint_line(sh, far, thick * 0.4, WOOD_DARK);
     // the bed: a heavy plank, its edge lit
-    let (a, b) = ([bx - half, by + thick], [bx + half, by + thick]);
+    let (a, b) = ([x0, by + thick], [x1, by + thick]);
     cel.ink_line(a, b, thick);
     cel.paint_line(a, b, thick, WOOD_DARK);
     cel.paint_line(
@@ -241,10 +282,10 @@ pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
     let sliding = matches!(h.phase, Phase::Carrying { .. }) && h.playing && h.marks.len() >= MARKS;
     let e = k * k * (3.0 - 2.0 * k);
     let shift = if sliding { e } else { 0.0 };
-    let top = best(&h.marks).filter(|_| h.sprig_shown());
     let last = h.marks.len().saturating_sub(1);
+    let mut tops = [[0.0f32; 2]; MARKS];
     for (i, m) in h.marks.iter().enumerate() {
-        let x = slot(&v, i as f32 - shift);
+        let x = slot(&l, i as f32 - shift);
         let mut y = by;
         if sliding && i == 0 {
             // off the back and down
@@ -254,10 +295,36 @@ pub fn cart(cel: &mut Cel, h: &Harvest, rolled: f32) {
             Phase::Tally { .. } if i == last => h.chalked,
             _ => m.tally(),
         };
-        crate_at(cel, [x, y], MARK_SIZE, m.held, Some(m.colour), tally);
-        if top == Some(i) {
-            sprig(cel, [x, y], MARK_SIZE, fullness(m.held));
+        crate_at(cel, [x, y], l.mark, m.held, Some(m.colour), tally);
+        tops[i.min(MARKS - 1)] = heap_top(cel, [x, y], l.mark, fullness(m.held));
+    }
+    match h.sprig() {
+        Some(Sprig::On(i)) if i < MARKS => sprig(cel, tops[i], l.mark, 0.0),
+        Some(Sprig::Flying { from, to, k }) if to < MARKS => {
+            // lifted off the crate it lay on (or dropped in from above), over, and down onto the new
+            // fullest with a little bounce
+            let a = from
+                .filter(|&f| f < MARKS)
+                .map_or([tops[to][0], -v.s], |f| tops[f]);
+            let b = tops[to];
+            let u = k * k * (3.0 - 2.0 * k);
+            let hop = if from.is_some() {
+                (k * std::f32::consts::PI).sin() * v.s * 1.6
+            } else {
+                0.0
+            };
+            let bounce = if k > 0.8 {
+                ((k - 0.8) / 0.2 * std::f32::consts::PI).sin() * v.s * 0.1
+            } else {
+                0.0
+            };
+            let c = [
+                a[0] + (b[0] - a[0]) * u,
+                a[1] + (b[1] - a[1]) * u - hop - bounce,
+            ];
+            sprig(cel, c, l.mark, (1.0 - k) * (k * 14.0).sin() * 0.6);
         }
+        _ => {}
     }
 }
 
@@ -278,8 +345,9 @@ pub fn working_crate(cel: &mut Cel, h: &Harvest, x0: f32) {
     let e = k * k * (3.0 - 2.0 * k);
     let colour = h.playing.then_some((h.rounds % MARKS as u32) as u8);
     let to = if h.playing {
+        let l = lay(&v);
         let i = h.marks.len().min(MARKS - 1);
-        [slot(&v, i as f32), bed(&v)[1]]
+        [slot(&l, i as f32), l.top]
     } else {
         // the picker's crate goes off along the row to his own trailer
         [v.size[0] + v.s, at_net[1]]
@@ -290,113 +358,11 @@ pub fn working_crate(cel: &mut Cel, h: &Harvest, x0: f32) {
         at_net[1] + (to[1] - at_net[1]) * e - hop,
     ];
     let size = if h.playing {
-        1.0 + (MARK_SIZE - 1.0) * e
+        1.0 + (lay(&v).mark - 1.0) * e
     } else {
         1.0
     };
     // its colour painted on as it goes to the cart
     let colour = colour.filter(|_| k > 0.0);
     crate_at(cel, c, size, h.crate_held, colour, 0);
-}
-
-/// Points round an ellipse (px): `n` of them, from angle `a0` to `a1`.
-fn arc(c: [f32; 2], r: [f32; 2], a0: f32, a1: f32, k: usize, n: usize) -> [f32; 2] {
-    let a = a0 + (a1 - a0) * k as f32 / n as f32;
-    [c[0] + a.cos() * r[0], c[1] + a.sin() * r[1]]
-}
-
-/// What the women of the crew bring to the grove and leave on the near earth (El Salto, SOURCES.md):
-/// the basket (canasta) with the olives picked up from the ground, and the sieve (criba) that cleans them
-/// of leaves, leaning on it; set down at each tree (`x0` m along the row).
-pub fn props(cel: &mut Cel, x0: f32) {
-    let v = cel.v;
-    let dx = x0 * v.s;
-    let y = v.ground + 4.35 * v.s;
-    let s = v.s * 1.4;
-    // the basket: wicker in bands, its rim, its arched handle
-    let b = [v.size[0] * 0.2 + dx, y];
-    let (bw, bh) = (0.42 * s, 0.36 * s);
-    let band = bh / 4.0;
-    for pass in 0..2 {
-        for i in 0..4 {
-            let yy = b[1] - band * (i as f32 + 0.5);
-            let ww = bw * (0.82 + 0.06 * i as f32);
-            let (a, z) = ([b[0] - ww + band * 0.5, yy], [b[0] + ww - band * 0.5, yy]);
-            if pass == 0 {
-                cel.ink_line(a, z, band * 0.55);
-            } else {
-                let straw = if i % 2 == 0 {
-                    STRAW
-                } else {
-                    mix(STRAW, WOOD_DARK, 0.25)
-                };
-                cel.paint_line(a, z, band * 0.55, straw);
-            }
-        }
-    }
-    // the black olives picked up into it, over its rim
-    let rim = b[1] - bh;
-    for i in 0..9 {
-        let x = b[0] + (i as f32 - 4.0) * bw * 0.2;
-        let up = (1.0 - ((i as f32 - 4.0) / 4.5).powi(2)) * s * 0.06;
-        cel.olive([x, rim - up], Ripe::Black, 1.5, (i as f32 * 1.9).sin());
-    }
-    let (a, z) = ([b[0] - bw * 1.02, rim], [b[0] + bw * 1.02, rim]);
-    cel.ink_line(a, z, band * 0.35);
-    cel.paint_line(a, z, band * 0.35, mix(STRAW, WOOD_DARK, 0.4));
-    let hc = [b[0], rim];
-    let n = 10;
-    for k in 0..n {
-        let p = arc(
-            hc,
-            [bw * 0.8, bh * 1.1],
-            std::f32::consts::PI,
-            std::f32::consts::TAU,
-            k,
-            n,
-        );
-        let q = arc(
-            hc,
-            [bw * 0.8, bh * 1.1],
-            std::f32::consts::PI,
-            std::f32::consts::TAU,
-            k + 1,
-            n,
-        );
-        cel.ink_line(p, q, s * 0.025);
-        cel.paint_line(p, q, s * 0.025, STRAW);
-    }
-    // the sieve, a wooden hoop with its mesh, leaning on the earth beyond
-    let c = [v.size[0] * 0.66 + dx, y - 0.3 * s];
-    let r = [0.38 * s, 0.3 * s];
-    let n = 18;
-    for pass in 0..2 {
-        for k in 0..n {
-            let p = arc(c, r, 0.0, std::f32::consts::TAU, k, n);
-            let q = arc(c, r, 0.0, std::f32::consts::TAU, k + 1, n);
-            if pass == 0 {
-                cel.ink_line(p, q, s * 0.04);
-            } else {
-                cel.paint_line(p, q, s * 0.04, WOOD);
-            }
-        }
-    }
-    for i in 1..7 {
-        let u = i as f32 / 7.0 * 2.0 - 1.0;
-        let h = (1.0 - u * u).sqrt();
-        let x = c[0] + u * r[0] * 0.92;
-        cel.pen(
-            [x, c[1] - h * r[1] * 0.9],
-            [x, c[1] + h * r[1] * 0.9],
-            0.35,
-            IRON,
-        );
-        let yy = c[1] + u * r[1] * 0.92;
-        cel.pen(
-            [c[0] - h * r[0] * 0.9, yy],
-            [c[0] + h * r[0] * 0.9, yy],
-            0.35,
-            IRON,
-        );
-    }
 }

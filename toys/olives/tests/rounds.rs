@@ -35,7 +35,13 @@ fn a_players_round_leaves_a_mark() {
     run(&mut h, 14.0, 0.0, 0.0, true);
     assert_eq!(h.marks.len(), 1);
     assert!(h.marks[0].kg() > 10.0, "{:?}", h.marks[0]);
-    assert!(matches!(h.phase, Phase::Ready), "{:?}", h.phase);
+    // the next tree waits for the next player, or the picker has come to it
+    assert!(!h.players_round(), "{:?}", h.phase);
+    assert!(
+        matches!(h.phase, Phase::Ready | Phase::Picking { .. }),
+        "{:?}",
+        h.phase
+    );
     run(&mut h, 4.0, 1.0, 0.0, true);
     assert!(h.count(At::Net).iter().sum::<usize>() > 10);
 }
@@ -92,5 +98,11 @@ fn a_crate_is_tallied_then_the_cart_rolls_on() {
     assert_eq!(h.marks.len(), 1);
     assert_eq!(chalk, h.marks[0].tally());
     assert!(best);
-    assert!(matches!(h.phase, Phase::Ready), "{:?}", h.phase);
+    // the next tree waits for the next player, or the picker has come to it
+    assert!(!h.players_round(), "{:?}", h.phase);
+    assert!(
+        matches!(h.phase, Phase::Ready | Phase::Picking { .. }),
+        "{:?}",
+        h.phase
+    );
 }

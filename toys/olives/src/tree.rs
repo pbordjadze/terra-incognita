@@ -97,6 +97,8 @@ pub struct Olive {
     pub v: [f32; 3],
     pub size: f32,
     pub turn: f32,
+    /// let go in a player's round (the picker's olives are his: they count for no one)
+    pub mine: bool,
 }
 
 pub struct Tree {
@@ -120,8 +122,11 @@ impl Tree {
             let m = (r.unit() * masses.len() as f32) as usize % masses.len();
             let mass = masses[m];
             let a = r.range(0.0, std::f32::consts::TAU);
-            let d = mass.r * r.range(0.55, 1.0);
-            let c = [mass.c[0] + d * a.cos(), mass.c[1] + d * a.sin() * 0.8];
+            let d = mass.r * r.range(0.3, 0.95);
+            let c = [
+                mass.c[0] + d * a.cos() * 1.05,
+                mass.c[1] + d * a.sin() * 0.75,
+            ];
             let n = 2 + (r.unit() * 4.0) as usize;
             // the sunny outside of the crown ripens first
             let sun = ((c[1] - CROWN_LOW) / (CROWN_TOP - CROWN_LOW)).clamp(0.0, 1.0);
@@ -147,6 +152,7 @@ impl Tree {
                     v: [0.0; 3],
                     size: r.range(0.85, 1.15),
                     turn: r.range(-0.6, 0.6),
+                    mine: false,
                 });
             }
         }
@@ -253,25 +259,39 @@ fn limbs(r: &mut Rng) -> Vec<Limb> {
     out
 }
 
-/// The crown: leaf masses over a low dome, wider than tall, as the groves prune them for the pole.
+/// The crown: a few big leaf masses over a low dome, wider than tall, as the groves prune them for the
+/// pole: a low row of four, three over them, two on top.
 fn crown(r: &mut Rng) -> Vec<Mass> {
     let mut out = Vec::new();
-    for i in 0..72 {
-        let u = r.range(-1.0, 1.0);
-        let top = 1.0 - u * u;
-        let x = u * CROWN_HALF * 0.92;
-        let y = CROWN_LOW + 0.3 + r.range(0.0, 1.0).sqrt() * top * (CROWN_TOP - CROWN_LOW - 0.6);
-        let rad = r.range(0.3, 0.52) * if i < 10 { 1.3 } else { 1.0 };
-        let h = (y - CROWN_LOW) / (CROWN_TOP - CROWN_LOW);
-        out.push(Mass {
-            c: [x, y],
-            r: rad,
-            reach: 0.35 + 0.65 * h + 0.3 * u.abs(),
-            phase: r.range(0.0, std::f32::consts::TAU),
-            shade: (1.0 - h) * 0.6 + r.range(0.0, 0.3),
-        });
+    let rows: [(f32, &[f32], f32); 3] = [
+        (2.35, &[-1.5, -0.52, 0.5, 1.5], 0.78),
+        (3.45, &[-1.0, 0.02, 1.02], 0.86),
+        (4.4, &[-0.5, 0.56], 0.74),
+    ];
+    for (row, &(y, xs, rad)) in rows.iter().enumerate() {
+        for &x in xs {
+            let c = [x + r.range(-0.14, 0.14), y + r.range(-0.12, 0.12)];
+            let h = (c[1] - CROWN_LOW) / (CROWN_TOP - CROWN_LOW);
+            out.push(Mass {
+                c,
+                r: rad * r.range(0.82, 1.15),
+                reach: 0.35 + 0.65 * h + 0.15 * x.abs(),
+                phase: r.range(0.0, std::f32::consts::TAU),
+                // the low front row in the deepest shade, the middle row behind it, the top in the sun
+                shade: [0.75, 0.45, 0.1][row] + r.range(0.0, 0.15),
+            });
+        }
     }
-    // drawn from the back (the darker, lower masses) to the front
-    out.sort_by(|a, b| b.shade.total_cmp(&a.shade));
+    // painted from the back: the middle row, the top, then the low row in front
+    let order = |m: &Mass| {
+        if m.c[1] < 2.9 {
+            2
+        } else if m.c[1] > 4.0 {
+            1
+        } else {
+            0
+        }
+    };
+    out.sort_by_key(order);
     out
 }
