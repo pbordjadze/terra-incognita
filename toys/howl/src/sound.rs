@@ -26,6 +26,8 @@ pub enum Near {
     Far = 2,
     /// on the road, a few steps off (the naturalist)
     Road = 3,
+    /// only the far shore's echo of it (a phone's wolf, heard back from the lake on the big screen)
+    Echo = 4,
 }
 
 #[derive(Default, Debug)]
@@ -220,8 +222,8 @@ impl Mix {
         out
     }
 
-    /// One voice's sample: (dry, send to the lake), and its pan.
-    fn voice(&mut self, i: usize) -> (f32, f32, f32) {
+    /// One voice's sample: (dry, send to the lake, send to the far shore's echo alone), and its pan.
+    fn voice(&mut self, i: usize) -> (f32, f32, f32, f32) {
         let s = &self.shared.slots[i];
         let (hz, level, pan) = (s.hz.get(), s.level.get(), s.pan.get());
         let near = s.near.get() as u8;
@@ -233,7 +235,7 @@ impl Mix {
         let lvl = g.level.to(level.clamp(0.0, 1.0), Glide::rate(0.03, sr));
         if lvl < 1e-5 && level <= 0.0 {
             g.level.v = 0.0;
-            return (0.0, 0.0, pan);
+            return (0.0, 0.0, 0.0, pan);
         }
         let hz = g.hz.to(hz.clamp(60.0, 1500.0), Glide::rate(0.012, sr));
         // a living voice wavers: a slow jitter of the pitch, a few cents
@@ -258,10 +260,15 @@ impl Mix {
             0 => (0.95, 0.10),
             1 => (0.55, 0.35),
             3 => (0.85, 0.22),
+            4 => {
+                // the lake's echo of a phone's howl: darkened, and only as it comes back off the far shore
+                let y = g.air.low(x, 1100.0, sr);
+                return (0.0, 0.0, y * 0.5, pan);
+            }
             _ => {
-                // beyond the hills: the air takes the highs, and the room most of it
-                let y = g.air.low(x, 1400.0, sr);
-                return (y * 0.16, y * 0.42, pan);
+                // across the lake, nearer now: the air takes the highs, and the room much of it
+                let y = g.air.low(x, 1900.0, sr);
+                return (y * 0.30, y * 0.48, 0.0, pan);
             }
         };
         let y = if near == 1 {
@@ -269,7 +276,7 @@ impl Mix {
         } else {
             x
         };
-        (y * dry, y * wet, pan)
+        (y * dry, y * wet, 0.0, pan)
     }
 
     fn world(&mut self, w: f32) -> (f32, f32) {
@@ -387,16 +394,18 @@ impl Synth for Mix {
             let mut l = 0.0;
             let mut r = 0.0;
             let mut send = 0.0;
+            let mut late = 0.0;
             for i in 0..SLOTS {
-                let (dry, wet, pan) = self.voice(i);
+                let (dry, wet, back, pan) = self.voice(i);
                 let (pl, pr) = voice::pan(pan * 2.0 - 1.0);
                 l += dry * pl;
                 r += dry * pr;
                 send += wet;
+                late += back;
             }
             let w = self.world.to(w_aim, Glide::rate(0.5, sr));
             let (wl, wr) = self.world(w);
-            let echo = self.shore(send * 0.5);
+            let echo = self.shore(send * 0.5 + late);
             let room = self.room(send + echo * 0.35);
             l += wl + room * 0.9 + echo * 0.12;
             r += wr + room * 0.9 + echo * 0.18;

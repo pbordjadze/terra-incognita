@@ -78,6 +78,14 @@ pub struct Night {
     /// the last answer, and how far the crowd's heads are turned toward it (0..1)
     pub last: Answer,
     pub turn: f32,
+    /// how many of the pack across have come out onto the far shore to listen (0..FAR): more as the
+    /// chorus sounds bigger, so the room sees what it is doing together
+    pub listening: f32,
+    /// the opening chorus (the place's pack alone, before anyone plays) and whether one of the players'
+    /// wolves has howled in this chorus, and when one last sounded
+    pub opening: bool,
+    pub joined: bool,
+    led_at: f64,
     pub t: f64,
     seed: u32,
 }
@@ -98,6 +106,10 @@ impl Night {
             rounds: 0,
             last: Answer::None,
             turn: 0.0,
+            listening: 0.0,
+            opening: true,
+            joined: false,
+            led_at: -99.0,
             t: 0.0,
             seed: mix(seed),
         };
@@ -247,8 +259,19 @@ impl Night {
         self.t = t;
         self.lines(t);
         self.walk(dt);
+        if self
+            .wolves
+            .iter()
+            .any(|w| w.who != Who::Place && w.voice.sounding())
+        {
+            self.led_at = t;
+            if matches!(self.phase, Phase::Chorus { .. }) {
+                self.joined = true;
+            }
+        }
         self.sing(t, dt);
         self.round(t, dt);
+        self.listen(dt);
         let toward = if matches!(self.phase, Phase::Heard { answer, .. } if answer != Answer::None)
         {
             1.0
@@ -256,6 +279,34 @@ impl Night {
             0.0
         };
         self.turn += (toward - self.turn) * (1.0 - (-dt / 1.2).exp());
+    }
+
+    /// Whether anyone plays: a phone's wolf, or this device's own touch.
+    pub fn players_here(&self) -> bool {
+        self.wolves
+            .iter()
+            .any(|w| w.who != Who::Place && !w.leaving)
+    }
+
+    /// The pack across coming out onto the far shore as the chorus grows, and slipping back when it ends
+    /// without drawing them (with the third rule off they never come).
+    fn listen(&mut self, dt: f32) {
+        let out = match self.phase {
+            Phase::Chorus { size, .. } if self.joined || self.opening => (size - 0.6) / 0.9,
+            Phase::Wait { answer, .. } | Phase::Heard { answer, .. } => match answer {
+                Answer::Pack => self.far.len().max(4) as f32,
+                Answer::Lone => 1.0,
+                Answer::None => 0.0,
+            },
+            _ => 0.0,
+        };
+        let out = if self.on[2] {
+            out.clamp(0.0, FAR as f32)
+        } else {
+            0.0
+        };
+        let rate = if out > self.listening { 1.4 } else { 3.0 };
+        self.listening += (out - self.listening) * (1.0 - (-dt / rate).exp());
     }
 
     /// Phones gone quiet: a howl with no word for a while ends; a wolf whose line went long ago leaves.
@@ -298,7 +349,10 @@ impl Night {
     /// Every voice a step: the place's wolves and the pack across sing by their singers, keeping off each
     /// other's notes (or not, with that rule off).
     fn sing(&mut self, t: f64, dt: f32) {
-        let chorus = matches!(self.phase, Phase::Chorus { .. });
+        // (the place's wolves howl with the players, never for them: once anyone plays, they sing only
+        // while a player's wolf has sounded within the last moment, so a chorus is as big as the room makes it)
+        let led = self.opening || !self.players_here() || t - self.led_at < 1.5;
+        let chorus = matches!(self.phase, Phase::Chorus { .. }) && led;
         let lead = self.lead();
         let notes: Vec<f32> = self
             .wolves
@@ -451,6 +505,8 @@ impl Night {
         if (quiet && s > 12.0) || ended {
             self.rounds += 1;
             let answer = self.decide(size);
+            self.opening = false;
+            self.joined = false;
             let wait = 1.5 + 2.0 * self.rand() as f64;
             self.phase = Phase::Wait {
                 until: t + wait,
@@ -473,6 +529,14 @@ impl Night {
             return Answer::None;
         }
         let r = self.rand();
+        // (the place's pack alone, before anyone plays: a lone wolf answers it, to show what can happen;
+        // a round no player howled in draws nothing, so doing nothing never beats trying)
+        if self.opening && !self.joined {
+            return Answer::Lone;
+        }
+        if !self.joined {
+            return Answer::None;
+        }
         if size >= 3.6 {
             if r < 0.85 {
                 Answer::Pack
@@ -485,7 +549,7 @@ impl Night {
                 r if r < 0.75 => Answer::Lone,
                 _ => Answer::None,
             }
-        } else if r < 0.3 {
+        } else if size >= 0.9 && r < 0.3 {
             Answer::Lone
         } else {
             Answer::None

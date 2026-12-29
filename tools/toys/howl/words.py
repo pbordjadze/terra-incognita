@@ -29,14 +29,13 @@ ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', '
 
 LINES = [(f'wolf{i + 1}', f'You are the {o} wolf.') for i, o in enumerate(ORDINALS)] + [
     ('hold', 'Hold to howl.'),
-    ('slide', 'Slide up or down to bend it.'),
-    ('near', 'Someone is on your note.'),
-    ('off', 'Slide off it.'),
-    ('pack', 'The pack across the lake answered.'),
+    ('slide', 'Slide to bend it.'),
+    ('off', 'Slide off their note.'),
+    ('pack', 'The pack answered.'),
     ('lone', 'A lone wolf answered.'),
     ('none', 'No answer this time.'),
     ('wait', 'Waiting for the big screen.'),
-    ('call', 'The naturalist howls. Answer.'),
+    ('call', 'Howl back.'),
 ]
 
 

@@ -7,7 +7,6 @@ pub enum Line {
     Wolf(u8),
     Hold,
     Slide,
-    Near,
     Off,
     Pack,
     Lone,
@@ -22,13 +21,12 @@ impl Line {
             Line::Wolf(n) => n.clamp(1, 15) as u32 - 1,
             Line::Hold => 15,
             Line::Slide => 16,
-            Line::Near => 17,
-            Line::Off => 18,
-            Line::Pack => 19,
-            Line::Lone => 20,
-            Line::None => 21,
-            Line::Wait => 22,
-            Line::Call => 23,
+            Line::Off => 17,
+            Line::Pack => 18,
+            Line::Lone => 19,
+            Line::None => 20,
+            Line::Wait => 21,
+            Line::Call => 22,
         }
     }
 }
@@ -53,7 +51,7 @@ struct Entry {
 impl Words {
     pub fn read(json: &[u8]) -> Option<Words> {
         let s: Sheet = serde_json::from_slice(json).ok()?;
-        (s.lines.len() >= 24 && s.row > 0.0).then(|| Words {
+        (s.lines.len() >= 23 && s.row > 0.0).then(|| Words {
             row_px: s.row,
             widths: s.lines.iter().map(|e| e.w.max(1.0)).collect(),
         })
@@ -78,7 +76,7 @@ mod tests {
     #[test]
     fn the_sheet_has_every_line() {
         let w = super::Words::read(include_bytes!("../data/words.json")).expect("the sheet");
-        assert_eq!(w.widths.len(), 24);
+        assert_eq!(w.widths.len(), 23);
         assert!(w.row(super::Line::Wolf(15)).1 > 100.0);
     }
 }

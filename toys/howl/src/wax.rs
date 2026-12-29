@@ -7,8 +7,10 @@
 //! So: the ground is painted once in gouache and crayon (`ground.wgsl`, into `ground`). Each frame of the
 //! film (twelve a second), the heat gun melts the last frame's figures (`melt.wgsl`: softened, run a
 //! little, mostly lifted, the rest a ghost), and the new frame's figures are brushed on in hot wax
-//! (`dab.wgsl`, the strokes `scene.rs` and `padview.rs` lay). Between frames the camera looks at the board:
-//! the ground through its palm wax, the figures on it, the lamps on the wax (`compose.wgsl`).
+//! (`dab.wgsl`, the strokes `scene.rs` and `padview.rs` lay), then scraped back where the frame wants a
+//! line cut into it (the same shader drawn as an eraser: the wax lifted to the ground, as a stylus or the
+//! brush's handle does). Between frames the camera looks at the board: the ground through its palm wax, the
+//! figures on it, the lamps on the wax (`compose.wgsl`).
 
 use bytemuck::{Pod, Zeroable};
 use toy_kit::later::Later;
@@ -22,8 +24,34 @@ pub const MOST: usize = 30_000;
 /// The longest side of the wax board and of the ground (px): the picture is filmed at most this fine.
 const WAX_SIDE: f32 = 1600.0;
 const GROUND_SIDE: f32 = 2600.0;
-/// How much of the last frame's wax the heat gun leaves.
-pub const KEEP: f32 = 0.34;
+/// How much of the last frame's wax the heat gun leaves where it was thin (thick wax keeps more: it doesn't
+/// all run off in one pass), so each frame is painted into the smeared remains of the last.
+pub const KEEP: f32 = 0.36;
+
+/// One frame's work at the board: the strokes of hot wax, then the scrapes into them.
+#[derive(Default)]
+pub struct Strokes {
+    pub paint: Vec<Dab>,
+    pub scrape: Vec<Dab>,
+    /// how hard the heat gun goes over the last frame (1 as usual; more, the old frame runs further)
+    pub heat: f32,
+}
+
+impl Strokes {
+    pub fn new() -> Strokes {
+        Strokes {
+            paint: Vec::with_capacity(MOST),
+            scrape: Vec::with_capacity(MOST / 8),
+            heat: 1.0,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.paint.clear();
+        self.scrape.clear();
+        self.heat = 1.0;
+    }
+}
 
 /// One stroke of the brush: the segment `a`..`b` (screen px) thickened by `r`, its seed (the hairs), how
 /// much wax piles at its edges, how streaky (0 smooth, 1 dry brush), its colour (straight) and how much wax
@@ -54,6 +82,7 @@ struct Pipes {
     ground: wgpu::RenderPipeline,
     melt: wgpu::RenderPipeline,
     dab: wgpu::RenderPipeline,
+    scrape: wgpu::RenderPipeline,
     compose: wgpu::RenderPipeline,
 }
 
@@ -262,7 +291,17 @@ fn pipeline(
 const DAB_ATTRS: [wgpu::VertexAttribute; 4] =
     wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4];
 
-fn dab_pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+/// The scrape: what the stroke covers loses that much of its wax (colour and thickness together).
+fn lift() -> wgpu::BlendState {
+    let c = wgpu::BlendComponent {
+        src_factor: wgpu::BlendFactor::Zero,
+        dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+        operation: wgpu::BlendOperation::Add,
+    };
+    wgpu::BlendState { color: c, alpha: c }
+}
+
+fn dab_pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout, scrape: bool) -> wgpu::RenderPipeline {
     let shader = gpu.shader(
         "howl-dab",
         &format!(
@@ -282,7 +321,7 @@ fn dab_pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline 
         &shader,
         bgl,
         WAX,
-        Some(Gpu::over()),
+        Some(if scrape { lift() } else { Gpu::over() }),
         &buffers,
     )
 }
@@ -334,7 +373,8 @@ impl Wax {
             Later::new(move || Pipes {
                 ground: full(&gpu, "howl-ground", include_str!("ground.wgsl"), &g, GROUND),
                 melt: full(&gpu, "howl-melt", include_str!("melt.wgsl"), &m, WAX),
-                dab: dab_pipeline(&gpu, &d),
+                dab: dab_pipeline(&gpu, &d, false),
+                scrape: dab_pipeline(&gpu, &d, true),
                 compose: full(
                     &gpu,
                     "howl-compose",
@@ -361,7 +401,7 @@ impl Wax {
         let wt = toy_kit::gpu::textures::Texture::from_pixels(gpu, "howl-words", sheet, false);
         let atlas = [sheet.width as f32, sheet.height as f32, 112.0];
         let u_ground = uniform(gpu, "howl-ground", 96);
-        let u_melt = uniform(gpu, "howl-melt", 16);
+        let u_melt = uniform(gpu, "howl-melt", 32);
         let u_dab = uniform(gpu, "howl-dab", 16);
         let u_compose = uniform(gpu, "howl-compose", 160);
         let dabs = gpu.buffer(&wgpu::BufferDescriptor {
@@ -447,13 +487,27 @@ impl Wax {
         self.ground_due = false;
     }
 
-    /// One frame of the film: the last frame melted, then `dabs` brushed on.
-    pub fn frame(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, dabs: &[Dab], keep: f32) {
+    /// One frame of the film: the last frame melted, then the strokes brushed on and the scrapes cut.
+    pub fn frame(&mut self, gpu: &Gpu, enc: &mut wgpu::CommandEncoder, s: &Strokes, keep: f32) {
         self.frame = self.frame.wrapping_add(1);
         let b = &mut self.board;
         let (from, to) = (b.now, 1 - b.now);
         let ws = [b.wsize[0] as f32, b.wsize[1] as f32];
-        let m = [ws[0], ws[1], (self.frame % 997) as f32, keep];
+        let heat = if s.heat.is_finite() {
+            s.heat.clamp(0.0, 4.0)
+        } else {
+            1.0
+        };
+        let m = [
+            ws[0],
+            ws[1],
+            (self.frame % 997) as f32,
+            keep,
+            heat,
+            ws[1] / 1080.0,
+            0.0,
+            0.0,
+        ];
         gpu.queue
             .write_buffer(&self.u_melt, 0, bytemuck::cast_slice(&m));
         let k = ws[0] / self.size[0].max(1) as f32;
@@ -462,21 +516,33 @@ impl Wax {
             0,
             bytemuck::cast_slice(&[ws[0], ws[1], k, 0.0]),
         );
-        let n = dabs.len().min(MOST);
+        let n = s.paint.len().min(MOST);
+        let c = s.scrape.len().min(MOST - n);
         if n > 0 {
             gpu.queue
-                .write_buffer(&self.dabs, 0, bytemuck::cast_slice(&dabs[..n]));
+                .write_buffer(&self.dabs, 0, bytemuck::cast_slice(&s.paint[..n]));
+        }
+        if c > 0 {
+            let at = (n * std::mem::size_of::<Dab>()) as u64;
+            gpu.queue
+                .write_buffer(&self.dabs, at, bytemuck::cast_slice(&s.scrape[..c]));
         }
         let p = self.pipes.wait();
         let mut rp = pass(enc, &b.wax[to], true);
         rp.set_pipeline(&p.melt);
         rp.set_bind_group(0, &b.melt[from], &[]);
         rp.draw(0..3, 0..1);
-        if n > 0 {
-            rp.set_pipeline(&p.dab);
+        if n + c > 0 {
             rp.set_bind_group(0, &self.b_dab, &[]);
             rp.set_vertex_buffer(0, self.dabs.slice(..));
+        }
+        if n > 0 {
+            rp.set_pipeline(&p.dab);
             rp.draw(0..6, 0..n as u32);
+        }
+        if c > 0 {
+            rp.set_pipeline(&p.scrape);
+            rp.draw(0..6, n as u32..(n + c) as u32);
         }
         drop(rp);
         b.now = to;

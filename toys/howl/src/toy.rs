@@ -101,37 +101,43 @@ impl Howl {
         }
     }
 
+    /// A phone's sound: its own wolf alone, beating against another's note when it sits on it.
+    fn pad_sound(&self) {
+        let s = &self.sound;
+        let v = &self.pad.voice;
+        let me = v.pitch;
+        let beat = self
+            .pad
+            .world
+            .as_ref()
+            .and_then(|w| {
+                w.v.iter()
+                    .map(|n| (voice::hz(n[1] as f32 / 1000.0) - voice::hz(me)).abs())
+                    .filter(|d| *d > 0.3)
+                    .min_by(|a, b| a.total_cmp(b))
+            })
+            .filter(|_| self.pad.near)
+            .unwrap_or(0.0);
+        s.voice(
+            0,
+            voice::hz(me),
+            v.level * 0.9,
+            0.5,
+            Near::Hand,
+            false,
+            beat,
+        );
+        for i in 1..SLOTS {
+            s.silence(i);
+        }
+        s.world(0.0);
+    }
+
     /// The sound for this device's part.
     fn voice_sound(&mut self) {
         let s = &self.sound;
         if self.role == Role::Pad {
-            let v = &self.pad.voice;
-            let me = v.pitch;
-            let beat = self
-                .pad
-                .world
-                .as_ref()
-                .and_then(|w| {
-                    w.v.iter()
-                        .map(|n| (voice::hz(n[1] as f32 / 1000.0) - voice::hz(me)).abs())
-                        .filter(|d| *d > 0.3)
-                        .min_by(|a, b| a.total_cmp(b))
-                })
-                .filter(|_| self.pad.near)
-                .unwrap_or(0.0);
-            s.voice(
-                0,
-                voice::hz(me),
-                v.level * 0.9,
-                0.5,
-                Near::Hand,
-                false,
-                beat,
-            );
-            for i in 1..SLOTS {
-                s.silence(i);
-            }
-            s.world(0.0);
+            self.pad_sound();
             return;
         }
         let l = &self.layout;
@@ -165,7 +171,12 @@ impl Howl {
             let (foot, _) = l.stand(w.spot, 0);
             let pan = (foot[0] / l.w).clamp(0.0, 1.0) * 0.7 + 0.1;
             let slot = match w.who {
-                Who::Pad(_) => continue,
+                // (a phone's own wolf sounds from that phone; the screen gives back only the lake's echo
+                // of it, faint and late, so the room hears the water answer its howls)
+                Who::Pad(_) => {
+                    place += 1;
+                    place - 1
+                }
                 Who::Here => {
                     here = true;
                     8
@@ -176,10 +187,10 @@ impl Howl {
                 }
             };
             if slot < SLOTS {
-                let near = if w.who == Who::Here {
-                    Near::Hand
-                } else {
-                    Near::Lake
+                let near = match w.who {
+                    Who::Here => Near::Hand,
+                    Who::Pad(_) => Near::Echo,
+                    Who::Place => Near::Lake,
                 };
                 s.voice(
                     slot,
@@ -216,9 +227,9 @@ impl Howl {
     fn paint_frame(&mut self, ctx: &Ctx, d: i64) {
         let (w, h) = (ctx.width as f32, ctx.height as f32);
         if self.role == Role::Pad {
-            padview::paint(&mut self.dabs, &self.pad, &ctx.together, None, w, h, d);
+            padview::paint(&mut self.strokes, &self.pad, &ctx.together, None, w, h, d);
         } else {
-            scene::paint(&mut self.dabs, &self.night, &self.layout, d, self.motion);
+            scene::paint(&mut self.strokes, &self.night, &self.layout, d, self.motion);
         }
         self.drawing = Some(d);
         self.due = true;
@@ -258,7 +269,7 @@ impl Toy for Howl {
             wax,
             words,
             sound,
-            dabs: Vec::with_capacity(crate::wax::MOST),
+            strokes: crate::wax::Strokes::new(),
             layout: Howl::layout_of(ctx),
             role: Role::Alone,
             drawing: None,
@@ -336,7 +347,7 @@ impl Toy for Howl {
             self.ground_pad = Some(pad);
         }
         if self.due {
-            self.wax.frame(&ctx.gpu, &mut enc, &self.dabs, KEEP);
+            self.wax.frame(&ctx.gpu, &mut enc, &self.strokes, KEEP);
             self.due = false;
         }
         let cuts = if pad {

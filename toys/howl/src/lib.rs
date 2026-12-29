@@ -11,6 +11,7 @@
 //! repainted twelve times a second. A phone in the room draws its own wolf in the same wax (`padview.rs`).
 
 pub mod layout;
+pub mod mark;
 pub mod museum;
 pub mod pack;
 pub mod pad;
@@ -21,6 +22,7 @@ pub mod singer;
 pub mod sound;
 pub mod voice;
 pub mod wax;
+pub mod wolf;
 pub mod words;
 
 mod toy;
@@ -30,7 +32,7 @@ use pack::Night;
 use pad::Pad;
 use sound::Sound;
 use toy_kit::together::Role;
-use wax::{Dab, Wax};
+use wax::{Strokes, Wax};
 use words::Words;
 
 /// Where it is: the public howls' road, Highway 60 through Algonquin Park (lon, lat), by the park's
@@ -48,7 +50,7 @@ pub struct Howl {
     wax: Wax,
     words: Words,
     sound: Sound,
-    dabs: Vec<Dab>,
+    strokes: Strokes,
     layout: Layout,
     role: Role,
     /// the frame of the film painted last, and whether it waits for the board

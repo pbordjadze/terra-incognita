@@ -30,6 +30,9 @@ pub struct Pad {
     /// the round when the last answer came, so it is told once
     pub told: Option<u32>,
     pub answered: Option<(u8, f64)>,
+    /// how long this phone has howled in all (s), and for how long this howl: it is taught once, then
+    /// the wolf and its ribbon teach
+    pub held: f32,
     pub t: f64,
 }
 
@@ -48,6 +51,7 @@ impl Default for Pad {
             near_for: 0.0,
             told: None,
             answered: None,
+            held: 0.0,
             t: 0.0,
         }
     }
@@ -97,6 +101,9 @@ impl Pad {
     pub fn update(&mut self, line: &mut Line, t: f64, dt: f32) -> Option<u8> {
         self.t = t;
         self.voice.step(dt);
+        if self.finger.is_some() {
+            self.held = (self.held + dt).min(1e6);
+        }
         let screen = line.screen();
         let mut news = None;
         for m in line.take() {

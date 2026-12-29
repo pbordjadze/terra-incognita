@@ -1,10 +1,12 @@
 //! Where things stand in the picture, the same for the gouache ground (ground.wgsl reads these numbers) and
 //! the wax figures painted over it: the far shore's waterline, the granite ridge the pack stands on, the
-//! road where the crowd waits, the moon, the band of sky the howls' ribbons climb into. A television's
+//! road where the crowd waits (a row of heads along the foot of the picture), the moon, the far shore where
+//! the pack across comes out to listen, and the band of sky the howls' ribbons climb into. A television's
 //! picture is wide; a phone's alone is tall, with the same night stacked up.
 
 /// The pigments the room's wolves are told apart by (each phone's wolf its own, as numbered), chosen from
-/// an encaustic painter's box and kept apart on a dark ground, straight RGB.
+/// an encaustic painter's box (each ground into the wax as Ushev's are, so a touch dulled and warm) and kept
+/// apart on an umber ground, straight RGB.
 pub const PIGMENTS: [[f32; 3]; 15] = [
     [0.98, 0.78, 0.16], // cadmium yellow
     [0.93, 0.30, 0.18], // vermilion
@@ -23,9 +25,14 @@ pub const PIGMENTS: [[f32; 3]; 15] = [
     [0.96, 0.70, 0.52], // flesh ochre
 ];
 /// The place's own wolves' voices, the far pack's and the naturalist's.
-pub const BONE: [f32; 3] = [0.84, 0.80, 0.70];
-pub const FAR_BLUE: [f32; 3] = [0.62, 0.72, 0.86];
-pub const HUMAN: [f32; 3] = [0.95, 0.88, 0.76];
+pub const BONE: [f32; 3] = [0.86, 0.78, 0.60];
+pub const FAR_BLUE: [f32; 3] = [0.78, 0.82, 0.80];
+pub const HUMAN: [f32; 3] = [0.93, 0.80, 0.58];
+/// The figures' own wax: the dark they are blocked in (bone black and burnt umber), the half-light (raw
+/// umber and ochre) and the light laid on last (cream: bleached wax, zinc white and Naples yellow).
+pub const UMBER: [f32; 3] = [0.075, 0.050, 0.035];
+pub const HALF: [f32; 3] = [0.34, 0.25, 0.15];
+pub const CREAM: [f32; 3] = [0.93, 0.86, 0.68];
 
 pub fn pigment(number: u8) -> [f32; 3] {
     if number == 0 {
@@ -50,7 +57,7 @@ pub struct Layout {
     pub rh: f32,
     /// the moon (x, y, r)
     pub moon: [f32; 3],
-    /// where the far pack's voices come over the hills
+    /// where the pack across stands on the far shore when it comes out (x of its middle, y of its feet)
     pub far: [f32; 2],
     /// a wolf's length (px)
     pub wolf: f32,
@@ -72,15 +79,15 @@ impl Layout {
                 w,
                 h,
                 wide: true,
-                shore: 0.53 * h,
-                near: 0.81 * h,
+                shore: 0.52 * h,
+                near: 0.895 * h,
                 rx0: -0.02 * w,
-                rx1: 0.56 * w,
-                rbase: 0.70 * h,
-                rh: 0.16 * h,
-                moon: [0.80 * w, 0.17 * h, 0.036 * h],
-                far: [0.97 * w, 0.48 * h],
-                wolf: 0.125 * h,
+                rx1: 0.58 * w,
+                rbase: 0.76 * h,
+                rh: 0.19 * h,
+                moon: [0.66 * w, 0.16 * h, 0.042 * h],
+                far: [0.85 * w, 0.535 * h],
+                wolf: 0.20 * h,
                 low: 0.42 * h,
                 high: 0.07 * h,
                 speed: 0.11 * w,
@@ -91,15 +98,15 @@ impl Layout {
                 w,
                 h,
                 wide: false,
-                shore: 0.52 * h,
-                near: 0.865 * h,
+                shore: 0.50 * h,
+                near: 0.915 * h,
                 rx0: -0.04 * w,
                 rx1: 0.92 * w,
-                rbase: 0.66 * h,
-                rh: 0.10 * h,
-                moon: [0.76 * w, 0.13 * h, 0.06 * w],
-                far: [1.03 * w, 0.49 * h],
-                wolf: 0.19 * w,
+                rbase: 0.70 * h,
+                rh: 0.12 * h,
+                moon: [0.62 * w, 0.13 * h, 0.07 * w],
+                far: [0.78 * w, 0.512 * h],
+                wolf: 0.24 * w,
                 low: 0.45 * h,
                 high: 0.09 * h,
                 speed: 0.15 * w,

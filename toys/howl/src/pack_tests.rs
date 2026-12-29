@@ -106,6 +106,8 @@ fn a_big_sounding_chorus_draws_an_answer() {
     let mut packs = 0;
     for seed in 1..40 {
         let mut n = Night::new(seed);
+        n.opening = false;
+        n.joined = true;
         let a = n.decide(5.0);
         if a == Answer::Pack {
             packs += 1;
@@ -114,4 +116,66 @@ fn a_big_sounding_chorus_draws_an_answer() {
         assert_eq!(n.decide(9.0), Answer::None);
     }
     assert!(packs > 25);
+}
+
+#[test]
+fn doing_nothing_never_beats_trying() {
+    // alone, after the opening: no touch, no answer, however long the night goes
+    let mut n = Night::new(11);
+    n.arrive(Who::Here);
+    run(&mut n, 0.0, 60.0);
+    assert!(!n.opening, "the opening round is over");
+    let before = n.rounds;
+    let mut answered = 0;
+    let mut t = 60.0;
+    while t < 260.0 {
+        t += 1.0 / 30.0;
+        n.step(t, 1.0 / 30.0);
+        if matches!(n.phase, Phase::Heard { answer, .. } if answer != Answer::None) {
+            answered += 1;
+        }
+        assert!(
+            n.wolves.iter().all(|w| !w.voice.sounding() || n.t < 62.0),
+            "the place's wolves don't howl for you"
+        );
+    }
+    assert!(n.rounds > before && answered == 0, "{answered}");
+    // and howling (two held, bent notes, as a phone and you would) draws the pack across
+    let mut packs = 0;
+    for seed in 1..12 {
+        let mut n = Night::new(seed);
+        n.arrive(Who::Here);
+        n.arrive(Who::Pad(1));
+        run(&mut n, 0.0, 60.0);
+        let mut t = 60.0;
+        let mut heard = false;
+        let mut began: Option<f64> = None;
+        while t < 150.0 && !heard {
+            t += 1.0 / 30.0;
+            if began.is_none() && n.joined {
+                began = Some(t);
+            }
+            let s = began.map_or(0.0, |b| (t - b) as f32);
+            let howl = !matches!(n.phase, Phase::Heard { .. }) && s < 6.0;
+            let bend = 0.06 * (t as f32 * 2.0).sin();
+            if let Some(w) = n.wolf(Who::Here) {
+                if howl {
+                    w.voice.hold(0.3 + bend);
+                } else {
+                    w.voice.release();
+                }
+            }
+            n.heard(1, howl.then_some(0.7 - bend));
+            n.step(t, 1.0 / 30.0);
+            heard = matches!(
+                n.phase,
+                Phase::Heard {
+                    answer: Answer::Pack,
+                    ..
+                }
+            );
+        }
+        packs += heard as u32;
+    }
+    assert!(packs >= 7, "{packs} of 11 drew the pack");
 }

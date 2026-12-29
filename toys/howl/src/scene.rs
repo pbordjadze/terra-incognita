@@ -1,13 +1,16 @@
-//! The figures painted on top, in liquid wax, each frame of the film: the pack on the ridge, each wolf's
-//! howl as a ribbon of its own colour climbing into the sky to its pitch and drifting off over the lake
-//! (time along, pitch up: a sonogram's line, the way the howls were studied), their reflections in the
-//! water, the moon's glints, the crowd on the road and the naturalist at its front, and the far pack's
-//! ribbons coming in over the hills when it answers.
+//! The figures painted on top, in liquid wax, each frame of the film: the pack on the ridge (`wolf.rs`), each
+//! player's wolf with its mark over it (`mark.rs`), each wolf's howl as a thick stroke of its own pigment
+//! climbing into the sky to its pitch and drifting off over the lake (time along, pitch up: a sonogram's
+//! line, the way the howls were studied), the moon's glints, the naturalist's howl, and the pack across
+//! coming out onto the far shore to listen as the chorus grows, then howling back, its howls doubled in
+//! the water.
 
 use crate::layout::{self, Layout, BONE, FAR_BLUE, HUMAN};
-use crate::pack::{Night, Who};
+use crate::mark::mark;
+use crate::pack::{Night, Phase, Who};
 use crate::voice::{Voice, RIBBON, RIBBON_HZ};
-use crate::wax::Dab;
+use crate::wax::{Dab, Strokes};
+use crate::wolf::{wolf, Coat, Pose};
 
 /// A brush stroke.
 #[allow(clippy::too_many_arguments)] // (a stroke's every word)
@@ -70,146 +73,6 @@ fn hash(i: f32) -> f32 {
     ((i * 12.9898).sin() * 43758.545).fract().abs()
 }
 
-/// A figure's strokes, in its own units (`len` long, from its feet).
-struct Pen<'a> {
-    out: &'a mut Vec<Dab>,
-    foot: [f32; 2],
-    len: f32,
-    seed: f32,
-}
-
-impl Pen<'_> {
-    fn p(&self, x: f32, y: f32) -> [f32; 2] {
-        [self.foot[0] + x * self.len, self.foot[1] + y * self.len]
-    }
-
-    /// From `a` to `b` (already placed), `w` wide in the figure's units.
-    #[allow(clippy::too_many_arguments)] // (a stroke's every word)
-    fn line(&mut self, a: [f32; 2], b: [f32; 2], w: f32, c: [f32; 3], al: f32, ds: f32, g: f32) {
-        stroke(self.out, a, b, w * self.len, c, al, self.seed + ds, g);
-    }
-
-    /// The same in the figure's units.
-    #[allow(clippy::too_many_arguments)] // (a stroke's every word)
-    fn at(&mut self, a: [f32; 2], b: [f32; 2], w: f32, c: [f32; 3], al: f32, ds: f32, g: f32) {
-        let (a, b) = (self.p(a[0], a[1]), self.p(b[0], b[1]));
-        self.line(a, b, w, c, al, ds, g);
-    }
-}
-
-/// A stroke in a figure's units: (from, to, width, seed, grain).
-type Part = ([f32; 2], [f32; 2], f32, f32, f32);
-
-/// The body's strokes that don't move.
-const BODY: [Part; 5] = [
-    // hips, back and the deep chest, and the belly tucked up under it
-    ([-0.28, -0.43], [-0.04, -0.44], 0.105, 0.5, 0.7),
-    ([-0.04, -0.44], [0.15, -0.42], 0.13, 0.6, 0.7),
-    ([-0.18, -0.36], [0.08, -0.33], 0.075, 0.7, 0.6),
-    // the tail, bushy and hung low
-    ([-0.36, -0.46], [-0.48, -0.34], 0.065, 0.8, 0.9),
-    ([-0.48, -0.34], [-0.52, -0.17], 0.055, 0.9, 0.9),
-];
-
-/// A wolf standing on `foot`, `len` long, facing right, its head level or (`lift` 0..1) thrown
-/// back in a howl; `gait` its legs' swing while it walks. Its coat is a dark of `tint` (its pigment); the
-/// moon along its back is `rim`, brighter as it howls. Gives where its muzzle is.
-#[allow(clippy::too_many_arguments)] // (a figure's every word)
-pub fn wolf(
-    out: &mut Vec<Dab>,
-    foot: [f32; 2],
-    len: f32,
-    lift: f32,
-    gait: f32,
-    tint: [f32; 3],
-    rim_a: f32,
-    alpha: f32,
-    seed: f32,
-) -> [f32; 2] {
-    let mut pen = Pen {
-        out,
-        foot,
-        len,
-        seed,
-    };
-    let coat = mix3([0.075, 0.068, 0.072], tint, 0.30);
-    let a = alpha * 1.3;
-    legs(&mut pen, coat, a, 0.06 * gait.sin());
-    for (f, t, w, ds, g) in BODY {
-        pen.at(f, t, w, coat, a, ds, g);
-    }
-    // the moon on its flank and shoulder, a lighter coat over the dark
-    let lit = mix3(coat, [0.62, 0.62, 0.66], 0.22);
-    pen.at(
-        [-0.24, -0.47],
-        [0.12, -0.47],
-        0.05,
-        lit,
-        a * 0.55,
-        0.75,
-        1.0,
-    );
-    let rim = mix3(tint, [1.0, 0.98, 0.92], 0.35);
-    head(&mut pen, lift.clamp(0.0, 1.0), coat, a, rim, alpha * rim_a)
-}
-
-/// The far legs, then the near, swung by `sw`.
-fn legs(pen: &mut Pen, coat: [f32; 3], a: f32, sw: f32) {
-    let far = mix3(coat, [0.0; 3], 0.45);
-    for (dx, c, sw) in [(-0.05, far, sw), (0.0, coat, -sw)] {
-        let (knee_h, knee_f) = (
-            [-0.33 + dx + sw * 0.5, -0.17],
-            [0.17 + dx - sw * 0.5, -0.18],
-        );
-        pen.at([-0.27 + dx, -0.38], knee_h, 0.07, c, a, 0.1 + dx, 0.5);
-        pen.at(knee_h, [-0.29 + dx + sw, 0.0], 0.032, c, a, 0.2 + dx, 0.4);
-        pen.at([0.16 + dx, -0.36], knee_f, 0.055, c, a, 0.3 + dx, 0.5);
-        pen.at(knee_f, [0.19 + dx - sw, 0.0], 0.032, c, a, 0.4 + dx, 0.4);
-    }
-}
-
-/// The ruff and the head, level or thrown back, its ears, and the moon along its back and head; gives
-/// the muzzle.
-fn head(pen: &mut Pen, lift: f32, coat: [f32; 3], a: f32, rim: [f32; 3], ra: f32) -> [f32; 2] {
-    let len = pen.len;
-    let base = pen.p(0.28 - 0.03 * lift, -0.53 - 0.09 * lift);
-    let ruff = pen.p(0.15, -0.44);
-    pen.line(ruff, base, 0.105, coat, a, 1.0, 0.8);
-    let ang = (-15.0 + 72.0 * lift).to_radians();
-    let dir = [ang.cos(), -ang.sin()];
-    let at = |k: f32| [base[0] + dir[0] * k * len, base[1] + dir[1] * k * len];
-    let up = [dir[1], -dir[0]];
-    let by = |q: [f32; 2], k: f32| [q[0] + up[0] * k * len, q[1] + up[1] * k * len];
-    pen.line(base, at(0.10), 0.08, coat, a, 1.1, 0.5);
-    pen.line(at(0.10), at(0.21), 0.042, coat, a, 1.2, 0.4);
-    // the ears, pricked
-    let ear = by(at(-0.01), 0.07);
-    pen.line(by(at(0.01), 0.03), ear, 0.024, coat, a, 1.3, 0.3);
-    pen.line(ear, by(at(-0.02), 0.11), 0.010, coat, a, 1.4, 0.3);
-    // the moon along its back, its ruff and its head
-    let back = [
-        [-0.44, -0.50],
-        [-0.28, -0.53],
-        [-0.04, -0.55],
-        [0.13, -0.545],
-    ];
-    for w in back.windows(2) {
-        pen.at(w[0], w[1], 0.016, rim, ra * 0.8, 1.5 + w[0][0] * 0.01, 0.9);
-    }
-    let shoulder = pen.p(0.13, -0.545);
-    pen.line(shoulder, by(base, 0.085), 0.016, rim, ra * 0.9, 1.6, 0.9);
-    pen.line(
-        by(at(0.04), 0.075),
-        by(at(0.21), 0.035),
-        0.0144,
-        rim,
-        ra,
-        1.7,
-        0.9,
-    );
-    at(0.21)
-}
-
 /// A line of wax laid by the brush along `pts` (each a point, a radius and how much wax), in stamps close
 /// enough to run together as one stroke, its colour bled a little into the ground around it.
 fn trail(out: &mut Vec<Dab>, pts: &[([f32; 2], f32, f32, [f32; 3])], seed: f32, bleed: f32) {
@@ -243,18 +106,59 @@ fn trail(out: &mut Vec<Dab>, pts: &[([f32; 2], f32, f32, [f32; 3])], seed: f32, 
                 ca,
                 each,
                 seed + (j * 31 + i) as f32 * 0.0071,
-                0.9,
-                0.05,
+                0.95,
+                0.6,
             );
             if bleed > 0.0 && i % 3 == 0 {
-                dab(out, p, q, rr * 3.2, ca, al * bleed, seed + 0.5, 0.2, 0.0);
+                dab(out, p, q, rr * 2.0, ca, al * bleed, seed + 0.5, 0.9, 0.0);
             }
         }
     }
 }
 
+type Pt = ([f32; 2], f32, f32, [f32; 3]);
+
 /// A voice's ribbon from `from`: its newest sample there, older ones carried along by `dir` (1 rightward),
-/// each climbing to its pitch's height.
+/// each climbing to its pitch's height; its points, to lay or to mirror.
+#[allow(clippy::too_many_arguments)] // (a ribbon's every word)
+pub fn ribbon_pts(
+    v: &Voice,
+    from: [f32; 2],
+    dir: f32,
+    l: &Layout,
+    pitch_y: &dyn Fn(f32) -> f32,
+    c: [f32; 3],
+    width: f32,
+    seed: f32,
+) -> Vec<Pt> {
+    let mut pts: Vec<Pt> = Vec::with_capacity(RIBBON);
+    for i in 0..RIBBON - 1 {
+        let s = v.at_age(i);
+        let age = i as f32 / RIBBON_HZ;
+        let k = (age / l.climb).min(1.0);
+        let ease = k * k * (3.0 - 2.0 * k);
+        let x = from[0] + dir * age * l.speed;
+        let y = from[1] + (pitch_y(s.pitch) - from[1]) * ease;
+        let fade = (1.0 - age / (RIBBON as f32 / RIBBON_HZ)).max(0.0).powf(1.2);
+        // (the climb from the muzzle thinner than the held note, which is the howl)
+        let a = s.level * fade * (0.5 + 0.5 * ease);
+        let swell = 0.85 + 0.15 * (i as f32 * 0.55 + seed).sin();
+        // the brush loaded, laid until it runs dry, and loaded again: thick and wet, then thin and broken
+        let load = 1.0 - (age * 0.9 + seed * 0.13).fract();
+        let r = width
+            * (0.35 + 0.65 * s.level)
+            * swell
+            * (0.65 + 0.55 * load)
+            * (1.0 + 0.4 * age / 7.0);
+        let a = a * (0.55 + 0.6 * load);
+        // the pigment as laid, dulling a little toward umber as it drifts and the wax is worked
+        let col = mix3(c, layout::UMBER, (age * 0.05).min(0.3));
+        pts.push(([x, y], r, a, col));
+    }
+    pts
+}
+
+/// A voice's ribbon laid in wax.
 #[allow(clippy::too_many_arguments)] // (a ribbon's every word)
 pub fn ribbon(
     out: &mut Vec<Dab>,
@@ -267,30 +171,45 @@ pub fn ribbon(
     width: f32,
     seed: f32,
 ) {
-    let mut pts: Vec<([f32; 2], f32, f32, [f32; 3])> = Vec::with_capacity(RIBBON);
-    for i in 0..RIBBON - 1 {
-        let s = v.at_age(i);
-        let age = i as f32 / RIBBON_HZ;
-        let k = (age / l.climb).min(1.0);
-        let ease = k * k * (3.0 - 2.0 * k);
-        let x = from[0] + dir * age * l.speed;
-        let y = from[1] + (pitch_y(s.pitch) - from[1]) * ease;
-        let fade = (1.0 - age / (RIBBON as f32 / RIBBON_HZ)).max(0.0).powf(1.3);
-        // (the climb from the muzzle thinner than the held note, which is the howl)
-        let a = s.level * fade * (0.45 + 0.55 * ease);
-        let swell = 0.85 + 0.15 * (i as f32 * 0.55 + seed).sin();
-        let r = width * (0.3 + 0.7 * s.level) * swell * (1.0 + 0.5 * age / 7.0);
-        // hot at its newest, the colour cooling as it drifts
-        let col = mix3(c, [1.0, 0.97, 0.9], (0.35 - age * 0.25).max(0.0));
-        pts.push(([x, y], r, a * 0.95, col));
-    }
-    trail(out, &pts, seed, 0.06);
+    let pts = ribbon_pts(v, from, dir, l, pitch_y, c, width, seed);
+    trail(out, &pts, seed, 0.0);
 }
 
-/// The moon's glints on the lake: short level strokes under it, never the same two frames running.
+/// A ribbon's double in the lake under it: mirrored at the far shore's waterline and squashed, broken
+/// into level strokes as the water breaks it, darker.
+fn reflect(out: &mut Vec<Dab>, pts: &[Pt], l: &Layout, seed: f32) {
+    let bottom = l.near - 0.03 * l.h;
+    for (i, (p, r, a, c)) in pts.iter().enumerate() {
+        if i % 2 == 1 || *a < 0.05 {
+            continue;
+        }
+        let y = l.shore + (l.shore - p[1]).max(0.0) * 0.42 + 0.01 * l.h;
+        // (on the water only: not over the granite point)
+        let rock = l.ridge_top(p[0]).is_some_and(|top| y > top - 0.02 * l.h);
+        if y > bottom || rock {
+            continue;
+        }
+        let wob = (hash(seed + i as f32 * 0.37) - 0.5) * 0.6 * r;
+        let len = r * (1.6 + 1.6 * hash(seed + i as f32));
+        let col = mix3(*c, [0.10, 0.06, 0.04], 0.35);
+        stroke(
+            out,
+            [p[0] - len + wob, y],
+            [p[0] + len + wob, y],
+            r * 0.45,
+            col,
+            a * 0.55,
+            seed + i as f32 * 0.07,
+            0.9,
+        );
+    }
+}
+
+/// The moon's glints on the lake: dry, level drags of cream under it, a few broad and many small, never
+/// the same two frames running.
 fn glints(out: &mut Vec<Dab>, l: &Layout, drawing: i64) {
     let k = l.h.min(l.w * 1.7);
-    for i in 0..44 {
+    for i in 0..30 {
         let s = (drawing % 4093) as f32 * 0.618 + i as f32 * 7.31;
         let depth = hash(s).powf(0.8);
         let y = l.shore + 4.0 + depth * (l.near - l.shore - 8.0);
@@ -308,11 +227,11 @@ fn glints(out: &mut Vec<Dab>, l: &Layout, drawing: i64) {
             out,
             [x - len, y],
             [x + len, y],
-            0.0016 * k * (1.0 + depth),
-            [0.97, 0.90, 0.66],
-            a,
+            0.0032 * k * (1.0 + depth),
+            [0.95, 0.84, 0.58],
+            a * 1.1,
             s,
-            0.6,
+            1.0,
         );
     }
 }
@@ -321,8 +240,8 @@ fn glints(out: &mut Vec<Dab>, l: &Layout, drawing: i64) {
 /// the two in step).
 fn naturalist(out: &mut Vec<Dab>, l: &Layout, night: &Night, k: f32) {
     let x = l.moon[0] - if l.wide { 0.07 * l.w } else { 0.12 * l.w };
-    let y = l.near - 0.035 * k;
-    let r = 0.026 * k;
+    let y = l.near - 0.040 * k;
+    let r = 0.022 * k;
     let mouth = [x + 1.15 * r, y - 0.55 * r];
     let pitch = |p: f32| l.pitch_y(p);
     ribbon(
@@ -333,66 +252,109 @@ fn naturalist(out: &mut Vec<Dab>, l: &Layout, night: &Night, k: f32) {
         l,
         &pitch,
         HUMAN,
-        0.0045 * k,
+        0.006 * k,
         9.0,
     );
 }
 
+/// The pack across: as many as have come out to listen, small on the far shore under the trees, facing
+/// the lake; those answering throw their heads back, and their howls drift over the water toward the
+/// crowd, doubled in it.
+fn far_pack(s: &mut Strokes, night: &Night, l: &Layout, k: f32, drawing: i64) {
+    let n = (night.listening.ceil() as usize).min(crate::pack::FAR);
+    let pitch = |p: f32| l.pitch_y(p);
+    let len = 0.085 * k;
+    for i in 0..n {
+        let f = i as f32;
+        let a = (night.listening - f).clamp(0.0, 1.0);
+        let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let x = l.far[0] + side * (f * 0.5).ceil() * 0.06 * l.w;
+        let foot = [x, l.far[1] + 0.006 * k * (f % 3.0)];
+        let voice = night.far.get(i).map(|(v, _)| v);
+        let lift = voice.map_or(0.0, |v| v.level);
+        let pose = Pose {
+            lift,
+            gait: 0.0,
+            face: -1.0,
+        };
+        let coat = Coat {
+            pigment: None,
+            light: 0.9,
+        };
+        let seed = 50.0 + f * 2.3 + (drawing % 5) as f32 * 0.11;
+        let tip = wolf(s, foot, len, pose, coat, a, seed);
+        if let Some(v) = voice.filter(|v| v.trail()) {
+            let pts = ribbon_pts(v, tip, -1.0, l, &pitch, FAR_BLUE, 0.0115 * k, 20.0 + f);
+            trail(&mut s.paint, &pts, 20.0 + f, 0.0);
+            reflect(&mut s.paint, &pts, l, 30.0 + f);
+        }
+    }
+}
+
 /// Every figure of this frame of the night.
-pub fn paint(out: &mut Vec<Dab>, night: &Night, l: &Layout, drawing: i64, motion: bool) {
-    out.clear();
-    glints(out, l, if motion { drawing } else { 0 });
+pub fn paint(s: &mut Strokes, night: &Night, l: &Layout, drawing: i64, motion: bool) {
+    s.clear();
+    // (the heat gun goes harder over the frame where the answer comes: the night before it runs into it)
+    if let Phase::Heard { at, .. } = night.phase {
+        if night.t - at < 0.8 {
+            s.heat = 2.2;
+        }
+    }
+    glints(&mut s.paint, l, if motion { drawing } else { 0 });
     let k = l.h.min(l.w * 1.7);
     let pitch = |p: f32| l.pitch_y(p);
-    let width = 0.0075 * k;
-    // the far pack's voices over the hills on the right, drifting left
-    for (i, (v, _)) in night.far.iter().enumerate() {
-        let f = i as f32;
-        // (each from its own place along the far hills, not one point)
-        let along = [0.0, 0.09, 0.04, 0.14, 0.02, 0.11, 0.06][i % 7];
-        let from = [
-            l.far[0] - along * l.w,
-            l.far[1] - 0.012 * k * (1.0 + hash(f)),
-        ];
-        ribbon(
-            out,
-            v,
-            from,
-            -1.0,
-            l,
-            &pitch,
-            FAR_BLUE,
-            width * 0.8,
-            20.0 + f,
-        );
-    }
+    let width = 0.0105 * k;
+    far_pack(s, night, l, k, drawing);
     let mut order: Vec<usize> = (0..night.wolves.len()).collect();
     // the back row first
     order.sort_by_key(|&i| night.wolves[i].number.is_multiple_of(2) as u8);
     let mut muzzles = Vec::with_capacity(order.len());
+    let mut marks = Vec::with_capacity(order.len());
     for (k2, &i) in order.iter().enumerate() {
         let w = &night.wolves[i];
         let row = (k2 % 2) as u8;
         let (foot, len) = l.stand(w.spot, row);
         let walking = (w.goal - w.spot).abs() > 0.004 || w.here < 1.0;
         let gait = if walking { drawing as f32 * 1.3 } else { 0.0 };
-        let rim = if w.who == Who::Place {
-            [0.55, 0.50, 0.44]
-        } else {
-            layout::pigment(w.number)
-        };
-        let rim_a = if w.who == Who::Place { 0.5 } else { 0.95 } + 0.3 * w.voice.level;
+        let pigment = (w.who != Who::Place).then(|| layout::pigment(w.number));
         let a = w.here.clamp(0.0, 1.0);
-        let seed = w.number as f32 * 3.7 + i as f32 * 0.31;
-        let tip = wolf(out, foot, len, w.voice.level, gait, rim, rim_a, a, seed);
-        let voice_c = if w.who == Who::Place { BONE } else { rim };
+        // (repainted each frame, never quite the same: the strokes' hairs fall anew)
+        let seed = w.number as f32 * 3.7 + i as f32 * 0.31 + (drawing % 7) as f32 * 0.013;
+        let pose = Pose {
+            lift: w.voice.level,
+            gait,
+            face: 1.0,
+        };
+        let coat = Coat {
+            pigment,
+            light: 0.6 + 0.4 * w.voice.level,
+        };
+        let tip = wolf(s, foot, len, pose, coat, a, seed);
+        let voice_c = pigment.unwrap_or(BONE);
         muzzles.push((i, tip, voice_c, a));
+        if let Some(p) = pigment {
+            let at = [foot[0] - 0.12 * len, foot[1] - 1.02 * len];
+            marks.push((at, p, w.number, a, seed));
+        }
     }
     for (i, tip, c, a) in muzzles {
         let v = &night.wolves[i].voice;
         if a > 0.05 && v.trail() {
-            ribbon(out, v, tip, 1.0, l, &pitch, c, width, i as f32 * 1.9);
+            ribbon(
+                &mut s.paint,
+                v,
+                tip,
+                1.0,
+                l,
+                &pitch,
+                c,
+                width,
+                i as f32 * 1.9,
+            );
         }
     }
-    naturalist(out, l, night, k);
+    for (at, p, n, a, seed) in marks {
+        mark(s, at, 0.03 * k, p, n, a, seed);
+    }
+    naturalist(&mut s.paint, l, night, k);
 }

@@ -45,7 +45,7 @@ fn cut(px: vec2<f32>) -> f32 {
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let px = i.uv * u.size;
   // the ground seen through its coat of wax: a little diffused, as through anything translucent
-  let gk = 1.3 * u.size.y / 1080.0 / u.size;
+  let gk = 2.4 * u.size.y / 1080.0 / u.size;
   let g = textureSampleLevel(ground, samp, i.uv, 0.0).rgb * 0.4
     + (textureSampleLevel(ground, samp, i.uv + vec2(gk.x, 0.3 * gk.y), 0.0).rgb
      + textureSampleLevel(ground, samp, i.uv - vec2(gk.x, 0.3 * gk.y), 0.0).rgb
@@ -58,7 +58,8 @@ fn cut(px: vec2<f32>) -> f32 {
   // the palm wax over the ground: a warm, slightly milky coat with its brush's ridges (long, level strokes)
   let k = u.size.y / 1080.0;
   let gz = noise2(vec2(px.x / (90.0 * k), px.y / (7.0 * k))) * 0.6 + noise2(px / (16.0 * k)) * 0.4;
-  var base = g * vec3(0.985, 0.955, 0.875) * (0.96 + 0.08 * gz) + vec3(0.010, 0.009, 0.006) * gz;
+  // (palm wax is a little milky and yellow: the darks lifted toward a warm umber, the lights warmed)
+  var base = g * vec3(0.97, 0.92, 0.80) * (0.94 + 0.12 * gz) + vec3(0.022, 0.014, 0.008) * (0.6 + 0.8 * gz);
   // the wax's relief from its thickness: a normal from its slope
   let hx = textureSampleLevel(wax, samp, i.uv + vec2(t.x, 0.0), 0.0).a - textureSampleLevel(wax, samp, i.uv - vec2(t.x, 0.0), 0.0).a;
   let hy = textureSampleLevel(wax, samp, i.uv + vec2(0.0, t.y), 0.0).a - textureSampleLevel(wax, samp, i.uv - vec2(0.0, t.y), 0.0).a;
@@ -66,16 +67,16 @@ fn cut(px: vec2<f32>) -> f32 {
   let g0 = glaze(q);
   let gx = (glaze(q + vec2(1.5, 0.0)) - g0) * 0.9;
   let gy = (glaze(q + vec2(0.0, 1.5)) - g0) * 0.9;
-  let n = normalize(vec3(-hx * 1.6 - gx, -hy * 1.6 - gy, 1.0));
+  let n = normalize(vec3(-hx * 2.6 - gx, -hy * 2.6 - gy, 1.0));
   // the copy stand's lamp, high to the upper left
   let l = normalize(vec3(-0.45, -0.55, 0.70));
   let diff = 0.82 + 0.3 * dot(n, l);
   let h = normalize(l + vec3(0.0, 0.0, 1.0));
   let spec = pow(max(dot(n, h), 0.0), 18.0);
   // wax is translucent: thin, the ground shows through it; thick, its own colour
-  let cover = 1.0 - exp(-3.4 * a);
+  let cover = 1.0 - exp(-4.6 * a);
   var c = mix(base, col * diff, cover);
-  c = c + vec3(1.0, 0.96, 0.86) * spec * (0.06 * cover + 0.035) * (0.4 + 0.6 * g0);
+  c = c + vec3(1.0, 0.94, 0.80) * spec * (0.10 * cover + 0.03) * (0.4 + 0.6 * g0);
   // the words, scratched through to the ground's paper, their cut edges catching the light
   if (u.mode > 0.5) {
     let m = cut(px);
