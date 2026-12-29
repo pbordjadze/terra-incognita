@@ -1,0 +1,7 @@
+{ "_": "Left alone: the toy's own player plays its calypso on the tenor pan with its two sticks, each note taking a dab and a stripe of paint as it sounds, the band's iron and scratcher keeping time; then a finger joins: taps across fifths neighbours, a held roll, a drag that strums across the face.", "size": [1179, 2556], "ppp": 3, "seconds": 20, "fps": 24, "events": [
+  {"t": 9.0, "tap": "C5"}, {"t": 9.5, "tap": "G5"}, {"t": 10.0, "tap": "D5"}, {"t": 10.5, "tap": "A5"},
+  {"t": 11.2, "hold": "E5", "for": 1.4},
+  {"t": 13.2, "drag": ["F4", "A4"], "for": 0.9},
+  {"t": 15.0, "tap": "C4"}, {"t": 15.5, "tap": "E6"}, {"t": 16.0, "tap": "G4"}],
+  "film": { "from": 0.0, "to": 20.0, "every": 0.041666667 },
+  "shots": [0.1, 2.0, 6.0, 11.8, 14.0, 19.0], "audio": true }
