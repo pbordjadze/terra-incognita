@@ -23,6 +23,7 @@ pub fn cut(
     beam: &Beam,
     balls: &[Ball],
     doors: bool,
+    boil: u64,
     out: &mut Vec<[f32; 3]>,
 ) -> (f32, Option<[f64; 4]>) {
     out.clear();
@@ -57,7 +58,21 @@ pub fn cut(
             } else {
                 &[][..]
             };
-            let l = sun::light_through(p, beam, shadowed, doors);
+            // the matte's edge, cut by hand with scissors: ragged, a little different each drawing
+            let (dx, dy) = ragged(i, j, boil);
+            let q = if kind == 0 {
+                [p[0] + dx, p[1], p[2] + dy * 2.5]
+            } else {
+                [p[0] + dx, p[1] + dy, p[2]]
+            };
+            // and cut hard: the soft sun's edge becomes the scissors' line
+            let l = sun::light_through(q, beam, shadowed, doors);
+            let l = if l > 0.0 && l < 1.0 {
+                let s = ((l - 0.3) / 0.4).clamp(0.0, 1.0);
+                s * s * (3.0 - 2.0 * s)
+            } else {
+                l
+            };
             if kind == 4 && p[2] > 59.0 {
                 back += l;
                 back_n += 1.0;
@@ -84,6 +99,42 @@ pub fn cut(
     (bounce, patch)
 }
 
+/// How far the matte's edge is pushed at grid cell (i, j) (m across, m up): a coarse wobble the scissors
+/// made, the same each drawing, and a fine one that boils, as a matte cut again each drawing does.
+fn ragged(i: i32, j: i32, boil: u64) -> (f64, f64) {
+    let coarse = |s: u64| noise(i as f64 / 5.0, j as f64 / 5.0, s);
+    let fine = |s: u64| {
+        noise(
+            i as f64 / 1.7,
+            j as f64 / 1.7,
+            s ^ boil.wrapping_mul(0x9E37),
+        )
+    };
+    (
+        0.09 * coarse(11) + 0.05 * fine(12),
+        0.07 * coarse(13) + 0.04 * fine(14),
+    )
+}
+
+/// Value noise, -1..1, smooth between whole numbers.
+fn noise(x: f64, y: f64, seed: u64) -> f64 {
+    let (xi, yi) = (x.floor(), y.floor());
+    let (fx, fy) = (x - xi, y - yi);
+    let h = |a: f64, b: f64| {
+        let mut v = (a as i64 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+            ^ (b as i64 as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+            ^ seed.wrapping_mul(0x1656_67B1_9E37_79F9);
+        v ^= v >> 29;
+        v = v.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        v ^= v >> 32;
+        (v >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+    };
+    let (sx, sy) = (fx * fx * (3.0 - 2.0 * fx), fy * fy * (3.0 - 2.0 * fy));
+    let top = h(xi, yi) + (h(xi + 1.0, yi) - h(xi, yi)) * sx;
+    let bot = h(xi, yi + 1.0) + (h(xi + 1.0, yi + 1.0) - h(xi, yi + 1.0)) * sx;
+    top + (bot - top) * sy
+}
+
 /// Back from a point on the lit wall toward the sun, `s` metres along the axis.
 fn back_from(p: [f64; 3], beam: &Beam, s: f64) -> [f64; 3] {
     [p[0] - s * beam.tx, p[1] + s * beam.ty, p[2] - s]
@@ -100,7 +151,7 @@ pub fn rays(b: &mut Brush, v: &View, beam: &Beam, patch: Option<[f64; 4]>, t: f6
         return;
     }
     let mut r = Rng::new(0x5_0A7);
-    for i in 0..18 {
+    for i in 0..26 {
         let (u, w) = (r.unit() as f64, r.unit() as f64);
         let width = 0.012 + 0.035 * r.unit() as f64;
         let phase = r.unit() as f64 * 6.3;
@@ -109,7 +160,7 @@ pub fn rays(b: &mut Brush, v: &View, beam: &Beam, patch: Option<[f64; 4]>, t: f6
             continue;
         }
         let a = (0.5 + 0.5 * (t * 0.45 + phase + i as f64).sin()).powi(2);
-        let alpha = (0.085 * a * beam.power) as f32;
+        let alpha = (0.15 * a * beam.power) as f32;
         if alpha < 0.004 {
             continue;
         }
@@ -190,7 +241,7 @@ pub fn shaft(b: &mut Brush, v: &View, beam: &Beam, strength: f32, doors: bool) {
                 let band = (w.min(h) * 0.5).clamp(4.0, 60.0);
                 let soft = band * 0.8;
                 let n = (h / band).ceil().max(1.0) as i32;
-                let a_z = 0.013 * strength * beam.power as f32;
+                let a_z = 0.012 * strength * beam.power as f32;
                 for k in 0..n {
                     let yy = a[1] + (k as f32 + 0.5) * h / n as f32;
                     b.light(

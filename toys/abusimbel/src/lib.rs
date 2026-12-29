@@ -19,6 +19,7 @@
 pub mod brush;
 pub mod crowd;
 pub mod gods;
+pub mod ink;
 pub mod light;
 pub mod outward;
 pub mod sound;
@@ -155,6 +156,7 @@ impl AbuSimbel {
                 &self.beam,
                 &self.balls,
                 self.on[0],
+                (self.drawing / 2) as u64,
                 &mut self.dabs,
             );
         }
@@ -337,7 +339,7 @@ impl Toy for AbuSimbel {
             Exhibit::sound(
                 "The Cairo Congress of Arab Music",
                 "Cairo, 1932",
-                "Ensembles from across the Arab world came to play, and 334 performances were recorded. Here a qanun, a nay and a darbuka, on a film's optical track.",
+                "Ensembles from across the Arab world came to play, and 334 performances were recorded. Here a qanun, a nay and a darbuka, with the hiss of a 1930s film's soundtrack.",
             )
             .see(
                 "Read about it",
@@ -355,7 +357,7 @@ impl Toy for AbuSimbel {
             Exhibit::place(
                 "The Great Temple, Abu Simbel, Egypt",
                 "Above Lake Nasser, near the border with Sudan",
-                "Cut into 1,036 blocks and moved up the cliff in the 1960s, away from the new lake. Come before dawn on the day.",
+                "Cut into 1,036 blocks and moved up the cliff in the 1960s, away from the new lake, and set again to face the sunrise.",
             )
             .see("Read about it", "https://en.wikipedia.org/wiki/Abu_Simbel"),
         ]
@@ -414,6 +416,7 @@ impl Toy for AbuSimbel {
             &self.beam,
             &self.balls,
             self.on[0],
+            (self.drawing / 2) as u64,
             &mut self.dabs,
         );
         self.bg = Layer::new(&ctx.gpu, size);
@@ -622,7 +625,7 @@ impl Toy for AbuSimbel {
         Some(info::Rules::lines(&[
             "Twice a year, near 22 February and 22 October, the rising sun lines up with the temple's 60 m axis.",
             "For some twenty minutes it lights Amun, Ramesses and Re-Horakhty. Which god stays dark? Ptah.",
-            "Drag sideways to change the day. Tap for a flash. The rules are above.",
+            "Drag sideways to change the day. Tap a god and he waves to a note; tap the crowd and a phone flashes. The rules are above.",
         ]))
     }
 
@@ -648,6 +651,7 @@ impl Toy for AbuSimbel {
                 &self.beam,
                 &self.balls,
                 self.on[0],
+                (self.drawing / 2) as u64,
                 &mut self.dabs,
             );
         }

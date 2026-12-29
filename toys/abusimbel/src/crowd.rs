@@ -5,6 +5,7 @@
 //! Their phones stand in the light's way, and throw their shadows on the gods.
 
 use crate::brush::{Brush, Rng};
+use crate::ink;
 use crate::sun::{self, Ball, Beam};
 use crate::view::View;
 
@@ -41,7 +42,7 @@ pub const PEOPLE: [Person; 4] = [
 ];
 
 const BODY: f32 = 0.3;
-const INK: f32 = 0.02;
+use crate::ink::INK;
 
 /// Where a person's head is at time `t` (they shift a little from foot to foot).
 fn head(p: &Person, t: f64) -> [f64; 3] {
@@ -166,81 +167,109 @@ pub fn paint(
     }
 }
 
-/// A head at `c`, `r` px round, inked `w` px, turned in profile toward `side` (-1 left, 1 right): hair, a
-/// scarf, or a fez whose tassel swings (`swing`, -1..1) on the beat.
+/// A head at `c`, `r` px round, inked `w` px, turned in profile toward `side` (-1 left, 1 right), seen
+/// from a little behind: an egg of a skull, a bulb of a nose and a chin toward `side`, an eye, the ear,
+/// and over the back of it black hair, a scarf, or a fez whose tassel swings (`swing`, -1..1) on the beat.
 fn head_of(b: &mut Brush, c: [f32; 2], r: f32, w: f32, kind: u8, side: f32, swing: f32) {
-    let ink = [INK, 0.0, 0.0, 1.0];
-    // the neck, the head, its nose and chin toward `side`
-    b.dot([c[0] + side * r * 0.1, c[1] + r * 0.9], r * 0.5, BODY);
-    for (q, rr) in [
-        (c, r),
-        ([c[0] + side * r * 0.92, c[1] + r * 0.12], r * 0.24),
-        ([c[0] + side * r * 0.62, c[1] + r * 0.62], r * 0.34),
-    ] {
-        b.dot(q, rr + w, INK);
+    let skin = BODY + 0.07;
+    // a point in the head's own frame: x toward the face, y down, in head radii
+    let at = |x: f32, y: f32| [c[0] + side * x * r, c[1] + y * r];
+    let neck = [at(0.08, 0.6), at(0.0, 1.4)];
+    b.p.line(neck[0], neck[1], r * 0.4 + w, 0.8, [INK, 0.0, 0.0, 1.0]);
+    b.p.line(neck[0], neck[1], r * 0.4, 0.8, [skin - 0.03, 0.0, 0.0, 1.0]);
+    let skull = ink::oval(at(-0.06, 0.0), r * 1.04, r * 0.95, side * 0.3, 24);
+    let parts = [(at(1.0, 0.16), 0.3), (at(0.62, 0.64), 0.34)];
+    for (q, rr) in parts {
+        b.dot(q, rr * r + w, INK);
     }
-    for (q, rr) in [
-        (c, r),
-        ([c[0] + side * r * 0.92, c[1] + r * 0.12], r * 0.24),
-        ([c[0] + side * r * 0.62, c[1] + r * 0.62], r * 0.34),
-    ] {
-        b.dot(q, rr, BODY);
+    ink::outline(b, &skull, 2.4);
+    b.fill(&skull, skin, skin - 0.03, 2.0);
+    for (q, rr) in parts {
+        b.dot(q, rr * r, skin);
     }
+    // the eye, and the brow over it
+    b.dot(at(0.66, -0.06), r * 0.08, INK);
+    b.line(at(0.5, -0.26), at(0.8, -0.24), 1.4, INK);
+    let local =
+        |pts: &[[f32; 2]]| -> Vec<[f32; 2]> { pts.iter().map(|q| at(q[0], q[1])).collect() };
     match kind {
         // a scarf: a hood over the back and the top of the head, the face looking out of it
         1 => {
-            let hood = [c[0] - side * r * 0.22, c[1] - r * 0.08];
-            b.dot(hood, r * 1.1 + w, INK);
-            b.dot(hood, r * 1.1, BODY + 0.1);
-            b.p.line(
-                hood,
-                [hood[0] - side * r * 0.3, c[1] + r * 1.6],
-                r * 0.7,
-                0.9,
-                [BODY + 0.1, 0.0, 0.0, 1.0],
-            );
-            let face = [c[0] + side * r * 0.42, c[1] + r * 0.12];
-            b.dot(face, r * 0.58, BODY);
-            b.dot([c[0] + side * r * 0.95, c[1] + r * 0.15], r * 0.2, BODY);
+            let hood = local(&[
+                [0.5, -1.0],
+                [-0.2, -1.12],
+                [-0.95, -0.7],
+                [-1.15, 0.1],
+                [-1.0, 1.0],
+                [-0.3, 1.6],
+                [0.2, 1.5],
+                [0.1, 0.9],
+                [-0.15, 0.4],
+                [-0.05, -0.3],
+                [0.35, -0.62],
+            ]);
+            ink::shape(b, &hood, BODY + 0.16, 0.06, 2.4);
+            // its folds
+            b.line(at(-0.6, -0.6), at(-0.75, 0.6), 1.2, INK);
+            b.line(at(-0.25, -0.75), at(-0.4, 0.2), 1.2, INK);
+            return;
         }
-        // a fez, as the cartoon's own hero wore: a dark truncated cone, its tassel swinging
+        // the back of a fez, as the cartoon's own hero wore: a red-dark cone, lit down one side, its
+        // tassel hanging behind and swinging
         2 => {
-            b.dot(
-                [c[0] - side * r * 0.2, c[1] - r * 0.15],
-                r * 0.85,
-                BODY - 0.08,
+            let hair = local(&[
+                [-0.3, -0.7],
+                [-0.95, -0.4],
+                [-1.02, 0.2],
+                [-0.8, 0.55],
+                [-0.5, 0.45],
+                [-0.3, 0.0],
+            ]);
+            ink::solid(b, &hair);
+            let fez = local(&[[-0.72, -0.5], [0.62, -0.62], [0.44, -1.6], [-0.5, -1.52]]);
+            ink::shape(b, &fez, 0.17, 0.04, 2.6);
+            b.fill(
+                &local(&[[0.3, -0.6], [0.55, -0.62], [0.4, -1.55], [0.2, -1.55]]),
+                0.32,
+                0.28,
+                1.5,
             );
-            let fez = [
-                [c[0] - r * 0.62, c[1] - r * 0.55],
-                [c[0] + r * 0.62, c[1] - r * 0.55],
-                [c[0] + r * 0.46, c[1] - r * 1.5],
-                [c[0] - r * 0.46, c[1] - r * 1.5],
-            ];
-            b.fill(&fez, 0.16, 0.12, 1.5);
-            let mut ring = fez.to_vec();
-            ring.push(fez[0]);
-            b.polyline(&ring, 1.4, INK);
-            let top = [c[0], c[1] - r * 1.5];
-            let end = [
-                c[0] - side * r * (0.55 + 0.3 * swing),
-                c[1] - r * (0.85 - 0.15 * swing.abs()),
-            ];
-            b.p.line(top, end, w * 0.6, 0.8, ink);
-            b.dot(end, r * 0.14, INK);
+            let top = at(-0.05, -1.56);
+            let end = at(-0.95 - 0.3 * swing, -0.75 + 0.15 * swing.abs());
+            let mid = at(-0.6, -1.5);
+            ink::taper(b, &ink::curve(top, mid, end, 6), w * 0.7, w * 0.9, 0.0, INK);
+            b.p.line(
+                end,
+                at(-1.0 - 0.35 * swing, -0.45),
+                r * 0.12,
+                0.8,
+                [INK, 0.0, 0.0, 1.0],
+            );
         }
-        // hair, darker over the back of the head
+        // black hair over the back and the top of the head
         _ => {
-            b.dot(
-                [c[0] - side * r * 0.22, c[1] - r * 0.18],
-                r * 0.86,
-                BODY - 0.08,
-            );
+            let hair = local(&[
+                [0.5, -0.82],
+                [0.0, -1.02],
+                [-0.62, -0.88],
+                [-1.02, -0.38],
+                [-1.06, 0.22],
+                [-0.86, 0.6],
+                [-0.52, 0.52],
+                [-0.36, 0.08],
+                [0.02, -0.38],
+                [0.48, -0.56],
+            ]);
+            ink::solid(b, &hair);
         }
     }
-    // the ear
-    let ear = [c[0] - side * r * 0.12, c[1] + r * 0.08];
-    b.dot(ear, r * 0.2 + w * 0.6, INK);
-    b.dot(ear, r * 0.2, BODY + 0.04);
+    // the ear: a pale C, taller than wide, set on the hair's edge
+    let ear = at(-0.2, 0.16);
+    let shape = ink::oval(ear, r * 0.2, r * 0.3, 0.0, 14);
+    b.fill(&shape, skin + 0.06, skin, 1.0);
+    ink::outline(b, &shape, 2.0);
+    let arc = ink::curve(at(-0.12, 0.0), at(-0.34, 0.14), at(-0.14, 0.32), 5);
+    ink::taper(b, &arc, w * 0.25, w * 0.4, 0.0, INK);
 }
 
 /// The sun on a person's back: how lit the left and right of their shoulders are, a lighter tone painted on
@@ -287,9 +316,9 @@ fn rim(b: &mut Brush, v: &View, h: [f64; 3], body: &[[f32; 2]; 12], sun: (&Beam,
         b.light(s[0], s[1], 2.0 * b.ppp, 1.5 * b.ppp, amt, 0.0);
     }
     let rh = 0.085 * k;
-    for j in 0..6 {
-        let a0 = (-70.0 + j as f32 * 23.0).to_radians();
-        let a1 = (-70.0 + (j + 1) as f32 * 23.0).to_radians();
+    for j in 0..3 {
+        let a0 = (-95.0 + j as f32 * 18.0).to_radians();
+        let a1 = (-95.0 + (j + 1) as f32 * 18.0).to_radians();
         let p0 = [
             c[0] + side as f32 * (rh - 2.0 * b.ppp) * a0.cos(),
             c[1] + (rh - 2.0 * b.ppp) * a0.sin(),

@@ -9,6 +9,7 @@
 //! sleeps on.
 
 use crate::brush::Brush;
+use crate::ink::{self, INK};
 use crate::sun::GODS;
 use crate::view::{View, SY};
 
@@ -17,7 +18,6 @@ pub const Z: f64 = 59.25;
 
 const STONE: f32 = 0.56;
 const SHADE: f32 = 0.38;
-const INK: f32 = 0.08;
 const GLOVE: f32 = 0.9;
 
 /// The head: its centre's height (m) and radius (m across; drawn round on the screen).
@@ -59,26 +59,24 @@ pub struct Pose {
     pub look: f32,
 }
 
-/// Paints the thrones onto the background: each a back and two side blocks, in shade.
+/// Paints the thrones onto the background: one stone bench the four sit on, its seat's lip catching the
+/// light, and a back to each throne behind each god.
 pub fn thrones(b: &mut Brush, v: &View) {
+    let g = G { v, x: 0.0 };
+    let (x0, x1) = (GODS[0] - 0.5, GODS[3] + 0.5);
     for x in GODS {
-        let g = G { v, x };
-        b.fill(&g.rect(-0.47, 0.47, 0.46, 1.78), 0.4, 0.34, 2.0);
-        for s in [-1.0, 1.0] {
-            slab(
-                b,
-                &g,
-                &[
-                    [s * 0.34, 0.47],
-                    [s * 0.47, 0.47],
-                    [s * 0.47, 1.14],
-                    [s * 0.34, 1.14],
-                ],
-                SHADE + 0.03,
-                SHADE - 0.05,
-            );
-        }
+        let t = G { v, x };
+        let back = t.rect(-0.45, 0.45, 1.0, 1.86);
+        ink::shape(b, &back, 0.5, 0.08, 2.2);
+        // the cavetto's band along its top
+        let band = t.rect(-0.45, 0.45, 1.78, 1.86);
+        b.fill(&band, 0.58, 0.54, 1.5);
     }
+    // the bench's front, in shade, and its seat's lip
+    let front = g.rect(x0, x1, 0.46, 0.98);
+    ink::shape(b, &front, SHADE + 0.02, 0.06, 2.6);
+    let lip = g.rect(x0 - 0.03, x1 + 0.03, 0.96, 1.04);
+    ink::shape(b, &lip, STONE + 0.06, 0.04, 2.2);
 }
 
 /// Draws the four gods' cels for this drawing.
@@ -101,63 +99,40 @@ pub fn paint(b: &mut Brush, v: &View, poses: [Pose; 4]) {
     }
 }
 
-/// A god sitting on his throne, rubber hose: hose legs to big feet, a kilt over his lap, a round body, hose
-/// arms in white gloves.
+/// A god sitting on his throne, rubber hose: knees under a kilt over his lap, black hose shins bowing
+/// down to big black shoes, a black body with a pale belly, black hose arms in white gloves.
 fn seated(b: &mut Brush, g: &G, pose: Pose, sq: f64, sway: f64, ph: f64) {
     let k = g.k();
     let a = pose.awake as f64;
-    // the legs, and the feet tapping on the beat
-    for s in [-1.0, 1.0] {
-        let lift = a * 0.05 * (ph + s * 1.6).sin().max(0.0);
-        let knee = [s * 0.2, 1.02];
-        let foot = [s * 0.21, 0.58 + lift];
-        hose(
-            b,
-            &[g.p(knee[0], knee[1]), g.p(foot[0], foot[1])],
-            0.13 * k,
-            STONE,
-        );
-        let f0 = g.p(s * 0.12, foot[1] - 0.06);
-        let f1 = g.p(s * 0.31, foot[1] - 0.06);
-        b.p.line(f0, f1, 0.08 * k + 1.4 * b.ppp, 0.8, [INK, 0.0, 0.0, 1.0]);
-        b.p.line(f0, f1, 0.08 * k, 0.8, [STONE - 0.08, 0.0, 0.0, 1.0]);
-    }
-    // the kilt over the lap
-    slab(
-        b,
-        g,
-        &[[-0.33, 0.96], [0.33, 0.96], [0.29, 1.18], [-0.29, 1.18]],
-        STONE + 0.1,
-        STONE + 0.02,
-    );
-    // the body: a round belly squashing and stretching, sitting on the kilt
+    lap(b, g, a, ph);
+    // the body: a black pear squashing and stretching on the beat, a pale belly on it
     let (rx, ry) = (0.31 * (1.0 + 0.08 * sq), 0.34 * (1.0 - 0.08 * sq));
     let (cx, cy) = (sway * 0.5, 1.15 + ry);
-    let body: Vec<[f64; 2]> = (0..20)
+    let body: Vec<[f64; 2]> = (0..24)
         .map(|j| {
-            let t = j as f64 / 20.0 * std::f64::consts::TAU;
-            // a little narrower at the top: a pear
-            let w = rx * (1.0 - 0.18 * t.sin().max(0.0));
+            let t = j as f64 / 24.0 * std::f64::consts::TAU;
+            let w = rx * (1.0 - 0.2 * t.sin().max(0.0));
             [cx + w * t.cos(), cy + ry * t.sin()]
         })
         .collect();
-    slab(b, g, &body, STONE + 0.02, STONE - 0.06);
-    // a fold of shade down his right side, and the navel
-    b.line(
-        g.p(cx + rx * 0.55, cy + ry * 0.5),
-        g.p(cx + rx * 0.7, cy - ry * 0.4),
-        1.3,
-        SHADE,
+    ink::solid(b, &g.poly(&body));
+    let belly = ink::oval(
+        g.p(cx, cy - ry * 0.38),
+        rx as f32 * 0.5 * k,
+        ry as f32 * 0.46 * k * SY as f32,
+        0.0,
+        20,
     );
-    b.dot(g.p(cx, cy - ry * 0.35), 0.012 * k, SHADE - 0.1);
+    ink::shape(b, &belly, STONE + 0.12, 0.08, 1.4);
+    b.dot(g.p(cx, cy - ry * 0.45), 0.014 * k, INK);
     // the arms: asleep, hands on the knees; awake, they wave on the beat; tapped, both up high
-    let shoulder_y = cy + ry * 0.75;
+    let shoulder_y = cy + ry * 0.72;
     for s in [-1.0, 1.0] {
-        let sh = [cx + s * rx * 0.85, shoulder_y];
-        let rest = [s * 0.19, 1.1];
+        let sh = [cx + s * rx * 0.82, shoulder_y];
+        let rest = [s * 0.2, 1.12];
         let swing = (ph + if s > 0.0 { 0.0 } else { std::f64::consts::PI }).sin();
-        let dance = [s * (0.52 + 0.06 * swing), shoulder_y + 0.12 + 0.14 * swing];
-        let high = [s * (0.38 + 0.05 * swing), HEAD_Y + 0.45];
+        let dance = [s * (0.55 + 0.07 * swing), shoulder_y + 0.1 + 0.16 * swing];
+        let high = [s * (0.4 + 0.05 * swing), HEAD_Y + 0.42];
         let up = (a * 0.85).max(pose.wave as f64);
         let target = if pose.wave as f64 > a * 0.85 {
             high
@@ -168,81 +143,198 @@ fn seated(b: &mut Brush, g: &G, pose: Pose, sq: f64, sway: f64, ph: f64) {
             rest[0] + (target[0] - rest[0]) * up,
             rest[1] + (target[1] - rest[1]) * up,
         ];
-        // the elbow bows out, as a hose bends
+        // the elbow bends out well past the line, as a hose does: the arm has no bones
         let el = [
-            (sh[0] + hand[0]) * 0.5 + s * (0.14 - 0.06 * up),
-            (sh[1] + hand[1]) * 0.5 - 0.05,
+            (sh[0] + hand[0]) * 0.5 + s * (0.3 - 0.12 * up),
+            (sh[1] + hand[1]) * 0.5 - 0.12 + 0.1 * up,
         ];
-        let pts: Vec<[f32; 2]> = (0..=8)
-            .map(|j| {
-                let t = j as f64 / 8.0;
-                let u = 1.0 - t;
-                g.p(
-                    u * u * sh[0] + 2.0 * u * t * el[0] + t * t * hand[0],
-                    u * u * sh[1] + 2.0 * u * t * el[1] + t * t * hand[1],
-                )
-            })
-            .collect();
-        hose(b, &pts, 0.1 * k, STONE - 0.02);
-        glove(b, g.p(hand[0], hand[1]), 0.075 * k);
+        let pts = ink::curve(
+            g.p(sh[0], sh[1]),
+            g.p(el[0], el[1]),
+            g.p(hand[0], hand[1]),
+            10,
+        );
+        ink::taper(b, &pts, 0.05 * k, 0.03 * k, 0.008 * k, INK);
+        let n = pts.len();
+        let d = [pts[n - 1][0] - pts[n - 3][0], pts[n - 1][1] - pts[n - 3][1]];
+        let l = d[0].hypot(d[1]).max(1e-3);
+        glove(b, pts[n - 1], [d[0] / l, d[1] / l], 0.075 * k);
     }
 }
 
-/// A hose: an inked tube `w` px wide through the points.
-fn hose(b: &mut Brush, pts: &[[f32; 2]], w: f32, tone: f32) {
-    let r = w * 0.5;
-    for s in pts.windows(2) {
-        b.p.line(s[0], s[1], r + 1.3 * b.ppp, 0.8, [INK, 0.0, 0.0, 1.0]);
+/// His legs and lap: black hose shins bowing out to big black shoes that tap on the beat (`ph`) once
+/// he is awake (`a`), and the pleated kilt over his thighs with his knees round under it.
+fn lap(b: &mut Brush, g: &G, a: f64, ph: f64) {
+    let k = g.k();
+    for s in [-1.0, 1.0] {
+        // the shins, bowed out like a hose, and the feet tapping on the beat
+        let lift = a * 0.05 * (ph + s * 1.6).sin().max(0.0);
+        let shin = ink::curve(
+            g.p(s * 0.17, 1.0),
+            g.p(s * 0.29, 0.8 + lift * 0.5),
+            g.p(s * 0.22, 0.6 + lift),
+            8,
+        );
+        ink::taper(b, &shin, 0.062 * k, 0.045 * k, 0.01 * k, INK);
+        // the shoe: a big black oval pointing out, a shine on its toe
+        let toe = g.p(s * 0.29, 0.56 + lift);
+        let shoe = ink::oval(toe, 0.15 * k, 0.07 * k * SY as f32, s as f32 * -0.12, 18);
+        ink::solid(b, &shoe);
+        b.dot(
+            [toe[0] + s as f32 * 0.06 * k, toe[1] - 0.05 * k],
+            0.022 * k,
+            0.82,
+        );
     }
-    for s in pts.windows(2) {
-        b.p.line(s[0], s[1], r, 0.8, [tone, 0.0, 0.0, 1.0]);
+    // the lap: the kilt over his thighs, coming toward us, its hem dipping between the knees
+    let kilt = g.poly(&[
+        [-0.28, 1.22],
+        [0.28, 1.22],
+        [0.37, 1.04],
+        [0.34, 0.96],
+        [0.2, 0.93],
+        [0.05, 0.97],
+        [0.0, 1.0],
+        [-0.05, 0.97],
+        [-0.2, 0.93],
+        [-0.34, 0.96],
+        [-0.37, 1.04],
+    ]);
+    ink::shape(b, &kilt, STONE + 0.14, 0.08, 2.6);
+    for x in [-0.2, -0.1, 0.1, 0.2] {
+        ink::taper(
+            b,
+            &[g.p(x * 0.8, 1.2), g.p(x * 1.25, 1.0)],
+            0.006 * k,
+            0.002 * k,
+            0.0,
+            INK,
+        );
+    }
+    // the knees, round under the cloth
+    for s in [-1.0f32, 1.0] {
+        let kn = g.p(s as f64 * 0.2, 1.0);
+        ink::taper(
+            b,
+            &ink::curve(
+                [kn[0] - 0.11 * k, kn[1] - 0.015 * k],
+                [kn[0], kn[1] - 0.1 * k],
+                [kn[0] + 0.11 * k, kn[1] - 0.015 * k],
+                6,
+            ),
+            0.002 * k,
+            0.002 * k,
+            0.006 * k,
+            INK,
+        );
     }
 }
 
-/// A white glove, inked round, its cuff.
-fn glove(b: &mut Brush, c: [f32; 2], r: f32) {
-    b.dot(c, r + 1.3 * b.ppp, INK);
-    b.dot(c, r, GLOVE);
-    b.p.ring(c, r * 0.55, 1.0 * b.ppp, 0.7, [GLOVE - 0.25, 0.0, 0.0, 1.0]);
+/// A white glove at the end of a hose arm going `dir` (unit, px): a flared cuff, a round palm, three
+/// fat fingers and a thumb, inked round as one shape, the fingers' lines drawn in.
+fn glove(b: &mut Brush, c: [f32; 2], dir: [f32; 2], r: f32) {
+    let rot = |a: f32, l: f32| {
+        let (s, k) = a.sin_cos();
+        [
+            c[0] + l * (dir[0] * k - dir[1] * s),
+            c[1] + l * (dir[0] * s + dir[1] * k),
+        ]
+    };
+    let perp = [-dir[1], dir[0]];
+    let wrist = [c[0] - dir[0] * r * 0.75, c[1] - dir[1] * r * 0.75];
+    let cuff = [
+        [wrist[0] - perp[0] * r * 0.62, wrist[1] - perp[1] * r * 0.62],
+        [wrist[0] + perp[0] * r * 0.62, wrist[1] + perp[1] * r * 0.62],
+    ];
+    let lobes = [
+        (rot(-0.55, r * 0.62), r * 0.34),
+        (rot(0.0, r * 0.72), r * 0.36),
+        (rot(0.55, r * 0.62), r * 0.34),
+        (rot(1.5, r * 0.66), r * 0.26),
+        (c, r * 0.72),
+    ];
+    let edge = 1.6 * b.ppp;
+    b.p.line(cuff[0], cuff[1], r * 0.26 + edge, 0.8, [INK, 0.0, 0.0, 1.0]);
+    for (q, rr) in lobes {
+        b.dot(q, rr + edge, INK);
+    }
+    b.p.line(
+        cuff[0],
+        cuff[1],
+        r * 0.26,
+        0.8,
+        [GLOVE - 0.06, 0.0, 0.0, 1.0],
+    );
+    for (q, rr) in lobes {
+        b.dot(q, rr, GLOVE);
+    }
+    for a in [-0.28f32, 0.28] {
+        b.line(rot(a, r * 0.35), rot(a, r * 0.85), 1.0, INK);
+    }
 }
 
-/// A block of stone: filled, inked round.
-fn slab(b: &mut Brush, g: &G, pts: &[[f64; 2]], top: f32, bottom: f32) {
-    let p = g.poly(pts);
-    b.fill(&p, top, bottom, 2.0);
-    let mut ring = p.clone();
-    ring.push(p[0]);
-    b.polyline(&ring, 1.3, INK);
-}
-
-/// Ptah: wrapped close like a mummy, his hands together at his chest on his staff, asleep.
+/// Ptah: wrapped close like a mummy, his knees up under the shroud, his fists together on his staff,
+/// asleep.
 fn ptah(b: &mut Brush, g: &G) {
     let k = g.k();
-    let body: Vec<[f64; 2]> = (0..=12)
+    let mut body: Vec<[f64; 2]> = (0..=12)
         .map(|j| {
             let t = j as f64 / 12.0 * std::f64::consts::PI;
             [0.3 * t.cos(), 1.6 + 0.16 * t.sin()]
         })
-        .chain([[-0.27, 0.5], [0.27, 0.5]])
         .collect();
-    slab(b, g, &body, STONE - 0.02, SHADE);
-    let mut y = 0.64;
+    body.extend([
+        [-0.28, 1.2],
+        [-0.36, 1.02],
+        [-0.3, 0.9],
+        [-0.25, 0.55],
+        [-0.31, 0.47],
+        [0.31, 0.47],
+        [0.25, 0.55],
+        [0.3, 0.9],
+        [0.36, 1.02],
+        [0.28, 1.2],
+    ]);
+    ink::shape(b, &g.poly(&body), STONE, 0.14, 3.0);
+    let mut y = 0.62;
     while y < 1.55 {
-        b.line(g.p(-0.26, y), g.p(0.26, y + 0.03), 0.9, SHADE - 0.06);
+        ink::taper(
+            b,
+            &[g.p(-0.24, y), g.p(0.0, y + 0.03), g.p(0.24, y + 0.01)],
+            0.002 * k,
+            0.004 * k,
+            0.003 * k,
+            INK,
+        );
         y += 0.13;
     }
-    // the staff, held upright in both fists
-    hose(b, &[g.p(0.0, 0.52), g.p(0.0, 2.3)], 0.05 * k, STONE + 0.06);
-    hose(
+    // the staff, black, held upright in both fists
+    ink::taper(
         b,
-        &[g.p(-0.08, 2.3), g.p(0.08, 2.3)],
-        0.05 * k,
-        STONE + 0.06,
+        &[g.p(0.0, 0.5), g.p(0.0, 2.3)],
+        0.03 * k,
+        0.026 * k,
+        0.0,
+        INK,
+    );
+    ink::taper(
+        b,
+        &[g.p(-0.09, 2.3), g.p(0.09, 2.3)],
+        0.03 * k,
+        0.03 * k,
+        0.0,
+        INK,
     );
     for y in [1.38, 1.22] {
-        b.dot(g.p(0.0, y), 0.08 * k + 1.3 * b.ppp, INK);
-        b.dot(g.p(0.0, y), 0.08 * k, STONE + 0.02);
+        b.dot(g.p(0.0, y), 0.085 * k + 1.6 * b.ppp, INK);
+        b.dot(g.p(0.0, y), 0.085 * k, GLOVE - 0.1);
+        b.line(g.p(-0.05, y), g.p(0.05, y), 1.0, INK);
     }
+}
+
+/// A block of stone in his frame's metres: filled, inked round.
+fn slab(b: &mut Brush, g: &G, pts: &[[f64; 2]], top: f32, bottom: f32) {
+    ink::shape(b, &g.poly(pts), top, top - bottom, 2.2);
 }
 
 /// The head at `hc` (m in his frame), its face, and the crown each god wears; the eyes as `pose` has them.
@@ -253,41 +345,50 @@ fn head(b: &mut Brush, g: &G, i: usize, hc: [f64; 2], pose: Pose) {
     let top = hc[1] + HEAD_R / SY;
     match i {
         2 => {
-            // the nemes: a striped cloth falling behind the head to the shoulders
+            // the nemes: a black cloth falling behind the head to the shoulders, striped pale
             let n = g.poly(&[
                 [hc[0] - 0.24, top - 0.02],
                 [hc[0] + 0.24, top - 0.02],
-                [hc[0] + 0.34, hc[1] - 0.2],
-                [hc[0] - 0.34, hc[1] - 0.2],
+                [hc[0] + 0.36, hc[1] - 0.22],
+                [hc[0] - 0.36, hc[1] - 0.22],
             ]);
-            b.fill(&n, STONE - 0.04, SHADE, 1.5);
-            let mut y = hc[1] - 0.17;
+            ink::solid(b, &n);
+            let mut y = hc[1] - 0.18;
             while y < top - 0.04 {
                 for s in [-1.0, 1.0] {
                     b.line(
-                        g.p(hc[0] + s * 0.31, y),
+                        g.p(hc[0] + s * 0.33, y),
                         g.p(hc[0] + s * 0.21, y),
-                        1.0,
-                        SHADE - 0.08,
+                        2.2,
+                        STONE + 0.1,
                     );
                 }
-                y += 0.06;
+                y += 0.07;
             }
         }
         3 => {
+            // the falcon's black hood of feathers
             let n = g.poly(&[
                 [hc[0] - 0.22, top - 0.02],
                 [hc[0] + 0.22, top - 0.02],
-                [hc[0] + 0.28, hc[1] - 0.18],
-                [hc[0] - 0.28, hc[1] - 0.18],
+                [hc[0] + 0.3, hc[1] - 0.2],
+                [hc[0] - 0.3, hc[1] - 0.2],
             ]);
-            b.fill(&n, SHADE + 0.04, SHADE - 0.04, 1.5);
+            ink::solid(b, &n);
         }
         _ => {}
     }
     let c = g.p(hc[0], hc[1]);
-    b.dot(c, r + 1.4 * b.ppp, INK);
-    b.dot(c, r, STONE + 0.06);
+    // a black head and a pale face on it, as Mish-Mish's was: the face's mask rounder below the eyes
+    b.dot(c, r + 1.6 * b.ppp, INK);
+    let mask = [c[0], c[1] + r * 0.14];
+    for (q, rr) in [
+        (mask, r * 0.84),
+        ([c[0] - r * 0.33, c[1] - r * 0.18], r * 0.5),
+        ([c[0] + r * 0.33, c[1] - r * 0.18], r * 0.5),
+    ] {
+        b.dot(q, rr, STONE + 0.12);
+    }
     crown(b, g, i, hc, top);
     face(b, i, c, r, pose);
 }
@@ -305,7 +406,7 @@ fn crown(b: &mut Brush, g: &G, i: usize, hc: [f64; 2], top: f64) {
                 [x + 0.14, top],
                 [x + 0.2, top - 0.1],
             ]);
-            b.fill(&cap, 0.3, 0.26, 1.0);
+            ink::solid(b, &cap);
         }
         1 => {
             // the twin plumes on a low cap
@@ -359,9 +460,16 @@ fn crown(b: &mut Brush, g: &G, i: usize, hc: [f64; 2], top: f64) {
         _ => {
             // the sun's disc, with its cobra
             let d = g.p(x, top + 0.17);
-            b.dot(d, 0.21 * k + 1.4 * b.ppp, INK);
+            b.dot(d, 0.21 * k + 2.2 * b.ppp, INK);
             b.dot(d, 0.21 * k, STONE + 0.14);
-            hose(b, &[g.p(x, top), g.p(x, top + 0.06)], 0.04 * k, SHADE);
+            ink::taper(
+                b,
+                &[g.p(x, top), g.p(x, top + 0.07)],
+                0.025 * k,
+                0.015 * k,
+                0.0,
+                INK,
+            );
         }
     }
 }
@@ -370,25 +478,18 @@ fn crown(b: &mut Brush, g: &G, i: usize, hc: [f64; 2], top: f64) {
 /// nose and a mouth for the rest, smiling when awake; a beard for the gods who wear one.
 fn face(b: &mut Brush, i: usize, c: [f32; 2], r: f32, pose: Pose) {
     let o = pose.awake.clamp(0.0, 1.0);
-    let ink = |b: &mut Brush, pts: &[[f32; 2]]| b.polyline(pts, 1.4, INK);
-    // the beard (not the falcon's), hanging from the chin
+    let pen = |b: &mut Brush, pts: &[[f32; 2]]| b.polyline(pts, 1.8, INK);
+    // the beard (not the falcon's), black, hanging from the chin
     if i < 3 {
         let w = r * 0.16;
-        let bt = [c[0], c[1] + r * 1.55];
-        b.p.line(
-            [c[0], c[1] + r * 0.9],
-            bt,
-            w + 1.3 * b.ppp,
-            0.8,
-            [INK, 0.0, 0.0, 1.0],
-        );
-        b.p.line([c[0], c[1] + r * 0.9], bt, w, 0.8, [SHADE, 0.0, 0.0, 1.0]);
+        let pts = [[c[0], c[1] + r * 0.85], [c[0], c[1] + r * 1.6]];
+        ink::taper(b, &pts, w, w * 1.25, 0.0, INK);
     }
     for s in [-1.0f32, 1.0] {
         let e = [c[0] + s * r * 0.38, c[1] - r * 0.12];
         if o < 0.3 {
             let w = r * 0.2;
-            ink(
+            pen(
                 b,
                 &[
                     [e[0] - w, e[1] - w * 0.15],
@@ -417,7 +518,7 @@ fn face(b: &mut Brush, i: usize, c: [f32; 2], r: f32, pose: Pose) {
                 [e[0] + er, e[1] - er * 0.4],
                 er * 0.55,
                 0.6,
-                [STONE + 0.06, 0.0, 0.0, 1.0],
+                [STONE + 0.12, 0.0, 0.0, 1.0],
             );
         }
     }
@@ -432,14 +533,14 @@ fn face(b: &mut Brush, i: usize, c: [f32; 2], r: f32, pose: Pose) {
         b.fill(&bk, SHADE - 0.1, SHADE - 0.14, 1.0);
         let mut ring = bk.to_vec();
         ring.push(bk[0]);
-        ink(b, &ring);
+        pen(b, &ring);
         return;
     }
     // the nose, and a mouth that turns up as he wakes
     b.dot([c[0], c[1] + r * 0.2], r * 0.1, STONE - 0.08);
     let w = r * (0.3 + 0.12 * o);
     let lift = r * 0.18 * o;
-    ink(
+    pen(
         b,
         &[
             [c[0] - w, c[1] + r * 0.5 - lift * 0.4],

@@ -86,3 +86,36 @@ crowd's heads are smaller and in profile, one in a fez with a swinging tassel, t
 bobbing on the beat. The iris closes only to a small circle, and a morning is 13.2 s. The qanun plays a
 phrase of the maqam every two bars while the sun is in, and answers every tap: a god his own note and its
 octave, a phone a fifth and an octave. The start film taps Ramesses and a phone.
+
+## Round 5 (the fresh critic's third and last, run by the thread; start film and stills)
+
+- **First:** a warm, grainy sepia temple; the gods in a row, the light sliding across them, the lit ones
+  opening goggle eyes and waving. The reverse shot (the smiling sun in the far doorway, its light down the
+  corridor) is the most beautiful frame.
+- **Ship:** no: legible and charming, but not yet the Frenkels' hand.
+- **Weakest:** the gods are drafting-tool geometry: thin even-weight outlines, egg bodies, rigid tube arms
+  with washer-circle hands, straight legs, no lap; they read as standing on a fence of posts, not as seated
+  colossi; grey outlines rather than solid ink masses. The crowd's heads are discs with a ring, like records.
+- **Fixes, ranked:** (1) draw the gods in ink: lines that swell and thin, solid black masses, real bends in
+  rubber-hose arms, laps and knees on the thrones; (2) the crowd's heads as heads: ears, a nose, the back of
+  a fez; (3) a faint dust beam kept in the main shot, so the light still reads as coming from the door after
+  the cut; (4) the lit patch's edge ragged and sweeping, not a soft rectangle; (5) the words: the rules say
+  "Tap for a flash" but a tap on a god makes him wave to a note; "on a film's optical track" is unclear;
+  "Come before dawn on the day." reads as a brochure.
+
+**Maker:** the gods are inked now with a pen (`ink.rs`): a line swells on a shape's shadow side and thins
+on its lit side, a stroke starts thick and ends thin, and black is a filled mass. Each sits on one stone bench
+(the posts are gone), a pleated kilt over his lap with his knees round under it, black hose shins bowing out
+to big black shoes with a shine; his body is a black pear with a pale belly, his face a pale mask on a black
+head, the nemes, the falcon's hood, the skullcap and the beards solid black. The arms are black hoses that
+bend well past the line, and the hands are white gloves with a flared cuff, three fat fingers and a thumb.
+The crowd's heads are heads: an egg of a skull, a bulb of a nose and a chin, an eye and a brow, an ear on the
+hair's edge, black hair over the back, the back of a fez with its tassel, the rim of light only on the top of
+the head. The rays of dust in the main shot are brighter and more of them, so the beam is seen down the
+passage after the cut (the gauze stays faint, so the blacks stay black). The matte is cut hard and ragged, as
+scissors cut it: its edge pushed by a coarse wobble and a fine one that boils every two drawings. The words:
+the rules say what a tap does (a god waves to a note; the crowd's phone flashes), the museum's sound says
+"with the hiss of a 1930s film's soundtrack", and the place's line ends on the temple set again to face the
+sunrise. Checked in full-size frames of the start, flash and date plans. This was the last round: the loop is
+closed at three fresh rounds, with the critic's ship verdict still "no" before these fixes; the thread should
+judge whether the inked gods meet it.
