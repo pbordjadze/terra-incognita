@@ -13,8 +13,9 @@ impl Herd {
         let a = &mut self.b[i];
         let pace = match a.who {
             Who::Wild => 1.0 + 0.3 * a.bold,
-            _ if a.hold => 1.55,
-            _ => 0.5,
+            _ if a.hold => 1.6,
+            // let go, a person's animal swims on easily and the current takes it further down
+            _ => 0.75,
         };
         // aim upstream of the ramp, so the current carries it on to it
         let aim = RAMP - 2.5 - 3.5 * flow;

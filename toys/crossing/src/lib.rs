@@ -19,13 +19,15 @@ pub mod brush;
 pub mod crowd;
 pub mod herd;
 pub mod land;
+pub mod marks;
 pub mod scene;
 pub mod sound;
 pub mod world;
 
-use beasts::{Mark, MARK_LIFE};
-use brush::Canvas;
-use herd::{Event, Herd, Rng, State};
+use beasts::Look;
+use brush::{Canvas, Stroke};
+use herd::{Event, Herd, Rng, State, Who};
+use marks::{Mark, MARK_LIFE};
 use scene::{Pen, View};
 use std::sync::atomic::{AtomicU32, Ordering};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -51,23 +53,31 @@ pub struct Crossing {
     camera: Backdrop,
     view: View,
     primed: bool,
+    /// the strokes waiting begin a fresh canvas (it is cleared to its ground first)
+    fresh: bool,
     /// the frame now on the canvas, and the one due
     painted: Option<i64>,
     frame: i64,
-    /// where each animal was painted last frame, to paint it out
-    last: Vec<[f32; 4]>,
-    /// where moved animals are still being painted out, and for how many more frames
-    fading: Vec<([f32; 4], u8)>,
+    /// last frame's animals' strokes, to paint them out
+    ghosts: Vec<Stroke>,
     marks: Vec<Mark>,
     fingers: Vec<u64>,
     t: f64,
     still: bool,
+    /// a row of animals posed close by, to judge their painting (`CROSSING_SITTERS=1`, a check only)
+    sitters: bool,
 }
 
 impl Crossing {
+    /// Lays the frame's strokes, after any not yet laid on the canvas (`draw` lays them all, in order, so the
+    /// canvas comes out the same however often it is shown).
     fn paint_frame(&mut self, ctx: &mut Ctx) {
         let ppp = ctx.ppp as f32;
         let v = self.view;
+        if self.canvas.strokes.len() > MOST_PENDING {
+            // not shown for a while: lay what is waiting now rather than hold it all
+            self.lay(ctx);
+        }
         let mut strokes = std::mem::take(&mut self.canvas.strokes);
         {
             let mut pen = Pen {
@@ -77,62 +87,95 @@ impl Crossing {
                 dry: 0.25,
             };
             if !self.primed {
+                pen.out.clear();
                 land::prime(&mut pen, &v);
+                self.ghosts.clear();
+                self.fresh = true;
+                self.primed = true;
             }
-            land::refresh(&mut pen, &v, self.t);
-            // what moved off the parts painted again anyway: painted out with the ground behind it
-            let edge = scene::rows(&v);
-            let back = v.px(0.0, 120.0, herd::H_FAR)[1];
-            for r in &self.last {
-                let on_plain = r[1] > back && r[3] < edge[0];
-                let in_river = r[1] > edge[1] && r[3] < edge[2];
-                if r[2] > r[0] && !on_plain && !in_river && self.fading.len() < 600 {
-                    self.fading.push((*r, 3));
-                }
+            land::refresh(&mut pen, &v, self.t, self.frame);
+            // last frame's animals painted out with the ground behind them, not quite: a little of each
+            // shows through, and where they stood a while the ground builds up their ghosts
+            for g in &self.ghosts {
+                let col = land::behind(&v, g.b, pen.r());
+                let w = g.w * 1.25 + 0.8 * ppp;
+                pen.curve([g.a, g.b, g.c], w, col, GHOST_OUT, 0.35);
             }
-            // painted out over three frames, so it fades as the paint over it thickens
-            for (r, n) in &mut self.fading {
-                paint_out(&mut pen, &v, *r);
-                *n -= 1;
-            }
-            self.fading.retain(|(_, n)| *n > 0);
-            self.last.clear();
-            let mut order: Vec<(f64, usize)> = self
-                .herd
-                .b
-                .iter()
-                .enumerate()
-                .map(|(i, a)| (a.z, i))
-                .collect();
-            order.sort_by(|a, b| b.0.total_cmp(&a.0));
-            self.last.resize(self.herd.b.len(), [0.0; 4]);
-            let crocs = self.herd.crocs;
-            let mut ci = 0;
-            let mut by_z: Vec<_> = crocs.iter().collect();
-            by_z.sort_by(|a, b| b.z.total_cmp(&a.z));
-            for (z, i) in order {
-                while ci < by_z.len() && by_z[ci].z > z {
-                    if self.herd.on[herd::CROCS] {
-                        beasts::croc(&mut pen, &v, by_z[ci]);
-                    }
-                    ci += 1;
-                }
-                let a = &self.herd.b[i];
-                beasts::wake(&mut pen, &v, a);
-                if let Some(r) = beasts::beast(&mut pen, &v, a) {
-                    self.last[i] = r;
-                }
-            }
+            self.ghosts.clear();
+            self.paint_herd(&mut pen, &v);
             for m in &self.marks {
-                beasts::mark(&mut pen, &v, m);
+                marks::mark(&mut pen, &v, m);
             }
             self.dust(&mut pen, &v);
             land::near_grass(&mut pen, &v, 1.0);
         }
         self.canvas.strokes = strokes;
-        let ground = (!self.primed).then_some(scene::paint::TONED);
-        self.canvas.paint(&ctx.gpu, ppp, ground);
-        self.primed = true;
+    }
+
+    /// Lays the strokes waiting on the canvas, in order.
+    fn lay(&mut self, ctx: &mut Ctx) {
+        if !self.canvas.strokes.is_empty() {
+            let ground = self.fresh.then_some(scene::paint::TONED);
+            self.canvas.paint(&ctx.gpu, ctx.ppp as f32, ground);
+            self.fresh = false;
+        }
+    }
+
+    /// The herd and the crocodiles, far to near; each animal's strokes kept to paint it out next frame.
+    fn paint_herd(&mut self, pen: &mut Pen, v: &View) {
+        let mut order: Vec<(f64, usize)> = self
+            .herd
+            .b
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (a.z, i))
+            .collect();
+        order.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut by_z: Vec<_> = self.herd.crocs.iter().collect();
+        by_z.sort_by(|a, b| b.z.total_cmp(&a.z));
+        let mut ci = 0;
+        let mut marked = 0;
+        for (z, i) in order {
+            while ci < by_z.len() && by_z[ci].z > z {
+                if self.herd.on[herd::CROCS] {
+                    marks::croc(pen, v, by_z[ci]);
+                }
+                ci += 1;
+            }
+            let a = &self.herd.b[i];
+            marks::trace(pen, v, a);
+            let look = match a.who {
+                Who::Me => Look::Mine,
+                // a crowd is marked only so far, so it never clots into one bright mass
+                Who::Seat(_) if marked < MOST_MARKED => {
+                    marked += 1;
+                    Look::Theirs
+                }
+                _ => Look::Wild,
+            };
+            if look == Look::Mine {
+                marks::pool(pen, v, a);
+            }
+            marks::wake(pen, v, a);
+            let from = pen.out.len();
+            beasts::beast(pen, v, a, look);
+            if self.ghosts.len() < MOST_GHOSTS {
+                self.ghosts.extend_from_slice(&pen.out[from..]);
+            }
+            if look == Look::Mine && a.hold && a.state == State::Plain {
+                marks::gathering(pen, v, a, a.nerve);
+            }
+        }
+        if self.herd.on[herd::CROCS] {
+            for c in &by_z[ci..] {
+                marks::croc(pen, v, c);
+            }
+        }
+        if self.sitters {
+            for a in beasts::sitters(self.t) {
+                beasts::beast(pen, v, &a, Look::Wild);
+            }
+        }
     }
 
     fn dust(&self, pen: &mut Pen, v: &View) {
@@ -144,7 +187,7 @@ impl Crossing {
             .filter(|a| a.state == State::Plain && a.z < herd::Z_LIP + 8.0)
         {
             if (a.seed >> 5) % 5 == 0 && a.speed() > 0.2 {
-                beasts::dust(pen, v, a.x, a.z, amount);
+                marks::dust(pen, v, a.x, a.z, amount);
             }
         }
     }
@@ -158,30 +201,30 @@ impl Crossing {
         [p[0] as f64 / self.view.ppp, p[1] as f64 / self.view.ppp]
     }
 
+    fn mark(&mut self, x: f64, z: f64, y: f64, kind: marks::Kind) {
+        self.marks.push(Mark {
+            x,
+            z,
+            y,
+            age: 0.0,
+            kind,
+        });
+    }
+
     fn take_events(&mut self) {
-        for e in self.herd.events.drain(..) {
+        let mut events = std::mem::take(&mut self.herd.events);
+        for e in events.drain(..) {
             match e {
-                Event::Splash { x, z, big } => {
-                    self.marks.push(Mark {
-                        x,
-                        z,
-                        age: 0.0,
-                        big,
-                        swirl: false,
-                    });
+                Event::Splash { x, z, big, by } => {
+                    self.mark(x, z, 0.0, marks::Kind::Splash { big });
                     self.sound.hit(sound::Hit::Splash {
                         big,
                         pan: pan(x, z),
+                        by: sound::by(by),
                     });
                 }
                 Event::Take { x, z } => {
-                    self.marks.push(Mark {
-                        x,
-                        z,
-                        age: 0.0,
-                        big: true,
-                        swirl: true,
-                    });
+                    self.mark(x, z, 0.0, marks::Kind::Swirl);
                     self.sound.hit(sound::Hit::Under { pan: pan(x, z) });
                 }
                 Event::Grunt { x, z, near } => self.sound.hit(sound::Hit::Grunt {
@@ -192,6 +235,7 @@ impl Crossing {
                 Event::Jump { .. } | Event::Spook => {}
             }
         }
+        self.herd.events = events;
         // a hundred people jumping at once must not be a hundred splashes painted
         if self.marks.len() > 48 {
             let cut = self.marks.len() - 48;
@@ -200,25 +244,17 @@ impl Crossing {
     }
 }
 
+/// How much of last frame's animal the ground painted over it covers.
+const GHOST_OUT: f32 = 0.7;
+/// The most strokes kept to paint out, and the most strangers' animals marked at once.
+const MOST_GHOSTS: usize = 9_000;
+const MOST_MARKED: usize = 20;
+/// The most strokes kept waiting for the canvas while it isn't shown.
+const MOST_PENDING: usize = 60_000;
+
 /// Where a sound sits left and right, from where it is.
 fn pan(x: f64, z: f64) -> f32 {
     (x / (z * 0.32)).clamp(-1.0, 1.0) as f32
-}
-
-fn paint_out(pen: &mut Pen, v: &View, r: [f32; 4]) {
-    let mut y = r[1];
-    let step = ((r[3] - r[1]) / 4.0).max(3.0);
-    while y < r[3] {
-        let mut x = r[0];
-        let sx = ((r[2] - r[0]) / 4.0).max(3.0);
-        while x < r[2] {
-            let p = [x + sx * 0.5, y + step * 0.5];
-            let col = land::behind(v, p, pen.r());
-            pen.dab(p, 0.0, sx * 1.5, step * 0.6, col, 0.85);
-            x += sx;
-        }
-        y += step;
-    }
 }
 
 impl Toy for Crossing {
@@ -241,14 +277,16 @@ impl Toy for Crossing {
             camera,
             view: View::new(size, ctx.ppp),
             primed: false,
+            fresh: false,
             painted: None,
             frame: 0,
-            last: Vec::new(),
-            fading: Vec::with_capacity(600),
+            ghosts: Vec::with_capacity(MOST_GHOSTS),
             marks: Vec::with_capacity(64),
             fingers: Vec::new(),
             t: 0.0,
             still: ctx.reduce_motion,
+            sitters: cfg!(not(target_arch = "wasm32"))
+                && std::env::var_os("CROSSING_SITTERS").is_some(),
         })
     }
 
@@ -264,8 +302,8 @@ impl Toy for Crossing {
         self.view = View::new(size, ctx.ppp);
         self.primed = false;
         self.painted = None;
-        self.last.clear();
-        self.fading.clear();
+        self.ghosts.clear();
+        self.canvas.strokes.clear();
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -280,6 +318,13 @@ impl Toy for Crossing {
                 }
                 self.herd.hold(true);
                 ctx.haptic();
+                // seen at once: a kick of dust or white water where it's pushed, painted now
+                if let Some(i) = self.herd.me() {
+                    let a = self.herd.b[i];
+                    let y = if a.state == State::Swim { 0.0 } else { a.y };
+                    self.mark(a.x, a.z, y, marks::Kind::Kick);
+                }
+                self.painted = None;
             }
             Phase::Move => {}
             Phase::Up | Phase::Cancel => {
@@ -316,13 +361,16 @@ impl Toy for Crossing {
         self.sound.listen(&self.herd, mine.as_ref());
         let rate = if self.still { FRAMES / 3.0 } else { FRAMES };
         self.frame = (t * rate).floor() as i64;
-    }
-
-    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        // the canvas is painted here, on the sim's clock, not as often as it is shown: what is on it
+        // depends only on what happened, however many times the screen asks to see it
         if self.painted != Some(self.frame) || !self.primed {
             self.paint_frame(ctx);
             self.painted = Some(self.frame);
         }
+    }
+
+    fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
+        self.lay(ctx);
         let expo = (Rng::new(self.frame as u64 ^ 0xE7).s() * 0.018) as f32;
         let params = BackdropParams {
             time: self.t as f32,
@@ -356,8 +404,8 @@ impl Toy for Crossing {
     fn demo(&self, _ctx: &Ctx) -> Option<info::Demo> {
         let p = self.me_pt();
         Some(info::Demo::new(
-            "One wildebeest at the Mara. Hold to push on and jump.",
-            vec![info::Stroke::hold(0.4, 2.6, p)],
+            "You are the wildebeest in the light. Hold to push on, and it jumps.",
+            vec![info::Stroke::hold(0.4, 3.4, p)],
         ))
     }
 
@@ -366,7 +414,7 @@ impl Toy for Crossing {
             "Wildebeest mass on the high bank of the Mara and wait. Who goes first?",
             "Any one. When one jumps, the rest pour in after it, until something scares them.",
             "The rules are above.",
-            "You are one, and so is everyone with this open. Hold to push on and jump.",
+            "You are the one in the light; everyone with this open is one too. Hold to push on and jump.",
         ]))
     }
 
