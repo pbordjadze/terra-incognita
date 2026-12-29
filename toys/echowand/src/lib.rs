@@ -312,18 +312,54 @@ impl Toy for Echowand {
             info::Stroke::hold(1.0, 0.8, self.at(0.3, 0.42)),
         ];
         Some(info::Demo::new(
-            "Touch high or low to play; the wall answers.",
+            "The boatman's horn. Touch high or low; the wall answers.",
             strokes,
         ))
     }
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "On the Königssee the boat stops by a sheer rock wall, and the boatman plays his flugelhorn to it.",
-            "Sound crosses the lake at 343 metres a second, so the wall's answer comes back after 1.7 seconds, a little softer.",
+            "On the Königssee the boat stops by a rock wall, and the boatman plays his horn to it. Who answers?",
+            "The wall. Sound crosses 294 metres of water and back in 1.7 seconds, and the air softens it.",
             "The rules are above.",
-            "Touch higher for a higher note, hold it long, slide to slur, and play in the gaps.",
+            "Touch high or low for a note. Hold it, slide it, and play in the gaps.",
         ]))
+    }
+
+    fn museum(&self) -> Vec<info::Exhibit> {
+        use toy_kit::info::Exhibit;
+        vec![
+            Exhibit::look(
+                "Die sieben Raben",
+                "the Diehl brothers, Gräfelfing, 1937",
+                "Puppets on ball-jointed metal skeletons, carved and sewn, posed again for every frame and shot one at a time.",
+            )
+            .see(
+                "Read about them at filmportal.de",
+                "https://www.filmportal.de/en/node/265421",
+            ),
+            Exhibit::sound(
+                "The flugelhorn",
+                "a B-flat horn with a bugle's wide conical bore",
+                "Softer than a trumpet. Here its lips buzz on a modelled bore, heard as a 1937 film's optical track carried sound.",
+            )
+            .see("Read about it", "https://en.wikipedia.org/wiki/Flugelhorn"),
+            Exhibit::real(
+                "The echo",
+                "the Echowand, Königssee",
+                "Its bare rock is 294 m from the boat's line. The horn's echo is usually single, rarely double; a cannon once drew seven.",
+            )
+            .see("Read about it", "https://de.wikipedia.org/wiki/K%C3%B6nigssee"),
+            Exhibit::place(
+                "The Königssee, Bavaria",
+                "Schönau am Königssee, Berchtesgaden National Park",
+                "Take the electric boat toward St. Bartholomä. Partway it stops by the wall, and the boatman blows his horn.",
+            )
+            .see(
+                "Visit the lake's boats",
+                "https://www.seenschifffahrt.de/de/koenigssee/",
+            ),
+        ]
     }
 
     fn style(&self) -> Option<info::Style> {
