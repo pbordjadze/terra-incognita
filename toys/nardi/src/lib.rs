@@ -133,7 +133,6 @@ pub struct Nardi {
     pub(crate) slide: f64,
     /// the computer's think time this frame (ms), for the measure
     pub(crate) think_ms: f64,
-    pub(crate) debug_last: String,
 }
 
 fn match_rules() -> MatchRules {
@@ -236,7 +235,6 @@ impl Toy for Nardi {
             knocks: Vec::with_capacity(16),
             slide: 0.0,
             think_ms: 0.0,
-            debug_last: String::new(),
         };
         // it opens in the middle of a game the toy is playing with itself, the dice already thrown
         n.run_ahead();

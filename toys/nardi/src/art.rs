@@ -134,9 +134,23 @@ impl Canvas<'_> {
 
     /// A round dab (a disc of paint) of radius `r`.
     pub fn dab(&mut self, c0: [f64; 2], r: f64, col: Rgb, alpha: f64, seed: u32) {
-        let a = [c0[0] - r * 0.25, c0[1]];
-        let b = [c0[0] + r * 0.25, c0[1]];
-        self.put(a, b, [r, r], col, alpha, 1.6, seed, false);
+        // two passes of the brush crossing at an angle, so the bristles' gaps of one are filled by the other
+        let turn = h(seed) * std::f64::consts::PI;
+        for (k, (da, rr)) in [(0.0, 1.0), (1.9, 0.86)].iter().enumerate() {
+            let (s, c) = (turn + da).sin_cos();
+            let a = [c0[0] - r * 0.25 * c, c0[1] - r * 0.25 * s];
+            let b = [c0[0] + r * 0.25 * c, c0[1] + r * 0.25 * s];
+            self.put(
+                a,
+                b,
+                [r * rr, r * rr],
+                col,
+                alpha,
+                1.6,
+                seed + k as u32 * 7,
+                false,
+            );
+        }
     }
 
     /// A ring of `n` short strokes at radius `r`, `w` half-wide.
@@ -196,20 +210,30 @@ pub fn paint_box(cv: &mut Canvas) {
         (hinge + t.bar_w * 0.22, 3),
     ] {
         let w = if k0 >= 2 { t.bar_w * 0.22 } else { rail * 0.45 };
-        let n = 4;
+        // the wood in one colour down its length, then the light along it and its shaded edge,
+        // each a few long overlapping strokes as one brush load runs out
+        let n = 3;
         let len = (y1 - y0) / n as f64;
-        for k in 0..n {
-            seed += 13;
-            let ya = y0 + k as f64 * len;
-            cv.stroke(
-                [x + hs(seed) * 0.5, ya],
-                [x + hs(seed + 2) * 0.5, ya + len * 1.04],
-                w,
-                w * 0.9,
-                if (k + k0) % 2 == 0 { BROWN } else { OCHRE },
-                2.0,
-                seed + k0,
-            );
+        let layers = [
+            (BROWN, 0.0, 1.0),
+            (OCHRE, -0.22, 0.38),
+            (DARKBROWN, 0.3, 0.25),
+        ];
+        for (c, dx, fw) in layers {
+            for k in 0..n {
+                seed += 13;
+                let ya = y0 + k as f64 * len - len * 0.04;
+                let xo = x + dx * w + hs(seed) * 0.4;
+                cv.stroke(
+                    [xo, ya],
+                    [xo + hs(seed + 2) * 0.5, ya + len * 1.1],
+                    w * fw,
+                    w * fw * 0.8,
+                    c,
+                    2.0,
+                    seed + k0,
+                );
+            }
         }
     }
     // the hinge's brass: three dabs on each half's edge
@@ -587,8 +611,17 @@ fn fish(cv: &mut Canvas, l: &Lay, s: u32) {
 /// A clay jug of wine, its neck and the light on it, and a cup.
 fn jug(cv: &mut Canvas, l: &Lay, s: u32) {
     let k = l.k;
-    let body = l.at(0.66, 0.08);
-    cv.dab(body, k * 0.24, BROWN, 1.0, s);
+    cv.dab(l.at(0.66, 0.1), k * 0.27, BROWN, 1.0, s);
+    cv.dab(l.at(0.66, -0.04), k * 0.18, BROWN, 1.0, s + 9);
+    cv.ring(
+        l.at(0.715, -0.02),
+        k * 0.1,
+        k * 0.025,
+        DARKBROWN,
+        1.0,
+        5,
+        s + 11,
+    );
     cv.stroke(
         l.at(0.66, -0.06),
         l.at(0.66, -0.3),

@@ -389,27 +389,7 @@ impl Nardi {
         self.sound.set(drone, self.slide as f32);
     }
 
-    fn debug(&mut self, t: f64) {
-        if std::env::var_os("NARDI_DEBUG").is_none() {
-            return;
-        }
-        let now = format!(
-            "{:?} {:?} side {} humans {:?}",
-            self.show, self.game.phase, self.game.side, self.humans
-        );
-        let key =
-            now.split(' ').next().unwrap_or("").to_string() + &format!("{:?}", self.game.phase);
-        if self.debug_last != key {
-            eprintln!(
-                "{t:.2} {now} {}",
-                self.game.to_lines().last().cloned().unwrap_or_default()
-            );
-            self.debug_last = key;
-        }
-    }
-
     fn flow(&mut self, ctx: &mut Ctx, t: f64) {
-        self.debug(t);
         match self.show {
             Show::Opening { at, thrown } => self.opening(t, at, thrown),
             Show::Wait { at } => self.waiting(t, at),
