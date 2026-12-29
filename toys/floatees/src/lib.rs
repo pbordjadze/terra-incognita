@@ -1,12 +1,13 @@
 //! Floatees (a working title): the 28,800 bath toys a storm took off a container ship in the North Pacific
 //! on January 10, 1992, drifting on the month's real currents and winds, round the gyres and ashore by Sitka,
 //! a month every four seconds. Everyone with the toy open shares the one sea: each person's own toy (a duck, a
-//! turtle, a frog or a beaver) is dropped among them, goes wherever a tap puts it, and drifts with everyone
-//! else's; toys that meet stay together. Alone, the 1992 toys are always at sea.
+//! turtle, a frog or a beaver) goes in where they tap, and again wherever they tap next, and drifts with
+//! everyone else's; toys that meet stay together. Alone, the 1992 toys are always at sea.
 //!
 //! Drawn as Lucasfilm's Genesis Demo was (1982): the spill, the splashes and the wakes are particle systems in
 //! William Reeves' sense (`drift.rs`, `sparks.rs`), point lights added into the frame buffer and clamped,
-//! motion-blurred, over a planet lit by a key light and by local lights under the toys (`look.rs`). Heard as
+//! motion-blurred, over a planet lit by a key light and by local lights under the toys (`look.rs`); a drop
+//! sends out the wall of fire's rings, and each person's toy is a system born on its own outline (`shapes.rs`). Heard as
 //! the Audio Signal Processor's additive voices (`sound.rs`). The shared sea is `world.rs`.
 
 pub mod crowd;
@@ -15,6 +16,7 @@ pub mod hand;
 pub mod look;
 pub mod scene;
 pub mod sea;
+pub mod shapes;
 pub mod sound;
 pub mod sparks;
 pub mod world;
@@ -39,9 +41,9 @@ pub const DAYS_PER_S: f64 = 30.44 / 4.0;
 /// The toy opens this many days after the spill: the toys are nearing the coast of Alaska.
 pub const OPEN_DAY: f64 = 272.0;
 /// The opening eye: over the Gulf of Alaska, near enough to see the toys.
-const OPEN_DIST: f32 = 1.75;
+const OPEN_DIST: f32 = 1.66;
 /// The opening view: over the North Pacific, the Gulf of Alaska and the Aleutians.
-const HOME_AT: (f32, f32) = (-149.0, 56.0);
+const HOME_AT: (f32, f32) = (-153.0, 53.5);
 
 pub const RULES: [&str; 3] = [
     "The wind pushes them too",
@@ -72,6 +74,8 @@ pub struct Floatees {
     reduce: bool,
     wake_at: f64,
     voiced_at: f64,
+    /// when a finger last touched (the eye follows my toy only once the hand has been still a while)
+    touched_at: f64,
 }
 
 impl Floatees {
@@ -113,6 +117,7 @@ impl Floatees {
             reduce: ctx.reduce_motion,
             wake_at: 0.0,
             voiced_at: 0.0,
+            touched_at: f64::NEG_INFINITY,
         })
     }
 
@@ -190,16 +195,6 @@ impl Floatees {
 
     fn tick_world(&mut self, days: f64) {
         let Some(sea) = &self.sea else { return };
-        let (spill, cycle) = (&self.spill, self.spill.cycle);
-        let mut arrive = |seat: u32| {
-            for k in 0..64u32 {
-                let i = drift::hash(seat ^ cycle.rotate_left(7), k) as usize % drift::COUNT;
-                if spill.state[i] == drift::State::Afloat {
-                    return (spill.lon[i], spill.lat[i]);
-                }
-            }
-            drift::SPILL
-        };
         let month = self.spill.month();
         self.world.tick(
             self.net.as_mut(),
@@ -208,8 +203,31 @@ impl Floatees {
             days as f32,
             month,
             (self.spill.cycle, self.spill.day()),
-            &mut arrive,
         );
+    }
+
+    /// The eye drifts after my toy when it nears the screen's edge, gently, once the hand has been still for
+    /// three seconds, so the toy I dropped stays in view as the sea carries it.
+    fn follow_mine(&mut self, dt: f32) {
+        if self.hand.busy() || self.hand.spin != [0.0; 2] || self.t - self.touched_at < 3.0 {
+            return;
+        }
+        let Some(m) = self.world.mine(self.net.as_ref()) else {
+            return;
+        };
+        let view = self.cam.view();
+        let (w, h) = (self.cam.size[0], self.cam.size[1]);
+        let off = view.point(m.lon, m.lat).map_or(1.0, |p| {
+            let (x, y) = (p[0] / w - 0.5, p[1] / h - 0.5);
+            ((x.abs() - 0.3).max(0.0) / 0.2).max((y.abs() - 0.3).max(0.0) / 0.2)
+        });
+        if off <= 0.0 {
+            return;
+        }
+        let k = (0.6 * off.min(1.0) * dt).min(0.05);
+        let dl = ((m.lon - self.cam.lon + 540.0).rem_euclid(360.0)) - 180.0;
+        self.cam.lon = (self.cam.lon + dl * k + 540.0).rem_euclid(360.0) - 180.0;
+        self.cam.lat = (self.cam.lat + (m.lat - self.cam.lat) * k).clamp(-75.0, 80.0);
     }
 
     /// The people's toys leave wakes: a few sparks a second each, the most near the eye.
@@ -282,6 +300,7 @@ impl Toy for Floatees {
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        self.touched_at = self.t;
         let r = self.cam.view().radius();
         if let Did::Tap(s) = self.hand.pointer(&mut self.cam, r, e) {
             self.drop_at(ctx, s);
@@ -328,6 +347,7 @@ impl Toy for Floatees {
         };
         self.t = t;
         self.hand.coast(&mut self.cam, dt as f32);
+        self.follow_mine(dt as f32);
         if self.sea.is_none() && !self.warm(ctx) {
             return;
         }
@@ -399,6 +419,7 @@ impl Toy for Floatees {
             &self.world.toys,
             self.net.me(),
             self.t,
+            &view,
             zoom,
         );
         let lights = scene::lights(&self.world.toys, self.net.me(), &view, self.t);

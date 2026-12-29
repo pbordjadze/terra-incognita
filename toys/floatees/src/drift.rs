@@ -27,16 +27,22 @@ const FADE: f64 = 45.0;
 const DIFFUSE: f32 = 1800.0;
 /// A toy that reaches the coast stays there this often, and is turned back the rest.
 const STRAND: u32 = 35;
+/// A beached toy lies this many days (mean, spread) before a storm surf takes it out again. Invented: beached
+/// floating things are lifted off again by high tides and storms, but no source measures how long these lay.
+const BEACHED: (f32, f32) = (110.0, 80.0);
+/// How far along the coast (km, at most) a toy is washed from where it struck before it lies still.
+const LONGSHORE_KM: f32 = 260.0;
 /// Spill toys caught round one of the people's toys at once, and how near they must pass (km).
 pub const RAFT_MOST: u8 = 10;
 pub const RAFT_KM: f32 = 22.0;
 
-/// The kinds, in the container's order.
+/// The kinds, in the container's order: the moulded plastics' colours, softened as a light on film shows
+/// them (yellow ducks, blue turtles, green frogs, red beavers), so where they crowd their light sums warm.
 pub const KINDS: [[f32; 3]; 4] = [
-    [1.0, 0.78, 0.08],  // duck
-    [0.12, 0.38, 1.0],  // turtle
-    [0.16, 0.95, 0.22], // frog
-    [1.0, 0.16, 0.06],  // beaver
+    [1.0, 0.80, 0.30],  // duck
+    [0.36, 0.58, 0.96], // turtle
+    [0.46, 0.84, 0.38], // frog
+    [0.96, 0.40, 0.24], // beaver
 ];
 
 pub fn hash(a: u32, b: u32) -> u32 {
@@ -62,7 +68,10 @@ fn mv(mean: f32, var: f32, a: u32, b: u32) -> f32 {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum State {
     Afloat,
-    Ashore,
+    /// on the beach until this day, when the surf lifts it off again
+    Ashore {
+        until: f32,
+    },
     /// caught round one of the people's toys (its index in the frame's list), at this angle and reach
     Raft {
         with: u8,
@@ -76,6 +85,9 @@ pub struct Spill {
     /// where each was a step ago, for the frames between steps and the motion blur
     pub plon: Vec<f32>,
     pub plat: Vec<f32>,
+    /// the sea's carry under each (degrees a day east and north, its own pace in it), for its streak
+    pub vlon: Vec<f32>,
+    pub vlat: Vec<f32>,
     pub state: Vec<State>,
     /// born with: how fast beside the mean drift, how bright
     pace: Vec<f32>,
@@ -104,6 +116,8 @@ impl Spill {
             lat: vec![0.0; COUNT],
             plon: vec![0.0; COUNT],
             plat: vec![0.0; COUNT],
+            vlon: vec![0.0; COUNT],
+            vlat: vec![0.0; COUNT],
             state: vec![State::Afloat; COUNT],
             pace: vec![1.0; COUNT],
             glow: vec![1.0; COUNT],
@@ -132,6 +146,8 @@ impl Spill {
         }
         self.plon.copy_from_slice(&self.lon);
         self.plat.copy_from_slice(&self.lat);
+        self.vlon.fill(0.0);
+        self.vlat.fill(0.0);
         self.steps = 0;
     }
 
@@ -217,9 +233,10 @@ impl Spill {
         let (lon, lat) = (self.lon[i], self.lat[i]);
         self.plon[i] = lon;
         self.plat[i] = lat;
+        (self.vlon[i], self.vlat[i]) = (0.0, 0.0);
         match self.state[i] {
-            State::Ashore => {
-                if p.rules.shores {
+            State::Ashore { until } => {
+                if p.rules.shores && p.today < until {
                     return;
                 }
                 // let go, the surf carries it back out past the breakers
@@ -264,7 +281,12 @@ impl Spill {
         if !p.sea.is_sea(nl, na) {
             // (it stays at the water's edge, where it was, so that let go it floats off from there)
             if p.rules.shores && hash(k, p.key) % 100 < STRAND {
-                self.state[i] = State::Ashore;
+                let stay = mv(BEACHED.0, BEACHED.1, k, p.key ^ 0x5EA);
+                self.state[i] = State::Ashore {
+                    until: p.today + stay.max(10.0),
+                };
+                // the surf carries it along the beach before it lies still, so a coast holds a line of toys
+                (self.lon[i], self.lat[i]) = longshore(p.sea, lon, lat, unit(k, p.key ^ 0x10E));
                 if self.landed.len() < 64 {
                     self.landed.push((nl, na));
                 }
@@ -281,6 +303,9 @@ impl Spill {
         }
         self.lon[i] = nl;
         self.lat[i] = na;
+        let deg = 86_400.0 / sea::R * 180.0 / std::f32::consts::PI;
+        self.vlon[i] = v[0] * pace * deg / lat.to_radians().cos().max(0.05);
+        self.vlat[i] = v[1] * pace * deg;
         if p.rules.rafts && !p.near.cells.is_empty() && hash(k, p.key ^ 77).is_multiple_of(4) {
             if let Some(w) = p.near.find(nl, na, &self.raft_n) {
                 self.raft_n[w] += 1;
@@ -306,7 +331,7 @@ impl Spill {
         for s in &self.state {
             c[match s {
                 State::Afloat => 0,
-                State::Ashore => 1,
+                State::Ashore { .. } => 1,
                 State::Raft { .. } => 2,
             }] += 1;
         }
@@ -320,7 +345,48 @@ impl Default for Spill {
     }
 }
 
-/// The people's toys binned by two-degree cell, so each spill toy asks only its own cell.
+/// A place at the water's edge `along` (-1..1) of `LONGSHORE_KM` along the coast from (lon, lat), walked in
+/// legs of 20 km: each leg goes across the coast's distance's slope (the coast's direction there, kept turning
+/// the same way), and the walk stops where the coast turns too sharply to follow.
+fn longshore(sea: &Sea, lon: f32, lat: f32, along: f32) -> (f32, f32) {
+    let slope = |lon: f32, lat: f32| {
+        let (c, d) = (lat.to_radians().cos().max(0.1), 0.25);
+        let gx = sea.shore(lon + d / c, lat) - sea.shore(lon - d / c, lat);
+        let gy = sea.shore(lon, lat + d) - sea.shore(lon, lat - d);
+        let g = (gx * gx + gy * gy).sqrt();
+        (g.is_finite() && g > 1e-3).then(|| (-gy / g, gx / g))
+    };
+    let mut at = (lon, lat);
+    let mut way: Option<(f32, f32)> = None;
+    for _ in 0..(along.abs() * LONGSHORE_KM / 20.0) as usize {
+        let Some(mut t) = slope(at.0, at.1) else {
+            break;
+        };
+        let w = way.unwrap_or((t.0 * along.signum(), t.1 * along.signum()));
+        if t.0 * w.0 + t.1 * w.1 < 0.0 {
+            t = (-t.0, -t.1);
+        }
+        way = Some(t);
+        let c = at.1.to_radians().cos().max(0.1);
+        let to = (at.0 + t.0 * 20.0 / 111.0 / c, at.1 + t.1 * 20.0 / 111.0);
+        if !sea.is_sea(to.0, to.1) || sea.shore(to.0, to.1) < -45.0 {
+            break;
+        }
+        at = to;
+    }
+    // and up the beach to the water's very edge, so the coast's toys lie in one line along it
+    if let Some(t) = slope(at.0, at.1) {
+        let (gx, gy) = (t.1, -t.0);
+        let up = (-sea.shore(at.0, at.1) - 6.0).clamp(0.0, 40.0);
+        let c = at.1.to_radians().cos().max(0.1);
+        let to = (at.0 + gx * up / 111.0 / c, at.1 + gy * up / 111.0);
+        if sea.is_sea(to.0, to.1) {
+            at = to;
+        }
+    }
+    at
+}
+
 /// What one step shares with each toy it moves.
 struct Pass<'a> {
     sea: &'a Sea,
@@ -333,6 +399,7 @@ struct Pass<'a> {
     near: Near<'a>,
 }
 
+/// The people's toys binned by two-degree cell, so each spill toy asks only its own cell.
 struct Near<'a> {
     toys: &'a [(f32, f32)],
     cells: Vec<(u16, u8)>,
@@ -389,9 +456,7 @@ impl<'a> Near<'a> {
 mod tests {
     use super::*;
 
-    #[test]
-    #[ignore = "a timing, by hand: cargo test --release -p floatees -- --ignored step_cost --nocapture"]
-    fn step_cost() {
+    fn sea() -> Sea {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../build/floatees/assets");
         let c = toy_kit::gpu::textures::decode(
             &std::fs::read(dir.join("ocean-currents.png")).unwrap(),
@@ -404,7 +469,45 @@ mod tests {
             4,
         )
         .unwrap();
-        let sea = Sea::new(&c.data, c.width as usize, &w, &m.data, m.width as usize).unwrap();
+        Sea::new(&c.data, c.width as usize, &w, &m.data, m.width as usize).unwrap()
+    }
+
+    /// Left alone the sea stays alive: from the opening's autumn of 1992 to the storm again, most of the toys
+    /// are still afloat (beached ones go back out), and the coast holds some. By hand (it needs the assets):
+    /// cargo test --release -p floatees -- --ignored stays_alive --nocapture
+    #[test]
+    #[ignore = "needs the assets: tools/toys/assets.py floatees --link"]
+    fn stays_alive() {
+        let sea = sea();
+        let mut s = Spill::new();
+        let r = Rules {
+            wind: true,
+            shores: true,
+            rafts: true,
+        };
+        for day in 0..1090 {
+            for _ in 0..8 {
+                s.step(&sea, STEP, r, &[]);
+            }
+            let c = s.census();
+            if day % 30 == 0 || day == 1089 {
+                println!("day {day}: afloat {} ashore {}", c[0], c[1]);
+            }
+            if day >= 272 {
+                assert!(c[0] * 10 >= COUNT * 3, "day {day}: only {} afloat", c[0]);
+                assert!(
+                    day < 400 || c[1] * 50 >= COUNT,
+                    "day {day}: only {} ashore",
+                    c[1]
+                );
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "a timing, by hand: cargo test --release -p floatees -- --ignored step_cost --nocapture"]
+    fn step_cost() {
+        let sea = sea();
         let mut s = Spill::new();
         let r0 = Rules {
             wind: true,

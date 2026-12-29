@@ -41,7 +41,14 @@ Invented, and tuned by eye and by the record:
 - The eddies' scatter: a random walk at 1,800 m²/s, a typical open-ocean figure, not measured here.
 - Each toy's pace is the drift times 1 ± 0.4 (uniform), its brightness 1 ± 0.35: the particle system's mean
   and variance, chosen for the look.
-- A toy that reaches the coast stays there 35% of the time and is turned back otherwise.
+- A toy that reaches the coast stays there 35% of the time and is turned back otherwise. One that stays is
+  carried up to 260 km along the beach first (so a coast holds a line of toys, not a pile), lies there 110 ±
+  80 days, and is then lifted off again by the surf. Beached floating things do refloat on high tides and
+  storms; how long these lay is not measured anywhere found. It keeps the sea alive: left alone, from the
+  autumn of 1992 to the next storm, 40–50% of the toys are afloat (`drift::tests::stays_alive`).
+- Where the beach gathers more than three toys into one 0.15° stretch, they share three toys' light, and now
+  and then one glints: drawn so, not measured.
+- A person's toy goes into the sea only when they tap; until then they have none.
 - After three years (about one circuit of the subpolar gyre, which the toys took about three years to go
   round, by the secondary sources on Ebbesmeyer's later work) the storm comes again: the old toys fade out
   over the last 45 days and all 28,800 go into the sea again at the spill, so that there are always 1992 toys
@@ -69,10 +76,13 @@ Invented, and tuned by eye and by the record:
     that it covers. A particle behind another particle is not obscured but rather adds more light", "the
     rendering algorithm clamps the individual red, green, and blue intensities at the maximum intensity value of
     the frame buffer instead of letting them wrap around", "no sorting of the particles is needed": additive
-    blending into the 8-bit frame, which clamps; where the toys crowd, their four colours sum to white.
+    blending into the 8-bit frame, which clamps; where the toys crowd, their four colours sum to a warm cream (the kinds' colours are softened from pure
+    yellow, blue, green and red: ours).
   - "Three-dimensional positions are calculated for a particle at the beginning of a frame and about halfway
     through the frame, and an antialiased straight line is drawn between the corresponding screen coordinate
-    positions": each toy's streak, the halfway point at 24 frames a second (`scene::shutter`).
+    positions": each toy's streak. Ours: the sea's toys move a pixel a frame, so the streak is held open a
+    quarter of a second (six frames) back along the current under the toy (`scene::shutter`), brightest at its
+    head; the eddies' random walk is left out of the streak, or it scribbles.
   - The Genesis explosions: "The generation shape was a circle on the surface of the planet ... particles,
     generated at random positions within the circle, flew upward away from the planet's surface", within "the
     system's ejection angle", "the gravity parameter pulled them back down to the planet's surface", killed
@@ -81,6 +91,17 @@ Invented, and tuned by eye and by the record:
     followed at a slower rate") colours the storm's burst only.
   - The hierarchy: "a particle system in which the particles are themselves particle systems": each person's
     toy is a parent that keeps a wake going.
+  - The wall of fire: "a two-level hierarchy of particle systems. The top-level system was centered at the
+    impact point", its particles "themselves particle systems" that "formed expanding concentric rings on the
+    surface of the planet"; "The number of new particle systems generated in each ring was based on the
+    circumference of the ring and a controlling density parameter. New particle systems were spaced randomly
+    around the ring"; "By varying the starting times of the particle systems, the effect of an expanding wall of
+    fire was produced." A drop sends out exactly this, in the toy's colour: five rings (two, fainter, for
+    another's), each a ring of small splashes started as the wall reaches it (`Sparks::rings`).
+  - Generation shapes: the paper's systems are born on a shape (a sphere, a circle on the surface, a
+    rectangle). Ours: each person's toy is a system whose shape is the toy's own side view, a duck, turtle, frog
+    or beaver drawn by hand as a simple outline (invented, not traced from the real toys), traced in light by particles running round it
+    (`shapes.rs`); mine with fourteen runners and a strong light under it, others' smaller, dimmer and still.
   - Compositing "stars, background fires, planet, and foreground fires", and "Tom Duff added an additional
     strong local light source above the center of the rings of fire when he rendered the planet's surface":
     the stars and the planet first, a local light on the sea under each person's toy, then the particles.
@@ -102,8 +123,9 @@ Attested: thirty voices; a rich, cello-like stored wave; pitches wandering at ra
 that sets every voice in turn. Ours: the wave's harmonics (not a recording: a sum of fourteen harmonics with a
 bowed string's fall-off), the way the voices follow the toys (each is a thirtieth of the spill, wandering while
 they are adrift and settling onto an A major pentatonic chord as they come ashore, over years, never the logo's
-swell), the struck notes (six partials each, for a landing, a bob, a meeting), the splash (filtered noise and a
-falling plop) and the storm (low filtered noise). The ASP's own word length, rate and architecture are not
+swell), the struck notes (six partials each, none above 5 kHz, for a landing, a bob, a meeting), the splash
+(noise through two low-pass poles under 1.8 kHz and a falling plop; another's at an eighth of mine), the storm
+(low filtered noise), the one-pole filter on the voices' bus and the limiter. The ASP's own word length, rate and architecture are not
 modelled.
 
 ## The shared sea
