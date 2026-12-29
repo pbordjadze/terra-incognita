@@ -15,6 +15,7 @@
 
 mod frames;
 mod host;
+mod kotlin;
 mod math;
 mod sound;
 

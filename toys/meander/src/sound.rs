@@ -338,4 +338,58 @@ mod tests {
         assert!(rms(&buf) > 0.02);
         assert!(buf.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
     }
+    // Regression (9c8f0b76): reeds were taken in turn, so a seventh note cut off one still ringing even with
+    // a silent reed free; the quietest (a silent one first) now gives way.
+    #[test]
+    fn a_new_reed_takes_a_silent_one_never_a_ringing_one() {
+        let mut s = Sound::new(Arc::new(Ears::default()));
+        for (k, r) in s.reeds.iter_mut().enumerate() {
+            *r = Reed {
+                hz: 220.0,
+                amp: 0.14,
+                len: 0.18,
+                t: 0.01 * k as f32,
+                live: k != 3,
+                ..Reed::default()
+            };
+        }
+        s.next_reed = 0;
+        s.reed(330.0, 0.14, 0.18, 0.0);
+        assert_eq!(s.reeds[3].hz, 330.0, "the silent reed should take the note");
+        assert!(s
+            .reeds
+            .iter()
+            .enumerate()
+            .all(|(k, r)| k == 3 || r.hz == 220.0 && r.live));
+        // all ringing: the one furthest faded gives way, not the loudest
+        s.reed(440.0, 0.14, 0.18, 0.0);
+        assert_eq!(s.reeds[5].hz, 440.0, "the quietest reed should give way");
+        assert_eq!(s.reeds[0].hz, 220.0, "the loudest reed was cut off");
+    }
+
+    // Regression (9c8f0b76): one set of horns, so a second cut cut off the first's chord as it swelled.
+    #[test]
+    fn a_second_cut_leaves_the_first_horns_ringing() {
+        let ears = Arc::new(Ears::default());
+        let mut s = Sound::new(ears.clone());
+        let mut buf = vec![0.0f32; 2 * 480];
+        ears.cuts.add(1.0);
+        s.render(&mut buf, 2, 48_000.0);
+        let first = s
+            .horns
+            .iter()
+            .position(|h| h.live)
+            .expect("the first cut's horns");
+        let t = s.horns[first].t;
+        ears.cuts.add(1.0);
+        s.render(&mut buf, 2, 48_000.0);
+        assert!(
+            s.horns.iter().all(|h| h.live),
+            "both cuts' horns should ring"
+        );
+        assert!(
+            s.horns[first].t > t,
+            "the first cut's horns were started again"
+        );
+    }
 }
