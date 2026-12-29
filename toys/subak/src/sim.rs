@@ -93,6 +93,8 @@ pub struct Field {
     pub wet: f64,
     /// pests that left it this step toward each neighbour (up, down), for the planthoppers drawn crossing
     pub moved: [f64; 2],
+    /// all the pests it has sent its neighbours this year (the out-of-step field a loss is traced to)
+    pub sent: f64,
 }
 
 impl Field {
@@ -107,6 +109,7 @@ impl Field {
             need: 0.0,
             wet: 0.0,
             moved: [0.0; 2],
+            sent: 0.0,
         }
     }
     pub fn stage(&self, t: f64) -> Stage {
@@ -306,6 +309,10 @@ impl Year {
         }
         let t = self.t + dt;
         self.t = t;
+        // a settled year stands still as it was decided, so its cause can be seen
+        if self.done.is_some() {
+            return;
+        }
         // the ones no one planted plant themselves when it suits them
         for i in 0..self.fields.len() {
             let f = self.fields[i];
@@ -405,6 +412,7 @@ impl Year {
         for (i, f) in self.fields.iter_mut().enumerate() {
             f.pests = (f.pests + dp[i] * dt).clamp(0.0, 1.0);
             f.moved = moved[i];
+            f.sent += (moved[i][0] + moved[i][1]) * dt;
             if host[i] {
                 f.harm += HARM * f.pests * f.pests * dt;
             }
@@ -423,7 +431,14 @@ impl Year {
                 }
             }
         }
-        if self.done.is_none() && self.fields.iter().all(|f| matches!(f.stage(t), Stage::Cut)) {
+        // a field's harvest only ever falls, so once one is lost the year is decided: it ends there
+        let lost = self
+            .fields
+            .iter()
+            .any(|f| f.planted.is_some() && f.harvest() < GOOD);
+        if self.done.is_none()
+            && (lost || self.fields.iter().all(|f| matches!(f.stage(t), Stage::Cut)))
+        {
             self.done = Some(t);
             let gold = self.gold();
             self.events.push(Event::Settled { gold });
@@ -432,6 +447,31 @@ impl Year {
 
     pub fn gold(&self) -> bool {
         self.fields.iter().all(|f| f.end() == End::Gold)
+    }
+
+    /// How fast the year runs: once nothing is left to choose (every field planted and out of its flood,
+    /// or too late to plant), the months pass three times as fast until the year is decided.
+    pub fn pace(&self) -> f64 {
+        let t = self.t;
+        let settled = self
+            .fields
+            .iter()
+            .all(|f| f.planted.is_some() && !matches!(f.stage(t), Stage::Flood));
+        if self.done.is_none() && (settled || t > LAST_PLANT + 2.0) {
+            3.0
+        } else {
+            1.0
+        }
+    }
+
+    /// The field the year's pests came from: the one that sent its neighbours the most.
+    pub fn source(&self) -> Option<usize> {
+        let (i, f) = self
+            .fields
+            .iter()
+            .enumerate()
+            .max_by(|a, b| a.1.sent.total_cmp(&b.1.sent))?;
+        (f.sent > 0.05).then_some(i)
     }
 
     /// Whether the year has been shown long enough and the next can begin.

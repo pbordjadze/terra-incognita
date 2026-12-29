@@ -12,31 +12,80 @@ use crate::rice;
 use crate::sim::{self, Year, MAX};
 use crate::top;
 
+/// Where a finger planted a leaf: the leaf, how far along it the finger crossed, and when (s, the clock).
+#[derive(Clone, Copy, Debug)]
+pub struct Mark {
+    pub leaf: usize,
+    pub u: f64,
+    pub at: f64,
+}
+
 /// What the drawing shows besides the year.
-pub struct Extra {
+pub struct Extra<'a> {
     /// good years so far
     pub tally: u32,
     /// the clock things that move on their own run by (the water, the rain), s
     pub t: f64,
+    /// the drag's marks on the leaves it planted
+    pub marks: &'a [Mark],
 }
 
-/// Cuts the whole drawing.
-pub fn draw(k: &mut Knife, lay: &Layout, year: &Year, x: &Extra) {
-    k.leaf(lay.mountain.a, lay.mountain.b, lay.mountain.h, &HOLES);
-    for l in &lay.subaks {
-        k.leaf(l.a, l.b, l.h, &HOLES);
-    }
-    for l in std::iter::once(&lay.mountain).chain(&lay.subaks) {
-        border(k, l);
-    }
-    top::draw(k, &lay.mountain, year, x.t, x.tally);
-    let flows = flows(year);
-    for (i, l) in lay.subaks.iter().enumerate() {
-        if let Some(f) = year.fields.get(i) {
-            subak(k, l, i, f, flows[i], year, x.t);
+/// The year before, under the soot until the pass reaches it: its year, its leaves, its good years, and
+/// the line down the screen (px) above which the new year is cut.
+pub struct Before<'a> {
+    pub year: &'a Year,
+    pub lay: &'a Layout,
+    pub tally: u32,
+    pub split: f64,
+}
+
+fn centre(l: &Leaf) -> f64 {
+    (l.a[1] + l.b[1]) * 0.5
+}
+
+/// Cuts the whole drawing: the year, and during the pass between years the one before below the soot.
+pub fn draw(k: &mut Knife, lay: &Layout, year: &Year, x: &Extra, before: Option<&Before>) {
+    match before {
+        None => part(k, lay, year, x, &|_| true),
+        Some(b) => {
+            let split = b.split;
+            part(k, lay, year, x, &|c| c < split);
+            let old = Extra {
+                tally: b.tally,
+                t: x.t,
+                marks: &[],
+            };
+            part(k, b.lay, b.year, &old, &|c| c >= split);
         }
     }
-    rice::crossings(k, &lay.subaks, year, x.t);
+}
+
+/// Cuts the leaves of one year whose middles `keep` says.
+fn part(k: &mut Knife, lay: &Layout, year: &Year, x: &Extra, keep: &dyn Fn(f64) -> bool) {
+    let top = keep(centre(&lay.mountain));
+    let kept: Vec<bool> = lay.subaks.iter().map(|l| keep(centre(l))).collect();
+    if top {
+        k.leaf(lay.mountain.a, lay.mountain.b, lay.mountain.h, &HOLES);
+    }
+    for (l, _) in lay.subaks.iter().zip(&kept).filter(|p| *p.1) {
+        k.leaf(l.a, l.b, l.h, &HOLES);
+    }
+    if top {
+        border(k, &lay.mountain);
+        top::draw(k, &lay.mountain, year, x.t, x.tally);
+    }
+    let flows = flows(year);
+    for (i, l) in lay.subaks.iter().enumerate() {
+        if let (Some(f), true) = (year.fields.get(i), kept[i]) {
+            border(k, l);
+            subak(k, l, i, f, flows[i], year, x.t);
+            for m in x.marks.iter().filter(|m| m.leaf == i) {
+                crate::marks::planted(k, l, f, m, x.t);
+            }
+        }
+    }
+    rice::crossings(k, &lay.subaks, year, x.t, &|i| kept[i]);
+    crate::marks::cause(k, &lay.subaks, year, x.t, &|i| kept[i]);
 }
 
 /// The water arriving at each subak's weir (floods), upstream first.
@@ -60,7 +109,7 @@ fn border(k: &mut Knife, l: &Leaf) {
         k.cut(l.at(u, 0.07), l.at(u, 0.93), 0.7);
     }
     for &u in &HOLES {
-        k.ring(l.at(u, 0.5), l.h * 0.13, 0.6);
+        k.ring(l.at(u, 0.5), l.h * 0.075, 0.6);
     }
 }
 

@@ -8,7 +8,7 @@
 //! meeting halls to call people together, beats at the harvest and when a new year begins.
 
 use std::sync::{Arc, Mutex};
-use toy_kit::voice::{fall, pan, put, rest, settled, soft, Ear, Glide, Noise, Svf};
+use toy_kit::voice::{fall, pan, put, rest, settled, Ear, Glide, Noise, OnePole, Pink, Svf};
 use toy_kit::Synth;
 
 #[derive(Clone, Copy, Debug)]
@@ -104,6 +104,10 @@ struct Frog {
     amp: f32,
 }
 
+/// The mix's gain, and the limiter's ceiling (-2.6 dBFS).
+const GAIN: f32 = 2.6;
+const CEIL: f32 = 0.74;
+
 const JAWS: usize = 8;
 const WOODS: usize = 6;
 const BUBBLES: usize = 10;
@@ -125,7 +129,17 @@ struct Voice {
     water: [Svf; 3],
     rainf: Svf,
     ticks: Svf,
+    /// the water's and rain's noise darkened before and after their filters, so the bed is a murmur
+    /// under 2 kHz, never a hiss up to the top of the hearing (one pole each side, two for the bed)
+    dark: OnePole,
+    pink: Pink,
+    hush: [OnePole; 4],
+    top: [OnePole; 4],
+    /// the canal's gurgle: a slow random swell
+    gurgle: (f32, f32, OnePole),
     levels: [Glide; 5],
+    /// the limiter's gain now
+    lim: f32,
     /// the canal's murmur wandering, a slow phase
     lfo: f32,
     rate: f32,
@@ -160,8 +174,14 @@ impl Voice {
             water: [Svf::default(); 3],
             rainf: Svf::default(),
             ticks: Svf::default(),
+            dark: OnePole::default(),
+            pink: Pink::default(),
+            hush: [OnePole::default(); 4],
+            top: [OnePole::default(); 4],
+            gurgle: (0.0, 0.0, OnePole::default()),
             levels: [Glide::default(); 5],
             lfo: 0.0,
+            lim: 1.0,
             rate: 48_000.0,
         }
     }
@@ -224,7 +244,7 @@ impl Voice {
             let fk = F0 * j.k;
             let a = j.f[0].tick(x * env, fk, 0.06, sr).band;
             let b = j.f[1].tick(x * env, fk * 2.0, 0.12, sr).band;
-            let s = a * 0.5 + b * 0.18 + x * env * 0.015;
+            let s = a * 0.5 + b * 0.18;
             let (l, r) = pan(j.pan * 0.6);
             out[0] += s * l;
             out[1] += s * r;
@@ -356,19 +376,27 @@ impl Voice {
         let wet = self.levels[3].to(self.ears.frogs.get().clamp(0.0, 1.0), g);
         let pests = self.levels[4].to(self.ears.pests.get().clamp(0.0, 1.0), g);
         let n = self.noise.white();
-        // the canal: running water, its murmur wandering
+        let brown = self.dark.low(n, 600.0, sr) * 3.0;
+        // the canal: running water, its murmur wandering and swelling as it gurgles over the stones
         self.lfo = (self.lfo + 0.13 * dt).fract();
         let wob = 1.0 + 0.3 * toy_kit::voice::sine(self.lfo);
-        let a = self.water[0].tick(n, 520.0 * wob, 0.9, sr).band;
-        let b = self.water[1].tick(n, 1650.0, 0.7, sr).band;
-        let w = (a * 0.6 + b * 0.18) * water.sqrt() * 0.075;
-        let r = self.rainf.tick(n, 3800.0, 1.2, sr).low * rain * rain * 0.035;
-        let hop = if self.noise.uniform() < pests * 0.02 {
+        self.gurgle.0 -= dt;
+        if self.gurgle.0 <= 0.0 {
+            self.gurgle.0 = 0.15 + 0.5 * self.noise.uniform();
+            self.gurgle.1 = 0.45 + 0.9 * self.noise.uniform();
+        }
+        let swell = self.gurgle.2.low(self.gurgle.1, 3.0, sr);
+        let a = self.water[0].tick(brown, 430.0 * wob, 0.9, sr).band;
+        let b = self.water[1].tick(brown, 1100.0 * wob, 0.8, sr).band;
+        let w = (a * 0.6 + b * 0.22) * water.sqrt() * swell * 0.1;
+        let pk = self.pink.tick(n);
+        let r = self.rainf.tick(pk, 2200.0, 1.2, sr).low * rain * rain * 0.05;
+        let hop = if self.noise.uniform() < pests * 0.0025 {
             self.noise.white() * 0.6
         } else {
             0.0
         };
-        let tick = self.ticks.tick(hop, 5200.0, 0.3, sr).band * 0.4;
+        let tick = self.ticks.tick(hop, 3800.0, 0.4, sr).band * 0.5;
         let bub = self.bubbles(dt, falls);
         let fr = self.frogs(dt, wet);
         let jaw = self.jaw(dt);
@@ -383,9 +411,31 @@ impl Voice {
                 }
             }
         }
-        let l = w + r * 0.9 + tick + bub[0] + fr[0] + jaw[0] + drum + crack;
-        let rr = w * 0.9 + r + tick * 0.7 + bub[1] + fr[1] + jaw[1] + drum + crack;
-        [settled(rest(soft(l * 1.2))), settled(rest(soft(rr * 1.2)))]
+        let bed_l = w + r * 0.9;
+        let bed_r = w * 0.9 + r;
+        let h0 = self.hush[0].low(bed_l, 2000.0, sr);
+        let bed_l = self.hush[1].low(h0, 2000.0, sr);
+        let h2 = self.hush[2].low(bed_r, 2000.0, sr);
+        let bed_r = self.hush[3].low(h2, 2000.0, sr);
+        let l = bed_l + tick + bub[0] + fr[0] + jaw[0] + drum + crack;
+        let rr = bed_r + tick * 0.7 + bub[1] + fr[1] + jaw[1] + drum + crack;
+        // the mix through a peak limiter (instant attack, a fifth of a second's release) held under
+        // -2.6 dBFS, so it is loud enough to hear on a phone and its true peak stays under -1 dBFS
+        // and nothing much above 8 kHz: the clicks and knocks rounded off, two poles each side
+        let t0 = self.top[0].low(l, 8000.0, sr);
+        let l = self.top[1].low(t0, 8000.0, sr);
+        let t2 = self.top[2].low(rr, 8000.0, sr);
+        let rr = self.top[3].low(t2, 8000.0, sr);
+        let (l, rr) = (l * GAIN, rr * GAIN);
+        let peak = l.abs().max(rr.abs());
+        let want = if peak > CEIL { CEIL / peak } else { 1.0 };
+        self.lim = if want < self.lim {
+            want
+        } else {
+            self.lim + (1.0 - self.lim) * (dt / 0.2).min(1.0)
+        };
+        let g = self.lim;
+        [settled(rest(l * g)), settled(rest(rr * g))]
     }
 }
 

@@ -41,7 +41,10 @@ the pests and planting everyone at once leaves the bottom of the canal dry.
 Drawn (our numbers and simplifications, `src/sim.rs`): one crop a year where the real terraces carry two or three;
 a year of 72 seconds; a crop of 30 seconds (flood 5, growing 19, ripening 6); every rate (breeding, spread, dying,
 drowning, harm) and the river's size are tuned so a year plays in about a minute and a newcomer's first year,
-planted together, is gold (`src/sim_tests.rs` holds the balance: which plans win each kind of year). The pests are
+planted together, is gold (`src/sim_tests.rs` holds the balance: which plans win each kind of year). Once nothing is
+left to choose (every field planted and out of its flood) the months pass three times as fast; and since a field's
+harvest only ever falls, the year is decided, and stands still, the moment one field's harvest is lost, so the
+cause (the canal stopped partway down, the planthoppers hopping from the field that sent them) is shown as it was. The pests are
 one number per subak (the real ones are many species: brown planthoppers, rats and others), drawn as brown
 planthoppers; the ones a harvested field sheds, or that spread to a neighbour's rice, are drawn hopping over the
 leaf's edge onto the neighbour's leaf. A subak left untouched plants by itself at a time of
@@ -77,8 +80,9 @@ the kind of thing seen at the terraces' edges, drawn plainly.
 
 As built: every line is a cut of one width (`src/knife.rs`), entering and leaving shallow; the leaves are boiled
 gading, their veins along their length, three cord holes the middle one off centre (`src/layout.rs`); the soot is
-rubbed and wiped in the shader (`src/leaf.wgsl`): black in the grooves, a film in the grain swept by the cloth, a
-lit and a shadowed lip to each cut. Each drawing of the film is cut anew (twelve a second), and wiped anew.
+rubbed and wiped in the shader (`src/leaf.wgsl`), and between years a band of it passes down the book, the old year
+rubbed over below it and the new one wiped clean above: black in the grooves, a film in the grain swept by the cloth, a
+a soft shadow on the far side of each cut (palm leaf has no bright lip, as metal would). Each drawing of the film is cut anew (twelve a second), and wiped anew.
 
 Invented: prasi are not animated, and its subjects are the epics (Duija names the Mahabharata and Ramayana);
 these leaves show a landscape, and the book is laid out leaf by leaf down a table rather than read leaf by leaf.

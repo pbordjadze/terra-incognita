@@ -5,8 +5,10 @@
 //! a go of about a minute, its clock the moon crossing the top leaf: a sheaf on every peg of the village's
 //! barn is a good year (a notch cut in the barn's beam, a kite flown, and the next year has more subaks, a
 //! dry year or pests already in); planthoppers crossing the terraces or the canal stopping partway down is
-//! the other kind, shown on the leaf where it happens and marked on the barn's empty peg. Then the soot is
-//! rubbed down the book and the next year is cut.
+//! the other kind, shown on the leaf where it happens and marked on the barn's empty peg; a year stands still
+//! the moment it is decided, so its cause can be seen. Then a band of soot passes down the book and the next
+//! year is cut. Every touch is answered where it lands (`marks.rs`): rings cut there, and on each leaf a drag
+//! plants, the bund cut open where it crossed and the water running in.
 //!
 //! It is drawn as prasi, the pictures of Bali's lontar books: lines cut into boiled palm leaf with a small
 //! knife, rubbed with burnt candlenut and wiped (`knife.rs`, `leaf.wgsl`). Each drawing of the film is
@@ -16,6 +18,7 @@
 pub mod figures;
 pub mod knife;
 pub mod layout;
+pub mod marks;
 pub mod rice;
 pub mod scene;
 pub mod sim;
@@ -65,7 +68,19 @@ pub struct Subak {
     sound: sound::Sound,
     /// each field's drought when the last crack was heard
     cracked: [f64; sim::MAX],
+    /// the drag's marks on the leaves it planted this year
+    marks: Vec<scene::Mark>,
+    /// where touches came down (px, when), and the finger's path (px, when)
+    rings: Vec<([f64; 2], f64)>,
+    trail: Vec<([f64; 2], f64)>,
+    /// the year before and its leaves, kept below the band of soot until it passes, and when it began
+    old: Option<(Year, Layout, u32)>,
+    pass: Option<f64>,
 }
+
+/// How long the band of soot takes down the book (s), and how tall it is (of the screen).
+const PASS: f64 = 1.7;
+const BAND: f64 = 0.17;
 
 impl Subak {
     fn begin(&mut self) {
@@ -75,6 +90,7 @@ impl Subak {
         self.year = y;
         self.shown.clone_from(&self.year);
         self.cracked = [0.0; sim::MAX];
+        self.marks.clear();
         self.relayout();
         self.sound.hit(sound::Hit::Kulkul {
             n: 5,
@@ -95,10 +111,27 @@ impl Subak {
     /// Plants the leaf under `p` (px), if there is one to plant; a planted one answers with a note.
     fn plant_at(&mut self, ctx: &mut Ctx, p: [f64; 2], tap: bool) {
         let Some(i) = self.lay.subak_at(p) else {
+            if tap {
+                // off the terraces: a low note, the leaves' way of saying not there
+                self.sound.hit(sound::Hit::Genggong {
+                    k: 2.5,
+                    vel: 0.3,
+                    pan: pan_of(p[0], self.size[0] as f64),
+                });
+            }
             return;
         };
         if self.year.plant(i, true) {
             ctx.haptic();
+            let u = self.lay.subaks[i].local(p).0;
+            if self.marks.len() < sim::MAX * 2 {
+                self.marks.push(scene::Mark {
+                    leaf: i,
+                    u,
+                    at: self.t,
+                });
+            }
+            self.drawn = None;
         } else if tap {
             self.sound.hit(sound::Hit::Genggong {
                 k: harmonic(i),
@@ -189,12 +222,24 @@ impl Subak {
 
     fn draw_sheet(&mut self, ctx: &mut Ctx, d: i64) {
         let seed = if self.still { 7 } else { d as u64 };
+        let front = self.band();
         let mut k = Knife::new(&mut self.painter, self.ppp, seed);
         let x = scene::Extra {
             tally: self.tally,
             t: if self.still { 0.0 } else { self.t },
+            marks: &self.marks,
         };
-        scene::draw(&mut k, &self.lay, &self.shown, &x);
+        let before = match (&self.old, front) {
+            (Some((y, lay, tally)), Some(f)) => Some(scene::Before {
+                year: y,
+                lay,
+                tally: *tally,
+                split: (f - BAND * 0.5) * self.size[1] as f64,
+            }),
+            _ => None,
+        };
+        scene::draw(&mut k, &self.lay, &self.shown, &x, before.as_ref());
+        marks::touches(&mut k, &self.rings, &self.trail, self.t);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,
@@ -206,21 +251,14 @@ impl Subak {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The cloth of soot passing down the book between years: where its edge is (0 the top of the screen,
-    /// 1 the bottom), and whether it is rubbing the old year over (above its edge black) or wiping the new
-    /// one clean (below its edge still black).
-    fn rub(&self) -> (f64, f64) {
-        let y = &self.year;
-        if y.t < 0.8 {
-            return (1.0, ((y.t - 0.05) / 0.7).clamp(0.0, 1.0) * 1.15 - 0.05);
-        }
-        match y.done {
-            Some(d) if y.t > d + sim::SHOW - 0.8 => (
-                0.0,
-                ((y.t - (d + sim::SHOW - 0.8)) / 0.75).clamp(0.0, 1.0) * 1.15 - 0.05,
-            ),
-            _ => (0.0, -0.1),
-        }
+    /// The band of soot passing down the book between years (and as the book opens): where its lower
+    /// edge is (0 the top of the screen, 1 the bottom), if it is passing. Above it the new year is cut,
+    /// below it the old one still shows.
+    fn band(&self) -> Option<f64> {
+        let p = self.pass?;
+        self.old.as_ref()?;
+        let u = (self.t - p) / PASS;
+        (0.0..1.0).contains(&u).then(|| -0.02 + (1.04 + BAND) * u)
     }
 
     fn mid(&self, i: usize) -> [f64; 2] {
@@ -258,6 +296,7 @@ impl Toy for Subak {
         }
         year.events.clear();
         let lay = Layout::new([size[0] as f64, size[1] as f64], ctx.ppp, year.fields.len());
+        let opening = (!ctx.reduce_motion).then(|| (year.clone(), lay.clone(), 0));
         Ok(Subak {
             shown: year.clone(),
             year,
@@ -278,6 +317,12 @@ impl Toy for Subak {
             still: ctx.reduce_motion,
             sound: sound::Sound::default(),
             cracked: [0.0; sim::MAX],
+            marks: Vec::with_capacity(sim::MAX * 2),
+            rings: Vec::with_capacity(8),
+            trail: Vec::with_capacity(64),
+            // the book opens under a band of soot passing down it, the year already under way
+            old: opening,
+            pass: None,
         })
     }
 
@@ -286,6 +331,7 @@ impl Toy for Subak {
         self.ppp = ctx.ppp;
         self.sheet = Layer::new(&ctx.gpu, self.size);
         self.camera = Backdrop::textured(&ctx.gpu, "subak leaves", SHADER, &self.sheet.view);
+        self.old = None;
         self.relayout();
     }
 
@@ -300,8 +346,16 @@ impl Toy for Subak {
         }
         match e.phase {
             Phase::Down => {
+                // every touch is answered at once: rings cut where it came down, and a note
+                if self.rings.len() >= 6 {
+                    self.rings.remove(0);
+                }
+                self.rings.push((p, self.t));
+                self.drawn = None;
                 if self.finger.is_none() {
                     self.finger = Some((e.id, p));
+                    self.trail.clear();
+                    self.trail.push((p, self.t));
                     self.plant_at(ctx, p, true);
                 }
             }
@@ -319,6 +373,10 @@ impl Toy for Subak {
                         self.plant_at(ctx, q, false);
                     }
                     self.finger = Some((id, p));
+                    if self.trail.len() >= 64 {
+                        self.trail.remove(0);
+                    }
+                    self.trail.push((p, self.t));
                 }
             }
             Phase::Up | Phase::Cancel => {
@@ -334,18 +392,38 @@ impl Toy for Subak {
         let mut left = dt.clamp(0.0, 0.5);
         while left > 1e-9 {
             let s = left.min(1.0 / 30.0);
-            self.year.step(s);
+            let pace = self.year.pace();
+            self.year.step(s * pace);
             left -= s;
             self.hear();
             self.year.events.clear();
         }
         if self.year.over() {
-            if self.year.gold() {
+            let gold = self.year.gold();
+            if gold {
                 self.level += 1;
                 self.tally += 1;
             }
+            // the old year stays below the band of soot until it passes down the book
+            self.old = (!self.still).then(|| {
+                (
+                    self.year.clone(),
+                    self.lay.clone(),
+                    self.tally - u32::from(gold),
+                )
+            });
+            self.pass = None;
             self.begin();
         }
+        if self.old.is_some() && self.pass.is_none() {
+            self.pass = Some(t);
+        }
+        if self.pass.is_some_and(|p| t - p >= PASS) {
+            self.old = None;
+            self.pass = None;
+        }
+        self.trail.retain(|q| t - q.1 < marks::TRAIL + 0.3);
+        self.rings.retain(|q| t - q.1 < marks::RING);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         let d = (t * rate).floor() as i64;
         if d != self.drawing || self.drawn.is_none() {
@@ -360,7 +438,7 @@ impl Toy for Subak {
             self.draw_sheet(ctx, d);
             self.drawn = Some(d);
         }
-        let (wiping, front) = self.rub();
+        let front = self.band();
         let wipe = if self.still {
             3.0
         } else {
@@ -375,9 +453,9 @@ impl Toy for Subak {
                 self.ppp as f32,
                 if self.still { 1.0 } else { 0.0 },
                 0.0,
-                wiping as f32,
+                if front.is_some() { BAND as f32 } else { 0.0 },
                 (self.seed % 97) as f32 * 3.1,
-                front as f32,
+                front.unwrap_or(-1.0) as f32,
                 0.0,
             ],
         };
@@ -440,6 +518,9 @@ impl Toy for Subak {
         self.year = y;
         self.shown.clone_from(&self.year);
         self.cracked = [0.0; sim::MAX];
+        self.marks.clear();
+        self.old = None;
+        self.pass = None;
         self.relayout();
     }
 

@@ -53,3 +53,39 @@ rules cut to about 50 words (over the brief's 40, under its 85), subak explained
 season comes". Left open: the ripe and cut fields are still dense hatching at phone size; herons drawn on the
 cluttered terrace leaves were lost among the cracks, so the loss's birds fly over the top leaf only; the
 notch is small; the loss film is not the start film (start.mp4 shows a win; the stills show both losses).
+
+## Fresh round 2 · 2026-12-29 · build 37756e86 · critic: fresh, from the evidence only, and a blind playtest
+Fixed since round 1: planthoppers as figures, the dry mud's cracks, each leaf's landmark, the barn as the
+score, the kite at a win. | Weakest: the leaves still read as a still in the first second; the film never shows
+a drag or what it did. | Fixes ranked: 1 show the drag's mark (a freshly cut row, a wet line where you
+planted); 2 at a loss show the cause (planthoppers walking from the out-of-step leaf, or the water stopping
+above the leaf that planted with everyone); 3 the soot between years as a band moving down the book, never a
+full dim; 4 the barn's notch and the heron bigger; 5 thin the ripe hatching; hopperburn's crosshatch over whole
+leaves looks like scribbling. | Sound: a constant hiss bed up to 17 kHz all through. | Words: rules about 55
+words (cut to 40); rule 2 33 words; two questions on one screen; "Drag down the leaves to plant together"
+doesn't say which leaves; the credit's place said Gianyar while the toy's place is Jatiluwih, Tabanan. |
+Playtest: a blind reader saw engraved brass plaques; the ghost seemed to tap where the line says drag; one of
+four first touches (a hold on the top terrace, already planted) drew no answer. | Ship: no.
+Maker's answer (polish round 2, the last): a drag now leaves its mark on each leaf it plants: the bund cut open
+where the finger crossed, the canal's water running down the gap into the field (or the gap's dry stones, short
+of water), a row of seedlings set out along it, lasting the flood; the finger's path stays cut behind it for
+most of a second and every touch, on a leaf or the table, cuts rings where it lands within a drawing (a glint on
+the table) with a note, so the ghost's drag reads as a drag. A year now ends the moment it is decided (a field's
+harvest only falls, so the first field lost decides it) and stands still as it was, so its cause stays on the
+leaves: the canal's water stopping partway along the short leaf and stones below, or a line of large
+planthoppers hopping, along the leaves' ends, from the field that sent the most pests to each field they burnt.
+Once nothing is left to choose the months pass three times as fast (no 25 s wait for the harvest). Between
+years, and as the book opens, a band of soot about a sixth of the screen passes down the book, the new year cut
+above it and the old one still below. The notch is a deep V cut in a taller beam, the newest heavier with chips
+flying; the herons fly twice the size in the open sky between barn and mountain. Ripe fields are one row of
+bowed heads, the harvest two sheaves a plot, hopperburn one direction of broken strokes at the knife's spacing.
+The leaves read less as brass: smaller cord holes and corners, a matte pale straw blotched and veined with
+uneven threads, no bright lip on a cut, thinner, uneven browning at the edges, a lower shadow. Sound: the canal
+and rain are darkened noise under 2 kHz with a gurgling swell, the planthoppers' ticks fewer and lower, the
+whole mix rolled off above 8 kHz and through a peak limiter (start plan -16.6 LUFS, true peak -1.5 dBFS).
+Words: rules 39 words, one question, "The rules are above." last; the demo says "Drag down across them: each
+terrace you cross is planted."; the credit's place is "Bali" (the Penn book's own place is not Jatiluwih, so
+it isn't claimed for it) and the place exhibit "Jatiluwih, Tabanan". The start film now shows a win and a dry
+loss. Left open: the leaves' plaque shape (a phone's width can't hold a lontar's 1:10); growing fields still
+busy at phone size; the pest loss's line of hoppers is short when the source is the next leaf up; no fresh
+critic could be spawned from this session, so these changes are judged by the maker only.

@@ -49,10 +49,11 @@ pub fn draw(k: &mut Knife, l: &Leaf, y: &Year, t: f64, tally: u32) {
             .min(5);
         let a = ((y.t - d) / (crate::sim::SHOW - 1.0)).clamp(0.0, 1.0);
         for j in 0..lost {
-            let u = 0.95 - 0.5 * a - 0.1 * j as f64;
-            let v = 0.3 + 0.08 * ((j * 3) % 4) as f64 + 0.2 * a * a;
-            let flap = (t * 4.0 + j as f64 * 1.3).sin();
-            heron_flying(k, l.at(u, v), l.h * 0.17, flap, -1.0);
+            // in the open sky between the barn and the mountain, coming down toward the terraces
+            let u = 0.66 - 0.12 * a - 0.09 * j as f64;
+            let v = 0.3 + 0.1 * ((j * 3) % 3) as f64 + 0.25 * a * a;
+            let flap = (t * 3.0 + j as f64 * 1.3).sin();
+            heron_flying(k, l.at(u, v), l.h * 0.34, flap, -1.0);
         }
     }
 }
@@ -213,21 +214,7 @@ fn barn(k: &mut Knife, l: &Leaf, y: &Year, tally: u32) {
             [g[0] + h * 0.06 * a.cos(), g[1] + h * 0.018 * a.sin()]
         });
     }
-    // the floor beam
-    k.cut(p(-0.11, 0.56), p(0.11, 0.56), 0.8);
-    k.cut(p(-0.11, 0.62), p(0.11, 0.62), 0.8);
-    for x in [-0.11, 0.11] {
-        k.cut(p(x, 0.56), p(x, 0.62), 0.7);
-    }
-    // the good years, a notch each across the beam, every fifth tied across the four before it
-    for j in 0..tally.min(30) {
-        let x = -0.1 + 0.0075 * (j + j / 5) as f64;
-        if j % 5 == 4 {
-            k.cut(p(x - 0.03, 0.61), p(x, 0.57), 0.9);
-        } else {
-            k.cut(p(x, 0.565), p(x, 0.615), 1.0);
-        }
-    }
+    beam(k, l, y, tally);
     // the thatch hood: a tall rounded crown swelling out over the store, its eaves flared out wide
     let hood = |s: f64, side: f64| {
         let w = 0.085 * (1.0 - s.powf(2.4)).max(0.0).sqrt() + 0.04 * (1.0 - s).powi(6);
@@ -263,7 +250,9 @@ fn barn(k: &mut Knife, l: &Leaf, y: &Year, tally: u32) {
     for (i, f) in y.fields.iter().enumerate() {
         let x = u0 + (u1 - u0) * (i as f64 + 0.5) / n as f64;
         let base = p(x, 0.49);
-        let cut = matches!(f.stage(y.t), Stage::Cut);
+        // a year decided lost marks what took each lost field at once
+        let lost_year = y.done.is_some() && !y.gold() && f.end() != End::Gold;
+        let cut = matches!(f.stage(y.t), Stage::Cut) || lost_year;
         match (cut, f.end()) {
             (true, End::Gold) => sheaf(k, base, h * 0.17),
             (true, End::Pests) => hopper(k, [base[0], base[1] - h * 0.05], h * 0.045, 1.0, 0.0),
@@ -287,6 +276,36 @@ fn barn(k: &mut Knife, l: &Leaf, y: &Year, tally: u32) {
             _ => {
                 k.cut(base, [base[0], base[1] - h * 0.1], 1.1);
                 k.ring([base[0], base[1] - h * 0.11], h * 0.012, 0.7);
+            }
+        }
+    }
+}
+
+/// The barn's floor beam, deep enough to take the good years' notches.
+fn beam(k: &mut Knife, l: &Leaf, y: &Year, tally: u32) {
+    let h = l.h;
+    let p = |u: f64, v: f64| l.at(BARN + u, v);
+    // the floor beam, deep enough to take the year's notches
+    k.cut(p(-0.12, 0.55), p(0.12, 0.55), 0.9);
+    k.cut(p(-0.12, 0.67), p(0.12, 0.67), 0.9);
+    for x in [-0.12, 0.12] {
+        k.cut(p(x, 0.55), p(x, 0.67), 0.8);
+    }
+    // the good years, a deep V notch each cut into the beam's top (the newest freshest, chips flying)
+    let fresh = y.done.map_or(9.0, |d| y.t - d);
+    for j in 0..tally.min(8) {
+        let x = -0.085 + 0.024 * (j % 8) as f64;
+        let newest = j + 1 == tally && y.gold() && fresh < 3.0;
+        let w = if newest { 1.9 } else { 1.5 };
+        k.path(&[p(x - 0.011, 0.555), p(x, 0.665), p(x + 0.011, 0.555)], w);
+        if newest {
+            for c in 0..3 {
+                let a = (fresh * 1.5).min(1.0);
+                let q = p(
+                    x + 0.01 * (c as f64 - 1.0) * (1.0 + 3.0 * a),
+                    0.52 - 0.25 * a + 0.3 * a * a,
+                );
+                k.nick(q, h * 0.03, c as f64);
             }
         }
     }
