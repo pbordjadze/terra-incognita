@@ -6,9 +6,9 @@ use toy_kit::info::{Exhibit, Style};
 pub const DEMO: &str = "Tilt to lean, tip back to rake. Or touch a side; the middle rakes.";
 
 pub const RULES: [&str; 3] = [
-    "The Cresta Run, St Moritz: natural ice, ridden head first from Junction, where every new rider starts. You steer by leaning and slow by dragging the rakes on your boots.",
-    "Why keep a bend that throws riders out? Whoever reaches Shuttlecock too fast flies over its lip into the hay, so no one goes on too fast.",
-    "The rules are above. Tilt to lean and tip the top back to rake, or touch the side to lean to and the middle to rake. Pass the phone: each rider's time stays on the board.",
+    "The Cresta Run, St Moritz: natural ice, ridden head first. You steer by leaning and slow with the rakes on your boots.",
+    "Come into Shuttlecock too fast and it throws you over its lip, into the hay.",
+    "The rules are above. Tilt to lean. Tip the top back to rake. Or touch a side to lean, the middle to rake.",
 ];
 
 pub const STYLE: Style = Style {

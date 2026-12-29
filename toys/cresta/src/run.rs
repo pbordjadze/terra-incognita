@@ -82,7 +82,7 @@ pub struct Course {
 pub const RULES: [&str; 3] = [
     "Banks hold the turn",
     "The air holds you back",
-    "Shuttlecock lets the fast out",
+    "Shuttlecock throws the fast out",
 ];
 
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
