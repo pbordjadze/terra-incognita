@@ -1,8 +1,9 @@
 //! Flying Fish (a working title): off Speightstown, Barbados, a flying fish runs from a dolphinfish under
 //! the sea and a frigatebird over it. Hold and its tail sculls on the surface (it taxis); let go and it
-//! glides; hold again as it comes down and its tail drops in and it flies on, further from a crest. The run
-//! is counted by the fishermen's floats it passes, their pennants going up; the best run's float flies a
-//! chequered flag. Before a touch the fish plays by itself (`pilot.rs`).
+//! glides; hold again as it comes down and its tail drops in and it flies on, faster from a crest (a hit:
+//! the world holds a beat, `marks.rs`); hold while the frigatebird stoops and the fish drops to the water.
+//! The run is counted by the fishermen's floats it passes and a string of pennants across the card; a day
+//! boat rides at the best run's distance. Before a touch the fish plays by itself (`pilot.rs`).
 //!
 //! It is painted as the first films of ICAIC's animation department were (Havana, 1960; Jesús de Armas'
 //! *El Maná*, in the manner of UPA's flat graphic design): flat gouache on cels over a painted card,

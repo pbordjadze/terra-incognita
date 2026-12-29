@@ -59,13 +59,21 @@ they do snatch from the surface, so this is the game's mercy.
 round goes on: invented numbers for a trade-wind day. The sargassum clumps on the surface are invented here.
 
 **The floats.** Invented: a cork float with a pennant every 25 m of the run, the pennant going up as the fish
-passes, and a tall chequered flag at the best run's distance. They are the score, in the world.
+passes, a regatta's string of pennants across the card counting them (the best round's count in outline), and
+a day boat with a fisherman at the best run's distance. They are the score, in the world. The pale paint on the
+swell's tops marks where a tail dropped in counts as on a crest (the game's line, not a sea's).
+
+**The hits.** Invented, as the cartoon's grammar: the held beat on a crest's touch and on a catch, the printed
+sunburst, the ink burst, the column of a fish gone in. Invented too: the frigatebird steering its stoop for
+most of the way down, and a fish that drops to the water escaping it.
 
 ## The place
 
 Wikipedia, "Speightstown" (https://en.wikipedia.org/wiki/Speightstown): "It is situated 12 miles (19 km) north of
 the capital city of Bridgetown, in the northern parish of Saint Peter"; "the second largest town in Barbados".
-The coast drawn behind (low hills, palms, a church tower) is drawn from nothing more particular than that.
+The coast drawn behind (low hills, palms, a parish church with a square tower, a jetty on piles, boats moored
+off it) is drawn from nothing more particular than that: that Speightstown is in the parish of Saint Peter, so
+has St Peter's church, and is a fishing town; the shapes are not drawn from any picture of them.
 
 ## The look
 
