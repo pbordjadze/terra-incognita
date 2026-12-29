@@ -146,6 +146,7 @@ impl Life {
         self.glint_at = (0..n).map(|i| 1.5 + i as f64 * 1.37).collect();
         self.stir_at = vec![-100.0; n];
         self.new = vec![false; n];
+        self.company = self.doors.iter().map(|d| play::company(d.id)).collect();
         (self.wings, self.words) = in_every_wing(&self.doors);
         self.now = self.doors.iter().map(|d| d.at).collect();
     }
