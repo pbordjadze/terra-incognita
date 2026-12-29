@@ -336,7 +336,7 @@ impl Sound {
     }
 
     fn take(&mut self) {
-        if let Ok(mut v) = self.ears.hits.lock() {
+        if let Ok(mut v) = self.ears.hits.try_lock() {
             self.pending.append(&mut v);
         }
         for i in 0..self.pending.len() {

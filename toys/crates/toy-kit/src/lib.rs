@@ -690,9 +690,8 @@ impl<T: Toy> Host<T> {
     /// or cancel of such a finger, if it comes, is then nobody's.
     pub fn pause(&mut self) {
         self.cancel_fingers();
-        if self.ctx.sensors.shaking.is_some() {
-            self.ctx.sensors.shaking = Some(0.0); // (no motion came while away: the hand let go)
-        }
+        self.level = shake::Level::default(); // (no motion came while away: the hand let go)
+        self.ctx.sensors.shaking = self.ctx.sensors.shaking.map(|_| 0.0);
         self.last_t = None;
         self.toy.paused();
     }
