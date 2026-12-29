@@ -452,18 +452,20 @@ pub fn ride_eye(c: &Course, r: &crate::run::Ride, size: [f64; 2]) -> Eye {
     let k = (r.v / 30.0).clamp(0.0, 1.3);
     let back = 3.7 - 0.5 * k;
     let sc = r.s - back;
-    let uc = r.u * 0.8;
+    // the camera follows the rider across, a little behind: they swing across the frame, never out of it
+    let uc = r.u - (r.u * 0.35).clamp(-0.4, 0.4);
     // the knives' chatter on the ice, quicker and harder with the speed (a few cm at most)
     let chatter = 0.025 * k * k * ((r.s * 5.3).sin() * 0.6 + (r.s * 13.1 + 1.0).sin() * 0.4);
     let lift = 2.2 - 0.35 * k + r.air * 0.6 + chatter;
     let pos = on_run(c, sc, uc, ice(c, sc, uc) + lift);
     // the drop ahead: how much steeper the ice falls 14 m on than here
     let drop = (c.fall(r.s + 14.0) - c.fall(r.s)).max(0.0);
-    let ahead = 7.5 + 3.0 * k;
+    // looking less far ahead round a tight bend, so the rider on its bank stays in the frame
+    let ahead = (7.5 + 3.0 * k) / (1.0 + 14.0 * c.kappa(r.s).abs());
     let at = on_run(
         c,
         r.s + ahead,
-        r.u * 0.7,
+        uc * 0.9,
         ice(c, r.s, r.u) * 0.7 + 0.1 - drop * 9.0,
     );
     Eye::look(pos, at, -r.tilt * 0.2 + chatter * 0.6, size).lens(1.2 / (1.0 + 0.32 * k))
