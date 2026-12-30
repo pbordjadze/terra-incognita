@@ -226,6 +226,14 @@ impl Str {
 const MAJOR: [f32; 6] = [98.0, 123.47, 146.83, 196.0, 246.94, 392.0];
 const MINOR: [f32; 6] = [82.41, 123.47, 164.81, 196.0, 246.94, 329.63];
 
+/// The highest device rate the voice is allocated for; a higher one plays with its lines a little short.
+const MOST_SR: f32 = 96_000.0;
+
+/// The ravine's echo line at `sr`: its last wall is two seconds and a little late.
+fn echo_len(sr: f32) -> usize {
+    (sr * 2.2) as usize + 1
+}
+
 pub struct Voice {
     s: Arc<Shared>,
     sr: f32,
@@ -234,6 +242,8 @@ pub struct Voice {
     track: Track,
     /// the ravine's walls: four echoes, the last two seconds late, and what they send back again
     echo: Vec<f32>,
+    /// how much of `echo` this rate uses (it is allocated for `MOST_SR`)
+    echo_n: usize,
     ei: usize,
     elp: OnePole,
     bells: [Bell; 6],
@@ -251,11 +261,14 @@ impl Voice {
             near: Pipe::new(11),
             far: Pipe::new(23),
             track: Track::new(6500.0, 0.004),
-            echo: Vec::new(),
+            echo: vec![0.0; echo_len(MOST_SR)],
+            echo_n: 1,
             ei: 0,
             elp: OnePole::default(),
             bells: [Bell::default(); 6],
-            strings: Vec::new(),
+            strings: (0..6)
+                .map(|_| Str::new((MOST_SR / 60.0) as usize + 2))
+                .collect(),
             tap: (10.0, 0.0, Svf::default(), Noise::new(77)),
             wind: (
                 Pink::default(),
@@ -270,12 +283,17 @@ impl Voice {
         v
     }
 
+    /// Sized for `sr` within what `new` allocated: nothing is allocated here.
     fn build(&mut self, sr: f32) {
         self.sr = sr;
-        self.echo = vec![0.0; (sr * 2.2) as usize + 1];
+        self.echo_n = echo_len(sr.min(MOST_SR)).min(self.echo.len());
+        self.echo[..self.echo_n].fill(0.0);
         self.ei = 0;
-        let cap = (sr / 60.0) as usize + 2;
-        self.strings = (0..6).map(|_| Str::new(cap)).collect();
+        for s in &mut self.strings {
+            s.pend = 0.0;
+            s.len = 2;
+            s.i = 0;
+        }
     }
 
     fn take_hits(&mut self) {
@@ -355,7 +373,7 @@ impl Synth for Voice {
         let wind_to = self.s.wind.get().clamp(0.0, 1.0);
         let (nl, nr) = pan(self.s.near.pan.get());
         let (fl, fr) = pan(self.s.far.pan.get());
-        let n_echo = self.echo.len().max(1);
+        let n_echo = self.echo_n.clamp(1, self.echo.len());
         let tap = |s: f32| ((s * sr) as usize).min(n_echo - 1);
         let (d1, d2, d3, d4) = (tap(0.42), tap(0.93), tap(1.47), tap(2.05));
         for frame in out.chunks_mut(ch) {
@@ -402,6 +420,26 @@ impl Synth for Voice {
             let side = 0.5 * (l - r) * 1.4;
             // near -16 LUFS through a game
             put(frame, soft(mid + side) * 0.6, soft(mid - side) * 0.6);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_rate_is_taken_in_the_lines_already_made() {
+        let mut v = Voice::new(Arc::new(Shared::default()), 48_000.0);
+        let (echo, string) = (v.echo.as_ptr(), v.strings[0].buf.as_ptr());
+        for rate in [44_100.0, 96_000.0, 192_000.0, 22_050.0] {
+            v.prepare(rate);
+            assert_eq!(v.echo.as_ptr(), echo);
+            assert_eq!(v.strings[0].buf.as_ptr(), string);
+            assert!(v.echo_n <= v.echo.len());
+            let mut out = [0.0f32; 512];
+            v.render(&mut out, 2, rate);
+            assert!(out.iter().all(|x| x.is_finite()));
         }
     }
 }
