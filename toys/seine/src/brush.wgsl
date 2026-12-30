@@ -1,7 +1,7 @@
-// A brush stroke, as a sign painter lays one with oil paint on sack cloth: a flat brush's bristles each
-// leaving their own lane of paint (a little lighter or darker, a little longer or shorter at the ends), the
-// paint running out along the stroke where it is laid dry, the edge never quite straight; or a round liner's
-// even line for the contours. Premultiplied out; the sack's weave and the paint's ridges come later (sack.wgsl).
+// A drawn shape, as the film's cels and décors were made: traced in a strict clear line, then coloured flat.
+// A liner (kind 1) is the line itself, even all along; a flat (0) or a dab (2) is a shape's colour, laid in
+// one go, its gouache a breath uneven where k.z (the colourist's hand: 0 a cel's even colour, 1 a décor's
+// gouache) says. Premultiplied out.
 struct U { size: vec2<f32>, boil: f32, _p: f32 };
 @group(0) @binding(0) var<uniform> u: U;
 struct S {
@@ -40,41 +40,22 @@ fn n1(x: f32) -> f32 { let i = floor(x); let f = fract(x); return mix(h1(i), h1(
   let len = i.len_w.x;
   let t = clamp(i.q.x / max(len, 1e-3), 0.0, 1.0);
   let w = max(mix(i.len_w.y, i.len_w.z, t), 0.4);
-  let v = i.q.y / w;
-  let seed = i.k.y + u.boil * 17.0;
-  var cov = 0.0;
+  let seed = i.k.y;
+  // every kind is a shape with one clean edge, as a drawing traced in a strict clear line and coloured
+  // flat: a capsule from a to b, its half-width running from one end to the other
+  let x = clamp(i.q.x, 0.0, len);
+  var d = length(vec2<f32>(i.q.x - x, i.q.y));
+  if (i.k.x > 1.5) {
+    // a dab: an oval touch, a little longer than wide
+    d = length(vec2<f32>((i.q.x - x) * 1.2, i.q.y));
+  }
+  let cov = 1.0 - smoothstep(w - 0.6, w + 0.6, d);
   var tone = 1.0;
-  if (i.k.x < 0.5) {
-    // the flat brush: lanes of bristles
-    let lanes = max(i.k.w, 3.0);
-    let lane = floor((v * 0.5 + 0.5) * lanes);
-    let hl = h1(lane * 1.37 + seed);
-    let rag = 0.10 + 0.08 * n1(i.q.x * 0.21 + seed * 3.0);
-    let side = 1.0 - smoothstep(1.0 - rag - 0.06, 1.0 - rag + 0.06, abs(v));
-    let start = -w * 0.25 + (hl - 0.5) * w * 0.7;
-    let stop = len + w * 0.2 + (h1(lane * 2.11 + seed + 5.0) - 0.5) * w * 0.9;
-    let ends = smoothstep(start - 0.8, start + 0.8, i.q.x) * (1.0 - smoothstep(stop - 0.8, stop + 0.8, i.q.x));
-    // the paint running out: each lane its own load, broken where the cloth's tooth takes the last of it
-    let load = 1.0 - i.k.z * t * (0.55 + hl * 0.9);
-    let tooth = n1(i.q.x * 0.9 + lane * 13.0 + seed) * 0.6 + n1(i.q.x * 0.23 + lane * 3.7) * 0.4;
-    let dry = smoothstep(-0.05, 0.12, load - tooth * 0.85);
-    cov = side * ends * mix(1.0, dry, step(0.001, i.k.z));
-    tone = 1.0 + (hl - 0.5) * 0.16 + (n1(i.q.x * 0.35 + lane * 7.0) - 0.5) * 0.07;
-  } else if (i.k.x < 1.5) {
-    // the liner: an even line, round at its ends
-    let x = clamp(i.q.x, 0.0, len);
-    let d = length(vec2<f32>(i.q.x - x, i.q.y));
-    let ww = w * (0.9 + 0.2 * n1(i.q.x * 0.15 + seed));
-    cov = 1.0 - smoothstep(ww - 0.7, ww + 0.7, d);
-    tone = 1.0;
-  } else {
-    // a dab: a short loaded touch, round-ended, its bristles showing a little
-    let x = clamp(i.q.x, 0.0, len);
-    let d = length(vec2<f32>((i.q.x - x) * 1.2, i.q.y)) / w;
-    let rag = 0.85 + 0.15 * n1(atan2(i.q.y, i.q.x - x) * 3.0 + seed);
-    cov = 1.0 - smoothstep(rag - 0.08, rag + 0.05, d);
-    let lane = floor((v * 0.5 + 0.5) * 5.0);
-    tone = 1.0 + (h1(lane + seed) - 0.5) * 0.12;
+  if (i.k.x < 0.5 || i.k.x > 1.5) {
+    // a colourist's flat: the gouache laid in one go, a breath lighter or darker where the brush went,
+    // a little deeper at the edge where the paint dried
+    tone = 1.0 + (n1(i.q.x * 0.03 + seed) - 0.5) * 0.035 * i.k.z
+         - 0.035 * i.k.z * smoothstep(w * 0.6, w, d);
   }
   let a = clamp(cov, 0.0, 1.0) * i.color.a;
   return vec4<f32>(clamp(i.color.rgb * tone, vec3<f32>(0.0), vec3<f32>(1.0)) * a, a);

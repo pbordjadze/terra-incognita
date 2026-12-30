@@ -3,6 +3,10 @@
 //! stick knocked on a canoe's edge to keep the time, the whistle blown while they pull (Polly Hill saw one
 //! at Ketu in 1963), the rope's creak in the hands, the surf, the fish, the basins.
 //!
+//! The film's own score was played on the kora (`kora.rs`): here it answers the haul's moments, a run up
+//! when a friend takes a rope and down when one goes, a note climbing for every basin filled, a flourish as
+//! the bag comes up the sand.
+//!
 //! The voices are formant voices: a buzz from a glottal pulse shaped by three resonances that glide from
 //! vowel to vowel. Your pull is a grunt with the rope's creak; a friend's is their own voice's "hey", each
 //! seat its own pitch and vowel, from their side of the beach.
@@ -266,6 +270,7 @@ pub struct Voice {
     pink: [Pink; 2],
     surf_lp: [OnePole; 2],
     surf: Glide,
+    kora: crate::kora::Kora,
     sr: f32,
     k: usize,
 }
@@ -287,6 +292,7 @@ impl Voice {
             pink: [Pink::default(), Pink::default()],
             surf_lp: [OnePole::default(); 2],
             surf: Glide::default(),
+            kora: crate::kora::Kora::new(sr),
             sr,
             k: 0,
         }
@@ -369,9 +375,16 @@ impl Voice {
             Hit::Basin { k } => {
                 let i = usize::from(k) % self.basins.len();
                 let f = 300.0 + f32::from(k % 5) * 17.0;
-                self.basins[i].strike([f, f * 2.32, f * 4.11], [0.4, 0.25, 0.12], 1.1, 0.0, 0.8);
+                self.basins[i].strike([f, f * 2.32, f * 4.11], [0.25, 0.15, 0.08], 0.7, 0.0, 0.8);
+                // and the kora climbs a note for every basin filled
+                let n = crate::kora::NOTES[usize::from(k) % crate::kora::NOTES.len()];
+                self.kora.pluck(n, 0.0, 0.5, 0.2);
             }
             Hit::Cheer => {
+                for (k, n) in [5usize, 7, 9, 8, 6].iter().enumerate() {
+                    self.kora
+                        .pluck(crate::kora::NOTES[*n], k as f32 * 0.11, 0.45, -0.2);
+                }
                 for k in 0..6 {
                     let d = self.rand() * 0.3;
                     let hz = 150.0 + self.rand() * 90.0;
@@ -381,12 +394,22 @@ impl Voice {
                 }
             }
             Hit::Greet { pan } => {
+                // a friend on the ropes: a run up the kora from their side
+                for (k, n) in [3usize, 4, 5, 7].iter().enumerate() {
+                    self.kora
+                        .pluck(crate::kora::NOTES[*n], k as f32 * 0.09, 0.45, pan);
+                }
                 self.singer()
                     .start(0.0, 0.5, 196.0, &[4.0, 9.0], [A, E], 0.5, pan * 0.3, 0.05);
                 self.singer()
                     .start(0.45, 0.3, 130.0, &[7.0], [E, E], 0.4, pan, 0.1);
             }
             Hit::Farewell { pan } => {
+                // and going: the run down, softly
+                for (k, n) in [7usize, 5, 4, 3, 1].iter().enumerate() {
+                    self.kora
+                        .pluck(crate::kora::NOTES[*n], k as f32 * 0.14, 0.38, pan);
+                }
                 self.singer()
                     .start(0.0, 0.6, 196.0, &[9.0, 4.0], [O, A], 0.45, pan * 0.3, 0.05);
             }
@@ -394,7 +417,7 @@ impl Voice {
     }
 
     fn pull(&mut self, seat: u8, worth: u8, mine: bool) {
-        let side = if seat % 2 == 0 { -0.6 } else { 0.6 };
+        let side = if seat.is_multiple_of(2) { -0.6 } else { 0.6 };
         if let Some(c) = self.creak.iter_mut().find(|c| !c.0.sounding()) {
             c.0.start(0.004, if worth == 0 { 0.12 } else { 0.22 });
             c.2 = side;
@@ -453,8 +476,11 @@ impl Voice {
             r += y * b;
         }
         if self.whistle.sounding() {
+            // (its age read before the tick: on its last sample the tick ends it, and an ended strike's
+            // age is infinite)
+            let age = self.whistle.age();
             let e = self.whistle.tick(sr);
-            let trill = 0.6 + 0.4 * (TAU * self.whistle.age() * 31.0).sin();
+            let trill = 0.6 + 0.4 * (TAU * age * 31.0).sin();
             self.whistle_ph = (self.whistle_ph + 2950.0 / sr).fract();
             let y = (TAU * self.whistle_ph).sin() * e * trill * 0.08;
             l += y;
@@ -467,6 +493,7 @@ impl Voice {
 impl Synth for Voice {
     fn prepare(&mut self, rate: f64) {
         self.sr = rate as f32;
+        self.kora = crate::kora::Kora::new(self.sr);
     }
 
     fn render(&mut self, out: &mut [f32], channels: usize, _rate: f64) {
@@ -483,7 +510,50 @@ impl Synth for Voice {
             let (a, b) = self.effects(sr);
             l += a;
             r += b;
-            put(frame, soft(l * 1.1), soft(r * 1.1));
+            let (a, b) = self.kora.tick(&mut self.noise);
+            l += a;
+            r += b;
+            put(frame, soft(l * 0.6), soft(r * 0.6));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_hit_sounds_finite() {
+        let hits = [
+            Hit::Call { phrase: 3 },
+            Hit::Answer { spread: 0.7 },
+            Hit::Pull {
+                seat: 1,
+                worth: 2,
+                mine: false,
+            },
+            Hit::Pull {
+                seat: 0,
+                worth: 0,
+                mine: true,
+            },
+            Hit::Knock,
+            Hit::Whistle,
+            Hit::Splash { pan: 0.6 },
+            Hit::Basin { k: 4 },
+            Hit::Cheer,
+            Hit::Greet { pan: 0.7 },
+            Hit::Farewell { pan: -0.7 },
+        ];
+        for h in hits {
+            let s = Sound::default();
+            let mut v = s.synth();
+            s.hit(h);
+            let mut buf = vec![0.0f32; 4800 * 2];
+            for k in 0..30 {
+                v.render(&mut buf, 2, 48_000.0);
+                assert!(buf.iter().all(|x| x.is_finite()), "{h:?} block {k}");
+            }
         }
     }
 }

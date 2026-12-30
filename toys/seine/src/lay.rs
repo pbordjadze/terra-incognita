@@ -6,7 +6,7 @@
 use crate::game::{self, Phase};
 
 /// The horizon and the water's edge, as fractions of the height.
-pub const HORIZON: f32 = 0.27;
+pub const HORIZON: f32 = 0.25;
 pub const SHORE: f32 = 0.47;
 /// How far behind the water's edge the eye stands (m).
 const EYE: f32 = 14.0;
@@ -15,8 +15,8 @@ pub const LINE: usize = 7;
 /// Where each line's rope comes out of the sea (m across).
 pub const ROPE_X: f32 = 1.1;
 /// How far out the net is set (m): its bag, and its wings' ends.
-const SET_OUT: f32 = 115.0;
-const WINGS_OUT: f32 = 62.0;
+const SET_OUT: f32 = 62.0;
+const WINGS_OUT: f32 = 36.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Lay {
@@ -33,14 +33,14 @@ impl Lay {
 
     /// Pixels a metre at `z`.
     pub fn m(&self, z: f32) -> f32 {
-        self.s(z) * self.w / 20.0
+        self.s(z) * self.w / 16.5
     }
 
     /// The screen point of a place on the sea or sand (m).
     pub fn at(&self, x: f32, z: f32) -> [f32; 2] {
         let s = self.s(z);
         [
-            self.w * 0.5 + x * s * self.w / 20.0,
+            self.w * 0.5 + x * s * self.w / 16.5,
             self.h * (HORIZON + (SHORE - HORIZON) * s),
         ]
     }
@@ -55,7 +55,7 @@ impl Lay {
     pub fn hauler(&self, line: usize, i: usize) -> (f32, f32) {
         let side = if line == 0 { -1.0 } else { 1.0 };
         let t = i as f32 / (LINE - 1) as f32;
-        (side * (2.55 - 1.45 * t), -9.5 + 7.9 * t)
+        (side * (2.0 - 1.05 * t), -9.3 + 7.7 * t)
     }
 
     /// The caller, between the lines.
@@ -118,13 +118,13 @@ impl Net {
                 let e = u * u * (3.0 - 2.0 * u);
                 Net {
                     ends: [end(0, 1.0), end(1, 1.0)],
-                    bag: [0.0, 1.0 - e * 3.2],
+                    bag: [0.0, 1.0 - e * 4.0],
                     laid: 1.0,
                 }
             }
             Phase::Catch => Net {
                 ends: [end(0, 1.0), end(1, 1.0)],
-                bag: [0.0, -2.2],
+                bag: [0.0, -3.0],
                 laid: 1.0,
             },
         }

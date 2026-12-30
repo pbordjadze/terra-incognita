@@ -1,7 +1,7 @@
-//! The brush: every painted mark in the picture (the fishers, the net, the canoe, the lettering) is one
-//! instanced quad drawn by `brush.wgsl` as a flat brush's stroke (bristle lanes, a ragged edge, the paint
-//! running dry), a round liner's contour, or a dab. Strokes go in the order a painter lays them: colour, then
-//! the dark of the form, then the contour, then the light.
+//! The pen and the colourist: every drawn shape in the picture (the fishers, the net, the canoe, the palms'
+//! leaves) is one instanced quad drawn by `brush.wgsl`, a capsule with one clean edge: the clear line
+//! (`line`), or a shape's flat colour (`flat`, `dab`). A figure is drawn as the film's were: its line
+//! first, a little wider than the shape, then the colour laid flat inside it (`form`).
 //!
 //! Its instance buffer is kept and grown, never made anew a frame.
 
@@ -32,7 +32,10 @@ pub struct Brush {
     seed: f32,
 }
 
-fn shade(c: [f32; 4], k: f32) -> [f32; 4] {
+/// The cels' line: a deep brown-black.
+pub const LINE: [f32; 4] = [0.09, 0.05, 0.04, 1.0];
+
+pub fn shade(c: [f32; 4], k: f32) -> [f32; 4] {
     [c[0] * k, c[1] * k, c[2] * k, c[3]]
 }
 
@@ -124,7 +127,7 @@ impl Brush {
     }
 
     fn next_seed(&mut self) -> f32 {
-        self.seed = (self.seed * 1.618_034 + 0.371).fract() * 97.0;
+        self.seed = (self.seed * std::f32::consts::GOLDEN_RATIO + 0.371).fract() * 97.0;
         self.seed
     }
 
@@ -165,30 +168,43 @@ impl Brush {
         });
     }
 
-    /// A limb or a body as a sign painter paints it: the contour (`ink`) laid a little wider, the colour
-    /// in it, its shadow side darker. `w` half-widths at the two ends.
+    /// A limb or a body as a cel is drawn: the clear line (`ink` wide) traced round it, the colour laid
+    /// flat inside. `w` half-widths at the two ends.
     pub fn form(&mut self, a: [f32; 2], b: [f32; 2], w: [f32; 2], color: [f32; 4], ink: f32) {
         let k = ink.max(0.6);
-        self.line_tapered(a, b, [w[0] + k, w[1] + k], [0.06, 0.04, 0.03, color[3]]);
+        self.line_tapered(
+            a,
+            b,
+            [w[0] + k, w[1] + k],
+            [LINE[0], LINE[1], LINE[2], color[3]],
+        );
+        self.fill(a, b, w, color);
+    }
+
+    /// A shape's colour alone, flat (a cel's), half-wide `w` at its ends.
+    pub fn fill(&mut self, a: [f32; 2], b: [f32; 2], w: [f32; 2], color: [f32; 4]) {
         let s = self.next_seed();
         self.strokes.push(Stroke {
             a,
             b,
             w,
             color,
-            k: [2.0, s, 0.0, 0.0],
+            k: [0.0, s, 0.0, 0.0],
         });
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
-        let n = [-d[1] / len, d[0] / len];
-        let off = |p: [f32; 2], r: f32| [p[0] + n[0] * r * 0.45, p[1] + n[1] * r * 0.45];
-        self.flat(
-            off(a, w[0]),
-            off(b, w[1]),
-            [w[0] * 0.4, w[1] * 0.4],
-            shade(color, 0.7),
-            0.5,
-        );
+    }
+
+    /// A décor's element: its line in a darker shade of its own colour, the gouache laid inside.
+    pub fn decor(&mut self, a: [f32; 2], b: [f32; 2], w: [f32; 2], color: [f32; 4], ink: f32) {
+        let k = ink.max(0.5);
+        self.line_tapered(a, b, [w[0] + k, w[1] + k], shade(color, 0.55));
+        let s = self.next_seed();
+        self.strokes.push(Stroke {
+            a,
+            b,
+            w,
+            color,
+            k: [0.0, s, 1.0, 0.0],
+        });
     }
 
     /// A liner line whose width runs from one end to the other.

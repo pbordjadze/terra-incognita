@@ -1,4 +1,4 @@
-//! The museum's wall labels (`Toy::museum`): the posters the picture follows, the songs the sound follows,
+//! The museum's wall labels (`Toy::museum`): the film the picture follows, the songs the sound follows,
 //! the book the haul's rules come from, and the beach to go and see it on. Every fact is in SOURCES.md.
 
 use toy_kit::info::Exhibit;
@@ -6,11 +6,11 @@ use toy_kit::info::Exhibit;
 pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
-            "Ghana's hand-painted film posters",
-            "Sign painters for the video clubs, Accra and Kumasi, mid-1980s to late 1990s",
-            "Oil and acrylic on flour sacks sewn together, then rolled, folded and taken on the road with the films.",
+            "Kirikou et la Sorcière",
+            "Michel Ocelot, 1998, animated in Budapest and Riga",
+            "Drawn by hand in a strict clear line and coloured flat. The forests are built of leaves drawn one by one, after the Douanier Rousseau.",
         )
-        .see("Read about them", "https://en.wikipedia.org/wiki/Ghanaian_film_poster"),
+        .see("Read about the film", "https://en.wikipedia.org/wiki/Kirikou_and_the_Sorceress"),
         Exhibit::sound(
             "The fishing songs of the Anlo",
             "Eric Debrah Otchere, African Music, 2017",

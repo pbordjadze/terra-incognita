@@ -44,25 +44,23 @@ impl Frame<'_> {
                 (0.012 * m).max(0.5),
             );
             if (k as u8) < filled {
-                let frame = (self.t * 10.0) as u32;
+                // heaped with fish, silver, a few catching the sun as they flip
+                let frame = (self.t * 12.0) as u32;
                 b.dab(
                     [c[0] - r * 0.4, c[1] - r * 0.2],
                     [c[0] + r * 0.4, c[1] - r * 0.2],
-                    r * 0.45,
+                    r * 0.42,
                     SILVER,
                 );
-                for j in 0..6u32 {
-                    let u = hash(j, k as u32, frame) - 0.5;
+                for j in 0..7u32 {
+                    let u = hash(j, k as u32, 41) - 0.5;
                     let q = [
-                        c[0] + u * r * 1.0,
-                        c[1] - r * (0.2 + 0.3 * hash(j, k as u32, 40)),
+                        c[0] + u * r * 1.1,
+                        c[1] - r * (0.15 + 0.45 * hash(j, k as u32, 40)),
                     ];
-                    b.dab(
-                        [q[0] - r * 0.14, q[1]],
-                        [q[0] + r * 0.14, q[1] - r * 0.05],
-                        r * 0.06,
-                        [1.0, 1.0, 1.0, 0.95],
-                    );
+                    let flip = hash(j, k as u32 ^ frame, 42) > 0.85;
+                    let dir = if j % 2 == 0 { 1.0 } else { -1.0 };
+                    crate::scene::fish(b, q, r * 0.7, u, dir, flip, (0.008 * m).max(0.4));
                 }
             } else {
                 b.dab(
@@ -136,7 +134,7 @@ impl Frame<'_> {
                             hand[1]
                                 + (prev[1] - hand[1]) * f
                                 + rope[0] * wob
-                                + 0.12 * m * k * (f * 3.14).sin(),
+                                + 0.12 * m * k * (f * std::f32::consts::PI).sin(),
                         ];
                         b.line(a, c, 0.03 * m + 0.4, with_a(col, k));
                         a = c;

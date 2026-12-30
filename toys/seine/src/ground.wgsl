@@ -1,115 +1,122 @@
-// The ground of the poster, painted once: the sky, the sea and the sand, each laid in courses of flat
-// brush strokes across the cloth, as a sign painter fills a big field: a loaded brush of the colour the
-// course needs, the next course a little over the last, every stroke's bristles showing. The clouds are
-// worked in on top with short curved strokes, white over the blue, their undersides greyed.
+// The décor, painted once, as the film's were: drawn first in line, then coloured by hand in gouache, each
+// field one flat colour laid in one go, the bands of sky and sea each their own colour with a drawn edge
+// between them, a big flat sun, the clouds each a drawn shape, the sand's shells and pebbles drawn one by
+// one. The gouache sits on board, so its tooth shows a little and the colour is a breath uneven where the
+// brush went; nothing is shaded or blended. The palms and the far coast are drawn over it (shore.rs).
 // u.p0: x the points' pixels, y the horizon (fraction of height), z the water's edge, w a seed.
 
-fn grad3(a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, t: f32) -> vec3<f32> {
-  if (t < 0.5) { return mix(a, b, t * 2.0); }
-  return mix(b, c, t * 2.0 - 1.0);
+// A flat field of gouache: its colour, a breath uneven, and the board's tooth.
+fn gouache(c: vec3<f32>, px: vec2<f32>, ppp: f32) -> vec3<f32> {
+  let streak = noise2(vec2<f32>(px.x / (46.0 * ppp), px.y / (9.0 * ppp))) - 0.5;
+  let tooth = hash2(floor(px / (1.2 * ppp))) - 0.5;
+  return c * (1.0 + streak * 0.035 + tooth * 0.022);
 }
 
-// A course of strokes: which course a pixel is in, where in it (0..1 across), and a stroke's own number.
-struct Course { idx: f32, across: f32, id: f32, along: f32 };
-fn course(px: vec2<f32>, tall: f32, long: f32, tilt: f32) -> Course {
-  let y = px.y + px.x * tilt + (noise2(vec2<f32>(px.x / (long * 0.7), px.y / tall)) - 0.5) * tall * 0.7;
-  let idx = floor(y / tall);
-  let across = fract(y / tall);
-  let shift = hash2(vec2<f32>(idx, 3.1)) * long;
-  let x = px.x + shift;
-  let id = floor(x / long);
-  return Course(idx, across, id, fract(x / long));
+// Which of `n` bands a fraction `t` is in, its edge wavering as a drawn line does.
+fn band(t: f32, n: f32, px: vec2<f32>, ppp: f32, seed: f32) -> f32 {
+  let wob = (noise2(vec2<f32>(px.x / (140.0 * ppp) + seed, seed)) - 0.5) * 0.22;
+  return clamp(floor(t * n + wob), 0.0, n - 1.0);
 }
 
-// The bristles' streaks in a stroke: fine lanes along it, each its own tone.
-fn bristles(px: vec2<f32>, tall: f32, c: Course, tilt: f32) -> f32 {
-  let lane = floor(c.across * max(tall * 0.45, 4.0));
-  let h = hash2(vec2<f32>(lane + c.idx * 31.0, c.id));
-  let along = noise2(vec2<f32>(px.x / (tall * 3.0) + lane * 1.7, lane));
-  return (h - 0.5) * 0.10 + (along - 0.5) * 0.06;
+// How near a pixel is to a band's drawn edge (1 on the line).
+fn edge_line(t: f32, n: f32, px: vec2<f32>, ppp: f32, seed: f32, px_per_t: f32) -> f32 {
+  let wob = (noise2(vec2<f32>(px.x / (140.0 * ppp) + seed, seed)) - 0.5) * 0.22;
+  let f = t * n + wob;
+  let d = abs(f - round(f)) / n * px_per_t;
+  return 1.0 - smoothstep(0.35 * ppp, 0.85 * ppp, d);
 }
 
 fn sky(px: vec2<f32>, ppp: f32, hor: f32) -> vec3<f32> {
-  let t = clamp(px.y / (u.size.y * hor), 0.0, 1.0);
-  let tall = 9.0 * ppp;
-  let c = course(px, tall, 70.0 * ppp, 0.03);
-  // the course is one colour across its stroke (the painter's brush loaded once), with a jitter
-  let ty = clamp((c.idx + 0.5) * tall / (u.size.y * hor), 0.0, 1.0);
-  let tt = mix(t, ty, 0.7) + (hash2(vec2<f32>(c.idx, c.id)) - 0.5) * 0.035;
-  var col = grad3(vec3<f32>(0.07, 0.22, 0.58), vec3<f32>(0.22, 0.52, 0.82), vec3<f32>(0.99, 0.80, 0.52), clamp(tt, 0.0, 1.0));
-  col = col * (1.0 + bristles(px, tall, c, 0.03));
-  // the clouds: cumulus heaps, each a row of round puffs on a flat base, lit from the upper left and
-  // worked with short strokes that follow each puff's curve
-  for (var k = 0; k < 3; k = k + 1) {
-    let fk = f32(k);
-    let base_y = (0.13 + 0.05 * fk + hash2(vec2<f32>(fk, 4.0)) * 0.03) * u.size.y;
-    let cx = (0.17 + fk * 0.34 + (hash2(vec2<f32>(fk, 9.0)) - 0.5) * 0.1) * u.size.x;
-    let span = (0.16 + 0.06 * hash2(vec2<f32>(fk, 2.0))) * u.size.x;
-    var inside = 0.0;
-    var shade = 0.0;
-    var ang = 0.0;
-    for (var j = 0; j < 6; j = j + 1) {
+  let h = u.size.y * hor;
+  let t = clamp(px.y / h, 0.0, 1.0);
+  // five bands, a deep turquoise overhead to the pale gold of the afternoon at the sea's edge
+  let k = band(t, 5.0, px, ppp, 3.0);
+  var cols = array<vec3<f32>, 5>(
+    vec3<f32>(0.10, 0.45, 0.62), vec3<f32>(0.22, 0.60, 0.70), vec3<f32>(0.46, 0.74, 0.74),
+    vec3<f32>(0.80, 0.85, 0.66), vec3<f32>(0.97, 0.86, 0.56));
+  var col = cols[i32(k)];
+  if (t < 0.98) { col = mix(col, col * 0.86, edge_line(t, 5.0, px, ppp, 3.0, h) * 0.8); }
+  // the sun, low in the west: a flat disc, its line a deeper gold
+  let sc = vec2<f32>(u.size.x * 0.20, h * 0.62);
+  let sr = u.size.x * 0.085;
+  let ds = length(px - sc);
+  if (ds < sr) { col = vec3<f32>(1.0, 0.93, 0.62); }
+  col = mix(col, vec3<f32>(0.90, 0.62, 0.22), 1.0 - smoothstep(0.5 * ppp, 1.2 * ppp, abs(ds - sr)));
+  // the clouds: each a drawn shape of a few round lobes on a flat base, white, its underside a flat grey
+  for (var c = 0; c < 3; c = c + 1) {
+    let fc = f32(c);
+    let base = (0.16 + 0.14 * fc) * h + hash2(vec2<f32>(fc, 1.0)) * 0.04 * h;
+    let cx = (0.55 + 0.32 * (hash2(vec2<f32>(fc, 2.0)) - 0.5) + select(0.0, -0.45, c == 1)) * u.size.x;
+    let span = (0.13 + 0.06 * hash2(vec2<f32>(fc, 3.0))) * u.size.x;
+    var inside = -1e9;
+    for (var j = 0; j < 4; j = j + 1) {
       let fj = f32(j);
-      let t = fj / 5.0 - 0.5;
-      let r = span * (0.30 - 0.22 * abs(t) * 1.4 + 0.08 * hash2(vec2<f32>(fk, fj)));
-      let c = vec2<f32>(cx + t * span * 1.6, base_y - r * (0.55 + 0.25 * hash2(vec2<f32>(fj, fk))));
-      let d = px - c;
-      let e = length(d) / r;
-      let lump = (noise2(px / (6.0 * ppp)) - 0.5) * 0.06;
-      if (e < 1.0 + lump && px.y < base_y) {
-        inside = 1.0;
-        let n = d / max(length(d), 1e-3);
-        let lit = clamp(0.55 - dot(n, vec2<f32>(0.6, 0.8)) * 0.5 + (1.0 - e) * 0.2, 0.0, 1.0);
-        shade = max(shade, lit);
-        ang = atan2(d.y, d.x);
-      }
+      let o = fj / 3.0 - 0.5;
+      let r = span * (0.34 - 0.26 * abs(o));
+      let cc = vec2<f32>(cx + o * span * 1.5, base - r * 0.55);
+      inside = max(inside, r - length(px - cc));
     }
-    if (inside > 0.0) {
-      let under = smoothstep(base_y - span * 0.12, base_y, px.y);
-      var white = mix(vec3<f32>(0.66, 0.70, 0.84), vec3<f32>(1.0, 0.99, 0.95), shade);
-      white = mix(white, vec3<f32>(0.62, 0.62, 0.74), under * 0.7);
-      // strokes along each puff's curve
-      let lane = floor(length(px - vec2<f32>(cx, base_y)) / (2.5 * ppp));
-      let st = hash2(vec2<f32>(lane, floor(ang * 6.0))) - 0.5;
-      white = white * (1.0 + st * 0.07);
-      col = white;
+    inside = min(inside, base - px.y);
+    if (inside > -0.9 * ppp) {
+      var w = vec3<f32>(0.99, 0.98, 0.93);
+      if (px.y > base - span * 0.09) { w = vec3<f32>(0.80, 0.84, 0.86); }
+      col = select(col, w, inside > 0.0);
+      col = mix(col, vec3<f32>(0.52, 0.62, 0.70), 1.0 - smoothstep(0.3 * ppp, 0.9 * ppp, abs(inside)));
     }
   }
-  return col;
+  return gouache(col, px, ppp);
 }
 
 fn sea(px: vec2<f32>, ppp: f32, hor: f32, shore: f32) -> vec3<f32> {
   let y0 = u.size.y * hor;
   let y1 = u.size.y * shore;
-  let t = clamp((px.y - y0) / (y1 - y0), 0.0, 1.0);
-  // nearer, the courses are taller (the perspective of the swell)
-  let tall = mix(3.0, 12.0, t * t) * ppp;
-  let c = course(px, tall, mix(40.0, 90.0, t) * ppp, 0.0);
-  let tt = t + (hash2(vec2<f32>(c.idx, c.id)) - 0.5) * 0.08;
-  var col = grad3(vec3<f32>(0.03, 0.16, 0.38), vec3<f32>(0.04, 0.42, 0.55), vec3<f32>(0.20, 0.66, 0.62), clamp(tt, 0.0, 1.0));
-  col = col * (1.0 + bristles(px, tall, c, 0.0) * 1.3);
-  // white touches where the swell catches the sky
-  let glint = hash2(vec2<f32>(c.idx * 1.3, c.id * 7.0 + floor(c.along * 5.0)));
-  if (glint > 0.93 && c.across > 0.35 && c.across < 0.6) { col = mix(col, vec3<f32>(0.9, 0.96, 0.95), 0.7); }
-  return col;
+  // the bands narrow toward the horizon as the sea goes away
+  let t = sqrt(clamp((px.y - y0) / (y1 - y0), 0.0, 1.0));
+  let k = band(t, 5.0, px, ppp, 11.0);
+  var cols = array<vec3<f32>, 5>(
+    vec3<f32>(0.06, 0.24, 0.48), vec3<f32>(0.08, 0.36, 0.58), vec3<f32>(0.10, 0.50, 0.62),
+    vec3<f32>(0.20, 0.64, 0.62), vec3<f32>(0.42, 0.76, 0.64));
+  var col = cols[i32(k)];
+  col = mix(col, col * 0.78, edge_line(t, 5.0, px, ppp, 11.0, y1 - y0) * 0.8);
+  // the horizon's own drawn line
+  col = mix(col, vec3<f32>(0.05, 0.16, 0.32), 1.0 - smoothstep(0.4 * ppp, 1.0 * ppp, abs(px.y - y0)));
+  // the sun's path: short flat strokes of pale gold laid across the bands below it
+  let sx = u.size.x * 0.20;
+  let lane = floor((px.y - y0) / (3.2 * ppp));
+  let hx = hash2(vec2<f32>(lane, 4.0));
+  let reach = (0.03 + 0.05 * t) * u.size.x;
+  let dx = abs(px.x - sx - (hx - 0.5) * reach) / max(reach * (0.35 + 0.4 * hash2(vec2<f32>(lane, 7.0))), 1.0);
+  let row = fract((px.y - y0) / (3.2 * ppp));
+  if (dx < 1.0 && row > 0.35 && row < 0.7 && hash2(vec2<f32>(lane, 9.0)) > 0.35) {
+    col = vec3<f32>(0.98, 0.90, 0.62);
+  }
+  return gouache(col, px, ppp);
 }
 
 fn sand(px: vec2<f32>, ppp: f32, shore: f32) -> vec3<f32> {
   let y1 = u.size.y * shore;
   let t = clamp((px.y - y1) / (u.size.y - y1), 0.0, 1.0);
-  let tall = mix(5.0, 14.0, t) * ppp;
-  let c = course(px, tall, 55.0 * ppp, -0.06);
-  let jit = (hash2(vec2<f32>(c.idx, c.id)) - 0.5) * 0.06;
-  // the wet sand at the water's edge, darker and holding the sky
-  let wet = 1.0 - smoothstep(0.0, 0.07, t + jit * 0.4);
-  var col = mix(vec3<f32>(0.90, 0.72, 0.46), vec3<f32>(0.80, 0.58, 0.36), smoothstep(0.1, 1.0, t));
-  col = col * (1.0 + jit) * (1.0 + bristles(px, tall, c, -0.06));
-  col = mix(col, vec3<f32>(0.52, 0.50, 0.50), wet * 0.8);
-  // the sand's grain: small dabs of a darker and a lighter tone
-  let g = hash2(floor(px / (2.5 * ppp)));
-  if (g > 0.965) { col = col * 0.86; }
-  if (g < 0.02) { col = col * 1.08; }
-  return col;
+  // the wet sand at the sea's edge, one flat darker band; then the dry, its ochre deepening toward us
+  let wet_edge = 0.045 + (noise2(vec2<f32>(px.x / (60.0 * ppp), 5.0)) - 0.5) * 0.02;
+  var col = vec3<f32>(0.93, 0.74, 0.46);
+  if (t > 0.42) { col = vec3<f32>(0.90, 0.68, 0.40); }
+  if (t < wet_edge) { col = vec3<f32>(0.66, 0.56, 0.44); }
+  let lt = (u.size.y - y1);
+  col = mix(col, col * 0.8, 1.0 - smoothstep(0.35 * ppp, 0.9 * ppp, abs(t - wet_edge) * lt));
+  // the shells and pebbles, each drawn: a small oval, its line, a flat colour
+  let cell = 46.0 * ppp * (0.5 + t);
+  let id = floor(px / cell);
+  let hs = hash2(id + vec2<f32>(3.0, 17.0));
+  if (hs > 0.82 && t > wet_edge + 0.02) {
+    let c = (id + vec2<f32>(0.2 + 0.6 * hash2(id), 0.2 + 0.6 * hash2(id + 1.3))) * cell;
+    let r = (0.9 + 1.0 * hash2(id + 2.1)) * ppp * (0.6 + t);
+    let q = (px - c) / vec2<f32>(r * 1.5, r);
+    let d = (length(q) - 1.0) * r;
+    let shell = select(vec3<f32>(0.98, 0.93, 0.84), vec3<f32>(0.62, 0.52, 0.42), hs > 0.92);
+    if (d < 0.0) { col = shell; }
+    col = mix(col, vec3<f32>(0.42, 0.30, 0.20), 1.0 - smoothstep(0.25 * ppp, 0.7 * ppp, abs(d)));
+  }
+  return gouache(col, px, ppp);
 }
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {

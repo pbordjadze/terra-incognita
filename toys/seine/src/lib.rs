@@ -9,16 +9,19 @@
 //! (`toy_kit::together`): each takes a place on a rope, in their own colour, seen and heard on every phone
 //! (`play.rs`, `net.rs`, `crew.rs`). A friend who goes waves and walks off, and the crew take the rope.
 //!
-//! It is painted as Ghana's mobile-cinema posters were, from the mid-1980s: oil by brush on flour sacks
-//! sewn together, in the detail-driven style of the coast's sign painters (`brush.rs`, `figures.rs`,
-//! `scene.rs`, `shore.rs`, `ground.wgsl`), the cloth's weave, its seam and the cracks of its folds over
-//! everything (`sack.wgsl`), twelve drawings a second.
+//! It is drawn as Michel Ocelot's *Kirikou et la Sorcière* (1998) was: a décor drawn in line and coloured
+//! flat by hand, its palms built of leaves drawn one by one after the Douanier Rousseau (`ground.wgsl`,
+//! `shore.rs`), and cels over it, every shape traced in one even clear line and coloured flat, the people in
+//! profile after the old Egyptian paintings (`brush.rs`, `figures.rs`, `scene.rs`, `catch.rs`), twelve
+//! drawings a second, shown as drawn (`film.wgsl`). The sound is the haul song and the film's kora
+//! (`sound.rs`, `kora.rs`).
 
 pub mod brush;
 pub mod catch;
 pub mod crew;
 pub mod figures;
 pub mod game;
+pub mod kora;
 pub mod lay;
 pub mod net;
 pub mod play;
@@ -40,7 +43,7 @@ pub const PLACE: (f64, f64) = (0.99, 5.92);
 
 const DRAWINGS: f64 = 12.0;
 const GROUND: &str = include_str!("ground.wgsl");
-const SACK: &str = include_str!("sack.wgsl");
+const FILM: &str = include_str!("film.wgsl");
 
 /// The rules, as the sheet's switches.
 pub const RULES: [&str; 2] = ["Pull together on the song", "Keep the two wings even"];
@@ -52,7 +55,7 @@ pub struct Seine {
     ground: Layer,
     paint: Layer,
     ground_bd: Backdrop,
-    sack: Backdrop,
+    film: Backdrop,
     painted: bool,
     drawn: Option<i64>,
     drawing: i64,
@@ -100,7 +103,7 @@ impl Seine {
             self.cued = (n, -2, 1);
         }
         let spread = if g.rt { 0.04 } else { 0.7 };
-        if self.cued < (n, k, 0) && at >= 0.02 && at < game::PULL {
+        if self.cued < (n, k, 0) && (0.02..game::PULL).contains(&at) {
             self.sound.hit(Hit::Call {
                 phrase: (k.rem_euclid(4)) as u8,
             });
@@ -223,7 +226,7 @@ impl Seine {
     fn make_layers(&mut self, ctx: &mut Ctx) {
         self.ground = Layer::new(&ctx.gpu, self.size);
         self.paint = Layer::new(&ctx.gpu, self.size);
-        self.sack = Backdrop::textured(&ctx.gpu, "seine sack", SACK, &self.paint.view);
+        self.film = Backdrop::textured(&ctx.gpu, "seine film", FILM, &self.paint.view);
         self.painted = false;
         self.drawn = None;
     }
@@ -238,7 +241,7 @@ impl Toy for Seine {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let paint = Layer::new(&ctx.gpu, size);
-        let sack = Backdrop::textured(&ctx.gpu, "seine sack", SACK, &paint.view);
+        let sack = Backdrop::textured(&ctx.gpu, "seine film", FILM, &paint.view);
         Ok(Seine {
             play: Play::new(),
             sound: sound::Sound::default(),
@@ -246,7 +249,7 @@ impl Toy for Seine {
             ground: Layer::new(&ctx.gpu, size),
             paint,
             ground_bd: Backdrop::new(&ctx.gpu, "seine ground", GROUND),
-            sack,
+            film: sack,
             painted: false,
             drawn: None,
             drawing: 0,
@@ -261,7 +264,7 @@ impl Toy for Seine {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.sack.ready() && self.ground_bd.ready()
+        self.film.ready() && self.ground_bd.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -316,7 +319,7 @@ impl Toy for Seine {
             p: [self.ppp as f32, 0.64, 0.17, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.sack
+        self.film
             .render(&ctx.gpu, &mut enc, target, [ctx.width, ctx.height], &params);
         ctx.gpu.queue.submit([enc.finish()]);
     }
@@ -373,19 +376,19 @@ impl Toy for Seine {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "At Keta, two lines of fishers haul a seine net up the beach to a song.",
-            "The crew pull on the song's answer and rest on the call. Out of time, the net sags and fish slip out.",
+            "At Keta, in Ghana, two lines of fishers haul a seine net up the beach to a song.",
+            "They pull on its answer and rest on its call. Out of time, the net sags and fish slip out over it.",
             "The rules are above: what happens if you switch one off?",
-            "Tap as the crew lean back.",
+            "Tap as the crew lean back. Friends each keep a rope.",
         ]))
     }
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "Ghana's hand-painted film posters",
-            maker: "the video clubs' sign painters",
-            place: "Accra",
-            year: 1985,
+            name: "Kirikou et la Sorcière",
+            maker: "Michel Ocelot",
+            place: "Budapest and Riga",
+            year: 1998,
         })
     }
 

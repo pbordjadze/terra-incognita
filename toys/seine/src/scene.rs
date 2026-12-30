@@ -24,8 +24,10 @@ pub struct Frame<'a> {
 }
 
 const CORK: [f32; 4] = [0.98, 0.62, 0.16, 1.0];
-const ROPE: [f32; 4] = [0.55, 0.42, 0.24, 1.0];
+const ROPE: [f32; 4] = [0.80, 0.66, 0.42, 1.0];
 const INK: [f32; 4] = [0.06, 0.04, 0.03, 1.0];
+const SWELL: [f32; 4] = [0.14, 0.50, 0.56, 1.0];
+const SHEET: [f32; 4] = [0.62, 0.84, 0.76, 1.0];
 pub(crate) const SILVER: [f32; 4] = [0.86, 0.90, 0.95, 1.0];
 const FOAM: [f32; 4] = [0.97, 0.97, 0.93, 1.0];
 
@@ -53,8 +55,7 @@ impl Frame<'_> {
         self.fish_in_net(b, &net);
         self.leaps(b, &net);
         self.ropes(b, &net);
-        self.bag(b, &net);
-        self.people(b);
+        self.people(b, &net);
         self.basins(b);
         self.marks(b);
     }
@@ -81,48 +82,46 @@ impl Frame<'_> {
         let _ = l;
     }
 
-    /// A swell's face and its crest, in strokes across the sea.
+    /// A swell coming in: its face a band of deeper green drawn along the sea, and as it steepens its crest
+    /// a drawn white curl along the top, each piece its own shape with its line.
     fn swell(&self, b: &mut Brush, z: f32, seed: u32, fade: f32) {
         let l = &self.lay;
         let m = l.m(z);
         let break_k = ((8.0 - z) / 5.5).clamp(0.0, 1.0);
+        let ink = (0.012 * m).max(0.5);
         let mut x = -16.0 + hash(seed, 0, 5) * 3.0;
         let mut j = 0u32;
         while x < 16.0 {
             let len = 3.0 + 5.0 * hash(seed, j, 1);
             let dz = (hash(seed, j, 3) - 0.5) * 0.6;
             let a = l.up(x, z + dz, 0.35 * break_k);
-            let c = l.up(
-                x + len,
-                z + dz + (hash(seed, j, 4) - 0.5) * 0.6,
-                0.35 * break_k,
+            let c = l.up(x + len, z + dz, 0.35 * break_k);
+            let w = (0.1 + 0.16 * break_k) * m * fade;
+            if w < 0.4 {
+                x += len + 1.0;
+                j += 1;
+                continue;
+            }
+            b.decor(
+                [a[0], a[1] + w * 0.9],
+                [c[0], c[1] + w * 0.9],
+                [w, w * 0.9],
+                SWELL,
+                ink,
             );
-            let w = (0.16 + 0.22 * break_k) * m;
-            // the dark green face under the crest
-            b.flat(
-                [a[0], a[1] + w],
-                [c[0], c[1] + w],
-                [w * 0.8, w * 0.7],
-                with_a([0.04, 0.32, 0.36, 1.0], 0.6 * fade),
-                0.3,
-            );
-            // the crest: white breaking along it, the brush running dry
             if break_k > 0.15 {
-                b.flat(
-                    a,
-                    c,
-                    [w * 0.55 * break_k, w * 0.4 * break_k],
-                    with_a(FOAM, fade * break_k),
-                    0.65,
-                );
+                let cw = w * 0.45 * break_k;
+                b.decor(a, c, [cw, cw * 0.8], FOAM, ink);
+                // the curl's spray: three small drawn tongues of white over the face
                 for d in 0..3u32 {
-                    let f = hash(seed, j * 7 + d, 6);
-                    let p = [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f + w * 0.6];
-                    b.dab(
+                    let f = 0.2 + 0.3 * d as f32 + 0.1 * hash(seed, j * 7 + d, 6);
+                    let p = [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f + cw];
+                    b.decor(
                         p,
-                        [p[0] + w * 0.8, p[1] + w * 0.2],
-                        w * 0.35 * break_k,
-                        with_a(FOAM, 0.8 * fade * break_k),
+                        [p[0] + w * 0.9, p[1] + w * 0.5],
+                        [cw * 0.8, cw * 0.2],
+                        FOAM,
+                        ink,
                     );
                 }
             }
@@ -131,33 +130,29 @@ impl Frame<'_> {
         }
     }
 
-    /// The foam run up the sand: a scalloped edge of white dabs and a thin sheet behind it.
+    /// The foam run up the sand: a scalloped edge of white, drawn, and its thin sheet behind it.
     fn foam(&self, b: &mut Brush, z: f32, seed: u32, fade: f32) {
+        if fade < 0.05 {
+            return;
+        }
         let l = &self.lay;
         let m = l.m(z);
-        let n = 46;
+        let ink = (0.01 * m).max(0.5);
+        let n = 30;
         let mut prev: Option<[f32; 2]> = None;
         for i in 0..=n {
             let x = -16.0 + 32.0 * i as f32 / n as f32;
             let scallop = (x * 0.9 + seed as f32).sin() * 0.35 + (x * 2.3).sin() * 0.12;
             let p = l.at(x, z - scallop.abs());
             if let Some(a) = prev {
-                b.flat(a, p, [0.07 * m, 0.07 * m], with_a(FOAM, 0.85 * fade), 0.4);
-                b.flat(
-                    [a[0], a[1] - 0.12 * m],
-                    [p[0], p[1] - 0.12 * m],
-                    [0.1 * m, 0.1 * m],
-                    with_a([0.75, 0.88, 0.86, 1.0], 0.35 * fade),
-                    0.5,
+                b.decor(
+                    [a[0], a[1] - 0.1 * m],
+                    [p[0], p[1] - 0.1 * m],
+                    [0.09 * m * fade, 0.09 * m * fade],
+                    SHEET,
+                    ink,
                 );
-            }
-            if hash(seed, i, 9) > 0.6 {
-                b.dab(
-                    p,
-                    [p[0] + 0.12 * m, p[1] - 0.03 * m],
-                    0.06 * m,
-                    with_a(FOAM, fade),
-                );
+                b.decor(a, p, [0.05 * m * fade, 0.05 * m * fade], FOAM, ink);
             }
             prev = Some(p);
         }
@@ -425,18 +420,24 @@ impl Frame<'_> {
                 let hand = h.hands();
                 let droop = sag * 0.25 * h.m();
                 let mid = [(prev[0] + hand[0]) * 0.5, (prev[1] + hand[1]) * 0.5 + droop];
-                let w = (0.035 * h.m()).max(0.6);
-                b.line(prev, mid, w, ROPE);
-                b.line(mid, hand, w, ROPE);
+                let w = (0.028 * h.m()).max(0.6);
+                let ink = (0.012 * h.m()).max(0.5);
+                b.form(prev, mid, [w, w], ROPE, ink);
+                b.form(mid, hand, [w, w], ROPE, ink);
                 prev = hand;
             }
             // the rope's tail coiled behind the front hauler
             let front = self.hauler(line, 0);
-            let (cx, cz) = (front.x - front.fwd[0] * 0.9, front.z - 0.5);
+            let (cx, cz) = (front.x + side * 0.7, front.z + 0.35);
             let coil = l.up(cx, cz, 0.05);
             let m = l.m(cz);
-            let _ = side;
-            b.line(prev, coil, (0.035 * m).max(0.6), ROPE);
+            b.form(
+                prev,
+                coil,
+                [(0.028 * m).max(0.6); 2],
+                ROPE,
+                (0.012 * m).max(0.5),
+            );
             for r in 0..3 {
                 let rr = (0.32 - r as f32 * 0.07) * m;
                 b.dab(
@@ -513,9 +514,9 @@ impl Frame<'_> {
                 player(h);
                 h.holding = (1.0 - k * 4.0).clamp(0.0, 1.0);
                 h.wave =
-                    ((k - 0.15) * 3.0).clamp(0.0, 1.0) * (1.0 - ((k - 0.6) * 3.0).clamp(0.0, 1.0));
-                let walk = ((k - 0.45) / 0.55).clamp(0.0, 1.0);
-                h.x = x + side * 6.0 * walk;
+                    ((k - 0.1) * 4.0).clamp(0.0, 1.0) * (1.0 - ((k - 0.7) * 4.0).clamp(0.0, 1.0));
+                let walk = ((k - 0.55) / 0.45).clamp(0.0, 1.0);
+                h.x = x + side * 4.0 * walk;
                 h.z = z - 1.0 * walk;
                 h.step = (walk * 5.0).fract();
                 h.alpha = 1.0 - ((k - 0.7) / 0.3).clamp(0.0, 1.0);
@@ -542,7 +543,7 @@ impl Frame<'_> {
         let mut h = self.hauler(line, i);
         h.player = false;
         h.cloth = CLOTH[(line * 3 + i) % CLOTH.len()];
-        h.x = x + side * 5.0 * (1.0 - k);
+        h.x = x + side * 3.5 * (1.0 - k);
         h.z = z - 2.0 * (1.0 - k);
         h.holding = 0.0;
         h.lean = 0.0;
@@ -552,12 +553,17 @@ impl Frame<'_> {
     }
 
     /// The haulers back to front, the caller among them.
-    fn people(&self, b: &mut Brush) {
+    fn people(&self, b: &mut Brush, net: &Net) {
         let l = &self.lay;
         let (cx, cz) = l.caller();
         let mut caller_done = false;
+        let mut bag_done = false;
         for i in (0..LINE).rev() {
             let (_, z) = l.hauler(0, i);
+            if !bag_done && z < net.bag[1] {
+                self.bag(b, net);
+                bag_done = true;
+            }
             if !caller_done && z < cz {
                 self.paint_caller(b);
                 caller_done = true;
@@ -569,12 +575,16 @@ impl Frame<'_> {
                         c.paint(b);
                     }
                 }
-                h.paint(b);
+                let mine = i < 2 && h.player && (i * 2 + line) as u8 == self.me;
+                h.paint_marked(b, mine);
             }
         }
         if !caller_done {
             let _ = cx;
             self.paint_caller(b);
+        }
+        if !bag_done {
+            self.bag(b, net);
         }
     }
 
@@ -592,72 +602,133 @@ impl Frame<'_> {
     }
 
     /// The bag, coming up through the surf and lying on the sand, full of shimmering fish.
-    fn bag(&self, b: &mut Brush, net: &Net) {
+    pub(crate) fn bag(&self, b: &mut Brush, net: &Net) {
         if !matches!(self.g.ph, Phase::Beach | Phase::Catch) {
             return;
         }
         let l = &self.lay;
         let z = net.bag[1];
         let m = l.m(z);
-        let c = l.up(0.0, z, 0.25);
+        let c = l.up(0.0, z, 0.3);
         let f = self.look.f.clamp(0.05, 1.0);
-        let half = (1.6 + 1.6 * f) * m;
-        let tall = (0.35 + 0.35 * f) * m;
+        let half = (1.5 + 1.4 * f) * m;
+        let tall = (0.32 + 0.3 * f) * m;
+        let ink = (0.02 * m).max(0.7);
+        // the bag's shape, its net dark with the sea, then the fish in it, then its mesh over them
         b.form(
             [c[0] - half, c[1]],
             [c[0] + half, c[1]],
-            [tall, tall * 0.9],
-            [0.62, 0.66, 0.72, 1.0],
-            (0.04 * m).max(0.7),
+            [tall, tall * 0.85],
+            [0.60, 0.68, 0.74, 1.0],
+            ink,
         );
         let frame = (self.t * 12.0) as u32;
-        let n = (60.0 * f) as u32;
+        let n = (90.0 * f) as u32;
         for j in 0..n {
             let u = hash(j, 31, self.g.n) * 2.0 - 1.0;
             let v = hash(j, 32, self.g.n) * 2.0 - 1.0;
-            let shine = hash(j, frame, 33);
             let p = [
-                c[0] + u * half * 0.92,
-                c[1] + v * tall * 0.75 * (1.0 - u * u * 0.6),
+                c[0] + u * half * 0.86,
+                c[1] + v * tall * 0.7 * (1.0 - u * u).sqrt(),
             ];
-            let tilt = (hash(j, frame / 2, 34) - 0.5) * 0.5;
-            b.dab(
-                [p[0] - 0.12 * m, p[1] - tilt * 0.12 * m],
-                [p[0] + 0.12 * m, p[1] + tilt * 0.12 * m],
-                (0.04 * m).max(0.6),
-                if shine > 0.7 {
-                    [1.0, 1.0, 1.0, 1.0]
-                } else {
-                    SILVER
-                },
+            let tilt = (hash(j, frame / 2, 34) - 0.5) * 1.2;
+            let dir = if hash(j, 37, self.g.n) > 0.5 {
+                1.0
+            } else {
+                -1.0
+            };
+            fish(
+                b,
+                p,
+                0.3 * m,
+                tilt,
+                dir,
+                hash(j, frame, 33) > 0.7,
+                ink * 0.6,
             );
         }
-        // the mesh over them
-        for k in 0..9 {
-            let x = c[0] - half + (k as f32 + 0.5) * half * 2.0 / 9.0;
-            b.line(
-                [x, c[1] - tall],
-                [x + 0.2 * m, c[1] + tall],
-                (0.012 * m).max(0.4),
-                with_a(INK, 0.55),
-            );
+        let step = 0.32 * m;
+        let mut x = -half;
+        while x < half {
+            for k in [-1.0f32, 1.0] {
+                // a mesh line slanting across, clipped to the bag's oval
+                let y = |xx: f32| tall * 0.9 * (1.0 - (xx / half).powi(2)).max(0.0).sqrt();
+                let x2 = (x + k * tall * 0.9).clamp(-half, half);
+                let a = [c[0] + x, c[1] - y(x) * k];
+                let e = [c[0] + x2, c[1] + y(x2) * k];
+                b.line(a, e, (0.008 * m).max(0.4), with_a(INK, 0.7));
+            }
+            x += step;
         }
-        // a few tiny ones jumping through the mesh
-        for j in 0..6u32 {
-            let age = ((self.t * 1.3 + f64::from(j) * 0.37).fract()) as f32;
-            let k = ((self.t * 1.3 + f64::from(j) * 0.37).floor()) as u32;
-            if hash(k, j, 35) > 0.6 {
+        // the glass buoy at its end
+        let bp = [c[0] + half * 0.95, c[1] - tall * 0.4];
+        let r = 0.22 * m;
+        b.form(
+            bp,
+            [bp[0], bp[1] + r * 0.2],
+            [r, r],
+            [0.20, 0.62, 0.50, 1.0],
+            ink,
+        );
+        b.dab(
+            [bp[0] - r * 0.4, bp[1] - r * 0.4],
+            [bp[0] - r * 0.2, bp[1] - r * 0.5],
+            r * 0.18,
+            [0.85, 1.0, 0.92, 1.0],
+        );
+        // the tiny ones jumping through the mesh, quicksilver, on the shared clock
+        for j in 0..10u32 {
+            let tt = self.t * 1.3 + f64::from(j) * 0.29;
+            let age = tt.fract() as f32;
+            let k = tt.floor() as u32;
+            if hash(k, j, 35) > 0.7 {
                 continue;
             }
-            let x = (hash(k, j, 36) - 0.5) * 2.0 * half;
-            let hgt = 4.0 * age * (1.0 - age) * 0.7 * m;
+            let x = (hash(k, j, 36) - 0.5) * 1.8 * half;
+            let hgt = 4.0 * age * (1.0 - age) * 0.9 * m;
             let p = [c[0] + x + age * 0.3 * m, c[1] - tall - hgt];
-            b.dab(
-                [p[0] - 0.08 * m, p[1]],
-                [p[0] + 0.08 * m, p[1] - 0.03 * m],
-                (0.035 * m).max(0.5),
-                SILVER,
-            );
+            fish(b, p, 0.17 * m, (age - 0.5) * 2.0, 1.0, true, ink * 0.6);
         }
+    }
+}
+
+/// One small fish drawn as the film draws a thing: its line, a silver body, a darker back; `tilt` turns its
+/// nose up or down, `dir` which way it faces, `flash` a turn that catches the sun.
+pub(crate) fn fish(
+    b: &mut Brush,
+    p: [f32; 2],
+    len: f32,
+    tilt: f32,
+    dir: f32,
+    flash: bool,
+    ink: f32,
+) {
+    let d = [dir * len * 0.5, tilt * len * 0.25];
+    let head = [p[0] + d[0], p[1] + d[1]];
+    let tail = [p[0] - d[0], p[1] - d[1]];
+    let body = if flash { [1.0, 1.0, 0.97, 1.0] } else { SILVER };
+    b.form(tail, head, [len * 0.12, len * 0.16], body, ink);
+    let fin = [tail[0] - d[0] * 0.5, tail[1] - d[1] * 0.5];
+    b.form(
+        tail,
+        [fin[0], fin[1] - len * 0.12],
+        [len * 0.04, len * 0.08],
+        body,
+        ink,
+    );
+    b.form(
+        tail,
+        [fin[0], fin[1] + len * 0.12],
+        [len * 0.04, len * 0.08],
+        body,
+        ink,
+    );
+    if !flash {
+        b.fill(
+            [p[0] - d[0] * 0.6, p[1] - d[1] * 0.6 - len * 0.06],
+            [p[0] + d[0] * 0.6, p[1] + d[1] * 0.6 - len * 0.06],
+            [len * 0.05, len * 0.06],
+            [0.36, 0.48, 0.58, 1.0],
+        );
     }
 }

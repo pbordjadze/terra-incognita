@@ -30,7 +30,7 @@ pub fn presence(g: &Game, s: usize, now: f64) -> Presence {
     let a = now - w.t;
     if w.on {
         Presence::Coming((a / ARRIVE).clamp(0.0, 1.0) as f32)
-    } else if a < LEAVE && a >= 0.0 {
+    } else if (0.0..LEAVE).contains(&a) {
         Presence::Going((a / LEAVE) as f32)
     } else {
         Presence::Away

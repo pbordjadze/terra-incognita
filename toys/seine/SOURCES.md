@@ -2,7 +2,7 @@
 
 Seine (a working title) is the Anlo-Ewe beach seine, the *yevudor*, hauled in on the beach at Keta, on the
 sand bar between the Keta Lagoon and the sea in Ghana's Volta Region, by two lines of fishers pulling to a
-haul song. Every page below was fetched on December 29, 2026; quotations are from those fetches.
+haul song. Every page below was fetched on December 29 or 30, 2026; quotations are from those fetches.
 
 ## The haul
 
@@ -35,8 +35,8 @@ What the brief said and the research changed: nothing wrong was found. The brief
 song" is the songs' own account (below); Hill, watching in 1963, writes of the rhythm as "pull and rest" and
 of a whistle blown while they pull, and both are in the toy.
 
-**What is drawn, not measured.** The game's numbers are invented to make one net a minute and a half: the
-song's two-second cycle (a call, then the pull), how much a line brings in a beat (a thirtieth of the haul),
+**What is drawn, not measured.** The game's numbers are invented to make one net about a minute: the
+song's two-second cycle (a call, then the pull), how much a line brings in a beat (a twenty-second of the haul),
 how fast fish slip over a sagging float line or round a lagging wing, the twelve basins of a whole net, a
 pull counting within about a sixth of a second of the song's. Hill's real haul took eight hours. That a
 slack rope sags the float line and a lagging wing lets fish round its end is the game's reading of "the two
@@ -44,54 +44,42 @@ long wings of the net which trap the fish, driving them into the bag", not a mea
 off to let a lagging line catch up (the "Keep the two wings even" rule) is invented, as are the caller's
 phrases.
 
-## The look: Ghana's hand-painted film posters
+## The look: *Kirikou et la Sorcière* (Michel Ocelot, 1998)
 
-From the mid-1980s, video clubs and travelling video shows in Ghana advertised their films with posters
-painted by hand by sign painters, on flour sacks.
+The poster painting the first builder chose (Ghana's mobile-cinema posters on flour sacks) was already
+another toy's, so the look is the West African animated feature of its region instead: Michel Ocelot's
+*Kirikou et la Sorcière*, set in a West African village, voiced in Dakar.
 
-- **Ghanaian film poster** (Wikipedia, <https://en.wikipedia.org/wiki/Ghanaian_film_poster>): the artists
-  "used a cheap, but very durable cotton canvas underlay which they gained from Ghanaian flour sacks";
-  "This tightly woven cloth adhered very well with their oil and acrylic paints"; the cinemas' "operators
-  used to travel in the whole region with a selection of movie cassettes, a TV set, a VCR, and a
-  generator"; "The time period from the mid 1980s to the late 1990s is therefore viewed as the Golden
-  Age"; "By the coast in Accra, there emerged a more detail-driven style", "pioneered by Joe Mensah, Alex
-  Boateng, Leonardo, Death is Wonder, and others"; inland at Kumasi "a separate hand-painted 'airbrush'
-  style emerged."
-- **Far Out Magazine, "The weird and wonderful world of Ghanaian movie posters"**
-  (<https://faroutmagazine.co.uk/world-of-ghanaian-movie-posters/>), quoting Brian Chankin of the Deadly
-  Prey Gallery: "By sewing together used flour sacks, a perfect-sized canvas for an oversized movie poster
-  was created. ... its appearance will far surpass its actual age due to the elemental toll one takes from
-  constant transit, being rolled, folded, left in the sun, rain, etc."
-- **Amusing Planet, "Hand Painted Movie Posters From Ghana"** (2012,
-  <https://www.amusingplanet.com/2012/06/hand-painted-movie-posters-from-ghana.html>): "When the posters
-  were finished they were rolled up and folded and taken on the road."
-- **Google Arts & Culture, "A visual feast"** (Nubuke Foundation,
-  <https://artsandculture.google.com/story/KAVxMc8ydNOLeA>): the posters "retain the detail driven style of
-  the coastal sign-painters"; "apprenticeship is a formal education method".
-- **AIGA Eye on Design, "The Over-the-Top Artistry of Ghana's Painted Movie Posters"** (Cory Matteson, 2019,
-  <https://eyeondesign.aiga.org/the-over-the-top-artistry-of-ghanas-painted-movie-posters/>): "mobile cinema
-  operators commissioned trained, apprenticed sign artists"; Heavy Jay, in Teshie: "if the movie was so
-  boring, then I had to do it by my own imagination."
-- **VOA, "With Cinemas Closed, Ghana's Hand-Painted Movie Posters Find Homes Abroad"** (2022,
-  <https://www.voanews.com/a/with-cinemas-closed-ghana-s-hand-painted-movie-posters-find-homes-abroad-/6455494.html>):
-  Daniel Anum Jasper "has been painting movie posters on repurposed flour sacks for the last 30 years";
-  "With a flick of his brush".
-- **MyJoyOnline, "The unexpected art of Ghana's hand-painted movie posters"**
-  (<https://www.myjoyonline.com/the-unexpected-art-of-ghanas-hand-painted-movie-posters-3/>): the posters
-  were roughly 40 to 50 inches wide and 55 to 70 inches tall, and took days to make.
+- **Kirikou et la Sorcière** (Wikipédia, <https://fr.wikipedia.org/wiki/Kirikou_et_la_Sorci%C3%A8re>, fetched
+  December 30, 2026): "sorti en 1998"; for the characters, "Michel Ocelot commence par réaliser des croquis
+  et des esquisses", "les dessins montrant chaque personnage de face, de dos, de profil, de trois-quarts";
+  "Les dessins sont réalisés à la main, souvent avec un premier crayonné au crayon bleu", then "un tracé
+  définitif strict en ligne claire qui facilite l'animation et le coloriage"; "Le film ne contient aucun
+  élément modélisé en images de synthèse", "uniquement des dessins plats agencés par couches"; the
+  décors, drawn in line, "puis mis en couleur par les coloristes, parfois à la main"; "Les décors complexes
+  (comme les forêts) sont réalisés à l'aide d'une série d'éléments dessinés individuellement"; "s'inspire
+  alors des tableaux du Douanier Rousseau pour concevoir l'univers visuel du film", and "de l'art égyptien
+  antique pour l'apparence des personnages"; animated at "Exist Studio, situé à Budapest en Hongrie, et
+  Rija Studio, basé à Riga en Lettonie"; "Le tournage informatique du film a lieu dans deux studios"
+  (Angoulême and Brussels).
+- **Kirikou and the Sorceress** (Wikipedia, <https://en.wikipedia.org/wiki/Kirikou_and_the_Sorceress>,
+  fetched December 30, 2026): "written and directed by Michel Ocelot"; "originally released on 9 December
+  1998"; "animated at Rija Films' studio in Latvia and Studio Exist in Hungary"; the voices "performed by a
+  cast of West African actors and schoolchildren and recorded in Dakar".
 
-**How the toy follows it.** Every mark is a brush stroke made in code, in a sign painter's order: a field
-laid in courses of a flat brush (the sky, the sea, the sand: `ground.wgsl`), then the figures limb by limb,
-each a stroke of colour with its dark side laid over it, a black contour round it and a dab of hot light on
-the shoulder (`brush.wgsl`, `figures.rs`). The flat brush's bristles each leave their own lane, its paint runs
-dry along a stroke, its edges are never straight. Under and over all of it is the cloth (`sack.wgsl`): a
-plain cotton weave, a seam where two sacks were sewn together, the creases of folding with the paint cracked
-off along them, the sun's fading toward the edges, and one sack's printed mark faint through the sky.
+**How the toy follows it.** Every shape is a flat drawing in layers, nothing modelled or shaded: the décor
+is drawn once and coloured by hand, each field one flat gouache colour with a drawn edge (the sky's and
+sea's bands, the flat sun, the clouds, the sand's shells: `ground.wgsl`), the palms built out of leaves drawn
+one by one, the darkest greens laid first and the lighter over them, after the Rousseau jungles
+(`shore.rs`); the people, the net, the canoe, the fish and the basins are cels over it, each part traced in
+one even clear line and coloured flat inside (`brush.rs`, `brush.wgsl`, `figures.rs`, `scene.rs`), the people
+in profile with the big white eye, redrawn twelve times a second on the shared clock. The film was shot by
+computer, so nothing is added over the picture: no grain, no gate, no glow (`film.wgsl`).
 
-**What is invented.** No poster of a beach seine is known to us; the composition is ours, in the posters'
-manner (big figures in front, a saturated sky). The sack's printed mark is a plain ring and bars, not any
-mill's. The posters are still pictures: here the poster's figures move, repainted twelve times a second, as
-if the painter painted every moment.
+**What is invented.** The film has no beach seine; the beach, its people and their wrappers are ours, drawn
+in its manner. The gouache's slight unevenness and the board's tooth are our reading of colour laid by hand.
+The players' bright wrappers and headwraps, and the pennant over your own hauler, are ours, so you can tell
+yourself from your friends.
 
 ## The sound
 
@@ -107,12 +95,37 @@ if the painter painted every moment.
   timing points and recurring beats but no strict metre"; "They don't necessarily use actual musical
   instruments all the time – it may be a log or the edge of a canoe."
 - Hill (above): "A man blows a whistle while they pull."
+- **The film's score** (the French Wikipédia above): "La bande originale du film emploie des instruments
+  comme la kora", and "Youssou N'Dour compose également la chanson du générique de fin".
+- **Kora** (Wikipedia, <https://en.wikipedia.org/wiki/Kora_(instrument)>, fetched December 30, 2026): "A
+  kora typically has 21 strings, which are played by plucking with the fingers"; "built from a gourd, cut
+  in half and covered with cow skin to make a resonator"; "Kora players have traditionally come from jali
+  families".
+- **Karplus–Strong string synthesis** (Wikipedia,
+  <https://en.wikipedia.org/wiki/Karplus%E2%80%93Strong_string_synthesis>, fetched December 30, 2026): "a
+  burst of white noise" fed into a delay line "L samples long", whose output an averaging filter feeds back;
+  Karplus and Strong, *Computer Music Journal*, 1983.
 
 **What the toy plays** (`sound.rs`): a caller's three-note phrase on each call and the crew's answer on
 each pull, sung on vocables by formant voices (a glottal buzz through three vowel resonances); a stick
 knocked on a canoe's edge on the pull; a whistle trilled on every other pull; the rope's creak and a grunt
 on your pull, a friend's own "hey" on theirs (each seat its own pitch and vowel); the surf; fish splashing
-over the float line; metal basins struck as the catch fills them; the beach's cheer as the bag comes up.
+over the float line; metal basins struck as the catch fills them; the beach's cheer as the bag comes up; and the film's kora
+(`kora.rs`): a run up when a friend takes a rope, down when one goes, a note climbing for every basin
+filled, a flourish as the bag comes up the sand.
 Attested: that the hauling is sung, that the singing steadies the tempo and the co-ordination, the canoe's
 edge as a drum, the whistle. Drawn: the melodies, the vocables, the voices' timbre, and the strict
-two-second cycle (the real songs keep "no strict metre"; a game needs one).
+two-second cycle (the real songs keep "no strict metre"; a game needs one). The kora is the film's
+instrument, not the Anlo beach's; its strings are made as Karplus and Strong made a plucked string in 1983
+(a burst of noise round a delay line that averages its neighbours), with a soft body resonance under them;
+its notes are ours.
+
+## Playing together
+
+Up to four haul: seat 0 the left line's front place, seat 1 the right's, seats 2 and 3 the places behind
+them; the crew pull the rest, and alone the crew hold every place but yours. Each player wears their seat's
+colour (vermilion, cobalt, saffron, leaf green) on every phone; your own hauler has a pennant of it over his
+head. The keeper's phone runs the haul on a shared clock and sends it, with who holds each rope and every
+pull's mark, so both phones show the same drawing at once (`play.rs`, `tests/together.rs`). A friend who
+comes runs in from the side and takes the rope from the crewman, to a run up the kora; one who goes lets go,
+waves and walks off, to a run down, and the crewman takes the rope again: nothing is lost, the net hauls on.
