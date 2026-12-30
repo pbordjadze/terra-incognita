@@ -11,7 +11,8 @@
 // and printed by hand, so an edge is never quite where the cut was. Each print is a new sheet of mulberry
 // paper with its own long fibres.
 // u.center: the board's middle (px); u.scale: one square (px). p0: angle, print number, register x, y (px).
-// p1: pixels a point, 1 for Reduce Motion (every print the same), the lamp on White's seat, on Black's.
+// p1: pixels a point, 1 for Reduce Motion (every print the same), two unused. The table's wood is the same
+// on every turn: whose turn it is is the small lamp over the mover's seat, cut on the sheet (print.rs).
 
 fn rot2(v: vec2<f32>, a: f32) -> vec2<f32> {
   let c = cos(a);
@@ -70,21 +71,9 @@ fn block(b: vec2<f32>, px_sq: f32) -> f32 {
   let y = b.y + 0.12 * sin(b.x * 0.7 + plank * 2.3) + 0.08 * noise2(vec2<f32>(b.x * 0.5, b.y * 2.0))
         + knot * sign(kd.y + 0.0001);
   let g = fract(y / 0.15);
-  // the lamp over the table lights the end of the side to move (p1.z White's, p1.w Black's): there the
-  // gouge cleared the grain wide, so that end prints mostly paper, its grain a few dark streaks
-  // (a pool round the mover's seat, not the whole end: the cutter widens the grain's cuts toward its
-  // middle, so its edge is a run of lines growing thinner, as a lamp's light is cut in wood or lino)
-  let long = max(u.size.x, u.size.y);
-  let margin = max((long - 8.0 * u.scale) * 0.5 / max(u.scale, 1.0), 0.5);
-  let seat = 4.0 + margin * 0.55;
-  let rad = vec2<f32>(6.5, max(margin * 0.95, 2.0));
-  let near_w = 1.0 - smoothstep(0.55, 1.05, length((b - vec2<f32>(0.0, seat)) / rad));
-  let near_b = 1.0 - smoothstep(0.55, 1.05, length((b + vec2<f32>(0.0, seat)) / rad));
-  let pool = max(u.p1.z * near_w, u.p1.w * near_b);
   let row = floor(y / 0.15);
-  let thick0 = 0.06 + 0.32 * noise2(vec2<f32>(b.x * 1.3, row * 0.77));
-  let thick = mix(thick0, 0.7 + 0.22 * noise2(vec2<f32>(b.x * 0.9, row * 1.31 + 2.0)), pool);
-  let lifted = mix(smoothstep(0.35, 0.55, noise2(vec2<f32>(b.x * 2.2, row * 1.9 + 4.0))), 1.0, pool);
+  let thick = 0.06 + 0.32 * noise2(vec2<f32>(b.x * 1.3, row * 0.77));
+  let lifted = smoothstep(0.35, 0.55, noise2(vec2<f32>(b.x * 2.2, row * 1.9 + 4.0)));
   let grain = (1.0 - smoothstep(thick, thick + 0.05, abs(g - 0.5) * 2.0)) * lifted;
   // the planks' joints, cut wide
   let joint = 1.0 - smoothstep(0.02, 0.035, abs(fract(b.y / 1.7 + 0.37) - 0.5) * 1.7);

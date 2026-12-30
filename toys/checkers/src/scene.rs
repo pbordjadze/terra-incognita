@@ -5,7 +5,7 @@ use crate::game::board::Side;
 use crate::game::Position;
 use crate::layout::Layout;
 use crate::print::{Cutter, Face};
-use crate::table::{Table, Who};
+use crate::table::Table;
 
 fn face(side: Side) -> Face {
     match side {
@@ -29,6 +29,7 @@ pub fn cut(tb: &Table, c: &mut Cutter, t: f64) {
     let shown = tb.showing.as_ref();
     let pos: Position = shown.map(|s| s.before).unwrap_or(tb.game.pos);
     piles(tb, c, t);
+    crate::seated::lamps(tb, c, t);
     bottles(tb, c, t);
     movable(tb, c, &pos);
     aimed(tb, c, t);
@@ -260,18 +261,15 @@ fn movable(tb: &Table, c: &mut Cutter, pos: &Position) {
     }
 }
 
-/// The toy's soda bottles beside its player, one to three: a tap stands one more on the table (his hand
-/// bringing it from beside him), or takes two off back to one.
+/// The toy's soda bottles beside its player, one to three (at one end only: the toy's, the top's while it
+/// plays both): a tap stands one more on the table (coming from beside him), or takes two off back to one.
 fn bottles(tb: &Table, c: &mut Cutter, t: f64) {
     let lay = c.lay;
     let n = tb.strength.index() + 1;
     let was = tb.bottles_was;
     let f = ((t - tb.bottles_t) / 0.4).clamp(0.0, 1.0);
     let e = f * f * (3.0 - 2.0 * f);
-    for side in [Side::White, Side::Black] {
-        if tb.who[side.index()] != Who::Toy {
-            continue;
-        }
+    if let Some(side) = tb.bottle_side() {
         let up = flip(&lay, side);
         for k in 0..3 {
             let (now, before) = (k < n, k < was);

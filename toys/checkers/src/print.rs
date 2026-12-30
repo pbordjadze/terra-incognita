@@ -98,9 +98,9 @@ impl Cutter<'_> {
         let top = [c[0] - up, c[1] - up * 1.3];
         if stack >= 2 {
             // a king: two caps stacked, seen a little from the side, so the stack stands tall: the lower
-            // cap's fluted skirt below the upper, and the ridge where the two crimps meet
+            // cap's fluted side a deep band below the upper, the upper's own rim cut clear of it
             let r = CAP * grow;
-            let rise = [-0.07, -0.3];
+            let rise = [-0.05, -0.38];
             let low = [top[0] - rise[0] * 0.5, top[1] - rise[1] * 0.5];
             let high = [top[0] + rise[0] * 0.5, top[1] + rise[1] * 0.5];
             self.line(low, high, r + 0.1, CUT);
@@ -108,39 +108,29 @@ impl Cutter<'_> {
             if face == Face::Down {
                 self.line(low, high, r * 0.86, CUT);
             }
-            // the skirt's flutes, cut (or left standing on a white cap) down its side
+            // the lower cap's flutes down its side: cut (or left standing on a white cap)
             let mut h = Hand::new(seed ^ 0x5151);
             let what = if face == Face::Up { CUT } else { INK };
-            for k in 0..9 {
-                let a = std::f64::consts::PI * (0.12 + 0.76 * k as f64 / 8.0);
+            for k in 0..8 {
+                let a = std::f64::consts::PI * (0.12 + 0.76 * k as f64 / 7.0);
                 let (sn, co) = a.sin_cos();
-                let p = [low[0] + co * r * 0.93, low[1] + sn * r * 0.93];
-                let l = 0.12 + 0.03 * h.signed() as f64;
-                self.line(p, [p[0] + rise[0] * l, p[1] + rise[1] * l], 0.012, what);
+                let p = [low[0] + co * r * 0.9, low[1] + sn * r * 0.9];
+                let l = 0.5 + 0.06 * h.signed() as f64;
+                self.line(p, [p[0] + rise[0] * l, p[1] + rise[1] * l], 0.013, what);
             }
-            // the ridge between the two caps: a cut curve across the stack's side
-            let mid = [(low[0] + high[0]) * 0.5, (low[1] + high[1]) * 0.5];
-            for k in 0..6 {
-                let a0 = std::f64::consts::PI * (0.1 + 0.8 * k as f64 / 6.0);
-                let a1 = std::f64::consts::PI * (0.1 + 0.8 * (k + 1) as f64 / 6.0);
-                self.line(
-                    [mid[0] + a0.cos() * r * 1.0, mid[1] + a0.sin() * r * 1.0],
-                    [mid[0] + a1.cos() * r * 1.0, mid[1] + a1.sin() * r * 1.0],
-                    0.025,
-                    CUT,
-                );
-            }
-            self.one(high, face, grow, seed);
+            // the upper cap on it, cleared round only a little: its rim a clear white line over the lower
+            self.one(high, face, grow, seed, 0.045);
             return;
         }
-        self.one(top, face, grow, seed);
+        self.one(top, face, grow, seed, 0.1);
     }
 
-    fn one(&mut self, c: [f64; 2], face: Face, grow: f64, seed: u64) {
+    /// One cap's face at `c`, cleared round by `clear` first.
+    fn one(&mut self, c: [f64; 2], face: Face, grow: f64, seed: u64, clear: f64) {
         let mut h = Hand::new(seed);
         let r = CAP * grow;
         // the cutter clears round each cap first, so it stands clear of the hatching
-        self.disc(c, r + 0.1 + 0.01 * h.signed() as f64, CUT);
+        self.disc(c, r + clear + 0.01 * h.signed() as f64, CUT);
         // the crown's 21 flutes round the rim
         let flutes = 21;
         let turn = h.signed() as f64 * 0.3;
@@ -298,5 +288,68 @@ impl Cutter<'_> {
             0.008,
             CUT,
         );
+    }
+
+    /// A filled oval at `c`, half-lengths `a` across and `b` along (board frame), cut in rows.
+    fn flat(&mut self, c: [f64; 2], a: f64, b: f64, what: [f32; 4]) {
+        let rows = ((b / 0.05).ceil() as usize).clamp(2, 8);
+        let r = b / rows as f64 * 1.2;
+        for k in 0..rows {
+            let y = -b + (k as f64 + 0.5) * 2.0 * b / rows as f64;
+            let w = (a * (1.0 - (y / b).powi(2)).max(0.0).sqrt() - r).max(0.0);
+            self.line([c[0] - w, c[1] + y], [c[0] + w, c[1] + y], r, what);
+        }
+    }
+
+    /// The lamp hanging over a seat at `c` (board frame), seen as its player is, from across the table
+    /// (`up` +1 White's, -1 Black's: higher things further toward that player's edge), `lit` 0 to 1. A cord
+    /// up to the sheet's edge, a cone of a shade left standing in ink; lit, its mouth and bulb cleared to the
+    /// paper and the light cut round it in short rays, as a cutter shows a lamp lit; out, the mouth inked.
+    pub fn lamp(&mut self, c: [f64; 2], up: f64, lit: f64, seed: u64) {
+        let mut h = Hand::new(seed);
+        let lit = lit.clamp(0.0, 1.0);
+        let at = |dv: f64| [c[0], c[1] + up * dv];
+        let edge = 4.0 + self.lay.margin() + 0.3;
+        // the cord, cleared out of the table's ink
+        self.line(at(0.2), [c[0], up * edge], 0.035, CUT);
+        let bulb = at(-0.2);
+        if lit > 0.02 {
+            // lit: its light cleared round the bulb, and short rays cut round that, longest toward the table
+            self.disc(bulb, 0.3 + 0.26 * lit, CUT);
+            let n = 11;
+            for k in 0..n {
+                let a = std::f64::consts::PI * (0.05 + 0.9 * k as f64 / (n - 1) as f64);
+                let (sn, co) = a.sin_cos();
+                let d = [co, -up * sn];
+                let r0 = 0.7 + 0.03 * h.signed() as f64;
+                let l = (0.3 + 0.25 * sn + 0.04 * h.signed() as f64) * lit;
+                self.line(
+                    [bulb[0] + d[0] * r0, bulb[1] + d[1] * r0],
+                    [bulb[0] + d[0] * (r0 + l), bulb[1] + d[1] * (r0 + l)],
+                    0.045,
+                    CUT,
+                );
+            }
+        }
+        // the shade: a cone from its narrow top to its wide mouth, in rows, outlined by the gouge
+        let mouth = at(-0.12);
+        for (grow, what) in [(0.05, CUT), (0.0, INK)] {
+            for k in 0..6 {
+                let f = k as f64 / 5.0;
+                let w = 0.1 + 0.27 * f;
+                let v = 0.24 - 0.34 * f;
+                self.line(
+                    [c[0] - w, c[1] + up * v],
+                    [c[0] + w, c[1] + up * v],
+                    0.05 + grow,
+                    what,
+                );
+            }
+            self.flat(mouth, 0.41 + grow, 0.11 + grow, what);
+        }
+        // the mouth's inside: cleared, the bulb's light, when lit
+        if lit > 0.02 {
+            self.flat(mouth, 0.34 * lit.sqrt(), 0.07, CUT);
+        }
     }
 }

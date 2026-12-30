@@ -7,8 +7,8 @@
 //! His arms are a real arm's length (a man's reach is about his shoulders' width twice over): a two-bone
 //! arm from the shoulder to the wrist, bent at an elbow that rests out and back, worked out in three
 //! dimensions (across, along the table, up) and seen from above and in front, so an upper arm hanging down
-//! is short in the picture. A cap past his reach brings him up out of his chair, leaning in over the board:
-//! his shoulders come forward and down and his head bows. The non-reaching hand props him on the table.
+//! is short in the picture. He never leaves his chair: his hands come no further than the board's frame at
+//! his edge, where one points at the cap it sends (its forefinger out, the others curled).
 //!
 //! All in the board's frame of White's player (who sits past row 7, `v` > 4); Black's is the same turned half
 //! round (`up` -1: every point negated).
@@ -24,21 +24,23 @@ const FORE: f64 = 2.5;
 const HAND: f64 = 1.15;
 /// How far up the picture a thing a square higher is seen (the view from above and in front).
 const TILT: f64 = 0.45;
+/// The board's frame at his edge (squares from its middle): nothing of his arm but the hand comes nearer.
+const NEAR: f64 = 4.15;
 
 /// Where a seated player is and what his hands are doing (the board's frame, White's way up).
 #[derive(Clone, Copy, Debug)]
 pub struct Pose {
-    /// The middle of his shoulders in the picture as he sits back (before leaning in).
+    /// The middle of his shoulders in the picture.
     pub at: [f64; 2],
     pub scale: f64,
     /// Where each hand's fingertips are on the table (left, right).
     pub tips: [[f64; 2]; 2],
     /// How high each hand is lifted (0 resting on the table, 1 carrying a cap).
     pub lift: [f64; 2],
-    /// His right hand turned on its side to shake (0 to 1); clasped: the other's hand is in it (the clasp
-    /// is cut on its own, over both).
-    pub shake: f64,
-    pub clasped: bool,
+    /// Whether each hand points (its forefinger out at a cap, the other fingers curled).
+    pub point: [bool; 2],
+    /// His right hand turned on its side and held out, a game lost (0 to 1).
+    pub offer: f64,
 }
 
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
@@ -59,31 +61,13 @@ fn proj(p: [f64; 3]) -> [f64; 2] {
 }
 
 /// A shoulder joint (`side` -1 left, +1 right) where it is: across, along the table, up.
-fn shoulder3(at: [f64; 2], s: f64, side: f64, lean: [f64; 2], bow: f64) -> [f64; 3] {
-    [
-        side * HALF * s + lean[0],
-        at[1] - TILT * HIGH * s + lean[1],
-        HIGH * s * (1.0 - 0.3 * bow),
-    ]
+fn shoulder3(at: [f64; 2], s: f64, side: f64) -> [f64; 3] {
+    [side * HALF * s, at[1] - TILT * HIGH * s, HIGH * s]
 }
 
 /// The middle of his shoulders, seen (for a reach aimed from it).
 pub fn shoulder(at: [f64; 2], s: f64, side: f64) -> [f64; 2] {
     [at[0] + side * HALF * s, at[1] - TILT * HIGH * s]
-}
-
-/// How far he must lean in (across, along) for that hand's fingertips to reach `tip`.
-fn need(at: [f64; 2], s: f64, side: f64, tip: [f64; 2], lift: f64) -> [f64; 2] {
-    let sh = shoulder3(at, s, side, [0.0, 0.0], 0.0);
-    let w = along(tip, hand_dir(sh, tip, s, side), -HAND * s);
-    let d = sub(w, [sh[0], sh[1]]);
-    let wrist_h = d[0].hypot(d[1]);
-    let u = unit(d);
-    let dz = sh[2] - wrist_z(s, lift);
-    let reach = (UPPER + FORE) * s * 0.8;
-    let most = (reach * reach - dz * dz).max(0.0).sqrt();
-    let l = (wrist_h - most).max(0.0);
-    [u[0] * l, u[1] * l]
 }
 
 /// Which way the hand points: from about where his elbow rests (out beside him) to the fingertips, so a
@@ -152,15 +136,26 @@ fn arm(sh: [f64; 3], tip: [f64; 2], lift: f64, s: f64, side: f64) -> Arm {
     let (el, w) = elbow(sh, [w0[0], w0[1], wrist_z(s, lift)], s, side);
     // the fingertips where the wrist could take them
     let short = ((w[0] - w0[0]).hypot(w[1] - w0[1])).min(2.0 * s);
+    // the elbow seen no nearer the board than his edge: a sleeve never lies over a square
+    let pe = proj(el);
+    let pe = [pe[0], pe[1].max(NEAR + 0.45 * s)];
     Arm {
         shoulder: proj(sh),
-        elbow: proj(el),
+        elbow: pe,
         wrist: proj(w),
         tip: along(tip, d, -short),
         back: el[1] > sh[1] - 0.6 * s,
         lift,
         side,
     }
+}
+
+/// Where a pose's elbows and wrists are seen (his frame), for the checks that keep him off the board.
+pub fn joints(pose: &Pose) -> [[f64; 2]; 4] {
+    let (at, s) = (pose.at, pose.scale);
+    let l = arm(shoulder3(at, s, -1.0), pose.tips[0], pose.lift[0], s, -1.0);
+    let r = arm(shoulder3(at, s, 1.0), pose.tips[1], pose.lift[1], s, 1.0);
+    [l.elbow, l.wrist, r.elbow, r.wrist]
 }
 
 /// The figure's frame: his own points (White's frame) onto the board's, for his side's `up`.
@@ -198,38 +193,12 @@ impl Cutter<'_> {
         let tn = Turn(up);
         let s = pose.scale;
         let at = pose.at;
-        // how far he leans in: as far as the hand that reaches furthest needs
-        let needs = [
-            need(at, s, -1.0, pose.tips[0], pose.lift[0]),
-            need(at, s, 1.0, pose.tips[1], pose.lift[1]),
-        ];
-        let mag = |v: [f64; 2]| v[0].hypot(v[1]);
-        let far = usize::from(mag(needs[1]) > mag(needs[0]));
-        let lean = needs[far];
-        let bow = (mag(lean) / (2.4 * s)).min(1.0);
-        // the other hand props him, coming forward with him
-        let mut tips = pose.tips;
-        let other = 1 - far;
-        let prop = sub(lean, needs[other]);
-        tips[other] = along(tips[other], [prop[0], prop[1]], 0.55);
-        let shl = proj(shoulder3(at, s, -1.0, lean, bow));
-        let shr = proj(shoulder3(at, s, 1.0, lean, bow));
+        let shl = proj(shoulder3(at, s, -1.0));
+        let shr = proj(shoulder3(at, s, 1.0));
         let m = [(shl[0] + shr[0]) * 0.5, (shl[1] + shr[1]) * 0.5];
         let arms = [
-            arm(
-                shoulder3(at, s, -1.0, lean, bow),
-                tips[0],
-                pose.lift[0],
-                s,
-                -1.0,
-            ),
-            arm(
-                shoulder3(at, s, 1.0, lean, bow),
-                tips[1],
-                pose.lift[1],
-                s,
-                1.0,
-            ),
+            arm(shoulder3(at, s, -1.0), pose.tips[0], pose.lift[0], s, -1.0),
+            arm(shoulder3(at, s, 1.0), pose.tips[1], pose.lift[1], s, 1.0),
         ];
         // an upper arm back at his side is behind the coat; one reaching forward is in front of it
         for a in arms.iter().filter(|a| a.back) {
@@ -237,16 +206,14 @@ impl Cutter<'_> {
         }
         let mut h = Hand::new(seed);
         self.torso(tn, m, s, &mut h);
-        // the head bows as he leans: forward over his chest, his face going under the brim
-        let hc = [m[0] + lean[0] * 0.12, m[1] + (0.95 - 0.15 * bow) * s];
-        self.head(tn, hc, m, s, bow, &mut h);
+        let hc = [m[0], m[1] + 0.95 * s];
+        self.head(tn, hc, m, s, &mut h);
         for a in arms.iter().filter(|a| !a.back) {
             self.upper(tn, a, s);
         }
         for (i, a) in arms.iter().enumerate() {
-            let shake = if i == 1 { pose.shake } else { 0.0 };
-            let hand = !(i == 1 && pose.clasped);
-            self.fore(tn, a, s, shake, hand, seed + i as u64);
+            let offer = if i == 1 { pose.offer } else { 0.0 };
+            self.fore(tn, a, s, offer, pose.point[i], seed + i as u64);
         }
     }
 
@@ -338,8 +305,8 @@ impl Cutter<'_> {
     }
 
     /// The neck, the face (its features cut in a few strokes) and the hat over it.
-    fn head(&mut self, tn: Turn, hc: [f64; 2], m: [f64; 2], s: f64, bow: f64, h: &mut Hand) {
-        let tall = 0.7 * (1.0 - 0.2 * bow);
+    fn head(&mut self, tn: Turn, hc: [f64; 2], m: [f64; 2], s: f64, h: &mut Hand) {
+        let tall = 0.7;
         for (grow, what) in [(0.11, CUT), (0.0, INK)] {
             self.seg(
                 tn,
@@ -413,17 +380,15 @@ impl Cutter<'_> {
             0.02 * s,
             CUT,
         );
-        if bow < 0.6 {
-            for side in [-1.0, 1.0] {
-                let e = [hc[0] + side * 0.24 * s, y(0.14)];
-                self.seg(
-                    tn,
-                    [e[0] - 0.08 * s, e[1]],
-                    [e[0] + 0.08 * s, e[1] - 0.02 * s],
-                    0.022 * s,
-                    CUT,
-                );
-            }
+        for side in [-1.0, 1.0] {
+            let e = [hc[0] + side * 0.24 * s, y(0.14)];
+            self.seg(
+                tn,
+                [e[0] - 0.08 * s, e[1]],
+                [e[0] + 0.08 * s, e[1] - 0.02 * s],
+                0.022 * s,
+                CUT,
+            );
         }
         self.hat(tn, [hc[0], y(0.5)], s, h);
     }
@@ -507,8 +472,8 @@ impl Cutter<'_> {
     }
 
     /// The forearm from the elbow to the shirt's cuff, and the hand (flat on the table, or turned on its side
-    /// to shake).
-    fn fore(&mut self, tn: Turn, a: &Arm, s: f64, shake: f64, hand: bool, seed: u64) {
+    /// and held out, a game lost).
+    fn fore(&mut self, tn: Turn, a: &Arm, s: f64, offer: f64, point: bool, seed: u64) {
         let (pe, pw, tip, lift, side) = (a.elbow, a.wrist, a.tip, a.lift, a.side);
         let fd = unit(sub(pw, pe));
         // the forearm's own edge cut only from past the elbow, so the sleeve bends there unbroken
@@ -535,19 +500,27 @@ impl Cutter<'_> {
             0.08 * s,
             CUT,
         );
-        if hand {
-            let grow = 1.0 + 0.1 * lift;
-            if shake > 0.5 {
-                self.offered(tn, pw, tip, s * grow, side);
-            } else {
-                self.hand(tn, pw, tip, s * grow, side, seed);
-            }
+        let grow = 1.0 + 0.1 * lift;
+        if offer > 0.5 {
+            self.offered(tn, pw, tip, s * grow, side);
+        } else {
+            self.hand(tn, pw, tip, s * grow, side, point, seed);
         }
     }
 
-    /// A hand flat on the table or a cap, its back seen: the palm, four fingers with the gaps between them
-    /// cut, the thumb toward his middle, the knuckles nicked.
-    fn hand(&mut self, tn: Turn, wrist: [f64; 2], tip: [f64; 2], s: f64, side: f64, seed: u64) {
+    /// A hand flat on the table, its back seen: the palm, four fingers with the gaps between them cut, the
+    /// thumb toward his middle, the knuckles nicked; pointing, the forefinger out and the others curled under.
+    #[allow(clippy::too_many_arguments)] // a hand's place, size, side, gesture and cuts: one call, read whole
+    fn hand(
+        &mut self,
+        tn: Turn,
+        wrist: [f64; 2],
+        tip: [f64; 2],
+        s: f64,
+        side: f64,
+        point: bool,
+        seed: u64,
+    ) {
         let d = unit(sub(tip, wrist));
         let mut n = [-d[1], d[0]];
         // n toward his middle (the thumb's side)
@@ -571,6 +544,12 @@ impl Cutter<'_> {
             let off = (k as f64 - 1.5) * 0.15 * s;
             let base = along(along(pc, d, 0.2 * s), n, off);
             let l = (0.5 - 0.1 * (k as f64 - 1.2).abs() + 0.03 * h.signed() as f64) * s;
+            // the forefinger is the one nearest the thumb
+            let l = match (point, k) {
+                (false, _) => l,
+                (true, 3) => 0.62 * s,
+                (true, _) => 0.16 * s,
+            };
             self.seg(tn, base, along(base, d, l), 0.1 * s, CUT);
             self.seg(tn, base, along(base, d, l), 0.075 * s, INK);
         }
@@ -590,7 +569,7 @@ impl Cutter<'_> {
         );
     }
 
-    /// A hand held out to shake: on its side, the fingers together, the thumb up.
+    /// A hand held out, a game lost: on its side, the fingers together, the thumb up.
     fn offered(&mut self, tn: Turn, wrist: [f64; 2], tip: [f64; 2], s: f64, side: f64) {
         let d = unit(sub(tip, wrist));
         let mut n = [-d[1], d[0]];
@@ -620,33 +599,5 @@ impl Cutter<'_> {
         let t1 = along(along(pc, n, 0.2 * s), d, 0.3 * s);
         self.seg(tn, t0, t1, 0.12 * s, CUT);
         self.seg(tn, t0, t1, 0.08 * s, INK);
-    }
-
-    /// Two right hands clasped at `c` (the board's frame), the arms coming from either end: the grip, each
-    /// one's fingers round the other's hand, the two thumbs crossed over it.
-    pub fn clasp(&mut self, c: [f64; 2], s: f64) {
-        let tn = Turn(1.0);
-        for (grow, what) in [(0.11, CUT), (0.0, INK)] {
-            self.oval(tn, c, [0.0, 1.0], 0.62 * s + grow, 0.4 * s + grow, what);
-        }
-        for side in [-1.0, 1.0] {
-            // the fingers wrapped round the far side of the other's hand: the gaps between them cut
-            for k in 0..3 {
-                let y = c[1] + side * (0.05 + 0.13 * k as f64) * s;
-                let x = c[0] + side * 0.4 * s;
-                self.seg(
-                    tn,
-                    [x, y],
-                    [x - side * 0.17 * s, y + side * 0.02 * s],
-                    0.022 * s,
-                    CUT,
-                );
-            }
-            // the thumbs: over the top, each from its own hand's side
-            let t0 = [c[0] - side * 0.12 * s, c[1] + side * 0.42 * s];
-            let t1 = [c[0] + side * 0.1 * s, c[1] + side * 0.02 * s];
-            self.seg(tn, t0, t1, 0.12 * s, CUT);
-            self.seg(tn, t0, t1, 0.08 * s, INK);
-        }
     }
 }

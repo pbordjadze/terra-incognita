@@ -130,29 +130,29 @@ As built, the long way:
   moving part is cut again for each print (`print.rs`, `scene.rs`) into a sheet that says, for each pixel,
   cleared, standing or lined: the caps (each cleared round first, so it stands clear of the hatching; Black's
   face up, inked, its 21 flutes and a star cut in; White's face down, cleared to the cork inside a standing
-  rim), a crowned cap's second cap below it, a held cap's hatched shadow, the soda bottles (cut out white
+  rim), a king as two caps stacked tall (the lower cap's fluted side a deep band under the upper, whose
+  rim is cut clear of it), a held cap's hatched shadow, the soda bottles (cut out white
   from the black table, as a cutter shows a thing in light), the taken caps' piles, a person's marks (a
   movable cap's square cleared, a ring where a lifted cap may land, two cuts across a cap a half-made jump
   has taken).
-- **Whose turn, and who plays.** A lamp hangs over the table and lights a pool round the seat of the side to
-  move: there the grain is cut wide, thinning toward the pool's edge in a run of narrower cuts, as a cutter
-  shows light by clearing more of the block; it fades across from one seat to the other as each move lands
-  (0.8 s). At a game's end the winner's seat stays lit, the loser's goes dark, the winner's caps hop and his
-  taken caps beside him are squared into rows, one by one, to be counted. The toy plays a side as a man at
-  that end, seen from high across the table as Woodruff cut the people of Atlanta: a figure left standing in
-  ink, its forms parted by the white line the gouge cuts round each (sleeve from coat, face from collar,
-  brim from face), its features a few cut strokes; a coat with its lapels, a white shirt and tie, a felt
-  hat's brim and pinched crown. His arms are a real arm's length (worked out as a two-bone arm in three
-  dimensions and seen from above and in front); at rest his forearms are folded on the table; he reaches
-  with the hand on the cap's side, his fingers at the cap's back edge, and slides it; for a cap past his
-  reach he gets up and leans in over the board, the other hand propping him. His soda bottles stand at his
-  right, one to three: a tap stands one more on the table from beside him, or takes two off. A person who
-  takes his side sends him off the sheet; when the side is left alone he sits back down. Once the winner's
-  caps are counted the two players lean across and shake hands over the board's middle, the two right
-  hands clasped, pumped and held while the counted caps stand beside the winner (a person's opponent offers
-  his hand): the end of a game as a thing done at the table, not a sign. (The handshake is the toy's, the
-  courtesy every club game begins and ends with; not from a source.) While his hand goes for a cap, the
-  square it will land on is ringed, as a lifted cap's landings are for a person.
+- **Whose turn, and who plays.** A small lamp hangs on its cord over each seat, beside the player's head:
+  over the side to move it is lit (its light cleared round the bulb and cut in short rays, as a cutter shows
+  a lamp lit), over the other it is out, the shade inked; and the mover's hands are raised off the table
+  while his arms rest folded across the board's edge. The table's wood is the same on every turn. At a
+  game's end the winner's lamp stays lit and the loser's goes out, the winner's caps hop and his taken caps
+  beside him are squared into rows, one by one, to be counted; then the loser holds out his right hand at
+  his edge, on its side, conceding. The toy plays a side as a man at that end, seen from high across the
+  table as Woodruff cut the people of Atlanta: a figure left standing in ink, its forms parted by the white
+  line the gouge cuts round each (sleeve from coat, face from collar, brim from face), its features a few
+  cut strokes; a coat with its lapels, a white shirt and tie, a felt hat's brim and pinched crown. His arms
+  are a real arm's length (worked out as a two-bone arm in three dimensions and seen from above and in
+  front), and he never leaves his chair: his hands come no further than the board's frame at his edge, so
+  nothing of him covers a cap. He taps the frame with the hand on the cap's side, his forefinger pointing
+  at the cap, and it slides itself where he points (his finger following it along the edge); then the hand
+  goes back. His soda bottles stand at his right, one to three, at the toy's end only (the top's while it
+  plays both sides): a tap stands one more on the table from beside him, or takes two off. A person who
+  takes his side sends him off the sheet; when the side is left alone he sits back down. While he points at
+  a cap, the square it will land on is ringed, as a lifted cap's landings are for a person.
 - **The printing.** Twelve prints a second (four with Reduce Motion), each pulled anew: the block laid a
   little differently on the paper (the register, up to about a point and a half), the edges never quite where
   the cut was (hand burnishing), a brayer's faint bands and starved specks (salt), on a new sheet of cream

@@ -1,9 +1,10 @@
-//! Who sits at each end of the table, and whose turn it is: the lamp over the table lights the end of the
-//! side to move (the press cuts the grain there wide, so that end prints mostly paper), and at a game's end
-//! the winner's end stays lit and the loser's goes dark. The toy's player sits at each end the toy plays,
-//! reaching out with the hand on his cap's side to take and carry it, leaning in for a far one; a person
-//! taking his side sends him off. A game over, once the winner's caps are counted, the players lean across
-//! and shake hands over the board's middle.
+//! Who sits at each end of the table, and whose turn it is: a small lamp hangs over each seat, lit over the
+//! side to move (and the mover's hands raised off the table), and at a game's end the winner's stays lit and
+//! the loser's goes out. The toy's player sits at each end the toy plays and never leaves his chair: his
+//! hands stay at his edge of the board. He taps the board's frame with the hand on his cap's side, pointing
+//! at the cap, and it slides itself where he points, so no arm or body ever covers a cap. A person taking
+//! his side sends him off. A game over, once the winner's caps are counted out beside him, the loser holds
+//! out his hand at his edge.
 
 use crate::figure::{self, Pose};
 use crate::game::board::Side;
@@ -11,6 +12,12 @@ use crate::game::End;
 use crate::layout::Layout;
 use crate::print::Cutter;
 use crate::table::{Table, Who, REACH};
+
+/// How far out his fingertips come (squares from the board's middle): onto the frame at his edge, never
+/// over a square.
+pub const EDGE: f64 = 4.14;
+/// How high the mover's hands are raised off the table while it is his turn.
+const RAISED: f64 = 0.45;
 
 fn ease(f: f64) -> f64 {
     let f = f.clamp(0.0, 1.0);
@@ -38,7 +45,7 @@ pub fn lights(tb: &Table, t: f64) -> [f32; 2] {
         .as_ref()
         .map(|s| s.side)
         .unwrap_or(tb.game.pos.to_move);
-    let f = ease((t - tb.turn_began()) / 0.8) as f32;
+    let f = ease((t - tb.turn_began()) / 0.3) as f32;
     // the first turn of a game: nothing was lit before
     let before = if tb.game.played.is_empty() && tb.showing.is_none() {
         0.0
@@ -75,19 +82,55 @@ fn mine(side: Side, p: [f64; 2]) -> [f64; 2] {
     }
 }
 
-/// Where his fingertips go to push a cap at `p` (his frame): its back edge, seen from his shoulder.
-fn behind(lay: &Layout, p: [f64; 2], side: f64) -> [f64; 2] {
+/// Where his fingertips go to point at a cap at `p` (his frame): on the frame at his edge, on the line from
+/// that hand's shoulder to the cap.
+fn pointing(lay: &Layout, p: [f64; 2], side: f64) -> [f64; 2] {
     let (at, s) = seat(lay);
     let sh = figure::shoulder(at, s, side);
-    let d = [sh[0] - p[0], sh[1] - p[1]];
-    let l = d[0].hypot(d[1]).max(1e-6);
-    let k = crate::print::CAP * 0.9;
-    [p[0] + d[0] / l * k, p[1] + d[1] / l * k]
+    let d = [p[0] - sh[0], p[1] - sh[1]];
+    let k = if d[1] < -1e-6 {
+        ((EDGE - sh[1]) / d[1]).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    [(sh[0] + d[0] * k).clamp(-3.9, 3.9), EDGE]
 }
 
-/// Where his reaching hand is and how high: resting, hovering while he thinks, reaching for the cap he chose,
-/// carrying it, or going back.
-fn reach(tb: &Table, side: Side, lay: &Layout, t: f64) -> ([f64; 2], f64, bool) {
+/// A hand held up over the table's edge before him (`hand` -1 left, +1 right), on his turn.
+fn hover(lay: &Layout, r: [f64; 2], hand: f64) -> [f64; 2] {
+    let s = seat(lay).1;
+    [hand * 1.4 * s, (r[1] - 0.7 * s).max(EDGE + 0.1)]
+}
+
+/// The side whose turn it is now (while its move is shown too), none once the game is over.
+fn mover(tb: &Table) -> Option<Side> {
+    if tb.game.end.is_some() {
+        return None;
+    }
+    Some(
+        tb.showing
+            .as_ref()
+            .map(|s| s.side)
+            .unwrap_or(tb.game.pos.to_move),
+    )
+}
+
+/// How far his hands are raised (0 resting, 1 up): up through his turn, back down as it passes.
+fn raised(tb: &Table, side: Side, t: f64) -> f64 {
+    let f = ease((t - tb.turn_began()) / 0.3);
+    if mover(tb) == Some(side) {
+        f
+    } else if tb.game.end.is_none() && !tb.game.played.is_empty() && tb.game.pos.to_move != side {
+        1.0 - f
+    } else {
+        0.0
+    }
+}
+
+/// Where his pointing hand is and how high: raised while he thinks, going to the frame toward the cap he
+/// chose, tapping it on its way and pointing it there, then back; at a game's end, offered if he lost.
+/// Also which hand (true: the left) and whether it points.
+fn reach(tb: &Table, side: Side, lay: &Layout, t: f64) -> ([f64; 2], f64, bool, bool) {
     let (l, r) = rest(lay);
     // the hand on the side of the cap he moves (or moved, or will)
     let cap = tb
@@ -97,12 +140,12 @@ fn reach(tb: &Table, side: Side, lay: &Layout, t: f64) -> ([f64; 2], f64, bool) 
         .map(|sh| sh.mv)
         .or(tb.pending)
         .or(tb.game.played.last().copied());
-    // (at a game's end, the right hand, to shake on it)
+    // (at a game's end, the right hand, to offer it)
     let left = tb.game.end.is_none()
         && cap.is_some_and(|m| mine(side, Layout::square_b(m.from()))[0] < 0.0);
     let r = if left { l } else { r };
-    let (hand, lift) = reach_with(tb, side, lay, t, r, if left { -1.0 } else { 1.0 });
-    (hand, lift, left)
+    let (hand, lift, point) = reach_with(tb, side, lay, t, r, if left { -1.0 } else { 1.0 });
+    (hand, lift, left, point)
 }
 
 fn reach_with(
@@ -112,89 +155,81 @@ fn reach_with(
     t: f64,
     r: [f64; 2],
     hand: f64,
-) -> ([f64; 2], f64) {
-    let (_, s) = seat(lay);
-    let behind = |p: [f64; 2]| behind(lay, p, hand);
-    let hover = [hand * 1.4 * s, (r[1] - 0.7 * s).max(4.1)];
+) -> ([f64; 2], f64, bool) {
+    let point = |p: [f64; 2]| pointing(lay, mine(side, p), hand);
+    let up = hover(lay, r, hand);
     if let Some(sh) = tb.showing.as_ref().filter(|sh| sh.side == side) {
-        let (p, lift) = sh.cap_at(t);
-        // after the cap lands, the hand stays on it until the move is done
         let p = if t >= sh.landed() {
             Layout::square_b(sh.mv.to())
         } else {
-            p
+            sh.cap_at(t).0
         };
-        return (behind(mine(side, p)), 0.4 + 0.6 * lift);
+        // the tap that sends it: down on the frame, then lifted a little, pointing it on its way
+        let tap = ease((t - sh.t0) / 0.18);
+        return (point(p), 0.1 + 0.3 * tap, true);
     }
     if tb.game.end.is_some() {
-        return shake(tb, side, t, r, s);
+        let (p, lift) = conceding(tb, side, lay, t, r);
+        return (p, lift, false);
     }
-    let to_move = tb.game.pos.to_move == side;
-    if to_move {
-        if let Some(m) = tb.pending {
-            let f = ease((t - tb.pending_t) / REACH);
-            let at = behind(mine(side, Layout::square_b(m.from())));
-            return (lerp(hover, at, f), 0.3 + 0.2 * f);
-        }
+    if tb.game.pos.to_move == side {
         let f = ease((t - tb.turn_began()) / 0.3);
-        return (lerp(r, hover, f), 0.3 * f);
+        if let Some(m) = tb.pending {
+            let g = ease((t - tb.pending_t) / REACH);
+            let at = point(Layout::square_b(m.from()));
+            return (lerp(up, at, g), RAISED * (1.0 - g) + 0.1 * g, g > 0.3);
+        }
+        return (lerp(r, up, f), RAISED * f, false);
     }
-    // his move just done: the hand comes back from where it put the cap down
+    // his move just done: the hand comes back from the frame where it pointed
     if let Some(m) = tb.game.played.last() {
         let f = ease((t - tb.turn_began()) / 0.3);
         if f < 1.0 {
-            let from = behind(mine(side, Layout::square_b(m.to())));
-            return (lerp(from, r, f), 0.4 * (1.0 - f));
+            let from = point(Layout::square_b(m.to()));
+            return (lerp(from, r, f), 0.4 * (1.0 - f), f < 0.6);
         }
     }
-    (r, 0.0)
+    (r, 0.0, false)
 }
 
-/// Seconds after a game's end that the players reach across to shake hands on it (once the winner's caps
-/// are counted out), and how long the reach takes.
-pub const SHAKE: f64 = 2.7;
-const SHAKE_REACH: f64 = 0.6;
+/// Seconds after a game's end that the loser holds out his hand (once the winner's caps are counted out),
+/// and how long it takes.
+pub const CONCEDE: f64 = 2.7;
+const CONCEDE_REACH: f64 = 0.6;
 
-/// Where the two right hands clasp over the board (the board's frame) at `t`, pumped twice, then held.
-fn meet(tb: &Table, t: f64) -> [f64; 2] {
-    let held = (tb.ended_for(t) - SHAKE - SHAKE_REACH).max(0.0);
-    let pump = if held < 0.9 {
-        0.14 * (held * std::f64::consts::TAU / 0.45).sin()
-    } else {
-        0.0
-    };
-    [0.08, 0.13 + pump]
+/// Whether `side` lost the game (a draw: both offer).
+fn lost(tb: &Table, side: Side) -> bool {
+    match tb.game.end {
+        Some(End::Won(w)) => w != side,
+        Some(End::Drawn(_)) => true,
+        None => false,
+    }
 }
 
-/// How far out his hand is to shake (0 at rest, 1 there).
-fn shaking(tb: &Table, t: f64) -> f64 {
-    if tb.game.end.is_none() {
+/// How far out the loser's hand is (0 at rest, 1 held out).
+fn offering(tb: &Table, side: Side, t: f64) -> f64 {
+    if !lost(tb, side) {
         return 0.0;
     }
-    ease((tb.ended_for(t) - SHAKE) / SHAKE_REACH)
+    ease((tb.ended_for(t) - CONCEDE) / CONCEDE_REACH)
 }
 
-/// A game over: the right hand out across the board's middle, on its side, into the other player's.
-fn shake(tb: &Table, side: Side, t: f64, r: [f64; 2], s: f64) -> ([f64; 2], f64) {
-    let f = shaking(tb, t);
+/// A game over: the loser's right hand held out on its side at his edge, toward the winner.
+fn conceding(tb: &Table, side: Side, lay: &Layout, t: f64, r: [f64; 2]) -> ([f64; 2], f64) {
+    let f = offering(tb, side, t);
     if f <= 0.0 {
         return (r, 0.0);
     }
-    let m = mine(side, meet(tb, t));
-    // his fingertips past the middle of the grip, toward the other player
-    let tip = [m[0], m[1] - 0.3 * s];
-    (lerp(r, tip, f), 0.3 * f)
+    let s = seat(lay).1;
+    let out = [0.6 * s, EDGE + 0.05];
+    (lerp(r, out, f), 0.5 * f)
 }
 
-/// The toy's players, each at the end the toy plays (or getting up from it, or sitting back down), and
-/// their hands clasped over the board when a game is done and both are there.
-pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
-    let lay = c.lay;
-    let (at, s) = seat(&lay);
-    let mut there = 0;
-    let shake_f = shaking(tb, t);
-    let both = tb.who == [Who::Toy, Who::Toy] && t - tb.seat_t[0] > 0.7 && t - tb.seat_t[1] > 0.7;
-    let clasped = both && shake_f >= 0.98;
+/// The toy's players' poses, each at the end the toy plays (or getting up from it, or sitting back down),
+/// with each one's way up (+1 White's, -1 Black's) and side.
+pub fn poses(tb: &Table, lay: &Layout, t: f64) -> Vec<(Pose, f64, Side)> {
+    let (at, s) = seat(lay);
+    let mut out = Vec::new();
     for side in [Side::White, Side::Black] {
         let i = side.index();
         let since = t - tb.seat_t[i];
@@ -205,35 +240,67 @@ pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
         if here <= 0.0 {
             continue;
         }
-        there += 1;
-        let (l, r) = rest(&lay);
-        let (hand, lift, left_reaches) = if tb.who[i] == Who::Toy {
-            reach(tb, side, &lay, t)
+        let (l, r) = rest(lay);
+        let toy = tb.who[i] == Who::Toy;
+        let (hand, lift, left_reaches, points) = if toy {
+            reach(tb, side, lay, t)
         } else {
-            (r, 0.0, false)
+            (r, 0.0, false, false)
         };
+        // the other hand: raised on his turn too
+        let up = if toy { raised(tb, side, t) } else { 0.0 };
+        let (other, sign) = if left_reaches { (r, 1.0) } else { (l, -1.0) };
+        let other = lerp(other, hover(lay, other, sign), up);
         let away = (1.0 - here) * 4.0 * s;
         let (left, right, lifts) = if left_reaches {
-            (hand, r, [lift, 0.0])
+            (hand, other, [lift, RAISED * up])
         } else {
-            (l, hand, [0.0, lift])
+            (other, hand, [RAISED * up, lift])
         };
         let pose = Pose {
             at: [at[0], at[1] + away],
             scale: s,
             tips: [[left[0], left[1] + away], [right[0], right[1] + away]],
             lift: lifts,
-            shake: if tb.who[i] == Who::Toy { shake_f } else { 0.0 },
-            clasped,
+            point: [left_reaches && points, !left_reaches && points],
+            offer: if toy { offering(tb, side, t) } else { 0.0 },
         };
         let up = match side {
             Side::White => 1.0,
             Side::Black => -1.0,
         };
-        c.player(&pose, up, 500 + i as u64);
+        out.push((pose, up, side));
     }
-    if clasped && there == 2 {
-        c.clasp(meet(tb, t), s);
+    out
+}
+
+/// The toy's players, cut.
+pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
+    let lay = c.lay;
+    for (pose, up, side) in poses(tb, &lay, t) {
+        c.player(&pose, up, 500 + side.index() as u64);
+    }
+}
+
+/// Where each side's lamp hangs (the board's frame): over its seat, beside the player's head on his right,
+/// over his shoulder (clear of his bottles, his pile and the sheet's corners).
+pub fn lamp_at(lay: &Layout, side: Side) -> [f64; 2] {
+    let (at, s) = seat(lay);
+    let p = [2.0 * s, at[1] + 1.15 * s];
+    mine(side, p)
+}
+
+/// The two lamps, each lit as `lights` says.
+pub fn lamps(tb: &Table, c: &mut Cutter, t: f64) {
+    let lay = c.lay;
+    let lit = lights(tb, t);
+    for (side, up, lit) in [(Side::White, 1.0, lit[0]), (Side::Black, -1.0, lit[1])] {
+        c.lamp(
+            lamp_at(&lay, side),
+            up,
+            lit as f64,
+            60 + side.index() as u64,
+        );
     }
 }
 

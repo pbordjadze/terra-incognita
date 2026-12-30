@@ -547,6 +547,14 @@ impl Table {
         false
     }
 
+    /// The end the soda bottles stand at: the toy's (Black's, the top's, while it plays both), none when
+    /// people play both sides.
+    pub fn bottle_side(&self) -> Option<Side> {
+        [Side::Black, Side::White]
+            .into_iter()
+            .find(|s| self.who[s.index()] == Who::Toy)
+    }
+
     /// The bottles were tapped: one more, or back to one.
     pub fn bottles(&mut self) {
         self.bottles_was = self.strength.index() + 1;

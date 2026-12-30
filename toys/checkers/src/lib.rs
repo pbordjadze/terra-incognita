@@ -222,7 +222,6 @@ impl Toy for Checkers {
         let k = if self.still { 0.0 } else { 1.0 };
         let ppp = self.ppp;
         let c = self.lay.screen([0.0, 0.0]);
-        let lit = seated::lights(&self.table, self.t);
         let params = BackdropParams {
             time: self.t as f32,
             scale: (self.lay.sq * ppp) as f32,
@@ -234,8 +233,8 @@ impl Toy for Checkers {
                 (h(2.0) * 1.2 * ppp * k) as f32,
                 ppp as f32,
                 if self.still { 1.0 } else { 0.0 },
-                lit[0],
-                lit[1],
+                0.0,
+                0.0,
             ],
         };
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
@@ -296,10 +295,10 @@ impl Toy for Checkers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Pool checkers as Vine City in Atlanta plays it, with soda caps. The lamp lights whose turn it is.",
+            "Pool checkers as Vine City in Atlanta plays it, with soda caps. The lit lamp hangs over whose turn it is.",
             "Men step forward and jump either way; a jump must be taken, to its end. A man on the far row is crowned with a second cap; kings fly.",
             "Lift a cap at your end and you play that side against the man in the hat. Tap his soda bottles: the more bottles, the stronger he plays.",
-            "Each game ends with a handshake across the board. The rules are above: switch off Flying kings and Men jump back for straight checkers.",
+            "At the end the loser holds out his hand. The rules are above: switch off Flying kings and Men jump back for straight checkers.",
         ]))
     }
 

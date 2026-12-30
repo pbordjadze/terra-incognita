@@ -1,9 +1,8 @@
 //! A finger on the table: picking a cap up, carrying it, putting it down (or tapping it, then where it
 //! goes), taking a side over by touching its caps, the soda bottles. Points are the screen's.
 
-use crate::game::board::Side;
 use crate::layout::Layout;
-use crate::table::{Heard, Hold, Table, Who};
+use crate::table::{Heard, Hold, Table};
 use toy_kit::{Phase, PointerEvent};
 
 /// How far (squares) a finger moves before a touch is a carry rather than a tap.
@@ -34,11 +33,9 @@ impl Table {
 
     fn bottles_at(&self, lay: &Layout, p: [f64; 2]) -> bool {
         let b = lay.board(p);
-        [Side::White, Side::Black].iter().any(|&s| {
-            self.who[s.index()] == Who::Toy && {
-                let c = lay.bottles(s);
-                (b[0] - c[0]).abs() < 1.05 && (b[1] - c[1]).abs() < 1.0
-            }
+        self.bottle_side().is_some_and(|s| {
+            let c = lay.bottles(s);
+            (b[0] - c[0]).abs() < 1.05 && (b[1] - c[1]).abs() < 1.0
         })
     }
 

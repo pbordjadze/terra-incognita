@@ -200,3 +200,57 @@ fn the_lamp_lights_the_end_whose_turn_it_is() {
     }
     assert_eq!(crate::seated::lights(&tb, t + 1.0), [1.0, 0.0]);
 }
+
+#[test]
+fn the_bottles_stand_at_the_toys_end_only() {
+    let mut tb = Table::new(Rules::POOL);
+    // the toy plays both: at the top's end (Black's) only
+    assert_eq!(tb.bottle_side(), Some(Side::Black));
+    run(&mut tb, 0.0, 0.1);
+    // a person takes Black: the bottles go to the toy's end, White's
+    carry(&mut tb, 11, 15, 0.2);
+    assert_eq!(tb.bottle_side(), Some(Side::White));
+    // people at both ends: no bottles
+    tb.take(Side::White, 0.3);
+    assert_eq!(tb.bottle_side(), None);
+}
+
+#[test]
+fn the_toys_hands_never_come_over_the_board() {
+    // a phone, an iPad, a phone on its side
+    for size in [[390.0, 844.0], [1024.0, 1366.0], [844.0, 390.0]] {
+        hands_stay_at_the_edge(Layout::new(size));
+    }
+}
+
+fn hands_stay_at_the_edge(lay: Layout) {
+    let mut tb = Table::new(Rules::POOL);
+    let mut t = 0.0;
+    let mut games = 0;
+    let mut pointed = false;
+    // a whole game or so, frame by frame, the end and the loser's hand included
+    while t < 400.0 && games < 1 {
+        t += 1.0 / 30.0;
+        tb.update(t);
+        if tb.game.end.is_some() && tb.ended_for(t) > 5.0 {
+            games += 1;
+        }
+        for (pose, _, _) in crate::seated::poses(&tb, &lay, t) {
+            for tip in pose.tips {
+                assert!(
+                    tip[1] >= crate::seated::EDGE - 1e-9,
+                    "a fingertip at {tip:?} at t={t}"
+                );
+            }
+            // the sleeves: each elbow and wrist (a forearm's half width in) short of the frame
+            for j in crate::figure::joints(&pose) {
+                assert!(
+                    j[1] >= 4.15 + 0.4 * pose.scale - 1e-9,
+                    "an arm at {j:?} at t={t}"
+                );
+            }
+            pointed |= pose.point.iter().any(|&p| p);
+        }
+    }
+    assert!(games == 1 && pointed);
+}
