@@ -2,7 +2,7 @@
 //! of Napo, Ecuador, singing in pairs. She sings two phrases of each cycle and he the two between, each
 //! cued by the other, so close together that it sounds like one bird (Fortune et al. 2011; Mann, Dingess
 //! and Slater 2005). A tap sings your part; the bird sings the other, or a friend does on their own phone.
-//! The song ends when he stops coming in; each whole song, the next is longer and faster.
+//! The song ends when the male stops coming in; each whole song, the next is longer and faster.
 //!
 //! It is drawn as Viking Eggeling and Erna Niemeyer made *Symphonie Diagonale* (Berlin, 1924): black paper
 //! with shapes cut out of it and tin-foil cut-outs, photographed a frame at a time, white forms growing
@@ -180,8 +180,9 @@ impl Wrens {
         }
     }
 
-    /// Friends' phrases as they come in: the phrase they sang flashes where they sang it, in their part's
-    /// own form (her sail solid, his harp's strings), bright and wide, and is gone in under a second.
+    /// Taps with friends, theirs as they come in and mine as I tap: the phrase flashes where it was sung, on
+    /// every phone, in its part's own form (her sail solid, his harp's strings), white and wide, and is gone
+    /// in under a second.
     fn marks(&mut self, win: &Window) {
         let songs = [Some(&self.duet.song), self.duet.prev.as_ref()];
         let base = 1.6 * self.ppp;
@@ -194,14 +195,19 @@ impl Wrens {
                 continue;
             };
             let k = duet::nearest_k(&s.plan, m.part, m.a);
-            let fade = (1.0 - age / 0.7).powi(2);
+            // (full white at once, held a moment, then gone: a flash, not a ghost)
+            let fade = if age < 0.15 {
+                1.0
+            } else {
+                (1.0 - (age - 0.15) / 0.55).powi(2)
+            };
             let cut = sheet::Cut {
-                bright: fade,
-                r: base * (1.0 + 1.6 * fade),
+                bright: (1.4 * fade).min(1.0),
+                r: base * (1.4 + 2.2 * fade),
                 upto: f64::INFINITY,
                 double: false,
-                fill: 0.85 * fade,
-                grow: 1.0 + 0.35 * fade,
+                fill: fade,
+                grow: 1.0 + 0.6 * fade,
             };
             sheet::phrase(
                 &mut self.painter,

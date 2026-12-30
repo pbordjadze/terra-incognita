@@ -300,3 +300,5 @@ Maker's answer: taken, by eye after the round: the band comes in on a soft knee 
 
 Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
 
+
+2026-12-30 wrens: done after 3 rounds; r3 verdict yes; final fixes: a tap with friends now flashes its phrase white and wide in its part's own form (her solid sail, his striped harp) on every phone, the tapper's own too (the grey ring in the films is the check's finger mark, not the toy's); the switch now reads "The song ends when the male stops".

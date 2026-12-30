@@ -11,7 +11,7 @@ use toy_kit::together::{Line, News};
 pub const RULES: [&str; 3] = [
     "Take turns",
     "The bird follows your timing",
-    "The song ends when he stops",
+    "The song ends when the male stops",
 ];
 
 /// A phrase to sound (and a wren to sing it) this frame.
@@ -179,6 +179,19 @@ impl Duet {
             who: Who::Me,
         });
         line.send(Msg::Tap { n: plan.id, a }.text());
+        // with friends, the tap flashes here as it does on their phones, so both see the same mark
+        if line.with_friends() {
+            self.mark(t, plan.id, a, part);
+        }
+    }
+
+    /// A phrase's flash, kept to the newest few.
+    fn mark(&mut self, t: f64, n: u32, a: f64, part: Part) {
+        self.marks.retain(|k| t - k.t < 1.0 && k.t <= t);
+        if self.marks.len() >= MARKS {
+            self.marks.remove(0);
+        }
+        self.marks.push(Mark { t, n, a, part });
     }
 
     /// One frame at local time `t`.
@@ -276,16 +289,7 @@ impl Duet {
                         *h = t;
                     }
                     self.heard(m.from, n, a);
-                    self.marks.retain(|k| t - k.t < 1.0 && k.t <= t);
-                    if self.marks.len() >= MARKS {
-                        self.marks.remove(0);
-                    }
-                    self.marks.push(Mark {
-                        t,
-                        n,
-                        a,
-                        part: Part::of_seat(m.from),
-                    });
+                    self.mark(t, n, a, Part::of_seat(m.from));
                 }
                 Msg::World { .. } if Some(m.from) == lowest && !line.keeper() => {
                     self.world(msg, t);
