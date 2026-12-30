@@ -219,10 +219,12 @@ fn a_match_comes_back_from_its_throws() {
         .rounds
         .iter()
         .zip(&lines)
-        .map(|(r, ls)| Record {
-            seed: r.seed,
-            throws: ls.iter().map(|l| Throw::from_line(l, 2).unwrap()).collect(),
-            outcome: r.outcome,
+        .map(|(r, ls)| {
+            Record::of(
+                r.seed,
+                ls.iter().map(|l| Throw::from_line(l, 2).unwrap()).collect(),
+                r.outcome,
+            )
         })
         .collect();
     let again = Game::replay(2, rules, true, &rounds).expect("replays");
@@ -233,4 +235,47 @@ fn a_match_comes_back_from_its_throws() {
     if rounds[0].outcome != Some(Outcome::Drawn) {
         assert!(Game::replay(2, rules, true, &wrong).is_none());
     }
+}
+
+#[test]
+fn a_round_given_up_or_switched_midway_comes_back() {
+    let rules = Physics::default();
+    let mut g = Game::new(2, rules, true);
+    // seat 0 gives up before throwing; seat 1 throws and wins
+    let mut r = Round::new(2, 7, rules);
+    r.give_up(0);
+    r.throw(throw(1, 3.0, 0.0, 0.4));
+    r.run(LONGEST + 5.0);
+    assert_eq!(r.outcome, Some(Outcome::Won(1)));
+    g.finish(&r);
+    // both throw, then the canvas's sag and friction are switched off part way, and keeps off
+    let mut r = Round::new(2, 8, rules);
+    r.throw(throw(0, 4.0, 0.1, 0.5));
+    r.throw(throw(1, -3.0, -0.1, 0.45));
+    r.run(0.7);
+    r.set_rules(Physics {
+        sag: false,
+        friction: true,
+    });
+    r.run(0.4);
+    r.set_rules(Physics {
+        sag: false,
+        friction: false,
+    });
+    r.run(LONGEST + 5.0);
+    assert!(r.outcome.is_some());
+    assert_eq!(r.changes.len(), 2);
+    g.keeps = false;
+    g.finish(&r);
+    let after = Physics {
+        sag: false,
+        friction: false,
+    };
+    let again = Game::replay(2, after, false, &g.rounds).expect("replays");
+    assert_eq!(again.rounds, g.rounds);
+    assert_eq!(again.taken, g.taken);
+    // without the give-up the first round never ends as it did
+    let mut lost = g.rounds.clone();
+    lost[0].gave_up.clear();
+    assert!(Game::replay(2, after, false, &lost).is_none());
 }

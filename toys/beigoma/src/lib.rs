@@ -442,7 +442,7 @@ impl Toy for Beigoma {
             _ => return,
         }
         // the canvas under the tops now changes at once
-        t.round.canvas.rules = t.rules;
+        t.round.set_rules(t.rules);
         t.game.rules = t.rules;
     }
 }

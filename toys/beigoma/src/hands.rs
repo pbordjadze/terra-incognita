@@ -94,6 +94,11 @@ impl Finger {
         }
     }
 
+    /// When the finger last moved (or came down).
+    pub fn last_t(&self) -> f64 {
+        self.samples[(self.n + SAMPLES - 1) % SAMPLES].0
+    }
+
     pub fn moved(&mut self, t: f64, p: [f64; 2]) {
         self.samples[self.n % SAMPLES] = (t, p);
         self.n += 1;
@@ -201,7 +206,16 @@ impl Hand {
     }
 
     /// A finger came down in this seat at `p`.
+    /// A finger down in the seat: it holds the cord, unless one already does (a second finger resting
+    /// on the phone leaves the winding one alone; one still for two seconds is let go of).
     pub fn down(&mut self, id: u64, t: f64, p: [f64; 2]) {
+        if self
+            .finger
+            .as_ref()
+            .is_some_and(|f| f.id != id && t - f.last_t() < 2.0)
+        {
+            return;
+        }
         self.finger = Some(Finger::new(id, t, p));
         self.cord = Some(p);
         self.idle = 0.0;
@@ -227,7 +241,10 @@ impl Hand {
 
     /// The finger lifted: a flick inward throws (the throw, for `seat`, at the round's time `at`).
     pub fn up(&mut self, id: u64, t: f64, place: &Place, seat: usize, at: f64) -> Option<Throw> {
-        let f = self.finger.take().filter(|f| f.id == id)?;
+        if self.finger.as_ref().is_none_or(|f| f.id != id) {
+            return None;
+        }
+        let f = self.finger.take()?;
         self.cord = None;
         if !self.holding() {
             return None;

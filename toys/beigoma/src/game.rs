@@ -182,7 +182,15 @@ pub struct Round {
     /// When each seat's top stopped or went off (canvas seconds), or gave up without throwing.
     pub ended: [Option<f64>; MOST],
     pub outcome: Option<Outcome>,
+    /// The rules it began under, each switch turned while it was played (canvas seconds), and each seat
+    /// that gave up without throwing and when: what it takes, beside the throws, to play it again.
+    pub rules_from: Physics,
+    pub changes: Vec<(f64, Physics)>,
+    pub gave_up: Vec<(usize, f64)>,
 }
+
+/// The most switches turned in one round that a record keeps (a round is at most a minute long).
+const MOST_CHANGES: usize = 256;
 
 impl Round {
     pub fn new(players: usize, seed: u64, rules: Physics) -> Round {
@@ -194,7 +202,25 @@ impl Round {
             top: [None; MOST],
             ended: [None; MOST],
             outcome: None,
+            rules_from: rules,
+            changes: Vec::new(),
+            gave_up: Vec::new(),
         }
+    }
+
+    /// The canvas's rules switched now, kept for playing the round again (once it is decided, a switch
+    /// changes only how the canvas runs down).
+    pub fn set_rules(&mut self, rules: Physics) {
+        if self.canvas.rules == rules {
+            return;
+        }
+        if self.outcome.is_none() {
+            if self.changes.len() >= MOST_CHANGES {
+                return;
+            }
+            self.changes.push((self.t(), rules));
+        }
+        self.canvas.rules = rules;
     }
 
     /// Seconds since the call.
@@ -230,6 +256,7 @@ impl Round {
     pub fn give_up(&mut self, s: usize) {
         if self.may_throw(s) && !self.throws.iter().any(|o| o.seat == s) {
             self.ended[s] = Some(-1.0);
+            self.gave_up.push((s, self.t()));
         }
     }
 
@@ -316,6 +343,35 @@ pub struct Record {
     pub seed: u64,
     pub throws: Vec<Throw>,
     pub outcome: Option<Outcome>,
+    /// The rules it began under (None: the match's), the switches turned during it, the seats that gave
+    /// up and when, and whether it was played for keeps.
+    #[serde(default)]
+    pub rules: Option<Physics>,
+    #[serde(default)]
+    pub changes: Vec<(f64, Physics)>,
+    #[serde(default)]
+    pub gave_up: Vec<(usize, f64)>,
+    #[serde(default = "yes")]
+    pub keeps: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Record {
+    /// A round's record with nothing but its seed, throws and outcome (the match's rules, for keeps).
+    pub fn of(seed: u64, throws: Vec<Throw>, outcome: Option<Outcome>) -> Record {
+        Record {
+            seed,
+            throws,
+            outcome,
+            rules: None,
+            changes: Vec::new(),
+            gave_up: Vec::new(),
+            keeps: true,
+        }
+    }
 }
 
 /// A match's rounds and what each player holds: played for keeps, the winner takes the losers' tops.
@@ -361,6 +417,10 @@ impl Game {
             seed: round.seed,
             throws: round.throws.clone(),
             outcome: Some(outcome),
+            rules: Some(round.rules_from),
+            changes: round.changes.clone(),
+            gave_up: round.gave_up.clone(),
+            keeps: self.keeps,
         });
     }
 
@@ -379,13 +439,23 @@ impl Game {
 
     /// A round's record played again from its seed and throws, as it would be played live.
     pub fn play(players: usize, rules: Physics, rec: &Record) -> Round {
-        let mut round = Round::new(players, rec.seed, rules);
+        let mut round = Round::new(players, rec.seed, rec.rules.unwrap_or(rules));
         let mut throws = rec.throws.clone();
         throws.sort_by(|a, b| a.at.total_cmp(&b.at));
-        let mut k = 0;
+        let due = |at: f64, round: &Round| at <= round.t() + physics::DT * 0.5;
+        let (mut k, mut c, mut g) = (0, 0, 0);
         let mut guard = 0u32;
         while round.outcome.is_none() && guard < (LONGEST / physics::DT) as u32 + 10 {
-            while k < throws.len() && throws[k].at <= round.t() + physics::DT * 0.5 {
+            // in the order a frame of the live toy does them: switches, give-ups, throws, then the step
+            while c < rec.changes.len() && due(rec.changes[c].0, &round) {
+                round.set_rules(rec.changes[c].1);
+                c += 1;
+            }
+            while g < rec.gave_up.len() && due(rec.gave_up[g].1, &round) {
+                round.give_up(rec.gave_up[g].0);
+                g += 1;
+            }
+            while k < throws.len() && due(throws[k].at, &round) {
                 round.throw(throws[k]);
                 k += 1;
             }
@@ -401,11 +471,16 @@ impl Game {
         let mut g = Game::new(players, rules, keeps);
         for rec in rounds {
             let round = Game::play(g.players, rules, rec);
-            if round.throws.len() != rec.throws.len() || round.outcome != rec.outcome {
+            if round.throws.len() != rec.throws.len()
+                || round.gave_up.len() != rec.gave_up.len()
+                || round.outcome != rec.outcome
+            {
                 return None;
             }
+            g.keeps = rec.keeps;
             g.finish(&round);
         }
+        g.keeps = keeps;
         Some(g)
     }
 }

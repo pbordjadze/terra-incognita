@@ -13,6 +13,15 @@ struct Round {
     seed: u64,
     throws: Vec<String>,
     outcome: Option<Outcome>,
+    /// The rules it began under, the switches turned during it, who gave up and when, and keeps.
+    #[serde(default)]
+    rules: Option<Physics>,
+    #[serde(default)]
+    changes: Vec<(f64, Physics)>,
+    #[serde(default)]
+    gave_up: Vec<(usize, f64)>,
+    #[serde(default)]
+    keeps: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -44,6 +53,10 @@ pub fn save(t: &Table) -> Option<String> {
                 seed: r.seed,
                 throws: r.throws.iter().map(|t| t.to_line()).collect(),
                 outcome: r.outcome,
+                rules: r.rules,
+                changes: r.changes.clone(),
+                gave_up: r.gave_up.clone(),
+                keeps: Some(r.keeps),
             })
             .collect(),
         m: t.m.save(),
@@ -51,8 +64,9 @@ pub fn save(t: &Table) -> Option<String> {
     serde_json::to_string(&s).ok()
 }
 
-/// The table as it was saved, or as it is if the save doesn't hold together (another table's, junk, a
-/// match whose throws don't come out as recorded).
+/// The table as it was saved, or as it is if the save doesn't hold together (another table's, junk); the
+/// rules, keeps and strengths come back even when the match doesn't (its throws don't come out as
+/// recorded).
 pub fn restore(t: &mut Table, saved: &str) {
     let Ok(s) = serde_json::from_str::<Saved>(saved) else {
         return;
@@ -61,14 +75,27 @@ pub fn restore(t: &mut Table, saved: &str) {
     if s.players != n || s.levels.len() != n || s.humans.len() != n || s.rounds.len() > 200 {
         return;
     }
+    t.rules = s.rules;
+    t.keeps = s.keeps;
+    t.game.rules = s.rules;
+    t.game.keeps = s.keeps;
+    t.round.set_rules(s.rules);
+    for (k, h) in t.hands.iter_mut().enumerate() {
+        h.level = s.levels[k].min(crate::ai::LEVELS.len() - 1);
+    }
     let mut records = Vec::with_capacity(s.rounds.len());
     for r in &s.rounds {
         let throws: Option<Vec<Throw>> = r.throws.iter().map(|l| Throw::from_line(l, n)).collect();
         let Some(throws) = throws else { return };
+        if r.changes.len() > 256 || r.gave_up.len() > n || r.gave_up.iter().any(|g| g.0 >= n) {
+            return;
+        }
         records.push(Record {
-            seed: r.seed,
-            throws,
-            outcome: r.outcome,
+            rules: r.rules,
+            changes: r.changes.clone(),
+            gave_up: r.gave_up.clone(),
+            keeps: r.keeps.unwrap_or(s.keeps),
+            ..Record::of(r.seed, throws, r.outcome)
         });
     }
     let Some(game) = Game::replay(n, s.rules, s.keeps, &records) else {
@@ -81,11 +108,8 @@ pub fn restore(t: &mut Table, saved: &str) {
     if m.scores().iter().zip(&wins).any(|(a, b)| a != b) {
         return;
     }
-    t.rules = s.rules;
-    t.keeps = s.keeps;
     t.game = game;
     for (k, h) in t.hands.iter_mut().enumerate() {
-        h.level = s.levels[k].min(crate::ai::LEVELS.len() - 1);
         h.human = s.humans[k];
     }
     let between = matches!(m.stage(), Stage::Ready | Stage::Won { .. });

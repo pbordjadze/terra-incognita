@@ -34,6 +34,8 @@ const GIVE_UP: f64 = 9.0;
 /// Playing itself: a round's result stands this long (the loser's top carried off), and a match's.
 const ALONE_PAUSE: f64 = 2.2;
 const ALONE_ENDING: f64 = 8.0;
+/// How far (points) a finger on a toy's hand may move and still be a tap.
+const TAP_SLOP: f64 = 12.0;
 /// The toy's hand winds this many wraps a second.
 const WINDING: f64 = 2.6;
 
@@ -58,7 +60,7 @@ pub struct Table {
     rounds_played: u64,
     pub cues: Vec<Cue>,
     /// A finger down on a toy's hand to change its strength: (finger, seat).
-    level_tap: Option<(u64, usize)>,
+    level_tap: Option<(u64, usize, [f64; 2])>,
     /// Simulation steps the toy's planners have spent (for the check's measure).
     pub planned: u64,
     /// A match won: whose, and when (the toy's clock), for its ending; the toy playing itself plays its
@@ -226,6 +228,13 @@ impl Table {
         match e.phase {
             Phase::Down => self.down(seat, e, p),
             Phase::Move => {
+                // a finger come down on a toy's hand that sets off circling is sitting down to play
+                if let Some((id, _, from)) = self.level_tap {
+                    if id == e.id && (p[0] - from[0]).hypot(p[1] - from[1]) > TAP_SLOP {
+                        self.level_tap = None;
+                        self.sit(seat, e, from);
+                    }
+                }
                 if let Some(s) = seat.filter(|&s| s < self.hands.len()) {
                     if self.hands[s].moved(e.id, e.t, p).is_some() {
                         self.cues.push(Cue::Wrap(s));
@@ -237,18 +246,33 @@ impl Table {
     }
 
     fn down(&mut self, seat: Option<usize>, e: PointerEvent, p: [f64; 2]) {
-        let Some(s) = seat.filter(|&s| s < self.hands.len()) else {
+        if seat.filter(|&s| s < self.hands.len()).is_none() {
             return;
-        };
+        }
         let between = matches!(self.m.stage(), Stage::Ready | Stage::Won { .. });
         if between {
             if let Some(h) = self.toy_hand_at(p) {
-                self.level_tap = Some((e.id, h));
+                // a tap there changes its strength; if the finger sets off circling, it sits down
+                self.level_tap = Some((e.id, h, p));
                 return;
             }
-            if self.m.touch(e.t) {
-                self.start_match(s);
+        }
+        self.sit(seat, e, p);
+    }
+
+    /// A finger down in a seat: between matches it starts one with that seat taken (if the match's end
+    /// has stood long enough to be touched away); in one, it holds that seat's cord.
+    fn sit(&mut self, seat: Option<usize>, e: PointerEvent, p: [f64; 2]) {
+        let Some(s) = seat.filter(|&s| s < self.hands.len()) else {
+            return;
+        };
+        if matches!(self.m.stage(), Stage::Ready | Stage::Won { .. }) {
+            self.m.touch(e.t);
+            if matches!(self.m.stage(), Stage::Ready | Stage::Won { .. }) {
+                // (too soon after a match won: the ending stands)
+                return;
             }
+            self.start_match(s);
         } else if !self.m.playing() {
             self.m.touch(e.t);
         }
@@ -260,7 +284,7 @@ impl Table {
     }
 
     fn up(&mut self, seat: Option<usize>, e: PointerEvent) {
-        if let Some((id, s)) = self.level_tap {
+        if let Some((id, s, _)) = self.level_tap {
             if id == e.id {
                 self.level_tap = None;
                 if e.phase == Phase::Up {
@@ -448,7 +472,18 @@ impl Table {
     fn people_wait(&mut self, dt: f64) {
         for s in 0..self.hands.len() {
             let h = &mut self.hands[s];
-            if !h.human || !self.round.may_throw(s) || h.finger.is_some() || h.queued.is_some() {
+            let late = self.round.t() > crate::game::LATEST;
+            if !h.human || !self.round.may_throw(s) || h.queued.is_some() {
+                continue;
+            }
+            // (a finger still winding holds the seat, until the round is past the latest throw)
+            if late {
+                self.round.give_up(s);
+                h.human = false;
+                h.finger = None;
+                continue;
+            }
+            if h.finger.is_some() {
                 continue;
             }
             h.idle += dt;
@@ -505,3 +540,7 @@ fn seat_of(o: rounds::Outcome) -> Option<usize> {
         _ => None,
     }
 }
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod tests;
