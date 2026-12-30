@@ -383,9 +383,9 @@ impl Toy for Go {
     fn rules(&self) -> Option<Words> {
         Some(Words::lines(&[
             "Japanese rules: set stones in turn; a chain with no empty point beside it is taken.",
-            "Tap the other player's lid to pass. After two passes, tap dead stones; each side's territory is then laid out in rows, White's after komi's six and a half coins. Longer row wins.",
-            "The paper arm is the computer; its incense sticks show its strength. Tap for more. Past three it goes out: that side is yours.",
-            "Little boards choose 9, 13 or 19 lines. The rules are above.",
+            "Tap the other's lid to pass. After two passes, tap dead stones. Prisoners fill the other's territory; the rest is laid in rows, White's after 6½ komi coins. Longer wins.",
+            "The paper arm is the computer; the incense by its lid is its strength. Tap for more; a fourth tap puts it out: a person plays that side.",
+            "Small boards: 9, 13 or 19 lines. The rules are above.",
         ]))
     }
 

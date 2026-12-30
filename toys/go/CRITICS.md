@@ -71,3 +71,21 @@ What was fixed:
 - Words: the rules say the incense sticks show the computer's strength, tap for more, past three it goes
   out and the side is yours; and that the territory is laid in rows, White's after the komi coins, the
   longer row winning (85 words).
+
+## Round 3 (Dec 30, 2026): passed
+
+Verdict: passed. The count reads from both sides: the blocks compare at a glance, the komi coins head
+White's, the winner's block in the lamplight. Polish only: the winner's seal small for what it says; the
+incense line still had to be worked out; the rules didn't say that prisoners count.
+
+What was polished, closing the loop (passed, and only polish left):
+- The winner's seal is pressed large on the open wood beyond the winner's block, toward the winner
+  (`Layout::seal_spot`; in the place after the last counter only when the blocks leave no room), and the
+  seal by the winner's bowl is half again as large (test
+  `the_winners_seal_lies_on_the_wood_clear_of_the_blocks`, at four sizes and 9, 13 and 19 lines).
+- Words: the incense by the computer's lid is its strength, tap for more, and a fourth tap puts it out so
+  a person plays that side; the prisoners fill the other's territory and the rest is laid in rows (85
+  words).
+- Rechecked on its own target: the tests, chaos (and `--deep`), listen and flashes pass.
+
+The loop is closed.

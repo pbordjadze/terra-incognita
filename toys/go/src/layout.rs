@@ -231,6 +231,26 @@ impl Layout {
         self.black.to_screen([x, y])
     }
 
+    /// Where the winner's seal is pressed at the count, large, and its half-width (points): in the open
+    /// wood beyond the winner's block of `n` counters, toward the winner, on the board's middle line. None
+    /// when the blocks leave too little room there (the seal then goes in the place after the last counter).
+    pub fn seal_spot(&self, seat: usize, n: usize, most: usize) -> Option<([f64; 2], f64)> {
+        let (per_row, step) = self.block_shape(most);
+        let rows = n.max(1).div_ceil(per_row) as f64;
+        // the block's outer edge, and the wood's edge beyond the outer line
+        let outer = rows * step + step * 0.18;
+        let limit = (self.lines - 1) as f64 * 0.5 * self.grid[1] + self.grid[1] * 0.4;
+        let room = limit - outer;
+        let r = (room * 0.42).min(step * 1.25);
+        if r < step * 0.8 {
+            return None;
+        }
+        let off = outer + room * 0.5;
+        let [across, deep] = self.black.size();
+        let y = if seat == 0 { deep - off } else { deep + off };
+        Some((self.black.to_screen([across * 0.5, y]), r))
+    }
+
     /// The intersection nearest a screen point, if it is within about half a line of one.
     pub fn nearest(&self, p: [f64; 2]) -> Option<(usize, usize)> {
         let n = (self.lines - 1) as f64;
@@ -343,6 +363,37 @@ mod tests {
                         for b in &all[i + 1..] {
                             let d = (a[0] - b[0]).hypot(a[1] - b[1]);
                             assert!(d > step * 0.9, "{size:?} {lines} {most}: {d} < {step}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_winners_seal_lies_on_the_wood_clear_of_the_blocks() {
+        for size in [
+            [390.0, 844.0],
+            [1024.0, 768.0],
+            [768.0, 1024.0],
+            [320.0, 480.0],
+        ] {
+            for lines in [9, 13, 19] {
+                let l = Layout::new(size, lines);
+                for most in [8, 25, 60, lines * lines / 2] {
+                    let (_, step) = l.block_shape(most);
+                    for seat in 0..2 {
+                        let Some((c, r)) = l.seal_spot(seat, most, most) else {
+                            continue;
+                        };
+                        assert!(r > step * 0.79, "{size:?} {lines} {most}");
+                        assert!(l.on_board(c), "{size:?} {lines} {most}");
+                        for s2 in 0..2 {
+                            for i in 0..=most {
+                                let p = l.block(s2, i, most);
+                                let d = (p[0] - c[0]).abs().max((p[1] - c[1]).abs());
+                                assert!(d > r + step * 0.36, "{size:?} {lines} {most} {seat}");
+                            }
                         }
                     }
                 }

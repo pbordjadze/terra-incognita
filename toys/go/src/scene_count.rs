@@ -1,8 +1,8 @@
 //! The count as it is laid on the stand: what is left of each territory marked with a square of its
 //! owner's paper, then, once the stones have gone home, the squares gathered into two blocks across the
 //! middle of the cleared board, White's begun with his komi coins brought in from his side; at the end
-//! the winner's block lifted into the lamplight with the winner's seal pressed at its end, in the middle
-//! of the table where both players see it.
+//! the winner's block lifted into the lamplight with the winner's seal pressed large on the wood beyond
+//! it, where both players see it.
 
 use crate::count::Source;
 use crate::cut::{Ink, Look, Stand};
@@ -155,8 +155,8 @@ impl Shot<'_> {
         }
     }
 
-    /// At the end, the winner's seal pressed at the end of their block, in the middle of the table, and
-    /// the same seal beside the winner's bowl (a jigo presses both).
+    /// At the end, the winner's seal pressed large on the board beyond their block (or at its end, where
+    /// the board is full), and the same seal beside the winner's bowl (a jigo presses both).
     pub(crate) fn seal(&self, s: &mut Stand) {
         let t = self.table;
         let Some(c) = t.result() else { return };
@@ -172,12 +172,17 @@ impl Shot<'_> {
                 continue;
             }
             let n = t.tally_n()[seat];
-            // in the place after the block's last counter
-            let end = self.px(t.at.block(seat, n, most));
-            self.stamp(s, end, (step * 0.62) as f32 * k, seat);
+            // large in the open wood beyond the block, or else in the place after its last counter
+            match t.at.seal_spot(seat, n, most) {
+                Some((at, r)) => self.stamp(s, self.px(at), r as f32 * k, seat),
+                None => {
+                    let end = self.px(t.at.block(seat, n, most));
+                    self.stamp(s, end, (step * 0.62) as f32 * k, seat);
+                }
+            }
             let place = &t.at.seats[seat];
             let mid = lerp(self.px(place.lid), self.px(place.bowl), 0.5);
-            self.stamp(s, mid, place.r as f32 * k * 0.34, seat);
+            self.stamp(s, mid, place.r as f32 * k * 0.5, seat);
         }
     }
 
