@@ -5,11 +5,14 @@
 //!   keeper gives the lift; its list of what happened (`State::e`) brings it to everyone else.
 //! - `{"k":"p","y":<day>,"b":<bent>,"i":<peg>,"q":<seq>}`: I drove that peg.
 //! - `{"k":"r","r":<rules>}`: I switched a rule (the keeper's rules are everyone's).
+//! - `{"k":"t","s":<my seconds>}` and the keeper's answer `{"k":"o","to":<seat>,"s":<their seconds>,
+//!   "n":<the keeper's step now>}`: how far the keeper's clock is from mine, a trip there and back halved,
+//!   so a phone runs the frame to the keeper's step now, not to where it was when its word set out.
 //! - `{"k":"s", ...}`: the keeper's word on the whole frame (`State`), ten times a second and at once when
 //!   something happens: everything the game's steps need, at the keeper's step `total`, so the others run
 //!   on from it by the same steps; the keeper's crews (`w`); and the last things that happened (`e`, each
 //!   numbered), which every phone shows and sounds as the keeper's. `a` holds, for each seat, the last of
-//!   its heaves the keeper has given, so a phone stops adding its own heave on top once it is in.
+//!   its heaves the keeper has heard (and given or not), so a phone stops adding its own heave on top once it is in.
 //!
 //! Anything that isn't one of these, or has a number out of its range, is dropped (`parse`).
 
@@ -37,8 +40,9 @@ pub struct State {
     pub lc: i64,
     pub np: f64,
     pub br: bool,
-    /// the stage step of the last peg
+    /// the stage step of the last peg, and the one the lift begins (0 not yet)
     pub pg: u32,
+    pub go: u32,
     pub slips: u32,
     /// the clock this day's frame was done (-1 not yet), the best day's (-1 none)
     pub done: f64,
@@ -62,6 +66,10 @@ pub enum Msg {
     Peg { y: u32, b: u8, i: u8, q: u32 },
     #[serde(rename = "r")]
     Rules { r: u8 },
+    #[serde(rename = "t")]
+    Ping { s: f64 },
+    #[serde(rename = "o")]
+    Pong { to: u8, s: f64, n: f64 },
     #[serde(rename = "s")]
     State(State),
 }
@@ -138,6 +146,8 @@ impl State {
         self.total < steps
             && self.n < steps
             && self.sn < 1 << 30
+            && self.pg < 1 << 30
+            && self.go < 1 << 30
             && self.stage <= 6
             && usize::from(self.bent) <= BENTS
             && self.lifts_ok()
@@ -182,6 +192,10 @@ pub fn parse(text: &str) -> Option<Msg> {
         }
         Msg::Peg { b, i, .. } => usize::from(*b) < BENTS && usize::from(*i) < PEGS,
         Msg::Rules { r } => *r < 8,
+        Msg::Ping { s } => fine(*s, -1.0e12, 1.0e12),
+        Msg::Pong { to, s, n } => {
+            usize::from(*to) < SEATS && fine(*s, -1.0e12, 1.0e12) && fine(*n, 0.0, 1.0e12)
+        }
         Msg::State(s) => s.ok(),
     };
     ok.then_some(m)
@@ -202,6 +216,15 @@ mod tests {
         assert!(parse("{\"k\":\"h\",\"c\":1,\"d\":5.0,\"a\":9,\"q\":1}").is_none());
         assert!(parse("{\"k\":\"p\",\"y\":0,\"b\":9,\"i\":0,\"q\":1}").is_none());
         assert!(parse("{\"k\":\"h\",\"c\":1,\"d\":0.1,\"a\":9,\"q\":1}").is_some());
+        assert!(parse("{\"k\":\"o\",\"to\":9,\"s\":1.0,\"n\":9.0}").is_none());
+        assert!(parse("{\"k\":\"o\",\"to\":1,\"s\":1.0,\"n\":-9.0}").is_none());
+        assert!(parse("{\"k\":\"t\",\"s\":1e300}").is_none());
+        let p = Msg::Pong {
+            to: 1,
+            s: 3.5,
+            n: 1200.25,
+        };
+        assert_eq!(parse(&text(&p)), Some(p));
         let mut s = Game::new().state();
         s.e = vec![[3, 1, 0, 3], [4, 2, 3, 1]];
         s.w = vec![0, 1];

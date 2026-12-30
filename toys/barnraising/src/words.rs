@@ -42,8 +42,8 @@ pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "In Lancaster County a barn's frame goes up in a day, by many hands.",
         "Why one caller? So both sides push at once. Pushed unevenly, a bent twists and slips.",
-        "The rules are above. Which would you switch off?",
-        "Tap as the master carpenter calls. Tap a peg to pin it.",
+        "The rules are above.",
+        "Tap when the master carpenter calls. Tap a peg to pin it. Your crew wears your colour.",
     ])
 }
 

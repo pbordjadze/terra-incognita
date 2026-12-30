@@ -6,7 +6,7 @@
 //!
 //! Run it again whenever the game's timing changes; then play the plans.
 
-use barnraising::game::{Game, Rules, Stage, CALL, OPEN_CLOCK, STEP};
+use barnraising::game::{Game, Rules, Stage, CALL, OPEN_CLOCK, PEGS, STEP};
 use serde_json::{json, Value};
 
 const FPS: f64 = 24.0;
@@ -74,11 +74,23 @@ impl Sim {
                     && (off - want).abs() < (dt * 0.5) as f32
                     && self.g.can_heave(p.seat, c)
                 {
-                    self.g.heave(p.seat, c, off, &self.crews, self.rules);
+                    // a friend's heave begins as their phone times it (`play::AHEAD`)
+                    let at = self.g.total
+                        + if p.seat == 0 {
+                            barnraising::game::DELAY
+                        } else {
+                            barnraising::play::AHEAD
+                        };
+                    self.g.heave_at(p.seat, c, off, &self.crews, self.rules, at);
                     taps[k].push(json!({"t": r3(self.t), "tap": "heave"}));
                 }
                 if self.g.stage == Stage::Peg && self.t >= next_peg[k] && self.g.since > 0.3 {
-                    let open: Vec<usize> = self.g.open_pegs().collect();
+                    // the inner pegs (the ends can fall past a small screen's edges: `Barn::anchors`)
+                    let open: Vec<usize> = self
+                        .g
+                        .open_pegs()
+                        .filter(|&i| (1..PEGS - 1).contains(&i))
+                        .collect();
                     let pick = if p.anchor == "peg" {
                         open.first()
                     } else {
@@ -148,11 +160,11 @@ fn start() {
 }
 
 /// Two phones by link: one starts, the other joins and comes up the lane; both lift and pin, a side each;
-/// the friend leaves before the last bent and the neighbours take their side.
+/// the rafters and the picture on both phones at once; then the friend leaves at dinner.
 fn together() {
     let mut sim = Sim::new();
     let join = 1.0;
-    let leave = 38.0;
+    let leave = 49.0;
     let me = Player {
         seat: 0,
         late: 0.05,
@@ -175,7 +187,7 @@ fn together() {
         &[(join + 0.1, vec![0, 1]), (leave, vec![0])],
     );
     println!("together: {}", sim.report());
-    let end = 60.0;
+    let end = 58.0;
     let cut = |v: &Vec<Value>| {
         v.iter()
             .filter(|e| e["t"].as_f64().unwrap_or(0.0) < end)
@@ -191,12 +203,12 @@ fn together() {
     write(
         "together",
         &json!({
-            "_": "Two phones by link: one starts a room and the other joins, its crew coming up in a buggy; each lifts a side on the call and pins pegs from its own end, in its own dye; the friend leaves before the last bent and the neighbours take that side; the picture and the bell. Written by examples/plans.rs.",
+            "_": "Two phones by link: one starts a room and the other joins, its crew coming up in a buggy; each lifts a side on the call and pins pegs from its own end, in its own dye; the rafters, the picture and the bell on both phones at once; then the friend leaves at dinner. Written by examples/plans.rs.",
             "seconds": end, "fps": FPS, "audio": true, "lag": 0.1,
             "events": mine,
-            "shots": [2.0, 5.0, 8.0, 12.6, 20.0, 30.0, 40.0, 44.0, 52.0, 58.0],
+            "shots": [2.0, 5.0, 8.0, 12.6, 20.0, 30.0, 40.0, 45.0, 51.0, 56.0],
             "film": film,
-            "friend": {"events": theirs, "shots": [2.0, 5.0, 8.0, 12.6, 20.0, 30.0], "film": film}
+            "friend": {"events": theirs, "shots": [2.0, 5.0, 8.0, 12.6, 20.0, 30.0, 40.0, 45.0], "film": film}
         }),
     );
 }

@@ -377,14 +377,14 @@ impl Voice {
                 [1900.0, 3100.0, 5200.0],
                 [0.006, 0.004, 0.003],
                 [0.5, 0.3, 0.2],
-                0.4,
-                0.05,
+                0.25,
+                0.018,
                 0.0,
             ),
             Hit::Call => {
                 let f = 132.0 * (1.0 + 0.04 * j);
                 self.say()
-                    .start(f, 0.22, 0.24, [700.0, 1220.0, 2600.0], [0.55, -0.45], true);
+                    .start(f, 0.22, 0.3, [700.0, 1220.0, 2600.0], [0.85, -0.45], true);
             }
             Hit::Heave { voice, pan, good } => self.heave(voice, pan, good, j),
             Hit::Peg { i, voice, pan } => {
@@ -471,7 +471,7 @@ impl Voice {
         let n = if voice >= 9 { 3 } else { 1 };
         for k in 0..n {
             let d = 1.0 + 0.035 * (k as f32 - 1.0) + 0.02 * j;
-            let g = if good { 0.5 } else { 0.3 } / (n as f32).sqrt();
+            let g = if good { 0.36 } else { 0.22 } / (n as f32).sqrt();
             let p = (pan + 0.15 * (k as f32 - 1.0)).clamp(-1.0, 1.0);
             self.say()
                 .start(f0 * d, 0.08, 0.16, [fm[0] * d, fm[1], fm[2]], [g, p], false);
@@ -481,8 +481,8 @@ impl Voice {
             [95.0, 210.0, 640.0],
             [0.09, 0.04, 0.015],
             [0.8, 0.4, 0.25],
-            0.5,
-            0.35,
+            0.3,
+            0.22,
             pan * 0.7,
         );
     }

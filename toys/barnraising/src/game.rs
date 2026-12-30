@@ -31,8 +31,9 @@ pub const NONE: u8 = 255;
 /// The most seats played.
 pub const SEATS: usize = 8;
 
-const LAY: f64 = 2.2;
-const PLUMB: f64 = 2.0;
+/// Seconds to carry a bent's timbers out and lay them, and to plumb and brace a standing one.
+pub const LAY: f64 = 1.8;
+const PLUMB: f64 = 1.6;
 const PLATES: f64 = 4.5;
 pub const PHOTO: f64 = 6.5;
 const DINNER: f64 = 6.0;
@@ -133,6 +134,8 @@ pub enum Ev {
 const MOST_EVENTS: usize = 64;
 /// Steps from a heave to its lift beginning.
 pub const DELAY: u64 = 12;
+/// Steps from the keeper seeing every peg in to the lift beginning.
+pub const GO: u32 = 18;
 /// The most lifts waiting.
 pub const QUEUE: usize = 24;
 
@@ -176,11 +179,14 @@ pub struct Game {
     pub bound: f32,
     /// the brace nailed, this stage
     pub braced: bool,
-    /// this phone follows a keeper: what turns on anyone's touch (all the pegs in, the bent standing, a
-    /// slip, the neighbours' choice of peg) is left to the keeper's word
+    /// this phone follows a keeper: what turns on a touch that may not have reached it yet (the
+    /// neighbours' choice of peg, the word that every peg is in) is left to the keeper's word; the rest
+    /// (the bent standing, a slip) it runs as the keeper does, by the same steps from the same state
     pub follow: bool,
     /// the stage step of the last peg
     pub pegged: u32,
+    /// the stage step the lift begins, once every peg is in (0 not yet)
+    pub go: u32,
     pub events: Vec<Ev>,
 }
 
@@ -248,6 +254,7 @@ impl Game {
             braced: false,
             follow: false,
             pegged: 0,
+            go: 0,
             events: Vec::with_capacity(MOST_EVENTS),
         };
         g.events.clear();
@@ -292,6 +299,7 @@ impl Game {
         self.since = 0.0;
         self.braced = false;
         self.pegged = 0;
+        self.go = 0;
         self.ev(Ev::Stage(s));
     }
 
@@ -319,19 +327,19 @@ impl Game {
     /// The lift one player's heave gives, by how near the call it came.
     pub fn lift(off: f32, rules: Rules) -> (f32, bool) {
         if !rules.call {
-            (6.0, true)
+            (8.0, true)
         } else if off.abs() <= WINDOW as f32 {
-            (7.5, true)
+            (10.0, true)
         } else {
-            (3.0, false)
+            (4.0, false)
         }
     }
 
     fn limits(rules: Rules) -> (f32, f32) {
         match (rules.braces, rules.pegs) {
-            (true, true) => (10.0, 16.0),
-            (true, false) | (false, true) => (7.0, 12.0),
-            (false, false) => (5.0, 9.0),
+            (true, true) => (12.5, 20.0),
+            (true, false) | (false, true) => (9.0, 15.0),
+            (false, false) => (6.5, 11.0),
         }
     }
 
@@ -471,12 +479,12 @@ impl Game {
             let players = on_side(side, crews);
             let lift = if players == 0 || late {
                 if rules.call {
-                    9.0
+                    12.0
                 } else {
-                    6.0 + 3.0 * hash(n as u64, 99) as f32
+                    8.0 + 4.0 * hash(n as u64, 99) as f32
                 }
             } else {
-                1.5
+                2.5
             };
             self.give(
                 NEIGHBOURS,
@@ -515,7 +523,7 @@ impl Game {
         }
         self.bound = self.th[0] - self.th[1];
         let (_, slip) = Game::limits(rules);
-        if self.stage == Stage::Raise && self.bound.abs() > slip && !self.follow {
+        if self.stage == Stage::Raise && self.bound.abs() > slip {
             for s in 0..2 {
                 self.th[s] = (self.th[s] - 11.0).max(0.0);
                 self.push[s] = 0.0;
@@ -535,7 +543,7 @@ impl Game {
                 if self.since >= LAY {
                     self.pegs = [NONE; PEGS];
                     self.th = [0.0; 2];
-                    self.nb_peg = if crews.len() > 1 { 2.4 } else { 1.4 };
+                    self.nb_peg = if crews.len() > 1 { 1.2 } else { 0.9 };
                     if rules.pegs {
                         self.to(Stage::Peg);
                     } else {
@@ -546,7 +554,7 @@ impl Game {
             Stage::Peg => self.pinning(crews, rules),
             Stage::Raise => {
                 let stood = self.th.iter().all(|&a| a >= 89.0) && self.bound.abs() < 2.5;
-                if stood && !self.follow {
+                if stood {
                     self.th = [90.0; 2];
                     self.push = [0.0; 2];
                     self.queue.clear();
@@ -594,10 +602,15 @@ impl Game {
         let late = self.clock > LATE;
         // all in, and a moment for a friend's last word to arrive
         let settled = self.sn >= self.pegged.saturating_add(24);
-        if !rules.pegs || (self.open_pegs().count() == 0 && settled && !self.follow) {
+        if self.open_pegs().count() == 0 && settled && !self.follow && self.go == 0 {
+            // the keeper's word that the lift begins, said far enough ahead that every phone has it
+            // before then and they all begin at the same step
+            self.go = self.sn.saturating_add(GO);
+        }
+        if !rules.pegs || (self.go != 0 && self.sn >= self.go) {
             self.to(Stage::Raise);
         } else if self.since >= self.nb_peg && !self.follow && self.open_pegs().count() > 0 {
-            let gap = if crews.len() > 1 && !late { 2.6 } else { 1.5 };
+            let gap = if crews.len() > 1 && !late { 1.5 } else { 1.1 };
             self.nb_peg = self.since + gap;
             let open: Vec<usize> = self.open_pegs().collect();
             let k = hash(
@@ -651,6 +664,7 @@ impl Game {
         self.last_call = s.lc;
         self.braced = s.br;
         self.pegged = s.pg;
+        self.go = s.go;
         self.slips = s.slips;
         self.done_at = (s.done >= 0.0).then_some(s.done);
         self.best = (s.best >= 0.0).then_some(s.best);
@@ -676,6 +690,7 @@ impl Game {
             np: self.nb_peg,
             br: self.braced,
             pg: self.pegged,
+            go: self.go,
             slips: self.slips,
             done: self.done_at.unwrap_or(-1.0),
             best: self.best.unwrap_or(-1.0),

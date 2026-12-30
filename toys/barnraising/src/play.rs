@@ -2,7 +2,7 @@
 //! the game's fixed step (`game::STEP`) and says it ten times a second and whenever something happens
 //! (`net::State`): everything the steps need, at its step count, and the last things that happened, each
 //! numbered. Every other phone takes that word on and runs on from it by the same steps to where the
-//! keeper's clock is now (as this phone knows it), so the bent stands at the same angle on every phone at
+//! keeper's clock is now (asked now and then, the quickest trip there and back halved: `Msg::Ping`), so the bent stands at the same angle on every phone at
 //! the same step; and what happened (a heave, a peg, a bind, a slip, the bell) is shown and sounded from the
 //! keeper's list, never from this phone's own steps, so every phone shows the same things. Only the call
 //! is each phone's own: it is the step clock's, and a crew heaves to the call it hears.
@@ -25,7 +25,13 @@ const MOST_CREWS: usize = 12;
 /// The most steps a phone runs in one frame (a long stall catches up over a few).
 const MOST_STEPS: u32 = 40;
 /// Steps on from a friend's heave to its lift (a trip to the keeper and back, and the keeper's own wait).
-const AHEAD: u64 = 26;
+pub const AHEAD: u64 = 26;
+/// How often a follower asks the keeper's clock (seconds): often until it has a good answer, then now and
+/// then, as trips change.
+const ASK_SOON: f64 = 0.25;
+const ASK: f64 = 1.0;
+/// How fast an old answer about the clock is trusted less (seconds of trip a second of age).
+const STALE: f64 = 0.004;
 
 /// A crew in the yard: its seat, when it came and when it went.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -62,6 +68,10 @@ pub struct Play {
     acc: f64,
     /// (follower) the keeper's step count as of this phone's time
     base: Option<(u64, f64)>,
+    /// (follower) the keeper's clock: this phone's seconds less the keeper's step times `STEP`, from the
+    /// quickest trip lately; the trip's seconds; when it was heard
+    sync: Option<(f64, f64, f64)>,
+    asked: f64,
     /// what to show and sound this frame
     shown: Vec<Ev>,
     /// the keeper's numbered happenings, the newest last; the last number shown
@@ -100,6 +110,8 @@ impl Play {
             keeping: true,
             acc: 0.0,
             base: None,
+            sync: None,
+            asked: -1.0,
             shown: Vec::with_capacity(64),
             log: VecDeque::with_capacity(MOST_EVENTS + 1),
             next_id: 1,
@@ -225,6 +237,8 @@ impl Play {
             self.keeping = keeper;
             self.acc = 0.0;
             self.base = None;
+            self.sync = None;
+            self.asked = -1.0;
             self.log.clear();
             self.next_id = self.seen.map_or(1, |s| s.wrapping_add(1));
             self.acks = [0; SEATS];
@@ -250,7 +264,36 @@ impl Play {
             self.acc = self.acc.min(STEP * 4.0);
             self.say(line, t);
         } else {
+            self.ask_clock(line, t);
             self.run_on(t);
+        }
+    }
+
+    /// (follower) Asks the keeper's clock, when due.
+    fn ask_clock(&mut self, line: &mut Line, t: f64) {
+        if !line.with_friends() {
+            return;
+        }
+        let every = if self.sync.is_some_and(|s| s.1 < 0.5) {
+            ASK
+        } else {
+            ASK_SOON
+        };
+        if self.asked < 0.0 || t - self.asked >= every || t < self.asked {
+            self.asked = t;
+            line.send(net::text(&Msg::Ping { s: t }));
+        }
+    }
+
+    /// (follower) The keeper's answer: where its clock was when my question reached it.
+    fn heard_clock(&mut self, s: f64, n: f64, t: f64) {
+        let trip = t - s;
+        if !(0.0..2.0).contains(&trip) {
+            return;
+        }
+        let worse = |c: (f64, f64, f64)| c.1 + (t - c.2).max(0.0) * STALE;
+        if self.sync.is_none_or(|c| trip <= worse(c)) {
+            self.sync = Some((s + trip * 0.5 - n * STEP, trip, t));
         }
     }
 
@@ -264,13 +307,7 @@ impl Play {
                 continue;
             }
             match net::parse(&m.text) {
-                Some(Msg::Heave { c, d, a, q }) if keeper => {
-                    let lift = self.game.heave_at(from, c, d, &self.crews, self.rules, a);
-                    if lift > 0.0 {
-                        self.acks[usize::from(from)] = q;
-                    }
-                    self.collect();
-                }
+                Some(Msg::Heave { c, d, a, q }) if keeper => self.friend_heave(from, c, d, a, q),
                 Some(Msg::Peg { y, b, i, .. }) if keeper => {
                     if y == self.game.day && b == self.game.bent {
                         self.game.peg(from, usize::from(i));
@@ -278,15 +315,36 @@ impl Play {
                     self.collect();
                 }
                 Some(Msg::Rules { r }) if keeper => self.rules = net::rules_of(r),
-                Some(Msg::State(s)) => {
-                    let lowest = line.here().iter().copied().min();
-                    if !keeper && Some(from) == lowest {
-                        self.adopt(&s, t);
-                    }
+                Some(Msg::Ping { s }) if keeper => {
+                    let n = self.game.total as f64 + self.acc / STEP;
+                    line.send(net::text(&Msg::Pong { to: from, s, n }));
+                }
+                // the keeper's word, from the keeper alone
+                Some(m) if !keeper && Some(from) == line.here().iter().copied().min() => {
+                    self.keepers_word(m, t);
                 }
                 _ => {}
             }
         }
+    }
+
+    /// (follower) The keeper's answer about its clock, or its word on the frame.
+    fn keepers_word(&mut self, m: Msg, t: f64) {
+        match m {
+            Msg::Pong { to, s, n } if to == self.me => self.heard_clock(s, n, t),
+            Msg::State(s) => self.adopt(&s, t),
+            _ => {}
+        }
+    }
+
+    /// (keeper) A friend's heave: heard and decided, given or not, so the friend stops adding it on top.
+    fn friend_heave(&mut self, from: u8, c: i64, d: f32, a: u64, q: u32) {
+        self.game.heave_at(from, c, d, &self.crews, self.rules, a);
+        let ack = &mut self.acks[usize::from(from)];
+        if q.wrapping_sub(*ack) < 1 << 30 {
+            *ack = q;
+        }
+        self.collect();
     }
 
     /// (keeper) The step's happenings: shown here, and numbered for the others (but the call).
@@ -331,7 +389,13 @@ impl Play {
         let Some((n0, t0)) = self.base else {
             return;
         };
-        let want = n0 + ((t - t0).max(0.0) / STEP) as u64;
+        // the keeper's step now: by its clock where it has answered (a word's trip on from when it was
+        // said), else as of the word's arrival; never far from the words it has sent
+        let heard = n0 as f64 + (t - t0).max(0.0) / STEP;
+        let now = self.sync.map_or(heard, |c| {
+            ((t - c.0) / STEP).clamp(heard - 30.0, heard + 60.0)
+        });
+        let want = now.max(0.0) as u64;
         let mut k = 0;
         while self.game.total < want && k < MOST_STEPS {
             self.game.tick(&self.crews, self.rules);
@@ -367,8 +431,9 @@ impl Play {
         self.rules = net::rules_of(s.r);
         self.crews.clone_from(&s.w);
         let done = s.a[usize::from(self.me)];
+        // (one the keeper is well past the start of and hasn't answered was lost on the way)
         self.pending
-            .retain(|&(q, ..)| q > done && done.wrapping_add(64) > q);
+            .retain(|&(q, at, ..)| q > done && done.wrapping_add(64) > q && at + 30 > s.total);
         for &(_, at, side, lift) in &self.pending {
             self.game.nudge(at, side, lift);
         }

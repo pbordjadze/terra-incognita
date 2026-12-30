@@ -216,7 +216,7 @@ impl Barn {
     fn work(&mut self) {
         let g = &self.play.game;
         let k = match g.stage {
-            Stage::Lay => (g.since / 2.2 * frame::TIMBER_COUNT as f64) as i64,
+            Stage::Lay => (g.since / game::LAY * frame::TIMBER_COUNT as f64) as i64,
             Stage::Plates => 100 + (g.since / 0.3) as i64,
             _ => -1,
         };
@@ -497,7 +497,13 @@ impl Toy for Barn {
             .enumerate()
             .map(|(i, p)| (format!("peg{i}"), p))
             .collect();
-        let open: Vec<usize> = self.play.game.open_pegs().collect();
+        // the plans' fingers pin the inner pegs, on the screen at any size (the ends can fall past its edges)
+        let open: Vec<usize> = self
+            .play
+            .game
+            .open_pegs()
+            .filter(|&i| (1..PEGS - 1).contains(&i))
+            .collect();
         for (name, i) in [("peg", open.first()), ("pegr", open.last())] {
             // (none open: the floor's middle, where a tap does nothing)
             let p = i

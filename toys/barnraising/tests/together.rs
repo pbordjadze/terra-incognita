@@ -292,3 +292,72 @@ fn a_friend_leaving_goes_on_both_phones_and_the_neighbours_take_their_side() {
         }
     }
 }
+
+/// Both phones at the same moment of real time: the same bent at the same stage (but for a moment at each
+/// change), its angle within a few degrees, through a whole raising to the rafters and the picture.
+#[test]
+fn both_phones_show_the_same_frame_at_the_same_moment_to_the_rafters() {
+    for (fa, fb, ta, tb) in RATES {
+        let mut relay = Relay::new(0.12);
+        let mut p = room(fa, fb, ta, tb, &mut relay);
+        let why = format!("{fa}/{fb} fps, clocks {ta}/{tb}");
+        let (mut apart, mut longest, mut since) = (0.0f64, 0.0f64, None::<f64>);
+        let (mut worst, mut photo, mut plates) = (0.0f32, [false; 2], [None::<f64>; 2]);
+        let (mut raising, mut near) = (0u32, 0u32);
+        // the keeper's angles over the slower phone's last frame (a phone shows the frame it last drew)
+        let frame = 1.0 / fa.min(fb);
+        let mut recent: std::collections::VecDeque<(f64, [f32; 2])> = Default::default();
+        run(&mut relay, &mut p, 3.0, 75.0, |t, p| {
+            let key = |g: &barnraising::game::Game| (g.day, g.bent, g.stage.code());
+            let (a, b) = (&p[0].play.game, &p[1].play.game);
+            recent.push_back((t, a.th));
+            while recent.front().is_some_and(|r| t - r.0 > frame) {
+                recent.pop_front();
+            }
+            if key(a) == key(b) {
+                if let Some(s) = since.take() {
+                    longest = longest.max(t - s);
+                }
+                if a.stage == Stage::Raise {
+                    let d = (a.th[0] - b.th[0]).abs().max((a.th[1] - b.th[1]).abs());
+                    worst = worst.max(d);
+                    raising += 1;
+                    let off = |th: &[f32; 2]| (th[0] - b.th[0]).abs().max((th[1] - b.th[1]).abs());
+                    near += u32::from(recent.iter().any(|r| off(&r.1) < 2.0));
+                }
+            } else {
+                apart += 0.002;
+                since.get_or_insert(t);
+            }
+            for (i, g) in [a, b].iter().enumerate() {
+                if g.stage == Stage::Plates && plates[i].is_none() {
+                    plates[i] = Some(t);
+                }
+                photo[i] |= g.stage == Stage::Photo;
+            }
+        });
+        assert!(photo[0] && photo[1], "{why}: the picture not reached");
+        let (Some(pa), Some(pb)) = (plates[0], plates[1]) else {
+            panic!("{why}: the rafters not reached");
+        };
+        assert!((pa - pb).abs() < 0.2, "{why}: rafters {pa:.2} and {pb:.2}");
+        assert!(
+            longest < 0.15,
+            "{why}: the phones disagreed for {longest:.2} s"
+        );
+        assert!(
+            apart < 1.5,
+            "{why}: the phones disagreed for {apart:.2} s in all"
+        );
+        assert!(
+            worst < 8.0,
+            "{why}: the bent's angles differed by {worst:.1}°"
+        );
+        let k = f64::from(near) / f64::from(raising.max(1));
+        assert!(
+            k > 0.94,
+            "{why}: the bent's angle within 2° only {k:.3} of the time"
+        );
+        eprintln!("{why}: apart {apart:.2} s, longest {longest:.2} s, within 2° {k:.3}, worst {worst:.1}°");
+    }
+}
