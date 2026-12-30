@@ -76,7 +76,9 @@ legitimate stream is known (the NFB page offers no player), so its museum link i
 **As built.** One drawing: the glen floor is laid once in three layers of pastel hatching (a dark wash with
 the stick's side, the colour, the lights) and never changes; the area of interest (the stags, their breath,
 the hinds, the count-in's stones, a thin mist) is drawn again in pastel strokes for every state
-(`pastel.rs`). The camera (`camera.rs`, `camera.wgsl`) keeps two states on two sheets and exposes both at
+(`pastel.rs`). The floor's chalk is kept low and sunk toward the card, and each deer is built up as a pastel
+is: a dark underlay rubbed in with the stick's side, the coat hatched over it, broken lights where the low sun
+catches the back and flank and dots of the lightest, so the area of interest carries the drawing's lights. The camera (`camera.rs`, `camera.wgsl`) keeps two states on two sheets and exposes both at
 once, the old one fading out over exactly the time the new one fades in, so every state is mixed into the
 next as McLaren's chain was; the pastel catches on the card's fixed tooth and every edge is broken by it,
 under two lamps, on a colour stock's grain. **What differs, and why:** McLaren's mixes were 40 to 48 frames
@@ -86,8 +88,8 @@ card was): a mid-tone dusk violet-grey, as a pastel is usually drawn on toned pa
 glow off it and its darks sink in. Each deer is drawn for its own player, as seen from where that player sits
 at their end of the glen: from behind and a little to the side, standing up the right way for them, its
 legs, flank, mane, head and antlers showing, with its long shadow on the ground; the other player's stag is
-upside down for them, as theirs is for the other. That view, each player's chalk glowing round their stag
-and hinds, the gallop drawn on its four poses so the mixes don't blur it, and the turf flung up in the lock
+upside down for them, as theirs is for the other. That view, each player's chalk scumbled into the ground round their stag
+and hinds and where their thumb goes, the gallop drawn on its four poses so the mixes don't blur it, and the turf flung up in the lock
 are ours.
 
 ## The sound

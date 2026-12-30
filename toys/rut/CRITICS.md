@@ -86,3 +86,27 @@ went 13-4 to the bottom seat: stamina must really cost a hammering thumb, and th
   credit, no breath), and a heave too soon after the last slips (gives ground). A seat a finger has played
   stays its player's until the match ends (or 20 s untouched between rounds); a seat never played is the
   toy's side and plays half-heartedly. At the lock's time the leader wins. `tests/bots.rs` proves it.
+
+## Round 3 (ship: no, but close)
+
+Fix 1 would get it shown without a caveat: the stags don't stand out from the ground (heather blobs,
+streaks, glows and stags all at one brightness, busy from a distance; the deer flat cut-outs with stick
+legs, only the ground in pastel). Then: the hinds read as sausages with one tube ear; the loser leaves off
+the top-left in about half a second; the touch rings and colour glows look like interface; no plan's shots
+show the match being won; the fourth rules line is clipped and hard to follow cold.
+
+**What the maker changed (after round 3):**
+
+1. *The stags stand out.* The floor's streaks, tufts and lights are fewer and softer and its chalk sunk
+   toward the card; each deer is built up in layers of pastel (dark underlay, hatched coat, broken lights on
+   the sunlit back and flank, dots of the lightest), its legs hanging from a haunch and shoulder, thicker.
+2. *The hind.* A neck drawn apart from the body (dark along its back, pale throat), a dark contour under the
+   head, and two leaf-shaped ears splayed in a V.
+3. *The loser's run.* It trots a little to its player's right, then wheels and gallops side on across the
+   whole glen, seen for about two seconds.
+4. *Interface marks.* The thumb's ring is a patch of the player's chalk scumbled into the ground; the glow
+   round each animal is strokes of that chalk in the ground; an empty bed is a faint smudge with a few stems.
+5. *A won match.* `plans/match.json`: three rounds outroared, the third hind walks in, the hinds stand and
+   the winner roars its biggest.
+6. *Words.* "Tap to roar. Wait for each roar to finish before tapping again, or he chokes. Locked, tap to
+   heave twice a second; faster, he slips."
