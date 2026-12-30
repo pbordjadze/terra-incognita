@@ -1,7 +1,7 @@
 {
- "_": "Singing Ice, its light on Lake Baikal, Siberia, black ice that sings under a skimmed stone. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "_": "Singing Ice, its light on Lake Baikal, Siberia, black ice that sings under a skimmed stone. Touched, its card comes up; the card touched, it opens; the Earth mark puts it back. Its light now shares a gathering with Khoomei's at Kyzyl: a touch comes nearer until they part, the next raises its card.",
  "restore": "{\"camera\":{\"lon\":104.9,\"lat\":51.9,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"brocken\",\"uyuni\",\"calving\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"gamelan\",\"taiko\",\"steelpan\",\"bianzhong\",\"seaorgan\",\"waterdrum\",\"nyunga\",\"ringingrocks\",\"khoomei\",\"echowand\"]}",
- "seconds": 15,
+ "seconds": 17.5,
  "fps": 20,
  "events": [
   {
@@ -9,11 +9,15 @@
    "tap": "singingice"
   },
   {
-   "t": 4.1,
+   "t": 5.0,
+   "tap": "singingice"
+  },
+  {
+   "t": 6.6,
    "tap": "card"
   },
   {
-   "t": 9.5,
+   "t": 12.0,
    "tap": "earth"
   }
  ],
@@ -23,27 +27,27 @@
    "name": "the-light"
   },
   {
-   "t": 3.7,
+   "t": 6.2,
    "name": "light-touched"
   },
   {
-   "t": 3.7,
+   "t": 6.2,
    "name": "card"
   },
   {
-   "t": 4.5,
+   "t": 7.0,
    "name": "opening"
   },
   {
-   "t": 8.0,
+   "t": 10.5,
    "name": "inside"
   },
   {
-   "t": 10.5,
+   "t": 13.0,
    "name": "back-to-card"
   },
   {
-   "t": 14.8,
+   "t": 17.3,
    "name": "back"
   }
  ],
