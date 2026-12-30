@@ -245,7 +245,10 @@ impl Synth for Player {
             self.pedal = s.pedal;
         }
         let r = rate as f32;
-        self.piano.pedal += (self.pedal - self.piano.pedal) * 0.2;
+        // (comes to rest at zero: a pedal gliding up to nothing would sit in subnormal numbers for good)
+        // (comes to rest at zero: a pedal gliding up to nothing would sit in subnormal numbers for good)
+        self.piano.pedal =
+            toy_kit::voice::rest(self.piano.pedal + (self.pedal - self.piano.pedal) * 0.2);
         self.piano.begin(r);
         let dt = 1.0 / rate;
         let frames = out.len() / channels.max(1);
@@ -326,5 +329,24 @@ mod tests {
             }
         }
         assert!(late > 10.0, "the strings are silent: {late}");
+    }
+
+    /// The pedal let up glides to exactly nothing, never a subnormal number every frame is slow with.
+    #[test]
+    fn the_pedal_let_up_comes_to_rest_at_zero() {
+        let sound = Sound::default();
+        let mut player = Player {
+            shared: sound.0.clone(),
+            piano: Piano::new(),
+            waiting: Vec::with_capacity(512),
+            clock: 0.0,
+            pedal: 1.0,
+        };
+        sound.send(&[], 0.0);
+        let mut buf = vec![0.0f32; 256 * 2];
+        for _ in 0..2000 {
+            player.render(&mut buf, 2, 48_000.0);
+        }
+        assert_eq!(player.piano.pedal, 0.0);
     }
 }
