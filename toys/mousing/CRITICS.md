@@ -96,3 +96,34 @@ verdicts before it. Under each verdict, what the maker changed.
 - **Gates:** chaos (seeds 1–3, 30 s, own target) ok, frames 0.03 ms 1 in 100, heap under 2.2 MB;
   flashes ok (at most 1.0 a second over a quarter of the view, limit 3); play-all 5 of 5; lint clean but
   for the iOS and wasm clippy steps (no targets here); the start film at -16.0 LUFS.
+
+## Round 3: a fresh critic, from the start film and stills (December 30, 2026)
+
+- **Verdict:** ship: yes, with its first fix if cheap. Round 2's fixes seen (the empty hole, the balls
+  dropping on their threads, the button explained, the round's end and restart). Weakest: old dive holes
+  piled up (about eight blue dents by 25 s) and looked like the stir you're meant to touch. Ranked: old
+  holes fill in or fade; the yellow catch ring is a flat graphic circle; the leap still a second's broad
+  hiss; check the self-played round doesn't set the best; the shadow a soft digital blur. Words: "the
+  blue button" could read as a screen button. Sound: the crouch's rising note reads as a synth meter.
+- **Fixed:**
+  - Holes fill in: each dive's hole ages, the snow sifting back in by stages (the rim's tufts slide
+    inward, the blue pales, then a faint dent) and it is gone in four seconds, so only the last dive's
+    hole is plain. The meadow's sheet is laid again only when a hole changes stage.
+  - The catch's ring is a loop of the gold yarn thrown down by hand: a strand laid round once and a
+    little more, bulging where it fell, its loose end lying off it, inside the star of thrown snow.
+  - The "hiss" was the vole's rustle under the crouch (dense grains through a broad band, measured in
+    the film from 8 to 24 kHz for the whole hold): now sparse grains in little runs a few times a second
+    through a narrower, lower band, a scratching; the leap's own push stays a tenth of a second. The
+    crouch's climbing note plays softer than the tunes. The film is at -16.6 LUFS.
+  - The best: the fox by itself already set none, but a leap it took by itself that landed after a
+    finger took over scored in the finger's round. A round counts only once a finger plays it
+    (`Hunt::counts`, as Flying Fish's), and a leap scores only in the round it was taken in; unit tests
+    for the fox alone, a finger's catch, and the take-over mid-leap. The button the critic saw in the
+    film came from the plan's scripted touches, which play as a finger: that is the round it should mark.
+  - A fox standing on the glass casts a close-cut shadow; leaping, it lifts off and the shadow blurs.
+  - Words: "the blue button sewn on it marks your best round".
+- **Left, and why:** the shadow is still a wash, not a real under-lit cut-out (the camera shader has one
+  lamp); the crouch's note keeps climbing the scale, since it is how the leap's length is heard.
+- **Gates:** chaos (seeds 1–3, 30 s, own target) ok, frames 0.03 ms 1 in 100, heap under 2.2 MB;
+  flashes ok (at most 1.0 a second over a quarter of the view, limit 3); play-all 5 of 5; unit tests 6
+  of 6; lint clean but for the iOS and wasm clippy steps (no targets here).
