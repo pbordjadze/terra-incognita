@@ -297,7 +297,7 @@ impl Choir {
                 s.follow(f, rules, dt as f32);
                 s.amp = 1.0;
                 s.lungs = (s.lungs - dt as f32 / 40.0).max(0.0);
-            } else if s.since_up < RELEASE + 0.5 {
+            } else if s.since_up < RELEASE {
                 // the breath's end: the drone sags a little and fades
                 s.since_up += dt;
                 let u = (s.since_up / RELEASE).min(1.0) as f32;
@@ -305,18 +305,24 @@ impl Choir {
                 s.f0 = F0 * (1.0 - 0.025 * u * u);
             }
         }
-        if fingers == 0 && self.alone <= WAIT && self.s[1].since_up > RELEASE {
-            // while they wait to sing again, the second singer keeps a quiet drone going, so the steppe
-            // never falls to the wind alone
-            let b = &mut self.s[1];
-            b.f0 = F0;
-            b.amp += (0.32 - b.amp) * (1.0 - (-dt / 0.4).exp()) as f32;
-            b.mouth = Mouth {
-                focus: F0 * 0.5 * 5.0,
-                sharp: 0.1,
-                karg: 1.0,
-            };
-            b.breath = 0.0;
+        if fingers == 0 && self.alone <= WAIT {
+            // while they wait to sing again, a singer whose breath has ended keeps a quiet drone going (the
+            // second, once his own has), so the steppe never falls to the wind alone
+            let holder = if self.s[1].since_up >= RELEASE { 1 } else { 0 };
+            for (i, b) in self.s.iter_mut().enumerate() {
+                if b.since_up < RELEASE {
+                    continue;
+                }
+                let target = if i == holder { 0.5 } else { 0.0 };
+                b.f0 = F0;
+                b.amp += (target - b.amp) * (1.0 - (-dt / 0.25).exp()) as f32;
+                b.mouth = Mouth {
+                    focus: F0 * 0.5 * 5.0,
+                    sharp: 0.1,
+                    karg: 1.0,
+                };
+                b.breath = 0.0;
+            }
         }
         if fingers == 0 && self.alone > WAIT {
             if self.alone - dt <= WAIT {
@@ -327,7 +333,7 @@ impl Choir {
                 };
             }
             self.run_script(dt);
-        } else if fingers == 1 && self.s[1].finger.is_none() && self.s[1].since_up > RELEASE {
+        } else if fingers == 1 && self.s[1].finger.is_none() && self.s[1].since_up >= RELEASE {
             // a second singer is quiet while one finger sings
             self.s[1].amp = 0.0;
         }
