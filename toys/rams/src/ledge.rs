@@ -308,7 +308,6 @@ impl Ram {
         if self.since < DOWN * 0.5 {
             let k = 1.0 - self.since / (DOWN * 0.5);
             self.down += 2.6 * dt;
-            self.d -= 0.6 * dt;
             self.roll += 11.0 * k * dt;
         } else {
             self.down = (self.down - 4.0 * dt).max(0.0);
