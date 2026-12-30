@@ -47,10 +47,10 @@ const KEEP: f64 = 2.8;
 /// A sheep's body radius for walls (m).
 const BODY: f64 = 0.45;
 /// The longest round (s): then the whistle goes and the pen with more wins.
-pub const WHISTLE: f64 = 30.0;
+pub const WHISTLE: f64 = 20.0;
 /// After a level whistle the next sheep penned wins; if none is by this (s), the judge gives the round to
 /// the dog that has worked its sheep longer (`Flock::worked`).
-pub const LAST: f64 = 40.0;
+pub const LAST: f64 = 26.0;
 
 pub use crate::field::{left, Field, GATE, PEN_BACK, PEN_D, PEN_W};
 

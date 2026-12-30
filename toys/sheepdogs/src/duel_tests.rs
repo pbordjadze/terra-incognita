@@ -364,3 +364,17 @@ fn duel_both_ends_even_and_rounds_end_with_a_winner() {
         }
     }
 }
+
+#[test]
+fn duel_mirrored_rounds_end_well_before_forty_seconds() {
+    use Bot::*;
+    // two players playing the same way: a level round still has its end in sight, the whistle at 20 s
+    // and the judge's at 26 s, never the old 40 s
+    for bot in [Handler, Mash, Flail, Novice] {
+        let r = many([Some(bot), Some(bot)], SEEDS, SECONDS);
+        show(&format!("mirrored {bot:?}"), &r);
+        assert!(r.rounds > 0, "{bot:?}: {r:?}");
+        assert!(r.longest <= 27.0, "{bot:?} mirrored: {r:?}");
+        assert!(r.draws == 0, "{bot:?} mirrored draws: {r:?}");
+    }
+}
