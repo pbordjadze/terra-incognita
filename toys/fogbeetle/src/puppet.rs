@@ -39,11 +39,19 @@ impl View {
     pub fn stand(&self) -> f64 {
         self.size[0] * 0.5 - self.length() * 0.12
     }
-    /// Where the kept beetle of `player` stands (px, its middle) and its length.
+    /// Where the kept beetle of `player` stands (px, its middle) and its length: every other one a step
+    /// further back up the sand, so they can be big and still all fit across.
     pub fn slot(&self, player: usize) -> ([f64; 2], f64) {
         let [w, h] = self.size;
-        let l = (self.length() * 0.8).min(w * 0.23);
-        ([w * (0.155 + 0.235 * player as f64), h * 0.89 - l * 0.3], l)
+        let l = (self.length() * 0.9).min(w * 0.26);
+        let back = (player % 2) as f64 * l * 0.3;
+        (
+            [
+                w * (0.17 + 0.235 * player as f64),
+                h * 0.89 - l * 0.3 - back,
+            ],
+            l,
+        )
     }
 }
 
@@ -251,8 +259,10 @@ pub fn beads(p: &mut Painter, pose: &Pose, beads: &[Bead]) {
 }
 
 /// Fog settling thick on a back turned well into the wind (`catching` 0..1), and the last gulp: the
-/// drop that ran off the front of the back carried over the head into its mouth (`sip` s ago).
-pub fn drinking(p: &mut Painter, pose: &Pose, catching: f64, fog: f64, sip: f64, drops: f64) {
+/// drop that ran off the front of the back carried over the head into its mouth (`sip` s ago), and those
+/// pooled at the front waiting to follow it.
+pub fn drinking(p: &mut Painter, pose: &Pose, air: (f64, f64), sip: f64, drops: f64, pool: f64) {
+    let (catching, fog) = air;
     let l = pose.length;
     let a = (catching.clamp(0.0, 1.2) * fog.clamp(0.0, 1.0)) as f32;
     if a > 0.02 {
@@ -264,50 +274,54 @@ pub fn drinking(p: &mut Painter, pose: &Pose, catching: f64, fog: f64, sip: f64,
             p.disc(f(at), r, r * 0.9, [0.93, 0.95, 0.97, 0.36 * a]);
         }
     }
-    if sip < GULP {
-        let k = sip / GULP;
-        let r =
-            (dune::BEAD * drops.max(1.0).cbrt() * 1.3 * l).max(3.5) * (1.0 - smooth(0.82, 1.0, k));
-        let r = r as f32;
-        // the wet way it came, darkened and shining behind it
-        let mut a = pose.to_screen(gulp_path(0.0));
-        let steps = 8;
-        for i in 1..=steps {
-            let u = k.min(0.85) * i as f64 / steps as f64;
-            let b = pose.to_screen(gulp_path(u));
-            let fade = 0.25 + 0.75 * i as f32 / steps as f32;
-            p.line(
-                f(a),
-                f(b),
-                r * 0.4 * fade,
-                0.8,
-                [0.85, 0.92, 0.96, 0.55 * fade],
-            );
-            a = b;
-        }
-        let at = pose.to_screen(gulp_path(k.min(1.0)));
-        p.disc(f(at), r, 0.9, [0.7, 0.8, 0.86, 0.6]);
-        p.ring(f(at), r * 0.85, r * 0.3, 0.9, [0.15, 0.18, 0.2, 0.4]);
+    let glass = |p: &mut Painter, at: [f64; 2], r: f32| {
+        p.disc(f(at), r, 0.9, [0.7, 0.8, 0.86, 0.62]);
+        p.ring(f(at), r * 0.85, r * 0.3, 0.9, [0.15, 0.18, 0.2, 0.45]);
         p.disc(
             [at[0] as f32 - r * 0.35, at[1] as f32 - r * 0.4],
             r * 0.3,
             0.8,
             [1.0, 1.0, 1.0, 0.95],
         );
+    };
+    let size = |drops: f64| (dune::BEAD * drops.max(1.0).cbrt() * 1.5).max(0.05) * l;
+    // the beads that ran off the front, pooled there while the one before them goes down
+    if pool > 0.0 {
+        glass(p, pose.to_screen(gulp_path(0.0)), size(pool) as f32);
+    }
+    if sip < dune::GULP {
+        let k = sip / dune::GULP;
+        let r = (size(drops) * (1.0 - 0.7 * smooth(0.8, 1.0, k))) as f32;
+        // the wet way it came, darkened and shining behind it
+        let mut a = pose.to_screen(gulp_path(0.0));
+        let steps = 10;
+        for i in 1..=steps {
+            let u = k.min(0.97) * i as f64 / steps as f64;
+            let b = pose.to_screen(gulp_path(u));
+            let fade = 0.3 + 0.7 * i as f32 / steps as f32;
+            p.line(
+                f(a),
+                f(b),
+                r * 0.45 * fade,
+                0.8,
+                [0.85, 0.92, 0.96, 0.6 * fade],
+            );
+            a = b;
+        }
+        if k < 0.97 {
+            glass(p, pose.to_screen(gulp_path(k)), r);
+        }
         // and the mouth glistens as it swallows
         let mouth = pose.to_screen(gulp_path(1.0));
-        let shine = (smooth(0.75, 0.88, k) * (1.0 - smooth(0.9, 1.0, k))) as f32;
+        let shine = (smooth(0.8, 0.92, k) * (1.0 - smooth(0.95, 1.0, k))) as f32;
         p.disc(
             f(mouth),
+            (l * 0.045) as f32,
             (l * 0.035) as f32,
-            (l * 0.03) as f32,
-            [1.0, 1.0, 0.95, 0.85 * shine],
+            [1.0, 1.0, 0.95, 0.9 * shine],
         );
     }
 }
-
-/// How long (s) the last drop takes from the front of its back over its shield and head to its mouth.
-pub const GULP: f64 = 1.3;
 
 /// The way a drop goes from the front of its back to its mouth (`k` 0..1), in the beetle's frame:
 /// down the front of its wing cases, over its shield and down its face.
@@ -397,7 +411,7 @@ pub fn squall(p: &mut Painter, view: &View, middle: [f64; 2], until: f64, peak: 
 }
 
 /// A kept beetle at its place by the dune's foot, its joints in its player's enamel and its belly as full
-/// as it drank: swollen round with dark honey-glass water and shining if it drank well, a flat line of
+/// as it drank: swollen round with clear water and shining if it drank well, a flat line of
 /// plates under its cases if it didn't. Each has its own small lamp, so they stay lit as the set dims.
 pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, lamps: f64) {
     let s = lamps.clamp(0.0, 1.0).max(0.85) as f32;
@@ -433,49 +447,7 @@ pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, la
         }
     };
     legs(p, true);
-    let honey = |a: f32, b: f32| (a + (b - a) * w) * s;
-    let half = (bw - br).max(0.0);
-    p.line(
-        f([x0 - half, y]),
-        f([x0 + half, y]),
-        br as f32,
-        0.9,
-        [
-            honey(0.09, 0.24),
-            honey(0.06, 0.11),
-            honey(0.045, 0.035),
-            1.0,
-        ],
-    );
-    if belly > 0.05 {
-        // the low sun glowing through the water, deepest at the bottom of the swell
-        p.line(
-            f([x0 - half * 0.8, y + br * 0.45]),
-            f([x0 + half * 0.8, y + br * 0.45]),
-            (br * 0.5) as f32,
-            (br * 0.45) as f32,
-            [0.95 * s, 0.52 * s, 0.15 * s, 0.6 * w],
-        );
-        // the stretched pale joints between its plates
-        for k in 0..5 {
-            let x = x0 + (k as f64 - 2.0) * bw * 0.36;
-            let dy = br * (1.0 - ((x - x0) / bw).powi(2)).max(0.0).sqrt();
-            p.line(
-                f([x, y + dy * 0.2]),
-                f([x, y + dy * 0.85]),
-                (br * 0.04).max(0.6) as f32,
-                0.8,
-                [0.86 * s, 0.72 * s, 0.5 * s, 0.7 * w],
-            );
-        }
-        // the lamp's window on the swell
-        p.disc(
-            f([x0 + bw * 0.35, y + br * 0.35]),
-            (br * 0.22) as f32,
-            (br * 0.12) as f32,
-            [1.0, 0.98, 0.92, 0.9 * w * s],
-        );
-    }
+    kept_belly(p, [x0, y], bw, br, w, s);
     // the wing cases, the shield and head
     p.line(
         f([at[0] - l * 0.2, y - l * 0.07]),
@@ -504,6 +476,59 @@ pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, la
         [1.0, 0.92, 0.8, 0.4 * s],
     );
     legs(p, false);
+}
+
+/// A kept beetle's belly (its middle `at`, half its width `bw` and its depth `br`, px), as full of clear
+/// water as `w` (0..1), lit `s`.
+fn kept_belly(p: &mut Painter, at: [f64; 2], bw: f64, br: f64, w: f32, s: f32) {
+    let [x0, y] = at;
+    let belly = w;
+    let water = |a: f32, b: f32| (a + (b - a) * w) * s;
+    let half = (bw - br).max(0.0);
+    p.line(
+        f([x0 - half, y]),
+        f([x0 + half, y]),
+        br as f32,
+        0.9,
+        [water(0.09, 0.1), water(0.06, 0.22), water(0.045, 0.26), 1.0],
+    );
+    if belly > 0.05 {
+        // the sand's light coming through the clear water, brightest at the bottom of the swell, and the
+        // water's level surface inside it
+        p.line(
+            f([x0 - half * 0.8, y + br * 0.6]),
+            f([x0 + half * 0.8, y + br * 0.6]),
+            (br * 0.5) as f32,
+            (br * 0.45) as f32,
+            [0.55 * s, 0.85 * s, 0.88 * s, 0.5 * w],
+        );
+        p.line(
+            f([x0 - half * 0.9, y + br * 0.3]),
+            f([x0 + half * 0.9, y + br * 0.3]),
+            (br * 0.05).max(0.7) as f32,
+            0.8,
+            [0.85 * s, 0.97 * s, 1.0 * s, 0.8 * w],
+        );
+        // the stretched pale joints between its plates
+        for k in 0..5 {
+            let x = x0 + (k as f64 - 2.0) * bw * 0.36;
+            let dy = br * (1.0 - ((x - x0) / bw).powi(2)).max(0.0).sqrt();
+            p.line(
+                f([x, y + dy * 0.2]),
+                f([x, y + dy * 0.85]),
+                (br * 0.04).max(0.6) as f32,
+                0.8,
+                [0.8 * s, 0.78 * s, 0.7 * s, 0.6 * w],
+            );
+        }
+        // the lamp's window on the swell
+        p.disc(
+            f([x0 + bw * 0.35, y + br * 0.35]),
+            (br * 0.22) as f32,
+            (br * 0.12) as f32,
+            [1.0, 0.98, 0.92, 0.9 * w * s],
+        );
+    }
 }
 
 /// The hero's pose on the set this moment: on the crest, climbing, tumbling or shown.

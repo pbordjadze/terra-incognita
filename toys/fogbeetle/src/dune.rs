@@ -51,6 +51,9 @@ const WIND_PUSH: f64 = 9.0;
 /// across the picture (lengths a second): faster than the fog it drives.
 pub const GUST_LEAD: f64 = 2.5;
 pub const FRONT_SPEED: f64 = 0.75;
+/// How long (s) a drop takes from the front of its back over its shield and head to its mouth: slow
+/// enough to follow on a phone.
+pub const GULP: f64 = 2.4;
 /// How often (s) the beetle left alone bows its head for a moment.
 const PILOT_EVERY: f64 = 11.0;
 
@@ -143,6 +146,8 @@ pub struct Dune {
     pub catching: f64,
     pub sip: f64,
     pub sip_drops: f64,
+    /// Drops pooled at the front of its back waiting for the one on its way to the mouth to go down.
+    pub pool: f64,
 }
 
 fn smooth(a: f64, b: f64, x: f64) -> f64 {
@@ -196,6 +201,7 @@ impl Dune {
             catching: 0.0,
             sip: 9.0,
             sip_drops: 0.0,
+            pool: 0.0,
         };
         // the air already full of fog
         for k in 0..MOTES / 2 {
@@ -219,6 +225,7 @@ impl Dune {
         self.player = None;
         self.catching = 0.0;
         self.sip = 9.0;
+        self.pool = 0.0;
         self.gust_at = 2.5 + self.rng.uniform() * 3.0;
     }
 
@@ -304,6 +311,9 @@ impl Dune {
         let dt = dt.min(0.1);
         self.t += dt;
         self.sip += dt;
+        if self.sip >= GULP && self.pool > 0.0 {
+            self.swallow();
+        }
         self.gusts(dt);
         self.blown = (self.blown + self.wind() * dt) % 10_000.0;
         match self.phase {
@@ -354,6 +364,7 @@ impl Dune {
                 self.tumble = Some(self.t);
                 self.tumbles = self.tumbles.wrapping_add(1);
                 self.beads = [Bead::default(); BEADS];
+                self.pool = 0.0;
                 self.angle = 0.0;
             }
             self.slip = if self.on[2] { 0.0 } else { 1.0 };
@@ -457,10 +468,20 @@ impl Dune {
         }
     }
 
+    /// Beads that ran off the front of its back: drunk now, and pooled there as one drop that goes down to
+    /// its mouth as soon as the last one has (one at a time, so a reader can follow each).
     fn drink(&mut self, drops: f64) {
         self.drank += drops * PERCENT_A_DROP;
+        self.pool += drops;
+        if self.sip >= GULP {
+            self.swallow();
+        }
+    }
+
+    fn swallow(&mut self) {
         self.sip = 0.0;
-        self.sip_drops = drops;
+        self.sip_drops = self.pool;
+        self.pool = 0.0;
         self.gulps = self.gulps.wrapping_add(1);
     }
 
@@ -580,6 +601,30 @@ mod tests {
             n += 1;
         }
         (d.drank, d.tumbles)
+    }
+
+    #[test]
+    fn drops_go_down_to_its_mouth_one_at_a_time() {
+        let mut d = Dune::new(3);
+        d.begin();
+        d.claim();
+        let mut last = d.gulps;
+        let mut since = f64::INFINITY;
+        let mut shortest = f64::INFINITY;
+        for _ in 0..30 * 40 {
+            d.step(1.0 / 30.0, STUDIED);
+            since += 1.0 / 30.0;
+            if d.gulps != last {
+                shortest = shortest.min(since);
+                since = 0.0;
+                last = d.gulps;
+            }
+        }
+        assert!(d.gulps > 3, "it drank {} times", d.gulps);
+        assert!(
+            shortest >= GULP - 0.05,
+            "a drop restarted after {shortest} s"
+        );
     }
 
     #[test]

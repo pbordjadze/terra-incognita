@@ -226,21 +226,33 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   // the belly's plates, browner than the cases, and between them the joints stretched pale and wet
   let under = select(0.0, smoothstep(-0.01, -0.05, q.y) * (1.0 - kp) * (1.0 - kh), q.y < 0.0);
   c = mix(c, vec3<f32>(0.1, 0.065, 0.045) * (0.7 + diff), under * 0.8);
-  // a full belly is stretched thin over the water: a swollen drop of honey-dark glass, the low sun glowing
-  // through it deepest at the bottom of the swell, a dark rim against the sand
+  // a full belly is stretched thin over the water it drank: clear and cool as glass, the sand's light
+  // coming through it from below, and its surface inside held level as the body tips (and swaying a little
+  // after each photograph, the water settling), the skin above it empty and dark
   let full = under * min(belly, 1.0);
-  let deep = vec3<f32>(0.36, 0.17, 0.05) * (0.55 + 0.75 * diff);
-  let through = vec3<f32>(1.0, 0.6, 0.2) * smoothstep(-0.2, -0.95, bl.y) * (0.45 + 0.55 * lit);
-  // in the shade of its cases at the top of the swell
-  let shade = mix(0.45, 1.0, smoothstep(-0.05, -0.4, bl.y));
-  c = mix(c, (deep + through * 0.7) * shade, full);
-  c = mix(c, vec3<f32>(0.9, 0.76, 0.52) * (0.55 + 0.5 * diff), membrane * 0.45 * min(belly * 1.4, 1.0));
-  // the water's glints: a window of the lamp on its swell, and the sand's light along its rim
+  let depth = 0.035 + 0.5 * belly;
+  // the belly's middle and its lowest point, in the screen's frame (lengths, y up)
+  let mid = vec2<f32>(0.02 * cs, 0.02 * sn);
+  let low = mid.y - sqrt(sq(0.42 * sn) + sq(depth * cs));
+  let sway = 0.018 * sin(u.time * 0.31) + 0.01 * sin(u.time * 0.83 + 1.3);
+  let level = low + (mid.y - low) * (0.3 + 0.6 * min(belly, 1.0)) + sway * (wx - mid.x) / 0.4 + sway * 0.3;
+  let wet_in = smoothstep(level + px_l * 1.5, level - px_l * 1.5, wy);
+  let deep = vec3<f32>(0.09, 0.22, 0.26) * (0.6 + 0.7 * diff);
+  let through = vec3<f32>(0.62, 0.88, 0.9) * smoothstep(level - 0.02, low, wy) * (0.35 + 0.45 * lit);
+  let warm = vec3<f32>(0.95, 0.72, 0.45) * smoothstep(-0.55, -0.95, bl.y) * 0.35 * lit;
+  let water = deep + through * 0.75 + warm;
+  let empty = vec3<f32>(0.11, 0.08, 0.065) * (0.7 + diff);
+  c = mix(c, mix(empty, water, wet_in), full);
+  // the water's surface seen through the skin: a bright thin line, brighter where the lamp catches it
+  let surface = smoothstep(px_l * 2.5, 0.0, abs(wy - level)) * smoothstep(0.02, 0.12, bl.z);
+  c += vec3<f32>(0.85, 0.97, 1.0) * surface * full * 0.9;
+  c = mix(c, vec3<f32>(0.8, 0.78, 0.7) * (0.55 + 0.5 * diff), membrane * 0.4 * min(belly * 1.4, 1.0));
+  // the glints of the glass: a window of the lamp on its swell, and the sand's light along its rim
   let win = length((bl.xy - vec2<f32>(0.3, -0.38)) / vec2<f32>(0.2, 0.12));
-  c += vec3<f32>(1.0, 0.98, 0.92) * smoothstep(1.0, 0.5, win) * full * 1.2;
+  c += vec3<f32>(1.0, 0.99, 0.96) * smoothstep(1.0, 0.5, win) * full * 1.0;
   let win2 = length((bl.xy - vec2<f32>(-0.45, -0.5)) / vec2<f32>(0.08, 0.06));
-  c += vec3<f32>(1.0, 0.98, 0.92) * smoothstep(1.0, 0.4, win2) * full * 0.8;
-  c += vec3<f32>(1.0, 0.82, 0.55) * smoothstep(0.1, 0.0, bl.z) * smoothstep(-0.5, -0.9, bl.y) * full * 0.8;
+  c += vec3<f32>(1.0, 0.99, 0.96) * smoothstep(1.0, 0.4, win2) * full * 0.7;
+  c += vec3<f32>(0.75, 0.9, 0.95) * smoothstep(0.1, 0.0, bl.z) * smoothstep(-0.5, -0.9, bl.y) * full * 0.6;
   let wet = (pow(max(dot(nn, hk), 0.0), 24.0) + pow(max(dot(nn, hf), 0.0), 30.0) * 0.5) * under * min(belly * 1.3, 1.0);
   c += vec3<f32>(1.0, 0.97, 0.9) * wet * 1.2;
   return vec4<f32>(c, cover);

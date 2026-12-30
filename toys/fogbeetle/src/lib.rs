@@ -53,6 +53,7 @@ struct Shot {
     catching: f64,
     sip: f64,
     sip_drops: f64,
+    pool: f64,
     /// The next gust's front: how long before it reaches the beetle (s), and how strong.
     front: Option<(f64, f64)>,
     number: i64,
@@ -204,7 +205,7 @@ impl FogBeetle {
         pose.at[1] += j(3.07) * 0.4;
         // a swallow swells its belly a moment as the drop goes down
         if d.standing() {
-            let k = ((d.sip - puppet::GULP * 0.85) / 0.6).clamp(0.0, 1.0);
+            let k = ((d.sip - dune::GULP * 0.85) / 0.6).clamp(0.0, 1.0);
             pose.belly +=
                 0.08 * (k * std::f64::consts::PI).sin() * (d.sip_drops.min(6.0) / 6.0).sqrt();
         }
@@ -225,6 +226,7 @@ impl FogBeetle {
             catching: d.catching,
             sip: d.sip,
             sip_drops: d.sip_drops,
+            pool: d.pool,
             front: d.gust_front(),
             number: n,
         });
@@ -388,7 +390,7 @@ impl Toy for FogBeetle {
         puppet::legs(p, pose, |x| if front { floor } else { view.dune_y(x) });
         puppet::beads(p, pose, &s.beads);
         if self.dune.standing() {
-            puppet::drinking(p, pose, s.catching, s.air.fog, s.sip, s.sip_drops);
+            puppet::drinking(p, pose, (s.catching, s.air.fog), s.sip, s.sip_drops, s.pool);
         }
         puppet::trickle(p, &view, pose, s.slip, s.number);
         let middle = [
@@ -404,7 +406,11 @@ impl Toy for FogBeetle {
             Phase::Show(at) if self.dune.t - at < 5.2 => self.dune.player,
             _ => None,
         };
-        for k in 0..dune::PLAYERS {
+        // the ones further back first
+        for k in (1..dune::PLAYERS)
+            .step_by(2)
+            .chain((0..dune::PLAYERS).step_by(2))
+        {
             let (at, l) = view.slot(k);
             if let Some(m) = self.dune.marks[k].filter(|_| showing != Some(k)) {
                 puppet::kept(p, at, l, m.drank, k, pose.lamps);
