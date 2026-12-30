@@ -319,6 +319,7 @@ fn full_chrome() -> Chrome {
             field: true,
             heading: true,
         },
+        calm: true,
         reaction: Some(Reaction {
             feel: Some(Feel::Meh),
             laggy: true,
