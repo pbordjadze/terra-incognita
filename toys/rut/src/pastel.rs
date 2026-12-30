@@ -74,9 +74,9 @@ const SKY_WATER: Rgb = [0.86, 0.90, 1.0];
 const STONE: Rgb = [0.70, 0.68, 0.72];
 /// Grass pressed flat where a hind has lain: a pale, dry, chalky straw.
 const DRY_GRASS: Rgb = [0.93, 0.88, 0.72];
-pub(crate) const COAT: Rgb = [0.50, 0.22, 0.12];
+pub(crate) const COAT: Rgb = [0.66, 0.31, 0.15];
 pub(crate) const HEAD: Rgb = [0.74, 0.58, 0.44];
-pub(crate) const COAT_LIT: Rgb = [0.98, 0.62, 0.32];
+pub(crate) const COAT_LIT: Rgb = [1.0, 0.68, 0.36];
 pub(crate) const MANE: Rgb = [0.17, 0.09, 0.08];
 pub(crate) const RUMP: Rgb = [0.96, 0.86, 0.64];
 pub(crate) const ANTLER: Rgb = [0.98, 0.94, 0.80];
@@ -147,6 +147,18 @@ fn evening(c: Rgb, at: [f64; 2]) -> Rgb {
     ]
 }
 
+/// The glen floor's chalk: in the evening's light, and sunk toward the card (darker, greyer) so it stays
+/// behind the deer, which carry the drawing's lights, as the area of interest does in McLaren's drawings.
+fn floor(c: Rgb, at: [f64; 2]) -> Rgb {
+    let c = evening(c, at);
+    let (k, d) = (0.22, 0.86);
+    [
+        c[0] * d + (CARD[0] - c[0] * d) * k,
+        c[1] * d + (CARD[1] - c[1] * d) * k,
+        c[2] * d + (CARD[2] - c[2] * d) * k,
+    ]
+}
+
 impl Chalk<'_> {
     fn px_m(&self) -> f32 {
         (self.view.s * self.view.ppp) as f32
@@ -154,7 +166,7 @@ impl Chalk<'_> {
 
     /// A stroke from `a` to `b` (m), `w` wide (m): a few rough lines laid over each other.
     pub fn stroke(&mut self, a: [f64; 2], b: [f64; 2], w: f64, c: Rgb, alpha: f32) {
-        let c = if self.lit { evening(c, a) } else { c };
+        let c = if self.lit { floor(c, a) } else { c };
         let (pa, pb) = (self.view.px(a), self.view.px(b));
         let wpx = (w as f32 * self.px_m()).max(0.8);
         let d = [pb[0] - pa[0], pb[1] - pa[1]];
@@ -181,7 +193,7 @@ impl Chalk<'_> {
 
     /// A soft patch rubbed in with the side of the stick (m).
     pub fn rub(&mut self, at: [f64; 2], r: f64, c: Rgb, alpha: f32) {
-        let c = if self.lit { evening(c, at) } else { c };
+        let c = if self.lit { floor(c, at) } else { c };
         let p = self.view.px(at);
         let rpx = (r as f32 * self.px_m()).max(0.8);
         let col = [c[0], c[1], c[2], (alpha * 0.6 * self.strength).min(1.0)];
@@ -235,8 +247,8 @@ pub fn ground(c: &mut Chalk) {
     // over it, then the lights where the evening sun falls on the middle of the glen
     let layers: [(f64, f64, f64, f32, f32); 3] = [
         (0.55, 1.1, 0.5, 0.8, 1.0),
-        (0.34, 0.95, 0.3, 1.0, 0.75),
-        (0.3, 0.55, 0.07, 1.3, 0.22),
+        (0.42, 1.0, 0.38, 1.0, 0.5),
+        (0.4, 0.55, 0.07, 1.3, 0.08),
     ];
     for (n, &(step, len, w, tone, keep)) in layers.iter().enumerate() {
         let mut u = -ru;
@@ -277,7 +289,7 @@ pub fn ground(c: &mut Chalk) {
                         [m * (jv + d[0]), m * (ju + d[1])],
                         w,
                         col,
-                        if n == 2 { 0.7 * (tone - 0.3) } else { 0.75 },
+                        if n == 2 { 0.4 * (tone - 0.3) } else { 0.45 },
                     );
                 }
             }
@@ -290,7 +302,7 @@ pub fn ground(c: &mut Chalk) {
 
 /// Heather and bracken in tufts, each lit on its western side with its shadow to the east.
 fn tufts(c: &mut Chalk, rv: f64, ru: f64) {
-    for _ in 0..60 {
+    for _ in 0..20 {
         let v = c.rng.signed() * rv;
         let u = -c.rng.unit() * ru;
         let g = lawn(v, u);
@@ -310,21 +322,21 @@ fn tufts(c: &mut Chalk, rv: f64, ru: f64) {
                 [at[0] + SHADOW_DIR[0] * r, at[1] + SHADOW_DIR[1] * r],
                 r * 1.1,
                 SHADOW,
-                0.45,
+                0.3,
             );
             for _ in 0..4 {
                 let q = [
                     at[0] + c.rng.signed() * r * 0.6,
                     at[1] + c.rng.signed() * r * 0.4,
                 ];
-                c.rub(q, r * 0.55, col, 0.9);
+                c.rub(q, r * 0.55, col, 0.5);
             }
             c.stroke(
                 [at[0] - r * 0.5, at[1] - r * 0.3],
                 [at[0] - r * 0.7, at[1] + r * 0.3],
                 r * 0.25,
                 lit,
-                0.7,
+                0.25,
             );
         }
     }

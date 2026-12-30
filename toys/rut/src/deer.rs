@@ -14,6 +14,8 @@ use std::f64::consts::TAU;
 
 /// How far a point's height leans it toward the middle (u per metre up): the player's view from behind.
 pub const OBL: f64 = 0.85;
+/// The brightest chalk on a deer: the low sun on its coat.
+const SUNLIT: Rgb = [1.0, 0.9, 0.66];
 /// How much of an animal's depth (along the line from its player) is seen.
 const DEPTH: f64 = 0.6;
 /// How far round the player's view is turned from straight behind (radians): enough to see a flank.
@@ -141,6 +143,16 @@ impl Sk<'_> {
         -(dx * sa + dy * ca)
     }
 
+    /// Which side of the body (+x or −x) faces the low sun from +v.
+    fn sun_side(&self) -> f64 {
+        let r = self.b.at(1.0, 0.0);
+        if r[0] >= self.b.origin()[0] {
+            1.0
+        } else {
+            -1.0
+        }
+    }
+
     fn col(&self, c: Rgb) -> Rgb {
         if self.look == Look::Shadow {
             SHADOW
@@ -259,14 +271,36 @@ fn folded(c: &mut Chalk, sk: &Sk) {
     );
 }
 
-/// The player's chalk rubbed round the animal: a glow on the card that says whose it is.
+/// The player's chalk round the animal: a few strokes of it scumbled into the ground about it, at the
+/// slant of the floor's own hatching, and a faint rub with the stick's side, so it says whose it is as a
+/// mark in the drawing rather than a halo.
 fn glow(c: &mut Chalk, sk: &Sk, m: Rgb) {
     let hb = sk.hb;
-    for (y, r) in PROFILE {
-        sk.rub(c, [0.0, y, hb], r + 0.2, m, 0.7);
+    let mut at: Vec<([f64; 2], f64)> = PROFILE
+        .iter()
+        .step_by(2)
+        .map(|&(y, r)| (sk.p([0.0, y, hb]), r))
+        .collect();
+    at.push((sk.p(sk.poll), 0.2));
+    let (sa, ca) = 0.42f64.sin_cos();
+    for (p, r) in at {
+        let s = sk.k.scale;
+        c.rub(p, (r + 0.18) * s, m, 0.22 * sk.a);
+        for _ in 0..4 {
+            let q = [
+                p[0] + c.rng.signed() * (r + 0.3) * s,
+                p[1] + c.rng.signed() * (r + 0.3) * s,
+            ];
+            let l = (0.12 + 0.1 * c.rng.unit()) * s;
+            c.stroke(
+                [q[0] - ca * l, q[1] - sa * l],
+                [q[0] + ca * l, q[1] + sa * l],
+                0.08 * s,
+                m,
+                0.6 * sk.a,
+            );
+        }
     }
-    sk.rub(c, [0.0, 0.7, hb + 0.3], 0.34, m, 0.6);
-    sk.rub(c, sk.poll, 0.3, m, 0.6);
 }
 
 /// Faster than this (m/s) a deer gallops: fore and hind legs in pairs, reaching out and gathered in.
@@ -309,9 +343,25 @@ fn legs(c: &mut Chalk, sk: &Sk, s: &Stance, near: bool) {
                 (hb - 0.25) * 0.5 + lift,
             ];
             let hoof = [x, y + sw * reach - fold * 0.5, lift * 0.5];
+            // the haunch or shoulder the leg hangs from, the thigh tapering to the knee, the shank
+            let mass = if fore { 0.15 } else { 0.2 };
+            sk.rub(c, [x, y - 0.03, hb - 0.08], mass, sk.k.coat, 1.5);
+            sk.line(c, top, knee, 0.24, MANE, 1.6);
             sk.line(c, top, knee, 0.17, sk.k.coat, 1.8);
-            sk.line(c, knee, hoof, 0.1, mix(sk.k.coat, MANE, 0.6), 1.8);
-            sk.rub(c, hoof, 0.05, MANE, 1.4);
+            sk.line(c, knee, hoof, 0.13, mix(sk.k.coat, MANE, 0.55), 1.9);
+            if sk.look == Look::Figure && side == sk.sun_side() {
+                let lit = mix(sk.k.coat, COAT_LIT, 0.7);
+                let off = [x + side * 0.05, 0.0, 0.0];
+                sk.line(
+                    c,
+                    [off[0], top[1], top[2]],
+                    [off[0], knee[1], knee[2]],
+                    0.05,
+                    lit,
+                    1.2,
+                );
+            }
+            sk.rub(c, hoof, 0.065, MANE, 1.6);
         }
     }
 }
@@ -319,33 +369,85 @@ fn legs(c: &mut Chalk, sk: &Sk, s: &Stance, near: bool) {
 fn body(c: &mut Chalk, sk: &Sk, s: &Stance) {
     let hb = sk.hb;
     let coat = mix(sk.k.coat, MANE, s.tired as f32 * 0.35);
+    // first the dark: the whole form rubbed in with the side of a dark stick
     for (y, r) in PROFILE {
         sk.rub(c, [0.0, y, hb], r * 1.08, MANE, 1.2);
     }
-    for (y, r) in PROFILE {
-        sk.rub(c, [0.0, y, hb + 0.03], r * 0.9, coat, 1.6);
-        // the belly in shadow, the back catching the low sun
-        sk.rub(c, [0.0, y, hb - 0.2], r * 0.5, MANE, 0.6);
+    if sk.look == Look::Shadow {
+        return;
     }
-    if sk.look == Look::Figure {
-        for (y, r) in PROFILE {
-            for k in 0..2 {
-                let jy = y + (k as f64 - 0.5) * 0.12 + c.rng.signed() * 0.04;
-                let hh = hb + r * 0.75 + c.rng.signed() * 0.04;
-                sk.line(
-                    c,
-                    [0.0, jy - 0.09, hh],
-                    [0.0, jy + 0.09, hh],
-                    0.07,
-                    COAT_LIT,
-                    1.2,
-                );
-            }
+    // then the colour, hatched across the form in short slanting strokes, the belly left dark
+    let sun = sk.sun_side();
+    for (y, r) in PROFILE {
+        sk.rub(c, [0.0, y, hb + 0.05], r * 0.7, coat, 0.9);
+        for k in 0..4 {
+            let h = hb - r * 0.35 + r * 0.32 * k as f64 + c.rng.signed() * 0.03;
+            let jy = y + c.rng.signed() * 0.06;
+            let col = if k == 0 { mix(coat, MANE, 0.4) } else { coat };
+            sk.line(
+                c,
+                [sun * 0.05, jy - 0.11, h - 0.07],
+                [sun * 0.05, jy + 0.11, h + 0.07],
+                0.08,
+                col,
+                1.5,
+            );
+        }
+    }
+    // the lights where the low sun catches the back and the sunward flank: broken strokes of a pale
+    // stick dragged over the colour, so the card's tooth shows through, and a few dots of the lightest
+    for (n, (y, r)) in PROFILE.iter().enumerate() {
+        for k in 0..2 {
+            let jy = y + (k as f64 - 0.5) * 0.12 + c.rng.signed() * 0.04;
+            let hh = hb + r * 0.72 + c.rng.signed() * 0.04;
+            sk.line(
+                c,
+                [sun * 0.1, jy - 0.1, hh - 0.02],
+                [sun * 0.1, jy + 0.1, hh + 0.02],
+                0.07,
+                COAT_LIT,
+                1.5,
+            );
+        }
+        let lift = (n == 1 || n == 5) as u8 as f32;
+        sk.line(
+            c,
+            [sun * 0.2, *y - 0.08, hb + r * 0.3],
+            [sun * 0.2, *y + 0.06, hb + r * 0.45],
+            0.06,
+            mix(COAT_LIT, SUNLIT, 0.5),
+            1.0 + 0.4 * lift,
+        );
+        if c.rng.unit() < 0.7 {
+            let at = [sun * 0.15, y + c.rng.signed() * 0.1, hb + r * 0.85];
+            sk.rub(c, at, 0.035, SUNLIT, 1.4);
+        }
+    }
+    // the flank the player sees, worked up in lights where the sun is on it and a warm middle tone
+    // where it isn't (soft-edged chiaroscuro: the form turning from light into the belly's dark)
+    let near = if sk.near(1.0, 0.0) > 0.0 { 1.0 } else { -1.0 };
+    let lit = if near == sun {
+        COAT_LIT
+    } else {
+        mix(coat, COAT_LIT, 0.35)
+    };
+    for (y, r) in PROFILE.iter().skip(1).take(5) {
+        for k in 0..2 {
+            let h = hb + r * (0.05 + 0.3 * k as f64) + c.rng.signed() * 0.03;
+            let jy = y + c.rng.signed() * 0.05;
+            sk.line(
+                c,
+                [near * 0.2, jy - 0.1, h - 0.05],
+                [near * 0.2, jy + 0.1, h + 0.05],
+                0.06,
+                lit,
+                1.3,
+            );
         }
     }
     // the pale rump patch and the short tail, small, at the very back
-    let rump = mix(RUMP, sk.k.coat, 0.55);
-    sk.rub(c, [0.0, -0.86, hb + 0.08], 0.08, rump, 1.0);
+    let rump = mix(RUMP, sk.k.coat, 0.4);
+    sk.rub(c, [0.0, -0.86, hb + 0.08], 0.09, rump, 1.2);
 }
 
 fn neck(c: &mut Chalk, sk: &Sk) {
@@ -376,9 +478,9 @@ fn neck(c: &mut Chalk, sk: &Sk) {
         c,
         [0.0, base[1], base[2] + 0.2],
         [0.0, top[1] - 0.05, top[2] + 0.12],
-        0.07,
-        [0.62, 0.36, 0.22],
-        0.9,
+        0.08,
+        mix(COAT_LIT, MANE, 0.25),
+        1.3,
     );
 }
 
