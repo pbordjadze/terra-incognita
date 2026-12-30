@@ -145,6 +145,8 @@ pub struct Lesson {
     /// the ji strokes a friend missed this bar
     ji_missed: u32,
     ji_hit: [bool; SLOTS],
+    /// A friend's stroke a little before the next bar's downbeat, carried over the bar's change.
+    ji_early: bool,
     pub rules: Rules,
     rng: Rng,
     /// strokes planned for the sound (the toy sends them, then clears)
@@ -186,6 +188,7 @@ impl Lesson {
             friend_until: -1.0,
             ji_missed: 0,
             ji_hit: [false; SLOTS],
+            ji_early: false,
             rules: Rules {
                 ji: true,
                 grows: true,
@@ -417,6 +420,7 @@ impl Lesson {
             part: Part::Count,
         };
         self.next = None;
+        self.ji_early = false;
         self.out.clear();
         self.fresh = true;
         self.plan_bar(self.bar);
@@ -447,6 +451,7 @@ impl Lesson {
             self.next = None;
             self.ji_missed = 0;
             self.ji_hit = [false; SLOTS];
+            self.ji_hit[0] = std::mem::take(&mut self.ji_early);
             if nb.part == Part::Rest {
                 self.rests += 1;
             }
@@ -539,6 +544,10 @@ impl Lesson {
                 self.ji_hit[i] = true;
             }
         }
+        // a downbeat struck a little early belongs to the next bar, already planned
+        if self.next.is_some_and(|nb| (t - nb.at(0)).abs() <= w) {
+            self.ji_early = true;
+        }
         self.ji_hand ^= 1;
         Stroke {
             at: t,
@@ -601,6 +610,31 @@ mod tests {
         run_to(&mut l, bar.start, bar.end() + 0.05);
         assert_eq!(l.score, 1);
         assert_eq!(l.length(), 3);
+    }
+
+    #[test]
+    fn a_friend_a_little_early_on_every_beat_misses_none() {
+        let mut l = Lesson::new(0.0, 3);
+        l.strike(0.0, Kind::Don, [0.0; 2], 0.8);
+        let mut struck: Vec<i64> = Vec::new();
+        let mut most = 0;
+        let mut t = 0.0;
+        while t < 20.0 {
+            for bar in [Some(l.bar), l.next].into_iter().flatten() {
+                for i in 0..SLOTS {
+                    let at = bar.at(i) - 0.02;
+                    let key = (at * 1000.0).round() as i64;
+                    if t >= at && !struck.contains(&key) {
+                        struck.push(key);
+                        l.keep_ji(at, Kind::Don, [0.0; 2], 0.6);
+                    }
+                }
+            }
+            l.update(t);
+            most = most.max(l.ji_missed);
+            t += 1.0 / 60.0;
+        }
+        assert_eq!(most, 0);
     }
 
     #[test]
