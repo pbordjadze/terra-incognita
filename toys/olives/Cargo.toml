@@ -1,0 +1,22 @@
+[package]
+name = "olives"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Olives (a working title): the olive harvest in a grove near Jaén, Andalusia; shake the phone to shake the tree, and the ripe olives let go first onto the net, then tip it to roll them into the crate. Cels shot in Dufaycolor, as Garbancito de la Mancha was made (Barcelona, 1945)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "olives-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

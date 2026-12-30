@@ -1,0 +1,23 @@
+[package]
+name = "homeward"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Homeward (a working title): a desert ant on the salt pan near Maharès, Tunisia, wanders out for food and runs straight home by path integration; point the way home before it runs, and pass the phone. Shot a frame at a time as objects on a table, as Mongi Sancho made Tunisia's first animated film (1965)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "homeward-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

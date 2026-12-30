@@ -75,6 +75,20 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+pendulum = { path = "../pendulum" }
+goldpan = { path = "../goldpan" }
+balloons = { path = "../balloons" }
+cresta = { path = "../cresta" }
+pisa = { path = "../pisa" }
+olives = { path = "../olives" }
+homeward = { path = "../homeward" }
+hail = { path = "../hail" }
+pagoda = { path = "../pagoda" }
+mintea = { path = "../mintea" }
+flycast = { path = "../flycast" }
+sunstone = { path = "../sunstone" }
+somen = { path = "../somen" }
+fogbeetle = { path = "../fogbeetle" }
 
 [[bin]]
 name = "terra-check"

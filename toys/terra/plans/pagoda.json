@@ -1,0 +1,51 @@
+{
+ "strict_taps": true,
+ "_": "The Pagoda, its light at Hōryū-ji, Nara: touched, its card comes up; the card touched, it opens; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":135.7,\"lat\":34.6,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"scramble\",\"monarchs\",\"biobay\",\"shimmering\",\"sardines\",\"marsh\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"pendulum\",\"goldpan\",\"balloons\",\"cresta\",\"pisa\",\"olives\",\"homeward\",\"hail\",\"pagoda\",\"mintea\",\"flycast\",\"sunstone\",\"somen\",\"fogbeetle\",\"swell\",\"redcrabs\"]}",
+ "seconds": 24.0,
+ "fps": 20,
+ "events": [
+  {
+   "t": 2.5,
+   "tap": "pagoda"
+  },
+  {
+   "t": 5.0,
+   "tap": "pagoda"
+  },
+  {
+   "t": 7.5,
+   "tap": "pagoda"
+  },
+  {
+   "t": 10.0,
+   "tap": "card"
+  },
+  {
+   "t": 18.0,
+   "tap": "earth"
+  }
+ ],
+ "shots": [
+  {
+   "t": 2.4,
+   "name": "the-light"
+  },
+  {
+   "t": 9.4,
+   "name": "nearer"
+  },
+  {
+   "t": 9.8,
+   "name": "card"
+  },
+  {
+   "t": 16.0,
+   "name": "open"
+  },
+  {
+   "t": 22.0,
+   "name": "back"
+  }
+ ]
+}

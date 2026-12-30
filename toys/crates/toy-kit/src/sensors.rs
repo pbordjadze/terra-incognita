@@ -1,4 +1,4 @@
-//! What the phone feels (`Ctx::sensors`): gravity, the magnetic field, the compass heading.
+//! What the phone feels (`Ctx::sensors`): gravity, the magnetic field, the compass heading, the motion.
 
 /// What the phone feels, in the device's own frame held upright (portrait): x to the screen's right, y
 /// to its top, z out of the glass toward the reader (iOS's Core Motion frame). Each is None where the
@@ -14,6 +14,12 @@ pub struct Sensors {
     /// Where the top of the phone points, in degrees clockwise from magnetic north (the browser's compass,
     /// where it gives no field).
     pub heading: Option<f64>,
+    /// The phone's own last acceleration, gravity out, in g (the shells' 60 Hz motion: `Host::motion`).
+    pub motion: Option<[f64; 3]>,
+    /// How hard the phone is being shaken now, in g: the motion's size held at its peaks and let go over
+    /// about a third of a second (`shake::Level`), so a toy read once a frame sees every stroke. 0 when
+    /// still, about 1 to 3 for a hand's shake; None before any motion.
+    pub shaking: Option<f64>,
 }
 
 impl Sensors {

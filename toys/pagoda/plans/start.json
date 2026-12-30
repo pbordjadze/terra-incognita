@@ -1,0 +1,4 @@
+{ "audio": true, "_": "Left alone: the 1854 quake already under way, the storeys swaying each against the next and knocking on the pillar, the scale's needle climbing to 7.25; then 1707's, bigger and longer. Nothing is marked: no one played.", "size": [1179, 2556], "ppp": 3, "seconds": 24, "fps": 16,
+  "events": [],
+  "film": { "from": 0, "to": 24, "every": 0.0625 },
+  "shots": [0.1, 2.0, 6.0, 12.0, 20.0] }

@@ -68,6 +68,75 @@ impl Shake {
     }
 }
 
+/// How long a shake's level takes to fall to a third (seconds) once the strokes stop.
+const LET_GO: f64 = 0.3;
+
+/// How hard the device is shaking (`Sensors::shaking`): the size of its acceleration, held at each peak and
+/// let go exponentially, so one read a frame catches a stroke that peaked between frames. Samples are timed
+/// on the motion's own clock and frames on the frame's (Android's differ), so each only measures its own gaps.
+#[derive(Debug, Default)]
+pub struct Level {
+    level: f64,
+    at: Option<f64>,
+    /// Frame time since the last sample (seconds).
+    idle: f64,
+}
+
+impl Level {
+    /// One sample (g, gravity out) at `t` seconds on the motion's clock; the level after it, in g.
+    pub fn sample(&mut self, a: [f64; 3], t: f64) -> f64 {
+        let m = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
+        let dt = match self.at {
+            Some(at) if t.is_finite() => (t - at).max(0.0),
+            _ => 0.0,
+        };
+        if t.is_finite() {
+            self.at = Some(t);
+        }
+        self.idle = 0.0;
+        let held = self.level * (-dt / LET_GO).exp();
+        self.level = if m.is_finite() { held.max(m) } else { held };
+        if !self.level.is_finite() || self.level < 1e-6 {
+            self.level = 0.0;
+        }
+        self.level
+    }
+
+    /// A frame of `dt` seconds with or without samples: the level let go over the frames since the last one.
+    pub fn frame(&mut self, dt: f64) -> f64 {
+        if dt.is_finite() && dt > 0.0 {
+            self.idle += dt;
+        }
+        let l = self.level * (-self.idle / LET_GO).exp();
+        if l.is_finite() && l >= 1e-6 {
+            l
+        } else {
+            0.0
+        }
+    }
+
+    /// A motion sample felt into `s` (its `motion` and `shaking`); a sample not all finite is passed by.
+    pub fn felt(&mut self, s: &mut crate::Sensors, a: [f64; 3], t: f64) {
+        if a.iter().all(|x| x.is_finite()) {
+            s.motion = Some(a);
+            s.shaking = Some(self.sample(a, t));
+        }
+    }
+
+    /// A frame of `dt` let go into `s.shaking`, once any motion has come (so it lets go with none coming).
+    pub fn framed(&mut self, s: &mut crate::Sensors, dt: f64) {
+        if s.shaking.is_some() {
+            s.shaking = Some(self.frame(dt));
+        }
+    }
+
+    /// The app was away: no motion came, so the hand let go.
+    pub fn away(&mut self, s: &mut crate::Sensors) {
+        *self = Self::default();
+        s.shaking = s.shaking.map(|_| 0.0);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -85,6 +154,33 @@ mod tests {
 
     fn count(s: &mut Shake, samples: &[(f64, [f64; 3])]) -> usize {
         samples.iter().filter(|(t, a)| s.sample(*a, *t)).count()
+    }
+
+    #[test]
+    fn the_level_holds_a_stroke_and_lets_go() {
+        let mut l = Level::default();
+        let mut top: f64 = 0.0;
+        for (t, a) in shake(2.5, 4.0, 1.0, 0.0) {
+            top = top.max(l.sample(a, t));
+            if t > 0.3 {
+                assert!(l.level > 1.0, "{t}: {}", l.level);
+            }
+        }
+        assert!(top > 2.3, "{top}");
+        // with no sample, the frame's own read lets go too, on the frame's clock
+        assert!(l.frame(0.05) > 1.0);
+        for _ in 0..60 {
+            l.frame(1.0 / 60.0);
+        }
+        assert!(l.frame(0.0) < 0.1);
+        // a NaN time never pins the level
+        let mut n = Level::default();
+        n.sample([2.0, 0.0, 0.0], f64::NAN);
+        assert!(n.sample([0.0; 3], 5.0) < 2.0 + 1e-9);
+        assert!(l.sample([0.0; 3], 3.0) < 0.05);
+        assert!(l.sample([f64::NAN; 3], 3.1).is_finite());
+        // a clock that steps back holds, never grows
+        assert!(l.sample([0.0; 3], 2.0) < 0.05);
     }
 
     #[test]

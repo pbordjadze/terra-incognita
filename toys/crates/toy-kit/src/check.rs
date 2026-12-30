@@ -26,6 +26,7 @@
 //!     { "t": 5.6, "tap": [20, 20], "inert": true },
 //!     { "t": 6.0, "shake": true },
 //!     { "t": 6.5, "gravity": [0.3, 0, -0.95], "for": 2.0 }, { "t": 6.5, "field": [0, 20, -40] }, { "t": 7, "heading": 90 },
+//!     { "t": 7.5, "shaking": 2.5, "for": 1.5 },
 //!     { "t": 0.2, "open": "build/screw/song.wav" },
 //!     { "t": 7.0, "tap": "switches" }, { "t": 7.5, "switch": [1, false] },
 //!     { "t": 9.0, "show": "demo" }
@@ -51,7 +52,9 @@
 //! must be open). `gravity`, `field` and `heading` are what the phone feels from then on (`Ctx::sensors`:
 //! gravity in g and the magnetic field in µT in the device's frame, the heading in degrees from magnetic
 //! north), with `for` eased there over that long from what it felt; until a plan gives one, the toy has
-//! no such sense, as in a desktop browser.
+//! no such sense, as in a desktop browser. `shaking` shakes the phone by hand, strokes of that peak in g four
+//! times a second for `for` seconds (1 by default), as its motion at 60 Hz (`Sensors::motion` and
+//! `shaking`; three strokes close together are also a shake, `Toy::shaken`).
 //!
 //! **Places.** Wherever a plan gives a point (`tap`, `hold`, `drag`'s ends, `pinch`'s fingers,
 //! `down`/`move`/`up`) it may instead name a place, resolved at the moment the event starts: a name
@@ -284,6 +287,8 @@ enum What {
     Show,
     /// The event's senses (`gravity`, `field`, `heading`), `k` of the way there from what the phone felt.
     Sense(f64),
+    /// The event's `shaking`: one 60 Hz sample of the hand's motion, `s` seconds into it.
+    Motion(f64),
 }
 
 /// One thing that happens at `t`, from the plan's event `ev`.
@@ -366,7 +371,8 @@ fn schedule(events: &[Event]) -> Vec<Item> {
         if s[UP].is_some() {
             ptr(t, id, Phase::Up, Pos::Slot(UP));
         }
-        sense_items(e, ev, &mut out);
+        plan::sense_items(e, ev, &mut out);
+        plan::motion_items(e, ev, &mut out);
         // the events that are no finger
         let others = [
             e.shake.then_some(What::Shake),
@@ -383,27 +389,6 @@ fn schedule(events: &[Event]) -> Vec<Item> {
     }
     out.sort_by(|a, b| a.t.partial_cmp(&b.t).unwrap());
     out
-}
-
-/// An event's senses as a schedule: at once, or eased over `for` at 60 steps a second.
-fn sense_items(e: &Event, ev: usize, out: &mut Vec<Item>) {
-    if e.gravity.is_none() && e.field.is_none() && e.heading.is_none() {
-        return;
-    }
-    let d = e.dur.unwrap_or(0.0);
-    let n = if d > 0.0 {
-        (d * 60.0).ceil() as usize
-    } else {
-        1
-    };
-    for i in 1..=n {
-        let k = i as f64 / n as f64;
-        out.push(Item {
-            t: e.t + d * k,
-            ev,
-            what: What::Sense(k),
-        });
-    }
 }
 
 /// A headless GPU (Vulkan on Linux, Metal on a Mac).
@@ -555,6 +540,7 @@ impl<T: Toy> Run<T> {
                     let s = eased(from, &events[it.ev], k);
                     self.host.sense(s);
                 }
+                What::Motion(s) => self.host.motion(plan::hand(&events[it.ev], s), it.t),
                 What::Open => {
                     let path = events[it.ev].open.as_deref().unwrap_or_default();
                     let f = crate::AudioFile::wav(Path::new(path)).map_err(|e| {

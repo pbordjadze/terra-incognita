@@ -1,0 +1,18 @@
+{"audio": true, "film": {"from": 0, "to": 45, "every": 0.0333}, "size": [590, 1278], "ppp": 1.5, "seconds": 45, "fps": 30, "events": [
+    {"t": 0.0, "gravity": [0, -0.8, -0.6]},
+    {"t": 2.0, "gravity": [0.27, -0.88, -0.39], "for": 0.6},
+    {"t": 6.3, "gravity": [0.0, -0.88, -0.39], "for": 0.3},
+    {"t": 12.0, "gravity": [0, -0.8, -0.6], "for": 0.8},
+    {"t": 14.5, "gravity": [0.3, -0.77, -0.56], "for": 0.4},
+    {"t": 18.0, "gravity": [0, -0.8, -0.6], "for": 0.3},
+    {"t": 24.5, "gravity": [0.0, -0.8, -0.6], "for": 0.5},
+    {"t": 26.5, "gravity": [0.17, -0.98, 0.08], "for": 0.8},
+    {"t": 33.0, "gravity": [0, -0.98, 0.08], "for": 0.3}],
+  "shots": [
+    {"t": 1.0, "name": "opening"},
+    {"t": 4.5, "name": "pouring-high"},
+    {"t": 8.6, "name": "served"},
+    {"t": 16.0, "name": "pouring-low"},
+    {"t": 30.0, "name": "too-high"},
+    {"t": 44.5, "name": "three-glasses"}],
+  "_": "A real round played by tilting, from the opening: the host is pouring his own glass from high; a tip of the phone takes the pot for the first player (madder), who stands the phone up to pour from high and gets a thick head; the glass is held up and kept at its place. The second (cobalt) pours low: a thin head. The third (mint) stands the phone past upright and barely tips it: from so high the thin stream breaks into beads that splash over the tray."}

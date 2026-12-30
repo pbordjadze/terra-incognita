@@ -1,5 +1,5 @@
 {
- "_": "The museum's wings (Toy::museum): inside Murmuration the sheet shows a door for each wing (Animation, Sound, Science, Place); a door opens that wing's wall labels, the others as tabs: the film its look follows, then where to go and see the real flocks, each with a link out to the original. Murmuration's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
+ "_": "The museum's wings (Toy::museum): inside Murmuration the sheet shows a door for each wing (Animation, Sound, Science, Place); a door opens that wing's wall labels, the others as tabs: the film its look follows, then where to go and see the real flocks, each with a link out to the original. Murmuration's light shares a group at this zoom, so it is touched three times: once to part the lights, once for its card.",
  "size": [
   1170,
   2532
@@ -15,6 +15,10 @@
   },
   {
    "t": 2.5,
+   "tap": "murmuration"
+  },
+  {
+   "t": 4.1,
    "tap": "murmuration"
   },
   {

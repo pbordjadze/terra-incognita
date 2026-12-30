@@ -1,0 +1,22 @@
+[package]
+name = "pagoda"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Pagoda (a working title): the five-storey pagoda of Hōryū-ji, Nara, in an earthquake; shake the phone and you are the quake: its storeys sway each the opposite way to the next round the free central pillar, and the longer and harder you shake, the bigger your quake on the scale beside Japan's own. Stencilled in red and black onto the film a frame at a time, as Katsudō Shashin was (Japan, about 1907)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "pagoda-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

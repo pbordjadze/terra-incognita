@@ -1,0 +1,4 @@
+{"audio": true, "film": {"from": 0, "to": 60, "every": 0.0333}, "size": [590, 1278], "ppp": 1.5, "seconds": 60, "fps": 30,
+  "_": "Nobody touches it: the storm's wind carries the stone out of the updraft; it falls small, is cut open and melts (no one's, so not kept), and the next pellet rises, waiting in the next player's colour. Played beside plans/played.json.",
+  "events": [{"t": 0.0, "gravity": [0, -0.6, -0.8]}],
+  "shots": [{"t": 6, "name": "early"}, {"t": 20, "name": "later"}, {"t": 17, "name": "cut-open"}, {"t": 36, "name": "much-later"}]}

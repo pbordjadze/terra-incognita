@@ -444,6 +444,8 @@ pub struct Host<T: Toy> {
     wing: museum::Kind,
     /// Shakes told from the device's motion, and the rest after one (`shake`).
     shake: shake::Shake,
+    /// How hard the device shakes (`Sensors::shaking`).
+    level: shake::Level,
     /// Each real finger down: where it was last (None: its down had no place, so the rest of it is nobody's).
     fingers: std::collections::HashMap<u64, Option<[f64; 2]>>,
     /// The last finger's time (the platform's clock), for the cancels at a pause before any frame.
@@ -476,6 +478,7 @@ impl<T: Toy> Host<T> {
             reader: false,
             wing: museum::Kind::Look,
             shake: Default::default(),
+            level: Default::default(),
             fingers: Default::default(),
             touched_t: None,
             play: Default::default(),
@@ -612,6 +615,7 @@ impl<T: Toy> Host<T> {
             None => 0.0,
         };
         self.last_t = Some(t);
+        self.level.framed(&mut self.ctx.sensors, dt);
         // what the mark holds may come and go with what a host holds (Terra: a held toy's, while it is open)
         self.marks_step();
         self.play_frame(t);
@@ -643,16 +647,19 @@ impl<T: Toy> Host<T> {
         }
     }
 
-    /// The device's own acceleration `a` (g, gravity out) at `t` (seconds); a shake is the toy's.
+    /// The device's own acceleration `a` (g, gravity out) at `t` (seconds), felt in `ctx.sensors`.
     pub fn motion(&mut self, a: [f64; 3], t: f64) {
+        self.level.felt(&mut self.ctx.sensors, a, t);
         if self.shake.sample(a, t) {
             self.toy.shaken(&mut self.ctx);
         }
     }
 
     /// What the phone feels now (the shells call it at 60 Hz while a sense is on): the open toy reads
-    /// `ctx.sensors`.
-    pub fn sense(&mut self, s: Sensors) {
+    /// `ctx.sensors`. The motion is `motion`'s, kept where `s` has none.
+    pub fn sense(&mut self, mut s: Sensors) {
+        s.motion = s.motion.or(self.ctx.sensors.motion);
+        s.shaking = s.shaking.or(self.ctx.sensors.shaking);
         self.ctx.sensors = s;
     }
 
@@ -662,6 +669,7 @@ impl<T: Toy> Host<T> {
     /// or cancel of such a finger, if it comes, is then nobody's.
     pub fn pause(&mut self) {
         self.cancel_fingers();
+        self.level.away(&mut self.ctx.sensors);
         self.last_t = None;
         self.play.pause();
         self.toy.paused();

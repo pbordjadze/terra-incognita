@@ -1,0 +1,11 @@
+{ "audio": true, "_": "By touch, as on a desktop: a tap jolts the ground once; then a rub back and forth across the pagoda shakes it, the storeys knocking on the pillar, the needle climbing; let go and the quake ends, its magnitude stencilled big.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 16,
+  "events": [ { "t": 0.6, "tap": "pagoda" },
+    { "t": 2.0, "down": "left", "id": 3 },
+    { "t": 2.2, "move": "right", "id": 3 }, { "t": 2.4, "move": "left", "id": 3 }, { "t": 2.6, "move": "right", "id": 3 }, { "t": 2.8, "move": "left", "id": 3 },
+    { "t": 3.0, "move": "right", "id": 3 }, { "t": 3.2, "move": "left", "id": 3 }, { "t": 3.4, "move": "right", "id": 3 }, { "t": 3.6, "move": "left", "id": 3 },
+    { "t": 3.8, "move": "right", "id": 3 }, { "t": 4.0, "move": "left", "id": 3 }, { "t": 4.2, "move": "right", "id": 3 }, { "t": 4.4, "move": "left", "id": 3 },
+    { "t": 4.6, "move": "right", "id": 3 }, { "t": 4.8, "move": "left", "id": 3 }, { "t": 5.0, "move": "right", "id": 3 }, { "t": 5.2, "move": "left", "id": 3 },
+    { "t": 5.4, "move": "right", "id": 3 }, { "t": 5.6, "move": "left", "id": 3 }, { "t": 5.8, "move": "right", "id": 3 }, { "t": 6.0, "move": "left", "id": 3 },
+    { "t": 6.2, "up": "left", "id": 3 } ],
+  "film": { "from": 0, "to": 16, "every": 0.0625, "fingers": true },
+  "shots": [ { "t": 0.8, "name": "jolt" }, { "t": 4.5, "name": "rubbed" }, { "t": 9.5, "name": "payoff" }, { "t": 15.5, "name": "after" } ] }

@@ -1,0 +1,172 @@
+{
+ "audio": true,
+ "_": "The rules' switches: with the falling stream drawing in no air, the host's glass fills with no head and what head there was settles; with thin streams no longer breaking, even the highest trickle stays whole; with the glass's singing off, its note stays where it was empty.",
+ "size": [
+  590,
+  1278
+ ],
+ "ppp": 1.5,
+ "seconds": 20,
+ "fps": 20,
+ "events": [
+  {
+   "t": 0.0,
+   "gravity": [
+    0,
+    -0.8,
+    -0.6
+   ]
+  },
+  {
+   "t": 1.5,
+   "tap": "switches"
+  },
+  {
+   "t": 1.8,
+   "switch": [
+    0,
+    false
+   ]
+  },
+  {
+   "t": 2.0,
+   "switch": [
+    1,
+    false
+   ]
+  },
+  {
+   "t": 2.2,
+   "switch": [
+    2,
+    false
+   ]
+  },
+  {
+   "t": 9.0,
+   "down": [
+    200,
+    600
+   ],
+   "id": 1
+  },
+  {
+   "t": 9.333,
+   "move": [
+    200.0,
+    525.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 9.667,
+   "move": [
+    200.0,
+    450.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 10.0,
+   "move": [
+    200.0,
+    375.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 10.333,
+   "move": [
+    200.0,
+    300.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 10.667,
+   "move": [
+    200.0,
+    225.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 11.0,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 11.333,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 11.667,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 12.0,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 12.333,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 12.667,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 13.0,
+   "move": [
+    200.0,
+    150.0
+   ],
+   "id": 1
+  },
+  {
+   "t": 13.02,
+   "up": [
+    200,
+    150
+   ],
+   "id": 1
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.7,
+   "name": "open"
+  },
+  {
+   "t": 8.0,
+   "name": "no-head"
+  },
+  {
+   "t": 12.0,
+   "name": "whole-stream"
+  }
+ ]
+}

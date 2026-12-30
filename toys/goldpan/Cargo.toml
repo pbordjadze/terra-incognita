@@ -1,0 +1,23 @@
+[package]
+name = "goldpan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Gold Pan (a working title): panning on Bonanza Creek, Klondike, in August 1896; shake the phone and the gold sinks, tip it and the water washes the gravel over the lip. Shown as photographs on a Mutoscope's reel of cards (American Mutoscope Company, 1895)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "goldpan-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

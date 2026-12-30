@@ -11,6 +11,7 @@ use toy_kit::{Assets, Ctx, Globe, LonLat};
 use crate::rooms::Room;
 
 mod fresh;
+mod motion;
 mod places;
 pub use places::doors;
 

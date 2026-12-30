@@ -1,7 +1,7 @@
 {
  "_": "Acqua Alta, its light on the Earth: touched, it comes nearer if lights gather; touched again, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":12.0,\"lat\":42.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"lanterns\",\"acquaalta\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\"]}",
- "seconds": 22,
+ "restore": "{\"camera\":{\"lon\":12.0,\"lat\":42.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"flytrap\",\"strokkur\",\"lanterns\",\"acquaalta\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"pendulum\",\"goldpan\",\"balloons\",\"cresta\",\"pisa\",\"olives\",\"homeward\",\"hail\",\"pagoda\",\"mintea\",\"flycast\",\"sunstone\",\"somen\",\"fogbeetle\"]}",
+ "seconds": 26.5,
  "fps": 20,
  "events": [
   {
@@ -13,15 +13,19 @@
    "tap": "acquaalta"
   },
   {
-   "t": 7.0,
+   "t": 7.5,
    "tap": "acquaalta"
   },
   {
-   "t": 9.0,
+   "t": 10.0,
+   "tap": "acquaalta"
+  },
+  {
+   "t": 12.5,
    "tap": "card"
   },
   {
-   "t": 17.0,
+   "t": 20.5,
    "tap": "earth"
   }
  ],
@@ -31,27 +35,19 @@
    "name": "the-light"
   },
   {
-   "t": 6.9,
+   "t": 11.9,
    "name": "nearer"
   },
   {
-   "t": 8.8,
+   "t": 12.3,
    "name": "card"
   },
   {
-   "t": 9.6,
-   "name": "opening"
+   "t": 18.5,
+   "name": "open"
   },
   {
-   "t": 15.5,
-   "name": "inside"
-  },
-  {
-   "t": 18.0,
-   "name": "back-to-card"
-  },
-  {
-   "t": 21.8,
+   "t": 24.5,
    "name": "back"
   }
  ],

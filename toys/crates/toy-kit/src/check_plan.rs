@@ -44,6 +44,9 @@ pub struct Event {
     pub gravity: Option<[f64; 3]>,
     pub field: Option<[f64; 3]>,
     pub heading: Option<f64>,
+    /// The phone shaken by hand from here, its strokes' peak in g, for `for` seconds (1 by default), at
+    /// four strokes a second along x: samples of its motion at 60 Hz (`Host::motion`, `Sensors::shaking`).
+    pub shaking: Option<f64>,
     /// A sound file (WAV) handed to the toy as if the reader chose it from Files (`Toy::opened`).
     pub open: Option<String>,
     /// A rule on the switches panel turned on or off, as the reader would (`[i, on]`; switches.rs).
@@ -128,6 +131,7 @@ struct RawEvent {
     gravity: Option<[f64; 3]>,
     field: Option<[f64; 3]>,
     heading: Option<f64>,
+    shaking: Option<f64>,
     open: Option<String>,
     switch: Option<(usize, bool)>,
     show: Option<String>,
@@ -160,6 +164,7 @@ impl From<RawEvent> for Event {
             gravity: r.gravity,
             field: r.field,
             heading: r.heading,
+            shaking: r.shaking,
             open: r.open,
             switch: r.switch,
             show: r.show,
@@ -242,4 +247,52 @@ pub fn resolve(
         }
         Place::LonLat { lonlat } => project(*lonlat).ok_or_else(|| anyhow::anyhow!("plan: {lonlat:?} has no point (the toy has no globe projection, or the place is behind the globe)")),
     }
+}
+
+/// An event's senses as a schedule: at once, or eased over `for` at 60 steps a second.
+pub(super) fn sense_items(e: &Event, ev: usize, out: &mut Vec<super::Item>) {
+    if e.gravity.is_none() && e.field.is_none() && e.heading.is_none() {
+        return;
+    }
+    let d = e.dur.unwrap_or(0.0);
+    let n = if d > 0.0 {
+        (d * 60.0).ceil() as usize
+    } else {
+        1
+    };
+    for i in 1..=n {
+        let k = i as f64 / n as f64;
+        out.push(super::Item {
+            t: e.t + d * k,
+            ev,
+            what: super::What::Sense(k),
+        });
+    }
+}
+
+/// An event's `shaking` as a schedule: a sample of the hand's motion at 60 a second over `for`, then still.
+pub(super) fn motion_items(e: &Event, ev: usize, out: &mut Vec<super::Item>) {
+    if e.shaking.is_none() {
+        return;
+    }
+    let n = (e.dur.unwrap_or(1.0).max(0.0) * 60.0).ceil() as usize;
+    for i in 0..=n {
+        let s = i as f64 / 60.0;
+        out.push(super::Item {
+            t: e.t + s,
+            ev,
+            what: super::What::Motion(if i == n { f64::NAN } else { s }),
+        });
+    }
+}
+
+/// The hand's motion (g) `s` seconds into an event's `shaking`: four strokes a second along x; NaN is the
+/// last sample, the hand still.
+pub(super) fn hand(e: &Event, s: f64) -> [f64; 3] {
+    let x = if s.is_nan() {
+        0.0
+    } else {
+        e.shaking.unwrap_or(0.0) * (std::f64::consts::TAU * 4.0 * s).sin()
+    };
+    [x, 0.05 * x, 0.0]
 }

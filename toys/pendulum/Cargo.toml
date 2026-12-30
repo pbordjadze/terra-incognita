@@ -1,0 +1,23 @@
+[package]
+name = "pendulum"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Foucault's Pendulum (a working title): the Panthéon, Paris, 1851; the swing keeps its plane while the floor turns under it, knocking down a ring of pegs; turn the phone and you turn the floor. Drawn as Alexeieff and Parker's totalisation."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "pendulum-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
