@@ -1,10 +1,10 @@
-//! The sound: kwela, the street music of South Africa's 1950s, the decade the drawtoons ran in the
-//! bioscopes, played as it was by a pennywhistle over a guitar's vamp, heard off a cinema's optical
+//! The sound: kwela, the street music of South Africa's 1950s, the decade the drawtoons were still
+//! being made, played as it was by a pennywhistle over a guitar's vamp, heard off a cinema's optical
 //! track. Each weaver is a pennywhistle: yours, each friend's in its own register, and the colony's small
 //! high ones chattering. A straw pushed in is a note, bent up into its pitch as the pennywhistlers bent
 //! theirs, higher for a straw higher on the nest; a tap, the weaver's call. Under it a guitar, plucked
-//! strings (Karplus and Strong's), vamps the marabi turn I–IV–I–V while the colony builds, drops out when
-//! the snake comes and the colony's whistles chatter in alarm, and is quiet at night, when each warm
+//! strings (Karplus and Strong's), vamps the turn I–I–IV–V while the colony builds, plays on thinner when
+//! the genet comes and the colony's whistles chatter in alarm, and softly at night, when each warm
 //! chamber is a note and the night's count a strummed chord.
 //!
 //! Everything is made live from the game (`Hit`, and `Ears` the audio thread reads), every buffer before
@@ -132,15 +132,16 @@ impl Whistle {
 
     fn tick(&mut self, sr: f32, noise: f32) -> f32 {
         let dt = 1.0 / sr;
-        let (goal, into) = match self.target() {
-            Some((f, into)) => (1.0, (f, into)),
-            None => (0.0, (self.freq.max(100.0), 1.0)),
-        };
-        let (f, into) = into;
         let (reg, breath) = register(self.who);
-        // the bend: each note comes up into its pitch from below, as kwela players bend theirs
-        let bend = (1.0 - into / 0.045).max(0.0);
-        let target = f * reg * 2f32.powf(-1.8 * bend * bend / 12.0);
+        let (goal, into, target) = match self.target() {
+            Some((f, into)) => {
+                // the bend: each note comes up into its pitch from below, as kwela players bend theirs
+                let bend = (1.0 - into / 0.045).max(0.0);
+                (1.0, into, f * reg * 2f32.powf(-1.8 * bend * bend / 12.0))
+            }
+            // the last note dies away where it was
+            None => (0.0, 1.0, self.freq.clamp(100.0, 8000.0)),
+        };
         if self.freq <= 0.0 {
             self.freq = target;
         }
@@ -221,8 +222,8 @@ const CHORDS: [[f32; 4]; 3] = [
     [293.7, 370.0, 440.0, 587.3],
 ];
 const BASS: [[f32; 2]; 3] = [[98.0, 146.8], [130.8, 196.0], [146.8, 220.0]];
-/// The turn, a chord a half bar: I IV I V.
-const TURN: [usize; 4] = [0, 1, 0, 2];
+/// The turn, a chord a half bar: I I IV V (one of the two progressions most heard in kwela).
+const TURN: [usize; 4] = [0, 0, 1, 2];
 const TEMPO: f32 = 112.0;
 const MOST_RATE: f32 = 192_000.0;
 
@@ -285,9 +286,7 @@ impl Band {
         self.whistles = [Whistle::default(); WHISTLES];
         for s in &mut self.strings {
             s.len = 2;
-            for x in &mut s.buf {
-                *x = 0.0;
-            }
+            s.buf.fill(0.0);
         }
         self.strum = [(-1, 0, 0, 0.0); 8];
     }
@@ -325,7 +324,7 @@ impl Band {
         let mut n = 0;
         for slot in self.strum.iter_mut() {
             if slot.0 < 0 && n < 4 {
-                *slot = (gap * n as i32, chord.min(2), n as u8, vel);
+                *slot = (gap * n, chord.min(2), n as u8, vel);
                 n += 1;
             }
         }
@@ -366,7 +365,12 @@ impl Band {
     fn groove(&mut self) {
         let beat = 60.0 / TEMPO;
         // swung eighths: the first of a pair longer
-        let len = if self.eighth % 2 == 0 { 0.58 } else { 0.42 } * beat * self.rate;
+        let len = if self.eighth.is_multiple_of(2) {
+            0.58
+        } else {
+            0.42
+        } * beat
+            * self.rate;
         self.into += 1.0;
         if self.into < len {
             return;
@@ -389,13 +393,13 @@ impl Band {
         }
     }
 
-    /// The colony's own chatter, and its alarm when the snake is up: little high whistles at random.
+    /// The colony's own chatter, and its alarm when the genet is up: little high whistles at random.
     fn colony(&mut self) {
         self.chirp_wait -= 1.0 / self.rate;
         if self.chirp_wait > 0.0 {
             return;
         }
-        let busy = self.chatter * 0.8 + self.alarm * 4.0;
+        let busy = self.chatter * 0.8 + self.alarm * 1.6;
         let mean = 1.0 / (0.2 + busy * 3.0);
         self.chirp_wait = mean * (0.3 + 1.4 * self.noise.uniform());
         if busy < 0.02 {
@@ -406,8 +410,9 @@ impl Band {
         let b = degree(k + 4 + (self.noise.uniform() * 2.0) as i32);
         let pan = self.noise.white() * 0.8;
         if self.alarm > 0.1 && self.noise.uniform() < self.alarm {
-            // the alarm: a harsh run of the same two, quick
-            self.whistle(0, [a, b, a, b], 0.035, 0.35, pan);
+            // the alarm: a harsh run of the same two, quick, lower and louder than the chatter
+            let (a, b) = (degree(k - 2), degree(k - 1));
+            self.whistle(0, [a, b, a, b], 0.035, 0.28, pan);
         } else {
             self.whistle(0, [a, b, 0.0, 0.0], 0.05, 0.18 * busy.min(1.0), pan);
         }
@@ -514,4 +519,73 @@ fn finite(x: f32) -> f32 {
 
 fn soft(x: f32) -> f32 {
     x / (1.0 + x.abs())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rms(s: &Sound, secs: f32) -> f32 {
+        let mut b = s.synth();
+        b.prepare(48_000.0);
+        let mut out = vec![0.0f32; 4800 * 2];
+        let mut sum = 0.0;
+        let mut n = 0.0;
+        for _ in 0..(secs * 10.0) as usize {
+            b.render(&mut out, 2, 48_000.0);
+            for x in &out {
+                sum += x * x;
+                n += 1.0;
+            }
+        }
+        (sum / n).sqrt()
+    }
+
+    #[test]
+    fn the_alarm_and_the_vamp_are_heard() {
+        let s = Sound::default();
+        s.ears.vamp.set(0.5);
+        s.ears.alarm.set(1.0);
+        s.ears.chatter.set(0.4);
+        assert!(rms(&s, 6.0) > 0.02, "{}", rms(&s, 6.0));
+    }
+
+    #[test]
+    fn a_peck_leaves_the_band_playing() {
+        let s = Sound::default();
+        s.ears.vamp.set(0.5);
+        s.ears.alarm.set(1.0);
+        s.ears.chatter.set(0.8);
+        s.hit(Hit::Knock { vel: 0.9, pan: 0.1 });
+        s.hit(Hit::Whistle {
+            who: 0,
+            notes: [degree(7), degree(5), degree(7), 0.0],
+            each: 0.04,
+            vel: 0.7,
+            pan: 0.1,
+        });
+        let r = rms(&s, 6.0);
+        assert!(r.is_finite() && r > 0.02, "{r}");
+    }
+
+    #[test]
+    fn a_whistle_dies_away_at_its_last_pitch() {
+        let mut w = Whistle {
+            on: true,
+            who: 0,
+            notes: [degree(3), 0.0, 0.0, 0.0],
+            each: 0.06,
+            vel: 0.5,
+            ..Whistle::default()
+        };
+        for k in 0..48_000 {
+            let x = w.tick(48_000.0, ((k * 7919) % 13) as f32 / 6.5 - 1.0);
+            assert!(
+                x.is_finite() && w.freq.is_finite() && w.freq < 8000.0,
+                "{k} {}",
+                w.freq
+            );
+        }
+        assert!(!w.on);
+    }
 }

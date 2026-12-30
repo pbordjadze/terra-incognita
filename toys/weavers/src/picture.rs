@@ -1,5 +1,5 @@
 //! What is drawn again for every exposure, over the inked tree and the thatch: the colony's weavers and
-//! yours and your friends', the snake, the pygmy falcon, the marks a weaver leaves where it just did
+//! yours and your friends', the genet, the pygmy falcon, the marks a weaver leaves where it just did
 //! something (a flick of its ink where its straw went in, a burst where it pecked, the little lines of
 //! a call), and at night the chambers judged: warm ones washed with ember and full of sleeping heads,
 //! cold ones rimmed with frost.
@@ -70,7 +70,7 @@ pub fn over(p: &mut Painter, s: &Scene) {
     chambers(p, s, night);
     falcon(p, s, night);
     colony(p, s, d);
-    snake(p, s);
+    genet(p, s);
     weaver(p, s, &s.game.me);
     for f in &s.game.friends {
         weaver(p, s, f);
@@ -118,7 +118,7 @@ fn chambers(p: &mut Painter, s: &Scene, night: f64) {
             continue;
         };
         let age = (s.t - at).max(0.0);
-        let grow = (age / 0.4).min(1.0) * night as f64;
+        let grow = (age / 0.4).min(1.0) * night;
         if grow <= 0.0 {
             continue;
         }
@@ -198,7 +198,7 @@ fn colony(p: &mut Painter, s: &Scene, d: f64) {
     for b in 0..day::COLONY {
         let home = day::perch(b);
         let door = nest::door(taken.get(b % taken.len().max(1)).copied().unwrap_or(4));
-        let (at, dir, carrying, flying, a) = if d >= day::DUSK && d < day::DUSK + 3.5 {
+        let (at, dir, carrying, flying, a) = if (day::DUSK..day::DUSK + 3.5).contains(&d) {
             let f = ((d - day::DUSK - 0.3 * (b % 4) as f64) / 2.2).clamp(0.0, 1.0);
             (
                 day::arc(home, door, f, 0.03),
@@ -240,26 +240,26 @@ fn colony(p: &mut Painter, s: &Scene, d: f64) {
     }
 }
 
-fn snake(p: &mut Painter, s: &Scene) {
-    let sn = &s.game.snake;
+fn genet(p: &mut Painter, s: &Scene) {
+    let sn = &s.game.genet;
     if !sn.about() {
         return;
     }
     let chamber = sn.chamber as usize;
-    let hood = if sn.phase == Phase::AtDoor { 1.0 } else { 0.0 };
+    let reach = if sn.phase == Phase::AtDoor { 1.0 } else { 0.0 };
     match sn.phase {
         Phase::Falling => {
             // off the branch, down to the grass
             let f = (sn.since / 1.4).clamp(0.0, 1.0);
             let drop = |u: f64| {
-                let q = day::snake_way(chamber, u);
+                let q = day::genet_way(chamber, u);
                 [q[0] + 0.05 * f, q[1] * (1.0 - f * f)]
             };
-            ink::snake(p, s.view, &drop, sn.s, s.t, 0.0, (1.0 - 0.3 * f) as f32);
+            ink::genet(p, s.view, &drop, sn.s, s.t, 0.0, (1.0 - 0.3 * f) as f32);
         }
         _ => {
-            let way = |u: f64| day::snake_way(chamber, u);
-            ink::snake(p, s.view, &way, sn.s, s.t, hood, 1.0);
+            let way = |u: f64| day::genet_way(chamber, u);
+            ink::genet(p, s.view, &way, sn.s, s.t, reach, 1.0);
         }
     }
 }
@@ -281,7 +281,7 @@ fn weaver(p: &mut Painter, s: &Scene, w: &Weaver) {
         beat: (t * 12.0).floor() / 12.0 * 8.0 + w.owner as f64 * 0.21,
         carrying: w.carrying,
         inked,
-        size: BIRD * 1.08,
+        size: BIRD * 1.3,
         fluffed: false,
     };
     // the drawtoon's speed lines behind a weaver in flight

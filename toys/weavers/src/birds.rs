@@ -1,5 +1,5 @@
 //! The weavers that people fly: yours, and each friend's on their own phone. A tap gives yours an errand
-//! (fetch a straw from the grass and push it in where you tapped; peck the snake; fly to a place and
+//! (fetch a straw from the grass and push it in where you tapped; peck the genet; fly to a place and
 //! call), and a friend's errands come as their taps arrive, so both phones see each friend's weaver fly
 //! the same way. Each weaver has its own ink, by seat, the same on every phone.
 
@@ -12,13 +12,13 @@ use std::collections::VecDeque;
 pub enum Job {
     /// a straw for the nest at this point
     Build([f64; 2]),
-    /// a peck at the snake
+    /// a peck at the genet
     Mob,
     /// a short flight to a place, and a call
     Visit([f64; 2]),
 }
 
-/// What a weaver has just done, for the nest, the snake and the sound.
+/// What a weaver has just done, for the nest, the genet and the sound.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Done {
     Pushed([f64; 2]),
@@ -74,8 +74,8 @@ pub struct Weaver {
     /// when it came onto the page, and when it began to leave (local time)
     pub came: f64,
     pub going: Option<f64>,
-    /// where the snake's head is, for a peck in flight
-    pub snake: Option<[f64; 2]>,
+    /// where the genet's head is, for a peck in flight
+    pub genet: Option<[f64; 2]>,
     /// whether it is asleep in its chamber
     pub asleep: bool,
 }
@@ -104,11 +104,11 @@ impl Weaver {
             jobs: VecDeque::with_capacity(MOST_JOBS + 1),
             came: if from_edge { t } else { t - 10.0 },
             going: None,
-            snake: None,
+            genet: None,
             asleep: false,
         };
         if from_edge {
-            let side = if owner % 2 == 0 { 1.0 } else { -1.0 };
+            let side = if owner.is_multiple_of(2) { 1.0 } else { -1.0 };
             w.at = [0.75 * side, 1.35];
             w.leg = fly(w.at, home, t, 0.08, Next::Rest);
         }
@@ -191,8 +191,8 @@ impl Weaver {
                     bow,
                     next,
                 } => {
-                    // a peck follows the snake as it moves
-                    let b = match (next, self.snake) {
+                    // a peck follows the genet as it moves
+                    let b = match (next, self.genet) {
                         (Next::Peck, Some(s)) => [s[0] + 0.02, s[1] + 0.015],
                         _ => b,
                     };
@@ -231,7 +231,7 @@ impl Weaver {
                 }
             }
             Job::Mob => {
-                let to = self.snake.unwrap_or(self.at);
+                let to = self.genet.unwrap_or(self.at);
                 self.leg = fly(self.at, to, t, 0.03, Next::Peck);
                 if let Leg::Fly { dur, .. } = &mut self.leg {
                     *dur = dur.min(0.45);

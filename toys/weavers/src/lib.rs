@@ -1,11 +1,11 @@
 //! The Weavers (a working title): sociable weavers in the Kgalagadi, Northern Cape, thatching their one
 //! great nest on a camelthorn through a winter's day, so that their chambers stay warm through a night
 //! below freezing (White, Bartholomew and Howell 1975; Lowney et al. 2020). A tap on the nest sends your
-//! weaver down for a straw and up to push it in there; a tap on the snake sends it to peck. At night each
+//! weaver down for a straw and up to push it in there; a tap on the genet sends it to peck. At night each
 //! chamber is judged, and the night's count is held: the birds asleep warm. Alone the colony thatches
 //! beside you; with friends, each flies their own weaver on their own phone, in their own ink.
 //!
-//! It is drawn as Alpha Film Studio's drawtoons were made in Johannesburg from 1947 (Denis Purchase):
+//! It is drawn as Alpha Film Studio's drawtoons were made in South Africa from 1947 (Denis Purchase):
 //! the scene pencilled, rubbed back to faint guides, then inked a section at a time under the camera,
 //! a frame shot at each pause, the colourists' washes laid in. Here the guides are `scene.rs`, each straw
 //! an ink stroke shot as the nib moves (`thatch.rs`), the figures drawn again for every exposure, twelve a
@@ -23,7 +23,7 @@ pub mod scene;
 pub mod sound;
 pub mod thatch;
 
-use day::SnakeNews;
+use day::RaidNews;
 use game::{Event, Game};
 use ink::View;
 use picture::{Judged, Kind, Mark, Scene};
@@ -165,7 +165,7 @@ impl Weavers {
                     pan: Self::pan(at[0]),
                 });
             }
-            Event::Snake(n) => self.snake_heard(n),
+            Event::Genet(n) => self.genet_heard(n),
             Event::Came(owner) => {
                 ctx.feel(toy_kit::Haptic::Soft);
                 self.sound.hit(Hit::Whistle {
@@ -243,16 +243,16 @@ impl Weavers {
         }
     }
 
-    fn snake_heard(&mut self, n: SnakeNews) {
+    fn genet_heard(&mut self, n: RaidNews) {
         match n {
-            SnakeNews::Came => {}
-            SnakeNews::Fell => {
+            RaidNews::Came => {}
+            RaidNews::Fell => {
                 self.sound.hit(Hit::Strum { chord: 2, vel: 0.7 });
-                if let Some(at) = self.game.snake.head() {
+                if let Some(at) = self.game.genet.head() {
                     self.mark(at, 0, Kind::Burst);
                 }
             }
-            SnakeNews::Raided(k) => {
+            RaidNews::Raided(k) => {
                 self.sound.hit(Hit::Whistle {
                     who: 3,
                     notes: [degree(2), degree(1), degree(0), degree(-2)],
@@ -264,24 +264,26 @@ impl Weavers {
         }
     }
 
-    /// What the band reads: the vamp while the colony builds, the alarm while the snake is up.
+    /// What the band reads: the vamp while the colony builds, the alarm while the genet is up.
     fn ears(&mut self, dt: f64) {
         let d = self.game.d();
-        let snake = matches!(
-            self.game.snake.phase,
+        let genet = matches!(
+            self.game.genet.phase,
             day::Phase::Climbing | day::Phase::AtDoor
         );
         self.busy = (self.busy * (-dt / 2.5).exp()).min(10.0);
         let (day_l, _, _) = day::light(d);
         let building = (day::BUILD_FROM..day::DUSK).contains(&d);
-        let vamp = if building && !snake {
-            (0.45 + 0.08 * self.busy).min(0.85) * day_l
+        // the band never stops: it plays on, thinner, while the genet is up, and softly through the night
+        let vamp = if building {
+            (0.45 + 0.08 * self.busy).min(0.85) * if genet { 0.6 } else { 1.0 }
         } else {
-            0.0
-        };
+            0.32
+        } * day_l
+            + 0.32 * (1.0 - day_l);
         let e = &self.sound.ears;
         e.vamp.set(vamp as f32);
-        e.alarm.set(if snake { 1.0 } else { 0.0 });
+        e.alarm.set(if genet { 1.0 } else { 0.0 });
         e.chatter.set(if building {
             (0.3 + 0.1 * self.busy).min(1.0) as f32
         } else {
@@ -556,8 +558,8 @@ impl Toy for Weavers {
             ),
             ("sky".to_string(), self.points([0.32, 1.35])),
         ];
-        if let Some(h) = self.game.snake.head() {
-            v.push(("snake".to_string(), self.points(h)));
+        if let Some(h) = self.game.genet.head() {
+            v.push(("genet".to_string(), self.points(h)));
         }
         v
     }
@@ -566,7 +568,7 @@ impl Toy for Weavers {
         let at = self.points(self.thin_place());
         let side = self.points([self.thin_place()[0] + 0.05, self.thin_place()[1] + 0.02]);
         Some(info::Demo::new(
-            "Weavers thatching one nest. Tap the nest where it is thin.",
+            "Weavers thatching one nest. Tap where it is thin.",
             vec![
                 info::Stroke::tap(0.6, at),
                 info::Stroke::tap(2.4, side),
@@ -577,9 +579,9 @@ impl Toy for Weavers {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Sociable weavers in the Kgalagadi build one nest together, a straw at a time, each pair a chamber of its own.",
-            "Winter nights here freeze. Under thick thatch a chamber stays up to 23 °C warmer than the air.",
-            "Tap the nest where it is thin before dark, and tap a snake to drive it off. The rules are above: what if the thatch held no heat?",
+            "Sociable weavers share one nest, each pair a chamber of its own. Winter nights here freeze; thick thatch keeps them warm.",
+            "Tap thin thatch to add a straw. Tap a genet to mob it.",
+            "The rules are above: what if the thatch held no heat?",
         ]))
     }
 
@@ -587,7 +589,7 @@ impl Toy for Weavers {
         Some(info::Style {
             name: "the drawtoons",
             maker: "Alpha Film Studio",
-            place: "Johannesburg",
+            place: "South Africa",
             year: 1947,
         })
     }
@@ -597,14 +599,14 @@ impl Toy for Weavers {
         vec![
             Exhibit::look(
                 "The drawtoons",
-                "Denis Purchase and Alpha Film Studio, Johannesburg, from 1947",
-                "Bioscope advertisements drawn live: the scene pencilled and rubbed back, then inked a section at a time while the camera shot each pause.",
+                "Denis Purchase and Alpha Film Studio, South Africa, from 1947",
+                "Advertisements drawn under the camera: pencilled, rubbed back to faint guides, then inked a section at a time, shot at each pause.",
             )
             .see("Read the history", "https://wiredspace.wits.ac.za/items/e774a306-52f8-406c-9f27-2df84c231cdd"),
             Exhibit::sound(
                 "Kwela",
                 "South Africa's street music of the 1950s",
-                "A pennywhistle over a guitar, its notes bent and blended. Here each weaver is a pennywhistle.",
+                "Led by the pennywhistle, cheap and easy to carry. Here each weaver is a pennywhistle.",
             )
             .see("Read about kwela", "https://en.wikipedia.org/wiki/Kwela"),
             Exhibit::real(
@@ -616,7 +618,7 @@ impl Toy for Weavers {
             Exhibit::place(
                 "Kgalagadi Transfrontier Park",
                 "The southern Kalahari, South Africa and Botswana",
-                "Camelthorns grow along the dry Auob and Nossob riverbeds. Look up into one for a nest the size of a haystack.",
+                "Camelthorns grow in the dry beds of the Auob and the Nossob. Look up into them for the weavers' nests.",
             )
             .see("Read about the park", "https://en.wikipedia.org/wiki/Kgalagadi_Transfrontier_Park"),
         ]

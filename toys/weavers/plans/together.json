@@ -1,0 +1,154 @@
+{
+ "_": "Two phones in one room: this one starts it, and the friend joins: their weaver is pencilled in at the page's edge and inked in blue as it flies to its own chamber, with a rising whistle. Each taps the nest's thin place and their weaver brings a straw, inked in its own colour where it goes in (red for this phone, blue for the friend, the same on both), with a flick of that ink and a whistle in its own register; when the genet climbs, both tap it and peck it off. Then the friend leaves: on this phone their weaver flies off with a falling whistle and their blue straws dry to the colony's black ink; on the friend's phone, alone now, the same happens to this phone's red. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 30,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 4.0,
+   "tap": "nest"
+  },
+  {
+   "t": 5.6,
+   "tap": "nest"
+  },
+  {
+   "t": 9.0,
+   "tap": "nest"
+  },
+  {
+   "t": 14.4,
+   "tap": "genet"
+  },
+  {
+   "t": 15.5,
+   "tap": "genet"
+  },
+  {
+   "t": 16.6,
+   "tap": "genet"
+  },
+  {
+   "t": 19.5,
+   "tap": "nest"
+  },
+  {
+   "t": 24.0,
+   "tap": "nest"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 30.0,
+  "every": 0.041666667,
+  "fingers": true
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 2.0,
+   "name": "joined"
+  },
+  {
+   "t": 3.2,
+   "name": "arrived"
+  },
+  {
+   "t": 6.4,
+   "name": "friend-straw"
+  },
+  {
+   "t": 15.8,
+   "name": "mobbing"
+  },
+  {
+   "t": 22.6,
+   "name": "leaving"
+  },
+  {
+   "t": 29.0,
+   "name": "dried"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 4.8,
+    "tap": "middle"
+   },
+   {
+    "t": 6.2,
+    "tap": "nest"
+   },
+   {
+    "t": 10.0,
+    "tap": "nest"
+   },
+   {
+    "t": 14.9,
+    "tap": "genet"
+   },
+   {
+    "t": 16.0,
+    "tap": "genet"
+   },
+   {
+    "t": 17.1,
+    "tap": "genet"
+   },
+   {
+    "t": 19.9,
+    "tap": "nest"
+   },
+   {
+    "t": 21.5,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 30.0,
+   "every": 0.041666667,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 2.0,
+    "name": "joined"
+   },
+   {
+    "t": 3.2,
+    "name": "arrived"
+   },
+   {
+    "t": 6.4,
+    "name": "friend-straw"
+   },
+   {
+    "t": 15.8,
+    "name": "mobbing"
+   },
+   {
+    "t": 22.6,
+    "name": "leaving"
+   },
+   {
+    "t": 29.0,
+    "name": "dried"
+   }
+  ]
+ }
+}

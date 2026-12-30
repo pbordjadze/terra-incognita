@@ -1,5 +1,5 @@
 //! A round: one winter's day and its night in the Kgalagadi, on the clock the keeper sets. The colony's
-//! flights, the snake's climb and the night's judgement all run from the day's time and the round's
+//! flights, the genet's climb and the night's judgement all run from the day's time and the round's
 //! number, so every phone that keeps the same clock sees the same birds in the same places.
 
 use crate::nest::{self, unit, Nest};
@@ -21,7 +21,7 @@ pub const BUILD_TO: f64 = 45.0;
 pub const OPENING: f64 = 8.0;
 
 /// The night's air outside, round by round as the winter deepens (°C; Kalahari winter nights fall below
-/// freezing, as low as −10: Audubon). Invented: the steps.
+/// freezing; the Kgalagadi has recorded −11: Wikipedia, Kgalagadi Transfrontier Park). Invented: the steps.
 pub fn air(round: u32) -> f64 {
     (-1.0 - 1.3 * round as f64).max(-10.0)
 }
@@ -125,7 +125,7 @@ pub fn colony_bird(
     let home = perch(b);
     let rest = Flight {
         at: home,
-        dir: if b % 2 == 0 { 1.0 } else { -1.0 },
+        dir: if b.is_multiple_of(2) { 1.0 } else { -1.0 },
         carrying: false,
         flying: false,
     };
@@ -176,7 +176,7 @@ pub fn colony_bird(
         (arc(target, home, f, 0.05), false, true, target, home)
     };
     let dir = if (to[0] - from[0]).abs() < 1e-6 {
-        if b % 2 == 0 {
+        if b.is_multiple_of(2) {
             1.0
         } else {
             -1.0
@@ -230,9 +230,9 @@ pub fn arc(a: [f64; 2], b: [f64; 2], f: f64, bow: f64) -> [f64; 2] {
     [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e + lift]
 }
 
-// --- the snake -------------------------------------------------------------------------------------
+// --- the genet -------------------------------------------------------------------------------------
 
-/// What the snake is doing (the keeper's word, adopted by the others).
+/// What the genet is doing (the keeper's word, adopted by the others).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Phase {
@@ -258,7 +258,7 @@ impl Phase {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Snake {
+pub struct Genet {
     pub phase: Phase,
     /// how far up its way (0 the grass, 1 the door)
     pub s: f64,
@@ -270,13 +270,13 @@ pub struct Snake {
     pub came: bool,
 }
 
-/// Pecks that drive a snake off (the colony mobs it with alarm calls; invented: the number).
+/// Pecks that drive a genet off (the colony mobs it with alarm calls; invented: the number).
 pub const HITS: u8 = 5;
-const CLIMB: f64 = 0.062;
+pub const CLIMB: f64 = 0.08;
 const KNOCK: f64 = 0.075;
 
-/// When the snake comes in round `round` (day time).
-pub fn snake_due(round: u32) -> f64 {
+/// When the genet comes in round `round` (day time).
+pub fn genet_due(round: u32) -> f64 {
     if round == 0 {
         20.0
     } else {
@@ -284,8 +284,8 @@ pub fn snake_due(round: u32) -> f64 {
     }
 }
 
-/// The snake's body: from the grass at the trunk's foot, up the trunk, along under the nest to a door.
-pub fn snake_way(chamber: usize, s: f64) -> [f64; 2] {
+/// The genet's body: from the grass at the trunk's foot, up the trunk, along under the nest to a door.
+pub fn genet_way(chamber: usize, s: f64) -> [f64; 2] {
     let foot: [f64; 2] = [0.07, -0.01];
     let fork: [f64; 2] = [0.03, 0.64];
     let door = nest::door(chamber);
@@ -309,16 +309,16 @@ pub fn snake_way(chamber: usize, s: f64) -> [f64; 2] {
     }
 }
 
-/// What happened to the snake this step, for the sound and the marks.
+/// What happened to the genet this step, for the sound and the marks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SnakeNews {
+pub enum RaidNews {
     Came,
     Fell,
     Raided(u8),
 }
 
-impl Snake {
-    /// The keeper runs the snake: it comes at its hour, climbs, is knocked back by pecks, and at a door
+impl Genet {
+    /// The keeper runs the genet: it comes at its hour, climbs, is knocked back by pecks, and at a door
     /// waits (longer where spiky straws guard it) and goes in.
     pub fn run(
         &mut self,
@@ -327,15 +327,15 @@ impl Snake {
         round: u32,
         nest: &Nest,
         spikes: bool,
-    ) -> Option<SnakeNews> {
+    ) -> Option<RaidNews> {
         self.since += dt;
         match self.phase {
             Phase::Away => {
-                if !self.came && d >= snake_due(round) && d < DUSK - 6.0 {
+                if !self.came && d >= genet_due(round) && d < DUSK - 6.0 {
                     let taken: Vec<usize> =
                         (0..nest::CHAMBERS).filter(|&k| nest.taken(k)).collect();
                     let pick = (nest::mix(round ^ 0x0C0B) as usize) % taken.len().max(1);
-                    *self = Snake {
+                    *self = Genet {
                         phase: Phase::Climbing,
                         s: 0.0,
                         hits: 0,
@@ -343,7 +343,7 @@ impl Snake {
                         since: 0.0,
                         came: true,
                     };
-                    return Some(SnakeNews::Came);
+                    return Some(RaidNews::Came);
                 }
             }
             Phase::Climbing => {
@@ -358,7 +358,7 @@ impl Snake {
                 if self.since >= wait {
                     self.phase = Phase::Leaving;
                     self.since = 0.0;
-                    return Some(SnakeNews::Raided(self.chamber));
+                    return Some(RaidNews::Raided(self.chamber));
                 }
             }
             Phase::Falling => {
@@ -376,8 +376,8 @@ impl Snake {
         None
     }
 
-    /// A peck on the snake (the keeper counts them).
-    pub fn peck(&mut self) -> Option<SnakeNews> {
+    /// A peck on the genet (the keeper counts them).
+    pub fn peck(&mut self) -> Option<RaidNews> {
         if !matches!(self.phase, Phase::Climbing | Phase::AtDoor) {
             return None;
         }
@@ -389,7 +389,7 @@ impl Snake {
         if self.hits >= HITS {
             self.phase = Phase::Falling;
             self.since = 0.0;
-            return Some(SnakeNews::Fell);
+            return Some(RaidNews::Fell);
         }
         None
     }
@@ -399,11 +399,11 @@ impl Snake {
         match self.phase {
             Phase::Away => None,
             Phase::Falling => {
-                let p = snake_way(self.chamber as usize, self.s);
+                let p = genet_way(self.chamber as usize, self.s);
                 let f = self.since / 1.4;
                 Some([p[0] + 0.05 * f, p[1] - p[1] * f * f])
             }
-            _ => Some(snake_way(self.chamber as usize, self.s)),
+            _ => Some(genet_way(self.chamber as usize, self.s)),
         }
     }
 
@@ -412,7 +412,7 @@ impl Snake {
     }
 
     pub fn new_round(&mut self) {
-        *self = Snake::default();
+        *self = Genet::default();
     }
 }
 
@@ -444,9 +444,9 @@ mod tests {
     }
 
     #[test]
-    fn pecks_drive_the_snake_off() {
+    fn pecks_drive_the_genet_off() {
         let n = Nest::new();
-        let mut s = Snake::default();
+        let mut s = Genet::default();
         let mut d = 0.0;
         while s.phase == Phase::Away {
             s.run(d, 0.1, 0, &n, true);
@@ -459,13 +459,13 @@ mod tests {
     }
 
     #[test]
-    fn an_unpecked_snake_gets_in() {
+    fn an_unpecked_genet_gets_in() {
         let n = Nest::new();
-        let mut s = Snake::default();
+        let mut s = Genet::default();
         let mut d = 0.0;
         let mut raided = false;
         while d < ROUND {
-            if let Some(SnakeNews::Raided(_)) = s.run(d, 0.1, 0, &n, false) {
+            if let Some(RaidNews::Raided(_)) = s.run(d, 0.1, 0, &n, false) {
                 raided = true;
             }
             d += 0.1;

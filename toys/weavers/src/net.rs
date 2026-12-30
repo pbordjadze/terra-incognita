@@ -3,9 +3,9 @@
 //! - `t`: a tap, as it happens: what the weaver was sent to do (0 a straw, 1 a peck, 2 a visit) and where,
 //!   so the friend's weaver flies the same errand on every phone.
 //! - `s`: a straw pushed in: the cell and its owner. Everyone adds it by the same rule (`Nest::add`).
-//! - `p`: a peck that landed on the snake (the keeper counts it).
+//! - `p`: a peck that landed on the genet (the keeper counts it).
 //! - `w`: the keeper's world, a few times a second: the round, when it began on the keeper's clock, the
-//!   keeper's clock now, the chambers taken, the snake, the chambers raided.
+//!   keeper's clock now, the chambers taken, the genet, the chambers raided.
 //! - `g`: the keeper's nest, a chunk of cells at a time, round and round, which the others adopt.
 //! - `a` / `b`: a phone asks the keeper's clock and the keeper answers.
 //!

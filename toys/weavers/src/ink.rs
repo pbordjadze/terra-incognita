@@ -1,6 +1,6 @@
 //! The pen and the brush: how a line of ink is laid on the drawtoon's paper (a nib pressed harder in the
 //! middle of a stroke, a little pool where it lifts), how a wash is brushed, and the figures the
-//! cartoonist draws again for every exposure: the weavers, the snake, the falcon, the sun and the moon.
+//! cartoonist draws again for every exposure: the weavers, the genet, the falcon, the sun and the moon.
 
 use crate::nest::{self, mix, unit};
 use toy_kit::paint::Painter;
@@ -18,11 +18,12 @@ pub struct View {
 
 impl View {
     pub fn new(w: f64, h: f64, ppp: f64) -> View {
-        let s = (w / 0.92).min(h / 1.7).max(1.0);
+        // close on the nest: it spans the page, the ground near the bottom, sky only over the crown
+        let s = (w / 0.84).min(h / 1.45).max(1.0);
         View {
             s,
             ox: w * 0.5,
-            oy: h * 0.4 + nest::CENTRE[1] * s,
+            oy: h * 0.9,
             w,
             h,
             ppp: ppp.max(0.5),
@@ -411,81 +412,197 @@ pub fn sleeper(p: &mut Painter, v: &View, at: [f64; 2], l: f64, owner: u8, a: f3
     );
 }
 
-/// The Cape cobra: a thick inked body with its yellow-brown wash, up the trunk and along under the nest;
-/// at a door its hood spread.
-pub fn snake(
+/// The small-spotted genet, a raider of the nest: a long grey body spotted in ink, a ringed tail, a
+/// pointed face with big ears, up the trunk and along under the nest; at a door it reaches in (`reach`).
+/// Inked as a drawtoonist inks: every outline first, then the wash inside, then the spots.
+pub fn genet(
     p: &mut Painter,
     v: &View,
     way: &dyn Fn(f64) -> [f64; 2],
     s: f64,
     t: f64,
-    hood: f64,
+    reach: f64,
     a: f32,
 ) {
-    let n = 22;
-    let mut pts = [[0.0f64; 2]; 22];
+    const N: usize = 18;
+    const TAIL: usize = 9;
+    // drawn larger than life, to be seen and tapped
+    const G: f64 = 1.9;
+    let soft = (0.6 * v.ppp) as f32;
+    let k = INKS[0];
+    let inkc = [k[0], k[1], k[2], a];
+    let grey = [0.72, 0.68, 0.6, a];
+    // the spine from the tail's tip to the nose
+    let mut pts = [[0.0f64; 2]; N];
     for (i, q) in pts.iter_mut().enumerate() {
-        let u = s - 0.26 * (1.0 - i as f64 / (n - 1) as f64);
+        let f = i as f64 / (N - 1) as f64;
+        let u = s - 0.34 * (1.0 - f) + 0.03 * reach * f;
         let base = way(u.max(0.0));
         let next = way((u + 0.01).clamp(0.0, 1.0));
         let (dx, dy) = (next[0] - base[0], next[1] - base[1]);
         let l = (dx * dx + dy * dy).sqrt().max(1e-9);
-        let wave = (u * 70.0 - t * 5.0).sin() * 0.008 * (i as f64 / n as f64 + 0.3);
-        *q = [base[0] - dy / l * wave, base[1] + dx / l * wave];
+        // the tail hangs and sways; the body ripples as it climbs, a stride on twos
+        let sway = if i < TAIL {
+            (0.014 + 0.01 * (t * 2.3).sin()) * (1.0 - f * 1.9).max(0.0)
+        } else {
+            0.004 * ((t * 6.0).floor() * 1.7 + i as f64).sin()
+        };
+        *q = [base[0] - dy / l * sway, base[1] + dx / l * sway];
     }
-    let body = 0.016;
-    let ink0 = INKS[0];
-    for i in 1..n {
-        let taper = 0.35 + 0.65 * (i as f64 / n as f64).sqrt();
+    let across = |i: usize| {
+        let j = i.min(N - 2);
+        let d = [pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-9);
+        ([d[0] / l, d[1] / l], [-d[1] / l, d[0] / l])
+    };
+    let width = |i: usize| -> f64 {
+        if i < TAIL {
+            (0.0025 + 0.003 * i as f64 / TAIL as f64) * G
+        } else {
+            let f = (i - TAIL) as f64 / (N - 1 - TAIL) as f64;
+            (0.006 + 0.004 * (std::f64::consts::PI * f.min(0.85) / 0.85).sin()) * G
+        }
+    };
+    genet_legs(p, v, &pts, TAIL, t, a);
+    // every outline, then every wash, so the body reads as one shape
+    let neck = pts[N - 2];
+    let (ud, un) = across(N - 2);
+    let head = [neck[0] + ud[0] * 0.004 * G, neck[1] + ud[1] * 0.004 * G];
+    let tip = [head[0] + ud[0] * 0.019 * G, head[1] + ud[1] * 0.019 * G];
+    let ears = [-1.0, 1.0].map(|side| {
+        let b = [
+            head[0] + un[0] * 0.004 * G * side,
+            head[1] + un[1] * 0.004 * G * side,
+        ];
+        let e = [
+            b[0] - ud[0] * 0.0035 * G + un[0] * 0.0055 * G * side,
+            b[1] - ud[1] * 0.0035 * G + un[1] * 0.0055 * G * side,
+        ];
+        (b, e)
+    });
+    let edge = 0.0016 * G;
+    for (pass, col) in [(0, inkc), (1, grey)] {
+        let shrink = if pass == 0 { 0.0 } else { edge };
+        for i in 1..N - 1 {
+            let w = ((width(i) - shrink) * v.s).max(0.3) as f32;
+            p.line(v.px(pts[i - 1]), v.px(pts[i]), w, soft, col);
+        }
+        let hw = ((0.0075 * G - shrink) * v.s) as f32;
+        p.disc(v.px(head), hw, soft, col);
         p.line(
-            v.px(pts[i - 1]),
-            v.px(pts[i]),
-            (body * 0.5 * taper * v.s) as f32,
-            (0.6 * v.ppp) as f32,
-            [ink0[0], ink0[1], ink0[2], a],
+            v.px(head),
+            v.px(tip),
+            ((0.0045 * G - shrink * 0.6) * v.s) as f32,
+            soft,
+            col,
         );
+        for &(b, e) in &ears {
+            p.line(
+                v.px(b),
+                v.px(e),
+                ((0.0034 * G - shrink * 0.8) * v.s) as f32,
+                soft,
+                if pass == 0 { inkc } else { grey },
+            );
+        }
     }
-    let yellow = [0.82, 0.62, 0.25];
-    for i in 1..n {
-        let taper = 0.35 + 0.65 * (i as f64 / n as f64).sqrt();
-        p.line(
-            v.px(pts[i - 1]),
-            v.px(pts[i]),
-            ((body * 0.5 * taper - 0.0028) * v.s).max(0.3) as f32,
-            (0.7 * v.ppp) as f32,
-            [yellow[0], yellow[1], yellow[2], a],
-        );
+    let ws: [f64; N] = std::array::from_fn(width);
+    genet_marks(p, v, &pts, &ws, TAIL, a);
+    genet_face(p, v, head, tip, (ud, un), soft, a);
+}
+
+/// The genet's legs gripping the bark, two pairs, stepping on twos (under the body).
+fn genet_legs(p: &mut Painter, v: &View, pts: &[[f64; 2]], tail: usize, t: f64, a: f32) {
+    const G: f64 = 1.9;
+    let k = INKS[0];
+    let n_pts = pts.len();
+    let across = |i: usize| {
+        let j = i.min(n_pts - 2);
+        let d = [pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-9);
+        ([d[0] / l, d[1] / l], [-d[1] / l, d[0] / l])
+    };
+    let step = ((t * 6.0).floor() % 2.0) * 2.0 - 1.0;
+    for (j, &i) in [tail + 2, n_pts - 4].iter().enumerate() {
+        let (d, n) = across(i);
+        for side in [-1.0, 1.0] {
+            let lift = 0.006 * G * step * side * if j == 0 { 1.0 } else { -1.0 };
+            let knee = [
+                pts[i][0] + n[0] * 0.017 * G * side + d[0] * (0.004 * G + lift),
+                pts[i][1] + n[1] * 0.017 * G * side + d[1] * (0.004 * G + lift),
+            ];
+            let foot = [knee[0] + d[0] * 0.006 * G, knee[1] + d[1] * 0.006 * G];
+            pen(p, v, &[pts[i], knee, foot], 0.0045 * G, k, a, 1.0);
+        }
     }
-    // bands of dark across it, a few
-    for i in (3..n).step_by(4) {
+}
+
+/// The genet's tail rings, dark and pale, and its spots in broken rows along the flanks.
+fn genet_marks(p: &mut Painter, v: &View, pts: &[[f64; 2]], ws: &[f64], tail: usize, a: f32) {
+    const G: f64 = 1.9;
+    let soft = (0.6 * v.ppp) as f32;
+    let k = INKS[0];
+    let inkc = [k[0], k[1], k[2], a];
+    let pale = [0.9, 0.86, 0.78, a];
+    let edge = 0.0016 * G;
+    let n_pts = pts.len();
+    let across = |i: usize| {
+        let j = i.min(n_pts - 2);
+        let d = [pts[j + 1][0] - pts[j][0], pts[j + 1][1] - pts[j][1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-9);
+        ([d[0] / l, d[1] / l], [-d[1] / l, d[0] / l])
+    };
+    // the tail's rings, dark and pale, and its pale tip
+    for i in 1..tail {
+        let col = if i % 2 == 0 { inkc } else { pale };
+        let w = ((ws[i] - edge) * v.s).max(0.3) as f32;
+        p.line(v.px(pts[i - 1]), v.px(pts[i]), w, soft, col);
+    }
+    // the spots, in broken rows along the flanks, and the dark line down the spine
+    for i in tail + 1..pts.len() - 2 {
+        let (_, n) = across(i);
+        for (r, side) in [(0.55, -1.0), (0.0, 1.0), (0.55, 1.0)] {
+            if nest::unit((i * 7 + (side as i32 + 1) as usize * 3) as u32 ^ 0x6E7) < 0.25 {
+                continue;
+            }
+            let o = ws[i] * r * side;
+            let q = [pts[i][0] + n[0] * o, pts[i][1] + n[1] * o];
+            let rr = if r == 0.0 { 0.0018 } else { 0.0015 } * G;
+            p.disc(v.px(q), (rr * v.s) as f32, soft, inkc);
+        }
+    }
+}
+
+/// The genet's face: the dark mask, a pale patch under each eye, the eye, the nose.
+fn genet_face(
+    p: &mut Painter,
+    v: &View,
+    head: [f64; 2],
+    tip: [f64; 2],
+    (ud, un): ([f64; 2], [f64; 2]),
+    soft: f32,
+    a: f32,
+) {
+    const G: f64 = 1.9;
+    let k = INKS[0];
+    let inkc = [k[0], k[1], k[2], a];
+    let pale = [0.9, 0.86, 0.78, a];
+    // the face: the dark mask, a pale patch under each eye, the eye, the nose
+    for side in [-1.0, 1.0] {
+        let e = [
+            head[0] + ud[0] * 0.005 * G + un[0] * 0.0032 * G * side,
+            head[1] + ud[1] * 0.005 * G + un[1] * 0.0032 * G * side,
+        ];
+        let patch = [e[0] + ud[0] * 0.004 * G, e[1] + ud[1] * 0.004 * G];
+        p.disc(v.px(patch), (0.0022 * G * v.s) as f32, soft, pale);
         p.disc(
-            v.px(pts[i]),
-            (0.004 * v.s) as f32,
-            (0.6 * v.ppp) as f32,
-            [ink0[0], ink0[1], ink0[2], a * 0.7],
+            v.px(e),
+            (0.0017 * G * v.s).max(0.6 * v.ppp) as f32,
+            soft,
+            inkc,
         );
     }
-    let head = pts[n - 1];
-    let hr = 0.011 + 0.008 * hood;
-    p.disc(
-        v.px(head),
-        (hr * v.s) as f32,
-        (0.6 * v.ppp) as f32,
-        [ink0[0], ink0[1], ink0[2], a],
-    );
-    p.disc(
-        v.px(head),
-        ((hr - 0.003) * v.s) as f32,
-        (0.6 * v.ppp) as f32,
-        [yellow[0], yellow[1], yellow[2], a],
-    );
-    // the tongue, flicking
-    if (t * 3.0).fract() < 0.35 {
-        let dir = [head[0] - pts[n - 3][0], head[1] - pts[n - 3][1]];
-        let l = (dir[0] * dir[0] + dir[1] * dir[1]).sqrt().max(1e-9);
-        let tip = [head[0] + dir[0] / l * 0.022, head[1] + dir[1] / l * 0.022];
-        pen(p, v, &[head, tip], 0.002, [0.75, 0.1, 0.08], a, 1.0);
-    }
+    p.disc(v.px(tip), (0.002 * G * v.s) as f32, soft, inkc);
 }
 
 /// The pygmy falcon at its borrowed chamber: small, upright, white below, grey above.

@@ -48,7 +48,7 @@ pub struct Nest {
     pub inside: [bool; CELLS],
     /// Chambers taken (a count, in `ORDER`).
     pub open: u8,
-    /// Chambers a snake got into this round (bits).
+    /// Chambers a genet got into this round (bits).
     pub raided: u16,
     /// Bumped whenever a straw comes or goes, so the drawing knows to look.
     pub gen: u64,
@@ -273,7 +273,7 @@ impl Nest {
     /// The cells of a chunk, checked: None if any digit is out of range.
     pub fn read_chunk(from: usize, text: &str) -> Option<Vec<(usize, Cell)>> {
         let b = text.as_bytes();
-        if b.is_empty() || b.len() % (SLOTS + 1) != 0 || from >= CELLS {
+        if b.is_empty() || !b.len().is_multiple_of(SLOTS + 1) || from >= CELLS {
             return None;
         }
         let n = b.len() / (SLOTS + 1);
