@@ -110,6 +110,8 @@ pub struct Colony {
     /// The two rules, each on or off (the sheet's switches; `RULES`): a bat near a hawk jinks away from
     /// it; a bat copies a neighbour's jink a moment later.
     pub on: [bool; 2],
+    /// Whether a fast hawk passing close takes a bat (`hawk`); off while the challenge's go decides (`strike`).
+    pub catching: bool,
 }
 
 /// The rules as the sheet's switches names them, in `Colony::on`'s order.
@@ -231,6 +233,7 @@ impl Colony {
             swerved: 0,
             hawks: Vec::new(),
             on: [true; 2],
+            catching: true,
         }
     }
 
@@ -499,7 +502,7 @@ impl Colony {
         for j in near {
             let j = j as usize;
             let d = sub(self.bats[j].p, p);
-            if fast && len(d) < 1.6 && caught.is_none() && self.rng.unit() < 0.25 {
+            if self.catching && fast && len(d) < 1.6 && caught.is_none() && self.rng.unit() < 0.25 {
                 caught = Some(j);
                 continue;
             }
@@ -516,5 +519,55 @@ impl Colony {
             b.p = [0.0, -10.0, CAVE_Z];
         }
         (n, caught)
+    }
+}
+
+/// How near a hawk's strike must come to a bat, metres; how near its neighbours are counted.
+pub const STRIKE: f32 = 1.6;
+const CROWD: f32 = 3.0;
+
+/// The chance a strike takes its bat with `n` neighbours round it: a lone bat about four in five, one in the
+/// thick of the column hardly ever (Brighton and others, 2021: hawks catch lone bats far more often than their
+/// share, and the column shelters those inside it; a hawk can't keep its eye on one bat among many).
+pub fn strike_chance(n: usize) -> f32 {
+    0.8 * (-(n as f32) / 4.0).exp()
+}
+
+impl Colony {
+    /// A hawk at `p`, moving at `v`, stoops at the nearest bat within `STRIKE`, if it is fast enough: Some(true)
+    /// if it took it (the bat is gone), Some(false) if it missed (the bat jinks away), None if none was near.
+    pub fn strike(&mut self, p: [f32; 3], v: [f32; 3]) -> Option<bool> {
+        if len(v) <= 9.0 {
+            return None;
+        }
+        self.index();
+        let mut near = Vec::new();
+        self.near(p, STRIKE, &mut near);
+        let j = near.iter().copied().min_by(|&a, &b| {
+            let da = len(sub(self.bats[a as usize].p, p));
+            let db = len(sub(self.bats[b as usize].p, p));
+            da.total_cmp(&db)
+        })? as usize;
+        let at = self.bats[j].p;
+        self.near(at, CROWD, &mut near);
+        let crowd = near.len().saturating_sub(1);
+        if self.rng.unit() < strike_chance(crowd) {
+            let b = &mut self.bats[j];
+            b.stage = Stage::Roost;
+            b.p = [0.0, -10.0, CAVE_Z];
+            self.indexed = false;
+            return Some(true);
+        }
+        let away = norm(add(norm(sub(at, p)), mul(norm(v), -0.3)));
+        self.startle(j, away, 1.0);
+        Some(false)
+    }
+
+    /// How many bats are within `CROWD` of bat `i` (for a reader looking for a lone one: the plans' anchor).
+    pub fn crowd(&mut self, i: usize) -> usize {
+        self.index();
+        let mut near = Vec::new();
+        self.near(self.bats[i].p, CROWD, &mut near);
+        near.len().saturating_sub(1)
     }
 }

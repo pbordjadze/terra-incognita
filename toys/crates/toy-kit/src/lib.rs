@@ -16,6 +16,7 @@ pub mod assets;
 mod audio_file;
 pub mod backdrop;
 pub mod budget;
+pub mod challenge;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod check;
 pub mod chrome;
@@ -257,6 +258,12 @@ pub trait Toy: 'static {
         None
     }
     fn restore(&mut self, _ctx: &mut Ctx, _saved: &str) {}
+    /// What the toy keeps between visits and launches, kept by its host (a best score: `challenge.rs`).
+    fn kept(&self) -> Option<String> {
+        None
+    }
+    /// What it kept, given back as it opens.
+    fn take_kept(&mut self, _kept: &str) {}
     /// The places the toy names, in points from the top left, as they are now (a plan may tap
     /// `"whale"`: check.rs). None by default.
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

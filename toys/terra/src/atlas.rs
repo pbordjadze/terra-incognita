@@ -190,6 +190,8 @@ impl Terra {
             }
         };
         room.settings(ctx.night, ctx.reduce_motion);
+        self.give_kept(i, room.as_mut());
+        self.keep_room();
         self.room_sound.play(room.synth());
         // (another card up gives way at once, one toy held at a time: the new toy takes its picture and words
         // where it is, without the card falling and rising again, which flashed the screen: `card::RAISE_GAP`)
@@ -333,6 +335,7 @@ impl Terra {
         }
         if let Some(Up { gone: Some(t1), .. }) = self.card {
             if t - t1 >= card::RISE {
+                self.keep_room();
                 self.card = None;
                 self.room = None;
                 self.room_sound.level(0.0);

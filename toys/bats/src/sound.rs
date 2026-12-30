@@ -4,7 +4,7 @@
 //! 78 rpm disc. The column is the strings, a whirling figure in D minor, more desks joining and the octave
 //! above doubling as the column thickens; the hawk's dive is the brass, struck the moment a finger goes
 //! down and swelling as it stoops; each swerve that runs down the stream is a woodwind run tumbling down
-//! the scale; a bat taken, the timpani and a cymbal. All of it through the disc: the band a 1930s
+//! the scale; a bat taken, the timpani and a cymbal (and the challenge's count-in, soft drum taps). All of it through the disc: the band a 1930s
 //! recording held, the needle's crackle and hiss, the turntable's wow once a turn, and the tick of a
 //! scratch on the shellac at every revolution.
 
@@ -22,6 +22,9 @@ pub struct Ears {
     pub dives: Ear,
     pub swerves: Ear,
     pub taken: Ear,
+    /// The challenge: a beat of its count-in (a soft drum tap), and its end as the dark comes (2: a best).
+    pub beat: Ear,
+    pub dark: Ear,
     /// The fastest hawk, 0 still .. 1 stooping flat out; where it is, -1 left .. 1 right.
     pub stoop: Ear,
     pub hawk_pan: Ear,
@@ -133,6 +136,17 @@ impl Sound {
         if e.taken.take() >= 1.0 {
             self.timp.0 = 1.0;
             self.cymbal = 0.6;
+        }
+        if e.beat.take() >= 1.0 {
+            self.timp.0 = self.timp.0.max(0.35);
+        }
+        let dark = e.dark.take();
+        if dark >= 1.0 {
+            // the last stroke of the go; a best gets the cymbal with it
+            self.timp.0 = 0.9;
+            if dark >= 2.0 {
+                self.cymbal = 0.8;
+            }
         }
     }
 

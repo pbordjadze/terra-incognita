@@ -170,6 +170,8 @@ pub struct Terra {
     refused: Option<(&'static str, f64)>,
     /// The reader's reactions and times in each toy.
     tally: tally::Tallies,
+    /// What each toy keeps between visits, by its id (`Toy::kept`: a best score).
+    kept: std::collections::BTreeMap<String, String>,
     /// The tagline at the top of the Earth while it is left alone (`words::Taglines`).
     tagline: words::Taglines,
 }
@@ -394,6 +396,7 @@ impl Toy for Terra {
                 .map(|i| (i, f64::NAN, 0)),
             drift: 1.6,
             tally: Default::default(),
+            kept: Default::default(),
             tagline: Default::default(),
         })
     }

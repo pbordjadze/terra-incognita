@@ -20,6 +20,8 @@ struct Saved {
     introduced: Option<bool>, // None: a save from before, by someone who has used Terra already
     #[serde(default, deserialize_with = "or_none")]
     tally: crate::tally::Tallies, // the reader's reactions and times in each toy (`tally.rs`)
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    kept: std::collections::BTreeMap<String, String>, // what each toy keeps between visits (`Toy::kept`)
 }
 
 /// The tally as saved, or none if this build can't read it (a reaction a later build added, say): the rest of
@@ -54,6 +56,7 @@ impl Terra {
             shown: ids(&self.seen),
             introduced: Some(self.introduced),
             tally: self.tally.clone(),
+            kept: self.all_kept(),
         })
         .ok()
     }
@@ -65,6 +68,7 @@ impl Terra {
         let new = self.life.know(s.known.as_deref(), s.mapped.as_deref());
         self.introduced = s.introduced.unwrap_or(true);
         self.tally = s.tally;
+        self.kept = s.kept;
         self.seen = s
             .shown
             .iter()
@@ -76,6 +80,32 @@ impl Terra {
         {
             // turned toward a toy an update brought, so its mark is in view
             self.globe.camera = new.map_or(camera, |at| Camera::new(at[0], at[1], camera.zoom));
+        }
+    }
+}
+
+impl Terra {
+    /// What every toy keeps, the open one's as it is now.
+    fn all_kept(&self) -> std::collections::BTreeMap<String, String> {
+        let mut all = self.kept.clone();
+        if let Some(k) = self.room.as_ref().and_then(|r| r.kept()) {
+            all.insert(self.life.doors[self.door].id.to_string(), k);
+        }
+        all
+    }
+
+    /// The open toy's keepsake taken in, before it is let go or another takes its place.
+    pub(crate) fn keep_room(&mut self) {
+        if let Some(k) = self.room.as_ref().and_then(|r| r.kept()) {
+            self.kept
+                .insert(self.life.doors[self.door].id.to_string(), k);
+        }
+    }
+
+    /// A toy opening at door `i` is given back what it kept.
+    pub(crate) fn give_kept(&self, i: usize, room: &mut dyn crate::rooms::Room) {
+        if let Some(k) = self.kept.get(self.life.doors[i].id) {
+            room.take_kept(k);
         }
     }
 }

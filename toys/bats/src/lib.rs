@@ -3,6 +3,10 @@
 //! to feed. You are the hawk that waits for them: a finger dives into the stream, the bats it nears
 //! swerve, and their swerve runs on down the stream from bat to bat.
 //!
+//! The challenge, for whoever wants one (`toy_kit::challenge`): touch the tally post on the hill and take as
+//! many bats as you can before the afterglow on the horizon is gone. Only one hawk then, and one strike a stoop:
+//! a lone bat is easily taken, one in the thick of the flight hardly ever (`colony::strike`).
+//!
 //! `colony.rs` is the bats (their rules), `land.wgsl` the sky and the land, `sound.rs` the orchestra off
 //! its 78, `pinscreen.rs` draws it all on Alexeieff and Parker's pinscreen. The watcher stands on a rise `EYE` metres up, the cave's mouth `colony::CAVE_Z` ahead.
 
@@ -12,6 +16,7 @@ pub mod sound;
 
 use colony::{len, Colony, Stage, CAVE_X, CAVE_Z};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
+use toy_kit::challenge::Challenge;
 use toy_kit::paint::Painter;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
@@ -39,6 +44,14 @@ const HAWK_SPAN: f32 = 1.3;
 const HAWK_DRAWN: f32 = 1.7;
 /// How near the hawk must come for a bat to see it, metres.
 const SEEN: f32 = 16.0;
+/// The challenge's go, seconds: dusk to dark, hurried.
+const GO_S: f64 = 60.0;
+/// The tally post's foot, as shares of the screen, and its height and a finger's reach for it (points).
+const POST: [f64; 2] = [0.7, 0.925];
+const POST_H: f64 = 56.0;
+const POST_REACH: f64 = 34.0;
+/// In a go, a hawk climbs this long after a strike before it can stoop again (seconds).
+const CLIMB_S: f64 = 1.0;
 
 struct Hawk {
     id: u64,
@@ -50,6 +63,8 @@ struct Hawk {
     /// seconds since the finger lifted (the hawk flies off), or None while it is down
     gone: Option<f32>,
     wing: f32,
+    /// it has made its one strike of the go (and climbs away with the bat, or without)
+    struck: bool,
 }
 
 pub struct Bats {
@@ -64,6 +79,14 @@ pub struct Bats {
     reduce_motion: bool,
     /// Steps still to run ahead before it is shown (`Toy::warm`).
     run_ahead: usize,
+    /// The challenge, the finger that touched its post, and a lone bat on screen while a go is on (the plans'
+    /// `lone`, what a good hawk looks for), found every half second.
+    go: Challenge,
+    post_finger: Option<u64>,
+    lone: Option<[f64; 2]>,
+    lone_t: f64,
+    /// When the go's last strike was made.
+    struck_t: f64,
 }
 
 /// The camera: points a radian (focal length), and the pitch up.
@@ -283,6 +306,7 @@ impl Bats {
         );
         self.paint_bats(k, f);
         self.paint_hawks(k, f);
+        self.paint_challenge(k);
         self.painter.render(gpu, enc, target, size, None);
     }
 
@@ -322,6 +346,11 @@ impl Toy for Bats {
             film: pinscreen::new(gpu, [ctx.width, ctx.height]),
             reduce_motion: ctx.reduce_motion,
             run_ahead: (PREWARM_S / RUN_AHEAD_DT) as usize,
+            go: Challenge::new(Some(GO_S)),
+            post_finger: None,
+            lone: None,
+            lone_t: 0.0,
+            struck_t: f64::NEG_INFINITY,
         })
     }
 
@@ -338,7 +367,22 @@ impl Toy for Bats {
 
     fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
         let q = [e.x, e.y];
+        if self.post_finger == Some(e.id) {
+            if !matches!(e.phase, Phase::Down | Phase::Move) {
+                self.post_finger = None;
+            }
+            return;
+        }
         match e.phase {
+            Phase::Down if self.on_post(q) => {
+                self.go.toggle(e.t);
+                self.post_finger = Some(e.id);
+            }
+            // a go has one hawk: another finger is nothing until it has gone
+            Phase::Down
+                if self.go.on()
+                    && (self.hawks.iter().any(|h| h.gone.is_none())
+                        || e.t - self.struck_t < CLIMB_S) => {}
             Phase::Down => {
                 self.hawks.retain(|h| h.id != e.id);
                 let depth = self.depth_at(q);
@@ -352,6 +396,7 @@ impl Toy for Bats {
                     v: [0.0, -16.0, 8.0],
                     gone: None,
                     wing: 0.0,
+                    struck: false,
                 });
                 self.ears.dives.add(1.0);
                 self.ears
@@ -382,6 +427,8 @@ impl Toy for Bats {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
         let dt = dt as f32;
+        self.go.update(t);
+        self.colony.catching = !self.go.on();
         self.colony.step(dt);
         let mut swerved = self.colony.swerved;
         let mut fastest = 0.0f32;
@@ -423,6 +470,18 @@ impl Toy for Bats {
                 swerved += n;
                 caught |= c.is_some();
             }
+            // a go's one strike a stoop: taken or missed, the hawk climbs away and the finger must lift
+            if self.go.playing() && !h.struck && h.gone.is_none() {
+                if let Some(took) = self.colony.strike(h.p, h.v) {
+                    h.struck = true;
+                    h.gone = Some(0.0);
+                    self.struck_t = t;
+                    if took {
+                        self.go.add(1.0);
+                        caught = true;
+                    }
+                }
+            }
         }
         self.hawks.retain(|h| h.gone.is_none_or(|g| g < 2.5));
         self.colony.hawks = self
@@ -453,6 +512,7 @@ impl Toy for Bats {
         if caught {
             e.taken.add(1.0);
         }
+        self.challenge_step(ctx, t);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -484,6 +544,10 @@ impl Toy for Bats {
         }
         if let Some((s, _)) = self.project([CAVE_X, 60.0, CAVE_Z]) {
             v.push(("column".to_string(), [s[0] as f64, s[1] as f64]));
+        }
+        v.push(("post".to_string(), self.post()));
+        if let Some(l) = self.lone {
+            v.push(("lone".to_string(), l));
         }
         v
     }
@@ -546,8 +610,31 @@ impl Toy for Bats {
         Some(info::Rules::lines(&[
             "At dusk, millions of free-tailed bats climb out of Bracken Cave, in the Texas Hill Country, circling up in a column.",
             "When a hawk dives, the bats near it jink aside, and the swerve runs on through the flight. The rules are above.",
-            "You are the hawk: dive into them.",
+            "You are the hawk: dive into them. Touch the post to hunt until dark; lone bats are easiest.",
         ]))
+    }
+
+    fn kept(&self) -> Option<String> {
+        self.go.kept()
+    }
+
+    fn take_kept(&mut self, kept: &str) {
+        self.go.take_kept(kept);
+    }
+
+    fn buttons(&self, _ctx: &Ctx) -> Vec<(String, [f64; 2])> {
+        let say = if self.go.on() {
+            format!("Stop: {}", self.go.say("bats"))
+        } else {
+            format!("Take bats before dark, {}", self.go.say("bats"))
+        };
+        vec![(say, self.post())]
+    }
+
+    fn press(&mut self, _ctx: &mut Ctx, i: usize, t: f64) {
+        if i == 0 {
+            self.go.toggle(t);
+        }
     }
 
     fn switches(&self) -> Vec<toy_kit::switches::Switch> {
@@ -560,5 +647,7 @@ impl Toy for Bats {
         }
     }
 }
+
+mod go;
 
 toy_kit::ios_shell!(Bats);

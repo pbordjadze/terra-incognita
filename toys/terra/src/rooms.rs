@@ -55,6 +55,9 @@ pub trait Room {
     fn anchors(&self) -> Vec<(String, [f64; 2])>;
     /// Where the toy lies, when its picture is the ground seen from above (`Toy::seen_from_above`).
     fn seen_from_above(&self) -> Option<toy_kit::Above>;
+    /// What the toy keeps between visits (`Toy::kept`), and given back as it opens.
+    fn kept(&self) -> Option<String>;
+    fn take_kept(&mut self, kept: &str);
 }
 
 pub struct Inside<T: Toy> {
@@ -227,6 +230,12 @@ impl<T: Toy> Room for Inside<T> {
     fn anchors(&self) -> Vec<(String, [f64; 2])> {
         self.toy.anchors()
     }
+    fn kept(&self) -> Option<String> {
+        self.toy.kept()
+    }
+    fn take_kept(&mut self, kept: &str) {
+        self.toy.take_kept(kept);
+    }
 }
 
 /// Seconds of a frame the held toy's warming may take (`Toy::warm`): the Earth keeps turning, its card rising,
@@ -302,6 +311,7 @@ impl crate::Terra {
             door.id
         ));
         self.refused = Some((door.name, t));
+        self.keep_room();
         self.warming.go_in = false;
         self.card = None;
         self.room = None;
