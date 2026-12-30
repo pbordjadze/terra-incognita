@@ -1,0 +1,25 @@
+[package]
+name = "pebbles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Pebbles (a working title): Adélie penguins at Cape Royds building nests of stones and stealing them from each other, a party game for three or more round one phone or iPad; laid out in real pebbles a frame at a time, as Jan Švankmajer made A Game with Stones (1965)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "pebbles-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
