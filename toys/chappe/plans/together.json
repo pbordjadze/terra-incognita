@@ -1,0 +1,182 @@
+{
+ "_": "Two phones in one room. This one starts it and keeps the station at the middle of the line, its ribbon amber; the friend joins and takes the station after it, on the left hill here, their madder pennant run up its mast and a light behind it, three notes rising on their own stop. Each copies the station before theirs on the manipulator and taps the beam: the friend's finished signals flash their colour behind their tower and sound on their lower stop, on both phones. Then the friend leaves: their pennant comes down, three notes falling, and the station's own stationnaire carries on; on the friend's phone, alone now, the line goes on round them. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  590,
+  1278
+ ],
+ "ppp": 1.5,
+ "seconds": 30,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 2.6,
+   "drag": [
+    "left wing",
+    "left copy"
+   ],
+   "for": 0.6
+  },
+  {
+   "t": 3.5,
+   "drag": [
+    "right wing",
+    "right copy"
+   ],
+   "for": 0.6
+  },
+  {
+   "t": 4.6,
+   "tap": "beam"
+  },
+  {
+   "t": 12.0,
+   "drag": [
+    "left wing",
+    "left copy"
+   ],
+   "for": 0.6
+  },
+  {
+   "t": 12.9,
+   "drag": [
+    "right wing",
+    "right copy"
+   ],
+   "for": 0.6
+  },
+  {
+   "t": 13.9,
+   "tap": "beam"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 30.0,
+  "every": 0.041666666666666664,
+  "fingers": true
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 2.2,
+   "name": "joined"
+  },
+  {
+   "t": 4.0,
+   "name": "copying"
+  },
+  {
+   "t": 5.6,
+   "name": "sent"
+  },
+  {
+   "t": 9.0,
+   "name": "friend"
+  },
+  {
+   "t": 15.0,
+   "name": "friend2"
+  },
+  {
+   "t": 24.6,
+   "name": "leaving"
+  },
+  {
+   "t": 27.5,
+   "name": "left"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 6.4,
+    "drag": [
+     "left wing",
+     "left copy"
+    ],
+    "for": 0.6
+   },
+   {
+    "t": 7.3,
+    "drag": [
+     "right wing",
+     "right copy"
+    ],
+    "for": 0.6
+   },
+   {
+    "t": 8.3,
+    "tap": "beam"
+   },
+   {
+    "t": 15.8,
+    "drag": [
+     "left wing",
+     "left copy"
+    ],
+    "for": 0.6
+   },
+   {
+    "t": 16.7,
+    "drag": [
+     "right wing",
+     "right copy"
+    ],
+    "for": 0.6
+   },
+   {
+    "t": 17.7,
+    "tap": "beam"
+   },
+   {
+    "t": 23.5,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 30.0,
+   "every": 0.041666666666666664,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 2.2,
+    "name": "joined"
+   },
+   {
+    "t": 4.0,
+    "name": "copying"
+   },
+   {
+    "t": 5.6,
+    "name": "sent"
+   },
+   {
+    "t": 9.0,
+    "name": "friend"
+   },
+   {
+    "t": 15.0,
+    "name": "friend2"
+   },
+   {
+    "t": 24.6,
+    "name": "leaving"
+   },
+   {
+    "t": 27.5,
+    "name": "left"
+   }
+  ]
+ }
+}

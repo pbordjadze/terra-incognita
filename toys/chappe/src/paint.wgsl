@@ -321,7 +321,7 @@ fn paint_station(p: vec2<f32>, s: vec4<f32>, sd: f32) -> vec3<f32> {
   let roof = s.y + MAST * s.z;
   if (p.y < roof + 0.1 * s.z) { t = wash(vec3(1.0), vec3(0.62, 0.6, 0.7), 0.75, -st.x, p); }
   t = t * mix(vec3(1.0), vec3(0.8, 0.8, 0.88), 0.55 * step(s.x + 0.3 * s.z, p.x));
-  if (st.z < 0.0) { t = wash(t, vec3(0.35, 0.33, 0.38), 0.85, -st.z, p); }
+  if (st.z < 0.0) { t = wash(t, vec3(0.35, 0.33, 0.38), 0.7, -st.z, p); }
   return t;
 }
 
@@ -406,15 +406,16 @@ fn back(p: vec2<f32>) -> Face {
   } else if (hit.id >= 6 && hit.id <= 9) {
     let s = u.slots[hit.id - STATION];
     let st = station(p, s);
-    grey = 0.98;
     lamp = 1.0 - smoothstep(-0.6 * px(), 0.6 * px(), st.z);
+    // the window's coat left thin, so the lamp behind it shows through
+    grey = mix(0.98, 0.25, lamp);
   } else if (hit.id == PLAIN) {
     grey = 0.9;
     // the village's windows
     let vx = u.frame.x + fw * 0.4;
     let vy = u.horizon + fw * 0.03;
     let cell = floor((p - vec2(vx, vy)) / vec2(fw * 0.009, fw * 0.006));
-    if (sd_box(p, vec2(vx, vy), vec2(fw * 0.045, fw * 0.005)) < 0.0 && h21(cell + u.seed) > 0.78) { lamp = 0.8; }
+    if (sd_box(p, vec2(vx, vy), vec2(fw * 0.045, fw * 0.005)) < 0.0 && h21(cell + u.seed) > 0.78) { lamp = 0.8; grey = 0.35; }
   } else {
     grey = 0.995;
   }

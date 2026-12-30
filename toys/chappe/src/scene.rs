@@ -21,6 +21,11 @@ const AT: [[f32; 3]; 5] = [
     [0.955, 0.536, 0.06 / BEAM],
     [0.045, 0.542, 0.05 / BEAM],
 ];
+/// The manipulator's slot, its pivot's height (a fraction of the screen's) and its scale (frame widths a
+/// metre of the machine it models).
+pub const HAND_SLOT: usize = 5;
+pub const HAND_Y: f32 = 0.775;
+pub const HAND_K: f32 = 0.42 / BEAM;
 /// The skyline (a fraction of the height).
 pub const HORIZON: f32 = 0.585;
 /// A station's mast above its roof and its body (metres).
@@ -76,6 +81,17 @@ impl Layout {
         out
     }
 
+    /// The manipulator: the machine's model at the height of a hand, on the mast's foot in the room below,
+    /// which the reader moves (and the machine above follows on its ropes). Slot 5.
+    pub fn hand(&self, mine: usize) -> Seen {
+        Seen {
+            tower: mine,
+            slot: HAND_SLOT,
+            pivot: [self.x0 + 0.5 * self.fw, HAND_Y * self.h],
+            scale: HAND_K * self.fw,
+        }
+    }
+
     /// Where a slot would be, whether or not a station stands in it (the painting lays every hill).
     pub fn slot(&self, slot: usize) -> ([f32; 2], f32) {
         let [fx, fy, k] = AT[slot];
@@ -121,28 +137,34 @@ pub fn to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> (f32, f32) {
 }
 
 /// Which piece of the reader's station a finger at `p` takes, if any: 0 the beam, 1 the left wing, 2 the
-/// right. A wing is taken anywhere near it or near its tip's circle; the beam near its middle.
+/// right. The nearest piece within `slack` of it; else a wing if the finger is in its tip's reach (to turn it
+/// round from anywhere), else the beam if it is within the beam's half length of the pivot.
 pub fn piece_at(s: &Seen, ang: [f32; 3], p: [f32; 2], slack: f32) -> Option<usize> {
     let k = pieces(s, ang);
     let (dl, _) = to_segment(p, k.left, k.left_tip);
     let (dr, _) = to_segment(p, k.right, k.right_tip);
     let (db, ub) = to_segment(p, k.left, k.right);
-    let wing_reach = WING * s.scale;
-    let near_l = dl.min(dist(p, k.left) - wing_reach * 0.6).max(0.0);
-    let near_r = dr.min(dist(p, k.right) - wing_reach * 0.6).max(0.0);
+    // the beam's own ends belong to the wings that turn there
+    let db = if (0.12..0.88).contains(&ub) {
+        db
+    } else {
+        f32::MAX
+    };
     let mut best = (slack, None);
-    for (d, i) in [(near_l, 1), (near_r, 2)] {
+    for (d, i) in [(db, 0), (dl, 1), (dr, 2)] {
         if d < best.0 {
             best = (d, Some(i));
         }
     }
-    if best.1.is_none() && db < slack && (0.15..0.85).contains(&ub) {
-        return Some(0);
+    if best.1.is_some() {
+        return best.1;
     }
-    if best.1.is_none() && dist(p, s.pivot) < BEAM * 0.5 * s.scale {
-        return Some(0);
+    let reach = WING * s.scale * 1.15;
+    let (el, er) = (dist(p, k.left), dist(p, k.right));
+    if el.min(er) < reach && dist(p, s.pivot) > BEAM * 0.3 * s.scale {
+        return Some(if el < er { 1 } else { 2 });
     }
-    best.1
+    (dist(p, s.pivot) < BEAM * 0.5 * s.scale).then_some(0)
 }
 
 pub fn dist(a: [f32; 2], b: [f32; 2]) -> f32 {

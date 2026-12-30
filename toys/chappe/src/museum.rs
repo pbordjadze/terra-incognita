@@ -3,9 +3,9 @@
 use toy_kit::info::Exhibit;
 
 pub const RULES: &[&str] = &[
-    "Lille to Paris, 1794: each tower copies the arms of the one before it, by telescope. Who reads the news on the way?",
-    "No one. Only the two ends hold the code book. The rules are above: what if mist no longer hid the towers?",
-    "Turn the arms to match the tower on the right, then tap the beam.",
+    "Lille to Paris, 1794: each tower copies the one before it, by telescope. Who reads the news?",
+    "No one. Only Lille and Paris hold the code. The rules are above: what if mist no longer hid the towers?",
+    "Copy the tower on the right with the small arms below, then tap the beam.",
 ];
 
 pub fn museum() -> Vec<Exhibit> {
@@ -25,7 +25,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::real(
             "The Chappe telegraph",
             "Paris to Lille, 1794",
-            "About fifteen towers over 230 km. On 15 August 1794 it brought Paris the news that Le Quesnoy was retaken, an hour after.",
+            "About fifteen towers over 230 km. On 15 August 1794 it brought Paris the news that Le Quesnoy was retaken, about an hour after.",
         )
         .see("Read about the telegraph", "https://en.wikipedia.org/wiki/Chappe_telegraph"),
         Exhibit::place(

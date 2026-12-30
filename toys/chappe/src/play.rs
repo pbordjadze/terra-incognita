@@ -7,9 +7,13 @@
 //! and the station's stationnaire carries on from where they left it.
 
 use crate::line::{Keep, TOWERS};
+use crate::sig::Arms;
 use crate::{keeps, net, Chappe, ALONE};
 use toy_kit::together::{Msg, News};
 use toy_kit::Ctx;
+
+/// What this phone last said of its own station: its arms, its carry and its count.
+pub(crate) type Said = (Arms, Option<(u8, Arms)>, u32);
 
 /// The keeper's line this often, a reader's own station at least this often (seconds).
 const SNAP_S: f64 = 0.25;
@@ -43,6 +47,9 @@ impl Chappe {
             self.fingers.clear();
         }
         self.seat = seat;
+        if let Some(s) = seat {
+            self.was_seat = s;
+        }
         self.world.keeper = line.keeper() || seat.is_none();
         let ks = if seat.is_some() {
             keeps(line.here(), None)

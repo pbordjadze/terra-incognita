@@ -195,43 +195,70 @@ fn time(x: f64) -> Option<f64> {
     (x.is_finite() && x.abs() < 1e9).then_some(x)
 }
 
-/// What a follower takes from the keeper's line: everything but its own station (once it has its own) and
-/// the stations of friends it has heard from directly just now.
-pub fn apply(w: &mut World, s: &Snap, own: bool, fresh: &[bool; TOWERS]) -> Option<()> {
+/// The keeper's dispatch, checked: its id, try, next signal, arrival, whether whole, when the next begins.
+struct Head {
+    clock: f64,
+    id: u32,
+    attempt: u8,
+    next: u8,
+    arrived: f64,
+    whole: bool,
+    begin: f64,
+}
+
+fn head(s: &Snap) -> Option<Head> {
     if s.w.len() != TOWERS || s.d.len() < 6 || s.g.len() != LEN * 3 {
         return None;
     }
-    let clock = time(s.c)?.max(0.0);
+    Some(Head {
+        clock: time(s.c)?.max(0.0),
+        id: small(s.d[0], 0, u32::MAX as i64)? as u32,
+        attempt: small(s.d[1], 0, 9)? as u8,
+        next: small(s.d[2], 0, LEN as i64)? as u8,
+        arrived: time(s.d[3])?,
+        whole: s.d[4] > 0.5,
+        begin: time(s.d[5])?,
+    })
+}
+
+/// The follower's clock drawn to the keeper's: jumped if far off, else eased.
+fn clock_to(w: &mut World, clock: f64) {
     let gap = clock - w.clock;
     if gap.abs() > 1.5 {
         w.clock = clock;
     } else {
         w.clock += gap * 0.25;
     }
-    let id = small(s.d[0], 0, u32::MAX as i64)? as u32;
-    let attempt = small(s.d[1], 0, 9)? as u8;
-    let next = small(s.d[2], 0, LEN as i64)? as u8;
-    let arrived = time(s.d[3])?;
-    let begin = time(s.d[5])?;
-    if arrived > w.arrived_at + 0.5 && clock - arrived < 3.0 {
-        // Paris's last signal may not have reached this phone: a whole dispatch had it as sent
-        let whole = s.d[4] > 0.5;
+}
+
+/// A dispatch the keeper has seen arrive just now, heard here too (Paris's last signal may not have reached
+/// this phone: a whole dispatch had it as sent).
+fn arrival(w: &mut World, h: &Head) {
+    if h.arrived > w.arrived_at + 0.5 && h.clock - h.arrived < 3.0 {
         w.keep_last();
-        if whole {
+        if h.whole {
             w.was_got.clear();
             w.was_got.extend(w.signals.iter().map(|s| Some(*s)));
         }
-        w.event(Event::Arrived { whole });
+        w.event(Event::Arrived { whole: h.whole });
     }
-    if id != w.id {
-        w.id = id;
-        w.signals = crate::sig::dispatch(id, LEN);
+}
+
+/// What a follower takes from the keeper's line: everything but its own station (once it has its own) and
+/// the stations of friends it has heard from directly just now.
+pub fn apply(w: &mut World, s: &Snap, own: bool, fresh: &[bool; TOWERS]) -> Option<()> {
+    let h = head(s)?;
+    clock_to(w, h.clock);
+    arrival(w, &h);
+    if h.id != w.id {
+        w.id = h.id;
+        w.signals = crate::sig::dispatch(h.id, LEN);
     }
-    w.attempt = attempt;
-    w.next = next;
-    w.arrived_at = arrived;
-    w.whole = s.d[4] > 0.5;
-    w.begin_at = begin;
+    w.attempt = h.attempt;
+    w.next = h.next;
+    w.arrived_at = h.arrived;
+    w.whole = h.whole;
+    w.begin_at = h.begin;
     w.today = s.n[0].min(99);
     w.best = s.n[1].min(99);
     w.on = s.on;

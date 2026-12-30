@@ -26,15 +26,16 @@ pub mod score;
 pub mod sig;
 pub mod sky;
 pub mod sound;
+mod touch;
 
 use cloth::Cloth;
-use line::{Event, Keep, World, TOWERS};
+use line::{Event, Keep, World, TICK, TOWERS};
 use scene::Layout;
 use toy_kit::chrome::Haptic;
 use toy_kit::info::{Demo, Exhibit, Rules, Stroke, Style};
 use toy_kit::switches::Switch;
 use toy_kit::together::Together;
-use toy_kit::{Ctx, Phase, PointerEvent, Synth, Toy};
+use toy_kit::{Ctx, PointerEvent, Synth, Toy};
 
 /// The Saint-Pierre de Montmartre's tower, the line's first station out of Paris (lon, lat).
 pub const PLACE: (f64, f64) = (2.3429, 48.8865);
@@ -44,23 +45,18 @@ pub const ALONE: usize = net::SEATS[0];
 /// Seconds without a touch before the reader's own stationnaire takes up their station.
 const IDLE: f64 = 8.0;
 /// A finger that moves less than this (points) is a tap.
-const TAP_PT: f32 = 9.0;
-const FINGERS: usize = 4;
-
-struct Finger {
-    id: u64,
-    piece: usize,
-    down: [f32; 2],
-    moved: bool,
-}
-
+pub(crate) const TAP_PT: f32 = 9.0;
+pub(crate) const FINGERS: usize = 4;
 pub struct Chappe {
     world: World,
     cloth: Cloth,
     sound: sound::Sound,
     at: Layout,
     ppp: f64,
-    fingers: Vec<Finger>,
+    fingers: Vec<touch::Finger>,
+    /// The manipulator's pieces as drawn (radians), and the angle a finger holds each at, if one does.
+    hand: [f32; 3],
+    held: [Option<f32>; 3],
     /// When the reader last touched their station (the shell's seconds), and the shell's time now.
     touched: f64,
     now: f64,
@@ -71,15 +67,19 @@ pub struct Chappe {
     /// keeper was last heard directly (the line's clock), and whether this phone has taken its own station's
     /// state from the keeper since joining.
     seat: Option<u8>,
+    was_seat: u8,
     last: [u8; TOWERS],
     heard: [f64; TOWERS],
     adopted: bool,
-    sent: Option<(sig::Arms, Option<(u8, sig::Arms)>, u32)>,
+    sent: Option<play::Said>,
     sent_t: f64,
     snap_t: f64,
     /// The hall turning between tableaux when this phone's station changes (its start, the shell's seconds).
     turning: f64,
     cues: Vec<sound::Cue>,
+    /// Time not yet run as a whole step.
+    ticker: line::Ticker,
+    frame_events: Vec<Event>,
 }
 
 impl Chappe {
@@ -89,40 +89,6 @@ impl Chappe {
 
     fn mine(&self) -> usize {
         self.world.mine
-    }
-
-    fn own(&self) -> scene::Seen {
-        self.at.seen(self.mine())[0]
-    }
-
-    fn touch_piece(&mut self, piece: usize, q: [f32; 2]) {
-        let s = self.own();
-        let t = self.mine();
-        let ang = self.world.towers[t].ang;
-        let k = scene::pieces(&s, ang);
-        if piece == 0 {
-            let a = scene::angle(s.pivot, q);
-            self.world.set_piece(t, 0, sig::nearest_reg(a));
-            return;
-        }
-        let (o, base) = if piece == 1 {
-            (k.left, ang[0] + std::f32::consts::PI)
-        } else {
-            (k.right, ang[0])
-        };
-        let a = scene::angle(o, q);
-        let rel = if piece == 1 { base - a } else { a - base };
-        self.world.set_piece(t, piece, sig::nearest_wing(rel));
-    }
-
-    fn tap_piece(&mut self, piece: usize) {
-        let t = self.mine();
-        let w = self.world.towers[t].want;
-        match piece {
-            0 => self.world.tap_beam(t),
-            1 => self.world.set_piece(t, 1, w.l % sig::POSITIONS + 1),
-            _ => self.world.set_piece(t, 2, w.r % sig::POSITIONS + 1),
-        }
     }
 
     /// The reader's station while the line salutes: it salutes with the others, and is given back after.
@@ -178,6 +144,20 @@ impl Chappe {
         self.sound.tell(&self.cues, 0.35 + 0.35 * light, mist, rope);
     }
 
+    /// One step of the line: the reader's stationnaire if they have left it alone, then the line.
+    fn tick(&mut self, t: f64) {
+        let mine = self.mine();
+        if t - self.touched > IDLE && self.fingers.is_empty() {
+            ai::keep(&mut self.world, mine, TICK);
+        }
+        self.salute_mine();
+        if self.world.keeper {
+            self.world.step(TICK);
+        } else {
+            self.world.follow(TICK);
+        }
+    }
+
     fn turn(&self) -> f32 {
         let s = (self.now - self.turning) as f32;
         if !(0.0..1.6).contains(&s) {
@@ -191,6 +171,7 @@ impl Toy for Chappe {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let mut world = World::new(SEED, ALONE);
         world.events.clear();
+        let hand = world.towers[ALONE].ang;
         Ok(Chappe {
             world,
             cloth: Cloth::new(&ctx.gpu),
@@ -198,11 +179,14 @@ impl Toy for Chappe {
             at: Self::layout(ctx),
             ppp: ctx.ppp,
             fingers: Vec::with_capacity(FINGERS),
-            touched: -1e9,
+            hand,
+            held: [None; 3],
+            touched: 0.0,
             now: 0.0,
             time: 0.0,
             before_salute: None,
             seat: None,
+            was_seat: 0,
             last: [0; TOWERS],
             heard: [-1e9; TOWERS],
             adopted: false,
@@ -211,6 +195,8 @@ impl Toy for Chappe {
             snap_t: -1e9,
             turning: -1e9,
             cues: Vec::with_capacity(64),
+            ticker: line::Ticker::default(),
+            frame_events: Vec::with_capacity(line::MAX_EVENTS),
         })
     }
 
@@ -223,55 +209,8 @@ impl Toy for Chappe {
         self.ppp = ctx.ppp;
     }
 
-    fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
-        let k = self.ppp as f32;
-        let q = [e.x as f32 * k, e.y as f32 * k];
-        match e.phase {
-            Phase::Down => {
-                if self.fingers.len() >= FINGERS || self.fingers.iter().any(|f| f.id == e.id) {
-                    return;
-                }
-                let s = self.own();
-                let ang = self.world.towers[self.mine()].ang;
-                if let Some(piece) = scene::piece_at(&s, ang, q, 30.0 * k) {
-                    self.touched = e.t;
-                    let m = self.mine();
-                    self.world.towers[m].ai = ai::Ai::default();
-                    self.fingers.push(Finger {
-                        id: e.id,
-                        piece,
-                        down: q,
-                        moved: false,
-                    });
-                }
-            }
-            Phase::Move => {
-                let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
-                    return;
-                };
-                if scene::dist(self.fingers[i].down, q) > TAP_PT * k {
-                    self.fingers[i].moved = true;
-                }
-                if self.fingers[i].moved {
-                    self.touched = e.t;
-                    let piece = self.fingers[i].piece;
-                    self.touch_piece(piece, q);
-                }
-            }
-            Phase::Up | Phase::Cancel => {
-                let Some(i) = self.fingers.iter().position(|f| f.id == e.id) else {
-                    return;
-                };
-                let f = self.fingers.swap_remove(i);
-                self.touched = e.t;
-                if e.phase == Phase::Up && !f.moved {
-                    self.tap_piece(f.piece);
-                } else if e.phase == Phase::Up {
-                    self.touch_piece(f.piece, q);
-                }
-                let _ = ctx;
-            }
-        }
+    fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
+        self.press(e);
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
@@ -280,22 +219,21 @@ impl Toy for Chappe {
         self.time = (self.time + dt as f32) % 3600.0;
         self.at = Self::layout(ctx);
         self.together(ctx);
-        let mine = self.mine();
-        if t - self.touched > IDLE && self.fingers.is_empty() {
-            ai::keep(&mut self.world, mine, dt);
+        let mut events = std::mem::take(&mut self.frame_events);
+        events.clear();
+        for _ in 0..self.ticker.ticks(dt) {
+            self.tick(t);
+            for e in self.world.events.drain(..) {
+                if events.len() < line::MAX_EVENTS {
+                    events.push(e);
+                }
+            }
         }
-        self.salute_mine();
-        if self.world.keeper {
-            self.world.step(dt);
-        } else {
-            self.world.follow(dt);
-        }
+        self.move_hand(dt as f32);
         self.send_mine(ctx);
-        let events = std::mem::take(&mut self.world.events);
         self.feel(ctx, &events);
         self.hear(&events);
-        self.world.events = events;
-        self.world.events.clear();
+        self.frame_events = events;
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
@@ -323,6 +261,8 @@ impl Toy for Chappe {
             time: if ctx.reduce_motion { 0.0 } else { self.time },
             ppp: self.ppp as f32,
             turn: self.turn(),
+            hand: self.hand,
+            was_seat: self.was_seat,
         };
         let h = hall::hall(&look);
         self.cloth.show(&ctx.gpu, &mut enc, target, &self.at, &h);
@@ -355,9 +295,10 @@ impl Toy for Chappe {
         }
         let pt = |q: [f32; 2]| [q[0] as f64 / k, q[1] as f64 / k];
         let mid = |a: [f32; 2], b: [f32; 2]| pt([(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
-        let s = self.own();
+        // the manipulator's pieces, where a finger works them
+        let s = self.at.hand(self.mine());
         let t = &self.world.towers[self.mine()];
-        let now = scene::pieces(&s, t.ang);
+        let now = scene::pieces(&s, self.hand);
         // where the wings' tips go to copy the station before (the beam at work, as it is while forming)
         let copy = self
             .world
@@ -372,8 +313,8 @@ impl Toy for Chappe {
             (
                 "beam".into(),
                 pt([
-                    s.pivot[0] + (now.right[0] - s.pivot[0]) * 0.45,
-                    s.pivot[1] + (now.right[1] - s.pivot[1]) * 0.45,
+                    s.pivot[0] + (now.right[0] - s.pivot[0]) * 0.4,
+                    s.pivot[1] + (now.right[1] - s.pivot[1]) * 0.4,
                 ]),
             ),
             ("left wing".into(), mid(now.left, now.left_tip)),
@@ -385,6 +326,9 @@ impl Toy for Chappe {
             if seen.slot == 1 {
                 out.push(("before".into(), pt(seen.pivot)));
             }
+            if seen.slot == 0 {
+                out.push(("machine".into(), pt(seen.pivot)));
+            }
         }
         out
     }
@@ -393,7 +337,7 @@ impl Toy for Chappe {
         let a = self.anchors();
         let get = |n: &str| a.iter().find(|(k, _)| k == n).map(|(_, p)| *p);
         Some(Demo::new(
-            "Copy the next tower's arms, then tap the beam.",
+            "Copy the tower on the right, then tap the beam.",
             vec![
                 Stroke::drag(0.4, 0.9, get("left wing")?, get("left copy")?),
                 Stroke::drag(1.7, 0.9, get("right wing")?, get("right copy")?),

@@ -42,6 +42,27 @@ pub const BEAM: usize = 2;
 pub const TURN_AI: f32 = 2.6;
 pub const TURN_HAND: f32 = 7.0;
 
+/// The line runs in steps of this many seconds, whatever the frame rate, so two phones drawing at different
+/// rates run the same line (the keeper's is the truth; the others follow it).
+pub const TICK: f64 = 1.0 / 60.0;
+/// The most steps one frame may take (a long stall is not caught up all at once).
+const MOST_TICKS: f64 = 8.0;
+
+/// Time owed to the line between frames: how many whole steps a frame of `dt` seconds runs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Ticker {
+    owed: f64,
+}
+
+impl Ticker {
+    pub fn ticks(&mut self, dt: f64) -> u32 {
+        self.owed = (self.owed + dt.max(0.0)).min(TICK * MOST_TICKS);
+        let n = (self.owed / TICK + 1e-9).floor();
+        self.owed = (self.owed - n * TICK).max(0.0);
+        n as u32
+    }
+}
+
 /// Who keeps a station.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Keep {
@@ -168,7 +189,13 @@ impl World {
                 *tw = Tower::new(first);
                 tw.carry = Some((0, first));
             } else {
-                tw.want = Arms::rest().working();
+                // the wings where the day's first work left them, never where the first signal wants them
+                tw.want = Arms {
+                    l: (first.l + 2) % sig::POSITIONS + 1,
+                    r: (first.r + 3) % sig::POSITIONS + 1,
+                    ..Arms::rest()
+                }
+                .working();
                 tw.ang = tw.want.angles();
             }
         }

@@ -43,3 +43,46 @@ fn mist_and_night_hold_the_line() {
     w.clock = 60.0;
     assert!(w.sees(3));
 }
+
+/// The line as two phones drawing at different rates run it: the same signals finished at the same steps.
+fn at_rate(fps: f64, seconds: f64) -> (Vec<(u32, Event)>, World) {
+    let mut w = World::new(0x1794_0815, 3);
+    let mut tick = Ticker::default();
+    let mut steps = 0u32;
+    let mut out = Vec::new();
+    let mut t = 0.0;
+    // a frame rate that wobbles, as a phone's does
+    let mut k = 0u32;
+    while t < seconds {
+        k += 1;
+        let dt = (1.0 / fps) * (1.0 + 0.3 * ((k as f64) * 0.7).sin());
+        for _ in 0..tick.ticks(dt) {
+            ai::keep(&mut w, 3, TICK);
+            w.step(TICK);
+            steps += 1;
+            for e in w.events.drain(..) {
+                if matches!(e, Event::Finished { .. } | Event::Arrived { .. }) {
+                    out.push((steps, e));
+                }
+            }
+        }
+        t += dt;
+    }
+    (out, w)
+}
+
+#[test]
+fn two_frame_rates_run_the_same_line() {
+    let (a, wa) = at_rate(30.0, 120.0);
+    let (b, wb) = at_rate(120.0, 120.0);
+    let n = a.len().min(b.len());
+    assert!(n > 20, "{n}");
+    assert_eq!(a[..n], b[..n]);
+    // the clocks part only by the last frame's leftover
+    assert!(
+        (wa.clock - wb.clock).abs() < 0.1,
+        "{} {}",
+        wa.clock,
+        wb.clock
+    );
+}

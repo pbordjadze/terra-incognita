@@ -8,7 +8,7 @@ use toy_kit::Gpu;
 /// The cloth is painted at this fraction of the screen's pixels (the weave is shown at full size).
 const CLOTH: f32 = 0.5;
 const PAINT_BYTES: u64 = 4 * 4 * 2 + 4 * 4 * 5 + 16;
-pub const SHOW_FLOATS: usize = 4 * 8 + 16 * 5;
+pub const SHOW_FLOATS: usize = 4 * 8 + 16 * 6;
 
 /// One station as the show pass draws it.
 #[derive(Clone, Copy, Default)]
@@ -30,7 +30,8 @@ pub struct Hall {
     pub sun: [f32; 4],
     pub mist: [f32; 4],
     pub tally: [f32; 4],
-    pub tw: [Piece; 5],
+    /// The stations seen (slots 0 to 4) and the manipulator (5).
+    pub tw: [Piece; 6],
 }
 
 struct Pipes {

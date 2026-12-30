@@ -51,6 +51,9 @@ pub struct Look<'a> {
     pub ppp: f32,
     /// The hall turning to another tableau (0 to 1: dark).
     pub turn: f32,
+    /// The manipulator's pieces as drawn (radians), and the seat this phone last had (its colour stays).
+    pub hand: [f32; 3],
+    pub was_seat: u8,
 }
 
 pub fn hall(k: &Look) -> Hall {
@@ -66,11 +69,16 @@ pub fn hall(k: &Look) -> Hall {
     ];
     let mist = near_mist[0].max(near_mist[1]);
     front = mix3(front, [0.82, 0.84, 0.86], mist * 0.55);
-    front = scale3(front, 0.05 + 0.95 * l);
+    // at night the skylight is all but shut, a little moonlight left through a blue screen
+    front = mix3(
+        scale3([0.55, 0.62, 0.85], 0.14),
+        scale3(front, 0.14 + 0.86 * l),
+        l.sqrt(),
+    );
     // the back windows: shut by day; at dusk and dawn through a red screen, at night a blue one
     let glow = (1.0 - ((l - 0.45).abs() / 0.35).min(1.0)) * 0.7;
-    let mut back = mix3([0.18, 0.26, 0.55], [0.95, 0.5, 0.3], (glow / 0.7).min(1.0));
-    back = scale3(back, (1.0 - l) * 0.85 + glow);
+    let mut back = mix3([0.3, 0.32, 0.44], [0.95, 0.5, 0.3], (glow / 0.7).min(1.0));
+    back = scale3(back, (1.0 - l) * 1.9 + glow);
     let lamps = (1.0 - l / 0.6).clamp(0.0, 1.0);
     // a dispatch come whole: the sun's shafts from behind the clouds over Paris's side, for as long as the
     // line salutes; one come wrong: the skylight dims a moment
@@ -86,7 +94,7 @@ pub fn hall(k: &Look) -> Hall {
         }
     }
     let at = k.at;
-    let mut tw = [Piece::default(); 5];
+    let mut tw = [Piece::default(); 6];
     for seen in at.seen(k.mine) {
         tw[seen.slot] = piece(k, &seen);
     }
@@ -98,6 +106,7 @@ pub fn hall(k: &Look) -> Hall {
             w.mist(g as usize)
         }
     };
+    tw[crate::scene::HAND_SLOT] = hand(k);
     Hall {
         time: k.time,
         ppp: k.ppp,
@@ -152,6 +161,26 @@ fn piece(k: &Look, seen: &crate::scene::Seen) -> Piece {
         at: [seen.pivot[0], seen.pivot[1], seen.scale, 1.0],
         ang: [t.ang[0], t.ang[1], t.ang[2], ghost],
         was: [t.was[0], t.was[1], t.was[2], up],
+        col: [col[0], col[1], col[2], glow],
+    }
+}
+
+/// The manipulator, at the reader's hand: its pieces, and the reader's own colour on its handle (amber alone,
+/// their seat's in a room), lit a moment when they finish a signal.
+fn hand(k: &Look) -> Piece {
+    let s = k.at.hand(k.mine);
+    let t = &k.world.towers[k.mine];
+    let col = colour(k.seat.unwrap_or(k.was_seat));
+    let f = k.world.clock - t.finished_at;
+    let glow = if (0.0..1.2).contains(&f) {
+        (1.0 - f / 1.2) as f32
+    } else {
+        0.0
+    };
+    Piece {
+        at: [s.pivot[0], s.pivot[1], s.scale, 1.0],
+        ang: [k.hand[0], k.hand[1], k.hand[2], 0.0],
+        was: [0.0; 4],
         col: [col[0], col[1], col[2], glow],
     }
 }

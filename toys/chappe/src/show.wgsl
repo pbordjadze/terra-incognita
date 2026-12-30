@@ -19,7 +19,7 @@ struct S {
   sun: vec4<f32>,     // where the shafts come from (px), the frame's width, the cloth's scale
   mist: vec4<f32>,    // the gauze before each slot 1 to 4
   tally: vec4<f32>,   // dispatches whole today, the night's lamps, the turn of the hall (0 to 1), horizon
-  tw: array<Tw, 5>,
+  tw: array<Tw, 6>,   // the stations seen (0 to 4) and the manipulator (5)
 };
 @group(0) @binding(0) var<uniform> u: S;
 @group(0) @binding(1) var face: texture_2d<f32>;
@@ -105,7 +105,8 @@ fn machine(p: vec2<f32>, at: vec4<f32>, ang: vec3<f32>) -> vec2<f32> {
 
 // its keeper's pennant on a staff above the pivot, run up as far as `up`
 fn pennant(p: vec2<f32>, at: vec4<f32>, up: f32) -> vec2<f32> {
-  let s = max(at.z, 2.5);
+  // a far station's pennant is made larger than its machine's scale, so a friend's colour reads at a glance
+  let s = max(at.z, 2.5) * select(1.0, 1.7, at.z < 30.0);
   let foot = at.xy + vec2(0.0, -0.3 * s);
   let top = at.xy + vec2(0.0, -1.9 * s);
   let staff = bar(p, foot, top, max(0.07 * s, 1.0), 0.0).cover * step(0.01, up);
@@ -122,9 +123,11 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   if (amount <= 0.001) { return 0.0; }
   let fw = u.sun.z;
   let q = (p - c) / half;
-  let shape = (1.0 - smoothstep(0.55, 1.0, length(q * vec2(0.9, 1.0))));
+  let shape = (1.0 - smoothstep(0.45, 1.0, length(q * vec2(0.8, 1.0))));
   let strokes = vnoise(vec2((p.x + drift) / (fw * 0.21), p.y / (fw * 0.035))) * 0.6 + vnoise(vec2((p.x - drift * 0.6) / (fw * 0.07), p.y / (fw * 0.012))) * 0.4;
-  return clamp(shape * (0.55 + 0.6 * strokes) * amount, 0.0, 0.96);
+  // thick enough to blind the telescope, the gauze all but hides what is behind it
+  let a = smoothstep(0.0, 0.55, amount);
+  return clamp(shape * (0.7 + 0.5 * strokes) * a, 0.0, 0.93);
 }
 
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
@@ -148,7 +151,7 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   var col = u.lf.rgb * reflect * tf * tf * (1.0 - 0.72 * f.a);
   // what comes through from behind: the back light, the lamps framed on the windows
   let lamps = u.tally.y * b.a;
-  var behind = u.lb.rgb + vec3(1.0, 0.72, 0.4) * lamps * 1.6;
+  var behind = u.lb.rgb + vec3(1.0, 0.72, 0.4) * lamps * 5.0;
   // the sun's shafts: a framed light behind the sky, fanned from behind the clouds
   if (u.lr.r + u.lr.g > 0.001 && p.y < u.tally.w) {
     let d = p - u.sun.xy;
@@ -187,8 +190,8 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   // the mist: a gauze before each station beside and beyond, as thick as the mist over its gap
   let drift = u.time * fw * 0.02;
   var veil = 0.0;
-  veil = max(veil, gauze(p, u.tw[1].at.xy + vec2(0.0, 0.1 * fw), vec2(0.36, 0.2) * fw, u.mist.x, drift));
-  veil = max(veil, gauze(p, u.tw[2].at.xy + vec2(0.0, 0.1 * fw), vec2(0.36, 0.2) * fw, u.mist.y, -drift));
+  veil = max(veil, gauze(p, u.tw[1].at.xy + vec2(0.0, 0.1 * fw), vec2(0.42, 0.26) * fw, u.mist.x, drift));
+  veil = max(veil, gauze(p, u.tw[2].at.xy + vec2(0.0, 0.1 * fw), vec2(0.42, 0.26) * fw, u.mist.y, -drift));
   veil = max(veil, gauze(p, vec2(u.lr.w + fw * 0.97, u.tally.w), vec2(0.3, 0.12) * fw, u.mist.z, drift));
   veil = max(veil, gauze(p, vec2(u.lr.w + fw * 0.03, u.tally.w), vec2(0.3, 0.12) * fw, u.mist.w, -drift));
   let low = u.lf.w * (1.0 - smoothstep(0.0, fw * 0.25, abs(p.y - u.tally.w - fw * 0.06)));
@@ -204,27 +207,54 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
     let pn = pennant(p, me.at, me.was.w);
     col = mix(col, u.lf.rgb * vec3(0.3, 0.26, 0.22), pn.x);
     col = mix(col, (u.lf.rgb * 0.85 + u.lb.rgb * 0.5) * me.col.rgb, pn.y);
-    // the pennants of the dispatches brought whole today, on a line from the mast down to the parapet
-    let n = u.tally.x;
-    if (n > 0.5) {
-      let a = me.at.xy + vec2(0.0, 1.4 * me.at.z);
-      let z = vec2(u.lr.w + fw * 0.97, u.size.y - fw * 0.14);
-      let along_l = clamp(dot(p - a, normalize(z - a)) / length(z - a), 0.0, 1.0);
-      let sag = sin(along_l * PI) * fw * 0.05;
-      let on_line = a + (z - a) * along_l + vec2(0.0, sag);
-      let line = 1.0 - smoothstep(0.6, 1.6, length(p - on_line) / max(u.ppp, 1.0));
-      col = mix(col, u.lf.rgb * vec3(0.25, 0.22, 0.2), line * 0.8);
-      let slot = along_l * 12.0;
+    // the pennants of the dispatches brought whole today: bunting on a cord along the parapet, one more each
+    // time (blue, white and red in turn), up to a dozen
+    let n = min(u.tally.x, 12.0);
+    let ppx = max(u.ppp, 1.0);
+    let x0 = u.lr.w + fw * 0.04;
+    let x1 = u.lr.w + fw * 0.96;
+    let cy = u.size.y - fw * 0.15;
+    let tc = (p.x - x0) / (x1 - x0);
+    if (tc > 0.0 && tc < 1.0) {
+      let cord_y = cy + sin(tc * PI) * fw * 0.025;
+      let cord = 1.0 - smoothstep(0.5, 1.3, abs(p.y - cord_y) / ppx);
+      col = mix(col, u.lf.rgb * vec3(0.3, 0.26, 0.22), cord * 0.85);
+      let slot = tc * 12.0;
       let idx = floor(slot);
-      if (idx >= 0.5 && idx < n + 0.5 && idx < 11.5) {
+      if (idx < n - 0.5) {
         let fr = fract(slot);
-        let below = p.y - on_line.y;
-        let tri = step(0.2, fr) * step(fr, 0.8) * step(0.0, below) * step(below, fw * 0.045 * (1.0 - abs(fr - 0.5) * 2.0 / 0.6));
+        let below = p.y - cord_y;
+        let flutter = sin(u.time * 3.0 + idx * 1.7) * 0.04;
+        let half = 0.36;
+        let tri = step(0.0, below) * step(below, fw * 0.05 * (1.0 - abs(fr - 0.5 - flutter) / half));
         let c3 = array<vec3<f32>, 3>(vec3(0.25, 0.32, 0.62), vec3(0.93, 0.9, 0.84), vec3(0.78, 0.22, 0.2));
         let pc = c3[u32(idx) % 3u];
         col = mix(col, u.lf.rgb * pc + u.lb.rgb * pc * 0.3, tri);
       }
     }
+  }
+  // the manipulator, nearest of all: the machine's model in walnut on the mast's foot, its pivots brass, a
+  // ribbon of the reader's colour tied on its beam (lit a moment when they finish a signal)
+  let hd = u.tw[5];
+  if (hd.at.w > 0.5) {
+    let m = machine(p, hd.at, hd.ang.xyz);
+    let grain = vnoise(vec2(dot(p - hd.at.xy, vec2(cos(hd.ang.x), -sin(hd.ang.x))) / hd.at.z * 3.0, 0.5));
+    let wood = vec3(0.24, 0.15, 0.09) * (0.85 + 0.3 * grain) + vec3(0.12, 0.09, 0.05) * m.y;
+    // its shadow on the field behind, thrown down and right by the skylight
+    let sh = machine(p - vec2(0.18, 0.3) * hd.at.z, hd.at, hd.ang.xyz).x;
+    col = mix(col, col * 0.62, sh * (1.0 - m.x) * 0.7);
+    col = mix(col, u.lf.rgb * wood + u.lb.rgb * 0.03, m.x);
+    let boss = 1.0 - smoothstep(0.17 * hd.at.z, 0.17 * hd.at.z + 1.2, length(p - hd.at.xy));
+    col = mix(col, u.lf.rgb * vec3(0.78, 0.6, 0.3), boss);
+    // the ribbon: a short knot of cloth hanging from the beam's right quarter
+    let dir = vec2(cos(hd.ang.x), -sin(hd.ang.x));
+    let knot = hd.at.xy + dir * 1.1 * hd.at.z;
+    let q = p - knot;
+    let sway = sin(u.time * 2.3 + q.y / hd.at.z * 2.0) * 0.12 * hd.at.z * clamp(q.y / hd.at.z, 0.0, 1.0);
+    let tail = step(0.0, q.y) * step(q.y, 1.5 * hd.at.z) * step(abs(q.x - sway - q.y * 0.15), 0.22 * hd.at.z * (1.0 - 0.4 * q.y / (1.5 * hd.at.z)));
+    let blob = 1.0 - smoothstep(0.24 * hd.at.z, 0.24 * hd.at.z + 1.0, length(q));
+    let rib = max(tail, blob);
+    col = mix(col, (u.lf.rgb * 0.9 + u.lb.rgb * 0.4) * hd.col.rgb * (1.0 + 0.6 * hd.col.w), rib);
   }
   // the hall turning between two tableaux: everything dims and comes back
   col *= 1.0 - u.tally.z;

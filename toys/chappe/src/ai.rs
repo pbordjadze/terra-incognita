@@ -44,6 +44,62 @@ fn waiting(w: &World, t: usize, next: (u8, Sig)) -> bool {
     w.on[WAIT] && t < PARIS && next.0 != i && w.towers[t + 1].carry != own
 }
 
+/// What a stationnaire sees and may do this step.
+struct Sight {
+    t: usize,
+    copy: Option<(u8, Sig)>,
+    clock: f64,
+    beam: bool,
+    attempt: u8,
+}
+
+/// At rest: he takes up a new finished signal to read, or puts his machine to rest when there is none.
+fn idle(ai: &mut Ai, tw: &mut crate::line::Tower, s: &Sight) {
+    match s.copy {
+        Some(c) if Some(c) != tw.carry => {
+            ai.phase = Phase::Reading;
+            ai.until = s.clock + reading(s.t, c.0, s.attempt);
+            ai.target = Some(c);
+        }
+        None if tw.carry.is_none() && tw.want != Arms::rest() && w_light_ok(s.clock) => {
+            tw.want = Arms::rest();
+        }
+        _ => {}
+    }
+}
+
+/// Read: he forms what he read, the beam at work.
+fn read(ai: &mut Ai, tw: &mut crate::line::Tower, s: &Sight) {
+    if s.clock < ai.until {
+        return;
+    }
+    match s.copy {
+        Some(c) if Some(c) != tw.carry => {
+            ai.target = Some(c);
+            ai.phase = Phase::Forming;
+            tw.want = if s.beam { c.1.working() } else { c.1 };
+        }
+        _ => *ai = Ai::default(),
+    }
+}
+
+/// Formed: he finishes it, or reads again if what he copies changed.
+fn form(ai: &mut Ai, tw: &mut crate::line::Tower, s: &Sight) {
+    if s.copy != ai.target && s.copy.is_some() && s.copy != tw.carry {
+        // what he was copying changed (a correction): read it again
+        ai.phase = Phase::Reading;
+        ai.until = s.clock + 0.6;
+    } else if tw.settled() {
+        match ai.target {
+            Some((_, sig)) if s.beam && tw.want != sig => {
+                tw.want = sig;
+                ai.phase = Phase::Finishing;
+            }
+            _ => *ai = Ai::default(),
+        }
+    }
+}
+
 /// One step of the stationnaire at station `t`.
 pub fn keep(w: &mut World, t: usize, dt: f64) {
     let _ = dt;
@@ -55,52 +111,19 @@ pub fn keep(w: &mut World, t: usize, dt: f64) {
     if w.saluting().is_some() {
         return;
     }
-    let copy = w.to_copy(t);
-    let clock = w.clock;
-    let beam = w.on[BEAM];
-    let attempt = w.attempt;
+    let sight = Sight {
+        t,
+        copy: w.to_copy(t),
+        clock: w.clock,
+        beam: w.on[BEAM],
+        attempt: w.attempt,
+    };
     let mut ai = w.towers[t].ai;
     let tw = &mut w.towers[t];
     match ai.phase {
-        Phase::Idle => match copy {
-            Some(c) if Some(c) != tw.carry => {
-                ai.phase = Phase::Reading;
-                ai.until = clock + reading(t, c.0, attempt);
-                ai.target = Some(c);
-            }
-            None if tw.carry.is_none() && tw.want != Arms::rest() && w_light_ok(clock) => {
-                tw.want = Arms::rest();
-            }
-            _ => {}
-        },
-        Phase::Reading => {
-            if clock >= ai.until {
-                match copy {
-                    Some(c) if Some(c) != tw.carry => {
-                        ai.target = Some(c);
-                        ai.phase = Phase::Forming;
-                        let s = c.1;
-                        tw.want = if beam { s.working() } else { s };
-                    }
-                    _ => ai = Ai::default(),
-                }
-            }
-        }
-        Phase::Forming => {
-            if copy != ai.target && copy.is_some() && copy != tw.carry {
-                // what he was copying changed (a correction): read it again
-                ai.phase = Phase::Reading;
-                ai.until = clock + 0.6;
-            } else if tw.settled() {
-                match ai.target {
-                    Some((_, s)) if beam && tw.want != s => {
-                        tw.want = s;
-                        ai.phase = Phase::Finishing;
-                    }
-                    _ => ai = Ai::default(),
-                }
-            }
-        }
+        Phase::Idle => idle(&mut ai, tw, &sight),
+        Phase::Reading => read(&mut ai, tw, &sight),
+        Phase::Forming => form(&mut ai, tw, &sight),
         Phase::Finishing => {
             if tw.settled() {
                 ai = Ai::default();
@@ -111,7 +134,7 @@ pub fn keep(w: &mut World, t: usize, dt: f64) {
     if ai.phase == Phase::Reading {
         if let Some(c) = ai.target {
             if waiting(w, t, c) {
-                ai.until = ai.until.max(clock + 0.3);
+                ai.until = ai.until.max(sight.clock + 0.3);
             }
         }
     }

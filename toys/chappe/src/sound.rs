@@ -300,7 +300,7 @@ impl Organ {
         let lvl = self
             .wind_l
             .low(self.wind * (0.4 + 0.6 * self.gust), 2.0, sr);
-        s * lvl * 1.6
+        s * lvl * 0.95
     }
 
     fn rope(&mut self, dt: f32, sr: f32) -> f32 {
