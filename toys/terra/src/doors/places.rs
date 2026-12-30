@@ -694,5 +694,25 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
         },
+        Door {
+            id: "howl",
+            name: "Howl",
+            place: "Algonquin Park, Ontario",
+            line: "Howl, and the far pack answers.",
+            at: [howl::PLACE.0, howl::PLACE.1],
+            tint: [0.86, 0.62, 0.34],
+            degree: 2,
+            open: rooms::open::<howl::Howl>,
+        },
+        Door {
+            id: "crickets",
+            name: "Crickets",
+            place: "Medford, Massachusetts",
+            line: "Crickets keep time by the heat.",
+            at: [crickets::PLACE.0, crickets::PLACE.1],
+            tint: [0.52, 0.86, 0.40],
+            degree: 4,
+            open: rooms::open::<crickets::Crickets>,
+        },
     ]
 }

@@ -1,8 +1,8 @@
 {
  "strict_taps": true,
- "_": "Magnet Marsh, its light at Woods Hole, Massachusetts, bacteria steering by the magnetic field. Touched, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\"]}",
- "seconds": 14,
+ "_": "Magnet Marsh, its light at Woods Hole, Massachusetts, bacteria steering by the magnetic field. Touched, it comes nearer (Crickets is beside it); touched again, its card comes up; the card touched, it opens, feeling the phone; the Earth mark puts it back.",
+ "restore": "{\"camera\":{\"lon\":-70.67,\"lat\":41.53,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"barchans\",\"pando\",\"hoh\",\"moonroad\",\"biobay\",\"shimmering\",\"redcrabs\",\"fairy\",\"delta\",\"quake\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"bore\",\"strokkur\",\"flytrap\",\"lanterns\",\"acquaalta\",\"sardines\",\"monarchs\",\"scramble\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"uyuni\",\"calving\",\"batumi\",\"lokbatan\",\"minarets\",\"ararat\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"howl\",\"crickets\"]}",
+ "seconds": 15.8,
  "fps": 20,
  "events": [
   {
@@ -19,10 +19,14 @@
   },
   {
    "t": 2.6,
+   "tap": "marsh"
+  },
+  {
+   "t": 4.4,
    "tap": "card"
   },
   {
-   "t": 9.0,
+   "t": 10.8,
    "tap": "earth"
   }
  ],
@@ -32,23 +36,27 @@
    "name": "the-light"
   },
   {
-   "t": 2.4,
+   "t": 2.5,
+   "name": "nearer"
+  },
+  {
+   "t": 4.2,
    "name": "card"
   },
   {
-   "t": 3.0,
+   "t": 4.8,
    "name": "opening"
   },
   {
-   "t": 7.5,
+   "t": 9.3,
    "name": "inside"
   },
   {
-   "t": 10.0,
+   "t": 11.8,
    "name": "back-to-card"
   },
   {
-   "t": 13.8,
+   "t": 15.6,
    "name": "back"
   }
  ],
