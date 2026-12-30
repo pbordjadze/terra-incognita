@@ -33,6 +33,12 @@ pub const FLOAT_EVERY: f64 = 25.0;
 /// How near the top of the big swell (`Sea::crest`) a tail must drop in to fly on faster.
 pub const CREST: f64 = 0.72;
 
+/// How fast skimming spends the fish's vigour (a second), and flying and swimming give it back: held down
+/// on its tail it is spent in under two seconds, and a glide restores most of it.
+pub const VIGOUR_SKIM: f64 = 0.55;
+pub const VIGOUR_FLY: f64 = 0.4;
+pub const VIGOUR_SWIM: f64 = 0.08;
+
 /// How much deeper than its striking depth the dolphinfish follows while the fish is in the air (m).
 pub const MAHI_DEEP: f64 = 4.8;
 
@@ -124,6 +130,9 @@ pub struct Fish {
     pub tip: f64,
     /// seconds since it last came out of the water, or went in
     pub since: f64,
+    /// its strength for sculling (0..1): skimming spends it, only flying gives it back (a real flying fish
+    /// skims for a moment, not a run)
+    pub vigour: f64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -234,6 +243,7 @@ impl Game {
                 beat: 0.0,
                 tip: 0.0,
                 since: 0.0,
+                vigour: 1.0,
             },
             mahi: Mahi {
                 x: -8.0,
@@ -281,6 +291,7 @@ impl Game {
             beat: 0.0,
             tip: 0.0,
             since: 0.0,
+            vigour: 1.0,
         };
         self.mahi = Mahi {
             x: x - 9.0,
@@ -367,6 +378,7 @@ impl Game {
         f.tip += (want - f.tip) * (dt * 12.0).min(1.0);
         match f.state {
             State::Swim => {
+                f.vigour = (f.vigour + VIGOUR_SWIM * dt).min(1.0);
                 f.vx += (8.0 - f.vx) * dt * 1.5;
                 f.y += (surf - 0.45 - f.y) * (dt * 6.0).min(1.0);
                 f.beat += dt * 6.0;
@@ -386,18 +398,22 @@ impl Game {
             State::Taxi { t, most } => {
                 // the tail's lower lobe sculls 50 to 70 times a second, faster as it goes
                 f.beat += dt * (50.0 + f.vx);
-                f.vx += 22.0 * dt * (1.0 - f.vx / 22.0).max(0.0);
+                // a tired tail sculls weakly: it can't get up to speed, and the dolphinfish is near
+                f.vigour = (f.vigour - VIGOUR_SKIM * dt).max(0.0);
+                let push = 0.25 + 0.75 * (f.vigour * 2.0).min(1.0);
+                f.vx += 22.0 * push * dt * (1.0 - f.vx / 22.0).max(0.0);
                 f.y = surf + 0.1;
                 f.vy = 0.0;
                 let t = t + dt;
                 f.state = State::Taxi { t, most };
                 if !held {
                     self.launch();
-                } else if t > most {
+                } else if t > most || f.vigour <= 0.0 {
                     f.state = State::Swim;
-                    f.vx *= 0.6;
+                    f.vx *= 0.5;
                     f.since = 0.0;
-                    self.rest = 0.35;
+                    // spent, it lies in the water a moment before it can scull again
+                    self.rest = 0.35 + 0.6 * (1.0 - f.vigour);
                     self.chain = 0;
                     self.events.push(Event::Tired);
                     self.splash(Mark::Tired);
@@ -447,6 +463,7 @@ impl Game {
         // drag: from 18 m/s to about 11 in four seconds
         f.vx -= 0.0085 * f.vx * f.vx * dt * (1.0 + 0.3 * f.tip);
         f.beat += dt * 2.0;
+        f.vigour = (f.vigour + VIGOUR_FLY * dt).min(1.0);
         let h = f.y - surf;
         if h <= 0.05 && f.vy <= 0.0 && f.since > 0.12 {
             if held && self.on[TAXI] {

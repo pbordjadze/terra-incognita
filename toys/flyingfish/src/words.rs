@@ -16,7 +16,7 @@ pub fn demo(at: [f64; 2]) -> Option<info::Demo> {
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Off Speightstown, Barbados, a flying fish skims on its tail to take off, then glides on its fins, about 50 m at a time.",
+        "Off Speightstown, Barbados, a flying fish skims on its tail to take off, then glides on its fins, about 50 m at a time. It can skim only for a moment: held on the water, it tires.",
         "Why fly? A dolphinfish hunts it from below, a frigatebird from above, and the bird will not wet its wings.",
         "Hold to skim, let go to fly. Hold as it comes down and it flies on, faster if its tail lands on a wave's white crest.",
         "The bird folds its wings before it dives. Hold, and the fish drops to the water, where the bird will not follow.",

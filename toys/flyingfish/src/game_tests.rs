@@ -104,3 +104,84 @@ fn nothing_runs_away() {
         g.events.clear();
     }
 }
+
+/// A thumb: whether it holds now.
+type Thumb = fn(&Game, &mut f64) -> bool;
+
+/// The holder: down the whole time.
+fn holder(_: &Game, _: &mut f64) -> bool {
+    true
+}
+
+/// A player: skims up to speed, lets go, drops the tail in on a crest as it comes down, ducks the bird.
+fn crester(g: &Game, taxi: &mut f64) -> bool {
+    let f = g.fish;
+    let stoop = matches!(g.bird.wing, Wing::Fold { .. } | Wing::Stoop { .. });
+    match f.state {
+        State::Swim => true,
+        State::Taxi { most, .. } => {
+            *taxi += 1.0 / 60.0;
+            f.vx < 18.0 && *taxi < most * 0.8
+        }
+        State::Glide => {
+            *taxi = 0.0;
+            let down = f.vy < 0.0 && g.above() < 0.6;
+            stoop || (down && (g.sea.crest(f.x, g.t) > CREST || g.above() < 0.12))
+        }
+        State::Caught(_) => false,
+    }
+}
+
+/// The metres a thumb's round runs, with everything on (or the round's cap, 120 s).
+fn run(seed: u64, thumb: Thumb) -> f64 {
+    let mut g = Game::new(seed);
+    g.counts = true;
+    let mut taxi = 0.0;
+    for _ in 0..60 * 120 {
+        if g.over.is_some() {
+            break;
+        }
+        let held = thumb(&g, &mut taxi);
+        g.step(1.0 / 60.0, held);
+        g.events.clear();
+    }
+    g.distance()
+}
+
+fn median(thumb: Thumb) -> f64 {
+    let mut d: Vec<f64> = (1..12).map(|s| run(s, thumb)).collect();
+    d.sort_by(f64::total_cmp);
+    d[d.len() / 2]
+}
+
+#[test]
+fn holding_down_does_not_pay() {
+    let (hold, play) = (median(holder), median(crester));
+    eprintln!("holder {hold:.0} m, crester {play:.0} m");
+    assert!(hold * 3.0 < play, "holder {hold:.0} m, crester {play:.0} m");
+}
+
+#[test]
+fn the_pilot_flies_a_fair_round() {
+    let mut d: Vec<f64> = (1..12)
+        .map(|s| {
+            let mut g = Game::new(s);
+            let mut p = crate::pilot::Pilot::new(s);
+            for _ in 0..60 * 120 {
+                if g.over.is_some() {
+                    break;
+                }
+                let held = p.held(&g, 1.0 / 60.0);
+                g.step(1.0 / 60.0, held);
+                g.events.clear();
+            }
+            g.distance()
+        })
+        .collect();
+    d.sort_by(f64::total_cmp);
+    eprintln!(
+        "pilot {:?}",
+        d.iter().map(|x| *x as i64).collect::<Vec<_>>()
+    );
+    assert!(d[d.len() / 2] > 60.0);
+}
