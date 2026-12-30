@@ -375,7 +375,7 @@ impl Toy for Go {
         let n = at.lines;
         let p = at.point(n / 2 - 2, n / 2 - 1);
         Some(Demo::new(
-            "Tap a point to set your stone. Tap their lid to pass.",
+            "Tap a point to play; tap their lid to pass.",
             vec![Stroke::tap(0.6, p), Stroke::tap(3.2, at.seats[1].lid)],
         ))
     }
