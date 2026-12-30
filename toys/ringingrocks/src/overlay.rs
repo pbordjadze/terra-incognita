@@ -177,6 +177,12 @@ pub fn man(p: &mut Painter, v: &View, field: &Field, pl: &Player, t: f64, steel:
     );
     // collar and face
     let head = [neck[0] + toward * bend * 0.12 * s, neck[1] - 0.15 * s];
+    face(p, neck, head, s);
+    arm(p, neck, target, [lift, swing], s, steel);
+}
+
+/// His collar, face, beard and bowler, each a solid in the sun, the brim's shadow across his brow.
+fn face(p: &mut Painter, neck: [f32; 2], head: [f32; 2], s: f32) {
     shade::limb(
         p,
         [neck[0] - 0.05 * s, neck[1] - 0.02 * s],
@@ -207,7 +213,6 @@ pub fn man(p: &mut Painter, v: &View, field: &Field, pl: &Player, t: f64, steel:
         1.0,
         29,
     );
-    arm(p, neck, target, [lift, swing], s, steel);
 }
 
 /// The hammer arm: raised behind the head, swung down at the stone (`swing` 0 raised, 1 on it).
