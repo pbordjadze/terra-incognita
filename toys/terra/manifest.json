@@ -49,6 +49,8 @@
     "terrain.png": "Globe/terrain.png",
     "tide.bin": "toys/acquaalta/data/tide.bin",
     "tides.bin": "toys/bore/data/tides.bin",
-    "washi.png": "toys/lanterns/data/washi.png"
+    "washi.png": "toys/lanterns/data/washi.png",
+    "xiangqi-hide.json": "toys/xiangqi/data/hide.json",
+    "xiangqi-hide.png": "toys/xiangqi/data/hide.png"
   }
 }

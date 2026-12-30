@@ -12,6 +12,7 @@ Terraforma is built on other people's work: open data about the Earth, a typefac
 - **OpenStreetMap.** Shibuya Crossing (The Scramble) and Flagstaff's streets and lights (Dark Sky): © OpenStreetMap contributors, ODbL 1.0. openstreetmap.org/copyright
 - **ISPRA and EMODnet Physics.** The Lido tide gauge, Venice, November 2019 (Acqua Alta), CC BY-SA 4.0.
 - **Libertinus Serif.** The type. SIL Open Font License 1.1; its licence follows below.
+- **LXGW WenKai TC.** The characters carved on the xiangqi discs and the river, drawn from LXGW WenKai TC Bold (LXGW and its contributors, github.com/lxgw/LxgwWenkaiTC) as pictures; the font itself is not bundled. SIL Open Font License 1.1.
 
 ## Code
 

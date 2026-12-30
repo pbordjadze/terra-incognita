@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -693,6 +694,32 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "oware",
+            name: "Oware",
+            place: "Kumasi, Ghana",
+            line: "Seeds sown round the houses, printed on the cloth.",
+            at: [oware::PLACE.0, oware::PLACE.1],
+            tint: [0.80, 0.52, 0.28],
+            degree: 3,
+            open: rooms::open::<oware::Oware>,
+        },
+        Door {
+            id: "xiangqi",
+            name: "Xiangqi",
+            place: "Temple of Heaven, Beijing",
+            line: "Hide figures behind the lamp, in the Long Corridor.",
+            at: [xiangqi::PLACE.0, xiangqi::PLACE.1],
+            tint: [0.96, 0.70, 0.34],
+            degree: 8,
+            open: rooms::open::<xiangqi::Xiangqi>,
         },
     ]
 }

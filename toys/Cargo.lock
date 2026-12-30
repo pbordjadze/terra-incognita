@@ -1759,6 +1759,7 @@ dependencies = [
  "moonbow",
  "murmuration",
  "naneghat",
+ "oware",
  "pahoehoe",
  "pando",
  "paradise",
@@ -1782,6 +1783,7 @@ dependencies = [
  "waterbears",
  "wave",
  "wgpu",
+ "xiangqi",
 ]
 
 [[package]]
