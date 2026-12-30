@@ -199,7 +199,13 @@ impl Player {
             self.began = t + STROKE;
         }
         let b = self.phrase[self.next];
-        let at = self.began + b.at;
+        let mut at = self.began + b.at;
+        // fallen behind (a pause, a slow stretch): the rest of the phrase moves on from now at its own pace,
+        // never a burst of overdue strokes a frame apart
+        if t - at > STROKE {
+            self.began += t - at;
+            at = t;
+        }
         // raise the hammer a stroke before
         if t >= at - STROKE && self.lands != at {
             self.aim = Some(b.rock);
@@ -249,5 +255,31 @@ mod climbs {
         }
         println!("stands {} hits {hits} climbs {moved}", p.stands.len());
         assert!(moved >= 1);
+    }
+
+    #[test]
+    fn after_a_pause_his_phrase_goes_on_unhurried() {
+        let f = crate::field::Field::new();
+        let mut p = super::Player::new(&f);
+        let mut t = 0.0;
+        // into a phrase: two strokes struck
+        let mut hits = 0;
+        while hits < 2 && t < 60.0 {
+            hits += usize::from(p.run(&f, t, false).is_some());
+            t += 1.0 / 60.0;
+        }
+        assert_eq!(hits, 2);
+        // five seconds away, then a frame at a time again: no two strokes closer than his own pace
+        t += 5.0;
+        let mut last: Option<f64> = None;
+        for _ in 0..120 {
+            if p.run(&f, t, false).is_some() {
+                if let Some(l) = last {
+                    assert!(t - l > 0.1, "two strokes {:.3} s apart", t - l);
+                }
+                last = Some(t);
+            }
+            t += 1.0 / 60.0;
+        }
     }
 }
