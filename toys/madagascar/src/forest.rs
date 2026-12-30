@@ -282,20 +282,22 @@ fn fringe(p: &mut Painter, v: &View, c: [f32; 3], r: f32, seed: u32) {
     }
 }
 
-/// One spray of tamarind leaves: a stalk and its pairs of small leaflets, `len` pixels long.
+/// One spray of tamarind leaves: a stalk and its pairs of small leaflets, `len` pixels long, shorter toward
+/// the tip; the larger (nearer) a spray, the further out of the lens's focus and the softer its edges.
 pub fn spray(p: &mut Painter, base: [f32; 2], a: f32, len: f32, soft: f32, col: [f32; 4]) {
     let d = [a.cos(), a.sin() * 0.85];
     let tip = [base[0] + d[0] * len, base[1] + d[1] * len];
-    p.line(base, tip, (0.025 * len).max(0.5 * soft), soft, col);
-    let n = 6;
-    let leaf = 0.2 * len;
+    let soft = soft + 0.025 * len;
+    p.line(base, tip, (0.02 * len).max(0.5 * soft), soft, col);
+    let n = 9;
     for j in 1..=n {
         let f = j as f32 / (n as f32 + 0.5);
+        let leaf = 0.2 * len * (1.0 - 0.45 * f);
         let at = [base[0] + d[0] * len * f, base[1] + d[1] * len * f];
         for sgn in [-1.0f32, 1.0] {
-            let b = a + sgn * 1.0;
+            let b = a + sgn * (1.0 - 0.3 * f);
             let q = [at[0] + b.cos() * leaf, at[1] + b.sin() * leaf];
-            p.line(at, q, (0.05 * len).max(0.6 * soft), soft, col);
+            p.line(at, q, 0.035 * len * (1.0 - 0.3 * f), soft, col);
         }
     }
 }
