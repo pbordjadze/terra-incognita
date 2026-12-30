@@ -3,7 +3,7 @@
 //! and pass it on; Lille's director sends a dispatch signal by signal, Paris's writes it down (`line.rs`,
 //! `ai.rs`). Mist drifting along the line and the night stop it (`sky.rs`).
 //!
-//! The reader keeps one station: they turn its wings to match the station on the right (the one before,
+//! The reader keeps one station: they turn its wings to match the station before it (large in the middle,
 //! towards Lille) and tap its beam to finish the signal, which the station on the left then copies. A
 //! dispatch that reaches Paris as Lille sent it is saluted down the line, the light warms on the cloth and the
 //! serinette plays it; a pennant goes up on the reader's line for each one brought whole in the day.
@@ -68,6 +68,8 @@ pub struct Chappe {
     /// state from the keeper since joining.
     seat: Option<u8>,
     was_seat: u8,
+    /// When this phone left its room (the line's clock), its own pennant lowered then as its friends see it.
+    left: f64,
     last: [u8; TOWERS],
     heard: [f64; TOWERS],
     adopted: bool,
@@ -187,6 +189,7 @@ impl Toy for Chappe {
             before_salute: None,
             seat: None,
             was_seat: 0,
+            left: -1e9,
             last: [0; TOWERS],
             heard: [-1e9; TOWERS],
             adopted: false,
@@ -263,6 +266,7 @@ impl Toy for Chappe {
             turn: self.turn(),
             hand: self.hand,
             was_seat: self.was_seat,
+            left: self.left,
         };
         let h = hall::hall(&look);
         self.cloth.show(&ctx.gpu, &mut enc, target, &self.at, &h);
@@ -337,7 +341,7 @@ impl Toy for Chappe {
         let a = self.anchors();
         let get = |n: &str| a.iter().find(|(k, _)| k == n).map(|(_, p)| *p);
         Some(Demo::new(
-            "Copy the tower on the right, then tap the beam.",
+            "Copy the tower before you, then tap the beam.",
             vec![
                 Stroke::drag(0.4, 0.9, get("left wing")?, get("left copy")?),
                 Stroke::drag(1.7, 0.9, get("right wing")?, get("right copy")?),

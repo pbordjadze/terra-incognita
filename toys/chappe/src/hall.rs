@@ -54,6 +54,8 @@ pub struct Look<'a> {
     /// The manipulator's pieces as drawn (radians), and the seat this phone last had (its colour stays).
     pub hand: [f32; 3],
     pub was_seat: u8,
+    /// When this phone left its room (the line's clock).
+    pub left: f64,
 }
 
 pub fn hall(k: &Look) -> Hall {
@@ -133,6 +135,15 @@ fn lowered(since: f64) -> f32 {
 }
 const LOWER_END: f64 = 4.4;
 
+/// The reader's own pennant on the phone that left a room: lowered as their friends see it lowered, then,
+/// keeping their own line alone, run up again.
+fn rerun(since: f64) -> f32 {
+    if (0.0..LOWER_END).contains(&since) {
+        return lowered(since);
+    }
+    ((since - LOWER_END - 1.0) / 2.2).clamp(0.0, 1.0) as f32
+}
+
 /// The stationnaire's own lamp lit again in the window once a reader's pennant is down: the line carrying on.
 fn relit(since: f64) -> f32 {
     let up = ((since - LOWER_END) / 0.8).clamp(0.0, 1.0);
@@ -168,7 +179,7 @@ fn piece(k: &Look, seen: &crate::scene::Seen) -> Piece {
         // the reader's own pennant flies alone too; a friend's only in a room
         Keep::Seat(s) if k.seat.is_some() || own => {
             let up = if own && k.seat.is_none() {
-                1.0
+                rerun(clock - k.left)
             } else {
                 ((clock - t.came) / 2.2).clamp(0.0, 1.0) as f32
             };

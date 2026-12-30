@@ -16,7 +16,7 @@ pub const SLOTS: [i32; 5] = [0, -1, 1, -2, 2];
 /// Where each slot's pivot (the beam's middle) is, as fractions of the frame's width and the screen's
 /// height, and how many frame widths a metre is there.
 const AT: [[f32; 3]; 5] = [
-    [0.13, 0.085, 0.17 / BEAM],
+    [0.11, 0.085, 0.17 / BEAM],
     [0.6, 0.29, 0.36 / BEAM],
     [0.3, 0.47, 0.13 / BEAM],
     [0.955, 0.536, 0.06 / BEAM],

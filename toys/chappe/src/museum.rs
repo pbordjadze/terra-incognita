@@ -5,7 +5,7 @@ use toy_kit::info::Exhibit;
 pub const RULES: &[&str] = &[
     "Lille to Paris, 1794: each tower copies the one before it, by telescope. Who reads the news?",
     "No one. Only Lille and Paris hold the code. The rules are above: what if mist no longer hid the towers?",
-    "Copy the tower on the right with the small arms below, then tap the beam.",
+    "Copy the tower before you with the small arms below, then tap the beam.",
 ];
 
 pub fn museum() -> Vec<Exhibit> {

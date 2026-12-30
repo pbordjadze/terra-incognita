@@ -123,7 +123,7 @@ fn station(p: vec2<f32>, s: vec4<f32>) -> vec3<f32> {
 
 fn me_mast(p: vec2<f32>) -> f32 {
   let me = u.slots[0];
-  return sd_box(p, vec2(me.x, (me.y + u.screen.y) * 0.5), vec2(0.2 * me.z, (u.screen.y - me.y) * 0.5 + 2.0));
+  return sd_box(p, vec2(me.x, (me.y + u.screen.y) * 0.5), vec2(0.12 * me.z, (u.screen.y - me.y) * 0.5 + 2.0));
 }
 fn parapet_top(x: f32) -> f32 {
   let fw = u.frame.y;
@@ -338,7 +338,7 @@ fn paint_near(p: vec2<f32>, id: i32, sd: f32) -> vec3<f32> {
     var t = wash(vec3(1.0), vec3(0.78, 0.62, 0.46), 0.75, -sd, p);
     let grain = vnoise(vec2((p.x - me.x) / me.z * 10.0, p.y / me.z * 0.5));
     t = t * mix(vec3(1.0), vec3(0.8, 0.7, 0.6), 0.5 * smoothstep(0.55, 0.85, grain));
-    t = t * mix(vec3(1.0), vec3(0.72, 0.7, 0.78), 0.65 * smoothstep(me.x - 0.05 * me.z, me.x + 0.12 * me.z, p.x));
+    t = t * mix(vec3(1.0), vec3(0.72, 0.7, 0.78), 0.65 * smoothstep(me.x - 0.03 * me.z, me.x + 0.08 * me.z, p.x));
     // rungs nailed up it, the far side only
     let ry = fract((p.y - me.y) / (me.z * 0.6));
     if (ry < 0.08 && p.y > me.y + me.z) { t = t * vec3(0.78, 0.7, 0.64); }

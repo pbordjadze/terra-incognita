@@ -300,8 +300,8 @@ impl Organ {
         let lvl = self
             .wind_l
             .low(self.wind * (0.4 + 0.6 * self.gust), 2.0, sr);
-        // kept low under the pipes (about 6 dB under the first cut, the whole raised after): a bed, not the voice
-        s * lvl * 0.3
+        // kept low under the pipes (about 9 dB under the first cut, the whole raised after): a bed, not the voice
+        s * lvl * 0.21
     }
 
     fn rope(&mut self, dt: f32, sr: f32) -> f32 {

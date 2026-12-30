@@ -46,6 +46,9 @@ impl Chappe {
             self.world.mine = mine;
             self.fingers.clear();
         }
+        if self.seat.is_some() && seat.is_none() {
+            self.left = self.world.clock;
+        }
         self.seat = seat;
         if let Some(s) = seat {
             self.was_seat = s;

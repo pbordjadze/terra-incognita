@@ -249,9 +249,16 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
     // its shadow on the field behind, thrown down and right by the skylight
     let sh = machine(p - vec2(0.12, 0.2) * hd.at.z, hd.at, hd.ang.xyz, 1.0).x;
     col = mix(col, col * 0.7, sh * (1.0 - m.x) * 0.45);
-    col = mix(col, u.lf.rgb * wood + u.lb.rgb * 0.03, m.x);
+    // what lights it: the skylight by day; at night the light through the cloth behind it, which falls on the
+    // model in the room as it falls on the floor, and the keeper's lamp beside it, warm
+    let warm = vec3(1.0, 0.72, 0.4) * u.tally.y;
+    let on = u.lf.rgb + u.lb.rgb * 0.55 + warm * 0.9;
+    // and its edges caught against the bright cloth, as a cut piece before a back-lit scene is rimmed
+    let inner = machine(p, hd.at, hd.ang.xyz, 0.7).x;
+    let rim = clamp(m.x - inner, 0.0, 1.0);
+    col = mix(col, on * wood * (1.0 + 0.8 * rim * min(u.tally.y + length(u.lb.rgb), 1.0)), m.x);
     let boss = 1.0 - smoothstep(0.17 * hd.at.z, 0.17 * hd.at.z + 1.2, length(p - hd.at.xy));
-    col = mix(col, u.lf.rgb * vec3(0.78, 0.6, 0.3), boss);
+    col = mix(col, on * vec3(0.78, 0.6, 0.3), boss);
     // the ribbon: a short knot of cloth hanging from the beam's right quarter
     let dir = vec2(cos(hd.ang.x), -sin(hd.ang.x));
     let knot = hd.at.xy + dir * 1.1 * hd.at.z;
@@ -260,7 +267,7 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
     let tail = step(0.0, q.y) * step(q.y, 1.5 * hd.at.z) * step(abs(q.x - sway - q.y * 0.15), 0.22 * hd.at.z * (1.0 - 0.4 * q.y / (1.5 * hd.at.z)));
     let blob = 1.0 - smoothstep(0.24 * hd.at.z, 0.24 * hd.at.z + 1.0, length(q));
     let rib = max(tail, blob);
-    col = mix(col, (u.lf.rgb * 0.9 + u.lb.rgb * 0.4) * hd.col.rgb * (1.0 + 0.6 * hd.col.w), rib);
+    col = mix(col, (u.lf.rgb * 0.9 + u.lb.rgb * 0.4 + warm * 0.6) * hd.col.rgb * (1.0 + 0.6 * hd.col.w), rib);
   }
   // the hall turning between two tableaux: everything dims and comes back
   col *= 1.0 - u.tally.z;
