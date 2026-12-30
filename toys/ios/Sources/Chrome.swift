@@ -77,12 +77,10 @@ struct Chrome: Decodable, Equatable {
 
 /// What the toy asks of the frame, once.
 struct ToyEvent: Decodable {
-    /// "haptic", "file" or "visit"
+    /// "haptic", "file", "visit" or "note" (a visit's or a note's object is sent on as it is: `takeEvents`)
     let event: String
     /// "tick", "soft", "firm" or "thud", for a haptic
     let haptic: String?
-    /// A time in a toy that ended (Reactions.swift sends it on)
-    let visit: Visit?
 }
 
 extension ToyView {
@@ -101,13 +99,17 @@ extension ToyView {
 
     /// What the toy asks now: each haptic played as iOS plays its kind, the Files picker for a file.
     func takeEvents() {
-        guard let shell, let p = toy_events(shell),
-              let events = try? JSONDecoder().decode([ToyEvent].self, from: Data(String(cString: p).utf8)) else { return }
-        for e in events {
+        guard let shell, let p = toy_events(shell) else { return }
+        let data = Data(String(cString: p).utf8)
+        guard let events = try? JSONDecoder().decode([ToyEvent].self, from: data) else { return }
+        // (a visit or a note goes on whole, whatever the kit puts in it: Reactions.swift)
+        let raw = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        for (i, e) in events.enumerated() {
             switch e.event {
             case "haptic": feel(e.haptic ?? "tick")
             case "file": pickFile()
-            case "visit": if let v = e.visit { Visits.send(v) }
+            case "visit", "note":
+                if i < raw.count, let v = raw[i][e.event] as? [String: Any] { Visits.send(v) }
             default: break
             }
         }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays every toy of a Terra web build as a reader would, in Chromium's WebGPU (or its WebGL2 fallback), and
-// fails on what a reader would see go wrong: the page stopping (a panic: "Terraforma stopped here"), a shader
+// fails on what a reader would see go wrong: the page stopping (a panic: "Terra Forma stopped here"), a shader
 // or validation error, a toy that won't open, won't go back to the Earth, or draws nothing at all, a save that
 // isn't JSON or holds NaN, and (with --minutes) WebAssembly memory still growing late in a long run.
 //
