@@ -100,3 +100,32 @@ Changed:
   board gives up a little (52% of the long side, not 60%) so each player has room to sit.
 - **Measured:** worst frame in the plans 2.1 ms; chaos and chaos --deep pass (1 in 100 frame 1.2 to 1.6 ms,
   open 5 to 6 ms); listen ok; flashes at most 1.0 a second (limit 3); start film -16.7 LUFS.
+
+## Round 3 (a fresh critic, from the start and ending films and stills)
+
+Verdict: ship no, for three reasons. The man leaves his chair: for a far cap his torso comes onto the board
+and his arms lie across it, covering caps. The turn is told by something large: the table's wood swaps
+light and dark at each move. The king does not read as a stack at phone size. Also asked: the soda bottles
+on the toy's side only, and the ending to show who won.
+
+Changed (the loop closed here by its cap of three rounds):
+- **He keeps his chair.** The lean-in is gone. His hands come no further than the board's frame at his edge:
+  he taps the frame with the hand on the cap's side, his forefinger out and the other fingers curled, and the
+  cap slides itself where he points, his finger following it along the edge; then the hand goes back. An
+  elbow is never seen nearer the board than his edge. A test plays a whole game frame by frame on a phone,
+  an iPad and a phone on its side and holds every fingertip, wrist and elbow of his off the board.
+- **The turn, small and local.** A lamp hangs on its cord over each seat, beside the player's head: over
+  the side to move it is lit (its light cleared round the bulb, short rays cut round it), over the other it
+  is out, its shade inked; the mover's hands are raised off the table while the other's arms rest folded.
+  The table's wood is the same on every turn: the pool of light is gone from the press.
+- **The king, a two-cap stack:** the lower cap's fluted side a deep band (0.38 of a square) under the upper
+  cap, whose rim is cut clear of it in a thin white line.
+- **The bottles** stand at one end only: the toy's (the top's while it plays both sides); none for a person.
+  A test.
+- **The ending:** the winner's lamp stays lit and the loser's goes out, the winner's taken caps are squared
+  beside him, and then the loser holds out his right hand at his edge, on its side (the handshake across the
+  board is gone with the reach). The rules' last line says so.
+- **Measured:** worst frame in the plans 2.4 to 3.2 ms (one plan at a time; 6 ms with two run side by side);
+  chaos and chaos --deep pass (1 in 100 frame 1.25 to 1.5 ms, open about 5 ms); listen ok at 48 and 44.1 kHz;
+  flashes 0.0 a second (limit 3); start film -16.6 LUFS, ending -15.0. Save, give back, save is still one
+  string (keep.rs tests pass).
