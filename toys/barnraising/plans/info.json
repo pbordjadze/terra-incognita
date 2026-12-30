@@ -1,0 +1,1 @@
+{"_":"The demo (toy-kit info.rs): its ghost finger taps on the calls, then a peg; a tap closes it.","audio":true,"events":[{"show":"demo","t":1.2},{"inert":true,"t":6.0,"tap":[196,120]}],"fps":20,"seconds":7.0,"shots":[{"name":"mark","t":1.1},{"name":"ghost","t":2.2},{"name":"lift","t":4.0},{"name":"closed","t":6.6}]}
