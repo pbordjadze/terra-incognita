@@ -67,18 +67,20 @@ impl View {
         ([x0 + sw * 0.9, low + sw * 0.075], sw * 0.075)
     }
 
-    /// A player's place on the bench: the tray's centre and its half width.
+    /// A player's place on the terrace's boards, in front of the stands, left of the tub: the tray's
+    /// centre and its half width (set a little in and out of line, as trays put down by hand are).
     pub fn tray(&self, player: usize) -> ([f64; 2], f64) {
         let (x0, sw) = self.stage();
-        let slot = sw / PLAYERS as f64;
-        let i = player.min(PLAYERS - 1) as f64;
-        ([x0 + slot * (i + 0.5), self.h() * 0.905], slot * 0.45)
+        let slot = sw * 0.78 / PLAYERS as f64;
+        let i = player.min(PLAYERS - 1);
+        let y = self.h() * if i.is_multiple_of(2) { 0.862 } else { 0.878 };
+        ([x0 + sw * 0.03 + slot * (i as f64 + 0.5), y], slot * 0.5)
     }
 
     /// The middle of the stage, where a finished round's tray is shown.
     pub fn centre(&self) -> ([f64; 2], f64) {
         let (x0, sw) = self.stage();
-        ([x0 + sw * 0.5, self.h() * 0.4], sw * 0.15)
+        ([x0 + sw * 0.5, self.h() * 0.39], sw * 0.21)
     }
 
     /// A finger's height as a control (-1 flattest .. 1 steepest), from where it went down.

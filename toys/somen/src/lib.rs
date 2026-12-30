@@ -3,7 +3,7 @@
 //! steeper runs faster. Four guests reach in with chopsticks and catch whatever passes them slowly enough;
 //! the guest with the emptiest bowl holds it up for the next bundle, so the game is to rush each bundle past
 //! the others and slow it for them. Five bundles a round; how much of each reached its guest fills a small
-//! bowl on the player's tray, shown in the middle, then kept on the bench in the player's own pattern, and
+//! bowl on the player's tray, shown in the middle, then kept on the boards in the player's own pattern, and
 //! the phone goes to the next. Left alone, the flume plays itself. Drawn on cels over a painted ground and
 //! photographed in black and white as Masaoka's studio made *Kumo to Chūrippu* (`cels.rs`, `people.rs`,
 //! `stage.rs`), heard as its prescored music was (`sound.rs`).
@@ -32,8 +32,8 @@ const DRAWINGS_HZ: f64 = 12.0;
 /// The flume run before the first frame (s), so it opens mid-bundle.
 pub const OPENING: f64 = 11.0;
 /// A finished tray's bowls are shown one at a time, this far apart (s), after this long.
-const REVEAL_EVERY: f64 = 0.38;
-const REVEAL_FROM: f64 = 0.5;
+pub(crate) const REVEAL_EVERY: f64 = 0.38;
+pub(crate) const REVEAL_FROM: f64 = 0.5;
 
 pub struct Somen {
     flume: Flume,
@@ -177,7 +177,7 @@ impl Somen {
     }
 }
 
-/// The players' stacks on the bench: the one being played raised, its bowls landing as bundles feed their
+/// The players' stacks on the boards: the one being played raised, its bowls landing as bundles feed their
 /// askers; a finished one carried to the middle, its bowls set on it one by one, then put back.
 fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, m: cels::Moment) {
     let shown = match f.phase {
@@ -195,7 +195,7 @@ fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, m: cels::Mom
             let at = [c[0] + (cc[0] - c[0]) * k, c[1] + (cc[1] - c[1]) * k];
             let h = half + (ch - half) * k;
             let n = if back > 0.0 { BUNDLES } else { revealed };
-            people::stack(b, at, h, sp, flume::bowls(&mk.fills[..n]), None);
+            people::stack(b, at, h, sp, flume::bowls(&mk.fills[..n]), BUNDLES, None);
             continue;
         }
         if let (Some(pp), Phase::Playing(_)) = (f.player, f.phase) {
@@ -205,16 +205,16 @@ fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, m: cels::Mom
                     let from = people::bowl_of(v, f, f.last_asker, m);
                     (from, k)
                 });
-                people::stack(b, at, half, p, people::landed(f), fly);
+                people::stack(b, at, half, p, people::landed(f), 0, fly);
                 continue;
             }
         }
         if let Some(mk) = f.marks[p] {
-            people::stack(b, c, half, p, flume::bowls(&mk.fills), None);
+            people::stack(b, c, half, p, flume::bowls(&mk.fills), 0, None);
         } else if f.player.is_none() && p == f.next {
             // whose turn: the next player's tray, empty, bobbing
             let bob = ((m.drawing as f64) * 0.5).sin().abs() * half * 0.08;
-            people::stack(b, [c[0], c[1] - bob], half, p, 0, None);
+            people::stack(b, [c[0], c[1] - bob], half, p, 0, 0, None);
         }
     }
 }

@@ -32,7 +32,7 @@ const GRIP: f64 = 4.0;
 /// A caught strand is carried up to the mouth over this long (s).
 pub const LIFT: f64 = 0.7;
 /// How long a round's tray is shown in the middle (s), and from when a move starts the next round.
-pub const SHOWN: f64 = 3.6;
+pub const SHOWN: f64 = 4.6;
 pub const NEXT_AFTER: f64 = 2.2;
 /// The gap after a bundle is done before the next is dropped (s): the asker's bow, the bowl set down.
 const GAP: f64 = 1.3;
@@ -438,6 +438,8 @@ impl Flume {
                 self.next_drop = None;
             }
             _ => {
+                // nobody's round: the tub's heap is lifted out a little at a time
+                self.missed -= self.missed / 3;
                 self.drop_bundle();
                 self.next_drop = None;
             }

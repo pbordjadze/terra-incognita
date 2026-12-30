@@ -461,10 +461,11 @@ pub fn tub(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
             WOOD_DARK,
         );
     }
-    // the heap of what reached it, a tangle of strands mounding over the rim (it never overflows)
-    let heap = ((f.missed as f64) / (STRANDS as f64 * 3.0)).min(1.0);
+    // the heap of what reached it this round, a tangle of strands mounding up over the rim: a whole
+    // round let through heaps it high and spills it down the staves onto the boards
+    let heap = ((f.missed as f64) / (STRANDS as f64 * 4.0)).min(1.0);
     if heap > 0.0 {
-        let hr = half * (0.3 + 0.6 * heap);
+        let hr = half * (0.3 + 1.0 * heap);
         let base = [c[0], c[1] + half * 0.2];
         let loops = 4 + (heap * 10.0) as usize;
         for i in 0..loops {
@@ -482,6 +483,40 @@ pub fn tub(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
             }
             b.strand(&pts, half * 0.05 + INK * 0.7, [0.30, 0.31, 0.30, 1.0]);
             b.strand(&pts, half * 0.05, NOODLE);
+        }
+        // past half a round, strands hang over the rim; past most of one they lie on the boards
+        let spill = ((heap - 0.45) / 0.55).clamp(0.0, 1.0);
+        let hangs = (spill * 7.0).ceil() as usize;
+        for i in 0..hangs {
+            let e = if i % 2 == 0 { -1.0 } else { 1.0 };
+            let x = c[0] + e * half * (0.55 + 0.1 * (i % 3) as f64);
+            let len = depth * (0.35 + 0.5 * spill) * (0.7 + 0.3 * ((i * 5 % 4) as f64 / 3.0));
+            let mut pts = [[0.0; 2]; 6];
+            for (j, p) in pts.iter_mut().enumerate() {
+                let u = j as f64 / 5.0;
+                *p = [
+                    x + e * half * (0.35 * u.sqrt()) + (u * 9.0 + i as f64).sin() * half * 0.05,
+                    c[1] - half * 0.05 + len * u,
+                ];
+            }
+            b.strand(&pts, half * 0.05 + INK * 0.7, [0.30, 0.31, 0.30, 1.0]);
+            b.strand(&pts, half * 0.05, NOODLE);
+        }
+        if spill > 0.6 {
+            let floor = c[1] + depth + half * 0.08;
+            for i in 0..4 {
+                let x = c[0] - half * (1.1 + 0.25 * i as f64);
+                let mut pts = [[0.0; 2]; 6];
+                for (j, p) in pts.iter_mut().enumerate() {
+                    let u = j as f64 / 5.0;
+                    *p = [
+                        x + u * half * 0.7,
+                        floor + (u * 7.0 + i as f64 * 2.0).sin() * half * 0.06,
+                    ];
+                }
+                b.strand(&pts, half * 0.05 + INK * 0.7, [0.30, 0.31, 0.30, 1.0]);
+                b.strand(&pts, half * 0.05, NOODLE);
+            }
         }
     }
     b.line(

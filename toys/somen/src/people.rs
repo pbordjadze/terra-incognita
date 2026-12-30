@@ -24,7 +24,7 @@ pub const BOW: f64 = 1.2;
 const FLY_FROM: f64 = 0.35;
 const FLY: f64 = 0.6;
 /// How long a loss shows on the asker's face (s).
-const DISMAY: f64 = 1.1;
+const DISMAY: f64 = 1.6;
 
 /// Each guest: their size, the garment's paint, its sash, and how their hair is done.
 struct Kind {
@@ -109,6 +109,20 @@ fn playing(f: &Flume) -> bool {
 }
 
 fn mood(f: &Flume, g: usize) -> Mood {
+    // a round's end, once its tray is counted: all bow for a good one, all droop over a poor one
+    if let Phase::Shown(at) = f.phase {
+        let counted = crate::REVEAL_FROM + crate::REVEAL_EVERY * BUNDLES as f64;
+        let age = f.t - at - counted;
+        if let (true, Some(m)) = (age > 0.0, f.player.and_then(|p| f.marks[p])) {
+            let n = bowls(&m.fills);
+            if n <= 1 {
+                return Mood::Dismayed;
+            }
+            if n >= 4 {
+                return Mood::Bowing((age / BOW).min(1.0));
+            }
+        }
+    }
     let since = f.t - f.settled_at;
     let round = playing(f) || matches!(f.phase, Phase::Shown(_));
     if round && f.last_asker == g && (0.0..BOW).contains(&since) {
@@ -155,7 +169,8 @@ fn pose(v: &View, f: &Flume, g: usize, m: Moment) -> Pose {
             let b = (k * std::f64::consts::PI).sin();
             (0.0, 1.6 * u * b, 3.0 * u * b)
         }
-        Mood::Dismayed => (0.0, 0.0, 0.8 * u),
+        // slumped: the shoulders down, the head hung forward
+        Mood::Dismayed => (-1.2 * u, 0.9 * u, 2.4 * u),
         _ => (0.0, 0.0, 0.0),
     };
     let sh = [hips[0] + fwd * 0.5, hips[1] - 7.0 * u - lift + down * 0.4];
@@ -213,6 +228,29 @@ fn head(b: &mut Brush, p: &Pose, look: Look, m: Moment) {
     }
     eyes(b, p, m);
     mouth(b, p, m);
+    if p.mood == Mood::Dismayed {
+        gloom(b, h, u, m);
+    }
+}
+
+/// The cartoon's little rain cloud over a glum head, raining on it a drawing at a time.
+fn gloom(b: &mut Brush, h: [f64; 2], u: f64, m: Moment) {
+    let c = [h[0] + 0.4 * u, h[1] - 7.6 * u];
+    let grey = [0.46, 0.48, 0.52, 1.0];
+    for (dx, dy, r) in [(-1.9, 0.4, 1.4), (0.0, -0.5, 1.9), (1.9, 0.3, 1.5)] {
+        b.blob([c[0] + dx * u, c[1] + dy * u], r * u, grey);
+    }
+    for i in 0..3 {
+        let x = c[0] + (i as f64 - 1.0) * 1.5 * u;
+        let k = ((m.drawing as f64 * 0.5 + i as f64 * 0.37).fract()) * 2.4 * u;
+        let y = c[1] + 1.8 * u + k;
+        b.line(
+            [x, y],
+            [x - 0.2 * u, y + 0.9 * u],
+            0.22 * u,
+            [0.62, 0.78, 0.92, 1.0],
+        );
+    }
 }
 
 /// The eyes as the mood shows them (and a loss's brows and sweat).
@@ -612,17 +650,27 @@ fn mark(b: &mut Brush, c: [f64; 2], half: f64, r: f64, player: usize) {
     }
 }
 
-/// A player's place on the bench: a wooden tray in their mark with the bowls their round fed stacked on
-/// it, the next bowl flying to it. `lifted` raises it (the round being played).
+/// A player's place on the boards: a wooden tray in their mark with the bowls their round fed stacked on
+/// it, the next bowl flying to it; `places` bowls' outlines drawn faint where none was earned (a round's
+/// tray shown in the middle: what it could have held).
 pub fn stack(
     b: &mut Brush,
     c: [f64; 2],
     half: f64,
     player: usize,
     n: usize,
+    places: usize,
     flying: Option<([f64; 2], f64)>,
 ) {
     let r = half * 0.62;
+    // its shadow on the boards
+    b.wash(
+        [c[0] - half * 0.9, c[1] + r * 1.0],
+        [c[0] + half * 0.9, c[1] + r * 1.0],
+        r * 0.22,
+        r * 0.25,
+        [0.18, 0.12, 0.07, 0.45],
+    );
     // the tray: a low board on two feet, the player's mark along its edge
     b.bar(
         [c[0] - half * 0.7, c[1] + r * 0.7],
@@ -657,6 +705,9 @@ pub fn stack(
         ];
         bowl_shape(b, at, r, 0.0, Some(player));
     }
+    for i in n.min(BUNDLES)..places.min(BUNDLES) {
+        ghost_bowl(b, [c[0], c[1] - step * i as f64], r);
+    }
     if let Some((from, k)) = flying {
         let to = [c[0], c[1] - step * n.min(BUNDLES) as f64];
         let k = ease(k);
@@ -665,6 +716,40 @@ pub fn stack(
             from[1] + (to[1] - from[1]) * k - (k * std::f64::consts::PI).sin() * half * 1.2,
         ];
         bowl_shape(b, at, r * (0.7 + 0.3 * k), 0.0, Some(player));
+    }
+}
+
+/// A bowl's outline in chalk, faint and broken: a place on the tray that no bundle filled.
+fn ghost_bowl(b: &mut Brush, c: [f64; 2], r: f64) {
+    let col = [0.96, 0.95, 0.90, 0.42];
+    let w = (r * 0.045).max(0.5);
+    let n = 14;
+    for i in 0..n {
+        if i % 2 == 1 {
+            continue;
+        }
+        let pt = |k: f64| {
+            let a = std::f64::consts::PI * k;
+            [
+                c[0] - a.cos() * r * 0.98,
+                c[1] - r * 0.12 + a.sin() * r * 0.72,
+            ]
+        };
+        b.line(
+            pt(i as f64 / n as f64),
+            pt((i + 1) as f64 / n as f64),
+            w,
+            col,
+        );
+    }
+    for i in 0..5 {
+        let x = c[0] - r * 0.98 + r * 1.96 * (i as f64 * 2.0 + 0.5) / 10.0;
+        b.line(
+            [x, c[1] - r * 0.12],
+            [x + r * 0.18, c[1] - r * 0.12],
+            w,
+            col,
+        );
     }
 }
 

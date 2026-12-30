@@ -1,7 +1,7 @@
 // The background painting, done once: Takachiho's gorge in poster colour on paper, as the background
 // artists painted a black-and-white film's grounds in colour (SOURCES.md). The walls are columns of
 // volcanic rock under the woods on the rims, Manai Falls drops from the left rim into the green river where
-// a rowboat sits, and nearer, the bank behind the guests, the terrace's boards and the bench the trays
+// a rowboat sits, and nearer, the bank behind the guests, the terrace's boards the trays
 // stand on. p0: the stage's left (px), its width (px), the height (px).
 
 fn fbm(p: vec2<f32>) -> f32 {
@@ -158,13 +158,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let wood = mix(vec3<f32>(0.60, 0.45, 0.28), vec3<f32>(0.72, 0.57, 0.38), grain);
     c = wood * (1.0 - 0.35 * smoothstep(0.88, 1.0, board));
     c = c * (1.0 - 0.3 * smoothstep(0.72, 0.70, y - 0.01));
-  }
-  // the bench the trays stand on
-  let bench = smoothstep(0.835, 0.84, y) * smoothstep(0.945, 0.94, y);
-  if (bench > 0.0) {
-    let plank = mix(vec3<f32>(0.36, 0.24, 0.14), vec3<f32>(0.46, 0.33, 0.20), fbm(vec2<f32>(sx * 30.0, y * 3.0)));
-    c = mix(c, plank, bench);
-    c = c * (1.0 - 0.45 * smoothstep(0.01, 0.0, abs(y - 0.84)));
   }
   return vec4<f32>(c * paper, 1.0);
 }
