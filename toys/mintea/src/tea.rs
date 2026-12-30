@@ -1,5 +1,7 @@
 //! The round, passed between players: each player pours one glass (`pour.rs`), then it is lifted and
-//! shown and laid at their place on the tray, and the next player's empty glass comes under the spout.
+//! shown and laid at their place on the tray, and the pot moves over to the next player's empty glass.
+//! Four glasses kept, or one left untouched (set out empty and dry), end the round: the glasses are
+//! lined up side by side, then the tray is cleared for the next.
 //! Left alone, the host pours his own glass and pours it back into the pot to mix, again and again
 //! (the attract mode; nothing of his is kept).
 
@@ -21,6 +23,12 @@ const DONE_AFTER: f32 = 1.1;
 const DONE_FULL: f32 = 0.35;
 /// How long an empty glass waits for its player before the host pours his own again (s).
 const WAIT: f32 = 10.0;
+/// How long a glass waits once others are kept: left untouched, it is set out empty and the round ends (s).
+pub const ENDS_AFTER: f32 = 8.0;
+/// The round's end: the glasses lined up side by side, then taken away (s).
+pub const LINEUP: f32 = 5.0;
+/// How soon in the line-up a touch or a tilt starts the next round (s).
+const LINEUP_SKIP: f32 = 1.2;
 /// Where the pot is held over a glass waiting for its player (cm above the rim).
 const WAITING_HEIGHT: f32 = 14.0;
 /// How fast the arm lifts and lowers the pot (cm/s), and how quickly the tip follows (s).
@@ -89,11 +97,13 @@ pub enum Phase {
     Pour { quiet: f32, poured: bool },
     /// The glass lifted and shown, `t` seconds in.
     Serve(f32),
-    /// The next player's empty glass waits under the spout.
+    /// The next player's empty glass waits at their place, the pot held over it.
     Wait(f32),
+    /// The round over: every glass lined up side by side, `t` seconds in, then the next round.
+    Done(f32),
 }
 
-/// What happened this step, for the sound and the hand.
+/// What happened this step, for the sound and the hand (`Ended`: the round over, the glasses lined up).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Happened {
     Claimed,
@@ -101,6 +111,7 @@ pub enum Happened {
     Served { score: f32 },
     Kept { player: usize },
     Back,
+    Ended,
 }
 
 pub struct Tea {
@@ -119,6 +130,11 @@ pub struct Tea {
     pub crowned: bool,
     /// Rounds played (a counter the lib watches to take the phone's level afresh).
     pub round: u32,
+    /// How far the pot has moved over to the glass waiting at its player's place (0 at the middle, 1
+    /// over the place).
+    pub over: f32,
+    /// The player whose glass was left untouched and set out empty, at the round's end.
+    pub untouched: Option<usize>,
     pub t: f32,
     seed: u32,
 }
@@ -137,6 +153,8 @@ impl Tea {
             served: 0.0,
             crowned: false,
             round: 0,
+            over: 0.0,
+            untouched: None,
             t: 0.0,
             seed: seed | 1,
         };
@@ -170,12 +188,14 @@ impl Tea {
                 self.happened.push(Happened::Claimed);
             }
             Phase::Wait(_) => {
-                self.phase = Phase::Pour {
-                    quiet: 0.0,
-                    poured: false,
-                };
+                // the glass is brought in from its player's place, the pot coming back with it
+                self.phase = Phase::Swap(0.0);
                 self.round = self.round.wrapping_add(1);
                 self.happened.push(Happened::Claimed);
+            }
+            Phase::Done(t) if t > LINEUP_SKIP => {
+                self.restart();
+                self.claim();
             }
             _ => {}
         }
@@ -197,6 +217,12 @@ impl Tea {
             return;
         }
         self.t += dt;
+        let to = if matches!(self.phase, Phase::Wait(_)) {
+            1.0
+        } else {
+            0.0
+        };
+        self.over += (to - self.over).clamp(-dt / SWAP, dt / SWAP);
         match self.phase {
             Phase::Host(step, t) => self.host(dt, step, t + dt),
             Phase::Swap(t) => {
@@ -229,9 +255,15 @@ impl Tea {
                 });
                 self.move_pot(dt, h);
                 let t = t + dt;
-                // once a glass is kept the table waits for the next player as long as it takes
-                if t > WAIT && self.marks.iter().all(|m| m.is_none()) {
-                    // the player never came: the host pours his own again
+                let kept = self.marks.iter().any(|m| m.is_some());
+                if kept && t > ENDS_AFTER {
+                    // the player never came: their glass is set out empty and dry, and the round ends
+                    let player = self.glass.player.unwrap_or(self.next) % PLAYERS;
+                    self.marks[player] = Some(Mark::default());
+                    self.untouched = Some(player);
+                    self.end();
+                } else if !kept && t > WAIT {
+                    // nobody has played: the host pours his own again
                     self.glass = Glass::new(None);
                     self.pour.clear();
                     self.phase = Phase::Host(Host::Rest, 0.0);
@@ -239,7 +271,39 @@ impl Tea {
                     self.phase = Phase::Wait(t);
                 }
             }
+            Phase::Done(t) => {
+                self.move_pot(
+                    dt,
+                    Hand {
+                        tip: 0.0,
+                        height: 30.0,
+                    },
+                );
+                let t = t + dt;
+                if t >= LINEUP {
+                    self.restart();
+                } else {
+                    self.phase = Phase::Done(t);
+                }
+            }
         }
+    }
+
+    /// The round is over: every glass is lined up side by side.
+    fn end(&mut self) {
+        self.glass = Glass::new(None);
+        self.pour.clear();
+        self.happened.push(Happened::Ended);
+        self.phase = Phase::Done(0.0);
+    }
+
+    /// The next round, at once: the tray cleared, the first player's empty glass waiting.
+    fn restart(&mut self) {
+        self.clear_marks();
+        self.untouched = None;
+        self.glass = Glass::new(Some(0));
+        self.pour.clear();
+        self.phase = Phase::Wait(0.0);
     }
 
     /// A player pouring: the glass is served once the stream has stopped a moment on a glass full
@@ -316,12 +380,17 @@ impl Tea {
         }
     }
 
-    /// The served glass laid at its player's place; the next player's comes under the spout.
+    /// The served glass laid at its player's place; the next player's waits at theirs, or the round ends.
     fn keep(&mut self) {
         let player = self.glass.player.unwrap_or(self.next) % PLAYERS;
         self.marks[player] = Some(self.mark());
         self.happened.push(Happened::Kept { player });
         self.next = (player + 1) % PLAYERS;
+        if self.marks.iter().all(|m| m.is_some()) {
+            // every place has its glass: the round is over
+            self.end();
+            return;
+        }
         self.glass = Glass::new(Some(self.next));
         self.pour.clear();
         self.phase = Phase::Wait(0.0);
@@ -436,15 +505,44 @@ mod tests {
             height: 34.0,
         };
         run(&mut t, 3.4, Some(hand));
-        run(&mut t, 8.0, None);
-        let m = t.marks[0].as_ref().expect("kept");
+        while !matches!(t.phase, Phase::Wait(_)) {
+            t.step(1.0 / 60.0, None);
+        }
+        let m = t.marks[0].clone().expect("kept");
         assert!(m.score() > 8.0, "{}", m.score());
         assert_eq!(t.next, 1);
-        // the next player's glass waits under a pot held upright as long as it takes, nothing kept
-        run(&mut t, 30.0, None);
-        assert!(t.marks[1].is_none());
+        // the next player's glass waits under a pot held upright; left untouched, it is set out empty
+        run(&mut t, ENDS_AFTER - 1.0, None);
         assert!(matches!(t.phase, Phase::Wait(_)));
         assert!(t.pour.tip < 0.01 && t.glass.tea == 0.0);
+        run(&mut t, 1.5, None);
+        assert!(matches!(t.phase, Phase::Done(_)));
+        assert!(t.happened.contains(&Happened::Ended));
+        let empty = t.marks[1].as_ref().expect("set out");
+        assert!(empty.score() < 0.01 && empty.tea == 0.0);
+        assert!(empty.score() < m.score());
+        // then the next round, at once: the tray cleared, the first player's glass waiting
+        run(&mut t, LINEUP, None);
+        assert!(t.marks.iter().all(|m| m.is_none()));
+        assert!(matches!(t.phase, Phase::Wait(_)));
+        assert_eq!(t.glass.player, Some(0));
+    }
+
+    #[test]
+    fn four_glasses_end_the_round() {
+        let mut t = Tea::new(7);
+        let hand = Hand {
+            tip: 1.0,
+            height: 30.0,
+        };
+        for p in 0..PLAYERS {
+            t.claim();
+            run(&mut t, 3.0, Some(hand));
+            run(&mut t, 8.0, None);
+            assert!(t.marks[p].is_some(), "{p}");
+        }
+        assert!(matches!(t.phase, Phase::Done(_)));
+        assert!(t.untouched.is_none());
     }
 
     #[test]

@@ -3,9 +3,10 @@
 //! pot higher (`hand.rs`). The falling stream thins as it falls and carries air down into the glass, more
 //! the faster it strikes, and the air rises as a head of foam; poured too high and too thin, it breaks
 //! into beads that splash over the tray (`pour.rs`). Each player pours one glass; it is held up to the
-//! lamp, then kept at their place on the tray, the best wearing a sprig of mint, and the next player's
-//! empty glass comes under the spout (`tea.rs`). Left alone, the host pours his own and pours it back
-//! into the pot to mix. Cut from painted papers on brown paper and moved by hand a frame at a time, as
+//! lamp, then kept at their place on the tray, the best wearing a sprig of mint, and the pot moves over
+//! to the next player's empty glass (`tea.rs`). A glass left untouched is set out empty and the round
+//! ends: every glass lined up side by side, then the next round (`lineup.rs`). Left alone, the host
+//! pours his own and pours it back into the pot to mix. Cut from painted papers on brown paper and moved by hand a frame at a time, as
 //! Sofia El Khyari made *Ayam* (`cut.rs`, `scene.rs`, `paper.wgsl`); heard as the glass sings while it
 //! fills, and on the guembri (`sound.rs`).
 
@@ -13,6 +14,7 @@ pub mod camera;
 pub mod cut;
 pub mod glass;
 pub mod hand;
+pub mod lineup;
 pub mod pot;
 pub mod pour;
 pub mod scene;
@@ -100,6 +102,13 @@ impl Mintea {
                     bump(&e.kept);
                     ctx.feel(Haptic::Thud);
                 }
+                Happened::Ended => {
+                    // the glasses clink as they are lined up, and the guembri plays the whole phrase
+                    e.goodness.set(1.0);
+                    bump(&e.served);
+                    bump(&e.kept);
+                    ctx.feel(Haptic::Firm);
+                }
                 Happened::Back => {}
             }
         }
@@ -108,7 +117,7 @@ impl Mintea {
         self.tea.happened = happened;
         let p = &self.tea.pour;
         let g = &self.tea.glass;
-        let pouring = !matches!(self.tea.phase, Phase::Serve(_));
+        let pouring = !matches!(self.tea.phase, Phase::Serve(_) | Phase::Done(_));
         e.flow.set(if pouring { p.q } else { 0.0 });
         e.hits.set(p.hits);
         e.inside.set(p.inside);
@@ -240,7 +249,10 @@ impl Toy for Mintea {
         };
         self.t += dt;
         self.at = Self::layout(ctx);
-        let waiting = matches!(self.tea.phase, Phase::Wait(_) | Phase::Host(..));
+        let waiting = matches!(
+            self.tea.phase,
+            Phase::Wait(_) | Phase::Host(..) | Phase::Done(_)
+        );
         if waiting && !self.waiting {
             // a new player is handed the phone: its level is taken when it next comes to rest
             self.tilt.reset();

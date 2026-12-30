@@ -57,15 +57,16 @@ def main() -> None:
     ]
     events += drag(2, 11.5, 4.5, 9.0)  # cobalt: from low
     events += drag(3, 22.5, 3.6, 58.0, right=-70.0, rise=0.5)  # mint: too high and thin, it beads
-    # saffron's glass waits under the pot, untouched
+    # saffron's glass waits at its place under the pot, untouched: set out empty, it ends the round
     plan = {
         "_": "Passed between four players: madder tips and stands the phone up and pours from high; cobalt pours "
         "low by touch; mint drags far too high and the stream breaks into beads that spill on the tray; saffron "
-        "never touches it, and the glass waits empty under the upright pot. Written by tools/toys/mintea/plans.py.",
+        "never touches it: the glass waits at its place, the upright pot over it, then is set out empty and dry, the four "
+        "glasses are lined up side by side, and the next round begins. Written by tools/toys/mintea/plans.py.",
         "audio": True,
         "size": [W, H],
         "ppp": PPP,
-        "seconds": 40,
+        "seconds": 46,
         "fps": 20,
         "events": events,
         "shots": [
@@ -73,7 +74,9 @@ def main() -> None:
             {"t": 17.5, "name": "low"},
             {"t": 25.0, "name": "beads"},
             {"t": 28.5, "name": "spilled"},
-            {"t": 39.5, "name": "untouched"},
+            {"t": 36.0, "name": "untouched"},
+            {"t": 41.5, "name": "lineup"},
+            {"t": 45.5, "name": "next"},
         ],
     }
     out = Path(__file__).resolve().parents[3] / "toys/mintea/plans/pass.json"

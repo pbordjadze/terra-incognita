@@ -1,12 +1,12 @@
 {
- "_": "Passed between four players: madder tips and stands the phone up and pours from high; cobalt pours low by touch; mint drags far too high and the stream breaks into beads that spill on the tray; saffron never touches it, and the glass waits empty under the upright pot. Written by tools/toys/mintea/plans.py.",
+ "_": "Passed between four players: madder tips and stands the phone up and pours from high; cobalt pours low by touch; mint drags far too high and the stream breaks into beads that spill on the tray; saffron never touches it: the glass waits at its place, the upright pot over it, then is set out empty and dry, the four glasses are lined up side by side, and the next round begins. Written by tools/toys/mintea/plans.py.",
  "audio": true,
  "size": [
   590,
   1278
  ],
  "ppp": 1.5,
- "seconds": 40,
+ "seconds": 46,
  "fps": 20,
  "events": [
   {
@@ -399,8 +399,16 @@
    "name": "spilled"
   },
   {
-   "t": 39.5,
+   "t": 36.0,
    "name": "untouched"
+  },
+  {
+   "t": 41.5,
+   "name": "lineup"
+  },
+  {
+   "t": 45.5,
+   "name": "next"
   }
  ]
 }

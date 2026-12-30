@@ -238,7 +238,7 @@ fn arch(st: &mut Stand, at: &Layout) {
 }
 
 /// An eight-pointed star's outline (two squares, one turned an eighth): `r` to its points.
-fn star(c: [f32; 2], r: f32, turn: f32) -> Vec<[f32; 2]> {
+pub(crate) fn star(c: [f32; 2], r: f32, turn: f32) -> Vec<[f32; 2]> {
     (0..16)
         .map(|i| {
             let a = turn + std::f32::consts::PI * i as f32 / 8.0;
@@ -336,7 +336,7 @@ pub struct Frame<'a> {
     pub drawing: i64,
 }
 
-fn smooth(x: f32) -> f32 {
+pub(crate) fn smooth(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
 }
@@ -373,7 +373,8 @@ impl Frame<'_> {
                 glass::lay(st, leaving, p, &extra);
             }
         }
-        if !held {
+        let done = matches!(tea.phase, Phase::Done(_));
+        if !held && !done {
             glass::lay(st, &tea.glass, g_pose, &extra);
         }
         let pp = self.pot_pose();
@@ -389,11 +390,36 @@ impl Frame<'_> {
             );
             pot::lay_crown(st, &tea.pour, tea.glass.surface(), base, self.drawing);
         }
-        pot::lay_pot(st, pp, base, at.w);
+        pot::lay_pot(st, pp, self.pot_frame(pp), at.w);
         self.back_stream(st, pp);
         pot::lay_drops(st, &tea.pour, base);
         if held {
             self.served(st, g_pose);
+        }
+        crate::lineup::lay(st, tea, &at, self.drawing);
+    }
+
+    /// The frame the pot is drawn in: the glass's, moved over toward the glass waiting at its player's
+    /// place (as far as the frame lets the pot and hand stay in sight), so whose turn it is reads.
+    fn pot_frame(&self, pp: PotPose) -> Pose {
+        let at = self.at;
+        let base = at.pose();
+        let u = smooth(self.tea.over);
+        let Some(player) = self.tea.glass.player.filter(|_| u > 0.0) else {
+            return base;
+        };
+        let seat = at.seats[player % PLAYERS];
+        // to a glass on the right the spout goes over it; to one on the left (the spout pointing away)
+        // the pot's belly goes over it; the belly kept inside the frame
+        let belly = base.px(pp.cm([0.0, 0.0]))[0];
+        let spout = base.px(pp.cm(pot::SPOUT))[0];
+        let over = if seat[0] > base.at[0] { spout } else { belly };
+        let lo = at.w * 0.13 - belly;
+        let hi = at.w * 0.82 - belly;
+        let dx = ((seat[0] - over) * u).clamp(lo.min(0.0), hi.max(0.0));
+        Pose {
+            at: [base.at[0] + dx, base.at[1] + (seat[1] - base.at[1]) * u],
+            ..base
         }
     }
 
@@ -428,8 +454,10 @@ impl Frame<'_> {
             Phase::Serve(t) => {
                 let player = self.tea.glass.player.unwrap_or(0) % PLAYERS;
                 let seat = at.seats[player];
-                let show = [at.w * 0.5, at.h * 0.42];
-                let k_show = (at.w * 0.5 / (2.0 * crate::pour::R_TOP + 0.6)).min(at.s * 2.6);
+                // raised beside the pot, up on the bare wall left of the arch, so the pot and the
+                // minaret stay in sight
+                let k_show = (at.w * 0.34 / (2.0 * crate::pour::R_TOP + 0.6)).min(at.s * 1.9);
+                let show = [at.w * 0.27, at.h * 0.13];
                 let rise = smooth(t / 0.7);
                 let go = smooth((t - (SERVE - 0.75)) / 0.75);
                 let mid = [
@@ -448,7 +476,8 @@ impl Frame<'_> {
                 (pose, true)
             }
             Phase::Swap(t) => (self.brought(t / SWAP), false),
-            Phase::Wait(t) => (self.brought(t / SWAP), false),
+            // the glass waits at its player's place, the pot moved over to it
+            Phase::Wait(_) => (self.brought(0.0), false),
             _ => (base, false),
         }
     }
@@ -502,7 +531,6 @@ impl Frame<'_> {
         let Phase::Serve(t) = self.tea.phase else {
             return;
         };
-        let at = self.at;
         let glow = smooth(t / 0.6) * (1.0 - smooth((t - (SERVE - 0.8)) / 0.6));
         // how good the glass is (its head, less its spill), 0..1: the rosette behind it is as big, and
         // has as many papers, as the glass is good; a poor glass is shown on the plain wall
@@ -511,7 +539,7 @@ impl Frame<'_> {
             // a rosette of cut paper behind it, an eight-pointed star opening like a fan; its heart is
             // dark so the cream head stands out on it
             let c = [pose.at[0], pose.at[1] + (DEPTH * 0.3) * pose.k];
-            let r = at.w * (0.12 + 0.4 * good) * glow;
+            let r = (crate::pour::R_TOP + 0.6) * pose.k * (1.1 + 0.9 * good) * glow;
             let papers = 1 + (good * 2.99) as usize;
             for (j, (rr, col)) in [
                 (1.0f32, [0.95, 0.78, 0.4]),
@@ -572,8 +600,11 @@ impl Frame<'_> {
             let Some(m) = &self.tea.marks[i] else {
                 continue;
             };
-            // its spill, a puddle round its foot
+            // its spill, a puddle round its foot (left on the tray as the glasses are lined up)
             puddle(st, foot, m.spilled, pk, 130.0 + i as f32);
+            if matches!(self.tea.phase, Phase::Done(_)) {
+                continue;
+            }
             let g: Glass = m.glass(i);
             let extra = Extra {
                 rising: false,
