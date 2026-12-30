@@ -70,12 +70,12 @@ hair differently between exposures as replacement pieces are (ours),
 and a step is shot the frame it lands, a sweet one held for three frames (five on every fifth in a row):
 the animator's hold on a hit, ours. The crane's ease back when a go ends is ours,
 after the credit for a camera crane. The comic strip's language, from his own words for the shorts, is
-ours in every detail (`hits.rs`, `strip.rs`): a sweet step's splash cut as a crown of white card, with no ink edge, and a yellow
-petal tossed out of it, the drops of sweat and the wide eye when a step goes wrong, and the
+ours in every detail (`hits.rs`, `strip.rs`): a sweet step's splash cut as a crown of white card, with no ink edge, and a gold
+drop tossed out of it, the drops of sweat and the wide eye when a step goes wrong, and the
 crossing in one panel hung above the creek, bank to bank, with the run's trail and the red flag at the
 furthest. The feet painted orange (left) and lime (right) are ours, so the two taps are told apart; the
 real fringes are pale. The gold rim on the pocket at its widest, the cue for the next foot, is ours. So are the stakes in the creek a
-metre apart with their tally cut on a card, the floating leaves and the far bank's trees coming in over the last metres. Not his: the lizard, the creek, every design;
+metre apart with their tally cut on a card, the floating leaves and the far bank's trees coming in over the last five metres; the fish under the run and the crocodile that keeps pace on the bed and rises at the lizard when it goes under (the park's rivers have them: Wikipedia's Corcovado National Park page, fetched Dec 30, 2026: "The park's rivers and lagoons are home to the American crocodile and spectacled caiman, along with bull sharks" and, of the Río Sirena, "American crocodiles are also present within the river"; the fish are no particular species). Not his: the lizard, the creek, every design;
 no frame of his is copied.
 
 ## The sound

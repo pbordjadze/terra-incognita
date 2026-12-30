@@ -12,6 +12,7 @@
 //! and the camera photographs it under the lamps (`camera.wgsl`). The sound is a marimba the feet play
 //! (`music.rs`, `sound.rs`).
 
+pub mod deep;
 pub mod hits;
 pub mod music;
 pub mod puppet;
@@ -138,6 +139,7 @@ impl Basilisk {
             set::far(&mut h, follow);
             strip::strip(&mut h, &pose, &self.run.marks, best, self.run.best_t);
             set::creek(&mut h);
+            deep::life(&mut h, &pose);
             set::along(&mut h, pose.t);
             set::flag(&mut h, best, 1.0);
             puppet::egret(&mut h, &pose);

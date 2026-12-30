@@ -1,9 +1,9 @@
 //! What each step leaves on the water, drawn as Laverde said he pictured his ecological shorts, "como una
 //! tira cómica": a comic strip's language in cut card. A sweet step throws up the splash's crown in
-//! white card round the foot, tall for the frames the animator holds it on, then falling back, a yellow
-//! petal tossed out of it, and a clean ring spreading on the surface; a full
+//! white card round the foot, tall for the frames the animator holds it on, then falling back, a gold
+//! drop tossed out of it, and a clean ring spreading on the surface; a full
 //! stroke a smaller ring; a slap alone a flat grey spray; a foot caught a dark swirl that sucks inward.
-//! The marks stay on the water as the run's trail: a yellow petal for each sweet step, foam for a full one.
+//! The marks stay on the water as the run's trail: a gold drop for each sweet step, foam for a full one.
 
 use crate::run::Mark;
 use crate::set::{card, shade, Hand, Rng};
@@ -79,7 +79,7 @@ fn ring(h: &mut Hand, c: [f64; 2], age: f64, size: f64, ks: f64) {
 /// edge): a back wall of pale card and a fan of white fingers standing up round the foot, each with its
 /// drop at the tip, open in the middle so the foot and its pocket stay in sight. Tallest for the frames
 /// the animator holds it on, larger as the streak grows, half as big again on every fifth sweet step in
-/// a row; then the fingers fall back and their drops fly off. A yellow petal is tossed out of it each
+/// a row; then the fingers fall back and their drops fly off. A gold drop is tossed out of it each
 /// time and lands on the water as the trail's mark (on every fifth, a handful).
 fn crown(h: &mut Hand, m: &Mark, c: [f64; 2], age: f64, ks: f64) {
     let fifth = m.n > 0 && m.n.is_multiple_of(5);
@@ -146,7 +146,7 @@ fn crown(h: &mut Hand, m: &Mark, c: [f64; 2], age: f64, ks: f64) {
             card::FOAM,
         );
     }
-    // the petals tossed out of it, to land on the water
+    // the drops tossed out of it, to land on the water
     let petals = if fifth { 6 } else { 1 };
     for j in 0..petals {
         let dir = if petals == 1 {
@@ -161,15 +161,10 @@ fn crown(h: &mut Hand, m: &Mark, c: [f64; 2], age: f64, ks: f64) {
             continue;
         }
         let x = c[0] + dir * 0.12 * ks * a / (life + 0.25);
-        let spin = a * 14.0 + j as f64;
-        let len = 0.008 * ks * grow.sqrt();
-        let d = [spin.cos() * len, spin.sin() * len * 0.6];
-        h.piece(
-            [x - d[0], y - d[1]],
-            [x + d[0], y + d[1]],
-            len * 0.55,
-            card::SUN,
-        );
+        // a round gold drop with a white glint, not a chip: a sliver of card here read as a stray foot
+        let rr = 0.0055 * ks * grow.sqrt();
+        h.disc([x, y], rr, card::SUN);
+        h.disc([x - rr * 0.3, y + rr * 0.3], rr * 0.35, card::FOAM);
     }
 }
 

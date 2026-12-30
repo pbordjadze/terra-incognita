@@ -192,8 +192,8 @@ pub fn far(h: &mut Hand, follow: f64) {
             h.flat(c, c, r * rk, col, 1.0);
         }
     }
-    // the far bank, ahead: its trees come in from the right over the last few metres
-    let ahead = ((1.0 - (CREEK - follow) / 3.5).clamp(0.0, 1.0)) as f32;
+    // the far bank, ahead: its trees come in from the right over the last five metres
+    let ahead = ((1.0 - (CREEK - follow) / 5.0).clamp(0.0, 1.0)) as f32;
     if ahead > 0.0 {
         let edge = w * (1.12 - 0.45 * ahead);
         for j in 0..5 {

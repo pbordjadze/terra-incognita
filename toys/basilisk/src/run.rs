@@ -14,7 +14,7 @@
 pub const RULES: [&str; 3] = [
     "Slap, then stroke",
     "The pocket closes",
-    "Young and light enough",
+    "Light enough for the water",
 ];
 
 /// Bank to bank (m): the creek mouth it crosses (a size of ours; young ones run 10 to 20 m).

@@ -183,14 +183,33 @@ pub fn pockets(h: &mut Hand, p: &Pose) {
         // in the middle of its window, the pocket at its widest: its rim catches the lamp, gold, and
         // that is when the next foot should come
         let age = p.t - foot.slap;
-        if foot.down && f == p.last && age >= 0.5 * p.close && age <= 0.82 * p.close {
-            h.piece(top, low, r + 0.0035 * k, card::SUN);
-        }
-        h.piece(top, low, r, card::AIR);
-        if foot.pocket < 0.5 && foot.stroke >= 1.0 {
-            // closing: the waist where the water meets
-            let mid = [(top[0] + low[0]) * 0.5, (top[1] + low[1]) * 0.5];
-            h.disc(mid, r * 0.6, card::WATER);
+        let gold = foot.down && f == p.last && age >= 0.5 * p.close && age <= 0.82 * p.close;
+        // a curved cavity, not a capsule: a narrow neck at the surface where the foot went in, swelling
+        // down and back behind the stroke to its widest at the bottom, and closing from the neck
+        let n = 9;
+        let closing = foot.pocket < 0.5 && foot.stroke >= 1.0;
+        for pass in 0..2 {
+            if pass == 0 && !gold {
+                continue;
+            }
+            for i in 0..n {
+                let u = i as f64 / (n - 1) as f64;
+                let bow = -0.012 * k * (u * std::f64::consts::PI).sin() * foot.pocket;
+                let c = [
+                    top[0] + (low[0] - top[0]) * u + bow,
+                    top[1] + (low[1] - top[1]) * u,
+                ];
+                let mut w = r * (0.35 + 0.85 * u.powf(0.7)) * (1.0 - 0.25 * u * u);
+                if closing && u < 0.5 {
+                    // the water meets at the neck first
+                    w *= (2.0 * foot.pocket).max(0.0) * (0.4 + 1.2 * u);
+                }
+                if pass == 0 {
+                    h.disc(c, w + 0.0035 * k, card::SUN);
+                } else {
+                    h.disc(c, w, card::AIR);
+                }
+            }
         }
     }
 }
