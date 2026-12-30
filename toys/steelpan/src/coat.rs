@@ -74,8 +74,8 @@ pub struct Mark {
 /// The most marks kept: past this the oldest is painted over.
 pub const MOST: usize = 900;
 /// How long paint lasts before it is painted over (s), how long it takes to go, and how long it takes to dry.
-const LIFE: f64 = 9.0;
-const GOING: f64 = 5.0;
+const LIFE: f64 = 7.5;
+const GOING: f64 = 4.0;
 const DRYING: f64 = 7.0;
 /// The coats a dent keeps (dabs and stripes each): a newer one sends the oldest going.
 const KEPT: usize = 2;
@@ -85,7 +85,12 @@ pub struct Coat {
     /// coats on each dent so far (its next stripe)
     coats: [u32; crate::pan::COUNT],
     rng: Rng,
+    /// when the paint was last wiped off for a round: paint older than that goes within `WIPE` seconds
+    wiped: f64,
 }
+
+/// How long the wipe at a round's start takes (s).
+const WIPE: f64 = 0.8;
 
 impl Default for Coat {
     fn default() -> Coat {
@@ -93,6 +98,7 @@ impl Default for Coat {
             marks: Vec::with_capacity(MOST + 16),
             coats: [0; crate::pan::COUNT],
             rng: Rng(0x5EED_D0A7),
+            wiped: -1e9,
         }
     }
 }
@@ -286,22 +292,31 @@ impl Coat {
     }
 
     /// A dead stroke on the steel between notes: the stick's rubber skids on the bare steel and leaves a short
-    /// grey smear along its skid, which wipes off within a few seconds.
+    /// grey smear along its skid, which wipes off within a second.
     pub fn scuff(&mut self, at: [f64; 2], t: f64) {
         let s = (self.rng.unit() * 1e12) as u64;
         let a = self.rng.unit() * TAU;
         self.push(Mark {
             at,
-            r: 0.014,
-            colour: [0.3, 0.28, 0.27],
+            r: 0.01,
+            colour: [0.46, 0.44, 0.42],
             born: t,
             shape: Shape::Smear {
                 dir: [a.cos(), a.sin()],
             },
             seed: s,
             dent: None,
-            life: 1.5,
+            life: 0.5,
         });
+    }
+
+    /// A Panorama round begins: the free play's paint is wiped off within a second, so the round's drops fall
+    /// on bare steel.
+    pub fn wipe(&mut self, t: f64) {
+        self.wiped = t;
+        for m in self.marks.iter_mut() {
+            m.life = m.life.min((t - m.born).max(0.0));
+        }
     }
 
     /// Paint on the floor (a finger off the pan): a splash where it fell.
@@ -346,7 +361,17 @@ impl Coat {
     ) {
         for m in &self.marks {
             let age = (t - m.born).max(0.0);
-            let fade = (1.0 - (age - m.life) / GOING.min(m.life).max(2.0)).clamp(0.0, 1.0) as f32;
+            // a smear of rubber wipes off in half a second; paint takes its seconds to go
+            let least = if matches!(m.shape, Shape::Smear { .. }) {
+                0.5
+            } else {
+                1.5
+            };
+            let mut fade =
+                (1.0 - (age - m.life) / GOING.min(m.life).max(least)).clamp(0.0, 1.0) as f32;
+            if m.born < self.wiped {
+                fade *= (1.0 - (t - self.wiped) / WIPE).clamp(0.0, 1.0) as f32;
+            }
             if fade <= 0.0 {
                 continue;
             }

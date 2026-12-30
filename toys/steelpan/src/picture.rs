@@ -5,6 +5,9 @@ use crate::music::Mode;
 use crate::{pan, Steelpan, Stick};
 use toy_kit::Ctx;
 
+/// How long a round's drop is seen falling before it lands (s).
+const FALL: f64 = 1.2;
+
 impl Steelpan {
     /// Every mark of this drawing into the sheet: the steel, the paint, the drops, the rim's score, the sticks.
     pub(crate) fn draw_sheet(&mut self, ctx: &mut Ctx, d: i64) {
@@ -66,74 +69,137 @@ impl Steelpan {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
-    /// The round: each note's drop falling onto its dent, and the rim's stripes, one for each note struck.
+    /// The round: each note's drop falling onto its dent, and the rim's score, a daub for each note struck.
     fn draw_round(&mut self, px: &dyn Fn([f64; 2]) -> [f32; 2], scale: f64) {
         let t = self.t;
-        for c in &self.band.cues {
+        // how many of each dent's notes are on the rim so far: each next one sits a little further along
+        let mut placed = [0u32; pan::COUNT];
+        for k in 0..self.band.cues.len() {
+            let c = self.band.cues[k];
             let Some(d) = self.pitches.iter().position(|&m| m == c.midi) else {
                 continue;
             };
             let n = self.notes[d];
             let col = pan::colour(c.midi);
             let ahead = c.t - t;
-            if !c.hit && !c.missed && (-0.05..1.1).contains(&ahead) {
-                // falling: seen from above, the drop's soft shadow gathering on the dent as it comes down,
-                // the drop itself above it, nearing
-                let u = (ahead / 1.1).clamp(0.0, 1.0);
-                let sh = n.wide * (0.2 + 0.5 * u) * scale;
-                let a = (0.15 + 0.35 * (1.0 - u)) as f32;
-                self.painter.disc(
-                    px(n.at),
-                    sh as f32,
-                    (sh * 0.6) as f32,
-                    [0.05, 0.04, 0.03, a],
-                );
-                let lift = n.wide * 1.4 * u;
-                let at = [n.at[0] + 0.25 * lift, n.at[1] - lift];
-                let drop = n.wide * (0.12 + 0.1 * (1.0 - u)) * scale;
-                let fa = (0.35 + 0.6 * (1.0 - u)) as f32;
-                self.painter
-                    .disc(px(at), drop as f32, 1.5, [col[0], col[1], col[2], fa]);
+            if !c.hit && !c.missed && (-0.05..FALL).contains(&ahead) {
+                self.draw_drop(px, scale, &n, col, ahead);
             }
-            // the score, painted on the rim where each drop's place is: a daub of its colour for a note struck,
-            // a grey drip running off the rim for one let go by
             if c.hit || c.missed {
-                let ang = -std::f64::consts::FRAC_PI_2 + std::f64::consts::TAU * c.rim;
-                let at = [1.03 * ang.cos(), 1.03 * ang.sin()];
-                let mut r = crate::coat::Rng(0x0DAB ^ (c.rim * 1e6) as u64);
-                r.unit();
-                if c.hit {
-                    // one round daub, its edge lobed by hand, a fleck thrown over the rim beside it
-                    let q = px(at);
-                    let size = (0.03 + 0.006 * r.unit()) * scale;
-                    let paint = [col[0], col[1], col[2], 0.95];
-                    let edge = [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6, 0.95];
-                    self.painter.disc(q, (size * 1.08) as f32, 1.2, edge);
-                    self.painter.disc(q, size as f32, 1.3, paint);
-                    for _ in 0..2 {
-                        let b = ang + 0.05 * r.signed();
-                        let rr = 1.03 + 0.02 * r.signed();
-                        let lobe = px([rr * b.cos(), rr * b.sin()]);
-                        self.painter.disc(lobe, (size * 0.55) as f32, 1.3, paint);
-                    }
-                    let out = 1.03 + 0.07 + 0.03 * r.unit();
-                    let b = ang + 0.04 * r.signed();
-                    self.painter.disc(
-                        px([out * b.cos(), out * b.sin()]),
-                        (size * 0.3) as f32,
-                        1.3,
-                        paint,
-                    );
-                } else {
-                    let grey = [0.4, 0.4, 0.42, 0.9];
-                    let top = px(at);
-                    let len = (0.07 + 0.03 * r.unit()) * scale;
-                    let foot = [top[0], top[1] + len as f32];
-                    self.painter
-                        .line(top, foot, (0.01 * scale) as f32, 1.2, grey);
-                    self.painter.disc(foot, (0.016 * scale) as f32, 1.2, grey);
-                }
+                let j = placed[d];
+                placed[d] += 1;
+                self.draw_score(px, scale, &n, col, c, j);
             }
+        }
+    }
+
+    /// A drop of the round falling onto its dent `n`, `ahead` seconds before it lands.
+    fn draw_drop(
+        &mut self,
+        px: &dyn Fn([f64; 2]) -> [f32; 2],
+        scale: f64,
+        n: &pan::Note,
+        col: [f32; 3],
+        ahead: f64,
+    ) {
+        // falling: seen from above, a fat drop of wet enamel coming down out of the light onto its
+        // dent, a wet streak behind it; under it the dent darkens as its shadow gathers, and in the
+        // last moment the dent takes a wet ring of the drop's colour: there, now
+        let u = (ahead / FALL).clamp(0.0, 1.0);
+        let near = (1.0 - u) as f32;
+        let sh = (n.wide * 0.45).max(0.07) * (1.0 + 0.8 * u) * scale;
+        self.painter.disc(
+            px(n.at),
+            sh as f32,
+            (sh * 0.5) as f32,
+            [0.03, 0.02, 0.02, 0.25 + 0.4 * near],
+        );
+        if u < 0.35 {
+            let k = (1.0 - u / 0.35) as f32;
+            self.painter.disc(
+                px(n.at),
+                ((n.wide * 0.62).max(0.08) * scale) as f32,
+                ((n.wide * 0.1).max(0.014) * scale) as f32,
+                [col[0], col[1], col[2], 0.55 * k],
+            );
+        }
+        let lift = 1.8 * u * u;
+        let at = [n.at[0] + 0.15 * lift, n.at[1] - lift];
+        let trail = [at[0] + 0.05 * (0.15 + u), at[1] - 0.12 * (0.15 + u)];
+        // one size for every dent's drop (an inner dent's is no smaller), swelling as it nears
+        let drop = (0.045 + 0.012 * near as f64) * scale;
+        let fa = 0.75 + 0.25 * near;
+        let ink = [col[0] * 0.35, col[1] * 0.35, col[2] * 0.35, fa];
+        self.painter.line(
+            px(trail),
+            px(at),
+            (drop * 0.9) as f32,
+            (drop * 0.5) as f32,
+            [col[0], col[1], col[2], 0.35 * fa],
+        );
+        self.painter.disc(px(at), (drop * 1.15) as f32, 1.5, ink);
+        self.painter
+            .disc(px(at), drop as f32, 1.5, [col[0], col[1], col[2], fa]);
+        // the bulb's glint on the wet drop
+        let g = [at[0] - 0.015, at[1] - 0.015];
+        self.painter.disc(
+            px(g),
+            (drop * 0.28) as f32,
+            1.5,
+            [1.0, 0.98, 0.92, 0.7 * fa],
+        );
+    }
+
+    /// The score, painted on the rim beside the note's own dent, the `j`th of that dent: a daub of its colour
+    /// for a note struck, a grey drip running down the skirt for one let go by.
+    fn draw_score(
+        &mut self,
+        px: &dyn Fn([f64; 2]) -> [f32; 2],
+        scale: f64,
+        n: &pan::Note,
+        col: [f32; 3],
+        c: crate::music::Cue,
+        j: u32,
+    ) {
+        let side = if j % 2 == 0 { 1.0 } else { -1.0 };
+        let ang = n.at[1].atan2(n.at[0]) + side * 0.075 * f64::from(j.div_ceil(2));
+        let at = [1.03 * ang.cos(), 1.03 * ang.sin()];
+        let mut r = crate::coat::Rng(0x0DAB ^ (c.rim * 1e6) as u64);
+        r.unit();
+        if c.hit {
+            // one round daub, its edge lobed by hand, a fleck thrown over the rim beside it
+            let q = px(at);
+            let size = (0.03 + 0.006 * r.unit()) * scale;
+            let paint = [col[0], col[1], col[2], 0.95];
+            let edge = [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6, 0.95];
+            self.painter.disc(q, (size * 1.08) as f32, 1.2, edge);
+            self.painter.disc(q, size as f32, 1.3, paint);
+            for _ in 0..2 {
+                let b = ang + 0.05 * r.signed();
+                let rr = 1.03 + 0.02 * r.signed();
+                let lobe = px([rr * b.cos(), rr * b.sin()]);
+                self.painter.disc(lobe, (size * 0.55) as f32, 1.3, paint);
+            }
+            let out = 1.03 + 0.07 + 0.03 * r.unit();
+            let b = ang + 0.04 * r.signed();
+            self.painter.disc(
+                px([out * b.cos(), out * b.sin()]),
+                (size * 0.3) as f32,
+                1.3,
+                paint,
+            );
+        } else {
+            let grey = [0.4, 0.4, 0.42, 0.9];
+            let top = px(at);
+            let len = (0.07 + 0.03 * r.unit()) * scale;
+            // down the skirt, outward from the rim
+            let foot = [
+                top[0] + (len * ang.cos()) as f32,
+                top[1] + (len * ang.sin()) as f32,
+            ];
+            self.painter
+                .line(top, foot, (0.01 * scale) as f32, 1.2, grey);
+            self.painter.disc(foot, (0.016 * scale) as f32, 1.2, grey);
         }
     }
 

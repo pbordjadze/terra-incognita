@@ -242,6 +242,7 @@ impl Steelpan {
         });
         self.iron_struck = t;
         self.band.start_round(t);
+        self.coat.wipe(t);
         self.dealt.clear();
         self.dealt.resize(self.band.cues.len(), false);
         self.landing.clear();
