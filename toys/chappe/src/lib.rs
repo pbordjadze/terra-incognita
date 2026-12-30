@@ -144,6 +144,8 @@ impl Chappe {
         let light = self.world.light();
         let mist = self.world.mist(self.mine().saturating_sub(1));
         self.sound.tell(&self.cues, 0.35 + 0.35 * light, mist, rope);
+        // the night's air plays while the line rests, from the last signal read to the stationnaires' return
+        self.sound.night(crate::sky::resting(self.world.clock));
     }
 
     /// One step of the line: the reader's stationnaire if they have left it alone, then the line.

@@ -15,7 +15,7 @@ struct S {
   size: vec2<f32>, time: f32, ppp: f32,
   lf: vec4<f32>,      // the light in front (rgb), the mist's grey over all
   lb: vec4<f32>,      // the light behind (rgb), the lamps
-  lr: vec4<f32>,      // unused (rgb), the frame's left edge
+  lr: vec4<f32>,      // the stationnaire's way home (0 to 1), how much of him is out, his lantern, the frame's left edge
   sun: vec4<f32>,     // unused (xy), the frame's width, the cloth's scale
   mist: vec4<f32>,    // the gauze before each slot 1 to 4
   tally: vec4<f32>,   // dispatches whole today, the night's lamps, the turn of the hall (0 to 1), horizon
@@ -130,6 +130,52 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   return clamp(shape * (0.7 + 0.5 * strokes) * a, 0.0, 0.93);
 }
 
+// the stationnaire of the station before going down its hill at dusk with his lantern, and back up at dawn:
+// a cut piece in black before the cloth, his lantern's light on him and on the grass
+fn hill_at(x: f32, t: Tw) -> f32 {
+  let fw = u.sun.z;
+  let dx = (x - t.at.x) / (fw * 0.3);
+  return t.at.y + 9.5 * t.at.z - fw * 0.004 + fw * 0.12 * (dx * dx) / (1.0 + 0.5 * dx * dx);
+}
+fn walker(p: vec2<f32>, col_in: vec3<f32>) -> vec3<f32> {
+  let t = u.tw[1];
+  if (u.lr.y < 0.001 || t.at.w < 0.5) { return col_in; }
+  let fw = u.sun.z;
+  let s = t.at.z;
+  var col = col_in;
+  let along = u.lr.x;
+  let x = t.at.x + s * 0.9 + along * fw * 0.24;
+  // past the brow he goes down out of sight
+  let sink = smoothstep(0.86, 1.0, along) * 2.0 * s;
+  let bob = abs(sin(along * 22.0 * PI)) * 0.05 * s;
+  let feet = vec2(x, hill_at(x, t) + sink - bob);
+  let shown = 1.0 - smoothstep(-0.6, 0.6, p.y - hill_at(p.x, t) - 0.08 * s);
+  // his coat to the knee, his legs, his head under a round hat
+  let q = p - feet;
+  let stride = sin(along * 22.0 * PI) * 0.12 * s;
+  let coat = sd_box2(q - vec2(0.0, -1.05 * s), vec2(0.21 * s, 0.42 * s));
+  let leg_a = sd_box2(q - vec2(-0.08 * s + stride, -0.32 * s), vec2(0.06 * s, 0.32 * s));
+  let leg_b = sd_box2(q - vec2(0.08 * s - stride, -0.32 * s), vec2(0.06 * s, 0.32 * s));
+  let head = length(q - vec2(0.0, -1.6 * s)) - 0.12 * s;
+  let hat = sd_box2(q - vec2(0.0, -1.72 * s), vec2(0.2 * s, 0.03 * s));
+  let d = min(min(min(coat, leg_a), min(leg_b, head)), hat);
+  let fig = (1.0 - smoothstep(-0.7, 0.7, d)) * shown * min(u.lr.y * 3.0, 1.0);
+  let lamp_at = feet + vec2(0.34 * s + sin(u.time * 2.6) * 0.04 * s, -0.86 * s);
+  let warm = vec3(1.0, 0.7, 0.36);
+  let lit = u.lr.z * shown;
+  col = mix(col, u.lf.rgb * vec3(0.06) + warm * lit * 0.12, fig);
+  let r = length(p - lamp_at);
+  let core = 1.0 - smoothstep(0.09 * s, 0.09 * s + 1.0, r);
+  let halo = exp(-r / (0.7 * s));
+  let pool = exp(-length((p - vec2(lamp_at.x, feet.y)) * vec2(0.6, 2.2)) / (0.9 * s));
+  col += warm * lit * (core * 1.6 + halo * 0.45 + pool * 0.25);
+  return col;
+}
+fn sd_box2(q: vec2<f32>, h: vec2<f32>) -> f32 {
+  let d = abs(q) - h;
+  return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0);
+}
+
 @fragment fn fs_main(i: VO) -> @location(0) vec4<f32> {
   let p = i.uv * u.size;
   let fw = u.sun.z;
@@ -150,7 +196,9 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   let tf = f.rgb;
   var col = u.lf.rgb * reflect * tf * tf * (1.0 - 0.72 * f.a);
   // what comes through from behind: the back light, the lamps framed on the windows
-  let lamps = u.tally.y * b.a;
+  // the lamps' flames stir, each window its own
+  let flame = 0.84 + 0.16 * vnoise(vec2(u.time * 5.0, floor(p.x / (fw * 0.02)) * 3.7));
+  let lamps = u.tally.y * b.a * flame;
   var behind = u.lb.rgb + vec3(1.0, 0.72, 0.4) * lamps * 5.0;
   // a station's window lit from behind when a signal is finished there (in its reader's colour, or the
   // stationnaire's lamp), and that lamp lit again once a reader has left it
@@ -173,6 +221,7 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
     behind += warm * b.a * near * relit * 9.0;
   }
   col += behind * through * b.rgb * tf;
+  col = walker(p, col);
   // the moving pieces: the far stations first, then the beside, then the reader's own
   for (var k = 4; k >= 0; k--) {
     let t = u.tw[k];

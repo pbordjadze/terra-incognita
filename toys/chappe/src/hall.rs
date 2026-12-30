@@ -82,6 +82,7 @@ pub fn hall(k: &Look) -> Hall {
     let mut back = mix3([0.3, 0.32, 0.44], [0.95, 0.5, 0.3], (glow / 0.7).min(1.0));
     back = scale3(back, (1.0 - l) * 1.9 + glow);
     let lamps = (1.0 - l / 0.6).clamp(0.0, 1.0);
+    let (walk, out) = sky::lantern(w.clock);
     // a dispatch come whole: for as long as the line salutes, the skylight's screens drawn back a little and
     // a warm one let in (the light of a fine afternoon on the cloth); one come wrong: the skylight dims a moment
     let since = w.clock - w.arrived_at;
@@ -116,7 +117,7 @@ pub fn hall(k: &Look) -> Hall {
         ppp: k.ppp,
         lf: [front[0], front[1], front[2], mist * 0.5],
         lb: [back[0], back[1], back[2], 0.0],
-        lr: [0.0, 0.0, 0.0, at.x0],
+        lr: [walk, out, (1.0 - l) * out, at.x0],
         sun: [at.x0 + at.fw * 0.24, at.h * 0.15, at.fw, 0.5],
         mist: [gap(-1), gap(0), gap(-2), gap(1)],
         tally: [w.today as f32, lamps, k.turn, at.h * HORIZON],

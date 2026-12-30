@@ -67,6 +67,10 @@ mast's foot, so the picture shows both what the reader moves and what the line s
 on their mast, a ribbon on their manipulator, a lamp in their window) is ours; so are the bunting along the
 parapet, a flag for each dispatch brought whole in the day.
 The service signals (suspension in mist, error, repeat) are left out: mist and night simply stop the copying.
+The night is the line at rest, as it was ("astreints à une présence continue du lever au coucher du soleil"): once
+the light fails for reading, the stationnaire of the station before the reader's goes down his hill with a
+lantern and comes back up at sunrise, and the serinette plays a slow air in the night; the man, his lantern, his
+way home and the air are ours.
 
 ## The look: the Diorama (Louis Daguerre and Charles-Marie Bouton, Paris, 1822)
 
@@ -104,7 +108,7 @@ The service signals (suspension in mist, error, repeat) are left out: mist and n
 **As built.** The cloth is painted once for each view in a shader that follows the account: on the front, a pencil
 drawing, then transparent washes only (written as what they let through), pooling darker at their edges and
 settling in the weave, nothing white but the cloth; on the back, a coat of Clichy white lighter at the selvedges,
-the night modelled in grey by its opacity alone, then transparent glazes. Each frame the two faces are lit: the
+the night modelled in grey by its opacity alone (its stars left as pinpricks where the coat is thinnest, ours), then transparent glazes. Each frame the two faces are lit: the
 skylight in front through coloured screens (warm at midday, rose low, grey in mist), the back windows through red
 at dusk and blue at night, the light behind framed on the stations' windows (lit a moment when a station
 finishes a signal; a friend's in their colour for as long as they keep it, the stationnaire's own lamp lit again
@@ -131,7 +135,7 @@ touch sharp with a chiff of breath. Each signal finished is two notes (each wing
 three pipes lower), so a signal copied right sounds as it did at the station before. A friend's signals sound on a
 second, lower and breathier stop, which no source gives a serinette (ours). The machine's notches and iron bosses,
 the ropes, and the wind are ours too. The serinette is the eighteenth century's instrument; nothing in the sources
-says one was played at the Diorama.
+says one was played at the Diorama. The night's air is a tune of ours, on the lower stop, its pipes an octave down.
 
 ## The place
 

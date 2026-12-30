@@ -86,3 +86,29 @@ fn two_frame_rates_run_the_same_line() {
         wb.clock
     );
 }
+
+/// The stationnaire goes home only once the light has failed for reading, and is out most of the night
+/// and the dawn; the night's air plays all the while.
+#[test]
+fn the_lantern_goes_out_only_by_night() {
+    let mut out = 0;
+    for i in 0..600 {
+        let clock = 60.0 + i as f64 * 0.1;
+        let (along, lit) = crate::sky::lantern(clock);
+        assert!(
+            (0.0..=1.0).contains(&along) && (0.0..=1.0).contains(&lit),
+            "{clock}"
+        );
+        if lit > 0.0 {
+            out += 1;
+            let l = crate::sky::light(clock);
+            let dusk = clock.rem_euclid(crate::sky::DAY) > 30.0;
+            assert!(!dusk || l < crate::sky::READABLE, "out by day at {clock}");
+            assert!(
+                crate::sky::resting(clock) > 0.4,
+                "out while the line works at {clock}"
+            );
+        }
+    }
+    assert!(out > 200, "{out}");
+}

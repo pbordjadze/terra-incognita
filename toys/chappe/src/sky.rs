@@ -38,6 +38,49 @@ pub fn light(clock: f64) -> f32 {
     smooth(x as f32)
 }
 
+/// When the line rests (seconds into the line's day; past `DAY`, into the next morning): the last signal
+/// read at dusk, the stationnaire of the station before the reader's goes home down his hill, and comes
+/// back up to it at sunrise, for the service ran only "du lever au coucher du soleil".
+const REST_FROM: f64 = 44.0;
+const OUT: f64 = 46.0;
+const HOME: f64 = 56.0;
+const BACK: f64 = 57.0;
+const IN: f64 = 70.0;
+const REST_TO: f64 = 71.0;
+
+/// The line's day, run on past its midnight into the next morning (where the night's rest ends).
+fn rest_time(clock: f64) -> f64 {
+    let (_, t) = day_of(clock);
+    if t < REST_TO - DAY {
+        t + DAY
+    } else {
+        t
+    }
+}
+
+/// How far into the line's night rest it is (0 working, 1 resting), easing in and out over two seconds.
+pub fn resting(clock: f64) -> f32 {
+    let t = rest_time(clock);
+    let a = ((t - REST_FROM) / 2.0).clamp(0.0, 1.0);
+    let b = ((REST_TO - t) / 2.0).clamp(0.0, 1.0);
+    a.min(b) as f32
+}
+
+/// The stationnaire's way: how far along it he is (0 at his station's door, 1 gone below the brow), and
+/// how much of him is out (0 when he is not); his lantern is lit by whatever night is left.
+pub fn lantern(clock: f64) -> (f32, f32) {
+    let t = rest_time(clock);
+    let (along, since, until) = if (OUT..HOME).contains(&t) {
+        ((t - OUT) / (HOME - OUT), t - OUT, HOME - t)
+    } else if (BACK..IN).contains(&t) {
+        (1.0 - (t - BACK) / (IN - BACK), t - BACK, IN - t)
+    } else {
+        return (0.0, 0.0);
+    };
+    let out = (since / 0.6).min(until / 0.6).min(1.0);
+    (along as f32, out as f32)
+}
+
 /// Seconds of working light left today (0 once dusk has come).
 pub fn left_today(clock: f64) -> f64 {
     let (_, t) = day_of(clock);

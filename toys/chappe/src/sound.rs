@@ -9,7 +9,9 @@
 //! - a dispatch arrived whole: the serinette plays it through, every signal, and a cadence; one that came
 //!   wrong plays with its wrong notes sour and falls away;
 //! - a friend coming up is three notes rising on their stop; leaving, three falling;
-//! - the wind, duller in mist, quieter at night.
+//! - the wind, duller in mist, quieter at night;
+//! - at night, when the line rests, the serinette turned slowly in a lit window: a quiet air of ours, on its
+//!   lower stop, over and over until dawn.
 //!
 //! Drawn, not recorded: a pipe is a sine with a little of its octave and a chiff of breath at its start.
 
@@ -52,6 +54,8 @@ pub struct Ears {
     pub wind: f32,
     pub mist: f32,
     pub rope: f32,
+    /// How far into the night it is (0 day, 1 full night).
+    pub night: f32,
 }
 
 #[derive(Clone)]
@@ -65,6 +69,7 @@ impl Default for Sound {
             wind: 0.5,
             mist: 0.0,
             rope: 0.0,
+            night: 0.0,
         })))
     }
 }
@@ -85,6 +90,17 @@ impl Sound {
         }
     }
 
+    /// How far into the night it is (0 day, 1 full night), for the night's air.
+    pub fn night(&self, n: f32) {
+        if let Ok(mut e) = self.0.lock() {
+            e.night = if n.is_finite() {
+                n.clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+        }
+    }
+
     pub fn synth(&self) -> Box<dyn Synth> {
         let _ = sine(0.25);
         Box::new(Organ::new(self.0.clone()))
@@ -96,6 +112,75 @@ pub fn notes(sig: crate::sig::Sig) -> [f32; 2] {
     let from = if sig.reg == crate::sig::V { 0 } else { 3 };
     let d = |p: u8| PIPES_HZ[from + (p.clamp(1, 7) - 1) as usize];
     [d(sig.l), d(sig.r)]
+}
+
+/// The night's air: (pipe, beats); a pipe past the rank is a rest.
+const AIR: [(usize, f32); 25] = [
+    (2, 1.0),
+    (4, 1.0),
+    (5, 1.0),
+    (4, 1.0),
+    (2, 1.0),
+    (1, 0.5),
+    (0, 0.5),
+    (1, 2.0),
+    (2, 1.0),
+    (4, 1.0),
+    (7, 1.0),
+    (6, 0.5),
+    (5, 0.5),
+    (4, 1.0),
+    (5, 1.0),
+    (4, 2.0),
+    (2, 1.0),
+    (1, 1.0),
+    (0, 1.0),
+    (1, 1.0),
+    (2, 1.0),
+    (1, 1.0),
+    (0, 3.0),
+    (99, 2.0),
+    (99, 1.0),
+];
+/// The night air's beat (s): the crank turned slowly.
+const AIR_BEAT: f32 = 0.62;
+/// How loud the night's air is at full night (the day's signals play near 1).
+const AIR_AMP: f32 = 0.06;
+
+/// The serinette in the window at night, one pipe at a time, legato.
+#[derive(Clone, Copy, Default)]
+struct Air {
+    i: usize,
+    t: f32,
+    phase: f32,
+    level: f32,
+    chiff: Svf,
+}
+
+impl Air {
+    fn tick(&mut self, night: f32, breath: f32, dt: f32, sr: f32) -> f32 {
+        // the air fades in as the night comes and out at dawn, always from where it was
+        self.level += (night - self.level) * (dt * 0.5).min(1.0);
+        if self.level < 0.002 {
+            return 0.0;
+        }
+        let (pipe, beats) = AIR[self.i % AIR.len()];
+        let len = beats * AIR_BEAT;
+        self.t += dt;
+        if self.t >= len {
+            self.t -= len;
+            self.i = (self.i + 1) % AIR.len();
+        }
+        let Some(f) = PIPES_HZ.get(pipe).map(|f| f * 0.5) else {
+            return 0.0;
+        };
+        let env =
+            (self.t / 0.05).min(1.0) * (1.0 - ((self.t - (len - 0.12)) / 0.12).clamp(0.0, 1.0));
+        self.phase = (self.phase + f * dt).fract();
+        let tone = sine(self.phase) + 0.1 * sine(self.phase * 2.0);
+        let chiff = self.chiff.tick(breath, f * 2.0, 0.3, sr).band * (-self.t / 0.04).exp() * 0.6;
+        (tone * 0.8 + chiff + breath * 0.03) * env * self.level * AIR_AMP
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -140,6 +225,8 @@ struct Organ {
     rope: f32,
     rope_f: Svf,
     rope_ph: f32,
+    night: f32,
+    air: Air,
 }
 
 impl Organ {
@@ -160,6 +247,8 @@ impl Organ {
             rope: 0.0,
             rope_f: Svf::default(),
             rope_ph: 0.0,
+            night: 0.0,
+            air: Air::default(),
         }
     }
 
@@ -178,6 +267,7 @@ impl Organ {
         self.wind = e.wind.clamp(0.0, 1.0);
         self.mist = e.mist.clamp(0.0, 1.0);
         self.rope = e.rope.clamp(0.0, 1.0);
+        self.night = e.night;
     }
 
     fn start(&mut self, c: Cue) {
@@ -300,8 +390,8 @@ impl Organ {
         let lvl = self
             .wind_l
             .low(self.wind * (0.4 + 0.6 * self.gust), 2.0, sr);
-        // kept low under the pipes (about 9 dB under the first cut, the whole raised after): a bed, not the voice
-        s * lvl * 0.21
+        // kept low under the pipes (about 10 dB under the first cut, the whole raised after): a bed, not the voice
+        s * lvl * 0.187
     }
 
     fn rope(&mut self, dt: f32, sr: f32) -> f32 {
@@ -346,8 +436,10 @@ impl Synth for Organ {
             }
             let w = self.wind(dt, sr);
             let rope = self.rope(dt, sr);
-            l += w * 0.9 + rope;
-            r += w * 1.05 + rope;
+            let breath = self.noise.white();
+            let air = self.air.tick(self.night, breath, dt, sr);
+            l += w * 0.9 + rope + air * 0.9;
+            r += w * 1.05 + rope + air * 1.1;
             put(frame, soft(l * 1.3), soft(r * 1.3));
         }
     }

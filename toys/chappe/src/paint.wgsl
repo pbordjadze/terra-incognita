@@ -123,7 +123,7 @@ fn station(p: vec2<f32>, s: vec4<f32>) -> vec3<f32> {
 
 fn me_mast(p: vec2<f32>) -> f32 {
   let me = u.slots[0];
-  return sd_box(p, vec2(me.x, (me.y + u.screen.y) * 0.5), vec2(0.12 * me.z, (u.screen.y - me.y) * 0.5 + 2.0));
+  return sd_box(p, vec2(me.x, (me.y + u.screen.y) * 0.5), vec2(max(0.065 * me.z, 0.6 * px()), (u.screen.y - me.y) * 0.5 + 2.0));
 }
 fn parapet_top(x: f32) -> f32 {
   let fw = u.frame.y;
@@ -402,6 +402,16 @@ fn back(p: vec2<f32>) -> Face {
     let bars = smoothstep(0.5, 0.58, n) * smoothstep(0.06, 0.25, q.y) * (1.0 - smoothstep(0.9, 1.1, q.y));
     let rim = smoothstep(0.47, 0.52, n) * (1.0 - smoothstep(0.52, 0.56, n));
     grey = grey + 0.38 * bars - 0.3 * rim * halo;
+    // the stars: the coat pricked through where the night is clear, so the light behind comes through as
+    // points; none in the moon's halo or under the night's clouds
+    let cell = floor(p / (fw * 0.032));
+    if (h21(cell + vec2(u.seed, 7.0)) > 0.58 && p.y < u.horizon * 0.82 && md > fw * 0.07) {
+      let j = vec2(h21(cell + 3.1), h21(cell + 9.7));
+      let at = (cell + 0.2 + 0.6 * j) * fw * 0.032;
+      let rad = max(0.9 * px(), fw * (0.0014 + 0.0022 * h21(cell + 5.3)));
+      let star = 1.0 - smoothstep(rad * 0.45, rad, length(p - at));
+      grey = mix(grey, 0.05, star * (1.0 - bars));
+    }
     if (md < 0.0) { grey = 0.03; }
   } else if (hit.id == FAR) {
     grey = 0.78;
