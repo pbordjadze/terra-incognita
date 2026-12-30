@@ -84,7 +84,7 @@ batik cut-outs from Nairobi, Kentridge's charcoal). So the look is southern Afri
   own; the camera's rig moves a notch by hand each frame and never quite the same notch; each frame its own
   exposure under the lamps. Each phone's rig follows its own player: a hunter's at a hunter's height, the
   bird's raised into the canopy with the bird; each player's figure wears a bright clay of their own (a
-  hunter's sash and bead, the bird's bead collar and streamer), the same on every phone.
+  hunter's sash and bead, the bird's bead collar and leg ring), the same on every phone.
 - The wax is laid out for the bird on a leaf on a cut stub, as the hunters leave it; the bites, the clay
   squash as it pecks and lands, and the leaves knocked loose are ours.
 - Ours: every colour (no colour frames of *Bimbo's Books* could be fetched; the palette is plasticine's

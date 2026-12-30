@@ -253,7 +253,7 @@ pub fn build(out: &mut Pieces, play: &Play, v: &View, frame: u32, still: bool) {
     nest::smoke(&mut pen, &look);
     if let Some(th) = play.thread {
         let age = play.t - th.t;
-        if age < 6.0 {
+        if age < crate::marks::THREAD {
             crate::marks::thread(&mut pen, th.at, age, th.seat);
         }
     }
@@ -397,6 +397,16 @@ pub fn voice(play: &Play, sound: &Sound, v: &View, cam: &Cam) {
         .filter(|f| f.hunter.is_some_and(|h| h.walking()))
         .count() as f32;
     ears.steps.set(walking);
+    // the feast: a few smoked bees still about the opened nest, and the bird at the wax
+    if w.phase == Phase::Feast {
+        ears.bees.set((0.3 * (1.0 - 0.4 * near)) as f32);
+        let (b, _) = play.bird();
+        let eating = w.clock - w.since > 1.4 && !b.flying(w.clock);
+        ears.feast.set(if eating { 1.0 } else { 0.0 });
+        ears.feast_pan.set(pan_of(b.pos(w.clock).0[0]));
+    } else {
+        ears.feast.set(0.0);
+    }
     let u = w.hour() / DAY;
     ears.dusk.set(smooth((u - 0.9) / 0.05) as f32);
     ears.night.set(night(w) as f32);

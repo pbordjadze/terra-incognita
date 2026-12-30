@@ -3,7 +3,7 @@
 //! the hum with the lips closed), each hunter a little higher or lower than the next, so a friend's call is
 //! known as theirs; the honeyguide's dry chatter of "tya" notes; the bees' hum, rising when they boil out
 //! and sinking under the smoke; the axe in green wood; the bundle's crackle; the cicadas of the miombo by
-//! day and the crickets at dusk.
+//! day and the crickets at dusk; at the feast, the bird at the wax (`waxsound.rs`) over a few smoked bees.
 //!
 //! Over them, the turns of the hunt are played as a 1980s television studio scored its clay series: on
 //! six-operator FM (`toy_kit::voice::fm`, the DX7's manner, 1983), a struck patch like a marimba, through
@@ -47,6 +47,9 @@ pub struct Ears {
     pub steps: Ear,
     pub dusk: Ear,
     pub night: Ear,
+    /// how hard the bird is at the wax (0..1), and where it is
+    pub feast: Ear,
+    pub feast_pan: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -284,7 +287,9 @@ struct Woods {
     bee_lp: OnePole,
     bee_level: f32,
     cicada: Svf,
+    cicada2: Svf,
     cicada_t: f32,
+    wax: crate::waxsound::Wax,
     crickets: f32,
     crackle: Svf,
     steps: Svf,
@@ -309,7 +314,9 @@ impl Woods {
             bee_lp: OnePole::default(),
             bee_level: 0.0,
             cicada: Svf::default(),
+            cicada2: Svf::default(),
             cicada_t: 0.0,
+            wax: crate::waxsound::Wax::default(),
             crickets: 0.0,
             crackle: Svf::default(),
             steps: Svf::default(),
@@ -446,9 +453,14 @@ impl Woods {
         self.cicada_t += dt;
         // the cicadas swell and ebb but never all stop at once: a second chorus fills the first one's ebb
         let swell = 0.55 + 0.45 * (TAU * self.cicada_t / 7.0).sin();
+        let swell2 = 0.55 - 0.45 * (TAU * self.cicada_t / 7.0).sin();
         let pulse = 0.5 + 0.5 * (TAU * 95.0 * self.cicada_t).sin();
+        let pulse2 = 0.5 + 0.5 * (TAU * 81.0 * self.cicada_t).sin();
         let n = self.noise.white();
-        let cic = self.cicada.tick(n, 5200.0, 8.0, sr).band * pulse * swell * 0.05 * (1.0 - night);
+        let n2 = self.noise.white();
+        let first = self.cicada.tick(n, 5200.0, 8.0, sr).band * pulse * swell;
+        let second = self.cicada2.tick(n2, 4300.0, 8.0, sr).band * pulse2 * swell2 * 0.8;
+        let cic = (first + second) * 0.09 * (1.0 - night);
         self.crickets = (self.crickets + 4400.0 * dt).fract();
         let chirp = ((TAU * 3.3 * self.cicada_t).sin() > 0.6) as u8 as f32;
         let crick = (TAU * self.crickets).sin() * chirp * 0.02 * dusk.max(night);
@@ -549,6 +561,13 @@ impl Synth for Woods {
                     r += s * b;
                 }
             }
+            let wax = self
+                .wax
+                .tick(self.ears.feast.get(), self.sr, &mut self.noise)
+                * 0.6;
+            let (a, b) = pan(self.ears.feast_pan.get().clamp(-1.0, 1.0));
+            l += wax * a;
+            r += wax * b;
             let m = self.bars(dt) * 0.5;
             let (wl, wr) = self.woods();
             let dry_l = l + m + wl;

@@ -3,7 +3,7 @@
 //! piece (closed, or round for the call); a shirt and cap of each hunter's own colours, dots and rings of
 //! one clay pressed into another (the same on every phone); an axe of grooved clay. The bird is smoothed
 //! brown and white clay, its bill pink, the white in its tail flashing when it fans. A friend's bird wears
-//! their colour, a collar and a streamer. What they do leaves a mark where they did it: a call rolls out
+//! their colour, a bead collar and a leg ring. What they do leaves a mark where they did it: a call rolls out
 //! of his mouth as a strand of clay in his colour; the bird's chatter flies off as pellets.
 
 use crate::hunt::{Bird, Hunter, WALK};
@@ -638,12 +638,8 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
         }
     }
     if let Some(seat) = p.seat {
-        let leg = if flying {
-            tf(0.0, -0.08)
-        } else {
-            [at[0], at[1] - 0.14]
-        };
-        crate::marks::bird(pen, &tf, rot, f, leg, seat, p.t);
+        let leg = (!flying).then_some([at[0] + f * 0.012, at[1] - 0.13]);
+        crate::marks::bird(pen, &tf, rot, leg, seat);
     }
     if p.t - p.anim.chat_t < 0.5 {
         flecks(pen, bill, f, p.t - p.anim.chat_t);

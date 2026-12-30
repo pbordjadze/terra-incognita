@@ -1,6 +1,6 @@
 //! Each player's own mark, the same on every phone: a bright clay colour for each seat, worn by that
-//! seat's figure (a hunter's sash and bead, the bird's bead collar and streamer) and left in what they do
-//! (a call's strand, the peg where a hunter was sent, the streamer that falls when a friend's bird goes).
+//! seat's figure (a hunter's sash and bead, the bird's bead collar and leg ring) and left in what they do
+//! (a call's strand, the peg where a hunter was sent, the beads that fall when a friend's bird goes).
 //! The colour is the player's for as long as they play: a friend who leaves and hunts on alone keeps it.
 
 use crate::hunt::Hunter;
@@ -80,26 +80,25 @@ pub fn hunter(pen: &mut Pen, x: f64, f: f64, bob: f64, seat: u8, a: f32) {
     bead(pen, at, 0.075, seat, a, 0);
 }
 
-/// A friend's bird: a collar of three beads of their clay and a streamer at its leg ending in a fourth.
+/// A friend's bird: a collar of four beads of their clay on a pale band at its throat, and, perched, a ring
+/// of their clay round its leg, as a ringer bands a bird: worn on the bird, nothing hanging from it.
 pub fn bird(
     pen: &mut Pen,
     tf: &dyn Fn(f64, f64) -> [f64; 2],
     rot: f64,
-    f: f64,
-    leg: [f64; 2],
+    leg: Option<[f64; 2]>,
     seat: u8,
-    t: f64,
 ) {
-    let sway = 0.05 * (t * 2.3).sin();
     let col = seat_colour(seat);
-    let mid = [leg[0] - f * 0.05 + sway, leg[1] - 0.17];
-    let end = [mid[0] - f * 0.06 - sway, mid[1] - 0.17];
-    pen.rod(leg, mid, 0.032, Mat::Rolled, 95, col);
-    pen.rod(mid, end, 0.028, Mat::Rolled, 96, col);
-    bead(pen, end, 0.045, seat, 1.0, 1);
+    if let Some(leg) = leg {
+        let lo = [leg[0], leg[1] - 0.025];
+        let hi = [leg[0], leg[1] + 0.025];
+        pen.rod(lo, hi, 0.034, Mat::Rolled, 95, PALE);
+        pen.rod(lo, hi, 0.026, Mat::Rolled, 96, col);
+    }
     pen.put(
-        tf(0.12, 0.03),
-        [0.035, 0.085],
+        tf(0.125, 0.03),
+        [0.04, 0.095],
         rot,
         Shape::Ellipse,
         Mat::Rolled,
@@ -107,7 +106,7 @@ pub fn bird(
         PALE,
         [0.0; 4],
     );
-    for (i, (lx, ly)) in [(0.135, 0.085), (0.12, 0.03), (0.125, -0.03)]
+    for (i, (lx, ly)) in [(0.14, 0.09), (0.13, 0.045), (0.125, 0.0), (0.13, -0.045)]
         .into_iter()
         .enumerate()
     {
@@ -142,44 +141,44 @@ pub fn call_mark(pen: &mut Pen, h: &Hunter, anim: &Anim, seat: u8, face: f64, t:
     }
 }
 
-/// A friend's bird has gone: its collar and streamer, their clay, fall from where it was and come to rest
-/// on the floor, the beads bouncing once.
+/// A friend's bird has gone: its collar's beads and leg ring, their clay, fall from where it was, bounce
+/// once on the floor, roll away downhill and sink into the leaf litter, gone by `THREAD` seconds.
 pub fn thread(pen: &mut Pen, at: [f64; 2], age: f64, seat: u8) {
-    let col = seat_colour(seat);
-    let fall = (age * age * 3.0).min(at[1].max(0.0));
-    let y = at[1] - fall;
-    let landed = fall >= at[1].max(0.0) - 1e-6;
-    let sway = if landed {
-        0.0
-    } else {
-        0.25 * (age * 4.0).sin()
-    };
-    let top = [at[0] + sway, y.max(0.05) + 0.02];
-    let low = [at[0] - sway * 0.5 + 0.35, (y - 0.5).max(0.03)];
-    let mid = [
-        0.5 * (top[0] + low[0]) - 0.1,
-        0.5 * (top[1] + low[1]) + 0.05,
-    ];
-    pen.rod(top, mid, 0.065, Mat::Rolled, 120, col);
-    pen.rod(mid, low, 0.06, Mat::Rolled, 121, col);
-    for i in 0..3u32 {
+    let h = at[1].max(0.0);
+    for i in 0..5u32 {
         let fi = i as f64;
-        let t = (age - 0.1 * fi).max(0.0);
-        let drop = (t * t * 3.4).min(at[1].max(0.0));
-        // a bounce as each bead meets the floor
-        let since = t - (at[1].max(0.0) / 3.4).sqrt();
+        let t = (age - 0.08 * fi).max(0.0);
+        let drop = (t * t * 3.4).min(h);
+        // a bounce as each bead meets the floor, then it rolls off, slowing
+        let since = t - (h / 3.4).sqrt();
         let hop = if (0.0..0.4).contains(&since) {
             0.3 * (since / 0.4 * std::f64::consts::PI).sin()
         } else {
             0.0
         };
+        let roll = if since > 0.0 {
+            let dir = if i % 2 == 0 { 1.0 } else { -1.0 };
+            dir * (0.5 + 0.2 * fi) * (1.0 - (-since / 0.8).exp())
+        } else {
+            0.0
+        };
+        // it sinks into the litter over its last second and a half
+        let sink = ((age - (THREAD - 1.5)) / 1.5).clamp(0.0, 1.0);
+        if sink >= 1.0 {
+            continue;
+        }
+        let a = (1.0 - sink * sink) as f32;
+        let r = if i == 4 { 0.06 } else { 0.07 } * (1.0 - 0.6 * sink);
         let p = [
-            at[0] - 0.25 + 0.22 * fi,
-            (at[1] - drop).max(0.0) + 0.07 + hop,
+            at[0] - 0.3 + 0.15 * fi + roll,
+            (at[1] - drop).max(0.0) + r + hop,
         ];
-        bead(pen, p, 0.07, seat, 1.0, 5 + i);
+        bead(pen, p, r, seat, a, 5 + i);
     }
 }
+
+/// How long a gone bird's beads are seen (s).
+pub const THREAD: f64 = 3.6;
 
 /// Where a hunter was sent: a peg of his colour pushed into the ground there, rising and sinking back in a
 /// second (the same on every phone: it marks where his figure walks to).

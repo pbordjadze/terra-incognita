@@ -133,7 +133,7 @@ pub enum Ev {
     Dawn,
 }
 
-/// A friend's bird that has gone: its coloured thread falls from where it was.
+/// A friend's bird that has gone: its coloured beads fall from where it was and roll away.
 #[derive(Clone, Copy, Debug)]
 pub struct Thread {
     pub t: f64,
@@ -473,7 +473,7 @@ impl Play {
         }
     }
 
-    /// A friend has gone: a hunter walks back the way they came; a bird's thread falls and the reserve's
+    /// A friend has gone: a hunter walks back the way they came; a bird's beads fall and the reserve's
     /// own bird flies on from where it was.
     fn gone(&mut self, seat: u8) {
         let t = self.t;

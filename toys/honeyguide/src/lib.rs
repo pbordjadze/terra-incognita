@@ -24,6 +24,7 @@ pub mod scene;
 pub mod sound;
 mod stage;
 pub mod view;
+mod waxsound;
 
 use pieces::{Lamp, PiecePass, Pieces};
 use play::Play;
