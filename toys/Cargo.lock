@@ -414,6 +414,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "dragonboats"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "elkmont"
 version = "0.1.0"
 dependencies = [
@@ -1754,6 +1766,7 @@ dependencies = [
  "catatumbo",
  "crickets",
  "delta",
+ "dragonboats",
  "elkmont",
  "fakarava",
  "floods",
@@ -1802,6 +1815,7 @@ dependencies = [
  "victoria",
  "waterbears",
  "wave",
+ "weaverants",
  "wgpu",
 ]
 
@@ -2097,6 +2111,18 @@ dependencies = [
  "log",
  "once_cell",
  "pkg-config",
+]
+
+[[package]]
+name = "weaverants"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]

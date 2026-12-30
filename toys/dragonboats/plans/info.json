@@ -1,0 +1,42 @@
+{
+ "_": "The demo (toy-kit info.rs): its ghost finger taps the drum in time; a tap closes it.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 9,
+ "fps": 20,
+ "events": [
+  {
+   "t": 5.0,
+   "show": "demo"
+  },
+  {
+   "t": 8.2,
+   "tap": [
+    195,
+    120
+   ],
+   "inert": true
+  }
+ ],
+ "shots": [
+  {
+   "t": 4.9,
+   "name": "mark"
+  },
+  {
+   "t": 6.0,
+   "name": "ghost"
+  },
+  {
+   "t": 7.5,
+   "name": "taps"
+  },
+  {
+   "t": 8.7,
+   "name": "closed"
+  }
+ ]
+}

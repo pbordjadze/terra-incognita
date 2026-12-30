@@ -714,5 +714,25 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 4,
             open: rooms::open::<crickets::Crickets>,
         },
+        Door {
+            id: "dragonboats",
+            name: "Dragon Boats",
+            place: "Miluo River, Hunan",
+            line: "Drum as one, and the boat runs.",
+            at: [dragonboats::PLACE.0, dragonboats::PLACE.1],
+            tint: [0.90, 0.36, 0.26],
+            degree: 5,
+            open: rooms::open::<dragonboats::Dragonboats>,
+        },
+        Door {
+            id: "weaverants",
+            name: "Weaver Ants",
+            place: "Daintree, Queensland",
+            line: "Pull the leaves together. The larvae sew.",
+            at: [weaverants::PLACE.0, weaverants::PLACE.1],
+            tint: [0.94, 0.62, 0.20],
+            degree: 1,
+            open: rooms::open::<weaverants::WeaverAnts>,
+        },
     ]
 }

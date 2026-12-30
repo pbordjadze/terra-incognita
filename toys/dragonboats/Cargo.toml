@@ -1,0 +1,25 @@
+[package]
+name = "dragonboats"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Dragon Boats (a working title): two crews racing on the Miluo River at Duanwu, paddling to the drum, played round one big screen with everyone's phone a paddle. Cut in hide and lit through a gauze screen as the Beijing shadow figures Berthold Laufer bought for New York's natural history museum were (1901)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "dragonboats-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
