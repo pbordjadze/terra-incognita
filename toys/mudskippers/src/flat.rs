@@ -196,6 +196,12 @@ impl Default for Flat {
     }
 }
 
+/// A smoothstep from 0 to 1 over x in 0..1.
+fn smooth(x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 /// The side of the wall each seat's fish is on: -1 for seat 0 (s below the wall), +1 for seat 1.
 pub fn side(i: usize) -> f64 {
     if i == 0 {
@@ -246,9 +252,15 @@ impl Flat {
         let f = &self.fish[i];
         let home = side(i) * BURROW;
         let sit = (self.wall + side(i) * BEHIND).clamp(-SIT_MAX, SIT_MAX);
-        // shoved back by the higher leap: thrown toward his own edge, and brought back
-        let shove = 0.5 * f.cowed * (1.0 - f.cowed).max(0.0).sqrt();
-        let sit = (sit + side(i) * shove).clamp(-SIT_MAX - 0.08, SIT_MAX + 0.08);
+        // shoved back by the higher leap: thrown at once toward his own edge, well clear of the wall, and
+        // brought back
+        let shove = if f.cowed > 0.0 {
+            let u = 1.0 - f.cowed;
+            0.28 * smooth(u / 0.12) * (1.0 - smooth((u - 0.45) / 0.55))
+        } else {
+            0.0
+        };
+        let sit = (sit + side(i) * shove).clamp(-SIT_MAX - 0.14, SIT_MAX + 0.14);
         // (down the burrow, he is at it)
         sit + (home - sit) * f.down - side(i) * f.forward()
     }

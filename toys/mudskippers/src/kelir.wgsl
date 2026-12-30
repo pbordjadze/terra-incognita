@@ -132,8 +132,13 @@ fn fish_shape(q0: vec2<f32>, coil: f32, fin: f32, gape: f32, bend: f32, walk: f3
   return max(d, -h);
 }
 
-// Fish `i`'s shadow: 0..1.
-fn fish(px: vec2<f32>, i: i32) -> f32 {
+// The stand-off just decided (1 the instant, easing off), and whether fish `i` lost it.
+fn standoff() -> f32 { return clamp(u.v[16].w, 0.0, 1.0); }
+fn lost(i: i32) -> f32 { return select(1.0, 0.0, i32(u.v[17].z) == i); }
+
+// Fish `i`'s shadow (0..1), and a margin just round it: the stand-off's winner stands clear of what is
+// behind him, so his figure reads whole on top of the lower one's.
+fn fish(px: vec2<f32>, i: i32) -> vec2<f32> {
   let a = u.v[6 + 2 * i];
   let b = u.v[7 + 2 * i];
   let z = a.z;
@@ -142,16 +147,19 @@ fn fish(px: vec2<f32>, i: i32) -> f32 {
   // smaller as he goes down his burrow
   let len = 0.4 * (1.0 - 0.75 * b.w);
   // his own frame: facing the wall, away from his own edge; knocked askew when he is shoved back
-  let q = rot(vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len, 0.55 * sin(3.1416 * b.z));
+  // (knocked askew at once, and righting himself as he is brought back)
+  let q = rot(vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len, 0.7 * smoothstep(0.0, 0.4, b.z));
   // pressed to the cloth by the dalang (the stand-off's winner, the match's), his edge comes sharp
   let press = clamp(u.v[15][2 + i], 0.0, 1.0);
   let pen = penumbra(z) * (1.0 - 0.85 * press) / len;
   // (outside his reach, nothing to work out)
-  if (length(q) > 1.1) { return 0.0; }
+  if (length(q) > 1.3) { return vec2<f32>(0.0); }
   let walk = u.v[0].z * 3.0 + f32(i) * 1.7;
   let bend = select(1.0, -1.0, i == 1) * u.v[17].y;
   let d = fish_shape(q, a.w, b.x, b.y, bend, walk, pen, 1.0);
-  return cover(d, pen) * (1.0 - 0.85 * smoothstep(0.75, 1.0, b.w));
+  let keep = 1.0 - 0.85 * smoothstep(0.75, 1.0, b.w);
+  let margin = 0.035 / len;
+  return vec2<f32>(cover(d, pen), cover(d - margin, pen * 0.5 + 0.004 / len)) * keep;
 }
 
 // While he is up, his shadow on the mud where he left it: a plain piece pressed to the cloth, sharp, and
@@ -168,7 +176,9 @@ fn mud_shadow(px: vec2<f32>, i: i32) -> f32 {
   if (length(q) > 1.1) { return 0.0; }
   let pen = penumbra(0.0) / len;
   let d = fish_shape(q, 0.0, 0.35, 0.0, 0.0, 0.0, pen, 0.0);
-  return cover(d, pen) * 0.92 * smoothstep(0.015, 0.1, z);
+  // (the stand-off's loser is thrown clear: his piece on the mud goes faint, out of the winner's way)
+  let gone = 1.0 - 0.8 * standoff() * lost(i);
+  return cover(d, pen) * 0.92 * smoothstep(0.015, 0.1, z) * gone;
 }
 
 // Before a round, under each fish no one is holding yet: a ring of cut dashes pressed to the cloth that
@@ -251,14 +261,18 @@ fn rods(px: vec2<f32>) -> f32 {
     let b = u.v[7 + 2 * i];
     let g = u.v[13 + i];
     let side = select(1.0, -1.0, i == 0);
-    // the rod slants back from the cloth toward the hand, so its shadow softens toward the edge
+    // the rod slants back from the cloth toward the dalang's hand, below the cloth on the player's own
+    // side: its shadow runs a short way straight back from the fish and fades out before his hand, so it
+    // never reaches across into the other half
     let p = at_lift(px, 0.18);
     let foot = vec2<f32>(g.y, g.x + side * 0.05);
-    // (the hand off to his right, clear of the score behind his burrow)
-    let hand = vec2<f32>(g.y * 0.4 - side * 0.3, side * 1.3);
-    let d = sd_seg(p, foot, hand) - 0.006;
-    let keep = 1.0 - b.w;
-    c = max(c, cover(d, penumbra(0.3)) * 0.9 * keep);
+    let hand = foot + vec2<f32>(-side * 0.05, side * 0.42);
+    let pa = p - foot;
+    let ba = hand - foot;
+    let along = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    let d = length(pa - ba * along) - 0.006 * (1.0 - 0.5 * along);
+    let keep = (1.0 - b.w) * (1.0 - smoothstep(0.35, 1.0, along));
+    c = max(c, cover(d, mix(penumbra(0.0), penumbra(0.3), along)) * 0.9 * keep);
     // up to the lifted figure
     if (a.z > 0.02) {
       let m = to_screen(vec2<f32>(g.y, g.x), 0.0);
@@ -430,12 +444,19 @@ fn beringin(px: vec2<f32>) -> f32 {
   shade = max(shade, tide(px));
   shade = max(shade, marks(px));
   shade = max(shade, cues(px));
-  shade = max(shade, rods(px));
-  shade = max(shade, drops(px));
-  shade = max(shade, mud_shadow(px, 0));
-  shade = max(shade, mud_shadow(px, 1));
-  shade = max(shade, fish(px, 0));
-  shade = max(shade, fish(px, 1));
+  // the stand-off's winner on top: what is behind him (the lower fish, the rods, the pieces on the mud)
+  // stands back from his edge, and he alone is whole there
+  let f0 = fish(px, 0);
+  let f1 = fish(px, 1);
+  let w = i32(u.v[17].z);
+  let won = select(f0, f1, w == 1);
+  let lower = select(f1.x, f0.x, w == 1);
+  let clear = 1.0 - smoothstep(0.0, 0.3, standoff()) * won.y;
+  var behind = max(rods(px), drops(px));
+  behind = max(behind, max(mud_shadow(px, 0), mud_shadow(px, 1)));
+  behind = max(behind, lower);
+  shade = max(shade, behind * clamp(clear, 0.0, 1.0));
+  shade = max(shade, won.x);
   shade = max(shade, beringin(px));
   let warm = vec3<f32>(1.0, 0.8, 0.5);
   let hot = vec3<f32>(1.0, 0.93, 0.74);

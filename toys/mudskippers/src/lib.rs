@@ -158,7 +158,18 @@ impl Mudskippers {
         ];
         v[11] = [first as f32, 0.0, 0.0, 0.0];
         v[12] = [d.cue[0] as f32, d.cue[1] as f32, 0.0, 0.0];
-        v[17] = [(d.t * k).rem_euclid(1000.0) as f32, 1.0, 0.0, 0.0];
+        v[16] = [
+            d.parade as f32,
+            d.winner.unwrap_or(0) as f32,
+            0.0,
+            d.standoff as f32,
+        ];
+        v[17] = [
+            (d.t * k).rem_euclid(1000.0) as f32,
+            1.0,
+            d.standoff_w as f32,
+            0.0,
+        ];
         v
     }
 }

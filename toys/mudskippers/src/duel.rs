@@ -55,6 +55,10 @@ pub struct Duel {
     pub cue: [f64; 2],
     pub parade: f64,
     parade_done: bool,
+    /// The stand-off just decided (1 the instant, easing off) and who won it: the higher is pressed sharp
+    /// and stands clear of the lower, knocked back off the wall.
+    pub standoff: f64,
+    pub standoff_w: usize,
     /// what the sound should play and how many taps the hand should feel, since they were last taken
     pub hits: Vec<Hit>,
     pub haptics: u32,
@@ -95,6 +99,8 @@ impl Duel {
             cue: [1.0; 2],
             parade: 0.0,
             parade_done: false,
+            standoff: 0.0,
+            standoff_w: 0,
             hits: Vec::with_capacity(32),
             haptics: 0,
         }
@@ -249,6 +255,13 @@ impl Duel {
                     self.hit(Hit::Clap(0.6 + d.min(1.0) as f32));
                     if let Some(w) = w {
                         self.hit(Hit::Pop(w));
+                        // a gong for the higher: the stand-off is his
+                        self.hit(Hit::Gong {
+                            ibu: false,
+                            vel: 0.45 + 0.3 * d.min(1.0) as f32,
+                        });
+                        self.standoff = 1.0;
+                        self.standoff_w = w;
                     }
                     if self.m.playing() {
                         self.haptics += 1;
@@ -329,6 +342,7 @@ impl Duel {
             self.ended(end);
         }
         self.flat_events();
+        self.standoff = (self.standoff - dt / 0.9).max(0.0);
         self.ease_cues(dt);
         // the match won: its winner is held up to the lamp, then the tree of life closes the play
         if let Stage::Won { for_s, .. } = self.m.stage() {
