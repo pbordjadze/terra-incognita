@@ -135,6 +135,8 @@ impl Terra {
         ctx.haptic();
         if self.card.is_some_and(|c| c.gone.is_none()) && self.door == i {
             self.raised.1 = None;
+            // (its card is up already: no card was found now, so the next is found by its light unless said)
+            self.tally.notes.found = toy_kit::play::Found::default();
             return;
         }
         // (cards rise at most every `card::RAISE_GAP`, so lights hopped fast don't flash the screen; a clock

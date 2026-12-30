@@ -45,7 +45,10 @@ def queries(since):
   SUM(demo IS NOT NULL) AS demos, SUM(rounds) AS rounds, SUM("left" = 'away') AS away,
   ROUND(AVG(wait_ms)) AS wait_ms
 FROM visits WHERE {w} GROUP BY toy""",
-        'cards': f"""SELECT toy, COUNT(*) AS raised, SUM(opened) AS opened, ROUND(AVG(warm_ms)) AS warm_ms,
+        # (a card raised by a link opens its toy by itself: left out of raised and opened, so "went in" is the
+        # reader's choice)
+        'cards': f"""SELECT toy, SUM(how != 'link') AS raised, SUM(how != 'link' AND opened) AS opened,
+  ROUND(AVG(warm_ms)) AS warm_ms,
   SUM(how = 'link') AS links, SUM(how = 'reader') AS reader
 FROM cards WHERE {w} GROUP BY toy""",
         'troubles': f"""SELECT toy, what, platform, os, COUNT(*) AS n FROM troubles WHERE {w}
