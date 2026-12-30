@@ -114,6 +114,27 @@ impl Level {
             0.0
         }
     }
+
+    /// A motion sample felt into `s` (its `motion` and `shaking`); a sample not all finite is passed by.
+    pub fn felt(&mut self, s: &mut crate::Sensors, a: [f64; 3], t: f64) {
+        if a.iter().all(|x| x.is_finite()) {
+            s.motion = Some(a);
+            s.shaking = Some(self.sample(a, t));
+        }
+    }
+
+    /// A frame of `dt` let go into `s.shaking`, once any motion has come (so it lets go with none coming).
+    pub fn framed(&mut self, s: &mut crate::Sensors, dt: f64) {
+        if s.shaking.is_some() {
+            s.shaking = Some(self.frame(dt));
+        }
+    }
+
+    /// The app was away: no motion came, so the hand let go.
+    pub fn away(&mut self, s: &mut crate::Sensors) {
+        *self = Self::default();
+        s.shaking = s.shaking.map(|_| 0.0);
+    }
 }
 
 #[cfg(test)]
