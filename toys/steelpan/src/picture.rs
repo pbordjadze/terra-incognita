@@ -161,7 +161,7 @@ impl Steelpan {
         c: crate::music::Cue,
         j: u32,
     ) {
-        let side = if j % 2 == 0 { 1.0 } else { -1.0 };
+        let side = if j.is_multiple_of(2) { 1.0 } else { -1.0 };
         let ang = n.at[1].atan2(n.at[0]) + side * 0.075 * f64::from(j.div_ceil(2));
         let at = [1.03 * ang.cos(), 1.03 * ang.sin()];
         let mut r = crate::coat::Rng(0x0DAB ^ (c.rim * 1e6) as u64);

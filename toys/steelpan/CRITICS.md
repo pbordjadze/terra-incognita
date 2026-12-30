@@ -99,3 +99,31 @@ Left, and why:
 - Still no D'Avino chevrons or rows of dots; the floor above the pan is dark, the band's pans smudges.
 - The playtest's bots still don't find the drum; the film's round shows hits, a miss and a slip by script.
 - Sound judged by meters and spectra, not by ear.
+
+## Round 3 (Dec 30, 2026): the critic's verdict, what was done, and the loop closed
+
+Verdict (`verdict-r3.md`): ship as is for free play; Panorama needs its cue. Round 2's points fixed (the paint
+fades, the rings are strokes, the iron glows in time, the score is daubs). Weakest: the Panorama cue, a faint
+ring on a small inner dent lost among drying daubs; cold you can't tell which note is asked for. Then: the rim
+score crowds one arc at the top; upper-right daubs overlap into blobs; a leftover dark dot on a left dent.
+Sound good (−17.4 LUFS, 3.7 LU, a real rest before the round). Couldn't judge latency, roll and strum feel.
+
+Fixed:
+- The cue: a round wipes the free play's paint off within 0.8 s, so its drops fall on bare steel. Each drop
+  is one size on every dent (an inner dent's no smaller), dark-edged with the bulb's glint and a wet streak
+  behind it, falling out of the light for 1.2 s, gathering speed; its dent darkens under it and takes a wet
+  ring of its colour in the last moments.
+- The score: each daub sits on the rim beside its note's own dent (the next of the same dent a little
+  further along), so the score goes round the whole rim; a miss drips outward down the skirt.
+- Paint goes sooner (7.5 s, over 4; was 9 over 5), so the upper right's coats don't run into blobs.
+- The dark dot was the stick's rubber smear on bare steel: paler, thinner, gone in half a second.
+- Evidence: start.mp4 (1080 wide, with sound) and four half-size stills from the marked film.
+
+Measured: playtest, tap/drag/hold answer in the first frame (17 ms at 60 fps) in sight and sound. Chaos (3
+seeds) ok, frames 0.01 ms typical; flashes ok on all 9 plans; listen ok (peak 0.65, blocks ~0.32 ms of 5.3);
+play-all 9 plans ok. Lint clean but for the iOS clippy step that can't run here.
+
+The loop is closed after round 3, as the critic rule allows (done after three rounds): the last verdict
+already says ship for free play, and its one blocker (the cue) is what this round fixed. Left: no critic has
+seen the new drops; latency and the feel of roll and strum still only measured, not judged by a hand; no
+D'Avino chevrons or rows of dots; the floor above the pan still dark; sound judged by meters, not by ear.
