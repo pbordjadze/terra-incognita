@@ -63,7 +63,7 @@ impl<T: Toy> Rig<T> {
         first: bool,
     ) -> anyhow::Result<Rig<T>> {
         let mut m = Measures::default();
-        let mut host = open::<T>(gpu, name, s, &mut m)?;
+        let (mut host, _data) = open::<T>(gpu, name, s, &mut m)?;
         host.first_info.on = first;
         Host::<T>::prepare_audio(host.synth.as_ref(), RATE);
         host.update(0.0);
