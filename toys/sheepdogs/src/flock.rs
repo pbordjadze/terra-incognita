@@ -757,43 +757,10 @@ impl Flock {
         }
         w
     }
-
-    /// A sheep shut in a pen mills about in it.
-    fn mill(&mut self, i: usize, k: usize, dt: f64) {
-        let ([x0, y0, x1, y1], _) = self.field.pen(k);
-        let mut room = [0.0, 0.0];
-        let p = self.sheep[i].p;
-        for (j, o) in self.sheep.iter().enumerate() {
-            if j != i && o.penned == Some(k) {
-                let off = sub(p, o.p);
-                let l = len(off);
-                if l < 0.9 {
-                    room = add(room, unit(off));
-                }
-            }
-        }
-        let turn = self.rng.signed() * 2.0 * dt;
-        let s = &mut self.sheep[i];
-        let (c, sn) = (turn.cos(), turn.sin());
-        s.dir = unit(add(
-            [s.dir[0] * c - s.dir[1] * sn, s.dir[0] * sn + s.dir[1] * c],
-            mul(room, 0.3),
-        ));
-        if s.dir == [0.0, 0.0] {
-            s.dir = [1.0, 0.0];
-        }
-        s.speed += (0.25 + len(room) * 0.5 - s.speed) * (dt / 0.4).min(1.0);
-        s.p = add(s.p, mul(s.dir, s.speed * dt));
-        s.fright *= (-dt / 0.5).exp();
-        let m = BODY * 0.9;
-        if s.p[0] < x0 + m || s.p[0] > x1 - m || s.p[1] < y0 + m || s.p[1] > y1 - m {
-            // turned back by the hurdles
-            s.dir = unit(sub([(x0 + x1) * 0.5, (y0 + y1) * 0.5], s.p));
-        }
-        s.p = [s.p[0].clamp(x0 + m, x1 - m), s.p[1].clamp(y0 + m, y1 - m)];
-        s.stride += s.speed * dt;
-    }
 }
+
+#[path = "mill.rs"]
+mod mill;
 
 #[cfg(test)]
 #[path = "flock_tests.rs"]
