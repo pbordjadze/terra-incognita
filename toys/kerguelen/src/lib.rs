@@ -142,6 +142,21 @@ impl Kerguelen {
     }
 }
 
+impl Kerguelen {
+    /// The drawing due, if it isn't made yet: the strip's first two, so the polariser has two to dissolve
+    /// between, then each in its turn.
+    fn make_due(&mut self, ctx: &mut Ctx) {
+        let ppp = ctx.ppp as f32;
+        if self.drawn.is_none() {
+            self.drawing.make(&ctx.gpu, &self.sea, self.due - 1, ppp);
+        }
+        if self.drawn != Some(self.due) {
+            self.drawing.make(&ctx.gpu, &self.sea, self.due, ppp);
+            self.drawn = Some(self.due);
+        }
+    }
+}
+
 impl Toy for Kerguelen {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let sea = Sea::new(include_bytes!("../data/sea.bin"));
@@ -262,6 +277,9 @@ impl Toy for Kerguelen {
             }
         }
         self.due = (t * self.hz()).floor() as i64;
+        // each drawing is made as its time comes, here and not in `draw`, so what it shows is the same however
+        // many frames are drawn
+        self.make_due(ctx);
         // the next drawing's map, readied as the time to it passes
         let along = (t * self.hz() - self.due as f64) as f32;
         self.drawing
@@ -271,14 +289,8 @@ impl Toy for Kerguelen {
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let ppp = ctx.ppp as f32;
-        if self.drawn.is_none() {
-            // the strip's first two drawings, so the polariser has two to dissolve between
-            self.drawing.make(&ctx.gpu, &self.sea, self.due - 1, ppp);
-        }
-        if self.drawn != Some(self.due) {
-            self.drawing.make(&ctx.gpu, &self.sea, self.due, ppp);
-            self.drawn = Some(self.due);
-        }
+        // (only before the first update, or just after a resize)
+        self.make_due(ctx);
         let hz = self.hz();
         let turn = (self.t * hz - self.due as f64).clamp(0.0, 1.0) as f32;
         let frame = (self.t * 24.0).floor() as f32 % 1009.0;
