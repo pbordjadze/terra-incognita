@@ -45,6 +45,13 @@ pub const MAHI_DEEP: f64 = 4.8;
 /// How high the frigatebird rides the wind over the fish (m): under the pennants' line, in the picture.
 pub const SOAR: f64 = 7.0;
 
+/// With no dolphinfish to take it, a fish this long back in the water since it last flew (s) has dived
+/// away, and the round is over (a fish that sculls and tires and sculls again without flying goes too).
+pub const WET_END: f64 = 2.5;
+
+/// How fast a fish without its taxi leaps clear of the water (m/s up): a hop about a third of a metre high.
+pub const LEAP_VY: f64 = 3.8;
+
 /// A small random stream, the same each run for a seed.
 #[derive(Clone, Copy, Debug)]
 pub struct Rng(u64);
@@ -102,6 +109,8 @@ pub enum Event {
     },
     /// held too long on its tail: it tires and drops in
     Tired,
+    /// with no dolphinfish on, it stayed in the water and dived away: the round is over
+    Dived,
     /// a float passed: the n-th
     Float {
         n: u32,
@@ -225,6 +234,8 @@ pub struct Game {
     pub splashes: Vec<Splash>,
     /// seconds the fish must wait in the water before its tail can taxi again
     rest: f64,
+    /// seconds since the fish was last in the air (or the round began)
+    wet: f64,
     rng: Rng,
 }
 
@@ -272,6 +283,7 @@ impl Game {
             events: Vec::with_capacity(16),
             splashes: Vec::with_capacity(MAX_SPLASHES),
             rest: 0.0,
+            wet: 0.0,
             rng: Rng::new(seed),
         };
         g.reset();
@@ -310,6 +322,7 @@ impl Game {
         self.mark = self.best;
         self.over = None;
         self.rest = 0.0;
+        self.wet = 0.0;
         self.splashes.clear();
     }
 
@@ -321,6 +334,7 @@ impl Game {
         self.passed_best = false;
         self.mark = self.best;
         self.counts = true;
+        self.wet = 0.0;
     }
 
     /// How far this round has come (m).
@@ -362,6 +376,16 @@ impl Game {
         self.mahi_tick(dt);
         self.bird_tick(dt);
         self.score();
+        self.wet = if self.fish.state == State::Glide {
+            0.0
+        } else {
+            self.wet + dt
+        };
+        if !self.on[MAHI] && self.fish.state == State::Swim && self.wet > WET_END {
+            // nothing under it to take it: it has dived away, and the round ends where it went in
+            self.end();
+            self.events.push(Event::Dived);
+        }
     }
 
     fn splash(&mut self, mark: Mark) {
@@ -400,9 +424,12 @@ impl Game {
                         f.since = 0.0;
                         self.events.push(Event::Taxi);
                     } else {
-                        // without its taxi, it can only leap from its swimming speed
+                        // without its taxi, it can only leap from its swimming speed: up through the
+                        // surface and clear of it for a moment, a hop, not a flight
                         f.vx = 10.5;
+                        f.y = surf;
                         self.launch();
+                        self.fish.vy = LEAP_VY;
                     }
                 }
             }
@@ -663,13 +690,18 @@ impl Game {
 
     fn caught(&mut self, by: By) {
         self.fish.state = State::Caught(by);
-        self.over = Some(0.0);
+        self.end();
         self.events.push(Event::Caught(by));
+        self.splash(Mark::Catch);
+    }
+
+    /// The round is over where the fish is: its distance can be the best.
+    fn end(&mut self) {
+        self.over = Some(0.0);
         let d = self.distance();
         if self.counts && d > self.best {
             self.best = d;
         }
-        self.splash(Mark::Catch);
     }
 
     /// After the catch: the dolphinfish leaps with it, or the frigatebird carries it off.
@@ -694,6 +726,14 @@ impl Game {
                 self.fish.x = m.x + 0.9;
                 self.fish.y = m.y + 0.1;
                 self.fish.vx = 6.0;
+            }
+            State::Swim => {
+                // dived away: on and down out of the light
+                let f = &mut self.fish;
+                f.vx += (6.0 - f.vx) * (dt * 2.0).min(1.0);
+                f.x += f.vx * dt;
+                f.y -= 0.8 * dt;
+                f.beat += dt * 6.0;
             }
             _ => {}
         }

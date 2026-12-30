@@ -49,6 +49,30 @@ const HOLD_CATCH: f64 = 0.45;
 
 const CAMERA: &str = include_str!("camera.wgsl");
 const MAX_WAKE: usize = 48;
+/// The most fingers held at once that are kept track of (a hand and a half).
+const MAX_FINGERS: usize = 8;
+
+/// The fingers down now, by id: the fish is held while any is, so a second thumb put down and the first
+/// lifted keeps it held.
+#[derive(Default)]
+struct Fingers(Vec<u64>);
+
+impl Fingers {
+    /// A finger comes down: true if it is new and the only one.
+    fn down(&mut self, id: u64) -> bool {
+        if self.0.contains(&id) || self.0.len() >= MAX_FINGERS {
+            return false;
+        }
+        self.0.push(id);
+        self.0.len() == 1
+    }
+    fn up(&mut self, id: u64) {
+        self.0.retain(|&f| f != id);
+    }
+    fn any(&self) -> bool {
+        !self.0.is_empty()
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Mode {
@@ -62,7 +86,7 @@ pub struct FlyingFish {
     game: Game,
     pilot: pilot::Pilot,
     mode: Mode,
-    finger: Option<u64>,
+    fingers: Fingers,
     sound: sound::Sound,
     cels: cel::Cels,
     sheet: cel::Sheet,
@@ -283,6 +307,53 @@ impl FlyingFish {
         self.sound.hit(sound::Hit::Start);
     }
 
+    /// What one event sounds and feels like, and what it does to the picture.
+    fn answer(&mut self, e: Event) -> (Option<sound::Hit>, Option<Haptic>) {
+        match e {
+            Event::Again { crest, .. } => {
+                self.touched = self.t;
+                self.touch_k = if crest { 1.0 } else { 0.4 };
+                self.fresh = true;
+                if crest {
+                    self.freeze = HOLD_CREST;
+                    self.jolt = 1.0;
+                }
+                (
+                    Some(sound::Hit::Again { crest }),
+                    Some(if crest { Haptic::Firm } else { Haptic::Tick }),
+                )
+            }
+            Event::Splash { v } => {
+                self.fresh = true;
+                (Some(sound::Hit::Splash { v: v as f32 }), Some(Haptic::Soft))
+            }
+            Event::Tired => (Some(sound::Hit::Splash { v: 6.0 }), Some(Haptic::Soft)),
+            // (the band stops: the round is over)
+            Event::Dived => (None, Some(Haptic::Soft)),
+            Event::Launch { .. } => (Some(sound::Hit::Launch), None),
+            Event::Float { n } => {
+                self.float_at = self.t;
+                (Some(sound::Hit::Float { n }), Some(Haptic::Tick))
+            }
+            Event::Best => (Some(sound::Hit::Best), Some(Haptic::Firm)),
+            Event::Fold => (Some(sound::Hit::Fold), None),
+            Event::Missed => (Some(sound::Hit::Missed), None),
+            Event::Lunge => (Some(sound::Hit::Lunge), Some(Haptic::Soft)),
+            Event::Caught(by) => {
+                self.took = self.t;
+                self.freeze = HOLD_CATCH;
+                self.jolt = 1.6;
+                self.fresh = true;
+                let h = match by {
+                    By::Mahi => sound::Hit::TakenBelow,
+                    By::Bird => sound::Hit::TakenAbove,
+                };
+                (Some(h), Some(Haptic::Thud))
+            }
+            Event::Taxi => (None, None),
+        }
+    }
+
     /// The step's events: heard at once, and felt when a reader plays.
     fn events(&mut self, ctx: &mut Ctx) {
         let play = self.mode == Mode::Play;
@@ -294,47 +365,7 @@ impl FlyingFish {
             }
         }
         for e in &events {
-            let (hit, feel) = match *e {
-                Event::Again { crest, .. } => {
-                    self.touched = self.t;
-                    self.touch_k = if crest { 1.0 } else { 0.4 };
-                    self.fresh = true;
-                    if crest {
-                        self.freeze = HOLD_CREST;
-                        self.jolt = 1.0;
-                    }
-                    (
-                        Some(sound::Hit::Again { crest }),
-                        Some(if crest { Haptic::Firm } else { Haptic::Tick }),
-                    )
-                }
-                Event::Splash { v } => {
-                    self.fresh = true;
-                    (Some(sound::Hit::Splash { v: v as f32 }), Some(Haptic::Soft))
-                }
-                Event::Tired => (Some(sound::Hit::Splash { v: 6.0 }), Some(Haptic::Soft)),
-                Event::Launch { .. } => (Some(sound::Hit::Launch), None),
-                Event::Float { n } => {
-                    self.float_at = self.t;
-                    (Some(sound::Hit::Float { n }), Some(Haptic::Tick))
-                }
-                Event::Best => (Some(sound::Hit::Best), Some(Haptic::Firm)),
-                Event::Fold => (Some(sound::Hit::Fold), None),
-                Event::Missed => (Some(sound::Hit::Missed), None),
-                Event::Lunge => (Some(sound::Hit::Lunge), Some(Haptic::Soft)),
-                Event::Caught(by) => {
-                    self.took = self.t;
-                    self.freeze = HOLD_CATCH;
-                    self.jolt = 1.6;
-                    self.fresh = true;
-                    let h = match by {
-                        By::Mahi => sound::Hit::TakenBelow,
-                        By::Bird => sound::Hit::TakenAbove,
-                    };
-                    (Some(h), Some(Haptic::Thud))
-                }
-                Event::Taxi => (None, None),
-            };
+            let (hit, feel) = self.answer(*e);
             if let Some(h) = hit {
                 self.sound.hit(h);
             }
@@ -404,7 +435,7 @@ impl Toy for FlyingFish {
             game,
             pilot,
             mode: Mode::Show,
-            finger: None,
+            fingers: Fingers::default(),
             sound: sound::Sound::default(),
             cels: cel::Cels::new(&ctx.gpu),
             sheet: cel::Sheet::default(),
@@ -454,10 +485,10 @@ impl Toy for FlyingFish {
     fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
         match e.phase {
             Phase::Down => {
-                if self.finger.is_some() {
+                if !self.fingers.down(e.id) {
+                    // another thumb on the glass holds it too, and the fish stays held till the last lifts
                     return;
                 }
-                self.finger = Some(e.id);
                 let over = self.game.over;
                 // a touch while it plays itself takes the fish over as it is (the count starts from
                 // here); once a round is over, a touch starts a new one at once
@@ -472,9 +503,7 @@ impl Toy for FlyingFish {
             }
             Phase::Move => {}
             Phase::Up | Phase::Cancel => {
-                if self.finger == Some(e.id) {
-                    self.finger = None;
-                }
+                self.fingers.up(e.id);
             }
         }
     }
@@ -484,7 +513,7 @@ impl Toy for FlyingFish {
         self.t = t;
         let held = match self.mode {
             Mode::Show => self.pilot.held(&self.game, dt),
-            Mode::Play => self.finger.is_some(),
+            Mode::Play => self.fingers.any(),
         };
         self.jolt *= (-dt * 10.0).exp();
         if self.freeze > 0.0 {
@@ -513,7 +542,7 @@ impl Toy for FlyingFish {
         let over = self.game.over;
         match (self.mode, over) {
             (Mode::Show, Some(o)) if o > PULL_TO + 1.2 => self.start_round(),
-            (Mode::Play, Some(o)) if o > PULL_TO + IDLE && self.finger.is_none() => {
+            (Mode::Play, Some(o)) if o > PULL_TO + IDLE && !self.fingers.any() => {
                 self.mode = Mode::Show;
                 self.start_round();
             }
@@ -613,3 +642,24 @@ impl Toy for FlyingFish {
 }
 
 toy_kit::ios_shell!(FlyingFish);
+
+#[cfg(test)]
+mod tests {
+    use super::Fingers;
+
+    /// A second thumb holds it too: the first lifted, it is still held, till the last lifts.
+    #[test]
+    fn held_till_the_last_finger_lifts() {
+        let mut f = Fingers::default();
+        assert!(f.down(1));
+        assert!(!f.down(1));
+        assert!(!f.down(2));
+        f.up(1);
+        assert!(f.any());
+        assert!(!f.down(2));
+        f.up(2);
+        assert!(!f.any());
+        f.up(3);
+        assert!(f.down(3) && f.any());
+    }
+}

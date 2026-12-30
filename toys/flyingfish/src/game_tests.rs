@@ -185,3 +185,54 @@ fn the_pilot_flies_a_fair_round() {
     );
     assert!(d[d.len() / 2] > 60.0);
 }
+
+/// With the dolphinfish off a round still ends: a fish left in the water, or held down sculling and tiring
+/// and never flying, dives away, and its distance is the best; one that flies on is not stopped.
+#[test]
+fn without_the_dolphinfish_a_round_still_ends() {
+    for hold in [false, true] {
+        let mut g = Game::new(4);
+        g.on[MAHI] = false;
+        g.counts = true;
+        for _ in 0..60 * 8 {
+            g.step(1.0 / 60.0, hold);
+        }
+        assert!(g.over.is_some(), "held {hold}: {:?}", g.fish.state);
+        assert!(g.events.contains(&Event::Dived), "held {hold}");
+        assert!(
+            g.best > 1.0 && g.best <= g.distance(),
+            "held {hold}: {}",
+            g.best
+        );
+    }
+    let mut g = Game::new(4);
+    g.on[MAHI] = false;
+    g.on[BIRD] = false;
+    let mut taxi = 0.0;
+    for _ in 0..60 * 30 {
+        let held = crester(&g, &mut taxi);
+        g.step(1.0 / 60.0, held);
+    }
+    assert!(g.over.is_none() && g.distance() > 200.0, "{}", g.distance());
+}
+
+/// Without its taxi the fish still leaves the water when it leaps: a hop, not a flight.
+#[test]
+fn without_its_taxi_it_leaps_clear() {
+    let mut g = Game::new(5);
+    g.on[TAXI] = false;
+    g.on[MAHI] = false;
+    g.on[BIRD] = false;
+    let (mut top, mut x0, mut x1) = (f64::MIN, None, 0.0);
+    for i in 0..60 * 3 {
+        g.step(1.0 / 60.0, i < 3);
+        if g.fish.state == State::Glide {
+            top = top.max(g.above());
+            x0.get_or_insert(g.fish.x);
+            x1 = g.fish.x;
+        }
+    }
+    let hop = x1 - x0.unwrap_or(x1);
+    eprintln!("leap: {top:.2} m high, {hop:.1} m long");
+    assert!(top > 0.3 && hop > 2.0 && hop < 15.0, "{top} {hop}");
+}
