@@ -79,9 +79,10 @@ pub(crate) fn is_headless() -> bool {
     HEADLESS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Whether the process is a check at all (`headless` was called), the monkey's device mode included.
+/// Whether the process is a check at all (`headless` was called), the monkey's device mode included (a toy
+/// whose picture follows the date holds it still there: Terra's daily dozen).
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn is_check() -> bool {
+pub fn is_check() -> bool {
     CHECK.load(std::sync::atomic::Ordering::Relaxed)
 }
 

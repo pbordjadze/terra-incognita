@@ -54,6 +54,8 @@ pub use above::{Above, Sheet};
 pub use assets::{Assets, DirAssets, MemoryAssets};
 pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
+#[cfg(not(target_arch = "wasm32"))]
+pub use clock::is_check;
 #[cfg(target_arch = "wasm32")]
 pub use clock::{set_wall_clock, set_work_clock};
 pub use clock::{wall_clock, work_clock};

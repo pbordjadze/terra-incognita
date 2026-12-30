@@ -14,6 +14,8 @@ pub mod card;
 mod card_words;
 mod clock;
 pub mod doors;
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod dozen_tests;
 mod earth;
 mod find;
 #[cfg(all(test, not(target_arch = "wasm32")))]

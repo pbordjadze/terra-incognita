@@ -78,6 +78,7 @@ impl Life {
         let first = (0..self.new.len()).find(|&i| self.new[i] && brought(i));
         self.ringed = vec![false; self.new.len()];
         self.spread_new(first);
+        self.pick_dozen();
         let first = first?;
         // the light that beckons is the new one the Earth opens turned toward
         self.beckon = Some(first);
@@ -89,6 +90,7 @@ impl Life {
         if let Some(n) = self.new.get_mut(i) {
             if std::mem::take(n) {
                 self.spread_new(None);
+                self.pick_dozen();
             }
         }
     }

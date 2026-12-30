@@ -1,9 +1,10 @@
-//! A study of the Earth with a dozen lights bright and the rest faint (`TERRA_DOZEN=<day>`, read only by the
-//! headless check: Linux, never a phone or the web), for seeing it before it is built (`tools/toys/terra/
-//! crowd.py`). About a dozen lights shine, a different dozen each day: a few of the reader's own (loved or
-//! returned to: `kept.rs`), a few new, the rest the day's pick, spread round the Earth. Every other toy is a
-//! faint speck until the Earth comes near (`OPEN_AT`), when it is a light as today. Games keep to their own
-//! globe: on the Place Earth a toy for company shows only as a speck, whatever the zoom.
+//! The day's dozen (Dec 30 2026: about 160 toys on one Earth): about a dozen lights shine on the Place Earth,
+//! a different dozen each day: a few of the reader's own (loved or returned to: `kept.rs`), a few new, the
+//! rest the day's pick, spread round the Earth. Every other toy is a clean pinprick until the Earth comes
+//! near (`OPEN_AT`), when it is a light as before; a touch on a pinprick brings the Earth down to it
+//! (`atlas.rs`). Toys for company are pinpricks on the Place Earth at any distance but the nearest: they are
+//! lit on their own globe (the Games wing). The other wings show every light.
+//! `TERRA_DOZEN=<day>` (headless check only) shows another day's dozen (`tools/toys/terra/crowd.py`).
 
 use toy_kit::paint::Painter;
 use toy_kit::{Globe, LonLat};
@@ -12,24 +13,33 @@ use super::Life;
 
 /// How many shine.
 const DOZEN: usize = 12;
-/// Of them, the reader's own and the new, at most.
+/// Of them, the reader's own at most, and the new marked (`fresh.rs`: every one marked shines).
 const OWN: usize = 4;
-const NEW: usize = 3;
+const NEW: usize = super::fresh::AT_ONCE;
 /// The least arc (degrees) between two bright lights while another farther off is left.
 const APART: f64 = 18.0;
-/// The zoom from which every faint light is a light.
+/// The zoom from which every pinprick (but a toy for company) is a light.
 pub const OPEN_AT: f64 = 2.2;
 
-/// The day of the study, if `TERRA_DOZEN` names one.
-pub fn day() -> Option<u64> {
+/// The zoom from which a toy for company is a light on the Place Earth too.
+pub const GAMES_OPEN_AT: f64 = 3.6;
+
+/// Today (days since 1970), or none: the headless check and the tests show every light as before (their
+/// plans touch toys by name, and their pictures must be the same every day) unless `TERRA_DOZEN` names a day.
+fn day() -> Option<u64> {
     #[cfg(not(any(target_arch = "wasm32", target_os = "ios", target_os = "android")))]
-    if let Some(d) = std::env::var("TERRA_DOZEN")
-        .ok()
-        .and_then(|d| d.parse().ok())
     {
-        return Some(d);
+        if let Some(d) = std::env::var("TERRA_DOZEN")
+            .ok()
+            .and_then(|d| d.parse().ok())
+        {
+            return Some(d);
+        }
+        if cfg!(test) || toy_kit::is_check() {
+            return None;
+        }
     }
-    None
+    Some(crate::tally::today() as u64)
 }
 
 fn hash(day: u64, i: usize) -> u64 {
@@ -41,10 +51,20 @@ fn hash(day: u64, i: usize) -> u64 {
 }
 
 impl Life {
-    /// Picks the day's dozen (when the study is on): the reader's own first, then the new, then the rest,
+    /// Picks the day's dozen: the reader's own first and the new (wherever they are), then the rest,
     /// each in the day's order, a light taken only while it is `APART` from every one taken (then any).
+    /// (Again: today's, or the day a test chose.)
     pub(super) fn pick_dozen(&mut self) {
-        let Some(day) = day() else { return };
+        self.pick_dozen_on(day().or(self.day));
+    }
+
+    /// The dozen for `day` (none: every light).
+    pub(crate) fn pick_dozen_on(&mut self, day: Option<u64>) {
+        self.day = day;
+        let Some(day) = day else {
+            self.dozen = None;
+            return;
+        };
         let n = self.doors.len();
         let alone = |l: &Life, i: usize| l.company[i] == super::play::Company::Alone;
         let order = |mut v: Vec<usize>| {
@@ -58,13 +78,13 @@ impl Life {
                 .filter(|&i| alone(self, i))
                 .collect(),
         );
-        let new = order((0..n).filter(|&i| self.new[i] && alone(self, i)).collect());
+        let new = order((0..n).filter(|&i| self.marked_new(i)).collect());
         let rest = order((0..n).filter(|&i| alone(self, i)).collect());
         let xyz = |i: usize| LonLat::new(self.doors[i].at[0], self.doors[i].at[1]).to_xyz();
         let mut bright: Vec<usize> = Vec::new();
         for (pool, most, strict) in [
-            (&own, OWN, true),
-            (&new, OWN + NEW, true),
+            (&own, OWN, false),
+            (&new, OWN + NEW, false),
             (&rest, DOZEN, true),
             (&rest, DOZEN, false),
         ] {
@@ -92,21 +112,19 @@ impl Life {
     /// Whether light `i` is a faint speck now (not a light to touch).
     pub(super) fn faint(&self, globe: &Globe, i: usize) -> bool {
         let Some(b) = &self.dozen else { return false };
-        let place = self.halls.kind == toy_kit::info::Kind::Place;
-        if place && self.company[i] != super::play::Company::Alone {
-            return true;
+        if self.halls.kind != toy_kit::info::Kind::Place {
+            return false;
+        }
+        if self.company[i] != super::play::Company::Alone {
+            return globe.camera.zoom < GAMES_OPEN_AT;
         }
         !b[i] && globe.camera.zoom < OPEN_AT
     }
 
-    /// The faint specks, into the painter (pixels: `k` a point): a pinpoint of the toy's colour, brighter as
-    /// the Earth comes near.
+    /// The pinpricks, into the painter (pixels: `k` a point), brighter as the Earth comes near.
     pub(super) fn paint_faint(&self, p: &mut Painter, globe: &Globe, k: f64, fade: f64) {
-        if self.dozen.is_none() {
-            return;
-        }
         let near = ((globe.camera.zoom - 1.0) / (OPEN_AT - 1.0)).clamp(0.0, 1.0);
-        let r = Self::size(globe) * (0.3 + 0.12 * near);
+        let r = Self::size(globe) * (0.26 + 0.1 * near);
         let kf = k as f32;
         for i in 0..self.doors.len() {
             if !self.faint(globe, i) {
@@ -119,14 +137,14 @@ impl Life {
             let a = (((f - 0.3) / 0.2).clamp(0.0, 1.0) * fade * (0.75 + 0.25 * near)) as f32;
             let c = [(s[0] * k) as f32, (s[1] * k) as f32];
             let t = self.doors[i].tint;
-            // a pinprick of light with a breath of its colour round it, as a far town at night
+            // a clean pinprick, its toy's colour paled toward white, as a far town at night
+            let w = |x: f32| x * 0.35 + 0.65;
             p.disc(
                 c,
-                (r * 2.6 * k) as f32,
-                (r * 2.4 * k) as f32,
-                [t[0], t[1], t[2], 0.35 * a],
+                (r * k) as f32,
+                0.9 * kf,
+                [w(t[0]), w(t[1]), w(t[2]), 0.9 * a],
             );
-            p.disc(c, (r * k) as f32, 0.8 * kf, [1.0, 0.98, 0.92, 0.9 * a]);
             if self.kept.contains(&i) {
                 // one of the reader's own, not today's: its gold, on the path that joins them
                 p.ring(
@@ -138,5 +156,39 @@ impl Life {
                 );
             }
         }
+    }
+
+    /// The pinprick nearest a point (points), within a fingertip's reach: where the Earth comes down to.
+    pub fn pinprick_at(&self, globe: &Globe, at: [f64; 2]) -> Option<usize> {
+        let reach = 30.0 * globe.reading();
+        (0..self.doors.len())
+            .filter(|&i| self.faint(globe, i))
+            .map(|i| (i, self.spot(globe, i)))
+            .filter(|(_, (_, f))| *f > 0.35)
+            .map(|(i, (s, _))| (i, (s[0] - at[0]).hypot(s[1] - at[1])))
+            .filter(|(_, d)| *d < reach)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
+    /// The zoom at which pinprick `i` is a light.
+    pub fn opens_at(&self, i: usize) -> f64 {
+        if self.company[i] == super::play::Company::Alone {
+            OPEN_AT * 1.15
+        } else {
+            GAMES_OPEN_AT * 1.1
+        }
+    }
+
+    /// Whether light `i` is one of the day's dozen (every light is, without one).
+    pub fn bright(&self, i: usize) -> bool {
+        self.dozen.as_ref().is_none_or(|b| b[i])
+    }
+
+    /// The reader's own, as `keep` leaves them (a test).
+    #[cfg(test)]
+    pub fn kept_for_test(&mut self, kept: Vec<usize>) {
+        self.kept = kept;
+        self.pick_dozen();
     }
 }

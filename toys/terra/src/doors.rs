@@ -12,6 +12,7 @@ use crate::rooms::Room;
 
 mod crowd;
 mod dozen;
+pub use dozen::OPEN_AT;
 mod fan;
 mod fresh;
 pub use fan::FAN_AT;
@@ -90,8 +91,10 @@ pub struct Life {
     words: Vec<[[&'static str; 3]; 4]>,
     /// Who each toy is for (`play.rs`): its light shows it.
     pub company: Vec<play::Company>,
-    /// The day's bright dozen (a study only: `dozen.rs`).
+    /// The day's bright dozen (`dozen.rs`).
     dozen: Option<Vec<bool>>,
+    /// The day it is for.
+    day: Option<u64>,
     /// A spin stopped (`find.rs`): where the fingers stopped it, the light it picked, and when: a thread of
     /// that light's colour runs from each finger to it, and fades.
     pub thread: Option<(Vec<LonLat>, usize, f64)>,
@@ -136,9 +139,10 @@ impl Life {
         let doors = doors();
         let n = doors.len();
         let (wings, words) = in_every_wing(&doors);
-        Life {
+        let mut life = Life {
             company: doors.iter().map(|d| play::company(d.id)).collect(),
             dozen: None,
+            day: None,
             thread: None,
             kept: Vec::new(),
             ringed: vec![false; n],
@@ -154,7 +158,9 @@ impl Life {
             beckon: None,
             new: vec![false; n],
             away: Vec::new(),
-        }
+        };
+        life.pick_dozen();
+        life
     }
 
     /// The lights' own lists made to fit `doors` again (a test that adds lights: `scale_tests.rs`).
@@ -170,6 +176,7 @@ impl Life {
         self.company = self.doors.iter().map(|d| play::company(d.id)).collect();
         (self.wings, self.words) = in_every_wing(&self.doors);
         self.now = self.doors.iter().map(|d| d.at).collect();
+        self.pick_dozen();
     }
 
     pub fn update(&mut self, t: f64, dt: f64) {
