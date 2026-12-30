@@ -235,8 +235,9 @@ impl<T: Toy> Room for Inside<T> {
 }
 
 /// Seconds of a frame the held toy's warming may take (`Toy::warm`): the Earth keeps turning, its card rising,
-/// at about the screen's rate.
-const WARM_BUDGET: f64 = 0.010;
+/// at the screen's rate, 120 a second included (10 ms here made the card's rise stutter while a toy that runs
+/// ahead, Sardines or Victoria, got ready; the toy is ready a few frames later instead).
+const WARM_BUDGET: f64 = 0.004;
 /// Seconds a toy that came ready after its card rose takes to fade into the card's picture.
 const FADE: f64 = 0.35;
 
@@ -273,13 +274,15 @@ impl crate::Terra {
             return;
         }
         let start = toy_kit::work_clock();
-        let mut ready = false;
+        let (mut ready, mut last) = (false, start);
         while !ready {
             ready = r.warm();
-            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
-                if b - a >= WARM_BUDGET {
+            // another slice only if one as long as the last still fits
+            if let (Some(a), Some(l), Some(b)) = (start, last, toy_kit::work_clock()) {
+                if b - a + (b - l) >= WARM_BUDGET {
                     break;
                 }
+                last = Some(b);
             }
         }
         if let Some(e) = self.warming.late_error.take() {
