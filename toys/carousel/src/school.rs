@@ -326,7 +326,7 @@ impl Pieces {
                 Sprite {
                     at: [px[0] as f32, px[1] as f32, size as f32, size as f32],
                     k: [0.0, BUBBLE, depth as f32, 0.0],
-                    col: [0.0, 0.0, 0.0, fade as f32],
+                    col: [h as f32, 0.0, 0.0, fade as f32],
                     x: [0.0, fade as f32, 0.0, y as f32],
                 },
                 true,
@@ -356,7 +356,7 @@ impl Pieces {
                 Sprite {
                     at: [px[0] as f32, px[1] as f32, size as f32, size as f32],
                     k: [0.0, SPRAY, depth as f32, 0.0],
-                    col: [0.92, 0.95, 1.0, fade],
+                    col: [h as f32, 0.0, 0.0, fade],
                     x: [0.0, fade, 0.0, y as f32],
                 },
                 true,

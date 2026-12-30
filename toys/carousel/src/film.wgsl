@@ -1,7 +1,7 @@
 // The print: the drawings photographed onto black-and-white 35 mm and printed, as a silent cartoon's
 // positive of 1921 was: the print's curve (paper white a little grey, ink not quite black), the silver
 // grain, new every frame; the gate's small weave and the lamp's flicker from frame to frame (each drawing
-// lit and exposed on its own); now and then a fleck of dust or a hair of a scratch; and the lens's falloff
+// lit and exposed on its own); now and then a fleck of dust; and the lens's falloff
 // at the corners.
 //
 // p0: film frame, flicker, still (reduce motion), ppp; p1: weave x, weave y, the target is sRGB (1) or not, fade in.
@@ -32,13 +32,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
       let dd = length((px - dp) * vec2<f32>(1.0, 0.6)) / ((1.2 + 2.0 * h12(vec2<f32>(frame, 9.9))) * ppp);
       let tone = select(0.06, 0.95, ds > 0.93);
       l = mix(l, tone, (1.0 - smoothstep(0.6, 1.0, dd)) * 0.85);
-    }
-    // a scratch down the print, wandering, for a few frames at a time
-    let run = floor(frame / 9.0);
-    if (h12(vec2<f32>(run, 1.3)) > 0.7) {
-      let sx = h12(vec2<f32>(run, 2.9)) * u.size.x + 6.0 * ppp * sin(px.y * 0.004 + run);
-      let sd = abs(px.x - sx) / (0.6 * ppp);
-      l = mix(l, 0.92, (1.0 - smoothstep(0.4, 1.0, sd)) * 0.28);
     }
   }
   // the lens's falloff

@@ -39,6 +39,9 @@ pub const BOIL_AT: f64 = 0.9;
 /// It holds a little over five seconds, then sinks back over the last `BOIL_EASE`.
 pub const BOIL_FOR: f64 = 9.0;
 pub const BOIL_EASE: f64 = 3.0;
+/// The keeper calls the boil this far ahead (s), so its word reaches every phone before the ball breaks
+/// the surface and all of them see it at the same moment.
+pub const BOIL_LEAD: f64 = 0.45;
 /// How quickly an orca's `here` follows it coming and going (s): `look::way` times its blow and dive by it.
 pub const HERE_TAU: f64 = 1.1;
 /// Slaps remembered (their stunned fish are still drifting): a ring, so it never grows.
@@ -120,6 +123,12 @@ pub struct Struck {
 }
 
 impl Struck {
+    /// The same slap, told twice (by its own word and again in a world, its time rounded or shifted by a
+    /// clock taken up).
+    pub fn same(&self, o: &Struck) -> bool {
+        self.id == o.id && (self.t - o.t).abs() < 1.0
+    }
+
     /// How many of its fish are eaten by `now`.
     pub fn eaten(&self, now: f64) -> u32 {
         let k = ((now - self.t - EAT_AFTER) / EAT_EVERY).floor() + 1.0;
@@ -519,7 +528,7 @@ impl Sea {
         // the ball mills with the whales round it
         self.mill = wrap(self.mill + (0.08 + 0.22 * self.dense) * dt);
         if herding && self.dense >= BOIL_AT && now - self.boil > BOIL_FOR + 14.0 {
-            self.boil = now;
+            self.boil = now + BOIL_LEAD;
         }
     }
 
@@ -541,7 +550,8 @@ impl Sea {
                     self.school = SCHOOL;
                     self.eaten = 0;
                     self.eaten_gone = 0;
-                    self.boil = -99.0;
+                    // far past on this clock (an absolute time would leave the friends' sanity checks)
+                    self.boil = now - 99.0;
                     self.slaps = [Struck::default(); SLAPS];
                 }
             }
@@ -593,7 +603,7 @@ impl Sea {
 
     /// A slap told by the keeper (or struck here): kept once, the oldest let go.
     pub fn remember(&mut self, s: Struck, now: f64) {
-        if s.id == 0 || self.slaps.iter().any(|k| k.id == s.id && k.t == s.t) {
+        if s.id == 0 || self.slaps.iter().any(|k| k.same(&s)) {
             return;
         }
         let i = (0..SLAPS)

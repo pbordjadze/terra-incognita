@@ -1,5 +1,5 @@
 // The small pieces, each a quad, drawn in pen and ink: herring as quick strokes of the pen, their backs
-// inked and their sides left as paper where they turn to the light; bubbles as rings; gulls on the water
+// inked and their sides left as paper where they turn to the light; bubbles as pen circles; gulls on the water
 // and in the air; spray as drawn drops; and the marks a cartoonist draws for what just happened: a burst of
 // strokes round an orca that flashed its belly, a jagged star where a tail struck (filled the striker's way).
 
@@ -93,6 +93,13 @@ fn gull(i: VO, flying: bool) -> vec4<f32> {
   return gull(i, kind > 4.5);
 }
 
+// A mark going: the pen's ink doesn't fade to grey, so it goes as the drawings leave it out, a few of its
+// pen's widths at a time (1 kept, 0 gone), never a see-through grey.
+fn fading(i: VO, a: f32) -> f32 {
+  let c = floor(i.uv / (1.6 * pt()));
+  return step(hash21(c + i.col.b * 17.0 + 3.0), a);
+}
+
 // ink (0..1) laid over with coverage a, premultiplied
 fn laid(ink: f32, a: f32) -> vec4<f32> {
   let c = inked(ink);
@@ -111,22 +118,30 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
     // a drop of a blow: a short stroke of the pen along its flight
     let w = max(i.half.y, 0.5 * pt());
     let d = length(vec2<f32>(max(abs(i.uv.x) - max(i.half.x - w, 0.0), 0.0), i.uv.y)) - w;
-    let a = (1.0 - smoothstep(-0.5, 0.5, d)) * i.col.a;
+    let a = (1.0 - smoothstep(-0.5, 0.5, d)) * fading(i, i.col.a);
     if (a < 0.01) { discard; }
     return laid(1.0, a);
   }
-  if (kind < 1.5) {
-    // a bubble: a ring of ink, a nick of paper where the light catches it
-    let ring = 1.0 - smoothstep(lw * 0.4, lw, abs(rp - R * 0.85));
-    let inside = 1.0 - step(R * 0.85, rp);
-    let a = max(ring, inside * 0.9) * i.col.a;
-    return laid(ring, a);
-  }
   if (kind < 3.5) {
-    // spray: a drop drawn as a ring, paper inside
-    let ring = 1.0 - smoothstep(lw * 0.4, lw, abs(rp - R * 0.8));
-    let inside = 1.0 - step(R * 0.8, rp);
-    return laid(ring, max(ring, inside) * i.col.a);
+    // a bubble, or a drop of spray: a circle drawn with the pen, the paper inside it clean, a nick of
+    // paper left in its ring where the light catches it, and in a bubble a crescent of shadow hatched in
+    // its lower side; as it bursts or falls the pen draws less of the ring (only ink and paper, no grey)
+    let bubble = kind < 1.5;
+    let rr = R * select(0.8, 0.82, bubble);
+    let w = lw * 1.25;
+    let ring = 1.0 - smoothstep(w * 0.45, w, abs(rp - rr));
+    let nick = step(0.35, abs(ang + 2.2));
+    let dash = step(1.0 - i.col.a, fract(ang * 0.95 + i.col.r * 7.0));
+    let pen = ring * nick * dash;
+    let inside = step(rp, rr) * step(0.5, i.col.a);
+    var shade = 0.0;
+    if (bubble) {
+      let cres = step(R * 0.5, length(i.uv + vec2<f32>(R * 0.2, R * 0.25))) * step(0.0, i.uv.y);
+      shade = hatch(i.uv, 0.8, 1.8 * pt(), 0.7, 3.0) * cres * inside;
+    }
+    let a = max(pen, inside);
+    if (a < 0.5) { discard; }
+    return laid(max(pen, shade), 1.0);
   }
   if (kind < 4.5) {
     // the flash: short strokes standing out round where it happened, as a cartoonist marks a gleam
@@ -135,7 +150,7 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
     let dash = 1.0 - smoothstep(lw * 0.5, lw * 1.2, abs(k) * rp * 6.2832 / n);
     let grow = i.col.g;
     let band = step(0.55 + 0.25 * grow, r) * (1.0 - step(0.8 + 0.2 * grow, r));
-    let a = dash * band * i.col.a;
+    let a = dash * band * fading(i, i.col.a);
     return laid(1.0, a);
   }
   // the slap: a jagged star, filled the striker's way, outlined heavy
@@ -146,6 +161,6 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
   if (d > lw * 1.6) { discard; }
   var ink = fill(i.col.r, i.uv, i.col.b);
   ink = max(ink, 1.0 - smoothstep(lw * 0.6, lw * 1.6, abs(d + lw * 0.6)));
-  let a = (1.0 - step(lw * 1.6, d)) * i.col.a;
+  let a = (1.0 - step(lw * 1.6, d)) * fading(i, i.col.a);
   return laid(ink, a);
 }

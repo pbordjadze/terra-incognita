@@ -49,8 +49,8 @@ fn peaks(x: f32, h: f32, px: vec2<f32>) -> vec2<f32> {
       ink = c;
       cover = 1.0;
     } else if (k == 0 && h < ridge(x - 0.25, far) + 0.22) {
-      // the cut-out's hair of shadow on the sky drawing behind it
-      ink = max(ink, 0.35);
+      // the cut-out's shadow on the sky drawing behind it, hatched close in short strokes, and its edge
+      ink = max(ink, hatch(px, -0.95, 1.7 * pt(), 0.85, 13.0));
     }
   }
   return vec2<f32>(ink, cover);

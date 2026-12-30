@@ -3,7 +3,8 @@
 // cross-hatched, stippled, ruled on the slant; the pod's own ruled lengthwise), its white left as the
 // paper. Only ink and paper: no grey but what lines make. The figure is
 // carved as a solid so it turns truly round the ball, then drawn: its outline where the pen passes the
-// edge, its patches' borders, a few strokes of hatching where it turns from the lamp.
+// edge, its patches' borders, a few strokes of hatching where it turns from the lamp, every stroke laid on
+// its skin so it runs along the body and over its curve. A person's orca carries a clean saddle.
 
 struct VI {
   @location(0) a0: vec4<f32>, // centre px, half size px, px a metre
@@ -143,9 +144,10 @@ fn normal(q: vec3<f32>, f: Fig) -> vec3<f32> {
 }
 
 // The patches: how white (0 black .. 1 paper) the orca is at q (chin and belly, the flank behind the
-// fin, the eye patch), how near q is to a patch's border (1 on it), and the grey saddle behind the fin
-// (1 in it), which a pen can only rule.
-fn patches(q: vec3<f32>, f: Fig) -> vec3<f32> {
+// fin, the eye patch), how near q is to a patch's border (1 on it), and the saddle behind the fin: on a
+// person's orca (`person` 1) a clean patch of paper inked round, the same on every phone, so a friend's
+// orca is known from the pod's at a glance; on the pod's, none (their black runs on).
+fn patches(q: vec3<f32>, f: Fig, person: f32) -> vec4<f32> {
   let t = clamp(0.5 - q.x / f.len, 0.0, 1.0);
   let s = spine(t, f);
   let r = radii(t, f);
@@ -171,11 +173,30 @@ fn patches(q: vec3<f32>, f: Fig) -> vec3<f32> {
   let espan = step(0.4, vz);
   w = max(w, clamp(e + 0.5, 0.0, 1.0) * espan);
   border = max(border, (1.0 - smoothstep(0.3, 0.75, abs(e))) * espan);
-  // the saddle behind the fin
-  let sad = step(0.47, t) * (1.0 - step(0.64, t)) * step(0.58 + 0.08 * sin(t * 60.0), vy);
+  // the saddle behind the fin, over the back: a rounded patch
+  let sx = (t - 0.57) / 0.1; let sy = (1.0 - vy) / 0.62;
+  let sad = (1.0 - (sx * sx + sy * sy)) / 0.2;
+  let on = person * step(0.85, length(vec2<f32>(vy, vz)));
+  w = max(w, clamp(sad + 0.5, 0.0, 1.0) * on);
+  border = max(border, (1.0 - smoothstep(0.3, 0.75, abs(sad))) * on);
   // the flukes' undersides pale
   if (t > 0.94 && p.y < -0.004 * f.len) { w = 1.0; }
-  return vec3<f32>(step(0.5, w), border, sad);
+  return vec4<f32>(step(0.5, w), border, 0.0, 0.0);
+}
+
+// Where q is on the figure's own skin: along it from the nose (m) and round it from the back (m of arc),
+// so the pen's strokes run along the body and curve over it as it turns, as a cartoonist hatches a form.
+fn skin(q: vec3<f32>, f: Fig) -> vec2<f32> {
+  let t = clamp(0.5 - q.x / f.len, 0.0, 1.0);
+  let s = spine(t, f);
+  let r = max(radii(t, f), vec2<f32>(0.004 * f.len));
+  let p = q - vec3<f32>(0.0, s.x, s.y);
+  // round from the top of the back; the seam where it closes falls on the white belly
+  let th = atan2(p.z / r.y, p.y / r.x);
+  let girth = 0.5 * (r.x + r.y);
+  // the fin and the flukes stand off the body: their own height, so strokes run up them too
+  let off = max(p.y - r.x, 0.0);
+  return vec2<f32>(t * f.len, th * girth + off * sign(p.z + 1e-4) * 0.3 - off * 0.2);
 }
 
 struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
@@ -236,16 +257,15 @@ struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
     y = world_y(pv);
     depth = depth01(pv.z);
     let key = normalize(vec3<f32>(-0.45, 0.75, -0.5));
-    let pw = patches(q, f);
+    let pw = patches(q, f, 1.0 - pod);
     // the black filled the person's way (`fill`), the white left as the paper with a few strokes of
     // hatching where it turns from the lamp, the saddle ruled; drawn on the figure, so it travels with it
-    let pf = vec2<f32>(-q.x, -q.y) * sk + vec2<f32>(hash21(vec2<f32>(seed, 1.0)), hash21(vec2<f32>(seed, 2.0))) * 2.0;
+    let pf = skin(q, f) * sk + vec2<f32>(hash21(vec2<f32>(seed, 1.0)), hash21(vec2<f32>(seed, 2.0))) * 2.0;
     let blk = fill(i.a7.y, pf, seed);
     let away = clamp(0.3 - dot(n, key), 0.0, 1.0);
-    let form = hatch(pf, 2.2, 2.6 * pt(), away * 0.8, seed + 3.0);
+    let form = hatch(pf, 1.25, 2.6 * pt(), away * 0.8, seed + 3.0);
     // a flash: the belly turned to the ball left clean paper
     ink = mix(blk, form * (1.0 - i.a5.z), pw.x);
-    if (pw.z > 0.5 && pw.x < 0.5) { ink = hatch(pf, -1.1, 2.2 * pt(), 0.55, seed + 6.0); }
     // the patches' borders and the inside of the outline, inked
     ink = max(ink, pw.y);
     let rim = 1.0 - abs(dot(n, vec3<f32>(0.0, 0.0, -1.0)));

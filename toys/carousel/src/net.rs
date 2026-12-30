@@ -23,7 +23,8 @@ const RESEND: usize = 3;
 #[derive(Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "k")]
 pub enum Msg {
-    /// my orca: angle, distance out, height, angular speed, last flash and slap (shared clock)
+    /// my orca: angle, distance out, height, angular speed, last flash and slap (shared clock), and my own
+    /// clock as I sent it, for the keeper to hand back (`World::e`)
     #[serde(rename = "o")]
     Pose {
         a: f64,
@@ -32,6 +33,8 @@ pub enum Msg {
         w: f64,
         f: f64,
         s: f64,
+        #[serde(default)]
+        c: f64,
     },
     #[serde(rename = "f")]
     Flash { t: f64 },
@@ -73,6 +76,10 @@ pub struct World {
     /// the pod's: angle, distance, height, speed, here, last flash, last slap, in the ring
     pub pod: Vec<[f64; 8]>,
     pub sl: Vec<[f64; 6]>,
+    /// each follower's last pose clock handed back: seat, its clock, and how long the keeper held it (s),
+    /// so the follower can take the way there and back out of the keeper's clock
+    #[serde(default)]
+    pub e: Vec<[f64; 3]>,
 }
 
 fn fine(x: f64, lo: f64, hi: f64) -> bool {
@@ -82,6 +89,12 @@ fn fine(x: f64, lo: f64, hi: f64) -> bool {
 /// A moment in the shared clock: near enough to now to be believed.
 fn when(x: f64, now: f64) -> bool {
     x.is_finite() && (x - now).abs() < 600.0
+}
+
+/// A moment the keeper keeps (the boil, the round's end): any time before now, however long ago, or a
+/// little ahead (the boil is called ahead).
+fn past(x: f64, now: f64) -> bool {
+    x.is_finite() && x - now < 60.0
 }
 
 /// A friend's orca as it last told us, run on between messages.
@@ -113,12 +126,15 @@ pub struct Net {
     synced: bool,
     last_pose: f64,
     last_world: f64,
+    last_boil: f64,
     heard: [Heard; RING],
     pub seen: Vec<Seen>,
     /// the world arrived since we joined
     pub adopted: bool,
     /// the slot this phone swims
     pub me: usize,
+    /// as keeper: each seat's last pose clock, and when (shared clock) it came
+    echo: [(f64, f64); RING],
 }
 
 impl Default for Net {
@@ -128,10 +144,12 @@ impl Default for Net {
             synced: false,
             last_pose: -9.0,
             last_world: -9.0,
+            last_boil: f64::NAN,
             heard: [Heard::default(); RING],
             seen: Vec::with_capacity(16),
             adopted: false,
             me: 0,
+            echo: [(f64::NAN, 0.0); RING],
         }
     }
 }
@@ -261,8 +279,17 @@ impl Net {
         let keeper = line.keeper();
         let mine = mine(line, self.me);
         match msg {
-            Msg::Pose { a, r, y, w, f, s } if from != mine => {
-                self.pose(sea, from, [a, r, y, w, f, s], t)
+            Msg::Pose {
+                a,
+                r,
+                y,
+                w,
+                f,
+                s,
+                c,
+            } if from != mine => {
+                self.pose(sea, from, [a, r, y, w, f, s], t);
+                self.echo_of(keeper, from, c, now);
             }
             Msg::Flash { t: ft } if when(ft, now) && from != mine => {
                 let o = &mut sea.orcas[from];
@@ -283,7 +310,7 @@ impl Net {
                 big,
             } if from_keeper => {
                 if let Some(s) = valid_struck(id, st, by, a, n, big, now) {
-                    if !sea.slaps.iter().any(|k| k.id == s.id && k.t == s.t) {
+                    if !sea.slaps.iter().any(|k| k.same(&s)) {
                         self.seen.push(Seen::Struck(s));
                     }
                     sea.remember(s, now);
@@ -291,6 +318,15 @@ impl Net {
             }
             Msg::World(w) if from_keeper => self.adopt(sea, &w, t),
             _ => {}
+        }
+    }
+
+    /// As keeper, a follower's pose clock kept to hand back in the next world.
+    fn echo_of(&mut self, keeper: bool, from: usize, c: f64, now: f64) {
+        if keeper && c.is_finite() {
+            if let Some(e) = self.echo.get_mut(from) {
+                *e = (c, now);
+            }
         }
     }
 
@@ -326,7 +362,7 @@ impl Net {
         if !fine(w.t, -1e7, 1e9) {
             return;
         }
-        let cand = w.t - t;
+        let cand = w.t + self.half_trip(w, t) - t;
         if !self.synced || (cand - self.offset).abs() > 1.5 {
             shift(sea, cand - self.offset);
             self.offset = cand;
@@ -341,8 +377,8 @@ impl Net {
             && fine(w.lk, 0.0, 1.0)
             && fine(w.ml, -10.0, 10.0)
             && when(w.t0, now)
-            && when(w.bo, now)
-            && when(w.end, now))
+            && past(w.bo, now)
+            && past(w.end, now))
         {
             return;
         }
@@ -354,7 +390,7 @@ impl Net {
         sea.round = w.n;
         sea.t0 = w.t0;
         sea.phase = if w.rest { Phase::Rest } else { Phase::Herd };
-        sea.ended = w.end;
+        sea.ended = w.end.max(now - 600.0);
         let k = if first { 1.0 } else { 0.35 };
         sea.dense += (w.d - sea.dense) * k;
         sea.school += (w.sc - sea.school) * k;
@@ -363,7 +399,7 @@ impl Net {
         sea.mill += sea::wrap(w.ml - sea.mill) * k;
         sea.eaten = w.ea.min(10_000);
         sea.last_gulls = w.lg.min(sea::MOST_GULLS);
-        sea.boil = w.bo;
+        sea.boil = w.bo.max(now - 600.0);
         sea.on = w.sw;
         adopt_pod(sea, &w.pod, first, now);
         for s in w.sl.iter().take(RESEND) {
@@ -379,6 +415,17 @@ impl Net {
                 sea.remember(s, now);
             }
         }
+    }
+
+    /// Half the way to the keeper and back, from the pose clock it handed back to this seat (or none heard
+    /// yet: 0, and the clock runs a lag behind until it is).
+    fn half_trip(&self, w: &World, t: f64) -> f64 {
+        w.e.iter()
+            .take(RING)
+            .find(|e| e[0] == self.me as f64)
+            .map(|e| (t - e[1] - e[2]) * 0.5)
+            .filter(|h| fine(*h, 0.0, 2.0))
+            .unwrap_or(0.0)
     }
 
     /// The friends' orcas run on from what they last said, eased toward it.
@@ -416,6 +463,9 @@ impl Net {
         if let Some(h) = self.heard.get_mut(seat) {
             *h = Heard::default();
         }
+        if let Some(e) = self.echo.get_mut(seat) {
+            *e = (f64::NAN, 0.0);
+        }
     }
 
     /// Tell the others my orca, and, as keeper, the world, when it's time.
@@ -435,12 +485,28 @@ impl Net {
                     w: round(o.w, 1e3),
                     f: round(o.flash, 1e3),
                     s: round(o.slap, 1e3),
+                    c: round(t, 1e4),
                 },
             );
         }
-        if line.keeper() && (t - self.last_world >= WORLD_EVERY || t < self.last_world) {
+        // the boil called: at once, not at the next world
+        let called = sea.boil != self.last_boil;
+        if line.keeper() && (called || t - self.last_world >= WORLD_EVERY || t < self.last_world) {
             self.last_world = t;
-            Net::send(line, &Msg::World(world(sea, self.now(t))));
+            self.last_boil = sea.boil;
+            let now = self.now(t);
+            let mut w = world(sea, now);
+            for &s in line.here() {
+                let (c, got) = self
+                    .echo
+                    .get(s as usize)
+                    .copied()
+                    .unwrap_or((f64::NAN, 0.0));
+                if s as usize != me && c.is_finite() && (0.0..2.0).contains(&(now - got)) {
+                    w.e.push([s as f64, c, round(now - got, 1e4)]);
+                }
+            }
+            Net::send(line, &Msg::World(w));
         }
     }
 }
@@ -546,6 +612,7 @@ pub fn world(sea: &Sea, now: f64) -> World {
         sw: sea.on,
         pod,
         sl,
+        e: Vec::new(),
     }
 }
 
@@ -577,7 +644,11 @@ mod tests {
                 1300.0,
             );
         }
-        let w = serde_json::to_string(&Msg::World(world(&s, 123_456.789))).unwrap();
+        let mut w = world(&s, 123_456.789);
+        for k in 1..RING {
+            w.e.push([k as f64, 98_765.432_1, 0.1234]);
+        }
+        let w = serde_json::to_string(&Msg::World(w)).unwrap();
         assert!(w.len() < 900, "{} bytes: {w}", w.len());
     }
 
