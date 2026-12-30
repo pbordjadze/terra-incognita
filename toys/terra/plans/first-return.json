@@ -1,6 +1,6 @@
 {
  "_": "Home is where it was (painting-company row 246): into Fireflies, back by the Earth mark to its card, the card swiped down out of the way, and the lights the reader first saw are there again: Meander's, on the Rio Beni in South America, is touched by name (a light not on screen, or under the card, is a plan error) and its card opened. Meander's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
- "seconds": 24.8,
+ "seconds": 26.4,
  "fps": 20,
  "strict_taps": true,
  "events": [
@@ -18,14 +18,18 @@
   },
   {
    "t": 5.3,
+   "tap": "fireflies"
+  },
+  {
+   "t": 6.9,
    "tap": "card"
   },
   {
-   "t": 10.2,
+   "t": 11.8,
    "tap": "earth"
   },
   {
-   "t": 14.2,
+   "t": 15.8,
    "drag": [
     "card",
     [
@@ -36,15 +40,15 @@
    "for": 0.3
   },
   {
-   "t": 16.2,
+   "t": 17.8,
    "tap": "meander"
   },
   {
-   "t": 18.2,
+   "t": 19.8,
    "tap": "meander"
   },
   {
-   "t": 21.4,
+   "t": 23.0,
    "tap": "card"
   }
  ],
@@ -54,15 +58,15 @@
    "name": "opening"
   },
   {
-   "t": 4.9,
+   "t": 6.5,
    "name": "card"
   },
   {
-   "t": 16.1,
+   "t": 17.7,
    "name": "home"
   },
   {
-   "t": 24.3,
+   "t": 25.9,
    "name": "meander"
   }
  ]
