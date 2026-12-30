@@ -216,6 +216,12 @@ impl Table {
         self.board.d[STRIKER].on = false;
         self.phase = Phase::Aim;
         self.say(Event::Turn(seat));
+        self.think();
+    }
+
+    /// The toy's player, if the seat at turn is his, starts thinking about the table as it stands.
+    fn think(&mut self) {
+        let seat = self.game.turn;
         if self.who[seat] == Who::Toy && self.game.winner.is_none() {
             let seed = self.seed ^ (self.shots.len() as u64).wrapping_mul(0x5851_F42D);
             self.ai.begin(
@@ -550,24 +556,31 @@ impl Table {
     }
 
     /// The rules' switches, in `Carrom::switches`' order: covering the queen, the striker's due, the powder.
-    /// One turned while a stroke rolls waits until it has come to rest.
+    /// One turned while a stroke rolls waits until it has come to rest (only its last turn kept); one turned
+    /// while the toy's player aims sets him thinking again under the new laws.
     pub fn switch(&mut self, i: usize, on: bool) {
+        if i > 2 {
+            return;
+        }
         if self.phase == Phase::Roll {
-            if self.waiting.len() < 16 {
-                self.waiting.push((i, on));
-            }
+            self.waiting.retain(|w| w.0 != i);
+            self.waiting.push((i, on));
             return;
         }
         let mut laws = self.game.laws;
         match i {
             0 => laws.cover = on,
             1 => laws.striker_due = on,
-            2 => self.board.powder = on,
-            _ => return,
+            _ => self.board.powder = on,
         }
         self.game.laws = laws;
-        if self.shots.len() < MOST_LINES {
-            self.shots.push(format!("law {i} {}", u8::from(on)));
+        // (always written down: a game past its lines' limit is refused whole on restore, never misread)
+        self.shots.push(format!("law {i} {}", u8::from(on)));
+        if self.phase == Phase::Aim && (self.ai.busy() || self.hand.is_some()) {
+            self.aim = None;
+            self.hand = None;
+            self.ai.stop();
+            self.think();
         }
     }
 }

@@ -161,3 +161,30 @@ fn a_game_longer_than_a_game_keeps_is_refused_not_cut_short() {
     let lines = vec!["law 2 1".to_string(); MOST_LINES + 1];
     assert!(Table::replay(2, &lines, 0).is_none());
 }
+
+#[test]
+fn a_switch_turned_many_times_while_a_stroke_rolls_ends_as_last_turned() {
+    let mut t = Table::new(2, Laws::default(), true, 6);
+    run(&mut t, 60.0, |t| t.phase == Phase::Roll);
+    for k in 0..41 {
+        t.switch(0, k % 2 == 1);
+    }
+    assert_eq!(t.waiting, vec![(0, false)]);
+    run(&mut t, 60.0, |t| t.phase != Phase::Roll);
+    t.update(1.0 / 60.0);
+    assert!(!t.game.laws.cover);
+}
+
+#[test]
+fn the_toy_thinks_again_when_a_switch_turns_as_he_aims() {
+    let mut t = Table::new(2, Laws::default(), true, 3);
+    assert!(t.ai.busy(), "he is thinking about the break");
+    t.switch(2, false);
+    assert!(t.ai.busy(), "and thinks again");
+    // he plays on: what he plays is the game's, and plays again from its lines
+    run(&mut t, 600.0, |t| {
+        t.shots.len() >= 10 && t.phase == Phase::Aim
+    });
+    let again = Table::replay(2, &t.lines(), 3).expect("it replays");
+    assert_eq!(again.game, t.game);
+}
