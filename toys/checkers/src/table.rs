@@ -21,10 +21,13 @@ pub enum Who {
 pub enum Heard {
     /// A cap picked up off the board.
     Lift,
-    /// A cap put down: how hard (0 to 1), and whether it landed over a jump.
+    /// A cap put down: how hard (0 to 1), whether it landed over a jump, whose it is and the square the
+    /// move lands on (or, a jump half made, the stop it waits on).
     Slap {
         hard: f32,
         jump: bool,
+        side: Side,
+        at: usize,
     },
     /// A taken cap swept into the taker's pile.
     Taken,
@@ -359,6 +362,8 @@ impl Table {
                 self.heard.push(Heard::Slap {
                     hard: if last { s.hard } else { 0.55 },
                     jump: s.mv.is_capture(),
+                    side: s.side,
+                    at: s.mv.to(),
                 });
             }
         }
@@ -514,7 +519,12 @@ impl Table {
             .filter(|m| m.stops()[h.chosen.len()..].contains(&(s as u8)))
             .copied()
             .collect();
-        if cands.is_empty() {
+        // jumps ending here by different routes (a flying king's): the route is the player's, so the cap
+        // goes back to be carried by a stop on the way
+        let mut ends = cands.iter().filter(|m| m.to() == s);
+        let first = ends.next().copied();
+        let ambiguous = first.is_some_and(|f| ends.any(|m| m.taken != f.taken));
+        if cands.is_empty() || ambiguous {
             if s != here {
                 self.back = Some(Return {
                     from: [h.at[0], h.at[1]],
@@ -530,8 +540,8 @@ impl Table {
             }
             return false;
         }
-        if let Some(m) = cands.iter().find(|m| m.to() == s) {
-            self.begin_move(*m, 0.75);
+        if let Some(m) = first {
+            self.begin_move(m, 0.75);
             return true;
         }
         // a landing on the way: the cap waits there, the jump half made
@@ -543,6 +553,8 @@ impl Table {
         self.heard.push(Heard::Slap {
             hard: 0.5,
             jump: true,
+            side: self.game.pos.to_move,
+            at: s,
         });
         false
     }

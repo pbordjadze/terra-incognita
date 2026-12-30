@@ -294,6 +294,12 @@ impl<'a> Search<'a> {
             self.lists[ply] = list;
             return 0;
         }
+        // past the horizon with jumps not forced, the side may decline them all: never worse than standing pat
+        let best = if depth <= 0 && !self.rules.forced {
+            best.max(evaluate(p, &self.rules))
+        } else {
+            best
+        };
         self.lists[ply] = list;
         let flag = if best <= a0 {
             3

@@ -320,3 +320,15 @@ fn an_illegal_move_is_refused() {
     assert!(!g.play(&m));
     assert!(g.played.is_empty());
 }
+
+#[test]
+fn a_switch_after_the_end_leaves_the_game_decided() {
+    // blocked, and lost: a rule switched on or off now is for the next game
+    let mut g = game_at(pos(&[28], &[], &[32], &[], Side::Black), Rules::POOL);
+    assert_eq!(g.end, Some(End::Won(Side::White)));
+    g.set_rules(Rules::STRAIGHT);
+    assert_eq!(g.end, Some(End::Won(Side::White)));
+    assert!(g.legal().is_empty());
+    g.set_rules(Rules::POOL);
+    assert_eq!(g.end, Some(End::Won(Side::White)));
+}

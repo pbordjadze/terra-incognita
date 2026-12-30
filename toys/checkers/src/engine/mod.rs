@@ -76,7 +76,11 @@ struct Job {
     depth: i32,
     nodes: u64,
     best: Option<Move>,
+    /// The root moves' scores at the last depth searched to its end (a depth cut off mid-way never lands
+    /// here, so a noisy choice is always among every move, at one depth).
     scored: Vec<(Move, i32)>,
+    /// The depth being searched now.
+    trial: Vec<(Move, i32)>,
 }
 
 impl Thinker {
@@ -128,6 +132,7 @@ impl Thinker {
                 nodes: 0,
                 best: None,
                 scored: Vec::with_capacity(legal.len()),
+                trial: Vec::with_capacity(legal.len()),
             });
         }
         if legal.len() == 1 {
@@ -150,13 +155,14 @@ impl Thinker {
             }
             let mut s = Search::new(game.rules, &mut self.table, game.seen());
             s.limit = left;
-            let ok = s.root(&game.pos, job.depth, legal, noise > 0, &mut job.scored);
+            let ok = s.root(&game.pos, job.depth, legal, noise > 0, &mut job.trial);
             let used = s.nodes.min(left);
             left -= used;
             job.nodes += used;
             self.last_nodes += used;
             match ok {
                 Some(()) => {
+                    std::mem::swap(&mut job.scored, &mut job.trial);
                     job.best = job.scored.first().map(|x| x.0);
                     // a won or lost game seen to the end needs no deeper look
                     let decided = job

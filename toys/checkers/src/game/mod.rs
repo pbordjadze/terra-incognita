@@ -101,9 +101,7 @@ impl Game {
             self.changes.push((ply, rules));
         }
         self.rules = rules;
-        if !matches!(self.end, Some(End::Drawn(_))) {
-            self.end = None;
-        }
+        // a game already decided stays decided (its result is given): the switch is for the next game
         self.refresh();
     }
 

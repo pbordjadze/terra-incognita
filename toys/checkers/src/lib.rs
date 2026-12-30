@@ -91,20 +91,23 @@ impl Checkers {
             use sound::Hit;
             match h {
                 Heard::Lift => self.sound.hit(Hit::Lift { pan }),
-                Heard::Slap { hard, jump } => {
+                Heard::Slap {
+                    hard,
+                    jump,
+                    side,
+                    at,
+                } => {
+                    let pan = self.pan_of(at);
                     self.sound.hit(Hit::Cap { hard, pan });
-                    let white = self.table.game.pos.to_move == Side::Black;
-                    if let Some(m) = last {
-                        self.sound.hit(sound::note_for(white, col(m.to()), jump));
-                        // the thumb's alternating bass under it, on the move's last landing
-                        if hard > 0.6 || !jump {
-                            let n = self.table.game.played.len();
-                            self.sound.hit(sound::thumb(n));
-                        }
+                    let white = side == Side::White;
+                    self.sound.hit(sound::note_for(white, col(at), jump));
+                    // the thumb's alternating bass under it, on the move's last landing
+                    if hard > 0.6 || !jump {
+                        let n = self.table.game.played.len();
+                        self.sound.hit(sound::thumb(n));
                     }
                     // felt by the person who put it down, not when the toy plays
-                    let mover = if white { Side::White } else { Side::Black };
-                    if self.table.who[mover.index()] == Who::Person {
+                    if self.table.who[side.index()] == Who::Person {
                         ctx.feel(Haptic::Tick);
                     }
                 }
