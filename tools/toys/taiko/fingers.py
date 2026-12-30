@@ -5,10 +5,11 @@ the film sees where and when a finger landed and can judge the toy's answer to i
     python3 tools/toys/taiko/fingers.py <out-dir> <plan.json>     # then: bash tools/toys/film.sh <out-dir> <plan.json>
 
 The check's own ring (`"fingers": true`) is white and lasts only while a tap is down (80 ms, two frames at
-24 fps), faint on Taiko's cream paper. This marks each point tap of the plan in a blue no print of the toy
-uses: a filled fingertip (44 pt) for the first 0.15 s, then a ring that widens and fades over 0.5 s, each
-with a white halo so it reads on the black drums too. It rewrites `<out>/film/NNNN.png` in place (play the
-plan again for clean frames). Needs Pillow and numpy.
+24 fps), faint on Taiko's cream paper. This marks each point tap of the plan as a fingertip pressed on the
+glass: a translucent grey pad (32 by 40 pt) with a fingerprint's ridges, for 0.2 s, fading over 0.15 s.
+It is grey and photographic on purpose, so it reads as the player's finger over the page, not as a mark
+the print makes (a critic took round 2's blue ring for the toy's own). It rewrites `<out>/film/NNNN.png`
+in place (play the plan again for clean frames). Needs Pillow and numpy.
 """
 import json
 import sys
@@ -17,34 +18,31 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-BLUE = np.array([40.0, 110.0, 230.0])
-WHITE = np.array([255.0, 255.0, 255.0])
-DOWN = 0.15
-FADE = 0.5
+PAD = np.array([70.0, 66.0, 62.0])
+RIDGE = np.array([30.0, 28.0, 26.0])
+DOWN = 0.2
+FADE = 0.15
 
 
 def mark(px: np.ndarray, cx: float, cy: float, age: float, ppp: float) -> None:
     h, w, _ = px.shape
-    r0 = 22.0 * ppp
-    grow = max(0.0, age - DOWN) / FADE
-    r = r0 * (1.0 + 0.8 * grow)
-    fade = 1.0 - grow
-    lw = 3.0 * ppp
-    reach = int(r + 3 * lw)
+    rx, ry = 16.0 * ppp, 20.0 * ppp
+    fade = 1.0 - max(0.0, age - DOWN) / FADE
+    reach = int(ry + 2 * ppp)
     x0, x1 = max(0, int(cx) - reach), min(w, int(cx) + reach)
     y0, y1 = max(0, int(cy) - reach), min(h, int(cy) + reach)
     if x0 >= x1 or y0 >= y1:
         return
     ys, xs = np.mgrid[y0:y1, x0:x1]
-    d = np.hypot(xs + 0.5 - cx, ys + 0.5 - cy)
-    ring = np.clip(1.0 - np.abs(d - r) / lw, 0.0, 1.0)
-    halo = np.clip(1.0 - np.abs(d - r) / (lw * 2.2), 0.0, 1.0)
-    fill = (d < r).astype(float) * (0.35 if age < DOWN else 0.0)
+    # the pad sits a little below the point it presses, as a fingertip's does
+    e = np.hypot((xs + 0.5 - cx) / rx, (ys + 0.5 - cy - 0.15 * ry) / ry)
+    pad = np.clip((1.0 - e) * 6.0, 0.0, 1.0)
+    ridges = (0.5 + 0.5 * np.cos(e * 9.0 * np.pi)) * pad * np.clip(1.0 - e, 0.0, 1.0)
     region = px[y0:y1, x0:x1].astype(float)
-    a_halo = (halo * 0.8 * fade)[..., None]
-    region = region * (1 - a_halo) + WHITE * a_halo
-    a = (np.maximum(ring * 0.95, fill) * fade)[..., None]
-    region = region * (1 - a) + BLUE * a
+    a = (pad * 0.38 * fade)[..., None]
+    region = region * (1 - a) + PAD * a
+    a = (ridges * 0.35 * fade)[..., None]
+    region = region * (1 - a) + RIDGE * a
     px[y0:y1, x0:x1] = np.clip(region, 0, 255).astype(np.uint8)
 
 
