@@ -425,7 +425,8 @@ impl Voice {
         } else {
             [69.0, 65.0, 60.0, 0.0, 0.0, 0.0]
         };
-        let i = (if won { 6 } else { 3 }) - 1 - left as usize;
+        // (`left` is the count before this note: the first note is the line's first)
+        let i = (if won { 6usize } else { 3 }).saturating_sub(left as usize);
         let n = line[i.min(5)];
         if n > 0.0 {
             self.pluck(n, 0.4, false, 0.0);

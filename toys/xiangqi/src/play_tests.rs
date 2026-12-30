@@ -174,3 +174,28 @@ fn a_mate_has_its_beat_the_general_falls_once_the_lamp_flares_the_winners_hand_l
     run(&mut p, &lay, e + 2.0, e + 4.0);
     assert!(p.flare() < 0.3, "and the flare dies back: {}", p.flare());
 }
+
+#[test]
+fn restored_after_a_capture_every_disc_is_still_there_for_the_next_game() {
+    let lay = Layout::new([390.0, 844.0]);
+    let g = Game::from_lines(Laws::default(), "h2h9").expect("the cannon takes the horse");
+    let mut d = Discs::new(&g.pos, &lay);
+    assert_eq!(d.d.len(), 32);
+    assert_eq!(d.at.iter().filter(|a| a.is_some()).count(), 31);
+    assert_eq!(d.taken[Side::Red.index()], 1);
+    d.reset(&crate::game::Position::start());
+    assert_eq!(d.at.iter().filter(|a| a.is_some()).count(), 32);
+    assert_eq!(d.taken, [0, 0]);
+}
+
+#[test]
+fn a_restored_game_that_was_over_plays_again() {
+    let (lay, mut p) = table();
+    run(&mut p, &lay, 0.0, 0.5);
+    // a save taken after a mate (the end set by hand here)
+    p.game.end = Some(End::Mate { winner: Side::Red });
+    p.restored();
+    assert!(p.ended_at().is_some());
+    run(&mut p, &lay, 0.5, 12.0);
+    assert!(p.game.end.is_none(), "left playing itself, it starts again");
+}

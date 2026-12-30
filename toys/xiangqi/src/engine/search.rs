@@ -6,7 +6,7 @@
 use super::eval::evaluate;
 use super::order::{Order, MAX_PLY};
 use crate::game::movegen::{captures, in_check, left_safe, pseudo};
-use crate::game::{Move, Position, Undo};
+use crate::game::{Laws, Move, Position, Undo};
 
 pub const MATE: i32 = 30_000;
 const INF: i32 = 32_000;
@@ -101,6 +101,8 @@ pub struct Search {
     keys: Vec<i32>,
     stack: Vec<Frame>,
     tt: Vec<Entry>,
+    /// the laws the table's entries were searched under (its hashes leave them out)
+    tt_laws: Laws,
     order: Order,
     /// a score handed down from a child just finished
     ret: Option<i32>,
@@ -136,6 +138,7 @@ impl Search {
             keys: Vec::with_capacity(MAX_PLY * 160),
             stack: Vec::with_capacity(MAX_PLY + 2),
             tt: vec![EMPTY; 1 << TT_BITS],
+            tt_laws: Laws::default(),
             order: Order::new(),
             ret: None,
             depth_done: 0,
@@ -159,6 +162,11 @@ impl Search {
         seed: u64,
     ) {
         self.pos = pos.clone();
+        if pos.laws != self.tt_laws {
+            // a law switched: what the table knows was judged under the others
+            self.tt.fill(EMPTY);
+            self.tt_laws = pos.laws;
+        }
         self.path.clear();
         // (the last 120 plies are all a repetition could reach back to)
         let from = history.len().saturating_sub(120);

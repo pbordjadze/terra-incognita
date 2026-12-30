@@ -298,10 +298,16 @@ impl Table {
         }
     }
 
-    /// The rules changed (a switch): the game goes on under them.
+    /// The rules changed (a switch): the game goes on under them from the position now, which becomes the
+    /// game's start, so its move list replays under the rules it is saved with (the moves before were made
+    /// under the others).
     pub fn set_rules(&mut self, rules: Rules) {
         self.rules = rules;
-        self.game.rules = rules;
+        if self.game.moves.is_empty() {
+            self.game.rules = rules;
+        } else {
+            self.game = Game::from(self.game.board(), rules);
+        }
         self.search = None;
         self.lift = None;
     }
@@ -688,14 +694,16 @@ impl Table {
         serde_json::to_string(&s).unwrap_or_default()
     }
 
-    /// The table given back from a save (nothing changes for a save that isn't whole).
-    pub fn restore(&mut self, saved: &str, rules: Rules) {
+    /// The table given back from a save, under the rules it was played by (nothing changes for a save that
+    /// isn't whole).
+    pub fn restore(&mut self, saved: &str) {
         let Ok(s) = serde_json::from_str::<Saved>(saved) else {
             return;
         };
         if s.lines.len() > 20_000 || s.wise.iter().any(|&w| w >= STRENGTHS.len()) {
             return;
         }
+        let rules = s.rules;
         let Some(game) = Game::replay_from(s.start, rules, &s.lines) else {
             return;
         };

@@ -172,9 +172,28 @@ impl Play {
                 self.game = g;
                 self.engine.stop();
                 self.chosen = None;
+                // the replay may end the game under the new law (a mate, a stalemate), or go on past an end
+                match self.game.end {
+                    Some(end) if self.ended.is_none() => self.finished(end),
+                    Some(_) => {}
+                    None => {
+                        self.ended = None;
+                        self.fell = false;
+                    }
+                }
             }
             _ => self.new_game(),
         }
+    }
+
+    /// A game restored from a save: over already if it ended (its point was counted when it did), so the
+    /// toy plays again after the usual pause and a touch starts the next.
+    pub fn restored(&mut self) {
+        self.engine.stop();
+        self.chosen = None;
+        self.lifted = None;
+        self.ended = self.game.end.map(|_| self.t);
+        self.fell = self.ended.is_some();
     }
 
     /// Whose turn: the side to move, while the game is on.

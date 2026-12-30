@@ -315,6 +315,7 @@ impl Toy for Xiangqi {
         }
         let pos = self.play.game.pos.clone();
         self.play.discs = discs::Discs::new(&pos, &self.lay);
+        self.play.restored();
     }
 
     fn anchors(&self) -> Vec<(String, [f64; 2])> {

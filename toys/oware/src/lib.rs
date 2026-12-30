@@ -305,8 +305,10 @@ impl Toy for Oware {
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let rules = self.rules_now();
-        self.table.restore(saved, rules);
+        self.table.restore(saved);
+        // the switches as the saved game was played
+        let r = self.table.rules;
+        self.on = [r.skip_origin, r.chain, r.grand_slam_forfeit, r.feeding];
         self.printed = None;
     }
 

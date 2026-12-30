@@ -39,11 +39,26 @@ pub struct Discs {
 }
 
 impl Discs {
-    /// The discs of a position, each on its point.
+    /// The whole set of 32 discs, each of a position's on its point and the rest (taken before it) already
+    /// beside their takers, every one where it belongs at once.
     pub fn new(pos: &Position, lay: &Layout) -> Discs {
+        let mut discs = Discs::set(lay);
+        discs.reset(pos);
+        for i in 0..discs.d.len() {
+            if let Some(t) = discs.target(i, lay) {
+                discs.d[i].pos = t;
+                discs.d[i].lift = 0.0;
+            }
+        }
+        discs
+    }
+
+    /// A set's discs, on the starting points.
+    fn set(lay: &Layout) -> Discs {
+        let start = Position::start();
         let mut d = Vec::with_capacity(32);
         let mut at = [None; POINTS];
-        for (p, &pc) in pos.board.iter().enumerate() {
+        for (p, &pc) in start.board.iter().enumerate() {
             if pc.is_none() {
                 continue;
             }
@@ -66,7 +81,8 @@ impl Discs {
     }
 
     /// The discs sent home to a new position: each kind's discs back to that kind's points, nearest first,
-    /// sliding there from wherever they are (a new game set up by hand).
+    /// sliding there from wherever they are (a new game set up by hand); a disc the position has no point for
+    /// was taken, and lies beside the other side, counted afresh.
     pub fn reset(&mut self, pos: &Position) {
         self.at = [None; POINTS];
         self.taken = [0; 2];
@@ -90,6 +106,12 @@ impl Discs {
                 self.d[i].home = Home::Point(p as u8);
                 self.at[p] = Some(i as u8);
             }
+        }
+        for (i, _) in free.iter().enumerate().filter(|(_, &f)| f) {
+            let by = self.d[i].piece.side().map_or(Side::Red, Side::other);
+            let k = self.taken[by.index()];
+            self.taken[by.index()] = k.saturating_add(1);
+            self.d[i].home = Home::Taken { by, k };
         }
     }
 

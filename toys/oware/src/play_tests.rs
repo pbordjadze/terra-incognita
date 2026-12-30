@@ -97,6 +97,29 @@ fn the_toys_square_turns_its_strength() {
 }
 
 #[test]
+fn a_save_comes_back_under_the_rules_it_was_played_by_even_switched_mid_game() {
+    let mut tb = Table::new(Rules::ABAPA);
+    tb.down(0, Spot::House(1), 1, 0.5);
+    tb.up(1, Spot::House(1), false, 0.6);
+    let t = run(&mut tb, 0.6, 8.0);
+    let mut off = Rules::ABAPA;
+    off.feeding = false;
+    off.chain = false;
+    tb.set_rules(off);
+    tb.down(0, Spot::House(2), 2, t + 0.1);
+    tb.up(2, Spot::House(2), false, t + 0.2);
+    run(&mut tb, t + 0.2, 16.0);
+    // the moves since the switch, made under it, are the game's list now
+    assert_eq!(tb.game.moves.len(), 2, "{}", tb.game.to_lines());
+    let saved = tb.save();
+    let mut back = Table::new(Rules::ABAPA);
+    back.restore(&saved);
+    assert_eq!(back.rules, off);
+    assert_eq!(back.game.rules, off);
+    assert_eq!(back.game.board(), tb.game.board());
+}
+
+#[test]
 fn a_save_gives_the_same_game_back_and_junk_changes_nothing() {
     let mut tb = Table::new(Rules::ABAPA);
     tb.down(0, Spot::House(1), 1, 0.5);
@@ -104,7 +127,7 @@ fn a_save_gives_the_same_game_back_and_junk_changes_nothing() {
     run(&mut tb, 0.6, 8.0);
     let saved = tb.save();
     let mut back = Table::new(Rules::ABAPA);
-    back.restore(&saved, Rules::ABAPA);
+    back.restore(&saved);
     assert_eq!(back.game.board(), tb.game.board());
     assert_eq!(back.human, tb.human);
     assert!(!back.alone());
@@ -116,7 +139,7 @@ fn a_save_gives_the_same_game_back_and_junk_changes_nothing() {
         &saved.replace("\"lines\":\"", "\"lines\":\"9 "),
     ] {
         let mut j = Table::new(Rules::ABAPA);
-        j.restore(junk, Rules::ABAPA);
+        j.restore(junk);
         assert!(j.alone(), "{junk}");
         assert!(j.game.moves.is_empty());
     }
