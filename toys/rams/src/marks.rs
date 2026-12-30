@@ -134,6 +134,19 @@ pub fn thumb(
     h.rag = 0.1;
     h.dry = 0.0;
     let n = 24;
+    // waiting with no finger down, it is pale cream on a dark halo so it shows on the ochre rock
+    let wait = ((1.0 - cover) * 2.2).clamp(0.0, 1.0);
+    let cream = hex(0xf8f1df);
+    if wait > 0.0 {
+        for i in 0..n {
+            let (a0, a1) = (
+                i as f64 / n as f64 * TAU,
+                (i + 1) as f64 / n as f64 * TAU + 0.2,
+            );
+            let p = |a: f64| [c[0] + a.cos() * r, c[1] + a.sin() * r];
+            h.stroke(p(a0), p(a1), r * 0.2, dark, 0.55 * wait);
+        }
+    }
     for i in 0..n {
         let (a0, a1) = (
             i as f64 / n as f64 * TAU,
@@ -145,13 +158,7 @@ pub fn thumb(
                 c[1] + (a - PI * 0.5).sin() * r,
             ]
         };
-        h.stroke(
-            p(a0),
-            p(a1),
-            r * 0.11,
-            mix(dark, hex(0xc9b791), 1.0 - cover),
-            1.0,
-        );
+        h.stroke(p(a0), p(a1), r * 0.11, mix(dark, cream, wait), 1.0);
     }
     let lit = (k.clamp(0.0, 1.0) * n as f64).round() as usize;
     for i in 0..lit {
@@ -168,7 +175,7 @@ pub fn thumb(
             p(a0),
             p(a1),
             r * (0.16 - 0.07 * u),
-            mix(horn, hex(0xc9b791), (1.0 - cover) * 0.6),
+            mix(horn, cream, wait * 0.35),
             1.0,
         );
     }
