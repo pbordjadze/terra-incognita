@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(plains());
     all
 }
 
@@ -693,6 +694,32 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Crowds on Africa's plains: a colony's nest in the Kalahari, a herd at the Mara.
+fn plains() -> Vec<Door> {
+    vec![
+        Door {
+            id: "weavers",
+            name: "Weavers",
+            place: "Kgalagadi, near Twee Rivieren, South Africa",
+            line: "One nest of straw, a whole colony.",
+            at: [weavers::PLACE.0, weavers::PLACE.1],
+            tint: [0.88, 0.56, 0.28],
+            degree: 2,
+            open: rooms::open::<weavers::Weavers>,
+        },
+        Door {
+            id: "crossing",
+            name: "The Crossing",
+            place: "Lookout Crossing, Mara River, Kenya",
+            line: "The herd waits for one to jump.",
+            at: [crossing::PLACE.0, crossing::PLACE.1],
+            tint: [0.70, 0.72, 0.34],
+            degree: 5,
+            open: rooms::open::<crossing::Crossing>,
         },
     ]
 }

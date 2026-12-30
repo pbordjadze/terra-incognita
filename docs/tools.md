@@ -62,6 +62,10 @@ Rebuild, never hand-edit.
 | Skyglow's night | Flagstaff from Mount Elden's lookout: the ground seen from the eye (AWS Terrain Tiles), the town's lamps and main roads (OpenStreetMap), the stars (Hipparcos) and the Milky Way (NASA's Deep Star Maps), the night's sidereal time | `python3 tools/toys/skyglow/build.py [--cache <dir>] [--skip-sky]` | Skyglow's `data/` |
 | Skyglow's plans | every Skyglow plan played, each filmed one made an MP4 and a contact sheet | `bash tools/toys/skyglow/play_all.sh [plan ...]` | by hand, for critics |
 | Skyglow's icon | `toys/skyglow/icon.png`, a cone of lamplight over a town | `python3 tools/toys/skyglow/icon.py` | Skyglow |
+| Weavers with a crowd | Weavers played among forty strangers on an in-process hub (`toys/weavers/src/crowd.rs`), filmed with its sound, so the crowd is seen and heard without a live line | `bash tools/toys/weavers/crowd.sh <out-dir>` (`tools/toys/weavers/crowd.json`) | by hand, for critics |
+| Weavers' strobe | a film's line drawing blinking or wiped: each frame's ink in the tree and nest, frames where it drops by a fifth and comes back, or a third goes at once (the flashes check measures light and misses this) | `python3 tools/toys/weavers/strobe.py <film>... [--half left\|right]` | by hand, after a change to the pen or the sheets |
+| The Crossing's sitters | the Crossing's animals posed in a row close by on the river, side on, three-quarters, head on, to judge how they are painted | `bash tools/toys/crossing/sitters.sh <out-dir>` | by hand, for critics |
+| The Crossing's icon | `toys/crossing/icon.png`, a square of its painted canvas cut from a shot (the final icon is the owner's) | `python3 tools/toys/crossing/icon.py <shot.png> [left top size]` | The Crossing |
 
 ## Delivery
 
