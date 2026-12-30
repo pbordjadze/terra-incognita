@@ -73,7 +73,7 @@ pub enum Hit {
 
 const MAX_HITS: usize = 32;
 /// The whole mix's level into the print (brings the film to about -16 LUFS).
-const LEVEL: f32 = 1.25;
+const LEVEL: f32 = 1.55;
 
 #[derive(Default)]
 struct Shared {
@@ -186,6 +186,8 @@ struct Voice {
     crouch: f32,
     rustle_f: Svf,
     crackle: f32,
+    /// where the vole's scratching is in its run of steps (0..1)
+    scurry: f32,
     bursts: [Option<Burst>; MAX_BURSTS],
     body: [Svf; 2],
     track: Track,
@@ -225,6 +227,7 @@ impl Voice {
             crouch: -1.0,
             rustle_f: Svf::default(),
             crackle: 0.0,
+            scurry: 0.0,
             bursts: [None; MAX_BURSTS],
             body: [Svf::default(); 2],
             track: Track {
@@ -460,7 +463,8 @@ impl Voice {
         if t > -50.0 {
             // a dudy slides between notes, with a quick grace-note flick on arriving
             self.target = t;
-            want = 1.0;
+            // a crouch's climbing note is played under the tunes, softer, so it doesn't sound a meter
+            want = if self.playing { 1.0 } else { 0.55 };
         }
         if self.groan > 0.0 {
             self.groan -= dt;
@@ -479,13 +483,17 @@ impl Voice {
         let mut r = out;
         // the vole: a crackle of tiny grains in the snow, high, placed where it is
         if self.rustle > 0.01 {
+            // scratches in little runs, as a vole's feet go (not a steady hiss): a gate a few times a
+            // second, and in it sparse grains, each a millisecond or two, through a narrow band
+            self.scurry = (self.scurry + dt * 5.5).fract();
+            let gate = (TAU * self.scurry).sin().max(0.0);
             let n = self.noise.white();
-            if self.noise.uniform() > 0.985 {
-                self.crackle = 1.0;
+            if self.noise.uniform() < 0.006 * gate {
+                self.crackle = 0.6 + 0.6 * self.noise.uniform();
             }
-            self.crackle = rest(self.crackle * 0.993);
+            self.crackle = rest(self.crackle * 0.985);
             let s =
-                self.rustle_f.tick(n * self.crackle, 5200.0, 1.4, rate).band * 0.5 * self.rustle;
+                self.rustle_f.tick(n * self.crackle, 3300.0, 2.6, rate).band * 0.9 * self.rustle;
             let (gl, gr) = toy_kit::voice::pan(self.pan);
             l += s * gl;
             r += s * gr;
