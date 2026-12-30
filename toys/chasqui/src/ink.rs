@@ -19,7 +19,7 @@ struct Vert {
 }
 
 /// The most vertices a frame lays (more are left off).
-pub const MOST: usize = 1 << 17;
+pub const MOST: usize = 1 << 18;
 
 /// The ink (1) and the paper (0).
 pub const INK: f32 = 1.0;
@@ -64,11 +64,54 @@ impl At {
     }
 }
 
+/// The grey of a cutting's shadow on the plate: the high-contrast stock breaks it into grain.
+pub const SHADE: f32 = 0.5;
+
+/// How a cutting is laid: the paper left round its drawing by the scissors (pixels), and the shadow it
+/// casts on what is under it, lifted on its acetate under the stand's lamp (pixels across and down).
+#[derive(Clone, Copy, Debug)]
+pub struct Cut {
+    pub margin: f32,
+    pub shadow: [f32; 2],
+    pub seed: f32,
+}
+
+impl Cut {
+    /// A figure's cutting at `s` pixels a unit: a margin of paper round it and a shadow under it.
+    pub fn figure(s: f32, seed: f32) -> Cut {
+        Cut {
+            margin: (s * 0.014).max(2.0),
+            shadow: [(s * 0.02).max(2.5), (s * 0.014).max(2.0)],
+            seed,
+        }
+    }
+
+    /// A layer of scenery: cut close to its line, lying nearly flat on the one below.
+    pub fn layer(pen: f32, seed: f32) -> Cut {
+        Cut {
+            margin: 0.0,
+            shadow: [pen * 2.2, pen * 1.4],
+            seed,
+        }
+    }
+}
+
+/// What is laid now: as drawn, or the cutting's shadow or its paper edge (every mark forced to one
+/// colour, grown by the margin, moved by the shadow's offset).
+#[derive(Clone, Copy, Debug, Default)]
+struct Lay {
+    force: Option<f32>,
+    grow: f32,
+    shift: [f32; 2],
+    seed: f32,
+}
+
 /// A frame's marks.
 pub struct Ink {
     v: Vec<Vert>,
     /// How opaque what is laid now is (a figure dissolving in or out).
     pub alpha: f32,
+    lay: Lay,
 }
 
 impl Default for Ink {
@@ -76,6 +119,7 @@ impl Default for Ink {
         Ink {
             v: Vec::with_capacity(MOST / 2),
             alpha: 1.0,
+            lay: Lay::default(),
         }
     }
 }
@@ -84,6 +128,44 @@ impl Ink {
     pub fn clear(&mut self) {
         self.v.clear();
         self.alpha = 1.0;
+        self.lay = Lay::default();
+    }
+
+    /// Lays a cutting as it lies under the camera: first the shadow it casts, then the paper the scissors
+    /// left round its lines (a ragged edge), then the drawing itself. `draw` is called once for each.
+    pub fn cut<R>(&mut self, c: Cut, mut draw: impl FnMut(&mut Ink) -> R) -> R {
+        let alpha = self.alpha;
+        self.lay = Lay {
+            force: Some(SHADE),
+            grow: c.margin,
+            shift: c.shadow,
+            seed: c.seed,
+        };
+        draw(self);
+        self.alpha = alpha;
+        if c.margin > 0.0 {
+            self.lay = Lay {
+                force: Some(PAPER),
+                grow: c.margin,
+                shift: [0.0, 0.0],
+                seed: c.seed,
+            };
+            draw(self);
+            self.alpha = alpha;
+        }
+        self.lay = Lay::default();
+        draw(self)
+    }
+
+    /// The scissors' margin `along` pixels into a line: never even, as a hand cuts.
+    fn grow(&self, along: f32) -> f32 {
+        let l = &self.lay;
+        if l.grow <= 0.0 {
+            return 0.0;
+        }
+        let s = l.seed * 3.7;
+        let w = (along * 0.09 + s).sin() * 0.3 + (along * 0.31 + s * 2.3).sin() * 0.18;
+        l.grow * (0.95 + w)
     }
 
     pub fn len(&self) -> usize {
@@ -94,7 +176,11 @@ impl Ink {
         self.v.is_empty()
     }
 
-    fn push(&mut self, p: [f32; 2], k: [f32; 4]) {
+    fn push(&mut self, p: [f32; 2], mut k: [f32; 4]) {
+        if let Some(c) = self.lay.force {
+            k[0] = c;
+        }
+        let p = [p[0] + self.lay.shift[0], p[1] + self.lay.shift[1]];
         if p[0].is_finite() && p[1].is_finite() {
             self.v.push(Vert { pos: p, k });
         } else {
@@ -137,6 +223,7 @@ impl Ink {
 
     /// A disc.
     pub fn dot(&mut self, c: [f32; 2], r: f32, ink: f32) {
+        let r = r + self.grow(c[0] + c[1]);
         let n = ((r * 0.8) as usize).clamp(6, 20);
         let mut prev = [c[0] + r, c[1]];
         for i in 1..=n {
@@ -164,7 +251,7 @@ impl Ink {
                 let s = [pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]];
                 along += (s[0] * s[0] + s[1] * s[1]).sqrt();
             }
-            let ww = (w * pen.at(along)).max(0.6);
+            let ww = (w * pen.at(along)).max(0.6) + 2.0 * self.grow(along + pts[0][0]);
             let half = ww * 0.5 + 0.75;
             let nrm = [-d[1] / l * half, d[0] / l * half];
             let a = [pts[i][0] + nrm[0], pts[i][1] + nrm[1]];

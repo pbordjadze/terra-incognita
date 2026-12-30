@@ -7,7 +7,7 @@
 //! A runner's tunic says whose he is, on every phone the same (`pattern`): checks, black with a white yoke,
 //! a band of squares, stripes; the road's own runners wear plain cloth.
 
-use crate::ink::{At, Ink, Pen, INK, PAPER};
+use crate::ink::{At, Cut, Ink, Pen, INK, PAPER};
 use crate::relay::{CORDS, SPRINT};
 use std::f32::consts::TAU;
 
@@ -23,6 +23,8 @@ pub struct Pose {
     pub stride: f32,
     pub v: f32,
     pub breath: f32,
+    /// Out of breath: bent over, walking, until it comes back.
+    pub spent: bool,
     /// 0..1 through blowing the conch (0: not blowing).
     pub blow: f32,
     /// Holding the rope after a stumble.
@@ -108,9 +110,44 @@ fn gait(phase: f32, run: f32) -> ([f32; 2], [f32; 2], [f32; 2], [f32; 2]) {
     ([ft, fk], [bt, bk], [fa, ff], [ba, bf])
 }
 
-/// Draws the runner; returns his hands.
+/// A hash of a drawing and a piece, -1..1: how far a hand set the piece off from where it was meant.
+pub fn nudge(drawing: f32, seed: f32) -> f32 {
+    let x = (drawing * 12.9898 + seed * 78.233).sin() * 43_758.547;
+    x.fract() * 2.0 - 1.0
+}
+
+/// Draws the runner as a cutting laid on the plate (its shadow, its paper edge, then the drawing), set
+/// down by hand a little off each drawing; his breath after, on the acetate over him. Returns his hands.
 pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
-    ink.alpha = p.alpha.clamp(0.0, 1.0);
+    let d = (p.t * 24.0).floor();
+    let mut q = *p;
+    q.feet[0] += nudge(d, p.seed) * p.s * 0.006;
+    q.feet[1] += nudge(d, p.seed + 1.0) * p.s * 0.004;
+    let alpha = p.alpha.clamp(0.0, 1.0);
+    ink.alpha = alpha;
+    let (hands, head) = ink.cut(Cut::figure(p.s, p.seed), |ink| {
+        ink.alpha = alpha;
+        pieces(ink, &q, d)
+    });
+    let tired = (1.0 - p.breath).clamp(0.0, 1.0);
+    let moving = p.v > 0.15;
+    ink.alpha = alpha;
+    if p.breath < 0.55 && moving || p.breath < 0.3 || p.spent {
+        puffs(ink, &head, p.t, tired, Pen::hand(p.seed));
+    }
+    ink.alpha = 1.0;
+    hands
+}
+
+/// How his chest heaves (-1..1, scaled by how tired he is): faster and deeper as the breath goes.
+fn heave(p: &Pose) -> f32 {
+    let tired = (1.0 - p.breath).clamp(0.0, 1.0);
+    let rate = 1.2 + 2.6 * tired;
+    (p.t * TAU * rate).sin() * tired.powf(1.3)
+}
+
+/// The runner's pieces, each pinned at its joint; returns his hands and his head's place.
+fn pieces(ink: &mut Ink, p: &Pose, d: f32) -> (Hands, At) {
     let run = (p.v / SPRINT).clamp(0.0, 1.0);
     let moving = p.v > 0.15;
     // eight poses a stride, as a drawing is moved piece by piece between frames
@@ -120,10 +157,13 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
         0.0
     };
     let tired = (1.0 - p.breath).clamp(0.0, 1.0);
+    let heave = heave(p);
     let lean = if p.stumble {
         0.55
+    } else if p.spent {
+        0.5 + 0.04 * heave
     } else {
-        0.06 + 0.2 * run + 0.18 * tired * tired
+        0.06 + 0.2 * run + 0.3 * tired * tired
     };
     let bounce = if moving {
         0.025 * run * (phase * TAU * 2.0).cos().abs()
@@ -133,7 +173,7 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
     let crouch = if p.stumble { 0.1 } else { 0.0 };
     let base = At {
         o: p.feet,
-        turn: 0.0,
+        turn: nudge(d, p.seed + 2.0) * 0.01,
         s: p.s,
         flip: p.left,
     };
@@ -144,6 +184,14 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
     } else {
         ([0.06, -0.04], [-0.08, -0.02], [0.12, 0.35], [-0.1, 0.3])
     };
+    // each limb set down by hand, a little off its drawing
+    for (i, a) in [&mut fl, &mut bl, &mut fa, &mut ba].into_iter().enumerate() {
+        a[0] += nudge(d, p.seed + 3.0 + i as f32) * 0.035;
+    }
+    if p.spent && !p.stumble {
+        // bent over, a hand on his knee
+        fa = [0.35 + 0.05 * heave, 0.25];
+    }
     if p.stumble {
         fl = [0.9, -1.6];
         bl = [-0.3, -0.9];
@@ -158,7 +206,8 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
         ba = [2.25, 1.5];
     }
     // the legs come out from under the tunic: drawn first, the far one first
-    let shoulder = [0.0, 0.33];
+    // the shoulders rise and fall as he heaves for breath
+    let shoulder = [0.0, 0.33 + 0.035 * heave];
     let back = limb(
         ink,
         &hip.child(shoulder, 0.0),
@@ -170,9 +219,14 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
     // (legs counter the lean, so the feet stay under him)
     limb(ink, &hip, [bl[0] + lean, bl[1]], [THIGH, SHIN], true, pen);
     limb(ink, &hip, [fl[0] + lean, fl[1]], [THIGH, SHIN], true, pen);
-    tunic(ink, &hip, p.seat, pen);
-    let head = hip.child([0.02, 0.42], lean * 0.4);
-    let mouth = face(ink, &head, pen);
+    tunic(ink, &hip, p.seat, heave, pen);
+    let droop = if p.spent {
+        1.0
+    } else {
+        (tired - 0.3).max(0.0) / 0.7
+    };
+    let head = hip.child([0.02, 0.42 + 0.04 * heave], lean * 0.4 + 0.2 * droop);
+    let mouth = face(ink, &head, droop, pen);
     bundle(ink, &hip, pen);
     if blowing {
         conch(ink, &head.child([0.11, -0.01], -0.2), p.s, pen);
@@ -189,18 +243,14 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
         // the conch hangs from his back hand
         conch(ink, &At::new(back, p.s), p.s * 0.8, pen);
     }
-    if p.breath < 0.55 && moving || p.breath < 0.3 {
-        puffs(ink, &head, p.t, tired, pen);
-    }
-    ink.alpha = 1.0;
-    Hands { front, back, mouth }
+    (Hands { front, back, mouth }, head)
 }
 
 /// The tunic (unku), knee-length and belted, in its wearer's pattern.
-fn tunic(ink: &mut Ink, hip: &At, seat: Option<u8>, pen: Pen) {
-    // corners: shoulders and hem, in the hip's frame (y up)
-    let tl = [-0.1, 0.35];
-    let tr = [0.09, 0.35];
+fn tunic(ink: &mut Ink, hip: &At, seat: Option<u8>, heave: f32, pen: Pen) {
+    // corners: shoulders and hem, in the hip's frame (y up); the chest swells as he breathes
+    let tl = [-0.1 - 0.02 * heave, 0.35 + 0.035 * heave];
+    let tr = [0.09 + 0.05 * heave, 0.35 + 0.035 * heave];
     let br = [0.16, -0.17];
     let bl = [-0.17, -0.17];
     let line = 2.0_f32.max(hip.s * 0.012);
@@ -292,8 +342,9 @@ fn tunic(ink: &mut Ink, hip: &At, seat: Option<u8>, pen: Pen) {
     ink.line(&[at(0.0, 0.3), at(1.0, 0.3)], line * 1.5, belt_ink, pen);
 }
 
-/// The head in profile: brow, nose, chin, an eye, the headband and the tall feather. Returns the mouth.
-fn face(ink: &mut Ink, head: &At, pen: Pen) -> [f32; 2] {
+/// The head in profile: brow, nose, chin, an eye, the headband and the tall feathers, which droop as his
+/// breath goes (`droop` 0..1), and his mouth open for air. Returns the mouth.
+fn face(ink: &mut Ink, head: &At, droop: f32, pen: Pen) -> [f32; 2] {
     let line = 2.0_f32.max(head.s * 0.012);
     let k = 1.3;
     let q = |x: f32, y: f32| head.p([x * k, y * k]);
@@ -319,7 +370,13 @@ fn face(ink: &mut Ink, head: &At, pen: Pen) -> [f32; 2] {
     ink.line(&outline, line * 1.1, INK, pen);
     ink.dot(q(0.036, 0.085), line * 1.2, INK);
     ink.line(&[q(0.022, 0.1), q(0.05, 0.103)], line * 0.8, INK, pen);
-    ink.line(&[q(0.04, 0.032), q(0.058, 0.034)], line * 0.8, INK, pen);
+    if droop > 0.3 {
+        // his mouth open, gasping
+        let c = q(0.05, 0.03);
+        ink.dot(c, head.s * 0.012 * (0.6 + droop), INK);
+    } else {
+        ink.line(&[q(0.04, 0.032), q(0.058, 0.034)], line * 0.8, INK, pen);
+    }
     // long hair down the back of the head
     ink.line(
         &[q(-0.05, 0.12), q(-0.08, 0.05), q(-0.075, -0.03)],
@@ -330,7 +387,7 @@ fn face(ink: &mut Ink, head: &At, pen: Pen) -> [f32; 2] {
     // the headband, and its feathers standing up (pluma, quitasol de blanco)
     ink.line(&[q(-0.068, 0.118), q(0.056, 0.124)], line * 2.6, INK, pen);
     for i in 0..3 {
-        let a = -0.75 + i as f32 * 0.28;
+        let a = -0.75 + i as f32 * 0.28 - droop * (1.3 + 0.2 * i as f32);
         let root = q(-0.03 + i as f32 * 0.015, 0.13);
         let len = 0.17 - 0.02 * i as f32;
         let tip = head.p([(-0.03 + a.sin() * len) * k, (0.13 + a.cos() * len) * k]);
@@ -403,13 +460,13 @@ fn conch(ink: &mut Ink, at: &At, s: f32, pen: Pen) {
 
 /// Breath in the cold air of the passes: little curls before his mouth, more as he tires.
 fn puffs(ink: &mut Ink, head: &At, t: f32, tired: f32, pen: Pen) {
-    let line = 2.0_f32.max(head.s * 0.009);
-    let n = 1 + (tired * 2.5) as usize;
-    let beat = 1.4 + tired * 1.4;
+    let line = 2.0_f32.max(head.s * 0.011);
+    let n = 1 + (tired * 4.0) as usize;
+    let beat = 1.2 + tired * 2.6;
     for i in 0..n {
         let age = (t * beat + i as f32 / n as f32).fract();
-        let c = [0.11 + 0.12 * age, 0.04 + 0.03 * age];
-        let r = 0.012 + 0.02 * age;
+        let c = [0.11 + 0.2 * age, 0.04 + 0.05 * age];
+        let r = 0.015 + 0.035 * age * (0.5 + tired);
         let pts: Vec<[f32; 2]> = (0..9)
             .map(|k| {
                 let a = k as f32 / 8.0 * 4.5;
@@ -447,13 +504,48 @@ pub fn call(ink: &mut Ink, mouth: [f32; 2], left: bool, s: f32, age: f32, seed: 
 }
 
 /// The quipu: its main cord held at `hand`, the pendant cords hanging, each with its knots; a changed word
-/// a tangled cord. `swing` sways it with the stride.
+/// a tangled cord. `swing` sways it with the stride. A cutting of its own, its shadow under it.
 pub fn quipu(
     ink: &mut Ink,
     hand: [f32; 2],
     s: f32,
     knots: &[u8; CORDS],
     changed: &[bool; CORDS],
+    swing: f32,
+    seed: f32,
+) {
+    let tangle = changed.map(|c| if c { 1.0 } else { 0.0 });
+    quipu_tangling(ink, hand, s, knots, &tangle, swing, seed);
+}
+
+/// The quipu with each cord `tangle` (0 straight, 1 tangled) of the way into a tangle.
+pub fn quipu_tangling(
+    ink: &mut Ink,
+    hand: [f32; 2],
+    s: f32,
+    knots: &[u8; CORDS],
+    tangle: &[f32; CORDS],
+    swing: f32,
+    seed: f32,
+) {
+    let cut = Cut {
+        margin: (s * 0.004).max(1.0),
+        shadow: [(s * 0.012).max(2.0), (s * 0.01).max(1.5)],
+        seed,
+    };
+    let alpha = ink.alpha;
+    ink.cut(cut, |ink| {
+        ink.alpha = alpha;
+        cords(ink, hand, s, knots, tangle, swing, seed)
+    });
+}
+
+fn cords(
+    ink: &mut Ink,
+    hand: [f32; 2],
+    s: f32,
+    knots: &[u8; CORDS],
+    tangle: &[f32; CORDS],
     swing: f32,
     seed: f32,
 ) {
@@ -473,31 +565,31 @@ pub fn quipu(
             main[0][1] + (main[2][1] - main[0][1]) * f,
         ];
         let sw = swing * (0.6 + 0.4 * f);
-        if changed[c] {
-            // tangled: the cord loops on itself and its knots lie anywhere
-            let pts: Vec<[f32; 2]> = (0..18)
-                .map(|i| {
-                    let a = i as f32 * 1.3 + c as f32;
-                    let d = i as f32 / 17.0;
-                    [
-                        top[0] + (a.sin() * 0.022 + sw * d * 0.05) * s,
-                        top[1] + (d * 0.6 + a.cos().abs() * 0.05) * len,
-                    ]
-                })
-                .collect();
-            ink.line(&pts, line, INK, pen);
-            continue;
-        }
-        let bottom = [top[0] + sw * 0.05 * s, top[1] + len];
-        ink.line(&[top, bottom], line, INK, pen);
+        let a = tangle[c].clamp(0.0, 1.0);
+        let a = a * a * (3.0 - 2.0 * a);
+        // straight, its knots in a row; tangled, it loops on itself, drawn up short, its knots anywhere
+        let at = |d: f32| {
+            let straight = [top[0] + sw * d * 0.05 * s, top[1] + d * len];
+            // tangled: the cord hangs a little way, then winds round itself in loops, drawn up short
+            let u = ((d - 0.25) / 0.75).max(0.0);
+            let turn = u * std::f32::consts::TAU * 2.3 + c as f32 * 0.9;
+            let ring = 0.03 * s * (0.5 + 0.5 * u.min(0.4) / 0.4);
+            let loose = [
+                top[0] + sw * d * 0.05 * s + turn.sin() * ring,
+                top[1] + d.min(0.25) * len + u * 0.32 * len + (1.0 - turn.cos()) * ring * 0.8,
+            ];
+            [
+                straight[0] + (loose[0] - straight[0]) * a,
+                straight[1] + (loose[1] - straight[1]) * a,
+            ]
+        };
+        let pts: Vec<[f32; 2]> = (0..32).map(|i| at(i as f32 / 31.0)).collect();
+        ink.line(&pts, line, INK, pen);
         let n = knots[c].clamp(1, 9);
         for k in 0..n {
-            let d = 0.3 + 0.6 * k as f32 / 9.0;
-            let p = [
-                top[0] + (bottom[0] - top[0]) * d,
-                top[1] + (bottom[1] - top[1]) * d,
-            ];
-            ink.dot(p, line * 1.9, INK);
+            let row = 0.3 + 0.6 * k as f32 / 9.0;
+            let anywhere = ((k as f32 * 2.7 + c as f32 * 1.3).sin() * 0.5 + 0.5) * 0.95;
+            ink.dot(at(row + (anywhere - row) * a), line * (1.9 - 0.7 * a), INK);
         }
     }
 }

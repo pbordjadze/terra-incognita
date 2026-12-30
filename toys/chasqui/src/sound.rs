@@ -41,6 +41,8 @@ pub struct Ears {
     pub stumble: Ear,
     /// The wind (0..1): the high pages blow harder.
     pub wind: Ear,
+    /// A cord tangled (a word changed): the cord pulled into its knot, and a sour fall on the flute.
+    pub knot: Ear,
     /// The arrival: whole and by day (2), one of them (1), neither (0.5).
     pub arrive: Ear,
 }
@@ -175,6 +177,9 @@ pub struct Sound {
     roll: f32,
     roll_t: f32,
     hum: OnePole,
+    knot_t: f32,
+    knot_f: Svf,
+    knot_phase: f32,
 }
 
 impl Sound {
@@ -200,6 +205,9 @@ impl Sound {
             roll: 0.0,
             roll_t: 9.0,
             hum: OnePole::default(),
+            knot_t: 9.0,
+            knot_f: Svf::default(),
+            knot_phase: 0.0,
         }
     }
 
@@ -241,6 +249,9 @@ impl Sound {
         }
         if e.stumble.take() > 0.0 {
             self.stumble = 0.0;
+        }
+        if e.knot.take() > 0.0 {
+            self.knot_t = 0.0;
         }
         let a = e.arrive.take();
         if a > 0.0 {
@@ -290,6 +301,10 @@ impl Sound {
             add(self.creak.tick(w, 700.0, 0.05, sr).band * s * 0.3, 0.3);
             self.stumble += 1.0 / sr;
         }
+        if self.knot_t < 1.4 {
+            let k = self.knot(w, sr);
+            add(k, 0.15);
+        }
         // the arrival: a roll on the big drum under the conchs
         if self.roll_t < 6.5 {
             let env = (self.roll_t / 0.3).min(1.0) * (1.0 - (self.roll_t / 6.5)).max(0.0).sqrt();
@@ -299,6 +314,34 @@ impl Sound {
             self.roll_t += 1.0 / sr;
         }
         (rest(l), rest(r))
+    }
+}
+
+impl Sound {
+    /// The cord pulled into its tangle: three rasping tugs of fibre, a knock of the knot drawing tight,
+    /// and the flute's note sliding sour beneath it.
+    fn knot(&mut self, w: f32, sr: f32) -> f32 {
+        let t = self.knot_t;
+        self.knot_t += 1.0 / sr;
+        let tug = (t / 0.17).floor();
+        let local = t - tug * 0.17;
+        let rasp = if tug < 3.0 {
+            let env = (local / 0.01).min(1.0) * fall(local, 0.05);
+            self.knot_f.tick(w, 1900.0 - tug * 250.0, 0.25, sr).band * env * 1.4
+        } else {
+            0.0
+        };
+        let knock = if (0.5..0.62).contains(&t) {
+            sine((t - 0.5) * 140.0) * fall(t - 0.5, 0.03) * 0.6
+        } else {
+            0.0
+        };
+        // the note falls a semitone and a half, wavering, and dies away
+        let hz =
+            587.33 * 2f32.powf(-1.5 * (t / 1.0).min(1.0) / 12.0) * (1.0 + 0.01 * (t * 23.0).sin());
+        self.knot_phase = (self.knot_phase + hz / sr).fract();
+        let env = (t / 0.05).min(1.0) * (1.0 - (t / 1.4)).max(0.0);
+        rasp + knock + sine(self.knot_phase) * env * 0.22
     }
 }
 

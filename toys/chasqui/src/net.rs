@@ -38,6 +38,9 @@ pub struct Slot {
     pub w: f32,
     pub u: f32,
     pub o: bool,
+    /// Out of breath.
+    #[serde(default)]
+    pub p: bool,
 }
 
 impl Slot {
@@ -51,6 +54,7 @@ impl Slot {
             w: r.sway,
             u: r.stumble,
             o: r.out,
+            p: r.spent,
         }
     }
 
@@ -85,6 +89,7 @@ impl Slot {
         r.sway = self.w;
         r.stumble = self.u;
         r.out = self.o;
+        r.spent = self.p;
     }
 }
 

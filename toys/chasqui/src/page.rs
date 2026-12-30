@@ -4,7 +4,7 @@
 //! frame of a drawing hides what runs past it. Each stage is a page of its own; the arrival is the last.
 
 use crate::figure::{self, Hands, Pose};
-use crate::ink::{Ink, Pen, INK, PAPER};
+use crate::ink::{Cut, Ink, Pen, INK, PAPER};
 use crate::letters;
 use crate::marks;
 use crate::relay::{Phase, Relay, Runner, CORDS, PASS_S, PASS_STANDING_S};
@@ -36,6 +36,8 @@ pub struct Scene<'a> {
     pub leavers: &'a [Leaver],
     /// How long each seat has been here (a newcomer fades in), by seat.
     pub here_for: &'a [f32; 8],
+    /// A word being shown changing, in close-up.
+    pub knot: Option<crate::closeup::Knot>,
 }
 
 /// How long a call shows.
@@ -56,6 +58,7 @@ pub fn page(ink: &mut Ink, sc: &Scene) {
         Phase::Arrive { t } => arrival(ink, sc, t),
         _ => road(ink, sc),
     }
+    crate::closeup::closeup(ink, sc);
     margins(ink, &f);
     heading(ink, sc);
     marks::caption(ink, sc);
@@ -168,6 +171,7 @@ fn pose(f: &Frame, sc: &Scene, r: &Runner, left: bool, ready: bool, blow: f32, a
         stride: r.stride,
         v: r.v,
         breath: r.breath,
+        spent: r.spent,
         blow,
         stumble: r.stumble > 0.0,
         ready,
@@ -202,22 +206,44 @@ fn road(ink: &mut Ink, sc: &Scene) {
     let seed = st.seed as f32 * 1e-7;
     scenery::sky(ink, &f, r.day / crate::relay::DAY_S, r.daylight(), seed);
     let (far_base, far_tall) = match st.kind {
-        Kind::Puna => (1.2, 2.2),
+        Kind::Puna => (1.0, 1.6),
         Kind::Bridge => (1.6, 3.4),
+        Kind::Valley | Kind::Springs => (1.2, 2.0),
         _ => (1.4, 2.8),
     };
-    scenery::range(ink, &f, 0.12, far_base, far_tall, st.seed ^ 1, true);
-    scenery::range(ink, &f, 0.38, 0.4, 1.4, st.seed ^ 2, false);
+    // each layer a cutting of its own, its shadow on the one behind
+    let lay = Cut::layer(f.pen, seed);
+    if st.kind == Kind::Volcano {
+        crate::places::volcano(ink, &f, sc.t);
+    }
+    let snowy = matches!(
+        st.kind,
+        Kind::Puna | Kind::Bridge | Kind::Terraces | Kind::Volcano
+    );
+    ink.cut(lay, |ink| {
+        scenery::range(ink, &f, 0.12, far_base, far_tall, st.seed ^ 1, snowy);
+    });
+    let mid_tall = if st.kind == Kind::Puna { 0.9 } else { 1.4 };
+    let mid = ink.cut(lay, |ink| {
+        scenery::range(ink, &f, 0.38, 0.4, mid_tall, st.seed ^ 2, false)
+    });
+    if st.kind == Kind::Puna {
+        crate::places::qollqas(ink, &f, &mid, 0.38, st.seed);
+    }
     let (nf, dp) = marks::ahead(&f);
     if !r.last() {
-        marks::rise(ink, &f, &nf, dp);
+        ink.cut(lay, |ink| marks::rise(ink, &f, &nf, dp));
     }
-    scenery::ground(ink, &f, st, sc.t, r.giver.sway);
-    scenery::huts(ink, &f, -0.9, 0.0, seed + 1.0);
+    ink.cut(lay, |ink| scenery::ground(ink, &f, st, sc.t, r.giver.sway));
+    let post = Cut::figure(f.k * 0.6, seed);
+    ink.cut(post, |ink| scenery::huts(ink, &f, -0.9, 0.0, seed + 1.0));
     if r.last() {
-        gate(ink, &f, LEN + 0.6);
+        ink.cut(post, |ink| gate(ink, &f, LEN + 0.6));
     } else {
-        scenery::huts(ink, &nf, LEN + 0.9, 0.0, seed + 2.0);
+        let far_post = Cut::figure(nf.k * 0.6, seed);
+        ink.cut(far_post, |ink| {
+            scenery::huts(ink, &nf, LEN + 0.9, 0.0, seed + 2.0)
+        });
     }
     bystanders(ink, sc, &nf);
     if let Some(rest) = &r.resting {
@@ -259,6 +285,9 @@ fn road(ink: &mut Ink, sc: &Scene) {
     };
     let swing = (g.stride * std::f32::consts::TAU).sin() * (g.v / 2.0).min(1.0);
     figure::quipu(ink, hand, f.k, &r.knots, &r.changed, swing, 4.0);
+    if st.kind == Kind::Puna {
+        crate::places::snow(ink, &f, sc.t);
+    }
 }
 
 /// The ones waiting their turn by the next hut's door, and friends who left walking off up the hill.
@@ -391,7 +420,9 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
     };
     scenery::sky(ink, &sky, day, if by_day { 1.0 } else { 0.0 }, 2.0);
     let floor = f.t + (f.b - f.t) * 0.72;
-    stones(ink, &f, [f.l, floor - k * 1.7, f.r, floor], r.seed as u64);
+    ink.cut(Cut::layer(f.pen, 3.0), |ink| {
+        stones(ink, &f, [f.l, floor - k * 1.7, f.r, floor], r.seed as u64)
+    });
     ink.fill(&[[f.l, floor], [f.r, floor], [f.r, f.b], [f.l, f.b]], PAPER);
     ink.line(
         &[[f.l, floor], [f.r, floor]],

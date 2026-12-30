@@ -5,7 +5,7 @@
 //! viesen las unas a las otras"): while it is beyond the frame it is drawn small on its rise ahead, with
 //! whoever waits at its door, and comes down to the road as the giver nears.
 
-use crate::ink::{Ink, Pen, INK, PAPER};
+use crate::ink::{Cut, Ink, Pen, INK, PAPER};
 use crate::letters;
 use crate::page::Scene;
 use crate::relay::Phase;
@@ -78,7 +78,8 @@ pub fn rise(ink: &mut Ink, f: &Frame, far: &Frame, dp: f32) {
     }
 }
 
-/// A runner's name over his head, if he is someone's.
+/// A runner's name over his head, if he is someone's: lettered on a slip of paper laid over the scene,
+/// so no hatching runs through it.
 pub fn name(ink: &mut Ink, sc: &Scene, seat: Option<u8>, feet: [f32; 2], s: f32, alpha: f32) {
     let Some(seat) = seat else {
         return;
@@ -87,15 +88,29 @@ pub fn name(ink: &mut Ink, sc: &Scene, seat: Option<u8>, feet: [f32; 2], s: f32,
     let f = sc.frame;
     let h = (s * 0.1).max(f.h * 0.012);
     let w = letters::width(word, h);
-    ink.alpha = alpha.clamp(0.0, 1.0);
-    letters::write(
-        ink,
-        word,
-        [feet[0] - w * 0.5, feet[1] - s * 1.3 - h],
-        h,
-        f.pen * 1.15,
-        seat as u32 + 5,
-    );
+    let at = [feet[0] - w * 0.5, feet[1] - s * 1.3 - h];
+    let pad = h * 0.4;
+    let tilt = h * 0.12 * if seat % 2 == 0 { 1.0 } else { -1.0 };
+    let slip = [
+        [at[0] - pad, at[1] - pad + tilt],
+        [at[0] + w + pad, at[1] - pad - tilt],
+        [at[0] + w + pad, at[1] + h + pad - tilt],
+        [at[0] - pad, at[1] + h + pad + tilt],
+    ];
+    let a = alpha.clamp(0.0, 1.0);
+    let cut = Cut {
+        margin: 0.0,
+        shadow: [f.pen * 1.6, f.pen * 1.2],
+        seed: seat as f32 + 0.5,
+    };
+    ink.cut(cut, |ink| {
+        ink.alpha = a;
+        ink.fill(&slip, PAPER);
+        let mut rim = slip.to_vec();
+        rim.push(slip[0]);
+        ink.line(&rim, f.pen * 0.6, INK, Pen::hand(seat as f32));
+        letters::write(ink, word, at, h, f.pen * 1.15, seat as u32 + 5);
+    });
     ink.alpha = 1.0;
 }
 
@@ -128,6 +143,13 @@ fn told(sc: &Scene) -> &'static str {
         .any(|s| *s != me && sc.here_for.get(*s as usize).is_some_and(|t| *t < TOLD_S));
     if came {
         return "A FRIEND HAS COME TO RUN";
+    }
+    if sc.knot.is_some_and(|k| k.running) {
+        return if r.giver.seat == Some(me) {
+            "OUT OF BREATH YOU CHANGE A WORD"
+        } else {
+            "OUT OF BREATH A WORD IS CHANGED"
+        };
     }
     let giver = r.giver.seat;
     let taker = if r.last() { None } else { r.receiver.seat };

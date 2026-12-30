@@ -10,6 +10,7 @@
 //!   que lo entendía": the words are given running side by side. Out of breath, words are changed (the
 //!   quipu's cords stand for them here: a changed word is a tangled cord). Given standing at the door, as
 //!   Garcilaso says a runner did when he wasn't understood, they arrive whole, but time is lost.
+//! - Run out of breath on the road, a runner gasps and loses a word there and then (a cord tangles).
 //! - A round is a day: the message should come in before the sun goes down.
 //!
 //! Every phone runs this. The keeper (the lowest seat, or you alone) decides what happens (`authority`):
@@ -122,7 +123,8 @@ impl Runner {
             self.spent = false;
             return;
         }
-        if self.v > JOG * 1.08 {
+        // (running hard spends it; a jog, even quickened downhill, does not)
+        if self.hold && self.v > JOG * 1.08 {
             let climb = 1.0 + 2.4 * slope.max(0.0);
             self.breath -= 0.12 * (self.v / SPRINT) * climb * dt;
         } else {
@@ -182,6 +184,8 @@ pub struct Happened {
     pub pass: bool,
     pub passed: bool,
     pub words_lost: u8,
+    /// A word changed on the road: the giver ran himself out of breath.
+    pub knotted: u8,
     pub stumble: bool,
     pub arrive: bool,
     pub round: bool,
@@ -196,6 +200,7 @@ impl Happened {
         self.pass |= o.pass;
         self.passed |= o.passed;
         self.words_lost += o.words_lost;
+        self.knotted += o.knotted;
         self.stumble |= o.stumble;
         self.arrive |= o.arrive;
         self.round |= o.round;
@@ -486,7 +491,15 @@ impl Relay {
         match self.giver.seat {
             Some(s) => {
                 let hold = self.held(s);
+                let was = self.giver.spent;
                 self.giver.run(&self.stage, dt, hold, &self.on);
+                if authority && !was && self.giver.spent && self.on[WORDS] {
+                    // run out of breath, he gasps and a word goes from him: a cord tangles
+                    h.knotted = self.change(1);
+                    if h.knotted > 0 {
+                        self.seq = self.seq.wrapping_add(1);
+                    }
+                }
             }
             None => {
                 let ai = self.ai_hold();

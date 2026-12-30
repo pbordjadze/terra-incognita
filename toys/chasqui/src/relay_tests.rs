@@ -146,3 +146,28 @@ fn two_frame_rates_run_the_same_round() {
     let (pa, pb) = (a.3.unwrap(), b.3.unwrap());
     assert!((pa - pb).abs() < 0.15, "{pa} {pb}");
 }
+#[test]
+fn out_of_breath_on_the_road_a_cord_tangles_there_and_then() {
+    let mut r = Relay::new(0, 12345);
+    r.roster(0, &[0]);
+    r.giver.breath = 0.3;
+    let mut knotted = 0;
+    for _ in 0..(12 * 60) {
+        let h = r.step(1.0 / 60.0, true, true);
+        knotted += h.knotted;
+        if knotted > 0 {
+            assert!(r.giver.spent && r.phase == Phase::Run);
+            break;
+        }
+    }
+    assert_eq!(knotted, 1);
+    assert_eq!(r.changed.iter().filter(|c| **c).count(), 1);
+    // with the words' rule off, no word goes, however breathless
+    let mut r = Relay::new(0, 12345);
+    r.roster(0, &[0]);
+    r.on[WORDS] = false;
+    r.giver.breath = 0.3;
+    for _ in 0..(12 * 60) {
+        assert_eq!(r.step(1.0 / 60.0, true, true).knotted, 0);
+    }
+}

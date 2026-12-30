@@ -69,7 +69,8 @@ pub fn sky(ink: &mut Ink, f: &Frame, day: f32, light: f32, seed: f32) {
     let s = day.clamp(0.0, 1.1);
     let cx = f.l + (f.r - f.l) * (0.08 + 0.84 * s.min(1.0));
     let arc = (s.min(1.0) * std::f32::consts::PI).sin();
-    let cy = f.t + (f.b - f.t) * (0.3 - 0.2 * arc);
+    // low at sunrise and sunset, high over the page at noon
+    let cy = f.t + (f.b - f.t) * (0.5 - 0.44 * arc);
     let r = (f.r - f.l) * 0.07;
     if light < 0.98 {
         // night comes on as close strokes across the sky
@@ -188,7 +189,15 @@ fn moon(ink: &mut Ink, c: [f32; 2], r: f32, pen: f32, seed: f32) {
 
 /// A range of mountains at a distance (`depth` 0..1), its ridge from humps laid by `seed`; `snow` draws
 /// the far ones' snow lines.
-pub fn range(ink: &mut Ink, f: &Frame, depth: f32, base: f32, tall: f32, seed: u64, snow: bool) {
+pub fn range(
+    ink: &mut Ink,
+    f: &Frame,
+    depth: f32,
+    base: f32,
+    tall: f32,
+    seed: u64,
+    snow: bool,
+) -> Vec<[f32; 2]> {
     let mut g = Rng(seed);
     let spacing = 1.5 + g.f();
     let n = 9;
@@ -265,6 +274,7 @@ pub fn range(ink: &mut Ink, f: &Frame, depth: f32, base: f32, tall: f32, seed: u
             }
         }
     }
+    top
 }
 
 /// The near ground: the road along the stage's heights, what lies below it by the page's kind, and the
@@ -294,7 +304,7 @@ pub fn ground(ink: &mut Ink, f: &Frame, st: &Stage, t: f32, sway: f32) {
     for s in segs.iter().filter(|s| s.len() > 1) {
         let bottom: Vec<[f32; 2]> = s.iter().map(|p| [p[0], f.b + 4.0]).collect();
         ink.band(s, &bottom, PAPER);
-        under(ink, f, st, s, pen);
+        under(ink, f, st, s, t, pen);
         crate::fore::paving(ink, f, s, st.seed, pen);
         ink.line(s, f.pen * 2.2, INK, pen);
         tufts(ink, f, s, st.seed, pen);
@@ -306,7 +316,7 @@ pub fn ground(ink: &mut Ink, f: &Frame, st: &Stage, t: f32, sway: f32) {
 }
 
 /// What lies below the road, by the page's kind.
-fn under(ink: &mut Ink, f: &Frame, st: &Stage, road: &[[f32; 2]], pen: Pen) {
+fn under(ink: &mut Ink, f: &Frame, st: &Stage, road: &[[f32; 2]], t: f32, pen: Pen) {
     let k = f.k;
     match st.kind {
         Kind::Terraces => {
@@ -326,6 +336,15 @@ fn under(ink: &mut Ink, f: &Frame, st: &Stage, road: &[[f32; 2]], pen: Pen) {
                         pen,
                     );
                 }
+            }
+        }
+        Kind::Springs => {
+            crate::places::springs(ink, f, road, t, pen);
+        }
+        Kind::Volcano => {
+            river(ink, f, road_y(road, f.l + (f.r - f.l) * 0.5) + 1.1 * k, pen);
+            for p in road.iter().step_by(7) {
+                tuft(ink, [p[0], p[1] + 0.5 * k], f.k * 0.08, f.pen, pen);
             }
         }
         Kind::Bridge => {

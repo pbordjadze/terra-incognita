@@ -1,13 +1,119 @@
-{ "_": "Two friends on their own phones. This one starts a room and runs the first stage out of Cusco; the friend joins and is in sight at the next hut, named FRIEND here and YOU there, and blows a greeting; this runner blows the conch and the friend runs out and takes the quipu and the words running side by side; the friend runs the bridge page, this phone following them, and calls this runner out in turn; this one runs the third page, the friend waiting at the hut ahead, then the friend leaves and walks off from the hut, and the road's own runner takes the words.",
-  "size": [590, 1278], "ppp": 1.5, "seconds": 44, "fps": 24, "lag": 0.15,
-  "events": [ {"t": 0.3, "together": "start"},
-              {"t": 1.5, "hold": "road", "for": 3.5}, {"t": 5.6, "tap": "road"}, {"t": 6.0, "hold": "road", "for": 3.5},
-              {"t": 21.5, "hold": "road", "for": 2.0},
-              {"t": 26.0, "hold": "road", "for": 3.5}, {"t": 30.5, "hold": "road", "for": 3.0}, {"t": 34.0, "tap": "road"}, {"t": 34.5, "hold": "road", "for": 3.0} ],
-  "film": {"from": 0.0, "to": 44.0, "every": 0.0417, "fingers": true}, "shots": [2.5, 8.0, 12.0, 18.0, 25.0, 30.0, 33.0, 40.0], "audio": true,
-  "friend": {
-    "events": [ {"t": 1.0, "together": "join"}, {"t": 2.6, "tap": "road"},
-                {"t": 8.5, "hold": "road", "for": 2.5},
-                {"t": 12.5, "hold": "road", "for": 3.5}, {"t": 17.0, "hold": "road", "for": 3.0}, {"t": 20.6, "tap": "road"}, {"t": 21.0, "hold": "road", "for": 3.0},
-                {"t": 31.0, "together": "leave"} ],
-    "film": {"from": 0.0, "to": 44.0, "every": 0.0417, "fingers": true}, "shots": [2.5, 8.0, 12.0, 18.0, 25.0, 30.0, 33.0, 40.0] } }
+{
+ "_": "Two friends on their own phones. This one starts a room and runs the first stage out of Cusco hard, tiring; the friend joins and is in sight at the next hut, named FRIEND here and YOU there, and blows a greeting; the friend runs out and takes the quipu and the words; the friend runs the bridge page too hard, this phone following: their runner's chest heaves, his feathers droop, he is out of breath and bent over, and a word is lost, its cord twisted into a tangle in close-up on both phones at once; this one runs the third page, the friend waiting at the hut ahead, then the friend leaves and walks off from the hut, and the road's own runner takes the words.",
+ "size": [
+  590,
+  1278
+ ],
+ "ppp": 1.5,
+ "seconds": 44,
+ "fps": 24,
+ "lag": 0.15,
+ "events": [
+  {
+   "t": 0.3,
+   "together": "start"
+  },
+  {
+   "t": 0.8,
+   "hold": "road",
+   "for": 8.8
+  },
+  {
+   "t": 9.9,
+   "tap": "road"
+  },
+  {
+   "t": 10.3,
+   "hold": "road",
+   "for": 2.0
+  },
+  {
+   "t": 21.5,
+   "hold": "road",
+   "for": 2.0
+  },
+  {
+   "t": 26.0,
+   "hold": "road",
+   "for": 3.5
+  },
+  {
+   "t": 30.5,
+   "hold": "road",
+   "for": 3.0
+  },
+  {
+   "t": 34.0,
+   "tap": "road"
+  },
+  {
+   "t": 34.5,
+   "hold": "road",
+   "for": 3.0
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 44.0,
+  "every": 0.0417,
+  "fingers": true
+ },
+ "shots": [
+  2.5,
+  9.0,
+  14.0,
+  22.0,
+  27.0,
+  28.5,
+  31.0,
+  35.0
+ ],
+ "audio": true,
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 2.6,
+    "tap": "road"
+   },
+   {
+    "t": 10.6,
+    "hold": "road",
+    "for": 2.5
+   },
+   {
+    "t": 14.5,
+    "hold": "road",
+    "for": 3.0
+   },
+   {
+    "t": 18.0,
+    "hold": "road",
+    "for": 8.5
+   },
+   {
+    "t": 33.0,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 44.0,
+   "every": 0.0417,
+   "fingers": true
+  },
+  "shots": [
+   2.5,
+   9.0,
+   14.0,
+   22.0,
+   27.0,
+   28.5,
+   31.0,
+   35.0
+  ]
+ }
+}

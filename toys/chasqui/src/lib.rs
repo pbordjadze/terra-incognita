@@ -10,6 +10,7 @@
 //! 35 mm (`ink.rs`, `figure.rs`, `scenery.rs`, `page.rs`, `film.wgsl`); its sound a percussionist's score
 //! with the road's conchs and flute (`sound.rs`).
 
+pub mod closeup;
 pub mod figure;
 pub mod fore;
 pub mod ink;
@@ -17,6 +18,7 @@ pub mod letters;
 pub mod marks;
 pub mod net;
 pub mod page;
+pub mod places;
 pub mod relay;
 pub mod road;
 pub mod scenery;
@@ -66,6 +68,9 @@ pub struct Chasqui {
     calls: Vec<Call>,
     leavers: Vec<Leaver>,
     here_for: [f32; 8],
+    /// A word being shown changing, and the cords already changed when last looked (and in which round).
+    knot: Option<closeup::Knot>,
+    knot_was: ([bool; CORDS], u32),
     /// Time not yet stepped (s).
     owed: f32,
 }
@@ -251,6 +256,29 @@ impl Chasqui {
         }
     }
 
+    /// A cord newly tangled, on any phone (decided here, or by the keeper's word): the close-up, the
+    /// cord's sound, a tap in the hand.
+    fn knots(&mut self, ctx: &mut Ctx) {
+        let r = &self.relay;
+        let (was, round) = self.knot_was;
+        let now = r.changed;
+        self.knot_was = (now, r.round);
+        if round != r.round {
+            return;
+        }
+        let fresh: [bool; CORDS] = std::array::from_fn(|i| now[i] && !was[i]);
+        if fresh.iter().any(|c| *c) {
+            let running = r.phase == Phase::Run;
+            self.knot = Some(closeup::Knot {
+                age: 0.0,
+                fresh,
+                running,
+            });
+            self.ears.knot.add(1.0);
+            ctx.haptic();
+        }
+    }
+
     fn listen(&mut self) {
         let r = &self.relay;
         let tired = r
@@ -259,7 +287,8 @@ impl Chasqui {
             .map_or(0.0, |m| 1.0 - m.breath);
         self.ears.tired.set(tired);
         let wind = match r.stage.kind {
-            Kind::Puna => 0.8,
+            Kind::Puna => 0.85,
+            Kind::Volcano => 0.7,
             Kind::Bridge => 0.55,
             _ => 0.35,
         };
@@ -281,6 +310,12 @@ impl Chasqui {
             l.age += dt;
         }
         self.leavers.retain(|l| l.age < LEAVE_S);
+        if let Some(k) = self.knot.as_mut() {
+            k.age += dt;
+            if k.age > closeup::KNOT_S {
+                self.knot = None;
+            }
+        }
         for f in self.here_for.iter_mut() {
             *f = (*f + dt).min(99.0);
         }
@@ -316,6 +351,8 @@ impl Toy for Chasqui {
             calls: Vec::with_capacity(8),
             leavers: Vec::with_capacity(6),
             here_for: [99.0; 8],
+            knot: None,
+            knot_was: ([false; CORDS], 0),
             owed: 0.0,
         })
     }
@@ -373,6 +410,7 @@ impl Toy for Chasqui {
         let keeper = ctx.together.keeper() || !ctx.together.with_friends();
         let h = self.relay.advance(&mut self.owed, dt, hold, keeper);
         self.react(ctx, h, heard);
+        self.knots(ctx);
         self.listen();
         self.follow(dt);
         self.age(dt);
@@ -390,6 +428,7 @@ impl Toy for Chasqui {
                 calls: &self.calls,
                 leavers: &self.leavers,
                 here_for: &self.here_for,
+                knot: self.knot,
             };
             page::page(&mut self.ink, &scene);
             self.pass
@@ -537,7 +576,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::sound(
             "The pututu",
             "Chavín de Huántar, Peru",
-            "Conch shells cut for blowing. Chavín's sound between about 272 and 340 Hz, and two played near in pitch beat against each other.",
+            "Conch shells cut for blowing. Chavín's sound one deep, steady note, and two played near in pitch beat against each other.",
         )
         .see("Read the acoustics study", "https://ccrma.stanford.edu/groups/chavin/pututus.html"),
         Exhibit::real(

@@ -23,8 +23,12 @@ pub enum Kind {
     Bridge,
     /// A wide valley of fields and a river.
     Valley,
-    /// High grassland under snow peaks.
+    /// The high plateau of Huánuco Pampa: its storehouses, snow coming down.
     Puna,
+    /// The hot springs by Cajamarca, steaming below the road.
+    Springs,
+    /// The far north: a river under the road, a great snow mountain over the range.
+    Volcano,
 }
 
 /// The pages from Cusco north, each named as its heading is drawn (capitals, V for U), and its ground.
@@ -33,8 +37,8 @@ pub const PAGES: [(&str, Kind); STAGES] = [
     ("APVRIMAC", Kind::Bridge),
     ("XAVXA", Kind::Valley),
     ("HVANVCO", Kind::Puna),
-    ("CAXAMARCA", Kind::Valley),
-    ("TOMEBAMBA", Kind::Terraces),
+    ("CAXAMARCA", Kind::Springs),
+    ("TOMEBAMBA", Kind::Volcano),
 ];
 /// Where the road ends, each way.
 pub const NORTH_END: &str = "QVITO";
@@ -85,10 +89,14 @@ impl Stage {
         let seed = round_seed ^ (0x9e37_79b9_7f4a_7c15u64.wrapping_mul(page as u64 + 1));
         let mut r = Rng(seed);
         // down from the hut on its rise, into the low ground, and up to the next
+        // each page's own ground: the gorge deep, the plateau and the broad valley nearly level
         let low = match kind {
             Kind::Bridge => r.range(2.6, 3.2),
-            Kind::Puna => r.range(0.6, 1.0),
-            _ => r.range(1.4, 2.2),
+            Kind::Puna => r.range(0.3, 0.5),
+            Kind::Valley => r.range(0.7, 1.0),
+            Kind::Springs => r.range(1.2, 1.6),
+            Kind::Terraces => r.range(1.9, 2.4),
+            Kind::Volcano => r.range(1.6, 2.1),
         };
         let bottom = r.range(0.38, 0.55);
         let mut h = [0.0; N];

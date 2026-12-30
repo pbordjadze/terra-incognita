@@ -92,6 +92,46 @@ friends apart (checks, black with a white yoke, a band of squares, stripes, afte
 own runners plain), the stone walls and the keeper of quipus at the arrival, the hatching that brings night.
 No frame of the film was seen; its look here is from the descriptions above and Guaman Poma's own pages.
 
+**Cut paper under the camera** (`ink.rs` `Cut`, `figure.rs`). "Photographic collages" moved in
+"stop-motion with acetates" means pieces of printed paper cut out and laid on glass under a stand's lamps,
+set down again by hand for every frame. Three things such a plate shows were drawn from that process, not
+from a frame of the film (none was seen): each cutting keeps a ragged margin of paper outside its drawn
+line, as scissors leave it; each casts a shadow onto what is under it, lifted on its acetate, which the
+high-contrast stock breaks into grain; and each figure is set down a little off where it was meant, every
+drawing, its limbs each nudged by the hand that moved them. The landscape's layers cast their shadow on the
+layer behind; the names are lettered on slips of paper laid over the scene, so no hatching runs through
+them.
+
+**The breath, seen** (`figure.rs`, `closeup.rs`). As a runner tires, his chest heaves faster and deeper,
+his shoulders rise and fall, his feathers droop back, his mouth opens and his breath curls before him; out
+of breath, he is bent over, a hand on his knee, walking. A word lost (out of breath on the road, or given
+short of breath) is shown in close-up: a roundel of paper laid on the page with the runner's fist and the
+quipu drawn large, the cord pushed into its tangle a few drawings at a time, with a sound of fibre pulled
+tight. All of it is ours: Garcilaso's rule ("con ligereza y aliento sin cansarse") made visible.
+
+**Each page its own place.** The northern road's places, as the encyclopedia gives them (Wikipedia, fetched
+December 30, 2026):
+
+- Cusco: terraces stepped down the slope (andenes), the snow peaks far off.
+- The Apurímac: the gorge and its rope bridge ("A bridge across the Apurímac River, west of Cusco, spanned a
+  distance of 45 metres", "Inca road system", above).
+- Xauxa (https://en.wikipedia.org/wiki/Mantaro_Valley): "The broad Mantaro valley is unusual in the Andes as
+  it possesses a large amount of arable land", "At the northern end of the valley is the city of Jauja", the
+  Mantaro River through it: the road nearly level over fields to a river.
+- Huánuco Pampa (https://en.wikipedia.org/wiki/Hu%C3%A1nuco_Pampa): "located at an elevation of 3,625
+  metres (11,893 ft) on a plateau overlooking the Vizcarra River"; "The storage area at Huánuco Pampa
+  includes 497 qullqas (storehouses)": a flat plateau, rows of round storehouses on the slope, snow coming
+  down (the snow is ours, for the height), the wind loudest.
+- Cajamarca (https://en.wikipedia.org/wiki/Cajamarca): "on an inter-Andean valley", "hot springs at the
+  nearby town of Baños del Inca (Baths of the Inca)": pools below the road, steaming.
+- Tomebamba (https://en.wikipedia.org/wiki/Tomebamba): "near the Tomebamba River", stones carried on "Inca
+  roads traversing the high and rugged Andes": the river under the road, and a great snow mountain over the
+  range on the way to Quito. Its shape is after Chimborazo (https://en.wikipedia.org/wiki/Chimborazo):
+  "low slopes at the bottom that gradually get steeper the higher up the mountain", "The top of Chimborazo
+  is covered by glaciers"; that it stands on this page is ours (the page does not name the road).
+
+The sun rises low over Cusco and climbs over the round's day, high at noon, low again toward sunset.
+
 **Who is who, and the huts in sight** (`marks.rs`). Guaman Poma lettered his figures' names inside the
 drawing: drawing 138 carries "HATVN CHASQVI [postillón principal], CHVRV MVLLO CHASQVI [postillón que trae
 caracol], CVRACA" over its three figures (the Royal Danish Library's transcription, page 352 above). So each
@@ -125,4 +165,5 @@ pitch in that range by tunic (291, 297, 304, 312 Hz; the road's own 283 Hz), so 
 arrival beat; footfalls struck on a small drum for you, a deeper one for a friend, a knock of wood for the
 road's runners (a percussionist's reading of the run: ours); the breath of a tiring runner as noise through a
 moving band; the words given as a phrase on a notched flute (quena), a note for each cord, a changed word a
-note gone sour (ours); the wind, stronger on the high grassland; the bridge's ropes creaking as it swings.
+note gone sour (ours); a word lost on the road heard as three rasps of fibre, a knock as the knot draws
+tight and the flute's note sliding flat (ours); the wind, stronger on the high grassland; the bridge's ropes creaking as it swings.
