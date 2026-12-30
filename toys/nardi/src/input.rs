@@ -202,6 +202,17 @@ impl Nardi {
         best
     }
 
+    /// Lets go of a lifted or chosen checker at once (the screen turned, the toy paused): it is back on
+    /// its point, where the game still has it.
+    pub(crate) fn let_go(&mut self) {
+        let v = self.game.rules.variant;
+        let side = self.game.side;
+        for h in [self.held.take(), self.chosen.take()].into_iter().flatten() {
+            self.men.put(v, side, h.from, h.id);
+        }
+        self.dirty = true;
+    }
+
     fn put_back(&mut self, h: Held) {
         self.flights.push(Flight {
             id: h.id,

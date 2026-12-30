@@ -258,8 +258,7 @@ impl Toy for Nardi {
         self.cloth = Backdrop::textured(&ctx.gpu, "nardi cloth", CLOTH, &self.frame.view);
         self.layout(ctx);
         self.seats.lift_all();
-        self.held = None;
-        self.chosen = None;
+        self.let_go();
         self.throwing = None;
         self.rehome();
     }
@@ -306,7 +305,7 @@ impl Toy for Nardi {
 
     fn paused(&mut self) {
         self.seats.lift_all();
-        self.held = None;
+        self.let_go();
         self.throwing = None;
         self.rehome();
     }

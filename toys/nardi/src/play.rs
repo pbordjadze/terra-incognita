@@ -164,10 +164,11 @@ impl Nardi {
             return;
         }
         let d = [self.die(), self.die()];
+        // the switches first: the turn's dice and what it must play are counted under them
+        self.rules_now();
         if !self.game.roll(d) {
             return;
         }
-        self.rules_now();
         for k in 0..2 {
             let jx = (self.rand() - 0.5) * 160.0;
             let jy = (self.rand() - 0.5) * 120.0;
@@ -562,7 +563,8 @@ impl Nardi {
         }
         if self.toy_plays(s) && !done {
             if self.think.is_none() && self.plan.is_empty() {
-                self.start_thinking();
+                self.plan_on(t, at);
+                return;
             }
             if t >= self.next_step {
                 if let Some(st) = self.plan.pop() {
@@ -579,6 +581,26 @@ impl Nardi {
                     self.next_step = t + gap;
                 }
             }
+        }
+    }
+
+    /// The toy's plan ran out (or failed) with the turn not done. Before a step is made it thinks over the
+    /// whole throw; once some are made (the engine plans only whole throws), it ends the turn where it may
+    /// ("Use both dice" off) or plays on one legal step at a time, which can always be finished.
+    fn plan_on(&mut self, t: f64, at: f64) {
+        let begun = self
+            .game
+            .turn
+            .as_ref()
+            .is_some_and(|tn| !tn.steps.is_empty());
+        if !begun {
+            self.start_thinking();
+        } else if self.game.may_end() {
+            if t > at + 0.45 && self.game.end_turn() {
+                self.show = Show::Wait { at: t };
+            }
+        } else if let Some(st) = self.game.legal().into_iter().next() {
+            self.plan.push(st);
         }
     }
 
