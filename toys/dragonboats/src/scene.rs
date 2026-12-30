@@ -45,9 +45,10 @@ pub struct View {
 impl View {
     pub fn new(w: f32, h: f32, cam: f32) -> View {
         let portrait = h > w;
-        // upright, both whole boats across the glass, and the drum below them
+        // upright, a whole boat across the glass from its steerer's oar to its dragon's jaw (about 15 m),
+        // and the drum below them
         let s = if portrait {
-            w / 13.0
+            w / 16.5
         } else {
             (w / 21.0).min(h / 9.5)
         };
@@ -210,9 +211,11 @@ pub fn paddler(t: &mut Table, c: &Cuts, f: &Flags, hip: [f32; 2], s: f32, p: Pos
         t.lay(c.painted, at(neck), lean * 0.6, s, &ink.rim(0.009));
     }
     let sh = rot(SHOULDER, lean);
-    // the paddle hangs from the lower hand at the gunwale, its tip where the stroke has it
+    // the paddle hangs from the lower hand at the gunwale, its tip where the stroke has it; held well out
+    // ahead of the chest, so that as it comes up through the recovery its shaft passes before the face, not
+    // across it (a figure's maker keeps the face clear of the rods and props in front of it)
     let up = [-p.swing.sin(), p.swing.cos()];
-    let low_x = 0.32 + 0.3 * p.swing.sin();
+    let low_x = 0.48 + 0.3 * p.swing.sin();
     let low = [low_x, p.tip + figures::GRIP_LOW * p.swing.cos()];
     let tip = [
         low[0] - up[0] * figures::GRIP_LOW,
@@ -440,7 +443,7 @@ pub fn hash(x: i64) -> f32 {
 /// below; the course's poles and the finish.
 pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
     let s = v.s;
-    let bank = v.lanes[0] - 1.65 * s;
+    let bank = v.lanes[0] - 2.2 * s;
     // clouds, furthest of all, drifting on their own
     let cloud = Look::new([0.62, 0.74, 0.84])
         .cut(Cut::Coins, 0.22)

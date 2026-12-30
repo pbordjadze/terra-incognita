@@ -36,6 +36,9 @@ pub const IDLE_S: f64 = 2.5;
 pub const HOME: f64 = 0.9;
 pub const SLACK: f64 = 0.7;
 pub const HEAT: f64 = 0.52;
+/// Alone, the reader's boat while nobody drums it: a shade below the home crew, so the race is close but the
+/// drum is what wins it.
+pub const UNDRUMMED: f64 = HOME - 0.04;
 /// The heat at which a crew pulls as the home crew does: where a phone's bench, or a reader's drum, starts.
 pub const NEUTRAL: f64 = (HOME - SLACK) / HEAT;
 /// How fast a bench's or a drum's heat cools (s).
@@ -468,6 +471,8 @@ impl Race {
             SLACK + HEAT * heat / seated as f64
         } else if hand && b.drum.hand_race {
             SLACK + HEAT * b.drum.heat
+        } else if hand {
+            UNDRUMMED
         } else {
             HOME
         };

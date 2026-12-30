@@ -47,8 +47,8 @@ drum, slack when they sit still; a phone's bench left idle pulls nothing and the
 follow; alone, the red crew pulls for the reader's drum the same way. No study says a crew does this; it is
 there so that in a room trying always beats doing nothing. `examples/race.rs` races each way of paddling a
 boat against the home crew over 100 m: one phone idle loses by about 19 m, pulling wildly (strokes at random)
-by 2, raggedly (a fifth of a second off) wins by 7, well by 11; alone, not drumming ties, a steady drum wins
-by 13.
+by 2, raggedly (a fifth of a second off) wins by 7, well by 11; alone, not drumming loses by about 2 (the reader's
+boat with no one drumming it pulls a shade below the home crew), a steady drum wins by 13.
 
 ## The look: Peking leather shadow figures
 
@@ -120,6 +120,11 @@ than cut by a knife; the crowds, parasols and willows; the back flags with a sig
 paddlers wear so each player can find their own (after the pennants a stage general wears on his back), and
 their dyes, which go past the three early colours; the course strip along the foot of the screen; the
 capital letters the phone shows, cut as strips of hide.
+
+The figures' maker keeps a face clear: a paddler holds the paddle out ahead of his chest, so its shaft and his
+arms pass before his face through the recovery and never across it, and the far bank's crowd stands above the far
+boat's heads, not behind them (pale hide over a crowd's dark hide disappears). Both are our own placing, judged
+by eye on the screen, not from a figure.
 
 ## The sound: Laufer's cylinders
 

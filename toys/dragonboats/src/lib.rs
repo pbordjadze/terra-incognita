@@ -193,10 +193,11 @@ impl Dragonboats {
             );
         }
         let (a, b) = (self.race.boats[0].x, self.race.boats[1].x);
-        // the view holds both boats while it can, then follows the leader and lets the other fall behind
+        // the view holds both boats while it can, then follows the leader and lets the other fall behind,
+        // the leader's dragon (its head reaching about 1.5 m past the bow) always whole
         let v = screen::view(self.size, 0.0);
         let half = (v.w / v.s) as f64 * 0.5;
-        let goal = (0.5 * (a + b) - figures::HULL as f64 * 0.5).max(a.max(b) - half + 1.0);
+        let goal = (0.5 * (a + b) - figures::HULL as f64 * 0.5).max(a.max(b) - half + 2.0);
         let k = if self.still {
             1.0
         } else {
