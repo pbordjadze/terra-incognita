@@ -135,6 +135,8 @@ fn fish_shape(q0: vec2<f32>, coil: f32, fin: f32, gape: f32, bend: f32, walk: f3
 // The stand-off just decided (1 the instant, easing off), and whether fish `i` lost it.
 fn standoff() -> f32 { return clamp(u.v[16].w, 0.0, 1.0); }
 fn lost(i: i32) -> f32 { return select(1.0, 0.0, i32(u.v[17].z) == i); }
+// How far fish `i` is into the match winner's dance (0 for the other).
+fn parade(i: i32) -> f32 { return select(0.0, clamp(u.v[16].x, 0.0, 1.0), i32(u.v[16].y) == i); }
 
 // Fish `i`'s shadow (0..1), and a margin just round it: the stand-off's winner stands clear of what is
 // behind him, so his figure reads whole on top of the lower one's.
@@ -144,11 +146,14 @@ fn fish(px: vec2<f32>, i: i32) -> vec2<f32> {
   let z = a.z;
   let side = select(1.0, -1.0, i == 0); // the way to his own edge, in s
   let p = at_lift(px, z);
+  // the match's winner, held up at the middle: brought forward big, and danced on his rod
+  let pr = parade(i);
   // smaller as he goes down his burrow
-  let len = 0.4 * (1.0 - 0.75 * b.w);
+  let len = 0.4 * (1.0 - 0.75 * b.w) * (1.0 + 1.3 * pr);
+  let dance = pr * (0.2 * sin(u.v[17].x * 2.6) + 0.06 * sin(u.v[17].x * 6.1));
   // his own frame: facing the wall, away from his own edge; knocked askew when he is shoved back
   // (knocked askew at once, and righting himself as he is brought back)
-  let q = rot(vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len, 0.7 * smoothstep(0.0, 0.4, b.z));
+  let q = rot(vec2<f32>(p.x - a.y, p.y - a.x) * (-side) / len, 0.7 * smoothstep(0.0, 0.4, b.z) + dance);
   // pressed to the cloth by the dalang (the stand-off's winner, the match's), his edge comes sharp
   let press = clamp(u.v[15][2 + i], 0.0, 1.0);
   let pen = penumbra(z) * (1.0 - 0.85 * press) / len;
@@ -221,12 +226,18 @@ fn marks(px: vec2<f32>) -> f32 {
       let fresh = k == won - 1;
       let z = select(0.0, 1.0 - smoothstep(0.0, 0.7, age), fresh);
       let p = at_lift(px, z);
-      let at = vec2<f32>(-side * (-0.27 + 0.115 * f32(k)), side * 0.86);
-      let q = (p - at) * (-side);
+      // the match won, the winner's leaves come off his patch and stand round him, big
+      let pr = parade(i);
+      let home = vec2<f32>(-side * (-0.27 + 0.115 * f32(k)), side * 0.86);
+      let ca = 0.62 * (f32(k) - 1.0);
+      let crown = vec2<f32>(sin(ca) * 0.5, -side * (cos(ca) * 0.6 - 0.04));
+      let at = mix(home, crown, smoothstep(0.0, 1.0, pr));
+      let grow = 1.0 + 1.2 * pr;
+      let q = rot((p - at) * (-side) / grow, -ca * pr);
       if (length(q) > 0.12) { continue; }
       let l = vec2<f32>(abs(q.x), abs(q.y));
       let d = length(l + vec2<f32>(0.026, 0.0)) - 0.066;
-      let pen = penumbra(z);
+      let pen = penumbra(z) / grow;
       var m = 0.0;
       if (k < won) {
         // a whole leaf: its stem cut through, three holes punched each side
@@ -271,7 +282,7 @@ fn rods(px: vec2<f32>) -> f32 {
     let ba = hand - foot;
     let along = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
     let d = length(pa - ba * along) - 0.006 * (1.0 - 0.5 * along);
-    let keep = (1.0 - b.w) * (1.0 - smoothstep(0.35, 1.0, along));
+    let keep = (1.0 - b.w) * (1.0 - smoothstep(0.35, 1.0, along)) * (1.0 - parade(i));
     c = max(c, cover(d, mix(penumbra(0.0), penumbra(0.3), along)) * 0.9 * keep);
     // up to the lifted figure
     if (a.z > 0.02) {
@@ -282,7 +293,7 @@ fn rods(px: vec2<f32>) -> f32 {
       let h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
       let dd = length(pa - ba * h) / unit() - 0.005;
       let pen = mix(penumbra(0.0), penumbra(a.z) * 0.6, h);
-      c = max(c, cover(dd, pen) * 0.85 * keep * smoothstep(0.02, 0.12, a.z));
+      c = max(c, cover(dd, pen) * 0.85 * (1.0 - b.w) * (1.0 - parade(i)) * smoothstep(0.02, 0.12, a.z));
     }
   }
   return c;

@@ -346,7 +346,7 @@ impl Duel {
         self.ease_cues(dt);
         // the match won: its winner is held up to the lamp, then the tree of life closes the play
         if let Stage::Won { for_s, .. } = self.m.stage() {
-            if for_s > 3.0 {
+            if for_s > PARADE_S {
                 self.tree.shown_to = 1.0;
                 self.tree.lift_to = 0.08;
                 self.parade_done = true;
@@ -362,7 +362,7 @@ impl Duel {
     /// forward toward the wall, as high as he is, and off to his own right, so two up at once stand apart
     /// (one to each side of the middle), while his sharp piece stays on the mud beneath, tied to the figure
     /// by his rod. The stand-off's winner is pressed sharp to the cloth; the match's winner is held up to the
-    /// lamp in his half, pressed sharp.
+    /// lamp at the middle of the cloth, pressed sharp, where the dalang makes him dance (`kelir.wgsl`).
     pub fn figure(&self, i: usize) -> Figure {
         let f = &self.flat.fish[i];
         let side = flat::side(i);
@@ -388,8 +388,8 @@ impl Duel {
         };
         let hold = 0.5 + 0.05 * (self.t * 1.3).sin();
         Figure {
-            s: s + (side * 0.32 - s) * p,
-            x: x + (-side * 0.05 - x) * p,
+            s: s + (side * 0.04 - s) * p,
+            x: x * (1.0 - p),
             z: z + (hold - z) * p,
             press: f.press.max(p),
         }
@@ -412,6 +412,9 @@ impl Duel {
         }
     }
 }
+
+/// How long the match's winner holds the middle of the cloth before the tree of life closes the play (s).
+pub const PARADE_S: f64 = 4.2;
 
 fn seat_of(o: Outcome) -> Option<usize> {
     match o {

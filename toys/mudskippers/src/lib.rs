@@ -70,6 +70,25 @@ impl Mudskippers {
         }
     }
 
+    /// Each fish's slots: his figure, his fins and mouth, his piece on the mud.
+    fn fish_scene(&self, v: &mut screen::Scene) {
+        let d = &self.duel;
+        for i in 0..2 {
+            let f = &d.flat.fish[i];
+            let fig = d.figure(i);
+            let fin = f.fin.max(if d.winner == Some(i) { 1.0 } else { 0.0 });
+            v[6 + 2 * i] = [fig.s as f32, fig.x as f32, fig.z as f32, f.coil() as f32];
+            v[7 + 2 * i] = [fin as f32, f.gape as f32, f.cowed as f32, f.down as f32];
+            // his piece on the mud, pressed sharp, under where he left it
+            v[13 + i] = [
+                d.flat.place(i) as f32,
+                f.x as f32,
+                f.z() as f32,
+                f.sag as f32,
+            ];
+        }
+    }
+
     fn scene(&self) -> screen::Scene {
         let d = &self.duel;
         let g = self.geo();
@@ -103,8 +122,13 @@ impl Mudskippers {
         } else {
             0.0
         };
+        // the match won, the wall is swept back over the loser's burrow: the flat is the winner's
+        let wall = match d.winner {
+            Some(w) => d.flat.wall + (-flat::side(w) * 0.72 - d.flat.wall) * d.parade,
+            None => d.flat.wall,
+        };
         v[3] = [
-            d.flat.wall as f32,
+            wall as f32,
             (d.flat.tide * flat::TIDE_IN + lap) as f32,
             flick as f32,
             k as f32,
@@ -119,20 +143,7 @@ impl Mudskippers {
             7.0 * p,
             14.0 * p,
         ];
-        for i in 0..2 {
-            let f = &d.flat.fish[i];
-            let fig = d.figure(i);
-            let fin = f.fin.max(if d.winner == Some(i) { 1.0 } else { 0.0 });
-            v[6 + 2 * i] = [fig.s as f32, fig.x as f32, fig.z as f32, f.coil() as f32];
-            v[7 + 2 * i] = [fin as f32, f.gape as f32, f.cowed as f32, f.down as f32];
-            // his piece on the mud, pressed sharp, under where he left it
-            v[13 + i] = [
-                d.flat.place(i) as f32,
-                f.x as f32,
-                f.z() as f32,
-                f.sag as f32,
-            ];
-        }
+        self.fish_scene(&mut v);
         // how wet each is (his drops), and how hard each figure is pressed to the cloth
         let wet = |i: usize| {
             if d.flat.on[flat::TIRE] {
