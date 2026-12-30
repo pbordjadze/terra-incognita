@@ -330,17 +330,14 @@ fn swell(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
         }
         let tone = (0.45 + 0.55 * (1.0 - (qb[0] / 150.0).clamp(0.0, 1.0))).min(1.0);
         stand.wobble = 0.35;
-        let look = if i.rem_euclid(6) == 0 {
-            foil(80.0 + i as f32)
-        } else {
-            Look::inked(
-                [tone * PAPER[0], tone * PAPER[1], tone * PAPER[2]],
-                Ink::Paper,
-                0.0,
-                0.0,
-                80.0 + i as f32,
-            )
-        };
+        // paper only: a foil crest read as a streak, not the sun's glint
+        let look = Look::inked(
+            [tone * PAPER[0], tone * PAPER[1], tone * PAPER[2]],
+            Ink::Paper,
+            0.0,
+            0.0,
+            80.0 + i as f32,
+        );
         stand.piece(&[a0, b0, b1, a1], a0, 0.0, look);
         stand.wobble = 1.0;
     }
@@ -473,11 +470,16 @@ fn stone(stand: &mut Stand, eye: &Eye, v: &Voyage) {
     let d = [(a[0] + b[0]) * 0.17, (a[1] + b[1]) * 0.17];
     let r = w * 0.062;
     let matched = v.matched;
-    // the two images' difference, shown steeply: a few degrees off the sun's line already reads as one
-    // dot black and one pale (never grey on grey), and the two meet in one grey only near the line
+    // the two images' difference: unmatched, one dot is always near black and one pale (never grey on
+    // grey), a little further apart the further off the line; matched, the two are one grey
     let apart = ((v.images[0] - v.images[1]) as f32 / 0.21).tanh();
+    let spread = if matched {
+        0.0
+    } else {
+        (0.3 + 0.06 * apart.abs()) * if apart < 0.0 { -1.0 } else { 1.0 }
+    };
     for (k, s) in [(0usize, -1.0f32), (1, 1.0)] {
-        let tone = 0.47 + 0.44 * apart * s;
+        let tone = 0.4 + spread * s;
         let p = [c[0] + d[0] * s, c[1] + d[1] * s];
         if matched || lit < 0.7 {
             // matched: a ring of foil round each dot, thicker as the hold builds

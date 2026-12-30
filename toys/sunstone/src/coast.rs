@@ -101,17 +101,13 @@ fn sea(stand: &mut Stand, eye: &Eye, s: &Scene) {
         let y = eye.hy + (h - eye.hy) * u * u;
         let t = (0.6 + 3.2 * u) * eye.ppp;
         let tone = 0.35 + 0.55 * u;
-        let look = if i % 6 == 0 {
-            foil(800.0 + i as f32)
-        } else {
-            crate::cut::Look::inked(
-                [tone * PAPER[0], tone * PAPER[1], tone * PAPER[2]],
-                crate::cut::Ink::Paper,
-                0.0,
-                0.0,
-                800.0 + i as f32,
-            )
-        };
+        let look = crate::cut::Look::inked(
+            [tone * PAPER[0], tone * PAPER[1], tone * PAPER[2]],
+            crate::cut::Ink::Paper,
+            0.0,
+            0.0,
+            800.0 + i as f32,
+        );
         let a = [-10.0, y];
         let b = [w + 10.0, y];
         stand.piece(&bar(a, b, t), a, 0.0, look);
