@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -693,6 +694,32 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![
+        Door {
+            id: "chess",
+            name: "Chess at Uig",
+            place: "Uig, Isle of Lewis",
+            line: "The Lewis chessmen, back on a board by the sea.",
+            at: [chess::PLACE.0, chess::PLACE.1],
+            tint: [0.93, 0.86, 0.70],
+            degree: 1,
+            open: rooms::open::<chess::Chess>,
+        },
+        Door {
+            id: "nardi",
+            name: "Nardi",
+            place: "Old Tbilisi, Georgia",
+            line: "Dice in the box, under the tavern lamp.",
+            at: [nardi::PLACE.0, nardi::PLACE.1],
+            tint: [0.88, 0.32, 0.22],
+            degree: 5,
+            open: rooms::open::<nardi::Nardi>,
         },
     ]
 }
