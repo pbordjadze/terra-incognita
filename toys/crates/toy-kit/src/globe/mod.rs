@@ -80,7 +80,10 @@ impl Globe {
         month: u32,
     ) -> anyhow::Result<Globe> {
         crate::step("the globe's textures");
-        let textures = Textures::load(gpu, assets, month)?;
+        let clock = Clock::still(month as f64 * 30.44 + 15.0);
+        // (the months the date blends, as `update` keeps them: not loaded once and again at the first frame)
+        let (ma, mb, _) = clock.months();
+        let textures = Textures::load(gpu, assets, ma, mb)?;
         crate::step("the globe's ground pass");
         let view_layout = view_layout(gpu);
         let ground = ground::GroundPass::new(gpu, &view_layout, &textures);
@@ -98,7 +101,6 @@ impl Globe {
                 resource: view_buf.as_entire_binding(),
             }],
         });
-        let day = month as f64 * 30.44 + 15.0;
         Ok(Globe {
             textures,
             ground,
@@ -106,11 +108,7 @@ impl Globe {
             view_buf,
             view_bind,
             camera: Camera::new(-30.0, 25.0, 1.0),
-            clock: Clock {
-                day,
-                running: false,
-                rate: 0.0,
-            },
+            clock,
             night: 0.0,
             page: 0.0,
             seconds: 0.0,

@@ -2,22 +2,34 @@
 //! (toy-kit's frame.rs) every platform shares, with its calls exported to JavaScript, so `index.html` is the
 //! web's frame as `main.swift` is the iPhone's: it reads the chrome as data (`chrome`, `events`) and draws it
 //! in HTML, and sends back what the reader did (`send`). The data comes in from the page, fetched beside it
-//! (`tools/toys/web_build.sh`); the library fetches nothing.
+//! (`tools/toys/web_build.sh`); the library fetches nothing. Terra starts on the globe's data and this month's
+//! land (`first_files`); the toys' own files and the other months come after (`add`), so a toy whose data is
+//! still on its way raises its card once it has come (toy-kit's `Arriving`).
 #![cfg(target_arch = "wasm32")]
 
 use std::collections::HashMap;
 use terra::Terra;
-use toy_kit::{Frame, Host, MemoryAssets, Toy};
+use toy_kit::{Arriving, Frame, Host, Toy};
 use wasm_bindgen::prelude::*;
 
 /// Terra on a canvas: the one frame core (toy-kit's frame.rs) on the browser's surface.
 #[wasm_bindgen]
 pub struct Shell {
     frame: Frame<Terra>,
+    data: Arriving,
+}
+
+/// The land months Terra's first frame needs at wall clock `now` (seconds since 1970): the page fetches these
+/// before `start`, the other months after.
+#[wasm_bindgen]
+pub fn first_files(now: f64) -> Vec<String> {
+    toy_kit::set_wall_clock(now);
+    terra::first_land().to_vec()
 }
 
 /// Starts Terra on `canvas` (`width` x `height` pixels at `dpr` pixels a point), its data the files
-/// `names[i]` = `files[i]`; the page's wall clock is `now` (seconds since 1970).
+/// `names[i]` = `files[i]` and those still `coming` (each handed in by `add`, or `gone`); the page's wall
+/// clock is `now` (seconds since 1970).
 #[wasm_bindgen]
 #[allow(clippy::too_many_arguments)] // (each is one of the iPhone shell's toy_new's, plus the data)
 pub async fn start(
@@ -27,6 +39,7 @@ pub async fn start(
     dpr: f64,
     names: Vec<String>,
     files: Vec<js_sys::Uint8Array>,
+    coming: Vec<String>,
     now: f64,
     night: bool,
     reduce_motion: bool,
@@ -65,20 +78,21 @@ pub async fn start(
         .into_iter()
         .zip(files.iter().map(|f| f.to_vec()))
         .collect();
+    let data = Arriving::new(data, coming);
     let mut frame = Frame::<Terra>::start(
         instance,
         surface,
         width,
         height,
         dpr,
-        Box::new(MemoryAssets(data)),
+        Box::new(data.clone()),
     )
     .await
     .map_err(|e| err(&format!("{e:#}")))?;
     let h = &mut frame.host;
     (h.ctx.night, h.ctx.reduce_motion) = (night, reduce_motion);
     h.toy.settings(&mut h.ctx);
-    Ok(Shell { frame })
+    Ok(Shell { frame, data })
 }
 
 /// Whether the browser's WebGPU gives an adapter at all.
@@ -99,6 +113,16 @@ impl Shell {
     /// false if Terra has no such toy.
     pub fn open_toy(&mut self, id: &str) -> bool {
         self.frame.host.toy.open_toy(id)
+    }
+
+    /// A file that was still coming has come.
+    pub fn add(&mut self, name: String, file: js_sys::Uint8Array) {
+        self.data.add(name, file.to_vec());
+    }
+
+    /// A file that was still coming won't (its fetch failed): what reads it fails as a missing file does.
+    pub fn gone(&mut self, name: &str) {
+        self.data.gone(name);
     }
 
     pub fn resize(&mut self, width: u32, height: u32, dpr: f64) {
