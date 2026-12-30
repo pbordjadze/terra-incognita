@@ -1,8 +1,10 @@
 //! The rostrum camera over the stand: the pieces as they lie (`cut::Stand`), shaded by `paper.wgsl`
 //! straight onto the frame. The pieces are moved twelve times a second (on twos, at the 24 frames of
-//! 35 mm); each placement is shown until the next.
+//! 35 mm); each placement is shot once, into a layer the size of the screen, and that layer is shown on
+//! every frame until the next (the paper's shading, every pixel's noise, costs only at 12 Hz).
 
 use crate::cut::{Stand, Vert, MAX_VERTS};
+use toy_kit::layer::Layer;
 use toy_kit::Gpu;
 
 /// Placements a second.
@@ -16,6 +18,9 @@ pub struct Camera {
     vbuf: wgpu::Buffer,
     ibuf: wgpu::Buffer,
     count: u32,
+    /// The placement as shot, shown each frame, and which placement it holds (none: shoot it again).
+    layer: Option<Layer>,
+    held: Option<i64>,
 }
 
 impl Camera {
@@ -103,11 +108,14 @@ impl Camera {
             vbuf,
             ibuf,
             count: 0,
+            layer: None,
+            held: None,
         }
     }
 
     /// The stand as it lies now, for the frames to come.
     pub fn load(&mut self, gpu: &Gpu, stand: &Stand) {
+        self.held = None;
         let nv = stand.verts.len().min(MAX_VERTS);
         let mut ni = stand.idx.len().min(MAX_IDX);
         ni -= ni % 3;
@@ -122,10 +130,37 @@ impl Camera {
         self.count = ni as u32;
     }
 
-    /// The stand shot onto `out` (`size` px, `drawing` the placement's number, for the grain).
+    /// The stand shot onto `out` (`size` px, `drawing` the placement's number, for the grain): shot into
+    /// the layer when it is a new placement (or a new size), then the layer laid on `out`.
     pub fn shoot(
+        &mut self,
+        gpu: &Gpu,
+        out: &wgpu::TextureView,
+        size: [u32; 2],
+        ppp: f32,
+        drawing: i64,
+    ) {
+        if self.layer.as_ref().map(|l| l.size) != Some(size) {
+            self.layer = Some(Layer::new(gpu, size));
+            self.held = None;
+        }
+        let Some(layer) = self.layer.as_ref() else {
+            return;
+        };
+        let mut enc = gpu.device.create_command_encoder(&Default::default());
+        if self.held != Some(drawing) {
+            self.held = Some(drawing);
+            self.stand(gpu, &mut enc, &layer.view, size, ppp, drawing);
+        }
+        layer.composite(&mut enc, out);
+        gpu.queue.submit([enc.finish()]);
+    }
+
+    /// The pieces as they lie, shaded, onto `out`.
+    fn stand(
         &self,
         gpu: &Gpu,
+        enc: &mut wgpu::CommandEncoder,
         out: &wgpu::TextureView,
         size: [u32; 2],
         ppp: f32,
@@ -141,7 +176,6 @@ impl Camera {
                 (drawing % 10_000) as f32,
             ]),
         );
-        let mut enc = gpu.device.create_command_encoder(&Default::default());
         {
             let mut rp = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("stand"),
@@ -172,6 +206,5 @@ impl Camera {
                 rp.draw_indexed(0..self.count, 0, 0..1);
             }
         }
-        gpu.queue.submit([enc.finish()]);
     }
 }

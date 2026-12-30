@@ -21,5 +21,9 @@ anyhow = { workspace = true }
 name = "lighthouses-check"
 path = "src/bin/check.rs"
 
+[[bin]]
+name = "lighthouses-times"
+path = "src/bin/times.rs"
+
 [lints]
 workspace = true
