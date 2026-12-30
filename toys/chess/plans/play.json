@@ -1,0 +1,3 @@
+{"_": "A person plays White: the king's pawn dragged to e4; the toy thinks (its clock ticking, its candle lit) and answers; a knight touched, its squares showing, then touched onto f3.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24, "events": [{"t": 0.8, "tap": "a1", "inert": true}, {"t": 2.0, "drag": ["e2", "e4"], "for": 1.0}, {"t": 7.0, "tap": "g1"}, {"t": 8.0, "tap": "f3"}],
+  "film": { "from": 0.0, "to": 12.0, "every": 0.041666667, "fingers": true },
+  "shots": [1.2, 2.5, 3.2, 5.5, 7.5, 9.0, 11.5], "audio": true}
