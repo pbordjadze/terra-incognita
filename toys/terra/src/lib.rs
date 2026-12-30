@@ -21,6 +21,8 @@ mod keep;
 mod mixer;
 mod passage;
 pub mod rooms;
+#[cfg(test)]
+mod scale_tests;
 pub mod tally;
 mod veil;
 mod words;
