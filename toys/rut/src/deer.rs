@@ -454,14 +454,35 @@ fn neck(c: &mut Chalk, sk: &Sk) {
     let hb = sk.hb;
     let base = [0.0, 0.48, hb + 0.12];
     let top = [0.0, sk.poll[1] - 0.06, sk.poll[2] - 0.04];
-    let thick = if sk.k.stag { 0.27 } else { 0.15 };
+    let thick = if sk.k.stag { 0.27 } else { 0.17 };
     let dark = if sk.k.stag { MANE } else { sk.k.coat };
     for k in 0..6 {
         let u = k as f64 / 5.0;
         let q = lerp3(base, top, u);
         sk.rub(c, q, thick - 0.09 * u, dark, 1.6);
     }
-    if !sk.k.stag || sk.look == Look::Shadow {
+    if sk.look == Look::Shadow {
+        return;
+    }
+    if !sk.k.stag {
+        // a hind's slender neck: dark along its back edge, pale down the throat, so it reads apart
+        // from the body and the head
+        sk.line(
+            c,
+            [0.0, base[1] - 0.06, base[2] + 0.12],
+            [0.0, top[1] - 0.1, top[2] + 0.04],
+            0.05,
+            MANE,
+            1.1,
+        );
+        sk.line(
+            c,
+            [0.0, base[1] + 0.12, base[2] - 0.08],
+            [0.0, top[1] + 0.08, top[2] - 0.14],
+            0.07,
+            RUMP,
+            1.1,
+        );
         return;
     }
     // the mane of the rut: long dark hair hanging from the throat and the neck's underside
@@ -498,22 +519,40 @@ fn head(c: &mut Chalk, sk: &Sk, s: &Stance, near: f64) {
             sk.rub(c, muzzle, 0.08, MANE, 1.4);
         }
     }
+    if figure && !sk.k.stag {
+        // a dark contour under the hind's head, so the head stands off her neck
+        sk.rub(c, sk.head(0.0, 0.14, -0.1), 0.2, MANE, 0.9);
+        sk.line(c, cheek, muzzle, 0.27, MANE, 0.9);
+    }
     sk.rub(c, sk.head(0.0, 0.08, -0.06), 0.17, col, 1.8);
     sk.line(c, poll, cheek, 0.3, col, 1.8);
     if !away {
         sk.line(c, cheek, muzzle, 0.22, col, 1.8);
     }
     // the ears, back and out from the poll; a hind's are big, rimmed dark, pale inside
-    let ear = if sk.k.stag { 0.24 } else { 0.4 };
+    let ear = if sk.k.stag { 0.24 } else { 0.3 };
     for side in [-near, near] {
-        let base = sk.head(side * 0.06, 0.0, 0.03);
-        let tip = sk.head(side * ear * 0.85, -0.1, ear * 0.75);
-        if figure && !sk.k.stag {
-            sk.line(c, base, tip, ear * 0.62, MANE, 1.4);
+        let base = sk.head(side * 0.06, -0.02, 0.05);
+        // a hind's two ears splay in a V, one pricked forward and one turned back, so both show
+        // from either side; each is a leaf, broad in the middle and pointed
+        let splay = if sk.k.stag { 0.0 } else { side * near * 0.24 };
+        let tip = sk.head(side * ear * 0.7, -0.08 + splay, ear * 0.95);
+        if sk.k.stag {
+            sk.line(c, base, tip, ear * 0.45, col, 1.7);
+            if figure {
+                sk.line(c, base, lerp3(base, tip, 0.75), ear * 0.2, RUMP, 1.0);
+            }
+            continue;
         }
-        sk.line(c, base, tip, ear * 0.45, col, 1.7);
+        let mid = lerp3(base, tip, 0.45);
         if figure {
-            sk.line(c, base, lerp3(base, tip, 0.75), ear * 0.2, RUMP, 1.0);
+            sk.line(c, base, mid, ear * 0.62, MANE, 1.4);
+            sk.line(c, mid, tip, ear * 0.36, MANE, 1.4);
+        }
+        sk.line(c, base, mid, ear * 0.46, col, 1.7);
+        sk.line(c, mid, tip, ear * 0.22, col, 1.7);
+        if figure {
+            sk.rub(c, mid, ear * 0.12, RUMP, 1.0);
         }
     }
     if !figure || away {
