@@ -300,3 +300,5 @@ Maker's answer: taken, by eye after the round: the band comes in on a soft knee 
 
 Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
 
+
+2026-12-30 pteroptyx: done after 3 rounds; r3 verdict yes; final fixes: the rules ask one question now (the second, on a firefly seeing the whole river, cut).

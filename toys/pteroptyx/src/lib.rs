@@ -488,7 +488,7 @@ impl Toy for Pteroptyx {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Fireflies on the berembang trees of the Selangor River. How does a whole tree flash at once?",
-            "Each firefly nudges its clock toward the flashes it sees. The rules are above: what if each could see the whole river?",
+            "Each firefly nudges its clock toward the flashes it sees. The rules are above.",
             "Tap one tree on another's beat. Make the river one before dawn, alone or together.",
         ]))
     }
