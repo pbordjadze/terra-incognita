@@ -502,11 +502,19 @@ impl<T: Toy> Host<T> {
                     self.toy.go_back(&mut self.ctx, t);
                 }
             }
+            e @ (In::Text { .. } | In::Reader { .. } | In::Heat { .. }) => self.phone(e),
+            In::React(r) => self.toy.react(r),
+            In::Hall { kind } => self.toy.hall(kind),
+        }
+    }
+
+    /// What the phone says of itself: the reader's text size, a screen reader, the heat.
+    fn phone(&mut self, e: In) {
+        match e {
             In::Text { scale } => self.set_text_scale(scale),
             In::Reader { on } => self.reader = on,
-            In::React(r) => self.toy.react(r),
             In::Heat { level } => self.play.heat(level),
-            In::Hall { kind } => self.toy.hall(kind),
+            _ => {}
         }
     }
 
