@@ -1,3 +1,3 @@
-{ "_": "Left alone: four of the toy's players mid-hand at a Havana street table, each laying a tile in turn, knocking when they can't go; the hand ends with the slam of the last tile, the chalk goes up and the tiles are mixed again.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "events": [],
+{ "_": "Left alone: four of the toy's players near the end of a game at a Havana street table, each laying a tile in turn, knocking when they can't go; the last tile is slammed, the hands turned over, and the game is won: the winning pair stand, their tally chalked big in the middle, then the chalk is wiped and the tiles are mixed for the next game.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "events": [],
   "film": { "from": 0.0, "to": 30.0, "every": 0.041666667 },
-  "shots": [0.1, 1.0, 4.0, 10.0, 18.0, 26.0], "audio": true }
+  "shots": [0.1, 1.0, 4.0, 10.0, 13.0, 16.0, 21.0, 26.0], "audio": true }
