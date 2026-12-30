@@ -331,8 +331,10 @@ impl Run {
                 self.lurch = 1.0;
                 self.goal = self.x + 0.3 * (self.goal - self.x);
                 self.mark(3);
-                // the drag costs a step's time: it must step again
-                self.last_t = t;
+                // the drag costs support and the streak, not the go: the next foot, come at once,
+                // strokes in full (a caught foot used to make the next a slap alone, and one late step
+                // sank a newcomer)
+                self.last_t = t - 0.6 * close;
             }
         }
         if self.goal >= CREEK {
@@ -445,6 +447,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// One step left too late in a good run drags a foot but doesn't end the go.
+    #[test]
+    fn one_late_step_is_survived() {
+        let mut r = Run::new();
+        let (mut t, mut next, mut foot, mut i) = (0.0, 0.0, 0, 0);
+        while t < 12.0 && r.ended().is_none() {
+            if t >= next {
+                let c = closes(r.x);
+                r.step(foot, t);
+                foot = 1 - foot;
+                next = t + c * if i == 18 { 1.18 } else { 0.64 };
+                i += 1;
+            }
+            t += 0.01;
+            r.tick(t, 0.01);
+        }
+        assert!(r.ended().is_none() && r.x > 2.5, "{:?} {}", r.stage, r.x);
     }
 
     /// Without its stroke it can't stay up however well it steps; grown, it sinks within a few metres.
