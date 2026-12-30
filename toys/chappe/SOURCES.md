@@ -21,8 +21,10 @@ Claude Chappe's optical telegraph, the line from Paris to Lille, 1794.
     persiennes"; "huit positions espacées de 45 degrés ; mais la position dans laquelle l'indicateur se trouve
     exactement dans le prolongement du régulateur est exclue … restent donc sept positions utiles"; "Chaque
     indicateur est équilibré par un contrepoids en tiges de fer minces".
-  - The manipulator: "une réplique en réduction de l'appareil … montée à hauteur d'homme", by "poulies, câbles
-    et tringles".
+  - The manipulator: "Dans la chambre de manœuvre, il dispose d'un manipulateur : une réplique en réduction de
+    l'appareil (régulateur et indicateurs miniatures), montée à hauteur d'homme"; "Des transmissions par poulies,
+    câbles et tringles … asservissent rigoureusement les grands bras aux mouvements du modèle réduit"; "L'opérateur
+    compose donc ses signaux « en miniature », les yeux alternativement sur son manipulateur et sur la lunette".
   - The code: "7 … × 7 … × 2 positions principales du régulateur (horizontale et verticale, seules retenues pour
     les signaux valides)"; the vocabularies "ne sont remis qu'aux directeurs des stations extrêmes. Les
     stationnaires intermédiaires ne voient passer que des configurations angulaires dénuées de sens pour eux."
@@ -59,7 +61,11 @@ right, towards Paris, on the left). The line had about fifteen stations; the bri
 are made up (the 1794 vocabulary's pages are not in these sources), six to a dispatch; a dispatch that arrives
 wrong is sent again once; the stationnaires never err and take a second or two, not up to twenty; the line's
 salute (both wings up, passed back from Paris) and the pennants (a reader's colour on the mast, the day's
-dispatches on a line) are ours, as is the stationnaire taking up the reader's station when they leave it alone.
+dispatches on a line) are ours, as is the stationnaire taking up the reader's station when they leave it alone. The manipulator is real (above),
+but it stood in the room below the roof: here it is drawn in front of the scene at the reader's hand, on the
+mast's foot, so the picture shows both what the reader moves and what the line sees. A reader's colour (a pennant
+on their mast, a ribbon on their manipulator, a lamp in their window) is ours; so are the bunting along the
+parapet, a flag for each dispatch brought whole in the day.
 The service signals (suspension in mist, error, repeat) are left out: mist and night simply stop the copying.
 
 ## The look: the Diorama (Louis Daguerre and Charles-Marie Bouton, Paris, 1822)
@@ -101,10 +107,12 @@ settling in the weave, nothing white but the cloth; on the back, a coat of Clich
 the night modelled in grey by its opacity alone, then transparent glazes. Each frame the two faces are lit: the
 skylight in front through coloured screens (warm at midday, rose low, grey in mist), the back windows through red
 at dusk and blue at night, the light behind framed on the stations' windows and, when a dispatch comes whole, on
-the sky. The calico's weave and its seams show, the seams dark in the light from behind. When this phone's station
+the sky; a friend's lamp is framed on their station's window, in their colour, for as long as they keep it. The
+clouds are left as bare cloth, the blue laid round them pooling a little darker where it dried against their edges,
+their bellies glazed grey after. The calico's weave and its seams show, the seams dark in the light from behind. When this phone's station
 changes (joining a friend), the hall dims and comes back, as the audience was turned to the second tableau.
-**Invented**: the moving pieces (the stations' beams and wings, cut and painted black, in front of the cloth) and
-the mist's gauzes slid before it; the Diorama moved nothing but its light, and its layered panels are not said in
+**Invented**: the moving pieces (the stations' beams and wings, cut and painted black, and the manipulator in
+walnut, in front of the cloth) and the mist's gauzes slid before it; the Diorama moved nothing but its light, and its layered panels are not said in
 the account to have moved. The scene, the colours and every shape are ours.
 
 ## The sound: a serinette

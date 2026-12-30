@@ -18,7 +18,7 @@ pub fn museum() -> Vec<Exhibit> {
         .see("Read Daguerre's own account", "https://archive.org/details/historiqueetdesc00dagu"),
         Exhibit::sound(
             "The serinette",
-            "a small barrel organ, eastern France, from the early 1700s",
+            "a small barrel organ, eastern France, from the first half of the 1700s",
             "A crank turns a pinned barrel and ten small pipes play, to teach canaries their tunes. Here each signal is two of its notes.",
         )
         .see("Read about the serinette", "https://en.wikipedia.org/wiki/Serinette"),

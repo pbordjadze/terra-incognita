@@ -167,29 +167,35 @@ fn region(p: vec2<f32>) -> Hit {
   return Hit(PLAIN, far_base - p.y);
 }
 
-// the cumulus of an August afternoon, in two rows: flat bases, heaped tops; how much cloth is left bare
-// (cloud) and how much of its belly is shaded
-fn clouds(p: vec2<f32>) -> vec2<f32> {
+// the cumulus of an August afternoon, in three rows going back: flat bases, heaped and billowed tops. How
+// much cloth is left bare (cloud, softened at its edge as a wet wash runs), how much of its belly is shaded,
+// and where the blue laid round it dried against it (its edge)
+fn clouds(p: vec2<f32>) -> vec3<f32> {
   let fw = u.frame.y;
   var c = 0.0;
   var belly = 0.0;
   for (var r = 0; r < 3; r++) {
     let rf = f32(r);
-    let base = u.horizon * (0.2 + 0.24 * rf) ;
-    let tall = fw * (0.16 - 0.04 * rf);
-    let x = p.x / fw * (1.6 + 0.9 * rf) + u.seed * 0.3 + rf * 5.1;
+    let base = u.horizon * (0.22 + 0.25 * rf);
+    let tall = fw * (0.34 - 0.1 * rf);
+    let x = p.x / fw * (1.3 + 0.8 * rf) + u.seed * 0.3 + rf * 5.1;
     // where along the row a cloud stands, and how high it heaps
-    let mass = smoothstep(0.34, 0.52, fbm(vec2(x * 0.7, rf * 9.0)));
-    let heap = tall * mass * (0.55 + 0.6 * fbm(vec2(x * 2.6, rf * 3.0 + 1.0)));
-    let puff = (fbm(p / (fw * (0.035 + 0.01 * rf)) + rf * 4.0) - 0.5) * fw * 0.035;
-    let top = base - heap + puff;
-    let bottom = base + (fbm(vec2(x * 3.0, rf)) - 0.5) * fw * 0.012;
-    let inside = step(top, p.y) * step(p.y, bottom) * step(fw * 0.01, heap);
+    let mass = smoothstep(0.3, 0.5, fbm(vec2(x * 0.7, rf * 9.0)));
+    let heap = tall * mass * (0.5 + 0.65 * fbm(vec2(x * 2.2, rf * 3.0 + 1.0)));
+    // the billows: rounded heads along the top, the bigger the higher
+    let bill = (fbm(p / (fw * (0.05 + 0.015 * rf)) + rf * 4.0) - 0.5) * heap * 0.9;
+    let top = base - heap + bill;
+    let bottom = base + (fbm(vec2(x * 3.0, rf)) - 0.5) * fw * 0.025 + (vnoise(vec2(p.x / (fw * 0.02), rf)) - 0.5) * fw * 0.008;
+    let soft = fw * (0.006 + 0.01 * fbm(p / (fw * 0.03) + 2.0));
+    let inside = smoothstep(top - soft, top + soft, p.y) * (1.0 - smoothstep(bottom - soft * 1.2, bottom + soft * 0.8, p.y)) * smoothstep(fw * 0.008, fw * 0.03, heap);
     c = max(c, inside);
-    let low = smoothstep(top + (bottom - top) * 0.45, bottom, p.y);
+    // the belly shaded from half way down, darker to the base, a little mottled
+    let low = smoothstep(top + (bottom - top) * 0.35, bottom, p.y) * (0.75 + 0.5 * fbm(p / (fw * 0.04)));
     belly = max(belly, inside * low);
   }
-  return vec2(c, belly);
+  // the pooled edge only just outside the cloud, thin
+  let edge = smoothstep(0.0, 0.25, c) * (1.0 - smoothstep(0.25, 0.5, c));
+  return vec3(c, belly, edge);
 }
 
 struct Face { t: vec3<f32>, a: f32 };
@@ -199,11 +205,11 @@ fn paint_sky(p: vec2<f32>, sd: f32) -> vec3<f32> {
   var t = vec3(1.0);
   let cl = clouds(p);
   let up = 1.0 - smoothstep(0.0, u.horizon * 0.95, p.y);
-  // the blue laid round the clouds, heavier overhead, its edge pooled where it dried against them
-  let blue_d = (0.18 + 0.55 * up) * (1.0 - cl.x);
+  // the blue laid round the clouds, heavier overhead, its pigment pooled where it dried against them
+  let blue_d = (0.18 + 0.55 * up) * (1.0 - cl.x) * (1.0 + 0.45 * cl.z);
   t = wash(t, vec3(0.52, 0.68, 0.94), blue_d, 99.0, p);
   // the bellies glazed after, a warm grey, softened up into the white
-  t = t * mix(vec3(1.0), vec3(0.8, 0.78, 0.84), cl.y * 0.75);
+  t = t * mix(vec3(1.0), vec3(0.76, 0.74, 0.82), cl.y * 0.8);
   // a warm haze laid low across the sky
   t = t * mix(vec3(1.0), vec3(1.0, 0.9, 0.78), 0.5 * smoothstep(u.horizon - fw * 0.45, u.horizon, p.y));
   return t;

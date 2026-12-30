@@ -166,6 +166,15 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
     let g = 1.0 - smoothstep(0.0, (2.6 + 4.0 * t.col.w) * t.at.z, length(p - t.at.xy - vec2(0.0, 2.0 * t.at.z)));
     behind += t.col.rgb * g * t.col.w * 1.4;
   }
+  // a reader's own lamp in their station's window, in their colour, for as long as they keep it (the
+  // framed light behind, on that one place)
+  for (var k = 1; k < 5; k++) {
+    let t = u.tw[k];
+    if (t.at.w < 0.5 || t.was.w < 0.01) { continue; }
+    let win = t.at.xy + vec2(0.6, 4.0 + 1.6) * t.at.z;
+    let near = 1.0 - smoothstep(0.6 * t.at.z, 1.0 * t.at.z, length((p - win) * vec2(1.0, 0.7)));
+    behind += t.col.rgb * b.a * near * t.was.w * 9.0;
+  }
   col += behind * through * b.rgb * tf;
   // the moving pieces: the far stations first, then the beside, then the reader's own
   for (var k = 4; k >= 0; k--) {
