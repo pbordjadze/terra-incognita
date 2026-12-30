@@ -17,6 +17,9 @@ use serde::{Deserialize, Serialize};
 pub const BENTS: usize = 4;
 /// Pegs (oak pins through each joint's tenon) a bent takes on the floor.
 pub const PEGS: usize = 6;
+/// The game's one step (seconds): every phone runs the frame in these, so the same steps give the same
+/// frame.
+pub const STEP: f64 = 1.0 / 60.0;
 /// Seconds between the calls ("Up!").
 pub const CALL: f64 = 1.0;
 /// A heave this near a call (seconds) is with it.
@@ -128,11 +131,20 @@ pub enum Ev {
 }
 
 const MOST_EVENTS: usize = 64;
+/// Steps from a heave to its lift beginning.
+pub const DELAY: u64 = 12;
+/// The most lifts waiting.
+pub const QUEUE: usize = 24;
 
 #[derive(Clone, Debug)]
 pub struct Game {
     pub day: u32,
-    /// seconds since the day began
+    /// steps since the toy began (never reset: the clock every phone keeps to), since the day began, in
+    /// this stage
+    pub total: u64,
+    pub n: u64,
+    pub sn: u32,
+    /// seconds since the day began (`n` steps)
     pub clock: f64,
     pub stage: Stage,
     /// seconds in this stage
@@ -142,16 +154,19 @@ pub struct Game {
     /// each side's angle, degrees from the floor (0) to standing (90)
     pub th: [f32; 2],
     /// lift still being given, each side
-    push: [f32; 2],
+    pub push: [f32; 2],
+    /// lifts given but not yet begun: the step they begin, the side, how much (a heave takes `DELAY` steps
+    /// to reach the bent, so every phone has heard of it before it moves anything)
+    pub queue: Vec<(u64, u8, f32)>,
     /// each peg's pinner (`NONE` not yet)
     pub pegs: [u8; PEGS],
     /// the last call each seat heaved on
     heaved: [i64; SEATS],
     /// the neighbours' last heave, each side
-    nb_heave: [i64; 2],
+    pub nb_heave: [i64; 2],
     /// the next neighbours' peg (stage seconds)
-    nb_peg: f64,
-    last_call: i64,
+    pub nb_peg: f64,
+    pub last_call: i64,
     /// slips this day
     pub slips: u32,
     /// the clock when this day's frame was done, and the best day's
@@ -160,7 +175,12 @@ pub struct Game {
     /// how hard the frame is twisted (degrees, signed) and bound now
     pub bound: f32,
     /// the brace nailed, this stage
-    braced: bool,
+    pub braced: bool,
+    /// this phone follows a keeper: what turns on anyone's touch (all the pegs in, the bent standing, a
+    /// slip, the neighbours' choice of peg) is left to the keeper's word
+    pub follow: bool,
+    /// the stage step of the last peg
+    pub pegged: u32,
     pub events: Vec<Ev>,
 }
 
@@ -182,31 +202,40 @@ pub fn hash(a: u64, b: u64) -> f64 {
     (x >> 11) as f64 / (1u64 << 53) as f64
 }
 
-/// Which side a seat's crew holds: the players here, lowest seat first, take the sides in turn.
+/// Which side a seat's crew holds: the players here, lowest seat first, take the sides in turn; one alone
+/// keeps the side its seat had (so a friend left alone stays where they were).
 pub fn side_of(seat: u8, crews: &[u8]) -> u8 {
+    if crews.len() <= 1 {
+        return seat % 2;
+    }
     crews
         .iter()
         .position(|&s| s == seat)
         .map(|i| (i % 2) as u8)
-        .unwrap_or((seat % 2) as u8)
+        .unwrap_or(seat % 2)
 }
 
 /// How many players hold a side.
 pub fn on_side(side: u8, crews: &[u8]) -> usize {
-    (0..crews.len()).filter(|i| (i % 2) as u8 == side).count()
+    crews.iter().filter(|&&s| side_of(s, crews) == side).count()
 }
 
 impl Game {
     /// A day that opens with its first bent standing and the second part way up.
     pub fn new() -> Game {
+        let n = (OPEN_CLOCK / STEP).round() as u64;
         let mut g = Game {
             day: 0,
-            clock: OPEN_CLOCK,
+            total: 0,
+            n,
+            sn: 240,
+            clock: n as f64 * STEP,
             stage: Stage::Raise,
-            since: 4.0,
+            since: 240.0 * STEP,
             bent: 1,
             th: [24.0, 22.0],
             push: [0.0; 2],
+            queue: Vec::with_capacity(QUEUE),
             pegs: [NEIGHBOURS; PEGS],
             heaved: [i64::MIN; SEATS],
             nb_heave: [i64::MIN; 2],
@@ -217,6 +246,8 @@ impl Game {
             best: None,
             bound: 0.0,
             braced: false,
+            follow: false,
+            pegged: 0,
             events: Vec::with_capacity(MOST_EVENTS),
         };
         g.events.clear();
@@ -229,10 +260,19 @@ impl Game {
     }
 
     /// Lift added to a side ahead of the keeper's word (my own heave, not yet in it).
-    pub fn nudge(&mut self, side: u8, lift: f32) {
-        if self.stage == Stage::Raise && lift.is_finite() {
-            self.push[usize::from(side.min(1))] += lift.clamp(0.0, 20.0);
+    pub fn nudge(&mut self, at: u64, side: u8, lift: f32) {
+        if self.stage == Stage::Raise && lift.is_finite() && self.queue.len() < QUEUE {
+            self.queue.push((at, side.min(1), lift.clamp(0.0, 20.0)));
         }
+    }
+
+    /// Lift waiting for a side.
+    fn waiting(&self, s: usize) -> f32 {
+        self.queue
+            .iter()
+            .filter(|q| usize::from(q.1) == s)
+            .map(|q| q.2)
+            .sum()
     }
 
     /// The lift still being given, each side, and in all.
@@ -248,8 +288,10 @@ impl Game {
 
     fn to(&mut self, s: Stage) {
         self.stage = s;
+        self.sn = 0;
         self.since = 0.0;
         self.braced = false;
+        self.pegged = 0;
         self.ev(Ev::Stage(s));
     }
 
@@ -295,18 +337,54 @@ impl Game {
 
     /// A heave by a seat's crew on call `call`, `off` seconds from it. Returns the lift given (0 if none).
     pub fn heave(&mut self, seat: u8, call: i64, off: f32, crews: &[u8], rules: Rules) -> f32 {
-        if !self.can_heave(seat, call) || !off.is_finite() || off.abs() > 1.0 {
+        self.heave_at(seat, call, off, crews, rules, self.total + DELAY)
+    }
+
+    /// A heave whose lift begins at step `at` (a friend's, timed by their phone; never before the next
+    /// step, never more than a second on).
+    pub fn heave_at(
+        &mut self,
+        seat: u8,
+        call: i64,
+        off: f32,
+        crews: &[u8],
+        rules: Rules,
+        at: u64,
+    ) -> f32 {
+        let (now, _) = Game::call_near(self.clock);
+        let near = call.checked_sub(now).is_some_and(|k| k.abs() <= 2);
+        if !near || !off.is_finite() || off.abs() > 1.0 {
+            return 0.0;
+        }
+        let s = usize::from(seat);
+        if self.stage == Stage::Plumb && self.sn < 90 && s < SEATS && self.heaved[s] != call {
+            // a heave that came as it stood: the crew still pushes, the frame needs no more
+            self.heaved[s] = call;
+            let (_, good) = Game::lift(off, rules);
+            self.ev(Ev::Heave {
+                by: seat,
+                side: side_of(seat, crews),
+                good,
+                lift: 0.0,
+            });
+            return 0.0;
+        }
+        if !self.can_heave(seat, call) {
             return 0.0;
         }
         self.heaved[usize::from(seat)] = call;
         let side = side_of(seat, crews);
         let (lift, good) = Game::lift(off, rules);
-        self.give(seat, side, lift, good, rules)
+        let at = at.clamp(self.total + 1, self.total + 60);
+        self.give(seat, side, lift, good, rules, at)
     }
 
-    fn give(&mut self, by: u8, side: u8, lift: f32, good: bool, rules: Rules) -> f32 {
+    fn give(&mut self, by: u8, side: u8, lift: f32, good: bool, rules: Rules, at: u64) -> f32 {
         let s = usize::from(side.min(1));
-        let lead = self.th[s] + self.push[s] - self.th[1 - s] - self.push[1 - s];
+        let lead = self.th[s] + self.push[s] + self.waiting(s)
+            - self.th[1 - s]
+            - self.push[1 - s]
+            - self.waiting(1 - s);
         let (bind, _) = Game::limits(rules);
         let lift = if lead > bind && self.th[s] < 89.0 {
             self.ev(Ev::Bind { side: s as u8 });
@@ -314,7 +392,9 @@ impl Game {
         } else {
             lift
         };
-        self.push[s] += lift;
+        if self.queue.len() < QUEUE {
+            self.queue.push((at, s as u8, lift));
+        }
         self.ev(Ev::Heave {
             by,
             side: s as u8,
@@ -326,10 +406,13 @@ impl Game {
 
     /// A peg driven by a seat. Whether it was.
     pub fn peg(&mut self, seat: u8, i: usize) -> bool {
-        if self.stage != Stage::Peg || i >= PEGS || self.pegs[i] != NONE {
+        // a player's peg the neighbours just took is the player's (their word was on its way)
+        let free = |p: u8| p == NONE || (p == NEIGHBOURS && seat != NEIGHBOURS);
+        if self.stage != Stage::Peg || i >= PEGS || !free(self.pegs[i]) {
             return false;
         }
         self.pegs[i] = seat;
+        self.pegged = self.sn;
         self.ev(Ev::Peg {
             i: i as u8,
             by: seat,
@@ -348,17 +431,15 @@ impl Game {
         8.0 + (self.clock / LATE).min(1.25) * 11.0
     }
 
-    /// The day's work run on by `dt`. `crews`: the seats playing (lowest first; alone, one).
-    pub fn step(&mut self, dt: f64, crews: &[u8], rules: Rules) {
-        let dt = if dt.is_finite() {
-            dt.clamp(0.0, 0.25)
-        } else {
-            0.0
-        };
-        self.clock += dt;
-        self.since += dt;
+    /// The day's work run on by one step. `crews`: the seats playing (lowest first; alone, one).
+    pub fn tick(&mut self, crews: &[u8], rules: Rules) {
+        self.total += 1;
+        self.n += 1;
+        self.sn = self.sn.saturating_add(1);
+        self.clock = self.n as f64 * STEP;
+        self.since = f64::from(self.sn) * STEP;
         self.calls(crews, rules);
-        self.lift_on(dt as f32, rules);
+        self.lift_on(STEP as f32, rules);
         self.stages(crews, rules);
     }
 
@@ -397,12 +478,28 @@ impl Game {
             } else {
                 1.5
             };
-            self.give(NEIGHBOURS, side, lift, rules.call, rules);
+            self.give(
+                NEIGHBOURS,
+                side,
+                lift,
+                rules.call,
+                rules,
+                self.total + DELAY,
+            );
         }
     }
 
     /// The lift given out over a moment, the weight sagging back between, the twist judged.
     fn lift_on(&mut self, dt: f32, rules: Rules) {
+        let now = self.total;
+        let push = &mut self.push;
+        self.queue.retain(|q| {
+            if q.0 > now {
+                return true;
+            }
+            push[usize::from(q.1)] += q.2;
+            false
+        });
         for s in 0..2 {
             let d = self.push[s] * (dt * 7.0).min(1.0);
             self.push[s] -= d;
@@ -418,11 +515,12 @@ impl Game {
         }
         self.bound = self.th[0] - self.th[1];
         let (_, slip) = Game::limits(rules);
-        if self.stage == Stage::Raise && self.bound.abs() > slip {
+        if self.stage == Stage::Raise && self.bound.abs() > slip && !self.follow {
             for s in 0..2 {
                 self.th[s] = (self.th[s] - 11.0).max(0.0);
                 self.push[s] = 0.0;
             }
+            self.queue.clear();
             // the leading side drops further: they let go to save it
             let hi = if self.bound > 0.0 { 0 } else { 1 };
             self.th[hi] = (self.th[hi] - self.bound.abs() * 0.5).max(0.0);
@@ -448,9 +546,10 @@ impl Game {
             Stage::Peg => self.pinning(crews, rules),
             Stage::Raise => {
                 let stood = self.th.iter().all(|&a| a >= 89.0) && self.bound.abs() < 2.5;
-                if stood {
+                if stood && !self.follow {
                     self.th = [90.0; 2];
                     self.push = [0.0; 2];
+                    self.queue.clear();
                     self.ev(Ev::Stood);
                     self.to(Stage::Plumb);
                 }
@@ -493,9 +592,11 @@ impl Game {
     /// The neighbours' pegs, and the lift once all are in.
     fn pinning(&mut self, crews: &[u8], rules: Rules) {
         let late = self.clock > LATE;
-        if !rules.pegs || self.open_pegs().count() == 0 {
+        // all in, and a moment for a friend's last word to arrive
+        let settled = self.sn >= self.pegged.saturating_add(24);
+        if !rules.pegs || (self.open_pegs().count() == 0 && settled && !self.follow) {
             self.to(Stage::Raise);
-        } else if self.since >= self.nb_peg {
+        } else if self.since >= self.nb_peg && !self.follow && self.open_pegs().count() > 0 {
             let gap = if crews.len() > 1 && !late { 2.6 } else { 1.5 };
             self.nb_peg = self.since + gap;
             let open: Vec<usize> = self.open_pegs().collect();
@@ -511,10 +612,12 @@ impl Game {
     /// The next farm, at eight in the morning.
     pub fn new_day(&mut self) {
         self.day = self.day.wrapping_add(1);
+        self.n = 0;
         self.clock = 0.0;
         self.bent = 0;
         self.th = [0.0; 2];
         self.push = [0.0; 2];
+        self.queue.clear();
         self.pegs = [NONE; PEGS];
         self.heaved = [i64::MIN; SEATS];
         self.slips = 0;
@@ -524,33 +627,62 @@ impl Game {
         self.ev(Ev::Day);
     }
 
-    /// The frame's state as the keeper sends it (`net::State`) taken on.
+    /// The frame's state as the keeper sends it (`net::State`) taken on: everything the steps need, so
+    /// this phone runs on from it exactly as the keeper does. No events: what happened comes in the
+    /// keeper's own list.
     pub fn adopt(&mut self, s: &crate::net::State) {
         self.day = s.day;
-        self.clock = s.clock;
+        self.total = s.total;
+        self.n = s.n;
+        self.sn = s.sn;
+        self.clock = s.n as f64 * STEP;
+        self.since = f64::from(s.sn) * STEP;
         if let Some(st) = Stage::from_code(s.stage) {
-            if st != self.stage {
-                self.ev(Ev::Stage(st));
-            }
             self.stage = st;
         }
-        self.since = s.since;
         self.bent = s.bent.min(BENTS as u8);
-        for k in 0..2 {
-            self.th[k] = s.th[k];
-            self.push[k] = s.push[k];
-        }
-        for i in 0..PEGS {
-            if self.pegs[i] == NONE && s.pegs[i] != NONE {
-                self.ev(Ev::Peg {
-                    i: i as u8,
-                    by: s.pegs[i],
-                });
-            }
-            self.pegs[i] = s.pegs[i];
-        }
+        self.th = s.th;
+        self.push = s.push;
+        self.queue.clone_from(&s.q);
+        self.bound = self.th[0] - self.th[1];
+        self.pegs = s.pegs;
+        self.nb_heave = s.nb;
+        self.nb_peg = s.np;
+        self.last_call = s.lc;
+        self.braced = s.br;
+        self.pegged = s.pg;
         self.slips = s.slips;
         self.done_at = (s.done >= 0.0).then_some(s.done);
         self.best = (s.best >= 0.0).then_some(s.best);
+    }
+}
+
+impl Game {
+    /// The keeper's word on the frame, without the room's parts (`Play` adds them).
+    pub fn state(&self) -> crate::net::State {
+        crate::net::State {
+            day: self.day,
+            total: self.total,
+            n: self.n,
+            sn: self.sn,
+            stage: self.stage.code(),
+            bent: self.bent,
+            th: self.th,
+            push: self.push,
+            q: self.queue.clone(),
+            pegs: self.pegs,
+            nb: self.nb_heave,
+            lc: self.last_call,
+            np: self.nb_peg,
+            br: self.braced,
+            pg: self.pegged,
+            slips: self.slips,
+            done: self.done_at.unwrap_or(-1.0),
+            best: self.best.unwrap_or(-1.0),
+            a: [0; SEATS],
+            r: 7,
+            w: vec![0],
+            e: Vec::new(),
+        }
     }
 }

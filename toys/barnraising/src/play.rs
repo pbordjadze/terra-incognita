@@ -1,21 +1,31 @@
-//! The game between phones (`toy_kit::together`). The keeper (alone, or the lowest seat) runs the frame and
-//! says it five times a second (`net::State`); every other phone runs the same rules between those words and
-//! takes each one on, so the bent stands at the same angle on every phone. Each phone says its own crew's
-//! heaves and pegs as they happen: the keeper gives them, the rest show them and sound them in that crew's
-//! colour and voice. A phone shows its own heave at once and keeps it on top of the keeper's word until the
-//! keeper says it is in (`State::a`).
+//! The game between phones (`toy_kit::together`). The keeper (alone, or the lowest seat) runs the frame on
+//! the game's fixed step (`game::STEP`) and says it ten times a second and whenever something happens
+//! (`net::State`): everything the steps need, at its step count, and the last things that happened, each
+//! numbered. Every other phone takes that word on and runs on from it by the same steps to where the
+//! keeper's clock is now (as this phone knows it), so the bent stands at the same angle on every phone at
+//! the same step; and what happened (a heave, a peg, a bind, a slip, the bell) is shown and sounded from the
+//! keeper's list, never from this phone's own steps, so every phone shows the same things. Only the call
+//! is each phone's own: it is the step clock's, and a crew heaves to the call it hears.
 //!
-//! Who is here, and since when, is kept for the pictures (`Crew`): a friend arrives up the lane in a buggy
-//! and leaves the same way, and the neighbours take their side meanwhile. Nothing here waits for anyone.
+//! A phone shows its own heave and peg at once and keeps them on top of the keeper's word until the keeper
+//! says they are in (`State::a`, the pegs). Who is here, and since when, is kept for the pictures (`Crew`):
+//! a friend arrives up the lane in a buggy and leaves the same way, and the neighbours take their side
+//! meanwhile. Nothing here waits for anyone.
 
-use crate::game::{side_of, Ev, Game, Rules, Stage, NONE, SEATS};
-use crate::net::{self, Msg, State};
+use crate::game::{side_of, Ev, Game, Rules, NEIGHBOURS, NONE, SEATS, STEP};
+use crate::net::{self, Msg, State, MOST_EVENTS};
+use std::collections::VecDeque;
 use toy_kit::together::{Line, News};
 
-/// How often the keeper says the frame (seconds).
-const SAY: f64 = 0.2;
+/// How often the keeper says the frame (seconds), and how soon again when something happened.
+const SAY: f64 = 0.1;
+const SAY_SOON: f64 = 0.04;
 /// The most crews drawn coming and going.
 const MOST_CREWS: usize = 12;
+/// The most steps a phone runs in one frame (a long stall catches up over a few).
+const MOST_STEPS: u32 = 40;
+/// Steps on from a friend's heave to its lift (a trip to the keeper and back, and the keeper's own wait).
+const AHEAD: u64 = 26;
 
 /// A crew in the yard: its seat, when it came and when it went.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,20 +38,36 @@ pub struct Crew {
 pub struct Play {
     pub game: Game,
     pub rules: Rules,
-    /// the seats playing, lowest first (alone: just this phone's)
+    /// the seats playing as the game counts them, lowest first (the keeper's word on a follower)
     pub crews: Vec<u8>,
+    /// the seats this phone's line says are here
+    here: Vec<u8>,
     /// this phone's seat
     pub me: u8,
     /// crews here or lately gone, for the buggies
     pub yard: Vec<Crew>,
     seq: u32,
-    /// my heaves the keeper hasn't said are in: (seq, side, lift)
-    pending: Vec<(u32, u8, f32)>,
+    /// my heaves the keeper hasn't said are in: (seq, the step its lift begins, side, lift)
+    pending: Vec<(u32, u64, u8, f32)>,
+    /// my pegs the keeper hasn't said are in: (day, bent, peg)
+    pend_pegs: Vec<(u32, u8, u8)>,
     /// (keeper) each seat's last heave given
     acks: [u32; SEATS],
     said: f64,
-    said_stage: Stage,
+    /// (keeper) happenings since the last word
+    fresh: bool,
     together: bool,
+    keeping: bool,
+    /// (keeper) the step's leftover seconds
+    acc: f64,
+    /// (follower) the keeper's step count as of this phone's time
+    base: Option<(u64, f64)>,
+    /// what to show and sound this frame
+    shown: Vec<Ev>,
+    /// the keeper's numbered happenings, the newest last; the last number shown
+    log: VecDeque<[u32; 4]>,
+    next_id: u32,
+    seen: Option<u32>,
     t: f64,
 }
 
@@ -57,6 +83,7 @@ impl Play {
             game: Game::new(),
             rules: Rules::default(),
             crews: vec![0],
+            here: vec![0],
             me: 0,
             yard: vec![Crew {
                 seat: 0,
@@ -65,10 +92,18 @@ impl Play {
             }],
             seq: 0,
             pending: Vec::with_capacity(16),
+            pend_pegs: Vec::with_capacity(8),
             acks: [0; SEATS],
             said: -1.0,
-            said_stage: Stage::Raise,
+            fresh: false,
             together: false,
+            keeping: true,
+            acc: 0.0,
+            base: None,
+            shown: Vec::with_capacity(64),
+            log: VecDeque::with_capacity(MOST_EVENTS + 1),
+            next_id: 1,
+            seen: None,
             t: 0.0,
         }
     }
@@ -91,7 +126,7 @@ impl Play {
             }
         }
         let with = line.with_friends();
-        let (me, crews) = Play::seats(line, with);
+        let (me, crews) = Play::seats(line, with, self.me);
         if me != self.me || with != self.together {
             // a new seat, or alone again: my own crew stays in the yard under its new colour
             for c in &mut self.yard {
@@ -100,6 +135,7 @@ impl Play {
                 }
             }
             self.pending.clear();
+            self.pend_pegs.clear();
         }
         for &s in &crews {
             if !self.yard.iter().any(|c| c.seat == s && c.went.is_none()) {
@@ -123,15 +159,16 @@ impl Play {
         }
         self.me = me;
         self.together = with;
-        self.crews = crews;
+        self.here = crews;
     }
 
     /// My seat and the seats playing, lowest first.
-    fn seats(line: &Line, with: bool) -> (u8, Vec<u8>) {
+    fn seats(line: &Line, with: bool, was: u8) -> (u8, Vec<u8>) {
         let me = if with {
             line.me().and_then(Play::seat).unwrap_or(0)
         } else {
-            0
+            // alone: the seat I had, so my crew keeps its colour and its side
+            was
         };
         let mut crews: Vec<u8> = if with {
             line.here().iter().copied().filter_map(Play::seat).collect()
@@ -164,13 +201,14 @@ impl Play {
         }
     }
 
-    pub fn keeper(&self, line: &Line) -> bool {
-        line.keeper()
-    }
-
     /// The side my crew holds.
     pub fn my_side(&self) -> u8 {
         side_of(self.me, &self.crews)
+    }
+
+    /// What happened since the last frame, to be shown and heard.
+    pub fn take_events(&mut self) -> std::vec::Drain<'_, Ev> {
+        self.shown.drain(..)
     }
 
     /// The game run on by `dt`, with what the others said.
@@ -178,6 +216,41 @@ impl Play {
         self.t = t;
         self.who(line, t);
         let keeper = line.keeper();
+        if keeper != self.keeping {
+            self.keeping = keeper;
+            self.acc = 0.0;
+            self.base = None;
+            self.log.clear();
+            self.next_id = self.seen.map_or(1, |s| s.wrapping_add(1));
+            self.acks = [0; SEATS];
+        }
+        if keeper {
+            self.crews.clone_from(&self.here);
+        }
+        self.game.follow = !keeper;
+        self.read(line, keeper, t);
+        if keeper {
+            self.acc += if dt.is_finite() {
+                dt.clamp(0.0, 0.25)
+            } else {
+                0.0
+            };
+            let mut k = 0;
+            while self.acc >= STEP && k < MOST_STEPS {
+                self.acc -= STEP;
+                self.game.tick(&self.crews, self.rules);
+                self.collect();
+                k += 1;
+            }
+            self.acc = self.acc.min(STEP * 4.0);
+            self.say(line, t);
+        } else {
+            self.run_on(t);
+        }
+    }
+
+    /// What the others said.
+    fn read(&mut self, line: &mut Line, keeper: bool, t: f64) {
         for m in line.take() {
             let Some(from) = Play::seat(m.from) else {
                 continue;
@@ -186,79 +259,175 @@ impl Play {
                 continue;
             }
             match net::parse(&m.text) {
-                Some(Msg::Heave { c, d, q }) => self.heard_heave(from, c, d, q, keeper),
-                Some(Msg::Peg { y, b, i, .. }) => {
+                Some(Msg::Heave { c, d, a, q }) if keeper => {
+                    let lift = self.game.heave_at(from, c, d, &self.crews, self.rules, a);
+                    if lift > 0.0 {
+                        self.acks[usize::from(from)] = q;
+                    }
+                    self.collect();
+                }
+                Some(Msg::Peg { y, b, i, .. }) if keeper => {
                     if y == self.game.day && b == self.game.bent {
                         self.game.peg(from, usize::from(i));
                     }
+                    self.collect();
                 }
+                Some(Msg::Rules { r }) if keeper => self.rules = net::rules_of(r),
                 Some(Msg::State(s)) => {
                     let lowest = line.here().iter().copied().min();
                     if !keeper && Some(from) == lowest {
-                        self.adopt(&s);
+                        self.adopt(&s, t);
                     }
                 }
-                None => {}
+                _ => {}
             }
         }
-        self.game.step(dt, &self.crews, self.rules);
-        if keeper && line.with_friends() {
-            let st = self.game.stage;
-            if t - self.said >= SAY || st != self.said_stage || self.said < 0.0 {
-                self.said = t;
-                self.said_stage = st;
-                line.send(net::text(&Msg::State(self.state())));
+    }
+
+    /// (keeper) The step's happenings: shown here, and numbered for the others (but the call).
+    fn collect(&mut self) {
+        for e in self.game.events.drain(..) {
+            if let Some(k) = net::code(&e) {
+                if self.log.len() >= MOST_EVENTS {
+                    self.log.pop_front();
+                }
+                self.log.push_back([self.next_id, k[0], k[1], k[2]]);
+                self.seen = Some(self.next_id);
+                self.next_id = self.next_id.wrapping_add(1);
+                self.fresh = true;
             }
-        } else {
+            if self.shown.len() < 64 {
+                self.shown.push(e);
+            }
+        }
+    }
+
+    /// (keeper) The word on the frame, when it is due.
+    fn say(&mut self, line: &mut Line, t: f64) {
+        if !line.with_friends() {
             self.said = -1.0;
+            self.fresh = false;
+            return;
+        }
+        let due = self.said < 0.0
+            || t - self.said >= SAY
+            || t < self.said
+            || (self.fresh && t - self.said >= SAY_SOON);
+        if due {
+            self.said = t;
+            self.fresh = false;
+            line.send(net::text(&Msg::State(self.state())));
         }
     }
 
-    fn heard_heave(&mut self, from: u8, c: i64, d: f32, q: u32, keeper: bool) {
-        if keeper {
-            let lift = self.game.heave(from, c, d, &self.crews, self.rules);
-            if lift > 0.0 {
-                self.acks[usize::from(from)] = q;
+    /// (follower) Runs on from the keeper's last word to the keeper's step now, as this phone knows it;
+    /// of its own steps' happenings it keeps only the call.
+    fn run_on(&mut self, t: f64) {
+        let Some((n0, t0)) = self.base else {
+            return;
+        };
+        let want = n0 + ((t - t0).max(0.0) / STEP) as u64;
+        let mut k = 0;
+        while self.game.total < want && k < MOST_STEPS {
+            self.game.tick(&self.crews, self.rules);
+            for e in self.game.events.drain(..) {
+                if matches!(e, Ev::Call(_)) && self.shown.len() < 64 {
+                    self.shown.push(e);
+                }
             }
-        } else if self.game.stage == Stage::Raise {
-            // shown and heard here; the keeper's word brings the lift
-            let side = side_of(from, &self.crews);
-            let (_, good) = Game::lift(d, self.rules);
-            self.game.note(Ev::Heave {
-                by: from,
-                side,
-                good,
-                lift: 0.0,
-            });
+            k += 1;
         }
     }
 
-    fn adopt(&mut self, s: &State) {
+    /// (follower) The keeper's word taken on: the frame as it was at its step, my own heaves and pegs not yet
+    /// in it put back on top, the steps run on to now, and what happened that this phone hasn't shown.
+    fn adopt(&mut self, s: &State, t: f64) {
+        // the keeper's clock as this phone knows it: a word that comes sooner than expected moves it on;
+        // a later one (a slower trip) only eases it back, so the picture never jumps back
+        let now = |b: (u64, f64)| b.0 as f64 + (t - b.1) / STEP;
+        self.base = match self.base {
+            Some(b) if (now(b) - s.total as f64).abs() < 120.0 => {
+                if (s.total as f64) > now(b) {
+                    Some((s.total, t))
+                } else {
+                    let ease = (now(b) - s.total as f64) * 0.1;
+                    Some((b.0, b.1 + ease * STEP))
+                }
+            }
+            _ => Some((s.total, t)),
+        };
+        let day_was = (self.game.day, self.game.bent);
         self.game.adopt(s);
+        self.game.events.clear();
+        self.rules = net::rules_of(s.r);
+        self.crews.clone_from(&s.w);
         let done = s.a[usize::from(self.me)];
-        self.pending.retain(|&(q, ..)| q > done);
-        for &(_, side, lift) in &self.pending {
-            self.game.nudge(side, lift);
+        self.pending
+            .retain(|&(q, ..)| q > done && done.wrapping_add(64) > q);
+        for &(_, at, side, lift) in &self.pending {
+            self.game.nudge(at, side, lift);
         }
-        self.pending.retain(|&(q, ..)| done.wrapping_add(64) > q);
+        let g = &mut self.game;
+        self.pend_pegs.retain(|&(y, b, i)| {
+            y == g.day && b == g.bent && matches!(g.pegs[usize::from(i)], NONE | NEIGHBOURS)
+        });
+        for &(_, _, i) in &self.pend_pegs {
+            g.pegs[usize::from(i)] = self.me;
+        }
+        if day_was != (self.game.day, self.game.bent) {
+            self.pend_pegs.clear();
+        }
+        self.heard(s);
+        self.run_on(t);
+    }
+
+    /// (follower) The keeper's happenings not yet shown here, but my own heaves and pegs, shown as I made
+    /// them.
+    fn heard(&mut self, s: &State) {
+        let Some(seen) = self.seen else {
+            // just come: only what happens from now on
+            self.seen = s.e.iter().map(|e| e[0]).max().or(Some(0));
+            return;
+        };
+        let mut newest = seen;
+        for e in &s.e {
+            let ahead = e[0].wrapping_sub(seen);
+            if ahead == 0 || ahead > 1 << 30 {
+                continue;
+            }
+            if e[0].wrapping_sub(newest) < 1 << 30 {
+                newest = e[0];
+            }
+            let Some(ev) = net::decode([e[1], e[2], e[3]]) else {
+                continue;
+            };
+            let mine = match ev {
+                Ev::Heave { by, .. } | Ev::Peg { by, .. } => by == self.me,
+                _ => false,
+            };
+            if !mine && self.shown.len() < 64 {
+                self.shown.push(ev);
+            }
+        }
+        self.seen = Some(newest);
     }
 
     fn state(&self) -> State {
-        let g = &self.game;
-        let (push, _) = g.pushing();
-        State {
-            day: g.day,
-            clock: g.clock,
-            stage: g.stage.code(),
-            since: g.since,
-            bent: g.bent,
-            th: g.th,
-            push,
-            pegs: g.pegs,
-            slips: g.slips,
-            done: g.done_at.unwrap_or(-1.0),
-            best: g.best.unwrap_or(-1.0),
-            a: self.acks,
+        let mut s = self.game.state();
+        s.a = self.acks;
+        s.r = net::rules_code(self.rules);
+        s.w.clone_from(&self.crews);
+        s.e = self.log.iter().copied().collect();
+        s
+    }
+
+    /// A rule switched here: every phone plays by the keeper's.
+    pub fn set_rules(&mut self, line: &mut Line, r: Rules) {
+        self.rules = r;
+        if line.with_friends() && !line.keeper() {
+            line.send(net::text(&Msg::Rules {
+                r: net::rules_code(r),
+            }));
         }
     }
 
@@ -269,16 +438,40 @@ impl Play {
             return None;
         }
         let side = self.my_side();
-        let lift = self.game.heave(self.me, c, d, &self.crews, self.rules);
+        // a friend's heave begins far enough on for the word to reach the keeper first
+        let at = self.game.total
+            + if line.keeper() {
+                crate::game::DELAY
+            } else {
+                AHEAD
+            };
+        let lift = self
+            .game
+            .heave_at(self.me, c, d, &self.crews, self.rules, at);
         if lift <= 0.0 {
             return None;
+        }
+        if line.keeper() {
+            self.collect();
+        } else {
+            // shown at once; a bind it brings is the keeper's to say
+            for e in self.game.events.drain(..) {
+                if matches!(e, Ev::Heave { .. }) && self.shown.len() < 64 {
+                    self.shown.push(e);
+                }
+            }
         }
         if line.with_friends() {
             self.seq = self.seq.wrapping_add(1);
             if !line.keeper() && self.pending.len() < 16 {
-                self.pending.push((self.seq, side, lift));
+                self.pending.push((self.seq, at, side, lift));
             }
-            line.send(net::text(&Msg::Heave { c, d, q: self.seq }));
+            line.send(net::text(&Msg::Heave {
+                c,
+                d,
+                a: at,
+                q: self.seq,
+            }));
         }
         Some(Game::lift(d, self.rules).1)
     }
@@ -287,6 +480,15 @@ impl Play {
     pub fn peg(&mut self, line: &mut Line, i: usize) -> bool {
         if self.game.pegs.get(i) != Some(&NONE) || !self.game.peg(self.me, i) {
             return false;
+        }
+        if line.keeper() {
+            self.collect();
+        } else {
+            self.shown.extend(self.game.events.drain(..));
+            if self.pend_pegs.len() < 8 {
+                self.pend_pegs
+                    .push((self.game.day, self.game.bent, i as u8));
+            }
         }
         if line.with_friends() {
             self.seq = self.seq.wrapping_add(1);

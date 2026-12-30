@@ -1,6 +1,7 @@
 //! The toy's words (the narrator's voice): the demo's line, the rules, the switches, the style's credit and
 //! the museum's labels. Every fact here is in SOURCES.md.
 
+use crate::game::Rules;
 use crate::play::Play;
 use crate::Barn;
 use toy_kit::info::{self, Exhibit, Stroke};
@@ -12,13 +13,16 @@ pub const RULES: [&str; 3] = [
     "Pegs lock the joints",
 ];
 
-pub fn set(play: &mut Play, i: usize, on: bool) {
+/// The rules with switch `i` set.
+pub fn set(play: &Play, i: usize, on: bool) -> Rules {
+    let mut r = play.rules;
     match i {
-        0 => play.rules.call = on,
-        1 => play.rules.braces = on,
-        2 => play.rules.pegs = on,
+        0 => r.call = on,
+        1 => r.braces = on,
+        2 => r.pegs = on,
         _ => {}
     }
+    r
 }
 
 pub fn demo(barn: &Barn) -> Option<info::Demo> {

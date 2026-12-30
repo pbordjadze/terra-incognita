@@ -6,7 +6,7 @@
 //!
 //! Run it again whenever the game's timing changes; then play the plans.
 
-use barnraising::game::{Game, Rules, Stage, CALL, OPEN_CLOCK};
+use barnraising::game::{Game, Rules, Stage, CALL, OPEN_CLOCK, STEP};
 use serde_json::{json, Value};
 
 const FPS: f64 = 24.0;
@@ -17,6 +17,7 @@ struct Sim {
     t: f64,
     crews: Vec<u8>,
     rules: Rules,
+    acc: f64,
 }
 
 /// What a player does: heave on each call (`late` seconds after it; None skips), peg every `peg_gap`.
@@ -36,6 +37,7 @@ impl Sim {
             t: 0.0,
             crews: vec![0],
             rules: Rules::default(),
+            acc: 0.0,
         }
     }
 
@@ -88,7 +90,11 @@ impl Sim {
                     }
                 }
             }
-            self.g.step(dt, &self.crews, self.rules);
+            self.acc += dt;
+            while self.acc >= STEP {
+                self.acc -= STEP;
+                self.g.tick(&self.crews, self.rules);
+            }
             self.g.events.clear();
             self.t += dt;
         }

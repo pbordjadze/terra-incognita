@@ -144,7 +144,7 @@ impl Barn {
 
     /// What the game did, to the eye and the ear.
     fn heard(&mut self, ctx: &mut Ctx) {
-        let evs: Vec<Ev> = self.play.game.events.drain(..).collect();
+        let evs: Vec<Ev> = self.play.take_events().collect();
         for e in evs {
             match e {
                 Ev::Call(_) => {
@@ -486,8 +486,9 @@ impl Toy for Barn {
         toy_kit::switches::Switch::all(&words::RULES, &self.play_on())
     }
 
-    fn set_switch(&mut self, _ctx: &mut Ctx, i: usize, on: bool) {
-        words::set(&mut self.play, i, on);
+    fn set_switch(&mut self, ctx: &mut Ctx, i: usize, on: bool) {
+        let r = words::set(&self.play, i, on);
+        self.play.set_rules(&mut ctx.together, r);
     }
 }
 
