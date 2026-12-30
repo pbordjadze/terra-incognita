@@ -72,7 +72,7 @@ left. It keeps nothing, and no static holds any of its state.
 
 ## Round 3 (Dec 30)
 
-Verdict: ship: yes; Paul could show it without a caveat. Weakest: the ice caves still read as a flat black
+Verdict: ship: yes; the owner could show it as it is. Weakest: the ice caves still read as a flat black
 slab hanging under the snow with a dotted orange bottom edge (a tabletop's or lily pad's underside, not a
 hollow lit inside the ice); under the tall tower, still a separate black dome on a short neck.
 

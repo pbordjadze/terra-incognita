@@ -218,7 +218,7 @@ impl World {
             rng: Rng::new(seed),
             next_seed: 1,
             t: 0.0,
-            since_puff: vec![0.0; MAX_VENTS],
+            since_puff: vec![0.0; MAX_VENTS + 2],
         };
         // three fumaroles already working, not in a row: a tall one standing apart and leaning off the
         // sun, near its fall; a squat one and a young one close together under the sun, their caves run
@@ -293,6 +293,8 @@ impl World {
             // the longest dead goes altogether
             if let Some(k) = self.vents.iter().position(|v| v.dying) {
                 self.vents.remove(k);
+                self.since_puff.remove(k);
+                self.since_puff.push(0.0);
             }
         }
         // crowded among towers, it opens with less room: it builds slower and goes over shorter, and the
@@ -401,9 +403,9 @@ impl World {
         }
         // steam out of the crest
         let rate = 3.0 + 9.0 * flux;
-        self.since_puff[i.min(MAX_VENTS - 1)] += dt * rate;
-        while self.since_puff[i.min(MAX_VENTS - 1)] >= 1.0 {
-            self.since_puff[i.min(MAX_VENTS - 1)] -= 1.0;
+        self.since_puff[i.min(MAX_VENTS + 1)] += dt * rate;
+        while self.since_puff[i.min(MAX_VENTS + 1)] >= 1.0 {
+            self.since_puff[i.min(MAX_VENTS + 1)] -= 1.0;
             self.emit(i);
         }
     }
