@@ -196,6 +196,12 @@ impl FogBeetle {
         pose.angle += j(1.37) * 0.5;
         pose.at[0] += j(2.11) * 0.6;
         pose.at[1] += j(3.07) * 0.4;
+        // a swallow swells its belly a moment as the drop goes down
+        if d.standing() {
+            let k = ((d.sip - puppet::GULP * 0.85) / 0.6).clamp(0.0, 1.0);
+            pose.belly +=
+                0.08 * (k * std::f64::consts::PI).sin() * (d.sip_drops.min(6.0) / 6.0).sqrt();
+        }
         // losing its hold, it shakes
         pose.angle += d.slip * 3.0 * (n as f64 * 2.1).sin();
         self.shot = Some(Shot {

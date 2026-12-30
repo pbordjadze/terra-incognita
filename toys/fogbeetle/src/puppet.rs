@@ -264,17 +264,30 @@ pub fn drinking(p: &mut Painter, pose: &Pose, catching: f64, fog: f64, sip: f64,
             p.disc(f(at), r, r * 0.9, [0.93, 0.95, 0.97, 0.36 * a]);
         }
     }
-    const GULP: f64 = 0.5;
     if sip < GULP {
         let k = sip / GULP;
-        let from = pose.to_screen([dune::along(0.0), dune::back_at(dune::along(0.0))]);
-        let mouth = pose.to_screen([-0.7, -0.05]);
-        let go = smooth(0.0, 0.7, k);
-        let at = lerp2(from, mouth, go);
         let r =
-            (dune::BEAD * drops.max(1.0).cbrt() * 1.15 * l).max(2.5) * (1.0 - smooth(0.6, 1.0, k));
+            (dune::BEAD * drops.max(1.0).cbrt() * 1.3 * l).max(3.5) * (1.0 - smooth(0.82, 1.0, k));
         let r = r as f32;
-        p.disc(f(at), r, 0.9, [0.7, 0.8, 0.86, 0.55]);
+        // the wet way it came, darkened and shining behind it
+        let mut a = pose.to_screen(gulp_path(0.0));
+        let steps = 8;
+        for i in 1..=steps {
+            let u = k.min(0.85) * i as f64 / steps as f64;
+            let b = pose.to_screen(gulp_path(u));
+            let fade = 0.25 + 0.75 * i as f32 / steps as f32;
+            p.line(
+                f(a),
+                f(b),
+                r * 0.4 * fade,
+                0.8,
+                [0.85, 0.92, 0.96, 0.55 * fade],
+            );
+            a = b;
+        }
+        let at = pose.to_screen(gulp_path(k.min(1.0)));
+        p.disc(f(at), r, 0.9, [0.7, 0.8, 0.86, 0.6]);
+        p.ring(f(at), r * 0.85, r * 0.3, 0.9, [0.15, 0.18, 0.2, 0.4]);
         p.disc(
             [at[0] as f32 - r * 0.35, at[1] as f32 - r * 0.4],
             r * 0.3,
@@ -282,14 +295,35 @@ pub fn drinking(p: &mut Painter, pose: &Pose, catching: f64, fog: f64, sip: f64,
             [1.0, 1.0, 1.0, 0.95],
         );
         // and the mouth glistens as it swallows
-        let shine = (smooth(0.6, 0.8, k) * (1.0 - smooth(0.8, 1.0, k))) as f32;
+        let mouth = pose.to_screen(gulp_path(1.0));
+        let shine = (smooth(0.75, 0.88, k) * (1.0 - smooth(0.9, 1.0, k))) as f32;
         p.disc(
             f(mouth),
+            (l * 0.035) as f32,
             (l * 0.03) as f32,
-            (l * 0.03) as f32,
-            [1.0, 1.0, 0.95, 0.8 * shine],
+            [1.0, 1.0, 0.95, 0.85 * shine],
         );
     }
+}
+
+/// How long (s) the last drop takes from the front of its back over its shield and head to its mouth.
+pub const GULP: f64 = 1.3;
+
+/// The way a drop goes from the front of its back to its mouth (`k` 0..1), in the beetle's frame:
+/// down the front of its wing cases, over its shield and down its face.
+fn gulp_path(k: f64) -> [f64; 2] {
+    let x0 = dune::along(0.0);
+    let pts = [
+        [x0, dune::back_at(x0) + 0.02],
+        [-0.52, 0.15],
+        [-0.6, 0.1],
+        [-0.68, 0.035],
+        [-0.71, -0.045],
+    ];
+    // slow over the back, quicker down the face
+    let t = (k * k * 0.4 + k * 0.6) * (pts.len() - 1) as f64;
+    let i = (t.floor() as usize).min(pts.len() - 2);
+    lerp2(pts[i], pts[i + 1], (t - i as f64).clamp(0.0, 1.0))
 }
 
 /// The fog on the wind: soft banks of it drifting across, thicker in some places than others, each with
