@@ -1,0 +1,3 @@
+{ "_": "The second rule off: people no longer turn back as the sea returns. They stay out on the road, the water comes up round them, and a boat comes out to take them off.", "size": [1179, 2556], "ppp": 3, "seconds": 40, "fps": 20,
+  "events": [ { "t": 1.0, "tap": "switches" }, { "t": 1.3, "switch": [1, false] }, { "t": 2.0, "tap": [195, 120], "inert": true } ],
+  "shots": [ { "t": 1.9, "name": "open" }, { "t": 22.0, "name": "rising" }, { "t": 30.0, "name": "stranded" }, { "t": 39.0, "name": "boat" } ], "audio": true }

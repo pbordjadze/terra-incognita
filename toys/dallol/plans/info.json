@@ -1,0 +1,4 @@
+{ "_": "The demo (toy-kit info.rs): its ghost finger taps the dome (a spring opens, its loop of beeps falling) and holds a running spring until it boils; a tap closes it.",
+  "size": [1170, 2532], "ppp": 3, "seconds": 7, "fps": 20,
+  "events": [ { "t": 1.0, "show": "demo" }, { "t": 6.0, "tap": [195, 200], "inert": true } ],
+  "shots": [{ "t": 0.9, "name": "mark" }, { "t": 2.0, "name": "ghost" }, { "t": 4.5, "name": "answer" }, { "t": 6.5, "name": "closed" }] }

@@ -23,6 +23,9 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    // the post-launch backlog: finished, checked, and in no build that ships (toys/README.md, The backlog)
+    #[cfg(feature = "backlog")]
+    all.extend(super::backlog::doors());
     all
 }
 

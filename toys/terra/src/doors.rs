@@ -10,6 +10,8 @@ use toy_kit::{Assets, Ctx, Globe, LonLat};
 
 use crate::rooms::Room;
 
+#[cfg(feature = "backlog")]
+mod backlog;
 mod fresh;
 mod places;
 pub use places::doors;

@@ -1,0 +1,9 @@
+{ "_": "A drag along the page runs the years: winters come and go, the chart grows a bar a winter, the lemmings boom under dry snow and crash as the stoats catch up; an iced winter flashes; then left alone it settles into its winter; then a slow drag through one spring and summer: the snow deep into May, melting in June, the tundra bare in July.",
+  "size": [1179, 2556],
+  "ppp": 3,
+  "seconds": 22.0,
+  "fps": 24,
+  "events": [{"t": 3.0, "drag": [[40, 770], [380, 770]], "for": 3.0}, {"t": 8.0, "drag": [[40, 770], [380, 770]], "for": 3.0}, {"t": 14.0, "drag": [[40, 770], [75, 770]], "for": 5.0}],
+  "film": {"from": 0.0, "to": 22.0, "every": 0.0833, "fingers": true},
+  "shots": [2.9, 4.5, 6.2, 8.0, 11.2, 16.9, 17.35, 18.0, 21.5],
+  "audio": true }

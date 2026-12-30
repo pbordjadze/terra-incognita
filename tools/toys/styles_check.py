@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every toy on Terra's globe is drawn in its own style from animation's history (toys/README.md): fails,
-naming the toy, when one of the toys Terra's doors open (toys/terra/src/doors/places.rs) has no `fn style`
+naming the toy, when one of the toys Terra's doors open (toys/terra/src/doors/places.rs, and the backlog's, backlog.rs) has no `fn style`
 (Toy::style, the info sheet's "Drawn in the style of ..." line), no `info::Style { name: "..", .. }` declared in
 its crate, a style another toy on the globe already has, or no row in docs/voices.md's table of the toys (its
 door's name first, then the style and the sound voiced in its period's means). A style is done the long way,
@@ -12,14 +12,14 @@ Run by ci/lint.sh.
 import re
 import sys
 
-from switches_check import ROOT, TOYS, held_crates
+from switches_check import ROOT, doors_source, held_crates
 
 STYLE = re.compile(r'\bStyle\s*\{\s*name:\s*"((?:[^"\\]|\\.)*)"')
 
 
 def doors() -> list[tuple[str, str]]:
     """Each toy a door opens: its crate's name and the door's name."""
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = doors_source()
     out = []
     for block in re.split(r'\bDoor\s*\{', places)[1:]:
         name = re.search(r'\bname:\s*"((?:[^"\\]|\\.)*)"', block)

@@ -1,0 +1,23 @@
+[package]
+name = "jindo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Jindo (a working title): the sea parting between Jindo and Modo, South Korea, at a spring low tide; shown as the Paik-Abe Video Synthesizer made a picture, on a set with a magnet held to it."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "jindo-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

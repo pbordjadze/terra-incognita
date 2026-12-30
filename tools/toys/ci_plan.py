@@ -46,7 +46,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TOYS = sorted(p.parent.name for p in (ROOT / 'toys').glob('*/toy.json'))
 # the toys linked into Terra: they ship inside it, never as their own apps
-HELD = set(re.findall(r'path = "\.\./([a-z0-9_-]+)"', (ROOT / 'toys' / 'terra' / 'Cargo.toml').read_text())) & set(TOYS)
+# (not the post-launch backlog's, `optional = true` behind its `backlog` feature: no build that ships holds them)
+HELD = set(re.findall(r'^[\w-]+ = \{ path = "\.\./([a-z0-9_-]+)" \}$', (ROOT / 'toys' / 'terra' / 'Cargo.toml').read_text(), re.MULTILINE)) & set(TOYS)
 # plans a check job plays (about a minute and a half a plan with its flashes, Dec 2026: ten keep a job, with the first
 # job's tests and monkeys, well inside the hour); a toy with more is dealt across more jobs
 PLANS_A_JOB = 10

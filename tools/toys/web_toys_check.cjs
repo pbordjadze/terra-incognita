@@ -21,7 +21,8 @@ const FLAGS = ['--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-vulk
 
 function ids() {
   const dir = path.join(__dirname, '../../toys/terra/src/doors');
-  return fs.readdirSync(dir).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/id: "([a-z]+)"/g)].map(m => m[1]));
+  // (backlog.rs holds the finished toys held back behind Terra's `backlog` feature, not in a web build)
+  return fs.readdirSync(dir).filter(f => f !== 'backlog.rs').flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/id: "([a-z]+)"/g)].map(m => m[1]));
 }
 
 (async () => {

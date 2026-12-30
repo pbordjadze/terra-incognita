@@ -15,14 +15,21 @@ ROOT = Path(__file__).resolve().parents[2]
 TOYS = ROOT / 'toys'
 
 
+def doors_source() -> str:
+    """Terra's doors: the lights it ships (places.rs) and the post-launch backlog's (backlog.rs, toys/README.md, The backlog),
+    held to the same rules though no shipping build links them."""
+    doors = TOYS / 'terra' / 'src' / 'doors'
+    return ''.join((doors / f).read_text() for f in ('places.rs', 'backlog.rs') if (doors / f).exists())
+
+
 def held_crates() -> dict[str, Path]:
     """Each crate Terra links, by name, and its directory."""
     cargo = (TOYS / 'terra' / 'Cargo.toml').read_text()
-    return {name: (TOYS / 'terra' / path).resolve() for name, path in re.findall(r'^(\w+) = \{ path = "([^"]+)" \}', cargo, re.MULTILINE)}
+    return {name: (TOYS / 'terra' / path).resolve() for name, path in re.findall(r'^(\w+) = \{ path = "([^"]+)"(?:, optional = true)? \}', cargo, re.MULTILINE)}
 
 
 def problems() -> list[str]:
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = doors_source()
     opened = re.findall(r'rooms::open::<(\w+)::\w+>', places)
     crates = held_crates()
     out = []
@@ -51,4 +58,4 @@ if __name__ == '__main__':
     if found:
         print('Every toy on Terra\'s globe has its rules as switches, each shown by plans/switches.json (toys/README.md).')
         sys.exit(1)
-    print(f'switches: every toy on the globe has them ({len(re.findall("rooms::open::", (TOYS / "terra/src/doors/places.rs").read_text()))})')
+    print(f'switches: every toy on the globe has them ({len(re.findall("rooms::open::", doors_source()))})')

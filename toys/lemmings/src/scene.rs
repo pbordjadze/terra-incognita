@@ -1,0 +1,304 @@
+//! The picture the page is to show, at mosaic resolution, before it is written as teletext (`encode.rs`):
+//! a cross-section of the plateau at Finse, the sky and Hardangerjøkulen's ice cap above, the snowpack, its
+//! loose crystals at the bottom where the lemmings run, the ground; and below it the years as a bar chart.
+//! Each block says the colour it wants and how much it matters (a lemming more than the sky).
+
+use crate::encode::{want, W};
+use crate::life::{Life, BAND, ROCK, STOREY};
+use crate::teletext::{BLACK, BLUE, CYAN, GREEN, MAGENTA, WHITE, YELLOW};
+
+/// The colour of the runs, dark in the snow.
+pub const RUN: u8 = BLACK;
+use crate::years::{Years, YEARS};
+
+/// The page's rows and where its parts are.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    pub rows: usize,
+    pub scene0: usize,
+    pub scene_rows: usize,
+    pub chart0: usize,
+    pub chart_rows: usize,
+}
+
+/// The chart's rows (mosaic bars), more on a tall page.
+fn chart_rows(rows: usize) -> usize {
+    if rows >= 40 {
+        6
+    } else {
+        3
+    }
+}
+/// The block where the chart's first winter stands; one block a winter.
+pub const CHART_X: usize = 4;
+
+impl Layout {
+    pub fn new(rows: usize) -> Layout {
+        let rows = rows.max(18);
+        // header, the title's two rows; at the foot the chart, its years, the numbers and the links
+        let scene0 = 3;
+        let chart_rows = chart_rows(rows);
+        let chart0 = rows - 3 - chart_rows;
+        Layout {
+            rows,
+            scene0,
+            scene_rows: chart0 - scene0,
+            chart0,
+            chart_rows,
+        }
+    }
+
+    /// The row under the chart (its years); the numbers and the links follow.
+    pub fn foot0(&self) -> usize {
+        self.chart0 + self.chart_rows
+    }
+
+    /// Scene heights in blocks: (top, the far horizon, the ground's top, the full snow's top).
+    pub fn heights(&self) -> Geo {
+        let top = (self.scene0 * 3) as f32;
+        let h = (self.scene_rows * 3) as f32;
+        // the ground on a row's edge, so that each storey of the runs is a row of the page
+        let ground = top + h - STOREY;
+        let full = (top + h * 0.25).round();
+        Geo {
+            top,
+            horizon: full,
+            ground,
+            full,
+            band: (((ground - full) / STOREY * 0.8) as usize).clamp(3, BAND),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Geo {
+    pub top: f32,
+    pub horizon: f32,
+    pub ground: f32,
+    pub full: f32,
+    /// storeys of the snowpack, from the ground up, that hold the runs
+    pub band: usize,
+}
+
+impl Geo {
+    /// The snow's surface (a block row) at depth `depth` (0..1).
+    pub fn surface(&self, depth: f32) -> f32 {
+        (self.ground - depth * (self.ground - self.full)).round()
+    }
+}
+
+/// What the scene needs to know this moment.
+pub struct Moment {
+    pub depth: f32,
+    pub iced: bool,
+    /// the winter the page is at (index from FIRST) and how far it is through its season
+    pub winter: usize,
+    /// how far the clouds have drifted (blocks)
+    pub drift: f32,
+}
+
+pub struct Canvas<'a> {
+    pub px: &'a mut [u8],
+    pub rows: usize,
+}
+
+impl Canvas<'_> {
+    pub fn set(&mut self, x: i32, y: i32, colour: u8, grain: bool, weight: u8) {
+        if x < 0 || y < 0 || x >= W as i32 || y >= (self.rows * 3) as i32 {
+            return;
+        }
+        self.px[y as usize * W + x as usize] = want(colour, grain, weight);
+    }
+}
+
+/// Paints the plateau: sky, ice cap, the far plain, the snowpack and its runs, the ground.
+pub fn paint_land(c: &mut Canvas, l: &Layout, life: &Life, m: &Moment) {
+    let g = l.heights();
+    let surface = g.surface(m.depth);
+    let bottom = (l.chart0 * 3) as i32;
+    for y in g.top as i32..bottom {
+        for x in 0..W as i32 {
+            let (colour, grain, weight) = land_at(x, y, &g, surface, life, m);
+            c.set(x, y, colour, grain, weight);
+        }
+    }
+    // the rock the owl sits on, standing out of the snow
+    let r = ROCK as i32;
+    for dx in -3i32..=2 {
+        let h = if dx.abs() <= 1 { 2 } else { 1 };
+        for k in 0..h {
+            c.set(
+                r + dx,
+                (surface + drifts(ROCK, m.depth)) as i32 - 1 - k,
+                BLACK,
+                false,
+                4,
+            );
+        }
+    }
+}
+
+/// What the land shows at block (`x`, `y`): the sky and the ice cap above the snow, the snow's surface or
+/// the summer's tundra, the snowpack, the ground.
+fn land_at(x: i32, y: i32, g: &Geo, surface: f32, life: &Life, m: &Moment) -> (u8, bool, u8) {
+    let (xf, yf) = (x as f32, y as f32);
+    let top_snow = surface + drifts(xf, m.depth);
+    if yf < g.horizon.min(top_snow) {
+        sky_at(xf, yf, g, m)
+    } else if yf < top_snow.max(g.horizon) && yf < g.ground {
+        if m.depth > 0.05 || yf < g.horizon + 1.0 {
+            (WHITE, false, 1)
+        } else {
+            tundra(xf, yf, g)
+        }
+    } else if yf < g.ground {
+        snowpack(life, xf, g.ground - 1.0 - yf, g.band)
+    } else if yf < g.ground + 1.0 {
+        (GREEN, false, 2)
+    } else {
+        (BLACK, false, 1)
+    }
+}
+
+/// The sky at a block: the ice cap standing into it, the sun, the clouds.
+fn sky_at(xf: f32, yf: f32, g: &Geo, m: &Moment) -> (u8, bool, u8) {
+    let dome = cap(xf, g);
+    if yf >= dome {
+        let shade = xf < 44.0 && yf > dome + 1.0 || yf > g.horizon - 2.0;
+        (if shade { CYAN } else { WHITE }, false, 2)
+    } else if cloud(xf, yf, g, m.drift) {
+        (WHITE, false, 1)
+    } else {
+        (BLUE, false, 1)
+    }
+}
+
+/// The plateau behind in summer, in bands as a page artist layered a landscape: the far fells pale and snow-patched, the
+/// ice cap's meltwater lake, nearer ridges green with a dark edge, the near heath with its flowers.
+fn tundra(x: f32, y: f32, g: &Geo) -> (u8, bool, u8) {
+    let span = (g.ground - g.horizon).max(1.0);
+    let ridge = |k: f32, a: f32, f: f32| g.horizon + span * k + a * (x * f + k * 7.0).sin();
+    if y < ridge(0.10, 1.5, 0.11) {
+        return (CYAN, false, 1);
+    }
+    if y < g.horizon + span * 0.16 {
+        return (BLUE, false, 1);
+    }
+    let edges = [
+        ridge(0.30, 2.0, 0.09),
+        ridge(0.52, 2.5, 0.07),
+        ridge(0.74, 3.0, 0.05),
+    ];
+    for e in edges {
+        if (y - e).abs() < 0.6 {
+            return (BLACK, false, 2);
+        }
+    }
+    if y < edges[0] {
+        // the far fells, their last snow lying in patches
+        let patch = hash(x as i32 / 4, y as i32 / 2) < 0.35;
+        return (if patch { WHITE } else { GREEN }, false, 1);
+    }
+    let near = y > edges[2];
+    if near && hash(x as i32, y as i32) < 0.06 {
+        return (MAGENTA, false, 2);
+    }
+    (GREEN, false, 1)
+}
+
+/// The wind's drifts on the snow's surface: blocks below the level surface (negative: a drift standing up).
+pub fn drifts(x: f32, depth: f32) -> f32 {
+    if depth < 0.05 {
+        return 0.0;
+    }
+    ((1.3 * (x * 0.21).sin() + 0.8 * (x * 0.07 + 1.0).sin()) * depth.min(1.0)).round()
+}
+
+/// The ice cap's top edge at column `x` (Hardangerjøkulen, standing back on the right).
+fn cap(x: f32, g: &Geo) -> f32 {
+    let u = (x - 60.0) / 26.0;
+    if u.abs() >= 1.0 {
+        return f32::INFINITY;
+    }
+    // a broad ice cap, its top nearly flat (a superellipse)
+    let rise = (g.horizon - g.top) * 0.30;
+    g.horizon - rise * (1.0 - u * u).powf(0.45)
+}
+
+/// Three low clouds drifting east over the plateau (blocks across, wrapping).
+fn cloud(x: f32, y: f32, g: &Geo, drift: f32) -> bool {
+    const CLOUDS: [(f32, f32, f32); 3] = [(10.0, 0.30, 7.0), (42.0, 0.55, 5.0), (70.0, 0.18, 6.0)];
+    let sky = g.horizon - g.top;
+    CLOUDS.iter().any(|&(x0, h, r)| {
+        let cx = (x0 + drift).rem_euclid(W as f32 + 20.0) - 10.0;
+        let cy = g.top + sky * h;
+        let dx = (x - cx) / r;
+        let dy = (y - cy) / 1.6;
+        dx * dx + dy * dy < 1.0 + 0.35 * (x * 0.9 + drift).sin()
+    })
+}
+
+/// A block of the snowpack `d` blocks above the ground: the runs black, the loose crystals at the bottom
+/// grainy, the ice cyan where the winter iced at the ground, the rest packed snow with its layers.
+fn snowpack(life: &Life, x: f32, d: f32, band: usize) -> (u8, bool, u8) {
+    let j = (d / STOREY) as usize;
+    let xi = x as usize;
+    if j < band {
+        if life.iced_at(x, j as f32) {
+            return (CYAN, false, 3);
+        }
+        if life.tunnel[j][xi] {
+            // the run's roof is ragged where the crystals hang into it
+            let roof = d >= STOREY * (j as f32 + 1.0) - 1.0
+                && !life.tunnel.get(j + 1).is_some_and(|r| r[xi])
+                && hash(x as i32 / 2, j as i32) < 0.3;
+            return if roof {
+                (WHITE, true, 1)
+            } else {
+                (RUN, false, 3)
+            };
+        }
+        // the depth hoar's loose cups hanging over the space at the ground
+        let ceiling = j == 1 && d < STOREY + 1.0 && life.tunnel[0][xi];
+        return (WHITE, ceiling, 1 + ceiling as u8);
+    }
+    // the packed snow above
+    (WHITE, false, 1)
+}
+
+/// A number 0..1 for a block, the same each time.
+fn hash(x: i32, y: i32) -> f32 {
+    let mut h = (x as u32).wrapping_mul(0x9E37_79B9) ^ (y as u32).wrapping_mul(0x85EB_CA6B);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    (h & 0xFFFF) as f32 / 65536.0
+}
+
+/// The chart: a bar for each winter so far (its spring's lemmings, on a log scale); the iced ones cyan,
+/// the page's own winter yellow.
+pub fn paint_chart(c: &mut Canvas, l: &Layout, years: &Years, now: usize) {
+    let y0 = (l.chart0 * 3) as i32;
+    let tall = (l.chart_rows * 3) as f32;
+    for y in y0..y0 + tall as i32 {
+        for x in 0..W as i32 {
+            c.set(x, y, BLACK, false, 1);
+        }
+    }
+    for k in 0..=now.min(YEARS - 1) {
+        let w = years.winters[k];
+        let v = (w.spring.max(0.3) / 0.3).ln() / (120.0f32 / 0.3).ln();
+        let h = (v * tall).round().clamp(1.0, tall) as i32;
+        let colour = if k == now {
+            YELLOW
+        } else if w.iced {
+            CYAN
+        } else {
+            GREEN
+        };
+        let x = (CHART_X + k) as i32;
+        for j in 0..h {
+            c.set(x, y0 + tall as i32 - 1 - j, colour, false, 6);
+        }
+    }
+}
