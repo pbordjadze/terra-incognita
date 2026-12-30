@@ -154,6 +154,25 @@ pub struct Hole {
     pub p: [f64; 2],
     pub turn: f64,
     pub seed: u64,
+    /// seconds since the dive: the snow sifts back into it and it is gone in `HOLE_LIFE`
+    pub age: f64,
+}
+
+/// How long a dive's hole stays in the snow (s): only the last dive's is plain, so an old hole is never
+/// taken for the stir.
+pub const HOLE_LIFE: f64 = 4.0;
+
+impl Hole {
+    /// How far the snow has filled it: 0 fresh, 1 half filled, 2 a faint dent.
+    pub fn stage(&self) -> u64 {
+        if self.age < 1.6 {
+            0
+        } else if self.age < 2.8 {
+            1
+        } else {
+            2
+        }
+    }
 }
 
 /// The fox's own player in the attract mode: listens, turns, crouches as long as it guesses, leaps.
@@ -193,6 +212,12 @@ pub struct Hunt {
     pub mark: u32,
     /// seconds since the last miss (a ball of wool dropped off the yarn)
     pub since_miss: f64,
+    /// whether this round is a finger's, so its catches can be the best (the fox hunting by itself sets
+    /// no mark)
+    pub counts: bool,
+    /// the leap in the air was the finger's (a leap the fox took by itself, landing after a finger took
+    /// over, neither hangs a vole nor drops a ball)
+    own: bool,
 }
 
 /// The beat the meadow holds still on a catch (s): six frames on ones.
@@ -252,6 +277,8 @@ impl Hunt {
             prize: None,
             mark: 0,
             since_miss: 10.0,
+            counts: false,
+            own: false,
         };
         h.spawn();
         h.vole.p = [0.5, 0.7];
@@ -327,6 +354,7 @@ impl Hunt {
         if self.attract {
             // the finger takes over the fox's hunt as it is: the same vole, a clean yarn
             self.attract = false;
+            self.counts = true;
             self.knots = 0;
             self.misses = 0;
             self.mark = self.best;
@@ -397,6 +425,7 @@ impl Hunt {
 
     fn leap(&mut self, held: f64) {
         let len = leap_len(held);
+        self.own = !self.attract;
         let shade = self.shade(self.fox.heading);
         let to = clamp_in(
             add(self.fox.p, scale(ahead(self.fox.heading), len)),
@@ -412,6 +441,7 @@ impl Hunt {
     }
 
     fn new_round(&mut self) {
+        self.counts = !self.attract;
         self.mark = self.best;
         self.knots = 0;
         self.misses = 0;
@@ -437,6 +467,10 @@ impl Hunt {
             return;
         }
         self.since_miss += dt;
+        for hole in &mut self.holes {
+            hole.age += dt;
+        }
+        self.holes.retain(|h| h.age < HOLE_LIFE);
         if let Some((_, a)) = self.prize.as_mut() {
             *a += dt;
             if *a > PRIZE {
@@ -607,6 +641,8 @@ impl Hunt {
             R_EAR
         };
         let caught = !self.vole.taken && dist(nose, self.vole.p) < reach;
+        // a leap scores in the round it was taken in: the fox's own, landing in a finger's round, doesn't
+        let scores = self.attract || self.own;
         self.holes_made += 1;
         if self.holes.len() >= MAX_HOLES {
             self.holes.remove(0);
@@ -615,24 +651,29 @@ impl Hunt {
             p: self.fox.p,
             turn: self.fox.heading,
             seed: self.holes_made.wrapping_mul(7919),
+            age: 0.0,
         });
         let pan = self.pan(self.fox.p);
         self.events.push(Event::Land { pan });
         if caught {
             self.vole.taken = true;
             self.vole.wait = 0.4;
-            self.knots += 1;
+            if scores {
+                self.knots += 1;
+            }
             self.events.push(Event::Catch { knots: self.knots });
-            if !self.attract && self.knots > self.best {
+            if self.counts && self.own && self.knots > self.best {
                 self.best = self.knots;
                 self.events.push(Event::Best { knots: self.knots });
             }
         } else {
             // (left to itself the fox never loses the light: the attract mode shows the hunt, not its end)
-            if !self.attract || self.misses + 1 < MISSES {
+            if scores && (!self.attract || self.misses + 1 < MISSES) {
                 self.misses += 1;
             }
-            self.since_miss = 0.0;
+            if scores {
+                self.since_miss = 0.0;
+            }
             self.events.push(Event::Miss { pan });
             // a near miss: it heard that, and runs
             if dist(nose, self.vole.p) < 1.0 {
@@ -644,7 +685,9 @@ impl Hunt {
         }
         if caught {
             self.beat = BEAT;
-            self.prize = Some((nose, 0.0));
+            if scores {
+                self.prize = Some((nose, 0.0));
+            }
         } else if !self.vole.taken {
             // it heard that: wherever it is, the snow over it heaves as it runs
             self.vole.moving = true;
@@ -735,30 +778,5 @@ pub fn clamp_in(p: [f64; 2], b: [f64; 2]) -> [f64; 2] {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn leap_and_hold_invert() {
-        for k in 0..20 {
-            let len = LMIN + (LMAX - LMIN) * k as f64 / 19.0;
-            assert!((leap_len(hold_for(len)) - len).abs() < 1e-6);
-        }
-    }
-
-    #[test]
-    fn the_attract_mode_catches_some() {
-        let mut h = Hunt::new(3);
-        let mut caught = 0;
-        for _ in 0..(60.0 / 0.02) as usize {
-            h.run(0.02);
-            caught += h
-                .events
-                .iter()
-                .filter(|e| matches!(e, Event::Catch { .. }))
-                .count();
-            h.events.clear();
-        }
-        assert!(caught >= 3, "caught {caught}");
-    }
-}
+#[path = "hunt_tests.rs"]
+mod tests;

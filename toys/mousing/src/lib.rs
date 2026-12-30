@@ -40,8 +40,8 @@ pub struct Mousing {
     ground: Layer,
     live: Layer,
     camera: Backdrop,
-    /// what the ground sheet shows: the holes laid on it, and the snow, once laid
-    ground_key: Option<(usize, u64, bool)>,
+    /// what the ground sheet shows: the holes laid on it and how filled each is, and the snow, once laid
+    ground_key: Option<(u64, bool)>,
     drawn: Option<i64>,
     frame: i64,
     /// the catch's held frame has been laid
@@ -181,15 +181,14 @@ impl Mousing {
 
     fn lay(&mut self, ctx: &mut Ctx) {
         let view = self.view();
-        let key = (
-            self.hunt.holes.len(),
-            self.hunt.holes.last().map_or(0, |h| h.seed),
-            self.snow(),
-        );
+        let holes = self.hunt.holes.iter().fold(0u64, |k, h| {
+            k.rotate_left(7) ^ h.seed.wrapping_add(h.stage())
+        });
+        let key = (holes, self.snow());
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         if self.ground_key != Some(key) {
             let mut w = Wool::new(&mut self.painter, view, 0);
-            scene::ground(&mut w, &self.hunt, key.2);
+            scene::ground(&mut w, &self.hunt, key.1);
             self.painter.render(
                 &ctx.gpu,
                 &mut enc,
@@ -203,7 +202,7 @@ impl Mousing {
         self.ground.composite(&mut enc, &self.live.view);
         let frame = if self.still { 0 } else { self.frame as u64 };
         let mut w = Wool::new(&mut self.painter, view, frame);
-        scene::live(&mut w, &self.hunt, self.t, key.2);
+        scene::live(&mut w, &self.hunt, self.t, key.1);
         self.painter
             .render(&ctx.gpu, &mut enc, &self.live.view, self.live.size, None);
         ctx.gpu.queue.submit([enc.finish()]);
@@ -374,7 +373,7 @@ impl Toy for Mousing {
             "A red fox in a snowy South Bohemian meadow hears a vole under the snow, leaps high and dives nose first.",
             "Hold where the snow stirs: the fox turns and crouches, and the longer you hold, the further it leaps. Let go to leap.",
             "Which way should it face? Leaps aimed a little east of north, the violet line on the compass, catch most often. No one knows why for sure.",
-            "Each vole caught hangs on the red yarn; the blue button marks your best round. Three dives into empty snow drop the three balls of wool, and night comes.",
+            "Each vole caught hangs on the red yarn; the blue button sewn on it marks your best round. Three dives into empty snow drop the three balls of wool, and night comes.",
             "The rules are above.",
         ]))
     }
