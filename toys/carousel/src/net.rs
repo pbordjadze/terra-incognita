@@ -390,7 +390,7 @@ impl Net {
             if h.at <= 0.0 {
                 // not heard yet: it swims round until it is
                 let o = &mut sea.orcas[i];
-                o.w += (2.6 / o.r.max(3.0) - o.w) * (1.0 - (-dt / 0.8).exp());
+                o.w += (3.4 / o.r.max(3.0) - o.w) * (1.0 - (-dt / 0.8).exp());
                 o.a = sea::wrap(o.a + o.w * dt);
                 o.r += (ring - o.r) * (1.0 - (-dt / 2.0).exp());
                 o.y += (0.0 - o.y) * (1.0 - (-dt / 2.0).exp());

@@ -297,7 +297,7 @@ impl Studio {
             wind: 0.7,
             pedal: 0.0,
             held: [0.0; 3],
-            held_env: 0.0,
+            held_env: 0.15,
             held_cell: [Svf::default(); 3],
             combs: [Line::new(), Line::new(), Line::new(), Line::new()],
             alls: [Line::new(), Line::new()],
@@ -436,7 +436,7 @@ impl Synth for Studio {
                 r += y * b;
             }
             // the held fifth on the softest stop, opening as the ball tightens
-            let he = 0.05 + 0.1 * dense + 0.1 * boil;
+            let he = 0.15 + 0.06 * dense + 0.05 * boil;
             self.held_env = rest(self.held_env + (he - self.held_env) * (1.0 - (-dt / 1.5).exp()));
             let mut held = 0.0;
             for k in 0..3 {
@@ -448,7 +448,7 @@ impl Synth for Studio {
             }
             held *= self.held_env * wind * 0.5;
             // the herring: quick high pips, more of them the tighter the ball
-            self.pips += (0.5 + 7.0 * dense * dense + 10.0 * boil) / sr;
+            self.pips += (2.0 + 5.0 * dense * dense + 8.0 * boil) / sr;
             if self.pips >= 1.0 {
                 self.pips -= 1.0;
                 let k = (self.noise.uniform() * 6.99) as usize;
@@ -461,7 +461,7 @@ impl Synth for Studio {
                 .wind_f
                 .tick(self.pink.tick(self.noise.white()), 520.0, 0.9, sr)
                 .low
-                * (0.04 + 0.05 * (0.5 + 0.5 * stroke).powi(4));
+                * (0.07 + 0.07 * (0.5 + 0.5 * stroke).powi(4));
             l += held + breath;
             r += held * 0.95 + breath;
             // the hall
@@ -475,7 +475,7 @@ impl Synth for Studio {
             }
             l += wet * 0.14;
             r += wet * 0.14;
-            voice::put(frame, voice::soft(l * 1.2), voice::soft(r * 1.2));
+            voice::put(frame, voice::soft(l * 0.7), voice::soft(r * 0.7));
         }
     }
 }

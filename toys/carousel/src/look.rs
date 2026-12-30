@@ -11,11 +11,11 @@ use crate::sea::{self, Sea, RING};
 use std::f64::consts::{FRAC_PI_2, PI};
 
 /// The camera's look down (radians).
-pub const TILT: f64 = 0.34;
+pub const TILT: f64 = 0.22;
 /// The long lens: how far off the camera stands (m), so nearer is only a little bigger.
 pub const LENS: f64 = 90.0;
 /// The near edge of the water's cut (m toward the camera from the ring's centre).
-pub const NEAR: f64 = -14.0;
+pub const NEAR: f64 = -10.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Cam {
@@ -61,9 +61,9 @@ impl Cam {
         let ball_v = ball_y * c;
         let sb = LENS / (LENS - ball_y * s).max(1.0);
         let yc_ball = ball_v - (0.5 - 0.44) * self.h / (self.k * sb);
+        // the waterline as the background draws it: on the sheet, at the ring's distance
         let near = Cam::view_of([0.0, 0.0, NEAR]);
-        let sn = LENS / (LENS + near[2]);
-        let yc_surface = near[1] - (0.5 - 0.33) * self.h / (self.k * sn);
+        let yc_surface = near[1] - (0.5 - 0.36) * self.h / self.k;
         let goal = yc_ball.min(yc_surface);
         self.yc += (goal - self.yc) * e;
     }
@@ -245,7 +245,7 @@ pub fn pose(sea: &Sea, slot: usize, now: f64, belly: bool) -> Pose {
     up = rot(up, f, roll);
     let right = cross(f, up);
     let fluke = fluke_at(slap_age);
-    let swim = 0.9 + 0.25 * o.w.abs() * o.r.max(1.0) / 2.6;
+    let swim = 0.9 + 0.25 * o.w.abs() * o.r.max(1.0) / 3.4;
     Pose {
         slot,
         at,

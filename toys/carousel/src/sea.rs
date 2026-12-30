@@ -398,7 +398,7 @@ impl Sea {
             let centre = (ahead - behind) * 0.5;
             let o = &mut self.orcas[i];
             let circling = self.on[CIRCLE] && o.on;
-            let base = if circling { 2.6 / o.r.max(3.0) } else { 0.0 };
+            let base = if circling { 3.4 / o.r.max(3.0) } else { 0.0 };
             let w_goal = base + centre * if circling { 0.9 } else { 0.0 };
             o.w += (w_goal - o.w) * (1.0 - (-dt / 0.8).exp());
             o.a = wrap(o.a + o.w * dt);
@@ -625,7 +625,7 @@ impl Sea {
                     r.clamp(ring - 2.0, ring + 14.0),
                 )
             }
-            None => (2.6 / o.r.max(3.0), ring),
+            None => (3.4 / o.r.max(3.0), ring),
         };
         o.w += (w_goal - o.w) * (1.0 - (-dt / 0.45).exp());
         o.a = wrap(o.a + o.w * dt);

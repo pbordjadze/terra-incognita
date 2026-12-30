@@ -10,7 +10,7 @@ struct U {
 };
 @group(0) @binding(0) var<uniform> u: U;
 
-const NEAR: f32 = -14.0;
+const NEAR: f32 = -10.0;
 const LENS: f32 = 90.0;
 const PAPER: vec3<f32> = vec3<f32>(0.94, 0.93, 0.9);
 const INK: vec3<f32> = vec3<f32>(0.05, 0.05, 0.06);
