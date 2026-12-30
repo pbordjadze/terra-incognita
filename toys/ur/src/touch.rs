@@ -2,7 +2,7 @@
 //! under it) and letting go throws them the way the finger was moving: a flick throws hard, a tap tosses.
 //! On your move, a finger on one of your pieces that may move lifts it, the square it may go to marked; set
 //! it down there (or just tap it) and it goes, anywhere else and it slides back. A touch on the toy's side
-//! takes that side over; a touch on the toy's clay tag (the seated banqueter) makes it play stronger, round
+//! takes that side over; a touch on the toy's clay tag (the seated man at his game) makes it play stronger, round
 //! again after the strongest.
 
 use crate::engine::Strength;

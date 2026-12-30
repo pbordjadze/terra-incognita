@@ -5,7 +5,8 @@
 //! keeps the score with their cylinder seal (`seal.rs`, `carve.rs`, `scene.wgsl`): it is rolled one figure on
 //! along a strip of wet clay at their end for each piece they bear off, seven figures the game; on their
 //! throw it is lifted and turned in the hand and a lamp lights their end. An end the toy plays has its
-//! player there: a clay tag sealed with a seated banqueter, its pits how deeply he plays. The sound is the game played on a lyre of the cemetery and
+//! player there: a clay tag sealed with a seated man at his game, his hand raised on his turn, its pits how
+//! deeply he plays. The sound is the game played on a lyre of the cemetery and
 //! the stones' own knocks (`sound.rs`).
 
 pub mod canvas;

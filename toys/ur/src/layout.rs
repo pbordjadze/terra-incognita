@@ -31,9 +31,10 @@ pub struct Layout {
 
 /// The board's frame, in squares.
 pub const FRAME: f64 = 1.0 / 6.0;
-/// The clay strip's height and the gaps, in squares.
+/// The clay strip's height, in squares.
 const STRIP: f64 = 0.88;
-const GAP: f64 = 0.1;
+/// The dice keep this far (squares) past the strip, clear of its seal held up.
+const SEAL_CLEAR: f64 = 0.28;
 /// The ground for the dice: at least this many points (a few dice's edges), or this many squares.
 const DICE: f64 = 0.85;
 const DICE_POINTS: f64 = 76.0;
@@ -53,10 +54,11 @@ impl Layout {
         let [across, deep] = table.size();
         // the dice are their own size whatever the board's: their ground needs a few of their edges, or
         // (on a large screen) some of a square
-        let end = STRIP + 2.0 * GAP + BOARD_CLEAR;
+        let end = STRIP + SEAL_CLEAR + BOARD_CLEAR;
         let board = 8.0 + 2.0 * FRAME;
         let room = Self::edge_room(across, deep);
-        let by_points = (deep - 2.0 * DICE_POINTS - 2.0 * room) / (board + 2.0 * end);
+        let dice = DICE_POINTS.min(deep * 0.13);
+        let by_points = (deep - 2.0 * dice - 2.0 * room) / (board + 2.0 * end);
         let by_squares = (deep - 2.0 * room) / (board + 2.0 * (end + DICE));
         let s = (across / 5.8).min(by_points).min(by_squares).max(1.0);
         Layout {
@@ -73,7 +75,7 @@ impl Layout {
     /// only a status bar's width to keep.
     fn edge_room(across: f64, deep: f64) -> f64 {
         if deep > across * 2.0 {
-            50.0
+            46.0
         } else {
             (deep * 0.02).clamp(10.0, 24.0)
         }
@@ -130,24 +132,26 @@ impl Layout {
     }
 
     /// Where player `p`'s waiting pieces lie, the `k`th from the bottom: stacked in the notch beside the
-    /// bridge on their own side, by the square they enter on, leaning toward it.
+    /// bridge on their own side, by the square they enter on.
     pub fn waiting(&self, p: usize, k: usize) -> [f64; 2] {
         let own = if p == 0 { 0 } else { 2 };
+        // the notch runs from the small block's frame to the big block's: this stack at its big block end,
+        // shingled toward the middle
         let c = self.cell(4, own);
         [
             c[0] + (k as f64 % 2.0 - 0.5) * self.s * 0.04,
-            c[1] - self.s * 0.08 + k as f64 * self.s * 0.045,
+            self.mid[1] - (FRAME + 0.4) * self.s - k as f64 * self.s * 0.03,
         ]
     }
 
     /// Where player `p`'s borne-off pieces stand, the `k`th from the bottom: a stack in the same notch, by
-    /// the square they leave from.
+    /// the square they leave from, at its small block end.
     pub fn home(&self, p: usize, k: usize) -> [f64; 2] {
         let own = if p == 0 { 0 } else { 2 };
         let c = self.cell(5, own);
         [
             c[0] + (k as f64 % 2.0 - 0.5) * self.s * 0.04,
-            c[1] - self.s * 0.12 + k as f64 * self.s * 0.045,
+            self.mid[1] - (2.0 - FRAME - 0.4) * self.s + k as f64 * self.s * 0.03,
         ]
     }
 
@@ -190,7 +194,7 @@ impl Layout {
     pub fn dice_ground(&self, p: usize) -> [f64; 4] {
         let b = self.band();
         let (lo, hi) = (
-            b[3] + self.s * GAP,
+            b[3] + self.s * SEAL_CLEAR,
             self.board_near() - self.s * BOARD_CLEAR,
         );
         let (lo, hi) = (lo.min(hi - 10.0), hi);

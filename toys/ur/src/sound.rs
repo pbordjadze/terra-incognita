@@ -10,9 +10,11 @@
 //! Which modern mode each Babylonian tuning name is remains a modern reading; this is one of them.
 //!
 //! The game plays it: a piece hopping along its route plucks the string of each square it passes (the route
-//! is laid across the strings, low to high), landing it plucks fuller, on a rosette two strings together
-//! (the texts tune in pairs of strings, "dichords"); a piece knocked off is the two lowest strings struck
-//! hard; one borne off, a high string; a game won, every string swept up.
+//! is laid across the strings, low to high), landing it plucks fuller. The moments that turn a game answer
+//! with a phrase, never the same twice running (`PHRASES`): on a rosette two strings together (the texts
+//! tune in pairs of strings, "dichords") and a turn round them; a piece knocked off, the two lowest strings
+//! struck hard and a run falling to them; one borne off, a phrase climbing higher the fuller the strip; a
+//! game won, every string swept up and the winner's tune.
 //!
 //! The things: four stone dice knocking on dry clay and on each other (a click and a few short ringing
 //! modes, brighter stone on stone), rattling in a closed hand; shell pieces clicking down onto shell. All
@@ -201,6 +203,31 @@ impl Ping {
 }
 
 const PINGS: usize = 40;
+/// Notes of a phrase waiting their moment.
+const NOTES: usize = 32;
+
+/// The phrases the lyre answers the play with, in steps up the strings from where each begins: a few for
+/// each moment, chosen at random so a game's answers vary.
+pub const PHRASES: [&[&[u8]]; 4] = [
+    // a piece borne off: climbing
+    &[
+        &[0, 2, 4],
+        &[0, 1, 2, 4],
+        &[0, 4, 2, 4],
+        &[0, 2, 1, 4],
+        &[0, 3, 2, 4],
+    ],
+    // a piece knocked off: falling to the lowest (read downward from the top)
+    &[&[4, 3, 1, 0], &[5, 4, 2, 0], &[4, 2, 3, 0], &[5, 3, 1, 0]],
+    // a rosette: the dichord, then a turn round its upper string
+    &[&[4, 5, 4], &[4, 3, 4], &[2, 4], &[4, 5, 3, 4]],
+    // a game won: the winner's tune over the sweep
+    &[
+        &[0, 2, 4, 7, 4, 8, 7],
+        &[0, 4, 7, 8, 7, 4, 7],
+        &[0, 3, 4, 7, 5, 7],
+    ],
+];
 
 struct Voice {
     shared: Arc<Mutex<Shared>>,
@@ -224,6 +251,11 @@ struct Voice {
     body: [Svf; 2],
     noise: Noise,
     rate: f32,
+    /// Phrase notes to come: (seconds to go, string, strength, where plucked); strength 0 is a free slot.
+    notes: [(f32, u8, f32, f32); NOTES],
+    /// The last phrase chosen for each moment (so the next differs), and the chooser's state.
+    last: [usize; 4],
+    seed: u32,
 }
 
 impl Voice {
@@ -245,6 +277,9 @@ impl Voice {
             body: [Svf::default(), Svf::default()],
             noise: Noise::new(99),
             rate: 0.0,
+            notes: [(0.0, 0, 0.0, 0.2); NOTES],
+            last: [usize::MAX; 4],
+            seed: 0x5EA1,
         };
         v.retune(48_000.0);
         v
@@ -260,6 +295,62 @@ impl Voice {
         }
     }
 
+    /// A note of a phrase, `delay` seconds from now.
+    fn note(&mut self, delay: f32, string: usize, vel: f32, at: f32) {
+        let s = string.min(8) as u8;
+        if let Some(n) = self.notes.iter_mut().find(|n| n.2 <= 0.0) {
+            *n = (delay, s, vel, at);
+        }
+    }
+
+    /// One of moment `m`'s phrases, not the one it played last.
+    fn choose(&mut self, m: usize) -> &'static [u8] {
+        let all = PHRASES[m];
+        self.seed = self
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
+        let mut k = (self.seed >> 16) as usize % all.len();
+        if k == self.last[m] {
+            k = (k + 1) % all.len();
+        }
+        self.last[m] = k;
+        all[k]
+    }
+
+    /// A phrase from string `root`, a step every `beat` seconds after `delay`, the last note fullest; each
+    /// note's time and strength a little loose, as a hand plays.
+    #[allow(clippy::too_many_arguments)] // a phrase is all of these: where, when, how and by whom
+    fn phrase(
+        &mut self,
+        m: usize,
+        root: usize,
+        down: bool,
+        delay: f32,
+        beat: f32,
+        vel: f32,
+        at: f32,
+    ) {
+        let tune = self.choose(m);
+        let top = tune.iter().copied().max().unwrap_or(0) as usize;
+        let n = tune.len();
+        for (i, &step) in tune.iter().enumerate() {
+            let s = if down {
+                root.saturating_sub(top - step as usize)
+            } else {
+                root + step as usize
+            };
+            let loose = 1.0 + 0.12 * self.noise.white();
+            let v = vel
+                * if i + 1 == n {
+                    1.25
+                } else {
+                    0.85 + 0.1 * self.noise.uniform()
+                };
+            self.note(delay + i as f32 * beat * loose, s, v, at);
+        }
+    }
+
     fn ping(&mut self, hz: f32, amp: f32, tau: f32, pan: f32) {
         let rate = self.rate;
         self.pings[self.next_ping].start(hz, amp, tau, rate, pan);
@@ -268,7 +359,8 @@ impl Voice {
 
     /// A small hard thing struck: a click of noise and its modes.
     fn knock(&mut self, hard: f32, stone: bool, pan: f32) {
-        let v = (hard / 900.0).clamp(0.05, 1.0);
+        // the dice under the lyre: heard, never over it
+        let v = (hard / 900.0).clamp(0.05, 1.0) * 0.6;
         let r = 0.85 + 0.3 * self.noise.uniform();
         self.burst = self.burst.max(v * if stone { 0.5 } else { 0.7 });
         self.burst_tone = if stone { 5200.0 } else { 1300.0 };
@@ -359,12 +451,11 @@ impl Voice {
                 let s = string_of(sq);
                 self.strings[s].pluck_at(0.5, hand(side));
                 if rosette {
-                    // a dichord: the string and the one a fifth over it (or under, at the top)
-                    let pair = if s + 4 < 9 { s + 4 } else { s - 3 };
-                    self.strings[pair].later_at(0.02, 0.45, hand(side));
-                    // and the fourth under, rung after, as the texts tune by fifths and fourths in turn
-                    let fourth = if s >= 3 { s - 3 } else { s + 3 };
-                    self.strings[fourth].later_at(0.22, 0.3, hand(side));
+                    // a dichord: the string and the one a fifth over it (or under, at the top), then a
+                    // turn round the upper one: another throw
+                    let root = s.min(4);
+                    self.strings[root + 4].later_at(0.02, 0.45, hand(side));
+                    self.phrase(2, root, false, 0.2, 0.11, 0.36, hand(side));
                 }
                 self.click(0.8, side_pan(side));
             }
@@ -378,18 +469,15 @@ impl Voice {
                 self.click(0.8, side_pan(side));
             }
             Cue::Capture { side } => {
-                // struck hard and low; the one knocked off hears its own string fall after
+                // struck hard and low, and a run falling to them in the hand of the one knocked off
                 self.strings[0].pluck_at(0.8, 0.4);
                 self.strings[1].later(0.01, 0.6);
-                self.strings[own(side) + 3].later_at(0.16, 0.4, hand(side));
-                self.strings[own(side) + 2].later_at(0.3, 0.32, hand(side));
+                self.phrase(1, own(side) + 3, true, 0.16, 0.1, 0.42, hand(side));
             }
             Cue::Home { count, side } => {
-                // a phrase that climbs as the strip fills: the higher strings for each piece home
-                let top = (2 + count as usize).min(8);
-                self.strings[top].pluck_at(0.5, hand(side));
-                self.strings[top - 2].later_at(0.12, 0.35, hand(side));
-                self.strings[top].later_at(0.3, 0.3, hand(side));
+                // a phrase that climbs higher as the strip fills
+                let root = (count as usize).min(4);
+                self.phrase(0, root, false, 0.0, 0.13, 0.42, hand(side));
                 self.press = 0.6;
             }
             Cue::Turn { side } => self.strings[own(side)].pluck_at(0.2, hand(side)),
@@ -397,11 +485,8 @@ impl Voice {
                 for s in 0..9 {
                     self.strings[s].later_at(s as f32 * 0.07, 0.4, hand(side));
                 }
-                // the winner's cadence, on their own string
-                let o = own(side);
-                self.strings[o].later_at(0.8, 0.5, hand(side));
-                self.strings[o + 3].later_at(0.82, 0.45, hand(side));
-                self.strings[o + 4].later_at(0.84, 0.4, hand(side));
+                // the winner's tune, from their own string
+                self.phrase(3, own(side).min(1), false, 0.85, 0.2, 0.42, hand(side));
             }
             _ => {}
         }
@@ -428,7 +513,22 @@ impl Synth for Voice {
         }
         let dt = 1.0 / rate;
         let ch = channels.max(1);
+        let mut waiting = self.notes.iter().any(|n| n.2 > 0.0);
         for frame in out.chunks_mut(ch) {
+            if waiting {
+                waiting = false;
+                for n in self.notes.iter_mut() {
+                    if n.2 > 0.0 {
+                        n.0 -= dt;
+                        if n.0 <= 0.0 {
+                            self.strings[n.1 as usize].pluck_at(n.2, n.3);
+                            n.2 = 0.0;
+                        } else {
+                            waiting = true;
+                        }
+                    }
+                }
+            }
             // the strings, through the sound box's two low resonances
             let mut lyre = 0.0;
             for s in self.strings.iter_mut() {
@@ -436,7 +536,7 @@ impl Synth for Voice {
             }
             let b0 = self.body[0].tick(lyre, 210.0, 2.0, rate).band;
             let b1 = self.body[1].tick(lyre, 480.0, 2.5, rate).band;
-            let lyre = (lyre * 0.55 + b0 * 0.5 + b1 * 0.3) * 0.5;
+            let lyre = (lyre * 0.55 + b0 * 0.5 + b1 * 0.3) * 0.62;
             // the dice in a closed hand: knocks at random, softly
             if self.rattle > 0.0 {
                 self.rattle -= dt;
@@ -548,5 +648,41 @@ mod tests {
             .count();
         let hz = crossings as f32 * 2.0;
         assert!((hz - LOW).abs() < 40.0, "{hz}");
+    }
+
+    #[test]
+    fn the_lyre_answers_with_a_phrase_that_varies() {
+        let snd = Sound::default();
+        let mut v = Voice::new(snd.0.clone());
+        for m in 0..PHRASES.len() {
+            let mut last = None;
+            for _ in 0..12 {
+                let t = v.choose(m).as_ptr();
+                assert_ne!(
+                    Some(t),
+                    last,
+                    "moment {m} played the same phrase twice running"
+                );
+                last = Some(t);
+            }
+        }
+        // a piece home: the phrase still sounding new notes a third of a second on
+        let mut v = snd.synth();
+        v.prepare(48_000.0);
+        snd.cue(Cue::Home { side: 1, count: 3 });
+        let mut out = vec![0.0f32; 48_000 * 2];
+        v.render(&mut out, 2, 48_000.0);
+        assert!(out.iter().all(|x| x.is_finite() && x.abs() <= 1.0));
+        let peak = |a: usize, b: usize| {
+            out[a * 2..b * 2]
+                .iter()
+                .map(|x| x.abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(peak(0, 2_400) > 0.02);
+        assert!(
+            peak(17_000, 24_000) > 0.6 * peak(9_000, 16_000),
+            "the phrase stopped"
+        );
     }
 }

@@ -173,7 +173,7 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
 }
 
 // where a seal is drawn: lifted off the clay toward the board, as a hand holds it up to turn
-fn seal_lift_off(p: u32) -> f32 { return lifted(p) * side() * 0.38; }
+fn seal_lift_off(p: u32) -> f32 { return lifted(p) * side() * 0.1; }
 
 // the seal at the head of its strip: a cylinder of lapis (player 0) or dark chlorite (player 1), its
 // carving showing as it turns; colour and coverage
@@ -442,7 +442,7 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
     let sx = select(1.0, -1.0, p == 0u);
     let stacks = mid() + vec2<f32>(sx * s, -s);
     let ds = (q - stacks) / vec2<f32>(s * 0.75, s * 1.35);
-    region = max(region, 1.0 - smoothstep(0.7, 1.2, length(ds)));
+    region = max(region, 0.75 * (1.0 - smoothstep(0.7, 1.2, length(ds))));
     let tg = u.v[60u + p];
     let dt = (q - tg.xy) / (u.v[62].xy * 1.25);
     region = max(region, (1.0 - smoothstep(0.8, 1.25, length(dt))) * tg.w);
