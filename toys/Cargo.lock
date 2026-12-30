@@ -1236,6 +1236,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "oware"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "pahoehoe"
 version = "0.1.0"
 dependencies = [
@@ -1747,6 +1759,7 @@ dependencies = [
  "moonbow",
  "murmuration",
  "naneghat",
+ "oware",
  "pahoehoe",
  "pando",
  "paradise",
@@ -1770,6 +1783,7 @@ dependencies = [
  "waterbears",
  "wave",
  "wgpu",
+ "xiangqi",
 ]
 
 [[package]]
@@ -2466,6 +2480,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "xiangqi"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "log",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
 ]
 
 [[package]]
