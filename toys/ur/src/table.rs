@@ -111,6 +111,8 @@ pub struct Seals {
     pub lift: [f64; 2],
     pub lit: [f64; 2],
     pub tag: [f64; 2],
+    /// The toy's player's hand at that end: 0 on his knee, 1 raised over his game (his turn).
+    pub hand: [f64; 2],
     /// The winner's strip, its seven figures done, fired hard and red as a record is (0 wet, 1 fired).
     pub fired: [f64; 2],
 }
@@ -381,6 +383,8 @@ impl Table {
     /// seal is held up and its end stays lit.
     fn seals_on(&mut self, l: &Layout, dt: f64) {
         let k = 1.0 - (-dt * 5.0).exp();
+        // the lamp moves at once to the thrower's end, so the turn reads in a glance
+        let quick = 1.0 - (-dt * 11.0).exp();
         let side = self.turn();
         let over = self.game.over() || matches!(self.phase, Phase::Over { .. });
         let winner = self.game.pos.winner().map(|w| w as usize);
@@ -390,7 +394,13 @@ impl Table {
             let want_lift = if up { 1.0 } else { 0.0 };
             let sl = &mut self.seals;
             sl.lift[p] += (want_lift - sl.lift[p]) * k;
-            sl.lit[p] += (want_lift - sl.lit[p]) * k * 0.8;
+            sl.lit[p] += (want_lift - sl.lit[p]) * quick;
+            let hand = if !self.human[p] && !over && p == side {
+                1.0
+            } else {
+                0.0
+            };
+            sl.hand[p] += (hand - sl.hand[p]) * quick;
             let fire = if over && winner == Some(p) && sl.roll[p] > pitch * 6.9 {
                 1.0
             } else {
@@ -419,6 +429,7 @@ impl Table {
                 &mut sl.lift[p],
                 &mut sl.lit[p],
                 &mut sl.tag[p],
+                &mut sl.hand[p],
             ] {
                 if !x.is_finite() {
                     *x = 0.0;
@@ -484,8 +495,9 @@ impl Table {
     ) {
         let k = ((t - since) / CARRY).clamp(0.0, 1.0);
         let e = k * k * (3.0 - 2.0 * k);
-        // handed round the board's side, never over its squares: a curve out past the board's edge
-        let out = l.across * 1.3;
+        // handed round the board's side, never over its squares or the toy's tags: a curve out past the
+        // board's edge on the side away from them
+        let out = l.round_side();
         for i in 0..4 {
             let d = &mut self.dice.d[i];
             // a cubic whose middle two points lie out past the board's side, level with each end

@@ -181,6 +181,7 @@ impl Ur {
         }
         let h = l.token_half();
         r[62] = [f(h[0]), f(h[1]), f(l.pitch()), 0.0];
+        r[63] = [f(sl.hand[0]), f(sl.hand[1]), 0.0, 0.0];
         r
     }
 

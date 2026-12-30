@@ -140,13 +140,17 @@ fn frieze(p: u32, q: vec2<f32>) -> vec4<f32> {
   let relief = s * 0.11;
   // pressed only where the seal has rolled (lifted, it turns in the hand and presses nothing)
   let pressed = smoothstep(x0 - 1.0, x0 + 1.0, l.x) * (1.0 - smoothstep(seal_cx(p) - 1.0, seal_cx(p) + 1.0, l.x));
-  if (pressed > 0.0) {
+  // ahead of the seal, the last game's impression smoothed over with a wet hand, faint, so the strip reads
+  // as a sealing before a figure is rolled
+  let ghost = 0.14 * (1.0 - pressed) * smoothstep(x0 - 1.0, x0 + 1.0, l.x) * smoothstep(0.2, 0.6, noise2(l * 0.045 + f32(p) * 9.0));
+  let deep_k = max(pressed, ghost);
+  if (deep_k > 0.0) {
     // rolled: the clay pushed up into every cut of the seal
     let a = (l.x - x0) / circ();
     let du = 1.0 / SEAL_PX.x; let dv = 1.0 / SEAL_PX.y;
     h = seal_depth(p, a, along) * pressed;
-    hx = (seal_depth(p, a + du, along) - seal_depth(p, a - du, along)) * relief * pressed / (2.0 * circ() * du);
-    hy = (seal_depth(p, a, along + dv) - seal_depth(p, a, along - dv)) * relief * pressed / (2.0 * (b.w - b.y) * dv);
+    hx = (seal_depth(p, a + du, along) - seal_depth(p, a - du, along)) * relief * deep_k / (2.0 * circ() * du);
+    hy = (seal_depth(p, a, along + dv) - seal_depth(p, a, along - dv)) * relief * deep_k / (2.0 * (b.w - b.y) * dv);
   }
   // the rounded edge of the slab
   let edge = clamp(inset / (s * 0.18), 0.0, 1.0);
@@ -341,14 +345,18 @@ fn marks(q: vec2<f32>) -> vec4<f32> {
   return vec4<f32>(vec3<f32>(0.5, 0.14, 0.07), a * 0.9);
 }
 
-// ---- the toy's player at an end it plays: a clay tag sealed with a seated banqueter raising his cup, and
-// under him one, two or three drill pits, how deeply he plays; upright for that end's player
+// ---- the toy's player at an end it plays: a clay tag sealed with a seated man at his game, his hand raised
+// with a piece on his turn, and under him one, two or three drill pits, how deeply he plays; upright for
+// that end's player
 const FIG_X: f32 = 520.0;
-const FIG_Y: f32 = 320.0;
+const FIG_Y: array<f32, 2> = array<f32, 2>(320.0, 608.0);
 const FIG_PX: vec2<f32> = vec2<f32>(192.0, 288.0);
-fn figure_depth(t: vec2<f32>) -> f32 {
+// his two poses, waiting and his hand up, blended by how far his hand has come
+fn figure_depth(t: vec2<f32>, hand: f32) -> f32 {
   if (t.x < 0.0 || t.y < 0.0 || t.x > 1.0 || t.y > 1.0) { return 0.0; }
-  return textureSampleLevel(atlas, samp, (vec2<f32>(FIG_X, FIG_Y) + t * FIG_PX) / ATLAS, 0.0).r;
+  let a = textureSampleLevel(atlas, samp, (vec2<f32>(FIG_X, FIG_Y[0]) + t * FIG_PX) / ATLAS, 0.0).r;
+  let b = textureSampleLevel(atlas, samp, (vec2<f32>(FIG_X, FIG_Y[1]) + t * FIG_PX) / ATLAS, 0.0).r;
+  return mix(a, b, smoothstep(0.2, 0.8, hand));
 }
 fn token(k: u32, q: vec2<f32>) -> vec4<f32> {
   let t = u.v[60u + k];
@@ -366,8 +374,9 @@ fn token(k: u32, q: vec2<f32>) -> vec4<f32> {
   let fw = (fy1 - fy0) * FIG_PX.x / FIG_PX.y;
   let tc = vec2<f32>(d.x / fw + 0.5, (fy1 - d.y) / (fy1 - fy0));
   let e = 1.5 / FIG_PX.x;
-  let gx = (figure_depth(tc + vec2(e, 0.0)) - figure_depth(tc - vec2(e, 0.0))) * 2.2;
-  let gy = (figure_depth(tc + vec2(0.0, e)) - figure_depth(tc - vec2(0.0, e))) * 2.2;
+  let hand = u.v[63][k];
+  let gx = (figure_depth(tc + vec2(e, 0.0), hand) - figure_depth(tc - vec2(e, 0.0), hand)) * 2.2;
+  let gy = (figure_depth(tc + vec2(0.0, e), hand) - figure_depth(tc - vec2(0.0, e), hand)) * 2.2;
   var g = vec2<f32>(gx, -gy);
   // the pits pressed below him, one for each step of strength
   let lvl = i32(t.z + 0.5);
@@ -385,7 +394,7 @@ fn token(k: u32, q: vec2<f32>) -> vec4<f32> {
   var out_d = vec2<f32>(sign(d.x), 0.0);
   if (hs.y - abs(d.y) < hs.x - abs(d.x)) { out_d = vec2<f32>(0.0, sign(d.y)); }
   n = normalize(n + vec3<f32>(own_dir(k, out_d) * (1.0 - edge) * 0.9, 0.0));
-  let fig = figure_depth(tc);
+  let fig = figure_depth(tc, hand);
   let albedo = vec3<f32>(0.62, 0.48, 0.34) * (1.0 - 0.35 * pit) * (1.0 - 0.12 * fig) * (0.94 + 0.08 * noise2(d * 0.7));
   return vec4<f32>(lit(albedo, n, 0.05, 10.0), smoothstep(0.0, 1.0, inset * ppp()) * t.w);
 }
@@ -420,19 +429,29 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
   // pieces, the lifted ones last (their order is set on the CPU: lowest first)
   for (var k = 0u; k < PIECES; k = k + 1u) { c = over(c, piece_shade(k, q)); }
   for (var d = 0u; d < 4u; d = d + 1u) { c = over(c, die(d, q)); }
-  // a lamp over the end of the player to throw: their end warm and bright, a pool of its light on their
-  // seal and dice; the other's end in the dusk
-  var light_k = 0.0;
+  // a lamp over the player whose turn it is: their end (strip, seal and dice), their stacks in the notch
+  // and the toy's player for them, warm and bright; the other player's in the dusk
+  var bright = 1.0;
   var warm = 0.0;
+  var cool = 0.0;
+  let s = side();
   for (var p = 0u; p < 2u; p = p + 1u) {
     let o = own(p, q);
-    let end = 1.0 - smoothstep(0.04, 0.5, o.y / deep());
-    let pool = exp(-dot(o - vec2<f32>(across() * 0.5, deep() * 0.1), o - vec2<f32>(across() * 0.5, deep() * 0.1))
-      / sq(across() * 0.55));
+    var region = 1.0 - smoothstep(0.12, 0.34, o.y / deep());
+    // the stacks: the notch on their own side of the bridge (cells 4 and 5 of their own row)
+    let sx = select(1.0, -1.0, p == 0u);
+    let stacks = mid() + vec2<f32>(sx * s, -s);
+    let ds = (q - stacks) / vec2<f32>(s * 0.75, s * 1.35);
+    region = max(region, 1.0 - smoothstep(0.7, 1.2, length(ds)));
+    let tg = u.v[60u + p];
+    let dt = (q - tg.xy) / (u.v[62].xy * 1.25);
+    region = max(region, (1.0 - smoothstep(0.8, 1.25, length(dt))) * tg.w);
     let on = lamp(p);
-    light_k = light_k + end * (on * 0.30 - (1.0 - on) * 0.22) + on * pool * 0.22;
-    warm = warm + on * (0.6 * end + pool);
+    bright = bright * mix(1.0, mix(0.56, 1.14, on), region);
+    warm = warm + region * on;
+    cool = cool + region * (1.0 - on);
   }
-  c = c * (0.86 + light_k) * mix(vec3<f32>(1.0), vec3<f32>(1.07, 1.0, 0.86), clamp(warm, 0.0, 1.0));
+  c = c * bright * mix(vec3<f32>(1.0), vec3<f32>(1.07, 1.0, 0.84), clamp(warm, 0.0, 1.0))
+    * mix(vec3<f32>(1.0), vec3<f32>(0.9, 0.95, 1.08), clamp(cool, 0.0, 1.0));
   return vec4<f32>(c, 1.0);
 }

@@ -1,5 +1,5 @@
 //! The picture's one pass on the GPU (`scene.wgsl`): the uniforms that place everything, and one texture
-//! holding the board's inlay, the two seals' carved maps and the banqueter's, made at launch from `inlay.rs` and `seal.rs`.
+//! holding the board's inlay, the two seals' carved maps and the toy's player's in two poses, made at launch from `inlay.rs` and `seal.rs`.
 //! Its pipeline is made off the frame (`toy_kit::later`), as the kit's backdrop's is.
 
 use crate::{inlay, seal};
@@ -9,8 +9,8 @@ use toy_kit::Gpu;
 /// The atlas: the board on top, the two seals' maps under it.
 pub const ATLAS: [u32; 2] = [800, 896];
 const SEAL_Y: [u32; 2] = [320, 608];
-/// The banqueter's sealing, beside the first seal (scene.wgsl's FIG_X, FIG_Y).
-const FIG: [u32; 2] = [520, 320];
+/// The toy's player's sealing, beside the seals: waiting, and his hand up (scene.wgsl's FIG_X, FIG_Y).
+const FIG: [[u32; 2]; 2] = [[520, 320], [520, 608]];
 /// Uniform rows (vec4 each), as scene.wgsl reads them.
 pub const ROWS: usize = 64;
 
@@ -42,12 +42,14 @@ pub fn atlas_texels() -> Vec<u8> {
             }
         }
     }
-    let fig = seal::banqueter();
-    for y in 0..seal::FIGURE[1] {
-        for x in 0..seal::FIGURE[0] {
-            let i = ((FIG[1] as usize + y) * w + FIG[0] as usize + x) * 4;
-            let d = (fig.at(x, y) * 255.0).clamp(0.0, 255.0) as u8;
-            out[i..i + 4].copy_from_slice(&[d, d, d, 255]);
+    for (k, at) in FIG.iter().enumerate() {
+        let fig = seal::player(k == 1);
+        for y in 0..seal::FIGURE[1] {
+            for x in 0..seal::FIGURE[0] {
+                let i = ((at[1] as usize + y) * w + at[0] as usize + x) * 4;
+                let d = (fig.at(x, y) * 255.0).clamp(0.0, 255.0) as u8;
+                out[i..i + 4].copy_from_slice(&[d, d, d, 255]);
+            }
         }
     }
     out
