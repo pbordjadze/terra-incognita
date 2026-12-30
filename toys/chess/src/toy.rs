@@ -101,7 +101,12 @@ impl Toy for Chess {
             t.wins[0],
             t.wins[1],
             u8::from(t.alone),
-            t.game.line()
+            // the toy playing itself starts its game again when given back, so it keeps no moves
+            if t.alone {
+                String::new()
+            } else {
+                t.game.line()
+            }
         ))
     }
 
