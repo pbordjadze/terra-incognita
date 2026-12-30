@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(instruments());
     all
 }
 
@@ -693,6 +694,52 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Instruments, played where they are played (Dec 29): a gamelan, taiko, a steelpan, the bells of Zeng.
+fn instruments() -> Vec<Door> {
+    vec![
+        Door {
+            id: "gamelan",
+            name: "The Gamelan",
+            place: "Yogyakarta, Java",
+            line: "The gong comes round, and every stroke is yours.",
+            at: [gamelan::PLACE.0, gamelan::PLACE.1],
+            tint: [0.84, 0.58, 0.26],
+            degree: 1,
+            open: rooms::open::<gamelan::Gamelan>,
+        },
+        Door {
+            id: "taiko",
+            name: "Taiko",
+            place: "Ogi, Sado Island, Japan",
+            line: "The big drum calls a bar. Answer it.",
+            at: [taiko::PLACE.0, taiko::PLACE.1],
+            tint: [0.90, 0.32, 0.24],
+            degree: 3,
+            open: rooms::open::<taiko::Taiko>,
+        },
+        Door {
+            id: "steelpan",
+            name: "Steelpan",
+            place: "Laventille, Port of Spain",
+            line: "An oil drum, hammered until it sings.",
+            at: [steelpan::PLACE.0, steelpan::PLACE.1],
+            tint: [0.98, 0.82, 0.30],
+            degree: 5,
+            open: rooms::open::<steelpan::Steelpan>,
+        },
+        Door {
+            id: "bianzhong",
+            name: "Bianzhong",
+            place: "Wuhan, Hubei, China",
+            line: "Bronze bells that each ring two notes.",
+            at: [bianzhong::PLACE.0, bianzhong::PLACE.1],
+            tint: [0.40, 0.74, 0.60],
+            degree: 7,
+            open: rooms::open::<bianzhong::Bianzhong>,
         },
     ]
 }
