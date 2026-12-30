@@ -139,6 +139,11 @@ impl Mintea {
         } else {
             0.0
         });
+        e.waiting.set(if matches!(self.tea.phase, Phase::Wait(_)) {
+            1.0
+        } else {
+            0.0
+        });
         e.drops.set((p.thrown % 100_000) as f32);
     }
 

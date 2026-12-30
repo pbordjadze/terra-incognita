@@ -5,7 +5,8 @@
 //! stream patter; drops that miss ring the brass tray. A glass served is answered on the guembri,
 //! plucked low with the rattle of its sersara's rings, a phrase as long as its head is good, and the
 //! krakebs clack as it is set at its place. While the host pours his own, the guembri keeps a slow
-//! ground. Its tuning is drawn, not measured (the sources give none).
+//! ground. While a glass waits, the hot pot's lid ticks now and then as the steam lifts it. Its tuning
+//! is drawn, not measured (the sources give none).
 
 use std::sync::Arc;
 use toy_kit::voice::{pan, put, rest, settled, soft, Ear, Glide, Noise, OnePole, Strike, Svf};
@@ -23,8 +24,9 @@ pub struct Ears {
     pub air: Ear,
     /// foam being made (ml/s)
     pub foaming: Ear,
-    /// 1 while the host pours his own (the guembri's ground)
+    /// 1 while the host pours his own (the guembri's ground); 1 while a glass waits (the pot's lid)
     pub host: Ear,
+    pub waiting: Ear,
     /// counters: drops thrown, glasses served (and the last one's goodness, 0..1), glasses kept,
     /// a pot taken by a player, a stream started
     pub drops: Ear,
@@ -111,6 +113,10 @@ pub struct Sound {
     note: [usize; 8],
     ground_clock: f32,
     ground_step: u32,
+    /// the lid: seconds to its next tick (and the drop back after it), its tap and colour
+    lid_due: [f32; 2],
+    lid: Strike,
+    lid_f: Svf,
     seen: [f32; 5],
     lv: [Glide; 6],
     out_hp: OnePole,
@@ -153,6 +159,9 @@ impl Sound {
             note: [0; 8],
             ground_clock: 0.0,
             ground_step: 0,
+            lid_due: [0.8, f32::INFINITY],
+            lid: Strike::default(),
+            lid_f: Svf::default(),
             seen,
             lv: [Glide::default(); 6],
             out_hp: OnePole::default(),
@@ -250,6 +259,34 @@ impl Sound {
 }
 
 impl Sound {
+    /// The pot's lid while a glass waits: lifted by the steam and dropped back, a light tick-tick of
+    /// metal now and then.
+    fn lid(&mut self, sr: f32, on: bool) -> f32 {
+        if !on {
+            self.lid_due = [0.8, f32::INFINITY];
+        } else {
+            for k in 0..2 {
+                self.lid_due[k] -= 1.0 / sr;
+                if self.lid_due[k] <= 0.0 {
+                    self.lid.start(0.0002, if k == 0 { 0.03 } else { 0.05 });
+                    if k == 0 {
+                        self.lid_due = [
+                            1.3 + 1.1 * self.noise.uniform(),
+                            0.07 + 0.04 * self.noise.uniform(),
+                        ];
+                    } else {
+                        self.lid_due[1] = f32::INFINITY;
+                    }
+                }
+            }
+        }
+        if !self.lid.sounding() {
+            return 0.0;
+        }
+        let env = self.lid.tick(sr);
+        self.lid_f.tick(self.noise.white(), 5200.0, 0.12, sr).band * env
+    }
+
     /// Bubbles: chirps, more the more air is drawn down.
     fn fizz(&mut self, foaming: f32, sr: f32) -> f32 {
         if foaming > 0.05 && self.noise.uniform() < foaming * 0.0009 {
@@ -320,6 +357,7 @@ impl Synth for Sound {
             e.foaming.get().clamp(0.0, 40.0),
         ];
         let host = e.host.get() > 0.5;
+        let waiting = e.waiting.get() > 0.5;
         let g = Glide::rate(0.04, sr);
         for frame in out.chunks_mut(channels) {
             for (k, t) in targets.iter().enumerate() {
@@ -353,7 +391,7 @@ impl Synth for Sound {
             let wash = splash * 0.05;
             let fizz = self.fizz(foaming, sr);
             let ring = self.rings(sr);
-            let clack = self.clacks(sr);
+            let clack = self.clacks(sr) + self.lid(sr, waiting) * 0.5;
             // the guembri: the string, the sersara's rings rattling while it is loud, the body's knock
             let s = self.string.tick();
             let buzz_gate = (s.abs() - 0.04).max(0.0) * 6.0;
@@ -396,5 +434,19 @@ mod tests {
         s.render(&mut out, 2, 44_100.0);
         s.render(&mut out, 1, 192_000.0);
         assert!(out.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+    }
+
+    #[test]
+    fn a_waiting_glass_is_not_silent() {
+        let ears = Arc::new(Ears::default());
+        ears.air.set(9.0);
+        let mut s = Sound::new(ears.clone());
+        let mut out = vec![0.0f32; 2 * 48_000 * 3];
+        s.render(&mut out, 2, 48_000.0);
+        let quiet = out.iter().fold(0.0f32, |a, v| a.max(v.abs()));
+        ears.waiting.set(1.0);
+        s.render(&mut out, 2, 48_000.0);
+        let lid = out.iter().fold(0.0f32, |a, v| a.max(v.abs()));
+        assert!(lid > quiet + 0.01 && lid < 0.5, "{quiet} {lid}");
     }
 }
