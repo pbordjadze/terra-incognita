@@ -16,6 +16,7 @@
 //! colour is made through a fine mosaic of red, green and blue filters (`camera.wgsl`). The sound is the
 //! period's optical track (`sound.rs`).
 
+pub mod board;
 pub mod cels;
 pub mod crowd;
 pub mod game;
@@ -64,11 +65,9 @@ pub struct Silbo {
     sound: sound::Sound,
     painter: Painter,
     sheet: Layer,
-    board: Layer,
-    land: Backdrop,
+    board: board::Board,
     camera: Backdrop,
     hour: f32,
-    painted: Option<f32>,
     drawn: Option<i64>,
     drawing: i64,
     /// the last turn and phase seen (for what to strike), and how many goats rang at dusk
@@ -193,18 +192,15 @@ impl Silbo {
         s.wind.set(if self.on[2] { 0.1 } else { 0.45 });
     }
 
-    fn paint_board(&mut self, ctx: &mut Ctx) {
+    /// The board on toward the hour, a strip a frame (`board.rs`); true when a new one is laid in.
+    fn paint_board(&mut self, ctx: &mut Ctx) -> bool {
         let params = BackdropParams {
             time: 0.0,
             scale: 1.0,
             center: [0.0, 0.0],
             p: [self.hour, self.ppp as f32, 3.7, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
-        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
-        self.land
-            .render(&ctx.gpu, &mut enc, &self.board.view, self.size, &params);
-        ctx.gpu.queue.submit([enc.finish()]);
-        self.painted = Some(self.hour);
+        self.board.paint(&ctx.gpu, self.hour, &params)
     }
 
     fn draw_sheet(&mut self, ctx: &mut Ctx) {
@@ -220,7 +216,7 @@ impl Silbo {
         view::cels(&mut self.painter, &frame);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.sheet.clear(&mut enc);
-        self.board.composite(&mut enc, &self.sheet.view);
+        self.board.front.composite(&mut enc, &self.sheet.view);
         self.painter
             .render(&ctx.gpu, &mut enc, &self.sheet.view, self.sheet.size, None);
         ctx.gpu.queue.submit([enc.finish()]);
@@ -236,9 +232,8 @@ impl Toy for Silbo {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let sheet = Layer::new(&ctx.gpu, size);
-        let board = Layer::new(&ctx.gpu, size);
+        let board = board::Board::new(&ctx.gpu, size, LAND);
         let camera = Backdrop::textured(&ctx.gpu, "silbo camera", CAMERA, &sheet.view);
-        let land = Backdrop::new(&ctx.gpu, "silbo land", LAND);
         let mut play = Play::new(play::SEED);
         // it opens with the shepherd already whistling across
         play.game.clock = game::SHEP_AT + 0.35;
@@ -253,10 +248,8 @@ impl Toy for Silbo {
             painter: Painter::new(&ctx.gpu),
             sheet,
             board,
-            land,
             camera,
             hour: 0.0,
-            painted: None,
             drawn: None,
             drawing: 0,
             seen: None,
@@ -269,16 +262,15 @@ impl Toy for Silbo {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.camera.ready() && self.land.ready()
+        self.camera.ready() && self.board.ready()
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
         self.size = [ctx.width.max(1), ctx.height.max(1)];
         self.ppp = ctx.ppp;
         self.sheet = Layer::new(&ctx.gpu, self.size);
-        self.board = Layer::new(&ctx.gpu, self.size);
+        self.board = board::Board::new(&ctx.gpu, self.size, LAND);
         self.camera = Backdrop::textured(&ctx.gpu, "silbo camera", CAMERA, &self.sheet.view);
-        self.painted = None;
         self.drawn = None;
     }
 
@@ -346,11 +338,14 @@ impl Toy for Silbo {
         self.hour += (target - self.hour).clamp(-k.max(0.0), k.max(0.0));
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         self.drawing = (t * rate).floor() as i64;
+        // (a strip each update, not each draw, so the board is the same however often it is drawn)
+        if self.paint_board(ctx) {
+            self.drawn = None;
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if self.painted.is_none_or(|h| (h - self.hour).abs() > 0.004) {
-            self.paint_board(ctx);
+        if self.board.painted.is_none() && self.paint_board(ctx) {
             self.drawn = None;
         }
         if self.drawn != Some(self.drawing) {

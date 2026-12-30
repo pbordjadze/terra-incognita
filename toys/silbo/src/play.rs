@@ -81,6 +81,12 @@ pub struct Play {
     /// a room just joined: take the keeper's game when it comes
     adopt: bool,
     last: Option<(u32, Phase)>,
+    /// how far the sound of this turn's whistle has gone (samples of its line), on into the answer, so its
+    /// line fades behind it to the end (`scene::line`)
+    pub head: f32,
+    /// how far the whole line has been carried on since it was over (samples), and where the sound was then
+    pub carry: f32,
+    over_head: Option<f32>,
     pub t: f64,
 }
 
@@ -115,6 +121,9 @@ impl Play {
             points_sent: -10.0,
             adopt: false,
             last: None,
+            head: 0.0,
+            carry: 0.0,
+            over_head: None,
             t: 0.0,
         }
     }
@@ -161,6 +170,17 @@ impl Play {
         let i = ((self.t - t0 - ACROSS).max(0.0) * RATE as f64) as usize;
         let i = if g.phase == Phase::Listen { i } else { MAX };
         Some((&self.heard, i.min(MAX)))
+    }
+
+    /// Whether this turn's whistle, mine or the one across, is over: begun, and nothing more of it to come.
+    fn whistle_over(&self) -> bool {
+        if self.game.who == self.me {
+            return self.mine_done;
+        }
+        self.hearing().is_some_and(|(tr, i)| {
+            let i = i.min(tr.len());
+            tr[..i].iter().any(|v| *v >= 0.0) && !tr[i..].iter().any(|v| *v >= 0.0)
+        })
     }
 
     /// Whether a whistle from across is sounding now: begun, and with more of it still to come.
@@ -280,6 +300,23 @@ impl Play {
         self.whistle(line);
         self.shepherd_hears();
         self.say(line);
+        let span = (self.span() * f64::from(RATE)).max(1.0) as f32;
+        self.head = match self.flight() {
+            Some(fl) => fl.v * span,
+            None if self.game.phase == Phase::Reveal => {
+                self.head + dt.clamp(0.0, 0.5) as f32 * RATE
+            }
+            None => 0.0,
+        };
+        // once nothing more of it is to come, the whole line goes on across from where it is, at the
+        // sound's pace, to fade at the ear (`scene::line`)
+        if self.whistle_over() {
+            let at = *self.over_head.get_or_insert(self.head);
+            self.carry = (self.head - at).max(0.0);
+        } else {
+            self.over_head = None;
+            self.carry = 0.0;
+        }
         ev
     }
 

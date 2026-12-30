@@ -121,7 +121,7 @@ impl Pipe {
             self.hz.v = target;
             target
         } else {
-            self.hz.to(target, Glide::rate(0.045, sr))
+            self.hz.to(target, Glide::rate(0.07, sr))
         };
         let a = self.amp.to(
             if on {

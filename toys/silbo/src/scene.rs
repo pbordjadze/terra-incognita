@@ -21,6 +21,8 @@ pub struct Card {
     /// faded (another was the answer), 0..1
     pub fade: f32,
     pub alpha: f32,
+    /// its words' ink, 0..1 (a turn's words go and the next's come on paper that stays)
+    pub ink: f32,
 }
 
 pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
@@ -93,9 +95,22 @@ pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
             pm([paper[0], paper[1], paper[2], c.alpha]),
         );
     }
+    lettered(p, &c, word, gloss, y);
+}
+
+/// A card's word and, smaller, its English, in ink as strong as the card's `ink`.
+fn lettered(p: &mut Painter, c: &Card, word: &str, gloss: &str, y: f32) {
+    if c.ink <= 0.01 {
+        return;
+    }
     let fit = |s: &str, size: f32, room: f32| size.min(room / (letters::width(s, 1.0)).max(0.01));
     let size = fit(word, c.h * 0.26, c.w * 0.8);
-    let ink = [INK[0], INK[1], INK[2], c.alpha * (1.0 - 0.45 * c.fade)];
+    let ink = [
+        INK[0],
+        INK[1],
+        INK[2],
+        c.alpha * c.ink * (1.0 - 0.45 * c.fade),
+    ];
     letters::centred(
         p,
         word,
@@ -108,7 +123,12 @@ pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
         },
     );
     let gs = fit(gloss, c.h * 0.12, c.w * 0.66);
-    let soft = [0.45, 0.3, 0.22, c.alpha * 0.9 * (1.0 - 0.45 * c.fade)];
+    let soft = [
+        0.45,
+        0.3,
+        0.22,
+        c.alpha * c.ink * 0.9 * (1.0 - 0.45 * c.fade),
+    ];
     letters::centred(
         p,
         gloss,
@@ -122,21 +142,21 @@ pub fn card(p: &mut Painter, c: Card, word: &str, gloss: &str, ppp: f32) {
     );
 }
 
-/// The way a whistle flies: from the whistler's fingers `a` up into the air over the barranco, across it
-/// at the height `sky`, and down to the listener's ear `b` (all px). The word's pitch rides on it, `amp` px
-/// from low to high, full over the ravine and smaller where it leaves the fingers and comes to the ear.
+/// The way a whistle flies: from the whistler's fingers `a` across the barranco to the listener's ear `b`
+/// (all px), bowed `lift` px above the straight way between them, as a thing thrown from one side to the
+/// other is. The word's pitch rides on it, `amp` px from low to high, full over the ravine and smaller where
+/// it leaves the fingers and comes to the ear.
 #[derive(Clone, Copy, Debug)]
 pub struct Path {
     pub a: [f32; 2],
     pub b: [f32; 2],
-    pub sky: f32,
+    pub lift: f32,
     pub amp: f32,
 }
 
-/// How far from the ground it is at `v` (0 at a person, 1 over the ravine): a quick climb, a long
-/// crossing, a quick fall.
+/// How far into the crossing it is at `v` (0 at a person, 1 over the ravine): the pitch's swing grows as
+/// the sound leaves the fingers and shrinks as it comes to the ear.
 fn aloft(v: f32) -> f32 {
-    // a thrown thing's curve: straight up off the hand, levelling as it goes over
     let e = |x: f32| (x.clamp(0.0, 1.0) * std::f32::consts::FRAC_PI_2).sin();
     e(v / 0.2) * e((1.0 - v) / 0.2)
 }
@@ -178,14 +198,12 @@ impl Path {
         }
     }
 
-    /// The way itself, `v` 0..1 from the fingers to the ear.
+    /// The way itself, `v` 0..1 from the fingers to the ear: across all the way, never straight up.
     pub fn base(&self, v: f32) -> [f32; 2] {
         let v = v.clamp(0.0, 1.0);
         let x = self.a[0] + (self.b[0] - self.a[0]) * v;
-        let ground = self.a[1] + (self.b[1] - self.a[1]) * v;
-        // over the ravine it bows a little, highest in the middle
-        let sky = self.sky - 0.04 * self.amp * (std::f32::consts::PI * v).sin();
-        [x, ground + (sky - ground) * aloft(v)]
+        let y = self.a[1] + (self.b[1] - self.a[1]) * v;
+        [x, y - self.lift * (std::f32::consts::PI * v).sin()]
     }
     /// A pitch (0 low, 1 high) at `v` along the word.
     pub fn at(&self, v: f32, pitch: f32) -> [f32; 2] {
@@ -198,32 +216,47 @@ impl Path {
     }
 }
 
-/// A whistle's line in the air: `track` up to sample `upto`, stretched over `span` samples of the path.
+/// How much of a whistle is left at `v` of the way: whole over the ravine, fading as it comes to the ear.
+pub fn arriving(v: f32) -> f32 {
+    ((1.0 - v) / 0.14).clamp(0.0, 1.0)
+}
+
+/// A whistle's line in the air: `track` up to sample `upto`, stretched over `span` samples of the path and
+/// carried `on` samples further along it once it is over (`Play::carry`).
+#[allow(clippy::too_many_arguments)] // the line's own few numbers; a struct for one call each would hide them
 pub fn line(
     p: &mut Painter,
     path: &Path,
     (track, upto): (&[f32], usize),
     span: f32,
+    on: f32,
     col: [f32; 3],
     width: f32,
     alpha: f32,
 ) {
     let n = upto.min(track.len());
-    let pt = |i: usize| path.at(along(i as f32 / span.max(1.0)), track[i]);
-    let ink = pm([INK[0], INK[1], INK[2], alpha * 0.9]);
-    let paint = pm([col[0], col[1], col[2], alpha]);
+    let v = |i: usize| along((i as f32 + on) / span.max(1.0));
+    let pt = |i: usize| path.at(v(i), track[i]);
     for pass in 0..2 {
-        let (r, c) = if pass == 0 {
-            (width + 1.3, ink)
-        } else {
-            (width, paint)
+        let r = if pass == 0 { width + 1.3 } else { width };
+        let c = |a: f32| {
+            if pass == 0 {
+                pm([INK[0], INK[1], INK[2], a * 0.9])
+            } else {
+                pm([col[0], col[1], col[2], a])
+            }
         };
         let mut i = 0;
         while i + 1 < n {
-            if track[i] > SILENT * 0.5 && track[i + 1] > SILENT * 0.5 {
-                p.line(pt(i), pt(i + 1), r, 0.8, c);
-            } else if track[i] > SILENT * 0.5 && (i == 0 || track[i - 1] <= SILENT * 0.5) {
-                p.disc(pt(i), r, 0.8, c);
+            let k = arriving(v(i));
+            let a = alpha * k;
+            if k > 0.004 && track[i] > SILENT * 0.5 && track[i + 1] > SILENT * 0.5 {
+                p.line(pt(i), pt(i + 1), r * (0.5 + 0.5 * k), 0.8, c(a));
+            } else if k > 0.004
+                && track[i] > SILENT * 0.5
+                && (i == 0 || track[i - 1] <= SILENT * 0.5)
+            {
+                p.disc(pt(i), r, 0.8, c(a));
             }
             i += 1;
         }

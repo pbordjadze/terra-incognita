@@ -53,12 +53,12 @@ impl Lay {
         let (feet, tall) = self.me();
         [feet[0] + 0.07 * tall, feet[1] - 0.9 * tall]
     }
-    /// The way a whistle flies from the fingers at `a` to the ear at `b` (px): up over the barranco.
+    /// The way a whistle flies from the fingers at `a` to the ear at `b` (px): across the barranco.
     pub fn path(&self, a: [f32; 2], b: [f32; 2]) -> Path {
         Path {
             a,
             b,
-            sky: 0.31 * self.h,
+            lift: 0.13 * self.h,
             amp: 0.15 * self.h,
         }
     }
@@ -270,15 +270,10 @@ fn sky(p: &mut Painter, f: &Frame) {
         let ear = lay.my_ear();
         (lay.path(x.mouth(&lay, f.t), ear), ear, lay.me().1, 1.0)
     };
-    // the word's line as the book has it, in the rough's blue pencil: for the whistler, and for everyone
-    // once it's told
-    let told = g.phase == Phase::Reveal;
-    if (g.who == me && g.phase == Phase::Listen) || told {
-        let a = if told {
-            (g.clock as f32 / 0.5).clamp(0.0, 1.0)
-        } else {
-            1.0
-        };
+    // the word's line as the book has it, in the rough's blue pencil, for the whistler to follow; it goes
+    // once the whistle is over and on its way, so nothing is left drawn in the air
+    if g.who == me && g.phase == Phase::Listen {
+        let a = 1.0 - (f.play.carry / (0.4 * RATE)).clamp(0.0, 1.0);
         scene::guide(p, &path, &f.play.book, span, ppp, a);
     }
     if g.who == me {
@@ -286,19 +281,22 @@ fn sky(p: &mut Painter, f: &Frame) {
     } else {
         theirs(p, f, &path, span);
     }
+    let a = if f.spoken { 0.25 } else { 1.0 };
+    let col = colour(g.who, me);
+    // the sound leaving the fingers, carried on across with the rest of the line once it is over
+    let head = f.play.head;
+    let on = f.play.carry;
+    if head > 0.0 {
+        let shift = (1.0 - 2.0 * scene::CLIMB) * on / span.max(1.0);
+        let to = scene::along((head - on).max(0.0) / span.max(1.0)).min(scene::CLIMB) + shift;
+        let k = scene::arriving(to.min(1.0));
+        if k > 0.0 {
+            path.stretch(p, (shift, to.min(1.0)), 3.0 * ppp, col, a * k);
+        }
+    }
     // the front flying on to the ear, and landing there
     if let Some(fl) = f.play.flight() {
-        let a = if f.spoken { 0.25 } else { 1.0 };
         let fingered = g.who == me && f.play.finger.is_some() && !f.play.mine_done;
-        let col = colour(g.who, me);
-        // the sound rising off the fingers into the air
-        path.stretch(
-            p,
-            (0.0, scene::along(fl.v.max(0.0)).min(scene::CLIMB)),
-            3.0 * ppp,
-            col,
-            a,
-        );
         let v = scene::along(fl.v);
         if v < 1.0 && !fingered {
             let q = path.at(v, if fl.pitch >= 0.0 { fl.pitch } else { 0.5 });
@@ -322,6 +320,7 @@ fn mine(p: &mut Painter, f: &Frame, path: &Path, span: f32) {
         path,
         (&f.play.mine, f.play.mine_n),
         span,
+        f.play.carry,
         colour(me, me),
         3.2 * ppp,
         1.0,
@@ -378,6 +377,7 @@ fn theirs(p: &mut Painter, f: &Frame, path: &Path, span: f32) {
         path,
         (track, upto),
         span,
+        f.play.carry,
         colour(g.who, me),
         3.2 * ppp,
         a,
@@ -391,16 +391,15 @@ fn cards(p: &mut Painter, f: &Frame) {
     let g = &f.play.game;
     let me = f.play.me;
     let word = |k: usize| WORDS[usize::from(g.ch[k]).min(WORDS.len() - 1)];
-    // the cards come up off the rock at a turn's start and go down again at its end, a cel slid in and
-    // out under the camera, never blinking
-    let rise = match g.phase {
-        Phase::Listen => (g.clock as f32 / 0.45).clamp(0.0, 1.0),
-        Phase::Reveal => {
-            1.0 - ((g.clock as f32 - (game::REVEAL as f32 - 0.5)) / 0.5).clamp(0.0, 1.0)
+    // the cards come up off the rock at the day's first turn and go down at its last, a cel slid in and
+    // out under the camera; between turns they stay, and only their words change, the old ink lifting off
+    // and the new coming on, never blinking; my own card and the three slide past each other
+    let (rise, ink, was, up) = motion(f);
+    if let Some(wide) = was {
+        if g.clock < 0.45 {
+            blank(p, f, wide, up);
         }
-        Phase::Dusk => 0.0,
-    };
-    let rise = rise * rise * (3.0 - 2.0 * rise);
+    }
     // slid down off the screen's foot, opaque until nearly gone
     let drop = (1.0 - rise) * lay.h * 0.14;
     let rise = (rise * 3.0).min(1.0);
@@ -416,6 +415,7 @@ fn cards(p: &mut Painter, f: &Frame) {
                 glow: 0.0,
                 fade: 0.0,
                 alpha: rise,
+                ink,
             };
             scene::card(p, card, w0.es, w0.en, ppp);
             // over it, lettered: it's yours to whistle
@@ -424,9 +424,14 @@ fn cards(p: &mut Painter, f: &Frame) {
             for (brush, ink) in [
                 (
                     size * 0.2,
-                    [scene::INK[0], scene::INK[1], scene::INK[2], 0.6 * rise],
+                    [
+                        scene::INK[0],
+                        scene::INK[1],
+                        scene::INK[2],
+                        0.6 * rise * ink,
+                    ],
                 ),
-                (size * 0.09, [1.0, 0.96, 0.86, rise]),
+                (size * 0.09, [1.0, 0.96, 0.86, rise * ink]),
             ] {
                 let pen = crate::letters::Pen {
                     size,
@@ -458,16 +463,17 @@ fn cards(p: &mut Painter, f: &Frame) {
                     at: [c[0], c[1] + drop],
                     w,
                     h,
-                    lift: if picked { 1.0 } else { 0.0 },
-                    glow,
-                    fade,
+                    lift: if picked { ink } else { 0.0 },
+                    glow: glow * ink,
+                    fade: fade * ink,
                     alpha: show,
+                    ink,
                 };
                 let wd = word(k);
                 scene::card(p, card, wd.es, wd.en, ppp);
                 // everyone's pick, a dot of their colour (the shepherd's too)
                 if told {
-                    picks(p, f, k, [c[0] - w * 0.36, c[1] - h * 0.56 + drop]);
+                    picks(p, f, k, [c[0] - w * 0.36, c[1] - h * 0.56 + drop], ink);
                 }
             }
         }
@@ -475,8 +481,74 @@ fn cards(p: &mut Painter, f: &Frame) {
     }
 }
 
+/// How the cards move now: how far up they are, how much of their words' ink is on, which paper is going
+/// down as they come up (my one card, or the three), and how far into a slide it is.
+fn motion(f: &Frame) -> (f32, f32, Option<bool>, f32) {
+    let g = &f.play.game;
+    let me = f.play.me;
+    let ease = |x: f32| x * x * (3.0 - 2.0 * x);
+    let up = ease((g.clock as f32 / 0.45).clamp(0.0, 1.0));
+    let last = g.of_day + 1 >= game::TURNS;
+    // a turn's last moments (the answer told) always lie as three cards; my own whistle's as one
+    let (rise, ink, was) = match g.phase {
+        // the day's first: up off the rock
+        Phase::Listen if g.of_day == 0 => (up, 1.0, None),
+        // mine to whistle: the three go down as my card comes up
+        Phase::Listen if g.who == me => (up, 1.0, Some(false)),
+        Phase::Listen => (1.0, ease((g.clock as f32 / 0.35).clamp(0.0, 1.0)), None),
+        Phase::Reveal => {
+            let end = ease(((g.clock as f32 - (game::REVEAL as f32 - 0.4)) / 0.4).clamp(0.0, 1.0));
+            // after my own whistle, my card goes down as the three come up
+            let (start, was) = if g.who == me {
+                (up, Some(true))
+            } else {
+                (1.0, None)
+            };
+            if last {
+                (start.min(1.0 - end), 1.0, was)
+            } else {
+                (start, 1.0 - end, was)
+            }
+        }
+        Phase::Dusk => (0.0, 0.0, None),
+    };
+    (rise, ink, was, up)
+}
+
+/// The cards just left, bare paper, going down (`down` 0 up, 1 gone): my one wide card, or the three.
+fn blank(p: &mut Painter, f: &Frame, was_mine: bool, down: f32) {
+    let lay = f.lay;
+    let drop = down * lay.h * 0.14;
+    let alpha = ((1.0 - down) * 3.0).min(1.0);
+    let plain = |at: [f32; 2], w: f32, h: f32| Card {
+        at,
+        w,
+        h,
+        lift: 0.0,
+        glow: 0.0,
+        fade: 0.0,
+        alpha,
+        ink: 0.0,
+    };
+    if was_mine {
+        let (c, w, h) = lay.card(1);
+        scene::card(
+            p,
+            plain([lay.w * 0.56, c[1] + drop], w * 1.55, h * 1.1),
+            "",
+            "",
+            lay.ppp,
+        );
+    } else {
+        for k in 0..3 {
+            let (c, w, h) = lay.card(k);
+            scene::card(p, plain([c[0], c[1] + drop], w, h), "", "", lay.ppp);
+        }
+    }
+}
+
 /// Who picked card `k`: a dot of each one's colour, in a row from `at`.
-fn picks(p: &mut Painter, f: &Frame, k: usize, at: [f32; 2]) {
+fn picks(p: &mut Painter, f: &Frame, k: usize, at: [f32; 2], alpha: f32) {
     let ppp = f.lay.ppp;
     let g = &f.play.game;
     let them = g.guesses.iter().filter(|(_, ch)| usize::from(*ch) == k);
@@ -487,13 +559,13 @@ fn picks(p: &mut Painter, f: &Frame, k: usize, at: [f32; 2]) {
             q,
             7.5 * ppp,
             0.8,
-            toy_kit::paint::pm([0.17, 0.11, 0.09, 1.0]),
+            toy_kit::paint::pm([0.17, 0.11, 0.09, alpha]),
         );
         p.disc(
             q,
             5.8 * ppp,
             0.8,
-            toy_kit::paint::pm([col[0], col[1], col[2], 1.0]),
+            toy_kit::paint::pm([col[0], col[1], col[2], alpha]),
         );
     }
 }
