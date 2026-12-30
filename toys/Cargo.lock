@@ -1029,6 +1029,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mintea"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "monarchs"
 version = "0.1.0"
 dependencies = [
