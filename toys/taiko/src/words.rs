@@ -7,8 +7,8 @@ pub const DEMO: &str = "A taiko lesson. Strike the centre or the rim, as the sen
 pub const RULES_TEXT: [&str; 4] = [
     "At Ogi, on Sado Island, who keeps the time? The shime, playing the ji, while the sensei calls a bar on the big drum.",
     "You answer it the next bar. Each clean answer adds a stroke; three gone wrong and the lesson ends.",
-    "The rules are above.",
     "Tap the centre for don, the rim for ka. A friend across the table can keep the ji.",
+    "The rules are above.",
 ];
 
 pub fn museum() -> Vec<Exhibit> {
@@ -22,7 +22,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::sound(
             "Kodo",
             "Kodo, Sado Island, since 1981",
-            "Kumi-daiko: many drums played as one ensemble. Here every drum is its modes, struck where you touch.",
+            "Kumi-daiko: many drums played as one ensemble. Here each drum's voice is made from the ways its heads vibrate, struck where you touch.",
         )
         .see("Visit Kodo", "https://www.kodo.or.jp/en/"),
         Exhibit::real(
