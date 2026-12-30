@@ -169,7 +169,7 @@ fn mayfly(p: &mut Pen, at: &Place, h: Hand) {
         let tail: Vec<(f64, f64)> = (0..=4)
             .map(|i| {
                 let u = i as f64 / 4.0;
-                let x = -0.9 - 1.0 * len * u;
+                let x = -0.9 - 1.3 * len * u;
                 let y = 0.26 + lift * u * (1.4 - 0.6 * u) + sway * u * u;
                 (x, y)
             })

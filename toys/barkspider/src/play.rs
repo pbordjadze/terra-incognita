@@ -502,11 +502,18 @@ impl Play {
             return 0.5;
         };
         let (a, b) = (l.p[0][0], l.end()[0]);
-        let x = if self.rng.unit() < 0.55 && !self.go.posts.is_empty() {
-            let k = (self.rng.unit() * self.go.posts.len() as f64) as usize;
-            self.go.posts[k.min(self.go.posts.len() - 1)].x
+        // on the first river she often finds one by herself; after it, left alone, she keeps to her own
+        // side of the water (where the mayflies seldom dance), so the evening's catch needs a finger to
+        // take her out to them
+        let x = if self.n == 0 {
+            if self.rng.unit() < 0.55 && !self.go.posts.is_empty() {
+                let k = (self.rng.unit() * self.go.posts.len() as f64) as usize;
+                self.go.posts[k.min(self.go.posts.len() - 1)].x
+            } else {
+                a + (b - a) * (0.15 + 0.7 * self.rng.unit())
+            }
         } else {
-            a + (b - a) * (0.15 + 0.7 * self.rng.unit())
+            a + (b - a) * (0.08 + 0.32 * self.rng.unit())
         };
         ((x - a) / (b - a).abs().max(0.5)).clamp(0.04, 0.96)
     }

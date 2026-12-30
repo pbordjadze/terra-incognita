@@ -92,9 +92,9 @@ fn aim_at_swarm(p: &mut Play) {
     }
 }
 
-/// Whole goes, left alone or aimed, summed over the seeds: (caught, seconds, webs, tears).
-fn whole(n: u32, seeds: u64, aim: bool) -> (u32, f64, u32, u32) {
-    let (mut caught, mut secs, mut webs, mut tears) = (0, 0.0, 0, 0);
+/// Whole goes, left alone or aimed, summed over the seeds: (caught, seconds, webs, tears, wins).
+fn whole(n: u32, seeds: u64, aim: bool) -> (u32, f64, u32, u32, u32) {
+    let (mut caught, mut secs, mut webs, mut tears, mut wins) = (0, 0.0, 0, 0, 0);
     for seed in 0..seeds {
         let mut p = Play::new(n, 2000 + seed, Vec::new(), [true; 3]);
         let mut t = 0.0;
@@ -109,6 +109,7 @@ fn whole(n: u32, seeds: u64, aim: bool) -> (u32, f64, u32, u32) {
                     Ev::Caught(..) => caught += 1,
                     Ev::Anchored => webs += 1,
                     Ev::Tear => tears += 1,
+                    Ev::Won => wins += 1,
                     _ => {}
                 }
             }
@@ -127,7 +128,7 @@ fn whole(n: u32, seeds: u64, aim: bool) -> (u32, f64, u32, u32) {
             }
         }
     }
-    (caught, secs, webs, tears)
+    (caught, secs, webs, tears, wins)
 }
 
 fn main() {
@@ -146,9 +147,9 @@ fn main() {
         }
         // left alone, a whole go; then with the web dropped by the swarm
         for aim in [false, true] {
-            let (caught, secs, webs, tears) = whole(n, seeds, aim);
+            let (caught, secs, webs, tears, wins) = whole(n, seeds, aim);
             println!(
-                "  {}: {:.0} s a go, webs {webs}/{seeds}, tears {tears}, {:.1} caught a go",
+                "  {}: {:.0} s a go, webs {webs}/{seeds}, tears {tears}, won {wins}/{seeds}, {:.1} caught a go",
                 if aim { "aimed" } else { "alone" },
                 secs / seeds as f64,
                 caught as f64 / seeds as f64

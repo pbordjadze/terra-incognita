@@ -115,10 +115,14 @@ impl Painting {
             // a brushful runs dry along its length: laid as two or three pieces that thin out
             let pieces = 2 + (self.rng.unit() * 2.0) as usize;
             let mut x = x0;
+            // the hand doesn't ride a ruler: each piece starts a little above or below where the last
+            // one ended, so a brushful wanders and its edge is never a straight band
+            let mut drift = 0.0;
             for k in 0..pieces {
                 let piece = len / pieces as f32;
                 let dry = 1.0 - 0.25 * k as f32;
-                let yy = y + tilt * (x - x0) / len.max(1.0);
+                drift += self.rng.signed() as f32 * rad * 0.7;
+                let yy = y + tilt * (x - x0) / len.max(1.0) + drift;
                 let rr = rad * (1.0 - 0.18 * k as f32) * (0.85 + 0.3 * self.rng.unit() as f32);
                 self.dab(
                     [x, yy],
@@ -131,13 +135,16 @@ impl Painting {
             }
         }
         // back-runs: a cauliflower edge where a wetter brushful flooded back into a drying one
-        for _ in 0..4 {
+        for k in 0..8 {
+            // in the blue and down into the warm haze, where a sienna brushful ran into the blue
+            let v = (k as f32 + self.rng.unit() as f32) / 8.0;
             let c = [
-                w * (0.15 + 0.7 * self.rng.unit() as f32),
-                top + span * (0.05 + 0.5 * self.rng.unit() as f32),
+                w * (0.12 + 0.76 * self.rng.unit() as f32),
+                top + span * (0.04 + 0.85 * v),
             ];
-            let rr = self.px() * (0.9 + 1.2 * self.rng.unit() as f32);
-            self.bloom_at(c, rr, U, 0.5);
+            let rr = self.px() * (0.8 + 1.4 * self.rng.unit() as f32);
+            let pig = mix(U, 1.0 - 0.7 * v, S, 0.6 * v);
+            self.bloom_at(c, rr, pig, 0.5);
         }
     }
 
@@ -284,9 +291,9 @@ impl Painting {
                 x = end + skip;
             }
         }
-        for _ in 0..2 {
+        for _ in 0..4 {
             let c = [
-                (self.page.size[0] * SCALE) as f32 * (0.2 + 0.6 * self.rng.unit() as f32),
+                (self.page.size[0] * SCALE) as f32 * (0.15 + 0.7 * self.rng.unit() as f32),
                 y0 + (bottom - y0) * (0.3 + 0.5 * self.rng.unit() as f32),
             ];
             let rr = self.px() * (0.8 + 0.8 * self.rng.unit() as f32);

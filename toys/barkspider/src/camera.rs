@@ -63,11 +63,11 @@ pub fn aim(p: &Play, page: &Page, size: [f64; 2]) -> (Cam, f64) {
             c.zoom = 1.5;
             (c, 0.8)
         }
-        Phase::Catch => match &p.web {
+        Phase::Build | Phase::Catch => match &p.web {
             Some(w) => (fishing(p, page, size, w.hub, w.r), 1.6),
             None => (c, 1.3),
         },
-        Phase::Build | Phase::Torn(_) => match &p.web {
+        Phase::Torn(_) => match &p.web {
             Some(w) => {
                 let hub = page.px([w.hub[0], w.hub[1] + 0.3 * w.r]);
                 c.focus = lerp(hub, swarm, 0.2);
@@ -90,7 +90,7 @@ pub fn aim(p: &Play, page: &Page, size: [f64; 2]) -> (Cam, f64) {
     }
 }
 
-/// While the web fishes: the web and the sun going down (the evening's clock) kept in one frame, the
+/// While the web is spun and fishes: the web and the sun going down (the evening's clock) kept in one frame, the
 /// camera drifting slowly over them, nearer the web and back, as a hand moves a page under the eye.
 fn fishing(p: &Play, page: &Page, size: [f64; 2], hub: [f64; 2], r: f64) -> Cam {
     let mut c = whole(size);
@@ -103,12 +103,13 @@ fn fishing(p: &Play, page: &Page, size: [f64; 2], hub: [f64; 2], r: f64) -> Cam 
     ];
     let hi = [
         (web[0] + wr).max(sun[0] + sr),
-        (web[1] + wr).max(sun[1] + sr),
+        // and room under the web for the mayflies dancing below it
+        (web[1] + wr * 1.7).max(sun[1] + sr),
     ];
     let fit =
         (size[0] * 0.92 / (hi[0] - lo[0]).max(1.0)).min(size[1] * 0.9 / (hi[1] - lo[1]).max(1.0));
     // a slow drift: in toward the web and out again, across and back, about every 20 s
-    let a = p.catch_t * 0.31;
+    let a = p.t * 0.31;
     let near = 0.5 - 0.5 * a.cos();
     c.zoom = (fit * (1.0 + 0.16 * near)).clamp(1.0, 2.4);
     let mid = lerp(lerp(lo, hi, 0.5), web, 0.3 * near);
