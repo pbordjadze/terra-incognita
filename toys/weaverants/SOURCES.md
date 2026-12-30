@@ -100,8 +100,11 @@ camera's speed):
    the finished nest in chalk, and on a phone shows the gesture.
 5. Every exposure each figure is laid back down by hand: a hair off and a hair turned from the last, while
    its cut edge stays the same piece of card.
-6. The camera stops and the stand is moved: a woven seam slides off up the stand and the next seam's leaves
-   slide in under it; at the end of a nest the iris closes on it, and opens on the next.
+6. The camera stops and the stand is moved: a woven seam is first tacked shut, the pen cross-stitching it in
+   ink from end to end while the silk is touched up white, and held a beat; then it slides off up the stand
+   and the next seam's leaves slide in under it; at the end of a nest the iris closes on it, and opens on the
+   next. Between exposures the table is also eased a little up or down to keep the gap in the middle of the
+   picture as it closes (`scene::Layout::frame`), the chains above it and only a strip of the near leaf below.
 7. The print through a positive's curve, with grain, gate weave, dust and a rare scratch (`print.wgsl`); then
    coloured by hand, a separate sheet of washes, each with a dried rim and slightly out of register from
    frame to frame, multiplied over the print (`dye.rs`, `dye.wgsl`). The silk, the hand, the rain and the
@@ -110,7 +113,9 @@ camera's speed):
 **Invented or our reading.** Colouring by hand is from his Filmads' practice, not attested for *Cartoons of the
 Moment*, which was black and white. The hand is a cut card hand, not his filmed one. The orange of the ants,
 the leaf greens, the players' colours (a dab of each player's own on its ant's gaster, head and thorax, and
-its numbered card badge hung on a thread), the inked strain marks by a chain being hauled, the slides between
+its numbered card badge hung on a thread, and its ant cut a size larger and mounted on a card of that colour
+rimmed in ink; alone, a white card tag inked YOU hung the same way), the cross-stitched tacking on a woven
+seam, the table eased to follow the gap, the inked strain marks by a chain being hauled, the slides between
 seams and the iris are ours, in the manner of silent cartoons, not taken from a Julius film.
 
 ## The sound

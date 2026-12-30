@@ -30,3 +30,33 @@ shows its ant big in a ring of its colour, a hand drawing the pull, two words at
 room of idle phones never shuts a seam, holding shuts one, pulling harder is quicker, and alone a touch can
 only help (the hand's ant pulls at least as the colony's do). The alone film was a 14 s clip that a player
 looped; it now runs 22 s, past the seam shutting to the larvae spinning it.
+
+## Round 2
+
+- **Good:** paper-cut ants hanging in chains across a dark gap, orange on green read at once, something moving
+  from the first second; the rainy nest finale is the best picture; the cut paper looks like real cut-outs
+  with joints and torn edges, not a filter.
+- **Weakest:** the TV's lower half is an empty blurred leaf, the event in a thin band at the top, so the
+  players' small coloured ants and badges are lost among about thirty orange ones. Alone, 22 s of chains with
+  no ant marked as yours and no prompt.
+- **Fixes:** frame the screen on the gap; players' ants unmistakable (larger, outlined, a trail); alone, mark
+  "you" and show the pull-down hand; a clear "stitched" moment before the cut to the nest; more room and
+  contrast for the phone's ring.
+- **Couldn't judge:** the haptics; whether the sound follows each pull; the frame rate on a device; who the
+  artist is meant to be.
+- **Sound:** harmonic tones, broadband rain in the nest; mean about −18 dB, peaks −4, nothing clips.
+- **Ship:** no.
+
+## Round 3 (the last)
+
+**Maker:** the table now follows the gap, easing between exposures, so the closing seam sits in the middle
+and the near leaf is a strip at the foot; on a TV the ants are cut a little larger (seven chains, not eight).
+Each player's ant is a size up and mounted on a card of its colour rimmed in ink, its badge larger, and
+players take every other chain from the middle out so no two players' marks touch (with more players than
+half the chains they share). No trail: a mounted, larger ant with its badge read from across the room in the
+stills, and a trail would cross the other chains. Alone, one ant is always yours from the first exposure (it
+pulls at least as the colony's do, so leaving it idle only helps: the first seam in 16.5 s against 37.4 s
+with no ant of yours, 12.1 s pulling), a white card inked YOU hangs by it, and the hand shows the pull until
+a finger is down. A woven seam is cross-stitched in ink from end to end over a second while its silk flares
+white, and held a beat (the woven seam's stay on the stand is 3.6 s, was 2.6) before it slides off. On a
+phone your ant is mounted larger on a white card disc rimmed in ink, inside a thicker ring of your colour.
