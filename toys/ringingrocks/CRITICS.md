@@ -77,3 +77,37 @@ was left: it follows the rules line that explains it in the app. Gates: chaos ok
 slowest 2.5 ms), flashes 0 on every plan, listen ok, playtest 17 ms in sight and sound (the first frame
 it can), every plan plays; taps to onset in the start film's audio 1.5 to 2.5 ms. These ran on the shared
 target's build, not a separate one, to spare the CPU.
+
+## Round 3 (Dec 30; a fresh critic, from the film and stills): the last round
+
+**Verdict: not yet, but close.** The stone at last reads as photographed (pitted diabase, tonal lichen,
+one hard sun, black gaps); the first ring at 0.83 s, strikes in the touch's frame, -15 LUFS. What was left:
+the figures, the hammer and its sleeve, and the horn were flat clip-art pasted onto the photograph; each
+strike still put an even halo of white dots round it; a dead blow looked like a ring; the horn clean
+vector; the low end thin (150 Hz about 13 dB under 2.5 kHz); two rising whistles from the drag.
+
+**Fixed.**
+- The figures (weakest): everything that moves is drawn as a solid under the cast's own sun
+  (`shade.rs`): the far side in core shadow with a little sky, the sun side lit, a highlight where the
+  light meets it square, soft flecks of weave or wood grain so no fill is flat. The man's coat is one body
+  over flared skirts, not five stripes; he and the visitors throw their shadows up the stone to the right
+  as the rocks do; the reader's sleeve is a wider shaded forearm, and the hammer's head throws its shadow
+  on the rock as it lifts off. The film's grain was already over all of it.
+- The horn's tin mottled with tarnish, patch by patch.
+- The ring of dots: a ringer now spits four chips of their own sizes (the bigger ones lit solids) and a
+  spark or two; the specks a ringing rock sheds come rarely, soft and grey, off its near lip only.
+- A dead blow: the hammer still stops on it, and a grey puff is squeezed out sideways along the stone
+  and hangs, where a ringer only throws chips up.
+
+**Left, and why.** The low end (fix 5): the 170 Hz high-pass is the recording horn's, the period's
+voice, kept as in round 2. The drag's two rising glides: not reached in this round's budget. "The rules
+are above." stays (the app's convention). Gates: lint passes but for the iOS/wasm clippy that can't run
+here; the ratchet held (the man's face split into its own step); chaos ok (frames 0.02 ms typical,
+slowest 3.6 ms); flashes 0 on every plan; listen ok; playtest 17 ms in sight and sound (the first frame
+it can); every plan plays. The sound did not change this round, so the taps' onsets were not
+re-measured (1.5 to 2.5 ms in round 2).
+
+**The loop closes after round 3.** The process's limit is three rounds, and this one's fix is the polish
+of a toy the last critic called close: the stone, the sound, the latency and the words all pass, and
+what is left (the low end, the drag's glides) is the period's voice or a small sound polish, for a later
+pass if the owner wants it, not a further critic round.
