@@ -70,6 +70,8 @@ pub struct Tides {
     fingers: Vec<Finger>,
     t: f64,
     drawn: Option<i64>,
+    /// A finger came down to lead: paint the plate this frame.
+    poke: bool,
     motion: bool,
     /// the sea's moving edge, smoothed (cells a second), for the sound
     filling: f32,
@@ -351,6 +353,7 @@ impl Toy for Tides {
             fingers: Vec::new(),
             t: 0.0,
             drawn: None,
+            poke: false,
             motion: !ctx.reduce_motion,
             filling: 0.0,
             freed: 0,
@@ -394,10 +397,13 @@ impl Toy for Tides {
                 } else {
                     let p = self.view.bay(px);
                     self.game.lead(p, true);
+                    // the plate painted in this frame, not at the next drawing
+                    self.poke = true;
                     self.sound.note(((p[1] - 0.2) / 5.8).clamp(0.0, 1.0), false);
                     Grip::Lead
                 };
                 if on_moon {
+                    self.poke = true;
                     self.sound.note(0.95, false);
                 }
                 self.fingers.push(Finger { id: e.id, grip });
@@ -434,7 +440,8 @@ impl Toy for Tides {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         let hz = if self.motion { DRAWINGS_HZ } else { STILL_HZ };
         let d = (self.t * hz).floor() as i64;
-        if self.drawn != Some(d) || self.glass.fresh {
+        if self.drawn != Some(d) || self.glass.fresh || self.poke {
+            self.poke = false;
             // drawings the plate missed (a frame long away) are wiped as if they had been made
             let missed = self.drawn.map(|p| (d - p).clamp(1, 12)).unwrap_or(12) as i32;
             self.drawn = Some(d);
@@ -451,6 +458,10 @@ impl Toy for Tides {
                 sea: g.sea(),
                 motion: if self.motion { 1.0 } else { 0.0 },
                 aim: g.mine.target.filter(|_| leading),
+                moon_held: self
+                    .fingers
+                    .iter()
+                    .any(|f| matches!(f.grip, Grip::Moon { .. })),
                 night: dusk(g.part, g.part_t),
             };
             let on = glass::OnTheSand {

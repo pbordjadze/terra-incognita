@@ -55,6 +55,8 @@ pub struct Scene {
     pub motion: f32,
     /// Where a finger leads, while it does.
     pub aim: Option<[f32; 2]>,
+    /// A finger holds the moon.
+    pub moon_held: bool,
     /// the dusk (0 to 1)
     pub night: f32,
 }
@@ -187,12 +189,21 @@ impl Glass {
                 [0.3, 0.26, 0.24, 0.12 * a],
             );
         }
-        // where a finger leads: a dab of chalk on the sand
+        // where a finger leads: a ring of chalk pressed on the sand round a dab, laid thick, so it shows in
+        // the drawing the finger comes down in
         if let Some(at) = s.aim {
             let (px, k) = view.px(at);
-            let r = view.figure(k) * 0.6;
+            let r = view.figure(k) * 0.75;
             self.painter
-                .ring(px, r, r * 0.16, r * 0.25, [0.98, 0.95, 0.86, 0.7]);
+                .ring(px, r, r * 0.2, r * 0.18, [1.0, 0.97, 0.88, 0.95]);
+            self.painter
+                .disc(px, r * 0.22, r * 0.12, [1.0, 0.97, 0.88, 0.85]);
+        }
+        // a finger on the moon: a ring of chalk round it while it is dragged through its month
+        if s.moon_held {
+            let (mc, mr) = view.moon();
+            self.painter
+                .ring(mc, mr * 1.55, mr * 0.16, mr * 0.2, [1.0, 0.97, 0.88, 0.9]);
         }
         for d in dabs.iter() {
             paint_dab(&mut self.painter, view, d);

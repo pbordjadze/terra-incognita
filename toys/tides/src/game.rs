@@ -228,6 +228,10 @@ impl Game {
         }
         self.mine.target = Some(p);
         self.mine.idle = 0.0;
+        // the guide turns to the finger at once, before the first step
+        if (p[0] - self.mine.guide[0]).abs() > 0.01 {
+            self.mine.west = p[0] > self.mine.guide[0];
+        }
         if new {
             self.leads = self.leads.wrapping_add(1);
             self.touched = true;
