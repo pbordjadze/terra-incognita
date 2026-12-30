@@ -59,3 +59,43 @@ goes are one bar long; it flags "runs end in 2 s", which is a go lost on its fir
 (0.3 to 35.6 ms after the touch at 24 frames a second, all inside the frame; the toy adds nothing); the
 playtest answers a tap, drag and hold in 17 ms, sight and sound, the first frame it can. -17.4 LUFS, peak
 -1.3 dBFS. Chaos (seeds 1–3, 30 s), flashes (every plan), listen and play-all pass.
+
+## Round 2 (a fresh critic, Dec 30, 2026 ET) and the maker's fixes
+
+**Verdict:** no, but close. The opening sounds and moves now, and the lowered pole shows whose turn it is.
+The game's signs were small and beside the bells: a faint ring about a fingertip wide, four tiny
+lozenges under the drum for the bar, a small score ring, a miss as a red cross, a screen glyph rather than
+a mark on the bronze. About 1.7 s of quiet as the turn passed. "Strike where the gold rings close" makes
+sense only once you have seen the rings. Latency, centre against side under a finger, frame rate and the
+low end on a phone speaker couldn't be judged.
+
+**Fixed (weakest first):**
+- *The target on the bell.* For a beat and a half before its note, a bell the answer wants warms toward the
+  yellow and is outlined in gold, the line swelling as the beat comes. A ring as wide as the bell closes on
+  the point, thicker and brighter than before.
+- *A miss on the bell.* A wrong strike dulls the struck bell's bronze and shakes it briefly under the palm
+  (with reduced motion it only dulls). A missed note (struck wrong or let pass) leaves the wanted bell
+  dull, with a dead black spot at the point where it should have rung. The red cross is gone. A go lost
+  dulls every bell for a moment as they are stilled.
+- *The bar in the world.* The lozenges over the drum are gone. The drum swells on every beat (the light
+  beats now visibly), the players nod, and through the answer's bar the drum's head warms toward the
+  yellow.
+- *The score in the scene.* Each answer held gilds a boss on the top beam, from the middle outward, the
+  same bronze boss as the beam's end caps. They fade together when a go is lost. The rings by the drum
+  are gone.
+- *The quiet as the turn passes.* The drum strikes the breath beat after the answer's bar. What is left is
+  a rest of about 0.5 s before the next call's downbeat (the start plan's audio, -35 dB windows).
+- *The words.* The third rule now says what a player sees: "Then strike each bell as it glows gold."
+- *The film.* As before, it shows the attract mode (7 s), then a beginner's random taps, a phrase answered
+  right and one with a wrong last bell, every touch drawn as a finger mark. A new still ("called") shows a
+  bell glowing before its note.
+
+**Left, and why:** the weight below 150 Hz stays: those are the bass bells' real low modes, and a phone
+speaker drops them on its own. The centre and side points are marked as before.
+
+**Measured:** in the start plan's audio.wav, every scripted tap sounds 0.5 to 35.7 ms after its touch, all
+inside the 41.7 ms frame at 24 frames a second, so the toy adds nothing. The first tap is masked by the
+call. The playtest answers a tap, a drag and a hold in 17 ms, in sight and sound, with no flags. Loudness
+-17.6 LUFS, peak -1.3 dBFS. Chaos (seeds 1–3, 30 s: frames 0.03 ms 1 in 100), flashes (every plan, at most
+0.5 a second), listen, play-all and the unit tests pass. Lint passes except the iOS clippy step, which
+can't run here.
