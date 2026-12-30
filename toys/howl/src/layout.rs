@@ -143,6 +143,15 @@ impl Layout {
         ([x, top + dy], self.wolf * k)
     }
 
+    /// Where a phone's own wolf stands when it is alone (and how big): on the point's near slope, whole and
+    /// in front of and below the place's pack, a little bigger for being nearer.
+    pub fn own(&self) -> ([f32; 2], f32) {
+        let len = 1.25 * self.wolf;
+        let x = 0.12 * self.w + 0.65 * len;
+        let top = self.ridge_top(x).unwrap_or(self.rbase);
+        ([x, (top + 0.6 * len).min(self.rbase - 0.012 * self.h)], len)
+    }
+
     /// The numbers ground.wgsl takes (its `u.p0`, `u.p1`, `u.p2`, `u.p3`).
     pub fn uniform(&self) -> [f32; 16] {
         [

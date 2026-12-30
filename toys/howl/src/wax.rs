@@ -27,7 +27,7 @@ const GROUND_SIDE: f32 = 2600.0;
 /// How much of the last frame's wax the heat gun leaves where it lay thick (a figure's body: it runs and is
 /// lifted with the gun); thinner wax keeps more, up to a stain that stays a second or two (`melt.wgsl`),
 /// so each frame is painted into the smeared remains of the last.
-pub const KEEP: f32 = 0.36;
+pub const KEEP: f32 = 0.42;
 
 /// One frame's work at the board: the strokes of hot wax, then the scrapes into them.
 #[derive(Default)]

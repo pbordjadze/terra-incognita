@@ -235,33 +235,8 @@ fn capsule(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, r: f32) -> f32 {
   return length(pa - ba * h) - r;
 }
 
-// The naturalist at the water's edge in the moon's road, head tipped back, hands cupped at the mouth (the
-// same figure scene.rs sends their howl from: keep the two in step).
-fn naturalist_sd(p: vec2<f32>, x: f32, y: f32, r: f32) -> f32 {
-  let head = length(p - vec2(x + 0.25 * r, y - 0.35 * r)) - 0.78 * r;
-  let body = rbox(p - vec2(x, y + 4.0 * r), vec2(1.2 * r, 2.6 * r), 0.9 * r);
-  let mouth = vec2(x + 1.15 * r, y - 0.55 * r);
-  var d = smin(head, body, 0.4 * r);
-  for (var s = -1.0; s <= 1.0; s = s + 2.0) {
-    let sh = vec2(x + s * 0.9 * r, y + 1.9 * r);
-    let el = vec2(x + s * 0.6 * r + 1.0 * r, y + 1.2 * r);
-    d = smin(d, min(capsule(p, sh, el, 0.36 * r), capsule(p, el, mouth, 0.3 * r)), 0.15 * r);
-  }
-  return d;
-}
-
-fn naturalist(p: vec2<f32>, under: vec3<f32>, x: f32, k: f32) -> vec3<f32> {
-  let y = u.p0.y - 0.040 * k;
-  let r = 0.022 * k;
-  let d = naturalist_sd(p, x, y, r);
-  let lit = smoothstep(-1.0, 1.0, naturalist_sd(p + vec2(0.12 * r, -0.12 * r), x, y, r)) * 0.4;
-  let body = vec3(0.030, 0.020, 0.016) * (0.85 + 0.3 * noise2(p / (0.02 * k)));
-  return mix(under, body + vec3(0.62, 0.46, 0.24) * lit, smoothstep(1.5, -1.5, d + 1.2 * (noise2(p / (0.004 * k)) - 0.5)));
-}
-
 // The near shore at the foot of the picture: granite boulders and reeds at the water's edge, and the
-// naturalist standing out on a rock in the moon's road, a few of the crowd beside them, sunk behind the
-// boulders to their shoulders, only their crowns catching the moon (the rest of the crowd is the room).
+// naturalist among a few of the crowd in the moon's road, all sunk behind the boulders to their shoulders, only their crowns catching the moon (the rest of the crowd is the room).
 // Painted once into the ground as soft dark gouache, the boulders' tops crayoned in ochre.
 fn shore_top(x: f32, k: f32) -> f32 {
   let near = u.p0.y;
@@ -276,15 +251,16 @@ fn crowd(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
   let wide = u.p1.w > 0.5;
   let gap = u.p2.x - select(0.12 * u.size.x, 0.07 * u.size.x, wide);
   var c = under;
-  // a few of the crowd by the naturalist, behind the rocks
+  // a few of the crowd and the naturalist among them, behind the rocks
   let r = 0.017 * k;
   var d = 1e9;
   var hd = 1e9;
   var lit_side = 1e9;
-  for (var j = 0; j < 5; j = j + 1) {
+  for (var j = 0; j < 6; j = j + 1) {
     let f = f32(j);
     let side = select(-1.0, 1.0, j % 2 == 0);
-    let x = gap + side * (0.045 + 0.022 * floor(f * 0.5) + 0.01 * hash2(vec2(f, 1.0))) * k;
+    // (the last is the naturalist, in the gap, as sunk as the rest)
+    let x = gap + select(side * (0.045 + 0.022 * floor(f * 0.5) + 0.01 * hash2(vec2(f, 1.0))) * k, 0.0, j == 5);
     let y = shore_top(x, k) - (2.1 + 0.8 * hash2(vec2(f, 6.0))) * r;
     let e = person(p, x, y, r, f + 40.0);
     d = min(d, e.x);
@@ -315,7 +291,7 @@ fn crowd(p: vec2<f32>, under: vec3<f32>) -> vec3<f32> {
   rc3 = rc3 + vec3(0.05, 0.03, 0.015) * crayon(p, -0.7, 0.004 * k);
   rc3 = rc3 * (1.0 - 0.5 * clamp((p.y - near) / (0.12 * k), 0.0, 1.0));
   c = mix(c, rc3, rock);
-  return naturalist(p, c, gap, k);
+  return c;
 }
 
 // A phone's own ground: the same night, mostly sky, the treeline low.

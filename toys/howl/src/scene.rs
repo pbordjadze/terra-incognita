@@ -236,13 +236,11 @@ fn glints(out: &mut Vec<Dab>, l: &Layout, drawing: i64) {
     }
 }
 
-/// The naturalist's howl, from the mouth of the figure painted in the ground (ground.wgsl's naturalist: keep
-/// the two in step).
+/// The naturalist's howl, from among the few of the crowd sunk behind the boulders in the moon's road
+/// (ground.wgsl's `crowd`: keep the two in step); the naturalist is one of the heads, not a figure apart.
 fn naturalist(out: &mut Vec<Dab>, l: &Layout, night: &Night, k: f32) {
     let x = l.moon[0] - if l.wide { 0.07 * l.w } else { 0.12 * l.w };
-    let y = l.near - 0.040 * k;
-    let r = 0.022 * k;
-    let mouth = [x + 1.15 * r, y - 0.55 * r];
+    let mouth = [x + 0.012 * k, l.near - 0.04 * k];
     let pitch = |p: f32| l.pitch_y(p);
     ribbon(
         out,
@@ -263,22 +261,24 @@ fn naturalist(out: &mut Vec<Dab>, l: &Layout, night: &Night, k: f32) {
 fn far_pack(s: &mut Strokes, night: &Night, l: &Layout, k: f32, drawing: i64) {
     let n = (night.listening.ceil() as usize).min(crate::pack::FAR);
     let pitch = |p: f32| l.pitch_y(p);
-    // (smaller on a tall glass, where the far shore lies behind the point)
-    let len = if l.wide { 0.115 } else { 0.06 } * k;
-    let spread = 0.05;
-    // (while they answer, those not howling this moment keep their heads up, listening to each other)
+    // (smaller on a tall glass, where the far shore lies behind the point; drawn a little in from the
+    // spit's middle, so the last of them keeps its tail in the picture)
+    let len = if l.wide { 0.145 } else { 0.085 } * k;
+    let spread = if l.wide { 0.055 } else { 0.06 };
+    let mid = l.far[0] - if l.wide { 0.04 } else { 0.03 } * l.w;
+    // (while they answer, those not howling this moment keep their heads well up, listening to each other)
     let answering =
         matches!(night.phase, Phase::Heard { answer, .. } if answer != crate::pack::Answer::None);
     for i in 0..n {
         let f = i as f32;
         let a = (night.listening - f).clamp(0.0, 1.0);
         let side = if i % 2 == 0 { 1.0 } else { -1.0 };
-        let x = l.far[0] + side * (f * 0.5).ceil() * spread * l.w;
+        let x = mid + side * (f * 0.5).ceil() * spread * l.w;
         let foot = [x, l.far[1] + 0.008 * k * (f % 3.0)];
         let voice = night.far.get(i).map(|(v, _)| v);
         let lift = voice
             .map_or(0.0, |v| v.level)
-            .max(if answering { 0.3 } else { 0.0 });
+            .max(if answering { 0.7 } else { 0.0 });
         let pose = Pose {
             lift,
             gait: 0.0,
@@ -313,14 +313,23 @@ pub fn paint(s: &mut Strokes, night: &Night, l: &Layout, drawing: i64, motion: b
     let width = 0.0105 * k;
     far_pack(s, night, l, k, drawing);
     let mut order: Vec<usize> = (0..night.wolves.len()).collect();
-    // the back row first
-    order.sort_by_key(|&i| night.wolves[i].number.is_multiple_of(2) as u8);
+    // the back row first; on a phone alone, its own wolf last of all, in front
+    let mine = |i: usize| !l.wide && night.wolves[i].who == Who::Here;
+    order.sort_by_key(|&i| (mine(i), night.wolves[i].number.is_multiple_of(2)));
+    let alone = order.iter().any(|&i| mine(i));
     let mut muzzles = Vec::with_capacity(order.len());
     let mut marks = Vec::with_capacity(order.len());
     for (k2, &i) in order.iter().enumerate() {
         let w = &night.wolves[i];
         let row = (k2 % 2) as u8;
-        let (foot, len) = l.stand(w.spot, row);
+        let (foot, len) = if mine(i) {
+            l.own()
+        } else if alone {
+            // (the place's wolves stand back along the point, clear of yours)
+            l.stand(0.6 + 0.5 * w.spot, row)
+        } else {
+            l.stand(w.spot, row)
+        };
         let walking = (w.goal - w.spot).abs() > 0.004 || w.here < 1.0;
         let gait = if walking { drawing as f32 * 1.3 } else { 0.0 };
         let pigment = (w.who != Who::Place).then(|| layout::pigment(w.number));
