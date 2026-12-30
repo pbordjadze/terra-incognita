@@ -1,11 +1,14 @@
 //! What the phones say to each other (`ctx.together`), and the one clock they keep.
 //!
-//! - `t`: a tap, as it happens: what the weaver was sent to do (0 a straw, 1 a peck, 2 a visit) and where,
-//!   so the friend's weaver flies the same errand on every phone.
+//! - `t`: a tap, as it happens: what the weaver was sent to do (0 a straw, 1 a peck, 2 a visit), where
+//!   it goes, and when on the shared clock, so the friend's weaver flies the same errand at the same
+//!   moment on every phone.
 //! - `s`: a straw pushed in: the cell and its owner. Everyone adds it by the same rule (`Nest::add`).
 //! - `p`: a peck that landed on the genet (the keeper counts it).
 //! - `w`: the keeper's world, a few times a second: the round, when it began on the keeper's clock, the
-//!   keeper's clock now, the chambers taken, the genet, the chambers raided.
+//!   keeper's clock now, the chambers taken, the chambers raided, and the whole genet (its phase, how far
+//!   up, its hits, its chamber, how long in this phase, at the door, and since the colony's last peck),
+//!   which the others take and run on by the same rules to now.
 //! - `g`: the keeper's nest, a chunk of cells at a time, round and round, which the others adopt.
 //! - `a` / `b`: a phone asks the keeper's clock and the keeper answers.
 //!
@@ -18,7 +21,7 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "m")]
 pub enum Msg {
     #[serde(rename = "t")]
-    Tap { j: u8, x: f64, y: f64 },
+    Tap { j: u8, x: f64, y: f64, k: f64 },
     #[serde(rename = "s")]
     Straw { c: u16, o: u8 },
     #[serde(rename = "p")]
@@ -29,11 +32,8 @@ pub enum Msg {
         t0: f64,
         kt: f64,
         open: u8,
-        sn: u8,
-        ss: f64,
-        sh: u8,
-        sc: u8,
         rd: u16,
+        g: GenetWord,
     },
     #[serde(rename = "g")]
     Grid { i: u16, c: String },
@@ -41,6 +41,19 @@ pub enum Msg {
     Ask { c: f64 },
     #[serde(rename = "b")]
     Answer { c: f64, k: f64, to: u8 },
+}
+
+/// The keeper's genet, whole.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GenetWord {
+    pub n: u8,
+    pub s: f64,
+    pub h: u8,
+    pub c: u8,
+    pub i: f64,
+    pub w: f64,
+    pub m: f64,
+    pub a: bool,
 }
 
 const MOST_ROUND: u32 = 1_000_000;
@@ -62,7 +75,9 @@ impl Msg {
         }
         let m: Msg = serde_json::from_str(text).ok()?;
         let ok = match &m {
-            Msg::Tap { j, x, y } => *j <= 2 && fine(*x, 2.0) && fine(*y, 3.0),
+            Msg::Tap { j, x, y, k } => {
+                *j <= 2 && fine(*x, 2.0) && fine(*y, 3.0) && fine(*k, MOST_T)
+            }
             Msg::Straw { c, o } => (*c as usize) < CELLS && *o < OWNERS,
             Msg::Peck => true,
             Msg::World { .. } => m.world_fine(),
@@ -79,15 +94,7 @@ impl Msg {
 impl Msg {
     fn world_fine(&self) -> bool {
         let Msg::World {
-            r,
-            t0,
-            kt,
-            open,
-            sn,
-            ss,
-            sh,
-            sc,
-            ..
+            r, t0, kt, open, g, ..
         } = self
         else {
             return false;
@@ -97,10 +104,13 @@ impl Msg {
             && fine(*kt, MOST_T)
             && (kt - t0).abs() < 1.0e5
             && (*open as usize) <= CHAMBERS
-            && *sn <= 4
-            && (0.0..=1.0).contains(ss)
-            && *sh <= 20
-            && (*sc as usize) < CHAMBERS
+            && g.n <= 4
+            && (0.0..=1.0).contains(&g.s)
+            && g.h <= 20
+            && (g.c as usize) < CHAMBERS
+            && (0.0..=100.0).contains(&g.i)
+            && (0.0..=100.0).contains(&g.w)
+            && (0.0..=10.0).contains(&g.m)
     }
 }
 
@@ -169,6 +179,7 @@ mod tests {
                 j: 0,
                 x: 0.1,
                 y: 0.9,
+                k: 12.5,
             },
             Msg::Straw { c: 40, o: 2 },
             Msg::Peck,
@@ -183,12 +194,14 @@ mod tests {
             "",
             "{}",
             "[1]",
-            "{\"m\":\"t\",\"j\":0,\"x\":1e400,\"y\":0}",
-            "{\"m\":\"t\",\"j\":9,\"x\":0,\"y\":0}",
+            "{\"m\":\"t\",\"j\":0,\"x\":1e400,\"y\":0,\"k\":0}",
+            "{\"m\":\"t\",\"j\":9,\"x\":0,\"y\":0,\"k\":0}",
+            "{\"m\":\"t\",\"j\":0,\"x\":0,\"y\":0}",
             "{\"m\":\"s\",\"c\":9999,\"o\":1}",
             "{\"m\":\"s\",\"c\":3,\"o\":9}",
             "{\"m\":\"g\",\"i\":3,\"c\":\"12\"}",
-            "{\"m\":\"w\",\"r\":1,\"t0\":0,\"kt\":5,\"open\":6,\"sn\":7,\"ss\":0,\"sh\":0,\"sc\":0,\"rd\":0}",
+            "{\"m\":\"w\",\"r\":1,\"t0\":0,\"kt\":5,\"open\":6,\"rd\":0,\"g\":{\"n\":7,\"s\":0,\"h\":0,\"c\":0,\"i\":0,\"w\":0,\"m\":0,\"a\":false}}",
+            "{\"m\":\"w\",\"r\":1,\"t0\":0,\"kt\":5,\"open\":6,\"rd\":0,\"g\":{\"n\":1,\"s\":0,\"h\":0,\"c\":0,\"i\":-1,\"w\":0,\"m\":0,\"a\":false}}",
         ] {
             assert_eq!(Msg::read(junk), None, "{junk}");
         }

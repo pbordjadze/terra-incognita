@@ -75,7 +75,12 @@ pub struct Weaver {
     pub carrying: bool,
     pub home: [f64; 2],
     leg: Leg,
-    jobs: VecDeque<Job>,
+    /// errands waiting, each with the moment it was asked (shared clock)
+    jobs: VecDeque<(Job, f64)>,
+    /// when it last came to rest (shared clock): a waiting errand starts from then, or from its asking
+    free_at: f64,
+    /// its last flight home after an errand: when it set off, and from where
+    went_home: Option<(f64, [f64; 2])>,
     /// when it came onto the page, and when it began to leave (local time)
     pub came: f64,
     pub going: Option<f64>,
@@ -95,6 +100,12 @@ pub fn home_perch(owner: u8) -> [f64; 2] {
     [d[0] + 0.022, d[1] - 0.012]
 }
 
+/// Where a weaver flies at dawn, out of its door and up onto the branches over the nest.
+pub fn dawn_perch(owner: u8) -> [f64; 2] {
+    let d = nest::door(home_chamber(owner));
+    [d[0] * 1.15 + 0.03, nest::CENTRE[1] + nest::RY + 0.09]
+}
+
 impl Weaver {
     /// A weaver already home (yours, alone) or coming in from the page's edge (a friend).
     pub fn new(owner: u8, t: f64, from_edge: bool) -> Weaver {
@@ -107,6 +118,8 @@ impl Weaver {
             home,
             leg: Leg::Rest,
             jobs: VecDeque::with_capacity(MOST_JOBS + 1),
+            free_at: t,
+            went_home: None,
             came: if from_edge { t } else { t - 10.0 },
             going: None,
             genet: None,
@@ -120,15 +133,51 @@ impl Weaver {
         w
     }
 
-    pub fn ask(&mut self, job: Job) {
-        if self.going.is_some() {
+    /// An errand, asked at `at` on the shared clock (the owner's tap, wherever it is heard): it starts
+    /// then, or when the weaver comes to rest, so every phone flies it the same way.
+    pub fn ask(&mut self, job: Job, at: f64) {
+        if self.going.is_some() || !at.is_finite() {
             return;
         }
+        // heard late, an errand asked before it set off home: on its owner's phone it never went home,
+        // so here it doesn't either
+        let home = match self.leg {
+            Leg::Fly {
+                next: Next::Rest, ..
+            }
+            | Leg::Rest => self.went_home,
+            _ => None,
+        };
+        if let Some((t0, a)) = home {
+            if at <= t0 && self.jobs.is_empty() {
+                self.leg = Leg::Rest;
+                self.at = a;
+                self.free_at = t0;
+            }
+        }
+        self.went_home = None;
         if self.jobs.len() >= MOST_JOBS {
             self.jobs.pop_front();
         }
-        self.jobs.push_back(job);
+        self.jobs.push_back((job, at));
         self.asleep = false;
+    }
+
+    /// The shared clock moved under it (a phone joining a room takes the keeper's): its times move too.
+    pub fn shift(&mut self, dt: f64) {
+        self.free_at += dt;
+        self.came += dt;
+        if let Some(g) = &mut self.going {
+            *g += dt;
+        }
+        for j in &mut self.jobs {
+            j.1 += dt;
+        }
+        match &mut self.leg {
+            Leg::Fly { t0, .. } => *t0 += dt,
+            Leg::Busy { until, .. } => *until += dt,
+            Leg::Rest => {}
+        }
     }
 
     pub fn busy(&self) -> bool {
@@ -189,6 +238,7 @@ impl Weaver {
         if self.near(self.home) {
             self.asleep = true;
             self.leg = Leg::Rest;
+            self.free_at = t;
         } else if !matches!(
             self.leg,
             Leg::Fly {
@@ -208,15 +258,15 @@ impl Weaver {
         nest::dist2(self.at, p) < 1e-5
     }
 
-    /// The weaver at local time `t`; what it finished is pushed to `done`.
+    /// The weaver at time `t` (the shared clock); what it finished is pushed to `done`.
     pub fn run(&mut self, t: f64, done: &mut Vec<Done>) {
-        for _ in 0..4 {
+        for _ in 0..6 {
             match self.leg {
                 Leg::Rest => {
-                    let Some(job) = self.jobs.pop_front() else {
+                    let Some((job, at)) = self.jobs.pop_front() else {
                         return;
                     };
-                    self.start(job, t);
+                    self.start(job, self.free_at.max(at).min(t));
                 }
                 Leg::Fly {
                     a,
@@ -239,7 +289,8 @@ impl Weaver {
                     if f < 1.0 {
                         return;
                     }
-                    self.arrive(next, t);
+                    // the next leg begins when this one ended, not at this frame: the same at any rate
+                    self.arrive(next, t0 + dur.max(1e-3));
                 }
                 Leg::Busy { at, until, then } => {
                     self.at = at;
@@ -251,7 +302,7 @@ impl Weaver {
                     if t < until {
                         return;
                     }
-                    self.finish(then, t, done);
+                    self.finish(then, until, done);
                 }
             }
         }
@@ -261,8 +312,11 @@ impl Weaver {
         match job {
             Job::Build(p) => {
                 // the grass below, a little toward where it is going
-                let gx =
-                    (p[0] * 0.7 + self.at[0] * 0.3 + 0.05 * (t * 7.3).sin()).clamp(-0.46, 0.46);
+                // (a little to one side by the place's own hash, so every phone picks the same tuft)
+                let h =
+                    nest::mix((p[0] * 1.0e4) as i32 as u32 ^ ((p[1] * 1.0e4) as i32 as u32) << 7);
+                let gx = (p[0] * 0.7 + self.at[0] * 0.3 + 0.1 * (nest::unit(h) - 0.5))
+                    .clamp(-0.46, 0.46);
                 let grass = [gx, 0.005];
                 if self.carrying {
                     self.leg = fly(self.at, p, t, 0.08, Next::Push(p));
@@ -317,6 +371,7 @@ impl Weaver {
             Next::Home => {
                 self.at = self.home;
                 self.leg = Leg::Rest;
+                self.free_at = t;
                 self.asleep = true;
             }
             Next::Away => {
@@ -330,7 +385,10 @@ impl Weaver {
                     next: Next::Rest,
                 };
             }
-            Next::Rest => self.leg = Leg::Rest,
+            Next::Rest => {
+                self.leg = Leg::Rest;
+                self.free_at = t;
+            }
         }
     }
 
@@ -352,15 +410,20 @@ impl Weaver {
                 done.push(Done::Called(p));
                 self.rest_or_home(t);
             }
-            Next::Home | Next::Away | Next::Rest => self.leg = Leg::Rest,
+            Next::Home | Next::Away | Next::Rest => {
+                self.leg = Leg::Rest;
+                self.free_at = t;
+            }
         }
     }
 
     fn rest_or_home(&mut self, t: f64) {
         if self.jobs.is_empty() {
             self.leg = fly(self.at, self.home, t, 0.05, Next::Rest);
+            self.went_home = Some((t, self.at));
         } else {
             self.leg = Leg::Rest;
+            self.free_at = t;
         }
     }
 
@@ -390,7 +453,7 @@ mod tests {
     fn a_tap_brings_a_straw() {
         let mut w = Weaver::new(1, 0.0, false);
         let p = nest::CENTRE;
-        w.ask(Job::Build(p));
+        w.ask(Job::Build(p), 0.0);
         let mut done = Vec::new();
         let mut t = 0.0;
         while t < 4.0 && done.is_empty() {

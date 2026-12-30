@@ -125,3 +125,32 @@ fn a_driven_off_genet_runs_down_the_trunk_and_away() {
     assert!(low < 0.05, "it came down the trunk: {low}");
     assert_eq!(s.phase, Phase::Away);
 }
+
+#[test]
+fn the_colonys_mob_ends_with_the_genet_driven_down_and_off() {
+    let n = nest::Nest::new();
+    let mut s = day::Genet::default();
+    let mut d = 0.0;
+    let (mut mob_from, mut fell_at, mut gone_at) = (None, None, None);
+    while d < day::ROUND && gone_at.is_none() {
+        let was = s.phase;
+        let news = s.run(d, STEP, 0, &n, true);
+        if mob_from.is_none() && s.s >= day::MOB_FROM {
+            mob_from = Some(d);
+        }
+        assert!(
+            !matches!(news, Some(day::RaidNews::Raided(_))),
+            "it got in past the mob"
+        );
+        if s.phase == Phase::Falling && was != Phase::Falling {
+            fell_at = Some(d);
+        }
+        if was == Phase::Falling && s.phase == Phase::Away {
+            gone_at = Some(d);
+        }
+        d += STEP;
+    }
+    let (m, f, g) = (mob_from.unwrap(), fell_at.unwrap(), gone_at.unwrap());
+    assert!(f - m < 9.0, "the mob went on {:.1} s", f - m);
+    assert!(g - f < 4.0, "it took {:.1} s to slink off", g - f);
+}

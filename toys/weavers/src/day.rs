@@ -14,6 +14,8 @@ pub const LIGHTS: f64 = 28.5;
 pub const HOLD: f64 = 32.0;
 pub const HOLD_END: f64 = 42.0;
 pub const DAWN: f64 = 38.5;
+/// When the colony wakes and streams out of the doors into the light.
+pub const WAKE: f64 = 39.0;
 /// When a new chamber opens, after a night with every bird warm.
 pub const OPENS: f64 = 39.5;
 /// Building is possible from the first light to a little after dusk begins.
@@ -272,10 +274,18 @@ pub struct Genet {
     pub came: bool,
     /// how long it has waited at the door in all (a peck knocks it back, but its patience is kept)
     pub waited: f64,
+    /// how long the colony has mobbed it since its last peck from them
+    pub mob: f64,
 }
 
 /// Pecks that drive a genet off (the colony mobs it with alarm calls; invented: the number).
 pub const HITS: u8 = 6;
+/// Once it is up by the nest the colony mobs it, a peck every so often (s; invented), each one counted:
+/// alone it gives up within a few seconds at the door (where spiky straws hold it), and a person's
+/// pecks finish it sooner and lower down.
+pub const MOB_FROM: f64 = 0.55;
+pub const MOB_EVERY: f64 = 1.1;
+const MOB_KNOCK: f64 = 0.03;
 pub const CLIMB: f64 = 0.1;
 /// How fast a driven-off genet runs back down its way and off across the sand (of its way a second).
 pub const RETREAT: f64 = 0.55;
@@ -335,6 +345,8 @@ pub fn genet_way(chamber: usize, s: f64) -> [f64; 2] {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RaidNews {
     Came,
+    /// the colony's mob landed a peck
+    Mobbed,
     Fell,
     Raided(u8),
 }
@@ -365,6 +377,7 @@ impl Genet {
                         since: 0.0,
                         came: true,
                         waited: 0.0,
+                        mob: 0.0,
                     };
                     return Some(RaidNews::Came);
                 }
@@ -375,6 +388,7 @@ impl Genet {
                     self.phase = Phase::AtDoor;
                     self.since = 0.0;
                 }
+                return self.mobbed(dt);
             }
             Phase::AtDoor => {
                 let wait = if spikes { 4.5 } else { 0.6 };
@@ -384,6 +398,7 @@ impl Genet {
                     self.since = 0.0;
                     return Some(RaidNews::Raided(self.chamber));
                 }
+                return self.mobbed(dt);
             }
             Phase::Falling => {
                 if self.since * RETREAT > self.s + SLINK {
@@ -400,13 +415,30 @@ impl Genet {
         None
     }
 
-    /// A peck on the genet (the keeper counts them).
+    /// The colony's mob, up by the nest: now and then one of them lands a peck.
+    fn mobbed(&mut self, dt: f64) -> Option<RaidNews> {
+        if self.s < MOB_FROM {
+            return None;
+        }
+        self.mob += dt;
+        if self.mob < MOB_EVERY {
+            return None;
+        }
+        self.mob -= MOB_EVERY;
+        Some(self.knock(MOB_KNOCK).unwrap_or(RaidNews::Mobbed))
+    }
+
+    /// A person's peck on the genet (the keeper counts them).
     pub fn peck(&mut self) -> Option<RaidNews> {
+        self.knock(KNOCK)
+    }
+
+    fn knock(&mut self, by: f64) -> Option<RaidNews> {
         if !matches!(self.phase, Phase::Climbing | Phase::AtDoor) {
             return None;
         }
         self.hits = self.hits.saturating_add(1);
-        self.s = (self.s - KNOCK).max(0.0);
+        self.s = (self.s - by).max(0.0);
         if self.phase == Phase::AtDoor {
             self.phase = Phase::Climbing;
         }

@@ -126,14 +126,19 @@ fn colony(p: &mut Painter, s: &Scene, d: f64) {
                 f > 0.0 && f < 1.0,
                 (1.0 - day::smooth((f - 0.85) / 0.15)) as f32,
             )
-        } else if d < 1.5 {
-            let f = (d / 1.5).clamp(0.0, 1.0);
+        } else if d >= day::WAKE {
+            // dawn: out of the doors one after another, up onto the branches
+            let f = (d - day::WAKE - 0.22 * b as f64) / 1.4;
+            if f <= 0.0 {
+                continue;
+            }
+            let f = f.min(1.0);
             (
-                day::arc(door, home, f, 0.03),
+                day::arc(door, home, f, 0.08),
                 (home[0] - door[0]).signum(),
                 false,
                 f < 1.0,
-                day::smooth(f / 0.15) as f32,
+                day::smooth(f / 0.12) as f32,
             )
         } else if d >= day::DUSK + 3.5 {
             continue;
@@ -184,7 +189,9 @@ fn mobbing(s: &Scene, b: usize) -> Option<([f64; 2], f64, [f64; 2])> {
     let sn = &s.game.genet;
     let head = sn.head()?;
     let w = match sn.phase {
-        Phase::Climbing | Phase::AtDoor => day::smooth((sn.s - 0.15 - 0.04 * b as f64) / 0.12),
+        Phase::Climbing | Phase::AtDoor => {
+            day::smooth((sn.s - day::MOB_FROM + 0.12 - 0.03 * b as f64) / 0.1)
+        }
         Phase::Falling => 1.0 - day::smooth((sn.since - 0.8) / 1.0),
         _ => 0.0,
     };
@@ -268,7 +275,7 @@ fn weaver(p: &mut Painter, s: &Scene, w: &Weaver) {
         owner: w.owner,
         flying,
         beat: (t * 12.0).floor() / 12.0 * 8.0 + w.owner as f64 * 0.21,
-        carry: w.straw_left(s.game.t),
+        carry: w.straw_left(s.game.now()),
         inked,
         size: BIRD * 1.3,
         fluffed: false,

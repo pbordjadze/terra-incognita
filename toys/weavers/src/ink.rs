@@ -231,7 +231,7 @@ pub struct Pose {
 }
 
 /// How far a drawn point wanders from one drawing to the next (of the figure's size).
-const BOIL: f64 = 0.1;
+const BOIL: f64 = 0.22;
 
 /// The wander of the point drawn at (`x`, `y`) of a figure in drawing `boil`.
 pub fn jig(boil: u32, x: f64, y: f64) -> [f64; 2] {
@@ -296,12 +296,14 @@ pub fn weaver(p: &mut Painter, v: &View, q: &Pose) {
     let fat = if q.fluffed { 1.18 } else { 1.0 };
     let fill = [BUFF[0], BUFF[1], BUFF[2], 0.97 * (0.35 + 0.65 * inked)];
     let inkc = [col[0], col[1], col[2], 0.95];
+    // the outline's weight drawn again each drawing too, a little heavier or lighter
+    let heavy = 1.0 + 0.5 * jig(q.boil ^ 0xB0B, 1.0, 2.0)[0];
     let blob = |p: &mut Painter, a: [f64; 2], b: [f64; 2], r: f64| {
         p.line(v.px(a), v.px(b), (r * v.s) as f32, soft, inkc);
         p.line(
             v.px(a),
             v.px(b),
-            ((r - edge).max(0.0) * v.s) as f32,
+            ((r - edge * heavy).max(0.0) * v.s) as f32,
             soft,
             fill,
         );

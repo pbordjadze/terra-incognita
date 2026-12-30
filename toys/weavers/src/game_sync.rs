@@ -3,9 +3,9 @@
 
 use super::{Event, Game, GRID_CELLS, GRID_EVERY, TRUST, WORLD_EVERY};
 use crate::birds::{Job, Weaver};
-use crate::day::{self, Phase, RaidNews};
+use crate::day::{self, Genet, Phase, RaidNews};
 use crate::nest::{self, Nest, CELLS};
-use crate::net::Msg;
+use crate::net::{GenetWord, Msg};
 use toy_kit::together::{Line, News};
 
 impl Game {
@@ -22,6 +22,11 @@ impl Game {
                     if !line.keeper() {
                         self.clock.forget();
                         self.events.push(Event::Joined);
+                        // joining, this phone's weaver comes in from the page's edge, as the
+                        // others see it come; those already there are home
+                        self.joined_at = self.t;
+                        let now = self.now();
+                        self.me = Weaver::new(self.owner(), now, true);
                     }
                 }
                 News::Came(s) => self.came(s),
@@ -55,7 +60,8 @@ impl Game {
         self.me.home = crate::birds::home_perch(new);
         // a new seat is a new chamber: a resting weaver goes to it (never sitting on another's)
         if !self.me.busy() {
-            self.me.ask(Job::Visit(self.me.home));
+            let now = self.now();
+            self.me.ask(Job::Visit(self.me.home), now);
         }
     }
 
@@ -74,15 +80,18 @@ impl Game {
         }
         self.friends.retain(|f| f.owner != owner);
         self.fades.retain(|&(o, _)| o != owner);
+        self.vacated &= !(1 << crate::birds::home_chamber(owner));
         if self.friends.len() < 4 {
-            self.friends.push(Weaver::new(owner, self.t, true));
+            let now = self.now();
+            let new = self.t - self.joined_at > 0.6;
+            self.friends.push(Weaver::new(owner, now, new));
             self.events.push(Event::Came(owner));
         }
     }
 
     pub(super) fn went(&mut self, s: u8) {
         let owner = (s % 4) + 1;
-        let t = self.t;
+        let t = self.now();
         let mut left = false;
         for f in self
             .friends
@@ -94,8 +103,13 @@ impl Game {
         }
         if left {
             self.events.push(Event::Went(owner));
+            // their pair goes with them: tonight their chamber stands empty
+            let k = crate::birds::home_chamber(owner);
+            if self.nest.taken(k) {
+                self.vacated |= 1 << k;
+            }
             if !self.fades.iter().any(|&(o, _)| o == owner) {
-                self.fades.push((owner, t));
+                self.fades.push((owner, self.t));
             }
         }
     }
@@ -128,8 +142,11 @@ impl Game {
 
     pub(super) fn hear(&mut self, from: u8, msg: Msg, line: &mut Line) {
         match msg {
-            Msg::Tap { j, x, y } => {
+            Msg::Tap { j, x, y, k } => {
                 let head = self.genet.head();
+                // asked when its owner tapped (never later than now, nor long before)
+                let now = self.now();
+                let k = k.clamp(now - 1.0, now);
                 if let Some(f) = self.friend(from) {
                     f.genet = head;
                     let job = match j {
@@ -137,7 +154,7 @@ impl Game {
                         1 => Job::Mob,
                         _ => Job::Visit([x, y]),
                     };
-                    f.ask(job);
+                    f.ask(job, k);
                     let owner = f.owner;
                     self.events.push(Event::Sent { owner, at: [x, y] });
                 }
@@ -214,11 +231,8 @@ impl Game {
             t0,
             kt,
             open,
-            sn,
-            ss,
-            sh,
-            sc,
             rd,
+            g,
         } = msg
         else {
             return;
@@ -243,45 +257,53 @@ impl Game {
         self.nest.open = open;
         let fresh_raid = rd & !self.nest.raided;
         self.nest.raided = rd;
-        let phase = day::Phase::from(sn).unwrap_or_default();
-        let was = self.genet.phase;
-        if phase != was {
-            if was == Phase::Away && phase == Phase::Climbing {
-                self.events.push(Event::Genet(RaidNews::Came));
-            }
-            if phase == Phase::Falling {
-                self.events.push(Event::Genet(RaidNews::Fell));
-            }
-            self.genet.since = 0.0;
-        }
         if fresh_raid != 0 {
             self.events.push(Event::Genet(RaidNews::Raided(
                 fresh_raid.trailing_zeros() as u8
             )));
         }
-        self.genet.phase = phase;
-        // where the keeper's genet is now: its word, carried on by the climb for as long as the word
-        // took to come; a small difference eased, a real one taken at once
-        let age = (self.t + self.clock.off - kt).clamp(0.0, 0.5);
-        let now = if phase == Phase::Climbing {
-            (ss + day::CLIMB * age).min(1.0)
-        } else {
-            ss
+        self.genet_word(g, kt);
+    }
+
+    /// The keeper's genet as it was at `kt` (its clock), run on by the same rules to this phone's last
+    /// step, so both phones see it at one height.
+    fn genet_word(&mut self, g: GenetWord, kt: f64) {
+        let was = self.genet.phase;
+        let people = g.h > self.genet.hits;
+        self.genet = Genet {
+            phase: Phase::from(g.n).unwrap_or_default(),
+            s: g.s,
+            hits: g.h,
+            chamber: g.c,
+            since: g.i,
+            came: g.a,
+            waited: g.w,
+            mob: g.m,
         };
-        if (now - self.genet.s).abs() > 0.02 || phase != Phase::Climbing {
-            self.genet.s = now;
-        } else {
-            self.genet.s += (now - self.genet.s) * 0.5;
+        let last = self.step_n as f64 * super::STEP + self.clock.off;
+        let behind = (last - kt).clamp(0.0, 0.6);
+        let steps = (behind / super::STEP).round() as i64;
+        let d0 = kt - self.t0;
+        for i in 0..steps {
+            let d = d0 + (i + 1) as f64 * super::STEP;
+            self.genet
+                .run(d, super::STEP, self.round, &self.nest, self.on[2]);
         }
-        if sh > self.genet.hits && phase != Phase::Away {
-            // the colony's pecks (and any friend's) seen here as the keeper counted them
+        let phase = self.genet.phase;
+        if phase != was {
+            if was == Phase::Away && phase != Phase::Away {
+                self.tell(RaidNews::Came);
+            }
+            if phase == Phase::Falling {
+                self.tell(RaidNews::Fell);
+            }
+        }
+        if people && phase != Phase::Away {
+            // a friend's peck, as the keeper counted it
             if let Some(at) = self.genet.head() {
                 self.events.push(Event::Peck { owner: 0, at });
             }
         }
-        self.genet.hits = sh;
-        self.genet.chamber = sc;
-        self.genet.came = phase != Phase::Away || self.genet.came;
     }
 
     pub(super) fn clock_ask(&mut self, line: &mut Line) {
@@ -306,13 +328,20 @@ impl Game {
                 Msg::World {
                     r: self.round,
                     t0: self.t0,
-                    kt: self.t + self.clock.off,
+                    // the genet is as of the last step: its time, on the shared clock
+                    kt: self.step_n as f64 * super::STEP + self.clock.off,
                     open: self.nest.open,
-                    sn: self.genet.phase as u8,
-                    ss: self.genet.s.clamp(0.0, 1.0),
-                    sh: self.genet.hits.min(20),
-                    sc: self.genet.chamber.min(nest::CHAMBERS as u8 - 1),
                     rd: self.nest.raided,
+                    g: GenetWord {
+                        n: self.genet.phase as u8,
+                        s: self.genet.s.clamp(0.0, 1.0),
+                        h: self.genet.hits.min(20),
+                        c: self.genet.chamber.min(nest::CHAMBERS as u8 - 1),
+                        i: self.genet.since.clamp(0.0, 99.0),
+                        w: self.genet.waited.clamp(0.0, 99.0),
+                        m: self.genet.mob.clamp(0.0, 9.0),
+                        a: self.genet.came,
+                    },
                 }
                 .text(),
             );

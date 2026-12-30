@@ -87,7 +87,7 @@ impl Weavers {
         self.marks.push(Mark {
             at,
             owner,
-            t0: self.t,
+            t0: self.game.now(),
             kind,
         });
     }
@@ -220,7 +220,7 @@ impl Weavers {
         match e {
             Event::Judged { k, warm } => {
                 self.judged[k] = Judged {
-                    at: Some(self.t),
+                    at: Some(self.game.now()),
                     warm,
                 };
                 let x = nest::chamber_x(k);
@@ -234,7 +234,7 @@ impl Weavers {
                 });
             }
             Event::Night { warm, of } => {
-                self.count = Some((warm, of, self.t));
+                self.count = Some((warm, of, self.game.now()));
                 let all = warm >= of && of > 0;
                 self.sound.hit(Hit::Strum {
                     chord: 0,
@@ -264,7 +264,9 @@ impl Weavers {
 
     /// A new chamber at dawn: the band's chord and two whistles climbing together.
     fn opened_heard(&mut self, ctx: &mut Ctx, k: usize) {
-        self.opened = Some((k, self.t));
+        // timed from the dawn's moment, so a phone that heard it a little late draws it in step
+        let late = (self.game.d() - day::OPENS).clamp(0.0, 3.0);
+        self.opened = Some((k, self.game.now() - late));
         let pan = Self::pan(nest::chamber_x(k));
         self.sound.hit(Hit::Strum { chord: 0, vel: 1.0 });
         self.sound.hit(Hit::Whistle {
@@ -286,7 +288,7 @@ impl Weavers {
 
     fn genet_heard(&mut self, n: RaidNews) {
         match n {
-            RaidNews::Came => {}
+            RaidNews::Came | RaidNews::Mobbed => {}
             RaidNews::Fell => {
                 self.sound.hit(Hit::Strum { chord: 2, vel: 0.7 });
                 self.sound.hit(Hit::Whistle {
@@ -382,13 +384,15 @@ impl Weavers {
         }
         self.thatch
             .ink_on(&mut self.painter, &self.view, self.t, &self.game.fades);
+        // the figures are timed on the shared clock, so both phones draw the same drawing at once
+        let now = self.game.now();
         let scene = Scene {
             game: &self.game,
             view: &self.view,
             t: if self.still {
-                self.t
+                now
             } else {
-                (self.t * DRAWINGS).floor() / DRAWINGS
+                (now * DRAWINGS).floor() / DRAWINGS
             },
             marks: &self.marks,
             judged: &self.judged,
@@ -397,7 +401,7 @@ impl Weavers {
             boil: if self.still {
                 0
             } else {
-                (self.t * DRAWINGS).floor() as u32 | 1
+                (now * DRAWINGS).floor().rem_euclid(1.0e6) as u32 | 1
             },
         };
         picture::sky(&mut self.nib, &scene);
@@ -576,13 +580,14 @@ impl Toy for Weavers {
         }
         self.game.run(t, dt, &mut ctx.together);
         self.events(ctx);
-        let e = (t * DRAWINGS).floor() as i64;
+        let now = self.game.now();
+        let e = (now * DRAWINGS).floor() as i64;
         if e != self.exposure || self.still {
             self.exposure = e;
             self.compose();
         }
         self.ears(dt);
-        self.marks.retain(|m| t - m.t0 < 1.0);
+        self.marks.retain(|m| (0.0..1.0).contains(&(now - m.t0)));
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

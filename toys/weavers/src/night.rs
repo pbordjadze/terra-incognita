@@ -39,6 +39,11 @@ pub fn chambers(p: &mut Painter, s: &Scene, night: f64) {
             _ => 0.0,
         };
         let a = night as f32;
+        if s.game.vacated & (1 << k) != 0 {
+            // their pair went with their friend: the chamber stands empty tonight, frosted over
+            empty(p, s, k, door, a);
+            continue;
+        }
         if warm < 1.0 {
             cold(p, s, k, door, a * (1.0 - warm) as f32);
         }
@@ -77,6 +82,47 @@ fn mouth(p: &mut Painter, s: &Scene, door: [f64; 2]) {
 }
 
 fn cold(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
+    frost(p, s, k, door, a);
+    // the pair and their young, fluffed against the cold and shivering, in grey
+    for b in 0..PER_CHAMBER {
+        let shiver = ink::jig(s.boil, b as f64, 9.0 + k as f64);
+        let x = door[0] - 0.012 + 0.008 * b as f64 + 0.0015 * shiver[0];
+        ink::sleeper(p, s.view, [x, door[1] - 0.004], BIRD * 0.55, 0, 0.6 * a);
+    }
+}
+
+/// A chamber left empty: the frost grown over its dark mouth, no one inside, and a few pale feathers
+/// of its owners' ink on the sill where they went.
+fn empty(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
+    let v = s.view;
+    frost(p, s, k, door, a);
+    // the dark of the empty door, over the frost round it
+    p.disc(
+        v.px([door[0], door[1] - 0.003]),
+        (0.0105 * v.s) as f32,
+        (0.8 * v.ppp) as f32,
+        [0.03, 0.03, 0.06, 0.92 * a],
+    );
+    let owner = (1..=4u8)
+        .find(|&o| crate::birds::home_chamber(o) == k)
+        .unwrap_or(0);
+    let col = ink::ink(nest::dried(owner));
+    for j in 0..3 {
+        let x = door[0] - 0.01 + 0.01 * j as f64;
+        let y = door[1] - 0.016 - 0.003 * (j % 2) as f64;
+        pen(
+            p,
+            v,
+            &[[x, y], [x + 0.006, y - 0.007], [x + 0.013, y - 0.008]],
+            0.0032,
+            col,
+            0.9 * a,
+            1.0,
+        );
+    }
+}
+
+fn frost(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
     let v = s.view;
     wash(p, v, [door[0], door[1] + 0.01], 0.05, COLD, 0.5 * a);
     // frost: six-armed crystals round the door, sketched again each drawing
@@ -103,12 +149,6 @@ fn cold(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
                 1.0,
             );
         }
-    }
-    // the pair and their young, fluffed against the cold and shivering, in grey
-    for b in 0..PER_CHAMBER {
-        let shiver = ink::jig(s.boil, b as f64, 9.0 + k as f64);
-        let x = door[0] - 0.012 + 0.008 * b as f64 + 0.0015 * shiver[0];
-        ink::sleeper(p, v, [x, door[1] - 0.004], BIRD * 0.55, 0, 0.6 * a);
     }
 }
 

@@ -99,7 +99,15 @@ pub struct Game {
     grid_at: f64,
     grid_i: usize,
     ask_at: f64,
-    mob_at: f64,
+    /// the genet's news already told this round (1 came, 2 fell), so a follower's guess and the
+    /// keeper's word don't tell it twice
+    told: u8,
+    /// the shared clock's offset the weavers last ran on
+    off_seen: f64,
+    /// chambers whose people's pair has gone with their friend this round: empty, and not counted
+    pub vacated: u16,
+    /// when this phone joined a room (local), so those already in it are found at home
+    joined_at: f64,
     recent: Vec<f64>,
     scratch: Vec<(usize, usize)>,
     done: Vec<Done>,
@@ -138,7 +146,10 @@ impl Game {
             grid_at: 0.0,
             grid_i: 0,
             ask_at: 0.0,
-            mob_at: 0.0,
+            told: 0,
+            off_seen: 0.0,
+            vacated: 0,
+            joined_at: -100.0,
             recent: vec![-100.0; CELLS],
             scratch: Vec::with_capacity(16),
             done: Vec::with_capacity(8),
@@ -148,6 +159,11 @@ impl Game {
     /// The day's time now (s into the round).
     pub fn d(&self) -> f64 {
         self.t + self.clock.off - self.t0
+    }
+
+    /// The shared clock now (the keeper's): what the weavers fly by, and the drawings are timed on.
+    pub fn now(&self) -> f64 {
+        self.t + self.clock.off
     }
 
     /// This phone's ink: its seat's while in a room, and kept after the room parts, so a weaver
@@ -172,17 +188,19 @@ impl Game {
                 let q = day::genet_way(self.genet.chamber as usize, self.genet.s - 0.03 * i as f64);
                 nest::dist2(p, q) < 0.07 * 0.07
             });
-        let (job, j) = if near_genet {
-            (Job::Mob, 1)
+        // where the weaver goes: sent with the errand, so a friend's phone flies it to the same place
+        let (job, j, q) = if near_genet {
+            (Job::Mob, 1, p)
         } else if self.building() && self.nest.cell_at(p).is_some() {
-            (Job::Build(p), 0)
+            (Job::Build(p), 0, p)
         } else if self.d() > day::DUSK + 1.0 {
-            (Job::Visit(self.me.home), 2)
+            (Job::Visit(self.me.home), 2, self.me.home)
         } else {
-            (Job::Visit(p), 2)
+            (Job::Visit(p), 2, p)
         };
+        let k = self.now();
         self.me.genet = self.genet.head();
-        self.me.ask(job);
+        self.me.ask(job, k);
         self.events.push(Event::Sent {
             owner: self.owner(),
             at: p,
@@ -191,8 +209,9 @@ impl Game {
             line.send(
                 Msg::Tap {
                     j,
-                    x: p[0],
-                    y: p[1],
+                    x: q[0],
+                    y: q[1],
+                    k,
                 }
                 .text(),
             );
@@ -212,10 +231,9 @@ impl Game {
         self.listen(line);
         self.keeper = line.keeper();
         self.clock_ask(line);
-        self.steps(t);
+        self.reclock();
+        self.steps(t, line);
         self.t = t;
-        let d = self.d();
-        self.weavers(d, line);
         self.fades_dry();
         self.speak(line);
     }
@@ -223,7 +241,7 @@ impl Game {
     /// The shared world (the day's roll, the colony's straws, the genet, the night's judging) moves on
     /// a fixed step of local time, numbered, so a phone at 30 frames a second and one at 120 take the
     /// same steps and see the same things happen at the same moments.
-    fn steps(&mut self, t: f64) {
+    fn steps(&mut self, t: f64, line: &mut Line) {
         let target = (t / STEP + 1e-6).floor() as i64;
         if self.step_n < 0 || target - self.step_n > MOST_STEPS {
             // the first frame, or back from a long pause: start from here
@@ -237,7 +255,23 @@ impl Game {
             self.colony(d);
             self.genet_step(d, STEP);
             self.night(d);
+            self.weavers(d, line);
             self.last_d = d;
+        }
+    }
+
+    /// The shared clock jumped (a phone takes the keeper's on joining): the weavers' times move with
+    /// it, so no bird leaps or stalls; a small correction is left to the clock.
+    fn reclock(&mut self) {
+        let jump = self.clock.off - self.off_seen;
+        if jump.abs() > 0.2 {
+            self.me.shift(jump);
+            for f in &mut self.friends {
+                f.shift(jump);
+            }
+        }
+        if jump.abs() > 0.2 || !self.started {
+            self.off_seen = self.clock.off;
         }
     }
 
@@ -255,6 +289,8 @@ impl Game {
         self.round = round.min(999_999);
         self.nest.weather(self.round);
         self.nest.raided = 0;
+        self.vacated = 0;
+        self.told = 0;
         self.genet.new_round();
         self.me.wake();
         for f in &mut self.friends {
@@ -283,48 +319,68 @@ impl Game {
         self.scratch = out;
     }
 
+    /// The genet on the fixed step. The keeper's is the world's; a follower runs the same rules between
+    /// the keeper's words (so it climbs, is mobbed and slinks off at the same moments), but only the
+    /// keeper's word says it got in.
     fn genet_step(&mut self, d: f64, dt: f64) {
-        if self.keeper {
-            if let Some(n) = self.genet.run(d, dt, self.round, &self.nest, self.on[2]) {
-                self.genet_news(n);
-            }
-            // the colony mobs it too, with alarm calls, now and then
-            if self.genet.phase == Phase::Climbing
-                && self.genet.s > 0.35
-                && self.t - self.mob_at > 3.5
-            {
-                self.mob_at = self.t;
+        let n = self.genet.run(d, dt, self.round, &self.nest, self.on[2]);
+        match n {
+            Some(RaidNews::Mobbed) | Some(RaidNews::Fell) => {
+                // the colony's peck, seen where it landed
                 if let Some(at) = self.genet.head() {
                     self.events.push(Event::Peck { owner: 0, at });
                 }
-                if let Some(n) = self.genet.peck() {
-                    self.genet_news(n);
+                if n == Some(RaidNews::Fell) {
+                    self.tell(RaidNews::Fell);
                 }
             }
-        } else if self.genet.phase == Phase::Climbing {
-            // between the keeper's words, it climbs on as it was climbing
-            self.genet.s = (self.genet.s + day::CLIMB * dt).min(1.0);
-            self.genet.since += dt;
-        } else {
-            self.genet.since += dt;
+            Some(RaidNews::Raided(_)) if self.keeper => {
+                self.genet_news(n.unwrap_or(RaidNews::Came))
+            }
+            Some(RaidNews::Came) => self.tell(RaidNews::Came),
+            _ => {}
+        }
+    }
+
+    /// The genet's coming and its fall, told once a round however it is learnt.
+    pub(super) fn tell(&mut self, n: RaidNews) {
+        let bit = match n {
+            RaidNews::Came => 1,
+            RaidNews::Fell => 2,
+            _ => 0,
+        };
+        if self.told & bit == 0 {
+            self.told |= bit;
+            self.events.push(Event::Genet(n));
         }
     }
 
     fn genet_news(&mut self, n: RaidNews) {
-        if let RaidNews::Raided(k) = n {
-            self.nest.raided |= 1 << k;
+        match n {
+            RaidNews::Raided(k) => {
+                self.nest.raided |= 1 << k;
+                self.events.push(Event::Genet(n));
+            }
+            RaidNews::Came | RaidNews::Fell => self.tell(n),
+            RaidNews::Mobbed => {}
         }
-        self.events.push(Event::Genet(n));
     }
 
     fn weavers(&mut self, d: f64, line: &mut Line) {
         let head = self.genet.head();
-        let t = self.t;
-        let bedtime = d > day::DUSK + 1.5;
+        let t = self.now();
+        let bedtime = (day::DUSK + 1.5..day::WAKE).contains(&d);
         let mut done = std::mem::take(&mut self.done);
         self.me.genet = head;
         if bedtime && !self.me.busy() {
             self.me.bed(t);
+        }
+        // at dawn, out of the door and up into the light
+        let dawn = self.last_d < day::WAKE && d >= day::WAKE;
+        if dawn {
+            self.me.wake();
+            self.me
+                .ask(Job::Visit(crate::birds::dawn_perch(self.me.owner)), t);
         }
         done.clear();
         self.me.run(t, &mut done);
@@ -336,6 +392,10 @@ impl Game {
             f.genet = head;
             if bedtime && !f.busy() {
                 f.bed(t);
+            }
+            if dawn && f.going.is_none() {
+                f.wake();
+                f.ask(Job::Visit(crate::birds::dawn_perch(f.owner)), t);
             }
             done.clear();
             f.run(t, &mut done);
@@ -400,16 +460,24 @@ impl Game {
     fn night(&mut self, d: f64) {
         let a = self.last_d;
         let air = self.air();
+        let home = |k: usize| self.nest.taken(k) && self.vacated & (1 << k) == 0;
         for k in 0..nest::CHAMBERS {
             let at = day::LIGHTS + 0.3 * k as f64;
-            if a < at && d >= at && self.nest.taken(k) {
+            if a < at && d >= at && home(k) {
                 let warm = self.nest.warm(k, air, self.on[0]);
                 self.events.push(Event::Judged { k, warm });
             }
         }
         if a < day::HOLD && d >= day::HOLD {
-            let warm = self.nest.warm_birds(air, self.on[0]);
-            let of = self.nest.colony();
+            // a chamber whose pair went with their friend is empty tonight, and not in the count
+            let gone = (0..nest::CHAMBERS)
+                .filter(|&k| self.nest.taken(k) && !home(k))
+                .count() as u32;
+            let warm = (0..nest::CHAMBERS)
+                .filter(|&k| home(k) && self.nest.warm(k, air, self.on[0]))
+                .count() as u32
+                * nest::PER_CHAMBER;
+            let of = self.nest.colony() - gone * nest::PER_CHAMBER;
             self.best = self.best.max(warm);
             self.last = Some((warm, of));
             self.events.push(Event::Night { warm, of });
