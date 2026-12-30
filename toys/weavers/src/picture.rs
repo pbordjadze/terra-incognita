@@ -7,8 +7,9 @@
 use crate::birds::Weaver;
 use crate::day::{self, Phase};
 use crate::game::Game;
-use crate::ink::{self, pen, wash, Pose, View, EMBER, FROST, WHITE};
-use crate::nest::{self, CHAMBERS, PER_CHAMBER};
+use crate::ink::{self, pen, Pose, View, WHITE};
+use crate::nest::{self, CHAMBERS};
+use crate::night;
 use toy_kit::paint::Painter;
 
 /// The weavers' drawn size (body to bill, world units; larger than life, to be seen).
@@ -19,6 +20,8 @@ pub enum Kind {
     Flick,
     Burst,
     Call,
+    /// where a weaver was sent: the animator's pencil marking the place first
+    Aim,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -45,6 +48,10 @@ pub struct Scene<'a> {
     pub judged: &'a [Judged; CHAMBERS],
     /// the night's count, once made: (warm, of, when)
     pub count: Option<(u32, u32, f64)>,
+    /// the chamber opened this dawn, and when
+    pub opened: Option<(usize, f64)>,
+    /// the drawing's number, for the boil (0 when motion is reduced)
+    pub boil: u32,
 }
 
 /// The sky's figures, drawn before the tree so it stands in front of them.
@@ -67,7 +74,7 @@ pub fn sky(p: &mut Painter, s: &Scene) {
 pub fn over(p: &mut Painter, s: &Scene) {
     let d = s.game.d();
     let (_, _, night) = day::light(d);
-    chambers(p, s, night);
+    night::chambers(p, s, night);
     falcon(p, s, night);
     colony(p, s, d);
     genet(p, s);
@@ -76,100 +83,8 @@ pub fn over(p: &mut Painter, s: &Scene) {
         weaver(p, s, f);
     }
     marks(p, s);
+    night::opening(p, s);
     frost(p, s, night);
-}
-
-fn chambers(p: &mut Painter, s: &Scene, night: f64) {
-    let v = s.view;
-    let n = &s.game.nest;
-    for k in 0..CHAMBERS {
-        if !n.taken(k) {
-            continue;
-        }
-        let door = nest::door(k);
-        // the mouth of a built chamber: a dark hole under the thatch, its spiky straws pointing down
-        if n.built(k) {
-            p.disc(
-                v.px([door[0], door[1] - 0.004]),
-                (0.011 * v.s) as f32,
-                (0.8 * v.ppp) as f32,
-                [0.05, 0.04, 0.04, 0.9],
-            );
-            if s.game.on[2] {
-                for j in 0..5 {
-                    let x = door[0] - 0.014 + 0.007 * j as f64;
-                    pen(
-                        p,
-                        v,
-                        &[
-                            [x, door[1] + 0.004],
-                            [x + 0.002 * (j as f64 - 2.0), door[1] - 0.02],
-                        ],
-                        0.0016,
-                        ink::INKS[0],
-                        0.85,
-                        1.0,
-                    );
-                }
-            }
-        }
-        let jd = s.judged[k];
-        let Some(at) = jd.at else {
-            continue;
-        };
-        let age = (s.t - at).max(0.0);
-        let grow = (age / 0.4).min(1.0) * night;
-        if grow <= 0.0 {
-            continue;
-        }
-        let a = grow as f32;
-        // judged once, then live: a rule switched off at night shows at once
-        if n.warm(k, s.game.air(), s.game.on[0]) {
-            wash(
-                p,
-                v,
-                [door[0], door[1] + 0.03],
-                0.05 * (0.6 + 0.4 * grow),
-                EMBER,
-                0.5 * a,
-            );
-            p.glow(
-                v.px(door),
-                v.px(door),
-                (0.03 * v.s) as f32,
-                (0.03 * v.s) as f32,
-                [1.0, 0.45, 0.1, 0.5 * a],
-            );
-            for b in 0..PER_CHAMBER {
-                let x = door[0] - 0.012 + 0.008 * b as f64;
-                let y = door[1] - 0.004 + 0.004 * ((b % 2) as f64);
-                ink::sleeper(p, v, [x, y], BIRD * 0.55, owner_of(s.game, k), a);
-            }
-        } else {
-            // frost: white crystals about a cold door
-            for j in 0..8 {
-                let th = j as f64 / 8.0 * std::f64::consts::TAU + 0.3;
-                let c = [door[0] + 0.018 * th.cos(), door[1] + 0.01 * th.sin()];
-                let e = [c[0] + 0.007 * th.cos(), c[1] + 0.007 * th.sin()];
-                pen(p, v, &[c, e], 0.0016, FROST, 0.9 * a, 1.0);
-            }
-            for b in 0..PER_CHAMBER {
-                let x = door[0] - 0.012 + 0.008 * b as f64;
-                ink::sleeper(p, v, [x, door[1] - 0.004], BIRD * 0.5, 0, 0.45 * a);
-            }
-        }
-    }
-}
-
-/// The chamber's own weaver, when it is a person's: its ink in the door at night.
-fn owner_of(g: &Game, k: usize) -> u8 {
-    if crate::birds::home_chamber(g.me.owner) == k {
-        return g.me.owner;
-    }
-    g.friends
-        .iter()
-        .find(|f| f.going.is_none() && crate::birds::home_chamber(f.owner) == k)
-        .map_or(0, |f| f.owner)
 }
 
 fn falcon(p: &mut Painter, s: &Scene, night: f64) {
@@ -182,10 +97,14 @@ fn falcon(p: &mut Painter, s: &Scene, night: f64) {
     } else {
         0.0
     };
+    let j = ink::jig(s.boil, 3.0, 3.0);
     ink::falcon(
         p,
         s.view,
-        [d[0] + 0.03, d[1] - 0.03 + bob],
+        [
+            d[0] + 0.03 + 0.0012 * j[0],
+            d[1] - 0.03 + bob + 0.0012 * j[1],
+        ],
         0.034,
         (1.0 - night / 0.6) as f32,
     );
@@ -225,18 +144,83 @@ fn colony(p: &mut Painter, s: &Scene, d: f64) {
         if a <= 0.01 {
             continue;
         }
+        let (at, dir, flying, carrying) = match mobbing(s, b) {
+            Some((m, w, head)) => {
+                scold(p, s, m, head, b);
+                let at = [at[0] + (m[0] - at[0]) * w, at[1] + (m[1] - at[1]) * w];
+                let dir = if w > 0.5 {
+                    (head[0] - at[0]).signum()
+                } else {
+                    dir
+                };
+                (at, dir, true, carrying && w < 0.5)
+            }
+            None => (at, dir, flying, carrying),
+        };
         let pose = Pose {
             at,
             dir,
             owner: 0,
             flying,
             beat: beat * 8.0 + b as f64 * 0.37,
-            carrying,
+            carry: if carrying { 1.0 } else { 0.0 },
             inked: a as f64,
             size: BIRD,
             fluffed: false,
+            boil: s.boil.wrapping_add(b as u32 * 7919),
         };
         ink::weaver(p, s.view, &pose);
+    }
+}
+
+/// The colony's birds that leave their errands to mob the genet once it is well up the trunk (the first
+/// five), and chase it as it is driven off: where colony bird `b` flies, how far it has left its errand
+/// (0..1), and the genet's head.
+fn mobbing(s: &Scene, b: usize) -> Option<([f64; 2], f64, [f64; 2])> {
+    const MOB: usize = 5;
+    if b >= MOB {
+        return None;
+    }
+    let sn = &s.game.genet;
+    let head = sn.head()?;
+    let w = match sn.phase {
+        Phase::Climbing | Phase::AtDoor => day::smooth((sn.s - 0.15 - 0.04 * b as f64) / 0.12),
+        Phase::Falling => 1.0 - day::smooth((sn.since - 0.8) / 1.0),
+        _ => 0.0,
+    };
+    if w <= 0.01 {
+        return None;
+    }
+    // round the genet's head in turns, darting in on alternate drawings
+    let th = s.t * 2.6 + b as f64 * std::f64::consts::TAU / MOB as f64;
+    let dart = if ((s.t * 6.0).floor() as usize + b).is_multiple_of(3) {
+        0.5
+    } else {
+        1.0
+    };
+    let r = 0.075 * dart;
+    Some((
+        [head[0] + r * th.cos(), head[1] + 0.02 + 0.7 * r * th.sin()],
+        w,
+        head,
+    ))
+}
+
+/// A mobbing weaver's scolding: short strokes of ink thrown from its bill toward the genet.
+fn scold(p: &mut Painter, s: &Scene, at: [f64; 2], head: [f64; 2], b: usize) {
+    if !((s.t * 12.0).floor() as usize + b).is_multiple_of(2) {
+        return;
+    }
+    let d = [head[0] - at[0], head[1] - at[1]];
+    let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-6);
+    let u = [d[0] / l, d[1] / l];
+    for k in 0..3 {
+        let spread = 0.45 * (k as f64 - 1.0);
+        let (sn, cs) = spread.sin_cos();
+        let r = [u[0] * cs - u[1] * sn, u[0] * sn + u[1] * cs];
+        let a = [at[0] + r[0] * 0.022, at[1] + r[1] * 0.022];
+        let e = [a[0] + r[0] * 0.016, a[1] + r[1] * 0.016];
+        pen(p, s.view, &[a, e], 0.0022, ink::INKS[0], 0.9, 1.0);
     }
 }
 
@@ -249,17 +233,22 @@ fn genet(p: &mut Painter, s: &Scene) {
     let reach = if sn.phase == Phase::AtDoor { 1.0 } else { 0.0 };
     match sn.phase {
         Phase::Falling => {
-            // off the branch, down to the grass
-            let f = (sn.since / 1.4).clamp(0.0, 1.0);
-            let drop = |u: f64| {
-                let q = day::genet_way(chamber, u);
-                [q[0] + 0.05 * f, q[1] * (1.0 - f * f)]
-            };
-            ink::genet(p, s.view, &drop, sn.s, s.t, 0.0, (1.0 - 0.3 * f) as f32);
+            // driven off: head first back down the trunk, and away over the sand
+            let from = sn.s;
+            let back = |u: f64| day::retreat_way(chamber, from, u);
+            crate::genet::genet(
+                p,
+                s.view,
+                &back,
+                sn.since * day::RETREAT,
+                (s.t, s.boil),
+                0.0,
+                1.0,
+            );
         }
         _ => {
             let way = |u: f64| day::genet_way(chamber, u);
-            ink::genet(p, s.view, &way, sn.s, s.t, reach, 1.0);
+            crate::genet::genet(p, s.view, &way, sn.s, (s.t, s.boil), reach, 1.0);
         }
     }
 }
@@ -279,10 +268,11 @@ fn weaver(p: &mut Painter, s: &Scene, w: &Weaver) {
         owner: w.owner,
         flying,
         beat: (t * 12.0).floor() / 12.0 * 8.0 + w.owner as f64 * 0.21,
-        carrying: w.carrying,
+        carry: w.straw_left(s.game.t),
         inked,
         size: BIRD * 1.3,
         fluffed: false,
+        boil: s.boil.wrapping_add(w.owner as u32 * 104_729),
     };
     // the drawtoon's speed lines behind a weaver in flight
     if flying {
@@ -338,6 +328,31 @@ fn marks(p: &mut Painter, s: &Scene) {
                     pen(p, v, &[a, b], 0.003, col, fade, 1.0);
                 }
             }
+            Kind::Aim => {
+                // a pencil ring sketched round the place, and a tick of the weaver's ink in it
+                let pts: Vec<[f64; 2]> = (0..=16)
+                    .map(|i| {
+                        let th = i as f64 / 16.0 * std::f64::consts::TAU + 0.5;
+                        let r = 0.028 + 0.004 * (th * 3.0).sin();
+                        [m.at[0] + r * th.cos(), m.at[1] + r * th.sin()]
+                    })
+                    .collect();
+                pen(
+                    p,
+                    v,
+                    &pts,
+                    0.0026,
+                    ink::PENCIL,
+                    0.9 * fade,
+                    (age / 0.2).min(1.0),
+                );
+                let tick = [
+                    [m.at[0] - 0.008, m.at[1] + 0.002],
+                    [m.at[0] - 0.002, m.at[1] - 0.006],
+                    [m.at[0] + 0.012, m.at[1] + 0.01],
+                ];
+                pen(p, v, &tick, 0.0034, col, fade, 1.0);
+            }
             Kind::Call => {
                 for k in 0..3 {
                     let r = 0.02 + 0.012 * k as f64 + 0.03 * age;
@@ -386,8 +401,8 @@ pub fn count(p: &mut Painter, s: &Scene) {
     p.glow(
         c,
         c,
-        (nest::RX * 1.1 * v.s) as f32,
-        (0.1 * v.s) as f32,
-        [1.0, 0.45, 0.1, 0.22 * a],
+        (nest::RX * 0.85 * v.s) as f32,
+        (0.06 * v.s) as f32,
+        [1.0, 0.45, 0.1, 0.05 * a],
     );
 }

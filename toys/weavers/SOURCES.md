@@ -39,15 +39,17 @@ occasional trees"; "Winter nights can be quite cold, with temperatures below fre
 −11 °C (12 °F) and up to 45 °C (113 °F) have been recorded". The Sociable weaver page's pictures show the birds
 in the Kgalagadi. The scene: a camelthorn in the Auob's bed by Twee Rivieren, red dunes behind, tufts of grass.
 
-**Invented, for the game:** the day's length (a round is 64 s: a winter's day, its dusk, the night and the
-dawn); the grid of 126 cells and six straws a cell; ten chambers and six taken at first, one more after a night
-when every bird slept warm; the warmth's arithmetic (up to 23 °C over the night's air under the thickest thatch,
+**Invented, for the game:** the day's length (a round is 44 s: a winter's day, its dusk, the night and the
+dawn); the grid of 126 cells and six straws a cell, the later straws of a cell lying further out so a thin rim
+swells as it fills; ten chambers and six taken at first, one more drawn at dawn after a night when every bird
+slept warm; the warmth's arithmetic (up to 23 °C over the night's air under the thickest thatch,
 a chamber counted warm at 5 °C: Wikipedia's "inside temperatures in occupied chambers have been found to vary
 over a range of only 7-8 C" and a later paper's citation of White et al. 1975 for "as much as 23 °C" are where the
 number comes from, but we could fetch neither the 1975 paper nor that later paper's text); the nights growing
 colder round by round, from −1 °C toward −10 °C; the wind at dawn taking straws; the genet's hour, its climb and
-its wait at a door; the weavers pecking it until it leaps down (the pages name alarm calls, not mobbing, so the
-mob is ours); the colony's errands, a straw every five or six seconds a bird; the speed of the flights.
+its wait at a door (its patience kept when a peck knocks it back); the weavers flying round it, scolding and
+pecking it until it runs back down the trunk and off over the sand (the pages name alarm calls, not mobbing, so
+the mob is ours); the colony's errands, a straw every five or six seconds a bird; the speed of the flights.
 
 ## The style: Alpha Film Studio's drawtoons (South Africa, from 1947)
 
@@ -76,7 +78,13 @@ How the toy is made the long way, as that process was:
   built up before the lens. Nothing is ever erased: a straw in is ink on paper.
 - **The figures drawn again for every exposure** (`picture.rs`, `ink.rs`): the weavers, the genet and the falcon
   are drawn afresh twelve times a second, outline in ink over the colourists' wash, as limited animation drawn on
-  twos.
+  twos; each drawing's lines fall a little differently from the last (the boil of a figure redrawn by hand),
+  and each weaver's pencil construction (its body's and head's ovals, its line of action) is sketched again
+  under the ink and shows past it. Invented: the boil and the construction lines are ours; the thesis describes
+  the pencil guides, not how each figure was built.
+- **The pencil before the ink** (`thatch.rs`, `picture.rs`): every straw still to come is a faint pencil line
+  in the thatch, which the pen goes over as it is pushed in; a tap pencils a ring where the weaver is sent
+  before its straw is inked there.
 - **The colourists' washes** (`scene.rs`, `thatch.rs`): flat brush washes laid in after the ink (the dunes' red
   run out a brush-load at a time, the straw's dry gold building under the thatch, the camelthorn's grey-green).
 - **The stand camera and its print** (`camera.wgsl`): the sheet under two fixed lamps on cartridge paper, the

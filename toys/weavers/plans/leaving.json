@@ -1,0 +1,126 @@
+{
+ "_": "A friend who leaves early: two phones build together, then at 10 s the friend leaves. On this phone their weaver flies up out of the nest, over the crown and away, with a falling whistle; on the friend's phone, alone now, this phone's weaver does the same. Their straws stay in the nest on both, the ink drying to sepia. No one pecks the genet: the colony scolds it but it waits out its time at a door and gets in, and that night the chamber it raided stays frosted and blue while the rest thaw warm. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 30,
+ "fps": 24,
+ "lag": 0.12,
+ "audio": true,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 3.0,
+   "tap": "nest"
+  },
+  {
+   "t": 5.0,
+   "tap": "nest"
+  },
+  {
+   "t": 7.0,
+   "tap": "nest"
+  },
+  {
+   "t": 13.0,
+   "tap": "nest"
+  },
+  {
+   "t": 15.5,
+   "tap": "nest"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 30.0,
+  "every": 0.083333333,
+  "fingers": true
+ },
+ "shots": [
+  {
+   "t": 3.2,
+   "name": "arrived"
+  },
+  {
+   "t": 9.6,
+   "name": "built"
+  },
+  {
+   "t": 10.8,
+   "name": "leaving"
+  },
+  {
+   "t": 12.4,
+   "name": "gone"
+  },
+  {
+   "t": 17.0,
+   "name": "dried"
+  },
+  {
+   "t": 26.5,
+   "name": "night"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 3.6,
+    "tap": "nest"
+   },
+   {
+    "t": 5.6,
+    "tap": "nest"
+   },
+   {
+    "t": 7.6,
+    "tap": "middle"
+   },
+   {
+    "t": 10.0,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 30.0,
+   "every": 0.083333333,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 3.2,
+    "name": "arrived"
+   },
+   {
+    "t": 9.6,
+    "name": "built"
+   },
+   {
+    "t": 10.8,
+    "name": "leaving"
+   },
+   {
+    "t": 12.4,
+    "name": "gone"
+   },
+   {
+    "t": 17.0,
+    "name": "dried"
+   },
+   {
+    "t": 26.5,
+    "name": "night"
+   }
+  ]
+ }
+}

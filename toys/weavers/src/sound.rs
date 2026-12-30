@@ -465,7 +465,7 @@ impl Band {
         let mut out = [0.0; 2];
         for (ch, x) in [l, r].into_iter().enumerate() {
             let y = self.track_tick(x, ch) * fl + mono_hiss;
-            out[ch] = soft(y * 3.4);
+            out[ch] = soft(y * 2.1);
         }
         out
     }

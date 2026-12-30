@@ -54,11 +54,16 @@ enum Next {
     Peck,
     Call([f64; 2]),
     Home,
+    /// up over the crown, then off the page
+    Away,
     Rest,
 }
 
 /// Flight speed, world units a second (quicker than life, for the game).
 const SPEED: f64 = 1.5;
+/// How long a straw takes to work in, and each leg of a leaving friend's flight (s).
+const PUSH: f64 = 0.5;
+const LEAVING: f64 = 1.3;
 const MOST_JOBS: usize = 3;
 
 #[derive(Clone, Debug)]
@@ -130,19 +135,49 @@ impl Weaver {
         !self.jobs.is_empty() || !matches!(self.leg, Leg::Rest)
     }
 
-    /// Off the page: fly up and away.
+    /// Off the page: up out of the nest and over the crown, slowly enough to be seen, then away.
     pub fn leave(&mut self, t: f64) {
         if self.going.is_none() {
             self.going = Some(t);
             self.jobs.clear();
-            let side = if self.at[0] < 0.0 { -1.0 } else { 1.0 };
-            self.leg = fly(self.at, [0.8 * side, 1.4], t, 0.1, Next::Rest);
+            self.asleep = false;
+            self.carrying = false;
+            let side = self.side();
+            self.leg = Leg::Fly {
+                a: self.at,
+                b: [0.18 * side, 1.3],
+                t0: t,
+                dur: LEAVING,
+                bow: 0.1,
+                next: Next::Away,
+            };
+        }
+    }
+
+    fn side(&self) -> f64 {
+        if self.owner.is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
         }
     }
 
     /// Gone wholly off the page.
     pub fn gone(&self, t: f64) -> bool {
-        self.going.is_some_and(|g| t - g > 1.2) && matches!(self.leg, Leg::Rest)
+        self.going.is_some_and(|g| t - g > 2.0 * LEAVING) && matches!(self.leg, Leg::Rest)
+    }
+
+    /// How much of its straw is still in its bill (1 carried, falling to 0 as it is worked in).
+    pub fn straw_left(&self, t: f64) -> f64 {
+        match self.leg {
+            Leg::Busy {
+                until,
+                then: Next::Push(_),
+                ..
+            } => ((until - t) / PUSH).clamp(0.0, 1.0),
+            _ if self.carrying => 1.0,
+            _ => 0.0,
+        }
     }
 
     /// Home for the night: into its chamber.
@@ -208,6 +243,11 @@ impl Weaver {
                 }
                 Leg::Busy { at, until, then } => {
                     self.at = at;
+                    if let Next::Push(_) = then {
+                        // working the straw in: a tug and a shove, on twos
+                        let k = ((t * 12.0).floor() as i64 % 2) as f64;
+                        self.at = [at[0] - 0.004 * k * self.dir, at[1] + 0.006 * k];
+                    }
                     if t < until {
                         return;
                     }
@@ -256,7 +296,7 @@ impl Weaver {
             Next::Push(p) => {
                 self.leg = Leg::Busy {
                     at: [p[0], p[1] - 0.012],
-                    until: t + 0.22,
+                    until: t + PUSH,
                     then: Next::Push(p),
                 };
             }
@@ -278,6 +318,17 @@ impl Weaver {
                 self.at = self.home;
                 self.leg = Leg::Rest;
                 self.asleep = true;
+            }
+            Next::Away => {
+                let side = self.side();
+                self.leg = Leg::Fly {
+                    a: self.at,
+                    b: [0.95 * side, 1.6],
+                    t0: t,
+                    dur: LEAVING,
+                    bow: 0.05,
+                    next: Next::Rest,
+                };
             }
             Next::Rest => self.leg = Leg::Rest,
         }
@@ -301,7 +352,7 @@ impl Weaver {
                 done.push(Done::Called(p));
                 self.rest_or_home(t);
             }
-            Next::Home | Next::Rest => self.leg = Leg::Rest,
+            Next::Home | Next::Away | Next::Rest => self.leg = Leg::Rest,
         }
     }
 
@@ -357,7 +408,10 @@ mod tests {
         w.run(3.0, &mut done);
         assert!(nest::dist2(w.at, w.home) < 1e-9);
         w.leave(3.0);
-        w.run(5.0, &mut done);
-        assert!(w.gone(5.0));
+        w.run(4.0, &mut done);
+        assert!(!w.gone(4.0));
+        w.run(4.4, &mut done);
+        w.run(7.0, &mut done);
+        assert!(w.gone(7.0));
     }
 }

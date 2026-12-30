@@ -7,7 +7,7 @@ use crate::birds::{Done, Job, Weaver};
 use crate::day::{self, Genet, Phase, RaidNews};
 use crate::nest::{self, Nest, CELLS};
 use crate::net::{Clock, Msg};
-use toy_kit::together::{Line, News};
+use toy_kit::together::Line;
 
 /// The rules a reader can switch off.
 pub const RULES: [&str; 3] = [
@@ -54,6 +54,8 @@ pub enum Event {
     },
     Dawn,
     Joined,
+    /// a new chamber opened at dawn, after a night with every bird warm
+    Opened(usize),
 }
 
 /// How long a leaving friend's ink takes to dry into the colony's (s).
@@ -250,11 +252,6 @@ impl Game {
     }
 
     fn new_round(&mut self, round: u32) {
-        if let Some((warm, of)) = self.last {
-            if warm >= of && self.keeper {
-                self.nest.open = (self.nest.open + 1).min(nest::CHAMBERS as u8);
-            }
-        }
         self.round = round.min(999_999);
         self.nest.weather(self.round);
         self.nest.raided = 0;
@@ -294,7 +291,7 @@ impl Game {
             // the colony mobs it too, with alarm calls, now and then
             if self.genet.phase == Phase::Climbing
                 && self.genet.s > 0.35
-                && self.t - self.mob_at > 4.0
+                && self.t - self.mob_at > 3.5
             {
                 self.mob_at = self.t;
                 if let Some(at) = self.genet.head() {
@@ -417,6 +414,35 @@ impl Game {
             self.last = Some((warm, of));
             self.events.push(Event::Night { warm, of });
         }
+        // the payoff: after a night with every bird warm, a new pair moves in at dawn (the keeper's
+        // word; the others take it from the keeper's world)
+        if a < day::OPENS && d >= day::OPENS && self.keeper {
+            if let Some((warm, of)) = self.last {
+                if warm >= of && of > 0 && (self.nest.open as usize) < nest::CHAMBERS {
+                    let k = nest::ORDER[self.nest.open as usize];
+                    self.nest.open += 1;
+                    self.opened(k);
+                }
+            }
+        }
+    }
+
+    /// A chamber just taken: its door is built and the picture told.
+    pub(super) fn opened(&mut self, k: usize) {
+        if let Some(c) = self.nest.door_cell(k) {
+            while self.nest.cells[c].n < nest::DOOR {
+                let Some((cell, slot)) = self.nest.add(c, 0) else {
+                    break;
+                };
+                self.events.push(Event::Straw {
+                    cell,
+                    slot,
+                    owner: 0,
+                    mine: false,
+                });
+            }
+        }
+        self.events.push(Event::Opened(k));
     }
 
     fn fades_dry(&mut self) {
@@ -432,311 +458,6 @@ impl Game {
             } else {
                 i += 1;
             }
-        }
-    }
-
-    fn news(&mut self, line: &mut Line) {
-        for n in line.take_news() {
-            match n {
-                News::Joined(s) => {
-                    let old = self.owner();
-                    self.seat = Some(s);
-                    let new = self.owner();
-                    if old != new {
-                        self.recolour(old, new);
-                    }
-                    if !line.keeper() {
-                        self.clock.forget();
-                        self.events.push(Event::Joined);
-                    }
-                }
-                News::Came(s) => self.came(s),
-                News::Went(s) => self.went(s),
-                News::Parted => {
-                    self.ink = self.owner();
-                    self.seat = None;
-                    let seats: Vec<u8> = self.friends.iter().map(|f| f.owner - 1).collect();
-                    for s in seats {
-                        self.went(s);
-                    }
-                }
-            }
-        }
-        self.here.clear();
-        self.here.extend_from_slice(line.here());
-    }
-
-    fn recolour(&mut self, old: u8, new: u8) {
-        for cell in &mut self.nest.cells {
-            for s in 0..cell.n as usize {
-                if cell.who[s] == old {
-                    cell.who[s] = new;
-                } else if cell.who[s] == new {
-                    cell.who[s] = 0;
-                }
-            }
-        }
-        self.nest.gen += 1;
-        self.me.owner = new;
-        self.me.home = crate::birds::home_perch(new);
-        // a new seat is a new chamber: a resting weaver goes to it (never sitting on another's)
-        if !self.me.busy() {
-            self.me.ask(Job::Visit(self.me.home));
-        }
-    }
-
-    fn came(&mut self, s: u8) {
-        if Some(s) == self.seat {
-            return;
-        }
-        let owner = (s % 4) + 1;
-        if owner == self.owner()
-            || self
-                .friends
-                .iter()
-                .any(|f| f.owner == owner && f.going.is_none())
-        {
-            return;
-        }
-        self.friends.retain(|f| f.owner != owner);
-        self.fades.retain(|&(o, _)| o != owner);
-        if self.friends.len() < 4 {
-            self.friends.push(Weaver::new(owner, self.t, true));
-            self.events.push(Event::Came(owner));
-        }
-    }
-
-    fn went(&mut self, s: u8) {
-        let owner = (s % 4) + 1;
-        let t = self.t;
-        let mut left = false;
-        for f in self
-            .friends
-            .iter_mut()
-            .filter(|f| f.owner == owner && f.going.is_none())
-        {
-            f.leave(t);
-            left = true;
-        }
-        if left {
-            self.events.push(Event::Went(owner));
-            if !self.fades.iter().any(|&(o, _)| o == owner) {
-                self.fades.push((owner, t));
-            }
-        }
-    }
-
-    fn friend(&mut self, from: u8) -> Option<&mut Weaver> {
-        if Some(from) == self.seat || !self.here.contains(&from) {
-            return None;
-        }
-        let owner = (from % 4) + 1;
-        if !self
-            .friends
-            .iter()
-            .any(|f| f.owner == owner && f.going.is_none())
-        {
-            self.came(from);
-        }
-        self.friends
-            .iter_mut()
-            .find(|f| f.owner == owner && f.going.is_none())
-    }
-
-    fn listen(&mut self, line: &mut Line) {
-        for m in line.take() {
-            let Some(msg) = Msg::read(&m.text) else {
-                continue;
-            };
-            self.hear(m.from, msg, line);
-        }
-    }
-
-    fn hear(&mut self, from: u8, msg: Msg, line: &mut Line) {
-        match msg {
-            Msg::Tap { j, x, y } => {
-                let head = self.genet.head();
-                if let Some(f) = self.friend(from) {
-                    f.genet = head;
-                    let job = match j {
-                        0 => Job::Build([x, y]),
-                        1 => Job::Mob,
-                        _ => Job::Visit([x, y]),
-                    };
-                    f.ask(job);
-                }
-            }
-            Msg::Straw { c, o } => {
-                if o == self.owner() && o != 0 {
-                    return;
-                }
-                if let Some((cell, slot)) = self.nest.add(c as usize, o) {
-                    self.recent[cell] = self.t;
-                    self.events.push(Event::Straw {
-                        cell,
-                        slot,
-                        owner: o,
-                        mine: false,
-                    });
-                }
-            }
-            Msg::Peck => {
-                if self.keeper {
-                    if let Some(n) = self.genet.peck() {
-                        self.genet_news(n);
-                    }
-                }
-            }
-            Msg::World { .. } => self.adopt(from, msg, line),
-            Msg::Grid { i, c } => self.grid(from, i, &c),
-            Msg::Ask { c } => {
-                if self.keeper {
-                    line.send(
-                        Msg::Answer {
-                            c,
-                            k: self.t + self.clock.off,
-                            to: from,
-                        }
-                        .text(),
-                    );
-                }
-            }
-            Msg::Answer { c, k, to } => {
-                if Some(to) == self.seat && self.is_keeper(from) {
-                    self.clock.answer(c, k, self.t);
-                }
-            }
-        }
-    }
-
-    /// A chunk of the keeper's nest, adopted where this phone's own straws aren't fresher.
-    fn grid(&mut self, from: u8, i: u16, c: &str) {
-        if self.keeper || !self.is_keeper(from) {
-            return;
-        }
-        if let Some(cells) = Nest::read_chunk(i as usize, c) {
-            for (k, cell) in cells {
-                if self.nest.inside[k]
-                    && self.t - self.recent[k] > TRUST
-                    && self.nest.cells[k] != cell
-                {
-                    self.nest.cells[k] = cell;
-                    self.nest.gen += 1;
-                }
-            }
-        }
-    }
-
-    fn is_keeper(&self, from: u8) -> bool {
-        self.here.iter().copied().min() == Some(from)
-    }
-
-    /// The keeper's world, adopted.
-    fn adopt(&mut self, from: u8, msg: Msg, _line: &mut Line) {
-        let Msg::World {
-            r,
-            t0,
-            kt,
-            open,
-            sn,
-            ss,
-            sh,
-            sc,
-            rd,
-        } = msg
-        else {
-            return;
-        };
-        if self.keeper || !self.is_keeper(from) {
-            return;
-        }
-        self.clock.told(kt, self.t);
-        if r != self.round {
-            self.new_round(r);
-        }
-        self.t0 = t0;
-        self.nest.open = open.clamp(1, nest::CHAMBERS as u8);
-        let fresh_raid = rd & !self.nest.raided;
-        self.nest.raided = rd;
-        let phase = day::Phase::from(sn).unwrap_or_default();
-        let was = self.genet.phase;
-        if phase != was {
-            if was == Phase::Away && phase == Phase::Climbing {
-                self.events.push(Event::Genet(RaidNews::Came));
-            }
-            if phase == Phase::Falling {
-                self.events.push(Event::Genet(RaidNews::Fell));
-            }
-            self.genet.since = 0.0;
-        }
-        if fresh_raid != 0 {
-            self.events.push(Event::Genet(RaidNews::Raided(
-                fresh_raid.trailing_zeros() as u8
-            )));
-        }
-        self.genet.phase = phase;
-        // where the keeper's genet is now: its word, carried on by the climb for as long as the word
-        // took to come; a small difference eased, a real one taken at once
-        let age = (self.t + self.clock.off - kt).clamp(0.0, 0.5);
-        let now = if phase == Phase::Climbing {
-            (ss + day::CLIMB * age).min(1.0)
-        } else {
-            ss
-        };
-        if (now - self.genet.s).abs() > 0.02 || phase != Phase::Climbing {
-            self.genet.s = now;
-        } else {
-            self.genet.s += (now - self.genet.s) * 0.5;
-        }
-        self.genet.hits = sh;
-        self.genet.chamber = sc;
-        self.genet.came = phase != Phase::Away || self.genet.came;
-    }
-
-    fn clock_ask(&mut self, line: &mut Line) {
-        if self.keeper || !line.with_friends() {
-            return;
-        }
-        let every = if self.clock.heard { 3.0 } else { 0.8 };
-        if self.t - self.ask_at >= every {
-            self.ask_at = self.t;
-            line.send(Msg::Ask { c: self.t }.text());
-        }
-    }
-
-    /// The keeper's world and nest, a few times a second.
-    fn speak(&mut self, line: &mut Line) {
-        if !self.keeper || !line.with_friends() {
-            return;
-        }
-        if self.t - self.world_at >= WORLD_EVERY {
-            self.world_at = self.t;
-            line.send(
-                Msg::World {
-                    r: self.round,
-                    t0: self.t0,
-                    kt: self.t + self.clock.off,
-                    open: self.nest.open,
-                    sn: self.genet.phase as u8,
-                    ss: self.genet.s.clamp(0.0, 1.0),
-                    sh: self.genet.hits.min(20),
-                    sc: self.genet.chamber.min(nest::CHAMBERS as u8 - 1),
-                    rd: self.nest.raided,
-                }
-                .text(),
-            );
-        }
-        if self.t - self.grid_at >= GRID_EVERY {
-            self.grid_at = self.t;
-            let i = self.grid_i;
-            line.send(
-                Msg::Grid {
-                    i: i as u16,
-                    c: self.nest.chunk(i, GRID_CELLS),
-                }
-                .text(),
-            );
-            self.grid_i = (i + GRID_CELLS) % CELLS;
         }
     }
 
@@ -762,6 +483,9 @@ impl Game {
         }
     }
 }
+
+#[path = "game_sync.rs"]
+mod sync;
 
 #[cfg(test)]
 #[path = "game_tests.rs"]

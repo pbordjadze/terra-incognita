@@ -15,9 +15,11 @@
 pub mod birds;
 pub mod day;
 pub mod game;
+pub mod genet;
 pub mod ink;
 pub mod nest;
 pub mod net;
+pub mod night;
 pub mod picture;
 pub mod scene;
 pub mod sound;
@@ -47,8 +49,16 @@ pub struct Weavers {
     sound: Sound,
     painter: Painter,
     nib: Painter,
+    /// the straws baked on the update's clock: the colony's, and people's (in a layer above)
+    colony_p: Painter,
+    bold_p: Painter,
+    /// the straws' layers are to be cleared at the next drawing (the whole nest is in the painters)
+    wipe: bool,
+    /// a drawing composed and not yet shot
+    composed: bool,
     base: Layer,
     nest: Layer,
+    bold: Layer,
     sheet: Layer,
     camera: Backdrop,
     view: View,
@@ -57,6 +67,7 @@ pub struct Weavers {
     marks: Vec<Mark>,
     judged: [Judged; nest::CHAMBERS],
     count: Option<(u32, u32, f64)>,
+    opened: Option<(usize, f64)>,
     held: Option<(u64, [f64; 2], f64)>,
     exposure: i64,
     t: f64,
@@ -102,34 +113,9 @@ impl Weavers {
                 slot,
                 owner,
                 mine,
-            } => {
-                let at = ink::straw(cell, slot)[1];
-                let up = ((at[1] - nest::CENTRE[1]) / nest::RY * 2.5).round() as i32;
-                if owner == 0 {
-                    self.busy += 1.0;
-                    self.sound.hit(Hit::Whistle {
-                        who: 0,
-                        notes: [degree(up + 2), 0.0, 0.0, 0.0],
-                        each: 0.06,
-                        vel: 0.22,
-                        pan: Self::pan(at[0]),
-                    });
-                } else {
-                    self.busy += 1.5;
-                    self.mark(at, owner, Kind::Flick);
-                    self.sound.hit(Hit::Whistle {
-                        who: owner,
-                        notes: [degree(up + 1), degree(up + 2), 0.0, 0.0],
-                        each: 0.09,
-                        vel: if mine { 0.85 } else { 0.75 },
-                        pan: Self::pan(at[0]),
-                    });
-                    if mine {
-                        ctx.haptic();
-                    }
-                }
-            }
+            } => self.straw_heard(ctx, cell, slot, (owner, mine)),
             Event::Sent { owner, at } => {
+                self.mark(at, owner, Kind::Aim);
                 self.sound.hit(Hit::Whistle {
                     who: owner,
                     notes: [degree(4), degree(6), 0.0, 0.0],
@@ -177,6 +163,9 @@ impl Weavers {
                 });
             }
             Event::Went(owner) => {
+                if let Some(f) = self.game.friends.iter().find(|f| f.owner == owner) {
+                    self.mark(f.at, owner, Kind::Call);
+                }
                 self.sound.hit(Hit::Whistle {
                     who: owner,
                     notes: [degree(7), degree(4), degree(2), degree(0)],
@@ -192,6 +181,36 @@ impl Weavers {
             }
             Event::Joined => {
                 self.thatch.full = true;
+            }
+            Event::Opened(k) => self.opened_heard(ctx, k),
+        }
+    }
+
+    /// A straw in, heard: the colony's a soft note, a person's their whistle and their ink's flick.
+    fn straw_heard(&mut self, ctx: &mut Ctx, cell: usize, slot: usize, (owner, mine): (u8, bool)) {
+        let at = ink::straw(cell, slot)[1];
+        let up = ((at[1] - nest::CENTRE[1]) / nest::RY * 2.5).round() as i32;
+        if owner == 0 {
+            self.busy += 1.0;
+            self.sound.hit(Hit::Whistle {
+                who: 0,
+                notes: [degree(up + 2), 0.0, 0.0, 0.0],
+                each: 0.06,
+                vel: 0.22,
+                pan: Self::pan(at[0]),
+            });
+        } else {
+            self.busy += 1.5;
+            self.mark(at, owner, Kind::Flick);
+            self.sound.hit(Hit::Whistle {
+                who: owner,
+                notes: [degree(up + 1), degree(up + 2), 0.0, 0.0],
+                each: 0.09,
+                vel: if mine { 0.85 } else { 0.75 },
+                pan: Self::pan(at[0]),
+            });
+            if mine {
+                ctx.haptic();
             }
         }
     }
@@ -243,11 +262,40 @@ impl Weavers {
         }
     }
 
+    /// A new chamber at dawn: the band's chord and two whistles climbing together.
+    fn opened_heard(&mut self, ctx: &mut Ctx, k: usize) {
+        self.opened = Some((k, self.t));
+        let pan = Self::pan(nest::chamber_x(k));
+        self.sound.hit(Hit::Strum { chord: 0, vel: 1.0 });
+        self.sound.hit(Hit::Whistle {
+            who: 1,
+            notes: [degree(5), degree(6), degree(7), degree(10)],
+            each: 0.22,
+            vel: 0.9,
+            pan,
+        });
+        self.sound.hit(Hit::Whistle {
+            who: 2,
+            notes: [degree(4), degree(5), degree(7), degree(9)],
+            each: 0.22,
+            vel: 0.75,
+            pan: -pan,
+        });
+        ctx.feel(toy_kit::Haptic::Soft);
+    }
+
     fn genet_heard(&mut self, n: RaidNews) {
         match n {
             RaidNews::Came => {}
             RaidNews::Fell => {
                 self.sound.hit(Hit::Strum { chord: 2, vel: 0.7 });
+                self.sound.hit(Hit::Whistle {
+                    who: 1,
+                    notes: [degree(4), degree(7), degree(4), degree(9)],
+                    each: 0.1,
+                    vel: 0.8,
+                    pan: 0.1,
+                });
                 if let Some(at) = self.game.genet.head() {
                     self.mark(at, 0, Kind::Burst);
                 }
@@ -303,11 +351,67 @@ impl Weavers {
         self.view.world([e.x * self.ppp, e.y * self.ppp])
     }
 
+    /// The next drawing, composed on the update's clock when a new exposure begins (twelve a second): the
+    /// straws done since the last one baked into their layers' painters, the straws being inked, the sky's
+    /// figures and everything over the tree, so the sheet shot is the same however often it is shown.
+    fn compose(&mut self) {
+        self.thatch.look(&self.game.nest, self.t, &self.game.fades);
+        if self.thatch.full {
+            for p in [&mut self.colony_p, &mut self.bold_p] {
+                p.shapes_over.clear();
+                p.shapes_add.clear();
+            }
+            self.thatch.draw_all(
+                &mut self.colony_p,
+                &mut self.bold_p,
+                &self.view,
+                self.t,
+                &self.game.fades,
+            );
+            self.wipe = true;
+        }
+        self.thatch.bake_done(
+            (&mut self.colony_p, &mut self.bold_p),
+            &self.view,
+            self.t,
+            &self.game.fades,
+        );
+        for p in [&mut self.painter, &mut self.nib] {
+            p.shapes_over.clear();
+            p.shapes_add.clear();
+        }
+        self.thatch
+            .ink_on(&mut self.painter, &self.view, self.t, &self.game.fades);
+        let scene = Scene {
+            game: &self.game,
+            view: &self.view,
+            t: if self.still {
+                self.t
+            } else {
+                (self.t * DRAWINGS).floor() / DRAWINGS
+            },
+            marks: &self.marks,
+            judged: &self.judged,
+            count: self.count,
+            opened: self.opened,
+            boil: if self.still {
+                0
+            } else {
+                (self.t * DRAWINGS).floor() as u32 | 1
+            },
+        };
+        picture::sky(&mut self.nib, &scene);
+        picture::over(&mut self.painter, &scene);
+        picture::count(&mut self.painter, &scene);
+        self.composed = true;
+    }
+
     fn draw_sheet(&mut self, ctx: &mut Ctx) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         if !self.base_drawn {
-            scene::draw(&mut self.painter, &self.view);
-            self.painter.render(
+            let mut base = Painter::new(&ctx.gpu);
+            scene::draw(&mut base, &self.view);
+            base.render(
                 &ctx.gpu,
                 &mut enc,
                 &self.base.view,
@@ -316,44 +420,16 @@ impl Weavers {
             );
             self.base_drawn = true;
         }
-        self.thatch.look(&self.game.nest, self.t, &self.game.fades);
-        if self.thatch.full {
-            self.thatch
-                .draw_all(&mut self.nib, &self.view, self.t, &self.game.fades);
-            self.nib.render(
-                &ctx.gpu,
-                &mut enc,
-                &self.nest.view,
-                self.nest.size,
-                Some([0.0; 4]),
-            );
+        let clear = if self.wipe { Some([0.0; 4]) } else { None };
+        if self.wipe || !self.colony_p.is_empty() {
+            self.colony_p
+                .render(&ctx.gpu, &mut enc, &self.nest.view, self.nest.size, clear);
         }
-        let tf = if self.still {
-            self.t
-        } else {
-            (self.t * DRAWINGS).floor() / DRAWINGS
-        };
-        self.thatch.ink_on(
-            &mut self.painter,
-            &mut self.nib,
-            &self.view,
-            self.t,
-            &self.game.fades,
-        );
-        if !self.nib.is_empty() {
-            self.nib
-                .render(&ctx.gpu, &mut enc, &self.nest.view, self.nest.size, None);
+        if self.wipe || !self.bold_p.is_empty() {
+            self.bold_p
+                .render(&ctx.gpu, &mut enc, &self.bold.view, self.bold.size, clear);
         }
-        // the straws being inked this frame are in the frame's painter, laid on over the rest
-        let scene = Scene {
-            game: &self.game,
-            view: &self.view,
-            t: tf,
-            marks: &self.marks,
-            judged: &self.judged,
-            count: self.count,
-        };
-        picture::sky(&mut self.nib, &scene);
+        self.wipe = false;
         self.nib.render(
             &ctx.gpu,
             &mut enc,
@@ -363,11 +439,11 @@ impl Weavers {
         );
         self.base.composite(&mut enc, &self.sheet.view);
         self.nest.composite(&mut enc, &self.sheet.view);
-        picture::over(&mut self.painter, &scene);
-        picture::count(&mut self.painter, &scene);
+        self.bold.composite(&mut enc, &self.sheet.view);
         self.painter
             .render(&ctx.gpu, &mut enc, &self.sheet.view, self.sheet.size, None);
         ctx.gpu.queue.submit([enc.finish()]);
+        self.composed = false;
     }
 
     fn layers(&mut self, ctx: &mut Ctx) {
@@ -375,11 +451,13 @@ impl Weavers {
         self.ppp = ctx.ppp.max(0.5);
         self.base = Layer::new(&ctx.gpu, self.size);
         self.nest = Layer::new(&ctx.gpu, self.size);
+        self.bold = Layer::new(&ctx.gpu, self.size);
         self.sheet = Layer::new(&ctx.gpu, self.size);
         self.camera = Backdrop::textured(&ctx.gpu, "weavers camera", CAMERA, &self.sheet.view);
         self.view = View::new(self.size[0] as f64, self.size[1] as f64, self.ppp);
         self.base_drawn = false;
         self.thatch.full = true;
+        self.exposure = -1;
     }
 
     fn thin_place(&self) -> [f64; 2] {
@@ -409,8 +487,13 @@ impl Toy for Weavers {
             sound: Sound::default(),
             painter: Painter::new(&ctx.gpu),
             nib: Painter::new(&ctx.gpu),
+            colony_p: Painter::new(&ctx.gpu),
+            bold_p: Painter::new(&ctx.gpu),
+            wipe: true,
+            composed: false,
             base: Layer::new(&ctx.gpu, size),
             nest: Layer::new(&ctx.gpu, size),
+            bold: Layer::new(&ctx.gpu, size),
             sheet,
             camera,
             view: View::new(size[0] as f64, size[1] as f64, ppp),
@@ -419,6 +502,7 @@ impl Toy for Weavers {
             marks: Vec::with_capacity(MARKS),
             judged: [Judged::default(); nest::CHAMBERS],
             count: None,
+            opened: None,
             held: None,
             exposure: -1,
             t: 0.0,
@@ -492,14 +576,17 @@ impl Toy for Weavers {
         }
         self.game.run(t, dt, &mut ctx.together);
         self.events(ctx);
+        let e = (t * DRAWINGS).floor() as i64;
+        if e != self.exposure || self.still {
+            self.exposure = e;
+            self.compose();
+        }
         self.ears(dt);
         self.marks.retain(|m| t - m.t0 < 1.0);
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        let e = (self.t * DRAWINGS).floor() as i64;
-        if e != self.exposure || self.still || !self.base_drawn || self.thatch.full {
-            self.exposure = e;
+        if self.composed || !self.base_drawn || self.wipe {
             self.draw_sheet(ctx);
         }
         let frame = if self.still {
@@ -580,7 +667,7 @@ impl Toy for Weavers {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Sociable weavers share one nest, each pair a chamber of its own. Winter nights here freeze; thick thatch keeps them warm.",
-            "Tap thin thatch to add a straw. Tap a genet to mob it.",
+            "Tap thin thatch to add a straw. Tap a genet to drive it off. After a night with every bird warm, a new pair moves in at dawn.",
             "The rules are above: what if the thatch held no heat?",
         ]))
     }

@@ -68,3 +68,60 @@ fn phones_at_different_frame_rates_see_the_same_day() {
     assert_eq!(n30, n120);
     assert_eq!(n30, n144);
 }
+
+#[test]
+fn a_night_with_every_bird_warm_opens_a_chamber_at_dawn() {
+    let mut g = Game::new();
+    let mut line = Line::default();
+    for c in &mut g.nest.cells {
+        c.n = nest::SLOTS as u8;
+    }
+    // no raider this day
+    g.genet.came = true;
+    let mut opened = None;
+    let mut t = 0.0;
+    while t < day::ROUND - day::OPENING - 1.0 {
+        g.run(t, 1.0 / 60.0, &mut line);
+        for e in g.events.drain(..) {
+            if let Event::Opened(k) = e {
+                opened = Some(k);
+            }
+        }
+        t += 1.0 / 60.0;
+    }
+    assert_eq!(opened, Some(nest::ORDER[nest::FIRST_OPEN as usize]));
+    assert_eq!(g.nest.open, nest::FIRST_OPEN + 1);
+    assert!(g.nest.built(opened.unwrap()));
+}
+
+#[test]
+fn a_driven_off_genet_runs_down_the_trunk_and_away() {
+    let n = nest::Nest::new();
+    let mut s = day::Genet::default();
+    let mut d = 0.0;
+    while s.phase != Phase::Climbing {
+        s.run(d, 0.1, 0, &n, true);
+        d += 0.1;
+    }
+    for _ in 0..40 {
+        s.run(d, 0.1, 0, &n, true);
+        d += 0.1;
+    }
+    let up = s.head().unwrap();
+    for _ in 0..day::HITS {
+        s.peck();
+    }
+    assert_eq!(s.phase, Phase::Falling);
+    let mut low = up[1];
+    let mut steps = 0;
+    while s.phase == Phase::Falling && steps < 200 {
+        s.run(d, 0.1, 0, &n, true);
+        if let Some(h) = s.head() {
+            low = low.min(h[1]);
+        }
+        d += 0.1;
+        steps += 1;
+    }
+    assert!(low < 0.05, "it came down the trunk: {low}");
+    assert_eq!(s.phase, Phase::Away);
+}

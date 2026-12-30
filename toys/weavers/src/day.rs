@@ -4,21 +4,23 @@
 
 use crate::nest::{self, unit, Nest};
 
-/// A round, seconds: day, dusk, the night, the dawn.
-pub const ROUND: f64 = 64.0;
+/// A round, seconds: day, dusk, the night, the dawn (short, so a sitting sees a whole day and night).
+pub const ROUND: f64 = 44.0;
 /// When the day's building stops and the colony goes in.
-pub const DUSK: f64 = 42.0;
-pub const NIGHT: f64 = 48.0;
+pub const DUSK: f64 = 24.0;
+pub const NIGHT: f64 = 28.0;
 /// When the chambers are judged one by one, and the night holds on the nest.
-pub const LIGHTS: f64 = 49.0;
-pub const HOLD: f64 = 52.0;
-pub const HOLD_END: f64 = 58.5;
-pub const DAWN: f64 = 62.0;
+pub const LIGHTS: f64 = 28.5;
+pub const HOLD: f64 = 32.0;
+pub const HOLD_END: f64 = 42.0;
+pub const DAWN: f64 = 38.5;
+/// When a new chamber opens, after a night with every bird warm.
+pub const OPENS: f64 = 39.5;
 /// Building is possible from the first light to a little after dusk begins.
 pub const BUILD_FROM: f64 = 1.0;
-pub const BUILD_TO: f64 = 45.0;
+pub const BUILD_TO: f64 = 25.0;
 /// Where a first visit begins: mid-morning, the colony already at work.
-pub const OPENING: f64 = 8.0;
+pub const OPENING: f64 = 5.0;
 
 /// The night's air outside, round by round as the winter deepens (°C; Kalahari winter nights fall below
 /// freezing; the Kgalagadi has recorded −11: Wikipedia, Kgalagadi Transfrontier Park). Invented: the steps.
@@ -28,7 +30,7 @@ pub fn air(round: u32) -> f64 {
 
 /// The light: (day 0..1, dusk glow 0..1, night 0..1) at day time `d`.
 pub fn light(d: f64) -> (f64, f64, f64) {
-    let night = smooth((d - DUSK - 1.0) / 6.0) * (1.0 - smooth((d - DAWN + 0.5) / 2.5));
+    let night = smooth((d - DUSK - 0.5) / 4.0) * (1.0 - smooth((d - DAWN + 0.5) / 2.5));
     let dusk = bump(d, DUSK + 2.5, 4.5) + 0.6 * bump(d, ROUND - 0.4, 2.4) + 0.6 * bump(d, 0.0, 2.4);
     let day = 1.0 - night;
     (day, dusk.min(1.0), night)
@@ -72,7 +74,7 @@ pub fn perch(b: usize) -> [f64; 2] {
 
 /// A colony bird's trips: one every `period` seconds, offset by `off`.
 pub fn trip(b: usize) -> (f64, f64) {
-    let period = 5.6 + 1.6 * unit(b as u32 ^ 0x7121);
+    let period = 3.8 + 1.2 * unit(b as u32 ^ 0x7121);
     let off = period * unit(b as u32 ^ 0x51AB);
     (period, off)
 }
@@ -268,19 +270,39 @@ pub struct Genet {
     pub since: f64,
     /// whether it came this round already
     pub came: bool,
+    /// how long it has waited at the door in all (a peck knocks it back, but its patience is kept)
+    pub waited: f64,
 }
 
 /// Pecks that drive a genet off (the colony mobs it with alarm calls; invented: the number).
-pub const HITS: u8 = 5;
-pub const CLIMB: f64 = 0.08;
+pub const HITS: u8 = 6;
+pub const CLIMB: f64 = 0.1;
+/// How fast a driven-off genet runs back down its way and off across the sand (of its way a second).
+pub const RETREAT: f64 = 0.55;
+/// Past the trunk's foot, how far along the sand it runs before it is gone (in its way's units).
+const SLINK: f64 = 0.75;
 const KNOCK: f64 = 0.075;
 
 /// When the genet comes in round `round` (day time).
 pub fn genet_due(round: u32) -> f64 {
     if round == 0 {
-        20.0
+        10.0
     } else {
-        15.0 + 12.0 * unit(round ^ 0x5A4E)
+        8.0 + 6.0 * unit(round ^ 0x5A4E)
+    }
+}
+
+/// The way a driven-off genet takes, from where it was struck (`from`) at 0: head first back down
+/// its climb, then along the sand to the right, away from the tree.
+pub fn retreat_way(chamber: usize, from: f64, u: f64) -> [f64; 2] {
+    if u <= from {
+        genet_way(chamber, from - u)
+    } else {
+        let foot = genet_way(chamber, 0.0);
+        [
+            foot[0] + (u - from) * 0.9,
+            foot[1] - 0.012 * ((u - from) * 9.0).sin().abs(),
+        ]
     }
 }
 
@@ -331,7 +353,7 @@ impl Genet {
         self.since += dt;
         match self.phase {
             Phase::Away => {
-                if !self.came && d >= genet_due(round) && d < DUSK - 6.0 {
+                if !self.came && d >= genet_due(round) && d < DUSK - 8.0 {
                     let taken: Vec<usize> =
                         (0..nest::CHAMBERS).filter(|&k| nest.taken(k)).collect();
                     let pick = (nest::mix(round ^ 0x0C0B) as usize) % taken.len().max(1);
@@ -342,6 +364,7 @@ impl Genet {
                         chamber: taken.get(pick).copied().unwrap_or(4) as u8,
                         since: 0.0,
                         came: true,
+                        waited: 0.0,
                     };
                     return Some(RaidNews::Came);
                 }
@@ -355,14 +378,15 @@ impl Genet {
             }
             Phase::AtDoor => {
                 let wait = if spikes { 4.5 } else { 0.6 };
-                if self.since >= wait {
+                self.waited += dt;
+                if self.waited >= wait {
                     self.phase = Phase::Leaving;
                     self.since = 0.0;
                     return Some(RaidNews::Raided(self.chamber));
                 }
             }
             Phase::Falling => {
-                if self.since > 1.4 {
+                if self.since * RETREAT > self.s + SLINK {
                     self.phase = Phase::Away;
                 }
             }
@@ -398,11 +422,11 @@ impl Genet {
     pub fn head(&self) -> Option<[f64; 2]> {
         match self.phase {
             Phase::Away => None,
-            Phase::Falling => {
-                let p = genet_way(self.chamber as usize, self.s);
-                let f = self.since / 1.4;
-                Some([p[0] + 0.05 * f, p[1] - p[1] * f * f])
-            }
+            Phase::Falling => Some(retreat_way(
+                self.chamber as usize,
+                self.s,
+                self.since * RETREAT,
+            )),
             _ => Some(genet_way(self.chamber as usize, self.s)),
         }
     }
