@@ -384,7 +384,7 @@ impl Toy for Sofar {
         self.world.hear(&|w| keeps.get(w).copied().unwrap_or(false));
         self.room.step(&mut self.world, &mut ctx.together, dt);
         room::ease(&mut self.world, &ctx.together, dt);
-        // a friend coming or going is felt, seen in their spark gap at the lens's rim and heard on the fork
+        // a friend coming or going is felt, seen in their whale at the lens's rim and heard on the fork
         let news = std::mem::take(&mut self.room.news);
         self.presence.step(&self.world, &news, dt);
         for (_, came) in &news {

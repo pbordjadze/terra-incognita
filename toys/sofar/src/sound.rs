@@ -93,7 +93,7 @@ impl Sound {
             rate: 0.0,
             noise: Noise::new(0x50FA_2001),
             pink: Pink::default(),
-            lp: [OnePole::default(); 4],
+            lp: [OnePole::default(); 7],
             ships: 0.0,
             swim: 0.0,
             t: 0.0,
@@ -130,7 +130,7 @@ struct Bench {
     rate: f32,
     noise: Noise,
     pink: Pink,
-    lp: [OnePole; 4],
+    lp: [OnePole; 7],
     ships: f32,
     swim: f32,
     t: f32,
@@ -228,7 +228,7 @@ impl Bench {
         // (and the jet's hiss, louder while a hole is open)
         v.seed = v.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         let hiss = (v.seed >> 9) as f32 / 8_388_608.0 - 1.0;
-        let s = ((puff - 0.5 * open) / (1.0 - 0.5 * open) + 0.05 * hiss * puff) * 0.7;
+        let s = ((puff - 0.5 * open) / (1.0 - 0.5 * open) + 0.02 * hiss * puff) * 0.7;
         let attack = (a / 0.08).min(1.0);
         let release = if v.last {
             // the channel's finale: sharp
@@ -319,11 +319,14 @@ impl Synth for Bench {
                 0.0
             };
             let beat = 0.6 + 0.4 * sine(self.t * 1.7);
-            let drone = (self.lp[0].low(p, 90.0, sr) * beat * 0.4
-                + self.lp[3].low(tick, 900.0, sr) * 0.5)
-                * self.ships;
-            let wash = self.lp[1].low(w, 600.0, sr) * self.swim * 0.18;
-            let bed = self.lp[2].low(p, 180.0, sr) * 0.05;
+            // (each noise through two poles, so nothing of it hisses up where the calls' overtones are)
+            let card = self.lp[3].low(tick, 700.0, sr);
+            let card = self.lp[4].low(card, 700.0, sr);
+            let drone = (self.lp[0].low(p, 90.0, sr) * beat * 0.4 + card * 0.35) * self.ships;
+            let wash = self.lp[1].low(w, 260.0, sr);
+            let wash = self.lp[5].low(wash, 260.0, sr) * self.swim * 0.16;
+            let bed = self.lp[2].low(p, 180.0, sr);
+            let bed = self.lp[6].low(bed, 180.0, sr) * 0.05;
             let common = drone + wash + bed;
             l += ring * 0.4 + common;
             r += ring * 0.4 + common;

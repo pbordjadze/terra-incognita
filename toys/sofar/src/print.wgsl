@@ -33,9 +33,8 @@ fn speck(fc: vec2<f32>, k: f32, scale: f32, d: f32) -> f32 {
 
 // The knife edge's direction (across it the light is cut), and how much of the spark's image it leaves.
 const KNIFE: vec2<f32> = vec2<f32>(0.6, -0.8);
-const LEFT: f32 = 0.22;
+const LEFT: f32 = 0.58;
 // How far a slope of density moves the spark's image at the knife, against the image's height.
-const SEA_BEND: f32 = 2.6;
 const AIR_BEND: f32 = 3.2;
 // The camera's focus a little off the field: how much of the shadowgraph's seam shows.
 const DEFOCUS: f32 = 0.45;
@@ -53,11 +52,10 @@ const DEFOCUS: f32 = 0.45;
   let ny = textureSampleLevel(src, lin, uv + vec2<f32>(0.0, texel.y), 0.0);
   let sy = textureSampleLevel(src, lin, uv - vec2<f32>(0.0, texel.y), 0.0);
   // the slopes of density (per scene pixel), and their curvature
-  let sea_g = vec2<f32>(ex.r - wx.r, ny.r - sy.r) * 0.5;
   let air_g = vec2<f32>(ex.a - wx.a, ny.a - sy.a) * 0.5;
   let air_l = ex.a + wx.a + ny.a + sy.a - 4.0 * c.a;
   // the light past the knife
-  let bend = dot(sea_g * SEA_BEND + air_g * AIR_BEND, KNIFE);
+  let bend = dot(air_g * AIR_BEND, KNIFE);
   var v = clamp(LEFT + bend, 0.0, 1.0);
   v = v * (1.0 - DEFOCUS * clamp(air_l * 3.0, -1.0, 1.0));
   // opaque: black, but its edge diffracts light past the knife

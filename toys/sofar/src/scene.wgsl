@@ -1,14 +1,13 @@
 // The test field (look.rs): what stands before the Toepler lens for one spark. Nothing here is light yet;
 // this pass lays out what the second spark's light will pass through, and print.wgsl is the bench that
-// turns it into a picture. Four things are written for every point of the field:
-//   r: the model sea's own density: a tank of heavy gas under a collodion skin, deeper where the sea is
-//      deeper (Wood's prisms and lenses of collodion filled with carbonic acid), so its slopes bend light;
-//   g: what is opaque (the cut sheet-metal coasts, the ships and whales, the brass balls and their rods);
+// turns it into a picture. Three things are written for every point of the field (r is left empty: the
+// sea itself is still water, and only what bends light or stops it shows in Toepler's light):
+//   g: what is opaque (the cut sheet-metal coasts, the ships and whales, the winter's brass ball);
 //   b: what gives light of its own (sparks);
 //   a: the air's density where a sound wave is: each ring, each call, the warm air rising over a find.
 // The lens, the knife edge, the plate and the projector are print.wgsl's.
 
-struct U { v: array<vec4<f32>, 58> };
+struct U { v: array<vec4<f32>, 60> };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var lin: sampler;
 @group(0) @binding(2) var chart: texture_2d<f32>;
@@ -123,8 +122,8 @@ fn card(q0: vec2<f32>, a: f32, L: f32, beat: f32) -> f32 {
 }
 
 
-// The field at one point: the model sea's density, what is opaque, what shines, the air's density.
-struct F { sea: f32, op: f32, glow: f32, air: f32 };
+// The field at one point: what is opaque, what shines, the air's density.
+struct F { op: f32, glow: f32, air: f32 };
 
 fn solid(f: F, d: f32, foot: f32, a: f32) -> F {
   var o = f;
@@ -175,19 +174,19 @@ fn call_air(rel: vec2<f32>, fr: vec4<f32>, foot: f32, who: f32, heard: bool) -> 
 
 // the model sea at a view point (km: x across, y ahead), `foot` km a pixel there, `dist` km from the eye
 fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> F {
-  var f = F(0.0, 0.0, 0.0, 0.0);
+  var f = F(0.0, 0.0, 0.0);
   let rel = view_to_world(x, y);
   let me = u.v[3].xy;
   let w = me + rel;
   let s = sea_at(w);
   let haze = 1.0 - exp(-dist / u.v[2].w);
   let keep = inside(w) * (1.0 - haze);
-  // the tank's heavy gas, as deep as the sea: its slopes bend the light like a prism
-  f.sea = s.x * 0.32 * keep;
-  // the coast: sheet metal cut to the chart's shore, opaque
-  let edge = max(foot * 1.2, 1.0);
-  let land = smoothstep(-edge, edge, s.y) * keep;
-  f.op = land;
+  // the coast: sheet metal cut to the chart's shore, opaque, one sharp edge however far off; toward the
+  // chart's edge the sheet is cut back raggedly, so the land ends in a coast of its own, never a ruled line
+  let edge = clamp(foot * 0.8, 0.5, 30.0);
+  let rim_off = 1.0 - inside(w);
+  let shore = s.y - rim_off * (260.0 + 140.0 * fbm(w / 180.0));
+  f.op = smoothstep(-edge, edge, shore) * step(0.001, inside(w));
   // the rings
   var air = 0.0;
   for (var i = 0; i < 12; i++) {
@@ -227,16 +226,6 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> F {
       f = solid(f, ds, foot, keep);
     }
   }
-  // the whale that answered, where the spark jumped: its cut-out stood over it, a wave round it
-  for (var i = 0; i < 4; i++) {
-    let m = u.v[44 + i];
-    let a = clamp((m.w - 0.3) / 0.4, 0.0, 1.0);
-    if (a > 0.001) {
-      let d = card(rel - m.xy, u.v[57][i], 200.0, u.v[0].z * 2.0);
-      air = air + a * 0.5 * exp(-max(d, 0.0) / (10.0 + 2.0 * foot)) * step(0.0, d);
-      f = solid(f, d, foot, a);
-    }
-  }
   // the other whales, when near enough to see (or shown at the winter's end)
   for (var i = 0; i < 4; i++) {
     let wh = u.v[6 + i];
@@ -257,6 +246,10 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> F {
     air = air + 0.6 * shell(vec2<f32>(x, y), vec2<f32>(0.0), 115.0, foot * 1.3, mine);
   }
   let d = card(vec2<f32>(x, y), u.v[3].w, 210.0, u.v[3].z);
+  // its own spark gap at its head: each call starts as a spark there
+  let wa0 = u.v[3].w;
+  let hq = vec2<f32>(x * cos(wa0) - y * sin(wa0), x * sin(wa0) + y * cos(wa0));
+  f.glow = f.glow + spark(length(hq - vec2<f32>(0.0, 0.53 * 210.0)) / (foot * u.v[0].w), u.v[58][i32(u.v[59].z + 0.5) % 4]);
   // a call just made: the air round the whale still swelling
   air = air + 0.7 * u.v[11].x * exp(-max(d, 0.0) / 25.0) * step(0.0, d);
   // a finger come down: a wave pressed out from the whale, spreading as it fades
@@ -278,19 +271,16 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> F {
   return f;
 }
 
-// over the model sea: the room's air, and a ball on a rod crossing it as the winter goes; a spark point
+// over the model sea: the room's air, and a brass ball crossing it as the winter goes; a spark point
 // for each winter met, fixed in the sky's directions so they turn as the whale turns
 fn sky_at(px: vec2<f32>, horizon: f32) -> F {
-  var f = F(0.0, 0.0, 0.0, 0.0);
+  var f = F(0.0, 0.0, 0.0);
   let k = u.v[0].w;
   let size = u.v[0].xy;
   let g = u.v[4].x;
   let mc = vec2<f32>(size.x * (0.12 + 0.76 * g), horizon - (0.045 + 0.05 * sin(PI * g)) * size.y);
   let md = length(px - mc) - 7.0 * k;
   f = solid(f, md, k * 0.6, 1.0);
-  // (its rod, down from the lens's rim)
-  let rod = max(abs(px.x - mc.x) - 0.8 * k, px.y - mc.y);
-  f = solid(f, rod, k * 0.5, 1.0);
   let met = u.v[4].y;
   let h = u.v[2].z;
   let span = 1.1;
@@ -307,39 +297,80 @@ fn sky_at(px: vec2<f32>, horizon: f32) -> F {
   return f;
 }
 
-// the brass balls of a spark gap for each whale a person swims, while friends are here, at the lens's rim
-// in the seat's own place (the same on every phone): slid in on their rod as a friend comes, out as they
-// go; as they come or go the gap sparks, and its crack goes out as a wave in their mark
-fn gaps(px: vec2<f32>, fin: F) -> F {
+// a spark gap's spark (`r` its distance in points, `age` seconds since the call it starts)
+fn spark(r: f32, age: f32) -> f32 {
+  if (age < 0.0 || age > 0.3) { return 0.0; }
+  let flick = 0.75 + 0.25 * sin(age * 260.0);
+  return 1.4 * (1.0 - age / 0.3) * flick * (1.0 - smoothstep(1.0, 3.2, r));
+}
+
+// a whale cut out at the screen's point `c` (scene pixels), heading `a` against the view, cut to this
+// whale's scale (u[59]: pixels a km across and ahead) so it is as big as this one and seen as this one
+// is: the shape's distance (km), and the point in its own km
+fn figure(px: vec2<f32>, c: vec2<f32>, a: f32, L: f32, beat: f32) -> vec3<f32> {
+  let sc = max(u.v[59].xy, vec2<f32>(1e-3));
+  let q0 = vec2<f32>((px.x - c.x) / sc.x, (c.y - px.y) / sc.y);
+  let q = vec2<f32>(q0.x * cos(a) - q0.y * sin(a), q0.x * sin(a) + q0.y * cos(a));
+  return vec3<f32>(whale_top(q, L, beat), q0);
+}
+
+// another whale's cut-out laid in the field: opaque, its edge bright with the light it diffracts, that
+// edge flaring as it calls, a spark at its head and its crack going out in its mark (`st`), and while a
+// person swims it, a standing wave round it in that mark
+fn lay_whale(fin: F, px: vec2<f32>, c: vec2<f32>, a: f32, L: f32, alpha: f32, age: f32, st: f32) -> F {
+  var f = fin;
+  let fg = figure(px, c, a, L, u.v[0].z * 2.0);
+  let km = 1.0 / max(u.v[59].x, 1e-3);
+  f = solid(f, fg.x, km * 0.9, alpha);
+  let out = fg.x / (km * u.v[0].w);
+  let pulse = select(0.0, exp(-age / 0.7), age >= 0.0);
+  let e = out - 1.3;
+  let rim = exp(-e * e) * step(0.0, out);
+  f.glow = f.glow + alpha * rim * (0.5 + 0.9 * pulse);
+  let hq = vec2<f32>(fg.y * cos(a) - fg.z * sin(a), fg.y * sin(a) + fg.z * cos(a));
+  f.glow = f.glow + alpha * spark(length(hq - vec2<f32>(0.0, 0.53 * L)) / (km * u.v[0].w), age);
+  if (st > 0.5) {
+    f.air = f.air + alpha * 0.8 * shell(fg.yz, vec2<f32>(0.0), 0.58 * L, km * 1.4, st);
+  }
+  if (age >= 0.0 && age < 2.5) {
+    let r = 0.6 * L + age * 260.0;
+    f.air = f.air + alpha * 1.1 * exp(-age / 0.9) * shell(fg.yz, vec2<f32>(0.0), r, km * 1.7, max(st, 0.0));
+  }
+  return f;
+}
+
+// the whale that answered, where the spark jumped, at the foot of the column rising there: its cut-out
+// as big as this one's, seen from above as this one is
+fn finds(px: vec2<f32>, fin: F) -> F {
+  var f = fin;
+  for (var i = 0; i < 4; i++) {
+    let m = u.v[44 + i];
+    let s = u.v[48 + i];
+    let a = clamp((m.w - 0.3) / 0.4, 0.0, 1.0);
+    if (a > 0.001 && s.w > 0.5) {
+      let who = i32(s.w - 0.5) % 4;
+      f = lay_whale(f, px, s.xy, u.v[57][i], 210.0, a, u.v[58][who], m.z);
+    }
+  }
+  return f;
+}
+
+// each friend's whale at the lens's rim, in the seat's own place (the same on every phone), before any
+// find shows where it is: slid in as they come, out as they go; it sparks and its edge flares when they
+// call, and its crack goes out in their mark, so the rings in that mark are seen to be theirs
+fn rim_whales(px: vec2<f32>, fin: F) -> F {
   var f = fin;
   let size = u.v[0].xy;
   let k = u.v[0].w;
-  let mid = size * vec2<f32>(0.5, 0.5);
   for (var i = 0; i < 4; i++) {
     let b = u.v[52 + i];
     if (b.x + b.y > 0.002) {
-      let at = vec2<f32>(array<f32, 4>(0.1, 0.9, 0.14, 0.86)[i], array<f32, 4>(0.8, 0.8, 0.2, 0.2)[i]) * size;
-      let out = normalize(at - mid);
-      let c = at + out * (1.0 - b.x) * 90.0 * k;
-      let side = vec2<f32>(-out.y, out.x);
-      let q = px - c;
-      let r = 8.0 * k;
-      let gap = 2.6 * k;
-      let d1 = length(q - side * (r + gap)) - r;
-      let d2 = length(q + side * (r + gap)) - r;
-      // the rods, out past the rim
-      let along = dot(q, out);
-      let rod = min(
-        max(abs(dot(q - side * (r + gap), side)) - 0.9 * k, -along),
-        max(abs(dot(q + side * (r + gap), side)) - 0.9 * k, -along));
-      f = solid(f, min(min(d1, d2), rod), k * 0.5, 1.0);
-      // the spark across the gap
-      let across = abs(dot(q, side));
-      let wob = abs(dot(q, out) - 0.6 * k * sin(across * 1.7 / k + u.v[0].z * 40.0));
-      f.glow = f.glow + b.y * 1.6 * step(across, gap + 0.5 * k) * (1.0 - smoothstep(0.3 * k, 1.1 * k, wob));
-      // its crack, going out
+      let at = vec2<f32>(array<f32, 4>(0.2, 0.8, 0.34, 0.66)[i], array<f32, 4>(0.85, 0.85, 0.9, 0.9)[i]) * size;
+      let c = at + vec2<f32>(0.0, (1.0 - b.x) * 170.0 * k);
+      let who = array<f32, 4>(1.0, 3.0, 2.0, 1.0)[i];
+      f = lay_whale(f, px, c, 0.0, 120.0, clamp(b.x * 1.5, 0.0, 1.0), u.v[58][i], who);
+      // coming or going: its crack
       if (b.y > 0.02) {
-        let who = array<f32, 4>(1.0, 3.0, 2.0, 1.0)[i];
         f.air = f.air + b.y * 1.2 * shell(px, c, (1.0 - b.y) * 320.0 * k + 8.0 * k, 1.6 * k, who);
       }
     }
@@ -388,7 +419,7 @@ fn plumes(px: vec2<f32>) -> f32 {
   let dir = fw + vec3<f32>(du, 0.0, 0.0) - dv * up;
   let cam = vec3<f32>(0.0, -D, H);
   let horizon = cy - focal * tan(phi);
-  var f = F(0.0, 0.0, 0.0, 0.0);
+  var f = F(0.0, 0.0, 0.0);
   if (dir.z < -1e-4) {
     let t = -H / dir.z;
     let p = cam + t * dir;
@@ -403,6 +434,7 @@ fn plumes(px: vec2<f32>) -> f32 {
   let tt = u.v[0].z;
   f.air = f.air + 0.05 * (fbm(vec2<f32>(px.x / (70.0 * k) + tt * 0.05, px.y / (110.0 * k) - tt * 0.11)) - 0.5);
   f.air = f.air + plumes(px);
-  f = gaps(px, f);
-  return vec4<f32>(f.sea, f.op, f.glow, f.air);
+  f = finds(px, f);
+  f = rim_whales(px, f);
+  return vec4<f32>(0.0, f.op, f.glow, f.air);
 }

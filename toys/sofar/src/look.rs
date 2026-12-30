@@ -1,11 +1,10 @@
 //! The bench: the sea drawn as R. W. Wood photographed sound (1899-1900), by Toepler's method. For each
 //! exposure the test field is laid out (`scene.wgsl`): a model of the sea round Bermuda, seen from above and
-//! behind the whale, its depth a tank of heavy gas whose slopes bend light, its coasts, ships and whales cut
-//! sheet metal; and in the air over it the density of every sound wave (the rings, the calls' fronts and
+//! behind the whale, still water that bends no light, its coasts, ships and whales cut sheet metal; and in the air over it the density of every sound wave (the rings, the calls' fronts and
 //! the zones where the deep channel brings them back up, read from the traced rays' top rows), the warm air
 //! over each find, and the sparks. Then the bench makes the picture (`print.wgsl`): the illuminating
 //! spark's light through the field and the lens to the knife edge, which lets past only what the field
-//! bent its way, so each wave is a circle of light and shade on a dark ground; the dry plate's curve and
+//! bent its way, so each wave is a circle of light and shade on a mid-grey ground; the dry plate's curve and
 //! grain, and the plates printed in order on film and projected. The field is laid out at half the
 //! screen's pixels (24 exposures a second) and the bench works at full size.
 
@@ -17,7 +16,7 @@ use toy_kit::Gpu;
 /// The exposures a second.
 pub const HZ: f64 = 24.0;
 /// The uniform's vec4s (the scene's `U` in scene.wgsl).
-pub const UNIFORM_VEC4S: usize = 58;
+pub const UNIFORM_VEC4S: usize = 60;
 
 pub struct Look {
     pipes: Later<(wgpu::RenderPipeline, wgpu::RenderPipeline)>,

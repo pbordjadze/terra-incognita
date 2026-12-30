@@ -7,10 +7,10 @@
 //! the same on every phone). The
 //! answerer may have swum on since; a crossing is where it was when it answered, never where it is.
 //!
-//! **Who is here.** While friends are in the sea, each of their whales, and this one, is a spark gap at the
-//! lens's rim, two brass balls on their rods (the same seat in the same place on every phone). A friend
-//! coming slides theirs in and it sparks, its crack going out as a wave; a friend going leaves their whale
-//! to the sea, and their gap sparks once more and slides out.
+//! **Who is here.** While friends are in the sea, each of their whales stands cut out at the lens's rim
+//! (the same seat in the same place on every phone), sparking at its head whenever they call, as this
+//! whale sparks at its own. A friend coming slides theirs in and it sparks, its crack going out as a wave
+//! in their mark; a friend going leaves their whale to the sea, and theirs sparks once more and slides out.
 
 use crate::world::{dist, Ring, Who, World, RING_S, WHALES};
 
@@ -133,8 +133,8 @@ pub fn crossings(world: &World) -> Vec<Mark> {
     out
 }
 
-/// One spark gap at the lens's rim for each whale a friend swims, this one's too, while friends are here:
-/// how far slid in (0..1), and the spark as it comes or goes.
+/// Each whale a friend swims at the lens's rim (this one's too, though it is drawn at its own head) while
+/// friends are here: how far slid in (0..1), and the spark as it comes or goes.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Gap {
     pub lit: f64,

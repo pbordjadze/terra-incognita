@@ -93,11 +93,14 @@ whale-watching advisory, which is about humpbacks, not fin whales: dropped.)
 - **Who is here.** Each whale a person swims has its mark, the same on every phone: its rings, its calls'
   fronts and the wave standing round its whale are drawn by its seat (the first broken, the second doubled,
   the third beaded); the sea's own whales are plain. A friend's whale, once within 256 km, is drawn ringed
-  in its mark. While friends are here, each person's whale is a spark gap at the lens's rim in its seat's
-  own place: a friend coming slides theirs in and it sparks; a friend leaving goes back to the sea, their
-  rings turn plain, and their gap sparks and slides out. All invented, to show who is who.
-- **The found whale.** Where a crossing is lit, the whale that answered stands at its foot, a wave
-  round it, turned the way that whale now heads: invented, as the reckoning's answer.
+  in its mark. Every call starts as a spark at its whale's head. While friends are here, each friend's
+  whale also stands cut out at the lens's rim in its seat's own place, sparking at its head and its edge
+  flaring each time they call, its crack going out in their mark: a friend coming slides theirs in and it
+  sparks; a friend leaving goes back to the sea, their rings turn plain, and theirs sparks and slides out.
+  All invented, to show who is who.
+- **The found whale.** Where a crossing is lit, the whale that answered stands cut out at the foot of the
+  column, as big as yours and seen from above as yours is, its edge flaring when it calls, turned the way
+  that whale now heads: invented, as the reckoning's answer.
 
 ## The style: R. W. Wood, *The Photography of Sound Waves* (Madison, 1899–1900)
 
@@ -140,15 +143,16 @@ of density."
 
 **As built.** Each exposure is one spark's photograph, made in two steps, as the bench made it. First the
 test field is laid out (`scene.wgsl`): not a picture but what stands before the lens, four quantities at
-every point: the model sea's density, what is opaque, what gives its own light, and the air's density. The
-sea is modelled as Wood modelled a refracting body, a tank of heavy gas under collodion, here as deep as the
-chart's water (GEBCO's depths), so its slopes bend the light as a prism would; the coasts, the ships and
-the whales are cut sheet metal, opaque, as his brass balls and rods were. Every sound wave is a thin shell
+every point: what is opaque, what gives its own light, and the air's density. The sea itself is still
+water and bends no light, so it shows only as the plate's grey (an earlier build modelled its depths as a
+tank of heavy gas, and its slopes read as an embossed relief: dropped); the coasts, the ships and the
+whales are cut sheet metal, opaque, as his brass balls and rods were, the coast one sharp edge cut back
+raggedly toward the chart's far side. Every sound wave is a thin shell
 of compressed air with thinner air behind it: the rings, a call's front, and the zones where the channel
 brings it back up (the traced rays' top rows). Then the bench makes the picture (`print.wgsl`): the slope
 of each density is taken at every point and the knife edge lets past light bent its way and cuts light bent
-the other (`LEFT` is the share of the spark's image it leaves: little, so the ground is near black and a
-wave stands out as light on one side and shade on the other), with the shadowgraph's thin seam from a
+the other (`LEFT` is the share of the spark's image it leaves: about half, so the ground is the mid-grey of
+his plates and a wave stands out lighter on one side and darker on the other), with the shadowgraph's thin seam from a
 camera focused a little off the field; what is opaque is black, its edge picked out by the light it
 diffracts past the knife; sparks shine by themselves; outside the lens's circle no light comes, and its rim
 shows a thin bright ring. No line in the picture is drawn as a line: each is a density's slope seen by the
@@ -158,13 +162,13 @@ on film and projected (Wood's "complete series in proper order on a kinetoscope 
 the gate, with dust. The field is laid out at half the screen's pixels, 24 exposures a second.
 
 Invented: the tilted view (Wood's field stood flat before the lens); the model sea itself (he made prisms
-and lenses of gas, never a chart); the moon's place taken by a ball on a rod crossing the field's top as
+and lenses of gas, never a chart); the moon's place taken by a brass ball crossing the field's top as
 the winter goes; a spark point in the field's top for each winter met; where rings cross, a spark jumping
 and the air it heated rising over it in a wavering column (his "warm air rising from a person's hand
-appears like dense black smoke"), the found whale standing at its foot; and, while friends are here, a
-spark gap for each person (two brass balls on their rods, after his) at the lens's rim in the seat's own
-place, slid in as a friend comes and out as they go, sparking each time, its crack going out as a wave in
-their mark. Wood photographed in air; the toy's waves are in water, and the "air" of the field is the sea's.
+appears like dense black smoke"), the found whale standing at its foot; each call a spark at its whale's head (his sound
+was a spark's crack); and, while friends are here, each friend's whale cut out at the lens's rim in the
+seat's own place, slid in as a friend comes and out as they go, sparking as they call, its crack going out
+as a wave in their mark. Wood photographed in air; the toy's waves are in water, and the "air" of the field is the sea's.
 
 ## The sound: the lecture hall's siren, resonators and fork
 

@@ -13,7 +13,7 @@ pub const RULES: [&str; 3] = [
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Two fin whales, far apart off Bermuda. How do they find each other?",
-        "By the wait. Each answer's wait is a ring. Call from two places, and the rings cross where the other whale was.",
+        "By the delay. An answer's delay is its distance, drawn as a ring. Call from two places, and the rings cross where the other whale was.",
         "Tap to call. Hold to swim, drag to turn. The rules are above: what if the deep weren't cold?",
     ])
 }

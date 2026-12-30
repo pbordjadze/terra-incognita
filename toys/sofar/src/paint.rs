@@ -65,15 +65,31 @@ pub fn screen_of(rel: [f64; 2], heading: f64, size: [f64; 2]) -> Option<[f64; 2]
     if y < -BACK_KM as f64 * 0.8 {
         return None;
     }
+    Some(project(x, y, size))
+}
+
+/// Where a point of the chart in the camera's terms (km: x across, y ahead of this whale) lies on the
+/// screen.
+fn project(x: f64, y: f64, size: [f64; 2]) -> [f64; 2] {
     let (phi, d, h) = (PITCH as f64, BACK_KM as f64, HIGH_KM as f64);
     let f = FOCAL as f64 * size[1];
     let (py, pz) = (y + d, -h);
     let fw = py * phi.cos() - pz * phi.sin();
     let up = py * phi.sin() + pz * phi.cos();
-    Some([
+    [
         size[0] * 0.5 + f * x / fw,
         size[1] * CY as f64 - f * up / fw,
-    ])
+    ]
+}
+
+/// The screen's pixels a km at this whale, across and ahead: the found whales are cut to this scale, so
+/// each is as big as this one and seen as this one is.
+fn scale_here(size: [f64; 2]) -> [f32; 2] {
+    let span = |a: [f64; 2], b: [f64; 2]| ((a[0] - b[0]).hypot(a[1] - b[1]) / 10.0) as f32;
+    [
+        span(project(5.0, 0.0, size), project(-5.0, 0.0, size)),
+        span(project(0.0, 5.0, size), project(0.0, -5.0, size)),
+    ]
 }
 
 impl Lay<'_> {
@@ -93,8 +109,8 @@ impl Lay<'_> {
         }
     }
 
-    /// The crossings (u[44..48] on the chart, u[48..52] on the screen, u[57] the answerer's heading) and
-    /// the spark gaps at the lens's rim (u[52..56]).
+    /// The crossings (u[44..48] on the chart, u[48..52] on the screen and whose, u[57] the answerer's
+    /// heading) and the friends' whales at the lens's rim (u[52..56]).
     fn marks(&self, u: &mut [[f32; 4]]) {
         let w = self.world;
         let size = [self.size[0] as f64, self.size[1] as f64];
@@ -110,11 +126,15 @@ impl Lay<'_> {
                 // (px a km there, for the shaft's width)
                 let q = screen_of([r[0] + 10.0, r[1]], self.cam_heading, size).unwrap_or(p);
                 let kpx = ((q[0] - p[0]).hypot(q[1] - p[1]) / 10.0) as f32;
-                u[48 + i] = [p[0] as f32, p[1] as f32, kpx, 1.0];
+                // (and whose whale it was, so its cut-out can be drawn at the column's foot)
+                u[48 + i] = [p[0] as f32, p[1] as f32, kpx, 1.0 + m.who as f32];
             }
         }
+        // (this whale's own gap is at its head, where its calls start)
         for (i, b) in self.presence.gaps.iter().enumerate() {
-            u[52 + i] = [b.lit as f32, b.flare as f32, 0.0, 0.0];
+            if i != w.me {
+                u[52 + i] = [b.lit as f32, b.flare as f32, 0.0, 0.0];
+            }
         }
     }
 
@@ -197,6 +217,13 @@ impl Lay<'_> {
             self.style(self.fronts[2].who),
             self.style(self.fronts[3].who),
         ];
+        // how long since each whale last called (s), for the spark at its head and its rim's pulse
+        for i in 0..WHALES {
+            let last = w.calls.iter().rev().find(|c| c.from == i);
+            u[58][i] = last.map_or(99.0, |c| (w.now - c.t0).clamp(-1.0, 99.0)) as f32;
+        }
+        let here = scale_here([sx as f64, sy as f64]);
+        u[59] = [here[0], here[1], w.me as f32, 0.0];
         self.marks(&mut u);
         u
     }
