@@ -1,11 +1,11 @@
 {
- "_": "Left alone the girl dances the tinikling by herself; then a reader's round: a step on every beat, one rough, flags hung bar by bar, then a step too late and her ankle is caught; a touch and the next round starts.",
+ "_": "Left alone the girl dances the tinikling by herself; then a reader's round: a step on every beat, one rough, tallies cut bar by bar, then a step too late and her ankle is caught; then a round mashed, caught on its first clap; a touch and the next round starts.",
  "size": [
   1179,
   2556
  ],
  "ppp": 3,
- "seconds": 38.87,
+ "seconds": 40.64,
  "fps": 16,
  "events": [
   {
@@ -117,97 +117,192 @@
    "tap": "right"
   },
   {
-   "t": 23.425,
+   "t": 23.613,
    "tap": "left"
   },
   {
-   "t": 23.88,
+   "t": 25.613,
+   "tap": "left"
+  },
+  {
+   "t": 25.723,
    "tap": "right"
   },
   {
-   "t": 24.318,
+   "t": 25.833,
    "tap": "left"
   },
   {
-   "t": 24.756,
+   "t": 25.943,
    "tap": "right"
   },
   {
-   "t": 25.194,
+   "t": 26.053,
    "tap": "left"
   },
   {
-   "t": 25.616,
+   "t": 26.163,
    "tap": "right"
   },
   {
-   "t": 26.039,
+   "t": 26.273,
    "tap": "left"
   },
   {
-   "t": 26.461,
+   "t": 26.383,
    "tap": "right"
   },
   {
-   "t": 26.869,
+   "t": 26.493,
    "tap": "left"
   },
   {
-   "t": 27.465,
+   "t": 26.603,
    "tap": "right"
   },
   {
-   "t": 29.865,
+   "t": 26.713,
    "tap": "left"
   },
   {
-   "t": 32.084,
-   "tap": "left"
-  },
-  {
-   "t": 32.736,
+   "t": 26.823,
    "tap": "right"
   },
   {
-   "t": 33.388,
+   "t": 26.933,
    "tap": "left"
   },
   {
-   "t": 34.04,
+   "t": 27.043,
    "tap": "right"
   },
   {
-   "t": 34.659,
+   "t": 27.153,
    "tap": "left"
   },
   {
-   "t": 35.278,
+   "t": 27.263,
    "tap": "right"
   },
   {
-   "t": 35.896,
+   "t": 27.373,
    "tap": "left"
   },
   {
-   "t": 36.484,
+   "t": 27.483,
    "tap": "right"
   },
   {
-   "t": 37.073,
+   "t": 27.593,
+   "tap": "left"
+  },
+  {
+   "t": 27.703,
+   "tap": "right"
+  },
+  {
+   "t": 27.813,
+   "tap": "left"
+  },
+  {
+   "t": 27.923,
+   "tap": "right"
+  },
+  {
+   "t": 28.033,
+   "tap": "left"
+  },
+  {
+   "t": 28.143,
+   "tap": "right"
+  },
+  {
+   "t": 28.253,
+   "tap": "left"
+  },
+  {
+   "t": 28.363,
+   "tap": "right"
+  },
+  {
+   "t": 28.473,
+   "tap": "left"
+  },
+  {
+   "t": 28.583,
+   "tap": "right"
+  },
+  {
+   "t": 28.693,
+   "tap": "left"
+  },
+  {
+   "t": 28.803,
+   "tap": "right"
+  },
+  {
+   "t": 28.913,
+   "tap": "left"
+  },
+  {
+   "t": 29.023,
+   "tap": "right"
+  },
+  {
+   "t": 29.133,
+   "tap": "left"
+  },
+  {
+   "t": 31.639,
+   "tap": "left"
+  },
+  {
+   "t": 33.857,
+   "tap": "left"
+  },
+  {
+   "t": 34.51,
+   "tap": "right"
+  },
+  {
+   "t": 35.162,
+   "tap": "left"
+  },
+  {
+   "t": 35.814,
+   "tap": "right"
+  },
+  {
+   "t": 36.433,
+   "tap": "left"
+  },
+  {
+   "t": 37.051,
+   "tap": "right"
+  },
+  {
+   "t": 37.67,
+   "tap": "left"
+  },
+  {
+   "t": 38.258,
+   "tap": "right"
+  },
+  {
+   "t": 38.846,
    "tap": "left"
   }
  ],
  "film": {
   "from": 0.0,
-  "to": 38.87,
+  "to": 40.64,
   "every": 0.0625
  },
  "shots": [
-  3.0,
-  9.25,
-  20.13,
-  27.77,
-  29.07
+  14.84,
+  23.86,
+  29.64,
+  38.0
  ],
  "audio": true,
  "strict_taps": false
