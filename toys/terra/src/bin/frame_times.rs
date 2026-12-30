@@ -9,7 +9,7 @@
 //! caches.
 //!
 //!     python3 ../tools/toys/assets.py terra --link
-//!     cargo run -p terra --bin terra-frame-times --release [-- [--ppp 2] [--seconds 6] [--slow] [<toy id>…]]
+//!     cargo run -p terra --bin terra-frame-times --release [-- [--ppp 2] [--seconds 6] [--laps 2 [--draw-every 4]] [--slow] [<toy id>…]]
 //!
 //! Columns, in milliseconds: `open` the worst whole frame from the touch to a second after the toy settled
 //! (a first draw's stall shows here); `cpu` the inside frames' 1-in-100 for the finger and the update;
@@ -21,6 +21,15 @@
 //! compiles a shader at its first draw and keeps it in Mesa's cache (`~/.cache/mesa_shader_cache`), so a
 //! first run's `open` holds seconds-long stalls (Swell 3.4 s, Huddle 1.8 s, the Earth 0.5 s, Nov 30) that a
 //! second run doesn't; `--slow` shows where.
+//!
+//! A long session (`--laps 2` or more): the tour again and again. `gpu` and `heap` are what the app holds after
+//! leaving each toy, against the Earth's before the first (the GPU's live buffers and textures, the Rust
+//! heap's live bytes); a toy left is let go, so what a lap leaves behind it is a leak, and the run fails when
+//! the last lap's end has grown past `LAP_GROWTH_MB` over the first's (the first fills the caches a session
+//! keeps), or when what the toys keep once left (a cache that makes a next opening quick) passes `KEPT_MB`
+//! between them. `--draw-every 4` draws only every fourth frame, about three times quicker (CI's tour; its frame
+//! times are then not the reader's). Each frame's sound is pulled as the phone's audio thread would, so the toys' synths go round Terra's
+//! mixer and back.
 use std::time::Instant;
 use toy_kit::{block_on, check, Ctx, DirAssets, Gpu, Host, Phase, PointerEvent};
 
@@ -66,6 +75,13 @@ struct Run {
     points: [f64; 2],
     /// `--slow`: each frame over 50 ms printed, its parts apart (where an opening's stall is)
     slow: bool,
+    /// A frame's sound, pulled as the phone's audio thread pulls it (outside the timing), so the synths a toy
+    /// hands Terra's mixer go round its mailbox and back to be let go, as on the phone.
+    sound: Vec<f32>,
+    /// `--draw-every n`: only every n-th frame drawn (a long session's memory, whose time is mostly lavapipe
+    /// drawing the Earth), and the frames counted.
+    draw_every: usize,
+    frames: usize,
 }
 
 impl Run {
@@ -86,6 +102,13 @@ impl Run {
         self.host.update(self.t);
         let _ = self.host.take_events();
         into.cpu.push(ms(c));
+        self.frames += 1;
+        if !self.frames.is_multiple_of(self.draw_every) {
+            into.enc.push(0.0);
+            into.gpu.push(0.0);
+            Host::<terra::Terra>::audio(self.host.synth.as_ref(), &mut self.sound, 2, 48000.0);
+            return;
+        }
         let e = Instant::now();
         self.host.draw(&self.target.view);
         into.enc.push(ms(e));
@@ -97,6 +120,7 @@ impl Run {
             .device
             .poll(wgpu::PollType::wait_indefinitely());
         into.gpu.push(ms(g));
+        Host::<terra::Terra>::audio(self.host.synth.as_ref(), &mut self.sound, 2, 48000.0);
         let n = into.cpu.len() - 1;
         let whole = into.cpu[n] + into.enc[n] + into.gpu[n];
         if self.slow && whole > 50.0 {
@@ -152,6 +176,40 @@ impl Run {
         true
     }
 
+    /// A touch on `id`'s light, the toy played for `seconds` and left by the Earth mark, its card put away:
+    /// the worst opening frame, the inside's frames, the worst leaving frame. None: it never opened.
+    fn visit(&mut self, id: &str, seconds: f64) -> Option<(f64, Parts, f64)> {
+        let mut opening = Parts::default();
+        // a card left up (the Earth's turn above taps a light, and an update's new light beckons) would keep
+        // the passage from raising this toy's: put away first, outside the timing
+        if self.card_away(&mut Parts::default()) {
+            self.idle(1.5, &mut Parts::default());
+        }
+        self.host.toy.open_toy(id);
+        // the card at 1 s, in at 1.6 s; inside once the Earth mark is a place (with a bound, for a toy
+        // that never settles)
+        let mut waited = 0.0;
+        while self.anchor("earth").is_none() && waited < 20.0 {
+            self.idle(0.1, &mut opening);
+            waited += 0.1;
+        }
+        if waited >= 20.0 {
+            return None;
+        }
+        self.idle(1.0, &mut opening);
+        let mut inside = Parts::default();
+        self.play(seconds, &mut inside);
+        let mut leaving = Parts::default();
+        if let Some(at) = self.anchor("earth") {
+            self.tap(at, &mut leaving);
+        }
+        self.idle(2.0, &mut leaving);
+        // the toy's card stays up over the Earth: swiped away, as a reader would, before the next
+        self.card_away(&mut leaving);
+        self.idle(1.5, &mut leaving);
+        Some((opening.worst(), inside, leaving.worst()))
+    }
+
     fn idle(&mut self, seconds: f64, into: &mut Parts) {
         for _ in 0..(seconds / DT) as usize {
             self.frame(None, into);
@@ -159,22 +217,94 @@ impl Run {
     }
 }
 
-fn args() -> (f64, f64, bool, Vec<String>) {
-    let (mut ppp, mut seconds, mut slow, mut ids) = (3.0, 6.0, false, Vec::new());
+struct Args {
+    ppp: f64,
+    seconds: f64,
+    slow: bool,
+    laps: usize,
+    draw_every: usize,
+    ids: Vec<String>,
+}
+
+fn args() -> Args {
+    let mut o = Args {
+        ppp: 3.0,
+        seconds: 6.0,
+        slow: false,
+        laps: 1,
+        draw_every: 1,
+        ids: Vec::new(),
+    };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
+        let mut num = |d: f64| a.next().and_then(|v| v.parse().ok()).unwrap_or(d);
         match x.as_str() {
-            "--ppp" => ppp = a.next().and_then(|v| v.parse().ok()).unwrap_or(ppp),
-            "--seconds" => seconds = a.next().and_then(|v| v.parse().ok()).unwrap_or(seconds),
-            "--slow" => slow = true,
-            _ => ids.push(x),
+            "--ppp" => o.ppp = num(o.ppp),
+            "--seconds" => o.seconds = num(o.seconds),
+            "--laps" => o.laps = num(o.laps as f64).max(1.0) as usize,
+            "--draw-every" => o.draw_every = num(1.0).max(1.0) as usize,
+            "--slow" => o.slow = true,
+            _ => o.ids.push(x),
         }
     }
-    (ppp, seconds, slow, ids)
+    o
+}
+
+/// The memory the app holds now, MB: the GPU's live buffers and textures (wgpu's own counters) and the Rust
+/// heap's live bytes (toy-kit's counting allocator, `heap.rs`).
+fn memory(gpu: &Gpu) -> [f64; 2] {
+    // (what a toy let go is destroyed once the device is polled: an undrawn frame polls nothing)
+    let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+    let c = gpu.device.get_internal_counters();
+    let g = (c.hal.buffer_memory.read() + c.hal.texture_memory.read()) as f64;
+    let h = toy_kit::heap::live_bytes().unwrap_or(0) as f64;
+    [g / 1048576.0, h / 1048576.0]
+}
+
+/// What a lap round every toy may leave behind it, MB (GPU, heap), the second lap's end against the first's:
+/// a toy keeps nothing once it is left (Terra lets the room go), so this is a leak's growth, with room for a
+/// cache's high-water and the counters' noise (every toy's second lap left exactly what its first did, Dec 28,
+/// 2026: 0.0 and 0.0).
+const LAP_GROWTH_MB: [f64; 2] = [4.0, 4.0];
+
+/// What every toy visited once may keep between them for the rest of the session, MB (GPU, heap), over the
+/// Earth's: a toy may keep what makes its next opening quick (Throats keeps its hill run ahead, 6.7 MB of
+/// heap, Dec 2026), but every toy that does adds to every session's memory, so the toys share this.
+const KEPT_MB: [f64; 2] = [16.0, 32.0];
+
+/// Every toy's light, in turn: its card raised and the toy opened, played, and left; a row each. Returns the
+/// memory after the lap, and the toys that never opened.
+fn lap(run: &mut Run, a: &Args, base: [f64; 2]) -> ([f64; 2], Vec<&'static str>) {
+    let mut never = Vec::new();
+    for door in terra::doors::doors() {
+        if !a.ids.is_empty() && !a.ids.iter().any(|w| w == door.id) {
+            continue;
+        }
+        if a.slow {
+            println!("  {} at {:.2} s:", door.id, run.t);
+        }
+        let Some((open, inside, leave)) = run.visit(door.id, a.seconds) else {
+            println!("{:<12} never opened", door.id);
+            never.push(door.id);
+            continue;
+        };
+        let m = memory(&run.host.ctx.gpu);
+        println!(
+            "{:<12} {open:7.1} {:7.1} {:7.1} {:7.1} {:7.1} {leave:7.1} {:+7.1} {:+7.1}",
+            door.id,
+            pct(&inside.cpu, 0.99),
+            pct(&inside.draw(), 0.5),
+            pct(&inside.draw(), 0.99),
+            inside.worst(),
+            m[0] - base[0],
+            m[1] - base[1],
+        );
+    }
+    (memory(&run.host.ctx.gpu), never)
 }
 
 fn main() -> anyhow::Result<()> {
-    let (ppp, seconds, slow, want) = args();
+    let a = args();
     // the device's own (not `check::gpu`, whose headless clock warms a toy all at once): Terra warms the
     // opening toy in frame-sized slices here, as on the phone
     let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -184,15 +314,15 @@ fn main() -> anyhow::Result<()> {
     let gpu = block_on(Gpu::new(&instance, None))?;
     let points = [390.0, 844.0];
     let (w, h) = (
-        (points[0] * ppp).round() as u32,
-        (points[1] * ppp).round() as u32,
+        (points[0] * a.ppp).round() as u32,
+        (points[1] * a.ppp).round() as u32,
     );
     let ctx = Ctx::new(
         gpu.clone(),
         Box::new(DirAssets(check::assets_dir("terra"))),
         w,
         h,
-        ppp,
+        a.ppp,
     );
     let t0 = Instant::now();
     let host = Host::<terra::Terra>::new(ctx)?;
@@ -202,63 +332,74 @@ fn main() -> anyhow::Result<()> {
         target: toy_kit::Offscreen::new(&gpu, w, h),
         t: 0.0,
         points,
-        slow,
+        slow: a.slow,
+        sound: vec![0.0; 800 * 2],
+        draw_every: a.draw_every,
+        frames: 0,
     };
     run.host.update(0.0);
     let mut earth = Parts::default();
     run.idle(2.0, &mut earth);
-    run.play(seconds, &mut earth);
+    run.play(a.seconds, &mut earth);
+    let base = memory(&gpu);
     println!(
-        "{:<12} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7}  ms",
-        "", "open", "cpu", "draw", "draw99", "worst", "leave"
+        "{:<12} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7} {:>7}  ms; MB held after leaving (GPU, heap) against the Earth's {:.0}, {:.0}",
+        "", "open", "cpu", "draw", "draw99", "worst", "leave", "gpu", "heap", base[0], base[1]
     );
-    let row = |id: &str, open: f64, p: &Parts, leave: f64| {
-        println!(
-            "{id:<12} {open:7.1} {:7.1} {:7.1} {:7.1} {:7.1} {leave:7.1}",
-            pct(&p.cpu, 0.99),
-            pct(&p.draw(), 0.5),
-            pct(&p.draw(), 0.99),
-            p.worst()
-        );
+    println!(
+        "{:<12} {:7.1} {:7.1} {:7.1} {:7.1} {:7.1}",
+        "(the Earth)",
+        0.0,
+        pct(&earth.cpu, 0.99),
+        pct(&earth.draw(), 0.5),
+        pct(&earth.draw(), 0.99),
+        earth.worst()
+    );
+    let mut ends = Vec::new();
+    for n in 1..=a.laps {
+        if a.laps > 1 {
+            println!("lap {n}:");
+        }
+        let (end, never) = lap(&mut run, &a, base);
+        if !never.is_empty() {
+            anyhow::bail!("never opened, so never measured: {}", never.join(", "));
+        }
+        ends.push(end);
+    }
+    judge(base, &ends, a.ids.is_empty())
+}
+
+/// What the first lap kept over the Earth's, against `KEPT_MB` (when it went round every toy); with two laps
+/// or more, the last lap's end against the first's (the first lap fills the caches a session keeps, so a
+/// later one is where a leak shows), against `LAP_GROWTH_MB`.
+fn judge(base: [f64; 2], ends: &[[f64; 2]], every: bool) -> anyhow::Result<()> {
+    let (Some(first), Some(last)) = (ends.first(), ends.last()) else {
+        return Ok(());
     };
-    row("(the Earth)", 0.0, &earth, 0.0);
-    for door in terra::doors::doors() {
-        if !want.is_empty() && !want.iter().any(|w| w == door.id) {
-            continue;
-        }
-        if slow {
-            println!("  {} at {:.2} s:", door.id, run.t);
-        }
-        let mut opening = Parts::default();
-        // a card left up (the Earth's turn above taps a light, and an update's new light beckons) would keep
-        // the passage from raising this toy's: put away first, outside the timing
-        if run.card_away(&mut Parts::default()) {
-            run.idle(1.5, &mut Parts::default());
-        }
-        run.host.toy.open_toy(door.id);
-        // the card at 1 s, in at 1.6 s; inside once the Earth mark is a place (with a bound, for a toy
-        // that never settles)
-        let mut waited = 0.0;
-        while run.anchor("earth").is_none() && waited < 20.0 {
-            run.idle(0.1, &mut opening);
-            waited += 0.1;
-        }
-        if waited >= 20.0 {
-            println!("{:<12} never opened", door.id);
-            continue;
-        }
-        run.idle(1.0, &mut opening);
-        let mut inside = Parts::default();
-        run.play(seconds, &mut inside);
-        let mut leaving = Parts::default();
-        if let Some(at) = run.anchor("earth") {
-            run.tap(at, &mut leaving);
-        }
-        run.idle(2.0, &mut leaving);
-        // the toy's card stays up over the Earth: swiped away, as a reader would, before the next
-        run.card_away(&mut leaving);
-        run.idle(1.5, &mut leaving);
-        row(door.id, opening.worst(), &inside, leaving.worst());
+    let kept = [first[0] - base[0], first[1] - base[1]];
+    println!(
+        "kept after every toy once: GPU {:+.1} MB, heap {:+.1} MB over the Earth's (at most {:.0}, {:.0})",
+        kept[0], kept[1], KEPT_MB[0], KEPT_MB[1]
+    );
+    if every && (kept[0] > KEPT_MB[0] || kept[1] > KEPT_MB[1]) {
+        anyhow::bail!("the toys keep more than they share once left (KEPT_MB): see each toy's row for whose it is");
+    }
+    if ends.len() < 2 {
+        return Ok(());
+    }
+    let grew = [last[0] - first[0], last[1] - first[1]];
+    println!(
+        "after {} laps: GPU {:+.1} MB, heap {:+.1} MB against the first lap's end (at most {:.0}, {:.0})",
+        ends.len(),
+        grew[0],
+        grew[1],
+        LAP_GROWTH_MB[0],
+        LAP_GROWTH_MB[1]
+    );
+    if grew[0] > LAP_GROWTH_MB[0] || grew[1] > LAP_GROWTH_MB[1] {
+        anyhow::bail!(
+            "Terra's memory keeps growing lap after lap: a toy left behind is not let go"
+        );
     }
     Ok(())
 }
