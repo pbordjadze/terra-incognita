@@ -446,9 +446,10 @@ pub fn arms(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
             (shoulder[0] + hand[0]) * 0.5 + 2.4 * u,
             (shoulder[1] + hand[1]) * 0.5 + 1.5 * u,
         ];
-        // the wide sleeve, then the forearm
-        b.bar(shoulder, elbow, 1.8 * u, k.cloth);
-        b.bar(elbow, hand, 1.15 * u, k.cloth);
+        // the arm, then the wide sleeve hanging from it
+        b.bar(shoulder, elbow, 1.3 * u, k.cloth);
+        sleeve(b, shoulder, elbow, u, k.cloth);
+        b.bar(elbow, hand, 1.15 * u, SKIN);
         // the chopsticks: open while waiting, shut just after a snap
         let gu = &f.guests[g];
         let since = f.t - gu.last_snap;
@@ -511,6 +512,20 @@ pub fn arms(b: &mut Brush, v: &View, f: &Flume, m: Moment) {
     }
 }
 
+/// A kimono's sleeve (tamoto): the cloth hanging full under the arm, the forearm coming out of its mouth,
+/// painted as the body is, with the fold where it hangs.
+fn sleeve(b: &mut Brush, shoulder: [f64; 2], elbow: [f64; 2], u: f64, cloth: [f32; 4]) {
+    let mid = lerp(shoulder, elbow, 0.55);
+    let c = [mid[0], mid[1] + 1.5 * u];
+    b.blob(c, 2.7 * u, cloth);
+    b.line(
+        [c[0] - 1.2 * u, c[1] - 1.4 * u],
+        [c[0] + 0.3 * u, c[1] + 1.2 * u],
+        0.18 * u,
+        crate::cels::shade(cloth),
+    );
+}
+
 /// Where a guest's bowl is held: high for the asker, in the lap otherwise.
 fn bowl_at(p: &Pose) -> [f64; 2] {
     let u = p.u;
@@ -532,8 +547,9 @@ fn bowl_arm(b: &mut Brush, f: &Flume, g: usize, p: &Pose, m: Moment) {
         shoulder[0] - 2.8 * u,
         (shoulder[1] + bowl[1]) * 0.5 + 1.2 * u,
     ];
-    b.bar(shoulder, elbow, 1.8 * u, k.cloth);
-    b.bar(elbow, [bowl[0], bowl[1] + 1.6 * u], 1.15 * u, k.cloth);
+    b.bar(shoulder, elbow, 1.3 * u, k.cloth);
+    sleeve(b, shoulder, elbow, u, k.cloth);
+    b.bar(elbow, [bowl[0], bowl[1] + 1.6 * u], 0.95 * u, SKIN);
     // a bowl just handed to the stack is not in the hand (a fresh one comes with the next bundle)
     let since = f.t - f.settled_at;
     let given = f.last_asker == g && f.last_fill >= BOWL && since > FLY_FROM && since < BOW + 0.3;

@@ -8,8 +8,8 @@ use crate::look::View;
 use toy_kit::paint::Painter;
 
 /// The inker's line (points) and ink.
-pub const INK: f64 = 0.9;
-pub const INK_C: [f32; 4] = [0.07, 0.06, 0.06, 1.0];
+pub const INK: f64 = 0.65;
+pub const INK_C: [f32; 4] = [0.17, 0.13, 0.11, 1.0];
 /// The paints (straight colours: what was brushed on the cels' backs).
 pub const BAMBOO: [f32; 4] = [0.44, 0.54, 0.25, 1.0];
 pub const BAMBOO_DARK: [f32; 4] = [0.28, 0.34, 0.15, 1.0];
@@ -52,7 +52,7 @@ impl Brush<'_> {
             let k = self.k;
             let at = self.px([c[0] - r * 0.07, c[1] - r * 0.08]);
             self.p
-                .disc(at, (r * 0.68 * k) as f32, (r * 0.14 * k) as f32, col);
+                .disc(at, (r * 0.72 * k) as f32, (r * 0.34 * k) as f32, col);
             let hi = self.px([c[0] - r * 0.34, c[1] - r * 0.38]);
             self.p.disc(
                 hi,
@@ -80,7 +80,7 @@ impl Brush<'_> {
                 self.px([b[0] + o[0], b[1] + o[1]]),
             );
             self.p
-                .line(pa, pb, (r * 0.68 * k) as f32, (r * 0.14 * k) as f32, col);
+                .line(pa, pb, (r * 0.7 * k) as f32, (r * 0.32 * k) as f32, col);
             let o = [n[0] * r * 0.42, n[1] * r * 0.42];
             let (pa, pb) = (
                 self.px([a[0] + o[0], a[1] + o[1]]),
@@ -121,7 +121,7 @@ pub fn lighter(c: [f32; 4]) -> [f32; 4] {
 
 /// The shadow tone of a paint.
 pub fn shade(c: [f32; 4]) -> [f32; 4] {
-    [c[0] * 0.7, c[1] * 0.68, c[2] * 0.72, c[3]]
+    [c[0] * 0.6, c[1] * 0.58, c[2] * 0.64, c[3]]
 }
 
 fn add(a: [f64; 2], b: [f64; 2], k: f64) -> [f64; 2] {

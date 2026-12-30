@@ -13,7 +13,7 @@ pub const RULES_TEXT: [&str; 3] = [
 
 pub fn style() -> info::Style {
     info::Style {
-        name: "black-and-white cels painted in colour, as in Kumo to Chūrippu",
+        name: "soft grey cels, as in Kumo to Chūrippu",
         maker: "Kenzō Masaoka",
         place: "Shochiku Dōga Kenkyūsho",
         year: 1943,
