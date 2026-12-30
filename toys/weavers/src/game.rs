@@ -58,7 +58,7 @@ pub enum Event {
     Opened(usize),
 }
 
-/// How long a leaving friend's ink takes to dry into the colony's (s).
+/// How long after a friend leaves their straws are handed over as a gone friend's (s): the same ink.
 pub const FADE: f64 = 6.0;
 const WORLD_EVERY: f64 = 0.25;
 const GRID_EVERY: f64 = 0.3;
@@ -80,7 +80,7 @@ pub struct Game {
     pub me: Weaver,
     pub friends: Vec<Weaver>,
     pub events: Vec<Event>,
-    /// owners whose ink is drying, and since when (local)
+    /// friends gone whose straws are still to be handed over, and since when (local)
     pub fades: Vec<(u8, f64)>,
     pub best: u32,
     /// the last night's count
@@ -104,8 +104,12 @@ pub struct Game {
     told: u8,
     /// the shared clock's offset the weavers last ran on
     off_seen: f64,
-    /// chambers whose people's pair has gone with their friend this round: empty, and not counted
-    pub vacated: u16,
+    /// chambers the colony moved into after their person went, and when (the shared clock): a pair of
+    /// the colony's birds flies in, so no door stands cold for someone who left
+    pub moved_in: Vec<(usize, f64)>,
+    /// the chamber this phone's weaver lives in when it isn't its seat's: left alone after a room, it
+    /// lives in the keeper's chamber, so every phone of the room keeps the same chambers
+    pub home_k: Option<usize>,
     /// when this phone joined a room (local), so those already in it are found at home
     joined_at: f64,
     recent: Vec<f64>,
@@ -148,7 +152,8 @@ impl Game {
             ask_at: 0.0,
             told: 0,
             off_seen: 0.0,
-            vacated: 0,
+            moved_in: Vec::with_capacity(4),
+            home_k: None,
             joined_at: -100.0,
             recent: vec![-100.0; CELLS],
             scratch: Vec::with_capacity(16),
@@ -170,6 +175,17 @@ impl Game {
     /// left alone stays the colour it was.
     pub fn owner(&self) -> u8 {
         self.seat.map_or(self.ink, |s| (s % 4) + 1)
+    }
+
+    /// The chamber this phone's weaver lives in.
+    pub fn my_chamber(&self) -> usize {
+        self.home_k
+            .unwrap_or(crate::birds::home_chamber(self.me.owner))
+    }
+
+    /// The chambers the colony moved into after their person went (bits).
+    pub fn colony_in(&self) -> u16 {
+        self.moved_in.iter().fold(0, |b, &(k, _)| b | 1 << k)
     }
 
     pub fn building(&self) -> bool {
@@ -289,7 +305,6 @@ impl Game {
         self.round = round.min(999_999);
         self.nest.weather(self.round);
         self.nest.raided = 0;
-        self.vacated = 0;
         self.told = 0;
         self.genet.new_round();
         self.me.wake();
@@ -379,8 +394,8 @@ impl Game {
         let dawn = self.last_d < day::WAKE && d >= day::WAKE;
         if dawn {
             self.me.wake();
-            self.me
-                .ask(Job::Visit(crate::birds::dawn_perch(self.me.owner)), t);
+            let k = self.my_chamber();
+            self.me.ask(Job::Visit(crate::birds::dawn_perch(k)), t);
         }
         done.clear();
         self.me.run(t, &mut done);
@@ -395,7 +410,12 @@ impl Game {
             }
             if dawn && f.going.is_none() {
                 f.wake();
-                f.ask(Job::Visit(crate::birds::dawn_perch(f.owner)), t);
+                f.ask(
+                    Job::Visit(crate::birds::dawn_perch(crate::birds::home_chamber(
+                        f.owner,
+                    ))),
+                    t,
+                );
             }
             done.clear();
             f.run(t, &mut done);
@@ -460,24 +480,19 @@ impl Game {
     fn night(&mut self, d: f64) {
         let a = self.last_d;
         let air = self.air();
-        let home = |k: usize| self.nest.taken(k) && self.vacated & (1 << k) == 0;
         for k in 0..nest::CHAMBERS {
             let at = day::LIGHTS + 0.3 * k as f64;
-            if a < at && d >= at && home(k) {
+            if a < at && d >= at && self.nest.taken(k) {
                 let warm = self.nest.warm(k, air, self.on[0]);
                 self.events.push(Event::Judged { k, warm });
             }
         }
         if a < day::HOLD && d >= day::HOLD {
-            // a chamber whose pair went with their friend is empty tonight, and not in the count
-            let gone = (0..nest::CHAMBERS)
-                .filter(|&k| self.nest.taken(k) && !home(k))
-                .count() as u32;
             let warm = (0..nest::CHAMBERS)
-                .filter(|&k| home(k) && self.nest.warm(k, air, self.on[0]))
+                .filter(|&k| self.nest.taken(k) && self.nest.warm(k, air, self.on[0]))
                 .count() as u32
                 * nest::PER_CHAMBER;
-            let of = self.nest.colony() - gone * nest::PER_CHAMBER;
+            let of = self.nest.colony();
             self.best = self.best.max(warm);
             self.last = Some((warm, of));
             self.events.push(Event::Night { warm, of });

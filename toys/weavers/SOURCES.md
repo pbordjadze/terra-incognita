@@ -122,7 +122,11 @@ Nothing is recorded or borrowed; no kwela tune is quoted.
 ## Playing together
 
 Each friend's weaver is in its seat's ink on every phone (the first seat vermilion, the second ultramarine);
-its straws stay that ink in the nest until the friend leaves, then dry to the colony's black over six seconds,
-the same on every phone. The keeper (the lowest seat) keeps the day's clock, the genet and the nest, and sends
+its straws stay that ink in the nest after the friend leaves, the work still theirs, the same on every phone.
+A friend gone leaves their chamber to the colony: a pair of its birds flies in with straw and the door warms
+as they settle (invented: real weaver chambers are taken over by other members of the colony, but not on cue).
+The chamber that goes is the room's, not each phone's: the keeper's (the lowest seat) stays a person's, so a
+phone left alone by its keeper moves its weaver into the keeper's chamber, and both phones of a pair keep the
+same chambers (`tests/together.rs`). The keeper (the lowest seat) keeps the day's clock, the genet and the nest, and sends
 them a few times a second; the others adopt them, and every shared thing (the colony's straws, the genet, the
 night's judging) moves on a fixed step of 1/60 s so phones at different frame rates agree (`game.rs`, its test).

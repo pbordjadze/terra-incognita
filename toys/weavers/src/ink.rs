@@ -72,8 +72,8 @@ pub const WHITE: [f32; 3] = [0.98, 0.96, 0.90];
 
 pub fn ink(owner: u8) -> [f32; 3] {
     match owner {
-        // a friend gone: their ink dried pale on the page
-        5..=8 => lerp3(INKS[owner as usize - 4], WHITE, 0.42),
+        // a friend gone: their straws keep their ink, the work still theirs
+        5..=8 => INKS[owner as usize - 4],
         _ => INKS[(owner as usize).min(INKS.len() - 1)],
     }
 }
@@ -379,7 +379,39 @@ pub fn weaver(p: &mut Painter, v: &View, q: &Pose) {
             1.0,
         );
     }
+    if q.boil != 0 {
+        boiled_line(p, v, q, col);
+    }
     weaver_wings(p, v, q, col, flap);
+}
+
+/// The outline drawn again by hand each drawing, as an animator's line falls: the back and belly round
+/// the body, then round the head, each a loose stroke whose start, end and swell move from drawing to
+/// drawing, so a bird at rest still boils.
+fn boiled_line(p: &mut Painter, v: &View, q: &Pose, col: [f32; 3]) {
+    let l = q.size;
+    let d = q.dir.signum();
+    let fat = if q.fluffed { 1.18 } else { 1.0 };
+    // (centre, radii, from, to) in the figure's own units, angles from facing forward
+    let arcs = [
+        ([-0.05, 0.03], [0.5 * fat, 0.35 * fat], 1.0, 5.9),
+        ([0.4, 0.24], [0.26 * fat, 0.26 * fat], -1.2, 3.4),
+    ];
+    for (i, &(c, r, from, to)) in arcs.iter().enumerate() {
+        // a smooth wobble, its phase new each drawing: the line swells and dents in new places
+        let j = jig(q.boil ^ 0xA11, i as f64, 3.0);
+        let k = jig(q.boil ^ 0x5EED, i as f64, 5.0);
+        let (a0, a1) = (from + 0.35 * j[0], to + 0.35 * j[1]);
+        let (f2, f3) = (k[0] * 12.0, k[1] * 12.0);
+        let pts: [[f64; 2]; 15] = std::array::from_fn(|n| {
+            let th = a0 + (a1 - a0) * n as f64 / 14.0;
+            let w = 1.0 + 0.09 * (2.0 * th + f2).sin() + 0.05 * (3.0 * th + f3).sin();
+            let x = c[0] + r[0] * w * th.cos();
+            let y = c[1] + r[1] * w * th.sin();
+            [q.at[0] + x * l * d, q.at[1] + y * l]
+        });
+        pen(p, v, &pts, 0.06 * l * (1.0 + 0.3 * j[0]), col, 0.9, 1.0);
+    }
 }
 
 /// The near wing (or the folded wing and feet), the straw in the bill, the fluffed feathers.

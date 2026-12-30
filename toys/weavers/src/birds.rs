@@ -96,13 +96,18 @@ pub fn home_chamber(owner: u8) -> usize {
 }
 
 pub fn home_perch(owner: u8) -> [f64; 2] {
-    let d = nest::door(home_chamber(owner));
+    perch(home_chamber(owner))
+}
+
+/// The perch by chamber `k`'s door.
+pub fn perch(k: usize) -> [f64; 2] {
+    let d = nest::door(k);
     [d[0] + 0.022, d[1] - 0.012]
 }
 
-/// Where a weaver flies at dawn, out of its door and up onto the branches over the nest.
-pub fn dawn_perch(owner: u8) -> [f64; 2] {
-    let d = nest::door(home_chamber(owner));
+/// Where the weaver of chamber `k` flies at dawn, out of its door and up onto the branches over the nest.
+pub fn dawn_perch(k: usize) -> [f64; 2] {
+    let d = nest::door(k);
     [d[0] * 1.15 + 0.03, nest::CENTRE[1] + nest::RY + 0.09]
 }
 

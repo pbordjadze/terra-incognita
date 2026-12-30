@@ -263,3 +263,37 @@ fn both_phones_show_the_same_birds_genet_and_dawn() {
         assert!((p[0].game.d() - p[1].game.d()).abs() < 0.05, "{why}");
     }
 }
+
+/// After a friend leaves, both phones (each alone now) give the same chamber to the colony and keep a
+/// person's weaver in the same other one, whoever left: the keeper or the one who joined.
+#[test]
+fn a_friend_gone_leaves_the_same_chamber_to_the_colony_on_both_phones() {
+    let g = room_kind();
+    for leaver in [1usize, 0] {
+        for (fa, fb, ta, tb) in RATES {
+            let mut relay = Relay::new(0.12);
+            let mut p = room(fa, fb, ta, tb, &mut relay);
+            let why = format!("phone {leaver} left; {fa}/{fb} fps, clocks {ta}/{tb}");
+            run(&mut relay, &mut p, 3.0, 6.0, |_, _| {});
+            p[leaver].line.ask(Ask::Leave, Some(&g));
+            run(&mut relay, &mut p, 6.0, 12.0, |_, _| {});
+            assert!(
+                !p[0].line.with_friends() && !p[1].line.with_friends(),
+                "{why}"
+            );
+            let (a, b) = (&p[0].game, &p[1].game);
+            assert_eq!(a.colony_in(), b.colony_in(), "{why}");
+            assert_eq!(a.colony_in().count_ones(), 1, "{why}");
+            assert_eq!(a.my_chamber(), b.my_chamber(), "{why}");
+            assert_eq!(a.colony_in() & (1 << a.my_chamber()), 0, "{why}");
+            // the friend's weaver gone from both
+            assert!(a.friends.is_empty() && b.friends.is_empty(), "{why}");
+            // and that night every chamber is judged, the colony's warm like the rest
+            run(&mut relay, &mut p, 12.0, day::HOLD + 2.0, |_, _| {});
+            assert_eq!(p[0].game.last, p[1].game.last, "{why}");
+            let (warm, of) = p[0].game.last.unwrap();
+            assert_eq!(warm, of, "{why}");
+            assert_eq!(of, p[0].game.nest.colony(), "{why}");
+        }
+    }
+}

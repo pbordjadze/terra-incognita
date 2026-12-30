@@ -2,7 +2,8 @@
 //! mouth frosts over and its birds sit fluffed and grey; then, judged one by one, a chamber the thatch
 //! keeps warm thaws into an ember glow with its sleepers' heads in their own ink, and a cold one stays
 //! frosted and blue. After a night with every bird warm, a new chamber is drawn at dawn: pencilled,
-//! inked, and a pair flies in.
+//! inked, and a pair flies in. A chamber whose person went is the colony's: a pair of its birds flies in
+//! with straw, the door glows as they settle, and at night it is judged and kept warm like the rest.
 
 use crate::day;
 use crate::game::Game;
@@ -39,11 +40,6 @@ pub fn chambers(p: &mut Painter, s: &Scene, night: f64) {
             _ => 0.0,
         };
         let a = night as f32;
-        if s.game.vacated & (1 << k) != 0 {
-            // their pair went with their friend: the chamber stands empty tonight, frosted over
-            empty(p, s, k, door, a);
-            continue;
-        }
         if warm < 1.0 {
             cold(p, s, k, door, a * (1.0 - warm) as f32);
         }
@@ -88,37 +84,6 @@ fn cold(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
         let shiver = ink::jig(s.boil, b as f64, 9.0 + k as f64);
         let x = door[0] - 0.012 + 0.008 * b as f64 + 0.0015 * shiver[0];
         ink::sleeper(p, s.view, [x, door[1] - 0.004], BIRD * 0.55, 0, 0.6 * a);
-    }
-}
-
-/// A chamber left empty: the frost grown over its dark mouth, no one inside, and a few pale feathers
-/// of its owners' ink on the sill where they went.
-fn empty(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
-    let v = s.view;
-    frost(p, s, k, door, a);
-    // the dark of the empty door, over the frost round it
-    p.disc(
-        v.px([door[0], door[1] - 0.003]),
-        (0.0105 * v.s) as f32,
-        (0.8 * v.ppp) as f32,
-        [0.03, 0.03, 0.06, 0.92 * a],
-    );
-    let owner = (1..=4u8)
-        .find(|&o| crate::birds::home_chamber(o) == k)
-        .unwrap_or(0);
-    let col = ink::ink(nest::dried(owner));
-    for j in 0..3 {
-        let x = door[0] - 0.01 + 0.01 * j as f64;
-        let y = door[1] - 0.016 - 0.003 * (j % 2) as f64;
-        pen(
-            p,
-            v,
-            &[[x, y], [x + 0.006, y - 0.007], [x + 0.013, y - 0.008]],
-            0.0032,
-            col,
-            0.9 * a,
-            1.0,
-        );
     }
 }
 
@@ -171,7 +136,7 @@ fn glow(p: &mut Painter, s: &Scene, k: usize, door: [f64; 2], a: f32) {
 
 /// The chamber's own weaver, when it is a person's: its ink in the door at night.
 fn owner_of(g: &Game, k: usize) -> u8 {
-    if crate::birds::home_chamber(g.me.owner) == k {
+    if g.my_chamber() == k {
         return g.me.owner;
     }
     g.friends
@@ -239,6 +204,35 @@ pub fn opening(p: &mut Painter, s: &Scene) {
         }
     }
     pair(p, s, door, age);
+}
+
+/// How long after a friend went the colony's pair sets off for their chamber (s): once the friend's
+/// weaver is over the crown and away.
+const MOVE_IN: f64 = 2.4;
+
+/// The colony moving into the chambers of friends gone: a pair from the crown down into the door,
+/// carrying straw, and the door's first warmth as they settle.
+pub fn moving_in(p: &mut Painter, s: &Scene) {
+    for &(k, at) in &s.game.moved_in {
+        let age = s.t - at - MOVE_IN;
+        if !(0.0..3.4).contains(&age) {
+            continue;
+        }
+        let v = s.view;
+        let door = nest::door(k);
+        let lit = (day::smooth((age - 1.6) / 0.6) * (1.0 - day::smooth((age - 2.6) / 0.8))) as f32;
+        if lit > 0.0 {
+            wash(p, v, [door[0], door[1] + 0.01], 0.06, EMBER, 0.4 * lit);
+            p.glow(
+                v.px(door),
+                v.px(door),
+                (0.042 * v.s) as f32,
+                (0.042 * v.s) as f32,
+                [1.0, 0.55, 0.15, 0.45 * lit],
+            );
+        }
+        pair(p, s, door, age + 1.4);
+    }
 }
 
 /// The new pair, from the crown down into their door.

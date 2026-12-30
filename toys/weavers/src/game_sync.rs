@@ -19,6 +19,11 @@ impl Game {
                     if old != new {
                         self.recolour(old, new);
                     }
+                    // in a room, a weaver lives in its seat's chamber again, and the colony gives it up
+                    self.home_k = None;
+                    self.me.home = crate::birds::home_perch(new);
+                    let k = crate::birds::home_chamber(new);
+                    self.moved_in.retain(|&(c, _)| c != k);
                     if !line.keeper() {
                         self.clock.forget();
                         self.events.push(Event::Joined);
@@ -30,13 +35,19 @@ impl Game {
                     }
                 }
                 News::Came(s) => self.came(s),
-                News::Went(s) => self.went(s),
+                News::Went(s) => {
+                    let alone = !self
+                        .friends
+                        .iter()
+                        .any(|f| f.owner != (s % 4) + 1 && f.going.is_none());
+                    self.went(s, alone);
+                }
                 News::Parted => {
                     self.ink = self.owner();
                     self.seat = None;
                     let seats: Vec<u8> = self.friends.iter().map(|f| f.owner - 1).collect();
                     for s in seats {
-                        self.went(s);
+                        self.went(s, true);
                     }
                 }
             }
@@ -80,7 +91,8 @@ impl Game {
         }
         self.friends.retain(|f| f.owner != owner);
         self.fades.retain(|&(o, _)| o != owner);
-        self.vacated &= !(1 << crate::birds::home_chamber(owner));
+        let k = crate::birds::home_chamber(owner);
+        self.moved_in.retain(|&(c, _)| c != k);
         if self.friends.len() < 4 {
             let now = self.now();
             let new = self.t - self.joined_at > 0.6;
@@ -89,7 +101,12 @@ impl Game {
         }
     }
 
-    pub(super) fn went(&mut self, s: u8) {
+    /// Friend `s` went; `alone` when no one else is left in the room with this phone. Their chamber
+    /// goes to the colony, a pair of its birds moving in, so no door stands cold for a friend gone. Which
+    /// chamber is the room's word, the same on every phone of it: the keeper's (the lowest seat) stays a
+    /// person's. So a phone left alone by its keeper moves its own weaver into the keeper's chamber, and
+    /// the colony takes its old one: the chamber that goes is the same on both phones of a pair.
+    pub(super) fn went(&mut self, s: u8, alone: bool) {
         let owner = (s % 4) + 1;
         let t = self.now();
         let mut left = false;
@@ -101,16 +118,38 @@ impl Game {
             f.leave(t);
             left = true;
         }
-        if left {
-            self.events.push(Event::Went(owner));
-            // their pair goes with them: tonight their chamber stands empty
-            let k = crate::birds::home_chamber(owner);
-            if self.nest.taken(k) {
-                self.vacated |= 1 << k;
+        if !left {
+            return;
+        }
+        self.events.push(Event::Went(owner));
+        let mine = self.my_chamber();
+        let theirs = crate::birds::home_chamber(owner);
+        // the room as this phone last saw it (a line that dropped has no one left to list)
+        let keeper = if self.here.is_empty() {
+            self.friends
+                .iter()
+                .map(|f| f.owner - 1)
+                .chain([self.owner() - 1])
+                .min()
+        } else {
+            self.here.iter().copied().min()
+        };
+        let mut k = theirs;
+        if alone && keeper == Some(s) && self.home_k.is_none() && theirs != mine {
+            // the keeper went: this weaver takes the keeper's chamber, the colony its own
+            self.home_k = Some(theirs);
+            self.me.home = crate::birds::perch(theirs);
+            if !self.me.busy() {
+                self.me.ask(Job::Visit(self.me.home), t);
             }
-            if !self.fades.iter().any(|&(o, _)| o == owner) {
-                self.fades.push((owner, self.t));
-            }
+            k = mine;
+        }
+        if self.nest.taken(k) && !self.moved_in.iter().any(|&(c, _)| c == k) {
+            self.moved_in.push((k, t));
+        }
+        // their straws stay in their ink: the work is theirs
+        if !self.fades.iter().any(|&(o, _)| o == owner) {
+            self.fades.push((owner, self.t));
         }
     }
 

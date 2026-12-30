@@ -13,10 +13,10 @@ pub const CELLS: usize = NX * NY;
 /// Straws a cell holds before it is thatched full.
 pub const SLOTS: usize = 6;
 /// Who may own a straw: the colony, up to four friends, and each of them gone (5 to 8: their straws
-/// kept, the ink dried pale).
+/// kept, in the same ink).
 pub const OWNERS: u8 = 9;
 
-/// The owner a person's straws pass to when they leave: the same ink, dried.
+/// The owner a person's straws pass to when they leave: the same ink, kept as theirs.
 pub fn dried(owner: u8) -> u8 {
     if (1..=4).contains(&owner) {
         owner + 4
@@ -195,7 +195,7 @@ impl Nest {
         self.gen += 1;
     }
 
-    /// Straws of a weaver who left stay where they were put, their ink dried.
+    /// Straws of a weaver who left stay where they were put, in their ink.
     pub fn hand_over(&mut self, owner: u8) {
         for cell in &mut self.cells {
             for s in 0..cell.n as usize {

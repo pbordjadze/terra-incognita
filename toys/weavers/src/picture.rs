@@ -84,6 +84,7 @@ pub fn over(p: &mut Painter, s: &Scene) {
     }
     marks(p, s);
     night::opening(p, s);
+    night::moving_in(p, s);
     frost(p, s, night);
 }
 

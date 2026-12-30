@@ -49,7 +49,7 @@ impl Default for Thatch {
 /// A straw's line at full width.
 const STRAW_W: f64 = 0.003;
 
-/// The colour of a straw's ink now, its owner's drying to black while they are gone.
+/// The colour of a straw's ink now (a friend gone keeps theirs).
 pub fn straw_ink(owner: u8, fades: &[(u8, f64)], t: f64) -> [f32; 3] {
     let base = ink::ink(owner);
     match fades.iter().find(|f| f.0 == owner) {
