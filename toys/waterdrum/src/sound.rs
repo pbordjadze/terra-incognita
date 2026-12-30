@@ -74,8 +74,10 @@ impl Sound {
         let audio = self.shared.samples.load(Ordering::Relaxed) as f64 / rate;
         let raw = t - audio;
         self.offset = Some(match self.offset {
-            // a jump (a pause, a relaunch, a new device rate): take it as it is
-            Some(o) if (raw - o).abs() < 0.05 => o + (raw - o) * 0.02,
+            // a jump (a pause, a relaunch, a new device rate): take it as it is. Under a quarter second is jitter,
+            // smoothed: the web renders 2048-sample blocks (~43 ms) at uneven times, and taking each reading
+            // as a jump would put every planned stroke up to a block early or late
+            Some(o) if (raw - o).abs() < 0.25 => o + (raw - o) * 0.02,
             _ => raw,
         });
     }
@@ -283,4 +285,33 @@ pub fn stroke(kind: Kind, vel: f32, air: f32, big: bool, seat: usize) -> Msg {
         big,
         hand: [0.3, 0.7, 0.45, 0.6][seat % 4],
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_webs_big_uneven_blocks_are_smoothed_not_taken_as_jumps() {
+        let mut s = Sound::default();
+        let rate = 48_000.0;
+        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+        for i in 0..900u64 {
+            let t = 1.0 + i as f64 / 60.0;
+            // 2048-sample blocks, now and then one rendered late
+            let blocks = ((t - 1.0) * rate / 2048.0) as u64;
+            let blocks = blocks.saturating_sub(u64::from(i % 7 == 0));
+            s.shared.samples.store(blocks * 2048, Ordering::Relaxed);
+            s.clock(t);
+            if i > 300 {
+                let o = s.offset.unwrap();
+                lo = lo.min(o);
+                hi = hi.max(o);
+            }
+        }
+        assert!(hi - lo < 0.01, "the offset wandered {:.3} s", hi - lo);
+        // a real jump (ten seconds away) is still taken at once
+        s.clock(1.0 + 900.0 / 60.0 + 10.0);
+        assert!(s.offset.unwrap() - hi > 9.0);
+    }
 }
