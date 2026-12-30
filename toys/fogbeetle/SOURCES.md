@@ -78,8 +78,9 @@ What the toy follows and what it draws. It loads no data: the dune and the beetl
   sun a lamp behind it; the far dunes are painted card flats; the near dune is real sand piled on the table
   (its grains a fine dither, the wind's ripples drawn in it, the slip face at the angle of repose); the fog
   is gauze hung in front and slid a little each photograph, with soft tufts like cotton wool (invented)
-  carried on the wind in banks, parting round the beetle; the beads on its back are glass. Each player's beetle carries an enamel paint dot,
-  as field workers mark beetles. **Invented:** all of the set's details: no fetched source shows how
+  carried on the wind in banks, parting round the beetle; the beads on its back are glass. Each player's beetle has its knee joints painted
+  in an enamel, as field workers mark beetles with a dot of paint (moved off its back so the belly alone tells how
+  much it drank). A full belly is drawn as dark honey glass with the lamp's window on it (invented). **Invented:** all of the set's details: no fetched source shows how
   *The Lion and the Song*'s desert, haze or lighting were made, and the film is not quoted or copied.
 - The Namib's own animation: no Namibian animated film with a documented technique was found (the searches
   turned up the Cinema of Namibia's pages and a 2025 animation department); so the style was chosen from a

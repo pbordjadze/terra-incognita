@@ -3,7 +3,7 @@
 //! drops gather on its back as beads and run down to its mouth once its back is steep enough, until the
 //! sun burns the fog off. Tilt the phone (or drag up) to tip it: level, it drinks almost nothing; too steep
 //! in a gust, it tumbles down the slip face. When the fog has gone it comes forward, its belly as full as it
-//! drank, and is kept at the dune's foot in its player's paint, and the next morning is the next player's.
+//! drank, and is kept at the dune's foot, its joints in its player's enamel, and the next morning is the next player's.
 //! Left alone, it plays its own mornings. A puppet film photographed a frame at a time (`set.wgsl`,
 //! `puppet.rs`), heard on an accordion (`sound.rs`).
 
@@ -378,29 +378,22 @@ impl Toy for FogBeetle {
             puppet::drinking(p, pose, s.catching, s.air.fog, s.sip, s.sip_drops);
         }
         puppet::trickle(p, &view, pose, s.slip, s.number);
-        puppet::mark_dot(p, pose, self.dune.player, self.dune.next);
-        // the beetles kept at the dune's foot, and the next player's empty place
+        let middle = [
+            view.stand(),
+            view.dune_y(view.stand()) - self.dune.lift() * view.length(),
+        ];
+        puppet::motes(p, &view, middle, &s.air, &s.motes, s.blown);
+        // the beetles kept at the dune's foot, in front of the fog on their own small lamps
         let showing = match self.dune.phase {
             Phase::Show(at) if self.dune.t - at < 5.2 => self.dune.player,
             _ => None,
         };
         for k in 0..dune::PLAYERS {
             let (at, l) = view.slot(k);
-            match self.dune.marks[k] {
-                Some(m) if showing != Some(k) => {
-                    puppet::kept(p, at, l, m.drank, k, pose.lamps);
-                }
-                None if k == self.dune.next && self.dune.player.is_none() => {
-                    puppet::place(p, at, l, k, pose.lamps);
-                }
-                _ => {}
+            if let Some(m) = self.dune.marks[k].filter(|_| showing != Some(k)) {
+                puppet::kept(p, at, l, m.drank, k, pose.lamps);
             }
         }
-        let middle = [
-            view.stand(),
-            view.dune_y(view.stand()) - self.dune.lift() * view.length(),
-        ];
-        puppet::motes(p, &view, middle, &s.air, &s.motes, s.blown);
         p.render(&ctx.gpu, &mut enc, target, size, None);
         ctx.gpu.queue.submit([enc.finish()]);
     }

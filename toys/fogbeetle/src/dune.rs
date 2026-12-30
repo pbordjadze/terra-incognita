@@ -42,7 +42,7 @@ pub const BEAD: f64 = 0.03;
 /// of its weight, as the best in the field did (SOURCES.md).
 pub const PERCENT_A_DROP: f64 = 0.22;
 /// The most it drinks that the belly is drawn for (percent of its weight).
-pub const FULL: f64 = 36.0;
+pub const FULL: f64 = 30.0;
 /// Drops a second its back catches stood well in thick fog (for `catching`).
 const CATCH_WELL: f64 = 9.0;
 /// How much the wind's drag on a bead counts against the back's slope (degrees, in the steady wind).

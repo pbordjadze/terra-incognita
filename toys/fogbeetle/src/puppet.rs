@@ -1,11 +1,11 @@
 //! What is drawn over the set in shapes (`Painter`): the puppet's legs (lacquered rods with wooden ball
-//! joints) and feelers, its paint mark, the beads of fog water on its back, the fog's drops on the wind,
+//! joints, painted in its player's enamel once it is theirs) and feelers, the beads of fog water on its back, the fog's drops on the wind,
 //! and the beetles kept at the dune's foot. Its body is the set's (`set.wgsl`). Everything is in pixels.
 
 use crate::dune::{self, Bead, Dune, Mote, Phase, PLAYERS};
 use toy_kit::paint::Painter;
 
-/// The painted marks (enamel dots, as field workers mark beetles) that tell the players apart.
+/// The enamels (as field workers mark beetles) its ball joints are painted in, that tell the players apart.
 pub const COLOURS: [[f32; 3]; PLAYERS] = [
     [0.98, 0.76, 0.1],
     [0.88, 0.2, 0.12],
@@ -42,8 +42,8 @@ impl View {
     /// Where the kept beetle of `player` stands (px, its middle) and its length.
     pub fn slot(&self, player: usize) -> ([f64; 2], f64) {
         let [w, h] = self.size;
-        let l = (self.length() * 0.5).min(w * 0.17);
-        ([w * (0.17 + 0.22 * player as f64), h * 0.88 - l * 0.2], l)
+        let l = (self.length() * 0.8).min(w * 0.23);
+        ([w * (0.155 + 0.235 * player as f64), h * 0.89 - l * 0.3], l)
     }
 }
 
@@ -66,6 +66,8 @@ pub struct Pose {
     pub stride: f64,
     pub spin: Option<f64>,
     pub lamps: f64,
+    /// Whose it is: its ball joints painted in that player's enamel.
+    pub paint: Option<usize>,
 }
 
 impl Pose {
@@ -114,12 +116,27 @@ fn rod(p: &mut Painter, a: [f64; 2], b: [f64; 2], r: f32, shade: f32) {
     p.line(f(hl), f(hb), r * 0.22, 0.8, [1.0, 0.92, 0.8, 0.28 * shade]);
 }
 
-fn joint(p: &mut Painter, at: [f64; 2], r: f32, shade: f32) {
+/// The wood of a ball joint, or the enamel it is painted in once the beetle is a player's.
+fn wood(paint: Option<usize>) -> [f32; 3] {
+    match paint {
+        Some(k) => {
+            let c = COLOURS[k % PLAYERS];
+            [
+                0.8 * c[0] + 0.2 * JOINT[0],
+                0.8 * c[1] + 0.2 * JOINT[1],
+                0.8 * c[2] + 0.2 * JOINT[2],
+            ]
+        }
+        None => [JOINT[0], JOINT[1], JOINT[2]],
+    }
+}
+
+fn joint(p: &mut Painter, at: [f64; 2], r: f32, shade: f32, c: [f32; 3]) {
     p.disc(
         f(at),
         r,
         0.8,
-        [JOINT[0] * shade, JOINT[1] * shade, JOINT[2] * shade, 1.0],
+        [c[0] * shade, c[1] * shade, c[2] * shade, 1.0],
     );
     p.disc(
         [at[0] as f32 - r * 0.3, at[1] as f32 - r * 0.3],
@@ -160,8 +177,8 @@ pub fn legs(p: &mut Painter, pose: &Pose, ground: impl Fn(f64) -> f64) {
             let kn = knee(hip, foot, l * 0.21, -(REACH[k]).signum());
             rod(p, hip, kn, r * 1.15, shade);
             rod(p, kn, foot, r, shade);
-            joint(p, kn, r * 1.5, shade);
-            joint(p, hip, r * 1.3, shade);
+            joint(p, kn, r * 1.5, shade, wood(pose.paint));
+            joint(p, hip, r * 1.3, shade, wood(None));
             // the foot's claw
             p.line(
                 f(foot),
@@ -189,30 +206,7 @@ pub fn legs(p: &mut Painter, pose: &Pose, ground: impl Fn(f64) -> f64) {
         let tip = pose.to_screen([-0.93, lift + 0.07 + 0.02 * k as f64]);
         rod(p, base, mid, r * 0.7, 1.0);
         rod(p, mid, tip, r * 0.6, 1.0);
-        joint(p, mid, r * 0.9, 1.0);
-    }
-}
-
-/// The player's paint mark on its back: filled once it is theirs, a faint ring for the next player before.
-pub fn mark_dot(p: &mut Painter, pose: &Pose, player: Option<usize>, next: usize) {
-    let x = dune::along(0.5);
-    let at = pose.to_screen([x, dune::back_at(x) * 0.78]);
-    let r = (pose.length * 0.035) as f32;
-    match player {
-        Some(k) => {
-            let c = COLOURS[k % PLAYERS];
-            p.disc(f(at), r, 1.0, [c[0], c[1], c[2], 1.0]);
-            p.disc(
-                [at[0] as f32 - r * 0.3, at[1] as f32 - r * 0.35],
-                r * 0.3,
-                1.0,
-                [1.0, 1.0, 1.0, 0.6],
-            );
-        }
-        None => {
-            let c = COLOURS[next % PLAYERS];
-            p.ring(f(at), r, r * 0.22, 1.0, [c[0], c[1], c[2], 0.55]);
-        }
+        joint(p, mid, r * 0.9, 1.0, wood(pose.paint));
     }
 }
 
@@ -341,114 +335,114 @@ pub fn motes(
     }
 }
 
-/// A kept beetle at its place by the dune's foot, its paint mark on its back and its belly as full as it
-/// drank: swollen round and shining with water if it drank well, a thin black wafer if it didn't.
+/// A kept beetle at its place by the dune's foot, its joints in its player's enamel and its belly as full
+/// as it drank: swollen round with dark honey-glass water and shining if it drank well, a flat line of
+/// plates under its cases if it didn't. Each has its own small lamp, so they stay lit as the set dims.
 pub fn kept(p: &mut Painter, at: [f64; 2], l: f64, drank: f64, player: usize, lamps: f64) {
-    let s = lamps.clamp(0.0, 1.0) as f32;
+    let s = lamps.clamp(0.0, 1.0).max(0.85) as f32;
     let belly = (drank / FULL).clamp(0.0, 1.25);
+    let w = belly.min(1.0) as f32;
     let c = [LACQUER[0] * s, LACQUER[1] * s, LACQUER[2] * s, 1.0];
-    let ground = at[1] + l * 0.26;
-    let br = l * (0.04 + 0.42 * belly);
-    // the body rides up on a full belly
-    let y = ground - l * 0.16 - br * 1.1;
-    p.disc(
-        [at[0] as f32, ground as f32],
-        (l * 0.5) as f32,
-        (l * 0.15) as f32,
+    let ground = at[1] + l * 0.3;
+    let br = l * (0.025 + 0.3 * belly);
+    let bw = l * (0.34 + 0.08 * belly);
+    // the cases' underside: the body rides up on a full belly
+    let y = ground - l * 0.15 - br;
+    let x0 = at[0] + l * 0.06;
+    p.line(
+        f([at[0] - l * 0.4, ground]),
+        f([at[0] + l * 0.3, ground]),
+        (l * 0.04) as f32,
+        (l * 0.06) as f32,
         [0.1, 0.05, 0.02, 0.35 * s],
     );
-    for k in 0..3 {
-        let hx = at[0] + (k as f64 - 1.0) * l * 0.22;
-        let fx = hx + (k as f64 - 1.0) * l * 0.14;
-        p.line(
-            f([hx, y]),
-            f([fx, ground]),
-            (l * 0.03).max(0.8) as f32,
-            0.8,
-            c,
-        );
-    }
-    // the belly: its plates pushed apart as it fills, the pale joints between them showing
-    let bc = [at[0] + l * 0.05, y + br * 0.35];
-    // black and thin when empty, amber with the water when full
-    let w = belly.min(1.0) as f32;
-    let amber = |a: f32, b: f32| (a + (b - a) * w) * s;
-    p.disc(
-        f(bc),
+    // the far legs, then the belly, the cases, the head, then the near legs over them
+    let legs = |p: &mut Painter, far: bool| {
+        let shade = if far { 0.6 } else { 1.0 };
+        for k in 0..3 {
+            let hx = at[0] + (k as f64 - 1.0) * l * 0.2 + if far { l * 0.04 } else { 0.0 };
+            let fx = hx + (k as f64 - 1.0) * l * 0.16;
+            let hip = [hx, y + br * 0.2];
+            let foot = [fx, ground];
+            let kn = knee(hip, foot, (ground - y) * 0.62 + l * 0.02, -(k as f64 - 1.0));
+            let r = (l * 0.028).max(0.8) as f32;
+            rod(p, hip, kn, r, shade * s);
+            rod(p, kn, foot, r * 0.85, shade * s);
+            joint(p, kn, r * 1.6, shade * s, wood(Some(player)));
+        }
+    };
+    legs(p, true);
+    let honey = |a: f32, b: f32| (a + (b - a) * w) * s;
+    let half = (bw - br).max(0.0);
+    p.line(
+        f([x0 - half, y]),
+        f([x0 + half, y]),
         br as f32,
         0.9,
-        [amber(0.12, 0.46), amber(0.08, 0.28), amber(0.06, 0.13), 1.0],
+        [
+            honey(0.09, 0.24),
+            honey(0.06, 0.11),
+            honey(0.045, 0.035),
+            1.0,
+        ],
     );
-    for k in 0..3 {
-        let dy = (k as f64 - 1.0) * br * 0.42;
+    if belly > 0.05 {
+        // the low sun glowing through the water, deepest at the bottom of the swell
         p.line(
-            f([bc[0] - br * 0.75, bc[1] + dy]),
-            f([bc[0] + br * 0.75, bc[1] + dy]),
-            (br * 0.06) as f32,
-            0.9,
-            [0.66 * s, 0.53 * s, 0.4 * s, belly.min(1.0) as f32],
+            f([x0 - half * 0.8, y + br * 0.45]),
+            f([x0 + half * 0.8, y + br * 0.45]),
+            (br * 0.5) as f32,
+            (br * 0.45) as f32,
+            [0.95 * s, 0.52 * s, 0.15 * s, 0.6 * w],
+        );
+        // the stretched pale joints between its plates
+        for k in 0..5 {
+            let x = x0 + (k as f64 - 2.0) * bw * 0.36;
+            let dy = br * (1.0 - ((x - x0) / bw).powi(2)).max(0.0).sqrt();
+            p.line(
+                f([x, y + dy * 0.2]),
+                f([x, y + dy * 0.85]),
+                (br * 0.04).max(0.6) as f32,
+                0.8,
+                [0.86 * s, 0.72 * s, 0.5 * s, 0.7 * w],
+            );
+        }
+        // the lamp's window on the swell
+        p.disc(
+            f([x0 + bw * 0.35, y + br * 0.35]),
+            (br * 0.22) as f32,
+            (br * 0.12) as f32,
+            [1.0, 0.98, 0.92, 0.9 * w * s],
         );
     }
-    // the water in it shining through the stretched joints
-    p.disc(
-        [(bc[0] - br * 0.35) as f32, (bc[1] - br * 0.3) as f32],
-        (br * 0.28) as f32,
-        (br * 0.2) as f32,
-        [1.0, 0.97, 0.9, 0.7 * s * belly.min(1.0) as f32],
-    );
     // the wing cases, the shield and head
     p.line(
-        f([at[0] - l * 0.22, y]),
-        f([at[0] + l * 0.2, y]),
-        (l * 0.2) as f32,
+        f([at[0] - l * 0.2, y - l * 0.07]),
+        f([at[0] + l * 0.22, y - l * 0.07]),
+        (l * 0.13) as f32,
         0.9,
         c,
     );
     p.disc(
-        f([at[0] - l * 0.47, y + l * 0.02]),
-        (l * 0.11) as f32,
+        f([at[0] - l * 0.43, y - l * 0.04]),
+        (l * 0.1) as f32,
         0.9,
         c,
     );
     p.disc(
-        f([at[0] - l * 0.6, y + l * 0.05]),
-        (l * 0.07) as f32,
+        f([at[0] - l * 0.56, y - l * 0.01]),
+        (l * 0.065) as f32,
         0.9,
         c,
     );
     p.line(
-        f([at[0] - l * 0.15, y - l * 0.14]),
-        f([at[0] + l * 0.12, y - l * 0.15]),
-        (l * 0.03) as f32,
+        f([at[0] - l * 0.15, y - l * 0.17]),
+        f([at[0] + l * 0.14, y - l * 0.18]),
+        (l * 0.025) as f32,
         1.5,
-        [1.0, 0.92, 0.8, 0.45 * s],
+        [1.0, 0.92, 0.8, 0.4 * s],
     );
-    let k = COLOURS[player % PLAYERS];
-    p.disc(
-        f([at[0] + l * 0.05, y - l * 0.12]),
-        (l * 0.07) as f32,
-        1.0,
-        [k[0] * s, k[1] * s, k[2] * s, 1.0],
-    );
-}
-
-/// An empty place by the foot for the next player: a small painted peg in their colour.
-pub fn place(p: &mut Painter, at: [f64; 2], l: f64, player: usize, lamps: f64) {
-    let k = COLOURS[player % PLAYERS];
-    let s = lamps.clamp(0.0, 1.0) as f32;
-    p.line(
-        f([at[0], at[1] - l * 0.05]),
-        f([at[0], at[1] + l * 0.25]),
-        (l * 0.03).max(1.0) as f32,
-        0.8,
-        [0.3 * s, 0.22 * s, 0.15 * s, 1.0],
-    );
-    p.disc(
-        f([at[0], at[1] - l * 0.07]),
-        (l * 0.06) as f32,
-        0.8,
-        [k[0] * s, k[1] * s, k[2] * s, 1.0],
-    );
+    legs(p, false);
 }
 
 /// The hero's pose on the set this moment: on the crest, climbing, tumbling or shown.
@@ -465,12 +459,13 @@ pub fn pose(view: &View, d: &Dune, shown_angle: f64) -> Pose {
         stride: 0.0,
         spin: None,
         lamps: 1.0,
+        paint: d.player,
     };
     match d.phase {
         Phase::Climb => {
             let k = (d.t / dune::CLIMB).clamp(0.0, 1.0);
             let x = crest[0] + (1.0 - k) * l * 1.1;
-            let lamps = (d.t / 0.6).clamp(0.25, 1.0);
+            let lamps = (0.65 + d.t / 0.4).min(1.0);
             Pose {
                 at: [x, view.dune_y(x) - dune::STANCE * l],
                 angle: -18.0 * (1.0 - k),
@@ -524,7 +519,7 @@ pub fn pose(view: &View, d: &Dune, shown_angle: f64) -> Pose {
                 p.length = big + (tl - big) * go;
                 p.stride = k * 2.5;
             }
-            p.lamps = 1.0 - 0.75 * smooth(5.2, dune::SHOW, k);
+            p.lamps = 1.0 - 0.35 * smooth(5.2, dune::SHOW, k);
             p
         }
     }

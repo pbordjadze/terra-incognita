@@ -148,7 +148,7 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   let px_l = 1.0 / L;
   // the wing cases: the top half of an ellipse; the belly: the bottom half of another, fuller as it drinks
   let el = part(q, vec2<f32>(0.0, 0.0), vec2<f32>(0.5, 0.26));
-  let bl = part(q, vec2<f32>(0.03, 0.0), vec2<f32>(0.43 + 0.06 * belly, 0.05 + 0.5 * belly));
+  let bl = part(q, vec2<f32>(0.02, 0.0), vec2<f32>(0.42 + 0.04 * belly, 0.035 + 0.5 * belly));
   let pr = part(q, vec2<f32>(-0.5, 0.01), vec2<f32>(0.12, 0.13));
   let hd = part(q, vec2<f32>(-0.63, -0.03), vec2<f32>(0.08, 0.075));
   var cover = 0.0;
@@ -214,16 +214,23 @@ fn beetle(px: vec2<f32>, a: f32, belly: f32, sun: f32) -> vec4<f32> {
   // the belly's plates, browner than the cases, and between them the joints stretched pale and wet
   let under = select(0.0, smoothstep(-0.01, -0.05, q.y) * (1.0 - kp) * (1.0 - kh), q.y < 0.0);
   c = mix(c, vec3<f32>(0.1, 0.065, 0.045) * (0.7 + diff), under * 0.8);
-  // a full belly is stretched thin over the water: amber, the low sun through it, its rim lit
+  // a full belly is stretched thin over the water: a swollen drop of honey-dark glass, the low sun glowing
+  // through it deepest at the bottom of the swell, a dark rim against the sand
   let full = under * min(belly, 1.0);
-  c = mix(c, vec3<f32>(0.66, 0.42, 0.19) * (0.95 + diff), full * 0.85);
-  // and the lamp's bounce off the sand caught in the water, low on its swell
-  let bounce = normalize(vec3<f32>(0.45, -0.55, 0.7));
-  c += vec3<f32>(1.0, 0.92, 0.78) * pow(max(dot(nn, bounce), 0.0), 16.0) * full * 0.9;
-  c += vec3<f32>(0.95, 0.72, 0.45) * sq(sq(1.0 - nn.z)) * full * (0.4 + 0.6 * lit);
-  c = mix(c, vec3<f32>(0.62, 0.48, 0.36) * (0.5 + 0.5 * diff), membrane);
+  let deep = vec3<f32>(0.36, 0.17, 0.05) * (0.55 + 0.75 * diff);
+  let through = vec3<f32>(1.0, 0.6, 0.2) * smoothstep(-0.2, -0.95, bl.y) * (0.45 + 0.55 * lit);
+  // in the shade of its cases at the top of the swell
+  let shade = mix(0.45, 1.0, smoothstep(-0.05, -0.4, bl.y));
+  c = mix(c, (deep + through * 0.7) * shade, full);
+  c = mix(c, vec3<f32>(0.9, 0.76, 0.52) * (0.55 + 0.5 * diff), membrane * 0.45 * min(belly * 1.4, 1.0));
+  // the water's glints: a window of the lamp on its swell, and the sand's light along its rim
+  let win = length((bl.xy - vec2<f32>(0.3, -0.38)) / vec2<f32>(0.2, 0.12));
+  c += vec3<f32>(1.0, 0.98, 0.92) * smoothstep(1.0, 0.5, win) * full * 1.2;
+  let win2 = length((bl.xy - vec2<f32>(-0.45, -0.5)) / vec2<f32>(0.08, 0.06));
+  c += vec3<f32>(1.0, 0.98, 0.92) * smoothstep(1.0, 0.4, win2) * full * 0.8;
+  c += vec3<f32>(1.0, 0.82, 0.55) * smoothstep(0.1, 0.0, bl.z) * smoothstep(-0.5, -0.9, bl.y) * full * 0.8;
   let wet = (pow(max(dot(nn, hk), 0.0), 24.0) + pow(max(dot(nn, hf), 0.0), 30.0) * 0.5) * under * min(belly * 1.3, 1.0);
-  c += vec3<f32>(1.0, 0.97, 0.9) * wet * 1.6;
+  c += vec3<f32>(1.0, 0.97, 0.9) * wet * 1.2;
   return vec4<f32>(c, cover);
 }
 
