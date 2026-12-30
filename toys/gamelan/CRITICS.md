@@ -69,3 +69,35 @@ included; a player on the beat holds all three (`match.json`). Evidence re-rende
 alone, keeping, beginner, miss.
 
 Ready for critic round 2.
+
+## Round 2: a fresh critic (Dec 30, 2026)
+
+Verdict (project files `music-toys/gamelan/verdict-r2.md`): close. The seat colours read now, but the miss
+still looks like an ordinary cue, and the painted players lose their arms when a person takes the seat.
+Ranked: a miss unmistakable at the struck instrument; arms kept, striking with the person's taps; life in
+the faces (a nod on the gong, a glance at the drum); the toy's grey cues tinted toward the seat. Words:
+"Who keeps the time?" asks and answers itself.
+
+Fixed, the weakest first:
+- **The miss.** A dead stroke leaves a dark smudge on the struck body, edged in the seat's colour; round a
+  gong, kettle or drum head its rays come out bent and sagging (not round a saron key, where they would lie
+  over the neighbours: the smudge says it there); and the wheel gets a crooked tick in that colour across its
+  rim where the stroke landed, between the stations, so it is seen off the beat. All gone in about a second.
+- **Arms.** The musicians hold their beaters whoever plays the seat, and the beater comes down on the piece
+  just struck for a fifth of a second (the player's own strokes and dead strokes too), else points at the
+  one to come. The saron's mallet drops onto the key the finger struck.
+- **Faces.** All four bow deeper as the gong ageng sounds; when the drum changes the pace, the others glance
+  at the drum and the drummer at the gong for a couple of seconds (not with reduce motion).
+- **Idle cues.** The toy's own seats' rays lean a third of the way toward their seat's colour.
+- **Words.** "The small gongs keep the time, each on its own beats."
+
+Left: the saron musician's mallet arm is still long (the handle's grip sits far right of the key); the miss's
+sound is unchanged (the damped clack), which no critic has yet heard.
+
+Measured (this VM): playtest touches answer in sight and sound in the first frame (17 ms at 60 fps); chaos
+ok (frames 0.03 ms 1 in 100, open 1.7 ms), flashes ok, listen ok (peak 0.54, no subnormals, no heap), all
+eight plans play; lint clean but for the iOS clippy step (can't run here). The playtest's flag that its
+bots never hold a passage stands, as before. Evidence re-rendered: start.mp4 (with sound, -18.0 LUFS),
+alone, keeping, beginner, miss.
+
+Ready for critic round 3.
