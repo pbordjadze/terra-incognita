@@ -59,11 +59,15 @@ export class Rooms {
     if (seat === null) server.close(1008, 'full');
     else {
       server.serializeAttachment({ seat, most: room.most, second: 0, n: 0, at: now, screen: room.screen === seat, screened: room.screened });
-      // (the others' sockets learn the room is a screen's, so a woken room still knows when its screen is away)
+      // (the others' sockets learn the room is a screen's, so a woken room still knows when its screen is away,
+      // and an earlier screen's socket that is still open stops calling itself the screen)
       if (room.screened) {
         for (const ws of this.state.getWebSockets()) {
+          if (ws === server) continue;
           const b = ws.deserializeAttachment();
-          if (b && Number.isInteger(b.seat) && !b.screened) ws.serializeAttachment({ ...b, screened: true });
+          if (b && Number.isInteger(b.seat) && (!b.screened || (b.screen && room.screen !== b.seat))) {
+            ws.serializeAttachment({ ...b, screened: true, screen: room.screen === b.seat });
+          }
         }
       }
     }

@@ -124,6 +124,9 @@ impl Relay {
             for s in quiet {
                 r.seats.remove(&s);
                 r.heard.remove(&s);
+                if r.screen == Some(s) {
+                    r.screen = None;
+                }
             }
         }
         let Some(seat) = (0..r.most).find(|s| !r.seats.contains_key(s)) else {
@@ -133,7 +136,9 @@ impl Relay {
         };
         r.seats.insert(seat, p);
         r.heard.insert(seat, now);
-        if screen && r.screen.is_none() {
+        // (the newest to ask is the screen: a screen whose old socket the relay hasn't yet seen close
+        // comes back as the screen, and the old seat, if it is still there, plays as a pad)
+        if screen {
             r.screen = Some(seat);
             r.screened = true;
         }

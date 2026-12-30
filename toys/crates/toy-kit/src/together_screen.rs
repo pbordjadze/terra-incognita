@@ -7,7 +7,8 @@
 //! everyone with `"screen": <seat>` (-1 while the screen is away), passes what a pad sends to the screen only
 //! and what the screen sends to every pad. A pad hears only the screen. A room without a screen (a friends'
 //! game) is as it always was. Pads come and go as they like; the screen keeps the game (`Line::keeper`), and
-//! a screen whose line drops comes back as the screen.
+//! a screen whose line drops comes back as the screen (the newest device to ask to be the screen is it; an
+//! earlier one still in the room plays as a pad).
 //!
 //! A toy reads `ctx.together.role()` (`Screen`, `Pad` or `Alone`) and draws the pad's own view on a pad: the
 //! controller in the hand, something you feel and hear while your eyes are on the screen. The screen's
@@ -51,6 +52,11 @@ pub struct Join {
 }
 
 impl Join {
+    /// Whether this is the join link for `game`'s room `code`.
+    pub fn is_for(&self, game: &str, code: &str) -> bool {
+        self.code == code && self.url == format!("{JOIN_AT}#{}/{code}", clean_game(game))
+    }
+
     pub fn new(game: &str, code: &str) -> Option<Join> {
         let code = super::clean(code)?;
         let url = format!("{JOIN_AT}#{}/{code}", clean_game(game));

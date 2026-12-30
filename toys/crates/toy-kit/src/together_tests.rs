@@ -317,7 +317,7 @@ fn a_screen_and_its_pads() {
 }
 
 #[test]
-fn a_second_screen_plays_as_a_pad() {
+fn the_newest_screen_is_the_screen() {
     let (mut s, mut t) = (Line::default(), Line::default());
     let mut relay = Relay::new(0.05);
     s.tick(1.0, Some(&room_game()));
@@ -331,8 +331,9 @@ fn a_second_screen_plays_as_a_pad() {
         path: screen::path("howl", s.code().unwrap(), 12, true),
     });
     pump_room(&mut relay, &mut [&mut s, &mut t], 1.5, 2.5);
-    assert_eq!(s.role(), Role::Screen);
-    assert_eq!(t.role(), Role::Pad);
+    assert_eq!(t.role(), Role::Screen);
+    assert_eq!(s.role(), Role::Pad, "the earlier screen plays as a pad");
+    assert!(t.keeper() && !s.keeper());
 }
 
 #[test]

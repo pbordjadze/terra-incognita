@@ -4,7 +4,7 @@
 // room) and the local relay the checks use (relay.mjs), so the two can't differ.
 //
 // Round one big screen (toy-kit's together_screen.rs): a socket that asks with `&screen=1` is the room's screen
-// while it is in it (the first to ask). From then on the room is a screen's: everyone is told its seat with
+// while it is in it (the newest to ask). From then on the room is a screen's: everyone is told its seat with
 // `"screen": <seat>` (-1 while it is away) beside `here`, a pad's texts go to the screen only and the screen's to
 // every pad. A room no screen has been in is exactly a friends' room.
 
@@ -68,7 +68,9 @@ export class Room {
     }
     this.seats.set(seat, socket);
     this.heard.set(seat, now);
-    if (screen && this.screen === null) {
+    // (the newest to ask is the screen: one whose old socket hasn't been seen to close yet comes back as the
+    // screen, and the old seat, if it still speaks, plays as a pad)
+    if (screen) {
       this.screen = seat;
       this.screened = true;
     }

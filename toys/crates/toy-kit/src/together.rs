@@ -218,6 +218,8 @@ pub struct Line {
     as_screen: bool,
     room_toy: bool,
     screen_at: Option<u8>,
+    /// The last join link made, so its QR code isn't encoded again for every chrome.
+    joined: std::cell::RefCell<Option<screen::Join>>,
     made: u64,
     /// When this line last spoke to the relay (a ping is due `PING` after).
     spoke: f64,
@@ -261,6 +263,7 @@ impl Line {
     pub fn keeper(&self) -> bool {
         match (self.me(), self.role()) {
             (_, Role::Pad) => false,
+            (_, Role::Screen) => true,
             (Some(me), _) => self.here.first().is_none_or(|lo| *lo >= me),
             (None, _) => true,
         }
@@ -293,10 +296,14 @@ impl Line {
     /// What the screen shows the room so a phone can join: the link and its QR code, while this is the
     /// screen and has a code.
     pub fn join(&self) -> Option<screen::Join> {
-        (self.role() == Role::Screen)
+        let (g, c) = (self.role() == Role::Screen)
             .then(|| self.game.as_deref().zip(self.code.as_deref()))
-            .flatten()
-            .and_then(|(g, c)| screen::Join::new(g, c))
+            .flatten()?;
+        let mut memo = self.joined.borrow_mut();
+        if !memo.as_ref().is_some_and(|j| j.is_for(g, c)) {
+            *memo = screen::Join::new(g, c);
+        }
+        memo.clone()
     }
 
     /// The room's code, while there is one.
