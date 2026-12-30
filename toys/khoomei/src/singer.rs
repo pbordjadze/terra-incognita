@@ -96,7 +96,7 @@ const PHRASES: [Phrase; 4] = [
 const BEAT: f64 = 0.3;
 /// The drone before the mouth focuses, the release, the inhale (s).
 const ONSET: f64 = 0.7;
-const RELEASE: f64 = 0.45;
+pub const RELEASE: f64 = 0.45;
 const INHALE: f64 = 1.1;
 /// After the last finger lets go, the singers wait this long before singing again (s).
 const WAIT: f64 = 2.6;
@@ -196,6 +196,8 @@ pub struct Choir {
     pub rules: Rules,
     /// the half-harmonic combs' levels (dB), index k for k·F0/2
     pub combs: [f32; 34],
+    /// how much of each comb is the second singer's (0..1), so his strips can be cut his own way
+    pub second: [f32; 34],
     /// the singers' each loudness for the picture (0..1)
     pub heard: [f32; 2],
     spectrum: [f32; 40],
@@ -223,6 +225,7 @@ impl Choir {
             alone: 99.0,
             rules: Rules::default(),
             combs: [-90.0; 34],
+            second: [0.0; 34],
             heard: [0.0; 2],
             spectrum: [0.0; 40],
         };
@@ -301,6 +304,19 @@ impl Choir {
                 s.amp = (1.0 - u).powi(2);
                 s.f0 = F0 * (1.0 - 0.025 * u * u);
             }
+        }
+        if fingers == 0 && self.alone <= WAIT && self.s[1].since_up > RELEASE {
+            // while they wait to sing again, the second singer keeps a quiet drone going, so the steppe
+            // never falls to the wind alone
+            let b = &mut self.s[1];
+            b.f0 = F0;
+            b.amp += (0.32 - b.amp) * (1.0 - (-dt / 0.4).exp()) as f32;
+            b.mouth = Mouth {
+                focus: F0 * 0.5 * 5.0,
+                sharp: 0.1,
+                karg: 1.0,
+            };
+            b.breath = 0.0;
         }
         if fingers == 0 && self.alone > WAIT {
             if self.alone - dt <= WAIT {
@@ -381,7 +397,7 @@ impl Choir {
     /// Writes what the sound needs, and works out the combs.
     pub fn tell(&mut self, ears: &Ears) {
         ears.set_rules(self.rules);
-        let mut combs = [0.0f32; 34];
+        let mut each = [[0.0f32; 34]; 2];
         for i in 0..2 {
             let s = self.s[i].clone();
             let level = self.level(&s);
@@ -394,10 +410,12 @@ impl Choir {
             e.gain.set(level.gain);
             e.breath.set(s.breath);
             self.heard[i] = s.amp;
-            self.add_combs(&s, level.gain, &mut combs);
+            self.add_combs(&s, level.gain, &mut each[i]);
         }
-        for (c, v) in self.combs.iter_mut().zip(combs) {
-            *c = 20.0 * v.max(1e-6).log10();
+        for k in 0..34 {
+            let (a, b) = (each[0][k], each[1][k]);
+            self.combs[k] = 20.0 * (a + b).max(1e-6).log10();
+            self.second[k] = b / (a + b).max(1e-6);
         }
     }
 
@@ -518,6 +536,31 @@ mod tests {
         for i in 0..(60 * 60) {
             c.run(1.0 / 60.0);
             if i > 60 {
+                least = least.min(c.s[0].amp.max(c.s[1].amp));
+            }
+        }
+        assert!(least > 0.12, "{least}");
+    }
+
+    #[test]
+    fn the_drone_carries_through_the_wait_after_a_finger() {
+        let mut c = Choir::new();
+        let f = Finger {
+            id: 1,
+            hz: F0 * 9.0,
+            ground: false,
+            speed: 0.0,
+            still: 0.0,
+        };
+        c.down(f);
+        for _ in 0..60 {
+            c.run(1.0 / 60.0);
+        }
+        c.up(1);
+        let mut least = 1.0f32;
+        for i in 0..(60 * 6) {
+            c.run(1.0 / 60.0);
+            if i > 30 {
                 least = least.min(c.s[0].amp.max(c.s[1].amp));
             }
         }
