@@ -6,6 +6,7 @@
 
 use crate::field::{Field, Rock, EYE};
 use crate::player::{Player, STROKE};
+use crate::shade;
 use toy_kit::paint::Painter;
 
 /// How the screen is laid out for the overlay: sheet pixels and the view's aspect.
@@ -123,73 +124,88 @@ pub fn man(p: &mut Painter, v: &View, field: &Field, pl: &Player, t: f64, steel:
         hip[0] + toward * bend * s * 0.9,
         hip[1] - (0.6 - bend * 0.25) * s,
     ];
-    // legs, apart for balance on the stone
-    let coat = grey(0.055, 1.0);
-    let w = 0.075 * s;
-    p.line(up(0.0, -0.17), hip, w, 0.8, grey(0.07, 1.0));
-    p.line(up(0.0, 0.15), hip, w, 0.8, grey(0.07, 1.0));
-    // boots
-    p.line(
-        up(0.02, -0.22),
-        up(0.02, -0.12),
-        w * 0.9,
-        0.8,
-        grey(0.03, 1.0),
-    );
-    p.line(up(0.02, 0.1), up(0.02, 0.21), w * 0.9, 0.8, grey(0.03, 1.0));
-    // the frock coat: shoulders to a skirt at the knee, a little flared
-    let lean = [neck[0] - hip[0], neck[1] - hip[1]];
-    for k in [-1.0_f32, -0.5, 0.0, 0.5, 1.0] {
-        let top = [neck[0] + k * 0.15 * s, neck[1] + 0.06 * s];
-        let hem = [hip[0] + k * 0.19 * s, hip[1] + 0.3 * s];
-        p.line(top, hem, 0.07 * s, 0.8, coat);
+    // his shadow first, thrown up the stone to the right by the one sun, his height laid along it
+    let foot = f;
+    let sh = |h: f32| v.at(shade::cast(foot, h)).map(|x| x.0);
+    if let (Some(a), Some(b), Some(c)) = (sh(0.0), sh(1.2), sh(1.75)) {
+        shade::shadow(p, base, a, 0.3 * s, 0.5);
+        shade::shadow(p, a, b, 0.34 * s, 0.5);
+        shade::shadow(p, b, c, 0.18 * s, 0.5);
     }
-    p.line(
+    // legs, apart for balance on the stone: dark trousers, lit on the sun's side
+    let w = 0.075 * s;
+    shade::limb(p, up(0.0, -0.17), hip, w, 0.11, 1.0, 11);
+    shade::limb(p, up(0.0, 0.15), hip, w, 0.11, 1.0, 12);
+    // boots
+    shade::limb(p, up(0.02, -0.22), up(0.02, -0.12), w * 0.9, 0.07, 1.0, 13);
+    shade::limb(p, up(0.02, 0.1), up(0.02, 0.21), w * 0.9, 0.07, 1.0, 14);
+    // the frock coat: shoulders to a skirt at the knee, a little flared, its panels the far side darker
+    let coat = 0.12;
+    // its skirts flaring behind, then the body of it over them as one solid in the sun
+    for (i, k) in [1.0_f32, -1.0].iter().enumerate() {
+        let top = [neck[0] + k * 0.08 * s, neck[1] + 0.1 * s];
+        let hem = [hip[0] + k * 0.13 * s, hip[1] + 0.28 * s];
+        shade::limb(p, top, hem, 0.08 * s, coat * 0.85, 1.0, 20 + i as u32);
+    }
+    shade::limb(
+        p,
+        [neck[0], neck[1] + 0.12 * s],
+        [hip[0], hip[1] + 0.14 * s],
+        0.14 * s,
+        coat,
+        1.0,
+        25,
+    );
+    shade::limb(
+        p,
         [neck[0] - 0.16 * s, neck[1] + 0.05 * s],
         [neck[0] + 0.16 * s, neck[1] + 0.05 * s],
         0.07 * s,
-        0.8,
         coat,
+        1.0,
+        26,
     );
-    let _ = lean;
     // the other arm hangs
-    p.line(
+    shade::limb(
+        p,
         [neck[0] - 0.14 * s, neck[1] + 0.05 * s],
         [hip[0] - 0.2 * s, hip[1] + 0.02 * s],
         0.05 * s,
-        0.8,
         coat,
+        1.0,
+        27,
     );
     // collar and face
     let head = [neck[0] + toward * bend * 0.12 * s, neck[1] - 0.15 * s];
-    p.line(
+    shade::limb(
+        p,
         [neck[0] - 0.05 * s, neck[1] - 0.02 * s],
         [neck[0] + 0.05 * s, neck[1] - 0.02 * s],
-        0.03 * s,
-        0.8,
-        grey(0.85, 1.0),
+        0.028 * s,
+        0.7,
+        1.0,
+        28,
     );
-    p.disc(head, 0.1 * s, 0.8, grey(0.38, 1.0));
+    shade::ball(p, head, 0.1 * s, 0.4, 1.0);
     // his beard (it was 1890)
-    p.disc(
-        [head[0], head[1] + 0.06 * s],
-        0.07 * s,
-        0.8,
-        grey(0.12, 1.0),
-    );
-    // the bowler: crown and brim
-    p.disc(
-        [head[0], head[1] - 0.09 * s],
-        0.085 * s,
-        0.6,
-        grey(0.04, 1.0),
-    );
+    shade::ball(p, [head[0], head[1] + 0.06 * s], 0.07 * s, 0.14, 1.0);
+    // the bowler: crown and brim, the brim's shadow across his brow
     p.line(
+        [head[0] - 0.09 * s, head[1] - 0.02 * s],
+        [head[0] + 0.1 * s, head[1] - 0.02 * s],
+        0.025 * s,
+        0.04 * s,
+        grey(0.05, 0.6),
+    );
+    shade::ball(p, [head[0], head[1] - 0.09 * s], 0.085 * s, 0.09, 1.0);
+    shade::limb(
+        p,
         [head[0] - 0.13 * s, head[1] - 0.05 * s],
         [head[0] + 0.13 * s, head[1] - 0.05 * s],
-        0.018 * s,
-        0.6,
-        grey(0.04, 1.0),
+        0.02 * s,
+        0.08,
+        1.0,
+        29,
     );
     arm(p, neck, target, [lift, swing], s, steel);
 }
@@ -204,7 +220,6 @@ fn arm(
     steel: bool,
 ) {
     let [lift, swing] = pose;
-    let coat = grey(0.055, 1.0);
     // the hammer arm: raised behind the head, swung down to the stone
     let shoulder = [neck[0] + 0.15 * s, neck[1] + 0.05 * s];
     let raised = [shoulder[0] + 0.1 * s, shoulder[1] - 0.75 * s];
@@ -234,33 +249,36 @@ fn arm(
         (shoulder[0] + head_at[0]) * 0.5 + 0.08 * s,
         (shoulder[1] + head_at[1]) * 0.5,
     ];
-    p.line(shoulder, elbow, 0.05 * s, 0.8, coat);
+    shade::limb(p, shoulder, elbow, 0.055 * s, 0.12, 1.0, 31);
     let hand = [
         elbow[0] + (head_at[0] - elbow[0]) * 0.55,
         elbow[1] + (head_at[1] - elbow[1]) * 0.55,
     ];
-    p.line(elbow, hand, 0.045 * s, 0.8, coat);
-    p.disc(hand, 0.04 * s, 0.8, grey(0.35, 1.0));
+    shade::limb(p, elbow, hand, 0.048 * s, 0.12, 1.0, 32);
+    shade::ball(p, hand, 0.04 * s, 0.38, 1.0);
     hammer(p, hand, head_at, s, steel, 1.0);
 }
 
-/// A hammer from the hand to its head (sheet px), `s` pixels a metre.
+/// A hammer from the hand to its head (sheet px), `s` pixels a metre: an ash handle and a steel head (or a
+/// wooden mallet's), each a solid in the sun.
 pub fn hammer(p: &mut Painter, hand: [f32; 2], head: [f32; 2], s: f32, steel: bool, a: f32) {
-    p.line(hand, head, 0.016 * s, 0.8, grey(0.42, a));
+    shade::limb(p, hand, head, 0.018 * s, 0.5, a, 41);
     let d = [head[0] - hand[0], head[1] - hand[1]];
     let l = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
     let n = [-d[1] / l, d[0] / l];
-    let (half, thick, shade) = if steel {
-        (0.065, 0.024, 0.62)
+    let (half, thick, tone) = if steel {
+        (0.068, 0.03, 0.55)
     } else {
-        (0.085, 0.045, 0.48)
+        (0.085, 0.05, 0.42)
     };
-    p.line(
+    shade::limb(
+        p,
         [head[0] - n[0] * half * s, head[1] - n[1] * half * s],
         [head[0] + n[0] * half * s, head[1] + n[1] * half * s],
         thick * s,
-        0.8,
-        grey(shade, a),
+        tone,
+        a,
+        if steel { 42 } else { 43 },
     );
 }
 
@@ -296,17 +314,31 @@ pub fn stroke(p: &mut Painter, v: &View, k: &Stroke, t: f64) {
     // the forearm runs off the frame, wider nearer the lens; the cuff a little paler than the coat
     let mid = [hand[0] + ub[0] * 0.35 * s, hand[1] + ub[1] * 0.35 * s];
     let off = [from[0] + ub[0] * 0.3 * s, from[1] + ub[1] * 0.3 * s];
-    p.line(hand, mid, 0.022 * s, 2.5, grey(0.27, a));
-    p.line(mid, off, 0.032 * s, 3.0, grey(0.22, a));
-    p.line(
+    // the head's shadow on the stone, thrown right and up the field by the sun: under the head at the
+    // blow, drawn off it as the hammer lifts
+    let rise = lift * 0.45 * s * 0.6;
+    let sh = [k.at[0] + rise * 1.1, k.at[1] - rise * 0.25];
+    let half = 0.068 * s * 0.7;
+    shade::shadow(
+        p,
+        [sh[0] - half * 0.8, sh[1] + half * 0.3],
+        [sh[0] + half * 0.8, sh[1] - half * 0.3],
+        0.06 * s * 0.7,
+        0.5 * a * (1.0 - lift * 0.6),
+    );
+    shade::limb(p, mid, off, 0.055 * s, 0.24, a, 51);
+    shade::limb(p, hand, mid, 0.036 * s, 0.27, a, 52);
+    shade::limb(
+        p,
         [hand[0] + ub[0] * 0.03 * s, hand[1] + ub[1] * 0.03 * s],
         [hand[0] + ub[0] * 0.07 * s, hand[1] + ub[1] * 0.07 * s],
-        0.024 * s,
-        2.0,
-        grey(0.34, a),
+        0.038 * s,
+        0.36,
+        a,
+        53,
     );
     hammer(p, hand, head, s * 0.7, k.steel, a);
-    p.disc(hand, 0.018 * s, 2.0, grey(0.34, a));
+    shade::ball(p, hand, 0.028 * s, 0.42, a);
 }
 
 /// The chips, sparks and dust a blow knocks off at `q` (sheet px, `s` px a metre there), up to `most`.
@@ -319,57 +351,81 @@ pub fn knock(
     steel: bool,
     most: usize,
 ) {
-    // a ringer: chips of rind from the steel and a few sparks, no dust (the blow is too quick and
-    // the rock springs back); a dead rock or a mallet: a puff of dust knocked out low and wide
-    let n = if rings { 11 } else { 10 };
+    // a ringer: a few chips of rind spat up off the steel, each its own size, and a spark or two, no
+    // dust (the blow is too quick and the rock springs back); a dead rock or a mallet: a puff of dust
+    // squeezed out sideways along the stone from under the head, which hangs there and spreads
+    let n = if rings { 4 + (steel as usize) * 2 } else { 6 };
     for i in 0..n {
-        let spark = rings && steel && i >= 7;
+        let spark = rings && steel && i >= 4;
         let (a, sp) = if spark {
-            (rng.range(-2.9, -0.2), rng.range(1.8, 3.2) * s)
+            (rng.range(-2.4, -0.7), rng.range(1.8, 3.0) * s)
         } else if rings {
-            (rng.range(-2.6, -0.5), rng.range(0.6, 1.6) * s)
+            (rng.range(-2.3, -0.8), rng.range(0.7, 1.7) * s)
         } else {
-            (rng.range(-3.3, 0.2), rng.range(0.25, 0.9) * s)
+            // out to one side or the other, close to the stone's face
+            let side = if i % 2 == 0 {
+                0.0
+            } else {
+                std::f32::consts::PI
+            };
+            let lean = rng.range(0.1, 0.45);
+            (
+                side + if side > 0.0 { lean } else { -lean },
+                rng.range(0.4, 1.1) * s,
+            )
         };
         let dust = !rings;
+        let big = rng.range(0.6, 1.5);
+        let start = if dust {
+            [
+                q[0] + rng.range(-0.03, 0.03) * s,
+                q[1] + rng.range(-0.02, 0.01) * s,
+            ]
+        } else {
+            q
+        };
         if motes.len() < most {
             motes.push(Mote {
-                p: q,
+                p: start,
                 v: [a.cos() * sp, a.sin() * sp],
                 age: 0.0,
                 life: if dust {
-                    1.6
+                    rng.range(1.2, 2.0)
                 } else if spark {
                     0.12
                 } else {
-                    0.5
+                    0.6
                 },
-                size: if dust {
-                    0.022 * s + 2.0
-                } else if spark {
-                    0.005 * s + 1.0
-                } else {
-                    0.012 * s + 1.5
-                },
+                size: big
+                    * if dust {
+                        0.03 * s + 2.0
+                    } else if spark {
+                        0.005 * s + 1.0
+                    } else {
+                        0.01 * s + 1.2
+                    },
                 dust,
             });
         }
     }
 }
 
-/// The chips and dust.
+/// The chips and dust: a chip a small solid, lit on its sun side (a pale fresh face, a dark rind); dust a
+/// soft grey cloud that thins as it spreads.
 pub fn motes(p: &mut Painter, motes: &[Mote]) {
     for m in motes {
         let u = (m.age / m.life).clamp(0.0, 1.0);
         if m.dust {
             p.disc(
                 m.p,
-                m.size * (1.0 + 1.6 * u),
-                m.size * 1.5,
-                grey(0.42, 0.4 * (1.0 - u)),
+                m.size * (1.0 + 2.2 * u.sqrt()),
+                m.size * 1.8,
+                grey(0.5, 0.42 * (1.0 - u)),
             );
+        } else if m.size < 3.0 {
+            p.disc(m.p, m.size, 0.7, grey(0.85, 1.0 - u * u));
         } else {
-            p.disc(m.p, m.size, 0.7, grey(0.7, 1.0 - u * u));
+            shade::ball(p, m.p, m.size, 0.5, 1.0 - u * u);
         }
     }
 }
@@ -426,7 +482,13 @@ pub fn horn(p: &mut Painter, v: &View) {
             let seam = [0.4_f32, 0.7]
                 .iter()
                 .any(|s| (k0 - s).abs() < 0.5 / n as f32);
-            let g = if seam { lit * 0.4 } else { lit };
+            // the tin dulled and spotted with age: its tone broken patch by patch, a few dark blooms of
+            // tarnish where the solder's flux ran and fingers held it
+            let hsh = crate::field::hash((j * 977 + i * 31) as u32 ^ 0x7A11);
+            let patch = crate::field::hash((j / 3 * 97 + i / 4) as u32 ^ 0x51);
+            let mottle = 0.82 + 0.3 * ((hsh & 0xFF) as f32 / 255.0)
+                - 0.25 * ((patch & 0x3) == 0) as u8 as f32;
+            let g = if seam { lit * 0.4 } else { lit * mottle };
             p.line(at(k0, mid), at(k1, mid), wide, 0.8, grey(g, 1.0));
         }
     }

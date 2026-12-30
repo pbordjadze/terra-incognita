@@ -16,6 +16,7 @@ pub mod modes;
 pub mod overlay;
 pub mod photo;
 pub mod player;
+pub mod shade;
 pub mod skin;
 pub mod sound;
 pub mod visitors;
@@ -347,12 +348,13 @@ impl RingingRocks {
             let g = self.ringing[i];
             let age = (self.t - g.t) as f32;
             let amp = g.amp * (-age / (g.tau * 0.8)).exp();
-            let n = amp * dt * 28.0;
+            let n = amp * dt * 5.0;
             let mut count = n.floor() as usize + (self.rng.f() < n.fract()) as usize;
             while count > 0 && self.motes.len() < MOTES {
                 count -= 1;
                 let r = self.field.rocks[g.rock];
-                let th = self.rng.range(0.0, std::f32::consts::TAU);
+                // off its near lip only, falling down the face the camera sees (never a ring round it)
+                let th = self.rng.range(3.6, 5.8);
                 let (a, b) = (th.cos() * r.r[0] * 0.92, th.sin() * r.r[2] * 0.92);
                 let (sn, cs) = (r.cs[0], r.cs[1]);
                 let p = [
@@ -368,9 +370,9 @@ impl RingingRocks {
                             self.rng.range(0.0, 0.2) * sc,
                         ],
                         age: 0.0,
-                        life: 0.8,
-                        size: 0.012 * sc + 1.4,
-                        dust: false,
+                        life: 0.9,
+                        size: 0.007 * sc + 1.0,
+                        dust: true,
                     });
                 }
             }
