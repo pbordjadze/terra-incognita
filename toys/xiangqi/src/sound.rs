@@ -4,7 +4,8 @@
 //! it can't go slides back. The band answers the game: after every slap the yueqin player plucks a note,
 //! its pitch the file the disc landed on in the bitter mode of Shaanxi's opera; a check is the copper bowl,
 //! the wanwan that names the troupe's music, struck; the toy's hand thinking is the clappers played softly at
-//! the back; a new game the clappers' roll; a game won, the yueqin's cadence and the bowl.
+//! the back; a new game the clappers' roll; a game won, the beaten general knocking down onto the cloth with
+//! the bowl and the clappers hurrying, then the yueqin's cadence and the bowl.
 //!
 //! All of it made live: struck modes (a phasor a partial), plucked strings (a harmonic series, brightest at
 //! the pluck), noise through resonant filters. Nothing recorded.

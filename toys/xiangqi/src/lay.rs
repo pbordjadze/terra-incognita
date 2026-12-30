@@ -15,7 +15,7 @@ const SPOUTS: [f64; 4] = [-18.0, 162.0, 18.0, 198.0];
 const SPOUT_TIP: f64 = 118.0;
 /// Seconds between the ember's catching and throwing a spark.
 const EMBER_EVERY: f64 = 2.2;
-/// A flame's length at its tallest, in board spacings.
+/// A flame's length at its tallest, in board spacings (on a phone; less with the lamp on a shallow strip).
 const FLAME: f64 = 1.1;
 
 /// The pieces' rectangles on the hide sheet (px), read from hide.json.
@@ -417,7 +417,7 @@ impl Lay<'_> {
                 0.0
             };
             let tall = tall + leap;
-            let fs = tall * FLAME * self.lay.g / sh.flame[3] * flick;
+            let fs = tall * FLAME * self.lamp_tall() / 1.3 / sh.flame[3] * flick;
             self.put(Put {
                 rect: sh.flame,
                 anchor: [64.0, 114.0],
@@ -436,7 +436,7 @@ impl Lay<'_> {
                     tip[0] + o[0] * fly - e[0] * 0.2 * g * q * q,
                     tip[1] + o[1] * fly - e[1] * 0.2 * g * q * q,
                 ];
-                let ss = 0.09 * FLAME * self.lay.g / sh.flame[3];
+                let ss = 0.09 * FLAME * self.lamp_tall() / 1.3 / sh.flame[3];
                 self.put(Put {
                     rect: sh.flame,
                     anchor: [64.0, 64.0],

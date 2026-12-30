@@ -131,9 +131,12 @@ Each disc is carved as a figure's piece: its rim dyed (red for Red, green for Bl
 clouds; a ring cut inside it, tied by eight bridges; the field left the hide's yellow and pierced all over with
 small diamonds, the lamp showing through, except a margin round the character, which is kept whole (the hide
 not cut away), dyed red or black and edged darker where the knife pressed. The board's frame is a band cut away
-between two kept borders with a key fret (回纹) left standing in it, red rosettes at its corners; the lattice is
-strips of hide; the river's words are cut through their panel, each island inside a closed stroke tied back by a
-bridge, as a carver leaves one. A legal point's mark is a round of deep red hide, a black heart, petals cut round
+between two kept borders with a key fret (回纹) left standing in it, red rosettes at its corners; inside it the
+board is one sheet of hide scraped thinner than a figure's, its palaces dyed a light red and its river a light
+green, and the ranks, files and palace diagonals are cut through it as slots that stop short of every point, so a
+knot of hide is left at each point and every field between the lines stays tied to the next (the lamp draws the
+lines in light); the river's words are cut through it, each island inside a closed stroke tied back by a bridge,
+as a carver leaves one. A legal point's mark is a round of deep red hide, a black heart, petals cut round
 it. The sheet stores what light each point lets through; the toy lays
 the pieces against a cloth screen lit from behind by one oil lamp, multiplying the light through each layer as
 hide over hide does, the cloth's weave showing in the light. A disc lifted off the cloth goes soft and pale, as
@@ -145,17 +148,21 @@ manner, not copies of any figure of Wang Tianxi's or of a troupe's; a xiangqi se
 idea. The brief named donkey hide; the sources above say Hua County's troupes use ox (cattle) hide, and donkey
 hide belongs to other schools, so the toy's is ox.
 
-**The lamp.** A side played by the toy has a hide oil lamp with four spouts at its edge; the flames lit are the
-toy's strength, and a touch lights one more (after four, back to one); the next spout holds a small spark that
-breathes, waiting to be lit. The flames burn tall on the toy's turn and are banked low on the other's. The lamp
-is drawn, not from a museum piece.
+**The lamp.** A side played by the toy has a hide oil lamp, seen from above as it stands on the table: a lotus
+dish with four spouts out of its lip, two to each side, so it reads the same from both chairs and its flames lean
+out rather than hang. The flames lit are the toy's strength, and a touch lights one more (after four, back to
+one), the new flame leaping as it catches; the next spout holds an ember that catches every couple of seconds
+and throws a spark, waiting to be lit. The flames burn tall on the toy's turn and are banked low on the other's.
+The lamp is drawn, not from a museum piece.
 
 **Whose turn, and the end.** The light behind the screen falls on the side to move, the other half of the table
 in the dusk (the toy's own staging, as the troupe's lamp lights the figure that speaks); the toy's hand waits
 raised near the board on its turn and drawn back to its edge on the other's. At the end the light goes to the
-winner, the beaten general turns edge-on to the cloth and falls, the beaten side's figures go slack (their
-shadows soft and pale), the winner's general is held up toward the lamp and the winner's hand raised. A touch
-then plays again.
+winner and the mate has its beat: the bowl is struck; the winner's lamp flares, a warmer pool of light round it
+and its flames leaping (never the whole screen); the beaten general tips edge-on to the cloth, falls back on its
+side toward its own player, knocks down and rocks still, the bowl struck again and the clappers hurrying after;
+the winner's general is held up toward the lamp and the winner's puppet hand lifted off the cloth toward the
+light, waving; then the yueqin's cadence. A touch then plays again.
 
 **The font.** LXGW WenKai TC Bold, by LXGW and its contributors, SIL Open Font License 1.1
 (https://github.com/lxgw/LxgwWenkaiTC; Google Fonts' copy, `ofl/lxgwwenkaitc`), a brush-drawn regular hand with
@@ -177,7 +184,7 @@ down, wood on a board, louder from a hand that slams it; a capture, two discs kn
 click; a lifted disc's hide rustling; a refused one sliding back. Round them the band: after each slap the
 yueqin plucks a note, its pitch the file the disc landed on, in the *kuyin* ("bitter") mode of Shaanxi's opera
 (the scale the toy's own reading of it); a check is the copper bowl struck; the toy thinking is the clappers
-played softly at the back; a new game is the clappers' roll; a game won, the yueqin's cadence and the bowl. The
+played softly at the back; a new game is the clappers' roll; a game won, the beaten general's fall knocked onto the cloth with the bowl and the clappers hurrying, then the yueqin's cadence and the bowl. The
 bowl is inharmonic struck modes near 1 kHz, the yueqin a plucked harmonic series, the clappers noise through
 resonant filters. The phrases are written for the toy, not taken from a play.
 

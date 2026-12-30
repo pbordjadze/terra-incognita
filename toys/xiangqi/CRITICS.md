@@ -39,3 +39,40 @@ from the first frame, a seat taken, a drag, the lamp tapped, a horse lifted and 
 `cargo test -p xiangqi` (35 passed, perft depth 4 ignored), chaos seeds 1–3 and `--deep` ok, listen ok, flashes ok
 on every plan, clippy and ruff clean; the hide sheet's upload now goes half a megabyte a warming slice (a slice
 had reached 28 ms with the machine at a load of 17).
+
+## Round 2
+
+**Verdict: ship, yes, narrowly** ("obviously xiangqi and pretty at once"). Fixed since round 1: the turn, the
+glyphs, the rosettes, the marks, the museum's links, the pace, the ending shown, the perforated rims. Partly: the
+board's lines read as brass rods on paper, not carved hide; nothing on screen invited a tap on the lamp. Weakest:
+the ending is quiet: the faded black discs could read as a glitch, and nothing marks the moment of mate. Fixes
+asked, ranked: give the mate a beat (the losing general falls with a sound, the winner's hand lifts, the lamp
+flares, no full-screen flash); the board as hide on a light (translucent dyed fields, the lines cut); invite a
+lamp tap (a flicker or ember on the idle lamp); the far lamp's upside-down flames hang like tassels; make the
+sentence round "The rules are above." plain. Words: the lamp line should say the toy gets stronger.
+
+**What was fixed** (for round 3):
+- The mate's beat (`play.rs`, `lay.rs`, `hands.rs`, `sound.rs`, `lamp.wgsl`): the bowl at the mating slap; the
+  winner's lamp flares, a warmer pool of light round it that catches in half a second and dies back over two (no
+  more than one flash a second anywhere, by the flashes check), its flames leaping; the beaten general trembles,
+  tips edge-on (narrow and soft, off the cloth), falls back on its side toward its own player, knocks down and
+  rocks still, with a heavy wood knock, two small rocking knocks, the bowl and the clappers hurrying; the yueqin's
+  cadence after it. The winner's puppet hand rises off the cloth over its end of the board, bigger and softer
+  toward the light, open and waving. The beaten side's discs no longer fade or tilt: their half is in the dusk.
+  A test holds the beat (one fall, the flare up then down, the winner's hand alone lifted).
+- The board (`tools/toys/xiangqi/board.py`): one sheet of hide scraped thinner than a figure's, its palaces dyed a
+  light red and its river a light green; the ranks, files and palace diagonals cut through it as slots stopping
+  short of every point, so the lamp draws the lines in light and a knot of hide holds each point. The corner
+  marks cut likewise.
+- The lamp (`puppet.py`, `lay.rs`): seen from above, a lotus dish with its four spouts out to either side, so it
+  reads the same from both chairs and the flames lean out, never hang; a new flame shape, round at the root. The
+  next spout's ember catches every 2.2 s and throws a spark; a wick lit by a finger leaps as it catches.
+- Words: "Switch a law off and the game goes on without it. The rules are above." and "Tap the hand's lamp to
+  light another wick: each flame makes the toy a stronger player."
+
+**Evidence for round 3** (`/mnt/project-files/games/xiangqi/`): `start.mp4` (19 s with sound, as before: the toy
+playing itself from the first frame, a seat taken, a drag, the lamp tapped, a horse lifted and set down),
+`ending.mp4` (9 s with sound, from `plans/ending.json`: the mate and its beat; a clip at 1080×1920, so the
+screen's far ends are cropped), `red-to-move.png`, `black-to-move.png`, `mate-falling.png`, `ended.png`,
+`pitch.png`. Gates on the fixer's own target: `cargo test -p xiangqi` (36 passed, perft depth 4 ignored), chaos
+seeds 1–3 and `--deep` ok, listen ok, flashes ok on every plan (at most 1.0 a second).

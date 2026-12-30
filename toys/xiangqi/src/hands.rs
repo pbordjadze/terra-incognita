@@ -102,7 +102,7 @@ impl Hand {
         };
         // a winner's hand rises over its own end of the board, held up to the light
         let up = self.cheer * (depth * 0.32 + 1.6 * lay.g);
-        lay.strip(self.side, 0.27 + 0.1 * self.cheer, y + up)
+        lay.strip(self.side, 0.27 - 0.08 * self.cheer, y + up)
     }
 
     /// Where its rod goes off the screen: beyond its player's edge, about under the hand.
