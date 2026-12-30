@@ -72,14 +72,14 @@ fn yaw(p: [f64; 3], c: [f64; 3], a: f64) -> [f64; 3] {
 /// frame.
 fn figure(p: &Pose) -> (Vec<Part>, Vec<[f64; 3]>) {
     let mut parts = Vec::with_capacity(24);
-    let hip = [-1.15, 0.0, 0.78];
+    let hip = [-1.27, 0.0, 0.78];
     let rear = p.rear.clamp(0.0, 1.0) * 0.85;
     let up = |q: [f64; 3]| pitch(q, hip, rear);
     legs(p, &mut parts, hip, rear);
     // the neck and head: up, or dropped and forward for the blow
     let duck = p.duck.clamp(0.0, 1.0);
     let turn = p.turn.clamp(-1.0, 1.0) * 0.5;
-    let neck0 = up([-0.5, 0.0, 0.95]);
+    let neck0 = up([-0.6, 0.0, 0.95]);
     let skull = up([-0.2, 0.0, 1.02 - 0.22 * duck]);
     let skull = yaw(skull, neck0, turn);
     let body = outline(&up, neck0, skull, turn);
@@ -107,19 +107,20 @@ fn figure(p: &Pose) -> (Vec<Part>, Vec<[f64; 3]>) {
 /// The spine from the tail to the withers (ram's frame: f, z) and the body's half-width there from
 /// above (m): a narrow rump with its tail, the haunches, a waist, the deep barrel, the shoulders, the
 /// withers; then the thick neck of a ram in the rut, tapering into the head.
-const SPINE: [(f64, f64, f64); 10] = [
-    (-1.46, 0.79, 0.03),
-    (-1.43, 0.81, 0.1),
-    (-1.37, 0.83, 0.16),
-    (-1.25, 0.85, 0.215),
-    (-1.1, 0.86, 0.2),
-    (-0.95, 0.87, 0.235),
-    (-0.8, 0.89, 0.255),
-    (-0.66, 0.92, 0.245),
-    (-0.56, 0.94, 0.21),
-    (-0.49, 0.95, 0.18),
+const SPINE: [(f64, f64, f64); 11] = [
+    (-1.58, 0.79, 0.04),
+    (-1.55, 0.81, 0.12),
+    (-1.49, 0.83, 0.18),
+    (-1.38, 0.85, 0.225),
+    (-1.24, 0.86, 0.215),
+    (-1.1, 0.87, 0.175),
+    (-0.96, 0.88, 0.205),
+    (-0.82, 0.9, 0.255),
+    (-0.72, 0.92, 0.27),
+    (-0.64, 0.94, 0.225),
+    (-0.6, 0.95, 0.16),
 ];
-const NECK: [(f64, f64); 4] = [(0.3, 0.15), (0.55, 0.125), (0.8, 0.105), (0.97, 0.085)];
+const NECK: [(f64, f64); 4] = [(0.25, 0.125), (0.5, 0.11), (0.75, 0.095), (0.97, 0.08)];
 
 /// The body's outline from above: round the spine (reared with the hips), then up the neck to the skull,
 /// the left side forward and the right side back.
@@ -153,7 +154,7 @@ fn outline(
 fn legs(p: &Pose, parts: &mut Vec<Part>, hip: [f64; 3], rear: f64) {
     let up = |q: [f64; 3]| pitch(q, hip, rear);
     let reach = (0.08 + p.speed * 0.03).min(0.32);
-    for (k, (f, y)) in [(-0.5, 0.11), (-0.5, -0.11), (-1.15, 0.12), (-1.15, -0.12)]
+    for (k, (f, y)) in [(-0.68, 0.13), (-0.68, -0.13), (-1.3, 0.13), (-1.3, -0.13)]
         .iter()
         .enumerate()
     {
@@ -218,8 +219,9 @@ fn horns(parts: &mut Vec<Part>, skull: [f64; 3], head_pitch: f64, turn: f64) {
 fn world(p: &Pose, q: [f64; 3]) -> [f64; 3] {
     // fallen: over the brink and down the scree off the bench's west side, into the sunlit valley and
     // clear of the score at the ledge's end, smaller with the drop
-    // (it goes on toward the middle a little as it slides off sideways, so its rump never reaches the end)
-    let back = -(p.down * 0.15).min(0.35);
+    // (it goes on toward the middle as it slides off sideways, so its rump never crosses the score at the
+    // end)
+    let back = -(p.down * 0.6).min(1.3);
     [
         p.s + p.facing * (q[0] - back),
         LANE + p.facing * q[1] - p.down * 0.65,
@@ -497,8 +499,8 @@ fn torso(
     h.rag = 0.12;
     // the shoulder and the haunch, caught by the sun
     h.stroke(
-        sunny(at(5), 0.42),
-        sunny(at(8), 0.38),
+        sunny(at(7), 0.45),
+        sunny(at(9), 0.36),
         rad * 0.22,
         bright,
         0.7,
@@ -517,6 +519,72 @@ fn torso(
     // the rump patch and the tail
     h.stroke(at(1), at(3), rad * 0.36, rump, 0.95);
     h.dab(at(0), rad * 0.16, dir, hex(0x3a2a20), 0.9);
+    fleece(h, &pts, &spine, dir, rad, (lit, shade), sun);
+}
+
+/// The coat's hair, as the film's painters broke a figure's edge: short strokes of the brush's tip laid
+/// with the hair, back toward the tail, across the outline (so the edge is ragged, not cut clean) and
+/// over the body, each its shade or its lit colour by which side the sun is on.
+fn fleece(
+    h: &mut Hand,
+    pts: &[[f64; 2]],
+    spine: &[[f64; 2]],
+    dir: [f64; 2],
+    rad: f64,
+    (lit, shade): ([f32; 3], [f32; 3]),
+    sun: [f64; 2],
+) {
+    let n = pts.len();
+    let mid = spine[spine.len() / 2];
+    let (rag, dry) = (h.rag, h.dry);
+    h.rag = 0.25;
+    h.dry = 0.3;
+    let tuft = rad * 0.16;
+    for k in 0..n {
+        let (a, b) = (pts[k], pts[(k + 1) % n]);
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let l = (d[0] * d[0] + d[1] * d[1]).sqrt();
+        let m = (l / (rad * 0.14)).ceil().clamp(1.0, 12.0) as usize;
+        for j in 0..m {
+            let u = (j as f64 + h.rng.unit()) / m as f64;
+            let q = [a[0] + d[0] * u, a[1] + d[1] * u];
+            // outward from the body's middle, laid back along the hair
+            let o = [q[0] - mid[0], q[1] - mid[1]];
+            let ol = (o[0] * o[0] + o[1] * o[1]).sqrt().max(1e-6);
+            let out = [o[0] / ol, o[1] / ol];
+            let hair = [out[0] * 0.6 - dir[0], out[1] * 0.6 - dir[1]];
+            let hl = (hair[0] * hair[0] + hair[1] * hair[1]).sqrt().max(1e-6);
+            let hair = [hair[0] / hl, hair[1] / hl];
+            let sunny = (out[0] * sun[0] + out[1] * sun[1]) * 0.5 + 0.5;
+            let col = mix(shade, lit, sunny * 0.9 + h.rng.signed() * 0.1);
+            let len = tuft * h.rng.range(0.7, 1.3);
+            let from = [q[0] - out[0] * tuft * 0.5, q[1] - out[1] * tuft * 0.5];
+            let to = [from[0] + hair[0] * len, from[1] + hair[1] * len];
+            h.stroke(from, to, rad * 0.05, col, 0.9);
+        }
+    }
+    // over the back, the hair's lie: a scatter of short strokes toward the tail
+    let s = spine.len();
+    for k in 1..s - 4 {
+        for _ in 0..3 {
+            let c = spine[k];
+            let side = h.rng.signed();
+            let w = rad * 0.7 * side;
+            let q = [c[0] - dir[1] * w, c[1] + dir[0] * w];
+            let toward = (-dir[1] * sun[0] + dir[0] * sun[1]) * side;
+            let col = mix(shade, lit, 0.55 + toward * 0.35 + h.rng.signed() * 0.08);
+            let len = tuft * h.rng.range(0.6, 1.1);
+            h.stroke(
+                q,
+                [q[0] - dir[0] * len, q[1] - dir[1] * len],
+                rad * 0.04,
+                col,
+                0.6,
+            );
+        }
+    }
+    h.rag = rag;
+    h.dry = dry;
 }
 
 /// The shadow on the rock: the body's outline and every part laid flat across it toward the east, a
@@ -539,9 +607,13 @@ fn shadow(h: &mut Hand, v: &View, p: &Pose, parts: &[Part], body: &[[f64; 3]]) {
     };
     let outline: Vec<[f64; 2]> = body.iter().map(|&q| lay(q)).collect();
     h.shape(&outline, v.along, v.len(0.05), |_, _| shade, 1.0);
+    // the head and horns by their own height; the legs, under the body, show only as the hooves' touch
     for part in parts {
-        let w = if part.kind == Kind::Leg { 0.45 } else { 0.85 };
-        h.stroke(lay(part.a), lay(part.b), v.len(part.r) * w, shade, 1.0);
+        if part.kind == Kind::Leg {
+            h.dab(lay(part.b), v.len(0.05), v.along, shade, 1.0);
+        } else {
+            h.stroke(lay(part.a), lay(part.b), v.len(part.r) * 0.85, shade, 1.0);
+        }
     }
 }
 

@@ -50,8 +50,8 @@ rearing, reeling or unsettled, and meets a charge when it is up; against a perso
 sometimes misses. `tests/bots.rs` holds the game to it.
 
 **The ewes below.** Ram Mountain's study follows its ewes as closely as its rams (Phys.org, above, is about
-the ewes' horns); here a band of ewes and lambs grazes the meadow far below in the mountain's shadow and
-looks up at each clash. Invented: where they graze and that they look up.
+the ewes' horns); here a band of ewes and lambs grazes the meadow far below in the mountain's shadow, each a
+back with a head, four thin legs and their lines in its shadow, and looks up at each clash. Invented: where they graze and that they look up.
 
 **The rams of Ram Mountain.** D. W. Coltman, M. Festa-Bianchet, J. T. Jorgenson and C. Strobeck,
 "Age-dependent sexual selection in bighorn rams", *Proceedings of the Royal Society B* 269 (2002) 165–172
@@ -104,7 +104,7 @@ then printed (the thin dark line under every part, `ram.rs`) and painted over: e
 gouache (`brush.wgsl`), opaque and matte; a large area is laid as a wash (`Hand::shape` in `brush.rs`): the
 edge cut in along the outline with a smaller brush, the inside filled in wide strokes along one direction,
 each a hair off the last in colour, keeping only the bristles' fine streaks; a part of a ram is a stroke of
-its shade the part's width and narrower strokes of its lit colour toward the sun, its torso one shape. Dust
+its shade the part's width and narrower strokes of its lit colour toward the sun, its torso one shape seen from above (haunches, waist, shoulders, the neck into the horns), its edge broken by short strokes of the brush's tip laid with the hair, as the film's painters let a coat's edge go ragged where a printed line would have been clean; its shadow is that same top-down outline laid flat beside it. Dust
 alone is scumbled with a dry, broken brush. No two sheets are painted alike, so the rams and clouds boil,
 twelve paintings a second, each shown for two frames. The ground is two paintings made once and held
 (`ground.rs`), as a film's background is composited under its animation: the valley far below, and the bench
