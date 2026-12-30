@@ -1,0 +1,25 @@
+[package]
+name = "flycast"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Duffer's Fortnight (a working title): the mayfly hatch on the River Test at Stockbridge, Hampshire; flick the phone back, wait for the line to straighten, flick it forward and lay a dry fly just above a rising trout, then strike. Painted on lit glass, frame by frame. Passed between players, each trout kept."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "flycast-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
