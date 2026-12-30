@@ -217,6 +217,10 @@ impl Bianzhong {
         });
         self.seen(i, x, force, t, false);
         let took = self.round.struck(i, x, t);
+        if took == Some(false) {
+            // the wrong bell goes dull and shudders under the palm
+            self.rings[i].dull = 1.0;
+        }
         if took == Some(false) && self.choked != self.round.answer_at() {
             // the first wrong bell or point of an answer: the player's palm stops it, a dull choked clank
             // (once: later strikes in the same bar ring as struck)
@@ -264,6 +268,7 @@ impl Bianzhong {
                     self.sound.now(What::Still);
                     for r in self.rings.iter_mut() {
                         r.energy *= 0.2;
+                        r.dull = r.dull.max(0.5);
                     }
                     self.wiped = 1.0;
                     self.wiped_score = score;
@@ -300,6 +305,9 @@ impl Bianzhong {
 
     fn hints(&mut self) {
         self.hints.clear();
+        for r in self.rings.iter_mut() {
+            r.want = 0.0;
+        }
         let spb = game::beat_s();
         let call = self.round.call_at();
         let end = self.round.answer_at() + game::BAR * spb;
@@ -314,20 +322,36 @@ impl Bianzhong {
             if !self.round.manned(n.tier()) && !(hit || wrong) {
                 continue;
             }
-            let p = self.rack.places[n.bell].spot(n.x());
-            // before its beat in the answer, a ring closes on the point: here, now
+            let pl = self.rack.places[n.bell];
+            let p = pl.spot(n.x());
+            // before its beat in the answer, a ring as wide as the bell closes on the point (here, now),
+            // and the bell warms and is outlined in gold
             let due = self.round.answer_at() + n.beat * spb - self.t;
-            let closing = if self.round.manned(n.tier()) && due > -0.05 && due < spb {
-                (due / spb).max(0.0) as f32
+            let ahead = 1.5 * spb;
+            let closing = if self.round.manned(n.tier()) && due > -0.05 && due < ahead && !hit {
+                (due / ahead).max(0.0) as f32
             } else {
                 -1.0
             };
+            let ring = &mut self.rings[n.bell];
+            if closing >= 0.0 {
+                ring.want = ring.want.max(1.0 - closing);
+            }
+            // a note missed (a wrong strike, or let pass): the wanted bell goes dull, a shudder once
+            if wrong {
+                if ring.dulled != self.round.answer_at() {
+                    ring.dulled = self.round.answer_at();
+                    ring.dull = 1.0;
+                }
+                ring.dull = ring.dull.max(0.5);
+            }
             self.hints.push(picture::Hint {
                 p,
                 strength: strength.max(0.35),
                 hit,
                 wrong,
                 closing,
+                reach: pl.w * 0.6,
             });
         }
     }
@@ -475,7 +499,9 @@ impl Toy for Bianzhong {
                         let p = self.rack.places[n.bell].spot(n.x());
                         self.last[self.player_of(n.bell)] = Some((at, p));
                     }
-                    Due::Drum(force) => self.drum = self.drum.max(force.min(1.0) / 0.9),
+                    Due::Drum(force) => {
+                        self.drum = self.drum.max(0.45 + 0.55 * force.min(1.0) / 0.9)
+                    }
                     Due::Run(i) => self.seen(i, 0.0, 0.95, at, true),
                 }
             } else {
@@ -489,6 +515,7 @@ impl Toy for Bianzhong {
             if r.energy < 1e-3 {
                 r.energy = 0.0;
             }
+            r.dull = (r.dull - dt as f32 * 1.1).max(0.0);
         }
         self.drum *= (-dt as f32 * 5.0).exp();
         self.wiped = (self.wiped - dt as f32 * 0.8).max(0.0);
@@ -499,6 +526,15 @@ impl Toy for Bianzhong {
         self.sparks
             .retain(|s| s.born > t - 1.0 && s.born <= t + 1.0);
         self.hints();
+        // a dull bell's shudder: quick, small, gone by the time it's half dull
+        for (i, r) in self.rings.iter_mut().enumerate() {
+            let s = ((r.dull - 0.5) * 2.0).max(0.0) as f64;
+            r.shake = if self.motion {
+                s * self.rack.places[i].w * 0.05 * (t * 47.0 + i as f64).sin()
+            } else {
+                0.0
+            };
+        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

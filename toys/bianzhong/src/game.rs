@@ -285,8 +285,9 @@ impl Round {
         self.now = t;
         let spb = beat_s();
         let a0 = self.answer_at();
-        // the drum keeps the beat through both bars: the downbeats full, the others a light touch
-        while self.drummed < 2 * BAR as u8 {
+        // the drum keeps the beat through both bars and the breath after them: the downbeats full, the
+        // others a light touch, the breath a little more (the turn passing is heard)
+        while self.drummed <= 2 * BAR as u8 {
             let at = self.start + self.drummed as f64 * spb;
             if t + ahead < at {
                 break;
@@ -294,6 +295,7 @@ impl Round {
             let force = match self.drummed {
                 0 => 0.9,
                 4 => 0.55,
+                8 => 0.32,
                 _ => 0.16,
             };
             self.asks.push(Ask::Drum { at, force });

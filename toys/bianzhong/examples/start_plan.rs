@@ -106,7 +106,7 @@ fn main() {
         .collect();
     let end = (taps.last().map(|t| t.0).unwrap_or(20.0) + 4.5).ceil();
     println!(
-        "{{ \"_\": \"Made by examples/start_plan.rs. The opening untouched (the painted players call and answer, the drum keeps the beat), then a beginner's random taps on the melody bells, then a phrase answered right (the run up the bells, a gold ring by the drum) and one with a wrong last bell (the palm's choked clank, the bells stilled).\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {end}, \"fps\": 24,\n  \"events\": [\n    {}\n  ],\n  \"shots\": [{{\"t\": 0.1, \"name\": \"opening\"}}, {{\"t\": 18.25, \"name\": \"hit\"}}, {{\"t\": 21.1, \"name\": \"held\"}}, {{\"t\": 26.95, \"name\": \"wrong\"}}], \"film\": {{\"from\": 0.0, \"to\": {end}, \"every\": 0.0417, \"fingers\": true}}, \"audio\": true }}",
+        "{{ \"_\": \"Made by examples/start_plan.rs. The opening untouched (the painted players call and answer, the drum keeps the beat), then a beginner's random taps on the melody bells, then a phrase answered right (the run up the bells, a gold ring by the drum) and one with a wrong last bell (the palm's choked clank, the bells stilled).\", \"size\": [1179, 2556], \"ppp\": 3, \"seconds\": {end}, \"fps\": 24,\n  \"events\": [\n    {}\n  ],\n  \"shots\": [{{\"t\": 0.1, \"name\": \"opening\"}}, {{\"t\": 18.05, \"name\": \"called\"}}, {{\"t\": 18.25, \"name\": \"hit\"}}, {{\"t\": 21.1, \"name\": \"held\"}}, {{\"t\": 26.95, \"name\": \"wrong\"}}], \"film\": {{\"from\": 0.0, \"to\": {end}, \"every\": 0.0417, \"fingers\": true}}, \"audio\": true }}",
         events.join(",\n    ")
     );
 }

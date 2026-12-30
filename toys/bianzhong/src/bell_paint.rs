@@ -4,6 +4,9 @@
 
 use crate::bells::{self, Place};
 use crate::picture::{brush, load, px, tint, Frame, BLACK, DEEP, RED, YELLOW};
+
+/// Bronze gone dull: a missed bell's red darkens toward this.
+const DULL: [f32; 4] = [0.13, 0.06, 0.04, 1.0];
 use toy_kit::paint::Painter;
 
 /// A bell's body in its own measure: half its width at depth `v` (0 the shoulder, 1 the corners) and where
@@ -37,6 +40,10 @@ struct Body {
     side_wob: f64,
     energy: f32,
     struck_x: f32,
+    /// the round's call on it (glows gold), a miss on it (dull bronze), its shudder across
+    want: f32,
+    dull: f32,
+    shake: f64,
 }
 
 impl Body {
@@ -63,6 +70,13 @@ impl Body {
             side_wob,
             energy: ring.energy,
             struck_x: ring.x,
+            want: ring.want.clamp(0.0, 1.0),
+            dull: ring.dull.clamp(0.0, 1.0),
+            shake: if ring.shake.is_finite() {
+                ring.shake
+            } else {
+                0.0
+            },
         }
     }
     fn at(&self, u: f64, v: f64) -> [f64; 2] {
@@ -72,7 +86,7 @@ impl Body {
             self.side_wob.sqrt()
         };
         [
-            self.pl.cx + u * self.w * half_width(v, self.almond) * s,
+            self.pl.cx + self.shake * v + u * self.w * half_width(v, self.almond) * s,
             self.pl.top + v * self.h,
         ]
     }
@@ -132,12 +146,14 @@ impl Body {
         for k in 0..rows {
             let v = (k as f64 + 0.5) / rows as f64;
             let r = self.h / rows as f64 * 0.78;
-            // a ringing bell's red lightens toward the yellow as hard as it rings, and darkens back as it dies
-            let e = (self.energy * 0.45).min(0.45);
+            // a ringing bell's red lightens toward the yellow as hard as it rings, and darkens back as it
+            // dies; a bell the round calls for warms the same way as its beat comes; a missed one goes dull
+            let e = (self.energy * 0.45).max(self.want * 0.5).min(0.5);
+            let d = self.dull * 0.7;
             let warm = [
-                RED[0] + (YELLOW[0] - RED[0]) * e,
-                RED[1] + (YELLOW[1] - RED[1]) * e,
-                RED[2] + (YELLOW[2] - RED[2]) * e,
+                (RED[0] + (YELLOW[0] - RED[0]) * e) * (1.0 - d) + DULL[0] * d,
+                (RED[1] + (YELLOW[1] - RED[1]) * e) * (1.0 - d) + DULL[1] * d,
+                (RED[2] + (YELLOW[2] - RED[2]) * e) * (1.0 - d) + DULL[2] * d,
                 1.0,
             ];
             let c = tint(warm, (self.i * 97 + k) as u32, 0.22, 1.0);
@@ -160,12 +176,21 @@ impl Body {
 
     /// Its outline, the mouth's edge, and the band above the striking face.
     fn edges(&self, pa: &mut Painter) {
+        // a bell called for is outlined in gold as its beat comes, the line swelling
+        let g = self.want as f64;
+        let gold = [1.0, 0.82, 0.36, 1.0];
+        let line = [
+            DEEP[0] + (gold[0] - DEEP[0]) * self.want,
+            DEEP[1] + (gold[1] - DEEP[1]) * self.want,
+            DEEP[2] + (gold[2] - DEEP[2]) * self.want,
+            1.0,
+        ];
         let mut edge = [[0.0; 2]; 9];
         for s in [-1.0, 1.0] {
             for (k, p) in edge.iter_mut().enumerate() {
-                *p = self.at(s, k as f64 / 8.0);
+                *p = self.at(s * (1.0 + 0.03 * g), k as f64 / 8.0);
             }
-            brush(pa, &edge, 0.5, 1.1, self.ppp, DEEP);
+            brush(pa, &edge, 0.5 + 0.7 * g, 1.1 + 1.7 * g, self.ppp, line);
         }
         let mut lip = [[0.0; 2]; 13];
         for (k, p) in lip.iter_mut().enumerate() {

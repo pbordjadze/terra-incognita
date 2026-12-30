@@ -22,6 +22,13 @@ pub struct Ring {
     pub t60: f32,
     pub at: f64,
     pub x: f32,
+    /// how strongly the round wants this bell now (0..1, rising to 1 on its beat): it glows gold
+    pub want: f32,
+    /// a miss on this bell (0..1): its bronze goes dull, and above a half it shudders
+    pub dull: f32,
+    /// this frame's shudder across (points), and the answer whose miss last dulled it
+    pub shake: f64,
+    pub dulled: f64,
 }
 
 /// A cloud scroll drawn out of a struck point: the sound, painted as the Chu painters drew air.
@@ -72,6 +79,8 @@ pub struct Hint {
     pub hit: bool,
     pub wrong: bool,
     pub closing: f32,
+    /// how wide the closing ring starts (points): about the bell's own width
+    pub reach: f64,
 }
 
 /// Everything drawn, for one frame.
@@ -135,8 +144,10 @@ pub(crate) fn brush(pa: &mut Painter, pts: &[[f64; 2]], r0: f64, r1: f64, ppp: f
     }
 }
 
-/// A beam of the rack: a band of red lacquer with a yellow lozenge pattern, bronze caps at its ends.
-fn beam(pa: &mut Painter, f: &Frame, y: f64, thick: f64) {
+/// A beam of the rack: a band of red lacquer with a yellow lozenge pattern, bronze caps at its ends. On
+/// the top beam the score: a lozenge filled with gold for each answer held, from the middle outward, all
+/// fading when a go is lost.
+fn beam(pa: &mut Painter, f: &Frame, y: f64, thick: f64, top: bool) {
     let ppp = f.ppp;
     let w = f.rack.size[0];
     let (x0, x1) = (w * 0.02, w * 0.98);
@@ -164,6 +175,36 @@ fn beam(pa: &mut Painter, f: &Frame, y: f64, thick: f64) {
             [a - d, y],
         ];
         brush(pa, &pts, 0.35, 0.6, ppp, YELLOW);
+    }
+    let (held, a) = if f.score > 0 {
+        (f.score, 1.0)
+    } else {
+        (f.wiped_score, f.wiped)
+    };
+    if top && a > 0.0 {
+        for k in 0..(held as usize).min(m) {
+            let j = if k % 2 == 0 {
+                m / 2 + k / 2
+            } else {
+                m / 2 - 1 - k / 2
+            };
+            let q = [x0 + (x1 - x0) * (j as f64 + 0.5) / m as f64, y];
+            let d = (x1 - x0) / m as f64 * 0.4;
+            let gold = [1.0, 0.82, 0.36, a];
+            pa.disc(
+                px(q, ppp),
+                (d * 1.25 * ppp) as f32,
+                (0.6 * ppp) as f32,
+                gold,
+            );
+            pa.ring(
+                px(q, ppp),
+                (d * 0.6 * ppp) as f32,
+                (0.8 * ppp) as f32,
+                (0.5 * ppp) as f32,
+                [DEEP[0], DEEP[1], DEEP[2], a],
+            );
+        }
     }
     for x in [x0, x1] {
         pa.disc(
@@ -207,13 +248,21 @@ fn scrolls(pa: &mut Painter, f: &Frame, y: f64, size: f64, c: [f32; 4]) {
     }
 }
 
-/// The jiangu at the foot: a drum front-on, its head yellow-ringed, swelling a little on its beat.
+/// The jiangu at the foot: a drum front-on, its head yellow-ringed, swelling on each beat.
 fn drum(pa: &mut Painter, f: &Frame) {
     let ppp = f.ppp;
     let [w, h] = f.rack.size;
     let c = [w * 0.5, h - (h * 0.06).clamp(14.0, 60.0)];
-    let r = (h * 0.032).clamp(8.0, 34.0) * (1.0 + 0.12 * f.drum as f64);
-    pa.disc(px(c, ppp), (r * ppp) as f32, (0.8 * ppp) as f32, RED);
+    // it swells on every beat; through the answer's bar its head warms toward the yellow (the bar is yours)
+    let r = (h * 0.032).clamp(8.0, 34.0) * (1.0 + 0.2 * f.drum as f64);
+    let yours = if f.beat.0 == 1 { 0.4 } else { 0.0 };
+    let head = [
+        RED[0] + (YELLOW[0] - RED[0]) * yours,
+        RED[1] + (YELLOW[1] - RED[1]) * yours,
+        RED[2] + (YELLOW[2] - RED[2]) * yours,
+        1.0,
+    ];
+    pa.disc(px(c, ppp), (r * ppp) as f32, (0.8 * ppp) as f32, head);
     pa.ring(
         px(c, ppp),
         (r * 0.82 * ppp) as f32,
@@ -228,59 +277,6 @@ fn drum(pa: &mut Painter, f: &Frame) {
         (0.6 * ppp) as f32,
         YELLOW,
     );
-    // the bar's four beats, lozenges in an arc over the drum: the one sounding filled, yellow in the
-    // answer's bar, red in the call's
-    let (bar, beat, past) = f.beat;
-    for k in 0..4 {
-        let a = std::f64::consts::PI * (1.18 + 0.213 * k as f64);
-        let q = [c[0] + r * 1.75 * a.cos(), c[1] + r * 1.75 * a.sin()];
-        let d = r * 0.2;
-        let on = bar < 2 && k == beat;
-        let col = if bar == 1 { YELLOW } else { RED };
-        let lit = if on {
-            (1.0 - past as f32 * 0.6).max(0.4)
-        } else {
-            0.0
-        };
-        let pts = [
-            [q[0] - d, q[1]],
-            [q[0], q[1] - d * 1.4],
-            [q[0] + d, q[1]],
-            [q[0], q[1] + d * 1.4],
-            [q[0] - d, q[1]],
-        ];
-        brush(
-            pa,
-            &pts,
-            0.35,
-            0.6,
-            ppp,
-            [col[0], col[1], col[2], 0.55 + 0.45 * lit],
-        );
-        if on {
-            pa.disc(
-                px(q, ppp),
-                (d * 0.9 * ppp) as f32,
-                (0.6 * ppp) as f32,
-                [col[0], col[1], col[2], lit],
-            );
-        }
-    }
-    // the score: a yellow ring for each answer held, either side of the drum, wiped when a go ends
-    let n = f.score.max(if f.wiped > 0.0 { f.wiped_score } else { 0 });
-    let a = if f.score > 0 { 1.0 } else { f.wiped };
-    for k in 0..n.min(24) {
-        let side = if k % 2 == 0 { 1.0 } else { -1.0 };
-        let j = (k / 2) as f64;
-        let p = [c[0] + side * (r * 1.8 + j * r * 0.75), c[1]];
-        pa.ring(
-            px(p, ppp),
-            (r * 0.24 * ppp) as f32,
-            (1.4 * ppp) as f32,
-            (0.6 * ppp) as f32,
-            [YELLOW[0], YELLOW[1], YELLOW[2], a],
-        );
-    }
 }
 
 fn curl(pa: &mut Painter, f: &Frame, c: &Curl) {
@@ -314,44 +310,47 @@ fn curl(pa: &mut Painter, f: &Frame, c: &Curl) {
     );
 }
 
-/// A point of the answer: a small ring where the call struck; a wider ring closing on it as its beat comes;
-/// a gold boss once struck right, a red cross once struck wrong or let pass.
+/// A point of the answer: a ring where the call struck; a wide gold ring, as wide as the bell, closing on
+/// it as its beat comes; a gold boss once struck right; a dead spot (black, the bronze gone still) once
+/// struck wrong or let pass. The bell itself glows and dulls with these (`bell_paint.rs`).
 fn hint(pa: &mut Painter, f: &Frame, h: &Hint) {
     let ppp = f.ppp;
     let c = px(h.p, ppp);
     let gold = [1.0, 0.82, 0.36, 1.0];
     if h.wrong {
-        let d = 6.0;
-        let red = [RED[0] * 1.6, RED[1] * 1.6, RED[2] * 1.6, 1.0];
-        for s in [-1.0, 1.0] {
-            let ends = [[h.p[0] - d, h.p[1] - d * s], [h.p[0] + d, h.p[1] + d * s]];
-            brush(pa, &ends, 1.0, 1.9, ppp, red);
-        }
+        pa.disc(c, (6.0 * ppp) as f32, (0.6 * ppp) as f32, BLACK);
+        pa.ring(
+            c,
+            (6.5 * ppp) as f32,
+            (1.4 * ppp) as f32,
+            (0.6 * ppp) as f32,
+            DEEP,
+        );
         return;
     }
     if h.hit {
-        pa.disc(c, (5.5 * ppp) as f32, (0.6 * ppp) as f32, gold);
-        pa.disc(c, (2.2 * ppp) as f32, (0.5 * ppp) as f32, DEEP);
+        pa.disc(c, (7.5 * ppp) as f32, (0.6 * ppp) as f32, gold);
+        pa.disc(c, (3.0 * ppp) as f32, (0.5 * ppp) as f32, DEEP);
         return;
     }
     let a = h.strength;
-    let faint = [YELLOW[0], YELLOW[1], YELLOW[2], a];
+    let faint = [gold[0], gold[1], gold[2], a];
     pa.ring(
         c,
-        (3.2 * ppp) as f32,
-        (1.2 * ppp) as f32,
+        (5.0 * ppp) as f32,
+        (1.8 * ppp) as f32,
         (0.6 * ppp) as f32,
         faint,
     );
     if h.closing >= 0.0 {
         let u = h.closing.clamp(0.0, 1.0) as f64;
-        let r = 4.0 + 22.0 * u;
-        let al = (1.0 - u as f32 * 0.45).min(1.0);
+        let r = 6.0 + (h.reach - 6.0).max(8.0) * u;
+        let al = (1.0 - u as f32 * 0.35).min(1.0);
         let ring = [gold[0], gold[1], gold[2], al];
         pa.ring(
             c,
             (r * ppp) as f32,
-            (1.8 * ppp) as f32,
+            ((3.4 - 1.2 * u) * ppp) as f32,
             (0.6 * ppp) as f32,
             ring,
         );
@@ -455,8 +454,8 @@ pub fn paint(pa: &mut Painter, f: &Frame) {
     for i in 0..COUNT {
         crate::bell_paint::bell(pa, f, i);
     }
-    for &y in &f.rack.beams {
-        beam(pa, f, y, thick);
+    for (k, &y) in f.rack.beams.iter().enumerate() {
+        beam(pa, f, y, thick, k == 0);
     }
     for h in f.hints {
         hint(pa, f, h);
