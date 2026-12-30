@@ -1,0 +1,10 @@
+{ "_": "The rules switched off one at a time and back, a bell struck at its centre and its side each time: without the almond section the bells round out, the side marks go and centre and side ring one long note; without the bosses the studs go and the upper modes ring on; unfiled, the mouths lose their notches and each bell sounds a little off its note.", "size": [1179, 2556], "ppp": 3, "seconds": 18, "fps": 20,
+  "events": [ {"t": 0.6, "tap": "bell2"}, {"t": 1.0, "tap": "side2"},
+              {"t": 1.6, "tap": "rules"}, {"t": 1.9, "switch": [0, false]}, {"t": 2.4, "tap": [195, 253], "inert": true},
+              {"t": 3.0, "tap": "bell2"}, {"t": 3.5, "tap": "side2"},
+              {"t": 5.6, "tap": "rules"}, {"t": 5.9, "switch": [0, true]}, {"t": 6.1, "switch": [1, false]}, {"t": 6.6, "tap": [195, 253], "inert": true},
+              {"t": 7.2, "tap": "bell2"}, {"t": 7.7, "tap": "side2"},
+              {"t": 9.8, "tap": "rules"}, {"t": 10.1, "switch": [1, true]}, {"t": 10.3, "switch": [2, false]}, {"t": 10.8, "tap": [195, 253], "inert": true},
+              {"t": 11.4, "tap": "bell2"}, {"t": 11.9, "tap": "bell4"},
+              {"t": 15.0, "tap": "rules"}, {"t": 15.3, "switch": [2, true]}, {"t": 15.6, "tap": [195, 253], "inert": true} ],
+  "shots": [ {"t": 1.3, "name": "all-on"}, {"t": 3.8, "name": "round"}, {"t": 8.0, "name": "no-bosses"}, {"t": 12.2, "name": "unfiled"}, {"t": 17.5, "name": "back"} ], "audio": true }
