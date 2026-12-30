@@ -534,6 +534,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamelan"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "gates"
 version = "0.1.0"
 dependencies = [
