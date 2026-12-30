@@ -63,6 +63,23 @@ pub fn sheep(pen: &mut Pen, s: &SheepPose) {
         pen.fill(e, [-f[1] * side, f[0] * side], 0.1 * Z, 0.05 * Z, 0.0);
     }
     pen.dot(atz(h, f, 0.17, 0.0), 0.05, if s.black { 1.0 } else { 0.0 });
+    if s.black {
+        // the black ewe's light: the shine along her fleece and her two eyes left white, so at a phone's
+        // size she reads as a sheep and not a hole in the field
+        for (along, across) in [(0.25, 0.16), (-0.05, 0.2), (-0.3, 0.1)] {
+            // a curl of the fleece caught in the light: a little hook of white
+            let mut q = [[0.0; 2]; 6];
+            for (j, p) in q.iter_mut().enumerate() {
+                let a = 0.6 + j as f64 * 0.55;
+                let o = atz(c, f, along + 0.09 * a.cos(), across + 0.09 * a.sin());
+                *p = pen.sheet.px(o);
+            }
+            pen.stroke_poly_px(&q, 1.6, 1.0, 1.0);
+        }
+        for e in [1.0, -1.0] {
+            pen.dot(atz(h, f, 0.03, e * 0.085), 0.06, 1.0);
+        }
+    }
 }
 
 /// Seat k's collie from above, Jerry's own kind of dog: brushed solid black (the top player's hatched to a
