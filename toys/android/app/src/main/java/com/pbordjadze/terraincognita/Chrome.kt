@@ -18,6 +18,8 @@ data class Chrome(
     val backShown: Boolean,
     val music: Boolean,
     val senses: Senses,
+    /** Nothing on screen moves fast (the bare Earth left alone): at most 60 frames a second, for the battery. */
+    val calm: Boolean,
     /** The reader's reaction to the open toy, while it takes one. */
     val reaction: Reaction?,
     /** Friends can play the open toy together, each on their own phone (Together.kt). */
@@ -110,6 +112,7 @@ data class Chrome(
                 backShown = o.getBoolean("back_shown"),
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
+                calm = o.getBoolean("calm"),
                 reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
                 together = o.obj("together")?.let {
                     Together(
