@@ -291,8 +291,8 @@ impl Sound {
             self.stumble += 1.0 / sr;
         }
         // the arrival: a roll on the big drum under the conchs
-        if self.roll_t < 3.0 {
-            let env = (self.roll_t / 0.3).min(1.0) * (1.0 - (self.roll_t / 3.0)).max(0.0);
+        if self.roll_t < 6.5 {
+            let env = (self.roll_t / 0.3).min(1.0) * (1.0 - (self.roll_t / 6.5)).max(0.0).sqrt();
             let beat = fall((self.roll_t * 11.0).fract() / 11.0, 0.02);
             let hum = self.hum.low(w, 160.0, sr) * 4.0;
             add(hum * beat * env * 0.4 * self.roll, 0.0);
@@ -309,7 +309,7 @@ impl Synth for Sound {
         let channels = channels.max(1);
         for frame in out.chunks_mut(channels) {
             let (l, r) = self.sample(sr);
-            put(frame, soft(l * 0.9), soft(r * 0.9));
+            put(frame, soft(l * 1.15), soft(r * 1.15));
         }
     }
 }

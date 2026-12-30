@@ -40,7 +40,7 @@ pub const HEAR: f32 = 11.0;
 /// Close enough to be understood.
 pub const EAR: f32 = 0.95;
 /// How far a called runner may run out before the giver reaches him (then he waits, looking back).
-pub const RUN_OUT: f32 = 5.0;
+pub const RUN_OUT: f32 = 2.5;
 /// The words given running, and standing.
 pub const PASS_S: f32 = 1.5;
 pub const PASS_STANDING_S: f32 = 2.4;
@@ -161,12 +161,6 @@ impl Runner {
         self.breath = (self.breath + 0.15 * dt).min(1.0);
         self.hold = false;
     }
-
-    /// Carried on as last heard (another phone's runner, between its messages).
-    fn coast(&mut self, dt: f32) {
-        self.x += self.v * dt;
-        self.stride = (self.stride + self.v * dt / STRIDE).fract();
-    }
 }
 
 /// Where the round is.
@@ -194,6 +188,26 @@ pub struct Happened {
     /// Footfalls: the giver's, the receiver's (their seats with them).
     pub steps: [Option<Option<u8>>; 2],
 }
+
+impl Happened {
+    /// What happened over two steps.
+    pub fn and(mut self, o: Happened) -> Happened {
+        self.conch = self.conch.or(o.conch);
+        self.pass |= o.pass;
+        self.passed |= o.passed;
+        self.words_lost += o.words_lost;
+        self.stumble |= o.stumble;
+        self.arrive |= o.arrive;
+        self.round |= o.round;
+        for (a, b) in self.steps.iter_mut().zip(o.steps) {
+            *a = a.or(b);
+        }
+        self
+    }
+}
+
+/// The relay's own step (s): every phone steps it the same, whatever its frame rate.
+pub const STEP: f32 = 1.0 / 60.0;
 
 /// The round.
 #[derive(Clone, Debug)]
@@ -224,6 +238,8 @@ pub struct Relay {
     /// The seats here now, and yours (alone: 0).
     pub here: Vec<u8>,
     pub me: u8,
+    /// Each seat's finger, as last known (yours now; a friend's as their phone last said).
+    pub holds: [bool; 8],
 }
 
 /// Words changed when they are given on this breath.
@@ -261,6 +277,7 @@ impl Relay {
             seq: 0,
             here: vec![0],
             me: 0,
+            holds: [false; 8],
         };
         r.tie();
         r
@@ -280,6 +297,7 @@ impl Relay {
         let mut g = Rng(self.seed as u64 ^ 0x77);
         let seed = (g.bits() & 0xffff_ffff) as u32;
         let giver = self.giver.seat;
+        let holds = self.holds;
         let (tally, on, here, me, seq) = (
             std::mem::take(&mut self.tally),
             self.on,
@@ -292,6 +310,7 @@ impl Relay {
         self.on = on;
         self.here = here;
         self.me = me;
+        self.holds = holds;
         self.seq = seq.wrapping_add(1);
         self.giver.seat = giver.filter(|s| self.here.contains(s)).or(Some(self.me));
         self.receiver.seat = self.next_seat(self.giver.seat);
@@ -359,6 +378,9 @@ impl Relay {
                 went = true;
             }
         }
+        for (s, h) in self.holds.iter_mut().enumerate() {
+            *h &= here.contains(&(s as u8));
+        }
         self.here = here;
         let mut came = false;
         if self.giver.seat.is_none() && self.here.len() == 1 && self.receiver.seat != Some(me) {
@@ -407,6 +429,9 @@ impl Relay {
     /// decides what happens (the keeper).
     pub fn step(&mut self, dt: f32, hold: bool, authority: bool) -> Happened {
         let dt = dt.clamp(0.0, 0.1);
+        if let Some(h) = self.holds.get_mut(self.me as usize) {
+            *h = hold;
+        }
         let mut h = Happened::default();
         let before = [self.giver.stride, self.receiver.stride];
         match self.phase {
@@ -423,12 +448,12 @@ impl Relay {
             Phase::Run | Phase::Pass { .. } => self.day += dt,
         }
         let stumbled = self.giver.stumble;
-        self.move_giver(dt, hold, authority, &mut h);
+        self.move_giver(dt, authority, &mut h);
         if self.giver.stumble > 0.0 && stumbled == 0.0 {
             h.stumble = true;
         }
         if !self.last() {
-            self.move_receiver(dt, hold);
+            self.move_receiver(dt);
             // never past the one he is bringing the words to (another phone's word on it may be late)
             if self.phase == Phase::Run {
                 self.giver.x = self.giver.x.min(self.receiver.x - 0.35);
@@ -454,33 +479,43 @@ impl Relay {
     }
 
     /// The giver runs his stage: moved here if he is yours or the road's, carried on if a friend's.
-    fn move_giver(&mut self, dt: f32, hold: bool, authority: bool, h: &mut Happened) {
-        let me = self.me;
-        let giving = self.phase == Phase::Run;
-        // the giver
+    fn move_giver(&mut self, dt: f32, authority: bool, h: &mut Happened) {
+        if self.phase != Phase::Run {
+            return;
+        }
         match self.giver.seat {
-            Some(s) if s == me && giving => self.giver.run(&self.stage, dt, hold, &self.on),
-            Some(s) if s != me && giving => self.giver.coast(dt),
-            None if giving => {
+            Some(s) => {
+                let hold = self.held(s);
+                self.giver.run(&self.stage, dt, hold, &self.on);
+            }
+            None => {
                 let ai = self.ai_hold();
                 self.giver.run(&self.stage, dt, ai, &self.on);
                 if authority && !self.called && self.ai_calls() {
                     h.conch = Some((None, self.conch(None, self.giver.x)));
                 }
             }
-            _ => {}
         }
     }
 
-    /// The next runner: out when called (and the giver near), or by his own finger; never far ahead.
-    fn move_receiver(&mut self, dt: f32, hold: bool) {
-        let gap = self.receiver.x - self.giver.x;
-        let mine = self.receiver.seat == Some(self.me);
-        let friend = self.receiver.seat.is_some() && !mine;
-        if friend {
-            self.receiver.coast(dt);
-            return;
+    /// A frame's time `dt`, run in even steps (`owed` carries what is left over to the next frame), so
+    /// phones at any frame rate run it alike.
+    pub fn advance(&mut self, owed: &mut f32, dt: f32, hold: bool, authority: bool) -> Happened {
+        *owed = (*owed + dt.max(0.0)).min(0.1);
+        let mut h = Happened::default();
+        while *owed >= STEP {
+            *owed -= STEP;
+            h = h.and(self.step(STEP, hold, authority));
         }
+        h
+    }
+
+    /// The next runner: out when called (and the giver near), or by his own finger; never far ahead.
+    fn move_receiver(&mut self, dt: f32) {
+        let gap = self.receiver.x - self.giver.x;
+        // someone's runner (yours or a friend's) goes by that one's finger; the road's by the call
+        let mine = self.receiver.seat.is_some();
+        let hold = self.receiver.seat.is_some_and(|s| self.held(s));
         let passing = matches!(
             self.phase,
             Phase::Pass {
@@ -503,14 +538,15 @@ impl Relay {
             return;
         }
         self.receiver.out = true;
-        // ahead of the giver he keeps pace, and waits once far out
+        // ahead of the giver he goes easy, so the giver closes on him (a finger down, a jog), and only
+        // walks once far out: he never stands, so the words are given running
         let far = self.receiver.x > LEN + RUN_OUT && !passing;
-        let want = if far {
-            0.0
-        } else if passing {
+        let want = if passing {
             self.giver.v.max(JOG)
+        } else if far {
+            WALK * 0.6
         } else if mine && hold {
-            SPRINT
+            JOG * 1.1
         } else {
             // easy, so the giver closes on him
             (self.giver.v * 0.5).max(WALK)
@@ -554,7 +590,7 @@ impl Relay {
         if g < r - EAR {
             return;
         }
-        let standing = !self.receiver.out || self.receiver.v < 0.3;
+        let standing = !self.receiver.out;
         let lost = if standing || !self.on[WORDS] {
             0
         } else {
@@ -653,6 +689,11 @@ impl Relay {
     pub fn daylight(&self) -> f32 {
         let s = self.day / DAY_S;
         (1.0 - ((s - 0.92) / 0.16).clamp(0.0, 1.0)).max(0.0)
+    }
+
+    /// Whether a seat's finger is down.
+    pub fn held(&self, seat: u8) -> bool {
+        self.holds.get(seat as usize).copied().unwrap_or(false)
     }
 
     /// The runner you are, if any.

@@ -295,12 +295,14 @@ pub fn ground(ink: &mut Ink, f: &Frame, st: &Stage, t: f32, sway: f32) {
         let bottom: Vec<[f32; 2]> = s.iter().map(|p| [p[0], f.b + 4.0]).collect();
         ink.band(s, &bottom, PAPER);
         under(ink, f, st, s, pen);
+        crate::fore::paving(ink, f, s, st.seed, pen);
         ink.line(s, f.pen * 2.2, INK, pen);
         tufts(ink, f, s, st.seed, pen);
     }
     if let Some((a, b)) = bridge {
         gorge(ink, f, st, a, b, t, sway, pen);
     }
+    crate::fore::bank(ink, f, st.seed);
 }
 
 /// What lies below the road, by the page's kind.
@@ -618,7 +620,7 @@ pub fn huts(ink: &mut Ink, f: &Frame, x: f32, y: f32, seed: f32) {
     }
 }
 
-fn hut(ink: &mut Ink, f: &Frame, base: [f32; 2], s: f32, seed: f32, w: f32) {
+pub fn hut(ink: &mut Ink, f: &Frame, base: [f32; 2], s: f32, seed: f32, w: f32) {
     let pen = Pen::hand(seed);
     let half = s * 0.42;
     let wall = s * 0.45;

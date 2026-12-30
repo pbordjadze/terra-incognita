@@ -74,7 +74,10 @@ fn friends_take_turns_and_a_friend_gone_is_the_roads() {
     assert_eq!(r.receiver.seat, Some(0));
     let (_, went) = r.roster(0, &[0]);
     assert!(went);
-    // alone again, the runner on the road is yours, and so is every stage after
+    // the friend gone, the road's own runner brings you the words; every stage after is yours
+    assert_eq!(r.giver.seat, None);
+    assert_eq!(r.receiver.seat, Some(0));
+    r.pass_on();
     assert_eq!(r.giver.seat, Some(0));
     assert_eq!(r.receiver.seat, None);
     r.pass_on();
@@ -115,4 +118,31 @@ fn print_times() {
         let (t, lost, day) = play(move |r| r.giver.breath > b, Some(HEAR * 0.8));
         eprintln!("{name}: {t:.1} s, {lost} lost, by day {day}");
     }
+}
+
+#[test]
+fn two_frame_rates_run_the_same_round() {
+    // one phone at 60 frames a second, one at 23, the same finger: the same runner at the same time
+    let run = |fps: f32| {
+        let mut r = Relay::new(0, 77);
+        r.roster(0, &[0]);
+        let mut owed = 0.0;
+        let mut t = 0.0;
+        let mut called = None;
+        while t < 30.0 {
+            let hold = (t % 4.0) < 2.5;
+            let h = r.advance(&mut owed, 1.0 / fps, hold, true);
+            if h.pass && called.is_none() {
+                called = Some(t);
+            }
+            t += 1.0 / fps;
+        }
+        (r.stage_i, r.giver.x, r.day, called)
+    };
+    let (a, b) = (run(60.0), run(23.0));
+    assert_eq!(a.0, b.0);
+    assert!((a.1 - b.1).abs() < 0.3, "{a:?} {b:?}");
+    assert!((a.2 - b.2).abs() < 0.1, "{a:?} {b:?}");
+    let (pa, pb) = (a.3.unwrap(), b.3.unwrap());
+    assert!((pa - pb).abs() < 0.15, "{pa} {pb}");
 }

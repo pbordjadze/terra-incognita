@@ -11,8 +11,10 @@
 //! with the road's conchs and flute (`sound.rs`).
 
 pub mod figure;
+pub mod fore;
 pub mod ink;
 pub mod letters;
+pub mod marks;
 pub mod net;
 pub mod page;
 pub mod relay;
@@ -64,6 +66,8 @@ pub struct Chasqui {
     calls: Vec<Call>,
     leavers: Vec<Leaver>,
     here_for: [f32; 8],
+    /// Time not yet stepped (s).
+    owed: f32,
 }
 
 fn plate_texture(ctx: &Ctx) -> wgpu::TextureView {
@@ -160,6 +164,8 @@ impl Chasqui {
             self.ears.stumble.add(1.0);
         }
         if h.arrive || heard.arrive {
+            // the keeper of quipus reads the message out: its phrase again, as it came in
+            self.words_given(ctx);
             for s in self.relay.here.clone() {
                 self.ears.conch[horn(Some(s))].add(2.0);
             }
@@ -310,6 +316,7 @@ impl Toy for Chasqui {
             calls: Vec::with_capacity(8),
             leavers: Vec::with_capacity(6),
             here_for: [99.0; 8],
+            owed: 0.0,
         })
     }
 
@@ -360,25 +367,11 @@ impl Toy for Chasqui {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = (dt as f32).clamp(0.0, 0.1);
         self.t = t;
-        let hold = self.fingers > 0;
+        // (a tap is the conch: a finger only runs once it has been down longer than a tap)
+        let hold = self.fingers > 0 && t - self.down_at >= TAP_S;
         let heard = self.net.tick(&mut ctx.together, &mut self.relay, t, hold);
         let keeper = ctx.together.keeper() || !ctx.together.with_friends();
-        let h = self.relay.step(dt, hold, keeper);
-        if std::env::var_os("CHASQUI_LOG").is_some()
-            && ((t * 2.0).fract() < dt as f64
-                || h.pass
-                || h.passed
-                || h.arrive
-                || h.conch.is_some()
-                || heard.pass.is_some()
-                || heard.passed)
-        {
-            eprintln!("t={t:.2} me={} stage={} phase={:?} giver={:?}@{:.1} recv={:?}@{:.1} called={} changed={:?} day={:.1}", self.relay.me, self.relay.stage_i, self.relay.phase, self.relay.giver.seat, self.relay.giver.x, self.relay.receiver.seat, self.relay.receiver.x, self.relay.called, self.relay.changed, self.relay.day);
-            eprintln!(
-                "   hold={hold} v={:.2} b={:.2} rv={:.2}",
-                self.relay.giver.v, self.relay.giver.breath, self.relay.receiver.v
-            );
-        }
+        let h = self.relay.advance(&mut self.owed, dt, hold, keeper);
         self.react(ctx, h, heard);
         self.listen();
         self.follow(dt);
@@ -509,10 +502,10 @@ impl Toy for Chasqui {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Chasquis ran the Inca road between Cusco and Quito, hut to hut, passing on a quipu and a few spoken words. The rules are above: what if no one tired?",
-            "Why were the stages so short? Each was as far as a runner could go fast without losing his breath.",
-            "Hold to run, let go to get your breath. Tap to blow the conch so the next runner is ready. Breathless, you change the words: watch the quipu's cords.",
-            "Play together and you take turns, a stage each.",
+            "Chasquis ran the Inca road between Cusco and Quito, hut to hut, passing on a quipu and a few spoken words.",
+            "Why were the stages so short? Each was as far as a runner could go fast without tiring. The rules are above: what if no one tired?",
+            "Hold to run, tap to blow the conch. Breathless, you change the words: watch the quipu's cords.",
+            "With friends, each runs a stage in turn.",
         ]))
     }
 
@@ -538,7 +531,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::look(
             "El mito de Inkarri",
             "Mario Acha, Lima, 1977",
-            "Guaman Poma's drawings of 1615, cut into photographic collages and moved for stop motion on acetates, shot on high-contrast black-and-white 35 mm.",
+            "Guaman Poma's drawings of 1615, made into photographic collages and moved a frame at a time on acetates, in black and white.",
         )
         .see("Read about the film", "https://ars.electronica.art/newdigitaldeal/?p=6134"),
         Exhibit::sound(

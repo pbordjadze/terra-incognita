@@ -6,6 +6,7 @@
 use crate::figure::{self, Hands, Pose};
 use crate::ink::{Ink, Pen, INK, PAPER};
 use crate::letters;
+use crate::marks;
 use crate::relay::{Phase, Relay, Runner, CORDS, PASS_S, PASS_STANDING_S};
 use crate::road::{Kind, Rng, LEN, NORTH_END, SOUTH_END};
 use crate::scenery::{self, Frame};
@@ -42,7 +43,7 @@ pub const CALL_S: f32 = 0.9;
 /// How long a leaver takes to go.
 pub const LEAVE_S: f32 = 2.6;
 
-fn seed_of(seat: Option<u8>) -> f32 {
+pub(crate) fn seed_of(seat: Option<u8>) -> f32 {
     seat.map_or(0.37, |s| 1.3 + s as f32 * 2.17)
 }
 
@@ -57,6 +58,7 @@ pub fn page(ink: &mut Ink, sc: &Scene) {
     }
     margins(ink, &f);
     heading(ink, sc);
+    marks::caption(ink, sc);
 }
 
 /// The writing on the leaf's other side, faint through the paper (most of it lost to the stock).
@@ -156,17 +158,9 @@ fn heading(ink: &mut Ink, sc: &Scene) {
 }
 
 /// A runner's pose from his state.
-fn pose(
-    f: &Frame,
-    r: &Runner,
-    y: f32,
-    t: f32,
-    left: bool,
-    ready: bool,
-    blow: f32,
-    alpha: f32,
-) -> Pose {
-    let feet = f.at(r.x, y, 1.0);
+fn pose(f: &Frame, sc: &Scene, r: &Runner, left: bool, ready: bool, blow: f32, alpha: f32) -> Pose {
+    let feet = f.at(r.x, sc.relay.stage.height(r.x), 1.0);
+    let t = sc.t;
     Pose {
         feet,
         s: f.k,
@@ -185,7 +179,7 @@ fn pose(
 }
 
 /// How far through blowing a seat's conch is (0 when not), from the calls.
-fn blowing(calls: &[Call], seat: Option<u8>) -> (f32, Option<f32>) {
+pub(crate) fn blowing(calls: &[Call], seat: Option<u8>) -> (f32, Option<f32>) {
     calls
         .iter()
         .filter(|c| c.seat == seat)
@@ -194,7 +188,7 @@ fn blowing(calls: &[Call], seat: Option<u8>) -> (f32, Option<f32>) {
         .unwrap_or((0.0, None))
 }
 
-fn fade(sc: &Scene, seat: Option<u8>) -> f32 {
+pub(crate) fn fade(sc: &Scene, seat: Option<u8>) -> f32 {
     seat.map_or(1.0, |s| {
         (sc.here_for.get(s as usize).copied().unwrap_or(9.0) / 0.9).clamp(0.0, 1.0)
     })
@@ -214,60 +208,42 @@ fn road(ink: &mut Ink, sc: &Scene) {
     };
     scenery::range(ink, &f, 0.12, far_base, far_tall, st.seed ^ 1, true);
     scenery::range(ink, &f, 0.38, 0.4, 1.4, st.seed ^ 2, false);
+    let (nf, dp) = marks::ahead(&f);
+    if !r.last() {
+        marks::rise(ink, &f, &nf, dp);
+    }
     scenery::ground(ink, &f, st, sc.t, r.giver.sway);
     scenery::huts(ink, &f, -0.9, 0.0, seed + 1.0);
     if r.last() {
         gate(ink, &f, LEN + 0.6);
     } else {
-        scenery::huts(ink, &f, LEN + 0.9, 0.0, seed + 2.0);
+        scenery::huts(ink, &nf, LEN + 0.9, 0.0, seed + 2.0);
     }
-    bystanders(ink, sc);
+    bystanders(ink, sc, &nf);
     if let Some(rest) = &r.resting {
-        let p = pose(
-            &f,
-            rest,
-            st.height(rest.x),
-            sc.t,
-            false,
-            false,
-            0.0,
-            fade(sc, rest.seat),
-        );
+        let p = pose(&f, sc, rest, false, false, 0.0, fade(sc, rest.seat));
         figure::runner(ink, &p);
+        marks::name(ink, sc, rest.seat, p.feet, p.s, p.alpha);
     }
     let mut rh = None;
     if !r.last() {
         let rc = &r.receiver;
         let (blow, _) = blowing(sc.calls, rc.seat);
         let ready = r.called && !rc.out;
-        let p = pose(
-            &f,
-            rc,
-            st.height(rc.x),
-            sc.t,
-            !rc.out,
-            ready,
-            blow,
-            fade(sc, rc.seat),
-        );
+        let mut p = pose(&nf, sc, rc, !rc.out, ready, blow, fade(sc, rc.seat));
+        // run out ahead, he stays at the frame's edge, in sight, until the giver closes on him
+        p.feet[0] = p.feet[0].min(f.r - 0.3 * p.s);
         let h = figure::runner(ink, &p);
-        call_of(ink, sc, rc.seat, &h, !rc.out);
+        marks::name(ink, sc, rc.seat, p.feet, p.s, p.alpha);
+        call_of(ink, sc, rc.seat, &h, !rc.out, p.s);
         rh = Some(h);
     }
     let g = &r.giver;
     let (blow, _) = blowing(sc.calls, g.seat);
-    let p = pose(
-        &f,
-        g,
-        st.height(g.x),
-        sc.t,
-        false,
-        false,
-        blow,
-        fade(sc, g.seat),
-    );
+    let p = pose(&f, sc, g, false, false, blow, fade(sc, g.seat));
     let gh = figure::runner(ink, &p);
-    call_of(ink, sc, g.seat, &gh, false);
+    marks::name(ink, sc, g.seat, p.feet, p.s, p.alpha);
+    call_of(ink, sc, g.seat, &gh, false, p.s);
     // the quipu, in the giver's hand, passing to the receiver's as the words are given
     let hand = match (r.phase, rh) {
         (Phase::Pass { t, standing }, Some(h)) => {
@@ -286,10 +262,9 @@ fn road(ink: &mut Ink, sc: &Scene) {
 }
 
 /// The ones waiting their turn by the next hut's door, and friends who left walking off up the hill.
-fn bystanders(ink: &mut Ink, sc: &Scene) {
+fn bystanders(ink: &mut Ink, sc: &Scene, nf: &Frame) {
     let r = sc.relay;
     let f = sc.frame;
-    let st = &r.stage;
     // the ones waiting their turn, by the next hut's door
     for (i, s) in r.waiting().iter().enumerate() {
         let w = Runner {
@@ -299,25 +274,20 @@ fn bystanders(ink: &mut Ink, sc: &Scene) {
             ..Runner::default()
         };
         let (blow, _) = blowing(sc.calls, Some(*s));
-        let p = pose(
-            &f,
-            &w,
-            st.height(w.x),
-            sc.t,
-            true,
-            false,
-            blow,
-            fade(sc, Some(*s)),
-        );
+        let p = pose(nf, sc, &w, true, false, blow, fade(sc, Some(*s)));
         let h = figure::runner(ink, &p);
-        call_of(ink, sc, Some(*s), &h, true);
+        marks::name(ink, sc, Some(*s), p.feet, p.s, p.alpha);
+        call_of(ink, sc, Some(*s), &h, true, p.s);
     }
     for l in sc.leavers {
         // up the hill and away, smaller and fainter
         let a = (l.age / LEAVE_S).clamp(0.0, 1.0);
         let x = l.x + a * 1.4;
+        // one gone from the next hut goes from there, as it is drawn
+        let lf = if l.x > LEN - 1.0 { nf } else { &f };
         let mut p = pose(
-            &f,
+            lf,
+            sc,
             &Runner {
                 seat: Some(l.seat),
                 x,
@@ -326,28 +296,30 @@ fn bystanders(ink: &mut Ink, sc: &Scene) {
                 breath: 1.0,
                 ..Runner::default()
             },
-            st.height(x),
-            sc.t,
             false,
             false,
             0.0,
             1.0 - a,
         );
-        p.feet[1] -= a * f.k * 0.9;
+        p.feet[1] -= a * lf.k * 0.9;
         p.s *= 1.0 - 0.45 * a;
         figure::runner(ink, &p);
+        marks::name(ink, sc, Some(l.seat), p.feet, p.s, p.alpha);
     }
 }
 
 /// The lines of a call at a runner's mouth (or the conch's), if that seat is calling.
-fn call_of(ink: &mut Ink, sc: &Scene, seat: Option<u8>, h: &Hands, left: bool) {
+pub(crate) fn call_of(ink: &mut Ink, sc: &Scene, seat: Option<u8>, h: &Hands, left: bool, k: f32) {
     if let (_, Some(age)) = blowing(sc.calls, seat) {
         let dir = if left { -1.0 } else { 1.0 };
-        let at = [
-            h.mouth[0] + dir * sc.frame.k * 0.2,
-            h.mouth[1] - sc.frame.k * 0.01,
-        ];
-        figure::call(ink, at, left, sc.frame.k, age, seed_of(seat));
+        let at = [h.mouth[0] + dir * k * 0.2, h.mouth[1] - k * 0.01];
+        // a friend's call is drawn larger: it is the sign they did something
+        let big = if seat.is_some_and(|s| s != sc.relay.me) {
+            1.5
+        } else {
+            1.0
+        };
+        figure::call(ink, at, left, k * big, age, seed_of(seat));
     }
 }
 
@@ -418,7 +390,7 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
         ..f
     };
     scenery::sky(ink, &sky, day, if by_day { 1.0 } else { 0.0 }, 2.0);
-    let floor = f.t + (f.b - f.t) * 0.8;
+    let floor = f.t + (f.b - f.t) * 0.72;
     stones(ink, &f, [f.l, floor - k * 1.7, f.r, floor], r.seed as u64);
     ink.fill(&[[f.l, floor], [f.r, floor], [f.r, f.b], [f.l, f.b]], PAPER);
     ink.line(
@@ -427,6 +399,7 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
         INK,
         Pen::hand(1.0),
     );
+    square(ink, &f, floor, r.seed as u64);
     hung(ink, sc, t);
     // the runner, and those who ran with him behind
     let feet_y = floor;
@@ -455,6 +428,7 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
             ..Pose::default()
         };
         figure::runner(ink, &p);
+        marks::name(ink, sc, p.seat, p.feet, p.s, 1.0);
     }
     let p = Pose {
         feet: [runner_x, feet_y],
@@ -469,11 +443,12 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
         ..Pose::default()
     };
     let h = figure::runner(ink, &p);
+    marks::name(ink, sc, p.seat, p.feet, p.s, 1.0);
     keeper(ink, &f, [f.l + fw * 0.74, feet_y], k);
     // the quipu, held up and opened between them, large
     let lift = ((t - 1.0) / 1.2).clamp(0.0, 1.0);
     let lift = lift * lift * (3.0 - 2.0 * lift);
-    let held = [f.l + fw * 0.4, f.t + (f.b - f.t) * 0.36];
+    let held = [f.l + fw * 0.42, f.t + (f.b - f.t) * 0.3];
     let at = [
         h.front[0] + (held[0] - h.front[0]) * lift,
         h.front[1] + (held[1] - h.front[1]) * lift,
@@ -481,11 +456,39 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
     figure::quipu(
         ink,
         at,
-        k * (1.0 + 1.6 * lift),
+        k * (1.0 + 2.4 * lift),
         &r.knots,
         &r.changed,
         0.0,
         9.0,
+    );
+}
+
+/// The square's paving, its courses running away from the wall, and the bank in front.
+fn square(ink: &mut Ink, f: &Frame, floor: f32, seed: u64) {
+    let k = f.k;
+    let mut g = Rng(seed ^ 0x5a);
+    for c in 1..4 {
+        let y = floor + c as f32 * k * 0.12;
+        ink.line(&[[f.l, y], [f.r, y]], f.pen * 0.9, INK, Pen::hand(c as f32));
+        let mut x = f.l + g.range(0.0, k * 0.3);
+        while x < f.r {
+            ink.line(
+                &[[x, y - k * 0.12], [x + g.range(-0.02, 0.02) * k, y]],
+                f.pen * 0.7,
+                INK,
+                Pen::hand(x),
+            );
+            x += k * g.range(0.18, 0.34);
+        }
+    }
+    crate::fore::bank(
+        ink,
+        &Frame {
+            cam: [0.0, 0.0],
+            ..*f
+        },
+        seed,
     );
 }
 

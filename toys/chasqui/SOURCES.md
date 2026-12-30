@@ -3,7 +3,7 @@
 Chasqui (a working title) is the relay of runners on the Inca road between Cusco and Quito: a message, a
 quipu and a few spoken words, carried hut to hut, a runner a stage. Everything is made by code: no data
 files, no recordings, no pictures of the originals are bundled. Every page quoted here was fetched on
-December 29, 2026.
+December 29, 2026, and those the app links to again on December 30.
 
 ## The real thing
 
@@ -71,9 +71,10 @@ Exchange in Peruvian Audiovisual Media* (co-curated for the Museo de Arte de Lim
 https://ars.electronica.art/newdigitaldeal/?p=6134): "Black and white animated short film based on the 16th
 century drawings by the chronicler Felipe Guamán Poma de Ayala"; "Text selection by poet José Watanabe,
 script and plate design (photographic collages)"; "stop-motion with acetates by Mario Acho [sic], music by
-Manongo Mujica". A film listing (https://movies.oktaycolakoglu.com/movie/1686390): "The Myth of Inkarri is a
-short film shot on 35mm high-contrast black and white film", reusing Guaman Poma's drawings unaltered in
-traditional stop motion. The Ministerio de Cultura's exhibition of Peruvian animation (Creaciones
+Manongo Mujica". A film listing (https://movies.oktaycolakoglu.com/movie/1686390, fetched by the first builder on
+December 29; it would not answer on December 30, so nothing in the app's words rests on it): "The Myth of
+Inkarri is a short film shot on 35mm high-contrast black and white film", reusing Guaman Poma's drawings
+unaltered in traditional stop motion. The high-contrast stock below is drawn from that listing. The Ministerio de Cultura's exhibition of Peruvian animation (Creaciones
 imaginarias, realidades animadas, 2026, https://dafo.cultura.pe/sites/default/files/pageint/file/2026-Memoria-ExpoAnimacion-CreacionesImaginarias.pdf)
 lists it among the shorts made under Decreto Ley 19327 (Sullana Producciones, 1977).
 
@@ -90,6 +91,21 @@ exposure is its own, dust and the odd scratch land on the print. Ours: the runne
 friends apart (checks, black with a white yoke, a band of squares, stripes, after the Inca tunics; the road's
 own runners plain), the stone walls and the keeper of quipus at the arrival, the hatching that brings night.
 No frame of the film was seen; its look here is from the descriptions above and Guaman Poma's own pages.
+
+**Who is who, and the huts in sight** (`marks.rs`). Guaman Poma lettered his figures' names inside the
+drawing: drawing 138 carries "HATVN CHASQVI [postillón principal], CHVRV MVLLO CHASQVI [postillón que trae
+caracol], CVRACA" over its three figures (the Royal Danish Library's transcription, page 352 above). So each
+runner who is someone's has his name over his head in the page's capitals, YOU or FRIEND (the same runner
+named so on both phones), and a line under the frame says what is happening to you, as a line of his text
+sits under a drawing. Garcilaso's huts were set "de manera que se viesen las unas a las otras", so while the
+next hut is beyond the frame it is drawn small on its rise ahead with whoever waits at its door, and comes
+down to the road as the giver nears. The words of the names and the line are ours.
+
+**Playing together** (`net.rs`). The keeper's phone runs every runner by the fingers it hears and decides
+everything that happens; the others step the same relay as a guess between its words and take its world
+when it comes. The relay moves in even steps of a sixtieth of a second on every phone, so two phones at
+different frame rates run it alike. A friend's tunic, their conch's pitch and their drum are theirs on both
+phones; their call is drawn larger than yours.
 
 ## The sound
 

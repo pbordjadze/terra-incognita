@@ -1,4 +1,5 @@
 use super::*;
+use crate::relay::{JOG, STEP};
 
 fn keeper_and_follower() -> (Relay, Relay) {
     let mut k = Relay::new(0, 4242);
@@ -54,7 +55,7 @@ fn news_comes_after_the_first_world() {
 }
 
 #[test]
-fn your_own_runner_keeps_his_place_across_the_stage() {
+fn a_follower_takes_the_keepers_runners_across_the_stage() {
     let (mut k, mut f) = keeper_and_follower();
     let mut net = Net::default();
     take(&mut net, &mut f, &world_of(&k));
@@ -64,7 +65,36 @@ fn your_own_runner_keeps_his_place_across_the_stage() {
     k.pass_on();
     take(&mut net, &mut f, &world_of(&k));
     assert_eq!(f.giver.seat, Some(1));
-    assert!((f.giver.x - 1.0).abs() < 1e-4, "{}", f.giver.x);
+    assert_eq!(f.stage_i, 1);
+    assert!((f.giver.x - 0.8).abs() < 0.2, "{}", f.giver.x);
+}
+
+#[test]
+fn the_keeper_runs_a_friends_runner_by_their_finger() {
+    let (mut k, mut f) = keeper_and_follower();
+    let mut net = Net::default();
+    k.pass_on();
+    take(&mut net, &mut f, &world_of(&k));
+    // the friend (seat 1) is the giver now; its finger reaches the keeper
+    let mut heard = Heard::default();
+    net.hear(Msg::Hold { h: true }, 1, false, true, &mut k, &mut heard);
+    assert!(k.held(1));
+    let x = k.giver.x;
+    for _ in 0..60 {
+        k.step(STEP, false, true);
+    }
+    assert!(k.giver.v > JOG * 1.3, "{}", k.giver.v);
+    assert!(k.giver.x > x + 1.0);
+    // and the follower's guess between worlds runs the same
+    let w = world_of(&k);
+    take(&mut net, &mut f, &w);
+    assert!(f.held(0) == k.held(0));
+    let (a, b) = (k.giver.x, f.giver.x);
+    for _ in 0..30 {
+        k.step(STEP, false, true);
+        f.step(STEP, true, false);
+    }
+    assert!(((k.giver.x - a) - (f.giver.x - b)).abs() < 0.05);
 }
 
 #[test]

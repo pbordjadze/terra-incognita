@@ -58,10 +58,8 @@ const LIMB: f32 = 0.07;
 fn limb(
     ink: &mut Ink,
     at: &At,
-    a: f32,
-    b: f32,
-    l0: f32,
-    l1: f32,
+    [a, b]: [f32; 2],
+    [l0, l1]: [f32; 2],
     foot: bool,
     pen: Pen,
 ) -> [f32; 2] {
@@ -164,16 +162,14 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
     let back = limb(
         ink,
         &hip.child(shoulder, 0.0),
-        ba[0] + lean,
-        ba[1],
-        UPPER,
-        FORE,
+        [ba[0] + lean, ba[1]],
+        [UPPER, FORE],
         false,
         pen,
     );
     // (legs counter the lean, so the feet stay under him)
-    limb(ink, &hip, bl[0] + lean, bl[1], THIGH, SHIN, true, pen);
-    limb(ink, &hip, fl[0] + lean, fl[1], THIGH, SHIN, true, pen);
+    limb(ink, &hip, [bl[0] + lean, bl[1]], [THIGH, SHIN], true, pen);
+    limb(ink, &hip, [fl[0] + lean, fl[1]], [THIGH, SHIN], true, pen);
     tunic(ink, &hip, p.seat, pen);
     let head = hip.child([0.02, 0.42], lean * 0.4);
     let mouth = face(ink, &head, pen);
@@ -184,10 +180,8 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
     let front = limb(
         ink,
         &hip.child(shoulder, 0.0),
-        fa[0] + lean,
-        fa[1],
-        UPPER,
-        FORE,
+        [fa[0] + lean, fa[1]],
+        [UPPER, FORE],
         false,
         pen,
     );
