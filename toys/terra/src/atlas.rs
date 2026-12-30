@@ -178,6 +178,12 @@ impl Terra {
         };
         let mut room = match opened {
             Ok(r) => r,
+            Err(e) if toy_kit::not_yet(&e) => {
+                // (on the web, the page still fetching the toy's own data: its card rises once it has come,
+                // asked again every `card::RAISE_GAP` as a card held back is)
+                self.raised = (t, Some(i));
+                return;
+            }
             Err(e) => {
                 toy_kit::log(&format!(
                     "terra: {} did not open: {e:#}",
