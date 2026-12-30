@@ -96,3 +96,12 @@ whether random taps stay in key. Ship as is: nearly; no until the cue is unlike 
 nothing a beginner does sounds ugly wins here. The sound's evenness: the hands play at a steady touch, the
 dynamics are in the parts' velocities (0.5–0.85); a louder first beat of each phrase would be a new arrangement
 decision, left for an ear.
+
+**Gates, after round 2's fixes.** Chaos seeds 1–3 ok (frames 0.04–0.05 ms 1 in 100, no growth); listen ok
+(peak 0.72, no subnormals, the heap asked in 0 blocks); flashes 0 a second on every plan; play-all 5 plans,
+0 failed; playtest: tap, drag and hold answer in 17 ms (the check's frame) in sight and in sound, and the
+picture moves 6–9 % a second alone (3–4 % before round 1); against the start plan without its touches the
+sound changes at each touch's own sample (0 ms beyond the frame); the start film -15.5 LUFS, peak -5.7 dBFS;
+lint passes (the iOS and wasm clippy steps can't run here).
+
+Ready for critic round 3.
