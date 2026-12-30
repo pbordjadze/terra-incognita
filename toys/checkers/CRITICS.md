@@ -62,3 +62,41 @@ Changed:
 - **Measured:** loudness -16.6 LUFS (start), -14.9 (ending), -15.8 (play), peaks -4.6 to -4.9 dBFS; the
   worst frame in the plans 2.4 ms; chaos and chaos --deep pass (1 in 100 frame 1.2 to 1.4 ms, open 4 to 6 ms).
 - Left as it was: twelve prints a second (no critic objected).
+
+## Round 2 (a fresh critic, from the start film and stills)
+
+Verdict: ship no; close. A bold handsome black-and-cream print, full height, no margins; linocut, not a
+filter; checkers at once. Fixed since round 1: the turn, the mud caps, the margins; the king fixed but small.
+Weakest: the noodle arms (every move a forearm stretched the whole board like a hose, covering a third of
+it); the man in the hat, seen from above, a blob with an eye-like hat crown. Asked for, ranked: arms of a
+real length from the board's edge, the man leaning in (standing for far squares), and the man drawn so he
+reads, from a high three-quarter view; the ending a real clasp held a beat with the taken caps shown; the
+turn change calmer (the whole half flipping strobed); the bottles only on the man's side, their count
+visibly changing; a bigger king. Words: "ringed square" with no rings seen in any frame.
+
+Changed:
+- **The man, redrawn:** from high across the table, as a linocut figure is cut: shoulders, a coat with its
+  lapels and button, a white shirt and tie, the face with its features cut (cheek, nose, lips, lids under the
+  brim), ears, a felt hat's brim oval with its front edge cut and a pinched crown with its band. Each form is
+  parted from the next by the gouge's white line. Seen from his opponent's seat he sits upright.
+- **The arms:** a two-bone arm worked out in three dimensions (shoulder height, upper arm, forearm, hand in
+  a man's proportions) and seen from above and in front; at rest his forearms lie folded on the table; he
+  reaches with the hand on the cap's side, fingers at the cap's back edge, sliding it; past his reach he
+  rises and leans in over the board, his head bowing, the other hand propping him. An upper arm drawn back
+  goes behind the coat; an elbow never wings out past his side.
+- **The ending:** the two right hands meet over the board's middle as a clasp (the grip, each one's fingers
+  round the other's hand, the thumbs crossed), pumped twice and held about three seconds (the game now
+  stands 7.2 s before the next), while the winner's taken caps stand beside him squared into rows of three.
+  `ending.json`'s shot `shake` shows it.
+- **The turn:** the lamp lights a pool round the mover's seat, its edge a run of thinning cuts, fading
+  across in 0.8 s instead of flipping the whole half in 0.45 s.
+- **The bottles:** beside the man at his right, at fixed places; a tap brings one more on from beside him or
+  takes two off, so the count is seen to change; gone with him when a person takes his side.
+- **The king:** two caps stacked tall, the lower cap's fluted skirt and the ridge between them cut.
+- **Rings:** a lifted cap's landings ringed bolder (two rings and a dot in a wider clearing), and the toy's
+  own move ringed where it will land while his hand goes for it, so the start film shows rings from its
+  first frame; the held still is taken while the cap is lifted.
+- **Layout:** the piles lie beside the man at his left in rows across from the sheet's edge; on an iPad the
+  board gives up a little (52% of the long side, not 60%) so each player has room to sit.
+- **Measured:** worst frame in the plans 2.1 ms; chaos and chaos --deep pass (1 in 100 frame 1.2 to 1.6 ms,
+  open 5 to 6 ms); listen ok; flashes at most 1.0 a second (limit 3); start film -16.7 LUFS.
