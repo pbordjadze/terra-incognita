@@ -1,0 +1,6 @@
+{ "audio": true, "_": "Pass the phone. The first player shakes firmly and long: the needle climbs past Japan's quakes to about 8.6, stencilled big, then kept as their disc. The second shakes gently and briefly: a ring at about 6.6, lower. The third shakes violently: tiles slip, the joints crack and the pagoda comes down round its standing pillar; their lozenge is kept struck through, and the pagoda is built again storey by storey.", "size": [1179, 2556], "ppp": 3, "seconds": 58, "fps": 16,
+  "events": [ { "t": 1.0, "shaking": 2.1, "for": 18 },
+    { "t": 26.0, "shaking": 1.1, "for": 5 },
+    { "t": 39.0, "shaking": 3.6, "for": 9 } ],
+  "film": { "from": 0, "to": 58, "every": 0.0625 },
+  "shots": [0.5, 4.0, 12.0, 19.0, 21.5, 25.0, 29.0, 33.5, 42.0, 46.5, 49.0, 53.0, 57.5] }
