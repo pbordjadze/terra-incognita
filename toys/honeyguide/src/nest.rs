@@ -1,8 +1,10 @@
-//! The bees' nest in its tree, and the work there, in the stuff of the rest: a hole of black inner tube
-//! in the trunk, its bark cut back to pale cork as the axe goes in; bees of painted seed on fine wire, as
-//! a stop-motion swarm is held up between frames; the bundle of twigs and green tin hoisted on its pole,
-//! its fire orange cellophane, its smoke cotton wool pulled out tuft by tuft; the combs cut sponge, their
-//! honey resin.
+//! The bees' nest in its tree, and the work there, in clay like the rest: a hole pressed into the trunk,
+//! its bark cut back to pale wood as the axe goes in; bees, pellets of yellow and brown clay held up on
+//! rigs hidden behind them and moved a hair each frame; the bundle of twigs and leaves hoisted on its
+//! pole, its fire a flame of kneaded orange and yellow, swapped for the next one each frame; its smoke
+//! grey clay pinched off lump by lump, each lump swelling as it rises and shrinking away (clay's
+//! metamorphosis, a lump becoming the next); the combs slabs with their cells pressed in, the honey glossed
+//! wet.
 
 use crate::hunt::mix;
 use crate::pieces::{Mat, Shape};
@@ -23,7 +25,10 @@ pub struct NestLook {
     pub bundle: Option<[f64; 2]>,
     /// when the last cut was made (this phone's clock)
     pub chop_t: f64,
+    /// this phone's clock (for its own cuts) and the shared one (for the bees, the fire and the smoke,
+    /// so every phone shows them alike)
     pub t: f64,
+    pub clock: f64,
 }
 
 const DARK: [f32; 4] = [0.07, 0.06, 0.05, 1.0];
@@ -41,7 +46,7 @@ pub fn hole(pen: &mut Pen, n: &NestLook) {
             [size + 0.06, size * 1.45 + 0.07],
             0.12,
             Shape::Ellipse,
-            Mat::Wood,
+            Mat::Kneaded,
             200,
             CORK,
             [0.0; 4],
@@ -52,7 +57,7 @@ pub fn hole(pen: &mut Pen, n: &NestLook) {
         [size, size * 1.6],
         0.0,
         Shape::Ellipse,
-        Mat::Rubber,
+        Mat::Rolled,
         201,
         DARK,
         [0.0; 4],
@@ -66,7 +71,7 @@ pub fn hole(pen: &mut Pen, n: &NestLook) {
                 [size * 0.24, size * 1.2],
                 0.0,
                 Shape::Box,
-                Mat::Sponge,
+                Mat::Cells,
                 202 + i,
                 [0.92, 0.74, 0.3, 1.0],
                 [0.74, 0.44, 0.08, (size * 0.2 * pen.v.s) as f32],
@@ -99,17 +104,15 @@ pub fn bees(pen: &mut Pen, n: &NestLook) {
         let s = mix(i.wrapping_mul(0x27d4_eb2d) ^ 0x1b56_c4e9);
         let r0 = (s & 0xffff) as f64 / 65535.0;
         let r1 = ((s >> 16) & 0xffff) as f64 / 65535.0;
-        let a = TAU * r0 + n.t * speed * (0.6 + r1);
-        let r = reach * (0.35 + 0.65 * r1) * (1.0 + 0.15 * (n.t * 3.0 + r0 * 9.0).sin());
+        let a = TAU * r0 + n.clock * speed * (0.6 + r1);
+        let r = reach * (0.35 + 0.65 * r1) * (1.0 + 0.15 * (n.clock * 3.0 + r0 * 9.0).sin());
         let p = [h[0] + a.cos() * r * 1.3, h[1] + a.sin() * r * 0.8 + 0.1];
-        // the fine wire that holds each one up from the trunk
-        pen.rod(h, p, 0.004, Mat::Wire, 300 + i, [0.3, 0.3, 0.28, 0.55]);
         pen.put(
             p,
             [0.035, 0.022],
             a,
             Shape::Ellipse,
-            Mat::Paint,
+            Mat::Clay,
             400 + i,
             [0.62, 0.42, 0.12, 1.0],
             [0.0; 4],
@@ -119,12 +122,12 @@ pub fn bees(pen: &mut Pen, n: &NestLook) {
             [0.01, 0.021],
             a,
             Shape::Box,
-            Mat::Paint,
+            Mat::Clay,
             500 + i,
             [0.12, 0.08, 0.05, 1.0],
             [0.0; 4],
         );
-        let flick = if (n.t * 24.0) as u32 % 2 == 0 {
+        let flick = if ((n.clock * 24.0) as u32).is_multiple_of(2) {
             0.5
         } else {
             -0.5
@@ -134,10 +137,10 @@ pub fn bees(pen: &mut Pen, n: &NestLook) {
             [0.03, 0.015],
             flick,
             Shape::Leaf,
-            Mat::Cello,
+            Mat::Sleek,
             600 + i,
-            [0.9, 0.95, 1.0, 0.5],
-            [1.0, 1.0, 1.0, 1.0],
+            [0.86, 0.88, 0.86, 1.0],
+            [0.0; 4],
         );
     }
 }
@@ -152,7 +155,7 @@ pub fn smoke(pen: &mut Pen, n: &NestLook) {
                 b,
                 [b[0] + 0.28 * a.sin(), b[1] - 0.25 * a.cos().abs() + 0.1],
                 0.014,
-                Mat::Wire,
+                Mat::Coil,
                 700 + i,
                 [0.3, 0.24, 0.16, 1.0],
             );
@@ -164,14 +167,14 @@ pub fn smoke(pen: &mut Pen, n: &NestLook) {
                 [0.12, 0.045],
                 a,
                 Shape::Leaf,
-                Mat::Tin,
+                Mat::Sleek,
                 710 + i,
                 [0.3, 0.42, 0.18, 1.0],
                 [0.5, 0.3, 0.15, 0.8],
             );
         }
         // the fire: orange cellophane, crumpled a new way each frame
-        let frame = (n.t * 12.0) as u32;
+        let frame = (n.clock * 12.0) as u32;
         for i in 0..3 {
             let j = mix(frame.wrapping_add(i * 977)) as f64 / u32::MAX as f64;
             pen.put(
@@ -179,7 +182,7 @@ pub fn smoke(pen: &mut Pen, n: &NestLook) {
                 [0.15 + 0.06 * j, 0.06],
                 std::f64::consts::FRAC_PI_2 + (j - 0.5) * 0.5,
                 Shape::Leaf,
-                Mat::Cello,
+                Mat::Flame,
                 720 + i,
                 [0.98, 0.42, 0.08, 0.85],
                 [1.0, 0.86, 0.3, 1.0],
@@ -193,10 +196,10 @@ pub fn smoke(pen: &mut Pen, n: &NestLook) {
     // tufts pulled out one after another, each carried up and widening
     let born = 0.22;
     let life = 2.6;
-    let first = ((n.t - life) / born).floor() as i64;
-    let last = (n.t / born).floor() as i64;
+    let first = ((n.clock - life) / born).floor() as i64;
+    let last = (n.clock / born).floor() as i64;
     for k in first..=last {
-        let age = n.t - k as f64 * born;
+        let age = n.clock - k as f64 * born;
         if !(0.0..life).contains(&age) {
             continue;
         }
@@ -207,16 +210,20 @@ pub fn smoke(pen: &mut Pen, n: &NestLook) {
             src[0] + 0.25 * (r - 0.5) + 0.6 * u * (r - 0.3) + 0.15 * (age * 2.0 + r * 6.0).sin(),
             src[1] + 0.25 + 1.6 * u + 0.4 * u * u,
         ];
-        let w = 0.2 + 0.6 * u;
-        let a = (0.35 + level).min(1.0) as f32 * (1.0 - u * u) as f32 * 0.95;
+        // a lump swells as it rises, then is pinched smaller frame by frame until it is gone
+        let grow = (u / 0.6).min(1.0);
+        let shrink = ((1.0 - u) / 0.4).min(1.0);
+        let w = (0.14 + 0.5 * grow) * shrink.sqrt() * (0.6 + 0.4 * level.min(1.0));
+        let grey = 0.74 + 0.12 * r as f32;
+        let a = 1.0f32;
         pen.put(
             p,
             [w, w * 0.75],
             r * 3.0,
             Shape::Tuft,
-            Mat::Cotton,
+            Mat::Puff,
             800 + (k.rem_euclid(97)) as u32,
-            [0.86, 0.85, 0.82, a],
+            [grey, grey * 0.98, grey * 0.95, a],
             [0.0; 4],
         );
     }
@@ -227,25 +234,25 @@ pub fn comb(pen: &mut Pen, n: &NestLook) {
     let Some(age) = n.open else {
         return;
     };
-    // the wax, left for the bird on a stub of branch
+    // the wax, left for the bird on a stub of branch: a big slab of comb, its cells catching the lamps
     let w = n.wax;
+    pen.rod(
+        [w[0] - 0.95, w[1] - 0.24],
+        [w[0] + 0.3, w[1] - 0.16],
+        0.06,
+        Mat::Combed,
+        911,
+        [0.36, 0.25, 0.18, 1.0],
+    );
     pen.put(
-        w,
-        [0.17, 0.09],
-        -0.08,
+        [w[0], w[1] - 0.02],
+        [0.3, 0.13],
+        -0.05,
         Shape::Box,
-        Mat::Sponge,
+        Mat::Cells,
         910,
         WAX,
         [0.9, 0.64, 0.2, (0.04 * pen.v.s) as f32],
-    );
-    pen.rod(
-        [w[0] - 0.95, w[1] - 0.2],
-        [w[0] + 0.25, w[1] - 0.1],
-        0.035,
-        Mat::Wire,
-        911,
-        [0.22, 0.2, 0.18, 1.0],
     );
     drips(pen, [w[0] + 0.05, w[1] - 0.09], age, 2);
 }
@@ -261,7 +268,7 @@ pub fn drips(pen: &mut Pen, from: [f64; 2], age: f64, n: u32) {
             [0.022, 0.032 + 0.02 * ph],
             0.0,
             Shape::Ellipse,
-            Mat::Honey,
+            Mat::Gloss,
             920 + i,
             HONEY,
             [0.0; 4],
@@ -276,7 +283,7 @@ pub fn chips(pen: &mut Pen, n: &NestLook) {
         return;
     }
     for i in 0..7 {
-        let s = mix((i as u32 * 7919).wrapping_add((n.chop_t * 10.0) as u32));
+        let s = mix((i * 7919u32).wrapping_add((n.chop_t * 10.0) as u32));
         let r0 = (s & 0xffff) as f64 / 65535.0;
         let r1 = ((s >> 16) & 0xffff) as f64 / 65535.0;
         let vx = -1.4 + 2.8 * r0;
@@ -287,7 +294,7 @@ pub fn chips(pen: &mut Pen, n: &NestLook) {
             [0.05, 0.03],
             age * 9.0 * (r0 - 0.5),
             Shape::Shard,
-            Mat::Wood,
+            Mat::Kneaded,
             1000 + i,
             CORK,
             [0.0; 4],

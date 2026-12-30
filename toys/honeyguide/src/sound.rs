@@ -5,14 +5,16 @@
 //! and sinking under the smoke; the axe in green wood; the bundle's crackle; the cicadas of the miombo by
 //! day and the crickets at dusk.
 //!
-//! Over them, the turns of the hunt are played on an mbira as Zimbabwe and Mozambique play it, with bottle
-//! caps on its soundboard buzzing against it, in its calabash: a figure as the bird comes, another as the
-//! nest is found, the longest as the comb comes out; a run up as a friend comes, down as one goes.
+//! Over them, the turns of the hunt are played as a 1980s television studio scored its clay series: on
+//! six-operator FM (`toy_kit::voice::fm`, the DX7's manner, 1983), a struck patch like a marimba, through
+//! the short room of a small studio: a figure as the bird comes, another as the nest is found, the longest
+//! as the comb comes out; a run up as a friend comes, down as one goes.
 //!
 //! All the room the audio thread needs is made in `Sound::synth`, before it runs; it never waits on a lock.
 
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
+use toy_kit::voice::fm::{self, Env, Fm, OpPatch, Patch, ALG5};
 use toy_kit::voice::{fall, pan, put, rest, settled, soft, Ear, Noise, OnePole, Svf};
 use toy_kit::Synth;
 
@@ -20,11 +22,11 @@ use toy_kit::Synth;
 pub enum Hit {
     /// a hunter's call: their voice's pitch (Hz), where (-1..1)
     Call { hz: f32, pan: f32 },
-    /// a burst of the bird's chatter
-    Chat { pan: f32, notes: u8 },
+    /// a burst of the bird's chatter; a friend's bird chatters a little lower, so it is known as theirs
+    Chat { pan: f32, notes: u8, low: bool },
     /// the axe going in
     Chop { pan: f32 },
-    /// an mbira figure: up to eight notes (scale steps; negative ends it), the gap between (s)
+    /// a figure: up to eight notes (scale steps; negative ends it), the gap between (s)
     Figure { steps: [i8; 8], gap: f32, vel: f32 },
 }
 
@@ -67,11 +69,44 @@ impl Sound {
     }
 }
 
-/// The mbira's notes: a heptatonic scale from G (Hz), as its keys run.
+/// The figures' notes: G major from G3 (Hz).
 const SCALE: [f32; 15] = [
-    98.0, 110.0, 123.5, 130.8, 146.8, 164.8, 185.0, 196.0, 220.0, 246.9, 261.6, 293.7, 329.6,
-    370.0, 392.0,
+    196.0, 220.0, 246.9, 261.6, 293.7, 329.6, 370.0, 392.0, 440.0, 493.9, 523.3, 587.3, 659.3,
+    740.0, 784.0,
 ];
+
+fn op(ratio: f32, level: f32, env: Env) -> OpPatch {
+    OpPatch {
+        ratio,
+        fixed: false,
+        level,
+        env,
+    }
+}
+
+/// A struck bar: algorithm 5's pairs, 2 → 1 at unison for the wood's knock and 4 → 3 at 1 : 4 for the
+/// bar's high ring, both gone in a second; 6 → 5 a faint mallet click high up.
+fn bar() -> Patch {
+    let ring = Env::new([1.0, 0.0, 0.0, 0.0], [0.002, 0.55, 0.1, 0.15]);
+    let knock = Env::new([1.0, 0.0, 0.0, 0.0], [0.001, 0.06, 0.1, 0.05]);
+    let high = Env::new([1.0, 0.0, 0.0, 0.0], [0.001, 0.18, 0.1, 0.05]);
+    let click = Env::new([1.0, 0.0, 0.0, 0.0], [0.0005, 0.012, 0.1, 0.01]);
+    Patch {
+        algorithm: ALG5,
+        ops: [
+            op(1.0, 0.9, ring),
+            op(1.0, 1.1, knock),
+            op(4.0, 0.25, high),
+            op(1.0, 0.9, knock),
+            op(9.8, 0.06, click),
+            op(3.1, 2.0, click),
+        ],
+        feedback: 0.3,
+    }
+}
+
+/// How long a struck note is held before it is let go (its ring has fallen silent by then).
+const RING: f32 = 0.9;
 
 #[derive(Clone, Copy, Default)]
 struct Call {
@@ -132,6 +167,7 @@ struct Chat {
     on: bool,
     t: f32,
     notes: u8,
+    low: bool,
     pan: f32,
     ph: f32,
     bp: Svf,
@@ -150,7 +186,8 @@ impl Chat {
         }
         let u = t - k as f32 * per;
         let env = (u / 0.004).min(1.0) * fall(u, 0.016);
-        let hz = 3300.0 - 9000.0 * u + 120.0 * (k % 2) as f32;
+        let top = if self.low { 2700.0 } else { 3300.0 };
+        let hz = top - 9000.0 * u + 120.0 * (k % 2) as f32;
         self.ph = (self.ph + hz / sr).fract();
         let tone = (TAU * self.ph).sin() + 0.35 * (2.0 * TAU * self.ph).sin();
         let scrape = self.bp.tick(noise.white(), 4200.0, 2.0, sr).band;
@@ -182,38 +219,7 @@ impl Chop {
     }
 }
 
-/// One struck key of the mbira: its fundamental and the bar's inharmonic overtone, and what it sets the
-/// bottle caps buzzing with.
-#[derive(Clone, Copy, Default)]
-struct Key {
-    on: bool,
-    t: f32,
-    hz: f32,
-    vel: f32,
-    ph: [f32; 3],
-}
-
-impl Key {
-    fn tick(&mut self, sr: f32) -> (f32, f32) {
-        let t = self.t;
-        self.t += 1.0 / sr;
-        if t > 3.0 {
-            self.on = false;
-            return (0.0, 0.0);
-        }
-        let parts = [(1.0, 1.0, 1.4), (2.0, 0.12, 0.5), (5.9, 0.22, 0.07)];
-        let mut s = 0.0;
-        for (i, (m, a, d)) in parts.iter().enumerate() {
-            self.ph[i] = (self.ph[i] + self.hz * m / sr).fract();
-            s += a * (TAU * self.ph[i]).sin() * fall(t, *d);
-        }
-        let attack = (t / 0.002).min(1.0);
-        let e = fall(t, 1.4) * self.vel;
-        (s * attack * self.vel, e)
-    }
-}
-
-/// A short room: a calabash's ring and a little air.
+/// A short room: a small studio's walls and a little air.
 struct Room {
     buf: Vec<f32>,
     taps: [usize; 3],
@@ -270,13 +276,13 @@ struct Woods {
     calls: [Call; 4],
     chats: [Chat; 2],
     chops: [Chop; 3],
-    keys: [Key; 12],
+    fm: Fm,
+    /// struck notes not yet let go: each one's handle and how long it has left
+    held: [Option<(fm::Key, f32)>; fm::VOICES],
     due: [Due; 4],
     bees: [f32; 5],
     bee_lp: OnePole,
     bee_level: f32,
-    buzz: Svf,
-    gourd: Svf,
     cicada: Svf,
     cicada_t: f32,
     crickets: f32,
@@ -296,13 +302,12 @@ impl Woods {
             calls: [Call::default(); 4],
             chats: [Chat::default(); 2],
             chops: [Chop::default(); 3],
-            keys: [Key::default(); 12],
+            fm: Fm::new(vec![bar()]),
+            held: [None; fm::VOICES],
             due: [Due::default(); 4],
             bees: [0.0; 5],
             bee_lp: OnePole::default(),
             bee_level: 0.0,
-            buzz: Svf::default(),
-            gourd: Svf::default(),
             cicada: Svf::default(),
             cicada_t: 0.0,
             crickets: 0.0,
@@ -336,11 +341,12 @@ impl Woods {
                     };
                 }
             }
-            Hit::Chat { pan, notes } => {
+            Hit::Chat { pan, notes, low } => {
                 if let Some(v) = free(&mut self.chats, |v| v.on, |v| v.t) {
                     *v = Chat {
                         on: true,
                         notes: notes.clamp(1, 12),
+                        low,
                         pan,
                         ..Chat::default()
                     };
@@ -372,14 +378,26 @@ impl Woods {
 
     fn strike(&mut self, step: i8, vel: f32) {
         let hz = SCALE[(step.max(0) as usize).min(SCALE.len() - 1)];
-        if let Some(k) = free(&mut self.keys, |k| k.on, |k| k.t) {
-            *k = Key {
-                on: true,
-                hz,
-                vel,
-                ..Key::default()
-            };
-        }
+        let key = self.fm.note(0, hz, vel, 0.0);
+        let slot = self
+            .held
+            .iter()
+            .position(|h| h.is_none())
+            .unwrap_or_else(|| {
+                // all taken: let the oldest go now
+                let i = (0..self.held.len())
+                    .min_by(|a, b| {
+                        let ta = self.held[*a].map_or(0.0, |h| h.1);
+                        let tb = self.held[*b].map_or(0.0, |h| h.1);
+                        ta.total_cmp(&tb)
+                    })
+                    .unwrap_or(0);
+                if let Some((k, _)) = self.held[i] {
+                    self.fm.release(k);
+                }
+                i
+            });
+        self.held[slot] = Some((key, RING));
     }
 
     /// The figures' notes as they fall due.
@@ -404,27 +422,19 @@ impl Woods {
         }
     }
 
-    fn mbira(&mut self) -> f32 {
-        let sr = self.sr;
-        let mut s = 0.0;
-        let mut drive = 0.0;
-        for k in &mut self.keys {
-            if k.on {
-                let (x, e) = k.tick(sr);
-                s += x;
-                drive += e;
+    /// The struck notes: each let go once its ring has died.
+    fn bars(&mut self, dt: f32) -> f32 {
+        for h in self.held.iter_mut() {
+            if let Some((k, left)) = h {
+                *left -= dt;
+                if *left <= 0.0 {
+                    self.fm.release(*k);
+                    *h = None;
+                }
             }
         }
-        // the bottle caps: loose metal against the board, rattling whenever the keys ring hard enough
-        let n = self.noise.white();
-        let rattle = if s.abs() > 0.12 * drive.max(1e-3) {
-            n
-        } else {
-            0.0
-        };
-        let buzz = self.buzz.tick(rattle * drive, 3600.0, 1.2, sr).band;
-        let body = self.gourd.tick(s, 240.0, 1.5, sr).band;
-        s * 0.7 + body * 0.35 + buzz * 0.35
+        let (l, r) = self.fm.tick(self.sr);
+        0.5 * (l + r)
     }
 
     /// The miombo by day: cicadas in long pulsing bursts; at dusk crickets; the bees at the nest.
@@ -538,12 +548,12 @@ impl Synth for Woods {
                     r += s * b;
                 }
             }
-            let m = self.mbira() * 0.4;
+            let m = self.bars(dt) * 0.5;
             let (wl, wr) = self.woods();
             let dry_l = l + m + wl;
             let dry_r = r + m + wr;
             let wet = self.room.tick(0.5 * (l + r) + m);
-            let g = 0.62;
+            let g = 2.6;
             put(
                 frame,
                 soft(g * (dry_l + 0.25 * wet)),

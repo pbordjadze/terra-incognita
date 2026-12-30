@@ -1,10 +1,11 @@
-// The set: each piece of scrap on the animation table, lit by the stand's lamp. A piece is an outline (a
-// distance field in pixels, `shape`) cut from some stuff (`stuff`): painted tin with its cut edge bare and
-// rust coming through; printed can with its bands and lettering; inner tube; wire; hessian with its weave
-// and fraying; a printed rag; cotton wool; cellophane over the fire's lamp; sponge; resin honey; cork and
-// wood; a bottle cap's crimped metal; and a shadow, which falls first on whatever is behind.
-// Every piece has thickness: its rim turns down to the table, so the lamp catches one side of it and leaves
-// the other in shade.
+// The set: every piece of plasticine on it, lit by the studio's lamps. A piece is an outline (a distance
+// field in pixels, `shape`) modelled in clay and worked (`stuff`): pressed by hand, its fingerprints and
+// the thumb's smears left in it; smoothed; two colours kneaded and not quite mixed; rolled into a sausage
+// or a strand; scored with a comb; a ground with dots of another clay pressed in; lumps pinched off for
+// smoke; flames kneaded from orange and yellow; a comb's cells pressed with a hexagonal pencil; honey
+// glossed wet; long loop-tool grooves; a disc pressed flat; and a shadow, which falls first on whatever is
+// behind. Clay is thick: every piece swells up from its edge like a pressed lump, so the lamp catches one
+// side and leaves the other in shade, and its surface is matt with a waxy sheen.
 
 struct L { size: vec2<f32>, dir: vec2<f32>, key: vec4<f32>, fill: vec4<f32>, p: vec4<f32> };
 @group(0) @binding(0) var<uniform> l: L;
@@ -80,8 +81,9 @@ fn shape(q: vec2<f32>, h: vec2<f32>, kind: u32, seed: f32, r: f32) -> f32 {
     let k1 = max(length(q / (h * h)), 1e-4);
     var d = k0 * (k0 - 1.0) / k1;
     if (kind == 7u) {
-      let a = atan2(q.y, q.x);
-      d = d + m * 0.22 * (vnoise(vec2<f32>(a * 2.2 + seed, seed * 0.37)) - 0.5) * 2.0;
+      // lumpy all round: noise on the direction, so the outline closes on itself without a seam
+      let dir = q / max(length(q), 1e-3);
+      d = d + m * 0.22 * (vnoise(dir * 1.6 + vec2<f32>(seed, seed * 0.37)) - 0.5) * 2.0;
     }
     return d;
   }
@@ -120,133 +122,146 @@ fn shape(q: vec2<f32>, h: vec2<f32>, kind: u32, seed: f32, r: f32) -> f32 {
   return sd_tri(q, vec2<f32>(h.x, 0.0), vec2<f32>(-h.x, h.y), vec2<f32>(-h.x, -h.y));
 }
 
-struct Out { rgb: vec3<f32>, a: f32, spec: f32, glow: f32, tilt: vec2<f32> };
+struct Out { rgb: vec3<f32>, a: f32, spec: f32, glow: f32, tilt: vec2<f32>, round: f32 };
 
-fn hessian(q: vec2<f32>, ppp: f32) -> f32 {
-  let per = 3.0 * ppp;
-  let g = q / per;
+// A fingerprint pressed into the clay: a patch of fine concentric ridges, an oval whorl, where a finger
+// pushed. Returns the ridges' slope (a tilt for the normal) and how strongly the patch shows.
+fn prints(q: vec2<f32>, seed: f32, ppp: f32, amount: f32) -> vec2<f32> {
+  let cell = 26.0 * ppp;
+  let g = (q + vec2<f32>(seed * 13.0, seed * 7.0)) / cell;
   let c = floor(g);
-  let fx = fract(g.x) - 0.5;
-  let fy = fract(g.y) - 0.5;
-  let over = abs((c.x + c.y) % 2.0);
-  let tw = 0.75 + 0.5 * vnoise(vec2<f32>(c.x * 0.9, g.y * 0.07));
-  let tf = 0.75 + 0.5 * vnoise(vec2<f32>(g.x * 0.07, c.y * 0.9 + 31.0));
-  let warp = sqrt(max(1.0 - 4.0 * fx * fx / (tw * tw), 0.0));
-  let weft = sqrt(max(1.0 - 4.0 * fy * fy / (tf * tf), 0.0));
-  let v = max(mix(weft, warp, over), mix(warp, weft, over) * 0.55);
-  return (0.62 + 0.38 * v) * (0.9 + 0.2 * vnoise(c * vec2<f32>(0.23, 0.31)));
+  var tilt = vec2<f32>(0.0);
+  for (var dy = -1; dy <= 1; dy = dy + 1) {
+    for (var dx = -1; dx <= 1; dx = dx + 1) {
+      let cc = c + vec2<f32>(f32(dx), f32(dy));
+      let h = hash(cc + seed * 0.13);
+      if (h > 0.55) { continue; }
+      let o = vec2<f32>(hash(cc * 1.7 + 3.1), hash(cc * 2.3 + 9.7));
+      let centre = (cc + o) * cell;
+      let a = hash(cc + 5.5) * 3.14159;
+      let d = q + vec2<f32>(seed * 13.0, seed * 7.0) - centre;
+      let r2 = vec2<f32>(cos(a) * d.x + sin(a) * d.y, -sin(a) * d.x + cos(a) * d.y) / vec2<f32>(1.0, 0.72);
+      let r = length(r2);
+      let size = (0.45 + 0.35 * h) * cell;
+      let fade = smoothstep(size, size * 0.55, r);
+      // ridges about half a millimetre apart, as a fingertip's are
+      let per = 1.15 * ppp;
+      let w = sin(r / per * 6.2832 + 2.0 * vnoise(r2 / (3.0 * ppp)));
+      tilt = tilt + normalize(r2 + vec2<f32>(1e-4)) * w * fade * 0.07;
+    }
+  }
+  return tilt * amount;
 }
 
-fn print(q: vec2<f32>, h: vec2<f32>, seed: f32, ppp: f32) -> f32 {
-  // a capulana's motif: rings with a dot, in rows, half a step apart
-  let per = 13.0 * ppp;
-  let row = floor(q.y / per);
-  let g = vec2<f32>(q.x / per + 0.5 * (row % 2.0) + seed * 0.13, q.y / per);
-  let f = fract(g) - 0.5;
-  let r = length(f);
-  let ring = smoothstep(0.06, 0.03, abs(r - 0.32));
-  let pip = smoothstep(0.12, 0.09, r);
-  let hem = smoothstep(2.5 * ppp, 1.0 * ppp, h.y - abs(q.y)) * 0.0 + step(h.y - 3.0 * ppp, abs(q.y));
-  return clamp(ring + pip + hem, 0.0, 1.0);
+// The thumb's smears: long soft dents where clay was pushed one way, and the tool's fine scrapes.
+fn smears(q: vec2<f32>, seed: f32, ppp: f32) -> vec2<f32> {
+  let p = q + vec2<f32>(seed * 19.0, seed * 3.0);
+  let e = 4.0 * ppp;
+  let s = 22.0 * ppp;
+  let n0 = fbm(p / s);
+  let nx = fbm((p + vec2<f32>(e, 0.0)) / s);
+  let ny = fbm((p + vec2<f32>(0.0, e)) / s);
+  return vec2<f32>(nx - n0, ny - n0) * 1.4;
 }
 
 fn stuff(mat: u32, q: vec2<f32>, h: vec2<f32>, d: f32, seed: f32, col: vec4<f32>, col2: vec4<f32>, ppp: f32) -> Out {
   var o: Out;
-  o.rgb = col.rgb; o.a = col.a; o.spec = 0.05; o.glow = 0.0; o.tilt = vec2<f32>(0.0);
+  o.rgb = col.rgb; o.a = col.a; o.spec = 0.1; o.glow = 0.0; o.tilt = vec2<f32>(0.0); o.round = 0.5;
   let inside = -d;
   let sp = q + vec2<f32>(seed * 17.0, seed * 5.0);
-  if (mat == 0u) {
-    let brush = vnoise(vec2<f32>(sp.x * 0.04 / ppp, sp.y * 0.6 / ppp));
-    o.rgb = col.rgb * (0.9 + 0.14 * brush);
-  } else if (mat == 1u || mat == 2u) {
-    // dents in the sheet
-    let e = 9.0 * ppp;
-    let dent = 34.0 * ppp;
-    let n0 = fbm(sp / dent);
-    o.tilt = vec2<f32>(fbm((sp + vec2<f32>(e, 0.0)) / dent) - n0, fbm((sp + vec2<f32>(0.0, e)) / dent) - n0) * 1.1;
-    var base = col.rgb;
-    if (mat == 2u) {
-      let b = fract(q.y / max(h.y * 0.9, 2.0) + seed * 0.071);
-      let lettering = step(0.62, hash(floor(vec2<f32>(q.x / (3.0 * ppp), q.y / (4.0 * ppp)))));
-      if (b < 0.4) { base = col2.rgb; if (b > 0.12 && b < 0.3) { base = mix(base, vec3<f32>(0.93, 0.9, 0.82), lettering); } }
-      else if (b < 0.5) { base = vec3<f32>(0.9, 0.88, 0.8); }
-      o.spec = 0.55;
-    } else {
-      o.spec = 0.3;
-      // rust where the paint has gone
-      let rust = smoothstep(0.72, 0.84, fbm(sp / (11.0 * ppp))) * smoothstep(6.0 * ppp, 0.0, inside) + 0.5 * smoothstep(0.8, 0.9, fbm(sp / (7.0 * ppp)));
-      base = mix(base, col2.rgb * (0.7 + 0.5 * hash(floor(sp / ppp))), rust * col2.a);
-      // scratches through the paint
-      let sc = smoothstep(0.985, 1.0, vnoise(vec2<f32>(sp.x * 0.5 / ppp, sp.y * 0.02 / ppp)));
-      base = mix(base, vec3<f32>(0.72, 0.72, 0.7), sc * 0.6);
-    }
-    // the shears' cut: bare metal along the edge
-    let edge = smoothstep(1.6 * ppp, 0.5 * ppp, inside);
-    o.rgb = mix(base, vec3<f32>(0.8, 0.8, 0.78), edge * 0.85);
-  } else if (mat == 3u) {
-    let scuff = vnoise(vec2<f32>(sp.x * 0.03 / ppp, sp.y * 0.4 / ppp));
-    let talc = step(0.93, hash(floor(sp / (1.5 * ppp))));
-    o.rgb = col.rgb * (0.85 + 0.3 * scuff) + vec3<f32>(0.08) * talc;
-    o.spec = 0.16;
-  } else if (mat == 4u) {
-    o.spec = 0.7;
+  let m = min(h.x, h.y);
+  // every clay is a little uneven in colour: kneaded, handled, a fleck of another colour picked up
+  let mottle = fbm(sp / (9.0 * ppp));
+  var base = col.rgb * (0.94 + 0.1 * mottle);
+  let fleck = step(0.985, hash(floor(sp / (1.6 * ppp))));
+  base = mix(base, base * 0.7, fleck * 0.5);
+  var prints_amt = 1.0;
+  var smear_amt = 1.0;
+  if (mat == 1u) {
+    prints_amt = 0.3; smear_amt = 0.45; o.spec = 0.2;
+  } else if (mat == 2u) {
+    // two colours kneaded together: streaks drawn out the way it was rolled
+    let st = vnoise(vec2<f32>(sp.x / (26.0 * ppp) + 2.0 * fbm(sp / (30.0 * ppp)), sp.y / (5.0 * ppp)));
+    base = mix(base, col2.rgb, smoothstep(0.55, 0.7, st) * col2.a);
+  } else if (mat == 3u || mat == 4u) {
+    // rolled: the palms leave it round across, with a pinch or two and its length's faint twist
+    o.round = 1.0;
+    let pinch = vnoise(vec2<f32>(sp.x / (14.0 * ppp), seed));
+    o.tilt = vec2<f32>((pinch - 0.5) * 0.6, 0.0);
+    prints_amt = select(0.6, 0.25, mat == 4u);
+    smear_amt = 0.4;
   } else if (mat == 5u) {
-    let wv = hessian(q + vec2<f32>(seed * 3.0, 0.0), ppp);
-    o.rgb = col.rgb * wv;
-    // the cut edge frays: threads loose, gaps between
-    let fray = smoothstep(3.0 * ppp, 0.0, inside);
-    let keep = step(0.45, hash(floor((q + seed) / (1.7 * ppp))));
-    o.a = col.a * mix(1.0, keep, fray) * (0.82 + 0.18 * wv);
-    o.spec = 0.02;
+    // scored with a comb: parallel grooves along the piece, wavering where the hand did
+    let wav = 3.0 * ppp * vnoise(vec2<f32>(sp.x / (40.0 * ppp), seed));
+    let g = (q.y + wav) / (2.6 * ppp);
+    let groove = sin(g * 6.2832);
+    o.tilt = vec2<f32>(0.0, groove * 0.35);
+    base = base * (0.9 + 0.1 * groove);
+    prints_amt = 0.35;
   } else if (mat == 6u) {
-    let pr = print(q, h, seed, ppp);
-    o.rgb = mix(col.rgb, col2.rgb, pr) * (0.9 + 0.12 * hessian(q, ppp * 0.6));
-    o.tilt = vec2<f32>(0.25 * sin(q.x / (9.0 * ppp) + seed), 0.0);
-    o.spec = 0.03;
+    // a printed cloth in clay: rings and dots of the second colour pressed into the ground, in rows
+    let per = 13.0 * ppp;
+    let row = floor(q.y / per);
+    let g = vec2<f32>(q.x / per + 0.5 * (row % 2.0) + seed * 0.13, q.y / per);
+    let f = fract(g) - 0.5;
+    let wob = 0.04 * (hash(floor(g)) - 0.5);
+    let r = length(f);
+    let ring = smoothstep(0.07, 0.035, abs(r - 0.3 - wob));
+    let pip = smoothstep(0.12, 0.08, r);
+    let k = clamp(ring + pip, 0.0, 1.0);
+    base = mix(base, col2.rgb * (0.95 + 0.1 * mottle), k);
+    // pressed in: each inlay's edge a little sunk
+    o.tilt = normalize(f + vec2<f32>(1e-4)) * (ring - pip) * 0.15;
   } else if (mat == 7u) {
-    let fib = fbm(sp / (5.0 * ppp));
-    let streak = vnoise(vec2<f32>(sp.x / (1.2 * ppp), sp.y / (9.0 * ppp)));
-    let fuzz = 0.35 * min(h.x, h.y);
-    o.a = col.a * smoothstep(fuzz, -fuzz * 0.4, d) * (0.45 + 0.55 * fib) * (0.85 + 0.15 * streak);
-    o.rgb = col.rgb * (0.78 + 0.3 * fib);
-    o.spec = 0.0;
-    o.glow = 0.25;
+    // a lump pinched off: its rim torn, its face pressed by a thumb
+    o.round = 0.8;
+    prints_amt = 0.35;
   } else if (mat == 8u) {
-    let core = smoothstep(0.0, 0.7 * min(h.x, h.y), inside);
-    let crinkle = abs(vnoise(sp / (4.0 * ppp)) - 0.5) * 2.0;
-    o.rgb = mix(col.rgb, col2.rgb, core) + vec3<f32>(0.35) * smoothstep(0.85, 1.0, 1.0 - crinkle);
-    o.a = col.a * (0.6 + 0.3 * crinkle);
-    o.glow = 1.0;
-    o.spec = 0.0;
+    // a flame: orange and yellow kneaded, yellow at its heart
+    let core = smoothstep(0.0, 0.7 * m, inside);
+    base = mix(col.rgb, col2.rgb, core);
+    let st = vnoise(vec2<f32>(sp.x / (18.0 * ppp), sp.y / (4.0 * ppp)));
+    base = mix(base, col2.rgb, smoothstep(0.6, 0.75, st) * 0.6);
+    o.glow = 0.45;
+    o.round = 0.7;
+    prints_amt = 0.5;
   } else if (mat == 9u) {
-    // the comb: sponge cut and its cells pressed in, filled with honey
+    // the comb: a slab whose cells were pressed in one by one with a hexagonal pencil's end
     let s = 5.0 * ppp;
     let g = vec2<f32>(q.x / (s * 1.732), q.y / s);
     let row = floor(g.y);
     let gx = g.x + 0.5 * (row % 2.0);
     let f = vec2<f32>(fract(gx) - 0.5, fract(g.y) - 0.5);
-    let wall = smoothstep(0.32, 0.42, max(abs(f.x) * 1.1, abs(f.y)));
-    let pore = step(0.8, hash(floor(sp / (1.2 * ppp))));
-    o.rgb = mix(col2.rgb, col.rgb, wall) * (1.0 - 0.25 * pore);
+    let hx = max(abs(f.x) * 1.1, abs(f.y));
+    let wall = smoothstep(0.3, 0.42, hx);
+    base = mix(col2.rgb, col.rgb, wall) * (0.92 + 0.12 * mottle);
+    o.tilt = normalize(f + vec2<f32>(1e-4)) * smoothstep(0.22, 0.42, hx) * 0.5;
     o.spec = 0.35 * (1.0 - wall);
-    o.glow = 0.15;
+    prints_amt = 0.4;
   } else if (mat == 10u) {
-    o.rgb = col.rgb * (0.8 + 0.4 * smoothstep(0.0, min(h.x, h.y), inside));
-    o.spec = 1.0;
-    o.glow = 0.35;
+    // honey: clay glossed with glycerine, shining wet
+    base = col.rgb * (0.8 + 0.4 * smoothstep(0.0, m, inside));
+    o.spec = 1.4;
+    o.round = 1.0;
+    prints_amt = 0.0;
+    smear_amt = 0.2;
   } else if (mat == 11u) {
-    let grain = fract(q.y / (2.2 * ppp) + 1.5 * vnoise(sp / (14.0 * ppp)));
-    o.rgb = col.rgb * (0.82 + 0.22 * smoothstep(0.1, 0.5, grain));
-    o.spec = 0.06;
+    // long shallow grooves drawn with a loop tool along the piece
+    let g = (q.y + 2.0 * ppp * vnoise(vec2<f32>(sp.x / (30.0 * ppp), 3.0))) / (4.2 * ppp);
+    let groove = smoothstep(0.75, 1.0, abs(sin(g * 3.1416)));
+    o.tilt = vec2<f32>(0.0, cos(g * 3.1416) * groove * 0.3);
+    base = base * (0.95 - 0.08 * groove);
+    prints_amt = 0.6;
   } else if (mat == 13u) {
-    let r = length(q) / max(h.x, 1.0);
+    // a disc pressed flat by the thumb, its strokes radiating from the middle
     let a = atan2(q.y, q.x);
-    let crimp = smoothstep(0.78, 0.9, r);
-    o.tilt = vec2<f32>(cos(a), sin(a)) * crimp * (0.6 + 0.6 * cos(a * 21.0));
-    let face = smoothstep(0.58, 0.54, r);
-    o.rgb = mix(col.rgb, col2.rgb, face * col2.a);
-    o.spec = 0.8;
+    let stroke = vnoise(vec2<f32>(a * 9.0 + seed, length(q) / (30.0 * ppp)));
+    o.tilt = vec2<f32>(-sin(a), cos(a)) * (stroke - 0.5) * 0.5;
+    base = mix(base, col2.rgb, smoothstep(0.45, 0.95, length(q) / max(h.x, 1.0)) * col2.a);
+    prints_amt = 0.5;
   }
+  o.tilt = o.tilt + prints(q, seed, ppp, prints_amt) + smears(q, seed, ppp) * 0.25 * smear_amt;
+  o.rgb = base;
   return o;
 }
 
@@ -254,47 +269,55 @@ fn stuff(mat: u32, q: vec2<f32>, h: vec2<f32>, d: f32, seed: f32, col: vec4<f32>
   let ppp = max(l.p.y, 1.0);
   let kind = u32(i.misc.y + 0.5);
   let mat = u32(i.misc.z + 0.5);
-  let seed = i.misc.w - 4096.0 * floor(i.misc.w / 4096.0);
+  // the piece's own number, folded small (a large one would lose the noise's precision)
+  let seed = fract((i.misc.w - 4096.0 * floor(i.misc.w / 4096.0)) * 0.01234) * 61.0;
   let blur = floor(i.misc.w / 4096.0) * 0.25;
   let r = i.col2.w;
-  let d = shape(i.q, i.h, kind, seed, r);
+  let d0 = shape(i.q, i.h, kind, seed, r);
+  // no edge of hand-pressed clay is true: it wavers a little along its length
+  let wob = min(min(i.h.x, i.h.y) * 0.08, 2.5 * ppp) * (vnoise(i.q / (7.0 * ppp) + seed) - 0.5) * 2.0;
+  let d = d0 + select(wob, 0.0, mat == 12u);
   if (mat == 12u) {
     let soft = max(r, 1.0) + blur;
     let a = i.col.a * smoothstep(soft, -soft, d);
     return vec4<f32>(0.0, 0.0, 0.0, a);
   }
   var o = stuff(mat, i.q, i.h, d, seed, i.col, i.col2, ppp);
-  let edge = 0.55 * ppp + blur;
-  var cover = smoothstep(edge, -edge, d);
-  // out of focus, a piece's own detail goes soft with its edge
+  let edge = 0.6 * ppp + blur;
+  let cover = smoothstep(edge, -edge, d);
+  // out of focus, a piece's own marks go soft with its edge
   let defocus = clamp(blur / (5.0 * ppp), 0.0, 0.85);
-  if (mat != 8u && mat != 7u) { o.rgb = mix(o.rgb, i.col.rgb * 0.95, defocus); }
-  if (mat == 7u) { cover = 1.0; }
+  o.rgb = mix(o.rgb, i.col.rgb * 0.97, defocus * 0.8);
   let a = o.a * cover;
   if (a < 0.002) { discard; }
-  // the rim turning down to the table: a bevel as wide as the stuff is thick
-  var bw = 1.4 * ppp;
-  if (mat == 3u) { bw = 0.8 * min(i.h.x, i.h.y); }
-  if (mat == 4u) { bw = i.h.y; }
-  if (mat == 7u || mat == 10u || mat == 11u) { bw = 0.6 * min(i.h.x, i.h.y); }
-  if (mat == 5u || mat == 6u) { bw = 2.4 * ppp; }
+  // the clay swells up from its edge: a lump's rounded rise, as wide as the piece is thick
+  let m = min(i.h.x, i.h.y);
+  // (a big lump is flat on top: its rise is no wider than a thumb can push)
+  let bw = clamp(mix(0.35, 1.0, o.round) * m, 1.5 * ppp, 40.0 * ppp);
   let e = 0.75 * ppp;
-  let gx = shape(i.q + vec2<f32>(e, 0.0), i.h, kind, seed, r) - d;
-  let gy = shape(i.q + vec2<f32>(0.0, e), i.h, kind, seed, r) - d;
+  let gx = shape(i.q + vec2<f32>(e, 0.0), i.h, kind, seed, r) - d0;
+  let gy = shape(i.q + vec2<f32>(0.0, e), i.h, kind, seed, r) - d0;
   var g = vec2<f32>(gx, gy);
   let gl = length(g);
   if (gl > 1e-5) { g = g / gl; }
-  let slope = 1.8 * (1.0 - clamp(-d / bw, 0.0, 1.0)) * (1.0 - defocus);
-  let tl = (g * slope + o.tilt) * (1.0 - defocus);
+  let u = clamp(-d / bw, 0.0, 1.0);
+  // a quarter round: steep at the edge, flat on top
+  let slope = 1.6 * sqrt(max(1.0 - u * u, 0.0)) / max(u + 0.25, 0.25) * 0.35;
+  // a far, soft piece shows its form but not the marks in it
+  let sharp = 1.0 - defocus;
+  let tl = (g * slope + o.tilt * sharp * sharp) * sharp;
   // into the screen's frame (the piece is turned)
   let ts = vec2<f32>(i.rot.x * tl.x - i.rot.y * tl.y, i.rot.y * tl.x + i.rot.x * tl.y);
   let n = normalize(vec3<f32>(ts, 1.0));
   let lamp = normalize(vec3<f32>(l.dir, 1.1));
-  var diff = max(dot(n, lamp), 0.0);
-  if (mat == 7u) { diff = 0.55 + 0.45 * diff; }
+  let diff = max(dot(n, lamp), 0.0);
+  // the fill lamp's softer light from the other side, and the shade where the clay turns under
+  let wrap = 0.5 + 0.5 * dot(n, normalize(vec3<f32>(-l.dir * 0.6, 1.0)));
+  let under = mix(0.72, 1.0, smoothstep(0.0, 0.35, u));
   let hv = normalize(lamp + vec3<f32>(0.0, 0.0, 1.0));
-  let spec = pow(max(dot(n, hv), 0.0), 36.0) * o.spec;
-  var rgb = o.rgb * (l.fill.rgb + l.key.rgb * diff) + l.key.rgb * spec;
-  rgb = mix(rgb, o.rgb * (0.6 + 0.6 * l.key.rgb), o.glow);
+  // plasticine's waxy sheen: broad and faint, sharper where it was glossed
+  let sheen = pow(max(dot(n, hv), 0.0), 10.0) * 0.07 + pow(max(dot(n, hv), 0.0), 60.0) * o.spec * 0.6;
+  var rgb = o.rgb * (l.fill.rgb * wrap + l.key.rgb * diff) * under + l.key.rgb * sheen;
+  rgb = mix(rgb, o.rgb * (0.75 + 0.45 * l.key.rgb), o.glow);
   return vec4<f32>(rgb * a, a);
 }

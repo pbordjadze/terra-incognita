@@ -300,3 +300,7 @@ Maker's answer: taken, by eye after the round: the band comes in on a soft knee 
 
 Three critic rounds each, every round a fresh critic from stills, sheets and spectrograms only; the full verdicts and the makers' answers are in each toy's `CRITICS.md` (`toys/singingice/`, `toys/brocken/`, `toys/calving/`, `toys/uyuni/`). Called after round 3 (the cap). After the cap, Singing Ice's and Calving's openings were filled and recomposed (both judged too empty on the start sheet), and Uyuni's dry crust drawn in flat fills as round 3 asked; no critic has seen those. Left open: no critic could hear the sound; Brocken's walker read as a mannequin at phone scale; Singing Ice's bubbles soft; Uyuni's forward walk hard to read.
 
+
+## The Honeyguide on Klaybow's clay (Bimbo's Books) · Round 0 · 2026-12-30 ET · build together-honeyguide · maker's own look, no critic yet
+
+The first builder's junkmation look was claimed by another toy, so the set, figures and backdrop were remade in plasticine (fingerprints, thumb smears, rolled limbs, a thumbed sky board, replacement mouths, a hand-moved camera rig). Maker's own check of the two-phone film: both phones show the same nest, smoke, bees and combs at the same moments; the friend's bird wears their colour; every hunter's call rolls out as a strand of his colour and a peg of it marks where he was sent. Left for the first fresh critic: the sky is large and empty in portrait; the figures are small at phone scale; the friend's own sound is not in the film (only the starting phone's audio is recorded).

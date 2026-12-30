@@ -1,18 +1,20 @@
 //! The camera on its rig, tracking along the set, and the pen that lays pieces where the world puts them.
 //!
-//! The set is a long table: flats stand at their depths (the mountain far back, the far trees, the trail's
-//! own trees, the grass at the front), and the camera tracks along it, so nearer flats slide past faster.
-//! It frames the hunters and the bird, and the nest once it is found, the same on every phone.
+//! The set is a long table: rows stand at their depths (the mountain far back, the far trees, the trail's
+//! own trees, the grass at the front), and the camera tracks along it on a rig moved by hand a notch a
+//! frame, so nearer rows slide past faster. It frames the hunters and the bird, and the nest once it is
+//! found, the same on every phone.
 //!
-//! The pen lays each piece in pixels. A puppet is moved by hand between frames, so its pieces never sit
-//! exactly where they sat: each is put down a hair off, a little different every frame (the boil).
+//! The pen lays each piece in pixels. A figure is moved by hand between frames, so its clay never sits
+//! exactly as it sat: each piece is put down a hair off, and the fingers that moved it leave their prints
+//! somewhere new (the boil).
 
 use crate::hunt::mix;
 use crate::pieces::{Mat, Pieces, Shape};
 
 /// Metres across the frame: as near as it comes, and as far as it pulls back.
-const NEAR: f64 = 8.5;
-const WIDE: f64 = 14.0;
+const NEAR: f64 = 6.6;
+const WIDE: f64 = 11.5;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Cam {
@@ -180,6 +182,12 @@ impl<'a> Pen<'a> {
         let p = self.v.at(c, self.k);
         let sk = self.v.s * self.k;
         let (j, r) = self.jig();
+        // a figure handled for this frame carries new fingerprints; the set, untouched, keeps its own
+        let seed = if self.boil > 0.0 {
+            seed.wrapping_add(self.frame.wrapping_mul(0x9e5))
+        } else {
+            seed
+        };
         let hp = [h[0] * sk, h[1] * sk];
         let at = [p[0] + j[0], p[1] + j[1]];
         if let Some((off, a, blur)) = self.shadow {

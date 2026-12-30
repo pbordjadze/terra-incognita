@@ -1,0 +1,24 @@
+{
+ "_": "The rules' switches: with the bird no longer waiting for its hunters, it flies on tree to tree while he stands, and is soon gone ahead; with the call no longer bringing it, he calls and calls and no bird comes.",
+ "size": [1179, 2556],
+ "ppp": 3,
+ "seconds": 16,
+ "fps": 20,
+ "audio": true,
+ "events": [
+  {"t": 0.5, "tap": "switches"},
+  {"t": 0.8, "switch": [1, false]},
+  {"t": 1.3, "tap": [196, 120], "inert": true},
+  {"t": 8.0, "tap": "switches"},
+  {"t": 8.3, "switch": [0, false]},
+  {"t": 8.8, "tap": [196, 120], "inert": true},
+  {"t": 9.4, "hold": "hunter", "for": 4.0}
+ ],
+ "shots": [
+  {"t": 0.4, "name": "on"},
+  {"t": 1.0, "name": "open"},
+  {"t": 4.0, "name": "on-ahead"},
+  {"t": 7.5, "name": "gone"},
+  {"t": 13.0, "name": "unanswered"}
+ ]
+}

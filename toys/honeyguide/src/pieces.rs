@@ -1,7 +1,7 @@
-//! The set's pieces on the GPU: every piece of scrap on the table (a cut of tin, a strip of inner tube, a
-//! length of wire, a bottle cap, a rag, a tuft of cotton wool) is one instance, its outline a distance
-//! field and its stuff a material (`set.wgsl`), lit by the stand's lamp. Laid back to front into the frame
-//! the camera takes; each piece's shadow goes down on what is behind it first.
+//! The set's pieces on the GPU: every piece of plasticine on the set (a rolled limb, a pressed leaf, a
+//! pinched puff of smoke, a figure's head) is one instance, its outline a distance field and its clay and
+//! what was done to it a material (`set.wgsl`), lit by the studio's lamps. Laid back to front into the
+//! frame the camera takes; each piece's shadow goes down on what is behind it first.
 
 use toy_kit::Gpu;
 
@@ -11,42 +11,51 @@ use toy_kit::Gpu;
 pub enum Shape {
     Ellipse = 0,
     Box = 1,
-    /// a length of wire, a limb, a branch: along x, its radius the half height
+    /// a rolled strand, a limb, a branch: along x, its radius the half height
     Rod = 2,
     /// a leaf, a wing, a feather: pointed at both ends
     Leaf = 3,
-    /// a bottle cap, crimped round its rim
+    /// a disc, its rim pressed out unevenly by the thumb
     Cap = 4,
-    /// a cut of tin, snipped with shears: straight cuts at odd angles
+    /// a pinched pellet: flat sides at odd angles
     Shard = 5,
     /// pointing along +x
     Tri = 6,
-    /// a tuft of cotton wool
+    /// a lumpy blob, pinched off by hand
     Tuft = 7,
 }
 
-/// Stuff (`set.wgsl` › stuff).
+/// Clays and what was done to them (`set.wgsl` › stuff).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
 pub enum Mat {
-    Paint = 0,
-    Tin = 1,
-    /// tin from a printed can: its bands of colour and lettering
-    Can = 2,
-    Rubber = 3,
-    Wire = 4,
-    Hessian = 5,
-    /// a rag of printed cloth (a capulana's print)
-    Cloth = 6,
-    Cotton = 7,
-    /// a scrap of orange cellophane over the lamp: the fire
-    Cello = 8,
-    Sponge = 9,
-    Honey = 10,
-    Wood = 11,
+    /// plasticine pressed into shape by hand: fingerprints and the thumb's smears left in it
+    Clay = 0,
+    /// smoothed with a wet finger and a spatula: a few prints, a waxy sheen
+    Sleek = 1,
+    /// two colours kneaded together and not quite mixed: streaks of the second
+    Marbled = 2,
+    /// a sausage rolled between the palms: round across, pinched here and there
+    Rolled = 3,
+    /// a thin strand rolled on the board (twigs, limbs, a leg), over its wire
+    Coil = 4,
+    /// scored with a comb or a fork (bark, grass, the ground)
+    Combed = 5,
+    /// a ground with dots and rings of another clay pressed into it (a printed cloth)
+    Inlaid = 6,
+    /// a lump pinched off and stuck on (smoke, clouds), lumpy at its edge
+    Puff = 7,
+    /// a flame of orange and yellow kneaded together, swapped for the next one each frame
+    Flame = 8,
+    /// a comb's cells pressed in with the end of a hexagonal pencil
+    Cells = 9,
+    /// glossed with glycerine to shine wet (honey)
+    Gloss = 10,
+    /// worked with a loop tool: long shallow grooves (wood, an axe's handle)
+    Kneaded = 11,
     Shadow = 12,
-    /// a bottle cap's bare metal
-    Metal = 13,
+    /// a disc pressed flat with the thumb, its strokes radiating (the sun)
+    Disc = 13,
 }
 
 #[repr(C)]
@@ -57,7 +66,7 @@ pub struct Piece {
     /// turn (radians), shape, stuff, seed
     pub misc: [f32; 4],
     pub col: [f32; 4],
-    /// a second colour (a print's, rust's); its w a shape's own number (a box's rounding, a shadow's blur)
+    /// a second colour (an inlay's, a streak's); its w a shape's own number (a box's rounding, a shadow's blur)
     pub col2: [f32; 4],
 }
 
@@ -125,7 +134,7 @@ impl Pieces {
     }
 }
 
-/// The lamp over the stand, as the shader reads it.
+/// The studio's lamps over the set, as the shader reads them.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Lamp {
@@ -142,7 +151,8 @@ pub struct PiecePass {
     buf: wgpu::Buffer,
     uniform: wgpu::Buffer,
     bind: wgpu::BindGroup,
-    pipe: wgpu::RenderPipeline,
+    /// made on a thread of its own (its shader is the heaviest to compile): `ready` for the toy's `warm`
+    pipe: toy_kit::later::Later<wgpu::RenderPipeline>,
 }
 
 const WGSL: &str = include_str!("set.wgsl");
@@ -150,7 +160,6 @@ const WGSL: &str = include_str!("set.wgsl");
 impl PiecePass {
     pub fn new(gpu: &Gpu) -> PiecePass {
         let dev = &gpu.device;
-        let shader = gpu.shader("honeyguide set", WGSL);
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("honeyguide lamp"),
             size: std::mem::size_of::<Lamp>() as u64,
@@ -178,40 +187,47 @@ impl PiecePass {
                 resource: uniform.as_entire_binding(),
             }],
         });
-        let layout = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("honeyguide set"),
-            bind_group_layouts: &[Some(&bgl)],
-            immediate_size: 0,
-        });
-        let pipe = dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("honeyguide set"),
-            layout: Some(&layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: std::mem::size_of::<Piece>() as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4],
-                })],
-                compilation_options: Default::default(),
-            },
-            primitive: wgpu::PrimitiveState::default(),
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: gpu.format,
-                    blend: Some(Gpu::over()),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-                compilation_options: Default::default(),
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pipe = {
+            let (gpu, bgl) = (gpu.clone(), bgl.clone());
+            toy_kit::later::Later::new(move || {
+                let dev = &gpu.device;
+                let shader = gpu.shader("honeyguide set", WGSL);
+                let layout = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("honeyguide set"),
+                    bind_group_layouts: &[Some(&bgl)],
+                    immediate_size: 0,
+                });
+                dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                    label: Some("honeyguide set"),
+                    layout: Some(&layout),
+                    vertex: wgpu::VertexState {
+                        module: &shader,
+                        entry_point: Some("vs_main"),
+                        buffers: &[Some(wgpu::VertexBufferLayout {
+                            array_stride: std::mem::size_of::<Piece>() as u64,
+                            step_mode: wgpu::VertexStepMode::Instance,
+                            attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4],
+                        })],
+                        compilation_options: Default::default(),
+                    },
+                    primitive: wgpu::PrimitiveState::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState::default(),
+                    fragment: Some(wgpu::FragmentState {
+                        module: &shader,
+                        entry_point: Some("fs_main"),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: gpu.format,
+                            blend: Some(Gpu::over()),
+                            write_mask: wgpu::ColorWrites::ALL,
+                        })],
+                        compilation_options: Default::default(),
+                    }),
+                    multiview_mask: None,
+                    cache: None,
+                })
+            })
+        };
         PiecePass {
             buf: gpu.buffer(&wgpu::BufferDescriptor {
                 label: Some("honeyguide pieces"),
@@ -225,7 +241,12 @@ impl PiecePass {
         }
     }
 
-    /// Clears `view` and lays every piece on it, in order.
+    /// Whether its pipeline is made.
+    pub fn ready(&mut self) -> bool {
+        self.pipe.ready()
+    }
+
+    /// Clears `view` and lays every piece on it, in order (nothing until the pipeline is made).
     pub fn draw(
         &self,
         gpu: &Gpu,
@@ -257,8 +278,8 @@ impl PiecePass {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        if n > 0 {
-            pass.set_pipeline(&self.pipe);
+        if let (true, Some(pipe)) = (n > 0, self.pipe.get()) {
+            pass.set_pipeline(pipe);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.set_vertex_buffer(0, self.buf.slice(..));
             pass.draw(0..6, 0..n as u32);

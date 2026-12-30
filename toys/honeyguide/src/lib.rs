@@ -4,12 +4,13 @@
 //! (Spottiswoode, Begg and Begg, Science 2016). Alone you hunt and the reserve's own bird leads; played
 //! together, the friend who joins (seat 1) is the bird, every other friend a hunter.
 //!
-//! It is built and shot as Sunrise Productions' *The Legend of the Sky Kingdom* was (Harare, 2003): puppets
-//! and sets made from junk (inner tube, tin cans, wire, sacking, bottle caps), moved by hand a frame at a
-//! time, twelve frames a second and twenty-four for action. `hunt.rs` and `rules.rs` are the hunt,
-//! `play.rs` this phone's part in it, `net.rs` what the phones say; `scene.rs`, `figures.rs` and `nest.rs`
-//! build each frame's pieces, `pieces.rs` and `set.wgsl` lay them under the lamp, `camera.wgsl` takes the
-//! frame; `sound.rs` is the sound.
+//! It is modelled and shot as Klaybow Films made its clay series in Cape Town (Bimbo's Books, 1985–87):
+//! the sets and the figures all plasticine over wire armatures, every figure moved by hand between
+//! frames and its fingerprints left in it, the camera on a rig moved a notch by hand, twelve frames a
+//! second and twenty-four for action. `hunt.rs` and `rules.rs` are the hunt, `play.rs` this phone's part
+//! in it, `net.rs` what the phones say; `scene.rs`, `figures.rs` and `nest.rs` build each frame's pieces,
+//! `pieces.rs` and `set.wgsl` lay them under the lamps, `camera.wgsl` takes the frame; `sound.rs` is the
+//! sound.
 
 pub mod figures;
 pub mod hunt;
@@ -92,7 +93,8 @@ impl Toy for Honeyguide {
     }
 
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.camera.ready()
+        let set = self.pass.ready();
+        self.camera.ready() && set
     }
 
     fn resize(&mut self, ctx: &mut Ctx) {
@@ -150,9 +152,14 @@ impl Toy for Honeyguide {
         let n = (self.t * 24.0).floor() as i64;
         let fast = stage::action(&self.play);
         let due = n != self.taken && (fast || n % 2 == 0 || n - self.taken > 1);
-        if due {
+        if due && self.pass.ready() {
             self.taken = n;
-            let v = self.view();
+            let mut v = self.view();
+            if !self.still {
+                // the rig is moved a notch by hand for each frame, never quite the same notch
+                let e = hunt::mix(n as u32 ^ 0x3a5c) as f64 / u32::MAX as f64 - 0.5;
+                v.cx += e * 1.1 * self.ppp / v.s;
+            }
             self.lamp = stage::lamp(&self.play, &v);
             self.pieces.clear();
             stage::build(&mut self.pieces, &self.play, &v, n as u32, self.still);
@@ -235,19 +242,19 @@ impl Toy for Honeyguide {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Yao honey-hunters in Niassa, Mozambique, call \u{201c}brrr-hm\u{201d}. Why would a wild bird answer?",
-            "For the wax. A honeyguide leads them tree to tree to a bees' nest; they smoke it, cut it open, and leave it the comb.",
+            "Honey-hunters in Niassa, Mozambique, call \u{201c}brrr-hm\u{201d}, and a honeyguide leads them to bees, for the wax.",
             "The rules are above. Which one keeps the bird with you?",
-            "Hold to call, tap to walk. At the nest, hold to smoke, tap to cut. A friend who joins is the bird.",
+            "Hold to call, tap to follow. At the nest, hold to smoke, tap to cut.",
+            "A friend who joins is the bird: hold to chatter, tap a tree to fly.",
         ]))
     }
 
     fn style(&self) -> Option<info::Style> {
         Some(info::Style {
-            name: "The Legend of the Sky Kingdom",
-            maker: "Roger Hawkins, Sunrise Productions",
-            place: "Harare",
-            year: 2003,
+            name: "Bimbo's Books",
+            maker: "Ted Berenson, Klaybow Films",
+            place: "Cape Town",
+            year: 1985,
         })
     }
 

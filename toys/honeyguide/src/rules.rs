@@ -131,7 +131,10 @@ fn work(w: &mut World, p: &Party, chops: u32, dt: f64) {
         .iter()
         .filter(|h| h.1.smoking && (h.1.x - nest).abs() < REACH)
         .count();
-    if matches!(w.phase, Phase::Found | Phase::Feast) {
+    if w.phase == Phase::Feast {
+        // the nest is open: the bundle comes down and the smoke clears off the comb
+        w.smoke = (w.smoke - 0.6 * dt).max(0.0);
+    } else if w.phase == Phase::Found {
         w.smoke = (w.smoke + 0.45 * smoking as f64 * dt - 0.05 * dt).clamp(0.0, 1.0);
     } else {
         w.smoke = (w.smoke - 0.3 * dt).max(0.0);

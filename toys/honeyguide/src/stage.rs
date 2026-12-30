@@ -1,5 +1,5 @@
-//! Each frame on the stand: where the camera tracks to, how the lamp stands (the sun's bottle cap on its
-//! arc through the day), what pieces go down in what order, and what the hunt's turns sound like.
+//! Each frame on the set: where the camera tracks to, how the lamps stand (the sun's clay disc on its arc
+//! through the day), what pieces go down in what order, and what the hunt's turns sound like.
 
 use crate::figures::{self, Look, Perch};
 use crate::hunt::{hole, wax_at, Phase, World, DAY, REACH};
@@ -10,9 +10,9 @@ use crate::scene;
 use crate::sound::{Hit, Sound};
 use crate::view::{Cam, Pen, View};
 
-/// The puppets are built bigger than the set, so they read: the hunters by this much, the bird more.
-pub const PUPPET: f64 = 1.35;
-pub const BIRD: f64 = 1.9;
+/// The figures are built bigger than the set, so they read: the hunters by this much, the bird more.
+pub const PUPPET: f64 = 1.65;
+pub const BIRD: f64 = 2.3;
 
 /// How dark it is: night before dawn and after dusk (0 day, 1 night).
 pub fn night(w: &World) -> f64 {
@@ -27,7 +27,7 @@ fn smooth(x: f64) -> f64 {
     x * x * (3.0 - 2.0 * x)
 }
 
-/// The sun's bottle cap on the backdrop (pixels), rising on the left and setting on the right.
+/// The sun's disc on the sky board (pixels), rising on the left and setting on the right.
 fn sun(v: &View, u: f64) -> [f64; 2] {
     let a = std::f64::consts::PI * u;
     [
@@ -138,11 +138,12 @@ fn nest_look(play: &Play) -> NestLook {
         known: w.nest_known(),
         smoke: w.smoke,
         cut: w.chops as f64 / crate::hunt::CHOPS as f64,
-        open: (w.phase == Phase::Feast).then(|| w.clock - w.since),
+        open: (w.phase == Phase::Feast).then_some(w.clock - w.since),
         angry: w.stinging(),
         bundle,
         chop_t,
         t: play.t,
+        clock: w.clock,
     }
 }
 
@@ -253,6 +254,9 @@ fn hunters(pen: &mut Pen, play: &Play, look: &NestLook) {
         figures::hunter(pen, &l);
         figures::call_mark(pen, h, anim, seat, face, play.t);
         pen.scale = 1.0;
+        if fade > 0.99 {
+            figures::peg(pen, anim, seat, play.t);
+        }
     };
     for f in &play.friends {
         if let Some(h) = f.hunter {
@@ -353,9 +357,10 @@ fn hit_of(e: &Ev, pan_of: &dyn Fn(f64) -> f32) -> Hit {
             hz: voice_hz(seat),
             pan: pan_of(x),
         },
-        Ev::Chat { at, .. } => Hit::Chat {
+        Ev::Chat { at, friend } => Hit::Chat {
             pan: pan_of(at[0]),
             notes: 5,
+            low: friend,
         },
         Ev::Chop { x, .. } => Hit::Chop { pan: pan_of(x) },
         Ev::Came { .. } => figure(&[0, 2, 4, 7, 9], 0.09, 0.7),
@@ -415,33 +420,36 @@ pub fn museum() -> Vec<toy_kit::info::Exhibit> {
     use toy_kit::info::Exhibit;
     vec![
         Exhibit::look(
-            "The Legend of the Sky Kingdom",
-            "Roger Hawkins, Sunrise Productions, Harare, 2003",
-            "Africa's first animated feature: puppets and sets made from junk, moved by hand a frame at a time. Its makers called it junkmation.",
+            "Bimbo's Books",
+            "Ted Berenson, Klaybow Films, Cape Town, 1985 to 1987",
+            "Sets and figures all of plasticine, moved by hand a frame at a time, the camera on rigs the studio built itself.",
         )
         .see(
-            "See the film's page",
-            "https://sunriseproductions.tv/films/legend-sky-kingdom/",
+            "Read the history of the studio",
+            "https://wiredspace.wits.ac.za/items/442ddc08-d53f-4680-a41f-7f5caaadfb25",
         ),
         Exhibit::sound(
-            "The mbira",
-            "Played by the Shona of Zimbabwe and their neighbours in Mozambique",
-            "Metal keys plucked by the thumbs over a soundboard, bottle caps on it buzzing, often set in a calabash to carry.",
+            "The Yamaha DX7",
+            "Six-operator FM synthesizer, 1983",
+            "The classic synthesizer of 1980s pop: six oscillators for each note, sixteen notes at once.",
         )
-        .see("Read about the mbira", "https://en.wikipedia.org/wiki/Mbira"),
+        .see(
+            "Read how its chip works",
+            "https://www.righto.com/2021/12/yamaha-dx7-chip-reverse-engineering.html",
+        ),
         Exhibit::real(
             "Reciprocal signaling in honeyguide-human mutualism",
             "Claire Spottiswoode, Keith Begg and Colleen Begg, Science, 2016",
-            "Played back in Niassa, the Yao call doubled the chance of being led by a honeyguide, from 33% to 66%.",
+            "Played back in Niassa, the hunters' call raised the chance of being led by a honeyguide from 33% to 66%.",
         )
         .see(
             "Read about the study",
             "https://www.cam.ac.uk/research/news/how-humans-and-wild-birds-collaborate-to-get-precious-resources-of-honey-and-wax",
         ),
         Exhibit::place(
-            "The Niassa Special Reserve, Mozambique",
+            "The Niassa Reserve, Mozambique",
             "Over 42,000 square kilometres of Niassa and Cabo Delgado provinces",
-            "Miombo woodland, one of the largest kept anywhere. Honey-hunters still call the birds there.",
+            "Half of it miombo woodland. Yao honey-hunters still call the birds there.",
         )
         .see(
             "Read about the reserve",

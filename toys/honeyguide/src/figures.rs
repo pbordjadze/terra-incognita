@@ -1,9 +1,10 @@
-//! The puppets, built as the trash-heap artists build theirs: the hunters on bent-wire armatures, a cork
-//! for a head, a shirt cut from a printed rag (each hunter's own print, the same on every phone), shorts of
-//! sacking, an axe of stick and tin; the bird of painted tin, its throat a scrap of inner tube, its bill
-//! tin painted pink, the white in its tail flashing when it fans. A friend's bird has a thread of their
-//! colour tied at its leg. What they do leaves a mark where they did it: a call springs out as a coil of
-//! wire, the bird's chatter as flecks of bright tin.
+//! The puppets, modelled in plasticine over wire armatures as a clay studio builds them: the hunters'
+//! limbs rolled over the wire, their heads big, ears, noses and eyes pressed on, the mouth a replacement
+//! piece (closed, or round for the call); a shirt and cap of each hunter's own colours, dots and rings of
+//! one clay pressed into another (the same on every phone); an axe of grooved clay. The bird is smoothed
+//! brown and white clay, its bill pink, the white in its tail flashing when it fans. A friend's bird wears
+//! their colour, a collar and a streamer. What they do leaves a mark where they did it: a call rolls out
+//! of his mouth as a strand of clay in his colour; the bird's chatter flies off as pellets.
 
 use crate::hunt::{Bird, Hunter, WALK};
 use crate::pieces::{Mat, Shape};
@@ -27,12 +28,15 @@ pub fn seat_colour(seat: u8) -> [f32; 4] {
     SEATS[(seat as usize) % SEATS.len()].0
 }
 
-const SKIN: [f32; 4] = [0.42, 0.27, 0.18, 1.0];
-const CORK: [f32; 4] = [0.5, 0.34, 0.22, 1.0];
-const SACK: [f32; 4] = [0.6, 0.5, 0.34, 1.0];
-const BLACK_WIRE: [f32; 4] = [0.16, 0.14, 0.13, 1.0];
-const HANDLE: [f32; 4] = [0.56, 0.4, 0.24, 1.0];
-const BLADE: [f32; 4] = [0.55, 0.56, 0.58, 1.0];
+const SKIN: [f32; 4] = [0.45, 0.28, 0.19, 1.0];
+const SKIN_DARK: [f32; 4] = [0.32, 0.19, 0.13, 1.0];
+const EYE: [f32; 4] = [0.95, 0.93, 0.88, 1.0];
+const PUPIL: [f32; 4] = [0.08, 0.06, 0.05, 1.0];
+const SACK: [f32; 4] = [0.62, 0.56, 0.38, 1.0];
+/// the limbs: clay rolled over the armature's wire
+const LIMB: [f32; 4] = [0.4, 0.25, 0.17, 1.0];
+const HANDLE: [f32; 4] = [0.6, 0.42, 0.24, 1.0];
+const BLADE: [f32; 4] = [0.6, 0.62, 0.64, 1.0];
 const RUST: [f32; 4] = [0.55, 0.3, 0.15, 0.8];
 
 fn alpha(c: [f32; 4], a: f32) -> [f32; 4] {
@@ -45,7 +49,7 @@ pub struct Look<'a> {
     pub anim: &'a Anim,
     pub seat: u8,
     pub fade: f32,
-    /// combs in the honey tin he carries (the party's first hunter carries it)
+    /// combs in the honey pot he carries (the party's first hunter carries it)
     pub combs: Option<u8>,
     /// the nest's hole, while he holds the smoke up to it
     pub smoke_to: Option<[f64; 2]>,
@@ -87,18 +91,18 @@ pub fn hunter(pen: &mut Pen, l: &Look) {
     pen.foot_shadow(x, 0.38, 0.32 * a);
     let hip = [x, 0.9 + bob];
     let sh = [x + f * 0.04, 1.42 + bob];
-    let head = [x + f * 0.06, 1.62 + bob];
-    // legs: bent wire, one forward as the other goes back
+    let head = [x + f * 0.06, 1.7 + bob];
+    // legs: rolled clay, one forward as the other goes back
     for (k, s) in [(0u32, step), (1, -step)] {
         let foot = [x + f * s * 0.26, if s > 0.0 { lift } else { 0.0 }];
         let knee = [(hip[0] + foot[0]) * 0.5 + f * 0.06, 0.46 + bob * 0.5];
-        pen.rod(hip, knee, 0.03, Mat::Wire, 10 + k, alpha(BLACK_WIRE, a));
-        pen.rod(knee, foot, 0.028, Mat::Wire, 12 + k, alpha(BLACK_WIRE, a));
+        pen.rod(hip, knee, 0.052, Mat::Coil, 10 + k, alpha(LIMB, a));
+        pen.rod(knee, foot, 0.046, Mat::Coil, 12 + k, alpha(LIMB, a));
         pen.rod(
             foot,
             [foot[0] + f * 0.12, foot[1]],
             0.03,
-            Mat::Rubber,
+            Mat::Rolled,
             14 + k,
             alpha([0.12, 0.11, 0.1, 1.0], a),
         );
@@ -108,25 +112,26 @@ pub fn hunter(pen: &mut Pen, l: &Look) {
     let (back, front) = hands(l, sh, head, chop, step, bob);
     // the back arm, behind the body
     let ba = arm(sh, back, f, -1.0);
-    pen.rod(ba[0], ba[1], 0.028, Mat::Wire, 20, alpha(BLACK_WIRE, a));
-    pen.rod(ba[1], ba[2], 0.026, Mat::Wire, 21, alpha(BLACK_WIRE, a));
+    pen.rod(ba[0], ba[1], 0.044, Mat::Coil, 20, alpha(LIMB, a));
+    pen.rod(ba[1], ba[2], 0.04, Mat::Coil, 21, alpha(LIMB, a));
     if let Some(n) = l.combs {
-        honey_tin(pen, back, f, n, a);
+        honey_pot(pen, back, f, n, a);
     }
     torso(pen, l, [x, f, bob], head, a);
     // the front arm and what it holds
     let fa = arm(sh, front, f, 1.0);
     if !chopping && l.smoke_to.is_none() {
+        // the axe over his shoulder, its head behind him
         axe(
             pen,
-            [x - f * 0.28, 1.2 + bob],
-            [x + f * 0.22, 1.62 + bob],
-            f,
+            [x + f * 0.2, 1.0 + bob],
+            [x - f * 0.3, 1.58 + bob],
+            -f,
             a,
         );
     }
-    pen.rod(fa[0], fa[1], 0.028, Mat::Wire, 22, alpha(BLACK_WIRE, a));
-    pen.rod(fa[1], fa[2], 0.026, Mat::Wire, 23, alpha(BLACK_WIRE, a));
+    pen.rod(fa[0], fa[1], 0.044, Mat::Coil, 22, alpha(LIMB, a));
+    pen.rod(fa[1], fa[2], 0.04, Mat::Coil, 23, alpha(LIMB, a));
     if chopping {
         let up = [front[0] - f * 0.15, front[1] + 0.5];
         let swing = (1.0 - chop).powi(2);
@@ -143,7 +148,7 @@ pub fn hunter(pen: &mut Pen, l: &Look) {
         );
     }
     if let Some(to) = l.smoke_to {
-        pen.rod(front, to, 0.03, Mat::Wood, 30, alpha(HANDLE, a));
+        pen.rod(front, to, 0.03, Mat::Kneaded, 30, alpha(HANDLE, a));
     }
     if let Some(age) = l.comb {
         // the comb held up, honey running off it
@@ -153,7 +158,7 @@ pub fn hunter(pen: &mut Pen, l: &Look) {
             [0.15, 0.2],
             f * 0.15,
             Shape::Box,
-            Mat::Sponge,
+            Mat::Cells,
             31,
             alpha([0.95, 0.72, 0.22, 1.0], a),
             [0.8, 0.42, 0.06, (0.05 * pen.v.s) as f32],
@@ -165,78 +170,132 @@ pub fn hunter(pen: &mut Pen, l: &Look) {
 /// Where his hands are: walking they swing; calling, one is cupped at his mouth; with the smoke both hold
 /// its pole up; chopping, the axe comes over and down.
 /// Shorts and shirt, neck and head.
+/// The head, its ear, nose, eye and mouth.
+fn face(pen: &mut Pen, l: &Look, f: f64, head: [f64; 2], a: f32) {
+    // the head, big as clay figures' heads are, its ear, nose and eye pressed on
+    pen.put(
+        head,
+        [0.165, 0.18],
+        0.0,
+        Shape::Ellipse,
+        Mat::Clay,
+        5,
+        alpha(SKIN, a),
+        [0.0; 4],
+    );
+    let ear = [head[0] - f * 0.06, head[1] - 0.01];
+    pen.put(
+        ear,
+        [0.04, 0.05],
+        0.0,
+        Shape::Ellipse,
+        Mat::Clay,
+        9,
+        alpha(SKIN_DARK, a),
+        [0.0; 4],
+    );
+    let nose = [head[0] + f * 0.165, head[1] - 0.03];
+    pen.put(
+        nose,
+        [0.045, 0.035],
+        0.0,
+        Shape::Ellipse,
+        Mat::Clay,
+        6,
+        alpha(SKIN, a),
+        [0.0; 4],
+    );
+    let eye = [head[0] + f * 0.08, head[1] + 0.04];
+    pen.put(
+        eye,
+        [0.04, 0.035],
+        0.0,
+        Shape::Ellipse,
+        Mat::Sleek,
+        10,
+        alpha(EYE, a),
+        [0.0; 4],
+    );
+    let pupil = [eye[0] + f * 0.012, eye[1] - 0.004];
+    pen.put(
+        pupil,
+        [0.018, 0.02],
+        0.0,
+        Shape::Ellipse,
+        Mat::Sleek,
+        7,
+        alpha(PUPIL, a),
+        [0.0; 4],
+    );
+    // the mouth is a replacement piece: a closed line, or the round one for the call
+    let calling = l.h.calling || l.t - l.anim.call_t < 1.0;
+    let mouth = [head[0] + f * 0.12, head[1] - 0.09];
+    if calling {
+        pen.put(
+            mouth,
+            [0.035, 0.04],
+            0.0,
+            Shape::Ellipse,
+            Mat::Sleek,
+            11,
+            alpha(PUPIL, a),
+            [0.0; 4],
+        );
+    } else {
+        pen.rod(
+            [mouth[0] - f * 0.03, mouth[1]],
+            [mouth[0] + f * 0.025, mouth[1] + 0.008],
+            0.01,
+            Mat::Coil,
+            11,
+            alpha(SKIN_DARK, a),
+        );
+    }
+}
+
 fn torso(pen: &mut Pen, l: &Look, xfb: [f64; 3], head: [f64; 2], a: f32) {
     let [x, f, bob] = xfb;
-    // shorts of sacking, the shirt a printed rag
+    // shorts of khaki clay, the shirt a cloth of his seat's colours pressed in clay
     let (ground, print) = SEATS[(l.seat as usize) % SEATS.len()];
     pen.put(
         [x, 0.86 + bob],
         [0.19, 0.13],
         0.0,
         Shape::Box,
-        Mat::Hessian,
+        Mat::Clay,
         3,
         alpha(SACK, a),
-        [0.0, 0.0, 0.0, 0.04],
+        [0.0, 0.0, 0.0, 0.05 * pen.v.s as f32],
     );
     pen.put(
         [x + f * 0.02, 1.17 + bob],
         [0.2, 0.29],
         f * 0.05,
         Shape::Box,
-        Mat::Cloth,
+        Mat::Inlaid,
         l.seat as u32 * 7 + 1,
         alpha(ground, a),
-        [print[0], print[1], print[2], 0.07 * pen.v.s as f32],
+        [print[0], print[1], print[2], 0.09 * pen.v.s as f32],
     );
-    // the head: a cork, the face painted on, a cap of the rag
     pen.rod(
         [x + f * 0.03, 1.42 + bob],
-        head,
-        0.045,
-        Mat::Wood,
+        [head[0], head[1] - 0.1],
+        0.05,
+        Mat::Rolled,
         4,
         alpha(SKIN, a),
     );
+    face(pen, l, f, head, a);
+    // a cap of the shirt's colours
     pen.put(
-        head,
-        [0.12, 0.135],
-        0.0,
-        Shape::Ellipse,
-        Mat::Wood,
-        5,
-        alpha(CORK, a),
-        [0.0; 4],
-    );
-    pen.put(
-        [head[0] + f * 0.12, head[1] - 0.01],
-        [0.03, 0.025],
-        0.0,
-        Shape::Ellipse,
-        Mat::Wood,
-        6,
-        alpha(CORK, a),
-        [0.0; 4],
-    );
-    pen.put(
-        [head[0] + f * 0.06, head[1] + 0.03],
-        [0.018, 0.018],
-        0.0,
-        Shape::Ellipse,
-        Mat::Paint,
-        7,
-        alpha([0.08, 0.06, 0.05, 1.0], a),
-        [0.0; 4],
-    );
-    pen.put(
-        [head[0] - f * 0.01, head[1] + 0.1],
-        [0.13, 0.05],
-        0.0,
+        [head[0] - f * 0.01, head[1] + 0.15],
+        [0.17, 0.06],
+        f * 0.06,
         Shape::Box,
-        Mat::Cloth,
+        Mat::Inlaid,
         8,
         alpha(ground, a),
-        [print[0], print[1], print[2], 0.04 * pen.v.s as f32],
+        [print[0], print[1], print[2], 0.05 * pen.v.s as f32],
     );
 }
 
@@ -280,22 +339,22 @@ fn hands(
 }
 
 fn axe(pen: &mut Pen, grip: [f64; 2], head: [f64; 2], f: f64, a: f32) {
-    pen.rod(grip, head, 0.025, Mat::Wood, 40, alpha(HANDLE, a));
+    pen.rod(grip, head, 0.025, Mat::Kneaded, 40, alpha(HANDLE, a));
     let d = [head[0] - grip[0], head[1] - grip[1]];
     pen.put(
         [head[0] + f * 0.04, head[1] - 0.02],
         [0.1, 0.07],
         turn([d[1] * f, -d[0] * f]) + if f < 0.0 { PI } else { 0.0 },
         Shape::Tri,
-        Mat::Tin,
+        Mat::Sleek,
         41,
         alpha(BLADE, a),
         RUST,
     );
 }
 
-/// A paint tin on a wire handle: the day's combs heaped in it, one piece of sponge each.
-fn honey_tin(pen: &mut Pen, hand: [f64; 2], f: f64, combs: u8, a: f32) {
+/// A clay pot on a handle: the day's combs heaped in it, one slab each.
+fn honey_pot(pen: &mut Pen, hand: [f64; 2], f: f64, combs: u8, a: f32) {
     let c = [hand[0] - f * 0.02, hand[1] - 0.22];
     for i in 0..combs.min(7) {
         let fi = i as f64;
@@ -308,7 +367,7 @@ fn honey_tin(pen: &mut Pen, hand: [f64; 2], f: f64, combs: u8, a: f32) {
             [0.075, 0.055],
             (fi * 1.3).sin() * 0.4,
             Shape::Box,
-            Mat::Sponge,
+            Mat::Cells,
             50 + i as u32,
             alpha([0.93, 0.72, 0.24, 1.0], a),
             [0.72, 0.42, 0.08, 0.03 * pen.v.s as f32],
@@ -318,31 +377,32 @@ fn honey_tin(pen: &mut Pen, hand: [f64; 2], f: f64, combs: u8, a: f32) {
         [c[0] - 0.12, c[1] + 0.12],
         hand,
         0.012,
-        Mat::Wire,
+        Mat::Coil,
         51,
-        alpha(BLACK_WIRE, a),
+        alpha(LIMB, a),
     );
     pen.rod(
         [c[0] + 0.12, c[1] + 0.12],
         hand,
         0.012,
-        Mat::Wire,
+        Mat::Coil,
         52,
-        alpha(BLACK_WIRE, a),
+        alpha(LIMB, a),
     );
     pen.put(
         c,
         [0.13, 0.13],
         0.0,
-        Shape::Box,
-        Mat::Can,
+        Shape::Ellipse,
+        Mat::Sleek,
         53,
-        alpha([0.78, 0.74, 0.62, 1.0], a),
-        [0.2, 0.32, 0.6, 1.0],
+        alpha([0.68, 0.36, 0.2, 1.0], a),
+        [0.0; 4],
     );
 }
 
-/// A call springs out of his mouth as a coil of painted wire, and is drawn back in.
+/// A call rolls out of his mouth as a strand of clay in his colour, a zigzag for the trill and a loop
+/// for the grunt, and is drawn back in.
 pub fn call_mark(pen: &mut Pen, h: &Hunter, anim: &Anim, seat: u8, face: f64, t: f64) {
     let age = t - anim.call_t;
     if !(0.0..1.1).contains(&age) {
@@ -363,7 +423,7 @@ pub fn call_mark(pen: &mut Pen, h: &Hunter, anim: &Anim, seat: u8, face: f64, t:
             mouth[0] + face * len * u,
             mouth[1] + 0.05 * u + side * amp * out,
         ];
-        pen.rod(prev, p, 0.016, Mat::Wire, 60 + i as u32, col);
+        pen.rod(prev, p, 0.03, Mat::Coil, 60 + i as u32, col);
         prev = p;
     }
 }
@@ -406,7 +466,7 @@ fn tail(
             [0.15, 0.035],
             rot + turn(d),
             Shape::Leaf,
-            Mat::Tin,
+            Mat::Sleek,
             70 + i,
             if outer { WHITE } else { BROWN },
             RUST,
@@ -431,7 +491,7 @@ fn body(
             [0.2, 0.06],
             rot - f * 0.9 * flap,
             Shape::Leaf,
-            Mat::Tin,
+            Mat::Sleek,
             80,
             [0.27, 0.24, 0.21, 1.0],
             RUST,
@@ -442,7 +502,7 @@ fn body(
         [0.19, 0.09],
         rot,
         Shape::Ellipse,
-        Mat::Tin,
+        Mat::Sleek,
         81,
         BROWN,
         RUST,
@@ -452,7 +512,7 @@ fn body(
         [0.12, 0.042],
         rot,
         Shape::Ellipse,
-        Mat::Tin,
+        Mat::Sleek,
         82,
         WHITE,
         RUST,
@@ -463,7 +523,7 @@ fn body(
         [0.085, 0.08],
         rot,
         Shape::Ellipse,
-        Mat::Tin,
+        Mat::Sleek,
         83,
         BROWN,
         RUST,
@@ -473,7 +533,7 @@ fn body(
         [0.055, 0.04],
         rot,
         Shape::Ellipse,
-        Mat::Rubber,
+        Mat::Rolled,
         84,
         [0.1, 0.1, 0.1, 1.0],
         [0.0; 4],
@@ -483,7 +543,7 @@ fn body(
         [0.035, 0.03],
         rot,
         Shape::Ellipse,
-        Mat::Tin,
+        Mat::Sleek,
         85,
         WHITE,
         RUST,
@@ -511,7 +571,7 @@ fn near_wing(
         [0.17, 0.055],
         wr,
         Shape::Leaf,
-        Mat::Tin,
+        Mat::Sleek,
         88,
         [0.3, 0.26, 0.22, 1.0],
         RUST,
@@ -522,7 +582,7 @@ fn near_wing(
         [0.04, 0.02],
         wr,
         Shape::Leaf,
-        Mat::Tin,
+        Mat::Sleek,
         92,
         [0.78, 0.72, 0.6, 1.0],
         RUST,
@@ -565,7 +625,7 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
         [0.05, 0.02],
         rot + f * gape - if f < 0.0 { PI } else { 0.0 },
         Shape::Tri,
-        Mat::Tin,
+        Mat::Sleek,
         86,
         PINK,
         RUST,
@@ -575,7 +635,7 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
         [0.014, 0.014],
         0.0,
         Shape::Ellipse,
-        Mat::Paint,
+        Mat::Clay,
         87,
         [0.05, 0.04, 0.04, 1.0],
         [0.0; 4],
@@ -588,9 +648,9 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
                 hip,
                 [hip[0] + f * 0.02, at[1] - 0.16],
                 0.008,
-                Mat::Wire,
+                Mat::Coil,
                 89 + k,
-                BLACK_WIRE,
+                LIMB,
             );
         }
     }
@@ -601,13 +661,27 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
             [at[0], at[1] - 0.14]
         };
         let sway = 0.05 * (p.t * 2.3).sin();
+        // a friend's bird wears their colour: a streamer of clay at its leg and a collar
+        let col = seat_colour(seat);
+        let mid = [leg[0] - f * 0.05 + sway, leg[1] - 0.16];
+        pen.rod(leg, mid, 0.026, Mat::Rolled, 95, col);
         pen.rod(
-            leg,
-            [leg[0] - f * 0.06 + sway, leg[1] - 0.24],
-            0.012,
-            Mat::Paint,
-            95,
-            seat_colour(seat),
+            mid,
+            [mid[0] - f * 0.06 - sway, mid[1] - 0.16],
+            0.022,
+            Mat::Rolled,
+            96,
+            col,
+        );
+        pen.put(
+            tf(0.11, 0.035),
+            [0.03, 0.07],
+            rot,
+            Shape::Ellipse,
+            Mat::Rolled,
+            97,
+            col,
+            [0.0; 4],
         );
     }
     if p.t - p.anim.chat_t < 0.5 {
@@ -615,7 +689,7 @@ pub fn bird(pen: &mut Pen, p: &Perch) {
     }
 }
 
-/// The chatter: flecks of bright tin thrown out from its bill, gone in half a second.
+/// The chatter: pellets of pale clay thrown out from its bill, gone in half a second.
 fn flecks(pen: &mut Pen, from: [f64; 2], f: f64, age: f64) {
     let out = (age / 0.5).min(1.0);
     for i in 0..6 {
@@ -628,7 +702,7 @@ fn flecks(pen: &mut Pen, from: [f64; 2], f: f64, age: f64) {
             [s, s * 0.7],
             a * f + i as f64,
             Shape::Shard,
-            Mat::Tin,
+            Mat::Sleek,
             100 + i,
             [0.98, 0.95, 0.8, 1.0],
             [0.0; 4],
@@ -636,14 +710,14 @@ fn flecks(pen: &mut Pen, from: [f64; 2], f: f64, age: f64) {
     }
 }
 
-/// A thread of a friend's colour, fallen from a bird that has gone, settling to the floor.
+/// A streamer of a friend's colour, fallen from a bird that has gone, settling to the floor.
 pub fn thread(pen: &mut Pen, at: [f64; 2], age: f64, seat_col: [f32; 4]) {
     let fall = (age * age * 4.0).min(at[1].max(0.0));
     let y = at[1] - fall;
     let sway = 0.15 * (age * 5.0).sin() * (1.0 - (age / 3.0).min(1.0));
     let a = [at[0] + sway, y];
     let b = [at[0] - sway * 0.5 + 0.12, (y - 0.26).max(0.01)];
-    pen.rod(a, b, 0.013, Mat::Paint, 120, seat_col);
+    pen.rod(a, b, 0.03, Mat::Clay, 120, seat_col);
 }
 
 /// The way a hunter looks: where he walks, or toward the bird.
@@ -660,4 +734,38 @@ pub fn facing(h: &Hunter, bird_x: f64) -> f64 {
 /// How fast a walking hunter strides (for the step's sound): steps a second.
 pub fn cadence() -> f64 {
     WALK / 1.1
+}
+
+/// Where a hunter was sent: a peg of his colour pushed into the ground there, rising and sinking back in a
+/// second (the same on every phone: it marks where his figure walks to).
+pub fn peg(pen: &mut Pen, anim: &Anim, seat: u8, t: f64) {
+    let age = t - anim.to_t;
+    if !(0.0..1.2).contains(&age) {
+        return;
+    }
+    let up = (age / 0.15).min(1.0) * (1.0 - ((age - 0.8) / 0.4).clamp(0.0, 1.0));
+    let x = anim.to_x;
+    let col = seat_colour(seat);
+    let tall = 0.42 * up;
+    pen.rod([x, 0.0], [x, tall], 0.035, Mat::Rolled, 130, col);
+    pen.put(
+        [x, tall + 0.04],
+        [0.07, 0.07],
+        0.0,
+        Shape::Ellipse,
+        Mat::Clay,
+        131,
+        col,
+        [0.0; 4],
+    );
+    pen.put(
+        [x, 0.01],
+        [0.12 * up.max(0.3), 0.03],
+        0.0,
+        Shape::Ellipse,
+        Mat::Shadow,
+        132,
+        [0.0, 0.0, 0.0, 0.3],
+        [0.0, 0.0, 0.0, 3.0],
+    );
 }

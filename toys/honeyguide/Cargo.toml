@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The Honeyguide (a working title): Yao honey-hunters in the miombo of the Niassa Special Reserve, Mozambique, calling a wild greater honeyguide that leads them to a bees' nest for its wax; friends play the hunters and the bird on their own phones. Built from scrap and shot a frame at a time, as Sunrise Productions made The Legend of the Sky Kingdom (Harare, 2003)."
+description = "The Honeyguide (a working title): Yao honey-hunters in the miombo of the Niassa Special Reserve, Mozambique, calling a wild greater honeyguide that leads them to a bees' nest for its wax; friends play the hunters and the bird on their own phones. Modelled in plasticine and shot a frame at a time, as Klaybow Films made Bimbo's Books (Cape Town, 1985–87)."
 
 [lib]
 crate-type = ["lib", "staticlib"]

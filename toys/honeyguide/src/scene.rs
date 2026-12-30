@@ -1,32 +1,34 @@
-//! The set itself: the miombo built from scrap on the table. Each tree's trunk is strips of inner tube
-//! wound on, its branches bent wire, its crown cut tin leaves (olive house paint, and a few cut from a red
-//! can, as the miombo's new leaves come in red); the trees further back are flats of painted tin; Mecula's
-//! dome is galvanised sheet; the clouds are cotton wool on wire; the sun a bottle cap. The floor's litter
-//! is snipped tin, the grass at the front frayed sisal.
+//! The set itself: the miombo modelled in plasticine, clay on clay. Each tree's trunk is rolled clay over
+//! a wire, its bark scored along it with a comb; its branches thinner strands; its crown leaves pressed out
+//! one by one between finger and thumb (greens, and a few kneaded red, as the miombo's new leaves come in
+//! red); the trees further back are flatter, simpler, hazed toward the sky's clay; Mecula's dome is a
+//! smoothed lump; the clouds are white clay pinched off and pressed onto the sky; the sun a disc pressed
+//! flat with the thumb. The floor's fallen leaves are pressed clay, the grass at the front rolled strands.
 
 use crate::hunt::{tree, tree_at, unit, Tree};
 use crate::pieces::{Mat, Shape};
 use crate::view::{turn, Pen};
 
-pub const TRUNK: [f32; 4] = [0.27, 0.24, 0.22, 1.0];
-pub const WIRE: [f32; 4] = [0.22, 0.2, 0.18, 1.0];
+pub const TRUNK: [f32; 4] = [0.36, 0.25, 0.18, 1.0];
+pub const WIRE: [f32; 4] = [0.3, 0.21, 0.15, 1.0];
 const LEAVES: [[f32; 4]; 5] = [
-    [0.43, 0.47, 0.23, 1.0],
-    [0.34, 0.41, 0.2, 1.0],
-    [0.55, 0.53, 0.27, 1.0],
-    [0.39, 0.44, 0.27, 1.0],
-    [0.47, 0.42, 0.2, 1.0],
+    [0.36, 0.55, 0.2, 1.0],
+    [0.24, 0.46, 0.2, 1.0],
+    [0.52, 0.62, 0.24, 1.0],
+    [0.3, 0.5, 0.28, 1.0],
+    [0.46, 0.5, 0.18, 1.0],
 ];
-const RUST: [f32; 4] = [0.55, 0.3, 0.15, 0.9];
-const CAN_RED: [f32; 4] = [0.68, 0.16, 0.12, 1.0];
+/// a second clay kneaded in (a streak's colour)
+const RUST: [f32; 4] = [0.62, 0.34, 0.16, 0.9];
+const NEW_RED: [f32; 4] = [0.78, 0.2, 0.14, 1.0];
 
-/// The sky's flats: the bottle-cap sun on its arc and the cotton-wool clouds, at the back of the set.
+/// The sky board's clay: the sun's disc on its arc and the clouds, at the back of the set.
 pub fn sky(pen: &mut Pen, sun: [f64; 2], hour: f64) {
     let v = pen.v;
     let px = v.size[0] / v.s;
     let keep = (pen.k, pen.shadow.take());
     pen.k = 1.0;
-    // the sun: in pixels on the backdrop, laid through the trail's flat at its own scale
+    // the sun: a disc of clay pressed onto the sky
     let at = [v.x_of(sun[0]), (v.ground - sun[1]) / v.s];
     let r = px * 0.075;
     pen.put(
@@ -34,12 +36,12 @@ pub fn sky(pen: &mut Pen, sun: [f64; 2], hour: f64) {
         [r, r],
         hour * 0.4,
         Shape::Cap,
-        Mat::Metal,
+        Mat::Disc,
         7,
         [0.95, 0.74, 0.3, 1.0],
         [0.86, 0.32, 0.16, 0.8],
     );
-    // clouds: tufts of cotton wool pulled out and hung, drifting a little along their wire
+    // clouds: white clay pinched off in lumps and pressed onto the sky, moved a hair now and then
     for i in 0..4 {
         let fi = i as f64;
         let cx = v.x_of(v.size[0] * (0.1 + 0.27 * fi + 0.04 * (hour * 0.05 + fi).sin()));
@@ -55,9 +57,9 @@ pub fn sky(pen: &mut Pen, sun: [f64; 2], hour: f64) {
                 [w, w * 0.55],
                 0.0,
                 Shape::Tuft,
-                Mat::Cotton,
+                Mat::Puff,
                 (i * 7 + j) as u32,
-                [0.98, 0.96, 0.92, 0.9],
+                [0.97, 0.95, 0.9, 1.0],
                 [0.0; 4],
             );
         }
@@ -66,7 +68,7 @@ pub fn sky(pen: &mut Pen, sun: [f64; 2], hour: f64) {
     pen.shadow = keep.1;
 }
 
-/// Mecula, the reserve's mountain, cut from galvanised sheet, far back.
+/// Mecula, the reserve's mountain, a smoothed lump of blue-grey clay far back.
 pub fn mountain(pen: &mut Pen) {
     pen.k = 0.16;
     let (lo, hi) = pen.v.span(pen.k);
@@ -76,13 +78,13 @@ pub fn mountain(pen: &mut Pen) {
         let x = i as f64 * step + 40.0 * unit(3, i, 1);
         let w = 22.0 + 12.0 * unit(3, i, 2);
         let tall = 8.0 + 3.0 * unit(3, i, 3);
-        let col = [0.58, 0.6, 0.62, 1.0];
+        let col = [0.5, 0.56, 0.66, 1.0];
         pen.put(
             [x, 0.0],
             [w, tall],
             0.0,
             Shape::Ellipse,
-            Mat::Tin,
+            Mat::Sleek,
             i as u32,
             col,
             RUST,
@@ -92,27 +94,27 @@ pub fn mountain(pen: &mut Pen) {
             [w * 0.5, tall * 0.55],
             0.0,
             Shape::Ellipse,
-            Mat::Tin,
+            Mat::Sleek,
             i as u32 + 17,
-            [0.52, 0.55, 0.57, 1.0],
+            [0.45, 0.5, 0.6, 1.0],
             RUST,
         );
     }
-    // the back of the floor: sacking laid up to the backdrop, over the mountain's foot
+    // the back of the floor: clay laid up to the sky board, over the mountain's foot
     let mid = 0.5 * (lo + hi);
     pen.put(
         [mid, -30.0],
         [(hi - lo) * 0.6 + 10.0, 30.0],
         0.0,
         Shape::Box,
-        Mat::Hessian,
+        Mat::Combed,
         5,
         [0.66, 0.56, 0.4, 1.0],
         [0.0; 4],
     );
 }
 
-/// A flat of far trees at depth `k`, painted tin silhouettes hazed toward the sky.
+/// A row of far trees at depth `k`, simpler, hazed toward the sky.
 pub fn far_trees(pen: &mut Pen, k: f64, seed: u32, haze: [f32; 4]) {
     pen.k = k;
     let (lo, hi) = pen.v.span(k);
@@ -125,8 +127,8 @@ pub fn far_trees(pen: &mut Pen, k: f64, seed: u32, haze: [f32; 4]) {
         pen.rod(
             [x, 0.0],
             [x + t.lean, t.fork],
-            0.14,
-            Mat::Paint,
+            0.2,
+            Mat::Clay,
             t.seed,
             trunk,
         );
@@ -137,7 +139,7 @@ pub fn far_trees(pen: &mut Pen, k: f64, seed: u32, haze: [f32; 4]) {
                 [x + t.lean, t.fork],
                 tip,
                 0.07,
-                Mat::Paint,
+                Mat::Clay,
                 t.seed.wrapping_add(j),
                 trunk,
             );
@@ -154,7 +156,7 @@ pub fn far_trees(pen: &mut Pen, k: f64, seed: u32, haze: [f32; 4]) {
                 [0.5, 0.2],
                 (unit(seed, i, 40 + j) - 0.5) * 1.2,
                 Shape::Leaf,
-                Mat::Paint,
+                Mat::Clay,
                 t.seed.wrapping_add(j),
                 col,
                 [0.0; 4],
@@ -172,7 +174,7 @@ fn blend(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
     ]
 }
 
-/// The trail's own trees, each built of inner tube, wire and tin.
+/// The trail's own trees, each modelled over its wire.
 pub fn trees(pen: &mut Pen, seed: u32, mut each: impl FnMut(&mut Pen, &Tree)) {
     pen.k = 1.0;
     let (lo, hi) = pen.v.span(1.0);
@@ -187,25 +189,25 @@ pub fn trees(pen: &mut Pen, seed: u32, mut each: impl FnMut(&mut Pen, &Tree)) {
 }
 
 fn trunk(pen: &mut Pen, t: &Tree) {
-    // strips of inner tube wound up the stick: each a band, a little wider or narrower than the last
-    let n = 7;
+    // clay rolled onto the wire in lengths, each a little thicker or thinner than the last, scored along
+    let n = 3;
     for j in 0..n {
         let u0 = j as f64 / n as f64;
-        let u1 = (j + 1) as f64 / n as f64;
-        let r = 0.2 - 0.06 * u0 + 0.025 * (unit(t.seed, j, 1) - 0.5);
+        let u1 = ((j + 1) as f64 / n as f64 + 0.08).min(1.0);
+        let r = 0.27 - 0.07 * u0 + 0.03 * (unit(t.seed, j, 1) - 0.5);
         let a = [t.x + t.lean * u0, t.fork * u0];
         let b = [t.x + t.lean * u1, t.fork * u1 + 0.05];
         let shade = 0.9 + 0.2 * unit(t.seed, j, 2) as f32;
         let col = [TRUNK[0] * shade, TRUNK[1] * shade, TRUNK[2] * shade, 1.0];
-        pen.rod(a, b, r, Mat::Rubber, t.seed.wrapping_add(j as u32), col);
+        pen.rod(a, b, r, Mat::Combed, t.seed.wrapping_add(j as u32), col);
     }
-    // the foot: tube flared out over the floor
+    // the foot: clay pushed out over the floor
     pen.put(
         [t.x, 0.12],
         [0.34, 0.16],
         0.0,
         Shape::Ellipse,
-        Mat::Rubber,
+        Mat::Rolled,
         t.seed,
         TRUNK,
         [0.0; 4],
@@ -229,7 +231,7 @@ fn crown(pen: &mut Pen, t: &Tree) {
             fork,
             mid,
             0.085,
-            Mat::Wire,
+            Mat::Coil,
             t.seed.wrapping_add(j as u32),
             WIRE,
         );
@@ -237,7 +239,7 @@ fn crown(pen: &mut Pen, t: &Tree) {
             mid,
             tip,
             0.05,
-            Mat::Wire,
+            Mat::Coil,
             t.seed.wrapping_add(9 + j as u32),
             WIRE,
         );
@@ -246,7 +248,7 @@ fn crown(pen: &mut Pen, t: &Tree) {
             mid,
             twig,
             0.03,
-            Mat::Wire,
+            Mat::Coil,
             t.seed.wrapping_add(19 + j as u32),
             WIRE,
         );
@@ -259,7 +261,7 @@ fn crown(pen: &mut Pen, t: &Tree) {
             root,
             [p[0] + side * 0.3, p[1] - 0.04],
             0.032,
-            Mat::Wire,
+            Mat::Coil,
             t.seed.wrapping_add(31),
             WIRE,
         );
@@ -279,11 +281,11 @@ fn crown(pen: &mut Pen, t: &Tree) {
             let red = unit(t.seed, key, 53) < 0.025;
             let flush = !red && unit(t.seed, key, 54) < 0.14;
             let (mat, col, col2) = if red {
-                (Mat::Can, CAN_RED, [0.85, 0.82, 0.72, 1.0])
+                (Mat::Marbled, NEW_RED, [0.92, 0.5, 0.3, 0.8])
             } else if flush {
-                (Mat::Tin, [0.62, 0.3, 0.18, 1.0], RUST)
+                (Mat::Marbled, [0.62, 0.3, 0.18, 1.0], RUST)
             } else {
-                (Mat::Tin, LEAVES[(key as usize) % 5], RUST)
+                (Mat::Clay, LEAVES[(key as usize) % 5], RUST)
             };
             pen.put(
                 p,
@@ -325,7 +327,7 @@ pub fn floor_shade(pen: &mut Pen, seed: u32, dx: f64, a: f32) {
     pen.shadow = keep;
 }
 
-/// Snipped tin on the floor: fallen leaves.
+/// Pressed clay on the floor: fallen leaves.
 pub fn litter(pen: &mut Pen, seed: u32) {
     pen.k = 1.0;
     let (lo, hi) = pen.v.span(1.0);
@@ -345,7 +347,7 @@ pub fn litter(pen: &mut Pen, seed: u32) {
             [0.16 + 0.08 * unit(seed ^ 77, i, 6), 0.05],
             (unit(seed ^ 77, i, 4) - 0.5) * 0.6,
             Shape::Leaf,
-            Mat::Paint,
+            Mat::Clay,
             i as u32,
             col,
             RUST,
@@ -353,12 +355,13 @@ pub fn litter(pen: &mut Pen, seed: u32) {
     }
 }
 
-/// The front of the set: tufts of frayed sisal, nearer than the trail, sliding past fastest.
+/// The front of the set: tufts of rolled clay grass, nearer than the trail, sliding past fastest.
 pub fn grass(pen: &mut Pen, seed: u32) {
     tufts(pen, seed, 1.28, 0.6, 1.0);
 }
 
-/// Tufts of frayed sisal on the floor at depth `k`, `step` apart on the whole, `size` times as tall.
+/// Tufts of grass, strands of clay stuck in the floor at depth `k`, `step` apart on the whole, `size`
+/// times as tall.
 pub fn tufts(pen: &mut Pen, seed: u32, k: f64, step: f64, size: f64) {
     pen.k = k;
     let (lo, hi) = pen.v.span(pen.k);
@@ -388,9 +391,9 @@ pub fn tufts(pen: &mut Pen, seed: u32, k: f64, step: f64, size: f64) {
                 [len * 0.5, 0.035 * size.max(0.6)],
                 turn([tip[0] - x, tip[1] - base]),
                 Shape::Leaf,
-                Mat::Hessian,
+                Mat::Coil,
                 (i * 8 + j as i64) as u32,
-                [0.74 * shade, 0.62 * shade, 0.4 * shade, 1.0],
+                [0.8 * shade, 0.66 * shade, 0.32 * shade, 1.0],
                 [0.0; 4],
             );
         }

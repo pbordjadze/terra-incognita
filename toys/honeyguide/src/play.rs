@@ -33,6 +33,9 @@ pub struct Anim {
     pub call_t: f64,
     pub chop_t: f64,
     pub chat_t: f64,
+    /// where the hunter was last sent, and when (a peg marks it)
+    pub to_x: f64,
+    pub to_t: f64,
     calls: u32,
     chops: u32,
     chats: u32,
@@ -47,6 +50,8 @@ impl Default for Anim {
             call_t: -100.0,
             chop_t: -100.0,
             chat_t: -100.0,
+            to_x: 0.0,
+            to_t: -100.0,
             calls: 0,
             chops: 0,
             chats: 0,
@@ -61,6 +66,7 @@ impl Anim {
         if !self.seen {
             *self = Anim {
                 last_x: h.x,
+                to_x: h.to,
                 calls: h.calls,
                 chops: h.chops,
                 seen: true,
@@ -70,6 +76,10 @@ impl Anim {
         }
         self.stride += (h.x - self.last_x).abs().min(3.0);
         self.last_x = h.x;
+        if (h.to - self.to_x).abs() > 0.05 {
+            self.to_x = h.to;
+            self.to_t = t;
+        }
         let called = h.calls != self.calls;
         let cut = h.chops != self.chops;
         self.calls = h.calls;
