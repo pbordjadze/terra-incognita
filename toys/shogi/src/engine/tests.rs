@@ -117,3 +117,17 @@ fn the_search_knows_the_games_past() {
     fresh.set_past(&keys[..2], &checks[..1]);
     assert_eq!(fresh.repeated(now, 0, false), None);
 }
+
+/// The checks are counted from the first time a position stood, as the game counts them: quiet moves
+/// before checks make the repetition a draw, though the last cycle was all checks.
+#[test]
+fn a_repetition_counts_from_its_first_time() {
+    use super::search::Search;
+    let (p, a, b, c, d, e, f, r) = (1u64, 2, 3, 4, 5, 6, 7, 8);
+    let keys = [p, a, b, c, p, d, e, f, r];
+    // checks[j]: the move into keys[j + 1] gave check: the first cycle quiet, the second all checks
+    let checks = [false, false, false, false, true, true, true, true];
+    let mut s = Search::new();
+    s.set_past(&keys, &checks);
+    assert_eq!(s.repeated(p, 0, true), Some(0));
+}

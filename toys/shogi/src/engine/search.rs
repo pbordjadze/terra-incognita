@@ -80,6 +80,9 @@ struct Frame {
     made: Option<(Move, Undo)>,
     qs: bool,
     legal: u32,
+    /// how many repetitions the search had met when the node began: a node whose own search met one is
+    /// worth what it is only on this path, and is kept out of the table
+    reps: u32,
 }
 
 pub struct Search {
@@ -102,6 +105,8 @@ pub struct Search {
     /// a little chosen randomness at the root, by move: its seed and size (the weak strengths)
     pub noise: (u64, i32),
     pub nodes: u64,
+    /// repetitions met so far (`Frame::reps`)
+    reps: u32,
     /// a root settled as it began (its value, no move)
     done: Option<(i32, Option<Move>)>,
     /// the root's best move once its node is done
@@ -132,6 +137,7 @@ impl Search {
             root_depth: 1,
             noise: (0, 0),
             nodes: 0,
+            reps: 0,
             done: None,
             root_move: None,
         }
@@ -191,8 +197,9 @@ impl Search {
                 self.past_check[np - (k - nq)]
             }
         };
-        // the same side to move: an even number of moves back
-        let ago = (2..=nq + np).step_by(2).find(|&k| key(k) == h)?;
+        // the same side to move: an even number of moves back; the checks are counted from the oldest
+        // time it stood, as the game counts them from the first
+        let ago = (2..=nq + np).step_by(2).filter(|&k| key(k) == h).last()?;
         Some(Self::repeat(ago, check))
     }
 
@@ -284,6 +291,7 @@ impl Search {
         let in_check = self.pos.in_check();
         if ply > 0 {
             if let Some(v) = self.repeated(h, ply, in_check) {
+                self.reps = self.reps.wrapping_add(1);
                 return Some(v);
             }
         }
@@ -335,6 +343,7 @@ impl Search {
             made: None,
             qs,
             legal: 0,
+            reps: self.reps,
         });
         None
     }
@@ -466,7 +475,7 @@ impl Search {
         } else {
             f.best
         };
-        if !f.qs {
+        if !f.qs && self.reps == f.reps {
             let bound = if v <= f.alpha0 {
                 Bound::Upper
             } else if v >= f.beta {

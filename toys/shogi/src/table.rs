@@ -2,8 +2,8 @@
 //! in a hand or on their way, and what is heard. Nothing here draws; `scene.rs` draws it as it is.
 //!
 //! Before anyone touches it the toy plays itself, both sides. A touch starts a game of one's own (the
-//! seat touched plays first, 先手); the other seat stays the toy's until someone moves its pieces on its
-//! turn. A piece is lifted by a finger, its moves are marked, and it is set down on one (or tapped, then
+//! seat touched plays first, 先手); the other seat stays the toy's until someone lifts its pieces on its
+//! turn (a touch on them off its turn makes the toy wait a moment on its next, for them to). A piece is lifted by a finger, its moves are marked, and it is set down on one (or tapped, then
 //! its square tapped); set down anywhere else it slides home. Where a piece may promote but needn't, both
 //! its faces are offered and a touch picks one. A finished game waits for a touch to start the next, the
 //! sides swapped, as the Association replays a drawn game (第8条4項).
@@ -143,6 +143,9 @@ pub struct Table {
     /// Not before this may the toy move (a moment to see the last move).
     wait_until: f64,
     last_touch: f64,
+    /// When each seat's pieces were last touched while it was the toy's and not its move: someone may be
+    /// sitting down to take it, so on its next turn the toy waits a moment for them (`COURTED`, `GRACE`).
+    courted: [f64; 2],
     pub now: f64,
     pub round: Match,
 }
@@ -154,6 +157,10 @@ const PAUSE_SHOW: f64 = 0.6;
 const PAUSE_PLAY: f64 = 0.45;
 /// How long before the table, left alone, goes back to playing itself.
 pub const IDLE: f64 = 120.0;
+/// How long a touch on the toy's pieces off its turn is remembered, and how long into its turn it then
+/// waits for the person to lift one of them before it moves itself.
+const COURTED: f64 = 20.0;
+const GRACE: f64 = 3.0;
 
 impl Table {
     pub fn new() -> Table {
@@ -177,6 +184,7 @@ impl Table {
             think: Think::new(),
             wait_until: 0.3,
             last_touch: f64::NEG_INFINITY,
+            courted: [f64::NEG_INFINITY; 2],
             now: 0.0,
             round: Table::fresh_match(),
         }
@@ -311,8 +319,14 @@ impl Table {
         if busy || !self.toy_to_move() || t < self.wait_until {
             return;
         }
+        let seat = self.seat_of(self.game.pos.side);
+        if self.mode == Mode::Play
+            && t - self.courted[seat] < COURTED
+            && t < self.turned_at.max(self.courted[seat]) + GRACE
+        {
+            return;
+        }
         if !self.think.busy() {
-            let seat = self.seat_of(self.game.pos.side);
             let seed = self.games * 1000 + self.game.moves().len() as u64;
             let (keys, checks) = self.game.past();
             self.think.set_past(keys, checks);
@@ -485,12 +499,18 @@ impl Table {
             self.drop_held(t);
             return false;
         };
+        // a person takes the toy's side by lifting its piece on its turn; a touch off its turn only makes
+        // the toy wait for them a moment on its next one, so someone alone may touch its pieces to look
+        let s = self.seat_of(piece.color);
+        if piece.color == self.game.pos.side {
+            self.claim(s);
+        } else if !self.human[s] {
+            self.courted[s] = t;
+        }
         if piece.color != self.game.pos.side || !self.motions.is_empty() {
             self.drop_held(t);
             return true;
         }
-        // a person takes the toy's side by lifting its piece on its turn, never by a touch off it
-        self.claim(self.seat_of(piece.color));
         let mut pos = self.game.pos.clone();
         let moves = moves_of(&mut pos, from);
         self.held = Some(Held {

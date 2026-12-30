@@ -336,4 +336,48 @@ fn a_touch_off_its_turn_leaves_the_toy_its_side() {
     let (vx, vy) = view(t.bottom, x, y);
     t.down(&l, 2, l.cell(vx, vy), 1, 0.5);
     assert_eq!(t.human, [true, false]);
+    // but the toy waits a moment on its turn for whoever touched it: they lift its piece and it is theirs
+    let mut pos = t.game.pos.clone();
+    let m = pos.legal_moves()[0];
+    t.play_or_choose(m, 1.0, true);
+    let now = run(&mut t, 1.0, 1.5);
+    assert_eq!(
+        t.game.moves().len(),
+        1,
+        "the toy waits for the one who touched its piece"
+    );
+    let mut pos = t.game.pos.clone();
+    let reply = pos.legal_moves()[0];
+    let From::Board(from) = reply.from else {
+        unreachable!("no hands at the start")
+    };
+    let (x, y) = xy(from);
+    let (vx, vy) = view(t.bottom, x, y);
+    t.down(&l, 3, l.cell(vx, vy), 1, now);
+    assert_eq!(t.human, [true, true]);
+}
+
+/// Touched off its turn and then left, the toy plays its move a moment late, and no later.
+#[test]
+fn a_touch_off_its_turn_only_delays_the_toy() {
+    let mut t = Table::new();
+    let l = Layout::new([390.0, 844.0]);
+    t.down(&l, 1, [195.0, 800.0], 0, 0.0);
+    let far = t.color_of(1);
+    let sq = (0..81u8)
+        .find(|&s| t.game.pos.at(s).is_some_and(|p| p.color == far))
+        .expect("a far piece");
+    let (x, y) = xy(sq);
+    let (vx, vy) = view(t.bottom, x, y);
+    t.down(&l, 2, l.cell(vx, vy), 1, 0.5);
+    let mut pos = t.game.pos.clone();
+    let m = pos.legal_moves()[0];
+    t.play_or_choose(m, 1.0, true);
+    run(&mut t, 1.0, 8.0);
+    assert_eq!(t.human, [true, false]);
+    assert_eq!(
+        t.game.moves().len(),
+        2,
+        "the toy moved once the moment passed"
+    );
 }
