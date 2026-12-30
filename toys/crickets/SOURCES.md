@@ -64,8 +64,9 @@ degrees and one of the second type may retard it 200 degrees."
 - Each cricket's own rate is up to 4% off the field's; with the temperature's rule off, each takes a rate
   of its own, half to one and a half times the field's at 65 °F.
 - Rests: a cricket rests for 2 to 7 seconds about once a hundred chirps, listening all the while.
-- The night: 76 °F at dusk cooling toward 56 °F, a round of three minutes (a few degrees in the first
-  twenty seconds), then a short day before the next dusk. A plausible August night in Medford, not a record of one.
+- The night: 76 °F at dusk cooling toward 56 °F, a round of two and a half minutes (about six degrees in the first
+  twenty seconds, so the chirp slows from about 0.42 s a cycle to 0.50 s as you watch), then a short day
+  before the next dusk; a real night takes hours. A plausible August night in Medford, not a record of one.
 - The pulses' rate kept in step with the chirps' (52 a second at 77 °F); the tone falling 9 Hz a degree.
   Both slow and fall in tree crickets as it cools; these slopes are ours.
 - The crickets' eyes are a cartoon's, and the players' coloured wings and marks are ours (a snowy tree
@@ -121,12 +122,44 @@ released November 27, 1936. Wikipedia, *Fleischer Studios*: in New York on Broad
 4. The cel stands in its frame in front: vines, leaves, the field's crickets and the players' crickets, inked
    with a keyline and painted flat on the back, lit by the foreground lamps, on ones; the light wheels turn
    both sets of lamps from dusk to moonlight, dawn and day.
-5. The crickets bounce to the beat, up between beats and landing on it with a squash and a spread (ours,
-   after the period's cartoons dancing to their music; no source on it was fetched).
+5. The crickets move as the studio's figures did (below, *How the studio's figures moved*): each leg one
+   even hose with no knee, bowing out as the body comes down on it so its length holds (a real cricket's
+   legs are jointed; the hoses are the cartoon's), the body squashed wide and stretched thin with its
+   volume kept, the antennae flung down a drawing after it lands. The dance is a cycle of six drawings a
+   beat, held between, as the crowd's below is: contact and squash on the beat, rebound, stretch, the top,
+   the fall, down to meet it; a chirp squashes it one drawing deep. Every cricket in the field is on the
+   same drawing, as a Fleischer crowd is, and the field dances bigger, and the leaves dip with it, the more
+   of the room is in time.
 6. Three-strip Technicolor printed by dye transfer: three records, impure dyes, a hair's misregistration,
    the gate's weave, grain and dust.
 
-**Ours:** the set's contents (the studio's were Sindbad's island and the like); the ray-marching standing in
+**How the studio's figures moved.** Two kinds of source.
+
+An animator's own account: Gordon Sheehan, who painted cels, traced and in-betweened at Fleischer's before
+he animated, interviewed by Harry Arnold and Dave Daruszka for *Zoetrope* (about 1976), reproduced by Mark
+Mayerson (https://mayersononanimation.blogspot.com/2008/02/gordan-sheehan-part-2.html): "In inbetweening you
+learned to work from exposure sheets"; "you studied them to learn how drawings were combined and timed";
+"you were handling experienced animators' extremes all the time"; "An animator judged his timing and the
+effect of his action, by flipping the drawings"; "Pencil tests just weren't heard of in those days except
+in a few extreme cases"; the rotoscope was used for characters "such as a dance scene in which the rhythm
+and movement were important." So the toy's dance is drawn as extremes on the beat with breakdowns between,
+not a smooth curve. Wikipedia, *Rubber hose animation*: limbs "drawn as flowing curves, without
+articulation (no hinged knees or elbows)"; Fleischer Studios "held on to the rubber-hose style the
+longest".
+
+The films themselves, stepped through a frame at a time: *Swing You Sinners!* (Talkartoon, 1930, directed by
+Dave Fleischer, animated by Ted Sears and Willard Bowsky, the credits say; the Internet Archive's
+transfer, https://archive.org/details/swing-you-sinners, at 23.76 frames a second). What its frames show,
+measured by us:
+- At 5:58 two ghosts dance side by side on the same drawings, on ones, in a cycle of four: arms out with the
+  fingers splayed, a breakdown, the arms bent into one hoop with no elbow, a breakdown. The arms stay one
+  width all along; the bend is the whole limb. The phrase ends with both squashed down into a puddle and
+  stretched back up.
+- At 7:36 a crowd of a few dozen waves its arms as one, every figure on the same drawing, a cycle of six
+  drawings on twos, about twelve frames, which is the beat its soundtrack's onsets give (about 0.47 s).
+
+**Ours:** the six drawings of the crickets' dance and their sizes (read from the frames above, not traced
+from them); the set's contents (the studio's were Sindbad's island and the like); the ray-marching standing in
 for a model shop; the turn's speed; the gouache texture; the dyes' impurities and the registration error
 (our reading, not measured from a print). The patent's light wheels and lamps are followed; their colours are
 ours.

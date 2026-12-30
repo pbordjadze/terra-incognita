@@ -3,6 +3,9 @@
 //! so overlapping parts share one outline, as paint on the back of an inked cel does. Everything is lit by
 //! the foreground lamps (`lamp`), whose light wheel turns with the night.
 //!
+//! The figures move as the studio's did (`SOURCES.md`): rubber-hose legs with no knees, squash and
+//! stretch with the volume kept, and a dance of six drawings a beat, held between drawings.
+//!
 //! The crickets are snowy tree crickets (15 to 18 mm, pale green with translucent pale wings; the males
 //! sing with their broad wings raised over the back). A cartoon gives them eyes; the rest is the insect.
 
