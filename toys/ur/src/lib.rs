@@ -272,10 +272,14 @@ impl Toy for Ur {
                     Stage::Won { .. } => {
                         self.round.touch(t);
                         if self.round.playing() {
+                            // the same people at the same ends: a touch to play again takes nothing
+                            // from the toy (a touch on its end during play does)
                             let humans = self.table.human;
                             self.table.new_game(&self.layout, self.t);
                             self.table.human = humans;
-                            self.table.take(side);
+                            if !humans.iter().any(|&h| h) {
+                                self.table.take(side);
+                            }
                             self.told = 0;
                         }
                         return;

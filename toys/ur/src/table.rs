@@ -634,7 +634,11 @@ impl Table {
     /// The table's layout changed: everything put where it now belongs.
     pub fn relay(&mut self, l: &Layout) {
         self.pieces.snap(l);
-        let side = self.turn();
+        // the dice lie at the thrower's end (after a win, the winner's)
+        let side = match (&self.phase, self.game.pos.winner()) {
+            (Phase::Over { .. }, Some(w)) => w as usize,
+            _ => self.turn(),
+        };
         self.dice.walls = l.dice_ground(side);
         if let Some(tr) = self.travel.take() {
             let _ = tr;
@@ -647,7 +651,9 @@ impl Table {
                 self.phase = Phase::Throw { since: 0.0 };
             }
             Phase::Carry { .. } => {}
-            _ => self.dice.gather(l.dice_rest(side), 0.0),
+            // a throw lies on the table (being read, passed, moved by or the last of the game): the same
+            // faces up, carried to where that end's dice now lie
+            _ => self.dice.shift_to(l.dice_rest(side)),
         }
         self.dice.keep_in();
     }
@@ -694,6 +700,44 @@ mod tests {
         let throws = tb.game.record.len() as f64;
         eprintln!("a game of {throws} throws in {t:.0} s");
         assert!(t / throws < 2.6, "{} s a throw", t / throws);
+    }
+
+    #[test]
+    fn a_relaid_table_shows_the_throw_being_played() {
+        let l = Layout::new([390.0, 844.0], Edge::Bottom);
+        let mut tb = Table::new(&l, Rules::default(), 7);
+        let mut t = 0.0;
+        let mut seen = 0;
+        while seen < 6 && t < 300.0 {
+            tb.update(&l, t, 1.0 / 60.0);
+            t += 1.0 / 60.0;
+            if let Phase::Read { throw, .. } = tb.phase {
+                if tb.dice.resting() && tb.dice.score() == throw {
+                    // the phone turned, or the card opened full: the same faces, at that end's new place
+                    let turned = Layout::new([844.0, 390.0], Edge::Right);
+                    tb.relay(&turned);
+                    assert_eq!(tb.dice.score(), throw);
+                    let g = turned.dice_ground(tb.turn());
+                    for d in &tb.dice.d {
+                        assert!(
+                            d.at[0] >= g[0]
+                                && d.at[0] <= g[2]
+                                && d.at[1] >= g[1]
+                                && d.at[1] <= g[3]
+                        );
+                    }
+                    tb.relay(&l);
+                    assert_eq!(tb.dice.score(), throw);
+                    seen += 1;
+                    // on to the next throw
+                    while matches!(tb.phase, Phase::Read { .. }) && t < 300.0 {
+                        tb.update(&l, t, 1.0 / 60.0);
+                        t += 1.0 / 60.0;
+                    }
+                }
+            }
+        }
+        assert_eq!(seen, 6);
     }
 
     #[test]

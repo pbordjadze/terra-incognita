@@ -338,6 +338,21 @@ impl Dice {
         }
     }
 
+    /// Carried, as they lie, so their middle is at `at`: each keeps its face and its place among the others
+    /// (the table relaid while a throw is read, so the dice still show the throw being played).
+    pub fn shift_to(&mut self, at: [f64; 2]) {
+        let n = self.d.len() as f64;
+        let mid = self
+            .d
+            .iter()
+            .fold([0.0, 0.0], |m, d| [m[0] + d.at[0] / n, m[1] + d.at[1] / n]);
+        self.carry([at[0] - mid[0], at[1] - mid[1]]);
+        for d in self.d.iter_mut() {
+            d.v = [0.0; 3];
+            d.w = [0.0; 3];
+        }
+    }
+
     /// Picked up in a hand at `at`, `lift` points up, jostling as the hand moves.
     pub fn hold(&mut self, at: [f64; 2], lift: f64, t: f64) {
         for (i, d) in self.d.iter_mut().enumerate() {
