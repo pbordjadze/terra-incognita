@@ -318,3 +318,22 @@ fn a_second_player_takes_the_toys_side_in_the_next_game() {
         "the toy doesn't move a person's side"
     );
 }
+
+/// A touch on the toy's piece while it is not the toy's move doesn't take its side: someone playing alone
+/// may touch the other pieces to look at them.
+#[test]
+fn a_touch_off_its_turn_leaves_the_toy_its_side() {
+    let mut t = Table::new();
+    let l = Layout::new([390.0, 844.0]);
+    t.down(&l, 1, [195.0, 800.0], 0, 0.0);
+    assert_eq!(t.human, [true, false]);
+    assert_eq!(t.seat_of(t.game.pos.side), 0);
+    let far = t.color_of(1);
+    let sq = (0..81u8)
+        .find(|&s| t.game.pos.at(s).is_some_and(|p| p.color == far))
+        .expect("a far piece");
+    let (x, y) = xy(sq);
+    let (vx, vy) = view(t.bottom, x, y);
+    t.down(&l, 2, l.cell(vx, vy), 1, 0.5);
+    assert_eq!(t.human, [true, false]);
+}

@@ -53,7 +53,8 @@ down on the wooden board." The lines are drawn raised; the board is 2 sun (62 mm
 (https://www.chessprogramming.org/Alpha-Beta, Iterative Deepening, Quiescence Search, Transposition Table,
 MVV-LVA, Killer Heuristic, History Heuristic, Check Extensions); no engine's code was read or copied. A negamax
 on an explicit stack, so it can stop after any number of nodes and pick up again next frame; quiescence over
-captures; a 2^17 transposition table; the evaluation is material (in hand worth a tenth more), the king's guard
+captures; a 2^17 transposition table; a position that stood before, in the game or on the search's path, scored as
+the game will judge its fourth (lost by the side that checked all the way, a draw otherwise); the evaluation is material (in hand worth a tenth more), the king's guard
 and the attackers near the other king, the pawns' advance. Three strengths: depth 1 and 4,000 nodes with wide
 noise at the root, depth 3 and 60,000 nodes with a little, depth 12 and 300,000 nodes with none. On a phone it
 thinks until 2.5 ms of the frame are spent (in 400-node steps); headless, 1,200 nodes a frame, so every check

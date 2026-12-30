@@ -82,3 +82,38 @@ fn it_plays_a_whole_game_by_the_rules() {
     }
     assert!(g.moves().len() > 20);
 }
+
+/// A repetition is judged as the game judges the fourth: lost by the side that checked with every move
+/// since the position stood, a draw otherwise.
+#[test]
+fn a_repetition_by_checks_is_lost_by_the_checker() {
+    use super::search::{Search, REPEAT_WIN};
+    // four moves back: the moves into 0 and 2 moves back were the other side's, into 1 and 3 ours
+    assert_eq!(Search::repeat(4, |k| k % 2 == 0), REPEAT_WIN);
+    assert_eq!(Search::repeat(4, |k| k % 2 == 1), -REPEAT_WIN);
+    assert_eq!(Search::repeat(4, |_| false), 0);
+    assert_eq!(Search::repeat(4, |k| k == 0), 0);
+}
+
+/// The search sees the game's own earlier positions, not only its path: kings stepped out and back
+/// leave the start standing twice, and a position from before the root is known as a repeat.
+#[test]
+fn the_search_knows_the_games_past() {
+    use super::search::Search;
+    let mut g = Game::new(Rules::default());
+    for l in ["5i5h", "5a5b", "5h5i", "5b5a", "5i5h"] {
+        let mut pos = g.pos.clone();
+        let m = Move::from_line(&mut pos, l).expect("a move");
+        assert!(g.play(m));
+    }
+    let (keys, checks) = g.past();
+    let mut s = Search::new();
+    s.set_past(keys, checks);
+    // black's king out once more, white to move: as it stood four moves back
+    let now = g.pos.hash();
+    assert_eq!(s.repeated(now, 0, false), Some(0));
+    // with only the start before it, nothing repeats
+    let mut fresh = Search::new();
+    fresh.set_past(&keys[..2], &checks[..1]);
+    assert_eq!(fresh.repeated(now, 0, false), None);
+}

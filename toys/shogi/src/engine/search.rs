@@ -12,6 +12,8 @@ const INF: i32 = 32_000;
 /// The deepest the search goes, quiescence included.
 pub const MAX_PLY: usize = 40;
 const TT_BITS: u32 = 17;
+/// A repetition won by the side the other checked all the way through: as good as a won game, below a mate.
+pub const REPEAT_WIN: i32 = 20_000;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Bound {
@@ -86,8 +88,13 @@ pub struct Search {
     buf: Vec<Vec<Move>>,
     order: Vec<Vec<i32>>,
     stack: Vec<Frame>,
-    /// the position's key at each ply on the way down (a repeat on the path is a draw)
+    /// the position's key at each ply on the way down, and whether it stood in check
     path: Vec<u64>,
+    path_check: Vec<bool>,
+    /// the game's positions before the root, oldest first, each with whether it stood in check (a repeat
+    /// of one, or of the path, is judged as `Game` judges the fourth: `repeat`)
+    past: Vec<u64>,
+    past_check: Vec<bool>,
     killers: Vec<[Option<Move>; 2]>,
     history: Vec<i32>,
     /// how far the root's iteration goes (checks extend only within twice it)
@@ -117,6 +124,9 @@ impl Search {
             order: (0..MAX_PLY).map(|_| Vec::with_capacity(640)).collect(),
             stack: Vec::with_capacity(MAX_PLY),
             path: Vec::with_capacity(MAX_PLY + 1),
+            path_check: Vec::with_capacity(MAX_PLY + 1),
+            past: Vec::new(),
+            past_check: Vec::new(),
             killers: vec![[None; 2]; MAX_PLY],
             history: vec![0; 88 * 81],
             root_depth: 1,
@@ -134,11 +144,64 @@ impl Search {
         self.killers.iter_mut().for_each(|k| *k = [None; 2]);
     }
 
+    /// The game so far: each position's key from the start's, the root's last (it is left out), and
+    /// whether each move gave check (`checks[j]` for `keys[j + 1]`).
+    pub fn set_past(&mut self, keys: &[u64], checks: &[bool]) {
+        let n = keys.len().saturating_sub(1);
+        self.past.clear();
+        self.past.extend_from_slice(&keys[..n]);
+        self.past_check.clear();
+        self.past_check
+            .extend((0..n).map(|i| i > 0 && checks.get(i - 1).copied().unwrap_or(false)));
+    }
+
+    /// A position come round again, seen from the side to move in it: a loss for the side that checked
+    /// with every move since it last stood (連続王手の千日手), otherwise a draw. `ago` is how many moves back it
+    /// stood; `check(k)` whether the position `k` moves back stood in check (the move into it gave check).
+    pub(crate) fn repeat(ago: usize, check: impl Fn(usize) -> bool) -> i32 {
+        // the moves into 0, 2, 4.. moves back were the other side's; into 1, 3.. this side's
+        let theirs = (0..ago).step_by(2).all(&check);
+        let ours = ago > 1 && (1..ago).step_by(2).all(&check);
+        if theirs {
+            REPEAT_WIN
+        } else if ours {
+            -REPEAT_WIN
+        } else {
+            0
+        }
+    }
+
+    /// Whether this node's position stood before, on the path or in the game: its value if so.
+    pub(crate) fn repeated(&self, h: u64, ply: usize, in_check: bool) -> Option<i32> {
+        let (np, nq) = (self.past.len(), ply);
+        // position k moves back: path[ply - k] for k <= ply, then the game's past
+        let key = |k: usize| {
+            if k <= nq {
+                self.path[nq - k]
+            } else {
+                self.past[np - (k - nq)]
+            }
+        };
+        let check = |k: usize| {
+            if k == 0 {
+                in_check
+            } else if k <= nq {
+                self.path_check[nq - k]
+            } else {
+                self.past_check[np - (k - nq)]
+            }
+        };
+        // the same side to move: an even number of moves back
+        let ago = (2..=nq + np).step_by(2).find(|&k| key(k) == h)?;
+        Some(Self::repeat(ago, check))
+    }
+
     /// Begins a search of `pos` to `depth`; `run` carries it out.
     pub fn start(&mut self, pos: &Position, depth: i32) {
         self.pos = pos.clone();
         self.stack.clear();
         self.path.clear();
+        self.path_check.clear();
         self.done = None;
         self.root_move = None;
         self.root_depth = depth;
@@ -217,14 +280,18 @@ impl Search {
         self.nodes += 1;
         let h = self.pos.hash();
         self.path.truncate(ply);
-        if ply > 0 && self.path.contains(&h) {
-            return Some(0);
+        self.path_check.truncate(ply);
+        let in_check = self.pos.in_check();
+        if ply > 0 {
+            if let Some(v) = self.repeated(h, ply, in_check) {
+                return Some(v);
+            }
         }
         self.path.push(h);
+        self.path_check.push(in_check);
         if ply + 1 >= MAX_PLY {
             return Some(evaluate(&self.pos));
         }
-        let in_check = self.pos.in_check();
         let qs = depth <= 0 && !in_check;
         let tt = self.probe(h);
         if let (Some(e), false, true) = (tt, qs, ply > 0) {

@@ -95,6 +95,12 @@ impl Think {
         self.root = Some(p);
     }
 
+    /// The game so far, for judging repetitions (`Search::set_past`); a game begun without it is judged
+    /// from the root alone.
+    pub fn set_past(&mut self, keys: &[u64], checks: &[bool]) {
+        self.search.set_past(keys, checks);
+    }
+
     /// Whether a move is being thought about.
     pub fn busy(&self) -> bool {
         self.root.is_some()

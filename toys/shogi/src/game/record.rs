@@ -143,6 +143,12 @@ impl Game {
         true
     }
 
+    /// Each position's key from the start's to now's, and whether each move gave check (for the engine,
+    /// which judges a repetition as the game will).
+    pub fn past(&self) -> (&[u64], &[bool]) {
+        (&self.seen, &self.checks)
+    }
+
     /// Plays a move already known to be allowed (from `legal_moves` of this very position).
     pub fn play_trusted(&mut self, m: Move) {
         self.pos.make(m);

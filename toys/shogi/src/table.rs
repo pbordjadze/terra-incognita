@@ -314,6 +314,8 @@ impl Table {
         if !self.think.busy() {
             let seat = self.seat_of(self.game.pos.side);
             let seed = self.games * 1000 + self.game.moves().len() as u64;
+            let (keys, checks) = self.game.past();
+            self.think.set_past(keys, checks);
             if self.mode == Mode::Show {
                 self.think
                     .begin_at(&self.game.pos, crate::engine::SHOW, seed);
@@ -483,12 +485,12 @@ impl Table {
             self.drop_held(t);
             return false;
         };
-        let s = self.seat_of(piece.color);
-        self.claim(s);
         if piece.color != self.game.pos.side || !self.motions.is_empty() {
             self.drop_held(t);
             return true;
         }
+        // a person takes the toy's side by lifting its piece on its turn, never by a touch off it
+        self.claim(self.seat_of(piece.color));
         let mut pos = self.game.pos.clone();
         let moves = moves_of(&mut pos, from);
         self.held = Some(Held {
