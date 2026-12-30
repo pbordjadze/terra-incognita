@@ -87,6 +87,19 @@ impl Ant {
     }
 }
 
+/// How long a gone player's ant takes to walk off, and the most walking off at once.
+pub const GO_FOR: f32 = 2.2;
+const GOING_MOST: usize = 16;
+
+/// A player's ant walking off: where it was (its chain, its place) and how long since it let go.
+#[derive(Clone, Copy, Debug)]
+pub struct Going {
+    pub ant: Ant,
+    pub ci: usize,
+    pub k: usize,
+    pub t: f32,
+}
+
 /// One chain, front first: the front ant's jaws on the far leaf's edge.
 #[derive(Clone, Debug, Default)]
 pub struct Chain {
@@ -166,6 +179,8 @@ pub struct Nest {
     pub built: u32,
     pub on: [bool; 3],
     pub events: Vec<Event>,
+    /// Players' ants walking off up the far leaf after their phones went (drawn, never pulling).
+    pub going: Vec<Going>,
     /// Seconds since the leaf last came (recruitment's clock).
     stuck: f32,
     moving: i8,
@@ -207,6 +222,7 @@ impl Nest {
             built: 0,
             on: [true; 3],
             events: Vec::with_capacity(16),
+            going: Vec::with_capacity(GOING_MOST),
             stuck: 0.0,
             moving: 0,
             gaps: GAPS[0],
@@ -343,8 +359,17 @@ impl Nest {
         }
     }
 
-    /// A player's ant goes: the colony closes up behind it.
+    /// A player's ant goes: it lets go and walks off up the far leaf, and the colony closes up behind it.
     pub fn leave(&mut self, who: Who) {
+        if let Some((ci, k)) = self.find(who) {
+            if self.going.len() >= GOING_MOST {
+                self.going.remove(0);
+            }
+            let mut ant = self.chains[ci].ants[k];
+            ant.effort = 0.0;
+            ant.want = 0.0;
+            self.going.push(Going { ant, ci, k, t: 0.0 });
+        }
         for c in &mut self.chains {
             c.ants.retain(|a| a.who != who);
         }
@@ -420,6 +445,10 @@ impl Nest {
         };
         self.clock += dt;
         self.seam_t += dt;
+        for g in &mut self.going {
+            g.t += dt;
+        }
+        self.going.retain(|g| g.t < GO_FOR);
         self.efforts(dt);
         match self.stage {
             Stage::Pull | Stage::Weave => self.pull(dt),

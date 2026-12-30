@@ -1,8 +1,8 @@
 //! A phone in the room: one ant, yours. Drawn on the same board in the same cut paper: the near leaf's
 //! edge at the top in your chain's jaws, your chain hanging below it with you in it (inside a big ring
 //! chalked in your own colour, your badge beside you, the same colour and number the big screen hangs on
-//! your ant), the far leaf at the foot where the back of the chain stands. Until you hold, the artist's
-//! hand shows what to do: a finger pressing and dragging down, a chalk arrow beside it. Hold anywhere and
+//! your ant), the far leaf at the foot where the back of the chain stands. Until your first good pull (and
+//! after a long while untouched), the artist's hand shows what to do: a finger pressing and dragging down, a chalk arrow beside it. Hold anywhere and
 //! pull down: your ant leans back and stretches, the edge bends to you as the whole room's pull comes
 //! through, and your phone plays your ant's part. Your eyes belong on the big screen; this is for your hand.
 
@@ -41,6 +41,7 @@ pub fn draw(
     world: Option<&World>,
     mine: Option<&Mine>,
     e: f32,
+    hint: bool,
     t: f32,
     frame: f32,
     work: &mut Vec<[f32; 2]>,
@@ -105,8 +106,9 @@ pub fn draw(
         ant(st, dye, [cx + shake, cy], [0.0, -1.0], a, pose);
     }
     ring(st, dye, work, [x, you], a, ppp, mine);
-    if e <= 0.0 && !rain {
-        show(st, dye, [x, you], a, h, t, ppp);
+    if hint && !rain {
+        // the finger comes down at the disc's edge, so your ant stays in sight under it
+        show(st, dye, [x, you], a, h, t, ppp, [0.62, 1.0]);
     }
     if rain {
         chalk::rain(st, dye, size, frame, 0.8, ppp);
@@ -133,7 +135,18 @@ pub const FOOT: f32 = 0.86;
 
 /// The gesture, shown by the artist's hand while nobody holds: a finger comes down on your ant, drags
 /// down, lifts, again; a chalk arrow beside it.
-pub fn show(st: &mut Stand, dye: &mut Dye, [cx, cy]: [f32; 2], a: f32, h: f32, t: f32, ppp: f32) {
+/// `beside`: how far beside the ant the finger comes down (ant lengths, signed) and which side the arrow is.
+#[allow(clippy::too_many_arguments)] // (the ant, the screen, the clock and where beside it)
+pub fn show(
+    st: &mut Stand,
+    dye: &mut Dye,
+    [cx, cy]: [f32; 2],
+    a: f32,
+    h: f32,
+    t: f32,
+    ppp: f32,
+    [dx, side]: [f32; 2],
+) {
     let cycle = 1.8;
     let u = (t / cycle).fract();
     let drag = 0.2 * h;
@@ -146,10 +159,10 @@ pub fn show(st: &mut Stand, dye: &mut Dye, [cx, cy]: [f32; 2], a: f32, h: f32, t
         0.0
     };
     let tip = [
-        cx + 0.1 * a,
+        cx + dx * a,
         cy + down * down * (3.0 - 2.0 * down) * drag - 0.3 * a * lift,
     ];
-    let x = cx + 0.95 * a;
+    let x = cx + dx * a + side * 0.8 * a;
     let arrow = [[x, cy - 0.3 * a], [x, cy + drag + 0.1 * a]];
     let head = [
         [x - 0.22 * a, cy + drag - 0.12 * a],
@@ -162,7 +175,7 @@ pub fn show(st: &mut Stand, dye: &mut Dye, [cx, cy]: [f32; 2], a: f32, h: f32, t
     if upto >= 1.0 {
         st.chalk(&head, w, 0.95, 501.0, Kind::Chalk, 1.0);
     }
-    hand::hand(st, dye, tip, 1.1 * a, 0.2, false, 9.0);
+    hand::hand(st, dye, tip, 1.1 * a, 0.25 * side, false, 9.0);
 }
 
 /// The near leaf above, its edge in your chain's jaws (tented where they bite), and the far leaf below,
@@ -247,8 +260,15 @@ fn ring(
     }
 }
 
-/// The pad's words: two at most, big, only when they help (the picture does the rest).
-pub fn words(world: Option<&World>, e: f32, away: bool) -> Vec<String> {
+/// The pad's words: two at most, big, only when they help (the picture does the rest). `left`: the room
+/// has gone and this phone waits for its reader's touch.
+pub fn words(world: Option<&World>, e: f32, hint: bool, away: bool, left: bool) -> Vec<String> {
+    if left {
+        return vec![
+            "The room is gone.".to_string(),
+            "Touch to pull alone.".to_string(),
+        ];
+    }
     let stage = world.map_or(Stage::Pull, |w| stage_of(w.st));
     let line = if away {
         "Keep hold."
@@ -256,7 +276,7 @@ pub fn words(world: Option<&World>, e: f32, away: bool) -> Vec<String> {
         match stage {
             Stage::Rain(_) => "Rain. Wait.",
             Stage::Done(_) => "Nest done.",
-            _ if e <= 0.0 => "Pull down.",
+            _ if e <= 0.0 && hint => "Pull down.",
             _ => "",
         }
     };

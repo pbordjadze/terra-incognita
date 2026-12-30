@@ -27,6 +27,7 @@ mod padsound;
 pub mod plan;
 pub mod room;
 pub mod scene;
+pub mod shows;
 pub mod sim;
 pub mod sound;
 pub mod stand;

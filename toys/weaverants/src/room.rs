@@ -9,7 +9,7 @@
 //!   reach `q`, and the chain's grips front first `c` ("1" gripping, "0" not).
 //!
 //! A pad not heard from for four seconds lets go. A phone that comes gets an ant at once, the lowest free
-//! number; one that goes, the colony closes up behind it.
+//! number; one that goes, its ant walks off up the leaf with its number and the colony closes up behind it.
 
 use crate::sim::{Nest, Stage, Who};
 use serde::{Deserialize, Serialize};
@@ -107,6 +107,8 @@ impl World {
 pub struct Screen {
     /// Each pad's ant number, by seat, and when it was last heard.
     pub ants: BTreeMap<u8, u8>,
+    /// The numbers of ants whose phones went lately (seat, number, when), while they walk off.
+    pub gone: Vec<(u8, u8, f64)>,
     heard: BTreeMap<u8, f64>,
     sent: f64,
 }
@@ -123,7 +125,15 @@ impl Screen {
             .copied()
             .filter(|s| !pads.contains(s))
             .collect();
+        self.gone
+            .retain(|g| now - g.2 < f64::from(crate::sim::GO_FOR) && now >= g.2);
         for s in gone {
+            if let Some(n) = self.ants.get(&s).copied() {
+                if self.gone.len() >= 16 {
+                    self.gone.remove(0);
+                }
+                self.gone.push((s, n, now));
+            }
             self.ants.remove(&s);
             self.heard.remove(&s);
             nest.leave(Who::Pad(s));
@@ -131,7 +141,9 @@ impl Screen {
         for &s in &pads {
             if !self.ants.contains_key(&s) {
                 let n = (1..=99u8)
-                    .find(|n| !self.ants.values().any(|a| a == n))
+                    .find(|n| {
+                        !self.ants.values().any(|a| a == n) && !self.gone.iter().any(|g| g.1 == *n)
+                    })
                     .unwrap_or(99);
                 self.ants.insert(s, n);
                 self.heard.insert(s, now);
@@ -208,6 +220,8 @@ pub struct Pad {
     pub heard: f64,
     said: f32,
     said_at: f64,
+    /// Our own part as last heard (kept when the room has gone, so the phone still shows its own ant).
+    pub kept: Option<Mine>,
 }
 
 impl Pad {
@@ -220,6 +234,9 @@ impl Pad {
                 continue;
             }
             if let Some(w) = World::read(&m.text) {
+                if let Some(mine) = line.me().and_then(|me| w.s.get(&me.to_string())) {
+                    self.kept = Some(mine.clone());
+                }
                 self.world = Some(w);
                 self.heard = now;
             }
@@ -292,5 +309,25 @@ mod tests {
         }
         let text = serde_json::to_string(&sc.world(&nest, 3)).expect("json");
         assert!(text.len() <= MOST_TEXT, "{} bytes", text.len());
+    }
+
+    #[test]
+    fn a_phone_that_goes_walks_off_and_is_soon_gone() {
+        let mut n = crate::sim::Nest::new(7, 5);
+        n.join(Who::Pad(3));
+        n.leave(Who::Pad(3));
+        assert!(n.find(Who::Pad(3)).is_none(), "out of the chains at once");
+        assert_eq!(n.going.len(), 1, "but still seen walking off");
+        assert!(!n.going[0].ant.grips());
+        for _ in 0..(3 * 30) {
+            n.step(1.0 / 30.0);
+        }
+        assert!(n.going.is_empty());
+        // a crowd coming and going never grows it without bound
+        for s in 0..200u8 {
+            n.join(Who::Pad(s % 15));
+            n.leave(Who::Pad(s % 15));
+        }
+        assert!(n.going.len() <= 16);
     }
 }

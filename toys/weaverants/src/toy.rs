@@ -7,6 +7,7 @@ use crate::music::{self, Pianist};
 use crate::pad::{self, Grip};
 use crate::room::{self, stage_of};
 use crate::scene::{self, Layout, View};
+use crate::shows::{Hint, Shows};
 use crate::sim::{Event, Nest, Stage, Who, RULES};
 use crate::sound::{Bowed, Hit, Params, Sound, DESKS};
 use crate::stand::Stand;
@@ -45,6 +46,10 @@ pub struct WeaverAnts {
     ppp: f64,
     steady: bool,
     role: Role,
+    /// What this device shows: alone, the screen, an ant round it, or an ant whose room has gone.
+    shows: Shows,
+    /// When the hand shows the pull.
+    hint: Hint,
     /// A pad's memory of the world: its last stage and movement, and when it last buzzed.
     was: (u8, i8),
     buzzed: f64,
@@ -81,6 +86,7 @@ impl WeaverAnts {
     /// The big screen's turn (and alone's): the finger's ant, the room, the nest, the music.
     fn keep(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let e = self.effort();
+        self.hint.feel(e, t, dt);
         let here = self.nest.find(Who::Hand).is_some();
         // alone, one of the ants is always yours (pointed out, the pull shown), so a phone handed over cold says
         // what to do; round a big screen the screen's own finger joins only while it pulls
@@ -105,6 +111,7 @@ impl WeaverAnts {
             for s in std::mem::take(&mut self.screen.ants).into_keys() {
                 self.nest.leave(Who::Pad(s));
             }
+            self.screen.gone.clear();
         }
         if self.nest.chains.len() != self.layout.slots {
             self.nest.slots(self.layout.slots);
@@ -145,8 +152,9 @@ impl WeaverAnts {
     }
 
     /// A phone's turn: say how hard it pulls, hear the world, feel and play its own ant.
-    fn play_pad(&mut self, ctx: &mut Ctx, t: f64) {
+    fn play_pad(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let e = self.effort();
+        self.hint.feel(e, t, dt);
         self.pad.tick(&mut ctx.together, e, t);
         let away = self.pad.away(&ctx.together, t);
         let (st, m, tension, h) = match (&self.pad.world, away) {
@@ -252,6 +260,8 @@ impl Toy for WeaverAnts {
             ppp,
             steady: ctx.reduce_motion,
             role: Role::Alone,
+            shows: Shows::Alone,
+            hint: Hint::default(),
             was: (0, 0),
             buzzed: 0.0,
             pending: Vec::with_capacity(8),
@@ -273,6 +283,15 @@ impl Toy for WeaverAnts {
     }
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
+        if self.shows == Shows::Left {
+            // the room has gone: only the reader's own touch starts the nest alone
+            if e.phase == Phase::Down {
+                self.shows = Shows::Alone;
+                self.grip = None;
+                ctx.haptic();
+            }
+            return;
+        }
         match e.phase {
             Phase::Down => {
                 if self.grip.is_none() {
@@ -305,9 +324,20 @@ impl Toy for WeaverAnts {
             self.role = role;
             self.was = (0, 0);
         }
-        match role {
-            Role::Pad => self.play_pad(ctx, t),
-            Role::Screen | Role::Alone => self.keep(ctx, t, dt),
+        let shows = self.shows.after(role);
+        if shows == Shows::Left && self.shows != Shows::Left {
+            self.grip = None;
+            self.pending.clear();
+        }
+        self.shows = shows;
+        match shows {
+            Shows::Pad => self.play_pad(ctx, t, dt),
+            // waiting: its ant still on the card, silent, until a touch
+            Shows::Left => self.sound.set(Params {
+                desks: [Bowed::default(); DESKS],
+                rain: 0.0,
+            }),
+            Shows::Screen | Shows::Alone => self.keep(ctx, t, dt),
         }
     }
 
@@ -321,15 +351,19 @@ impl Toy for WeaverAnts {
         self.dye.clear(frame, self.steady);
         let t = if self.steady { 0.0 } else { self.t as f32 };
         let size = self.layout.size;
-        if self.role == Role::Pad {
-            let away = self.pad.away(&ctx.together, self.t);
+        if self.shows.phone() {
+            let left = self.shows == Shows::Left;
+            let away = left || self.pad.away(&ctx.together, self.t);
             let world = if away { None } else { self.pad.world.as_ref() };
-            let mine = if away {
+            let mine = if left {
+                self.pad.kept.as_ref()
+            } else if away {
                 None
             } else {
                 self.pad.mine(&ctx.together)
             };
             let e = self.effort();
+            let hint = !left && self.hint.shows(e, self.t);
             pad::draw(
                 &mut self.stand,
                 &mut self.dye,
@@ -338,6 +372,7 @@ impl Toy for WeaverAnts {
                 world,
                 mine,
                 e,
+                hint,
                 t,
                 frame,
                 &mut self.work,
@@ -358,9 +393,12 @@ impl Toy for WeaverAnts {
                 &mut self.work,
             );
         } else {
-            let ants = &self.screen.ants;
+            let (ants, gone) = (&self.screen.ants, &self.screen.gone);
             let number = |w: Who| match w {
-                Who::Pad(s) => ants.get(&s).copied(),
+                Who::Pad(s) => ants
+                    .get(&s)
+                    .copied()
+                    .or_else(|| gone.iter().rev().find(|g| g.0 == s).map(|g| g.1)),
                 _ => None,
             };
             let v = View {
@@ -372,7 +410,7 @@ impl Toy for WeaverAnts {
                 forest: &self.forest,
                 cloud: &self.cloud,
                 steady: self.steady,
-                you: (self.role == Role::Alone).then(|| self.effort() <= 0.0),
+                you: (self.shows == Shows::Alone).then(|| self.hint.shows(self.effort(), self.t)),
             };
             scene::close(
                 &mut self.stand,
@@ -392,12 +430,15 @@ impl Toy for WeaverAnts {
     }
 
     fn label(&self, ctx: &Ctx) -> Option<Label> {
-        if self.role != Role::Pad {
+        if !self.shows.phone() {
             return None;
         }
         let [w, h] = self.points();
+        let left = self.shows == Shows::Left;
         let away = self.pad.away(&ctx.together, self.t);
-        let lines = pad::words(self.pad.world.as_ref(), self.effort(), away);
+        let e = self.effort();
+        let hint = self.hint.shows(e, self.t);
+        let lines = pad::words(self.pad.world.as_ref(), e, hint, away, left);
         if lines.is_empty() {
             return None;
         }

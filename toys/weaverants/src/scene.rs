@@ -6,7 +6,7 @@
 
 use crate::ant::{ant, larva, Pose};
 use crate::dye::{self, Dye, LEAF, LEAF_OLD};
-use crate::sim::{Ant, Nest, Stage, Who, SHIFT_FOR, SLOTS_MAX};
+use crate::sim::{Ant, Going, Nest, Stage, Who, CHAIN_MAX, GO_FOR, SHIFT_FOR, SLOTS_MAX};
 use crate::stand::{hash, Kind, Stand};
 use crate::{chalk, hand, marks};
 
@@ -99,7 +99,7 @@ pub struct View<'a> {
     pub forest: &'a [Vec<[f32; 2]>],
     pub cloud: &'a [Vec<[f32; 2]>],
     pub steady: bool,
-    /// Alone: your ant pointed out, and (while no finger is down) the hand showing the pull.
+    /// Alone: your ant is in the nest, and whether the hand shows the pull (with the YOU card) now.
     pub you: Option<bool>,
 }
 
@@ -132,6 +132,9 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
             }
         }
     }
+    for g in &nest.going {
+        goer(st, dye, l, nest, g, v, work);
+    }
     if let (Some(hint), Some(p)) = (v.you, mine) {
         yours(st, dye, l, v, p, hint, work);
     }
@@ -163,7 +166,8 @@ pub fn close(st: &mut Stand, dye: &mut Dye, l: &Layout, v: &View, work: &mut Vec
     }
 }
 
-/// Alone: your ant pointed out, and the hand showing the pull while no finger is down.
+/// Alone, while the hand shows the pull (until the first good pull, then after a long idle): your ant
+/// pointed out with the YOU card on one side and the hand beside it on the other, never over it.
 fn yours(
     st: &mut Stand,
     dye: &mut Dye,
@@ -173,11 +177,11 @@ fn yours(
     hint: bool,
     work: &mut Vec<[f32; 2]>,
 ) {
-    if matches!(v.nest.stage, Stage::Pull | Stage::Weave) {
+    if hint && matches!(v.nest.stage, Stage::Pull | Stage::Weave) {
         marks::you(st, dye, l, p, work);
-        if hint {
-            crate::pad::show(st, dye, p, l.a, l.size[1], v.t, l.ppp);
-        }
+        // the card hangs toward the middle; the hand comes down on the other side
+        let side = if p[0] < 0.5 * l.size[0] { -1.0 } else { 1.0 };
+        crate::pad::show(st, dye, p, l.a, l.size[1], v.t, l.ppp, [0.8 * side, side]);
     }
 }
 
@@ -420,8 +424,16 @@ fn chain(
     if haul > 0.3 && !matches!(nest.stage, Stage::Rain(_)) {
         marks::effort_lines(st, l, x, yf, ym, haul, v.frame, ci);
     }
-    let mut pen = None;
-    for (k, ant_) in ants.iter().enumerate() {
+    // between hauls a chain is never still: it bows and sags a little as the leaf breathes against it,
+    // and goes straight and taut the moment the room hauls
+    let slack = moving * (1.0 - haul);
+    let sway = [
+        slack * 0.1 * a * (v.t * (0.8 + 0.3 * hash(ci as f32, 7.0)) + ci as f32 * 1.7).sin(),
+        slack * 0.06 * a * (0.5 + 0.5 * (v.t * 1.3 + ci as f32 * 0.9).sin()),
+    ];
+    // where each stands first, so the players' rings go down under the whole chain and their badges over it
+    let mut at = [(0.0f32, 0.0f32, 0.0f32, 0.0f32); CHAIN_MAX];
+    for (k, ant_) in ants.iter().enumerate().take(CHAIN_MAX) {
         let spot = Spot {
             x,
             yf,
@@ -431,8 +443,15 @@ fn chain(
             len: ants.len(),
             ci,
             wide,
+            sway,
         };
-        let (cx, cy, hang, wi) = spot.place(l, [brink, reach], swing, tremble, ant_);
+        at[k] = spot.place(l, [brink, reach], swing, tremble, ant_);
+    }
+    let chain = Placed { ants, at: &at, ci };
+    chain.marks(st, dye, l, nest, v, work, false);
+    let mut pen = None;
+    for (k, ant_) in ants.iter().enumerate().take(CHAIN_MAX) {
+        let (cx, cy, hang, wi) = at[k];
         let player = ant_.player();
         let number = (v.number)(ant_.who);
         let pose = pose_of(ant_, reach, brink, hang, wi, v, number);
@@ -441,17 +460,93 @@ fn chain(
         if ant_.who == Who::Hand {
             *mine = Some([cx, cy]);
         }
-        if player {
-            marks::backing(st, dye, l, [cx, cy], ant_.who, number, ant_.seed);
-        }
         if let Some(p) = ant(st, dye, [cx, cy], [tilt.sin(), tilt.cos()], a, pose) {
             if pen.is_none() || player {
                 pen = Some((p, player));
             }
         }
-        marks::mark(st, dye, l, nest, ant_, number, [cx, cy], ci, v, work);
     }
+    chain.marks(st, dye, l, nest, v, work, true);
     pen
+}
+
+/// A chain's ants where they stand this exposure, for its players' marks.
+struct Placed<'a> {
+    ants: &'a [Ant],
+    at: &'a [(f32, f32, f32, f32); CHAIN_MAX],
+    ci: usize,
+}
+
+impl Placed<'_> {
+    /// The players' rings (laid under the chain) or their badges (`over`, hung over it).
+    #[allow(clippy::too_many_arguments)] // (the stand's buffers, the frame and which layer)
+    fn marks(
+        &self,
+        st: &mut Stand,
+        dye: &mut Dye,
+        l: &Layout,
+        nest: &Nest,
+        v: &View,
+        work: &mut Vec<[f32; 2]>,
+        over: bool,
+    ) {
+        for (k, ant_) in self.ants.iter().enumerate().take(CHAIN_MAX) {
+            if !ant_.player() {
+                continue;
+            }
+            let (cx, cy, _, _) = self.at[k];
+            let number = (v.number)(ant_.who);
+            if over {
+                marks::mark(st, dye, l, nest, ant_, number, [cx, cy], self.ci, v, work);
+            } else {
+                marks::backing(st, dye, l, [cx, cy], ant_.who, number, ant_.seed, 1.0);
+            }
+        }
+    }
+}
+
+/// A player's ant whose phone went: it lets go where it hung and walks off up the far leaf, its ring and
+/// badge going with it and fading, so the room sees who left and where.
+fn goer(
+    st: &mut Stand,
+    dye: &mut Dye,
+    l: &Layout,
+    nest: &Nest,
+    g: &Going,
+    v: &View,
+    work: &mut Vec<[f32; 2]>,
+) {
+    let a = l.a;
+    let n = nest.chains.len().max(1);
+    let x = l.slot_x(g.ci.min(n - 1), n);
+    let u = (g.t / GO_FOR).clamp(0.0, 1.0);
+    let k = g.k.min(4) as f32;
+    let y0 = l.edge_f(x) - 0.3 * a + 0.95 * a * (k - 1.0).max(0.0);
+    let side = if x < 0.5 * l.size[0] { -1.0 } else { 1.0 };
+    let walk = ease(u);
+    let c = [x + side * (0.35 * a + 0.9 * a * walk), y0 - 3.4 * a * walk];
+    let fade = (1.0 - (u - 0.55) / 0.45).clamp(0.0, 1.0);
+    let number = (v.number)(g.ant.who);
+    if fade > 0.0 {
+        marks::backing(st, dye, l, c, g.ant.who, number, g.ant.seed, fade);
+    }
+    // turned to face up the leaf, walking, and lifted off the stand at the last
+    let turn = side * 0.5 * (1.0 - walk) + std::f32::consts::PI;
+    let pose = Pose {
+        walk: if v.steady { 0.0 } else { v.t * 3.0 },
+        scale: 1.15,
+        tone: 0.97,
+        ink: fade.max(0.05),
+        mark: number.map(dye::player),
+        ..Pose::worker(g.ant.seed, v.t, v.frame)
+    };
+    if fade > 0.05 {
+        ant(st, dye, c, [turn.sin(), turn.cos()], a, pose);
+    }
+    if let (Some(n), true) = (number, fade > 0.1) {
+        let tc = [c[0] - side * 0.84 * a, c[1] - 0.15 * a];
+        marks::badge(st, dye, work, tc, 0.44 * a, n, 0.95 * fade);
+    }
 }
 
 /// How one ant of a chain stands this exposure, and how much of it the pen has drawn in.
@@ -506,6 +601,8 @@ struct Spot {
     len: usize,
     ci: usize,
     wide: f32,
+    /// Between hauls, how far the chain bows across and sags down at its middle, px.
+    sway: [f32; 2],
 }
 
 impl Spot {
@@ -556,11 +653,18 @@ impl Spot {
             0.8 * a
         };
         if k < need {
-            let cy = front - kf * sp;
-            (self.x, cy, if cy > self.yf { 1.0 } else { 0.0 })
+            // the front's jaws and the back's feet are held; the ants between give with the chain
+            let f = (std::f32::consts::PI * (kf + 0.5) / need as f32).sin()
+                * if need > 1 { 1.0 } else { 0.3 };
+            let cy = front - kf * sp + self.sway[1] * f;
+            (
+                self.x + self.sway[0] * f,
+                cy,
+                if cy > self.yf { 1.0 } else { 0.0 },
+            )
         } else {
             let cy = front - (need - 1) as f32 * sp - (kf - need as f32 + 1.0) * 0.95 * a;
-            (self.x, cy, 0.0)
+            (self.x + 0.25 * self.sway[0], cy, 0.0)
         }
     }
 

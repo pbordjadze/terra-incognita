@@ -60,3 +60,29 @@ with no ant of yours, 12.1 s pulling), a white card inked YOU hangs by it, and t
 a finger is down. A woven seam is cross-stitched in ink from end to end over a second while its silk flares
 white, and held a beat (the woven seam's stay on the stand is 3.6 s, was 2.6) before it slides off. On a
 phone your ant is mounted larger on a white card disc rimmed in ink, inside a thicker ring of your colour.
+
+## The maker's last fixes (after round 3)
+
+Round 3's verdict: close, and its first fix alone makes it showable. All five fixes, and one bug found in
+another room toy:
+
+1. **The hand.** It shows the pull once, until the first good pull (a finger held about a second in all),
+   and after that only when nobody has touched for 25 s; never in the first second and a half, so the TV
+   that starts a room no longer opens the room's film on it. Alone the YOU card hangs on one side of your
+   ant and the hand comes down on the other, beside it; on a phone the finger comes down at the disc's
+   edge. Your ant stays in sight under both.
+2. **The players' ovals.** Each player's ant is now ringed: a band of card in its colour, rimmed in ink on
+   both edges and open in the middle, laid under the whole chain, so the ant itself (its body dabbed in the
+   same colour) shows whole inside it; the badge still hangs over it. A finger's own ant has a white ring.
+3. **Still chains.** Between hauls a chain bows across and sags at its middle as the leaf breathes against
+   it, each chain at its own pace, the jaws and the feet held; it goes straight and taut as soon as the
+   room hauls (and the hauled chain still trembles and shows its strain marks).
+4. **The black inset.** The nest's plan on its dark slate is gone; the woven seam's own stitches on the
+   leaf say the seam is done. The rain cloud and the tally stay, chalked on the board itself.
+5. **A phone leaving.** Its ant lets go and walks off up the far leaf over two seconds, with its ring and
+   its numbered badge, fading as it is lifted off the stand; the colony closes up behind it at once, so
+   the pull never sags for it.
+6. **A phone whose room has gone** (it left, its line was lost for good, or the room was full) no longer
+   falls into a solo nest: it keeps its own ant on its card, in its own colour and number, silent, saying
+   the room is gone, and only its reader's touch starts the nest alone (`shows.rs`, with tests on the
+   line's real role changes).

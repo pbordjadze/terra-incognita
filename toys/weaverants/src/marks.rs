@@ -102,8 +102,10 @@ pub fn mark(
     }
 }
 
-/// A player's ant is mounted on a card of its player's colour, cut round it with a margin (a finger's ant on
-/// a white one) and rimmed in ink, so it stands out of the chain from across a room. Laid before the ant.
+/// A player's ant is ringed in its player's colour: a thick band of cut card laid round it on the stand,
+/// (a finger's ant's white) rimmed in ink on both edges, open in the middle so the ant itself (its body dabbed in the same colour)
+/// shows whole, and big enough to find from a sofa. Laid before the ant, so its legs cross the band.
+#[allow(clippy::too_many_arguments)] // (where, whose, how bright, and the stand's buffers)
 pub fn backing(
     st: &mut Stand,
     dye: &mut Dye,
@@ -112,6 +114,7 @@ pub fn backing(
     who: Who,
     number: Option<u8>,
     seed: u32,
+    alpha: f32,
 ) {
     let colour = match (who, number) {
         (Who::Pad(_), Some(n)) => dye::player(n),
@@ -120,17 +123,27 @@ pub fn backing(
     };
     let a = l.a;
     let s = (seed % 97) as f32;
-    let card = crate::stand::ellipse(c, [0.5 * a, 0.74 * a], 0.04 * (hash(s, 3.0) - 0.5), 26);
-    st.piece(
-        &card,
-        c,
-        0.0,
-        [0.97, Kind::Paper as u32 as f32, 0.0, 700.0 + s],
-    );
-    dye.wash(&card, colour, 1.0, 0.04 * a, 700.0 + s);
-    let mut rim = card.clone();
-    rim.push(card[0]);
-    st.chalk(&rim, 0.035 * a, 0.95, 710.0 + s, Kind::Ink, 1.0);
+    let turn = 0.04 * (hash(s, 3.0) - 0.5);
+    let (rx, ry, band) = (0.6 * a, 0.8 * a, 0.13 * a);
+    let outer = crate::stand::ellipse(c, [rx + band, ry + band], turn, 30);
+    let inner = crate::stand::ellipse(c, [rx, ry], turn, 30);
+    // the band cut as short card segments round the ring (a cut-out ring is pieced, not one hole)
+    for k in 0..outer.len() {
+        let k2 = (k + 1) % outer.len();
+        let quad = [outer[k], outer[k2], inner[k2], inner[k]];
+        st.piece(
+            &quad,
+            c,
+            0.0,
+            [0.97, Kind::Paper as u32 as f32, 0.0, 700.0 + s],
+        );
+        dye.wash(&quad, colour, alpha, 0.01 * a, 700.0 + s + k as f32);
+    }
+    for (rim, sd) in [(outer, 710.0), (inner, 711.0)] {
+        let mut rim = rim;
+        rim.push(rim[0]);
+        st.chalk(&rim, 0.03 * a, 0.95 * alpha, sd + s, Kind::Ink, 1.0);
+    }
 }
 
 /// A round card badge `r` across the half, washed in player `n`'s colour, its number inked big.
