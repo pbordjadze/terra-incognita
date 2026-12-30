@@ -91,3 +91,28 @@ v idle 164-0, v flail 97-1, v demo-swiper 54-45; demo-swiper v toy 95-21; flail 
 mash v toy 0-48; idle v toy 0-62; idle v flail 0-48; same thumb both seats (36 seeds): sensible 104-105, flail
 68-78, mash 72-72; no draws; longest round 30 s. Gates: plans, chaos (3 seeds), listen, flashes, clippy and the
 web build pass. Last critic round: this is what would go to the owner.
+
+## Round 3: ship no, but close
+
+Weakest: the heads clashed right over the sun, and the near bull is the sun's yellow, so who hit whom was lost
+for seconds at a time. Then: the blow marks on the flank and the score's medallions were six alike circles; no
+hit's star was caught in stills taken four times a second; the turning ring of dots for the thumb read as
+decoration; the won plan ended at two rounds all, so no match was ever seen won.
+
+What the maker did after round 3 (no fourth critic round; this goes to the owner):
+
+1. The sun sits low in the near bull's sky, on its player's right, under the lowest a head can swing and clear of
+   the neck leant that way, worked out from the seat's size (`Game::sun`): the heads meet against blue on a
+   phone, in landscape and on iPad.
+2. The blows taken are three tall lozenges standing on their points down the flank, white with a black edge,
+   filling red; the score stays round. The rules say "a red diamond".
+3. A hit is a larger eight-pointed star with straight sharp points, a second star of the striker's tin (red for
+   a good blow) turned between them and a yellow heart; it springs open and holds about half a second, its dots
+   thrown wider, and the struck bull's neck shudders back (drawn only: the fight and the bots are unchanged).
+   Seen in consecutive quarter-second stills of `plans/duel.json`.
+4. The thumb's place is a thumbprint, its ridges whorled in black on the bull's coat, pressed every 1.4 s and
+   throwing a ring of the bull's dots outward.
+5. `plans/won.json` plays on to the match's end: the third round's last blow, the loser walking off, the birds
+   round the winner, its medallions swelling again.
+
+Gates: clippy, the bot tests, chaos (3 seeds) and flashes on every plan pass.

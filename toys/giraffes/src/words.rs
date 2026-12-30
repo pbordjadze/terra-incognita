@@ -35,7 +35,7 @@ pub fn rules() -> info::Rules {
     info::Rules::lines(&[
         "Two giraffe bulls necking on the Maasai Mara. The rules are above.",
         "Your giraffe is on your left. Slide left to lean back, then swipe right to swing at the other's neck. Alone, the other bull fights for itself.",
-        "Each blow paints a red dot on the bull it hits; three and it walks away. First to three rounds wins.",
+        "Each blow fills a red diamond on the flank of the bull it hits (a weak one, part of one); three and it walks away. First to three rounds wins.",
         "Stand still to brace. Lean away as the other swings and its blow glances off; lean too long, or miss, and you're open.",
     ])
 }
