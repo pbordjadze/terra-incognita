@@ -1,6 +1,6 @@
 {
- "_": "Meander inside Terra takes several fingers (painting-company row 253): in through its light and card, then two fingers drawn side by side across the river, each pushing its own reach; they never close in, so they are the toy's, not a pinch out of it (row 258). Meander's light shares a group at this zoom, so it is touched twice: once to part the lights, once for its card.",
- "seconds": 17.6,
+ "_": "Meander inside Terra takes several fingers (painting-company row 253): in through its light and card, then two fingers drawn side by side across the river, each pushing its own reach; they never close in, so they are the toy's, not a pinch out of it (row 258). Meander's light shares a group at this zoom, so it is touched three times: twice to part the lights (Q'eswachaka's sits beside it), once for its card.",
+ "seconds": 19.6,
  "fps": 20,
  "strict_taps": true,
  "events": [
@@ -13,11 +13,15 @@
    "tap": "meander"
   },
   {
-   "t": 6.2,
+   "t": 5.0,
+   "tap": "meander"
+  },
+  {
+   "t": 8.2,
    "tap": "card"
   },
   {
-   "t": 12.6,
+   "t": 14.6,
    "down": [
     140,
     380
@@ -25,7 +29,7 @@
    "id": 11
   },
   {
-   "t": 12.62,
+   "t": 14.62,
    "down": [
     250,
     380
@@ -33,7 +37,7 @@
    "id": 12
   },
   {
-   "t": 12.8,
+   "t": 14.8,
    "move": [
     150,
     430
@@ -41,7 +45,7 @@
    "id": 11
   },
   {
-   "t": 12.8,
+   "t": 14.8,
    "move": [
     260,
     430
@@ -49,7 +53,7 @@
    "id": 12
   },
   {
-   "t": 13.0,
+   "t": 15.0,
    "move": [
     160,
     480
@@ -57,7 +61,7 @@
    "id": 11
   },
   {
-   "t": 13.0,
+   "t": 15.0,
    "move": [
     270,
     480
@@ -65,7 +69,7 @@
    "id": 12
   },
   {
-   "t": 13.2,
+   "t": 15.2,
    "move": [
     170,
     530
@@ -73,7 +77,7 @@
    "id": 11
   },
   {
-   "t": 13.2,
+   "t": 15.2,
    "move": [
     280,
     530
@@ -81,7 +85,7 @@
    "id": 12
   },
   {
-   "t": 13.4,
+   "t": 15.4,
    "up": [
     170,
     530
@@ -89,7 +93,7 @@
    "id": 11
   },
   {
-   "t": 13.4,
+   "t": 15.4,
    "up": [
     280,
     530
@@ -99,19 +103,19 @@
  ],
  "shots": [
   {
-   "t": 5.8,
+   "t": 7.8,
    "name": "card"
   },
   {
-   "t": 12.4,
+   "t": 14.4,
    "name": "inside"
   },
   {
-   "t": 13.8,
+   "t": 15.8,
    "name": "pushed"
   },
   {
-   "t": 17.1,
+   "t": 19.1,
    "name": "after"
   }
  ]
