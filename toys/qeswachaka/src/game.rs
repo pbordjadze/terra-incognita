@@ -14,6 +14,8 @@ pub const BUILT: [f64; 2] = [-0.3, -0.1];
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Happened {
     pub snapped: bool,
+    /// the cable that parted, if one did
+    pub parted: Option<usize>,
     pub dropped: bool,
     pub splash: bool,
     pub made: bool,
@@ -123,7 +125,8 @@ impl Game {
         if !self.bridge.sane() {
             self.bridge.hang();
         }
-        out.snapped = self.bridge.parted.take().is_some();
+        out.parted = self.bridge.parted.take();
+        out.snapped = out.parted.is_some();
         if let Some(f) = self.fall.as_mut() {
             out.splash = f.run(dt, wind);
         }
@@ -159,7 +162,8 @@ impl Game {
         }
         if let Some(o) = self.go.over {
             let won = self.walker.state == State::Arrived;
-            let pause = if won { 4.5 } else { 8.5 };
+            // long enough to see how it ended and hear the quena, no longer
+            let pause = if won { 4.0 } else { 5.5 };
             if t - o > pause {
                 // a parted bridge is made new before anyone crosses again
                 let n = if self.bridge.broken() {
@@ -268,6 +272,21 @@ mod tests {
             assert!(!h.lost, "lost the first go: {:?}", g.walker.state);
         }
         panic!("never arrived: {:?} at {}", g.walker.state, g.walker.x);
+    }
+
+    /// The first go may be kind, but the ones after it need a finger: left alone, they are lost.
+    #[test]
+    fn later_goes_left_alone_are_lost() {
+        let mut g = Game::new();
+        let (mut made, mut lost) = (0, 0);
+        for _ in 0..(60 * 600) {
+            let h = g.step(1.0 / 60.0);
+            made += u32::from(h.made);
+            lost += u32::from(h.lost);
+        }
+        // the first, and hardly one in ten after it
+        assert!(made <= 1 + (made + lost) / 10, "made {made} lost {lost}");
+        assert!(lost >= 5, "made {made} lost {lost}");
     }
 
     #[test]

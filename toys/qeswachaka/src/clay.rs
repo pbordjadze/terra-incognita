@@ -15,6 +15,8 @@ pub enum Mat {
     Stone = 2,
     Cotton = 3,
     Cellophane = 4,
+    /// a painted paper cut-out on the sky board, lit by the board's own lamp
+    Paper = 5,
 }
 
 /// One piece: a rounded stroke from `a` to `b` (world, m) with a radius at each end, its colour (sRGB) and
@@ -183,19 +185,27 @@ fn wgsl() -> String {
 /// What the lamps and the month do to the exposure.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Light {
-    /// toward the key lamp (world)
-    pub key: [f64; 3],
+    /// where the key lamp stands (world), and the point it is aimed at
+    pub lamp: [f64; 3],
+    pub aim: [f64; 3],
+    /// the half-angle of its beam to where it has fallen dark (rad)
+    pub beam: f64,
+    /// the second lamp, on the near bank: where it stands, where it is aimed, its beam's half-angle (rad)
+    pub lamp2: [f64; 3],
+    pub aim2: [f64; 3],
+    pub beam2: f64,
     pub warm: f64,
     /// the drawing's number (moved pieces' marks are pressed anew)
     pub drawing: f64,
     pub ppp: f64,
+    pub dry: f64,
 }
 
 impl Stand {
     pub fn new(gpu: &Gpu) -> Stand {
         let uniform = gpu.buffer(&wgpu::BufferDescriptor {
             label: Some("qeswachaka stand"),
-            size: 7 * 16,
+            size: 10 * 16,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -279,37 +289,7 @@ impl Stand {
         blobs: &[Blob],
     ) {
         let n = blobs.len().min(MAX_BLOBS);
-        let k = light.key;
-        let u: [f32; 28] = [
-            cam.eye[0] as f32,
-            cam.eye[1] as f32,
-            cam.eye[2] as f32,
-            cam.focal as f32,
-            cam.right[0] as f32,
-            cam.right[1] as f32,
-            cam.right[2] as f32,
-            cam.centre[0] as f32,
-            cam.up[0] as f32,
-            cam.up[1] as f32,
-            cam.up[2] as f32,
-            cam.centre[1] as f32,
-            cam.fwd[0] as f32,
-            cam.fwd[1] as f32,
-            cam.fwd[2] as f32,
-            FAR as f32,
-            film.size[0] as f32,
-            film.size[1] as f32,
-            (light.drawing % 4096.0) as f32,
-            light.ppp as f32,
-            k[0] as f32,
-            k[1] as f32,
-            k[2] as f32,
-            light.warm as f32,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-        ];
+        let u = uniform(cam, film, light);
         gpu.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));
         if n > 0 {
@@ -362,6 +342,60 @@ impl Stand {
             pass.draw(0..6, 0..n as u32);
         }
     }
+}
+
+/// The stand's uniform: the camera, the film, the lamps and the month (common.wgsl's `U`).
+fn uniform(cam: &Cam, film: &Film, light: &Light) -> [f32; 40] {
+    let k = light.lamp;
+    let to = sub(light.aim, light.lamp);
+    let reach = norm(to).max(1.0);
+    let aim = scale(to, 1.0 / reach);
+    let to2 = sub(light.aim2, light.lamp2);
+    let reach2 = norm(to2).max(1.0);
+    let aim2 = scale(to2, 1.0 / reach2);
+    let k2 = light.lamp2;
+    [
+        cam.eye[0] as f32,
+        cam.eye[1] as f32,
+        cam.eye[2] as f32,
+        cam.focal as f32,
+        cam.right[0] as f32,
+        cam.right[1] as f32,
+        cam.right[2] as f32,
+        cam.centre[0] as f32,
+        cam.up[0] as f32,
+        cam.up[1] as f32,
+        cam.up[2] as f32,
+        cam.centre[1] as f32,
+        cam.fwd[0] as f32,
+        cam.fwd[1] as f32,
+        cam.fwd[2] as f32,
+        FAR as f32,
+        film.size[0] as f32,
+        film.size[1] as f32,
+        (light.drawing % 4096.0) as f32,
+        light.ppp as f32,
+        k[0] as f32,
+        k[1] as f32,
+        k[2] as f32,
+        light.warm as f32,
+        aim[0] as f32,
+        aim[1] as f32,
+        aim[2] as f32,
+        light.beam.cos() as f32,
+        light.dry as f32,
+        reach as f32,
+        0.0,
+        0.0,
+        k2[0] as f32,
+        k2[1] as f32,
+        k2[2] as f32,
+        reach2 as f32,
+        aim2[0] as f32,
+        aim2[1] as f32,
+        aim2[2] as f32,
+        light.beam2.cos() as f32,
+    ]
 }
 
 fn make_pipelines(

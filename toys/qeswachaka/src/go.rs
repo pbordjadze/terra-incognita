@@ -75,7 +75,11 @@ impl Go {
         let afternoon = level >= 2.0 && n % 2 == 1;
         let load_kg = 14.0 + 3.5 * level + 3.0 * r.unit();
         let base = 1.5 + if afternoon { 3.0 } else { 0.0 } + r.unit();
-        let strong = 8.0 + 1.25 * level + if afternoon { 2.0 } else { 0.0 };
+        // after the first crossing the gusts are strong enough to throw an unheld carrier: a go needs a finger
+        let strong = 8.0
+            + if level >= 1.0 { 5.0 } else { 0.0 }
+            + 1.25 * level
+            + if afternoon { 2.0 } else { 0.0 };
         let gap = (14.0 - level).max(6.0) - if afternoon { 2.0 } else { 0.0 };
         let mut gusts = [Gust::default(); MAX_GUSTS];
         // the first gust lets a newcomer see one coming before it matters

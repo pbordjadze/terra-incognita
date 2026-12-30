@@ -42,18 +42,44 @@ fn depth_at(p: vec2<f32>) -> vec2<f32> {
   return vec2<f32>((t.r * 255.0 * 256.0 + t.g * 255.0) / 65535.0, t.b);
 }
 
-// the painted board at the back of the set: a high Andean sky, deep at the top, pale and warm low down,
-// brushed across in broad strokes
+// the painted board at the back of the set: a high Andean sky brushed in distemper, deep at the top, pale
+// and warm low down, in broad strokes that show, with the far cordillera painted on it in two washes (the
+// nearer darker, the snow on the further laid on thick with a dry brush); lit by its own lamp, so it is
+// brightest where that lamp's beam falls and darker toward its corners
 fn sky(px: vec2<f32>) -> vec3<f32> {
   let uv = px / u.size.xy;
   let ppp = max(u.p2.x, 1.0);
-  let stroke = noise2(vec2<f32>(px.x / ppp * 0.012, px.y / ppp * 0.09)) - 0.5;
-  let y = clamp(uv.y + stroke * 0.05, 0.0, 1.0);
-  let top = vec3<f32>(0.22, 0.42, 0.72);
-  let low = mix(vec3<f32>(0.78, 0.84, 0.86), vec3<f32>(0.86, 0.82, 0.72), u.p2.y);
-  var c = mix(top, low, smoothstep(0.0, 0.55, y));
-  // the board's own brush texture
-  c = c * (0.96 + 0.06 * noise2(px / ppp * vec2<f32>(0.05, 0.6)));
+  let pt = px / ppp;
+  // the brush: strokes a hand's breadth wide, laid across, each a little lighter or darker
+  let band = floor(pt.y / 11.0 + noise2(vec2<f32>(pt.x * 0.01, pt.y * 0.02)) * 1.6);
+  let stroke = (hash2(vec2<f32>(band, 3.0)) - 0.5) + 0.6 * (noise2(vec2<f32>(pt.x * 0.006 + band * 1.7, band)) - 0.5);
+  let y = clamp(uv.y + stroke * 0.035, 0.0, 1.0);
+  let top = vec3<f32>(0.2, 0.38, 0.7);
+  let low = mix(vec3<f32>(0.78, 0.83, 0.86), vec3<f32>(0.88, 0.82, 0.7), u.p2.y);
+  var c = mix(top, low, smoothstep(0.0, 0.3, y));
+  c = c * (0.95 + 0.07 * stroke);
+  // the bristles' drag along each stroke
+  c = c * (0.97 + 0.05 * noise2(pt * vec2<f32>(0.04, 0.9)));
+  // the far cordillera: a high snowy range, then a nearer, darker one, in washes on the board
+  let w = u.size.x / ppp;
+  let x = pt.x / w;
+  let hz = u.p2.z / u.size.y;
+  let far = hz - 0.025 - 0.07 * pow(noise2(vec2<f32>(x * 3.2, 1.0)), 1.6) - 0.025 * noise2(vec2<f32>(x * 11.0, 2.0)) - 0.008 * noise2(vec2<f32>(x * 40.0, 4.0));
+  let edge = 0.004 * (noise2(pt * 0.35) - 0.5);
+  if (uv.y > far + edge) {
+    let snow = smoothstep(0.012, 0.0, uv.y - far - edge * 2.0 - 0.01 * noise2(vec2<f32>(x * 30.0, 7.0)));
+    var m = mix(vec3<f32>(0.55, 0.6, 0.7), vec3<f32>(0.95, 0.95, 0.96), snow * step(0.4, noise2(pt * vec2<f32>(0.3, 0.05)) + snow * 0.5));
+    m = m * (0.93 + 0.1 * noise2(pt * vec2<f32>(0.09, 0.02)));
+    c = mix(c, m, 0.85);
+  }
+  let near = hz - 0.008 - 0.035 * noise2(vec2<f32>(x * 5.0 + 9.0, 3.0)) - 0.01 * noise2(vec2<f32>(x * 23.0, 5.0));
+  if (uv.y > near + edge) {
+    let m = vec3<f32>(0.42, 0.44, 0.48) * (0.92 + 0.12 * noise2(pt * vec2<f32>(0.07, 0.03)));
+    c = mix(c, m, 0.9);
+  }
+  // the board's lamp: a pool high on the right, falling away to the left and the corners
+  let d = (uv - vec2<f32>(0.72, 0.04)) * vec2<f32>(1.0, 2.2);
+  c = c * (0.62 + 0.5 * exp(-dot(d, d) * 2.2));
   return c;
 }
 
@@ -95,7 +121,7 @@ fn sky(px: vec2<f32>) -> vec3<f32> {
 
   // the corners fall off, the frame's exposure wavers
   let uv = i.uv - 0.5;
-  let fall = 1.0 - 0.45 * dot(uv * vec2(1.0, 0.7), uv * vec2(1.0, 0.7));
+  let fall = 1.0 - 0.6 * dot(uv * vec2(1.0, 0.7), uv * vec2(1.0, 0.7));
   c = c * fall * u.p0.z;
   // the print: lifted, warm blacks and a gentle shoulder
   c = c / (1.0 + 0.18 * c);

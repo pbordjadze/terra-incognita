@@ -51,6 +51,8 @@ pub struct Walker {
     pub since: f64,
     /// a step landed this frame (for the sound): its weight
     pub stepped: f64,
+    /// seconds of crouching held on the span, less what walking on has rested (his arms tire)
+    pub weary: f64,
     deck: Deck,
     vel: [f64; 3],
     acc_side: f64,
@@ -71,6 +73,7 @@ impl Walker {
             lean: 0.0,
             since: 0.0,
             stepped: 0.0,
+            weary: 0.0,
             deck: Deck::default(),
             vel: [0.0; 3],
             acc_side: 0.0,
@@ -90,7 +93,7 @@ impl Walker {
         // the wind on his body and bundle (about 0.7 m² of him, less crouched), and his steps' sway
         let area = 0.75 * (1.0 - 0.45 * self.crouch);
         let wind_n = 0.5 * 0.85 * 1.1 * area * wind * wind.abs();
-        let walking = self.state == State::Crossing && !self.held;
+        let walking = self.state == State::Crossing && !self.waiting();
         let ph = self.stride * std::f64::consts::TAU;
         let step_side = if walking { 30.0 * ph.sin() } else { 0.0 };
         let step_down = if walking {
@@ -115,12 +118,20 @@ impl Walker {
         self.since += dt;
         self.stepped = 0.0;
         let down = match self.state {
-            State::Crossing => self.held,
+            State::Crossing => self.waiting(),
             State::Clinging | State::Bereft => true,
             State::Coming | State::Arrived => false,
         };
-        let want = if down { 1.0 } else { 0.0 };
-        self.crouch += (want - self.crouch) * (dt * 5.0).min(1.0);
+        if self.state == State::Crossing && self.held {
+            self.weary = (self.weary + dt).min(16.0);
+        } else {
+            self.weary = (self.weary - 0.5 * dt).max(0.0);
+        }
+        // held too long, his arms give out and he comes up off his crouch: waiting out every gust fails
+        let want = if down { 1.0 - 0.6 * self.tired() } else { 0.0 };
+        // he drops at once when held, and comes up more slowly
+        let rate = if want > self.crouch { 14.0 } else { 5.0 };
+        self.crouch += (want - self.crouch) * (dt * rate).min(1.0);
         self.feel(b, dt);
         match self.state {
             State::Coming => self.walk(dt, 1.0, State::Crossing, SPAN - 0.2),
@@ -146,7 +157,7 @@ impl Walker {
     }
 
     fn cross(&mut self, b: &Bridge, dt: f64) {
-        if !self.held {
+        if !self.waiting() {
             // the steep ends of a slack span are a climb: slower going up
             let up = (-self.deck.slope).max(0.0);
             let k = 1.0 / (1.0 + 3.5 * (up - 0.06).max(0.0));
@@ -179,7 +190,7 @@ impl Walker {
 
     /// How hard his footing is tried, and what that does to his balance and his bundle.
     fn judge(&mut self, b: &Bridge, dt: f64) {
-        let grip = self.grip(b);
+        let grip = self.grip(b) * (1.0 - self.tired());
         let roll_ok = (8.0 + self.crouch * (3.0 + 9.0 * grip)).to_radians();
         let jerk_ok = 3.2 + self.crouch * 2.5 * grip;
         let roll = self.deck.roll.abs() / roll_ok;
@@ -201,6 +212,17 @@ impl Walker {
             self.state = State::Clinging;
             self.since = 0.0;
         }
+    }
+
+    /// He is waiting where he is, crouched, for the finger holding him (until his arms are spent; then he
+    /// gets up and goes on, held or not).
+    pub fn waiting(&self) -> bool {
+        self.held && self.tired() < 1.0
+    }
+
+    /// How far his arms have given out from holding on, 0 fresh to 1 spent (from 8 s held to 16 s).
+    pub fn tired(&self) -> f64 {
+        ((self.weary - 8.0) / 8.0).clamp(0.0, 1.0)
     }
 
     /// How well he can hold the handrails where he stands: they are best a little below his chest; sagged
