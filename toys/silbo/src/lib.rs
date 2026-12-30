@@ -192,7 +192,7 @@ impl Silbo {
         s.wind.set(if self.on[2] { 0.1 } else { 0.45 });
     }
 
-    /// The board on toward the hour, a strip a frame (`board.rs`); true when a new one is laid in.
+    /// The board on toward the hour, a strip at a time (`board.rs`); true when a new one is laid in.
     fn paint_board(&mut self, ctx: &mut Ctx) -> bool {
         let params = BackdropParams {
             time: 0.0,
@@ -200,7 +200,7 @@ impl Silbo {
             center: [0.0, 0.0],
             p: [self.hour, self.ppp as f32, 3.7, 0.0, 0.0, 0.0, 0.0, 0.0],
         };
-        self.board.paint(&ctx.gpu, self.hour, &params)
+        self.board.paint(&ctx.gpu, self.hour, &params, self.t)
     }
 
     fn draw_sheet(&mut self, ctx: &mut Ctx) {
@@ -338,14 +338,10 @@ impl Toy for Silbo {
         self.hour += (target - self.hour).clamp(-k.max(0.0), k.max(0.0));
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
         self.drawing = (t * rate).floor() as i64;
-        // (a strip each update, not each draw, so the board is the same however often it is drawn)
-        if self.paint_board(ctx) {
-            self.drawn = None;
-        }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if self.board.painted.is_none() && self.paint_board(ctx) {
+        if self.paint_board(ctx) {
             self.drawn = None;
         }
         if self.drawn != Some(self.drawing) {

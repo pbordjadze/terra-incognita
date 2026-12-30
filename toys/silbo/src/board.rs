@@ -9,8 +9,11 @@ use toy_kit::later::Later;
 use toy_kit::layer::Layer;
 use toy_kit::Gpu;
 
-/// Strips a board is painted in.
+/// Strips a board is painted in, and how many fall due a second: on a phone a strip every other frame or
+/// so. Drawn seldom (a check drawing only the frames it looks at), a board is painted whole when begun,
+/// so the board shown at a moment is the same however often it is drawn.
 pub const STRIPS: u32 = 6;
+const STRIPS_A_SECOND: f64 = 30.0;
 
 pub struct Board {
     pipeline: Later<wgpu::RenderPipeline>,
@@ -22,6 +25,9 @@ pub struct Board {
     /// the hour shown, and the hour being painted and its next strip
     pub painted: Option<f32>,
     painting: Option<(f32, u32)>,
+    /// when the board being painted was begun, and when it was last drawn
+    begun: f64,
+    drawn_at: f64,
 }
 
 impl Board {
@@ -71,6 +77,8 @@ impl Board {
             back: Layer::new(gpu, size),
             painted: None,
             painting: None,
+            begun: 0.0,
+            drawn_at: f64::NEG_INFINITY,
         }
     }
 
@@ -79,25 +87,36 @@ impl Board {
         self.pipeline.ready()
     }
 
-    /// Paint on toward the board at `hour` (`params` with it): the whole of it at once when none is shown
-    /// yet, else a strip this frame. True when a new board was laid in.
-    pub fn paint(&mut self, gpu: &Gpu, hour: f32, params: &BackdropParams) -> bool {
+    /// Paint on toward the board at `hour` (`params` with it) at time `t`: the whole of it at once when none
+    /// is shown yet, else the strips due by now. True when a new board was laid in.
+    pub fn paint(&mut self, gpu: &Gpu, hour: f32, params: &BackdropParams, t: f64) -> bool {
         if self.painted.is_none() {
             self.painting = Some((hour, 0));
             while self.painting.is_some() {
                 self.strip(gpu, params);
             }
+            self.drawn_at = t;
             return true;
         }
         if self.painting.is_none() && self.painted.is_some_and(|h| (h - hour).abs() > 0.006) {
             self.painting = Some((hour, 0));
+            self.begun = t;
         }
-        if self.painting.is_none() {
-            return false;
-        }
+        let seldom = t - self.drawn_at > 0.1;
+        self.drawn_at = t;
+        let due = if seldom {
+            STRIPS
+        } else {
+            (((t - self.begun).max(0.0) * STRIPS_A_SECOND) as u32).saturating_add(1)
+        };
         // (every strip of one board at the hour it was begun at)
-        self.strip(gpu, params);
-        self.painting.is_none()
+        while let Some((_, k)) = self.painting {
+            if k >= due {
+                return false;
+            }
+            self.strip(gpu, params);
+        }
+        true
     }
 
     fn strip(&mut self, gpu: &Gpu, p: &BackdropParams) {
