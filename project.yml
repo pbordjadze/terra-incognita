@@ -1,0 +1,75 @@
+# The Xcode project is generated from this file: `xcodegen generate`.
+name: WidgetPack
+options:
+  bundleIdPrefix: com.pbordjadze
+  deploymentTarget: { iOS: "18.0" }
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  WidgetPack:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: HealthWidgets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.widgetpack
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Widget Pack
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSHealthShareUsageDescription: Shows today's steps, distance, active energy and flights climbed in your widgets. It stays on this iPhone.
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.background-delivery: true
+  HealthWidgets:
+    type: app-extension
+    platform: iOS
+    sources: [Widgets, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.widgetpack.widgets
+    info:
+      path: Generated/Widgets-Info.plist
+      properties:
+        CFBundleDisplayName: Widget Pack
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHealthShareUsageDescription: Shows today's steps, distance, active energy and flights climbed in your widgets. It stays on this iPhone.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Generated/Widgets.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+  Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+      - path: Widgets
+        excludes: [HealthWidgets.swift]
+      - Shared
+    dependencies:
+      - target: WidgetPack
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.pbordjadze.widgetpack.tests
+schemes:
+  WidgetPack:
+    build: { targets: { WidgetPack: all, Tests: [test] } }
+    test: { targets: [Tests] }

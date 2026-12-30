@@ -1,0 +1,62 @@
+"""App Store Connect, through its API. Safe to run again.
+
+    connect.py register   the two bundle ids, each with HealthKit
+    connect.py testers    the internal TestFlight group: every build, every user of the team
+"""
+import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import jwt
+
+API = "https://api.appstoreconnect.apple.com/v1"
+IDS = {"com.pbordjadze.widgetpack": "Widget Pack", "com.pbordjadze.widgetpack.widgets": "Widget Pack Widgets"}
+
+# Rebuilt from its base64 alone: a pasted key can lose its line breaks.
+body = re.sub(r"-----[A-Z ]*-----|\s", "", os.environ["ASC_KEY_P8"])
+key = "-----BEGIN PRIVATE KEY-----\n" + "\n".join(re.findall(".{1,64}", body)) + "\n-----END PRIVATE KEY-----\n"
+now = int(time.time())
+token = jwt.encode({"iss": os.environ["ASC_ISSUER_ID"], "iat": now, "exp": now + 600, "aud": "appstoreconnect-v1"},
+                   key, algorithm="ES256", headers={"kid": os.environ["ASC_KEY_ID"]})
+
+
+def call(method, path, data=None):
+    request = urllib.request.Request(API + path, method=method, data=data and json.dumps({"data": data}).encode(),
+                                     headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as reply:
+            return json.loads(reply.read() or b"{}").get("data")
+    except urllib.error.HTTPError as error:
+        raise SystemExit(f"{method} {path}: {error.code} {error.read().decode()}")
+
+
+def register():
+    for identifier, name in IDS.items():
+        found = call("GET", "/bundleIds?limit=200&filter[identifier]=" + urllib.parse.quote(identifier))
+        bundle = next((b for b in found if b["attributes"]["identifier"] == identifier), None) or call(
+            "POST", "/bundleIds", {"type": "bundleIds", "attributes": {"identifier": identifier, "name": name, "platform": "IOS"}})
+        have = {c["attributes"]["capabilityType"] for c in call("GET", f"/bundleIds/{bundle['id']}/bundleIdCapabilities")}
+        if "HEALTHKIT" not in have:
+            call("POST", "/bundleIdCapabilities", {
+                "type": "bundleIdCapabilities", "attributes": {"capabilityType": "HEALTHKIT"},
+                "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}}}})
+        print(identifier, "ready, with HealthKit")
+
+
+def testers():
+    app = next((a for a in call("GET", "/apps?limit=200") if a["attributes"]["bundleId"] == "com.pbordjadze.widgetpack"), None)
+    if not app:
+        raise SystemExit("App Store Connect has no app for com.pbordjadze.widgetpack yet")
+    groups = call("GET", f"/apps/{app['id']}/betaGroups?limit=200")
+    group = next((g for g in groups if g["attributes"]["isInternalGroup"]), None) or call("POST", "/betaGroups", {
+        "type": "betaGroups", "attributes": {"name": "Team", "isInternalGroup": True, "hasAccessToAllBuilds": True},
+        "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}}}})
+    present = {(t["attributes"].get("email") or "").lower() for t in call("GET", f"/betaGroups/{group['id']}/betaTesters?limit=200")}
+    for user in call("GET", "/users?limit=200"):
+        person = user["attributes"]
+        if person["username"].lower() not in present:
+            call("POST", "/betaTesters", {
+                "type": "betaTesters", "attributes": {"email": person["username"], "firstName": person.get("firstName") or "",
+                                                      "lastName": person.get("lastName") or ""},
+                "relationships": {"betaGroups": {"data": [{"type": "betaGroups", "id": group["id"]}]}}})
+    print("The internal group has the team")  # never their addresses: these logs can be public
+
+
+{"register": register, "testers": testers}[sys.argv[1]]()

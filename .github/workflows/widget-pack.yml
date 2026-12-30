@@ -1,0 +1,56 @@
+# Widget Pack, signed here because this repository holds the App Store Connect secrets. This branch
+# shares nothing with Terra Incognita's main and never merges into it. A push signs the app; a
+# commit message with [upload] also sends it to TestFlight's internal testers.
+name: Widget Pack
+on:
+  push:
+    branches: [claude/widget-pack-testflight]
+permissions: { contents: read }
+concurrency: { group: widget-pack, cancel-in-progress: false }
+jobs:
+  testflight:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Identifiers
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'pyjwt[crypto]'
+          "$RUNNER_TEMP/venv/bin/python" ci/connect.py register
+      - name: Archive
+        run: |
+          xcodebuild archive -project WidgetPack.xcodeproj -scheme WidgetPack -destination 'generic/platform=iOS' \
+            -archivePath build/WidgetPack.xcarchive CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO -quiet
+          # The export signs with what each bundle's own signature asks for. The extension first.
+          APP=build/WidgetPack.xcarchive/Products/Applications/WidgetPack.app
+          codesign --force --sign - --entitlements Generated/Widgets.entitlements "$APP/PlugIns/HealthWidgets.appex"
+          codesign --force --sign - --entitlements Generated/App.entitlements "$APP"
+      - name: Sign
+        run: |
+          mkdir -p ~/private_keys
+          KEY=~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          BODY=$(printf '%s' "$ASC_KEY_P8" | sed -e 's/-----[A-Z ]*-----//g' | tr -d ' \t\r\n')
+          { echo "-----BEGIN PRIVATE KEY-----"; printf '%s\n' "$BODY" | fold -w 64; echo "-----END PRIVATE KEY-----"; } > "$KEY"
+          plutil -create xml1 build/export.plist
+          plutil -insert method -string app-store-connect build/export.plist
+          plutil -insert destination -string export build/export.plist
+          plutil -insert signingStyle -string automatic build/export.plist
+          plutil -insert teamID -string "$TEAM" build/export.plist
+          plutil -insert manageAppVersionAndBuildNumber -bool NO build/export.plist
+          xcodebuild -exportArchive -archivePath build/WidgetPack.xcarchive -exportOptionsPlist build/export.plist \
+            -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+      - name: Upload
+        if: contains(github.event.head_commit.message, '[upload]')
+        run: xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+      - name: Testers
+        if: contains(github.event.head_commit.message, '[upload]')
+        run: '"$RUNNER_TEMP/venv/bin/python" ci/connect.py testers'
