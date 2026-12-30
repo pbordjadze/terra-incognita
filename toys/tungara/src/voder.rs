@@ -224,6 +224,9 @@ impl Voder {
     }
 }
 
+/// How much of the katydids is heard between one's stretches of song.
+const TRILL_FLOOR: f32 = 0.35;
+
 /// The night's own sounds under the chorus: three more machines, quiet, never silent.
 struct Night {
     cricket: Voder,
@@ -310,7 +313,8 @@ impl Night {
             sr,
         );
         // the katydid, far off to the right: a hiss beating about 55 times a second, its rate wandering,
-        // sung in long uneven stretches with silences between
+        // sung in long uneven stretches, and between them never quite gone (others farther off keep on,
+        // so the night has no silent gap)
         self.trill_wait -= dt;
         if self.trill_wait <= 0.0 {
             let n = &mut self.trill.noise;
@@ -321,7 +325,7 @@ impl Night {
                 1.0 + 4.0 * n.uniform()
             };
         }
-        let to = if self.trill_on { 1.0 } else { 0.0 };
+        let to = if self.trill_on { 1.0 } else { TRILL_FLOOR };
         self.trill_gain += (to - self.trill_gain) * (dt / 0.4).min(1.0);
         let wander = 55.0 + 4.0 * (TAU * 0.11 * self.t).sin() + 2.0 * (TAU * 0.037 * self.t).sin();
         self.beat = (self.beat + wander * dt) % 1.0;
