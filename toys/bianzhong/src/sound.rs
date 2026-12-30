@@ -106,6 +106,9 @@ struct Res {
     y2: f32,
     c: f32,
     r2: f32,
+    /// The frequency it rings at: a strike that puts another mode in this slot starts it from rest, so the
+    /// old mode's ringing isn't retuned (a bell struck at the centre, then the side, skips other modes).
+    hz: f32,
 }
 
 impl Res {
@@ -113,6 +116,11 @@ impl Res {
         let w = std::f32::consts::TAU * (m.hz / rate).min(0.49);
         // falls 60 dB (a factor of 1000) in t60 seconds
         let r = (-6.9078 / (m.t60.max(0.01) * rate)).exp();
+        if (m.hz - self.hz).abs() > 0.01 * m.hz {
+            self.y1 = 0.0;
+            self.y2 = 0.0;
+        }
+        self.hz = m.hz;
         self.c = 2.0 * r * w.cos();
         self.r2 = r * r;
         self.y1 += m.amp * w.sin();
@@ -349,9 +357,10 @@ impl Voices {
             return;
         };
         let lag = self.clock - b.now;
-        // the least lag seen is where the clocks truly sit (creeping up, in case the clocks drift)
+        // the least lag seen is where the clocks truly sit (creeping up, in case the clocks drift); a jump up
+        // (the sound kept running while the simulation did not: a hidden tab, a pause) starts it again
         self.offset = Some(match self.offset {
-            Some(o) if lag > o => o + (lag - o).min(block * 0.01),
+            Some(o) if lag > o && lag - o < 0.25 => o + (lag - o).min(block * 0.01),
             _ => lag,
         });
         self.cast = b.cast;
