@@ -219,6 +219,7 @@ impl Toy for Basilisk {
         let sheet = Layer::new(&ctx.gpu, size);
         let camera = Backdrop::textured(&ctx.gpu, "basilisk camera", CAMERA, &sheet.view);
         let mut run = Run::new();
+        run.counts = false;
         let mut auto = Auto::new(0xC0C0);
         // it opens mid-run: the lizard already out on the water
         let mut t = 0.0;
@@ -283,6 +284,7 @@ impl Toy for Basilisk {
         self.touched = t;
         let foot = self.foot_at(e.x);
         if self.auto.take().is_some() {
+            self.run.counts = true;
             self.again();
             self.sound.level(1.0);
         }
@@ -305,6 +307,7 @@ impl Toy for Basilisk {
             };
             if quiet {
                 self.auto = Some(Auto::new(t.to_bits()));
+                self.run.counts = false;
                 self.sound.level(0.7);
             }
         }

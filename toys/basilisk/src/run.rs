@@ -134,6 +134,9 @@ pub struct Run {
     pub t: f64,
     /// when this go left the bank (screen s)
     pub started: f64,
+    /// whether this go is the reader's: one the lizard runs by itself (at launch, or idle) leaves the
+    /// furthest, its flag and the best streak alone
+    pub counts: bool,
 }
 
 impl Run {
@@ -157,6 +160,7 @@ impl Run {
             best_t: -100.0,
             t: 0.0,
             started: -100.0,
+            counts: true,
         }
     }
 
@@ -251,7 +255,9 @@ impl Run {
             Quality::Good => {}
             Quality::Soon => self.streak = 0,
         }
-        self.best_streak = self.best_streak.max(self.streak);
+        if self.counts {
+            self.best_streak = self.best_streak.max(self.streak);
+        }
         let gain = match q {
             Quality::Soon => 0.3,
             _ => 1.0,
@@ -340,15 +346,15 @@ impl Run {
         if self.goal >= CREEK {
             self.stage = Stage::Across { at: t };
             self.x = self.x.min(CREEK);
-            if self.best < CREEK {
+            if self.counts && self.best < CREEK {
                 self.best_t = t;
+                self.best = CREEK;
             }
-            self.best = CREEK;
             self.events.push(Event::Home);
         } else if self.h <= 0.0 {
             self.h = 0.0;
             self.stage = Stage::Under { at: t, x: self.x };
-            if self.x > self.best {
+            if self.counts && self.x > self.best {
                 self.best = self.x;
                 self.best_t = t;
             }
@@ -466,6 +472,38 @@ mod tests {
             r.tick(t, 0.01);
         }
         assert!(r.ended().is_none() && r.x > 2.5, "{:?} {}", r.stage, r.x);
+    }
+
+    /// A go the lizard runs by itself, across or under, leaves the reader's furthest, its flag and their
+    /// best streak where they were.
+    #[test]
+    fn its_own_goes_dont_count() {
+        for gap in [0.66, 2.0] {
+            let mut r = Run::new();
+            r.best = 1.5;
+            r.best_streak = 2;
+            r.counts = false;
+            let (mut t, mut next, mut foot) = (0.0, 0.0, 0);
+            while t < 60.0 && r.ended().is_none() {
+                if t >= next {
+                    let g = closes(r.x) * gap;
+                    r.step(foot, t);
+                    foot = 1 - foot;
+                    next = t + g;
+                }
+                t += 0.01;
+                r.tick(t, 0.01);
+            }
+            assert!(r.ended().is_some(), "gap {gap}");
+            if gap < 1.0 {
+                assert!(matches!(r.stage, Stage::Across { .. }), "{:?}", r.stage);
+            }
+            assert_eq!(
+                (r.best, r.best_streak, r.best_t),
+                (1.5, 2, -100.0),
+                "gap {gap}"
+            );
+        }
     }
 
     /// Without its stroke it can't stay up however well it steps; grown, it sinks within a few metres.
