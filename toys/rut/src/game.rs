@@ -108,10 +108,11 @@ impl Game {
                 if self.fingers.len() < 16 {
                     self.fingers.push(Finger { id: e.id, seat: s });
                 }
+                // a finger in a seat, the one that starts the match too: the seat is its player's for the
+                // match (else the starter's stag played itself, and an idle starter won the toy's coin flips)
+                self.human[s] = true;
+                self.duel.own[s] = false;
                 if !took {
-                    // a finger playing a round: the seat is its player's for the match
-                    self.human[s] = true;
-                    self.duel.own[s] = false;
                     self.duel.tap(s);
                 }
             }
