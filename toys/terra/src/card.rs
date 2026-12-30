@@ -17,6 +17,11 @@ pub const GROW: f64 = 0.55;
 /// falling halfway and rising again at each). A light touched sooner still rings at once; its card comes when
 /// the time is up (`Terra::raise_card`), the last one touched if several.
 pub const RAISE_GAP: f64 = 0.4;
+/// The least time from a card put away to the next card rising: its fall and `RAISE_GAP` after it. A card
+/// raised and put away is a whole flash, one brighter than the night for a bright toy's picture (Calving's ice),
+/// so the gap after rises alone let a reader touching a light and the Earth (or a gathering) in turn flash
+/// the screen four times a second; this holds it under two.
+pub const AGAIN_GAP: f64 = RISE + RAISE_GAP;
 
 /// The card's shape at rest, in points (left, top, right, bottom): the card, its picture, and the box its
 /// words go in.

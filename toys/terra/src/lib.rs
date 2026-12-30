@@ -147,9 +147,9 @@ pub struct Terra {
     introduced: bool,
     state: State,
     card: Option<Up>,
-    /// When the last card rose, and a light touched since, sooner than `card::RAISE_GAP` after it, whose card
-    /// rises once that time is up.
-    raised: (f64, Option<usize>),
+    /// When the last card rose, a light touched since, too soon after it (`card::RAISE_GAP`) or the last card
+    /// put away (`card::AGAIN_GAP`), whose card rises once that time is up, and when that card was put away.
+    raised: (f64, Option<usize>, f64),
     flight: Option<Flight>,
     veil: Veil,
     t: f64,
@@ -382,7 +382,7 @@ impl Toy for Terra {
             introduced: false,
             state: State::Atlas,
             card: None,
-            raised: (f64::NEG_INFINITY, None),
+            raised: (f64::NEG_INFINITY, None, f64::NEG_INFINITY),
             flight: None,
             veil: Veil::new(ctx),
             t: 0.0,
