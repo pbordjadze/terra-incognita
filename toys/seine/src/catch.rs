@@ -2,7 +2,6 @@
 //! drawing (scene.rs).
 
 use crate::brush::Brush;
-use crate::crew;
 use crate::figures::SEAT;
 use crate::game::{self, hash, Phase, Pull};
 use crate::scene::{with_a, Frame, SILVER};
@@ -85,22 +84,22 @@ impl Frame<'_> {
     /// Each pull's mark where it was made: a burst of strokes from the hands in the puller's colour and sand
     /// kicked up at the feet; a slack pull a wriggle in the rope.
     pub(crate) fn marks(&self, b: &mut Brush) {
-        for mk in &self.crew.marks {
+        for mk in &self.g.m {
             let age = (self.t - mk.t) as f32;
-            if !(0.0..crew::MARK as f32).contains(&age) {
+            if !(0.0..game::MARK as f32).contains(&age) {
                 continue;
             }
-            let (line, place) = game::place_of(mk.seat);
+            let (line, place) = game::place_of(mk.s);
             let h = self.hauler(line, place);
-            let k = 1.0 - age / crew::MARK as f32;
-            let col = SEAT[usize::from(mk.seat) % 4];
+            let k = 1.0 - age / game::MARK as f32;
+            let col = SEAT[usize::from(mk.s) % 4];
             let hand = h.hands();
             let m = h.m();
             let rope = h.rope_dir();
             let foot = h.foot_px();
-            match mk.pull {
+            match mk.pull() {
                 Some(Pull::Good) | Some(Pull::Near) => {
-                    let n = if mk.pull == Some(Pull::Good) { 5 } else { 3 };
+                    let n = if mk.pull() == Some(Pull::Good) { 5 } else { 3 };
                     for j in 0..n {
                         let ang = -1.1 + j as f32 * (2.2 / (n - 1) as f32) + std::f32::consts::PI;
                         let dir = [ang.cos() * -rope[0].signum(), ang.sin()];

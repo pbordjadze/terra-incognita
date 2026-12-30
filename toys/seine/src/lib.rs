@@ -27,7 +27,6 @@ pub mod shore;
 pub mod sound;
 pub mod words;
 
-use crew::Crew;
 use game::{Phase, Pull, Rules};
 use lay::Lay;
 use play::{Ev, Play};
@@ -48,7 +47,6 @@ pub const RULES: [&str; 2] = ["Pull together on the song", "Keep the two wings e
 
 pub struct Seine {
     play: Play,
-    crew: Crew,
     sound: sound::Sound,
     brush: brush::Brush,
     ground: Layer,
@@ -151,7 +149,7 @@ impl Seine {
             self.filled = 0;
         }
         if g.ph == Phase::Haul {
-            let look = self.play.look;
+            let look = g.look();
             let skew = ((look.p[0] - look.p[1]).abs() - 0.025).max(0.0);
             let rate = (look.g[0] + look.g[1]) * 1.6 + skew * 18.0 + 0.04;
             if self.rand() < (rate as f64 * dt * 1.4) as f32 {
@@ -204,8 +202,8 @@ impl Seine {
         let frame = scene::Frame {
             lay: self.lay(),
             g: &self.play.game,
-            look: self.play.look,
-            crew: &self.crew,
+            look: self.play.game.look(),
+            me: self.play.me,
             t: self.drawing as f64 / DRAWINGS,
             skew: if self.play.rules.even { 0.4 } else { 1.0 },
         };
@@ -243,7 +241,6 @@ impl Toy for Seine {
         let sack = Backdrop::textured(&ctx.gpu, "seine sack", SACK, &paint.view);
         Ok(Seine {
             play: Play::new(),
-            crew: Crew::default(),
             sound: sound::Sound::default(),
             brush: brush::Brush::new(&ctx.gpu, ctx.gpu.format),
             ground: Layer::new(&ctx.gpu, size),
@@ -279,13 +276,13 @@ impl Toy for Seine {
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         if e.phase == Touch::Down {
-            self.play.pull(&mut ctx.together);
+            self.play.pull(&mut ctx.together, self.t);
         }
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
-        self.play.update(&mut ctx.together, t, dt);
+        self.play.step(&mut ctx.together, t);
         let evs: [Option<Ev>; 16] = {
             let mut a = [None; 16];
             for (k, e) in self.play.take().take(16).enumerate() {
@@ -294,14 +291,13 @@ impl Toy for Seine {
             a
         };
         for e in evs.into_iter().flatten() {
-            self.crew.event(&e, t);
             self.hear(ctx, e);
         }
-        self.crew.follow(self.play.me, &self.play.here, t);
         self.sing();
         self.beach_sounds(dt);
         let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
-        self.drawing = (t * rate).floor() as i64;
+        // the drawings change on the shared clock, so two phones show the same drawing at once
+        self.drawing = (self.play.now(t) * rate).floor() as i64;
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

@@ -23,9 +23,20 @@ pub const SET: f64 = 7.0;
 pub const BEACH: f64 = 3.2;
 pub const CATCH: f64 = 6.5;
 /// A line wholly in time brings its wing this far a beat (the haul is 1).
-pub const STEP: f32 = 1.0 / 30.0;
+pub const STEP_IN: f32 = 1.0 / 22.0;
 /// The basins on the sand: a whole net fills them all.
 pub const BASINS: u8 = 12;
+/// The haul's fixed step (s): every phone runs the game on the shared clock's grid, never by its frames.
+pub const STEP: f64 = 1.0 / 60.0;
+/// How long after a beat is counted its pull is seen in the net (s): the keeper's count reaches every
+/// phone first, so the wings move on all of them in the same step.
+pub const APPLY: f64 = 0.45;
+/// How long a pull's mark shows (s), and the most kept.
+pub const MARK: f64 = 0.7;
+pub const MARKS: usize = 8;
+/// How quickly the wings, sag and fish shown follow the haul's (s).
+const EASE: f64 = 0.45;
+
 /// The most who haul (seats 0..3: line seat % 2, place seat / 2 from the front).
 pub const SEATS: usize = 4;
 /// Each place's part of its line's pull (the front, the second); the crew pull the rest.
@@ -80,6 +91,54 @@ pub struct Game {
     /// whether the rules were on when this beat was counted (for every phone's crew)
     pub rt: bool,
     pub re: bool,
+    /// the shared clock at the game's last step (s)
+    pub at: f64,
+    /// the beat counted and not yet seen in the net
+    pub q: Option<Due>,
+    /// what is shown: the wings, their sag and the fish, eased toward the haul's
+    pub l: [f32; 5],
+    /// the four places on the ropes: whether a player holds each, and since when (shared clock)
+    pub w: [Seat; SEATS],
+    /// the last pulls, where they were made
+    pub m: Vec<Mark>,
+}
+
+/// The haul as it is shown: the game's wings, sag and fish eased, so a beat counted is a pull you see.
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    pub p: [f32; 2],
+    pub g: [f32; 2],
+    pub f: f32,
+}
+
+/// A place on the ropes: held by a player (`on`) since `t`, or given back to the crew at `t`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct Seat {
+    pub on: bool,
+    pub t: f64,
+}
+
+/// A pull's mark: whose (`s`), its worth (`q`: 2 on the song, 1 near, 0 slack, 3 when there was nothing to
+/// haul) and when (shared clock).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub s: u8,
+    pub q: u8,
+    pub t: f64,
+}
+
+impl Mark {
+    pub fn pull(&self) -> Option<Pull> {
+        Pull::of(self.q)
+    }
+}
+
+/// A beat counted: what each line brought in and how slack it went, to be seen at `APPLY`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Due {
+    pub k: i32,
+    pub gain: [f32; 2],
+    pub slack: [f32; 2],
 }
 
 /// What a pull was worth (`judge`).
@@ -156,18 +215,21 @@ pub fn hash(a: u32, b: u32, c: u32) -> f32 {
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
-/// How well the crew of a line pulls beat `k` (their mean worth): with the song, all of them on it; without,
-/// each to his own time, some on the rest.
-pub fn crew_worth(n: u32, line: usize, k: i32, in_time: bool) -> f32 {
+/// How well the crew of a line pulls beat `k`: what their pulls bring in and how much they slacken the rope
+/// (each a mean over the crew). With the song, all of them on it; without, each to his own time, about a
+/// third of them on the rest.
+pub fn crew_worth(n: u32, line: usize, k: i32, in_time: bool) -> (f32, f32) {
     if in_time {
-        return 1.0;
+        return (1.0, 0.0);
     }
-    let mut sum = 0.0;
+    let (mut gain, mut slack) = (0.0, 0.0);
     for m in 0..5u32 {
-        let off = (hash(n, (k as u32).wrapping_mul(7) + m, line as u32) - 0.5) * 2.0;
-        sum += judge(f64::from(off)).worth();
+        let off = hash(n, (k as u32).wrapping_mul(7) + m, line as u32) - 0.5;
+        let w = judge(f64::from(off)).worth();
+        gain += w.max(0.0);
+        slack += (-w).max(0.0);
     }
-    sum / 5.0
+    (gain / 5.0, slack / 5.0)
 }
 
 /// Which line and place a seat hauls.
@@ -184,6 +246,9 @@ impl Game {
         g.b = 8;
         g.p = [0.29, 0.3];
         g.f = 0.975;
+        g.l = [g.p[0], g.p[1], 0.0, 0.0, g.f];
+        g.w[0].on = true;
+        g.w[0].t = -10.0;
         g
     }
 
@@ -200,6 +265,35 @@ impl Game {
             best,
             rt: true,
             re: true,
+            at: 0.0,
+            q: None,
+            l: [0.0, 0.0, 0.0, 0.0, 1.0],
+            w: [Seat {
+                on: false,
+                t: -1000.0,
+            }; SEATS],
+            m: Vec::with_capacity(MARKS + 1),
+        }
+    }
+
+    /// The next net: the clock, the wings and the fish start again; who holds the ropes, their marks and
+    /// the shared clock go on.
+    fn next_net(&mut self) {
+        let mut g = Game::fresh(self.n.wrapping_add(1), self.last, self.best);
+        g.at = self.at;
+        g.w = self.w;
+        g.m = std::mem::take(&mut self.m);
+        g.rt = self.rt;
+        g.re = self.re;
+        *self = g;
+    }
+
+    pub fn look(&self) -> Look {
+        let l = self.l;
+        Look {
+            p: [l[0], l[1]],
+            g: [l[2], l[3]],
+            f: l[4],
         }
     }
 
@@ -215,28 +309,61 @@ impl Game {
 
     /// Whether every number is one a game can have (a friend's game is read through this).
     pub fn checked(self) -> Option<Game> {
+        let unit = |v: &f32| v.is_finite() && (0.0..=1.0).contains(v);
+        let time = |v: f64| v.is_finite() && v.abs() < 1e9;
         let fin = self.c.is_finite()
             && (0.0..=3600.0).contains(&self.c)
-            && self
-                .p
-                .iter()
-                .chain(self.g.iter())
-                .all(|v| v.is_finite() && (0.0..=1.0).contains(v))
-            && self.f.is_finite()
-            && (0.0..=1.0).contains(&self.f)
+            && self.p.iter().chain(self.g.iter()).all(unit)
+            && self.l.iter().all(unit)
+            && unit(&self.f)
             && (-1..=2000).contains(&self.b)
             && self.last <= BASINS
-            && self.best <= BASINS;
+            && self.best <= BASINS
+            && time(self.at)
+            && self.w.iter().all(|s| time(s.t))
+            && self.m.len() <= MARKS
+            && self
+                .m
+                .iter()
+                .all(|m| usize::from(m.s) < SEATS && m.q <= 3 && time(m.t))
+            && self.q.is_none_or(|d| {
+                (0..=2000).contains(&d.k) && d.gain.iter().chain(d.slack.iter()).all(unit)
+            });
         fin.then_some(self)
     }
 
-    /// The round's clock run on by `dt` for the keeper: phases, the beats counted, the fish that slip out.
-    /// `pulls[seat]` holds each player's worth for the beat being gathered, `here` who hauls.
-    pub fn step(&mut self, dt: f64, pulls: &mut Pulls, here: &[u8], rules: Rules) -> Option<Phase> {
+    /// The places held from those here (the keeper's word): one newly here takes the rope now, one gone
+    /// gives it back now.
+    pub fn seat(&mut self, here: &[u8], now: f64) {
+        for (s, w) in self.w.iter_mut().enumerate() {
+            let on = here.contains(&(s as u8));
+            if on != w.on {
+                *w = Seat { on, t: now };
+            }
+        }
+    }
+
+    /// A pull's mark (the keeper's own, or a friend's as it arrives).
+    pub fn mark(&mut self, s: u8, q: u8, t: f64) {
+        if self.m.iter().any(|m| m.s == s && (m.t - t).abs() < 0.05) {
+            return;
+        }
+        if self.m.len() >= MARKS {
+            self.m.remove(0);
+        }
+        self.m.push(Mark { s, q, t });
+    }
+
+    /// One fixed step of the haul on the shared clock. `keep` is the keeper's: the pulls gathered and who
+    /// hauls, for counting the beats; a follower runs the rest (the clock, the phases, what was counted
+    /// seen in the net, the fish slipping out) exactly as the keeper does, between the keeper's words.
+    pub fn step(&mut self, keep: Option<(&mut Pulls, &[u8])>, rules: Rules) -> Option<Phase> {
         let was = self.ph;
+        let dt = STEP;
         self.c += dt;
-        self.rt = rules.in_time;
-        self.re = rules.even;
+        self.at += dt;
+        let now = self.at;
+        self.m.retain(|m| now - m.t < MARK);
         match self.ph {
             Phase::Set => {
                 if self.c >= SET {
@@ -244,12 +371,17 @@ impl Game {
                 }
             }
             Phase::Haul => {
-                self.count(pulls, here, rules);
+                if let Some((pulls, here)) = keep {
+                    self.rt = rules.in_time;
+                    self.re = rules.even;
+                    self.count(pulls, here);
+                }
+                self.apply();
                 self.leak(dt as f32);
                 for g in &mut self.g {
                     *g = (*g - dt as f32 * 0.09).max(0.0);
                 }
-                if self.p[0] >= 1.0 && self.p[1] >= 1.0 {
+                if self.p[0] >= 1.0 && self.p[1] >= 1.0 && self.q.is_none() {
                     self.ph = Phase::Beach;
                     self.c = 0.0;
                 }
@@ -264,17 +396,39 @@ impl Game {
             }
             Phase::Catch => {
                 if self.c >= CATCH {
-                    *self = Game::fresh(self.n.wrapping_add(1), self.last, self.best);
-                    pulls.clear();
+                    self.next_net();
+                    if let Some((pulls, _)) = keep {
+                        pulls.clear();
+                    }
                 }
             }
         }
+        self.ease();
         (self.ph != was).then_some(self.ph)
     }
 
-    /// Counts every beat whose pull is past by `COUNT_AFTER`.
-    fn count(&mut self, pulls: &mut Pulls, here: &[u8], rules: Rules) {
+    fn ease(&mut self) {
+        let k = (1.0 - (-STEP / EASE).exp()) as f32;
+        let (p, g) = match self.ph {
+            Phase::Set => ([0.0; 2], [0.0; 2]),
+            Phase::Haul => (self.p, self.g),
+            _ => ([1.0; 2], [0.0; 2]),
+        };
+        if self.ph == Phase::Set {
+            self.l = [0.0, 0.0, 0.0, 0.0, self.f];
+            return;
+        }
+        let to = [p[0], p[1], g[0], g[1], self.f];
+        for (l, t) in self.l.iter_mut().zip(to) {
+            *l = (*l + (t - *l) * k).clamp(0.0, 1.0);
+        }
+    }
+
+    /// Counts every beat whose pull is past by `COUNT_AFTER` (the keeper's alone): what it brings is seen
+    /// `APPLY` later.
+    fn count(&mut self, pulls: &mut Pulls, here: &[u8]) {
         while pull_at(self.b + 1) + COUNT_AFTER <= self.c {
+            self.apply_now();
             let k = self.b + 1;
             let mut gain = [0f32; 2];
             let mut slack = [0f32; 2];
@@ -290,22 +444,43 @@ impl Game {
                         crew += share;
                     }
                 }
-                let w = crew_worth(self.n, line, k, rules.in_time);
-                gain[line] += crew * w.max(0.0);
-                slack[line] += crew * (-w).max(0.0) * 1.6;
+                let (w, sl) = crew_worth(self.n, line, k, self.rt);
+                gain[line] += crew * w;
+                slack[line] += crew * sl * 1.6;
             }
-            for line in 0..2 {
-                let lead = self.p[line] - self.p[1 - line];
-                let ease = if rules.even && lead > 0.0 {
-                    (1.0 - lead * 9.0).max(0.15)
-                } else {
-                    1.0
-                };
-                self.p[line] = (self.p[line] + gain[line] * STEP * ease).min(1.0);
-                self.g[line] = (self.g[line] * 0.82 + slack[line] * 1.3).min(1.0);
-            }
+            self.q = Some(Due {
+                k,
+                gain: gain.map(|v| v.clamp(0.0, 1.0)),
+                slack: slack.map(|v| v.clamp(0.0, 1.0)),
+            });
             pulls.forget(k);
             self.b = k;
+        }
+    }
+
+    /// A counted beat seen in the net once its time comes.
+    fn apply(&mut self) {
+        if let Some(d) = self.q {
+            if self.c >= pull_at(d.k) + COUNT_AFTER + APPLY {
+                self.apply_now();
+            }
+        }
+    }
+
+    fn apply_now(&mut self) {
+        let Some(d) = self.q.take() else {
+            return;
+        };
+        let p0 = self.p;
+        for line in 0..2 {
+            let lead = p0[line] - p0[1 - line];
+            let ease = if self.re && lead > 0.0 {
+                (1.0 - lead * 9.0).max(0.15)
+            } else {
+                1.0
+            };
+            self.p[line] = (self.p[line] + d.gain[line] * STEP_IN * ease).min(1.0);
+            self.g[line] = (self.g[line] * 0.82 + d.slack[line] * 1.3).min(1.0);
         }
     }
 
@@ -396,22 +571,21 @@ mod tests {
     fn haul(mut each: impl FnMut(&Game, &mut Pulls), rules: Rules) -> Game {
         let mut g = Game::fresh(3, 0, 0);
         let mut p = Pulls::default();
-        let dt = 1.0 / 60.0;
-        for _ in 0..(200.0 / dt) as usize {
+        for _ in 0..(400.0 / STEP) as usize {
             each(&g, &mut p);
-            g.step(dt, &mut p, &[0], rules);
+            g.step(Some((&mut p, &[0])), rules);
             if g.ph == Phase::Catch {
                 return g;
             }
         }
-        panic!("the net never came in");
+        panic!("the net never came in: {:?} {:?} {}", g.p, g.ph, g.c);
     }
 
     /// Pulls exactly on the song for seat 0 each beat.
     fn on_time(g: &Game, p: &mut Pulls) {
         if g.ph == Phase::Haul {
             let (k, off) = nearest(g.c);
-            if off.abs() < 1.0 / 120.0 {
+            if off.abs() < STEP / 2.0 {
                 p.add(k, 0, judge(off).worth());
             }
         }
@@ -427,14 +601,14 @@ mod tests {
             |g, p| {
                 if g.ph == Phase::Haul {
                     let (k, off) = nearest(g.c);
-                    if (off - 0.8).abs() < 1.0 / 120.0 {
+                    if (off + 0.8).abs() < STEP / 2.0 {
                         p.add(k, 0, judge(off).worth());
                     }
                 }
             },
             Rules::default(),
         );
-        assert!(slack.last < idle.last, "{} vs {}", slack.last, idle.last);
+        assert!(slack.f < idle.f, "{} vs {}", slack.f, idle.f);
         let ragged = haul(
             on_time,
             Rules {
@@ -465,5 +639,8 @@ mod tests {
         g.c = 1e9;
         assert!(g.checked().is_none());
         assert!(Game::opening().checked().is_some());
+        let mut g = Game::opening();
+        g.m = vec![Mark { s: 9, q: 1, t: 0.0 }];
+        assert!(g.checked().is_none());
     }
 }

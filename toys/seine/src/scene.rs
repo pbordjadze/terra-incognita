@@ -4,19 +4,20 @@
 //! shared haul (the keeper's game and the song's clock), so two phones paint the same picture.
 
 use crate::brush::Brush;
-use crate::crew::{self, Crew, Presence};
+use crate::crew::{self, Presence};
 use crate::figures::{self, Hauler, CLOTH, SEAT};
+use crate::game::Look;
 use crate::game::{self, hash, Phase};
 use crate::lay::{Lay, Net, LINE, ROPE_X};
-use crate::play::Look;
 
 /// What a drawing is made from.
 pub struct Frame<'a> {
     pub lay: Lay,
     pub g: &'a game::Game,
     pub look: Look,
-    pub crew: &'a Crew,
-    /// the drawing's time (toy clock, s), for the marks and the arrivals
+    /// this phone's seat (its own figure is marked)
+    pub me: u8,
+    /// the drawing's time on the shared clock (s), for the marks and the arrivals
     pub t: f64,
     /// with "Keep the wings even" off the bag drifts to the leading side
     pub skew: f32,
@@ -486,16 +487,15 @@ impl Frame<'_> {
 
     /// A player's place: theirs while they're here (coming in from the side), the crew's again when they go.
     fn as_player(&self, h: &mut Hauler, seat: u8) {
-        let s = &self.crew.seats[usize::from(seat)];
         let side = if h.x < 0.0 { -1.0 } else { 1.0 };
         let (x, z) = (h.x, h.z);
         let player = |h: &mut Hauler| {
             h.player = true;
             h.cloth = SEAT[usize::from(seat)];
-            h.lean = crew::player_lean(s, self.t);
-            h.step = (s.steps * 0.5).fract();
+            h.lean = crew::player_lean(self.g, seat, self.t);
+            h.step = (self.look.p[usize::from(seat % 2)] * 24.0).fract();
         };
-        match self.crew.presence(usize::from(seat)) {
+        match crew::presence(self.g, usize::from(seat), self.t) {
             Presence::Coming(k) if k >= 1.0 => player(h),
             Presence::Coming(k) => {
                 // running in from the side; the crewman steps out as he comes
@@ -528,7 +528,7 @@ impl Frame<'_> {
     /// The crewman who gives a player his place, stepping back in from the side as they go.
     fn crewman_aside(&self, line: usize, i: usize) -> Option<Hauler> {
         let seat = i * 2 + line;
-        let k = match self.crew.presence(seat) {
+        let k = match crew::presence(self.g, seat, self.t) {
             Presence::Coming(k) => 1.0 - k,
             Presence::Going(k) => k,
             Presence::Away => return None,
