@@ -1,6 +1,6 @@
 # Widget Pack, signed here because this repository holds the App Store Connect secrets. This branch
-# shares nothing with Terra Incognita's main and never merges into it. A push signs the app; a
-# commit message with [upload] also sends it to TestFlight's internal testers.
+# shares nothing with Terra Incognita's main and never merges into it. A push signs the app and,
+# once App Store Connect has its record, sends it to TestFlight's internal testers.
 name: Widget Pack
 on:
   push:
@@ -9,16 +9,18 @@ permissions: { contents: read }
 jobs:
   identifiers:
     runs-on: ubuntu-latest
+    outputs: { record: '${{ steps.register.outputs.record }}' }
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
     steps:
       - uses: actions/checkout@v5
-      - run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py register
+      - id: register
+        run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py register
   testflight:
     needs: identifiers
-    runs-on: xcode-27
+    runs-on: macos-26  # the xcode-27 machines were full for hours; any Xcode 26 or later will do
     timeout-minutes: 30
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -53,11 +55,11 @@ jobs:
             -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - name: Upload
-        if: contains(github.event.head_commit.message, '[upload]')
+        if: needs.identifiers.outputs.record == 'yes'
         run: xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
   testers:
-    needs: testflight
-    if: contains(github.event.head_commit.message, '[upload]')
+    needs: [identifiers, testflight]
+    if: needs.identifiers.outputs.record == 'yes'
     runs-on: ubuntu-latest
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

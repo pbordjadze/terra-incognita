@@ -38,6 +38,11 @@ def register():
                 "type": "bundleIdCapabilities", "attributes": {"capabilityType": "HEALTHKIT"},
                 "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}}}})
         print(identifier, "ready, with HealthKit")
+    record = any(a["attributes"]["bundleId"] == "com.pbordjadze.widgetpack" for a in call("GET", "/apps?limit=200"))
+    print("App Store Connect record:", "yes" if record else "not made yet")
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+            output.write(f"record={'yes' if record else 'no'}\n")
 
 
 def testers():
