@@ -58,6 +58,9 @@ const RING = 2.0;
 const DOT_PX = 24.0;
 // how bright the still exposure under them is
 const LATTICE = 0.12;
+// how much brighter a rock just taken shows in it, and how fast that fades (s)
+const FLARE = 4.0;
+const FLARE_S = 0.35;
 // how long the camera's shutter stays open on each frame (s)
 const SHUTTER_S = 0.08;
 
@@ -86,8 +89,10 @@ fn wash(w: vec2<f32>, k: i32) -> f32 {
       let cc = ci + vec2(dx, dy);
       let q = abs(w - (vec2<f32>(cc) + 0.5));
       let wt = (1.0 - q.x) * (1.0 - q.y);
-      let packed = i32(cell(cc).x);
-      if (packed / 1024 == 0 && packed % 4 == k) { held += wt; }
+      let cv = cell(cc);
+      let packed = i32(cv.x);
+      // a rock just taken flares, then settles to the still exposure: the chase's fronts glow as they move
+      if (packed / 1024 == 0 && packed % 4 == k) { held += wt * (1.0 + FLARE * exp(-cv.z / FLARE_S)); }
       all += wt;
     }
   }

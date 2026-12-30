@@ -200,7 +200,14 @@ pub fn marks(p: &mut Painter, marks: &[crate::touch::Mark], ppp: f32, t: f64) {
             [0.85, 0.9, 1.0]
         };
         let at = [m.at[0] * ppp, m.at[1] * ppp];
-        if m.shade {
+        if m.aim {
+            // the aim: a small ring closing onto the square in the first fifth of a second, then gone
+            let k = (age / 0.2).min(1.0);
+            let r = (18.0 - 10.0 * k) * ppp;
+            let a = 0.7 * (1.0 - smooth(0.3, 0.6, age));
+            p.glow_ring(at, r, 1.5 * ppp, 1.0 * ppp, [c[0], c[1], c[2], a]);
+            p.glow_ring(at, r, 5.0 * ppp, 4.0 * ppp, [c[0], c[1], c[2], 0.2 * a]);
+        } else if m.shade {
             // the shade: a bar that drops onto the lamp and stays a moment (or lifts off it)
             let k = (age / 0.25).min(1.0);
             let y = if m.on {
@@ -221,4 +228,9 @@ pub fn marks(p: &mut Painter, marks: &[crate::touch::Mark], ppp: f32, t: f64) {
             p.glow_ring(at, r, 6.0 * ppp, 5.0 * ppp, [c[0], c[1], c[2], 0.25 * fade]);
         }
     }
+}
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }

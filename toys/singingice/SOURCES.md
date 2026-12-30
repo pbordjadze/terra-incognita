@@ -119,7 +119,8 @@ Archive's text (https://archive.org/details/movement00mare):
   cracks, the ridge and the far shore's skyline lie.
 - How fast cracks run (110–190 m/s), how often the lake cracks and the ridge shoves when left alone (every
   12–24 s, a far knock every 6–14 s: Baikal's day and night are folded into one ongoing minute), their lengths, and the forks.
-- The stone's throw (in from the side nearer the tap), skips and sliding friction (μ = 0.04), and its
+- The stone's throw (skimmed from where you stand, or from under the camera, toward the touch, its first
+  touch four metres out), skips and sliding friction (μ = 0.04), and its
   chatter's rate; the ice's loss with pitch and distance (spreading as a plate wave does, plus a little
   more); the knocks' spectra; the five overtones given to the bending note (so a phonograph's horn and a
   phone's speaker can carry it).

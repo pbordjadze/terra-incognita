@@ -57,9 +57,14 @@ const PLATE_FULL: u32 = 200;
 const PLATE_TAP: u32 = 120;
 /// How long the dark slide takes to come down (s).
 const SLIDE_S: f64 = 0.22;
+/// A touch's fresh plate: how long what crossed the old one takes to fade, and how much of it is left
+/// (the still lake stays).
+const FADE_S: f64 = 0.3;
+const FADE_LEFT: f32 = 0.04;
 /// How long you must stand still before the strained ice lets go under you (s).
 const LOAD_S: f32 = 1.8;
-/// A touch shorter than this, that moved less than `TAP_PT`, is a throw.
+/// A finger held this long, or moved farther than `TAP_PT`, is you standing or walking (a touch throws as
+/// it goes down).
 const TAP_S: f64 = 0.3;
 const TAP_PT: f64 = 14.0;
 /// Most marks kept waiting for the plate (a headless run draws seldom; on a phone the plate takes them
@@ -98,6 +103,10 @@ pub struct SingingIce {
     last_exposure: f64,
     plate_no: u32,
     slide: Option<f64>,
+    /// a touch's fresh plate coming: since when, and the stone it throws (from, to); and when the old
+    /// plate was last dimmed
+    fading: Option<(f64, [f32; 2], [f32; 2])>,
+    dimmed: f64,
     t: f64,
     rng: Rng,
     hits: Vec<Hit>,
@@ -259,17 +268,30 @@ impl SingingIce {
         }
     }
 
+    /// A fresh plate in the camera's back now, laid at once with the still lake.
+    fn fresh_plate(&mut self) {
+        self.slide = None;
+        self.marks.clear();
+        self.waiting.clear();
+        self.waited = self.t;
+        self.plate.fresh = true;
+        self.exposures = 0;
+        self.plate_no += 1;
+        self.next_exposure = self.t;
+        // the still ice and the far shore laid at once as the few seconds' exposures they would
+        // have had (the slide is drawn while the lens stays open on the field), so the fresh plate
+        // is the lake, clear of what crossed it before
+        let w = PRIMED as f32 * 1.12;
+        self.waiting.push((self.t, w));
+        self.lay_still();
+        self.exposures = PRIMED;
+    }
+
     fn camera(&mut self) {
+        self.faded();
         if let Some(t0) = self.slide {
             if self.t - t0 >= SLIDE_S {
-                self.slide = None;
-                self.marks.clear();
-                self.waiting.clear();
-                self.waited = self.t;
-                self.plate.fresh = true;
-                self.exposures = 0;
-                self.plate_no += 1;
-                self.next_exposure = self.t;
+                self.fresh_plate();
             }
             return;
         }
@@ -385,18 +407,51 @@ impl SingingIce {
     }
 
     fn throw(&mut self, ctx: &mut Ctx, pt: [f64; 2]) {
-        if self.exposures > PLATE_TAP {
-            self.change_plate();
-        }
         let to = self.ice_at(pt);
         self.stones.retain(|s| !s.done);
         if self.stones.len() >= 5 {
             self.stones.remove(0);
         }
-        let edge = self.edge(to[1]);
-        self.stones.push(Stone::thrown(to, edge));
-        self.ears.throw();
+        // from you: where you stand on the ice, or else just under the camera, at the picture's foot
+        let from = if self.figure.here && !self.passing {
+            self.figure.at
+        } else {
+            let foot = self.ice_at([
+                0.5 * pt[0] + 0.25 * self.view.w as f64 / self.view.ppp as f64,
+                self.view.hgt as f64 / self.view.ppp as f64,
+            ]);
+            [foot[0], foot[1] + 1.5]
+        };
+        // a full plate, or the opening's (the walker's crossing would hide your stone): what is on it fades
+        // as a fresh one is loaded, as Marey loaded a fresh plate for each subject, and your stone goes
+        // onto the fresh one
         ctx.haptic();
+        if self.fading.is_none() && (self.exposures > PLATE_TAP || self.plate_no == 0) {
+            self.ears.slide();
+            self.fading = Some((self.t, from, to));
+            self.dimmed = self.t;
+            return;
+        }
+        if self.fading.is_none() {
+            self.stones.push(Stone::skimmed(from, to));
+            self.ears.throw();
+        }
+    }
+
+    /// The fade to a touch's fresh plate, when it is over: the still lake laid on it, and the stone thrown.
+    fn faded(&mut self) {
+        let Some((_, from, to)) = self.fading.filter(|f| self.t - f.0 >= FADE_S) else {
+            return;
+        };
+        self.fading = None;
+        self.plate_no += 1;
+        self.exposures = PRIMED;
+        self.stones.retain(|s| !s.done);
+        if self.stones.len() >= 5 {
+            self.stones.remove(0);
+        }
+        self.stones.push(Stone::skimmed(from, to));
+        self.ears.throw();
     }
 }
 
@@ -421,6 +476,8 @@ impl Toy for SingingIce {
             last_exposure: 0.0,
             plate_no: 0,
             slide: None,
+            fading: None,
+            dimmed: 0.0,
             t: 0.0,
             rng: Rng(seed ^ 0x5151_5151),
             hits: Vec::new(),
@@ -455,6 +512,8 @@ impl Toy for SingingIce {
             Phase::Down => {
                 if self.finger.is_none() {
                     self.finger = Some((e.id, at, self.t, at, false));
+                    // a touch throws at once: the stone is in the picture on the next exposure
+                    self.throw(ctx, at);
                 }
             }
             Phase::Move => {
@@ -469,9 +528,7 @@ impl Toy for SingingIce {
             Phase::Up | Phase::Cancel => {
                 if let Some(f) = self.finger.filter(|f| f.0 == e.id) {
                     self.finger = None;
-                    if !f.4 && self.t - f.2 < TAP_S && e.phase == Phase::Up {
-                        self.throw(ctx, f.1);
-                    } else if self.figure.here {
+                    if f.4 && self.figure.here {
                         self.left_at = Some(self.t);
                     }
                 }
@@ -530,10 +587,23 @@ impl Toy for SingingIce {
             .map(|t0| (((self.t - t0) / SLIDE_S) as f32).clamp(0.001, 1.0))
             .unwrap_or(0.0);
         let hz = self.view.horizon();
+        // what the old plate holds fading toward black over FADE_S, a little each frame
+        let dim = if self.fading.is_some() {
+            let dt = (self.t - self.dimmed).max(0.0) as f32;
+            self.dimmed = self.t;
+            let d = 1.0 - FADE_LEFT.powf(dt / FADE_S as f32);
+            // the still lake laid again as much as it was dimmed, so it stays while what crossed it fades
+            self.waiting.push((self.t, d * PRIMED as f32 * 1.12));
+            self.lay_still();
+            d
+        } else {
+            0.0
+        };
         self.plate.draw(
             &ctx.gpu,
             out,
             &mut self.marks,
+            dim,
             self.exposures,
             self.plate_no.wrapping_mul(7919).wrapping_add(13),
             slide,
@@ -586,7 +656,7 @@ impl Toy for SingingIce {
             "Lake Baikal's ice is a metre thick and clear, and it floats like a plate.",
             "What does a far knock sound like? A falling \u{201c}pew\u{201d}. High notes travel through it faster than low ones.",
             "Cold cracks it; warmth heaves the ridges. The rules are above.",
-            "Tap to skim a stone. Hold a finger down to stand there; stand still and the ice cracks under you.",
+            "A touch skims a stone. Keep holding to stand there; stand still and the ice cracks under you.",
         ]))
     }
 

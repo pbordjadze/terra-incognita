@@ -116,7 +116,7 @@ pub struct Fleet {
 }
 
 impl Fleet {
-    /// The opening: five boats already fishing.
+    /// The opening: three boats already fishing.
     pub fn new() -> Fleet {
         let mut f = Fleet {
             boats: Vec::with_capacity(MAX_BOATS),
@@ -127,7 +127,8 @@ impl Fleet {
             phase_at: 0.0,
             events: Vec::new(),
         };
-        for &i in &[0usize, 2, 3, 4, 5] {
+        // three lit when you come, with dark sea between them for a boat of yours
+        for &i in &[0usize, 3, 5] {
             let (a, d, lamp) = BERTHS[i];
             f.light(a, d, lamp);
         }

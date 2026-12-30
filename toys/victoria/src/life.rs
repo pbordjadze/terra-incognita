@@ -267,6 +267,29 @@ impl Life {
         [s.x, crate::flower::height(f), s.z]
     }
 
+    /// Whether a tap would move flower `i` on now.
+    pub fn can_nudge(&self, i: usize) -> bool {
+        self.flowers.get(i).is_some_and(|f| {
+            f.p >= 1.0
+                && matches!(
+                    f.stage,
+                    Stage::Bud | Stage::White | Stage::Closed | Stage::Pink
+                )
+        })
+    }
+
+    /// A flower already on its way (opening, closing, sinking) is hurried along by a touch; false if it
+    /// already was, or is waiting.
+    pub fn hurry(&mut self, i: usize) -> bool {
+        match self.flowers.get_mut(i) {
+            Some(f) if f.p < 1.0 && f.pace < TAPPED_PACE => {
+                f.pace = TAPPED_PACE;
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// A finger on flower `i`: it goes on to what comes next, now.
     pub fn nudge(&mut self, i: usize) -> bool {
         let Some(f) = self.flowers.get(i) else {

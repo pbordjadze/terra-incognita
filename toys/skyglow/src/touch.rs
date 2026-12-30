@@ -1,6 +1,6 @@
 //! A finger on the town: a tap switches the nearest square's lights on or off; a drag along the town sets
 //! every square it passes as the first one went (a street darkened, or lit); a finger held still on a light
-//! bares its fixtures, or shields them again. A finger on the sky does nothing but rest there.
+//! bares its fixtures, or shields them again. A finger on the sky reaches the square under it.
 
 use crate::sound::Event;
 use crate::Skyglow;
@@ -10,6 +10,8 @@ use toy_kit::{Ctx, Phase, PointerEvent};
 const SLOP: f32 = 10.0;
 const REACH: f32 = 34.0;
 const DEEP: f32 = 140.0;
+/// A tap switches the squares this near (points) to the one it meant, too.
+const BLOCKS: f32 = 44.0;
 /// A finger held still this long (s) bares or shields.
 const HOLD_S: f64 = 0.55;
 
@@ -37,6 +39,8 @@ pub struct Mark {
     pub at: [f32; 2],
     pub t0: f64,
     pub shade: bool,
+    /// only where a finger just went down: which square it reaches (a small ring tightening onto it)
+    pub aim: bool,
     /// the square lit (or the shade closed) by it
     pub on: bool,
 }
@@ -88,12 +92,40 @@ fn nearest(toy: &Skyglow, at: [f32; 2], reach: f32) -> Option<usize> {
     best.map(|b| b.1)
 }
 
+/// The square a touch means: the nearest within reach, or else, for a touch on the sky or the dark between
+/// squares, the one under it along that line of sight (nearest across, then nearest down): a touch anywhere
+/// answers in the town below it.
+fn meant(toy: &Skyglow, at: [f32; 2]) -> Option<usize> {
+    nearest(toy, at, REACH).or_else(|| {
+        let mut best: Option<(f32, usize)> = None;
+        for i in 0..toy.town.projectors.len() {
+            if let Some(p) = place(toy, i) {
+                let d = (p[0] - at[0]).abs() + 0.15 * (p[1] - at[1]).abs();
+                if best.is_none_or(|b| d < b.0) {
+                    best = Some((d, i));
+                }
+            }
+        }
+        best.map(|b| b.1)
+    })
+}
+
 fn switch(toy: &mut Skyglow, i: usize, on: bool) {
-    let p = &mut toy.town.projectors[i];
-    if p.on == on {
-        return;
+    if set(toy, i, on) {
+        heard(toy, i, on);
     }
+}
+
+/// Sets square `i` on or off without a sound; true if it changed.
+fn set(toy: &mut Skyglow, i: usize, on: bool) -> bool {
+    let p = &mut toy.town.projectors[i];
+    let changed = p.on != on;
     p.on = on;
+    changed
+}
+
+/// The relay's sound for square `i` switched.
+fn heard(toy: &mut Skyglow, i: usize, on: bool) {
     let pan = toy.pan(toy.town.projectors[i].az);
     toy.sound.send(if on {
         Event::Start { pan }
@@ -111,7 +143,19 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
             if toy.touch.fingers.len() >= 10 {
                 toy.touch.fingers.remove(0);
             }
-            let sets = nearest(toy, at, REACH * 1.6).is_some_and(|i| !toy.town.projectors[i].on);
+            let aimed = meant(toy, at);
+            let sets = aimed.is_some_and(|i| !toy.town.projectors[i].on);
+            // at once, the square the finger reaches (on the sky too: the one below it)
+            if let Some(p) = aimed.and_then(|i| place(toy, i)) {
+                let t0 = toy.t;
+                toy.touch.mark(Mark {
+                    at: p,
+                    t0,
+                    shade: false,
+                    aim: true,
+                    on: sets,
+                });
+            }
             toy.touch.fingers.push(Finger {
                 id: e.id,
                 from: at,
@@ -144,15 +188,25 @@ pub fn pointer(toy: &mut Skyglow, ctx: &mut Ctx, e: PointerEvent) {
             };
             let f = toy.touch.fingers.swap_remove(k);
             if f.mode == Mode::Pending && e.phase == Phase::Up {
-                if let Some(i) = nearest(toy, f.from, REACH) {
+                if let Some(i) = meant(toy, f.from) {
                     let on = !toy.town.projectors[i].on;
                     switch(toy, i, on);
                     if let Some(at) = place(toy, i) {
+                        // and its neighbourhood: a tap puts out (or lights) a few blocks, enough for
+                        // the sky over them to answer
+                        for j in 0..toy.town.projectors.len() {
+                            if place(toy, j)
+                                .is_some_and(|q| (q[0] - at[0]).hypot(q[1] - at[1]) < BLOCKS)
+                            {
+                                set(toy, j, on); // heard once, as the one it meant
+                            }
+                        }
                         let t0 = toy.t;
                         toy.touch.mark(Mark {
                             at,
                             t0,
                             shade: false,
+                            aim: false,
                             on,
                         });
                     }
@@ -199,7 +253,7 @@ pub fn hold(toy: &mut Skyglow, ctx: &mut Ctx) {
         }
     }
     for at in held {
-        if let Some(i) = nearest(toy, at, REACH) {
+        if let Some(i) = meant(toy, at) {
             let p = &mut toy.town.projectors[i];
             p.shield = !p.shield;
             p.on = true;
@@ -210,6 +264,7 @@ pub fn hold(toy: &mut Skyglow, ctx: &mut Ctx) {
                     at,
                     t0,
                     shade: true,
+                    aim: false,
                     on: shield,
                 });
             }
