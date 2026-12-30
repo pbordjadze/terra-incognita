@@ -15,6 +15,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # a branch's newer push cancels its older lint (a dozen threads pushing filled the account's 20 runners
+  # with superseded runs, Dec 28 2026); github.workflow is the caller's name when Toys calls this, so the
+  # two never share a group; on main every run goes to the end
+  group: lint-${{ github.workflow }}-${{ github.ref_name == 'main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref_name != 'main' }}
+
 # every step's script runs as `bash -eo pipefail`: without it a failing command piped into `tee` passes
 # (ci/regressions.py holds every workflow to it)
 defaults:

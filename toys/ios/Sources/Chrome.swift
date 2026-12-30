@@ -68,6 +68,8 @@ struct Chrome: Decodable, Equatable {
     let backShown: Bool
     let music: Bool
     let senses: Senses
+    /// Nothing on screen moves fast (the bare Earth left alone): at most 60 frames a second, for the battery.
+    let calm: Bool
     /// The reader's reaction to the open toy ("love", "meh" or none, and laggy), while it takes one.
     struct Reaction: Decodable, Equatable { let feel: String?; let laggy: Bool }
     let reaction: Reaction?
@@ -82,12 +84,10 @@ struct TogetherOp: Decodable { let op: String; let path: String?; let text: Stri
 
 /// What the toy asks of the frame, once.
 struct ToyEvent: Decodable {
-    /// "haptic", "file", "visit" or "together"
+    /// "haptic", "file", "visit", "note" or "together" (a visit's or a note's object is sent on as it is: `takeEvents`)
     let event: String
     /// "tick", "soft", "firm" or "thud", for a haptic
     let haptic: String?
-    /// A time in a toy that ended (Reactions.swift sends it on)
-    let visit: Visit?
     /// The socket to friends (Together.swift)
     let together: TogetherOp?
 }
@@ -108,13 +108,17 @@ extension ToyView {
 
     /// What the toy asks now: each haptic played as iOS plays its kind, the Files picker for a file.
     func takeEvents() {
-        guard let shell, let p = toy_events(shell),
-              let events = try? JSONDecoder().decode([ToyEvent].self, from: Data(String(cString: p).utf8)) else { return }
-        for e in events {
+        guard let shell, let p = toy_events(shell) else { return }
+        let data = Data(String(cString: p).utf8)
+        guard let events = try? JSONDecoder().decode([ToyEvent].self, from: data) else { return }
+        // (a visit or a note goes on whole, whatever the kit puts in it: Reactions.swift)
+        let raw = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        for (i, e) in events.enumerated() {
             switch e.event {
             case "haptic": feel(e.haptic ?? "tick")
             case "file": pickFile()
-            case "visit": if let v = e.visit { Visits.send(v) }
+            case "visit", "note":
+                if i < raw.count, let v = raw[i][e.event] as? [String: Any] { Visits.send(v) }
             case "together": if let op = e.together { together(op) }
             default: break
             }

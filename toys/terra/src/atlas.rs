@@ -5,7 +5,8 @@
 use toy_kit::{Camera, Ctx, Disc, LonLat, Phase, PointerEvent};
 
 use crate::doors::Hit;
-use crate::{card, ease, fly, Flight, State, Terra, Up};
+use crate::flight::{ease, fly, Flight};
+use crate::{card, State, Terra, Up};
 
 /// A swipe down this far (points) on the card puts it away.
 const SWIPE_AWAY: f64 = 60.0;
@@ -178,6 +179,12 @@ impl Terra {
         };
         let mut room = match opened {
             Ok(r) => r,
+            Err(e) if toy_kit::not_yet(&e) => {
+                // (on the web, the page still fetching the toy's own data: its card rises once it has come,
+                // asked again every `card::RAISE_GAP` as a card held back is)
+                self.raised = (t, Some(i));
+                return;
+            }
             Err(e) => {
                 toy_kit::log(&format!(
                     "terra: {} did not open: {e:#}",
@@ -186,6 +193,8 @@ impl Terra {
                 if gpu_refused {
                     self.refused = Some((self.life.doors[i].name, t));
                 }
+                let what = if gpu_refused { "gpu" } else { "error" };
+                self.tally.notes.trouble(self.life.doors[i].id, what);
                 return;
             }
         };
@@ -198,6 +207,9 @@ impl Terra {
         self.door = i; // (before its warming: a refusal there names this toy, `refuse_late`)
         self.warming = Default::default();
         self.warming.late_error = late;
+        self.tally
+            .notes
+            .raised(self.life.doors[i].id, toy_kit::wall_clock());
         self.warm_room(t, true);
         let Some(r) = self.room.as_mut() else {
             return; // (refused as it warmed: `refuse_late`)
@@ -259,6 +271,7 @@ impl Terra {
         }
         // (the card shown is the reader's choice: a light touched just before doesn't take its place)
         self.raised.1 = None;
+        self.tally.notes.go_in(toy_kit::wall_clock());
         // (a toy still warming goes in once it is ready: `warm_room`)
         if self.room.as_ref().is_some_and(|r| !r.ready()) {
             self.warming.go_in = true;
@@ -333,6 +346,7 @@ impl Terra {
         }
         if let Some(Up { gone: Some(t1), .. }) = self.card {
             if t - t1 >= card::RISE {
+                self.tally.notes.card_gone(toy_kit::wall_clock());
                 self.card = None;
                 self.room = None;
                 self.room_sound.level(0.0);

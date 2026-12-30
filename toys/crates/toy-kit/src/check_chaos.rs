@@ -27,6 +27,8 @@
 //! - **Its sound stays within full scale** (past 1, the speaker clips).
 //! - **Opening is quick**: `Toy::new`'s own work, and each slice of its warming (`Toy::warm`), under
 //!   [`Budget`]: the November 22 freeze (a toy's run-ahead in `new`, 3.2 s on the web) fails here.
+//! - **Every file read in `Toy::new`**: none after (`Sealed`): on the web a toy's own data comes after Terra's
+//!   first frame, and its card waits until `new` can read all of it.
 //! - **Warm stays done**: once `Toy::warm` has said done, asked again it says done (Grunion's said the
 //!   opposite of what it meant).
 //! - **Frames are quick**: the fingers' events and the update (the CPU's part of a frame) of the slowest
@@ -52,7 +54,7 @@ use super::*;
 use crate::Sensors;
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 /// What a toy may cost (milliseconds and megabytes), natively on the machine that runs the check.
@@ -254,23 +256,61 @@ fn percentile(sorted: &[f64], q: f64) -> f64 {
     sorted[((sorted.len() - 1) as f64 * q).round() as usize]
 }
 
-/// Opens the toy as a host would, timing `new` and each slice of its warming.
+/// The toy's data, every read after `Toy::new` returned kept (`seal`). On the web Terra starts before a toy's
+/// own files have come (`crate::Arriving`), and holds its card back until `Toy::new` can read them all; a file
+/// read later (in `warm`, `update`) may not be there yet, and the toy fails for good (Lanterns' plates, Dec 28,
+/// 2026). The globe's land months are read as the date moves, and wait for theirs (`Textures::set_months`).
+#[derive(Clone)]
+struct Sealed(Arc<(DirAssets, Mutex<Option<Vec<String>>>)>);
+
+impl Sealed {
+    fn seal(&self) {
+        self.0 .1.lock().map(|mut l| *l = Some(Vec::new())).ok();
+    }
+
+    /// The files read after `seal`, once each.
+    fn late(&self) -> Vec<String> {
+        self.0
+             .1
+            .lock()
+            .ok()
+            .and_then(|l| l.clone())
+            .unwrap_or_default()
+    }
+}
+
+impl crate::Assets for Sealed {
+    fn read(&self, name: &str) -> anyhow::Result<Vec<u8>> {
+        let month = name.len() == 11 && name.starts_with("land-") && name.ends_with(".jpg");
+        if let Ok(mut l) = self.0 .1.lock() {
+            if let Some(l) = l
+                .as_mut()
+                .filter(|l| !month && !l.iter().any(|n| n == name))
+            {
+                l.push(name.to_string());
+            }
+        }
+        self.0 .0.read(name)
+    }
+}
+
+/// Opens the toy as a host would, timing `new` and each slice of its warming; its data, sealed once `new` is done.
 fn open<T: Toy>(
     gpu: &Gpu,
     name: &str,
     s: ([u32; 2], f64),
     m: &mut Measures,
-) -> anyhow::Result<Host<T>> {
-    let mut ctx = Ctx::new(
-        gpu.clone(),
-        Box::new(DirAssets(assets_dir(name))),
-        s.0[0],
-        s.0[1],
-        s.1,
-    );
+) -> anyhow::Result<(Host<T>, Sealed)> {
+    let data = Sealed(Arc::new((DirAssets(assets_dir(name)), Mutex::new(None))));
+    let mut ctx = Ctx::new(gpu.clone(), Box::new(data.clone()), s.0[0], s.0[1], s.1);
     let t0 = Instant::now();
     let mut toy = T::new(&mut ctx)?;
     m.open_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    // (Terra, the host, opens the toys it holds, so reads their files, long after its own `new`; it waits
+    // on what hasn't come)
+    if name != "terra" {
+        data.seal();
+    }
     loop {
         let t = Instant::now();
         let done = toy.warm(&mut ctx);
@@ -287,7 +327,7 @@ fn open<T: Toy>(
         m.failures
             .push("Toy::warm said done, then not done when asked again".into());
     }
-    Ok(Host::with_toy(ctx, toy))
+    Ok((Host::with_toy(ctx, toy), data))
 }
 
 /// One seed: the toy opened, played for `seconds`, measured.
@@ -306,7 +346,7 @@ fn run<T: Toy>(
         seed,
         ..Measures::default()
     };
-    let host = open::<T>(gpu, name, s, &mut m)?;
+    let (host, data) = open::<T>(gpu, name, s, &mut m)?;
     let mut k = Monkey::new(host, Offscreen::new(gpu, s.0[0], s.0[1]), s, seed);
     let mut friend = friend::Friend::new(seed);
     k.deep = deep.then(|| monkey::Rng(seed.wrapping_mul(0xD1B5_4A32_D192_ED03) ^ 0xDEE9));
@@ -375,6 +415,11 @@ fn run<T: Toy>(
             m.heap_half_mb = heap_mb();
             readings = 2;
         }
+    }
+    for f in data.late() {
+        k.fail(format!(
+            "read {f} after Toy::new: read every file in new (on the web it may not have come yet)"
+        ));
     }
     finish(&mut k, &mut m, gpu, costs, spike)?;
     Ok(m)
@@ -616,6 +661,7 @@ pub(super) fn mode<T: Toy>(cmd: &str) -> Option<fn(&'static str, &[String])> {
         "chaos" => Some(chaos_main::<T>),
         "listen" => Some(listen_main::<T>),
         "flashes" => Some(super::flashes::flashes_main::<T>),
+        "playtest" => Some(playtest::playtest_main::<T>),
         _ => None,
     }
 }
@@ -623,6 +669,9 @@ pub(super) fn mode<T: Toy>(cmd: &str) -> Option<fn(&'static str, &[String])> {
 #[path = "check_listen.rs"]
 mod listen; // (the monkey, listening: the sound pulled as a phone pulls it, judged)
 pub use listen::{listen, listen_main};
+
+#[path = "check_playtest.rs"]
+mod playtest; // (is it fun to touch, and is a game fun to play: measured, not felt)
 
 #[cfg(test)]
 mod tests {

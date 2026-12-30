@@ -194,9 +194,16 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     func startLink() {
         guard link == nil else { return }
         let l = CADisplayLink(target: self, selector: #selector(tick(_:)))
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
+        l.preferredFrameRateRange = ToyView.frameRate(calm: chrome?.calm ?? false)
         l.add(to: .main, forMode: .common)
         link = l
+    }
+
+    /// The frames asked for: the screen's fastest, or at most 60 while the toy is calm (toy-kit's `Toy::calm`:
+    /// the bare Earth's slow turn reads the same at 60 on a ProMotion screen, at half the GPU's work).
+    static func frameRate(calm: Bool) -> CAFrameRateRange {
+        calm ? CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+            : CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
     }
 
     /// The device's own acceleration (gravity out, in g) to the library at 60 Hz, on the main queue as
@@ -300,6 +307,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     /// The chrome, changed: each part shown as it now is.
     func apply(_ c: Chrome) {
         let senses = chrome?.senses
+        let calm = chrome?.calm
         // (a toy opened, its way back now a button: VoiceOver starts over on it, by its name)
         if c.backShown && chrome?.backShown != true, let name = c.about?.name {
             UIAccessibility.post(notification: .screenChanged, argument: name)
@@ -314,6 +322,7 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
         showSheet(c.sheet, about: c.about)
         showLabel(c.label)
         if senses != c.senses { startMotion() }
+        if calm != c.calm { link?.preferredFrameRateRange = ToyView.frameRate(calm: c.calm) }
     }
 
     /// The largest text the toy's own words take (Accessibility Medium: the kit gives them room up to 1.7 times).
