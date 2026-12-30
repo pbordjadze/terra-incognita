@@ -52,6 +52,17 @@ pub struct Tallies {
     /// time at the last step (not saved: a time in a toy ends when the app goes away).
     #[serde(skip)]
     now: Option<(String, f64, bool, f64)>,
+    /// How the time in the toy now ends, if not by the way back (a pinch out), and the milliseconds the reader
+    /// waited for it to open.
+    #[serde(skip)]
+    pub left: Option<toy_kit::play::Left>,
+    #[serde(skip)]
+    wait_ms: Option<u32>,
+    /// The cards, the times in front and the toys that could not open (`notes.rs`).
+    #[serde(skip)]
+    pub notes: crate::notes::Notes,
+    #[serde(skip)]
+    sending: bool,
 }
 
 /// Today, as days since 1970 (UTC).
@@ -73,6 +84,7 @@ impl Tallies {
             }
         }
         self.now = Some((toy.to_string(), 0.0, returning, clock));
+        self.wait_ms = self.notes.settled(clock);
     }
 
     /// Still in the toy open now at `clock`.
@@ -85,6 +97,8 @@ impl Tallies {
 
     /// The time in the toy open now ended (left, or the app put away): a visit for the frame.
     pub fn end(&mut self) {
+        let left = self.left.take().unwrap_or(toy_kit::play::Left::Back);
+        let wait_ms = self.wait_ms.take();
         let Some((toy, s, returning, _)) = self.now.take() else {
             return;
         };
@@ -99,6 +113,10 @@ impl Tallies {
             seconds: s.round() as u32,
             returning,
             reaction: t.reaction,
+            left: Some(left),
+            wait_ms,
+            screen: None,
+            play: Default::default(),
         };
         self.waiting.push(visit);
         if self.waiting.len() > WAITING {
@@ -121,9 +139,23 @@ impl Tallies {
         self.toys.entry(toy.to_string()).or_default().reaction = r;
     }
 
+    /// The app was put away at `clock`: the time in a toy ends, and the time in front.
+    pub fn away(&mut self, clock: f64) {
+        self.left = Some(toy_kit::play::Left::Away);
+        self.end();
+        self.notes.away(clock);
+    }
+
     /// The visits waiting, taken.
     pub fn take(&mut self) -> Vec<Visit> {
-        std::mem::take(&mut self.waiting)
+        let v = std::mem::take(&mut self.waiting);
+        self.sending = !v.is_empty();
+        v
+    }
+
+    /// The notes waiting (`Notes::take`): cards go along with the visits just taken.
+    pub fn take_notes(&mut self) -> Vec<toy_kit::play::Note> {
+        self.notes.take(std::mem::take(&mut self.sending))
     }
 
     /// A time in `toy` goes on after the app came back, at `clock` (not a new opening: no open counted, no

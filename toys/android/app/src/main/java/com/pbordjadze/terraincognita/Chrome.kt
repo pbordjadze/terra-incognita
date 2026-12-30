@@ -18,6 +18,8 @@ data class Chrome(
     val backShown: Boolean,
     val music: Boolean,
     val senses: Senses,
+    /** Nothing on screen moves fast (the bare Earth left alone): at most 60 frames a second, for the battery. */
+    val calm: Boolean,
     /** The reader's reaction to the open toy, while it takes one. */
     val reaction: Reaction?,
     /** The museum's wings as Earths of their own (Halls.kt), while the switch between them shows. */
@@ -96,6 +98,7 @@ data class Chrome(
                 backShown = o.getBoolean("back_shown"),
                 music = o.getBoolean("music"),
                 senses = Senses(s.getBoolean("shake"), s.getBoolean("gravity"), s.getBoolean("field"), s.getBoolean("heading")),
+                calm = o.getBoolean("calm"),
                 reaction = o.obj("reaction")?.let { Reaction(it.text("feel"), it.getBoolean("laggy")) },
                 halls = if (!o.has("halls")) null else o.obj("halls")?.let {
                     Halls(it.getString("shown"), it.getJSONArray("wings").objects().map { w -> Wing(w.getString("kind"), w.getString("name")) })

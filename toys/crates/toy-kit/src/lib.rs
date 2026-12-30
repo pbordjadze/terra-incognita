@@ -39,19 +39,22 @@ pub mod layer;
 pub mod model;
 pub mod museum;
 pub mod paint;
+pub mod play;
 pub mod rounds;
 pub mod seats;
+mod sensors;
 pub mod shake;
 #[cfg(target_os = "ios")]
 pub mod shell;
 pub mod sound;
 pub mod switches;
 pub mod voice;
+pub mod watch;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
 pub use above::{Above, Sheet};
-pub use assets::{Assets, DirAssets, MemoryAssets};
+pub use assets::{not_yet, Arriving, Assets, DirAssets, MemoryAssets, NotYet};
 pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(not(target_arch = "wasm32"))]
@@ -64,6 +67,7 @@ pub use frame::Frame;
 pub use globe::Globe;
 pub use gpu::{Gpu, Offscreen};
 pub use model::*;
+pub use sensors::Sensors;
 
 use std::sync::{Arc, Mutex};
 
@@ -76,44 +80,6 @@ pub(crate) fn scale_or(ppp: f64, fallback: f64) -> f64 {
         ppp.clamp(0.1, 32.0)
     } else {
         fallback
-    }
-}
-
-/// What the phone feels, in the device's own frame held upright (portrait): x to the screen's right, y
-/// to its top, z out of the glass toward the reader (iOS's Core Motion frame). Each is None where the
-/// device or the shell has no such sense (a desktop browser, the headless check unless a plan gives it), so
-/// a toy that reads one has a way to work without it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Sensors {
-    /// Which way is down, in g (a unit vector at rest): flat on a table face up, [0, 0, -1].
-    pub gravity: Option<[f64; 3]>,
-    /// The magnetic field through the phone, in microtesla, the phone's own magnetism calibrated out
-    /// (the Earth's is 25 to 65 µT; a fridge magnet held near is hundreds or thousands).
-    pub field: Option<[f64; 3]>,
-    /// Where the top of the phone points, in degrees clockwise from magnetic north (the browser's compass,
-    /// where it gives no field).
-    pub heading: Option<f64>,
-}
-
-impl Sensors {
-    /// Which way the screen leans, in screen points' directions (x right, y down the screen), from 0 flat to
-    /// 1 on edge: where water on the glass would run. None without gravity.
-    pub fn downhill(&self) -> Option<[f64; 2]> {
-        self.gravity.map(|g| [g[0], -g[1]])
-    }
-
-    /// The field across the glass, in µT, as screen directions (x right, y down the screen): what a compass
-    /// needle lying on the screen would follow. From the field, or else the heading as the Earth's
-    /// horizontal field (about 20 µT) for a phone held flat. None with neither.
-    pub fn field_on_screen(&self) -> Option<[f64; 2]> {
-        if let Some(b) = self.field {
-            return Some([b[0], -b[1]]);
-        }
-        self.heading.map(|h| {
-            // north is `h` degrees anticlockwise from the phone's top, seen from above
-            let a = h.to_radians();
-            [-20.0 * a.sin(), -20.0 * a.cos()]
-        })
     }
 }
 
@@ -142,6 +108,7 @@ pub struct Ctx {
     show_info: bool,
     hide_info: bool,
     first_shown: bool,
+    moments: Vec<play::Moment>,
 }
 
 impl Ctx {
@@ -161,6 +128,7 @@ impl Ctx {
             show_info: false,
             hide_info: false,
             first_shown: false,
+            moments: Vec::new(),
         }
     }
 
@@ -379,6 +347,13 @@ pub trait Toy: 'static {
     fn senses(&self) -> Senses {
         Senses::default()
     }
+    /// Whether what moves now moves slowly enough to be drawn at 60 frames a second where the screen could
+    /// give 120 (a ProMotion iPhone, a fast Android or monitor): the frame asks for fewer frames while it is,
+    /// for the battery and the phone's warmth (`chrome::Chrome::calm`). Every frame drawn is the same picture
+    /// at its own time; only how many. The default: never (a sim, a finger's trail, a fling want every frame).
+    fn calm(&self) -> bool {
+        false
+    }
     /// A toy whose picture is the ground seen from straight above, at a true scale, says where it lies
     /// ([`Above`]), so a globe holding it (Terra) can come down onto it under the fingers and hand over
     /// exactly: the last frame of the Earth and the toy's first are the same place at the same scale
@@ -401,6 +376,10 @@ pub trait Toy: 'static {
     fn hall(&mut self, _kind: info::Kind) {}
     /// The times in a toy that ended since the last call (`chrome::Visit`), forgetting them.
     fn take_visits(&mut self) -> Vec<chrome::Visit> {
+        Vec::new()
+    }
+    /// What the host notes besides visits since the last call (`play::Note`), forgetting them.
+    fn take_notes(&mut self) -> Vec<play::Note> {
         Vec::new()
     }
     /// The app went away (its clock is forgotten: `Host::pause`).
@@ -477,6 +456,9 @@ pub struct Host<T: Toy> {
     fingers: std::collections::HashMap<u64, Option<[f64; 2]>>,
     /// The last finger's time (the platform's clock), for the cancels at a pause before any frame.
     touched_t: Option<f64>,
+    /// How the toy is played (`play.rs`), and the demo as the last frame left it.
+    play: play::Measure,
+    demo_was: Option<bool>,
 }
 
 impl<T: Toy> Host<T> {
@@ -504,6 +486,8 @@ impl<T: Toy> Host<T> {
             shake: Default::default(),
             fingers: Default::default(),
             touched_t: None,
+            play: Default::default(),
+            demo_was: None,
         };
         host.marks_step();
         host
@@ -536,9 +520,14 @@ impl<T: Toy> Host<T> {
             }
         }
         match self.info.route(&e, self.ctx.points(), self.marks) {
-            info::Route::Toy => self.toy.pointer(&mut self.ctx, e),
+            info::Route::Toy => {
+                if e.phase == Phase::Down {
+                    self.play.now().touch(e.t);
+                }
+                self.toy.pointer(&mut self.ctx, e)
+            }
             info::Route::Taken => {}
-            info::Route::Open => self.open_mark(e.t),
+            info::Route::Open => self.send(chrome::In::Mark { t: e.t }),
         }
     }
 
@@ -633,10 +622,12 @@ impl<T: Toy> Host<T> {
         self.last_t = Some(t);
         // what the mark holds may come and go with what a host holds (Terra: a held toy's, while it is open)
         self.marks_step();
+        self.play_frame(t);
         // the demo's ghost finger: real touches, before the toy's step
         for g in self.info.advance(t, self.ctx.reduce_motion) {
             self.toy.pointer(&mut self.ctx, g);
         }
+        self.play_demo();
         self.toy.update(&mut self.ctx, t, dt);
         self.first_info_step(t);
     }
@@ -680,6 +671,7 @@ impl<T: Toy> Host<T> {
     pub fn pause(&mut self) {
         self.cancel_fingers();
         self.last_t = None;
+        self.play.pause();
         self.toy.paused();
     }
 

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Terraforma</title>
+<title>Terra Forma</title>
 <meta name="description" content="A simulation.">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -112,7 +112,7 @@
 <div id="loading"><div></div></div>
 <div id="status" role="alert"></div>
 <script type="module">
-import init, { start } from './terra_web.js';
+import init, { start, first_files } from './terra_web.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('terra');
@@ -130,40 +130,69 @@ function safe() {
   return { top: parseFloat(s.paddingTop) || 0, bottom: parseFloat(s.paddingBottom) || 0 };
 }
 
+// One file, whole; `on(n)` hears each part's bytes as they come.
+async function fetchFile(name, on) {
+  const resp = await fetch('data/' + name);
+  if (!resp.ok) throw new Error(name + ': ' + resp.status);
+  const reader = resp.body.getReader(), parts = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value); n += value.length; on(value.length);
+  }
+  const out = new Uint8Array(n);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
+
+// What Terra's first frame needs (the globe's data and this month's land), fetched under the loading bar, and
+// what can come after it, a group a toy (data/later.json, from tools/toys/web_build.sh) and a group a month: Terra
+// starts without the rest, and a toy's light raises its card once the toy's whole group has come.
 async function load() {
   const index = await (await fetch('data/index.json')).json();
-  const total = Object.values(index).reduce((a, b) => a + b, 0);
+  let groups = [];
+  try { const r = await fetch('data/later.json'); if (r.ok) groups = await r.json(); } catch (_) { /* all first */ }
+  const first = first_files(Date.now() / 1000);
+  const land = Object.keys(index).filter(n => /^land-\d\d\.jpg$/.test(n) && !first.includes(n));
+  groups = groups.map(g => g.filter(n => n in index)).filter(g => g.length).concat(land.map(n => [n]));
+  const later = new Set(groups.flat());
+  const names = Object.keys(index).filter(n => !later.has(n));
+  const total = names.reduce((a, n) => a + index[n], 0);
   let got = 0;
   const bar = $('loading').firstElementChild;
-  const names = Object.keys(index);
-  const files = await Promise.all(names.map(async name => {
-    const resp = await fetch('data/' + name);
-    if (!resp.ok) throw new Error(name + ': ' + resp.status);
-    const reader = resp.body.getReader(), parts = [];
-    let n = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value); n += value.length; got += value.length;
-      bar.style.width = (100 * got / total).toFixed(1) + '%';
-    }
-    const out = new Uint8Array(n);
-    let at = 0;
-    for (const p of parts) { out.set(p, at); at += p.length; }
-    return out;
-  }));
-  return [names, files];
+  const files = await Promise.all(names.map(name => fetchFile(name, k => {
+    got += k; bar.style.width = (100 * got / total).toFixed(1) + '%';
+  })));
+  return [names, files, groups, [...later]];
+}
+
+// The rest, after the first frame: each group handed to Terra together once all of it has come (a file two toys
+// share fetched once), or, a fetch failing, as gone.
+function arrive(groups) {
+  const once = new Map();
+  const get = n => { if (!once.has(n)) once.set(n, fetchFile(n, () => {})); return once.get(n); };
+  for (const g of groups) {
+    Promise.all(g.map(get)).then(files => {
+      if (stopped) return;
+      g.forEach((n, i) => shell.add(n, files[i]));
+    }, e => {
+      console.log('data: ' + e.message);
+      if (!stopped) for (const n of g) shell.gone(n);
+    });
+  }
 }
 
 async function main() {
   // WebGPU, or WebGL2 where the browser has none (asked of a spare canvas: Terra's takes one context only)
-  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terraforma needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
+  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terra Forma needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
   await init();
-  const [names, files] = await load();
+  const [names, files, groups, coming] = await load();
   const [w, h, dpr] = size();
   canvas.width = w; canvas.height = h;
   const dark = matchMedia('(prefers-color-scheme: dark)'), still = matchMedia('(prefers-reduced-motion: reduce)');
-  shell = await start(canvas, w, h, dpr, names, files, Date.now() / 1000, dark.matches, still.matches);
+  shell = await start(canvas, w, h, dpr, names, files, coming, Date.now() / 1000, dark.matches, still.matches);
   // (a page can't tell whether a screen reader runs: the lights come as buttons always)
   shell.send(JSON.stringify({ reader: { on: true } }));
   try { const s = localStorage.getItem(KEY); if (s) shell.restore(s); } catch (e) { /* no storage: start fresh */ }
@@ -177,6 +206,7 @@ async function main() {
   $('loading').style.opacity = 0;
   wire();
   requestAnimationFrame(tick);
+  arrive(groups);
 }
 
 // ---- touches (the canvas's; the sheet keeps its own) and the sound, which starts with the first touch (its press
@@ -383,7 +413,7 @@ function deviceLost() {
   // (no storage to remember the last loss by: it says so at once, rather than chance reloading for ever)
   let last = Date.now();
   try { last = Number(sessionStorage.getItem('terra-lost')) || 0; sessionStorage.setItem('terra-lost', String(Date.now())); } catch (_) { /* no storage */ }
-  if (Date.now() - last < 60000) { stopped = true; say('The GPU stopped drawing for Terraforma here. Reloading the page may bring it back.'); return; }
+  if (Date.now() - last < 60000) { stopped = true; say('The GPU stopped drawing for Terra Forma here. Reloading the page may bring it back.'); return; }
   if (!stopped) { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* the library stopped mid-save */ } }
   stopped = true;
   location.reload();
@@ -402,7 +432,7 @@ function startSound() {
     // (a library that stopped, as on a lost GPU's panic, throws on every call: silence, once, not an error
     // twenty times a second)
     if (stopped) { node.disconnect(); return; }
-    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terraforma stopped here. ' + (err && err.message ? err.message : err)); return; }
+    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terra Forma stopped here. ' + (err && err.message ? err.message : err)); return; }
     const l = out.getChannelData(0), r = out.getChannelData(1);
     for (let i = 0; i < n; i++) { l[i] = buf[2 * i]; r[i] = buf[2 * i + 1]; }
   };
@@ -411,9 +441,14 @@ function startSound() {
 }
 
 // ---- each frame: the picture, what Terra asks (haptics), then the chrome when it changed (toy-kit's chrome.rs)
-function tick() {
+// while the toy is calm (toy-kit's Toy::calm: the bare Earth's slow turn), at most 60 frames a second on a faster
+// screen (a 120 Hz laptop or monitor): a callback sooner than that since the last frame drawn is let go
+let lastDrawn = -1;
+function tick(at) {
   if (stopped) return;
-  try { frame(); } catch (e) { stopped = true; console.error(e); say('Terraforma stopped here. ' + (e && e.message ? e.message : e)); return; }
+  if (chrome && chrome.calm && at - lastDrawn < 1000 / 60 - 2) { requestAnimationFrame(tick); return; }
+  lastDrawn = at;
+  try { frame(); } catch (e) { stopped = true; console.error(e); say('Terra Forma stopped here. ' + (e && e.message ? e.message : e)); return; }
   requestAnimationFrame(tick);
 }
 const now = () => performance.now() / 1000;
@@ -481,8 +516,9 @@ addEventListener('keydown', e => {
 function events(ev) {
   for (const e of JSON.parse(ev)) {
     if (e.event === 'haptic' && navigator.vibrate) navigator.vibrate(BUZZ[e.haptic] ?? 8);
-    if (e.event === 'visit') sendVisit(e.visit);
+    if (e.event === 'visit' || e.event === 'note') unsent.push({ ...e[e.event], platform: 'web' });
   }
+  sendVisits();
 }
 
 // ---- the museum's wings as Earths of their own (toy-kit chrome.rs Halls; Terra's halls.rs): a tab for each wing,
@@ -510,13 +546,14 @@ function showHalls(h) {
 // ---- the reader's reaction to the open toy (toy-kit's chrome.rs Reaction; Nov 30 2026: the signal for deciding
 // which toys stay): "Love it" or "Meh", and apart from them "Feels laggy"; a chosen one picked again is taken back.
 // Each time in a toy that ends is a visit, sent to Terra's visits endpoint (tools/visits/worker.js) with no id of
-// anyone: the toy, the seconds, whether it was opened on an earlier day too, the reaction, and "web".
+// anyone: the toy, the seconds, whether it was opened on an earlier day too, the reaction, how it was played
+// (toy-kit's play.rs), and "web"; Terra's notes (a card raised, a time in front, a toy that couldn't open) too.
 const VISITS = 'https://terra-visits.paul-bordjadze.workers.dev/v1/visit';
 // (each visit is in one send at a time: taken out as it goes, put back if the send fails; sent as plain text, a
 // simple request with no preflight, which a keepalive send as the page goes away can't always make)
 let unsent = [];
-function sendVisit(v) {
-  unsent.push({ toy: v.toy, seconds: v.seconds, returning: v.returning, feel: v.feel ?? null, laggy: v.laggy, platform: 'web' });
+function sendVisits() {
+  if (!unsent.length) return;
   const batch = unsent.slice(-16);
   unsent = [];
   const back = () => { unsent = [...batch, ...unsent].slice(-16); };
@@ -752,7 +789,7 @@ function marks() {
   });
 }
 
-main().catch(e => { console.error(e); say('Terraforma could not start here. ' + (e && e.message ? e.message : e)); });
+main().catch(e => { console.error(e); say('Terra Forma could not start here. ' + (e && e.message ? e.message : e)); });
 </script>
 </body>
 </html>

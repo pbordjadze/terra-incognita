@@ -22,9 +22,11 @@ mod find;
 mod find_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod finger_tests;
+mod flight;
 mod halls;
 mod keep;
 mod mixer;
+pub mod notes;
 mod passage;
 pub mod rooms;
 #[cfg(test)]
@@ -40,8 +42,11 @@ use toy_kit::sound::{pentatonic, Bells, Note};
 use toy_kit::{Assets, Camera, Ctx, Globe, Label, MemoryAssets, Phase, PointerEvent, Synth, Toy};
 
 use doors::Life;
+use flight::{ease, Flight};
 use rooms::{Room, Shared};
 use veil::Veil;
+
+pub use clock::first_land;
 
 /// The Earth mark: bottom left, as the toy's own mark is bottom right (toy-kit info.rs).
 fn earth_spot(points: [f64; 2]) -> [f64; 2] {
@@ -119,14 +124,9 @@ fn under_reduce_motion_the_card_never_slides() {
     assert_eq!(rise(Some(away), 2.0, true), 0.0);
 }
 
-/// The camera on its way somewhere (a light brought above its card, a gathering come down toward).
-#[derive(Clone, Copy)]
-struct Flight {
-    from: Camera,
-    to: Camera,
-    t0: f64,
-    dur: f64,
-}
+/// Seconds after the last touch before the bare Earth is calm (`Toy::calm`): the hand's coast and the
+/// lights' stir are over by then.
+const CALM_AFTER: f64 = 2.0;
 
 pub struct Terra {
     globe: Globe,
@@ -180,39 +180,6 @@ pub struct Terra {
     tagline: words::Taglines,
     /// A spin being stopped by a finger, to pick a toy (`find.rs`).
     catch: find::Catch,
-}
-
-fn ease(u: f64) -> f64 {
-    card::ease(u)
-}
-
-/// A camera on the way from `a` to `b` (`u` 0..1, eased): the centre along the great circle, the zoom
-/// in its logarithm.
-fn fly(a: Camera, b: Camera, u: f64) -> Camera {
-    let e = ease(u);
-    let (pa, pb) = (
-        toy_kit::LonLat::new(a.lon, a.lat).to_xyz(),
-        toy_kit::LonLat::new(b.lon, b.lat).to_xyz(),
-    );
-    let w = (pa[0] * pb[0] + pa[1] * pb[1] + pa[2] * pb[2])
-        .clamp(-1.0, 1.0)
-        .acos();
-    let ll = if w < 1e-6 {
-        toy_kit::LonLat::new(b.lon, b.lat)
-    } else {
-        let (sa, sb) = (((1.0 - e) * w).sin() / w.sin(), (e * w).sin() / w.sin());
-        toy_kit::LonLat::from_xyz([
-            pa[0] * sa + pb[0] * sb,
-            pa[1] * sa + pb[1] * sb,
-            pa[2] * sa + pb[2] * sb,
-        ])
-    };
-    Camera {
-        lon: ll.lon,
-        lat: ll.lat,
-        zoom: (a.zoom.ln() * (1.0 - e) + b.zoom.ln() * e).exp(),
-        roll: a.roll * (1.0 - e) + b.roll * e,
-    }
 }
 
 impl Terra {
@@ -413,6 +380,7 @@ impl Toy for Terra {
                     r.pointer(e);
                 }
                 if out {
+                    self.tally.left = Some(toy_kit::play::Left::Pinch);
                     self.leave(ctx, e.t);
                 }
             }
@@ -425,6 +393,9 @@ impl Toy for Terra {
         if ctx.take_first_shown() && self.inside() {
             self.seen.insert(self.door);
         }
+        self.tally
+            .notes
+            .step(toy_kit::wall_clock(), self.introduced);
         self.auto_step(ctx, t);
         let held = self.globe.camera;
         self.globe.update(&ctx.gpu, self.assets.as_ref(), t, dt);
@@ -471,6 +442,9 @@ impl Toy for Terra {
         if let Some(r) = self.room.as_mut() {
             for h in r.take_haptics() {
                 ctx.feel(h);
+            }
+            for m in r.take_moments() {
+                ctx.moment(m);
             }
         }
     }
@@ -628,7 +602,10 @@ impl Toy for Terra {
         if let Some((_, _, what)) = self.button_list(ctx).get(i).cloned() {
             match what {
                 None => self.open_card(t),
-                Some(d) => self.raise_card(ctx, d, t),
+                Some(d) => {
+                    self.tally.notes.found = toy_kit::play::Found::Reader;
+                    self.raise_card(ctx, d, t)
+                }
             }
         }
     }
@@ -706,8 +683,29 @@ impl Toy for Terra {
         v
     }
 
+    fn take_notes(&mut self) -> Vec<toy_kit::play::Note> {
+        let n = self.tally.take_notes();
+        if std::env::var_os("TERRA_PASSAGE").is_some() {
+            return Vec::new();
+        }
+        n
+    }
+
     fn paused(&mut self) {
-        self.tally.end();
+        self.tally.away(toy_kit::wall_clock());
+    }
+
+    fn calm(&self) -> bool {
+        // the bare Earth left alone: its slow turn (a few degrees a second, under a point a frame at 60), the
+        // lights' glints and the tagline's fade read the same at 60 frames as at 120; a finger, a fling, a flight
+        // or a card's rise want every frame, and a toy (open, or live in its card) is its own
+        matches!(self.state, State::Atlas)
+            && self.room.is_none()
+            && self.card.is_none()
+            && self.flight.is_none()
+            && self.downs.is_empty()
+            && !self.globe.hand.busy()
+            && self.t - self.last_touch > CALM_AFTER
     }
 
     fn senses(&self) -> toy_kit::Senses {

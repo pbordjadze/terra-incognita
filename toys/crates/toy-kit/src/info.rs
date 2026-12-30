@@ -255,6 +255,11 @@ impl Info {
             .is_some_and(|g| self.now >= g && self.now - g < GLINT)
     }
 
+    /// The demo playing: whether a tap is closing it (None: no demo).
+    pub fn demo_playing(&self) -> Option<bool> {
+        self.open.as_ref().map(|_| self.close_pending)
+    }
+
     /// The demo, the rules or the origins showing.
     pub fn is_open(&self) -> bool {
         self.open.is_some() || self.rules.is_some() || self.origins.is_some()
