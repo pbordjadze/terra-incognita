@@ -245,8 +245,7 @@ impl Synth for Player {
             self.pedal = s.pedal;
         }
         let r = rate as f32;
-        // (comes to rest at zero: a pedal gliding up to nothing would sit in subnormal numbers for good)
-        // (comes to rest at zero: a pedal gliding up to nothing would sit in subnormal numbers for good)
+        // (comes to rest at zero: a pedal let up gliding to nothing would sit in subnormal numbers for good)
         self.piano.pedal =
             toy_kit::voice::rest(self.piano.pedal + (self.pedal - self.piano.pedal) * 0.2);
         self.piano.begin(r);
