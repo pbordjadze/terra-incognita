@@ -717,7 +717,7 @@ fn instruments() -> Vec<Door> {
             place: "Ogi, Sado Island, Japan",
             line: "The big drum calls a bar. Answer it.",
             at: [taiko::PLACE.0, taiko::PLACE.1],
-            tint: [0.90, 0.32, 0.24],
+            tint: [0.66, 0.44, 0.90],
             degree: 3,
             open: rooms::open::<taiko::Taiko>,
         },
