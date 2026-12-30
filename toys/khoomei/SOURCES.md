@@ -104,7 +104,7 @@ combs. Showing the combs as the picture, rather than only on the track, is ours 
 
 The singers are the real instrument, modelled (`tract.rs`, `sound.rs`): a band-limited Rosenberg glottal
 pulse (polyBLEP at the closure) with breath noise through five Klatt resonators that glide with the mouth;
-kargyraa's alternating pulses; a whisper when the folds are switched off. The world's sound is the steppe's
+kargyraa's alternating pulses; a whisper when the throat's hum is switched off ("The throat hums"). The world's sound is the steppe's
 wind, pink noise through a slowly wandering band.
 
 The period voice is the sound film of Voinov's years: everything is mono and is printed as a variable-area

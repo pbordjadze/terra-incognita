@@ -66,3 +66,42 @@ no subnormals); flashes ok on every plan (at most 1 a second, in sing); playtest
 in sight and sound in the first frame (17 ms); play-all: 7 plans, 0 failed.
 
 **Ready for critic round 2.**
+
+## Round 2 (Dec 30, 2026)
+
+**Verdict** (from the start film, four stills and the words): much better; the thread from the singer's
+mouth to the ringing strip the best new thing; round 1's fixes 1, 2, 3 and 5 landed. Weakest: the top
+two-thirds still thirteen grey rules stacked like a form, only one alive at a time. Ranked: let the idle
+strips belong to the sky (fainter, thinner, trembling with the drone); make the second singer's part as
+readable as the first's; show that the ground is playable; the dips came back smaller (about −38 dB for
+half a second at 10.5 s and 2.5 s at 20.5–23 s); replace the old pitch.png. The switches' names were
+jargon a cold reader can't use. Couldn't judge: latency under a real finger, feel.
+
+**Fixed:**
+- The sky: a quiet strip is thin tissue now, under half as thick, about a third opaque, with no shadow,
+  shivering along its length with the drone's strength; only a strip that rings is solid cream card.
+- The second singer: each comb knows how much of it is his (`Choir::second`), and his strips are cut
+  square, as battlements, beside the first one's points; his thread is as strong as the first's, both
+  a little thicker.
+- The ground: a finger held there spreads rings of thread over the steppe at the pulse, the card pressed
+  round it, for as long as its singer sounds.
+- The dips: after the last finger lets go, a singer whose breath has ended holds a quiet kargyraa drone
+  (half voice) until the song comes back; the release no longer zeroes a singer half a second past its
+  end. The start film's quietest quarter second is now −32 dBFS against a −20 median (was −38), measured
+  with `tools/toys/khoomei/gaps.py`; a test holds the drone through the wait.
+- The switches say what they do: "The tongue picks out a whistle", "The throat hums" (off: a whisper),
+  "A low growl joins in" (kargyraa).
+- pitch.png and the stills from this build; the film (attract, a beginner's taps ringed, a tune, a second
+  finger on the ground) from the same plan.
+
+**Left:** nothing of the verdict. Two quick taps in the start film now measure 29–30 ms by `onset.py`
+(the others 1–11 ms): the wait's drone already sounds under them, so the touched band's 6 dB rise over
+the moment before comes later; the note itself still starts in the next block. At 60 fps
+(`latency.json`) every touch measures 2–15 ms.
+
+**Gates after the fixes:** lint clean but the iOS clippy step (can't run here); chaos ok on seeds 1–3
+(0.20 ms typical, 0.47 ms 1 in 100, slowest 1.2 ms); listen ok (peak 0.885, no heap, no subnormals);
+flashes ok on every plan (at most 2 a second, in sing); playtest: tap, drag and hold answer in sight and
+sound in the first frame (17 ms); play-all: 7 plans, 0 failed. Run in the shared target to spare the CPU.
+
+**Ready for critic round 3.**
