@@ -115,7 +115,42 @@ pub struct Basilisk {
     still: bool,
 }
 
+/// The lizard as the toy opens: already out on the water on a go of its own, its clock beginning at
+/// nought with the shell's.
+fn opening() -> (Run, Auto) {
+    let mut run = Run::new();
+    run.counts = false;
+    let mut auto = Auto::new(0xC0C0);
+    let mut t = 0.0;
+    auto.tire = 6.0;
+    while t < 2.0 {
+        auto.play(&mut run, t);
+        run.tick(t, 1.0 / 60.0);
+        t += 1.0 / 60.0;
+    }
+    run.events.clear();
+    run.shift(-t);
+    auto.next -= t;
+    run.t = 0.0;
+    (run, auto)
+}
+
 impl Basilisk {
+    /// Moves the clock to `t`: on a jump (the first frame on the host's clock, or back from the
+    /// background) the run's times, the lizard's own next step, the last touch and the next exposure
+    /// shift with it, so it takes up where it was.
+    fn rebase(&mut self, t: f64) {
+        let gap = self.run.rebase(t);
+        if gap != 0.0 {
+            if let Some(a) = self.auto.as_mut() {
+                a.next += gap;
+            }
+            self.touched += gap;
+            self.next_exposure += gap;
+        }
+        self.t = t;
+    }
+
     fn view(&self) -> View {
         let size = [self.size[0] as f64, self.size[1] as f64];
         let (s, c) = puppet::camera(&self.pose, size);
@@ -218,30 +253,7 @@ impl Toy for Basilisk {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let sheet = Layer::new(&ctx.gpu, size);
         let camera = Backdrop::textured(&ctx.gpu, "basilisk camera", CAMERA, &sheet.view);
-        let mut run = Run::new();
-        run.counts = false;
-        let mut auto = Auto::new(0xC0C0);
-        // it opens mid-run: the lizard already out on the water
-        let mut t = 0.0;
-        auto.tire = 6.0;
-        while t < 2.0 {
-            auto.play(&mut run, t);
-            run.tick(t, 1.0 / 60.0);
-            t += 1.0 / 60.0;
-        }
-        let shift = -t;
-        run.events.clear();
-        // its clock begins at zero with the shell's
-        run.last_t += shift;
-        run.started += shift;
-        for f in run.feet.iter_mut() {
-            f.slap += shift;
-        }
-        for m in run.marks.iter_mut() {
-            m.t += shift;
-        }
-        auto.next += shift;
-        run.t = 0.0;
+        let (run, auto) = opening();
         let pose = Pose::of(&run);
         Ok(Basilisk {
             run,
@@ -299,7 +311,7 @@ impl Toy for Basilisk {
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
-        self.t = t;
+        self.rebase(t);
         if self.auto.is_none() && t - self.touched > IDLE {
             let quiet = match self.run.stage {
                 Stage::Bank => true,
@@ -477,3 +489,40 @@ fn museum() -> Vec<info::Exhibit> {
 }
 
 toy_kit::ios_shell!(Basilisk);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The toy opens with its first frame five minutes into the host's clock (Terra's): the lizard's own
+    /// go goes on from where the opening left it, no foot found left in the water.
+    #[test]
+    fn opening_late_on_the_hosts_clock_runs_on_calmly() {
+        let (mut run, mut auto) = opening();
+        let x = run.x;
+        let mut t = 300.0;
+        let mut events = Vec::new();
+        while t < 301.0 {
+            auto.next += run.rebase(t);
+            auto.play(&mut run, t);
+            run.tick(t, 1.0 / 60.0);
+            events.append(&mut run.events);
+            t += 1.0 / 60.0;
+        }
+        assert!(
+            !events
+                .iter()
+                .any(|e| matches!(e, Event::Caught { .. } | Event::Sink { .. })),
+            "{events:?}"
+        );
+        assert!(events.iter().any(|e| matches!(e, Event::Step { .. })));
+        assert!(
+            run.ended().is_none() && run.x > x,
+            "{:?} {x} to {}",
+            run.stage,
+            run.x
+        );
+        // and its trail on the water is as fresh as it was: no mark aged five minutes in a frame
+        assert!(run.marks.iter().all(|m| run.t - m.t < 4.0));
+    }
+}

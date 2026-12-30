@@ -28,6 +28,9 @@ const WEIGHT: f64 = 1.0;
 /// The forgiving first metres (m): over these the weight comes on, and a foot tapped twice is read as the
 /// other.
 pub const GRACE: f64 = 2.5;
+/// A move of the clock longer than this between frames (screen s) is a jump, not time run: the host's
+/// frames come at most a tenth of a second apart.
+pub const GAP: f64 = 1.0;
 /// The most trail marks kept (a run is at most about 110 steps, and some splashes).
 pub const MAX_MARKS: usize = 240;
 
@@ -176,6 +179,40 @@ impl Run {
         self.marks.clear();
         self.lurch = 0.0;
         self.caught = [-100.0; 2];
+    }
+
+    /// Moves the clock to `t`. A jump of more than `GAP` (the first frame on the host's clock, which has
+    /// run since the host opened, or back from the background) shifts every time the run holds with it,
+    /// so it takes up where it was instead of finding each foot left in the water; the jump is returned
+    /// for the toy's own times, else 0.
+    pub fn rebase(&mut self, t: f64) -> f64 {
+        let gap = t - self.t;
+        if gap.abs() <= GAP {
+            return 0.0;
+        }
+        self.shift(gap);
+        gap
+    }
+
+    /// Every time the run holds, `gap` later.
+    pub fn shift(&mut self, gap: f64) {
+        self.t += gap;
+        self.last_t += gap;
+        self.started += gap;
+        self.best_t += gap;
+        for c in &mut self.caught {
+            *c += gap;
+        }
+        for f in &mut self.feet {
+            f.slap += gap;
+        }
+        for m in &mut self.marks {
+            m.t += gap;
+        }
+        match &mut self.stage {
+            Stage::Under { at, .. } | Stage::Across { at } => *at += gap,
+            Stage::Bank | Stage::Run => {}
+        }
     }
 
     pub fn adult(&self) -> bool {
@@ -526,5 +563,68 @@ mod tests {
             assert!(matches!(r.stage, Stage::Under { .. }), "switch {sw}");
             assert!(r.x < 4.0, "switch {sw}: {}", r.x);
         }
+    }
+
+    /// Runs a good go in frames from `t0` for `secs`, a step every two thirds of a window (a reader's
+    /// touch, coming between frames), returning the events.
+    fn go(r: &mut Run, t0: f64, secs: f64, foot: &mut usize, next: &mut f64) -> Vec<Event> {
+        let mut t = t0;
+        while t < t0 + secs {
+            *next += r.rebase(t);
+            r.tick(t, 1.0 / 60.0);
+            if t >= *next {
+                let g = closes(r.x) * 0.66;
+                r.step(*foot, t);
+                *foot = 1 - *foot;
+                *next = t + g;
+            }
+            t += 1.0 / 60.0;
+        }
+        std::mem::take(&mut r.events)
+    }
+
+    fn bad(e: &[Event]) -> bool {
+        e.iter().any(|e| {
+            matches!(
+                e,
+                Event::Caught { .. } | Event::Stumble { .. } | Event::Sink { .. }
+            )
+        })
+    }
+
+    /// The phone slept a minute mid-run: back, no foot was left in the water all that time, and the
+    /// go goes on as it was.
+    #[test]
+    fn back_from_the_background_takes_up_where_it_was() {
+        let mut r = Run::new();
+        let (mut foot, mut next) = (0, 0.0);
+        assert!(!bad(&go(&mut r, 0.0, 3.0, &mut foot, &mut next)));
+        let (x, h) = (r.x, r.h);
+        // its rhythm comes back with the clock
+        let e = go(&mut r, 63.0, 0.05, &mut foot, &mut next);
+        assert!(!bad(&e), "{e:?}");
+        assert_eq!(r.stage, Stage::Run);
+        assert!(
+            (r.x - x).abs() < 0.2 && (r.h - h).abs() < 0.2,
+            "{x} {h} to {} {}",
+            r.x,
+            r.h
+        );
+        assert!(!bad(&go(&mut r, 63.05, 2.0, &mut foot, &mut next)));
+    }
+
+    /// Its first frame comes five minutes into the host's clock, mid-run: as calm as from nought.
+    #[test]
+    fn opening_late_on_the_hosts_clock_is_as_from_nought() {
+        let mut r = Run::new();
+        let (mut foot, mut next) = (0, 0.0);
+        go(&mut r, 0.0, 2.0, &mut foot, &mut next);
+        // the toy's opening: its clock begins at nought with the shell's
+        let now = r.t;
+        r.shift(-now);
+        next -= now;
+        let e = go(&mut r, 300.0, 2.0, &mut foot, &mut next);
+        assert!(!bad(&e), "{e:?}");
+        assert!(e.iter().any(|e| matches!(e, Event::Step { .. })));
     }
 }
