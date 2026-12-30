@@ -32,6 +32,39 @@ const FRAMES: f64 = 24.0;
 const ACROSS: f64 = 3.8;
 
 const GLASS: &str = include_str!("glass.wgsl");
+/// The demo's ghost finger's ids (toy-kit `info.rs`: far from any a shell gives).
+const GHOST: u64 = 1 << 48;
+
+/// A touch `id` at `w` (m) to the hunt: one finger drives the fox, the first down; the demo's ghost plays
+/// a round that never sets the best; a finger taken (the app sent away, Reduce Motion, a pinch) leaps
+/// nowhere.
+fn route(finger: &mut Option<u64>, hunt: &mut Hunt, id: u64, phase: Phase, w: [f64; 2]) {
+    match phase {
+        Phase::Down => {
+            if finger.is_none() {
+                *finger = Some(id);
+                hunt.down(w, id >= GHOST);
+            }
+        }
+        Phase::Move => {
+            if *finger == Some(id) {
+                hunt.moved(w);
+            }
+        }
+        Phase::Up => {
+            if *finger == Some(id) {
+                *finger = None;
+                hunt.up(w);
+            }
+        }
+        Phase::Cancel => {
+            if *finger == Some(id) {
+                *finger = None;
+                hunt.cancel();
+            }
+        }
+    }
+}
 
 pub struct Mousing {
     hunt: Hunt,
@@ -266,25 +299,7 @@ impl Toy for Mousing {
 
     fn pointer(&mut self, _ctx: &mut Ctx, e: PointerEvent) {
         let w = self.world_of(&e);
-        match e.phase {
-            Phase::Down => {
-                if self.finger.is_none() {
-                    self.finger = Some(e.id);
-                    self.hunt.down(w);
-                }
-            }
-            Phase::Move => {
-                if self.finger == Some(e.id) {
-                    self.hunt.moved(w);
-                }
-            }
-            Phase::Up | Phase::Cancel => {
-                if self.finger == Some(e.id) {
-                    self.finger = None;
-                    self.hunt.up(w);
-                }
-            }
-        }
+        route(&mut self.finger, &mut self.hunt, e.id, e.phase, w);
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
@@ -432,3 +447,25 @@ impl Toy for Mousing {
 }
 
 toy_kit::ios_shell!(Mousing);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_ghost_plays_the_demo_and_a_cancel_never_leaps() {
+        let mut h = Hunt::new(5);
+        let mut finger = None;
+        let at = h.vole.p;
+        route(&mut finger, &mut h, GHOST, Phase::Down, at);
+        assert!(h.demo && !h.counts);
+        h.run(0.8);
+        assert!(matches!(h.fox.pose, hunt::Pose::Crouch { .. }));
+        h.events.clear();
+        route(&mut finger, &mut h, GHOST, Phase::Cancel, at);
+        assert!(finger.is_none() && matches!(h.fox.pose, hunt::Pose::Idle));
+        assert!(!h.events.iter().any(|e| matches!(e, Event::Leap { .. })));
+        route(&mut finger, &mut h, 1, Phase::Down, at);
+        assert!(!h.demo && h.counts && finger == Some(1));
+    }
+}

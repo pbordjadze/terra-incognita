@@ -215,6 +215,8 @@ pub struct Hunt {
     /// whether this round is a finger's, so its catches can be the best (the fox hunting by itself sets
     /// no mark)
     pub counts: bool,
+    /// the round is the info card's demo's (its ghost finger's): played, never the best
+    pub demo: bool,
     /// the leap in the air was the finger's (a leap the fox took by itself, landing after a finger took
     /// over, neither hangs a vole nor drops a ball)
     own: bool,
@@ -278,6 +280,7 @@ impl Hunt {
             mark: 0,
             since_miss: 10.0,
             counts: false,
+            demo: false,
             own: false,
         };
         h.spawn();
@@ -348,13 +351,15 @@ impl Hunt {
         self.night.is_none() && matches!(self.fox.pose, Pose::Idle | Pose::Step { .. })
     }
 
-    /// A finger came down at `w` (m).
-    pub fn down(&mut self, w: [f64; 2]) {
+    /// A finger came down at `w` (m); `demo`, the info card's ghost finger, whose round is played and
+    /// hung on the yarn but never kept as the best.
+    pub fn down(&mut self, w: [f64; 2], demo: bool) {
         self.idle = 0.0;
-        if self.attract {
-            // the finger takes over the fox's hunt as it is: the same vole, a clean yarn
+        if self.attract || (self.demo && !demo) {
+            // the finger takes over the fox's hunt (or the demo's) as it is: the same vole, a clean yarn
             self.attract = false;
-            self.counts = true;
+            self.counts = !demo;
+            self.demo = demo;
             self.knots = 0;
             self.misses = 0;
             self.mark = self.best;
@@ -364,6 +369,10 @@ impl Hunt {
             if self.vole.taken {
                 self.spawn();
             }
+        } else if demo {
+            // the demo played in a finger's round: from here the round is the demo's
+            self.demo = true;
+            self.counts = false;
         }
         if self.night.is_some() {
             // a touch in the night brings the morning at once
@@ -384,6 +393,14 @@ impl Hunt {
             self.finger = Some(w);
             self.idle = 0.0;
             self.aim(w);
+        }
+    }
+
+    /// The finger was taken (the app sent away, Reduce Motion turned on, a pinch): no leap, the fox
+    /// stands up out of its crouch.
+    pub fn cancel(&mut self) {
+        if self.finger.take().is_some() && matches!(self.fox.pose, Pose::Crouch { .. }) {
+            self.fox.pose = Pose::Idle;
         }
     }
 
@@ -442,6 +459,7 @@ impl Hunt {
 
     fn new_round(&mut self) {
         self.counts = !self.attract;
+        self.demo = false;
         self.mark = self.best;
         self.knots = 0;
         self.misses = 0;
