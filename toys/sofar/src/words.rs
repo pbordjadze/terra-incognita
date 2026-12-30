@@ -22,27 +22,30 @@ pub const DEMO: &str = "Fin whales off Bermuda. Tap to call, hold to swim.";
 
 pub fn style() -> info::Style {
     info::Style {
-        name: "L'Idée",
-        maker: "Berthold Bartosch",
-        place: "Paris",
-        year: 1932,
+        name: "The Photography of Sound Waves",
+        maker: "R. W. Wood",
+        place: "Madison, Wisconsin",
+        year: 1900,
     }
 }
 
 pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
-            "L'Idée",
-            "Berthold Bartosch, Paris, 1932",
-            "Cut-out card and drawings on up to four plates of glass, lit from beneath and blurred with soap. Two years' work, in a room over a theatre.",
+            "The Photography of Sound Waves",
+            "R. W. Wood, University of Wisconsin, 1900",
+            "A spark cracks, and a second spark lights it a moment later through a big lens and a knife edge. The crack's wave shows as a ring of light and shade.",
         )
-        .see("Read about the film", "https://en.wikipedia.org/wiki/The_Idea_(1932_film)"),
+        .see(
+            "Read his article",
+            "https://en.wikisource.org/wiki/Popular_Science_Monthly/Volume_57/August_1900/The_Photography_of_Sound_Waves",
+        ),
         Exhibit::sound(
-            "The ondes Martenot",
-            "Maurice Martenot, 1928; Arthur Honegger's score for L'Idée, 1934",
-            "Played by sliding a ring along a wire, so each note glides into the next, like a theremin. One of the first electronic instruments in film.",
+            "The siren",
+            "Charles Cagniard de la Tour, 1819",
+            "A disc of holes turning over a jet of air. The faster it turns, the higher it sings. Let it run down and the note falls, like a whale's call.",
         )
-        .see("Read about the instrument", "https://en.wikipedia.org/wiki/Ondes_Martenot"),
+        .see("Read about the siren", "https://en.wikipedia.org/wiki/Siren_(alarm)"),
         Exhibit::real(
             "The SOFAR channel",
             "Maurice Ewing and J. Lamar Worzel, 1944",

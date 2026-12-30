@@ -3,13 +3,14 @@
 //! **Crossings.** Two rings of one whale's answers, measured from two places, cross at two points, and the
 //! answering whale was at one of them (as the SOFAR stations found a raft's charge from the waits at two
 //! listening posts). A third ring picks which, and is lit full; until there is one, the point nearer the
-//! answerer is lit a little less (so each find is one shaft of light, the same on every phone). The
+//! answerer is lit a little less (so each find is one spark and one column of warm air rising over it,
+//! the same on every phone). The
 //! answerer may have swum on since; a crossing is where it was when it answered, never where it is.
 //!
-//! **Who is here.** While friends are in the sea, each of their whales, and this one, is a bulb under the
-//! table, its own pool of light under the glass (the same seat in the same place on every phone). A friend
-//! coming switches theirs on with a swell of light; a friend going leaves their whale to the sea, and their
-//! bulb dies down.
+//! **Who is here.** While friends are in the sea, each of their whales, and this one, is a spark gap at the
+//! lens's rim, two brass balls on their rods (the same seat in the same place on every phone). A friend
+//! coming slides theirs in and it sparks, its crack going out as a wave; a friend going leaves their whale
+//! to the sea, and their gap sparks once more and slides out.
 
 use crate::world::{dist, Ring, Who, World, RING_S, WHALES};
 
@@ -132,33 +133,33 @@ pub fn crossings(world: &World) -> Vec<Mark> {
     out
 }
 
-/// One bulb under the table for each whale a friend swims, this one's too, while friends are here: how
-/// lit (0..1), and the brief swell of a bulb just switched on or failing.
+/// One spark gap at the lens's rim for each whale a friend swims, this one's too, while friends are here:
+/// how far slid in (0..1), and the spark as it comes or goes.
 #[derive(Clone, Copy, Debug, Default)]
-pub struct Bulb {
+pub struct Gap {
     pub lit: f64,
     pub flare: f64,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Presence {
-    pub bulbs: [Bulb; WHALES],
+    pub gaps: [Gap; WHALES],
 }
 
 impl Presence {
     /// One step: `news` is who came (true) and went (false) since the last.
     pub fn step(&mut self, world: &World, news: &[(usize, bool)], dt: f64) {
         for (s, _) in news {
-            if let Some(b) = self.bulbs.get_mut(*s) {
+            if let Some(b) = self.gaps.get_mut(*s) {
                 b.flare = 1.0;
             }
         }
         let friend = |w: &crate::world::Whale| w.who == Who::Friend && w.pos[0] < 9e4;
         let with = world.whales.iter().any(friend);
-        for (i, b) in self.bulbs.iter_mut().enumerate() {
+        for (i, b) in self.gaps.iter_mut().enumerate() {
             let w = &world.whales[i];
             let on = with && (i == world.me || friend(w));
-            // (a bulb warms up quickly and dies slowly, as a filament does)
+            // (slid in briskly, drawn out slowly)
             let k = if on { dt * 2.5 } else { dt * 0.8 };
             b.lit += ((on as u8 as f64) - b.lit) * k.min(1.0);
             b.flare *= (-dt / 0.7).exp();

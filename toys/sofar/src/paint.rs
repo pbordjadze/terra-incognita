@@ -1,4 +1,4 @@
-//! What one exposure lays on the table (scene.wgsl's `U`): the camera over the plates, this whale and the
+//! What one spark's exposure lays in the test field (scene.wgsl's `U`): the camera over the model sea, this whale and the
 //! others, the rings, the calls' fronts, the ships, the winter.
 
 use crate::look::UNIFORM_VEC4S;
@@ -94,7 +94,7 @@ impl Lay<'_> {
     }
 
     /// The crossings (u[44..48] on the chart, u[48..52] on the screen, u[57] the answerer's heading) and
-    /// the bulbs under the table (u[52..56]).
+    /// the spark gaps at the lens's rim (u[52..56]).
     fn marks(&self, u: &mut [[f32; 4]]) {
         let w = self.world;
         let size = [self.size[0] as f64, self.size[1] as f64];
@@ -113,7 +113,7 @@ impl Lay<'_> {
                 u[48 + i] = [p[0] as f32, p[1] as f32, kpx, 1.0];
             }
         }
-        for (i, b) in self.presence.bulbs.iter().enumerate() {
+        for (i, b) in self.presence.gaps.iter().enumerate() {
             u[52 + i] = [b.lit as f32, b.flare as f32, 0.0, 0.0];
         }
     }

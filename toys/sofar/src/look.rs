@@ -1,11 +1,13 @@
-//! The animation table: the sea drawn as Bartosch shot *L'Idée* (Paris, 1930–32), a lamp under layers of
-//! glass. The chart of the sea round Bermuda lies on one plate, seen from above and behind the whale, and
-//! runs on into the dark of the table under the sky's card. Land, the ships and the whales are opaque
-//! cut-outs that stop the lamp's light; the rings and the calls are light let through, a call's front
-//! followed by the zones where the deep channel brings it back up (the traced rays' top rows), and the
-//! soap smeared on the glass blooms round them (`scene.wgsl`). Each exposure (24 a second) is drawn at half
-//! the screen's pixels, as the camera saw the table through its lens, and printed on black-and-white stock
-//! at full size with its grain, its weave in the gate and the lamps' flicker (`print.wgsl`).
+//! The bench: the sea drawn as R. W. Wood photographed sound (1899-1900), by Toepler's method. For each
+//! exposure the test field is laid out (`scene.wgsl`): a model of the sea round Bermuda, seen from above and
+//! behind the whale, its depth a tank of heavy gas whose slopes bend light, its coasts, ships and whales cut
+//! sheet metal; and in the air over it the density of every sound wave (the rings, the calls' fronts and
+//! the zones where the deep channel brings them back up, read from the traced rays' top rows), the warm air
+//! over each find, and the sparks. Then the bench makes the picture (`print.wgsl`): the illuminating
+//! spark's light through the field and the lens to the knife edge, which lets past only what the field
+//! bent its way, so each wave is a circle of light and shade on a dark ground; the dry plate's curve and
+//! grain, and the plates printed in order on film and projected. The field is laid out at half the
+//! screen's pixels (24 exposures a second) and the bench works at full size.
 
 use crate::channel::{RH, RW};
 use crate::sea;
@@ -30,7 +32,8 @@ pub struct Look {
     shown: Option<i64>,
 }
 
-const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+/// The field's four quantities are signed and small (densities), so it is kept in half floats.
+const SCENE_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 fn texture(
     gpu: &Gpu,
@@ -300,8 +303,8 @@ impl Look {
             return;
         }
         let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
-        let view = texture(gpu, "sofar exposure", half, SCENE_FORMAT, usage)
-            .create_view(&Default::default());
+        let view =
+            texture(gpu, "sofar field", half, SCENE_FORMAT, usage).create_view(&Default::default());
         self.print_bind = Some(gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("sofar print"),
             layout: &self.print_layout,

@@ -88,67 +88,109 @@ whale-watching advisory, which is about humpbacks, not fin whales: dropped.)
   answerer was at one of them when it answered (as the stations' arrival times placed a raft's charge). A
   third ring from a third place chooses: the point it passes within 40 km of is lit full, the other dimmed.
   Rings that miss each other by under 40 km are taken to touch (a whale that swims between answers moves its
-  ring). Each crossing is drawn as a pinhole of light
-  with a shaft standing over it: invented, as a picture of the reckoning.
+  ring). Each crossing is drawn as a spark
+  with the air it heated rising over it: invented, as a picture of the reckoning.
 - **Who is here.** Each whale a person swims has its mark, the same on every phone: its rings, its calls'
-  fronts and the ring of light round its card are drawn by its seat (the first dashed, the second doubled,
-  the third dotted); the sea's own whales are plain. A friend's whale, once within 256 km, is drawn lit
-  round in its mark. While friends are here, each person's whale is a bulb under the table, a pool of light
-  under the glass in its seat's own place: a friend coming switches theirs on with a swell; a friend
-  leaving goes back to the sea, their rings turn plain, and their bulb dies down. All invented, to show
-  who is who.
-- **The found whale.** Where a crossing is lit, the card of the whale that answered stands over it, lit
-  round by the pinhole's light, turned the way that whale now heads: invented, as the reckoning's answer.
+  fronts and the wave standing round its whale are drawn by its seat (the first broken, the second doubled,
+  the third beaded); the sea's own whales are plain. A friend's whale, once within 256 km, is drawn ringed
+  in its mark. While friends are here, each person's whale is a spark gap at the lens's rim in its seat's
+  own place: a friend coming slides theirs in and it sparks; a friend leaving goes back to the sea, their
+  rings turn plain, and their gap sparks and slides out. All invented, to show who is who.
+- **The found whale.** Where a crossing is lit, the whale that answered stands at its foot, a wave
+  round it, turned the way that whale now heads: invented, as the reckoning's answer.
 
-## The style: Berthold Bartosch, *L'Idée* (Paris, 1932)
+## The style: R. W. Wood, *The Photography of Sound Waves* (Madison, 1899–1900)
 
-Wikipedia, *The Idea (1932 film)*, <https://en.wikipedia.org/wiki/The_Idea_(1932_film)>: "Production took years
-in a space over the Théâtre du Vieux-Colombier."; "The film required 45,000 frames of up to four levels of
-animation each" on "layers of glass plate."; "Bartosch combined drawings with hinged cardboard cutout
-characters."; "up to eighteen camera superimpositions"; "blurring back-lit images with soap"; "the room was lit
-only with a few 100-watt bulbs."; Bartosch "spent two years animating the film, initially in collaboration with
-Masereel."; it is a black-and-white film; Honegger's score, in the sound version of 1934, used an ondes Martenot,
-"one of the first instances of electronic music being used in film."
+The toy was first drawn after Berthold Bartosch's *L'Idée* (1932), whose style another toy already had; it
+was redrawn on December 30, 2026 by the process below, which no other toy claims (painting-company's
+`terra-toy-claims.md` and `docs/voices.md`, Dec 30, 2026). Fetched on December 30, 2026.
 
-**As built.** The table is drawn as a plate of glass over a lamp (`look.rs`, `scene.wgsl`): the chart,
-seen from above and behind the whale, cut in sheets a kilometre of depth each so the lamp shines through more of
-them over the shallows, a faint leak of light round every sheet's cut edge; land, the ships and the whales
-opaque card that stops the light (the whale's flukes hinged at the tail stock, as Bartosch hinged his card
-figures); rings and calls light let through, bloomed by soap smeared in long strokes. A call's front runs out
-over the chart followed by the zones where the channel brings it back up near the surface, read from the
-traced rays' top rows: every 50 to 60 km while the channel holds, gone within a few hundred km when a switch
-breaks it. The table is kept near black, as most of *L'Idée*'s frames are, so what light there is (the rings,
-the crossings' shafts, the moon, the coasts' leaking edges) stands out; the chart fades into the dark under
-the sky's card, one soft band of the lamp's glow over both, so no cut edge of it is seen. Each exposure (24 a
-second) is drawn at half the screen's pixels, as a lens took the table, and printed full size on
-black-and-white stock: its curve, its grain, its weave in the gate, the bulbs' flicker (held to ±1.5 %), dust
-(`print.wgsl`). The bulbs under the table for the friends here follow the film's "few 100-watt bulbs".
-Invented: the tilted view (Bartosch's plates were stacked flat before the camera, not tilted), the moon that
-crosses the sky as the winter goes, and a pinhole star in the sky for each winter met.
+R. W. Wood, "The Photography of Sound Waves", *Popular Science Monthly* 57 (August 1900), pp. 354–364,
+<https://en.wikisource.org/wiki/Popular_Science_Monthly/Volume_57/August_1900/The_Photography_of_Sound_Waves>
+(its pages read in Wikisource's transcription): "by means of an optical contrivance due to the German
+physicist Toepler, we can secure a means of illumination so sensitive that the warm air rising from a
+person's hand appears like dense black smoke."; "we can use the electric spark as the source of light, and
+dispense with the photographic shutter."; "the time of the exposure is, under these conditions, only about
+one fifty-thousandth of a second"; "The sound photographed in each case is the crack of an electric spark,
+which is illuminated and photographed by the light of a second spark, occurring a brief instant later. In
+front of a large lens (a telescope objective, for example) two brass balls are mounted, between which the
+'sound spark.' as I shall call it, passes."; "The spark, on jumping between the balls, charges a Leyden jar,
+which instantly discharges itself between two wires placed behind the lens, producing the illuminating
+spark. This second spark can be made to lag behind the first just long enough to catch the sound wave";
+"The photographs show in every case the circle of the lens filled up with the light of the illuminating
+spark, the brass balls (in line) and the rods that support them, and the sound wave, which appears in the
+simplest case as a circle of light and shade surrounding the balls."; "the interval between the sound spark
+and the illuminating spark having been progressively increased."; "Prisms and lenses of collodion filled
+with carbonic acid and hydrogen gas have been made, and their action on the wave surface photographed.";
+and of his film: "it occurred to me that a very vivid idea of how these curious wave surfaces are produced
+could be obtained by preparing a complete series in proper order on a kinetoscope film, and then projecting
+them in succession on the screen."; "Three complete sets of drawings, to the number of about one hundred
+each, were prepared"; "These films I exhibited before the Royal Society in February last". The same paper
+in *Nature* (August 9, 1900), <https://zenodo.org/record/1429398>: "The Photography of Sound-Waves and the
+Demonstration of the Evolutions of Reflected Wave Fronts with the Cinematograph". Wikipedia, *Robert W.
+Wood*, <https://en.wikipedia.org/wiki/R._W._Wood>: "His main contributions were photographing sound waves
+and investigating high-power ultrasonics."; "He therefore resolved to photograph the sound waves given off
+by an electric spark as an analogy to light waves." Wikipedia, *Schlieren photography*,
+<https://en.wikipedia.org/wiki/Schlieren_photography>: "Rays that are not deflected by the object proceed to
+their focal point, where they are blocked by a knife edge."; deflected rays "have a chance of passing the
+knife edge without being blocked", giving "a set of lighter and darker patches corresponding to positive
+and negative fluid density gradients."; "The conventional schlieren imaging system was developed in 1864 by
+the German physicist August Toepler."; without a knife edge, a shadowgraph "measures the second derivative
+of density."
 
-Not claimed by any other toy (painting-company's `terra-toy-claims.md` and `docs/voices.md`, Dec 28, 2026).
+**As built.** Each exposure is one spark's photograph, made in two steps, as the bench made it. First the
+test field is laid out (`scene.wgsl`): not a picture but what stands before the lens, four quantities at
+every point: the model sea's density, what is opaque, what gives its own light, and the air's density. The
+sea is modelled as Wood modelled a refracting body, a tank of heavy gas under collodion, here as deep as the
+chart's water (GEBCO's depths), so its slopes bend the light as a prism would; the coasts, the ships and
+the whales are cut sheet metal, opaque, as his brass balls and rods were. Every sound wave is a thin shell
+of compressed air with thinner air behind it: the rings, a call's front, and the zones where the channel
+brings it back up (the traced rays' top rows). Then the bench makes the picture (`print.wgsl`): the slope
+of each density is taken at every point and the knife edge lets past light bent its way and cuts light bent
+the other (`LEFT` is the share of the spark's image it leaves: little, so the ground is near black and a
+wave stands out as light on one side and shade on the other), with the shadowgraph's thin seam from a
+camera focused a little off the field; what is opaque is black, its edge picked out by the light it
+diffracts past the knife; sparks shine by themselves; outside the lens's circle no light comes, and its rim
+shows a thin bright ring. No line in the picture is drawn as a line: each is a density's slope seen by the
+knife. Then the plate: an exposure too short for anything to blur, the dry plate's curve, grain new every
+exposure, the spark a shade brighter or dimmer each time (held to ±1.5 %), and the plates printed in order
+on film and projected (Wood's "complete series in proper order on a kinetoscope film"), weaving a little in
+the gate, with dust. The field is laid out at half the screen's pixels, 24 exposures a second.
 
-## The sound: the ondes Martenot
+Invented: the tilted view (Wood's field stood flat before the lens); the model sea itself (he made prisms
+and lenses of gas, never a chart); the moon's place taken by a ball on a rod crossing the field's top as
+the winter goes; a spark point in the field's top for each winter met; where rings cross, a spark jumping
+and the air it heated rising over it in a wavering column (his "warm air rising from a person's hand
+appears like dense black smoke"), the found whale standing at its foot; and, while friends are here, a
+spark gap for each person (two brass balls on their rods, after his) at the lens's rim in the seat's own
+place, slid in as a friend comes and out as they go, sparking each time, its crack going out as a wave in
+their mark. Wood photographed in air; the toy's waves are in water, and the "air" of the field is the sea's.
 
-Wikipedia, *Ondes Martenot*, <https://en.wikipedia.org/wiki/Ondes_Martenot>: "The ondes Martenot was invented in
-1928 by the French inventor Maurice Martenot."; tones "generated by oscillator circuits using vacuum tubes";
-"Sliding the ring along a wire produces "theremin-like" tones."; "the keys produce vibrato when moved from side to
-side."; later models generate "sine, peak-limited triangle, square, pulse, and full-wave rectified sine waves" and
-pink noise; volume "controlled with a touch sensitive glass "lozenge""; the palme speaker "has a resonance chamber
-laced with strings tuned to all 12 semitones of an octave."
+## The sound: the lecture hall's siren, resonators and fork
 
-**As built** (`sound.rs`): each call is the ring slid down the wire, a sine with a fifth of the peak-limited
-triangle, the key's slight vibrato, the lozenge pressed and let go. The whales' 20 Hz is below a phone's speaker, so
-it is played four octaves up (368 falling to 288 Hz), its length kept: a choice, as recordings of fin whales are
-usually sped up to be heard. Your own call goes through the principal speaker, dry. Each seat has its own pitch (a third, a
-sixth and a second apart). A friend's call is in another of the instrument's waves, the full-wave rectified
-sine with a narrow pulse (reedier), with a wider, quicker vibrato (the key rocked further), and kept nearer
-and drier than the sea's, so a friend's answer is told from the sea's whale's at once; the sea's whales keep
-the sine. A wait measured, and a friend coming or
-going, are a soft stroke across the palme's strings alone. A far call comes as several
-arrivals spread over a fraction of a second (longer the further it came; the real spread at these ranges is a few
-seconds of real time, a few hundredths of the toy's clock, so it is drawn out to be heard), each louder than the
-one before, the last cut off sharp, after Ewing and Worzel's "sharply defined end"; the further it came, the more
-of it goes through the palme's twelve sympathetic strings (D4 up an octave). Ships are the instrument's pink noise,
-low-passed and beating at a propeller's rate. What Honegger actually wrote for the film was not heard or read:
-the toy follows the instrument, not the score.
+What was heard when Wood showed his films to the Royal Society was not found. The toy is heard on the
+acoustics apparatus of the lecture halls of his day, the instruments a physics audience knew. Wikipedia,
+*Siren (alarm)*, <https://en.wikipedia.org/wiki/Siren_(alarm)>: "In 1819, an improved siren was developed
+and named by" Charles Cagniard de la Tour; "De la Tour's siren consisted of two perforated disks that were
+mounted coaxially at the outlet of a pneumatic tube."; "The rotating disk periodically interrupted the flow
+of air through the fixed disk, producing a tone."; "The pitch of the siren's sound is a function of the
+speed of the rotor and the number of holes in the stator." Wikipedia, *Helmholtz resonance*,
+<https://en.wikipedia.org/wiki/Helmholtz_resonance>: "Helmholtz described in his 1863 book *On the
+Sensations of Tone* an apparatus able to pick out specific frequencies from a complex sound"; "A set of
+varied size resonators was sold to be used as discrete acoustic filters".
+
+**As built** (`sound.rs`): each call is a siren's disc let run down, puff by puff: the open area of a hole
+passing the jet rises and falls once a hole (a raised cosine), with the jet's hiss while it is open. The
+whales' 20 Hz is below a phone's speaker, so it is played four octaves up (368 falling to 288 Hz), its
+length kept: a choice, as recordings of fin whales are usually sped up to be heard. Your own call and the
+sea's whales' are a disc with wide holes, round and full; a friend's has narrow holes and turns unevenly (a
+flutter at the disc's own turning rate), reedier and rougher, and is kept nearer and drier, so a friend's
+answer is told from the sea's whale's at once. Each seat has its own pitch (a third, a sixth and a second
+apart). A far call comes as several arrivals spread over a fraction of a second (longer the further it
+came; the real spread at these ranges is a few seconds of real time, a few hundredths of the toy's clock,
+so it is drawn out to be heard), each louder than the one before, the last cut off sharp, after Ewing and
+Worzel's "sharply defined end"; the further it came, the more of it goes into twelve brass resonators
+tuned to the 4th to 15th overtones of D2 (the tuning is invented), which ring with it. A wait measured, a
+touch, and a friend coming or going are a tuning fork struck and held to the resonators. Ships are a
+toothed wheel ticking against a card at a propeller's rate (Savart's wheel, not sourced here), over the
+air's low rumble.
