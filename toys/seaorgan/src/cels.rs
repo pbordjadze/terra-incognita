@@ -92,7 +92,7 @@ impl Drawing {
                 s.d(s.xc, t) as f32,
                 s.slope as f32,
                 (s.amp * spread) as f32,
-                s.bow() as f32,
+                s.bow(t) as f32,
             ];
             c[2 * w + i] = [s.xc as f32, half as f32, f32::from(s.kind), 0.0];
         }
@@ -101,7 +101,11 @@ impl Drawing {
                 p.x as f32,
                 p.d as f32,
                 p.lift as f32,
-                if p.down { 1.0 } else { -(p.gone as f32) },
+                if p.down {
+                    1.0 + p.held as f32
+                } else {
+                    -(p.gone as f32)
+                },
             ];
         }
         c[3 * w + 12] = match sea.ferry {

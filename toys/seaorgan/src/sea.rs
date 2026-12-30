@@ -38,18 +38,20 @@ impl Swell {
         }
     }
     /// How much its crest bows: its middle ahead of its ends, as a crest refracting in to the shore does
-    /// (a finger's most, as a ring's arc spreading from where it touched).
-    pub fn bow(&self) -> f64 {
-        if self.kind == 2 {
-            0.022
-        } else {
-            0.03
+    /// (a finger's most, as a ring's arc spreading from where it touched). An open sea's swell is bent
+    /// most far out, where it is still swinging round to meet the steps, and straightens as it comes in.
+    pub fn bow(&self, t: f64) -> f64 {
+        match self.kind {
+            2 => 0.022,
+            0 => 0.03 + 0.08 * (self.d0 - self.v * (t - self.born)).clamp(0.0, 1.0),
+            _ => 0.03,
         }
     }
     /// How far out its crest is at `x` (negative once it has reached the steps there).
     pub fn d(&self, x: f64, t: f64) -> f64 {
         let along = ((x - self.xc) / self.half(t).max(0.1)).min(1.5);
-        self.d0 + self.slope * (x - self.xc) + self.bow() * along * along - self.v * (t - self.born)
+        self.d0 + self.slope * (x - self.xc) + self.bow(t) * along * along
+            - self.v * (t - self.born)
     }
     /// How much it lifts the water at the steps at `x`, now.
     fn lift(&self, x: f64, t: f64) -> f64 {
@@ -73,7 +75,7 @@ impl Swell {
         let far = self
             .d(0.0, t)
             .max(self.d(SECTIONS as f64, t))
-            .max(self.d(self.xc, t) + self.bow() * 2.25);
+            .max(self.d(self.xc, t) + self.bow(t) * 2.25);
         far < -6.0 * self.v
     }
 }
@@ -184,7 +186,7 @@ impl Sea {
             pushes: Vec::with_capacity(12),
             ferry: None,
             next_swell: 4.5,
-            next_ferry: 34.0,
+            next_ferry: 12.0,
             level: [0.0; PIPES],
             flow: [0.0; PIPES],
             mine: [0.0; PIPES],
@@ -271,7 +273,7 @@ impl Sea {
                 waked: 0,
             });
             self.horn = self.rand() < 0.7;
-            self.next_ferry = t + 45.0 + 30.0 * self.rand();
+            self.next_ferry = t + 30.0 + 20.0 * self.rand();
         }
         if let Some(mut f) = self.ferry {
             let age = t - f.born;

@@ -206,7 +206,17 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
       }
       continue;
     }
-    if (p.z < 0.01) { continue; }
+    // just touched: the water splashed where the finger landed, a white ring flung out in its first
+    // half second, so the touch is seen in the drawing it lands in
+    let yt = Y_WATER + (1.0 - Y_WATER) * pow(max(p.y, 0.0), 1.25);
+    let age = p.w - 1.0;
+    let off = vec2<f32>((xs - p.x) / 7.0 * u.p0.w, (q.y - yt) * 2.6);
+    let ring = age < 0.45 && abs(length(off) - (0.018 + 0.09 * age)) < 0.006 - 0.008 * age;
+    let white = vec3<f32>(0.97, 0.97, 0.92);
+    if (p.z < 0.01) {
+      if (ring) { c = white; }
+      continue;
+    }
     let dx = abs(xs - p.x);
     let lift = min(p.z, 1.6);
     let half = 0.45 + 0.2 * lift;
@@ -223,8 +233,40 @@ fn pushes(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     if (p.w > 0.5 && d < p.y - 0.02 && dx < 0.18 * (0.5 + d)) {
       c = mix(c, vec3<f32>(0.6, 0.78, 0.8), 0.18);
     }
+    if (ring) { c = white; }
   }
   return c;
+}
+
+// the moon's path on the water: pale dashes in a column under it, wider toward you, two drawings that
+// change places; under a finger the water's heap scatters them, wider and fewer, the path broken there
+fn moon_path(q: vec2<f32>, c0: vec3<f32>, d: f32, drawing: f32) -> vec3<f32> {
+  if (d < 0.04) { return c0; }
+  var broken = 0.0;
+  for (var i = 0; i < 10; i = i + 1) {
+    let p = fld(vec2<f32>(f32(i) + 0.5, 3.5));
+    if (p.w <= 0.0 || p.z < 0.01) { continue; }
+    let near = exp(-sq((q.x - p.x / 7.0) / 0.12) - sq((d - p.y) / 0.16));
+    broken = broken + min(p.z, 1.0) * near;
+  }
+  broken = min(broken, 1.0);
+  let rows = 40.0;
+  let gy = floor(d * rows);
+  let flip = floor(fract(drawing * 0.5) * 2.0);
+  let sway = 0.012 * sin(gy * 2.3 + flip * 1.9);
+  let wide = (0.018 + 0.075 * d) * (1.0 + 1.6 * broken);
+  let cols = 1.0 / max(wide * 0.35, 0.004);
+  let gx = floor((q.x - 0.78 - sway) * cols);
+  let h = hash2(vec2<f32>(gx + 31.0 * flip, gy));
+  let cx = (gx + 0.5) / cols;
+  let fall = 1.0 - sq(cx / max(wide, 0.001));
+  let keep = 0.25 + 0.4 * fall - 0.5 * broken;
+  let fx = fract((q.x - 0.78 - sway) * cols);
+  let fy = fract(d * rows);
+  if (fall > 0.0 && h < keep && fx > 0.12 && fx < 0.88 && fy < 0.16 + 0.14 * d) {
+    return mix(c0, vec3<f32>(0.93, 0.92, 0.8), 0.75);
+  }
+  return c0;
 }
 
 fn ferry(q: vec2<f32>, c0: vec3<f32>) -> vec3<f32> {
@@ -280,6 +322,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     if (hash2(g + vec2<f32>(fract(drawing * 0.5) * 2.0, 0.0)) > 0.94 && fract(q.x * 22.0) > 0.2 && fract(d * 34.0) < 0.22 + 0.2 * d && d > 0.1) {
       w = vec3<f32>(0.95, 0.68, 0.45);
     }
+    w = moon_path(q, w, d, drawing);
     w = swells(q, w, d);
     w = pushes(q, w, d);
     // foam where the water meets the steps
