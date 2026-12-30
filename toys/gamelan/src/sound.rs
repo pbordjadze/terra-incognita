@@ -134,7 +134,13 @@ struct Night {
 impl Night {
     fn tick(&mut self, n: &mut Noise, sr: f32) -> [f32; 2] {
         let dt = 1.0 / sr;
+        // the clock wraps every 100 s (whole cycles of the cricket's 2.1 Hz and the croak's 11 Hz), so an f32
+        // keeps its step: unwrapped, past about 512 s `t + dt == t` and the night stood still
         self.t += dt;
+        if self.t >= 100.0 {
+            self.t -= 100.0;
+            self.frog_next -= 100.0;
+        }
         // a field cricket: trains of three pulses about 4.6 kHz, twice a second
         let in_train = (self.t * 2.1).fract();
         let pulse = (in_train * 21.0).floor();
