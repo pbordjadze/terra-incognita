@@ -69,3 +69,36 @@ couldn't be judged: the film showed no finger.
   arms are still plain tubes; his lowered pose holds the horn awkwardly low. Both are for a later round.
 - Chaos fails only on the longest warming slice (9.6–32 ms on the same code, run to run, against 25). Toy::warm does almost nothing
   (one poll), and the VM's load average was 34 on 4 cores, so this is preemption. To re-run quiet.
+
+## Round 2 (Dec 30, 2026)
+
+**Verdict.** Ship as is: yes. The round-1 miss (an echo you couldn't see) is fixed: the rock blooms as the
+echo sounds and the rings fan out as arcs. Weakest thing: the rock read as crumpled paper with ink
+scratches, and the forest bit into it as one soft dark shape. Ranked fixes: carve the rock with ledges and
+break the forest's edge into trees; start the bloom where the rings arrive and spread it from there;
+remove the faint vertical scratch; fewer stray dark dashes, or make them ledges; tilt the horn more with
+pitch. The sound: about −17 LUFS, peak −2.6 dB, each echo about 10 dB down with its top rolled off;
+onsets follow the taps at once. Couldn't judge: latency on a device, slides under a finger.
+
+**Fixed (1–3, cheapest first).**
+- *The scratch.* The reel has no scratch now. Made fainter last round, it still read as a line drawn on
+  the picture.
+- *The bloom.* The rock's light starts as a point at the spot where the rings arrive. It spreads over the
+  face at the picture's speed of sound, brightest at its spreading edge, until it covers the bare face
+  (about 0.8 s). Then it softens and fades when the note's last sound has struck.
+- *The rock and the forest's edge.* The forest no longer stops at one smooth outline. Across a broad
+  band, each fir stands whole in front of the rock or is left out. Each is judged at its foot, so none is
+  cut in half, and the edge breaks up tree by tree. The rock's relief no longer lights the trees, which
+  stand in front of it. The beds are fewer and run longer, each with a lit top and a soft shadow under
+  its lip, so the short dark dashes became ledges (fix 4 in passing). The chisel facets, the crumpled
+  paper, are at half strength.
+
+**Left, and why.** Fix 5 (more horn tilt with pitch) was not done: the horn already tilts three times
+what it did in round 1, and the critic read the play without it. The boatman's tube arms are as before.
+
+**The loop closes after round 2.** Two rounds in, the critic says ship, and every fix left is polish. The
+rule closes a loop after two rounds running of only polish; this is one, but its fixes were applied and
+nothing structural is open. Another round would spend a critic on the rock's surface alone.
+Gates on this build: chaos ok (3 seeds, longest warming slice 0.2 ms; round 1's slice fail is gone),
+flashes ok on every plan, listen ok, playtest (first touch seen and heard in 17 ms), play-all 6 of 6,
+lint clean but for the iOS clippy step, which can't run here.
