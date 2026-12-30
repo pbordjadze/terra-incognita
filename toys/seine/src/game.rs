@@ -32,7 +32,7 @@ pub const STEP: f64 = 1.0 / 60.0;
 /// phone first, so the wings move on all of them in the same step.
 pub const APPLY: f64 = 0.45;
 /// How long a pull's mark shows (s), and the most kept.
-pub const MARK: f64 = 0.7;
+pub const MARK: f64 = 0.9;
 pub const MARKS: usize = 8;
 /// How quickly the wings, sag and fish shown follow the haul's (s).
 const EASE: f64 = 0.45;

@@ -133,6 +133,7 @@ fn both_phones_haul_the_same_net_at_any_frame_rate() {
         let mut was = [shown(&p[0]), shown(&p[1])];
         let mut worst = 0.0f32;
         let mut apart = 0.0f64;
+        let mut worst_c = 0.0f64;
         run(&mut relay, &mut p, 3.0, 160.0, |t, p| {
             for i in 0..2 {
                 let s = shown(&p[i]);
@@ -144,6 +145,8 @@ fn both_phones_haul_the_same_net_at_any_frame_rate() {
             if shown(&p[0]) != shown(&p[1]) {
                 apart += 0.002;
             } else {
+                let dc = (p[0].play.game.c - p[1].play.game.c).abs();
+                worst_c = worst_c.max(dc);
                 let (a, b) = (p[0].play.game.l, p[1].play.game.l);
                 for k in 0..5 {
                     worst = worst.max((a[k] - b[k]).abs());
@@ -165,6 +168,11 @@ fn both_phones_haul_the_same_net_at_any_frame_rate() {
             );
         }
         assert!(apart < 1.0, "the phones differed for {apart:.2} s ({why})");
+        // (a phone at 20 fps shows a frame up to 50 ms old)
+        assert!(
+            worst_c < 0.1,
+            "the round's clocks differed by {worst_c:.3} s ({why})"
+        );
         // (a phone at 20 fps shows a frame up to 50 ms old)
         assert!(
             worst < 0.06,
