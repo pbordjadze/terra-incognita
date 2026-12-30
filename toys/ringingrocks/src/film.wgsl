@@ -14,16 +14,34 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let frame = u.p0.z;
   let uv = (px + u.p0.xy) / u.size;
   var e = textureSampleLevel(tex, samp, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+  // halation: the film of 1894 had no backing to stop it, so light that went through the emulsion
+  // reflected back off the far side of the nitrate base (about 0.13 mm thick) and exposed it again in a
+  // ring round every bright place: totally reflected beyond 42 degrees (glass-like base, n 1.5), a ring
+  // 2 x 0.13 mm x tan 42 = 0.23 mm out. The frame's short side (3/4 in, 19 mm) is the screen's width.
+  let ring = 0.0119 * u.size.x;
+  var halo = 0.0;
+  let spin = h1(dot(px, vec2<f32>(0.173, 0.311)) + frame * 0.37) * 6.2831853;
+  for (var k = 0; k < 12; k = k + 1) {
+    let a = spin + f32(k) * 0.5235988;
+    let r = ring * select(1.0, 1.7, (k & 1) == 1);
+    let w = select(1.0, 0.55, (k & 1) == 1);
+    let q = (px + u.p0.xy + vec2<f32>(cos(a), sin(a)) * r) / u.size;
+    halo = halo + w * textureSampleLevel(tex, samp, clamp(q, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).r;
+  }
+  e = e + 0.085 * halo / 9.3;
   // the print's curve: a deep toe, a soft shoulder
   e = clamp(e * u.p0.w, 0.0, 1.0);
   // a toe that holds the deep gaps black, a shoulder that rolls the sky off to the clear base
   e = 1.0 - pow(1.0 - e, 1.6);
   e = smoothstep(0.03, 1.02, e);
-  // grain: clumps a couple of points across, new every frame
-  let g = (px / (1.6 * ppp));
+  // grain at the film's own size: silver clumps of 12 to 20 microns in a fast emulsion, on a frame
+  // 19 mm across, are about the screen's width / 1270 (a pixel, near enough, on a phone), clumping
+  // again at a few times that; new every frame, strongest in the middle tones
+  let grain = max(u.size.x / 1270.0, 0.75);
+  let g = px / grain;
   let n = noise2(g + vec2<f32>(frame * 17.31, frame * 7.77)) - 0.5;
-  let n2 = noise2(g * 2.3 + vec2<f32>(frame * 3.1, frame * 11.9)) - 0.5;
-  e = e + (n * 0.11 + n2 * 0.07) * (0.35 + 0.65 * (1.0 - abs(e - 0.45) * 1.4)) * (1.0 - still * 0.6);
+  let n2 = noise2(g * 0.38 + vec2<f32>(frame * 3.1, frame * 11.9)) - 0.5;
+  e = e + (n * 0.13 + n2 * 0.08) * (0.35 + 0.65 * (1.0 - abs(e - 0.45) * 1.4)) * (1.0 - still * 0.6);
   // the loop's dirt: on a positive, dust prints white; a few specks and a hair a frame, the same each loop
   let pt = px / ppp;
   let w = u.size / ppp;

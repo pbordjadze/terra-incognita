@@ -33,7 +33,7 @@ pub struct Photo {
 
 /// A slice's work, in ray tests (`find`'s, and `SHADE` a pixel shaded): a few milliseconds on a phone.
 pub const WORK: usize = 22_000;
-const SHADE: usize = 26;
+const SHADE: usize = 45;
 
 impl Photo {
     pub fn new(field: &Field, size: [u32; 2]) -> Photo {
@@ -110,6 +110,8 @@ impl Photo {
     fn shade(&mut self, field: &Field, y: u32, aspect: f32) {
         let [w, h] = self.size;
         let eye = [0.0, EYE, 0.0];
+        // metres a pixel covers, a metre ahead
+        let pix = 2.0 * crate::field::tan_half(aspect) / h as f32;
         for x in 0..w {
             let i = (y * w + x) as usize;
             let d = Field::ray(
@@ -117,13 +119,12 @@ impl Photo {
                 (y as f32 + 0.5) / h as f32,
                 aspect,
             );
-            let on = self.id[i] >> 16;
             let id = self.id[i] & 0xFFFF;
             let v = if id > 0 {
                 let r = &field.rocks[id as usize - 1];
                 let t = self.depth[i];
                 let p = [eye[0] + d[0] * t, eye[1] + d[1] * t, eye[2] + d[2] * t];
-                self.stone(field, r, id - 1, p, on)
+                self.stone(field, r, id - 1, p, t * pix, d)
             } else {
                 beyond(eye, d)
             };
@@ -165,42 +166,28 @@ impl Photo {
         tests
     }
 
-    /// The exposure of a point on a boulder: one hard sun, the blue sky's fill, the stone's own marks.
-    fn stone(&self, field: &Field, r: &Rock, me: u32, p: [f32; 3], _on: u32) -> f32 {
+    /// The exposure of a point on a boulder: one hard sun on its skin's relief (`skin.rs`), the blue
+    /// sky's fill in what of the sky it sees, `fp` metres a pixel there, `view` the ray's way.
+    fn stone(&self, field: &Field, r: &Rock, me: u32, p: [f32; 3], fp: f32, view: [f32; 3]) -> f32 {
         let m = Field::grain(r, p);
-        // the rounded block's normal, tilted by its warped and pitted surface
         let n0 = Field::rounded(r, p);
-        let g = skin::bump(r, m);
-        let (s, c) = (r.cs[0], r.cs[1]);
-        let gw = [c * g[0] + s * g[2], g[1], -s * g[0] + c * g[2]];
-        let along = dot(gw, n0);
-        let n = norm([
-            n0[0] - (gw[0] - along * n0[0]),
-            n0[1] - (gw[1] - along * n0[1]),
-            n0[2] - (gw[2] - along * n0[2]),
-        ]);
         let l = norm(SUN);
-        let lit = dot(n, l).max(0.0);
-        let sun = if lit > 0.0 && dot(n0, l) > 0.0 && !self.shaded(field, me, p) {
-            lit
-        } else {
-            0.0
-        };
-        let mut albedo = skin::albedo(r, m, n0[1]);
-        if r.ringer {
-            // the rocks that ring are the ones people strike: pocked pale on their tops
-            let pock = value3([m[0] * 14.0, m[1] * 14.0, m[2] * 14.0], r.seed ^ 0xB0);
-            if pock > 0.84 && n0[1] > 0.5 {
-                albedo = albedo.max(0.2);
-            }
-        }
+        let sk = skin::Skin::new(r, m, n0, fp, p[1]);
+        let lit = sk.light(r, m, l);
+        let n = lit.n;
+        let sun =
+            if dot(n, l) > 0.0 && dot(n0, l) > 0.0 && lit.sun > 0.0 && !self.shaded(field, me, p) {
+                rough(n, l, [-view[0], -view[1], -view[2]]) * lit.sun
+            } else {
+                0.0
+            };
         // the skylight is mostly blue, so the film sees it, but the sun is the one hard light; the lowest
-        // sides and the gaps get little of either
+        // sides, the gaps and the hollows get little of either
         let up = 0.5 + 0.5 * n[1];
         let low = ((p[1] + 0.25) / 1.4).clamp(0.1, 1.0);
         let near = self.crowd(field, me, p);
-        let sky = 0.4 * up * low * near;
-        albedo * (1.55 * sun + sky) * 2.6
+        let sky = 0.4 * up * low * near * lit.ao;
+        lit.albedo * (1.55 * sun + sky) * 3.1
     }
 
     /// Whether another boulder stands between a point and the sun.
@@ -254,6 +241,34 @@ impl Photo {
         }
         k.max(0.35)
     }
+}
+
+/// A rough stone's diffuse light (Oren and Nayar, 1994, its slopes' spread σ = 0.4 rad): flatter than
+/// Lambert's to the terminator and brighter toward the sun's own side, as stone is and plaster is not.
+fn rough(n: [f32; 3], l: [f32; 3], v: [f32; 3]) -> f32 {
+    let ci = dot(n, l).max(0.0);
+    let cr = dot(n, v).clamp(1e-3, 1.0);
+    let (a, b) = (0.837, 0.288);
+    let lp = [l[0] - n[0] * ci, l[1] - n[1] * ci, l[2] - n[2] * ci];
+    let vp = [v[0] - n[0] * cr, v[1] - n[1] * cr, v[2] - n[2] * cr];
+    let ll = dot(lp, lp).sqrt();
+    let lv = dot(vp, vp).sqrt();
+    let cphi = if ll > 1e-4 && lv > 1e-4 {
+        (dot(lp, vp) / (ll * lv)).max(0.0)
+    } else {
+        0.0
+    };
+    let (si, sr) = (
+        (1.0 - ci * ci).max(0.0).sqrt(),
+        (1.0 - cr * cr).max(0.0).sqrt(),
+    );
+    // sin of the larger angle, tan of the smaller
+    let (sa, tb) = if ci < cr {
+        (si, sr / cr)
+    } else {
+        (sr, si / ci.max(1e-3))
+    };
+    ci * (a + b * cphi * sa * tb)
 }
 
 /// What a ray that meets no boulder sees: the gaps between them, the woods at the field's head, the sky.
@@ -350,11 +365,4 @@ pub fn value2(p: [f32; 2], seed: u32) -> f32 {
     let a = h(0, 0) + (h(1, 0) - h(0, 0)) * wx;
     let b = h(0, 1) + (h(1, 1) - h(0, 1)) * wx;
     a + (b - a) * wy
-}
-
-fn value3(p: [f32; 3], seed: u32) -> f32 {
-    let a = value2([p[0], p[1]], seed);
-    let b = value2([p[1] + 17.3, p[2]], seed ^ 0x77);
-    let c = value2([p[2] + 5.1, p[0]], seed ^ 0x99);
-    (a + b + c) / 3.0
 }
