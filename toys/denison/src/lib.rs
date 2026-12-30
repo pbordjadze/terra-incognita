@@ -42,7 +42,12 @@ struct Hold {
     at: f64,
 }
 
+/// The steps of a 30th of a second run before it opens (`warm`).
+const WARM_STEPS: usize = 120;
+
 pub struct Denison {
+    /// how many of the opening's `WARM_STEPS` have run
+    warmed: usize,
     wind: wind::Wind,
     drift: drift::Drift,
     men: men::Men,
@@ -150,8 +155,21 @@ impl Denison {
 }
 
 impl Toy for Denison {
+    // it opens in full blow: the drift already running down the slope, four seconds run a second at a time
     fn warm(&mut self, _ctx: &mut Ctx) -> bool {
-        self.camera.ready()
+        if self.warmed < WARM_STEPS {
+            for _ in 0..30.min(WARM_STEPS - self.warmed) {
+                self.step(1.0 / 30.0);
+            }
+            self.warmed += 30.min(WARM_STEPS - self.warmed);
+            if self.warmed == WARM_STEPS {
+                self.wind.events.clear();
+                self.men.events.clear();
+                // (what the warm-up sent the hall is not heard)
+                self.sound.hush();
+            }
+        }
+        self.camera.ready() && self.warmed == WARM_STEPS
     }
 
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
@@ -159,7 +177,7 @@ impl Toy for Denison {
         let chalk = Layer::new(&ctx.gpu, size);
         let frame = Layer::new(&ctx.gpu, size);
         let camera = Backdrop::textured(&ctx.gpu, "denison camera", CAMERA, &frame.view);
-        let mut d = Denison {
+        let d = Denison {
             wind: wind::Wind::new(),
             drift: drift::Drift::default(),
             men: men::Men::default(),
@@ -177,15 +195,8 @@ impl Toy for Denison {
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
+            warmed: 0,
         };
-        // it opens in full blow: the drift already running down the slope
-        for _ in 0..120 {
-            d.step(1.0 / 30.0);
-        }
-        d.wind.events.clear();
-        d.men.events.clear();
-        // (what the warm-up sent the hall is not heard)
-        d.sound = sound::Sound::default();
         Ok(d)
     }
 

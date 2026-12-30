@@ -52,6 +52,12 @@ impl Default for Sound {
 }
 
 impl Sound {
+    /// Forgets the hits not yet heard (what the opening's warm-up sent).
+    pub fn hush(&self) {
+        if let Ok(mut s) = self.shared.lock() {
+            s.hits.clear();
+        }
+    }
     pub fn hit(&self, h: Hit) {
         if let Ok(mut s) = self.shared.lock() {
             if s.hits.len() < MAX_HITS {
