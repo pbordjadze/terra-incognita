@@ -3,7 +3,8 @@
 //! on. The dancer hops in between the poles on the first two beats and out on the third, before they close,
 //! crossing to the other side each bar. A step is a tap (the left half of the screen is the left foot, the
 //! right half the right); a step still between the poles when they close is a caught ankle, and the round
-//! is over. Every bar danced cleanly hangs one paper flag on the fiesta's string (`flags`); the best round
+//! is over. A second tap on a beat, or one between beats, is a stumble that tangles her feet, so she can't
+//! step out before the clap: a reader mashing the screen is caught on the first bar. Every bar danced cleanly hangs one paper flag on the fiesta's string (`flags`); the best round
 //! is a lantern hung on it (`best`).
 //!
 //! Nothing here draws or sounds: it says what happened (`events`) and where everything is at a moment.
@@ -92,10 +93,10 @@ pub enum Event {
         note: usize,
         beats: u8,
     },
-    /// a second step on the same beat: a stumble
+    /// a second step on the same beat: a stumble (on the closing beat it puts a foot back in the gap)
     Stumble { foot: Side },
-    /// the poles closed on her ankle
-    Caught,
+    /// the poles closed on her ankle (`tangled`: tripped by a stumble that bar, two steps on a beat)
+    Caught { tangled: bool },
     /// a bar danced clean: one more flag (`perfect` if every step was)
     Clean { perfect: bool, flags: usize },
     /// the round passed the best one before it
@@ -163,6 +164,9 @@ pub struct Dance {
     bar_steps: u32,
     bar_good: bool,
     bar_perfect: bool,
+    /// a stumble this bar (a second step on a beat, or one between beats): her feet are tangled, and
+    /// she can't get out before the poles close
+    pub tangled: bool,
     idle: u32,
     pub events: Vec<Event>,
     rng: u64,
@@ -173,6 +177,8 @@ pub struct Dance {
     pub caught_at: f64,
     /// whether the round that ended was a reader's
     caught_reader: bool,
+    /// the round is the demo's ghost finger's (`Toy::demo`): danced and scored, never the best
+    pub demo: bool,
 }
 
 impl Default for Dance {
@@ -212,6 +218,7 @@ impl Dance {
             bar_steps: 0,
             bar_good: true,
             bar_perfect: true,
+            tangled: false,
             idle: 0,
             events: Vec::with_capacity(32),
             rng: 0x7111_C11E,
@@ -219,6 +226,7 @@ impl Dance {
             cheered: -10.0,
             caught_at: -10.0,
             caught_reader: false,
+            demo: false,
         };
         d.begin(0.0, false);
         d
@@ -277,6 +285,7 @@ impl Dance {
             self.mark = self.best;
             self.passed = false;
         }
+        self.demo = false;
         self.streak = 0;
         self.idle = 0;
         self.reset_bar();
@@ -287,6 +296,7 @@ impl Dance {
         self.bar_steps = 0;
         self.bar_good = true;
         self.bar_perfect = true;
+        self.tangled = false;
     }
 
     /// The bar after `b`.
@@ -408,14 +418,26 @@ impl Dance {
         self.mode == Mode::Play
     }
 
-    /// A touch (`side`: which half of the screen) at `t`.
-    pub fn touch(&mut self, t: f64, side: Side) {
+    /// A touch (`side`: which half of the screen) at `t`; `ghost`, the demo's finger, whose round is
+    /// danced and scored but never kept as the best.
+    pub fn touch(&mut self, t: f64, side: Side, ghost: bool) {
         match self.mode {
             Mode::Attract | Mode::Rest => self.begin(t, true),
             Mode::Caught if t - self.since > 0.45 => self.begin(t, true),
-            Mode::Caught => {}
-            Mode::Play => self.step(t, side),
+            Mode::Caught => return,
+            Mode::Play => {
+                if self.demo && !ghost {
+                    // the reader takes the demo's round over: from here it is theirs, its tally from none
+                    self.demo = false;
+                    self.flags.clear();
+                    self.mark = self.best;
+                    self.passed = false;
+                }
+                self.step(t, side);
+                return;
+            }
         }
+        self.demo = ghost;
     }
 
     /// A step at `t` on `foot`: taken for the nearest beat still open.
@@ -432,15 +454,32 @@ impl Dance {
             }
         }
         let Some(i) = best else {
-            // between beats, far from any: she shifts her weight, nothing more
+            // between beats, far from any: she stumbles, and once the dance is on, her feet tangle
             self.events.push(Event::Stumble { foot });
             self.shift(t, foot);
+            if self.bar.n >= 0 {
+                self.tangled = true;
+            }
             return;
         };
         if self.beats[i].tapped.is_some() {
             self.beats[i].fumbled = true;
+            self.tangled = true;
             self.events.push(Event::Stumble { foot });
-            self.shift(t, foot);
+            let b = self.beats[i];
+            if b.idx + 1 == b.beats && self.on[CLOSES] {
+                // a second step on the closing beat: the foot goes back into the gap as they close
+                self.hop = Hop {
+                    at: t,
+                    from: self.place,
+                    to: Place::In,
+                    foot,
+                    air: 0.1,
+                };
+                self.place = Place::In;
+            } else {
+                self.shift(t, foot);
+            }
             return;
         }
         let b = self.beats[i];
@@ -453,7 +492,10 @@ impl Dance {
     fn take(&mut self, t: f64, foot: Side, b: Beat, err: f64) {
         let closing = b.idx + 1 == b.beats;
         let to = match (self.place, closing) {
-            (Place::In, true) => Place::Out(self.entered.other()),
+            // tangled by a stumble, she can't get out
+            (Place::In, true) if !(self.tangled && self.on[CLOSES]) => {
+                Place::Out(self.entered.other())
+            }
             (Place::Out(s), false) => {
                 self.entered = s;
                 Place::In
@@ -583,7 +625,7 @@ impl Dance {
         self.bar_good &= ok;
         self.bar_perfect &= fine;
         if closing && self.on[CLOSES] && self.place == Place::In {
-            self.catch();
+            self.catch(self.tangled);
             return;
         }
         if closing {
@@ -612,10 +654,10 @@ impl Dance {
                     perfect: self.bar_perfect,
                     flags: n,
                 });
-                if n > self.best {
+                if n > self.best && !self.demo {
                     self.best = n;
                 }
-                if !self.passed && self.mark > 0 && n > self.mark {
+                if !self.demo && !self.passed && self.mark > 0 && n > self.mark {
                     self.passed = true;
                     self.events.push(Event::Best);
                 }
@@ -632,13 +674,13 @@ impl Dance {
         }
     }
 
-    fn catch(&mut self) {
+    fn catch(&mut self, tangled: bool) {
         self.caught_reader = self.mode == Mode::Play;
         self.mode = Mode::Caught;
         self.since = self.t;
         self.caught_at = self.t;
         self.streak = 0;
-        self.events.push(Event::Caught);
+        self.events.push(Event::Caught { tangled });
         self.beats.clear();
     }
 
@@ -681,7 +723,9 @@ impl Dance {
             .min_by(|a, b| a.t.total_cmp(&b.t))?;
         let closing = b.idx + 1 == b.beats;
         let to = match (self.place, closing) {
-            (Place::In, true) => Place::Out(self.entered.other()),
+            (Place::In, true) if !(self.tangled && self.on[CLOSES]) => {
+                Place::Out(self.entered.other())
+            }
             (Place::Out(_), false) => Place::In,
             (p, _) => p,
         };
@@ -701,72 +745,5 @@ impl Dance {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Plays a reader who steps exactly `off` seconds off every beat, for `secs`.
-    fn play(off: f64, secs: f64) -> Dance {
-        let mut d = Dance::new();
-        d.touch(0.0, Side::Left);
-        let mut t = 0.0;
-        let mut foot = Side::Left;
-        let mut last = -1.0;
-        while t < secs {
-            t += 0.002;
-            if let Some((bt, _, _)) = d.next_beat(t - off - 0.05) {
-                if d.mode == Mode::Play && t >= bt + off && bt > last {
-                    last = bt;
-                    d.touch(t, foot);
-                    foot = foot.other();
-                }
-            }
-            d.run(t);
-        }
-        d
-    }
-
-    #[test]
-    fn steps_on_the_beat_hang_flags() {
-        let d = play(0.01, 20.0);
-        assert_eq!(d.mode, Mode::Play);
-        assert!(d.flags.len() >= 6, "{} flags", d.flags.len());
-        assert!(d.tempo() > START_BPM);
-    }
-
-    #[test]
-    fn late_steps_are_caught() {
-        let d = play(0.2, 12.0);
-        assert!(matches!(d.mode, Mode::Caught | Mode::Rest | Mode::Attract));
-        assert!(d.flags.is_empty());
-    }
-
-    #[test]
-    fn nobody_dancing_lays_the_poles_down() {
-        let mut d = Dance::new();
-        d.touch(0.0, Side::Left);
-        let mut t = 0.0;
-        while t < 9.0 {
-            t += 0.01;
-            d.run(t);
-        }
-        assert_ne!(d.mode, Mode::Play);
-    }
-
-    #[test]
-    fn left_alone_she_dances_and_is_sometimes_caught() {
-        let mut d = Dance::new();
-        let mut t = 0.0;
-        let mut caught = 0;
-        while t < 240.0 {
-            t += 0.01;
-            d.run(t);
-            caught += d
-                .events
-                .iter()
-                .filter(|e| matches!(e, Event::Caught))
-                .count();
-            d.events.clear();
-        }
-        assert!((2..60).contains(&caught), "caught {caught} times");
-    }
-}
+#[path = "dance_tests.rs"]
+mod tests;

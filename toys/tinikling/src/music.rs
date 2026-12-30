@@ -68,7 +68,7 @@ pub fn play(sound: &Sound, e: &Event, streak: u32) {
             let pan = if foot == Side::Left { -0.4 } else { 0.4 };
             sound.hit(Hit::Foot { vel: 0.5, pan });
         }
-        Event::Caught => caught(sound),
+        Event::Caught { .. } => caught(sound),
         Event::Clean { .. } => sound.hit(Hit::Claps {
             people: 2 + streak.min(12),
             secs: 0.35,

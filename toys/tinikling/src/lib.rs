@@ -40,6 +40,9 @@ const FRAMES: f64 = 16.0;
 
 const CAMERA: &str = include_str!("camera.wgsl");
 
+/// The demo's ghost finger's ids (toy-kit `info.rs`: far from any a shell gives).
+const GHOST: u64 = 1 << 48;
+
 pub struct Tinikling {
     dance: Dance,
     crowd: crowd::Crowd,
@@ -239,7 +242,7 @@ impl Tinikling {
                     Quality::Perfect => Haptic::Firm,
                     _ => Haptic::Tick,
                 }),
-                Event::Caught if reader => ctx.feel(Haptic::Thud),
+                Event::Caught { .. } if reader => ctx.feel(Haptic::Thud),
                 Event::Clean { .. } => ctx.feel(Haptic::Soft),
                 Event::Best => self.bested = self.t,
                 _ => {}
@@ -335,7 +338,8 @@ impl Toy for Tinikling {
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         if e.phase == Phase::Down {
             let side = self.side_of(&e);
-            self.dance.touch(e.t, side);
+            // the demo's ghost finger (toy-kit's ids from 1 << 48) dances a round that never sets the best
+            self.dance.touch(e.t, side, e.id >= GHOST);
             self.t = self.t.max(e.t);
             self.take_events(ctx);
         }
@@ -448,7 +452,7 @@ impl Toy for Tinikling {
         Some(info::Rules::lines(&[
             "Palo, Leyte. Two bamboo poles strike the ground twice, then clap together on the third beat, faster every bar.",
             "Tap either half of the screen, once a beat: she steps in on one, in on two, out on three. A clean bar is a tally in the dust.",
-            "Still between them on three, and the bamboo has an ankle.",
+            "Still between them on three, or tripped by an extra tap, and the bamboo has an ankle.",
             "The rules are above.",
         ]))
     }
