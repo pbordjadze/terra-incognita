@@ -79,7 +79,8 @@ computer, so nothing is added over the picture: no grain, no gate, no glow (`fil
 **What is invented.** The film has no beach seine; the beach, its people and their wrappers are ours, drawn
 in its manner. The gouache's slight unevenness and the board's tooth are our reading of colour laid by hand.
 The players' bright wrappers and headwraps, and the pennant over your own hauler, are ours, so you can tell
-yourself from your friends.
+yourself from your friends. The beach's cheer at the catch and the rope handed to a crewman by a friend
+who leaves are ours, staged so that a haul's end and a friend's going can't be mistaken for each other.
 
 ## The sound
 
@@ -127,5 +128,8 @@ them; the crew pull the rest, and alone the crew hold every place but yours. Eac
 colour (vermilion, cobalt, saffron, leaf green) on every phone; your own hauler has a pennant of it over his
 head. The keeper's phone runs the haul on a shared clock and sends it, with who holds each rope and every
 pull's mark, so both phones show the same drawing at once (`play.rs`, `tests/together.rs`). A friend who
-comes runs in from the side and takes the rope from the crewman, to a run up the kora; one who goes lets go,
-waves and walks off, to a run down, and the crewman takes the rope again: nothing is lost, the net hauls on.
+comes runs in from the side and takes the rope from the crewman, to a run up the kora; for one who goes, a
+crewman walks in and takes the rope from their hands, and they step back, wave goodbye over their head and
+walk off, to a run down: the rope is never dropped and the net hauls on. When the bag is up, the whole beach,
+friends and crew alike, lets the ropes fall and throws both arms up while the basins fill; both phones show
+it in the same frames, and everyone stays on the ropes for the next net.

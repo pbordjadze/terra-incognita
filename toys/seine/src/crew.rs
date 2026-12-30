@@ -1,8 +1,9 @@
 //! Who is on the ropes, and how they move, read from the shared haul (the keeper's game) at the shared
 //! clock's `now`, so every phone shows the same. The four players' places (the front two of each line) are
 //! held by friends while they're here and by the crew when they aren't: a friend who comes runs in from the
-//! side and takes the rope from the crewman, who steps back up the beach; one who goes lets go, waves, and
-//! walks off, and the crewman takes the rope again.
+//! side and takes the rope from the crewman, who steps back up the beach; for one who goes, the crewman walks
+//! in and takes the rope from their hands, and they step back, wave goodbye and walk off. At the catch the
+//! whole beach throws its arms up together (`cheer`).
 //!
 //! The crew lean on the song's pull, all together (or each to his own time, with the song's rule off); a
 //! player leans when they pull, and every pull leaves a mark where it was made (`game::Mark`).
@@ -11,7 +12,7 @@ use crate::game::{self, Game, Mark, Phase, Pull, SEATS};
 
 /// How long a friend takes to run in and take the rope, and to let go, wave and walk off (s).
 pub const ARRIVE: f64 = 1.8;
-pub const LEAVE: f64 = 3.0;
+pub const LEAVE: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Presence {
@@ -35,6 +36,18 @@ pub fn presence(g: &Game, s: usize, now: f64) -> Presence {
     } else {
         Presence::Away
     }
+}
+
+/// How far the whole beach has flung its arms up for the catch (0..1): from the bag's landing until the
+/// basins are carried off, read from the shared haul's phase and clock alone, so every hauler on every
+/// phone cheers in the same frames, friends' haulers and the crew alike.
+pub fn cheer(g: &Game) -> f32 {
+    if g.ph != Phase::Catch {
+        return 0.0;
+    }
+    let up = ((g.c - 0.15) / 0.45).clamp(0.0, 1.0);
+    let down = ((game::CATCH - 0.5 - g.c) / 0.8).clamp(0.0, 1.0);
+    (up * down) as f32
 }
 
 /// A seat's last pull, if it is still showing.

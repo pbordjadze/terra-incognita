@@ -4,8 +4,7 @@
 //! shared haul (the keeper's game and the song's clock), so two phones paint the same picture.
 
 use crate::brush::Brush;
-use crate::crew::{self, Presence};
-use crate::figures::{self, Hauler, CLOTH, SEAT};
+use crate::figures;
 use crate::game::Look;
 use crate::game::{self, hash, Phase};
 use crate::lay::{Lay, Net, LINE, ROPE_X};
@@ -408,16 +407,8 @@ impl Frame<'_> {
             }
             let mut prev = shore;
             for i in (0..LINE).rev() {
-                let mut h = self.hauler(line, i);
-                if h.holding < 0.5 {
-                    // a place changing hands: the rope lies where the hands will be
-                    let (x, z) = l.hauler(line, i);
-                    h.x = x;
-                    h.z = z;
-                    h.holding = 1.0;
-                    h.wave = 0.0;
-                }
-                let hand = h.hands();
+                let h = self.hauler(line, i);
+                let hand = self.rope_at(line, i);
                 let droop = sag * 0.25 * h.m();
                 let mid = [(prev[0] + hand[0]) * 0.5, (prev[1] + hand[1]) * 0.5 + droop];
                 let w = (0.028 * h.m()).max(0.6);
@@ -454,104 +445,6 @@ impl Frame<'_> {
         }
     }
 
-    /// One hauler: a crewman, or a player in their colour, arriving or leaving.
-    pub fn hauler(&self, line: usize, i: usize) -> Hauler {
-        let l = &self.lay;
-        let (x, z) = l.hauler(line, i);
-        // toward the next man down the rope (the first toward where it comes out of the sea)
-        let (nx, nz) = if i + 1 < LINE {
-            l.hauler(line, i + 1)
-        } else {
-            (if line == 0 { -ROPE_X } else { ROPE_X }, 0.0)
-        };
-        let d = [nx - x, nz - z];
-        let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(1e-3);
-        let crew_step = ((self.g.c / game::BEAT) as f32 * 0.5 + i as f32 * 0.37).fract();
-        let mut h = Hauler {
-            lay: self.lay,
-            x,
-            z,
-            fwd: [d[0] / len, d[1] / len],
-            lean: crew::crew_lean(self.g, line, i),
-            step: crew_step,
-            cloth: CLOTH[(line * 3 + i) % CLOTH.len()],
-            player: false,
-            alpha: 1.0,
-            wave: 0.0,
-            holding: 1.0,
-        };
-        if i < 2 {
-            self.as_player(&mut h, (i * 2 + line) as u8);
-        }
-        h
-    }
-
-    /// A player's place: theirs while they're here (coming in from the side), the crew's again when they go.
-    fn as_player(&self, h: &mut Hauler, seat: u8) {
-        let side = if h.x < 0.0 { -1.0 } else { 1.0 };
-        let (x, z) = (h.x, h.z);
-        let player = |h: &mut Hauler| {
-            h.player = true;
-            h.cloth = SEAT[usize::from(seat)];
-            h.lean = crew::player_lean(self.g, seat, self.t);
-            h.step = (self.look.p[usize::from(seat % 2)] * 24.0).fract();
-        };
-        match crew::presence(self.g, usize::from(seat), self.t) {
-            Presence::Coming(k) if k >= 1.0 => player(h),
-            Presence::Coming(k) => {
-                // running in from the side; the crewman steps out as he comes
-                player(h);
-                let e = 1.0 - (1.0 - k) * (1.0 - k);
-                h.x = x + side * 7.0 * (1.0 - e);
-                h.z = z - 1.5 * (1.0 - e);
-                h.step = (k * 6.0).fract();
-                h.holding = ((k - 0.75) * 4.0).clamp(0.0, 1.0);
-                h.lean *= h.holding;
-                h.alpha = (k * 3.0).min(1.0);
-            }
-            Presence::Going(k) => {
-                // lets go, waves, walks off to the side
-                player(h);
-                h.holding = (1.0 - k * 4.0).clamp(0.0, 1.0);
-                h.wave =
-                    ((k - 0.1) * 4.0).clamp(0.0, 1.0) * (1.0 - ((k - 0.7) * 4.0).clamp(0.0, 1.0));
-                let walk = ((k - 0.55) / 0.45).clamp(0.0, 1.0);
-                h.x = x + side * 4.0 * walk;
-                h.z = z - 1.0 * walk;
-                h.step = (walk * 5.0).fract();
-                h.alpha = 1.0 - ((k - 0.7) / 0.3).clamp(0.0, 1.0);
-                h.lean *= h.holding;
-            }
-            Presence::Away => {}
-        }
-    }
-
-    /// The crewman who gives a player his place, stepping back in from the side as they go.
-    fn crewman_aside(&self, line: usize, i: usize) -> Option<Hauler> {
-        let seat = i * 2 + line;
-        let k = match crew::presence(self.g, seat, self.t) {
-            Presence::Coming(k) => 1.0 - k,
-            Presence::Going(k) => k,
-            Presence::Away => return None,
-        };
-        if k <= 0.0 {
-            return None;
-        }
-        let l = &self.lay;
-        let (x, z) = l.hauler(line, i);
-        let side = if x < 0.0 { -1.0 } else { 1.0 };
-        let mut h = self.hauler(line, i);
-        h.player = false;
-        h.cloth = CLOTH[(line * 3 + i) % CLOTH.len()];
-        h.x = x + side * 3.5 * (1.0 - k);
-        h.z = z - 2.0 * (1.0 - k);
-        h.holding = 0.0;
-        h.lean = 0.0;
-        h.alpha = k.min(1.0);
-        h.step = (k * 4.0).fract();
-        Some(h)
-    }
-
     /// The haulers back to front, the caller among them.
     fn people(&self, b: &mut Brush, net: &Net) {
         let l = &self.lay;
@@ -570,13 +463,22 @@ impl Frame<'_> {
             }
             for line in 0..2 {
                 let h = self.hauler(line, i);
-                if i < 2 && h.player {
-                    if let Some(c) = self.crewman_aside(line, i) {
+                let mine = i < 2 && h.player && (i * 2 + line) as u8 == self.me;
+                // the one further up the beach first: a friend stepping back as the crewman comes in
+                let c = (i < 2 && h.player)
+                    .then(|| self.crewman_aside(line, i))
+                    .flatten();
+                match c {
+                    Some(c) if c.z >= h.z => {
+                        c.paint(b);
+                        h.paint_marked(b, mine);
+                    }
+                    Some(c) => {
+                        h.paint_marked(b, mine);
                         c.paint(b);
                     }
+                    None => h.paint_marked(b, mine),
                 }
-                let mine = i < 2 && h.player && (i * 2 + line) as u8 == self.me;
-                h.paint_marked(b, mine);
             }
         }
         if !caller_done {

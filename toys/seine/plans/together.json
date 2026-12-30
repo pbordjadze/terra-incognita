@@ -1,11 +1,11 @@
 {
- "_": "Two phones in one room, half size: this one starts it, the friend joins; their hauler (cobalt wrapper and headwrap, seat 1's on both phones) runs in from the right to a run up the kora and takes the front of the right line from the crewman, who steps back; on each phone its own hauler has the pennant. Both tap on the song's pull: each pull a burst of its puller's colour at their hands, the friend's heard in their own voice, the same frames on both phones. The bag comes up and the basins fill, a kora note each, on both at once; then the friend leaves: their hauler lets go, waves and walks off to the right to a run down the kora on both phones, the crewman takes the rope again, and on the friend's phone this phone's hauler waves and goes while theirs hauls on alone. The friend's shots and film are in <out>/friend/.",
+ "_": "Two phones in one room, half size: this one starts it, the friend joins; their hauler (cobalt wrapper and headwrap, seat 1's on both phones) runs in from the right to a run up the kora and takes the front of the right line from the crewman, who steps back; on each phone its own hauler has the pennant. Both tap on the song's pull: each pull a burst of its puller's colour at their hands, the friend's heard in their own voice, the same frames on both phones. The bag comes up and the whole beach, both friends and the crew, lets the ropes fall and flings both arms up while the basins fill, a kora note each, on both at once; both stay on the ropes as the basins are carried off and the canoe takes the next net out. Then, early in the next haul, the friend leaves: a crewman walks in and takes the rope from their hands, they step out, wave goodbye over their head and walk off to the right to a run down the kora, on both phones; on the friend's phone this phone's hauler does the same while theirs hauls on alone. The friend's shots and film are in <out>/friend/.",
  "size": [
   590,
   1278
  ],
  "ppp": 1.5,
- "seconds": 48,
+ "seconds": 62,
  "fps": 24,
  "lag": 0.12,
  "events": [
@@ -72,13 +72,33 @@
   {
    "t": 30.66,
    "tap": "mine"
+  },
+  {
+   "t": 51.1,
+   "tap": "mine"
+  },
+  {
+   "t": 53.1,
+   "tap": "mine"
+  },
+  {
+   "t": 55.1,
+   "tap": "mine"
+  },
+  {
+   "t": 57.1,
+   "tap": "mine"
+  },
+  {
+   "t": 59.1,
+   "tap": "mine"
   }
  ],
  "film": {
   "from": 0.0,
   "every": 0.041666667,
   "fingers": true,
-  "to": 48.0
+  "to": 62.0
  },
  "audio": true,
  "shots": [
@@ -95,15 +115,23 @@
    "name": "beach"
   },
   {
-   "t": 36.0,
+   "t": 39.0,
    "name": "catch"
   },
   {
-   "t": 41.5,
+   "t": 46.0,
+   "name": "next-net"
+  },
+  {
+   "t": 55.6,
+   "name": "handing-over"
+  },
+  {
+   "t": 56.6,
    "name": "leaving"
   },
   {
-   "t": 46.0,
+   "t": 60.5,
    "name": "left"
   }
  ],
@@ -170,7 +198,15 @@
     "tap": "mine"
    },
    {
-    "t": 40.0,
+    "t": 51.1,
+    "tap": "mine"
+   },
+   {
+    "t": 53.1,
+    "tap": "mine"
+   },
+   {
+    "t": 54.4,
     "together": "leave"
    }
   ],
@@ -178,7 +214,7 @@
    "from": 0.0,
    "every": 0.041666667,
    "fingers": true,
-   "to": 48.0
+   "to": 62.0
   },
   "shots": [
    {
@@ -194,15 +230,23 @@
     "name": "beach"
    },
    {
-    "t": 36.0,
+    "t": 39.0,
     "name": "catch"
    },
    {
-    "t": 41.5,
+    "t": 46.0,
+    "name": "next-net"
+   },
+   {
+    "t": 55.6,
+    "name": "handing-over"
+   },
+   {
+    "t": 56.6,
     "name": "leaving"
    },
    {
-    "t": 46.0,
+    "t": 60.5,
     "name": "left"
    }
   ]

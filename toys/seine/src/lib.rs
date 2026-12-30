@@ -17,6 +17,7 @@
 //! (`sound.rs`, `kora.rs`).
 
 pub mod brush;
+pub mod cast;
 pub mod catch;
 pub mod crew;
 pub mod figures;
@@ -143,7 +144,7 @@ impl Seine {
     fn beach_sounds(&mut self, dt: f64) {
         let g = self.play.game.clone();
         if g.ph == Phase::Catch {
-            let k = (((g.c - 0.6) / 0.32).floor().max(0.0) as u8).min(g.last);
+            let k = g.filled();
             while self.filled < k {
                 self.sound.hit(Hit::Basin { k: self.filled });
                 self.filled += 1;

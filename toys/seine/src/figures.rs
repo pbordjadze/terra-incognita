@@ -46,8 +46,12 @@ pub struct Hauler {
     pub player: bool,
     /// how solid (0 gone .. 1): a leaving friend fades, an arriving one comes in
     pub alpha: f32,
-    /// a hand raised (a leaving friend waving), 0..1
+    /// a hand raised and waving goodbye over his head (a leaving friend), 0..1
     pub wave: f32,
+    /// both arms flung up with the beach as the catch comes in, 0..1
+    pub cheer: f32,
+    /// where his waving hand or his cheering arms are in their sway (radians)
+    pub swing: f32,
     /// his hands on the rope (0: he has let go)
     pub holding: f32,
 }
@@ -142,7 +146,9 @@ impl Hauler {
         let lean = self.lean.clamp(-0.4, 1.0);
         let tilt = 0.12 + 0.5 * lean;
         let axis = n3(a3(up, f, -tilt));
-        let pelvis: P3 = [-0.16 * lean, 0.9 - 0.08 * lean.max(0.0), 0.0];
+        let cheer = self.cheer.clamp(0.0, 1.0);
+        let hop = 0.06 * cheer * (self.swing * 0.5).sin().abs();
+        let pelvis: P3 = [-0.16 * lean, 0.9 - 0.08 * lean.max(0.0) + hop, 0.0];
         let chest = a3(pelvis, axis, 0.56);
         let s = (self.step * std::f32::consts::TAU).sin();
         let feet = [
@@ -164,10 +170,18 @@ impl Hauler {
         let free = [0, 1].map(|k| a3(a3(sh[k], up, -0.62), f, 0.05));
         let held = self.holding.clamp(0.0, 1.0);
         let mut hand = [0, 1].map(|k| mix3(free[k], grips[k], held));
+        if cheer > 0.0 {
+            // both hands high and open, a little apart, shaken with the shout
+            let sway = self.swing.sin() * 0.06;
+            for (k, out) in [(0usize, 0.3f32), (1, -0.22)] {
+                let high = a3(a3(sh[k], up, 0.64), f, out + sway);
+                hand[k] = mix3(hand[k], high, cheer);
+            }
+        }
         let wave = self.wave.clamp(0.0, 1.0);
         if wave > 0.0 {
-            let w = (wave * 9.0).sin() * 0.12;
-            let raised = a3(a3(sh[0], up, 0.6), f, 0.15 + w);
+            // one hand up above the head, swung side to side: goodbye
+            let raised = a3(a3(sh[0], up, 0.58), f, 0.02 + self.swing.sin() * 0.26);
             hand[0] = mix3(hand[0], raised, wave);
         }
         let elbow = [0, 1].map(|k| a3(mix3(sh[k], hand[k], 0.5), up, -0.07));

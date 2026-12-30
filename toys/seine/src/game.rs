@@ -307,6 +307,16 @@ impl Game {
         ((self.f.clamp(0.0, 1.0) * (f32::from(BASINS) + 1.0)).floor() as u8).min(BASINS)
     }
 
+    /// The basins filled now: none while the net is out, then one by one as the catch is carried up, to
+    /// the net's count. Read from the shared haul alone, so every phone fills the same basin in the same
+    /// frame, and all go back to empty together when the next net goes out.
+    pub fn filled(&self) -> u8 {
+        match self.ph {
+            Phase::Catch => (((self.c - 0.6) / 0.32).floor().max(0.0) as u8).min(self.last),
+            _ => 0,
+        }
+    }
+
     /// Whether every number is one a game can have (a friend's game is read through this).
     pub fn checked(self) -> Option<Game> {
         let unit = |v: &f32| v.is_finite() && (0.0..=1.0).contains(v);

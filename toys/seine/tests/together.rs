@@ -274,3 +274,75 @@ fn a_friend_who_leaves_is_seen_going_on_both_phones() {
         );
     }
 }
+
+/// The moments one phone showed something change: (what, when).
+type Seen = Vec<((u32, &'static str, u8), f64)>;
+
+fn note(seen: &mut Seen, key: (u32, &'static str, u8), t: f64) {
+    if !seen.iter().any(|(k, _)| *k == key) {
+        seen.push((key, t));
+    }
+}
+
+#[test]
+fn both_stay_on_the_ropes_and_cheer_and_fill_the_same_basins_through_the_catch() {
+    for (fa, fb, ta, tb) in RATES {
+        let mut relay = Relay::new(0.12);
+        let mut p = room(fa, fb, ta, tb, &mut relay);
+        p[0].pulls = Some(0.0);
+        p[1].pulls = Some(0.03);
+        let why = format!("{fa}/{fb} fps, clocks {ta}/{tb}");
+        let mut seen: [Seen; 2] = [vec![], vec![]];
+        let mut catches = 0;
+        let mut was = Phase::Haul;
+        // (the friend has run in and taken the rope by now)
+        run(&mut relay, &mut p, 3.0, 4.0, |_, _| {});
+        run(&mut relay, &mut p, 4.0, 150.0, |t, p| {
+            for (i, ph) in p.iter().enumerate() {
+                let g = &ph.play.game;
+                let n = ph.now(t);
+                // nobody left: both haulers hold their places on both phones the whole time
+                for s in 0..2 {
+                    assert_eq!(
+                        crew::presence(g, s, n),
+                        Presence::Coming(1.0),
+                        "seat {s} on phone {i} at {t:.2} s ({why}): {:?} {:?}",
+                        g.ph,
+                        g.w
+                    );
+                }
+                if crew::cheer(g) > 0.5 {
+                    note(&mut seen[i], (g.n, "cheer", 0), t);
+                }
+                for k in 0..g.filled() {
+                    note(&mut seen[i], (g.n, "basin", k), t);
+                }
+                if g.ph == Phase::Set {
+                    note(&mut seen[i], (g.n, "empty", 0), t);
+                }
+            }
+            let ph = p[0].play.game.ph;
+            if ph == Phase::Catch && was != Phase::Catch {
+                catches += 1;
+            }
+            was = ph;
+        });
+        assert!(catches >= 2, "{why}: {catches} catches");
+        assert_eq!(seen[0].len(), seen[1].len(), "{why}: {seen:?}");
+        for (key, a) in &seen[0] {
+            let b = seen[1]
+                .iter()
+                .find(|(k, _)| k == key)
+                .unwrap_or_else(|| panic!("{key:?} on the keeper's phone only ({why})"))
+                .1;
+            assert!(
+                (a - b).abs() < 0.1,
+                "{key:?} at {a:.3} s and {b:.3} s ({why})"
+            );
+        }
+        assert!(
+            seen[0].iter().filter(|(k, _)| k.1 == "basin").count() >= 16,
+            "{why}: {seen:?}"
+        );
+    }
+}

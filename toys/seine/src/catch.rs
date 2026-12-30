@@ -3,45 +3,48 @@
 
 use crate::brush::Brush;
 use crate::figures::SEAT;
-use crate::game::{self, hash, Phase, Pull};
+use crate::game::{self, hash, Pull};
 use crate::scene::{with_a, Frame, SILVER};
 
 impl Frame<'_> {
     /// The twelve basins at the front: empty while the net is out, filled one by one as the catch comes in.
     pub(crate) fn basins(&self, b: &mut Brush) {
         let l = &self.lay;
-        let filled = match self.g.ph {
-            Phase::Catch => {
-                let k = ((self.g.c - 0.6) / 0.32).floor().max(0.0) as u8;
-                k.min(self.g.last)
-            }
-            _ => 0,
-        };
+        let filled = self.g.filled();
         for k in 0..usize::from(game::BASINS) {
             let (x, z) = l.basin(k);
             let m = l.m(z);
             let c = l.at(x, z);
-            let r = 0.26 * m;
-            // a round metal basin seen from up the beach: its shadow, its side, its rim, its inside
+            let r = 0.3 * m;
+            let ink = (0.014 * m).max(0.6);
+            // a round aluminium headpan seen from up the beach: its shadow, the outside of its near wall
+            // below the rim, the rolled rim drawn round in the line, and inside it the bowl's depth, the
+            // far wall in shade and the floor catching the sky
             b.dab(
-                [c[0] - r * 0.6, c[1] + r * 0.35],
-                [c[0] + r * 0.9, c[1] + r * 0.4],
+                [c[0] - r * 0.6, c[1] + r * 0.4],
+                [c[0] + r * 0.95, c[1] + r * 0.45],
                 r * 0.45,
                 [0.30, 0.16, 0.08, 0.35],
             );
             b.form(
-                [c[0] - r * 0.42, c[1] + r * 0.12],
-                [c[0] + r * 0.42, c[1] + r * 0.12],
-                [r * 0.5, r * 0.45],
-                [0.48, 0.48, 0.50, 1.0],
-                (0.012 * m).max(0.5),
+                [c[0] - r * 0.4, c[1] + r * 0.16],
+                [c[0] + r * 0.4, c[1] + r * 0.16],
+                [r * 0.46, r * 0.4],
+                [0.58, 0.60, 0.62, 1.0],
+                ink,
             );
             b.form(
-                [c[0] - r * 0.45, c[1] - r * 0.12],
-                [c[0] + r * 0.45, c[1] - r * 0.12],
+                [c[0] - r * 0.47, c[1] - r * 0.1],
+                [c[0] + r * 0.47, c[1] - r * 0.1],
                 [r * 0.5, r * 0.5],
-                [0.86, 0.86, 0.84, 1.0],
-                (0.012 * m).max(0.5),
+                [0.92, 0.92, 0.90, 1.0],
+                ink,
+            );
+            b.fill(
+                [c[0] - r * 0.4, c[1] - r * 0.12],
+                [c[0] + r * 0.4, c[1] - r * 0.12],
+                [r * 0.38, r * 0.38],
+                [0.36, 0.38, 0.42, 1.0],
             );
             if (k as u8) < filled {
                 // heaped with fish, silver, a few catching the sun as they flip
@@ -63,11 +66,12 @@ impl Frame<'_> {
                     crate::scene::fish(b, q, r * 0.7, u, dir, flip, (0.008 * m).max(0.4));
                 }
             } else {
-                b.dab(
-                    [c[0] - r * 0.32, c[1] - r * 0.08],
-                    [c[0] + r * 0.32, c[1] - r * 0.08],
-                    r * 0.36,
-                    [0.45, 0.46, 0.50, 1.0],
+                // the empty floor, lit, below the far wall's shade
+                b.fill(
+                    [c[0] - r * 0.3, c[1] - r * 0.02],
+                    [c[0] + r * 0.3, c[1] - r * 0.02],
+                    [r * 0.27, r * 0.24],
+                    [0.70, 0.74, 0.78, 1.0],
                 );
             }
             b.dab(
