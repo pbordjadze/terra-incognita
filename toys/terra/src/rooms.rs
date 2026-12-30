@@ -269,10 +269,15 @@ impl crate::Terra {
         }
         let start = toy_kit::work_clock();
         let mut ready = false;
+        // (another slice only if one as long as the longest yet still fits: a toy's slices of 3 to 4 ms
+        // otherwise ran the frame to 13 ms, past Terra's own frame line, while a card rose)
+        let (mut last, mut longest) = (start, 0.0_f64);
         while !ready {
             ready = r.warm();
-            if let (Some(a), Some(b)) = (start, toy_kit::work_clock()) {
-                if b - a >= WARM_BUDGET {
+            if let (Some(a), Some(l), Some(b)) = (start, last, toy_kit::work_clock()) {
+                longest = longest.max(b - l);
+                last = Some(b);
+                if b - a + longest >= WARM_BUDGET {
                     break;
                 }
             }
