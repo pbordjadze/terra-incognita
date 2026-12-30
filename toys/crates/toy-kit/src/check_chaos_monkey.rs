@@ -6,6 +6,24 @@ use std::collections::HashSet;
 /// splitmix64: small, seeded, the same everywhere.
 pub(super) struct Rng(pub(super) u64);
 
+/// The named place a draw of `which` lands on: the one whose name, mixed with the draw, scores highest
+/// (rendezvous hashing). A place joining or leaving the list moves only the draws it wins or held, so
+/// adding a toy to Terra's Earth leaves almost every seed opening the toys it opened before (picking by
+/// index into the list shifted every draw after the new one).
+pub(super) fn pick_named(named: &[(String, [f64; 2])], which: u64) -> &(String, [f64; 2]) {
+    let score = |name: &str| {
+        let mut h: u64 = 0xCBF2_9CE4_8422_2325; // FNV-1a, then splitmix's finish with the draw
+        for b in name.bytes() {
+            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+        Rng(h ^ which).next()
+    };
+    named
+        .iter()
+        .max_by_key(|(n, _)| score(n))
+        .expect("pick_named takes a list with a place in it")
+}
+
 impl Rng {
     pub(super) fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -132,7 +150,7 @@ impl<T: Toy> Monkey<T> {
         let (pick, which, u, v) = (self.rng.f(), self.rng.next(), self.rng.f(), self.rng.f());
         let named = self.host.anchors();
         if !named.is_empty() && pick < 0.5 {
-            let (n, p) = named[(which % named.len() as u64) as usize].clone();
+            let (n, p) = pick_named(&named, which).clone();
             return (p, n);
         }
         let [w, h] = self.points();
@@ -719,6 +737,32 @@ fn walk(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_new_place_moves_few_draws() {
+        let at = |n: usize| {
+            (0..n)
+                .map(|i| (format!("toy{i}"), [0.0, 0.0]))
+                .collect::<Vec<_>>()
+        };
+        let (before, mut after) = (at(60), at(60));
+        after.insert(17, ("newcomer".into(), [0.0, 0.0]));
+        let mut rng = Rng(7);
+        let moved = (0..10_000)
+            .filter(|_| {
+                let w = rng.next();
+                pick_named(&before, w).0 != pick_named(&after, w).0
+            })
+            .count();
+        // about 1 in 61 draws goes to the newcomer; none moves between the others
+        assert!(moved < 400, "{moved} of 10000 draws moved");
+        let mut rng = Rng(7);
+        for _ in 0..10_000 {
+            let w = rng.next();
+            let (b, a) = (&pick_named(&before, w).0, &pick_named(&after, w).0);
+            assert!(a == b || a == "newcomer", "{b} became {a}");
+        }
+    }
+
     use super::*;
 
     #[test]
