@@ -25,8 +25,10 @@ use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::layer::Layer;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 
-/// Where it is: the boat's stop abreast of the Echowand (lon, lat).
-pub const PLACE: (f64, f64) = (lake::BOAT.1, lake::BOAT.0);
+/// Where it is: the boat's stop abreast of the Echowand (lon, lat), `lake::BOAT` turned round, written as two
+/// numbers because Terra's tools read a toy's place from this line (coverage_check.py, ci_plan.py, register.py);
+/// a test holds it to lake.rs.
+pub const PLACE: (f64, f64) = (12.990564, 47.575712);
 
 /// Exposures a second (each shown for two frames of 24).
 const EXPOSURES: f64 = 12.0;
@@ -396,3 +398,11 @@ impl Toy for Echowand {
 }
 
 toy_kit::ios_shell!(Echowand);
+
+#[cfg(test)]
+mod place {
+    #[test]
+    fn the_place_is_the_boats_stop() {
+        assert_eq!(super::PLACE, (super::lake::BOAT.1, super::lake::BOAT.0));
+    }
+}
