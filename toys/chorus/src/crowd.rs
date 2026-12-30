@@ -24,6 +24,8 @@ struct Stranger {
     next_call: f64,
     next_still: f64,
     moved: bool,
+    /// its last sequence number
+    q: u32,
 }
 
 pub struct Crowd {
@@ -61,6 +63,7 @@ impl Crowd {
                     next_call: 2.0 + next() * 12.0,
                     next_still: 0.0,
                     moved: i % 7 != 3,
+                    q: 0,
                 }
             })
             .collect();
@@ -97,19 +100,23 @@ impl Crowd {
                 s.next_still = t;
             }
             if t >= s.next_still {
+                s.q += 1;
                 let m = Msg::Bird {
                     x: (s.lon * 100.0).round() as i32,
                     y: (s.lat * 100.0).round() as i32,
                     s: crate::birds::kind_at(s.lon, s.lat) as u8,
+                    q: s.q,
                 };
                 out.push((s.seat, encode(&m)));
                 s.next_still = t + 5.0;
             }
             if t >= s.next_call {
+                s.q += 1;
                 out.push((
                     s.seat,
                     encode(&Msg::Call {
                         n: (rolls[2 * i] * 1e9) as u32,
+                        q: s.q,
                     }),
                 ));
                 s.next_call = t + 6.0 + rolls[2 * i + 1] * 14.0;
@@ -117,7 +124,10 @@ impl Crowd {
         }
         // one stranger who sends nothing a toy should take
         if rolls.first().is_some_and(|r| *r < 0.05) {
-            out.push((1, "{\"k\":\"b\",\"x\":1e400,\"y\":0,\"s\":99}".to_string()));
+            out.push((
+                1,
+                "{\"k\":\"b\",\"x\":1e400,\"y\":0,\"s\":99,\"q\":1}".to_string(),
+            ));
         }
         self.inbox.extend(out);
     }

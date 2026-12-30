@@ -63,15 +63,19 @@ const JUNK: &[&str] = &[
     "",
     "{",
     "null",
-    "{\"k\":\"b\",\"x\":1e400,\"y\":0,\"s\":0}",
-    "{\"k\":\"b\",\"x\":99999,\"y\":0,\"s\":0}",
-    "{\"k\":\"b\",\"x\":0,\"y\":0,\"s\":200}",
-    "{\"k\":\"b\",\"x\":0,\"y\":0}",
+    "{\"k\":\"b\",\"x\":1e400,\"y\":0,\"s\":0,\"q\":1}",
+    "{\"k\":\"b\",\"x\":99999,\"y\":0,\"s\":0,\"q\":1}",
+    "{\"k\":\"b\",\"x\":-2147483648,\"y\":0,\"s\":0,\"q\":1}",
+    "{\"k\":\"b\",\"x\":0,\"y\":-2147483648,\"s\":0,\"q\":1}",
+    "{\"k\":\"b\",\"x\":0,\"y\":0,\"s\":200,\"q\":1}",
+    "{\"k\":\"b\",\"x\":0,\"y\":0,\"q\":1}",
+    "{\"k\":\"b\",\"x\":0,\"y\":0,\"s\":0}",
     "{\"k\":\"z\"}",
-    "{\"k\":\"w\",\"u\":-9999999999999999,\"r\":1}",
-    "{\"k\":\"w\",\"u\":1,\"r\":7}",
-    "{\"k\":\"c\",\"n\":-1}",
-    "{\"k\":\"b\",\"x\":0,\"y\":0,\"s\":0,\"name\":\"hello\"}",
+    "{\"k\":\"w\",\"u\":-9999999999999999,\"r\":1,\"q\":1}",
+    "{\"k\":\"w\",\"u\":1,\"r\":7,\"q\":1}",
+    "{\"k\":\"c\",\"n\":-1,\"q\":1}",
+    "{\"k\":\"c\",\"n\":1,\"q\":-1}",
+    "{\"k\":\"b\",\"x\":0,\"y\":0,\"s\":0,\"q\":1,\"name\":\"hello\"}",
     "[1,2,3]",
 ];
 
@@ -253,13 +257,68 @@ fn junk_is_dropped_and_good_messages_kept() {
         x: -94,
         y: 5110,
         s: 0,
+        q: 1,
     };
     assert_eq!(decode(&encode(&m)), Some(m));
     let w = Msg::World {
         u: 851_644_800_000,
         r: 1,
+        q: 2,
     };
     assert_eq!(decode(&encode(&w)), Some(w));
+}
+
+#[test]
+fn a_replay_is_refused_and_a_seat_given_again_counts_afresh() {
+    let hub = Rc::new(RefCell::new(Hub::default()));
+    let mut people = BTreeMap::new();
+    join(&hub, &mut people, 1, 0.0);
+    hub.borrow_mut().here.push(7);
+    let say = |hub: &Rc<RefCell<Hub>>, m: &Msg| {
+        let mut h = hub.borrow_mut();
+        h.boxes.entry(1).or_default().push((7, encode(m)));
+    };
+    let call = |q| Msg::Call { n: 9, q };
+    let bird = Msg::Bird {
+        x: 100,
+        y: 200,
+        s: 0,
+        q: 5,
+    };
+    let p = people.get_mut(&1).unwrap();
+    say(&hub, &bird);
+    p.world.step(1.0, 0.0, true);
+    say(&hub, &call(6));
+    assert_eq!(p.world.step(2.0, 0.0, true).calls, vec![(7, 9)]);
+    // the same call again, and an older one: neither is heard
+    say(&hub, &call(6));
+    say(&hub, &call(3));
+    assert!(p.world.step(3.0, 0.0, true).calls.is_empty());
+    // the bird replayed from where it was after it moved: it stays where it went
+    let moved = Msg::Bird {
+        x: 300,
+        y: 200,
+        s: 0,
+        q: 7,
+    };
+    say(&hub, &moved);
+    say(&hub, &bird);
+    p.world.step(4.0, 0.0, true);
+    assert_eq!(p.world.peers[0].lon, 3.0);
+    // seat 7 leaves and the relay gives it to someone new, who counts from 1
+    hub.borrow_mut().here.retain(|s| *s != 7);
+    p.world.step(5.0, 0.0, true);
+    hub.borrow_mut().here.push(7);
+    let anew = Msg::Bird {
+        x: 100,
+        y: 200,
+        s: 0,
+        q: 1,
+    };
+    say(&hub, &anew);
+    p.world.step(6.0, 0.0, true);
+    say(&hub, &call(2));
+    assert_eq!(p.world.step(7.0, 0.0, true).calls, vec![(7, 9)]);
 }
 
 #[test]

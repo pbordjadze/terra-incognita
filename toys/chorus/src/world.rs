@@ -6,16 +6,18 @@
 //! the same place. Nothing is kept: when the last person leaves the world ends, and the next one opens on the
 //! wild birds alone, which were always there.
 //!
-//! Messages (JSON, short names; `k` the kind):
-//! - `{"k":"b","x":-94,"y":5110,"s":0}`: my bird sits at lon x/100, lat y/100 and sings song kind s.
-//! - `{"k":"c","n":123}`: my bird sings now (n seeds the phrase, so everyone hears the same one).
-//! - `{"k":"w","u":846720000000,"r":1}`: the keeper's clock, milliseconds since J2000; r 1 hurried, 0 real.
+//! Messages (JSON, short names; `k` the kind, `q` the sender's sequence number, which only rises: a message
+//! from a seat no newer than the last taken from it is a replay, and dropped):
+//! - `{"k":"b","x":-94,"y":5110,"s":0,"q":4}`: my bird sits at lon x/100, lat y/100 and sings song kind s.
+//! - `{"k":"c","n":123,"q":5}`: my bird sings now (n seeds the phrase, so everyone hears the same one).
+//! - `{"k":"w","u":846720000000,"r":1,"q":6}`: the keeper's clock, milliseconds since J2000; r 1 hurried, 0 real.
 //!
 //! Rates: a person's own messages are paced by a bucket of 2 that refills at 0.3 a second (bursts of 2, at
-//! most 0.3 a second on average: the bird every 5 s is 0.2); the keeper's clock once a second, 40 bytes.
-//! Everything received is checked (length, kind, finite and in range); anything else is dropped. At most
-//! [`PEERS`] others are kept and [`MOST`] drawn; a seat's calls are heard at most every 0.6 s and all calls
-//! at most [`CALLS_A_SECOND`] a second, so a hundred people tapping at once stays a chorus.
+//! most 0.3 a second on average: the bird every 5 s is 0.2); the keeper's clock once a second, under 50 bytes.
+//! Everything received is checked (length, kind, finite and in range, and newer than the last from its seat);
+//! anything else is dropped. At most [`PEERS`] others are kept and [`MOST`] drawn; a seat's calls are heard at
+//! most every 0.6 s and all calls at most [`CALLS_A_SECOND`] a second, so a hundred people tapping at once
+//! stays a chorus.
 
 use crate::songs::KINDS;
 use serde::{Deserialize, Serialize};
@@ -91,16 +93,27 @@ pub const STILL_HERE: f64 = 5.0;
 pub const UNHEARD: f64 = 16.0;
 /// Seconds a bird that left takes to fall quiet.
 pub const FADE: f64 = 2.0;
+/// The most seats whose last sequence number is remembered (more than the relay's world holds).
+const SEEN: usize = 256;
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]
 #[serde(tag = "k", deny_unknown_fields)]
 pub enum Msg {
     #[serde(rename = "b")]
-    Bird { x: i32, y: i32, s: u8 },
+    Bird { x: i32, y: i32, s: u8, q: u32 },
     #[serde(rename = "c")]
-    Call { n: u32 },
+    Call { n: u32, q: u32 },
     #[serde(rename = "w")]
-    World { u: i64, r: u8 },
+    World { u: i64, r: u8, q: u32 },
+}
+
+impl Msg {
+    /// The sender's sequence number.
+    pub fn seq(&self) -> u32 {
+        match *self {
+            Msg::Bird { q, .. } | Msg::Call { q, .. } | Msg::World { q, .. } => q,
+        }
+    }
 }
 
 pub fn encode(m: &Msg) -> String {
@@ -114,10 +127,13 @@ pub fn decode(text: &str) -> Option<Msg> {
     }
     let m: Msg = serde_json::from_str(text).ok()?;
     let ok = match &m {
-        Msg::Bird { x, y, s } => x.abs() <= 18_000 && y.abs() <= 9_000 && *s < KINDS,
+        // (ranges, not abs: i32::MIN has none)
+        Msg::Bird { x, y, s, .. } => {
+            (-18_000..=18_000).contains(x) && (-9_000..=9_000).contains(y) && *s < KINDS
+        }
         Msg::Call { .. } => true,
         // 1990 to 2100 is plenty
-        Msg::World { u, r } => (-3.2e11..3.2e12).contains(&(*u as f64)) && *r <= 1,
+        Msg::World { u, r, .. } => (-3.2e11..3.2e12).contains(&(*u as f64)) && *r <= 1,
     };
     ok.then_some(m)
 }
@@ -202,6 +218,9 @@ pub struct World {
     pace: Pacer,
     sent_world: f64,
     seen: Vec<u32>,
+    /// my last sequence number, and each seat's last taken (pruned to those here)
+    seq: u32,
+    seqs: Vec<(u32, u32)>,
     calls_t: f64,
     calls_n: usize,
     queued_call: Option<u32>,
@@ -219,6 +238,8 @@ impl World {
             pace: Pacer::new(2.0, 0.3),
             sent_world: f64::NEG_INFINITY,
             seen: Vec::new(),
+            seq: 0,
+            seqs: Vec::new(),
             calls_t: f64::NEG_INFINITY,
             calls_n: 0,
             queued_call: None,
@@ -264,16 +285,41 @@ impl World {
                 continue;
             }
             let Some(m) = decode(&text) else { continue };
+            if !self.fresh(from, m.seq()) {
+                continue;
+            }
             match m {
-                Msg::Bird { x, y, s } => self.bird(from, x, y, s, t),
-                Msg::Call { n } => self.heard_call(from, n, t, news),
-                Msg::World { u, r } => {
+                Msg::Bird { x, y, s, .. } => self.bird(from, x, y, s, t),
+                Msg::Call { n, .. } => self.heard_call(from, n, t, news),
+                Msg::World { u, r, .. } => {
                     if Some(from) == keeper && !self.net.keeper() {
                         news.clock = Some((u as f64 / 86_400_000.0, r == 1));
                     }
                 }
             }
         }
+    }
+
+    /// Whether `q` is newer than the last taken from `from` (and remembers it): a replay is not.
+    fn fresh(&mut self, from: u32, q: u32) -> bool {
+        let full = self.seqs.len() >= SEEN;
+        match self.seqs.iter_mut().find(|(s, _)| *s == from) {
+            Some((_, last)) if q <= *last => false,
+            Some((_, last)) => {
+                *last = q;
+                true
+            }
+            None if full => false,
+            None => {
+                self.seqs.push((from, q));
+                true
+            }
+        }
+    }
+
+    fn next_seq(&mut self) -> u32 {
+        self.seq = self.seq.wrapping_add(1);
+        self.seq
     }
 
     fn bird(&mut self, from: u32, x: i32, y: i32, s: u8, t: f64) {
@@ -328,6 +374,8 @@ impl World {
         }
         self.peers
             .retain(|p| p.gone.is_none_or(|g| t - g < FADE) && t >= p.born - 1.0);
+        // a seat that left forgets its numbers: the relay may give it to someone new, who counts from 1
+        self.seqs.retain(|(s, _)| here.contains(s));
     }
 
     fn send(&mut self, t: f64, days: f64, hurried: bool, here: &[u32]) {
@@ -345,7 +393,8 @@ impl World {
                 || t - self.sent_bird >= STILL_HERE
                 || self.resend_at.is_some_and(|r| t >= r);
             if due && !alone && self.pace.take(t) {
-                self.net.send(encode(&Msg::Bird { x, y, s }));
+                let q = self.next_seq();
+                self.net.send(encode(&Msg::Bird { x, y, s, q }));
                 (self.dirty, self.sent_bird, self.resend_at) = (false, t, None);
             }
         }
@@ -353,15 +402,18 @@ impl World {
             if alone {
                 self.queued_call = None;
             } else if self.mine.is_some() && !self.dirty && self.pace.take(t) {
-                self.net.send(encode(&Msg::Call { n }));
+                let q = self.next_seq();
+                self.net.send(encode(&Msg::Call { n, q }));
                 self.queued_call = None;
             }
         }
         if self.net.keeper() && !alone && t - self.sent_world >= 1.0 {
             let u = (days * 86_400_000.0).round() as i64;
+            let q = self.next_seq();
             self.net.send(encode(&Msg::World {
                 u,
                 r: hurried as u8,
+                q,
             }));
             self.sent_world = t;
         }

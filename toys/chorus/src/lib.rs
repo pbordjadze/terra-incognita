@@ -34,7 +34,7 @@ use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use world::{Clock, World};
 
 /// Selborne, Hampshire (lon, lat): Gilbert White's village, where its light is on Terra's globe.
-pub const SELBORNE: (f64, f64) = (-0.943, 51.098);
+pub const PLACE: (f64, f64) = (-0.943, 51.098);
 
 /// The rules the sheet can switch off.
 pub const RULES: [&str; 3] = [
@@ -127,7 +127,7 @@ fn day_of_year(days: f64) -> f64 {
 /// The moment today when the sun is three degrees under Selborne's horizon and rising: the chorus there.
 fn opening(now: f64) -> f64 {
     let midnight = (now + 0.5).floor() - 0.5;
-    let p = sky::unit(SELBORNE.0, SELBORNE.1);
+    let p = sky::unit(PLACE.0, PLACE.1);
     let alt = |d: f64| {
         let (lon, lat) = sky::subsolar(d);
         sky::altitude(p, sky::unit(lon, lat))
@@ -421,7 +421,12 @@ impl Toy for Chorus {
         let days = opening(now);
         let doy = day_of_year(days);
         let month = ((doy / 30.44) as u32).min(11);
-        let film = Film::new(&ctx.gpu, month, [ctx.width, ctx.height]);
+        let film = Film::new(
+            &ctx.gpu,
+            ctx.assets.as_ref(),
+            month,
+            [ctx.width, ctx.height],
+        );
         let size = ctx.points();
         let mut toy = Chorus {
             film,
@@ -465,7 +470,7 @@ impl Toy for Chorus {
     }
 
     fn warm(&mut self, ctx: &mut Ctx) -> bool {
-        match self.film.warm(&ctx.gpu, ctx.assets.as_ref()) {
+        match self.film.warm(&ctx.gpu) {
             Ok(done) => done,
             Err(e) => {
                 // a missing picture leaves the Earth black rather than the toy stuck warming
@@ -545,14 +550,17 @@ impl Toy for Chorus {
     }
 
     /// A stranger's bird on land in view where the wild ones sing (its seat picks where), placed every few seconds,
-    /// singing now and then; as keeper, the clock as this Earth has it.
+    /// singing now and then; as keeper, the clock as this Earth has it. Sequence numbers from the clock, so
+    /// each stranger's only rise.
     fn stranger(&self, seat: u8, keeper: bool, roll: u64) -> Option<String> {
         use world::{encode, Msg};
+        let q = (self.t.max(0.0) * 100.0) as u32 + 1;
         if keeper {
             let u = (self.clock.days * 86_400_000.0).round() as i64;
             return Some(encode(&Msg::World {
                 u,
                 r: self.clock.hurried as u8,
+                q,
             }));
         }
         let (lon, lat) = self.stranger_site(seat as u32)?;
@@ -561,9 +569,11 @@ impl Toy for Chorus {
                 x: (lon * 100.0).round() as i32,
                 y: (lat * 100.0).round() as i32,
                 s: birds::kind_at(lon, lat) as u8,
+                q,
             },
             4 => Msg::Call {
                 n: (roll >> 16) as u32,
+                q,
             },
             _ => return None,
         };
@@ -683,7 +693,7 @@ impl Toy for Chorus {
             ("globe".to_string(), c),
             ("space".to_string(), [c[0], c[1] + r * 1.2]),
         ];
-        if let Some(s) = self.at(SELBORNE.0, SELBORNE.1) {
+        if let Some(s) = self.at(PLACE.0, PLACE.1) {
             a.push(("selborne".to_string(), s));
         }
         // land in the dawn near the middle, and land in the day farther east

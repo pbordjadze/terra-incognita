@@ -61,7 +61,10 @@ pub struct Film {
     size: [u32; 2],
     pub painter: Painter,
     last: Option<i64>,
-    month: u32,
+    /// The month's picture and the lights as read in `new` (every data file is read there, before
+    /// the first frame), decoded in [`Film::warm`]'s slices.
+    day_file: Vec<u8>,
+    lights_file: Vec<u8>,
     day: Option<Pixels>,
     lights: Option<Pixels>,
 }
@@ -179,10 +182,19 @@ fn buffer(gpu: &Gpu, label: &str, size: usize) -> wgpu::Buffer {
     })
 }
 
-/// The Earth's picture for a month (one of the four the toy carries), decoded.
-fn day(assets: &dyn Assets, month: u32) -> anyhow::Result<Pixels> {
+/// The Earth's picture's file for a month (one of the four the toy carries).
+fn day_name(month: u32) -> String {
     let m = [1, 4, 7, 10][(((month + 1) % 12) / 3) as usize % 4];
-    decode(&assets.read(&format!("chorus-earth-{m:02}.jpg"))?, 4)
+    format!("chorus-earth-{m:02}.jpg")
+}
+
+/// A data file's bytes, or none (logged): a missing picture fails its decode in `warm`, which leaves
+/// the Earth black rather than the toy unopened.
+fn read(assets: &dyn Assets, name: &str) -> Vec<u8> {
+    assets.read(name).unwrap_or_else(|e| {
+        toy_kit::log(&format!("chorus: {name}: {e}"));
+        Vec::new()
+    })
 }
 
 /// The picture with the cities' lights in its alpha, on the GPU.
@@ -196,8 +208,9 @@ fn earth(gpu: &Gpu, mut day: Pixels, lights: &Pixels) -> Texture {
 }
 
 impl Film {
-    /// The film's targets now; its picture of the Earth and its pipelines in [`Film::warm`]'s slices.
-    pub fn new(gpu: &Gpu, month: u32, size: [u32; 2]) -> Film {
+    /// The film's targets and its data files now; its picture of the Earth decoded and its pipelines
+    /// made in [`Film::warm`]'s slices.
+    pub fn new(gpu: &Gpu, assets: &dyn Assets, month: u32, size: [u32; 2]) -> Film {
         let sampler = gpu.device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("chorus"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -246,7 +259,8 @@ impl Film {
             size,
             painter: Painter::with_format(gpu, RECORD),
             last: None,
-            month,
+            day_file: read(assets, &day_name(month)),
+            lights_file: read(assets, "chorus-lights.png"),
             day: None,
             lights: None,
         }
@@ -254,12 +268,12 @@ impl Film {
 
     /// One slice of the setup left from `new` (the picture decoded, then uploaded, then each pipeline);
     /// true once all is done.
-    pub fn warm(&mut self, gpu: &Gpu, assets: &dyn Assets) -> anyhow::Result<bool> {
+    pub fn warm(&mut self, gpu: &Gpu) -> anyhow::Result<bool> {
         if self.scene_bind.is_none() {
             if self.day.is_none() {
-                self.day = Some(day(assets, self.month)?);
+                self.day = Some(decode(&std::mem::take(&mut self.day_file), 4)?);
             } else if self.lights.is_none() {
-                self.lights = Some(decode(&assets.read("chorus-lights.png")?, 1)?);
+                self.lights = Some(decode(&std::mem::take(&mut self.lights_file), 1)?);
             } else if let (Some(d), Some(l)) = (self.day.take(), self.lights.take()) {
                 let earth = earth(gpu, d, &l);
                 self.scene_bind = Some(self.scene_bind(gpu, &earth));
