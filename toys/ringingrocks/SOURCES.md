@@ -80,6 +80,20 @@ camera's place (the Kinetograph never went to Bucks County), the shiver of a str
 too small to see; the picture shows which rock sings), the pale bruises a steel hammer leaves on ringers.
 The shutter's flash is not reproduced (it would flicker the screen).
 
+**The stone, as the film saw it** (`skin.rs`, round 2). Each boulder's skin is a height field over its
+rounded block, lit, never painted: a rough surface at every scale with its relief falling as the scale to
+the 0.8 (the exponent is chosen, in the range measured for weathered rock fractures, not taken from a
+source fetched here), hackly creases, weathering pits most on the tops, spall scars, and cracks as
+wandering grooves; the sun's way along the face is walked so a pit's lip or a ledge shades what lies
+under it; the light on it is diffuse as a rough surface's (M. Oren and S. K. Nayar, "Generalization of
+Lambert's Reflectance Model", SIGGRAPH 1994; the slope spread 0.4 rad is chosen). Its tones are the blue
+each material gives back, from what is known of them rather than measured: the iron-stained rind dark, a
+fresh spall's grey paler, the yellow-green and brown foliose lichens dark, the grey crust lichens a
+little pale, moss near black. Which lichens grow at the park was not looked up this round; the kinds
+named in the code are common on Pennsylvania boulders but unverified here. Halation and grain in
+`film.wgsl` are worked from the film's own sizes (a nitrate base about 0.13 mm thick, a 3/4 in frame,
+silver clumps of 12 to 20 microns): the base thickness and clump size are typical figures, not sourced.
+
 ## The sound
 
 **The rocks.** A boulder is modelled as a free elastic body (`sound.rs`): its eight lowest Lamb modes at

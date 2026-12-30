@@ -44,3 +44,36 @@ chisel" meant nothing cold; the film showed no player's touch, so latency and fe
 (the switches sit above it in the app), which the critic saw out of context. Gates: chaos (frames 0.02
 ms typical, slowest 9.7 ms), flashes (0 on every plan), listen, playtest (17 ms in sight and sound, the
 first frame it can) and every plan pass.
+
+## Round 2 (Dec 30; a fresh critic, from the film and stills)
+
+**Verdict: not yet.** The horn reads as a horn, the man is up the field, the first ring comes at 0.8 s and
+the taps ring in the touch's frame; but the stone still read as CG with marks drawn on: cream polka-dot
+lichen and ruled cracks on smooth meshes. Also: the reader's sleeve read as a black hole bigger than the
+hammer; a soft white glow swallowed the hammer's head at impact; a dead blow looked like a ringer's;
+the strikes were all treble (150 Hz far under 2.5 kHz).
+
+**Fixed.**
+- The stone (weakest, the second time): rebuilt from a physical model rather than marks. Each rock's
+  skin is a height field (roughness at every scale, fracture creases, weathering pits, spall scars,
+  cracks as grooves), each mark cut off below the cast's pixel there; lit by the one hard sun through its
+  slope, the relief shading itself (the sun's way along the face walked), the hollows seeing less sky,
+  diffuse as rough stone (Oren-Nayar); its tones the blue each material gives back, so the rust and the
+  foliose lichen print dark, in lobed patches that fill the pits, not spots. The film gained halation
+  round the bright places and grain at the emulsion's own size on a 19 mm frame. The cast costs about
+  1.5x what it did (SHADE raised so a slice stays a few ms; chaos's longest warming slice 3.3 ms).
+- The sleeve: a forearm in a coat's grey reaching in from below the lens to the hand on the handle.
+- Impact: a ringer struck with steel throws chips and a few short sparks, no dust; a dead blow knocks
+  out a small grey puff and the hammer stops on it.
+- The thump on the supports louder and longer under a ringer, with its rocking a fifth above: 250 Hz
+  now about level with 2.5 kHz in the start film (150 Hz still low: the recording horn's 170 Hz
+  high-pass is the period's, kept).
+- The man's two tests had been failing since round 1 (only one boulder in his band held two notes):
+  his band starts a little left of the middle, and he climbs again.
+
+**Left, and why.** "The rules are above." stays (the app's convention). The silhouettes are still the
+blocks' smooth outlines (the relief tilts the light, not the edge). The "Free to ring" switch's wording
+was left: it follows the rules line that explains it in the app. Gates: chaos ok (frames 0.02 ms typical,
+slowest 2.5 ms), flashes 0 on every plan, listen ok, playtest 17 ms in sight and sound (the first frame
+it can), every plan plays; taps to onset in the start film's audio 1.5 to 2.5 ms. These ran on the shared
+target's build, not a separate one, to spare the CPU.
