@@ -173,7 +173,7 @@ impl Waterdrum {
                     vel,
                     finale,
                     dead,
-                } => sound::stroke(kind, vel, if dead { 0.05 } else { air }, finale, seat),
+                } => sound::stroke(kind, vel, if dead { 0.0 } else { air }, finale, seat),
                 Plan::Note { note, group, secs } => Msg::Note {
                     semis: note.semis,
                     vowel: note.vowel,

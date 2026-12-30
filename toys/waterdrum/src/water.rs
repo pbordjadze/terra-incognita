@@ -113,7 +113,8 @@ pub struct Water {
 pub struct Stroke {
     pub kind: Kind,
     pub vel: f32,
-    /// how much air the hand held: all of it on her pulse, some off it, almost none with the rule off
+    /// how much air the hand held: all of it on her pulse, some off it, almost none with the rule off,
+    /// none for a pulse let go (the dead stroke)
     pub air: f32,
     /// the piece's last stroke, thrown high by all of them
     pub big: bool,
@@ -255,6 +256,13 @@ impl Water {
         // each woman's hands are her own: a little higher or lower, a little brighter
         let own = 1.0 + 0.12 * (s.hand - 0.5);
         let w = wait;
+        if air < 0.01 {
+            // a pulse let go (no air at all): her hands come down late and flat, a dull short thud low in
+            // the water, well under a struck stroke, with no ring, no bubble and no spray
+            self.burst(w, 260.0 * own, 0.8, 0.5 * v, 0.014);
+            self.burst(w, 520.0 * own, 0.5, 0.18 * v, 0.006);
+            return;
+        }
         // the water itself thrown about: a wide band of noise under every stroke, so the pocket's note sits
         // inside a splash rather than ringing clean like a struck bar
         let body = match s.kind {
