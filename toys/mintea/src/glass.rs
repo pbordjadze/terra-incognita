@@ -6,12 +6,13 @@
 use crate::cut::{ellipse, hash, Ink, Look, Stand};
 use crate::pour::{radius, Glass, DEPTH, R_FOOT, R_TOP};
 
-/// The players' glasses: madder, cobalt, mint and saffron tints; the host's own is clear.
+/// The players' glasses: madder, cobalt, mint and violet tints (none the tea's amber, so a glass's colour
+/// is never read as tea in it); the host's own is clear.
 pub const TINTS: [[f32; 3]; 4] = [
     [0.78, 0.16, 0.2],
     [0.14, 0.3, 0.72],
     [0.1, 0.56, 0.36],
-    [0.93, 0.6, 0.1],
+    [0.5, 0.22, 0.62],
 ];
 pub const CLEAR: [f32; 3] = [0.86, 0.9, 0.86];
 /// The tea, amber, as the papers mix it; the foam's cream.
@@ -19,7 +20,7 @@ pub const TEA: [f32; 3] = [0.74, 0.38, 0.05];
 pub const FOAM: [f32; 3] = [1.0, 0.95, 0.83];
 /// The glass's wall and foot (cm), outside the inside's radii.
 const WALL: f32 = 0.28;
-const BASE: f32 = 1.1;
+pub const BASE: f32 = 1.1;
 
 /// Where a glass is: its mouth's middle (px), its turn (radians, anticlockwise as seen), its scale
 /// (px a cm).
@@ -94,6 +95,8 @@ pub struct Extra {
     pub seed: f32,
     /// the drawing's number, for what is redrawn each frame (the rising dots)
     pub drawing: i64,
+    /// a glass never poured, set out: clear glass, what is behind it showing through
+    pub dry: bool,
 }
 
 /// Lays one glass: back, tea, foam, rising air, gold front, the light on it.
@@ -101,6 +104,10 @@ pub fn lay(st: &mut Stand, g: &Glass, pose: Pose, x: &Extra) {
     let tint = tint(g.player);
     let s = x.seed;
     let out = pose.all(&outside());
+    if x.dry {
+        lay_dry(st, &out, tint, pose, s);
+        return;
+    }
     st.piece(
         &out,
         pose.at,
@@ -172,6 +179,74 @@ pub fn lay(st: &mut Stand, g: &Glass, pose: Pose, x: &Extra) {
         0.7,
     );
     // the rim, a line of light
+    let rim = [
+        [-R_TOP - WALL, 0.12],
+        [R_TOP + WALL, 0.12],
+        [R_TOP + WALL, -0.12],
+        [-R_TOP - WALL, -0.12],
+    ];
+    st.flat(
+        &pose.all(&rim),
+        pose.at,
+        -pose.turn,
+        Look::plain([0.98, 0.95, 0.85], s + 5.0),
+        0.8,
+    );
+}
+
+/// A glass never poured: only a thin wash of its tint over what is behind it, its gold, its rim and the
+/// light down its side, so it reads as clear and empty.
+fn lay_dry(st: &mut Stand, out: &[[f32; 2]], tint: [f32; 3], pose: Pose, s: f32) {
+    st.flat(out, pose.at, -pose.turn, Look::plain(tint, s), 0.22);
+    st.flat(
+        out,
+        pose.at,
+        -pose.turn,
+        Look::inked(tint, Ink::GlassGold, (DEPTH + BASE) * pose.k, 0.0, s + 3.0),
+        0.3,
+    );
+    // its walls, the edges of the glass seen through
+    for side in [-1.0f32, 1.0] {
+        let wall = [
+            [side * (R_TOP + WALL), 0.0],
+            [side * R_TOP, 0.0],
+            [side * R_FOOT, -DEPTH],
+            [side * (R_FOOT + WALL), -DEPTH],
+        ];
+        st.flat(
+            &pose.all(&wall),
+            pose.at,
+            -pose.turn,
+            Look::plain(tint, s + 1.0),
+            0.75,
+        );
+    }
+    let foot = [
+        [-R_FOOT - 0.25, -DEPTH],
+        [R_FOOT + 0.25, -DEPTH],
+        [R_FOOT + 0.1, -DEPTH - BASE],
+        [-R_FOOT - 0.1, -DEPTH - BASE],
+    ];
+    st.flat(
+        &pose.all(&foot),
+        pose.at,
+        -pose.turn,
+        Look::plain(tint, s + 2.0),
+        0.6,
+    );
+    let shine = [
+        [-R_TOP + 0.35, -0.5],
+        [-R_TOP + 0.75, -0.5],
+        [-R_FOOT + 0.55, -DEPTH + 0.6],
+        [-R_FOOT + 0.3, -DEPTH + 0.6],
+    ];
+    st.flat(
+        &pose.all(&shine),
+        pose.at,
+        -pose.turn,
+        Look::inked([1.0, 1.0, 0.96], Ink::Pastel, 0.0, 0.0, s + 4.0),
+        0.7,
+    );
     let rim = [
         [-R_TOP - WALL, 0.12],
         [R_TOP + WALL, 0.12],

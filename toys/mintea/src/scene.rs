@@ -361,6 +361,7 @@ impl Frame<'_> {
             rising: true,
             seed: 100.0,
             drawing: self.drawing,
+            dry: false,
         };
         if let Some(leaving) = &tea.leaving {
             if let Phase::Swap(t) = tea.phase {
@@ -563,6 +564,7 @@ impl Frame<'_> {
             rising: false,
             seed: 100.0,
             drawing: self.drawing,
+            dry: false,
         };
         glass::lay(st, &self.tea.glass, pose, &extra);
         // the best glass yet is given the sprig of mint as it is held up
@@ -610,6 +612,7 @@ impl Frame<'_> {
                 rising: false,
                 seed: 140.0 + 7.0 * i as f32,
                 drawing: 0,
+                dry: false,
             };
             glass::lay(st, &g, pose, &extra);
             // (while a better glass is held up, the sprig is in it)

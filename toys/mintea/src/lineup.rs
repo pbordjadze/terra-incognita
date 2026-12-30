@@ -1,9 +1,10 @@
 //! The round's end: every player's glass lifted from its place and stood side by side on the front of
 //! the tray, at one size, so their heads of foam can be compared at a glance (the best with its sprig
-//! of mint and a rosette behind it, a glass left untouched standing empty and dry); then the glasses
-//! are taken away and the next round begins.
+//! of mint and a rosette behind it, a glass left untouched turned over as it is carried, standing on its
+//! mouth, clear and empty); then the glasses are taken away and the next round begins.
 
 use crate::cut::{Ink, Look, Stand};
+use crate::glass::BASE;
 use crate::glass::{self, Extra, Pose};
 use crate::pour::{DEPTH, R_TOP};
 use crate::scene::{smooth, star, Layout};
@@ -31,19 +32,35 @@ fn poses(tea: &Tea, at: &Layout, rise: f32, away: f32) -> Vec<(usize, Pose)> {
             let kk = at.s * at.seat_k;
             // lifted a little on its way, as a hand carries it
             let lift = (rise * std::f32::consts::PI).sin() * 4.0 * at.s;
+            let kr = kk + (k - kk) * rise;
+            // a glass never poured is turned over about its middle as it is carried
+            let turn = if dry(tea, i) {
+                std::f32::consts::PI * rise
+            } else {
+                0.0
+            };
+            let half = (DEPTH + BASE) * 0.5 * kr;
+            let mid = [
+                seat[0] + (line[0] - seat[0]) * rise,
+                seat[1] + (line[1] - seat[1]) * rise - lift + half,
+            ];
             (
                 i,
                 Pose {
-                    at: [
-                        seat[0] + (line[0] - seat[0]) * rise,
-                        seat[1] + (line[1] - seat[1]) * rise - lift,
-                    ],
-                    turn: 0.0,
-                    k: kk + (k - kk) * rise,
+                    at: [mid[0] - turn.sin() * half, mid[1] - turn.cos() * half],
+                    turn,
+                    k: kr,
                 },
             )
         })
         .collect()
+}
+
+/// Whether player `i`'s glass was never poured (left untouched and set out).
+fn dry(tea: &Tea, i: usize) -> bool {
+    tea.marks[i]
+        .as_ref()
+        .is_some_and(|m| m.tea <= 0.0 && m.foam <= 0.0)
 }
 
 /// Lays the line, in front of everything else on the table.
@@ -82,6 +99,7 @@ pub fn lay(st: &mut Stand, tea: &Tea, at: &Layout, drawing: i64) {
             rising: false,
             seed: 140.0 + 7.0 * *i as f32,
             drawing,
+            dry: dry(tea, *i),
         };
         glass::lay(st, &m.glass(*i), *pose, &extra);
         if best == Some(*i) {
