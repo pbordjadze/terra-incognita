@@ -137,7 +137,7 @@ impl Layout {
             pick(&b, 5, 1.0),
             pick(&b, 8, -1.0),
         ];
-        let tw = 0.055 * k;
+        let tw = 0.042 * k;
         Layout {
             framing: Framing::Wide,
             w,
@@ -146,7 +146,7 @@ impl Layout {
             perches,
             hanging: vec![a, b],
             creeping,
-            thermo: Some([x(hw - 0.13) - tw / 2.0, 0.44 * k, tw, 0.32 * k]),
+            thermo: Some([x(hw - 0.12) - tw / 2.0, 0.56 * k, tw, 0.17 * k]),
             cam: [1.15, 0.05, 0.0, 0.57],
         }
     }
@@ -167,7 +167,7 @@ impl Layout {
             face,
         };
         let perches = vec![pick(2, 1.0), pick(5, 1.0), pick(8, -1.0), pick(10, -1.0)];
-        let tw = 0.12 * w;
+        let tw = 0.09 * w;
         Layout {
             framing: Framing::Tall,
             w,
@@ -179,7 +179,7 @@ impl Layout {
                 creep(0.82 * h, w, 0.008 * h, 1.0),
                 creep(0.93 * h, w, 0.01 * h, 2.5),
             ],
-            thermo: Some([0.87 * w - tw / 2.0, 0.40 * h, tw, 0.24 * h]),
+            thermo: Some([0.88 * w - tw / 2.0, 0.53 * h, tw, 0.13 * h]),
             cam: [0.85, 0.05, 0.0, 0.50],
         }
     }
@@ -273,7 +273,7 @@ pub struct Moment<'a> {
 /// How long a cricket whose phone has gone takes to hop off its leaf (s).
 const HOP_S: f64 = 0.9;
 
-fn vines(c: &mut Cel, l: &Layout) {
+fn vines(c: &mut Cel, l: &Layout, bob: f32) {
     let r = (0.006 * l.h.min(l.w * 1.8)).max(1.5);
     for v in &l.hanging {
         cel::vine(c, v, r);
@@ -295,18 +295,36 @@ fn vines(c: &mut Cel, l: &Layout) {
             let tilt = if up { -0.5 } else { 0.45 } + 0.35 * wob;
             let sz = size * (0.8 + 0.35 * ((i * 13 + j) as f32 * 0.9).cos());
             let off = if up { -0.25 } else { 0.3 } * sz;
-            cel::leaf_dark(c, [q[0] + wob * sz * 0.2, q[1] + off], sz, face, tilt);
+            let dip = bob * sz * if up { 1.0 } else { 0.7 };
+            cel::leaf_dark(c, [q[0] + wob * sz * 0.2, q[1] + off + dip], sz, face, tilt);
         }
     }
 }
 
-/// The field's crickets on the hanging vine, each bouncing to its own chirps.
+/// How much of the room is in time (0..1); with no one playing, how together the field is, held small.
+pub fn in_step(m: &Moment) -> f32 {
+    let (here, keeping) = m.chorus.room(m.t);
+    if m.chorus.day() {
+        0.0
+    } else if here == 0 {
+        0.4 * ((m.chorus.together - 0.7) / 0.25).clamp(0.0, 1.0)
+    } else {
+        keeping as f32 / here as f32
+    }
+}
+
+/// The field's crickets on the hanging vine, dancing on the chorus's one beat, all on the same drawing as
+/// a Fleischer crowd, and the bigger the more of the room is in time: the whole field joins in.
 fn field(p: &mut Painter, l: &Layout, m: &Moment, lamp: Rgb) {
+    let share = in_step(m);
     let mut c = Cel::new(m.line, lamp);
     for (i, pr) in l.perches.iter().enumerate() {
         cel::grape_leaf(
             &mut c,
-            [pr.at[0], pr.at[1] + pr.len * 0.22],
+            [
+                pr.at[0],
+                pr.at[1] + pr.len * 0.22 + beat_bob(m, share) * pr.len * 0.5,
+            ],
             pr.len * 1.25,
             0.2 * (i as f32 - 3.0).sin(),
         );
@@ -317,15 +335,32 @@ fn field(p: &mut Painter, l: &Layout, m: &Moment, lamp: Rgb) {
             continue;
         };
         let resting = m.t < f.rest_until || m.chorus.day();
-        let mut k = Pose::new(pr.at, pr.len, pr.face, m.t as f32 + i as f32);
+        let dip = beat_bob(m, share) * pr.len * 0.5;
+        let mut k = Pose::new(
+            [pr.at[0], pr.at[1] + dip],
+            pr.len,
+            pr.face,
+            m.t as f32 + i as f32,
+        );
         if !resting {
             k.buzz = buzz(m.t - f.last, m.dur);
             k.wing = 0.72 + 0.28 * k.buzz;
-            k.bounce = Some(f.phase);
+            k.since = (m.t - f.last) as f32;
+            k.bounce = Some(m.chorus.beat);
+            k.swing = 0.3 + 0.7 * share;
+            k.glow = share * share;
         }
         cel::cricket(&mut c, &k);
         c.flush(p);
     }
+}
+
+/// How far the leaves and vines dip on the beat (in their own lengths), as the whole of a Fleischer scene
+/// bounced with the band: by drawings, down on the beat, only as the room keeps it.
+pub fn beat_bob(m: &Moment, share: f32) -> f32 {
+    let d = (m.chorus.beat.rem_euclid(1.0) * 6.0) as usize;
+    let dip = [0.10, 0.04, -0.03, -0.05, -0.02, 0.03];
+    dip[d.min(5)] * share
 }
 
 /// A player's cricket on its leaf, in its colour with its mark; lit and ringing when in time; hopping off
@@ -369,6 +404,7 @@ fn player(p: &mut Painter, sl: &Slot, q: &Player, m: &Moment, lamp: Rgb, slot: u
     if singing {
         k.buzz = buzz(ago, m.dur);
         k.wing = 0.72 + 0.28 * k.buzz;
+        k.since = ago as f32;
     }
     if keeping {
         k.bounce = Some(m.chorus.beat);
@@ -379,30 +415,11 @@ fn player(p: &mut Painter, sl: &Slot, q: &Player, m: &Moment, lamp: Rgb, slot: u
     cel::mark(p, spot, sl.len * 0.115, mk, [1.0, 1.0, 1.0], m.line, alpha);
 }
 
-/// The big screen's own words, lettered as the Screen Songs lettered theirs: how many of the room's
-/// crickets are in time.
-fn banner(p: &mut Painter, l: &Layout, m: &Moment) {
-    let (here, keeping) = m.chorus.room(m.t);
-    if here == 0 || m.chorus.day() {
-        return;
-    }
-    let text = match (here, keeping) {
-        (1, 1) => "IN TIME".to_string(),
-        (1, _) => "TAP WITH THE CRICKETS".to_string(),
-        (h, k) if k == h => format!("ALL {h} IN TIME"),
-        (h, k) => format!("{k} OF {h} IN TIME"),
-    };
-    let size = l.h * 0.06;
-    let white = [0.98, 0.96, 0.88, 1.0];
-    let ink = [0.06, 0.05, 0.05, 1.0];
-    letters::centred(p, &text, l.w / 2.0, l.h * 0.035, size, white, ink);
-}
-
 /// The cel for the big screen and for a device alone.
 pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
     let lamp = lamp(m.night);
     let mut c = Cel::new(m.line, lamp);
-    vines(&mut c, l);
+    vines(&mut c, l, beat_bob(m, in_step(m)));
     c.flush(p);
     field(p, l, m, lamp);
     // the leaves along the bottom, each free for a phone that joins; a player's cricket on each that has one
@@ -442,13 +459,11 @@ pub fn draw(p: &mut Painter, l: &Layout, m: &Moment) {
     if let Some(r) = l.thermo {
         thermometer(p, r, l.h, m.chorus.says, m.chorus.air, lamp, m.line);
     }
-    if l.framing == Framing::Wide {
-        banner(p, l, m);
-    }
 }
 
-/// Dolbear's thermometer as a prop on a post: a painted tin board, its glass and the red column standing
-/// at the temperature the chorus says by his rule; a brass pointer marks the air's.
+/// Dolbear's thermometer as a prop nailed to a fence post among the vines: a painted tin board, its glass
+/// and the red column standing at the temperature the chorus says by his rule; a brass pointer marks the
+/// air's.
 pub fn thermometer(
     p: &mut Painter,
     r: [f32; 4],
@@ -484,21 +499,35 @@ pub fn thermometer(
 /// The ink as a painter's colour.
 const INK: [f32; 4] = [cel::INK[0], cel::INK[1], cel::INK[2], 1.0];
 
-/// The thermometer's post and its round-topped board.
+/// The thermometer's fence post, a rail of the fence row run into it, and the tin board nailed on.
 fn board(p: &mut Painter, r: [f32; 4], ground: f32, lamp: Rgb, line: f32) {
     let [x, y, w, h] = r;
     let mut c = Cel::new(line, lamp);
     let cx = x + w / 2.0;
+    let wood = [0.40, 0.30, 0.21];
+    // the post, weathered, its top cut at a slant, and the rail through it
+    c.part([cx, y - w * 0.5], [cx, ground + w], w * 0.48, wood);
     c.part(
-        [cx, y + h * 0.9],
-        [cx, ground + w],
-        w * 0.16,
-        [0.36, 0.27, 0.19],
+        [cx - w * 3.5, y + h * 0.62],
+        [cx + w * 0.4, y + h * 0.55],
+        w * 0.22,
+        wood,
+    );
+    c.touch(
+        [cx - w * 0.3, y - w * 0.2],
+        [cx - w * 0.3, ground],
+        w * 0.06,
+        [0.52, 0.42, 0.30],
+        0.7,
     );
     let (a, b) = ([cx, y + w * 0.4], [cx, y + h - w * 0.4]);
     c.part(a, b, w * 0.5, [0.80, 0.18, 0.16]);
     c.part(a, b, w * 0.43, [0.94, 0.89, 0.75]);
     c.flush(p);
+    // two nails
+    for ny in [y + w * 0.25, y + h - w * 0.25] {
+        p.disc([cx, ny], w * 0.05, 0.8, INK);
+    }
 }
 
 /// The scale, 50 to 80 °F (an August night's range): a tick each two degrees, a figure each ten.

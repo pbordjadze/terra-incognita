@@ -31,7 +31,7 @@ pub const LATE_F: f32 = 56.0;
 /// The night, dusk to the small hours, and the dawn and day passing before the next dusk (seconds): a
 /// night is a round, cooling a few degrees in every twenty seconds at first, so the beat a room keeps is
 /// always slipping away from it.
-pub const NIGHT_S: f64 = 180.0;
+pub const NIGHT_S: f64 = 120.0;
 pub const DAY_S: f64 = 24.0;
 /// The day's share of a night's length (for the lamps' light wheels).
 pub const DAY_SHARE: f32 = (DAY_S / NIGHT_S) as f32;
@@ -577,7 +577,7 @@ mod tests {
         let mut c = Chorus::new(5, 0.0);
         run(&mut c, 0.0, 2.0);
         let early = c.period;
-        run(&mut c, 2.0, 170.0);
+        run(&mut c, 2.0, 110.0);
         assert!(c.period > early * 1.6, "{early} then {}", c.period);
     }
 

@@ -19,7 +19,7 @@ import wave
 import numpy as np
 
 SR = 48000
-DUSK_F, LATE_F, NIGHT_S = 76.0, 56.0, 180.0
+DUSK_F, LATE_F, NIGHT_S = 76.0, 56.0, 120.0
 
 
 def air(t: float) -> float:

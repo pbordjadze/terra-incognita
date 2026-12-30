@@ -432,13 +432,13 @@ impl Crickets {
         // its own last chirp a while ago: the screen's count is old news
         let lately = self.t - self.pad.last < 2.5 * w.p as f64 + 0.5;
         let bottom = if away {
-            "Waiting for the big screen".to_string()
+            "Waiting for the screen".to_string()
         } else if w.n >= 1.0 {
             "Day. Wait for dusk".to_string()
         } else if streak >= 2 && lately {
             format!("In time {streak}")
         } else {
-            "Tap as the ring closes".to_string()
+            pad::TAP.to_string()
         };
         (name, bottom)
     }

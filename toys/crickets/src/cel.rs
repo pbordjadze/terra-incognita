@@ -168,8 +168,12 @@ pub struct Pose {
     pub t: f32,
     /// a player's colour on its wings (None: the field's own pale green)
     pub coat: Option<Rgb>,
-    /// where it is in the beat it bounces to (0 on the beat .. 1; None: still), the cartoon's bounce
+    /// where it is in the beat it dances to (0 on the beat .. 1; None: it stands), and how big the dance is
+    /// (0..1: the field dances bigger the more of the room is in time)
     pub bounce: Option<f32>,
+    pub swing: f32,
+    /// seconds since its last chirp began (the squash each chirp gives it)
+    pub since: f32,
 }
 
 impl Pose {
@@ -184,20 +188,73 @@ impl Pose {
             t,
             coat: None,
             bounce: None,
+            swing: 1.0,
+            since: 99.0,
         }
     }
 }
 
-/// The bounce on a beat, as the studio's characters bounced to the band: up between beats, landing on the
-/// beat with a squash. Returns (how high, in lengths; the squash, 0..).
-pub fn bounce(ph: Option<f32>) -> (f32, f32) {
-    let Some(ph) = ph else {
-        return (0.0, 0.0);
+/// The drawings of one beat's dance, as a Fleischer chorus's cycle was drawn: six extremes and breakdowns
+/// to the beat, held between (so the dance moves by drawings, not smoothly), landing on the beat in a squash.
+/// Each is (how high, in lengths; the squash: + flattened and spread, − stretched tall and thin).
+const DANCE: [(f32, f32); 6] = [
+    // the contact on the beat: down, squashed wide, legs bowed out
+    (0.0, 0.30),
+    // the rebound
+    (0.03, 0.08),
+    // up, stretched thin, the legs straightened under it
+    (0.12, -0.16),
+    // the top, a little round again
+    (0.16, -0.06),
+    // falling, stretched
+    (0.09, -0.14),
+    // just before the beat: down to meet it
+    (0.02, 0.04),
+];
+
+/// How high the body stands on its legs (lengths): a rubber-hose figure stands on long limbs.
+const RISE: f32 = 0.15;
+
+/// The dance's drawing at `ph` of the beat, `swing` its size, and the squash a chirp gives (one drawing
+/// down, as an accent). Returns (how high, the squash).
+pub fn bounce(ph: Option<f32>, swing: f32, since: f32) -> (f32, f32) {
+    let kick = if (0.0..0.09).contains(&since) {
+        0.13
+    } else if (0.09..0.17).contains(&since) {
+        -0.05
+    } else {
+        0.0
     };
-    let ph = ph.rem_euclid(1.0);
-    let up = (ph * std::f32::consts::PI).sin();
-    let land = (1.0 - ph * 5.0).max(0.0) + ((ph - 0.85) * 6.0).max(0.0);
-    (0.05 * up * up, 0.09 * land)
+    let Some(ph) = ph else {
+        return (0.0, kick);
+    };
+    let d = ((ph.rem_euclid(1.0) * DANCE.len() as f32) as usize).min(DANCE.len() - 1);
+    let (hop, sq) = DANCE[d];
+    let s = swing.clamp(0.0, 1.0);
+    (hop * s, (sq * s + kick).clamp(-0.2, 0.38))
+}
+
+/// A rubber-hose limb: one even tube from `hip` to `foot`, no knee, bowing out toward `side` (a unit normal)
+/// just as far as keeps its length `len` (px) as the two ends close; a rounded foot at its end.
+fn hose(cel: &mut Cel, hip: V2, foot: V2, len: f32, side: V2, r: f32, face: f32) {
+    let d = ((foot[0] - hip[0]).powi(2) + (foot[1] - hip[1]).powi(2)).sqrt();
+    // a quadratic's control point twice the sag a curve of that length has over that chord
+    let sag = 0.5 * (len * len - d * d).max(0.0).sqrt();
+    let mid = [(hip[0] + foot[0]) / 2.0, (hip[1] + foot[1]) / 2.0];
+    let c = [mid[0] + side[0] * sag * 1.3, mid[1] + side[1] * sag * 1.3];
+    let n = 10;
+    let mut prev = hip;
+    for i in 1..=n {
+        let s = i as f32 / n as f32;
+        let u = 1.0 - s;
+        let q = [
+            u * u * hip[0] + 2.0 * u * s * c[0] + s * s * foot[0],
+            u * u * hip[1] + 2.0 * u * s * c[1] + s * s * foot[1],
+        ];
+        cel.part(prev, q, r, LEG);
+        prev = q;
+    }
+    cel.part(foot, [foot[0] + face * r * 1.6, foot[1]], r * 1.25, LEG);
 }
 
 /// A cricket, in its own keylined parts. Returns where its near wing is broadest (for a player's mark).
@@ -205,34 +262,48 @@ pub fn cricket(cel: &mut Cel, k: &Pose) -> V2 {
     let l = k.len;
     let f = k.face;
     let bob = k.buzz * 0.012;
-    let (hop, squash) = bounce(k.bounce);
-    // squashed from its feet (y 0.2 is where it stands), wider as it flattens
+    let (hop, squash) = bounce(k.bounce, k.swing, k.since);
+    // squashed from its feet (y 0.2 is where it stands): flatter and wider, or taller and thinner, its
+    // volume kept, as the studio's characters were; the body held up on its hose legs (`RISE`)
+    let wide = 1.0 / (1.0 - squash).max(0.4).sqrt();
     let at = |x: f32, y: f32| -> V2 {
         [
-            k.at[0] + f * x * (1.0 + squash * 0.6) * l,
-            k.at[1] + (0.2 + (y - 0.2) * (1.0 - squash) - bob - hop) * l,
+            k.at[0] + f * x * wide * l,
+            k.at[1] + (0.2 + (y - RISE - 0.2) * (1.0 - squash) - bob - hop) * l,
         ]
     };
-    // the far wing, behind the body
+    // the feet stay on the leaf until the hop is more than the legs can stretch
+    let lift = (hop - 0.08).max(0.0);
+    let ground = |x: f32| -> V2 { [k.at[0] + f * x * l, k.at[1] + (0.2 - lift) * l] };
+    // the far wing and the far legs, behind the body
     wings(cel, k, &at, -1.0);
-    // legs: front and middle pairs, the hind leg's long femur raised behind, all a little bent
-    cel.part(at(0.15, 0.05), at(0.22, 0.15), 0.022 * l, LEG);
-    cel.part(at(0.22, 0.15), at(0.32, 0.19), 0.017 * l, LEG);
-    cel.part(at(0.04, 0.06), at(0.00, 0.16), 0.022 * l, LEG);
-    cel.part(at(0.00, 0.16), at(-0.08, 0.20), 0.017 * l, LEG);
-    for i in 0..4 {
-        // the hind femur, thick at the hip and tapering
-        let s = i as f32 / 3.0;
-        let a = [-0.05 - 0.30 * s, 0.05 - 0.16 * s];
-        cel.part(
-            at(a[0], a[1]),
-            at(a[0] - 0.1, a[1] - 0.053),
-            (0.055 - 0.03 * s) * l,
-            LEG,
-        );
-    }
-    cel.part(at(-0.42, -0.10), at(-0.55, 0.17), 0.02 * l, LEG);
-    cel.part(at(-0.55, 0.17), at(-0.66, 0.20), 0.015 * l, LEG);
+    hose(
+        cel,
+        at(0.12, 0.04),
+        ground(0.30),
+        0.44 * l,
+        [f * 0.8, -0.6],
+        0.017 * l,
+        f,
+    );
+    hose(
+        cel,
+        at(-0.04, 0.05),
+        ground(-0.16),
+        0.38 * l,
+        [-f * 0.8, -0.6],
+        0.017 * l,
+        f,
+    );
+    hose(
+        cel,
+        at(-0.14, 0.02),
+        ground(-0.52),
+        0.80 * l,
+        [-f * 0.3, -1.0],
+        0.022 * l,
+        f,
+    );
     // the abdomen tapering behind, the pronotum, the head
     for i in 0..6 {
         let s = i as f32 / 5.0;
@@ -251,8 +322,44 @@ pub fn cricket(cel: &mut Cel, k: &Pose) -> V2 {
     cel.touch(at(-0.40, 0.045), at(0.12, 0.05), 0.04 * l, LEG, 0.8);
     cel.touch(at(-0.36, -0.05), at(0.14, -0.07), 0.03 * l, BODY_LIT, 0.9);
     cel.touch(at(0.24, -0.10), at(0.24, -0.10), 0.03 * l, BODY_LIT, 0.9);
+    // the near legs, over the body as a rubber hose crosses it: the front and middle pairs bowing out
+    // as the body comes down on them, the hind leg's long arch over the abdomen
+    hose(
+        cel,
+        at(0.17, 0.05),
+        ground(0.40),
+        0.48 * l,
+        [f * 0.75, -0.66],
+        0.021 * l,
+        f,
+    );
+    hose(
+        cel,
+        at(0.02, 0.07),
+        ground(-0.06),
+        0.40 * l,
+        [-f * 0.75, -0.66],
+        0.021 * l,
+        f,
+    );
+    hose(
+        cel,
+        at(-0.06, 0.03),
+        ground(-0.70),
+        1.2 * l,
+        [-f * 0.2, -1.0],
+        0.034 * l,
+        f,
+    );
     // the near wing, over it
     let spot = wings(cel, k, &at, 1.0);
+    head(cel, k, &at, squash);
+    spot
+}
+
+/// The head's cartoon eye, the antennae and, in time, the gold on its rim.
+fn head(cel: &mut Cel, k: &Pose, at: &dyn Fn(f32, f32) -> V2, squash: f32) {
+    let l = k.len;
     // the eye: a cartoon's, black with a glint
     cel.part(
         at(0.31, -0.06),
@@ -268,7 +375,7 @@ pub fn cricket(cel: &mut Cel, k: &Pose) -> V2 {
         [1.0, 1.0, 1.0],
         1.0,
     );
-    // antennae, longer than the body, swaying
+    // antennae, longer than the body, swaying, flung down as it lands (the follow-through)
     for (j, lift) in [(0.0f32, 0.0f32), (1.0, 0.12)] {
         let mut prev = at(0.32, -0.12);
         for i in 1..=12 {
@@ -276,7 +383,7 @@ pub fn cricket(cel: &mut Cel, k: &Pose) -> V2 {
             let sway = (k.t * 1.7 + j * 1.3).sin() * 0.06 * s * s;
             let p = at(
                 0.32 + s * (1.15 - lift * 0.4),
-                -0.12 - s * (0.36 + lift) + s * s * (0.40 + sway),
+                -0.12 - s * (0.36 + lift) + s * s * (0.40 + sway + squash * 0.9),
             );
             cel.inked(prev, p, (0.011 - 0.005 * s) * l + 0.5, 1.0);
             prev = p;
@@ -299,7 +406,6 @@ pub fn cricket(cel: &mut Cel, k: &Pose) -> V2 {
             0.7 * k.glow,
         );
     }
-    spot
 }
 
 /// The wings: folded over the back (`wing` 0), or raised to sing (a tree cricket's broad, clear forewings

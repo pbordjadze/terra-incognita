@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes Crickets' plans whose taps must follow the chorus's beat: `room.json` (a TV and three phones) and
 `start.json` (a phone alone). The beat's cycle comes from Dolbear's rate at the night's temperature, as
-`toys/crickets/src/chorus.rs` cools it (76 °F at dusk toward 56 °F, e^(-2.6 n) over a 180 s night), so a
+`toys/crickets/src/chorus.rs` cools it (76 °F at dusk toward 56 °F, e^(-2.6 n) over a 120 s night), so a
 finger tapping these times keeps the field's rate as the night slows it; the field falls onto the
 players' beat by listening, as Walker's crickets do.
 
@@ -15,7 +15,7 @@ import math
 import random
 from pathlib import Path
 
-DUSK_F, LATE_F, NIGHT_S = 76.0, 56.0, 180.0
+DUSK_F, LATE_F, NIGHT_S = 76.0, 56.0, 120.0
 PLANS = Path(__file__).resolve().parents[3] / "toys" / "crickets" / "plans"
 
 

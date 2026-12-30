@@ -27,6 +27,9 @@ pub struct PadMoment<'a> {
     pub line: f32,
 }
 
+/// The one word a phone shows before its player is in time, big, struck on each beat as the rings meet.
+pub const TAP: &str = "Tap";
+
 const WHITE: [f32; 4] = [0.98, 0.96, 0.88, 1.0];
 const INK: [f32; 4] = [0.06, 0.05, 0.05, 1.0];
 
@@ -59,14 +62,56 @@ pub fn draw_pad(p: &mut Painter, l: &Layout, m: &PadMoment) {
         let mut k = Pose::new(pr.at, pr.len, pr.face, m.t as f32 + i as f32);
         k.wing = 0.72;
         if let Some(ph) = m.beat {
-            k.buzz = buzz((ph * m.period) as f64 - 0.01 * i as f64, m.dur);
+            let since = (ph * m.period) as f64 - 0.01 * i as f64;
+            k.buzz = buzz(since, m.dur);
             k.wing += 0.28 * k.buzz;
+            k.since = since as f32;
             k.bounce = Some(ph);
+            // the field dances big with a phone in time, small without
+            k.swing = if m.in_time && m.ago < 2.0 { 1.0 } else { 0.3 };
         }
         cel::cricket(&mut c, &k);
         c.flush(p);
     }
     own(p, l, m, &mut c, sl, slot);
+}
+
+/// The whole instruction: a ring of its colour closes on the cricket each beat onto the ring that stays
+/// round it, and the moment they meet is the moment to tap.
+fn rings(p: &mut Painter, m: &PadMoment, sl: Slot, at: [f32; 2], colour: [f32; 3], ph: f32) {
+    let home = sl.len * 0.55;
+    let r = home + sl.len * 0.75 * (1.0 - ph);
+    let w = sl.len * 0.045;
+    let ink = [INK[0], INK[1], INK[2], 0.85];
+    let col = [colour[0], colour[1], colour[2], 0.35 + 0.6 * ph * ph];
+    p.ring(at, home, sl.len * 0.012 + m.line * 2.0, 0.8, ink);
+    p.ring(
+        at,
+        home,
+        sl.len * 0.012,
+        0.8,
+        [WHITE[0], WHITE[1], WHITE[2], 0.8],
+    );
+    p.ring(
+        at,
+        r,
+        w + m.line * 2.0,
+        0.8,
+        [ink[0], ink[1], ink[2], col[3] * 0.8],
+    );
+    p.ring(at, r, w, 0.8, col);
+    // as they meet, the ring flashes
+    let near = ph.min(1.0 - ph);
+    if near < 0.08 {
+        let a = 1.0 - near / 0.08;
+        p.glow_ring(
+            at,
+            home,
+            w * 1.5,
+            w * 2.0,
+            [colour[0], colour[1], colour[2], 0.7 * a],
+        );
+    }
 }
 
 /// The phone's own cricket, its beat's ring, its mark and name and its line.
@@ -75,18 +120,7 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
     let (colour, _, mk) = coat_of(slot);
     let known = m.slot.is_some();
     if let (Some(ph), true) = (m.beat, known) {
-        // the beat's ring, closing on the cricket: tap as it closes
-        let r = sl.len * (0.55 + 0.5 * (1.0 - ph));
-        let w = sl.len * 0.03;
-        let a = 0.25 + 0.6 * ph * ph;
-        p.ring(
-            at,
-            r,
-            w + m.line * 2.0,
-            0.8,
-            [INK[0], INK[1], INK[2], a * 0.8],
-        );
-        p.ring(at, r, w, 0.8, [colour[0], colour[1], colour[2], a]);
+        rings(p, m, sl, at, colour, ph);
     }
     if m.in_time && (0.0..0.7).contains(&m.ago) {
         let s = (m.ago / 0.7) as f32;
@@ -100,6 +134,7 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
     if !resting {
         k.buzz = b;
         k.wing = 0.72 + 0.28 * b;
+        k.since = m.ago as f32;
     }
     if m.in_time && m.ago < 2.0 {
         k.bounce = m.beat;
@@ -132,6 +167,22 @@ fn own(p: &mut Painter, l: &Layout, m: &PadMoment, c: &mut Cel, sl: Slot, slot: 
             fill,
             INK,
         );
+    }
+    if m.bottom == TAP {
+        let ph = m.beat.unwrap_or(0.5);
+        let near = ph.min(1.0 - ph);
+        let k = 1.0 + 0.25 * (1.0 - near / 0.12).max(0.0);
+        let s3 = size * 1.5 * k;
+        letters::centred(
+            p,
+            "TAP",
+            l.w / 2.0,
+            l.h * 0.885 - (s3 - size * 1.5) / 2.0,
+            s3,
+            WHITE,
+            INK,
+        );
+        return;
     }
     let s2 = size * 0.8;
     for (i, line) in letters::wrap(m.bottom, s2, l.w * 0.88).iter().enumerate() {
