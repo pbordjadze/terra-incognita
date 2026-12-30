@@ -33,6 +33,7 @@ fn main() {
                 density: 2,
                 lotus_open: 0.5,
                 toy: [true, false, true, false],
+                misses: &[(0.4, 0.2, 0); 4],
             },
         );
         b.frame([0.0, h as f64 * k], [k, 0.0], [0.0, -k]);
@@ -41,6 +42,7 @@ fn main() {
             coat: scene::COAT[i],
             toy: true,
             nod: 0.5,
+            glance: 0.3,
         };
         instruments::saron(&mut b, [w, 213.0], &keys, (3, 0.5), &look(0));
         instruments::gongs(&mut b, [w, 213.0], &lit, &[lit; 2], true, &look(2));

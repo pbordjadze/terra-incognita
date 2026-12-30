@@ -59,6 +59,11 @@ pub struct Gamelan {
     bloom: [f32; 16],
     /// where fingers came down lately (points), how long ago, whether they struck dead, and their seat
     touches: [([f32; 2], f32, bool, usize); 8],
+    /// dead strokes lately, for the wheel: where round the gongan, how long ago, whose seat
+    misses: [(f32, f32, usize); 4],
+    /// the pace last frame, and how long since the drum last changed it (s): the musicians glance at it
+    irama: cycle::Irama,
+    call: f32,
     lotus: f32,
     on: [bool; 3],
     t: f64,
@@ -134,6 +139,13 @@ impl Gamelan {
         if let Some(m) = self.touches.iter_mut().max_by(|a, b| a.1.total_cmp(&b.1)) {
             *m = ([xy[0] as f32, xy[1] as f32], 0.0, dead, part.index());
         }
+        if dead {
+            let round =
+                ((pos + 1.0).rem_euclid(cycle::GONGAN as f64) / cycle::GONGAN as f64) as f32;
+            if let Some(m) = self.misses.iter_mut().max_by(|a, b| a.1.total_cmp(&b.1)) {
+                *m = (round, 0.0, part.index());
+            }
+        }
         if let Some(s) = touched.stroke {
             if self.table.m.playing() {
                 let k = (cycle::keteg(s.pos.round() as i64) - 1) as usize;
@@ -174,16 +186,34 @@ impl Gamelan {
     fn look(&self, i: usize) -> scene::Look {
         // the musicians bow on each beat, through its first third
         let ph = self.cycle.beat.rem_euclid(1.0) as f32;
+        // and deeper as the gong ageng sounds, ending the gongan
+        let gong = (1.0 - self.pieces.gong.since / 0.8).clamp(0.0, 1.0) * 1.8;
         let nod = if self.still {
             0.0
         } else {
-            (std::f32::consts::PI * (ph / 0.34).min(1.0)).sin()
+            (std::f32::consts::PI * (ph / 0.34).min(1.0))
+                .sin()
+                .max(gong)
+        };
+        // when the drum changes the pace, the others glance at it (the drummer at the gong) for a while
+        let glance = if self.call < 2.5 && !self.still {
+            let at = if PARTS[i] == Part::Kendhang {
+                self.spot(Part::Gong)
+            } else {
+                self.spot(Part::Kendhang)
+            };
+            let s = self.seats.seat(i);
+            let u = s.to_local(at)[0] / s.size()[0].max(1.0);
+            ((u - 0.5) * 3.0).clamp(-1.0, 1.0) as f32
+        } else {
+            0.0
         };
         scene::Look {
             col: scene::SEAT[i],
             coat: scene::COAT[i],
             toy: !self.hot(PARTS[i]),
             nod,
+            glance,
         }
     }
 
@@ -273,6 +303,7 @@ impl Gamelan {
                 density,
                 lotus_open: self.lotus,
                 toy,
+                misses: &self.misses,
             },
         );
         // each seat's buds (the table's passages held), then its instrument
@@ -368,6 +399,9 @@ impl Toy for Gamelan {
             scratch: Vec::with_capacity(64),
             bloom: [0.0; 16],
             touches: [([0.0; 2], 99.0, false, 0); 8],
+            misses: [(0.0, 99.0, 0); 4],
+            irama: cycle::Irama::Lancar,
+            call: 99.0,
             lotus: 0.0,
             on: [true; 3],
             t: 0.0,
@@ -446,6 +480,14 @@ impl Toy for Gamelan {
         self.passages();
         self.table.m.update(t);
         for m in &mut self.touches {
+            m.1 = (m.1 + dt as f32).min(99.0);
+        }
+        if self.cycle.irama != self.irama {
+            self.irama = self.cycle.irama;
+            self.call = 0.0;
+        }
+        self.call = (self.call + dt as f32).min(99.0);
+        for m in &mut self.misses {
             m.1 = (m.1 + dt as f32).min(99.0);
         }
         for b in &mut self.bloom {
