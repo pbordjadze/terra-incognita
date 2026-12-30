@@ -75,6 +75,13 @@ floods = { path = "../floods" }
 ijen = { path = "../ijen" }
 paradise = { path = "../paradise" }
 fakarava = { path = "../fakarava" }
+lighthouses = { path = "../lighthouses" }
+tides = { path = "../tides" }
+pteroptyx = { path = "../pteroptyx" }
+wrens = { path = "../wrens" }
+silbo = { path = "../silbo" }
+tungara = { path = "../tungara" }
+spawning = { path = "../spawning" }
 
 [[bin]]
 name = "terra-check"

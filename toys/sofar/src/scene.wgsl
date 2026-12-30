@@ -285,7 +285,8 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> f32 {
 fn sky_at(px: vec2<f32>, horizon: f32) -> f32 {
   let k = u.v[0].w;
   let size = u.v[0].xy;
-  var v = mix(0.008, 0.03, pow(smoothstep(0.0, horizon, px.y), 2.0));
+  let up = smoothstep(0.0, horizon, px.y);
+  var v = mix(0.008, 0.03, up * up);
   v = v * (0.85 + 0.3 * fbm(vec2<f32>(px.x / (120.0 * k), px.y / (30.0 * k))));
   let g = u.v[4].x;
   let mc = vec2<f32>(size.x * (0.12 + 0.76 * g), horizon - (0.045 + 0.05 * sin(PI * g)) * size.y);

@@ -62,6 +62,13 @@ Rebuild, never hand-edit.
 | Skyglow's night | Flagstaff from Mount Elden's lookout: the ground seen from the eye (AWS Terrain Tiles), the town's lamps and main roads (OpenStreetMap), the stars (Hipparcos) and the Milky Way (NASA's Deep Star Maps), the night's sidereal time | `python3 tools/toys/skyglow/build.py [--cache <dir>] [--skip-sky]` | Skyglow's `data/` |
 | Skyglow's plans | every Skyglow plan played, each filmed one made an MP4 and a contact sheet | `bash tools/toys/skyglow/play_all.sh [plan ...]` | by hand, for critics |
 | Skyglow's icon | `toys/skyglow/icon.png`, a cone of lamplight over a town | `python3 tools/toys/skyglow/icon.py` | Skyglow |
+| Two phones side by side | a played together plan's film and its friend's as one MP4, each half size, with the phones' sound; `shrink_film.py` beside a long check keeps the frames small on disk (half-size JPEGs) | `bash tools/toys/tides/pair.sh <out> <out.mp4> [fps]`, `python3 tools/toys/tides/shrink_film.py <check pid> <out>/film [<out>/friend/film]`; `bash tools/toys/spawning/together_film.sh <out> <plan.json> <out.mp4> [height]`; `bash tools/toys/tungara/evidence.sh pair <out> <together.mp4>` | Tides, Spawning, Túngara |
+| Túngara's evidence | a plan played small and chosen shots laid side by side as one sheet | `bash tools/toys/tungara/evidence.sh sheet <plan.json> <out-dir> <shot.png>...` | Túngara |
+| Pteroptyx's gates | the monkey (seeds 1-3, 30 s) and every plan played with the touch check, each film made an MP4 (both phones for a together plan) and its frames deleted at once | `HALF=1 bash tools/toys/pteroptyx/gates.sh <out-dir> [plays]` | Pteroptyx |
+| The Wrens' plans | plans whose taps fall on the song's beats, from the song's clock | `python3 tools/toys/wrens/plans.py` | The Wrens |
+| Silbo's icon | `toys/silbo/icon.png`, a barranco at dusk and a whistled word's line, drawn from code (the final icon is the owner's) | `python3 tools/toys/silbo/icon.py` | Silbo |
+| Sofar's sea | the sea round Bermuda (`toys/sofar/data/sea.bin`): depth and distance to the coast on an azimuthal equidistant chart, from the globe's own data | `python3 tools/toys/sofar/sea.py [--preview <png>]` | Sofar |
+| Lighthouses' dawn | a whole night left alone, small, for the dawn's still and the fog and tally over a night | `cd toys && cargo run --release -p lighthouses --bin lighthouses-check -- play ../tools/toys/lighthouses/dawn.json <out>` | Lighthouses |
 
 ## Delivery
 
