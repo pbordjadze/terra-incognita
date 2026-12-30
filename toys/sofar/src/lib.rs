@@ -9,9 +9,9 @@
 //! Alone, the sea's own whale answers and looks for you too. Played together by link, each friend's
 //! phone is a whale, and a friend who comes in takes over the sea's whale where it is (`room.rs`).
 //!
-//! Drawn as Berthold Bartosch made *L'Idée* (Paris, 1930–32), cut-outs on plates of glass over a lamp,
-//! soap on the glass (`look.rs`, `scene.wgsl`, `print.wgsl`); heard on the ondes Martenot Honegger
-//! scored it for (`sound.rs`).
+//! Drawn as R. W. Wood photographed sound waves (1899–1900), by the light of a spark through Toepler's
+//! lens and knife edge, the plates run in order as a film (`look.rs`, `scene.wgsl`, `print.wgsl`); heard
+//! on the lecture hall's siren, resonators and tuning fork (`sound.rs`).
 
 pub mod channel;
 pub mod look;
@@ -71,7 +71,7 @@ pub struct Sofar {
     reduce: bool,
     cam_heading: f64,
     called: f64,
-    /// A finger came down on the glass: 1 then, easing to 0 in about half a second.
+    /// A finger came down: 1 then, easing to 0 in about half a second.
     press: f64,
     last_call: f64,
     /// Calls heard lately, for the chart: where from, when made, how loud.
@@ -81,7 +81,7 @@ pub struct Sofar {
     tracing: Option<channel::Tracing>,
     /// Whether the sea has begun (its water traced, the opening call made).
     begun: bool,
-    /// Whether the begun sea's water is on the glass.
+    /// Whether the begun sea's water is in the field.
     watered: bool,
     /// The rings' crossings now, and who is in the sea.
     marks: Vec<Mark>,
@@ -188,10 +188,10 @@ impl Sofar {
                         self.incoming.remove(0);
                     }
                 }
-                // a wait measured: the palme's strings struck once, softly
+                // a wait measured: the fork struck once, softly
                 Ev::Ring { .. } => self.sound.play(Note {
                     gain: 0.5,
-                    kind: Kind::Strings,
+                    kind: Kind::Fork,
                     ..Note::default()
                 }),
                 Ev::Sent { .. } => {}
@@ -337,12 +337,12 @@ impl Toy for Sofar {
                     t0: self.t,
                     swimming: false,
                 });
-                // answered at once: the whale lit and its flukes driving, a stroke across the strings
+                // answered at once: the whale lit and its flukes driving, the fork struck
                 self.press = 1.0;
                 self.sound.play(Note {
                     gain: 0.8,
                     pitch: 0.75,
-                    kind: Kind::Strings,
+                    kind: Kind::Fork,
                     ..Note::default()
                 });
             }
@@ -384,7 +384,7 @@ impl Toy for Sofar {
         self.world.hear(&|w| keeps.get(w).copied().unwrap_or(false));
         self.room.step(&mut self.world, &mut ctx.together, dt);
         room::ease(&mut self.world, &ctx.together, dt);
-        // a friend coming or going is felt, seen in their bulb under the table and heard on the strings
+        // a friend coming or going is felt, seen in their spark gap at the lens's rim and heard on the fork
         let news = std::mem::take(&mut self.room.news);
         self.presence.step(&self.world, &news, dt);
         for (_, came) in &news {
@@ -392,7 +392,7 @@ impl Toy for Sofar {
             self.sound.play(Note {
                 gain: if *came { 0.8 } else { 0.35 },
                 pitch: if *came { 1.0 } else { 0.5 },
-                kind: Kind::Strings,
+                kind: Kind::Fork,
                 ..Note::default()
             });
         }
