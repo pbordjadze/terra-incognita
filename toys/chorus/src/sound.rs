@@ -18,12 +18,22 @@ const QUEUE: usize = 24;
 /// The cylinder's turning (rev a second).
 const REV: f32 = 2.0;
 
+/// Whose bird sings: each is heard its own way through the one horn.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Who {
+    /// mine: loudest, nearest, dry
+    Mine,
+    /// someone else's: clear, a little softer, with a short bloom of room after it (as its mark blooms)
+    Other,
+    /// the wild birds: the bed of the chorus, darker and farther, giving way a little when people sing
+    Wild,
+}
+
 #[derive(Clone, Copy)]
 struct Sung {
     phrase: Phrase,
     gain: f32,
-    /// someone else's or a wild bird's: heard a little darker, farther off, than mine
-    far: bool,
+    who: Who,
 }
 
 struct Bus {
@@ -45,29 +55,26 @@ impl Default for Gramophone {
 }
 
 impl Gramophone {
-    /// A phrase to whistle now, at `gain` (0..1); mine is loudest.
-    pub fn sing(&self, phrase: Phrase, gain: f32, mine: bool) {
+    /// A phrase to whistle now, at `gain` (0..1); mine is loudest, the others' under it, the wild under them.
+    pub fn sing(&self, phrase: Phrase, gain: f32, who: Who) {
         let gain = if gain.is_finite() {
             gain.clamp(0.0, 1.0)
         } else {
             0.0
         };
-        let gain = if mine { gain.max(0.9) } else { gain.min(0.75) };
+        let mine = who == Who::Mine;
+        let gain = match who {
+            Who::Mine => gain.max(0.9),
+            Who::Other => gain.min(0.6),
+            Who::Wild => gain.min(0.45),
+        };
         if let Ok(mut b) = self.0.lock() {
             let n = b.n;
             if n < QUEUE {
-                b.evs[n] = Some(Sung {
-                    phrase,
-                    gain,
-                    far: !mine,
-                });
+                b.evs[n] = Some(Sung { phrase, gain, who });
                 b.n += 1;
             } else if mine {
-                b.evs[QUEUE - 1] = Some(Sung {
-                    phrase,
-                    gain,
-                    far: false,
-                });
+                b.evs[QUEUE - 1] = Some(Sung { phrase, gain, who });
             }
         }
     }
@@ -78,8 +85,12 @@ impl Gramophone {
             voices: [Whistle::default(); VOICES],
             noise: Noise::new(0x5E1B_0221),
             hp: [Svf::default(), Svf::default()],
-            lp: [Svf::default(); 3],
-            limit: 0.0,
+            lp: [Svf::default(); 2],
+            lp_pole: OnePole(0.0),
+            post: [Svf::default(); 2],
+            limit: 1.0,
+            room: Room::new(),
+            duck: 0.0,
             res: [Svf::default(), Svf::default()],
             hiss: OnePole(0.0),
             crack: 0.0,
@@ -99,7 +110,7 @@ struct Whistle {
     t: f32,
     gain: f32,
     phase: f32,
-    far: bool,
+    who: Who,
     dark: OnePole,
 }
 
@@ -113,7 +124,7 @@ impl Default for Whistle {
             t: 0.0,
             gain: 0.0,
             phase: 0.0,
-            far: false,
+            who: Who::Wild,
             dark: OnePole(0.0),
         }
     }
@@ -127,7 +138,7 @@ impl Whistle {
         self.at = 0;
         self.t = 0.0;
         self.gain = s.gain;
-        self.far = s.far;
+        self.who = s.who;
     }
 
     /// One sample of the whistle (its rasp from the noise), the pitch bent by the cylinder's wow.
@@ -176,11 +187,11 @@ impl Whistle {
             pure
         };
         let x = tone * edges * swell * beat * n.amp * self.gain;
-        if self.far {
-            // the far birds' highs lost on the way to the horn
-            self.dark.low(x, 2600.0, sr) * 1.2
-        } else {
-            x
+        // the far birds' highs lost on the way to the horn; the others' a little, the wild ones' more
+        match self.who {
+            Who::Mine => x,
+            Who::Other => self.dark.low(x, 3800.0, sr) * 1.1,
+            Who::Wild => self.dark.low(x, 2200.0, sr) * 1.25,
         }
     }
 }
@@ -190,9 +201,15 @@ struct Horn {
     voices: [Whistle; VOICES],
     noise: Noise,
     hp: [Svf; 2],
-    lp: [Svf; 3],
-    /// the limiter's hold on the loudest of late
+    lp: [Svf; 2],
+    lp_pole: OnePole,
+    /// the horn's band again after the reproducer's own saturation, so nothing above it is made there
+    post: [Svf; 2],
+    /// the limiter's gain (1 open), and the others' room
     limit: f32,
+    room: Room,
+    /// how far the wild birds give way while people's birds sing (0..1)
+    duck: f32,
     res: [Svf; 2],
     hiss: OnePole,
     crack: f32,
@@ -247,43 +264,117 @@ impl Synth for Horn {
             self.rev = (self.rev + REV / sr).fract();
             // the cylinder a touch off centre: the pitch swings 0.3% once a turn
             let wow = 1.0 + 0.003 * voice::sine(self.rev);
-            let mut x = 0.0;
+            let (mut mine, mut other, mut wild) = (0.0, 0.0, 0.0);
             for v in &mut self.voices {
                 if v.on {
-                    x += v.tick(sr, wow, &mut self.noise);
+                    let y = v.tick(sr, wow, &mut self.noise);
+                    match v.who {
+                        Who::Mine => mine += y,
+                        Who::Other => other += y,
+                        Who::Wild => wild += y,
+                    }
                 }
             }
-            x *= 0.17;
-            // the horn and diaphragm: almost nothing under 200 Hz or over 5 kHz, two resonances between
+            // the wild give way a little (a third at most) while the others sing, so more people is more
+            // voices heard, not more noise
+            let busy = other.abs().min(0.3) / 0.3;
+            let k = if busy > self.duck { 30.0 } else { 2.0 };
+            self.duck += (busy - self.duck) * (k / sr);
+            let x = (mine + other + self.room.tick(other) * 0.55 + wild * (1.0 - 0.33 * self.duck))
+                * 0.17;
+            // the horn and diaphragm: almost nothing under 200 Hz or over 4.5 kHz, and its throat's two
+            // resonances in the middle, where an acoustic record's voice is
             let mut band = x;
             for f in &mut self.hp {
-                band = f.tick(band, 220.0, 1.4, sr).high;
+                band = f.tick(band, 240.0, 0.9, sr).high;
             }
-            let a = self.res[0].tick(band, 1100.0, 1.6, sr).band;
-            let b = self.res[1].tick(band, 2700.0, 2.2, sr).band;
-            let y = band * 0.55 + a * 0.5 + b * 0.45;
+            let a = self.res[0].tick(band, 950.0, 1.5, sr).band;
+            let b = self.res[1].tick(band, 2300.0, 1.8, sr).band;
+            let y = band * 0.45 + a * 0.75 + b * 0.6;
             // the wax: hiss, a crackle now and then, a soft thump as the cylinder comes round
-            let hiss = self.hiss.low(self.noise.white(), 2800.0, sr) * 0.03;
-            if self.noise.uniform() < 7.0 / sr {
-                self.crack = 0.25 + 0.5 * self.noise.uniform();
+            let hiss = self.hiss.low(self.noise.white(), 2400.0, sr) * 0.026;
+            if self.noise.uniform() < 6.0 / sr {
+                self.crack = 0.2 + 0.4 * self.noise.uniform();
             }
             self.crack *= 0.985;
             let crack = self
                 .crack_lp
-                .low(self.crack * self.noise.white(), 3500.0, sr);
+                .low(self.crack * self.noise.white(), 2500.0, sr);
             let thump =
-                0.012 * voice::sine(self.rev * 2.0) * (-12.0 * (self.rev * 2.0).fract()).exp();
-            // the reproducer plays the wax's noise through the same horn as the song: steeply shut over 5 kHz
-            let mut z = y * 1.4 + hiss + crack * 0.6 + thump;
-            for f in &mut self.lp {
-                z = f.tick(z, 4800.0, 1.3, sr).low;
+                0.01 * voice::sine(self.rev * 2.0) * (-12.0 * (self.rev * 2.0).fract()).exp();
+            // the reproducer plays the wax's noise through the same horn as the song: shut over 4.5 kHz, flat
+            // under 4 kHz, then with the band again after the saturation about -11 dB at 6 kHz, -28 at 8 and
+            // -42 at 10 (measured at 48 kHz). Chamberlin's filter can't be damped past about 1.3 this high
+            // (its corner is held down to stay stable), so the steepness comes from five gentle poles.
+            let mut z = y * 1.4 + hiss + crack * 0.5 + thump;
+            for (f, q) in self.lp.iter_mut().zip([0.6, 1.25]) {
+                z = f.tick(z, 4300.0, q, sr).low;
             }
-            let s = voice::soft(z * 1.25);
-            // a limiter: never past 0.85 (-1.4 dBFS), however many sing
-            self.limit = (self.limit * (1.0 - 8.0 / sr)).max(s.abs());
-            let s = voice::settled(s * (0.85 / self.limit.max(0.85)));
+            let z = self.lp_pole.low(z, 5000.0, sr);
+            let mut s = voice::soft(z * 1.25);
+            for (f, q) in self.post.iter_mut().zip([0.9, 1.25]) {
+                s = f.tick(s, 4600.0, q, sr).low;
+            }
+            // a limiter: a gain that closes fast and opens slowly, never letting past 0.8 (-1.9 dBFS)
+            let want = (0.8 / s.abs().max(1e-6)).min(1.0);
+            self.limit = if want < self.limit {
+                want
+            } else {
+                self.limit + (1.0 - self.limit) * (3.0 / sr)
+            };
+            let s = voice::settled(s * self.limit);
             voice::put(frame, s, s);
         }
         self.crack = voice::rest(self.crack);
+        self.room.rest();
+    }
+}
+
+/// The others' room: a short, soft bloom after each of their phrases (three combs and an all-pass, made once
+/// with the synth), so a stranger's song is heard as a voice in a space of its own, fading as its mark fades.
+struct Room {
+    combs: [(Vec<f32>, usize, OnePole); 3],
+    pass: (Vec<f32>, usize),
+}
+
+impl Room {
+    fn new() -> Room {
+        // at 48 kHz: 31, 37 and 43 ms, the all-pass 7 ms (at other rates a little longer or shorter)
+        let comb = |n: usize| (vec![0.0; n], 0, OnePole(0.0));
+        Room {
+            combs: [comb(1489), comb(1777), comb(2063)],
+            pass: (vec![0.0; 337], 0),
+        }
+    }
+
+    fn tick(&mut self, x: f32) -> f32 {
+        let mut y = 0.0;
+        for (buf, i, damp) in &mut self.combs {
+            let out = buf[*i];
+            // highs die first in the room
+            let d = damp.low(out, 2500.0, 48_000.0);
+            buf[*i] = x + d * 0.72;
+            *i = (*i + 1) % buf.len();
+            y += out;
+        }
+        let (buf, i) = &mut self.pass;
+        let b = buf[*i];
+        let v = y / 3.0 + b * 0.5;
+        buf[*i] = v;
+        *i = (*i + 1) % buf.len();
+        b - v * 0.5
+    }
+
+    /// No numbers too small to matter left circulating.
+    fn rest(&mut self) {
+        for (buf, _, d) in &mut self.combs {
+            for v in buf.iter_mut() {
+                *v = voice::rest(*v);
+            }
+            d.0 = voice::rest(d.0);
+        }
+        for v in self.pass.0.iter_mut() {
+            *v = voice::rest(*v);
+        }
     }
 }

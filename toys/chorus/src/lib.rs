@@ -13,6 +13,7 @@
 
 pub mod birds;
 pub mod crowd;
+pub mod figures;
 pub mod film;
 pub mod marks;
 pub mod sky;
@@ -25,7 +26,7 @@ mod words;
 use birds::{Bird, Rules, Wild};
 use film::Film;
 use sky::View;
-use sound::Gramophone;
+use sound::{Gramophone, Who};
 use std::sync::{Arc, Mutex};
 use toy_kit::switches::Switch;
 use toy_kit::voice::Noise;
@@ -69,7 +70,16 @@ struct Other {
     seat: u32,
     bird: Bird,
     alpha: f32,
+    leaving: bool,
 }
+
+/// The most of the others' phrases started for the ear in a second: a crowd is more voices, never a din.
+const OTHERS_A_SECOND: usize = 3;
+/// With the hour hurried, the green record is exposed this much of the Earth's time after the red (days):
+/// twelve minutes (three degrees of the turning Earth), so the dawn's soft edge, moving over the land between
+/// them, stands fringed red on one side and green on the other. (Invented: a real time-lapse at this pace
+/// would put about twenty seconds between them, a hair's width.)
+const LAPSE: f64 = 12.0 / 1440.0;
 
 pub struct Chorus {
     film: Film,
@@ -93,6 +103,13 @@ pub struct Chorus {
     reduce: bool,
     gram: Gramophone,
     rng: Noise,
+    /// the others' phrases heard this second (from when)
+    others_t: f64,
+    others_n: usize,
+    /// the clock when the toy opened (the check's strangers place their birds by it)
+    opened: f64,
+    /// the eye at the last frame drawn: (t, lon, tilt)
+    last_look: (f64, f64, f64),
 }
 
 /// Days since J2000, now.
@@ -164,7 +181,7 @@ impl Chorus {
             if marks::on(b, &view, p, self.t) {
                 let seed = (self.rng.uniform() * 1.0e9) as u32;
                 let phrase = b.sing_now(self.t, seed, rules);
-                self.gram.sing(phrase, 1.0, true);
+                self.gram.sing(phrase, 1.0, Who::Mine);
                 self.world.call(seed);
                 ctx.haptic();
                 return;
@@ -179,7 +196,7 @@ impl Chorus {
         };
         let seed = (self.rng.uniform() * 1.0e9) as u32;
         let bird = Bird::new(lon, lat, song, seed, self.t, from);
-        self.gram.sing(songs::tsip(bird.pitch), 0.9, true);
+        self.gram.sing(songs::tsip(bird.pitch), 0.9, Who::Mine);
         self.me = Some(bird);
         self.world.place(lon, lat, song as u8);
         ctx.haptic();
@@ -240,10 +257,10 @@ impl Chorus {
                 Some(o) => {
                     if (o.bird.lon, o.bird.lat) != (p.lon, p.lat) {
                         let from = sky::lonlat(o.bird.at(t).0);
-                        let voice = o.bird.voice;
-                        o.bird = Bird::new(p.lon, p.lat, song, voice.seed, t, from);
+                        o.bird = Bird::new(p.lon, p.lat, song, o.bird.id, t, from);
                     }
                     o.alpha = alpha;
+                    o.leaving = p.gone.is_some();
                 }
                 None => {
                     let seed = p.seat.wrapping_mul(2_654_435_761);
@@ -252,6 +269,7 @@ impl Chorus {
                         seat: p.seat,
                         bird: Bird::new(p.lon, p.lat, song, seed, t, from),
                         alpha,
+                        leaving: p.gone.is_some(),
                     });
                 }
             }
@@ -280,13 +298,24 @@ impl Chorus {
         (awake as f32, lit as f32)
     }
 
-    /// How loud someone else's bird is: by how near the middle of the view it sits.
+    /// How loud someone else's bird is: by how near the middle of the view it sits (always under mine).
     fn gain(&self, b: &Bird) -> f32 {
         let facing = sky::dot(sky::unit(b.lon, b.lat), self.view().f);
         if facing <= 0.0 {
             0.0
         } else {
-            (0.12 + 0.35 * facing * facing) as f32
+            (0.28 + 0.27 * facing * facing) as f32
+        }
+    }
+
+    /// Someone else's phrase to the horn, if the others haven't had their share of this second.
+    fn heard_other(&mut self, p: songs::Phrase, g: f32) {
+        if self.t - self.others_t >= 1.0 {
+            (self.others_t, self.others_n) = (self.t, 0);
+        }
+        if self.others_n < OTHERS_A_SECOND && g > 0.0 {
+            self.others_n += 1;
+            self.gram.sing(p, g, Who::Other);
         }
     }
 
@@ -296,30 +325,79 @@ impl Chorus {
             if let Some(i) = self.others.iter().position(|o| o.seat == seat) {
                 let p = self.others[i].bird.sing_now(t, seed, rules);
                 let g = self.gain(&self.others[i].bird) * self.others[i].alpha;
-                self.gram.sing(p, g, false);
+                self.heard_other(p, g);
             }
         }
         if let Some(b) = self.me.as_mut() {
             if let Some(p) = b.step(t, sun, rules, &mut self.rng) {
-                self.gram.sing(p, 1.0, true);
+                self.gram.sing(p, 1.0, Who::Mine);
             }
         }
         for i in 0..self.others.len() {
-            let gone = self.others[i].alpha < 1.0
-                && self
-                    .world
-                    .peers
-                    .iter()
-                    .any(|p| p.seat == self.others[i].seat && p.gone.is_some());
-            if gone {
+            if self.others[i].alpha < 1.0 && self.others[i].leaving {
                 continue;
             }
             let rng = &mut self.rng;
-            if let Some(p) = self.others[i].bird.step(t, sun, rules, rng) {
+            if let Some(p) = self.others[i].bird.step_other(t, sun, rules, rng) {
                 let g = self.gain(&self.others[i].bird);
-                self.gram.sing(p, g, false);
+                self.heard_other(p, g);
             }
         }
+    }
+
+    /// Where a stranger of the check's crowd puts its bird (seat `seat`): land facing the eye as the toy opened,
+    /// most of them in the dawn or in the night just west of it (where the dawn comes next, as people would
+    /// set them: the toy asks for the land in the dawn), a few anywhere in view; the same place every time.
+    fn stranger_site(&self, seat: u32) -> Option<(f64, f64)> {
+        let (c, r) = layout(self.size);
+        let (slon, _) = sky::subsolar(self.opened);
+        let view = View::new(slon - BEHIND_SUN, 18.0, c, r);
+        let (lon, lat) = sky::subsolar(self.opened);
+        let sun = sky::unit(lon, lat);
+        let sites = &self.wild.sites;
+        let n = sites.len().max(1);
+        let from = (seat as usize).wrapping_mul(2_654_435_761) % n;
+        let anywhere = seat.is_multiple_of(5);
+        (0..n)
+            .map(|k| &sites[(from + k * 7919) % n])
+            .find(|s| {
+                let alt = sky::altitude(s.p, sun);
+                let ahead = birds::morning(s.p, sun) && (-34.0..1.0).contains(&alt);
+                view.project(s.p).1 > 0.3 && (anywhere || ahead)
+            })
+            .map(|s| sky::lonlat(s.p))
+    }
+
+    /// The eye at exposure `k` of this frame (the older of two due in one frame is shot from where the eye was
+    /// then), and the sun the record saw: the green record, with the hour hurried, [`LAPSE`] later.
+    fn exposure(&self, k: i64, view: &View) -> (View, [f64; 3]) {
+        let tk = k as f64 / film::EXPOSURES;
+        let (lt, llon, ltilt) = self.last_look;
+        let (lon, tilt) = self.look();
+        let w = if self.t > lt {
+            ((tk - lt) / (self.t - lt)).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let dl = ((lon - llon + 540.0).rem_euclid(360.0)) - 180.0;
+        let v = if w < 1.0 && dl.abs() < 30.0 {
+            View::new(llon + dl * w, ltilt + (tilt - ltilt) * w, view.c, view.r)
+        } else {
+            *view
+        };
+        let late = if k.rem_euclid(2) == 1 && self.clock.hurried {
+            LAPSE
+        } else {
+            0.0
+        };
+        let (slon, slat) = sky::subsolar(self.clock.days + late);
+        (v, sky::unit(slon, slat))
+    }
+
+    /// The eye's longitude and tilt now.
+    fn look(&self) -> (f64, f64) {
+        let (slon, _) = sky::subsolar(self.clock.days);
+        (slon - BEHIND_SUN + self.turn, self.tilt)
     }
 }
 
@@ -356,18 +434,15 @@ impl Toy for Chorus {
             reduce: ctx.reduce_motion,
             gram: Gramophone::default(),
             rng: Noise::new(0xC0_0105),
+            others_t: f64::NEG_INFINITY,
+            others_n: 0,
+            opened: days,
+            last_look: (f64::NEG_INFINITY, 0.0, 0.0),
         };
         let n = crowd::wanted();
         if n > 0 {
-            // the harness's crowd: strangers whose birds sit on the land now in view
-            let view = toy.view();
-            let sites: Vec<(f64, f64)> = toy
-                .wild
-                .sites
-                .iter()
-                .filter(|s| view.project(s.p).1 > 0.35)
-                .map(|s| sky::lonlat(s.p))
-                .collect();
+            // the harness's crowd: strangers whose birds sit where the check's would
+            let sites: Vec<(f64, f64)> = (1..=n).filter_map(|i| toy.stranger_site(i)).collect();
             let c = Arc::new(Mutex::new(crowd::Crowd::new(n, &sites)));
             toy.world = World::new(Box::new(crowd::CrowdNet(c.clone())));
             toy.crowd = Some(c);
@@ -466,14 +541,7 @@ impl Toy for Chorus {
                 r: self.clock.hurried as u8,
             }));
         }
-        // (on the land facing the reader, as a crowd would be found: the harness's way too)
-        let view = self.view();
-        let sites = &self.wild.sites;
-        let from = (seat as usize).wrapping_mul(2_654_435_761) % sites.len().max(1);
-        let site = (0..sites.len())
-            .map(|k| &sites[(from + k * 7919) % sites.len()])
-            .find(|s| view.project(s.p).1 > 0.35)?;
-        let (lon, lat) = sky::lonlat(site.p);
+        let (lon, lat) = self.stranger_site(seat as u32)?;
         let m = match roll % 12 {
             0..=3 => Msg::Bird {
                 x: (lon * 100.0).round() as i32,
@@ -542,7 +610,8 @@ impl Toy for Chorus {
             })
             .collect();
         for k in self.film.due(t) {
-            marks::wild(&mut self.film.painter, &self.wild, &view, t, px);
+            let (view, sun) = self.exposure(k, &view);
+            marks::wild(&mut self.film.painter, &self.wild, &view, sun, t, px);
             for f in &others {
                 marks::other(&mut self.film.painter, f, &view, px);
             }
@@ -560,6 +629,8 @@ impl Toy for Chorus {
             }
             self.film.expose(&ctx.gpu, k, &view, sun, t, self.ppp);
         }
+        let (lon, tilt) = self.look();
+        self.last_look = (t, lon, tilt);
         self.film.print(&ctx.gpu, out, t);
     }
 

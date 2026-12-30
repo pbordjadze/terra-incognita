@@ -120,10 +120,11 @@ pub fn region(lon: f64, lat: f64) -> &'static [Song] {
     use Song::*;
     const PALEARCTIC: &[Song] = &[Robin, Blackbird, Thrush, Wren];
     const EAST_ASIA: &[Song] = &[BushWarbler, Thrush, Wren];
-    const NEARCTIC: &[Song] = &[AmRobin, Cardinal, Dove, Wren];
-    const NEOTROPIC: &[Song] = &[Sparrow, Dove, Blackbird];
-    const AFROTROPIC: &[Song] = &[RobinChat, Dove];
-    const INDOMALAYA: &[Song] = &[MagpieRobin, Koel, Dove];
+    // (a kind named twice is twice as common there; the doves are a few among many)
+    const NEARCTIC: &[Song] = &[AmRobin, Cardinal, Wren, AmRobin, Cardinal, Dove];
+    const NEOTROPIC: &[Song] = &[Sparrow, Blackbird, Sparrow, Blackbird, Dove];
+    const AFROTROPIC: &[Song] = &[RobinChat, RobinChat, RobinChat, Dove];
+    const INDOMALAYA: &[Song] = &[MagpieRobin, Koel, MagpieRobin, Dove];
     const AUSTRALASIA: &[Song] = &[Magpie, Kookaburra];
     if lon < -30.0 {
         if lat > 16.0 {
