@@ -358,7 +358,7 @@ fn arm(
 fn bowl_at(p: &Pose) -> [f64; 2] {
     let u = p.u;
     if p.mood == Mood::Asking {
-        [p.head[0] - 3.6 * u, p.head[1] - 7.0 * u]
+        [p.head[0] - 4.8 * u, p.head[1] - 6.6 * u]
     } else if p.mood == Mood::Dismayed {
         [p.sh[0] - 3.4 * u, p.sh[1] + 1.8 * u]
     } else {
@@ -371,8 +371,9 @@ fn bowl_arm(b: &mut Brush, f: &Flume, g: usize, p: &Pose, m: Moment) {
     let u = p.u;
     let shoulder = [p.sh[0] - 2.4 * u, p.sh[1] + 0.9 * u];
     let bowl = bowl_at(p);
+    let out = if p.mood == Mood::Asking { 4.2 } else { 2.8 };
     let elbow = [
-        shoulder[0] - 2.8 * u,
+        shoulder[0] - out * u,
         (shoulder[1] + bowl[1]) * 0.5 + 1.2 * u,
     ];
     arm(b, shoulder, elbow, [bowl[0], bowl[1] + 1.6 * u], u, k.cloth);

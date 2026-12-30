@@ -34,16 +34,15 @@ pub fn bowl_shape(b: &mut Brush, c: [f64; 2], r: f64, heap: f64, player: Option<
             );
         }
     }
-    // the body, rim to foot: rounded in, as a bowl turned on the wheel
-    let rows = [
-        (0.98, -0.12),
-        (0.92, 0.08),
-        (0.8, 0.26),
-        (0.62, 0.42),
-        (0.4, 0.54),
-    ];
-    for (k, col) in [(r * 0.11 + INK, INK_C), (r * 0.11, PORCELAIN)] {
-        for (wd, y) in rows {
+    // the body, rim to foot: rounded in, as a bowl turned on the wheel, traced as one shape
+    let rows = 12;
+    let row = |i: usize| {
+        let t = i as f64 / (rows - 1) as f64;
+        (0.97 - 0.6 * t.powf(1.8), -0.1 + 0.62 * t)
+    };
+    for (k, col) in [(r * 0.07 + INK, INK_C), (r * 0.07, PORCELAIN)] {
+        for i in 0..rows {
+            let (wd, y) = row(i);
             b.line(
                 [c[0] - r * wd, c[1] + r * y],
                 [c[0] + r * wd, c[1] + r * y],
@@ -52,12 +51,26 @@ pub fn bowl_shape(b: &mut Brush, c: [f64; 2], r: f64, heap: f64, player: Option<
             );
         }
         b.line(
-            [c[0] - r * 0.3, c[1] + r * 0.64],
-            [c[0] + r * 0.3, c[1] + r * 0.64],
-            k,
+            [c[0] - r * 0.3, c[1] + r * 0.62],
+            [c[0] + r * 0.3, c[1] + r * 0.62],
+            k * 1.2,
             col,
         );
     }
+    // its turned shadow, away from the light, and the rim's lip
+    b.wash(
+        [c[0] + r * 0.45, c[1] + r * 0.12],
+        [c[0] + r * 0.25, c[1] + r * 0.4],
+        r * 0.18,
+        r * 0.16,
+        [0.70, 0.70, 0.72, 0.6],
+    );
+    b.line(
+        [c[0] - r * 0.92, c[1] - r * 0.1],
+        [c[0] + r * 0.92, c[1] - r * 0.1],
+        r * 0.025,
+        [0.62, 0.62, 0.64, 1.0],
+    );
     b.wash(
         [c[0] - r * 0.5, c[1] + r * 0.05],
         [c[0] - r * 0.2, c[1] + r * 0.3],
@@ -146,7 +159,7 @@ pub fn stack(
         [0.80, 0.64, 0.42, 1.0],
     );
     mark(b, [c[0], c[1] + r * 0.66], half * 0.8, r * 0.035, player);
-    let step = r * 0.56;
+    let step = r * 0.74;
     for i in 0..n.min(BUNDLES) {
         let at = [
             c[0] + ((i * 7 % 3) as f64 - 1.0) * r * 0.04,
