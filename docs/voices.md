@@ -112,3 +112,4 @@ sample-and-hold of uniform noise).
 | Ijen | Brakhage, The Dante Quartet (1987) | silent | the projector's claw and shutter, and the paint over the strip's edge read as a sound track: the fire's roar, the jets' hiss, sulfur crackling as it cools |
 | Uluṟu | Petty, Leisure (1976) | Michael Carlos's score | a Moog modular patch on `voice::analog` through a 16 mm optical track: rain through the ladder filter, the falls as pink noise, thunder swept down, three frogs |
 | Fakarava | Man Ray, Le Retour à la raison (1923) | silent | Russolo's intonarumori, Paris 1921: the thunder box for the groupers' boom, the howler as they rise, the crackler for the spawn, a hisser for the sharks, the gurgler for the tide |
+| Go | Yasuji Murata's kirigami | slate and shell on kaya, heard live, hyōshigi | the room of a silent hall |
