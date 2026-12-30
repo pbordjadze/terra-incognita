@@ -38,9 +38,9 @@ fn a_line_that_does_not_wait_loses_signals() {
 #[test]
 fn mist_and_night_hold_the_line() {
     let mut w = World::new(1, 3);
-    w.clock = 170.0;
+    w.clock = 55.0;
     assert!(!w.sees(3));
-    w.clock = 60.0;
+    w.clock = 20.0;
     assert!(w.sees(3));
 }
 

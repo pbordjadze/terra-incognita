@@ -29,15 +29,15 @@ fn figure(out: &mut Vec<Cue>, sig: Sig, wait: f32, amp: f32, pan: f32, stop: u8)
     out.push(Cue::Pipe {
         wait,
         f: a * low,
-        len: 0.16,
+        len: 0.24,
         amp,
         pan,
         stop,
     });
     out.push(Cue::Pipe {
-        wait: wait + 0.15,
+        wait: wait + 0.22,
         f: b * low,
-        len: 0.24,
+        len: 0.38,
         amp,
         pan,
         stop,
@@ -83,7 +83,12 @@ impl Ear {
             pan,
             dull,
         });
-        let (stop, amp) = if friend { (1, 0.3) } else { (0, 0.26 * amp) };
+        // the reader's own signal sung out; the stations beside answering it, quieter, as it passes along
+        let (stop, amp) = if friend {
+            (1, 0.38)
+        } else {
+            (0, (0.5 * amp).max(0.12))
+        };
         figure(out, sig, 0.05, amp, pan, stop);
     }
 

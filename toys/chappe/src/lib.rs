@@ -5,7 +5,7 @@
 //!
 //! The reader keeps one station: they turn its wings to match the station on the right (the one before,
 //! towards Lille) and tap its beam to finish the signal, which the station on the left then copies. A
-//! dispatch that reaches Paris as Lille sent it is saluted down the line, the sun breaks through and the
+//! dispatch that reaches Paris as Lille sent it is saluted down the line, the light warms on the cloth and the
 //! serinette plays it; a pennant goes up on the reader's line for each one brought whole in the day.
 //! Alone, the other stations are kept by their stationnaires; friends on their own phones keep the stations
 //! beside the reader's (`play.rs`, `net.rs`).

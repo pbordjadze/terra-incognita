@@ -300,7 +300,8 @@ impl Organ {
         let lvl = self
             .wind_l
             .low(self.wind * (0.4 + 0.6 * self.gust), 2.0, sr);
-        s * lvl * 0.95
+        // kept low under the pipes (about 6 dB under the first cut, the whole raised after): a bed, not the voice
+        s * lvl * 0.3
     }
 
     fn rope(&mut self, dt: f32, sr: f32) -> f32 {
@@ -347,7 +348,7 @@ impl Synth for Organ {
             let rope = self.rope(dt, sr);
             l += w * 0.9 + rope;
             r += w * 1.05 + rope;
-            put(frame, soft(l * 0.8), soft(r * 0.8));
+            put(frame, soft(l * 1.3), soft(r * 1.3));
         }
     }
 }

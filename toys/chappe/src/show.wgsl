@@ -1,12 +1,12 @@
 // The Diorama's hall, each frame (SOURCES.md): the painted cloth lit from in front by the skylight above
 // and from behind by the tall windows, each light through its coloured screens (`lf`, `lb`); a light behind
-// framed to fall on one place only (`lamp`: the windows; a station's own glow when a friend finishes there;
-// the sun's shafts). The front's painting is seen by the light it reflects, through its washes twice; the
+// framed to fall on one place only (`lamp`: the windows; a station's window when a signal is finished there;
+// a stationnaire's lamp lit again once a reader has left). The front's painting is seen by the light it reflects, through its washes twice; the
 // back's by the light through the cloth, the back's coat and the front's washes. In front of the cloth, the
 // pieces that move: the stations' beams and wings, cut and painted black, and the gauzes of mist.
 
 struct Tw {
-  at: vec4<f32>,      // pivot (px), px a metre, 1 if there
+  at: vec4<f32>,      // pivot (px), px a metre, 1 if there (and above 1, its stationnaire's lamp relit)
   ang: vec4<f32>,     // beam, left wing, right wing (radians), how much its last pose still shows
   was: vec4<f32>,     // the last pose, and how far up its pennant flies (0 to 1)
   col: vec4<f32>,     // its keeper's colour, and the framed light's glow behind it
@@ -15,8 +15,8 @@ struct S {
   size: vec2<f32>, time: f32, ppp: f32,
   lf: vec4<f32>,      // the light in front (rgb), the mist's grey over all
   lb: vec4<f32>,      // the light behind (rgb), the lamps
-  lr: vec4<f32>,      // the sun's shafts (rgb), the frame's left edge
-  sun: vec4<f32>,     // where the shafts come from (px), the frame's width, the cloth's scale
+  lr: vec4<f32>,      // unused (rgb), the frame's left edge
+  sun: vec4<f32>,     // unused (xy), the frame's width, the cloth's scale
   mist: vec4<f32>,    // the gauze before each slot 1 to 4
   tally: vec4<f32>,   // dispatches whole today, the night's lamps, the turn of the hall (0 to 1), horizon
   tw: array<Tw, 6>,   // the stations seen (0 to 4) and the manipulator (5)
@@ -74,7 +74,7 @@ fn bar(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, w: f32, slat: f32) -> Cut {
 }
 
 // a station's three pieces at a pose: coverage and the slats' catch of light
-fn machine(p: vec2<f32>, at: vec4<f32>, ang: vec3<f32>) -> vec2<f32> {
+fn machine(p: vec2<f32>, at: vec4<f32>, ang: vec3<f32>, thick: f32) -> vec2<f32> {
   let s = at.z;
   let dir = vec2(cos(ang.x), -sin(ang.x));
   let half = BEAM * 0.5 * s;
@@ -85,9 +85,9 @@ fn machine(p: vec2<f32>, at: vec4<f32>, ang: vec3<f32>) -> vec2<f32> {
   let lt = l + vec2(cos(al), -sin(al)) * WING * s;
   let rt = r + vec2(cos(ar), -sin(ar)) * WING * s;
   let slat = 0.24 * s;
-  let b = bar(p, l, r, max(BEAM_W * s, 1.4), slat);
-  let wl = bar(p, l, lt, max(WING_W * s, 1.2), slat);
-  let wr = bar(p, r, rt, max(WING_W * s, 1.2), slat);
+  let b = bar(p, l, r, max(BEAM_W * s * thick, 1.4), slat);
+  let wl = bar(p, l, lt, max(WING_W * s * thick, 1.2), slat);
+  let wr = bar(p, r, rt, max(WING_W * s * thick, 1.2), slat);
   // the counterweights: thin iron rods back past each pivot, a small weight at the end
   var rods = 0.0;
   if (s > 8.0) {
@@ -152,28 +152,25 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   // what comes through from behind: the back light, the lamps framed on the windows
   let lamps = u.tally.y * b.a;
   var behind = u.lb.rgb + vec3(1.0, 0.72, 0.4) * lamps * 5.0;
-  // the sun's shafts: a framed light behind the sky, fanned from behind the clouds
-  if (u.lr.r + u.lr.g > 0.001 && p.y < u.tally.w) {
-    let d = p - u.sun.xy;
-    let ang = atan2(d.y, d.x);
-    let fan = smoothstep(0.35, 0.9, vnoise(vec2(ang * 9.0, 0.5)) ) * (1.0 - smoothstep(0.0, fw * 1.6, length(d)));
-    behind += u.lr.rgb * (fan * 1.6 + 0.35 * (1.0 - smoothstep(0.0, fw * 0.6, length(d))));
-  }
-  // the glow a station's framed light makes when its keeper finishes a signal there
+  // a station's window lit from behind when a signal is finished there (in its reader's colour, or the
+  // stationnaire's lamp), and that lamp lit again once a reader has left it
   for (var k = 1; k < 5; k++) {
     let t = u.tw[k];
-    if (t.at.w < 0.5 || t.col.w < 0.001) { continue; }
-    let g = 1.0 - smoothstep(0.0, (2.6 + 4.0 * t.col.w) * t.at.z, length(p - t.at.xy - vec2(0.0, 2.0 * t.at.z)));
-    behind += t.col.rgb * g * t.col.w * 1.4;
-  }
-  // a reader's own lamp in their station's window, in their colour, for as long as they keep it (the
-  // framed light behind, on that one place)
-  for (var k = 1; k < 5; k++) {
-    let t = u.tw[k];
-    if (t.at.w < 0.5 || t.was.w < 0.01) { continue; }
+    if (t.at.w < 0.5) { continue; }
     let win = t.at.xy + vec2(0.6, 4.0 + 1.6) * t.at.z;
+    let warm = vec3(1.0, 0.74, 0.38);
+    let tint = mix(warm, t.col.rgb, min(t.was.w * 3.0, 1.0));
     let near = 1.0 - smoothstep(0.6 * t.at.z, 1.0 * t.at.z, length((p - win) * vec2(1.0, 0.7)));
+    // a reader's own lamp in their colour for as long as they keep it
     behind += t.col.rgb * b.a * near * t.was.w * 9.0;
+    if (t.col.w > 0.001) {
+      // a far station's light framed wider than its size, so a signal taken up there reads at a glance
+      let reach = max((1.4 + 2.6 * t.col.w) * t.at.z, fw * 0.09 * t.col.w);
+      let halo = 1.0 - smoothstep(0.0, reach, length(p - win));
+      behind += tint * (b.a * near * 14.0 + halo * halo * 1.4) * t.col.w;
+    }
+    let relit = clamp(t.at.w - 1.0, 0.0, 1.0);
+    behind += warm * b.a * near * relit * 9.0;
   }
   col += behind * through * b.rgb * tf;
   // the moving pieces: the far stations first, then the beside, then the reader's own
@@ -182,10 +179,10 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
     if (t.at.w < 0.5) { continue; }
     // the gauze between the reader and this station is hung in front of it
     if (k > 0) {
-      let m = machine(p, t.at, t.ang.xyz);
+      let m = machine(p, t.at, t.ang.xyz, 1.3);
       var piece = m.x;
       if (t.ang.w > 0.01) {
-        let g = machine(p, t.at, t.was.xyz);
+        let g = machine(p, t.at, t.was.xyz, 1.3);
         // the last pose, fading as the double effect's forms do
         col = mix(col, col * mix(vec3(1.0), t.col.rgb, 0.5) * 0.55, g.x * t.ang.w * (1.0 - piece));
       }
@@ -210,7 +207,7 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   // the reader's own machine, nearest of all, in front of the mist
   let me = u.tw[0];
   if (me.at.w > 0.5) {
-    let m = machine(p, me.at, me.ang.xyz);
+    let m = machine(p, me.at, me.ang.xyz, 1.0);
     let paint = vec3(0.075, 0.07, 0.075) + vec3(0.09, 0.085, 0.08) * m.y;
     col = mix(col, u.lf.rgb * paint + u.lb.rgb * 0.02, m.x);
     let pn = pennant(p, me.at, me.was.w);
@@ -246,12 +243,12 @@ fn gauze(p: vec2<f32>, c: vec2<f32>, half: vec2<f32>, amount: f32, drift: f32) -
   // ribbon of the reader's colour tied on its beam (lit a moment when they finish a signal)
   let hd = u.tw[5];
   if (hd.at.w > 0.5) {
-    let m = machine(p, hd.at, hd.ang.xyz);
+    let m = machine(p, hd.at, hd.ang.xyz, 1.0);
     let grain = vnoise(vec2(dot(p - hd.at.xy, vec2(cos(hd.ang.x), -sin(hd.ang.x))) / hd.at.z * 3.0, 0.5));
     let wood = vec3(0.24, 0.15, 0.09) * (0.85 + 0.3 * grain) + vec3(0.12, 0.09, 0.05) * m.y;
     // its shadow on the field behind, thrown down and right by the skylight
-    let sh = machine(p - vec2(0.18, 0.3) * hd.at.z, hd.at, hd.ang.xyz).x;
-    col = mix(col, col * 0.62, sh * (1.0 - m.x) * 0.7);
+    let sh = machine(p - vec2(0.12, 0.2) * hd.at.z, hd.at, hd.ang.xyz, 1.0).x;
+    col = mix(col, col * 0.7, sh * (1.0 - m.x) * 0.45);
     col = mix(col, u.lf.rgb * wood + u.lb.rgb * 0.03, m.x);
     let boss = 1.0 - smoothstep(0.17 * hd.at.z, 0.17 * hd.at.z + 1.2, length(p - hd.at.xy));
     col = mix(col, u.lf.rgb * vec3(0.78, 0.6, 0.3), boss);

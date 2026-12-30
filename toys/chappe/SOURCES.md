@@ -57,7 +57,7 @@ Claude Chappe's optical telegraph, the line from Paris to Lille, 1794.
 Quesnoy: the sources agree, with the dispatch sent from Lille to Paris (so the line here runs from Lille, on the
 right, towards Paris, on the left). The line had about fifteen stations; the brief's row does not count them.
 
-**Invented here.** The line is eight stations, not fifteen or so; a day is three minutes; the dispatches' signals
+**Invented here.** The line is eight stations, not fifteen or so; a day is one minute (so the Diorama's turn from day to night is seen every minute); the dispatches' signals
 are made up (the 1794 vocabulary's pages are not in these sources), six to a dispatch; a dispatch that arrives
 wrong is sent again once; the stationnaires never err and take a second or two, not up to twenty; the line's
 salute (both wings up, passed back from Paris) and the pennants (a reader's colour on the mast, the day's
@@ -106,8 +106,11 @@ drawing, then transparent washes only (written as what they let through), poolin
 settling in the weave, nothing white but the cloth; on the back, a coat of Clichy white lighter at the selvedges,
 the night modelled in grey by its opacity alone, then transparent glazes. Each frame the two faces are lit: the
 skylight in front through coloured screens (warm at midday, rose low, grey in mist), the back windows through red
-at dusk and blue at night, the light behind framed on the stations' windows and, when a dispatch comes whole, on
-the sky; a friend's lamp is framed on their station's window, in their colour, for as long as they keep it. The
+at dusk and blue at night, the light behind framed on the stations' windows (lit a moment when a station
+finishes a signal; a friend's in their colour for as long as they keep it, the stationnaire's own lamp lit again
+after they go). The day turns once a minute, the front light going down as the back light comes up, the cloth's
+day giving way to its night as the account's "transitions du matin au soir"; a dispatch come whole warms the
+skylight's screen while the line salutes. The
 clouds are left as bare cloth, the blue laid round them pooling a little darker where it dried against their edges,
 their bellies glazed grey after. The calico's weave and its seams show, the seams dark in the light from behind. When this phone's station
 changes (joining a friend), the hall dims and comes back, as the audience was turned to the second tableau.

@@ -1,14 +1,15 @@
 //! The day and the mist, both pure functions of the line's one clock (and the world's seed), so every phone
 //! that has the keeper's clock sees the same light and the same mist without being sent either.
 //!
-//! The service ran from sunrise to sunset and stopped for night and mist (SOURCES.md); a day here is three
-//! minutes: dawn, a long day, dusk, a short night.
+//! The service ran from sunrise to sunset and stopped for night and mist (SOURCES.md); a day here is one
+//! minute, so the Diorama's whole turn from day to night is seen every minute: dawn, the day, a long dusk as
+//! the light goes round behind the cloth, a short night.
 
 /// A day's length and its turns (seconds of the line's clock).
-pub const DAY: f64 = 180.0;
-const DAWN: f64 = 9.0;
-const DUSK_AT: f64 = 148.0;
-const DUSK: f64 = 13.0;
+pub const DAY: f64 = 60.0;
+const DAWN: f64 = 5.0;
+const DUSK_AT: f64 = 36.0;
+const DUSK: f64 = 14.0;
 /// Below this much light a stationnaire can no longer read the next tower's arms.
 pub const READABLE: f32 = 0.4;
 /// Mist this thick between two towers hides one from the other.
@@ -75,16 +76,17 @@ pub struct Bank {
     pub thick: f32,
 }
 
-/// A day's bank, if it has one. The world's first day has one late in the morning, so a reader who opens the
-/// toy sees the line work before the mist stops it.
+/// A day's bank, if it has one. The world's first two days are clear, so a reader who opens the toy sees the
+/// line work, the day turn to night and a dispatch come in; the third has one in its morning; after that,
+/// about one day in two.
 pub fn bank(seed: u32, day: u32) -> Option<Bank> {
-    if day > 0 && unit(seed, day * 3) < 0.25 {
+    if day < 2 || (day > 2 && unit(seed, day * 3) < 0.5) {
         return None;
     }
-    let start = if day == 0 {
-        62.0
+    let start = if day == 2 {
+        6.0
     } else {
-        20.0 + 60.0 * unit(seed, day * 3 + 1)
+        4.0 + 14.0 * unit(seed, day * 3 + 1)
     };
     let dir = if unit(seed, day * 3 + 2) < 0.6 {
         1.0
@@ -99,7 +101,7 @@ pub fn bank(seed: u32, day: u32) -> Option<Bank> {
 }
 
 /// How fast a bank drifts (gaps a second) and how wide it is (gaps).
-const DRIFT: f64 = 0.13;
+const DRIFT: f64 = 0.28;
 const WIDTH: f64 = 1.5;
 
 /// How thick the mist is over gap `g` (0 clear, about 1 thick).
@@ -142,22 +144,23 @@ mod tests {
     #[test]
     fn a_day_turns() {
         assert!(light(0.0) < 0.01);
-        assert!((light(60.0) - 1.0).abs() < 1e-6);
-        assert!(light(170.0) < 0.01);
-        assert!(light(DAY + 60.0) > 0.99);
+        assert!((light(20.0) - 1.0).abs() < 1e-6);
+        assert!(light(55.0) < 0.01);
+        assert!(light(DAY + 20.0) > 0.99);
     }
 
     #[test]
-    fn the_first_days_mist_comes_and_goes() {
+    fn the_third_days_mist_comes_and_goes() {
         let seed = 7;
         assert_eq!(mist(seed, 30.0, 3), 0.0);
-        let most = (0..1800)
-            .map(|i| mist(seed, 62.0 + i as f64 * 0.1, 3))
+        let most = (0..600)
+            .map(|i| mist(seed, 2.0 * DAY + i as f64 * 0.1, 3))
             .fold(0.0f32, f32::max);
         assert!(
             most > BLIND,
             "the bank should blind gap 3 at some point: {most}"
         );
-        assert_eq!(mist(seed, 179.0, 3), 0.0);
+        assert_eq!(mist(seed, 3.0 * DAY - 1.0, 3), 0.0);
+        assert_eq!(mist(seed, DAY + 20.0, 3), 0.0);
     }
 }

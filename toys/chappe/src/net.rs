@@ -171,6 +171,7 @@ pub fn tower(v: &[f64]) -> Option<TowerNums> {
 /// count gone up is a signal finished there, heard and marked here).
 pub fn take_tower(w: &mut World, (t, arms, carry, n): TowerNums) {
     let clock = w.clock;
+    let right = t == 0 || w.towers[t - 1].carry.map(|c| c.1) == Some(arms);
     let tw = &mut w.towers[t];
     if tw.want != arms {
         tw.was = tw.ang;
@@ -183,6 +184,7 @@ pub fn take_tower(w: &mut World, (t, arms, carry, n): TowerNums) {
         tw.finishes = n;
         if fresh && arms.finished() {
             tw.finished_at = clock;
+            tw.right = right;
             w.event(Event::Finished {
                 tower: t,
                 sig: arms,

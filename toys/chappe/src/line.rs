@@ -27,6 +27,8 @@ pub const PAYOFF: f64 = 9.0;
 pub const REPEATS: u8 = 1;
 /// The most events a step can make (sound and haptics read them; more are dropped).
 pub const MAX_EVENTS: usize = 64;
+/// The line's clock when a reader finds it: the morning's work begun.
+pub const START: f64 = 6.0;
 /// The rules a reader can switch off (`Toy::switches`).
 pub const RULES: [&str; 3] = [
     "Mist hides the towers",
@@ -110,6 +112,8 @@ pub struct Tower {
     pub went: f64,
     /// When it last finished a signal (the line's clock), and its arms before a reader last moved one.
     pub finished_at: f64,
+    /// Whether the last signal it finished was the one its upstream showed (a copy made right).
+    pub right: bool,
     pub was: [f32; 3],
     pub moved_at: f64,
 }
@@ -126,6 +130,7 @@ impl Tower {
             came: -1e6,
             went: -1e6,
             finished_at: -1e6,
+            right: false,
             was: want.angles(),
             moved_at: -1e6,
         }
@@ -202,7 +207,7 @@ impl World {
         towers[mine].keep = Keep::Seat(0);
         World {
             seed,
-            clock: 34.0,
+            clock: START,
             towers,
             id: seed,
             attempt: 0,
@@ -218,7 +223,7 @@ impl World {
             best: 0,
             on: [true; 3],
             events: Vec::with_capacity(MAX_EVENTS),
-            sent_at: 34.0,
+            sent_at: START,
             keeper: true,
             mine,
             day: 0,
@@ -417,6 +422,7 @@ impl World {
         let Some(s) = self.towers[t].shows() else {
             return;
         };
+        let right = t == LILLE || self.towers[t - 1].carry.map(|c| c.1) == Some(s);
         let carry = if t == LILLE {
             let n = self.next as usize;
             if n >= LEN || self.signals[n] != s {
@@ -436,6 +442,7 @@ impl World {
         tw.carry = Some(carry);
         tw.finishes = tw.finishes.wrapping_add(1);
         tw.finished_at = self.clock;
+        tw.right = right;
         self.event(Event::Finished { tower: t, sig: s });
     }
 

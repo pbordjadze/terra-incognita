@@ -80,15 +80,17 @@ pub fn hall(k: &Look) -> Hall {
     let mut back = mix3([0.3, 0.32, 0.44], [0.95, 0.5, 0.3], (glow / 0.7).min(1.0));
     back = scale3(back, (1.0 - l) * 1.9 + glow);
     let lamps = (1.0 - l / 0.6).clamp(0.0, 1.0);
-    // a dispatch come whole: the sun's shafts from behind the clouds over Paris's side, for as long as the
-    // line salutes; one come wrong: the skylight dims a moment
-    let mut rays = [0.0f32; 3];
+    // a dispatch come whole: for as long as the line salutes, the skylight's screens drawn back a little and
+    // a warm one let in (the light of a fine afternoon on the cloth); one come wrong: the skylight dims a moment
     let since = w.clock - w.arrived_at;
     if (0.0..crate::line::PAYOFF).contains(&since) {
         let a = arrival(since, crate::line::PAYOFF);
         if w.whole {
-            rays = scale3([1.0, 0.78, 0.46], a * 1.25);
-            front = scale3(front, 1.0 - 0.25 * a);
+            front = mix3(
+                front,
+                [front[0] * 1.12, front[1] * 1.04, front[2] * 0.88],
+                a,
+            );
         } else {
             front = scale3(front, 1.0 - 0.2 * a);
         }
@@ -112,7 +114,7 @@ pub fn hall(k: &Look) -> Hall {
         ppp: k.ppp,
         lf: [front[0], front[1], front[2], mist * 0.5],
         lb: [back[0], back[1], back[2], 0.0],
-        lr: [rays[0], rays[1], rays[2], at.x0],
+        lr: [0.0, 0.0, 0.0, at.x0],
         sun: [at.x0 + at.fw * 0.24, at.h * 0.15, at.fw, 0.5],
         mist: [gap(-1), gap(0), gap(-2), gap(1)],
         tally: [w.today as f32, lamps, k.turn, at.h * HORIZON],
@@ -120,45 +122,91 @@ pub fn hall(k: &Look) -> Hall {
     }
 }
 
+/// How far up a pennant flies `since` seconds after its reader left the station: held a moment, then
+/// lowered slowly down the staff, hand over hand.
+fn lowered(since: f64) -> f32 {
+    if !(0.0..LOWER_END).contains(&since) {
+        return 0.0;
+    }
+    let x = ((since - 0.8) / (LOWER_END - 0.8)).clamp(0.0, 1.0) as f32;
+    1.0 - x * x * (3.0 - 2.0 * x)
+}
+const LOWER_END: f64 = 4.4;
+
+/// The stationnaire's own lamp lit again in the window once a reader's pennant is down: the line carrying on.
+fn relit(since: f64) -> f32 {
+    let up = ((since - LOWER_END) / 0.8).clamp(0.0, 1.0);
+    let down = ((LOWER_END + 11.0 - since) / 2.0).clamp(0.0, 1.0);
+    up.min(down) as f32
+}
+
+/// A station's window lit after it finished a signal (seconds since): up at once, held, then going down.
+fn window(since: f64) -> f32 {
+    if !(0.0..WINDOW_S).contains(&since) {
+        return 0.0;
+    }
+    let up = (since / 0.15).min(1.0);
+    let down = ((WINDOW_S - since) / 1.2).min(1.0);
+    up.min(down) as f32
+}
+const WINDOW_S: f64 = 2.6;
+
+/// The pennant's dip when its station finished a signal right (`since` seconds ago): down a third and back.
+fn dip(since: f64) -> f32 {
+    if !(0.0..1.4).contains(&since) {
+        return 0.0;
+    }
+    (since / 1.4 * std::f64::consts::PI).sin() as f32
+}
+
 fn piece(k: &Look, seen: &crate::scene::Seen) -> Piece {
     let w = k.world;
     let t = &w.towers[seen.tower];
     let clock = w.clock;
-    let (col, up) = match t.keep {
-        Keep::Seat(s) if k.seat.is_some() => {
-            let up = ((clock - t.came) / 2.2).clamp(0.0, 1.0) as f32;
-            (colour(s), up)
-        }
-        _ => {
-            let since = clock - t.went;
-            let up = if k.seat.is_some() || since < 3.5 {
-                (1.0 - since / 3.5).clamp(0.0, 1.0) as f32
+    let own = seen.tower == k.mine;
+    let (col, mut up) = match t.keep {
+        // the reader's own pennant flies alone too; a friend's only in a room
+        Keep::Seat(s) if k.seat.is_some() || own => {
+            let up = if own && k.seat.is_none() {
+                1.0
             } else {
-                0.0
+                ((clock - t.came) / 2.2).clamp(0.0, 1.0) as f32
             };
-            (colour(k.last.get(seen.tower).copied().unwrap_or(0)), up)
+            (
+                colour(if own { k.seat.unwrap_or(k.was_seat) } else { s }),
+                up,
+            )
         }
+        _ => (
+            colour(k.last.get(seen.tower).copied().unwrap_or(0)),
+            lowered(clock - t.went),
+        ),
     };
+    let f = clock - t.finished_at;
+    if t.right {
+        up *= 1.0 - 0.4 * dip(f);
+    }
     let friend = matches!(t.keep, Keep::Seat(s) if Some(s) != k.seat) && k.seat.is_some();
-    // a friend's mark: the framed light behind their station when they finish a signal, and when they come
-    let mut glow = 0.0f32;
+    // the framed light behind a station's window when it finishes a signal, and when a friend comes
+    let mut glow = if t.right || friend { window(f) } else { 0.0 };
     if friend {
-        let f = clock - t.finished_at;
-        if (0.0..2.0).contains(&f) {
-            glow = glow.max((1.0 - f / 2.0) as f32);
-        }
         let c = clock - t.came;
         if (0.0..3.0).contains(&c) {
             glow = glow.max((c / 0.6).min(1.0).min((3.0 - c) / 1.5) as f32 * 0.8);
         }
     }
+    let lamp = if t.keep == Keep::Itself {
+        relit(clock - t.went)
+    } else {
+        0.0
+    };
     let ghost = if friend {
         (0.8 - (clock - t.moved_at) / 0.9).clamp(0.0, 0.8) as f32
     } else {
         0.0
     };
     Piece {
-        at: [seen.pivot[0], seen.pivot[1], seen.scale, 1.0],
+        at: [seen.pivot[0], seen.pivot[1], seen.scale, 1.0 + lamp],
         ang: [t.ang[0], t.ang[1], t.ang[2], ghost],
         was: [t.was[0], t.was[1], t.was[2], up],
         col: [col[0], col[1], col[2], glow],

@@ -1,6 +1,7 @@
-//! Where things stand on the cloth for one phone: the reader at the foot of their own station's mast, on
-//! its roof, the beam and wings over them against the sky; the station before theirs (towards Lille) on the
-//! hill to the right, the station after (towards Paris) on the hill to the left, and the next ones beyond,
+//! Where things stand on the cloth for one phone: the station before the reader's (towards Lille), the one
+//! they copy, large on the near hill a little right of the middle; the reader's own machine high in the
+//! corner over them, only glimpsed, its mast going down the frame's left edge (the manipulator at their hand
+//! shows it whole); the station after (towards Paris) on the hill to the left, and the next ones beyond,
 //! small on the skyline. Distances are a Diorama's, not the land's: the stations stood 10 to 15 km apart.
 //!
 //! The picture is laid out in a portrait frame (`frame`), centred in a wider window, the land and sky going on
@@ -15,11 +16,11 @@ pub const SLOTS: [i32; 5] = [0, -1, 1, -2, 2];
 /// Where each slot's pivot (the beam's middle) is, as fractions of the frame's width and the screen's
 /// height, and how many frame widths a metre is there.
 const AT: [[f32; 3]; 5] = [
-    [0.5, 0.235, 0.52 / BEAM],
-    [0.79, 0.44, 0.2 / BEAM],
-    [0.2, 0.465, 0.165 / BEAM],
+    [0.13, 0.085, 0.17 / BEAM],
+    [0.6, 0.29, 0.36 / BEAM],
+    [0.3, 0.47, 0.13 / BEAM],
     [0.955, 0.536, 0.06 / BEAM],
-    [0.045, 0.542, 0.05 / BEAM],
+    [0.06, 0.542, 0.05 / BEAM],
 ];
 /// The manipulator's slot, its pivot's height (a fraction of the screen's) and its scale (frame widths a
 /// metre of the machine it models).

@@ -24,7 +24,7 @@ pub fn museum() -> Vec<Exhibit> {
         .see("Read about the serinette", "https://en.wikipedia.org/wiki/Serinette"),
         Exhibit::real(
             "The Chappe telegraph",
-            "Paris to Lille, 1794",
+            "Lille to Paris, 1794",
             "About fifteen towers over 230 km. On 15 August 1794 it brought Paris the news that Le Quesnoy was retaken, about an hour after.",
         )
         .see("Read about the telegraph", "https://en.wikipedia.org/wiki/Chappe_telegraph"),
