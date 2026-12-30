@@ -47,4 +47,18 @@ Changed:
   -16.4 LUFS (start film; ending -14.9).
 - **iPad:** on a shallow margin a pile lies in rows of four and the bottles clear the frame; the lamp's
   light fades across a wide screen's side strips.
+- **The end, as a moment (second pass):** once the winner's caps are counted, the two players lean over the
+  board and shake hands across its middle, pumped twice and held to the next game (a person's opponent
+  offers his hand); the rules' words say so. A far reach leans the man in up to the board's edge, so his arm
+  is an arm's length; the upper arm fuller in its sleeve.
+- **The rules' last line** plainer: "The rules are above: switch off Flying kings and Men jump back for
+  straight checkers."
+- **Saving (found on the way, the other games' lessons):** a game played across a switch (a jump not taken
+  while Must jump was off) was refused when given back under the rules at its end, so it was lost. The save
+  now keeps the rules the game began under and each switch at its ply, and is a fixed point (save, give back,
+  save: one string) for the toy's game, a person's, across switches and a game over, with tests (`keep.rs`);
+  a junk save changes nothing; a switch clears the engine's remembered positions; after a person's game, the
+  touch that plays again never takes the toy's side.
+- **Measured:** loudness -16.6 LUFS (start), -14.9 (ending), -15.8 (play), peaks -4.6 to -4.9 dBFS; the
+  worst frame in the plans 2.4 ms; chaos and chaos --deep pass (1 in 100 frame 1.2 to 1.4 ms, open 4 to 6 ms).
 - Left as it was: twelve prints a second (no critic objected).

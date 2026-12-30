@@ -537,7 +537,7 @@ pub fn note_for(white: bool, col: usize, jump: bool) -> Hit {
 
 /// The thumb's bass under a move, as a ragtime-blues picker alternates it: the low E, then its octave.
 pub fn thumb(n: usize) -> Hit {
-    let (course, fret) = if n % 2 == 0 { (0, 0) } else { (2, 2) };
+    let (course, fret) = if n.is_multiple_of(2) { (0, 0) } else { (2, 2) };
     Hit::Pluck {
         course,
         fret,
