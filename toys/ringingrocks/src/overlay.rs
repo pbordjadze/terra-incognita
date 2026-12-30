@@ -296,17 +296,17 @@ pub fn stroke(p: &mut Painter, v: &View, k: &Stroke, t: f64) {
     // the forearm runs off the frame, wider nearer the lens; the cuff a little paler than the coat
     let mid = [hand[0] + ub[0] * 0.35 * s, hand[1] + ub[1] * 0.35 * s];
     let off = [from[0] + ub[0] * 0.3 * s, from[1] + ub[1] * 0.3 * s];
-    p.line(hand, mid, 0.03 * s, 2.5, grey(0.27, a));
-    p.line(mid, off, 0.045 * s, 3.0, grey(0.2, a));
+    p.line(hand, mid, 0.022 * s, 2.5, grey(0.27, a));
+    p.line(mid, off, 0.032 * s, 3.0, grey(0.22, a));
     p.line(
         [hand[0] + ub[0] * 0.03 * s, hand[1] + ub[1] * 0.03 * s],
         [hand[0] + ub[0] * 0.07 * s, hand[1] + ub[1] * 0.07 * s],
-        0.032 * s,
+        0.024 * s,
         2.0,
         grey(0.34, a),
     );
     hammer(p, hand, head, s * 0.7, k.steel, a);
-    p.disc(hand, 0.024 * s, 2.0, grey(0.34, a));
+    p.disc(hand, 0.018 * s, 2.0, grey(0.34, a));
 }
 
 /// The chips, sparks and dust a blow knocks off at `q` (sheet px, `s` px a metre there), up to `most`.
@@ -345,7 +345,7 @@ pub fn knock(
                     0.5
                 },
                 size: if dust {
-                    0.06 * s + 3.0
+                    0.022 * s + 2.0
                 } else if spark {
                     0.005 * s + 1.0
                 } else {
@@ -364,9 +364,9 @@ pub fn motes(p: &mut Painter, motes: &[Mote]) {
         if m.dust {
             p.disc(
                 m.p,
-                m.size * (1.0 + 2.5 * u),
+                m.size * (1.0 + 1.6 * u),
                 m.size * 1.5,
-                grey(0.55, 0.28 * (1.0 - u)),
+                grey(0.42, 0.4 * (1.0 - u)),
             );
         } else {
             p.disc(m.p, m.size, 0.7, grey(0.7, 1.0 - u * u));
