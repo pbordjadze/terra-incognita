@@ -119,7 +119,9 @@ fn room(st: &mut Stand, at: &Layout) {
     );
     // the plaster wall, torn along its foot where the zellige begins
     let dado = h * 0.6;
-    let wall = [[-4.0, -4.0], [w + 4.0, -4.0], [w + 4.0, dado], [-4.0, dado]];
+    // its sides and top well past the frame, so the tear's ragged edge never shows at the borders
+    let m = 16.0 * p;
+    let wall = [[-m, -m], [w + m, -m], [w + m, dado], [-m, dado]];
     st.torn(
         &wall,
         [0.0, 0.0],
@@ -130,10 +132,10 @@ fn room(st: &mut Stand, at: &Layout) {
     arch(st, at);
     // the zellige dado, and a band of carved plaster above it
     let tiles = [
-        [-4.0, dado],
-        [w + 4.0, dado],
-        [w + 4.0, at.tray[1]],
-        [-4.0, at.tray[1]],
+        [-m, dado],
+        [w + m, dado],
+        [w + m, at.tray[1]],
+        [-m, at.tray[1]],
     ];
     st.piece(
         &tiles,
@@ -142,10 +144,10 @@ fn room(st: &mut Stand, at: &Layout) {
         Look::inked([0.9, 0.85, 0.74], Ink::Zellige, 26.0 * p, 0.0, 6.0),
     );
     let band = [
-        [-4.0, dado - 4.0 * p],
-        [w + 4.0, dado - 4.0 * p],
-        [w + 4.0, dado + 5.0 * p],
-        [-4.0, dado + 5.0 * p],
+        [-m, dado - 4.0 * p],
+        [w + m, dado - 4.0 * p],
+        [w + m, dado + 5.0 * p],
+        [-m, dado + 5.0 * p],
     ];
     st.piece(
         &band,
@@ -156,10 +158,10 @@ fn room(st: &mut Stand, at: &Layout) {
     // the low table under the tray, a woven cloth on it
     let table_top = at.tray[1] + at.tray_r[1] * 0.4;
     let table = [
-        [-4.0, table_top],
-        [w + 4.0, table_top],
-        [w + 4.0, h + 4.0],
-        [-4.0, h + 4.0],
+        [-m, table_top],
+        [w + m, table_top],
+        [w + m, h + 4.0],
+        [-m, h + 4.0],
     ];
     st.piece(
         &table,

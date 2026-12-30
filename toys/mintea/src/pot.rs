@@ -158,13 +158,20 @@ pub fn lay_pot(st: &mut Stand, pp: PotPose, glass: Pose, w: f32) {
 fn lay_hand(st: &mut Stand, grip: [f32; 2], k: f32, w: f32) {
     // the hand round the handle's top, and its sleeve from the top left
     let wrist = [grip[0] - 2.4 * k, grip[1] - 2.8 * k];
-    let shoulder = [-w * 0.2, grip[1] - 9.0 * k];
+    // the forearm, its length a forearm's, to the elbow; the upper arm rises steeply from it out of the
+    // frame's top left, so a pot carried to a far glass is reached for, the arm never stretched across
+    let elbow = [wrist[0] - 10.3 * k, wrist[1] - 3.8 * k];
+    let reach = (elbow[0] + w * 0.2).max(0.0);
+    let shoulder = [-w * 0.2, elbow[1] - (5.2 * k).max(reach * 1.2)];
+    let stripes = |seed: f32| Look::inked([0.93, 0.89, 0.8], Ink::Stripes, 2.2 * k, 0.0, seed);
+    st.piece(&bar(shoulder, elbow, 4.8 * k), shoulder, 1.2, stripes(36.0));
     st.piece(
-        &bar(shoulder, wrist, 4.4 * k),
-        shoulder,
-        0.9,
-        Look::inked([0.93, 0.89, 0.8], Ink::Stripes, 2.2 * k, 0.0, 38.0),
+        &ellipse(elbow, [2.4 * k, 2.4 * k], 12, 0.3),
+        elbow,
+        1.0,
+        stripes(37.5),
     );
+    st.piece(&bar(elbow, wrist, 4.4 * k), elbow, 0.9, stripes(38.0));
     let cuff = bar(
         [wrist[0] - 0.6 * k, wrist[1] - 0.8 * k],
         [wrist[0] + 0.5 * k, wrist[1] + 0.6 * k],
