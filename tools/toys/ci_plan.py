@@ -27,8 +27,8 @@ and which are built as IPAs on the shared macOS runners. Prints `check=<json lis
   tests, launch check and monkeys run whole. On main, and when the branch changed anything else (Terra itself, the kit,
   the tools, the globe's data, Rust's version), it plays every plan. A toy's change can't reach another toy's plan, which opens only that toy.
 - a toy joining Terra (tools/toys/terra/register.py): what it adds to the workspace's members, Cargo.lock (the new
-  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs (lines added, none
-  changed), manifest.py's HELD and every Terra plan's `known` list is not a change to the shared parts or to Terra:
+  crates, and Terra's needing them), Terra's dependencies and manifest, a door in places.rs or a group file beside it,
+  music.rs (lines added, none changed), manifest.py's HELD and every Terra plan's `known` list is not a change to the shared parts or to Terra:
   the new toy is checked, and Terra, playing its plans that aren't any one toy's, the new toy's own, and those of
   the toys whose lights are near enough to gather with the new one's (NEAR_DEG), as for a change to a toy (on
   main, all of Terra's). It once checked every toy (each one's own, unchanged, alone), past
@@ -141,15 +141,21 @@ JOINING = {
 }
 
 
+def doors_file(f):
+    """places.rs or a group file beside it (music.rs): where Terra's doors are, each judged as places.rs is."""
+    return f.startswith('toys/terra/src/doors/') and f.endswith('.rs') and '/' not in f[len('toys/terra/src/doors/'):]
+
+
 def joining(files, a, b):
     """Those of `files` that between commits `a` and `b` only took in a new toy (JOINING; a Terra plan's `known`).
     Whatever can't be judged (a picture, a file that won't parse) is a change."""
-    places = 'toys/terra/src/doors/places.rs'
-    fresh = set(door_ids(show(b, places) or '')) - set(door_ids(show(a, places) or ''))
+    doors = {'toys/terra/src/doors/places.rs'} | {f for f in files if doors_file(f)}
+    ids = lambda rev: {i for f in doors for i in door_ids(show(rev, f) or '')}
+    fresh = ids(b) - ids(a)
     plan = lambda f: f.startswith('toys/terra/plans/') and f.endswith('.json')
     out = set()
     for f in files:
-        test = JOINING.get(f) or ((lambda x, y: known_grown(x, y, fresh)) if plan(f) else None)
+        test = JOINING.get(f) or (doors_added if doors_file(f) else None) or ((lambda x, y: known_grown(x, y, fresh)) if plan(f) else None)
         if test is None:
             continue
         if judged(test, a, b, f):

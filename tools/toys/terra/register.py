@@ -6,8 +6,8 @@
         [--taps <n>]
 
 It adds the crate to toys/Cargo.toml's members and toys/terra/Cargo.toml, its name to tools/toys/terra/manifest.py's HELD (then rewrites
-manifest.json), its Door to toys/terra/src/doors/places.rs (in the group fn `--group`, made and called from
-doors() if new), its id to the `known` list in every Terra plan's restore (or Terra opens turned toward the
+manifest.json), its Door to the group fn `--group` in toys/terra/src/doors/places.rs or the group file beside it
+that holds it (music.rs; a new group is made in places.rs and called from doors()), its id to the `known` list in every Terra plan's restore (or Terra opens turned toward the
 new light and those plans fail), and a plan toys/terra/plans/<id>.json that opens it from its light: `--taps`
 taps on the light before the card comes up (1 when it stands alone; more where lights gather and part).
 Running it twice changes nothing the second time.
@@ -63,11 +63,19 @@ def manifest(crate: str) -> None:
     path.write_text(text.replace(held[0], f"HELD = [{held[1]}, '{crate}']"))
 
 
+def group_file(group: str) -> Path:
+    """The file under doors/ whose fn `group` it is (places.rs, or a group file beside it); places.rs for a new one."""
+    for path in sorted((TERRA / 'src' / 'doors').glob('*.rs')):
+        if re.search(rf'^(pub )?fn {group}\(\) -> Vec<Door>', path.read_text(), re.MULTILINE):
+            return path
+    return TERRA / 'src' / 'doors' / 'places.rs'
+
+
 def door(a: argparse.Namespace) -> None:
-    path = TERRA / 'src' / 'doors' / 'places.rs'
-    text = path.read_text()
-    if f'id: "{a.id}"' in text:
+    if a.id in door_ids():
         return
+    path = group_file(a.group)
+    text = path.read_text()
     r, g, b = (float(v) for v in a.tint.split(','))
     name, place, line = (json.dumps(v, ensure_ascii=False) for v in (a.name, a.place, a.line))
     entry = (f'        Door {{\n            id: "{a.id}",\n            name: {name},\n'
@@ -75,8 +83,9 @@ def door(a: argparse.Namespace) -> None:
              f'            at: [{a.crate}::PLACE.0, {a.crate}::PLACE.1],\n'
              f'            tint: [{r:.2f}, {g:.2f}, {b:.2f}],\n            degree: {a.degree},\n'
              f'            open: rooms::open::<{a.crate}::{a.struct}>,\n        }},\n')
-    head = f'fn {a.group}() -> Vec<Door> {{\n    vec![\n'
-    compact = f'fn {a.group}() -> Vec<Door> {{\n    vec![Door {{\n'
+    public = 'pub ' if f'pub fn {a.group}()' in text else ''
+    head = f'{public}fn {a.group}() -> Vec<Door> {{\n    vec![\n'
+    compact = f'{public}fn {a.group}() -> Vec<Door> {{\n    vec![Door {{\n'
     if compact in text:  # rustfmt writes a group of one door as `vec![Door { .. }]`
         start = text.index(compact)
         end = text.index('    }]\n}', start)
@@ -95,8 +104,11 @@ def door(a: argparse.Namespace) -> None:
 
 
 def door_ids() -> list[str]:
-    """Every light on the Earth, in places.rs's order: a new plan knows them all, so none beckons."""
-    return re.findall(r'id: "(\w+)"', (TERRA / 'src' / 'doors' / 'places.rs').read_text())
+    """Every light on the Earth (places.rs's, then the group files' beside it): a new plan knows them all, so none
+    beckons."""
+    doors = TERRA / 'src' / 'doors'
+    files = [doors / 'places.rs'] + sorted(p for p in doors.glob('*.rs') if p.name != 'places.rs')
+    return [i for p in files for i in re.findall(r'id: "(\w+)"', p.read_text())]
 
 
 def plans(a: argparse.Namespace) -> None:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """No region of Terra's globe is left empty: fails when the lights of the toys Terra's doors open
-(toys/terra/src/doors/places.rs) leave a region with none, or leave land or sea farther from its nearest
+(toys/terra/src/doors/) leave a region with none, or leave land or sea farther from its nearest
 light than the ceiling in ci/ceilings/coverage.json. The ceiling may only come down (`--tighten` lowers it
 to what the map measures now), so a gap filled stays filled and a toy taken off can't quietly reopen one.
 Run by ci/lint.sh.
@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from switches_check import doors_source
 
 ROOT = Path(__file__).resolve().parents[2]
 TOYS = ROOT / 'toys'
@@ -52,7 +53,7 @@ def crate_place(crate: Path) -> tuple[float, float] | None:
 
 def lights() -> dict[str, tuple[float, float]]:
     """Each door's id and where its light sits (lon, lat)."""
-    places = (TOYS / 'terra' / 'src' / 'doors' / 'places.rs').read_text()
+    places = doors_source()
     crates = held_crates()
     out: dict[str, tuple[float, float]] = {}
     for door in re.split(r'\bDoor\s*\{', places)[1:]:
@@ -71,7 +72,7 @@ def lights() -> dict[str, tuple[float, float]]:
             raise SystemExit(f'coverage: cannot find where door {ident[1]!r} sits ({at[1].strip()})')
         out[ident[1]] = place
     if not out:
-        raise SystemExit('coverage: no doors found in toys/terra/src/doors/places.rs (has its shape changed?)')
+        raise SystemExit('coverage: no doors found in toys/terra/src/doors/ (has its shape changed?)')
     return out
 
 
