@@ -304,3 +304,5 @@ Three critic rounds each, every round a fresh critic from stills, sheets and spe
 2026-12-29 tides: done after 3 rounds; r3 verdict yes; final fixes: a touch answered in the drawing it comes down in (a thick chalk ring and dab where the finger leads, a chalk ring round the moon while it is dragged, the plate painted that frame), the guide turning to the finger at once.
 
 2026-12-30 pteroptyx: done after 3 rounds; r3 verdict yes; final fixes: the rules ask one question now (the second, on a firefly seeing the whole river, cut).
+
+2026-12-30 wrens: done after 3 rounds; r3 verdict yes; final fixes: a tap with friends now flashes its phrase white and wide in its part's own form (her solid sail, his striped harp) on every phone, the tapper's own too (the grey ring in the films is the check's finger mark, not the toy's); the switch now reads "The song ends when the male stops".

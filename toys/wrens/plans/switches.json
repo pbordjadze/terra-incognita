@@ -1,0 +1,102 @@
+{
+ "_": "The rules' switches: with turns off, the wild bird sings every phrase of the cycle itself, over the finger's, and the line doubles back on itself.",
+ "size": [
+  1170,
+  2532
+ ],
+ "ppp": 3,
+ "seconds": 12,
+ "fps": 20,
+ "events": [
+  {
+   "t": 1.0,
+   "tap": "switches"
+  },
+  {
+   "t": 1.4,
+   "switch": [
+    0,
+    false
+   ]
+  },
+  {
+   "t": 2.4,
+   "tap": [
+    196.5,
+    466.0
+   ],
+   "inert": true
+  },
+  {
+   "t": 6.324,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 7.053,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 7.631,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 8.36,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 8.938,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 9.606,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 10.245,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  },
+  {
+   "t": 10.913,
+   "tap": [
+    196.5,
+    466.0
+   ]
+  }
+ ],
+ "shots": [
+  {
+   "t": 1.3,
+   "name": "open"
+  },
+  {
+   "t": 5.0,
+   "name": "alone"
+  },
+  {
+   "t": 9.0,
+   "name": "over"
+  }
+ ],
+ "audio": true
+}
