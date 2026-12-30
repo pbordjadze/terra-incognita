@@ -1,0 +1,23 @@
+[package]
+name = "lencois"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Lençóis (a working title): one rain lagoon between the white dunes of the Lençóis Maranhenses, Brazil, cut through: rain fills it, water fleas hatch from eggs that waited in the sand, fish come in with the river and a traíra wakes from the mud. Drawn as Anélio Latini Filho made Sinfonia Amazônica (Rio de Janeiro, 1947–53): colour drawings shot on black-and-white 35 mm, timed to music on a gramophone."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "lencois-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
