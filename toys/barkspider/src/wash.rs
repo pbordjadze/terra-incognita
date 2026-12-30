@@ -91,36 +91,112 @@ impl Painting {
     }
 
     /// Graded sky: dense ultramarine at the top, thinning to bare paper and a warm sienna haze above the
-    /// far trees, laid in broad overlapping horizontal strokes, wet into wet.
+    /// far trees. Laid as a sketcher lays it in a hurry: loose brushfuls of every length, tilted, overlapping
+    /// where the brush came back (each overlap a darker glaze with its own hard edge), paper left bare
+    /// between some, and a few back-runs where a wetter stroke flooded into one drying.
     fn sky(&mut self) {
         let h = (self.page.size[1] * SCALE) as f32;
+        let w = (self.page.size[0] * SCALE) as f32;
         let top = h * 0.105;
         let bottom = self.q([0.0, 2.0])[1];
-        let rows = 30;
-        let step = (bottom - top) / rows as f32;
-        for i in 0..rows {
-            let u = i as f32 / (rows - 1) as f32;
-            let y = top + (bottom - top) * u + self.rng.signed() as f32 * step * 0.9;
+        let span = bottom - top;
+        let n = 64;
+        for i in 0..n {
+            // down the sky, but not in order: the hand goes back over what it missed
+            let u = ((i as f32 + 0.5) / n as f32 + self.rng.signed() as f32 * 0.08).clamp(0.0, 1.0);
+            let y = top + span * u;
             let (l, r) = self.margin(y);
-            // the brush is reloaded unevenly and wanders: rows of different widths, tilts and loads
-            let blue = 0.42 * (1.0 - u).powf(1.3) * (0.75 + 0.5 * self.rng.unit() as f32);
-            let warm = 0.16 * u * u;
-            let rad = step * (1.1 + 1.2 * self.rng.unit() as f32);
-            let tilt = self.rng.signed() as f32 * step * 0.8;
-            self.dab(
-                [l, y - tilt],
-                [r, y + tilt],
-                rad,
-                mix(U, blue, S, warm),
-                1.0,
-            );
+            let len = (r - l) * (0.25 + 0.6 * self.rng.unit() as f32);
+            let x0 = l + (r - l - len) * self.rng.unit() as f32;
+            let blue = 0.34 * (1.0 - u).powf(1.3) * (0.6 + 0.8 * self.rng.unit() as f32);
+            let warm = 0.15 * u * u * (0.6 + 0.8 * self.rng.unit() as f32);
+            let rad = span / 30.0 * (0.9 + 1.8 * self.rng.unit() as f32);
+            let tilt = self.rng.signed() as f32 * rad * 1.6;
+            // a brushful runs dry along its length: laid as two or three pieces that thin out
+            let pieces = 2 + (self.rng.unit() * 2.0) as usize;
+            let mut x = x0;
+            // the hand doesn't ride a ruler: each piece starts a little above or below where the last
+            // one ended, so a brushful wanders and its edge is never a straight band
+            let mut drift = 0.0;
+            for k in 0..pieces {
+                let piece = len / pieces as f32;
+                let dry = 1.0 - 0.25 * k as f32;
+                drift += self.rng.signed() as f32 * rad * 0.7;
+                let yy = y + tilt * (x - x0) / len.max(1.0) + drift;
+                let rr = rad * (1.0 - 0.18 * k as f32) * (0.85 + 0.3 * self.rng.unit() as f32);
+                self.dab(
+                    [x, yy],
+                    [x + piece, yy + tilt * piece / len.max(1.0)],
+                    rr,
+                    mix(U, blue, S, warm),
+                    dry,
+                );
+                x += piece * (0.9 + 0.25 * self.rng.unit() as f32);
+            }
         }
-        // a few clouds lifted out: no paint, so instead a second blue round them makes them read
+        // back-runs: a cauliflower edge where a wetter brushful flooded back into a drying one
+        for k in 0..8 {
+            // in the blue and down into the warm haze, where a sienna brushful ran into the blue
+            let v = (k as f32 + self.rng.unit() as f32) / 8.0;
+            let c = [
+                w * (0.12 + 0.76 * self.rng.unit() as f32),
+                top + span * (0.04 + 0.85 * v),
+            ];
+            let rr = self.px() * (0.8 + 1.4 * self.rng.unit() as f32);
+            let pig = mix(U, 1.0 - 0.7 * v, S, 0.6 * v);
+            self.bloom_at(c, rr, pig, 0.5);
+        }
+    }
+
+    /// A crown of leaves, centred on `c` (world m), `rx` by `ry`: clumps of small leaf-shaped brushfuls
+    /// laid at every angle, warmer and paler where the low sun falls (up and to the left), cooled with
+    /// ultramarine and laid twice in the shade, with sky left between the clumps.
+    fn crown(&mut self, c: [f64; 2], rx: f64, ry: f64, clumps: usize) {
+        let px = self.px();
+        for k in 0..clumps {
+            let a = (k as f64 + 0.5 * self.rng.unit()) / clumps as f64 * std::f64::consts::TAU;
+            let d = 0.35 + 0.6 * self.rng.unit().sqrt();
+            let cc = [c[0] + rx * d * a.cos(), c[1] + ry * d * a.sin()];
+            // shade: low and to the right
+            let shade = (0.5 + 0.35 * a.cos() - 0.45 * a.sin()).clamp(0.0, 1.0) as f32;
+            let centre = self.q(cc);
+            let rc = px * (0.7 + 0.6 * self.rng.unit() as f32) * (rx as f32 / 2.6).max(0.6);
+            // the clump's first light wash, then its leaves over it
+            self.dab(
+                centre,
+                [centre[0] + rc * 0.3, centre[1]],
+                rc * 0.95,
+                mix(G, 0.45, S, 0.18 * (1.0 - shade)),
+                0.8,
+            );
+            let leaves = 16 + (self.rng.unit() * 10.0) as usize;
+            for _ in 0..leaves {
+                let la = self.rng.unit() as f32 * std::f32::consts::TAU;
+                let ld = rc * 1.15 * (self.rng.unit() as f32).powf(0.7);
+                let p = [centre[0] + ld * la.cos(), centre[1] + ld * la.sin() * 0.8];
+                let ta = la + 0.6 * self.rng.signed() as f32;
+                let len = px * (0.18 + 0.3 * self.rng.unit() as f32);
+                let q = [p[0] + len * ta.cos(), p[1] + len * ta.sin()];
+                let r = px * (0.1 + 0.16 * self.rng.unit() as f32);
+                let pig = mix(G, 0.6 + 0.3 * shade, U, 0.05 + 0.4 * shade);
+                let pig = mix(pig, 1.0, S, 0.12 * (1.0 - shade));
+                self.dab(p, q, r, pig, 0.75 + 0.5 * shade);
+            }
+        }
+    }
+
+    /// A bloom: a wetter brushful flooded into one drying, its pigment pushed out to a frilled rim: a few
+    /// discs laid over each other a little apart, so their hard edges (pooled dark by the page's shader)
+    /// make the cauliflower edge.
+    fn bloom_at(&mut self, c: [f32; 2], rr: f32, pig: [f32; 3], amount: f32) {
         for _ in 0..5 {
-            let x = (self.page.size[0] * SCALE) as f32 * (0.1 + 0.8 * self.rng.unit() as f32);
-            let y = top + (bottom - top) * (0.1 + 0.4 * self.rng.unit() as f32);
-            let rr = self.px() * (1.0 + 1.5 * self.rng.unit() as f32);
-            self.dab([x - rr * 2.0, y], [x + rr * 2.0, y + rr * 0.3], rr, U, 0.14);
+            let o = [
+                c[0] + rr * 0.3 * self.rng.signed() as f32,
+                c[1] + rr * 0.2 * self.rng.signed() as f32,
+            ];
+            let r = rr * (0.55 + 0.4 * self.rng.unit() as f32);
+            let q = [o[0] + r * 0.3 * self.rng.signed() as f32, o[1]];
+            self.dab(o, q, r, pig, amount * 0.35);
         }
     }
 
@@ -141,18 +217,13 @@ impl Painting {
         }
         for t in go.trees.clone() {
             let top = [t.foot[0] + 0.03 * t.tall, t.foot[1] + t.tall];
-            // the crown: clustered blobs of green, cooled with blue on the shadow side
-            let n = (t.crown * 9.0) as usize;
-            for _ in 0..n {
-                let c = [
-                    top[0] + t.crown * 1.1 * self.rng.signed(),
-                    top[1] - t.crown * (0.2 + 0.7 * self.rng.unit()),
-                ];
-                let p = self.q(c);
-                let r = px * (0.5 + 0.7 * self.rng.unit() as f32);
-                let cool = if c[0] < top[0] { 0.12 } else { 0.32 };
-                self.dab(p, [p[0] + r * 0.4, p[1]], r, mix(G, 0.55, U, cool), 0.7);
-            }
+            // the crown: clumps of leaves, each a cluster of small brushfuls
+            self.crown(
+                [top[0], top[1] - t.crown * 0.45],
+                t.crown * 1.1,
+                t.crown * 0.55,
+                (t.crown * 2.2) as usize + 3,
+            );
             let (f, tp) = (self.q(t.foot), self.q(top));
             self.dab(f, tp, px * 0.16, mix(S, 0.7, U, 0.3), 0.6);
             for (pts, kind) in &t.branches {
@@ -183,28 +254,50 @@ impl Painting {
         }
     }
 
-    /// The river: horizontal strokes of blue and green, dense under the banks, broken so the paper shows
-    /// through as the light on the water; under each tree its reflection, a darker smudge drawn down.
+    /// The river: strokes of blue and green across it, dense under the banks, of every length and a little
+    /// tilted, broken where the paper shows through as the light on the water; under each tree its
+    /// reflection, a darker smudge drawn down.
     fn water(&mut self, go: &Go) {
         let h = (self.page.size[1] * SCALE) as f32;
         let y0 = self.q([0.0, 0.0])[1];
         let bottom = h * 0.975;
-        let rows = 34;
+        let rows = 26;
+        let gap = (bottom - y0) / rows as f32;
         for i in 0..rows {
             let u = i as f32 / (rows - 1) as f32;
-            let y = y0 + (bottom - y0) * u + self.rng.signed() as f32 * 6.0;
+            let y = y0 + (bottom - y0) * u + self.rng.signed() as f32 * gap * 0.7;
             let (l, r) = self.margin(y);
-            // long strokes the width of the river, a few broken short so the paper shows as light
-            let deep = 0.16 + 0.12 * u;
-            let rad = (bottom - y0) / rows as f32 * 1.9;
-            if self.rng.unit() < 0.3 {
-                let cut = l + (r - l) * self.rng.unit() as f32;
-                let gap = (r - l) * (0.05 + 0.1 * self.rng.unit() as f32);
-                self.dab([l, y], [cut, y], rad, mix(U, deep, G, 0.1), 1.0);
-                self.dab([cut + gap, y], [r, y], rad, mix(U, deep, G, 0.1), 1.0);
-            } else {
-                self.dab([l, y], [r, y], rad, mix(U, deep, G, 0.1), 1.0);
+            let deep = (0.13 + 0.12 * u) * (0.7 + 0.6 * self.rng.unit() as f32);
+            // a row is two to four brushfuls, each its own length and tilt, with paper between some
+            let mut x = l - (r - l) * 0.05 * self.rng.unit() as f32;
+            while x < r {
+                let len = (r - l) * (0.15 + 0.45 * self.rng.unit() as f32);
+                let end = (x + len).min(r);
+                let rad = gap * (0.7 + 1.3 * self.rng.unit() as f32);
+                let tilt = self.rng.signed() as f32 * gap * 0.5;
+                let green = 0.06 + 0.1 * self.rng.unit() as f32;
+                self.dab(
+                    [x, y - tilt],
+                    [end, y + tilt],
+                    rad,
+                    mix(U, deep, G, green),
+                    1.0,
+                );
+                let skip = if self.rng.unit() < 0.35 {
+                    (r - l) * (0.03 + 0.12 * self.rng.unit() as f32)
+                } else {
+                    -len * 0.15 * self.rng.unit() as f32
+                };
+                x = end + skip;
             }
+        }
+        for _ in 0..4 {
+            let c = [
+                (self.page.size[0] * SCALE) as f32 * (0.15 + 0.7 * self.rng.unit() as f32),
+                y0 + (bottom - y0) * (0.3 + 0.5 * self.rng.unit() as f32),
+            ];
+            let rr = self.px() * (0.8 + 0.8 * self.rng.unit() as f32);
+            self.bloom_at(c, rr, mix(U, 0.8, G, 0.2), 0.45);
         }
         let px = self.px();
         for t in go.trees.clone() {
@@ -249,21 +342,7 @@ impl Painting {
                 0.75,
             );
         }
-        for _ in 0..42 {
-            let c = [
-                -1.5 + 4.5 * self.rng.unit(),
-                NEAR_TALL - 3.5 + 4.5 * self.rng.unit(),
-            ];
-            let p = self.q(c);
-            let r = px * (0.6 + 0.9 * self.rng.unit() as f32);
-            self.dab(
-                p,
-                [p[0] + r * 0.5, p[1] + r * 0.2],
-                r,
-                mix(G, 0.5, S, 0.12),
-                0.42,
-            );
-        }
+        self.crown([0.7, NEAR_TALL - 1.1], 2.4, 1.4, 13);
         // the near bank, ferns and red earth
         let a = self.q([-3.5, 1.6]);
         let b = self.q([1.0, 0.0]);

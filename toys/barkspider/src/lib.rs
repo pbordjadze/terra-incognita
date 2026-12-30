@@ -16,6 +16,7 @@ pub mod camera;
 pub mod go;
 pub mod hand;
 pub mod ink;
+pub mod insects;
 mod keep;
 mod museum;
 pub mod play;
@@ -76,6 +77,8 @@ pub struct BarkSpider {
     finger: Option<(u64, Grip)>,
     /// a thread plucked: when, for its shiver
     plucked: f64,
+    /// the last touch, answered wherever it lands: where (screen pixels), when, and whether still held
+    touched: ([f64; 2], f64, bool),
     rain: Rng,
     blooms: f64,
     /// the events of a frame, heard (kept to be filled again)
@@ -268,7 +271,10 @@ impl BarkSpider {
             pen.clip = self.size[0] as f64 * (1.0 - turn * 1.15);
         }
         pen.touch = painted;
-        // the setting is the same strokes every drawing; what moves boils
+        if !self.still {
+            pen.sway = (self.t * DRAWINGS).floor() / DRAWINGS + 1.0;
+        }
+        // the setting is the same strokes every drawing (its leaves stirred by the breeze); what moves boils
         hand::underdrawing(&mut pen, &p.go);
         scene::setting(&mut pen, &p.go);
         hand::notes(&mut pen, p.seed ^ p.n as u64);
@@ -300,6 +306,8 @@ impl BarkSpider {
         scene::snag(&mut pen, p, self.t);
         let screen = [self.size[0] as f64, self.size[1] as f64];
         scene::tally(&mut pen, p, &self.inked, self.t, screen);
+        let (at, t0, held) = self.touched;
+        hand::touch(&mut pen, at, self.t - t0, held);
         if p.raining() {
             let size = [self.size[0] as f64, self.size[1] as f64];
             scene::rain(&mut pen, p.wind([p.go.w * 0.5, 5.0])[0], self.t, size);
@@ -336,6 +344,10 @@ impl BarkSpider {
             let _ = d;
             self.plucked = self.t;
             self.sound.hit(pluck(f, 0.6, 0.0, 0.5));
+        } else {
+            // not there: a soft high harmonic off the valiha, and the pencil's ripple where it landed
+            let pan = ((self.touched.0[0] / self.size[0].max(1) as f64) * 2.0 - 1.0) as f32;
+            self.sound.hit(pluck(1318.0, 0.22, pan, 0.9));
         }
     }
 
@@ -400,6 +412,7 @@ impl Toy for BarkSpider {
             sound: Sound::default(),
             finger: None,
             plucked: -10.0,
+            touched: ([0.0; 2], -10.0, false),
             rain: Rng::new(0x4A1),
             blooms: 0.0,
             heard: Vec::with_capacity(16),
@@ -440,6 +453,7 @@ impl Toy for BarkSpider {
                 if self.finger.is_some() {
                     return;
                 }
+                self.touched = ([e.x * self.ppp, e.y * self.ppp], self.t, true);
                 if self.grabs(&e, w) && self.play.grab() {
                     self.finger = Some((e.id, Grip::Spider));
                     self.play.hold_at(w);
@@ -449,6 +463,9 @@ impl Toy for BarkSpider {
                 }
             }
             Touch::Move => {
+                if self.finger.is_some_and(|f| f.0 == e.id) {
+                    self.touched.0 = [e.x * self.ppp, e.y * self.ppp];
+                }
                 if self.finger == Some((e.id, Grip::Spider)) {
                     self.play.hold_at(w);
                 }
@@ -459,6 +476,7 @@ impl Toy for BarkSpider {
                         return;
                     }
                     self.finger = None;
+                    self.touched.2 = false;
                     if g == Grip::Spider {
                         if e.phase == Touch::Up {
                             self.play.release();
@@ -513,7 +531,11 @@ impl Toy for BarkSpider {
         // the sun, lifted out of the sky's wash: where it is on the page and how big
         let sun = self.page.px(scene::sun(&self.play.go, self.play.light));
         let params = BackdropParams {
-            time: self.t as f32,
+            time: if self.still {
+                0.0
+            } else {
+                ((self.t * DRAWINGS).floor() / DRAWINGS) as f32
+            },
             scale: (scene::SUN_R * self.page.s) as f32,
             center: [sun[0] as f32, sun[1] as f32],
             p: [
@@ -593,10 +615,14 @@ impl Toy for BarkSpider {
     }
 
     fn rules(&self) -> Option<info::Rules> {
+        let n = ["five", "six", "seven", "eight", "nine"][self.play.want.clamp(5, 9) - 5];
+        let play = format!(
+            "Drag her up her tree, let go; drag her over the mayflies, let go. Catch {n} before sunset."
+        );
         Some(info::Rules::lines(&[
-            "Darwin's bark spider hangs the largest orb webs known across Madagascar's rivers. How does she cross?",
-            "On the wind, until her silk catches. The rules are above: what if you switch one off?",
-            "Drag her up her tree and let go. Then drag her over the mayflies and let go, before sunset.",
+            "Darwin's bark spider crosses Madagascar's rivers on silk the wind carries.",
+            &play,
+            "What if you switch one off? The rules are above.",
         ]))
     }
 

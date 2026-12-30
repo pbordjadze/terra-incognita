@@ -48,8 +48,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
            + noise2(tp * 0.21 + vec2<f32>(sd * 5.0, 7.0)) * 0.4;
   let bump2 = noise2((tp + vec2<f32>(0.9, 0.9)) * 0.55 + vec2<f32>(sd * 13.0, sd * 3.0)) * 0.6
             + noise2((tp + vec2<f32>(0.9, 0.9)) * 0.21 + vec2<f32>(sd * 5.0, 7.0)) * 0.4;
-  let relief = bump - bump2;
-  let tooth = bump * 0.85 + noise2(tp * 0.06 + vec2<f32>(sd, 1.0)) * 0.15;
+  // the sheet isn't even: its sizing and pressing vary, so the tooth is rough in some places, nearly
+  // smooth in others, and finer here than there
+  let vary = 0.35 + 1.3 * noise2(tp * 0.011 + vec2<f32>(sd * 2.0, 4.0));
+  let fine = noise2(tp * 1.3 + vec2<f32>(sd * 7.0, 2.0));
+  let relief = (bump - bump2) * vary;
+  let tooth = 0.5 + (bump * 0.75 + fine * 0.1 + noise2(tp * 0.06 + vec2<f32>(sd, 1.0)) * 0.15 - 0.5) * vary;
 
   // the page turning: the sheet coming over from the right is bare paper; its edge throws a shadow
   let turn = u.p1.y;
@@ -85,6 +89,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let pool = max(c - wide, vec3<f32>(0.0)) * 1.3 + max(c - ring, vec3<f32>(0.0)) * 0.9;
   let gran = vec3<f32>(1.0, 0.35, 0.7) * (tooth - 0.5) * 1.3 + vec3<f32>(0.5, 0.2, 0.35) * relief;
   var d = (c + pool) * (vec3<f32>(1.0) - gran * 0.6);
+  // dry brush: where the sheet is roughest the brush skipped the tooth's peaks, leaving white flecks
+  d = d * (1.0 - 0.45 * smoothstep(0.66, 0.9, tooth) * smoothstep(0.9, 1.4, vary));
   d = d * (1.0 - over);
 
   // the evening's glaze, over everything painted and bare: gold, then indigo (granulating too)
@@ -106,6 +112,15 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
            + mix(kgold, korange, late) * sunglaze * (1.0 - over);
   let paper = vec3<f32>(0.957, 0.93, 0.855) * (0.97 + 0.035 * tooth + 0.09 * relief);
   var col = paper * exp(-dens);
+  // the river's light, drawn anew each drawing (time comes in steps of a twelfth of a second, still
+  // under reduced motion): short dashes of white gouache along the water, drifting downstream with the
+  // breeze and winking as the surface moves, fewer and dimmer as the evening goes
+  let tt = u.time;
+  let wq = vec2<f32>(q.x / (16.0 * ppp) - tt * 0.35, q.y / (2.0 * ppp));
+  let wink = noise2(wq + vec2<f32>(0.0, floor(tt * 3.0) * 0.37));
+  let deep = smoothstep(0.0, 6.0 * ppp, below) * (1.0 - 0.6 * smoothstep(size.y * 0.15, size.y * 0.22, below));
+  let spark = smoothstep(0.72, 0.8, wink) * deep * (0.35 + 0.65 * light) * (1.0 - over);
+  col = mix(col, vec3<f32>(0.99, 0.97, 0.9), spark * 0.75);
 
   // the book: the gutter's shadow and its binding thread, and the edges of the pages beneath at the right
   let gut = smoothstep(0.075, 0.0, uv.x);

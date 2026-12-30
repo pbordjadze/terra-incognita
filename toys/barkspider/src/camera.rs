@@ -6,6 +6,7 @@
 
 use crate::ink::{Cam, Page};
 use crate::play::{Phase, Play};
+use crate::scene;
 use crate::silk::State;
 
 /// The whole page seen from far enough back that the book's edges and the table show round it.
@@ -62,7 +63,11 @@ pub fn aim(p: &Play, page: &Page, size: [f64; 2]) -> (Cam, f64) {
             c.zoom = 1.5;
             (c, 0.8)
         }
-        Phase::Build | Phase::Catch | Phase::Torn(_) => match &p.web {
+        Phase::Build | Phase::Catch => match &p.web {
+            Some(w) => (fishing(p, page, size, w.hub, w.r), 1.6),
+            None => (c, 1.3),
+        },
+        Phase::Torn(_) => match &p.web {
             Some(w) => {
                 let hub = page.px([w.hub[0], w.hub[1] + 0.3 * w.r]);
                 c.focus = lerp(hub, swarm, 0.2);
@@ -83,6 +88,33 @@ pub fn aim(p: &Play, page: &Page, size: [f64; 2]) -> (Cam, f64) {
         },
         Phase::Dark(_) | Phase::Turn(_) => (c, 1.2),
     }
+}
+
+/// While the web is spun and fishes: the web and the sun going down (the evening's clock) kept in one frame, the
+/// camera drifting slowly over them, nearer the web and back, as a hand moves a page under the eye.
+fn fishing(p: &Play, page: &Page, size: [f64; 2], hub: [f64; 2], r: f64) -> Cam {
+    let mut c = whole(size);
+    let web = page.px([hub[0], hub[1] + 0.2 * r]);
+    let sun = page.px(scene::sun(&p.go, p.light));
+    let (wr, sr) = (r * page.s * 1.15, scene::SUN_R * page.s * 1.3);
+    let lo = [
+        (web[0] - wr).min(sun[0] - sr),
+        (web[1] - wr).min(sun[1] - sr),
+    ];
+    let hi = [
+        (web[0] + wr).max(sun[0] + sr),
+        // and room under the web for the mayflies dancing below it
+        (web[1] + wr * 1.7).max(sun[1] + sr),
+    ];
+    let fit =
+        (size[0] * 0.92 / (hi[0] - lo[0]).max(1.0)).min(size[1] * 0.9 / (hi[1] - lo[1]).max(1.0));
+    // a slow drift: in toward the web and out again, across and back, about every 20 s
+    let a = p.t * 0.31;
+    let near = 0.5 - 0.5 * a.cos();
+    c.zoom = (fit * (1.0 + 0.16 * near)).clamp(1.0, 2.4);
+    let mid = lerp(lerp(lo, hi, 0.5), web, 0.3 * near);
+    c.focus = [mid[0] + size[0] * 0.04 * (a * 0.7).sin() / c.zoom, mid[1]];
+    c
 }
 
 /// Moves `cam` toward where it wants to be; keeps the page under the screen when nearer than whole.

@@ -87,3 +87,42 @@ read as a swarm, which is what matters), and the bottom of the water, which stay
 web's long stretch of fishing (about ten seconds) has the camera still; the far crowns' leaf ticks are faint
 at phone size; the chaos gate passes, but its warming slices went over budget while the machine ran at a load
 of 20 to 40 (the toy before this round did too), so it is close to its limit under load.
+
+## Fresh round 2 (a fresh critic, from the stills and films; and the playtest)
+
+- **Fixes, ranked:** (1) the mayfly sketches, in the goal row and the swarm, read as little sailboats;
+  (2) the sun, the clock, goes off-screen while the web fishes; (3) the dragonfly reads as a cross or a
+  plane; (4) the washes are ruled horizontal bands and the paper's tooth even: still a filter, not Bastien
+  Dubois's sketchbook page; (5) the camera still during the ~10 s of fishing.
+- **Words:** rules past 40 words and not saying how many to catch; the museum's "reeled in, eaten and cast
+  again when it failed" muddled; "Each thread she lays here is plucked as one" coy; "Read about it at
+  Premiers Plans" should be "Read about it".
+- **Playtest:** only 1.1% of the screen moved in the first 3 s; the tap in the middle and the hold drew no
+  answer; the spider a dark speck on a dark trunk; an untouched go won 4 of 6 by itself.
+
+**Polish (the maker, after it):**
+- *Insects* (`insects.rs`): each drawn from life in a few strokes, the same drawing in the swarm and the
+  row: a mayfly side on (upright veined forewing, little hindwing, curved ringed abdomen, three tails
+  longer than the body, long forelegs ahead); a dragonfly from above (two eyes, four long flat wings with
+  their tip spots, the ringed abdomen trailing); a damselfly with its wings folded back. The row is drawn
+  larger, its pencil darker.
+- *Clock in frame:* from the first radius to the last catch the camera frames the web, the swarm under it
+  and the sun together, drifting slowly in and out and across (about 20 s a cycle); the sun stays on a far
+  tree that is on the page at a phone's width and starts in open sky.
+- *Washes:* the sky laid as loose brushfuls of every length that wander up and down along their length,
+  run dry in pieces, with eight blooms down into the warm haze; the crowns clumps of leaf-shaped
+  brushfuls; the paper's tooth rough in some places and nearly smooth in others, dry-brush flecks where
+  it is roughest.
+- *Feel:* any touch is answered at once by a pencil ripple, a fleck of white gouache, a pencil circling
+  while held, and a soft high valiha harmonic where it isn't a thread; white gouache dashes drift and wink
+  on the river and the crowns' leaves stir. Playtest (feel): all four touches answered in 17 ms; 60% of
+  the screen moves in the first second, 34–41% the next two. The spider is set off the bark by a touch of
+  white gouache round her.
+- *Needs the player:* after the first river the mayflies dance over a post in the far half, and left alone
+  she keeps to her own side; balance (8 seeds): alone wins go 0 5/8, goes 1–3 0/8; dropped by the swarm,
+  4, 2, 1 of 8 (casting well is the rest of the skill).
+- *Words:* rules 38 words with the number to catch; the museum lines as asked.
+
+**Left open:** the sun's disc passes behind the row of sketches early in the go; late goes (4 and past)
+are hard even dropped by the swarm, because the gusts make casting harder (a player who times the gusts
+does better than the balance's bot, but by how much is untested); the drags' feel on a phone.

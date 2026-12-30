@@ -163,8 +163,7 @@ impl Go {
                 kind: if snag { Kind::Branch } else { Kind::Reed },
             });
         }
-        // mayflies swarm over a mark: here, over one of the things standing out of the water
-        let mark = posts[(r.unit() * posts.len() as f64) as usize % posts.len().max(1)].x;
+        let mark = swarm_mark(&posts, n, w, r.unit());
         let swarm = (mark + 0.8 * r.signed()).clamp(1.0, w - 1.0);
         let wind = Wind {
             mean: (1.75 - 0.16 * nf).max(0.55),
@@ -279,4 +278,23 @@ pub fn nearest(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> ([f64; 2], f64) {
     let u = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l2).clamp(0.0, 1.0);
     let q = [a[0] + d[0] * u, a[1] + d[1] * u];
     (q, (p[0] - q[0]).hypot(p[1] - q[1]))
+}
+
+/// The post the mayflies dance over: one of the things standing out of the water, and after the first
+/// river one out in the far half, a walk along the bridge from her tree. `pick` 0..1 chooses among them.
+fn swarm_mark(posts: &[Post], n: u32, w: f64, pick: f64) -> f64 {
+    let far: Vec<f64> = posts
+        .iter()
+        .map(|p| p.x)
+        .filter(|&x| n == 0 || x > 0.48 * w)
+        .collect();
+    let marks = if far.is_empty() {
+        posts.iter().map(|p| p.x).collect()
+    } else {
+        far
+    };
+    marks
+        .get((pick * marks.len() as f64) as usize % marks.len().max(1))
+        .copied()
+        .unwrap_or(w * 0.5)
 }
