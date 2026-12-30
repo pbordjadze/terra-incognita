@@ -214,7 +214,7 @@ impl Tinikling {
 
     /// What the dance did this frame: heard, felt, and shown.
     fn take_events(&mut self, ctx: &mut Ctx) {
-        let reader = self.dance.reading() || self.dance.mode == Mode::Caught;
+        let reader = self.dance.felt();
         let streak = self.dance.streak;
         let to = self.dance.hop.to;
         // (taken out and put back, keeping its room: no allocation a frame)

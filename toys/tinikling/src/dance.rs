@@ -423,6 +423,7 @@ impl Dance {
     /// A touch (`side`: which half of the screen) at `t`; `ghost`, the demo's finger, whose round is
     /// danced and scored but never kept as the best.
     pub fn touch(&mut self, t: f64, side: Side, ghost: bool) {
+        self.rebase(t);
         match self.mode {
             Mode::Attract | Mode::Rest => self.begin(t, true),
             Mode::Caught if t - self.since > HOLD => self.begin(t, true),
@@ -545,12 +546,31 @@ impl Dance {
         }
     }
 
+    /// The clock jumped (the first frame, on the host's clock, or back from the background) by more than
+    /// a bar: the dance takes up where it was instead of playing the missed bars all at once.
+    fn rebase(&mut self, t: f64) {
+        let gap = t - self.t;
+        if gap.abs() <= self.bar.beat * self.bar.beats as f64 {
+            return;
+        }
+        self.t = t;
+        self.since += gap;
+        self.bar.start += gap;
+        for b in &mut self.beats {
+            b.t += gap;
+        }
+        self.hop.at += gap;
+        self.cheered += gap;
+        self.caught_at += gap;
+    }
+
     /// Runs the dance to `t`.
     pub fn run(&mut self, t: f64) {
+        self.rebase(t);
         self.t = t;
         match self.mode {
             Mode::Caught if t - self.since > NURSE => {
-                if self.since_reader() {
+                if self.caught_reader() {
                     self.mode = Mode::Rest;
                     self.since = t;
                 } else {
@@ -596,8 +616,14 @@ impl Dance {
         }
     }
 
+    /// Whether what the dance does now is a reader's, to be felt in the hand: their round, or the catch
+    /// that ended it (the dancer's own catch, with nobody playing, is heard and seen but never felt).
+    pub fn felt(&self) -> bool {
+        self.reading() || (self.mode == Mode::Caught && self.caught_reader)
+    }
+
     /// Whether the round that ended was a reader's.
-    fn since_reader(&self) -> bool {
+    fn caught_reader(&self) -> bool {
         self.caught_reader
     }
 

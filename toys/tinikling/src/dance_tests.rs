@@ -171,3 +171,83 @@ fn a_late_step_is_rough_not_a_stumble() {
     assert_eq!(d.mode, Mode::Play, "a late step tripped her");
     assert!(d.flags.len() >= 3, "{} flags", d.flags.len());
 }
+
+/// Runs `d` from `t0` to `t1` in frames, counting the strikes and catches.
+fn count(d: &mut Dance, t0: f64, t1: f64) -> (usize, usize) {
+    let (mut strikes, mut caught) = (0, 0);
+    let mut t = t0;
+    while t < t1 {
+        d.run(t);
+        for e in d.events.drain(..) {
+            match e {
+                Event::Strike { .. } => strikes += 1,
+                Event::Caught { .. } => caught += 1,
+                _ => {}
+            }
+        }
+        t += 1.0 / 60.0;
+    }
+    (strikes, caught)
+}
+
+#[test]
+fn opening_late_on_the_hosts_clock_opens_calmly() {
+    // Terra's clock has run a while before the toy opens: its first frame is no catch-up of bars
+    let mut d = Dance::new();
+    let (strikes, caught) = count(&mut d, 300.0, 300.0 + 0.1);
+    assert_eq!(d.mode, Mode::Attract);
+    assert_eq!(caught, 0);
+    assert!(strikes <= 1, "{strikes} strikes on opening");
+}
+
+#[test]
+fn back_from_the_background_takes_up_where_it_was() {
+    let mut d = Dance::new();
+    count(&mut d, 0.0, 2.0);
+    assert_eq!(d.mode, Mode::Attract);
+    let bar = d.bar_n();
+    let (strikes, caught) = count(&mut d, 62.0, 62.0 + 0.1);
+    assert_eq!(d.mode, Mode::Attract);
+    assert_eq!(caught, 0);
+    assert!(strikes <= 1, "{strikes} strikes after the jump");
+    assert!(d.bar_n() - bar <= 1, "bars from {bar} to {}", d.bar_n());
+}
+
+#[test]
+fn only_a_readers_catch_is_felt() {
+    // left alone, the dancer's own catch is never felt
+    let mut d = Dance::new();
+    let mut t = 0.0;
+    let mut own = 0;
+    while t < 240.0 {
+        t += 0.01;
+        d.run(t);
+        if d.events.iter().any(|e| matches!(e, Event::Caught { .. })) {
+            own += 1;
+            assert!(!d.felt(), "the dancer's own catch was felt");
+        }
+        d.events.clear();
+    }
+    assert!(own > 0);
+    // a reader's late steps are caught, and that catch is felt
+    let mut d = Dance::new();
+    d.touch(0.0, Side::Left, false);
+    let mut t = 0.0;
+    let mut foot = Side::Left;
+    let mut last = -1.0;
+    let mut felt = false;
+    while t < 12.0 && !felt {
+        t += 0.002;
+        if let Some((bt, _, _)) = d.next_beat(t - 0.25) {
+            if d.mode == Mode::Play && t >= bt + 0.2 && bt > last {
+                last = bt;
+                d.touch(t, foot, false);
+                foot = foot.other();
+            }
+        }
+        d.run(t);
+        felt = d.events.iter().any(|e| matches!(e, Event::Caught { .. })) && d.felt();
+        d.events.clear();
+    }
+    assert!(felt, "the reader's catch wasn't felt");
+}
