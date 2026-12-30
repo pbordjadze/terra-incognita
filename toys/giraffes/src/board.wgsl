@@ -250,30 +250,53 @@ fn flowers(p0: Paint, b: Bull, q: vec2<f32>, px: f32, grown: f32, rows: f32) -> 
   return p;
 }
 
-// Before a match, in each half: a ring of the bull's own coloured dots where its player's thumb goes,
-// turning slowly. Your bull, your side.
+// Before a match, in each half, where its player's thumb goes: a thumbprint, its ridges whorled in black
+// on the bull's own coat, pressed down again and again, each press throwing a ring of the bull's coloured
+// dots out from it. Your thumb, here; your bull, your side.
 fn cue(p0: Paint, b: Bull, px: vec2<f32>) -> Paint {
   var p = p0;
   let ppp = u.s[0].z;
   let t = u.s[0].w;
   let motion = u.s[2].x;
-  let r = 0.075 * min(b.deep, b.across) * ppp * (1.0 + 0.06 * sin(t * 3.2) * motion);
-  let rel = px - b.cue;
-  let d = length(rel);
-  if (d > r * 1.5) { return p; }
+  let size = min(b.deep, b.across);
+  // in points, in the seat's own frame: x across, y away from the player's edge
+  let q = local(b, px) - local(b, b.cue);
+  let reach = 0.16 * size;
+  if (length(q) > reach * 1.15) { return p; }
   let cc = coat(b.dark);
-  let a = atan2(rel.y, rel.x) - t * 0.5 * motion;
-  let step_a = 6.2831853 / 12.0;
+  // the press: every 1.4 s the print sinks a little and a ring of dots leaves it
+  let ph = fract(t / 1.4) * motion + (1.0 - motion) * 0.55;
+  let press = 1.0 - 0.08 * motion * exp(-ph * 9.0) * sin(min(ph * 22.0, 3.14159));
+  let w = 0.042 * size * press;
+  let h = 0.056 * size * press;
+  // the ripple of dots, outward from the print's edge, fading as it goes
+  let ring = mix(1.25, 2.6, ph);
+  let fade = 1.0 - smoothstep(0.55, 1.0, ph);
+  let e = length(q / vec2<f32>(w, h));
+  let a = atan2(q.y / h, q.x / w);
+  let step_a = 6.2831853 / 14.0;
   let k = round(a / step_a) * step_a;
-  let c = vec2<f32>(cos(k), sin(k)) * r;
-  let dd = length(vec2<f32>(cos(a), sin(a)) * d - c) - 0.16 * r;
-  p = lay(p, dd - 2.0 * ppp, TIN_BLACK, 0.6);
-  p = lay(p, dd, cc.spot, 0.6);
-  p = lay(p, dd + 0.08 * r, cc.fill, 0.4);
-  // the thumb's place in the middle
-  p = lay(p, d - 0.3 * r - 2.0 * ppp, TIN_BLACK, 0.6);
-  p = lay(p, d - 0.3 * r, cc.fill, 0.6);
-  p = lay(p, d - 0.14 * r, cc.spot, 0.4);
+  let dc = vec2<f32>(cos(k) * w, sin(k) * h) * ring;
+  let dr = 0.012 * size * (0.4 + 0.6 * fade);
+  if (fade > 0.02) {
+    let dd = length(q - dc) * ppp;
+    p = lay(p, dd - (dr + 1.5) * ppp, TIN_BLACK, 0.6);
+    p = lay(p, dd - dr * ppp, cc.spot, 0.6);
+  }
+  // the print: an oval of the coat's fill with a black edge, its ridges black loops round a whorl a
+  // little toward the tip, broken where the ridges part
+  let ed = (e - 1.0) * min(w, h) * ppp;
+  p = lay(p, ed - 2.5 * ppp, TIN_BLACK, 0.8);
+  p = lay(p, ed, cc.fill, 0.7);
+  if (e < 1.0) {
+    let qc = q - vec2<f32>(0.0, 0.18 * h);
+    let er = length(qc / vec2<f32>(w * 0.8, h * 0.72));
+    let ridge = abs(fract(er * 4.5 + 0.12 * sin(atan2(qc.y, qc.x) * 2.0)) - 0.5) / 4.5 * min(w, h);
+    let gap = abs(qc.x) < 0.07 * w && qc.y < 0.0;
+    if (!gap && er > 0.08) {
+      p = lay(p, (ridge - 0.035 * min(w, h)) * ppp, cc.spot2, 0.4);
+    }
+  }
   return p;
 }
 
