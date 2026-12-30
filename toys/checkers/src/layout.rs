@@ -31,7 +31,8 @@ impl Layout {
         } else {
             (size[1], size[0])
         };
-        let side = (short * 0.94).min(long * 0.6).max(8.0);
+        // (a shallow screen, an iPad's, gives up a little of the board so each player has room to sit)
+        let side = (short * 0.94).min(long * 0.52).max(8.0);
         Layout {
             size,
             centre: [size[0] * 0.5, size[1] * 0.5],
@@ -103,20 +104,27 @@ impl Layout {
         ((long - 8.0 * self.sq) * 0.5 / self.sq).max(0.0)
     }
 
-    /// Caps in a row of a pile: six where the margin is deep, four on a shallow one (an iPad), leaving the
-    /// middle of the player's end for the toy's player.
-    pub fn per_row(&self) -> usize {
-        if self.margin() < 3.5 {
-            4
-        } else {
-            6
-        }
+    /// The board's half width across the screen (squares), from its middle to the screen's side edge.
+    pub fn across(&self) -> f64 {
+        self.size[0].min(self.size[1]) * 0.5 / self.sq
     }
 
-    /// Where a side's pile of taken caps lies (the board's frame): in that player's margin, toward their
-    /// left hand. White's player sits past row 7 (v > 4), Black's past row 0.
-    pub fn pile(&self, side: Side, k: usize) -> [f64; 2] {
-        // a loose heap: rows of four, nudged by a fixed scatter
+    /// How big each player is cut (1 on a tall phone): the figure fits his margin, from the table before
+    /// him to his hat.
+    pub fn scale(&self) -> f64 {
+        ((self.margin() - 0.6) / 3.8).clamp(0.5, 1.0)
+    }
+
+    /// Caps in a row of a pile: as many as fit between the sheet's side and the player's shoulder.
+    pub fn per_row(&self) -> usize {
+        let room = (self.across() - 0.47) - (1.85 * self.scale() + 0.6);
+        ((room / 0.6).floor() as usize + 1).clamp(2, 6)
+    }
+
+    /// Where a side's `k`th taken cap lies (the board's frame): on the table at that player's left, beside
+    /// him, in rows across from the sheet's edge; `tidy` once counted out, the loose heap's scatter gone.
+    /// White's player sits past row 7 (v > 4), Black's past row 0.
+    pub fn pile_at(&self, side: Side, k: usize, tidy: bool) -> [f64; 2] {
         let h = |x: u64| {
             ((x.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 40) as f64 / (1u64 << 24) as f64) - 0.5
         };
@@ -124,9 +132,9 @@ impl Layout {
         let per = self.per_row();
         let i = (k % per) as f64;
         let j = (k / per) as f64;
-        let deep = (self.margin() * 0.5).clamp(0.6, 2.2);
-        let u = -3.2 + i * 0.62 + h(kk * 3 + 1) * 0.22;
-        let v = 4.0 + deep * 0.55 + j * 0.5 + h(kk * 5 + 2) * 0.2;
+        let mess = if tidy { 0.0 } else { 1.0 };
+        let u = -(self.across() - 0.47) + i * 0.6 + h(kk * 3 + 1) * 0.16 * mess;
+        let v = 4.45 + j * 0.6 + h(kk * 5 + 2) * 0.14 * mess;
         match side {
             // White's taken caps lie on White's side (the bottom in the board's frame)
             Side::White => [u, v],
@@ -134,13 +142,23 @@ impl Layout {
         }
     }
 
-    /// Where a side's soda bottles stand: in its margin, at its player's right hand.
-    pub fn bottles(&self, side: Side) -> [f64; 2] {
-        let deep = (self.margin() * 0.5).clamp(0.6, 2.2);
-        let b = [2.9, (4.0 + deep * 0.62).max(5.1)];
+    /// Where a side's `k`th taken cap lies in its loose heap.
+    pub fn pile(&self, side: Side, k: usize) -> [f64; 2] {
+        self.pile_at(side, k, false)
+    }
+
+    /// Where a side's `k`th soda bottle stands (of three): on the table at its player's right, beside him.
+    pub fn bottle(&self, side: Side, k: usize) -> [f64; 2] {
+        let x = self.across() - 0.32 - (2 - k.min(2)) as f64 * 0.5;
+        let b = [x, 4.4 + 0.75 + 0.1 * (k % 2) as f64];
         match side {
             Side::White => b,
             Side::Black => [-b[0], -b[1]],
         }
+    }
+
+    /// The middle of a side's three bottles' place (where a tap on them lands).
+    pub fn bottles(&self, side: Side) -> [f64; 2] {
+        self.bottle(side, 1)
     }
 }

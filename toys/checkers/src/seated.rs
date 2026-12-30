@@ -5,7 +5,7 @@
 //! taking his side sends him off. A game over, once the winner's caps are counted, the players lean across
 //! and shake hands over the board's middle.
 
-use crate::figure::Pose;
+use crate::figure::{self, Pose};
 use crate::game::board::Side;
 use crate::game::End;
 use crate::layout::Layout;
@@ -38,7 +38,7 @@ pub fn lights(tb: &Table, t: f64) -> [f32; 2] {
         .as_ref()
         .map(|s| s.side)
         .unwrap_or(tb.game.pos.to_move);
-    let f = ease((t - tb.turn_began()) / 0.45) as f32;
+    let f = ease((t - tb.turn_began()) / 0.8) as f32;
     // the first turn of a game: nothing was lit before
     let before = if tb.game.played.is_empty() && tb.showing.is_none() {
         0.0
@@ -51,19 +51,20 @@ pub fn lights(tb: &Table, t: f64) -> [f32; 2] {
     }
 }
 
-/// The player's place at his end: where his shoulders are and his size (the board's frame, White's way up).
+/// The player's place at his end: the middle of his shoulders and his size (the board's frame, White's way
+/// up), sitting back so his hat clears the sheet's edge.
 fn seat(lay: &Layout) -> ([f64; 2], f64) {
-    let m = lay.margin();
-    let s = (m / 4.6).clamp(0.45, 1.0);
-    let edge = 4.0 + m;
-    ([0.0, edge - 0.45 * s], s)
+    let s = lay.scale();
+    let v = (4.0 + lay.margin() - 2.45 * s - 0.15).max(4.3 + 1.6 * s);
+    ([0.0, v], s)
 }
 
-/// His hands at rest on the table, in front of him.
+/// His fingertips at rest (left hand, right): his forearms folded on the table before him, the left over
+/// the right, each hand at the other's elbow.
 fn rest(lay: &Layout) -> ([f64; 2], [f64; 2]) {
     let (at, s) = seat(lay);
-    let v = (at[1] - 1.9 * s).max(4.75);
-    ([-0.85 * s, v], [0.85 * s, v])
+    let v = (at[1] - 2.0 * s).max(4.35);
+    ([1.55 * s, v], [-1.55 * s, v + 0.25 * s])
 }
 
 /// In White's frame: a point on the board seen from `side`'s end (Black's is turned half round).
@@ -72,6 +73,16 @@ fn mine(side: Side, p: [f64; 2]) -> [f64; 2] {
         Side::White => p,
         Side::Black => [-p[0], -p[1]],
     }
+}
+
+/// Where his fingertips go to push a cap at `p` (his frame): its back edge, seen from his shoulder.
+fn behind(lay: &Layout, p: [f64; 2], side: f64) -> [f64; 2] {
+    let (at, s) = seat(lay);
+    let sh = figure::shoulder(at, s, side);
+    let d = [sh[0] - p[0], sh[1] - p[1]];
+    let l = d[0].hypot(d[1]).max(1e-6);
+    let k = crate::print::CAP * 0.9;
+    [p[0] + d[0] / l * k, p[1] + d[1] / l * k]
 }
 
 /// Where his reaching hand is and how high: resting, hovering while he thinks, reaching for the cap he chose,
@@ -90,14 +101,21 @@ fn reach(tb: &Table, side: Side, lay: &Layout, t: f64) -> ([f64; 2], f64, bool) 
     let left = tb.game.end.is_none()
         && cap.is_some_and(|m| mine(side, Layout::square_b(m.from()))[0] < 0.0);
     let r = if left { l } else { r };
-    let (hand, lift) = reach_with(tb, side, lay, t, r);
+    let (hand, lift) = reach_with(tb, side, lay, t, r, if left { -1.0 } else { 1.0 });
     (hand, lift, left)
 }
 
-fn reach_with(tb: &Table, side: Side, lay: &Layout, t: f64, r: [f64; 2]) -> ([f64; 2], f64) {
+fn reach_with(
+    tb: &Table,
+    side: Side,
+    lay: &Layout,
+    t: f64,
+    r: [f64; 2],
+    hand: f64,
+) -> ([f64; 2], f64) {
     let (_, s) = seat(lay);
-    let behind = |p: [f64; 2]| [p[0], p[1] + 0.36];
-    let hover = [r[0] * 0.9, r[1] - 0.7 * s];
+    let behind = |p: [f64; 2]| behind(lay, p, hand);
+    let hover = [hand * 1.4 * s, (r[1] - 0.7 * s).max(4.1)];
     if let Some(sh) = tb.showing.as_ref().filter(|sh| sh.side == side) {
         let (p, lift) = sh.cap_at(t);
         // after the cap lands, the hand stays on it until the move is done
@@ -109,7 +127,7 @@ fn reach_with(tb: &Table, side: Side, lay: &Layout, t: f64, r: [f64; 2]) -> ([f6
         return (behind(mine(side, p)), 0.4 + 0.6 * lift);
     }
     if tb.game.end.is_some() {
-        return shake(tb, side, t, r);
+        return shake(tb, side, t, r, s);
     }
     let to_move = tb.game.pos.to_move == side;
     if to_move {
@@ -137,28 +155,46 @@ fn reach_with(tb: &Table, side: Side, lay: &Layout, t: f64, r: [f64; 2]) -> ([f6
 pub const SHAKE: f64 = 2.7;
 const SHAKE_REACH: f64 = 0.6;
 
-/// A game over: the right hand out across the board's middle to the other player's, pumped twice, held.
-fn shake(tb: &Table, side: Side, t: f64, r: [f64; 2]) -> ([f64; 2], f64) {
-    let e = tb.ended_for(t) - SHAKE;
-    let f = ease(e / SHAKE_REACH);
-    if f <= 0.0 {
-        return (r, 0.0);
-    }
-    let held = (e - SHAKE_REACH).max(0.0);
+/// Where the two right hands clasp over the board (the board's frame) at `t`, pumped twice, then held.
+fn meet(tb: &Table, t: f64) -> [f64; 2] {
+    let held = (tb.ended_for(t) - SHAKE - SHAKE_REACH).max(0.0);
     let pump = if held < 0.9 {
-        0.16 * (held * std::f64::consts::TAU / 0.45).sin()
+        0.14 * (held * std::f64::consts::TAU / 0.45).sin()
     } else {
         0.0
     };
-    // the two hands clasped over the board's middle, moving together
-    let m = mine(side, [0.08, 0.13]);
-    let meet = [m[0] + pump, m[1]];
-    (lerp(r, meet, f), 0.25 * f)
+    [0.08, 0.13 + pump]
 }
 
-/// The toy's players, each at the end the toy plays (or getting up from it, or sitting back down).
+/// How far out his hand is to shake (0 at rest, 1 there).
+fn shaking(tb: &Table, t: f64) -> f64 {
+    if tb.game.end.is_none() {
+        return 0.0;
+    }
+    ease((tb.ended_for(t) - SHAKE) / SHAKE_REACH)
+}
+
+/// A game over: the right hand out across the board's middle, on its side, into the other player's.
+fn shake(tb: &Table, side: Side, t: f64, r: [f64; 2], s: f64) -> ([f64; 2], f64) {
+    let f = shaking(tb, t);
+    if f <= 0.0 {
+        return (r, 0.0);
+    }
+    let m = mine(side, meet(tb, t));
+    // his fingertips past the middle of the grip, toward the other player
+    let tip = [m[0], m[1] - 0.3 * s];
+    (lerp(r, tip, f), 0.3 * f)
+}
+
+/// The toy's players, each at the end the toy plays (or getting up from it, or sitting back down), and
+/// their hands clasped over the board when a game is done and both are there.
 pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
     let lay = c.lay;
+    let (at, s) = seat(&lay);
+    let mut there = 0;
+    let shake_f = shaking(tb, t);
+    let both = tb.who == [Who::Toy, Who::Toy] && t - tb.seat_t[0] > 0.7 && t - tb.seat_t[1] > 0.7;
+    let clasped = both && shake_f >= 0.98;
     for side in [Side::White, Side::Black] {
         let i = side.index();
         let since = t - tb.seat_t[i];
@@ -169,32 +205,26 @@ pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
         if here <= 0.0 {
             continue;
         }
-        let (at, s) = seat(&lay);
+        there += 1;
         let (l, r) = rest(&lay);
         let (hand, lift, left_reaches) = if tb.who[i] == Who::Toy {
             reach(tb, side, &lay, t)
         } else {
             (r, 0.0, false)
         };
-        // leaning in as far as his reach needs: an arm's length of about three squares (his size), his
-        // shoulders over the board's edge at the most
-        let most = (at[1] - 4.35).clamp(0.0, 1.5 * s);
-        let lean = ((r[1] - hand[1]) - 2.2 * s).clamp(0.0, most);
-        let away = (1.0 - here) * 3.4 * s;
-        // he reaches with the hand on the cap's side
-        let other = if left_reaches { r } else { l };
-        let other = [other[0], other[1] - lean * 0.5];
+        let away = (1.0 - here) * 4.0 * s;
         let (left, right, lifts) = if left_reaches {
-            (hand, other, [lift, 0.0])
+            (hand, r, [lift, 0.0])
         } else {
-            (other, hand, [0.0, lift])
+            (l, hand, [0.0, lift])
         };
         let pose = Pose {
-            at: [at[0], at[1] - lean + away],
+            at: [at[0], at[1] + away],
             scale: s,
-            left: [left[0], left[1] + away],
-            right: [right[0], right[1] + away],
+            tips: [[left[0], left[1] + away], [right[0], right[1] + away]],
             lift: lifts,
+            shake: if tb.who[i] == Who::Toy { shake_f } else { 0.0 },
+            clasped,
         };
         let up = match side {
             Side::White => 1.0,
@@ -202,15 +232,12 @@ pub fn players(tb: &Table, c: &mut Cutter, t: f64) {
         };
         c.player(&pose, up, 500 + i as u64);
     }
+    if clasped && there == 2 {
+        c.clasp(meet(tb, t), s);
+    }
 }
 
-/// Where the winner's `k`th taken cap lies once counted out: in tidy rows of six before him.
+/// Where the winner's `k`th taken cap lies once counted out: the same place, squared into tidy rows.
 pub fn counted(lay: &Layout, side: Side, k: usize) -> [f64; 2] {
-    let deep = (lay.margin() * 0.5).clamp(0.6, 2.2);
-    let per = lay.per_row();
-    let p = [
-        -3.1 + (k % per) as f64 * if per == 6 { 0.8 } else { 0.62 },
-        4.0 + deep * 0.4 + (k / per) as f64 * 0.82,
-    ];
-    mine(side, p)
+    lay.pile_at(side, k, true)
 }

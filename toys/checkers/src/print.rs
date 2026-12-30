@@ -97,16 +97,43 @@ impl Cutter<'_> {
         let grow = 1.0 + 0.12 * lift;
         let top = [c[0] - up, c[1] - up * 1.3];
         if stack >= 2 {
-            // the lower cap shows below the upper, a rim's thickness down
-            let low = [top[0] + 0.06, top[1] + 0.13];
-            self.one(low, face, grow, seed ^ 0xABCD);
+            // a king: two caps stacked, seen a little from the side, so the stack stands tall: the lower
+            // cap's fluted skirt below the upper, and the ridge where the two crimps meet
+            let r = CAP * grow;
+            let rise = [-0.07, -0.3];
+            let low = [top[0] - rise[0] * 0.5, top[1] - rise[1] * 0.5];
+            let high = [top[0] + rise[0] * 0.5, top[1] + rise[1] * 0.5];
+            self.line(low, high, r + 0.1, CUT);
+            self.line(low, high, r, INK);
+            if face == Face::Down {
+                self.line(low, high, r * 0.86, CUT);
+            }
+            // the skirt's flutes, cut (or left standing on a white cap) down its side
+            let mut h = Hand::new(seed ^ 0x5151);
+            let what = if face == Face::Up { CUT } else { INK };
+            for k in 0..9 {
+                let a = std::f64::consts::PI * (0.12 + 0.76 * k as f64 / 8.0);
+                let (sn, co) = a.sin_cos();
+                let p = [low[0] + co * r * 0.93, low[1] + sn * r * 0.93];
+                let l = 0.12 + 0.03 * h.signed() as f64;
+                self.line(p, [p[0] + rise[0] * l, p[1] + rise[1] * l], 0.012, what);
+            }
+            // the ridge between the two caps: a cut curve across the stack's side
+            let mid = [(low[0] + high[0]) * 0.5, (low[1] + high[1]) * 0.5];
+            for k in 0..6 {
+                let a0 = std::f64::consts::PI * (0.1 + 0.8 * k as f64 / 6.0);
+                let a1 = std::f64::consts::PI * (0.1 + 0.8 * (k + 1) as f64 / 6.0);
+                self.line(
+                    [mid[0] + a0.cos() * r * 1.0, mid[1] + a0.sin() * r * 1.0],
+                    [mid[0] + a1.cos() * r * 1.0, mid[1] + a1.sin() * r * 1.0],
+                    0.025,
+                    CUT,
+                );
+            }
+            self.one(high, face, grow, seed);
+            return;
         }
-        let t = if stack >= 2 {
-            [top[0] - 0.05, top[1] - 0.12]
-        } else {
-            top
-        };
-        self.one(t, face, grow, seed);
+        self.one(top, face, grow, seed);
     }
 
     fn one(&mut self, c: [f64; 2], face: Face, grow: f64, seed: u64) {
@@ -196,9 +223,10 @@ impl Cutter<'_> {
     pub fn may_go(&mut self, s: usize, seed: u64) {
         let c = Layout::square_b(s);
         let mut h = Hand::new(seed);
-        self.disc(c, 0.34, CUT);
-        self.ring(c, 0.22 + 0.01 * h.signed() as f64, 0.04, INK);
-        self.disc(c, 0.06, INK);
+        self.disc(c, 0.44, CUT);
+        self.ring(c, 0.33 + 0.01 * h.signed() as f64, 0.055, INK);
+        self.ring(c, 0.17, 0.03, INK);
+        self.disc(c, 0.05, INK);
     }
 
     /// A cap that may be moved now: its square cleared of the hatching round it (cut before the caps).

@@ -131,7 +131,7 @@ impl Checkers {
             lay: self.lay,
             ppp: self.ppp,
         };
-        scene::cut(&self.table, &mut c, self.t, self.print);
+        scene::cut(&self.table, &mut c, self.t);
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         self.painter.render(
             &ctx.gpu,

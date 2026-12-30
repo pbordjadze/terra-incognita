@@ -69,7 +69,7 @@ pub const REACH: f64 = 0.32;
 /// A person's side left this long on its turn goes back to the toy.
 pub const IDLE: f64 = 45.0;
 /// A game the toy finished alone stands this long before the next.
-const REST: f64 = 5.6;
+const REST: f64 = 7.2;
 
 /// A move being played out.
 #[derive(Clone, Debug)]
@@ -191,6 +191,9 @@ pub struct Table {
     pub seat_t: [f64; 2],
     /// How many of the winner's caps have been counted out after a game.
     counted: usize,
+    /// When the bottles were last tapped, and how many stood before.
+    pub bottles_t: f64,
+    pub bottles_was: usize,
 }
 
 fn match_rules() -> rounds::Rules {
@@ -227,6 +230,8 @@ impl Table {
             pending_t: 0.0,
             seat_t: [-100.0; 2],
             counted: 0,
+            bottles_t: -100.0,
+            bottles_was: 1,
         }
     }
 
@@ -544,6 +549,8 @@ impl Table {
 
     /// The bottles were tapped: one more, or back to one.
     pub fn bottles(&mut self) {
+        self.bottles_was = self.strength.index() + 1;
+        self.bottles_t = self.t;
         self.strength = Strength::from_index((self.strength.index() + 1) % 3);
         self.thinker.cancel();
         self.pending = None;

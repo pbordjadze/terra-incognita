@@ -11,7 +11,7 @@
 // and printed by hand, so an edge is never quite where the cut was. Each print is a new sheet of mulberry
 // paper with its own long fibres.
 // u.center: the board's middle (px); u.scale: one square (px). p0: angle, print number, register x, y (px).
-// p1: pixels a point, 1 for Reduce Motion (every print the same), the lamp on White's end, on Black's.
+// p1: pixels a point, 1 for Reduce Motion (every print the same), the lamp on White's seat, on Black's.
 
 fn rot2(v: vec2<f32>, a: f32) -> vec2<f32> {
   let c = cos(a);
@@ -72,8 +72,15 @@ fn block(b: vec2<f32>, px_sq: f32) -> f32 {
   let g = fract(y / 0.15);
   // the lamp over the table lights the end of the side to move (p1.z White's, p1.w Black's): there the
   // gouge cleared the grain wide, so that end prints mostly paper, its grain a few dark streaks
-  let light = mix(u.p1.w, u.p1.z, smoothstep(-2.5, 2.5, b.y));
-  let pool = light * (1.0 - smoothstep(4.5, 8.5, length(vec2<f32>(b.x * 0.45, max(abs(b.y) - 4.3, 0.0)))));
+  // (a pool round the mover's seat, not the whole end: the cutter widens the grain's cuts toward its
+  // middle, so its edge is a run of lines growing thinner, as a lamp's light is cut in wood or lino)
+  let long = max(u.size.x, u.size.y);
+  let margin = max((long - 8.0 * u.scale) * 0.5 / max(u.scale, 1.0), 0.5);
+  let seat = 4.0 + margin * 0.55;
+  let rad = vec2<f32>(6.5, max(margin * 0.95, 2.0));
+  let near_w = 1.0 - smoothstep(0.55, 1.05, length((b - vec2<f32>(0.0, seat)) / rad));
+  let near_b = 1.0 - smoothstep(0.55, 1.05, length((b + vec2<f32>(0.0, seat)) / rad));
+  let pool = max(u.p1.z * near_w, u.p1.w * near_b);
   let row = floor(y / 0.15);
   let thick0 = 0.06 + 0.32 * noise2(vec2<f32>(b.x * 1.3, row * 0.77));
   let thick = mix(thick0, 0.7 + 0.22 * noise2(vec2<f32>(b.x * 0.9, row * 1.31 + 2.0)), pool);

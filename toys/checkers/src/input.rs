@@ -37,7 +37,7 @@ impl Table {
         [Side::White, Side::Black].iter().any(|&s| {
             self.who[s.index()] == Who::Toy && {
                 let c = lay.bottles(s);
-                (b[0] - c[0]).abs() < 0.8 && (b[1] - c[1]).abs() < 0.8
+                (b[0] - c[0]).abs() < 1.05 && (b[1] - c[1]).abs() < 1.0
             }
         })
     }

@@ -25,19 +25,20 @@ fn toss(a: [f64; 2], b: [f64; 2], f: f64) -> ([f64; 2], f64) {
 }
 
 /// Cuts the whole scene at `t`.
-pub fn cut(tb: &Table, c: &mut Cutter, t: f64, print: i64) {
+pub fn cut(tb: &Table, c: &mut Cutter, t: f64) {
     let shown = tb.showing.as_ref();
     let pos: Position = shown.map(|s| s.before).unwrap_or(tb.game.pos);
     piles(tb, c, t);
-    bottles(tb, c, print);
+    bottles(tb, c, t);
     movable(tb, c, &pos);
+    aimed(tb, c, t);
     board_caps(tb, c, &pos, t);
     crate::seated::players(tb, c, t);
     if let Some(sh) = shown {
         moving(tb, sh, c, t);
     }
     going_back(tb, c, &pos, t);
-    marks(tb, c, &pos, print);
+    marks(tb, c, &pos, t);
     held(tb, c, &pos);
 }
 
@@ -205,8 +206,21 @@ fn moving(tb: &Table, sh: &crate::table::Showing, c: &mut Cutter, t: f64) {
     let _ = tb;
 }
 
-fn marks(tb: &Table, c: &mut Cutter, pos: &Position, print: i64) {
-    let _ = print;
+/// The toy's player's move, as his hand goes for it: where it will land, ringed (under the caps), until
+/// it lands there.
+fn aimed(tb: &Table, c: &mut Cutter, t: f64) {
+    let going = tb.pending.filter(|_| tb.hold.is_none()).or(tb
+        .showing
+        .as_ref()
+        .filter(|sh| t < sh.landed())
+        .map(|sh| sh.mv));
+    if let Some(m) = going {
+        c.may_go(m.to(), m.to() as u64 + 300);
+    }
+}
+
+fn marks(tb: &Table, c: &mut Cutter, pos: &Position, t: f64) {
+    let _ = t;
     if let Some(h) = &tb.hold {
         let n = h.chosen.len();
         let mut done = 0u32;
@@ -246,23 +260,31 @@ fn movable(tb: &Table, c: &mut Cutter, pos: &Position) {
     }
 }
 
-fn bottles(tb: &Table, c: &mut Cutter, print: i64) {
-    let _ = print;
+/// The toy's soda bottles beside its player, one to three: a tap stands one more on the table (his hand
+/// bringing it from beside him), or takes two off back to one.
+fn bottles(tb: &Table, c: &mut Cutter, t: f64) {
     let lay = c.lay;
+    let n = tb.strength.index() + 1;
+    let was = tb.bottles_was;
+    let f = ((t - tb.bottles_t) / 0.4).clamp(0.0, 1.0);
+    let e = f * f * (3.0 - 2.0 * f);
     for side in [Side::White, Side::Black] {
         if tb.who[side.index()] != Who::Toy {
             continue;
         }
-        let at = lay.bottles(side);
         let up = flip(&lay, side);
-        let n = tb.strength.index() + 1;
-        for k in 0..n {
-            let dx = (k as f64 - (n as f64 - 1.0) * 0.5) * 0.62 * up;
-            c.bottle(
-                [at[0] + dx, at[1]],
-                up,
-                k as u64 + 40 + side.index() as u64 * 7,
-            );
+        for k in 0..3 {
+            let (now, before) = (k < n, k < was);
+            // standing, coming on (from beside him), or going off (back beside him)
+            let off = match (before, now) {
+                (_, true) if before || f >= 1.0 => 0.0,
+                (false, true) => 1.0 - e,
+                (true, false) if f < 1.0 => e,
+                _ => continue,
+            };
+            let at = lay.bottle(side, k);
+            let at = [at[0] + 0.5 * off * up, at[1] + 1.6 * off * up];
+            c.bottle(at, up, k as u64 + 40 + side.index() as u64 * 7);
         }
     }
 }
