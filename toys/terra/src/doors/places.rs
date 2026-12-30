@@ -771,5 +771,15 @@ fn together() -> Vec<Door> {
             degree: 6,
             open: rooms::open::<spawning::Spawning>,
         },
+        Door {
+            id: "sofar",
+            name: "Sofar",
+            place: "Bermuda, the deep Atlantic",
+            line: "Two whales finding each other across the deep.",
+            at: [sofar::PLACE.0, sofar::PLACE.1],
+            tint: [0.74, 0.82, 0.94],
+            degree: 8,
+            open: rooms::open::<sofar::Sofar>,
+        },
     ]
 }

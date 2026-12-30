@@ -82,6 +82,7 @@ wrens = { path = "../wrens" }
 silbo = { path = "../silbo" }
 tungara = { path = "../tungara" }
 spawning = { path = "../spawning" }
+sofar = { path = "../sofar" }
 
 [[bin]]
 name = "terra-check"
