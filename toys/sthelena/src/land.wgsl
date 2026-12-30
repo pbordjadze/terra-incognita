@@ -123,7 +123,8 @@ fn ladder(p: vec2<f32>) -> vec4<f32> {
   if (fort) {
     // whitewashed stone, the light from the east: the left face lit, the right in shade
     let stone = vec3<f32>(0.82, 0.78, 0.7) * (0.88 + 0.2 * noise2(p * vec2<f32>(900.0, 1500.0)));
-    c = vec4<f32>(mix(stone, stone * 0.72, ss(1.04, 1.058, p.x) + 0.25 * step(p.y, 0.212)), 1.0);
+    let face = select(1.08, 0.64, p.x > 1.046 + 0.0015 * noise2(p * 3000.0));
+    c = vec4<f32>(stone * face * (1.0 - 0.18 * step(0.221, p.y)) * (1.0 + 0.08 * step(p.y, 0.212)), 1.0);
   }
   if (abs(p.x - 1.052) < 0.0007 && p.y > 0.178 && p.y < 0.21) {
     c = vec4<f32>(0.25, 0.2, 0.18, 1.0);
@@ -143,7 +144,7 @@ fn knoll_fort(p: vec2<f32>) -> vec4<f32> {
   let wall = abs(p.x - 1.12) < 0.028 && up > top - 0.014 && up < top + 0.006;
   let crenel = up < top + 0.003 || fract(p.x * 220.0) > 0.45;
   if (wall && crenel) {
-    let shade = 0.78 + 0.22 * ss(1.13, 1.1, p.x);
+    let shade = select(1.06, 0.66, p.x > 1.128 + 0.0015 * noise2(p * 3000.0)) * (1.0 - 0.18 * step(up, top - 0.011));
     let stone = 0.88 + 0.2 * noise2(p * vec2<f32>(900.0, 1500.0));
     return vec4<f32>(vec3<f32>(0.8, 0.76, 0.68) * shade * stone, 1.0);
   }

@@ -76,3 +76,22 @@ subject and read as murk and stamps. Its fixes, ranked, and what changed for rou
 - *Sound: peaks at -0.3 dBFS; the hiss tires.* The hall has a ceiling: untouched to a knee, then bent
   softly to 0.45 (the plans peak at -7.6 dBFS, about -3.6 in the films' AAC). The sea machine's peas are sparser, lower and quieter: a
   rustle, not a hiss.
+
+## Round 3 · 2026-12-30 ET · verdict: ship, narrowly (last round)
+
+The critic: the cloth, crank and lamps carry it; the sharks are the one thing the owner may hedge on.
+Its fixes, ranked, and what changed (the loop closes here: three rounds):
+
+1. *Under the water each body is a long dark diagonal wedge, read as a shadow cast toward the viewer.*
+   From where a shark leaves the water (the waterline on a head lifted to feed, the dorsal fin on one
+   swimming) its body turns nearly flat along the cloth, drawn shorter and broader, and paler; the water
+   breaks white only where the card itself comes through, in short loose strokes, not a ruled band.
+2. *The tuna are clean outlined cartoon fish arcing high in the air.* They stay low: each a back and tail
+   breaking the surface as it darts along it, the rest under a lip of white water, its edge ragged and its
+   paint dragged with the cloth's brush.
+3. *The feeding heads are grey ribbed cards with a dark gape, like a boot.* The head is lifted less, its
+   snout flat, wide and squared at the front, the mouth a long low slit across it; the spots run down
+   over the head, thickest and clearest there, and the ribs and bars start behind it.
+4. *The forts are flat grey rectangles.* Ladder Hill's and High Knoll's forts each have one lit face and
+   one in shade, split along a slightly uneven corner, the wall's foot darker.
+5. *The opening's spray hugs the left curtain.* The opening's spawn starts nearer the middle.

@@ -161,7 +161,7 @@ impl Sea {
     /// The opening: the tuna already spawning off the town, two sharks already there with mouths open,
     /// a courting pair close by.
     fn opening(&mut self, home: f32) {
-        let (px, pz) = (home - 0.05, 34.0);
+        let (px, pz) = (home + 0.03, 34.0);
         self.spawn(px, pz);
         if let Some(p) = self.patches.iter_mut().find(|p| p.alive) {
             p.age = 2.5;
