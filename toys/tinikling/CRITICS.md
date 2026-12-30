@@ -74,3 +74,33 @@ verdicts before it. Under each verdict, what the maker changed.
   longer repeats the dance.
 - **Left:** the near clapper is big in the steeper perspective, his back over the poles' near end, as a
   kneeling man there would be; the far crowd and the strings unchanged.
+
+## Round 3 (a fresh critic, from the film and stills; the last round)
+
+- **Verdict (ship: no, close):** still a lovely pencil fiesta. Weakest: the miss. Caught, she smiled and
+  waved with "!" lines over her head and a small star on the pole below her, and the poles opened again
+  at once: a bow, not an ankle in the bamboo; and with mashing never caught, the miss had to be the
+  loudest thing on screen. Then: a tap off the beat, or two in one, should trip her, so mashing fails
+  in the first round; both feet plainly between the rails on one and two; cut the floating notes; the
+  best plainly a best. Still standing from round 2: feet in the gap, the restart cue, a step's note in
+  the band. A playtest bot also found a masher was never caught.
+- **Fixed, the weakest first:** the catch is held: the poles stay shut on her ankle for 1.1 s (were
+  0.7, and ajar), drawn again over the foot they hold, a big star of a knock and its lines on it from
+  the first frame, the drawing held a moment and jolted in the gate. She pitches over away from the
+  pinned foot, the other kicked out, both arms flung up flailing, eyes screwed shut and mouth an O; only
+  then does she hop and rub it. Most of the crowd start back with their hands to their cheeks and an
+  "oh!" (a new voice: breath through two vowel formants) before they laugh. Mashing: a second tap on a
+  beat, or one between beats, is a stumble that tangles her feet, so she can't step out on three and the
+  clap catches her; a masher is caught on the first bar's clap at every rate from 4 to 16 taps a
+  second (`a_masher_is_caught_within_a_round`), while a careful tapper still clears bars
+  (`a_tapper_on_the_beat_clears_several_bars`), and a step a little late is only rough, not a
+  stumble. The film now mashes a round and is caught. Feet in the gap: her skirt to the knee so her
+  legs show, and the gap's ground scuffed in its own strip between the rails. The floating notes are
+  cut; a step's mark is a bigger burst at the foot (a double ring for a perfect step, a few crooked
+  strokes for a rough). The best is a hand-lettered BEST board on a stake after its last ghosted
+  tally, knocked askew once passed. The demo's ghost finger dances a round that never sets the best
+  (a reader's touch takes the round over from no tallies; `the_demo_never_sets_the_best`).
+- **Left:** a step's note in the band (the whistled call from round 2 stays; I couldn't judge the mix
+  better than round 2's critic by measurement alone); the restart cue is still the footprints pulsing
+  where a round starts, from the moment the poles let her go, and a touch from then starts again (it
+  was 0.45 s, and a masher could skip the catch).
