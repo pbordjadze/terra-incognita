@@ -1,0 +1,25 @@
+{
+ "_": "Two phones in one room: this one starts it, the friend joins and their ox, front left, has its indigo collar knitted on with an accordion's rising chord; each turns their horns and charges wolves, the friend's doings in a pool of indigo light and on the accordion, yours in red and on the fiddle; the pack gives up and leaves, the lamps come up; then the friend leaves and their collar fades from the ox, the same on both phones, and the herd holds the place. The friend's shots and film are in <out>/friend/.",
+ "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24, "lag": 0.12,
+ "events": [
+  { "t": 0.5, "together": "start" },
+  { "t": 3.0, "drag": ["left", "right"], "for": 1.2 },
+  { "t": 6.0, "tap": "near" },
+  { "t": 11.5, "tap": "near" },
+  { "t": 16.0, "tap": "near" }
+ ],
+ "film": { "from": 0.0, "to": 30.0, "every": 0.041666667, "fingers": true },
+ "audio": true,
+ "shots": [ { "t": 2.5, "name": "joined" }, { "t": 8.6, "name": "friend" }, { "t": 26.5, "name": "left" } ],
+ "friend": {
+  "events": [
+   { "t": 1.0, "together": "join" },
+   { "t": 4.5, "drag": ["right", "left"], "for": 1.0 },
+   { "t": 8.0, "tap": "near" },
+   { "t": 13.5, "tap": "near" },
+   { "t": 25.0, "together": "leave" }
+  ],
+  "film": { "from": 0.0, "to": 30.0, "every": 0.041666667, "fingers": true },
+  "shots": [ { "t": 2.5, "name": "joined" }, { "t": 8.6, "name": "friend" } ]
+ }
+}

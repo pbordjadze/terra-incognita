@@ -1,0 +1,57 @@
+//! Every word the toy says: its demo's line, its rules, its style's credit and its museum card.
+
+use toy_kit::info::{self, Exhibit};
+
+pub const DEMO: &str = "Face the wolves: drag to turn your horns, tap to charge.";
+
+pub fn rules() -> info::Rules {
+    info::Rules::lines(&[
+        "Muskoxen on Dovrefjell, Norway, in winter. Against wolves the adults close into a ring, horns out, calves inside.",
+        "A wolf balks at horns turned to it, and gets in past a back turned.",
+        "Drag to turn your horns; tap a wolf to charge. The rules are above: what happens if you switch one off?",
+    ])
+}
+
+pub fn style() -> info::Style {
+    info::Style {
+        name: "En dukkedrøm",
+        maker: "Ivo Caprino",
+        place: "Norway",
+        year: 1950,
+    }
+}
+
+pub fn museum() -> Vec<Exhibit> {
+    vec![
+        Exhibit::look(
+            "En dukkedrøm (A Doll's Dream)",
+            "Ivo Caprino, Norway, 1950",
+            "His first puppets moved in front of the running camera, pulled by strings from a keyboard played like an accordion.",
+        )
+        .see("Read about Caprino", "https://snl.no/Ivo_Caprino"),
+        Exhibit::sound(
+            "The Hardanger fiddle",
+            "Hardanger, Norway, the oldest known from 1651",
+            "Four strings are bowed; the strings under them ring in sympathy. Here it plays the herd, and an accordion a friend.",
+        )
+        .see("Read about it", "https://en.wikipedia.org/wiki/Hardanger_fiddle"),
+        Exhibit::real(
+            "Muskox: circle defense",
+            "U.S. National Park Service, Gates of the Arctic",
+            "Against a pack they form a tight circle facing out, calves inside. Now and then one charges, and quickly rejoins the others.",
+        )
+        .see(
+            "Read the page",
+            "https://www.nps.gov/gaar/learn/nature/muskox-circle-defense.htm",
+        ),
+        Exhibit::place(
+            "Dovrefjell, Norway",
+            "Oppdal, Dovre and Lesja",
+            "Over 200 muskoxen, from animals set out in 1947 to 1953. Keep your distance, and back away calmly.",
+        )
+        .see(
+            "Read the Norwegian Environment Agency",
+            "https://www.miljodirektoratet.no/ansvarsomrader/arter-naturtyper/fremmede-arter/moskus/",
+        ),
+    ]
+}
