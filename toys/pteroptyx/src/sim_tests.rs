@@ -113,3 +113,16 @@ fn nights_roll_on_as_ticks() {
     assert_eq!(w.river.night, 1);
     assert_eq!(w.river.seed, next_seed(5));
 }
+
+#[test]
+fn a_snap_at_the_end_of_time_is_taken_without_wrapping() {
+    let mut keeper = World::new(River::new(0, 7));
+    keeper.advance(500);
+    let bytes = keeper.round_now().bytes();
+    let mut me = opening();
+    me.advance(10);
+    let far = u64::MAX - 5;
+    assert!(me.install(Snap::from_bytes(far, &bytes).unwrap(), &[]));
+    me.advance(u64::MAX);
+    me.advance(10);
+}

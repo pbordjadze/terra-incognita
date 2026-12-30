@@ -201,7 +201,7 @@ impl World {
     /// Play to `target` (the shared clock's tick): back first, if an input came for a tick already played.
     pub fn advance(&mut self, target: u64) {
         self.fresh = Fresh::default();
-        if target > self.tick + JUMP || target + JUMP < self.tick {
+        if target > self.tick.saturating_add(JUMP) || target.saturating_add(JUMP) < self.tick {
             self.relabel(target);
         }
         if let Some(d) = self.dirty.take() {
@@ -295,7 +295,7 @@ impl World {
         self.bank = bank;
         self.spare.append(&mut self.snaps);
         self.tick = snap.tick;
-        self.reached = self.reached.clamp(snap.tick, snap.tick + 60);
+        self.reached = self.reached.clamp(snap.tick, snap.tick.saturating_add(60));
         self.inputs
             .retain(|i| matches!(i.key, Key::Mine(_)) && i.tick >= snap.tick);
         self.dirty = None;

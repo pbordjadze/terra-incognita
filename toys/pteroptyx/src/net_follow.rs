@@ -10,7 +10,7 @@ impl Net {
             return;
         };
         if world.tick < h {
-            if h > world.tick + 240 {
+            if h > world.tick.saturating_add(240) {
                 self.check = None;
             }
             return;
@@ -79,11 +79,12 @@ impl Net {
         self.want = true;
     }
 
+    /// A piece of the keeper's river; `target` is this phone's tick on the shared clock.
     #[allow(clippy::too_many_arguments)] // one piece's whole header
     pub(super) fn piece(
         &mut self,
         from: (u8, u32, u32),
-        tk: u64,
+        (tk, target): (u64, u64),
         n: u32,
         i: u8,
         of: u8,
@@ -91,7 +92,7 @@ impl Net {
         world: &mut World,
     ) {
         let (i, of) = (i as usize, of as usize);
-        if of == 0 || of > MOST_PIECES || i >= of || d.len() > PIECE {
+        if of == 0 || of > MOST_PIECES || i >= of || d.len() > PIECE || !near(tk, target) {
             return;
         }
         let p = &mut self.pieces;

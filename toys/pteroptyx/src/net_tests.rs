@@ -190,3 +190,33 @@ fn junk_from_a_friend_does_nothing_bad() {
     run(&mut relay, &mut [&mut a, &mut b], 3.0, 6.0);
     same(&a, &b);
 }
+
+#[test]
+fn a_keepers_snap_at_the_end_of_time_is_dropped() {
+    let mut relay = Relay::new(0.05);
+    let (mut a, mut b) = (phone(5, 0.0), phone(6, 3.0));
+    meet(&mut relay, &mut a, &mut b);
+    run(&mut relay, &mut [&mut a, &mut b], 1.0, 3.0);
+    let text = crate::snap::b64(&a.world.round_now().bytes());
+    let pieces: Vec<&[u8]> = text.as_bytes().chunks(crate::snap::PIECE).collect();
+    for (k, tk) in [u64::MAX - 5, 1 << 40, a.world.tick + 1_000_000]
+        .into_iter()
+        .enumerate()
+    {
+        for (i, d) in pieces.iter().enumerate() {
+            let d = std::str::from_utf8(d).unwrap();
+            let of = pieces.len();
+            a.line.send(&format!(
+                r#"{{"k":"p","e":{},"id":77,"tk":{tk},"n":0,"i":{i},"of":{of},"d":"{d}"}}"#,
+                a.net.nonce
+            ));
+        }
+        let at = 3.0 + k as f64;
+        run(&mut relay, &mut [&mut a, &mut b], at, at + 1.0);
+        assert!(b.world.tick < 1 << 40, "took tick {}", b.world.tick);
+    }
+    assert!(near(a.world.tick, a.world.tick + 100));
+    assert!(!near(u64::MAX, u64::MAX - 5));
+    run(&mut relay, &mut [&mut a, &mut b], 6.0, 9.0);
+    same(&a, &b);
+}

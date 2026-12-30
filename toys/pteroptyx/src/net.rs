@@ -203,10 +203,19 @@ fn ok(x: f64) -> bool {
     x.is_finite() && x.abs() < 1e9
 }
 
+/// The most a keeper's snap tick may stand from this phone's own idea of the shared clock (40 s).
+const NEAR_TICKS: u64 = 4800;
+
+/// A keeper's snap tick that could be the shared clock's: below 2^40 (centuries at `HZ`) and within
+/// `NEAR_TICKS` of `target`, so the sums on it can't wrap.
+fn near(tk: u64, target: u64) -> bool {
+    tk < 1 << 40 && tk.abs_diff(target) <= NEAR_TICKS
+}
+
 /// A numbered input from the line, checked.
 fn input(w: &Wire, seq: u32, near: u64) -> Option<Input> {
     let &(tick, seat, kind, a, b, c, _) = w;
-    if seat >= 8 || tick > near + 1200 || tick + 2400 < near {
+    if seat >= 8 || tick > near.saturating_add(1200) || tick.saturating_add(2400) < near {
         return None;
     }
     let what = match kind {
@@ -441,6 +450,7 @@ impl Net {
                 of,
                 d,
             } if from_keeper => {
+                let tk = (tk, self.target(t));
                 self.piece((from, e, id), tk, n, i, of, d, world);
             }
             _ => {}
