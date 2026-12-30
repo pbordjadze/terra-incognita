@@ -59,6 +59,8 @@ pub struct Duel {
     /// and stands clear of the lower, knocked back off the wall.
     pub standoff: f64,
     pub standoff_w: usize,
+    /// when a finger last came down anywhere: after a long pause the cue rings come back
+    last_touch: f64,
     /// what the sound should play and how many taps the hand should feel, since they were last taken
     pub hits: Vec<Hit>,
     pub haptics: u32,
@@ -101,6 +103,7 @@ impl Duel {
             parade_done: false,
             standoff: 0.0,
             standoff_w: 0,
+            last_touch: 0.0,
             hits: Vec::with_capacity(32),
             haptics: 0,
         }
@@ -125,6 +128,7 @@ impl Duel {
         let seat = self.seats.finger(&e).filter(|&i| i < 2);
         match e.phase {
             Phase::Down => {
+                self.last_touch = self.t;
                 let before = self.m.stage();
                 let took = self.m.touch(e.t);
                 // a finger that starts a match sits at its seat for it; one in a match plays it
@@ -295,20 +299,25 @@ impl Duel {
         }
     }
 
-    /// Before a round, a coil pulses under each fish no finger is on (your side: hold here); the match's
-    /// winner is lifted to the lamp.
+    /// Before a round, a coil pulses under each fish no finger is on (your side: hold here), and again under
+    /// each one no finger is on after a long pause; the match's winner is lifted to the lamp.
     fn ease_cues(&mut self, dt: f64) {
         let before = matches!(self.m.stage(), Stage::Ready | Stage::Countdown { .. });
+        if self.t < self.last_touch {
+            self.last_touch = self.t;
+        }
+        let won = matches!(self.m.stage(), Stage::Won { .. });
+        let idle = !won && self.t - self.last_touch > PAUSE_S;
         for i in 0..2 {
             let out = self.flat.fish[i].down < 0.3;
-            let to = if before && out && !self.human(i) {
+            let free = self.finger[i].is_none();
+            let to = if out && ((before && !self.human(i)) || (idle && free)) {
                 1.0
             } else {
                 0.0
             };
             ease(&mut self.cue[i], to, dt, 0.3);
         }
-        let won = matches!(self.m.stage(), Stage::Won { .. });
         let to = if won && self.winner.is_some() && !self.parade_done {
             1.0
         } else {
@@ -412,6 +421,9 @@ impl Duel {
         }
     }
 }
+
+/// How long no finger has come down before the cue rings come back (s).
+const PAUSE_S: f64 = 7.0;
 
 /// How long the match's winner holds the middle of the cloth before the tree of life closes the play (s).
 pub const PARADE_S: f64 = 4.2;
