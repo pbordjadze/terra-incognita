@@ -12,7 +12,7 @@ use toy_kit::Ctx;
 
 /// The rules a reader can switch off, as the sheet names them.
 pub const SWITCHES: [&str; 5] = [
-    "Short nardi (off: long)",
+    "Short nardi (or long)",
     "Doubles four times",
     "Hit a lone checker",
     "No wall of six",

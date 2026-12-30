@@ -65,3 +65,17 @@ Fixed:
 6. Words: "Short nardi off is long nardi: all start on one point, both run one way, no hitting." and
    "Touch your end to sit; the toy plays the other, harder the more wine in its horns (touch them). A
    friend sits by touching the far dice." (85 words.)
+
+## Round 3 (Dec 30, 2026 ET): Ship: No, only for the words
+
+The critic: the picture and the play ship; the words don't. "Short nardi off is long nardi" reads as a
+riddle, and the switch "Short nardi (off: long)" with it.
+
+Fixed:
+1. The rules' third line as a plain sentence: "Turn off Short nardi for long nardi: all start on one
+   point, both run the same way, no hitting. The rules are above." The first line shortened to keep the
+   rules at 85 words ("move a checker by each die, doubles four times"); the last says the horns as
+   "harder the fuller its wine horns (touch them)".
+2. The switch: "Short nardi (or long)".
+
+The critic loop is closed: three rounds, and round 3 asked only for words, now plain.

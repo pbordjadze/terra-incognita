@@ -375,10 +375,10 @@ impl Toy for Nardi {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Nardi as Tbilisi plays it: move a checker by each die; doubles move four times.",
+            "Nardi as Tbilisi plays it: move a checker by each die, doubles four times.",
             "A lone checker is hit and re-enters first. Bring all fifteen home, bear them off: first off wins, two for a mars.",
-            "The rules are above. Short nardi off is long nardi: all start on one point, both run one way, no hitting.",
-            "Touch your end to sit; the toy plays the other, harder the more wine in its horns (touch them). A friend sits by touching the far dice.",
+            "Turn off Short nardi for long nardi: all start on one point, both run the same way, no hitting. The rules are above.",
+            "Touch your end to sit; the toy plays the other, harder the fuller its wine horns (touch them). A friend sits by touching the far dice.",
         ]))
     }
 
