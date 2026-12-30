@@ -123,28 +123,51 @@ pub fn ground(w: &mut Wool, h: &Hunt, snow: bool) {
     }
     marks::compass(w, compass_at(half));
     for hole in &h.holes {
-        let b = Body::new(hole.p, hole.turn, 1.0);
-        let c = b.at(0.2, 0.0);
-        if snow {
+        lay_hole(w, hole, snow);
+    }
+}
+
+/// A dive's hole: fresh, an empty hollow, deep blue inside with the snow thrown up round its rim; then the
+/// snow sifts back in (the rim's tufts slide inward, the blue pales) until only a dent is left, and it goes.
+fn lay_hole(w: &mut Wool, hole: &hunt::Hole, snow: bool) {
+    let b = Body::new(hole.p, hole.turn, 1.0);
+    let c = b.at(0.2, 0.0);
+    let stage = hole.stage();
+    if !snow {
+        if stage < 2 {
+            let k = if stage == 0 { 1.0 } else { 0.7 };
             w.ring(
                 c,
-                [0.12, 0.09],
-                -hole.turn + std::f64::consts::FRAC_PI_2,
-                0.04,
-                DRIFT,
+                [0.1 * k, 0.08 * k],
+                -hole.turn,
+                0.03 * k,
+                VOLE,
                 hole.seed,
             );
-            // an empty hollow: deep blue inside, the snow thrown up round its rim
-            w.wash(c, [c[0], c[1] + 0.03], 0.22, LEE, 0.55);
-            let mut rim = Rng::new(hole.seed + 1);
-            for k in 0..6 {
-                let a = k as f64 / 6.0 * std::f64::consts::TAU + 0.4 * rim.signed();
-                let p = [c[0] + a.sin() * 0.17, c[1] + a.cos() * 0.14];
-                w.tuft(p, 0.05, SNOW, 6, hole.seed + 2 + k);
-            }
-        } else {
-            w.ring(c, [0.1, 0.08], -hole.turn, 0.03, VOLE, hole.seed);
         }
+        return;
+    }
+    let (open, blue, rim) = match stage {
+        0 => (1.0, 0.55, 0.17),
+        1 => (0.7, 0.26, 0.1),
+        _ => (0.0, 0.1, 0.05),
+    };
+    if open > 0.0 {
+        w.ring(
+            c,
+            [0.12 * open, 0.09 * open],
+            -hole.turn + std::f64::consts::FRAC_PI_2,
+            0.04 * open,
+            DRIFT,
+            hole.seed,
+        );
+    }
+    w.wash(c, [c[0], c[1] + 0.03], 0.22 * open.max(0.5), LEE, blue);
+    let mut r = Rng::new(hole.seed + 1);
+    for k in 0..6 {
+        let a = k as f64 / 6.0 * std::f64::consts::TAU + 0.4 * r.signed();
+        let p = [c[0] + a.sin() * rim, c[1] + a.cos() * rim * 0.82];
+        w.tuft(p, 0.05, SNOW, 6, hole.seed + 2 + k);
     }
 }
 
@@ -383,9 +406,11 @@ fn shadow(w: &mut Wool, p: [f64; 2], heading: f64, lift: f64, k: f64, snow: bool
         off[0] + along[0] * 0.3 * z,
         off[1] + along[1] * 0.3 * z + 0.35 * k,
     ];
-    w.wash(a, b, 0.32 * z, tint, (0.42 * sharp) as f32);
+    // standing, the piece lies on the glass and its shadow is cut close; in a leap it lifts off and blurs
+    let soft = 0.14 + 0.5 * (1.0 - sharp);
+    w.cast(a, b, 0.3 * z, tint, (0.42 * sharp) as f32, soft);
     let t = [a[0] - along[0] * 0.45 * z, a[1] - along[1] * 0.45 * z];
-    w.wash(a, t, 0.18 * z, tint, (0.3 * sharp) as f32);
+    w.cast(a, t, 0.17 * z, tint, (0.3 * sharp) as f32, soft);
 }
 
 /// The shade ahead of a crouch along the line: an arc where the leap will come down. Where it lies over
@@ -505,8 +530,8 @@ fn strike(w: &mut Wool, c: [f64; 2], d: f64, held: bool, snow: bool) {
         w.tuft(p, 0.08, y, 14, 150 + k);
     }
     w.boil = if held { 0.0 } else { 0.8 };
-    w.ring(c, [0.42 * open, 0.42 * open], 0.0, 0.06, GOLD, 170);
-    w.ring(c, [0.5 * open, 0.5 * open], 0.0, 0.03, GOLD, 172);
+    yarn_loop(w, c, 0.44 * open, 0.06, 170);
+    yarn_loop(w, c, 0.52 * open, 0.028, 172);
     w.boil = 0.0;
     if held {
         // the vole jerked up out of the snow in the fox's jaws: its back, its head and ears, its tail
@@ -532,6 +557,25 @@ fn strike(w: &mut Wool, c: [f64; 2], d: f64, held: bool, snow: bool) {
             176,
         );
     }
+}
+
+/// A loop of the gold yarn thrown down round the strike by hand: not a circle but a strand laid round
+/// once and a little more, bulging and pinched where it fell, its loose end crossing its start.
+fn yarn_loop(w: &mut Wool, c: [f64; 2], r: f64, width: f64, seed: u64) {
+    let mut rng = Rng::new(seed);
+    let (ph, lobe) = (rng.unit() * 6.0, 0.1 + 0.06 * rng.unit());
+    let mut pts = [[0.0; 2]; 31];
+    for (i, p) in pts.iter_mut().enumerate() {
+        let u = i as f64 / 30.0;
+        let a = 0.3 + u * 1.15 * std::f64::consts::TAU;
+        let k = 1.0 + lobe * (3.0 * a + ph).sin() + 0.05 * (7.0 * a).sin() - 0.08 * u;
+        *p = [c[0] + a.sin() * r * k, c[1] + a.cos() * r * k * 0.92];
+    }
+    w.strand(&pts, width, GOLD, seed + 1);
+    // the loose end, a tail of yarn left lying off the loop
+    let e = pts[30];
+    let tail = [e[0] + 0.12 * r, e[1] - 0.3 * r];
+    w.strand(&[pts[28], e, tail], width * 0.9, GOLD, seed + 2);
 }
 
 /// The vole held up in the fox's jaws, swinging by `swing` (radians), its tail hanging.

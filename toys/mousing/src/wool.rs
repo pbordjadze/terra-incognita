@@ -255,13 +255,19 @@ impl<'a> Wool<'a> {
 
     /// A soft wash painted on the card under the glass (a shadow, a lee): not wool, a brush's mark.
     pub fn wash(&mut self, a: [f64; 2], b: [f64; 2], r: f64, rgb: [f32; 3], alpha: f32) {
+        self.cast(a, b, r, rgb, alpha, 0.6);
+    }
+
+    /// A shadow cast on the card through the glass by the lamp: a wash whose edge is as soft as `soft`
+    /// (of its width: 0.6 a wash's, nearer 0.1 a shadow's cut close under a piece lying on the glass).
+    pub fn cast(&mut self, a: [f64; 2], b: [f64; 2], r: f64, rgb: [f32; 3], alpha: f32, soft: f64) {
         let (pa, pb) = (self.view.px(a), self.view.px(b));
         let rp = r * self.view.s;
         self.painter.line(
             [pa[0] as f32, pa[1] as f32],
             [pb[0] as f32, pb[1] as f32],
             (rp * 0.5) as f32,
-            (rp * 0.6) as f32,
+            (rp * soft) as f32,
             [rgb[0], rgb[1], rgb[2], alpha],
         );
     }
