@@ -1,0 +1,8 @@
+{"_": "Two players: one answers on the big drum (bottom), one keeps the ji on the shime across the table (top), the toy's ji falling silent under the friend's hands.", "size": [1179, 2556], "ppp": 3, "seconds": 14, "fps": 24,
+  "events": [
+    { "t": 1.0, "tap": "don" },
+    { "t": 2.0, "tap": "shime" }, { "t": 2.326, "tap": "shime" }, { "t": 2.652, "tap": "shime" }, { "t": 2.978, "tap": "shime" },
+    { "t": 3.304, "tap": "shime" }, { "t": 3.63, "tap": "shime" }, { "t": 3.956, "tap": "shime" }, { "t": 4.282, "tap": "shime" },
+    { "t": 4.608, "tap": "shime" }, { "t": 4.934, "tap": "shime" }, { "t": 5.26, "tap": "shime" }, { "t": 5.586, "tap": "shime" }
+  ],
+  "shots": [1.05, 2.05, 4.0, 8.0, 12.0], "audio": true }

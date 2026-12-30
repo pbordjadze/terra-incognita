@@ -1,0 +1,23 @@
+[package]
+name = "taiko"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Taiko (a working title): kumi-daiko at Ogi on Sado Island, the shime-daiko's ji under the ō-daiko; the sensei calls, you answer, and the phrase grows. Printed from carved blocks as Hokusai's books were (Odori hitori geiko, Edo, 1815)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+
+[[bin]]
+name = "taiko-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

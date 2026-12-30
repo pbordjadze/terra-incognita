@@ -1,0 +1,21 @@
+{ "_": "Left alone, the shime keeps the ji, the sensei calls a bar on the big drum and a student answers by itself, the phrase growing. At 7 s a beginner takes the drum: taps anywhere in the count, then a first answer late, with two strokes none asked for (the second pressed dead) and the rest missed (a blot). Then the answers played back clean (red seals), the phrase growing. Made by examples/start_plan.rs.", "size": [1179, 2556], "ppp": 3, "seconds": 30, "fps": 24,
+  "events": [
+    { "t": 7.000, "tap": [220.5, 646.1] },
+    { "t": 7.550, "tap": [317, 601.1] },
+    { "t": 7.900, "tap": [133.9, 714.4] },
+    { "t": 8.600, "tap": [209.2, 683.5] },
+    { "t": 12.337, "tap": [179.7, 654.8] },
+    { "t": 12.757, "tap": [177.8, 716.7] },
+    { "t": 13.083, "tap": [231.1, 682.9] },
+    { "t": 17.465, "tap": [231.1, 682.9] },
+    { "t": 18.807, "tap": [183.6, 662.2] },
+    { "t": 22.608, "tap": [181.4, 711.3] },
+    { "t": 23.913, "tap": [234.2, 682.2] },
+    { "t": 24.495, "tap": [177.4, 653.2] },
+    { "t": 27.613, "tap": [184.1, 707.4] },
+    { "t": 28.501, "tap": [226.4, 682] },
+    { "t": 28.850, "tap": [176.1, 652.4] },
+    { "t": 29.412, "tap": [180.1, 716.4] }
+  ],
+  "film": { "from": 0.0, "to": 30, "every": 0.041666667, "fingers": true },
+  "shots": [0.1, 3.0, 6.0, 7.05, 9.0, 12.4, 13.5, 16.0, 22.0, 28.0], "audio": true }

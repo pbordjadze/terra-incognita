@@ -1693,6 +1693,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "taiko"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "taste"
 version = "0.1.0"
 dependencies = [
