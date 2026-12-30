@@ -11,6 +11,7 @@ pub mod birds;
 pub mod brush;
 pub mod flow;
 pub mod glass;
+mod go;
 pub mod land;
 pub mod pools;
 pub mod scene;
@@ -82,6 +83,13 @@ pub struct Maelstrom {
     primed: u32,
     /// eiders came down for this slack water
     slack_birds: bool,
+    /// The challenge: its go, the boat, the finger steering it (and where it is), the finger that touched
+    /// the moored boat, and where a good helmsman would steer now (the plans' `skim`).
+    go: toy_kit::challenge::Challenge,
+    boat: Option<go::Boat>,
+    steer: Option<(u64, [f64; 2])>,
+    boat_finger: Option<u64>,
+    skim: Option<[f64; 2]>,
 }
 
 fn board_size(ctx: &Ctx) -> ([u32; 2], f32) {
@@ -168,6 +176,15 @@ impl Maelstrom {
         pools::paint(&mut self.hand, &self.cam, &self.flow, sky, ph);
         self.birds.paint(&mut self.hand, &self.cam, ph);
         pools::rocks(&mut self.hand, &self.cam, &self.flow.rocks, ph);
+        let mooring = self.mooring();
+        go::paint(
+            &mut self.hand,
+            &self.cam,
+            &self.go,
+            self.boat.as_ref(),
+            mooring,
+            ph,
+        );
         self.glass
             .phase(&ctx.gpu, &self.grid.gpu, &self.hand.segs, ph);
     }
@@ -331,6 +348,11 @@ impl Toy for Maelstrom {
             turns: 0,
             slack_birds: false,
             primed: 0,
+            go: toy_kit::challenge::Challenge::new(None),
+            boat: None,
+            steer: None,
+            boat_finger: None,
+            skim: None,
         })
     }
 
@@ -366,6 +388,9 @@ impl Toy for Maelstrom {
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         if !e.x.is_finite() || !e.y.is_finite() {
+            return;
+        }
+        if self.challenge_pointer(&e) {
             return;
         }
         match e.phase {
@@ -430,7 +455,9 @@ impl Toy for Maelstrom {
         };
         self.t = t;
         self.rocks(dt);
-        let tide = if self.moon.is_some() {
+        let tide = if self.go.on() {
+            0.0
+        } else if self.moon.is_some() {
             std::mem::take(&mut self.tide_push).clamp(-PI * 0.5, PI * 0.5)
         } else {
             dt * self.flow.tide_rate()
@@ -444,6 +471,7 @@ impl Toy for Maelstrom {
             self.birds.land([-30.0, 40.0]);
         }
         self.birds.update(&self.flow, dt);
+        self.challenge_step(ctx, t, dt);
         self.voice();
         if t.is_finite() && t >= 0.0 {
             self.due = (t / PHASE) as u64;
@@ -480,6 +508,10 @@ impl Toy for Maelstrom {
         name("still", -88.0, 70.0);
         name("near", -flow::HALF + 8.0, 20.0);
         out.push(("moon".into(), [self.moon_x(), self.cam.horizon() * 0.38]));
+        out.push(("boat".into(), self.boat_on_screen()));
+        if let Some(s) = self.skim {
+            out.push(("skim".into(), s));
+        }
         out
     }
 
@@ -501,7 +533,31 @@ impl Toy for Maelstrom {
             "At Saltstraumen, every six hours the tide forces 400 million m³ of sea through a strait 150 m wide.",
             "Where the race shears past still water it rolls up into whirlpools up to 10 m across. The rules are above.",
             "Hold a finger in the water to set a rock in the race. Tap for eiders. Drag the moon to turn the tide.",
+            "Touch the boat by the shore and steer it: how many whirlpools can it pass?",
         ]))
+    }
+
+    fn kept(&self) -> Option<String> {
+        self.go.kept()
+    }
+
+    fn take_kept(&mut self, kept: &str) {
+        self.go.take_kept(kept);
+    }
+
+    fn buttons(&self, _ctx: &Ctx) -> Vec<(String, [f64; 2])> {
+        let say = if self.go.on() {
+            format!("Stop: {}", self.go.say("whirlpools"))
+        } else {
+            format!("Take the boat out, {}", self.go.say("whirlpools"))
+        };
+        vec![(say, self.boat_on_screen())]
+    }
+
+    fn press(&mut self, _ctx: &mut Ctx, i: usize, t: f64) {
+        if i == 0 {
+            self.start_or_stop(t);
+        }
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {

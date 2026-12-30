@@ -8,7 +8,9 @@
 //! finger in the water is the pulse generator ticking through the second machine's echo, a vortex shed a
 //! blip; eiders coming down are a struck cymbal slowed on tape (the Studio's first piece was a study of one
 //! cymbal stroke) and their crooning a hand on the generator's dial. Everything goes onto tape, with its
-//! wow, and as the tide slackens the capstan slows, the whole studio sagging in pitch, until it turns.
+//! wow, and as the tide slackens the capstan slows, the whole studio sagging in pitch, until it turns. The
+//! challenge plays on the same machines: blips for its count-in and each whirlpool passed, a gulp when one
+//! takes the boat.
 
 use std::sync::Arc;
 use toy_kit::voice::{pan, put, sine, soft, Ear, Glide, Noise, OnePole, Svf};
@@ -37,6 +39,11 @@ pub struct Shared {
     pub dives: Ear,
     pub merges: Ear,
     pub turns: Ear,
+    /// the challenge: a beat of its count-in, a whirlpool passed, the boat taken, a new best
+    pub beat: Ear,
+    pub passed: Ear,
+    pub taken: Ear,
+    pub best: Ear,
 }
 
 #[derive(Clone, Default)]
@@ -217,6 +224,19 @@ impl Studio {
         }
         if s.turns.take() > 0.0 {
             self.turn.strike(2.5, 1.0);
+        }
+        // the challenge on the same machines: the count-in and each whirlpool passed a blip, the boat
+        // taken the deepest gulp and the tape sagging, a best the slowed cymbal
+        if s.beat.take() > 0.0 || s.passed.take() > 0.0 {
+            self.blip.strike(0.18, 1.0);
+            self.blip_ph = 0.0;
+        }
+        if s.taken.take() > 0.0 {
+            self.gulp.strike(0.9, 1.0);
+            self.turn.strike(2.5, 1.0);
+        }
+        if s.best.take() > 0.0 {
+            self.cymbal.strike(3.2, 1.0);
         }
     }
 
