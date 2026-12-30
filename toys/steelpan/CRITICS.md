@@ -60,3 +60,42 @@ Left, and why:
   lands while earlier taps' paint is still moving, and the run's own noise is high; each one sounds and
   paints in the film.
 - Sound still judged by meters and spectra, not by ear.
+
+## Round 2 (Dec 30, 2026): the critic's verdict, and what was done
+
+Verdict (`verdict-r2.md`): close, not yet. Weakest: the paint still piles up; by 20 s stacked discs hide the
+hammered steel. Then: the Panorama score's red and green dashes read as a progress bar; pale white rings follow
+touches and lit notes; black dots appear on the pan at about 10 s; the iron sits still. Words: "The rules are
+above." mid-line; "the iron" assumes you know which thing it is. Sound better (−17.4 LUFS, 3.7 LU, a rest).
+Couldn't judge touch, latency, roll and strum, hits and misses; stills under device size.
+
+Fixed:
+- Paint soaks in and goes: it lasts 9 s (was 30), goes over 5, thins as it dries (to about half its body by
+  7 s, the grain showing through), and a dent keeps only its newest two dabs and two stripes: a third coat
+  sends the oldest going. Dabs are smaller. The face is now mostly steel, the newest notes lead.
+- The score is painted: each note struck in a round leaves a daub of its colour on the rim at its place,
+  lobed, a fleck over the edge; each let go by, a grey drip running off the rim. No dashes.
+- No rings: the falling drop is its soft shadow gathering on the dent and the drop above it, nearing (it was a
+  ring closing in); a struck dent's bloom takes the note's colour. The white rings at touches were the kit's
+  film finger rings: the start film now leaves them off and `touch_marks.py` draws a fingertip's print (a warm
+  oval pad, fading over half a second) where each touch lands.
+- The black dots were a stroke on bare steel between notes (a scuff, kept 20 s): now a short grey streak of
+  the stick's rubber along its skid, wiped off in about 3 s.
+- The brake drum's face catches the light on each of the band's iron strokes (a soft pulse in time), the
+  rod's lip glint bigger.
+- Words: "The rules are above." is the last line, on its own; the round's line says "the old car brake drum
+  on the floor below the pan (the band's iron)" and "as its paint drop lands".
+- Evidence: start.mp4 (1080 wide, with sound) and four half-size stills taken from the marked film, so the
+  prints show.
+
+Measured: playtest, tap/drag/hold all answer in the first frame (17 ms at 60 fps) in sight and sound; in the
+start film's audio the first beginner tap's onset is at its own sample (the later ones are masked by the band
+for a crude onset finder). Chaos (3 seeds × 30 s) ok, frames 0.01 ms typical, 0.1 ms slowest; flashes ok on
+every plan; listen ok (peak 0.65, blocks ~0.33 ms of 5.3); play-all 9 plans ok. Lint clean but for the
+iOS/wasm clippy steps that can't run here.
+
+Left, and why:
+- The stills stay half size (589 px), as the brief asks of the evidence; the film is 1080 wide.
+- Still no D'Avino chevrons or rows of dots; the floor above the pan is dark, the band's pans smudges.
+- The playtest's bots still don't find the drum; the film's round shows hits, a miss and a slip by script.
+- Sound judged by meters and spectra, not by ear.
