@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -695,4 +696,18 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![Door {
+        id: "shogi",
+        name: "Shogi",
+        place: "Janjan Yokocho, Osaka",
+        line: "Taken pieces fight again, for whoever took them.",
+        at: [shogi::PLACE.0, shogi::PLACE.1],
+        tint: [0.94, 0.62, 0.30],
+        degree: 2,
+        open: rooms::open::<shogi::Shogi>,
+    }]
 }
