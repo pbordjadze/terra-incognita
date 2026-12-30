@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -695,4 +696,18 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![Door {
+        id: "beigoma",
+        name: "Beigoma",
+        place: "Beigoma museum, Kawaguchi",
+        line: "Wind the cord and throw. Knock their top off the canvas.",
+        at: [beigoma::PLACE.0, beigoma::PLACE.1],
+        tint: [0.86, 0.60, 0.32],
+        degree: 2,
+        open: rooms::open::<beigoma::Beigoma>,
+    }]
 }
