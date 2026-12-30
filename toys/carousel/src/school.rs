@@ -9,7 +9,7 @@
 //! phone's own randomness, so two phones in one room show the same fish in the same places.
 
 use crate::look::Cam;
-use crate::sea::{self, Phase, Sea};
+use crate::sea::{self, Phase, Sea, Struck, RING, STAR_FROM, STAR_TO};
 use std::f64::consts::TAU;
 
 #[repr(C)]
@@ -32,6 +32,7 @@ pub const RAYS: f32 = 4.0;
 pub const FLYING: f32 = 5.0;
 pub const STAR: f32 = 6.0;
 pub const BLOW: f32 = 7.0;
+pub const ARROW: f32 = 8.0;
 
 /// The most pieces a frame draws.
 pub const MOST: usize = 1400;
@@ -45,6 +46,25 @@ pub fn hash(n: u32) -> f64 {
     x = x.wrapping_mul(0x297A_2D39);
     x ^= x >> 15;
     (x as f64) / (u32::MAX as f64)
+}
+
+/// The stars of people's slaps showing at `now`, with their age: each from a slap the keeper decided
+/// (`Sea::slaps`, its time and angle shared by every phone), so every phone draws the same stars in the
+/// same frames, never from an orca's own last slap as this phone heard it. This phone's own slap, asked of
+/// the keeper, is drawn from its asking until the keeper's word comes back: the keeper strikes it at the
+/// time and angle asked, so it is the same star the keeper draws.
+pub fn stars(s: &Sea, now: f64) -> impl Iterator<Item = (Struck, f64)> + '_ {
+    let k = s.asked;
+    let told = s
+        .slaps
+        .iter()
+        .any(|x| x.id != 0 && x.by == k.by && (x.t - k.t).abs() < 0.02);
+    let asked = (k.id != 0 && !told && s.phase == Phase::Herd).then_some(k);
+    s.slaps.iter().copied().chain(asked).filter_map(move |x| {
+        let age = now - x.t;
+        (x.id != 0 && (x.by as usize) < RING && (STAR_FROM..STAR_TO).contains(&age))
+            .then_some((x, age))
+    })
 }
 
 /// The pieces of this frame, laid out on the CPU (the vector reused).
@@ -239,6 +259,28 @@ impl Pieces {
                     a.clamp(0.0, 1.0) as f32,
                 ],
                 x: [0.0, 1.0, 0.0, p[1] as f32],
+            },
+            true,
+        );
+    }
+
+    /// The pointing hand's arrow a cartoonist inks over the one the story is about: over this phone's own
+    /// orca when friends' swim too, its tip at `tip`, `long` metres, drawn new (a little off) each frame.
+    pub fn arrow(&mut self, cam: &Cam, tip: [f64; 3], long: f64, a: f64, seed: u32) {
+        let (at, sk, depth) = cam.screen(tip);
+        let h = (0.5 * long * sk) as f32;
+        self.push(
+            Sprite {
+                // the quad's centre half its length above the tip
+                at: [at[0] as f32, at[1] as f32 - h, h * 0.6, h],
+                k: [0.0, ARROW, depth as f32 - 0.03, 0.0],
+                col: [
+                    hash(seed) as f32,
+                    0.0,
+                    seed as f32 % 97.0,
+                    a.clamp(0.0, 1.0) as f32,
+                ],
+                x: [0.0, 1.0, 0.0, tip[1] as f32],
             },
             true,
         );

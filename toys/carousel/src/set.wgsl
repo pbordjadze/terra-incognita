@@ -1,7 +1,8 @@
 // The background: one drawing on paper in pen and ink, shot again under every frame, as Bergdahl shot his
 // backgrounds in a pass of their own. The polar night over Kvaløya hatched dark, its snowy peaks a paper
 // cut-out laid on it (its cut edge throwing a hair of shadow), the shore's few lit windows, the fjord's
-// far surface in level strokes, the waterline, and the water below in ruled lines that close up with depth.
+// far surface in level strokes, the waterline, and the water below in ruled lines that close up with depth,
+// the fjord's wintering herring scraped out of the dark at the bottom.
 // On it, drawn new each frame, the ball's mass in curved strokes that turn with it.
 //
 
@@ -67,6 +68,42 @@ fn ball_px() -> vec4<f32> {
   return vec4<f32>(c, r, r * (0.5 + 0.45 * u.ball.x));
 }
 
+// The fjord's wintering herring, far below the carousel: the rest of its huge schools (`SOURCES.md`), the
+// ones the orcas will herd up next. Drawn this frame as a cartoonist draws a crowd
+// in the dark: each fish outlined and left clean paper in the hatching, its back and eye inked, all of a row
+// swimming one way and the next row the other, slowly, as a wintering school mills. Their places are the
+// shared clock's, so every phone shows the same fish. Returns where a fish is (1) and its ink.
+fn wintering(sp: vec2<f32>, dark: f32) -> vec2<f32> {
+  if (dark < 0.2) { return vec2<f32>(0.0); }
+  let cw = 40.0 * pt();
+  let ch = 16.0 * pt();
+  let row = floor(sp.y / ch);
+  let way = select(-1.0, 1.0, hash21(vec2<f32>(row, 5.0)) > 0.5);
+  let speed = (4.0 + 5.0 * hash21(vec2<f32>(row, 6.0))) * pt();
+  let x = sp.x - way * u.t * speed;
+  let cell = vec2<f32>(floor(x / cw), row);
+  if (hash21(cell + 31.0) > 0.2 + 0.6 * smoothstep(0.2, 0.8, dark)) { return vec2<f32>(0.0); }
+  let c = (vec2<f32>(0.36 + 0.28 * hash21(cell + 33.0), 0.38 + 0.24 * hash21(cell + 34.0))) * vec2<f32>(cw, ch);
+  let q = vec2<f32>(x - cell.x * cw, sp.y - row * ch) - c;
+  // a herring: a spindle, its forked tail behind; the head the way its row swims, a little beat in it
+  let L = (8.0 + 3.0 * hash21(cell + 35.0)) * pt();
+  let H = 2.0 * pt();
+  let ax = q.x * way / L;
+  let ay = (q.y - 0.12 * H * sin(u.t * 5.0 + cell.x * 1.7) * (1.0 - ax)) / H;
+  var body = (length(vec2<f32>((ax - 0.08) / 0.9, ay * (1.0 + 0.3 * ax))) - 1.0) * H;
+  // the tail: two short lobes spreading back from the stalk
+  let fk = clamp((-0.78 - ax) / 0.32, 0.0, 1.0);
+  let tail = max(abs(abs(ay) - fk * 1.1) - 0.32, max(ax + 0.78, -1.12 - ax)) * H;
+  body = min(body, tail);
+  let lw = 0.8 * pt();
+  if (body > lw) { return vec2<f32>(0.0); }
+  // the outline inked, the side clean paper, the back a stroke, the eye a dot
+  var ink = 1.0 - smoothstep(lw * 0.3, lw, abs(body + lw * 0.3));
+  ink = max(ink, step(abs(ay + 0.45), 0.16) * step(abs(ax), 0.75));
+  ink = max(ink, step(length(vec2<f32>((ax - 0.66) * L, (ay + 0.05) * H)), 0.8 * pt()));
+  return vec2<f32>(1.0, ink);
+}
+
 // The ball's mass, drawn again each frame: strokes round its centre that turn as it mills.
 fn ball_mass(px: vec2<f32>, seed: f32) -> f32 {
   let b = ball_px();
@@ -128,11 +165,14 @@ struct FO { @location(0) c: vec4<f32> };
     // the water closes up into the dark below the ball, ruled, then ruled across, until it is near black
     let floor_y = u.ball.z - u.ball.w * (0.5 + 0.45 * u.ball.x) - 0.5;
     let dark = smoothstep(0.0, 6.0, floor_y - up / cos(u.tilt));
-    let tone = 0.04 + 0.2 * smoothstep(2.0, 30.0, -y) + 0.75 * dark;
+    let tone = 0.04 + 0.2 * smoothstep(2.0, 30.0, -y) + 0.6 * dark;
     ink = hatch(sp + vec2<f32>(0.0, 2.0 * sin(sp.x * 0.02)), 0.0, g * mix(1.4, 0.75, dark), tone, still);
     ink = max(ink, hatch(sp, 0.12, g * 1.6, max(0.25 * smoothstep(2.0, 30.0, -y) - 0.25, 0.0) * 2.0, still + 2.0));
     // and deepest, ruled across once more, nearly flat
-    ink = max(ink, hatch(sp, -0.16, g * 1.1, max(dark - 0.55, 0.0) * 2.0, still + 4.0));
+    ink = max(ink, hatch(sp, -0.16, g * 1.1, max(dark - 0.65, 0.0) * 1.6, still + 4.0));
+    // and in it, the wintering school
+    let w = wintering(sp, dark);
+    ink = mix(ink, w.y, w.x);
     // under the surface, its skin drawn as a few wavy lines
     let sk = (up - near) * u.k;
     let wl = abs(fract((-sk + 3.0 * sin(px.x * 0.05 + u.t * 1.5)) / (4.0 * pt())) - 0.5);

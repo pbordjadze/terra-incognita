@@ -27,7 +27,7 @@ through its widest gap (`sea.rs`); a tight ball rises to the surface; a slap at 
 herring, which are eaten one by one. Ours: the numbers that weigh each part, the depths, the round's length,
 the boil (the ball at its tightest, hard under the surface, herring thrown out of the water, gulls coming
 down), the gulls as the round's count (one for every twelve fish), the pod's own beat, the deep below the ball
-ruled dark, an arriving orca's blow and a leaving one's fluke-up dive, the orcas drawn a third larger than life. The 1993 observations were made in northern
+ruled dark with the rest of the fjord's herring in rows in it (where and how many), an arriving orca's blow and a leaving one's fluke-up dive, the orcas drawn a third larger than life. The 1993 observations were made in northern
 Norway; that the whales did this in Kaldfjorden is the next part's, not theirs.
 
 ## The place

@@ -353,8 +353,8 @@ impl Stage {
 }
 
 /// A posed orca into the GPU's figure: where it is on the scene, its axes, its pose, and how its black is
-/// filled (`look::fill_of`).
-pub fn figure(cam: &crate::look::Cam, p: &Pose, fill: f32, pod: bool) -> Figure {
+/// filled (`look::fill_of`), and whether it is this phone's own (outlined with a broader nib).
+pub fn figure(cam: &crate::look::Cam, p: &Pose, fill: f32, pod: bool, mine: bool) -> Figure {
     let (at, sk, _) = cam.screen(p.at);
     let v = crate::look::Cam::view_of(p.at);
     let half = 0.66 * p.len * sk;
@@ -374,7 +374,12 @@ pub fn figure(cam: &crate::look::Cam, p: &Pose, fill: f32, pod: bool) -> Figure 
             ],
             [f(p.bend), f(p.fluke), f(p.flash), f(p.here)],
             [0.0; 4],
-            [if pod { 1.0 } else { 0.0 }, fill, p.slot as f32, 0.0],
+            [
+                if pod { 1.0 } else { 0.0 },
+                fill,
+                p.slot as f32,
+                if mine { 1.0 } else { 0.0 },
+            ],
         ],
     }
 }

@@ -44,6 +44,9 @@ pub const BOIL_EASE: f64 = 3.0;
 pub const BOIL_LEAD: f64 = 0.45;
 /// How quickly an orca's `here` follows it coming and going (s): `look::way` times its blow and dive by it.
 pub const HERE_TAU: f64 = 1.1;
+/// A slap's star is drawn from this long after the tail struck (the lunge's stroke) until this long (s).
+pub const STAR_FROM: f64 = 0.3;
+pub const STAR_TO: f64 = 1.2;
 /// Slaps remembered (their stunned fish are still drifting): a ring, so it never grows.
 pub const SLAPS: usize = 12;
 /// How many fish the round's gulls stand for, each.
@@ -172,6 +175,9 @@ pub struct Sea {
     pub on: [bool; 4],
     pub orcas: [Orca; ORCAS],
     pub slaps: [Struck; SLAPS],
+    /// this phone's own slap, asked of the keeper and not yet told back (id 0 if none): its star is drawn
+    /// at once from the time and angle the keeper will give it (`school::stars`)
+    pub asked: Struck,
     next_slap: u32,
     /// eaten counted from slaps that have left `slaps`
     eaten_gone: u32,
@@ -210,6 +216,7 @@ impl Sea {
             on: [true; 4],
             orcas,
             slaps: [Struck::default(); SLAPS],
+            asked: Struck::default(),
             next_slap: 1,
             eaten_gone: 0,
             next: now,
@@ -354,6 +361,7 @@ impl Sea {
         for s in &mut self.slaps {
             s.t += by;
         }
+        self.asked.t += by;
     }
 
     /// One step of the keeper's world: the pod, the ball, the round. `mine` is the slot this phone swims.
@@ -617,6 +625,18 @@ impl Sea {
         if (s.by as usize) < ORCAS {
             self.orcas[s.by as usize].slap = self.orcas[s.by as usize].slap.max(s.t);
         }
+    }
+
+    /// This phone's slap, asked of the keeper by orca `by` at angle `a` at `now`.
+    pub fn ask(&mut self, by: u8, a: f64, now: f64) {
+        self.asked = Struck {
+            id: u32::MAX,
+            t: now,
+            by,
+            a: wrap(a),
+            n: 0,
+            big: false,
+        };
     }
 
     /// The fish still stunned at `now`: (slap, how many eaten so far).

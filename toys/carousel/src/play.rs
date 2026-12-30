@@ -71,8 +71,8 @@ impl Play {
         let me = self.me;
         let keeper = line.keeper();
         if keeper {
-            for (by, a) in asks {
-                if let Some(s) = self.sea.strike(by, a, now) {
+            for (by, a, at) in asks {
+                if let Some(s) = self.sea.strike(by, a, at) {
                     Net::struck(line, &s);
                 }
             }

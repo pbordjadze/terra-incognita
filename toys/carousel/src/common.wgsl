@@ -54,6 +54,13 @@ fn hatch(px: vec2<f32>, ang: f32, gap: f32, tone: f32, seed: f32) -> f32 {
   return (1.0 - smoothstep(w * 0.5 - 0.5, w * 0.5 + 0.5, f)) * lift;
 }
 
+// Hatching ruled `wide` times further apart (a whole doubling), keeping only lines the closer ruling has,
+// so where a figure's strokes crowd and the pen leaves some out, the ones it keeps run on unbroken.
+fn hatch_wide(px: vec2<f32>, ang: f32, gap: f32, wide: f32, tone: f32, seed: f32) -> f32 {
+  let nrm = vec2<f32>(-sin(ang), cos(ang));
+  return hatch(px + nrm * 0.5 * gap * (wide - 1.0), ang, gap * wide, tone, seed);
+}
+
 // Two hatchings crossed, for the darker tones.
 fn tone_hatch(px: vec2<f32>, tone: f32, gap: f32, seed: f32) -> f32 {
   let a = hatch(px, 0.0, gap, min(tone * 1.6, 1.0), seed);
@@ -63,7 +70,8 @@ fn tone_hatch(px: vec2<f32>, tone: f32, gap: f32, seed: f32) -> f32 {
 
 // How each person's orca has its black filled (the same on every phone, by seat), and the pod's own:
 // 0 solid ink, 1 cross-hatched, 2 stippled, 3 ruled on the slant, 4 (the pod) ruled lengthwise, open.
-fn fill(kind: f32, px: vec2<f32>, seed: f32) -> f32 {
+// `wide` rules the lines that much further apart (where a figure's strokes crowd together).
+fn fill(kind: f32, px: vec2<f32>, seed: f32, wide: f32) -> f32 {
   let g = 3.6 * pt();
   if (kind < 0.5) {
     // brushed solid, the dry brush leaving a hair of paper now and then
@@ -71,24 +79,24 @@ fn fill(kind: f32, px: vec2<f32>, seed: f32) -> f32 {
     return 1.0 - step(0.9, streak);
   }
   if (kind < 1.5) {
-    let a = hatch(px, 0.78, g, 0.9, seed);
-    let b = hatch(px, -0.78, g, 0.9, seed + 2.0);
+    let a = hatch_wide(px, 0.78, g, wide, 0.9, seed);
+    let b = hatch_wide(px, -0.78, g, wide, 0.9, seed + 2.0);
     return max(a, b);
   }
   if (kind < 2.5) {
     // stipple: dots of the pen's point, close set
-    let cs = g * 0.75;
+    let cs = g * 0.75 * sqrt(wide);
     let c = floor(px / cs);
     let o = vec2<f32>(hash21(c + seed), hash21(c * 1.3 + seed + 4.0)) - 0.5;
     let q = (fract(px / cs) - 0.5 - o * 0.3) * cs;
-    let rad = cs * (0.3 + 0.1 * hash21(c + 7.0));
+    let rad = g * 0.75 * (0.3 + 0.1 * hash21(c + 7.0));
     return 1.0 - smoothstep(rad - 0.5, rad + 0.5, length(q));
   }
   if (kind < 3.5) {
-    return hatch(px, 1.0, g * 0.8, 1.0, seed);
+    return hatch_wide(px, 1.0, g * 0.8, wide, 1.0, seed);
   }
   // the pod's own: ruled along the body, finer and more open
-  return hatch(px, 0.0, g * 0.9, 0.75, seed);
+  return hatch_wide(px, 0.0, g * 0.9, wide, 0.75, seed);
 }
 
 

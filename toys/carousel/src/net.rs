@@ -225,8 +225,8 @@ impl Net {
     }
 
     /// The line's news and messages, taken into the sea. Returns whether a slap must be resolved by the
-    /// keeper here: (slot, angle).
-    pub fn take(&mut self, line: &mut Line, sea: &mut Sea, t: f64) -> Vec<(u8, f64)> {
+    /// keeper here: (slot, angle, when it struck on the shared clock).
+    pub fn take(&mut self, line: &mut Line, sea: &mut Sea, t: f64) -> Vec<(u8, f64, f64)> {
         let mut asks = Vec::new();
         self.news(line, sea, t);
         let lowest = line.here().iter().copied().min();
@@ -273,7 +273,7 @@ impl Net {
         from: usize,
         from_keeper: bool,
         t: f64,
-        asks: &mut Vec<(u8, f64)>,
+        asks: &mut Vec<(u8, f64, f64)>,
     ) {
         let now = self.now(t);
         let keeper = line.keeper();
@@ -298,7 +298,9 @@ impl Net {
                 self.seen.push(Seen::Flash(from));
             }
             Msg::Slap { a, t: st } if keeper && fine(a, -10.0, 10.0) && when(st, now) => {
-                asks.push((from as u8, a));
+                // struck when the friend's tail struck, so its star shows on every phone in the same
+                // frames (a moment's lag is all the leeway: a stale or early time is brought to now)
+                asks.push((from as u8, a, st.clamp(now - 0.4, now)));
             }
             Msg::Switch { i, on } if keeper && i < sea.on.len() => sea.on[i] = on,
             Msg::Struck {

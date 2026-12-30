@@ -1,7 +1,8 @@
 // The small pieces, each a quad, drawn in pen and ink: herring as quick strokes of the pen, their backs
 // inked and their sides left as paper where they turn to the light; bubbles as pen circles; gulls on the water
 // and in the air; spray as drawn drops; and the marks a cartoonist draws for what just happened: a burst of
-// strokes round an orca that flashed its belly, a jagged star where a tail struck (filled the striker's way).
+// strokes round an orca that flashed its belly, a jagged star where a tail struck (filled the striker's way),
+// and the arrow inked over this phone's own orca.
 
 struct VI {
   @location(0) at: vec4<f32>,
@@ -100,6 +101,13 @@ fn fading(i: VO, a: f32) -> f32 {
   return step(hash21(c + i.col.b * 17.0 + 3.0), a);
 }
 
+// how far p is from the segment a..b
+fn seg(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> f32 {
+  let ab = b - a;
+  let h = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+  return length(p - a - ab * h);
+}
+
 // ink (0..1) laid over with coverage a, premultiplied
 fn laid(ink: f32, a: f32) -> vec4<f32> {
   let c = inked(ink);
@@ -114,6 +122,23 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
   let r = rp / R;
   let lw = 0.8 * pt();
   let ang = atan2(i.uv.y, i.uv.x);
+  if (kind > 7.5) {
+    // the arrow over your own: one stroke of the pen bowed a little, and its head in two strokes, the
+    // nib pressed harder at the tip; drawn new each frame, so it wavers as the line does
+    let H = i.half.y;
+    let q = i.uv;
+    let bow = (0.1 + 0.08 * i.col.r) * H * sin((q.y / H + 1.0) * 1.57);
+    let shaft = abs(q.x - bow) + max(abs(q.y) - H * 0.98, 0.0);
+    let tip = vec2<f32>(0.0, H);
+    let wing = vec2<f32>(0.42 * H, -0.5 * H);
+    let hl = seg(q, tip, tip + wing);
+    let hr = seg(q, tip, tip + vec2<f32>(-wing.x * 0.9, wing.y * 1.05));
+    let w = lw * mix(1.0, 1.9, smoothstep(-H, H, q.y));
+    let d = min(shaft - w, min(hl, hr) - lw * 1.7);
+    let a = (1.0 - smoothstep(-0.5, 0.5, d)) * fading(i, i.col.a);
+    if (a < 0.01) { discard; }
+    return laid(1.0, a);
+  }
   if (kind > 6.5) {
     // a drop of a blow: a short stroke of the pen along its flight
     let w = max(i.half.y, 0.5 * pt());
@@ -159,7 +184,7 @@ fn laid(ink: f32, a: f32) -> vec4<f32> {
   let edge = R * mix(1.0, 0.52, spike);
   let d = rp - edge;
   if (d > lw * 1.6) { discard; }
-  var ink = fill(i.col.r, i.uv, i.col.b);
+  var ink = fill(i.col.r, i.uv, i.col.b, 1.0);
   ink = max(ink, 1.0 - smoothstep(lw * 0.6, lw * 1.6, abs(d + lw * 0.6)));
   let a = (1.0 - step(lw * 1.6, d)) * fading(i, i.col.a);
   return laid(ink, a);

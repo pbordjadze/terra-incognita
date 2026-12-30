@@ -175,3 +175,94 @@ fn a_friends_slap_shows_on_both_phones() {
         assert_eq!(ks, fs, "{why}");
     }
 }
+
+/// Every star of a slap seen on either phone: (when it struck, ms, on the shared clock; who; the first and
+/// last moment it showed on each phone). A star is known by its time and striker, not its number: the
+/// slapper's own phone draws it as it asks, before the keeper's number comes back.
+type Stars = Vec<(i64, u8, [f64; 2], [f64; 2])>;
+
+fn watch_stars(stars: &mut Stars, t: f64, p: &[Phone; 2]) {
+    for i in 0..2 {
+        for (s, _) in carousel::school::stars(&p[i].play.sea, now(&p[i], t)) {
+            let key = (s.t * 1000.0).round() as i64;
+            let k = match stars
+                .iter()
+                .position(|x| (x.0 - key).abs() <= 20 && x.1 == s.by)
+            {
+                Some(k) => k,
+                None => {
+                    stars.push((key, s.by, [f64::NAN; 2], [f64::NAN; 2]));
+                    stars.len() - 1
+                }
+            };
+            let e = &mut stars[k];
+            if e.2[i].is_nan() {
+                e.2[i] = t;
+            }
+            e.3[i] = t;
+        }
+    }
+}
+
+/// A slap as a phone's tap makes it: the keeper decides it at once; a friend asks the keeper.
+fn slap(p: &mut [Phone; 2], i: usize, t: f64) {
+    let n = now(&p[i], t);
+    let ph = &mut p[i];
+    let me = ph.play.me;
+    let a = ph.play.sea.orcas[me].a;
+    ph.play.sea.orcas[me].slap = n;
+    if ph.line.keeper() {
+        if let Some(s) = ph.play.sea.strike(me as u8, a, n) {
+            carousel::net::Net::struck(&mut ph.line, &s);
+        }
+    } else {
+        ph.play.sea.ask(me as u8, a, n);
+        ph.play.net.slap(&mut ph.line, a, n);
+    }
+}
+
+#[test]
+fn slaps_stars_show_on_both_phones_in_the_same_frames() {
+    for (fa, fb, ta, tb) in RATES {
+        let mut relay = Relay::new(0.12);
+        let mut p = room(fa, fb, ta, tb, &mut relay);
+        run(&mut relay, &mut p, 3.0, 20.0, |_, _| {});
+        let mut stars: Stars = vec![];
+        // the keeper's slap and the friend's, then the friend's again into the boil
+        slap(&mut p, 0, 20.0);
+        run(&mut relay, &mut p, 20.0, 21.5, |t, p| {
+            watch_stars(&mut stars, t, p)
+        });
+        slap(&mut p, 1, 21.5);
+        run(&mut relay, &mut p, 21.5, 24.0, |t, p| {
+            watch_stars(&mut stars, t, p)
+        });
+        // on to the boil, and the friend slaps into it
+        let mut t = 24.0;
+        while p[0].play.sea.boiling(now(&p[0], t)) < 0.5 {
+            assert!(t < 200.0, "no boil");
+            run(&mut relay, &mut p, t, t + 0.098, |t, p| {
+                watch_stars(&mut stars, t, p)
+            });
+            t += 0.1;
+        }
+        slap(&mut p, 1, t);
+        run(&mut relay, &mut p, t, t + 3.0, |t, p| {
+            watch_stars(&mut stars, t, p)
+        });
+        let why = format!("{fa}/{fb} fps, clocks {ta}/{tb}: {stars:?}");
+        for who in [0u8, 1] {
+            let n = stars.iter().filter(|s| s.1 == who).count();
+            assert!(n >= 1, "no star of seat {who}'s ({why})");
+        }
+        assert!(stars.iter().filter(|s| s.1 == 1).count() >= 2, "{why}");
+        for s in &stars {
+            assert!(
+                s.2.iter().all(|x| x.is_finite()),
+                "a star on one phone only ({why})"
+            );
+            assert!((s.2[0] - s.2[1]).abs() < 0.06, "a star came apart ({why})");
+            assert!((s.3[0] - s.3[1]).abs() < 0.06, "a star went apart ({why})");
+        }
+    }
+}

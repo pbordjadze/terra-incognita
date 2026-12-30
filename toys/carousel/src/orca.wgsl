@@ -14,7 +14,7 @@ struct VI {
   @location(4) a4: vec4<f32>, // right, phase
   @location(5) a5: vec4<f32>, // bend, fluke, flash, here
   @location(6) a6: vec4<f32>, // gel, gel amount
-  @location(7) a7: vec4<f32>, // pod (1) or person (0), its fill, its slot, -
+  @location(7) a7: vec4<f32>, // pod (1) or person (0), its fill, its slot, this phone's own (1)
 };
 struct VO {
   @builtin(position) pos: vec4<f32>,
@@ -184,19 +184,32 @@ fn patches(q: vec3<f32>, f: Fig, person: f32) -> vec4<f32> {
   return vec4<f32>(step(0.5, w), border, 0.0, 0.0);
 }
 
-// Where q is on the figure's own skin: along it from the nose (m) and round it from the back (m of arc),
-// so the pen's strokes run along the body and curve over it as it turns, as a cartoonist hatches a form.
-fn skin(q: vec3<f32>, f: Fig) -> vec2<f32> {
-  let t = clamp(0.5 - q.x / f.len, 0.0, 1.0);
+// Where q is on the figure's own skin: along it from the nose (m) and round it from the back, as an angle
+// laid on one girth for the whole body, so each stroke keeps to one line of the form from nose to tail and
+// the lines close together where the body narrows, as a cartoonist hatches a form; never rings. Past the
+// tail stock the strokes run on along the flukes' chord. The third is how many times closer the lines
+// come here than on the widest girth: where they crowd, the pen leaves every other one out (`spread`).
+fn skin(q: vec3<f32>, f: Fig) -> vec3<f32> {
+  let tr = 0.5 - q.x / f.len;
+  let t = clamp(tr, 0.0, 1.0);
   let s = spine(t, f);
   let r = max(radii(t, f), vec2<f32>(0.004 * f.len));
   let p = q - vec3<f32>(0.0, s.x, s.y);
   // round from the top of the back; the seam where it closes falls on the white belly
   let th = atan2(p.z / r.y, p.y / r.x);
-  let girth = 0.5 * (r.x + r.y);
-  // the fin and the flukes stand off the body: their own height, so strokes run up them too
+  let girth = 0.062 * f.len;
+  // the fin stands off the body: its own height, so strokes run up it too
   let off = max(p.y - r.x, 0.0);
-  return vec2<f32>(t * f.len, th * girth + off * sign(p.z + 1e-4) * 0.3 - off * 0.2);
+  let round = th * girth + off * sign(p.z + 1e-4) * 0.3 - off * 0.2;
+  let k = smoothstep(0.9, 1.0, tr);
+  let crowd = mix(girth / (0.5 * (r.x + r.y)), 1.0, k);
+  return vec3<f32>(tr * f.len, mix(round, p.z, k), crowd);
+}
+
+// How much wider to rule the strokes where they crowd: by whole doublings, so the strokes kept run on
+// unbroken from where all were drawn.
+fn spread(crowd: f32) -> f32 {
+  return exp2(floor(log2(clamp(crowd, 1.0, 16.0))));
 }
 
 struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
@@ -232,10 +245,11 @@ struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
     s += max(d * 0.6, eps * 0.5);
     if (s > s1) { break; }
   }
-  // the pen's width (m here): heavier on a person's orca, finer on the pod's, swelling and thinning
+  // the pen's width (m here): heavier on a person's orca, finer on the pod's, swelling and thinning; this
+  // phone's own orca gone over again with a broad nib, so it is known from a friend's at a glance
   let pod = i.a7.x;
   let swell = 0.75 + 0.5 * vnoise(i.pos.xy * 0.05 + seed * 0.3);
-  let lw = mix(1.6, 1.0, pod) * pt() * swell / sk;
+  let lw = mix(1.6, 1.0, pod) * (1.0 + 1.1 * i.a7.w) * pt() * swell / sk;
   // a scene pixel, in metres: the pen's edge is drawn across one, never stepped
   let aa = 0.7 / sk;
   var cov = 1.0;
@@ -260,10 +274,13 @@ struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
     let pw = patches(q, f, 1.0 - pod);
     // the black filled the person's way (`fill`), the white left as the paper with a few strokes of
     // hatching where it turns from the lamp, the saddle ruled; drawn on the figure, so it travels with it
-    let pf = skin(q, f) * sk + vec2<f32>(hash21(vec2<f32>(seed, 1.0)), hash21(vec2<f32>(seed, 2.0))) * 2.0;
-    let blk = fill(i.a7.y, pf, seed);
+    let sq = skin(q, f);
+    let pf = sq.xy * sk + vec2<f32>(hash21(vec2<f32>(seed, 1.0)), hash21(vec2<f32>(seed, 2.0))) * 2.0;
+    let wide = spread(sq.z);
+    let blk = fill(i.a7.y, pf, seed, wide);
     let away = clamp(0.3 - dot(n, key), 0.0, 1.0);
-    let form = hatch(pf, 1.25, 2.6 * pt(), away * 0.8, seed + 3.0);
+    // the shade on the white run along the body too, a little aslant, never round it in rings
+    let form = hatch_wide(pf, 0.14, 2.6 * pt(), wide, away * 0.8, seed + 3.0);
     // a flash: the belly turned to the ball left clean paper
     ink = mix(blk, form * (1.0 - i.a5.z), pw.x);
     // the patches' borders and the inside of the outline, inked

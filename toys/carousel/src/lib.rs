@@ -3,8 +3,9 @@
 //! stunned fish one by one (Similä and Ugarte 1993). You swim one orca round the ball: a drag takes it
 //! round, a tap flashes its white belly and blows bubbles, a tap on the ball slaps. Alone, the pod's own
 //! orcas circle with you; friends each swim one on their own phone, each drawn its own way (solid,
-//! cross-hatched, stippled, ruled) with a clean saddle behind its fin the pod's lack, and the pod makes room. A round is a carousel; its best moment the boil;
-//! the gulls on the water are its catch.
+//! cross-hatched, stippled, ruled) with a clean saddle behind its fin the pod's lack, and the pod makes room;
+//! on each phone its own is outlined with a broader nib and has a cartoonist's arrow over it. A round is a
+//! carousel; its best moment the boil; the gulls on the water are its catch.
 //!
 //! It is drawn as Victor Bergdahl drew *Kapten Grogg skall fiska* (Sweden, 1921): figures in pen and ink on
 //! paper and cut-outs over a background shot in its own pass, printed black and white at 18 frames a second
@@ -108,6 +109,7 @@ impl Carousel {
                     Net::struck(line, &s);
                 }
             } else {
+                self.play.sea.ask(me as u8, a, now);
                 self.play.net.slap(line, a, now);
             }
             ctx.feel(Haptic::Firm);
@@ -255,6 +257,8 @@ impl Carousel {
     /// Lay out this frame's drawn orcas and pieces.
     fn lay(&mut self, now: f64) {
         let belly = self.play.sea.on[sea::BELLY];
+        // with friends in the water, this phone's own orca is outlined with a broader nib and has the arrow
+        let friends = self.play.sea.people() > 1;
         self.figs.clear();
         self.pieces.clear();
         for i in 0..ORCAS {
@@ -264,8 +268,21 @@ impl Carousel {
             }
             let p = look::pose(&self.play.sea, i, now, belly);
             let person = i < RING;
-            self.figs
-                .push(stage::figure(&self.cam, &p, look::fill_of(i), !person));
+            let mine = i == self.play.me;
+            self.figs.push(stage::figure(
+                &self.cam,
+                &p,
+                look::fill_of(i),
+                !person,
+                mine && friends,
+            ));
+            if mine && friends {
+                // the arrow over your own, above its fin
+                let tip = [p.at[0], p.at[1] + 0.32 * p.len + 0.3, p.at[2]];
+                let seed = (now * FRAMES) as u32;
+                self.pieces
+                    .arrow(&self.cam, tip, 0.3 * p.len, o.here.min(p.here), seed);
+            }
             if self.play.sea.on[sea::BUBBLES] {
                 self.pieces.bubbles(&self.cam, &self.play.sea, i, p.at, now);
             }
@@ -283,6 +300,7 @@ impl Carousel {
                     .blow(&self.cam, hole, age, i as u32 * 2 + o.on as u32 + 1);
             }
         }
+        self.stars(now);
         self.pieces.school(&self.cam, &self.play.sea, now);
         self.pieces.stunned(&self.cam, &self.play.sea, now);
         self.pieces.gulls(&self.cam, &self.play.sea, now);
@@ -306,7 +324,7 @@ impl Carousel {
     }
 
     /// What a person's orca just did, marked where it did it, the same on every phone: a gleam of strokes
-    /// round a flash, a star filled their way where their tail struck the ball.
+    /// round a flash (a star filled their way where their tail struck the ball is `stars`).
     fn marks(&mut self, i: usize, at: [f64; 3], len: f64, now: f64) {
         let o = self.play.sea.orcas[i];
         let fa = now - o.flash;
@@ -320,21 +338,26 @@ impl Carousel {
                 i as u32 * 7 + 1,
             );
         }
-        let sa = now - o.slap;
-        if (0.3..1.2).contains(&sa) && o.here > 0.3 {
+    }
+
+    /// The stars where people's tails struck the ball: from the keeper's slaps, at the angle it was told
+    /// and on the shared clock, so both phones draw each one in the same frames and places.
+    fn stars(&mut self, now: f64) {
+        let r = self.play.sea.radius();
+        let yb = self.play.sea.depth(now);
+        for (s, sa) in school::stars(&self.play.sea, now) {
             // at the ball's edge, toward the striker
-            let r = self.play.sea.radius();
-            let yb = self.play.sea.depth(now);
-            let p = [r * o.a.cos(), yb + 0.3 * o.y, r * o.a.sin()];
-            let grow = ((sa - 0.3) / 0.12).min(1.0);
-            let fade = 1.0 - ((sa - 0.85) / 0.35).clamp(0.0, 1.0);
+            let p = [r * s.a.cos(), yb, r * s.a.sin()];
+            let grow = ((sa - sea::STAR_FROM) / 0.12).min(1.0);
+            let fade = 1.0 - ((sa - (sea::STAR_TO - 0.35)) / 0.35).clamp(0.0, 1.0);
             self.pieces.star(
                 &self.cam,
                 p,
                 (1.3 + 0.5 * r / 3.0) * grow,
-                look::fill_of(i),
+                look::fill_of(s.by as usize),
                 fade,
-                (o.slap * 10.0) as u32,
+                // from what every phone holds the same, its asking too: its angle and striker
+                ((s.a * 100.0).round() as i32 as u32).wrapping_mul(31) + s.by as u32,
             );
         }
     }
