@@ -74,7 +74,7 @@ pub fn pack(toy: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
             f(b.jolt),
             if b.daze > 0.0 { 1.0 } else { 0.0 },
             if b.tall { 1.0 } else { 0.0 },
-            0.0,
+            f(recoil(g, i)),
         ];
         let head = seat.to_screen(b.head(&geom));
         let cue = g.thumb(i);
@@ -136,6 +136,24 @@ fn marks(s: &mut [[f32; 4]; SLOTS], g: &Game, ppp: f64, i: usize) {
         s[20 + i * 3 + j] = [f(at[0] * ppp), f(at[1] * ppp), f(fill), f(r * ppp)];
         s[38 + i * 3 + j] = [f(age.clamp(0.0, 9.0)), i as f32, 0.0, 0.0];
     }
+}
+
+/// The struck bull's shudder (radians, back toward its own side): its neck knocked back by the latest blow
+/// it took (or a clash) and quivering for half a second, harder for a good blow. Drawn only; the fight doesn't feel it.
+fn recoil(g: &Game, i: usize) -> f64 {
+    let Some(p) = g.duel.puffs.iter().rev().find(|p| p.by != i) else {
+        return 0.0;
+    };
+    if p.age > 0.8 {
+        return 0.0;
+    }
+    // two heads meeting (`by` 2) jar both necks a little
+    let amp = match (p.by, p.good) {
+        (2, _) => 0.06,
+        (_, true) => 0.2,
+        _ => 0.12,
+    };
+    -amp * (-p.age * 5.0).exp() * (p.age * 24.0).cos()
 }
 
 fn seat_of(o: Outcome) -> f32 {

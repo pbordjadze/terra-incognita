@@ -79,7 +79,8 @@ fn bull(i: i32) -> Bull {
   let k = 4 + i * 8;
   var b: Bull;
   b.o = u.s[k].xy; b.ax = u.s[k].zw; b.ay = u.s[k + 1].xy; b.ppp = u.s[k + 1].z; b.unit = u.s[k + 1].w;
-  b.withers = u.s[k + 2].xy; b.th = u.s[k + 2].z; b.hurt = u.s[k + 2].w;
+  // a blow taken shudders the neck back for a moment (`pack`'s recoil)
+  b.withers = u.s[k + 2].xy; b.th = u.s[k + 2].z + u.s[k + 5].w; b.hurt = u.s[k + 2].w;
   b.stride = u.s[k + 3].x; b.walking = u.s[k + 3].y; b.facing = u.s[k + 3].z; b.spread = u.s[k + 3].w;
   b.ground = u.s[k + 4].x; b.deep = u.s[k + 4].y; b.across = u.s[k + 4].z; b.dark = u.s[k + 4].w;
   b.heavy = u.s[2].y;
@@ -224,19 +225,20 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
       p = lay(p, comb * ppu, cc.spot2, 0.6);
     }
   }
-  // the blows it has taken: three rings on its flank, white with a black edge, each filled with a red dot
-  // as a blow lands on it (a weak blow fills part of one); three and it walks away
+  // the blows it has taken: three tall lozenges down its flank (not the score's round medallions), white
+  // with a black edge, each filled from its point with a red lozenge as a blow lands on it (a weak blow
+  // fills part of one); three and it walks away
   let taken = b.hurt * 3.0;
   for (var j = 0; j < 3; j++) {
     let x = -0.055 - 0.07 * f32(j);
     let c = vec2<f32>(x, -0.035 + (x + 0.01) * 0.1667);
-    let d = length(q - c);
-    let r = 0.027;
-    p = lay(p, (d - r) * ppu - 1.8, TIN_BLACK, 0.7);
-    p = lay(p, (d - r) * ppu, TIN_WHITE, 0.7);
+    let r = 0.03;
+    let d = lozenge(q - c, r);
+    p = lay(p, d * ppu - 1.8, TIN_BLACK, 0.7);
+    p = lay(p, d * ppu, TIN_WHITE, 0.7);
     let f = clamp(taken - f32(j), 0.0, 1.0);
     if (f > 0.02) {
-      p = lay(p, (d - r * 0.78 * sqrt(f)) * ppu, TIN_RED, 0.6);
+      p = lay(p, lozenge(q - c, r * 0.72 * sqrt(f)) * ppu, TIN_RED, 0.6);
     }
   }
   // the ear's inside, the ossicones' knobs and the hooves, black
@@ -273,28 +275,51 @@ fn giraffe(p0: Paint, b: Bull, q0: vec2<f32>, px: f32) -> Paint {
   return p;
 }
 
-// A blow's burst at the point where the ossicones land: a small sharp star of eight spikes,
-// white, with the striker's own dark tin at its heart (a good blow's larger, its heart red), there and gone
-// in a quarter of a second, laid over the bulls where they touch.
+// A lozenge `r` tall and half as wide, standing on its point (a distance, near enough for an edge).
+fn lozenge(q: vec2<f32>, r: f32) -> f32 {
+  return (abs(q.x) * 2.0 + abs(q.y) - r) * 0.447;
+}
+
+// A star of eight sharp points, `r` to its points (iq's star; `m` from 2, an octagon, to 8, sharpest).
+fn star8(p0: vec2<f32>, r: f32, m: f32) -> f32 {
+  let an = 3.14159265 / 8.0;
+  let en = 3.14159265 / m;
+  let acs = vec2<f32>(cos(an), sin(an));
+  let ecs = vec2<f32>(cos(en), sin(en));
+  let a = atan2(p0.x, p0.y);
+  let bn = a - 2.0 * an * floor(a / (2.0 * an)) - an;
+  var p = length(p0) * vec2<f32>(cos(bn), abs(sin(bn)));
+  p -= r * acs;
+  p += ecs * clamp(-dot(p, ecs), 0.0, r * acs.y / ecs.y);
+  return length(p) * sign(p.x);
+}
+
+// A blow's burst at the point where the ossicones land: a big sharp star of eight white spikes with a black
+// edge, a second star of the striker's own dark tin turned between them (red for a good blow, which is
+// larger), and a yellow heart; it springs open, holds for half a second, and goes, laid over the bulls where
+// they touch.
 fn bursts(p0: Paint, px: vec2<f32>) -> Paint {
   var p = p0;
   let ppp = u.s[0].z;
   for (var i = 26; i < 32; i++) {
     let s = u.s[i];
-    if (s.w <= 0.0 || s.z >= 0.3) { continue; }
+    if (s.w <= 0.0 || s.z >= 0.65) { continue; }
     let rel = px - s.xy;
-    let open = min(s.z / 0.04, 1.0) * (1.0 - smoothstep(0.12, 0.3, s.z));
+    let open = min(s.z / 0.05, 1.0) * (1.0 + 0.25 * (1.0 - smoothstep(0.05, 0.2, s.z)))
+      * (1.0 - smoothstep(0.45, 0.65, s.z));
     let good = u.s[i + 6].y > 0.5;
-    let rs = s.w * select(17.0, 26.0, good) * ppp * open;
+    let rs = (0.5 + 0.5 * s.w) * select(40.0, 56.0, good) * ppp * open;
     if (length(rel) > rs + 4.0 * ppp) { continue; }
-    let a = atan2(rel.y, rel.x);
-    // spikes: the radius dips deep between the eight points
-    let spike = pow(abs(cos(a * 4.0)), 6.0);
-    let ds = length(rel) - rs * (0.3 + 0.7 * spike);
+    let d = length(rel);
+    // straight-edged spikes, sharp: eight points, a second star turned between them
+    let ds = star8(rel, rs, 4.6);
+    let ds2 = star8(vec2<f32>(rel.x * 0.9239 - rel.y * 0.3827, rel.x * 0.3827 + rel.y * 0.9239), rs * 0.5, 4.0);
     let cc = coat(u.s[i + 6].x);
-    p = lay(p, ds - 2.0 * ppp, TIN_BLACK, 0.8);
+    p = lay(p, ds - 2.5 * ppp, TIN_BLACK, 0.8);
     p = lay(p, ds, TIN_WHITE, 0.8);
-    p = lay(p, length(rel) - rs * 0.22, select(cc.spot, TIN_RED, good), 0.6);
+    p = lay(p, ds2 - 1.5 * ppp, TIN_BLACK, 0.6);
+    p = lay(p, ds2, select(cc.spot, TIN_RED, good), 0.6);
+    p = lay(p, d - rs * 0.13, TIN_YELLOW, 0.5);
   }
   return p;
 }
@@ -338,9 +363,9 @@ fn dots(p0: Paint, px: vec2<f32>) -> Paint {
     let by = u.s[i + 6].x;
     let rel = px - s.xy;
     let a = atan2(rel.y, rel.x);
-    if (s.z > 0.6) { continue; }
-    let r = s.w * (10.0 + 34.0 * sqrt(s.z)) * ppp;
-    let dr = max(0.0, 1.0 - s.z / 0.6) * s.w * 4.0 * ppp;
+    if (s.z > 0.9) { continue; }
+    let r = s.w * (20.0 + 46.0 * sqrt(s.z)) * ppp;
+    let dr = max(0.0, 1.0 - s.z / 0.9) * s.w * 5.0 * ppp;
     let k = round(a / 0.6981) * 0.6981;
     let c = s.xy + vec2<f32>(cos(k), sin(k)) * r;
     p = lay(p, length(px - c) - dr, select(TIN_CREAM, TIN_WHITE, by > 1.5), 0.6);
