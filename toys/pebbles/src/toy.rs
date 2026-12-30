@@ -2,7 +2,7 @@
 
 use crate::colony::{dist, Colony, Event, MELT, ROUND};
 use crate::game::{self, Match, MatchEvent, Seats, Stage, SEATS};
-use crate::scene::{self, Cast, Flag, Show, FLAG_LAY};
+use crate::scene::{self, Cast, Flag, Rows, Show, FLAG_LAY};
 use crate::set::{Set, Solid};
 use crate::sound::{Hit, Sound};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -56,6 +56,8 @@ pub struct Pebbles {
     still: bool,
     /// the colony's own round ended (nobody playing): when it ended
     rested: Option<(Option<usize>, f64)>,
+    /// the colony's own rounds won, nobody playing: its own match, to the same three, shown in the rows
+    own: [u32; SEATS],
     /// the iris over the dry nest: where (pt) and how far closed (0 open .. 1)
     iris: ([f64; 2], f64),
     /// the wash creeping in from the edges before the melt (pt)
@@ -315,6 +317,9 @@ impl Pebbles {
         let t = self.t;
         self.game.update(t);
         self.match_events();
+        if self.game.stage() != Stage::Ready {
+            self.own = [0; SEATS];
+        }
         match self.game.stage() {
             Stage::Ready => self.own_round(dt),
             Stage::Playing { .. } => {
@@ -374,6 +379,10 @@ impl Pebbles {
             }
             if t - end > REST {
                 self.rested = None;
+                // the colony's own match won: its rows cleared for the next
+                if self.own.iter().any(|&w| w >= self.game.rules().first_to) {
+                    self.own = [0; SEATS];
+                }
                 self.colony.deal(false);
                 self.spring = 1.0;
             }
@@ -381,6 +390,9 @@ impl Pebbles {
             self.colony.step(dt, true);
             if self.colony.over() {
                 let who = self.finish();
+                if let Some(w) = who.filter(|&w| w < SEATS) {
+                    self.own[w] += 1;
+                }
                 self.rested = Some((who, t));
             }
         }
@@ -458,11 +470,34 @@ impl Pebbles {
             .retain(|f| f.gone.is_none_or(|g| t - g < FLAG_LAY + 0.2) && f.born <= t + 1.0);
     }
 
+    /// The rows of rounds won as they stand: the match's, or with nobody playing the colony's own.
+    fn rows(&self) -> Rows {
+        let first_to = self.game.rules().first_to;
+        let by = |w: Option<(Option<usize>, f64)>| w.and_then(|(s, age)| s.map(|s| (s, age)));
+        if self.game.stage() == Stage::Ready {
+            let laying = by(self.rested.map(|(s, end)| (s, self.t - end)));
+            return Rows {
+                score: self.own,
+                first_to,
+                laying,
+            };
+        }
+        let mut score = [0; SEATS];
+        for (k, w) in self.game.scores().iter().take(SEATS).enumerate() {
+            score[k] = *w;
+        }
+        Rows {
+            score,
+            first_to,
+            laying: by(game::standing(&self.game)),
+        }
+    }
+
     fn draw_set(&mut self, ctx: &mut Ctx, d: i64) {
         let hand = if self.still { 0.0 } else { 1.0 };
         let show = Show {
             seats: &self.seats,
-            game: &self.game,
+            rows: self.rows(),
             flags: &self.flags,
             d,
             t: self.t,
@@ -531,6 +566,7 @@ impl Pebbles {
             ppp,
             still: ctx.reduce_motion,
             rested: None,
+            own: [0; SEATS],
             iris: ([0.0, 0.0], 0.0),
             wash: 0.0,
             cylinder: 0.0,
@@ -690,7 +726,7 @@ impl Toy for Pebbles {
             "Adélies at Cape Royds build nests of stones, one at a time. Where do they get them?",
             "From each other. A nest left alone gives up a stone; a watching bird fights back. The rules are above.",
             "Take an edge each; your mark is round your nest and on your bird. Drag to a stone or a nest; hold yours to guard it.",
-            "When the snow melts, the highest nest stays dry. Three dry rounds wins.",
+            "When the snow melts, the highest nest stays dry. First to three dry rounds wins.",
         ]))
     }
 
@@ -712,7 +748,7 @@ impl Toy for Pebbles {
             Exhibit::real(
                 "Maintenance of nest quality in Adélie penguins",
                 "Morandini, Dugger, Lescroël, Schmidt and Ballard, Polar Biology, 2021",
-                "They watched thieves at Cape Royds and Cape Crozier. With its owner away, nothing stops a thief; guarded nests at the edge lose most.",
+                "They watched thieves at Cape Royds and Cape Crozier. With no bird on a nest, nothing stops a thief. An owner at home drives thieves off with threats, pecks and flipper blows, but nests at the colony's edge are raided most and lose most.",
             )
             .see("Read the paper", "https://par.nsf.gov/servlets/purl/10278376"),
             Exhibit::place(

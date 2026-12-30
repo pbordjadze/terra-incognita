@@ -81,9 +81,13 @@ A correction to the first build's museum card, which said "unattended nests lost
 paper does not count that: it reasons that "without any birds to dissuade potential intruders, there was no
 barrier to successful stone removal (i.e., stone removal success = 100%)" and for that reason left
 unattended nests out of its second model ("we included only observations from attended source nests"). The
-card now says that with its owner away nothing stops a thief, and that guarded nests at the edge lose most
-("individuals were more successful removing stones from peripheral 'source nests' than from nests located
-progressively toward the subcolony" center, of attended nests).
+card now says that with no bird on a nest nothing stops a thief, that an owner at home drives thieves off
+(the paper's failed attempts: "threat, pecking, or hitting it with rapid flipper strokes"), but that nests at
+the colony's edge are raided most and lose most ("peripheral nests experienced ... higher number of
+individuals attempting to remove stones with higher removal success rates"; "individuals were more
+successful removing stones from peripheral 'source nests' than from nests located progressively toward the
+subcolony" center, of attended nests). The round-3 card's "guarded nests at the edge lose most" read as
+though a watching bird did not fight back, which the toy and the paper both say it does.
 
 ## The look
 

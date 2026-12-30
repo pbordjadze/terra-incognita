@@ -90,3 +90,27 @@ round won filled white), `r3-later-round.png` (the second round under way, that 
 the cross's edge). Still open to the builder's eye: the tug's stone is the nest's own grey, so a dark
 stone between two dark heads reads less well than a pale one; nests still flatten a little on a phone
 when two mounds are close in height; walking birds can still lie end to end.
+
+Verdict (the thread's critic): ship, once a possible bug is fixed: in `start.mp4` the square seat wins at
+about 0:41, but at 0:47 its row still shows three bare dark squares. Also: the leader hard to see mid-round
+before the melt; tangled birds when two overlap; the museum card's "guarded nests at the edge lose most"
+reads against "a watching bird fights back"; "Three dry rounds wins" wants "First to three".
+
+## The maker's final pass (done after 3 rounds; no new critic)
+
+1. The bug: the rows showed only the match's score, and with nobody playing the colony plays its own
+   rounds outside the match (Ready), so its dry nest was lit by the iris but never scored. The mark was on
+   the screen all along. The colony now keeps its own rounds won, to the same three, shown in the rows and
+   laid in the iris as a match's are, cleared when its match is won or people sit down. A unit test lays
+   every seat's row, every score, on a phone and two iPads both ways up and holds every pebble on the
+   screen (`scene_tests.rs`); a round won fills the mark's own outline, not a glyph beside it.
+2. The leader: the nest that stands alone highest has its mark in brighter, larger quartz, raised off the
+   grit, so a table sees who leads before the melt.
+3. Tangled birds: two nearer than four stones' sizes are bumped apart at once, a jolt between drawings.
+4. Words: the museum card says that with no bird on a nest nothing stops a thief, an owner at home drives
+   thieves off, but nests at the colony's edge are raided most and lose most (SOURCES.md); the rules say
+   "First to three dry rounds wins."
+
+Evidence: `start.mp4` refreshed (the colony alone, 48 s: the square seat's round now filled white in its
+row), and `r4-won-square.png` (the iris on the square seat's nest, its first mark filled white).
+The loop is closed: done after 3 rounds; maker's final pass.

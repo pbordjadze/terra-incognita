@@ -4,7 +4,7 @@
 
 use crate::colony::{dist, height, Colony, Doing, Where};
 use crate::figure::{self, Bit, Pose};
-use crate::game::{self, tally, Match, Seats};
+use crate::game::{self, tally, Seat, Seats};
 use crate::rng::Rng;
 use crate::set::Solid;
 
@@ -143,10 +143,10 @@ const ROBBED: f64 = 2.4;
 /// How long a flag takes to lay and to take up (s).
 pub const FLAG_LAY: f64 = 0.35;
 
-/// What else a drawing shows: the seats, the match (for the rows of rounds won), the fingers' flags.
+/// What else a drawing shows: the seats, the rows of rounds won, the fingers' flags.
 pub struct Show<'a> {
     pub seats: &'a Seats,
-    pub game: &'a Match,
+    pub rows: Rows,
     pub flags: &'a [Flag],
     pub d: i64,
     pub t: f64,
@@ -217,7 +217,7 @@ pub fn lay(c: &Colony, cast: &mut Cast, show: &Show, out: &mut Vec<Solid>) {
         if let Some(p) = &at[s] {
             bird(c, cast, s, p, &mut rng, ppp, hand, out);
         }
-        rounds_won(c, show, s, &mut places, out);
+        rounds_won(c, show, s, out);
     }
     for f in show.flags {
         flag(c, show, f, &mut places, out);
@@ -228,7 +228,9 @@ pub fn lay(c: &Colony, cast: &mut Cast, show: &Show, out: &mut Vec<Solid>) {
 fn nest_marks(c: &Colony, show: &Show, places: &mut Vec<[f64; 2]>, out: &mut Vec<Solid>) {
     let (u, ppp) = (c.u, show.ppp);
     let wet = |z: f64| if c.water > z { 1.0 } else { 0.0 };
-    // each nest's mark, laid flat in pale quartz in the grit round it
+    // the highest nest, if one stands alone highest: its mark brighter and raised, so a table can see who
+    // leads before the melt decides it
+    let lead = leader(c);
     for s in 0..c.nests.len() {
         let seat = show.seats.seat(s);
         // each shape as large as it must be to show round the mound: the ring just outside it, the
@@ -254,6 +256,11 @@ fn nest_marks(c: &Colony, show: &Show, places: &mut Vec<[f64; 2]>, out: &mut Vec
         } else {
             1.0
         };
+        let (pale, lift, big) = if lead == Some(s) {
+            (1.2, 0.15 * u, 1.15)
+        } else {
+            (0.84, 0.0, 1.0)
+        };
         for (k, q) in places.iter().enumerate() {
             let dark = k >= back;
             let q = if dark {
@@ -264,17 +271,27 @@ fn nest_marks(c: &Colony, show: &Show, places: &mut Vec<[f64; 2]>, out: &mut Vec
             let p = local(seat, c.centre[s], q);
             out.push(solid(
                 p,
-                0.0,
-                [0.62 * u, 0.5 * u, 0.42 * u],
+                if dark { 0.0 } else { lift },
+                [0.62 * u * big, 0.5 * u * big, 0.42 * u * big],
                 k as f64 * 1.3,
                 Look(
-                    if dark { 0.1 } else { 0.84 },
+                    if dark { 0.1 } else { pale },
                     300.0 + (s * 40 + k) as f32,
                     wet(0.0),
                 ),
                 ppp,
             ));
         }
+    }
+}
+
+/// The seat whose nest stands highest by itself (more stones than any other), if one does.
+pub fn leader(c: &Colony) -> Option<usize> {
+    let most = c.nests.iter().map(Vec::len).max().unwrap_or(0);
+    let mut at = c.nests.iter().enumerate().filter(|(_, n)| n.len() == most);
+    match (at.next(), at.next()) {
+        (Some((s, _)), None) if most > 0 => Some(s),
+        _ => None,
     }
 }
 
@@ -332,59 +349,74 @@ fn local(seat: &crate::game::Seat, centre: [f64; 2], q: [f64; 2]) -> [f64; 2] {
     ]
 }
 
+/// The rows of rounds won, as the table should read them now: each seat's rounds won (the match's, or with
+/// nobody playing the colony's own), how many win, and the seat whose newest round is being laid and how
+/// long its result has stood (s).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Rows {
+    pub score: [u32; game::SEATS],
+    pub first_to: u32,
+    pub laying: Option<(usize, f64)>,
+}
+
+/// One mark of a seat's row: whether it is a round won, and its pebbles' places on the screen (pt): a round
+/// to come its outline; a round won its outline, the same shape smaller inside it, and the middle.
+pub fn row_marks(
+    seat: &Seat,
+    s: usize,
+    score: u32,
+    first_to: u32,
+    u: f64,
+) -> Vec<(bool, Vec<[f64; 2]>)> {
+    let mark = game::mark(s);
+    let r = TALLY_R * u;
+    let mut places = Vec::with_capacity(24);
+    tally(seat, score, first_to, TALLY_IN * u, TALLY_GAP * u)
+        .into_iter()
+        .map(|t| {
+            let sizes: &[f64] = if t.won { &[1.0, 0.6, 0.22] } else { &[1.0] };
+            let gap = if t.won { 0.85 } else { 0.8 } * u;
+            let mut at = Vec::with_capacity(48);
+            for k in sizes {
+                game::pebbles(mark, r * k, gap, &mut places);
+                at.extend(places.iter().map(|q| local(seat, t.at, *q)));
+            }
+            (t.won, at)
+        })
+        .collect()
+}
+
 /// The rounds a seat has won: a row of its marks along its edge, in dark basalt for the rounds to come;
 /// a round won fills its mark solid with big white quartz, standing proud of the grit so the lamp
 /// catches it (the newest laid a pebble a drawing as its result stands), and it stays so to the match's end.
-fn rounds_won(c: &Colony, show: &Show, s: usize, places: &mut Vec<[f64; 2]>, out: &mut Vec<Solid>) {
+fn rounds_won(c: &Colony, show: &Show, s: usize, out: &mut Vec<Solid>) {
     let u = c.u;
-    let seat = show.seats.seat(s);
-    let m = show.game;
-    let score = m.scores().get(s).copied().unwrap_or(0);
-    let first_to = m.rules().first_to;
+    let rows = &show.rows;
+    let score = rows.score.get(s).copied().unwrap_or(0);
     // the newest round won is laid while its result stands
-    let laying = match game::standing(m) {
-        Some((Some(w), age)) if w == s && score > 0 => Some(((age - 0.6) / 1.4).clamp(0.0, 1.0)),
+    let laying = match rows.laying {
+        Some((w, age)) if w == s && score > 0 => Some(((age - 0.6) / 1.4).clamp(0.0, 1.0)),
         _ => None,
     };
-    let mark = game::mark(s);
-    let r = TALLY_R * u;
-    let mut fill = Vec::with_capacity(48);
-    for (j, t) in tally(seat, score, first_to, TALLY_IN * u, TALLY_GAP * u)
-        .into_iter()
-        .enumerate()
-    {
-        if !t.won {
-            game::pebbles(mark, r, 0.8 * u, places);
-            for (k, q) in places.iter().enumerate() {
-                out.push(solid(
-                    local(seat, t.at, *q),
-                    -0.2 * u,
-                    [0.4 * u, 0.36 * u, 0.26 * u],
-                    (k + j) as f64 * 0.9,
-                    Look(0.16, 500.0 + (s * 60 + j * 12 + k) as f32, 0.0),
-                    show.ppp,
-                ));
-            }
-            continue;
-        }
-        // filled: the outline, and the same shape again smaller inside it, to the middle
-        fill.clear();
-        for k in [1.0, 0.6, 0.22] {
-            game::pebbles(mark, r * k, 0.85 * u, places);
-            fill.extend(places.iter().copied());
-        }
-        let newest = j + 1 == score as usize;
+    let marks = row_marks(show.seats.seat(s), s, score, rows.first_to, u);
+    for (j, (won, at)) in marks.iter().enumerate() {
+        let newest = *won && j + 1 == score as usize;
         let shown = match laying {
-            Some(k) if newest => (k * fill.len() as f64).ceil() as usize,
-            _ => fill.len(),
+            Some(k) if newest => (k * at.len() as f64).ceil() as usize,
+            _ => at.len(),
         };
-        for (k, q) in fill.iter().enumerate().take(shown) {
+        for (k, p) in at.iter().enumerate().take(shown) {
+            let (z, size, grey) = if *won {
+                (0.15 * u, [0.62 * u, 0.56 * u, 0.5 * u], 1.3)
+            } else {
+                (-0.2 * u, [0.4 * u, 0.36 * u, 0.26 * u], 0.16)
+            };
             out.push(solid(
-                local(seat, t.at, *q),
-                0.15 * u,
-                [0.62 * u, 0.56 * u, 0.5 * u],
+                *p,
+                z,
+                size,
                 (k + j) as f64 * 0.9,
-                Look(1.3, 500.0 + (s * 60 + j * 12 + k) as f32, 0.0),
+                Look(grey, 500.0 + (s * 60 + j * 12 + k) as f32, 0.0),
                 show.ppp,
             ));
         }
@@ -667,3 +699,7 @@ fn bird(
         ));
     }
 }
+
+#[cfg(test)]
+#[path = "scene_tests.rs"]
+mod tests;

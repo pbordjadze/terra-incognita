@@ -8,6 +8,8 @@ use crate::colony::{
 /// A penguin's walk (pt a second, in stones' sizes) and its stride.
 const PACE: f64 = 25.0;
 const STRIDE: f64 = 1.5;
+/// Nearer than this (stones' sizes) two birds are bumped apart at once.
+const BUMP: f64 = 4.0;
 /// The longest a level finish runs on, seconds.
 const EXTRA: f64 = 12.0;
 /// How far from a rival's nest's middle a thief stands to reach in (stones' sizes): its figure beside
@@ -267,7 +269,13 @@ impl Colony {
                 } else {
                     [1.0, 0.0]
                 };
-                let push = (room - l).min(12.0 * u * dt);
+                // two caught over each other are bumped apart at once, a jolt between two drawings, so
+                // they never lie as one tangle; nearer than a body apart they ease off
+                let push = if l < BUMP * u {
+                    BUMP * u - l + (room - BUMP * u).min(12.0 * u * dt)
+                } else {
+                    (room - l).min(12.0 * u * dt)
+                };
                 // a bird on its nest holds its ground; one walking gives way
                 let (ma, mb) = match (self.birds[a].home(), self.birds[b].home()) {
                     (true, true) => continue,
