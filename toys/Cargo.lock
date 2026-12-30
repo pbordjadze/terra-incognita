@@ -1715,6 +1715,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "terni"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "serde",
+ "serde_json",
+ "toy-kit",
+ "wgpu",
+]
+
+[[package]]
 name = "terra"
 version = "0.1.0"
 dependencies = [
