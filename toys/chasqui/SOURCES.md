@@ -107,7 +107,8 @@ his shoulders rise and fall, his feathers droop back, his mouth opens and his br
 of breath, he is bent over, a hand on his knee, walking. A word lost (out of breath on the road, or given
 short of breath) is shown in close-up: a roundel of paper laid on the page with the runner's fist and the
 quipu drawn large, the cord pushed into its tangle a few drawings at a time, with a sound of fibre pulled
-tight. All of it is ours: Garcilaso's rule ("con ligereza y aliento sin cansarse") made visible.
+tight. The roundel is laid where it hides no name, runner or hut (high on the right when that is clear,
+else the nearest clear ground). All of it is ours: Garcilaso's rule ("con ligereza y aliento sin cansarse") made visible.
 
 **Each page its own place.** The northern road's places, as the encyclopedia gives them (Wikipedia, fetched
 December 30, 2026):
@@ -129,6 +130,8 @@ December 30, 2026):
   range on the way to Quito. Its shape is after Chimborazo (https://en.wikipedia.org/wiki/Chimborazo):
   "low slopes at the bottom that gradually get steeper the higher up the mountain", "The top of Chimborazo
   is covered by glaciers"; that it stands on this page is ours (the page does not name the road).
+  A few llamas graze on the slope below the road there and lift their heads as the runner passes: ours, a
+  sight for the page's long stretch.
 
 The sun rises low over Cusco and climbs over the round's day, high at noon, low again toward sunset.
 

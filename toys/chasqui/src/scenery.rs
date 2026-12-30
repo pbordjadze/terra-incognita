@@ -628,6 +628,9 @@ fn gorge(ink: &mut Ink, f: &Frame, st: &Stage, a: f32, b: f32, t: f32, sway: f32
 /// their thatch.
 pub fn huts(ink: &mut Ink, f: &Frame, x: f32, y: f32, seed: f32) {
     for (dx, size, lift) in [(0.55f32, 0.72, 0.18), (-0.15, 0.9, 0.0)] {
+        let base = f.at(x + dx, y + lift, 1.0);
+        let s = size * f.k;
+        ink.keep_clear([base[0] - s * 0.55, base[1] - s, base[0] + s * 0.55, base[1]]);
         hut(
             ink,
             f,

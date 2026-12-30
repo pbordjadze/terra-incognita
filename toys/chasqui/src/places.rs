@@ -1,12 +1,13 @@
 //! What makes each page its own place on the road north (SOURCES.md): Huánuco Pampa's plateau, high and
 //! cold, its rows of round storehouses (qollqas) on the slope, snow coming down; the hot springs by
 //! Cajamarca steaming in their pools below the road; the far north, the Tomebamba's river under the road
-//! and a great snow mountain standing over the range, as the road goes on toward Quito. Drawn in the
+//! and a great snow mountain standing over the range, llamas grazing below the road that look up as the
+//! runner passes, as the road goes on toward Quito. Drawn in the
 //! chronicle's manner, each a cutting of its own; the snow and the steam are pieces moved a drawing at a
 //! time.
 
 use crate::figure::nudge;
-use crate::ink::{Cut, Ink, Pen, INK, PAPER};
+use crate::ink::{At, Cut, Ink, Pen, INK, PAPER};
 use crate::road::Rng;
 use crate::scenery::Frame;
 
@@ -226,5 +227,100 @@ pub fn volcano(ink: &mut Ink, f: &Frame, t: f32) {
         fill.push(pts[0]);
         ink.fill(&fill, PAPER);
         ink.line(&pts, f.pen * 0.9, INK, pen);
+    }
+}
+
+/// Where the far north's llamas graze below the road (stage x), the same on every phone.
+const HERD: [f32; 4] = [5.2, 5.75, 6.5, 12.4];
+
+/// A few llamas grazing on the slope below the road in the far north: they lift their heads to watch the
+/// runner go by, and put them down again.
+pub fn llamas(ink: &mut Ink, f: &Frame, height: impl Fn(f32) -> f32, runner: f32, t: f32) {
+    for (i, x0) in HERD.iter().enumerate() {
+        let mut g = Rng(0x11a3a ^ (i as u64 * 0x9e37 + 5));
+        let x = x0 + g.range(-0.15, 0.15);
+        let base = f.at(x, height(x) - g.range(0.32, 0.5), 1.0);
+        if base[0] < f.l - f.k || base[0] > f.r + f.k {
+            continue;
+        }
+        let s = f.k * g.range(0.6, 0.68);
+        // heads up while he is near, a drawing at a time, each llama at its own moment
+        let near = ((2.4 + g.range(-0.4, 0.4) - (runner - x).abs()) / 0.6).clamp(0.0, 1.0);
+        let up = (near * 4.0).round() / 4.0;
+        let mut at = At::new(base, s);
+        at.flip = g.f() < 0.5;
+        let seed = 30.0 + i as f32;
+        // each a separate cutting, shifted by a hand between drawings
+        at.o[0] += nudge((t * 24.0).floor(), seed) * s * 0.004;
+        ink.cut(Cut::figure(s, seed), |ink| llama(ink, &at, up, f.pen, seed));
+    }
+}
+
+/// A llama in profile, standing (`at` its feet, a unit its height at the ears), its head down to the
+/// grass (`up` 0) or raised (1): long legs and neck, a deep woolly body, a short raised tail, the ears up.
+fn llama(ink: &mut Ink, at: &At, up: f32, w: f32, seed: f32) {
+    let pen = Pen::hand(seed);
+    let leg = (at.s * 0.03).max(w * 1.5);
+    // the legs, a pair at each end, the far one of each a little apart
+    for (lx, lean) in [(-0.2, -0.02), (-0.13, 0.02), (0.12, -0.01), (0.19, 0.02)] {
+        ink.line(&[at.p([lx, 0.42]), at.p([lx + lean, 0.0])], leg, INK, pen);
+    }
+    // the woolly body: an oval with a ragged edge of fleece
+    let body: Vec<[f32; 2]> = (0..18)
+        .map(|i| {
+            let a = i as f32 / 18.0 * std::f32::consts::TAU;
+            let r = 1.0 + 0.07 * ((i * 7) % 3) as f32;
+            [0.01 + a.cos() * 0.27 * r, 0.47 + a.sin() * 0.14 * r]
+        })
+        .collect();
+    ink.piece(at, &body, w * 1.2, PAPER, pen);
+    // the tail, short and raised
+    ink.line(
+        &[at.p([-0.25, 0.53]), at.p([-0.32, 0.56]), at.p([-0.34, 0.5])],
+        leg * 1.3,
+        INK,
+        pen,
+    );
+    // the fleece: a few curled strokes
+    for i in 0..5 {
+        let x = -0.17 + i as f32 * 0.075;
+        let y = 0.46 + 0.04 * (i % 2) as f32;
+        ink.line(
+            &[
+                at.p([x, y + 0.04]),
+                at.p([x + 0.03, y]),
+                at.p([x, y - 0.04]),
+            ],
+            w * 0.7,
+            INK,
+            pen,
+        );
+    }
+    // the neck, up and watching or down to the grass, and the head with its ears
+    let top = [0.3 + 0.12 * (1.0 - up), 0.24 + 0.62 * up];
+    let neck = [
+        [0.17, 0.5],
+        [0.25 + 0.07 * (1.0 - up), 0.45 + 0.22 * up],
+        top,
+    ];
+    let n: Vec<[f32; 2]> = neck.iter().map(|q| at.p(*q)).collect();
+    let thick = at.s * 0.11;
+    ink.line(&n, thick, INK, pen);
+    ink.line(&n, thick - w * 2.4, PAPER, Pen::steady());
+    let down = 1.0 - up;
+    let snout = [top[0] + 0.13 - 0.04 * down, top[1] - 0.03 - 0.1 * down];
+    let head = [
+        [top[0] - 0.04, top[1] + 0.03],
+        [top[0] + 0.04, top[1] + 0.04],
+        snout,
+        [snout[0] - 0.02, snout[1] - 0.025],
+        [top[0] - 0.03, top[1] - 0.05],
+    ];
+    ink.piece(at, &head, w * 1.1, PAPER, pen);
+    ink.dot(at.p([top[0] + 0.02, top[1] + 0.01]), w * 1.1, INK);
+    for e in [-0.035, 0.005] {
+        let base = [top[0] + e, top[1] + 0.03];
+        let tip = [base[0] - 0.02 - 0.04 * down, base[1] + 0.09 - 0.03 * down];
+        ink.line(&[at.p(base), at.p(tip)], w * 1.5, INK, pen);
     }
 }

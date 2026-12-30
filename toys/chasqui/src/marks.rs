@@ -112,6 +112,12 @@ pub fn name(ink: &mut Ink, sc: &Scene, seat: Option<u8>, feet: [f32; 2], s: f32,
         letters::write(ink, word, at, h, f.pen * 1.15, seat as u32 + 5);
     });
     ink.alpha = 1.0;
+    ink.keep_clear([
+        slip[0][0],
+        slip[1][1].min(slip[0][1]),
+        slip[1][0],
+        slip[2][1].max(slip[3][1]),
+    ]);
 }
 
 /// The line under the frame: what is happening, to you.

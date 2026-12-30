@@ -49,8 +49,8 @@ pub(crate) fn seed_of(seat: Option<u8>) -> f32 {
     seat.map_or(0.37, |s| 1.3 + s as f32 * 2.17)
 }
 
-/// Lays the whole page.
-pub fn page(ink: &mut Ink, sc: &Scene) {
+/// Lays the whole page; returns where the close-up lies, if one does.
+pub fn page(ink: &mut Ink, sc: &Scene) -> Option<[f32; 3]> {
     let r = sc.relay;
     let f = sc.frame;
     showthrough(ink, &f, r.stage.seed);
@@ -58,10 +58,11 @@ pub fn page(ink: &mut Ink, sc: &Scene) {
         Phase::Arrive { t } => arrival(ink, sc, t),
         _ => road(ink, sc),
     }
-    crate::closeup::closeup(ink, sc);
+    let at = crate::closeup::closeup(ink, sc);
     margins(ink, &f);
     heading(ink, sc);
     marks::caption(ink, sc);
+    at
 }
 
 /// The writing on the leaf's other side, faint through the paper (most of it lost to the stock).
@@ -235,6 +236,9 @@ fn road(ink: &mut Ink, sc: &Scene) {
         ink.cut(lay, |ink| marks::rise(ink, &f, &nf, dp));
     }
     ink.cut(lay, |ink| scenery::ground(ink, &f, st, sc.t, r.giver.sway));
+    if st.kind == Kind::Volcano {
+        crate::places::llamas(ink, &f, |x| st.height(x), r.giver.x, sc.t);
+    }
     let post = Cut::figure(f.k * 0.6, seed);
     ink.cut(post, |ink| scenery::huts(ink, &f, -0.9, 0.0, seed + 1.0));
     if r.last() {

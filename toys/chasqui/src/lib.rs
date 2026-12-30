@@ -273,6 +273,7 @@ impl Chasqui {
                 age: 0.0,
                 fresh,
                 running,
+                at: None,
             });
             self.ears.knot.add(1.0);
             ctx.haptic();
@@ -430,7 +431,10 @@ impl Toy for Chasqui {
                 here_for: &self.here_for,
                 knot: self.knot,
             };
-            page::page(&mut self.ink, &scene);
+            let at = page::page(&mut self.ink, &scene);
+            if let Some(k) = self.knot.as_mut() {
+                k.at = at;
+            }
             self.pass
                 .draw(&ctx.gpu, &mut enc, &self.plate, self.size, &self.ink);
             self.drawn = Some(d);
@@ -576,7 +580,7 @@ fn museum() -> Vec<info::Exhibit> {
         Exhibit::sound(
             "The pututu",
             "Chavín de Huántar, Peru",
-            "Conch shells cut for blowing. Chavín's sound one deep, steady note, and two played near in pitch beat against each other.",
+            "Conch shells cut for blowing. Each of Chavín's holds one steady note, and two played near in pitch beat against each other.",
         )
         .see("Read the acoustics study", "https://ccrma.stanford.edu/groups/chavin/pututus.html"),
         Exhibit::real(

@@ -125,6 +125,13 @@ pub fn runner(ink: &mut Ink, p: &Pose) -> Hands {
     q.feet[1] += nudge(d, p.seed + 1.0) * p.s * 0.004;
     let alpha = p.alpha.clamp(0.0, 1.0);
     ink.alpha = alpha;
+    let s = p.s;
+    ink.keep_clear([
+        q.feet[0] - s * 0.4,
+        q.feet[1] - s * 1.15,
+        q.feet[0] + s * 0.45,
+        q.feet[1],
+    ]);
     let (hands, head) = ink.cut(Cut::figure(p.s, p.seed), |ink| {
         ink.alpha = alpha;
         pieces(ink, &q, d)

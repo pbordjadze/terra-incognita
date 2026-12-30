@@ -112,7 +112,13 @@ pub struct Ink {
     /// How opaque what is laid now is (a figure dissolving in or out).
     pub alpha: f32,
     lay: Lay,
+    /// What a cutting laid last (the close-up) must leave in sight: the names and the runners, the
+    /// huts, as boxes (left, top, right, bottom) in page pixels.
+    pub keep: Vec<[f32; 4]>,
 }
+
+/// The most boxes kept in sight on one page.
+const KEPT: usize = 48;
 
 impl Default for Ink {
     fn default() -> Ink {
@@ -120,6 +126,7 @@ impl Default for Ink {
             v: Vec::with_capacity(MOST / 2),
             alpha: 1.0,
             lay: Lay::default(),
+            keep: Vec::with_capacity(KEPT),
         }
     }
 }
@@ -129,6 +136,14 @@ impl Ink {
         self.v.clear();
         self.alpha = 1.0;
         self.lay = Lay::default();
+        self.keep.clear();
+    }
+
+    /// Asks the close-up to leave this box in sight.
+    pub fn keep_clear(&mut self, b: [f32; 4]) {
+        if self.keep.len() < KEPT && b.iter().all(|v| v.is_finite()) {
+            self.keep.push(b);
+        }
     }
 
     /// Lays a cutting as it lies under the camera: first the shadow it casts, then the paper the scissors
