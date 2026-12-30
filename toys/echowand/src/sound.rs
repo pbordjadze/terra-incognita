@@ -16,7 +16,7 @@
 use crate::horn::Horn;
 use crate::lake;
 use std::f32::consts::TAU;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use toy_kit::voice::{pan, put, rest, settled, Noise, Pink};
 use toy_kit::Synth;
@@ -39,11 +39,18 @@ pub enum Cue {
     Cancel,
 }
 
-/// A cue and how far after its frame it is due (s): 0 for a finger, which sounds at once.
+/// A cue and the audio's sample it is due at: None for a finger's, which sounds at once.
 #[derive(Clone, Copy, Debug)]
 struct Due {
     cue: Cue,
-    lead: f32,
+    at: Option<u64>,
+}
+
+/// The audio's clock, as the sim reads it: samples rendered so far and the rate (Hz, as bits).
+#[derive(Default)]
+struct Ears {
+    samples: AtomicU64,
+    rate: AtomicU64,
 }
 
 const MAX_CUES: usize = 32;
@@ -65,6 +72,10 @@ pub struct Rules {
 pub struct Sound {
     shared: Arc<Mutex<Shared>>,
     pub rules: Arc<Rules>,
+    ears: Arc<Ears>,
+    /// the sim's clock minus the audio's (s), smoothed, once known; and the sim's time at the last `clock`
+    offset: Option<f64>,
+    now: f64,
 }
 
 impl Default for Sound {
@@ -78,23 +89,48 @@ impl Default for Sound {
                 cues: Vec::with_capacity(MAX_CUES),
             })),
             rules: Arc::new(rules),
+            ears: Arc::new(Ears {
+                samples: AtomicU64::new(0),
+                rate: AtomicU64::new(48_000f64.to_bits()),
+            }),
+            offset: None,
+            now: 0.0,
         }
     }
 }
 
 impl Sound {
+    /// The sim's clock reads `t` now (each frame, before cueing): how it stands against the audio's, so a cue
+    /// `lead` seconds ahead lands on its own sample, not on whenever the audio next takes the queue.
+    pub fn clock(&mut self, t: f64) {
+        if !t.is_finite() {
+            return;
+        }
+        let rate = f64::from_bits(self.ears.rate.load(Ordering::Relaxed)).max(1000.0);
+        let raw = t - self.ears.samples.load(Ordering::Relaxed) as f64 / rate;
+        self.offset = Some(match self.offset {
+            // a jump (a pause, a relaunch, a new rate) is taken at once; a block's jitter is smoothed away
+            Some(o) if (raw - o).abs() < 0.25 => o + 0.02 * (raw - o),
+            _ => raw,
+        });
+        self.now = t;
+    }
+
+    /// `cue`, due `lead` seconds after the frame the sim last told `clock` (0: at once, as a finger's).
     pub fn cue(&self, cue: Cue, lead: f64) {
+        let rate = f64::from_bits(self.ears.rate.load(Ordering::Relaxed)).max(1000.0);
+        let at = self
+            .offset
+            .filter(|_| lead > 0.0)
+            .map(|o| ((self.now + lead.min(1.0) - o) * rate).max(0.0) as u64);
         if let Ok(mut s) = self.shared.lock() {
             if s.cues.len() < MAX_CUES {
-                s.cues.push(Due {
-                    cue,
-                    lead: lead.clamp(0.0, 1.0) as f32,
-                });
+                s.cues.push(Due { cue, at });
             }
         }
     }
     pub fn synth(&self) -> Box<dyn Synth> {
-        let mut v = Voice::new(self.shared.clone(), self.rules.clone());
+        let mut v = Voice::new(self.shared.clone(), self.rules.clone(), self.ears.clone());
         v.build(48_000.0);
         Box::new(v)
     }
@@ -139,6 +175,9 @@ pub fn air_corner(metres: f32) -> f32 {
 struct Voice {
     shared: Arc<Mutex<Shared>>,
     rules: Arc<Rules>,
+    ears: Arc<Ears>,
+    /// samples rendered so far
+    n: u64,
     waiting: [(Cue, u32); MAX_CUES],
     n_waiting: usize,
     horn: Horn,
@@ -166,10 +205,12 @@ struct Voice {
 }
 
 impl Voice {
-    fn new(shared: Arc<Mutex<Shared>>, rules: Arc<Rules>) -> Voice {
+    fn new(shared: Arc<Mutex<Shared>>, rules: Arc<Rules>, ears: Arc<Ears>) -> Voice {
         Voice {
             shared,
             rules,
+            ears,
+            n: 0,
             waiting: [(Cue::Stop, 0); MAX_CUES],
             n_waiting: 0,
             horn: Horn::default(),
@@ -230,7 +271,11 @@ impl Voice {
                 if matches!(d.cue, Cue::Cancel) {
                     self.n_waiting = 0;
                 } else if self.n_waiting < MAX_CUES {
-                    self.waiting[self.n_waiting] = (d.cue, (d.lead * rate) as u32);
+                    // counted down from this block's first sample (a cue already due sounds at once)
+                    let wait =
+                        d.at.map_or(0, |at| at.saturating_sub(self.n))
+                            .min(rate as u64);
+                    self.waiting[self.n_waiting] = (d.cue, wait as u32);
                     self.n_waiting += 1;
                 }
             }
@@ -383,5 +428,34 @@ impl Synth for Voice {
             let (l, r) = self.track(l, r);
             put(frame, l, r);
         }
+        self.n += (out.len() / channels) as u64;
+        self.ears.samples.store(self.n, Ordering::Relaxed);
+        self.ears
+            .rate
+            .store(f64::from(rate).to_bits(), Ordering::Relaxed);
+    }
+}
+
+#[cfg(test)]
+mod clock_tests {
+    use super::*;
+
+    #[test]
+    fn a_cue_lands_on_its_own_sample_whenever_the_audio_takes_it() {
+        let mut s = Sound::default();
+        s.ears.samples.store(48_000, Ordering::Relaxed);
+        s.clock(5.0);
+        s.cue(Cue::Blow { k: 3, vel: 0.6 }, 0.03);
+        // the audio takes the queue a block (1024 samples) after the frame: the note still waits for its sample
+        let mut v = Voice::new(s.shared.clone(), s.rules.clone(), s.ears.clone());
+        v.n = 48_000 + 1024;
+        v.take(48_000.0);
+        assert_eq!(v.n_waiting, 1);
+        let due = 48_000 + (0.03f64 * 48_000.0).round() as u32;
+        assert!((v.waiting[0].1 as i64 - (due - 48_000 - 1024) as i64).abs() <= 1);
+        // a finger's sounds at once
+        s.cue(Cue::Stop, 0.0);
+        v.take(48_000.0);
+        assert_eq!(v.waiting[1].1, 0);
     }
 }

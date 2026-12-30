@@ -235,6 +235,7 @@ impl Toy for Echowand {
 
     fn update(&mut self, _ctx: &mut Ctx, t: f64, dt: f64) {
         self.t = t;
+        self.sound.clock(t);
         self.play.update(&self.sound, t);
         // he raises the horn to play and keeps it up through a short rest; lowers it to listen
         let sounding = self.play.sounding();
