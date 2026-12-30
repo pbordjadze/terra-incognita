@@ -126,5 +126,15 @@ What changed (the last polish round):
   grate of stone on earth.
 - Words: rules 40 words, one question, "The rules are above." at the end; the demo "Drag a roped stone back
   to tighten. Hold anywhere to make him wait." A go ends 4 s after a win and 5.5 s after a loss (was 8.5).
+- Later goes need the player (the playtest's idle thumb won 6 of 6): once a first crossing is made the
+  gusts are strong enough to throw a carrier no one minds, and a carrier held crouched tires (from 8 s held he
+  comes up off his crouch, by 16 s he gets up and goes on, held or not), so neither leaving him alone nor
+  holding him the whole way crosses; hauling the stones does. Headless (`examples/goes.rs`, 8 goes): idle wins
+  the first and none after; held throughout, the first and none after; holding through gusts, 5 of 8;
+  hauling and holding when he falters, 8 of 8. A test holds it (`later_goes_left_alone_are_lost`).
+- Measured (the kit's playtest, 2 seeds): every first touch answers in 17 ms (tap, tap low, drag, hold), seen
+  near the finger and heard; 5.8 to 10.9% of the screen moving each second of the first 10 s; idle wins only
+  its first go, then loses; no bot's go wedges (the holder's now end). Start plan -15.7 LUFS, peak -1.6 dBFS.
+- Evidence replaced: `pitch`, `gust`, `tight`, `part`, `win` and the 48 s `start` film.
 - Left open: no fresh critic could be run from this session (the maker judged its own evidence); the wisps
-  still read a little as solid streaks; the carrier's face is small.
+  still read a little as solid streaks; the carrier's face is small; the boil makes the film costly to encode.

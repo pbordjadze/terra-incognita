@@ -1,6 +1,7 @@
 //! Plays goes headless and prints how each ended, to tune how hard they get:
 //! `cd toys && cargo run --release -p qeswachaka --example goes -- [idle|wait|haul] [goes]`.
 //! idle: no finger at all; wait: holds him whenever the wind at the bridge passes 7 m/s or he falters;
+//! hold: a finger on him the whole time;
 //! haul: holds only when he falters, and hauls floor and handrails as tight as the month's grass will bear.
 use qeswachaka::game::Game;
 use qeswachaka::walker::State;
@@ -20,7 +21,11 @@ fn main() {
         let wind = g.go.wind(g.go.t, 0.0).abs();
         let crossing = g.walker.state == State::Crossing;
         if policy != "idle" {
-            let fear = if policy == "wait" { wind > 7.0 } else { false };
+            let fear = match policy.as_str() {
+                "wait" => wind > 7.0,
+                "hold" => true,
+                _ => false,
+            };
             g.walker.held = crossing && (fear || g.walker.trouble > 0.7);
         }
         if policy == "haul" {

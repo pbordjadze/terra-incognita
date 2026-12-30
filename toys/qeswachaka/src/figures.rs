@@ -398,7 +398,7 @@ pub fn walker(out: &mut Vec<Blob>, w: &Walker, b: &Bridge, drawing: i64) {
     let hip_h = if sat { 0.22 } else { 0.86 - 0.32 * crouch };
     // a footfall squashes him a little, as an animator would press the clay (cartoon timing in plasticine)
     let ph = w.stride * std::f64::consts::TAU;
-    let walking = w.state == State::Crossing && !w.held || w.state == State::Coming;
+    let walking = w.state == State::Crossing && !w.waiting() || w.state == State::Coming;
     let bob = if walking {
         0.03 * (2.0 * ph).cos()
     } else if w.state == State::Arrived && w.since < 3.0 {
@@ -495,7 +495,7 @@ fn arms(
     let poncho = [0.62, 0.16, 0.14];
     let skin = [0.56, 0.38, 0.27];
     let glad = w.state == State::Arrived;
-    let flail = unsure > 0.5 && !w.held;
+    let flail = unsure > 0.5 && !w.waiting();
     for (rail, sgn) in [(4usize, -1.0), (5, 1.0)] {
         let sh = add(chest, scale(side, 0.2 * sgn));
         let want = if glad {

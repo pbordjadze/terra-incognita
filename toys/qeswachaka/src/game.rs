@@ -274,6 +274,21 @@ mod tests {
         panic!("never arrived: {:?} at {}", g.walker.state, g.walker.x);
     }
 
+    /// The first go may be kind, but the ones after it need a finger: left alone, they are lost.
+    #[test]
+    fn later_goes_left_alone_are_lost() {
+        let mut g = Game::new();
+        let (mut made, mut lost) = (0, 0);
+        for _ in 0..(60 * 600) {
+            let h = g.step(1.0 / 60.0);
+            made += u32::from(h.made);
+            lost += u32::from(h.lost);
+        }
+        // the first, and hardly one in ten after it
+        assert!(made <= 1 + (made + lost) / 10, "made {made} lost {lost}");
+        assert!(lost >= 5, "made {made} lost {lost}");
+    }
+
     #[test]
     fn restore_of_garbage_changes_nothing() {
         let mut g = Game::new();

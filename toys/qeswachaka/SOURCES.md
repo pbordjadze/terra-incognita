@@ -42,7 +42,9 @@ at 0.85 kg/m³ (the gorge is high). A haul shortens or lengthens the rope's rest
   real front, so its dust is seen coming up the gorge for a few seconds and the grass ahead of it bends first), and a wind that builds through a go (an up-valley wind rising toward afternoon, the day drawn
   into a minute), never past 26 m/s.
 - How the carrier keeps his feet (how much roll and jolt he can stand, how a crouch and a grip on the rails
-  help) is a game's rule, not a measurement.
+  help) is a game's rule, not a measurement; so is how long he can crouch holding on (about 8 s before his
+  arms tire, then up and on by 16 s, held or not), and how much stronger the gusts are once a first crossing
+  is made (drawn so that only the first go crosses by itself).
 - How a cable shows its pull: thinning, paling as its strands open, thrumming and fraying as it nears what
   it holds. A stretched braid does thin and its fibres do start and pop before it parts; the paling and how
   much each shows are drawn, to be read at a glance.
