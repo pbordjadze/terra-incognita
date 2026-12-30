@@ -1,0 +1,25 @@
+[package]
+name = "weavers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The Weavers (a working title): sociable weavers in the Kgalagadi thatching one nest on a camelthorn through a winter's day, warm enough for the night; friends thatch it together on their own phones. Inked straw by straw as Alpha Film Studio's drawtoons were (Johannesburg, from 1947)."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+anyhow = { workspace = true }
+bytemuck = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "weavers-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true

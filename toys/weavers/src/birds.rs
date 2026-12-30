@@ -1,0 +1,363 @@
+//! The weavers that people fly: yours, and each friend's on their own phone. A tap gives yours an errand
+//! (fetch a straw from the grass and push it in where you tapped; peck the snake; fly to a place and
+//! call), and a friend's errands come as their taps arrive, so both phones see each friend's weaver fly
+//! the same way. Each weaver has its own ink, by seat, the same on every phone.
+
+use crate::day::arc;
+use crate::nest;
+use std::collections::VecDeque;
+
+/// What a weaver was asked to do.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Job {
+    /// a straw for the nest at this point
+    Build([f64; 2]),
+    /// a peck at the snake
+    Mob,
+    /// a short flight to a place, and a call
+    Visit([f64; 2]),
+}
+
+/// What a weaver has just done, for the nest, the snake and the sound.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Done {
+    Pushed([f64; 2]),
+    Pecked,
+    Called([f64; 2]),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Leg {
+    /// resting where it is
+    Rest,
+    /// flying from `a` to `b`, from `t0` for `dur`; then `next`
+    Fly {
+        a: [f64; 2],
+        b: [f64; 2],
+        t0: f64,
+        dur: f64,
+        bow: f64,
+        next: Next,
+    },
+    /// doing something on the spot until `until`
+    Busy {
+        at: [f64; 2],
+        until: f64,
+        then: Next,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Next {
+    Pull([f64; 2]),
+    Push([f64; 2]),
+    Peck,
+    Call([f64; 2]),
+    Home,
+    Rest,
+}
+
+/// Flight speed, world units a second (quicker than life, for the game).
+const SPEED: f64 = 1.5;
+const MOST_JOBS: usize = 3;
+
+#[derive(Clone, Debug)]
+pub struct Weaver {
+    /// whose: the straw owner it inks with (1.. = seat + 1)
+    pub owner: u8,
+    pub at: [f64; 2],
+    pub dir: f64,
+    pub carrying: bool,
+    pub home: [f64; 2],
+    leg: Leg,
+    jobs: VecDeque<Job>,
+    /// when it came onto the page, and when it began to leave (local time)
+    pub came: f64,
+    pub going: Option<f64>,
+    /// where the snake's head is, for a peck in flight
+    pub snake: Option<[f64; 2]>,
+    /// whether it is asleep in its chamber
+    pub asleep: bool,
+}
+
+/// Each weaver's own chamber: the friends' spread from the middle.
+pub fn home_chamber(owner: u8) -> usize {
+    nest::ORDER[(owner.max(1) as usize - 1) % 4]
+}
+
+pub fn home_perch(owner: u8) -> [f64; 2] {
+    let d = nest::door(home_chamber(owner));
+    [d[0] + 0.022, d[1] - 0.012]
+}
+
+impl Weaver {
+    /// A weaver already home (yours, alone) or coming in from the page's edge (a friend).
+    pub fn new(owner: u8, t: f64, from_edge: bool) -> Weaver {
+        let home = home_perch(owner);
+        let mut w = Weaver {
+            owner,
+            at: home,
+            dir: 1.0,
+            carrying: false,
+            home,
+            leg: Leg::Rest,
+            jobs: VecDeque::with_capacity(MOST_JOBS + 1),
+            came: if from_edge { t } else { t - 10.0 },
+            going: None,
+            snake: None,
+            asleep: false,
+        };
+        if from_edge {
+            let side = if owner % 2 == 0 { 1.0 } else { -1.0 };
+            w.at = [0.75 * side, 1.35];
+            w.leg = fly(w.at, home, t, 0.08, Next::Rest);
+        }
+        w
+    }
+
+    pub fn ask(&mut self, job: Job) {
+        if self.going.is_some() {
+            return;
+        }
+        if self.jobs.len() >= MOST_JOBS {
+            self.jobs.pop_front();
+        }
+        self.jobs.push_back(job);
+        self.asleep = false;
+    }
+
+    pub fn busy(&self) -> bool {
+        !self.jobs.is_empty() || !matches!(self.leg, Leg::Rest)
+    }
+
+    /// Off the page: fly up and away.
+    pub fn leave(&mut self, t: f64) {
+        if self.going.is_none() {
+            self.going = Some(t);
+            self.jobs.clear();
+            let side = if self.at[0] < 0.0 { -1.0 } else { 1.0 };
+            self.leg = fly(self.at, [0.8 * side, 1.4], t, 0.1, Next::Rest);
+        }
+    }
+
+    /// Gone wholly off the page.
+    pub fn gone(&self, t: f64) -> bool {
+        self.going.is_some_and(|g| t - g > 1.2) && matches!(self.leg, Leg::Rest)
+    }
+
+    /// Home for the night: into its chamber.
+    pub fn bed(&mut self, t: f64) {
+        if self.going.is_some() || self.asleep {
+            return;
+        }
+        self.jobs.clear();
+        if self.near(self.home) {
+            self.asleep = true;
+            self.leg = Leg::Rest;
+        } else if !matches!(
+            self.leg,
+            Leg::Fly {
+                next: Next::Home,
+                ..
+            }
+        ) {
+            self.leg = fly(self.at, self.home, t, 0.06, Next::Home);
+        }
+    }
+
+    pub fn wake(&mut self) {
+        self.asleep = false;
+    }
+
+    fn near(&self, p: [f64; 2]) -> bool {
+        nest::dist2(self.at, p) < 1e-5
+    }
+
+    /// The weaver at local time `t`; what it finished is pushed to `done`.
+    pub fn run(&mut self, t: f64, done: &mut Vec<Done>) {
+        for _ in 0..4 {
+            match self.leg {
+                Leg::Rest => {
+                    let Some(job) = self.jobs.pop_front() else {
+                        return;
+                    };
+                    self.start(job, t);
+                }
+                Leg::Fly {
+                    a,
+                    b,
+                    t0,
+                    dur,
+                    bow,
+                    next,
+                } => {
+                    // a peck follows the snake as it moves
+                    let b = match (next, self.snake) {
+                        (Next::Peck, Some(s)) => [s[0] + 0.02, s[1] + 0.015],
+                        _ => b,
+                    };
+                    let f = ((t - t0) / dur.max(1e-3)).clamp(0.0, 1.0);
+                    self.at = arc(a, b, f, bow);
+                    if (b[0] - a[0]).abs() > 1e-4 {
+                        self.dir = (b[0] - a[0]).signum();
+                    }
+                    if f < 1.0 {
+                        return;
+                    }
+                    self.arrive(next, t);
+                }
+                Leg::Busy { at, until, then } => {
+                    self.at = at;
+                    if t < until {
+                        return;
+                    }
+                    self.finish(then, t, done);
+                }
+            }
+        }
+    }
+
+    fn start(&mut self, job: Job, t: f64) {
+        match job {
+            Job::Build(p) => {
+                // the grass below, a little toward where it is going
+                let gx =
+                    (p[0] * 0.7 + self.at[0] * 0.3 + 0.05 * (t * 7.3).sin()).clamp(-0.46, 0.46);
+                let grass = [gx, 0.005];
+                if self.carrying {
+                    self.leg = fly(self.at, p, t, 0.08, Next::Push(p));
+                } else {
+                    self.leg = fly(self.at, grass, t, 0.08, Next::Pull(p));
+                }
+            }
+            Job::Mob => {
+                let to = self.snake.unwrap_or(self.at);
+                self.leg = fly(self.at, to, t, 0.03, Next::Peck);
+                if let Leg::Fly { dur, .. } = &mut self.leg {
+                    *dur = dur.min(0.45);
+                }
+            }
+            Job::Visit(p) => {
+                self.leg = fly(self.at, p, t, 0.06, Next::Call(p));
+            }
+        }
+    }
+
+    fn arrive(&mut self, next: Next, t: f64) {
+        match next {
+            Next::Pull(p) => {
+                self.leg = Leg::Busy {
+                    at: [self.at[0], 0.017],
+                    until: t + 0.18,
+                    then: Next::Pull(p),
+                };
+                self.carrying = true;
+            }
+            Next::Push(p) => {
+                self.leg = Leg::Busy {
+                    at: [p[0], p[1] - 0.012],
+                    until: t + 0.22,
+                    then: Next::Push(p),
+                };
+            }
+            Next::Peck => {
+                self.leg = Leg::Busy {
+                    at: self.at,
+                    until: t + 0.12,
+                    then: Next::Peck,
+                };
+            }
+            Next::Call(p) => {
+                self.leg = Leg::Busy {
+                    at: p,
+                    until: t + 0.5,
+                    then: Next::Call(p),
+                };
+            }
+            Next::Home => {
+                self.at = self.home;
+                self.leg = Leg::Rest;
+                self.asleep = true;
+            }
+            Next::Rest => self.leg = Leg::Rest,
+        }
+    }
+
+    fn finish(&mut self, then: Next, t: f64, done: &mut Vec<Done>) {
+        match then {
+            Next::Pull(p) => {
+                self.leg = fly(self.at, p, t, 0.1, Next::Push(p));
+            }
+            Next::Push(p) => {
+                self.carrying = false;
+                done.push(Done::Pushed(p));
+                self.rest_or_home(t);
+            }
+            Next::Peck => {
+                done.push(Done::Pecked);
+                self.rest_or_home(t);
+            }
+            Next::Call(p) => {
+                done.push(Done::Called(p));
+                self.rest_or_home(t);
+            }
+            Next::Home | Next::Rest => self.leg = Leg::Rest,
+        }
+    }
+
+    fn rest_or_home(&mut self, t: f64) {
+        if self.jobs.is_empty() {
+            self.leg = fly(self.at, self.home, t, 0.05, Next::Rest);
+        } else {
+            self.leg = Leg::Rest;
+        }
+    }
+
+    /// Whether it is in the air now.
+    pub fn flying(&self) -> bool {
+        matches!(self.leg, Leg::Fly { .. })
+    }
+}
+
+fn fly(a: [f64; 2], b: [f64; 2], t: f64, bow: f64, next: Next) -> Leg {
+    let d = nest::dist2(a, b).sqrt();
+    Leg::Fly {
+        a,
+        b,
+        t0: t,
+        dur: (d / SPEED).clamp(0.12, 1.2),
+        bow,
+        next,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_tap_brings_a_straw() {
+        let mut w = Weaver::new(1, 0.0, false);
+        let p = nest::CENTRE;
+        w.ask(Job::Build(p));
+        let mut done = Vec::new();
+        let mut t = 0.0;
+        while t < 4.0 && done.is_empty() {
+            w.run(t, &mut done);
+            t += 1.0 / 60.0;
+        }
+        assert_eq!(done, vec![Done::Pushed(p)]);
+        assert!(t < 2.5, "{t}");
+    }
+
+    #[test]
+    fn a_friend_flies_in_and_away() {
+        let mut w = Weaver::new(2, 0.0, true);
+        let mut done = Vec::new();
+        w.run(3.0, &mut done);
+        assert!(nest::dist2(w.at, w.home) < 1e-9);
+        w.leave(3.0);
+        w.run(5.0, &mut done);
+        assert!(w.gone(5.0));
+    }
+}
