@@ -47,7 +47,7 @@ const SEEN: f32 = 16.0;
 /// The challenge's go, seconds: dusk to dark, hurried.
 const GO_S: f64 = 60.0;
 /// The tally post's foot, as shares of the screen, and its height and a finger's reach for it (points).
-const POST: [f64; 2] = [0.7, 0.925];
+const POST: [f64; 2] = [0.6, 0.925];
 const POST_H: f64 = 56.0;
 const POST_REACH: f64 = 34.0;
 /// In a go, a hawk climbs this long after a strike before it can stoop again (seconds).
