@@ -35,7 +35,7 @@ impl Rng {
     }
     #[inline]
     pub fn below(&mut self, n: usize) -> usize {
-        ((self.bits() >> 32) as usize * n) >> 32
+        (((self.bits() >> 32) * n as u64) >> 32) as usize
     }
     pub fn unit(&mut self) -> f32 {
         (self.bits() >> 40) as f32 / (1u64 << 24) as f32
