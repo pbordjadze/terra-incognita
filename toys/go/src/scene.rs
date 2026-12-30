@@ -169,10 +169,13 @@ impl Shot<'_> {
             let r = place.r as f32 * k;
             let on = lit == Some(i);
             if on {
-                // the lamp's pool on the mat round the bowl
+                // the lamp's pool on the mat round the bowl: a soft wash and a brighter heart
                 let mut ring = Vec::with_capacity(40);
-                crate::cut::ellipse(c, [r * 2.1, r * 1.9], 36, 3.0 + i as f32, &mut ring);
-                s.flat(&ring, c, Look::inked(0.98, Ink::Wash, 0.0, 120.0), 0.5);
+                crate::cut::ellipse(c, [r * 2.4, r * 2.15], 36, 3.0 + i as f32, &mut ring);
+                s.flat(&ring, c, Look::inked(1.0, Ink::Wash, 0.0, 120.0), 1.0);
+                ring.clear();
+                crate::cut::ellipse(c, [r * 1.6, r * 1.45], 36, 5.0 + i as f32, &mut ring);
+                s.flat(&ring, c, Look::plain(0.78, 121.0), 0.55);
             }
             let lift = if on {
                 (if won { 22.0 } else { 14.0 }) * k
