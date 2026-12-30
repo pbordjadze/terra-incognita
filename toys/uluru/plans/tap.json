@@ -1,0 +1,4 @@
+{ "_": "Taps on the sky over a dry rock: each brings a cloud there with a roll of thunder, a quick shower, and a few falls that stop again soon after.", "size": [1179, 2556], "ppp": 3, "seconds": 16, "fps": 24,
+  "restore": "0.3 0.2 0.3 0.6 0.5 0.4 0.0",
+  "events": [ { "t": 1.0, "tap": "west" }, { "t": 3.0, "tap": "east" } ],
+  "film": {"from": 0.0, "to": 16.0, "every": 0.0833, "fingers": true}, "shots": [0.9, 2.0, 5.0, 9.0, 15.9], "audio": true }

@@ -40,6 +40,8 @@ pub mod layer;
 pub mod model;
 pub mod museum;
 pub mod paint;
+pub mod rounds;
+pub mod seats;
 pub mod shake;
 #[cfg(target_os = "ios")]
 pub mod shell;
@@ -402,7 +404,7 @@ pub trait Toy: 'static {
         None
     }
     /// A friend's gift, opened from a link (`gift::Gift`: the toy's id and its bytes, unchecked: anyone can
-    /// write a link). False if the toy can't read it (the kit says so in the caption's place). The default: no
+    /// write a link). False if the toy can't read it (the kit logs it). The default: no
     /// gifts.
     fn received(&mut self, _ctx: &mut Ctx, _gift: gift::Gift) -> bool {
         false

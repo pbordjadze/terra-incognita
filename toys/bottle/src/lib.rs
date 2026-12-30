@@ -41,8 +41,9 @@ use toy_kit::switches::Switch;
 use toy_kit::{info, Ctx, Phase, PointerEvent, Synth, Toy};
 use view::View;
 
-/// Terra's light: off Cape Hatteras, where the Gulf Stream leaves the coast (lon, lat).
-pub const PLACE: (f64, f64) = (-75.5, 35.25);
+/// Terra's light: the open North Atlantic, where the Gulf Stream turns east (lon, lat; clear of Woods Hole's and
+/// the Green Swamp's lights, which a light off Hatteras gathered with).
+pub const PLACE: (f64, f64) = (-50.0, 40.0);
 /// Where a throw off Hatteras goes in, a little out to sea, and where the bottle waits to be taken up: in the
 /// Gulf Stream's core as the climatology has it (about 1 m/s there, at 35.25 to 35.75 N, 74.75 to 74.25 W).
 const OFF_HATTERAS: (f64, f64) = (-74.7, 35.4);

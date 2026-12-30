@@ -232,3 +232,46 @@ fn lights_hopped_fast_change_the_card_in_place_at_most_every_raise_gap() {
     terra.raise_card(&mut ctx, b, t - 30.0);
     assert_eq!(terra.door, b);
 }
+
+/// A friend's link (toy-kit's gift.rs): opened on the bare Earth it takes the reader into its toy and hands the
+/// gift over; opened again inside that toy it is handed over at once; opened inside another toy, that toy closes
+/// and the gift's opens.
+#[test]
+fn a_friends_link_opens_its_toy_and_hands_the_gift_over_from_anywhere() {
+    const CARD: &str = "barrel/~AQEwX8kBBABAc_f_AADgAb-MAGkAAOkBgDj8uwAA8QJmx_nMAADR1zA";
+    let gift = |link: &str| toy_kit::gift::open(link).expect("a whole link");
+    let (mut terra, mut ctx) = terra();
+    let mut t = frames(&mut terra, &mut ctx, 1.0, 1.0);
+    let barrel = rooms::life_index("barrel").expect("the Barrel Post's light");
+    assert!(terra.received(&mut ctx, gift(CARD)));
+    t = frames(&mut terra, &mut ctx, t, 8.0);
+    assert!(matches!(terra.state, State::Inside) && terra.door == barrel);
+    assert!(
+        terra.gift.is_none(),
+        "the card was handed to the Barrel Post"
+    );
+    // again, inside it (as a page's hash changes): at once
+    assert!(terra.received(&mut ctx, gift(CARD)));
+    t = frames(&mut terra, &mut ctx, t, 0.2);
+    assert!(terra.gift.is_none() && terra.door == barrel);
+    // a link for another toy: the Barrel Post closes, the other opens with its gift
+    let bottle = rooms::life_index("bottle").expect("the Bottle's light");
+    let other = toy_kit::gift::Share {
+        toy: "bottle".into(),
+        bytes: vec![1, 2, 3],
+        words: String::new(),
+    };
+    assert!(terra.received(&mut ctx, gift(&other.link().unwrap())));
+    frames(&mut terra, &mut ctx, t, 12.0);
+    assert!(matches!(terra.state, State::Inside) && terra.door == bottle);
+    assert!(
+        terra.gift.is_none(),
+        "the bottle's gift was handed over (and refused: its bytes are junk)"
+    );
+    // a link for no light is refused
+    let none = toy_kit::gift::Share {
+        toy: "nosuchtoy".into(),
+        ..other
+    };
+    assert!(!terra.received(&mut ctx, gift(&none.link().unwrap())));
+}

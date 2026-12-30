@@ -21,6 +21,8 @@ mod keep;
 mod mixer;
 mod passage;
 pub mod rooms;
+#[cfg(test)]
+mod scale_tests;
 pub mod tally;
 mod veil;
 mod words;
@@ -436,6 +438,7 @@ impl Toy for Terra {
             self.seen.insert(self.door);
         }
         self.auto_step(ctx, t);
+        self.hand_gift();
         let held = self.globe.camera;
         self.globe.update(&ctx.gpu, self.assets.as_ref(), t, dt);
         if !matches!(self.state, State::Atlas) {
@@ -717,8 +720,8 @@ impl Toy for Terra {
             .flatten()
     }
 
-    fn received(&mut self, _ctx: &mut Ctx, gift: toy_kit::gift::Gift) -> bool {
-        self.open_gift(gift)
+    fn received(&mut self, ctx: &mut Ctx, gift: toy_kit::gift::Gift) -> bool {
+        self.open_gift(ctx, gift)
     }
 
     fn senses(&self) -> toy_kit::Senses {

@@ -29,53 +29,78 @@ impl crate::Terra {
                 self.leave(ctx, t);
                 3
             }
-            10 if t - t0 > 1.0 => {
-                if atlas && self.card.is_none() {
+            10 | 11 => self.link_step(ctx, i, t, t - t0, step),
+            _ => step,
+        };
+        self.auto = Some((i, t0, next));
+    }
+
+    /// A web link's steps (10 and 11): the card at 1 s, in at 1.6 s, staying. Returns the next step.
+    fn link_step(&mut self, ctx: &mut Ctx, i: usize, t: f64, dt: f64, step: u8) -> u8 {
+        let atlas = matches!(self.state, State::Atlas);
+        match step {
+            10 if dt > 1.0 => {
+                // (a friend's gift is opened even over another card, the card changing in place, and waits for
+                // the toy it left to close)
+                let gift = self.gift_for(i);
+                if atlas && (self.card.is_none() || gift) {
                     self.raise_card(ctx, i, t);
                     11
+                } else if gift && matches!(self.state, State::Closing { .. }) && dt < 10.0 {
+                    10
                 } else {
                     3
                 }
             }
-            11 if t - t0 > 1.6 => {
+            11 if dt > 1.6 => {
                 if atlas && self.door == i {
                     self.open_card(t);
                 }
                 3
             }
             _ => step,
-        };
-        self.auto = Some((i, t0, next));
-        self.hand_gift();
+        }
     }
 
-    /// A friend's gift (`Toy::received`): its toy opened as a link's `#<toy id>` opens it, the gift kept for it.
-    /// False if no light has that toy.
-    pub(crate) fn open_gift(&mut self, gift: toy_kit::gift::Gift) -> bool {
+    /// A friend's gift (`Toy::received`): its toy opened as a link's `#<toy id>` opens it (leaving another toy
+    /// first), the gift kept for it. False if no light has that toy.
+    pub(crate) fn open_gift(&mut self, ctx: &mut Ctx, gift: toy_kit::gift::Gift) -> bool {
         let Some(i) = crate::rooms::life_index(&gift.toy) else {
             return false;
         };
-        // (already in that toy: handed over at once; else the way in, as a link's)
+        // (already in that toy: handed over once it is ready; else the way in, as a link's)
         if !(self.inside() && self.door == i) {
+            if matches!(self.state, State::Inside) {
+                self.leave(ctx, self.t);
+            }
             self.auto = Some((i, f64::NAN, 10));
         }
         self.gift = Some(gift);
         true
     }
 
-    /// The kept gift, once its toy is open and ready (a reader who went to another toy meanwhile loses it).
-    fn hand_gift(&mut self) {
+    /// Whether the kept gift is for light `i`.
+    fn gift_for(&self, i: usize) -> bool {
+        self.gift
+            .as_ref()
+            .is_some_and(|g| crate::rooms::life_index(&g.toy) == Some(i))
+    }
+
+    /// Each frame: the kept gift, once its toy is open and ready; dropped once the way to it has ended elsewhere
+    /// (the reader went to another toy meanwhile).
+    pub(crate) fn hand_gift(&mut self) {
         let Some(g) = self.gift.as_ref() else {
             return;
         };
         let here = crate::rooms::life_index(&g.toy) == Some(self.door);
-        let ready = self.inside() && self.room.as_ref().is_some_and(|r| r.ready());
-        if ready && here {
+        let open = matches!(self.state, State::Inside | State::Opening { .. });
+        if open && here && self.room.as_ref().is_some_and(|r| r.ready()) {
             let g = self.gift.take().unwrap();
-            if let Some(r) = self.room.as_mut() {
-                r.received(g);
+            let toy = g.toy.clone();
+            if !self.room.as_mut().is_some_and(|r| r.received(g)) {
+                toy_kit::log(&format!("{toy}: a gift it couldn't read"));
             }
-        } else if self.inside() && !here {
+        } else if !(open && here) && self.auto.is_none_or(|(_, _, step)| step == 3) {
             self.gift = None;
         }
     }
