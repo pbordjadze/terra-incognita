@@ -364,7 +364,7 @@ fn frame_texel(fx: i64, fy: i64, col: i64, row: i64, grain: f32) -> (Stuff, f32,
     } else {
         Stuff::Bitumen
     };
-    return (s, 0.55, grain, 0.0, 0.0);
+    (s, 0.55, grain, 0.0, 0.0)
 }
 
 /// Where a plaque has cracked or chipped in its 4,500 years: a hair crack or two across some plaques, a
