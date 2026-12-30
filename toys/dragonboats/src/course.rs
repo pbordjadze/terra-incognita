@@ -110,8 +110,8 @@ fn crack() -> Vec<[f32; 2]> {
 impl More {
     pub fn cut(s: &mut Shapes) -> More {
         More {
-            ribbon: s.add(&rect(0.0, -0.022, 1.0, 0.022)),
-            dash: s.add(&rect(0.0, -0.2, 1.02, 0.2)),
+            ribbon: s.add(&rect(0.0, -0.0035, 1.0, 0.0035)),
+            dash: s.add(&rect(0.0, -0.12, 1.02, 0.12)),
             standard: s.add(&standard()),
             spray: s.add(&spray()),
             ring: s.add(&with_hole(
@@ -135,19 +135,20 @@ impl More {
 /// The course along the foot of the picture: the river from start to finish, each boat's dragon where it is.
 pub fn strip(t: &mut crate::hide::Table, c: &Cuts, m: &More, v: &View, race: &Race) {
     let (x0, len, y) = (v.w * 0.08, v.w * 0.84, v.strip_y);
-    let ribbon = Look::new(WATER).cut(Cut::Waves, 0.011).rim(0.0025);
+    // a plain line of the water's dye (the carved crests are cut for metres, not this strip's units)
+    let ribbon = Look::new(WATER).rim(0.0015);
     t.lay(m.ribbon, [x0, y], 0.0, len, &ribbon);
-    let tall = len * 0.075;
+    let tall = len * 0.045;
     let pole = Look::new(BLACK).rim(0.0);
     for k in 0..=4 {
         let x = x0 + len * k as f32 / 4.0;
         let h = if k == 0 || k == 4 { tall } else { tall * 0.45 };
-        t.lay(c.pole, [x, y + len * 0.02], PI / 2.0, h / 2.2, &pole);
+        t.lay(c.pole, [x, y + len * 0.012], PI / 2.0, h / 2.2, &pole);
     }
     let fin = Look::new(RED).cut(Cut::Coins, 0.2).rim(0.04);
     t.lay(
         m.standard,
-        [x0 + len, y + len * 0.02 - tall],
+        [x0 + len, y + len * 0.012 - tall],
         0.0,
         tall * 0.9,
         &fin,
@@ -156,7 +157,7 @@ pub fn strip(t: &mut crate::hide::Table, c: &Cuts, m: &More, v: &View, race: &Ra
     let racing = !matches!(race.phase, Phase::Line { .. });
     for (i, b) in race.boats.iter().enumerate() {
         let u = (b.x / RACE_M).clamp(0.0, 1.03) as f32;
-        let dy = if i == 0 { -0.01 } else { 0.01 } * len;
+        let dy = if i == 0 { -0.0055 } else { 0.0055 } * len;
         let dye = hull_dye(i);
         // the wake: dashes of the boat's dye from the start to the boat
         let wake = Look::new(dye).rim(0.0).back(0.0);
@@ -166,7 +167,7 @@ pub fn strip(t: &mut crate::hide::Table, c: &Cuts, m: &More, v: &View, race: &Ra
             t.lay(m.dash, [x0 + k as f32 * step, y + dy], 0.0, step, &wake);
         }
         let ahead = racing && b.x >= lead - 0.01 && b.x > 1.0;
-        let k = len * if ahead { 0.05 } else { 0.038 } / 1.76;
+        let k = len * if ahead { 0.036 } else { 0.028 } / 1.76;
         let gold = Look::new(YELLOW).cut(Cut::Scales, 0.12).rim(0.04);
         t.lay(
             c.head,
@@ -178,17 +179,29 @@ pub fn strip(t: &mut crate::hide::Table, c: &Cuts, m: &More, v: &View, race: &Ra
     }
 }
 
-/// The finish on the river: a post over each lane, its arm out toward the boats, the standard hanging.
+/// The finish on the river: a post over each lane, its arm out toward the boats, the standard hanging; once
+/// the lane's drummer has pulled the standard down, the post is let down into the water out of the boat's
+/// way, as a troupe takes off a prop that has played its part.
 pub fn finish(t: &mut crate::hide::Table, m: &More, v: &View, race: &Race, now: f64) {
     let s = v.s;
     let x = v.x(RACE_M as f32, 1.0);
     for i in 0..2 {
+        // the post no taller than the lane (`View::room`), so that it stands in its own lane's strip of the
+        // screen and never through the other boat
         let y = v.lanes[i] + 0.15 * s;
+        let pk = (v.room + 0.15) / 3.55;
+        let down = race.boats[i]
+            .flag
+            .map_or(0.0, |at| (((now - at) as f32 - 0.6) / 0.8).clamp(0.0, 1.0));
+        if down >= 1.0 {
+            continue;
+        }
+        let pk = pk * (1.0 - down * down);
         let pole = Look::new([0.8, 0.3, 0.16])
-            .cut(Cut::Lattice, 0.09)
-            .rim(0.025);
-        t.lay(m.post, [x, y], 0.0, s, &pole);
-        let top = y - 3.1 * s;
+            .cut(Cut::Lattice, 0.09 / pk)
+            .rim(0.025 / pk);
+        t.lay(m.post, [x, y], 0.0, s * pk, &pole);
+        let top = y - 3.1 * pk * s;
         t.lay(
             m.arm,
             [x, top],
@@ -210,8 +223,9 @@ pub fn finish(t: &mut crate::hide::Table, m: &More, v: &View, race: &Race, now: 
     }
 }
 
-/// The winners' banner, let down over the gauze from the top: their dye, their dragon, and the flags of
-/// the room's paddlers who won it.
+/// The winners' banner, let down from the top onto the far bank's set piece as a part of it (it lies over
+/// the hills, not through them) and clear above the far boat's lane, nothing reaching down to the boats:
+/// their dye, their dragon, and the flags of the room's paddlers who won it.
 pub fn banner(
     t: &mut crate::hide::Table,
     c: &Cuts,
@@ -230,15 +244,19 @@ pub fn banner(
     }
     let u = (age / 0.9).min(1.0);
     let drop = 1.0 - (1.0 - u).powi(3);
-    let wide = v.w * if v.h > v.w { 0.7 } else { 0.3 };
+    let wide = v.w * if v.h > v.w { 0.62 } else { 0.26 };
     let k = wide / 2.4;
     let x0 = v.w * 0.5 - wide * 0.5;
-    // its top edge comes down to a fifth of the way, the winners' flags standing along it
-    let fk = (v.h * 0.1 / 1.3).min(wide / 6.0);
-    let y = -0.7 * k + drop * (v.h * 0.035 + 1.3 * fk + 0.7 * k);
-    let look = Look::new(hull_dye(winner)).cut(Cut::Coins, 0.16).rim(0.03);
+    // its lower edge comes down to just above the far boat's lane, the winners' flags standing along it
+    let fk = (v.h * 0.075 / 1.3).min(wide / 6.0);
+    let rest = v.lanes[0] - (v.room + 1.0) * v.s - 0.57 * k;
+    let y = -0.7 * k - 1.3 * fk + drop * (rest + 0.7 * k + 1.3 * fk);
+    let look = Look::new(hull_dye(winner))
+        .cut(Cut::Coins, 0.16)
+        .rim(0.03)
+        .inlay();
     t.lay(c.banner, [x0, y], 0.0, k, &look);
-    let gold = Look::new(YELLOW).cut(Cut::Scales, 0.1).rim(0.03);
+    let gold = Look::new(YELLOW).cut(Cut::Scales, 0.1).rim(0.03).inlay();
     let hk = k * 0.32;
     t.lay(c.head, [x0 + 0.05 * k, y + 0.5 * k], 0.0, hk, &gold);
     t.lay(c.tail, [x0 + 2.25 * k, y + 0.5 * k], 0.0, hk * 0.9, &gold);
@@ -246,7 +264,7 @@ pub fn banner(
     for (j, mark) in won.iter().take(n).enumerate() {
         let fx = x0 + 0.55 * k + (wide - 0.9 * k) * (j as f32 + 0.5) / n as f32;
         let swing = 0.05 * (now as f32 * 2.3 + j as f32).sin();
-        let look = Look::new(marks::dye(*mark)).rim(0.03);
+        let look = Look::new(marks::dye(*mark)).rim(0.03).inlay();
         t.lay(f.of(*mark), [fx + 0.3 * fk, y], swing, fk, &look);
     }
 }

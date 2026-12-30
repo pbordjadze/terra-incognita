@@ -90,28 +90,29 @@ pub fn lay(
     let dye = mark.map(marks::dye).unwrap_or([0.9, 0.85, 0.7]);
     // your flag and your boat
     if let Some(m) = mark {
-        let fk = h * 0.15 / 1.3;
+        let fk = h * 0.12 / 1.3;
         let sway = 0.04 * (now as f32 * 1.9).sin();
         t.lay(
             p.flags.of(m),
-            [w * 0.5 + 0.31 * fk, h * 0.2],
+            [w * 0.5 + 0.31 * fk, h * 0.17],
             sway,
             fk,
             &Look::new(dye).rim(0.02),
         );
     }
     let big = u * 0.1;
+    let [_, dy, dr] = drum_at(w, h);
     words(
         t,
         g,
         boat_name(boat),
-        [w / 2.0, h * 0.245],
+        [w / 2.0, dy - dr * REACH - big * 0.75],
         big * 0.8,
         &Look::new(hull_dye(boat)).rim(0.5),
     );
     // your paddler, close up, in his boat over the water
-    let sp = u / 2.6;
-    let hip = [w * 0.36, h * 0.905];
+    let sp = u / 3.3;
+    let hip = [w * 0.36, h * 0.925];
     let hull = Look::new(hull_dye(boat)).cut(Cut::Scales, 0.3).rim(0.04);
     t.lay(
         c.hull,
@@ -140,9 +141,19 @@ pub fn lay(
         sp,
         &water,
     );
-    drum(t, p, pad, now, [w * 0.5, h * 0.44, u * 0.3], boat, dye);
+    drum(t, p, pad, now, drum_at(w, h), boat, dye);
     say(t, p, g, pad, now, [w, h], role_ok, boat, dye);
 }
+
+/// Where the drum is (px: its middle and radius); its ring and spray reach `REACH` of its radius, and the
+/// words stand clear of that, the boat's name above and the big word below.
+pub fn drum_at(w: f32, h: f32) -> [f32; 3] {
+    let u = w.min(h * 0.55);
+    [w * 0.5, h * 0.43, u * 0.27]
+}
+
+/// How far out from the drum's middle its closing ring and spray reach, in its radius.
+const REACH: f32 = 1.5;
 
 /// The drum: a ring closing on it to each beat; what your catch did, on it.
 #[allow(clippy::too_many_arguments)] // (what the drum depends on)
@@ -163,7 +174,7 @@ fn drum(t: &mut Table, p: &Pieces, pad: &Pad, now: f64, at: [f32; 3], boat: usiz
     if pad.racing && ts.is_some() {
         // the ring closes on the drum's rim at the beat
         let u = (since_beat / iv as f32).clamp(0.0, 1.0);
-        let k = r * (1.0 + 0.45 * (1.0 - u));
+        let k = r * (1.0 + (REACH - 1.12) * (1.0 - u));
         t.lay(p.more.circle, [x, y], 0.0, k, &Look::new(BLACK).rim(0.022));
     }
     let Some((q, off, at)) = pad.last else { return };
@@ -179,16 +190,16 @@ fn drum(t: &mut Table, p: &Pieces, pad: &Pad, now: f64, at: [f32; 3], boat: usiz
         let grow = (age / 0.25).min(1.0);
         for k in 0..8 {
             let a = k as f32 * TAU / 8.0;
-            let d = r * (1.05 + 0.4 * grow);
+            let d = r * (1.05 + 0.22 * grow);
             let look = Look::new(dye).rim(0.06);
             let at = [x + d * a.sin(), y - d * a.cos()];
-            t.lay(c.coin, at, a, r * 0.3 * (1.0 - age / 1.2), &look);
+            t.lay(c.coin, at, a, r * 0.32 * (1.0 - age / 1.2), &look);
         }
     } else if let Some(m) = pad.mark {
         // early or late: your sign on the rim, before (left of) or after the top as far as you missed
         let a = (off / iv).clamp(-0.45, 0.45) as f32 * TAU;
         let d = r * 1.18;
-        let fk = r * 0.5;
+        let fk = r * 0.42;
         let look = Look::new(dye).rim(0.025);
         t.lay(
             p.flags.of(m),
@@ -214,9 +225,10 @@ fn say(
 ) {
     let (w, h) = (size[0], size[1]);
     let u = w.min(h * 0.55);
-    let big = u * 0.12;
+    let big = u * 0.105;
     let ink = ink(0.0);
-    let y = h * 0.635;
+    let [_, dy, dr] = drum_at(w, h);
+    let y = dy + dr * REACH + big * 0.7;
     if !role_ok {
         words(t, g, "JOINING", [w / 2.0, y], big, &ink);
         return;

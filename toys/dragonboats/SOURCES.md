@@ -104,8 +104,9 @@ boats, gods, demons, and monsters are well represented in the shadow performance
 accompanied by a small orchestra".
 
 How the toy follows it (`hide.rs`, `hide.wgsl`, `lamp.wgsl`): every piece is a cut hide laid on a white layer
-that the lamp's light passes through, so pieces multiply as translucent dyed hide does, never paint over each
-other; the dye is the hide's colour, the carving (scales, waves, coins, combs, cloth, lattice) is cut through to
+that the lamp's light passes through, so two separate pieces multiply where they cross, as light through two
+dyed hides does (Kronthal's "two layers for the light to penetrate", the dark spot the spoked joints are cut to
+avoid); the dye is the hide's colour, the carving (scales, waves, coins, combs, cloth, lattice) is cut through to
 the light, and a dark rim is the hide's cut edge; a piece held further from the gauze is drawn larger and
 softer, as Kronthal says; paddlers are jointed parts (torso, head in its collar, upper arm, forearm, paddle) on
 round joints; two oil lamps behind the gauze flicker. The scenery is the stage requisites Laufer lists: water,
@@ -120,6 +121,22 @@ than cut by a knife; the crowds, parasols and willows; the back flags with a sig
 paddlers wear so each player can find their own (after the pennants a stage general wears on his back), and
 their dyes, which go past the three early colours; the course strip along the foot of the screen; the
 capital letters the phone shows, cut as strips of hide.
+
+**Overlaps: kept apart by the staging, and a set piece is one hide.** The same passage is why the toy keeps
+separate pieces from crossing: a figure laid over another figure or over scenery on the gauze reads as both
+at once, darker and tangled, which is what the makers cut the spoked joints to prevent within one figure.
+Kronthal and Laufer say the scenery is separate pieces worked alongside the figures ("Several performers
+manipulated the puppets and scenery at once"), and the pages fetched say nothing more about how a troupe
+places them, so the rest is our reading, said here as such. Each boat keeps to its own strip of the screen:
+its crew, its back flags, the standard its drummer holds up and the finish post over its lane stand no
+higher than the lane allows (`View::room`), and each post is let down into the water once its standard has
+been pulled. The far bank is one long set piece (hills, temple, willows and the crowd), and the near bank
+another (its crowd and parasols on a strip of ground): within a set piece each part is dyed and carved in
+its own place on the one hide, so a willow lies over its hill rather than through it (`Look::inlay`, drawn
+over what lies under it, its carving still cut through to the lamp). The clouds are the backcloth's, behind
+the hills, and are taken off when the winners' banner comes down; the banner is let down onto the far bank's
+set piece, above the far boat's lane, nothing of it reaching the boats. The figures stay separate pieces and
+multiply where they cross, as the paddlers' arms and paddles do over their hull.
 
 The figures' maker keeps a face clear: a paddler holds the paddle out ahead of his chest, so its shaft and his
 arms pass before his face through the recovery and never across it, and the far bank's crowd stands above the far

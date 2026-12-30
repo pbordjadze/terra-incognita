@@ -66,7 +66,8 @@ impl Shapes {
     }
 }
 
-/// One piece of hide where it is held now (the vertex shader's instance).
+/// One piece of hide where it is held now (the vertex shader's instance); `dye`'s fourth is 1 for a separate
+/// piece and 0 for a set piece's part (`Look::inlay`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
 pub struct Piece {
@@ -101,6 +102,9 @@ pub struct Look {
     pub painted: bool,
     pub cell: f32,
     pub back: f32,
+    /// a part of a set piece's one hide (the far bank's hills, temple, willows and crowd are one long
+    /// piece): it lies over what was laid before it, not through it
+    pub inlay: bool,
 }
 
 impl Look {
@@ -112,6 +116,7 @@ impl Look {
             painted: false,
             cell: 0.3,
             back: 0.0,
+            inlay: false,
         }
     }
     pub const fn cut(mut self, cut: Cut, cell: f32) -> Look {
@@ -131,6 +136,10 @@ impl Look {
     }
     pub const fn back(mut self, back: f32) -> Look {
         self.back = back;
+        self
+    }
+    pub const fn inlay(mut self) -> Look {
+        self.inlay = true;
         self
     }
 }
@@ -178,7 +187,12 @@ impl Table {
             axis: [c * k, s * k],
             bbox: shape.bbox,
             poly: [shape.off, shape.n],
-            dye: [look.dye[0], look.dye[1], look.dye[2], 1.0],
+            dye: [
+                look.dye[0],
+                look.dye[1],
+                look.dye[2],
+                if look.inlay { 0.0 } else { 1.0 },
+            ],
             pat: [pat0, look.cell, blur, rim],
         });
     }
@@ -204,7 +218,7 @@ pub struct LampLight {
 
 /// The GPU's part: the pieces' pipeline, their buffers, the layer they go into and the lamp.
 pub struct Hides {
-    pipeline: Later<wgpu::RenderPipeline>,
+    pipeline: Later<[wgpu::RenderPipeline; 2]>,
     bind: wgpu::BindGroup,
     bgl: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
@@ -301,7 +315,7 @@ impl Hides {
         });
         let pipeline = {
             let (gpu, bgl) = (gpu.clone(), bgl.clone());
-            Later::new(move || pipeline(&gpu, &bgl))
+            Later::new(move || [pipeline(&gpu, &bgl, false), pipeline(&gpu, &bgl, true)])
         };
         let layer = make_layer(gpu, size);
         let lamp = Backdrop::textured(gpu, "dragonboats lamp", LAMP, &layer);
@@ -378,10 +392,21 @@ impl Hides {
                 multiview_mask: None,
             });
             if n > 0 {
-                pass.set_pipeline(self.pipeline.wait());
+                let pipes = self.pipeline.wait();
                 pass.set_bind_group(0, &self.bind, &[]);
                 pass.set_vertex_buffer(0, self.instances.slice(..));
-                pass.draw(0..6, 0..n as u32);
+                // in order, each run of separate pieces or of a set piece's parts with its own blend
+                let mut from = 0;
+                while from < n {
+                    let inlay = table.pieces[from].dye[3] < 0.5;
+                    let to = table.pieces[from..]
+                        .iter()
+                        .position(|p| (p.dye[3] < 0.5) != inlay)
+                        .map_or(n, |k| from + k);
+                    pass.set_pipeline(&pipes[inlay as usize]);
+                    pass.draw(0..6, from as u32..to as u32);
+                    from = to;
+                }
             }
         }
         let p = BackdropParams {
@@ -406,7 +431,7 @@ impl Hides {
     }
 }
 
-fn pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+fn pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout, inlay: bool) -> wgpu::RenderPipeline {
     let dev = &gpu.device;
     let shader = gpu.shader("dragonboats hides", WGSL);
     let layout = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -428,6 +453,15 @@ fn pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
             operation: wgpu::BlendOperation::Add,
         },
     };
+    // a set piece's part takes the place of the hide under it, by how much of the pixel it covers
+    let over = wgpu::BlendState {
+        color: wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::SrcAlpha,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        },
+        alpha: multiply.alpha,
+    };
     dev.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("hides"),
         layout: Some(&layout),
@@ -446,10 +480,10 @@ fn pipeline(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
         multisample: wgpu::MultisampleState::default(),
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some("fs_main"),
+            entry_point: Some(if inlay { "fs_inlay" } else { "fs_main" }),
             targets: &[Some(wgpu::ColorTargetState {
                 format: wgpu::TextureFormat::Rgba8Unorm,
-                blend: Some(multiply),
+                blend: Some(if inlay { over } else { multiply }),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
             compilation_options: Default::default(),

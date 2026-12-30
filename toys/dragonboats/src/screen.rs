@@ -39,11 +39,18 @@ pub fn lay(t: &mut Table, p: &Pieces, size: [u32; 2], n: &Now) {
     let v = view(size, n.cam);
     t.begin(v.w, v.h, v.s * 0.05);
     let c = &p.cuts;
-    scene::banks(t, c, &v, n.t, n.cheer);
     let winner = match n.race.phase {
         Phase::Done { since, winner } => Some((winner, (n.t - since) as f32)),
         _ => None,
     };
+    // the clouds are taken off as the winners' banner comes down into the sky (`course::banner`)
+    let clear = winner.map_or(0.0, |(_, s)| ((s - 0.5) / 0.9).clamp(0.0, 1.0));
+    scene::banks(t, c, &v, n.t, n.cheer, clear);
+    // the banner hangs on the far bank's set piece, so it is laid before the boats
+    if let Some((w, _)) = winner {
+        let won: Vec<u8> = n.marks.iter().filter(|m| m.2 == w).map(|m| m.1).collect();
+        course::banner(t, c, &p.flags, &v, n.race, &won, n.t);
+    }
     let seats: Vec<(u8, u8)> = n.marks.iter().map(|m| (m.0, m.1)).collect();
     course::finish(t, &p.more, &v, n.race, n.t);
     for i in 0..2 {
@@ -73,10 +80,6 @@ pub fn lay(t: &mut Table, p: &Pieces, size: [u32; 2], n: &Now) {
     }
     course::strip(t, c, &p.more, &v, n.race);
     course::crackers(t, c, &v, n.race, n.t);
-    if let Some((w, _)) = winner {
-        let won: Vec<u8> = n.marks.iter().filter(|m| m.2 == w).map(|m| m.1).collect();
-        course::banner(t, c, &p.flags, &v, n.race, &won, n.t);
-    }
     if n.drums && v.h > v.w {
         drum(t, p, &v, n.race, n.t);
     }

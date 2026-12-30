@@ -40,6 +40,9 @@ pub struct Cuts {
     pub temple: Shape,
     pub crowd: Shape,
     pub near_crowd: Shape,
+    /// the banks' ground under the crowds, one long strip each (the crowds' tiles stand in it)
+    pub far_slab: Shape,
+    pub near_slab: Shape,
     pub pole: Shape,
     pub banner: Shape,
     pub coin: Shape,
@@ -553,7 +556,7 @@ fn temple() -> Vec<[f32; 2]> {
 fn crowd(tall: f32, seed: u32, deep: f32) -> Vec<[f32; 2]> {
     let w = CROWD_TILE;
     // the tile runs a hair past its width each side, so neighbouring tiles never show a seam of light
-    let mut p = vec![[w + 0.03, -deep], [-0.03, -deep], [-0.03, tall * 0.45]];
+    let mut p = vec![[w + 0.03, -deep], [-0.03, -deep], [-0.03, tall * 0.3]];
     let mut r = seed;
     let mut next = || {
         r = r.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
@@ -617,8 +620,19 @@ fn crowd(tall: f32, seed: u32, deep: f32) -> Vec<[f32; 2]> {
         x += 0.3 + 0.08 * next();
         p.push([x, sh * 0.8]);
     }
-    p.push([w + 0.03, tall * 0.45]);
+    p.push([w + 0.03, tall * 0.3]);
     p
+}
+
+/// The ground a crowd's tiles stand in, from their shoulders down (`crowd`'s `tall` and `deep`), long
+/// enough for any screen: laid whole, so the tiles' joins and their bobbing are hidden in it.
+fn slab(tall: f32, deep: f32) -> Vec<[f32; 2]> {
+    vec![
+        [-1000.0, -deep - 0.05],
+        [1000.0, -deep - 0.05],
+        [1000.0, tall * 0.4],
+        [-1000.0, tall * 0.4],
+    ]
 }
 
 fn banner() -> Vec<[f32; 2]> {
@@ -661,7 +675,7 @@ impl Cuts {
             steerer: s.add(&steerer()),
             sweep: s.add(&capsule(2.6, 0.04)),
             flag: s.add(&flag()),
-            wave: s.add(&water(0.85)),
+            wave: s.add(&water(0.55)),
             hill: s.add(&hill()),
             willow: s.add(&willow()),
             crown: s.add(&crown()),
@@ -670,6 +684,8 @@ impl Cuts {
             temple: s.add(&temple()),
             crowd: s.add(&crowd(0.7, 3, 0.2)),
             near_crowd: near,
+            far_slab: s.add(&slab(0.7, 0.2)),
+            near_slab: s.add(&slab(0.9, 0.2)),
             pole: s.add(&capsule(2.2, 0.03)),
             banner: s.add(&banner()),
             coin: s.add(&ellipse([0.0, 0.0], [0.5, 0.5], 16, 0.0, TAU)),

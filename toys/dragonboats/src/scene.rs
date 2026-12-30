@@ -37,6 +37,9 @@ pub struct View {
     pub s: f32,
     pub cam: f32,
     pub lanes: [f32; 2],
+    /// how high above its waterline a lane's figures and flags may stand (m), so that nothing of one boat's
+    /// crosses into the other's lane or the far bank: each lane is its own strip of the screen
+    pub room: f32,
     /// the course's strip along the foot (`course::strip`), and upright alone, the drum to tap
     pub strip_y: f32,
     pub drum: [f32; 3],
@@ -47,17 +50,19 @@ impl View {
         let portrait = h > w;
         // upright, a whole boat across the glass from its steerer's oar to its dragon's jaw (about 15 m),
         // and the drum below them
+        // upright (alone on a phone) the view follows the reader's boat, so it can be cut larger
         let s = if portrait {
-            w / 16.5
+            w / 15.5
         } else {
-            (w / 21.0).min(h / 9.5)
+            (w / 21.0).min(h / 10.0)
         };
-        let far = if portrait { h * 0.3 } else { h * 0.5 };
-        let near = far + 2.55 * s;
+        let gap = 3.1;
+        let far = if portrait { h * 0.27 } else { h * 0.49 };
+        let near = far + gap * s;
         let strip_y = if portrait {
-            near + 2.6 * s
+            near + 2.0 * s
         } else {
-            (near + 2.4 * s).min(h - 0.35 * s)
+            (near + 1.75 * s).min(h - 0.3 * s)
         };
         let r = w * 0.36;
         View {
@@ -66,6 +71,7 @@ impl View {
             s,
             cam,
             lanes: [far, near],
+            room: gap - 0.7,
             strip_y,
             drum: [w * 0.5, (strip_y + 0.8 * s + r * 1.3).min(h - r * 1.15), r],
         }
@@ -140,6 +146,8 @@ pub struct Dress {
     pub mark: Option<u8>,
     /// whether he wears the back flag (the phone shows it apart, large)
     pub flag: bool,
+    /// the back flag's size, a unit of the figure's (kept low enough to stay in the lane)
+    pub flag_k: f32,
 }
 
 pub fn dress(boat: usize, mark: Option<u8>, back: f32) -> Dress {
@@ -168,6 +176,7 @@ pub fn dress(boat: usize, mark: Option<u8>, back: f32) -> Dress {
         paddle: Look::new([0.55, 0.36, 0.2]).rim(0.015).back(back),
         mark,
         flag: true,
+        flag_k: 1.5,
     }
 }
 
@@ -191,7 +200,7 @@ pub fn paddler(t: &mut Table, c: &Cuts, f: &Flags, hip: [f32; 2], s: f32, p: Pos
             f.of(m),
             at(rot([-0.1, 0.3], lean)),
             lean * 0.55,
-            s * 1.5,
+            s * d.flag_k,
             &flag,
         );
     }
@@ -286,10 +295,13 @@ pub fn boat(t: &mut Table, k: &Crew, v: &View, b: &Boat, i: usize, back: f32, re
         let p = pose(bench, now, period, drive);
         let mark = k.mark(bench);
         // the village's paddlers held a hair back from the gauze; the room's pressed flat to it, sharpest
-        let d = dress(i, mark, if mark.is_some() { back } else { back + 0.15 });
+        let mut d = dress(i, mark, if mark.is_some() { back } else { back + 0.15 });
+        // the flag's top no higher than the lane allows: hip 0.3 m up, the staff from 0.3 of the figure's
+        // unit above it, 1.3 units tall
+        d.flag_k = ((v.room - 0.3) / FIGURE - 0.3) / 1.3;
         paddler(t, c, k.f, at([bench_x(n), 0.3]), s * FIGURE, p, &d);
     }
-    drummer(t, k, b, i, at, back);
+    drummer(t, k, b, i, at, back, v.room);
     // the steerer at the stern with the long sweep oar, a flag behind him
     let sx = -HULL / 2.0 + 0.9;
     let coat = Look::new([0.2, 0.16, 0.14])
@@ -332,6 +344,7 @@ fn drummer(
     i: usize,
     at: impl Fn([f32; 2]) -> [f32; 2],
     back: f32,
+    room: f32,
 ) {
     let (c, now) = (k.c, k.now);
     let s = (at([1.0, 0.0])[0] - at([0.0, 0.0])[0]).abs();
@@ -362,20 +375,22 @@ fn drummer(
         // the finish's standard pulled down: he holds it up and waves it
         let age = (now - at_) as f32;
         let wave = 0.35 * (age * 7.0).sin() * (-age * 0.3).exp();
+        // held up as high as his lane allows, its staff's top at the lane's height
         let up = (age / 0.3).min(1.0);
-        let hand = at([dx - 0.1, 0.9 + 0.9 * up]);
+        let lift = room - 0.32 - 0.95;
+        let hand = at([dx - 0.1, 0.9 + (lift - 0.9) * up]);
         t.lay(
             c.pole,
             hand,
             PI / 2.0 + wave * 0.3,
-            s * 0.5,
+            s * 0.43,
             &Look::new(BLACK).back(back),
         );
         let look = Look::new(hull_dye(i))
             .cut(Cut::Coins, 0.2)
             .rim(0.03)
             .back(back);
-        let top = [hand[0] - wave * 0.4 * s, hand[1] - 1.05 * s];
+        let top = [hand[0] - wave * 0.4 * s, hand[1] - 0.9 * s];
         t.lay(k.standard, top, wave, s * 1.1, &look);
     } else {
         let since = (now - b.struck) as f32;
@@ -441,18 +456,21 @@ pub fn hash(x: i64) -> f32 {
 
 /// The far bank: hills held well back, the temple on its hill, willows, the crowd; the near bank's crowd
 /// below; the course's poles and the finish.
-pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
+pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32, clear: f32) {
     let s = v.s;
-    let bank = v.lanes[0] - 2.2 * s;
+    let bank = v.lanes[0] - (v.room + 0.1) * s;
     // clouds, furthest of all, drifting on their own
     let cloud = Look::new([0.62, 0.74, 0.84])
         .cut(Cut::Coins, 0.22)
         .rim(0.03)
-        .back(1.2);
+        .back(1.2)
+        .inlay();
+    // clouds, the backcloth's own (laid first, so a hill stands before a cloud), drifting on their own, and
+    // lifted away when the winners' banner comes down (`clear` 0 to 1)
     let span = v.w / s + 8.0;
     for n in 0..4 {
         let x = (n as f32 * span / 4.0 + now as f32 * 0.12 - v.cam * 0.05).rem_euclid(span) - 4.0;
-        let y = v.h * 0.1 + (0.35 + 0.9 * hash(n * 5 + 2)) * s;
+        let y = v.h * 0.06 + (0.3 + 0.8 * hash(n * 5 + 2)) * s - clear * clear * v.h * 0.4;
         t.lay(
             c.cloud,
             [x * s, y],
@@ -461,39 +479,93 @@ pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
             &cloud,
         );
     }
-    // hills, far back: soft, and they move slowly
-    // the mountains are a cut set piece, as the troupes' were: dyed hide, its strata carved through
-    let hill = Look::new(HILL).cut(Cut::Cloth, 0.32).rim(0.03).back(0.6);
+    // The far bank is one set piece, as a troupe's scenery is a piece of its own apart from the figures: one
+    // long hide of hills, the temple, willows and the crowd, each part dyed and carved in its own place, so
+    // a willow lies over its hill and the crowd over the willows' feet, never one seen through another
+    // (`Look::inlay`). Hills far back: soft, and they move slowly, their strata carved through.
+    let hill = Look::new(HILL)
+        .cut(Cut::Cloth, 0.32)
+        .rim(0.03)
+        .back(0.6)
+        .inlay();
     let k = 0.25;
     let step = 9.0;
     let left = (v.cam * k - v.w / s) / step;
     for n in (left.floor() as i64 - 1)..(left.floor() as i64 + (2.4 * v.w / s / step) as i64 + 3) {
         let x = n as f32 * step + 3.0 * hash(n);
-        let sc = s * (0.8 + 0.5 * hash(n + 77));
-        t.lay(c.hill, [v.x(x, k), bank + 0.5 * s], 0.0, sc, &hill);
+        let sc = s * (0.65 + 0.4 * hash(n + 77));
+        t.lay(c.hill, [v.x(x, k), bank + 0.1 * s], 0.0, sc, &hill);
     }
     // the temple, and willows along the bank
     let k = 0.6;
-    let temple = Look::new(RED).cut(Cut::Lattice, 0.16).rim(0.04).back(1.2);
-    let roof = Look::new(BLACK).rim(0.0).back(1.2);
+    let temple = Look::new(RED)
+        .cut(Cut::Lattice, 0.16)
+        .rim(0.04)
+        .back(1.2)
+        .inlay();
     for n in [3i64, 11, 19] {
         let x = n as f32 * 10.0;
         t.lay(c.temple, [v.x(x, k), bank], 0.0, s * 0.95, &temple);
-        let _ = &roof;
     }
-    let willow = Look::new([0.3, 0.22, 0.14]).rim(0.03).back(1.0);
-    let leaves = Look::new(GREEN).cut(Cut::Comb, 0.035).rim(0.012).back(1.0);
+    willows(t, c, v, k, bank, now);
+    // the crowd on the far bank, and on the near bank across the foot of the screen
+    // the crowds are dyed hide too, their clothes cut through, the far bank's paler and softer
+    let far = Look::new([0.42, 0.45, 0.66])
+        .cut(Cut::Cloth, 0.07)
+        .rim(0.03)
+        .back(0.5)
+        .inlay();
+    let bob = |n: i64| {
+        ((0.01 + 0.16 * cheer * cheer) * ((now as f32 * 9.0 + n as f32 * 1.7).sin()).max(0.0)) * s
+    };
+    parasols(t, c, v, 0.85, bank + 0.3 * s, s * 0.9, 0.6, &bob);
+    tiles(t, c.crowd, v, 0.85, bank + 0.08 * s, s * 0.95, &far, &bob);
+    t.lay(
+        c.far_slab,
+        [v.w * 0.5, bank + 0.08 * s],
+        0.0,
+        s * 0.95,
+        &far,
+    );
+    // the near bank: its own set piece along the foot, a low line of heads and parasols, the riverbank
+    let near = Look::new([0.66, 0.44, 0.32])
+        .cut(Cut::Cloth, 0.08)
+        .rim(0.03)
+        .inlay();
+    let ny = v.lanes[1] + 1.2 * s;
+    parasols(t, c, v, 1.15, ny - 0.25 * s, s * 0.85, 0.0, &bob);
+    tiles(t, c.near_crowd, v, 1.15, ny, s * 0.7, &near, &bob);
+    t.lay(c.near_slab, [v.w * 0.5, ny], 0.0, s * 0.7, &near);
+    // the course: a pole every 25 m (the finish is `course::finish`)
+    let pole = Look::new(BLACK).rim(0.0);
+    for m in (0..RACE_M as i64).step_by(25) {
+        let x = v.x(m as f32, 1.0);
+        t.lay(c.pole, [x, v.lanes[0] + 0.2 * s], PI / 2.0, s * 0.7, &pole);
+        t.lay(c.pole, [x, v.lanes[1] + 0.2 * s], PI / 2.0, s * 0.7, &pole);
+    }
+}
+
+/// The willows along the far bank, their strands swaying: parts of its set piece.
+fn willows(t: &mut Table, c: &Cuts, v: &View, k: f32, bank: f32, now: f64) {
+    let s = v.s;
+    let willow = Look::new([0.3, 0.22, 0.14]).rim(0.03).back(1.0).inlay();
+    let leaves = Look::new(GREEN)
+        .cut(Cut::Comb, 0.035)
+        .rim(0.012)
+        .back(1.0)
+        .inlay();
     let crown = Look::new([0.55, 0.68, 0.4])
         .cut(Cut::Dots, 0.12)
         .rim(0.02)
-        .back(1.6);
+        .back(1.0)
+        .inlay();
     let left = (v.cam * k - v.w / s) / 4.0;
     for n in (left.floor() as i64 - 1)..(left.floor() as i64 + (1.6 * v.w / s / 4.0) as i64 + 3) {
         if hash(n * 3 + 1) < 0.45 {
             continue;
         }
         let x = n as f32 * 4.0 + 2.0 * hash(n);
-        let sc = s * (0.75 + 0.3 * hash(n + 5));
+        let sc = s * (0.65 + 0.25 * hash(n + 5));
         let foot = [v.x(x, k), bank + 0.05 * s];
         t.lay(c.willow, foot, 0.0, sc, &willow);
         t.lay(c.crown, foot, 0.0, sc, &crown);
@@ -508,30 +580,6 @@ pub fn banks(t: &mut Table, c: &Cuts, v: &View, now: f64, cheer: f32) {
                 &leaves,
             );
         }
-    }
-    // the crowd on the far bank, and on the near bank across the foot of the screen
-    // the crowds are dyed hide too, their clothes cut through, the far bank's paler and softer
-    let far = Look::new([0.42, 0.45, 0.66])
-        .cut(Cut::Cloth, 0.07)
-        .rim(0.03)
-        .back(0.5);
-    let bob = |n: i64| {
-        ((0.01 + 0.16 * cheer * cheer) * ((now as f32 * 9.0 + n as f32 * 1.7).sin()).max(0.0)) * s
-    };
-    parasols(t, c, v, 0.85, bank + 0.3 * s, s * 0.9, 0.6, &bob);
-    tiles(t, c.crowd, v, 0.85, bank + 0.08 * s, s * 0.95, &far, &bob);
-    let near = Look::new([0.66, 0.44, 0.32])
-        .cut(Cut::Cloth, 0.08)
-        .rim(0.03);
-    let ny = v.lanes[1] + 1.75 * s;
-    tiles(t, c.near_crowd, v, 1.15, ny, s * 0.9, &near, &bob);
-    parasols(t, c, v, 1.15, ny - 0.3 * s, s * 1.2, 0.0, &bob);
-    // the course: a pole every 25 m (the finish is `course::finish`)
-    let pole = Look::new(BLACK).rim(0.0);
-    for m in (0..RACE_M as i64).step_by(25) {
-        let x = v.x(m as f32, 1.0);
-        t.lay(c.pole, [x, v.lanes[0] + 0.2 * s], PI / 2.0, s * 0.7, &pole);
-        t.lay(c.pole, [x, v.lanes[1] + 0.2 * s], PI / 2.0, s * 0.7, &pole);
     }
 }
 
@@ -574,7 +622,11 @@ fn parasols(
         let h = hash(n * 13 + 5);
         if h < 0.55 {
             let dye = if h < 0.3 { RED } else { YELLOW };
-            let look = Look::new(dye).cut(Cut::Lattice, 0.09).rim(0.03).back(back);
+            let look = Look::new(dye)
+                .cut(Cut::Lattice, 0.09)
+                .rim(0.03)
+                .back(back)
+                .inlay();
             let x = n as f32 * step + hash(n) * 1.2;
             t.lay(
                 c.parasol,

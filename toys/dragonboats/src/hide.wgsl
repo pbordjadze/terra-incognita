@@ -2,7 +2,8 @@
 // (or, for a carved word, a polyline) given in its own units; the fragment measures how far inside it each
 // pixel lies, so the hide's dark cut rim, its dye, its carved openings and how soft its shadow falls (the
 // further a piece is held back from the screen, the softer) all come from that one distance. Pieces are
-// multiplied into a white layer, as light through two hides is light through both.
+// multiplied into a white layer, as light through two hides is light through both. A set piece's parts are
+// one hide dyed in several places (`fs_inlay`): a part lies over the rest of its own hide, not through it.
 
 struct U { size: vec2<f32>, time: f32, ppp: f32 };
 @group(0) @binding(0) var<uniform> u: U;
@@ -145,7 +146,8 @@ fn carving(kind: i32, p0: vec2<f32>, k: f32, aa: f32) -> f32 {
   }
 }
 
-@fragment fn fs_main(v: VO) -> @location(0) vec4<f32> {
+// the light through the piece at this pixel (rgb) and how much of the pixel the piece covers (a)
+fn hide(v: VO) -> vec4<f32> {
   let kind = i32(v.pat.x);
   let aa = 0.85 / v.s;                       // a pixel, in the piece's units
   let blur = max(abs(v.pat.z) / v.s, aa);    // the shadow's softness, in the piece's units
@@ -163,7 +165,7 @@ fn carving(kind: i32, p0: vec2<f32>, k: f32, aa: f32) -> f32 {
     d = max(d, v.local.y - crest);
   }
   let cover = 1.0 - smoothstep(-blur, blur, d);
-  if (cover <= 0.001) { discard; }
+  if (cover <= 0.001) { return vec4(1.0, 1.0, 1.0, 0.0); }
   // the hide itself: a little thicker here and there, its fibres along the piece
   let n = vnoise(v.local * 9.0) * 0.6 + vnoise(v.local * vec2(40.0, 6.0)) * 0.4;
   var trans = v.dye.rgb * (0.82 + 0.3 * n);
@@ -171,7 +173,7 @@ fn carving(kind: i32, p0: vec2<f32>, k: f32, aa: f32) -> f32 {
   let rim = max(v.pat.w, 0.0);
   if (rim > 0.0) {
     let edge = 1.0 - smoothstep(rim * 0.7, rim * 0.7 + aa * 1.5, -d);
-    trans = mix(trans, vec3(0.05, 0.035, 0.02), edge * v.dye.a);
+    trans = mix(trans, vec3(0.05, 0.035, 0.02), edge);
     // the carving, kept a rim's width inside the edge
     let inside = smoothstep(rim * 1.6, rim * 2.6, -d);
     let cut = carving(abs(kind), v.local, max(abs(v.pat.y), 1e-3), aa) * inside;
@@ -182,5 +184,20 @@ fn carving(kind: i32, p0: vec2<f32>, k: f32, aa: f32) -> f32 {
       trans = mix(trans, vec3(1.0), cut);
     }
   }
-  return vec4(mix(vec3(1.0), trans, cover), 1.0);
+  return vec4(trans, cover);
+}
+
+// a separate piece: the layer is multiplied by the light through it
+@fragment fn fs_main(v: VO) -> @location(0) vec4<f32> {
+  let h = hide(v);
+  if (h.a <= 0.001) { discard; }
+  return vec4(mix(vec3(1.0), h.rgb, h.a), 1.0);
+}
+
+// a part of a set piece's one hide, dyed and carved in its own place: it takes the place of what lies
+// under it (its carving still cut through to the lamp)
+@fragment fn fs_inlay(v: VO) -> @location(0) vec4<f32> {
+  let h = hide(v);
+  if (h.a <= 0.001) { discard; }
+  return h;
 }
