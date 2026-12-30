@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -695,4 +696,18 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![Door {
+        id: "ur",
+        name: "The Royal Game of Ur",
+        place: "the Royal Cemetery, Ur",
+        line: "Shell and lapis; the score rolled out in wet clay by a seal.",
+        at: [ur::PLACE.0, ur::PLACE.1],
+        tint: [0.92, 0.72, 0.46],
+        degree: 5,
+        open: rooms::open::<ur::Ur>,
+    }]
 }
