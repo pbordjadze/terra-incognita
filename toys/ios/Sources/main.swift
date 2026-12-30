@@ -396,7 +396,8 @@ final class ToyView: UIView, UIDocumentPickerDelegate {
     func layoutTitle() {
         let c = chrome
         let left = safeAreaInsets.left + (c?.back != nil && c?.backShown == true ? 60 : 0)
-        let right = safeAreaInsets.right + (c?.together != nil || c?.world != nil ? 164 : c?.reaction != nil ? 112 : c.map { $0.mark.what != "none" } == true ? 60 : 0)
+        let marked = c.map { $0.mark.what != "none" } == true
+        let right = safeAreaInsets.right + (c?.together != nil || c?.world != nil ? 164 : c?.reaction != nil ? 112 : marked ? 60 : 0)
         let w = max(min(bounds.width - 2 * (max(left, right) + 16), 420), 0)
         let need = ((title.text ?? "") as NSString).size(withAttributes: [.font: title.font as Any]).width
         let two = need * title.minimumScaleFactor > w
