@@ -55,6 +55,11 @@ pub fn refresh(pen: &mut Pen, v: &View, t: f64, frame: i64) {
         PLAIN_BACK,
         0.0,
     );
+    let drift = t as f32 * CLOUD_DRIFT;
+    thinly(pen, PLAIN_BACK, |pen| {
+        near_shadows(pen, v, drift);
+        haze(pen, v, t);
+    });
     cover(
         pen,
         v,
@@ -92,7 +97,7 @@ fn thinly(pen: &mut Pen, k: f32, paint: impl FnOnce(&mut Pen)) {
 
 /// How thickly the ground is laid back over each part a frame (12 a second).
 const PLAIN_BACK: f32 = 0.035;
-const RIVER_BACK: f32 = 0.1;
+const RIVER_BACK: f32 = 0.07;
 const BANK_BACK: f32 = 0.006;
 
 /// How thickly the sky and the far plain are laid again, each of their turns (4 a second), and how fast the
@@ -127,6 +132,31 @@ fn shadows(pen: &mut Pen, v: &View, drift: f32) {
         let len = size * v.w as f32 * 0.6;
         let col = mix3(paint::HILLS, paint::GRASS_DRY, 0.35);
         pen.dab(p, 0.0, len, len * 0.05, col, 0.5);
+    }
+}
+
+/// The clouds' shadows going over the plain the herd stands on, nearer and wider than the far ones.
+fn near_shadows(pen: &mut Pen, v: &View, drift: f32) {
+    for (k, (cx, _, size)) in CLOUDS.iter().enumerate().take(3) {
+        let u = (cx + 0.4 + 2.5 * drift).rem_euclid(1.6) - 0.3;
+        let z = 62.0 + 16.0 * k as f64;
+        let x = v.x_at((u * v.w as f32) as f64, z);
+        let s = v.scale(z) as f32;
+        let len = size * v.w as f32 * 0.9;
+        pen.dab(v.px(x, z, H_FAR), 0.0, len, 7.0 * s, paint::SHADE, 1.0);
+    }
+}
+
+/// The dust the wind lifts off the dry plain between the herd and the hills: long low veils going over on
+/// the wind, laid thinly with the weather so they build, drift and thin.
+fn haze(pen: &mut Pen, v: &View, t: f64) {
+    for k in 0..5 {
+        let z = 55.0 + 14.0 * k as f64;
+        let x = (2.3 * k as f64 + 0.9 * t * (1.0 + 0.2 * k as f64)).rem_euclid(80.0) - 40.0;
+        let s = v.scale(z) as f32;
+        let lift = 0.6 + 0.4 * (0.3 * t + k as f64).sin();
+        let p = v.px(x, z, H_FAR + 0.8 + 0.6 * lift);
+        pen.dab(p, 0.02, 22.0 * s, 4.0 * s, paint::HAZE, 1.0);
     }
 }
 

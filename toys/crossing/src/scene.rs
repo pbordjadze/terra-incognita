@@ -137,6 +137,9 @@ pub mod paint {
     pub const HILLS: [f32; 3] = [0.52, 0.56, 0.62];
     pub const GRASS: [f32; 3] = [0.82, 0.66, 0.34];
     pub const GRASS_DRY: [f32; 3] = [0.90, 0.78, 0.50];
+    /// a cloud's shadow on the dry grass, and the dust the wind lifts off it
+    pub const SHADE: [f32; 3] = [0.62, 0.52, 0.33];
+    pub const HAZE: [f32; 3] = [0.93, 0.86, 0.70];
     pub const GRASS_GREEN: [f32; 3] = [0.55, 0.56, 0.26];
     pub const BUSH: [f32; 3] = [0.20, 0.31, 0.16];
     pub const CUT: [f32; 3] = [0.60, 0.40, 0.26];

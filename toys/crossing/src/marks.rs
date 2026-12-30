@@ -150,7 +150,7 @@ fn croc_head(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
     );
     for side in [-0.13, 0.13] {
         let e = p(at(head - 0.8 * l, side * l), 0.12);
-        pen.dab(e, 0.0, 0.15 * s, 0.07 * s + 0.8, [0.15, 0.15, 0.09], 1.0);
+        pen.dab(e, 0.0, 0.19 * s, 0.09 * s + 0.9, [0.13, 0.13, 0.08], 1.0);
         // the light on the wet top of each eye
         pen.dab(
             [e[0], e[1] - 0.04 * s],
@@ -168,6 +168,15 @@ fn croc_head(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
         0.04 * s + 0.5,
         [0.17, 0.17, 0.10],
         0.9,
+    );
+    // the nostrils' wet knob catching the light, so the snout's end reads from the bank
+    pen.dab(
+        p(at(head - 0.05 * l, 0.0), 0.1),
+        0.0,
+        0.07 * s,
+        0.025 * s + 0.4,
+        CROC_PALE,
+        0.85,
     );
 }
 
@@ -202,6 +211,7 @@ fn croc_water(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
                 0.7,
             );
         }
+        croc_vee(pen, v, c, s, l, head);
         return;
     }
     let reach = 2.2 * l;
@@ -216,12 +226,35 @@ fn croc_water(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
         0.35,
         0.7,
     );
-    if c.vx.abs() > 0.08 {
-        for side in [-1.0, 1.0] {
-            let a0 = p(at(head, 0.0), 0.0);
-            let a2 = p(at(head - 1.4 * l, side * 0.6), 0.0);
-            let a1 = [(a0[0] + a2[0]) * 0.5, (a0[1] + a2[1]) * 0.5];
-            pen.curve([a0, a1, a2], 0.025 * s + 0.5, FOAM, 0.35, 0.7);
+    croc_vee(pen, v, c, s, l, head);
+}
+
+/// The slow vee the river opens behind its head: always a little, for the current goes past it, and long
+/// when it swims, so a crocodile reads as something moving in the water and not a log.
+fn croc_vee(pen: &mut Pen, v: &View, c: &Croc, s: f32, l: f64, head: f64) {
+    let at = |f: f64, side: f64| along(c, f, side);
+    let p = |q: [f64; 2], y: f64| v.px(q[0], q[1], y);
+    let go = (c.vx.abs() / 0.5).min(1.0);
+    let reach = (1.6 + 2.6 * go) * l;
+    for side in [-1.0, 1.0] {
+        for (k, w) in [(0.0, 1.0), (1.0, 0.6)] {
+            let back = reach * (1.0 + 0.5 * k);
+            let a0 = p(at(head - 0.1 * l - 0.6 * k * l, side * 0.12 * l), 0.0);
+            let a1 = p(
+                at(head - 0.5 * back, side * (0.25 + 0.35 * back / l) * l * 0.5),
+                0.0,
+            );
+            let a2 = p(
+                at(head - back, side * (0.3 + 0.45 * back / l) * l * 0.5),
+                0.0,
+            );
+            pen.curve(
+                [a0, a1, a2],
+                0.02 * s + 0.5,
+                FOAM,
+                ((0.2 + 0.25 * go) * w) as f32,
+                0.7,
+            );
         }
     }
 }
@@ -347,10 +380,10 @@ pub fn trace(pen: &mut Pen, v: &View, a: &Beast) {
         return;
     }
     let (col, alpha, y, len) = match a.state {
-        State::Plain => (MUD, 0.22, a.y, 0.45),
-        State::Down => (WET, 0.35, a.y + 0.2, 0.7),
-        State::Climb | State::Away => (WET, 0.3, a.y, 0.5),
-        State::Swim => (FOAM, 0.18, 0.0, 1.1),
+        State::Plain => (MUD, 0.3, a.y, 0.45),
+        State::Down => (WET, 0.42, a.y + 0.2, 0.7),
+        State::Climb | State::Away => (WET, 0.4, a.y, 0.5),
+        State::Swim => (FOAM, 0.24, 0.0, 1.1),
         _ => return,
     };
     let back = [a.x - a.face.cos() * 0.6, a.z - a.face.sin() * 0.6];

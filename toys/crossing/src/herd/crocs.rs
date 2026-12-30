@@ -31,7 +31,9 @@ impl Herd {
             if let Some(p) = prey {
                 let a = self.b[p];
                 let d = (a.x - c.x).hypot(a.z - c.z);
-                if d < 7.0 {
+                // one that sees a swimmer of the herd's own (never a person's) comes for it from well off,
+                // slowly, its wake opening behind it
+                if d < 11.0 {
                     tx = a.x;
                     tz = a.z;
                     keen = 0.4;
