@@ -99,12 +99,15 @@ his raised fins are the figure's moving part. The tide is a long cut piece slid 
 pohon beringin stands at the middle before each round and is drawn back toward the lamp a beat at a time,
 as the count goes, until it is gone. While a fish is up, a plain piece of him stays pressed to the cloth
 where he left the mud, sharp and smaller the higher he goes, and the lifted figure is carried out over
-the wall toward the middle as high as he leaps: near and far side by side, so the gap is his height. The
-lower one in a stand-off is shoved back and knocked askew. The score is cut leaves on each player's own
+the wall toward the middle as high as he leaps: near and far side by side, so the gap is his height. At the
+instant a stand-off is decided the higher is pressed sharp and stands whole on top, a margin of light round
+him, while the lower is knocked well back off the wall and askew. Each rod's shadow runs a short way back
+from its fish and fades before the dalang's hand. The score is cut leaves on each player's own
 patch behind his burrow, an outline still to win, a whole punched leaf won, which comes in from the lamp,
-big and soft, and presses flat; the match's winner is held up to the lamp in his half before the beringin
-closes the play. Before a round, a ring of cut dashes tightens and springs open under each fish no one
-holds yet. We see
+big and soft, and presses flat; the match won, the wall is swept back over the loser's burrow and the winner is brought to the middle
+big, pressed sharp, and danced on his rod with his leaves round his head before the beringin closes the
+play. Before a round, and again after a long pause, a ring of cut dashes tightens and springs open under each
+fish no one holds. We see
 the shadow side, as the audience does, so the figures' painted colours do not show. Invented: the
 mudskipper figures themselves (the Wayang Siam's repertoire is the Ramayana and local tales; the dalang
 cut no mudskippers that we know of), a double-ended beringin so it stands the right way for both players
@@ -128,7 +131,7 @@ vibrato), never stopping; the gedumbak's three strokes, the geduk's stick beats,
 partials, the two canang each with its kesi damped or open, and the pemetik, in a sixteen-stroke gong cycle.
 The fish play it: a coil is the seat's own drum rolling faster as it tightens (seat 0 the gedumbak's ting,
 seat 1 the geduk); a leap is that drum's stroke with the serunai leaping up as high as the fish; a stand-off
-is the pemetik's crack, as in a battle; the gape at a leap's top is a low pulse under 100 Hz, after the
+is the pemetik's crack, as in a battle, and a gong anak for the higher; the gape at a leap's top is a low pulse under 100 Hz, after the
 PLOS study; a landing a slap of mud; the count-in the canang ibu, the start a gong anak and the pemetik, a
 round's end a gong ibu, the match's end the serunai falling to its tonic. The tide quickens the tempo, as the
 dalang's pemetik would cue it, and brings the water's lap; under it all, the pressure lamp's hiss.

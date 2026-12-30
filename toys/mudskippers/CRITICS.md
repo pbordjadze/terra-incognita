@@ -68,4 +68,19 @@ still fish, not the toy's side); a seat no one has played is a weaker side, beat
 the tide, the next ground gained wins, and at the last the one who displayed more. `tests/bots.rs` holds
 it to that over 40 seeds a pairing.
 
-This is the last critic round: what Paul sees next.
+## Round 3 (a fresh critic): no, but very close
+
+The stand-off that decides a round still read as a clump (four shapes in one pile on the wall, the rods
+crossing); the two rods slashed the screen corner to corner like scratches; the match's end was small (the
+winner sitting between crossed rods before the tree closed the play); the hold-here ring came only before
+the first round; two rules lines lost a cold reader.
+
+What changed: at the instant of the stand-off the higher is pressed sharp and drawn whole on top with a
+margin of light round him, the lower knocked at once well back off the wall and askew, his piece on the mud
+faint, and a gong sounds for the winner (the rules are unchanged). Each rod's shadow runs a short way straight
+back from its fish and fades out, never into the other half. The match won, the wall is swept back over the
+loser's burrow and the winner is brought to the middle of the cloth more than twice his size, danced on his
+rod, his three leaves round his head, for four seconds before the tree closes the play. After seven seconds
+with no finger down, the rings come back under each fish no finger is on. The rules say plainly that the
+higher keeps the ground, that letting go after the other is up leaps lower, and that when the tide comes in,
+whoever holds more of the flat wins the round.
