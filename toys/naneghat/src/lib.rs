@@ -371,33 +371,7 @@ impl Toy for Naneghat {
     }
 
     fn museum(&self) -> Vec<toy_kit::info::Exhibit> {
-        use toy_kit::info::Exhibit;
-        vec![
-            Exhibit::look(
-                "Hedgehog in the Fog",
-                "Yuri Norstein, Soyuzmultfilm, Moscow, 1975",
-                "Cutouts on sheets of glass under the camera. The fog is tracing paper, lifted toward the lens until the hedgehog fades.",
-            )
-            .see("Watch it on Soyuzmultfilm's own channel", "https://www.youtube.com/watch?v=HPTkvoQZYlg"),
-            Exhibit::sound(
-                "The ANS synthesizer",
-                "Evgeny Murzin, Moscow, 1937 to 1957",
-                "Sine waves printed on glass discs, played through a score scratched in black mastic. 720 pitches, 72 to the octave.",
-            )
-            .see("Read about it on Wikipedia", "https://en.wikipedia.org/wiki/ANS_synthesizer"),
-            Exhibit::real(
-                "The reverse waterfall",
-                "Naneghat and the Western Ghats, in the monsoon",
-                "Wind of about 75 km/h, blowing up the cliff, throws the falling water back up as spray.",
-            )
-            .see("Read about it on Wikipedia", "https://en.wikipedia.org/wiki/Reverse_waterfall"),
-            Exhibit::place(
-                "Naneghat, Maharashtra",
-                "In the monsoon, best mid-July to late August",
-                "Walk up the pass to the plateau by its ancient stone-laid trail, 120 km north of Pune and 165 km east of Mumbai.",
-            )
-            .see("Read about the pass on Wikipedia", "https://en.wikipedia.org/wiki/Naneghat"),
-        ]
+        crate::museum()
     }
 
     fn rules(&self) -> Option<Rules> {
@@ -433,3 +407,34 @@ impl Naneghat {
 }
 
 toy_kit::ios_shell!(Naneghat);
+
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    use toy_kit::info::Exhibit;
+    vec![
+        Exhibit::look(
+            "Hedgehog in the Fog",
+            "Yuri Norstein, Soyuzmultfilm, Moscow, 1975",
+            "Cutouts on sheets of glass under the camera. The fog is tracing paper, lifted toward the lens until the hedgehog fades.",
+        ).at(37.62, 55.75)
+        .see("Watch it on Soyuzmultfilm's own channel", "https://www.youtube.com/watch?v=HPTkvoQZYlg"),
+        Exhibit::sound(
+            "The ANS synthesizer",
+            "Evgeny Murzin, Moscow, 1937 to 1957",
+            "Sine waves printed on glass discs, played through a score scratched in black mastic. 720 pitches, 72 to the octave.",
+        ).at(37.62, 55.75)
+        .see("Read about it on Wikipedia", "https://en.wikipedia.org/wiki/ANS_synthesizer"),
+        Exhibit::real(
+            "The reverse waterfall",
+            "Naneghat and the Western Ghats, in the monsoon",
+            "Wind of about 75 km/h, blowing up the cliff, throws the falling water back up as spray.",
+        ).here()
+        .see("Read about it on Wikipedia", "https://en.wikipedia.org/wiki/Reverse_waterfall"),
+        Exhibit::place(
+            "Naneghat, Maharashtra",
+            "In the monsoon, best mid-July to late August",
+            "Walk up the pass to the plateau by its ancient stone-laid trail, 120 km north of Pune and 165 km east of Mumbai.",
+        )
+        .see("Read about the pass on Wikipedia", "https://en.wikipedia.org/wiki/Naneghat"),
+    ]
+}

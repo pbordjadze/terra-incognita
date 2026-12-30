@@ -27,7 +27,7 @@ use crate::paint::Painter;
 use crate::{Gpu, Phase, PointerEvent};
 
 pub use crate::first::First;
-pub use crate::museum::{Exhibit, Kind, Link, Style};
+pub use crate::museum::{Exhibit, Kind, Link, Origin, Style};
 
 /// One finger of the gesture: down at `path[0]` at `start` seconds, along the path (points from the
 /// top left, eased) for `seconds`, then up. A tap is one point and a short time.
