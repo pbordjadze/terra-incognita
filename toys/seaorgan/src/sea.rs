@@ -6,8 +6,8 @@
 //!
 //! Units: `x` along the front, 0..7, one a section (ten metres); `d` out to sea, 0 at the steps and 1 at
 //! the bottom of the picture; the water's level against the steps in drawn levels (one about 35 cm).
-//! What is invented: the swells' sizes and how often they come, the tubes' thresholds and the push of a
-//! finger reaching the tubes at once.
+//! What is invented: the swells' sizes and how often they come, the ground swell's period and places,
+//! the tubes' thresholds and the push of a finger reaching the tubes at once.
 
 use crate::organ::{PER, PIPES, SECTIONS};
 use std::f64::consts::TAU;
@@ -76,6 +76,21 @@ impl Swell {
             .max(self.d(self.xc, t) + self.bow() * 2.25);
         far < -6.0 * self.v
     }
+}
+
+/// The ground swell: the long, low swell that hardly stops on this coast, rising against each third of
+/// the front in turn (a third of its period apart, so one third is always rising), each place wandering
+/// slowly along its third, so the organ breathes on through a calm between the swells.
+fn ground(x: f64, t: f64) -> f64 {
+    let a = TAU * t / 37.0;
+    let mut g = 0.0;
+    for k in 0..3 {
+        let c = 7.0 / 6.0 * (2 * k + 1) as f64
+            + 0.8 * (a * (1.0 + 0.3 * k as f64) + 2.0 * k as f64).sin();
+        let rise = (TAU * t / 4.8 + TAU * k as f64 / 3.0).sin();
+        g += 0.5 * rise * (-((x - c) / 0.9).powi(2)).exp();
+    }
+    g
 }
 
 /// The rise and fall of the water at the steps as a crest arrives at `tau` = 0 (s).
@@ -370,7 +385,7 @@ impl Sea {
     /// The water at the steps at `x`: the sea's, and the fingers'.
     fn water(&self, x: f64) -> (f64, f64) {
         let t = self.t;
-        let mut sea: f64 = self.swells.iter().map(|s| s.lift(x, t)).sum();
+        let mut sea: f64 = self.swells.iter().map(|s| s.lift(x, t)).sum::<f64>() + ground(x, t);
         // and the chop: small waves slapping at each flight all the while, out of step with each other
         let s = x.floor().clamp(0.0, 6.0);
         sea += 0.11 * (TAU * 0.52 * t + 1.7 * s + 0.4 * x).sin()
@@ -419,6 +434,14 @@ impl Sea {
             } else {
                 0.0
             };
+            // the ground swell moves the water deep in the tubes, under the short swells' rise and
+            // draw: where it is rising, the pipe breathes at least that much, so a calm is never silent
+            let x = pipe_x(p);
+            let g = (ground(x, t) - ground(x, t - dt)) / dt - 0.1;
+            if g > 0.0 {
+                let floor = 0.6 * (1.0 - (-g / 0.35).exp()) * calm * (1.0 - 0.5 * playing);
+                self.wind[p] = self.wind[p].max(floor);
+            }
         }
         for s in 0..SECTIONS {
             let q: f64 = (0..PER).map(|j| self.flow[s * PER + j]).sum::<f64>() / PER as f64;

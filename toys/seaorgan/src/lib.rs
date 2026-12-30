@@ -391,8 +391,8 @@ impl Toy for SeaOrgan {
         Some(info::Rules::lines(&[
             "Under these marble steps in Zadar lie 35 organ pipes. Each swell that reaches them pushes the air in their tubes up through them.",
             "The seven flights have five pipes each, tuned to a chord: G major, then C major with an added A, by turns. What can a wave play wrong? Nothing.",
-            "The rules are above.",
             "Touch the water: the swell you raise runs in and plays the flight it reaches. Drag along the steps. Nearer the steps, harder.",
+            "The rules are above.",
         ]))
     }
 
