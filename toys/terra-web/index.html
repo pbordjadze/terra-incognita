@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Terraforma</title>
+<title>Terra Forma</title>
 <meta name="description" content="A simulation.">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
@@ -177,7 +177,7 @@ function arrive(groups) {
 
 async function main() {
   // WebGPU, or WebGL2 where the browser has none (asked of a spare canvas: Terra's takes one context only)
-  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terraforma needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
+  if (!navigator.gpu && !document.createElement('canvas').getContext('webgl2')) { say('Terra Forma needs WebGPU or WebGL2: a current Safari, Chrome, Edge, Firefox or Opera.'); return; }
   await init();
   const [names, files, groups, coming] = await load();
   const [w, h, dpr] = size();
@@ -404,7 +404,7 @@ function deviceLost() {
   // (no storage to remember the last loss by: it says so at once, rather than chance reloading for ever)
   let last = Date.now();
   try { last = Number(sessionStorage.getItem('terra-lost')) || 0; sessionStorage.setItem('terra-lost', String(Date.now())); } catch (_) { /* no storage */ }
-  if (Date.now() - last < 60000) { stopped = true; say('The GPU stopped drawing for Terraforma here. Reloading the page may bring it back.'); return; }
+  if (Date.now() - last < 60000) { stopped = true; say('The GPU stopped drawing for Terra Forma here. Reloading the page may bring it back.'); return; }
   if (!stopped) { try { const s = shell.save(); if (s) localStorage.setItem(KEY, s); } catch (_) { /* the library stopped mid-save */ } }
   stopped = true;
   location.reload();
@@ -423,7 +423,7 @@ function startSound() {
     // (a library that stopped, as on a lost GPU's panic, throws on every call: silence, once, not an error
     // twenty times a second)
     if (stopped) { node.disconnect(); return; }
-    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terraforma stopped here. ' + (err && err.message ? err.message : err)); return; }
+    try { shell.audio(buf, audio.sampleRate); } catch (err) { stopped = true; console.error(err); node.disconnect(); say('Terra Forma stopped here. ' + (err && err.message ? err.message : err)); return; }
     const l = out.getChannelData(0), r = out.getChannelData(1);
     for (let i = 0; i < n; i++) { l[i] = buf[2 * i]; r[i] = buf[2 * i + 1]; }
   };
@@ -439,7 +439,7 @@ function tick(at) {
   if (stopped) return;
   if (chrome && chrome.calm && at - lastDrawn < 1000 / 60 - 2) { requestAnimationFrame(tick); return; }
   lastDrawn = at;
-  try { frame(); } catch (e) { stopped = true; console.error(e); say('Terraforma stopped here. ' + (e && e.message ? e.message : e)); return; }
+  try { frame(); } catch (e) { stopped = true; console.error(e); say('Terra Forma stopped here. ' + (e && e.message ? e.message : e)); return; }
   requestAnimationFrame(tick);
 }
 const now = () => performance.now() / 1000;
@@ -755,7 +755,7 @@ function marks() {
   });
 }
 
-main().catch(e => { console.error(e); say('Terraforma could not start here. ' + (e && e.message ? e.message : e)); });
+main().catch(e => { console.error(e); say('Terra Forma could not start here. ' + (e && e.message ? e.message : e)); });
 </script>
 </body>
 </html>
