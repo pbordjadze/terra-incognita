@@ -525,7 +525,11 @@ impl Troop {
     }
 
     pub fn step(&mut self, dt: f32) {
-        let dt = dt.clamp(0.0, 0.1);
+        let dt = if dt.is_finite() {
+            dt.clamp(0.0, 0.1)
+        } else {
+            0.0
+        };
         self.clock += dt;
         self.since_danger += dt;
         let mut settled = true;
