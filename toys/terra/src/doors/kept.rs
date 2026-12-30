@@ -44,6 +44,7 @@ impl Life {
             path.push(left.remove(k));
         }
         self.kept = path;
+        self.pick_dozen();
     }
 
     /// The line, into the painter (pixels: `k` a point); `fade` dims it with the lights.

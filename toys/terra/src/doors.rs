@@ -11,6 +11,7 @@ use toy_kit::{Assets, Ctx, Globe, LonLat};
 use crate::rooms::Room;
 
 mod crowd;
+mod dozen;
 mod fan;
 mod fresh;
 pub use fan::FAN_AT;
@@ -89,6 +90,8 @@ pub struct Life {
     words: Vec<[[&'static str; 3]; 4]>,
     /// Who each toy is for (`play.rs`): its light shows it.
     pub company: Vec<play::Company>,
+    /// The day's bright dozen (a study only: `dozen.rs`).
+    dozen: Option<Vec<bool>>,
     /// A spin stopped (`find.rs`): where the fingers stopped it, the light it picked, and when: a thread of
     /// that light's colour runs from each finger to it, and fades.
     pub thread: Option<(Vec<LonLat>, usize, f64)>,
@@ -135,6 +138,7 @@ impl Life {
         let (wings, words) = in_every_wing(&doors);
         Life {
             company: doors.iter().map(|d| play::company(d.id)).collect(),
+            dozen: None,
             thread: None,
             kept: Vec::new(),
             ringed: vec![false; n],
@@ -245,7 +249,9 @@ impl Life {
                 (i, p, f)
             })
             .filter(|&(i, _, f)| {
-                f > 0.3 && !self.fan.as_ref().is_some_and(|w| w.doors.contains(&i))
+                f > 0.3
+                    && !self.fan.as_ref().is_some_and(|w| w.doors.contains(&i))
+                    && !self.faint(globe, i)
             })
             .collect();
         let dist = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
@@ -355,6 +361,7 @@ impl Life {
                 );
             }
         }
+        self.paint_faint(p, globe, k, fade);
         self.paint_kept(p, globe, k, fade);
         self.paint_fan(p, globe, k, fade);
         self.paint_thread(p, globe, t, k, fade);

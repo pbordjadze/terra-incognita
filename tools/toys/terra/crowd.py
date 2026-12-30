@@ -9,6 +9,7 @@ Terra's check (TERRA_CROWD, read only there: toys/terra/src/doors/crowd.rs); the
     python3 tools/toys/assets.py terra --link
     (cd toys && cargo build --release -p terra --bin terra-check)
     python3 tools/toys/terra/crowd.py /tmp/crowd
+    TERRA_DOZEN=1 python3 tools/toys/terra/crowd.py /tmp/dozen   (the day's bright dozen: doors/dozen.rs)
 """
 
 import json
