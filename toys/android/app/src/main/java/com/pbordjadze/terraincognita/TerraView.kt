@@ -68,6 +68,8 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         size = width to height
+        // (a new surface asks the screen's own rate until told: tell it again)
+        chrome?.let { pace(it.calm) }
         when {
             handle == 0L -> {
                 start(holder, width, height)
@@ -157,12 +159,21 @@ class TerraView(context: Context, private val onChrome: (Chrome) -> Unit) :
         TerraNative.chrome(handle)?.let { json ->
             runCatching { Chrome.parse(json) }.onSuccess { c ->
                 if (c.senses != chrome?.senses) sense(c.senses)
+                if (c.calm != chrome?.calm) pace(c.calm)
                 chrome = c
                 onChrome(c)
             }.onFailure { android.util.Log.w("terra", "chrome: $it") }
         }
         TerraNative.events(handle)?.let(::events)
         Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    /** At most 60 frames a second while the toy is calm (toy-kit's `Toy::calm`: the bare Earth's slow turn reads
+     *  the same at 60 on a 90 or 120 Hz screen, at a fraction of the GPU's work); else the screen's own rate. */
+    private fun pace(calm: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val s = holder.surface
+        if (s.isValid) s.setFrameRate(if (calm) 60f else 0f, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
     }
 
     /** What the reader did in the frame's controls (Say's JSON). */

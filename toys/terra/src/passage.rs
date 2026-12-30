@@ -29,30 +29,32 @@ impl crate::Terra {
                 self.leave(ctx, t);
                 3
             }
-            10 | 11 => self.link_step(ctx, i, t, t - t0, step),
+            10 | 11 => self.link_step(ctx, i, step, t - t0, t),
             _ => step,
         };
         self.auto = Some((i, t0, next));
     }
 
-    /// A web link's steps (10 and 11): the card at 1 s, in at 1.6 s, staying. Returns the next step.
-    fn link_step(&mut self, ctx: &mut Ctx, i: usize, t: f64, dt: f64, step: u8) -> u8 {
+    /// A web link's steps (10 and 11) at `since` seconds in: the card at 1 s, in at 1.6 s once it has risen.
+    fn link_step(&mut self, ctx: &mut Ctx, i: usize, step: u8, since: f64, t: f64) -> u8 {
         let atlas = matches!(self.state, State::Atlas);
         match step {
-            10 if dt > 1.0 => {
+            10 if since > 1.0 => {
                 // (a friend's gift is opened even over another card, the card changing in place, and waits for
                 // the toy it left to close)
                 let gift = self.gift_for(i);
                 if atlas && (self.card.is_none() || gift) {
                     self.raise_card(ctx, i, t);
                     11
-                } else if gift && matches!(self.state, State::Closing { .. }) && dt < 10.0 {
+                } else if gift && matches!(self.state, State::Closing { .. }) && since < 10.0 {
                     10
                 } else {
                     3
                 }
             }
-            11 if dt > 1.6 => {
+            // (its card held back, on the web its data still coming: it opens once the card has risen)
+            11 if since > 1.6 && self.card.is_none() && self.raised.1 == Some(i) => 11,
+            11 if since > 1.6 => {
                 if atlas && self.door == i {
                     self.open_card(t);
                 }

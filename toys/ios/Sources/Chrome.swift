@@ -68,6 +68,8 @@ struct Chrome: Decodable, Equatable {
     let backShown: Bool
     let music: Bool
     let senses: Senses
+    /// Nothing on screen moves fast (the bare Earth left alone): at most 60 frames a second, for the battery.
+    let calm: Bool
     /// The reader's reaction to the open toy ("love", "meh" or none, and laggy), while it takes one.
     struct Reaction: Decodable, Equatable { let feel: String?; let laggy: Bool }
     let reaction: Reaction?

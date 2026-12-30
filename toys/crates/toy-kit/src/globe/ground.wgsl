@@ -82,6 +82,9 @@ const N_AIR = vec3f(196.0, 120.0, 72.0) / 255.0;      // the wide glow over a li
     let fwD = fwidth(d);
     let landa = smoothstep(-0.5, 0.5, d / max(fwD, 1e-5));
     let k = clamp(zoom, 1.0, 8.0);
+    if (rr >= 1.0) { return vec4f(page, 1.0); }
+    // (what follows reads no derivative, so the pictures it samples wait for a pixel on the Earth: the page round
+    // it, most of the screen at the whole Earth's zoom, skips ten texture reads a pixel)
     var landCol = mix(textureSampleGrad(landA, linearS, G.uv, gr.dx, gr.dy).rgb,
                       textureSampleGrad(landB, linearS, G.uv, gr.dx, gr.dy).rgb, U.time.w);
     // magnified past its own pixels (a clip close in, R16), the month's picture would show as blocks,
@@ -105,7 +108,6 @@ const N_AIR = vec3f(196.0, 120.0, 72.0) / 255.0;      // the wide glow over a li
     let lod0 = log2(max(max(length(gr.dx * ldims), length(gr.dy * ldims)), 1e-4));
     let halo = textureSampleLevel(lightsTex, linearS, G.uv, max(lod0 + 2.5, 0.0)).r;
     let wide = textureSampleLevel(lightsTex, linearS, G.uv, max(lod0 + 4.5, 0.0)).r;
-    if (rr >= 1.0) { return vec4f(page, 1.0); }
 
     // the land: the month's picture, shaded from the north-west
     let gland = landCol * (1.0 + 0.20 * hill);

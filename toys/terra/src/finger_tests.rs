@@ -275,3 +275,150 @@ fn a_friends_link_opens_its_toy_and_hands_the_gift_over_from_anywhere() {
     };
     assert!(!terra.received(&mut ctx, gift(&none.link().unwrap())));
 }
+
+/// The bare Earth left alone is calm (the frames draw it at 60 frames where the screen could do 120); a finger
+/// on it, the coast after it and a card up are not, and it is calm again once they are over.
+#[test]
+fn the_earth_left_alone_is_calm_and_a_touch_is_not() {
+    let (mut terra, mut ctx) = terra();
+    terra.introduced = true;
+    let mut t = frames(&mut terra, &mut ctx, 1.0, CALM_AFTER + 0.5);
+    assert!(terra.calm(), "the bare Earth, left alone, isn't calm");
+    let [w, h] = ctx.points();
+    finger(&mut terra, &mut ctx, 1, Phase::Down, [w * 0.3, h * 0.5], t);
+    assert!(!terra.calm(), "a finger on the Earth is calm");
+    finger(
+        &mut terra,
+        &mut ctx,
+        1,
+        Phase::Move,
+        [w * 0.6, h * 0.5],
+        t + 0.05,
+    );
+    finger(
+        &mut terra,
+        &mut ctx,
+        1,
+        Phase::Up,
+        [w * 0.7, h * 0.5],
+        t + 0.08,
+    );
+    t = frames(&mut terra, &mut ctx, t + 0.08, 0.2);
+    assert!(!terra.calm(), "the Earth just flung is calm");
+    t = frames(&mut terra, &mut ctx, t, CALM_AFTER + 3.0);
+    assert!(terra.calm(), "the Earth isn't calm again after a fling");
+    let p = (0..terra.life.doors.len())
+        .map(|i| terra.life.spot(&terra.globe, i))
+        .find(|(p, f)| {
+            *f > 0.5 && matches!(terra.life.hit(&terra.globe, *p), Some(doors::Hit::Door(_)))
+        })
+        .map(|(p, _)| p)
+        .expect("a light in view");
+    finger(&mut terra, &mut ctx, 2, Phase::Down, p, t);
+    finger(&mut terra, &mut ctx, 2, Phase::Up, p, t + 0.1);
+    frames(&mut terra, &mut ctx, t + 0.1, CALM_AFTER + 1.0);
+    assert!(terra.card.is_some(), "the tap raised no card");
+    assert!(!terra.calm(), "the Earth with a card up is calm");
+}
+
+/// Terra started as the web starts it: without the other months of land and Lanterns' and Skyglow's own data
+/// (`toy_kit::Arriving`); the data, and what is still coming.
+fn started_waiting() -> (Terra, Ctx, toy_kit::Arriving, Vec<String>) {
+    let dir = toy_kit::check::assets_dir("terra");
+    let first = first_land();
+    let toys = [
+        "skyglow.json",
+        "skyglow-land.png",
+        "skyglow-sky.png",
+        "lanterns.png",
+        "scenery.png",
+        "washi.png",
+    ];
+    let later =
+        |n: &str| (n.starts_with("land-") && !first.iter().any(|f| f == n)) || toys.contains(&n);
+    let mut have = std::collections::HashMap::new();
+    let mut coming = Vec::new();
+    for e in std::fs::read_dir(&dir).expect("Terra's data") {
+        let n = e.expect("a file").file_name().to_string_lossy().to_string();
+        if later(&n) {
+            coming.push(n);
+        } else {
+            have.insert(n.clone(), std::fs::read(dir.join(&n)).expect("a file"));
+        }
+    }
+    let data = toy_kit::Arriving::new(have, coming.clone());
+    let gpu = toy_kit::check::gpu().expect("a GPU");
+    let mut ctx = Ctx::new(gpu, Box::new(data.clone()), 390 * 2, 844 * 2, 2.0);
+    let mut terra = Terra::new(&mut ctx).expect("Terra starts without the data still coming");
+    while !terra.warm(&mut ctx) {}
+    terra.introduced = true;
+    (terra, ctx, data, coming)
+}
+
+fn arrive(data: &toy_kit::Arriving, coming: Vec<String>) {
+    let dir = toy_kit::check::assets_dir("terra");
+    for n in coming {
+        let b = std::fs::read(dir.join(&n)).expect("a file");
+        data.add(n, b);
+    }
+}
+
+/// On the web a light whose toy's data is still on its way raises its card once that data has come, not never
+/// (or as a toy that can't run); Lanterns, which reads its plates as it warms, opens with them.
+#[test]
+fn a_toy_whose_data_is_still_coming_opens_once_it_has_come() {
+    for id in ["skyglow", "lanterns"] {
+        let (mut terra, mut ctx, data, coming) = started_waiting();
+        let i = rooms::life_index(id).expect("the light");
+        let mut t = frames(&mut terra, &mut ctx, 1.0, 1.0);
+        terra.raise_card(&mut ctx, i, t);
+        t = frames(&mut terra, &mut ctx, t, 1.0);
+        assert!(
+            terra.card.is_none(),
+            "{id}: a card rose for a toy whose data hasn't come"
+        );
+        arrive(&data, coming);
+        frames(&mut terra, &mut ctx, t, 1.0);
+        assert!(
+            terra.card.is_some() && terra.door == i,
+            "{id}'s card never rose once its data came"
+        );
+    }
+}
+
+/// A link to a toy (the page's `#<toy id>`) whose data comes late still opens the toy, not just its card.
+#[test]
+fn a_link_to_a_toy_whose_data_is_late_opens_it() {
+    let (mut terra, mut ctx, data, coming) = started_waiting();
+    assert!(terra.open_toy("skyglow"));
+    let t = frames(&mut terra, &mut ctx, 1.0, 4.0);
+    assert!(
+        terra.card.is_none(),
+        "a card rose for a toy whose data hasn't come"
+    );
+    arrive(&data, coming);
+    frames(&mut terra, &mut ctx, t, 4.0);
+    assert!(
+        matches!(terra.state, State::Inside),
+        "the link's toy never opened once its data came"
+    );
+}
+
+#[test]
+fn under_reduce_motion_the_card_never_slides() {
+    let (up, away) = (
+        Up {
+            t0: 1.0,
+            gone: None,
+        },
+        Up {
+            t0: 1.0,
+            gone: Some(2.0),
+        },
+    );
+    let mid = |t0: f64| t0 + card::RISE / 2.0;
+    assert!((0.1..0.9).contains(&rise(Some(up), mid(1.0), false)));
+    assert!((0.1..0.9).contains(&rise(Some(away), mid(2.0), false)));
+    assert_eq!(rise(Some(up), 1.0, true), 1.0);
+    assert_eq!(rise(Some(away), 2.0, true), 0.0);
+}
