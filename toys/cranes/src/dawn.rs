@@ -7,7 +7,7 @@
 //! wave of its own (a person's, swiped up). The keeper's roost times the waves for everyone (`Roost::leads`);
 //! the others launch one when the keeper says another has gone.
 
-use crate::roost::{Act, Air, Ev, Roost, Scene, Who, BAR, DAWN_AT, OUT_AT};
+use crate::roost::{Act, Ev, Roost, Scene, Who, BAR, DAWN_AT, OUT_AT};
 
 /// The most cranes in the air at once (each drawn): a wave past it goes up, unseen, beyond the trees.
 pub const FLIERS: usize = 420;
@@ -78,12 +78,14 @@ fn waves(r: &mut Roost) {
     }
     if r.t >= OUT_AT - 2.0 {
         // the last of them, all together
+        // (but the late few, still standing as the iris closes)
         let all: Vec<usize> = (0..r.cranes.len())
-            .filter(|&i| r.cranes[i].grounded())
+            .filter(|&i| r.cranes[i].grounded() && !late(r.cranes[i].seed))
             .collect();
         let mut n = all.len() as u32;
         for i in all {
-            take_off(r, i, 1.0);
+            let wait = r.r.range(0.0, 0.8);
+            crate::takeoff::rise(r, i, 1.0, wait);
         }
         for f in &mut r.far {
             if f.here {
@@ -115,10 +117,17 @@ pub fn wave(r: &mut Roost) {
         let c = &r.cranes[i];
         if c.grounded()
             && c.who == Who::Wild
+            && !late(c.seed)
             && ((c.x / c.z) - centre).abs() < width
             && r.r.chance(take)
         {
-            take_off(r, i, 1.0);
+            // not all at once: one raises its wings and the others follow, "though there's no hurry"
+            let wait = r.r.range(0.0, 1.2);
+            crate::takeoff::rise(r, i, 1.0, wait);
+            if r.r.chance(0.14) {
+                // and now and then one circles back and comes down again
+                r.cranes[i].back_at = r.t as f32 + wait + r.r.range(7.0, 12.0);
+            }
             n += 1;
         }
     }
@@ -145,32 +154,10 @@ pub fn wave(r: &mut Roost) {
     r.events.push(Ev::Wave { n, x: centre });
 }
 
-/// Crane `i` goes up: off the ground, into the air as a flier. `go` scales how hard it climbs.
+/// Crane `i` goes up (`takeoff.rs`: a crouch, a run on the water, the first wingbeats, then a flier). `go`
+/// scales how hard it climbs.
 pub fn take_off(r: &mut Roost, i: usize, go: f32) {
-    let Some(c) = r.cranes.get_mut(i) else { return };
-    if !c.here() {
-        return;
-    }
-    c.air = Air::Gone;
-    c.act = Act::Stand;
-    let (x, z, who, face) = (c.x, c.z, c.who, c.face);
-    if r.fliers.len() >= FLIERS {
-        return;
-    }
-    // over the blind, or away down the river
-    let vz = if r.r.chance(0.7) {
-        r.r.range(1.0, 4.0)
-    } else {
-        r.r.range(-0.6, 0.6)
-    };
-    r.fliers.push(Flier {
-        p: [x, 0.9, z],
-        v: [face * r.r.range(0.8, 2.4), r.r.range(1.6, 2.8) * go, vz],
-        beat: r.r.f(),
-        age: 0.0,
-        landing: false,
-        who,
-    });
+    crate::takeoff::rise(r, i, go, 0.0);
 }
 
 /// A wave started by crane `i`: it goes, and its neighbours are pulled after it.
@@ -179,8 +166,16 @@ pub fn lift_around(r: &mut Roost, i: usize, boost: f32) {
     if !c.grounded() {
         return;
     }
-    let (x, z) = (c.x, c.z);
+    let (x, z, who, mate) = (c.x, c.z, c.who, c.mate);
     take_off(r, i, 1.1);
+    // a person's crane (and the reader's mate with it) circles back and comes down again, to go again
+    if who != Who::Wild {
+        r.cranes[i].back_at = r.t as f32 + crate::takeoff::BACK;
+        if let Some(m) = mate.filter(|&m| r.cranes.get(m).is_some_and(|o| o.grounded())) {
+            crate::takeoff::rise(r, m, 1.0, 0.25);
+            r.cranes[m].back_at = r.t as f32 + crate::takeoff::BACK + 0.6;
+        }
+    }
     let p = (0.45 + 0.3 * boost + 0.4 * r.excite).min(0.95);
     let reach = 4.0 + 5.0 * r.excite + 2.0 * boost;
     let mut n = 1;
@@ -191,7 +186,8 @@ pub fn lift_around(r: &mut Roost, i: usize, boost: f32) {
         }
         let d = (o.x - x).abs() + (o.z - z).abs() * 0.6;
         if d < reach && r.r.chance(p * (1.0 - 0.5 * d / reach)) {
-            take_off(r, j, 1.0);
+            let wait = 0.3 + 0.12 * d + r.r.range(0.0, 0.4);
+            crate::takeoff::rise(r, j, 1.0, wait);
             n += 1;
         }
     }
@@ -204,6 +200,12 @@ pub fn lift_around(r: &mut Roost, i: usize, boost: f32) {
         }
     }
     r.events.push(Ev::Wave { n, x: ang });
+}
+
+/// A crane of the roost's own that stays on when the rest have gone (one in seven), still standing as the
+/// iris closes on the morning.
+pub fn late(seed: u32) -> bool {
+    seed % 7 == 3
 }
 
 /// The coyote: only when the cranes stand on the sand, where it can reach them.

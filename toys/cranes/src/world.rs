@@ -385,31 +385,39 @@ impl Link {
 }
 
 /// The places people's cranes stand: in the shallows past the sandbar, where each can be seen and none is
-/// ever bigger than the reader's (each the roost's own until someone comes: `Roost::arrive`).
+/// ever bigger than the reader's (each the roost's own until someone comes: `Roost::arrive`). The first is
+/// the plainest to see, just past the sandbar and clear of the reader's crane and its mate; the rest go out
+/// from it, nearest first.
 pub fn slots() -> Vec<[f32; 2]> {
     let mut r = Rng::new(77);
-    let mut out: Vec<[f32; 2]> = Vec::with_capacity(MOST);
+    let mut out: Vec<[f32; 2]> = Vec::with_capacity(MOST + 2);
     out.push(crate::roost::MATE_AT);
+    out.push(FIRST);
     let mut guard = 0;
     while out.len() < MOST + 1 && guard < 40_000 {
         guard += 1;
         // out past the sandbar, where a person's crane is never bigger than the reader's
         let z = 11.2 + 20.0 * r.f().powf(1.3);
         let x = r.s() * 0.3 * z;
-        if crate::place::clear([x, z], &out) {
+        let first = &out[1..out.len().min(1 + crate::place::ROOMY)];
+        if crate::place::clear([x, z], &out) && crate::place::roomy([x, z], first) {
             out.push([x, z]);
         }
     }
     out.remove(0);
+    out[1..].sort_by(|a, b| a[1].total_cmp(&b[1]));
     out
 }
 
-/// Where a person's crane stands: their seat's own slot, or the next free one.
+/// The first person's place: left of the reader's crane and above its head on the screen.
+const FIRST: [f32; 2] = [-1.9, 11.4];
+
+/// Where a person's crane stands: the nearest free place (so with one or two others, they are plain to see).
 pub fn place(seat: u32, used: &[[f32; 2]], slots: &[[f32; 2]]) -> [f32; 2] {
     let n = slots.len().max(1);
     let h = (seat.wrapping_mul(2_654_435_761) >> 7) as usize;
     for k in 0..n {
-        let s = slots[(h + k) % n];
+        let s = slots[k % n];
         if !used
             .iter()
             .any(|u| (u[0] - s[0]).abs() < 0.01 && (u[1] - s[1]).abs() < 0.01)

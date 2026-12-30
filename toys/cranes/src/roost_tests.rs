@@ -38,7 +38,7 @@ fn the_night_comes_round() {
 }
 
 #[test]
-fn all_are_gone_by_the_iris() {
+fn all_but_the_late_few_are_gone_by_the_iris() {
     let mut r = Roost::new(11);
     while r.t < OUT_AT + 0.5 {
         r.step(1.0 / 24.0);
@@ -47,10 +47,16 @@ fn all_are_gone_by_the_iris() {
     let left: Vec<_> = r
         .cranes
         .iter()
-        .filter(|c| c.here())
+        .filter(|c| c.here() && !(c.who == crate::roost::Who::Wild && crate::dawn::late(c.seed)))
         .map(|c| (c.who, c.air))
         .collect();
     assert!(left.is_empty(), "{left:?}");
+    let late = r.cranes.iter().filter(|c| c.here()).count();
+    assert!(
+        late > 0 && late * 4 < r.cranes.len(),
+        "{late} of {}",
+        r.cranes.len()
+    );
 }
 
 #[test]

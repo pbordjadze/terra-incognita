@@ -73,6 +73,8 @@ pub fn clear(q: [f32; 2], others: &[[f32; 2]]) -> bool {
 /// reader's crane, its mate or a person's place.
 pub fn place_near(cranes: &mut Vec<Crane>, slots: &[[f32; 2]], r: &mut Rng) {
     let mut tries = 0;
+    // the first person's place kept clear around, so a person's crane stands plain to see
+    let first = &slots[..slots.len().min(ROOMY)];
     let mut taken: Vec<[f32; 2]> = cranes.iter().map(|c| [c.x, c.z]).collect();
     // the places people's cranes stand are the roost's own until someone comes
     for &q in slots {
@@ -91,7 +93,7 @@ pub fn place_near(cranes: &mut Vec<Crane>, slots: &[[f32; 2]], r: &mut Rng) {
         let gap = r.range(0.55, 0.8);
         let a = [x - gap * 0.5, z];
         let b = [x + gap * 0.5, z + r.s() * 0.12];
-        if !clear(a, &taken) || !clear(b, &taken) {
+        if !clear(a, &taken) || !clear(b, &taken) || !roomy(a, first) || !roomy(b, first) {
             continue;
         }
         let one = Crane::new(a[0], a[1], Who::Wild, r);
@@ -110,6 +112,15 @@ pub fn place_near(cranes: &mut Vec<Crane>, slots: &[[f32; 2]], r: &mut Rng) {
             cranes.push(two);
         }
     }
+}
+
+/// How many of the people's places (the first, the plainest to see) have room kept around them.
+pub const ROOMY: usize = 1;
+
+/// Whether a crane at `q` leaves these places' figures uncovered (none of it in front of or behind them).
+pub fn roomy(q: [f32; 2], places: &[[f32; 2]]) -> bool {
+    let b = boxed(q);
+    places.iter().all(|&s| overlap(b, boxed(s)).0 <= 0.0)
 }
 
 /// Pairs: each crane's mate is its nearest neighbour without one (the reader's first: its mate behind it).

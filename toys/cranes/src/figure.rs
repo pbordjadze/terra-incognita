@@ -2,7 +2,7 @@
 //! them. Each figure is a handful of parts (a segment thickened to a stroke, in metres about its feet); the
 //! whole figure is inked first, every part a little fatter in black, then painted over in its colours, so
 //! it stands in one clean black line. The paint is what was on the back of the cel: greys for the
-//! body, a red forehead (which the orthochromatic film, blind to red, prints black), black bill and legs.
+//! body, a red forehead (stencilled red on the print, the film being blind to red), black bill and legs.
 
 use crate::dawn::{Coyote, Flier};
 use crate::roost::{Act, Air, Crane, Far, Who};
@@ -25,8 +25,8 @@ fn part(a: [f32; 2], b: [f32; 2], r: f32, c: [f32; 4]) -> Part {
     }
 }
 
-/// The forehead's paint for whose crane it is: the wild roost's red (black on the print), a person's
-/// stencilled red, the reader's the brightest.
+/// The forehead's stencil mark for whose crane it is: the roost's own a deep red, a person's brighter, the
+/// reader's the brightest.
 fn crown_of(who: Who) -> [f32; 4] {
     match who {
         Who::Me => STENCIL,
@@ -108,23 +108,31 @@ fn ellipse(p: &mut Painter, c: [f32; 2], r: f32, flat: f32, w: f32, col: [f32; 4
 impl Figures {
     /// A crane of the near roost (or a person's, or the reader's).
     pub fn crane(&mut self, p: &mut Painter, v: &View, c: &Crane, t: f32, dry: bool) {
-        let (y, z) = match c.air {
+        let (y, x, z) = match c.air {
             Air::Landing { h, from, at } => {
+                // gliding in from behind it and down, flattening out over the water
                 let k = ((t - from) / (at - from).max(0.1)).clamp(0.0, 1.0);
-                (h * (1.0 - k) * (1.0 - k), c.z)
+                let m = 1.0 - k;
+                (h * m * m, c.x - c.face * 6.0 * m * m.sqrt(), c.z)
             }
-            Air::Ground => (0.0, c.z),
+            Air::Ground | Air::Rising { .. } => (0.0, c.x, c.z),
             Air::Gone => return,
         };
-        let s = v.scale(z);
-        let feet = v.at(c.x, y, z);
-        if feet[1] - 1.4 * s > v.h || feet[0] + s < 0.0 || feet[0] - s > v.w {
+        // the roost's own a little bigger and smaller than one another, as birds are
+        let size = if c.who == Who::Wild {
+            0.92 + 0.16 * ((c.seed >> 8) % 1000) as f32 / 1000.0
+        } else {
+            1.0
+        };
+        let s = v.scale(z) * size;
+        let feet = v.at(x, y, z);
+        if feet[1] - 2.2 * s > v.h || feet[0] + 1.5 * s < 0.0 || feet[0] - 1.5 * s > v.w {
             return;
         }
         self.parts.clear();
         if let Air::Landing { .. } = c.air {
             let f = Flier {
-                p: [c.x, y, z],
+                p: [x, y, z],
                 v: [0.0; 3],
                 beat: 0.0,
                 age: t,
@@ -132,15 +140,39 @@ impl Figures {
                 who: c.who,
             };
             flying(&f, crown_of(c.who), &mut self.parts);
-            let mid = v.at(c.x, y + 0.6, z);
+            let mid = v.at(x, y + 0.6, z);
             lay(p, &self.parts, mid, s, c.face, v.ppp);
             return;
         }
+        let rising = crate::takeoff::progress(c, t);
+        let ps = match rising {
+            Some(u) => crate::takeoff::pose(u),
+            None => pose(c, t),
+        };
         if s * 1.2 < 9.0 * v.ppp {
-            small(p, feet, s, c.face, c.act == Act::Sleep, v.ppp);
+            let up = [feet[0], feet[1] - ps.lift * s];
+            small(p, up, s, c.face, c.act == Act::Sleep, v.ppp);
             return;
         }
+        self.marks(p, v, c, feet, s, dry);
+        if !dry && rising.is_none_or(|u| u < 0.25 || crate::takeoff::splashing(u)) {
+            ripples(p, feet, s, v.ppp);
+        }
+        if let Some(u) = rising.filter(|&u| !dry && crate::takeoff::splashing(u)) {
+            spray(p, feet, s, c.face, u, v.ppp);
+        }
+        standing(&ps, crown_of(c.who), &mut self.parts);
+        lay(p, &self.parts, feet, s, c.face, v.ppp);
+        if let Some((q, _)) = c.stick {
+            stick(p, v, q, s, t);
+        }
+    }
+
+    /// The marks on the water whose crane it is: the reader's rings, a person's one quiet ring.
+    fn marks(&self, p: &mut Painter, v: &View, c: &Crane, feet: [f32; 2], s: f32, dry: bool) {
+        let z = c.z;
         let flat = (v.eye / z).clamp(0.2, 0.9);
+        let home = v.at(c.home[0], 0.0, c.home[1]);
         match c.who {
             // the reader's: rings running out from its feet, one at each touch and now and then besides
             Who::Me => {
@@ -150,35 +182,22 @@ impl Figures {
                     if fade > 0.02 {
                         let col = [WHITE[0], WHITE[1], WHITE[2], fade];
                         let w = (0.008 * s * (1.0 - 0.4 * k)).max(0.7 * v.ppp);
-                        ellipse(p, feet, (0.16 + 0.55 * k) * s, flat, w, col);
+                        ellipse(p, home, (0.16 + 0.55 * k) * s, flat, w, col);
                     }
                 }
-                ripples(p, feet, s, v.ppp);
             }
-            // a person's: one quiet ring where it stands
+            // a person's: one quiet ring where it stands, and a fainter one running out at each move
             Who::Other(_) if !dry => {
                 let w = (0.008 * s).max(0.55 * v.ppp);
-                ellipse(p, feet, 0.3 * s, flat, w, [0.85, 0.85, 0.85, 0.5]);
+                ellipse(p, feet, 0.3 * s, flat, w, [0.85, 0.85, 0.85, 0.62]);
+                let k = (c.ring / RING_LIFE).clamp(0.0, 1.0);
+                let fade = 0.7 * (1.0 - k) * (1.0 - k);
+                if fade > 0.02 {
+                    let col = [WHITE[0], WHITE[1], WHITE[2], fade];
+                    ellipse(p, feet, (0.3 + 0.6 * k) * s, flat, w, col);
+                }
             }
             _ => {}
-        }
-        let ps = pose(c, t);
-        standing(&ps, crown_of(c.who), &mut self.parts);
-        lay(p, &self.parts, feet, s, c.face, v.ppp);
-        if !dry && c.who == Who::Wild {
-            ripples(p, feet, s, v.ppp);
-        }
-        if let Some((q, _)) = c.stick {
-            let a = v.at(q[0], q[1], q[2]);
-            let r = t * 9.0;
-            let d = [r.cos() * 0.14 * s, r.sin() * 0.14 * s];
-            p.line(
-                [a[0] - d[0], a[1] - d[1]],
-                [a[0] + d[0], a[1] + d[1]],
-                (0.016 * s).max(0.8 * v.ppp),
-                0.7,
-                INK,
-            );
         }
     }
 
@@ -260,6 +279,32 @@ fn small(p: &mut Painter, feet: [f32; 2], s: f32, face: f32, asleep: bool, ppp: 
         0.7,
         GREY,
     );
+}
+
+/// The stick a dancer tossed, turning in the air.
+fn stick(p: &mut Painter, v: &View, q: [f32; 3], s: f32, t: f32) {
+    let a = v.at(q[0], q[1], q[2]);
+    let r = t * 9.0;
+    let d = [r.cos() * 0.14 * s, r.sin() * 0.14 * s];
+    p.line(
+        [a[0] - d[0], a[1] - d[1]],
+        [a[0] + d[0], a[1] + d[1]],
+        (0.016 * s).max(0.8 * v.ppp),
+        0.7,
+        INK,
+    );
+}
+
+/// The water kicked up behind a crane's running feet: a few white flecks, thrown back and falling.
+fn spray(p: &mut Painter, feet: [f32; 2], s: f32, face: f32, u: f32, ppp: f32) {
+    let r = (0.014 * s).max(0.7 * ppp);
+    for k in 0..4 {
+        let f = k as f32;
+        let back = (0.12 + 0.1 * f + 0.4 * (u * 7.0 + f * 0.37).fract()) * s;
+        let up = (0.05 + 0.06 * (f * 1.7 + u * 5.0).sin().abs()) * s;
+        let a = [feet[0] - face * back, feet[1] - up];
+        p.line(a, [a[0] - face * 0.05 * s, a[1] + 0.02 * s], r, 0.7, WHITE);
+    }
 }
 
 /// White ripple marks where the legs meet the water.

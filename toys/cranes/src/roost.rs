@@ -170,6 +170,13 @@ pub enum Air {
         from: f32,
         at: f32,
     },
+    /// going up (`takeoff.rs`): from when (s, the roost's clock), how hard it climbs, and where it heads
+    /// (out from the blind, m/s)
+    Rising {
+        from: f32,
+        go: f32,
+        vz: f32,
+    },
     Gone,
 }
 
@@ -202,6 +209,10 @@ pub struct Crane {
     pub seed: u32,
     /// a crane of the roost's own that has given its place to a person's (it flew off as theirs came in)
     pub aside: bool,
+    /// gone up at dawn, it circles back and comes down again at this time (s, the roost's clock; < 0 never)
+    pub back_at: f32,
+    /// seconds since a person's crane last moved at their touch (its ring on the water runs out from it)
+    pub ring: f32,
 }
 
 impl Crane {
@@ -225,6 +236,8 @@ impl Crane {
             stick: None,
             seed: r.bits() as u32,
             aside: false,
+            back_at: -1.0,
+            ring: 9.0,
         }
     }
     pub fn here(&self) -> bool {
@@ -384,6 +397,7 @@ impl Roost {
         let n = self.cranes.len();
         for i in 0..n {
             let c = &mut self.cranes[i];
+            c.back_at = -1.0;
             if c.aside {
                 c.air = Air::Gone;
             } else if c.who == Who::Wild || c.who == Who::Me {
@@ -427,6 +441,9 @@ impl Roost {
             return;
         }
         let who = c.who;
+        if matches!(who, Who::Other(_)) {
+            self.cranes[i].ring = 0.0;
+        }
         match m {
             Move::Call => self.call(i),
             Move::Bow => self.dance(i, Act::Bow),
@@ -541,6 +558,7 @@ impl Roost {
         let c = &mut self.cranes[i];
         c.at += dt;
         c.cool -= dt;
+        c.ring = (c.ring + dt).min(9.0);
         if let Air::Landing { at, .. } = c.air {
             if t >= at {
                 c.air = Air::Ground;
@@ -555,6 +573,7 @@ impl Roost {
             return;
         }
         if !c.grounded() {
+            crate::takeoff::aloft(self, i, dt);
             return;
         }
         // walking to where it means to stand (the sand or the water)
@@ -676,9 +695,9 @@ impl Roost {
             Scene::Night => {
                 // the roost quiets in the deep of the night
                 let deep = deep(self.t);
-                (0.032 - 0.02 * deep, 0.003, 0.05 * deep)
+                (0.032 - 0.02 * deep, 0.006 - 0.003 * deep, 0.05 * deep)
             }
-            Scene::Predawn => (0.045, 0.008, 0.0),
+            Scene::Predawn => (0.045, 0.011, 0.0),
             Scene::Dawn => (0.06, 0.016, 0.0),
         };
         let c = &self.cranes[i];
