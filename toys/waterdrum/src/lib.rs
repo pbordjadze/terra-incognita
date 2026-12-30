@@ -172,7 +172,8 @@ impl Waterdrum {
                     kind,
                     vel,
                     finale,
-                } => sound::stroke(kind, vel, air, finale, seat),
+                    dead,
+                } => sound::stroke(kind, vel, if dead { 0.05 } else { air }, finale, seat),
                 Plan::Note { note, group, secs } => Msg::Note {
                     semis: note.semis,
                     vowel: note.vowel,
@@ -340,9 +341,10 @@ impl Toy for Waterdrum {
                     kind,
                     vel,
                     finale,
+                    dead,
                 } = p.what
                 {
-                    self.show(seat, kind, p.t, true, finale, vel as f64);
+                    self.show(seat, kind, p.t, !dead, finale, vel as f64);
                 }
             } else if p.t > t + 5.0 {
                 self.coming.swap_remove(i);

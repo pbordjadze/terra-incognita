@@ -35,12 +35,14 @@ pub fn level(held: u32) -> (f64, f64, f64) {
 /// Something the band will do at `t`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Plan {
-    /// a woman's stroke; `finale` is the piece's last, thrown by all of them together
+    /// a woman's stroke; `finale` is the piece's last, thrown by all of them together; `dead`, a player's
+    /// pulse let go: her hands come down late and flat, holding no air (the real mistake, heard)
     Stroke {
         seat: usize,
         kind: Kind,
         vel: f32,
         finale: bool,
+        dead: bool,
     },
     /// a sung note: by the leader alone, or by the group; `secs` long
     Note { note: Note, group: bool, secs: f32 },
@@ -221,9 +223,21 @@ impl Band {
         self.game.update(t);
         self.events(t);
         if let Mode::Piece(p) = &mut self.mode {
-            for b in p.beats.iter_mut().flatten() {
-                if b.state == BeatState::Waiting && b.t + p.window < t {
-                    b.state = BeatState::Missed;
+            for (seat, beats) in p.beats.iter_mut().enumerate() {
+                for b in beats.iter_mut() {
+                    if b.state == BeatState::Waiting && b.t + p.window < t {
+                        b.state = BeatState::Missed;
+                        self.planned.push(Planned {
+                            t,
+                            what: Plan::Stroke {
+                                seat,
+                                kind: PART[seat],
+                                vel: 0.5,
+                                finale: false,
+                                dead: true,
+                            },
+                        });
+                    }
                 }
             }
             if !p.judged && t >= p.judge_at() {
@@ -243,6 +257,7 @@ impl Band {
                                 kind: Kind::Scoop,
                                 vel: 1.0,
                                 finale: true,
+                                dead: false,
                             },
                         });
                     }
@@ -328,8 +343,8 @@ impl Band {
     }
 
     /// The women's strokes on pulse `n` (at `at`): every seat not a player's. The downbeat a little harder:
-    /// the women lean on the one; under the count-in the others keep the water going softly, so the pool
-    /// never falls silent.
+    /// the women lean on the one; under the count-in the others keep the water going full, so the pool
+    /// never falls quiet.
     fn plan_strokes(&mut self, n: i64, at: f64, piece: bool, count_in: bool) {
         let pulse = n.rem_euclid(song::PULSES);
         for seat in 0..4 {
@@ -337,7 +352,7 @@ impl Band {
                 continue;
             }
             let vel = match (count_in, pulse == 0) {
-                (true, _) => 0.6,
+                (true, _) => 0.85,
                 (false, true) => 1.0,
                 (false, false) => 0.82,
             };
@@ -348,6 +363,7 @@ impl Band {
                     kind: PART[seat],
                     vel,
                     finale: false,
+                    dead: false,
                 },
             });
         }
