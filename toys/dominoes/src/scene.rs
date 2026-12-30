@@ -29,7 +29,8 @@ pub fn mix(a: Rgba, b: Rgba, k: f32) -> Rgba {
 
 pub const INK: Rgba = rgb(30, 19, 16);
 pub const IVORY: Rgba = rgb(246, 236, 211);
-pub const BACK: Rgba = rgb(226, 206, 166);
+/// the backs are ebony, as bone-faced tiles were backed
+pub const BACK: Rgba = rgb(62, 40, 32);
 pub const PIP: Rgba = rgb(28, 22, 20);
 pub const CHALK: Rgba = rgb(247, 242, 226);
 pub const WOOD: Rgba = rgb(196, 132, 70);
@@ -132,17 +133,18 @@ pub fn face(b: &mut Brush, p: &Place, first: u8, second: u8, tint: f32) {
     }
 }
 
-/// A tile face down, flat on the table.
+/// A tile face down, flat on the table: its ebony back, a sheen along it and the brass pin at its middle.
 pub fn back(b: &mut Brush, p: &Place) {
     b.rbox(p.c, [p.w, p.w * 0.5], p.axis, p.w * 0.14, BACK, true);
     b.rbox(
-        p.c,
-        [p.w * 0.72, p.w * 0.26],
+        add(p.c, [-p.w * 0.08, -p.w * 0.1], 1.0),
+        [p.w * 0.7, p.w * 0.12],
         p.axis,
         p.w * 0.1,
-        mix(BACK, WOOD_DARK, 0.18),
+        mix(BACK, IVORY, 0.22),
         false,
     );
+    b.disc(p.c, p.w * 0.09, rgb(214, 170, 84), false);
 }
 
 /// A tile standing on its end facing its player: from above, only its top edge shows.

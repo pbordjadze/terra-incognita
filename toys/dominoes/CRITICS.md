@@ -68,3 +68,30 @@ What was done:
    shorter, the tiles' high ring and the ticks softened.
 - The line's rows run across the table's short side and turn down its length, so the line spreads over
   the table instead of standing in its middle.
+
+## Round 3: ship no ("close"); the critic loop is closed after this round
+
+The critic's one blocker: at rest the open ends were unmarked (the tick and its glint were invisible at
+arm's length on a phone). Also: the winners' big tally covered the tiles; the tile's click still had a
+digital tick in its attack; the ink's weight was even, not a brush's; the faded row above your hand was
+unexplained; and "Tap the table to pass" was in words only, the table never showing it.
+
+What was done (the last round: three rounds held, so the loop is closed here):
+1. Each open end has a bold chalk ring, a tile's width across, on a pool of the lamp's warm light with a
+   ring of shade under the chalk so it stands off lit wood. Making it showed the rings (and a dragged
+   tile's ghosts) sat on the line's tiles: a ghost was laid on the line re-centred with the new tile,
+   or at a smaller size; it now goes where the tile goes on the line as it lies, with a test that no
+   ghost ever lies on a tile.
+2. The big tally goes on bare table: the place nearest the middle with no tile under it, at the largest
+   of three sizes that fits; when the line fills the table it is chalked over the winning pair instead,
+   its ring inked so it reads on their shirts. It never covers the tiles.
+3. Every mode of the clack rises over a few cycles (1.2 to 4 ms) instead of stepping on at full
+   strength, and the contact's noise is lower, softer and a little longer.
+4. The brush's pressure changes from stroke to stroke, and its swell along a line is wider and slower:
+   heavy on the shadow side, thin but present on the lit side, lifting now and then.
+5. The faded row was the sleeping tiles, drawn under the turn's lamp. They are now ebony-backed (as
+   bone-faced tiles were), each with its brass pin, pushed together a little askew, drawn over the
+   lamp's light: face-down tiles nobody holds.
+- Can't go: a fist knocks twice, a beat at a time, on bare table by the person's row (beside the
+  sleeping tiles, never on them), each knock ringing out in chalk round a held chalk ring, and the open
+  ends' rings go out for them. The rules say "Can't go? Knock where the fist knocks."

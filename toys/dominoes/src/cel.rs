@@ -53,6 +53,8 @@ fn noise2(p: vec2<f32>) -> f32 {
   // the paint laid on the back by another hand, never quite in register with the line: up to a point off
   let h = vec2(hash2(m.c * 0.37 + vec2(u.seed, 1.7)), hash2(m.c * 0.53 + vec2(3.1, u.seed))) - vec2(0.5);
   o.reg = h * 2.2 * u.ppp;
+  // the brush's pressure for this one stroke: each mark is laid by the hand a little heavier or lighter
+  o.ris.w = hash2(m.c * 0.71 + vec2(u.seed * 0.13, 5.3));
   return o;
 }
 fn box(q: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
@@ -79,8 +81,9 @@ fn box(q: vec2<f32>, half: vec2<f32>, r: f32) -> f32 {
   let nrm = g / max(length(g), 1e-4);
   let shade = smoothstep(-0.75, 0.85, dot(nrm, vec2(0.45, 0.89)));
   let lift = smoothstep(0.18, 0.42, noise2(pt / 11.0 + boil.yx * 0.7));
-  let swell = 0.8 + 0.4 * noise2(pt / 23.0 + boil.yx * 0.3);
-  let weight = mix(0.18, 1.75, shade) * swell * mix(0.08, 1.0, lift);
+  let swell = mix(0.55, 1.45, noise2(pt / 38.0 + boil.yx * 0.3));
+  let press = mix(0.7, 1.3, i.ris.w);
+  let weight = min(mix(0.3, 1.6, shade) * swell * press, 2.2) * mix(0.08, 1.0, lift);
   let ink = i.ris.y * weight;
   // the line: a band just inside the edge; the paint behind it, off register
   let line_a = clamp(0.5 - (abs(d + ink * 0.5) - ink * 0.5) / s, 0.0, 1.0) * i.line.a;

@@ -89,7 +89,7 @@ impl Dominoes {
             .render(&ctx.gpu, enc, (&self.held, 1), [0.0, 0.0, 0.0, 0.0]);
     }
 
-    /// The line on the table (but a tile still sliding to it), jumping at the slam, and the sleeping tiles.
+    /// The line on the table (but a tile still sliding to it), jumping at the slam.
     fn laid_tiles(&self, b: &mut Brush) {
         let mut places = self.layout.line(&self.play.game.hand.line);
         let sliding = self.play.slide() < 1.0 && self.play.slid.is_some();
@@ -101,13 +101,16 @@ impl Dominoes {
         for p in &places[..n] {
             scene::face(b, p, p.first, p.second, 0.0);
         }
-        // while the hands are counted the sleeping tiles are swept aside: they count for no one
+    }
+
+    /// The sleeping tiles, face down in their pile (drawn over the lamp's light, which falls on the wood
+    /// round them, not through them); while the hands are counted they are swept aside: they count for no one.
+    fn sleeping_tiles(&self, b: &mut Brush) {
         let over = matches!(self.play.phase, Phase::Over { .. });
-        let ns = if self.play.counting().is_some() || over {
-            0
-        } else {
-            self.play.game.hand.sleeping.len()
-        };
+        if self.play.mixing().is_some() || self.play.counting().is_some() || over {
+            return;
+        }
+        let ns = self.play.game.hand.sleeping.len();
         for k in 0..ns {
             let p = self.layout.sleeping(k, ns);
             scene::shadow(b, &p, 0.0);
@@ -185,6 +188,7 @@ impl Dominoes {
         {
             let mut b = Dominoes::brush(&mut marks, self.ppp, hw);
             self.turn_light(&mut b);
+            self.sleeping_tiles(&mut b);
             if let Some(m) = self.play.mixing() {
                 self.mixing(&mut b, m);
             }
@@ -311,63 +315,6 @@ impl Dominoes {
                     self.light(b, s, k * 1.8 * (1.0 - self.wiped() as f32));
                 }
             }
-        }
-    }
-
-    /// A knock's lines, drawn as a cartoon draws a sound: three short strokes out from the knuckles.
-    fn knock_lines(&self, b: &mut Brush) {
-        for s in 0..SEATS {
-            let since = self.t - self.knocked[s];
-            if !(0.0..0.45).contains(&since) {
-                continue;
-            }
-            let seat = self.layout.seat(s);
-            let u = self.layout.tile[s];
-            let across = seat.size()[0];
-            let x = if self.play.sit[s] == Sit::Toy {
-                across * 0.5 + self.toy_row_half(s) * 0.3
-            } else {
-                across * 0.5
-            };
-            let y = self.layout.base(s) + u * 2.9;
-            let at = seat.to_screen([x, y]);
-            let up = seat.edge.up();
-            let k = 1.0 - since / 0.45;
-            for a in [-0.9f64, 0.0, 0.9] {
-                let d = [
-                    up[0] * a.cos() - up[1] * a.sin(),
-                    up[0] * a.sin() + up[1] * a.cos(),
-                ];
-                let r0 = u * (0.75 + 0.35 * (1.0 - k));
-                let r1 = r0 + u * 0.45;
-                b.stroke(
-                    [at[0] + d[0] * r0, at[1] + d[1] * r0],
-                    [at[0] + d[0] * r1, at[1] + d[1] * r1],
-                    u * 0.07,
-                    alpha(scene::CHALK, k as f32),
-                    false,
-                );
-            }
-        }
-    }
-
-    /// A person who can't go: a fist bobbing over their row, knocking the air: knock.
-    fn knock_cue(&self, b: &mut Brush, s: usize) {
-        let seat = self.layout.seat(s);
-        let u = self.layout.tile[s];
-        let across = seat.size()[0];
-        let bob = (self.t * 6.0).sin().abs() * u * 0.35;
-        let at = seat.to_screen([across * 0.5, self.layout.inset[s] + u * 3.0 + bob]);
-        let up = seat.edge.up();
-        let along = [-up[1], up[0]];
-        let skin = scene::rgb(186, 128, 90);
-        b.rbox(at, [u * 0.62, u * 0.5], along, u * 0.4, skin, true);
-        for k in [-1.5, -0.5, 0.5, 1.5] {
-            let q = [
-                at[0] + along[0] * k * u * 0.3 + up[0] * u * 0.42,
-                at[1] + along[1] * k * u * 0.3 + up[1] * u * 0.42,
-            ];
-            b.disc(q, u * 0.17, skin, true);
         }
     }
 

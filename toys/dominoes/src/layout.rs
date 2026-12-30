@@ -144,9 +144,11 @@ impl Table {
         let pitch = (w * 2.15).min(bw / cols as f64);
         let cx = x + bw - w * 1.1 - (cols - 1 - col.min(cols - 1)) as f64 * pitch;
         let cy = y + bh * 0.5 + (row as f64 - 0.5) * w * 1.1;
+        // pushed together by hand, not ruled: each a little askew
+        let j = ((k as f64 * 0.618_034).fract() - 0.5) * 0.22;
         Place {
             c: [cx, cy],
-            axis: [1.0, 0.0],
+            axis: [j.cos(), j.sin()],
             w,
             first: 0,
             second: 0,
@@ -253,22 +255,33 @@ impl Table {
 
     /// The line of play's places, the first tile in the board's middle.
     pub fn line(&self, line: &[Laid]) -> Vec<Place> {
+        self.line_w(line).0
+    }
+
+    /// The line's places, and the tiles' size it fits at.
+    fn line_w(&self, line: &[Laid]) -> (Vec<Place>, f64) {
         let mut w = self.board_tile();
         for _ in 0..12 {
             if let Some(v) = snake(line, self.board, w) {
-                return v;
+                return (v, w);
             }
             w *= 0.9;
         }
-        snake_unbounded(line, self.board, w)
+        (snake_unbounded(line, self.board, w), w)
     }
 
-    /// Where a tile would go if laid on `end` now.
+    /// Where a tile would go if laid on `end` now: on the line as it lies, at its tiles' size (once laid,
+    /// the longer line may be centred again or drawn smaller).
     pub fn ghost(&self, line: &[Laid], laid: Laid) -> Place {
+        let (now, w) = self.line_w(line);
         let mut l: Vec<Laid> = line.to_vec();
         l.push(laid);
-        let v = self.line(&l);
-        v[v.len() - 1]
+        let v = snake_unbounded(&l, self.board, w);
+        let mut g = v[v.len() - 1];
+        if let (Some(a), Some(b)) = (now.first(), v.first()) {
+            g.c = add(g.c, [a.c[0] - b.c[0], a.c[1] - b.c[1]], 1.0);
+        }
+        g
     }
 }
 
@@ -483,6 +496,42 @@ mod tests {
                             g.hand.line[j]
                         );
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_ghost_lies_beside_the_line_never_on_it() {
+        use crate::game::{End, Laid, Move};
+        for size in [[390.0, 844.0], [844.0, 390.0]] {
+            let t = Table::new(size);
+            for seed in 0..30 {
+                let mut g = Game::new(Variant::default(), seed);
+                let mut r = Rng(seed);
+                while !g.hand.over() {
+                    let v = t.line(&g.hand.line);
+                    for m in g.hand.moves() {
+                        let Move::Play(tile, end) = m else { continue };
+                        let Some(ends) = g.hand.ends else { continue };
+                        let n = ends[usize::from(end == End::B)];
+                        let laid = Laid {
+                            tile,
+                            arm: end,
+                            inner: n,
+                            outer: if tile.0 == n { tile.1 } else { tile.0 },
+                            by: 0,
+                        };
+                        let gh = t.ghost(&g.hand.line, laid);
+                        for (i, p) in v.iter().enumerate() {
+                            assert!(
+                                !overlap(&gh, p),
+                                "{size:?} seed {seed}: on tile {i}: {gh:?} {p:?}"
+                            );
+                        }
+                    }
+                    let m = g.hand.moves();
+                    g.hand.play(m[r.below(m.len())]);
                 }
             }
         }

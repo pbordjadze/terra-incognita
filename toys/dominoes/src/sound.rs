@@ -74,7 +74,8 @@ impl Sound {
     }
 }
 
-/// A decaying sine (a mode of the wood, the tile, a drum).
+/// A decaying sine (a mode of the wood, the tile, a drum), rising over a few cycles as bone meets wood,
+/// never stepping on at full strength (a step is a digital tick).
 #[derive(Clone, Copy, Default)]
 struct Mode {
     re: f32,
@@ -83,6 +84,9 @@ struct Mode {
     s: f32,
     d: f32,
     pan: f32,
+    /// what is still to rise (1 at the onset, falling to 0) and how fast
+    rise: f32,
+    rd: f32,
 }
 
 impl Mode {
@@ -95,6 +99,8 @@ impl Mode {
             s: w.sin(),
             d: fall(1.0, tau * rate),
             pan,
+            rise: 1.0,
+            rd: fall(1.0, (2.5 / hz).clamp(0.0012, 0.004) * rate),
         }
     }
     #[inline]
@@ -102,7 +108,9 @@ impl Mode {
         let re = rest((self.re * self.c - self.im * self.s) * self.d);
         self.im = rest((self.re * self.s + self.im * self.c) * self.d);
         self.re = re;
-        self.im
+        let out = self.im * (1.0 - self.rise);
+        self.rise = rest(self.rise * self.rd);
+        out
     }
 }
 
@@ -308,8 +316,8 @@ impl Voice {
     fn clack(&mut self, vel: f32, p: f32, double: bool) {
         let v = vel.clamp(0.1, 1.5);
         let j = 1.0 + (self.noise.white() * 0.04);
-        // (the contact's click kept low and short: bone on wood, not a tick of metal)
-        self.burst(0.005, 0.34 * v, 2_300.0 * j, 0.9, p, 0.0);
+        // (the contact's click kept low, soft and short: bone on wood, not a tick of metal)
+        self.burst(0.009, 0.2 * v, 1_600.0 * j, 0.7, p, 0.0);
         for (hz, a, tau) in [
             (2_150.0, 0.15, 0.018),
             (3_480.0, 0.05, 0.010),
