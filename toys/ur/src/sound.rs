@@ -213,6 +213,9 @@ struct Voice {
     burst_tone: f32,
     burst_pan: f32,
     burst_lp: Svf,
+    /// The mix rounded off above the lyre's brightest buzz before the limiter, so nothing near the
+    /// top of the band (a knock's first instant) peaks between the samples once it is filmed.
+    out_lp: [Svf; 2],
     /// The hand's rattle: seconds left of knocks.
     rattle: f32,
     /// The seal rolled on over the clay: seconds left of its soft pressing hush.
@@ -235,6 +238,7 @@ impl Voice {
             burst_tone: 2000.0,
             burst_pan: 0.0,
             burst_lp: Svf::default(),
+            out_lp: [Svf::default(), Svf::default()],
             rattle: 0.0,
             press: 0.0,
             press_lp: Svf::default(),
@@ -472,6 +476,8 @@ impl Synth for Voice {
             } else {
                 self.burst = 0.0;
             }
+            let l = self.out_lp[0].tick(l, TOP, 1.4, rate).low;
+            let r = self.out_lp[1].tick(r, TOP, 1.4, rate).low;
             let (l, r) = (soft(l * LEVEL), soft(r * LEVEL));
             if ch == 1 {
                 frame[0] = 0.5 * (l + r);
@@ -486,8 +492,11 @@ impl Synth for Voice {
     }
 }
 
+/// Where the mix is rounded off (Hz).
+const TOP: f32 = 9000.0;
+
 /// The mix's level into the limiter (to about -16 LUFS over a game).
-const LEVEL: f32 = 3.0;
+const LEVEL: f32 = 3.5;
 
 /// Straight below 0.45, then bent smoothly toward 0.66 (about 3.6 dB under full, so a film's encoding,
 /// whose peaks land between the samples, stays under -1.5 dBFS), never past it.
