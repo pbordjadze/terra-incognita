@@ -25,8 +25,8 @@ What was fixed:
 - Whose turn: the mover's bowl is lifted and stands in a pool of lamplight on the mat, readable from
   across the table; a person's turn also shows a stone held up over their bowl.
 - A pass is a stone handed onto the other player's lid.
-- The board's points sit on the lines and every stone, edge and corner, on the wood (checked on 9, 13
-  and 19 lines, phone, iPad and landscape).
+- The board's points sit on the lines and every stone, edge and corner, on the wood (checked on 9 and
+  19 lines on a phone, 9 on an iPad and on its side).
 - Black stones are flat black paper, cut like the whites.
 - The rules say plainly what the paper arm, the incense, the little boards and the komi coins are.
 - A room tone and the stand's hum between moves (the listening check: the quiet at about -49 dBFS).
