@@ -104,3 +104,36 @@ From the film and stills only:
   more would crowd the one thing to read, the crest line. The hit's held beat stays at 0.13 s (the
   critic found it landed). There is no words check script on this base (`tools/toys/words_check.py` is
   absent); the lines were held to its limits by hand.
+
+## Round 3 (the last: a fresh critic, from the film and stills, and the playtest bots)
+
+- **Verdict:** ship yes, all polish. Fixed since round 2: readable crests, the horizon up, the boat, the
+  frigatebird under the bunting, one verb, the pennants to beat. **The one must (the playtest bots): holding
+  pays.** A thumb that only held went about 30 s and a median 450 m, against 120 m for swiping and 15 m for
+  taps. Polish: give the deep band a job; the gold pennants past the flag unmentioned in the rules; a loss at
+  10–11 s (the bunting reset with no catch seen); something of Speightstown (fishing boats on the beach);
+  stray dots at 28–29 s; the museum's ICAIC line a brochure's.
+- **Fixed, the must first:**
+  - *Skimming tires the fish* (`game.rs`). The fish has a vigour that skimming spends (0.55 a second) and
+    flying gives back (0.4 a second; swimming barely, 0.08): a tired tail sculls weakly (at a quarter of its
+    push when spent), so it can't get up to the speed that outruns the dolphinfish, and once spent it lies
+    in the water a moment longer. Held down, it tires inside two seconds and is taken. The new test
+    (`holding_down_does_not_pay`) plays eleven seeds with everything on: a holder's median is 38 m, a thumb
+    that lets go and drops the tail on crests 287 m (it was 387 against 221). The fish playing by itself
+    flies as before (median 189 m; `the_pilot_flies_a_fair_round`). The rules' first line says so: "It can
+    skim only for a moment: held on the water, it tires."
+  - *The loss at 10 s.* It was the first touch: a touch while the fish played by itself reset it under the
+    surface, so the round vanished with no catch. Now the reader takes the fish over as it is, in the air,
+    and the count starts from there (`Game::take_over`); the swell eases to its new size rather than jumping.
+    The start plan is retimed to the new game: taken over in the air, a crest, the bird's stoop ducked onto a
+    second crest, the gold flag passed, one more flight, then down without a hold and the dolphinfish's catch.
+  - *Gold pennants told:* "past it the pennants hang gold" (on purpose: gold is past your best).
+  - *Speightstown:* a strip of sand beyond the chattel houses with three open fishing boats drawn up on it,
+    a white stripe at the gunwale, the masts laid along them.
+  - *The stray dots* are the print's dirt, as meant, but now in about one frame in seven, not two in five.
+  - *The museum's line:* "ICAIC's animation department, founded in 1959; its first films took their look
+    from Cuban posters and political cartoons."
+- **Left, and why:** the deep band stays: since round 2 the dolphinfish follows there in the dull deep paint
+  and rises for the take; more in it would crowd the crest line, the one thing to read. The hit already holds
+  its beat, bursts its sunburst and sounds at once (the critic found it landed), so it is unchanged.
+  Still no words check script on this base; the lines are held to its limits by hand (rules ≤ 200 chars).
