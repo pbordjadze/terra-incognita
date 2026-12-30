@@ -191,8 +191,8 @@ impl Player {
             self.seen = None;
             return false;
         }
-        if open {
-            // seen a fifth of a second later: a quick rear and away
+        if open || me.teetering() {
+            // seen a fifth of a second later (or on its own lip): a quick rear and away
             let seen = *self.seen.get_or_insert(t);
             if t - seen > 0.2 {
                 self.seen = None;

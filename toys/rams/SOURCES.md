@@ -42,9 +42,9 @@ letting go runs it (a tap only stamps), can't stay up past 1.6 s (it drops, blow
 and one that hasn't charged for 8 s while the other has turns away and loses the round. The Denver Zoo's
 hooves that dig in and hold give the brace: a ram standing settled on four hooves grips the rock 2 times as
 well against a shove, one caught up on its hind legs backing 0.4 times, so a charge into a rearing ram
-knocks it a long way and one into a braced ram gains a little. **Invented:** those numbers, the breath (a
+knocks it a long way and one into a braced ram gains a little. Real rams battle on "until one ram finally gives up", so one shove is seldom the end: a ram shoved from up its end catches on its lip, hind hooves scrabbling, and goes over only if it is shoved again from there; on its lip it can't rear, and held it scrambles back up first, so a round takes two or three meetings. **Invented:** those numbers, the breath (a
 charge spends a quarter of it, standing gets it back, a blown ram runs at half the push and its breath
-steams), the footing's dice (±0.3 m/s on each shove), and the long round's end: past 16 s the ledge's ends
+steams), the footing's dice (±0.3 m/s on each shove), the lip, and the long round's end: past 16 s the ledge's ends
 crumble a bite at a time until one ram goes with them. A ram's own mind stands braced, goes at a ram it sees
 rearing, reeling or unsettled, and meets a charge when it is up; against a person it is slower to see and
 sometimes misses. `tests/bots.rs` holds the game to it.

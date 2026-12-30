@@ -60,24 +60,8 @@ impl Mind {
             return self.answer(me, sharp, dt, rng);
         }
         self.meet = None;
-        let open = match other.act {
-            Act::Back | Act::Reel => true,
-            Act::Stand => !other.braced(),
-            _ => false,
-        };
-        if open {
-            if self.open_for == 0.0 {
-                self.see = rng.range(0.1, 0.2) + (1.0 - sharp) * rng.range(0.15, 0.6);
-                // now and then it doesn't see it at all
-                if rng.unit() < 0.35 * (1.0 - sharp) {
-                    self.see = f64::INFINITY;
-                }
-            }
-            self.open_for += dt;
-        } else {
-            self.open_for = 0.0;
-        }
-        let seen = self.open_for > self.see;
+        // on its own lip, it wants off it at once
+        let seen = self.watch(other, dt, sharp, rng) || me.teetering();
         if self.holding {
             if me.spent {
                 self.holding = false;
@@ -111,6 +95,28 @@ impl Mind {
             self.patience = rng.range(0.55, 1.1);
         }
         self.holding
+    }
+
+    /// Watches the other for an opening: whether it has seen one (after the time it takes to see it).
+    fn watch(&mut self, other: &Ram, dt: f64, sharp: f64, rng: &mut Rng) -> bool {
+        let open = match other.act {
+            Act::Back | Act::Reel => true,
+            Act::Stand => !other.braced(),
+            _ => false,
+        };
+        if open {
+            if self.open_for == 0.0 {
+                self.see = rng.range(0.1, 0.2) + (1.0 - sharp) * rng.range(0.15, 0.6);
+                // now and then it doesn't see it at all
+                if rng.unit() < 0.35 * (1.0 - sharp) {
+                    self.see = f64::INFINITY;
+                }
+            }
+            self.open_for += dt;
+        } else {
+            self.open_for = 0.0;
+        }
+        self.open_for > self.see
     }
 
     /// The other is charging: up already, meet it (after the time it takes to see it, unless it misses

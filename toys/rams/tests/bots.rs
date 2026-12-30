@@ -37,6 +37,11 @@ fn a_dumb_thumb_does_not_carry_it_against_the_rams_own_side() {
     for a in [Idle, Mash, Tapper, Holder, Flail] {
         let t = against(a, None);
         assert!(t.share(0) < 0.25, "{a:?} v the toy: {t:?}");
+        // a ram shoved up its end catches on its lip, so a newcomer's round lasts long enough to read
+        assert!(
+            t.median() >= 4.0,
+            "{a:?} v the toy, rounds too short: {t:?}"
+        );
     }
 }
 

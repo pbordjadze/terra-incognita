@@ -52,6 +52,12 @@ const WIND_COST: f64 = 0.25;
 const WIND_BACK: f64 = 0.3;
 /// The footing: how much a clash's shove varies with the loose stones under the hooves (m/s).
 const FOOTING: f64 = 0.3;
+/// Where a ram shoved to its brink catches, its hind hooves on the lip (m of horns from the brink): a ram goes
+/// over only when it is hit already standing near its end (`EDGE`), so it takes two meetings or more.
+const LIP: f64 = BODY - 0.05;
+pub const EDGE: f64 = NEAREST - 0.1;
+/// Scrambling back up off the lip (m/s).
+const SCRAMBLE: f64 = 0.9;
 
 /// The real rules, in the sheet's switches.
 pub const RULES: [&str; 4] = [
@@ -149,6 +155,11 @@ impl Ram {
         }
     }
 
+    /// On its lip: the next shove puts it over, so it wants to charge its way off.
+    pub fn teetering(&self) -> bool {
+        self.d < EDGE + self.lost
+    }
+
     /// Up on its hind legs, backed and ready to go when let go.
     pub fn loaded(&self) -> bool {
         self.act == Act::Back && self.since >= REAR_UP
@@ -231,6 +242,20 @@ impl Ram {
 
     /// Held: backing and rearing; let go, it runs if it's up, stamps if not; held too long, it's blown.
     fn back_step(&mut self, dt: f64, flat: bool) {
+        if self.teetering() {
+            // on its lip it can't rear: held, it scrambles back up off it first, on all fours
+            self.v = ease_to(self.v, SCRAMBLE, dt, 0.12);
+            self.d += self.v * dt;
+            self.since = 0.0;
+            self.rear = ease_to(self.rear, 0.0, dt, 0.15);
+            self.duck = ease_to(self.duck, 0.3, dt, 0.2);
+            if !self.held {
+                self.stamped = true;
+                self.v = 0.0;
+                self.set(Act::Stand);
+            }
+            return;
+        }
         self.v = ease_to(self.v, -BACK_SPEED, dt, 0.12);
         // it backs no nearer its brink than a body and a little (a slip may put it nearer)
         let near = NEAREST + self.lost;
@@ -346,6 +371,8 @@ pub struct Ledge {
     dice: u64,
     /// The two rams' grip on the rock while locked (times the rock's own).
     grip: f64,
+    /// Whether each ram was near its brink when the horns met: only then can this shove put it over.
+    edge: [bool; 2],
 }
 
 impl Default for Ledge {
@@ -363,6 +390,7 @@ impl Ledge {
             slide: 0.0,
             dice: 0x9E37_79B9_7F4A_7C15,
             grip: 1.0,
+            edge: [false; 2],
         }
     }
 
@@ -459,6 +487,24 @@ impl Ledge {
                     amount: self.slide.abs().min(3.0) / 3.0,
                 });
             }
+            if r.d < BODY - 0.1 + r.lost && r.act == Act::Locked && !self.edge[i] {
+                // shoved from well up its end, it catches on the lip, teetering, and the other stops a
+                // hair off its horns
+                let back = LIP + r.lost - r.d;
+                r.d += back;
+                self.rams[1 - i].d -= back + 0.03;
+                self.slide = 0.0;
+                for (k, r) in self.rams.iter_mut().enumerate() {
+                    r.v = if k == i { 0.0 } else { -0.2 };
+                    r.set(Act::Reel);
+                }
+                self.events.push(Ev::Scree {
+                    ram: i,
+                    amount: 1.0,
+                });
+                continue;
+            }
+            let r = &mut self.rams[i];
             if r.d < BODY - 0.1 + r.lost {
                 if falls {
                     r.held = false;
@@ -580,9 +626,9 @@ impl Ledge {
         self.rams[0].d -= over;
         self.rams[1].d -= over;
         if closing < 0.6 {
-            // only touching: they push and stand
+            // only touching: they push and stand (one on its lip holds there)
             for r in &mut self.rams {
-                r.v = -0.3;
+                r.v = if r.teetering() { 0.0 } else { -0.3 };
                 r.set(Act::Reel);
             }
             return;
@@ -596,12 +642,20 @@ impl Ledge {
         self.slide = slide;
         // the one shoved back grips with its own footing, the shover with its own
         self.grip = 0.5 * (self.rams[0].grip() + self.rams[1].grip());
+        for i in 0..2 {
+            let r = &self.rams[i];
+            self.edge[i] = r.teetering();
+        }
         for r in &mut self.rams {
             r.hit = r.v.max(0.0);
             r.held = false;
             r.set(Act::Locked);
         }
-        self.events.push(Ev::Clash { closing, slide, at });
+        self.events.push(Ev::Clash {
+            closing,
+            slide: self.slide,
+            at,
+        });
     }
 
     /// Out of play (counted in, a result standing): a ram up on its hind legs comes down where it is
@@ -701,10 +755,23 @@ mod tests {
     }
 
     #[test]
-    fn shoved_from_near_the_brink_falls() {
+    fn shoved_from_up_its_end_it_catches_on_the_lip() {
         let mut l = Ledge::new();
         l.rams[1].d = NEAREST;
         l.rams[0].d = 2.0 * BRINK - NEAREST - 3.4;
+        l.rams[0].held = true;
+        run(&mut l, 0.4);
+        l.rams[0].held = false;
+        run(&mut l, 3.0);
+        assert!(!l.events.contains(&Ev::Fell { ram: 1 }));
+        assert!(l.rams[1].teetering(), "on its lip: {}", l.rams[1].d);
+    }
+
+    #[test]
+    fn shoved_from_its_lip_it_falls() {
+        let mut l = Ledge::new();
+        l.rams[1].d = LIP;
+        l.rams[0].d = 2.0 * BRINK - LIP - 3.4;
         l.rams[0].held = true;
         run(&mut l, 0.4);
         l.rams[0].held = false;

@@ -679,8 +679,8 @@ impl Toy for Rams {
         Some(info::Rules::lines(&[
             "Bighorn rams in the rut on Ram Mountain, Alberta, rear and meet head on at about 20 mph.",
             "Which gives way? The one with less momentum, or the one caught on its hind legs. The rules are above.",
-            "Hold your half to rear and back up; let go to charge. Too quick a tap only stamps, too long a hold tires it. Lifted, it braces.",
-            "Hit a ram as it rears. One that stops charging gives up. Shove the other off its end three times.",
+            "Hold your half to rear and back up; let go to charge. A quick tap only stamps, a long hold tires it. With no finger down, your ram stands firm on all fours.",
+            "Charge a ram while it is up on its hind legs to knock it far back. Shoved to its edge, it hangs on: hold to climb back before the next shove. A ram that stops charging gives up. Win three rounds.",
         ]))
     }
 
