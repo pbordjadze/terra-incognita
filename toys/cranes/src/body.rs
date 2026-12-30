@@ -8,7 +8,7 @@
 //! secondaries hanging from it in a row (their rounded tips the trailing edge), and the primaries fanned
 //! from the hand, the outer ones parted at the tips like fingers. The neck is one curve from the shoulders to
 //! the head. The paint is what was on the back of the cel: greys for the body, darker for the flight
-//! feathers, a red forehead (which the orthochromatic film, blind to red, prints black), a white cheek, black
+//! feathers, a red forehead (stencilled red on the print, the film being blind to red), a white cheek, black
 //! bill and legs.
 
 use crate::dawn::Flier;
@@ -23,12 +23,13 @@ pub const DARK: [f32; 4] = [0.34, 0.33, 0.34, 1.0];
 pub const FAR_WING: [f32; 4] = [0.27, 0.26, 0.27, 1.0];
 pub const BUSTLE: [f32; 4] = [0.5, 0.46, 0.43, 1.0];
 pub const CHEEK: [f32; 4] = [0.95, 0.95, 0.94, 1.0];
-pub const CROWN: [f32; 4] = [0.78, 0.12, 0.08, 1.0];
+/// Every crane's crown (both sexes have the red skin) is stencilled red on the print: painted on the cel in
+/// the stencil's red, its blue telling the colourist how deep a red to lay (`camera.wgsl`): the roost's own
+/// a deep red, a person's brighter, the reader's the brightest.
+pub const CROWN: [f32; 4] = [1.0, 0.0, 0.26, 1.0];
 pub const WHITE: [f32; 4] = [0.97, 0.97, 0.97, 1.0];
-/// The crown of a person's crane, painted pale on the cel where the print is to be stencilled red
-/// (`camera.wgsl` reads this exact red): full for the reader's, `PEOPLE` for everyone else's.
 pub const STENCIL: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-pub const PEOPLE: [f32; 4] = [1.0, 0.0, 0.25, 1.0];
+pub const PEOPLE: [f32; 4] = [1.0, 0.0, 0.12, 1.0];
 
 /// The layers of a figure, laid far to near.
 pub const FAR_LEG: u8 = 0;
@@ -159,7 +160,7 @@ pub const STAND: Pose = Pose {
     one_leg: false,
 };
 
-fn wing_lerp(a: Wing, b: Wing, k: f32) -> Wing {
+pub(crate) fn wing_lerp(a: Wing, b: Wing, k: f32) -> Wing {
     Wing {
         arm: a.arm + (b.arm - a.arm) * k,
         bend: a.bend + (b.bend - a.bend) * k,
@@ -169,14 +170,14 @@ fn wing_lerp(a: Wing, b: Wing, k: f32) -> Wing {
 }
 
 /// The wing folded against the body: where a stroke starts and ends.
-const FOLDED: Wing = Wing {
+pub(crate) const FOLDED: Wing = Wing {
     arm: PI * 1.02,
     bend: 0.1,
     open: 0.0,
     fore: 0.55,
 };
 /// Up over the back at the top of a leap, the primaries fanned.
-const RAISED: Wing = Wing {
+pub(crate) const RAISED: Wing = Wing {
     arm: PI * 0.56,
     bend: 0.5,
     open: 1.0,
@@ -191,8 +192,8 @@ const DOWN: Wing = Wing {
 };
 /// Half open and drooped, in a bow.
 const DROOP: Wing = Wing {
-    arm: PI * 1.1,
-    bend: -0.15,
+    arm: PI * 1.13,
+    bend: -0.3,
     open: 0.45,
     fore: 0.85,
 };
@@ -220,6 +221,7 @@ pub fn pose(c: &Crane, t: f32) -> Pose {
     p.head[1] += bob;
     p.sink = breathe;
     match c.act {
+        Act::Stand if c.who == crate::roost::Who::Wild => rest(c, t, &mut p),
         Act::Stand => {}
         Act::Alert => {
             p.head = [0.17, 1.27];
@@ -304,6 +306,52 @@ pub fn pose(c: &Crane, t: f32) -> Pose {
         }
     }
     p
+}
+
+/// The ways a crane of the roost's own stands between its calls (head, neck's bend, bill), each a while.
+const RESTS: [([f32; 2], [f32; 2], f32); 5] = [
+    (STAND.head, STAND.bend, STAND.bill),
+    // head down, the bill in the water
+    ([0.44, 0.3], [0.4, 0.74], -1.3),
+    // the neck drawn in, resting
+    ([0.13, 0.97], [0.15, 0.9], -0.12),
+    // the bill laid back in the feathers of the back, dozing on its feet
+    ([0.02, 0.9], [0.17, 0.93], -2.75),
+    // tall, looking round
+    ([0.18, 1.26], [0.16, 1.05], -0.06),
+];
+
+/// Which rest a crane keeps in the `n`th stretch of its night (one in three the plain stand).
+fn rest_of(seed: u32, n: i64) -> usize {
+    let mut x = (seed as u64) ^ (n as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    x ^= x >> 31;
+    x = x.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    x ^= x >> 29;
+    match x % 12 {
+        0..=3 => 0,
+        4..=5 => 1,
+        6..=7 => 2,
+        8..=9 => 3,
+        _ => 4,
+    }
+}
+
+/// A crane of the roost's own standing: not stamped from one drawing, each keeps a way of standing for a
+/// stretch of seconds of its own and moves into the next over most of a second.
+fn rest(c: &Crane, t: f32, p: &mut Pose) {
+    let span = 7.0 + (c.seed % 5) as f32;
+    let at = t / span + (c.seed % 1000) as f32 / 1000.0;
+    let n = at.floor();
+    let k = smooth(0.0, 0.9 / span, at - n);
+    let a = RESTS[rest_of(c.seed, n as i64 - 1)];
+    let b = RESTS[rest_of(c.seed, n as i64)];
+    let bob = p.head[1] - STAND.head[1];
+    p.head = mix2(a.0, b.0, k);
+    p.head[1] += bob;
+    p.bend = mix2(a.1, b.1, k);
+    p.bill = a.2 + (b.2 - a.2) * k;
+    let down = |r: ([f32; 2], [f32; 2], f32)| if r.2 < -1.0 && r.2 > -2.0 { 1.0 } else { 0.0 };
+    p.tilt = -0.22 * (down(a) + (down(b) - down(a)) * k);
 }
 
 /// A point on the neck's curve (a quadratic from the shoulders to the head).
@@ -476,19 +524,28 @@ pub fn wing(s: &mut Sheet, shoulder: [f32; 2], w: Wing, c: [f32; 4], q: [f32; 4]
     }
     let chord = (0.14 + 0.15 * open) * k.max(0.6);
     let rf = 0.028 * k.max(0.7);
-    // the secondaries, hanging in a row from the arm, a little longer toward the body
+    // the secondaries, hanging in a row from the arm. Spread, they are a little longer toward the body; half
+    // open and drooped (a bow, a call), they fan from the arm, short at the body and longest at the wrist, so
+    // the trailing edge sweeps down into the primaries in a curve and not a straight edge under a block
     let rows = 9;
-    for i in 0..rows {
+    let droop = smooth(0.85, 0.3, open);
+    let feather = |i: usize| {
         let f = (i as f32 + 0.3) / rows as f32;
         let root = mix2(shoulder, wrist, f);
-        let len = chord * (1.08 - 0.25 * f);
-        let lean = add(n, scale(arm, -0.25 + 0.2 * f));
+        let spread = 1.08 - 0.25 * f;
+        let fanned = 0.5 + 0.62 * f.powf(0.8) + 0.06 * (f * 7.0).sin();
+        let len = chord * (spread + (fanned - spread) * droop);
+        let along = -0.25 + 0.2 * f + droop * (-0.45 + 0.85 * f);
+        let lean = add(n, scale(arm, along));
         let ll = (lean[0] * lean[0] + lean[1] * lean[1]).sqrt().max(1e-3);
-        let end = add(root, scale(lean, len / ll));
-        s.part(root, end, rf, q);
+        (root, scale(lean, 1.0 / ll), len)
+    };
+    for i in 0..rows {
+        let (root, u, len) = feather(i);
+        s.part(root, add(root, scale(u, len)), rf, q);
     }
     // the primaries fanned from the hand, the outer ones longest, parted at the tips
-    let fan = 0.1 + 0.16 * open;
+    let fan = 0.1 + 0.16 * open + 0.1 * droop;
     let side = if n[0] * (-arm[1]) + n[1] * arm[0] > 0.0 {
         1.0
     } else {
@@ -523,14 +580,12 @@ pub fn wing(s: &mut Sheet, shoulder: [f32; 2], w: Wing, c: [f32; 4], q: [f32; 4]
         if i % 2 == 1 {
             continue;
         }
-        let f = (i as f32 + 0.3) / rows as f32;
-        let root = mix2(shoulder, wrist, f);
-        let len = chord * (1.08 - 0.25 * f);
-        let lean = add(n, scale(arm, -0.25 + 0.2 * f));
-        let ll = (lean[0] * lean[0] + lean[1] * lean[1]).sqrt().max(1e-3);
-        let a = add(root, scale(lean, len * 0.5 / ll));
-        let b = add(root, scale(lean, len * 0.92 / ll));
-        s.line(a, b, 0.0035);
+        let (root, u, len) = feather(i);
+        s.line(
+            add(root, scale(u, len * 0.5)),
+            add(root, scale(u, len * 0.92)),
+            0.0035,
+        );
     }
     for i in 0..7 {
         let f = i as f32 / 6.0;
@@ -557,7 +612,12 @@ pub fn flying(f: &Flier, crown: [f32; 4], out: &mut Vec<Part>) {
         (a, 0.45 + 0.55 * a.sin().abs())
     };
     let neck_up = if f.landing { 0.3 } else { 0.05 };
-    let legs = if f.landing { -1.2 } else { -0.03 };
+    // legs down and forward coming in; going, hanging at first (as it left the water) and drawn up behind
+    let legs = if f.landing {
+        1.25
+    } else {
+        -0.03 + 1.43 * (1.0 - smooth(0.0, 0.9, f.age))
+    };
     let w = Wing {
         arm,
         bend: if f.landing { 0.4 } else { 0.2 },

@@ -85,6 +85,8 @@ pub struct Piano {
     roll: [i32; 6],
     roll_n: usize,
     roll_in: f32,
+    /// whether the roll has begun (its first chord is struck at once, not a beat in)
+    begun: bool,
 }
 
 impl Piano {
@@ -99,6 +101,7 @@ impl Piano {
             roll: [0; 6],
             roll_n: 0,
             roll_in: 0.0,
+            begun: false,
         }
     }
 
@@ -182,6 +185,10 @@ impl Piano {
     fn advance(&mut self, scene: u8, stir: f32, play: bool) {
         let bpm = [66.0, 60.0, 70.0, 84.0][scene.min(3) as usize] + 10.0 * stir;
         let beat_len = self.rate * 60.0 / bpm;
+        if play && !self.begun {
+            self.begun = true;
+            self.on_beat(scene, stir);
+        }
         // the roll's eighths: on the beat and half way
         let half = (self.pos < beat_len * 0.5) && (self.pos + 1.0 >= beat_len * 0.5);
         self.pos += 1.0;

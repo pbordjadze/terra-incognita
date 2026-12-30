@@ -63,13 +63,25 @@ other and the rest in rows past the sandbar, never one straight behind another o
 (the real roost is far denser: "cocktail party clusters"); about 85 cranes near the blind and 900 in the far
 channels, where the real roost
 here holds many thousands. The sandbars, the far bank's bare cottonwoods (it is March, before leaf-out) and the
-moon are drawn, not mapped.
+moon are drawn, not mapped. The roost's own cranes stand each in a way of its own for a few seconds at a time (head
+up, head down with the bill in the water, neck drawn in, bill laid back dozing, tall and looking round) and are a
+little bigger and smaller than one another (drawn, not from a source here).
+
+**Going up.** Rosen (above): "A bird raises its wings in a sort of lazy flap, almost like a yawn, before rising into
+the air" and "others seem pulled after it by invisible strings, though there's no hurry." So a crane goes up in
+in-betweens (`takeoff.rs`): the wings raised first, a crouch, a few running steps on the water with the wings
+beating and spray kicked up, then the first full wingbeats with the legs hanging, drawn up behind it once it flies;
+those of a wave go a beat after one another. The running steps are ordinary for a big bird lifting off water, not
+from a source here. Invented: one crane in seven of the roost's own stays when the rest have gone, still standing as
+the iris closes; one in seven of a wave circles back and comes down again a few seconds later, and a person's crane
+(the reader's with its mate) always does, so it can go again while the morning lasts.
 
 **People.** Each person with the toy open is one crane standing in the shallows past the sandbar (`world.rs`), shown
 only as a crane: on the roost's own crane's place, which flies off as theirs touches down and comes back when they go.
-The reader's crane is the nearest, with its mate just behind it; its crown is stencilled red on the print and rings
-run out on the water from its feet (at each touch, and every few seconds besides); everyone else's crown is
-stencilled a duller red, with one quiet ring where it stands (see the look, below). Their calls and dances are answered by the roost as any crane's are; their dancing raises the roost's
+The reader's crane is the nearest, with its mate just behind it; its crown is stencilled the brightest red on the
+print and rings run out on the water from its feet (at each touch, and every few seconds besides); another person's
+crane has a brighter red than the roost's own, one quiet ring where it stands and a fainter ring running out at each
+of their moves (see the look, below). The first others to come take the nearest places past the sandbar. Their calls and dances are answered by the roost as any crane's are; their dancing raises the roost's
 excitement more than a wild crane's does. Nothing about them is sent but that.
 
 ## The look
@@ -106,21 +118,23 @@ painted onto that sheet as a held cel, again only when it changes. The cranes th
 drawing on the cel (`figure.rs`, `body.rs`): each layer of a figure is inked first, every part fattened in black,
 then painted over in opaque greys, a red forehead, white cheeks, so it stands in its own black line, twelve drawings a second, each
 photographed for two frames of 24. The camera (`camera.wgsl`) sees the stand as orthochromatic stock does, blind to
-red, so the red foreheads print black (as they would have); each cel sits a hair differently on the pegs; the
-exposure varies frame to frame; the negative's grain, dust and a scratch now and then are in the print. Each scene is
+red, so the red foreheads would print black (the stencil lays them red again, below); each cel sits a hair differently on the pegs; the
+exposure varies frame to frame; the negative's grain is in the print (a scratch, dark specks and the dust's white sparkle were tried and taken out: in a still they read as faults in the drawing). Each scene is
 its own piece of print, dyed blue for the night, lavender for dusk and the grey before dawn, yellow for the sunrise,
 and spliced (a jump and a flash at the join); an iris opens on the night and closes on it.
 
-One colour more than the tint: the people's cranes' crowns. Prints were coloured by hand through stencils in Hurd's
+One colour more than the tint: the cranes' crowns (both sexes have the red skin: the International Crane Foundation's
+"red patch on forehead", above, is for the species). Prints were coloured by hand through stencils in Hurd's
 day. Wikipedia, "Pathécolor" (https://en.wikipedia.org/wiki/Path%C3%A9color, fetched December 29, 2026):
 "'Pathécolor', later renamed 'Pathéchrome', was an early mechanical stencil-based film tinting process for movies
 developed by Segundo de Chomón for Pathé in the early 20th century."; "An operator used a blunt stylus to trace the
 outlines of areas of the projected image that were to be tinted one particular color. The stylus was connected to a
 reducing pantograph that caused a sharp blade to cut corresponding outlines through the actual film frame, creating
 the stencil for that color in that frame."; "Each of the final projection prints was matched up with one of the
-stencil films and run through a machine that applied the corresponding dye through the stencil." Here the crown of
-a person's crane is painted pale on the cel (so the negative takes it light, where the wild cranes' red crowns print
-black) and that patch alone is dyed red on the print, as a stencil would dye it, over the scene's tint. Bray's
+stencil films and run through a machine that applied the corresponding dye through the stencil." Here every crane's crown is
+marked on the cel, the mark lighter where the stencil's red is to be laid brighter (the reader's the brightest, a
+person's next, the roost's own a deep red), and those patches alone are dyed red on the print, as a stencil would dye
+them, over the scene's tint. Bray's
 *Bobby Bumps* prints are not known to have been stencilled: this is the toy's borrowing from the same years.
 
 Each figure is drawn in layers, as cels are inked one line over another: the far leg, the far wing, the body with

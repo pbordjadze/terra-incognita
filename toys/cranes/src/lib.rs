@@ -23,6 +23,7 @@ pub mod piano;
 pub mod place;
 pub mod roost;
 pub mod sound;
+pub mod takeoff;
 pub mod view;
 pub mod world;
 
@@ -198,7 +199,7 @@ impl Cranes {
                 // a person's crane far off is heard as a quieter, duller part of the roost than the reader's
                 let other = matches!(who, Who::Other(_));
                 let gain = if mine {
-                    0.95
+                    0.8
                 } else {
                     (3.2 / (d + 1.5)).min(0.7) * if other { 0.5 } else { 1.0 }
                 };
@@ -548,7 +549,7 @@ impl Toy for Cranes {
             "Each March half a million sandhill cranes spend the night standing in the Platte's shallows, out of a coyote's reach.",
             "A call is answered by its mate, then its neighbours. Dancing catches. At dawn they go up in waves.",
             "The rules are above.",
-            "Yours is the nearest. Tap to call; hold to dance, or at dawn to fly. Each crown printed red is someone with this open.",
+            "Yours is the nearest. Tap to call; hold to dance, or at dawn to fly. A crane with a ring round its feet is someone else with this open; theirs and yours answer each other's calls.",
         ]))
     }
 

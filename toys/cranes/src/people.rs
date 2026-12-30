@@ -147,4 +147,36 @@ impl Roost {
             crate::place::pair(&mut self.cranes);
         }
     }
+
+    /// A call between people answered, a beat later, as the roost answers its own: the reader's call by the
+    /// nearest people's cranes (two at most), a person's call by the reader's crane when it stands free (not
+    /// more than once in four seconds, so a crowd's calls don't keep it calling). Both phones do the same, so
+    /// the answer is seen alike on each: here theirs answers yours, there yours answers theirs.
+    pub(crate) fn answer_people(&mut self, i: usize) {
+        let (x, z, who) = (self.cranes[i].x, self.cranes[i].z, self.cranes[i].who);
+        let free =
+            |c: &Crane| c.grounded() && c.answer_in < 0.0 && !c.act.dancing() && c.act != Act::Call;
+        match who {
+            Who::Me => {
+                let mut near: Vec<(f32, usize)> = (0..self.cranes.len())
+                    .filter(|&j| {
+                        matches!(self.cranes[j].who, Who::Other(_)) && free(&self.cranes[j])
+                    })
+                    .map(|j| ((self.cranes[j].x - x).hypot(self.cranes[j].z - z), j))
+                    .collect();
+                near.sort_by(|a, b| a.0.total_cmp(&b.0));
+                for (k, &(_, j)) in near.iter().take(2).enumerate() {
+                    self.cranes[j].answer_in = 0.55 + 0.35 * k as f32;
+                }
+            }
+            Who::Other(_) => {
+                if let Some(m) = self.cranes.iter_mut().find(|c| c.who == Who::Me) {
+                    if free(m) && m.cool < -2.0 && !self.held {
+                        m.answer_in = 0.55;
+                    }
+                }
+            }
+            Who::Wild => {}
+        }
+    }
 }

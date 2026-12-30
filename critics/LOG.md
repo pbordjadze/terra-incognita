@@ -324,3 +324,39 @@ Maker's answer: taken: every phone follows the keeper's herd (half the herd a wo
 ## The Crossing (world toys) · Round 3 · 2026-12-30 ET · build fb96033b · critic fresh
 First: close; two phones now share one herd, the hold shows, the zebras striped, the calls low, sound from the first moment | Weakest: left alone, from about 10 s the swimmers lock into a regular diamond lattice that reads as a formation | Change: break it up (uneven spacing, clumps, stragglers, some swept downstream), keeping the shared herd in step | Polish: crocodiles hard to read (a slow wake, eyes and snout; one coming toward the herd, never closing on a person's animal); a little life on the plain (drifting dust, moving shadows); trails on bank and water that build and stay; the white touch ring in the water looks pinned to the screen; together -14.8 LUFS | Ship: close
 Maker's answer: taken: swimmers keep in loose knots of their own, unevenly across the stream, drifting about within them, each at its own pace, some keeping a body's length of water about them and some shoulder to shoulder; the weakest barely hold against the current and are swept to the ramp's far end or past it (all from each animal's seed and clock, so every phone has the same herd); a crocodile always opens a vee in the current, long when it swims, with bigger eyes and the nostrils' wet knob catching the light, and one that sees a swimmer of the herd's own comes for it from further off (never a person's); cloud shadows and veils of dust go over the plain the herd stands on; hoof and wet-mud traces laid thicker and the river painted back more slowly, so trails build and stay longer. Not taken: the ring in the water is the film's mark of the held finger (the check's, not the toy's), and a held finger does stay where it is; the together plan's sound now measures -16.7 LUFS integrated (peak -4.0 dBFS) without a change to the mix · Conductor: loop closed after round 3
+
+## Cranes on Earl Hurd's cel process · Rounds 1–3 · 2026-12-29 ET · critic fresh each round
+
+- **Round 1:** the dance poses read as paddles and blobs; the crowd a blue jumble; the reader's crane static and
+  unmarked; dawn came as a line, and never for someone alone; touches slow; no ghost finger. *Response (round 2):*
+  dance drawings redrawn from the sources, the crowd placed in rows, the reader's crane marked with rings and the
+  brightest crown, dawn inside the first visit, touches shown at once, a ghost finger.
+- **Round 2:** handsome, reads as a place; dance fixed; dawn at about 31 s; touches inside a quarter second. Weakest
+  the liftoff: the crane snapped from standing to flat flight in one frame and the river sat empty for about 11 s.
+  Then: red crowns on the partner and the whole crowd, keeping the reader's most marked; a crowd of stamped copies;
+  the other person's crane hard to find in the together film; a hairline in the sky and a dark dot on the sandbar.
+  Sound: silent first 0.4 s, a sharp sound on each tap, the liftoff's low wash loud and long.
+- *Response (round 3):* takeoff in in-betweens (`takeoff.rs`: wings raised, a crouch, running steps on the water
+  with spray, the first wingbeats with legs hanging, drawn up once flying); a wave goes a beat after one another;
+  one in seven of a wave circles back and glides down again, the reader's crane and its mate always do, and one in
+  seven of the roost stays on to the iris, so the river is never empty. Every crown stencilled red, the reader's
+  brightest, a person's next, the roost's own deep. The crowd stands in five ways of resting, each its own for a
+  few seconds, and varies in size. The first other person takes a place just past the sandbar kept clear of other
+  figures, with a stronger quiet ring and a ring running out at each of their moves. The print's scratch and dark
+  specks taken out. Sound: the piano's first chord struck at once; the call's bellows swell in over 80 ms with a
+  softer formant and a darker filter; the roll swells and dies, shorter and quieter, the wind machine by the root of
+  how many are up.
+- **Round 3:** lovely; the liftoff, the crowns, the crowd's variety, the silence and the wash fixed. Left: the
+  sandbar's hard cel line broke at its right end into a soft, ragged notch; the other person's crane not findable
+  in the together film (it needs a place of its own, a visible ring, and to answer the reader's calls); the
+  foreground empty after liftoff; the near wing in the bow a rectangular block; a faint dot on the sandbar; a
+  1.5 s hiss at liftoff.
+- *Response (final pass):* each sandbar laid in as one clean shape, its ends rounded and inked round; the first
+  other person stands in the near shallows left of the reader's crane, against the sandbar's light sand and kept
+  clear of other figures, with a steadier, plainer grey ring; a call between people is answered a beat later both
+  ways (the reader's by the nearest two people's cranes, a person's by the reader's crane at most once in four
+  seconds), the same on both phones; after its liftoff the reader's crane circles out over the river in sight and
+  glides back in low and close; a drooped wing's feathers fan from the arm, short at the body and longest at the
+  wrist, so its trailing edge curves into the primaries; the dot was the negative's white dust sparkle, taken out
+  of the print; the liftoff's roll softer and darker, carried by the cloth drum beaten in wingbeats, the wind
+  machine no longer turned up with it. Loop closed after round 3.

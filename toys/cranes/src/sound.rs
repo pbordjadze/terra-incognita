@@ -4,8 +4,8 @@
 //! rolled into a rattle (the crane's rolled "r"), the hen's call quicker and higher, two notes to the
 //! cock's one, so a pair's unison call is heard as one. The far roost is the same call, a long way off and
 //! many at once. A leap's wings are the wind machine's cloth drum turned a turn; a tossed stick the
-//! woodblock; a crane coming down on the water a splash; a wave lifting off a drum roll on the clockwork
-//! drum with the wind machine at full turn and a chord rolled on the piano.
+//! woodblock; a crane coming down on the water a splash; a wave lifting off the cloth drum beaten in
+//! wingbeats over a soft roll on the clockwork drum, and a chord rolled on the piano.
 //!
 //! Every voice is a fixed array: nothing is allocated on the audio thread. A hundred people calling at once
 //! are heard as the roost is, the nearest few clearly and the rest as its din: the calls take the fourteen
@@ -163,10 +163,12 @@ pub struct Voice {
     roll_left: f32,
     roll_next: f32,
     roll_gain: f32,
+    roll_long: f32,
     snare: Reson,
     drum: Reson,
     wind: Reson,
     wind_gain: f32,
+    crank: f32,
     piano: Piano,
     noise: Noise,
     bead_in: f32,
@@ -192,10 +194,12 @@ impl Voice {
             roll_left: 0.0,
             roll_next: 0.0,
             roll_gain: 0.0,
-            snare: Reson::new(2400.0, 0.004, rate),
+            roll_long: 1.0,
+            snare: Reson::new(1100.0, 0.006, rate),
             drum: Reson::new(160.0, 0.08, rate),
-            wind: Reson::new(650.0, 0.0012, rate),
+            wind: Reson::new(1100.0, 0.0012, rate),
             wind_gain: 0.0,
+            crank: 0.0,
             piano: Piano::new(),
             noise: Noise::new(0xC4A7E),
             bead_in: 0.0,
@@ -215,9 +219,9 @@ impl Voice {
             self.calls = [Call::default(); CALLS];
             self.beads = [Call::default(); BEADS];
             self.gusts = [Gust::default(); GUSTS];
-            self.snare = Reson::new(2400.0, 0.004, rate);
+            self.snare = Reson::new(1100.0, 0.006, rate);
             self.drum = Reson::new(160.0, 0.08, rate);
-            self.wind = Reson::new(650.0, 0.0012, rate);
+            self.wind = Reson::new(1100.0, 0.0012, rate);
         }
         self.piano.set_rate(rate);
     }
@@ -232,7 +236,7 @@ impl Voice {
             3.0 + (self.rnd() * 3.0).floor()
         };
         let f0 = if hen { 880.0 } else { 690.0 } * (0.93 + 0.14 * self.rnd());
-        let cut = 1200.0 + 5200.0 * near * near;
+        let cut = 1000.0 + 3000.0 * near * near;
         let c = Call {
             on: true,
             t: 0.0,
@@ -318,8 +322,19 @@ impl Voice {
                 }
                 Hit::Splash { pan, gain } => self.gust(pan, gain * 0.7, 1500.0, 0.22, 1),
                 Hit::Wave { size } => {
-                    self.roll_left = self.roll_left.max(1.2 + 2.4 * size);
-                    self.roll_gain = self.roll_gain.max(0.25 + 0.5 * size);
+                    let long = 0.8 + 1.2 * size;
+                    if self.roll_left <= 0.0 {
+                        self.roll_long = long;
+                        self.roll_left = long;
+                    } else if self.roll_left < long * 0.5 {
+                        // a wave on a wave: the roll carried on, not begun again
+                        self.roll_left = long * 0.5;
+                        self.roll_long = self.roll_long.max(self.roll_left);
+                    }
+                    self.roll_gain = self.roll_gain.max(0.1 + 0.15 * size);
+                    // and the cloth drum turned for the wingbeats going up, which carry it
+                    let beats = (long * 2.8).round().max(2.0) as u8;
+                    self.gust(0.0, 0.3 + 0.3 * size, 300.0, long, beats);
                     let sc = self.ears.scene.get() as u8;
                     let chord = self.piano.now_chord(sc);
                     self.piano.flourish(chord);
@@ -345,11 +360,13 @@ impl Voice {
         c.phase -= c.phase.floor();
         let saw = 2.0 * c.phase - 1.0;
         let note_env = (PI * u).sin().max(0.0).sqrt();
-        let gust = (c.t / 0.03).min(1.0) * ((c.long - c.t) / 0.06).min(1.0);
+        // the bellows filling: a gust that swells in over a twelfth of a second, no click at the pull
+        let on = (c.t / 0.08).min(1.0);
+        let gust = on * on * (3.0 - 2.0 * on) * ((c.long - c.t) / 0.06).min(1.0);
         let roll = 0.5 + 0.5 * (TAU * c.rattle * c.t).sin();
         let am = 0.35 + 0.65 * roll * roll;
         let x = saw * 0.6 + breath * 0.25;
-        let y = x + 1.6 * c.formant.tick(x);
+        let y = x + 1.1 * c.formant.tick(x);
         c.lp += c.lpk * (y - c.lp);
         rest(c.lp) * note_env * gust * am * c.gain
     }
@@ -383,12 +400,18 @@ impl Voice {
             self.roll_left -= 1.0 / rate;
             self.roll_next -= 1.0 / rate;
             let mut x = 0.0;
+            // the roll swells in and dies away (the drummer's crescendo and fall), never a flat wash
+            let k = 1.0 - (self.roll_left / self.roll_long.max(0.1)).clamp(0.0, 1.0);
+            let swell = (PI * k.powf(0.7)).sin();
             if self.roll_next <= 0.0 {
                 self.roll_next = 1.0 / 16.0;
-                x = self.roll_gain * (0.7 + 0.3 * self.rnd()) * (self.roll_left / 1.5).min(1.0);
+                x = self.roll_gain * (0.7 + 0.3 * self.rnd()) * swell;
             }
             let n = self.noise.white();
-            let s = self.snare.tick(n * x * 40.0) * 0.5 + self.drum.tick(x * 30.0) * 0.6;
+            let s = self.snare.tick(n * x * 40.0) * 0.5 + self.drum.tick(x * 30.0) * 0.25;
+            if self.roll_left <= 0.0 {
+                self.roll_gain = 0.0;
+            }
             l += s;
             r += s;
         } else {
@@ -396,8 +419,10 @@ impl Voice {
             self.drum.tick(0.0);
         }
         // the wind machine turning while cranes are in the air
-        let want = self.ears.air.get().clamp(0.0, 1.0) * 0.5
-            + if self.roll_left > 0.0 { 0.3 } else { 0.0 };
+        // (by the root of how many are up, so a sky full is a breeze and not a gale; the crank's turn heard)
+        let turn = 0.75 + 0.25 * (TAU * 0.7 * self.crank).sin();
+        self.crank = (self.crank + 1.0 / rate) % 100.0;
+        let want = self.ears.air.get().clamp(0.0, 1.0).sqrt() * 0.2 * turn;
         self.wind_gain += (want - self.wind_gain) * (1.0 / (0.4 * rate));
         if self.wind_gain > 1e-4 {
             let n = self.noise.white();
