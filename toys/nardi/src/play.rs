@@ -424,7 +424,7 @@ impl Nardi {
         let k = if self.still {
             1.0
         } else {
-            1.0 - (-dt * 6.0).exp()
+            1.0 - (-dt * 10.0).exp()
         };
         for s in 0..2 {
             self.glow[s] += (to[s] - self.glow[s]) * k;

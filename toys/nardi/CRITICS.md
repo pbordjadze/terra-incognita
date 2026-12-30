@@ -32,3 +32,36 @@ Fixed:
 8. Dice shadows half as dark and nearer.
 9. Words: the demo "Flick the dice across your half. Slide a checker to a marked point."; the switch
    "Short nardi (off: long)"; the rules say the mars, what the switch does, the horns, how to sit.
+
+## Round 2 (Dec 29, 2026 ET): Ship: No
+
+The critic: reads as backgammon at once, better than round 1; the Pirosmani supra at both ends gives a
+real sense of place; the dark checkers fixed; strength as wine horns; the rails streakier. But the points
+still smooth, like vector cones. Weakest: the middle still a dead black band with two empty framed boxes,
+the points still too long; whose turn still only which box the dice land in, and in still 1 the dice sat
+on the bar between the boxes; no visible lamp over the mover. The chalked mars a few tiny ticks. The horns
+only on the far side. "Off, short nardi turns long: one way round, nothing hit" cryptic; "as hard as its
+full wine horns" needs the horns to visibly fill.
+
+Fixed:
+1. The middle: each player's field floored in boards of a honey wood, laid in long brush runs with a seam
+   of black between boards and grain dragged along them (`art::paint_floor`); the points 4.3 to 4.6
+   checkers deep (a pile of five stands a little past the tip, as on a real board), the fields at most 3.7,
+   the rest to the feasts (`table.rs`).
+2. The mover: the lamp now swings low over the mover's whole end, its points, tray and supra warm and
+   bright, the other end in a cool dusk at about a third of the light (`cloth.wgsl`: a half-table pool
+   by how far the lamp leans, `p1.w`), and it swings in about a tenth of a second. The dice are
+   gathered and set down in the thrower's tray at once, never slid over the hinge (`play.rs` `within`;
+   test `the_dice_rest_inside_their_own_tray` on a phone and an iPad both ways up). The bar landing was
+   the dice sliding between the trays while the turn passed.
+3. The ending: the dice are taken up and the count chalked big across the winner's tray, a long stroke a
+   point (two for a mars) and a line struck under them, over a smear of dark so it stands on the boards;
+   the running tally's strokes larger (`art::paint_count`, `paint_tally`).
+4. The points: six long strokes of a flat brush side by side from the base, each from its own loading
+   (one runs dry early and leaves a streak of black, now and then a darker mix), a thin stroke carried to
+   the tip, a lighter loading down one side and a dark one down the other (`art::paint_point`).
+5. The horns stand at every end the toy plays (both while it plays itself, the one across from a person,
+   none for two people), larger, and a full one shows its wine to the brim with a drop run down its side.
+6. Words: "Short nardi off is long nardi: all start on one point, both run one way, no hitting." and
+   "Touch your end to sit; the toy plays the other, harder the more wine in its horns (touch them). A
+   friend sits by touching the far dice." (85 words.)
