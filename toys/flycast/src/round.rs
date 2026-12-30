@@ -26,8 +26,12 @@ pub const SHOWN: f64 = 4.5;
 /// How far through its fight (a share) a trout on no one's line throws the hook.
 const SHED: f64 = 0.6;
 pub const IDLE: f64 = 6.0;
-/// The dusk's fall over a hatch's last seconds, and how fast the next evening's light comes back (/s).
-const DUSK: f64 = 8.0;
+/// The dusk's fall over a hatch's last seconds, how far it falls before the evening's row is shown (the
+/// last of it falls with the lantern), how fast that last falls (/s), and how fast the next evening's
+/// light comes back (/s).
+const DUSK: f64 = 5.0;
+const DUSK_HELD: f64 = 0.75;
+const NIGHTFALL: f64 = 0.5;
 const DAWN: f64 = 0.45;
 
 /// The rules the river follows, as the sheet's switches.
@@ -321,11 +325,11 @@ impl Game {
             Phase::Waiting { .. } => 0.0,
             _ => {
                 let e = ((k - (HATCH - DUSK)) / DUSK).clamp(0.0, 1.0);
-                e * e * (3.0 - 2.0 * e)
+                DUSK_HELD * e * e * (3.0 - 2.0 * e)
             }
         };
         if want >= self.dusk {
-            self.dusk = want;
+            self.dusk = want.min(self.dusk + NIGHTFALL * dt);
         } else {
             self.dusk = (self.dusk - DAWN * dt).max(want);
         }

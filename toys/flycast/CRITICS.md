@@ -44,6 +44,25 @@ swirl that never breaks the surface, bends hard aside and drops back to its lie.
 shoulders round the hat, both arms out to the elbows, the forearms and hands over the brim, the rod in the
 right hand.
 
+## Round 3 · 2026-12-30 ET · build b7ea544
+First: still the sunset chalk stream, a line out in the first second, a refusal, a rise taken, dusk, three
+trout laid out under lamplight, morning; the story follows without a word.
+| Best: an untouched evening ends on a dark, empty bank; a played one on three trout by a red hat.
+| Weakest: "A fly the line pulls is refused" reads twice.
+| Change (all polish): 1 reword that line; 2 shorten the dark, empty stretch before the catch is laid out
+(about 4 s); 3 the angler a body and a rod arm; 4 the museum buttons' empty dashes (the kit's rendering
+tool draws those, not the toy: left).
+| Ship: yes.
+
+Maker's answer: 1 "Trout refuse a fly the line drags. When one takes, wait a beat, then flick."; the cast
+line "over a rise"; the rules 42 words. 2 Dusk falls over the hatch's last 5 s, not 8, and only three
+quarters of the way; the last of the dark comes down with the lantern as the row is shown, so the river
+is never dim and empty for long. 3 The coat broader than the hat, the low sun along the shoulders, the
+sleeves lighter than the coat with a soft dark edge, both arms bent at the elbow: the rod arm's forearm
+rises to the butt, the other to the line or the net.
+
+Done after round 3: the critic said ship, and what was left was polish, taken here.
+
 ## The maker's own looks before round 1 (not a critic)
 - The first renders read small and dark from the bank: the angler tiny, the line thin and dark on dark
   water, the trout black ovals, the river a flat plan. Answered: the stream in perspective running up to

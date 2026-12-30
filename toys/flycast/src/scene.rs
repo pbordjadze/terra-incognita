@@ -349,7 +349,7 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
     p.line(
         f(0.0, 0.0, 0.8),
         f(0.0, 0.0, 1.38),
-        w(0.3),
+        w(0.36),
         pen.pt(1.0),
         pen.oil(tweed, 1.0),
     );
@@ -404,7 +404,10 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
     forearms(p, pen, g);
 }
 
-const SLEEVE: [f32; 3] = [0.40, 0.36, 0.24];
+/// The sleeves a shade lighter than the coat, so the arms read against it from above.
+const SLEEVE: [f32; 3] = [0.62, 0.55, 0.38];
+/// The arms' dark edge against the coat and the grass.
+const CREASE: [f32; 3] = [0.16, 0.13, 0.08];
 
 /// The shoulders, broad under the hat, and the upper arms out to the elbows.
 fn shoulders(p: &mut Painter, pen: &Pen, tweed: [f32; 3]) {
@@ -417,18 +420,29 @@ fn shoulders(p: &mut Painter, pen: &Pen, tweed: [f32; 3]) {
         pen.pt(1.0),
         pen.oil(darker(tweed, 0.92), 1.0),
     );
+    // the low sun upstream catches the tops of the shoulders
+    p.line(
+        f(-0.2, 0.04, 1.46),
+        f(0.2, 0.04, 1.46),
+        w(0.05),
+        pen.pt(0.8),
+        pen.oil([0.74, 0.60, 0.38], 0.8),
+    );
     let (elbow, l_elbow) = elbows(pen);
+    for (from, to) in [(f(0.2, 0.0, 1.38), elbow), (f(-0.2, 0.0, 1.36), l_elbow)] {
+        p.line(from, to, w(0.11), pen.pt(1.0), pen.oil(CREASE, 0.5));
+    }
     p.line(
         f(0.2, 0.0, 1.38),
         elbow,
-        w(0.075),
+        w(0.09),
         pen.pt(1.0),
         pen.oil(SLEEVE, 1.0),
     );
     p.line(
         f(-0.2, 0.0, 1.36),
         l_elbow,
-        w(0.07),
+        w(0.085),
         pen.pt(1.0),
         pen.oil(SLEEVE, 1.0),
     );
@@ -437,7 +451,7 @@ fn shoulders(p: &mut Painter, pen: &Pen, tweed: [f32; 3]) {
 /// Where the angler's elbows are on the glass: out past the hat's brim, the rod arm's and the other.
 fn elbows(pen: &Pen) -> ([f32; 2], [f32; 2]) {
     let f = |x: f64, y: f64, z: f64| pen.at([ANGLER[0] + x * FIGURE, ANGLER[1] + y, z]);
-    (f(0.3, 0.08, 1.2), f(-0.3, 0.12, 1.15))
+    (f(0.42, -0.14, 1.12), f(-0.38, -0.06, 1.1))
 }
 
 /// The forearms over the brim: the rod hand at the butt, the other at the line or the net; then the rod.
@@ -445,17 +459,20 @@ fn forearms(p: &mut Painter, pen: &Pen, g: &Game) {
     let w = |m: f64| pen.m(m * FIGURE);
     let (elbow, l_elbow) = elbows(pen);
     let left = left_hand(g);
+    for (from, to) in [(elbow, pen.at(HAND)), (l_elbow, pen.at(left))] {
+        p.line(from, to, w(0.095), pen.pt(1.0), pen.oil(CREASE, 0.5));
+    }
     p.line(
         elbow,
         pen.at(HAND),
-        w(0.06),
+        w(0.075),
         pen.pt(1.0),
         pen.oil(SLEEVE, 1.0),
     );
     p.line(
         l_elbow,
         pen.at(left),
-        w(0.055),
+        w(0.07),
         pen.pt(1.0),
         pen.oil(SLEEVE, 1.0),
     );
