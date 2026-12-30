@@ -669,7 +669,7 @@ impl<T: Toy> Monkey<T> {
 const JUNK: &str = "{\"camera\":{\"lon\":1e308,\"lat\":-1e308,\"zoom\":0,\"roll\":1e300},\"t\":1e308,\"day\":-1e308,\"minutes\":1e308,\"known\":[\"\",\"x\"]}";
 
 /// The chrome's parts that may be `null` (absent); a `null` anywhere else is a number that wasn't one.
-const NULLABLE: [&str; 11] = [
+const NULLABLE: [&str; 12] = [
     ".about",
     ".sheet",
     ".caption",
@@ -681,6 +681,7 @@ const NULLABLE: [&str; 11] = [
     ".sheet.wing",
     ".reaction",
     ".reaction.feel",
+    ".halls",
 ];
 
 fn chrome_nulls(v: &serde_json::Value, path: String, out: &mut Vec<String>) {
