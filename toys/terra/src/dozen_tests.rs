@@ -135,3 +135,20 @@ fn a_touch_on_a_pinprick_brings_the_earth_down_until_it_is_a_light() {
     assert!(shown(&terra).contains(&i), "and the pinprick is a light");
     let _ = t;
 }
+
+#[test]
+fn a_stopped_spin_lands_on_a_light_not_a_pinprick() {
+    let (mut terra, mut ctx) = terra();
+    terra.life.pick_dozen_on(Some(20_000));
+    let _ = frames(&mut terra, &mut ctx, 1.0, 0.3);
+    let faint: Vec<usize> = (0..terra.life.doors.len())
+        .filter(|&i| terra.life.faint(&terra.globe, i))
+        .filter(|&i| terra.life.spot(&terra.globe, i).1 > 0.5)
+        .collect();
+    assert!(!faint.is_empty());
+    for &i in &faint {
+        let at = terra.life.spot(&terra.globe, i).0;
+        let got = terra.pick(at, false).expect("a light facing the reader");
+        assert!(!terra.life.faint(&terra.globe, got), "landed on a pinprick");
+    }
+}

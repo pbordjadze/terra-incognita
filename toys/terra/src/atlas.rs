@@ -122,21 +122,7 @@ impl Terra {
             }
             None if self.life.pinprick_at(&self.globe, at).is_some() => {
                 // a pinprick: the Earth comes down to it until it is a light (`doors/dozen.rs`)
-                let i = self.life.pinprick_at(&self.globe, at).unwrap_or_default();
-                self.put_card_away(t);
-                self.life.close_fan();
-                let ([lon, lat], from) = (self.life.at(i), self.globe.camera);
-                let to = Camera {
-                    lon,
-                    lat,
-                    zoom: from
-                        .zoom
-                        .max(self.life.opens_at(i))
-                        .min(self.globe.hand.max_zoom),
-                    roll: from.roll,
-                };
-                self.fly_to(to, t);
-                self.strike(2, 0.18, 0.0);
+                self.down_to_pinprick(at, t);
             }
             None => {
                 // something happens anywhere: a soft ring where the finger was, and the nearest light answers;
@@ -153,6 +139,27 @@ impl Terra {
                 }
             }
         }
+    }
+
+    /// The Earth brought down to the pinprick under `at` until it is a light.
+    fn down_to_pinprick(&mut self, at: [f64; 2], t: f64) {
+        let Some(i) = self.life.pinprick_at(&self.globe, at) else {
+            return;
+        };
+        self.put_card_away(t);
+        self.life.close_fan();
+        let ([lon, lat], from) = (self.life.at(i), self.globe.camera);
+        let to = Camera {
+            lon,
+            lat,
+            zoom: from
+                .zoom
+                .max(self.life.opens_at(i))
+                .min(self.globe.hand.max_zoom),
+            roll: from.roll,
+        };
+        self.fly_to(to, t);
+        self.strike(2, 0.18, 0.0);
     }
 
     /// Light `i` was touched: it stirs and rings, and its card rises (`show_card`), at once or, sooner than

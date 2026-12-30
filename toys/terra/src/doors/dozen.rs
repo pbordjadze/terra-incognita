@@ -78,7 +78,11 @@ impl Life {
                 .filter(|&i| alone(self, i))
                 .collect(),
         );
-        let new = order((0..n).filter(|&i| self.marked_new(i)).collect());
+        let new = order(
+            (0..n)
+                .filter(|&i| self.marked_new(i) && alone(self, i))
+                .collect(),
+        );
         let rest = order((0..n).filter(|&i| alone(self, i)).collect());
         let xyz = |i: usize| LonLat::new(self.doors[i].at[0], self.doors[i].at[1]).to_xyz();
         let mut bright: Vec<usize> = Vec::new();
@@ -110,8 +114,12 @@ impl Life {
     }
 
     /// Whether light `i` is a faint speck now (not a light to touch).
-    pub(super) fn faint(&self, globe: &Globe, i: usize) -> bool {
+    pub(crate) fn faint(&self, globe: &Globe, i: usize) -> bool {
         let Some(b) = &self.dozen else { return false };
+        // (a fanned light is drawn on its spoke, a light, whatever the distance)
+        if self.fan.as_ref().is_some_and(|f| f.doors.contains(&i)) {
+            return false;
+        }
         if self.halls.kind != toy_kit::info::Kind::Place {
             return false;
         }
@@ -124,34 +132,42 @@ impl Life {
     /// The pinpricks, into the painter (pixels: `k` a point), brighter as the Earth comes near.
     pub(super) fn paint_faint(&self, p: &mut Painter, globe: &Globe, k: f64, fade: f64) {
         let near = ((globe.camera.zoom - 1.0) / (OPEN_AT - 1.0)).clamp(0.0, 1.0);
-        let r = Self::size(globe) * (0.26 + 0.1 * near);
+        let r = Self::size(globe) * (0.16 + 0.06 * near);
+        // (none drawn over a light: there it would blot the light, the toy under it reached by coming near)
+        let lights: Vec<[f64; 2]> = self.shown(globe).into_iter().map(|s| s.at).collect();
+        let clear = Self::size(globe) * 1.1;
         let kf = k as f32;
         for i in 0..self.doors.len() {
             if !self.faint(globe, i) {
                 continue;
             }
             let (s, f) = self.spot(globe, i);
-            if f < 0.3 {
+            if f < 0.3
+                || lights
+                    .iter()
+                    .any(|l| (l[0] - s[0]).hypot(l[1] - s[1]) < clear)
+            {
                 continue;
             }
-            let a = (((f - 0.3) / 0.2).clamp(0.0, 1.0) * fade * (0.75 + 0.25 * near)) as f32;
+            let a = (((f - 0.3) / 0.2).clamp(0.0, 1.0) * fade) as f32;
             let c = [(s[0] * k) as f32, (s[1] * k) as f32];
-            let t = self.doors[i].tint;
-            // a clean pinprick, its toy's colour paled toward white, as a far town at night
-            let w = |x: f32| x * 0.35 + 0.65;
-            p.disc(
+            // a clean pinprick of one warm white, as a far town, with a hairline of the night round it so it
+            // holds on ice as on the sea
+            p.ring(
                 c,
-                (r * k) as f32,
-                0.9 * kf,
-                [w(t[0]), w(t[1]), w(t[2]), 0.9 * a],
+                (r * k) as f32 + 0.5 * kf,
+                0.8 * kf,
+                0.6,
+                [0.05, 0.06, 0.12, 0.4 * a],
             );
+            p.disc(c, (r * k) as f32, 0.5 * kf, [1.0, 0.95, 0.84, a]);
             if self.kept.contains(&i) {
                 // one of the reader's own, not today's: its gold, on the path that joins them
                 p.ring(
                     c,
-                    (r * 1.9 * k) as f32,
-                    1.0 * kf,
-                    1.0,
+                    (r * 2.6 * k) as f32,
+                    0.9 * kf,
+                    0.8,
                     [0.98, 0.84, 0.52, 0.8 * a],
                 );
             }
@@ -190,5 +206,14 @@ impl Life {
     pub fn kept_for_test(&mut self, kept: Vec<usize>) {
         self.kept = kept;
         self.pick_dozen();
+    }
+
+    /// A new day while Terra stays open (past midnight): the new day's dozen.
+    pub(super) fn dozen_step(&mut self) {
+        if let (Some(was), Some(now)) = (self.day, day()) {
+            if was != now {
+                self.pick_dozen_on(Some(now));
+            }
+        }
     }
 }

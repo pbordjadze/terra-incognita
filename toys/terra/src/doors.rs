@@ -182,6 +182,7 @@ impl Life {
     pub fn update(&mut self, t: f64, dt: f64) {
         self.rings.retain(|r| t - r.1 < 1.6);
         self.fan_step(dt);
+        self.dozen_step();
         let n = self.doors.len();
         for (i, w) in self.wings.iter().enumerate() {
             self.now[i] = self.halls.now(t, i, n, w);
@@ -368,7 +369,6 @@ impl Life {
                 );
             }
         }
-        self.paint_faint(p, globe, k, fade);
         self.paint_kept(p, globe, k, fade);
         self.paint_fan(p, globe, k, fade);
         self.paint_thread(p, globe, t, k, fade);
@@ -440,6 +440,8 @@ impl Life {
                 );
             }
         }
+        // (the pinpricks over every light's halo, so none is smudged by a neighbour's)
+        self.paint_faint(p, globe, k, fade);
     }
 
     /// A stopped spin's thread from the finger to the light it picked: drawn out over a quarter second, held,

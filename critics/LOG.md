@@ -324,3 +324,15 @@ Maker's answer: taken: a free spin also stands the Earth upright as it turns (th
 ## Finding a toy · Round 3 · 2026-12-28 ET · build dd45fef · critic fresh
 First: the one-finger pick looks right; the Earth stays upright through both spins; the marks read as for two or for a group with no words, apart from the gathered crowns | Weakest: the two-finger stop: one ring shown, its thread from between the fingers, white, to a light with no mark (real) | Change: a ring under each finger, each with its own thread in the light's colour, to a light that wears a mark | Couldn't judge: momentum, the thread's linger, the card rising, sound, haptics | Ship: after fixes
 Maker's answer: taken: each finger stopping the spin leaves its ring and its own thread in the picked light's colour (the white was this build having no toy for company yet, so the pick fell back to the nearest; with toys marked, two fingers pass the nearer plain light for the one that wears a mark: final/two-fingers.png) · Conductor: done, three rounds, the last weakest point fixed and seen
+
+## The day's dozen · Round 1 · 2026-12-30 ET · build 51b1ee0 · critic fresh
+First: the bright dozen mostly stand out and each day differs | Weakest: the pinpricks still wore their toys' coloured halos, so Europe read as a muddy wash, the very blur asked away (real: the pictures came from a stale build of the study) | Change: pinpricks with no halo, a dark rim for ice
+Maker's answer: taken: the study rebuilt; the pinpricks bare. Not taken: a darker Earth (the globe stays as it is liked).
+
+## The day's dozen · Round 2 · 2026-12-30 ET · critic fresh
+First: no smudge from the pinpricks; the dozen read as "go here" | Weakest: pinpricks too big, too coloured, too outlined, like map pins; a bright light's halo smudged its neighbours | Change: 4 to 5 px warm white, no outline, drawn over the halos
+Maker's answer: taken, all three. Not taken here: the gatherings' two dots on top and the gold line's width when near (both from before this change).
+
+## The day's dozen · Round 3 · 2026-12-30 ET · critic fresh
+First: the strength right on land, the days clearly different | Weakest: the pinpricks soft and see-through, tinted by what is under them, lost on ice; pinpricks inside a bright light's glow made a knot (Tokyo) | Change: opaque, one warm white, a crisp edge, a faint dark rim; zoomed in, smaller halos
+Maker's answer: taken: opaque warm white with a hairline rim (reads on Siberia's snow), and no pinprick drawn over a light. Not taken: the halos of full lights zoomed in (the lights' own look, unchanged by this). Done after three rounds; what is left is polish.

@@ -111,12 +111,14 @@ impl Terra {
         }
     }
 
-    /// The toy whose light is nearest `at` (points) among all facing the reader, each gathered light counted
+    /// The toy whose light is nearest `at` (points) among all facing the reader (lights, not pinpricks), each gathered light counted
     /// at its own place; with `together`, among the toys for company, if any face the reader.
     pub(crate) fn pick(&self, at: [f64; 2], together: bool) -> Option<usize> {
         let near = |want: bool| {
             (0..self.life.doors.len())
                 .filter(|&i| !want || self.life.company[i].together())
+                // (a pinprick is not a light to land on: `doors/dozen.rs`)
+                .filter(|&i| !self.life.faint(&self.globe, i))
                 .filter_map(|i| {
                     let (p, f) = self.life.seen_at(&self.globe, i);
                     (f > 0.35).then(|| (i, (p[0] - at[0]).hypot(p[1] - at[1])))
