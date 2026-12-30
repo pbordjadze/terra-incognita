@@ -47,11 +47,12 @@ pub mod shell;
 pub mod sound;
 pub mod switches;
 pub mod voice;
+pub mod watch;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
 pub mod web;
 
 pub use above::{Above, Sheet};
-pub use assets::{Assets, DirAssets, MemoryAssets};
+pub use assets::{not_yet, Arriving, Assets, DirAssets, MemoryAssets, NotYet};
 pub use audio_file::AudioFile;
 pub use chrome::{About, Feel, Haptic, Reaction, Senses};
 #[cfg(target_arch = "wasm32")]
@@ -376,6 +377,13 @@ pub trait Toy: 'static {
     /// shake only. A toy that reads `ctx.sensors` asks for its gravity, field or heading here.
     fn senses(&self) -> Senses {
         Senses::default()
+    }
+    /// Whether what moves now moves slowly enough to be drawn at 60 frames a second where the screen could
+    /// give 120 (a ProMotion iPhone, a fast Android or monitor): the frame asks for fewer frames while it is,
+    /// for the battery and the phone's warmth (`chrome::Chrome::calm`). Every frame drawn is the same picture
+    /// at its own time; only how many. The default: never (a sim, a finger's trail, a fling want every frame).
+    fn calm(&self) -> bool {
+        false
     }
     /// A toy whose picture is the ground seen from straight above, at a true scale, says where it lies
     /// ([`Above`]), so a globe holding it (Terra) can come down onto it under the fingers and hand over

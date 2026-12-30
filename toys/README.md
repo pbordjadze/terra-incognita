@@ -204,7 +204,9 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
   `doors/places.rs`, and its name in the manifest tool.
 - `<toy>/`: one crate a toy (`src/lib.rs` the toy, `src/bin/check.rs` its check binary), `toy.json` (its
   app name and bundle id), `manifest.json` (the data it loads, by name, from where in this repository;
-  its own built data under `<toy>/data/`, never hand-edited, built by a tool in `tools/toys/<toy>/`),
+  its own built data under `<toy>/data/`, never hand-edited, built by a tool in `tools/toys/<toy>/`; every
+  file read in `Toy::new`, never later, since on the web it comes after Terra's first frame and the card waits
+  for `new`: the check's monkey fails a later read),
   `icon.png` (1024 px, drawn from code: `tools/toys/icon.py`), `plans/` (played in CI), and the
   toy's own `SOURCES.md` (every dataset and recording: what is
   measured, what is drawn, the licence and the credit).
