@@ -357,8 +357,8 @@ impl Play {
         let g = &mut self.game;
         match m {
             Msg::State { g: theirs } => {
-                // only a lower seat keeps the game; a phone just in takes it whole
-                if self.adopt || (from < self.me && !line.keeper()) {
+                // only the keeper (the lowest seat here) keeps the game; a phone just in takes it whole
+                if (self.adopt || !line.keeper()) && Some(from) == line.here().first().copied() {
                     self.adopt = false;
                     *g = theirs;
                 }
