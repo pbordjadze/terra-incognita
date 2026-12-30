@@ -39,6 +39,8 @@ pub mod layer;
 pub mod model;
 pub mod museum;
 pub mod paint;
+pub mod rounds;
+pub mod seats;
 pub mod shake;
 #[cfg(target_os = "ios")]
 pub mod shell;
@@ -404,11 +406,10 @@ pub trait Toy: 'static {
     fn together(&self) -> Option<together::Together> {
         None
     }
-    /// What a stranger in this toy's world might send now (a world toy's, `together::Together::world`): the
-    /// headless check's strangers (a plan's `"world"`, chaos) ask it about once a second each, so a crowd
-    /// looks and sounds as a real one would. `seat` is the stranger's, `keeper` whether it keeps the world
-    /// (then the toy's own world, as its keeper would send it, is plausible), `roll` a fresh random number.
-    /// Never called on a phone. None (the default): the strangers only echo what they hear.
+    /// What a stranger in this toy's world (`together::Together::world`) might send now: the check's strangers
+    /// (a plan's `"world"`, chaos) ask it about once a second each, so a crowd looks and sounds real. `seat` is
+    /// the stranger's, `keeper` whether it keeps the world (then the toy's own world is plausible), `roll` a
+    /// fresh random number. Never called on a phone. None (the default): the strangers only echo what they hear.
     fn stranger(&self, _seat: u8, _keeper: bool, _roll: u64) -> Option<String> {
         None
     }
