@@ -67,3 +67,53 @@ start plan's own frames with the fingers' rings drawn and its sound (−15 LUFS)
 where it lands.
 
 Ready for critic round 2.
+
+## Round 2 (Dec 30, 2026)
+
+**Verdict.** Nearly ready to ship. Round 1's fixes had landed: a touch raises a white arc that runs in to
+its flight, the swells crest and climb the steps, each shape of the sound sits on its own flight, and the
+sound was fixed (the pipes' partials level with the surf, consonant, −15 LUFS). Weakest thing: the lower
+40% was flat dark water with orange dashes, and at about 16.5–17.5 s the sea went calm and the sound
+dropped some 20 dB, reading as a dropout. Fixes, ranked: never fall silent (a low swell always reaching a
+flight); life in the deep water (moon glitter a finger breaks, a ferry more often); the shaft and arc on
+the pipe's onset, kept tight; the far swells bent toward the steps sooner, not diagonal ribbons; a mark
+where a touch lands in its first frame, on the phone and not only in the film. Words: "The rules are
+above." was the third line of four; move it last. Couldn't judge latency under a real finger, phone
+playback, a ferry, skill against random.
+
+**What the maker changed.**
+- The calm, first: a ground swell, long and low, rises against each third of the front in turn (a third
+  of its 4.8 s period apart, so one third is always rising, each place wandering along its third), and
+  where it rises a pipe breathes at least that much, under the short swells' rise and draw. A new tool,
+  `examples/calm.rs`, runs the open sea three minutes untouched: the longest stretch with every pipe
+  under a whisper went from 1.3 s to none. The start film's sound now holds between −14 and −23 dB a
+  second throughout.
+- The deep water: the moon's path glitters in a column under it, wider toward you, its dashes changing
+  places drawing by drawing; where a finger heaps the water they scatter, wider and fewer. The first
+  ferry crosses at 12 s (it was 34 s) and then every 30–50 s, so one is in the film.
+- The far swells: a long crest's far parts now lag behind its near ones, so a wake or a swell is steep
+  out at sea and comes round nearly along the shore as it arrives; an open sea's swell also bows most far
+  out. Where a crest reaches the steps, and so what it plays, is unchanged.
+- A touch: a white ring is flung out where the finger lands, in the drawing it lands in (the first
+  frame), and widens and goes in half a second; the arc follows it in.
+- "The rules are above." is the last rules line again.
+
+**Left, and why.** Fix 3 is already as asked: the chord answers the touch at once and plays again as the
+arc's crest reaches the steps (the water's rise is fastest as the crest meets them, which is when the
+pipe speaks), and the bloom follows by a beat, which the critic called right. Phone-speaker playback is
+still measured, not heard. Skill against random is in the film (the drag and the holds against the
+beginner's taps) but not measured.
+
+**Measured.** The playtest: every touch answers in the first frame (17 ms), in sight and in sound (taps
+0.32 and 0.57, drag 0.74, hold 0.94 over a baseline of none). In the start plan's sound the organ is never
+silent now, so a tap's onset can't be cut out against quiet: the beginner's first tap (8.6 s) is +2–4 dB
+in the 8 ms window after its frame.
+
+**Gates, after the round.** Lint clean but for the iOS clippy step this machine can't run; chaos (seeds
+1–3, 30 s: frames 0.02 ms typical, 0.1 ms slowest, opening 4–7 ms), listen (peak 0.65, no subnormals, no
+heap on the audio thread), flashes (none over a quarter of the view) and play-all (7 plans) pass. The film
+for round 3 is the start plan's frames with the fingers drawn and its sound: the attract (a ferry's wake
+playing the flights) to 6 s, a tap far out, a beginner's seven taps anywhere from 8.6 s, a drag along the
+steps from 13.2 s, a ferry from 12 s, two fingers held from 17.6 s.
+
+Ready for critic round 3.
