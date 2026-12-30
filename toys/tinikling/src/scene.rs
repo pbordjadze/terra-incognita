@@ -3,7 +3,7 @@
 //! sheet, looking down at it a little from above, so the far side is higher on the page and smaller.
 //! Everything is drawn here in pencil strokes (`pencil.rs`), a new drawing every frame.
 
-use crate::dance::Side;
+use crate::dance::{Side, HOLD};
 use crate::figure::{self, Hair};
 use crate::pencil::Pencil;
 use std::f64::consts::{PI, TAU};
@@ -162,6 +162,17 @@ pub fn poles(p: &mut Pencil, pose: &Pose) {
         hatch_quad(p, c, -0.2, 4.0, 0.35);
         hatch_quad(p, f, 1.3, 2.5, 0.7);
     }
+    // the ground between them scuffed by the dance: the gap she steps into, its own strip of the plaza
+    if half > 0.16 {
+        let w = half - 0.07;
+        let c = [
+            g(-w, 0.0, -NEAR),
+            g(w, 0.0, -NEAR),
+            g(w, 0.0, FAR),
+            g(-w, 0.0, FAR),
+        ];
+        hatch_quad(p, c, 0.5, 5.0, 0.22);
+    }
     // on the clap the bamboo bows a little where the poles meet, as a cartoonist squashes a blow
     let clap = if pose.open < 0.2 { pose.pulse } else { 0.0 };
     let mid = (FAR - NEAR) * 0.5;
@@ -297,6 +308,7 @@ pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
             laugh,
             glasses: false,
             look: 0.0,
+            ouch: false,
         },
     );
 }
@@ -304,9 +316,19 @@ pub fn clapper(p: &mut Pencil, pose: &Pose, far: bool, seed: u64) {
 /// The dancer: a girl in a patadyong and a kerchief, barefoot, holding her skirt out; caught, she hops
 /// on one foot and holds the other.
 pub fn dancer(p: &mut Pencil, pose: &Pose) {
-    let x = pose.x * OUT;
     let caught = pose.caught >= 0.0;
-    let bounce = if caught {
+    // the poles shut on her ankle: that foot pinned between them, she pitches over away from it
+    let pinned = caught && pose.caught < HOLD;
+    let down = if pose.left_foot { -1.0 } else { 1.0 };
+    let pitch = if pinned {
+        -down * (0.16 + 0.03 * (pose.caught * TAU * 3.0).sin())
+    } else {
+        0.0
+    };
+    let x = pose.x * OUT + pitch;
+    let bounce = if pinned {
+        0.0
+    } else if caught {
         (pose.caught * TAU * 2.4).sin().abs() * 0.1
     } else {
         pose.up * (0.22 + 0.12 * pose.travel.abs().min(1.0) / pose.up.max(0.05))
@@ -325,14 +347,23 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
         &|_| 0.4,
     );
     // she leans into the way she's hopping, and her skirt swings behind
-    let lean = 0.11 * pose.travel;
+    let lean = 0.11 * pose.travel + pitch * 1.2;
     let waist = [base[0] + lean * 0.4, base[1] + 1.02];
     let sh = [base[0] + lean, base[1] + 1.3];
     let head_c = [base[0] + lean * 1.25, base[1] + 1.52];
-    let hem = base[1] + 0.58 + 0.04 * pose.up;
-    let down = if pose.left_foot { -1.0 } else { 1.0 };
-    // landed, both feet are down on the plaza; in the air, the trailing one tucks up behind
-    let lift = 0.02 + 0.3 * pose.up + if caught { 0.3 } else { 0.0 };
+    // (the skirt to the knee, so her legs show plainly against the gap)
+    let hem = base[1] + 0.68 + 0.04 * pose.up;
+    // landed, both feet are down on the plaza; in the air, the trailing one tucks up behind; pinned,
+    // the free one kicks out
+    let lift = 0.02
+        + 0.3 * pose.up
+        + if pinned {
+            0.42
+        } else if caught {
+            0.3
+        } else {
+            0.0
+        };
     let b = Body {
         base,
         waist,
@@ -341,8 +372,9 @@ pub fn dancer(p: &mut Pencil, pose: &Pose) {
         down,
         lift,
         hw: 0.25 + 0.12 * pose.up,
-        swing: -0.08 * pose.travel,
+        swing: -0.08 * pose.travel + pitch * 0.4,
         up: pose.up,
+        pin: pinned.then(|| g(pose.x * OUT, 0.02, 0.0)),
     };
     legs(p, &b);
     skirt(p, &b, pose);
@@ -364,6 +396,8 @@ struct Body {
     swing: f64,
     /// how high in her hop (0..1): both knees tuck at the top
     up: f64,
+    /// the foot she's on, pinned here between the shut poles
+    pin: Option<[f64; 2]>,
 }
 
 fn legs(p: &mut Pencil, b: &Body) {
@@ -372,14 +406,15 @@ fn legs(p: &mut Pencil, b: &Body) {
     let hx = base[0] + b.swing * 0.5;
     // the legs: the foot she's on straight down (tucked up a little at the top of a hop), the other
     // bent up behind
-    figure::leg(
-        p,
-        [hx + down * 0.07, hem + 0.05],
-        [base[0] + down * 0.13 - b.swing, base[1] + 0.3 + tuck],
-        [base[0] + down * 0.1, base[1] + 0.02 + tuck],
-        down,
-        0.065,
-    );
+    let (knee, foot) = match b.pin {
+        // stretched down to where the bamboo holds it
+        Some(f) => ([(hx + down * 0.07 + f[0]) * 0.5, (hem + f[1]) * 0.5], f),
+        None => (
+            [base[0] + down * 0.13 - b.swing, base[1] + 0.3 + tuck],
+            [base[0] + down * 0.1, base[1] + 0.02 + tuck],
+        ),
+    };
+    figure::leg(p, [hx + down * 0.07, hem + 0.05], knee, foot, down, 0.065);
     figure::leg(
         p,
         [hx - down * 0.07, hem + 0.05],
@@ -442,7 +477,15 @@ fn top(p: &mut Pencil, b: &Body, pose: &Pose) {
     // the arms: out holding the skirt's edge, or, caught, one down to the ankle and one flapping
     for side in [-1.0, 1.0] {
         let a = [sh[0] + side * 0.17, sh[1] - 0.04];
-        let (e, h) = if caught && side == -down {
+        let pinned = caught && pose.caught < HOLD;
+        let (e, h) = if pinned {
+            // flung up, flailing for her balance
+            let w = (pose.caught * TAU * 4.0 + side).sin() * 0.08;
+            (
+                [a[0] + side * 0.24, a[1] + 0.1],
+                [a[0] + side * 0.42 + w, a[1] + 0.3 - w],
+            )
+        } else if caught && side == -down {
             (
                 [a[0] + side * 0.12, a[1] - 0.25],
                 [base[0] - down * 0.14, base[1] + lift + 0.08],
@@ -480,6 +523,7 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
             laugh: 0.0,
             glasses: false,
             look: 0.0,
+            ouch: caught && pose.caught < HOLD + 0.4,
         },
     );
     if caught {
@@ -494,9 +538,27 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
                 1.0,
             );
         }
-        if pose.caught < 1.0 {
-            // where the poles met her ankle: the cartoonist's star of a knock
-            star(p, g(0.3, 0.1, -0.15), 0.2 + 0.14 * (1.0 - pose.caught));
+        if pose.caught < HOLD + 0.5 {
+            // where the poles shut on her ankle: the bamboo over it, and the cartoonist's star of a knock
+            // and its lines, big at once and held while they hold her
+            let f = g(pose.x * OUT, 0.06, 0.0);
+            if pose.caught < HOLD {
+                pinch(p, pose);
+            }
+            let k = ((pose.caught - HOLD) / 0.5).clamp(0.0, 1.0);
+            let r = (0.36 - 0.06 * (pose.caught * 5.0).min(1.0)) * (1.0 - k);
+            for i in 0..10 {
+                let a = PI * (i as f64 / 10.0) * 2.0 + 0.15;
+                p.line(
+                    [f[0] + r * 1.15 * a.cos(), f[1] + r * 1.15 * a.sin() * 0.8],
+                    [f[0] + r * 1.7 * a.cos(), f[1] + r * 1.7 * a.sin() * 0.8],
+                    2.2,
+                    1.0 - k,
+                );
+            }
+            if r > 0.02 {
+                star(p, [f[0] + 0.04, f[1] + 0.03], r);
+            }
         }
     }
     if pose.dust > 0.0 {
@@ -525,6 +587,19 @@ fn face_and_marks(p: &mut Pencil, b: &Body, pose: &Pose, head_c: [f64; 2], x: f6
                 );
             }
         }
+    }
+}
+
+/// The shut poles drawn again over her pinned foot: the bamboo has her ankle.
+fn pinch(p: &mut Pencil, pose: &Pose) {
+    let half = GAP * 0.5 * pose.open.clamp(0.0, 1.0) + 0.06;
+    let r = 0.06;
+    for s in [-1.0, 1.0] {
+        let x = s * half;
+        let (b0, b1) = (-0.28, 0.28);
+        p.paper_band(g(x, 0.045, b0), g(x, 0.045, b1), 0.07);
+        p.line(g(x - r, 0.07, b0), g(x - r, 0.07, b1), 1.8, 1.0);
+        p.line(g(x + r, 0.02, b0), g(x + r, 0.02, b1), 1.8, 1.0);
     }
 }
 

@@ -31,7 +31,9 @@ pub const MAX_BPM: f64 = 236.0;
 pub const FLAGS_MAX: usize = 40;
 /// How long a caught ankle is nursed before the plaza rests (s), and how long it rests before the
 /// dancer dances by herself again.
-pub const NURSE: f64 = 2.4;
+pub const NURSE: f64 = 2.9;
+/// How long the poles stay shut on her ankle (s) before they let it go; a touch starts again after.
+pub const HOLD: f64 = 1.1;
 pub const REST: f64 = 5.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -354,9 +356,9 @@ impl Dance {
     pub fn poles(&self, t: f64) -> (f64, f64) {
         match self.mode {
             Mode::Caught => {
-                // held closed on the ankle, then laid open on the ground
-                let k = ((t - self.since - 0.7) / 0.5).clamp(0.0, 1.0);
-                (0.18 + 0.82 * k * k * (3.0 - 2.0 * k), 0.0)
+                // held shut on the ankle, then laid open on the ground
+                let k = ((t - self.since - HOLD) / 0.5).clamp(0.0, 1.0);
+                (0.1 + 0.9 * k * k * (3.0 - 2.0 * k), 0.0)
             }
             Mode::Rest => (1.0, 0.0),
             Mode::Play | Mode::Attract => {
@@ -423,7 +425,7 @@ impl Dance {
     pub fn touch(&mut self, t: f64, side: Side, ghost: bool) {
         match self.mode {
             Mode::Attract | Mode::Rest => self.begin(t, true),
-            Mode::Caught if t - self.since > 0.45 => self.begin(t, true),
+            Mode::Caught if t - self.since > HOLD => self.begin(t, true),
             Mode::Caught => return,
             Mode::Play => {
                 if self.demo && !ghost {
@@ -445,7 +447,8 @@ impl Dance {
         let reach = (self.bar.beat * 0.5).max(GOOD * 1.2);
         let mut best: Option<usize> = None;
         for (i, b) in self.beats.iter().enumerate() {
-            if b.count || b.done {
+            // (a beat whose window has passed untouched still takes a late step: a rough one)
+            if b.count || (b.done && b.tapped.is_some()) {
                 continue;
             }
             let d = (b.t - t).abs();

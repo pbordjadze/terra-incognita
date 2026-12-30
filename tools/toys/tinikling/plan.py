@@ -40,22 +40,43 @@ def round_taps(t0, bars, offs):
     return ev
 
 
+def mash(t0, until, every=0.11):
+    """A reader mashing the screen from the touch at t0 until `until`, alternating halves."""
+    ev = [{"t": round(t0, 3), "tap": "left"}]
+    t, foot = t0 + every, 1
+    while t < until:
+        ev.append({"t": round(t, 3), "tap": ["left", "right"][foot]})
+        foot ^= 1
+        t += every
+    return ev
+
+
 def start():
-    # left alone 7 s (she dances by herself); then a round: eleven clean bars, a rough step in bar 4,
-    # then a step too late in bar 12, caught; a fresh touch, and three bars more
-    events = round_taps(7.0, 12, {(3, 1): 0.16, (11, 2): 0.2})
-    caught = beats(7.0, 12)[-1][0] + 0.2
-    events += round_taps(caught + 2.4, 3, {})
-    end = caught + 2.4 + 9.0
+    # left alone 7 s (she dances by herself); then a round: eight clean bars, a rough step in bar 4,
+    # then a step too late in bar 9, caught; then a round mashed, caught on its first clap (the best's
+    # sign ahead in the dust); a fresh touch, and three clean bars more
+    events = round_taps(7.0, 9, {(3, 1): 0.16, (8, 2): 0.2})
+    caught = beats(7.0, 9)[-1][0] + 0.2
+    second = caught + 2.0
+    clap = beats(second, 1)[-1][0]
+    events += mash(second, clap + 0.05)
+    third = clap + 0.115 + 2.4
+    events += round_taps(third, 3, {})
+    end = third + 9.0
     return {
-        "_": "Left alone the girl dances the tinikling by herself; then a reader's round: a step on every beat, one rough, flags hung bar by bar, then a step too late and her ankle is caught; a touch and the next round starts.",
+        "_": "Left alone the girl dances the tinikling by herself; then a reader's round: a step on every beat, one rough, tallies cut bar by bar, then a step too late and her ankle is caught; then a round mashed, caught on its first clap; a touch and the next round starts.",
         "size": [1179, 2556],
         "ppp": 3,
         "seconds": round(end, 2),
         "fps": 16,
         "events": events,
         "film": {"from": 0.0, "to": round(end, 2), "every": 0.0625},
-        "shots": [3.0, 9.25, 20.13, round(caught + 0.3, 2), round(caught + 1.6, 2)],
+        "shots": [
+            round(beats(7.0, 9)[9][0] + 0.06, 2),
+            round(caught + 0.25, 2),
+            round(clap + 0.115 + 0.4, 2),
+            round(third + 0.25 + 3 * 60 / START + 3 * 60 / START + 2.2, 2),
+        ],
         "audio": True,
         "strict_taps": False,
     }
@@ -69,7 +90,9 @@ def main():
         Path(sys.argv[2]).write_text(json.dumps(plan))
         return
     here = Path(__file__).resolve().parents[3]
-    (here / "toys/tinikling/plans/start.json").write_text(json.dumps(plan, indent=1) + "\n")
+    (here / "toys/tinikling/plans/start.json").write_text(
+        json.dumps(plan, indent=1) + "\n"
+    )
 
 
 if __name__ == "__main__":

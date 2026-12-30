@@ -159,12 +159,17 @@ fn caught(sound: &Sound) {
         vel: 1.0,
         muffled: true,
     });
+    // and the whole plaza's "oh!", then the bandurria laughing
+    sound.hit(Hit::Gasp {
+        people: 10,
+        wait: 0.06,
+    });
     for k in 0..7 {
         sound.hit(Hit::Pluck {
             freq: semis(D4, 12 - 2 * k),
             vel: 0.7,
             pan: 0.2,
-            wait: 0.15 + 0.07 * k as f32,
+            wait: 0.55 + 0.07 * k as f32,
             sour: k % 2 == 1,
         });
     }

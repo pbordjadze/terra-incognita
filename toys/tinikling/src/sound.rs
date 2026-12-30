@@ -31,6 +31,8 @@ pub enum Hit {
     Foot { vel: f32, pan: f32 },
     /// the crowd's hands: how many people, over how long
     Claps { people: u32, secs: f32 },
+    /// the crowd's gasp, "oh!": breath through an open mouth, a voice at a time, `wait` seconds from now
+    Gasp { people: u32, wait: f32 },
     /// a whistled call, the tikling's own (the bird the dance is named for): a quick glide from one
     /// pitch to another over `secs`, `wait` seconds from now. A step's own sound, apart from the band's.
     Call {
@@ -365,6 +367,23 @@ impl Voice {
                         });
                     }
                     self.duck = 1.0;
+                }
+                Hit::Gasp { people, wait } => {
+                    for _ in 0..people.min(10) {
+                        // an "oh": the vowel's two formants, each voice a little apart
+                        let j = 1.0 + 0.12 * self.noise();
+                        let pan = self.noise() * 0.8;
+                        let w = wait + 0.05 * self.noise().abs();
+                        self.knock(
+                            [520.0 * j, 900.0 * j],
+                            [5.0, 6.0],
+                            [1.0, 0.7],
+                            0.11,
+                            0.45,
+                            pan,
+                            w,
+                        );
+                    }
                 }
                 Hit::Claps { people, secs } => {
                     for _ in 0..people.min(14) {

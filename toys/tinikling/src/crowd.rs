@@ -121,7 +121,10 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
     let mut g = Rng::new(w.seed ^ 0xC0FFEE);
     // they bob with the beat a little, more on a cheer; their arms go up on a cheer
     let phase = g.unit() * TAU;
-    let bob = (pose.pulse * 0.025 + pose.cheer * 0.07 * (phase + d as f64 * 0.9).sin().abs()) * s;
+    // and the moment the poles close on her ankle, most of them flinch: a start, hands to their cheeks
+    let (flinch, start) = flinch(w, pose);
+    let bob =
+        (pose.pulse * 0.025 + pose.cheer * 0.07 * (phase + d as f64 * 0.9).sin().abs() + start) * s;
     let base = v(w.x, 0.0, w.z);
     let sitting = w.kind == 9;
     let tall = w.tall * s;
@@ -143,16 +146,17 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
     }
     let up = (pose.cheer * (0.6 + 0.4 * g.unit())).max(wave);
     let hands_up = up > 0.4 && (g.unit() > 0.35 || wave > 0.0);
+    let hands = match (flinch, hands_up) {
+        (true, _) => Hands::Cheeks,
+        (false, true) => Hands::Up,
+        _ => Hands::Down,
+    };
     figure::torso(p, sh, hip, bw, cloth, w.seed, front);
     if front {
-        arms(p, sh, bw, s, hands_up, w.z < 3.0, d as f64 * 1.7 + phase);
+        arms(p, sh, bw, s, hands, w.z < 3.0, d as f64 * 1.7 + phase);
     }
     let hair = hair_of(w);
-    let laugh = if pose.caught >= 0.0 && pose.caught < 1.6 {
-        1.0
-    } else {
-        0.0
-    };
+    let laugh = f64::from(u8::from(pose.caught >= FLINCH && pose.caught < 2.2));
     let look = (-w.x * 0.4).clamp(-1.0, 1.0);
     figure::head(
         p,
@@ -164,11 +168,25 @@ fn watcher(p: &mut Pencil, w: &Watcher, pose: &Pose, d: i64, hidden: bool, wave:
             laugh: f64::max(laugh, wave),
             glasses: hidden,
             look,
+            ouch: flinch,
         },
     );
     if w.kind == 3 && front && !hidden {
         basket(p, head_c, r);
     }
+}
+
+/// Whether a watcher flinches now (most do, as the poles catch her), and how far they start up.
+fn flinch(w: &Watcher, pose: &Pose) -> (bool, f64) {
+    let on = pose.caught >= 0.0 && pose.caught < FLINCH && w.seed % 10 >= 2;
+    (
+        on,
+        if on {
+            0.06 * (1.0 - pose.caught / FLINCH)
+        } else {
+            0.0
+        },
+    )
 }
 
 /// A standing watcher's legs.
@@ -202,11 +220,27 @@ fn hair_of(w: &Watcher) -> Hair {
     }
 }
 
-/// A watcher's arms: up and shaking in a cheer, or hanging.
-fn arms(p: &mut Pencil, sh: [f64; 2], bw: f64, s: f64, hands_up: bool, whole: bool, phase: f64) {
+/// How long the crowd flinches when the poles catch her (s), before they laugh.
+const FLINCH: f64 = 0.8;
+
+/// Where a watcher's hands are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Hands {
+    Down,
+    Up,
+    Cheeks,
+}
+
+/// A watcher's arms: up and shaking in a cheer, at their cheeks in a flinch, or hanging.
+fn arms(p: &mut Pencil, sh: [f64; 2], bw: f64, s: f64, hands: Hands, whole: bool, phase: f64) {
     for side in [-1.0, 1.0] {
         let a = [sh[0] + side * bw * 0.9, sh[1] - 0.05 * s];
-        let (e, h) = if hands_up {
+        let (e, h) = if hands == Hands::Cheeks {
+            (
+                [a[0] + side * 0.1 * s, a[1] - 0.06 * s],
+                [sh[0] + side * 0.21 * s, sh[1] + 0.16 * s],
+            )
+        } else if hands == Hands::Up {
             let shake = 0.04 * (phase + side).sin() * s;
             (
                 [a[0] + side * 0.12 * s, a[1] + 0.12 * s],
@@ -218,7 +252,7 @@ fn arms(p: &mut Pencil, sh: [f64; 2], bw: f64, s: f64, hands_up: bool, whole: bo
                 [sh[0] + side * 0.06 * s, sh[1] - 0.3 * s],
             )
         };
-        if hands_up || whole {
+        if hands != Hands::Down || whole {
             figure::arm(p, a, e, h, 0.04 * s);
         }
     }

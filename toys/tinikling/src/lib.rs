@@ -131,7 +131,7 @@ impl Tinikling {
             next: d.next_step(t).or_else(|| {
                 // after a catch, and resting, her place to start from pulses: a touch begins again
                 let wait = match d.mode {
-                    Mode::Caught => t - d.since - 0.8,
+                    Mode::Caught => t - d.since - dance::HOLD,
                     Mode::Rest => t - d.since,
                     _ => -1.0,
                 };
@@ -199,12 +199,27 @@ impl Tinikling {
         }
     }
 
+    /// A bar cut in the dust, or her ankle caught: drawn at once.
+    fn mark_event(&mut self, e: &Event) {
+        match e {
+            Event::Clean { .. } => self.cut_at = self.t,
+            Event::Caught { .. } => {
+                // the catch drawn at once and held, the frame jolted in the gate: the blow lands
+                self.fresh = true;
+                self.hold_until = self.t + 0.22;
+            }
+            _ => {}
+        }
+    }
+
     /// What the dance did this frame: heard, felt, and shown.
     fn take_events(&mut self, ctx: &mut Ctx) {
         let reader = self.dance.reading() || self.dance.mode == Mode::Caught;
         let streak = self.dance.streak;
         let to = self.dance.hop.to;
-        for e in self.dance.events.drain(..) {
+        // (taken out and put back, keeping its room: no allocation a frame)
+        let mut events = std::mem::take(&mut self.dance.events);
+        for e in events.drain(..) {
             music::play(&self.sound, &e, streak);
             if let Event::Step { quality, foot, .. } = e {
                 if quality == Quality::Perfect {
@@ -233,9 +248,7 @@ impl Tinikling {
                     self.hold_until = self.t + hold;
                 }
             }
-            if let Event::Clean { .. } = e {
-                self.cut_at = self.t;
-            }
+            self.mark_event(&e);
             match e {
                 Event::Strike { .. } => self.struck = self.t,
                 Event::Step { quality, .. } if reader => ctx.feel(match quality {
@@ -248,6 +261,7 @@ impl Tinikling {
                 _ => {}
             }
         }
+        self.dance.events = events;
     }
 }
 

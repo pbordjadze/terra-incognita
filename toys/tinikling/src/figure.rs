@@ -29,6 +29,8 @@ pub struct Head {
     pub glasses: bool,
     /// where the eyes look (−1..1)
     pub look: f64,
+    /// a wince: eyes screwed shut, the mouth an O
+    pub ouch: bool,
 }
 
 /// A head, centre `c`, radius `r`.
@@ -90,7 +92,18 @@ fn features(p: &mut Pencil, c: [f64; 2], r: f64, h: Head, lx: f64) {
     // the eyes: dots, or shut tight in a laugh
     for s in [-1.0, 1.0] {
         let e = [lx + s * 0.34 * r, c[1] + 0.12 * r];
-        if h.laugh > 0.5 {
+        if h.ouch {
+            // screwed shut: a chevron each, pointing in
+            p.path(
+                &[
+                    [e[0] + s * 0.14 * r, e[1] + 0.12 * r],
+                    [e[0] - s * 0.1 * r, e[1]],
+                    [e[0] + s * 0.14 * r, e[1] - 0.12 * r],
+                ],
+                1.6,
+                1.0,
+            );
+        } else if h.laugh > 0.5 {
             p.curve(
                 [e[0] - 0.13 * r, e[1] - 0.02 * r],
                 [e[0], e[1] + 0.14 * r],
@@ -125,7 +138,14 @@ fn features(p: &mut Pencil, c: [f64; 2], r: f64, h: Head, lx: f64) {
     // the mouth: a wide grin, or open and dark
     let m = [lx, c[1] - 0.52 * r];
     let w = 0.36 * r;
-    if h.laugh > 0.5 {
+    if h.ouch {
+        let (rx, ry) = (0.17 * r, 0.21 * r);
+        let o = [m[0], m[1] - 0.06 * r];
+        p.ellipse(o, rx, ry, 1.4, 1.0);
+        p.fill([o[0] - rx, o[1] - ry], [o[0] + rx, o[1] + ry], 0.9, &|q| {
+            ((q[0] - o[0]) / rx).powi(2) + ((q[1] - o[1]) / ry).powi(2) < 0.8
+        });
+    } else if h.laugh > 0.5 {
         p.line(
             [m[0] - w, m[1] + 0.06 * r],
             [m[0] + w, m[1] + 0.06 * r],

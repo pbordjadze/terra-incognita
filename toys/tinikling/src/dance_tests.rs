@@ -144,3 +144,30 @@ fn left_alone_she_dances_and_is_sometimes_caught() {
     }
     assert!((2..60).contains(&caught), "caught {caught} times");
 }
+
+#[test]
+fn a_late_step_is_rough_not_a_stumble() {
+    // a step a little late on a beat that doesn't close: the bar is lost, the round goes on
+    let mut d = Dance::new();
+    d.touch(0.0, Side::Left, false);
+    let mut t = 0.0;
+    let mut foot = Side::Left;
+    let mut last = -1.0;
+    let mut n = 0;
+    while t < 12.0 {
+        t += 0.002;
+        if let Some((bt, idx, _)) = d.next_beat(t - 0.3) {
+            let off = if n == 4 { 0.16 } else { 0.01 };
+            if d.mode == Mode::Play && t >= bt + off && bt > last {
+                assert!(n != 4 || idx == 1);
+                last = bt;
+                n += 1;
+                d.touch(t, foot, false);
+                foot = foot.other();
+            }
+        }
+        d.run(t);
+    }
+    assert_eq!(d.mode, Mode::Play, "a late step tripped her");
+    assert!(d.flags.len() >= 3, "{} flags", d.flags.len());
+}

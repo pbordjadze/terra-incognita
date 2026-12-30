@@ -1,8 +1,7 @@
 //! The marks a cartoonist puts on a moment so it can't be missed: on every step, a burst of strokes off
-//! the foot and the bandurria's note itself drawn rising out of it (two beamed for a perfect step, a
-//! crooked, wilting one for a rough); faint footprints where the next step should land; and the round's
+//! the foot (a double ring for a perfect step, a few crooked ones for a rough); faint footprints where the next step should land; and the round's
 //! score scratched big in the plaza's dust as tallies, five to a gate, with the best round's tallies
-//! ghosted ahead of them and a paper flag on a stick where it ended.
+//! ghosted ahead of them and a board lettered BEST where it ended.
 
 use crate::pencil::Pencil;
 use crate::scene::{g, OUT};
@@ -30,90 +29,42 @@ pub fn step(p: &mut Pencil, k: f64, a: f64, side: f64, took: Took) {
         Took::Rough => 0.5,
     };
     let out = 1.0 - k;
-    if took != Took::Rough {
-        // the burst: strokes thrown out round the foot, quick to fly and slow to fade
-        let n = if took == Took::Perfect { 11 } else { 7 };
-        for i in 0..n {
-            let t = PI * (i as f64 + 0.5) / n as f64;
-            let (r0, r1) = (0.18 + 0.3 * out, 0.32 + 0.42 * out.sqrt());
-            let (r0, r1) = (r0 * big, r1 * big);
+    // the burst: strokes thrown out all round the foot, quick to fly and slow to fade; a perfect
+    // step's a ring of them with a second ring of dashes beyond; a rough one's a few crooked, short
+    let n = match took {
+        Took::Perfect => 16,
+        Took::Good => 10,
+        Took::Rough => 5,
+    };
+    let (weight, dark) = match took {
+        Took::Rough => (1.4, 0.75 * k.sqrt()),
+        _ => (2.6, k.sqrt()),
+    };
+    for i in 0..n {
+        let t = PI * 2.0 * (i as f64 + 0.5) / n as f64 + 0.1;
+        let (r0, r1) = (0.2 + 0.32 * out, 0.38 + 0.5 * out.sqrt());
+        let (r0, r1) = (r0 * big, r1 * big);
+        let bend = if took == Took::Rough { 0.5 } else { 0.0 };
+        p.line(
+            [f[0] + r0 * t.cos(), f[1] + r0 * t.sin() * 0.6],
+            [
+                f[0] + r1 * (t + bend).cos(),
+                f[1] + r1 * (t + bend).sin() * 0.6,
+            ],
+            weight,
+            dark,
+        );
+        if took == Took::Perfect {
+            let (r2, r3) = (r1 + 0.08, r1 + 0.16);
+            let t = t + PI / n as f64;
             p.line(
-                [f[0] + r0 * t.cos(), f[1] + r0 * t.sin() * 0.75],
-                [f[0] + r1 * t.cos(), f[1] + r1 * t.sin() * 0.75],
+                [f[0] + r2 * t.cos(), f[1] + r2 * t.sin() * 0.6],
+                [f[0] + r3 * t.cos(), f[1] + r3 * t.sin() * 0.6],
                 2.0,
-                k.sqrt(),
+                dark,
             );
         }
     }
-    // the note she played, rising off the foot
-    // (thrown out to her side, clear of her skirt, and up)
-    let rise = 0.2 + 0.85 * out;
-    let c = [f[0] + side * (0.6 + 0.3 * out) - 0.1, f[1] + rise];
-    let size = 0.2 * big + 0.06;
-    let dark = k.sqrt();
-    match took {
-        Took::Perfect => beamed(p, c, size, dark, side),
-        Took::Good => note(p, c, size, dark, 0.0),
-        Took::Rough => note(p, c, size, dark, 0.9 + 0.6 * out),
-    }
-}
-
-/// A quaver: a hatched oval head, its stem, its flag; `wilt` bends the stem over (a sour note).
-fn note(p: &mut Pencil, c: [f64; 2], s: f64, dark: f64, wilt: f64) {
-    head(p, c, s, dark);
-    let foot = [c[0] + s * 0.5, c[1] + s * 0.1];
-    let top = [
-        foot[0] + s * 1.2 * wilt.sin(),
-        foot[1] + s * 2.2 * wilt.cos().max(0.2),
-    ];
-    let mid = [foot[0] + s * 0.4 * wilt, foot[1] + s * 1.3];
-    p.curve(foot, mid, top, 1.8, dark);
-    // the flag curls from the stem's top
-    let dir = if wilt > 0.0 { -1.0 } else { 1.0 };
-    p.curve(
-        top,
-        [top[0] + s * 0.9, top[1] - s * 0.5 * dir],
-        [top[0] + s * 0.5, top[1] - s * 1.3 * dir],
-        1.6,
-        dark,
-    );
-}
-
-/// Two quavers beamed: a perfect step's.
-fn beamed(p: &mut Pencil, c: [f64; 2], s: f64, dark: f64, side: f64) {
-    // the second away from her, a little higher
-    let c2 = [c[0] + side * s * 1.5, c[1] + s * 0.45];
-    let tops = [
-        [c[0] + s * 0.5, c[1] + s * 2.3],
-        [c2[0] + s * 0.5, c2[1] + s * 2.3],
-    ];
-    for (q, t) in [(c, tops[0]), (c2, tops[1])] {
-        head(p, q, s, dark);
-        p.line([q[0] + s * 0.5, q[1] + s * 0.1], t, 1.8, dark);
-    }
-    for k in [0.0, 0.38] {
-        p.line(
-            [tops[0][0], tops[0][1] - s * k],
-            [tops[1][0], tops[1][1] - s * k],
-            2.6,
-            dark,
-        );
-    }
-}
-
-fn head(p: &mut Pencil, c: [f64; 2], s: f64, dark: f64) {
-    let (rx, ry) = (s * 0.5, s * 0.34);
-    p.paper(c, s * 0.6);
-    p.ellipse(c, rx, ry, 1.6, dark);
-    p.hatch(
-        [c[0] - rx, c[1] - ry],
-        [c[0] + rx, c[1] + ry],
-        0.5,
-        1.6,
-        1.2,
-        &|q| ((q[0] - c[0]) / rx).powi(2) + ((q[1] - c[1]) / ry).powi(2) < 1.0,
-        &|_| dark,
-    );
 }
 
 /// Footprints where the next step lands (`a` across the poles), pressed darker as its beat nears (`k`):
@@ -164,7 +115,7 @@ fn tally_at(i: usize) -> ([f64; 2], bool) {
 }
 
 /// The score in the dust: `n` tallies this round, the newest freshly cut (`fresh` 1 → 0), and the best
-/// round's ghosted where these haven't reached, with a flag on a stick after its last.
+/// round's ghosted where these haven't reached, with a BEST sign after its last.
 pub fn tally(p: &mut Pencil, n: usize, best: usize, fresh: f64) {
     let h = 0.54;
     for i in 0..n.max(best) {
@@ -198,30 +149,74 @@ pub fn tally(p: &mut Pencil, n: usize, best: usize, fresh: f64) {
     }
     if best > 0 {
         let (q, _) = tally_at(best - 1);
-        pennant(p, [q[0] + 0.2, q[1]], h, n > best);
+        sign(p, [q[0] + 0.2, q[1]], h, n > best);
     }
 }
 
-/// The best round's mark: a stick pushed into the dust after its last tally, a paper flag on it (the
-/// fiesta's, off the string), standing taller once this round has passed it.
-fn pennant(p: &mut Pencil, q: [f64; 2], h: f64, passed: bool) {
-    let tall = if passed { 1.6 } else { 1.35 } * h;
-    let top = [q[0] + 0.02, q[1] + tall];
-    p.line([q[0], q[1] - 0.03], top, 2.0, 1.0);
-    let flag = [top, [top[0] + 0.3, top[1] - 0.09], [top[0], top[1] - 0.2]];
-    p.paper(flag[1], 0.05);
-    p.path(&[flag[0], flag[1], flag[2]], 1.5, 1.0);
-    let inside = move |r: [f64; 2]| {
-        let u = (r[0] - top[0]) / 0.3;
-        (0.0..1.0).contains(&u) && (r[1] - (top[1] - 0.1)).abs() < 0.1 * (1.0 - u)
+/// The best round's mark: a board on a stake pushed into the dust after its last tally, BEST lettered on
+/// it by hand; once this round's tallies pass it, it is knocked askew.
+fn sign(p: &mut Pencil, q: [f64; 2], h: f64, passed: bool) {
+    let tall = 1.3 * h;
+    let tilt: f64 = if passed { -0.42 } else { 0.03 };
+    let (sn, cs) = tilt.sin_cos();
+    let top = [q[0] - sn * tall, q[1] + cs * tall];
+    p.line([q[0], q[1] - 0.03], top, 2.2, 1.0);
+    // the board: kept on the sheet (the near end's tallies run to its edge), turned with its stake
+    let (bw, bh) = (0.74, 0.27);
+    let c = [(top[0] - 0.05).min(1.62), top[1] + 0.02];
+    let at = |u: f64, v: f64| {
+        let (x, y) = ((u - 0.5) * bw, (v - 0.5) * bh);
+        [c[0] + x * cs - y * sn, c[1] + x * sn + y * cs]
     };
-    p.hatch(
-        [top[0], top[1] - 0.2],
-        [top[0] + 0.3, top[1]],
-        0.9,
-        2.0,
+    let corners = [at(0.0, 0.0), at(1.0, 0.0), at(1.0, 1.0), at(0.0, 1.0)];
+    p.paper_band(at(0.0, 0.5), at(1.0, 0.5), bh * 0.55);
+    p.path(
+        &[corners[0], corners[1], corners[2], corners[3], corners[0]],
+        1.8,
         1.0,
-        &inside,
-        &|_| if passed { 0.9 } else { 0.6 },
     );
+    // its grain, faint
+    for v in [0.3, 0.7] {
+        p.line(at(0.04, v), at(0.96, v), 0.8, 0.25);
+    }
+    // the letters, each in a box 0..1 a side, four to the board
+    let letters: [&[&[(f64, f64)]]; 4] = [
+        &[
+            &[
+                (0.0, 0.0),
+                (0.0, 1.0),
+                (0.55, 1.0),
+                (0.78, 0.84),
+                (0.55, 0.52),
+                (0.0, 0.52),
+            ],
+            &[(0.55, 0.52), (0.82, 0.3), (0.62, 0.0), (0.0, 0.0)],
+        ],
+        &[
+            &[(0.78, 1.0), (0.0, 1.0), (0.0, 0.0), (0.78, 0.0)],
+            &[(0.0, 0.52), (0.62, 0.52)],
+        ],
+        &[&[
+            (0.78, 0.88),
+            (0.55, 1.0),
+            (0.2, 1.0),
+            (0.02, 0.82),
+            (0.12, 0.6),
+            (0.66, 0.42),
+            (0.8, 0.2),
+            (0.6, 0.0),
+            (0.2, 0.0),
+            (0.0, 0.14),
+        ]],
+        &[&[(0.0, 1.0), (0.84, 1.0)], &[(0.42, 1.0), (0.42, 0.0)]],
+    ];
+    for (k, strokes) in letters.iter().enumerate() {
+        for stroke in strokes.iter() {
+            let pts: Vec<[f64; 2]> = stroke
+                .iter()
+                .map(|&(u, v)| at(0.1 + 0.21 * (k as f64 + u * 0.72), 0.2 + 0.6 * v))
+                .collect();
+            p.path(&pts, 2.2, 1.0);
+        }
+    }
 }
