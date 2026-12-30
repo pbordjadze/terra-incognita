@@ -1,0 +1,4 @@
+{ "_": "Taps on the sky: each bursts a bubble in the lava lake, bombs thrown from the crater; then a drag across the sky turns the wind and the plumes lean over.", "size": [1179, 2556], "ppp": 3, "seconds": 12, "fps": 24,
+  "events": [{"t": 1.0, "tap": "summit"}, {"t": 4.0, "tap": "sky-left"}, {"t": 7.0, "drag": ["sky-right", "sky-left"], "for": 0.5}],
+  "film": { "from": 0.0, "to": 12.0, "every": 0.041666667, "fingers": true },
+  "shots": [0.9, 1.4, 2.2, 4.5, 8.0, 11.5], "audio": true }
