@@ -441,12 +441,14 @@ impl Game {
         self.news(line, ev);
         let me = line.me();
         let keeper = line.keeper();
+        let keeper_seat = line.here().first().copied();
         for m in line.take() {
             if Some(m.from) == me || m.from >= 8 {
                 continue;
             }
             match wire::read(&m.text) {
-                Some(Msg::World(w)) if !keeper => self.follow(w),
+                // the bay is the keeper's alone to say
+                Some(Msg::World(w)) if !keeper && Some(m.from) == keeper_seat => self.follow(w),
                 Some(Msg::Party(p)) => self.heard(m.from, &p, ev),
                 Some(Msg::Moon(a)) => {
                     self.age = a;
