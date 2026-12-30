@@ -222,6 +222,18 @@ impl Pose {
         out
     }
 
+    fn mirrored(mut self) -> Pose {
+        self.0.swap(1, 2);
+        self.0.swap(5, 7);
+        self.0.swap(6, 8);
+        self.0.swap(9, 10);
+        self.0.swap(11, 12);
+        for q in self.0.iter_mut() {
+            q[0] = -q[0];
+        }
+        self
+    }
+
     fn head(&self) -> [f64; 2] {
         self.0[0]
     }
@@ -231,6 +243,8 @@ impl Pose {
 fn figure(pose: &Pose, out: &mut Vec<Cut>) {
     let [head, sl, sr, neck, hip, el, hl, er, hr, kl, kr, fl, fr, st] = pose.0;
     let arm = |s: [f64; 2]| [s[0] * 1.2, s[1]];
+    // the higher hand (the raised one) holds the seed
+    let up = if hl[1] < hr[1] { hl } else { hr };
     out.extend_from_slice(&[
         // head and shoulders
         Cut::Disc(head, 0.16),
@@ -246,9 +260,9 @@ fn figure(pose: &Pose, out: &mut Vec<Cut>) {
         Cut::Disc(hr, 0.06),
         // what the raised hand holds: a seed, once the hand is up
         Cut::Bar(
-            [hr[0] - 0.04, hr[1] - 0.07],
-            [hr[0] + 0.04, hr[1] - 0.07],
-            0.1 * ((-0.4 - hr[1]) / 0.4).clamp(0.0, 1.0),
+            [up[0] - 0.04, up[1] - 0.07],
+            [up[0] + 0.04, up[1] - 0.07],
+            0.1 * ((-0.4 - up[1]) / 0.4).clamp(0.0, 1.0),
         ),
         // lap
         Cut::Bar(kl, kr, 0.07),
@@ -320,7 +334,11 @@ fn seat(
     };
     let turn = if to == 0 { PI } else { 0.0 };
     let sgn = if to == 0 { -1.0 } else { 1.0 };
-    let (pose, size, dye) = bearing(look, side);
+    let (mut pose, size, dye) = bearing(look, side);
+    if sgn * (mid[0] - 0.5 * l.w) > 0.0 {
+        // the raised hand toward the cloth's middle, never off the screen's edge
+        pose = pose.mirrored();
+    }
     cuts.clear();
     figure(&pose, cuts);
     p.stamp(

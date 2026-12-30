@@ -141,13 +141,19 @@ Ghana, Ntɔnso"; "Ntonso ... about 15 km north of Kumasi" (Wikipedia, "Ntonso").
 - The game's things in the style: seeds are a carved nicker stamp; a house is a long panel (a square wide,
   2.6 deep, so the game fills a phone) with a printed long ring, as houses are carved long in many boards;
   the turn is printed into the cloth: the mover's half with a fresh dip of the comb and stamps, the other
-  half faded, plus small diamonds at the houses a person may sow; the seeds being sown are printed large,
-  held up over the houses with the dent of their shadow, one falling into each house; captured seeds fly
-  to the captor's store and land with a dry stamp's dent; the toy's player is a figure printed seated on a
-  stool (an Asante stool's shape: the curved seat, the middle post, the base; the society's history quoted
-  above has boards "in the shape of a stool") with one, two or three mate masie (wisdom) over its head for
-  its strength; a person's seat is the stool alone; at a game's end the winner's half is printed over with
-  adinkrahene, the chief, square by square out from their store, and their store framed by the comb.
+  half faded, plus small diamonds at the houses a person may sow; each side has a figure printed seated on
+  a stool (an Asante stool's shape: the curved seat, the middle post, the base; the society's history quoted
+  above has boards "in the shape of a stool"), each printed upright for whoever looks at it: the side to move
+  sits up, larger and freshly dipped, one hand raised with a seed in it, the waiting side sits back small
+  and pale; the toy's player wears one, two or three mate masie (wisdom) over its head for its strength, a
+  person's figure none; the seeds being sown are printed large, held up over the houses with the dent of
+  their shadow, one falling into each house; a capture's seeds lift out of their houses together, ringed,
+  held half a second, then fly to the captor's store and land with a dry stamp's dent; a store's empty
+  places are a seed's outline; at a game's end the winner's figure stands, both hands up, the other's
+  sinks, each side's count is printed across its houses with carved numerals (the winner's large and
+  dark, the other's small and pale; printers' wooden numeral stamps, ours), the winner's half is printed
+  over with adinkrahene, the chief, square by square out from their store, their store framed by the
+  comb, and the loser's store fades.
 
 **Invented.** The seed stamp, the house ring and how the game's marks are used are ours. The symbols are cut
 after published pictures, simplified to what a gouge leaves in our three shapes; nothing restricted is used.

@@ -32,3 +32,29 @@ What was done:
    head (tapping it adds one, freshly wet); a person's seat is the stool alone. The rules line says so.
 7. Sound: seeds fall an eighth note apart and each plays the next note of a tune in thirds over the thumb's
    alternating bass, a bar a move round I–IV–I–V; the guitar louder against the board.
+
+## Round 2 (critic, December 30, 2026)
+
+Verdict: now clearly a mancala board you'd want to touch (tall comb-ruled houses, fat stamped beans, the
+seated figure reads as the toy; handsome). Fixed: board size, seeds, sowing. Partly: whose turn (the darker
+half legible only once you know it), captures (no beat), the ending (both stores nearly full: who won is a
+guess). Not fixed: the "wisdom knots" riddle. Weakest: turn and result rest on ink weight alone. Sound peaks
+at 0 dB. Ship: no, close.
+
+What was done:
+1. Whose turn is a figure: each side has one on its stool, printed upright for whoever looks at it (each
+   person their own; one person both; the toy alone, the phone's way up). The side to move sits up, a
+   third larger, freshly dipped, one hand raised high with a seed in it; the waiting one sits back, small
+   and pale. A person's figure has no crown, the toy's its mate masie.
+2. The win: the winner's figure stands, both hands up, the loser's sinks small and pale; each side's count
+   is printed across its emptied houses in carved numerals, the winner's big and dark (25), the other's
+   small and pale; the seeds left on the board fade; the loser's store fades while the winner's is framed.
+3. A capture's beat: the taken houses' seeds lift together, ringed, larger with their shadows falling
+   away, held half a second (`RISE`), then fly; the lift is heard as a handful off the wood and the bar's
+   chord struck and held.
+4. The words: the rules say what the figures are ("The figure with a hand up is to move. The crowned one
+   is the toy: tap it to play harder, one to three marks."), "The rules are above." on the plain line of
+   how to sit down; the switches renamed plainly (Skip the house you emptied, Take a run of houses, Never
+   take every seed, Give seeds to an empty side).
+5. The stores' empty places are printed as seeds' outlines, so the panels read as 25 places to fill.
+6. Sound: a soft knee into a ceiling at 0.83 (−1.6 dBFS); peaks measured under −1.5.
