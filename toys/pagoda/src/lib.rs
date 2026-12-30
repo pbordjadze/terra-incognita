@@ -401,8 +401,8 @@ impl Toy for Pagoda {
 
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
-            "Why has no quake brought down Hōryū-ji's pagoda in 1,300 years? Each storey sways against the next, round a pillar touching none.",
-            "The rules are above. Shake the phone, or rub: the longer, the bigger your quake. Too hard, and the joints go red, then break.",
+            "Hōryū-ji's pagoda has stood through 1,300 years of quakes: each storey sways against the next, around a free-standing pillar.",
+            "The rules are above. Shake the phone, or rub the screen: longer is bigger; too hard breaks the joints.",
             "Pass the phone: the biggest quake left standing wins.",
         ]))
     }

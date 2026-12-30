@@ -21,3 +21,19 @@ Fixed after it:
 - Down, paid off and built again in about five seconds (was eight); a shake after a second of the payoff
   starts the next round.
 - The rules cut from 85 words to 50.
+
+## Round 2 (wave two), December 30, 2026
+
+Verdict: close, not yet. The figures in the print's own hand, the red joints, the large distinct marks and
+the quick rebuild are fixed, and an untouched round reads apart from a played one in about two seconds; but
+left alone, "1707 / 8.6" is stencilled over the pagoda above the player's 8.2 seal and a cold reader takes
+it for someone's score. The banner isn't explained, the rules stumble at about 55 words, and about seven
+idle seconds pass after the rebuild before Japan's quakes come again.
+
+Fixed after it:
+- Japan's quake playing now is told on the scale only: the needle climbs to its notch and its year is
+  underlined in red; nothing of it is stencilled in the sky, which is left to the players' numbers. The
+  needle is cut shorter so it no longer covers the year it points at.
+- The banner carries its winner's magnitude, written down the cloth under the mon as a nobori is written.
+- The rules at 44 words; "round a pillar touching none" and "or rub" rewritten.
+- Japan's next quake comes three seconds after a round (was seven).

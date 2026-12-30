@@ -502,13 +502,22 @@ fn scale(k: &mut Knife, f: &Frame) {
     let mut last = f32::MAX;
     let mut sorted = HISTORY;
     sorted.sort_by(|a, b| a.1.total_cmp(&b.1));
+    // the one of Japan's quakes playing now is told on the scale itself (the needle climbing to it), its
+    // year underlined in red, so it reads as history, not as anyone's score
+    let now = f.q.history().map(|(year, _)| year);
     for &(year, m) in &sorted {
         let y = v.scale_y(m);
-        k.line([x, y], [x + v.s * 0.8, y], line * 0.8, RED);
         // years that would touch go a little up
         let ty = (y - yh * 0.5).min(last - yh * 1.25);
         last = ty;
-        number(k, [x + v.s * 1.05, ty], yh, &format!("{year}"), BLACK);
+        let t = format!("{year}");
+        k.line([x, y], [x + v.s * 0.8, y], line * 0.8, RED);
+        number(k, [x + v.s * 1.05, ty], yh, &t, BLACK);
+        if now == Some(year) {
+            let w = number_width(yh, &t);
+            let (x0, x1) = (x + v.s * 1.0, x + v.s * 1.1 + w);
+            k.line([x0, ty + yh * 1.13], [x1, ty + yh * 1.13], line * 0.7, RED);
+        }
     }
     let mut placed: [[f32; 2]; 4] = [[f32::MAX; 2]; 4];
     for (n, mark) in f.q.marks.iter().enumerate().take(4) {
@@ -560,8 +569,8 @@ fn scale(k: &mut Knife, f: &Frame) {
         k.fill(
             &[
                 [x + line, y],
-                [x + line + a * 1.4, y - a * 0.7],
-                [x + line + a * 1.4, y + a * 0.7],
+                [x + line + a * 1.05, y - a * 0.7],
+                [x + line + a * 1.05, y + a * 0.7],
             ],
             RED,
         );
@@ -595,12 +604,11 @@ fn drum(k: &mut Knife, v: &View, q: &Quake) {
     k.disc(at(DRUM - 1), v.s * 0.2, RED);
 }
 
-/// The magnitude in big numerals: the quake going on, live, at the top; the year of Japan's playing; and
-/// the payoff in the middle of the frame, then flying down to its mark.
+/// The magnitude in big numerals: the quake going on, live, at the top, and the payoff in the middle of
+/// the frame, then flying down to its mark.
 fn numerals(k: &mut Knife, f: &Frame) {
     let v = &f.v;
     let q = f.q;
-    let top = v.size[1] * 0.045;
     match q.phase {
         Phase::Playing { .. } => {
             let h = v.s * 3.2;
@@ -616,28 +624,6 @@ fn numerals(k: &mut Knife, f: &Frame) {
                 BLACK,
             );
             number(k, [c[0] - w * 0.5, c[1] - h * 0.5], h, &t, RED);
-        }
-        Phase::History { .. } => {
-            if let Some((year, m)) = q.history() {
-                let h = v.s * 2.0;
-                let t = format!("{year}");
-                let w = number_width(h, &t);
-                number(k, [v.size[0] * 0.5 - w * 0.5, top], h, &t, BLACK);
-                let h2 = v.s * 1.3;
-                let t2 = if (m * 100.0).round() as i32 % 10 != 0 {
-                    format!("{m:.2}")
-                } else {
-                    format!("{m:.1}")
-                };
-                let w2 = number_width(h2, &t2);
-                number(
-                    k,
-                    [v.size[0] * 0.5 - w2 * 0.5, top + h + v.s * 0.6],
-                    h2,
-                    &t2,
-                    RED,
-                );
-            }
         }
         Phase::Payoff { t } => payoff(k, f, t),
         _ => {}
@@ -707,13 +693,15 @@ fn banner(k: &mut Knife, v: &View, p: &Pose, q: &Quake) {
     k.fill(&cloth, RED);
     let c = v.px(g + x - 1.02 + lean * 0.4, top - 2.1);
     mon(k, c, v.s * 0.6, who, BLACK);
-    for n in 0..3 {
-        let y = top - 4.0 - n as f32 * 1.0;
-        k.line(
-            v.px(g + x - 1.55 + lean * 0.5, y),
-            v.px(g + x - 0.5 + lean * 0.5, y),
-            v.s * 0.09,
-            BLACK,
-        );
+    // the winning quake's magnitude written down the cloth, as a nobori is written: one figure under another
+    let m = (q.marks[b].m * 10.0).round() as i32;
+    let h = v.s * 1.15;
+    let cx = g + x - 1.02 + lean * 0.5;
+    for (d, bottom) in [(m / 10, top - 4.5), (m % 10, top - 6.5)] {
+        let c = v.px(cx, bottom);
+        let t = format!("{}", d.clamp(0, 9));
+        let w = number_width(h, &t);
+        number(k, [c[0] - w * 0.5, c[1] - h], h, &t, BLACK);
     }
+    k.disc(v.px(cx, top - 4.95), v.s * 0.14, BLACK);
 }

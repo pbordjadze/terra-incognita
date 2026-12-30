@@ -37,7 +37,7 @@ const QUIET: f32 = 1.4;
 const LONGEST: f32 = 30.0;
 /// How long the payoff shows (s), and how long the pagoda waits for a player before the next of Japan's.
 const PAYOFF: f32 = 2.8;
-const WAIT: f32 = 7.0;
+const WAIT: f32 = 3.0;
 /// The hardest shake the pagoda holds, with its pillar and joints (g): past every quake on the scale.
 const HOLDS: f32 = 2.45;
 /// How hard Japan's own quakes shake the drawing, left alone (g): long, not violent, well under `HOLDS`.
