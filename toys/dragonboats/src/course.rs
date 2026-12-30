@@ -315,9 +315,24 @@ pub fn crackers(t: &mut crate::hide::Table, c: &Cuts, v: &View, race: &Race, now
 /// A drum seen end on, `r` px across its rim: its shell of `dye`, coins cut round it, the pale head inside,
 /// the cut edges as lines of hide.
 pub fn drum_face(t: &mut crate::hide::Table, m: &More, at: [f32; 2], r: f32, dye: [f32; 3]) {
+    drum_lit(t, m, at, r, dye, HEAD);
+}
+
+/// The drum's pale head, unlit.
+pub const HEAD: [f32; 3] = [0.98, 0.9, 0.7];
+
+/// The drum seen end on, its head of the colour `head` (a phone lights it with what a catch did).
+pub fn drum_lit(
+    t: &mut crate::hide::Table,
+    m: &More,
+    at: [f32; 2],
+    r: f32,
+    dye: [f32; 3],
+    head: [f32; 3],
+) {
     let shell = Look::new(dye).cut(Cut::Coins, 0.09).rim(0.0005);
     t.lay(m.shell, at, 0.0, r, &shell);
-    let head = Look::new([0.98, 0.9, 0.7]).rim(0.0);
+    let head = Look::new(head).rim(0.0);
     t.lay(m.disc, at, 0.0, r * 0.8, &head);
     let edge = Look::new(BLACK).rim(0.008);
     t.lay(m.circle, at, 0.0, r, &edge);

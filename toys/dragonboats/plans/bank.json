@@ -1,0 +1,314 @@
+{
+ "_": "A phone round a big screen whose room ends never falls into the solo race: the second phone leaves at 6 s and stands on the bank until its reader taps to drum alone; the third's line drops at 9 s and it waits as a pad, then comes back to its bench. The rule itself is tested in src/shows.rs.",
+ "size": [
+  1920,
+  1080
+ ],
+ "ppp": 1.5,
+ "seconds": 16,
+ "fps": 20,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  }
+ ],
+ "shots": [
+  {
+   "t": 5.0,
+   "name": "three"
+  },
+  {
+   "t": 8.0,
+   "name": "two"
+  }
+ ],
+ "pads": [
+  {
+   "_": "Stays, pulling now and then.",
+   "events": [
+    {
+     "t": 1.0,
+     "together": "join"
+    },
+    {
+     "t": 3.0,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 3.8,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 4.6,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 5.4,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 6.2,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 7.0,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 7.800000000000001,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 8.600000000000001,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 9.4,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 10.2,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 11.0,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 11.8,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 12.600000000000001,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 13.4,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    }
+   ],
+   "shots": [
+    {
+     "t": 7.0,
+     "name": "seated"
+    }
+   ]
+  },
+  {
+   "_": "Joins, pulls, leaves at 6 s: on the bank, and a tap at 12 s is the reader's choice to drum alone.",
+   "events": [
+    {
+     "t": 1.2,
+     "together": "join"
+    },
+    {
+     "t": 3.0,
+     "drag": [
+      [
+       200,
+       520
+      ],
+      [
+       200,
+       860
+      ]
+     ],
+     "for": 0.28
+    },
+    {
+     "t": 6.0,
+     "together": "leave"
+    },
+    {
+     "t": 12.0,
+     "tap": [
+      195,
+      600
+     ]
+    }
+   ],
+   "shots": [
+    {
+     "t": 5.5,
+     "name": "seated"
+    },
+    {
+     "t": 7.0,
+     "name": "bank"
+    },
+    {
+     "t": 11.5,
+     "name": "still-bank"
+    },
+    {
+     "t": 14.0,
+     "name": "drums-alone"
+    }
+   ]
+  },
+  {
+   "_": "Joins; its line drops at 9 s: it stays a pad, waiting, and comes back to its bench.",
+   "events": [
+    {
+     "t": 1.4,
+     "together": "join"
+    },
+    {
+     "t": 9.0,
+     "together": "drop"
+    }
+   ],
+   "shots": [
+    {
+     "t": 10.0,
+     "name": "waiting"
+    },
+    {
+     "t": 15.5,
+     "name": "back"
+    }
+   ]
+  }
+ ]
+}

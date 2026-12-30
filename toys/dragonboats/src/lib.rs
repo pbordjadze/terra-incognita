@@ -21,6 +21,7 @@ pub mod race;
 pub mod room;
 pub mod scene;
 pub mod screen;
+pub mod shows;
 pub mod sound;
 
 use figures::Cuts;
@@ -28,8 +29,9 @@ use glyphs::Glyphs;
 use hide::{Hides, LampLight, Shapes, Table};
 use race::{Event, Phase, Race};
 use screen::Pieces;
+use shows::Shows;
 use sound::{Hit, Sound};
-use toy_kit::together::{News, Role, Together};
+use toy_kit::together::{News, Together};
 use toy_kit::{info, Ctx, Haptic, PointerEvent, Synth, Toy};
 
 /// Where it is: the Miluo River at Miluo, Hunan (lon, lat).
@@ -48,11 +50,13 @@ pub struct Dragonboats {
     sound: Sound,
     screen: room::Screen,
     pad: pad::Pad,
-    role: Role,
+    shows: Shows,
     t: f64,
     size: [u32; 2],
     ppp: f64,
     cam: f64,
+    /// the camera's goal last step
+    goal: f64,
     still: bool,
     out: Vec<String>,
     /// the crowd's roar now (0..1)
@@ -179,6 +183,27 @@ impl Dragonboats {
                 }
                 pad::Said::Through { len } => self.sound.hit(Hit::Pull { len: len as f32 }),
                 pad::Said::Beat => {}
+                pad::Said::Done { won } => {
+                    if won {
+                        // your own crew's shout, from your hand
+                        let boat = self.pad.part.map_or(0, |p| p.0) as u8;
+                        self.sound.hit(Hit::Shout { vel: 1.0, boat });
+                    } else {
+                        ctx.feel(Haptic::Soft);
+                    }
+                }
+                pad::Said::Roll => {
+                    // the winners' drum roll felt in the hand, the last beat the heaviest
+                    let last = self
+                        .pad
+                        .done
+                        .is_some_and(|d| d.2 as usize == pad::ROLL.len());
+                    ctx.feel(if last { Haptic::Thud } else { Haptic::Firm });
+                    self.sound.hit(Hit::Splash {
+                        vel: if last { 0.9 } else { 0.5 },
+                        quality: 1.0,
+                    });
+                }
             }
         }
     }
@@ -199,16 +224,25 @@ impl Dragonboats {
         let half = (v.w / v.s) as f64 * 0.5;
         let goal = if v.h > v.w {
             // upright, the reader's (red) boat held whole in the middle, from its sweep oar to its dragon
-            a - figures::HULL as f64 * 0.5 - 0.1
+            // (the dragon's head reaches further past the bow than the sweep oar past the stern)
+            a - figures::HULL as f64 * 0.5 + 0.45
         } else {
-            (0.5 * (a + b) - figures::HULL as f64 * 0.5).max(a.max(b) - half + 2.0)
+            (0.5 * (a + b) - figures::HULL as f64 * 0.5).max(a.max(b) - half + 2.6)
         };
         let k = if self.still {
             1.0
         } else {
             1.0 - (-dt * 2.5).exp()
         };
-        self.cam += (goal - self.cam) * k;
+        // the camera eases toward the goal and moves with it as it moves, so a boat going at speed isn't
+        // left trailing past the glass's edge
+        let rate = if dt > 0.0 {
+            ((goal - self.goal) / dt).clamp(-20.0, 20.0)
+        } else {
+            0.0
+        };
+        self.goal = goal;
+        self.cam += rate * dt + (goal - self.cam) * k;
         // back to the line after a race: a cut, not a sweep past the whole course (which flickers)
         if !self.cam.is_finite() || (goal - self.cam).abs() > 25.0 {
             self.cam = goal;
@@ -276,11 +310,12 @@ impl Toy for Dragonboats {
             sound: Sound::default(),
             screen: room::Screen::default(),
             pad: pad::Pad::default(),
-            role: Role::Alone,
+            shows: Shows::Alone,
             t: 0.0,
             size,
             ppp: ctx.ppp,
             cam: -5.0,
+            goal: -5.0,
             still: ctx.reduce_motion,
             out: Vec::new(),
             cheer: 0.15,
@@ -304,8 +339,15 @@ impl Toy for Dragonboats {
 
     fn pointer(&mut self, ctx: &mut Ctx, e: PointerEvent) {
         let y = e.y * self.ppp;
-        match self.role {
-            Role::Pad => {
+        match self.shows {
+            Shows::Bank => {
+                // on the bank: a tap is the reader's choice to drum for the red boat alone
+                if e.phase == toy_kit::Phase::Down {
+                    self.shows = Shows::Alone;
+                    self.pad = pad::Pad::default();
+                }
+            }
+            Shows::Pad => {
                 let checks = self.race.on[0];
                 match e.phase {
                     toy_kit::Phase::Down => self.pad.down(e.id, y, self.t, checks),
@@ -333,24 +375,31 @@ impl Toy for Dragonboats {
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
         let dt = if dt.is_finite() { dt } else { 0.0 };
         self.t = t;
-        let role = ctx.together.role();
-        if role != self.role {
-            // a new part: the room's benches back to the villages, the phone's state anew
+        let shows = self.shows.after(ctx.together.role());
+        if shows != self.shows {
+            // a new part: the room's benches back to the villages; a phone's state anew, except a phone
+            // going to the bank, which keeps its flag and boat to show
             let seats: Vec<u8> = self.screen.parts.keys().copied().collect();
             for s in seats {
                 self.screen.unseat(&mut self.race, s);
             }
-            self.pad = pad::Pad::default();
-            self.role = role;
+            if shows != Shows::Bank {
+                self.pad = pad::Pad::default();
+            }
+            self.shows = shows;
         }
-        match role {
-            Role::Pad => self.be_pad(ctx),
-            Role::Screen => {
+        match shows {
+            Shows::Pad => self.be_pad(ctx),
+            Shows::Bank => {
+                let _ = ctx.together.take_news();
+                let _ = ctx.together.take();
+            }
+            Shows::Screen => {
                 self.keep_room(ctx);
                 self.step_race(t, dt);
                 self.play();
             }
-            Role::Alone => {
+            Shows::Alone => {
                 self.step_race(t, dt);
                 self.play();
             }
@@ -358,9 +407,17 @@ impl Toy for Dragonboats {
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
-        if self.role == Role::Pad {
+        if self.shows.phone() {
             let size = [self.size[0] as f32, self.size[1] as f32];
-            let ok = ctx.together.screen().is_some() || self.pad.world.is_some();
+            let line = if self.shows == Shows::Bank {
+                padview::Line::Bank
+            } else if (ctx.together.screen().is_some() || self.pad.world.is_some())
+                && self.pad.part.is_some()
+            {
+                padview::Line::Seated
+            } else {
+                padview::Line::Joining
+            };
             padview::lay(
                 &mut self.table,
                 &self.pieces,
@@ -368,7 +425,7 @@ impl Toy for Dragonboats {
                 &self.pad,
                 self.t,
                 size,
-                ok,
+                line,
             );
         } else if sheet_asked() {
             screen::sheet(&mut self.table, &self.pieces, self.size);

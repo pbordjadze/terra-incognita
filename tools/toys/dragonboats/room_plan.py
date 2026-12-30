@@ -11,7 +11,7 @@ little as the strokes do: play, make, play again until the beats stop moving (tw
 
 The phones: the first (red, the front bench) pulls in time all race; the second (green) pulls loosely, its
 line drops for a few seconds, it puts the phone down for seven seconds and comes back in time; the third
-(red) pulls wildly, two or three strokes a beat, then stops, and leaves. `padsound.json` is the first
+(red) pulls wildly, two or three strokes a beat, then stops, and leaves: it stands on the bank. `padsound.json` is the first
 phone played as the plan's own (its sound recorded) on a screen of its own with the same race: its audio
 is mixed into the room's film as the phone in a player's hand.
 """
@@ -83,7 +83,7 @@ def main() -> None:
             "film": film,
         },
         {
-            "_": "Red's second bench: wildly, two or three strokes a beat; then still; then it leaves at 16 s.",
+            "_": "Red's second bench: wildly, two or three strokes a beat; then still; then it leaves at 16 s and stands on the bank (never the solo race).",
             "events": three,
             "shots": [{"t": 8.0, "name": "wild"}],
             "film": film,

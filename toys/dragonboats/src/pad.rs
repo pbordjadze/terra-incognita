@@ -70,6 +70,10 @@ pub enum Said {
     Through { len: f64 },
     /// the drum's beat for this boat (no sound of its own: the screen plays the drum)
     Beat,
+    /// the race is over: whether this phone's boat won
+    Done { won: bool },
+    /// the winners' drum roll in the hand, a beat of it
+    Roll,
 }
 
 /// The phone's side.
@@ -99,7 +103,12 @@ pub struct Pad {
     pub good: u32,
     /// the beats this phone has shown, so the view can strike them
     pub beat_at: f64,
+    /// the race's end as this phone heard it: whether its boat won, when (phone), and the roll's beats felt
+    pub done: Option<(bool, f64, u8)>,
 }
+
+/// The winners' roll in the hand: its beats after the win (s).
+pub const ROLL: [f64; 4] = [0.0, 0.22, 0.44, 0.75];
 
 /// How long a pull is a full stroke, as a share of the glass's height.
 pub const FULL_PULL: f64 = 0.32;
@@ -154,6 +163,15 @@ impl Pad {
             }
         }
         self.racing = w.ph == "r";
+        if w.ph != "d" {
+            self.done = None;
+        } else if self.done.is_none() {
+            if let (Some((boat, _)), Some(win)) = (self.part, w.win.filter(|b| *b <= 1)) {
+                let won = usize::from(win) == boat;
+                self.done = Some((won, now, 0));
+                self.said.push(Said::Done { won });
+            }
+        }
         self.world = Some(w);
     }
 
@@ -179,6 +197,12 @@ impl Pad {
             if self.racing && ts >= self.next && self.beat_at < self.next {
                 self.beat_at = self.next;
                 self.said.push(Said::Beat);
+            }
+        }
+        if let Some((true, at, felt)) = self.done.as_mut().map(|d| (d.0, d.1, &mut d.2)) {
+            while (*felt as usize) < ROLL.len() && now - at >= ROLL[*felt as usize] {
+                *felt += 1;
+                self.said.push(Said::Roll);
             }
         }
         let Some(f) = self.finger else {

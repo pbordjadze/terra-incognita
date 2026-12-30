@@ -52,7 +52,7 @@ impl View {
         // and the drum below them
         // upright (alone on a phone) the view follows the reader's boat, so it can be cut larger
         let s = if portrait {
-            w / 15.5
+            w / 16.6
         } else {
             (w / 21.0).min(h / 10.0)
         };
@@ -254,6 +254,8 @@ pub struct Crew<'a> {
     pub drive: f64,
     /// the finish's standard (`course::More`), for a drummer who has pulled it down
     pub standard: crate::hide::Shape,
+    /// a disc, for the sun of dye behind a room paddler's head
+    pub halo: crate::hide::Shape,
 }
 
 impl Crew<'_> {
@@ -299,7 +301,21 @@ pub fn boat(t: &mut Table, k: &Crew, v: &View, b: &Boat, i: usize, back: f32, re
         // the flag's top no higher than the lane allows: hip 0.3 m up, the staff from 0.3 of the figure's
         // unit above it, 1.3 units tall
         d.flag_k = ((v.room - 0.3) / FIGURE - 0.3) / 1.3;
-        paddler(t, c, k.f, at([bench_x(n), 0.3]), s * FIGURE, p, &d);
+        let hip = at([bench_x(n), 0.3]);
+        if let Some(m) = mark {
+            // a sun of the phone's dye behind the room paddler's head, flaring as each of its strokes
+            // catches, so a player finds their own from across the room
+            let flare = (1.0 - (now - bench.caught) as f32 / 0.35).clamp(0.0, 1.0);
+            let (sn, cs) = (-p.lean).sin_cos();
+            let nk = [NECK[0] * cs - NECK[1] * sn, NECK[0] * sn + NECK[1] * cs];
+            let head = [
+                hip[0] + nk[0] * s * FIGURE,
+                hip[1] - (nk[1] + 0.12) * s * FIGURE,
+            ];
+            let sun = Look::new(crate::marks::dye(m)).rim(0.03).back(back);
+            t.lay(k.halo, head, 0.0, s * (0.34 + 0.12 * flare), &sun);
+        }
+        paddler(t, c, k.f, hip, s * FIGURE, p, &d);
     }
     drummer(t, k, b, i, at, back, v.room);
     // the steerer at the stern with the long sweep oar, a flag behind him

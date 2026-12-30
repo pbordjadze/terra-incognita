@@ -63,6 +63,7 @@ pub fn lay(t: &mut Table, p: &Pieces, size: [u32; 2], n: &Now) {
             period: b.drum.interval,
             drive: drive_time(b.drum.rate()),
             standard: p.more.standard,
+            halo: p.more.disc,
         };
         // the winners' dragon rears its head; the leader's lifts a little as it draws ahead
         let (lead, gap) = n.race.lead();

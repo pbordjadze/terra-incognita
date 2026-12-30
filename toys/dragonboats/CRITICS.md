@@ -58,4 +58,32 @@ one long ground piece (no steps or seams), and the course strip is a thin line w
 
 ## Round 3
 
-The last round: a fresh critic judges the evidence of the changes above.
+- **Good:** a festival frieze moving at once, read as a race in the first second; the patterned hide reads
+  as real cut-out animation, not a filter; the drifting pavilion and the winners' banner a surprise. From a
+  sofa the boats, the leader and the course strip read well.
+- **Weakest:** the phones speak in words, not feel (READY, PULL, IN TIME, EARLY, LATE, an undecodable CHECK,
+  YOU WON); in the room's film the third phone shows WAITING, then switches to the solo race mid-race, as
+  if that player dropped out.
+- **Fixes:** let the drum carry the judgement, one word at most, CHECK gone; a third phone on a seat or
+  plainly on the bank, never in a solo game; alone on a phone the dragon heads cropped; the win landing on
+  the phones as more than words; your own rower easier to spot from a sofa.
+- **Sound:** healthy (mean −18 dB, peaks −4 dB), a swell near the finish; drum and paddle hard to tell apart.
+- **Ship:** no, close.
+
+**Maker's last fixes** (the loop closed at three rounds): the solo switch was the toy following the line's
+role: a phone that leaves a room, whose lost line gives up, or that a full room refuses is `Role::Alone`,
+and the toy drew the solo race for it. Now what a device shows follows what it showed before
+(`shows.rs`): a phone that was round a big screen goes to the bank, its flag still, its drum quiet, ON THE
+BANK, and only a tap of its own starts the solo race; `shows.rs`'s tests run a line through a leave, a full
+room and a drop, and `plans/bank.json` films it. (The WAITING was the other phone, its line dropped on
+purpose for the plan, and it comes back to a bench.) The phone's words are gone but one: READY on the line,
+PULL while the strokes aren't yet in time or the phone is still, nothing while you pull well, WON or SECOND
+at the end; the drum judges instead: in time its head flashes your dye, a ring of your dye on its rim and
+spray thrown off; early or late the head dulls, a small shake and your sign where you struck; a check
+bruises and splits the head and shakes the drum hard, with the haptics as before. When your boat wins, the
+drum rolls in your dye, spray bursting from it again and again, your paddler shakes his paddle overhead,
+the crew's shout comes from your phone and four beats of a roll go through your hand, the last heaviest.
+Alone upright the view is cut a little smaller and set so the dragon's head and the sweep oar both fit, and
+the camera moves with the boat as well as easing to it, so a boat at speed no longer runs its head past the
+glass. On the big screen each room paddler has a sun of their dye behind their head, flaring as each of
+their strokes catches, so you find yours by pulling.
