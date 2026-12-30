@@ -404,7 +404,7 @@ impl Lay<'_> {
             let phase = (t / EMBER_EVERY).rem_euclid(1.0);
             let catch = (-((phase - 0.12) / 0.07).powi(2)).exp();
             let tall = if spark {
-                0.13 + 0.04 * (t * 2.2).sin() + 0.24 * catch
+                0.18 + 0.05 * (t * 2.2).sin() + 0.26 * catch
             } else if lit {
                 0.8 + 0.4 * flare
             } else {
@@ -425,7 +425,7 @@ impl Lay<'_> {
                 dir: fd,
                 scale: [fs, fs],
                 lod: if lit && !spark { 0.3 } else { 1.0 },
-                fade: if spark { 0.55 + 0.35 * catch } else { 1.0 },
+                fade: if spark { 0.72 + 0.28 * catch } else { 1.0 },
             });
             if spark && (0.12..0.62).contains(&phase) {
                 // the spark it throws, flying out and going out

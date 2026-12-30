@@ -76,3 +76,14 @@ playing itself from the first frame, a seat taken, a drag, the lamp tapped, a ho
 screen's far ends are cropped), `red-to-move.png`, `black-to-move.png`, `mate-falling.png`, `ended.png`,
 `pitch.png`. Gates on the fixer's own target: `cargo test -p xiangqi` (36 passed, perft depth 4 ignored), chaos
 seeds 1–3 and `--deep` ok, listen ok, flashes ok on every plan (at most 1.0 a second).
+
+## Round 3 (critic, December 30, 2026)
+
+Verdict: passed. Polish asked: the idle lamp's ember a touch bigger and brighter.
+
+What was done (polish only; the loop is closed here, as round 3 passed):
+- The next spout's ember (`lay.rs`) burns a little taller at rest (0.18 of a flame, from 0.13) and less faded
+  (0.72, from 0.55), still catching every 2.2 s and throwing its spark. `start.mp4` and `pitch.png` refreshed.
+
+Gates on the toy's own target: `cargo test -p xiangqi` (36 passed, perft depth 4 ignored), chaos seeds 1–3 and
+`--deep` ok, listen at 48 and 44.1 kHz ok, flashes ok on every plan (at most 1.0 a second).
