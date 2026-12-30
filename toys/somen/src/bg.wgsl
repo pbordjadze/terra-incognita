@@ -145,7 +145,8 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   }
   // the spray of the falls hanging in the gorge as mist, thickest at their foot, lit
   let mist = smoothstep(0.24, 0.40, y) * smoothstep(0.47, 0.41, y) * (0.35 + 0.65 * fbm(vec2<f32>(sx * 5.0, y * 9.0)));
-  let foot = exp(-pow(length(vec2<f32>((sx - fx) * 2.2, (y - 0.395) * 5.0)), 2.0) * 6.0);
+  let fd = vec2<f32>((sx - fx) * 2.2, (y - 0.395) * 5.0);
+  let foot = exp(-dot(fd, fd) * 6.0);
   c = mix(c, vec3<f32>(0.95, 0.97, 0.98), clamp(mist * 0.5 + foot * 0.8, 0.0, 0.9));
   // the near bank behind the guests: cedars and bushes
   let bank = bank_top(sx);
