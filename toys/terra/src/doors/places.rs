@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(games());
     all
 }
 
@@ -695,4 +696,18 @@ fn fire_and_reef() -> Vec<Door> {
             open: rooms::open::<fakarava::Fakarava>,
         },
     ]
+}
+
+/// Games people play, at home where they are played.
+fn games() -> Vec<Door> {
+    vec![Door {
+        id: "carrom",
+        name: "Carrom",
+        place: "Cherian Nagar Carrom Club, Chennai",
+        line: "Flick the striker. Pocket your nine, then cover the queen.",
+        at: [carrom::PLACE.0, carrom::PLACE.1],
+        tint: [0.96, 0.36, 0.52],
+        degree: 4,
+        open: rooms::open::<carrom::Carrom>,
+    }]
 }

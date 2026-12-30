@@ -1,0 +1,25 @@
+[package]
+name = "carrom"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Carrom (a working title): the board game of South Asia by the International Carrom Federation's laws, as North Chennai's clubs play it; two facing on a phone, four round an iPad, or alone against the toy. Printed as Sivakasi's offset presses printed matchbox and firework labels: a few flat inks, each its own plate, halftone screens and registration slips."
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[dependencies]
+toy-kit = { workspace = true }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "carrom-check"
+path = "src/bin/check.rs"
+
+[lints]
+workspace = true
