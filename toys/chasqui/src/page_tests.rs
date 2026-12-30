@@ -90,3 +90,102 @@ fn the_closeup_covers_no_one() {
         }
     }
 }
+
+/// The runners' names never lie over one another or run past the frame, on a phone's page at every
+/// stage and along it, with friends waiting at the hut ahead, one resting, one leaving from the hut and
+/// one from the road; and at the arrival the quipu held up covers neither a name nor the keeper's head.
+#[test]
+fn the_names_stay_apart_and_in_the_frame() {
+    use crate::page::Leaver;
+    use crate::relay::Runner;
+    for (w, h) in [(390.0, 844.0), (590.0, 1278.0)] {
+        for me in [0u8, 1, 3] {
+            for i in 0..=STAGES {
+                for x in [0.3, 4.0, 9.0, 13.0, 15.5, 16.5, 17.2] {
+                    let mut r = Relay::new(0, 0x1532_0003);
+                    r.me = me;
+                    r.stage_i = i.min(STAGES - 1);
+                    r.stage = Stage::new(r.seed as u64, r.stage_i, true);
+                    r.here = vec![0, 1, 2, 3, 4];
+                    r.giver.x = x;
+                    r.giver.seat = Some(1);
+                    r.receiver.seat = Some(0);
+                    r.receiver.x = (x + 0.8).min(17.6);
+                    r.resting = Some(Runner {
+                        seat: Some(4),
+                        x: -0.4,
+                        ..Runner::default()
+                    });
+                    r.changed = [true, false, true, false, false];
+                    if i == STAGES {
+                        r.tally = vec![1, 3, 0, 2];
+                        r.phase = Phase::Arrive { t: 4.0 };
+                    }
+                    let leavers = [
+                        Leaver {
+                            seat: 5,
+                            x: 17.5,
+                            age: 0.6,
+                        },
+                        Leaver {
+                            seat: 6,
+                            x: x - 0.6,
+                            age: 1.0,
+                        },
+                    ];
+                    let f = Frame::new(w, h, [x + 0.15, r.stage.height(x + 0.15)]);
+                    let sc = Scene {
+                        relay: &r,
+                        frame: f,
+                        t: 3.3,
+                        calls: &[],
+                        leavers: &leavers,
+                        here_for: &[99.0; 8],
+                        knot: None,
+                    };
+                    let mut ink = Ink::default();
+                    page(&mut ink, &sc);
+                    let at = format!("{w} me {me} stage {i} at {x}");
+                    assert!(ink.slips.len() >= 3, "{at}: {}", ink.slips.len());
+                    for (n, a) in ink.slips.iter().enumerate() {
+                        assert!(
+                            a[0] >= f.l && a[2] <= f.r && a[1] >= f.t && a[3] <= f.b,
+                            "{at}: {a:?} past the frame"
+                        );
+                        for b in &ink.slips[n + 1..] {
+                            let apart =
+                                a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1];
+                            assert!(apart, "{at}: {a:?} over {b:?}");
+                        }
+                    }
+                    if i == STAGES {
+                        arrival_clear(&ink, &sc, &at);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// At the arrival, the quipu held up leaves the names and the keeper's head in sight.
+fn arrival_clear(ink: &Ink, sc: &Scene, at: &str) {
+    use crate::page::{held_up, HELD, KEEPER_HEAD};
+    let f = sc.frame;
+    let fw = f.r - f.l;
+    let floor = f.t + (f.b - f.t) * 0.72;
+    let keeper = [f.l + fw * 0.74, floor];
+    let head = [
+        keeper[0] - 0.11 * f.k,
+        keeper[1] - KEEPER_HEAD * f.k,
+        keeper[0] + 0.07 * f.k,
+        keeper[1] - 0.69 * f.k,
+    ];
+    let seat = sc.relay.giver.seat.expect("a giver");
+    let name = crate::marks::over(sc, seat, [f.l + fw * 0.3, floor], f.k);
+    let q = crate::figure::quipu_reach(held_up(&f, Some(name), keeper), f.k * HELD);
+    assert!(q[1] > f.t, "{at}: the quipu {q:?} past the frame's top");
+    for b in ink.slips.iter().chain([&head]) {
+        let apart = q[2] <= b[0] || b[2] <= q[0] || q[3] <= b[1] || b[3] <= q[1];
+        assert!(apart, "{at}: the quipu {q:?} over {b:?}");
+    }
+}

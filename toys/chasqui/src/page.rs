@@ -58,6 +58,7 @@ pub fn page(ink: &mut Ink, sc: &Scene) -> Option<[f32; 3]> {
         Phase::Arrive { t } => arrival(ink, sc, t),
         _ => road(ink, sc),
     }
+    marks::names(ink, sc);
     let at = crate::closeup::closeup(ink, sc);
     margins(ink, &f);
     heading(ink, sc);
@@ -253,7 +254,7 @@ fn road(ink: &mut Ink, sc: &Scene) {
     if let Some(rest) = &r.resting {
         let p = pose(&f, sc, rest, false, false, 0.0, fade(sc, rest.seat));
         figure::runner(ink, &p);
-        marks::name(ink, sc, rest.seat, p.feet, p.s, p.alpha);
+        marks::name(ink, rest.seat, p.feet, p.s, p.alpha);
     }
     let mut rh = None;
     if !r.last() {
@@ -264,7 +265,7 @@ fn road(ink: &mut Ink, sc: &Scene) {
         // run out ahead, he stays at the frame's edge, in sight, until the giver closes on him
         p.feet[0] = p.feet[0].min(f.r - 0.3 * p.s);
         let h = figure::runner(ink, &p);
-        marks::name(ink, sc, rc.seat, p.feet, p.s, p.alpha);
+        marks::name(ink, rc.seat, p.feet, p.s, p.alpha);
         call_of(ink, sc, rc.seat, &h, !rc.out, p.s);
         rh = Some(h);
     }
@@ -272,7 +273,7 @@ fn road(ink: &mut Ink, sc: &Scene) {
     let (blow, _) = blowing(sc.calls, g.seat);
     let p = pose(&f, sc, g, false, false, blow, fade(sc, g.seat));
     let gh = figure::runner(ink, &p);
-    marks::name(ink, sc, g.seat, p.feet, p.s, p.alpha);
+    marks::name(ink, g.seat, p.feet, p.s, p.alpha);
     call_of(ink, sc, g.seat, &gh, false, p.s);
     // the quipu, in the giver's hand, passing to the receiver's as the words are given
     let hand = match (r.phase, rh) {
@@ -309,7 +310,7 @@ fn bystanders(ink: &mut Ink, sc: &Scene, nf: &Frame) {
         let (blow, _) = blowing(sc.calls, Some(*s));
         let p = pose(nf, sc, &w, true, false, blow, fade(sc, Some(*s)));
         let h = figure::runner(ink, &p);
-        marks::name(ink, sc, Some(*s), p.feet, p.s, p.alpha);
+        marks::name(ink, Some(*s), p.feet, p.s, p.alpha);
         call_of(ink, sc, Some(*s), &h, true, p.s);
     }
     for l in sc.leavers {
@@ -337,7 +338,7 @@ fn bystanders(ink: &mut Ink, sc: &Scene, nf: &Frame) {
         p.feet[1] -= a * lf.k * 0.9;
         p.s *= 1.0 - 0.45 * a;
         figure::runner(ink, &p);
-        marks::name(ink, sc, Some(l.seat), p.feet, p.s, p.alpha);
+        marks::name(ink, Some(l.seat), p.feet, p.s, p.alpha);
     }
 }
 
@@ -463,7 +464,7 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
             ..Pose::default()
         };
         figure::runner(ink, &p);
-        marks::name(ink, sc, p.seat, p.feet, p.s, 1.0);
+        marks::name(ink, p.seat, p.feet, p.s, 1.0);
     }
     let p = Pose {
         feet: [runner_x, feet_y],
@@ -478,12 +479,23 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
         ..Pose::default()
     };
     let h = figure::runner(ink, &p);
-    marks::name(ink, sc, p.seat, p.feet, p.s, 1.0);
-    keeper(ink, &f, [f.l + fw * 0.74, feet_y], k);
+    marks::name(ink, p.seat, p.feet, p.s, 1.0);
+    let keeper_at = [f.l + fw * 0.74, feet_y];
+    keeper(ink, &f, keeper_at, k);
     // the quipu, held up and opened between them, large
     let lift = ((t - 1.0) / 1.2).clamp(0.0, 1.0);
     let lift = lift * lift * (3.0 - 2.0 * lift);
-    let held = [f.l + fw * 0.42, f.t + (f.b - f.t) * 0.3];
+    let name = p.seat.map(|s| marks::over(sc, s, p.feet, p.s));
+    let held = held_up(&f, name, keeper_at);
+    ink.keep_off(figure::quipu_reach(held, k * HELD));
+    let head = [
+        keeper_at[0] - 0.11 * k,
+        keeper_at[1] - KEEPER_HEAD * k,
+        keeper_at[0] + 0.07 * k,
+        keeper_at[1] - 0.69 * k,
+    ];
+    ink.keep_off(head);
+    ink.keep_clear(head);
     let at = [
         h.front[0] + (held[0] - h.front[0]) * lift,
         h.front[1] + (held[1] - h.front[1]) * lift,
@@ -491,13 +503,34 @@ fn arrival(ink: &mut Ink, sc: &Scene, t: f32) {
     figure::quipu(
         ink,
         at,
-        k * (1.0 + 2.4 * lift),
+        k * (1.0 + (HELD - 1.0) * lift),
         &r.knots,
         &r.changed,
         0.0,
         9.0,
     );
 }
+
+/// How large the quipu is held up at the arrival, in figure heights.
+pub(crate) const HELD: f32 = 3.0;
+
+/// Where the quipu is held up at the arrival: clear of the runner's name to its right, and its cords
+/// ending over the keeper's head, where his hand reaches for them, so he stays a man receiving it.
+pub(crate) fn held_up(f: &Frame, name: Option<[f32; 4]>, keeper: [f32; 2]) -> [f32; 2] {
+    let k = f.k;
+    let s = k * HELD;
+    let gap = k * 0.05;
+    let left = name.map_or(f.l + (f.r - f.l) * 0.38, |b| b[2] + gap);
+    let head_top = keeper[1] - KEEPER_HEAD * k;
+    let reach = figure::quipu_reach([0.0, 0.0], s);
+    [
+        left - reach[0],
+        (f.t + (f.b - f.t) * 0.3).min(head_top - gap - reach[3]),
+    ]
+}
+
+/// The top of the keeper's head over his feet, in figure heights.
+pub(crate) const KEEPER_HEAD: f32 = 0.83;
 
 /// The square's paving, its courses running away from the wall, and the bank in front.
 fn square(ink: &mut Ink, f: &Frame, floor: f32, seed: u64) {

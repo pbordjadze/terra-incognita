@@ -5,7 +5,7 @@
 //! viesen las unas a las otras"): while it is beyond the frame it is drawn small on its rise ahead, with
 //! whoever waits at its door, and comes down to the road as the giver nears.
 
-use crate::ink::{Cut, Ink, Pen, INK, PAPER};
+use crate::ink::{Cut, Ink, Label, Pen, INK, LABELS, PAPER};
 use crate::letters;
 use crate::page::Scene;
 use crate::relay::Phase;
@@ -78,46 +78,167 @@ pub fn rise(ink: &mut Ink, f: &Frame, far: &Frame, dp: f32) {
     }
 }
 
-/// A runner's name over his head, if he is someone's: lettered on a slip of paper laid over the scene,
-/// so no hatching runs through it.
-pub fn name(ink: &mut Ink, sc: &Scene, seat: Option<u8>, feet: [f32; 2], s: f32, alpha: f32) {
+/// A runner's name over his head, if he is someone's: asked for here, lettered by `names` once the
+/// scene is laid.
+pub fn name(ink: &mut Ink, seat: Option<u8>, feet: [f32; 2], s: f32, alpha: f32) {
     let Some(seat) = seat else {
         return;
     };
+    let ok = feet.iter().all(|v| v.is_finite()) && s.is_finite() && s > 0.0;
+    if ok && ink.labels.len() < LABELS {
+        ink.labels.push(Label {
+            seat,
+            feet,
+            s,
+            alpha,
+        });
+    }
+}
+
+/// A name's slip as it is laid: its letters' height and where they start, and the box it covers
+/// (its paper, its tilt and its shadow).
+#[derive(Clone, Copy)]
+struct Slip {
+    h: f32,
+    w: f32,
+    at: [f32; 2],
+}
+
+impl Slip {
+    fn new(word: &str, l: &Label, f: &Frame) -> Slip {
+        let h = (l.s * 0.1).max(f.h * 0.012);
+        let w = letters::width(word, h);
+        Slip {
+            h,
+            w,
+            at: [l.feet[0] - w * 0.5, l.feet[1] - l.s * 1.3 - h],
+        }
+    }
+
+    fn moved(self, at: [f32; 2]) -> Slip {
+        Slip { at, ..self }
+    }
+
+    /// The box it covers, with its shadow (left, top, right, bottom).
+    fn bounds(&self, f: &Frame) -> [f32; 4] {
+        let pad = self.h * 0.4 + self.h * 0.12;
+        [
+            self.at[0] - pad,
+            self.at[1] - pad,
+            self.at[0] + self.w + pad + f.pen * 1.6,
+            self.at[1] + self.h + pad + f.pen * 1.2,
+        ]
+    }
+}
+
+/// The box a seat's name would cover over a runner whose feet are at `feet`, before it is moved
+/// aside for another.
+pub fn over(sc: &Scene, seat: u8, feet: [f32; 2], s: f32) -> [f32; 4] {
     let word = if seat == sc.relay.me { "YOU" } else { "FRIEND" };
+    let l = Label {
+        seat,
+        feet,
+        s,
+        alpha: 1.0,
+    };
+    Slip::new(word, &l, &sc.frame).bounds(&sc.frame)
+}
+
+fn apart(a: &[f32; 4], b: &[f32; 4], gap: f32) -> bool {
+    a[2] + gap <= b[0] || b[2] + gap <= a[0] || a[3] + gap <= b[1] || b[3] + gap <= a[1]
+}
+
+/// Where a slip goes: as near over its runner as it can lie inside the frame and clear of the slips
+/// already laid, moved aside along its row first, then a row up (or down) at a time.
+fn place(slip: Slip, laid: &[[f32; 4]], off: &[[f32; 4]], f: &Frame) -> Slip {
+    let inset = f.pen * 3.0;
+    let b = slip.bounds(f);
+    let (bw, bh) = (b[2] - b[0], b[3] - b[1]);
+    let shift = [slip.at[0] - b[0], slip.at[1] - b[1]];
+    let lo = [f.l + inset, f.t + inset];
+    let hi = [(f.r - inset - bw).max(lo[0]), (f.b - inset - bh).max(lo[1])];
+    let gap = slip.h * 0.3;
+    let fits = |x: f32, y: f32| {
+        let c = [x, y, x + bw, y + bh];
+        x >= lo[0] - 0.01
+            && x <= hi[0] + 0.01
+            && y >= lo[1] - 0.01
+            && y <= hi[1] + 0.01
+            && laid.iter().chain(off).all(|o| apart(&c, o, gap))
+    };
+    let want = [b[0].clamp(lo[0], hi[0]), b[1].clamp(lo[1], hi[1])];
+    let mut best: Option<([f32; 2], f32)> = None;
+    for row in [0.0, -1.0, -2.0, 1.0, -3.0, 2.0] {
+        let y = (want[1] + row * (bh + gap)).clamp(lo[1], hi[1]);
+        let mut try_x = |x: f32| {
+            let x = x.clamp(lo[0], hi[0]);
+            if fits(x, y) {
+                let d = (x - b[0]).abs() + (y - b[1]).abs() * 1.5;
+                if best.is_none_or(|(_, e)| d < e) {
+                    best = Some(([x, y], d));
+                }
+            }
+        };
+        try_x(want[0]);
+        for o in laid.iter().chain(off) {
+            try_x(o[0] - gap - bw);
+            try_x(o[2] + gap);
+        }
+    }
+    let at = best.map_or(want, |(p, _)| p);
+    slip.moved([at[0] + shift[0], at[1] + shift[1]])
+}
+
+/// Letters the names asked for, each on a slip of paper laid over the scene (so no hatching runs
+/// through it): the nearest runners' first, each as near over its runner as it can lie, none over
+/// another and none past the frame.
+pub fn names(ink: &mut Ink, sc: &Scene) {
     let f = sc.frame;
-    let h = (s * 0.1).max(f.h * 0.012);
-    let w = letters::width(word, h);
-    let at = [feet[0] - w * 0.5, feet[1] - s * 1.3 - h];
+    let mut labels = std::mem::take(&mut ink.labels);
+    // the nearest (largest) first: they keep their places, the small far ones give way
+    labels.sort_unstable_by(|a, b| b.s.total_cmp(&a.s).then(a.feet[0].total_cmp(&b.feet[0])));
+    ink.slips.clear();
+    for l in &labels {
+        let word = if l.seat == sc.relay.me {
+            "YOU"
+        } else {
+            "FRIEND"
+        };
+        let slip = place(Slip::new(word, l, &f), &ink.slips, &ink.off, &f);
+        lay_slip(ink, &f, word, &slip, l);
+        let b = slip.bounds(&f);
+        ink.slips.push(b);
+        ink.keep_clear(b);
+    }
+    labels.clear();
+    ink.labels = labels;
+}
+
+fn lay_slip(ink: &mut Ink, f: &Frame, word: &str, s: &Slip, l: &Label) {
+    let (at, h, w) = (s.at, s.h, s.w);
     let pad = h * 0.4;
-    let tilt = h * 0.12 * if seat % 2 == 0 { 1.0 } else { -1.0 };
+    let tilt = h * 0.12 * if l.seat.is_multiple_of(2) { 1.0 } else { -1.0 };
     let slip = [
         [at[0] - pad, at[1] - pad + tilt],
         [at[0] + w + pad, at[1] - pad - tilt],
         [at[0] + w + pad, at[1] + h + pad - tilt],
         [at[0] - pad, at[1] + h + pad + tilt],
     ];
-    let a = alpha.clamp(0.0, 1.0);
+    let a = l.alpha.clamp(0.0, 1.0);
     let cut = Cut {
         margin: 0.0,
         shadow: [f.pen * 1.6, f.pen * 1.2],
-        seed: seat as f32 + 0.5,
+        seed: l.seat as f32 + 0.5,
     };
     ink.cut(cut, |ink| {
         ink.alpha = a;
         ink.fill(&slip, PAPER);
         let mut rim = slip.to_vec();
         rim.push(slip[0]);
-        ink.line(&rim, f.pen * 0.6, INK, Pen::hand(seat as f32));
-        letters::write(ink, word, at, h, f.pen * 1.15, seat as u32 + 5);
+        ink.line(&rim, f.pen * 0.6, INK, Pen::hand(l.seat as f32));
+        letters::write(ink, word, at, h, f.pen * 1.15, l.seat as u32 + 5);
     });
     ink.alpha = 1.0;
-    ink.keep_clear([
-        slip[0][0],
-        slip[1][1].min(slip[0][1]),
-        slip[1][0],
-        slip[2][1].max(slip[3][1]),
-    ]);
 }
 
 /// The line under the frame: what is happening, to you.

@@ -88,7 +88,8 @@ fn first(c: char) -> Option<Strokes> {
             &[(1.4, 2.4), (4.0, 6.0)],
         ],
         'L' => &[&[(0.0, 0.0), (0.0, 6.0), (4.0, 6.0)]],
-        'M' => &[&[(0.0, 6.0), (0.0, 0.0), (2.0, 4.0), (4.0, 0.0), (4.0, 6.0)]],
+        // the point comes well down between the legs, so it is never read as an H
+        'M' => &[&[(0.0, 6.0), (0.3, 0.0), (2.0, 4.6), (3.7, 0.0), (4.0, 6.0)]],
         _ => return None,
     })
 }
@@ -297,8 +298,25 @@ pub fn write(ink: &mut Ink, text: &str, o: [f32; 2], h: f32, w: f32, seed: u32) 
                     ]
                 })
                 .collect();
-            ink.line(&pts, w, INK, Pen::hand(s as f32 * 0.01));
+            // a sharp turn (an M's or an A's point) is two strokes meeting, as a pen lifts there:
+            // drawn as one, the join would pinch its strokes to nothing at a heading's size
+            let mut from = 0;
+            for n in 1..pts.len() {
+                if n + 1 == pts.len() || sharp(pts[n - 1], pts[n], pts[n + 1]) {
+                    ink.line(&pts[from..=n], w, INK, Pen::hand(s as f32 * 0.01));
+                    from = n;
+                }
+            }
         }
         x += 5.3 * k;
     }
+}
+
+/// Whether a stroke turns by more than sixty degrees at `b` (from `a`, on to `c`).
+fn sharp(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> bool {
+    let u = [b[0] - a[0], b[1] - a[1]];
+    let v = [c[0] - b[0], c[1] - b[1]];
+    let dot = u[0] * v[0] + u[1] * v[1];
+    let n = (u[0] * u[0] + u[1] * u[1]).sqrt() * (v[0] * v[0] + v[1] * v[1]).sqrt();
+    n > 0.0 && dot < n * 0.5
 }

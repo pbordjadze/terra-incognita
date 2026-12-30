@@ -115,10 +115,28 @@ pub struct Ink {
     /// What a cutting laid last (the close-up) must leave in sight: the names and the runners, the
     /// huts, as boxes (left, top, right, bottom) in page pixels.
     pub keep: Vec<[f32; 4]>,
+    /// The runners' names asked for while the scene is laid, lettered together once it is
+    /// (`marks::names`), so none crowds another or runs past the frame.
+    pub labels: Vec<Label>,
+    /// Where those names' slips were laid (left, top, right, bottom), in page pixels.
+    pub slips: Vec<[f32; 4]>,
+    /// What the names must keep off besides each other (the quipu held up, the keeper's head).
+    pub off: Vec<[f32; 4]>,
+}
+
+/// A runner's name to letter over his head: whose, where his feet are, his height, how opaque.
+#[derive(Clone, Copy, Debug)]
+pub struct Label {
+    pub seat: u8,
+    pub feet: [f32; 2],
+    pub s: f32,
+    pub alpha: f32,
 }
 
 /// The most boxes kept in sight on one page.
 const KEPT: usize = 48;
+/// The most names on one page.
+pub const LABELS: usize = 16;
 
 impl Default for Ink {
     fn default() -> Ink {
@@ -127,6 +145,9 @@ impl Default for Ink {
             alpha: 1.0,
             lay: Lay::default(),
             keep: Vec::with_capacity(KEPT),
+            labels: Vec::with_capacity(LABELS),
+            slips: Vec::with_capacity(LABELS),
+            off: Vec::with_capacity(4),
         }
     }
 }
@@ -137,12 +158,22 @@ impl Ink {
         self.alpha = 1.0;
         self.lay = Lay::default();
         self.keep.clear();
+        self.labels.clear();
+        self.slips.clear();
+        self.off.clear();
     }
 
     /// Asks the close-up to leave this box in sight.
     pub fn keep_clear(&mut self, b: [f32; 4]) {
         if self.keep.len() < KEPT && b.iter().all(|v| v.is_finite()) {
             self.keep.push(b);
+        }
+    }
+
+    /// Asks the names to keep off this box.
+    pub fn keep_off(&mut self, b: [f32; 4]) {
+        if self.off.len() < 4 && b.iter().all(|v| v.is_finite()) {
+            self.off.push(b);
         }
     }
 

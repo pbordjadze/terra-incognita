@@ -525,6 +525,18 @@ pub fn quipu(
     quipu_tangling(ink, hand, s, knots, &tangle, swing, seed);
 }
 
+/// The box a quipu of size `s` held at `hand` can cover, straight or tangled, with its cut's shadow
+/// (left, top, right, bottom).
+pub fn quipu_reach(hand: [f32; 2], s: f32) -> [f32; 4] {
+    let shadow = (s * 0.012).max(2.0);
+    [
+        hand[0] - 0.06 * s,
+        hand[1] - 0.02 * s,
+        hand[0] + 0.2 * s + shadow,
+        hand[1] + 0.29 * s + shadow,
+    ]
+}
+
 /// The quipu with each cord `tangle` (0 straight, 1 tangled) of the way into a tangle.
 pub fn quipu_tangling(
     ink: &mut Ink,
