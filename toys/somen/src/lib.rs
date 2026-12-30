@@ -3,18 +3,21 @@
 //! steeper runs faster. Four guests reach in with chopsticks and catch whatever passes them slowly enough;
 //! the guest with the emptiest bowl holds it up for the next bundle, so the game is to rush each bundle past
 //! the others and slow it for them. Five bundles a round; how much of each reached its guest fills a small
-//! bowl on the player's tray, shown in the middle, then kept on the boards in the player's own pattern, and
+//! bowl on the player's tray, counted at the front, then kept at a guest's feet in the player's own pattern, and
 //! the phone goes to the next. Left alone, the flume plays itself. Drawn on cels over a painted ground and
-//! photographed in black and white as Masaoka's studio made *Kumo to Chūrippu* (`cels.rs`, `people.rs`,
-//! `stage.rs`), heard as its prescored music was (`sound.rs`).
+//! photographed in black and white as Masaoka's studio made *Kumo to Chūrippu* (`cels.rs`, `bamboo.rs`,
+//! `people.rs`, `faces.rs`, `stage.rs`), heard as its prescored music was (`sound.rs`).
 
+pub mod bamboo;
 pub mod cels;
+pub mod faces;
 pub mod flume;
 pub mod level;
 pub mod look;
 pub mod people;
 mod sound;
 pub mod stage;
+pub mod trays;
 mod words;
 
 use flume::{Flume, Phase, BUNDLES, PLAYERS, RULES, SHOWN};
@@ -121,7 +124,7 @@ impl Somen {
                 sound::Ears::bump(&e.stolen);
             }
         }
-        let landed = people::landed(f);
+        let landed = trays::landed(f);
         if landed != self.heard_landed {
             if landed > self.heard_landed && f.player.is_some() {
                 sound::Ears::bump(&e.bowl);
@@ -164,12 +167,13 @@ impl Somen {
         let mut b = cels::Brush {
             p: &mut self.stage.painter,
             k: self.stage.k,
+            pass: cels::Pass::Both,
         };
-        cels::stands(&mut b, v, f);
+        bamboo::stands(&mut b, v, f);
         people::bodies(&mut b, v, f, m);
-        cels::trough_back(&mut b, v, f, m);
+        bamboo::trough_back(&mut b, v, f, m);
         cels::noodles(&mut b, v, f);
-        cels::trough_front(&mut b, v, f);
+        bamboo::trough_front(&mut b, v, f);
         people::arms(&mut b, v, f, m);
         cels::spout_and_server(&mut b, v, f, m);
         cels::tub(&mut b, v, f, m);
@@ -178,7 +182,8 @@ impl Somen {
 }
 
 /// The players' stacks on the boards: the one being played raised, its bowls landing as bundles feed their
-/// askers; a finished one carried to the middle, its bowls set on it one by one, then put back.
+/// askers; a finished one brought forward to the front of the boards, its bowls set on it one by one, then
+/// put back.
 fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, m: cels::Moment) {
     let shown = match f.phase {
         Phase::Shown(at) => f.player.map(|p| (p, f.t - at)),
@@ -195,26 +200,26 @@ fn trays(b: &mut cels::Brush, v: &View, f: &Flume, revealed: usize, m: cels::Mom
             let at = [c[0] + (cc[0] - c[0]) * k, c[1] + (cc[1] - c[1]) * k];
             let h = half + (ch - half) * k;
             let n = if back > 0.0 { BUNDLES } else { revealed };
-            people::stack(b, at, h, sp, flume::bowls(&mk.fills[..n]), BUNDLES, None);
+            trays::stack(b, at, h, sp, flume::bowls(&mk.fills[..n]), BUNDLES, None);
             continue;
         }
         if let (Some(pp), Phase::Playing(_)) = (f.player, f.phase) {
             if pp == p {
                 let at = [c[0], c[1] - half * 0.1];
-                let fly = people::flight(f).map(|k| {
+                let fly = trays::flight(f).map(|k| {
                     let from = people::bowl_of(v, f, f.last_asker, m);
                     (from, k)
                 });
-                people::stack(b, at, half, p, people::landed(f), 0, fly);
+                trays::stack(b, at, half, p, trays::landed(f), 0, fly);
                 continue;
             }
         }
         if let Some(mk) = f.marks[p] {
-            people::stack(b, c, half, p, flume::bowls(&mk.fills), 0, None);
+            trays::stack(b, c, half, p, flume::bowls(&mk.fills), 0, None);
         } else if f.player.is_none() && p == f.next {
             // whose turn: the next player's tray, empty, bobbing
             let bob = ((m.drawing as f64) * 0.5).sin().abs() * half * 0.08;
-            people::stack(b, [c[0], c[1] - bob], half, p, 0, 0, None);
+            trays::stack(b, [c[0], c[1] - bob], half, p, 0, 0, None);
         }
     }
 }

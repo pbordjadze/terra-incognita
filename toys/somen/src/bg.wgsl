@@ -34,7 +34,7 @@ fn columns(x: f32, y: f32, freq: f32, lit: f32, far: f32) -> vec3<f32> {
   let cover = smoothstep(0.56, 0.62, veg + 0.12 * fbm(vec2<f32>(x * 30.0, y * 30.0)));
   let green = mix(vec3<f32>(0.18, 0.30, 0.14), vec3<f32>(0.42, 0.56, 0.26), smoothstep(0.3, 0.8, fbm(vec2<f32>(x * 25.0, y * 22.0))));
   c = mix(c, green, cover);
-  return mix(c, vec3<f32>(0.58, 0.64, 0.68), far);
+  return mix(c, vec3<f32>(0.80, 0.84, 0.86), far);
 }
 
 // where each wood grows, on the paper (x across the stage, y down it): the far rim's, the near rims'
@@ -97,7 +97,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var c = mix(vec3<f32>(0.86, 0.91, 0.96), vec3<f32>(0.66, 0.78, 0.90), clamp(y * 8.0, 0.0, 1.0));
   // the far wall, up the gorge: pale with distance
   if (y > 0.05 + 0.02 * fbm(vec2<f32>(sx * 6.0, 0.0))) {
-    c = columns(sx + 2.0, y, 16.0, 0.6, clamp(0.32 - y * 0.5, 0.0, 0.32));
+    c = columns(sx + 2.0, y, 16.0, 0.6, clamp(0.55 - y * 0.6, 0.25, 0.55));
   }
   // the woods along the far rim
   let fs = vec2<f32>(22.0, 30.0);
@@ -112,7 +112,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     if (sx > rw) { lit = 0.55; }
     c = columns(sx, y, 7.0, lit, 0.0);
     // the walls darken into the gorge's depth
-    c = c * (0.8 + 0.25 * smoothstep(0.42, 0.05, y));
+    c = c * (0.62 + 0.22 * smoothstep(0.42, 0.05, y));
     // the inner edges in shadow
     let edge = min(abs(sx - lw), abs(sx - rw));
     c = c * (0.7 + 0.3 * smoothstep(0.0, 0.05, edge));
@@ -143,13 +143,22 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     water = mix(water, vec3<f32>(0.85, 0.82, 0.74), rower);
     c = mix(c, water, river);
   }
+  // the spray of the falls hanging in the gorge as mist, thickest at their foot, lit
+  let mist = smoothstep(0.24, 0.40, y) * smoothstep(0.47, 0.41, y) * (0.35 + 0.65 * fbm(vec2<f32>(sx * 5.0, y * 9.0)));
+  let foot = exp(-pow(length(vec2<f32>((sx - fx) * 2.2, (y - 0.395) * 5.0)), 2.0) * 6.0);
+  c = mix(c, vec3<f32>(0.95, 0.97, 0.98), clamp(mist * 0.5 + foot * 0.8, 0.0, 0.9));
   // the near bank behind the guests: cedars and bushes
   let bank = bank_top(sx);
   if (y > bank - 0.04 && y < 0.7) {
     let bs = vec2<f32>(26.0, 34.0);
-    let bl = leaves(vec2<f32>(sx, y) * bs, bs, vec3<f32>(0.22, 0.34, 0.17), vec3<f32>(0.40, 0.54, 0.28), 3);
+    let bl = leaves(vec2<f32>(sx, y) * bs, bs, vec3<f32>(0.10, 0.17, 0.09), vec3<f32>(0.26, 0.36, 0.18), 3);
     c = wood(c, bl, y > bank);
-    if (y > bank) { c = c * (0.85 + 0.15 * smoothstep(bank, bank + 0.03, y)); }
+    if (y > bank) {
+      c = c * (0.85 + 0.15 * smoothstep(bank, bank + 0.03, y));
+      // the light through the leaves: small bright gaps, which the lens spreads into rounds
+      let gap = smoothstep(0.80, 0.86, noise2(vec2<f32>(sx * 60.0, y * 52.0))) * smoothstep(0.62, 0.48, y);
+      c = mix(c, vec3<f32>(0.92, 0.95, 0.90), gap * 0.9);
+    }
   }
   // the terrace's boards
   if (y > 0.70) {

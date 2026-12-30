@@ -1,4 +1,5 @@
-//! The rostrum: the background painted once (`bg.wgsl`), each drawing's cels laid over a copy of it, the
+//! The rostrum: the background painted once (`bg.wgsl`) and set behind the cels' plane, out of the lens's
+//! focus as Masaoka's grounds are, the farther the softer (`soften.wgsl`), each drawing's cels laid over a copy of it, the
 //! whole photographed (`camera.wgsl`) at the drawing's rate, and the last frame shown every frame. Worked at
 //! a phone's half resolution or less (a 1940s 35 mm print is soft), so the photography stays cheap.
 
@@ -17,6 +18,8 @@ pub struct Stage {
     pub k: f64,
     bg: wgpu::Texture,
     bg_view: wgpu::TextureView,
+    raw_view: wgpu::TextureView,
+    soften: Backdrop,
     scene: wgpu::Texture,
     shot_view: wgpu::TextureView,
     scene_view: wgpu::TextureView,
@@ -61,6 +64,8 @@ impl Stage {
             ((px[0].max(1) as f64 * f).round() as u32).clamp(1, 4096),
             ((px[1].max(1) as f64 * f).round() as u32).clamp(1, 4096),
         ];
+        let raw = texture(gpu, "somen-bg-raw", size);
+        let raw_view = raw.create_view(&Default::default());
         let bg = texture(gpu, "somen-bg", size);
         let scene = texture(gpu, "somen-scene", size);
         let shot = texture(gpu, "somen-shot", size);
@@ -71,6 +76,7 @@ impl Stage {
             size,
             k,
             paint_bg: Backdrop::new(gpu, "somen-paint", include_str!("bg.wgsl")),
+            soften: Backdrop::textured(gpu, "somen-soften", include_str!("soften.wgsl"), &raw_view),
             camera: Backdrop::textured(
                 gpu,
                 "somen-camera",
@@ -81,6 +87,7 @@ impl Stage {
             painter: Painter::with_format(gpu, gpu.format),
             bg,
             bg_view,
+            raw_view,
             scene,
             scene_view,
             shot_view,
@@ -89,7 +96,7 @@ impl Stage {
     }
 
     pub fn ready(&mut self) -> bool {
-        self.paint_bg.ready() && self.camera.ready() && self.blit.ready()
+        self.paint_bg.ready() && self.soften.ready() && self.camera.ready() && self.blit.ready()
     }
 
     /// Lays a new drawing: the background (painted the first time), the cels the painter holds, then
@@ -118,7 +125,9 @@ impl Stage {
                     0.0,
                 ],
             };
-            self.paint_bg.render(gpu, enc, &self.bg_view, self.size, &p);
+            self.paint_bg
+                .render(gpu, enc, &self.raw_view, self.size, &p);
+            self.soften.render(gpu, enc, &self.bg_view, self.size, &p);
             self.painted = true;
         }
         let extent = wgpu::Extent3d {

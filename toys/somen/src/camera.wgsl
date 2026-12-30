@@ -28,7 +28,18 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let soft = (textureSample(tex, samp, uv + vec2<f32>(o.x, 0.0)).rgb + textureSample(tex, samp, uv - vec2<f32>(o.x, 0.0)).rgb
     + textureSample(tex, samp, uv + vec2<f32>(0.0, o.y)).rgb + textureSample(tex, samp, uv - vec2<f32>(0.0, o.y)).rgb) * 0.25;
   let col = mix(c, soft, 0.5);
-  var g = curve(stock(col) * u.p0.w);
+  // the halation and the lens's diffusion: the lights spread a glow into what is around them, as the
+  // whites of Masaoka's prints bloom (light scattered in the lens and back off the film's base)
+  var halo = 0.0;
+  for (var i = 0; i < 12; i = i + 1) {
+    let a = f32(i) * 0.5236 + 0.26;
+    let r = select(3.5, 8.0, i % 2 == 1) * size.y / 1278.0;
+    let q = uv + vec2<f32>(cos(a), sin(a)) * r / size;
+    halo = halo + smoothstep(0.55, 1.0, stock(textureSample(tex, samp, q).rgb));
+  }
+  halo = halo / 12.0;
+  let lum = stock(col);
+  var g = curve((lum + halo * 0.22 * (1.0 - lum * 0.6)) * u.p0.w);
   // the grain: clumps a few pixels across, strongest in the mid greys
   let d = u.p0.x;
   let n = noise2(px * 0.9 + vec2<f32>(d * 17.3, d * 7.1)) - 0.5;

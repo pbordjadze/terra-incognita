@@ -164,7 +164,8 @@ pub struct Flume {
     pub settled_at: f64,
     pub last_fill: f32,
     pub last_asker: usize,
-    /// Mouthfuls of a round's bundle eaten by a guest who didn't ask (ever), the last one's time and eater.
+    /// Snaps that took some of a round's bundle by a guest who didn't ask for it (ever), the last one's time
+    /// and taker.
     pub stolen: u32,
     pub stolen_at: f64,
     pub thief: usize,
@@ -361,6 +362,7 @@ impl Flume {
                 continue;
             }
             let mut caught = 0;
+            let mut took = false;
             for i in 0..MAX {
                 let Some(s) = self.strands[i] else { continue };
                 if !near(&s) || caught >= 6 {
@@ -373,7 +375,17 @@ impl Flume {
                         ..s
                     });
                     caught += 1;
+                    let b = s.bundle.wrapping_sub(self.round_first) as usize;
+                    took |= matches!(self.phase, Phase::Playing(_))
+                        && b < BUNDLES
+                        && g != self.asked[b % BUNDLES];
                 }
+            }
+            if took {
+                // the asker's noodles in someone else's chopsticks: the loss shows the moment they're taken
+                self.stolen = self.stolen.wrapping_add(1);
+                self.stolen_at = self.t;
+                self.thief = g;
             }
             let gu = &mut self.guests[g];
             gu.snaps = gu.snaps.wrapping_add(1);
@@ -397,11 +409,6 @@ impl Flume {
                 if b < BUNDLES && g == self.asked[b % BUNDLES] {
                     self.fills[b] = (self.fills[b] + 1.0 / STRANDS as f32).min(1.0);
                     self.cheered = self.t;
-                } else if b < BUNDLES {
-                    // the asker's noodles in someone else's mouth
-                    self.stolen = self.stolen.wrapping_add(1);
-                    self.stolen_at = self.t;
-                    self.thief = g;
                 }
             }
         }

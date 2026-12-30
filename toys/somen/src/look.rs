@@ -1,5 +1,5 @@
 //! Where things stand on the glass (points): the flume pivoting on its middle stand, the guests seated
-//! behind it, the tub at its foot, the trays on the bench. One stage a phone's shape wide, centred, so a
+//! behind it, the tub at its foot, each player's tray at a guest's feet. One stage a phone's shape wide, centred, so a
 //! wide window keeps the same picture with more gorge either side.
 
 use crate::flume::{self, AT, GUESTS, PLAYERS};
@@ -67,20 +67,22 @@ impl View {
         ([x0 + sw * 0.9, low + sw * 0.075], sw * 0.075)
     }
 
-    /// A player's place on the terrace's boards, in front of the stands, left of the tub: the tray's
-    /// centre and its half width (set a little in and out of line, as trays put down by hand are).
+    /// A player's place: their tray on the terrace's boards at the feet of the guest of their number,
+    /// just in front of the flume (the tray's centre and its half width), set a little in and out of line,
+    /// as trays put down by hand are.
     pub fn tray(&self, player: usize) -> ([f64; 2], f64) {
-        let (x0, sw) = self.stage();
-        let slot = sw * 0.78 / PLAYERS as f64;
+        let (_, sw) = self.stage();
         let i = player.min(PLAYERS - 1);
-        let y = self.h() * if i.is_multiple_of(2) { 0.862 } else { 0.878 };
-        ([x0 + sw * 0.03 + slot * (i as f64 + 0.5), y], slot * 0.5)
+        let x = self.seat(i.min(GUESTS - 1))[0] + sw * 0.01;
+        let y = self.h() * if i.is_multiple_of(2) { 0.806 } else { 0.818 };
+        ([x, y], sw * 0.075)
     }
 
-    /// The middle of the stage, where a finished round's tray is shown.
+    /// Where a finished round's tray is shown, counted: on the boards in front, below the flume, clear
+    /// of the guests.
     pub fn centre(&self) -> ([f64; 2], f64) {
         let (x0, sw) = self.stage();
-        ([x0 + sw * 0.5, self.h() * 0.39], sw * 0.21)
+        ([x0 + sw * 0.5, self.h() * 0.905], sw * 0.17)
     }
 
     /// A finger's height as a control (-1 flattest .. 1 steepest), from where it went down.
