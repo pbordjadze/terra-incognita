@@ -23,6 +23,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(africa_and_the_hum());
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
+    all.extend(party());
     all
 }
 
@@ -693,6 +694,32 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
+        },
+    ]
+}
+
+/// Games for a table: three or more people on one phone or iPad.
+fn party() -> Vec<Door> {
+    vec![
+        Door {
+            id: "swarm",
+            name: "Swarm",
+            place: "Appledore Island, Maine",
+            line: "A swarm chooses its new home.",
+            at: [swarm::PLACE.0, swarm::PLACE.1],
+            tint: [0.95, 0.78, 0.30],
+            degree: 4,
+            open: rooms::open::<swarm::Swarm>,
+        },
+        Door {
+            id: "pebbles",
+            name: "Pebbles",
+            place: "Cape Royds, Antarctica",
+            line: "Penguins steal each other's stones.",
+            at: [pebbles::PLACE.0, pebbles::PLACE.1],
+            tint: [0.74, 0.80, 0.90],
+            degree: 1,
+            open: rooms::open::<pebbles::Pebbles>,
         },
     ]
 }
