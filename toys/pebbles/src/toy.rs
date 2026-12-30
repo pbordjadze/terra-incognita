@@ -692,6 +692,14 @@ impl Toy for Pebbles {
             if !matches!(self.game.stage(), Stage::Ready | Stage::Won { .. }) {
                 self.colony.deal(true);
             }
+            if self.game.stage() != Stage::Ready {
+                // the table is taken to be back at its seats (else idle hands the match back at once);
+                // seats left untouched still go back to the colony after IDLE
+                for h in &mut self.colony.hands {
+                    h.human = true;
+                    h.last = self.t;
+                }
+            }
         }
     }
 
@@ -781,3 +789,7 @@ impl Toy for Pebbles {
 }
 
 toy_kit::ios_shell!(Pebbles);
+
+#[cfg(test)]
+#[path = "restore_tests.rs"]
+mod restore_tests;

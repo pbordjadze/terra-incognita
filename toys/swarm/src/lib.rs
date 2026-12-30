@@ -395,16 +395,27 @@ impl Swarm {
         ctx.gpu.queue.submit([enc.finish()]);
     }
 
+    /// Drawings a second: half as many with Reduce Motion on. The figures' clock is the drawing's count
+    /// over this, so it keeps the real clock's seconds (a tap's age is never negative).
+    fn rate(&self) -> f64 {
+        if self.still {
+            DRAWINGS / 2.0
+        } else {
+            DRAWINGS
+        }
+    }
+
     fn paint_figures(&mut self, ctx: &mut Ctx) {
         let (form, flying, arriving) = self.view_state();
         let (filling, winner) = self.moments();
         let seed = if self.still { 5 } else { self.drawing as u64 };
+        let rate = self.rate();
         {
             let mut b = brush::Brush::new(&mut self.wax, &mut self.ink, self.ppp, seed);
             let v = View {
                 hive: &self.hive,
                 l: &self.layout,
-                t: self.drawing as f64 / DRAWINGS,
+                t: self.drawing as f64 / rate,
                 dances: &self.dances,
                 butts: &self.butts,
                 form,
@@ -468,7 +479,8 @@ fn push<T>(v: &mut Vec<T>, x: T) {
 impl Toy for Swarm {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
-        let pts = [size[0] as f64 / ctx.ppp, size[1] as f64 / ctx.ppp];
+        let ppp = ctx.ppp.max(0.1);
+        let pts = [size[0] as f64 / ppp, size[1] as f64 / ppp];
         let seats = Seats::facing(SITES, pts);
         let layout = Layout::new(pts, &seats);
         let rules = Rules {
@@ -580,8 +592,7 @@ impl Toy for Swarm {
                 pan: r.signed() as f32 * 0.8,
             });
         }
-        let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
-        self.drawing = (t * rate).floor() as i64;
+        self.drawing = (t * self.rate()).floor() as i64;
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
