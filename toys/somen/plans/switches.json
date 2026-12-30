@@ -1,0 +1,3 @@
+{ "_": "The rules' switches: with steeper no longer faster, the water runs at one middling speed however the flume lies; with fast noodles no longer slipping through, the first guest catches nearly everything.", "size": [1170, 2532], "ppp": 3, "seconds": 16, "fps": 20,
+  "events": [ { "t": 0.0, "gravity": [0, -0.6, -0.8] }, { "t": 1.5, "tap": "switches" }, { "t": 1.8, "switch": [1, false] }, { "t": 2.0, "switch": [0, false] } ],
+  "shots": [{ "t": 1.7, "name": "open" }, { "t": 8, "name": "first-eats" }, { "t": 15.5, "name": "later" }] }
