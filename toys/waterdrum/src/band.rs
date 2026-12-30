@@ -140,6 +140,9 @@ pub enum Fell {
     Free,
 }
 
+/// How long after a pulse's window closes its miss is still heard (s): later, after a pause, it passes silently.
+const MISS_HEARD: f64 = 0.25;
+
 pub struct Band {
     pub game: Match,
     pub mode: Mode,
@@ -191,12 +194,17 @@ impl Band {
             }
             _ => {}
         }
+        let fresh = !self.joined[s];
         self.joined[s] = true;
         let Mode::Piece(p) = &mut self.mode else {
             return Fell::Free;
         };
         if t < p.clock.at(FIRST) - p.window || p.judged {
             return Fell::Free;
+        }
+        // a friend joining a piece under way is scored from now: the pulses already gone were her woman's
+        if fresh {
+            p.beats[s].retain(|b| b.t + p.window >= t);
         }
         let best = p.beats[s]
             .iter_mut()
@@ -222,11 +230,19 @@ impl Band {
         self.now = t;
         self.game.update(t);
         self.events(t);
+        let joined = self.joined;
         if let Mode::Piece(p) = &mut self.mode {
             for (seat, beats) in p.beats.iter_mut().enumerate() {
+                // a player's miss is heard as her woman's flat stroke: only a player's (the women play the other
+                // seats), one an update, and only a miss just gone (after a pause the backlog passes in silence)
+                let mut heard = !joined[seat];
                 for b in beats.iter_mut() {
                     if b.state == BeatState::Waiting && b.t + p.window < t {
                         b.state = BeatState::Missed;
+                        if heard || t - (b.t + p.window) > MISS_HEARD {
+                            continue;
+                        }
+                        heard = true;
                         self.planned.push(Planned {
                             t,
                             what: Plan::Stroke {
@@ -502,6 +518,58 @@ mod tests {
         run(&mut b, 1.0, 40.0, &mut |_| vec![]);
         assert_eq!(b.game.held().1, 0);
         assert!(matches!(b.game.stage(), Stage::Won { .. } | Stage::Ready));
+    }
+
+    fn dead(out: &[Planned], s: usize) -> usize {
+        out.iter()
+            .filter(|p| matches!(p.what, Plan::Stroke { seat, dead: true, .. } if seat == s))
+            .count()
+    }
+
+    #[test]
+    fn only_a_players_misses_sound_and_a_pause_does_not_burst() {
+        let mut b = Band::new();
+        b.touch(0, 1.0);
+        let mut out = run(&mut b, 1.0, 8.0, &mut |_| vec![]);
+        // the women's seats are played, never missed aloud
+        for s in 1..4 {
+            assert_eq!(dead(&out, s), 0, "seat {s}");
+        }
+        assert!(dead(&out, 0) > 0);
+        // ten seconds away: the piece's remaining pulses pass without a burst of strokes
+        out.clear();
+        b.update(18.0);
+        b.take(&mut out);
+        assert!(dead(&out, 0) <= 1, "{} dead strokes at once", dead(&out, 0));
+    }
+
+    #[test]
+    fn a_friend_joining_late_and_playing_well_keeps_the_piece() {
+        let mut b = Band::new();
+        b.touch(0, 1.0);
+        let piece = b.piece().unwrap();
+        let mine: Vec<f64> = piece.beats[0].iter().map(|x| x.t).collect();
+        // the friend comes in three quarters of the way through
+        let late = mine[0] + 0.75 * (mine[mine.len() - 1] - mine[0]);
+        let theirs: Vec<f64> = piece.beats[2]
+            .iter()
+            .map(|x| x.t)
+            .filter(|&t| t > late)
+            .collect();
+        let (mut i, mut j) = (0, 0);
+        run(&mut b, 1.0, 40.0, &mut |t| {
+            let mut v = vec![];
+            if i < mine.len() && t >= mine[i] {
+                i += 1;
+                v.push(0);
+            }
+            if j < theirs.len() && t >= theirs[j] {
+                j += 1;
+                v.push(2);
+            }
+            v
+        });
+        assert!(b.game.held().1 >= 1, "held {:?}", b.game.held());
     }
 
     #[test]
