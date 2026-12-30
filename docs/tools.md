@@ -69,6 +69,7 @@ Rebuild, never hand-edit.
 | Silbo's icon | `toys/silbo/icon.png`, a barranco at dusk and a whistled word's line, drawn from code (the final icon is the owner's) | `python3 tools/toys/silbo/icon.py` | Silbo |
 | Sofar's sea | the sea round Bermuda (`toys/sofar/data/sea.bin`): depth and distance to the coast on an azimuthal equidistant chart, from the globe's own data | `python3 tools/toys/sofar/sea.py [--preview <png>]` | Sofar |
 | Lighthouses' dawn | a whole night left alone, small, for the dawn's still and the fog and tally over a night | `cd toys && cargo run --release -p lighthouses --bin lighthouses-check -- play ../tools/toys/lighthouses/dawn.json <out>` | Lighthouses |
+| Two readers playing together on the web | a toy played together end to end in a web build: two Chromium pages, one starting a game from "Play together", the other joining by the link with its code, through the relay on this machine; every text the first sends while it taps must reach the second; each page screenshotted | `xvfb-run -a node tools/together/web_pair_check.cjs <url> <toy id> <out-dir> [--at x,y] [--taps N]` (with `relay.mjs --port 8787` and the build served) | by hand, for a toy played together |
 
 ## Delivery
 
