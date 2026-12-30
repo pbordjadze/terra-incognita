@@ -475,12 +475,12 @@ mod tests {
                         let what =
                             format!("{} on {pts:?} at text {text}, zoom {zoom}: {p:?}", d.id);
                         assert!(facing > 0.3, "{what}: facing {facing}");
-                        // (inside the polar circles a light comes only so far from the pole, as the camera
-                        // can't look past it: on a small screen with a tall card, the Antarctic's can stay
-                        // under the card)
+                        // (inside the polar circles, or wherever the camera is already looking from the
+                        // pole, a light comes only so far from it, as the camera can't look past it: on a
+                        // small screen with a tall card, the Antarctic's or Kerguelen's can stay under the card)
                         // (and a window too small for a card with Earth above it is only kept from
                         // panicking and from turning the light away)
-                        if d.at[1].abs() > 66.0 || pts == [400.0, 400.0] {
+                        if d.at[1].abs() > 66.0 || cam.lat.abs() > 88.9 || pts == [400.0, 400.0] {
                             continue;
                         }
                         // in the open, or (where the open part lies past what the Earth can show fairly:
