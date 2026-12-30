@@ -87,13 +87,18 @@ impl Seine {
     }
 
     /// The song's cues, from the haul's clock: the caller's call, then the answer, the stick and the
-    /// whistle on the pull. Every phone sings it from the same clock.
+    /// whistle on the pull; and between hauls the singing goes on, the crew's song over the catch and the
+    /// women's as they carry it off, so the beach is never quiet. Every phone sings it from the same clock.
     fn sing(&mut self) {
         let g = &self.play.game;
-        if g.ph != Phase::Haul {
-            return;
-        }
-        let into = g.c - game::SET;
+        // the song's own clock and which song: the haul's, the catch's (crew), the women's
+        let (into, song, from) = match g.ph {
+            Phase::Haul => (g.c - game::SET, None, 0),
+            Phase::Beach => (g.c, Some(false), 1000),
+            Phase::Catch => (game::BEACH + g.c, Some(false), 1000),
+            Phase::Set if g.n > 0 && g.c < game::SET - 1.0 => (g.c, Some(true), 2000),
+            Phase::Set => return,
+        };
         if into < 0.0 {
             return;
         }
@@ -102,6 +107,28 @@ impl Seine {
         let n = g.n;
         if self.cued.0 != n {
             self.cued = (n, -2, 1);
+        }
+        if let Some(women) = song {
+            let k = from + k;
+            if self.cued < (n, k, 0) && (0.02..game::PULL).contains(&at) {
+                let phrase = (k.rem_euclid(4)) as u8;
+                self.sound.hit(Hit::Joy {
+                    women,
+                    answer: false,
+                    phrase,
+                });
+                self.cued = (n, k, 0);
+            }
+            if self.cued < (n, k, 1) && at >= game::PULL {
+                let phrase = (k.rem_euclid(4)) as u8;
+                self.sound.hit(Hit::Joy {
+                    women,
+                    answer: true,
+                    phrase,
+                });
+                self.cued = (n, k, 1);
+            }
+            return;
         }
         let spread = if g.rt { 0.04 } else { 0.7 };
         if self.cued < (n, k, 0) && (0.02..game::PULL).contains(&at) {

@@ -42,7 +42,9 @@ pull counting within about a sixth of a second of the song's. Hill's real haul t
 slack rope sags the float line and a lagging wing lets fish round its end is the game's reading of "the two
 long wings of the net which trap the fish, driving them into the bag", not a measurement. The crew easing
 off to let a lagging line catch up (the "Keep the wings even" rule) is invented, as are the caller's
-phrases.
+phrases. The women who bring the empty basins down on their heads as the bag comes up, and carry them off
+full as the next net goes out (so the sand is clear while it is hauled), are drawn, not quoted: Hill has the
+basins, not who carries them.
 
 ## The look: *Kirikou et la Sorcière* (Michel Ocelot, 1998)
 
@@ -111,10 +113,12 @@ who leaves are ours, staged so that a haul's end and a friend's going can't be m
 each pull, sung on vocables by formant voices (a glottal buzz through three vowel resonances); a stick
 knocked on a canoe's edge on the pull; a whistle trilled on every other pull; the rope's creak and a grunt
 on your pull, a friend's own "hey" on theirs (each seat its own pitch and vowel); the surf; fish splashing
-over the float line; metal basins struck as the catch fills them; the beach's cheer as the bag comes up; and the film's kora
+over the float line; metal basins struck as the catch fills them; the beach's cheer as the bag comes up; between hauls, on the
+same beat, the crew's song over the catch (with hands clapped on the answer) and the women's, higher, as they
+carry it off; and the film's kora
 (`kora.rs`): a run up when a friend takes a rope, down when one goes, a note climbing for every basin
 filled, a flourish as the bag comes up the sand.
-Attested: that the hauling is sung, that the singing steadies the tempo and the co-ordination, the canoe's
+Attested: that the hauling is sung (the singing between hauls is drawn), that the singing steadies the tempo and the co-ordination, the canoe's
 edge as a drum, the whistle. Drawn: the melodies, the vocables, the voices' timbre, and the strict
 two-second cycle (the real songs keep "no strict metre"; a game needs one). The kora is the film's
 instrument, not the Anlo beach's; its strings are made as Karplus and Strong made a plucked string in 1983

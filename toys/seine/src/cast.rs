@@ -8,6 +8,10 @@ use crate::game::{self, hash};
 use crate::lay::{LINE, ROPE_X};
 use crate::scene::Frame;
 
+/// When, through a friend left behind (`Presence::Behind`), their place is the crew's again: as the hand
+/// that waved you off is back on the rope.
+const BEHIND_CUT: f32 = 0.58;
+
 /// 0 to 1, eased at both ends, across `k` 0..1.
 fn smooth(k: f32) -> f32 {
     let k = k.clamp(0.0, 1.0);
@@ -125,16 +129,18 @@ impl Frame<'_> {
             }
             Presence::Behind(k) => {
                 // this phone left their beach: they wave back where they stand, one hand on the rope, and
-                // their colours go as the place is the crew's again
+                // as the waving hand comes down to the rope the place is the crew's again, the cel changed
+                // whole in one frame (as a cel film changes one), never a colour between theirs and his
                 player(h);
                 h.wave = smooth((k - 0.1) / 0.06) * (1.0 - smooth((k - 0.5) / 0.08));
                 h.swing = (self.t * 9.0) as f32;
-                let f = smooth((k - 0.55) / 0.25);
-                let crew = CLOTH[(usize::from(seat % 2) * 3 + usize::from(seat / 2)) % CLOTH.len()];
-                for c in 0..4 {
-                    h.cloth[c] += (crew[c] - h.cloth[c]) * f;
+                if k >= BEHIND_CUT {
+                    h.cloth =
+                        CLOTH[(usize::from(seat % 2) * 3 + usize::from(seat / 2)) % CLOTH.len()];
+                    h.player = false;
                 }
-                h.player = f < 0.5;
+                // and he settles into the crew's lean
+                let f = smooth((k - BEHIND_CUT) / 0.2);
                 let lean = crew::crew_lean(self.g, usize::from(seat % 2), usize::from(seat / 2));
                 h.lean += (lean * (1.0 - cheer) - h.lean) * f;
             }

@@ -428,3 +428,86 @@ pub fn caller(b: &mut Brush, foot: [f32; 2], m: f32, call: f32) {
     b.form(r, elbow, [0.06 * m, 0.05 * m], SKIN, ink);
     b.form(elbow, hand, [0.05 * m, 0.04 * m], SKIN, ink);
 }
+
+/// The market women's wrappers and headwraps: indigo, madder, a deep teal, plum (none a player's colour).
+pub const WRAPS: [[f32; 4]; 4] = [
+    [0.20, 0.22, 0.42, 1.0],
+    [0.58, 0.22, 0.18, 1.0],
+    [0.10, 0.40, 0.40, 1.0],
+    [0.40, 0.20, 0.34, 1.0],
+];
+
+/// A market woman walking straight up or down the beach, seen from in front or behind as the caller is: a
+/// long wrapper, a pale blouse, a headwrap, her arms at her sides or raised to steady the pan on her head
+/// (`arms` 0..1); `step` where in her stride (0..1). Returns where on the screen the top of her head is.
+pub fn woman(
+    b: &mut Brush,
+    foot: [f32; 2],
+    m: f32,
+    step: f32,
+    wrap: [f32; 4],
+    arms: f32,
+) -> [f32; 2] {
+    let ink = (m * 0.03).max(0.8);
+    let up = [0.0, -1.0];
+    let s = (step * std::f32::consts::TAU).sin();
+    let bob = 0.025 * s.abs();
+    b.fill(
+        add(foot, [-1.0, 0.0], 0.32 * m),
+        add(foot, [1.0, 0.0], 0.32 * m),
+        [0.07 * m, 0.07 * m],
+        SHADOW,
+    );
+    let hip = add(foot, up, (0.95 + bob) * m);
+    for (side, lift) in [(-1.0f32, s.max(0.0)), (1.0, (-s).max(0.0))] {
+        let f = add(add(foot, [side, 0.0], 0.1 * m), up, 0.07 * lift * m);
+        b.form(
+            add(hip, [side, 0.0], 0.06 * m),
+            f,
+            [0.07 * m, 0.05 * m],
+            SKIN,
+            ink,
+        );
+    }
+    let sh = add(hip, up, 0.48 * m);
+    // the arms behind the body: down at her sides, or up to the pan's rim
+    let k = arms.clamp(0.0, 1.0);
+    for side in [-1.0f32, 1.0] {
+        let a = add(sh, [side, 0.0], 0.14 * m);
+        let down = add(add(a, [side, 0.0], 0.05 * m), up, -0.6 * m);
+        let high = add(add(a, [side, 0.0], 0.1 * m), up, 0.5 * m);
+        let hand = [
+            down[0] + (high[0] - down[0]) * k,
+            down[1] + (high[1] - down[1]) * k,
+        ];
+        let elbow = mid(a, hand, side * (0.06 + 0.06 * k) * m);
+        b.form(a, elbow, [0.055 * m, 0.045 * m], SKIN, ink);
+        b.form(elbow, hand, [0.045 * m, 0.035 * m], SKIN, ink);
+    }
+    b.form(add(hip, up, 0.05 * m), sh, [0.14 * m, 0.15 * m], PALE, ink);
+    // the wrapper, from the waist to the calf
+    b.form(
+        add(hip, up, 0.12 * m),
+        add(hip, up, -0.62 * m),
+        [0.15 * m, 0.17 * m],
+        wrap,
+        ink,
+    );
+    let head = add(sh, up, 0.2 * m);
+    b.form(
+        add(head, up, -0.06 * m),
+        add(head, up, 0.05 * m),
+        [0.085 * m, 0.08 * m],
+        SKIN,
+        ink,
+    );
+    // the headwrap, a pad for the pan
+    b.form(
+        add(head, up, 0.06 * m),
+        add(head, up, 0.12 * m),
+        [0.1 * m, 0.08 * m],
+        wrap,
+        ink * 0.8,
+    );
+    add(head, up, 0.15 * m)
+}

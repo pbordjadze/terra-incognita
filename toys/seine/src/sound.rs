@@ -48,6 +48,13 @@ pub enum Hit {
     },
     /// the beach's cheer as the bag comes up
     Cheer,
+    /// the singing between hauls: the crew's over the catch, or the women's carrying it off; the call or
+    /// the answer, which phrase
+    Joy {
+        women: bool,
+        answer: bool,
+        phrase: u8,
+    },
     /// someone came onto the ropes, or went (their side)
     Greet {
         pan: f32,
@@ -393,6 +400,11 @@ impl Voice {
                         .start(d, 0.9, hz, &[0.0, 5.0, 7.0], [E, I], 0.22, pn, 0.15);
                 }
             }
+            Hit::Joy {
+                women,
+                answer,
+                phrase,
+            } => self.joy(women, answer, phrase),
             Hit::Greet { pan } => {
                 // a friend on the ropes: a run up the kora from their side
                 for (k, n) in [3usize, 4, 5, 7].iter().enumerate() {
@@ -413,6 +425,38 @@ impl Voice {
                 self.singer()
                     .start(0.0, 0.6, 196.0, &[9.0, 4.0], [O, A], 0.45, pan * 0.3, 0.05);
             }
+        }
+    }
+
+    /// The singing between hauls, on the haul song's beat: the crew's over the catch, bright and all
+    /// together, and the women's, higher, as they carry it off up the beach.
+    fn joy(&mut self, women: bool, answer: bool, phrase: u8) {
+        let p = PHRASES[usize::from(phrase) % PHRASES.len()];
+        let (lead, low, v) = if women {
+            (294.0, 220.0, [[A, E], [E, A]])
+        } else {
+            (220.0, 130.0, [[E, I], [A, E]])
+        };
+        if !answer {
+            let vv = v[usize::from(phrase) % 2];
+            let pn = if women { 0.25 } else { -0.15 };
+            self.singer().start(0.0, 0.8, lead, &p, vv, 0.42, pn, 0.05);
+            return;
+        }
+        for k in 0..5 {
+            let d = self.rand() * 0.08;
+            let det = 1.0 + (self.rand() - 0.5) * 0.025;
+            let pn = (k as f32 / 4.0 - 0.5) * 1.3;
+            let n = [0.0, 7.0, 12.0, 4.0, 0.0][k];
+            let hz = if k == 2 { low * 0.75 } else { low };
+            self.singer()
+                .start(d, 0.7, hz * det, &[n, n + 2.0, n], v[1], 0.24, pn, 0.1);
+        }
+        if !women {
+            // and hands clapped on the answer
+            let k = self.k % self.knocks.len();
+            self.k += 1;
+            self.knocks[k].strike([1400.0, 2900.0, 5200.0], [0.3, 0.18, 0.08], 0.05, -0.2, 0.9);
         }
     }
 
@@ -542,6 +586,16 @@ mod tests {
             Hit::Splash { pan: 0.6 },
             Hit::Basin { k: 4 },
             Hit::Cheer,
+            Hit::Joy {
+                women: true,
+                answer: true,
+                phrase: 2,
+            },
+            Hit::Joy {
+                women: false,
+                answer: false,
+                phrase: 1,
+            },
             Hit::Greet { pan: 0.7 },
             Hit::Farewell { pan: -0.7 },
         ];
