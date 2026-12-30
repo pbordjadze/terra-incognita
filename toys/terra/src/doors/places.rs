@@ -25,6 +25,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(fire_and_reef());
     all.extend(lakes_and_ice());
     all.extend(herds_and_falls());
+    all.extend(rain_and_sea());
     all
 }
 
@@ -807,6 +808,52 @@ fn herds_and_falls() -> Vec<Door> {
             tint: [0.40, 0.70, 0.92],
             degree: 9,
             open: rooms::open::<stickchart::StickChart>,
+        },
+    ]
+}
+
+/// Rain, falls and sea, in the last empty stretches of the south.
+fn rain_and_sea() -> Vec<Door> {
+    vec![
+        Door {
+            id: "lencois",
+            name: "Lençóis",
+            place: "Lençóis Maranhenses, Brazil",
+            line: "Rain fills the hollows between the dunes.",
+            at: [lencois::PLACE.0, lencois::PLACE.1],
+            tint: [0.36, 0.70, 0.86],
+            degree: 1,
+            open: rooms::open::<lencois::Lencois>,
+        },
+        Door {
+            id: "iguacu",
+            name: "Iguaçu",
+            place: "Iguaçu Falls, Brazil and Argentina",
+            line: "Swifts fly through the falls.",
+            at: [iguacu::PLACE.0, iguacu::PLACE.1],
+            tint: [0.94, 0.74, 0.40],
+            degree: 4,
+            open: rooms::open::<iguacu::Iguacu>,
+        },
+        Door {
+            id: "sthelena",
+            name: "St Helena",
+            place: "St Helena, South Atlantic",
+            line: "Whale sharks, far out at sea.",
+            at: [sthelena::PLACE.0, sthelena::PLACE.1],
+            tint: [0.34, 0.60, 0.88],
+            degree: 6,
+            open: rooms::open::<sthelena::StHelena>,
+        },
+        Door {
+            id: "madagascar",
+            name: "Sifakas",
+            place: "Berenty, Madagascar",
+            line: "Sifakas dance across the sand.",
+            at: [madagascar::PLACE.0, madagascar::PLACE.1],
+            tint: [0.96, 0.90, 0.76],
+            degree: 8,
+            open: rooms::open::<madagascar::Madagascar>,
         },
     ]
 }

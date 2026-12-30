@@ -64,7 +64,7 @@ the clinging ones' pale line is thinner and tan.
 ## Round 3
 
 A warm low sun, a curved gold brink, a dark swirl of swifts; pretty at once, moving in the first second.
-Ship: no: the muddy spray across half the screen and the badge-like dive would make Paul hedge; both small
+Ship: no: the muddy spray across half the screen and the badge-like dive would make the owner hedge; both small
 fixes, the rest is close. Weakest: the spray is torn paper as asked but a dull putty grey-brown filling about
 45% of the screen, reading as smoke, ash or rubble, not white vapour; the two outer arms end in icicle points
 over it, like a curtained stage. Fixes, ranked:

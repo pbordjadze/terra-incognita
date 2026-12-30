@@ -85,6 +85,10 @@ hustai = { path = "../hustai" }
 taymyr = { path = "../taymyr" }
 abusimbel = { path = "../abusimbel" }
 stickchart = { path = "../stickchart" }
+lencois = { path = "../lencois" }
+iguacu = { path = "../iguacu" }
+sthelena = { path = "../sthelena" }
+madagascar = { path = "../madagascar" }
 
 [[bin]]
 name = "terra-check"
