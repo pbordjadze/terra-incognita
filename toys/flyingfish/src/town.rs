@@ -1,7 +1,7 @@
 //! Speightstown's waterfront on the background card, far off behind the chase: the parish church of St
 //! Peter with its square tower, a row of chattel houses (the island's small wooden houses on blocks, gable
-//! roofs, each painted its own colour), the town's jetty running out on its piles, and the day boats
-//! moored off it.
+//! roofs, each painted its own colour), the town's jetty running out on its piles, the day boats
+//! moored off it, and the fishermen's boats drawn up on the sand beyond the houses.
 //! Flat paint and a few ink lines, as the coast's hills are; left behind as the chase goes out.
 
 use crate::cel::Sheet;
@@ -69,6 +69,7 @@ pub fn waterfront(s: &mut Sheet, v: &View, x0: f32, len: f32, buf: &mut Vec<[f32
         &|_| ink * 1.6,
     );
     houses(s, v, tx, tw, ink);
+    beach(s, v, tx, ink);
     // the jetty: a deck on piles, out from the shore onto the far water
     let jx = tx + 0.12 * v.w;
     let jl = 0.16 * v.w;
@@ -150,6 +151,57 @@ fn houses(s: &mut Sheet, v: &View, tx: f32, tw: f32, ink: f32) {
             ],
             INK,
             0.8,
+        );
+    }
+}
+
+/// The beach beyond the houses, left of the church at `tx`: a strip of sand and the fishermen's open
+/// boats drawn up on it, keels to the sea, each tipped a little on its side, a mast laid along it.
+fn beach(s: &mut Sheet, v: &View, tx: f32, ink: f32) {
+    let hz = v.horizon;
+    let (a, b) = (tx - 0.3 * v.w, tx - 0.16 * v.w);
+    let top = hz - 0.006 * v.h;
+    let sand = [
+        [a, top],
+        [b, top],
+        [b + 0.02 * v.w, hz],
+        [a - 0.02 * v.w, hz],
+    ];
+    s.fill(&sand, SUN_PALE, 1.0);
+    s.ink(&[[a, top], [b, top]], false, INK, &|_| ink * 0.5);
+    for k in 0..3u64 {
+        let bx = a + (0.03 + 0.048 * k as f32 + 0.006 * hash(k + 60)) * v.w;
+        let bw = 0.038 * v.w * (0.9 + 0.25 * hash(k + 70));
+        let by = hz - 0.002 * v.h;
+        let tilt = 0.12 * bw * (hash(k + 80) - 0.5);
+        let hull = [
+            [bx - bw * 0.5, by - bw * 0.22 + tilt],
+            [bx + bw * 0.5, by - bw * 0.22 - tilt],
+            [bx + bw * 0.38, by],
+            [bx - bw * 0.4, by],
+        ];
+        let paint = [MAHI_BACK, FLOAT_RED, FAR_SEA_DASH][k as usize];
+        s.fill(&hull, paint, 1.0);
+        // the gunwale's stripe, white
+        s.ink(
+            &[
+                [bx - bw * 0.47, by - bw * 0.17 + tilt],
+                [bx + bw * 0.47, by - bw * 0.17 - tilt],
+            ],
+            false,
+            FLAG_WHITE,
+            &|_| ink,
+        );
+        s.ink(&hull, true, INK, &|_| ink * 0.8);
+        // the mast unstepped, laid along the thwarts and out over the stern
+        s.ink(
+            &[
+                [bx - bw * 0.7, by - bw * 0.3],
+                [bx + bw * 0.3, by - bw * 0.26],
+            ],
+            false,
+            POLE,
+            &|_| ink * 0.9,
         );
     }
 }
