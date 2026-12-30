@@ -22,11 +22,17 @@ const HEART: Rgb = [1.0, 0.86, 0.25];
 
 /// Each woman her own way of standing (her head turned this far across, points; one shoulder forward this
 /// far) and her own crown, so the four are four people, not one drawn four times.
-const HEAD: [f64; 4] = [0.0, 2.5, -2.0, 1.2];
-const TILT: [f64; 4] = [0.0, 2.2, -2.6, 1.6];
+const HEAD: [f64; 4] = [0.0, 4.5, -4.0, 2.5];
+const TILT: [f64; 4] = [0.0, 3.4, -3.6, 2.4];
+/// Her size against the others (a tall woman, a girl), how far one hand leads the other (points, her own
+/// right forward), and how wide her elbows go.
+const SIZE: [f64; 4] = [1.0, 1.12, 0.86, 1.04];
+const LEAD: [f64; 4] = [1.5, -4.0, 3.5, -2.5];
+const ELBOW: [f64; 4] = [6.5, 8.8, 4.6, 7.4];
 
 /// A woman's own frame: across her shoulders, and toward the middle.
 struct Frame {
+    k: f64,
     at: [f64; 2],
     up: [f64; 2],
     side: [f64; 2],
@@ -35,7 +41,7 @@ struct Frame {
 impl Frame {
     /// A point of her drawing, `x` across and `y` forward in her own points (drawn half again as large).
     fn p(&self, x: f64, y: f64) -> [f64; 2] {
-        let (x, y) = (x * S, y * S);
+        let (x, y) = (x * S * self.k, y * S * self.k);
         [
             self.at[0] + self.side[0] * x + self.up[0] * y,
             self.at[1] + self.side[1] * x + self.up[1] * y,
@@ -49,6 +55,7 @@ fn frame(pool: &Pool, s: usize) -> (Frame, f64) {
     let reach = REACH.min(deep * 0.35);
     (
         Frame {
+            k: SIZE[s % 4],
             at,
             up,
             side: [-up[1], up[0]],
@@ -61,9 +68,10 @@ fn frame(pool: &Pool, s: usize) -> (Frame, f64) {
 pub fn hands(pool: &Pool, s: usize, z: f64, throw: f64) -> ([[f64; 2]; 2], f64) {
     let (f, reach) = frame(pool, s);
     let zz = z.max(0.0);
-    let y = (reach - 20.0 * zz + 14.0 * throw) / S;
+    let y = (reach - 20.0 * zz + 14.0 * throw) / (S * f.k);
     let x = 6.0 + 4.0 * zz + 6.0 * throw;
-    ([f.p(-x, y), f.p(x, y)], 1.0 + 0.4 * zz)
+    let lead = LEAD[s % 4] * (1.0 - 0.5 * zz);
+    ([f.p(-x, y - lead), f.p(x, y + lead)], 1.0 + 0.4 * zz)
 }
 
 /// A flower of the crown: five petals round a heart.
@@ -116,7 +124,10 @@ pub fn woman(c: &mut Crayon, pool: &Pool, s: usize, z: f64, throw: f64, kind: Ki
         let wrist = h[i];
         let mid = [(sh[0] + wrist[0]) * 0.5, (sh[1] + wrist[1]) * 0.5];
         // the elbow out to the side
-        let out = 6.5 * S * (1.0 - 0.3 * z.max(0.0));
+        let out = ELBOW[s4]
+            * S
+            * (1.0 - 0.3 * z.max(0.0))
+            * (1.0 + 0.15 * side * (s4 as f64 - 1.5).signum());
         let el = [
             mid[0] + f.side[0] * out * side,
             mid[1] + f.side[1] * out * side,

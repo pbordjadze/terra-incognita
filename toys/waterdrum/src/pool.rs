@@ -10,6 +10,9 @@ use toy_kit::seats::{Seat, Seats};
 /// How far in from her edge a woman stands, and her hands strike in front of her (points).
 pub const STAND: f64 = 58.0;
 pub const REACH: f64 = 72.0;
+/// Where along her edge each woman stands (a share of it, from her own left): not a mirror's four, each
+/// where she chose to stand.
+const ALONG: [f64; 4] = [0.5, 0.42, 0.56, 0.36];
 /// Ripples on the water run this fast (points a second; drawn, not measured).
 pub const RING_SPEED: f64 = 70.0;
 
@@ -97,7 +100,7 @@ impl Pool {
         let seat = self.seat(s);
         let across = seat.size()[0];
         let deep = seat.size()[1];
-        let at = seat.to_screen([across * 0.5, STAND.min(deep * 0.3)]);
+        let at = seat.to_screen([across * ALONG[s.min(3)], STAND.min(deep * 0.3)]);
         (at, seat.edge.up())
     }
 

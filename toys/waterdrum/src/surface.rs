@@ -160,7 +160,7 @@ fn plunge(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
         c.fill(a, r, WHITE, 0.95, 0.1);
         c.line(a, a, r * 0.6, her, 0.9);
     }
-    rings(c, s, age, 18.0 * big, 52.0, 4.0, her, 2);
+    rings(c, s, age, 16.0 * big, 40.0, 3.6, her, 2);
     let mut r = Rng::new((s.t0 * 1000.0) as u64 ^ 7);
     for _ in 0..4 {
         let ang = r.unit() * TAU;
@@ -193,7 +193,7 @@ fn slap(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
                     side[1] * sign + s.up[1] * spread,
                 ];
                 let r0 = 8.0;
-                let r1 = r0 + (34.0 + 6.0 * k as f64 % 3.0) * big * u * air.max(0.5);
+                let r1 = r0 + (22.0 + 6.0 * k as f64 % 3.0) * big * u * air.max(0.5);
                 c.line(add(a, d, r0), add(a, d, r1), 2.6, WHITE, 1.0 - 0.5 * u);
             }
         }
@@ -211,9 +211,9 @@ fn slap(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
         if ra <= 0.0 {
             continue;
         }
-        let fade = (1.0 - ra / (s.life() - 0.2)).max(0.0).sqrt();
-        let rx = 16.0 * big + ra * 80.0;
-        let ry = 9.0 * big + ra * 48.0;
+        let fade = (1.0 - ra / (s.life() * 0.6)).max(0.0).sqrt();
+        let rx = 13.0 * big + ra * 40.0;
+        let ry = 8.0 * big + ra * 22.0;
         let col = if k == 0 { her } else { WHITE };
         ellipse(
             c,
@@ -230,7 +230,7 @@ fn slap(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
         let sign = if r.unit() < 0.5 { -1.0 } else { 1.0 };
         let sp = r.signed() * 0.4;
         let d = [side[0] * sign + s.up[0] * sp, side[1] * sign + s.up[1] * sp];
-        let far = (30.0 + 40.0 * r.unit()) * big * air.max(0.4);
+        let far = (22.0 + 30.0 * r.unit()) * big * air.max(0.4);
         drop(c, a, d, far, 0.12 + 0.18 * r.unit(), age, 2.4, her);
     }
 }
@@ -239,6 +239,8 @@ fn slap(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
 /// all round it; its rings stay small and close together.
 fn cup(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
     let a = s.at;
+    // she stands farthest from the middle: her marks drawn larger, so her part reads as the others' do
+    let big = big * 1.6;
     if age < 0.2 {
         let k = 1.0 - age / 0.2;
         c.fill(a, 8.0 * big * air, DEEP, 0.95 * k, 0.7);
@@ -268,15 +270,31 @@ fn cup(c: &mut Crayon, s: &Splash, age: f64, big: f64, air: f64, her: Rgb) {
             continue;
         }
         let fade = (1.0 - ra / (s.life() - 0.3)).max(0.0).sqrt();
-        let r = 14.0 * big + ra * 30.0;
-        let col = if k == 1 { her } else { WHITE };
+        let r = 14.0 * big + ra * 44.0;
+        let col = if k == 2 { WHITE } else { her };
         c.ring(
             a,
             r,
-            1.8,
+            2.8 - 0.5 * k as f64,
             col,
             0.8 * fade * s.vel.min(1.0),
             0.2 + 0.4 * (1.0 - fade),
+        );
+    }
+    // the little spout the cupped air throws up, falling back round her hands
+    let mut r = Rng::new((s.t0 * 1000.0) as u64 ^ 23);
+    for _ in 0..7 {
+        let ang = r.unit() * TAU;
+        let far = (14.0 + 16.0 * r.unit()) * big * air.max(0.4);
+        drop(
+            c,
+            a,
+            [ang.cos(), ang.sin()],
+            far,
+            0.18 + 0.12 * r.unit(),
+            age - 0.05,
+            3.0,
+            her,
         );
     }
 }
@@ -401,10 +419,18 @@ fn cues(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64) {
             match b.state {
                 BeatState::Waiting if ahead > -0.2 && ahead < lead => {
                     let u = (ahead / lead).clamp(0.0, 1.0);
-                    let r = 14.0 + 64.0 * u;
-                    // the guide closing on her hands, harder as it nears
-                    c.ring(spot, r, 2.6, her, 0.55 + 0.4 * (1.0 - u), 0.12);
-                    petals(c, spot, r, turn, 6, 8.0, PETAL, 0.95, HEART);
+                    let r = 16.0 + 74.0 * u;
+                    let press = 0.6 + 0.4 * (1.0 - u);
+                    // the guide closing on her hands, white over its own shadow so it reads over any
+                    // ring of hers, harder as it nears
+                    c.ring(spot, r, 7.0, DEEP, 0.55 * press, 0.0);
+                    c.ring(spot, r, 3.2, PETAL, press, 0.05);
+                    petals(c, spot, r, turn, 6, 11.0, DEEP, 0.6 * press, DEEP);
+                    petals(c, spot, r, turn, 6, 9.0, PETAL, press, HEART);
+                    if ahead < 0.12 * lead {
+                        // now: her hands' place lit
+                        c.fill(spot, 13.0, PETAL, 0.85, turn);
+                    }
                 }
                 BeatState::Hit if -ahead < 0.45 => {
                     let k = (-ahead).max(0.0) / 0.45;
@@ -429,27 +455,55 @@ fn cues(c: &mut Crayon, pool: &Pool, cues: &Cues, t: f64) {
                         0.05,
                     );
                 }
-                BeatState::Missed if -ahead < 0.8 => {
-                    let k = (-ahead / 0.8).clamp(0.0, 1.0);
-                    // the ink takes them: dark, drooping in toward the water
-                    petals(
-                        c,
-                        spot,
-                        14.0 - 8.0 * k,
-                        turn,
-                        6,
-                        6.0 * (1.0 - 0.5 * k),
-                        MUD,
-                        0.95 * (1.0 - k * 0.7),
-                        MUD,
-                    );
-                    c.fill(spot, 9.0 * (1.0 - k), DEEP, 0.8 * (1.0 - k), 0.0);
+                BeatState::Missed if -ahead < 0.9 => {
+                    let k = (-ahead / 0.9).clamp(0.0, 1.0);
+                    // just beyond her raised hands, where the stroke should have landed
+                    let up = pool.woman(s).1;
+                    missed(c, add(spot, up, 16.0), turn, k);
                 }
                 _ => {}
             }
         }
     }
 }
+
+/// A pulse let go: a dull, broken splash where her hands should have struck (a flat blot of mud, a ring
+/// broken into a few lumpy pieces that never run out, the flowers gone dark and sinking), `k` from 0 to 1.
+fn missed(c: &mut Crayon, spot: [f64; 2], turn: f64, k: f64) {
+    let fade = 1.0 - k;
+    c.fill(spot, 22.0 + 10.0 * k, MUD, 0.8 * fade, turn);
+    c.fill(spot, 12.0, DEEP, 0.75 * fade, 0.0);
+    let mut r = Rng::new((turn * 1000.0) as u64 ^ 31);
+    for i in 0..7 {
+        let a0 = i as f64 / 7.0 * TAU + turn + 0.3 * r.signed();
+        let span = 0.35 + 0.3 * r.unit();
+        let rad = 36.0 + 8.0 * k + 9.0 * r.signed();
+        let p = |a: f64, dr: f64| add(spot, [a.cos(), a.sin()], rad + dr);
+        // lumpy, sagging pieces that never run out as a ring would
+        c.line(p(a0, 0.0), p(a0 + span * 0.5, -4.0), 6.0, DULL, 0.95 * fade);
+        c.line(
+            p(a0 + span * 0.5, -4.0),
+            p(a0 + span, 2.0),
+            4.0,
+            DULL,
+            0.8 * fade,
+        );
+    }
+    petals(
+        c,
+        spot,
+        24.0 - 12.0 * k,
+        turn,
+        6,
+        9.0 * (1.0 - 0.5 * k),
+        MUD,
+        0.95 * (1.0 - k * 0.7),
+        DEEP,
+    );
+}
+
+/// A dull grey: the water gone flat.
+const DULL: Rgb = [0.56, 0.53, 0.48];
 
 /// A dull brown-grey: a flower gone under.
 pub const MUD: Rgb = [0.3, 0.24, 0.2];
