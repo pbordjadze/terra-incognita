@@ -642,7 +642,7 @@ impl Toy for Bianzhong {
         Some(info::Rules::lines(&[
             "The bells of Marquis Yi of Zeng, cast about 433 BCE and found in his tomb at Suizhou in 1978.",
             "How does one bell ring two notes? It is almond-shaped. Struck at the centre it rings one, at the side a third above.",
-            "The players strike a phrase. Tap a bell and its player lowers the pole: the next bar is yours. Strike where the gold rings close.",
+            "The players strike a phrase. Tap a bell and its player lowers the pole: the next bar is yours. Then strike each bell as it glows gold.",
             "The rules are above.",
         ]))
     }

@@ -1,4 +1,4 @@
-{ "_": "Made by examples/start_plan.rs. The opening untouched (the painted players call and answer, the drum keeps the beat), then a beginner's random taps on the melody bells, then a phrase answered right (the run up the bells, a gold ring by the drum) and one with a wrong last bell (the palm's choked clank, the bells stilled).", "size": [1179, 2556], "ppp": 3, "seconds": 32, "fps": 24,
+{ "_": "Made by examples/start_plan.rs. The opening untouched (the painted players call and answer, the drum keeps the beat), then a beginner's random taps on the melody bells, then a phrase answered right (the run up the bells, a gold boss on the beam) and one with a wrong last bell (the palm's choked clank, the bells stilled).", "size": [1179, 2556], "ppp": 3, "seconds": 32, "fps": 24,
   "events": [
     {"t": 7.725, "hold": [158.8, 206.7], "for": 0.15},
     {"t": 8.506, "hold": [227.0, 206.4], "for": 0.15},
@@ -13,4 +13,4 @@
     {"t": 26.053, "hold": [167.0, 207.7], "for": 0.15},
     {"t": 26.907, "hold": [226.0, 206.5], "for": 0.15}
   ],
-  "shots": [{"t": 0.1, "name": "opening"}, {"t": 18.25, "name": "hit"}, {"t": 21.1, "name": "held"}, {"t": 26.95, "name": "wrong"}], "film": {"from": 0.0, "to": 32, "every": 0.0417, "fingers": true}, "audio": true }
+  "shots": [{"t": 0.1, "name": "opening"}, {"t": 18.05, "name": "called"}, {"t": 18.25, "name": "hit"}, {"t": 21.1, "name": "held"}, {"t": 26.95, "name": "wrong"}], "film": {"from": 0.0, "to": 32, "every": 0.0417, "fingers": true}, "audio": true }
