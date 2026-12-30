@@ -218,7 +218,7 @@ impl Voice {
             .low(self.surf.tick(self.noise.white()), 380.0, sr)
             * 0.05
             * s;
-        let dry = water * 0.42 + voices * 0.55 + surf;
+        let dry = water * 0.46 + voices * 0.42 + surf;
         // the tape: a slight wow (0.6 Hz, a few hundredths of a millisecond)
         self.tape[self.head] = dry;
         self.wow = (self.wow + 0.6 / sr).fract();

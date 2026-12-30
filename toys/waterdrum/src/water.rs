@@ -255,12 +255,21 @@ impl Water {
         // each woman's hands are her own: a little higher or lower, a little brighter
         let own = 1.0 + 0.12 * (s.hand - 0.5);
         let w = wait;
+        // the water itself thrown about: a wide band of noise under every stroke, so the pocket's note sits
+        // inside a splash rather than ringing clean like a struck bar
+        let body = match s.kind {
+            Kind::Plunge => (600.0, 0.5),
+            Kind::Slap => (1800.0, 0.7),
+            Kind::Cup => (1100.0, 0.6),
+            Kind::Scoop => (1400.0, 0.45),
+        };
+        self.burst(w, body.0 * own, 0.35, body.1 * v, 0.022);
         match s.kind {
             Kind::Plunge => {
                 self.burst(w, 420.0 * own, 0.7, 0.5 * v, 0.006);
                 // the deep whump of the hole closing on its air: low, felt more than heard
                 self.burst(w + 0.01, 120.0 * own, 1.1, 2.4 * v * air.max(0.3), 0.035);
-                self.pocket(w, 190.0 * own, 76.0 * own, 0.05, 0.8 * v * air, 0.09, 0.09);
+                self.pocket(w, 190.0 * own, 76.0 * own, 0.05, 0.6 * v * air, 0.09, 0.16);
                 self.bubble(w + 0.07, 0.024 / own, 0.55 * v * air, 0.12);
                 for _ in 0..5 {
                     let r = self.rnd(0.004, 0.009);
@@ -277,9 +286,9 @@ impl Water {
                     820.0 * own,
                     640.0 * own,
                     0.012,
-                    0.25 * v * air,
+                    0.2 * v * air,
                     0.016,
-                    0.06,
+                    0.12,
                 );
                 for _ in 0..4 {
                     let r = self.rnd(0.003, 0.006);
@@ -290,14 +299,14 @@ impl Water {
             }
             Kind::Cup => {
                 self.burst(w, 1300.0 * own, 0.9, 0.9 * v, 0.0035);
-                self.pocket(w, 430.0 * own, 300.0 * own, 0.02, 0.7 * v * air, 0.04, 0.08);
+                self.pocket(w, 430.0 * own, 300.0 * own, 0.02, 0.5 * v * air, 0.04, 0.15);
                 self.bubble(w + 0.035, 0.011 / own, 0.35 * v * air, 0.15);
                 self.spray(5, 0.12, 0.3, 0.06 * v, 0.4);
             }
             Kind::Scoop => {
                 let big = if s.big { 1.5 } else { 1.0 };
                 self.burst(w, 800.0 * own, 0.5, 0.45 * v, 0.02);
-                self.pocket(w, 170.0 * own, 118.0 * own, 0.03, 0.4 * v * air, 0.06, 0.1);
+                self.pocket(w, 170.0 * own, 118.0 * own, 0.03, 0.3 * v * air, 0.06, 0.16);
                 for _ in 0..6 {
                     let r = self.rnd(0.005, 0.015);
                     let d = self.rnd(0.0, 0.08);
