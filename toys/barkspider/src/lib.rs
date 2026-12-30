@@ -232,6 +232,19 @@ impl BarkSpider {
         ears.light.set(p.light as f32);
     }
 
+    /// One dab laid and waited for while opening: some drivers finish a shader's compile only when
+    /// it is first used, which otherwise lands in a warming slice. The first wash clears it away.
+    fn first_wash(&mut self, ctx: &mut Ctx) {
+        let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
+        self.brush.glow([1.0, 1.0], [1.0, 1.0], 1.0, 1.0, [0.0; 4]);
+        let sz = self.wash.size;
+        self.brush
+            .render(&ctx.gpu, &mut enc, &self.wash.view, sz, None);
+        ctx.gpu.queue.submit([enc.finish()]);
+        let _ = ctx.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+        self.fresh = true;
+    }
+
     fn lay_washes(&mut self, ctx: &mut Ctx, upto: usize) {
         let mut enc = ctx.gpu.device.create_command_encoder(&Default::default());
         if self.fresh {
@@ -389,7 +402,7 @@ impl Toy for BarkSpider {
         let wash = Layer::new(&ctx.gpu, wsize);
         let camera = Backdrop::textured(&ctx.gpu, "barkspider page", PAGE, &wash.view);
         let painting = Painting::new(&play.go, page);
-        Ok(BarkSpider {
+        let mut me = BarkSpider {
             play,
             painter: Painter::new(&ctx.gpu),
             brush: Painter::new(&ctx.gpu),
@@ -417,7 +430,9 @@ impl Toy for BarkSpider {
             blooms: 0.0,
             heard: Vec::with_capacity(16),
             inked: [-10.0; 9],
-        })
+        };
+        me.first_wash(ctx);
+        Ok(me)
     }
 
     /// The first page is painted before the first frame, in one or two slices of a few hundred brushfuls.
