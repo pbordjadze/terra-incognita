@@ -12,6 +12,7 @@ use serde_json::{json, Value};
 const FPS: f64 = 24.0;
 
 /// The game as the keeper runs it, on the plan's clock.
+#[derive(Clone)]
 struct Sim {
     g: Game,
     t: f64,
@@ -133,14 +134,14 @@ fn start() {
     };
     let taps = sim.run(&[me], 80.0, &[]);
     println!("start: {}", sim.report());
-    let end = 63.0;
+    let end = 70.0;
     write(
         "start",
         &json!({
             "_": "Alone: the second bent going up on the call (a few calls missed, so it racks and slips), the next bents pinned and raised, the plates and rafters, everyone on the frame for the picture, the bell. Written by examples/plans.rs.",
             "seconds": end, "fps": FPS, "audio": true,
             "events": taps[0].iter().filter(|e| e["t"].as_f64().unwrap_or(0.0) < end).collect::<Vec<_>>(),
-            "shots": [0.5, 5.0, 9.0, 15.0, 17.5, 24.0, 52.0, 57.0, 62.5],
+            "shots": [0.5, 5.0, 9.0, 15.0, 17.5, 24.0, 52.0, 57.0, 62.5, 66.0],
             "film": {"from": 0.0, "to": end, "every": 1.0 / FPS, "fingers": true}
         }),
     );
@@ -228,10 +229,64 @@ fn switches() {
     );
 }
 
+/// The keeper leaves: two phones raise a bent together, then the one who started the room goes; the
+/// friend's phone takes the frame on alone, the neighbours at the other side, and both phones see the
+/// other's crew go back up the deck to their buggy.
+fn leaving() {
+    let mut sim = Sim::new();
+    let join = 1.0;
+    let leave = 22.0;
+    let player = |seat: u8, late: f64, anchor: &'static str, from: f64| Player {
+        seat,
+        late,
+        anchor,
+        skip: vec![],
+        from,
+        to: 999.0,
+    };
+    let both = sim.run(
+        &[
+            player(0, 0.05, "peg", 0.4),
+            player(1, 0.12, "pegr", join + 1.5),
+        ],
+        leave,
+        &[(join + 0.1, vec![0, 1])],
+    );
+    let end = 44.0;
+    // after: each phone alone, each its own frame from where they were
+    let mut host = sim.clone();
+    host.crews = vec![0];
+    let host_taps = host.run(&[player(0, 0.05, "peg", 0.0)], end, &[]);
+    let mut friend = sim;
+    friend.crews = vec![1];
+    let friend_taps = friend.run(&[player(1, 0.12, "pegr", 0.0)], end, &[]);
+    println!("leaving: {}", friend.report());
+    let mut mine = vec![json!({"t": 0.3, "together": "start"})];
+    mine.extend(both[0].iter().cloned());
+    mine.push(json!({"t": leave, "together": "leave"}));
+    mine.extend(host_taps[0].iter().cloned());
+    let mut theirs = vec![json!({"t": join, "together": "join"})];
+    theirs.extend(both[1].iter().cloned());
+    theirs.extend(friend_taps[0].iter().cloned());
+    let film = json!({"from": 0.0, "to": end, "every": 1.0 / FPS, "fingers": true});
+    write(
+        "leaving",
+        &json!({
+            "_": "The keeper leaves: two phones raise a bent together, then the phone that started the room leaves; the friend's phone keeps the frame alone (the neighbours take the other side) and each sees the other's crew go back up the deck to its buggy and away. Written by examples/plans.rs.",
+            "seconds": end, "fps": FPS, "audio": true, "lag": 0.15,
+            "events": mine,
+            "shots": [8.0, 21.0, 24.0, 27.0, 30.0, 40.0],
+            "film": film,
+            "friend": {"events": theirs, "shots": [8.0, 21.0, 24.0, 27.0, 30.0, 40.0], "film": film}
+        }),
+    );
+}
+
 fn main() {
     let _ = (CALL, OPEN_CLOCK);
     start();
     together();
+    leaving();
     switches();
     write(
         "rules",

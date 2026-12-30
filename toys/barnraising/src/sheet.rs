@@ -82,7 +82,10 @@ impl Ink {
     }
 }
 
+use crate::frame::DECK_NEAR;
+
 #[derive(Clone, Copy, Debug)]
+
 pub struct Cam {
     pub pos: V3,
     pub yaw: f32,
@@ -94,19 +97,24 @@ pub struct Cam {
 }
 
 impl Cam {
-    /// The camera for a picture `w` by `h` pixels.
+    /// The camera for a picture `w` by `h` pixels, on its stand in front of the bent at `z` (the one being
+    /// raised), a little to its left, its lens level and its front raised.
     pub fn new(w: f32, h: f32) -> Cam {
-        // as wide across as a wide-angle lens of the 1860s covered on a tall plate
+        Cam::facing(w, h, 20.0)
+    }
+
+    pub fn facing(w: f32, h: f32, z: f32) -> Cam {
+        // a wide-angle lens of the 1860s (a globe lens covers near ninety degrees) on a tall plate
         let across = (w / h).clamp(0.3, 1.6);
-        let hfov = (37.0f32 + 18.0 * (across - 0.46).max(0.0)).to_radians();
+        let hfov = (52.0f32 - 10.0 * (across - 0.46).clamp(0.0, 1.0)).to_radians();
         Cam {
-            pos: [-21.0, 3.9, -0.4],
-            yaw: 49.0f32.to_radians(),
+            pos: [-0.7, 2.7, (z - 12.8).max(DECK_NEAR + 0.4)],
+            yaw: 3.0f32.to_radians(),
             pitch: 0.0,
             f: (w * 0.5) / (hfov * 0.5).tan(),
             cx: w * 0.5,
-            // the raised front: the horizon sits below the middle
-            cy: h * (0.37 + 0.06 * (across - 0.46).clamp(0.0, 1.0)),
+            // the raised front: the horizon sits above the middle, the floor and the crews below it
+            cy: h * (0.36 + 0.08 * (across - 0.46).clamp(0.0, 1.0)),
         }
     }
 

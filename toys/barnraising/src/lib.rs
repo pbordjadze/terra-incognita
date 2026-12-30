@@ -58,11 +58,12 @@ pub struct Barn {
     strikes: Vec<(u8, u8, f64)>,
     call_t: f64,
     plate: i64,
+    /// the plate put together, and the one exposed on the GPU (the held picture's is its own)
+    composed: Option<i64>,
     exposed: Option<i64>,
+    land: [f32; 4],
     /// when the last plate came in (for the ratchet's jerk)
     came: f64,
-    /// the held picture is exposed
-    photo: bool,
     bells: u32,
     bell_t: f64,
     nail_t: f64,
@@ -109,6 +110,8 @@ impl Barn {
             game: &play.game,
             rules: play.rules,
             crews: &play.crews,
+            me: play.me,
+            together: play.crews.len() > 1,
             yard: &play.yard,
             th: th[0],
             th_was: th[1],
@@ -237,7 +240,9 @@ impl Barn {
         (between, dusk)
     }
 
-    fn expose(&mut self, ctx: &mut Ctx) {
+    /// The plate's picture put together, as the scene stands as it comes into the wheel (in the update, so
+    /// what a plate shows never depends on when it is drawn).
+    fn compose(&mut self) {
         let look = Barn::look_of(
             &self.play,
             &self.strikes,
@@ -255,8 +260,9 @@ impl Barn {
             dusk * 0.8,
             0.0,
         ];
-        self.lantern.expose(&ctx.gpu, &self.sheet, land);
+        self.land = land;
         self.th_plate = self.th;
+        self.came = self.t;
     }
 }
 
@@ -281,9 +287,10 @@ impl Toy for Barn {
             strikes: Vec::with_capacity(12),
             call_t: -10.0,
             plate: 0,
+            composed: None,
             exposed: None,
+            land: [8.0, 0.0, 0.0, 0.0],
             came: 0.0,
-            photo: false,
             bells: 0,
             bell_t: 0.0,
             nail_t: 0.0,
@@ -305,7 +312,7 @@ impl Toy for Barn {
         let s = self.lantern.size;
         self.sheet = Sheet::new(s[0] as f32, s[1] as f32, ctx.ppp as f32);
         self.exposed = None;
-        self.photo = false;
+        self.compose();
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -369,23 +376,27 @@ impl Toy for Barn {
                 self.sound.hit(Hit::Click);
             }
         }
-        if !photo {
-            self.photo = false;
+        // the held picture is one plate, put together as the stage begins
+        let key = if photo {
+            -1 - i64::from(self.play.game.day)
+        } else {
+            self.plate
+        };
+        if self.composed != Some(key) {
+            self.compose();
+            self.composed = Some(key);
         }
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {
         let photo = self.play.game.stage == Stage::Photo;
-        let due = if photo {
-            !self.photo
-        } else {
-            self.exposed != Some(self.plate)
-        };
-        if due {
-            self.expose(ctx);
-            self.exposed = Some(self.plate);
-            self.photo = photo;
-            self.came = self.t;
+        if self.composed.is_none() {
+            self.compose();
+            self.composed = Some(i64::MIN);
+        }
+        if self.exposed != self.composed {
+            self.lantern.expose(&ctx.gpu, &self.sheet, self.land);
+            self.exposed = self.composed;
         }
         let (between, _) = self.fades();
         let since = (self.t - self.came) as f32;
@@ -460,9 +471,17 @@ impl Toy for Barn {
                 out.push((name.into(), p));
             }
         }
+        // the heave: anywhere does; the plans tap the rising bent's top, where it shows
+        let look = self.look();
+        let pose = scene::work_pose(&look, self.th);
+        let top = self
+            .sheet
+            .cam
+            .project(pose.at(0.0, frame::TOP))
+            .map(|p| self.pt([p[0], p[1]]));
         let w = f64::from(self.screen[0]) / self.ppp;
         let h = f64::from(self.screen[1]) / self.ppp;
-        out.push(("heave".into(), [w * 0.5, h * 0.2]));
+        out.push(("heave".into(), top.unwrap_or([w * 0.5, h * 0.5])));
         out
     }
 

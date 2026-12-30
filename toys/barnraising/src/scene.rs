@@ -4,7 +4,7 @@
 //! for the picture. Things that moved while the plate was open leave a ghost (a heave, a mallet's swing).
 
 use crate::figures::{Body, Dress, P2};
-use crate::frame::{self, Pose, DECK_HALF, DECK_NEAR, INNER, OUTER, PLATE, TIE, TIMBER_COUNT, TOP};
+use crate::frame::{self, Pose, DECK_NEAR, INNER, OUTER, PLATE, TIE, TIMBER_COUNT, TOP};
 use crate::game::{self, on_side, side_of, Game, Rules, Stage, BENTS, NEIGHBOURS, NONE, PEGS};
 use crate::play::Crew;
 use crate::sheet::{dye, Ink, Sheet, V3};
@@ -23,6 +23,9 @@ pub struct Look<'a> {
     pub game: &'a Game,
     pub rules: Rules,
     pub crews: &'a [u8],
+    /// this phone's seat, and whether friends are here (then its own crew is marked)
+    pub me: u8,
+    pub together: bool,
     pub yard: &'a [Crew],
     /// the bent's angles shown, and a moment before (a ghost where they differ)
     pub th: [f32; 2],
@@ -48,7 +51,21 @@ pub fn owner(look: &Look, side: u8, i: usize) -> Option<u8> {
         .filter(|&s| side_of(s, look.crews) == side && in_place(look, s))
         .collect();
     let n = players.len();
-    (n > 0 && i < 3 * n.min(2)).then(|| players[i % n])
+    // the players' men take the places nearest the middle, where the camera sees them best
+    let k = 3 * n.min(2);
+    (n > 0 && i >= MEN.saturating_sub(k)).then(|| players[(MEN - 1 - i) % n])
+}
+
+/// The colourist's mark for this phone's own crew while friends are here: a pool of its dye brushed on
+/// the floor under each of its men (the same on every phone: each marks its own).
+fn mark_mine(sh: &mut Sheet, look: &Look, who: Option<u8>, feet: V3) {
+    if !look.together || who != Some(look.me) {
+        return;
+    }
+    if let Some(p) = sh.cam.project(feet) {
+        let s = sh.cam.scale(p[2]);
+        sh.wash([p[0], p[1] - 0.05 * s], 0.75 * s, dye(look.me), 0.75);
+    }
 }
 
 /// Whether a seat's crew is on the deck (not still coming up from the buggy).
@@ -67,7 +84,7 @@ fn dress_for(owner: Option<u8>, k: u32) -> Dress {
 
 /// The across-place of side `side`'s man `i`.
 pub(crate) fn slot_u(side: u8, i: usize) -> f32 {
-    let u = -6.4 + i as f32 * 1.08;
+    let u = -4.5 + i as f32 * 0.72;
     if side == 0 {
         u
     } else {
@@ -115,15 +132,17 @@ fn lifters(sh: &mut Sheet, look: &Look, pose: &Pose, was: &Pose) {
             let d = dress_for(who, i as u32 + 7 * u32::from(side));
             let u = slot_u(side, i);
             if effort > 0.5 {
-                lifter(sh, was, u, effort, &d.ghost(0.22));
+                lifter(sh, was, u, effort, &d.ghost(0.16));
             }
-            lifter(sh, pose, u, effort, &d);
+            if let Some(feet) = lifter(sh, pose, u, effort, &d) {
+                mark_mine(sh, look, who, feet);
+            }
         }
     }
 }
 
 /// One man at the lift.
-fn lifter(sh: &mut Sheet, pose: &Pose, u: f32, effort: f32, d: &Dress) {
+fn lifter(sh: &mut Sheet, pose: &Pose, u: f32, effort: f32, d: &Dress) -> Option<V3> {
     let uc = u.clamp(-OUTER, OUTER);
     let rmax = if uc.abs() <= INNER + 0.3 {
         TOP
@@ -137,7 +156,7 @@ fn lifter(sh: &mut Sheet, pose: &Pose, u: f32, effort: f32, d: &Dress) {
         // by hand, under the top
         let feet = [u, 0.0, top[2] - 0.32];
         let h = [top[0], top[1].max(0.9), top[2]];
-        let Some(hp) = pt(sh, h) else { return };
+        let hp = pt(sh, h)?;
         man(
             sh,
             feet,
@@ -145,7 +164,7 @@ fn lifter(sh: &mut Sheet, pose: &Pose, u: f32, effort: f32, d: &Dress) {
             d,
             true,
         );
-        return;
+        return Some(feet);
     }
     // on a pike: its iron in the timber as high as it reaches
     let th = (pose.th[0] + (pose.th[1] - pose.th[0]) * ((uc + OUTER) / (2.0 * OUTER))).to_radians();
@@ -167,15 +186,12 @@ fn lifter(sh: &mut Sheet, pose: &Pose, u: f32, effort: f32, d: &Dress) {
         ]
     };
     let feet = [hand[0], 0.0, hand[2] - 0.42];
-    let (Some(g1), Some(g2)) = (pt(sh, hand), pt(sh, along(0.55))) else {
-        return;
-    };
-    let Some(fp) = sh.cam.project(feet) else {
-        return;
-    };
+    let (g1, g2) = (pt(sh, hand)?, pt(sh, along(0.55))?);
+    let fp = sh.cam.project(feet)?;
     sh.begin(fp[2] + 0.05);
     sh.timber(c, along(1.1), 0.08, Ink::tone(0.22).ghost(d.a), -1.0);
     man(sh, feet, |f, s| Body::push(f, s, [g1, g2], effort), d, true);
+    Some(feet)
 }
 
 /// The ropers beyond the bent, holding it from going over.
@@ -202,21 +218,22 @@ fn ropers(sh: &mut Sheet, pose: &Pose) {
 }
 
 /// The master carpenter at the front of the deck: calling the lift, or sighting his plumb line.
-fn master(sh: &mut Sheet, look: &Look, z: f32) {
-    let feet = [-DECK_HALF + 0.7, 0.0, (z - 3.4).max(DECK_NEAR + 0.6)];
+/// He stands in the near left of the floor, his back to the camera, facing the bent.
+fn master(sh: &mut Sheet, look: &Look) {
+    let feet = [-1.5, 0.0, sh.cam.pos[2] + 3.3];
     let d = Dress {
         hat: 0.06,
         ..Dress::man(3)
     };
     if look.game.stage == Stage::Plumb {
-        if let Some(b) = man(sh, feet, Body::plumb, &d, false) {
+        if let Some(b) = man(sh, feet, Body::plumb, &d, true) {
             let h = b.hand(1);
             let bob = [h[0], h[1] + 1.1 * b.s];
             sh.seg(h, bob, 0.012 * b.s, 0.012 * b.s, Ink::tone(0.7));
             sh.oval(bob, 0.04 * b.s, 0.06 * b.s, Ink::tone(0.1));
         }
     } else {
-        man(sh, feet, |f, s| Body::call(f, s, look.call), &d, false);
+        man(sh, feet, |f, s| Body::call(f, s, look.call), &d, true);
     }
 }
 
@@ -285,30 +302,96 @@ fn standing_by(sh: &mut Sheet, look: &Look, z: f32, back: f32) {
             let jig = game::hash(i as u64, u64::from(side)) as f32;
             let feet = [u, 0.0, (z - back - 0.6 * jig).max(DECK_NEAR + 0.3)];
             man(sh, feet, |f, s| Body::stand(f, s, jig - 0.5), &d, true);
+            mark_mine(sh, look, who, feet);
         }
     }
 }
 
-/// The timbers of the next bent carried out, the carriers walking with the one on their shoulders.
+/// The crews waiting along each side of the laid bent while it is pinned, clear of its pegs.
+fn flanking(sh: &mut Sheet, look: &Look, z: f32) {
+    for side in 0..2u8 {
+        let sign = if side == 0 { -1.0 } else { 1.0 };
+        for i in 0..MEN {
+            let who = owner(look, side, i);
+            let d = dress_for(who, i as u32 + 7 * u32::from(side));
+            let jig = game::hash(i as u64, u64::from(side) + 3) as f32;
+            let u = sign * (OUTER + 0.7 + 0.55 * (i % 2) as f32 + 0.2 * jig);
+            let feet = [u, 0.0, z - 0.8 - i as f32 * 1.15];
+            man(sh, feet, |f, s| Body::stand(f, s, jig - 0.5), &d, false);
+            mark_mine(sh, look, who, feet);
+        }
+    }
+}
+
+/// The master carpenter's things in the near corner of the floor: the spare pike poles laid down, his
+/// tool chest, the coil of rope.
+fn near_things(sh: &mut Sheet) {
+    let c = sh.cam.pos;
+    let z = c[2] + 3.4;
+    let o = c[0] + 0.3;
+    if let Some(p) = sh.cam.project([o + 1.4, 0.0, z]) {
+        sh.begin(p[2]);
+        for k in 0..4 {
+            let x = o + 0.6 + 0.16 * k as f32;
+            sh.timber(
+                [x, 0.05 + 0.03 * (k % 2) as f32, z - 1.4],
+                [x + 0.5, 0.05, z + 3.6],
+                0.07,
+                Ink::tone(0.3 + 0.05 * k as f32),
+                -1.0,
+            );
+        }
+        // the chest, its lid lit
+        sh.plane(
+            [
+                [o + 1.3, 0.0, z],
+                [o + 2.1, 0.0, z],
+                [o + 2.1, 0.45, z],
+                [o + 1.3, 0.45, z],
+            ],
+            Ink::tone(0.2),
+        );
+        sh.plane(
+            [
+                [o + 1.3, 0.45, z],
+                [o + 2.1, 0.45, z],
+                [o + 2.1, 0.45, z + 0.45],
+                [o + 1.3, 0.45, z + 0.45],
+            ],
+            Ink::tone(0.5),
+        );
+        if let Some(r) = pt(sh, [o + 1.7, 0.06, z - 0.9]) {
+            let s = sh.cam.scale(p[2] - 0.9);
+            for k in 0..4 {
+                let rr = (0.32 - 0.06 * k as f32) * s;
+                sh.oval(r, rr, rr * 0.35, Ink::tone(0.75 - 0.12 * (k % 2) as f32));
+            }
+        }
+    }
+}
+
+/// The timbers of the next bent carried out from the piles at the right, one after another, the carriers
+/// walking in with each on their shoulders and laying it.
 fn carriers(sh: &mut Sheet, look: &Look, z: f32) {
     let f = (look.game.since / 2.2).clamp(0.0, 1.0) as f32;
     let k = ((f * TIMBER_COUNT as f32) as usize).min(TIMBER_COUNT - 1);
     let into = f * TIMBER_COUNT as f32 - k as f32;
-    let zc = DECK_NEAR + 0.5 + (z - 4.0 - DECK_NEAR) * into;
-    let a = [-3.0, 1.45, zc];
-    let b = [3.0, 1.45, zc];
+    let x0 = 9.0 * (1.0 - into);
+    let zc = z - 2.5 - 3.0 * (k % 3) as f32 / 2.0;
+    let a = [x0 - 2.6, 1.45, zc];
+    let b = [x0 + 2.6, 1.45, zc];
     if let Some(p) = sh.cam.project(a) {
         sh.begin(p[2] - 0.1);
         sh.timber(a, b, 0.26, frame::oak(), -1.0);
     }
-    for (j, x) in [-2.6f32, -0.9, 0.9, 2.6].iter().enumerate() {
-        let feet = [*x, 0.0, zc - 0.25];
+    for (j, x) in [-2.2f32, -0.75, 0.75, 2.2].iter().enumerate() {
+        let feet = [x0 + *x, 0.0, zc - 0.25];
         let ph = (look.t * 1.6 + j as f64 * 0.5).fract() as f32;
         man(
             sh,
             feet,
             |f, s| {
-                let mut b = Body::walk(f, s, ph, 0.0);
+                let mut b = Body::walk(f, s, ph, -1.0);
                 b.hands = [
                     [f[0] - 0.08 * s, f[1] - 1.5 * s],
                     [f[0] + 0.08 * s, f[1] - 1.55 * s],
@@ -316,7 +399,7 @@ fn carriers(sh: &mut Sheet, look: &Look, z: f32) {
                 b
             },
             &Dress::man(40 + j as u32),
-            true,
+            false,
         );
     }
 }
@@ -343,13 +426,9 @@ fn on_the_frame(sh: &mut Sheet, look: &Look) {
                 .then(|| players[j % players.len().max(1)]);
             let d = dress_for(who, k);
             let jig = game::hash(u64::from(k), 5) as f32 - 0.5;
-            man(
-                sh,
-                [*u + 0.3 * jig, TIE + 0.13, z - 0.05],
-                |f, s| Body::stand(f, s, jig),
-                &d,
-                false,
-            );
+            let feet = [*u + 0.3 * jig, TIE + 0.13, z - 0.05];
+            man(sh, feet, |f, s| Body::stand(f, s, jig), &d, false);
+            mark_mine(sh, look, who, feet);
             k += 1;
         }
     }
@@ -362,16 +441,35 @@ fn on_the_frame(sh: &mut Sheet, look: &Look) {
             false,
         );
     }
-    for j in 0..9 {
-        let u = -6.6 + j as f32 * 1.6;
-        let jig = game::hash(j as u64, 77) as f32 - 0.5;
+    // the women and the children come up from the tables for it, in front
+    for j in 0..6u32 {
+        let u = -3.4 + j as f32 * 1.35;
+        let child = j % 3 == 1;
+        let feet = [u + 0.5, 0.0, sh.cam.pos[2] + 6.0 + 0.3 * (j % 2) as f32];
+        let k = if child { 0.68 } else { 1.0 };
         man(
             sh,
-            [u, 0.0, DECK_NEAR + 1.0 + jig],
-            |f, s| Body::stand(f, s, jig),
-            &Dress::man(70 + j as u32),
-            false,
+            feet,
+            |f, s| Body::stand(f, s * k, 0.0),
+            &if child {
+                Dress::man(80 + j)
+            } else {
+                Dress::woman(j)
+            },
+            true,
         );
+    }
+    // the front row, the players' crews in the middle of it
+    let n = players.len();
+    for j in 0..7usize {
+        let u = -3.4 + j as f32 * 1.12;
+        let jig = game::hash(j as u64, 77) as f32 - 0.5;
+        let mid = j.abs_diff(3);
+        let who = (n > 0 && mid < 2 * n.min(2)).then(|| players[mid % n]);
+        let feet = [u, 0.0, sh.cam.pos[2] + 4.4 + 0.3 * jig];
+        let d = dress_for(who, 70 + j as u32);
+        man(sh, feet, |f, s| Body::stand(f, s, jig), &d, true);
+        mark_mine(sh, look, who, feet);
     }
 }
 
@@ -429,9 +527,26 @@ pub fn work_pose(look: &Look, th: [f32; 2]) -> Pose {
     p
 }
 
+/// Where the camera's stand faces: the bent being worked; moved up to the next one while its timbers are
+/// carried out; back for the whole frame at the end.
+pub fn cam_z(look: &Look) -> f32 {
+    let g = look.game;
+    let b = usize::from(g.bent).min(BENTS - 1);
+    match g.stage {
+        Stage::Lay if b > 0 => {
+            let k = ((g.since / 1.6).clamp(0.0, 1.0) as f32).powi(2);
+            let k = k * (3.0 - 2.0 * k.sqrt()).min(1.0);
+            frame::bent_z(b - 1) + (frame::bent_z(b) - frame::bent_z(b - 1)) * k
+        }
+        Stage::Plates | Stage::Photo | Stage::Dinner => frame::bent_z(BENTS - 1) + 2.6,
+        _ => frame::bent_z(b),
+    }
+}
+
 /// The whole picture.
 pub fn compose(sh: &mut Sheet, look: &Look) {
     sh.clear();
+    sh.cam = crate::sheet::Cam::facing(sh.w, sh.h, cam_z(look));
     sh.floor(true);
     frame::deck(sh);
     sh.floor(false);
@@ -460,7 +575,8 @@ pub fn compose(sh: &mut Sheet, look: &Look) {
         Stage::Plates | Stage::Photo | Stage::Dinner => finale_scene(sh, look),
     }
     if !finale {
-        master(sh, look, pose.z);
+        master(sh, look);
+        near_things(sh);
     }
     crate::yard::yard(sh, look);
     marks(sh, look, &pose);
@@ -499,10 +615,10 @@ fn work_on_floor(sh: &mut Sheet, look: &Look, pose: &Pose) {
     sh.floor(false);
     if g.stage == Stage::Lay {
         carriers(sh, look, pose.z);
-        standing_by(sh, look, pose.z, 9.0);
+        flanking(sh, look, pose.z);
     } else {
         pinners(sh, look, &flat);
-        standing_by(sh, look, pose.z, 8.0);
+        flanking(sh, look, pose.z);
     }
 }
 

@@ -2,7 +2,7 @@
 //! neighbours' buggies and each friend's coming and going; the house, its shade tree and the windmill.
 
 use crate::figures::{Body, Dress};
-use crate::frame::{self, DECK_HALF, DECK_NEAR, YARD};
+use crate::frame::{self, DECK_HALF, YARD};
 use crate::game::{self, side_of, Stage, BENTS};
 use crate::play::Crew;
 use crate::scene::{man, pt, slot_u, Look, ARRIVE, DEPART};
@@ -13,7 +13,7 @@ use crate::sheet::{dye, Ink, Sheet, V3};
 pub fn yard(sh: &mut Sheet, look: &Look) {
     let dinner = look.game.stage == Stage::Dinner;
     // the tables along the yard, laid from the first: cloths, bowls, the women at them
-    for (k, (x, z)) in [(-12.6f32, 9.0f32), (-15.6, 12.5)].iter().enumerate() {
+    for (k, (x, z)) in [(-10.8f32, 37.0f32), (-14.2, 41.0)].iter().enumerate() {
         table(sh, *x, *z);
         for j in 0..3u32 {
             let feet = [x - 1.0, YARD, z - 1.6 + j as f32 * 1.6];
@@ -38,7 +38,7 @@ pub fn yard(sh: &mut Sheet, look: &Look) {
             }
         }
     }
-    for (j, (x, z)) in [(-10.6f32, 6.0f32), (-17.0, 16.5)].iter().enumerate() {
+    for (j, (x, z)) in [(-8.8f32, 35.0f32), (-16.0, 44.5)].iter().enumerate() {
         man(
             sh,
             [*x, YARD, *z],
@@ -51,7 +51,7 @@ pub fn yard(sh: &mut Sheet, look: &Look) {
     for j in 0..2 {
         buggy(
             sh,
-            [-17.5 - 0.6 * j as f32, YARD, 22.0 + 4.2 * j as f32],
+            [-9.0 - 2.6 * j as f32, YARD, 47.0 + 1.5 * j as f32],
             -1.0,
             0.0,
             1.0,
@@ -124,8 +124,8 @@ fn piles(sh: &mut Sheet, look: &Look) {
         BENTS
     };
     for j in 0..BENTS.saturating_sub(laid) {
-        let x = -9.4 - 1.4 * j as f32;
-        let z0 = 15.0 + 0.8 * j as f32;
+        let x = 8.2 + 1.3 * j as f32;
+        let z0 = 24.0 + 0.8 * j as f32;
         let z = z0 + 5.5;
         if let Some(p) = sh.cam.project([x, YARD + 0.3, z0 + 2.7]) {
             sh.begin(p[2]);
@@ -153,12 +153,16 @@ fn piles(sh: &mut Sheet, look: &Look) {
     }
 }
 
-/// A friend's buggy and crew: along under the wall and up onto the deck as they come; back down and away
-/// as they go.
+/// A friend's buggy and crew: along the lane behind the barn as they come, and the crew down the deck to
+/// their side, raising their hats as they get there; as they go, hats raised and back up the deck, and the
+/// buggy away the way it came.
 fn friend(sh: &mut Sheet, look: &Look, c: &Crew) {
-    let end = 13.5 + 4.6 * f32::from(c.seat % 3);
-    let lane = |k: f32| [-10.4, YARD, 44.0 + (end - 44.0) * k];
-    let park = lane(1.0);
+    let park = [
+        8.6 + 2.4 * f32::from(c.seat % 3),
+        YARD,
+        37.5 + 1.2 * f32::from(c.seat % 2),
+    ];
+    let lane = |k: f32| [park[0] + 34.0 * (1.0 - k), YARD, park[2] + 4.0 * (1.0 - k)];
     let (drive, walk, gone) = match c.went {
         None => {
             let a = (look.t - c.came) as f32;
@@ -166,50 +170,57 @@ fn friend(sh: &mut Sheet, look: &Look, c: &Crew) {
                 buggy(sh, park, -1.0, 0.0, 1.0);
                 return;
             }
-            ((a / 3.0).min(1.0), ((a - 3.0) / 3.0).clamp(0.0, 1.0), false)
+            ((a / 2.4).min(1.0), ((a - 2.4) / 3.6).clamp(0.0, 1.0), false)
         }
         Some(w) => {
             let a = (look.t - w) as f32;
             if a >= DEPART as f32 {
                 return;
             }
-            let walk = 1.0 - (a / 2.8).min(1.0);
-            let drive = 1.0 - ((a - 2.8) / 4.0).clamp(0.0, 1.0);
+            let walk = 1.0 - (a / 3.6).min(1.0);
+            let drive = 1.0 - ((a - 3.6) / 3.4).clamp(0.0, 1.0);
             (drive, walk, true)
         }
     };
     let moving = drive > 0.0 && drive < 1.0;
     let k = drive * (2.0 - drive);
-    let at = lane(k);
     let dir = if gone && moving { 1.0 } else { -1.0 };
     if moving {
-        let was = if gone { k + 0.05 } else { k - 0.05 };
+        let was = if gone { k + 0.04 } else { k - 0.04 };
         buggy(sh, lane(was.clamp(0.0, 1.0)), dir, look.t as f32, 0.3);
     }
-    buggy(sh, at, dir, look.t as f32, 1.0);
+    buggy(sh, lane(k), dir, look.t as f32, 1.0);
     if walk > 0.0 && walk < 1.0 {
-        let side = side_of(c.seat, look.crews);
-        let to = [slot_u(side, 1) * 0.9, 0.0, DECK_NEAR + 2.5];
-        let step = [-DECK_HALF - 0.5, YARD, park[2] - 1.0];
-        let top = [-DECK_HALF + 0.5, 0.0, park[2] - 1.4];
-        for j in 0..3 {
-            let k = (walk - j as f32 * 0.08).clamp(0.0, 1.0);
-            let p = if k < 0.3 {
-                frame_lerp([park[0] + 0.6, YARD, park[2] - 0.4], step, k / 0.3)
-            } else if k < 0.55 {
-                frame_lerp(step, top, (k - 0.3) / 0.25)
-            } else {
-                frame_lerp(top, to, (k - 0.55) / 0.45)
-            };
+        crew_walk(sh, look, c, park, walk, gone);
+    }
+}
+
+/// A friend's three men between their buggy and their side of the bent (`walk` 0 at the buggy, 1 there).
+fn crew_walk(sh: &mut Sheet, look: &Look, c: &Crew, park: V3, walk: f32, gone: bool) {
+    let side = side_of(c.seat, look.crews);
+    let zc = crate::scene::cam_z(look);
+    let to = [slot_u(side, 3), 0.0, zc - 5.6];
+    let step = [DECK_HALF + 0.4, YARD, frame::DECK_FAR - 0.8];
+    let top = [DECK_HALF - 0.6, 0.0, frame::DECK_FAR - 1.2];
+    for j in 0..3 {
+        let k = (walk - j as f32 * 0.06).clamp(0.0, 1.0);
+        let p = if k < 0.2 {
+            frame_lerp([park[0] - 1.0, YARD, park[2] - 0.6], step, k / 0.2)
+        } else if k < 0.3 {
+            frame_lerp(step, top, (k - 0.2) / 0.1)
+        } else {
+            frame_lerp(top, to, (k - 0.3) / 0.7)
+        };
+        let d = Dress::man(u32::from(c.seat) * 3 + j).dyed(dye(c.seat));
+        let feet = [p[0] + (j as f32 - 1.0) * 0.7, p[1], p[2] + j as f32 * 0.4];
+        // hats raised on getting there, and on going
+        let hail = if gone { k > 0.8 } else { k > 0.86 };
+        if hail {
+            let up = 0.5 + 0.5 * ((look.t * 5.0 + f64::from(j)).sin() as f32);
+            man(sh, feet, |f, s| Body::call(f, s, up), &d, false);
+        } else {
             let ph = (look.t * 1.8 + f64::from(j) * 0.3).fract() as f32;
-            let d = Dress::man(c.seat as u32 * 3 + j).dyed(dye(c.seat));
-            man(
-                sh,
-                [p[0] + j as f32 * 0.5, p[1], p[2]],
-                |f, s| Body::walk(f, s, ph, dir),
-                &d,
-                true,
-            );
+            man(sh, feet, |f, s| Body::walk(f, s, ph, 0.0), &d, gone);
         }
     }
 }
@@ -305,7 +316,7 @@ pub fn farm(sh: &mut Sheet, look: &Look) {
 /// The house: stone, two storeys, its chimneys.
 fn house(sh: &mut Sheet) {
     // the house: stone, two storeys, its chimneys
-    let (hx, hz) = (34.0f32, 40.0f32);
+    let (hx, hz) = (17.0f32, 60.0f32);
     if let Some(p) = sh.cam.project([hx, 0.0, hz]) {
         sh.begin(p[2]);
         let cam = sh.cam;
@@ -351,7 +362,7 @@ fn house(sh: &mut Sheet) {
 /// The shade tree.
 fn tree(sh: &mut Sheet) {
     // the shade tree: a trunk, a crown of many rounded masses, lit on the sun's side
-    let (tx, tz) = (-9.0f32, 44.0f32);
+    let (tx, tz) = (-15.0f32, 62.0f32);
     if let Some(p) = sh.cam.project([tx, YARD, tz]) {
         sh.begin(p[2]);
         let s = sh.cam.scale(p[2]);
@@ -375,13 +386,13 @@ fn tree(sh: &mut Sheet) {
                 c,
                 rr,
                 rr * 0.85,
-                Ink::tone(0.1 + 0.05 * game::hash(k, 6) as f32),
+                Ink::tone(0.2 + 0.08 * game::hash(k, 6) as f32),
             );
             sh.oval(
                 [c[0] - 0.4 * rr, c[1] - 0.35 * rr],
                 rr * 0.45,
                 rr * 0.35,
-                Ink::tone(0.24),
+                Ink::tone(0.34),
             );
         }
     }
@@ -390,7 +401,7 @@ fn tree(sh: &mut Sheet) {
 /// The windmill.
 fn windmill(sh: &mut Sheet, look: &Look) {
     // the windmill on its lattice tower: its wheel turns with the plate
-    let (wx, wz) = (-14.0f32, 36.0f32);
+    let (wx, wz) = (-20.0f32, 52.0f32);
     if let Some(p) = sh.cam.project([wx, YARD, wz]) {
         sh.begin(p[2]);
         let s = sh.cam.scale(p[2]);

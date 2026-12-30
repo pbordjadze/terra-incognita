@@ -127,6 +127,11 @@ impl Play {
         }
         let with = line.with_friends();
         let (me, crews) = Play::seats(line, with, self.me);
+        if me != self.me {
+            // a new seat: my crew is that seat's now (it doesn't drive away)
+            let was = self.me;
+            self.yard.retain(|c| c.seat != was);
+        }
         if me != self.me || with != self.together {
             // a new seat, or alone again: my own crew stays in the yard under its new colour
             for c in &mut self.yard {

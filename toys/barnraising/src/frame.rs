@@ -8,18 +8,18 @@ use crate::sheet::{lerp3, Ink, Sheet, V3};
 
 /// Where each bent stands (z), the first raised the farthest.
 pub fn bent_z(k: usize) -> f32 {
-    24.0 - 4.0 * k as f32
+    30.0 - 4.0 * k as f32
 }
 /// The deck's near edge and far edge, its half width; the yard's level.
 pub const DECK_NEAR: f32 = 4.2;
-pub const DECK_FAR: f32 = 26.5;
-pub const DECK_HALF: f32 = 7.6;
+pub const DECK_FAR: f32 = 32.5;
+pub const DECK_HALF: f32 = 6.2;
 pub const YARD: f32 = -1.9;
 /// The tie beam's and the top beam's heights on the bent, the outer and inner posts' places across.
 pub const TIE: f32 = 4.0;
 pub const TOP: f32 = 7.3;
-pub const OUTER: f32 = 6.0;
-pub const INNER: f32 = 2.2;
+pub const OUTER: f32 = 4.7;
+pub const INNER: f32 = 1.8;
 pub const PLATE: f32 = 6.0;
 /// Timber thickness (ten inches).
 const W: f32 = 0.26;
@@ -174,21 +174,46 @@ pub fn deck(sh: &mut Sheet) {
     let (n, f, hw) = (DECK_NEAR, DECK_FAR, DECK_HALF);
     sh.plane(
         [[-hw, 0.0, n], [hw, 0.0, n], [hw, 0.0, f], [-hw, 0.0, f]],
-        Ink::tone(0.58),
+        Ink::tone(0.34),
     );
-    // the boards' seams, along the barn
-    let mut x = -hw + 0.34;
-    while x < hw {
-        sh.plane(
-            [
-                [x - 0.012, 0.001, n],
-                [x + 0.012, 0.001, n],
-                [x + 0.012, 0.001, f],
-                [x - 0.012, 0.001, f],
-            ],
-            Ink::tone(0.4),
-        );
-        x += 0.34;
+    // the boards, along the barn: each a plank of its own tone, butted end to end, the seams dark
+    let h = crate::game::hash;
+    let bw = 0.3;
+    let mut x = -hw;
+    let mut k = 0u64;
+    while x < hw - 0.01 {
+        let x1 = (x + bw).min(hw);
+        let mut z = n - 3.0 * h(k, 11) as f32;
+        let mut j = 0u64;
+        while z < f {
+            let len = 3.0 + 2.5 * h(k, j + 40) as f32;
+            let (z0, z1) = (z.max(n), (z + len).min(f));
+            let tone = 0.5 + 0.17 * h(k * 13 + j, 21) as f32;
+            sh.plane(
+                [
+                    [x + 0.015, 0.001, z0],
+                    [x1 - 0.015, 0.001, z0],
+                    [x1 - 0.015, 0.001, z1 - 0.02],
+                    [x + 0.015, 0.001, z1 - 0.02],
+                ],
+                Ink::tone(tone),
+            );
+            // the grain's long streaks
+            let gx = x + bw * (0.25 + 0.5 * h(k, j + 77) as f32);
+            sh.plane(
+                [
+                    [gx - 0.01, 0.002, z0 + 0.2],
+                    [gx + 0.01, 0.002, z0 + 0.2],
+                    [gx + 0.01, 0.002, z1 - 0.3],
+                    [gx - 0.01, 0.002, z1 - 0.3],
+                ],
+                Ink::tone(tone * 0.86),
+            );
+            z += len;
+            j += 1;
+        }
+        x = x1;
+        k += 1;
     }
     stones(sh, [-hw, YARD, n], [hw, YARD, n], 0x51);
     stones(sh, [-hw, YARD, n], [-hw, YARD, f], 0x73);
