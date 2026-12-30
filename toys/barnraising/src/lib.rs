@@ -69,6 +69,8 @@ pub struct Barn {
     nail_t: f64,
     hoof_t: f64,
     rising: f32,
+    /// the step of the work between lifts last heard
+    work_k: i64,
     t: f64,
     still: bool,
 }
@@ -209,6 +211,41 @@ impl Barn {
         self.strikes.retain(|s| self.t - s.2 < 2.0);
     }
 
+    /// The work between the lifts, heard: each timber carried out and set down with the carriers' "ho",
+    /// and the plates and rafters going up with mallets driving their pins.
+    fn work(&mut self) {
+        let g = &self.play.game;
+        let k = match g.stage {
+            Stage::Lay => (g.since / 2.2 * frame::TIMBER_COUNT as f64) as i64,
+            Stage::Plates => 100 + (g.since / 0.3) as i64,
+            _ => -1,
+        };
+        if k == self.work_k {
+            return;
+        }
+        self.work_k = k;
+        if k < 0 {
+            return;
+        }
+        let pan = (game::hash(k as u64, 3) as f32 - 0.5) * 1.2;
+        if k < 100 {
+            self.sound.hit(Hit::Timber { pan });
+            self.sound.hit(Hit::Heave {
+                voice: NEIGHBOURS,
+                pan,
+                good: true,
+            });
+        } else if k % 3 == 0 {
+            self.sound.hit(Hit::Timber { pan });
+        } else {
+            self.sound.hit(Hit::Peg {
+                i: (k % PEGS as i64) as u8,
+                voice: NEIGHBOURS,
+                pan,
+            });
+        }
+    }
+
     /// Hooves while a friend's buggy is on the lane.
     fn hooves(&mut self) {
         let moving = self.play.yard.iter().any(|c| {
@@ -296,6 +333,7 @@ impl Toy for Barn {
             nail_t: 0.0,
             hoof_t: 0.0,
             rising: 0.0,
+            work_k: -1,
             t: 0.0,
             still: ctx.reduce_motion,
         })
@@ -323,7 +361,8 @@ impl Toy for Barn {
         if e.phase != Touch::Down {
             return;
         }
-        match self.play.game.stage {
+        let stage = self.play.game.stage;
+        match stage {
             Stage::Peg => {
                 let at = self.pegs_at();
                 let near = (0..at.len())
@@ -336,11 +375,7 @@ impl Toy for Barn {
                     }
                 }
             }
-            Stage::Raise => {
-                if self.play.heave(&mut ctx.together) == Some(true) {
-                    ctx.haptic();
-                }
-            }
+            Stage::Raise if self.play.heave(&mut ctx.together) == Some(true) => ctx.haptic(),
             _ => {}
         }
     }
@@ -350,6 +385,7 @@ impl Toy for Barn {
         self.play.update(&mut ctx.together, t, dt);
         self.heard(ctx);
         self.hooves();
+        self.work();
         let g = &self.play.game;
         let before = self.th;
         if g.stage == Stage::Raise || g.stage == Stage::Plumb {
@@ -407,7 +443,7 @@ impl Toy for Barn {
         let slot = if photo {
             0.0
         } else {
-            self.plate.rem_euclid(18) as f32
+            self.plate.rem_euclid(16) as f32
         };
         let p = [
             jerk,
@@ -448,8 +484,9 @@ impl Toy for Barn {
             .collect();
         if let [day, best] = v[..] {
             self.play.game.day = day.clamp(0.0, 1.0e6) as u32;
-            self.play.game.best =
-                (best >= 0.0 && best < 1.0e6).then_some((best * 10.0).round() / 10.0);
+            self.play.game.best = (0.0..1.0e6)
+                .contains(&best)
+                .then_some((best * 10.0).round() / 10.0);
         }
     }
 

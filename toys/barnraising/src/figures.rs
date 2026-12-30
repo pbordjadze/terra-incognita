@@ -54,7 +54,7 @@ impl Dress {
             shirt: shirts[(k as usize) % shirts.len()],
             dye: NO_DYE,
             wash: 0.0,
-            hat: if k % 3 == 0 { 0.12 } else { 0.4 },
+            hat: if k.is_multiple_of(3) { 0.12 } else { 0.4 },
             woman: false,
             a: 1.0,
         }

@@ -28,7 +28,7 @@ pub fn set(play: &Play, i: usize, on: bool) -> Rules {
 pub fn demo(barn: &Barn) -> Option<info::Demo> {
     let (peg, sky) = barn.demo_points();
     Some(info::Demo::new(
-        "Tap as he calls to lift. Tap a peg to pin it.",
+        "A barn raised by hand. Tap on the call to lift.",
         vec![
             Stroke::tap(0.4, sky),
             Stroke::tap(1.4, sky),
@@ -40,10 +40,10 @@ pub fn demo(barn: &Barn) -> Option<info::Demo> {
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "In Lancaster County a barn's frame goes up in a day, bent by bent, by many hands.",
-        "Why does one man call? So both sides push at once. Pushed up faster on one side, a bent twists and slips back.",
+        "In Lancaster County a barn's frame goes up in a day, by many hands.",
+        "Why one caller? So both sides push at once. Pushed unevenly, a bent twists and slips.",
         "The rules are above. Which would you switch off?",
-        "Tap as he calls to lift your crew's side. Tap a peg to pin it. A friend's crew comes by buggy.",
+        "Tap as the master carpenter calls. Tap a peg to pin it.",
     ])
 }
 

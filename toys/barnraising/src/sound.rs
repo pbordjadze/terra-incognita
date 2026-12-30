@@ -36,6 +36,8 @@ pub enum Hit {
     Slip,
     /// it stood: the tenons seat
     Stood,
+    /// a timber set down on the floor, or a plate or rafter set on the frame
+    Timber { pan: f32 },
     /// the dinner bell, once
     Bell,
     /// a hoof on the lane
@@ -106,8 +108,7 @@ impl Say {
         rise: f32,
         long: f32,
         formants: [f32; 3],
-        gain: f32,
-        pan: f32,
+        [gain, pan]: [f32; 2],
         stop: bool,
     ) {
         *self = Say {
@@ -383,7 +384,7 @@ impl Voice {
             Hit::Call => {
                 let f = 132.0 * (1.0 + 0.04 * j);
                 self.say()
-                    .start(f, 0.22, 0.24, [700.0, 1220.0, 2600.0], 0.55, -0.45, true);
+                    .start(f, 0.22, 0.24, [700.0, 1220.0, 2600.0], [0.55, -0.45], true);
             }
             Hit::Heave { voice, pan, good } => self.heave(voice, pan, good, j),
             Hit::Peg { i, voice, pan } => {
@@ -429,8 +430,7 @@ impl Voice {
                         -0.1,
                         0.5,
                         [520.0, 850.0, 2400.0],
-                        0.18,
-                        -0.4 + 0.4 * k as f32,
+                        [0.18, -0.4 + 0.4 * k as f32],
                         false,
                     );
                 }
@@ -442,6 +442,14 @@ impl Voice {
                 0.7,
                 0.7,
                 0.0,
+            ),
+            Hit::Timber { pan } => self.knock().start(
+                [68.0, 151.0, 335.0],
+                [0.22, 0.08, 0.035],
+                [0.8, 0.4, 0.2],
+                0.45,
+                0.55,
+                pan,
             ),
             Hit::Bell => {
                 self.bell.t = 0.0;
@@ -466,7 +474,7 @@ impl Voice {
             let g = if good { 0.5 } else { 0.3 } / (n as f32).sqrt();
             let p = (pan + 0.15 * (k as f32 - 1.0)).clamp(-1.0, 1.0);
             self.say()
-                .start(f0 * d, 0.08, 0.16, [fm[0] * d, fm[1], fm[2]], g, p, false);
+                .start(f0 * d, 0.08, 0.16, [fm[0] * d, fm[1], fm[2]], [g, p], false);
         }
         // the pikes' irons biting into the timber
         self.knock().start(

@@ -489,7 +489,7 @@ impl Play {
         if line.keeper() {
             self.collect();
         } else {
-            self.shown.extend(self.game.events.drain(..));
+            self.shown.append(&mut self.game.events);
             if self.pend_pegs.len() < 8 {
                 self.pend_pegs
                     .push((self.game.day, self.game.bent, i as u8));

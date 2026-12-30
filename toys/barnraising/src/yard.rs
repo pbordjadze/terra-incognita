@@ -2,7 +2,7 @@
 //! neighbours' buggies and each friend's coming and going; the house, its shade tree and the windmill.
 
 use crate::figures::{Body, Dress};
-use crate::frame::{self, DECK_HALF, YARD};
+use crate::frame::{self, YARD};
 use crate::game::{self, side_of, Stage, BENTS};
 use crate::play::Crew;
 use crate::scene::{man, pt, slot_u, Look, ARRIVE, DEPART};
@@ -195,32 +195,27 @@ fn friend(sh: &mut Sheet, look: &Look, c: &Crew) {
     }
 }
 
-/// A friend's three men between their buggy and their side of the bent (`walk` 0 at the buggy, 1 there).
-fn crew_walk(sh: &mut Sheet, look: &Look, c: &Crew, park: V3, walk: f32, gone: bool) {
+/// A friend's three men between the ramp at the floor's near right (where the lane comes up from the
+/// buggies) and their side of the bent (`walk` 0 at the ramp, 1 there): they come up past the camera,
+/// and go back the same way, hats raised.
+fn crew_walk(sh: &mut Sheet, look: &Look, c: &Crew, _park: V3, walk: f32, gone: bool) {
     let side = side_of(c.seat, look.crews);
-    let zc = crate::scene::cam_z(look);
-    let to = [slot_u(side, 3), 0.0, zc - 5.6];
-    let step = [DECK_HALF + 0.4, YARD, frame::DECK_FAR - 0.8];
-    let top = [DECK_HALF - 0.6, 0.0, frame::DECK_FAR - 1.2];
+    let cam = sh.cam.pos;
+    let to = [slot_u(side, 3) * 0.8, 0.0, cam[2] + 6.5];
+    let ramp = [cam[0] + 1.0, 0.0, cam[2] + 0.4];
     for j in 0..3 {
-        let k = (walk - j as f32 * 0.06).clamp(0.0, 1.0);
-        let p = if k < 0.2 {
-            frame_lerp([park[0] - 1.0, YARD, park[2] - 0.6], step, k / 0.2)
-        } else if k < 0.3 {
-            frame_lerp(step, top, (k - 0.2) / 0.1)
-        } else {
-            frame_lerp(top, to, (k - 0.3) / 0.7)
-        };
+        let k = (walk - j as f32 * 0.07).clamp(0.0, 1.0);
+        let p = frame_lerp(ramp, to, k);
         let d = Dress::man(u32::from(c.seat) * 3 + j).dyed(dye(c.seat));
-        let feet = [p[0] + (j as f32 - 1.0) * 0.7, p[1], p[2] + j as f32 * 0.4];
+        let feet = [p[0] + (j as f32 - 1.0) * 0.55, p[1], p[2] + j as f32 * 0.5];
         // hats raised on getting there, and on going
-        let hail = if gone { k > 0.8 } else { k > 0.86 };
+        let hail = if gone { k > 0.75 } else { k > 0.85 };
         if hail {
             let up = 0.5 + 0.5 * ((look.t * 5.0 + f64::from(j)).sin() as f32);
-            man(sh, feet, |f, s| Body::call(f, s, up), &d, false);
+            man(sh, feet, |f, s| Body::call(f, s, up), &d, gone);
         } else {
             let ph = (look.t * 1.8 + f64::from(j) * 0.3).fract() as f32;
-            man(sh, feet, |f, s| Body::walk(f, s, ph, 0.0), &d, gone);
+            man(sh, feet, |f, s| Body::walk(f, s, ph, 0.0), &d, !gone);
         }
     }
 }

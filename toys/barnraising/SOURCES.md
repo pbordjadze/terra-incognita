@@ -34,7 +34,7 @@ the farm, the frame and the people are made by code (`src/`), and photographed a
 pinned on the floor before it goes up, and a brace nailed once it is plumb; the toy follows him (pegs on the
 floor, then the lift, then the plumb line and the brace).
 
-**Drawn, not measured:** the barn's size (a four-bay frame, bents 12 m across with four posts, a tie beam at 4 m,
+**Drawn, not measured:** the barn's size (a three-bay frame of four bents, 9.4 m across with four posts, a tie beam at 4 m,
 inner posts to 7.6 m; ten-inch timbers), six pegs a bent, the lift's numbers (a heave with the call lifts a side
 7.5°, off it 3°; the neighbours 9° a call; the weight sags back about 2° a second; past 10° of twist the leading
 side's push binds, past 17° it slips back 11°), a call each second, the length of the day. Six men a side stand
@@ -43,7 +43,17 @@ keep it square, follow the sources above; how much is the toy's. Lancaster Count
 (not sourced here: the drawing's choice); the dinner bell is the toy's.
 
 **Respect:** the Amish avoid posed photographs of themselves. Nobody in the toy has a face: they are seen from
-behind at the work, or too small and shaded by a brim for features, and no real person is pictured.
+behind at the work, or too small and shaded by a brim for features, and no real person is pictured. Nobody
+poses: when the frame is done the crews stand on its beams and the women and children come up the floor to look
+at it, their backs to the camera.
+
+**Playing together, and what is invented for it:** each friend is a crew at one side of the bent, in their own
+dye (the same dye for a seat on every phone); on a phone, its own crew stands on a pool of its dye while
+friends are here. A friend arrives with the sound of hooves, their buggy along the lane behind the barn, and
+their three men come up the floor past the camera to their side, raising their hats; a friend who leaves raises
+hats and walks back out the same way, and the neighbours take their side at once, so nothing is lost. The frame
+is the room keeper's: every phone runs the same steps from the keeper's word and shows what happened from the
+keeper's list (`play.rs`), so both phones show the same bent at the same moment. All of this is the toy's own.
 
 ## The style: Henry Heyl's Phasmatrope (Philadelphia, 1870)
 
@@ -75,12 +85,17 @@ behind at the work, or too small and shaded by a brim for features, and no real 
 - *Wet collodion.* The plate is exposed by what collodion saw: only blue and violet, so the sky burns out white,
   light shirts take bright, brown oak, green fields and red faces go dark (`land.wgsl`, the exposures in
   `scene.rs`, `figures.rs`). The wide lens is a view camera's, its front raised so that the posts stay upright.
-- *Thin glass positives.* Each plate has its own flaws, the same each time the wheel brings it round (eighteen
-  places, as Heyl's eighteen picture spaces): the pour's ripples at one edge, the bare corner it was held by while
+- *Thin glass positives.* Each plate has its own flaws, the same each time the wheel brings it round (sixteen
+  places, as Heyl printed sixteen photographs onto glass, per the Inquirer): the pour's ripples at one edge, the bare corner it was held by while
   coated, dust and comets; the positive's tones, warm black to the limelight's cream (`plate.wgsl`).
 - *The lantern and the wheel.* The plate is projected on a dark screen through a rounded window; the light falls
   off to the edges and the lens softens them; each plate comes in with the pawl's small jerk and the shutter's
   brief dimming (kept slight: "reduced to a great extent the flickering"); the picture at the end is held still.
+- *The camera.* It stands on the floor a dozen metres in front of the bent being raised, with the pike crews
+  and the master carpenter between, and is carried up to each new bent while its timbers come out (a new plate
+  series for each bent, as a photographer would have set up again); for the finished frame it stands back.
+  Not Muybridge's zoopraxiscope (another toy's style here): his discs carried painted figures traced from
+  photographs; Heyl's plates were the photographs themselves.
 - *The colourist.* Lantern slides of the period were often coloured by hand with transparent dyes. Each crew's
   shirts carry a dye (Prussian blue, madder, verdigris, gamboge) brushed a little off the line, and a crew's work
   leaves a wash of its dye where it landed: the friend's heave at the pikes' irons, a peg just driven, the pegs
