@@ -435,7 +435,12 @@ impl Toy for Crossing {
             "Wildebeest mass on the high bank of the Mara and wait. Who goes first?",
             "Any one. When one jumps, the rest pour in after it, until something scares them.",
             "The rules are above.",
-            "You are the one in the light; everyone with this open is one too. Hold to push on and jump.",
+            // (only a build with the world open says others are in the herd too)
+            if toy_kit::together::WORLD {
+                "You are the one in the light; everyone with this open is one too. Hold to push on and jump."
+            } else {
+                "You are the one in the light. Hold to push on and jump."
+            },
         ]))
     }
 

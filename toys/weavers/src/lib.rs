@@ -363,7 +363,12 @@ impl Toy for Weavers {
     fn rules(&self) -> Option<info::Rules> {
         Some(info::Rules::lines(&[
             "Sociable weavers in the Kalahari build one nest, a chamber for each pair.",
-            "Which bird is yours? The red one. Everyone with this open weaves into the same nest, and what they bring stays while anyone is here.",
+            // (only a build with the world open says others weave too: alone, the nest is yours and the colony's)
+            if toy_kit::together::WORLD {
+                "Which bird is yours? The red one. Everyone with this open weaves into the same nest, and what they bring stays while anyone is here."
+            } else {
+                "Which bird is yours? The red one, at its own chamber in the colony's nest."
+            },
             "The rules are above.",
             "Drag a straw from the grass up into the nest, or tap the grass. Deep thatch keeps you warm by night, cool by noon.",
         ]))
