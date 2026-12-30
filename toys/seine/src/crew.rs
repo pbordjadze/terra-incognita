@@ -1,9 +1,11 @@
 //! Who is on the ropes, and how they move, read from the shared haul (the keeper's game) at the shared
 //! clock's `now`, so every phone shows the same. The four players' places (the front two of each line) are
 //! held by friends while they're here and by the crew when they aren't: a friend who comes runs in from the
-//! side and takes the rope from the crewman, who steps back up the beach; for one who goes, the crewman walks
-//! in and takes the rope from their hands, and they step back, wave goodbye and walk off. At the catch the
-//! whole beach throws its arms up together (`cheer`).
+//! side and takes the rope from the crewman, who steps back up the beach; one who goes lets go, steps out of
+//! the line, waves goodbye and walks off, and the crewman walks down from the crew line and takes up the rope.
+//! On the phone that left, nobody walks off: your own hauler waves goodbye, the friends wave back where they
+//! stand, and their places are the crew's again (`Presence::Behind`). At the catch the whole beach throws its
+//! arms up together (`cheer`).
 //!
 //! The crew lean on the song's pull, all together (or each to his own time, with the song's rule off); a
 //! player leans when they pull, and every pull leaves a mark where it was made (`game::Mark`).
@@ -20,6 +22,9 @@ pub enum Presence {
     Coming(f32),
     /// leaving (1: gone)
     Going(f32),
+    /// left behind on their own beach because this phone left the room: they wave you off where they stand
+    /// and the place is the crew's again (1: the crewman's)
+    Behind(f32),
     Away,
 }
 
@@ -32,7 +37,12 @@ pub fn presence(g: &Game, s: usize, now: f64) -> Presence {
     if w.on {
         Presence::Coming((a / ARRIVE).clamp(0.0, 1.0) as f32)
     } else if (0.0..LEAVE).contains(&a) {
-        Presence::Going((a / LEAVE) as f32)
+        let k = (a / LEAVE) as f32;
+        if w.stay {
+            Presence::Behind(k)
+        } else {
+            Presence::Going(k)
+        }
     } else {
         Presence::Away
     }

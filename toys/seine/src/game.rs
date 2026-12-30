@@ -28,6 +28,10 @@ pub const STEP_IN: f32 = 1.0 / 22.0;
 pub const BASINS: u8 = 12;
 /// The haul's fixed step (s): every phone runs the game on the shared clock's grid, never by its frames.
 pub const STEP: f64 = 1.0 / 60.0;
+/// The catch's basins: the first filled this many steps after the bag lands, then one every so many steps
+/// (counted in whole steps of the shared haul, so every phone fills each basin in the same step).
+pub const FILL_FROM: i64 = 55;
+pub const FILL_EVERY: i64 = 19;
 /// How long after a beat is counted its pull is seen in the net (s): the keeper's count reaches every
 /// phone first, so the wings move on all of them in the same step.
 pub const APPLY: f64 = 0.45;
@@ -111,11 +115,14 @@ pub struct Look {
     pub f: f32,
 }
 
-/// A place on the ropes: held by a player (`on`) since `t`, or given back to the crew at `t`.
+/// A place on the ropes: held by a player (`on`) since `t`, or given back to the crew at `t`; `stay`: given
+/// back because this phone left the room, so the friend is left on their own beach rather than leaving it.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub struct Seat {
     pub on: bool,
     pub t: f64,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub stay: bool,
 }
 
 /// A pull's mark: whose (`s`), its worth (`q`: 2 on the song, 1 near, 0 slack, 3 when there was nothing to
@@ -271,6 +278,7 @@ impl Game {
             w: [Seat {
                 on: false,
                 t: -1000.0,
+                stay: false,
             }; SEATS],
             m: Vec::with_capacity(MARKS + 1),
         }
@@ -312,9 +320,26 @@ impl Game {
     /// frame, and all go back to empty together when the next net goes out.
     pub fn filled(&self) -> u8 {
         match self.ph {
-            Phase::Catch => (((self.c - 0.6) / 0.32).floor().max(0.0) as u8).min(self.last),
+            Phase::Catch => {
+                let into = self.steps() - FILL_FROM;
+                if into < 0 {
+                    0
+                } else {
+                    (1 + into / FILL_EVERY).min(i64::from(self.last)) as u8
+                }
+            }
             _ => 0,
         }
+    }
+
+    /// The whole steps of the shared haul since this phase began (the round's clock, counted).
+    pub fn steps(&self) -> i64 {
+        (self.c / STEP).round() as i64
+    }
+
+    /// The whole steps of the shared clock (every phone's game is on the keeper's grid of them).
+    pub fn tick(&self) -> i64 {
+        (self.at / STEP).round() as i64
     }
 
     /// Whether every number is one a game can have (a friend's game is read through this).
@@ -343,12 +368,16 @@ impl Game {
     }
 
     /// The places held from those here (the keeper's word): one newly here takes the rope now, one gone
-    /// gives it back now.
-    pub fn seat(&mut self, here: &[u8], now: f64) {
+    /// gives it back now (`left`: because this phone left the room).
+    pub fn seat(&mut self, here: &[u8], now: f64, left: bool) {
         for (s, w) in self.w.iter_mut().enumerate() {
             let on = here.contains(&(s as u8));
             if on != w.on {
-                *w = Seat { on, t: now };
+                *w = Seat {
+                    on,
+                    t: now,
+                    stay: left && !on,
+                };
             }
         }
     }

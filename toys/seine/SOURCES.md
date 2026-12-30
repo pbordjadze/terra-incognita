@@ -41,7 +41,7 @@ how fast fish slip over a sagging float line or round a lagging wing, the twelve
 pull counting within about a sixth of a second of the song's. Hill's real haul took eight hours. That a
 slack rope sags the float line and a lagging wing lets fish round its end is the game's reading of "the two
 long wings of the net which trap the fish, driving them into the bag", not a measurement. The crew easing
-off to let a lagging line catch up (the "Keep the two wings even" rule) is invented, as are the caller's
+off to let a lagging line catch up (the "Keep the wings even" rule) is invented, as are the caller's
 phrases.
 
 ## The look: *Kirikou et la Sorcière* (Michel Ocelot, 1998)

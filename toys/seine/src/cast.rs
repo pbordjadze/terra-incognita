@@ -52,9 +52,30 @@ impl Frame<'_> {
             h.swing = (self.t * 7.0) as f32 + hash(line as u32, i as u32, 61) * 6.3;
         }
         if i < 2 {
-            self.as_player(&mut h, (i * 2 + line) as u8);
+            let seat = (i * 2 + line) as u8;
+            self.as_player(&mut h, seat);
+            if seat == self.me && h.cheer < 0.5 {
+                let w = self.waving_off();
+                if w > 0.0 {
+                    h.wave = w;
+                    h.swing = (self.t * 9.0) as f32;
+                }
+            }
         }
         h
+    }
+
+    /// How far this phone's own hauler has a hand up waving to a friend parting (0..1), one hand kept on the
+    /// rope: first of all when this phone left the room, and with the friend's own goodbye when they go.
+    fn waving_off(&self) -> f32 {
+        (0..crate::game::SEATS)
+            .filter(|s| *s != usize::from(self.me))
+            .map(|s| match crew::presence(self.g, s, self.t) {
+                Presence::Behind(k) => smooth(k / 0.04) * (1.0 - smooth((k - 0.42) / 0.08)),
+                Presence::Going(k) => smooth((k - 0.19) / 0.06) * (1.0 - smooth((k - 0.6) / 0.08)),
+                _ => 0.0,
+            })
+            .fold(0.0, f32::max)
     }
 
     /// A player's place: theirs while they're here (coming in from the side), the crew's again when they go.
@@ -82,20 +103,40 @@ impl Frame<'_> {
                 h.alpha = (k * 3.0).min(1.0);
             }
             Presence::Going(k) => {
-                // the crewman comes in from the side and takes the rope from his hands; he steps back out of
-                // the line, waves goodbye over his head, and walks off up the side of the beach
+                // he lets go of the rope, steps back out of the line on its outside, waves goodbye over his
+                // head and walks off up the outside of the line; the crewman comes down the inside of the line
+                // behind him once he is clear (`crewman_aside`)
                 player(h);
-                let aside = smooth((k - 0.25) / 0.15);
-                h.holding = (1.0 - (k - 0.3) * 10.0).clamp(0.0, 1.0) * (1.0 - cheer);
+                let aside = smooth((k - 0.07) / 0.12);
+                h.holding = (1.0 - (k - 0.05) / 0.06).clamp(0.0, 1.0) * (1.0 - cheer);
                 h.cheer = 0.0;
-                h.wave = smooth((k - 0.38) / 0.08) * (1.0 - smooth((k - 0.82) / 0.1));
+                h.wave = smooth((k - 0.17) / 0.06) * (1.0 - smooth((k - 0.62) / 0.08));
                 h.swing = (self.t * 9.0) as f32;
-                let walk = ((k - 0.62) / 0.38).clamp(0.0, 1.0);
-                h.x = x + side * (0.55 * aside + 3.5 * walk);
-                h.z = z + 1.0 * aside + 2.0 * walk;
-                h.step = (walk * 5.0).fract();
+                let walk = ((k - 0.42) / 0.58).clamp(0.0, 1.0);
+                h.x = x + side * (0.55 * aside + 1.0 * walk);
+                h.z = z + 0.5 * aside + 4.3 * walk;
+                h.step = if walk > 0.0 {
+                    (walk * 5.0).fract()
+                } else {
+                    (aside * 1.5).fract()
+                };
                 h.alpha = 1.0 - ((k - 0.82) / 0.18).clamp(0.0, 1.0);
                 h.lean *= h.holding;
+            }
+            Presence::Behind(k) => {
+                // this phone left their beach: they wave back where they stand, one hand on the rope, and
+                // their colours go as the place is the crew's again
+                player(h);
+                h.wave = smooth((k - 0.1) / 0.06) * (1.0 - smooth((k - 0.5) / 0.08));
+                h.swing = (self.t * 9.0) as f32;
+                let f = smooth((k - 0.55) / 0.25);
+                let crew = CLOTH[(usize::from(seat % 2) * 3 + usize::from(seat / 2)) % CLOTH.len()];
+                for c in 0..4 {
+                    h.cloth[c] += (crew[c] - h.cloth[c]) * f;
+                }
+                h.player = f < 0.5;
+                let lean = crew::crew_lean(self.g, usize::from(seat % 2), usize::from(seat / 2));
+                h.lean += (lean * (1.0 - cheer) - h.lean) * f;
             }
             Presence::Away => {}
         }
@@ -106,19 +147,24 @@ impl Frame<'_> {
     /// they let go, so it is never dropped.
     pub(crate) fn crewman_aside(&self, line: usize, i: usize) -> Option<Hauler> {
         let seat = i * 2 + line;
-        // how far he is from his place (1 out at the side) and how much he holds the rope
-        let (out, hold) = match crew::presence(self.g, seat, self.t) {
+        // how far he is from his place (1 out at the side, or up the inside of the line), how much he holds
+        // the rope, and how far up the line he comes from
+        let (out, hold, up) = match crew::presence(self.g, seat, self.t) {
             Presence::Coming(k) => {
                 let k = (k - 0.75) / 0.25;
-                (smooth(k), 1.0 - smooth(k * 3.0))
+                (smooth(k), 1.0 - smooth(k * 3.0), false)
             }
             Presence::Going(k) => {
-                let k = k / 0.3;
-                (1.0 - smooth(k), smooth((k - 1.0) * 4.0))
+                // he waits until the friend has let go, waved and set off, then walks down the line
+                (
+                    1.0 - smooth((k - 0.55) / 0.22),
+                    smooth((k - 0.75) / 0.06),
+                    true,
+                )
             }
-            Presence::Away => return None,
+            Presence::Behind(_) | Presence::Away => return None,
         };
-        if out >= 1.0 {
+        if out >= 1.0 && !up {
             return None;
         }
         let l = &self.lay;
@@ -128,13 +174,23 @@ impl Frame<'_> {
         h.player = false;
         h.wave = 0.0;
         h.cloth = CLOTH[(line * 3 + i) % CLOTH.len()];
-        h.x = x + side * 3.5 * out;
-        h.z = z - 2.0 * out;
+        if up {
+            h.x = x - side * 0.9 * out;
+            h.z = z + 2.6 * out;
+        } else {
+            h.x = x + side * 3.5 * out;
+            h.z = z - 2.0 * out;
+        }
         let cheer = crew::cheer(self.g) * (1.0 - out);
         h.cheer = cheer;
         h.holding = hold * (1.0 - cheer);
         h.lean = crew::crew_lean(self.g, line, i) * h.holding;
-        h.alpha = ((1.0 - out) * 3.0).min(1.0);
+        h.alpha = if up {
+            // (stepping out from among the crew up the line)
+            ((1.0 - out) * 12.0).min(1.0)
+        } else {
+            ((1.0 - out) * 3.0).min(1.0)
+        };
         if out > 0.0 {
             h.step = (out * 4.0).fract();
         }

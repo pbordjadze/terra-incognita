@@ -24,6 +24,8 @@ struct Phone {
     /// pull on every beat, this far from the song's pull (s)
     pulls: Option<f64>,
     pulled: i32,
+    /// frames drawn
+    frames: u64,
 }
 
 impl Phone {
@@ -36,6 +38,7 @@ impl Phone {
             next: 0.0,
             pulls: None,
             pulled: -10,
+            frames: 0,
         }
     }
 
@@ -81,6 +84,7 @@ fn run(
                 ph.finger(t);
                 ph.play.step(&mut ph.line, local);
                 ph.play.take().for_each(drop);
+                ph.frames += 1;
                 for op in ph.line.take_ops() {
                     relay.op(i, op, t);
                 }
@@ -251,12 +255,21 @@ fn a_friend_who_leaves_is_seen_going_on_both_phones() {
         p[1].line.ask(Ask::Leave, Some(&game_id()));
         let mut going = [None, None];
         run(&mut relay, &mut p, 12.0, 20.0, |t, p| {
-            // the keeper sees the friend go; the friend's phone sees the keeper's hauler go
+            // the keeper sees the friend go; the friend's phone, which left, never sees the keeper's hauler
+            // walk off: it is left behind on its own beach
             for (i, s) in [(0usize, 1usize), (1, 0)] {
                 let n = p[i].now(t);
-                if going[i].is_none()
-                    && matches!(crew::presence(&p[i].play.game, s, n), Presence::Going(_))
-                {
+                let seen = crew::presence(&p[i].play.game, s, n);
+                assert!(
+                    !(i == 1 && matches!(seen, Presence::Going(_))),
+                    "the phone that left saw its friend walk off ({why}) at {t:.2} s"
+                );
+                let parted = if i == 0 {
+                    matches!(seen, Presence::Going(_))
+                } else {
+                    matches!(seen, Presence::Behind(_))
+                };
+                if going[i].is_none() && parted {
                     going[i] = Some(t);
                 }
             }
@@ -294,6 +307,10 @@ fn both_stay_on_the_ropes_and_cheer_and_fill_the_same_basins_through_the_catch()
         let why = format!("{fa}/{fb} fps, clocks {ta}/{tb}");
         let mut seen: [Seen; 2] = [vec![], vec![]];
         let mut catches = 0;
+        // each frame both phones drew at once: their steps of the shared haul and the basins filled
+        let mut frames = [0u64; 2];
+        let mut together = 0;
+        let mut by_step: Vec<((u32, i64), u8)> = vec![];
         let mut was = Phase::Haul;
         // (the friend has run in and taken the rope by now)
         run(&mut relay, &mut p, 3.0, 4.0, |_, _| {});
@@ -321,6 +338,35 @@ fn both_stay_on_the_ropes_and_cheer_and_fill_the_same_basins_through_the_catch()
                     note(&mut seen[i], (g.n, "empty", 0), t);
                 }
             }
+            let drew = [p[0].frames != frames[0], p[1].frames != frames[1]];
+            frames = [p[0].frames, p[1].frames];
+            for ph in p.iter().filter(|_| drew[0] || drew[1]) {
+                let g = &ph.play.game;
+                if g.ph != Phase::Catch {
+                    continue;
+                }
+                let key = (g.n, g.steps());
+                match by_step.iter().find(|(k, _)| *k == key) {
+                    Some((_, f)) => assert_eq!(*f, g.filled(), "step {key:?} ({why})"),
+                    None => by_step.push((key, g.filled())),
+                }
+            }
+            if drew[0] && drew[1] {
+                let (a, b) = (&p[0].play.game, &p[1].play.game);
+                let apart = (a.tick() - b.tick()).abs();
+                assert!(
+                    apart <= 1,
+                    "the phones drew {apart} steps apart at {t:.3} s ({why})"
+                );
+                let (fa, fb) = (a.filled(), b.filled());
+                assert!(
+                    fa == fb || (apart == 1 && fa.abs_diff(fb) == 1),
+                    "basins {fa} and {fb}, {apart} steps apart, at {t:.3} s ({why})"
+                );
+                if a.ph == Phase::Catch {
+                    together += 1;
+                }
+            }
             let ph = p[0].play.game.ph;
             if ph == Phase::Catch && was != Phase::Catch {
                 catches += 1;
@@ -328,6 +374,10 @@ fn both_stay_on_the_ropes_and_cheer_and_fill_the_same_basins_through_the_catch()
             was = ph;
         });
         assert!(catches >= 2, "{why}: {catches} catches");
+        assert!(
+            together >= 20,
+            "{why}: {together} frames drawn together in the catch"
+        );
         assert_eq!(seen[0].len(), seen[1].len(), "{why}: {seen:?}");
         for (key, a) in &seen[0] {
             let b = seen[1]

@@ -47,7 +47,7 @@ const GROUND: &str = include_str!("ground.wgsl");
 const FILM: &str = include_str!("film.wgsl");
 
 /// The rules, as the sheet's switches.
-pub const RULES: [&str; 2] = ["Pull together on the song", "Keep the two wings even"];
+pub const RULES: [&str; 2] = ["Pull together on the song", "Keep the wings even"];
 
 pub struct Seine {
     play: Play,
@@ -299,9 +299,11 @@ impl Toy for Seine {
         }
         self.sing();
         self.beach_sounds(dt);
-        let rate = if self.still { DRAWINGS / 2.0 } else { DRAWINGS };
-        // the drawings change on the shared clock, so two phones show the same drawing at once
-        self.drawing = (self.play.now(t) * rate).floor() as i64;
+        // the drawings change on the shared haul's whole steps, so two phones in the same step show the same
+        // drawing (each held two drawings' time with motion reduced)
+        let hold = if self.still { 2 } else { 1 };
+        let per = (1.0 / (DRAWINGS * game::STEP)).round() as i64 * hold;
+        self.drawing = self.play.game.tick().div_euclid(per) * hold;
     }
 
     fn draw(&mut self, ctx: &mut Ctx, target: &wgpu::TextureView) {

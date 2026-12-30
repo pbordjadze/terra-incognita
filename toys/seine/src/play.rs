@@ -12,7 +12,7 @@
 
 use crate::game::{self, Game, Mark, Phase, Pull, Pulls, Rules, SEATS, STEP};
 use crate::net::Msg;
-use toy_kit::together::{Line, News};
+use toy_kit::together::{Line, News, State};
 
 /// How often the keeper sends the haul (s, shared clock).
 const STATE_EVERY: f64 = 0.25;
@@ -62,6 +62,8 @@ pub struct Play {
     mine: Vec<Mark>,
     /// what was shown last frame: who held the ropes, the phase and net
     was: ([bool; SEATS], Phase, u32),
+    /// this phone has just left the room (its friends are left on their beach, not seen leaving it)
+    left: bool,
     pub evs: Vec<Ev>,
 }
 
@@ -90,6 +92,7 @@ impl Play {
             state_sent: -10.0,
             mine: Vec::with_capacity(4),
             was,
+            left: false,
             evs: Vec::with_capacity(16),
         }
     }
@@ -189,7 +192,11 @@ impl Play {
                     self.best_rtt = f64::INFINITY;
                     self.evs.push(Ev::Joined);
                 }
-                News::Parted => self.evs.push(Ev::Alone),
+                News::Parted => {
+                    // a leave asked here, not a line lost (which tries the room again)
+                    self.left = line.state() == State::Alone;
+                    self.evs.push(Ev::Alone);
+                }
                 News::Came(_) | News::Went(_) => {}
             }
         }
@@ -266,8 +273,10 @@ impl Play {
         }
         let est = k + rtt * 0.5 - t;
         if rtt <= self.best_rtt + 0.01 {
+            let first = !self.best_rtt.is_finite();
             self.best_rtt = rtt;
-            if (est - self.off).abs() > 0.3 {
+            // (the first answer is taken whole: the clock from the keeper's words is only a guess)
+            if first || (est - self.off).abs() > 0.3 {
                 self.off = est;
             } else {
                 self.off += (est - self.off) * 0.5;
@@ -321,12 +330,14 @@ impl Play {
         self.game.m.sort_by(|a, b| a.t.total_cmp(&b.t));
     }
 
-    /// The game stepped on to the shared clock's `now`, a fixed step at a time.
+    /// The game stepped on to the shared clock's `now`, a fixed step at a time: to the step nearest `now`
+    /// on the clock's one grid of whole steps, so a clock a hair behind or ahead runs the same steps.
     fn run(&mut self, keep: Option<&[u8]>, now: f64) {
+        let to = (now / STEP).round() as i64;
         let mut n = 0;
-        while self.game.at + STEP <= now {
+        while self.game.tick() < to {
             if n >= MOST_STEPS {
-                self.game.at = now;
+                self.game.at = to as f64 * STEP;
                 break;
             }
             let ph = match keep {
@@ -344,7 +355,7 @@ impl Play {
     pub fn step(&mut self, line: &mut Line, t: f64) {
         if !self.started {
             self.started = true;
-            self.game.at = self.now(t);
+            self.game.at = (self.now(t) / STEP).round() * STEP;
         }
         self.news(line);
         self.seats(line);
@@ -352,7 +363,7 @@ impl Play {
         let now = self.now(t);
         if line.keeper() {
             let here = std::mem::take(&mut self.here);
-            self.game.seat(&here, now);
+            self.game.seat(&here, now, self.left);
             let due = self.game.q;
             self.run(Some(&here), now);
             if self.game.q != due && self.game.q.is_some() {
@@ -375,6 +386,7 @@ impl Play {
             self.run(None, now);
             self.ask_time(line, t);
         }
+        self.left = false;
         self.tell();
     }
 

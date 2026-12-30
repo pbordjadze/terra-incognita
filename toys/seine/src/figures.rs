@@ -180,9 +180,11 @@ impl Hauler {
         }
         let wave = self.wave.clamp(0.0, 1.0);
         if wave > 0.0 {
-            // one hand up above the head, swung side to side: goodbye
-            let raised = a3(a3(sh[0], up, 0.58), f, 0.02 + self.swing.sin() * 0.26);
-            hand[0] = mix3(hand[0], raised, wave);
+            // one hand up above the head, swung side to side: goodbye (the far one, if the near is still on
+            // the rope)
+            let k = usize::from(held >= 0.5);
+            let raised = a3(a3(sh[k], up, 0.58), f, 0.02 + self.swing.sin() * 0.26);
+            hand[k] = mix3(hand[k], raised, wave);
         }
         let elbow = [0, 1].map(|k| a3(mix3(sh[k], hand[k], 0.5), up, -0.07));
         Joints {
