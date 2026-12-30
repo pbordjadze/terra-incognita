@@ -7,20 +7,8 @@ on:
     branches: [claude/widget-pack-testflight]
 permissions: { contents: read }
 jobs:
-  identifiers:
-    runs-on: ubuntu-latest
-    outputs: { record: '${{ steps.register.outputs.record }}' }
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: register
-        run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py register
   testflight:
-    needs: identifiers
-    runs-on: macos-26  # the xcode-27 machines were full for hours; any Xcode 26 or later will do
+    runs-on: macos-26-intel  # Apple silicon Macs were full for hours on Dec 30
     timeout-minutes: 30
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -30,6 +18,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Register the identifiers, and see whether the app has its record
+        id: register
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'pyjwt[crypto]'
+          "$RUNNER_TEMP/venv/bin/python" ci/connect.py register
       - name: Archive
         run: |
           xcodebuild archive -project WidgetPack.xcodeproj -scheme WidgetPack -destination 'generic/platform=iOS' \
@@ -55,16 +49,8 @@ jobs:
             -exportPath build/export -allowProvisioningUpdates -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
       - name: Upload
-        if: needs.identifiers.outputs.record == 'yes'
+        if: steps.register.outputs.record == 'yes'
         run: xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-  testers:
-    needs: [identifiers, testflight]
-    if: needs.identifiers.outputs.record == 'yes'
-    runs-on: ubuntu-latest
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-    steps:
-      - uses: actions/checkout@v5
-      - run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py testers
+      - name: Testers
+        if: steps.register.outputs.record == 'yes'
+        run: '"$RUNNER_TEMP/venv/bin/python" ci/connect.py testers'
