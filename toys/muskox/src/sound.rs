@@ -243,8 +243,8 @@ impl Studio {
             * (0.8 + 0.2 * (self.flutter * std::f32::consts::TAU).sin());
         let (rl, rr) = self.room.tick(0.5 * (l + r));
         (
-            soft(1.3 * (l + 0.35 * rl + hiss)) * 0.9,
-            soft(1.3 * (r + 0.35 * rr + hiss)) * 0.9,
+            soft(0.58 * (l + 0.35 * rl + hiss)) * 0.9,
+            soft(0.58 * (r + 0.35 * rr + hiss)) * 0.9,
         )
     }
 }

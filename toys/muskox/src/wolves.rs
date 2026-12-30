@@ -72,8 +72,10 @@ pub struct Wolves {
 }
 
 /// The circle they lope on: wider across the picture than deep, so a wolf at the sides stays in view.
+/// In front of the ring (toward the camera) it is flatter, so no wolf runs under the lens.
 fn orbit_point(a: f64, r: f64) -> [f64; 2] {
-    [r * 0.7 * a.cos(), r * 1.05 * a.sin()]
+    let z = a.sin();
+    [r * 0.7 * a.cos(), r * if z < 0.0 { 0.82 } else { 1.05 } * z]
 }
 
 impl Wolves {
@@ -378,9 +380,16 @@ fn leave(world: &mut World, i: usize, dt: f64) {
         w.speed *= (-dt * 4.0).exp();
         return;
     }
-    let to = [RIDGE[0] + 3.0 * (i as f64 - 1.0), RIDGE[1]];
+    // round the ring, never through it: a wolf in front goes out to the side first
+    let ridge = [RIDGE[0] + 3.0 * (i as f64 - 1.0), RIDGE[1]];
+    let side = if w.at[0] < 0.0 { -1.0 } else { 1.0 };
+    let to = if w.at[1] < 4.5 && w.at[0].abs() < 6.5 {
+        [side * 7.5, w.at[1].max(-2.0) + 3.0]
+    } else {
+        ridge
+    };
     let left = go(w, to, 3.4, dt);
-    if left < 0.5 {
+    if to == ridge && left < 0.5 {
         w.state = State::Away;
         w.t = 0.0;
     }

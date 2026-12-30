@@ -109,7 +109,7 @@ fn springar(s: &mut Sound) {
     s.hit(Hit::Bow(A4, 3.2, 0.45, 0.3, 0.0));
     for (i, p) in [-0.6f32, 0.1, 0.6].iter().enumerate() {
         s.hit_in(
-            0.3 + 0.5 * i as f64,
+            0.3 + 1.3 * i as f64,
             Hit::Burst(
                 420.0 + 60.0 * i as f32,
                 88.0 + 9.0 * i as f32,

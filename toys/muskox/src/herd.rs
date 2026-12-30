@@ -681,6 +681,8 @@ impl World {
         }
         let i = best?;
         let a = bearing([0.0, 0.0], at) + PI + self.rng.range(-0.5, 0.5);
+        // away from the wolf, but never toward the lens: out to the side instead
+        let a = a.sin().max(-0.25).atan2(a.cos());
         let c = &mut self.calves[i];
         c.state = CalfState::Bolting;
         c.to = [18.0 * a.cos(), 18.0 * a.sin()];

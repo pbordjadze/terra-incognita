@@ -7,6 +7,8 @@
 //! - `a` (a player): turn my horns toward this bearing (null: let go).
 //! - `c` (a player): charge at this point on the snow.
 //! - `s` (a player): a rule switched (the keeper's world is everyone's, so the keeper turns it).
+//! - `t` (a player, every two seconds): my clock (cs); the keeper answers `e` with it at once, to everyone,
+//!   naming the seat, so that player knows how old the keeper's world is when it comes, and runs it on that far.
 //!
 //! Everything received is checked: lengths, ranges, finite numbers; anything else is dropped whole.
 
@@ -30,7 +32,14 @@ pub enum Msg {
     Charge { x: i32, z: i32 },
     #[serde(rename = "s")]
     Switch { i: u8, on: bool },
+    #[serde(rename = "t")]
+    Clock { q: i32 },
+    #[serde(rename = "e")]
+    Echo { q: i32, s: u8 },
 }
+
+/// A clock sent for its echo wraps at this many hundredths of a second.
+pub const CLOCK_WRAP: i32 = 1_000_000;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Snap {
@@ -89,6 +98,8 @@ impl Msg {
             Msg::Aim { h } => h.is_none_or(|h| h.abs() <= MOST_MR),
             Msg::Charge { x, z } => x.abs() <= MOST_CM && z.abs() <= MOST_CM,
             Msg::Switch { i, .. } => (*i as usize) < 3,
+            Msg::Clock { q } => (0..CLOCK_WRAP).contains(q),
+            Msg::Echo { q, s } => (0..CLOCK_WRAP).contains(q) && (*s as usize) < SEATS,
         };
         ok.then_some(m)
     }
@@ -184,7 +195,7 @@ impl Snap {
             r: w.round,
             p: w.phase.code(),
             pt: cs(w.pt),
-            v: (w.nerve * 10.0).round() as i32,
+            v: (w.nerve * 10.0).round().clamp(0.0, 1000.0) as i32,
             o,
             w: wv,
             c,
@@ -370,6 +381,8 @@ mod tests {
             "{\"m\":\"a\",\"h\":99999999}",
             "{\"m\":\"c\",\"x\":1e400,\"z\":0}",
             "{\"m\":\"s\",\"i\":7,\"on\":true}",
+            "{\"m\":\"t\",\"q\":-4}",
+            "{\"m\":\"e\",\"q\":4,\"s\":9}",
             "{\"m\":\"w\",\"k\":0}",
             "[1,2]",
         ] {

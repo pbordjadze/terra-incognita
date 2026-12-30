@@ -6,9 +6,9 @@ pub const DEMO: &str = "Face the wolves: drag to turn your horns, tap to charge.
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Muskoxen on Dovrefjell, Norway, in winter. Against wolves the adults close into a ring, horns out, calves inside.",
-        "A wolf balks at horns turned to it, and gets in past a back turned.",
-        "Drag to turn your horns; tap a wolf to charge. The rules are above: what happens if you switch one off?",
+        "Muskoxen on Dovrefjell, in winter. Where wolves hunt them, as in Arctic Canada, the adults close into a ring, horns out, calves inside.",
+        "Yours wears a knitted collar. Drag to turn its horns; tap a wolf to charge.",
+        "The rules are above: what if the ring stays open?",
     ])
 }
 
@@ -26,7 +26,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::look(
             "En dukkedrøm (A Doll's Dream)",
             "Ivo Caprino, Norway, 1950",
-            "His first puppets moved in front of the running camera, pulled by strings from a keyboard played like an accordion.",
+            "Norway's first 35 mm colour film. His first puppets moved in front of the running camera, on strings from a keyboard played like an accordion.",
         )
         .see("Read about Caprino", "https://snl.no/Ivo_Caprino"),
         Exhibit::sound(

@@ -27,6 +27,9 @@ pub struct Part {
     pub p: [f32; 4],
 }
 
+/// The nearest a part is drawn to the lens (m).
+pub const NEAREST: f64 = 4.0;
+
 /// The most parts a frame draws (more are left off).
 pub const MOST: usize = 4096;
 
@@ -50,7 +53,8 @@ impl Parts {
         self.ground.clear();
     }
     pub fn push(&mut self, depth: f64, p: Part) {
-        if self.list.len() < MOST && depth.is_finite() && finite(&p) {
+        // nothing comes nearer the lens than this: a puppet there would fill the frame
+        if self.list.len() < MOST && depth.is_finite() && depth > NEAREST && finite(&p) {
             self.list.push((depth as f32, p));
         }
     }

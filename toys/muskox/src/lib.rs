@@ -185,7 +185,10 @@ impl Muskox {
         // the payoff: the lamps come up and the low sun warms; a splice dips them for a moment
         let w = &self.shown;
         let up = if w.phase == Phase::Won {
-            (w.pt / 1.5).min(1.0) * (1.0 - ((w.pt - herd::WON_FOR + 1.5) / 1.5).clamp(0.0, 1.0))
+            // slowly, so the light swells rather than flashes
+            let a = (w.pt / 3.0).min(1.0);
+            let b = ((w.pt - herd::WON_FOR + 2.0) / 2.0).clamp(0.0, 1.0);
+            a * a * (3.0 - 2.0 * a) * (1.0 - b * b * (3.0 - 2.0 * b))
         } else {
             0.0
         };
@@ -199,7 +202,7 @@ impl Muskox {
     }
 
     fn draw_stage(&mut self, ctx: &mut Ctx, frame_t: f64) {
-        let (up, dip) = self.lamps();
+        let (up, _) = self.lamps();
         let light = self.view.light(KEY);
         let warm = 0.35 + 0.65 * up;
         let lamps = Lamps {
@@ -228,7 +231,7 @@ impl Muskox {
             p: [
                 (frame_t % 1000.0) as f32,
                 (frame_t * FRAMES % 100_000.0) as f32,
-                (1.0 + 0.2 * up) as f32,
+                (1.0 + 0.3 * up) as f32,
                 if self.still { 1.0 } else { 0.0 },
                 self.ppp as f32,
                 1.0,
@@ -249,7 +252,6 @@ impl Muskox {
             &mut self.parts,
         );
         ctx.gpu.queue.submit([enc.finish()]);
-        let _ = dip;
     }
 }
 
@@ -356,7 +358,7 @@ impl Toy for Muskox {
         let k = if self.room.keeper {
             1.0
         } else {
-            1.0 - (-dt * 9.0).exp()
+            1.0 - (-dt * 14.0).exp()
         };
         room::ease(&mut self.shown, &self.world, k);
         self.happenings(ctx);
@@ -383,7 +385,7 @@ impl Toy for Muskox {
             p: [
                 (frame % 100_000.0) as f32,
                 flicker as f32,
-                ((1.0 + 0.08 * up) * dip) as f32,
+                ((1.0 + 0.1 * up) * dip) as f32,
                 if self.still { 1.0 } else { 0.0 },
                 self.ppp as f32,
                 0.0,

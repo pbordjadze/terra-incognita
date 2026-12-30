@@ -149,9 +149,8 @@ impl Line {
     }
 }
 
-/// The understrings of a Hardanger fiddle in its common tuning (A-D-A-E above): D, E, F♯, A, and the
-/// octave D.
-pub const UNDER: [f32; 5] = [293.66, 329.63, 369.99, 440.0, 587.33];
+/// The understrings of a Hardanger fiddle tuned to its common tuning (A-D-A-E above): B, D, E, F♯ and A.
+pub const UNDER: [f32; 5] = [493.88, 587.33, 659.26, 739.99, 880.0];
 
 /// One accordion reed pair (musette: two reeds a few cents apart) and the bellows' swell.
 #[derive(Clone, Copy, Default)]

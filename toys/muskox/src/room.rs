@@ -4,18 +4,22 @@
 //!
 //! - The keeper (alone, or the lowest seat here) runs the world and sends it eight times a second.
 //! - A follower runs it on between messages (so it never stands still), takes every message as the truth,
-//!   and sends its touches; its own ox answers its finger at once.
+//!   run on by half the time its clock's echo took (the world's age when it came), and sends its touches;
+//!   its own ox answers its finger at once.
 //! - A friend who comes is given a place (seat 1 to 3: `SEAT_SLOTS`) and its collar is knitted on; one who
 //!   goes leaves the ox to the herd, the collar fading the same way on every phone (the time it went is in
 //!   the world). A keeper who goes hands the world on: the next lowest seat already holds it.
 
 use crate::herd::{turn, Ox, World, N, SEAT_SLOTS};
-use crate::net::{from_cm, from_mr, to_cm, to_mr, Msg, Seat, Snap, SEATS};
+use crate::net::{from_cm, from_mr, to_cm, to_mr, Msg, Seat, Snap, CLOCK_WRAP, SEATS};
 use toy_kit::together::{Line, News};
 
 /// How often the keeper sends the world, and how often a held finger's aim (s).
 const SEND: f64 = 0.125;
 const AIM: f64 = 0.1;
+/// How often a follower asks the keeper's echo, and the most it runs a world on (s).
+const CLOCK: f64 = 2.0;
+const MOST_AHEAD: f64 = 0.5;
 /// How long a collar takes to knit on, and to fade (s).
 pub const KNIT: f64 = 0.9;
 pub const FADE: f64 = 1.6;
@@ -37,6 +41,20 @@ pub struct Room {
     pub heard: bool,
     /// Who was here last frame, for the coming and going's sounds.
     pub was: [bool; SEATS],
+    /// When this follower last sent its clock, and how old the keeper's world is when it comes (s).
+    clocked: f64,
+    pub ahead: f64,
+    /// Clocks to echo (the keeper's), sent after the frame's messages.
+    echo: Vec<(i32, u8)>,
+}
+
+/// This phone's clock as it is sent for an echo (cs, wrapping).
+fn clock(now: f64) -> i32 {
+    if now.is_finite() {
+        ((now * 100.0).round() as i64).rem_euclid(CLOCK_WRAP as i64) as i32
+    } else {
+        0
+    }
 }
 
 pub fn slot_of(seat: usize) -> usize {
@@ -64,6 +82,9 @@ impl Room {
             splice: -100.0,
             heard: false,
             was: [true, false, false, false],
+            clocked: -100.0,
+            ahead: 0.1,
+            echo: Vec::with_capacity(SEATS),
         }
     }
 
@@ -107,6 +128,9 @@ impl Room {
             };
             self.message(m.from as usize, msg, w, now);
         }
+        for (q, s) in self.echo.drain(..) {
+            line.send(Msg::Echo { q, s }.text());
+        }
         w.quiet = !self.keeper;
         w.step(dt);
         w.quiet = false;
@@ -118,6 +142,10 @@ impl Room {
                 line.send(Msg::World(Snap::of(w, &self.seats)).text());
             }
         } else {
+            if now - self.clocked >= CLOCK {
+                self.clocked = now;
+                line.send(Msg::Clock { q: clock(now) }.text());
+            }
             if let Some(a) = self.aim {
                 if now - self.aimed >= AIM || a.is_none() {
                     self.aimed = now;
@@ -196,28 +224,52 @@ impl Room {
         self.keeper
     }
 
+    /// The keeper's world taken as the truth, run on by its age.
+    fn adopt(&mut self, s: &Snap, w: &mut World, now: f64) {
+        if self.keeper {
+            return;
+        }
+        let first = !self.heard;
+        s.apply(w, &mut self.seats);
+        // the world was this old when it came: run it on as far, quietly
+        let mut left = self.ahead.clamp(0.0, MOST_AHEAD);
+        w.quiet = true;
+        while left > 1e-6 {
+            let d = left.min(1.0 / 60.0);
+            w.step(d);
+            left -= d;
+        }
+        w.quiet = false;
+        if first {
+            self.heard = true;
+            self.splice = now;
+            // what happened before this phone came is not played again
+            self.seen = w.events.iter().map(|e| e.id).max().unwrap_or(0);
+            self.was = self.seats.map(|s| s.here);
+        }
+    }
+
     fn message(&mut self, from: usize, msg: Msg, w: &mut World, now: f64) {
         match msg {
-            Msg::World(s) => {
-                if self.keeper {
-                    return;
-                }
-                let first = !self.heard;
-                s.apply(w, &mut self.seats);
-                if first {
-                    self.heard = true;
-                    self.splice = now;
-                    // what happened before this phone came is not played again
-                    self.seen = w.events.iter().map(|e| e.id).max().unwrap_or(0);
-                    self.was = self.seats.map(|s| s.here);
-                }
-            }
+            Msg::World(s) => self.adopt(&s, w, now),
             Msg::Aim { h } if self.keeper && from < SEATS => {
                 let k = slot_of(from);
                 w.steer[k].aim = h.map(|h| (from_mr(h), w.t + 0.8));
             }
             Msg::Charge { x, z } if self.keeper && from < SEATS => {
                 w.charge(slot_of(from), from_cm(x, z));
+            }
+            Msg::Clock { q } if self.keeper && from < SEATS => {
+                // (a keeper's answer goes to everyone; the seat says whose it is)
+                if self.echo.len() < SEATS {
+                    self.echo.push((q, from as u8));
+                }
+            }
+            Msg::Echo { q, s } if !self.keeper && s as usize == self.me => {
+                let rtt = (clock(now) - q).rem_euclid(CLOCK_WRAP) as f64 / 100.0;
+                if rtt < 2.0 * MOST_AHEAD {
+                    self.ahead += (0.5 * rtt - self.ahead) * 0.5;
+                }
             }
             Msg::Switch { i, on } if self.keeper => {
                 if let Some(o) = w.on.get_mut(i as usize) {

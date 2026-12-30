@@ -164,27 +164,36 @@ fn ox_of(m: &mut Maker, w: &World, room: &Room, k: usize) {
 
 /// Breath in the cold: each ox, every few seconds, a cloud from its muzzle; at the payoff all of them.
 fn breath(m: &mut Maker, w: &World) {
-    let all = if w.phase == Phase::Won { 0.35 } else { 0.0 };
+    // the pack gone, the bulls bellow together: one great breath each, all at once, three times
+    let bellow = w.phase == Phase::Won && (0.3..4.2).contains(&w.pt);
     for k in 0..N {
         let o = &w.oxen[k];
-        let ph = (w.t / (2.6 + hash(k as f64) * 1.4) + hash(k as f64 + 0.5)).fract();
-        let life = 0.45 + all;
+        let (ph, life, big) = if bellow {
+            (
+                ((w.pt - 0.3 - 0.09 * k as f64) / 1.3).rem_euclid(1.0),
+                0.8,
+                2.0,
+            )
+        } else {
+            let ph = (w.t / (2.6 + hash(k as f64) * 1.4) + hash(k as f64 + 0.5)).fract();
+            (ph, 0.45, 1.0)
+        };
         if ph > life {
             continue;
         }
         let u = ph / life;
         let at = ox_at(k, o);
         let f = o.face;
-        let up = 0.62 - 0.5 * o.graze;
+        let up = 0.62 - 0.5 * o.graze + if bellow { 0.25 * u } else { 0.0 };
         let c = [
-            at[0] + f.cos() * (1.75 + 0.4 * u),
-            up + 0.35 * u,
-            at[1] + f.sin() * (1.75 + 0.4 * u),
+            at[0] + f.cos() * (1.75 + 0.4 * u * big),
+            up + 0.35 * u * big,
+            at[1] + f.sin() * (1.75 + 0.4 * u * big),
         ];
         m.puff(
             c,
-            0.07 + 0.24 * u,
-            (0.45 * (1.0 - u)) as f32,
+            (0.07 + 0.24 * u) * big,
+            (0.45 * (1.0 - u) * (u / 0.25).min(1.0)) as f32,
             k as f32 * 0.7,
             -0.05,
         );
@@ -213,7 +222,7 @@ fn effects(m: &mut Maker, fx: &[Fx], t: f64) {
                 0.1 + big * 0.9 * u * (1.0 - u) * 2.0 + 0.1 * hash(j as f64),
                 f.at[1] + a.sin() * r * 0.8,
             ];
-            let alpha = (0.75 * (1.0 - u) * (1.0 - u)) as f32;
+            let alpha = (0.75 * (1.0 - u) * (1.0 - u) * (u / 0.12).min(1.0)) as f32;
             m.puff(c, big * (0.12 + 0.25 * u), alpha, (i * 7 + j) as f32, 0.0);
         }
         if let Some(s) = f.seat {

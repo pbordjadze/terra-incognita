@@ -11,7 +11,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let fr = u.p0.x;
   let moving = 1.0 - u.p0.w;
   // the gate's weave: the frame sits a little differently each time
-  let weave = (vec2<f32>(hash2(vec2<f32>(fr, 3.1)), hash2(vec2<f32>(fr, 7.7))) - 0.5) * 0.9 * u.p1.x * moving;
+  let weave = (vec2<f32>(hash2(vec2<f32>(fr, 3.1)), hash2(vec2<f32>(fr, 7.7))) - 0.5) * 0.5 * u.p1.x * moving;
   let uv = (px + weave) / u.size;
   let o = u.p1.x / u.size;
   var c = grab(uv) * 0.5 + (grab(uv + vec2<f32>(o.x, 0.0)) + grab(uv - vec2<f32>(o.x, 0.0)) + grab(uv + vec2<f32>(0.0, o.y)) + grab(uv - vec2<f32>(0.0, o.y))) * 0.125;
