@@ -16,6 +16,16 @@ fn formants(v: Vowel) -> [f32; 3] {
     }
 }
 
+/// A note waiting for its sample: she goes on singing the one before until then.
+#[derive(Clone, Copy, Default)]
+struct Next {
+    aim: f32,
+    form: [f32; 3],
+    loud: f32,
+    left: f32,
+    wait: u32,
+}
+
 #[derive(Clone, Copy, Default)]
 struct Singer {
     /// the note: pitch now and aimed at (Hz), loudness now and aimed at, seconds left to hold it
@@ -24,7 +34,7 @@ struct Singer {
     amp: f32,
     loud: f32,
     left: f32,
-    wait: u32,
+    next: Option<Next>,
     form: [f32; 3],
     form_aim: [f32; 3],
     phase: f32,
@@ -78,14 +88,13 @@ impl Chant {
                 0.012 + 0.02 * self.noise.uniform()
             };
             let s = &mut self.singers[i];
-            s.aim = hz * s.own;
-            if s.amp < 1e-3 {
-                s.f0 = s.aim * 0.97;
-            }
-            s.form_aim = formants(vowel);
-            s.loud = if i == 0 { 1.0 } else { 0.7 };
-            s.left = secs * 0.92;
-            s.wait = ((wait + late).max(0.0) * self.sr) as u32;
+            s.next = Some(Next {
+                aim: hz * s.own,
+                form: formants(vowel),
+                loud: if i == 0 { 1.0 } else { 0.7 },
+                left: secs * 0.92,
+                wait: ((wait + late).max(0.0) * self.sr) as u32,
+            });
         }
     }
 
@@ -100,9 +109,23 @@ impl Chant {
         let sr = self.sr;
         let mut y = 0.0;
         for s in self.singers.iter_mut() {
-            if s.wait > 0 {
-                s.wait -= 1;
-                continue;
+            // her next note when its sample comes; until then the one before goes on (and dies away)
+            if let Some(n) = s.next {
+                if n.wait > 0 {
+                    s.next = Some(Next {
+                        wait: n.wait - 1,
+                        ..n
+                    });
+                } else {
+                    s.next = None;
+                    s.aim = n.aim;
+                    if s.amp < 1e-3 {
+                        s.f0 = n.aim * 0.97;
+                    }
+                    s.form_aim = n.form;
+                    s.loud = n.loud;
+                    s.left = n.left;
+                }
             }
             let on = s.left > 0.0;
             s.left -= 1.0 / sr;
@@ -146,5 +169,29 @@ impl Chant {
             y += v * s.amp;
         }
         y * 0.6
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rms(c: &mut Chant, n: usize) -> f32 {
+        ((0..n).map(|_| c.tick().powi(2)).sum::<f32>() / n as f32).sqrt()
+    }
+
+    #[test]
+    fn a_note_waiting_for_its_sample_does_not_cut_the_one_before() {
+        let mut c = Chant::new(48_000.0);
+        c.sing(0, Vowel::A, 0.5, true, 0.0);
+        rms(&mut c, 9_600);
+        let before = rms(&mut c, 960);
+        // the next note, taken in a block 20 ms before it is due: the first goes on meanwhile
+        c.sing(2, Vowel::O, 0.5, true, 0.02);
+        let waiting = rms(&mut c, 960);
+        assert!(waiting > 0.5 * before, "{waiting} against {before}");
+        // and the next comes in
+        rms(&mut c, 4_800);
+        assert!(rms(&mut c, 960) > 0.5 * before);
     }
 }
