@@ -2,9 +2,8 @@
 //! to its jaw, is held there a moment dripping, then is laid in its angler's row on the bank in the
 //! foreground, nose to the right, after the evening's others: each row begins with its angler's hat (the
 //! hat the angler wears while it is their evening), so every angler's evening lies one row over another
-//! and the best shows at a glance. When the hatch ends at dusk the evening's row is lifted, larger, into
-//! the middle of the bank for a moment under a lantern's light, then laid back. The angler's own catches go
-//! back to the river. A hatch that ends with no trout leaves a fly by the hat.
+//! and the best shows at a glance. When the hatch ends at dusk the evening's row is drawn up, larger, in
+//! the middle of the bank for a moment under a lantern's light, then laid back. A row is laid only once it has a trout: a blank evening leaves the bank bare.
 
 use crate::river::View;
 use crate::round::{Game, Mark, Phase, HELD, LANDED, LIFTED, PLAYERS, SHOWN};
@@ -59,12 +58,13 @@ pub fn draw(p: &mut Painter, pen: &Pen, g: &Game) {
         let mine = g.player == Some(i);
         match shown {
             Some((pl, k)) if pl == i => {
-                // the evening's row, lifted to the middle of the bank under the lantern, then laid back
+                // the evening's row, drawn up larger in the middle of the bank under the lantern, then laid back
                 let u = smooth(k / 0.8) * (1.0 - smooth((k - (SHOWN - 1.2)) / 0.9));
                 let used = layout(room, &m.trout).1 .0.max(room * 0.2);
                 let big = (v.size[0] * 0.9 / used).min(1.7);
                 let scale = 1.0 + (big - 1.0) * u;
-                let mid = [(v.size[0] - used * big) * 0.5, v.size[1] * 0.79];
+                // raised only a little from its own place, so the paint it leaves on the glass is under it
+                let mid = [(v.size[0] - used * big) * 0.5, at[1] - v.size[1] * 0.01];
                 let o = [at[0] + (mid[0] - at[0]) * u, at[1] + (mid[1] - at[1]) * u];
                 lantern(p, pen, [o[0] + used * scale * 0.5, o[1]], used * scale, u);
                 kept(p, pen, m, o, room, scale, 0.0);
@@ -85,14 +85,14 @@ fn px(pen: &Pen, q: [f64; 2]) -> [f32; 2] {
 }
 
 /// One angler's row from `at` (points), `scale` times its size: the hat, the evening's trout nose to
-/// tail, or a fly for a blank evening.
+/// tail; nothing for a blank evening.
 fn kept(p: &mut Painter, pen: &Pen, m: &Mark, at: [f64; 2], room: f64, scale: f64, pulse: f64) {
-    let c = COLOURS[m.player % 4];
-    hat(p, pen, at, 7.0 * scale * (1.0 + 0.12 * pulse), c);
     let (fish, _) = layout(room, &m.trout);
     if fish.is_empty() {
-        laid_fly(p, pen, [at[0] + room * 0.09 * scale, at[1]], c, scale);
+        return;
     }
+    let c = COLOURS[m.player % 4];
+    hat(p, pen, at, 7.0 * scale * (1.0 + 0.12 * pulse), c);
     for (j, (x, l)) in fish.into_iter().enumerate() {
         let seed = (m.player * 31 + j * 7) as u64 + 3;
         side(p, pen, [at[0] + x * scale, at[1]], l * scale, 1.0, seed);
@@ -211,27 +211,6 @@ fn landing(p: &mut Painter, pen: &Pen, g: &Game, f: usize, k: f64) {
 
 /// Where a trout put back slips into the water (m): just out from the angler.
 const NET_BACK: [f64; 2] = [0.8, 1.6];
-
-/// A fly laid on the grass: its hackle in its angler's colour, its wings.
-fn laid_fly(p: &mut Painter, pen: &Pen, at: [f64; 2], c: [f32; 3], scale: f64) {
-    let q = px(pen, at);
-    let s = scale;
-    p.disc(q, pen.pt(3.0 * s), pen.pt(0.8), oil(c, 1.0));
-    p.line(
-        q,
-        [q[0] + pen.pt(4.0 * s), q[1] - pen.pt(4.0 * s)],
-        pen.pt(1.6 * s),
-        pen.pt(0.6),
-        oil([0.82, 0.80, 0.62], 1.0),
-    );
-    p.line(
-        q,
-        [q[0] - pen.pt(6.0 * s), q[1] + pen.pt(1.0 * s)],
-        pen.pt(0.6 * s),
-        pen.pt(0.5),
-        oil([0.4, 0.3, 0.15], 1.0),
-    );
-}
 
 /// A brown trout from the side, nose to the right, `len` points long centred at `at`: olive back, buttery
 /// flank, black spots and red ones haloed, the adipose fin, the square tail.

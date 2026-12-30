@@ -5,7 +5,7 @@
 use crate::cast::{self, N};
 use crate::river::{View, ANGLER, HAND};
 use crate::round::{Game, Phase, NET};
-use crate::trout::{Fish, RINGS};
+use crate::trout::{Fish, REFUSE_UP, RINGS};
 use toy_kit::paint::Painter;
 
 /// The anglers' colours (a fly's hackle, a ribbon on the bank): madder, ochre, cobalt, viridian.
@@ -74,13 +74,16 @@ fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
             Fish::Caught { .. } => continue,
             Fish::Spooked { .. } => (0.28, 0.0),
             Fish::Hooked => (0.9, 0.6),
+            Fish::Refused { .. } => (0.86, 0.55 * f.state.refusal(g.t).map_or(0.0, |r| r.0)),
             _ => (0.82, g.risen(i)),
         };
+        let turn = f.state.refusal(g.t).map_or(0.0, |r| r.1);
         if matches!(g.phase, Phase::Landing { fish, .. } if fish == i) {
             continue;
         }
         let len = f.size * FISH_SCALE;
-        let sway = f.sway.sin() * 0.06 * len;
+        // a refusal's turn: the body bent hard aside as it rolls away from the fly
+        let sway = f.sway.sin() * 0.06 * len + turn * 0.42 * len;
         // its shadow on the gravel, cast down the stream by the low sun upstream
         let sh = [0.12, -0.35 * (1.0 - 0.5 * lift)];
         body(
@@ -109,6 +112,23 @@ fn trout(p: &mut Painter, pen: &Pen, g: &Game) {
             pen.oil(tone, alpha),
             1.0,
         );
+        if let Fish::Refused { at, to } = f.state {
+            // the bulge it leaves turning under the fly: a slow swirl that never breaks the surface
+            let k = g.t - at - REFUSE_UP * 0.6;
+            if k > 0.0 && k < 1.8 {
+                let fade = (1.0 - k / 1.8) as f32;
+                let c = pen.at([to[0] - 0.1, to[1] - 0.1, 0.0]);
+                for (j, r) in [0.12, 0.22].iter().enumerate() {
+                    p.ring(
+                        c,
+                        pen.m_at(r + k * 0.35, to[1]),
+                        pen.pt(2.2 - j as f64 * 0.8),
+                        pen.pt(2.5),
+                        pen.oil([0.80, 0.84, 0.82], 0.45 * fade),
+                    );
+                }
+            }
+        }
         if lift > 0.6 {
             // the head and shoulders through the surface as it sips
             let nose = pen.at([f.pos[0], f.pos[1] + len * 0.42, 0.0]);
@@ -354,23 +374,7 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
         pen.pt(0.5),
         pen.oil([0.28, 0.18, 0.10], 1.0),
     );
-    // the rod arm out to the butt, the other hand at the line
-    let hand = pen.at(HAND);
-    p.line(
-        f(0.16, 0.0, 1.34),
-        hand,
-        w(0.07),
-        pen.pt(1.0),
-        pen.oil([0.40, 0.36, 0.24], 1.0),
-    );
-    let left = left_hand(g);
-    p.line(
-        f(-0.16, 0.0, 1.32),
-        pen.at(left),
-        w(0.065),
-        pen.pt(1.0),
-        pen.oil([0.40, 0.36, 0.24], 1.0),
-    );
+    shoulders(p, pen, tweed);
     // the head, and the hat: its brim, its crown, a darker band
     p.disc(
         f(0.0, 0.02, 1.58),
@@ -397,7 +401,68 @@ fn angler(p: &mut Painter, pen: &Pen, g: &Game) {
         pen.pt(0.5),
         pen.oil(darker(colour, 0.55), 1.0),
     );
+    forearms(p, pen, g);
+}
+
+const SLEEVE: [f32; 3] = [0.40, 0.36, 0.24];
+
+/// The shoulders, broad under the hat, and the upper arms out to the elbows.
+fn shoulders(p: &mut Painter, pen: &Pen, tweed: [f32; 3]) {
+    let f = |x: f64, y: f64, z: f64| pen.at([ANGLER[0] + x * FIGURE, ANGLER[1] + y, z]);
+    let w = |m: f64| pen.m(m * FIGURE);
+    p.line(
+        f(-0.22, 0.0, 1.4),
+        f(0.22, 0.0, 1.4),
+        w(0.13),
+        pen.pt(1.0),
+        pen.oil(darker(tweed, 0.92), 1.0),
+    );
+    let (elbow, l_elbow) = elbows(pen);
+    p.line(
+        f(0.2, 0.0, 1.38),
+        elbow,
+        w(0.075),
+        pen.pt(1.0),
+        pen.oil(SLEEVE, 1.0),
+    );
+    p.line(
+        f(-0.2, 0.0, 1.36),
+        l_elbow,
+        w(0.07),
+        pen.pt(1.0),
+        pen.oil(SLEEVE, 1.0),
+    );
+}
+
+/// Where the angler's elbows are on the glass: out past the hat's brim, the rod arm's and the other.
+fn elbows(pen: &Pen) -> ([f32; 2], [f32; 2]) {
+    let f = |x: f64, y: f64, z: f64| pen.at([ANGLER[0] + x * FIGURE, ANGLER[1] + y, z]);
+    (f(0.3, 0.08, 1.2), f(-0.3, 0.12, 1.15))
+}
+
+/// The forearms over the brim: the rod hand at the butt, the other at the line or the net; then the rod.
+fn forearms(p: &mut Painter, pen: &Pen, g: &Game) {
+    let w = |m: f64| pen.m(m * FIGURE);
+    let (elbow, l_elbow) = elbows(pen);
+    let left = left_hand(g);
+    p.line(
+        elbow,
+        pen.at(HAND),
+        w(0.06),
+        pen.pt(1.0),
+        pen.oil(SLEEVE, 1.0),
+    );
+    p.line(
+        l_elbow,
+        pen.at(left),
+        w(0.055),
+        pen.pt(1.0),
+        pen.oil(SLEEVE, 1.0),
+    );
     rod(p, pen, g);
+    for hand in [pen.at(HAND), pen.at(left)] {
+        p.disc(hand, w(0.05), pen.pt(0.8), pen.oil([0.70, 0.54, 0.40], 1.0));
+    }
 }
 
 /// The rod, bent toward the line's pull.
@@ -443,7 +508,7 @@ fn darker(c: [f32; 3], k: f32) -> [f32; 3] {
 fn left_hand(g: &Game) -> [f64; 3] {
     match net_at(g) {
         Some((_, handle)) => handle,
-        None => [ANGLER[0] - 0.05, ANGLER[1] + 0.35, 1.05],
+        None => [ANGLER[0] - 0.42, ANGLER[1] + 0.1, 1.05],
     }
 }
 

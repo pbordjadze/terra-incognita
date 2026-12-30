@@ -3,7 +3,8 @@
 //! back cast is in the air, or a strike once a trout has the fly. Struck too soon the fly comes away; too
 //! late the trout has spat it out. A trout hooked is played along the line to the net, lifted in it, and
 //! laid in its angler's row on the bank; its lie is soon taken by another. Dusk falls as the hatch ends,
-//! and the evening's row is shown. Left alone, the angler casts by itself, and what it catches is put back.
+//! and the evening's row is shown. Left alone, the angler casts by itself, and what it hooks throws the hook
+//! before the net: an untouched evening lands nothing.
 
 use crate::cast::{self, Cast, Ev, Kind};
 use crate::river::{self, HAND};
@@ -22,6 +23,8 @@ pub const HELD: f64 = 1.5;
 pub const LANDED: f64 = 2.5;
 /// The show after a round (s from its end, at dusk); and the pause before the angler fishes on by itself.
 pub const SHOWN: f64 = 4.5;
+/// How far through its fight (a share) a trout on no one's line throws the hook.
+const SHED: f64 = 0.6;
 pub const IDLE: f64 = 6.0;
 /// The dusk's fall over a hatch's last seconds, and how fast the next evening's light comes back (/s).
 const DUSK: f64 = 8.0;
@@ -83,6 +86,7 @@ pub struct Counts {
     pub netted: u32,
     pub blank: u32,
     pub spooked: u32,
+    pub shed: u32,
 }
 
 pub struct Game {
@@ -413,7 +417,7 @@ impl Game {
                 continue;
             }
             if self.on[1] && self.cast.dragging > 0.12 {
-                self.fish[i].state = Fish::Refused { at: self.t };
+                self.fish[i].state = Fish::Refused { at: self.t, to: p };
                 self.fly_down = None;
                 return;
             }
@@ -468,7 +472,11 @@ impl Game {
         let over = self.t - self.start > HATCH;
         match self.phase {
             Phase::Playing { fish, at } => {
-                if self.t - at > Self::fight(self.fish[fish].size) {
+                let fight = Self::fight(self.fish[fish].size);
+                if self.player.is_none() && self.t - at > fight * SHED {
+                    // no one's evening: the trout throws the hook, and nothing is landed
+                    self.shed(fish);
+                } else if self.t - at > fight {
                     self.phase = Phase::Landing { fish, at: self.t };
                     self.counts.netted += 1;
                 }
@@ -509,6 +517,19 @@ impl Game {
             Phase::Waiting { at } if self.t - at > IDLE => self.begin(None),
             _ => {}
         }
+    }
+
+    /// A hooked trout comes off: the line goes slack and it bolts for the weed.
+    fn shed(&mut self, fish: usize) {
+        self.fish[fish].state = Fish::Spooked {
+            at: self.t,
+            until: self.t + 9.0 + 4.0 * self.fish[fish].size,
+        };
+        self.cast.held = None;
+        self.cast.reset();
+        self.counts.shed += 1;
+        self.phase = Phase::Fishing;
+        self.ghost_at = self.ghost_at.max(self.t + 1.0);
     }
 
     fn end(&mut self) {
@@ -633,14 +654,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn left_alone_the_angler_fishes_and_catches_and_keeps_nothing() {
+    fn left_alone_the_angler_fishes_and_hooks_and_lands_nothing() {
         let mut g = Game::new(3);
         for _ in 0..(240.0 * 30.0) as usize {
             g.step(1.0 / 30.0);
         }
         assert!(g.counts.strokes > 20, "{:?}", g.counts);
         assert!(g.counts.rises > 10, "{:?}", g.counts);
-        assert!(g.counts.netted >= 1, "{:?}", g.counts);
+        assert!(g.counts.shed >= 1, "{:?}", g.counts);
+        assert_eq!(g.counts.netted, 0, "{:?}", g.counts);
         assert!(g.marks.iter().all(|m| m.is_none()));
     }
 

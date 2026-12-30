@@ -23,6 +23,27 @@ bank under a lantern, then laid back; the next flick starts the next angler's ev
 leaves no row (`plans/untouched.json`). The angler drawn whole: waders, tweed, creel, both arms, the hat.
 The rules cut to about 50 words, drag named as the current pulling the line.
 
+## Round 2 · 2026-12-30 ET · build 53a00ac
+First: the same sunset chalk stream, gold sliding down it, rises ringing, a line out at once; the round now has
+a shape (the sky reddens, the meadow goes dark, the catch laid on the bank under a warm glow, then morning).
+| Best: the whole story reads in about 50 s without a word; an empty bank against three trout in lamplight.
+| Weakest: "When one takes, count one and flick": count out loud? what is a take?
+| Change: 1 no trout in the untouched angler's hands (an idle round looks like it scored one); 2 the strike
+line in plain words (wait a beat, then flick), the rules toward 40 words; 3 the red dots bottom-left
+explained in the world or dropped; 4 the refusal shown on the water, not only by the zigzag line; 5 the
+angler a rod arm and a body.
+| Ship: no; close (fix 1 and the strike line, then it ships).
+
+Maker's answer: taken, all five (round 3). Left alone, the angler still hooks and plays a trout, but it throws
+the hook before the net and bolts for the weed: an untouched evening lands nothing and holds nothing. The
+strike line reads "When a trout takes, wait a beat, then flick"; the rules are 43 words. A row on the bank
+is laid only once it holds a trout (a blank evening leaves the bank bare: no hat, no fly), and at dusk the
+row is drawn up larger in its own place, so the glass's last paint of it lies under it rather than beside
+it (that leftover was the second pair of dots). A refusal: the trout comes up under the fly, leaves a slow
+swirl that never breaks the surface, bends hard aside and drops back to its lie. The angler has broad
+shoulders round the hat, both arms out to the elbows, the forearms and hands over the brim, the rod in the
+right hand.
+
 ## The maker's own looks before round 1 (not a critic)
 - The first renders read small and dark from the bank: the angler tiny, the line thin and dark on dark
   water, the trout black ovals, the river a flat plan. Answered: the stream in perspective running up to

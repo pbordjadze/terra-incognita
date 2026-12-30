@@ -21,6 +21,26 @@ pub const REACH: f64 = 0.75;
 /// How long a rise takes, and when in it the mouth closes on the surface (s).
 pub const RISE: f64 = 0.9;
 pub const SIP: f64 = 0.32;
+/// How long a refusing trout comes up under the fly before it turns away (s).
+pub const REFUSE_UP: f64 = 0.55;
+
+impl Fish {
+    /// A refusal `k` s in: how far up under the fly the trout is (0..1), and how hard it is turning away.
+    pub fn refusal(&self, t: f64) -> Option<(f64, f64)> {
+        let Fish::Refused { at, .. } = *self else {
+            return None;
+        };
+        let k = t - at;
+        let up = if k < REFUSE_UP {
+            (k / REFUSE_UP).min(1.0)
+        } else {
+            (1.0 - (k - REFUSE_UP) / 0.7).max(0.0)
+        };
+        let turn = ((k - REFUSE_UP * 0.7) / 0.5).clamp(0.0, 1.0)
+            * (1.0 - ((k - 1.4) / 0.8).clamp(0.0, 1.0));
+        Some((up, turn))
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fish {
@@ -31,9 +51,10 @@ pub enum Fish {
         to: [f64; 2],
         fly: bool,
     },
-    /// Looked at the fly and turned away.
+    /// Came up under the fly at `to`, looked, and turned away from it down into the stream.
     Refused {
         at: f64,
+        to: [f64; 2],
     },
     /// Darted into the weed; back on its lie after `until`.
     Spooked {
@@ -119,12 +140,15 @@ impl Trout {
                 self.state = Fish::Holding;
                 self.lie
             }
-            Fish::Refused { at } if t - at > 2.2 => {
+            Fish::Refused { at, .. } if t - at > 2.2 => {
                 self.state = Fish::Holding;
                 self.last_rise = t;
                 self.lie
             }
             Fish::Rising { to, .. } => [to[0], to[1] - 0.1],
+            // up under the fly, then a turn aside and back down to its lie
+            Fish::Refused { at, to } if t - at < REFUSE_UP => [to[0], to[1] - 0.25],
+            Fish::Refused { .. } => [self.lie[0] - 0.35, self.lie[1] - 0.2],
             Fish::Hooked => self.pos,
             _ => self.lie,
         };

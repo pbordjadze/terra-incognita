@@ -6,10 +6,10 @@ use toy_kit::info::{self, Exhibit};
 pub const DEMO: &str = "Mayflies on the Test. Flick the phone back, then forward. Or a finger.";
 
 pub const RULES_TEXT: [&str; 4] = [
-    "Trout rise to mayflies on the Test at Stockbridge.",
-    "Flick the phone or a finger back, then forward: land the fly just above a rise.",
-    "They refuse a fly the current pulls by its line. When one takes, count one and flick.",
-    "Dusk ends your turn: pass the phone. The rules are above.",
+    "Trout rise to mayflies on the Test.",
+    "Flick the phone or a finger back, then forward, just above a rise.",
+    "A fly the line pulls is refused. When a trout takes, wait a beat, then flick.",
+    "Dusk: pass the phone. The rules are above.",
 ];
 
 pub fn style() -> info::Style {
