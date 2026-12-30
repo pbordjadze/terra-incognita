@@ -11,6 +11,7 @@
 // u.s[2]: motion (0/1), heavy skulls (0/1), braced legs (0/1), -
 // u.s[4 + 8i ..]: bull i (see lib.rs `pack`)
 // u.s[20..26]: score dots (x px, y px, won, r px); u.s[26..32]: dust (x px, y px, age, size)
+// u.s[44]: the sun (x px, y px, r px)
 
 const TIN_SKY = vec3<f32>(0.06, 0.36, 0.66);
 const TIN_SKY_LOW = vec3<f32>(0.10, 0.55, 0.70);

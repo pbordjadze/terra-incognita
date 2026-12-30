@@ -128,6 +128,25 @@ impl Game {
         ])
     }
 
+    /// The sun (its centre on the screen and its radius, points): low in the near bull's sky on its
+    /// player's right, under the lowest a head can swing and clear of the neck leant that way, so the heads
+    /// always meet against the blue.
+    pub fn sun(&self) -> ([f64; 2], f64) {
+        use crate::duel::{HEAD_FORE, MARGIN};
+        let g = &self.duel.geom;
+        let reach = ((g.across - MARGIN - HEAD_FORE * g.unit - g.px) / g.neck).clamp(-1.0, 1.0);
+        let lean = reach.asin();
+        // the lowest the ossicones come, less the muzzle's and ear's reach below them
+        let top = g.py + g.neck * lean.cos() - 0.27 * g.unit;
+        // the ring of dots reaches 1.45 radii out
+        let r = (0.1 * g.across.min(g.deep))
+            .min((top - g.ground) / 3.2)
+            .max(4.0);
+        let cy = (top - 1.45 * r).max(g.ground + 1.45 * r);
+        let cx = g.across - MARGIN - 1.45 * r;
+        (self.seat(0).to_screen([cx, cy]), r)
+    }
+
     /// Who steers each bull now.
     pub fn minds(&self) -> [Mind; 2] {
         std::array::from_fn(|i| {

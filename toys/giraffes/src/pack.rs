@@ -86,6 +86,8 @@ pub fn pack(toy: &Giraffes, ctx: &Ctx) -> [[f32; 4]; SLOTS] {
         ];
         marks(&mut s, g, ppp, i);
     }
+    let (sun, r) = g.sun();
+    s[44] = [f(sun[0] * ppp), f(sun[1] * ppp), f(r * ppp), 0.0];
     for (j, p) in g.duel.puffs.iter().take(6).enumerate() {
         s[26 + j] = [f(p.at[0] * ppp), f(p.at[1] * ppp), f(p.age), f(p.size)];
         s[32 + j] = [p.by as f32, if p.good { 1.0 } else { 0.0 }, 0.0, 0.0];

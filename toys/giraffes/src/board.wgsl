@@ -199,13 +199,12 @@ fn ground(p0: Paint, b: Bull, q: vec2<f32>, px: f32) -> Paint {
   return p;
 }
 
-// The sun in the middle of the board, where the necks meet: a flat disc, a ring of red dots round it (the
-// match's winner's colours once it is won).
+// The sun low in the near bull's sky, out of the necks' way (`Game::sun`): a flat disc, a ring of red dots
+// round it (the match's winner's colours once it is won).
 fn sun(p0: Paint, px: vec2<f32>, ppp: f32) -> Paint {
   var p = p0;
-  let size = u.s[0].xy;
-  let ctr = size * 0.5;
-  let r = 0.12 * min(size.x, size.y);
+  let ctr = u.s[44].xy;
+  let r = u.s[44].z;
   let rel = px - ctr;
   let d = length(rel);
   if (d > r * 1.6) { return p; }
