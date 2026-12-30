@@ -283,6 +283,8 @@ fn sun(stand: &mut Stand, eye: &Eye, v: &Voyage) {
 /// run in a fan to the horizon that turns as the eye turns. Each a strip of paper, thinner far off.
 fn swell(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
     const SPACING: f32 = 7.0;
+    const CREST: f32 = 0.12;
+    const FACE: f32 = 0.35;
     let to = ((v.swell + 180.0) as f32).to_radians();
     let u = [to.sin(), to.cos()];
     let w = [u[1], -u[0]];
@@ -318,12 +320,22 @@ fn swell(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene) {
         if hi - lo < 1.0 {
             continue;
         }
-        let at = |t: f32, up: f32| eye.px([qb[0] + qw[0] * t, qb[1] + qw[1] * t, down + up]);
-        let crest = 0.12;
+        // the crest's face: from the trough's line on the sea up and back to its top, so the strip has
+        // breadth on the sea as well as height, and a crest running straight away from the eye is a wedge
+        // narrowing to the horizon like the others, never a hair (it was only height, seen edge on)
+        let qu = eye.cam(u[0] * FACE, u[1] * FACE, 0.0);
+        let at = |t: f32, up: f32| {
+            let back = up / CREST;
+            eye.px([
+                qb[0] + qw[0] * t + qu[0] * back,
+                qb[1] + qw[1] * t + qu[1] * back,
+                down + up,
+            ])
+        };
         let mut a0 = at(lo, 0.0);
-        let mut a1 = at(lo, crest);
+        let mut a1 = at(lo, CREST);
         let mut b0 = at(hi, 0.0);
-        let mut b1 = at(hi, crest);
+        let mut b1 = at(hi, CREST);
         // never thinner than a strip of paper can be cut
         let least = 1.4 * eye.ppp;
         for (p, q) in [(&mut a0, &mut a1), (&mut b0, &mut b1)] {
@@ -437,8 +449,11 @@ fn stone(stand: &mut Stand, eye: &Eye, v: &Voyage) {
     let d = [(a[0] + b[0]) * 0.17, (a[1] + b[1]) * 0.17];
     let r = w * 0.062;
     let matched = v.matched;
+    // the two images' difference, shown steeply: a few degrees off the sun's line already reads as one
+    // dot black and one pale (never grey on grey), and the two meet in one grey only near the line
+    let apart = ((v.images[0] - v.images[1]) as f32 / 0.21).tanh();
     for (k, s) in [(0usize, -1.0f32), (1, 1.0)] {
-        let tone = 1.0 - 1.25 * v.images[k] as f32;
+        let tone = 0.47 + 0.44 * apart * s;
         let p = [c[0] + d[0] * s, c[1] + d[1] * s];
         if matched || lit < 0.7 {
             // matched: a ring of foil round each dot, thicker as the hold builds

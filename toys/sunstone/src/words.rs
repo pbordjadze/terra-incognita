@@ -7,8 +7,8 @@ pub const DEMO: &str = "Turn to match the stone's two dots. Or drag.";
 pub fn rules() -> info::Rules {
     info::Rules::new(
         &[
-            "Under cloud, Norse ships may have found the sun with Iceland spar: its two dots match only along the sun's line. The rules are above.",
-            "Turn the phone, or drag, till they match; the ship turns west. The swell drifts it, so match again. Land by the cairn; pass it on.",
+            "Under cloud, Norse sailors may have found the sun with Iceland spar: two dots that match on the sun's line. The rules are above.",
+            "Turn the phone, or drag, till they match and the ship turns west. The swell drifts it: match again. Pass it on.",
         ],
         "",
     )

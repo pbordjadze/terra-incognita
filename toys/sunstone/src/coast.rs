@@ -2,9 +2,9 @@
 //! south-east coast, its mountains and the inland ice behind them cut in grey and white paper, Cape
 //! Farewell where the coast ends on the left, and at the middle Hvarf, the landing at 61° N, a cairn of foil
 //! by three turf houses. Each player's ship lies off the coast where it met it, its sail marked with the
-//! player's sign; this round's comes in big, then sails down to its place, and a row of foil dots along
-//! the shore measures it from the cairn. A ship that missed the coast (south past the cape, or out of the
-//! view's reach, or out of day) is lost: small, heeled over and half hidden in fog.
+//! player's sign; this round's comes in big, then sails down to its place. A ship that missed the coast
+//! (south past the cape, or out of the view's reach, or out of day) is lost: heeled over, its hull in fog,
+//! well clear of the cairn but inside the view, never at its edge.
 
 use crate::cut::{bar, ellipse, hash, Stand};
 use crate::deck::{self, card, foil, grey, paper, Scene, PAPER};
@@ -25,9 +25,9 @@ pub fn lost(m: &Mark) -> bool {
     !m.ashore || along(m).abs() > SPAN
 }
 
-/// The card's x of a place `along` km up the coast (held inside the view).
-fn x_of(w: f32, along: f64) -> f32 {
-    let u = (along / SPAN).clamp(-0.95, 0.95) as f32;
+/// The card's x of a place `along` km up the coast (held inside the view, `reach` of its half width).
+fn x_of(w: f32, along: f64, reach: f64) -> f32 {
+    let u = (along / SPAN).clamp(-reach, reach) as f32;
     w * (0.5 + 0.43 * u)
 }
 
@@ -55,9 +55,6 @@ pub fn lay(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene, grow: f32, drop:
             let p = [mid[0] + (at[0] - mid[0]) * e, mid[1] + (at[1] - mid[1]) * e];
             let big = w * 0.5;
             let heel = if lost(m) { 0.3 * e } else { 0.0 };
-            if drop >= 1.0 {
-                reach(stand, eye, at);
-            }
             ship(stand, p, big + (len - big) * e, heel, m.who, eye.ppp);
             if lost(m) && drop >= 1.0 {
                 fog(stand, at, len, 700.0);
@@ -79,12 +76,19 @@ pub fn lay(stand: &mut Stand, eye: &Eye, v: &Voyage, s: &Scene, grow: f32, drop:
 }
 
 /// Where a mark's ship lies off the coast, and how long it is drawn: each player a row of their own,
-/// the ship no one navigated furthest out; a lost one smaller.
+/// the ship no one navigated furthest out; a lost one a little smaller, and held well inside the view
+/// (at least a third of the coast's half from the cairn) so it reads as lost, not as cut off.
 fn rest(eye: &Eye, m: &Mark) -> ([f32; 2], f32) {
     let [w, h] = eye.size;
-    let x = x_of(w, along(m));
+    let x = if lost(m) {
+        let a = along(m);
+        let u = a.signum() * (a.abs() / SPAN).clamp(0.6, 0.72);
+        x_of(w, u * SPAN, 0.72)
+    } else {
+        x_of(w, along(m), 0.95)
+    };
     let y = eye.hy + h * (0.075 + 0.07 * m.who.min(PLAYERS) as f32);
-    let len = if lost(m) { w * 0.14 } else { w * 0.2 };
+    let len = if lost(m) { w * 0.18 } else { w * 0.2 };
     ([x, y], len)
 }
 
@@ -123,7 +127,7 @@ fn sea(stand: &mut Stand, eye: &Eye, s: &Scene) {
 fn land(stand: &mut Stand, eye: &Eye) {
     let [w, h] = eye.size;
     let base = eye.hy;
-    let cape = x_of(w, (geo::EAST_COAST[0].0 - geo::LAT) * geo::KM_LAT);
+    let cape = x_of(w, (geo::EAST_COAST[0].0 - geo::LAT) * geo::KM_LAT, 0.95);
     // the ice behind
     let mut ice = Vec::with_capacity(16);
     ice.push([cape + w * 0.04, base]);
@@ -172,7 +176,7 @@ fn land(stand: &mut Stand, eye: &Eye) {
 /// Hvarf, the landing: a cairn of foil stones on the shore and three turf houses by it.
 fn hvarf(stand: &mut Stand, eye: &Eye) {
     let [w, h] = eye.size;
-    let x = x_of(w, 0.0);
+    let x = x_of(w, 0.0, 0.95);
     let y = eye.hy + h * 0.016;
     // the shore it stands on: a strip of dark paper laid over the sea's edge
     let shore = [
@@ -208,37 +212,12 @@ fn hvarf(stand: &mut Stand, eye: &Eye) {
     }
 }
 
-/// How far this round's ship lies from the landing: a row of foil dots along its row, from the cairn.
-fn reach(stand: &mut Stand, eye: &Eye, at: [f32; 2]) {
-    let x0 = x_of(eye.size[0], 0.0);
-    let d = at[0] - x0;
-    let step = 9.0 * eye.ppp;
-    let n = ((d.abs() / step) as usize).min(160);
-    let y = at[1] + eye.size[1] * 0.012;
-    for k in 0..n {
-        let p = [x0 + d.signum() * step * k as f32, y];
-        stand.piece(
-            &ellipse(p, [2.0 * eye.ppp, 2.0 * eye.ppp], 8, 0.0),
-            p,
-            0.0,
-            foil(600.0 + k as f32),
-        );
-    }
-    // the cairn's own end of it, a taller post
-    let a = [x0, y + 6.0 * eye.ppp];
-    stand.piece(
-        &bar(a, [x0, y - 6.0 * eye.ppp], 2.4 * eye.ppp),
-        a,
-        0.0,
-        foil(599.0),
-    );
-}
-
 /// Torn grey strips of fog across a lost ship.
 fn fog(stand: &mut Stand, at: [f32; 2], len: f32, seed: f32) {
+    // across the hull and the sail's foot, so the sail and its ring still show above it
     for k in 0..2 {
-        let y = at[1] - len * (0.5 - 0.45 * k as f32);
-        let half = len * (0.9 + 0.3 * k as f32);
+        let y = at[1] - len * (0.24 - 0.2 * k as f32);
+        let half = len * (0.8 + 0.3 * k as f32);
         let x = at[0] + len * 0.2 * (k as f32 - 1.0);
         let pts = [
             [x - half, y],
@@ -259,7 +238,7 @@ pub fn ship(stand: &mut Stand, at: [f32; 2], len: f32, heel: f32, who: usize, pp
     let hull_look = if navigated {
         paper(960.0 + who as f32)
     } else {
-        grey(0.4, 965.0)
+        grey(0.62, 965.0)
     };
     // the hull: a long crescent, stem and stern rising
     let n = 12;
@@ -288,7 +267,7 @@ pub fn ship(stand: &mut Stand, at: [f32; 2], len: f32, heel: f32, who: usize, pp
     let sail_look = if navigated {
         paper(970.0 + who as f32)
     } else {
-        grey(0.3, 975.0)
+        grey(0.5, 975.0)
     };
     stand.piece(&sail, sail[0], heel, sail_look);
     sign(stand, p(0.0, -len * 0.45), len * 0.14, who, ppp);
@@ -317,7 +296,7 @@ pub fn sign(stand: &mut Stand, c: [f32; 2], r: f32, who: usize, ppp: f32) {
         1 => (poly(3, -std::f32::consts::FRAC_PI_2), foil(501.0)),
         2 => (poly(4, std::f32::consts::FRAC_PI_4), foil(502.0)),
         3 => (poly(4, 0.0), foil(503.0)),
-        _ => (ring(c, r * 0.8, 2.0 * ppp), grey(0.55, 504.0)),
+        _ => (ring(c, r * 0.8, 2.0 * ppp), grey(0.2, 504.0)),
     };
     stand.piece(&pts, c, 0.0, look);
 }
