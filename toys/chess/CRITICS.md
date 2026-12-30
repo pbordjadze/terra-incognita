@@ -54,3 +54,40 @@ Then, in the same round (a second fixer, after the first was stopped):
 - The phone is felt only once someone plays (the toy playing itself buzzed it in its first second).
 - Evidence refreshed: start.mp4 (with sound, about -18 LUFS, the bassoon's harmonics plain in its
   spectrum), still-turn, still-mate, still-ending, still-knight-lifted.
+
+## Round 2 (December 29, 2026)
+
+A big jump from round 1: a sunlit Hebridean shore in torn-paper layers, the gold knotwork border, red
+against ivory, two hooded islanders and a boat; reads as chess and as the Lewis chessmen at once. Fixed: the
+grey page, black on grey, whose turn, the last move, the far side. Weakest: the ending still doesn't read
+(a red tint on the king's square, three tally marks, a slight lean; nobody across the table would know the
+game is over). Fixes: the beaten king topples flat, visibly, both islanders react big, the flame settles on
+the winner, shown in a film; pieces as cardboard with a cut edge and a plain drop shadow; king and queen
+blur at phone size (sword across the knees, hand to the cheek, bigger); the board an even grid of identical
+squares; the prizes tiny and floating (lay them on the sand). Words: the candle that becomes a lamp is a
+riddle, and in the knight-lifted still the near islander vanishes unexplained. Ship: no, but close.
+
+What the maker changed:
+- **The ending:** the beaten king's card is tipped over on its foot a step a drawing (faster as it goes, a
+  little bounce) and comes to lie flat on his cinnabar-stained square, landing with a heavy knock (felt when
+  someone plays). The islanders' cut-outs are swapped, as Smallfilms swapped a figure's: the winner jumps up
+  off his stool with both arms high and his mouth open, hopping a few times; the loser bends over with his
+  face in his hands. The winner's flame burns half as tall again with a wider glow; the loser's candle goes
+  out in smoke. The new tally stroke is inked in over half a second. Its own film: `ending.mp4`.
+- **The seats as people:** a person's side has its own islander, a young one in a brown cloak, by the lamp;
+  the toy's is the old one in green by the candle. When a seat changes hands one slides off the table and
+  the other slides on (a second each way). Touching either islander works as touching the light.
+- **Card:** every card stands off the board with a plain shadow (about three times as far and darker), its
+  cut edge's grey-brown core two and a half times as thick on the side away from the lamp.
+- **King and queen:** the thrones' backs come only to the shoulders, as the Lewis thrones do, so the heads
+  and crowns stand clear and drawn bigger; the king's sword broad across his knees and out past his lap; the
+  queen's hand big and flat on her cheek, its fingers drawn.
+- **The board:** the dark squares are pieces of slate paper cut by hand (corners off the grid's) and pasted
+  on with a hair of shadow; the pen's lines ruled through uneven grid points, the hatching laid between each
+  square's own corners.
+- **Prizes on the sand,** in two rows of eight between each islander and light, the right way up for the
+  taker; the tally above them.
+- **Words:** "The old islander in green, by a candle, is the toy: touch the candle to make him stronger.
+  Past the tallest, a young islander sits down by a lamp, and a friend plays."
+- Evidence: start.mp4 and ending.mp4 (with sound), still-turn, still-mate (the king down, both islanders
+  reacting), still-ending, still-knight-lifted (the young islander at a person's seat), a new pitch.png.

@@ -315,13 +315,8 @@ impl Chess {
             };
             FRAC_PI_2 * f * f - up
         };
-        // turned about his foot's middle, toward his right unless a card stands there and none on his
-        // left (so he falls clear of the cards round him)
-        let (right, up) = if side == WHITE {
-            (1.0, 1.0)
-        } else {
-            (-1.0, -1.0)
-        };
+        // toward his right unless a card stands there and none on his left
+        let right = if side == WHITE { 1.0 } else { -1.0 };
         let busy = |dx: f64| {
             let x = pos[0] + dx;
             !(0.0..8.0).contains(&x)
@@ -335,16 +330,10 @@ impl Chess {
         } else {
             th
         };
-        // about his foot, but he comes to lie along his own rank (the hand lays the card down on the
-        // board, not on its border)
+        // his card swings out over the side he falls to and comes to lie on his own square (a card is
+        // as wide as it is tall), so he never hides the cards beside him
         let h = size * 0.5;
-        (
-            th,
-            [
-                pos[0] + right * h * th.sin(),
-                pos[1] - up * h * (1.0 - th.cos()) * 0.35,
-            ],
-        )
+        (th, [pos[0] + right * h * 0.35 * (2.0 * th).sin(), pos[1]])
     }
 
     /// The islander sitting at a side's table: his card and where it is (squares; sliding off the
