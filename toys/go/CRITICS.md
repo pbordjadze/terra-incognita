@@ -54,7 +54,8 @@ filling.
 
 What was fixed:
 - Before it passes the computer fills the dame, a point the count gives no one beside a live stone of the
-  other side (`Engine::dame`): neutral points at the end went from up to 13 a game to none in 18 of 20 (test
+  other side (`Engine::dame`): neutral points at the end went from up to 13 a game to none in 17 of 20
+  (2, 3 and 9 in the others; test
   `it_fills_the_dame_before_it_passes`). Once a game is beyond doubt (a win rate under 4% or over 96%
   after the first quarter) it leaves out stones on decided points, which could only become prisoners.
 - The count (`count.rs`, `scene_count.rs`, `Layout::block`): after the filling, the territory left is
