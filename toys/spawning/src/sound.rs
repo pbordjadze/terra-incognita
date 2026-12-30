@@ -5,7 +5,10 @@
 //! the polyps set; every egg fertilised at the surface is a small ping of the ride's bell, so a good slick
 //! glitters; a fish's bite is a stick's click on the rim; brushes circle the snare, more in the dark; a finger
 //! on the dish is a mallet's stroke on the cymbal at once; the twilight is the bass bowed low on its open E;
-//! the moon coming up is a bowed harmonic. All of it a small room's sound, a little dry.
+//! the moon coming up is a bowed harmonic. From the first light the bassist walks, a note now and then on
+//! the reef's scale; where a reader's colony meets another at the surface (a bloom) the bell rings both
+//! colonies' notes together; a friend's touch is a bell of their own, higher; a friend leaving is their
+//! note and the fifth under it. All of it a small room's sound, a little dry.
 //!
 //! The strings are plucked strings in Karplus and Strong's manner (a delay line of noise, averaged as it
 //! goes round); the cymbals sums of inharmonic partials; nothing recorded.
@@ -35,8 +38,16 @@ pub struct Ears {
     pub pings: Ear,
     pub ping_at: Ear,
     pub bites: Ear,
-    /// a finger on the dish (anyone's): the mallet's first stroke on the cymbal
+    /// a finger on the dish: mine (the mallet's stroke on the cymbal), a friend's (their bell)
     pub touch: Ear,
+    pub ftouch: Ear,
+    /// a bloom: how many, the two colonies (their notes) and whether both are readers'
+    pub bloom: Ear,
+    pub bloom_a: Ear,
+    pub bloom_b: Ear,
+    pub bloom_friends: Ear,
+    /// a friend's colony let go of as they leave (a count a colony)
+    pub falls: [Ear; 7],
     /// the twilight left (0..1)
     pub dusk: Ear,
 }
@@ -48,6 +59,20 @@ impl Sound {
     /// A colony let go (or a reader came: their colony's note).
     pub fn pluck(&self, colony: usize) {
         self.0.plucks[colony % 7].add(1.0);
+    }
+
+    /// Two colonies met at the surface.
+    pub fn bloom(&self, a: usize, b: usize, friends: bool) {
+        let e = &self.0;
+        e.bloom_a.set((a % 7) as f32);
+        e.bloom_b.set((b % 7) as f32);
+        e.bloom_friends.set(if friends { 1.0 } else { 0.0 });
+        e.bloom.add(1.0);
+    }
+
+    /// A friend's colony, as they go.
+    pub fn farewell(&self, colony: usize) {
+        self.0.falls[colony % 7].add(1.0);
     }
 
     pub fn synth(&self) -> Box<dyn Synth> {
@@ -62,7 +87,7 @@ impl Sound {
                     at: 0,
                     pan: 0.0,
                     amp: 0.0,
-                    last: 0.0,
+                    gain: 1.0,
                 })
                 .collect(),
             next: 0,
@@ -76,6 +101,7 @@ impl Sound {
             arco: [0.0; 4],
             air: [Svf::default(), Svf::default()],
             out: [Svf::default(), Svf::default()],
+            top: [Svf::default(), Svf::default()],
             brush: Svf::default(),
             body: Svf::default(),
             dc: [OnePole::default(); 2],
@@ -84,6 +110,10 @@ impl Sound {
             t: 0.0,
             gap: 0.0,
             queue: [0.0; 7],
+            walk: 0.6,
+            since_pluck: 9.0,
+            fall: None,
+            since_bloom: 9.0,
         })
     }
 }
@@ -94,7 +124,7 @@ struct Pluck {
     at: usize,
     pan: f32,
     amp: f32,
-    last: f32,
+    gain: f32,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -136,6 +166,14 @@ struct Voice {
     gap: f32,
     /// plucks waiting (a colony's several, spread a little in time as a bassist's hand would)
     queue: [f32; 7],
+    /// the bassist's walk: seconds to the next note, and since the last pluck of any kind
+    walk: f32,
+    since_pluck: f32,
+    /// a farewell's second note: its pitch, its place, seconds to it
+    fall: Option<(f32, f32, f32)>,
+    since_bloom: f32,
+    /// the whole once more, steeper, so nothing hisses at the top
+    top: [Svf; 2],
 }
 
 /// The partials of a small ride's bell (ratios to its lowest), loosely after a struck cymbal's.
@@ -143,14 +181,20 @@ const BELL: [f32; 4] = [1.0, 1.59, 2.14, 2.83];
 
 impl Voice {
     fn pluck(&mut self, colony: usize) {
-        let hz = NOTES[colony.min(6)];
-        let len = ((self.rate / hz) as usize).clamp(2, LINE - 1);
+        let pan = (colony as f32 / 3.0 - 1.0) * 0.7;
+        self.pluck_at(NOTES[colony.min(6)], pan, 1.0);
+    }
+
+    fn pluck_at(&mut self, hz: f32, pan: f32, gain: f32) {
+        self.since_pluck = 0.0;
+        let len = ((self.rate / hz.max(20.0)) as usize).clamp(2, LINE - 1);
         let s = &mut self.strings[self.next];
         self.next = (self.next + 1) % STRINGS;
         s.len = len;
         s.at = 0;
-        s.pan = (colony as f32 / 3.0 - 1.0) * 0.7;
+        s.pan = pan;
         s.amp = 1.0;
+        s.gain = gain;
         // the finger's pull: noise, softened (a fingertip, not a pick)
         let mut lp = 0.0;
         for i in 0..len {
@@ -160,10 +204,81 @@ impl Voice {
         }
     }
 
+    /// A bell struck now: its pitch, place and loudness.
+    fn ring(&mut self, hz: f32, pan: f32, loud: f32) {
+        let p = &mut self.pings[self.next_ping];
+        self.next_ping = (self.next_ping + 1) % PINGS;
+        *p = Ping {
+            hz,
+            age: 0.0,
+            pan,
+            phase: [0.0; 4],
+            loud,
+        };
+    }
+
+    /// The touches, blooms and farewells heard since the last block.
+    fn take_moments(&mut self) {
+        let touch = self.ears.touch.take();
+        if touch > 0.0 && self.strike > 0.05 {
+            self.strike = 0.0;
+            self.strike_amp = touch.min(1.0);
+            // (a mallet on the cymbal's bell, heard at once)
+            self.ring(540.0, 0.0, 1.6 * touch.min(1.0));
+        }
+        if self.ears.ftouch.take() > 0.0 {
+            self.ring(905.0, 0.4, 1.3);
+        }
+        if self.ears.bloom.take() > 0.0 && self.since_bloom > 0.5 {
+            self.since_bloom = 0.0;
+            let a = NOTES[(self.ears.bloom_a.get() as usize).min(6)];
+            let b = NOTES[(self.ears.bloom_b.get() as usize).min(6)];
+            let loud = if self.ears.bloom_friends.get() > 0.5 {
+                2.6
+            } else {
+                1.5
+            };
+            self.ring(a * 8.0, -0.3, loud);
+            self.ring(b * 8.0 * if a == b { 1.5 } else { 1.0 }, 0.3, loud);
+        }
+        for c in 0..7 {
+            if self.ears.falls[c].take() > 0.0 {
+                let pan = (c as f32 / 3.0 - 1.0) * 0.7;
+                self.pluck_at(NOTES[c] * 2.0, pan, 1.0);
+                self.fall = Some((NOTES[c] * 4.0 / 3.0, pan, 0.45));
+            }
+        }
+    }
+
+    /// The bassist's own notes: a walk on the reef's scale while nothing else is plucked, and a
+    /// farewell's second note when its time comes.
+    fn walk(&mut self, dt: f32) {
+        self.since_pluck = (self.since_pluck + dt).min(10.0);
+        self.since_bloom = (self.since_bloom + dt).min(10.0);
+        if let Some((hz, pan, wait)) = self.fall {
+            if wait <= dt {
+                self.fall = None;
+                self.pluck_at(hz, pan, 1.0);
+            } else {
+                self.fall = Some((hz, pan, wait - dt));
+            }
+        }
+        self.walk -= dt;
+        if self.walk <= 0.0 {
+            let r = self.noise.uniform();
+            self.walk = 0.9 + 0.9 * r;
+            if self.since_pluck > 0.8 {
+                let k = ((self.noise.uniform() * 5.0) as usize).min(4);
+                self.pluck_at(NOTES[k], (r - 0.5) * 0.6, 0.55);
+            }
+        }
+    }
+
     fn take(&mut self) {
         for c in 0..7 {
             self.queue[c] = (self.queue[c] + self.ears.plucks[c].take()).min(3.0);
         }
+        self.take_moments();
         let n = self.ears.pings.take();
         let at = self.ears.ping_at.get();
         if n > 0.0 && self.since_ping > 0.06 {
@@ -182,16 +297,33 @@ impl Voice {
         if self.ears.bites.take() > 0.0 && self.click > 0.15 {
             self.click = 0.0;
         }
-        let touch = self.ears.touch.take();
-        if touch > 0.0 && self.strike > 0.05 {
-            self.strike = 0.0;
-            self.strike_amp = touch.min(1.0);
+    }
+
+    /// The ride's bell: every ping still ringing, its partials falling away.
+    fn bells(&mut self, dt: f32) -> (f32, f32) {
+        let (mut l, mut r) = (0.0, 0.0);
+        for p in self.pings.iter_mut() {
+            if p.age > 2.0 {
+                continue;
+            }
+            let mut v = 0.0;
+            for (k, ratio) in BELL.iter().enumerate() {
+                p.phase[k] = (p.phase[k] + p.hz * ratio * dt).fract();
+                v += (p.phase[k] * std::f32::consts::TAU).sin()
+                    * fall(p.age, 0.35 / (1.0 + k as f32 * 0.7));
+            }
+            p.age = (p.age + dt).min(10.0);
+            let (pl, pr) = pan(p.pan);
+            l += v * 0.05 * p.loud * pl;
+            r += v * 0.05 * p.loud * pr;
         }
+        (l, r)
     }
 
     fn sample(&mut self, block: f32) -> (f32, f32) {
         let sr = self.rate;
         let dt = 1.0 / sr;
+        self.walk(dt);
         // (wrapped, so its phases keep their precision however long the toy plays)
         self.t = (self.t + dt) % 1000.0;
         self.since_ping = (self.since_ping + dt).min(10.0);
@@ -232,44 +364,32 @@ impl Voice {
             if s.at == 0 && s.line.iter().take(s.len).all(|v| v.abs() < 1e-5) {
                 s.amp = 0.0;
             }
-            s.last = y;
             let (pl, pr) = pan(s.pan);
-            l += y * pl;
-            r += y * pr;
+            l += y * pl * s.gain;
+            r += y * pr * s.gain;
         }
         let bass = self.body.tick((l + r) * 0.5, 95.0, 1.2, sr);
         let thump = bass.low * 0.6;
         l = l * 0.9 + thump;
         r = r * 0.9 + thump;
-        // the ride's bell
-        for p in self.pings.iter_mut() {
-            if p.age > 2.0 {
-                continue;
-            }
-            let mut v = 0.0;
-            for (k, ratio) in BELL.iter().enumerate() {
-                p.phase[k] = (p.phase[k] + p.hz * ratio * dt).fract();
-                v += (p.phase[k] * std::f32::consts::TAU).sin()
-                    * fall(p.age, 0.35 / (1.0 + k as f32 * 0.7));
-            }
-            p.age = (p.age + dt).min(10.0);
-            let (pl, pr) = pan(p.pan);
-            l += v * 0.05 * p.loud * pl;
-            r += v * 0.05 * p.loud * pr;
-        }
+        let (bl, br) = self.bells(dt);
+        l += bl;
+        r += br;
         // the noise the drummer makes: brushes circling the snare from the first light (more in the dark),
         // a mallet's stroke on the cymbal the moment a finger touches and its roll while polyps set, a rim
         // click
         let n = self.noise.white();
-        let swirl = 0.55 + 0.45 * (self.t * 2.8).sin().abs();
-        let brush = self.brush.tick(n, 3200.0, 1.3, sr).band * (0.65 + 0.35 * dark) * swirl * 0.07;
+        // (the brushes in strokes, a swish a beat, not a steady hiss)
+        let beat = (self.t * 1.4).fract() / 1.4;
+        let swirl = 0.15 + 0.85 * fall(beat, 0.16);
+        let brush = self.brush.tick(n, 2600.0, 1.3, sr).band * (0.65 + 0.35 * dark) * swirl * 0.075;
         let stroke = fall(self.strike, 0.5) * self.strike_amp;
         let roll_amp = (mine.sqrt() * 0.8 + reef * 0.3 + rising * 0.25 + stroke).min(1.3);
         let roll =
             self.roll.tick(n, 2400.0 + 1200.0 * mine, 0.35, sr).band * roll_amp * roll_amp * 0.08;
         let tick = n * fall(self.click, 0.004) * 0.25;
-        let a = self.air[0].tick(brush + roll + tick, 5200.0, 0.7, sr).low;
-        let air = self.air[1].tick(a, 6500.0, 0.7, sr).low;
+        let a = self.air[0].tick(brush + roll + tick, 4200.0, 0.7, sr).low;
+        let air = self.air[1].tick(a, 5000.0, 0.7, sr).low;
         l += air * 0.9;
         r += air * 0.9;
         // the twilight: the bass bowed long and low on its open E, fading as the dark comes
@@ -291,11 +411,15 @@ impl Voice {
         let _ = block;
         // (a blocker for what the strings' pull leaves off centre)
         let (dl, dr) = (self.dc[0].low(l, 18.0, sr), self.dc[1].low(r, 18.0, sr));
-        let (l, r) = (soft((l - dl) * 2.1) * 0.85, soft((r - dr) * 2.1) * 0.85);
-        // (the small room's air: nothing much above eleven kilohertz)
+        let (l, r) = (soft((l - dl) * 2.1) * 0.7, soft((r - dr) * 2.1) * 0.7);
+        // (the small room's air: nothing much above nine kilohertz)
+        let (l, r) = (
+            self.out[0].tick(l, 9_000.0, 0.7, sr).low,
+            self.out[1].tick(r, 9_000.0, 0.7, sr).low,
+        );
         (
-            self.out[0].tick(l, 11_000.0, 0.7, sr).low,
-            self.out[1].tick(r, 11_000.0, 0.7, sr).low,
+            self.top[0].tick(l, 9_000.0, 0.7, sr).low,
+            self.top[1].tick(r, 9_000.0, 0.7, sr).low,
         )
     }
 }

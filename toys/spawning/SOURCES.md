@@ -74,7 +74,9 @@ How the toy follows these (`reef.rs`, `water.rs`, `night.rs`):
   `SEE_DARK`), so bundles let go in the twilight or the moonlight are eaten and those let go in the dark
   mostly are not.
 - Invented: the time scale (nine minutes a second), the reef spawning a little under two hours after sunset
-  (from 11.5 to 14 s on screen), the spread of colonies' times (about a second on screen), the larvae count.
+  (from 11.5 to 14 s on screen), the spread of colonies' times (about a second on screen), the larvae count,
+  and their settling at dawn: the explainer says fertilised eggs become larvae that settle and start new
+  colonies, which takes days of drifting, not one night; the toy's dawn shows where they will go.
 
 ## The look: Bill Ham's light paintings
 
@@ -95,26 +97,41 @@ How the toy follows these (`reef.rs`, `water.rs`, `night.rs`):
 
 How the toy follows these:
 
-- One projector, its stage a stack of glasses (`dye.rs`, `water.wgsl`): water dyed with food colouring
-  (cyan, magenta and yellow, which take away the red, the green and the blue of the lamp's white light, so
-  they mix as dyes do, darker, never lighter), and oil in it. Oil and water don't mix: where there is oil,
-  the water and its dye are pushed aside, and the oil's surface tension holds it in cells with a hard edge
-  and a dark meniscus round it; each cell is a lens, brighter where it is thick, bending what is under it.
-  Both are coarse grids carried along one slow flow: the lamp's heat stirring them in eddies, the oil rising
-  slowly and pooling under the surface. Above the surface is a glass of its own, the sky's dye.
+- One projector, its stage a stack of glasses (`dye.rs`, `oil.rs`, `water.wgsl`): water dyed with food
+  colouring (cyan, magenta and yellow, which take away the red, the green and the blue of the lamp's white
+  light, so they mix as dyes do, darker, never lighter), and drops of oil in it. Oil and water don't mix:
+  each drop is held round by its surface tension, pushes the water and its dye aside, presses against its
+  neighbours with a fine meniscus between them, and runs into one that it is pushed deep into, their dyes
+  mixing. Each drop is a lens, brighter and more deeply coloured where it is thick, with a thin dark line
+  just outside its edge and the light gathered just inside. The water's dye "slowly boiled" in the lamp's
+  heat (the Wikipedia page's words): it gathers a little thicker at the walls of drifting convection cells.
+  The water is a grid carried along one slow flow, the lamp's heat stirring it in eddies; the drops ride
+  the same flow, rise slowly (oil is lighter) and pool under the surface. Above the surface is a glass of
+  its own, the sky's dye.
+- "The artist's hands at all times" (Frankenstein, above): the hand at the projector adds a drop of clear
+  oil every few seconds, rocks the dish now and then so a slow swirl turns somewhere, and at dawn wipes the
+  dish, the drops shrinking away, before the next night's drops are laid.
 - When a colony lets go, drops of oil in its colour come from among its polyps and from its bundles on the
-  way up, so the water fills with cells of colour that the bundles shoulder aside as they pass. The sperm on
-  the surface dyes the water under it its colony's colour. The hand at the projector adds a drop of clear
-  oil now and then.
-- The bundles and eggs are drops of tinted oil on the stage glass: each a small lens, a dark rim and a
-  bright eye. The reef is ink on the lowest glass, the sea bed ink thinned with water; the fish are black
-  cut-outs on the glass, moved by hand. A second projector throws the moon, a clear white spot.
+  way up, and its dye washes into the water over it, so the water fills with cells of colour that the
+  bundles shoulder aside. Each reader's colony has a strong colour; the reef's own are paler (lilac, peach,
+  coral, violet, cream). The sperm on the surface dyes the water under it its colony's colour. Where a
+  reader's colony's eggs meet another colony's sperm, the two dyes run together in a drop that opens there,
+  and the light gathers in it for a few seconds (strongest for two readers' colonies).
+- The bundles and eggs are drops of tinted oil on the stage glass: each a small lens with a bright eye, no
+  outline. The reef is ink on the lowest glass, the far reef and the sea bed ink thinned with water so the
+  dye shows through; the fish are black cut-outs on the glass, moved by hand. A second projector throws the
+  moon, a clear white spot.
+- The sky's glass changes as a second projector's slide is dissolved into the first: their light mixed,
+  not their dyes (which would muddy to brown between dusk and night). At dusk the sunset's yellow goes
+  from the water first, its rose after it, so the night's cyan comes in through violet, never green.
 - The throw on the wall (`projector.wgsl`): the clock glass's round rim cuts the corners, the liquids
   climbing it in a dark meniscus and its thick edge catching the light, the bare wall beyond; the Fresnel
   lens's rings faintly in the light, colours parting a little toward the edges, specks on the stage glass.
-- A finger is the hand on the glass: pressed, the liquid spreads from under it in a ring.
+- A finger is the hand on the glass: pressed, the drops under it are pushed out and a faint ring of light
+  spreads; dragged, the dish swirls as hard as the finger moves, winding a thread of its reader's dye.
 - Invented: what each liquid stands for (blue the night and the depth, rose and orange the sunset, a
-  colour for each reader's colony), the oil coming from the colonies, the reef and fish as ink and cut-outs (Ham's pages name liquids, slides and film, not these), the lens's look.
+  colour for each reader's colony), the oil coming from the colonies, the reef and fish as ink and cut-outs (Ham's pages name liquids, slides and film, not these), the lens's
+  look, the bloom where two colonies meet, the convection cells' size, the hand's rhythm.
 - Why not Yoram Gross (the brief's suggestion): his aerial image is claimed by another toy of the same
   batch week (bowerbirds, Bunya Mountains). Other Australian styles fetched or checked (Bruce Petty, Harry
   Julius, the Cantrills, Dušan Marek, Hirschfeld-Mack) are claimed. Ellis D Fogg, Sydney's liquid light
@@ -139,15 +156,19 @@ How the toy follows these (`sound.rs`, `toy_kit::voice`):
   is a run of notes. A held finger is a mallet roll on a cymbal, louder as the polyps set; each egg
   fertilised is a small ping of the ride's bell, so a rich slick glitters; a fish's bite is a stick on the
   rim; brushes circle a snare from the first light, more in the dark; a finger on the dish is a mallet's
-  stroke on the cymbal at once, a friend's too; the twilight is the bass bowed low on its open E, fading as
-  the dark comes; the moon coming up is a bowed harmonic. A friend's colony is heard where it stands.
+  stroke on the cymbal at once, with a struck note of its bell; a friend's touch is a higher bell of its
+  own; brushes swish a stroke a beat; the twilight is the bass bowed low on its open E, fading as the dark
+  comes, and from the first light the bassist walks, a soft note on the scale every second or two while
+  nothing else is plucked; the moon coming up is a bowed harmonic. Where a reader's colony meets another
+  in a bloom, the bell rings both colonies' notes. A friend's colony is heard where it stands; a friend
+  leaving is their note and then the fifth under it.
 - Attested: a bass and drums, experimental jazz, improvised beside Ham's light. Drawn: every sound's shape
   and which event plays which (the recordings were not heard).
 
 ## Played together
 
 Friends on their own phones (`friends.rs`, `toy_kit::together`) each keep one colony: the first the middle
-table, the next the staghorn on the left, then the table on the right and the far right. The keeper (the
+table, the next its neighbours on the left and on the right (near enough that their slicks meet), then the staghorn further left. The keeper (the
 lowest seat) sends the night (its round, seed and clock) three times a second; the others follow it,
 starting that night if it is another one. Each reader's holding and letting go are sent as they happen;
 the wind on the slick five times a second at most; at dawn the keeper sends the night's larvae. A friend
@@ -155,12 +176,25 @@ who leaves hands their colony back to the reef's own, which spawns on the reef's
 
 What shows a friend, the same on every phone: each seat has its colour (the first rose, then gold, green
 and orange), its colony lit from behind in it, its bundles, eggs and oil in it, and its sperm dyeing the
-surface in it. A friend coming pours a drop of their colour over their colony with a ring spreading from
-it; their touches are rings in their colour where they touch (sent as places), their drags swirl the dish
-with a thread of their dye; an egg met by another colony's sperm flares, ringed in the sperm's colour. At
-dawn the count is laid out as beads along the sky, the reader's run and then each friend's, and the line at
-the top gives the numbers. A friend leaving: a ring closing on their colony, and its colour fading back to
-the reef's over three seconds.
+surface in it. A friend coming pours a drop of their colour over their colony, opening, with a ring
+spreading from it; their touches are rings in their colour where they touch (sent as places), with their
+own bell; their drags swirl the dish with a thread of their dye; where their colony and another meet at the
+surface their colours run together in a drop that opens there. At dawn the larvae swim down and settle on
+the reef, specks of each colony's colour on the ink (the count, in the world), still lit as the next night
+begins; the line at the top gives the numbers. A friend leaving: their colony's light gathers and goes out
+over four seconds, a last drop of their colour lets go of it and rises, a ring closes on it, and their note
+falls.
+
+Both phones keep the same night: the dish, the water and the reef step thirty times a second of the night's
+clock, not of the frame's; every random draw in them comes from the night's seed (a stream for each colony,
+and hashes of the step), never a phone's own; a new night lays the same dish on every phone. A follower
+measures how long a word takes to come (it asks, the keeper answers at once, half the time there and back)
+and keeps the keeper's clock that far ahead; a reader's letting go carries the night's time it happened,
+and a phone that hears it late lets go at once what the colony would have let go already, as far up as it
+would have risen. A reader's letting go, like a touch, takes effect a quarter second after it, at the same
+step on every phone. A friend who came in the middle of a night laid their dish fresh, so every two seconds
+(and at once when a friend comes) the keeper sends its oil's drops and its fish, all of one step, and the
+others take them as their own (the fish slide there over a few steps).
 Everything heard is checked (finite, in range, the right length) before it is used.
 
 ## A fact in the brief that the research corrected

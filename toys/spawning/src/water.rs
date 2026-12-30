@@ -5,8 +5,8 @@
 //! Places are fractions of the screen (x of its width, y of its height from the top). The sperm is a
 //! concentration in bins along the surface, one row a colony; the eggs and bundles are drops.
 
-use crate::reef::{bed, Colony};
-use crate::rng::Rng;
+use crate::reef::{back_bed, bed, Colony};
+use crate::rng::{hash, Rng};
 
 /// The surface (a fraction of the height from the top).
 pub const SURFACE: f32 = 0.155;
@@ -39,6 +39,8 @@ pub enum Kind {
     Bundle,
     Egg,
     Embryo,
+    /// a larva settled on the reef at dawn: the night's count, seen
+    Settled,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -83,6 +85,12 @@ pub struct Heard {
 
 pub struct Water {
     pub drops: Vec<Drop>,
+    /// last night's larvae, still on the reef as the next night begins (fading: `age`)
+    pub settled: Vec<Drop>,
+    /// a stream for each colony's bundles, so its letting go is the same on every phone
+    streams: Vec<Rng>,
+    /// steps since the night began (for the fertilising's draws)
+    pub steps: u64,
     pub sperm: [[f32; BINS]; ROWS],
     spare: [f32; BINS],
     pub fish: Vec<Fish>,
@@ -91,7 +99,6 @@ pub struct Water {
     /// The surface's drift (fractions a second), the wind a finger gives it, and the sea's own.
     pub wind: f32,
     pub current: f32,
-    rng: Rng,
     /// The rules: the reef's own fish fill up; an egg needs another colony's sperm.
     pub fill_up: bool,
     pub cross: bool,
@@ -115,6 +122,10 @@ pub struct Met {
 const MET: usize = 48;
 
 const BROKE: usize = 48;
+/// The most larvae kept on the reef from last night.
+const SETTLED: usize = 1600;
+/// Seconds last night's larvae stay lit on the reef into the next.
+pub const SETTLED_S: f32 = 14.0;
 
 impl Water {
     pub fn new(seed: u64) -> Water {
@@ -134,13 +145,17 @@ impl Water {
             .collect();
         Water {
             drops: Vec::with_capacity(MOST_DROPS),
+            settled: Vec::with_capacity(SETTLED),
+            streams: (0..ROWS)
+                .map(|i| Rng::new(seed ^ (i as u64) << 20))
+                .collect(),
+            steps: 0,
             sperm: [[0.0; BINS]; ROWS],
             spare: [0.0; BINS],
             fish,
             larvae: [0; ROWS],
             wind: 0.0,
             current: 0.004,
-            rng,
             fill_up: true,
             cross: true,
             settling: false,
@@ -154,8 +169,9 @@ impl Water {
         if self.drops.len() >= MOST_DROPS || !x.is_finite() || !y.is_finite() {
             return;
         }
-        let r = self.rng.range(2.2, 3.4);
-        let phase = self.rng.range(0.0, std::f32::consts::TAU);
+        let row = from.min(ROWS - 1);
+        let r = self.streams[row].range(2.2, 3.4);
+        let phase = self.streams[row].range(0.0, std::f32::consts::TAU);
         self.drops.push(Drop {
             x,
             y,
@@ -169,9 +185,20 @@ impl Water {
         });
     }
 
-    /// A new night: the water cleared, the fish hungry again.
-    pub fn clear(&mut self) {
+    /// A new night (`seed` its own): the water cleared but for the larvae settled on the reef, which stay
+    /// lit a while; the fish hungry again; each colony's stream begun again from the night's seed.
+    pub fn clear(&mut self, seed: u64) {
+        self.settled.clear();
+        for d in self.drops.iter().filter(|d| d.kind == Kind::Settled) {
+            if self.settled.len() < SETTLED {
+                self.settled.push(Drop { age: 0.0, ..*d });
+            }
+        }
         self.drops.clear();
+        for (i, s) in self.streams.iter_mut().enumerate() {
+            *s = Rng::new(seed ^ ((i as u64 + 1) << 24));
+        }
+        self.steps = 0;
         self.sperm = [[0.0; BINS]; ROWS];
         self.larvae = [0; ROWS];
         for f in &mut self.fish {
@@ -187,6 +214,11 @@ impl Water {
     pub fn step(&mut self, dt: f32, light: f32, aspect: f32) -> Heard {
         let mut heard = Heard::default();
         self.met.clear();
+        self.steps += 1;
+        for d in self.settled.iter_mut() {
+            d.age += dt;
+        }
+        self.settled.retain(|d| d.age < SETTLED_S);
         let drift = self.current + self.wind;
         self.wind *= (-dt / 3.0).exp();
         self.rise(dt, drift, &mut heard);
@@ -225,6 +257,7 @@ impl Water {
                     }
                 }
                 Kind::Embryo if self.settling => {}
+                Kind::Settled => {}
                 Kind::Egg | Kind::Embryo => {
                     d.x += (drift
                         + (d.age * 0.5 + d.phase).sin()
@@ -242,19 +275,21 @@ impl Water {
             for i in 0..n {
                 let d = self.drops[i];
                 if d.kind == Kind::Egg && d.age == 0.0 {
-                    for _ in 1..EGGS {
+                    // (each egg's place and size from its bundle's own phase, the same on every phone)
+                    let key = d.phase.to_bits() as u64;
+                    for k in 1..EGGS as u64 {
                         if self.drops.len() >= MOST_DROPS {
                             break;
                         }
                         let mut e = d;
-                        e.x += self.rng.range(-0.02, 0.02);
-                        e.phase = self.rng.range(0.0, std::f32::consts::TAU);
-                        e.r = self.rng.range(1.2, 2.0);
+                        e.x += (hash(key, k) - 0.5) * 0.04;
+                        e.phase = hash(key, k + 10) * std::f32::consts::TAU;
+                        e.r = 1.2 + 0.8 * hash(key, k + 20);
                         e.age = 0.01;
                         self.drops.push(e);
                     }
                     self.drops[i].age = 0.01;
-                    self.drops[i].r = self.rng.range(1.2, 2.0);
+                    self.drops[i].r = 1.2 + 0.8 * hash(key, 30);
                 }
             }
         }
@@ -293,7 +328,7 @@ impl Water {
             let own = self.sperm[d.from as usize][b];
             let other = (total[b] - own).max(0.0) + if self.cross { 0.0 } else { own * SELF };
             let p = 1.0 - (-FERTILISE * other * dt).exp();
-            if self.rng.f() < p {
+            if hash(d.phase.to_bits() as u64 ^ (d.from as u64) << 40, self.steps) < p {
                 // (the father: the colony with the most sperm here, the egg's own only if it may)
                 let mut by = d.from;
                 let mut most = 0.0;
@@ -336,7 +371,7 @@ impl Water {
             let mut best: Option<(usize, f32)> = None;
             if hungry {
                 for (i, d) in self.drops.iter().enumerate() {
-                    if d.gone > 0.0 {
+                    if d.gone > 0.0 || d.kind == Kind::Settled {
                         continue;
                     }
                     let dx = d.x - f.x;
@@ -395,32 +430,34 @@ impl Water {
         }
     }
 
-    /// Lets the reef's colonies' bundles go from their polyps this step.
+    /// Lets the reef's colonies' bundles go from their polyps this step (from each colony's own stream; a
+    /// colony heard late lets go what it should have already, risen as far as it would have).
     pub fn emit(&mut self, colonies: &mut [Colony], dt: f32, size: [f32; 2]) -> [u32; ROWS] {
         let mut n = [0u32; ROWS];
-        for (ci, c) in colonies.iter_mut().enumerate() {
+        for (ci, c) in colonies.iter_mut().enumerate().take(ROWS) {
             if c.emitting <= 0.0 {
                 continue;
             }
+            let span = dt + c.behind.min(c.emitting);
+            let late = c.behind;
+            c.behind = 0.0;
             let unit = c.unit(size[0]);
-            let share = (c.to_emit * dt / c.emitting.max(dt)).min(c.to_emit);
-            c.emitting -= dt;
+            let share = (c.to_emit * span / c.emitting.max(span)).min(c.to_emit);
+            c.emitting -= span;
             let whole = share.floor()
-                + if self.rng.f() < share.fract() {
+                + if self.streams[ci].f() < share.fract() {
                     1.0
                 } else {
                     0.0
                 };
             c.to_emit -= whole;
-            for _ in 0..whole as usize {
-                let p = c.polyps[self.rng.below(c.polyps.len())];
-                let foot = c.foot(size);
-                self.bundle(
-                    (foot[0] + p[0] * unit) / size[0],
-                    (foot[1] + p[1] * unit) / size[1],
-                    ci,
-                );
-                n[ci.min(ROWS - 1)] += 1;
+            let foot = c.foot(size);
+            for k in 0..whole as usize {
+                let p = c.polyps[self.streams[ci].below(c.polyps.len())];
+                let ahead = late * (1.0 - k as f32 / whole.max(1.0));
+                let y = (foot[1] + p[1] * unit) / size[1] - RISE * ahead;
+                self.bundle((foot[0] + p[0] * unit) / size[0], y, ci);
+                n[ci] += 1;
             }
             if c.emitting <= 0.0 {
                 c.to_emit = 0.0;
@@ -435,12 +472,22 @@ impl Water {
             match d.kind {
                 Kind::Embryo => {
                     let h = (d.phase * 7.13).sin() * 0.5 + 0.5;
-                    d.y += dt * (0.03 + 0.1 * h * h);
+                    d.y += dt * (0.05 + 0.12 * h * h);
                     d.x += (d.age * 1.1 + d.phase * 3.0).sin() * 0.03 * dt;
                     d.age += dt;
-                    if d.y > bed(d.x.clamp(0.0, 1.0)) - 0.1 {
-                        d.r -= dt * 1.5;
+                    // (each comes to rest somewhere on the reef, from the far reef's top to the bed)
+                    let x = d.x.clamp(0.0, 1.0);
+                    let depth = (d.phase * 3.71).sin() * 0.5 + 0.5;
+                    let rest = back_bed(x) - 0.01 + (bed(x) - back_bed(x) + 0.02) * depth;
+                    if d.y >= rest {
+                        d.y = rest;
+                        d.kind = Kind::Settled;
+                        d.age = 0.0;
                     }
+                }
+                Kind::Settled => {
+                    d.age += dt;
+                    continue;
                 }
                 _ => d.r -= dt * 0.6,
             }
@@ -500,6 +547,41 @@ mod tests {
         }
         rise_all(&mut w, 20.0);
         assert!(w.larvae[2] > 100 && w.larvae[3] > 100, "{:?}", w.larvae);
+        // at dawn they settle on the reef and stay there, and a new night keeps them a while
+        w.settling = true;
+        for _ in 0..600 {
+            w.dawn(1.0 / 30.0);
+        }
+        let settled = w.drops.iter().filter(|d| d.kind == Kind::Settled).count();
+        assert!(settled > 150, "{settled}");
+        w.clear(9);
+        assert_eq!(w.settled.len(), settled);
+    }
+
+    #[test]
+    fn the_same_night_lets_go_the_same_on_two_phones() {
+        let mut reef = crate::reef::grow();
+        let mut a = Water::new(5);
+        let mut b = Water::new(77);
+        a.clear(42);
+        b.clear(42);
+        a.fish.clear();
+        b.fish.clear();
+        reef[3].spawn(1.0);
+        let mut reef_b = crate::reef::grow();
+        reef_b[3].spawn(1.0);
+        for _ in 0..200 {
+            a.emit(&mut reef, 1.0 / 30.0, [390.0, 850.0]);
+            b.emit(&mut reef_b, 1.0 / 30.0, [390.0, 850.0]);
+            a.step(1.0 / 30.0, 0.0, 2.0);
+            b.step(1.0 / 30.0, 0.0, 2.0);
+        }
+        assert_eq!(a.drops.len(), b.drops.len());
+        assert!(a
+            .drops
+            .iter()
+            .zip(&b.drops)
+            .all(|(p, q)| p.x == q.x && p.y == q.y && p.kind == q.kind));
     }
 
     #[test]

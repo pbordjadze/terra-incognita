@@ -15,9 +15,17 @@ pub struct Word {
     /// holding: how set the sender's colony is (0..1)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub h: Option<f32>,
-    /// let go: how much of its bundles (0..1)
+    /// let go: how much of its bundles (0..1), and when (the night's seconds)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub g: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub t: Option<f32>,
+    /// how long a word takes: a follower's question (its own clock's seconds), and the keeper's answer
+    /// (the asker's seat and its seconds, sent back at once)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub e: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r: Option<[f32; 2]>,
     /// a hand's wind on the slick (fractions of the width a second)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub b: Option<f32>,
@@ -32,6 +40,14 @@ pub struct Word {
     pub l: Option<Vec<u32>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub z: Option<u32>,
+    /// a word of the keeper's dish (`share.rs`): its round, its step, which word, how many of drops; the
+    /// drops (cells and dye, hundredths; their wobble, thousandths) and in the last word the fish
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub q: Option<[u32; 4]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub o: Option<Vec<[i32; 8]>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub f: Option<Vec<[i32; 7]>>,
 }
 
 /// The keeper's night, as heard.
@@ -71,6 +87,15 @@ impl Word {
         if w.b.is_some_and(|b| !b.is_finite() || b.abs() > 1.0) {
             return false;
         }
+        let secs = |v: f32| v.is_finite() && (0.0..=10_000.0).contains(&v);
+        if w.t.is_some_and(|t| !secs(t)) || w.e.is_some_and(|e| !secs(e)) {
+            return false;
+        }
+        if w.r
+            .is_some_and(|r| !secs(r[1]) || !(0.0..=7.0).contains(&r[0]) || r[0].fract() != 0.0)
+        {
+            return false;
+        }
         let place = |x: f32, y: f32| {
             x.is_finite() && y.is_finite() && (0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)
         };
@@ -95,10 +120,44 @@ impl Word {
                 return false;
             }
         }
+        if !self.dish_fine() {
+            return false;
+        }
         if let Some(l) = &w.l {
             if l.len() != crate::reef::COLONIES || l.iter().any(|v| *v > 10_000_000) {
                 return false;
             }
+        }
+        true
+    }
+
+    /// A word of the keeper's dish: its parts in range, its drops and fish where a dish can hold them.
+    fn dish_fine(&self) -> bool {
+        let w = self;
+        if let Some(q) = w.q {
+            if q[3] == 0 || q[3] > crate::share::PARTS || q[2] > q[3] {
+                return false;
+            }
+        }
+        let within = |v: &[i32], lo: &[i32], hi: &[i32]| {
+            v.iter()
+                .zip(lo.iter().zip(hi))
+                .all(|(v, (l, h))| (*l..=*h).contains(v))
+        };
+        let (nx, ny) = ((crate::dye::NX * 100) as i32, (crate::dye::NY * 100) as i32);
+        if w.o.as_ref().is_some_and(|o| {
+            o.len() > crate::share::PER_WORD
+                || o.iter()
+                    .any(|b| !within(b, &[0; 8], &[nx, ny, 1000, 1000, 250, 250, 250, 6284]))
+        }) {
+            return false;
+        }
+        let lo = [-10_000, -10_000, -10_000, -10_000, 0, 0, 0];
+        let hi = [20_000, 20_000, 10_000, 10_000, 10_000, 6284, 10_000];
+        if w.f.as_ref().is_some_and(|f| {
+            f.len() != crate::water::FISH || f.iter().any(|v| !within(v, &lo, &hi))
+        }) {
+            return false;
         }
         true
     }
@@ -142,10 +201,19 @@ mod tests {
             r#"{"p": [0.5]}"#,
             r#"{"s": [0.5, 0.5, 1e9]}"#,
             r#"{"s": [-0.1, 0.5, 1]}"#,
+            r#"{"t": -1}"#,
+            r#"{"e": 1e9}"#,
+            r#"{"r": [0.5, 2]}"#,
+            r#"{"r": [1, -2]}"#,
+            r#"{"q": [0, 5, 9, 8]}"#,
+            r#"{"q": [0, 5, 0, 0]}"#,
+            r#"{"o": [[1, 2, 3, 4, 5, 6, 7, 99999]]}"#,
+            r#"{"o": [[1, 2, 3]]}"#,
+            r#"{"f": [[1, 2, 3, 4, 5, 6, 7]]}"#,
         ] {
             assert_eq!(Word::read(junk), None, "{junk}");
         }
         // what isn't ours is ignored, not refused
-        assert_eq!(Word::read(r#"{"q": 1}"#), Some(Word::default()));
+        assert_eq!(Word::read(r#"{"x": 1}"#), Some(Word::default()));
     }
 }

@@ -10,8 +10,9 @@ pub const MIN_PER_S: f32 = 9.0;
 pub const DUSK_S: f32 = 7.0;
 /// Moonrise to the moon well up and bright (seconds).
 pub const MOON_UP_S: f32 = 5.0;
-/// The dawn between nights (seconds).
-pub const DAWN_S: f32 = 10.0;
+/// The dawn between nights (seconds), and when in it the night's larvae are counted (most have settled).
+pub const DAWN_S: f32 = 11.0;
+pub const COUNT_AT: f32 = 3.5;
 /// How long the bundles' night goes on after the last colony spawned: the rise, the slick, fertilising.
 pub const AFTER_S: f32 = 22.0;
 /// The longest night (seconds), however late the moon.

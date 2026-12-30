@@ -16,13 +16,16 @@ pub mod dye;
 pub mod friends;
 mod linked;
 pub mod night;
+pub mod oil;
 pub mod reef;
 pub mod rng;
+mod share;
 pub mod sound;
+mod steps;
 pub mod water;
 pub mod words;
 
-use dye::{Dye, NX, NY};
+use dye::{Dye, Light, NX, NY};
 use friends::Word;
 use night::Night;
 use reef::{Colony, SEATS};
@@ -46,6 +49,11 @@ const DRAG_PT: f64 = 12.0;
 /// How often the keeper sends the night (seconds), and a holder their setting.
 const SEND_NIGHT_S: f32 = 0.33;
 const SEND_HOLD_S: f32 = 0.5;
+/// The dish, the water and the reef step this many times a second of the night's clock, whatever the
+/// frame rate, so two phones on one clock step alike.
+pub const STEP_HZ: f32 = 30.0;
+/// The most steps one frame catches up (past it, the dish skips ahead).
+const CATCH_UP: u32 = 4;
 
 /// A number, or 0 if it stopped being one.
 pub fn fin(x: f32) -> f32 {
@@ -62,6 +70,9 @@ struct Finger {
     at: [f64; 2],
     held: f32,
     moved: bool,
+    /// when it last moved (the shell's clock), and its speed across since (widths a second)
+    last_t: f64,
+    speed: f32,
     /// whether this touch sets the colony (it came down before the colony spawned)
     sets: bool,
 }
@@ -90,8 +101,19 @@ pub struct Spawning {
     /// rings when a friend comes (spreading) or goes (closing): where (pixels), age, seat, inward
     calls: Vec<([f32; 2], f32, u8, bool)>,
     flares: Vec<draw::Flare>,
-    /// the dawn's count, a bead's colour each
-    tally: Vec<[f32; 3]>,
+    blooms: Vec<draw::Bloom>,
+    /// hands' touches waiting for their moment (`dish::HAND_DELAY`)
+    pending: Vec<(f32, dish::Hand)>,
+    /// steps taken of tonight's clock (`STEP_HZ`), the light shown (eased toward the night's), the
+    /// next rock of the hand
+    stepped: u32,
+    shown: Light,
+    next_rock: f32,
+    /// how far behind the keeper a word takes to come (seconds, one way), as last measured
+    lag: f32,
+    since_echo: f32,
+    /// a follower's question to answer (its seat and its seconds), the keeper's
+    echo: Option<[f32; 2]>,
     since_stir: f32,
     rules: Rules,
     /// seconds into the dawn, while it lasts
@@ -107,9 +129,13 @@ pub struct Spawning {
     /// the wind my finger gave since the last word of it
     blown: f32,
     since_blow: f32,
-    /// the next drop of colour the hand adds to the dish, and the hand's own random stream
+    /// the keeper's dish: seconds since it was last sent, and (a follower's) one being heard
+    since_share: f32,
+    shared: Option<share::Shared>,
+    /// how far each fish has still to slide to the keeper's places (a follower's)
+    nudge: [[f32; 2]; water::FISH],
+    /// the next drop of clear oil the hand adds to the dish
     next_drop: f32,
-    hand: rng::Rng,
     motion: bool,
     size: [u32; 2],
     ppp: f64,
@@ -181,15 +207,16 @@ impl Spawning {
             c.emitting = 0.0;
             c.holding = false;
         }
-        self.water.clear();
+        self.water
+            .clear(night.seed as u64 ^ (night.round as u64) << 32);
         self.dawn = None;
         self.line = None;
-        self.tally.clear();
         self.heard_larvae = None;
         for f in self.fingers.iter_mut() {
             f.sets = false;
         }
         self.retime();
+        self.open_dish();
     }
 
     /// When tonight ends: the slick's time after the last colony, or the moon well up, whichever is later.
@@ -242,12 +269,15 @@ impl Spawning {
         }
         let amount = c.set.clamp(0.0, 1.0);
         c.holding = false;
-        c.spawn(amount);
+        // (heard and felt at once; let go a moment later, at the same step on every phone)
+        let at = self.clock() + dish::HAND_DELAY;
+        self.later(at, dish::Hand::LetGo(i, amount));
         self.sound.pluck(i);
         ctx.feel(toy_kit::Haptic::Thud);
         ctx.together.send(
             Word {
                 g: Some(amount),
+                t: Some(at),
                 ..Word::default()
             }
             .text(),
@@ -274,11 +304,6 @@ impl Spawning {
         if let (Some(n), None) = (mine, theirs) {
             self.best = self.best.max(n);
         }
-        let mut parts = vec![(me, mine.unwrap_or(0))];
-        if theirs.is_some() {
-            parts.extend(friends.iter().map(|i| (*i, larvae[*i])));
-        }
-        self.count(&parts);
         self.line = Some(words::dawn(mine, theirs, reef, self.best));
     }
 
@@ -301,7 +326,7 @@ impl Spawning {
             Some(d) => {
                 let d = d + dt;
                 self.dawn = Some(d);
-                if d > dish::TALLY_AT && self.line.is_none() {
+                if d > night::COUNT_AT && self.line.is_none() {
                     self.dawn_line(ctx);
                 }
                 if d >= night::DAWN_S {
@@ -309,6 +334,14 @@ impl Spawning {
                     self.begin(next);
                 }
             }
+        }
+    }
+
+    /// The light the water is going to: the twilight's, or at dawn the day's, pale.
+    fn light(&self) -> Light {
+        Light {
+            sun: self.sun(),
+            dawn: if self.dawn.is_some() { 1.0 } else { 0.0 },
         }
     }
 
@@ -350,35 +383,40 @@ impl Spawning {
         }
     }
 
-    /// A finger moving on the dish: past a little way it blows the slick and swirls the dish (told to the
-    /// friends as a place and a spin).
-    fn drag(&mut self, ctx: &mut Ctx, id: u64, p: [f64; 2]) {
+    /// A finger moving on the dish: past a little way it blows the slick and swirls the dish as hard as it
+    /// moves (told to the friends as a place and a spin).
+    fn drag(&mut self, ctx: &mut Ctx, id: u64, p: [f64; 2], t: f64) {
         let pts = self.points();
         let w = pts[0] as f64;
         let mut swirl = None;
         if let Some(f) = self.fingers.iter_mut().find(|f| f.id == id) {
             let dx = p[0] - f.at[0];
+            let gap = (t - f.last_t).clamp(1.0 / 120.0, 0.25);
             f.at = p;
+            f.last_t = t;
             if (p[0] - f.start[0]).hypot(p[1] - f.start[1]) > DRAG_PT {
                 f.moved = true;
             }
             if f.moved && !f.sets && dx.is_finite() && w > 0.0 {
                 let v = (dx / w) as f32 * 0.9;
-                self.water.blow(v);
+                let speed = fin((dx / w / gap) as f32);
+                f.speed += (speed - f.speed) * 0.5;
                 self.blown += v;
-                swirl = Some(v);
+                swirl = Some(f.speed);
             }
         }
-        if let Some(v) = swirl.filter(|_| self.since_stir >= 0.1) {
+        if let Some(v) = swirl.filter(|_| self.since_stir >= 0.06) {
             self.since_stir = 0.0;
             let (x, y) = (p[0] as f32 / pts[0], p[1] as f32 / pts[1]);
             if x.is_finite() && y.is_finite() {
                 let (x, y) = (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0));
-                let spin = (v * 400.0).clamp(-30.0, 30.0);
-                self.stir(x, y, spin, self.seat);
+                let spin = (v * 40.0).clamp(-30.0, 30.0);
+                let at = self.clock() + dish::HAND_DELAY;
+                self.later(at, dish::Hand::Stir(x, y, spin, self.seat));
                 ctx.together.send(
                     Word {
                         s: Some([x, y, spin]),
+                        t: Some(at),
                         ..Word::default()
                     }
                     .text(),
@@ -409,7 +447,7 @@ impl Toy for Spawning {
         let field = Field::new(
             &ctx.gpu,
             "spawning-water",
-            [2 * NX as u32, NY as u32],
+            [3 * NX as u32, NY as u32],
             include_str!("water.wgsl"),
             None,
         );
@@ -435,7 +473,20 @@ impl Toy for Spawning {
             presses: Vec::new(),
             calls: Vec::with_capacity(8),
             flares: Vec::with_capacity(90),
-            tally: Vec::with_capacity(40),
+            blooms: Vec::with_capacity(8),
+            pending: Vec::with_capacity(32),
+            stepped: 0,
+            since_share: 0.0,
+            shared: None,
+            nudge: [[0.0; 2]; water::FISH],
+            shown: Light {
+                sun: 1.0,
+                dawn: 0.0,
+            },
+            next_rock: 1.5,
+            lag: 0.0,
+            since_echo: 0.0,
+            echo: None,
             since_stir: 0.0,
             rules: Rules {
                 together: true,
@@ -453,26 +504,12 @@ impl Toy for Spawning {
             blown: 0.0,
             since_blow: 0.0,
             next_drop: 3.0,
-            hand: rng::Rng::new(0x4A4D),
             motion: !ctx.reduce_motion,
             size: [ctx.width, ctx.height],
             ppp: ctx.ppp,
             t: 0.0,
         };
         toy.begin(night);
-        // (the opening's dye already stirred and a few drops of clear oil going round, as if the show had
-        // been running)
-        for (x, y, r) in [
-            (0.22, 0.36, 2.6),
-            (0.7, 0.5, 3.0),
-            (0.45, 0.66, 2.2),
-            (0.82, 0.3, 1.8),
-        ] {
-            toy.dye.pour(x, y, draw::REEF_TINT, 1.0, r);
-        }
-        for _ in 0..30 {
-            toy.dye.step(0.2, toy.night.sun(), 0.0, true);
-        }
         Ok(toy)
     }
 
@@ -522,6 +559,8 @@ impl Toy for Spawning {
                     at: p,
                     held: 0.0,
                     moved: false,
+                    last_t: e.t,
+                    speed: 0.0,
                     sets,
                 });
                 let k = self.ppp as f32;
@@ -532,9 +571,12 @@ impl Toy for Spawning {
                     (p[0] as f32 / pts[0]).clamp(0.0, 1.0),
                     (p[1] as f32 / pts[1]).clamp(0.0, 1.0),
                 ];
+                let when = self.clock() + dish::HAND_DELAY;
+                self.later(when, dish::Hand::Press(at[0], at[1]));
                 ctx.together.send(
                     Word {
                         p: Some(at),
+                        t: Some(when),
                         ..Word::default()
                     }
                     .text(),
@@ -542,7 +584,7 @@ impl Toy for Spawning {
                 ctx.haptic();
             }
             Phase::Move => {
-                self.drag(ctx, e.id, p);
+                self.drag(ctx, e.id, p, e.t);
             }
             _ => {
                 let Some(at) = self.fingers.iter().position(|f| f.id == e.id) else {
@@ -577,34 +619,23 @@ impl Toy for Spawning {
             f.held += dt;
         }
         self.update_night(ctx, dt);
-        self.tend(dt);
-        self.water.fill_up = self.rules.fill;
-        self.water.cross = self.rules.cross;
-        let pts = self.points();
-        let before = self
-            .reef
-            .iter()
-            .map(|c| c.emitting > 0.0)
-            .collect::<Vec<_>>();
-        let emitted = self.water.emit(&mut self.reef, dt, pts);
-        let light = match self.dawn {
-            Some(_) => self.sun(),
-            None => self.night.light(),
-        };
-        self.water.settling = self.dawn.is_some();
-        if self.water.settling {
-            self.water.dawn(dt);
-        }
-        let heard = self.water.step(dt, light, pts[1] / pts[0].max(1.0));
         self.since_stir += dt;
-        self.dish(dt, &emitted, &before);
-        self.dye.step(
-            dt,
-            self.sun(),
-            self.water.current + self.water.wind,
-            self.motion,
-        );
+        let mut heard = water::Heard::default();
+        let goal = (self.clock() * STEP_HZ) as u32;
+        let mut n = 0;
+        while self.stepped < goal && n < CATCH_UP {
+            self.stepped += 1;
+            n += 1;
+            let h = self.step_world(1.0 / STEP_HZ);
+            heard.fertilised += h.fertilised;
+            heard.bites += h.bites;
+            if h.fertilised > 0 {
+                heard.at = h.at;
+            }
+        }
+        self.stepped = self.stepped.max(goal.saturating_sub(CATCH_UP));
         self.tell(ctx, dt);
+        self.share(ctx, dt);
         let mine = self.reef[self.mine()].set;
         let holding = self.reef[self.mine()].holding;
         self.listen(if holding { mine } else { 0.0 }, &heard);
@@ -620,14 +651,14 @@ impl Toy for Spawning {
             scale: 1.0,
             center: [0.0, 0.0],
             p: [
-                self.sun(),
+                self.shown.sun,
                 self.moon(),
                 moon_x,
                 self.ppp as f32,
                 self.t * m,
                 m,
                 water::SURFACE,
-                0.0,
+                self.shown.dawn,
             ],
         };
         self.field

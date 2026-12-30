@@ -18,8 +18,9 @@ pub const XS: [f32; 7] = [0.07, 0.22, 0.36, 0.5, 0.64, 0.79, 0.94];
 pub const XB: [f32; 8] = [0.03, 0.15, 0.29, 0.43, 0.57, 0.71, 0.85, 0.98];
 /// Every colony: the front row, then the back.
 pub const COLONIES: usize = XS.len() + XB.len();
-/// Which colony each seat keeps: the first reader the middle one, then left, right and the far right.
-pub const SEATS: [usize; 4] = [3, 1, 5, 6];
+/// Which colony each seat keeps: the first reader the middle table, then its neighbours left and right
+/// (near enough that their slicks meet), then the staghorn further left.
+pub const SEATS: [usize; 4] = [3, 2, 4, 1];
 /// Bundles a colony lets go when fully set.
 pub const BUNDLES: f32 = 64.0;
 /// Seconds a colony takes to let all its bundles go.
@@ -82,6 +83,9 @@ pub struct Colony {
     /// The seat that kept it last, and how much of its light is left since that reader went (1..0).
     pub was: Option<u8>,
     pub leaving: f32,
+    /// How late its letting go was heard (seconds): the bundles it should have let go already come at
+    /// once, as far up as they would be.
+    pub behind: f32,
 }
 
 impl Colony {
@@ -317,6 +321,7 @@ pub fn grow() -> Vec<Colony> {
                 glow: 0.0,
                 was: None,
                 leaving: 0.0,
+                behind: 0.0,
             }
         })
         .collect()

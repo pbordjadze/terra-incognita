@@ -45,3 +45,8 @@ pub fn mix(x: u32) -> u32 {
     z = z.wrapping_mul(0xC2B2_AE35);
     z ^ (z >> 13)
 }
+
+/// A uniform 0..1 from two numbers, with no stream behind it: the same on every phone for the same two.
+pub fn hash(a: u64, b: u64) -> f32 {
+    Rng::new(a.wrapping_mul(0xD6E8_FEB8_6659_FD93) ^ b).f()
+}

@@ -5,7 +5,7 @@
 use crate::friends::{self, Word};
 use crate::night::{self, Night};
 use crate::reef::SEATS;
-use crate::{Spawning, MOST, SEND_HOLD_S, SEND_NIGHT_S};
+use crate::{fin, Spawning, MOST, SEND_HOLD_S, SEND_NIGHT_S};
 use toy_kit::together::News;
 use toy_kit::Ctx;
 
@@ -61,6 +61,8 @@ impl Spawning {
     fn news(&mut self, news: News) {
         match news {
             News::Came(s) | News::Joined(s) => {
+                // (a friend come is sent the keeper's dish at once, so theirs is this one from the start)
+                self.since_share = f32::MAX;
                 let i = SEATS[s as usize % SEATS.len()];
                 self.reef[i].glow = 1.0;
                 self.sound.pluck(i);
@@ -69,15 +71,25 @@ impl Spawning {
                 let pts = self.points();
                 let tint = crate::draw::TINT[s as usize % 4];
                 self.dye
-                    .pour(head[0] / pts[0], head[1] / pts[1] - 0.06, tint, 1.0, 3.2);
+                    .oil
+                    .pour(head[0] / pts[0], head[1] / pts[1] - 0.06, tint, 4.5, true);
+                self.dye
+                    .tint(head[0] / pts[0], head[1] / pts[1] - 0.06, tint, 0.8, 4.0);
                 self.call(head, s, false);
             }
             News::Went(s) => {
+                // their colony's light gathers and goes out slowly, a last drop of their colour lets go of
+                // it and rises, and their note falls
                 let i = SEATS[s as usize % SEATS.len()];
-                self.reef[i].glow = 0.8;
+                self.reef[i].glow = 1.0;
                 self.reef[i].holding = false;
-                self.sound.pluck(i);
+                self.sound.farewell(i);
                 let head = self.head(i);
+                let pts = self.points();
+                let tint = crate::draw::TINT[s as usize % 4];
+                self.dye
+                    .oil
+                    .pour(head[0] / pts[0], head[1] / pts[1] - 0.04, tint, 3.5, true);
                 self.call(head, s, true);
             }
             News::Parted => {}
@@ -109,6 +121,32 @@ impl Spawning {
                 self.follow(n);
             }
         }
+        self.colony_word(i, &w);
+        self.dish_word(from, &w);
+        if let Some(e) = w.e.filter(|_| keeper) {
+            self.echo = Some([from as f32, e]);
+        }
+        if let Some(r) = w.r {
+            if self.seat as f32 == r[0] && !keeper {
+                // (half the way there and back, eased)
+                let one_way = ((self.t - r[1]) * 0.5).clamp(0.0, 0.6);
+                if one_way.is_finite() && self.t >= r[1] {
+                    self.lag += (one_way - self.lag) * 0.5;
+                }
+            }
+        }
+        if !keeper && w.q.is_some() {
+            self.take_share(&w);
+        }
+        if let (Some(l), Some(z)) = (w.l, w.z) {
+            if !keeper && z == self.night.round {
+                self.heard_larvae = Some((z, l));
+            }
+        }
+    }
+
+    /// A friend's colony as they hold and let go (`i` its place on the reef).
+    fn colony_word(&mut self, i: usize, w: &Word) {
         if self.dawn.is_none() {
             if let Some(h) = w.h {
                 let c = &mut self.reef[i];
@@ -119,41 +157,54 @@ impl Spawning {
             }
             if let Some(g) = w.g {
                 if !self.reef[i].spawned {
-                    self.reef[i].spawn(g);
-                    self.reef[i].holding = false;
+                    // (let go when the sender's clock said, here as there; heard too late for that, what
+                    // it has let go since comes at once)
+                    let at = w.t.unwrap_or(self.night.t);
+                    let c = &mut self.reef[i];
+                    c.holding = false;
+                    if at > self.night.t {
+                        self.later(at, crate::dish::Hand::LetGo(i, g));
+                    } else {
+                        c.spawn(g);
+                        c.behind = fin(self.night.t - at).clamp(0.0, 1.0);
+                    }
                     self.sound.pluck(i);
                 }
             }
         }
+    }
+
+    /// A friend's hand on the dish: their wind, their touch, their swirl.
+    fn dish_word(&mut self, from: u8, w: &Word) {
+        // (a hand's touch takes effect at the moment its sender gave, here as there)
+        let when = w.t.unwrap_or_else(|| self.clock());
         if let Some(b) = w.b {
-            self.water.blow(b);
+            self.later(when, crate::dish::Hand::Blow(b));
         }
         // where their finger is: a ring in their colour where they touch, their swirl in the dish
         if let Some(p) = w.p {
             let k = self.ppp as f32;
             let pts = self.points();
             self.press_at([p[0] * pts[0] * k, p[1] * pts[1] * k], from);
-            self.sound.0.touch.add(0.6);
+            self.later(when, crate::dish::Hand::Press(p[0], p[1]));
+            self.sound.0.ftouch.add(1.0);
         }
         if let Some(sw) = w.s {
-            self.stir(sw[0], sw[1], sw[2], from);
-        }
-        if let (Some(l), Some(z)) = (w.l, w.z) {
-            if !keeper && z == self.night.round {
-                self.heard_larvae = Some((z, l));
-            }
+            self.later(when, crate::dish::Hand::Stir(sw[0], sw[1], sw[2], from));
         }
     }
 
     /// The keeper's night, followed: another night is taken up at once, the same one's clock eased onto.
     fn follow(&mut self, n: friends::Heard) {
+        // (the keeper's clock has gone on while its word came)
+        let now = n.t + self.lag;
         if n.round != self.night.round || n.seed != self.night.seed {
             let mut night = Night::new(n.round, n.seed);
-            night.t = n.t.clamp(0.0, night::LONGEST_S);
+            night.t = now.clamp(0.0, night::LONGEST_S);
             self.begin(night);
             return;
         }
-        let gap = n.t - self.night.t;
+        let gap = now - self.night.t;
         if self.dawn.is_some() {
             return;
         }
@@ -165,12 +216,51 @@ impl Spawning {
     }
 
     pub(crate) fn tell(&mut self, ctx: &mut Ctx, dt: f32) {
+        // (the wind my finger gave, five times a second at most, here and to the friends)
+        self.since_blow += dt;
+        if self.blown != 0.0 && self.since_blow >= 0.2 {
+            self.since_blow = 0.0;
+            let (b, at) = (
+                self.blown.clamp(-1.0, 1.0),
+                self.clock() + crate::dish::HAND_DELAY,
+            );
+            self.later(at, crate::dish::Hand::Blow(b));
+            ctx.together.send(
+                Word {
+                    b: Some(b),
+                    t: Some(at),
+                    ..Word::default()
+                }
+                .text(),
+            );
+            self.blown = 0.0;
+        }
         if !ctx.together.with_friends() {
+            self.lag = 0.0;
             return;
+        }
+        if let Some(r) = self.echo.take() {
+            ctx.together.send(
+                Word {
+                    r: Some(r),
+                    ..Word::default()
+                }
+                .text(),
+            );
+        }
+        self.since_echo += dt;
+        if !ctx.together.keeper() && self.since_echo >= 2.0 {
+            self.since_echo = 0.0;
+            ctx.together.send(
+                Word {
+                    e: Some(self.t),
+                    ..Word::default()
+                }
+                .text(),
+            );
         }
         self.since_night += dt;
         self.since_hold += dt;
-        self.since_blow += dt;
         if ctx.together.keeper() && self.since_night >= SEND_NIGHT_S && self.dawn.is_none() {
             self.since_night = 0.0;
             let n = &self.night;
@@ -190,17 +280,6 @@ impl Spawning {
                 }
                 .text(),
             );
-        }
-        if self.blown != 0.0 && self.since_blow >= 0.2 {
-            self.since_blow = 0.0;
-            ctx.together.send(
-                Word {
-                    b: Some(self.blown.clamp(-1.0, 1.0)),
-                    ..Word::default()
-                }
-                .text(),
-            );
-            self.blown = 0.0;
         }
     }
 }
