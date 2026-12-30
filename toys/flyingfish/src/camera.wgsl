@@ -53,7 +53,7 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
     let at = vec2<f32>(hash2(vec2<f32>(e, f32(i) + 2.0)), hash2(vec2<f32>(f32(i) + 4.0, e))) * size;
     let rad = (1.0 + 2.2 * hash2(vec2<f32>(e, f32(i) * 7.0))) * ppp;
     let d = length(px - at) / rad;
-    let on = select(0.0, 1.0, h > 0.86) * (1.0 - still) * clamp(1.5 - d, 0.0, 1.0);
+    let on = select(0.0, 1.0, h > 0.95) * (1.0 - still) * clamp(1.5 - d, 0.0, 1.0);
     let white = select(0.0, 1.0, i == 0);
     col = mix(col, mix(col * 0.3, vec3<f32>(0.96, 0.94, 0.88), white), on);
   }

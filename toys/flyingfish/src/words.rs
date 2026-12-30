@@ -20,7 +20,7 @@ pub fn rules() -> info::Rules {
         "Why fly? A dolphinfish hunts it from below, a frigatebird from above, and the bird will not wet its wings.",
         "Hold to skim, let go to fly. Hold as it comes down and it flies on, faster if its tail lands on a wave's white crest.",
         "The bird folds its wings before it dives. Hold, and the fish drops to the water, where the bird will not follow.",
-        "Each float passed hangs a red pennant above. The empty ones up to the gold flag are your best to beat; a boat flying that flag waits at the spot.",
+        "Each float passed hangs a red pennant above. The empty ones up to the gold flag are your best to beat; a boat flying that flag waits at the spot, and past it the pennants hang gold.",
         "The rules are above.",
     ])
 }
@@ -39,7 +39,7 @@ pub fn museum() -> Vec<Exhibit> {
         Exhibit::look(
             "El Maná",
             "Jesús de Armas, ICAIC, Havana, 1960",
-            "Begun in Havana in 1959 by a few animators with little equipment, drawing on Cuba's posters and political cartoons.",
+            "ICAIC's animation department, founded in 1959; its first films took their look from Cuban posters and political cartoons.",
         )
         .see(
             "Read about Cuban animation",
