@@ -170,7 +170,10 @@ impl Life {
                         (s.at[0] * n + p[0]) / (n + 1.0),
                         (s.at[1] * n + p[1]) / (n + 1.0),
                     ];
-                    s.facing = s.facing.min(f);
+                    // as far as its lights face on the whole, not its least: one light near the limb no longer
+                    // fades out (and shuts) the gathering it joins (Europe's on the first view, once the Sea
+                    // Organ's and the Echowand's lights joined it)
+                    s.facing = (s.facing * n + f) / (n + 1.0);
                     s.doors.push(i);
                 }
                 None => out.push(Shown {
