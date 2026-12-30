@@ -106,11 +106,22 @@ as Terra keeps it, its pastel key darkened and its relief brought back (tools/to
 by its depth, the Black Marble's lights by night, kept faint (a camera of 1908 would hardly have caught them,
 and the birds' song must never be taken for them).
 
-The people's birds (drawn): mine is a perched songbird about sixteen points long with its kind's breast, in a
-ring; everyone else's is a small mark, about half the size, each its own size and facing, lit only as the
-ground under it is lit (a faint shape by night), a soft light blooming under it as its dawn comes, its rings
-smaller than mine. At most 40 others are drawn (the nearest the middle of the view) and 48 wild singers'
-rings, thinned evenly past that, so the band of song stays a band and the land under it still reads as land.
+The birds (drawn, `figures.rs`, `marks.rs`): every bird is a small perched silhouette on a twig, never a point
+(points beside the night's towns read as town lights). Each kind has its own build (the thrush upright, the
+wren's tail cocked, the dove's small head and long tail, the robin-chat's and the magpie's long tails, the
+kookaburra's big head and bill, the cardinal's and the sparrow's crest; proportions drawn by eye, not measured)
+and each bird its own size, lean and facing from its seed, so no two in a row are one stamp. The wild birds
+show only while they sing: dark against a soft patch of the dawn's light, the head raised and the bill open,
+two short arcs leaving the bill. At most 28 are drawn at once, thinned evenly past that. Mine is the largest,
+in its kind's colours and its ring. Everyone else's bird is pale, with a dark edge, as if it alone caught the
+light: faint while it waits for its dawn, and as the light reaches it, it sings once and blooms with light,
+fading over two seconds; then it sings only now and then, so along the band the people's birds sing one after
+another, west with the dawn. At most 40 others are drawn.
+
+With the hour hurried, the green record is exposed twelve minutes of the Earth's time after the red (drawn: a
+real time-lapse at this pace would put some twenty seconds between them), so the dawn's soft edge, three
+degrees on, stands fringed; and the eye, turned by a drag, is shot where it was at each exposure, so the
+turning land and the limb fringe as they move. The gate weave is a record pixel either way.
 
 ## The sound: an acoustic phonograph
 
@@ -137,8 +148,13 @@ described: the robin's thin varied motifs, the blackbird's low fluting and squea
 motifs said two to four times, the wren's spray of notes and hard trills, the American robin's two-note
 "cheerily" syllables, the cardinal's slurred "cheer" and quicker "birdie" pairs, the rufous-collared sparrow's
 two whistles and falling trill (drawn: no description was fetched for these, and no recording is used). Mixed,
-then through the horn: shut steeply under 220 Hz and over 4.8 kHz, two resonances (1.1 and 2.7 kHz), a soft
-limit and a limiter under -1.4 dBFS. Mine is heard as it is; every other bird a little darker, as far off.
+then through the horn: shut under 240 Hz and over 4.5 kHz (flat to 4 kHz, about -11 dB at 6 kHz and -42 at
+10, measured), the middle lifted by two resonances of its throat (950 Hz and 2.3 kHz), a soft limit and a
+limiter under -1.9 dBFS. Mine is heard as it is; someone else's a little darker and softer, with a short
+bloom of room after each phrase (three combs and an all-pass, drawn), at most three of theirs begun a second;
+the wild birds darker still, the bed of the chorus, giving way a third while people's birds sing. So more
+people is more voices heard one at a time over the bed, not more noise: the crowd's plan measures about 2.5 LU
+louder than alone. The doves coo seldom and softly (many at once hummed).
 The ear hears any wild bird singing on the side in view, louder the nearer the middle, at most five new
 phrases a second, and never leaves the horn bare while one sings in view. The cylinder turns at 120 rpm: a 0.3% wow once a turn
 and a faint thump; the wax hisses and crackles. Mono, as one horn is. Drawn: the band's edges, the

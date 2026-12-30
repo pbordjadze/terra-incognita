@@ -177,6 +177,12 @@ impl Wild {
                 s.voice.next = t + 0.25 + self.rng.uniform() as f64 * 0.5;
                 continue;
             }
+            // (a dove's coo is long and low: many at once would hum, so they coo seldom)
+            let eager = if s.song == Song::Dove {
+                eager * 0.3
+            } else {
+                eager
+            };
             if (self.rng.uniform() as f64) > eager {
                 s.voice.next = t + 1.0 + self.rng.uniform() as f64 * 2.0;
                 continue;
@@ -199,7 +205,9 @@ impl Wild {
                 self.heard_n += 1;
                 self.last_heard = t;
                 let near = ((facing - EAR).max(0.0) / (1.0 - EAR)) as f32;
-                out.sing(p, 0.14 + 0.46 * near * near, false);
+                let g = 0.1 + 0.32 * near * near;
+                let g = if song == Song::Dove { g * 0.45 } else { g };
+                out.sing(p, g, crate::sound::Who::Wild);
             }
         }
     }
@@ -223,6 +231,8 @@ pub struct Bird {
     /// the flight from (lon, lat) that began at `flew` and lasts `FLIGHT` seconds
     pub from: (f64, f64),
     pub flew: f64,
+    /// who it is: its size, lean and facing come from this, the same every phrase
+    pub id: u32,
 }
 
 pub const FLIGHT: f64 = 1.1;
@@ -237,6 +247,7 @@ impl Bird {
             voice: Voice::new(seed, t + FLIGHT),
             from,
             flew: t,
+            id: seed,
         }
     }
 
@@ -294,6 +305,21 @@ impl Bird {
             .wrapping_add(1_013_904_223);
         let p = self.sing_now(t, seed, rules);
         self.voice.next = t + self.voice.len + 0.8 + rng.uniform() as f64 * 2.0;
+        Some(p)
+    }
+
+    /// Someone else's bird at its dawn: it sings the moment the light reaches it (so along the band the
+    /// people's birds sing in turn, west with the dawn), then only now and then through its window, so each
+    /// stands out as one voice and a crowd thickens the chorus without crowding it.
+    pub fn step_other(
+        &mut self,
+        t: f64,
+        sun: [f64; 3],
+        rules: Rules,
+        rng: &mut Noise,
+    ) -> Option<Phrase> {
+        let p = self.step(t, sun, rules, rng)?;
+        self.voice.next = t + self.voice.len + 4.0 + rng.uniform() as f64 * 5.0;
         Some(p)
     }
 }

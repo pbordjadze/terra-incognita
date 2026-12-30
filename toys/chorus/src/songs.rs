@@ -120,10 +120,11 @@ pub fn region(lon: f64, lat: f64) -> &'static [Song] {
     use Song::*;
     const PALEARCTIC: &[Song] = &[Robin, Blackbird, Thrush, Wren];
     const EAST_ASIA: &[Song] = &[BushWarbler, Thrush, Wren];
-    const NEARCTIC: &[Song] = &[AmRobin, Cardinal, Dove, Wren];
-    const NEOTROPIC: &[Song] = &[Sparrow, Dove, Blackbird];
-    const AFROTROPIC: &[Song] = &[RobinChat, Dove];
-    const INDOMALAYA: &[Song] = &[MagpieRobin, Koel, Dove];
+    // (a kind named twice is twice as common there; the doves are a few among many)
+    const NEARCTIC: &[Song] = &[AmRobin, Cardinal, Wren, AmRobin, Cardinal, Dove];
+    const NEOTROPIC: &[Song] = &[Sparrow, Blackbird, Sparrow, Blackbird, Dove];
+    const AFROTROPIC: &[Song] = &[RobinChat, RobinChat, RobinChat, Dove];
+    const INDOMALAYA: &[Song] = &[MagpieRobin, Koel, MagpieRobin, Dove];
     const AUSTRALASIA: &[Song] = &[Magpie, Kookaburra];
     if lon < -30.0 {
         if lat > 16.0 {
@@ -360,17 +361,26 @@ fn robin_chat(p: &mut Phrase, r: &mut Noise, k: f32) {
 }
 
 fn dove(p: &mut Phrase, r: &mut Noise, k: f32) {
-    let f = u(r, 480.0, 560.0) * k;
-    let shape = [
-        (0.35, 1.0, 1.15),
-        (0.55, 1.15, 0.9),
-        (0.4, 0.95, 0.9),
-        (0.4, 0.95, 0.88),
-    ];
-    let mut t = 0.0;
-    for (d, a, b) in shape {
-        p.push(slur(t, d, f * a, f * b, 0.04, 0.85));
-        t += d + 0.12;
+    // each coo its own: the phrase's key, its count (three to five), the swell's place, each note's length,
+    // slur and the gaps between, so a dove heard again a few seconds on never repeats itself
+    let f = u(r, 440.0, 600.0) * k;
+    let n = 3 + (r.uniform() * 3.0) as usize;
+    let swell = 1 + (r.uniform() * 2.0) as usize;
+    let mut t = u(r, 0.0, 0.25);
+    for i in 0..n.min(5) {
+        let d = if i == swell {
+            u(r, 0.45, 0.65)
+        } else {
+            u(r, 0.28, 0.46)
+        };
+        let a = if i == swell {
+            u(r, 1.08, 1.2)
+        } else {
+            u(r, 0.92, 1.04)
+        };
+        let b = a * u(r, 0.8, 1.0);
+        p.push(slur(t, d, f * a, f * b, u(r, 0.02, 0.07), u(r, 0.7, 0.9)));
+        t += d + u(r, 0.08, 0.22);
     }
 }
 

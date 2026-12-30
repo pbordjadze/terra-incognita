@@ -1,8 +1,9 @@
-//! What is painted over each exposure of the Earth, in record pixels: the wild birds' song as a glint of light
-//! where each sings (a faint warm haze for each, so where many sing the band of song glows), and the people's
-//! birds as small perched figures, mine ringed. All drawn as they are at the instant of the exposure.
+//! What is painted over each exposure of the Earth, in record pixels: the wild birds as small dark birds in the
+//! first light while they sing, the others' birds pale and blooming with light as they sing, and mine in its
+//! colours and its ring. All drawn as they are at the instant of the exposure.
 
 use crate::birds::{Bird, Voice, Wild};
+use crate::figures;
 use crate::sky::{self, View};
 use crate::songs::Song;
 use toy_kit::paint::{pm, Painter};
@@ -23,15 +24,16 @@ pub struct Figure {
     /// how far its place is into its dawn chorus (0..1), and how lit the ground there is (0 night .. 1 day)
     pub awake: f32,
     pub lit: f32,
+    pub song: Song,
 }
 
 /// The most wild singers drawn at once: past this the band is thinned evenly, so it stays a band of song over
 /// land that still reads as land, never glitter over all of it.
-pub const WILD_DRAWN: usize = 48;
+pub const WILD_DRAWN: usize = 16;
 
 /// A song shown as the process would catch it: rings of sound running out from the singer, fast enough that
 /// between the red exposure and the green one a ring has grown by a few pixels, so each stands doubled, red
-/// outside and blue-green in, or the other way (Kinemacolor's fringe, where it belongs: on what moves).
+/// outside and blue-green in, or the other way (Kinemacolor's fringe, where it belongs: on what moves). Mine only.
 fn ripples(p: &mut Painter, c: [f32; 2], age: f64, seed: u32, size: f32, a: f32, px: f32) {
     // a ring every third of a second, each out to its size in half a second
     if age < 0.0 {
@@ -40,7 +42,7 @@ fn ripples(p: &mut Painter, c: [f32; 2], age: f64, seed: u32, size: f32, a: f32,
     let off = (seed & 0xFF) as f64 / 255.0 * 0.33;
     for k in 0..2 {
         let u = (((age + off) / 0.33).fract() + k as f64) * 0.66;
-        if u >= 1.0 || u < 0.0 {
+        if !(0.0..1.0).contains(&u) {
             continue;
         }
         let u = u as f32;
@@ -50,96 +52,145 @@ fn ripples(p: &mut Painter, c: [f32; 2], age: f64, seed: u32, size: f32, a: f32,
     }
 }
 
-/// The wild birds singing on the side facing the eye: a faint warm haze where each sings (where many do, the
-/// band of song glows) and its song's rings; at most [`WILD_DRAWN`].
-pub fn wild(p: &mut Painter, w: &Wild, view: &View, t: f64, px: f32) {
-    let singing = w
-        .sites
-        .iter()
-        .filter(|s| s.voice.singing(t) && sky::dot(s.p, view.f) > 0.05)
-        .count();
+/// How a wild singer shows now (0..1): in as it starts, out a little after it stops.
+fn presence(v: &Voice, t: f64) -> f32 {
+    let into = t - v.t0;
+    let left = v.t0 + v.len - t;
+    if into.is_nan() || into < 0.0 || left < -0.5 {
+        return 0.0;
+    }
+    ((into / 0.15).min(1.0 + left / 0.5)).clamp(0.0, 1.0) as f32
+}
+
+/// The wild birds singing on the side facing the eye: each a small dark bird against the first light where it
+/// sits (a soft warm patch of the dawn behind it), its song leaving its bill; at most [`WILD_DRAWN`], thinned
+/// evenly past that.
+pub fn wild(p: &mut Painter, w: &Wild, view: &View, sun: [f64; 3], t: f64, px: f32) {
+    let shown =
+        |s: &&crate::birds::Site| presence(&s.voice, t) > 0.0 && sky::dot(s.p, view.f) > 0.08;
+    let singing = w.sites.iter().filter(shown).count();
     let keep = (WILD_DRAWN as f32 / singing.max(1) as f32).min(1.0);
-    for s in &w.sites {
-        if !s.voice.singing(t) {
-            continue;
-        }
-        let (q, facing) = view.project(s.p);
-        if facing <= 0.05 {
-            continue;
-        }
+    for s in w.sites.iter().filter(shown) {
         let h = (s.voice.seed.wrapping_mul(0x9E37_79B9) >> 8) as f32 / (1u32 << 24) as f32;
-        let edge = (facing as f32 / 0.3).min(1.0);
+        let (q, facing) = view.project(s.p);
         let c = [q[0] as f32 * px, q[1] as f32 * px];
-        p.glow(c, c, 9.0 * px, 7.0 * px, [1.0, 0.72, 0.42, 0.007 * edge]);
+        let edge = ((facing as f32 - 0.08) / 0.25).clamp(0.0, 1.0);
+        let on = presence(&s.voice, t) * edge;
+        // where many sing, the band of song is a little warmer
+        p.glow(c, c, 8.0 * px, 7.0 * px, [1.0, 0.72, 0.42, 0.006 * on]);
         if h > keep {
             continue;
         }
+        let (size, lean, dir) = figures::individual(s.voice.seed ^ s.pitch.to_bits());
+        let b = figures::of_kind(s.song);
         let g = s.voice.glint(t);
-        // (foreshortened toward the limb, as a ring on the ground would be)
-        ripples(
-            p,
+        let pose = figures::Pose {
             c,
-            t - s.voice.t0,
-            s.voice.seed,
-            5.0 + 4.0 * facing as f32,
-            0.4 * edge,
-            px,
-        );
-        p.glow(c, c, 0.6 * px, 0.8 * px, [1.0, 0.95, 0.82, 0.5 * g * edge]);
+            s: px * 0.58 * size * (0.55 + 0.45 * facing as f32),
+            dir,
+            lean,
+            head_up: if s.voice.singing(t) {
+                0.5 + 0.5 * g
+            } else {
+                figures::rest_head(s.voice.seed)
+            },
+            gape: g,
+        };
+        // before the sun is up, the dawn's light behind it, so it stands dark in the light
+        let dim = (1.0 - (sky::altitude(s.p, sun) as f32 + 2.0) / 6.0).clamp(0.0, 1.0);
+        p.disc(c, 3.5 * px, 4.0 * px, [1.0, 0.8, 0.56, 0.12 * on * dim]);
+        figures::silhouette(p, &b, &pose, [0.025, 0.02, 0.018, 0.92 * on], None);
+        if s.voice.singing(t) {
+            let (tip, d) = figures::bill_tip(&b, &pose);
+            figures::song_arcs(
+                p,
+                tip,
+                d,
+                t - s.voice.t0,
+                7.0 * px,
+                0.28 * px,
+                [1.0, 0.9, 0.72, 0.35 * on],
+            );
+        }
     }
 }
 
-/// Someone else's bird: a small perched mark, each its own size and facing, lit as the ground under it is lit
-/// (in the night only a faint shape); as its dawn comes a soft light blooms under it, and while it sings its
-/// rings run out, smaller than mine. Mine alone has its colours and the ring.
+/// How a person's bird blooms as it sings: up in a quarter second as a phrase starts, dying away over
+/// a couple of seconds.
+pub fn bloom(age: f64) -> f32 {
+    if age.is_nan() || !(0.0..=8.0).contains(&age) {
+        return 0.0;
+    }
+    if age < 0.25 {
+        (age / 0.25) as f32
+    } else {
+        (-(age - 0.25) / 1.8).exp() as f32
+    }
+}
+
+/// Someone else's bird: a dark bird lit from behind, a warm rim of light round its whole shape (so it reads as
+/// a bird, never a patch of light), dim while it waits for its dawn or sits in the day; as its dawn comes (or
+/// its person asks it) it sings and the rim brightens and fades again. Its own build by its kind, its own size,
+/// lean, facing and set of its head. Mine alone has colours and a ring.
 pub fn other(p: &mut Painter, f: &Figure, view: &View, px: f32) {
     let (q, facing) = view.project(f.at);
     if facing <= 0.0 || f.alpha <= 0.0 {
         return;
     }
-    let size = 0.85 + 0.3 * ((f.seed >> 3) & 0x1F) as f32 / 31.0;
-    let dir = if f.seed & 1 == 0 { 1.0 } else { -1.0 };
-    let s = px * 0.55 * size * (0.6 + 0.4 * facing.min(1.0) as f32);
+    let seed = f.seed.wrapping_mul(0x2545_F491) ^ 0x5bd1;
+    let (size, lean, dir) = figures::individual(seed);
+    let b = figures::of_kind(f.song);
+    let s = px * 0.76 * size * (0.55 + 0.45 * facing.min(1.0) as f32);
     let lift = f.lift as f32 * 22.0 * s;
     let c = [q[0] as f32 * px, q[1] as f32 * px - lift];
-    let light = f.lit.max(f.awake);
-    let a = f.alpha * (0.25 + 0.75 * light);
-    let o = |dx: f32, dy: f32| [c[0] + dir * dx * s, c[1] + dy * s];
-    if f.awake > 0.0 {
-        let k = 0.06 * f.awake * f.alpha;
-        p.glow(c, c, 9.0 * s, 9.0 * s, [1.0, 0.8, 0.55, k]);
+    let bl = bloom(f.age) * f.alpha;
+    let edge = (facing as f32 / 0.2).min(1.0);
+    let rest = 0.3 + 0.2 * f.lit.max(f.awake);
+    let a = f.alpha * edge;
+    if bl > 0.0 {
+        // the light it stands in: soft and small, under the rim, never over the bird
+        p.glow(c, c, 3.0 * s, 9.0 * s, [1.0, 0.74, 0.46, 0.05 * bl * edge]);
     }
-    if f.singing > 0.0 {
-        ripples(p, c, f.age, f.seed, 8.0, 0.45 * f.alpha, px);
-    }
-    let ink = [0.03, 0.025, 0.02, 0.9 * a];
-    let v = 0.3 + 0.7 * light;
-    let body = [0.66 * v, 0.58 * v, 0.47 * v, a];
-    let h = 1.6 * f.singing;
-    // tail, body, head, beak: a perched bird's outline, then its fill
-    p.line(o(-4.0, 0.8), o(-10.0, 3.8), 1.6 * s, 0.5 * s, ink);
-    p.line(o(-4.0, 0.8), o(2.6, -0.8), 4.2 * s, 0.6 * s, ink);
-    p.disc(o(5.2, -4.0 - h), 3.2 * s, 0.6 * s, ink);
-    p.line(o(-4.0, 0.8), o(-9.4, 3.4), 0.8 * s, 0.4 * s, body);
-    p.line(o(-4.0, 0.8), o(2.6, -0.8), 3.0 * s, 0.5 * s, body);
-    p.disc(o(5.2, -4.0 - h), 2.1 * s, 0.5 * s, body);
-    p.line(
-        o(7.6, -4.4 - h),
-        o(10.4, -4.6 - h * 1.3),
-        0.7 * s,
-        0.4 * s,
-        ink,
+    let pose = figures::Pose {
+        c,
+        s,
+        dir,
+        lean,
+        head_up: f.singing.max(figures::rest_head(seed)),
+        gape: f.singing,
+    };
+    let rim = rest + (1.0 - rest) * bl;
+    figures::silhouette(
+        p,
+        &b,
+        &pose,
+        [0.11, 0.075, 0.05, 0.92 * a],
+        Some(([0.86 * rim, 0.62 * rim, 0.36 * rim, a], 0.38)),
     );
+    if f.singing > 0.0 {
+        let (tip, d) = figures::bill_tip(&b, &pose);
+        figures::song_arcs(
+            p,
+            tip,
+            d,
+            f.age,
+            8.0 * px,
+            0.45 * px,
+            [1.0, 0.86, 0.64, 0.55 * a],
+        );
+    }
 }
 
 /// Where a finger is down or just was: a ring at once under it, so a touch shows before anything has flown.
 pub fn touch(p: &mut Painter, at: [f64; 2], age: f64, held: bool, px: f32) {
     let c = [at[0] as f32 * px, at[1] as f32 * px];
-    let u = (age / 0.45).clamp(0.0, 1.0) as f32;
+    // (out to its size in half a second, still seen as it widens for most of a second)
+    let u = (age / 0.5).clamp(0.0, 1.0) as f32;
+    let fade = (1.0 - age as f32 / 0.9).clamp(0.0, 1.0);
     let (r, a) = if held {
         (10.0 + 6.0 * u, 0.75)
     } else {
-        (10.0 + 20.0 * u, 0.75 * (1.0 - u))
+        (10.0 + 20.0 * u, 0.75 * fade.sqrt())
     };
     if a > 0.0 {
         p.ring(c, r * px, 1.0 * px, 0.7 * px, [1.0, 0.92, 0.76, a]);
@@ -238,10 +289,11 @@ pub fn of(b: &Bird, t: f64, alpha: f32, mine: bool) -> Figure {
         mine,
         breast: breast(b.song),
         t,
-        seed: b.voice.seed & 0xFF,
+        seed: b.id,
         age: t - b.voice.t0,
         awake: 0.0,
         lit: 1.0,
+        song: b.song,
     }
 }
 

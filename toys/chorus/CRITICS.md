@@ -48,3 +48,13 @@ twilight zone shows only by the sparks; at the phone's size are the others' bird
   trilled, swelling notes per kind; the horn shut steeply over 4.8 kHz; the ear hears any bird in view.
 
 Left for a fresh critic: at the phone's size, do the others' marks read as birds or as specks?
+
+## Round 4 (the world toys' round 3, Dec 30, 2026; fixed by the maker)
+
+The verdict and the answer are in `critics/LOG.md` (The Chorus on Kinemacolor). In short: the others' birds
+pale and blooming at their dawn, heard softer with a room of their own; every bird a silhouette by its kind;
+the horn shut over 4.5 kHz with its middle lifted; the dawn's edge fringed while the hour is hurried; the
+doves' drone thinned.
+
+After round 3 (the loop closed): the others' birds rim-lit, not burnt out; poses and sizes wider, fewer dark birds; the
+dawn edge fringed at full size; each coo its own; the crowd strung along the whole dawn line.
