@@ -89,6 +89,8 @@ lencois = { path = "../lencois" }
 iguacu = { path = "../iguacu" }
 sthelena = { path = "../sthelena" }
 madagascar = { path = "../madagascar" }
+argan = { path = "../argan" }
+erebus = { path = "../erebus" }
 
 [[bin]]
 name = "terra-check"

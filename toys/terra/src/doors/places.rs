@@ -26,6 +26,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(lakes_and_ice());
     all.extend(herds_and_falls());
     all.extend(rain_and_sea());
+    all.extend(trees_and_ice());
     all
 }
 
@@ -854,6 +855,32 @@ fn rain_and_sea() -> Vec<Door> {
             tint: [0.96, 0.90, 0.76],
             degree: 8,
             open: rooms::open::<madagascar::Madagascar>,
+        },
+    ]
+}
+
+/// A tree full of goats, and a volcano's towers of ice.
+fn trees_and_ice() -> Vec<Door> {
+    vec![
+        Door {
+            id: "argan",
+            name: "Argan",
+            place: "Essaouira, Morocco",
+            line: "Goats high in the argan trees.",
+            at: [argan::PLACE.0, argan::PLACE.1],
+            tint: [0.92, 0.62, 0.30],
+            degree: 3,
+            open: rooms::open::<argan::Argan>,
+        },
+        Door {
+            id: "erebus",
+            name: "Erebus",
+            place: "Ross Island, Antarctica",
+            line: "Steam builds towers of ice.",
+            at: [erebus::PLACE.0, erebus::PLACE.1],
+            tint: [0.56, 0.78, 0.94],
+            degree: 7,
+            open: rooms::open::<erebus::Erebus>,
         },
     ]
 }

@@ -11,4 +11,4 @@ toys/meander/src/toy.rs 889
 toys/murmuration/src/lib.rs 896  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/taste/src/lib.rs 810
 toys/whales/src/lib.rs 1088
-toys/terra/src/doors/places.rs 859  # one Door per toy on the globe, and six checks and register.py read this one file; a split by region waits until they read the doors/ folder
+toys/terra/src/doors/places.rs 886  # one Door per toy on the globe, and six checks and register.py read this one file; a split by region waits until they read the doors/ folder
