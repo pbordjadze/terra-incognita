@@ -732,16 +732,17 @@ impl Duel {
         let t = self.phase_t;
         for i in 0..2 {
             if Some(i) == loser {
-                // it turns tail and trots, then gallops off across the glen to its player's right,
-                // slanting back toward its own side, seen side on as it goes
-                let h = if i == 0 {
-                    std::f64::consts::FRAC_PI_2 + 0.3
+                // it turns tail and trots off to its player's right, then wheels and gallops the whole
+                // width of the glen to their left, side on along its own end, so it is seen going
+                let d = dir(i);
+                let lane = (-d * ROAR_AT * 0.9).clamp(-5.0, 5.0);
+                let (to, sp) = if t < 0.9 {
+                    ([d * 1.5, lane], (1.0 + t * 2.0).min(2.0))
                 } else {
-                    -std::f64::consts::FRAC_PI_2 + 0.3
+                    ([-d * 7.0, lane - d * 0.3], (2.4 + (t - 0.9) * 2.0).min(2.9))
                 };
                 let at = self.stags[i].at;
-                let sp = (0.8 + t * 2.4).min(4.2);
-                let to = [at[0] + h.sin() * 4.0, at[1] + h.cos() * 4.0];
+                let h = (to[0] - at[0]).atan2(to[1] - at[1]);
                 self.go(i, to, h, sp, dt);
             } else {
                 let at = self.stags[i].at;
