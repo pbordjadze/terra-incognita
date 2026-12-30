@@ -38,12 +38,10 @@ pub struct Ears {
     pub cut_chord: Ear,
 }
 
-/// What the toy keeps for the sound: its ears, and the points the fingers pushed sand since the last
-/// step and where the last was (-1..1).
+/// What the toy keeps for the sound: its ears, and where the finger last pushed sand (-1..1).
 #[derive(Default)]
 pub struct Heard {
     pub ears: Arc<Ears>,
-    pub moved: f64,
     pub pan: f32,
 }
 
@@ -259,7 +257,7 @@ impl Synth for Sound {
             let mut grains = 0.0;
             if self.grain > 0.0 {
                 self.grain -= 1.0;
-                grains = self.grain_ring.tick(imp, 4200.0, 0.5, sr).band * 0.5;
+                grains = self.grain_ring.tick(imp, 4200.0, 0.5, sr).band * 0.9;
                 if self.grain <= 0.0 {
                     self.grain_ring = Svf::default();
                 }
@@ -267,7 +265,7 @@ impl Synth for Sound {
             // the sliding sand's hiss under the ticks
             if moving > 1e-3 {
                 self.hiss_live = true;
-                grains += self.hiss.tick(self.noise.white(), 2600.0, 1.2, sr).band * moving * 0.05;
+                grains += self.hiss.tick(self.noise.white(), 2600.0, 1.2, sr).band * moving * 0.14;
             } else if self.hiss_live {
                 self.hiss = Svf::default();
                 self.hiss_live = false;
