@@ -495,20 +495,20 @@ impl Synth for Voice {
 /// Where the mix is rounded off (Hz).
 const TOP: f32 = 9000.0;
 
-/// The mix's level into the limiter (to about -16 LUFS over a game).
-const LEVEL: f32 = 3.5;
+/// The mix's level into the limiter (about -18 LUFS over a game, its filmed true peak about -2.4 dBFS).
+const LEVEL: f32 = 3.0;
 
-/// Straight below 0.45, then bent smoothly toward 0.66 (about 3.6 dB under full, so a film's encoding,
+/// Straight below 0.42, then bent smoothly toward 0.62 (about 4 dB under full, so a film's encoding,
 /// whose peaks land between the samples, stays under -1.5 dBFS), never past it.
 fn soft(x: f32) -> f32 {
     let a = x.abs();
-    if a <= 0.45 {
+    if a <= 0.42 {
         return x;
     }
-    let over = (a - 0.45) / 0.4;
+    let over = (a - 0.42) / 0.4;
     // a rational tanh: odd, smooth, under 1
     let t = over * (27.0 + over * over) / (27.0 + 9.0 * over * over);
-    (0.45 + 0.21 * t.min(1.0)).copysign(x)
+    (0.42 + 0.20 * t.min(1.0)).copysign(x)
 }
 
 #[cfg(test)]
