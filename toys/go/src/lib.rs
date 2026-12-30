@@ -23,6 +23,11 @@ mod toy_museum;
 
 pub use toy::Go;
 
+/// The museum card (`Toy::museum`), for the wings' globes in Terra.
+pub fn museum() -> Vec<toy_kit::info::Exhibit> {
+    toy_museum::exhibits()
+}
+
 /// Jakkō-ji, on Niōmon-dōri in Sakyō-ku, Kyoto (lon, lat; OpenStreetMap's).
 pub const PLACE: (f64, f64) = (135.7774, 35.0112);
 

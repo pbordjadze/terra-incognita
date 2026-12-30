@@ -306,14 +306,15 @@ impl Toy for Fakarava {
     }
 }
 
-fn museum() -> Vec<info::Exhibit> {
+/// The museum card (`Toy::museum`), and where each label comes from for its wing's globe in Terra.
+pub fn museum() -> Vec<info::Exhibit> {
     use info::Exhibit;
     vec![
         Exhibit::look(
             "Le Retour à la raison",
             "Man Ray, Paris, 1923",
             "No camera: salt, pepper, pins and tacks thrown on raw film, lit for a second or two, developed.",
-        )
+        ).at(2.35, 48.86)
         .see(
             "Read about it",
             "https://en.wikipedia.org/wiki/Le_Retour_%C3%A0_la_raison",
@@ -322,19 +323,19 @@ fn museum() -> Vec<info::Exhibit> {
             "The intonarumori",
             "Luigi Russolo and Ugo Piatti, Paris concerts, 1921",
             "Boxes with a cranked wheel rubbing a string, a lever for its pitch, a horn: the boom, the howl, the crackle.",
-        )
+        ).at(2.35, 48.86)
         .see("Read about them", "https://en.wikipedia.org/wiki/Intonarumori"),
         Exhibit::real(
             "The sound of the camouflage grouper",
             "Jublier et al., Aquatic Conservation, 2020",
             "Hydrophones in the pass heard booms peak just before dawn at the full moon, then the groupers rose and spawned.",
-        )
+        ).here()
         .see("Read the paper", "https://doi.org/10.1002/aqc.3242"),
         Exhibit::real(
             "An inverted pyramid of reef sharks",
             "Mourier et al., Current Biology, 2016",
             "Up to 900 sharks in one pass, more than its own fish could feed, kept by the spawning groupers.",
-        )
+        ).here()
         .see(
             "Read about it",
             "https://www.sciencedaily.com/releases/2016/07/160728143244.htm",
