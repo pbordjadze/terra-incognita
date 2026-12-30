@@ -420,13 +420,19 @@ fn over(dst: vec3<f32>, src: vec4<f32>) -> vec3<f32> { return mix(dst, src.rgb, 
   // pieces, the lifted ones last (their order is set on the CPU: lowest first)
   for (var k = 0u; k < PIECES; k = k + 1u) { c = over(c, piece_shade(k, q)); }
   for (var d = 0u; d < 4u; d = d + 1u) { c = over(c, die(d, q)); }
-  // a lamp over the end of the player to throw: their end warm and bright, the other's in the dusk
-  var lamp_k = 0.0;
+  // a lamp over the end of the player to throw: their end warm and bright, a pool of its light on their
+  // seal and dice; the other's end in the dusk
+  var light_k = 0.0;
+  var warm = 0.0;
   for (var p = 0u; p < 2u; p = p + 1u) {
-    let f = own(p, q).y / deep();
-    lamp_k = lamp_k + lamp(p) * (1.0 - smoothstep(0.05, 0.55, f));
+    let o = own(p, q);
+    let end = 1.0 - smoothstep(0.04, 0.5, o.y / deep());
+    let pool = exp(-dot(o - vec2<f32>(across() * 0.5, deep() * 0.1), o - vec2<f32>(across() * 0.5, deep() * 0.1))
+      / sq(across() * 0.55));
+    let on = lamp(p);
+    light_k = light_k + end * (on * 0.30 - (1.0 - on) * 0.22) + on * pool * 0.22;
+    warm = warm + on * (0.6 * end + pool);
   }
-  let dusk = 1.0 - smoothstep(0.0, 0.45, abs(q.y / deep() - 0.5));
-  c = c * (0.78 + 0.06 * dusk + 0.34 * lamp_k) * mix(vec3<f32>(1.0), vec3<f32>(1.06, 1.0, 0.88), lamp_k);
+  c = c * (0.86 + light_k) * mix(vec3<f32>(1.0), vec3<f32>(1.07, 1.0, 0.86), clamp(warm, 0.0, 1.0));
   return vec4<f32>(c, 1.0);
 }

@@ -17,6 +17,7 @@ pub mod game;
 pub mod inlay;
 pub mod layout;
 pub mod pieces;
+mod saving;
 pub mod seal;
 pub mod sound;
 pub mod table;
@@ -24,8 +25,7 @@ pub mod touch;
 mod words;
 
 use canvas::{Canvas, ROWS};
-use engine::Strength;
-use game::{Game, Rules};
+use game::Rules;
 use layout::Layout;
 use table::{Cue, Phase, Table};
 use toy_kit::rounds::{Match, Outcome, Play, Stage};
@@ -53,7 +53,7 @@ pub struct Ur {
     demo_over: Option<f64>,
 }
 
-fn match_rules() -> toy_kit::rounds::Rules {
+pub(crate) fn match_rules() -> toy_kit::rounds::Rules {
     toy_kit::rounds::Rules {
         players: 2,
         play: Play::Turns,
@@ -344,48 +344,15 @@ impl Toy for Ur {
     }
 
     fn save(&self) -> Option<String> {
-        let s = Saved {
-            record: self.table.game.to_lines(),
-            human: self.table.human,
-            strength: [
-                self.table.strength[0].index(),
-                self.table.strength[1].index(),
-            ],
-            round: self.round.save(),
-        };
-        serde_json::to_string(&s).ok()
+        saving::save(&self.table, &self.round)
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let Ok(s) = serde_json::from_str::<Saved>(saved) else {
-            return;
-        };
-        let Some(game) = Game::from_lines(&s.record) else {
-            return;
-        };
-        let Some(round) = Match::restored(&s.round) else {
+        let Some(round) = saving::restore(&mut self.table, &self.layout, self.t, saved) else {
             return;
         };
         self.round = round;
-        self.table.game = game;
-        self.table.pieces = pieces::Pieces::from_pos(&self.table.game.pos, &self.layout);
-        self.table.human = s.human;
-        self.table.strength = s.strength.map(Strength::from_index);
-        self.table.travel = None;
-        self.table.phase = if self.table.game.over() {
-            Phase::Over { since: self.t }
-        } else {
-            Phase::Throw { since: self.t }
-        };
         self.told = self.table.turn();
-        self.table.relay(&self.layout);
-        // the strips as the record left them, each end's player sitting or gone
-        let pitch = self.layout.pitch();
-        for p in 0..2 {
-            let sl = &mut self.table.seals;
-            sl.roll[p] = self.table.game.pos.home[p] as f64 * pitch;
-            sl.tag[p] = if self.table.human[p] { 0.0 } else { 1.0 };
-        }
         self.hands.clear(&mut self.table);
     }
 
@@ -448,7 +415,7 @@ impl Toy for Ur {
             2 => r.exact = on,
             _ => return,
         }
-        self.table.game.set_rules(r);
+        self.table.set_rules(r);
     }
 }
 
@@ -466,14 +433,6 @@ impl Ur {
             _ => {}
         }
     }
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Saved {
-    record: String,
-    human: [bool; 2],
-    strength: [usize; 2],
-    round: String,
 }
 
 toy_kit::ios_shell!(Ur);

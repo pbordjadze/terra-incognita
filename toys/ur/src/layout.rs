@@ -28,7 +28,7 @@ pub struct Layout {
 /// The board's frame, in squares.
 pub const FRAME: f64 = 1.0 / 6.0;
 /// The clay strip's height and the gaps, in squares.
-const STRIP: f64 = 0.72;
+const STRIP: f64 = 0.88;
 const GAP: f64 = 0.1;
 /// The ground for the dice: at least this many points (a few dice's edges), or this many squares.
 const DICE: f64 = 0.85;
@@ -175,7 +175,7 @@ impl Layout {
     /// The ground the dice may roll on for player `p`, on the table: `[u0, v0, u1, v1]`.
     pub fn dice_ground(&self, p: usize) -> [f64; 4] {
         let b = self.band();
-        let (lo, hi) = (b[3] + self.s * GAP, self.board_near() - self.s * GAP);
+        let (lo, hi) = (b[3] + self.s * GAP, self.board_near() - self.s * 0.15);
         let (lo, hi) = (lo.min(hi - 10.0), hi);
         let (u0, u1) = (self.s * 0.3, self.across - self.s * 0.3);
         if p == 0 {

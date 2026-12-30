@@ -97,7 +97,7 @@ pub struct Table {
 const THROW_WAIT: f64 = 0.15;
 const MOVE_WAIT: f64 = 0.2;
 const SLIDE: f64 = 7.5;
-const CARRY: f64 = 0.3;
+const CARRY: f64 = 0.45;
 const PASS_WAIT: f64 = 0.75;
 const TOSS: f64 = 0.28;
 
@@ -195,6 +195,28 @@ impl Table {
         self.dice.keep_in();
         self.dice.throw(v);
         self.phase = Phase::Rolling;
+    }
+
+    /// The toy's thinking dropped (the position it was about changed under it).
+    pub fn forget_thinking(&mut self) {
+        self.think = None;
+    }
+
+    /// The rules switched mid-game: the toy's thinking starts again under them, and a throw waiting for a
+    /// move or a pass is read again (a move it allowed may be gone, or a pass may now have one).
+    pub fn set_rules(&mut self, rules: Rules) {
+        self.game.set_rules(rules);
+        self.think = None;
+        let rules = self.game.rules;
+        match self.phase {
+            Phase::Read { since, throw } if self.game.pos.moves(&rules, throw).is_empty() => {
+                self.phase = Phase::Passing { since, throw };
+            }
+            Phase::Passing { since, throw } if !self.game.pos.moves(&rules, throw).is_empty() => {
+                self.phase = Phase::Read { since, throw };
+            }
+            _ => {}
+        }
     }
 
     /// Whether `side` may act now (its turn, the game on).
@@ -461,11 +483,15 @@ impl Table {
     ) {
         let k = ((t - since) / CARRY).clamp(0.0, 1.0);
         let e = k * k * (3.0 - 2.0 * k);
+        // handed round the board's side, never over its squares: a curve out past the board's edge
+        let out = l.across * 1.3;
         for i in 0..4 {
             let d = &mut self.dice.d[i];
-            d.at[0] = from[i][0] + (to[i][0] - from[i][0]) * e;
-            d.at[1] = from[i][1] + (to[i][1] - from[i][1]) * e;
-            // carried up over the board in a hand, and set down
+            let mid = [out, (from[i][1] + to[i][1]) * 0.5];
+            let (a, b) = ((1.0 - e) * (1.0 - e), 2.0 * e * (1.0 - e));
+            d.at[0] = a * from[i][0] + b * mid[0] + e * e * to[i][0];
+            d.at[1] = a * from[i][1] + b * mid[1] + e * e * to[i][1];
+            // carried up in a hand, and set down
             d.settle_on_floor();
             d.at[2] += (k * std::f64::consts::PI).sin() * l.s * 0.9;
             d.resting = true;

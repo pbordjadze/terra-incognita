@@ -5,10 +5,10 @@ use toy_kit::info::Exhibit;
 pub const DEMO: &str = "Flick your four dice at the board, then slide a piece on.";
 
 pub const RULES: &[&str] = &[
-    "From the royal graves of Ur, about 2600 BC: race your seven pieces round and off.",
-    "Flick the four dice: the white tips up are your throw. A rosette throws again.",
-    "Landing on the other's piece in the middle lane sends it back, except on the rosette. Leave by an exact throw.",
-    "Each piece home rolls your seal one figure on; seven wins. The clay man plays an empty end: tap him to play harder, touch the end to sit. The rules are above.",
+    "From the royal graves of Ur, about 2600 BC: race seven pieces round and off.",
+    "Flick the dice; count white tips up. None: the turn passes. A rosette throws again.",
+    "In the middle lane, landing on the other's piece sends it back, unless it is on the rosette. Bear off exactly.",
+    "Each piece off rolls your seal one figure on; seven wins. The clay man plays an empty end: tap him to play harder, touch the end to sit. The rules are above.",
 ];
 
 pub const SWITCHES: [&str; 3] = [
