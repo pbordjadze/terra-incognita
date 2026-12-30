@@ -21,7 +21,7 @@ pub struct Shot<'a> {
 }
 
 impl Shot<'_> {
-    fn px(&self, p: [f64; 2]) -> [f32; 2] {
+    pub(crate) fn px(&self, p: [f64; 2]) -> [f32; 2] {
         [p[0] as f32 * self.ppp, p[1] as f32 * self.ppp]
     }
 
@@ -36,7 +36,6 @@ impl Shot<'_> {
         self.bowls(stand);
         self.size_tiles(stand);
         self.lids(stand);
-        self.komi(stand);
         self.passes(stand);
         self.stones(stand);
         self.ko(stand);
@@ -48,6 +47,23 @@ impl Shot<'_> {
         self.held(stand);
         self.arms(stand);
         self.seal(stand);
+    }
+
+    /// Where a stone at board point `p` is drawn: on its point, or at the count on its way home to its
+    /// colour's bowl.
+    fn homeward(&self, p: u16, white: bool) -> [f64; 2] {
+        let t = self.table;
+        let from = t.screen(p);
+        let k = t.swept(p);
+        if k <= 0.0 {
+            return from;
+        }
+        let to = t.at.seats[usize::from(white)].bowl;
+        let e = k * k * (3.0 - 2.0 * k);
+        [
+            from[0] + (to[0] - from[0]) * e,
+            from[1] + (to[1] - from[1]) * e,
+        ]
     }
 
     /// What stays put: the mat, the board and its lines, the bowls and their stones, the empty lids, the
@@ -222,7 +238,7 @@ impl Shot<'_> {
         }
     }
 
-    fn stone(&self, s: &mut Stand, p: [f32; 2], white: bool, seed: f32, lift: f32) {
+    pub(crate) fn stone(&self, s: &mut Stand, p: [f32; 2], white: bool, seed: f32, lift: f32) {
         let k = self.ppp;
         let r = self.table.at.stone_r as f32 * k;
         if white {
@@ -273,7 +289,13 @@ impl Shot<'_> {
                     lift = (1.0 - age / 0.12).max(0.0) * 6.0 * self.ppp;
                 }
             }
-            let at = self.px(t.screen(p));
+            let at = self.px(self.homeward(p, v == WHITE));
+            if counting && t.swept(p) >= 1.0 {
+                continue;
+            }
+            if counting {
+                lift = (std::f64::consts::PI * t.swept(p)).sin() as f32 * 14.0 * self.ppp;
+            }
             self.stone(s, at, v == WHITE, p as f32, lift);
             if is_dead {
                 // marked dead: a cross of paper laid on it
@@ -297,8 +319,13 @@ impl Shot<'_> {
             }
         }
         for &(p, white) in t.filled() {
-            let at = self.px(t.screen(p));
-            self.stone(s, at, white, p as f32 + 500.0, 0.0);
+            let k = t.swept(p);
+            if k >= 1.0 {
+                continue;
+            }
+            let at = self.px(self.homeward(p, white));
+            let lift = (std::f64::consts::PI * k).sin() as f32 * 14.0 * self.ppp;
+            self.stone(s, at, white, p as f32 + 500.0, lift);
         }
     }
 
@@ -312,94 +339,6 @@ impl Shot<'_> {
                 let p = self.px(t.in_lid(seat, k));
                 self.stone(s, p, white, 900.0 + k as f32 + seat as f32 * 300.0, 0.0);
             }
-        }
-    }
-
-    /// The tally's shape for this game: komi's while playing, the count's once counting (both sides'
-    /// rows laid alike, so their lengths compare).
-    fn tally_n(&self) -> usize {
-        let n = self.table.tally_n();
-        n[0].max(n[1]).max(crate::layout::KOMI_TALLY)
-    }
-
-    /// White's komi: six and a half points, as six counters and a half at the head of his tally.
-    fn komi(&self, s: &mut Stand) {
-        let t = self.table;
-        if !t.komi {
-            return;
-        }
-        let place = &t.at.seats[1];
-        let n = self.tally_n();
-        let k = self.ppp;
-        let r = place.tally_r(n) as f32 * k;
-        for i in 0..7 {
-            let p = self.px(place.tally(i, n));
-            let look = Look::inked(0.86, Ink::Rings, 0.3, 60.0 + i as f32);
-            if i == 6 {
-                // the half: a counter cut in two
-                let mut half = Vec::with_capacity(10);
-                for j in 0..=8 {
-                    let a = std::f32::consts::PI * j as f32 / 8.0 + place.angle as f32;
-                    half.push([p[0] + r * a.cos(), p[1] + r * a.sin()]);
-                }
-                s.piece(&half, p, 0.0, look, 1.2 * k);
-            } else {
-                s.disc(p, [r, r], 0.0, look, 1.2 * k);
-            }
-        }
-    }
-
-    /// A square of a side's paper: a point of territory at the count, or a counter of its tally.
-    fn square(&self, s: &mut Stand, at: [f32; 2], r: f32, seat: usize, seed: f32, lift: f32) {
-        let tone = if seat == 0 { SLATE } else { SHELL };
-        let sq = [
-            [at[0] - r, at[1] - r],
-            [at[0] + r, at[1] - r],
-            [at[0] + r, at[1] + r],
-            [at[0] - r, at[1] + r],
-        ];
-        if seat == 1 {
-            // a white square's pen outline, as a white stone's
-            let o = r + 0.6 * self.ppp;
-            let out = [
-                [at[0] - o, at[1] - o],
-                [at[0] + o, at[1] - o],
-                [at[0] + o, at[1] + o],
-                [at[0] - o, at[1] + o],
-            ];
-            s.piece(&out, at, 0.0, Look::plain(0.12, seed), lift + self.ppp);
-            s.flat(&sq, at, Look::plain(tone, seed), 1.0);
-        } else {
-            s.piece(&sq, at, 0.0, Look::plain(tone, seed), lift + self.ppp);
-        }
-    }
-
-    /// The tally: each side's counters taken up off the board (or out of its lid) and laid in rows of
-    /// fives by its edge, the two rows growing together; White's begins after his komi.
-    fn tally(&self, s: &mut Stand) {
-        let t = self.table;
-        let n = self.tally_n();
-        let k = self.ppp;
-        for (c, at) in t.tally() {
-            if at <= 0.0 {
-                continue;
-            }
-            let place = &t.at.seats[c.seat];
-            let from = match c.from {
-                crate::count::Source::Point(p) => t.screen(p),
-                crate::count::Source::Lid(i) => t.in_lid(c.seat, i),
-            };
-            let to = place.tally(c.slot, n);
-            let e = at * at * (3.0 - 2.0 * at);
-            let p = [
-                from[0] + (to[0] - from[0]) * e,
-                from[1] + (to[1] - from[1]) * e,
-            ];
-            let r0 = t.at.stone_r * 0.34;
-            let r1 = place.tally_r(n) * 0.8;
-            let r = (r0 + (r1 - r0) * e) as f32 * k;
-            let lift = (std::f64::consts::PI * at).sin() as f32 * 10.0 * k;
-            self.square(s, self.px(p), r, c.seat, 300.0 + c.slot as f32, lift);
         }
     }
 
@@ -456,21 +395,6 @@ impl Shot<'_> {
                 [c[0] - r2, c[1] + r2],
             ];
             s.flat(&sq, c, Look::plain(BOARD, 78.0), 1.0);
-        }
-    }
-
-    /// At the count, once the prisoners are filled in: what is left of each territory, a square of its
-    /// owner's paper on each point, until the tally takes it up.
-    fn count_marks(&self, s: &mut Stand) {
-        let t = self.table;
-        let r = t.at.stone_r as f32 * self.ppp * 0.34;
-        for (c, at) in t.tally() {
-            if let crate::count::Source::Point(p) = c.from {
-                if at <= 0.0 && t.tally_begun() {
-                    let q = self.px(t.screen(p));
-                    self.square(s, q, r, c.seat, p as f32, 0.0);
-                }
-            }
         }
     }
 
@@ -684,40 +608,6 @@ impl Shot<'_> {
         }
     }
 
-    /// At the end, the winner's seal stamped by their edge (a jigo stamps both).
-    fn seal(&self, s: &mut Stand) {
-        let t = self.table;
-        let Some(c) = t.result() else { return };
-        let k = self.ppp;
-        for seat in 0..2 {
-            let won = match c.winner() {
-                Some(w) => w.index() == seat,
-                None => true,
-            };
-            if !won {
-                continue;
-            }
-            let place = &t.at.seats[seat];
-            let mid = lerp(self.px(place.lid), self.px(place.bowl), 0.5);
-            let r = place.r as f32 * k * 0.34;
-            let (sa, ca) = (place.angle as f32).sin_cos();
-            let rot = |x: f32, y: f32| [mid[0] + x * ca - y * sa, mid[1] + x * sa + y * ca];
-            let sq = [rot(-r, -r), rot(r, -r), rot(r, r), rot(-r, r)];
-            s.piece(
-                &sq,
-                mid,
-                place.angle as f32,
-                Look::inked(0.14, Ink::Hatch, 0.25, 95.0),
-                2.0 * k,
-            );
-            let r2 = r * 0.7;
-            let inner = [rot(-r2, -r2), rot(r2, -r2), rot(r2, r2), rot(-r2, r2)];
-            s.flat(&inner, mid, Look::inked(0.8, Ink::None, 0.0, 96.0), 1.0);
-            // the seal's cut: a stone's circle in the middle
-            s.disc(mid, [r * 0.42, r * 0.42], 0.0, Look::plain(0.14, 97.0), 0.0);
-        }
-    }
-
     /// The three small boards that choose the size, the chosen one lifted.
     fn size_tiles(&self, s: &mut Stand) {
         let at: &Layout = &self.table.at;
@@ -777,7 +667,7 @@ fn stone_look(white: bool, seed: f32) -> Look {
     }
 }
 
-fn lerp(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
+pub(crate) fn lerp(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
     [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 }
 

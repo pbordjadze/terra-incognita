@@ -58,6 +58,11 @@ impl Engine {
         self.about.is_some()
     }
 
+    /// The win rate the last thought gave its best move, for the mover (0..1).
+    pub fn rate(&self) -> f32 {
+        self.tree.moves().first().map_or(0.5, |m| m.2)
+    }
+
     /// How far into its thought, 0..1.
     pub fn progress(&self) -> f32 {
         if self.about.is_none() {
@@ -101,7 +106,10 @@ impl Engine {
         let rate = moves.first().map_or(0.5, |m| m.2);
         self.regions(b);
         let late = b.empties().len() * 10 < b.size() * b.size() * 4;
-        let clear = late && (!(0.1..=0.9).contains(&rate) || b.passes > 0);
+        // and once the result is beyond doubt (the loser would resign), even before the end: a stone
+        // for a lost cause only becomes a prisoner
+        let sure = game.moves.len() > b.size() * b.size() / 4 && !(0.04..=0.96).contains(&rate);
+        let clear = sure || (late && (!(0.1..=0.9).contains(&rate) || b.passes > 0));
         moves.retain(|m| m.0 != PASS && !self.settled(b, m.0) && !(clear && self.decided(b, m.0)));
         // a move almost never tried is no move: the search had better things to look at, and none left
         moves.retain(|m| m.1 > all * 0.004);
@@ -122,9 +130,43 @@ impl Engine {
             }
         }
         if pick == PASS {
-            return Move::Pass;
+            // before passing, the dame: a point between live stones of both sides is no one's while it
+            // stays open, and an open border leaves the whole area behind it no one's at the count
+            // (articles 8 and 10), so players fill them first
+            return self.dame(b).map_or(Move::Pass, |p| game.move_at(p));
         }
         game.move_at(pick)
+    }
+
+    /// A neutral point worth filling before the game stops: one the count as it stands gives no one
+    /// (the playouts' dead stones taken off), beside a live stone of the other side, so filling it
+    /// closes a border; legal for the mover, not one of its eyes and not a self-atari; the one the
+    /// search liked best.
+    fn dame(&self, b: &Board) -> Option<u16> {
+        let me = b.to_play;
+        let alive = |q: u16, c: Color| b.get(q) == c.cell() && self.owned(q, c) >= 0.25;
+        let mut dead = vec![false; CELLS];
+        for p in b.points() {
+            if let Some(c) = Color::of_cell(b.get(p)) {
+                dead[p as usize] = self.owned(p, c) < 0.25;
+            }
+        }
+        let count = crate::game::score::count(b, &dead, 0.0);
+        let visits = self.tree.moves();
+        b.empties()
+            .iter()
+            .copied()
+            .filter(|&p| {
+                count.owner[p as usize] == crate::game::score::Owner::None
+                    && b.around(p).iter().any(|&q| alive(q, me.other()))
+                    && b.legal(p, me).is_ok()
+                    && !b.is_eye(p, me)
+                    && !policy::self_atari(b, p, me)
+            })
+            .max_by(|&p, &q| {
+                let v = |m: u16| visits.iter().find(|x| x.0 == m).map_or(0.0, |x| x.1);
+                v(p).total_cmp(&v(q)).then(q.cmp(&p))
+            })
     }
 
     /// How surely the playouts give point `p` to `c` at the end (0..1; a half when never seen).

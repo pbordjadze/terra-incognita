@@ -235,3 +235,29 @@ fn it_passes_rather_than_fill_its_own_territory() {
         assert_eq!(think_all(&mut e, &g), Move::Pass, "{next:?}");
     }
 }
+
+#[test]
+fn it_fills_the_dame_before_it_passes() {
+    // a game of its own that once stopped with a border open on the left (A4 between White's A5 and
+    // Black's B4): the whole corner behind it counted for no one. Played on to two passes now, the count
+    // leaves no empty point neutral.
+    let line =
+        "E5 C4 G6 C6 F3 D7 D4 C3 E6 B2 C5 E7 B5 F7 F6 D5 D6 C7 H8 B8 G7 E2 D3 D2 F8 H2 F2 F1 G1 \
+                E1 G2 E3 F4 G8 G9 E8 E9 D9 D1 F9 C2 C1 E9 A5 B4 B6 F9 B3";
+    let mut g = Game::from_moves_line(9, Rules::default(), line).expect("a game");
+    let mut e = Engine::new(7);
+    while g.phase() == crate::game::Phase::Playing && g.moves.len() < 120 {
+        let m = think_all(&mut e, &g);
+        g.play(m).expect("legal");
+    }
+    let mut c = Census::new(&g.board, 3);
+    while !c.run(SLICE) {}
+    let count = crate::game::score::count(&g.board, &c.dead(), 0.0);
+    let open = g
+        .board
+        .empties()
+        .iter()
+        .filter(|&&p| count.owner[p as usize] == crate::game::score::Owner::None)
+        .count();
+    assert!(open <= 1, "{open} neutral points left:\n{:?}", g.board);
+}

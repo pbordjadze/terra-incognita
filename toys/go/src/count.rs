@@ -1,7 +1,10 @@
 //! The count, the Japanese way: the dead stones into the lids, each side's prisoners filled into the
-//! other side's territory, then what is left of each territory (and any prisoners left over) taken up
-//! as counters into its tally by its player's edge, White's after his komi, the two rows growing
-//! together, so the longer row is the winner's. No drawing here: `scene.rs` draws it.
+//! other side's territory, and what is left of each territory marked with a counter of its owner's on
+//! every point. Then the stones go back to their bowls, and the counters are gathered into two blocks
+//! side by side across the middle of the cleared board, in rows of tens, Black's toward Black and
+//! White's toward White, White's begun with his six and a half komi coins, brought in only now: the
+//! longer block is the winner's, and by how much reads from either side. No drawing here: `scene.rs`
+//! draws it.
 
 use crate::game::board::{BLACK, WHITE};
 use crate::game::score::{count, Count, Owner};
@@ -21,6 +24,8 @@ pub enum Source {
     Point(u16),
     /// A prisoner left over in the lid (the territory it would fill was full).
     Lid(u32),
+    /// One of White's komi coins (the seventh is the half), brought in from his side of the table.
+    Komi(usize),
 }
 
 /// Seconds between one prisoner filled in and the next, and one counter taken up and the next.
@@ -28,8 +33,13 @@ pub const FILL_DT: f64 = 0.07;
 pub const TALLY_DT: f64 = 0.09;
 /// A counter's flight to the tally (seconds).
 pub const TALLY_FLY: f64 = 0.35;
+/// The pause between the filling and the stones going home, while the territory left is marked.
+const MARK_PAUSE: f64 = 0.9;
+/// The stones swept back to their bowls: the span of their start times, and each one's flight.
+pub const SWEEP: f64 = 0.8;
+pub const SWEEP_FLY: f64 = 0.45;
 /// The pause between the filling and the tally.
-const TALLY_PAUSE: f64 = 0.5;
+const TALLY_PAUSE: f64 = MARK_PAUSE + SWEEP + SWEEP_FLY + 0.2;
 
 impl Table {
     pub(crate) fn begin_count(&mut self, dead: Vec<bool>, komi: bool) {
@@ -98,6 +108,12 @@ impl Table {
         }
         let n = self.game.size().max(1) as f32;
         let dt = 1.0 / 60.0;
+        let home = f + MARK_PAUSE + SWEEP_FLY * 0.8;
+        if *t >= home && *t - dt < home {
+            // the stones poured back into their bowls
+            self.events.push(Event::Rattle { seat: 0 });
+            self.events.push(Event::Rattle { seat: 1 });
+        }
         // a click for each stone as it is filled, a tick for each counter as it lands (at most one a frame)
         if *t < f {
             let k = (*t / FILL_DT).floor();
@@ -157,9 +173,24 @@ impl Table {
     /// Whether the filling is done and the tally under way (the territory left is marked).
     pub fn tally_begun(&self) -> bool {
         match &self.stage {
-            Stage::Count { fills, t, .. } => *t >= fills.len() as f64 * FILL_DT + TALLY_PAUSE * 0.5,
+            Stage::Count { fills, t, .. } => *t >= fills.len() as f64 * FILL_DT + MARK_PAUSE * 0.4,
             _ => false,
         }
+    }
+
+    /// How far a stone at board point `p` is on its way home to its bowl at the count (0 still on the
+    /// board, 1 in the bowl): the stones go back in a wave from the middle of the board outward.
+    pub fn swept(&self, p: u16) -> f64 {
+        let Stage::Count { fills, t, .. } = &self.stage else {
+            return 0.0;
+        };
+        let start = fills.len() as f64 * FILL_DT + MARK_PAUSE;
+        let b = &self.game.board;
+        let (x, y) = b.xy(p);
+        let mid = (b.size() as f64 - 1.0) * 0.5;
+        let far = (mid * std::f64::consts::SQRT_2).max(1.0);
+        let d = (x as f64 - mid).hypot(y as f64 - mid) / far;
+        ((*t - start - d * SWEEP) / SWEEP_FLY).clamp(0.0, 1.0)
     }
 
     /// Each side's tally at the end, counted in counters (White's komi among them).
@@ -208,9 +239,9 @@ fn fill_order(b: &crate::game::Board, c: &Count) -> Vec<(u16, bool)> {
     mixed
 }
 
-/// The tally's counters: each side's territory left after the filling, then any prisoners left over in
-/// its lid, the two sides' taken up in turn so both rows grow together. White's first seven places are
-/// his komi's when it is on.
+/// The tally's counters: White's komi coins first (when it is on), then each side's territory left after
+/// the filling and any prisoners left over in its lid, the two sides' taken up in turn so both blocks
+/// grow together.
 fn tally_order(
     b: &crate::game::Board,
     c: &Count,
@@ -241,6 +272,12 @@ fn tally_order(
     let first = [0, if komi { 7 } else { 0 }];
     let n = [sides[0].len() + first[0], sides[1].len() + first[1]];
     let mut out = Vec::with_capacity(n[0] + n[1]);
+    // White's komi first, coin by coin, the half last
+    out.extend((0..first[1]).map(|k| Counter {
+        seat: 1,
+        slot: k,
+        from: Source::Komi(k),
+    }));
     let longest = sides[0].len().max(sides[1].len());
     for k in 0..longest {
         for s in 0..2 {
@@ -275,7 +312,7 @@ mod tests {
             let count = count(&g.board, &c.dead(), n);
             let fills = fill_order(&g.board, &count);
             let (tally, sides) = tally_order(&g.board, &count, &fills, komi);
-            assert_eq!(tally.len(), sides[0] + sides[1] - if komi { 7 } else { 0 });
+            assert_eq!(tally.len(), sides[0] + sides[1]);
             // White's seven komi places hold six and a half points
             let white = sides[1] as f32 - if komi { 0.5 } else { 0.0 };
             assert_eq!(sides[0] as f32 - white, count.margin(), "komi {komi}");

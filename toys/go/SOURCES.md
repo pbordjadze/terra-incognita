@@ -36,14 +36,21 @@ James Davies's translation, at https://www.cs.cmu.edu/~wjh/go/rules/Japanese.htm
 
 **Komi.** The 1989 rules do not mention komi (the CMU text has no such word); it is a tournament rule. The
 Komi (Go) article at https://en.wikipedia.org/wiki/Komi_(Go): "The Nihon Ki-in increased the komi to 6.5 in
-2002, citing Black's 51.855% win rate under the old rule." The toy gives White 6.5, drawn as six counters and
-a half by White's bowl. With komi a jigo cannot happen, so the result is always a win.
+2002, citing Black's 51.855% win rate under the old rule." The toy gives White 6.5, six coins and a half brought in
+from White's side only at the count, where they begin his row. With komi a jigo cannot happen, so the result is always a win.
 
 **How the end is played here.** After two passes the stones the computer's census thinks dead are marked
 with a cross. Either player taps a chain to change its mark (the "confirmation and agreement" of Article 9);
 playing on the board instead resumes the game, and the other player plays first, as clause 3 says. Both
 bowls tapped agree. Then the dead stones fly to their takers' lids, the prisoners are filled into the
-other side's territory, the territory is marked and counted, and the winner's seal is pressed. A game of two
+other side's territory, and what is left of each territory is marked with a square of its owner's paper.
+The stones go back to their bowls and the squares are gathered on the cleared board into two blocks side by
+side, in rows of tens, Black's toward Black and White's toward White, White's after his komi (the toy's
+form of Article 10's "the points of territory are counted and compared": players rearrange their
+territories into shapes of tens to count them, and here the squares are lifted off for both to see); the
+winner's block lifts into the lamplight with the winner's seal pressed after it. Before the computer
+passes it fills the dame, the open points between the two sides: left open, a border gives the whole area
+behind it to no one at the count. A game of two
 computer players agrees to the census at once. Article 7's rule on ko captures during the confirmation is
 not modelled (the census settles life and death by playouts, not by play).
 

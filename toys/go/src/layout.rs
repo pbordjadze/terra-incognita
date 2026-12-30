@@ -195,6 +195,42 @@ impl Layout {
         self.black.to_screen(q)
     }
 
+    /// How the count's two blocks are laid on the cleared board for tallies of at most `most` counters
+    /// a side: counters a row (in fives), and the step between counters (points).
+    pub fn block_shape(&self, most: usize) -> (usize, f64) {
+        let n = (self.lines - 1) as f64;
+        // the width between the outer lines, and half the board's length less a gap at the middle
+        let wide = n * self.grid[0] + self.grid[0] * 0.6;
+        let half = n * 0.5 * self.grid[1] + self.grid[1] * 0.3;
+        let mut best = (10, 0.0);
+        for per_row in [10usize, 20, 30, 40] {
+            // one place more than the counters: the seal is pressed after the last
+            let rows = (most + 1).div_ceil(per_row) as f64;
+            let span = per_row as f64 + (per_row / 5 - 1) as f64 * 0.5;
+            let step = (wide / span)
+                .min(half / (rows + 0.35))
+                .min(self.grid[0] * 1.3);
+            if step > best.1 {
+                best = (per_row, step);
+            }
+        }
+        best
+    }
+
+    /// Where the `i`th counter of seat `seat`'s block lies at the count: the two blocks laid side by side
+    /// across the middle of the cleared board, Black's rows toward Black and White's toward White, both
+    /// begun from the same side of the board, so their lengths compare from either side of the table.
+    pub fn block(&self, seat: usize, i: usize, most: usize) -> [f64; 2] {
+        let (per_row, step) = self.block_shape(most);
+        let [across, deep] = self.black.size();
+        let (row, col) = (i / per_row, i % per_row);
+        let span = (per_row as f64 + (per_row / 5 - 1) as f64 * 0.5 - 1.0) * step;
+        let x = across * 0.5 - span * 0.5 + (col as f64 + (col / 5) as f64 * 0.5) * step;
+        let off = (row as f64 + 0.5) * step + step * 0.18;
+        let y = if seat == 0 { deep - off } else { deep + off };
+        self.black.to_screen([x, y])
+    }
+
     /// The intersection nearest a screen point, if it is within about half a line of one.
     pub fn nearest(&self, p: [f64; 2]) -> Option<(usize, usize)> {
         let n = (self.lines - 1) as f64;
@@ -280,5 +316,37 @@ mod tests {
         // the top player's bowl is at their right: the screen's left
         assert!(l.seats[1].bowl[0] < l.seats[1].lid[0]);
         assert!(l.seats[0].bowl[0] > l.seats[0].lid[0]);
+    }
+
+    #[test]
+    fn the_count_blocks_lie_on_the_board_apart() {
+        for size in [
+            [390.0, 844.0],
+            [1024.0, 768.0],
+            [768.0, 1024.0],
+            [320.0, 480.0],
+        ] {
+            for lines in [9, 13, 19] {
+                let l = Layout::new(size, lines);
+                // from a close game to the most a side could hold
+                for most in [8, 25, 60, lines * lines / 2] {
+                    let (_, step) = l.block_shape(most);
+                    let mut all = Vec::new();
+                    for seat in 0..2 {
+                        for i in 0..=most {
+                            let p = l.block(seat, i, most);
+                            assert!(l.on_board(p), "{size:?} {lines} {most}: {p:?}");
+                            all.push(p);
+                        }
+                    }
+                    for (i, a) in all.iter().enumerate() {
+                        for b in &all[i + 1..] {
+                            let d = (a[0] - b[0]).hypot(a[1] - b[1]);
+                            assert!(d > step * 0.9, "{size:?} {lines} {most}: {d} < {step}");
+                        }
+                    }
+                }
+            }
+        }
     }
 }

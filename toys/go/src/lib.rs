@@ -15,6 +15,7 @@ pub mod hand;
 pub mod keep;
 pub mod layout;
 pub mod scene;
+mod scene_count;
 pub mod sound;
 pub mod table;
 mod toy;
