@@ -150,9 +150,14 @@ impl Nyunga {
                 let s = self.band.struck[m][k];
                 let age = t - s.at;
                 // a struck key flares as it is let go, then rings on more quietly
+                // seen, a hand's note lights as clearly as a finger's: the loudness shows only a little
+                let seen = if s.vel > 0.02 {
+                    (0.5 + 0.55 * s.vel as f64).min(1.0)
+                } else {
+                    0.0
+                };
                 let ring = if age >= 0.0 {
-                    (s.vel as f64 * (0.55 * (-age / 0.8).exp() + 0.45 * (-age / 0.15).exp()))
-                        .min(1.0)
+                    (seen * (0.55 * (-age / 0.8).exp() + 0.45 * (-age / 0.15).exp())).min(1.0)
                 } else {
                     0.0
                 };
@@ -164,20 +169,12 @@ impl Nyunga {
                 if self.fingers.iter().any(|f| f.seat == m && f.key == Some(k)) {
                     press = press.max(0.6);
                 }
-                // the part's next key: lit from the moment it is next, brightest on its pulse
-                let glint = match cue {
-                    Some((ck, at)) if ck == k => {
-                        let near = 1.0 - ((at - t) / 0.45).clamp(0.0, 1.0);
-                        (1.0 - pl.engage * 0.3) * (0.6 + 0.4 * near * near)
-                    }
-                    _ => 0.0,
-                };
                 let ph = if still {
                     0.25
                 } else {
                     fresh(self.exposure * 31 + (m * 15 + k) as i64) as f64
                 };
-                self.cells[m * 16 + k] = [ring as f32, press as f32, glint as f32, ph as f32];
+                self.cells[m * 16 + k] = [ring as f32, press as f32, 0.0, ph as f32];
             }
             let rattle: f64 = (0..15)
                 .map(|k| self.cells[m * 16 + k][0] as f64)
@@ -192,6 +189,15 @@ impl Nyunga {
             for f in 0..3 {
                 self.cells[3 * 16 + m * 3 + f] = self.hand(m, f);
             }
+            // the part's next key: a chalk ring closing on its tip, landing on its pulse
+            self.cells[3 * 16 + 8 + m] = match cue {
+                Some((ck, at)) => {
+                    let a = scene::key_at(ck);
+                    let near = 1.0 - ((at - t) / 0.45).clamp(0.0, 1.0);
+                    [a.x as f32, a.tip as f32, near as f32, 1.0]
+                }
+                None => [0.0; 4],
+            };
         }
         for k in 0..15 {
             let a = scene::key_at(k);
@@ -471,7 +477,7 @@ impl Toy for Nyunga {
             })
             .collect();
         Some(info::Demo::new(
-            "Two mbira, two parts. Touch a key; follow the glint.",
+            "Two mbira, two parts. Touch a key; follow the chalk ring.",
             taps,
         ))
     }
@@ -480,7 +486,7 @@ impl Toy for Nyunga {
         Some(info::Rules::lines(&[
             "The nyunga nyunga mbira of Manicaland, Zimbabwe: fifteen steel keys on a board in a gourd, with bottle tops that buzz.",
             "Two play it. The kushaura leads; the kutsinhira answers a pulse behind, in its gaps.",
-            "Touch any key. Play the glinting key on its pulse and the hands let the part go to you. A friend can take the far one.",
+            "Touch any key. Play the key as the chalk ring closes on it, and the hands let the part go to you. A friend can take the far one.",
             "The rules are above.",
         ]))
     }

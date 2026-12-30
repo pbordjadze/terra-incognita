@@ -2,8 +2,9 @@
 // floor, a calabash, bottle tops, a paraffin lamp made from a tin, puppet hands of rolled tin and wire), lit
 // by the lamp in the middle, photographed one exposure at a time; between exposures every loose thing is a
 // hair out of place, as a hand on the set leaves it. `world` is the pixel; the field holds, per key: row 0
-// and 1 each instrument's keys (ring, press, cue, the exposure's phase), row 2 their places (x, width, tip,
-// upper), row 3 the hands' fingers (x, y, press, there) and, at 6, the tops' rattle.
+// and 1 each instrument's keys (ring, press, unused, the exposure's phase), row 2 their places (x, width,
+// tip, upper), row 3 the hands' fingers (x, y, press, there), at 6 the tops' rattle, at 7 the hosho, and at
+// 8 and 9 each part's next key for the chalk ring (x, tip, how near its pulse, there).
 
 const BRIDGE: f32 = 0.60;
 const BOARD_W: f32 = 0.34;
@@ -80,15 +81,18 @@ fn floor_tin(sp: vec2<f32>, lamp: vec2<f32>, q: vec2<f32>, flick: f32) -> vec3<f
 }
 
 // A bottle top: a crown cork's 21 flutes round a painted disc, a hole punched through for its wire.
-fn cap(c: vec3<f32>, q: vec2<f32>, at: vec2<f32>, r: f32, id: f32, lamp: vec2<f32>, flick: f32, aa: f32) -> vec3<f32> {
-  let p = q - at;
+// `up` (0..1) is how far off the board it is caught: tilted on its wire, its shadow parted from it, blurred.
+fn cap(c: vec3<f32>, q: vec2<f32>, at: vec2<f32>, r: f32, id: f32, lamp: vec2<f32>, flick: f32, aa: f32, up: f32, tilt: f32) -> vec3<f32> {
+  let p0 = q - at;
+  let ax = vec2(cos(tilt), sin(tilt));
+  let p = p0 + ax * dot(p0, ax) * (0.45 * up);
   let a = atan2(p.y, p.x);
   let rr = r * (1.0 + 0.07 * cos(a * 21.0));
   let d = length(p) - rr;
-  if (d > aa * 2.0 + 0.012) { return c; }
+  if (d > aa * 2.0 + 0.04) { return c; }
   // its shadow first
   let away = normalize(at - lamp + vec2(1e-4));
-  let sh = cover(length(p - away * 0.008) - rr, 0.02);
+  let sh = cover(length(p0 - away * (0.008 + 0.022 * up)) - rr, 0.02 + 0.015 * up);
   var o = c * (1.0 - 0.45 * sh);
   let k = h1(id);
   var paint = vec3(0.7, 0.12, 0.1);
@@ -101,9 +105,9 @@ fn cap(c: vec3<f32>, q: vec2<f32>, at: vec2<f32>, r: f32, id: f32, lamp: vec2<f3
   var col = mix(paint, vec3(0.7, 0.68, 0.62), rim * 0.8);
   col *= 1.0 - 0.3 * smoothstep(0.4, 0.8, noise2(p * 300.0 + id));
   let hole = 1.0 - cover(length(p) - r * 0.12, aa);
-  var s = col * light(n, q, lamp, flick) + vec3(1.0, 0.9, 0.75) * spec(n, q, lamp, 40.0) * 0.6;
+  var s = col * light(n, q, lamp, flick) + vec3(1.0, 0.9, 0.75) * spec(n, q, lamp, 40.0) * (0.6 + 0.9 * up);
   s *= mix(0.15, 1.0, hole);
-  return mix(o, s, cover(d, aa));
+  return mix(o, s, cover(d, aa + 0.008 * up));
 }
 
 // The gourd: a calabash bowl, burnt patterns round its outside, its mouth dark round the board.
@@ -188,9 +192,6 @@ fn key_draw(c: vec3<f32>, q: vec2<f32>, g: vec4<f32>, v: vec4<f32>, lamp: vec2<f
   let lift = select(0.012, 0.045, upper) * (1.0 - 0.35 * bend);
   let ds = key_d(q - away * lift, g, v);
   var o = c * (1.0 - select(0.6, 0.75, upper) * cover(ds, select(0.014, 0.02, upper)));
-  // the part's next key: the lamp's light pools on the wood round its tip
-  let tipq = q - vec2(g.x, g.z - 0.015);
-  o += vec3(1.0, 0.7, 0.32) * (v.z * 1.1) * exp(-dot(tipq, tipq) / sq(0.055));
   let d = key_d(q, g, v);
   if (d > aa) { return o; }
   let across = clamp((q.x - g.x) / (g.y * 0.5), -1.0, 1.0);
@@ -205,20 +206,22 @@ fn key_draw(c: vec3<f32>, q: vec2<f32>, g: vec4<f32>, v: vec4<f32>, lamp: vec2<f
   steel *= 1.0 - 0.35 * smoothstep(0.7, 1.0, abs(across));
   // the upper manual's keys are newer, brighter steel; the lower worn dark by thumbs
   steel *= select(0.7, 1.2, upper);
+  // but where the thumbs land, the lower keys' tips are rubbed bright
+  let worn = select(smoothstep(tip + 0.1, tip + 0.01, q.y), 0.0, upper);
+  steel = mix(steel, steel * 2.0 + vec3(0.1, 0.095, 0.09), worn * 0.85);
   // pressed under a thumb, it dips into shadow
   steel *= 1.0 - 0.35 * v.y;
   var s = steel * light(n, q, lamp, flick) + vec3(1.0, 0.93, 0.8) * spec(n, q, lamp, 60.0) * (0.9 + v.x * 0.6);
   // the upper keys' edges catch the lamp, so the two ranks part
-  s += vec3(0.9, 0.85, 0.75) * select(0.0, 0.25, upper) * smoothstep(0.75, 1.0, abs(across));
+  s += vec3(0.9, 0.85, 0.75) * select(0.12 * worn, 0.25, upper) * smoothstep(0.75, 1.0, abs(across));
+  // and the rubbed steel takes the room's cool light too, so the tips stand off the dark wood
+  s += vec3(0.11, 0.12, 0.14) * worn;
   // ringing, the key bends to and fro over the bridge and the lamp's highlight runs along it; each
   // exposure catches it somewhere in its swing
   let along = clamp((q.y - tip) / max(BRIDGE - tip, 0.01), 0.0, 1.0);
   let hp = 0.45 - 0.4 * sin(v.w * 6.2832);
   let run = v.x * exp(-sq((along - hp) / 0.13));
   s = s * (1.0 + 0.6 * v.x) + vec3(1.0, 0.95, 0.85) * run * 0.9;
-  // the part's next key catches the lamp along its length and brightest at its tip
-  let glint = v.z * (0.5 + exp(-sq((q.y - tip - 0.035) / 0.05))) * (1.0 - abs(across) * 0.4);
-  s = s * (1.0 + 0.9 * v.z) + vec3(1.0, 0.76, 0.36) * glint * 1.3;
   return mix(o, s, cover(d, aa));
 }
 
@@ -288,12 +291,12 @@ fn lamp_draw(c: vec3<f32>, px: vec2<f32>, mid: vec2<f32>, unit: f32, seed: f32, 
 // A hosho: a dried gourd on its neck, seeds inside, lying on the floor by the lamp with its neck turned
 // outward; shaken, it is caught off its place and turned a little, blurred at its edge, at each exposure.
 fn hosho(c: vec3<f32>, px: vec2<f32>, at: vec2<f32>, unit: f32, e: f32, seed: f32, i: f32, aa: f32, flick: f32) -> vec3<f32> {
-  let jit = (vec2(h1(seed + i * 9.0), h1(seed + i * 9.0 + 4.0)) - 0.5) * 0.07 * e * (1.0 - u.p1.x);
+  let jit = (vec2(h1(seed + i * 9.0), h1(seed + i * 9.0 + 4.0)) - 0.5) * 0.11 * e * (1.0 - u.p1.x);
   let p = (px - at) / unit - jit;
   let r = 0.062;
   // its neck points away from the lamp, swung a little when shaken
   let out = normalize(at - u.size * 0.5 + vec2(1e-3));
-  let tw = (h1(seed + i * 5.0) - 0.5) * 0.5 * e * (1.0 - u.p1.x);
+  let tw = (h1(seed + i * 5.0) - 0.5) * 0.9 * e * (1.0 - u.p1.x);
   let dir = vec2(out.x * cos(tw) - out.y * sin(tw), out.x * sin(tw) + out.y * cos(tw));
   let lampq = -(at - u.size * 0.5) / unit - jit;
   let away = normalize(p - lampq + vec2(1e-4));
@@ -316,8 +319,27 @@ fn hosho(c: vec3<f32>, px: vec2<f32>, at: vec2<f32>, unit: f32, e: f32, seed: f3
   skin = mix(skin, vec3(0.2, 0.12, 0.05), cover(length(p + dir * 0.03 - vec2(-dir.y, dir.x) * 0.015) - 0.008, aa));
   let s = skin * light(n, p, lampq, flick) + vec3(1.0, 0.9, 0.7) * spec(n, p, lampq, 12.0) * 0.12;
   // shaken: a little blur round its edge, as a moving thing exposes
-  let soft = aa + 0.03 * e;
+  let soft = aa + 0.05 * e;
   return mix(o, s, cover(d, soft));
+}
+
+// The part's next key, for whoever follows it: a ring chalked on the board round the key's tip, as a
+// teacher marks a key, closing onto it as its pulse comes and thickest on the pulse. Pale and cool where
+// a ringing key is lamplit cream: the one says "play this", the other "this rang".
+fn chalk(c: vec3<f32>, q: vec2<f32>, cue: vec4<f32>, aa: f32, seed: f32) -> vec3<f32> {
+  if (cue.w < 0.5) { return c; }
+  let near = cue.z;
+  let at = vec2(cue.x, cue.y + 0.02);
+  let r = mix(0.095, 0.034, near * near);
+  let wide = mix(0.004, 0.009, near * near * near);
+  let p = q - at;
+  let d = abs(length(p) - r) - wide;
+  if (d > aa * 2.0) { return c; }
+  // chalk: dragged on, broken where the grain of the board skipped it
+  let a = atan2(p.y, p.x);
+  let grit = smoothstep(0.25, 0.6, noise2(vec2(a * 9.0 + seed * 0.01, length(p) * 300.0)));
+  let w = cover(d, aa) * mix(0.45, 1.0, grit) * (0.55 + 0.45 * near);
+  return mix(c, vec3(0.86, 0.9, 0.96), w);
 }
 
 // One seat's whole instrument, in its frame: `q` units from its middle and its edge; `m` its row.
@@ -332,11 +354,14 @@ fn seat(c0: vec3<f32>, q: vec2<f32>, m: f32, lamp: vec2<f32>, flick: f32, aa: f3
   c = board(c, q, lamp, flick, aa, j);
   // the tops on the board's far end, and on the gourd's rim near the player
   let rat = fld(vec2(6.5, 3.5));
-  let shake = select(rat.x, rat.y, m > 0.5) * 0.016 * (1.0 - u.p1.x);
+  // buzzing, each top is caught somewhere on its wire: some flying, tilted, some landed
+  let rattle = select(rat.x, rat.y, m > 0.5) * (1.0 - u.p1.x);
+  let shake = rattle * 0.03;
   for (var i = 0; i < 2; i = i + 1) {
     let fi = f32(i);
     let at = vec2(select(-0.2, 0.2, i == 1), 0.84) + (vec2(h1(seed * 1.3 + fi + m * 5.0), h1(seed * 2.1 + fi + m)) - 0.5) * shake;
-    c = cap(c, q, at, 0.032, fi + m * 10.0, lamp, flick, aa);
+    let up = rattle * smoothstep(0.2, 0.8, h1(seed * 3.7 + fi + m * 11.0));
+    c = cap(c, q, at, 0.032, fi + m * 10.0, lamp, flick, aa, up, h1(seed * 5.3 + fi) * 6.28);
   }
   if (gourd_on > 0.5) {
     for (var i = 0; i < 4; i = i + 1) {
@@ -344,7 +369,8 @@ fn seat(c0: vec3<f32>, q: vec2<f32>, m: f32, lamp: vec2<f32>, flick: f32, aa: f3
       let ang = 3.6 + fi * 0.75;
       let at = vec2(0.0, GOURD_Y) + vec2(cos(ang), sin(ang)) * (GOURD_R * 0.86)
         + (vec2(h1(seed * 1.7 + fi + m * 7.0), h1(seed * 2.9 + fi + m * 2.0)) - 0.5) * shake;
-      c = cap(c, q, at, 0.03, fi + 2.0 + m * 10.0, lamp, flick, aa);
+      let up = rattle * smoothstep(0.2, 0.8, h1(seed * 4.1 + fi * 1.9 + m * 13.0));
+      c = cap(c, q, at, 0.03, fi + 2.0 + m * 10.0, lamp, flick, aa, up, h1(seed * 6.1 + fi * 2.3) * 6.28);
     }
   }
   c = bar(c, q, 0.68, 0.012, lamp, flick, aa, true);
@@ -365,6 +391,7 @@ fn seat(c0: vec3<f32>, q: vec2<f32>, m: f32, lamp: vec2<f32>, flick: f32, aa: f3
   for (var f = 0; f < 3; f = f + 1) {
     c = finger(c, q, fld(vec2(f32(f) + m * 3.0 + 0.5, 3.5)), f32(f), lamp, flick, aa);
   }
+  c = chalk(c, q, fld(vec2(8.5 + m, 3.5)), aa, seed);
   return c;
 }
 
@@ -396,10 +423,12 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   var c = floor_tin(sp, lamp, q, flick);
   c = seat(c, q, m, lamp, flick, aa, seed, gourd_on);
   let hs = fld(vec2(7.5, 3.5));
+  // dropped where they were last put down, not in a row with the lamp
   var off = vec2(0.3 * unit, 0.0);
-  if (!upright) { off = vec2(0.0, 0.3 * unit); }
-  c = hosho(c, px, size * 0.5 - off, unit, hs.x, seed, 0.0, aa, flick);
-  c = hosho(c, px, size * 0.5 + off, unit, hs.y, seed, 1.0, aa, flick);
+  var side = vec2(0.0, 0.07 * unit);
+  if (!upright) { off = vec2(0.0, 0.3 * unit); side = vec2(0.07 * unit, 0.0); }
+  c = hosho(c, px, size * 0.5 - off * 1.08 + side, unit, hs.x, seed, 0.0, aa, flick);
+  c = hosho(c, px, size * 0.5 + off * 0.9 - side * 0.8, unit, hs.y, seed, 1.0, aa, flick);
   c = lamp_draw(c, px, size * 0.5, unit, seed, flick, aa);
   // the lens's fall-off at the frame's corners
   let e = (px / size - 0.5) * 2.0;
