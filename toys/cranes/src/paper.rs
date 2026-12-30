@@ -161,38 +161,60 @@ fn water(p: &mut Painter, v: &View, scene: Scene, r: &mut Rng) {
 }
 
 /// The sandbars: the near one across the whole view between the two shallows, and pieces of others out to
-/// the far bank, light sand with a black edge and a shadow on the water side.
+/// the far bank, light sand with a black edge and a shadow on the water side. Each end is laid in as one
+/// clean shape, rounded off where the water cuts it, and inked round like the rest of the painting.
 fn bars(p: &mut Painter, v: &View, r: &mut Rng) {
     let px = v.ppp;
     let mut bar = |z0: f32, z1: f32, x0: f32, x1: f32, r: &mut Rng| {
         let ya = v.at(0.0, 0.0, z1)[1];
         let yb = v.at(0.0, 0.0, z0)[1];
-        let rows = ((yb - ya) / (3.0 * px)).ceil().max(1.0) as usize;
-        let mut lo = 0.0;
+        let rows = ((yb - ya) / (1.5 * px)).ceil().max(1.0) as usize;
+        // how far in from each end a row stops: a rounded end, leaning a little with the current
+        let round = (0.5 * (yb - ya)).min(0.04 * v.w);
+        let ends = |k: f32| {
+            let c = 2.0 * k - 1.0;
+            let inset = round * (1.0 - (1.0 - c * c).max(0.0).sqrt());
+            let lean = 0.35 * round * c;
+            (x0 * v.w + inset - lean, x1 * v.w - inset - lean)
+        };
+        let mut left = Vec::with_capacity(rows + 1);
+        let mut right = Vec::with_capacity(rows + 1);
         for i in 0..=rows {
-            let y = ya + (yb - ya) * i as f32 / rows as f32;
-            let ragged = r.s() * 4.0 * px;
-            let a = x0 * v.w + ragged + (i as f32 * 0.7).sin() * 6.0 * px;
-            let b = x1 * v.w - ragged + (i as f32 * 0.45).cos() * 6.0 * px;
-            p.line([a, y], [b, y], 2.4 * px, 0.6 * px, SAND);
-            lo = y;
+            let k = i as f32 / rows as f32;
+            let y = ya + (yb - ya) * k;
+            let (a, b) = ends(k);
+            p.line([a, y], [b, y], 1.8 * px, 0.3 * px, SAND);
+            left.push([a, y]);
+            right.push([b, y]);
         }
-        // the water's edge: a shadow, then the ink line
-        let y = lo + 2.0 * px;
+        // the water's edge: a shadow, then the ink line, and the ink round each end
+        let y = yb + 2.0 * px;
+        let (a, b) = ends(1.0);
         p.line(
-            [x0 * v.w, y + 2.0 * px],
-            [x1 * v.w, y + 2.0 * px],
+            [a, y + 2.0 * px],
+            [b, y + 2.0 * px],
             2.5 * px,
             1.0 * px,
             SHADE,
         );
-        p.line([x0 * v.w, y], [x1 * v.w, y], 1.1 * px, 0.6 * px, INK);
-        p.line([x0 * v.w, ya], [x1 * v.w, ya], 0.8 * px, 0.6 * px, INK);
-        // pale streaks of drift sand along it
+        p.line([a, yb], [b, yb], 1.1 * px, 0.5 * px, INK);
+        let (a, b) = ends(0.0);
+        p.line([a, ya], [b, ya], 0.8 * px, 0.5 * px, INK);
+        for side in [&left, &right] {
+            for w in side.windows(2) {
+                p.line(w[0], w[1], 1.0 * px, 0.5 * px, INK);
+            }
+        }
+        // pale streaks of drift sand along it, kept inside its ends
         for _ in 0..(rows * 2).min(60) {
-            let y = r.range(ya, lo);
-            let x = r.range(x0, x1) * v.w;
+            let k = r.f();
+            let y = ya + (yb - ya) * k;
+            let (a, b) = ends(k);
             let l = r.range(4.0, 22.0) * px;
+            if b - a <= l + 4.0 * px {
+                continue;
+            }
+            let x = r.range(a + 2.0 * px, b - l - 2.0 * px);
             p.line([x, y], [x + l, y], 0.7 * px, 0.6, [0.82, 0.81, 0.78, 1.0]);
         }
     };

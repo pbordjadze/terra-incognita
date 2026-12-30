@@ -112,8 +112,8 @@ impl Figures {
             Air::Landing { h, from, at } => {
                 // gliding in from behind it and down, flattening out over the water
                 let k = ((t - from) / (at - from).max(0.1)).clamp(0.0, 1.0);
-                let m = 1.0 - k;
-                (h * m * m, c.x - c.face * 6.0 * m * m.sqrt(), c.z)
+                let (y, x) = crate::takeoff::gliding(c, h, k);
+                (y, x, c.z)
             }
             Air::Ground | Air::Rising { .. } => (0.0, c.x, c.z),
             Air::Gone => return,
@@ -186,10 +186,11 @@ impl Figures {
                     }
                 }
             }
-            // a person's: one quiet ring where it stands, and a fainter one running out at each move
+            // a person's: a ring where it stands, steady and plain but grey beside the reader's white, and
+            // one running out at each move
             Who::Other(_) if !dry => {
-                let w = (0.008 * s).max(0.55 * v.ppp);
-                ellipse(p, feet, 0.3 * s, flat, w, [0.85, 0.85, 0.85, 0.62]);
+                let w = (0.011 * s).max(0.8 * v.ppp);
+                ellipse(p, feet, 0.34 * s, flat, w, [0.86, 0.86, 0.86, 0.82]);
                 let k = (c.ring / RING_LIFE).clamp(0.0, 1.0);
                 let fade = 0.7 * (1.0 - k) * (1.0 - k);
                 if fade > 0.02 {

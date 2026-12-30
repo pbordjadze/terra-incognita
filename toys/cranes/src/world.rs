@@ -384,10 +384,10 @@ impl Link {
     }
 }
 
-/// The places people's cranes stand: in the shallows past the sandbar, where each can be seen and none is
-/// ever bigger than the reader's (each the roost's own until someone comes: `Roost::arrive`). The first is
-/// the plainest to see, just past the sandbar and clear of the reader's crane and its mate; the rest go out
-/// from it, nearest first.
+/// The places people's cranes stand, where each can be seen and none is ever bigger than the reader's (each
+/// the roost's own until someone comes: `Roost::arrive`). The first is the plainest to see, in the near
+/// shallows against the sandbar's light sand, clear of the reader's crane and its mate; the rest go out
+/// past the sandbar, nearest first.
 pub fn slots() -> Vec<[f32; 2]> {
     let mut r = Rng::new(77);
     let mut out: Vec<[f32; 2]> = Vec::with_capacity(MOST + 2);
@@ -409,8 +409,9 @@ pub fn slots() -> Vec<[f32; 2]> {
     out
 }
 
-/// The first person's place: left of the reader's crane and above its head on the screen.
-const FIRST: [f32; 2] = [-1.9, 11.4];
+/// The first person's place: in the near shallows left of the reader's crane, its feet above the reader's
+/// head on the screen and its body against the sandbar, where no other crane stands.
+const FIRST: [f32; 2] = [-1.3, 6.4];
 
 /// Where a person's crane stands: the nearest free place (so with one or two others, they are plain to see).
 pub fn place(seat: u32, used: &[[f32; 2]], slots: &[[f32; 2]]) -> [f32; 2] {

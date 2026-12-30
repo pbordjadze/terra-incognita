@@ -7,7 +7,7 @@
 //! wave of its own (a person's, swiped up). The keeper's roost times the waves for everyone (`Roost::leads`);
 //! the others launch one when the keeper says another has gone.
 
-use crate::roost::{Act, Ev, Roost, Scene, Who, BAR, DAWN_AT, OUT_AT};
+use crate::roost::{Act, Air, Ev, Roost, Scene, Who, BAR, DAWN_AT, OUT_AT};
 
 /// The most cranes in the air at once (each drawn): a wave past it goes up, unseen, beyond the trees.
 pub const FLIERS: usize = 420;
@@ -36,8 +36,20 @@ pub struct Coyote {
 
 /// One step of everything in the air.
 pub fn step(r: &mut Roost, dt: f32) {
+    // the reader's crane, if it has gone up and will come round again: kept in sight
+    let me = r
+        .cranes
+        .iter()
+        .find(|c| c.who == Who::Me && c.air == Air::Gone && c.back_at >= 0.0)
+        .map(|c| {
+            let span = crate::takeoff::ME_BACK - crate::takeoff::RISE;
+            (c.to, c.face, 1.0 - (c.back_at - r.t as f32) / span)
+        });
     for f in &mut r.fliers {
         f.age += dt;
+        if let (Who::Me, Some((home, face, u))) = (f.who, me) {
+            crate::takeoff::steer(f, home, face, u, dt);
+        }
         let hz = if f.landing { 0.0 } else { 2.6 + (f.v[1] * 0.2) };
         f.beat += hz * dt;
         for k in 0..3 {
@@ -46,7 +58,7 @@ pub fn step(r: &mut Roost, dt: f32) {
         if f.landing {
             // a glide down that flattens as it comes in
             f.v[1] = (-0.4 - 0.12 * f.p[1]).max(-4.0);
-        } else {
+        } else if f.who != Who::Me || me.is_none() {
             // climbing, then levelling once clear of the trees
             f.v[1] = if f.p[1] > 30.0 { f.v[1] * 0.99 } else { f.v[1] };
         }
@@ -170,7 +182,12 @@ pub fn lift_around(r: &mut Roost, i: usize, boost: f32) {
     take_off(r, i, 1.1);
     // a person's crane (and the reader's mate with it) circles back and comes down again, to go again
     if who != Who::Wild {
-        r.cranes[i].back_at = r.t as f32 + crate::takeoff::BACK;
+        let back = if who == Who::Me {
+            crate::takeoff::ME_BACK
+        } else {
+            crate::takeoff::BACK
+        };
+        r.cranes[i].back_at = r.t as f32 + back;
         if let Some(m) = mate.filter(|&m| r.cranes.get(m).is_some_and(|o| o.grounded())) {
             crate::takeoff::rise(r, m, 1.0, 0.25);
             r.cranes[m].back_at = r.t as f32 + crate::takeoff::BACK + 0.6;

@@ -119,7 +119,7 @@ drawing on the cel (`figure.rs`, `body.rs`): each layer of a figure is inked fir
 then painted over in opaque greys, a red forehead, white cheeks, so it stands in its own black line, twelve drawings a second, each
 photographed for two frames of 24. The camera (`camera.wgsl`) sees the stand as orthochromatic stock does, blind to
 red, so the red foreheads would print black (the stencil lays them red again, below); each cel sits a hair differently on the pegs; the
-exposure varies frame to frame; the negative's grain and dust are in the print (a scratch and dark specks were tried and taken out: in a still they read as faults in the drawing). Each scene is
+exposure varies frame to frame; the negative's grain is in the print (a scratch, dark specks and the dust's white sparkle were tried and taken out: in a still they read as faults in the drawing). Each scene is
 its own piece of print, dyed blue for the night, lavender for dusk and the grey before dawn, yellow for the sunrise,
 and spliced (a jump and a flash at the join); an iris opens on the night and closes on it.
 

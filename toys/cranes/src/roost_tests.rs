@@ -71,3 +71,46 @@ fn the_near_roost_is_full() {
     );
     assert!(n > 80, "{n}");
 }
+
+#[test]
+fn a_person_and_the_reader_answer_each_other() {
+    let mut r = Roost::new(4);
+    r.t = 30.0;
+    let at = r.slots[0];
+    r.arrive(9, at);
+    for _ in 0..240 {
+        r.step(1.0 / 60.0);
+    }
+    let called = |r: &mut Roost, who: Who| {
+        let mut n = 0;
+        for _ in 0..90 {
+            r.step(1.0 / 60.0);
+            n += r
+                .events
+                .iter()
+                .filter(|e| matches!(e, Ev::Call { who: w, .. } if *w == who))
+                .count();
+            r.events.clear();
+        }
+        n
+    };
+    r.events.clear();
+    let me = r.me_index();
+    r.act(me, Move::Call);
+    r.events.clear();
+    assert!(
+        called(&mut r, Who::Other(9)) >= 1,
+        "theirs didn't answer yours"
+    );
+    for _ in 0..360 {
+        r.step(1.0 / 60.0);
+    }
+    let them = r
+        .cranes
+        .iter()
+        .position(|c| c.who == Who::Other(9))
+        .unwrap();
+    r.act(them, Move::Call);
+    r.events.clear();
+    assert!(called(&mut r, Who::Me) >= 1, "yours didn't answer theirs");
+}

@@ -192,8 +192,8 @@ const DOWN: Wing = Wing {
 };
 /// Half open and drooped, in a bow.
 const DROOP: Wing = Wing {
-    arm: PI * 1.1,
-    bend: -0.15,
+    arm: PI * 1.13,
+    bend: -0.3,
     open: 0.45,
     fore: 0.85,
 };
@@ -524,19 +524,28 @@ pub fn wing(s: &mut Sheet, shoulder: [f32; 2], w: Wing, c: [f32; 4], q: [f32; 4]
     }
     let chord = (0.14 + 0.15 * open) * k.max(0.6);
     let rf = 0.028 * k.max(0.7);
-    // the secondaries, hanging in a row from the arm, a little longer toward the body
+    // the secondaries, hanging in a row from the arm. Spread, they are a little longer toward the body; half
+    // open and drooped (a bow, a call), they fan from the arm, short at the body and longest at the wrist, so
+    // the trailing edge sweeps down into the primaries in a curve and not a straight edge under a block
     let rows = 9;
-    for i in 0..rows {
+    let droop = smooth(0.85, 0.3, open);
+    let feather = |i: usize| {
         let f = (i as f32 + 0.3) / rows as f32;
         let root = mix2(shoulder, wrist, f);
-        let len = chord * (1.08 - 0.25 * f);
-        let lean = add(n, scale(arm, -0.25 + 0.2 * f));
+        let spread = 1.08 - 0.25 * f;
+        let fanned = 0.5 + 0.62 * f.powf(0.8) + 0.06 * (f * 7.0).sin();
+        let len = chord * (spread + (fanned - spread) * droop);
+        let along = -0.25 + 0.2 * f + droop * (-0.45 + 0.85 * f);
+        let lean = add(n, scale(arm, along));
         let ll = (lean[0] * lean[0] + lean[1] * lean[1]).sqrt().max(1e-3);
-        let end = add(root, scale(lean, len / ll));
-        s.part(root, end, rf, q);
+        (root, scale(lean, 1.0 / ll), len)
+    };
+    for i in 0..rows {
+        let (root, u, len) = feather(i);
+        s.part(root, add(root, scale(u, len)), rf, q);
     }
     // the primaries fanned from the hand, the outer ones longest, parted at the tips
-    let fan = 0.1 + 0.16 * open;
+    let fan = 0.1 + 0.16 * open + 0.1 * droop;
     let side = if n[0] * (-arm[1]) + n[1] * arm[0] > 0.0 {
         1.0
     } else {
@@ -571,14 +580,12 @@ pub fn wing(s: &mut Sheet, shoulder: [f32; 2], w: Wing, c: [f32; 4], q: [f32; 4]
         if i % 2 == 1 {
             continue;
         }
-        let f = (i as f32 + 0.3) / rows as f32;
-        let root = mix2(shoulder, wrist, f);
-        let len = chord * (1.08 - 0.25 * f);
-        let lean = add(n, scale(arm, -0.25 + 0.2 * f));
-        let ll = (lean[0] * lean[0] + lean[1] * lean[1]).sqrt().max(1e-3);
-        let a = add(root, scale(lean, len * 0.5 / ll));
-        let b = add(root, scale(lean, len * 0.92 / ll));
-        s.line(a, b, 0.0035);
+        let (root, u, len) = feather(i);
+        s.line(
+            add(root, scale(u, len * 0.5)),
+            add(root, scale(u, len * 0.92)),
+            0.0035,
+        );
     }
     for i in 0..7 {
         let f = i as f32 / 6.0;

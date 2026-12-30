@@ -4,8 +4,8 @@
 //! rolled into a rattle (the crane's rolled "r"), the hen's call quicker and higher, two notes to the
 //! cock's one, so a pair's unison call is heard as one. The far roost is the same call, a long way off and
 //! many at once. A leap's wings are the wind machine's cloth drum turned a turn; a tossed stick the
-//! woodblock; a crane coming down on the water a splash; a wave lifting off a drum roll on the clockwork
-//! drum with the wind machine at full turn and a chord rolled on the piano.
+//! woodblock; a crane coming down on the water a splash; a wave lifting off the cloth drum beaten in
+//! wingbeats over a soft roll on the clockwork drum, and a chord rolled on the piano.
 //!
 //! Every voice is a fixed array: nothing is allocated on the audio thread. A hundred people calling at once
 //! are heard as the roost is, the nearest few clearly and the rest as its din: the calls take the fourteen
@@ -195,7 +195,7 @@ impl Voice {
             roll_next: 0.0,
             roll_gain: 0.0,
             roll_long: 1.0,
-            snare: Reson::new(2400.0, 0.004, rate),
+            snare: Reson::new(1100.0, 0.006, rate),
             drum: Reson::new(160.0, 0.08, rate),
             wind: Reson::new(1100.0, 0.0012, rate),
             wind_gain: 0.0,
@@ -219,7 +219,7 @@ impl Voice {
             self.calls = [Call::default(); CALLS];
             self.beads = [Call::default(); BEADS];
             self.gusts = [Gust::default(); GUSTS];
-            self.snare = Reson::new(2400.0, 0.004, rate);
+            self.snare = Reson::new(1100.0, 0.006, rate);
             self.drum = Reson::new(160.0, 0.08, rate);
             self.wind = Reson::new(1100.0, 0.0012, rate);
         }
@@ -331,7 +331,10 @@ impl Voice {
                         self.roll_left = long * 0.5;
                         self.roll_long = self.roll_long.max(self.roll_left);
                     }
-                    self.roll_gain = self.roll_gain.max(0.2 + 0.3 * size);
+                    self.roll_gain = self.roll_gain.max(0.1 + 0.15 * size);
+                    // and the cloth drum turned for the wingbeats going up, which carry it
+                    let beats = (long * 2.8).round().max(2.0) as u8;
+                    self.gust(0.0, 0.3 + 0.3 * size, 300.0, long, beats);
                     let sc = self.ears.scene.get() as u8;
                     let chord = self.piano.now_chord(sc);
                     self.piano.flourish(chord);
@@ -419,8 +422,7 @@ impl Voice {
         // (by the root of how many are up, so a sky full is a breeze and not a gale; the crank's turn heard)
         let turn = 0.75 + 0.25 * (TAU * 0.7 * self.crank).sin();
         self.crank = (self.crank + 1.0 / rate) % 100.0;
-        let want = self.ears.air.get().clamp(0.0, 1.0).sqrt() * 0.2 * turn
-            + if self.roll_left > 0.0 { 0.08 } else { 0.0 };
+        let want = self.ears.air.get().clamp(0.0, 1.0).sqrt() * 0.2 * turn;
         self.wind_gain += (want - self.wind_gain) * (1.0 / (0.4 * rate));
         if self.wind_gain > 1e-4 {
             let n = self.noise.white();

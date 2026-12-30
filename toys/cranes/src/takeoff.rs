@@ -22,6 +22,10 @@ pub const UP: f32 = 0.7;
 const HIP: f32 = 0.62;
 /// A person's crane comes back down this long after it went (s).
 pub const BACK: f32 = 4.5;
+/// The reader's comes back after this long (s), having circled out over the river and back in sight, and
+/// glides in from this high (m) over this long (s), low and close, in sight the whole way.
+pub const ME_BACK: f32 = 5.6;
+const ME_GLIDE: (f32, f32) = (1.9, 3.0);
 
 /// Crane `i` starts to go up `wait` seconds from now. A crane already going, or gone, is left as it is.
 pub fn rise(r: &mut Roost, i: usize, go: f32, wait: f32) {
@@ -75,11 +79,15 @@ pub fn aloft(r: &mut Roost, i: usize, dt: f32) {
             c.z = c.to[1];
             c.act = crate::roost::Act::Stand;
             c.at = 0.0;
-            let h = r.r.range(8.0, 14.0);
+            let (h, long) = if who == Who::Me {
+                ME_GLIDE
+            } else {
+                (r.r.range(8.0, 14.0), 4.0)
+            };
             r.cranes[i].air = Air::Landing {
                 h,
                 from: t,
-                at: t + 4.0,
+                at: t + long,
             };
             if who != Who::Wild {
                 // the same crane, coming round: the one flying off is it
@@ -164,4 +172,41 @@ pub fn pose(u: f32) -> Pose {
 /// Whether its feet are on the water at `u` (for the spray): running, the near foot down.
 pub fn splashing(u: f32) -> bool {
     (0.22..0.62).contains(&u) && (TAU * 4.0 * u * RISE).sin() < 0.2
+}
+
+/// Where a crane gliding in is, `k` (0..1) through its glide from `h` m up: (height, across). It comes from
+/// behind it and down, flattening out over the water; the reader's comes in close (a fifth of its distance
+/// behind, not six metres, which near the blind is off the glass).
+pub fn gliding(c: &Crane, h: f32, k: f32) -> (f32, f32) {
+    let m = 1.0 - k;
+    let back = if c.who == Who::Me { 0.2 * c.z } else { 6.0 };
+    (h * m * m, c.x - c.face * back * m * m.sqrt())
+}
+
+/// Where the reader's crane is making for, `u` (0..1) through its flight: out over the river a few lengths
+/// and round, in sight, and back to where its glide in begins (the flier is drawn about its middle, 0.6 m
+/// over the glide's feet).
+fn circling(home: [f32; 2], face: f32, u: f32) -> [f32; 3] {
+    let u = u.clamp(0.0, 1.0);
+    let k = (PI * u).sin();
+    let z = home[1];
+    let x = home[0] - face * 0.2 * z + face * 1.1 * (TAU * u).sin();
+    [x, ME_GLIDE.0 + 0.6 + 1.2 * k, z + 5.0 * k]
+}
+
+/// The reader's crane in the air after it went up at dawn: steered round its circle so it stays in sight.
+pub fn steer(f: &mut Flier, home: [f32; 2], face: f32, u: f32, dt: f32) {
+    let ahead = 0.12;
+    let span = ME_BACK - RISE;
+    let t = circling(home, face, u + ahead);
+    let mut want = [0.0; 3];
+    for k in 0..3 {
+        want[k] = (t[k] - f.p[k]) / (ahead * span);
+    }
+    let speed = (want[0].powi(2) + want[1].powi(2) + want[2].powi(2)).sqrt();
+    let cap = if speed > 6.0 { 6.0 / speed } else { 1.0 };
+    let pull = (6.0 * dt).min(1.0);
+    for k in 0..3 {
+        f.v[k] += (want[k] * cap - f.v[k]) * pull;
+    }
 }

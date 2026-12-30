@@ -5,8 +5,8 @@
 //     the print by stencil); its S-shaped curve; its grain, new each frame
 //   the stand: each drawing's cel lies a hair differently on the pegs (p1.zw, px); the lamps' exposure a
 //     little different each frame (p0.y)
-//   the printer and the projector: the gate's weave, white sparkle where the negative took dust, the lamp's
-//     fall-off at the corners
+//   the printer and the projector: the gate's weave and the lamp's fall-off at the corners (the negative's
+//     dust left out: in a still it reads as a mark in the drawing)
 //   the tint (centre.xy, p0.x: its colour): the print's base dyed, so the whites take the dye and the
 //     blacks stay black; a new scene is a new piece of print, spliced in (p1.y: the splice, a jump and a
 //     flash)
@@ -42,16 +42,6 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let gr = hash2(cell + vec2<f32>(e * 7.13, e * 3.31)) + hash2(cell * 1.7 + vec2<f32>(e * 1.9, 0.0)) - 1.0;
   lum = lum + gr * 0.06 * (0.3 + 2.2 * lum * (1.0 - lum)) * (1.0 - 0.6 * still);
 
-  // the negative's dust prints as white sparkle (the print's dark specks are left out: in a still they read
-  // as a fault in the drawing, not the film)
-  for (var i = 0; i < 3; i = i + 1) {
-    let h = hash2(vec2<f32>(e * 0.37, f32(i) * 13.1));
-    let at = vec2<f32>(hash2(vec2<f32>(e, f32(i) + 2.0)), hash2(vec2<f32>(f32(i) + 4.0, e))) * size;
-    let rad = (0.8 + 2.2 * hash2(vec2<f32>(e, f32(i) * 7.0))) * ppp;
-    let d = length(px - at) / rad;
-    let on = select(0.0, 1.0, h > 0.7) * moving;
-    lum = mix(lum, 1.0, on * clamp(1.5 - d, 0.0, 1.0));
-  }
   // the splice: the frame after it a little brighter where the cement is
   lum = lum + u.p1.y * 0.25;
 

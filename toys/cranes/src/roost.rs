@@ -200,7 +200,7 @@ pub struct Crane {
     pub air: Air,
     /// moves still to come in this dance bout
     pub bout: u8,
-    cool: f32,
+    pub(crate) cool: f32,
     /// a call or a dance caught from a neighbour, due in this many seconds
     pub(crate) answer_in: f32,
     pub(crate) catch_in: f32,
@@ -445,7 +445,10 @@ impl Roost {
             self.cranes[i].ring = 0.0;
         }
         match m {
-            Move::Call => self.call(i),
+            Move::Call => {
+                self.call(i);
+                self.answer_people(i);
+            }
             Move::Bow => self.dance(i, Act::Bow),
             Move::Leap => self.dance(i, Act::Leap),
             Move::Toss => self.dance(i, Act::Toss),
@@ -465,6 +468,9 @@ impl Roost {
         c.at = 0.0;
         c.cool = 2.2;
         c.answer_in = -1.0;
+        if matches!(c.who, Who::Other(_)) {
+            c.ring = 0.0;
+        }
         let (x, z, female, who, mate) = (c.x, c.z, c.female, c.who, c.mate);
         self.events.push(Ev::Call { x, z, female, who });
         // the mate joins at once: the unison call is the pair's

@@ -321,4 +321,18 @@ Three critic rounds each, every round a fresh critic from stills, sheets and spe
   figures, with a stronger quiet ring and a ring running out at each of their moves. The print's scratch and dark
   specks taken out. Sound: the piano's first chord struck at once; the call's bellows swell in over 80 ms with a
   softer formant and a darker filter; the roll swells and dies, shorter and quieter, the wind machine by the root of
-  how many are up. Called after round 3 (the cap).
+  how many are up.
+- **Round 3:** lovely; the liftoff, the crowns, the crowd's variety, the silence and the wash fixed. Left: the
+  sandbar's hard cel line broke at its right end into a soft, ragged notch; the other person's crane not findable
+  in the together film (it needs a place of its own, a visible ring, and to answer the reader's calls); the
+  foreground empty after liftoff; the near wing in the bow a rectangular block; a faint dot on the sandbar; a
+  1.5 s hiss at liftoff.
+- *Response (final pass):* each sandbar laid in as one clean shape, its ends rounded and inked round; the first
+  other person stands in the near shallows left of the reader's crane, against the sandbar's light sand and kept
+  clear of other figures, with a steadier, plainer grey ring; a call between people is answered a beat later both
+  ways (the reader's by the nearest two people's cranes, a person's by the reader's crane at most once in four
+  seconds), the same on both phones; after its liftoff the reader's crane circles out over the river in sight and
+  glides back in low and close; a drooped wing's feathers fan from the arm, short at the body and longest at the
+  wrist, so its trailing edge curves into the primaries; the dot was the negative's white dust sparkle, taken out
+  of the print; the liftoff's roll softer and darker, carried by the cloth drum beaten in wingbeats, the wind
+  machine no longer turned up with it. Loop closed after round 3.
