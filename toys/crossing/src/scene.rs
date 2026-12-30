@@ -52,7 +52,7 @@ impl View {
         (d > 0.5).then(|| self.f * (EYE - y) / d)
     }
 
-    fn x_at(&self, sx: f64, z: f64) -> f64 {
+    pub fn x_at(&self, sx: f64, z: f64) -> f64 {
         (sx - self.w * 0.5) * z / self.f
     }
 }
@@ -137,6 +137,9 @@ pub mod paint {
     pub const HILLS: [f32; 3] = [0.52, 0.56, 0.62];
     pub const GRASS: [f32; 3] = [0.82, 0.66, 0.34];
     pub const GRASS_DRY: [f32; 3] = [0.90, 0.78, 0.50];
+    /// a cloud's shadow on the dry grass, and the dust the wind lifts off it
+    pub const SHADE: [f32; 3] = [0.62, 0.52, 0.33];
+    pub const HAZE: [f32; 3] = [0.93, 0.86, 0.70];
     pub const GRASS_GREEN: [f32; 3] = [0.55, 0.56, 0.26];
     pub const BUSH: [f32; 3] = [0.20, 0.31, 0.16];
     pub const CUT: [f32; 3] = [0.60, 0.40, 0.26];
@@ -300,7 +303,13 @@ pub fn cover(pen: &mut Pen, v: &View, rect: [f32; 4], alpha: f32, flow: f64) {
                 // the river's marks move with it: the same marks, a little further along
                 sx += flow * v.scale(z) % (step_x as f64);
             }
-            let here = surface(v, sx, jy as f64);
+            let mut here = surface(v, sx, jy as f64);
+            if let Surface::Water(wx, wz) = here {
+                // and its paint is the river's where the current has carried it: the light on it drifts
+                // downstream as the water does, rather than lying still under the moving marks
+                let along = flow / 0.9 * crate::herd::current(wz);
+                here = Surface::Water(wx - along, wz);
+            }
             let r = pen.r();
             let col = ground(here, v, jy as f64, r);
             let w = size * (0.56 + 0.2 * pen.r() as f32);

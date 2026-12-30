@@ -22,6 +22,8 @@ const ZEBRA: [f32; 3] = [0.84, 0.82, 0.76];
 const STRIPE: [f32; 3] = [0.10, 0.09, 0.09];
 /// The reader's animal: the sun caught on it, warm.
 pub const MARK: [f32; 3] = [1.0, 0.86, 0.55];
+/// The light on another person's animal: paler and cooler than the reader's gold, so the two never mix up.
+pub const MARK_THEIRS: [f32; 3] = [0.93, 0.9, 0.8];
 
 /// How an animal is painted: one of the herd's, the reader's own, or a stranger's (marked quietly).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -51,6 +53,8 @@ impl Pose {
             State::Climb => -0.25,
             // swimming, the head held up out of the water and the hindquarters low
             State::Swim => -0.28,
+            // the reader's, pushed on at the lip, leans out over the edge
+            State::Plain if a.hold && a.who == crate::herd::Who::Me => 0.2,
             _ => 0.0,
         };
         let sunk = match a.state {
@@ -209,8 +213,8 @@ fn lifted(a: &Beast) -> f64 {
 /// A zebra's bones: a horse's straight back and round rump, a short upright mane, a dark muzzle.
 fn zebra(a: &Beast) -> Vec<Bone> {
     let mut v: Vec<Bone> = Vec::with_capacity(16);
-    // (striped legs, grey from any distance)
-    legs(a, [0.38, 0.37, 0.35], &mut v);
+    // (striped to the hoof, a pale grey from any distance)
+    legs(a, [0.6, 0.58, 0.54], &mut v);
     let d = lifted(a);
     v.push(bone(
         [-0.6, 0.98, 0.0],
@@ -294,7 +298,7 @@ pub fn beast(pen: &mut Pen, v: &View, a: &Beast, look: Look) {
         pen.curve(px, (w as f32 * s).max(min), col, alpha, 0.1);
     }
     if a.kind == Kind::Zebra {
-        stripes(pen, v, &pose, s, far);
+        stripes(pen, v, &pose, a, s, far);
     } else if s > 9.0 {
         brindle(pen, v, &pose, s, a.seed, look);
     }
@@ -307,8 +311,13 @@ pub fn beast(pen: &mut Pen, v: &View, a: &Beast, look: Look) {
 fn rim(pen: &mut Pen, v: &View, pose: &Pose, bones: &[Bone], s: f32, a: &Beast, look: Look) {
     let (extra, alpha) = match look {
         Look::Mine => (1.6, 0.95),
-        Look::Theirs => (0.8, 0.4),
+        Look::Theirs => (1.0, 0.55),
         Look::Wild => return,
+    };
+    let col = if look == Look::Mine {
+        MARK
+    } else {
+        MARK_THEIRS
     };
     let k = a.rim as f32;
     if k < 0.02 {
@@ -319,7 +328,7 @@ fn rim(pen: &mut Pen, v: &View, pose: &Pose, bones: &[Bone], s: f32, a: &Beast, 
             pen.curve(
                 px,
                 (*w as f32 * s).max(0.55 * pen.ppp) + extra * pen.ppp,
-                MARK,
+                col,
                 alpha * k,
                 0.05,
             );
@@ -341,7 +350,7 @@ fn seen(v: &View, pose: &Pose, pts: [[f64; 3]; 3]) -> Option<[[f32; 2]; 3]> {
 fn warm(c: [f32; 3], look: Look) -> [f32; 3] {
     let k = match look {
         Look::Mine => 0.42,
-        Look::Theirs => 0.16,
+        Look::Theirs => 0.2,
         Look::Wild => return c,
     };
     let lum = (c[0] + c[1] + c[2]) / 3.0;
@@ -366,32 +375,143 @@ fn shade(c: [f32; 3], seed: u32, i: usize) -> [f32; 3] {
     ]
 }
 
-/// A zebra's broad stripes down its flank and neck: fewer and bolder far off, so it never reads as a white
-/// animal.
-fn stripes(pen: &mut Pen, v: &View, pose: &Pose, s: f32, far: bool) {
-    let (n, step) = if far { (4, 0.3) } else { (8, 0.13) };
-    let w = if far { 0.08 } else { 0.05 };
+/// A zebra's stripes as a plains zebra wears them: upright bands down the barrel and shoulder, bending back
+/// over the rump into the long diagonal "saddle" stripes and level bands across the haunch, bands round the
+/// neck running up into the mane, and fine ones down the face. Only what stands clear of the water: a
+/// swimmer's flank is under, so only its neck and face show stripes, never bands lying on the surface.
+fn stripes(pen: &mut Pen, v: &View, pose: &Pose, a: &Beast, s: f32, far: bool) {
+    let d = lifted(a);
+    let min = 0.55 * pen.ppp;
+    let band = |pen: &mut Pen, pts: [[f64; 3]; 3], w: f64, alpha: f32| {
+        if let Some(px) = dry(v, pose, pts) {
+            pen.curve(px, (w as f32 * s).max(min), STRIPE, alpha, 0.25);
+        }
+    };
+    // the barrel and shoulder: upright, the rear ones bending back toward the belly
+    let n = if far { 5 } else { 9 };
+    let gap = 0.68 / n as f64;
     for k in 0..n {
-        let f = -0.5 + step * k as f64;
-        let top = if f > 0.3 { 1.3 - 0.3 * (f - 0.3) } else { 1.16 };
-        if let Some([a, _, b]) = seen(
-            v,
-            pose,
-            [[f, top, 0.0], [f + 0.02, 0.95, 0.0], [f + 0.05, 0.7, 0.0]],
-        ) {
-            pen.line(a, b, (w * s).max(0.65 * pen.ppp), STRIPE, 0.95, 0.3);
-        }
+        let f = 0.36 - gap * k as f64;
+        let bend = 0.05 * k as f64 / n as f64;
+        let top = if f > 0.2 { 1.2 } else { 1.15 };
+        band(
+            pen,
+            [
+                [f + 0.01, top, 0.0],
+                [f - 0.01, 0.95, 0.0],
+                [f - bend - 0.02, 0.68, 0.0],
+            ],
+            if far { 0.045 } else { 0.03 },
+            0.95,
+        );
     }
-    // and round the chest and down the face, seen from in front
-    for side in [-0.2, -0.1, 0.0, 0.1, 0.2] {
-        if let Some([a, _, b]) = seen(
-            v,
-            pose,
+    if far {
+        return;
+    }
+    // over the rump: the saddle stripes sweeping back, then level bands across the haunch
+    for k in 0..3 {
+        let k = k as f64;
+        band(
+            pen,
+            [
+                [-0.33 - 0.03 * k, 1.14, 0.0],
+                [-0.47 - 0.02 * k, 1.04 - 0.06 * k, 0.0],
+                [-0.64, 0.98 - 0.09 * k, 0.0],
+            ],
+            0.026,
+            0.92,
+        );
+    }
+    for k in 0..2 {
+        let u = 0.8 - 0.07 * k as f64;
+        band(
+            pen,
+            [
+                [-0.66, u, 0.0],
+                [-0.52, u + 0.01, 0.0],
+                [-0.38, u + 0.03, 0.0],
+            ],
+            0.024,
+            0.9,
+        );
+    }
+    head_stripes(pen, d, &band);
+}
+
+/// One stripe laid by a pen: three skeleton points, its width (m) and how thickly.
+type Band<'a> = dyn Fn(&mut Pen, [[f64; 3]; 3], f64, f32) + 'a;
+
+/// The zebra's stripes from the shoulder on: round the neck into the mane, fine down the face, and round
+/// the chest as seen from in front; `band` lays one where it stands clear of the water.
+fn head_stripes(pen: &mut Pen, d: f64, band: &Band) {
+    // round the neck: across it from the mane to the throat
+    let neck = [
+        [0.32, 1.06],
+        [0.56, 1.26 - 0.4 * d],
+        [0.78, 1.36 - 0.75 * d],
+    ];
+    for k in 0..5 {
+        let t = 0.12 + 0.17 * k as f64;
+        let q = |i: usize| {
+            (1.0 - t) * (1.0 - t) * neck[0][i]
+                + 2.0 * t * (1.0 - t) * neck[1][i]
+                + t * t * neck[2][i]
+        };
+        let dq = |i: usize| {
+            2.0 * (1.0 - t) * (neck[1][i] - neck[0][i]) + 2.0 * t * (neck[2][i] - neck[1][i])
+        };
+        let (cf, cu) = (q(0), q(1));
+        let (tf, tu) = (dq(0), dq(1));
+        let len = tf.hypot(tu).max(1e-3);
+        let (nf, nu) = (-tu / len * 0.14, tf / len * 0.14);
+        band(
+            pen,
+            [
+                [cf + nf, cu + nu, 0.0],
+                [cf, cu, 0.0],
+                [cf - nf * 0.9, cu - nu * 0.9, 0.0],
+            ],
+            0.024,
+            0.92,
+        );
+    }
+    // fine ones down the face
+    let (poll, nose) = ([0.78, 1.36 - 0.75 * d], [1.0, 1.02 - 0.6 * d]);
+    for k in 0..3 {
+        let t = 0.2 + 0.22 * k as f64;
+        let (cf, cu) = (
+            poll[0] + (nose[0] - poll[0]) * t,
+            poll[1] + (nose[1] - poll[1]) * t,
+        );
+        band(
+            pen,
+            [
+                [cf - 0.05, cu + 0.04, 0.0],
+                [cf, cu, 0.0],
+                [cf + 0.05, cu - 0.04, 0.0],
+            ],
+            0.014,
+            0.85,
+        );
+    }
+    // and round the chest, seen from in front
+    for side in [-0.15, -0.05, 0.05, 0.15] {
+        band(
+            pen,
             [[0.47, 1.12, side], [0.48, 0.95, side], [0.46, 0.78, side]],
-        ) {
-            pen.line(a, b, (w * s).max(0.8 * pen.ppp), STRIPE, 0.9, 0.3);
-        }
+            0.022,
+            0.85,
+        );
     }
+}
+
+/// Three skeleton points on the canvas only if all stand clear of the water.
+fn dry(v: &View, pose: &Pose, pts: [[f64; 3]; 3]) -> Option<[[f32; 2]; 3]> {
+    let pts = pts.map(|p| pose.at(p[0], p[1], p[2]));
+    if pts.iter().any(|p| p[1] < 0.03) {
+        return None;
+    }
+    Some(pts.map(|p| v.px(p[0], p[2], p[1])))
 }
 
 /// The brindling: dark bands down the forequarters, from the neck to the back of the ribs.
@@ -434,13 +554,18 @@ fn light(pen: &mut Pen, v: &View, a: &Beast, pose: &Pose, s: f32, look: Look) {
     let rim = a.rim as f32;
     let (w, alpha) = match look {
         Look::Mine => (0.12, 0.95),
-        Look::Theirs => (0.055, 0.6),
+        Look::Theirs => (0.06, 0.65),
         Look::Wild => return,
     };
     if rim < 0.02 {
         return;
     }
-    pen.curve(px, w * s + 0.6 * pen.ppp, MARK, alpha * rim, 0.15);
+    let col = if look == Look::Mine {
+        MARK
+    } else {
+        MARK_THEIRS
+    };
+    pen.curve(px, w * s + 0.6 * pen.ppp, col, alpha * rim, 0.15);
     if look == Look::Mine {
         // and its brow, where the light catches between the horns
         let d = a.head;

@@ -35,15 +35,15 @@ const JUNK: [&str; 12] = [
     "",
     "{",
     "null",
-    "{\"k\":\"p\",\"q\":1,\"x\":1e999,\"z\":0,\"s\":0,\"h\":0}",
-    "{\"k\":\"p\",\"q\":2,\"x\":0,\"z\":0,\"s\":9,\"h\":0}",
-    "{\"k\":\"p\",\"q\":3,\"x\":0,\"z\":0,\"s\":0,\"h\":7}",
-    "{\"k\":\"p\",\"q\":4,\"x\":0,\"z\":-5,\"s\":0,\"h\":0}",
+    "{\"k\":\"p\",\"i\":3,\"q\":1,\"x\":1e999,\"z\":0,\"s\":0,\"h\":0}",
+    "{\"k\":\"p\",\"i\":3,\"q\":2,\"x\":0,\"z\":0,\"s\":9,\"h\":0}",
+    "{\"k\":\"p\",\"i\":3,\"q\":3,\"x\":0,\"z\":0,\"s\":0,\"h\":7}",
+    "{\"k\":\"p\",\"i\":3,\"q\":4,\"x\":0,\"z\":-5,\"s\":0,\"h\":0}",
     "{\"k\":\"x\",\"q\":5}",
     "{\"k\":\"w\",\"q\":6,\"c\":1,\"n\":1,\"e\":9999}",
-    "{\"k\":\"p\",\"q\":7,\"x\":0,\"z\":450,\"s\":0,\"h\":1,\"name\":\"hi\"}",
+    "{\"k\":\"p\",\"i\":3,\"q\":7,\"x\":0,\"z\":450,\"s\":0,\"h\":1,\"name\":\"hi\"}",
     "[1,2,3]",
-    "{\"k\":\"p\",\"q\":\"8\",\"x\":0,\"z\":450,\"s\":0,\"h\":1}",
+    "{\"k\":\"p\",\"i\":3,\"q\":\"8\",\"x\":0,\"z\":450,\"s\":0,\"h\":1}",
 ];
 
 #[test]
@@ -54,6 +54,7 @@ fn forty_strangers_share_one_crossing() {
     let mut next_seat = 41;
     let dt = 0.1;
     let (mut agree, mut asked) = (0usize, 0usize);
+    let (mut clash, mut looked) = (0usize, 0usize);
     let mut steps = 0;
     while steps < 2400 {
         let now = steps as f64 * dt;
@@ -82,7 +83,7 @@ fn forty_strangers_share_one_crossing() {
                     b.push_back((seat, junk.clone()));
                     b.push_back((
                         seat,
-                        "{\"k\":\"p\",\"q\":1,\"x\":0,\"z\":450,\"s\":0,\"h\":1}".into(),
+                        "{\"k\":\"p\",\"i\":3,\"q\":1,\"x\":0,\"z\":450,\"s\":0,\"h\":1}".into(),
                     ));
                 }
             }
@@ -104,6 +105,12 @@ fn forty_strangers_share_one_crossing() {
         // after a settling second, every phone's herd crossing when the keeper's is (a few seconds' grace
         // each way: a phone's own herd may still be finishing a crossing the keeper's has ended)
         if steps % 10 == 0 && now > 10.0 {
+            let mut mine: Vec<usize> = phones.iter().filter_map(|p| p.herd.me()).collect();
+            assert_eq!(mine.len(), phones.len(), "a phone without its animal");
+            looked += mine.len();
+            mine.sort_unstable();
+            mine.dedup();
+            clash += phones.len() - mine.len();
             let k = phones[0].herd.crossing;
             for p in &phones[1..] {
                 asked += 1;
@@ -116,6 +123,21 @@ fn forty_strangers_share_one_crossing() {
     }
     let share = agree as f64 / asked as f64;
     eprintln!("{:.1}% of looks agreed", share * 100.0);
+    // every phone shows its own animal, and seldom two the same one (only for the moment after two pass
+    // on to the same one at once, until they hear each other)
+    assert!(
+        clash * 50 <= looked,
+        "{clash} of {looked} looks had two phones on one animal"
+    );
+    // and the same herd: the keeper's animals where every other phone has them
+    let (near, all) = phones[1..].iter().fold((0, 0), |(n, a), p| {
+        let (m, b) = alike(&phones[0].herd, &p.herd, 1.5);
+        (n + m, a + b)
+    });
+    assert!(
+        near * 10 >= all * 9,
+        "only {near} of {all} animals where the keeper has them"
+    );
     assert!(share > 0.85, "only {:.0}% of looks agreed", share * 100.0);
     rates(&hub.lock().unwrap().log, 240.0);
 }
@@ -155,20 +177,54 @@ fn junk_never_reads() {
     assert!(decode(&"x".repeat(5000)).is_none());
     let m = Msg::Part {
         q: 3,
+        i: 31,
         x: -34,
         z: 452,
         s: 2,
         h: 1,
     };
-    assert_eq!(decode(&encode(&m)), Some(m));
-    assert!(encode(&m).len() < 64);
+    assert_eq!(decode(&encode(&m)), Some(m.clone()));
+    assert!(encode(&m).len() < 72);
+    let herd = Herd::new(1);
     let w = Msg::World {
         q: 9,
         c: 1,
         n: 400,
         e: 120,
+        o: snap::HALF as u16,
+        d: snap::pack(&herd, snap::HALF),
+        r: snap::pack_crocs(&herd.crocs),
+        j: snap::pack_news(&herd, &[3, 200]),
     };
-    assert_eq!(decode(&encode(&w)), Some(w));
+    let text = encode(&w);
+    assert!(text.len() <= 660, "{} bytes", text.len());
+    // with all the news one can carry, still under the longest read and the relay's kilobyte
+    let full: Vec<usize> = (0..snap::MOST_NEWS).collect();
+    let most = encode(&Msg::World {
+        q: 9,
+        c: 1,
+        n: 65_535,
+        e: 300,
+        o: snap::HALF as u16,
+        d: snap::pack(&herd, snap::HALF),
+        r: snap::pack_crocs(&herd.crocs),
+        j: snap::pack_news(&herd, &full),
+    });
+    assert!(most.len() <= MOST_TEXT, "{} bytes", most.len());
+    assert!(decode(&most).is_some());
+    assert_eq!(decode(&text), Some(w.clone()));
+    // a world of the wrong shape: a half that isn't one, a letter not the alphabet's, too many animals
+    for bad in [
+        text.replace("\"o\":130", "\"o\":7"),
+        text.replacen("\"d\":\"", "\"d\":\"*", 1),
+        text.replacen("\"d\":\"", "\"d\":\"AAAA", 1),
+        text.replacen("\"j\":\"", "\"j\":\"AAAAA", 1),
+        text.replacen("\"j\":\"", "\"j\":\"_AAAAA", 1),
+    ] {
+        assert!(decode(&bad).is_none(), "{bad}");
+    }
+    // and an animal's part names one of the herd's that exists
+    assert!(decode(&encode(&m).replace("\"i\":31", "\"i\":260")).is_none());
 }
 
 #[test]
@@ -202,4 +258,63 @@ fn a_stranger_who_leaves_gives_their_animal_back() {
     a.link.step(&mut a.herd, 3.1, 0.1);
     assert_eq!(theirs(&a.herd), 0);
     assert_eq!(a.link.others(), 0);
+}
+
+/// Of the animals two phones both show (not either's own), how many are in the same state within `tol` m.
+fn alike(a: &Herd, b: &Herd, tol: f64) -> (usize, usize) {
+    let mut near = 0;
+    let mut all = 0;
+    for (x, y) in a.b.iter().zip(&b.b) {
+        if x.state == State::Gone && y.state == State::Gone || x.who == Who::Me || y.who == Who::Me
+        {
+            continue;
+        }
+        all += 1;
+        if x.state == y.state && (x.x - y.x).hypot(x.z - y.z) < tol {
+            near += 1;
+        }
+    }
+    (near, all)
+}
+
+#[test]
+fn two_phones_show_one_herd() {
+    let hub = Arc::new(Mutex::new(Hub::default()));
+    let mut a = join(&hub, 1, 0.0);
+    let mut b: Option<Phone> = None;
+    let dt = 1.0 / 30.0;
+    let mut worst: f64 = 1.0;
+    for k in 0..(40 * 30) {
+        let now = k as f64 * dt;
+        hub.lock().unwrap().now = now;
+        if k == 3 * 30 {
+            // the second comes a few seconds later, its own herd laid out as it opened
+            b = Some(join(&hub, 2, now));
+        }
+        // both push on now and then; the first one jumps and starts the crossing
+        if k == 4 * 30 {
+            a.herd.hold(true);
+        }
+        if k == 9 * 30 {
+            a.herd.hold(false);
+            b.as_mut().unwrap().herd.hold(true);
+        }
+        for p in std::iter::once(&mut a).chain(b.as_mut()) {
+            p.herd.run(dt);
+            p.herd.events.clear();
+            p.link.step(&mut p.herd, now, dt);
+        }
+        if let (Some(p), true) = (&b, now > 6.0) {
+            let (n, all) = alike(&a.herd, &p.herd, 1.5);
+            worst = worst.min(n as f64 / all as f64);
+        }
+    }
+    let b = b.unwrap();
+    assert!(worst > 0.85, "at worst only {:.0}% alike", worst * 100.0);
+    let (ma, mb) = (a.herd.me().unwrap(), b.herd.me().unwrap());
+    assert_ne!(ma, mb, "both have the same animal");
+    // each sees the other's, marked as theirs
+    assert_eq!(a.herd.b[mb].who, Who::Seat(2));
+    assert_eq!(b.herd.b[ma].who, Who::Seat(1));
+    assert!(b.herd.follow && !a.herd.follow);
 }

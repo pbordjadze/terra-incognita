@@ -11,14 +11,25 @@ impl Herd {
             0.0
         };
         let a = &mut self.b[i];
+        let (strong, kin, weak) = (unit(a.seed, 1), unit(a.seed, 2), unit(a.seed, 3));
         let pace = match a.who {
-            Who::Wild => 1.0 + 0.3 * a.bold,
+            // the strong push on, a few lag behind, and the weakest barely hold their own against the stream
+            Who::Wild if weak < 0.14 => 0.45 + 0.2 * strong,
+            Who::Wild => 0.7 + 0.55 * strong + 0.25 * a.bold,
             _ if a.hold => 1.6,
             // let go, a person's animal swims on easily and the current takes it further down
             _ => 0.75,
         };
-        // aim upstream of the ramp, so the current carries it on to it
-        let aim = RAMP - 2.5 - 3.5 * flow;
+        // aim upstream of the ramp, so the current carries it on to it; they swim in loose knots, each
+        // beside the ones it went in with, unevenly across the stream, and drift about in them as they go
+        let knot = [-4.6, -2.1, -1.4, 0.9, 3.8][(kin * 5.0) as usize % 5];
+        let own = (unit(a.seed, 4) - 0.5) * 2.4 + 0.7 * (0.43 * a.t + 6.3 * strong).sin();
+        let spread = (a.z - Z_NEAR).clamp(0.0, 12.0) / 12.0;
+        let mut aim = RAMP - 2.5 - 3.5 * flow + (knot + own) * spread;
+        if weak < 0.14 && a.who == Who::Wild {
+            // the weak are swept down to the ramp's far end, or past it
+            aim += 4.0 + 3.0 * strong;
+        }
         let (dx, dz) = (aim - a.x, Z_NEAR - 0.6 - a.z);
         let d = dx.hypot(dz).max(1e-3);
         let (wx, wz) = (dx / d * pace + flow, dz / d * pace);
@@ -89,11 +100,18 @@ impl Herd {
                 let i = self.grid[c][k] as usize;
                 let (x, z) = (self.b[i].x, self.b[i].z);
                 let mut push = [0.0, 0.0];
-                self.around(x, z, 1.5, |j, o| {
+                // swimmers keep further apart than the crush on the bank: water shows between them
+                let reach = if self.b[i].state == State::Swim {
+                    // some swim shoulder to shoulder, some keep a body's length of water about them
+                    1.3 + 1.4 * unit(self.b[i].seed, 5)
+                } else {
+                    1.5
+                };
+                self.around(x, z, reach, |j, o| {
                     if j != i && o.state == self.b[i].state {
                         let (dx, dz) = (x - o.x, (z - o.z) * 1.6);
                         let d = dx.hypot(dz).max(0.05);
-                        let k = (1.5 - d) / d;
+                        let k = ((reach - d) / d).max(0.0);
                         push[0] += dx * k;
                         push[1] += dz * k * 0.6;
                     }
@@ -101,7 +119,7 @@ impl Herd {
                 let a = &mut self.b[i];
                 a.x += push[0] * dt * 0.9;
                 let lip = if a.state == State::Plain {
-                    Z_LIP + 0.3
+                    lip_for(a)
                 } else {
                     Z_NEAR + 0.2
                 };
@@ -109,4 +127,13 @@ impl Herd {
             }
         }
     }
+}
+
+/// A number in [0, 1) of its own for a beast, the same on every phone (`k` picks which).
+pub(super) fn unit(seed: u32, k: u32) -> f64 {
+    let mut h = seed.wrapping_mul(0x9E37_79B1) ^ k.wrapping_mul(0x85EB_CA77);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    (h & 0xFFFF) as f64 / 65536.0
 }

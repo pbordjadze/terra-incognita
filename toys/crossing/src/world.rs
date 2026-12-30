@@ -1,29 +1,35 @@
 //! The world everyone with the toy open shares: one herd at the river, each person one wildebeest in it.
 //!
-//! Everything shared goes through `Net` (the seam: `Alone` today, the kit's line when it lands). What is
-//! sent, all JSON with short names and whole numbers (so nothing received can be NaN):
+//! Everything shared goes through `Net` (the seam: the kit's world line, `Mailbox`, or a harness's crowd).
+//! What is sent, all JSON with short names and whole numbers (so nothing received can be NaN):
 //!
-//! - **A part** (`{"k":"p","q":7,"x":-34,"z":452,"s":0,"h":1}`), from each person about their own animal: where
-//!   it is (decimetres), its state (`herd::State` as a number) and whether they are pushing on. Sent when the
-//!   state or the push changes, and otherwise once every 5 s to say they are still here; never faster than the
-//!   pacer lets (a burst of 2, then 0.3 a second).
-//! - **The world** (`{"k":"w","q":3,"c":1,"n":12,"e":140}`), from the keeper only (the lowest seat), once a
-//!   second while anyone else is here: whether the herd is crossing, how many crossings so far, its excitement.
-//!   A phone that hears the crossing has begun starts its own herd going; one that hears it has ended lets its
-//!   own herd's jumping die away.
+//! - **A part** (`{"k":"p","q":7,"i":31,"x":-34,"z":452,"s":0,"h":1}`), from each person about their own
+//!   animal: which of the herd's it is (`i`, the same number on every phone), where it is (decimetres), its
+//!   state (`herd::State` as a number) and whether they are pushing on. Sent when the state or the push
+//!   changes, and otherwise once every 5 s to say they are still here; never faster than the pacer lets (a
+//!   burst of 2, then 0.3 a second).
+//! - **The world** (`{"k":"w","q":3,"c":1,"n":12,"e":140,"o":0,"d":"…","r":"…"}`), from the keeper only (the
+//!   lowest seat), twice a second while anyone else is here: whether the herd is crossing, how many crossings
+//!   so far, its excitement, and half its herd (`o` the first animal, `d` each one's state and place packed
+//!   in four letters, `snap.rs`) with the crocodiles (`r`): about 560 bytes, the whole herd every second.
 //!
-//! Each phone runs its own herd, its own wild animals: the crocodiles, zebras and the herd's own wildebeest are
-//! never anyone. A stranger's part takes over one of the herd's animals near where it says it is (a soft mark
-//! fades in on it) and moves as the stranger pushes; when they leave it goes back to the herd, the mark fading
-//! out. The crossing itself is shared: one brave jumper anywhere starts it on every phone, and if enough of the
-//! people at the edge push at once, the keeper starts it for them.
+//! Every phone starts the same herd (one seed), and while it hears a keeper it follows the keeper's
+//! (`Herd::follow`): its own animals decide nothing, each takes the keeper's animal's state and is eased to
+//! where the keeper's stands, so two phones show one herd, within the line's lag. The reader's own animal is
+//! the one thing each phone moves itself: everyone else sees it as its part and the keeper's world say. A
+//! person's animal is the herd's animal of the number their part names; two who name the same one, the
+//! higher seat takes another. When they leave it goes back to the herd, the mark fading out. One brave jumper
+//! anywhere starts the crossing on every phone, and if enough of the people at the edge push at once, the
+//! keeper starts it for them. When the keeper leaves, the next lowest seat's herd goes on as the world.
 //!
 //! Nothing received is trusted: a message past `MOST_TEXT` bytes, of an unknown kind, with a field out of range
 //! or a sequence number already seen is dropped; at most `MOST_PEERS` strangers are followed (the rest are not
 //! drawn), and a stranger silent for 15 s is let go. Nothing is kept: when the last person leaves, the world
 //! is only the herd again.
 
-use crate::herd::{Herd, State, Who, Z_LIP};
+mod snap;
+
+use crate::herd::{Herd, State, Who, MOST, Z_LIP};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -89,25 +95,38 @@ impl Net for toy_kit::together::Mailbox {
 
 /// The most strangers followed and drawn at once, and the longest message read.
 pub const MOST_PEERS: usize = 64;
-pub const MOST_TEXT: usize = 160;
+pub const MOST_TEXT: usize = 1000;
 /// How often a part is sent with nothing changed, the keeper's world, and how long silence is borne.
 const STILL_HERE: f64 = 5.0;
-const WORLD_EVERY: f64 = 1.0;
+const WORLD_EVERY: f64 = 0.5;
 const SILENT: f64 = 15.0;
+/// How long a phone follows the keeper's herd after its last world.
+const FOLLOW_FOR: f64 = 3.0;
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "k", deny_unknown_fields)]
 pub enum Msg {
     #[serde(rename = "p")]
     Part {
         q: u32,
+        i: u16,
         x: i16,
         z: i16,
         s: u8,
         h: u8,
     },
     #[serde(rename = "w")]
-    World { q: u32, c: u8, n: u16, e: u16 },
+    World {
+        q: u32,
+        c: u8,
+        n: u16,
+        e: u16,
+        o: u16,
+        d: String,
+        r: String,
+        #[serde(default)]
+        j: String,
+    },
 }
 
 pub fn encode(m: &Msg) -> String {
@@ -120,14 +139,25 @@ pub fn decode(text: &str) -> Option<Msg> {
         return None;
     }
     let m: Msg = serde_json::from_str(text).ok()?;
-    let ok = match m {
-        Msg::Part { x, z, s, h, .. } => {
-            (-300..=300).contains(&x)
-                && (0..=1200).contains(&z)
-                && State::from_u8(s).is_some()
-                && h <= 1
+    let ok = match &m {
+        Msg::Part { i, x, z, s, h, .. } => {
+            (*i as usize) < MOST
+                && (-300..=300).contains(x)
+                && (0..=1200).contains(z)
+                && State::from_u8(*s).is_some()
+                && *h <= 1
         }
-        Msg::World { c, e, .. } => c <= 1 && e <= 300,
+        Msg::World {
+            c, e, o, d, r, j, ..
+        } => {
+            *c <= 1
+                && *e <= 300
+                && (*o as usize).is_multiple_of(snap::HALF)
+                && (*o as usize) < MOST
+                && snap::unpack(d).is_some_and(|v| *o as usize + v.len() <= MOST)
+                && snap::unpack_crocs(r, 3).is_some()
+                && snap::unpack_news(j).is_some()
+        }
     };
     ok.then_some(m)
 }
@@ -176,8 +206,8 @@ struct Peer {
     beast: Option<usize>,
 }
 
-/// What a part says, as it was last sent.
-type Said = (i16, i16, u8, u8);
+/// What a part says, as it was last sent: which animal, where, its state, the push.
+type Said = (u16, i16, i16, u8, u8);
 
 /// What a stranger in the herd might send now, for the kit's check (`Toy::stranger`): asked about once a
 /// second, its part a third of the time, as one of this herd's animals (its seat picks which) would be, pushing
@@ -187,9 +217,11 @@ pub fn stranger(herd: &Herd, now: f64, seat: u32, keeper: bool, roll: u64) -> Op
     if keeper || !roll.is_multiple_of(3) || herd.b.is_empty() {
         return None;
     }
-    let a = &herd.b[(seat as usize).wrapping_mul(2_654_435_761) % herd.b.len()];
+    let i = (seat as usize).wrapping_mul(2_654_435_761) % herd.b.len();
+    let a = &herd.b[i];
     Some(encode(&Msg::Part {
         q: (now.max(0.0) * 100.0) as u32 + 1,
+        i: i as u16,
         x: (a.x * 10.0).round().clamp(-300.0, 300.0) as i16,
         z: (a.z * 10.0).round().clamp(0.0, 1200.0) as i16,
         s: a.state as u8,
@@ -205,8 +237,12 @@ pub struct Link {
     said: Option<Said>,
     said_at: f64,
     world_at: f64,
-    /// the keeper last heard from and its last sequence number
+    /// which half of the herd the keeper's next world carries, and each animal's state as last sent
+    half: usize,
+    told: Vec<u8>,
+    /// the keeper last heard from, its last sequence number, and when
     keeper: Option<(u32, u32)>,
+    keeper_at: f64,
     /// messages sent, for the tests' and the frame's counts
     pub sent: u64,
 }
@@ -221,7 +257,10 @@ impl Link {
             said: None,
             said_at: -100.0,
             world_at: -100.0,
+            half: 0,
+            told: Vec::new(),
             keeper: None,
+            keeper_at: -100.0,
             sent: 0,
         }
     }
@@ -241,18 +280,47 @@ impl Link {
                 continue;
             }
             match decode(&text) {
-                Some(Msg::Part { q, x, z, s, h }) => {
-                    self.heard_part(herd, from, q, [x, z, s.into(), h.into()], now)
+                Some(Msg::Part { q, i, x, z, s, h }) => self.heard_part(
+                    herd,
+                    from,
+                    q,
+                    [i as i32, x.into(), z.into(), s.into(), h.into()],
+                    now,
+                ),
+                Some(Msg::World {
+                    q,
+                    c,
+                    e,
+                    o,
+                    d,
+                    r,
+                    j,
+                    ..
+                }) if self.heard_world(herd, &here, from, q, c, e) => {
+                    self.keeper_at = now;
+                    if let (Some(d), Some(r)) = (snap::unpack(&d), snap::unpack_crocs(&r, 3)) {
+                        snap::apply(herd, o as usize, &d);
+                        snap::apply_crocs(herd, &r);
+                    }
+                    for (i, s, x, z) in snap::unpack_news(&j).unwrap_or_default() {
+                        herd.apply(i, s, x, z);
+                    }
                 }
-                Some(Msg::World { q, c, n: _, e }) => self.heard_world(herd, &here, from, q, c, e),
-                None => {}
+                Some(Msg::World { .. }) | None => {}
             }
         }
+        let follow = !self.net.keeper() && now - self.keeper_at < FOLLOW_FOR;
+        if herd.follow && !follow {
+            herd.lead();
+        }
+        herd.follow = follow;
         self.let_go(herd, &here, now);
-        for p in self.peers.values() {
-            // only a fresh part says where it is now
-            if let (Some(i), true) = (p.beast, now - p.heard < 1.0) {
-                follow(herd, i, p, dt);
+        if !follow {
+            for p in self.peers.values() {
+                // only a fresh part says where it is now
+                if let (Some(i), true) = (p.beast, now - p.heard < 1.0) {
+                    lead_to(herd, i, p, dt);
+                }
             }
         }
         self.say(herd, now);
@@ -261,11 +329,13 @@ impl Link {
         }
     }
 
-    fn heard_part(&mut self, herd: &mut Herd, from: u32, q: u32, f: [i16; 4], now: f64) {
-        let Some(s) = State::from_u8(f[2] as u8) else {
+    fn heard_part(&mut self, herd: &mut Herd, from: u32, q: u32, f: [i32; 5], now: f64) {
+        let Some(s) = State::from_u8(f[3] as u8) else {
             return;
         };
-        if !self.peers.contains_key(&from) && self.peers.len() >= MOST_PEERS {
+        let i = f[0] as usize;
+        if i >= herd.b.len() || (!self.peers.contains_key(&from) && self.peers.len() >= MOST_PEERS)
+        {
             return;
         }
         let p = self.peers.entry(from).or_insert(Peer {
@@ -283,40 +353,60 @@ impl Link {
         }
         p.q = q;
         p.heard = now;
-        p.x = f[0] as f64 / 10.0;
-        p.z = f[1] as f64 / 10.0;
+        p.x = f[1] as f64 / 10.0;
+        p.z = f[2] as f64 / 10.0;
         p.s = s;
-        p.hold = f[3] == 1;
+        p.hold = f[4] == 1;
         let p = *p;
-        let beast = match p.beast {
-            Some(i) if fits(herd, i, &p) => Some(i),
-            other => {
-                if let Some(i) = other {
-                    release(herd, i);
-                }
-                adopt(herd, from, &p)
-            }
+        // the animal it names: theirs already, or one of the herd's; if it is mine, the higher seat moves on
+        let mine = herd.b[i].who == Who::Me;
+        if mine && from < self.net.me() {
+            let taken: Vec<usize> = self.peers.values().filter_map(|p| p.beast).collect();
+            herd.move_me(&taken, i);
+        } else if mine {
+            // they will hear mine and move on: say it soon
+            self.said = None;
+        }
+        let free = match herd.b[i].who {
+            Who::Wild => true,
+            Who::Seat(s) => s == from || !self.peers.get(&s).is_some_and(|o| o.beast == Some(i)),
+            Who::Me => false,
         };
+        let beast = if free { Some(i) } else { p.beast };
+        if let Some(old) = p.beast.filter(|&o| Some(o) != beast) {
+            release(herd, old);
+        }
         if let Some(e) = self.peers.get_mut(&from) {
             e.beast = beast;
         }
         if let Some(i) = beast {
-            herd.b[i].hold = p.hold;
+            let a = &mut herd.b[i];
+            a.who = Who::Seat(from);
+            a.hold = p.hold;
             // its phone says it went down: it goes down here too
-            if herd.b[i].state == State::Plain && p.s != State::Plain {
+            if a.state == State::Plain && p.s != State::Plain && p.s != State::Gone {
                 herd.go_down(i);
             }
         }
     }
 
-    fn heard_world(&mut self, herd: &mut Herd, here: &[u32], from: u32, q: u32, c: u8, e: u16) {
+    /// The keeper's world, if this is it and it is news: the crossing as it says. Whether it was.
+    fn heard_world(
+        &mut self,
+        herd: &mut Herd,
+        here: &[u32],
+        from: u32,
+        q: u32,
+        c: u8,
+        e: u16,
+    ) -> bool {
         // only the keeper's world counts, and only news
         if here.iter().min() != Some(&from) {
-            return;
+            return false;
         }
         if let Some((k, last)) = self.keeper {
             if k == from && q <= last {
-                return;
+                return false;
             }
         }
         self.keeper = Some((from, q));
@@ -327,6 +417,7 @@ impl Link {
             // the keeper's herd has stopped: ours lets its jumping die away
             herd.excite = herd.excite.min(0.1);
         }
+        true
     }
 
     /// Strangers who left the world, or fell silent, give their animals back to the herd.
@@ -356,6 +447,7 @@ impl Link {
         }
         let a = &herd.b[i];
         let now_said: Said = (
+            i as u16,
             (a.x * 10.0).round().clamp(-300.0, 300.0) as i16,
             (a.z * 10.0).round().clamp(0.0, 1200.0) as i16,
             a.state as u8,
@@ -363,12 +455,13 @@ impl Link {
         );
         let changed = self
             .said
-            .is_none_or(|s| s.2 != now_said.2 || s.3 != now_said.3);
+            .is_none_or(|s| s.0 != now_said.0 || s.3 != now_said.3 || s.4 != now_said.4);
         if (changed || now - self.said_at >= STILL_HERE) && self.pacer.ready(now) {
             self.q += 1;
-            let (x, z, s, h) = now_said;
+            let (i, x, z, s, h) = now_said;
             self.net.send(encode(&Msg::Part {
                 q: self.q,
+                i,
                 x,
                 z,
                 s,
@@ -380,7 +473,8 @@ impl Link {
         }
     }
 
-    /// The keeper: the world once a second, and the crossing begun when enough at the edge push together.
+    /// The keeper: the world twice a second, half the herd each time, and the crossing begun when enough at
+    /// the edge push together.
     fn keep(&mut self, herd: &mut Herd, here: &[u32], now: f64) {
         if here.len() < 2 {
             return;
@@ -400,14 +494,21 @@ impl Link {
         if pushing >= 2 && pushing * 3 >= people {
             herd.start();
         }
-        if now - self.world_at >= WORLD_EVERY {
+        if now - self.world_at >= WORLD_EVERY - 1e-6 {
             self.world_at = now;
             self.q += 1;
+            let o = self.half * snap::HALF;
+            self.half = (self.half + 1) % 2;
+            let j = snap::pack_news(herd, &self.news(herd, o));
             let m = Msg::World {
                 q: self.q,
                 c: u8::from(herd.crossing),
                 n: (herd.crossings % 65_536) as u16,
                 e: (herd.excite * 100.0).round().clamp(0.0, 300.0) as u16,
+                o: o as u16,
+                d: snap::pack(herd, o),
+                r: snap::pack_crocs(&herd.crocs),
+                j,
             };
             self.net.send(encode(&m));
             self.sent += 1;
@@ -415,27 +516,24 @@ impl Link {
     }
 }
 
-/// Whether the animal a stranger has is still where their part says (or near enough to be led there).
-fn fits(herd: &Herd, i: usize, p: &Peer) -> bool {
-    let a = &herd.b[i];
-    if a.state == State::Gone || a.state == State::Under {
-        return false;
+impl Link {
+    /// The animals the keeper's next world tells of: of the half it doesn't carry, those whose state has
+    /// changed since they were last sent (a jump, a climb out); and every carried one's state marked sent.
+    fn news(&mut self, herd: &Herd, o: usize) -> Vec<usize> {
+        self.told.resize(herd.b.len(), u8::MAX);
+        let mut news = Vec::new();
+        for (i, a) in herd.b.iter().enumerate() {
+            let s = a.state as u8;
+            let carried = (o..o + snap::HALF).contains(&i);
+            if carried || (self.told[i] != s && news.len() < snap::MOST_NEWS) {
+                if !carried {
+                    news.push(i);
+                }
+                self.told[i] = s;
+            }
+        }
+        news
     }
-    let behind = (p.s as u8) < (a.state as u8);
-    let far = (a.x - p.x).hypot(a.z - p.z) > 9.0;
-    !(behind || far)
-}
-
-/// A stranger takes over one of the herd's own near where they say they are.
-fn adopt(herd: &mut Herd, seat: u32, p: &Peer) -> Option<usize> {
-    let want = p.s;
-    let pick = herd
-        .nearest(p.x, p.z, |a| a.who == Who::Wild && a.state == want)
-        .or_else(|| herd.nearest(p.x, p.z, |a| a.who == Who::Wild && a.state == State::Plain))?;
-    let a = &mut herd.b[pick];
-    a.who = Who::Seat(seat);
-    a.hold = p.hold;
-    Some(pick)
 }
 
 /// A stranger's animal back to the herd.
@@ -447,8 +545,8 @@ fn release(herd: &mut Herd, i: usize) {
     }
 }
 
-/// A stranger's animal eased toward where their phone says it is.
-fn follow(herd: &mut Herd, i: usize, p: &Peer, dt: f64) {
+/// On the keeper's phone, a stranger's animal eased toward where their phone says it is.
+fn lead_to(herd: &mut Herd, i: usize, p: &Peer, dt: f64) {
     let a = &mut herd.b[i];
     if a.state != p.s || a.state == State::Down {
         return;
