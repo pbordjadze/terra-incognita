@@ -230,7 +230,7 @@ impl Match {
     /// counting in, or while a result stands, is the match's too (nothing happens), so no one plays early.
     pub fn touch(&mut self, t: f64) -> bool {
         self.update(t);
-        match self.stage {
+        let took = match self.stage {
             Stage::Playing { .. } => false,
             Stage::Ready => {
                 self.begin();
@@ -244,7 +244,9 @@ impl Match {
                 true
             }
             Stage::Countdown { .. } | Stage::Point { .. } => true,
-        }
+        };
+        watch::saw(self);
+        took
     }
 
     /// Back to Ready, the scores cleared (Together keeps its best).
@@ -273,6 +275,7 @@ impl Match {
         if self.events.len() > 64 {
             self.events.drain(..self.events.len() - 64);
         }
+        watch::saw(self);
     }
 
     fn step(&mut self, dt: f64) {
@@ -381,6 +384,7 @@ impl Match {
                 self.turn = self.next_in(self.turn, false);
             }
         }
+        watch::saw(self);
     }
 
     fn win(&mut self, outcome: Outcome) {
@@ -422,6 +426,7 @@ impl Match {
                 self.events.push(Event::Turn(self.turn));
             }
         }
+        watch::saw(self);
     }
 
     /// Someone sat down: one more seat, from now, with no rounds yet (none past [`MOST`]). Its index.
@@ -529,6 +534,9 @@ pub fn tally(
         })
         .collect()
 }
+
+#[path = "rounds_watch.rs"]
+pub mod watch; // (what a check sees of a toy's matches: off unless a check turns it on)
 
 #[cfg(test)]
 #[path = "rounds_tests.rs"]
