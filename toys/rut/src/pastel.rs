@@ -448,22 +448,21 @@ pub fn puff(c: &mut Chalk, p: &Puff, view: f64, stag: [f64; 2]) {
 /// round won).
 pub fn hind(c: &mut Chalk, bed: [f64; 2], mine: Rgb, hind: Option<&deer::Stance>) {
     let pale = mixc(DRY_GRASS, mine, 0.25);
-    for k in 0..7 {
-        let t = k as f64 / 7.0 * std::f64::consts::TAU;
-        let q = [bed[0] + t.cos() * 0.42, bed[1] + t.sin() * 0.16];
-        c.rub(q, 0.26, pale, 0.55);
+    // laid out the same every state from the bed's place, so it doesn't crawl
+    let mut lay = Rng::new((bed[0] * 1000.0).abs() as u64 ^ (bed[1] * 977.0).abs() as u64);
+    for _ in 0..6 {
+        let q = [bed[0] + lay.signed() * 0.4, bed[1] + lay.signed() * 0.14];
+        c.rub(q, 0.2 + 0.1 * lay.unit(), pale, 0.22);
     }
-    // the flattened stems, laid round the way she turned before lying down
-    for k in 0..9 {
-        let t = k as f64 / 9.0 * std::f64::consts::TAU;
-        let p = [bed[0] + t.cos() * 0.58, bed[1] + t.sin() * 0.24];
-        let q = [
-            bed[0] + (t + 0.5).cos() * 0.6,
-            bed[1] + (t + 0.5).sin() * 0.25,
-        ];
-        c.stroke(p, q, 0.05, mixc(pale, [1.0, 1.0, 0.95], 0.4), 0.9);
+    // the flattened stems, laid the way she turned before lying down: a few, unevenly
+    for _ in 0..6 {
+        let t = lay.unit() * std::f64::consts::TAU;
+        let (rx, ry) = (0.3 + 0.25 * lay.unit(), 0.1 + 0.12 * lay.unit());
+        let p = [bed[0] + t.cos() * rx, bed[1] + t.sin() * ry];
+        let q = [bed[0] + (t + 0.4).cos() * rx, bed[1] + (t + 0.4).sin() * ry];
+        c.stroke(p, q, 0.045, mixc(pale, [1.0, 1.0, 0.95], 0.3), 0.5);
     }
-    c.rub(bed, 0.2, mixc(pale, mine, 0.35), 0.5);
+    c.rub(bed, 0.16, mixc(pale, mine, 0.35), 0.3);
     if let Some(s) = hind {
         deer::deer(c, &deer::HINDK, s);
     }

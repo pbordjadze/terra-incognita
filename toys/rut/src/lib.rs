@@ -218,9 +218,12 @@ impl Rut {
     }
 }
 
-/// A ring of each player's chalk where their thumb goes, while their stag still plays itself: their
-/// half, waiting for them. It swells as their stag roars.
+/// Each player's chalk rubbed into the ground where their thumb goes, while their stag still plays
+/// itself: their half, waiting for them. A patch scumbled with the side of the stick and a few strokes
+/// at the slant of the floor's hatching, laid in the same place every state (only the stick's grain
+/// changes), that spreads a little as their stag roars.
 fn paint_cues(c: &mut Chalk, seats: &Seats, human: [bool; 2], duel: &Duel) {
+    let (sa, ca) = 0.42f64.sin_cos();
     for i in 0..2 {
         if human[i] {
             continue;
@@ -228,13 +231,22 @@ fn paint_cues(c: &mut Chalk, seats: &Seats, human: [bool; 2], duel: &Duel) {
         let at = c.view.world(seats.seat(i).middle());
         let at = [at[0], at[1] - duel::dir(i) * 0.6];
         let r = 0.5 + 0.12 * duel.stags[i].lift();
-        for k in 0..12 {
-            let t = k as f64 / 12.0 * std::f64::consts::TAU;
-            let p = [at[0] + t.cos() * r, at[1] + t.sin() * r];
-            let q = [at[0] + (t + 0.5).cos() * r, at[1] + (t + 0.5).sin() * r];
-            c.stroke(p, q, 0.08, pastel::MINE[i], 1.1);
+        let mut lay = Rng::new(31 + i as u64);
+        for _ in 0..7 {
+            let q = [at[0] + lay.signed() * r, at[1] + lay.signed() * r * 0.7];
+            c.rub(q, r * (0.35 + 0.2 * lay.unit()), pastel::MINE[i], 0.22);
         }
-        c.rub(at, 0.12, pastel::MINE[i], 0.9);
+        for _ in 0..9 {
+            let q = [at[0] + lay.signed() * r, at[1] + lay.signed() * r * 0.8];
+            let l = 0.14 + 0.12 * lay.unit();
+            c.stroke(
+                [q[0] - ca * l, q[1] - sa * l],
+                [q[0] + ca * l, q[1] + sa * l],
+                0.07,
+                pastel::MINE[i],
+                0.5,
+            );
+        }
     }
 }
 
