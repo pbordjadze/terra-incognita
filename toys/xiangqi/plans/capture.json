@@ -1,0 +1,3 @@
+{ "_": "A capture: Red's cannon jumps its screen (Black's own cannon on h7) and takes the horse on h9; the horse is lifted off the cloth with a click and laid among Red's takings at the edge.", "size": [1179, 2556], "ppp": 3, "seconds": 9, "fps": 24,
+  "events": [{"t": 0.8, "tap": "red-half"}, {"t": 2.0, "drag": ["h2", "h9"], "for": 1.0}],
+  "shots": [1.5, 2.6, 3.2, 3.8, 5.0, 8.5], "audio": true }
