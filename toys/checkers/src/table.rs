@@ -254,7 +254,8 @@ impl Table {
     pub fn set_rules(&mut self, rules: Rules) {
         self.settle();
         self.game.set_rules(rules);
-        self.thinker.cancel();
+        // what the toy remembered of positions was scored under the old rules
+        self.thinker.forget();
         self.pending = None;
         self.hold = None;
         if self.game.end.is_none() {
@@ -603,7 +604,17 @@ impl Table {
     /// The game given back from its moves under `rules`, the piles counted again; false (nothing changed)
     /// if the moves aren't a legal game.
     pub fn restore_game(&mut self, rules: Rules, lines: &[String]) -> bool {
-        let Some(g) = Game::restore(rules, lines) else {
+        self.restore_switched(rules, lines, &[])
+    }
+
+    /// The same, with the switches made during the game (`Game::restore_with`).
+    pub fn restore_switched(
+        &mut self,
+        rules: Rules,
+        lines: &[String],
+        changes: &[(usize, Rules)],
+    ) -> bool {
+        let Some(g) = Game::restore_with(rules, lines, changes) else {
             return false;
         };
         let mut piles = [0usize; 2];

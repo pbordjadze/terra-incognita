@@ -44,6 +44,11 @@ pub enum End {
 #[derive(Clone, Debug)]
 pub struct Game {
     pub rules: Rules,
+    /// The rules it began under, and each switch since: the plies played when the rules became these.
+    /// One change a ply at most, never to the rules already in force, so a game given back from them saves
+    /// them the same.
+    pub first: Rules,
+    pub changes: Vec<(usize, Rules)>,
     pub pos: Position,
     /// The moves so far, in order.
     pub played: Vec<Move>,
@@ -66,6 +71,8 @@ impl Game {
     pub fn from_position(rules: Rules, pos: Position) -> Game {
         let mut g = Game {
             rules,
+            first: rules,
+            changes: Vec::new(),
             pos,
             played: Vec::new(),
             seen: vec![pos.hash()],
@@ -85,6 +92,14 @@ impl Game {
 
     /// The rules changed mid-game (a switch): the same position, the moves under the new rules.
     pub fn set_rules(&mut self, rules: Rules) {
+        let ply = self.played.len();
+        if self.changes.last().is_some_and(|c| c.0 == ply) {
+            self.changes.pop();
+        }
+        let before = self.changes.last().map_or(self.first, |c| c.1);
+        if rules != before {
+            self.changes.push((ply, rules));
+        }
         self.rules = rules;
         if !matches!(self.end, Some(End::Drawn(_))) {
             self.end = None;
@@ -203,17 +218,35 @@ impl Game {
 
     /// The game given back from its moves, or None if any is not legal where it stands.
     pub fn restore(rules: Rules, lines: &[String]) -> Option<Game> {
-        if lines.len() > MOST_MOVES {
+        Game::restore_with(rules, lines, &[])
+    }
+
+    /// The game given back from the rules it began under, its moves, and the switches made between them
+    /// (each at the plies played when it was made), or None if any move is not legal under the rules then,
+    /// or a switch is out of order or past the last move.
+    pub fn restore_with(
+        first: Rules,
+        lines: &[String],
+        changes: &[(usize, Rules)],
+    ) -> Option<Game> {
+        if lines.len() > MOST_MOVES || changes.len() > MOST_MOVES {
             return None;
         }
-        let mut g = Game::new(rules);
-        for l in lines {
-            let m = g.from_line(l)?;
-            if !g.play(&m) {
-                return None;
+        let mut g = Game::new(first);
+        let mut c = 0;
+        for i in 0..=lines.len() {
+            while changes.get(c).is_some_and(|x| x.0 == i) {
+                g.set_rules(changes[c].1);
+                c += 1;
+            }
+            if let Some(l) = lines.get(i) {
+                let m = g.from_line(l)?;
+                if !g.play(&m) {
+                    return None;
+                }
             }
         }
-        Some(g)
+        (c == changes.len()).then_some(g)
     }
 
     /// The moves as lines.

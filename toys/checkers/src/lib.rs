@@ -14,6 +14,7 @@ pub mod engine;
 pub mod figure;
 pub mod game;
 pub mod input;
+pub mod keep;
 pub mod layout;
 pub mod print;
 pub mod scene;
@@ -23,6 +24,7 @@ pub mod table;
 
 use game::board::{col, Side};
 use game::Rules;
+use keep::rules_of;
 use layout::Layout;
 use table::{Heard, Table, Who};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -61,23 +63,6 @@ pub struct Checkers {
     t: f64,
     print: i64,
     drawn: Option<i64>,
-}
-
-fn rules_of(on: [bool; 3]) -> Rules {
-    Rules {
-        forced: on[0],
-        flying: on[1],
-        men_back: on[2],
-    }
-}
-
-/// What is kept: the game's moves, its rules, who plays which side, the toy's strength.
-#[derive(serde::Serialize, serde::Deserialize)]
-struct Saved {
-    lines: Vec<String>,
-    rules: [bool; 3],
-    who: [Who; 2],
-    strength: usize,
 }
 
 impl Checkers {
@@ -159,8 +144,7 @@ impl Checkers {
     }
 
     fn rules_on(&self) -> [bool; 3] {
-        let r = self.table.game.rules;
-        [r.forced, r.flying, r.men_back]
+        keep::on_of(self.table.game.rules)
     }
 }
 
@@ -265,28 +249,12 @@ impl Toy for Checkers {
     }
 
     fn save(&self) -> Option<String> {
-        let s = Saved {
-            lines: self.table.game.lines(),
-            rules: self.rules_on(),
-            who: self.table.who,
-            strength: self.table.strength.index(),
-        };
-        serde_json::to_string(&s).ok()
+        keep::save(&self.table)
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
-        let Ok(s) = serde_json::from_str::<Saved>(saved) else {
-            return;
-        };
-        if s.lines.len() > game::MOST_MOVES {
-            return;
-        }
-        if self.table.restore_game(rules_of(s.rules), &s.lines) {
-            self.table.who = s.who;
-            self.table.strength = engine::Strength::from_index(s.strength);
-            if !self.table.anyone() {
-                self.table.matched.restart();
-            }
+        if keep::restore(&mut self.table, saved) {
+            self.drawn = None;
         }
     }
 
