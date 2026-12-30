@@ -182,9 +182,56 @@ pub fn burst(pen: &mut Pen, c: [f64; 2], r0: f64, r1: f64, n: usize, beat: f64) 
 /// Where seat k's score rosettes are pinned: on the far side of its right-hand wing (field metres).
 pub fn rosette_at(f: Field, k: usize, i: u32) -> [f64; 2] {
     let (front, face) = f.front(k);
-    let x = -left(k) * (PEN_W * 0.5 + 1.3 + 1.25 * i as f64);
+    let x = -left(k) * (PEN_W * 0.5 + 1.62 + 1.15 * i as f64);
     let y = f.wing_y(k, x).unwrap_or(front) - face * 1.0;
     [x, y]
+}
+
+/// A rosette's two ribbons hanging from under its frills toward `down`, splayed a little, each cut in a
+/// swallowtail at its end, the paper's white inside its outline (a won rosette's in its player's mark).
+fn ribbons(pen: &mut Pen, k: usize, c: [f64; 2], r: f64, down: [f64; 2], won: bool) {
+    // the ribbons: two tails hanging from under the frills, splayed a little, each cut in a swallowtail
+    // at its end, the paper's white inside its outline (a won rosette's tails in its player's mark)
+    let paper = pm([1.0, 1.0, 1.0, 1.0]);
+    let ppp = pen.sheet.ppp;
+    let side = [-down[1], down[0]];
+    for s in [-1.0, 1.0] {
+        let p = |along: f64, across: f64| {
+            [
+                c[0] + down[0] * along * r + side[0] * across * r,
+                c[1] + down[1] * along * r + side[1] * across * r,
+            ]
+        };
+        let (top, end) = (s * 0.18, s * 0.62);
+        let hw = 0.24;
+        let (a, b) = (p(0.3, top), p(2.1, end));
+        pen.painter.line(
+            [a[0] as f32, a[1] as f32],
+            [b[0] as f32, b[1] as f32],
+            (hw * r) as f32,
+            (0.6 * ppp) as f32,
+            paper,
+        );
+        let tail = [
+            p(0.3, top - hw),
+            p(2.2, end - hw),
+            p(1.9, end),
+            p(2.2, end + hw),
+            p(0.3, top + hw),
+        ];
+        pen.stroke_poly_px(&tail, 1.3, 0.0, 1.0);
+        if won {
+            // the player's mark down the tail's middle
+            let w = if k == 0 { 2.4 } else { 1.0 };
+            pen.stroke_px(
+                p(0.9, top + (end - top) * 0.33),
+                p(1.75, end * 0.97),
+                w,
+                0.0,
+                1.0,
+            );
+        }
+    }
 }
 
 /// One mark of seat k's score: a prize rosette, `r` px across its frills, at `c` (px), its two ribbons
@@ -198,27 +245,7 @@ pub fn rosette(pen: &mut Pen, k: usize, c: [f64; 2], r: f64, down: [f64; 2], won
     };
     let r = r * pop;
     let ppp = pen.sheet.ppp;
-    let side = [-down[1], down[0]];
-    // the ribbons
-    for s in [-1.0, 1.0] {
-        let a = [c[0] + side[0] * s * r * 0.3, c[1] + side[1] * s * r * 0.3];
-        let b = [
-            c[0] + down[0] * r * 1.5 + side[0] * s * r * 0.55,
-            c[1] + down[1] * r * 1.5 + side[1] * s * r * 0.55,
-        ];
-        pen.stroke_px(a, b, 2.6, 0.0, 1.0);
-        let notch = [b[0] - down[0] * r * 0.2, b[1] - down[1] * r * 0.2];
-        pen.stroke_px(
-            b,
-            [
-                notch[0] + side[0] * s * r * 0.2,
-                notch[1] + side[1] * s * r * 0.2,
-            ],
-            1.2,
-            0.0,
-            1.0,
-        );
-    }
+    ribbons(pen, k, c, r, down, won);
     let paper = pm([1.0, 1.0, 1.0, 1.0]);
     pen.painter.disc(
         [c[0] as f32, c[1] as f32],
@@ -343,57 +370,73 @@ pub fn hand(pen: &mut Pen, c: [f64; 2], u: [f64; 2]) {
 /// screen's corners, where the frame keeps its buttons.
 pub fn tally_at(f: Field, k: usize) -> ([f64; 2], [f64; 2]) {
     let (front, face) = f.front(k);
-    let x = -left(k) * (PEN_W * 0.5 + 0.6);
-    ([x, -face * f.hl + face * 0.75], [x, front - face * 0.35])
+    let x = -left(k) * (PEN_W * 0.5 + 0.85);
+    ([x, -face * f.hl + face * 0.5], [x, front - face * 1.0])
 }
 
-/// Seat k's tally: a shepherd's hazel stick with a notch for each sheep it must pen to win (`need`, more
-/// than half the flock), one cut deep and black for each sheep in its pen (`n`), the newest cut
-/// `fresh` seconds ago drawn with strokes round it. The last notch, the one that wins, is cut across the
-/// stick's end; so a glance at the two sticks says who is nearer and that it takes more than half.
+/// Seat k's tally: one shepherd's hazel stick with a V cut into its field-side edge for each sheep it must
+/// pen to win (`need`, more than half the flock), cut deep and inked black for each sheep in its pen (`n`),
+/// a pencilled tick where the rest are to go; the newest cut `fresh` seconds ago drawn with strokes round
+/// it. The last notch, the one that wins, is cut deeper with a cross beside it; so a glance at the two
+/// sticks says who is nearer and that it takes more than half.
 pub fn tally(pen: &mut Pen, f: Field, k: usize, n: usize, need: usize, fresh: f64) {
     let (a, b) = tally_at(f, k);
     let d = [b[0] - a[0], b[1] - a[1]];
     let l = d[0].hypot(d[1]).max(1e-6);
     let t = [d[0] / l, d[1] / l];
-    let w = 0.24;
-    // the stick: the paper's white inside its outline, a knot and the bark's lines
-    pen.dab(a, b, w, 1.0);
-    for s in [-1.0, 1.0] {
-        pen.line(at(a, t, 0.0, s * w), at(b, t, 0.0, s * w), 1.7);
-    }
-    pen.line(at(a, t, 0.0, -w), at(a, t, -0.06, w), 1.3);
-    pen.line(at(b, t, 0.0, -w), at(b, t, 0.08, w), 1.3);
+    let w = 0.27;
+    // the edge away from the pen's hurdles takes the cuts, so the stick and the hurdles never read as a pair of rails
+    let e = left(k) * if k == 0 { 1.0 } else { -1.0 };
     let step = l / (need as f64 + 0.2);
-    for i in 0..need {
-        let c = at(a, t, step * (i as f64 + 0.6), 0.0);
-        let last = i + 1 == need;
+    let mid = |i: usize| step * (i as f64 + 0.6);
+    // the stick: the paper's white inside its outline, its back edge one stroke, its ends cut slant
+    pen.dab(a, b, w, 1.0);
+    pen.line(at(a, t, 0.0, -e * w), at(b, t, 0.0, -e * w), 1.7);
+    pen.line(at(a, t, 0.0, -e * w), at(a, t, -0.07, e * w), 1.3);
+    pen.line(at(b, t, 0.0, -e * w), at(b, t, 0.09, e * w), 1.3);
+    // the notched edge: straight between the cuts, a V into the wood at each one made
+    let mut edge = [[0.0; 2]; 3 * 8 + 2];
+    let mut m = 0;
+    edge[m] = at(a, t, -0.07, e * w);
+    m += 1;
+    for i in 0..need.min(8) {
+        let c = mid(i);
         if i < n {
-            // a notch cut: a wedge of black across the stick, the winning one across it twice
-            let r = if last { 0.15 } else { 0.12 };
-            pen.dab(at(c, t, 0.0, -w * 1.5), at(c, t, 0.0, w * 1.5), r, 0.0);
+            let (half, deep) = if i + 1 == need {
+                (0.17, 1.15 * w)
+            } else {
+                (0.13, 0.9 * w)
+            };
+            edge[m] = at(a, t, c - half, e * w);
+            edge[m + 1] = at(a, t, c, e * (w - deep));
+            edge[m + 2] = at(a, t, c + half, e * w);
+            m += 3;
+            // the cut's dark: inked down into the V
+            let v = at(a, t, c, e * (w - deep * 0.62));
+            pen.dab(at(a, t, c, e * (w - deep * 0.2)), v, half * 0.32, 0.0);
             if i + 1 == n && fresh < 0.7 {
                 let grow = 1.0 - fresh / 0.7;
-                for s in [-1.0, 1.0] {
-                    for j in [-1.0, 0.0, 1.0] {
-                        let o = at(c, t, j * 0.22, s * (w + 0.18));
-                        let e = at(c, t, j * 0.4, s * (w + 0.18 + 0.4 * grow));
-                        pen.line(o, e, 1.2);
-                    }
+                for j in [-1.0, 0.0, 1.0] {
+                    let o = at(a, t, c + j * 0.22, e * (w + 0.16));
+                    let q = at(a, t, c + j * 0.4, e * (w + 0.16 + 0.4 * grow));
+                    pen.line(o, q, 1.2);
                 }
             }
         } else {
-            // where the next is to be cut: a pencilled dot
-            pen.faint(at(c, t, -0.03, 0.0), at(c, t, 0.03, 0.0), 1.6, 0.7);
-        }
-        if last {
-            // the winning notch marked beside the stick, on the field's side: a cross
-            let o = -left(k) * if k == 0 { 1.0 } else { -1.0 };
-            let m = at(c, t, 0.0, o * (w + 0.3));
-            pen.line(at(m, t, -0.14, -0.14), at(m, t, 0.14, 0.14), 1.4);
-            pen.line(at(m, t, -0.14, 0.14), at(m, t, 0.14, -0.14), 1.4);
+            // where the next is to be cut: a shallow pencilled V on the edge
+            let v = at(a, t, c, e * (w * 0.55));
+            pen.faint(at(a, t, c - 0.11, e * w), v, 1.4, 0.7);
+            pen.faint(v, at(a, t, c + 0.11, e * w), 1.4, 0.7);
         }
     }
+    edge[m] = at(a, t, l + 0.09, e * w);
+    m += 1;
+    pen.path(&edge[..m], 1.7);
+    // the winning notch marked beside the stick, past its cut edge: a cross
+    let c = at(a, t, mid(need.saturating_sub(1)), 0.0);
+    let x = at(c, t, 0.0, e * (w + 0.36));
+    pen.line(at(x, t, -0.14, -0.14), at(x, t, 0.14, 0.14), 1.4);
+    pen.line(at(x, t, -0.14, 0.14), at(x, t, 0.14, -0.14), 1.4);
 }
 
 /// Where a player's finger holds their dog: a paw print in their mark (solid for the bottom player, ringed
