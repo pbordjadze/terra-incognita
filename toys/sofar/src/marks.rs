@@ -2,8 +2,9 @@
 //!
 //! **Crossings.** Two rings of one whale's answers, measured from two places, cross at two points, and the
 //! answering whale was at one of them (as the SOFAR stations found a raft's charge from the waits at two
-//! listening posts). A third ring picks which: the point it passes through is lit full, the other dimmed.
-//! The answerer may have swum on since; a crossing is where it was when it answered, never where it is.
+//! listening posts). A third ring picks which, and is lit full; until there is one, the point nearer the
+//! answerer is lit a little less (so each find is one shaft of light, the same on every phone). The
+//! answerer may have swum on since; a crossing is where it was when it answered, never where it is.
 //!
 //! **Who is here.** While friends are in the sea, each of their whales, and this one, is a bulb under the
 //! table, its own pool of light under the glass (the same seat in the same place on every phone). A friend
@@ -104,20 +105,27 @@ pub fn crossings(world: &World) -> Vec<Mark> {
                 && dist(c.at, b.at) >= BASE_KM
         });
         let agrees = |p: &[f64; 2]| third.is_some_and(|c| (dist(*p, c.at) - c.r).abs() < AGREE_KM);
-        let chosen = pts.iter().any(agrees);
-        for p in &pts {
-            let k = match (chosen, agrees(p), pts.len()) {
-                (true, true, _) => 1.0,
-                (true, false, _) => 0.2,
-                (false, _, 1) => 0.9,
-                _ => 0.65,
-            };
-            out.push(Mark {
-                at: *p,
-                who,
-                strength: light * k,
-            });
-        }
+        // one shaft a find: the point the third ring agrees with, else the one nearer the answerer
+        let near = world
+            .whales
+            .get(who)
+            .map(|w| w.pos)
+            .filter(|p| p[0].is_finite() && p[1].is_finite() && p[0].abs() < 9e4);
+        let off = |p: &[f64; 2]| near.map_or(0.0, |n| dist(*p, n));
+        let (p, k) = match pts.iter().find(|p| agrees(p)) {
+            Some(p) => (*p, 1.0),
+            None => {
+                let Some(p) = pts.iter().min_by(|x, y| off(x).total_cmp(&off(y))) else {
+                    continue;
+                };
+                (*p, 0.85)
+            }
+        };
+        out.push(Mark {
+            at: p,
+            who,
+            strength: light * k,
+        });
     }
     out.sort_by(|x, y| y.strength.total_cmp(&x.strength));
     out.truncate(4);
@@ -191,7 +199,7 @@ mod tests {
         }
         let m = crossings(&w);
         assert!(dist(m[0].at, whale) < 1.0, "{m:?}");
-        assert!(m[0].strength > m[1].strength * 3.0);
+        assert_eq!(m.len(), 1, "one shaft a find: {m:?}");
     }
 
     #[test]

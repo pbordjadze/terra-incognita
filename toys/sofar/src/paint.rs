@@ -41,6 +41,8 @@ pub struct Lay<'a> {
     pub cam_heading: f64,
     /// This whale's glow after a call (0..1).
     pub called: f64,
+    /// A finger came down (1, easing to 0).
+    pub press: f64,
     pub fronts: [Front; 4],
     pub reduce: bool,
     /// The rings' crossings, and who is in the sea.
@@ -162,9 +164,9 @@ impl Lay<'_> {
         let mine = self.style(w.me);
         u[11] = [
             self.called as f32,
-            0.0,
+            self.press as f32,
             if mine > 0.0 { mine } else { -1.0 },
-            0.0,
+            (me.speed / crate::world::SWIM_KM_S) as f32,
         ];
         for (i, r) in w.rings.iter().take(12).enumerate() {
             let grow = ((w.now - r.born) / 0.6).clamp(0.0, 1.0);

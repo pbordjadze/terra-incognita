@@ -259,7 +259,20 @@ fn chart_at(x: f32, y: f32, foot: f32, dist: f32, px: vec2<f32>) -> f32 {
     v = v + 0.22 * ring(vec2<f32>(x, y), vec2<f32>(0.0), 115.0, foot, mine);
   }
   let d = card(vec2<f32>(x, y), u.v[3].w, 210.0, u.v[3].z);
-  v = v + (0.08 + 0.55 * u.v[11].x) * exp(-max(d, 0.0) / 22.0) * soap(px);
+  v = v + (0.08 + 0.55 * u.v[11].x + 0.4 * u.v[11].y) * exp(-max(d, 0.0) / 22.0) * soap(px);
+  // a finger come down: a ring of light pressed out from the whale, spreading as it fades
+  let pr = u.v[11].y;
+  if (pr > 0.01) {
+    v = v + 0.6 * pr * ring(vec2<f32>(x, y), vec2<f32>(0.0), 70.0 + 110.0 * (1.0 - pr), foot * 1.6, 0.0);
+  }
+  // its wake as it swims: a fading streak of light let through behind the flukes
+  let wa = u.v[3].w;
+  let wq = vec2<f32>(x * cos(wa) - y * sin(wa), x * sin(wa) + y * cos(wa));
+  let back = -wq.y - 0.47 * 210.0;
+  if (back > 0.0) {
+    let wide = 10.0 + 0.12 * back;
+    v = v + 0.32 * u.v[11].w * exp(-abs(wq.x) / wide) * exp(-back / 260.0) * soap(px);
+  }
   v = mix(v, 0.025, 1.0 - smoothstep(-foot * 0.8, foot * 0.8, d));
   // the table's dark toward the horizon and past the chart's edge
   let haze = 1.0 - exp(-dist / u.v[2].w);

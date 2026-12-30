@@ -71,6 +71,8 @@ pub struct Sofar {
     reduce: bool,
     cam_heading: f64,
     called: f64,
+    /// A finger came down on the glass: 1 then, easing to 0 in about half a second.
+    press: f64,
     last_call: f64,
     /// Calls heard lately, for the chart: where from, when made, how loud.
     incoming: Vec<Front>,
@@ -120,14 +122,18 @@ impl Sofar {
         let swimming = self.fingers.iter().find(|f| f.swimming);
         let me = self.world.me;
         let w = &mut self.world.whales[me];
+        // a finger coming down sets the whale off at once (a tap's lurch, then its call as it lifts);
+        // held or dragged, it swims on, turning as the finger is across from where it went down
         let target = if let Some(f) = swimming {
             let across = (f.last[0] - f.at[0]) / 90.0;
-            w.heading += across.clamp(-1.0, 1.0) * 0.9 * dt;
+            w.heading += across.clamp(-1.0, 1.0) * 1.4 * dt;
             SWIM_KM_S
+        } else if !self.fingers.is_empty() {
+            SWIM_KM_S * 0.5
         } else {
             0.0
         };
-        let k = if target > w.speed { 2.5 } else { 1.2 };
+        let k = if target > w.speed { 7.0 } else { 1.2 };
         w.speed += (target - w.speed) * (dt * k).min(1.0);
         if w.speed < 0.01 {
             w.speed = 0.0;
@@ -265,6 +271,7 @@ impl Toy for Sofar {
             reduce: ctx.reduce_motion,
             cam_heading: 0.0,
             called: 0.0,
+            press: 0.0,
             last_call: -10.0,
             incoming: Vec::new(),
             phase_was: Phase::Search,
@@ -329,6 +336,14 @@ impl Toy for Sofar {
                     last: p,
                     t0: self.t,
                     swimming: false,
+                });
+                // answered at once: the whale lit and its flukes driving, a stroke across the strings
+                self.press = 1.0;
+                self.sound.play(Note {
+                    gain: 0.8,
+                    pitch: 0.75,
+                    kind: Kind::Strings,
+                    ..Note::default()
                 });
             }
             Touch::Move => {
@@ -416,6 +431,7 @@ impl Toy for Sofar {
         let k = (dt * 2.5).min(1.0);
         self.cam_heading += world::wrap(self.world.mine().heading - self.cam_heading) * k;
         self.called = (self.called - dt * 0.8).max(0.0);
+        self.press = (self.press - dt * 2.2).max(0.0);
         for f in self.incoming.iter_mut() {
             f.strength *= (-dt / 3.0).exp();
         }
@@ -442,6 +458,7 @@ impl Toy for Sofar {
             t: exposure as f64 / look::HZ,
             cam_heading: self.cam_heading,
             called: self.called,
+            press: self.press,
             fronts,
             reduce: self.reduce,
             marks: &self.marks,

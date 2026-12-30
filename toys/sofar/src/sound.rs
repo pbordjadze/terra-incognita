@@ -296,7 +296,7 @@ impl Synth for Ondes {
             let p = self.pink.tick(w);
             let beat = 0.6 + 0.4 * sine(self.t * 1.7);
             let drone = self.lp[0].low(p, 90.0, sr) * self.ships * beat * 0.5;
-            let wash = self.lp[1].low(w, 600.0, sr) * self.swim * 0.07;
+            let wash = self.lp[1].low(w, 600.0, sr) * self.swim * 0.18;
             let bed = self.lp[2].low(p, 180.0, sr) * 0.05;
             let common = drone + wash + bed;
             l += ring * 0.55 + common;
