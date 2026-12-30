@@ -50,3 +50,30 @@ body over a third of its radius; the guests' forearms come bare out of full hang
 The trough left as it is this round. 4: the bench strip gone; the trays stand on the terrace's boards in
 front of the stands, a little in and out of line, each with its shadow. 5: "soft grey cels, as in Kumo
 to Chūrippu".
+
+## Round 3 · 2026-12-30 ET · build 5d72b67 · critic: a fresh subagent started by the batch's thread
+First: a grey gorge and falls, four round-headed diners at a tilted trough, a bowl shot up with rays in
+the first second; the round readable in about three seconds | Weakest: the drawing, still flat capsule
+vectors under a grey wash, not Masaoka's soft painted cels; the trough still a plank on sawhorses | Goal
+readable: yes (untouched: an empty chalked tray, the tub heaped and spilling, worried faces; played: a
+tall stack, every face beaming) | Sound: plucked notes on events, a low bed, balanced, mean −19.7 dB |
+Ship: yes as a game, the look (fix 1) only if Paul accepts it as it is
+Ranked fixes: 1 Masaoka's soft tones and warm faces (three rounds running); 2 a grab by the wrong diner
+to sting the moment it happens; 3 polish: the counted tray rises over the diners' faces; 4 polish: the
+trays a thin strip along the bottom edge, set them by a diner; the rules still showed no words.
+Maker's answer: 1, the long way, from the film's frames (SOURCES.md): the background painted, then set
+back out of the rostrum lens's focus, the farther the softer, its lights spread into rounds, the gorge
+misted and the bank behind the guests dark so their pale faces stand out; each figure inked as an inker
+traced it, every part's outline first and then every part's paint, so a guest is one shape under one
+thin line, painted flat with its shadow tone washed inside the line (no highlight balls), tapering
+limbs, cherub faces with big dark eyes, catchlights, brows and blush; the camera halates the whites. The
+flume is a culm split down its length: the far half's pale inside, the near half's round skin lit along
+its shoulder, nodes proud of it, the lengths' cut ends, the open end a crescent round its dark hollow
+pouring into the tub, resting in the forks of crossed and lashed poles. 2: a grab counts at the snap,
+and throws a shock round the asker's head at once, before the cloud. 3: a round's tray is counted at the
+front of the boards, below the flume, clear of every face. 4: each player's tray stands at the feet of
+the guest of their number; bowls are turned as one shape and stack apart. The rules still now carries its
+words (`tools/kit/shell_text.py`).
+
+Done after round 3: the loop's third round, the last the batch allows; its verdict was ship, with the
+look the one thing left, and this pass is the answer to it.
