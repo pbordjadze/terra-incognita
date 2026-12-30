@@ -393,14 +393,14 @@ impl Toy for Taiko {
             self.cut_sheet(ctx);
             self.drawn = Some(key);
         }
-        // each tint laid against its kento by hand: off the key block by a point or two and a half, a new
+        // each tint laid against its kento by hand: off the key block by two points to nearly four, a new
         // way each impression (under Reduce Motion one impression, so the page holds still)
         let k = if self.still { 0.0 } else { 1.0 };
         let pull = if self.still { 1 } else { self.impression };
         let mut r = game::Rng(pull.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
         let mut slip = || {
             let a = r.f() * std::f64::consts::TAU;
-            let m = (1.2 + 1.4 * r.f()) * self.ppp;
+            let m = (2.0 + 1.8 * r.f()) * self.ppp;
             [(a.cos() * m) as f32, (a.sin() * m) as f32]
         };
         let (g, f) = (slip(), slip());

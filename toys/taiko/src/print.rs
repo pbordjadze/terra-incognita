@@ -128,7 +128,7 @@ impl Cut<'_> {
         let nrm = [-d[1] / len, d[0] / len];
         let at = |k: f64| {
             // the waver: a slow sway across the line, a fraction of its weight
-            let sway = (wave(seed * 17.0 + k * len / 23.0) - 0.5) * width * 0.35;
+            let sway = (wave(seed * 17.0 + k * len / 23.0) - 0.5) * width * 0.55;
             [
                 a[0] + d[0] * k + nrm[0] * sway,
                 a[1] + d[1] * k + nrm[1] * sway,
@@ -138,7 +138,7 @@ impl Cut<'_> {
             let (k0, k1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
             let km = (k0 + k1) * 0.5;
             // the brush's pressure along the line, and its fuller ends
-            let press = 0.62 + 0.7 * wave(seed * 31.0 + km * len / 15.0);
+            let press = 0.48 + 0.92 * wave(seed * 31.0 + km * len / 15.0);
             let ends = if km < 0.12 || km > 0.88 { 1.3 } else { 1.0 };
             self.straight(Block::Key, at(k0), at(k1), width * press * ends, amount);
         }

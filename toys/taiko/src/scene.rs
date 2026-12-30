@@ -257,6 +257,10 @@ fn rings(c: &mut Cut, strokes: &[Stroke], drum: Drum, t: f64, centre: [f64; 2], 
             c.wash(Block::Grey, at, r * 0.1, r * 0.06, 0.6 * fade);
             continue;
         }
+        if s.kind == Kind::Don {
+            // the hide pressed in where the bachi came down, a grey dent that fills back out
+            c.wash(Block::Grey, at, r * 0.07, r * 0.06, 0.7 * fade);
+        }
         match s.kind {
             Kind::Don => {
                 for j in 0..2 {
@@ -511,6 +515,8 @@ pub struct Pose {
     pub kind: Option<Kind>,
     /// 0: the near arm strikes, the far one is raised; 1: the other way
     pub arm: u8,
+    /// with no stroke: a rest in the phrase, upright, both bachi lowered and crossed (else stands ready)
+    pub rest: bool,
 }
 
 /// The arms' places for a pose: (striking hand, its bachi's tip, other hand, its tip), in the figure's box.
@@ -519,10 +525,14 @@ fn arms(pose: Pose) -> [[f64; 2]; 4] {
     match pose.kind {
         // the big stroke: one arm down on the drum's centre, the other flung up behind
         Some(Kind::Don) if !swap => [[-0.25, 0.56], [-0.42, 0.46], [0.14, 1.1], [0.34, 1.3]],
-        Some(Kind::Don) => [[-0.27, 0.52], [-0.44, 0.44], [0.24, 0.96], [0.46, 1.06]],
-        // the rim: a short stroke from the wrist, the other arm kept low
-        Some(Kind::Ka) if !swap => [[-0.2, 0.72], [-0.34, 0.64], [0.2, 0.56], [0.38, 0.5]],
-        Some(Kind::Ka) => [[-0.18, 0.74], [-0.31, 0.63], [0.12, 0.62], [0.3, 0.7]],
+        // the other hand's don: the far arm down on the head, the near one already raised over the head
+        Some(Kind::Don) => [[-0.24, 0.5], [-0.43, 0.43], [-0.06, 1.16], [-0.24, 1.36]],
+        // the rim: a short stroke from the wrist, the other arm kept low at the hip
+        Some(Kind::Ka) if !swap => [[-0.2, 0.7], [-0.33, 0.61], [0.16, 0.5], [0.3, 0.34]],
+        // the other hand's ka: the stroke across the body, the free arm held out behind
+        Some(Kind::Ka) => [[-0.1, 0.8], [-0.3, 0.64], [0.28, 0.7], [0.47, 0.75]],
+        // a rest: upright, the bachi lowered and crossed in front
+        None if pose.rest => [[-0.05, 0.52], [0.16, 0.36], [0.11, 0.52], [-0.1, 0.36]],
         None => [[-0.08, 1.06], [0.1, 1.24], [0.06, 1.08], [0.24, 1.2]],
     }
 }
@@ -533,11 +543,14 @@ fn arms(pose: Pose) -> [[f64; 2]; 4] {
 fn figure(c: &mut Cut, base: [f64; 2], size: f64, pose: Pose, full: bool, ink: f32) {
     let at = |x: f64, y: f64| [base[0] + x * size, base[1] + y * size];
     let lw = if full { 1.0 } else { 0.55 };
-    let k = Block::Key;
+    // a rest is printed in the grey block alone: no stroke to cut in black
+    let k = if pose.rest { Block::Grey } else { Block::Key };
     // the body leans into a don, stands up for a ka
     let lean = match pose.kind {
+        Some(Kind::Don) if pose.arm == 1 => -0.1,
         Some(Kind::Don) => -0.07,
         Some(Kind::Ka) => 0.0,
+        None if pose.rest => 0.03,
         None => 0.02,
     };
     // the drum at the figure's left on its low stand, its head toward them
@@ -550,10 +563,11 @@ fn figure(c: &mut Cut, base: [f64; 2], size: f64, pose: Pose, full: bool, ink: f
     c.line(k, at(-0.58, 0.0), at(-0.5, 0.27), 1.2 * lw, ink);
     c.line(k, at(-0.3, 0.0), at(-0.38, 0.27), 1.2 * lw, ink);
     // the legs in their tight trousers, wide and low for a don: hip, knee, foot
-    let wide = if pose.kind == Some(Kind::Don) {
-        1.0
-    } else {
-        0.8
+    let wide = match pose.kind {
+        Some(Kind::Don) => 1.0,
+        Some(Kind::Ka) => 0.8,
+        None if pose.rest => 0.6,
+        None => 0.75,
     };
     let hip = at(0.07, 0.4 - 0.03 * wide);
     let (kf, ff) = (at(0.07 - 0.19 * wide, 0.24), at(0.07 - 0.25 * wide, 0.02));
@@ -607,6 +621,47 @@ fn figure(c: &mut Cut, base: [f64; 2], size: f64, pose: Pose, full: bool, ink: f
     }
 }
 
+/// A cell of the row holding a stroke: its figure (printed whole once played), the word sung for it
+/// under the cell at `word_at`, and a blot over it once it has gone wrong.
+#[allow(clippy::too_many_arguments)] // the cell's place, size and glyph come from the row's one layout
+fn stroke_cell(
+    c: &mut Cut,
+    v: &View,
+    i: usize,
+    k: Kind,
+    arm: u8,
+    (base, size): ([f64; 2], f64),
+    word_at: [f64; 2],
+    glyph: f64,
+) {
+    let played = (v.marks[i] == Mark::Hit && v.part == Part::Answer)
+        || (v.part == Part::Call && v.slot.is_some_and(|s| s >= i));
+    let pose = Pose {
+        kind: Some(k),
+        arm,
+        rest: false,
+    };
+    figure(c, base, size, pose, played, 1.0);
+    let w = if k == Kind::Don { Word::Don } else { Word::Ka };
+    let b = if played { Block::Key } else { Block::Grey };
+    glyphs::word(c, b, w, word_at, glyph, 1.0);
+    // a step gone by unplayed is spoiled as soon as its window has closed (the next slot sounding)
+    let gone = v.marks[i] == Mark::Open && v.slot.is_some_and(|s| s > i);
+    let spoiled = matches!(v.marks[i], Mark::Missed | Mark::Wrong) || gone;
+    if spoiled && v.part == Part::Answer {
+        // ink dropped over the figure's drum, a smear run off it
+        let d = [base[0] - 0.44 * size, base[1] + 0.44 * size];
+        c.wash(Block::Key, d, size * 0.17, size * 0.07, 0.85);
+        c.brush(
+            Block::Key,
+            [d[0] + size * 0.1, d[1] - size * 0.05],
+            [d[0] + size * 0.55, d[1] - size * 0.3],
+            size * 0.06,
+            0.7,
+        );
+    }
+}
+
 /// The page's row: ruled cells read from the right, a figure for each stroke of the phrase, a dot for each
 /// rest, the slot sounding now marked above.
 pub fn row(c: &mut Cut, l: &Layout, v: &View) {
@@ -638,24 +693,33 @@ pub fn row(c: &mut Cut, l: &Layout, v: &View) {
         glyphs::number(c, Block::Key, i + 1, num, glyph, 0.9);
         match v.phrase[i] {
             Some(k) if showing => {
-                let played = (v.marks[i] == Mark::Hit && v.part == Part::Answer)
-                    || (v.part == Part::Call && v.slot.is_some_and(|s| s >= i));
-                figure(c, base, size, Pose { kind: Some(k), arm }, played, 1.0);
+                stroke_cell(
+                    c,
+                    v,
+                    i,
+                    k,
+                    arm,
+                    (base, size),
+                    [m[0], y0 - glyph * 1.25],
+                    glyph,
+                );
                 arm ^= 1;
-                // the word the drummer sings for it, under the cell
-                let w = if k == Kind::Don { Word::Don } else { Word::Ka };
-                let b = if played { Block::Key } else { Block::Grey };
-                glyphs::word(c, b, w, [m[0], y0 - glyph * 1.25], glyph, 1.0);
-                if matches!(v.marks[i], Mark::Missed | Mark::Wrong) && v.part == Part::Answer {
-                    // a drop of ink where the stroke should have been
-                    c.wash(Block::Key, [m[0] - l.cell * 0.22, y1 - 9.0], 4.0, 1.6, 0.9);
-                }
             }
-            _ if showing => c.disc(Block::Key, [m[0], y0 + l.row_h * 0.3], 1.6, 0.8),
+            _ if showing => {
+                // a rest in the phrase: the drummer upright in grey, the bachi down, and the book's dot
+                let pose = Pose {
+                    kind: None,
+                    arm: 0,
+                    rest: true,
+                };
+                figure(c, base, size, pose, false, 0.9);
+                c.disc(Block::Key, [m[0], y0 + l.row_h * 0.3], 1.6, 0.8);
+            }
             _ => {
                 let pose = Pose {
                     kind: None,
                     arm: (i % 2) as u8,
+                    rest: false,
                 };
                 figure(c, base, size, pose, false, 1.0);
             }
