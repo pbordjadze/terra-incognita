@@ -1,0 +1,167 @@
+{
+ "_": "Two phones in one room: this one starts it and hunts; the friend joins as the bird (seat 1, its thread their colour), chatters and flies on tree by tree; this hunter follows, smokes the nest it shows and cuts it open, and the friend's bird comes down to the wax; then the friend leaves, the thread falls, and the reserve's own bird flies on. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 42,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 5.6,
+   "tap": "past"
+  },
+  {
+   "t": 9.6,
+   "tap": "past"
+  },
+  {
+   "t": 13.6,
+   "tap": "past"
+  },
+  {
+   "t": 17.6,
+   "tap": "past"
+  },
+  {
+   "t": 20.4,
+   "tap": "tree"
+  },
+  {
+   "t": 23.2,
+   "hold": "tree",
+   "for": 2.6
+  },
+  {
+   "t": 26.3,
+   "tap": "nest"
+  },
+  {
+   "t": 27.1,
+   "tap": "nest"
+  },
+  {
+   "t": 27.9,
+   "tap": "nest"
+  },
+  {
+   "t": 38.5,
+   "hold": "hunter",
+   "for": 1.4
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 42.0,
+  "every": 0.041666667
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 3.4,
+   "name": "joined"
+  },
+  {
+   "t": 6.9,
+   "name": "chatter"
+  },
+  {
+   "t": 24.6,
+   "name": "smoke"
+  },
+  {
+   "t": 30.0,
+   "name": "feast"
+  },
+  {
+   "t": 36.0,
+   "name": "left"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 2.6,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 4.0,
+    "tap": "next"
+   },
+   {
+    "t": 6.2,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 8.0,
+    "tap": "next"
+   },
+   {
+    "t": 10.2,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 12.0,
+    "tap": "next"
+   },
+   {
+    "t": 14.2,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 16.0,
+    "tap": "next"
+   },
+   {
+    "t": 18.2,
+    "hold": "bird",
+    "for": 0.9
+   },
+   {
+    "t": 35.0,
+    "together": "leave"
+   }
+  ],
+  "shots": [
+   {
+    "t": 3.4,
+    "name": "joined"
+   },
+   {
+    "t": 6.9,
+    "name": "chatter"
+   },
+   {
+    "t": 24.6,
+    "name": "smoke"
+   },
+   {
+    "t": 30.0,
+    "name": "feast"
+   },
+   {
+    "t": 34.8,
+    "name": "leaving"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 42.0,
+   "every": 0.041666667
+  }
+ }
+}
