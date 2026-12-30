@@ -94,3 +94,21 @@ What was done (round 3):
   lies down and its handler shuts the gate, so no sheep goes in); a seat no finger has touched is the toy's
   young dog (slower, slow to read its sheep). Level at the whistle, the next sheep penned wins, and at 40 s
   the judge gives it to the dog that worked its sheep longer. Bots play whole matches in `duel_tests.rs`.
+
+## Round 3 (Dec 29, 2026): ship yes, after fix 1
+
+Fixes, ranked: 1, the tally read as a ladder or railway track (make it one notched stick); 2, penned sheep
+drawn over the pen's rails; 3, the solid black ewe read as a hole; 4, mirrored play ran every round to the
+40 s timer; 5, the rosettes read as gears (ribbon tails).
+
+What was done (the last round, so the maker's own look closes it):
+1. One hazel stick, set a little further from the hurdles: its inner edge straight, its outer edge cut in
+   a V for each penned sheep, inked dark, a pencilled V where each of the rest is to go, the winning cut
+   deeper with a cross beside it.
+2. A penned sheep keeps the room its figure takes as drawn (nose and flank) plus a gap to the hurdles, and
+   walks on in to it (`mill.rs`).
+3. The black ewe has two white eyes and three curls of light in her fleece.
+4. The whistle at 20 s (was 30) and the judge's at 26 s (was 40). Bots (`duel_tests.rs`, 12 seeds of
+   150 s): Mash v Mash and Flail v Flail were judged at 40 s every round; now at 26 s, no draws, and every
+   other table holds (`duel_mirrored_rounds_end_well_before_forty_seconds`).
+5. Each rosette hangs two broad ribbon tails cut swallowtail, a won one's marked in its player's ink.
