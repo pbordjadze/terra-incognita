@@ -1,6 +1,6 @@
-# Terraforma: Support
+# Terra Forma: Support
 
-Terraforma is the whole Earth at night, with a light wherever something real and strange happens. Touch a
+Terra Forma is the whole Earth at night, with a light wherever something real and strange happens. Touch a
 light to see its card; touch the card to go in. The back button at the top left, a swipe from the left edge, or a pinch out brings
 you back.
 
@@ -25,4 +25,4 @@ email.
 - **Who made it?** Paul Bordjadze.
 
 [Acknowledgements](https://paulbordjadze.com/terraforma-acknowledgements/): the data, type and open-source
-code Terraforma is built on.
+code Terra Forma is built on.
