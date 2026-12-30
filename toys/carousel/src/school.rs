@@ -1,13 +1,14 @@
-//! The small pieces on the set: the tin herring of the ball, the ones spilling through its gap, the stunned
-//! ones spinning down until they are eaten, the ones the boil throws out of the water; the glass bubbles
-//! the orcas blow; the gulls on the water (one for every few fish eaten: the round's count, kept in the
-//! scene); spray where a tail hits the surface; and the gel light where a person just flashed or slapped.
+//! The small drawn pieces: the herring of the ball, the ones spilling through its gap, the stunned ones
+//! spinning down until they are eaten, the ones the boil throws out of the water, and the fjord's wintering
+//! school far below; the bubbles the orcas blow; the gulls on the water (one for every few fish eaten: the
+//! round's count, kept in the scene); spray where a tail hits the surface; and the marks of what someone
+//! just did: strokes round a flash, a star where a tail struck, filled the striker's way.
 //!
 //! Every piece is a function of the shared world and the shared clock (`Sea`, the keeper's), never of this
 //! phone's own randomness, so two phones in one room show the same fish in the same places.
 
-use crate::look::{Cam, GELS};
-use crate::sea::{self, Phase, Sea, RING};
+use crate::look::Cam;
+use crate::sea::{self, Phase, Sea};
 use std::f64::consts::TAU;
 
 #[repr(C)]
@@ -26,8 +27,9 @@ pub const FISH: f32 = 0.0;
 pub const BUBBLE: f32 = 1.0;
 pub const GULL: f32 = 2.0;
 pub const SPRAY: f32 = 3.0;
-pub const GLOW: f32 = 4.0;
+pub const RAYS: f32 = 4.0;
 pub const FLYING: f32 = 5.0;
+pub const STAR: f32 = 6.0;
 
 /// The most pieces a frame draws.
 pub const MOST: usize = 1400;
@@ -58,7 +60,7 @@ impl Default for Pieces {
     }
 }
 
-/// Where the key light comes from, across the screen (radians): the studio lamp up to the left.
+/// Where the light comes from, across the screen (radians): up to the left.
 const LAMP: f64 = 2.4;
 
 impl Pieces {
@@ -74,15 +76,15 @@ impl Pieces {
         }
     }
 
-    /// A tin herring at `p` heading `dir` (world), `spin` turning it about its length.
+    /// A herring at `p` heading `dir` (world), `spin` turning it about its length.
     fn fish(&mut self, cam: &Cam, p: [f64; 3], dir: [f64; 3], spin: f64, fade: f64) {
         let (at, sk, depth) = cam.screen(p);
         let v = Cam::view_of(dir);
         let across = (v[0] * v[0] + v[1] * v[1]).sqrt();
-        // seen end on it is short; broadside, its full length (a tin herring is 0.55 m: the puppet's scale)
+        // seen end on it is short; broadside, its full length (drawn 0.55 m long, larger than life)
         let len = 0.28 * sk * (0.25 + 0.75 * across);
         let ang = (-v[1]).atan2(v[0]);
-        // the tin flashes when its flat side turns to the lamp
+        // its side shows as paper when it turns to the light
         let face = (ang - LAMP).cos() * spin.cos();
         let glint = face.abs().powi(6);
         self.push(
@@ -147,11 +149,11 @@ impl Pieces {
                 fade = 1.0 - ph * ph;
             }
             // the boil throws some out of the water
-            if boil > 0.0 && i % 9 == 0 {
+            if boil > 0.0 && i % 4 == 0 {
                 let ph = (now / 0.9 + h1).fract();
                 let jump = (ph * std::f64::consts::PI).sin();
                 if jump > 0.0 && h3 > 0.5 {
-                    p[1] = jump * 1.6 * boil - 0.1;
+                    p[1] = jump * 2.6 * boil - 0.1;
                     dir = [az.cos() * 0.4, 1.0 - 2.0 * ph, az.sin() * 0.4];
                 }
             }
@@ -185,32 +187,90 @@ impl Pieces {
                 let since = age - sea::EAT_AFTER - (eaten - 1) as f64 * sea::EAT_EVERY;
                 if (0.0..0.35).contains(&since) {
                     let p = [ca * (r + 1.2), yb, sa * (r + 1.2)];
-                    self.glow(
+                    self.rays(
                         cam,
                         p,
-                        0.6 + since * 3.0,
-                        [0.9, 0.95, 1.0],
-                        0.5 * (1.0 - since / 0.35),
+                        0.7 + since * 2.0,
+                        1.0 - since / 0.35,
+                        since / 0.35,
+                        k.id,
                     );
                 }
             }
         }
     }
 
-    /// A soft pool of light (premultiplied, added): a gel's mark, a puff of scales.
-    pub fn glow(&mut self, cam: &Cam, p: [f64; 3], radius: f64, col: [f32; 3], a: f64) {
+    /// Strokes standing out round a point: a flash's gleam, a puff where a fish was taken.
+    pub fn rays(&mut self, cam: &Cam, p: [f64; 3], radius: f64, a: f64, grow: f64, seed: u32) {
         let (at, sk, depth) = cam.screen(p);
-        let a = a.clamp(0.0, 1.0) as f32;
         let rr = (radius * sk) as f32;
         self.push(
             Sprite {
                 at: [at[0] as f32, at[1] as f32, rr, rr],
-                k: [0.0, GLOW, depth as f32 - 0.02, 0.0],
-                col: [col[0] * a, col[1] * a, col[2] * a, 0.0],
+                k: [0.0, RAYS, depth as f32 - 0.02, 0.0],
+                col: [
+                    hash(seed) as f32,
+                    grow.clamp(0.0, 1.0) as f32,
+                    0.0,
+                    a.clamp(0.0, 1.0) as f32,
+                ],
                 x: [0.0, 1.0, 0.0, p[1] as f32],
             },
             true,
         );
+    }
+
+    /// The star a cartoonist draws where a blow lands, filled the way the striker's orca is (`look::fill_of`).
+    pub fn star(&mut self, cam: &Cam, p: [f64; 3], radius: f64, fill: f32, a: f64, seed: u32) {
+        let (at, sk, depth) = cam.screen(p);
+        let rr = (radius * sk) as f32;
+        self.push(
+            Sprite {
+                at: [at[0] as f32, at[1] as f32, rr, rr],
+                k: [0.0, STAR, depth as f32 - 0.03, 0.0],
+                col: [
+                    fill,
+                    hash(seed) as f32,
+                    seed as f32 % 97.0,
+                    a.clamp(0.0, 1.0) as f32,
+                ],
+                x: [0.0, 1.0, 0.0, p[1] as f32],
+            },
+            true,
+        );
+    }
+
+    /// The fjord's wintering school, below the ball in the lower part of the picture: herring in slow
+    /// level streams, the rest of the millions the ball was cut from.
+    pub fn deep(&mut self, cam: &Cam, s: &Sea, now: f64) {
+        let below = s.depth(now) - s.half_height() - 5.0;
+        let top = cam.depth_at(0.6).min(below);
+        let bot = cam.depth_at(0.97);
+        let span = (top - bot).max(2.0);
+        let half = cam.w * 0.5 / cam.k + 4.0;
+        for i in 0..420u32 {
+            let h1 = hash(i * 5 + 900);
+            let h2 = hash(i * 5 + 901);
+            let h3 = hash(i * 5 + 902);
+            // streams: each fish's row, the rows going opposite ways
+            let row = (h2 * 9.0).floor();
+            let dir = if (row as u32).is_multiple_of(2) {
+                1.0
+            } else {
+                -1.0
+            };
+            let x =
+                ((h1 * 2.0 * half + dir * now * (0.7 + 0.3 * h3)).rem_euclid(2.0 * half)) - half;
+            let y = top - (row + 0.3 + 0.5 * h3) / 9.0 * span + 0.25 * (now * 0.7 + h1 * 9.0).sin();
+            let z = (h3 - 0.5) * 6.0;
+            self.fish(
+                cam,
+                [x, y, z],
+                [dir, 0.0, 0.05 * dir],
+                (now + h1 * 7.0).sin() * 0.4,
+                1.0,
+            );
+        }
     }
 
     /// Bubbles blown by an orca as it flashed: glass beads rising from where it was.
@@ -220,11 +280,6 @@ impl Pieces {
         if !(0.0..4.5).contains(&age) {
             return;
         }
-        let gel = if slot < RING {
-            GELS[slot]
-        } else {
-            [0.85, 0.9, 1.0]
-        };
         for b in 0..22u32 {
             let born = b as f64 * 0.05;
             let life = age - born;
@@ -249,7 +304,7 @@ impl Pieces {
                 Sprite {
                     at: [px[0] as f32, px[1] as f32, size as f32, size as f32],
                     k: [0.0, BUBBLE, depth as f32, 0.0],
-                    col: [gel[0], gel[1], gel[2], fade as f32],
+                    col: [0.0, 0.0, 0.0, fade as f32],
                     x: [0.0, fade as f32, 0.0, y as f32],
                 },
                 true,
@@ -325,7 +380,7 @@ impl Pieces {
 
     fn gull(&mut self, cam: &Cam, p: [f64; 3], wing: f64, flying: bool, seed: u32) {
         let (px, sk, depth) = cam.screen(p);
-        let size = 0.55 * sk;
+        let size = 0.8 * sk;
         let face = if hash(seed + 71) > 0.5 { 1.0 } else { -1.0 };
         self.push(
             Sprite {
@@ -344,8 +399,8 @@ fn gull_place(g: u32) -> [f64; 3] {
     let h = hash(g + 300);
     let h2 = hash(g + 700);
     [
-        (h - 0.5) * 26.0,
+        (h - 0.5) * 22.0,
         0.0,
-        4.0 + h2 * 18.0 + (g / 6) as f64 * 1.5,
+        -2.0 + h2 * 10.0 + (g / 8) as f64 * 1.2,
     ]
 }

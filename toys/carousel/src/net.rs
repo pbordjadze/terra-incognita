@@ -115,6 +115,8 @@ pub struct Net {
     pub seen: Vec<Seen>,
     /// the world arrived since we joined
     pub adopted: bool,
+    /// the slot this phone swims
+    pub me: usize,
 }
 
 impl Default for Net {
@@ -127,32 +129,32 @@ impl Default for Net {
             heard: [Heard::default(); RING],
             seen: Vec::with_capacity(16),
             adopted: false,
+            me: 0,
         }
     }
 }
 
-/// The slot this phone swims: its seat in a room, 0 alone.
-pub fn mine(line: &Line) -> usize {
+/// The slot this phone swims: its seat in a room; alone, the one it last swam (`last`), so an orca keeps
+/// how it is drawn when its friends go.
+pub fn mine(line: &Line, last: usize) -> usize {
     if line.with_friends() {
         line.me()
             .map(|m| m as usize)
             .filter(|&m| m < RING)
-            .unwrap_or(0)
+            .unwrap_or(last.min(RING - 1))
     } else {
-        0
+        last.min(RING - 1)
     }
 }
 
-/// The seats in the ring now (alone: just you, as 0).
-pub fn seats(line: &Line, out: &mut Vec<u8>) {
+/// The seats in the ring now (alone: just this phone's).
+pub fn seats(line: &Line, me: usize, out: &mut Vec<u8>) {
     out.clear();
     if line.with_friends() {
         out.extend(line.here().iter().copied().filter(|&s| (s as usize) < RING));
-        if out.is_empty() {
-            out.push(mine(line) as u8);
-        }
-    } else {
-        out.push(0);
+    }
+    if out.is_empty() {
+        out.push(me as u8);
     }
 }
 
@@ -254,7 +256,7 @@ impl Net {
     ) {
         let now = self.now(t);
         let keeper = line.keeper();
-        let mine = mine(line);
+        let mine = mine(line, self.me);
         match msg {
             Msg::Pose { a, r, y, w, f, s } if from != mine => {
                 self.pose(sea, from, [a, r, y, w, f, s], t)

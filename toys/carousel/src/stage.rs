@@ -1,7 +1,8 @@
-//! The studio on the GPU: the set, the puppets and the small pieces photographed into one frame of the
-//! negative (`scene`, at half the screen's pixels, with its depth), then printed onto the screen through the
-//! film (`film.wgsl`, the kit's backdrop). A new frame is photographed only 24 times a second, as the camera
-//! ran; the print is laid every frame the screen asks for.
+//! The animation stand on the GPU: the background drawing (its peaks a cut-out laid on
+//! it), the drawn figures and the small drawn pieces photographed into one frame (`scene`, at half the
+//! screen's pixels, with its depth), then printed onto the screen through the film (`film.wgsl`, the kit's
+//! backdrop). A new frame is photographed only 18 times a second; the print is laid every frame the
+//! screen asks for.
 
 use crate::look::Pose;
 use crate::school::Sprite;
@@ -11,17 +12,17 @@ use toy_kit::Gpu;
 
 const COMMON: &str = include_str!("common.wgsl");
 const SET: &str = include_str!("set.wgsl");
-const PUPPET: &str = include_str!("puppet.wgsl");
-const TIN: &str = include_str!("tin.wgsl");
+const ORCA: &str = include_str!("orca.wgsl");
+const PIECES: &str = include_str!("pieces.wgsl");
 const FILM: &str = include_str!("film.wgsl");
 
-/// The most puppets in one frame (four rings' worth with the arriving and the leaving).
-pub const PUPPETS: usize = 8;
+/// The most orcas in one frame: every seat's and the pod's.
+pub const FIGURES: usize = 8;
 const SPRITES: usize = crate::school::MOST;
 const COLOUR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 
-/// One puppet as the GPU takes it (`puppet.wgsl`'s `VI`).
+/// One orca as the GPU takes it (`orca.wgsl`'s `VI`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct Figure {
@@ -104,8 +105,8 @@ fn make(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> Pipes {
         immediate_size: 0,
     });
     let set = gpu.shader("carousel set", &format!("{COMMON}\n{SET}"));
-    let puppet = gpu.shader("carousel puppet", &format!("{COMMON}\n{PUPPET}"));
-    let tin = gpu.shader("carousel tin", &format!("{COMMON}\n{TIN}"));
+    let puppet = gpu.shader("carousel orcas", &format!("{COMMON}\n{ORCA}"));
+    let tin = gpu.shader("carousel pieces", &format!("{COMMON}\n{PIECES}"));
     let fig_attrs = attrs(8);
     let spr_attrs = attrs(4);
     let pipe = |label: &str,
@@ -167,7 +168,7 @@ fn make(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> Pipes {
             None,
         ),
         puppet: pipe(
-            "carousel puppet",
+            "carousel orcas",
             &puppet,
             "fs_main",
             &fig,
@@ -175,7 +176,7 @@ fn make(gpu: &Gpu, bgl: &wgpu::BindGroupLayout) -> Pipes {
             None,
         ),
         opaque: pipe(
-            "carousel tin",
+            "carousel pieces",
             &tin,
             "fs_opaque",
             &spr,
@@ -212,8 +213,8 @@ impl Stage {
                 mapped_at_creation: false,
             })
         };
-        let figures = buf("carousel figures", PUPPETS * std::mem::size_of::<Figure>());
-        let opaque = buf("carousel tin", SPRITES * std::mem::size_of::<Sprite>());
+        let figures = buf("carousel figures", FIGURES * std::mem::size_of::<Figure>());
+        let opaque = buf("carousel pieces", SPRITES * std::mem::size_of::<Sprite>());
         let air = buf("carousel air", SPRITES / 2 * std::mem::size_of::<Sprite>());
         let bgl = gpu
             .device
@@ -271,7 +272,7 @@ impl Stage {
         opaque: &[Sprite],
         air: &[Sprite],
     ) {
-        let figs = &figs[..figs.len().min(PUPPETS)];
+        let figs = &figs[..figs.len().min(FIGURES)];
         let opaque = &opaque[..opaque.len().min(SPRITES)];
         let air = &air[..air.len().min(SPRITES / 2)];
         gpu.queue
@@ -298,7 +299,7 @@ impl Stage {
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                        load: wgpu::LoadOp::Clear(wgpu::Color::WHITE),
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -350,8 +351,9 @@ impl Stage {
     }
 }
 
-/// A posed puppet into the GPU's figure: where it is on the scene, its axes, its paint and its light.
-pub fn figure(cam: &crate::look::Cam, p: &Pose, gel: [f32; 4], pod: bool) -> Figure {
+/// A posed orca into the GPU's figure: where it is on the scene, its axes, its pose, and how its black is
+/// filled (`look::fill_of`).
+pub fn figure(cam: &crate::look::Cam, p: &Pose, fill: f32, pod: bool) -> Figure {
     let (at, sk, _) = cam.screen(p.at);
     let v = crate::look::Cam::view_of(p.at);
     let half = 0.66 * p.len * sk;
@@ -370,8 +372,8 @@ pub fn figure(cam: &crate::look::Cam, p: &Pose, gel: [f32; 4], pod: bool) -> Fig
                 f(p.phase.rem_euclid(std::f64::consts::TAU)),
             ],
             [f(p.bend), f(p.fluke), f(p.flash), f(p.here)],
-            gel,
-            [if pod { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            [0.0; 4],
+            [if pod { 1.0 } else { 0.0 }, fill, p.slot as f32, 0.0],
         ],
     }
 }

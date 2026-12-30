@@ -1,24 +1,25 @@
-//! The sound, as a puppet film's of 1952 was made: played in a studio and printed as an optical track
-//! beside the picture (its highs cut where the slit and grain blur them, its faint hiss). The tale Caprino's
-//! film tells is a boy's fiddle that sets everyone dancing, so here the orcas' calls are fiddles: each
-//! person's orca its own (a violin, a Hardanger fiddle with its sympathetic strings ringing, a viola, a
-//! cello), the pod's own muted; a call glides as an orca's pulsed calls do. A slap is the bass drum and the
-//! timpani's crack (Similä and Ugarte heard "a loud banging sound"); a tail on the surface a splash of
-//! noise; bubbles glassy blips; the herring a celesta's twinkle, quicker the tighter the ball; a fish eaten
-//! a pizzicato; a gull landing a fiddle's squealed harmonic; under it all, the sea's hush and a low drone.
+//! The sound: the film was silent, so it is played as a small Swedish cinema of 1921 might have played
+//! it, on one harmonium in the hall (a reed organ: brass reeds speaking as the treadled bellows push wind
+//! through them, the player's stops choosing which ranks sound). Each person's orca has a stop of its own,
+//! the same on every phone: the first the eight-foot reeds, the second the four-foot an octave up, the
+//! third the eight-foot with the tremulant, the fourth the sixteen-foot an octave down; the pod's own the
+//! softest stop, swelled shut. An orca's call is a quick run of notes on its stop; a flash's bubbles a
+//! staccato trill; a slap the low keys struck all at once with the swell open, and the key bed's knock; a
+//! fish eaten a short note; a gull two high ones. Under it all the player's feet keep the bellows going, a
+//! held fifth swelling as the ball tightens, the herring's quick pips over it; the boil is every stop out.
 //!
 //! Everything is made live from the sea (`Hit`s and the `Ears`), answering a touch at once; the room the
-//! audio thread needs (its voices and the studio's reverb) is made in `prepare`, never on its own thread.
+//! audio thread needs (the hall's echo) is made in `prepare`, never on its own thread.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use toy_kit::voice::{self, fall, optical::Track, rest, Noise, OnePole, Pink, Svf};
+use toy_kit::voice::{self, fall, rest, Noise, OnePole, Pink, Svf};
 use toy_kit::Synth;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Hit {
-    /// a call: which fiddle (0..3 a person's, 4 the pod's), its pitch at four points (Hz), how long, how
-    /// strong, where
+    /// a call: whose stop (0..3 a person's, 4 the pod's), its run's four notes (Hz), how long, how strong,
+    /// where
     Call {
         who: u8,
         pitch: [f32; 4],
@@ -107,167 +108,116 @@ impl Sound {
     }
 }
 
-/// One fiddle playing one call.
+/// The harmonium's stops: (octave against the key, the reed cell's brightness Hz, tremulant, loudness).
+const STOPS: [(f32, f32, f32, f32); 5] = [
+    (1.0, 1900.0, 0.0, 1.0),
+    (2.0, 2600.0, 0.0, 0.7),
+    (1.0, 1500.0, 1.0, 0.95),
+    (0.5, 900.0, 0.0, 1.15),
+    (1.0, 700.0, 0.0, 0.45),
+];
+
+/// The scale the keys are played in: D minor's pentatonic (D, F, G, A, C), so every run and chord agrees.
+fn snap(hz: f32) -> f32 {
+    if !(hz.is_finite() && hz > 1.0) {
+        return 220.0;
+    }
+    const STEPS: [f32; 5] = [0.0, 3.0, 5.0, 7.0, 10.0];
+    let semis = 12.0 * (hz / 146.83).log2();
+    let oct = (semis / 12.0).floor();
+    let within = semis - oct * 12.0;
+    let mut best = STEPS[0];
+    for s in STEPS.iter().chain([12.0].iter()) {
+        if (within - s).abs() < (within - best).abs() {
+            best = *s;
+        }
+    }
+    146.83 * 2f32.powf((oct * 12.0 + best) / 12.0)
+}
+
+/// One key held on one stop: its reed speaking, and a run of keys played one after another.
 #[derive(Clone, Copy, Default)]
-struct Fiddle {
+struct Reed {
     on: bool,
-    who: u8,
-    pitch: [f32; 4],
+    stop: u8,
+    notes: [f32; 4],
+    /// how many of `notes` are played in turn (1 a held key)
+    run: u8,
     dur: f32,
     t: f32,
     vel: f32,
     pan: f32,
     phase: f32,
-    freq: f32,
     env: f32,
-    vib: f32,
-    body: [Svf; 3],
-    strings: [Svf; 2],
-    hair: OnePole,
-    mute: OnePole,
+    trem: f32,
+    cell: Svf,
+    shut: OnePole,
 }
 
-impl Fiddle {
-    fn target(&self) -> f32 {
-        let u = (self.t / self.dur.max(1e-3)).clamp(0.0, 1.0) * 3.0;
-        let i = (u.floor() as usize).min(2);
-        let f = u - i as f32;
-        let f = f * f * (3.0 - 2.0 * f);
-        self.pitch[i] + (self.pitch[i + 1] - self.pitch[i]) * f
-    }
-
-    fn tick(&mut self, n: &mut Noise, sr: f32) -> f32 {
+impl Reed {
+    fn tick(&mut self, n: &mut Noise, wind: f32, sr: f32) -> f32 {
         let dt = 1.0 / sr;
-        let target = self.target();
-        if self.freq <= 0.0 {
-            self.freq = target;
-        }
-        self.freq += (target - self.freq) * (1.0 - (-dt / 0.012).exp());
-        self.vib = (self.vib + 5.4 * dt).fract();
-        let depth = 0.007 * ((self.t - 0.12) / 0.15).clamp(0.0, 1.0);
-        let f = self.freq * (1.0 + depth * voice::sine(self.vib));
-        self.phase = (self.phase + f * dt).fract();
+        let (oct, bright, trem, loud) = STOPS[(self.stop as usize).min(4)];
+        let k = ((self.t / self.dur.max(1e-3)) * self.run as f32).floor() as usize;
+        let k = k.min(self.run.max(1) as usize - 1).min(3);
+        let hz = self.notes[k] * oct;
         let open = self.t < self.dur;
-        let tau = if open { 0.035 } else { 0.09 };
+        // a reed is slow to speak, quicker high than low; it stops nearly at once
+        let speak = (0.05 * (220.0 / hz.max(40.0)).sqrt()).clamp(0.012, 0.09);
+        let tau = if open { speak } else { 0.03 };
         let goal = if open { 1.0 } else { 0.0 };
-        self.env = rest(self.env + (goal - self.env) * (1.0 - (-dt / tau).exp()));
+        // between the notes of a run, the key lifted for a moment
+        let step = self.dur / self.run.max(1) as f32;
+        let gap = if self.run > 1 && (self.t % step) > step * 0.86 {
+            0.35
+        } else {
+            1.0
+        };
+        self.env = rest(self.env + (goal * gap - self.env) * (1.0 - (-dt / tau).exp()));
         self.t += dt;
         if !open && self.env < 1e-4 {
             self.on = false;
         }
-        // the bowed string: a saw, its corner softened, the bow's hair a breath of noise
-        let saw = 2.0 * self.phase - 1.0;
-        let hair = self.hair.low(n.white(), 3000.0, sr) * 0.25;
-        let x = (saw + hair) * self.env;
-        // the body's resonances: each instrument's own
-        let (b, scale) = match self.who {
-            0 => ([290.0, 1200.0, 2900.0], 1.0),
-            1 => ([280.0, 1050.0, 2600.0], 1.0),
-            2 => ([220.0, 800.0, 2100.0], 0.9),
-            3 => ([110.0, 420.0, 1300.0], 0.9),
-            _ => ([260.0, 900.0, 2000.0], 0.7),
-        };
-        let mut y = 0.0;
-        for (k, hz) in b.iter().enumerate() {
-            y += self.body[k].tick(x, *hz, 0.5, sr).band * [0.9, 0.7, 0.45][k];
+        self.trem = (self.trem + 5.8 * dt).fract();
+        let tr = 1.0 - trem * 0.22 * (0.5 + 0.5 * voice::sine(self.trem));
+        self.phase = (self.phase + hz * (1.0 + trem * 0.003 * voice::sine(self.trem)) * dt).fract();
+        // the free reed's wave: a beating tongue, nearly square with soft corners, rich in odd and even
+        let x = voice::sine(self.phase);
+        let tongue = (x * 3.0).tanh() * 0.7 + (2.0 * self.phase - 1.0) * 0.3;
+        let air = n.white() * 0.04;
+        let y = self.cell.tick(tongue + air, bright, 0.7, sr);
+        let mut out = y.low * 0.8 + y.band * 0.5;
+        if self.stop >= 4 {
+            out = self.shut.low(out, 1200.0, sr);
         }
-        y += x * 0.12;
-        // a Hardanger fiddle's sympathetic strings, ringing under the bowed one
-        if self.who == 1 {
-            let d = self.strings[0].tick(y, 587.3, 0.02, sr).band;
-            let a = self.strings[1].tick(y, 880.0, 0.02, sr).band;
-            y += (d + a) * 0.35;
-        }
-        // the pod's fiddles are muted
-        if self.who >= 4 {
-            y = self.mute.low(y, 1400.0, sr);
-        }
-        y * self.vel * scale
+        out * self.env * tr * self.vel * loud * wind
     }
 }
 
-/// A struck drum, a splash, a pluck: one shared shape, its colour by kind.
+/// The key bed's knock, the bellows' wind let go: short noises of the instrument itself.
 #[derive(Clone, Copy, Default)]
-struct Strike {
+struct Knock {
     on: bool,
-    kind: u8,
+    big: bool,
     t: f32,
     vel: f32,
     pan: f32,
-    hz: f32,
-    phase: f32,
     f: Svf,
-    big: bool,
 }
 
-const SLAP: u8 = 0;
-const SPLASH: u8 = 1;
-const BUBBLE: u8 = 2;
-const PLUCK: u8 = 3;
-const CELESTA: u8 = 4;
-
-impl Strike {
+impl Knock {
     fn tick(&mut self, n: &mut Noise, sr: f32) -> f32 {
-        let dt = 1.0 / sr;
         let t = self.t;
-        self.t += dt;
-        let y = match self.kind {
-            SLAP => {
-                // the drum's skin: a low note falling, and the crack of the stick on it
-                let hz = 52.0 + 40.0 * fall(t, 0.05);
-                self.phase = (self.phase + hz * dt).fract();
-                let body = voice::sine(self.phase) * fall(t, if self.big { 0.6 } else { 0.32 });
-                let crack = self.f.tick(n.white(), 1800.0, 0.8, sr).band * fall(t, 0.025) * 2.5;
-                let ring = if self.big {
-                    self.f.tick(n.white(), 5200.0, 0.3, sr).band * fall(t, 1.2) * 0.25
-                } else {
-                    0.0
-                };
-                if t > 2.4 {
-                    self.on = false;
-                }
-                body * 1.3 + crack + ring
-            }
-            SPLASH => {
-                if t > 0.8 {
-                    self.on = false;
-                }
-                self.f.tick(n.white(), 1300.0 - 500.0 * t, 1.2, sr).band * fall(t, 0.18) * 1.8
-            }
-            BUBBLE => {
-                // a run of blips, each a rising glassy note (a bubble's ring rises as it frees itself)
-                let k = (t / 0.045).floor();
-                let tt = t - k * 0.045;
-                let hz = self.hz * (1.0 + 0.15 * k) * (1.0 + 2.5 * tt);
-                self.phase = (self.phase + hz * dt).fract();
-                if k > 7.0 {
-                    self.on = false;
-                }
-                voice::sine(self.phase) * fall(tt, 0.012) * (1.0 - k / 8.0)
-            }
-            PLUCK => {
-                self.phase = (self.phase + self.hz * dt).fract();
-                if t > 0.5 {
-                    self.on = false;
-                }
-                let s = 2.0 * self.phase - 1.0;
-                self.f.tick(s, self.hz * 3.0, 0.6, sr).low * fall(t, 0.09)
-            }
-            _ => {
-                // the celesta: a struck bar, its fundamental and its fourth partial
-                self.phase = (self.phase + self.hz * dt).fract();
-                if t > 1.6 {
-                    self.on = false;
-                }
-                (voice::sine(self.phase) + 0.3 * voice::sine(self.phase * 4.0) * fall(t, 0.08))
-                    * fall(t, 0.5)
-            }
-        };
-        y * self.vel
+        self.t += 1.0 / sr;
+        if t > 0.6 {
+            self.on = false;
+        }
+        let hz = if self.big { 170.0 } else { 320.0 };
+        self.f.tick(n.white(), hz, 1.8, sr).band * fall(t, 0.03) * 3.0 * self.vel
     }
 }
 
-/// A comb or all-pass line for the studio's room, its length made in `prepare`.
+/// A comb or all-pass line for the hall's echo, its length made in `prepare`.
 struct Line {
     buf: Vec<f32>,
     len: usize,
@@ -309,64 +259,89 @@ impl Line {
 pub struct Studio {
     q: Arc<Mutex<Queue>>,
     ears: Arc<Ears>,
-    fiddles: [Fiddle; 8],
-    strikes: [Strike; 16],
+    reeds: [Reed; 20],
+    knocks: [Knock; 6],
     noise: Noise,
     pink: Pink,
-    sea: Svf,
-    drone: [f32; 2],
-    track: [Track; 2],
+    wind_f: Svf,
+    /// the bellows: the wind's pressure, the treadles' stroke
+    wind: f32,
+    pedal: f32,
+    held: [f32; 3],
+    held_env: f32,
+    held_cell: [Svf; 3],
     combs: [Line; 4],
     alls: [Line; 2],
     room: OnePole,
-    twinkle: f32,
+    pips: f32,
     sr: f32,
 }
 
 const COMBS: [f32; 4] = [0.0297, 0.0371, 0.0411, 0.0437];
 const ALLS: [f32; 2] = [0.005, 0.0017];
-/// The celesta's notes: a pentatonic scale on D.
-const SCALE: [f32; 7] = [1174.7, 1318.5, 1480.0, 1760.0, 1975.5, 2349.3, 2637.0];
+/// The held fifth under it all, and its octave: D, A, D.
+const HELD: [f32; 3] = [73.42, 110.0, 146.83];
+/// The herring's pips: D minor's pentatonic, high.
+const PIPS: [f32; 7] = [1174.7, 1396.9, 1568.0, 1760.0, 2093.0, 2349.3, 2793.8];
 
 impl Studio {
     fn new(q: Arc<Mutex<Queue>>, ears: Arc<Ears>) -> Studio {
         let mut s = Studio {
             q,
             ears,
-            fiddles: [Fiddle::default(); 8],
-            strikes: [Strike::default(); 16],
+            reeds: [Reed::default(); 20],
+            knocks: [Knock::default(); 6],
             noise: Noise::new(0xCA70_5E11),
             pink: Pink::default(),
-            sea: Svf::default(),
-            drone: [0.0; 2],
-            track: [Track::new(6500.0, 0.0025), Track::new(6500.0, 0.0025)],
+            wind_f: Svf::default(),
+            wind: 0.7,
+            pedal: 0.0,
+            held: [0.0; 3],
+            held_env: 0.0,
+            held_cell: [Svf::default(); 3],
             combs: [Line::new(), Line::new(), Line::new(), Line::new()],
             alls: [Line::new(), Line::new()],
             room: OnePole::default(),
-            twinkle: 0.0,
+            pips: 0.0,
             sr: 48_000.0,
         };
         s.prepare(48_000.0);
         s
     }
 
-    fn strike(&mut self, kind: u8, vel: f32, pan: f32, hz: f32, big: bool) {
-        let i = self.strikes.iter().position(|s| !s.on).unwrap_or_else(|| {
-            (0..16)
-                .max_by(|&a, &b| self.strikes[a].t.total_cmp(&self.strikes[b].t))
+    /// A free reed, or the one that has spoken longest.
+    fn reed(&mut self, r: Reed) {
+        let i = self.reeds.iter().position(|f| !f.on).unwrap_or_else(|| {
+            (0..self.reeds.len())
+                .max_by(|&a, &b| self.reeds[a].t.total_cmp(&self.reeds[b].t))
                 .unwrap_or(0)
         });
-        self.strikes[i] = Strike {
+        self.reeds[i] = r;
+    }
+
+    fn key(&mut self, stop: u8, notes: [f32; 4], run: u8, dur: f32, vel: f32, pan: f32) {
+        self.reed(Reed {
             on: true,
-            kind,
-            t: 0.0,
+            stop,
+            notes: notes.map(snap),
+            run,
+            dur,
             vel,
             pan,
-            hz,
-            phase: 0.0,
-            f: Svf::default(),
-            big,
-        };
+            ..Reed::default()
+        });
+    }
+
+    fn knock(&mut self, vel: f32, pan: f32, big: bool) {
+        if let Some(k) = self.knocks.iter_mut().find(|k| !k.on) {
+            *k = Knock {
+                on: true,
+                big,
+                vel,
+                pan,
+                ..Knock::default()
+            };
+        }
     }
 
     fn take(&mut self) {
@@ -376,56 +351,47 @@ impl Studio {
             q.n = 0;
         }
         for h in got.into_iter().flatten() {
-            match h {
-                Hit::Call {
-                    who,
-                    pitch,
-                    dur,
-                    vel,
-                    pan,
-                } => {
-                    let i = self.fiddles.iter().position(|f| !f.on).unwrap_or_else(|| {
-                        (0..8)
-                            .max_by(|&a, &b| self.fiddles[a].t.total_cmp(&self.fiddles[b].t))
-                            .unwrap_or(0)
-                    });
-                    self.fiddles[i] = Fiddle {
-                        on: true,
-                        who,
-                        pitch,
-                        dur,
-                        vel,
-                        pan,
-                        ..Fiddle::default()
-                    };
-                }
-                Hit::Slap { vel, pan, big } => self.strike(SLAP, vel, pan, 0.0, big),
-                Hit::Splash { vel, pan } => self.strike(SPLASH, vel, pan, 0.0, false),
-                Hit::Bubbles { vel, pan } => {
-                    let hz = 700.0 + 500.0 * self.noise.uniform();
-                    self.strike(BUBBLE, vel, pan, hz, false)
-                }
-                Hit::Eat { pan } => {
-                    let hz =
-                        392.0 * [1.0, 1.122, 1.335, 1.498][(self.noise.uniform() * 3.99) as usize];
-                    self.strike(PLUCK, 0.35, pan, hz, false)
-                }
-                Hit::Gull { pan } => self.fiddles_squeal(pan),
-            }
+            self.play(h);
         }
     }
 
-    fn fiddles_squeal(&mut self, pan: f32) {
-        if let Some(f) = self.fiddles.iter_mut().find(|f| !f.on) {
-            *f = Fiddle {
-                on: true,
-                who: 0,
-                pitch: [2800.0, 3300.0, 3000.0, 2400.0],
-                dur: 0.32,
-                vel: 0.12,
+    fn play(&mut self, h: Hit) {
+        match h {
+            Hit::Call {
+                who,
+                pitch,
+                dur,
+                vel,
                 pan,
-                ..Fiddle::default()
-            };
+            } => self.key(who.min(4), pitch, 4, dur, vel, pan),
+            Hit::Slap { vel, pan, big } => {
+                // the low keys struck together with the swell thrown open
+                let chord = [73.42, 110.0, 146.83, if big { 220.0 } else { 174.6 }];
+                for (k, hz) in chord.iter().enumerate() {
+                    let stop = if k == 0 { 3 } else { 0 };
+                    let d = if big { 0.9 } else { 0.45 };
+                    self.key(stop, [*hz; 4], 1, d, vel * 0.55, pan);
+                }
+                self.knock(vel, pan, true);
+                self.wind = (self.wind + 0.25 * vel).min(1.4);
+            }
+            Hit::Splash { vel, pan } => self.knock(vel * 0.5, pan, false),
+            Hit::Bubbles { vel, pan } => {
+                let base = 587.3 + 300.0 * self.noise.uniform();
+                self.key(
+                    1,
+                    [base, base * 1.19, base * 1.5, base * 1.78],
+                    4,
+                    0.36,
+                    vel * 0.7,
+                    pan,
+                );
+            }
+            Hit::Eat { pan } => {
+                let hz = 293.7 * [1.0, 1.19, 1.335, 1.498][(self.noise.uniform() * 3.99) as usize];
+                self.key(0, [hz; 4], 1, 0.09, 0.22, pan);
+            }
+            Hit::Gull { pan } => self.key(1, [1174.7, 1174.7, 880.0, 880.0], 4, 0.3, 0.12, pan),
         }
     }
 }
@@ -448,59 +414,73 @@ impl Synth for Studio {
         let dense = get(&self.ears.dense);
         let boil = get(&self.ears.boil);
         let ch = channels.max(1);
+        let dt = 1.0 / sr;
         for frame in out.chunks_mut(ch) {
             let (mut l, mut r) = (0.0f32, 0.0f32);
-            for f in self.fiddles.iter_mut().filter(|f| f.on) {
-                let y = f.tick(&mut self.noise, sr);
+            // the treadles: quicker strokes as the ball tightens, the wind's pressure riding them
+            self.pedal = (self.pedal + (0.7 + 0.9 * dense + 0.6 * boil) * dt).fract();
+            let stroke = voice::sine(self.pedal);
+            let goal = 0.62 + 0.3 * dense + 0.25 * boil;
+            self.wind = rest(self.wind + (goal - self.wind) * (1.0 - (-dt / 0.6).exp()));
+            let wind = self.wind * (1.0 + 0.04 * stroke);
+            for f in self.reeds.iter_mut().filter(|f| f.on) {
+                let y = f.tick(&mut self.noise, wind, sr);
                 let (a, b) = voice::pan(f.pan);
                 l += y * a;
                 r += y * b;
             }
-            // the herring's twinkle, quicker as the ball tightens
-            self.twinkle += (0.4 + 9.0 * dense * dense + 12.0 * boil) / sr;
-            if self.twinkle >= 1.0 {
-                self.twinkle -= 1.0;
-                let k = (self.noise.uniform() * 6.99) as usize;
-                let pan = self.noise.white() * 0.7;
-                self.strike(CELESTA, 0.05 + 0.05 * dense, pan, SCALE[k.min(6)], false);
-            }
-            for s in self.strikes.iter_mut().filter(|s| s.on) {
-                let y = s.tick(&mut self.noise, sr);
-                let (a, b) = voice::pan(s.pan);
+            for k in self.knocks.iter_mut().filter(|k| k.on) {
+                let y = k.tick(&mut self.noise, sr);
+                let (a, b) = voice::pan(k.pan);
                 l += y * a;
                 r += y * b;
             }
-            // the sea's hush and the drone on D and A, a little louder as the ball tightens
-            let hush = self
-                .sea
-                .tick(self.pink.tick(self.noise.white()), 380.0, 1.4, sr)
+            // the held fifth on the softest stop, opening as the ball tightens
+            let he = 0.05 + 0.1 * dense + 0.1 * boil;
+            self.held_env = rest(self.held_env + (he - self.held_env) * (1.0 - (-dt / 1.5).exp()));
+            let mut held = 0.0;
+            for k in 0..3 {
+                self.held[k] = (self.held[k] + HELD[k] * dt).fract();
+                let x = (voice::sine(self.held[k]) * 2.5).tanh();
+                held += self.held_cell[k]
+                    .tick(x, 600.0 + 500.0 * dense, 0.6, sr)
+                    .low;
+            }
+            held *= self.held_env * wind * 0.5;
+            // the herring: quick high pips, more of them the tighter the ball
+            self.pips += (0.5 + 7.0 * dense * dense + 10.0 * boil) / sr;
+            if self.pips >= 1.0 {
+                self.pips -= 1.0;
+                let k = (self.noise.uniform() * 6.99) as usize;
+                let pan = self.noise.white() * 0.7;
+                let hz = PIPS[k.min(6)];
+                self.key(4, [hz * 0.5; 4], 1, 0.05, 0.25 + 0.2 * dense, pan);
+            }
+            // the bellows' breath, on each stroke of the treadles
+            let breath = self
+                .wind_f
+                .tick(self.pink.tick(self.noise.white()), 520.0, 0.9, sr)
                 .low
-                * 0.14;
-            self.drone[0] = (self.drone[0] + 73.4 / sr).fract();
-            self.drone[1] = (self.drone[1] + 110.0 / sr).fract();
-            let dr = (voice::sine(self.drone[0]) + 0.6 * voice::sine(self.drone[1]))
-                * (0.025 + 0.03 * dense);
-            l += hush + dr;
-            r += hush * 0.9 + dr;
-            // the studio's room
-            let send = self.room.low((l + r) * 0.5, 4000.0, sr);
+                * (0.04 + 0.05 * (0.5 + 0.5 * stroke).powi(4));
+            l += held + breath;
+            r += held * 0.95 + breath;
+            // the hall
+            let send = self.room.low((l + r) * 0.5, 3500.0, sr);
             let mut wet = 0.0;
             for c in &mut self.combs {
-                wet += c.comb(send, 0.74, 0.3);
+                wet += c.comb(send, 0.78, 0.35);
             }
             for a in &mut self.alls {
                 wet = a.allpass(wet);
             }
-            l += wet * 0.11;
-            r += wet * 0.11;
-            let l = voice::soft(self.track[0].tick(l * 0.9, sr) * 1.4);
-            let r = voice::soft(self.track[1].tick(r * 0.9, sr) * 1.4);
-            voice::put(frame, l, r);
+            l += wet * 0.14;
+            r += wet * 0.14;
+            voice::put(frame, voice::soft(l * 1.2), voice::soft(r * 1.2));
         }
     }
 }
 
-/// A call's shape for each orca: its pitch at four points, gliding up and turning down (Hz).
+/// A call's run for each orca: four notes rising and turning down (Hz, snapped to the scale as played).
 pub fn call(who: u8, k: u32, rise: bool) -> [f32; 4] {
     let base = match who {
         0 => 660.0,

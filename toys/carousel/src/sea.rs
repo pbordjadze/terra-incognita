@@ -19,6 +19,8 @@ pub const RING: usize = 4;
 pub const POD: usize = 3;
 /// Every orca that can be in the water: one a seat, then the pod's.
 pub const ORCAS: usize = RING + POD;
+/// The world's fixed step (s): every phone runs it on the same grid of the shared clock.
+pub const STEP: f64 = 1.0 / 30.0;
 /// A round's herding, then the rest while the school sinks away (seconds).
 pub const ROUND: f64 = 75.0;
 pub const REST: f64 = 9.0;
@@ -160,6 +162,9 @@ pub struct Sea {
     next_slap: u32,
     /// eaten counted from slaps that have left `slaps`
     eaten_gone: u32,
+    /// the next step's time on the shared clock: the world moves only on `STEP`s, so phones at any frame
+    /// rate see the same thing happen at the same moment
+    pub next: f64,
 }
 
 impl Sea {
@@ -194,6 +199,7 @@ impl Sea {
             slaps: [Struck::default(); SLAPS],
             next_slap: 1,
             eaten_gone: 0,
+            next: now,
         };
         let ring = s.ring_r();
         for o in &mut s.orcas {
@@ -216,16 +222,16 @@ impl Sea {
     /// Its centre's depth (m, negative down): deep while loose, up against the surface when tight.
     pub fn depth(&self, now: f64) -> f64 {
         let up = smooth((self.dense - 0.12) / 0.8);
-        let mut y = -27.0 + 24.5 * up;
+        let mut y = -14.0 + 11.5 * up;
         if self.phase == Phase::Rest {
-            y -= 16.0 * smooth((now - self.ended) / (REST * 0.8));
+            y -= 10.0 * smooth((now - self.ended) / (REST * 0.8));
         }
         y.min(-self.half_height() - 0.25)
     }
 
     /// Where the ring wants to be: a little outside the ball.
     pub fn ring_r(&self) -> f64 {
-        self.radius() + 3.2
+        self.radius() + 4.4
     }
 
     pub fn boiling(&self, now: f64) -> f64 {
@@ -304,12 +310,28 @@ impl Sea {
         self.mill = wrap(self.mill + (0.08 + 0.22 * self.dense) * dt);
     }
 
+    /// The next step due by `now`, if one is: its time on the grid. A phone far behind (asleep, a clock
+    /// taken up) skips ahead rather than racing through what it missed.
+    pub fn due(&mut self, now: f64) -> Option<f64> {
+        if !now.is_finite() || self.next > now {
+            return None;
+        }
+        if now - self.next > 0.5 {
+            let k = ((now - self.next) / STEP).floor() - 2.0;
+            self.next += k.max(0.0) * STEP;
+        }
+        let t = self.next;
+        self.next += STEP;
+        Some(t)
+    }
+
     /// Every time the sea holds moved by `by` (a clock taken up or let go), so nothing jumps.
     pub fn shift(&mut self, by: f64) {
         if !by.is_finite() || by == 0.0 {
             return;
         }
         self.t0 += by;
+        self.next += by;
         self.ended += by;
         self.boil += by;
         for o in &mut self.orcas {
@@ -403,13 +425,16 @@ impl Sea {
     /// A pod orca's own time to flash and to slap: a beat that drifts, different for each.
     fn pod_acts(&mut self, k: usize, now: f64, dt: f64) {
         let i = RING + k;
-        let beat = 3.4 + 0.9 * k as f64;
+        let beat = 2.6 + 0.7 * k as f64;
         let off = k as f64 * 1.13 + self.round as f64 * 0.37;
-        if (now + off) % beat < dt && self.dense > 0.15 && self.dense < 0.97 {
+        if (now + off).rem_euclid(beat) < dt && self.dense > 0.15 && self.dense < 0.97 {
             self.orcas[i].flash = now;
         }
         let sbeat = 4.6 + 1.3 * k as f64;
-        if self.dense > 0.62 && (now + off * 1.7) % sbeat < dt && now - self.orcas[i].slap > 2.5 {
+        if self.dense > 0.8
+            && (now + off * 1.7).rem_euclid(sbeat) < dt
+            && now - self.orcas[i].slap > 2.5
+        {
             self.orcas[i].slap = now;
             let a = self.orcas[i].a;
             self.strike(i as u8, a, now);
@@ -424,7 +449,7 @@ impl Sea {
             if o.here <= 0.01 {
                 continue;
             }
-            let close = (1.0 - (o.r - r_ball - 2.6) / 7.0).clamp(0.0, 1.0);
+            let close = (1.0 - (o.r - r_ball - 3.8) / 7.0).clamp(0.0, 1.0);
             let moving = (o.w.abs() * o.r / 1.2).clamp(0.25, 1.0);
             let d = wrap(phi - o.a) / 1.0;
             g = g.max(close * moving * o.here * (-d * d).exp());
@@ -456,7 +481,7 @@ impl Sea {
             if o.here <= 0.01 {
                 continue;
             }
-            let near = (1.0 - (o.r - self.radius() - 1.0) / 9.0).clamp(0.0, 1.0);
+            let near = (1.0 - (o.r - self.radius() - 2.2) / 9.0).clamp(0.0, 1.0);
             let f = o.flashing(now) * near * o.here;
             if self.on[BELLY] {
                 flash += f;
@@ -485,7 +510,7 @@ impl Sea {
         }
         // the ball mills with the whales round it
         self.mill = wrap(self.mill + (0.08 + 0.22 * self.dense) * dt);
-        if herding && self.dense >= BOIL_AT && now - self.boil > ROUND {
+        if herding && self.dense >= BOIL_AT && now - self.boil > BOIL_FOR + 14.0 {
             self.boil = now;
         }
     }
@@ -544,7 +569,7 @@ impl Sea {
         };
         let n = n.min(self.school as u32);
         self.school -= n as f64;
-        self.dense = (self.dense - if big { 0.03 } else { 0.07 }).max(0.0);
+        self.dense = (self.dense - if big { 0.015 } else { 0.035 }).max(0.0);
         let s = Struck {
             id: self.next_slap,
             t: now,
@@ -665,5 +690,48 @@ mod tests {
             t += 1.0 / 30.0;
         }
         assert!(s.dense < 0.1, "still {}", s.dense);
+    }
+}
+
+#[cfg(test)]
+mod steps {
+    use super::*;
+
+    /// What a run did: the ball's tightness, the fish eaten, each slap (id, time, who), each flash.
+    type Played = (f64, u32, Vec<(u32, f64, u8)>, [f64; ORCAS]);
+
+    /// The world run by frames of `fps`, stepped on the shared grid: what it did by `secs`.
+    fn played(fps: f64, secs: f64) -> Played {
+        let mut s = Sea::new(0.0);
+        s.seat(&[0], 0.0);
+        let mut frame = 0u32;
+        loop {
+            let now = frame as f64 / fps;
+            if now > secs {
+                break;
+            }
+            while let Some(t) = s.due(now) {
+                s.swim(0, Steer::default(), STEP, t);
+                s.run(t, STEP);
+            }
+            frame += 1;
+        }
+        let slaps = s.slaps.iter().map(|k| (k.id, k.t, k.by)).collect();
+        let flashes = std::array::from_fn(|i| s.orcas[i].flash);
+        (s.dense, s.eaten, slaps, flashes)
+    }
+
+    /// Phones at 24, 30, 60 and 120 frames a second see the same slaps and flashes at the same moments.
+    #[test]
+    fn every_frame_rate_agrees() {
+        let a = played(30.0, 45.0);
+        assert!(a.1 > 0, "nothing was eaten");
+        for fps in [24.0, 60.0, 120.0, 97.0] {
+            let b = played(fps, 45.0);
+            assert_eq!(a.0, b.0, "tightness at {fps}");
+            assert_eq!(a.1, b.1, "eaten at {fps}");
+            assert_eq!(a.2, b.2, "slaps at {fps}");
+            assert_eq!(a.3, b.3, "flashes at {fps}");
+        }
     }
 }

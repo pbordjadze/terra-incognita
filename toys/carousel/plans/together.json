@@ -1,0 +1,134 @@
+{
+ "_": "Two phones in one room: this one starts it, the friend joins and their orca (cross-hatched on both phones, the second seat's) rises from the deep into the ring with a rising run on the harmonium's four-foot stop, and one of the pod's pale orcas goes down to make room; the friend flashes (strokes round their orca, the four-foot's trill) and slaps (a cross-hatched star at the ball, the low keys); this phone's orca stays solid black on both; then the friend leaves: their cross-hatched orca dives into the deep and fades, a falling run, and a pod orca comes back up into the ring, the same on both phones. The friend's shots and film are in <out>/friend/.",
+ "size": [
+  1179,
+  2556
+ ],
+ "ppp": 3,
+ "seconds": 30,
+ "fps": 24,
+ "lag": 0.12,
+ "events": [
+  {
+   "t": 0.5,
+   "together": "start"
+  },
+  {
+   "t": 4.0,
+   "drag": [
+    "left",
+    "right"
+   ],
+   "for": 1.2
+  },
+  {
+   "t": 7.5,
+   "tap": "water"
+  },
+  {
+   "t": 11.0,
+   "tap": "ball"
+  },
+  {
+   "t": 17.0,
+   "tap": "ball"
+  }
+ ],
+ "film": {
+  "from": 0.0,
+  "to": 30.0,
+  "every": 0.041666667,
+  "fingers": true
+ },
+ "audio": true,
+ "shots": [
+  {
+   "t": 2.5,
+   "name": "joined"
+  },
+  {
+   "t": 6.2,
+   "name": "friend-flash"
+  },
+  {
+   "t": 9.7,
+   "name": "friend-slap"
+  },
+  {
+   "t": 14.0,
+   "name": "boil"
+  },
+  {
+   "t": 23.5,
+   "name": "leaving"
+  },
+  {
+   "t": 28.0,
+   "name": "left"
+  }
+ ],
+ "friend": {
+  "events": [
+   {
+    "t": 1.0,
+    "together": "join"
+   },
+   {
+    "t": 4.5,
+    "drag": [
+     "right",
+     "left"
+    ],
+    "for": 1.0
+   },
+   {
+    "t": 6.0,
+    "tap": "water"
+   },
+   {
+    "t": 9.4,
+    "tap": "ball"
+   },
+   {
+    "t": 15.0,
+    "tap": "ball"
+   },
+   {
+    "t": 22.0,
+    "together": "leave"
+   }
+  ],
+  "film": {
+   "from": 0.0,
+   "to": 30.0,
+   "every": 0.041666667,
+   "fingers": true
+  },
+  "shots": [
+   {
+    "t": 2.5,
+    "name": "joined"
+   },
+   {
+    "t": 6.2,
+    "name": "friend-flash"
+   },
+   {
+    "t": 9.7,
+    "name": "friend-slap"
+   },
+   {
+    "t": 14.0,
+    "name": "boil"
+   },
+   {
+    "t": 23.5,
+    "name": "leaving"
+   },
+   {
+    "t": 28.0,
+    "name": "left"
+   }
+  ]
+ }
+}

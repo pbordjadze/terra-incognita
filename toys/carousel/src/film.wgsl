@@ -1,61 +1,52 @@
-// The print: the set as photographed on colour negative and printed, as Gevacolor's prints of the early
-// 1950s look: warm highlights, shadows that go blue-green, colours a little short of what was there; the
-// grain of the emulsion, new every frame; the gate's small weave and the lamp's flicker; a soft halo
-// round bright things; and the lens's falloff at the corners.
+// The print: the drawings photographed onto black-and-white 35 mm and printed, as a silent cartoon's
+// positive of 1921 was: the print's curve (paper white a little grey, ink not quite black), the silver
+// grain, new every frame; the gate's small weave and the lamp's flicker from frame to frame (each drawing
+// lit and exposed on its own); now and then a fleck of dust or a hair of a scratch; and the lens's falloff
+// at the corners.
 //
 // p0: film frame, flicker, still (reduce motion), ppp; p1: weave x, weave y, the target is sRGB (1) or not, fade in.
 
 fn h12(p: vec2<f32>) -> f32 { return fract(sin(dot(p, vec2<f32>(12.9898, 78.233))) * 43758.5453); }
-
-fn grade(c0: vec3<f32>) -> vec3<f32> {
-  var c = c0;
-  let l = dot(c, vec3<f32>(0.3, 0.55, 0.15));
-  // the print's curve: a little more contrast in the middle, the toe kept
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);
-  // shadows to blue-green, highlights to warm
-  c = mix(c, c * vec3<f32>(0.9, 1.0, 1.05), 1.0 - smoothstep(0.0, 0.4, l));
-  c = mix(c, c * vec3<f32>(1.05, 1.0, 0.9), smoothstep(0.5, 1.0, l));
-  // a little short of full colour
-  c = mix(vec3<f32>(l), c, 0.9);
-  // the print's black is not black
-  return c * 0.96 + vec3<f32>(0.022, 0.02, 0.026);
-}
 
 fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let frame = u.p0.x;
   let still = u.p0.z;
   let ppp = max(u.p0.w, 1.0);
   let uv = px / u.size + u.p1.xy * (1.0 - still);
-  var c = textureSample(tex, samp, uv).rgb;
-  // the halo: the emulsion's light spreading round bright things
-  let o = 3.0 * ppp / u.size;
-  var halo = vec3<f32>(0.0);
-  halo += textureSample(tex, samp, uv + vec2<f32>(o.x, 0.0)).rgb;
-  halo += textureSample(tex, samp, uv - vec2<f32>(o.x, 0.0)).rgb;
-  halo += textureSample(tex, samp, uv + vec2<f32>(0.0, o.y)).rgb;
-  halo += textureSample(tex, samp, uv - vec2<f32>(0.0, o.y)).rgb;
-  halo *= 0.25;
-  let bright = max(halo - vec3<f32>(0.62), vec3<f32>(0.0));
-  var g = grade(c) + bright * bright * vec3<f32>(1.2, 0.95, 0.75) * 0.8;
+  let c = textureSample(tex, samp, uv).rgb;
+  var l = dot(c, vec3<f32>(0.3, 0.55, 0.15));
+  // the print's curve: paper to a pale grey, ink to a deep one, the middle a little steeper
+  l = mix(l, l * l * (3.0 - 2.0 * l), 0.4);
+  l = 0.05 + 0.84 * l;
   // the lamp's flicker
-  g *= u.p0.y;
-  // the grain, a little coarser than a pixel, strongest in the middle tones
-  let gp = floor(px / (1.4 * ppp));
+  l *= u.p0.y;
+  // the silver grain, coarser than a pixel, strongest in the middle greys
+  let gp = floor(px / (1.6 * ppp));
   let n = h12(gp + vec2<f32>(frame * 1.37, frame * 0.71)) + h12(gp * 1.7 + frame) - 1.0;
-  let l = dot(g, vec3<f32>(0.3, 0.55, 0.15));
-  g += n * 0.05 * (0.35 + l * (1.2 - l)) * (1.0 - 0.6 * still);
-  // a speck of dust now and then, a frame long
-  let ds = h12(vec2<f32>(frame, 3.1));
-  if (ds > 0.86 && still < 0.5) {
-    let dp = vec2<f32>(h12(vec2<f32>(frame, 5.3)), h12(vec2<f32>(frame, 7.7))) * u.size;
-    let dd = length(px - dp) / (2.2 * ppp);
-    g = mix(g, vec3<f32>(0.04, 0.035, 0.03), (1.0 - smoothstep(0.6, 1.0, dd)) * 0.8);
+  l += n * 0.07 * (0.3 + l * (1.2 - l)) * (1.0 - 0.6 * still);
+  if (still < 0.5) {
+    // a fleck of dust, a frame long: dark if on the print, bright if it was on the negative
+    let ds = h12(vec2<f32>(frame, 3.1));
+    if (ds > 0.8) {
+      let dp = vec2<f32>(h12(vec2<f32>(frame, 5.3)), h12(vec2<f32>(frame, 7.7))) * u.size;
+      let dd = length((px - dp) * vec2<f32>(1.0, 0.6)) / ((1.2 + 2.0 * h12(vec2<f32>(frame, 9.9))) * ppp);
+      let tone = select(0.06, 0.95, ds > 0.93);
+      l = mix(l, tone, (1.0 - smoothstep(0.6, 1.0, dd)) * 0.85);
+    }
+    // a scratch down the print, wandering, for a few frames at a time
+    let run = floor(frame / 9.0);
+    if (h12(vec2<f32>(run, 1.3)) > 0.7) {
+      let sx = h12(vec2<f32>(run, 2.9)) * u.size.x + 6.0 * ppp * sin(px.y * 0.004 + run);
+      let sd = abs(px.x - sx) / (0.6 * ppp);
+      l = mix(l, 0.92, (1.0 - smoothstep(0.4, 1.0, sd)) * 0.28);
+    }
   }
   // the lens's falloff
   let q = px / u.size - 0.5;
-  g *= 1.0 - 0.55 * dot(q * vec2<f32>(1.0, 0.75), q * vec2<f32>(1.0, 0.75));
-  g = clamp(g * u.p1.w, vec3<f32>(0.0), vec3<f32>(1.0));
-  // a target that wants light, not what the eye sees, gets it
+  l *= 1.0 - 0.6 * dot(q * vec2<f32>(1.0, 0.7), q * vec2<f32>(1.0, 0.7));
+  l = clamp(l * u.p1.w, 0.0, 1.0);
+  // a black-and-white print projected by an arc: neutral, a breath warm in the whites
+  var g = vec3<f32>(l) * vec3<f32>(1.0, 0.985, 0.95);
   if (u.p1.z > 0.5) { g = g * g; }
   return vec4<f32>(g, 1.0);
 }

@@ -3,58 +3,58 @@
 
 use toy_kit::info::{self, Exhibit};
 
-pub const DEMO: &str = "Orcas herding herring. Drag to circle the ball, tap it to slap.";
+pub const DEMO: &str = "Orcas herding herring. Drag to circle, tap to slap.";
 
 pub const RULES: [&str; 4] = [
     "Circle the ball",
     "Flash white bellies",
     "Blow bubbles",
-    "Slap with the flukes",
+    "Slap with the tail",
 ];
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Orcas in Kaldfjorden, by Tromsø, in the polar night. How do you catch one herring in a crowd?",
-        "Make the crowd tighter. Circling, flashing white bellies and blowing bubbles, they herd it into a ball by the surface, slap its edge and eat the stunned fish one by one.",
-        "Drag to swim your orca round the ball. Tap to flash, tap the ball to slap. Each friend swims one, lit in their colour. The gulls count the catch.",
+        "Orcas in Kaldfjorden, by Tromsø. How do you catch one herring in a crowd?",
+        "Make the crowd tighter: circle it, flash a white belly, blow bubbles, then slap the ball with your tail.",
         "The rules are above: which one, switched off, lets the ball go?",
+        "Drag to circle. Tap to flash; tap the ball to slap. A friend's orca is drawn its own way.",
     ])
 }
 
 pub const STYLE: info::Style = info::Style {
-    name: "Veslefrikk med fela",
-    maker: "Ivo Caprino",
-    place: "Snarøya, Oslo",
-    year: 1952,
+    name: "Kapten Grogg skall fiska",
+    maker: "Victor Bergdahl",
+    place: "Sweden",
+    year: 1921,
 };
 
 pub fn museum() -> Vec<Exhibit> {
     vec![
         Exhibit::look(
-            "Veslefrikk med fela",
-            "Ivo Caprino, puppets by Ingeborg Gude, Oslo, 1952",
-            "Puppets moved in real time before the camera, by strings from a keyboard played like an accordion. Shot in Gevacolor.",
-        )
-        .see("Read about Caprino", "https://snl.no/Ivo_Caprino"),
-        Exhibit::sound(
-            "The fiddle of the tale",
-            "Veslefrikk med fela, music by Gunnar Sønstevold, 1952",
-            "A boy's fiddle that sets everyone who hears it dancing. Here each orca calls on a fiddle of its own.",
+            "Kapten Grogg skall fiska",
+            "Victor Bergdahl, Sweden, 1921",
+            "He drew his figures on paper, used cut-outs, laid cut-out overlays in front, and in one film shot the background in a pass of its own.",
         )
         .see(
-            "Read about the film",
-            "https://no.wikipedia.org/wiki/Veslefrikk_med_fela_(film)",
+            "Read about his films",
+            "https://cartoonresearch.com/index.php/victor-bergdahl-kapten-grogg-and-other-strange-creatures/",
         ),
+        Exhibit::sound(
+            "The harmonium",
+            "A reed organ, as Östlind & Almqvist built them in Sweden",
+            "Treadled bellows push wind past thin metal reeds; each stop chooses which ranks speak.",
+        )
+        .see("Read about the reed organ", "https://en.wikipedia.org/wiki/Pump_organ"),
         Exhibit::real(
             "Cooperatively feeding killer whales in northern Norway",
             "Tiu Similä and Fernando Ugarte, Canadian Journal of Zoology, 1993",
-            "They named it the carousel: the whales herd herring into a tight ball by the surface, stun it with their flukes, and eat the stunned fish one by one.",
+            "They called it the carousel method: herding herring into a tight ball by the surface, slapping its edge, eating the stunned fish one by one.",
         )
-        .see("Read the paper", "https://doi.org/10.1139/z93-210"),
+        .see("Read about carousel feeding", "https://en.wikipedia.org/wiki/Carousel_feeding"),
         Exhibit::place(
             "Kaldfjorden, Kvaløya, Tromsø",
-            "Troms, Norway, in the polar night",
-            "Herring wintered here six years running, until 2017, with humpbacks and orcas after them.",
+            "Troms, Norway, in winter",
+            "Six years running the herring crowded in here, with humpbacks and orcas after them; in late 2017 no large schools came.",
         )
         .see(
             "Read the Fram Centre's account",

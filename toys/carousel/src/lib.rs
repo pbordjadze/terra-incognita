@@ -1,14 +1,16 @@
-//! Carousel (a working title): orcas in Kaldfjorden, off Kvaløya by Tromsø, in the polar night, herding a
-//! school of herring into a tight ball by the surface and stunning its edge with their flukes, then eating
-//! the stunned fish one by one (Similä and Ugarte 1993; Domenici et al. 2000). You swim one orca round the
-//! ball: a drag takes it round, a tap flashes its white belly and blows bubbles, a tap on the ball slaps.
-//! Alone, the pod's own orcas circle with you; friends each swim one on their own phone, lit by their own
-//! gel lamp, and the pod makes room. A round is a carousel; the gulls on the water are its catch.
+//! Carousel (a working title): orcas in Kaldfjorden, off Kvaløya by Tromsø, in winter, herding a school of
+//! herring into a tight ball by the surface and slapping its edge with their flukes, then eating the
+//! stunned fish one by one (Similä and Ugarte 1993). You swim one orca round the ball: a drag takes it
+//! round, a tap flashes its white belly and blows bubbles, a tap on the ball slaps. Alone, the pod's own
+//! orcas circle with you; friends each swim one on their own phone, each drawn its own way (solid,
+//! cross-hatched, stippled, ruled), and the pod makes room. A round is a carousel; its best moment the boil;
+//! the gulls on the water are its catch.
 //!
-//! It is made as Ivo Caprino made his puppet films at Snarøya (*Veslefrikk med fela*, 1952): carved and
-//! painted figures moved in real time before the camera, a painted set behind, shot in Gevacolor
-//! (`stage.rs`, `puppet.wgsl`, `set.wgsl`, `film.wgsl`). The world is `sea.rs`, what goes between phones
-//! `net.rs`, the small pieces `school.rs`, the sound `sound.rs`, the words `words.rs`.
+//! It is drawn as Victor Bergdahl drew *Kapten Grogg skall fiska* (Sweden, 1921): figures in pen and ink on
+//! paper and cut-outs over a background shot in its own pass, printed black and white at 18 frames a second
+//! (`stage.rs`, `set.wgsl`, `orca.wgsl`, `pieces.wgsl`, `film.wgsl`), and played on a harmonium (`sound.rs`).
+//! The world is `sea.rs`, on a fixed step of the shared clock; what goes between phones `net.rs`; the small
+//! pieces `school.rs`; the words `words.rs`.
 
 pub mod look;
 pub mod net;
@@ -18,19 +20,19 @@ pub mod sound;
 pub mod stage;
 pub mod words;
 
-use look::{Cam, GELS};
+use look::Cam;
 use net::{Net, Seen};
 use school::Pieces;
-use sea::{Sea, Steer, ORCAS, RING};
+use sea::{Sea, Steer, ORCAS, RING, STEP};
 use sound::{Hit, Sound};
 use stage::{Figure, Stage, Uni};
 use toy_kit::together::Together;
 use toy_kit::{info, Ctx, Haptic, Phase, PointerEvent, Synth, Toy};
 
-/// Frames a second, as the camera ran.
-const FRAMES: f64 = 24.0;
+/// Drawings a second, as the silent print ran (18 frames a second).
+const FRAMES: f64 = 18.0;
 /// How long the opening has already been going when the toy opens (s).
-const AHEAD: f64 = 9.0;
+const AHEAD: f64 = 3.0;
 
 /// A finger on the glass.
 #[derive(Clone, Copy, Debug)]
@@ -68,6 +70,7 @@ pub struct Carousel {
     t: f64,
     started: bool,
     shot: i64,
+    cam_t: f64,
     size: [u32; 2],
     ppp: f64,
     still: bool,
@@ -121,8 +124,9 @@ impl Carousel {
 
     /// The room's comings and goings, and which orca is this phone's.
     fn seat(&mut self, ctx: &mut Ctx) {
-        net::seats(&ctx.together, &mut self.seats);
-        let me = net::mine(&ctx.together);
+        let me = net::mine(&ctx.together, self.me);
+        net::seats(&ctx.together, me, &mut self.seats);
+        self.net.me = me;
         if me != self.me {
             // my orca keeps swimming where it was, under its new seat's figure
             let mut o = self.sea.orcas[self.me];
@@ -242,53 +246,20 @@ impl Carousel {
         }
     }
 
-    /// Lay out this frame's puppets and pieces.
+    /// Lay out this frame's drawn orcas and pieces.
     fn lay(&mut self, now: f64) {
         let belly = self.sea.on[sea::BELLY];
-        let people = self.sea.people();
         self.figs.clear();
         self.pieces.clear();
-        let turn = std::env::var("CZ_TURN").is_ok();
-        for i in self.sea.in_water().collect::<Vec<_>>() {
-            let mut p = look::pose(&self.sea, i, now, belly);
-            if turn {
-                if i != 0 {
-                    continue;
-                }
-                let (s0, c0) = (now * 0.5).sin_cos();
-                let roll: f64 = if (now % 8.0) > 4.0 { 1.4 } else { 0.0 };
-                let f = [c0, 0.0, s0];
-                let up0 = [0.0, 1.0, 0.0];
-                let r0 = [
-                    f[1] * up0[2] - f[2] * up0[1],
-                    f[2] * up0[0] - f[0] * up0[2],
-                    f[0] * up0[1] - f[1] * up0[0],
-                ];
-                let up = [
-                    up0[0] * roll.cos() + r0[0] * roll.sin(),
-                    up0[1] * roll.cos() + r0[1] * roll.sin(),
-                    up0[2] * roll.cos() + r0[2] * roll.sin(),
-                ];
-                let right = [
-                    f[1] * up[2] - f[2] * up[1],
-                    f[2] * up[0] - f[0] * up[2],
-                    f[0] * up[1] - f[1] * up[0],
-                ];
-                p.axes = [Cam::view_dir(f), Cam::view_dir(up), Cam::view_dir(right)];
-                p.at = [0.0, -4.0, -8.0];
-                p.len = 14.0;
-                p.here = 1.0;
-                p.fluke = look::fluke_at(now % 2.0);
+        for i in 0..ORCAS {
+            let o = self.sea.orcas[i];
+            if !(o.here > 0.001 || o.on) {
+                continue;
             }
+            let p = look::pose(&self.sea, i, now, belly);
             let person = i < RING;
-            let gel = if person {
-                let g = GELS[i];
-                let amt = if people > 1 || i == self.me { 1.0 } else { 0.0 };
-                [g[0], g[1], g[2], amt]
-            } else {
-                [0.0; 4]
-            };
-            self.figs.push(stage::figure(&self.cam, &p, gel, !person));
+            self.figs
+                .push(stage::figure(&self.cam, &p, look::fill_of(i), !person));
             if self.sea.on[sea::BUBBLES] {
                 self.pieces.bubbles(&self.cam, &self.sea, i, p.at, now);
             }
@@ -298,36 +269,63 @@ impl Carousel {
                 self.pieces
                     .spray(&self.cam, p.at[0], p.at[2], age - 0.4, i as u32 + 7, 0.0);
             }
-            // a person's orca has its gel lamp on it, a pool of their colour on the gauze behind; it
-            // brightens where they just flashed or slapped
-            if person && (people > 1 || i == self.me) {
-                let k = sea::pulse(now - o.flash, 1.4).max(sea::pulse(now - o.slap, 1.4));
-                let behind = [p.at[0], p.at[1], p.at[2] + 3.0];
-                self.pieces.glow(
-                    &self.cam,
-                    behind,
-                    4.0 + 2.0 * k,
-                    GELS[i],
-                    (0.16 + 0.5 * k) * o.here,
-                );
+            if person {
+                self.marks(i, p.at, p.len, now);
             }
         }
+        self.pieces.deep(&self.cam, &self.sea, now);
         self.pieces.school(&self.cam, &self.sea, now);
         self.pieces.stunned(&self.cam, &self.sea, now);
         self.pieces.gulls(&self.cam, &self.sea, now);
         // the boil's spray over the ball
         let boil = self.sea.boiling(now);
         if boil > 0.0 {
-            let k = (now * 1.6).floor();
-            let r = self.sea.radius();
-            let h = school::hash(k as u32);
-            self.pieces.spray(
+            for j in 0..3u32 {
+                let k = (now * 1.6 + j as f64 * 0.33).floor();
+                let r = self.sea.radius();
+                let h = school::hash(k as u32 * 3 + j);
+                self.pieces.spray(
+                    &self.cam,
+                    (h - 0.5) * r * 1.8,
+                    (school::hash(k as u32 * 3 + j + 9) - 0.5) * r,
+                    now * 1.6 + j as f64 * 0.33 - k,
+                    k as u32 * 3 + j,
+                    boil,
+                );
+            }
+        }
+    }
+
+    /// What a person's orca just did, marked where it did it, the same on every phone: a gleam of strokes
+    /// round a flash, a star filled their way where their tail struck the ball.
+    fn marks(&mut self, i: usize, at: [f64; 3], len: f64, now: f64) {
+        let o = self.sea.orcas[i];
+        let fa = now - o.flash;
+        if (0.0..0.7).contains(&fa) && o.here > 0.3 {
+            self.pieces.rays(
                 &self.cam,
-                (h - 0.5) * r * 1.6,
-                (school::hash(k as u32 + 9) - 0.5) * r,
-                now * 1.6 - k,
-                k as u32,
-                boil,
+                at,
+                len * 0.62,
+                1.0 - fa / 0.7,
+                fa / 0.7,
+                i as u32 * 7 + 1,
+            );
+        }
+        let sa = now - o.slap;
+        if (0.3..1.2).contains(&sa) && o.here > 0.3 {
+            // at the ball's edge, toward the striker
+            let r = self.sea.radius();
+            let yb = self.sea.depth(now);
+            let p = [r * o.a.cos(), yb + 0.3 * o.y, r * o.a.sin()];
+            let grow = ((sa - 0.3) / 0.12).min(1.0);
+            let fade = 1.0 - ((sa - 0.85) / 0.35).clamp(0.0, 1.0);
+            self.pieces.star(
+                &self.cam,
+                p,
+                (1.3 + 0.5 * r / 3.0) * grow,
+                look::fill_of(i),
+                fade,
+                (o.slap * 10.0) as u32,
             );
         }
     }
@@ -337,16 +335,19 @@ impl Toy for Carousel {
     fn new(ctx: &mut Ctx) -> anyhow::Result<Self> {
         let size = [ctx.width.max(1), ctx.height.max(1)];
         let stage = Stage::new(&ctx.gpu, size);
-        let cam = Cam::new(stage.size[0] as f64, stage.size[1] as f64);
+        let mut cam = Cam::new(stage.size[0] as f64, stage.size[1] as f64);
         // the carousel already going when it opens
         let mut sea = Sea::new(-AHEAD);
         sea.seat(&[0], -AHEAD);
-        let mut t = -AHEAD;
-        while t < 0.0 {
-            sea.swim(0, Steer::default(), 1.0 / 30.0, t);
-            sea.run(t, 1.0 / 30.0);
-            t += 1.0 / 30.0;
+        let mut upto = -AHEAD;
+        while upto < 0.0 {
+            upto += STEP;
+            while let Some(t) = sea.due(upto) {
+                sea.swim(0, Steer::default(), STEP, t);
+                sea.run(t, STEP);
+            }
         }
+        cam.follow(sea.ring_r(), sea.depth(0.0), 0.0, 1.0);
         Ok(Carousel {
             sea,
             net: Net::default(),
@@ -354,7 +355,7 @@ impl Toy for Carousel {
             stage,
             cam,
             pieces: Pieces::default(),
-            figs: Vec::with_capacity(stage::PUPPETS),
+            figs: Vec::with_capacity(stage::FIGURES),
             seats: Vec::with_capacity(RING),
             me: 0,
             steer: Steer::default(),
@@ -363,6 +364,7 @@ impl Toy for Carousel {
             t: 0.0,
             started: false,
             shot: -1,
+            cam_t: 0.0,
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
@@ -378,6 +380,13 @@ impl Toy for Carousel {
         self.ppp = ctx.ppp;
         self.stage = Stage::new(&ctx.gpu, self.size);
         self.cam = Cam::new(self.stage.size[0] as f64, self.stage.size[1] as f64);
+        let now = self.now();
+        self.cam.follow(
+            self.sea.ring_r(),
+            self.sea.depth(now),
+            self.sea.boiling(now),
+            1.0,
+        );
         self.shot = -1;
     }
 
@@ -426,13 +435,8 @@ impl Toy for Carousel {
         }
     }
 
-    fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
+    fn update(&mut self, ctx: &mut Ctx, t: f64, _dt: f64) {
         let t = if t.is_finite() { t } else { self.t };
-        let dt = if dt.is_finite() {
-            dt.clamp(0.0, 0.25)
-        } else {
-            0.0
-        };
         if !self.started {
             self.started = true;
             // the opening ran up to 0 on its own clock: bring it to the shell's
@@ -451,18 +455,33 @@ impl Toy for Carousel {
         self.seat(ctx);
         let now = self.now();
         let me = self.me;
-        self.sea.swim(me, self.steer, dt, now);
-        self.net.friends(&mut self.sea, me, t, dt);
-        if ctx.together.keeper() {
+        let keeper = ctx.together.keeper();
+        if keeper {
             for (by, a) in asks {
                 if let Some(s) = self.sea.strike(by, a, now) {
                     Net::struck(&mut ctx.together, &s);
                 }
             }
-            self.sea.run(now, dt);
-        } else {
-            self.sea.follow(dt);
         }
+        // the world moves on the shared clock's fixed steps, never by this phone's frames
+        let offset = now - t;
+        while let Some(ts) = self.sea.due(now) {
+            self.sea.swim(me, self.steer, STEP, ts);
+            self.net.friends(&mut self.sea, me, ts - offset, STEP);
+            if keeper {
+                self.sea.run(ts, STEP);
+            } else {
+                self.sea.follow(STEP);
+            }
+        }
+        let ease = 1.0 - (-(t - self.cam_t).clamp(0.0, 0.25) / 1.4).exp();
+        self.cam_t = t;
+        self.cam.follow(
+            self.sea.ring_r(),
+            self.sea.depth(now),
+            self.sea.boiling(now),
+            ease,
+        );
         self.listen(ctx);
         self.net.tell(&mut ctx.together, &self.sea, me, t);
     }
@@ -497,7 +516,7 @@ impl Toy for Carousel {
                     if self.still { 1.0 } else { 0.0 },
                     frame as f32,
                     slapflash as f32,
-                    0.0,
+                    (self.ppp * 0.5) as f32,
                 ],
             };
             self.stage.shoot(

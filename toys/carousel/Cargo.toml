@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Carousel (a working title): orcas in Kaldfjorden, off Kvaløya by Tromsø, herding herring into a tight ball under the polar night and stunning it with their flukes; friends each swim one orca on their own phone. Built as Ivo Caprino filmed his puppets: carved figures moved in real time before a painted set (Veslefrikk med fela, Oslo, 1952, in Gevacolor)."
+description = "Carousel (a working title): orcas in Kaldfjorden, off Kvaløya by Tromsø, herding herring into a tight ball and stunning it with their flukes; friends each swim one orca on their own phone. Drawn as Victor Bergdahl drew Kapten Grogg skall fiska (Sweden, 1921): pen and ink on paper and cut-outs, printed black and white; played on a harmonium."
 
 [lib]
 crate-type = ["lib", "staticlib"]

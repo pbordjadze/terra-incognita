@@ -1,7 +1,8 @@
-// The orca puppets: each a carved and lacquered figure, black with ivory-white paint, a jointed tail its
-// strings bend, lit by the studio's key lamp from up to the left, a cool fill, the ripple tray's light from
-// above, and, for a person's orca, a coloured gel lamp behind it. Each is marched as a solid in its own
-// quad, its depth written so the tin herring pass in front of and behind it.
+// The orcas, drawn: each a figure drawn in pen and ink on paper and cut out, a new drawing every frame
+// (the line wanders a little from one to the next), its black filled in the way its person's is (solid,
+// cross-hatched, stippled, ruled; the pod's own ruled fine), its white left as the paper. The figure is
+// carved as a solid so it turns truly round the ball, then drawn: its outline where the pen passes the
+// edge, its patches' borders, a few strokes of hatching where it turns from the lamp.
 
 struct VI {
   @location(0) a0: vec4<f32>, // centre px, half size px, px a metre
@@ -11,7 +12,7 @@ struct VI {
   @location(4) a4: vec4<f32>, // right, phase
   @location(5) a5: vec4<f32>, // bend, fluke, flash, here
   @location(6) a6: vec4<f32>, // gel, gel amount
-  @location(7) a7: vec4<f32>, // pod (1) or person (0), -, -, -
+  @location(7) a7: vec4<f32>, // pod (1) or person (0), its fill, its slot, -
 };
 struct VO {
   @builtin(position) pos: vec4<f32>,
@@ -64,9 +65,10 @@ fn body(q: vec3<f32>, f: Fig) -> f32 {
   let t = clamp(0.5 - q.x / f.len, 0.0, 1.0);
   let s = spine(t, f);
   let p = q - vec3<f32>(0.0, s.x, s.y);
-  var r = radii(t, f);
+  // never a zero radius: at the nose it would make the distance NaN, and a wall of the bounding cap
+  var r = max(radii(t, f), vec2<f32>(0.004 * f.len));
   if (p.y < 0.0) { r.x *= 0.9; }
-  let e = length(vec2<f32>(p.y / r.x, p.z / max(r.y, 1e-3)));
+  let e = length(vec2<f32>(p.y / r.x, p.z / r.y));
   let d = (e - 1.0) * min(r.x, r.y);
   return max(d, abs(q.x) - 0.5 * f.len);
 }
@@ -110,15 +112,15 @@ fn flippers(q: vec3<f32>, f: Fig) -> f32 {
 fn flukes(q: vec3<f32>, f: Fig) -> f32 {
   let L = f.len;
   let s = spine(0.97, f);
-  var p = q - vec3<f32>(-0.47 * L, s.x, s.y);
+  var p = q - vec3<f32>(-0.46 * L, s.x, s.y);
   // the flukes' angle of attack, through the slap's two phases
   let cf = cos(f.fluke); let sf = sin(f.fluke);
   p = vec3<f32>(p.x * cf + p.y * sf, -p.x * sf + p.y * cf, p.z);
   p.z = abs(p.z);
   // a lobe swept back from the tail stock
-  let ca = 0.86; let sa = 0.5;
-  let l = vec2<f32>((p.x + 0.02 * L) * ca - (p.z - 0.11 * L) * sa, (p.x + 0.02 * L) * sa + (p.z - 0.11 * L) * ca);
-  let rad = vec2<f32>(0.05 * L, 0.13 * L);
+  let ca = 0.78; let sa = 0.62;
+  let l = vec2<f32>((p.x + 0.02 * L) * ca - (p.z - 0.065 * L) * sa, (p.x + 0.02 * L) * sa + (p.z - 0.065 * L) * ca);
+  let rad = vec2<f32>(0.03 * L, 0.075 * L);
   let d2 = (length(l / rad) - 1.0) * rad.x;
   let notch = -(length(vec2<f32>(p.x - 0.02 * L, p.z)) - 0.02 * L);
   return max(max(d2, notch), abs(p.y) - 0.012 * L);
@@ -139,11 +141,9 @@ fn normal(q: vec3<f32>, f: Fig) -> vec3<f32> {
     + k.yxy * orca(q + k.yxy * e, f) + k.xxx * orca(q + k.xxx * e, f));
 }
 
-// The paint: black lacquer, ivory where the orca is white (chin and belly, the flank behind the fin, the
-// eye patch), a grey saddle behind the fin, grooves where the tail's joints are.
-fn paint(q: vec3<f32>, f: Fig, pod: f32) -> vec3<f32> {
-  let black = vec3<f32>(0.03, 0.03, 0.036);
-  let white = vec3<f32>(0.9, 0.88, 0.8);
+// The patches: how white (0 black .. 1 paper) the orca is at q (chin and belly, the flank behind the
+// fin, the eye patch, the saddle grey), and how near q is to a patch's border (1 on it).
+fn patches(q: vec3<f32>, f: Fig) -> vec2<f32> {
   let t = clamp(0.5 - q.x / f.len, 0.0, 1.0);
   let s = spine(t, f);
   let r = radii(t, f);
@@ -151,24 +151,30 @@ fn paint(q: vec3<f32>, f: Fig, pod: f32) -> vec3<f32> {
   let vy = p.y / max(r.x, 1e-3);
   let vz = abs(p.z) / max(r.y, 1e-3);
   var w = 0.0;
+  var border = 0.0;
   // chin and belly
-  w = max(w, smoothstep(-0.28, -0.42, vy) * step(0.03, t) * (1.0 - smoothstep(0.58, 0.66, t)));
+  let belly = (-0.35 - vy) / 0.07;
+  let bspan = step(0.03, t) * (1.0 - smoothstep(0.58, 0.66, t));
+  w = max(w, clamp(belly + 0.5, 0.0, 1.0) * bspan);
+  border = max(border, (1.0 - smoothstep(0.0, 0.9, abs(belly))) * bspan);
   // the flank patch sweeping up behind the fin
-  let flank = -0.15 + 0.75 * exp(-((t - 0.67) * (t - 0.67)) / 0.004);
-  w = max(w, smoothstep(flank + 0.06, flank - 0.06, vy) * step(0.5, t) * (1.0 - smoothstep(0.8, 0.86, t)) * step(0.25, vz));
+  let fl = -0.15 + 0.75 * exp(-((t - 0.67) * (t - 0.67)) / 0.004);
+  let flank = (fl - vy) / 0.06;
+  let fspan = step(0.5, t) * (1.0 - smoothstep(0.8, 0.86, t)) * step(0.25, vz);
+  w = max(w, clamp(flank + 0.5, 0.0, 1.0) * fspan);
+  border = max(border, (1.0 - smoothstep(0.0, 0.9, abs(flank))) * fspan);
   // the eye patch
   let ex = (t - 0.135) / 0.055; let ey = (vy - 0.3) / 0.17;
-  w = max(w, smoothstep(1.05, 0.9, ex * ex + ey * ey) * step(0.4, vz));
-  var c = mix(black, white, w);
-  // the saddle
+  let e = (1.0 - (ex * ex + ey * ey)) / 0.12;
+  let espan = step(0.4, vz);
+  w = max(w, clamp(e + 0.5, 0.0, 1.0) * espan);
+  border = max(border, (1.0 - smoothstep(0.0, 0.9, abs(e))) * espan);
+  // the saddle behind the fin, pale grey: here a light ruling
   let sad = smoothstep(0.46, 0.5, t) * (1.0 - smoothstep(0.6, 0.66, t)) * smoothstep(0.5, 0.7, vy);
-  c = mix(c, vec3<f32>(0.34, 0.33, 0.33), sad * (0.65 + 0.2 * pod));
+  w = max(w, sad * 0.45);
   // the flukes' undersides pale
-  if (t > 0.94 && p.y < -0.004 * f.len) { c = mix(c, white * 0.8, 0.6); }
-  // the joints of the tail, where its strings turn it
-  let groove = min(abs(t - 0.62), abs(t - 0.79));
-  c *= mix(0.45, 1.0, smoothstep(0.0, 0.006, groove));
-  return c;
+  if (t > 0.94 && p.y < -0.004 * f.len) { w = max(w, 0.6); }
+  return vec2<f32>(w, border);
 }
 
 struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
@@ -178,12 +184,14 @@ struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
   let cv = i.a1.xyz;
   let f = Fig(i.a1.w, i.a2.w, i.a3.w, i.a4.w, i.a5.x, i.a5.y);
   let fw = i.a2.xyz; let up = i.a3.xyz; let rt = i.a4.xyz;
-  let ro_v = vec3<f32>(cv.x + (i.pos.x - i.a0.x) / sk, cv.y - (i.pos.y - i.a0.y) / sk, cv.z - f.len);
-  let rd_v = vec3<f32>(0.0, 0.0, 1.0);
+  let seed = sheet() + i.a7.z * 13.0;
+  // the drawing's hand: this frame's line a little off the last one's
+  let jit = (vec2<f32>(vnoise(i.pos.xy * 0.02 + seed), vnoise(i.pos.yx * 0.02 + seed + 7.0)) - 0.5) * 1.2 * pt();
+  let pxy = i.pos.xy + jit;
+  let ro_v = vec3<f32>(cv.x + (pxy.x - i.a0.x) / sk, cv.y - (pxy.y - i.a0.y) / sk, cv.z - f.len);
   let rel = ro_v - cv;
   let ro = vec3<f32>(dot(rel, fw), dot(rel, up), dot(rel, rt));
   let rd = vec3<f32>(fw.z, up.z, rt.z);
-  // the figure's bounding sphere
   let B = 0.62 * f.len;
   let b = dot(ro, rd);
   let cc = dot(ro, ro) - B * B;
@@ -192,44 +200,57 @@ struct FO { @location(0) c: vec4<f32>, @builtin(frag_depth) depth: f32 };
   var s = max(-b - sqrt(disc), 0.0);
   let s1 = -b + sqrt(disc);
   var hit = false;
-  let eps = max(0.6 / sk, 0.002 * f.len);
-  for (var k = 0; k < 64; k++) {
+  var mind = 1e9;
+  var mins = s;
+  let eps = max(0.4 / sk, 0.002 * f.len);
+  for (var k = 0; k < 72; k++) {
     let d = orca(ro + rd * s, f);
+    if (d < mind) { mind = d; mins = s; }
     if (d < eps) { hit = true; break; }
-    s += d * 0.7;
+    s += max(d * 0.6, eps * 0.5);
     if (s > s1) { break; }
   }
-  if (!hit) { discard; }
+  // the pen's width (m here): heavier on a person's orca, finer on the pod's, swelling and thinning
+  let pod = i.a7.x;
+  let swell = 0.7 + 0.6 * vnoise(i.pos.xy * 0.05 + seed * 0.3);
+  let lw = mix(1.5, 0.9, pod) * pt() * swell / sk;
+  let here = i.a5.w;
+  var o: FO;
+  if (!hit) {
+    if (mind > lw) { discard; }
+    let pv = ro_v + vec3<f32>(0.0, 0.0, 1.0) * mins;
+    let k = here * deep_light(world_y(pv)) * mix(1.0, 0.55, pod);
+    if (k < 0.05) { discard; }
+    o.c = vec4<f32>(inked(k), 1.0);
+    o.depth = depth01(pv.z);
+    return o;
+  }
   let q = ro + rd * s;
   let nl = normal(q, f);
   let n = normalize(fw * nl.x + up * nl.y + rt * nl.z);
-  let pv = ro_v + rd_v * s;
+  let pv = ro_v + vec3<f32>(0.0, 0.0, 1.0) * s;
   let y = world_y(pv);
-  let wz = world_z(pv);
-  let V = vec3<f32>(0.0, 0.0, -1.0);
   let key = normalize(vec3<f32>(-0.45, 0.75, -0.5));
-  let fill = normalize(vec3<f32>(0.75, 0.05, -0.6));
-  let back = normalize(vec3<f32>(0.25, 0.45, 0.85));
-  let under = smoothstep(0.0, 3.0, -y);
-  // under the water the key comes through a blue-green gel, dimmer with depth, netted by the ripple tray
-  let keyc = mix(vec3<f32>(1.0, 0.93, 0.8), vec3<f32>(0.5, 0.8, 0.82) * exp(y * 0.03), under);
-  let net = ripple(vec2<f32>(pv.x, wz), y) * max(dot(n, vec3<f32>(0.0, cos(u.tilt), sin(u.tilt))), 0.0) * under;
-  let base = paint(q, f, i.a7.x);
-  let dif = max(dot(n, key) * 0.85 + 0.15, 0.0);
-  var c = base * (keyc * dif * 1.25 + vec3<f32>(0.3, 0.42, 0.55) * max(dot(n, fill), 0.0) * 0.35 + vec3<f32>(0.6, 0.85, 0.85) * net * 0.9);
-  // lacquer
-  let h = normalize(key + V);
-  c += keyc * pow(max(dot(n, h), 0.0), 36.0) * 0.55;
-  // the gel lamp behind a person's orca: its rim in their colour
-  let rim = pow(1.0 - max(dot(n, V), 0.0), 1.6) * smoothstep(-0.4, 0.5, dot(n, back) + 0.3);
-  c += i.a6.rgb * i.a6.a * rim * 1.3;
-  // the belly turned to the light as it flashes
-  c += base * i.a5.z * 0.35 * smoothstep(0.5, 0.9, base.r);
-  // the water's haze, and the deep it comes up out of
-  let hz = clamp(haze(y, pv.z) + (1.0 - i.a5.w) * 0.85, 0.0, 1.0);
-  c = mix(c, water(y), hz);
-  var o: FO;
-  o.c = to_screen(c);
+  let pw = patches(q, f);
+  // the black, filled the person's way; the white, paper with a little hatching where it turns away
+  // the fill is drawn on the figure, not the glass: it travels with it
+  let pf = vec2<f32>(-q.x, -q.y - 0.4 * q.z) * sk + vec2<f32>(hash21(vec2<f32>(seed, 1.0)), hash21(vec2<f32>(seed, 2.0))) * 2.0;
+  let blk = fill(i.a7.y, pf, seed);
+  let away = clamp(0.25 - dot(n, key), 0.0, 1.0);
+  let form = hatch(pf, 2.2, 2.6 * pt(), away * 0.7, seed + 3.0);
+  var ink = mix(blk, form, pw.x);
+  // the patches' borders and the inside of the outline, inked
+  ink = max(ink, pw.y * 0.9);
+  let rim = 1.0 - abs(dot(n, vec3<f32>(0.0, 0.0, -1.0)));
+  ink = max(ink, smoothstep(0.9, 0.97, rim));
+  // the eye: a dot of paper in the black, ahead of the patch
+  let t = clamp(0.5 - q.x / f.len, 0.0, 1.0);
+  let ey = q.y - spine(t, f).x - radii(t, f).x * 0.12;
+  if (abs(t - 0.075) < 0.012 && abs(ey) < 0.01 * f.len && abs(q.z) > radii(t, f).y * 0.6) { ink = 0.0; }
+  // a flash: the belly turned to the ball is paper bright
+  ink *= 1.0 - 0.3 * i.a5.z * pw.x;
+  ink *= here * deep_light(y) * mix(1.0, 0.5, pod);
+  o.c = vec4<f32>(inked(ink), 1.0);
   o.depth = depth01(pv.z);
   return o;
 }
