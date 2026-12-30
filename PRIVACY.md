@@ -1,11 +1,11 @@
 # Terraforma: Privacy Policy
 
-*Last updated December 3, 2026*
+*Last updated December 28, 2026*
 
 Terraforma is the whole Earth at night with a light for each of its toys, on your iPhone, iPad, Android
 phone or in a web browser. It has no accounts, no ads, no tracking and no third-party SDKs. The one thing it
-sends is a short, anonymous note each time you leave a toy, so we can tell which toys people enjoy. This page
-says exactly what that note holds.
+sends is short, anonymous notes about how the toys are played, so we can tell which toys people enjoy, which
+confuse them and which run badly. This page says exactly what those notes hold.
 
 ## What the app sends
 
@@ -15,23 +15,45 @@ Each time you leave a toy, the app sends one note:
 - how many seconds you spent in it (counted up to 30 minutes);
 - whether you had opened that toy on an earlier day too;
 - your reaction to it, if you chose one from the heart button: Love it, Meh, or Feels laggy;
-- the platform (iPhone or iPad, Android, or web) and the app's build number (not on the web).
+- how you left it (the back button, a pinch, or putting the app away) and how long it took to open;
+- how it was played, as counts: how long until your first touch, how many touches, whether you opened its
+  rules, switches, museum card or demo (and whether you cut the demo short), how many switches you flipped and
+  how many you left off, and, in games, how many rounds you played, the best score, how many players, and
+  whether you started or joined a game with a friend by link (and whether that failed);
+- how smoothly it ran: the frame rate you saw and the share of slow frames.
 
-That is all. The note carries no name, account, email address, advertising identifier or any identifier of
-you or your device, and no location, time of day or anything you did inside the toy. Nothing in it can be
-linked to you, and we don't try. Apple's label for this is "Product Interaction", collected for
-analytics, not linked to you and not used to track you; the app's privacy manifest declares the same.
+The app also sends three other kinds of note:
 
-We use these notes for one thing: deciding which toys stay, which get mended, and which go. They are not
-sold, shared for advertising or used for anything else.
+- each time a toy's card comes up on the Earth: which toy, whether you found it by touching its light, with a
+  screen reader or from a link, how long the card was up, whether you went in, and how long the toy took to
+  load;
+- each time you put the app away: how long it was open, how many cards you raised and toys you opened,
+  whether it was the very first time you opened the app, how many times you touched the Earth itself, and the
+  Earth's frame rate;
+- if a toy can't open on your device: which toy, and whether your device's graphics couldn't make it or it
+  failed some other way.
+
+Every note also says the platform (iPhone or iPad, Android, or web), the app's build number and the system's
+version (iOS's major version, such as 18, or Android's API level, such as 35; not on the web). The notes about a
+toy and about the app being open also say whether the screen is phone-sized or larger.
+
+That is all. The notes carry no name, account, email address, advertising identifier or any identifier of
+you or your device, and no location, no time of day, and nothing of where on the screen you touched. Nothing in them can be
+linked to you, and we don't try. Notes sent together (say, as you put the app away) arrive together, but
+nothing in them says which phone or which person sent them. Apple's labels for
+this are "Product Interaction" and "Performance Data", collected for analytics, not linked to you and not used
+to track you; the app's privacy manifest declares the same.
+
+We use these notes for one thing: making the toys better, and deciding which toys stay, which get mended, and
+which go. They are not sold, shared for advertising or used for anything else.
 
 ## Where it goes
 
-The note is sent over an encrypted connection to a small service of ours running on Cloudflare, which keeps
-it in a database that only the developer can read. Each note is stored with the date it arrived (the day,
+The notes are sent over an encrypted connection to a small service of ours running on Cloudflare, which keeps
+them in a database that only the developer can read. Each note is stored with the date it arrived (the day,
 not the time) and nothing else about where it came from.
 
-As with any request over the internet, the note reaches Cloudflare from your IP address. Our service uses
+As with any request over the internet, a note reaches Cloudflare from your IP address. Our service uses
 the address only to limit how quickly one connection can send notes, and does not store it. Cloudflare
 handles the notes for us under its own terms.
 
@@ -54,7 +76,7 @@ we can't find or delete the notes that came from one person; there is nothing to
 
 ## On the web
 
-The web version sends the same note to the same place, without cookies. It stores your progress in your
+The web version sends the same notes to the same place, without cookies. It stores your progress in your
 browser's own storage on your device.
 
 ## TestFlight
@@ -65,7 +87,7 @@ to send through TestFlight with the developer, under Apple's TestFlight terms.
 ## Children
 
 The app has no accounts and asks no one, children included, for any personal details. The only thing it
-sends is the anonymous note described above.
+sends is the anonymous notes described above.
 
 ## Who we are and your rights
 
