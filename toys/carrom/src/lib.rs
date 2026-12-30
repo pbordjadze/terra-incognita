@@ -128,11 +128,13 @@ impl Carrom {
 
     /// A fresh table: the toy playing every seat, the break already on its way.
     fn fresh(players: usize, on: [bool; 3], seed: u64) -> Table {
-        let mut t = Table::new(players, game::Laws::default(), on[2], seed);
-        t.set_laws(game::Laws {
-            cover: on[0],
-            striker_due: on[1],
-        });
+        // (a switch already off is the game's first line, so the game plays again under it)
+        let mut t = Table::new(players, game::Laws::default(), true, seed);
+        for (i, &o) in on.iter().enumerate() {
+            if !o {
+                t.switch(i, false);
+            }
+        }
         t
     }
 
@@ -571,7 +573,7 @@ impl Toy for Carrom {
         let v = serde_json::json!({
             "v": 1,
             "seats": self.table.seats(),
-            "shots": self.table.shots,
+            "shots": self.table.lines(),
             "who": who,
             "strength": self.table.strength,
             "seed": self.table.seed(),
@@ -593,7 +595,7 @@ impl Toy for Carrom {
         };
         let lines: Vec<String> = lines
             .iter()
-            .take(3000)
+            .take(table::MOST_LINES + 1)
             .filter_map(|l| l.as_str().map(String::from))
             .collect();
         let seed = v["seed"].as_u64().unwrap_or(RESTORED);

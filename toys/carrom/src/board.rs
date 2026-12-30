@@ -414,6 +414,19 @@ impl Board {
         self.stop();
     }
 
+    /// Runs the stroke on until it rests (or `most` seconds) or `work` reaches `until`; whether it is over
+    /// (then everything is stopped), so a foresight can be spread over frames.
+    pub fn settle_within(&mut self, most: f64, until: u64) -> bool {
+        while self.moving() && self.stroke_t < most {
+            if self.work >= until {
+                return false;
+            }
+            self.tick();
+        }
+        self.stop();
+        true
+    }
+
     /// Everything stops where it is.
     pub fn stop(&mut self) {
         for d in self.d.iter_mut() {

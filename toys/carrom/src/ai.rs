@@ -48,10 +48,47 @@ impl Rng {
     }
 }
 
+/// A candidate being played out on a copy of the board, a slice at a time.
+#[derive(Debug)]
+struct Trial {
+    board: Board,
+    game: Game,
+    shot: Shot,
+    before: Before,
+}
+
+/// What stood before a trial's stroke, to judge it by.
+#[derive(Clone, Copy, Debug)]
+struct Before {
+    team: usize,
+    mine: Colour,
+    own: u8,
+    opp: u8,
+    queen: Queen,
+}
+
+impl Before {
+    fn of(g: &Game) -> Before {
+        let team = g.team(g.turn);
+        let mine = g.colour(team);
+        Before {
+            team,
+            mine,
+            own: g.on(mine),
+            opp: g.on(mine.other()),
+            queen: g.queen,
+        }
+    }
+}
+
+/// The longest a stroke is foreseen (s of the board's time).
+const FORESEE: f64 = 25.0;
+
 #[derive(Debug, Default)]
 pub struct Ai {
     cands: Vec<(f64, Shot)>,
     next: usize,
+    trial: Option<Box<Trial>>,
     best: Option<(f64, Shot)>,
     base: Option<(Board, Game)>,
     seat: usize,
@@ -68,6 +105,7 @@ impl Ai {
 
     pub fn stop(&mut self) {
         self.base = None;
+        self.trial = None;
         self.cands.clear();
         self.best = None;
     }
@@ -87,22 +125,53 @@ impl Ai {
         self.base = Some((b, game.clone()));
     }
 
-    /// Plays candidates until `work` is spent; the shot once it has chosen.
+    /// Plays candidates out until `work` (disc-substeps) is spent, stopping mid-stroke if need be and
+    /// going on from there next time; the shot once it has chosen.
     pub fn think(&mut self, work: u64) -> Option<Shot> {
         let (base, game) = self.base.as_ref()?;
-        let mut spent = 0;
-        while spent < work && self.next < self.cands.len() {
-            let (_, shot) = self.cands[self.next];
-            self.next += 1;
-            let mut b = base.clone();
-            let mut g = game.clone();
-            let score = play_out(&mut b, &mut g, shot, self.turns);
-            spent += b.work.max(1);
+        let mut spent = 0u64;
+        while spent < work {
+            if self.trial.is_none() {
+                let Some(&(_, shot)) = self.cands.get(self.next) else {
+                    break;
+                };
+                self.next += 1;
+                let mut board = base.clone();
+                let (p, v) = shot.launch(self.turns);
+                board.strike(p, v);
+                self.trial = Some(Box::new(Trial {
+                    board,
+                    game: game.clone(),
+                    shot,
+                    before: Before::of(game),
+                }));
+            }
+            let Some(t) = self.trial.as_mut() else {
+                break;
+            };
+            let w0 = t.board.work;
+            let done = t
+                .board
+                .settle_within(FORESEE, w0.saturating_add(work - spent));
+            spent += (t.board.work - w0).max(1);
+            if !done {
+                break;
+            }
+            let Some(t) = self.trial.take() else {
+                break;
+            };
+            let Trial {
+                board,
+                mut game,
+                shot,
+                before,
+            } = *t;
+            let score = judged(&board, &mut game, before);
             if self.best.is_none_or(|(s, _)| score > s) {
                 self.best = Some((score, shot));
             }
         }
-        if self.next < self.cands.len() {
+        if self.trial.is_some() || self.next < self.cands.len() {
             return None;
         }
         let shot = self
@@ -139,6 +208,13 @@ impl Ai {
                         self.cands.push((1.0, Shot::new(u, s, p)));
                     }
                 }
+            }
+            // as many as its strength tries, spread over the places
+            let most = TRIES[self.strength];
+            if self.cands.len() > most {
+                let n = self.cands.len();
+                let all = std::mem::take(&mut self.cands);
+                self.cands = (0..most).map(|k| all[k * n / most]).collect();
             }
             return;
         }
@@ -214,15 +290,17 @@ fn aim_at(turns: usize, u: f64, at: [f64; 2]) -> f64 {
 
 /// Plays a shot out on a copy and judges what came of it for the side that played it.
 pub fn play_out(b: &mut Board, g: &mut Game, shot: Shot, turns: usize) -> f64 {
-    let team = g.team(g.turn);
-    let mine = g.colour(team);
-    let (own0, opp0) = (g.on(mine), g.on(mine.other()));
-    let queen0 = g.queen;
+    let before = Before::of(g);
     let (p, v) = shot.launch(turns);
     b.strike(p, v);
-    b.settle(25.0);
+    b.settle(FORESEE);
+    judged(b, g, before)
+}
+
+/// The laws applied to a stroke come to rest, and what came of it for the side that played it.
+fn judged(b: &Board, g: &mut Game, w: Before) -> f64 {
     let v = g.stroke(stroke_of(b));
-    judge(g, team, mine, own0, opp0, queen0, &v)
+    judge(g, w.team, w.mine, w.own, w.opp, w.queen, &v)
 }
 
 /// What fell, as the laws count it.

@@ -385,3 +385,28 @@ fn a_restored_game_must_be_whole() {
     bad.on_white = 12;
     assert!(!bad.whole());
 }
+
+#[test]
+fn law_55_a_board_is_worth_at_most_12_even_with_the_striker_in() {
+    let mut g = broken();
+    g.on_white = 9;
+    g.on_black = 1;
+    // whites pocket the blacks' last with the striker, all nine of theirs and the queen still out
+    let v = g.stroke(st(0, 1, false, true));
+    assert_eq!(v.won, Some((1, 12)));
+}
+
+#[test]
+fn switch_off_the_cover_the_queen_with_the_striker_still_comes_back() {
+    let mut g = Game::new(
+        2,
+        Laws {
+            cover: false,
+            ..Laws::default()
+        },
+    );
+    g.breaking = false;
+    let v = g.stroke(st(0, 0, true, true));
+    assert!(v.back_queen && v.due);
+    assert_eq!(g.queen, Queen::OnBoard);
+}

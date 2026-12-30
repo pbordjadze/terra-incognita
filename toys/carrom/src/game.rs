@@ -252,8 +252,9 @@ impl Game {
     ) {
         let pending = self.queen == Queen::Pending(team);
         if s.queen {
-            let ok = !self.laws.cover
-                || (!striker && self.owed[team] == 0 && (had_own_before || own > 0));
+            // (law 99, the striker in with her, holds whether or not she must be covered)
+            let ok = !striker
+                && (!self.laws.cover || (self.owed[team] == 0 && (had_own_before || own > 0)));
             if !ok {
                 v.back_queen = true;
                 if striker {
@@ -347,7 +348,7 @@ impl Game {
                     Queen::Covered(t) if t == team => 1,
                     _ => QUEEN_POINTS,
                 };
-                return Some((other, self.cap_q(other, 0, q) + 1));
+                return Some((other, (self.cap_q(other, 0, q) + 1).min(BOARD_MOST)));
             }
             return None;
         }
@@ -359,7 +360,10 @@ impl Game {
                 _ => QUEEN_POINTS,
             };
             let extra = u32::from(striker);
-            return Some((other, self.cap_q(other, own_left as u32, q) + extra));
+            return Some((
+                other,
+                (self.cap_q(other, own_left as u32, q) + extra).min(BOARD_MOST),
+            ));
         }
         if own_left == 0 {
             let covered_by = match self.queen {
@@ -372,7 +376,7 @@ impl Game {
                     Some(t) if t == team => (team, self.cap_q(team, 0, QUEEN_POINTS)),
                     _ => (
                         other,
-                        self.cap_q(other, 0, QUEEN_POINTS) + u32::from(striker),
+                        (self.cap_q(other, 0, QUEEN_POINTS) + u32::from(striker)).min(BOARD_MOST),
                     ),
                 });
             }
@@ -380,7 +384,7 @@ impl Game {
                 // the queen still out: you lose the board by 3 (107a, 108a)
                 None => (
                     other,
-                    self.cap_q(other, 0, QUEEN_POINTS) + u32::from(striker),
+                    (self.cap_q(other, 0, QUEEN_POINTS) + u32::from(striker)).min(BOARD_MOST),
                 ),
                 Some(t) => {
                     let q = if t == team { QUEEN_POINTS } else { 0 };

@@ -97,6 +97,9 @@ pub struct Table {
     turn_seen: usize,
     /// Each team's colour in the board just won (the next board's may differ).
     played: [Colour; 2],
+    /// Switches turned while a stroke rolls: they take effect (and are written down) once it has come to
+    /// rest, so a game played again from its lines plays every stroke under the laws it was played under.
+    waiting: Vec<(usize, bool)>,
 }
 
 /// How long a won board stands before the next is set up (s): long enough to count its points in.
@@ -104,6 +107,8 @@ pub const BOARD_STANDS: f64 = 3.6;
 
 /// The most events kept between takes.
 const MOST_EVENTS: usize = 160;
+/// The most lines (shots and switches) a game keeps and plays again: far past any game's length.
+pub const MOST_LINES: usize = 20_000;
 
 impl Table {
     pub fn new(seats: usize, laws: Laws, powder: bool, seed: u64) -> Table {
@@ -133,6 +138,7 @@ impl Table {
             turn_from: 0,
             turn_seen: 0,
             played: [Colour::White, Colour::Black],
+            waiting: Vec::new(),
         };
         t.begin_turn();
         t
@@ -153,14 +159,6 @@ impl Table {
 
     pub fn laws(&self) -> Laws {
         self.game.laws
-    }
-
-    pub fn set_laws(&mut self, laws: Laws) {
-        self.game.laws = laws;
-    }
-
-    pub fn set_powder(&mut self, on: bool) {
-        self.board.powder = on;
     }
 
     fn say(&mut self, e: Event) {
@@ -301,6 +299,9 @@ impl Table {
         if self.game.winner.is_some() || !shot.playable(&self.board, turns) {
             return false;
         }
+        if self.shots.len() >= MOST_LINES {
+            return false;
+        }
         self.shots.push(shot.to_line());
         let (p, v) = shot.launch(turns);
         self.u = shot.u_m();
@@ -323,6 +324,11 @@ impl Table {
             0.0
         };
         self.time += dt;
+        if self.phase != Phase::Roll && !self.waiting.is_empty() {
+            for (i, on) in std::mem::take(&mut self.waiting) {
+                self.switch(i, on);
+            }
+        }
         match self.phase {
             Phase::Aim => self.toy_turn(dt),
             Phase::Roll => self.roll(dt),
@@ -430,22 +436,22 @@ impl Table {
             }
             return;
         }
-        self.put_back(&v);
+        self.put_back(&v, seat);
         self.phase = Phase::Pause {
             left: BREATH[usize::from(self.brisk())],
         };
     }
 
-    /// Carrommen brought back out, put inside the outer circle away from the side that struck (as an
+    /// Carrommen brought back out, put inside the outer circle away from `seat`, the side that struck (as an
     /// opponent puts a due where it is hardest to take); the queen to the centre circle.
-    fn put_back(&mut self, v: &Verdict) {
+    fn put_back(&mut self, v: &Verdict, seat: usize) {
         if v.back_queen {
             let p = self.board.free_near([0.0, 0.0], OUTER_R, board::QUEEN);
             self.board.place(board::QUEEN, p);
             self.back_at[board::QUEEN] = self.time;
             self.say(Event::QueenBack);
         }
-        let far = turn(self.turns(self.game.turn), [0.0, 1.0]);
+        let far = turn(self.turns(seat), [0.0, 1.0]);
         for (n, range) in [(v.back_white, board::WHITES), (v.back_black, board::BLACKS)] {
             let mut left = n;
             for i in range {
@@ -484,12 +490,16 @@ impl Table {
     }
 
     /// A game played again from its shots, from a fresh table with these laws (None if any shot can't be
-    /// played where it falls). Switches changed during the game are lines too: "law <i> <0|1>".
+    /// played where it falls, or there are more lines than a game keeps). Switches are lines too, those off
+    /// from the start first: "law <i> <0|1>".
     pub fn replay(seats: usize, lines: &[String], seed: u64) -> Option<Table> {
+        if lines.len() > MOST_LINES {
+            return None;
+        }
         let mut t = Table::new(seats, Laws::default(), true, seed);
         t.who = [Who::Hand; 4];
         t.ai.stop();
-        for line in lines.iter().take(2000) {
+        for line in lines {
             if let Some(rest) = line.strip_prefix("law ") {
                 let mut it = rest.split_whitespace();
                 let i: usize = it.next()?.parse().ok()?;
@@ -529,8 +539,25 @@ impl Table {
         self.events.clear();
     }
 
+    /// The game's lines as a save keeps them: its shots and switches, and any switch still waiting for a
+    /// stroke to come to rest (it follows that stroke when the game is played again).
+    pub fn lines(&self) -> Vec<String> {
+        let mut out = self.shots.clone();
+        for &(i, on) in &self.waiting {
+            out.push(format!("law {i} {}", u8::from(on)));
+        }
+        out
+    }
+
     /// The rules' switches, in `Carrom::switches`' order: covering the queen, the striker's due, the powder.
+    /// One turned while a stroke rolls waits until it has come to rest.
     pub fn switch(&mut self, i: usize, on: bool) {
+        if self.phase == Phase::Roll {
+            if self.waiting.len() < 16 {
+                self.waiting.push((i, on));
+            }
+            return;
+        }
         let mut laws = self.game.laws;
         match i {
             0 => laws.cover = on,
@@ -539,7 +566,7 @@ impl Table {
             _ => return,
         }
         self.game.laws = laws;
-        if self.shots.len() < 4000 {
+        if self.shots.len() < MOST_LINES {
             self.shots.push(format!("law {i} {}", u8::from(on)));
         }
     }

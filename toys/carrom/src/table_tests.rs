@@ -97,3 +97,67 @@ fn a_slack_release_plays_nothing() {
     assert_eq!(t.phase, Phase::Aim);
     assert!(t.shots.is_empty());
 }
+
+#[test]
+fn a_game_begun_with_a_switch_off_plays_again_under_it() {
+    let mut t = Table::new(2, Laws::default(), true, 4);
+    t.switch(0, false);
+    t.switch(2, false);
+    run(&mut t, 600.0, |t| {
+        t.shots.len() >= 20 && t.phase == Phase::Aim
+    });
+    let again = Table::replay(2, &t.lines(), 4).expect("it replays");
+    assert!(!again.game.laws.cover && !again.board.powder);
+    assert_eq!(again.game, t.game);
+}
+
+#[test]
+fn a_switch_turned_while_a_stroke_rolls_waits_for_it_to_rest() {
+    let mut t = Table::new(2, Laws::default(), true, 6);
+    run(&mut t, 60.0, |t| t.phase == Phase::Roll);
+    assert_eq!(t.phase, Phase::Roll);
+    t.switch(2, false);
+    assert!(t.board.powder, "not while it rolls");
+    // a save made now keeps the switch, after the stroke
+    let saved = t.lines();
+    assert_eq!(saved.last().map(String::as_str), Some("law 2 0"));
+    run(&mut t, 60.0, |t| t.phase != Phase::Roll);
+    t.update(1.0 / 60.0);
+    assert!(!t.board.powder);
+    run(&mut t, 600.0, |t| {
+        t.shots.len() >= 12 && t.phase == Phase::Aim
+    });
+    let again = Table::replay(2, &t.lines(), 6).expect("it replays");
+    assert_eq!(again.game, t.game);
+    for i in 0..board::N {
+        if t.board.d[i].on {
+            assert_eq!(again.board.d[i].p, t.board.d[i].p, "disc {i}");
+        }
+    }
+}
+
+#[test]
+fn a_due_goes_on_the_far_side_from_the_one_who_owes_it() {
+    let mut t = Table::new(2, Laws::default(), true, 2);
+    t.game.breaking = false;
+    t.game.on_white = 8;
+    t.board.lift(board::WHITES.start);
+    // seat 0 pockets the striker alone: the turn passes, and the due white goes on seat 2's side
+    let v = t.game.stroke(crate::game::Stroke {
+        striker: true,
+        touched: true,
+        ..Default::default()
+    });
+    assert!(v.due && v.back_white == 1, "{v:?}");
+    assert_ne!(t.game.turn, 0);
+    t.put_back(&v, 0);
+    let p = t.board.d[board::WHITES.start].p;
+    let far = turn(t.turns(0), [0.0, 1.0]);
+    assert!(p[0] * far[0] + p[1] * far[1] > 0.0, "{p:?} toward {far:?}");
+}
+
+#[test]
+fn a_game_longer_than_a_game_keeps_is_refused_not_cut_short() {
+    let lines = vec!["law 2 1".to_string(); MOST_LINES + 1];
+    assert!(Table::replay(2, &lines, 0).is_none());
+}
