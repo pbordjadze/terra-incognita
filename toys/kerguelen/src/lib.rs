@@ -59,6 +59,8 @@ pub struct Kerguelen {
     warmed: f32,
     /// the drawing on the strip now (None: none yet)
     drawn: Option<i64>,
+    /// the drawing `snap` last took
+    snapped: Option<i64>,
     due: i64,
     motion: bool,
     /// pixels a point, for the anchors
@@ -143,15 +145,26 @@ impl Kerguelen {
 }
 
 impl Kerguelen {
-    /// The drawing due, if it isn't made yet: the strip's first two, so the polariser has two to dissolve
-    /// between, then each in its turn.
+    /// The drawing due, on the GPU if it isn't yet (in `draw`): the first made twice, so the polariser has
+    /// two to dissolve between.
     fn make_due(&mut self, ctx: &mut Ctx) {
         let ppp = ctx.ppp as f32;
-        if self.drawn.is_none() {
-            self.drawing.make(&ctx.gpu, &self.sea, self.due - 1, ppp);
+        if self.snapped != Some(self.due) {
+            // (before the first update, or just after a resize)
+            self.drawing.snap(&self.sea, self.due, ppp);
+            self.snapped = Some(self.due);
+        }
+        match self.drawn {
+            None => self.drawing.make(&ctx.gpu, self.due, ppp),
+            // a drawing whose frames weren't drawn still goes into the pair, so the pair is the same however
+            // many frames are drawn
+            Some(last) if last < self.due - 1 && self.drawing.has(self.due - 1) => {
+                self.drawing.make(&ctx.gpu, self.due - 1, ppp)
+            }
+            _ => {}
         }
         if self.drawn != Some(self.due) {
-            self.drawing.make(&ctx.gpu, &self.sea, self.due, ppp);
+            self.drawing.make(&ctx.gpu, self.due, ppp);
             self.drawn = Some(self.due);
         }
     }
@@ -170,6 +183,7 @@ impl Toy for Kerguelen {
             part: 0,
             warmed: 0.0,
             drawn: None,
+            snapped: None,
             due: 0,
             motion: !ctx.reduce_motion,
             ppp: ctx.ppp,
@@ -202,6 +216,7 @@ impl Toy for Kerguelen {
         self.ppp = ctx.ppp;
         self.fingers.clear();
         self.drawn = None;
+        self.snapped = None;
     }
 
     fn settings(&mut self, ctx: &mut Ctx) {
@@ -277,9 +292,12 @@ impl Toy for Kerguelen {
             }
         }
         self.due = (t * self.hz()).floor() as i64;
-        // each drawing is made as its time comes, here and not in `draw`, so what it shows is the same however
+        // each drawing is taken as its time comes, here and not in `draw`, so what it shows is the same however
         // many frames are drawn
-        self.make_due(ctx);
+        if self.snapped != Some(self.due) {
+            self.drawing.snap(&self.sea, self.due, ctx.ppp as f32);
+            self.snapped = Some(self.due);
+        }
         // the next drawing's map, readied as the time to it passes
         let along = (t * self.hz() - self.due as f64) as f32;
         self.drawing

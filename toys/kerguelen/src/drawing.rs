@@ -7,7 +7,7 @@
 use crate::sea::{Sea, H_KM, SX, SY, W_KM};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
 use toy_kit::field::Field;
-use toy_kit::paint::Painter;
+use toy_kit::paint::{Painter, Shape};
 use toy_kit::Gpu;
 
 /// The current's inked arrows, only on the jets: how many, their fewest and most segments, each segment's
@@ -129,6 +129,9 @@ fn texture(gpu: &Gpu, label: &str, w: u32, h: u32, usage: wgpu::TextureUsages) -
     })
 }
 
+/// A drawing as `snap` took it: its number, its map, and its ink (over, then added).
+type Snap = (i64, Vec<[f32; 4]>, Vec<Shape>, Vec<Shape>);
+
 pub struct Drawing {
     field: Field,
     island: Field,
@@ -140,6 +143,8 @@ pub struct Drawing {
     pub view: View,
     size: [u32; 2],
     texels: Vec<[f32; 4]>,
+    /// the last two drawings `snap` took (number, map, ink), for `make` to lay on the GPU
+    snaps: [Snap; 2],
     /// how many of the map's rows are ready for the next drawing
     row: usize,
     /// which drawing those rows are for: a drawing skipped (no frame drawn in its time) starts the map over,
@@ -209,6 +214,10 @@ impl Drawing {
             view: View::new(w, h),
             size: [w.max(1), h.max(1)],
             texels: vec![[0.0; 4]; SX * SY],
+            snaps: [
+                (i64::MIN, vec![[0.0; 4]; SX * SY], Vec::new(), Vec::new()),
+                (i64::MIN, vec![[0.0; 4]; SX * SY], Vec::new(), Vec::new()),
+            ],
             row: 0,
             row_for: i64::MIN,
             floaters: Vec::with_capacity(FLOATERS),
@@ -453,8 +462,35 @@ impl Drawing {
         self.painter.ring(c, 7.5 * k, 0.5 * k, 0.6, col);
     }
 
-    /// Makes drawing `d` of the sea as it is now and lays it beside the last.
-    pub fn make(&mut self, gpu: &Gpu, sea: &Sea, d: i64, ppp: f32) {
+    /// Takes drawing `d` of the sea as it is now: the map's rows not yet readied for it (all of them for a
+    /// drawing nobody readied) and its ink. Done in the update, as its time comes, so what each drawing shows
+    /// is the same however many frames are drawn; `make` puts it on the GPU.
+    pub fn snap(&mut self, sea: &Sea, d: i64, ppp: f32) {
+        if d != self.row_for {
+            self.row_for = d;
+            self.row = 0;
+        }
+        sea.texels(&mut self.texels, self.row..SY);
+        self.row = SY;
+        let over = std::mem::take(&mut self.painter.shapes_over);
+        let add = std::mem::take(&mut self.painter.shapes_add);
+        self.ink(sea, d, ppp);
+        // into the older of the two
+        let k = usize::from(self.snaps[0].0 > self.snaps[1].0);
+        let slot = &mut self.snaps[k];
+        slot.0 = d;
+        slot.1.copy_from_slice(&self.texels);
+        slot.2 = std::mem::replace(&mut self.painter.shapes_over, over);
+        slot.3 = std::mem::replace(&mut self.painter.shapes_add, add);
+    }
+
+    /// Whether `snap` holds drawing `d`.
+    pub fn has(&self, d: i64) -> bool {
+        self.snaps.iter().any(|s| s.0 == d)
+    }
+
+    /// Makes drawing `d`, as `snap` took it, and lays it beside the last.
+    pub fn make(&mut self, gpu: &Gpu, d: i64, ppp: f32) {
         if !self.island_sent {
             let land = include_bytes!("../data/island.bin");
             let cells: Vec<[f32; 4]> = (0..IX * IY)
@@ -470,9 +506,10 @@ impl Drawing {
             self.island.upload(gpu, &cells);
             self.island_sent = true;
         }
-        sea.texels(&mut self.texels, self.row..SY);
-        self.row = 0;
-        self.field.upload(gpu, &self.texels);
+        let Some(k) = self.snaps.iter().position(|s| s.0 == d) else {
+            return;
+        };
+        self.field.upload(gpu, &self.snaps[k].1);
         let v = self.view;
         let params = BackdropParams {
             time: 0.0,
@@ -494,7 +531,10 @@ impl Drawing {
             .render(gpu, &mut enc, &self.sheet_view, self.size, &params, true);
         self.island
             .render(gpu, &mut enc, &self.sheet_view, self.size, &params, false);
-        self.ink(sea, d, ppp);
+        self.painter.shapes_over.clear();
+        self.painter.shapes_add.clear();
+        self.painter.shapes_over.extend_from_slice(&self.snaps[k].2);
+        self.painter.shapes_add.extend_from_slice(&self.snaps[k].3);
         self.painter
             .render(gpu, &mut enc, &self.sheet_view, self.size, None);
         self.newer ^= 1;
