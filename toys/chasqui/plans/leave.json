@@ -7,4 +7,4 @@
   "friend": {
     "events": [ {"t": 1.0, "together": "join"}, {"t": 8.5, "hold": "road", "for": 2.5},
                 {"t": 12.5, "hold": "road", "for": 3.5}, {"t": 17.5, "together": "drop"} ],
-    "shots": [12.0, 17.0] } }
+    "film": {"from": 0.0, "to": 34.0, "every": 0.0417, "fingers": true}, "shots": [12.0, 17.0] } }
