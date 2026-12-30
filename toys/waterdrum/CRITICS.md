@@ -61,3 +61,42 @@ block 0.5 ms at worst of 5.3); play-all 6 of 6. Playtest: tap, drag and hold ans
 the first frame (17 ms); the Together game flags that no bot holds a piece, idle or busy alike: they don't
 listen for the cue, and doing nothing never beats trying. The film and stills were rendered from this
 start plan (the finger's ring visible from 4 s).
+
+## Round 2: a fresh critic (Dec 30, 2026), and what was done
+
+**Verdict:** not yet, but close. The parts can be read now (each woman her colour and her mark). Weakest: the
+right woman's slap ovals, nearest the middle, cover the pool and drown the scoop's spray and the top woman's
+cupped slap, which is tiny and far off. Ranked: balance the four parts' marks; make a miss visible (a dull,
+broken splash); make the closing cue unmissable over her own rings; break the mirror symmetry of pose and
+crown; fill the quiet 6.5–9 s. Words clear. Sound: musical, onsets tight, but steady harmonic stacks under
+every strike still read as pitched, marimba more than water. The ending's red flower liked.
+
+**Fixed:**
+- Balance (`surface.rs`): the slap's ovals half the growth and shorter-lived, its sheet and drops shorter;
+  the cupped slap drawn 1.6 times larger, its rings faster and in her colour, a spout of drops in her colour
+  round her hands; the plunge's rings slower and thinner.
+- A miss: a pulse let go is a flat blot of mud, a ring broken into lumpy grey pieces that never run out,
+  and the flowers dark and sinking, drawn just past her raised hands (it was under them). And it is heard
+  (`band.rs`): when the window closes her hands come down late and flat with no air, the dead stroke
+  (the brief's "a miss sounds like the real mistake"; a miss was silent before).
+- The cue: a white ring over its own dark shadow, the petals outlined dark, and her hands' place lit at the
+  moment, so it reads over any ring of hers.
+- Symmetry (`pool.rs`, `women.rs`): each woman stands at her own place along her side (the left and right
+  women no longer face each other across a mirror), at her own size, one hand leading the other, her
+  elbows her own width, her head turned further.
+- The 6.5–9 s gap was the start plan's beginner missing the first pulses after a soft count-in: the
+  count-in bar is now played at full strength, and the missed pulses sound their dead strokes.
+- Sound (`water.rs`, `sound.rs`): a wide band of noise (the water thrown about) under every stroke, the
+  pocket's tone quieter and wandering twice as much, the voices a little under the water.
+
+**Left:** the women are still small from above on a phone, so the crowns' differences show only up close;
+their places, sizes and hands now differ, which is what reads at a glance. The top and bottom women stand
+far from the middle on a tall phone (the seats' frame); their marks are scaled instead of moving them,
+which would put the bottom one out from under the thumb.
+
+**Gates after round 2:** lint clean but for the iOS clippy step this machine can't run; chaos ok (open
+4–6 ms, frames 0.04 ms 1 in 100); flashes ok on every plan; listen ok (peak 0.52, block 0.9 ms at worst
+of 5.3); play-all 6 of 6. Playtest: tap, drag and hold answer in sight and sound in the first frame
+(17 ms); the Together flag stands as before (no bot listens for the cue). Start plan: -19.4 LUFS, peak
+-6.7 dBFS; its film and four stills re-rendered (the finger's ring drawn from 4 s, hits at 9.1–11.5 s, a
+miss at 12.6 s). Run from the shared target, one check at a time, to spare the shared cores.
