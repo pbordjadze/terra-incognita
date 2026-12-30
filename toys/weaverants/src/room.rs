@@ -94,8 +94,9 @@ impl World {
         for m in w.s.values_mut() {
             m.a = m.a.min(99);
             m.q = m.q.clamp(1, 7);
-            m.c.truncate(7);
+            // (only the digits kept first, so the string is ASCII before it is cut)
             m.c.retain(|ch| ch == '0' || ch == '1');
+            m.c.truncate(7);
             m.i = m.i.min(6);
         }
         Some(w)
@@ -230,7 +231,7 @@ impl Pad {
         let _ = line.take_news();
         let screen = line.screen();
         for m in line.take() {
-            if screen.is_some_and(|s| s != m.from) {
+            if screen != Some(m.from) {
                 continue;
             }
             if let Some(w) = World::read(&m.text) {

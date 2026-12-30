@@ -190,9 +190,11 @@ impl Pad {
         }
         if let Some(ts) = self.screen_now(now) {
             let iv = self.interval.max(0.2);
-            while self.racing && self.next < ts - 0.5 * iv {
-                self.next += iv;
-                self.n += 1;
+            if self.racing && self.next < ts - 0.5 * iv {
+                // (the beats missed, in one step: a wild clock from the screen can't hold the frame)
+                let k = ((ts - self.next) / iv - 0.5).ceil().clamp(1.0, 1e12);
+                self.next += k * iv;
+                self.n = self.n.saturating_add(k as i64);
             }
             if self.racing && ts >= self.next && self.beat_at < self.next {
                 self.beat_at = self.next;

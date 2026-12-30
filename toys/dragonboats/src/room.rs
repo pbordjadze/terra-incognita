@@ -168,7 +168,7 @@ impl Screen {
                 }
                 let n = m.n.unwrap_or(-1);
                 let drum = &race.boats[part.boat].drum;
-                if (n - drum.n as i64).abs() > 3 {
+                if n.abs_diff(drum.n as i64) > 3 {
                     return;
                 }
                 part.stroke = i;
