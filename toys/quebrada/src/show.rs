@@ -24,6 +24,17 @@ pub const UNDER: f64 = 0.75;
 pub const UP: f64 = 1.2;
 /// The little upward spring of the push (m/s).
 const SPRING: f64 = 1.6;
+/// A move of the clock longer than this between frames (s) is a jump, not time played: the host's frames
+/// come at most a tenth of a second apart.
+pub const GAP: f64 = 1.0;
+
+/// The jump in the clock from `last` to `t`, if it is one: the first frame on the host's clock (Terra's,
+/// running since Terra opened), or back from the background. The toy's times shift by it (`Show::rebase`,
+/// `Sea::rebase`), so it opens calmly and takes up where it was.
+pub fn jump(last: f64, t: f64) -> Option<f64> {
+    let gap = t - last;
+    (gap.abs() > GAP).then_some(gap)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Grade {
@@ -156,6 +167,33 @@ impl Show {
             plan: None,
             choice: sea::Rng::new(77),
             events: Vec::with_capacity(8),
+        }
+    }
+
+    /// The clock jumped by `gap` (s): every time the show holds comes that much later.
+    pub fn rebase(&mut self, gap: f64) {
+        self.phase = match self.phase {
+            Phase::Walk { since } => Phase::Walk { since: since + gap },
+            Phase::Ready { since } => Phase::Ready { since: since + gap },
+            Phase::Air { from, until, grade } => Phase::Air {
+                from: from + gap,
+                until: until + gap,
+                grade,
+            },
+            Phase::Under { since, grade } => Phase::Under {
+                since: since + gap,
+                grade,
+            },
+            Phase::Up { since, grade } => Phase::Up {
+                since: since + gap,
+                grade,
+            },
+            Phase::Rest { since } => Phase::Rest { since: since + gap },
+        };
+        self.touched += gap;
+        self.gust += gap;
+        if let Some(go) = &mut self.plan {
+            *go += gap;
         }
     }
 
@@ -388,5 +426,66 @@ mod tests {
         assert_eq!(r.best_points, 3);
         r.restore("garbage that is long");
         r.restore("");
+    }
+
+    /// The sea and the show run in frames as the toy runs them, through the times `ts` (each a run of
+    /// frames, from, to); the events with their times less the clock's jumps, so runs can be compared.
+    fn play(ts: &[(f64, f64)]) -> Vec<(f64, Event)> {
+        let (mut sea, mut show) = (Sea::new(1), Show::new());
+        sea.run(0.0);
+        let (mut last, mut moved, mut out) = (0.0, 0.0, Vec::new());
+        for &(t0, t1) in ts {
+            let mut t = t0;
+            while t < t1 {
+                if let Some(gap) = jump(last, t) {
+                    sea.rebase(gap);
+                    show.rebase(gap);
+                    moved += gap;
+                }
+                last = t;
+                sea.run(t);
+                show.run(t, &sea);
+                out.extend(show.events.drain(..).map(|e| (t - moved, e)));
+                t += 1.0 / 60.0;
+            }
+        }
+        out
+    }
+
+    fn same(a: &[(f64, Event)], b: &[(f64, Event)]) {
+        assert!(a.len() > 4, "{} events", a.len());
+        assert_eq!(a.len(), b.len(), "{a:?}\n{b:?}");
+        for (x, y) in a.iter().zip(b) {
+            assert!((x.0 - y.0).abs() < 0.05, "{x:?} {y:?}");
+            match (x.1, y.1) {
+                (Event::Entry { grade: g, .. }, Event::Entry { grade: h, .. }) => assert_eq!(g, h),
+                (e, f) => assert_eq!(std::mem::discriminant(&e), std::mem::discriminant(&f)),
+            }
+        }
+    }
+
+    #[test]
+    fn opening_late_on_the_hosts_clock_opens_as_from_nought() {
+        // Terra's clock has run five minutes before the toy's first frame: the same show, as calm
+        same(&play(&[(0.0, 40.0)]), &play(&[(300.0, 340.0)]));
+        // and the opening's first dive meets the first set's wave
+        let first = play(&[(300.0, 320.0)])
+            .into_iter()
+            .find_map(|(_, e)| match e {
+                Event::Entry { grade, .. } => Some(grade),
+                _ => None,
+            });
+        assert_ne!(first, Some(Grade::Shallow));
+    }
+
+    #[test]
+    fn back_from_the_background_takes_up_where_it_was() {
+        // the phone slept a minute mid-show, some of it with a diver in the air
+        for at in [11.0, 17.3, 23.6] {
+            same(
+                &play(&[(0.0, 50.0)]),
+                &play(&[(0.0, at), (at + 60.0, 50.0 + 60.0)]),
+            );
+        }
     }
 }

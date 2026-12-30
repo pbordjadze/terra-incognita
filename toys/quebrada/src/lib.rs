@@ -184,6 +184,18 @@ impl Quebrada {
         self.show.events.clear();
     }
 
+    /// Moves the clock to `t`: on a jump (the first frame on the host's clock, or back from the background)
+    /// the sea's, the show's and the drawing's times shift with it, so it takes up where it was.
+    fn rebase(&mut self, t: f64) {
+        if let Some(gap) = show::jump(self.t, t) {
+            self.sea.rebase(gap);
+            self.show.rebase(gap);
+            self.entered += gap;
+            self.at += gap;
+        }
+        self.t = t;
+    }
+
     /// A point to touch, in points (for the plans and the demo): the sea, well clear of the marks.
     fn sea_pt(&self) -> [f64; 2] {
         let l = self.layout();
@@ -252,8 +264,10 @@ impl Toy for Quebrada {
         if e.phase != toy_kit::Phase::Down {
             return;
         }
+        // a touch before the first frame, or the first after the background: the clock is the touch's
+        self.rebase(e.t.max(self.t));
         let before = self.show.phase;
-        self.show.tap(e.t.max(self.t), &self.sea);
+        self.show.tap(self.t, &self.sea);
         if self.show.events.is_empty() || before == self.show.phase {
             // nothing to send yet: the band answers the touch all the same
             self.sound.hit(sound::Hit::Touch);
@@ -264,7 +278,7 @@ impl Toy for Quebrada {
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
-        self.t = t;
+        self.rebase(t);
         self.sea.run(t);
         self.show.run(t, &self.sea);
         self.react(ctx, t);

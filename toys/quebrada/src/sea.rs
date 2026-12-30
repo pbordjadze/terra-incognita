@@ -107,6 +107,15 @@ impl Sea {
         s
     }
 
+    /// The clock jumped by `gap` (s): the waves already planned, and the next, come that much later, so
+    /// the sea takes up where it was.
+    pub fn rebase(&mut self, gap: f64) {
+        for w in &mut self.waves {
+            w.at += gap;
+        }
+        self.next += gap;
+    }
+
     /// Makes the waves to come, up to `AHEAD` seconds past `t`, and lets go of those long gone.
     pub fn run(&mut self, t: f64) {
         while self.waves.front().is_some_and(|w| w.at < t - 6.0) {

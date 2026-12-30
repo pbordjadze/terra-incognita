@@ -19,13 +19,15 @@ pub mod game;
 pub mod marks;
 pub mod pen;
 pub mod rng;
+pub mod round;
 pub mod scene;
 pub mod sound;
 
-use game::{Event, Fish, Hunt, ROUND};
+use game::{Event, Fish, Hunt};
 use marks::Tally;
 use pen::{Pen, Sheet};
 use rng::Rng;
+use round::{Cue, Mode, Round, IRIS};
 use scene::{Bird, Pose};
 use sound::{Hit, Sound};
 use toy_kit::backdrop::{Backdrop, BackdropParams};
@@ -38,25 +40,10 @@ pub const PLACE: (f64, f64) = (29.27, -22.21);
 
 /// Drawings a second, each photographed once (a hand-cranked camera at sixteen).
 const DRAWINGS: f64 = 16.0;
-/// The iris: closing on the tally, held there while the marks are counted, closing, shut, opening
-/// on a new sheet (s).
-const IRIS: [f64; 5] = [0.7, 1.7, 0.3, 0.25, 0.8];
 /// A catch's held beat: the fish hangs in the air with its bird while the star stands (s).
 const HOLD: f64 = 0.5;
 /// The mark's flight from the catch to the tally (s).
 const FLY: f64 = 0.5;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Mode {
-    /// before a touch: the fish hunts by itself
-    Attract,
-    Play {
-        start: f64,
-    },
-    Iris {
-        start: f64,
-    },
-}
 
 pub struct Tigerfish {
     hunt: Hunt,
@@ -67,14 +54,11 @@ pub struct Tigerfish {
     drawn: Option<i64>,
     drawing: i64,
     pose: Pose,
-    mode: Mode,
-    t: f64,
+    /// the round's clock, its catches and the best
+    round: Round,
     size: [u32; 2],
     ppp: f64,
     still: bool,
-    /// this round's catches (or the last round's, while the fish hunts alone), and the best ever
-    score: u32,
-    best: u32,
     burst: Option<([f64; 2], f64)>,
     /// the fish's own hunting: until its next try (s), and its aim's errors
     wait: f64,
@@ -87,10 +71,6 @@ pub struct Tigerfish {
     flier: Option<([f64; 2], f64, u32)>,
     /// the jaws' snap on nothing: where, and when
     snap: Option<([f64; 2], f64)>,
-    /// marks counted out under the iris so far
-    counted: u32,
-    /// the iris has shut once and laid the new sheet behind it
-    renewed: bool,
     /// the fish was already in the air when the round began: that leap is not the round's
     leap_before: bool,
     /// TIGERFISH_TRACE set: every touch and hunt event to stderr, for timing the plans'
@@ -122,17 +102,14 @@ impl Tigerfish {
     }
 
     fn progress(&self) -> f64 {
-        match self.mode {
-            Mode::Play { start } => ((self.t - start) / ROUND).clamp(0.0, 1.0),
-            _ => 0.0,
-        }
+        self.round.progress()
     }
 
     fn pose_now(&self) -> Pose {
-        let h = &self.hunt;
-        let sun = match self.mode {
+        let (h, t) = (&self.hunt, self.round.t);
+        let sun = match self.round.mode {
             Mode::Play { .. } => 1.0 - self.progress(),
-            Mode::Iris { start } if self.t - start < IRIS[0] + IRIS[1] + IRIS[2] + IRIS[3] => 0.0,
+            Mode::Iris { start } if t - start < IRIS[0] + IRIS[1] + IRIS[2] + IRIS[3] => 0.0,
             Mode::Iris { .. } | Mode::Attract => 0.8,
         };
         let airborne = matches!(h.fish, Fish::Leap { .. });
@@ -155,32 +132,32 @@ impl Tigerfish {
             gape: if airborne && h.v[1] > 0.0 { 1.0 } else { 0.15 },
             drops: h.drops.clone(),
             ripples: h.ripples.clone(),
-            score: self.score.saturating_sub(pending),
-            best: self.best,
+            score: self.round.score.saturating_sub(pending),
+            best: self.round.best,
             sun,
-            burst: self.burst.map(|(p, at)| (p, self.t - at)),
+            burst: self.burst.map(|(p, at)| (p, t - at)),
             streak: h.streak,
             speed: (h.v[0] * h.v[0] + h.v[1] * h.v[1]).sqrt(),
             hold: HOLD,
             flier: self
                 .flier
-                .and_then(|(from, at, _)| (self.t >= at).then(|| (from, (self.t - at) / FLY))),
-            snap: self.snap.map(|(p, at)| (p, self.t - at)),
+                .and_then(|(from, at, _)| (t >= at).then(|| (from, (t - at) / FLY))),
+            snap: self.snap.map(|(p, at)| (p, t - at)),
             dusk: 1.0 - sun,
-            ghost: self.mode == Mode::Attract,
+            ghost: self.round.mode == Mode::Attract,
             winded: if h.winded {
                 (h.rest / game::SPENT).clamp(0.0, 1.0)
             } else {
                 0.0
             },
-            t: self.t,
+            t,
         }
     }
 
     /// The flying mark lands on the tally.
     fn run_flier(&mut self, ctx: &mut Ctx) {
         if let Some((_, at, _)) = self.flier {
-            if self.t >= at + FLY {
+            if self.round.t >= at + FLY {
                 self.flier = None;
                 self.sound.hit(Hit::Mark);
                 ctx.feel(Haptic::Tick);
@@ -229,10 +206,10 @@ impl Tigerfish {
 
     fn take_events(&mut self, ctx: &mut Ctx) {
         let w = self.layout().half().max(0.5);
-        let playing = matches!(self.mode, Mode::Play { .. });
+        let playing = matches!(self.round.mode, Mode::Play { .. });
         for i in 0..self.hunt.events.len() {
             if self.trace {
-                eprintln!("trace {:.3} {:?}", self.t, self.hunt.events[i]);
+                eprintln!("trace {:.3} {:?}", self.round.t, self.hunt.events[i]);
             }
             match self.hunt.events[i] {
                 Event::Leap { high, .. } => self.sound.hit(Hit::Leap {
@@ -252,9 +229,9 @@ impl Tigerfish {
                     let n = 1 + u32::from(streak >= 3);
                     // a mark still in the air lands at once
                     self.flier = None;
-                    self.score += n;
-                    self.flier = Some(([x, y], self.t + HOLD, n));
-                    self.burst = Some(([x, y], self.t));
+                    self.round.score += n;
+                    self.flier = Some(([x, y], self.round.t + HOLD, n));
+                    self.burst = Some(([x, y], self.round.t));
                     self.snap = None;
                     self.hold = HOLD;
                     self.bloom = 1.0;
@@ -284,7 +261,7 @@ impl Tigerfish {
                     pan: (x / w) as f32,
                 }),
                 Event::Snap { x, y } => {
-                    self.snap = Some(([x, y], self.t));
+                    self.snap = Some(([x, y], self.round.t));
                     self.sound.hit(Hit::Snap);
                 }
             }
@@ -296,49 +273,45 @@ impl Tigerfish {
     }
 
     fn run_mode(&mut self, ctx: &mut Ctx) {
-        match self.mode {
-            Mode::Play { start } => {
-                if self.t - start >= ROUND && !matches!(self.hunt.fish, Fish::Leap { .. }) {
-                    self.mode = Mode::Iris { start: self.t };
-                    self.counted = 0;
-                    self.renewed = false;
+        let leaping = matches!(self.hunt.fish, Fish::Leap { .. });
+        self.round.run(leaping, Tally::of(&self.layout()).holds());
+        for i in 0..self.round.cues.len() {
+            match self.round.cues[i] {
+                Cue::Cadence => {
                     self.sound.hit(Hit::Cadence);
                     ctx.feel(Haptic::Thud);
                 }
-            }
-            Mode::Iris { start } => {
-                let k = self.t - start;
-                // held on the tally, its marks counted out one by one, the best then pencilled in
-                let n = self.score.min(Tally::of(&self.layout()).holds());
-                let step = (1.2 / n.max(1) as f64).min(0.12);
-                let due = if k < IRIS[0] + 0.15 {
-                    0
-                } else {
-                    (((k - IRIS[0] - 0.15) / step) as u32 + 1).min(n)
-                };
-                while self.counted < due {
-                    self.sound.hit(Hit::Count {
-                        n: self.counted as f32,
-                    });
-                    self.counted += 1;
-                }
-                if k > IRIS[0] + IRIS[1] - 0.2 && self.best < self.score {
-                    self.best = self.score;
+                Cue::Count(n) => self.sound.hit(Hit::Count { n: n as f32 }),
+                Cue::Best => {
                     self.sound.hit(Hit::Best);
                     ctx.feel(Haptic::Firm);
                 }
-                if k > IRIS[0] + IRIS[1] + IRIS[2] && !self.renewed {
+                Cue::Renew => {
                     // shut: a new sheet behind it
-                    self.renewed = true;
                     self.hunt.reset();
                     self.hunt.p = [0.0, -self.hunt.lie()];
                 }
-                if k > IRIS.iter().sum::<f64>() {
-                    self.mode = Mode::Attract;
-                    self.wait = 1.5;
-                }
+                Cue::Open => self.wait = 1.5,
             }
-            Mode::Attract => {}
+        }
+        self.round.cues.clear();
+    }
+
+    /// Moves the clock to `t`: on a jump (the first frame on the host's clock, or back from the background)
+    /// the round's times and the marks' shift with it, so it takes up where it was.
+    fn rebase(&mut self, t: f64) {
+        let gap = self.round.rebase(t);
+        if gap == 0.0 {
+            return;
+        }
+        if let Some((_, at)) = &mut self.burst {
+            *at += gap;
+        }
+        if let Some((_, at, _)) = &mut self.flier {
+            *at += gap;
+        }
+        if let Some((_, at)) = &mut self.snap {
+            *at += gap;
         }
     }
 
@@ -346,12 +319,12 @@ impl Tigerfish {
     /// marks, holds them in a ring while the marks are counted, shuts, and opens on a new sheet.
     fn iris(&self) -> ([f64; 2], f64) {
         let sheet = self.layout();
-        let (c, ring) = Tally::of(&sheet).ring(self.score.max(self.best));
+        let (c, ring) = Tally::of(&sheet).ring(self.round.score.max(self.round.best));
         let (c, ring) = (sheet.px(c), ring * sheet.s);
         let open = 2.0 * (self.size[0] as f64).hypot(self.size[1] as f64);
-        let r = match self.mode {
+        let r = match self.round.mode {
             Mode::Iris { start } => {
-                let k = self.t - start;
+                let k = self.round.t - start;
                 let [a, h, s, z, o] = IRIS;
                 let ease = |u: f64| u * u * (3.0 - 2.0 * u);
                 if k < a {
@@ -391,13 +364,10 @@ impl Toy for Tigerfish {
             drawn: None,
             drawing: 0,
             pose: Pose::default(),
-            mode: Mode::Attract,
-            t: 0.0,
+            round: Round::new(),
             size,
             ppp: ctx.ppp,
             still: ctx.reduce_motion,
-            score: 0,
-            best: 0,
             burst: None,
             wait: 0.8,
             rng: Rng::new(11),
@@ -405,8 +375,6 @@ impl Toy for Tigerfish {
             hold: 0.0,
             flier: None,
             snap: None,
-            counted: 0,
-            renewed: false,
             leap_before: false,
             trace: std::env::var_os("TIGERFISH_TRACE").is_some(),
         };
@@ -436,19 +404,24 @@ impl Toy for Tigerfish {
         if !(w[0].is_finite() && w[1].is_finite()) {
             return;
         }
-        match self.mode {
+        // a touch before the first frame, or the first after the background: the clock is the touch's
+        self.rebase(e.t.max(self.round.t));
+        match self.round.mode {
             Mode::Iris { .. } => return,
             Mode::Attract => {
-                self.mode = Mode::Play { start: self.t };
+                self.round.begin();
                 self.leap_before = matches!(self.hunt.fish, Fish::Leap { .. });
-                self.score = 0;
                 self.hunt.streak = 0;
                 self.sound.hit(Hit::Start);
             }
             Mode::Play { .. } => {}
         }
         if self.trace {
-            eprintln!("trace {:.3} Tap {{ ready: {} }}", self.t, self.hunt.ready());
+            eprintln!(
+                "trace {:.3} Tap {{ ready: {} }}",
+                self.round.t,
+                self.hunt.ready()
+            );
         }
         if self.hunt.leap(w, true) {
             ctx.feel(Haptic::Tick);
@@ -459,8 +432,8 @@ impl Toy for Tigerfish {
     }
 
     fn update(&mut self, ctx: &mut Ctx, t: f64, dt: f64) {
-        self.t = t;
-        self.hunt.hard = match self.mode {
+        self.rebase(t);
+        self.hunt.hard = match self.round.mode {
             Mode::Play { .. } => self.progress(),
             _ => 0.0,
         };
@@ -468,7 +441,7 @@ impl Toy for Tigerfish {
             // the held beat: the fish hangs with its bird, the swallows stopped round it, the star standing
             self.hold -= dt;
         } else {
-            if self.mode == Mode::Attract {
+            if self.round.mode == Mode::Attract {
                 self.hunt_alone(dt);
             }
             self.hunt.run(dt);
@@ -477,7 +450,7 @@ impl Toy for Tigerfish {
         self.run_flier(ctx);
         self.run_mode(ctx);
         self.bloom = (self.bloom - dt * 4.0).max(0.0);
-        let (bpm, level) = match self.mode {
+        let (bpm, level) = match self.round.mode {
             Mode::Play { .. } => (104.0 + 56.0 * self.progress() as f32, 0.85),
             Mode::Iris { .. } => (100.0, 0.0),
             Mode::Attract => (96.0, 0.5),
@@ -536,12 +509,12 @@ impl Toy for Tigerfish {
     }
 
     fn save(&self) -> Option<String> {
-        Some(format!("{}", self.best))
+        Some(format!("{}", self.round.best))
     }
 
     fn restore(&mut self, _ctx: &mut Ctx, saved: &str) {
         if let Ok(b) = saved.trim().parse::<u32>() {
-            self.best = b.min(200);
+            self.round.best = b.min(200);
         }
     }
 
