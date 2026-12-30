@@ -1,7 +1,7 @@
 {
  "strict_taps": true,
  "_": "Hoh (painting-company row 343), its light over the Hoh Rain Forest below Mount Olympus, Washington, the mossy floor and its nurse logs. Touched, its card comes up with the toy playing in it; the card touched, it grows to the glass; the Earth mark, and the toy shrinks back into its card (row 355).",
- "seconds": 13,
+ "seconds": 15.0,
  "fps": 20,
  "events": [
   {
@@ -10,10 +10,14 @@
   },
   {
    "t": 2.6,
+   "tap": "hoh"
+  },
+  {
+   "t": 4.6,
    "tap": "card"
   },
   {
-   "t": 8.0,
+   "t": 10.0,
    "tap": "earth"
   }
  ],
@@ -23,33 +27,33 @@
    "name": "the-light"
   },
   {
-   "t": 2.2,
+   "t": 4.2,
    "name": "light-touched"
   },
   {
-   "t": 2.2,
+   "t": 4.2,
    "name": "card"
   },
   {
-   "t": 3.0,
+   "t": 5.0,
    "name": "opening"
   },
   {
-   "t": 6.5,
+   "t": 8.5,
    "name": "inside"
   },
   {
-   "t": 9.0,
+   "t": 11.0,
    "name": "back-to-card"
   },
   {
-   "t": 12.8,
+   "t": 14.8,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 13,
+  "to": 15.0,
   "every": 0.1
  }
 }
