@@ -379,7 +379,24 @@ impl Chess {
             }
             _ => Pose::Sitting,
         };
-        (stand::PLAYER + islanders::cell(kind, pose), at, ps, lean)
+        // at a mate both islanders' cards grow toward the board, their outer edges kept, so the far
+        // one's joy or grief reads across the table too; never over the board's frame
+        let edge = if side == WHITE { -0.4 } else { 8.4 };
+        let most = (((edge - pc[1]) * up + 0.5 * ps) / ps).clamp(1.0, 1.6);
+        let grow = match (pose, t.ended) {
+            (Pose::Sitting, _) | (_, None) => 1.0,
+            (_, Some(end)) if !self.still => {
+                1.0 + (most - 1.0) * ((self.t - end) / 0.35).clamp(0.0, 1.0)
+            }
+            _ => most,
+        };
+        at[1] += up * (grow - 1.0) * ps * 0.5;
+        (
+            stand::PLAYER + islanders::cell(kind, pose),
+            at,
+            ps * grow,
+            lean,
+        )
     }
 
     /// Each side's light: the person's oil lamp or the toy's candle (taller for a stronger toy), its flame

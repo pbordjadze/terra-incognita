@@ -91,3 +91,20 @@ What the maker changed:
   Past the tallest, a young islander sits down by a lamp, and a friend plays."
 - Evidence: start.mp4 and ending.mp4 (with sound), still-turn, still-mate (the king down, both islanders
   reacting), still-ending, still-knight-lifted (the young islander at a person's seat), a new pitch.png.
+
+## Round 3 (Dec 30, 2026 ET): Ship: Yes
+
+The critic: ships. Polish only: the far islander's reaction at the mate reads small from across the table;
+the rules say the young islander sits down only for a friend, while he takes the near seat whenever a
+person plays; the loudest knocks reach -0.6 dBFS.
+
+Fixed:
+1. At a mate both islanders' cards grow toward the board over a third of a second, their outer edges
+   kept, as large as the sand allows short of the board's frame (up to 1.6 times; on a phone the far one
+   about half as tall again, nearer the board; on an iPad, with little sand, about as before).
+2. Words: "A young islander by a lamp sits at your side when you play; the toy is the old one in green by
+   a candle. Touch the candle to make him stronger; past the tallest, a friend plays." (85 words.)
+3. The soft knee over the mix now rounds toward 0.8 (-1.9 dBFS) instead of 0.95: the plans' peaks are
+   -2.7 to -3.4 dBFS, the listening monkey's 0.70 to 0.75.
+
+The critic loop is closed: round 3 said ship, and what it asked was polish.

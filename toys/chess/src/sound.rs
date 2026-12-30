@@ -315,14 +315,14 @@ impl Voice {
 /// The whole mix's level (about -19 LUFS over a game; the knocks' peaks are rounded by `soft`).
 const GAIN: f32 = 0.6;
 
-/// A soft knee over the top: unchanged below 0.5, rounded toward 0.95 above, never past it.
+/// A soft knee over the top: unchanged below 0.5, rounded toward 0.8 above (-1.9 dBFS), never past it.
 fn soft(x: f32) -> f32 {
     let a = x.abs();
     if a <= 0.5 {
         x
     } else {
         let over = a - 0.5;
-        x.signum() * (0.5 + 0.45 * over / (0.45 + over))
+        x.signum() * (0.5 + 0.3 * over / (0.3 + over))
     }
 }
 
