@@ -117,28 +117,18 @@ impl Crown {
         let s = v.s as f32;
         for (i, n) in tree.nodes.iter().enumerate() {
             let Some(p) = n.parent else { continue };
-            let (a, b) = (tree.at(p), tree.at(i));
-            let wa = tree.nodes[p].w as f32 * s;
+            let (mut a, b) = (tree.at(p), tree.at(i));
+            let mut wa = tree.nodes[p].w as f32 * s;
+            if p == 0 {
+                // the trunk starts inside its foot, so its slanted end never shows below the ground
+                a = [a[0] + (b[0] - a[0]) * 0.2, a[1] + (b[1] - a[1]) * 0.2];
+                wa += (n.w as f32 * s - wa) * 0.2;
+            }
             let wb = n.w as f32 * s;
             z.strip(v.px(a), v.px(b), wa, wb, Plane::Near, f);
             z.disc(v.px(b), wb * 0.5, Plane::Near, f);
         }
-        // the trunk's foot flares into its roots
-        let foot = [
-            [-0.62, -0.02],
-            [-0.42, 0.04],
-            [-0.3, 0.14],
-            [-0.24, 0.32],
-            [-0.22, 0.55],
-            [0.27, 0.55],
-            [0.3, 0.3],
-            [0.4, 0.13],
-            [0.56, 0.04],
-            [0.78, -0.02],
-            [0.78, -0.1],
-            [-0.62, -0.1],
-        ];
-        let pts: Vec<[f32; 2]> = foot.iter().map(|p| v.px(*p)).collect();
+        let pts = foot(tree).map(|p| v.px(p));
         z.plate(&pts, Plane::Near, f, 1.0);
         for (n, d) in &self.twigs {
             let a = tree.at(*n);
@@ -423,4 +413,47 @@ fn mid_plates() -> Vec<Vec<[f64; 2]>> {
     }
     rise.extend([[3.6, -0.02], [-3.6, -0.02]]);
     vec![rise]
+}
+
+/// The ground's top edge at `x` (m): the thin dark line the trunk and the herd stand on.
+fn ground_top(x: f64) -> f64 {
+    0.02 * (x * 2.1).sin() + 0.015 * (x * 5.3 + 1.0).sin()
+}
+
+const FOOT_K: usize = 7;
+
+/// The trunk's foot: its two sides curving out from the trunk's own edges into roots that thin to
+/// nothing along the ground's edge, and under them a sole hidden in the ground's line (m).
+fn foot(tree: &Tree) -> [[f64; 2]; 2 * FOOT_K + 2] {
+    let (a, b) = (tree.at(0), tree.at(1));
+    let (ha, hb) = (tree.nodes[0].w * 0.5, tree.nodes[1].w * 0.5);
+    let len = ((b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2))
+        .sqrt()
+        .max(1e-6);
+    let n = [-(b[1] - a[1]) / len, (b[0] - a[0]) / len];
+    // a point on the trunk's edge (`side` 1 its left, -1 its right) a fraction `u` of the way up
+    let edge = |side: f64, u: f64| {
+        let h = (ha + (hb - ha) * u) * 0.97;
+        [
+            a[0] + (b[0] - a[0]) * u + side * n[0] * h,
+            a[1] + (b[1] - a[1]) * u + side * n[1] * h,
+        ]
+    };
+    let mut out = [[0.0; 2]; 2 * FOOT_K + 2];
+    // up the left root and down the right, each flaring from the trunk's edge to a point on the ground
+    for (side, spread) in [(1.0, 0.33), (-1.0, 0.46)] {
+        let x_end = edge(side, 0.0)[0] - side * spread;
+        let end_y = ground_top(x_end) - 0.006;
+        for j in 0..FOOT_K {
+            let u = 0.6 * j as f64 / (FOOT_K - 1) as f64;
+            let e = edge(side, u);
+            let w = (1.0 - u / 0.6).powf(2.4);
+            let k = if side > 0.0 { j } else { 2 * FOOT_K - 1 - j };
+            out[k] = [e[0] - side * spread * w, e[1] + (end_y - e[1]) * w * w];
+        }
+    }
+    // the sole, inside the ground's line
+    out[2 * FOOT_K] = [out[2 * FOOT_K - 1][0] - 0.15, -0.015];
+    out[2 * FOOT_K + 1] = [out[0][0] + 0.15, -0.015];
+    out
 }

@@ -2,6 +2,7 @@
 //! leaves a shake brings down (`herd.rs`).
 
 use crate::herd::{Ev, Herd, Seedling, MAX_SEEDLINGS, SEEN};
+use crate::plan::MARKS;
 
 const G: f64 = 9.8;
 
@@ -59,7 +60,17 @@ impl Herd {
                     .seedlings
                     .iter()
                     .all(|sd| (sd.x - n.p[0]).abs() > 0.5 || (sd.y - n.p[1]).abs() > 0.5);
-                if room && self.rng.unit() < 0.6 && n.p[0].abs() > 0.7 && n.p[0].abs() < SEEN {
+                // nor where a goat stands to graze: it would graze through it
+                let clear = MARKS.iter().all(|m| {
+                    let dy = n.p[1] - m[1];
+                    (n.p[0] - m[0]).abs() > 0.85 || !(-0.6..0.9).contains(&dy)
+                });
+                if room
+                    && clear
+                    && self.rng.unit() < 0.6
+                    && n.p[0].abs() > 0.7
+                    && n.p[0].abs() < SEEN
+                {
                     if self.seedlings.len() >= MAX_SEEDLINGS {
                         self.seedlings.remove(0);
                     }

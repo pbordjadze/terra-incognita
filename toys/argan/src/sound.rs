@@ -182,8 +182,8 @@ struct Voice {
     rustle_f: [Biquad; 2],
     /// the leaf now pattering, and the thud now sounding, each a fading burst; the thud's pan
     tick: f32,
-    /// the leaves' patter softened: a one-pole low-pass, so no leaf hisses
-    soft: f32,
+    /// the leaves' patter softened: two one-pole low-passes in a row, so no leaf hisses
+    soft: [f32; 2],
     thud: f32,
     thud_pan: f32,
     room: Option<Room>,
@@ -201,7 +201,7 @@ impl Voice {
             rustle: 0.0,
             rustle_f: [Biquad::default(); 2],
             tick: 0.0,
-            soft: 0.0,
+            soft: [0.0; 2],
             thud: 0.0,
             thud_pan: 0.0,
             room: None,
@@ -341,9 +341,11 @@ impl Voice {
         }
         let n = self.noise();
         let hit = self.rustle_f[0].run(n * self.tick);
-        // a dry leaf on a leaf is a soft tick, not a hiss: nothing much above a few kHz
-        self.soft += (hit - self.soft) * (TAU * 2400.0 * dt).min(1.0);
-        let leaves = self.soft * 0.32;
+        // a dry leaf on a leaf is a soft tick, not a hiss: falling away fast above a kHz or two
+        let k = (TAU * 1400.0 * dt).min(1.0);
+        self.soft[0] += (hit - self.soft[0]) * k;
+        self.soft[1] += (self.soft[0] - self.soft[1]) * k;
+        let leaves = self.soft[1] * 0.4;
         self.tick *= 1.0 - dt / 0.008;
         let m = self.noise();
         let thud = self.rustle_f[1].run(m * self.thud) * 1.6;
@@ -358,7 +360,7 @@ impl Synth for Voice {
             self.rate = rate as f32;
             self.room = Some(Room::new(self.rate));
             self.rustle_f = [
-                Biquad::bandpass(1300.0, 1.6, self.rate),
+                Biquad::bandpass(900.0, 1.6, self.rate),
                 Biquad::bandpass(170.0, 1.4, self.rate),
             ];
         }

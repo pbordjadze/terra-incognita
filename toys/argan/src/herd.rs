@@ -21,8 +21,9 @@ const MAX_FRUIT: usize = 40;
 const MAX_DROPS: usize = 24;
 const MAX_NUTS: usize = 24;
 pub(crate) const MAX_SEEDLINGS: usize = 6;
-/// The ground in front of the tree where goats lie and graze: lower on the screen is nearer (m).
-pub const FIELD: (f64, f64) = (-2.0, -0.45);
+/// The ground in front of the tree where goats lie and graze: lower on the screen is nearer (m). Its
+/// near edge keeps a standing goat's back well below the ground's edge, on the earth in front of the trunk.
+pub const FIELD: (f64, f64) = (-2.0, -0.9);
 /// A leap's reach between branches (m).
 pub(crate) const REACH: f64 = 1.35;
 
@@ -242,13 +243,13 @@ impl Herd {
             // two of last year's stones already up
             seedlings: vec![
                 Seedling {
-                    x: -0.95,
-                    y: -1.2,
+                    x: -0.88,
+                    y: -1.42,
                     born: -40.0,
                 },
                 Seedling {
-                    x: 1.0,
-                    y: -1.25,
+                    x: 0.88,
+                    y: -1.45,
                     born: -9.0,
                 },
             ],
@@ -484,7 +485,7 @@ impl Herd {
                 self.fruit.remove(i);
                 if self.drops.len() < MAX_DROPS {
                     let v = [self.rng.signed() * 0.7, self.rng.range(-0.2, 0.8)];
-                    let floor = self.rng.range(FIELD.0, 0.0);
+                    let floor = self.rng.range(FIELD.0, FIELD.1);
                     let id = self.id();
                     self.drops.push(Fall {
                         id,
@@ -533,7 +534,7 @@ impl Herd {
                 let f = self.fruit.remove(i);
                 let p = self.fruit_pos(tree, &f);
                 if self.drops.len() < MAX_DROPS {
-                    let floor = self.rng.range(FIELD.0, 0.0);
+                    let floor = self.rng.range(FIELD.0, FIELD.1);
                     let id = self.id();
                     self.drops.push(Fall {
                         id,
@@ -742,7 +743,7 @@ impl Herd {
             g.spat = t;
             let mouth = [g.pos[0] + g.face * 0.62 * g.size, g.pos[1] + 0.4 * g.size];
             let v = [g.face * g.rng.range(1.2, 2.1), g.rng.range(1.3, 2.1)];
-            let floor = (g.pos[1] + g.rng.signed() * 0.2).clamp(FIELD.0, -0.2);
+            let floor = (g.pos[1] + g.rng.signed() * 0.2).clamp(FIELD.0, FIELD.1);
             g.act = Act::Lie {
                 until,
                 spit: t + g.rng.range(1.6, 3.2),

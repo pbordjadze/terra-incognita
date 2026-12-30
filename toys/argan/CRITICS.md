@@ -82,3 +82,25 @@ Fixed for round 3:
   mostly stay on their mark; a goat that finds no mark clear stays up the tree; they walk faster.
 - Sound: the shake's patter is fewer, softer ticks through a low-pass (little above a few kHz), half as
   loud; the loudest second of the shake film now peaks near -8 dB, the rest of the toy as before.
+
+## Round 3: ships
+
+Ship: yes; it could be shown without a caveat. Polish worth doing: the goat at the foot of the trunk stands
+below the black ground line with its back against it, as if hung from the line; the trunk's foot is a flat
+rectangular slab with a square notch on its left, rather than flaring into the ground; the shake's
+broadband noise burst (about 0.6 to 4.2 s, up to about 17 kHz) is still the harshest stretch; goats on the
+ground graze through seedlings. Also noted: at one frame a second over 24 s the lying goat still looks still.
+
+Fixed after round 3 (the last round: polish only, so the loop is closed):
+- The ground's marks are lower on the earth (front row about a metre in front of the ground's edge, the back
+  row near the bank), and nothing on the ground (fallen fruit, spat stones, a goat's spot) lies nearer the
+  edge than that: a standing goat's back is well clear of the line, its hooves on the earth before the trunk.
+- The trunk's foot is drawn from the trunk's own edges, curving out into two roots that thin to points along
+  the ground's edge; its sole hides inside the line, and the trunk's first stroke starts inside the foot,
+  so neither a slab nor a notch shows.
+- The shake's leaves: a lower band and two low-passes in a row; the shake's second and a half now has no
+  more energy above 4 kHz than the rest of the film (about 0.1 % of it).
+- A spat stone comes up only away from the marks where goats stand, so no goat grazes through a seedling;
+  the two already up stand between the rows.
+- Not changed: the lying goat's chewing (bouts with looks up and head tosses) reads in a film, not at one
+  frame a second.

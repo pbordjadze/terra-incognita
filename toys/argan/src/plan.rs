@@ -9,12 +9,12 @@ use crate::tree::Tree;
 /// well apart along each and a goat's height and more between the rows, so goats on them never run
 /// together. A goat that finds none clear stays up the tree.
 pub(crate) const MARKS: [[f64; 2]; 6] = [
-    [-1.75, -0.58],
-    [0.0, -0.62],
-    [1.75, -0.6],
-    [-1.75, -1.74],
-    [0.0, -1.8],
-    [1.75, -1.72],
+    [-1.75, -0.95],
+    [0.0, -1.0],
+    [1.75, -0.97],
+    [-1.75, -1.88],
+    [0.0, -1.94],
+    [1.75, -1.86],
 ];
 
 impl Herd {
