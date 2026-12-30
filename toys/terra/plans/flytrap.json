@@ -1,7 +1,7 @@
 {
  "_": "Flytraps, its light on the Earth: touched, it comes nearer if lights gather; touched again, its card comes up; the card touched, it opens; the Earth mark puts it back.",
- "restore": "{\"camera\":{\"lon\":-80.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"strokkur\",\"lanterns\",\"acquaalta\",\"flytrap\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\"]}",
- "seconds": 22,
+ "restore": "{\"camera\":{\"lon\":-80.0,\"lat\":33.0,\"zoom\":1.4,\"roll\":0.0},\"known\":[\"fireflies\",\"swell\",\"murmuration\",\"meander\",\"throats\",\"bats\",\"huddle\",\"wave\",\"frost\",\"catatumbo\",\"bubblers\",\"bore\",\"pando\",\"hoh\",\"biobay\",\"shimmering\",\"redcrabs\",\"marsh\",\"delta\",\"quake\",\"strokkur\",\"lanterns\",\"acquaalta\",\"flytrap\",\"moonbow\",\"victoria\",\"grunion\",\"hatchlings\",\"scramble\",\"monarchs\",\"sardines\",\"aurora\",\"maelstrom\",\"mayflies\",\"rollcloud\",\"waterbears\",\"glowworms\",\"pillars\",\"skyglow\",\"singingice\",\"brocken\",\"calving\",\"uyuni\",\"batumi\",\"ararat\",\"lokbatan\",\"minarets\",\"pahoehoe\",\"jellylake\",\"naneghat\",\"leafcutters\",\"schumann\",\"gates\",\"atacama\",\"aral\",\"uluru\",\"floods\",\"ijen\",\"paradise\",\"fakarava\",\"checkers\"]}",
+ "seconds": 24.0,
  "fps": 20,
  "events": [
   {
@@ -18,10 +18,14 @@
   },
   {
    "t": 9.0,
+   "tap": "flytrap"
+  },
+  {
+   "t": 11.0,
    "tap": "card"
   },
   {
-   "t": 17.0,
+   "t": 19.0,
    "tap": "earth"
   }
  ],
@@ -35,29 +39,29 @@
    "name": "nearer"
   },
   {
-   "t": 8.8,
+   "t": 10.8,
    "name": "card"
   },
   {
-   "t": 9.6,
+   "t": 11.6,
    "name": "opening"
   },
   {
-   "t": 15.5,
+   "t": 17.5,
    "name": "inside"
   },
   {
-   "t": 18.0,
+   "t": 20.0,
    "name": "back-to-card"
   },
   {
-   "t": 21.8,
+   "t": 23.8,
    "name": "back"
   }
  ],
  "film": {
   "from": 0.5,
-  "to": 22,
+  "to": 24.0,
   "every": 0.1
  }
 }

@@ -1,0 +1,1 @@
+{"_": "The toy's strength: a tap on Black's soda bottles stands a third one up (the toy plays its best), the next lays two down (it plays as a child learning); glass clinks each time.", "size": [1179, 2556], "ppp": 3, "seconds": 6, "fps": 24, "events": [{"t": 1.0, "tap": "bottles-black"}, {"t": 3.0, "tap": "bottles-black"}], "shots": [0.8, 1.6, 3.6], "audio": true}
