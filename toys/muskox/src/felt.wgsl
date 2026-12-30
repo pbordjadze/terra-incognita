@@ -1,7 +1,9 @@
-// The puppets, part by part, lit by the studio's lamps: each part a quad the vertex stage spreads over its
-// ellipse or rod, and the fragment shades it as the round form it was modelled as: fur (long hair hanging
-// down, its ragged lower edge), smooth (horn, muzzle), a soft shadow on the snow, a turned rod (horn's sweep,
-// leg, tail), a thread, knitted wool (a player's collar) and cotton wool (breath, kicked snow).
+// The puppets, part by part, under the studio's lamps: each part a quad the vertex stage spreads over its
+// ellipse or rod, and the fragment shades it as what the part was made of. Fur fabric glued over a modelled
+// form (kind 0: the pile in clumps that move with the part, a ragged hanging edge of tufts, the glued seam
+// at its rim), horn and muzzle (1), a soft shadow on the snow (2), a turned rod (3: horn, leg, tail), a
+// thread or a wool string to the keyboard above (4), knitted wool (5: a player's collar), cotton wool (6:
+// breath, kicked snow), felt (7: matte, its fibres, a blanket-stitched seam), and a glass bead (8: an eye).
 struct U { size: vec2<f32>, ppp: f32, time: f32, light: vec4<f32>, key: vec4<f32>, fill: vec4<f32> };
 @group(0) @binding(0) var<uniform> u: U;
 struct P { @location(0) a: vec2<f32>, @location(1) b: vec2<f32>, @location(2) r: vec2<f32>, @location(3) rk: vec2<f32>,
@@ -21,6 +23,21 @@ fn n2(p: vec2<f32>) -> f32 {
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), w.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), w.x), w.y);
 }
 
+// clumps of pile: the nearest clump's centre distance, the next's, and the clump's own number
+fn clumps(p: vec2<f32>) -> vec3<f32> {
+  let i = floor(p);
+  var d1 = 9.0; var d2 = 9.0; var id = 0.0;
+  for (var y = -1; y <= 1; y = y + 1) {
+    for (var x = -1; x <= 1; x = x + 1) {
+      let c = i + vec2<f32>(f32(x), f32(y));
+      let o = vec2<f32>(h2(c), h2(c + vec2<f32>(5.3, 1.7)));
+      let d = length(p - c - o);
+      if (d < d1) { d2 = d1; d1 = d; id = h2(c + vec2<f32>(2.1, 8.4)); } else if (d < d2) { d2 = d; }
+    }
+  }
+  return vec3<f32>(d1, d2, id);
+}
+
 @vertex fn vs_main(@builtin(vertex_index) vi: u32, s: P) -> O {
   let corner = array<vec2<f32>, 6>(vec2(-1.0,-1.0), vec2(1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,-1.0), vec2(1.0,1.0), vec2(-1.0,1.0))[vi];
   let kind = i32(s.rk.y + 0.5);
@@ -35,8 +52,8 @@ fn n2(p: vec2<f32>) -> f32 {
     let along = select(s.a - dir * reach, s.b + dir * reach, corner.x > 0.0);
     p = along + nrm * reach * corner.y;
   } else {
-    // room for the fringe of hair below and the shadow's softness
-    let grow = 1.0 + s.p.x * 0.75 + select(0.0, 0.6, kind == 2) + select(0.0, 0.35, kind == 6);
+    // room for the tufts below, the felt's fuzz and the shadow's softness
+    let grow = 1.0 + s.p.x * 0.6 + select(0.0, 0.6, kind == 2) + select(0.0, 0.35, kind == 6) + select(0.0, 0.08, kind == 7);
     p = s.a + rot2(corner * (s.r * grow + vec2<f32>(2.0 * u.ppp)), s.rk.x);
   }
   var o: O;
@@ -45,15 +62,16 @@ fn n2(p: vec2<f32>) -> f32 {
   return o;
 }
 
-// lamp and fill on a surface whose normal is `n` (screen frame: x right, y down, z to the reader)
-fn lit(n: vec3<f32>, albedo: vec3<f32>, occl: f32) -> vec3<f32> {
+// lamp and fill on a surface whose normal is `n` (screen frame: x right, y down, z to the reader); `soft`
+// wraps the light round, as felt and pile take it
+fn lit(n: vec3<f32>, albedo: vec3<f32>, occl: f32, soft: f32) -> vec3<f32> {
   let l = normalize(u.light.xyz);
   let d = max(dot(n, l), 0.0);
-  let wrap = clamp((dot(n, l) + 0.35) / 1.35, 0.0, 1.0);
-  // the fill from the camera's side, cool, and the snow's light from below
+  let wrap = clamp((dot(n, l) + 0.5) / 1.5, 0.0, 1.0);
   let f = 0.32 + 0.3 * max(n.z, 0.0) + 0.18 * max(n.y, 0.0);
   let rim = pow(1.0 - max(n.z, 0.0), 3.0) * max(-n.y * 0.5 + 0.5, 0.0) * 0.5;
-  return albedo * (u.key.rgb * (0.82 * d + 0.18 * wrap) * occl + u.fill.rgb * f) + u.key.rgb * rim * 0.35 * occl;
+  let key = mix(d, wrap, soft);
+  return albedo * (u.key.rgb * key * occl + u.fill.rgb * f) + u.key.rgb * rim * 0.25 * occl;
 }
 
 fn ellipse_part(i: O, kind: i32) -> vec4<f32> {
@@ -68,20 +86,24 @@ fn ellipse_part(i: O, kind: i32) -> vec4<f32> {
     let a = i.col.a * (1.0 - smoothstep(0.35, 1.25, d));
     return vec4<f32>(i.col.rgb * a, a);
   }
+  // the pile's clumps, laid on the part so they move with it: about seven across, hanging longer than wide
+  let across = 6.0 + 2.0 * h1(seed * 3.1);
+  let cq = vec2<f32>(q.x * across, q.y * across * 0.6) + vec2<f32>(seed * 7.3, seed * 2.9);
   var edge = 1.0;
+  let ang = atan2(q.y, q.x);
+  let down = max(sd.y / max(d, 1e-3), 0.0);
   if (kind == 0) {
-    // long guard hair: the edge ragged in strands a few pixels wide, longest where it hangs, below
-    let down = max(sd.y / max(d, 1e-3), 0.0);
-    let ang = atan2(q.y, q.x);
-    let per = (i.r.x + i.r.y) * 0.5 / (2.2 * u.ppp);
-    let strand = n1(ang * per + seed * 17.0) - 0.5;
-    let fine = n1(ang * per * 2.7 + seed * 5.0) - 0.5;
-    edge = 1.0 + i.p.x * (0.25 + 0.9 * down * down) * (strand + 0.55 * fine + 0.35 * down);
+    // the hem: the pile's tufts hang over the form's edge, longest underneath
+    let lobe = n1(ang * across * 1.1 + seed * 17.0) - 0.5;
+    let fine = n1(ang * across * 3.3 + seed * 5.0) - 0.5;
+    edge = 1.0 + i.p.x * (0.18 + 0.7 * down * down) * (0.9 * lobe + 0.35 * fine + 0.45 * down);
   } else if (kind == 6) {
-    let ang = atan2(q.y, q.x);
     edge = 1.0 + 0.22 * (n1(ang * 3.0 + seed * 9.0) - 0.5) + 0.12 * (n1(ang * 7.0 + seed * 3.0) - 0.5);
   } else if (kind == 5) {
-    edge = 1.0 + 0.04 * (n1(atan2(q.y, q.x) * 18.0) - 0.5);
+    edge = 1.0 + 0.04 * (n1(ang * 18.0) - 0.5);
+  } else if (kind == 7) {
+    // felt's fuzz: fibres standing off the edge, a pixel or two
+    edge = 1.0 + (1.2 * u.ppp / minr) * (n1(ang * minr / (1.5 * u.ppp) + seed) - 0.3);
   }
   let soft = select(1.0, 6.0, kind == 6);
   let cover = clamp((edge - d) * minr / (soft * u.ppp) + 0.5, 0.0, 1.0);
@@ -91,14 +113,40 @@ fn ellipse_part(i: O, kind: i32) -> vec4<f32> {
   var n = normalize(vec3<f32>(sd / max(edge, 0.2), nz));
   var albedo = i.col.rgb;
   var occl = 1.0;
+  var wrap = 0.2;
+  var a = cover * i.col.a;
   if (kind == 0) {
-    // streaks of hair, combed down the screen, and the tips darker
-    let st = n2(vec2<f32>(i.px.x / (1.6 * u.ppp), i.px.y / (12.0 * u.ppp)) + vec2<f32>(seed * 31.0, 0.0));
-    let st2 = n2(vec2<f32>(i.px.x / (0.9 * u.ppp), i.px.y / (5.0 * u.ppp)) + vec2<f32>(seed * 7.0, 3.0));
-    let k = clamp(i.p.x * 2.6, 0.25, 1.0);
-    albedo = albedo * (1.0 - 0.5 * k + k * (0.75 * st + 0.3 * st2));
-    n = normalize(n + vec3<f32>((st - 0.5) * 0.5, 0.0, 0.0));
-    occl = 0.75 + 0.25 * st;
+    // fur fabric: each clump of pile a little dome, its own shade, dark in the parting between clumps
+    // the clumps never in rows: the pile pushed about as it was glued
+    let warp = vec2<f32>(n2(cq * 0.7 + vec2<f32>(3.0, 1.0)), n2(cq * 0.7 + vec2<f32>(8.0, 5.0))) - 0.5;
+    let c = clumps(cq + warp * 1.1);
+    let dome = 1.0 - smoothstep(0.0, 0.85, c.x);
+    let parting = 0.35 + 0.65 * smoothstep(0.0, 0.3, c.y - c.x);
+    let k = clamp(i.p.x * 2.6, 0.3, 1.0);
+    albedo = albedo * mix(1.0, (0.8 + 0.3 * c.z) * (0.7 + 0.4 * dome) * (0.72 + 0.28 * parting), k);
+    // the pile's own fibres, combed down each clump
+    let fib = n2(vec2<f32>(cq.x * 9.0, cq.y * 2.0));
+    albedo = albedo * (0.9 + 0.2 * fib);
+    let tilt = vec2<f32>(c.z - 0.5, -0.4) * 0.5 * dome;
+    n = normalize(n + vec3<f32>(rot2(tilt, i.rk.x), 0.0));
+    occl = 0.75 + 0.25 * parting;
+    wrap = 0.45;
+    // where the fabric is glued round the form: a darker turned edge a little inside the rim
+    let glue = smoothstep(0.78, 0.86, d) * (1.0 - smoothstep(0.86, 0.95, d));
+    albedo = albedo * (1.0 - 0.25 * glue * (1.0 - down));
+  } else if (kind == 7) {
+    // felt: matte, mottled where the wool was pressed thicker, its fibres crossing
+    let mott = n2(q * 3.0 + vec2<f32>(seed * 11.0));
+    let fibre = h2(floor(local / (0.8 * u.ppp)) + vec2<f32>(seed * 3.0));
+    albedo = albedo * (0.9 + 0.14 * mott + 0.1 * (fibre - 0.5));
+    wrap = 0.6;
+    if (i.p.z > 0.5) {
+      // a blanket-stitched seam along the middle, the thread pale over the felt
+      let along = q.x * minr / (3.0 * u.ppp);
+      let st = step(0.55, fract(along)) * (1.0 - smoothstep(0.035, 0.07, abs(q.y)));
+      let tick = step(0.85, fract(along)) * (1.0 - smoothstep(0.0, 0.16, abs(q.y)));
+      albedo = mix(albedo, vec3<f32>(0.86, 0.82, 0.72), max(st, tick) * 0.7 * step(d, 0.9));
+    }
   } else if (kind == 5) {
     // knitted wool: rows of stitches, and the eight-petalled rose in white every few stitches
     let g = local / (1.6 * u.ppp);
@@ -109,13 +157,24 @@ fn ellipse_part(i: O, kind: i32) -> vec4<f32> {
     let ac = abs(c);
     let rose = max(1.0 - step(0.08, min(ac.x, ac.y)), 1.0 - step(0.09, abs(ac.x - ac.y))) * step(length(c), 0.42);
     albedo = mix(albedo, vec3<f32>(0.93, 0.9, 0.84), rose * 0.9) * (0.85 + 0.3 * stitch);
+    wrap = 0.5;
   } else if (kind == 6) {
     let fluff = n2(i.px / (3.0 * u.ppp) + vec2<f32>(seed * 13.0, 0.0));
     albedo = albedo * (0.85 + 0.2 * fluff);
+    a = a * smoothstep(1.15, 0.2, d);
   }
-  var rgb = lit(n, albedo, occl);
-  var a = cover * i.col.a;
-  if (kind == 6) { a = a * smoothstep(1.15, 0.2, d); }
+  var rgb = lit(n, albedo, occl, wrap);
+  if (kind == 8) {
+    // a glass bead: dark, with the lamp in it as a hard bright point
+    let l = normalize(u.light.xyz);
+    let hl = 1.0 - smoothstep(0.12, 0.3, length(sd - vec2<f32>(l.x, l.y) * 0.45));
+    rgb = albedo * (0.35 + 0.4 * nz) + vec3<f32>(1.0, 0.97, 0.9) * hl;
+  } else if (kind == 1) {
+    // horn and muzzle: a soft sheen
+    let l = normalize(u.light.xyz);
+    let h = normalize(l + vec3<f32>(0.0, 0.0, 1.0));
+    rgb = rgb + u.key.rgb * pow(max(dot(n, h), 0.0), 18.0) * 0.18;
+  }
   return vec4<f32>(rgb * a, a);
 }
 
@@ -126,11 +185,21 @@ fn rod_part(i: O, kind: i32) -> vec4<f32> {
   let dist = length(off);
   let rad = mix(i.r.x, i.r.y, h);
   if (kind == 4) {
-    // a puppet's thread catching the lamp
-    let w = max(rad, 0.35 * u.ppp);
-    // it rises out of the lamp's light into the studio's dark above
-    let a = i.col.a * clamp(1.0 - dist / w, 0.0, 1.0) * (0.6 + 0.4 * n1(i.px.y / (20.0 * u.ppp) + u.time * 0.5)) * (1.0 - smoothstep(0.0, 0.3, h));
-    return vec4<f32>(i.col.rgb * a, a);
+    // a string up to the keyboard above, catching the lamp now and then along its length; a player's is
+    // wool, its twist showing
+    let w = max(rad, 0.4 * u.ppp);
+    var core = clamp(1.0 - dist / w, 0.0, 1.0);
+    let len = length(ab) / u.ppp;
+    var shade = 0.75 + 0.35 * n1(h * len / 14.0 + u.time * 0.7 + i.p.y);
+    if (i.p.x > 0.5) {
+      core = clamp((w - dist) / max(0.8 * u.ppp, 1.0) + 0.5, 0.0, 1.0);
+      let side = dot(off, vec2<f32>(-ab.y, ab.x)) / max(length(ab), 1e-4) / w;
+      shade = 0.8 + 0.3 * sin(h * len / 2.2 * 6.283 + side * 2.5) + 0.15 * (1.0 - abs(side));
+    }
+    // it rises out of the lamp's light into the studio's dark above, never quite gone
+    let rise = select(0.92 * smoothstep(0.04, 0.5, h), 0.4 * smoothstep(0.15, 1.0, h), i.p.x > 0.5);
+    let a = i.col.a * core * (1.0 - rise);
+    return vec4<f32>(i.col.rgb * shade * a, a);
   }
   let cover = clamp(rad - dist + 0.5, 0.0, 1.0);
   if (cover <= 0.0) { discard; }
@@ -139,16 +208,19 @@ fn rod_part(i: O, kind: i32) -> vec4<f32> {
   let x = clamp(dot(off, side) / max(rad, 0.5), -0.999, 0.999);
   let n = normalize(vec3<f32>(side * x, sqrt(1.0 - x * x)));
   var albedo = i.col.rgb;
+  var wrap = 0.2;
   if (i.p.z > 0.5) {
     // a horn: pale at its base, dark toward the tip, ridged across
     albedo = mix(albedo, vec3<f32>(0.08, 0.07, 0.06), smoothstep(0.45, 1.0, h + i.p.w));
     albedo = albedo * (0.9 + 0.12 * sin(h * 40.0));
   }
   if (i.p.x > 0.0) {
-    // fur on a rod (a tail, a leg's hair)
-    albedo = albedo * (0.7 + 0.5 * n2(vec2<f32>(i.px.x / (1.5 * u.ppp), i.px.y / (6.0 * u.ppp)) + vec2<f32>(i.p.y * 9.0)));
+    // felt or pile wrapped round a wire (a leg, a tail): its fibres, fixed to the rod
+    let len = length(ab) / u.ppp;
+    albedo = albedo * (0.8 + 0.3 * n2(vec2<f32>(x * 3.0, h * len / 3.0) + vec2<f32>(i.p.y * 9.0)));
+    wrap = 0.55;
   }
-  let rgb = lit(n, albedo, 1.0);
+  let rgb = lit(n, albedo, 1.0, wrap);
   let a = cover * i.col.a;
   return vec4<f32>(rgb * a, a);
 }

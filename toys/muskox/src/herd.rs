@@ -22,10 +22,12 @@ pub const CALVES: usize = 4;
 pub const R: f64 = 2.6;
 /// How far a charge goes at most (m).
 pub const REACH: f64 = 3.4;
+/// The front of the set, toward the lens: no charge goes past it (m, z).
+const FRONT: f64 = -3.9;
 /// The most a head turns from straight out (rad).
 pub const SWING: f64 = 1.35;
-/// The players' places in the ring, seat by seat (slot 0 faces the camera).
-pub const SEAT_SLOTS: [usize; 4] = [0, 8, 2, 5];
+/// The players' places in the ring, seat by seat (slot 0 faces the camera, 9 and 1 beside it, so the players are all in front).
+pub const SEAT_SLOTS: [usize; 4] = [0, 9, 1, 5];
 /// The pack's nerve at a round's start, and what costs it.
 pub const NERVE: f64 = 100.0;
 const BALK_COST: f64 = 4.0;
@@ -195,6 +197,8 @@ pub struct Calf {
     pub face: f64,
     pub state: CalfState,
     pub t: f64,
+    /// A fright (a wolf staring at a gap in the ring near it, or getting in), 1 fading to 0.
+    pub fright: f64,
 }
 
 /// The round: the siege, the wolves leaving (won), the herd at rest before the next.
@@ -254,10 +258,13 @@ pub enum Kind {
     Lost,
     /// The wolves come back over the ridge.
     Round,
+    /// A wolf stares at a place in the ring that would let it in (a back turned, a place empty): a calf
+    /// near it starts and bleats.
+    Warn,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 8] = [
+    pub const ALL: [Kind; 9] = [
         Kind::Balk,
         Kind::Breach,
         Kind::Charge,
@@ -266,6 +273,7 @@ impl Kind {
         Kind::Won,
         Kind::Lost,
         Kind::Round,
+        Kind::Warn,
     ];
     pub fn code(self) -> u8 {
         Kind::ALL.iter().position(|k| *k == self).unwrap_or(0) as u8
@@ -321,6 +329,7 @@ impl World {
                 face: a + 1.6,
                 state: CalfState::Inside,
                 t: rng.range(0.0, 2.0),
+                fright: 0.0,
             }
         });
         let pack = Wolves::new(&mut rng);
@@ -421,6 +430,7 @@ impl World {
                 c.at = [0.6 * a.cos(), 0.6 * a.sin()];
                 c.to = c.at;
                 c.state = CalfState::Inside;
+                c.fright = 0.0;
             }
         }
         self.pack.come_back(&mut self.rng);
@@ -513,11 +523,16 @@ impl World {
         if turn(out, b).abs() > SWING + 0.2 || dist(at, to) < 0.4 {
             return false;
         }
+        // never off the front of the set toward the lens
+        let mut reach = dist(at, to).clamp(1.2, REACH);
+        if b.sin() < -0.05 {
+            reach = reach.min(((at[1] - FRONT) / -b.sin()).max(1.2));
+        }
         let o = &mut self.oxen[k];
         o.dir = b;
         o.face = b;
         o.aim = b;
-        o.reach = dist(at, to).clamp(1.2, REACH);
+        o.reach = reach;
         o.charge = Charge::Out;
         o.ct = 0.0;
         self.event(Kind::Charge, at, k);
@@ -641,12 +656,15 @@ impl World {
     fn calves_step(&mut self, dt: f64) {
         let phase = self.phase;
         let pt = self.pt;
+        // a follower's calves go where the keeper's were going, and choose nothing of their own
+        let own = !self.quiet;
         for i in 0..CALVES {
             let c = &mut self.calves[i];
             c.t -= dt;
+            c.fright = (c.fright - dt * 0.8).max(0.0);
             match c.state {
                 CalfState::Inside => {
-                    if c.t <= 0.0 {
+                    if c.t <= 0.0 && own {
                         c.t = self.rng.range(1.5, 4.0);
                         let (r0, r1) = if phase == Phase::Won && pt > 2.0 || phase == Phase::Rest {
                             (1.6, 2.4)
@@ -680,13 +698,31 @@ impl World {
             }
         }
         let i = best?;
-        let a = bearing([0.0, 0.0], at) + PI + self.rng.range(-0.5, 0.5);
-        // away from the wolf, but never toward the lens: out to the side instead
+        // out through the gap the wolf found, veering off to one side of it, never back across the ring
+        // and never toward the lens
+        let side = if self.rng.unit() < 0.5 { -1.0 } else { 1.0 };
+        let a = bearing([0.0, 0.0], at) + side * self.rng.range(0.7, 1.1);
         let a = a.sin().max(-0.25).atan2(a.cos());
+        for c in self.calves.iter_mut() {
+            c.fright = 1.0;
+        }
         let c = &mut self.calves[i];
         c.state = CalfState::Bolting;
         c.to = [18.0 * a.cos(), 18.0 * a.sin()];
         Some(i)
+    }
+
+    /// A wolf stares at the place in the ring at `at`: the calf nearest it starts.
+    pub fn startle(&mut self, at: [f64; 2]) {
+        let near = self
+            .calves
+            .iter_mut()
+            .filter(|c| c.state == CalfState::Inside)
+            .min_by(|a, b| dist(a.at, at).total_cmp(&dist(b.at, at)));
+        if let Some(c) = near {
+            c.fright = 1.0;
+            c.face = bearing(c.at, at);
+        }
     }
 
     /// The wolf `w`, as the pack keeps it.

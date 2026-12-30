@@ -2,7 +2,8 @@
 //! milliradians, hundredths of a second), so the whole herd fits in one message.
 //!
 //! - `w` (the keeper, eight times a second): the world: the round, its phase and the pack's nerve, every ox's
-//!   horns, charge (how far out, how far it means to go) and step, every wolf, every calf, the events of the last second and a half (each played
+//!   horns, charge (how far out, how far it means to go) and step, every wolf, every calf (where it is, where
+//!   it is going, its fright), the events of the last second and a half (each played
 //!   once by its number, on every phone), who holds which place, and the rules' switches.
 //! - `a` (a player): turn my horns toward this bearing (null: let go).
 //! - `c` (a player): charge at this point on the snow.
@@ -52,7 +53,7 @@ pub struct Snap {
     pub v: i32,
     pub o: Vec<[i32; 10]>,
     pub w: Vec<[i32; 10]>,
-    pub c: Vec<[i32; 4]>,
+    pub c: Vec<[i32; 7]>,
     pub e: Vec<[i32; 5]>,
     /// Each seat: whether it is here, and how long since it came or went (cs).
     pub s: Vec<[i32; 2]>,
@@ -165,6 +166,9 @@ impl Snap {
                     cm(c.at[1]),
                     mr(c.face.rem_euclid(std::f64::consts::TAU)),
                     st,
+                    cm(c.to[0]),
+                    cm(c.to[1]),
+                    pc(c.fright),
                 ]
             })
             .collect();
@@ -310,11 +314,14 @@ fn wolf_ok(w: &[i32; 10]) -> bool {
         && (0..=100).contains(&w[9])
 }
 
-fn calf_ok(c: &[i32; 4]) -> bool {
+fn calf_ok(c: &[i32; 7]) -> bool {
     c[0].abs() <= MOST_CM
         && c[1].abs() <= MOST_CM
         && (0..=MOST_MR).contains(&c[2])
         && (0..=2).contains(&c[3])
+        && c[4].abs() <= MOST_CM
+        && c[5].abs() <= MOST_CM
+        && (0..=100).contains(&c[6])
 }
 
 fn event_ok(e: &[i32; 5]) -> bool {
@@ -326,9 +333,10 @@ fn event_ok(e: &[i32; 5]) -> bool {
         && (0..=N as i32).contains(&e[4])
 }
 
-fn apply_calf(c: &mut Calf, v: &[i32; 4]) {
+fn apply_calf(c: &mut Calf, v: &[i32; 7]) {
     c.at = [v[0] as f64 / CM, v[1] as f64 / CM];
-    c.to = c.at;
+    c.to = [v[4] as f64 / CM, v[5] as f64 / CM];
+    c.fright = v[6] as f64 / 100.0;
     c.face = v[2] as f64 / MR;
     c.state = match v[3] {
         1 => CalfState::Bolting,

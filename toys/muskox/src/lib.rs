@@ -5,7 +5,8 @@
 //! the wolves leave, or when every calf is gone.
 //!
 //! It is made as Ivo Caprino's first puppet films were (En dukkedrøm, 1950): figures modelled round and
-//! covered in fur and felt (`puppet.rs`, drawn by `felt.rs`), moved in front of the running camera on a
+//! covered in fur fabric and felt, hung on strings from a keyboard and moved live by hand (`puppet.rs`,
+//! `ox_puppet.rs`, `wolf_puppet.rs`, drawn by `felt.rs`), in front of the running camera on a
 //! miniature set, cotton-wool snow under studio lamps before a painted cloth of the fjell (`set.wgsl`,
 //! `tracks.rs`), filmed on 35 mm colour (`camera.wgsl`). The sound is a Hardanger fiddle and a friend's
 //! accordion (`sound.rs`, `fiddle.rs`, `cues.rs`).
@@ -15,12 +16,14 @@ pub mod felt;
 pub mod fiddle;
 pub mod herd;
 pub mod net;
+pub mod ox_puppet;
 pub mod puppet;
 pub mod room;
 pub mod scene;
 pub mod sound;
 pub mod tracks;
 pub mod view;
+pub mod wolf_puppet;
 pub mod wolves;
 pub mod words;
 
@@ -68,6 +71,8 @@ pub struct Muskox {
     sound: sound::Sound,
     fx: Vec<Fx>,
     finger: Option<Finger>,
+    /// When this follower played its own charge at the touch (the keeper's word of it is then not played).
+    own_charge: Option<f64>,
     t: f64,
     round: u32,
     size: [u32; 2],
@@ -110,6 +115,13 @@ impl Muskox {
         self.room.seen = self.room.seen.max(newest);
         for e in fresh {
             let who = self.who(e.slot as usize);
+            if e.kind == Kind::Charge && who == Who::Me {
+                if let Some(t0) = self.own_charge.take() {
+                    if self.t - t0 < 2.0 {
+                        continue;
+                    }
+                }
+            }
             let pan = self.pan(e.at);
             cues::play(&mut self.sound, e.kind, who, pan);
             let seat = match who {
@@ -128,7 +140,7 @@ impl Muskox {
                     seat: if e.kind == Kind::Breach { None } else { seat },
                 });
             }
-            if who == Who::Me && matches!(e.kind, Kind::Hit | Kind::Balk) {
+            if who == Who::Me && matches!(e.kind, Kind::Hit | Kind::Balk | Kind::Warn) {
                 ctx.feel(toy_kit::Haptic::Firm);
             }
             if e.kind == Kind::Round {
@@ -136,6 +148,24 @@ impl Muskox {
             }
         }
         self.fx.retain(|f| self.t - f.t0 < FX_FOR);
+    }
+
+    /// A follower's own charge, seen and heard at the touch, before the keeper's world comes back with it.
+    fn played_at_once(&mut self) {
+        let k = slot_of(self.room.me);
+        let at = ox_at(k, &self.world.oxen[k]);
+        let pan = self.pan(at);
+        cues::play(&mut self.sound, Kind::Charge, Who::Me, pan);
+        if self.fx.len() >= 24 {
+            self.fx.remove(0);
+        }
+        self.fx.push(Fx {
+            at,
+            t0: self.t,
+            kind: Kind::Charge,
+            seat: Some(self.room.me),
+        });
+        self.own_charge = Some(self.t);
     }
 
     /// Friends coming and going, heard on every phone as the world says it.
@@ -277,6 +307,7 @@ impl Toy for Muskox {
             sound: sound::Sound::default(),
             fx: Vec::with_capacity(24),
             finger: None,
+            own_charge: None,
             t: 0.0,
             round: 1,
             size,
@@ -338,7 +369,10 @@ impl Toy for Muskox {
                 let tap = e.phase == Touch::Up && t - f.t0 < TAP && f.moved < SLOP;
                 if tap {
                     if let Some(g) = self.view.ground([p[0] * self.ppp, p[1] * self.ppp]) {
-                        self.room.charge(&mut ctx.together, &mut self.world, g);
+                        let went = self.room.charge(&mut ctx.together, &mut self.world, g);
+                        if went && !self.room.keeper {
+                            self.played_at_once();
+                        }
                     }
                 }
                 self.room.steer(&mut ctx.together, &mut self.world, None);
@@ -377,7 +411,7 @@ impl Toy for Muskox {
         self.draw_stage(ctx, frame / FRAMES);
         let (up, dip) = self.lamps();
         let k = if self.still { 0.0 } else { 1.0 };
-        let flicker = 1.0 + 0.025 * k * (((frame * 12.9898).sin() * 43758.5453).fract() - 0.5);
+        let flicker = 1.0 + 0.045 * k * (((frame * 12.9898).sin() * 43758.5453).fract() - 0.5);
         let params = BackdropParams {
             time: self.t as f32,
             scale: 1.0,

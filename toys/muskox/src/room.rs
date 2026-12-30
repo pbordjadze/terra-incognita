@@ -21,8 +21,8 @@ const AIM: f64 = 0.1;
 const CLOCK: f64 = 2.0;
 const MOST_AHEAD: f64 = 0.5;
 /// How long a collar takes to knit on, and to fade (s).
-pub const KNIT: f64 = 0.9;
-pub const FADE: f64 = 1.6;
+pub const KNIT: f64 = 1.2;
+pub const FADE: f64 = 2.6;
 
 pub struct Room {
     pub seats: [Seat; SEATS],
@@ -46,6 +46,9 @@ pub struct Room {
     pub ahead: f64,
     /// Clocks to echo (the keeper's), sent after the frame's messages.
     echo: Vec<(i32, u8)>,
+    /// When (the world's time) this follower sent its ox out on a charge the keeper has not yet heard of:
+    /// its own ox goes on charging until the keeper's world says it went, so the finger is answered at once.
+    pub predicted: Option<f64>,
 }
 
 /// This phone's clock as it is sent for an echo (cs, wrapping).
@@ -85,6 +88,7 @@ impl Room {
             clocked: -100.0,
             ahead: 0.1,
             echo: Vec::with_capacity(SEATS),
+            predicted: None,
         }
     }
 
@@ -191,8 +195,7 @@ impl Room {
                 }
             }
             News::Parted => {
-                // alone again: the herd holds every place but mine, which is seat 0's
-                let mine = self.seats[self.me];
+                // alone again: the herd takes up every place but mine, and I keep my own ox and colour
                 for (i, st) in self.seats.iter_mut().enumerate() {
                     if st.here && i != self.me {
                         *st = Seat {
@@ -201,20 +204,15 @@ impl Room {
                         };
                     }
                 }
+                let mine = self.seats[self.me];
                 self.seats[self.me] = Seat {
-                    here: false,
-                    at: w.t,
+                    here: true,
+                    at: if mine.here {
+                        mine.at.min(w.t - KNIT)
+                    } else {
+                        w.t
+                    },
                 };
-                self.me = 0;
-                self.seats[0] = if mine.here {
-                    Seat {
-                        here: true,
-                        at: w.t - KNIT,
-                    }
-                } else {
-                    mine
-                };
-                self.seats[0].here = true;
                 self.keeper = true;
             }
         }
@@ -230,6 +228,8 @@ impl Room {
             return;
         }
         let first = !self.heard;
+        let k = slot_of(self.me);
+        let mine = w.oxen[k];
         s.apply(w, &mut self.seats);
         // the world was this old when it came: run it on as far, quietly
         let mut left = self.ahead.clamp(0.0, MOST_AHEAD);
@@ -240,6 +240,14 @@ impl Room {
             left -= d;
         }
         w.quiet = false;
+        if let Some(t0) = self.predicted {
+            // the keeper's world is older than my charge: keep my ox where my finger sent it
+            if !w.oxen[k].home() || w.t - t0 > 1.5 || mine.home() {
+                self.predicted = None;
+            } else {
+                w.oxen[k] = mine;
+            }
+        }
         if first {
             self.heard = true;
             self.splice = now;
@@ -305,6 +313,9 @@ impl Room {
         w.quiet = true;
         let went = w.charge(k, to);
         w.quiet = false;
+        if went {
+            self.predicted = Some(w.t);
+        }
         went
     }
 
@@ -410,5 +421,53 @@ mod tests {
         assert!(r.collar(1, 20.8) > 0.0 && r.collar(1, 20.8) < 1.0);
         assert_eq!(r.collar(1, 30.0), 0.0);
         assert_eq!(r.holder(slot_of(1), 30.0), None);
+    }
+
+    #[test]
+    fn a_followers_charge_is_kept_until_the_keeper_hears_of_it() {
+        let mut keeper = World::new(4);
+        let mut mine = keeper.clone();
+        let mut r = Room::new();
+        r.me = 1;
+        r.keeper = false;
+        r.heard = true;
+        let k = slot_of(1);
+        let at = crate::herd::ox_at(k, &mine.oxen[k]);
+        let out = crate::herd::slot_angle(k);
+        let to = [at[0] + 2.5 * out.cos(), at[1] + 2.5 * out.sin()];
+        assert!(mine.charge(k, to));
+        r.predicted = Some(mine.t);
+        mine.step(0.1);
+        // a world sent before the keeper heard: my ox stays out
+        let old = Snap::of(&keeper, &r.seats);
+        r.adopt(&old, &mut mine, 1.0);
+        assert!(!mine.oxen[k].home());
+        // the keeper's word of it: taken, and the prediction done
+        assert!(keeper.charge(k, to));
+        keeper.step(0.1);
+        r.adopt(&Snap::of(&keeper, &r.seats), &mut mine, 1.1);
+        assert!(!mine.oxen[k].home());
+        assert!(r.predicted.is_none());
+    }
+
+    #[test]
+    fn left_alone_a_phone_keeps_its_own_ox() {
+        let mut w = World::new(2);
+        let mut r = Room::new();
+        r.me = 1;
+        r.seats[0] = Seat {
+            here: true,
+            at: 0.0,
+        };
+        r.seats[1] = Seat {
+            here: true,
+            at: 0.0,
+        };
+        w.t = 10.0;
+        r.news(News::Parted, &mut w);
+        assert_eq!(r.me, 1);
+        assert!(r.seats[1].here && !r.seats[0].here);
+        assert_eq!(r.collar(1, w.t), 1.0);
+        assert!(r.collar(0, w.t + 0.5) > 0.0 && r.collar(0, w.t + 10.0) == 0.0);
     }
 }

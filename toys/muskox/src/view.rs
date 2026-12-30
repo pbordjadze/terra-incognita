@@ -1,10 +1,13 @@
-//! The camera on the set: a fixed 35 mm camera on a stand above the snow, looking down across the ring
+//! The camera on the set: a fixed 35 mm camera on a low stand close to the snow, looking down across the ring
 //! toward the painted fjell. Points on the set (x right, y up, z away, metres) to the screen (pixels from
 //! the top left) and back, and a part's ellipsoid to the ellipse it shows.
 
 /// Where the camera stands and what it looks at (m).
-const EYE: [f64; 3] = [0.0, 7.0, -9.2];
+const EYE: [f64; 3] = [0.0, 4.0, -7.2];
 const AT: [f64; 3] = [0.0, 0.0, 1.0];
+/// The lens: half the picture's width at a metre away (m), and where on the screen it looks (part of the height).
+pub const WIDE: f64 = 0.56;
+pub const LOOK: f64 = 0.61;
 
 #[derive(Clone, Copy, Debug)]
 pub struct View {
@@ -61,9 +64,9 @@ impl View {
         let fwd = norm(sub(AT, EYE));
         let right = norm(cross([0.0, 1.0, 0.0], fwd));
         let up = cross(fwd, right);
-        // as wide as a phone held upright shows the ring and the wolves at its sides; on a wider screen
-        // as tall
-        let f = (w / (2.0 * 0.4)).min(h / (2.0 * 0.75));
+        // low and close: the ring fills the lower part of a phone held upright, the wolves at its sides
+        // just in, the near snow under the thumb; on a wider screen as tall
+        let f = (w / (2.0 * WIDE)).min(h / (2.0 * WIDE * 1.875));
         View {
             w,
             h,
@@ -74,7 +77,7 @@ impl View {
             up,
             f,
             cx: w * 0.5,
-            cy: h * 0.52,
+            cy: h * LOOK,
         }
     }
 

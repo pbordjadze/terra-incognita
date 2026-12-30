@@ -6,9 +6,9 @@ pub const DEMO: &str = "Face the wolves: drag to turn your horns, tap to charge.
 
 pub fn rules() -> info::Rules {
     info::Rules::lines(&[
-        "Muskoxen on Dovrefjell, in winter. Where wolves hunt them, as in Arctic Canada, the adults close into a ring, horns out, calves inside.",
+        "Muskoxen on Dovrefjell, in winter. No wolves hunt this herd; in Arctic Canada, where they do, the adults ring the calves, horns out.",
         "Yours wears a knitted collar. Drag to turn its horns; tap a wolf to charge.",
-        "The rules are above: what if the ring stays open?",
+        "The rules are above. What happens to the calves if the ring stays open?",
     ])
 }
 

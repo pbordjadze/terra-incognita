@@ -1,5 +1,6 @@
 //! The pack: three wolves that lope round the ring out of reach, stop to stare at it, and run at the place
 //! they think weakest, a back turned or a bull's empty place; horns turned to them, they balk and fall back.
+//! A wolf chooses its place as it stops to stare, so a calf near a weak place starts before the run.
 //! A charge that catches one sends it tumbling off. When the pack's nerve is spent they leave up the slope,
 //! one by one; after the herd's rest they come back over the ridge.
 
@@ -75,7 +76,10 @@ pub struct Wolves {
 /// In front of the ring (toward the camera) it is flatter, so no wolf runs under the lens.
 fn orbit_point(a: f64, r: f64) -> [f64; 2] {
     let z = a.sin();
-    [r * 0.7 * a.cos(), r * if z < 0.0 { 0.82 } else { 1.05 } * z]
+    [
+        r * 0.66 * a.cos(),
+        r * if z < 0.0 { 0.72 } else { 1.05 } * z,
+    ]
 }
 
 impl Wolves {
@@ -181,7 +185,8 @@ pub fn step(world: &mut World, dt: f64) {
         }
         let w = &mut world.pack.w[i];
         w.tumble = (w.tumble - dt * 1.4).max(0.0);
-        w.gait = (w.gait + dt * w.speed * 0.62).fract();
+        // the legs step as fast as the feet must to stay planted while the body goes over them
+        w.gait = (w.gait + dt * w.speed / (TAU * stride(w.speed))).fract();
         if world.phase != Phase::Siege
             && !matches!(
                 w.state,
@@ -217,7 +222,7 @@ fn circle(world: &mut World, i: usize, dt: f64) {
         .count();
     let rng = &mut world.rng;
     let w = &mut world.pack.w[i];
-    let a = (w.at[1] / 1.05).atan2(w.at[0] / 0.7);
+    let a = (w.at[1] / 1.05).atan2(w.at[0] / 0.66);
     let ahead = a + w.dir * 0.42;
     let to = orbit_point(ahead, w.orbit);
     go(w, to, 2.6, dt);
@@ -229,10 +234,17 @@ fn circle(world: &mut World, i: usize, dt: f64) {
     if w.t > 2.0 && others_running < 2 && rng.chance(bold, dt) {
         w.state = State::Stare;
         w.t = 0.0;
-        w.wait = rng.range(0.9, 1.7);
+        w.wait = rng.range(1.1, 1.9);
         let at = w.at;
-        let wolf_at = at;
-        world.event(Kind::Stare, wolf_at, N);
+        world.event(Kind::Stare, at, N);
+        // it chooses its place now and stares at it; if that place would let it in, a calf there starts
+        let k = pick(world, at);
+        world.pack.w[i].target = k as u8;
+        let to = meet(world, k);
+        if !world.defended(to).1 {
+            world.startle(to);
+            world.event(Kind::Warn, to, k);
+        }
     }
 }
 
@@ -272,10 +284,7 @@ fn stare(world: &mut World, i: usize, dt: f64) {
     w.head += turn(w.head, b).clamp(-4.0 * dt, 4.0 * dt);
     w.speed *= (-dt * 5.0).exp();
     if w.t >= w.wait {
-        let at = w.at;
-        let k = pick(world, at);
         let w = &mut world.pack.w[i];
-        w.target = k as u8;
         w.state = State::Run;
         w.t = 0.0;
         w.feinted = false;
@@ -406,6 +415,11 @@ fn come(world: &mut World, i: usize, dt: f64) {
         w.state = State::Circle;
         w.t = 0.0;
     }
+}
+
+/// How far a wolf's foot swings either side of its hip at `speed` (m).
+pub fn stride(speed: f64) -> f64 {
+    (0.1 + 0.06 * speed.max(0.0)).min(0.5)
 }
 
 /// Whether wolf `i` is somewhere it can be seen (not off beyond the ridge).

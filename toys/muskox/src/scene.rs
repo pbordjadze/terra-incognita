@@ -1,11 +1,16 @@
-//! A frame of the film: every puppet posed from the world as it is shown (`room::ease`), their breath in the
-//! cold, the snow kicked up by a charge or a balked wolf, and the pool of coloured light the studio's follow
-//! spot throws round a player's ox when it acts, in that player's yarn.
+//! A frame of the film: every puppet posed from the world as it is shown (`room::ease`), on its strings, their
+//! breath in the cold, the snow kicked up by a charge or a balked wolf, and the pool of coloured light the
+//! studio's follow spot throws round a player's ox when it acts, in that player's wool, the snow it throws
+//! tinted with it. A player's ox hangs on strings of their wool; when they come the strings are lowered to
+//! it and the collar knitted on, when they go the hand lets the strings fall slack and the collar slips off
+//! onto the snow, and the herd's linen strings are lowered to it again.
 
 use crate::felt::{Part, SHADOW};
 use crate::herd::{ox_at, slot_angle, turn, CalfState, Charge, Kind, Phase, World, N};
-use crate::puppet::{ox, wolf, Maker, OxPose, WolfPose, YARN};
-use crate::room::Room;
+use crate::ox_puppet::{calf, ox, CalfPose, Collar, OxPose};
+use crate::puppet::{Hang, Maker, YARN};
+use crate::room::{Room, FADE, KNIT};
+use crate::wolf_puppet::{wolf, WolfPose};
 use crate::wolves::{shown, State};
 
 /// Something that happened, shown for a moment where it happened.
@@ -37,29 +42,26 @@ pub fn build(m: &mut Maker, w: &World, room: &Room, fx: &[Fx], t: f64) {
         }
         let bolting = c.state == CalfState::Bolting;
         let moving = crate::herd::dist(c.at, c.to) > 0.1;
-        ox(
+        calf(
             m,
-            &OxPose {
+            &CalfPose {
                 at: c.at,
                 body: c.face,
                 head: c.face + 0.3 * (w.t * 0.7 + i as f64).sin(),
-                graze: if bolting {
+                graze: if bolting || c.fright > 0.05 {
                     0.0
                 } else {
                     0.3 + 0.3 * (w.t * 0.4 + i as f64 * 2.0).sin().max(0.0)
                 },
-                hook: 0.0,
-                lean: if bolting { 1.0 } else { 0.0 },
-                gait: (w.t * if bolting { 3.0 } else { 1.4 } + i as f64 * 0.3).fract(),
+                gait: (w.t * if bolting { 3.0 } else { 1.6 } + i as f64 * 0.3).fract(),
                 stride: if bolting {
                     1.4
                 } else if moving {
-                    0.5
+                    0.6
                 } else {
                     0.0
                 },
-                collar: None,
-                size: 0.52,
+                fright: c.fright,
                 seed: 20.0 + i as f32,
                 t: w.t,
             },
@@ -75,6 +77,16 @@ pub fn build(m: &mut Maker, w: &World, room: &Room, fx: &[Fx], t: f64) {
             State::Leave | State::Fled => 0.0,
             _ => 0.25 * (1.0 - w.nerve / crate::herd::NERVE).clamp(0.0, 1.0),
         };
+        let flinch = if f.state == State::Recoil {
+            (1.0 - f.t / 0.8).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let tuck = if matches!(f.state, State::Recoil | State::Fled) {
+            (f.t / 0.25).min(1.0) * (1.0 - (f.t - 1.8).clamp(0.0, 1.0))
+        } else {
+            0.0
+        };
         wolf(
             m,
             &WolfPose {
@@ -84,7 +96,10 @@ pub fn build(m: &mut Maker, w: &World, room: &Room, fx: &[Fx], t: f64) {
                 gait: f.gait,
                 stalk,
                 tumble: f.tumble,
+                flinch,
+                tuck,
                 seed: 40.0 + i as f32,
+                t: w.t,
             },
         );
     }
@@ -118,7 +133,7 @@ fn ox_of(m: &mut Maker, w: &World, room: &Room, k: usize) {
             (o.cover.abs() * 0.0 + (o.stray[0].abs() + o.stray[1].abs()) * 0.08).min(0.4)
         }
     };
-    let collar = room.holder(k, w.t).map(|s| (YARN[s], room.collar(s, w.t)));
+    let (collar, hangs) = strings_of(room, k, w.t);
     // the herd celebrates: heads up, a toss of the horns
     let won = w.phase == Phase::Won && w.pt > 1.0;
     let hook = if won {
@@ -138,7 +153,7 @@ fn ox_of(m: &mut Maker, w: &World, room: &Room, k: usize) {
             gait: (w.t * if charging { 2.6 } else { 1.2 } + k as f64 * 0.37).fract(),
             stride,
             collar,
-            size: 1.0,
+            hangs,
             seed: k as f32,
             t: w.t,
         },
@@ -159,6 +174,51 @@ fn ox_of(m: &mut Maker, w: &World, room: &Room, k: usize) {
                 0.0,
             );
         }
+    }
+}
+
+/// Ox `k`'s collar and strings: the herd's alone, a player's, or one coming or going.
+fn strings_of(room: &Room, k: usize, t: f64) -> (Option<Collar>, [Option<Hang>; 2]) {
+    let Some(s) = room.holder(k, t) else {
+        return (None, [Some(Hang::HERD), None]);
+    };
+    let yarn = YARN[s % YARN.len()];
+    let seat = room.seats[s];
+    let since = (t - seat.at).max(0.0);
+    if seat.here {
+        let u = (since / KNIT).min(1.0) as f32;
+        let herd = Hang {
+            down: 1.0 - u,
+            ..Hang::HERD
+        };
+        let mine = Hang {
+            yarn: Some(yarn),
+            down: u,
+            held: 1.0,
+        };
+        let collar = Collar {
+            yarn,
+            knit: u,
+            off: 0.0,
+        };
+        (Some(collar), [(u < 1.0).then_some(herd), Some(mine)])
+    } else {
+        let u = (since / FADE).min(1.0) as f32;
+        let herd = Hang {
+            down: ((u - 0.4) / 0.6).clamp(0.0, 1.0),
+            ..Hang::HERD
+        };
+        let mine = Hang {
+            yarn: Some(yarn),
+            down: 1.0,
+            held: (1.0 - u / 0.6).clamp(0.0, 1.0) * (1.0 - u),
+        };
+        let collar = Collar {
+            yarn,
+            knit: 1.0,
+            off: u,
+        };
+        (Some(collar), [Some(herd), (u < 1.0).then_some(mine)])
     }
 }
 
@@ -223,12 +283,27 @@ fn effects(m: &mut Maker, fx: &[Fx], t: f64) {
                 f.at[1] + a.sin() * r * 0.8,
             ];
             let alpha = (0.75 * (1.0 - u) * (1.0 - u) * (u / 0.12).min(1.0)) as f32;
-            m.puff(c, big * (0.12 + 0.25 * u), alpha, (i * 7 + j) as f32, 0.0);
+            // a player's snow is thrown up in their colour
+            let tint = match f.seat {
+                Some(s) => {
+                    let y = YARN[s % YARN.len()];
+                    [0.45 + 0.55 * y[0], 0.45 + 0.55 * y[1], 0.45 + 0.55 * y[2]]
+                }
+                None => [0.96, 0.96, 0.98],
+            };
+            m.puff_tinted(
+                c,
+                big * (0.12 + 0.25 * u),
+                alpha,
+                (i * 7 + j) as f32,
+                0.0,
+                tint,
+            );
         }
         if let Some(s) = f.seat {
             // the follow spot: a pool of that player's colour on the snow round where it happened
-            let a = (0.42 * (1.0 - u).powf(1.5)) as f32;
-            pool(m, f.at, 1.3 + 0.5 * u, YARN[s % YARN.len()], a);
+            let a = (0.6 * (1.0 - u).powf(1.3)) as f32;
+            pool(m, f.at, 1.5 + 0.7 * u, YARN[s % YARN.len()], a);
         }
     }
 }

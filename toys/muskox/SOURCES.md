@@ -17,7 +17,9 @@ coming straight back; the three switches are those three rules.
 **Where wolves hunt them.** Store norske leksikon, *moskus* (https://snl.no/moskus): "Om flokken angripes av for
 eksempel ulv, noe som skjer i arktisk Canada, … stiller dyrene seg i beskyttende ring med kalvene innenfor." No
 page found names wolves hunting the herd on Dovrefjell, where wolves are rare; **the wolves on Dovrefjell are an
-invention**, and the rules say the ring is made "where wolves hunt them, as in Arctic Canada". The brief's row
+invention**, and the rules say so plainly: "No wolves hunt this herd; in Arctic Canada, where they do, the adults
+ring the calves, horns out." (The SNL page names no predator of the herd in Norway; its one predator is the wolf, "noe
+som skjer i arktisk Canada"; fetched again December 30, 2026.) The brief's row
 ("Dovrefjell … muskoxen close into a ring … when wolves come") read as though they did there.
 
 **Dovrefjell's herd.** Miljødirektoratet, *Moskus* (https://www.miljodirektoratet.no/ansvarsomrader/arter-naturtyper/fremmede-arter/moskus/):
@@ -29,7 +31,9 @@ overført fra Grønland og satt ut på Dovrefjell."
 
 **Invented:** the game's arithmetic (the pack's nerve, what a balk or a hit costs it, a round's length); a wolf
 that "balks" at horns turned to it and gets in past a back turned or a bull's empty place (the pages say only
-that the ring faces out); the pack's feint; the herd stepping along the ring to cover a charging bull's place.
+that the ring faces out); the pack's feint; the herd stepping along the ring to cover a charging bull's place; a wolf choosing its place
+as it stops to stare, so a calf near a weak place starts and bleats before the run; a calf that bolts going out
+through the gap the wolf found.
 
 ## The style: Ivo Caprino's first puppet films (Norway, 1948–50)
 
@@ -51,17 +55,31 @@ How the toy is made the long way, as that process was (`puppet.rs`, `felt.rs`, `
 - **Puppets moved in front of the running camera, not frame by frame.** Every figure is built and posed live
   each frame from the herd's state; the camera then exposes it 24 times a second (the world as it stood at each
   frame's moment, `lib.rs`).
-- **Puppets modelled round and covered**: each muskox is a set of round parts (body, hump, saddle, head, the
-  pale muzzle, the horn boss and swept horns, stockinged legs), each shaded as fur with a ragged hanging edge of
-  guard hair, as horn, or as felt; the wolves pale and long-legged; calves small and hornless.
-- **The strings**: the threads from each bull's back up out of the picture, catching the lamp, as the keyboard's
-  strings ran to the puppets.
+- **Puppets modelled round and covered** (`ox_puppet.rs`, `wolf_puppet.rs`): each muskox a form of round parts
+  (body, hump, saddle, head, muzzle, the horn boss and swept horns) covered in fur fabric: the pile in clumps
+  fixed to the part, so it moves with the puppet and never swims, a hem of tufts hanging over the form's edge,
+  the glued turn of the fabric at the rim; a felt muzzle, glass-bead eyes, pale felt stockings on wire legs,
+  dark hooves. The calves are tawny felt, big-headed and long-legged with felt ears; the wolves grey felt sewn
+  along the flank with a pale blanket stitch, a fur-fabric ruff, amber bead eyes, legs of two stiff wires
+  each pinned with brass at hip and knee, so they step. Fur fabric, felt, beads and wire are the builder's
+  reading of "dukker" modelled by Ingeborg Gude; no page names her materials.
+- **The strings, and the hand on the keyboard** (`puppet.rs`): every puppet hangs on strings that run up out of
+  the picture to one control above it, as the keyboard's strings ran to the puppets ("bevegelsen spredte seg
+  via strengene"). A player's ox hangs on strings of their own wool. Nothing glides: the hand that plays a
+  puppet sways it, rolls it, trembles, and lifts it at each footfall, and the strings lean as the hand moves.
+  When a friend comes, their wool strings are lowered to their ox; when they go, the hand lets them fall slack
+  onto the snow, the collar slips off over the muzzle, and the herd's linen strings come down again.
+  No fetched page describes rods worked from below the set (English Wikipedia's *Ivo Caprino*, fetched again,
+  names only "a mechanical keyboard connected to the puppets"), so only the strings are shown.
 - **A miniature set under studio lamps**: a floor of cotton-wool snow, lumped, trodden where the herd has stood
   and printed by every paw and hoof (`tracks.rs`), salt-glitter catching the key lamp, a pool of light on the
   ring falling off into the studio's dark; at the back a painted cloth of the fjell, brushed, on canvas, with a
   cove where floor meets cloth.
-- **35 mm colour**: a soft lens, warm halation round the brightest light, lifted blacks, grain new each frame,
-  the gate's weave, the lamps' flicker.
+- **35 mm colour**: a soft lens, warm halation round the brightest light, lifted blacks, grain in clumps of two
+  sizes new each frame and heavier in the shadows, the gate's weave and drift and now and then a jump, the lamps'
+  flicker, dust specks and a hair on the print, a scratch down a reel.
+- **The camera** stands low and close, so the ring fills the lower part of the frame and the wolves come in
+  over the near snow.
 
 **Invented:** the look of any one Caprino film is not copied (no frame of his was used or seen in the build); the
 studio's lamps and the cloth's colours are the builder's; that his colour stock looked like this print is a guess.

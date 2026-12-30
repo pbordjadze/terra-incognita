@@ -12,10 +12,12 @@ pub const ROD: f32 = 3.0;
 pub const THREAD: f32 = 4.0;
 pub const KNIT: f32 = 5.0;
 pub const PUFF: f32 = 6.0;
+pub const FELT: f32 = 7.0;
+pub const BEAD: f32 = 8.0;
 
 /// One part: an ellipse (`a` its centre, `r` its half-axes, `rot` their turn) or a rod from `a` to `b`
 /// (`r` its radius at each end), in pixels; `col` straight RGBA; `p` the kind's own: hair length, seed,
-/// horn (1), the horn's dark tip sooner.
+/// horn (1) or a seam (felt), the horn's dark tip sooner; a string's x is 1 for wool.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable, Debug, Default)]
 pub struct Part {
@@ -28,7 +30,7 @@ pub struct Part {
 }
 
 /// The nearest a part is drawn to the lens (m).
-pub const NEAREST: f64 = 4.0;
+pub const NEAREST: f64 = 2.4;
 
 /// The most parts a frame draws (more are left off).
 pub const MOST: usize = 4096;

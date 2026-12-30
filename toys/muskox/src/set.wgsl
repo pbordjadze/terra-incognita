@@ -1,12 +1,12 @@
 // The set, as a studio built it for a puppet film: a floor of cotton-wool snow under the lamps, trodden
 // where the herd stands and where the wolves have run (`tex`: the tracks, red the trodden snow), and at the
 // back a painted cloth: the winter sky low and gold over Dovrefjell's ridges, Snøhetta the broad white
-// massif among them, brushed on canvas and a little out of focus. The camera is view.rs's.
+// massif among them, brushed on canvas and a little out of focus. The camera is view.rs's (EYE, AT, WIDE and LOOK, kept the same here).
 //
 // p0: x time, y the film's frame, z the lamps' level (the payoff brightens them, a splice dips them), w still
 // p1: x pixels a point, y the snow's sparkle, z the low sun's warmth
 
-const EYE: vec3<f32> = vec3<f32>(0.0, 7.0, -9.2);
+const EYE: vec3<f32> = vec3<f32>(0.0, 4.0, -7.2);
 const AT: vec3<f32> = vec3<f32>(0.0, 0.0, 1.0);
 const CLOTH: f32 = 15.5;
 const TRACKS: f32 = 24.0;
@@ -21,9 +21,9 @@ fn ray(px: vec2<f32>) -> vec3<f32> {
   let fwd = normalize(AT - EYE);
   let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), fwd));
   let up = cross(fwd, right);
-  let f = min(u.size.x / 0.8, u.size.y / 1.5);
+  let f = min(u.size.x / 1.12, u.size.y / 2.1);
   let x = (px.x - u.size.x * 0.5) / f;
-  let y = -(px.y - u.size.y * 0.52) / f;
+  let y = -(px.y - u.size.y * 0.61) / f;
   return normalize(fwd + right * x + up * y);
 }
 

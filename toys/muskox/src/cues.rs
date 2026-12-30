@@ -85,6 +85,13 @@ pub fn play(s: &mut Sound, kind: Kind, who: Who, pan: f32) {
         (Kind::Won, _) => springar(s),
         (Kind::Lost, _) => s.hit(Hit::Bow(A4, 2.5, 0.4, 0.0, D4)),
         (Kind::Round, _) => s.hit(Hit::Howl([A4, D5, E5, A4], 3.2, 0.7, 0.3)),
+        (Kind::Warn, _) => {
+            // a calf's bleat, and the fiddle's low string plucked twice, quick: turn your horns there
+            s.hit(Hit::Burst(1500.0, 470.0, 0.32, 0.42, pan));
+            let v = if who == Who::Me { 0.75 } else { 0.45 };
+            s.hit(Hit::Pluck(220.0, v, pan));
+            s.hit_in(0.14, Hit::Pluck(220.0, v * 0.8, pan));
+        }
     }
 }
 
