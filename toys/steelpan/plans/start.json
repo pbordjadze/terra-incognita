@@ -140,7 +140,7 @@
   "from": 0.0,
   "to": 23.5,
   "every": 0.041666666666666664,
-  "fingers": true
+  "fingers": false
  },
  "shots": [
   {

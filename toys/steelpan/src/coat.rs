@@ -10,7 +10,9 @@
 //! where it starts and dry at its tail, never a closed ring; a hard blow's dab runs, the wet enamel creeping
 //! downhill into the pan's bowl. Paint is kept as a list of marks (`Mark`), drawn afresh at each drawing; it
 //! dries duller within half a minute and is painted over soon after, so the face keeps changing and the newest
-//! notes are always the brightest.
+//! notes are always the brightest. Paint soaks into the steel as it dries (thinner, the hammered grain showing
+//! through), and a dent keeps only its newest two coats: a third laid over them sends the oldest going, so the
+//! face is always more steel than paint.
 
 use crate::pan::Note;
 use std::f64::consts::TAU;
@@ -50,6 +52,8 @@ pub enum Shape {
     Speck { v: [f64; 2] },
     /// a stray grey drip: a drop that landed on no stick
     Drip,
+    /// the stick's rubber skidding on bare steel: a short streak along `dir`
+    Smear { dir: [f64; 2] },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -70,9 +74,11 @@ pub struct Mark {
 /// The most marks kept: past this the oldest is painted over.
 pub const MOST: usize = 900;
 /// How long paint lasts before it is painted over (s), how long it takes to go, and how long it takes to dry.
-const LIFE: f64 = 30.0;
-const GOING: f64 = 10.0;
-const DRYING: f64 = 18.0;
+const LIFE: f64 = 9.0;
+const GOING: f64 = 5.0;
+const DRYING: f64 = 7.0;
+/// The coats a dent keeps (dabs and stripes each): a newer one sends the oldest going.
+const KEPT: usize = 2;
 
 pub struct Coat {
     pub marks: Vec<Mark>,
@@ -99,6 +105,26 @@ impl Coat {
         self.marks.push(m);
     }
 
+    /// A new coat on dent `dent` at `t`: past its newest `KEPT` dabs and stripes, the older paint there starts
+    /// going now (soaked into the steel), so coats never stack.
+    fn soak(&mut self, dent: usize, t: f64) {
+        let (mut dabs, mut stripes) = (0, 0);
+        for m in self.marks.iter_mut().rev() {
+            if m.dent != Some(dent) || t - m.born >= m.life {
+                continue;
+            }
+            let n = match m.shape {
+                Shape::Dab => &mut dabs,
+                Shape::Stripe { .. } => &mut stripes,
+                _ => continue,
+            };
+            *n += 1;
+            if *n > KEPT {
+                m.life = (t - m.born).max(0.0);
+            }
+        }
+    }
+
     /// A note struck: a dab where it landed and the dent's next stripe; `tuned` says how it rings, and the
     /// paint answers: tuned, an even stripe; untuned, a splatter.
     #[allow(clippy::too_many_arguments)] // a stroke is what it is: the dent, where, its colour, how hard, when and how tuned
@@ -112,8 +138,9 @@ impl Coat {
         t: f64,
         tuned: bool,
     ) {
+        self.soak(dent, t);
         let seed = (self.rng.unit() * 1e12) as u64;
-        let size = n.wide * (0.38 + 0.3 * vel);
+        let size = n.wide * (0.28 + 0.22 * vel);
         self.push(Mark {
             at,
             r: size,
@@ -258,18 +285,22 @@ impl Coat {
         });
     }
 
-    /// A dead stroke on the steel between notes: the rubber's dark scuff.
+    /// A dead stroke on the steel between notes: the stick's rubber skids on the bare steel and leaves a short
+    /// grey smear along its skid, which wipes off within a few seconds.
     pub fn scuff(&mut self, at: [f64; 2], t: f64) {
         let s = (self.rng.unit() * 1e12) as u64;
+        let a = self.rng.unit() * TAU;
         self.push(Mark {
             at,
-            r: 0.03,
-            colour: [0.16, 0.15, 0.15],
+            r: 0.014,
+            colour: [0.3, 0.28, 0.27],
             born: t,
-            shape: Shape::Drip,
+            shape: Shape::Smear {
+                dir: [a.cos(), a.sin()],
+            },
             seed: s,
             dent: None,
-            life: 20.0,
+            life: 1.5,
         });
     }
 
@@ -315,13 +346,15 @@ impl Coat {
     ) {
         for m in &self.marks {
             let age = (t - m.born).max(0.0);
-            let fade = (1.0 - (age - m.life) / GOING.min(m.life)).clamp(0.0, 1.0) as f32;
+            let fade = (1.0 - (age - m.life) / GOING.min(m.life).max(2.0)).clamp(0.0, 1.0) as f32;
             if fade <= 0.0 {
                 continue;
             }
             let mut r = Rng(m.seed ^ d.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xABCD);
             r.unit();
-            let c = dried(m.colour, age, 0.94 * fade);
+            // soaking in as it dries: the enamel thins and the steel's grain shows through
+            let soak = 1.0 - 0.45 * (age / DRYING).clamp(0.0, 1.0) as f32;
+            let c = dried(m.colour, age, 0.94 * fade * soak);
             match m.shape {
                 Shape::Dab | Shape::Drip => dab(p, m, &mut r, age, fade, c, px, scale),
                 Shape::Stripe {
@@ -363,6 +396,12 @@ impl Coat {
                     }
                     // the drop at its foot, where the paint gathers
                     p.disc(last, (m.r * scale * 0.62) as f32, 1.2, c);
+                }
+                Shape::Smear { dir } => {
+                    let a = px(m.at);
+                    let l = 0.06 * scale;
+                    let b = [a[0] + (dir[0] * l) as f32, a[1] + (dir[1] * l) as f32];
+                    p.line(a, b, (m.r * scale) as f32, 1.6, c);
                 }
                 Shape::Speck { v } => {
                     // creeping away, slower as it dries

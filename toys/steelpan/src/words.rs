@@ -23,8 +23,9 @@ pub fn demo(toy: &Steelpan) -> Option<Demo> {
 pub fn rules() -> Rules {
     Rules::lines(&[
         "A tenor pan in a Laventille panyard, Port of Spain. Why do its neighbours never clash?",
-        "They go round in fifths, and each dent is tuned to ring its octave and the fifth above that too. The rules are above.",
-        "Tap a note, hold to roll, drag to strum; the band follows you. Tap the iron, the brake drum on the floor, for a Panorama round: strike each note as its paint lands.",
+        "They go round in fifths, and each dent is tuned to ring its octave and the fifth above that too.",
+        "Tap a note, hold to roll, drag to strum; the band follows you. Tap the old car brake drum on the floor below the pan (the band's iron) for a Panorama round: strike each note as its paint drop lands.",
+        "The rules are above.",
     ])
 }
 

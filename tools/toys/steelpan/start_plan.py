@@ -80,7 +80,7 @@ def main() -> None:
     plan = {
         '_': 'The film: left alone the toy plays its calypso (paint already on the whole face, drying); then a player: a random beginner\'s taps, a held roll, a strum across the outer circle, the iron for a Panorama round, its drops struck on time, one let go by (it drips grey) and one struck late (a clank in the groove). Written by tools/toys/steelpan/start_plan.py.',
         'size': [W, H], 'ppp': PPP, 'seconds': seconds, 'fps': 24, 'events': events,
-        'film': {'from': 0.0, 'to': seconds, 'every': 1 / 24, 'fingers': True},
+        'film': {'from': 0.0, 'to': seconds, 'every': 1 / 24, 'fingers': False},
         'shots': [{'t': 3.0, 'name': 'alone'}, {'t': 9.1, 'name': 'beginner'}, {'t': 11.9, 'name': 'roll'}, {'t': 19.5, 'name': 'round'}],
         'audio': True,
     }

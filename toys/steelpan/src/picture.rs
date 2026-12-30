@@ -23,6 +23,7 @@ impl Steelpan {
         // bulb, up and left), a soft bloom of light on the paint, never a ring
         for (i, n) in self.notes.iter().enumerate() {
             let age = t - self.rang[i];
+            let hue = crate::pan::colour(self.pitches[i]);
             if (0.0..0.35).contains(&age) {
                 let k = (1.0 - age / 0.35) as f32;
                 let sway = (age * 40.0).sin() * 0.12;
@@ -34,7 +35,12 @@ impl Steelpan {
                     px(at),
                     (n.wide * pl.r * 0.28) as f32,
                     (n.wide * pl.r * 0.3) as f32,
-                    [1.0, 0.96, 0.86, 0.45 * k],
+                    [
+                        0.55 + 0.45 * hue[0],
+                        0.55 + 0.45 * hue[1],
+                        0.55 + 0.45 * hue[2],
+                        0.35 * k,
+                    ],
                 );
             }
         }
@@ -63,7 +69,6 @@ impl Steelpan {
     /// The round: each note's drop falling onto its dent, and the rim's stripes, one for each note struck.
     fn draw_round(&mut self, px: &dyn Fn([f64; 2]) -> [f32; 2], scale: f64) {
         let t = self.t;
-        let total = self.band.cues.len().max(1) as f64;
         for c in &self.band.cues {
             let Some(d) = self.pitches.iter().position(|&m| m == c.midi) else {
                 continue;
@@ -72,38 +77,61 @@ impl Steelpan {
             let col = pan::colour(c.midi);
             let ahead = c.t - t;
             if !c.hit && !c.missed && (-0.05..1.1).contains(&ahead) {
-                // falling: seen from above, a drop's shadow closing on the dent as it comes down
+                // falling: seen from above, the drop's soft shadow gathering on the dent as it comes down,
+                // the drop itself above it, nearing
                 let u = (ahead / 1.1).clamp(0.0, 1.0);
-                let r = n.wide * (0.35 + 1.5 * u) * scale;
-                let a = (0.25 + 0.7 * (1.0 - u)) as f32;
-                self.painter.ring(
+                let sh = n.wide * (0.2 + 0.5 * u) * scale;
+                let a = (0.15 + 0.35 * (1.0 - u)) as f32;
+                self.painter.disc(
                     px(n.at),
-                    r as f32,
-                    (2.0 + 3.0 * (1.0 - u)) as f32 * (scale / 400.0) as f32 * 2.0,
-                    1.5,
-                    [col[0], col[1], col[2], a],
+                    sh as f32,
+                    (sh * 0.6) as f32,
+                    [0.05, 0.04, 0.03, a],
                 );
-                let drop = n.wide * (0.12 + 0.12 * (1.0 - u)) * scale;
+                let lift = n.wide * 1.4 * u;
+                let at = [n.at[0] + 0.25 * lift, n.at[1] - lift];
+                let drop = n.wide * (0.12 + 0.1 * (1.0 - u)) * scale;
+                let fa = (0.35 + 0.6 * (1.0 - u)) as f32;
                 self.painter
-                    .disc(px(n.at), drop as f32, 2.0, [col[0], col[1], col[2], a]);
+                    .disc(px(at), drop as f32, 1.5, [col[0], col[1], col[2], fa]);
             }
-            if c.hit {
-                // its stripe round the rim
-                let a0 =
-                    -std::f64::consts::FRAC_PI_2 + std::f64::consts::TAU * (c.rim - 0.5 / total);
-                let a1 = a0 + std::f64::consts::TAU / total * 0.92;
-                for k in 0..3 {
-                    let b0 = a0 + (a1 - a0) * k as f64 / 3.0;
-                    let b1 = a0 + (a1 - a0) * (k + 1) as f64 / 3.0;
-                    let p0 = px([1.03 * b0.cos(), 1.03 * b0.sin()]);
-                    let p1 = px([1.03 * b1.cos(), 1.03 * b1.sin()]);
-                    self.painter.line(
-                        p0,
-                        p1,
-                        (0.022 * scale) as f32,
-                        1.2,
-                        [col[0], col[1], col[2], 0.95],
+            // the score, painted on the rim where each drop's place is: a daub of its colour for a note struck,
+            // a grey drip running off the rim for one let go by
+            if c.hit || c.missed {
+                let ang = -std::f64::consts::FRAC_PI_2 + std::f64::consts::TAU * c.rim;
+                let at = [1.03 * ang.cos(), 1.03 * ang.sin()];
+                let mut r = crate::coat::Rng(0x0DAB ^ (c.rim * 1e6) as u64);
+                r.unit();
+                if c.hit {
+                    // one round daub, its edge lobed by hand, a fleck thrown over the rim beside it
+                    let q = px(at);
+                    let size = (0.03 + 0.006 * r.unit()) * scale;
+                    let paint = [col[0], col[1], col[2], 0.95];
+                    let edge = [col[0] * 0.6, col[1] * 0.6, col[2] * 0.6, 0.95];
+                    self.painter.disc(q, (size * 1.08) as f32, 1.2, edge);
+                    self.painter.disc(q, size as f32, 1.3, paint);
+                    for _ in 0..2 {
+                        let b = ang + 0.05 * r.signed();
+                        let rr = 1.03 + 0.02 * r.signed();
+                        let lobe = px([rr * b.cos(), rr * b.sin()]);
+                        self.painter.disc(lobe, (size * 0.55) as f32, 1.3, paint);
+                    }
+                    let out = 1.03 + 0.07 + 0.03 * r.unit();
+                    let b = ang + 0.04 * r.signed();
+                    self.painter.disc(
+                        px([out * b.cos(), out * b.sin()]),
+                        (size * 0.3) as f32,
+                        1.3,
+                        paint,
                     );
+                } else {
+                    let grey = [0.4, 0.4, 0.42, 0.9];
+                    let top = px(at);
+                    let len = (0.07 + 0.03 * r.unit()) * scale;
+                    let foot = [top[0], top[1] + len as f32];
+                    self.painter
+                        .line(top, foot, (0.01 * scale) as f32, 1.2, grey);
+                    self.painter.disc(foot, (0.016 * scale) as f32, 1.2, grey);
                 }
             }
         }
@@ -148,14 +176,21 @@ impl Steelpan {
             1.0,
             [0.85, 0.85, 0.82, 0.8],
         );
-        if since < 0.15 {
-            let k = (1.0 - since / 0.15) as f32;
+        if since < 0.22 {
+            let k = (1.0 - since / 0.22) as f32;
+            // the whole drum's face catches the bulb as it rings, a pulse that keeps the band's time
+            self.painter.disc(
+                f(iron),
+                (0.7 * ir) as f32,
+                (0.3 * ir) as f32,
+                [1.0, 0.86, 0.6, 0.16 * k],
+            );
             let lip = [iron[0] + ir * 0.93 * a.cos(), iron[1] + ir * 0.93 * a.sin()];
             self.painter.disc(
                 f(lip),
-                (0.12 * ir) as f32,
-                (0.12 * ir) as f32,
-                [1.0, 0.88, 0.65, 0.5 * k],
+                (0.18 * ir) as f32,
+                (0.14 * ir) as f32,
+                [1.0, 0.88, 0.65, 0.6 * k],
             );
         }
     }
