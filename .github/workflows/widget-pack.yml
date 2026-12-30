@@ -6,9 +6,18 @@ on:
   push:
     branches: [claude/widget-pack-testflight]
 permissions: { contents: read }
-concurrency: { group: widget-pack, cancel-in-progress: false }
 jobs:
+  identifiers:
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py register
   testflight:
+    needs: identifiers
     runs-on: xcode-27
     timeout-minutes: 30
     env:
@@ -19,11 +28,6 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: brew install --quiet xcodegen && xcodegen generate
-      - name: Identifiers
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet 'pyjwt[crypto]'
-          "$RUNNER_TEMP/venv/bin/python" ci/connect.py register
       - name: Archive
         run: |
           xcodebuild archive -project WidgetPack.xcodeproj -scheme WidgetPack -destination 'generic/platform=iOS' \
@@ -51,6 +55,14 @@ jobs:
       - name: Upload
         if: contains(github.event.head_commit.message, '[upload]')
         run: xcrun altool --upload-app -f build/export/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-      - name: Testers
-        if: contains(github.event.head_commit.message, '[upload]')
-        run: '"$RUNNER_TEMP/venv/bin/python" ci/connect.py testers'
+  testers:
+    needs: testflight
+    if: contains(github.event.head_commit.message, '[upload]')
+    runs-on: ubuntu-latest
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install --quiet 'pyjwt[crypto]' && python3 ci/connect.py testers
