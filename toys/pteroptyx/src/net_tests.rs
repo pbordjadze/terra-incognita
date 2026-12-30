@@ -206,7 +206,7 @@ fn a_keepers_snap_at_the_end_of_time_is_dropped() {
         for (i, d) in pieces.iter().enumerate() {
             let d = std::str::from_utf8(d).unwrap();
             let of = pieces.len();
-            a.line.send(&format!(
+            a.line.send(format!(
                 r#"{{"k":"p","e":{},"id":77,"tk":{tk},"n":0,"i":{i},"of":{of},"d":"{d}"}}"#,
                 a.net.nonce
             ));
