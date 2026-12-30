@@ -596,7 +596,7 @@ impl Synth for Voice {
 const TOP: f32 = 9000.0;
 
 /// The mix's level into the limiter (about -18 LUFS over a game, its filmed true peak about -2.4 dBFS).
-const LEVEL: f32 = 3.0;
+const LEVEL: f32 = 3.5;
 
 /// Straight below 0.42, then bent smoothly toward 0.62 (about 4 dB under full, so a film's encoding,
 /// whose peaks land between the samples, stays under -1.5 dBFS), never past it.
