@@ -82,23 +82,42 @@ def hand(closed: bool, seed: int) -> np.ndarray:
     return c.finish(seed)
 
 
+# the lamp's four spouts, as angles on its sheet (degrees, y down), in the order their wicks are lit: they point
+# out to either side in pairs half a turn apart, so the lamp reads the same from both chairs
+SPOUTS = (-18.0, 162.0, 18.0, 198.0)
+SPOUT_TIP = 118.0
+
+
 def lamp(seed: int) -> np.ndarray:
-    """An oil lamp on its stand: a red foot, a green stem, a bowl with four wicks' spouts along its lip."""
-    c = Canvas(304, 384)
-    c.poly([(70, 372), (234, 372), (206, 330), (98, 330)], dye=RED)
-    for x in range(98, 210, 22):
-        c.circle(x + 6, 352, 5, cut=True)
-    c.poly([(136, 332), (168, 332), (160, 170), (144, 170)], dye=GREEN)
-    for y in range(190, 320, 26):
-        c.circle(152, y, 4.5, cut=True)
-    c.poly([(42, 120), (262, 120), (238, 168), (196, 182), (108, 182), (66, 168)], dye=NATURAL)
-    c.line((48, 124), (256, 124), 3.0, cut=True)
+    """An oil lamp seen from above, as it stands on the table: a lotus dish, its petals red, its body green, the oil
+    in the middle, and four spouts out of its lip, two to each side, for the wicks whose flames are the toy's
+    strength. Round, so it reads either way up; its flames lean out to the sides, never hang."""
+    c = Canvas(304, 304)
+    cx = cy = 152
+    for k in range(4):
+        a = math.radians(SPOUTS[k])
+        ux, uy = math.cos(a), math.sin(a)
+        nx, ny = -uy, ux
+        r0, r1 = 74, SPOUT_TIP
+        c.poly([(cx + ux * r0 + nx * 16, cy + uy * r0 + ny * 16), (cx + ux * r1 + nx * 7, cy + uy * r1 + ny * 7),
+                (cx + ux * r1 - nx * 7, cy + uy * r1 - ny * 7), (cx + ux * r0 - nx * 16, cy + uy * r0 - ny * 16)],
+               dye=RED)
+        c.circle(cx + ux * (r0 + 22), cy + uy * (r0 + 22), 3.4, cut=True)
+    for k in range(10):
+        a = 2 * math.pi * k / 10 + math.pi / 10
+        px, py = cx + 66 * math.cos(a), cy + 66 * math.sin(a)
+        c.circle(px, py, 24, dye=RED)
+        c.circle(cx + 76 * math.cos(a), cy + 76 * math.sin(a), 4.2, cut=True)
+    c.circle(cx, cy, 64, dye=GREEN)
+    for k in range(16):
+        a = 2 * math.pi * k / 16
+        c.circle(cx + 54 * math.cos(a), cy + 54 * math.sin(a), 3.6, cut=True)
+    c.circle(cx, cy, 42, dye=NATURAL)
+    c.ring(cx, cy, 34, 2.6, cut=True)
     for j in range(5):
         b = 2 * math.pi * j / 5
-        c.circle(152 + 10 * math.cos(b), 152 + 10 * math.sin(b), 5.5, cut=True)
-    for k in range(4):
-        x = 66 + k * 57
-        c.poly([(x - 14, 122), (x + 14, 122), (x + 6, 98), (x - 6, 98)], dye=RED)
+        c.circle(cx + 12 * math.cos(b), cy + 12 * math.sin(b), 6, cut=True)
+    c.circle(cx, cy, 4, cut=True)
     return c.finish(seed)
 
 

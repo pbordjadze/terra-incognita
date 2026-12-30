@@ -1,7 +1,8 @@
-"""The board as a scenery piece of carved hide (build.py's): a lattice of strips for its ten ranks and nine files, the
-palaces' diagonals, the marks at the cannons' and soldiers' points, a frame carved with clouds, and the river a
-panel of its own with waves and the words 楚河 漢界 (the Chu river, the Han border) cut through it, the second
-turned to face the other player, as boards in the park have them."""
+"""The board as a scenery piece of carved hide (build.py's): one sheet scraped thin, its palaces dyed a light red and
+its river a light green, the ten ranks and nine files, the palaces' diagonals and the marks at the cannons' and
+soldiers' points cut through it so the lamp draws them in light; a frame carved with a key fret; the words 楚河 漢界
+(the Chu river, the Han border) and waves cut through the river, the second turned to face the other player, as
+boards in the park have them."""
 import math
 from itertools import pairwise
 
@@ -9,38 +10,65 @@ import numpy as np
 from carve import BOARD, GREEN, MARGIN, NATURAL, RED, SS, Canvas, G, bridges, glyph_mask
 from PIL import Image, ImageDraw
 
-STRIP = 9.0
+# the board's hide, scraped thinner than a figure's so the lamp comes through it pale and warm
+THIN = np.array([0.97, 0.84, 0.58])
+# its dyes, translucent: the palaces a light red, the river a light green, the rest the hide's own
+PALACE = np.array([1.0, 0.74, 0.62])
+WATER = np.array([0.74, 0.96, 0.80])
+SLOT = 10.0  # a cut line's width, px
+KNOT = 13.0  # the hide left whole round each point, px
 
 
 def pt(f: float, r: float):
     return (MARGIN + G * f, MARGIN + G * (9 - r))
 
 
-def lattice(c):
-    for r in range(10):
-        c.line(pt(0, r), pt(8, r), STRIP, dye=NATURAL)
-    for f in range(9):
-        if f in (0, 8):
-            c.line(pt(f, 0), pt(f, 9), STRIP, dye=NATURAL)
-        else:
-            c.line(pt(f, 0), pt(f, 4), STRIP, dye=NATURAL)
-            c.line(pt(f, 5), pt(f, 9), STRIP, dye=NATURAL)
+def slot(c, a, b, w=SLOT):
+    """A line cut through the field from point `a` to point `b`, stopping short of both so a knot of hide is left
+    at every point: each field between the lines is tied to its neighbours at the knots, as a carver leaves it."""
+    (ax, ay), (bx, by) = a, b
+    n = math.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / n, (by - ay) / n
+    c.line((ax + ux * KNOT, ay + uy * KNOT), (bx - ux * KNOT, by - uy * KNOT), w, cut=True)
+
+
+def field(c):
+    """The board's sheet: one piece of hide inside the frame, its palaces and river dyed."""
+    w, h = BOARD[2], BOARD[3]
+    e = 86
+    c.poly([(e, e), (w - e, e), (w - e, h - e), (e, h - e)], dye=NATURAL)
     for r0 in (0, 7):
-        c.line(pt(3, r0), pt(5, r0 + 2), STRIP * 0.8, dye=NATURAL)
-        c.line(pt(5, r0), pt(3, r0 + 2), STRIP * 0.8, dye=NATURAL)
+        (xa, ya), (xb, yb) = pt(3, r0 + 2), pt(5, r0)
+        c.poly([(xa, ya), (xb, ya), (xb, yb), (xa, yb)], dye=PALACE)
+    (xa, ya), (xb, yb) = pt(0, 5), pt(8, 4)
+    c.poly([(xa, ya), (xb, ya), (xb, yb), (xa, yb)], dye=WATER)
+
+
+def lattice(c):
+    """The ten ranks and nine files cut through the field (the files broken by the river), the palaces' diagonals,
+    and a pinhole at each point so an empty point glints."""
+    for r in range(10):
+        for f in range(8):
+            slot(c, pt(f, r), pt(f + 1, r))
+    for f in range(9):
+        for r in range(9):
+            if r == 4 and 0 < f < 8:
+                continue
+            slot(c, pt(f, r), pt(f, r + 1))
+    for r0 in (0, 7):
+        for (fa, ra), (fb, rb) in (((3, r0), (4, r0 + 1)), ((4, r0 + 1), (5, r0 + 2)),
+                                   ((5, r0), (4, r0 + 1)), ((4, r0 + 1), (3, r0 + 2))):
+            slot(c, pt(fa, ra), pt(fb, rb), SLOT * 0.8)
     for f in range(9):
         for r in range(10):
-            if r in (4, 5) and 0 < f < 8:
-                continue
             x, y = pt(f, r)
-            c.circle(x, y, 8.5, dye=NATURAL)
-            c.circle(x, y, 2.6, cut=True)
+            c.circle(x, y, 3.2, cut=True)
 
 
 def marks(c):
-    """The little corners carved round the cannons' and soldiers' starting points."""
+    """The little corners cut round the cannons' and soldiers' starting points."""
     points = [(1, 2), (7, 2), (1, 7), (7, 7)] + [(f, r) for f in (0, 2, 4, 6, 8) for r in (3, 6)]
-    off, arm = 0.1 * G, 0.2 * G
+    off, arm = 0.13 * G, 0.2 * G
     for f, r in points:
         x, y = pt(f, r)
         for sx in (-1, 1):
@@ -48,8 +76,8 @@ def marks(c):
                 continue
             for sy in (-1, 1):
                 ox, oy = x + sx * off, y + sy * off
-                c.line((ox, oy), (ox + sx * arm, oy), 6, dye=NATURAL)
-                c.line((ox, oy), (ox, oy + sy * arm), 6, dye=NATURAL)
+                c.line((ox, oy), (ox + sx * arm, oy), 4.4, cut=True)
+                c.line((ox, oy), (ox, oy + sy * arm), 4.4, cut=True)
 
 
 def key_run(c, a, b, v0, v1, horiz: bool, unit: float, w: float):
@@ -98,20 +126,11 @@ def frame(c):
             b = math.pi / 2 + j * 2 * math.pi / 5
             c.circle(cx + 15 * math.cos(b), cy + 15 * math.sin(b), 8, cut=True)
         c.circle(cx, cy, 5, cut=True)
-    # ties from the lattice's ends to the frame
-    for f in range(9):
-        c.line(pt(f, 9), (pt(f, 9)[0], y0 + band - 2), STRIP * 0.8, dye=NATURAL)
-        c.line(pt(f, 0), (pt(f, 0)[0], y1 - band + 2), STRIP * 0.8, dye=NATURAL)
-    for r in range(10):
-        c.line(pt(0, r), (x0 + band - 2, pt(0, r)[1]), STRIP * 0.8, dye=NATURAL)
-        c.line(pt(8, r), (x1 - band + 2, pt(8, r)[1]), STRIP * 0.8, dye=NATURAL)
 
 
 def river(c, font):
     """The river's panel: hide between the fifth ranks, waves cut along it, the words cut through."""
     (xa, ya), (xb, yb) = pt(0, 5), pt(8, 4)
-    pad = 12
-    c.poly([(xa + pad, ya + pad), (xb - pad, ya + pad), (xb - pad, yb - pad), (xa + pad, yb - pad)], dye=NATURAL)
     # waves: three rows of arcs, cut thin, between the words
     for row in range(3):
         y = ya + 34 + row * 41
@@ -134,11 +153,12 @@ def river(c, font):
             br = bridges(gm, field, 3.0 * SS)
             at = (gx - size / SS / 2, cy - size / SS / 2)
             c.paste_mask(gm, at, cut=True)
-            c.paste_mask(br, at, cut=False, dye=NATURAL)
+            c.paste_mask(br, at, cut=False, dye=WATER)
 
 
 def board(font, seed: int) -> np.ndarray:
-    c = Canvas(BOARD[2], BOARD[3])
+    c = Canvas(BOARD[2], BOARD[3], hide=THIN, grain=(0.01, 0.045))
+    field(c)
     frame(c)
     river(c, font)
     lattice(c)

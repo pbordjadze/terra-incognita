@@ -33,6 +33,8 @@ pub enum Cue {
     Check { pan: f32 },
     /// The game won by this side, or drawn.
     Won(Option<Side>),
+    /// The beaten general fallen over onto the cloth.
+    Fall { pan: f32 },
     /// The toy's strength for a side set to this many flames.
     Flame(u8),
     /// A new game set up.
@@ -64,6 +66,9 @@ const SELF_STRENGTH: u8 = 2;
 const SELF_RESET: f64 = 4.5;
 /// Seconds without a touch after which the toy goes back to playing itself.
 const IDLE: f64 = 150.0;
+/// At mate, seconds before the beaten general starts to fall, and how long it falls.
+pub const FALL_FROM: f64 = 0.35;
+pub const FALL_FOR: f64 = 0.8;
 
 pub struct Play {
     pub game: Game,
@@ -81,12 +86,16 @@ pub struct Play {
     pub shown: Option<(usize, f64)>,
     /// where the last disc was slapped down (points)
     pub slap_at: [f64; 2],
+    /// when each side's lamp last had a wick lit by a finger (its new flame leaps)
+    pub lit_at: [f64; 2],
     landed: Vec<usize>,
     finger_at: [f64; 2],
     engine: Engine,
     think_from: f64,
     chosen: Option<Move>,
     ended: Option<f64>,
+    /// the beaten general has landed (its sound made)
+    fell: bool,
     touched: f64,
     t: f64,
     drum_next: f64,
@@ -115,12 +124,14 @@ impl Play {
             lean: 0.0,
             shown: None,
             slap_at: [0.0; 2],
+            lit_at: [-10.0; 2],
             landed: Vec::with_capacity(32),
             finger_at: [0.0; 2],
             engine: Engine::new(),
             think_from: 0.0,
             chosen: None,
             ended: None,
+            fell: false,
             touched: -1e9,
             t: 0.0,
             drum_next: 0.0,
@@ -146,6 +157,7 @@ impl Play {
         self.game = Game::new(self.laws);
         self.discs.reset(&self.game.pos);
         self.ended = None;
+        self.fell = false;
         self.cues.push(Cue::Reset);
     }
 
@@ -193,6 +205,7 @@ impl Play {
         };
         self.lean += (toward - self.lean) * (dt * 2.5).clamp(0.0, 1.0);
         if let Some(e) = self.ended {
+            self.landing(lay, t - e);
             if self.self_play() && t - e > SELF_RESET {
                 self.new_game();
             }
@@ -200,6 +213,31 @@ impl Play {
         if self.cues.len() > 32 {
             self.cues.drain(..self.cues.len() - 32);
         }
+    }
+
+    /// The beaten general lands on the cloth: its sound, once.
+    fn landing(&mut self, lay: &Layout, since: f64) {
+        if self.fell || since < FALL_FROM + FALL_FOR {
+            return;
+        }
+        self.fell = true;
+        let Some(w) = self.game.end.and_then(|e| e.winner()) else {
+            return;
+        };
+        let g = self.game.pos.general(w.other());
+        let pan = Play::pan(lay, lay.point(g));
+        self.cues.push(Cue::Fall { pan });
+    }
+
+    /// How bright the lamp flares at a win (0 to 1): it catches as the mate lands, and dies back slowly.
+    pub fn flare(&self) -> f64 {
+        let (Some(e), Some(_)) = (self.ended, self.game.end.and_then(|e| e.winner())) else {
+            return 0.0;
+        };
+        let s = self.t - e;
+        let rise = ((s - 0.2) / 0.45).clamp(0.0, 1.0);
+        let rise = rise * rise * (3.0 - 2.0 * rise);
+        rise * (-(s - 0.65).max(0.0) / 1.4).exp()
     }
 
     /// The match's clock, a new game when its next round starts, and back to playing itself when left.
@@ -228,6 +266,7 @@ impl Play {
             // (and the winner's is raised at the end)
             let won = self.game.end.and_then(|e| e.winner()).map(|s| s.index()) == Some(k);
             self.hands[k].ready = won || self.toy_to_move().map(|s| s.index()) == Some(k);
+            self.hands[k].won = won;
             self.hands[k].pace = pace;
             if let Some(did) = self.hands[k].run(lay, dt, mine) {
                 self.hand_did(lay, k, did);
@@ -550,6 +589,7 @@ impl Play {
 
     /// The toy's strength for a side, one flame more (back to one after four).
     pub fn brighter(&mut self, side: Side) {
+        self.lit_at[side.index()] = self.t;
         let s = &mut self.strength[side.index()];
         *s = if *s >= Strength::MOST { 1 } else { *s + 1 };
         let n = *s;

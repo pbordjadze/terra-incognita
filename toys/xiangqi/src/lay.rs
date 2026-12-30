@@ -6,8 +6,17 @@ use crate::discs::Home;
 use crate::game::{Kind, Side};
 use crate::hands::Hand;
 use crate::layout::Layout;
-use crate::play::{Play, Who};
+use crate::play::{Play, Who, FALL_FOR, FALL_FROM};
 use crate::screen::{Laid, MOST};
+
+/// The lamp's spouts as angles on its sheet (degrees, y down), in the order they are lit, and how far out their
+/// tips are (sheet px from its middle): tools/toys/xiangqi/puppet.py's SPOUTS and SPOUT_TIP.
+const SPOUTS: [f64; 4] = [-18.0, 162.0, 18.0, 198.0];
+const SPOUT_TIP: f64 = 118.0;
+/// Seconds between the ember's catching and throwing a spark.
+const EMBER_EVERY: f64 = 2.2;
+/// A flame's length at its tallest, in board spacings.
+const FLAME: f64 = 1.1;
 
 /// The pieces' rectangles on the hide sheet (px), read from hide.json.
 #[derive(Clone, Debug)]
@@ -190,71 +199,67 @@ impl Lay<'_> {
             let size = if taken { 0.58 } else { 0.92 } * g * 256.0 / 224.0;
             if kind == Kind::General && !taken {
                 if let Some(k) = self.fallen(play, side, t) {
-                    // the beaten one falls back toward its own player's edge
-                    let up = self.lay.seats.seat(side.index()).edge.up();
-                    let drop = 0.3 * g * k.max(0.0);
-                    let at = [d.pos[0] - up[0] * drop, d.pos[1] - up[1] * drop];
-                    self.ending(self.sheet.discs[slot], at, angle, size, [k, t]);
+                    self.ending(self.sheet.discs[slot], d.pos, angle, size, side, [k, t]);
                     continue;
                 }
-            }
-            // the beaten side's figures go slack: their shadows soften and pale as they fall away
-            let slack = if taken {
-                0.0
-            } else {
-                self.fallen(play, side, t).unwrap_or(0.0).max(0.0)
-            };
-            if slack > 0.0 {
-                let rect = self.sheet.discs[slot];
-                let s = size / rect[2];
-                self.put(Put {
-                    rect,
-                    anchor: [rect[2] * 0.5, rect[3] * 0.5],
-                    at: d.pos,
-                    dir: dir_of(angle + 0.25 * slack),
-                    scale: [s * (1.0 - 0.12 * slack), s],
-                    lod: 0.9 * slack,
-                    fade: 1.0 - 0.4 * slack,
-                });
-                continue;
             }
             self.centred(self.sheet.discs[slot], d.pos, angle, size, d.lift);
         }
     }
 
-    /// At the end, how far a side's general has gone: below 0 it is the winner's, held up to the lamp; above 0
-    /// the loser's, falling (0 to 1). None while the game is on, or for a draw.
+    /// At the end, how far a side's general has gone: below 0 it is the winner's, held up to the lamp (-1 to 0,
+    /// eased); above 0 the loser's, the seconds since it began to fall. None while the game is on, or for a
+    /// draw.
     fn fallen(&self, play: &Play, side: Side, t: f64) -> Option<f64> {
         let e = play.ended_at()?;
         let w = play.game.end?.winner()?;
-        let k = ((t - e - 0.35) / 0.9).clamp(0.0, 1.0);
-        let k = k * k * (3.0 - 2.0 * k);
-        Some(if side == w { -k } else { k })
+        let s = t - e - FALL_FROM;
+        if side == w {
+            let k = (s / 0.9).clamp(0.0, 1.0);
+            Some(-(k * k * (3.0 - 2.0 * k)))
+        } else {
+            Some(s.max(0.0))
+        }
     }
 
-    /// A general at the end of the game: the loser's turns edge-on to the cloth and falls over (narrower,
-    /// tipped, its shadow softening); the winner's is raised a little toward the lamp, and bobs.
-    fn ending(&mut self, rect: [f64; 4], at: [f64; 2], angle: f64, size: f64, kt: [f64; 2]) {
+    /// A general at the end of the game. The loser's tips over as a figure struck down does: it turns edge-on to
+    /// the cloth as it goes (narrow, soft, off the screen), falls back toward its own player's edge with its
+    /// character turned on its side, knocks down, rocks, and lies flat and sharp. The winner's is raised a little
+    /// toward the lamp, and bobs.
+    fn ending(
+        &mut self,
+        rect: [f64; 4],
+        at: [f64; 2],
+        angle: f64,
+        size: f64,
+        side: Side,
+        kt: [f64; 2],
+    ) {
         let [k, t] = kt;
         let s = size / rect[2];
-        let (sx, sy, turn, lod, fade) = if k >= 0.0 {
+        let g = self.lay.g;
+        let (at, sx, sy, turn, lod, fade) = if k >= 0.0 {
+            // falling as a weight does: slow off the balance, quick at the end
+            let u = (k / FALL_FOR).clamp(0.0, 1.0);
+            let fall = u * u;
+            let land = (k - FALL_FOR).max(0.0);
+            let rock = 0.16 * (-land * 6.0).exp() * (land * 19.0).sin();
+            let edge = (std::f64::consts::PI * u).sin();
+            let up = self.lay.seats.seat(side.index()).edge.up();
+            let drop = 0.42 * g * fall;
             (
-                s * (1.0 - 0.55 * k),
-                s,
-                angle + 1.1 * k,
-                0.8 * k,
-                1.0 - 0.2 * k,
+                [at[0] - up[0] * drop, at[1] - up[1] * drop],
+                s * (1.0 - 0.8 * edge),
+                s * (1.0 + 0.1 * edge),
+                angle + std::f64::consts::FRAC_PI_2 * fall + rock,
+                1.6 * edge,
+                1.0 - 0.3 * edge,
             )
         } else {
             let up = -k;
             let bob = 1.0 + 0.04 * up * (t * 3.1).sin();
-            (
-                s * (1.0 + 0.3 * up) * bob,
-                s * (1.0 + 0.3 * up) * bob,
-                angle,
-                0.0,
-                1.0,
-            )
+            let grow = (1.0 + 0.3 * up) * bob;
+            (at, s * grow, s * grow, angle, 0.0, 1.0)
         };
         self.put(Put {
             rect,
@@ -295,7 +300,13 @@ impl Lay<'_> {
         let g = self.lay.g;
         let anchor = h.anchor(self.lay);
         let dir = unit([h.pos[0] - anchor[0], h.pos[1] - anchor[1]]);
-        let s = 1.3 * g / 280.0;
+        // a winner's hand is lifted off the cloth toward the lamp (bigger, softer) and waves
+        let wave = h.cheer * 0.24 * (t * 4.6).sin();
+        let dir = [
+            dir[0] * wave.cos() - dir[1] * wave.sin(),
+            dir[0] * wave.sin() + dir[1] * wave.cos(),
+        ];
+        let s = 1.3 * g / 280.0 * (1.0 + 0.32 * h.cheer);
         // a thinking hand's fingers drum: it closes a little and lifts, again and again
         let drum = if h.drum > 0.0 {
             (h.drum * 4.3 * std::f64::consts::TAU).sin().max(0.0)
@@ -305,7 +316,7 @@ impl Lay<'_> {
         let closed = h.closed > 0.5 || drum > 0.6;
         let rect = if closed { sh.hand_closed } else { sh.hand_open };
         let gripping = h.closed > 0.5;
-        let off = if gripping { 0.1 } else { 0.35 + 0.15 * drum };
+        let off = if gripping { 0.1 } else { 0.35 + 0.15 * drum } + 0.55 * h.cheer;
         let (lod, fade) = (1.4 * off, 1.0 - 0.3 * off);
         let grip = [165.0, 152.0];
         let wrist_in = [24.0, 152.0];
@@ -313,7 +324,6 @@ impl Lay<'_> {
             h.pos[0] - dir[0] * (grip[0] - wrist_in[0]) * s,
             h.pos[1] - dir[1] * (grip[0] - wrist_in[0]) * s,
         ];
-        let _ = t;
         self.put(Put {
             rect,
             anchor: grip,
@@ -344,9 +354,20 @@ impl Lay<'_> {
         });
     }
 
-    /// The toy's lamp for a side: as many flames as its strength, burning tall on its turn and banked low on
-    /// the other's; the next spout holds a spark that breathes, a flame waiting for a finger to light it.
-    pub fn lamp(&mut self, side: Side, strength: u8, lit: bool, t: f64) {
+    /// The toy's lamp for a side, seen from above on the table: as many flames as its strength, burning tall on
+    /// its turn and banked low on the other's, leaping at a win (`flare`) and as a finger lights one (`new_flame`
+    /// seconds ago); the next spout holds an ember that
+    /// catches now and then and throws a spark, a wick waiting for a finger to light it. Its spouts point out to
+    /// either side, so its flames lean out and never hang, from either chair.
+    pub fn lamp(
+        &mut self,
+        side: Side,
+        strength: u8,
+        lit: bool,
+        flare: f64,
+        t: f64,
+        new_flame: f64,
+    ) {
         let sh = self.sheet;
         let at = self.lamp_at(side);
         let angle = self.lay.angle(side);
@@ -363,46 +384,76 @@ impl Lay<'_> {
             fade: 1.0,
         });
         let lit_n = strength.min(4) as usize;
-        for k in 0..4usize {
+        for (k, &deg) in SPOUTS.iter().enumerate().take(lit_n + 1) {
             let spark = k == lit_n;
-            if k > lit_n {
-                break;
-            }
-            // each spout's tip, on the lamp's own sheet
+            let a = deg.to_radians();
+            // the spout's way out, on the screen, and its tip
+            let o = [
+                d[0] * a.cos() + e[0] * a.sin(),
+                d[1] * a.cos() + e[1] * a.sin(),
+            ];
+            // (the flame's root sits just inside the spout's mouth)
             let tip = [
-                66.0 + 57.0 * k as f64 - sh.lamp[2] * 0.5,
-                98.0 - sh.lamp[3] * 0.5,
+                at[0] + o[0] * (SPOUT_TIP - 10.0) * s,
+                at[1] + o[1] * (SPOUT_TIP - 10.0) * s,
             ];
-            let p = [
-                at[0] + (d[0] * tip[0] + e[0] * tip[1]) * s,
-                at[1] + (d[1] * tip[0] + e[1] * tip[1]) * s,
-            ];
+            // the flame's sheet runs up its -y: turned so that runs out along the spout
+            let fd = [-o[1], o[0]];
             let flick =
                 1.0 + 0.08 * (t * 11.0 + k as f64 * 1.7).sin() + 0.05 * (t * 23.0 + k as f64).sin();
+            let phase = (t / EMBER_EVERY).rem_euclid(1.0);
+            let catch = (-((phase - 0.12) / 0.07).powi(2)).exp();
             let tall = if spark {
-                0.16 + 0.07 * (t * 2.2).sin()
+                0.13 + 0.04 * (t * 2.2).sin() + 0.24 * catch
             } else if lit {
-                0.62
+                0.8 + 0.4 * flare
             } else {
-                0.3
+                0.45
             };
-            let fs = tall * self.lamp_tall() / 1.75 / sh.flame[3] * flick;
+            // the wick a finger has just lit catches with a leap
+            let leap = if k + 1 == lit_n {
+                0.55 * (1.0 - new_flame / 0.8).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let tall = tall + leap;
+            let fs = tall * FLAME * self.lay.g / sh.flame[3] * flick;
             self.put(Put {
                 rect: sh.flame,
                 anchor: [64.0, 114.0],
-                at: p,
-                dir: d,
+                at: tip,
+                dir: fd,
                 scale: [fs, fs],
                 lod: if lit && !spark { 0.3 } else { 1.0 },
-                fade: if spark { 0.6 } else { 1.0 },
+                fade: if spark { 0.55 + 0.35 * catch } else { 1.0 },
             });
+            if spark && (0.12..0.62).contains(&phase) {
+                // the spark it throws, flying out and going out
+                let q = (phase - 0.12) / 0.5;
+                let g = self.lay.g;
+                let fly = g * (0.15 + 0.75 * q);
+                let p = [
+                    tip[0] + o[0] * fly - e[0] * 0.2 * g * q * q,
+                    tip[1] + o[1] * fly - e[1] * 0.2 * g * q * q,
+                ];
+                let ss = 0.09 * FLAME * self.lay.g / sh.flame[3];
+                self.put(Put {
+                    rect: sh.flame,
+                    anchor: [64.0, 64.0],
+                    at: p,
+                    dir: fd,
+                    scale: [ss, ss],
+                    lod: 0.5,
+                    fade: 0.8 * (1.0 - q),
+                });
+            }
         }
     }
 
-    /// How tall the lamp stands (points): a board's spacing and three quarters, less where the strip is shallow
-    /// (an iPad's), so it stays on the screen.
+    /// How wide the lamp's dish and spouts are (points): a board's spacing and a third, less where the strip is
+    /// shallow (an iPad's), so it stays on the screen.
     fn lamp_tall(&self) -> f64 {
-        (1.75 * self.lay.g).min(0.62 * self.lay.strip_depth().max(0.0))
+        (1.3 * self.lay.g).min(0.55 * self.lay.strip_depth().max(0.0))
     }
 
     pub fn lamp_at(&self, side: Side) -> [f64; 2] {
@@ -440,8 +491,11 @@ impl Lay<'_> {
         for side in [Side::Red, Side::Black] {
             if play.who[side.index()] == Who::Toy {
                 self.hand(&play.hands[side.index()], t);
-                let lit = play.to_move() == Some(side);
-                self.lamp(side, play.strength[side.index()], lit, t);
+                let won = play.game.end.and_then(|e| e.winner()) == Some(side);
+                let lit = won || play.to_move() == Some(side);
+                let flare = if won { play.flare() } else { 0.0 };
+                let since = t - play.lit_at[side.index()];
+                self.lamp(side, play.strength[side.index()], lit, flare, t, since);
             }
         }
     }

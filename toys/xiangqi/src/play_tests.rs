@@ -142,3 +142,35 @@ fn a_touch_after_the_end_plays_again() {
     );
     assert_eq!(p.who, [Who::Person, Who::Person], "the same seats");
 }
+
+#[test]
+fn a_mate_has_its_beat_the_general_falls_once_the_lamp_flares_the_winners_hand_lifts() {
+    let (lay, mut p) = table();
+    p.who = [Who::Toy, Who::Person];
+    run(&mut p, &lay, 0.0, 0.2);
+    p.game.end = Some(End::Mate { winner: Side::Red });
+    p.finished(End::Mate { winner: Side::Red });
+    p.cues.clear();
+    let e = p.ended_at().expect("ended");
+    run(&mut p, &lay, e, e + 0.6);
+    assert!(p.flare() > 0.5, "the lamp flares: {}", p.flare());
+    assert!(
+        !p.cues.iter().any(|c| matches!(c, Cue::Fall { .. })),
+        "not down yet"
+    );
+    run(&mut p, &lay, e + 0.6, e + 2.0);
+    let falls = p
+        .cues
+        .iter()
+        .filter(|c| matches!(c, Cue::Fall { .. }))
+        .count();
+    assert_eq!(falls, 1, "the beaten general lands once, with a sound");
+    assert!(
+        p.hands[0].cheer > 0.9,
+        "Red's hand lifted: {}",
+        p.hands[0].cheer
+    );
+    assert!(p.hands[1].cheer < 1e-3, "Black's not");
+    run(&mut p, &lay, e + 2.0, e + 4.0);
+    assert!(p.flare() < 0.3, "and the flare dies back: {}", p.flare());
+}

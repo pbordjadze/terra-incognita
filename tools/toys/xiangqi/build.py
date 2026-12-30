@@ -164,13 +164,23 @@ def medallion(won: bool, seed: int) -> np.ndarray:
 
 
 def flame(seed: int) -> np.ndarray:
-    """A lamp's flame: thin hide dyed yellow and red, its heart cut so the light burns through."""
+    """A lamp's flame: thin hide dyed yellow and orange, round at its root and drawn up to a point that leans, its
+    heart cut so the light burns through: base at (64, 114), tip toward the top."""
     c = Canvas(128, 128)
-    pts = [(64 + 24 * math.sin(t) * (1 - t / math.pi) ** 0.5 * math.sin(t / 2), 112 - 96 * t / math.pi)
-           for t in np.linspace(0, math.pi, 40)]
-    pts = [(64 - (x - 64), y) for x, y in pts[::-1]] + pts
-    c.poly(pts, dye=np.array([1.0, 0.62, 0.28]))
-    c.circle(64, 84, 9, cut=True)
+    side = []
+    for u in np.linspace(0, 1, 48):
+        bulb = math.sin(0.5 * math.pi * min(u / 0.32, 1.0)) ** 0.55
+        taper = (1 - max(0.0, (u - 0.32) / 0.68)) ** 1.25
+        lean = 9 * u ** 2
+        side.append((28 * bulb * taper, 114 - 100 * u, lean))
+    right = [(64 + lean + w, y) for w, y, lean in side]
+    left = [(64 + lean - w, y) for w, y, lean in side[::-1]]
+    c.poly(right + left, dye=np.array([1.0, 0.72, 0.30]))
+    # an inner tongue dyed deeper, and the heart cut
+    inner = [(64 + 0.6 * lean + 0.5 * w, y) for w, y, lean in side[:34]]
+    inner += [(64 + 0.6 * lean - 0.5 * w, y) for w, y, lean in side[:34][::-1]]
+    c.poly(inner, dye=np.array([1.0, 0.45, 0.18]))
+    c.circle(64, 96, 8, cut=True)
     return c.finish(seed)
 
 
@@ -207,7 +217,7 @@ def main():
     for name, piece, rect in [('sleeve', sleeve(60), (1440, 512, 608, 224)),
                               ('hand-open', hand(False, 61), (1440, 736, 304, 304)),
                               ('hand-closed', hand(True, 62), (1744, 736, 304, 304)),
-                              ('lamp', lamp(63), (1440, 1040, 304, 384)),
+                              ('lamp', lamp(63), (1440, 1040, 304, 304)),
                               ('rod', rod(64), (1744, 1040, 304, 32)),
                               ('corridor', corridor(65), (0, 2112, 2048, 352))]:
         compose(atlas, piece, rect[0], rect[1])

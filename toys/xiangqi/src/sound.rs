@@ -17,7 +17,7 @@ use toy_kit::Synth;
 
 const MAX_CUES: usize = 48;
 const MAX_NOTES: usize = 40;
-const MAX_LATER: usize = 24;
+const MAX_LATER: usize = 32;
 const PARTS: usize = 12;
 /// The sum's gain before its soft limit, for about -16 LUFS through a game.
 const GAIN: f32 = 3.3;
@@ -95,6 +95,7 @@ enum Later {
     Pluck { hz: f32, vel: f32, pan: f32 },
     Clap { vel: f32, pan: f32 },
     Bowl { vel: f32 },
+    Slap { loud: f32, pan: f32 },
 }
 
 pub struct Voice {
@@ -266,6 +267,7 @@ impl Voice {
                 self.later(0.32, Later::Clap { vel: 0.5, pan });
             }
             Cue::Won(w) => self.cadence(w.is_some()),
+            Cue::Fall { pan } => self.fall(pan),
             Cue::Flame(n) => {
                 let hz = SOL * 2f32.powf(KUYIN[(n as usize * 2).min(8)] / 12.0);
                 self.pluck(hz, 0.8, 0.6);
@@ -289,16 +291,46 @@ impl Voice {
         }
     }
 
-    /// A game's end: the yueqin's falling phrase home to sol, the bowl under its last note; drawn, the bowl
-    /// twice and no phrase.
+    /// The beaten general falls over: the disc's edge knocks the cloth, it rocks and lies flat, a heavier wood
+    /// on the board than a move's slap; the band strikes the bowl with it, and the clappers hurry after.
+    fn fall(&mut self, pan: f32) {
+        let modes = [
+            (86.0, 0.42, 0.09),
+            (197.0, 0.34, 0.08),
+            (431.0, 0.2, 0.05),
+            (902.0, 0.1, 0.03),
+            (1870.0, 0.05, 0.015),
+        ];
+        self.note(&modes, (0.7, 0.006, 900.0, 0.8), pan);
+        // it rocks on its rim twice before it lies still
+        for &(dt, v) in &[(0.11, 0.5), (0.19, 0.3), (0.24, 0.18)] {
+            self.later(dt, Later::Slap { loud: v, pan });
+        }
+        self.bowl(1.0);
+        for k in 0..6 {
+            let t = 0.35 + 0.42 * (1.0 - 0.75f32.powi(k));
+            self.later(
+                t,
+                Later::Clap {
+                    vel: 0.55 - 0.05 * k as f32,
+                    pan: 0.1,
+                },
+            );
+        }
+    }
+
+    /// A game's end: after the beaten general has fallen (`fall`), the yueqin's falling phrase home to sol, the
+    /// bowl under its last note; drawn, the bowl twice and no phrase.
     fn cadence(&mut self, won: bool) {
         if won {
+            // the phrase starts once the general is down (play.rs: FALL_FROM + FALL_FOR) and the clappers done
+            let start = 1.95;
             for (k, &deg) in [7usize, 6, 4, 5, 3, 1, 0].iter().enumerate() {
                 let hz = SOL * 2f32.powf(KUYIN[deg] / 12.0);
                 let pan = -0.3 + 0.1 * k as f32;
-                self.later(0.2 + 0.19 * k as f32, Later::Pluck { hz, vel: 0.85, pan });
+                self.later(start + 0.19 * k as f32, Later::Pluck { hz, vel: 0.85, pan });
             }
-            self.later(0.2 + 0.19 * 6.0, Later::Bowl { vel: 0.8 });
+            self.later(start + 0.19 * 6.0, Later::Bowl { vel: 0.8 });
         } else {
             self.later(0.1, Later::Bowl { vel: 0.6 });
             self.later(0.9, Later::Bowl { vel: 0.45 });
@@ -314,6 +346,7 @@ impl Voice {
                     Later::Pluck { hz, vel, pan } => self.pluck(hz, vel, pan),
                     Later::Clap { vel, pan } => self.clap(vel, pan),
                     Later::Bowl { vel } => self.bowl(vel),
+                    Later::Slap { loud, pan } => self.slap(loud, pan),
                 }
             } else {
                 i += 1;

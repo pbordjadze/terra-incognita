@@ -57,6 +57,10 @@ pub struct Hand {
     pub ready: bool,
     /// how quickly it moves (1 as a person would watch it; less is quicker)
     pub pace: f64,
+    /// its side has won: it is lifted off the cloth toward the lamp, open, over the board (0 to 1, eased)
+    pub cheer: f64,
+    /// whether it should be (set by the table each frame)
+    pub won: bool,
 }
 
 fn ease(u: f64) -> f64 {
@@ -78,6 +82,8 @@ impl Hand {
             drum: 0.0,
             ready: false,
             pace: 1.0,
+            cheer: 0.0,
+            won: false,
         }
     }
 
@@ -94,7 +100,9 @@ impl Hand {
         } else {
             depth * 0.04
         };
-        lay.strip(self.side, 0.27, y)
+        // a winner's hand rises over its own end of the board, held up to the light
+        let up = self.cheer * (depth * 0.32 + 1.6 * lay.g);
+        lay.strip(self.side, 0.27 + 0.1 * self.cheer, y + up)
     }
 
     /// Where its rod goes off the screen: beyond its player's edge, about under the hand.
@@ -124,6 +132,11 @@ impl Hand {
     /// The hand moves on by `dt` (a thinking toy's hand drums). What it did.
     pub fn run(&mut self, lay: &Layout, dt: f64, thinking: bool) -> Option<Did> {
         let dt = dt.clamp(0.0, 0.1);
+        let goal = if self.won { 1.0 } else { 0.0 };
+        self.cheer += (goal - self.cheer) * (dt * 3.2).min(1.0);
+        if self.cheer < 1e-4 {
+            self.cheer = 0.0;
+        }
         self.drum = if thinking {
             (self.drum + dt).rem_euclid(1000.0)
         } else {
@@ -131,7 +144,8 @@ impl Hand {
         };
         let Some(mut j) = self.job else {
             let rest = self.waiting(lay);
-            self.pos = lerp(self.pos, rest, (dt * 5.0).min(1.0));
+            let k = if self.won { 2.6 } else { 5.0 };
+            self.pos = lerp(self.pos, rest, (dt * k).min(1.0));
             self.closed = (self.closed - dt * 4.0).max(0.0);
             return None;
         };

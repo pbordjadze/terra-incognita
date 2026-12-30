@@ -43,21 +43,25 @@ def blur(a: np.ndarray, rx: int, ry: int) -> np.ndarray:
     return out
 
 
-def scraped(h: int, w: int, seed: int) -> np.ndarray:
+def scraped(h: int, w: int, seed: int, fibre_k: float = 0.035, blotch_k: float = 0.06) -> np.ndarray:
     """The hide's thickness after scraping: long fibres one way, blotches where the knife took less."""
     rng = np.random.default_rng(seed)
     fibre = blur(rng.standard_normal((h, w)), 18, 1)
     fibre /= fibre.std() + 1e-9
     blotch = blur(blur(rng.standard_normal((h, w)), 40, 40), 30, 30)
     blotch /= blotch.std() + 1e-9
-    return 1.0 + 0.035 * fibre + 0.06 * blotch
+    return 1.0 + fibre_k * fibre + blotch_k * blotch
 
 
 class Canvas:
     """One piece being carved at SS times the sheet's resolution: where there is hide, and its dye."""
 
-    def __init__(self, w: int, h: int):
+    def __init__(self, w: int, h: int, hide: np.ndarray | None = None, grain: tuple[float, float] = (0.035, 0.06)):
         self.w, self.h = w, h
+        # how unevenly it was scraped: its fibres, its blotches
+        self.grain = grain
+        # the light through the bare hide: scraped thinner for a large piece (the board), it lets more through
+        self.light = HIDE if hide is None else hide
         self.hide = Image.new('L', (w * SS, h * SS), 0)
         self.dye = Image.new('RGB', (w * SS, h * SS), (255, 255, 255))
         self.d_hide = ImageDraw.Draw(self.hide)
@@ -106,9 +110,9 @@ class Canvas:
         dye = self.dye.resize((self.w, self.h), Image.Resampling.BOX)
         a = np.asarray(hide, dtype=np.float64) / 255.0
         d = np.asarray(dye, dtype=np.float64) / 255.0
-        thick = scraped(self.h, self.w, seed)
+        thick = scraped(self.h, self.w, seed, *self.grain)
         edge = np.clip(1.0 - blur(a, 2, 2), 0, 1) * (a > 0.02)
-        light = HIDE[None, None, :] * d / np.clip(thick[..., None], 0.7, 1.4) ** 2
+        light = self.light[None, None, :] * d / np.clip(thick[..., None], 0.7, 1.4) ** 2
         light *= (1.0 - 0.55 * np.clip(edge * 2.2, 0, 1))[..., None]
         # stored as the light let through where the texel is: the hide's where it covers, all where it is cut,
         # so the toy's mips average exactly what a softer shadow lets through

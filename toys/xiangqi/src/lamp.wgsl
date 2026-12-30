@@ -7,6 +7,7 @@
 // p1: the last slap's place (px), seconds since it, pixels a point
 // center: toward the side to move from the screen's middle (a unit vector) times how much it is theirs (0 even)
 // scale: half the board's depth (px)
+// time: the flare at a win (0 to 1)
 // (SRGB, prepended: 1.0 when the target encodes for the display itself)
 
 fn sq(x: f32) -> f32 { return x * x; }
@@ -27,7 +28,10 @@ fn backdrop(px: vec2<f32>, world: vec2<f32>) -> vec4<f32> {
   let far = length(px - u.p0.xy) / max(size.x, size.y);
   let flick = 1.0 + 0.028 * u.p0.z * (1.0 - still);
   let pool = 0.62 + 0.5 * exp(-sq(far / 0.62));
-  let lamp = vec3<f32>(1.0, 0.80, 0.53) * pool * flick;
+  // at a win the lamp's flame leaps (u.time carries how much, 0 to 1): a warmer, brighter pool round it, not
+  // the whole screen, and slowly back
+  let flare = u.time * exp(-sq(far / 0.42));
+  let lamp = vec3<f32>(1.0, 0.80 + 0.04 * flare, 0.53) * (pool + 0.3 * flare) * flick;
   // a plain weave: warp and weft, a few threads a point
   let w = px / ppp * 1.7;
   let weave = 1.0 - 0.045 * (0.5 + 0.5 * sin(w.x)) * (0.5 + 0.5 * sin(w.y))

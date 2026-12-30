@@ -242,7 +242,8 @@ impl Toy for Xiangqi {
         // and its light falls on the mover's side of the table, the other side in the dusk: -1 Red's, 1 Black's
         let tilt = self.play.lean * 2.0 - 1.0;
         let params = BackdropParams {
-            time: self.t as f32,
+            // (the lamp has no use for the clock here: `time` carries its flare at a win, lamp.wgsl)
+            time: self.play.flare() as f32,
             scale: (5.2 * self.lay.g * self.ppp) as f32,
             center: [
                 (self.lay.up[0] * tilt) as f32,
@@ -358,8 +359,8 @@ impl Toy for Xiangqi {
         Some(info::Rules::lines(&[
             "Xiangqi as it is played in the Long Corridor of Beijing's Temple of Heaven. Red moves first. Mate or stalemate the other general.",
             "Generals and advisors keep to the palace, elephants to their side of the river. A cannon takes only by jumping one disc.",
-            "The rules are above.",
-            "The light falls on the side to move. Touch your side to play the puppet's hand; a friend takes the other by moving its disc. Tap its lamp to light a flame: each makes it stronger.",
+            "Switch a law off and the game goes on without it. The rules are above.",
+            "The light falls on the side to move. Touch your half to play against the puppet's hand; a friend takes the other side by moving its disc. Tap the hand's lamp to light another wick: each flame makes the toy a stronger player.",
         ]))
     }
 
