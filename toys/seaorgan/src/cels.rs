@@ -89,12 +89,13 @@ impl Drawing {
                 1.0
             };
             c[w + i] = [
-                s.d(s.xc, t) as f32,
+                // (its straight line's distance at its middle: the scene adds the bow and bend)
+                (s.d0 - s.v * (t - s.born)) as f32,
                 s.slope as f32,
                 (s.amp * spread) as f32,
                 s.bow(t) as f32,
             ];
-            c[2 * w + i] = [s.xc as f32, half as f32, f32::from(s.kind), 0.0];
+            c[2 * w + i] = [s.xc as f32, half as f32, f32::from(s.kind), s.bend() as f32];
         }
         for (i, p) in sea.pushes.iter().take(10).enumerate() {
             c[3 * w + i] = [

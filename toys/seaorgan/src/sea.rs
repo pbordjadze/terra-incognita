@@ -47,11 +47,21 @@ impl Swell {
             _ => 0.03,
         }
     }
+    /// How much the far parts of its crest lag behind the near (`d += bend · d²` out there): a long crest
+    /// swinging round to meet the steps, steep out at sea and nearly along the shore as it arrives, not a
+    /// straight ribbon across the water. Where it reaches the steps is unchanged.
+    pub fn bend(&self) -> f64 {
+        match self.kind {
+            0 => 0.5,
+            1 => 0.9,
+            _ => 0.0,
+        }
+    }
     /// How far out its crest is at `x` (negative once it has reached the steps there).
     pub fn d(&self, x: f64, t: f64) -> f64 {
         let along = ((x - self.xc) / self.half(t).max(0.1)).min(1.5);
-        self.d0 + self.slope * (x - self.xc) + self.bow(t) * along * along
-            - self.v * (t - self.born)
+        let line = self.d0 + self.slope * (x - self.xc) - self.v * (t - self.born);
+        line + self.bend() * line.max(0.0).powi(2) + self.bow(t) * along * along
     }
     /// How much it lifts the water at the steps at `x`, now.
     fn lift(&self, x: f64, t: f64) -> f64 {

@@ -2,7 +2,7 @@
 // the marble steps) and over it the cels, flat opaque colour with no outline (the water and its swells, the
 // foam, the ferry), each changed only when the animator made a new drawing. The field holds the drawing:
 // row 0 the seven sections (level, foam, how much they sound, chord), row 1 the swells (crest at the
-// middle, slope, height, bow) and row 2 (middle, half length, kind), row 3 the
+// middle, slope, height, bow) and row 2 (middle, half length, kind, bend), row 3 the
 // fingers' swells and the ferry. p0 = (drawing, still, untuned, aspect).
 
 const Y_TOWN: f32 = 0.30;
@@ -152,7 +152,9 @@ fn swells(q: vec2<f32>, c0: vec3<f32>, d: f32) -> vec3<f32> {
     let mine = b.z > 1.5;
     let along = abs(xs - b.x) / max(b.y, 0.1);
     // its crest: a line across the sea, bowed, its middle ahead (sea.rs `Swell::d`)
-    let dc = a.x + a.y * (xs - b.x) + a.w * sq(min(along, 1.5));
+    // (its far parts lagging, swinging round to meet the steps: `Swell::bend`)
+    let line = a.x + a.y * (xs - b.x);
+    let dc = line + b.w * sq(max(line, 0.0)) + a.w * sq(min(along, 1.5));
     // the wave's length: full along its middle, tapering to its ends (a finger's: a round hump)
     var taper = select(exp(-(along - 1.0) * 4.0), 1.0, along <= 1.0);
     if (mine) {
