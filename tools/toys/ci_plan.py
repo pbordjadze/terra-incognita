@@ -268,9 +268,12 @@ if event == 'workflow_dispatch':
     kit = True
 else:
     try:
-        if set(before) == {'0'}:
-            # a new branch: everything it changed since it left main (its head commit alone may be a
-            # docs line, and a kit change earlier on the branch would go unchecked)
+        if set(before) == {'0'} or ref != 'main':
+            # a branch: everything it changed since it left main, judged from where it meets main now (a new
+            # branch's head commit alone may be a docs line, and a kit change earlier on the branch would go
+            # unchecked; and a push that merges main in brings main's own changes, already checked there, which
+            # judged from the last push made every toy's check run again, Dec 30 2026). A toy the branch touches
+            # is still checked, against the kit as merged; a branch that changes the kit still checks every toy.
             before = subprocess.run(['git', 'merge-base', 'origin/main', sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.strip()
         files = subprocess.run(['git', 'diff', '--name-only', before, sha], check=True, capture_output=True, text=True, cwd=ROOT).stdout.split()
     except (subprocess.CalledProcessError, OSError):
