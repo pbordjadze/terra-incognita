@@ -44,6 +44,7 @@ impl crate::Terra {
                 // the toy it left to close)
                 let gift = self.gift_for(i);
                 if atlas && (self.card.is_none() || gift) {
+                    self.tally.notes.found = toy_kit::play::Found::Link;
                     self.raise_card(ctx, i, t);
                     11
                 } else if gift && matches!(self.state, State::Closing { .. }) && since < 10.0 {

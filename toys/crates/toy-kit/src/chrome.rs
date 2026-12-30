@@ -77,6 +77,17 @@ pub struct Visit {
     pub returning: bool,
     #[serde(flatten)]
     pub reaction: Reaction,
+    /// How it ended (Terra: the way back, a pinch out, the app put away).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<crate::play::Left>,
+    /// Milliseconds from the touch that asked to go in to the toy open (its making, and the card growing).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wait_ms: Option<u32>,
+    /// The screen's kind (`play::screen`), and how it was played (`play::Play`): the host fills both in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
+    #[serde(flatten)]
+    pub play: crate::play::Play,
 }
 
 /// What is on screen, in words (`Toy::about`).
@@ -238,6 +249,8 @@ pub enum Out {
         link: String,
         words: String,
     },
+    /// Something else a host notes for where the toys are weighed (`Toy::take_notes`).
+    Note { note: crate::play::Note },
 }
 
 /// The wings a museum has labels in, in `Kind::ALL`'s order.
@@ -423,8 +436,8 @@ impl<T: Toy> Host<T> {
             .collect()
     }
 
-    /// What the reader did in the frame's controls.
-    pub fn send(&mut self, e: In) {
+    /// What the reader did in the frame's controls (`send`, which measures it: play.rs).
+    pub(crate) fn apply(&mut self, e: In) {
         match e {
             In::Frame { native_chrome } => {
                 self.ctx.native_chrome = native_chrome;
@@ -505,12 +518,16 @@ impl<T: Toy> Host<T> {
         if self.toy.wants_file() {
             out.push(Out::File);
         }
-        out.extend(
-            self.toy
-                .take_visits()
-                .into_iter()
-                .map(|visit| Out::Visit { visit }),
-        );
+        for visit in self.toy.take_visits() {
+            out.push(Out::Visit {
+                visit: self.measured(visit),
+            });
+        }
+        for note in self.toy.take_notes() {
+            out.push(Out::Note {
+                note: self.noted(note),
+            });
+        }
         if let Some(share) = self.toy.take_share() {
             match share.link() {
                 Some(link) => {
@@ -599,11 +616,19 @@ mod tests {
                     feel: Some(Feel::Meh),
                     laggy: true,
                 },
+                left: Some(crate::play::Left::Away),
+                wait_ms: None,
+                screen: Some("small".into()),
+                play: crate::play::Play {
+                    touches: 7,
+                    fps: Some(60),
+                    ..Default::default()
+                },
             },
         };
         assert_eq!(
             serde_json::to_string(&v).unwrap(),
-            r#"{"event":"visit","visit":{"toy":"bats","seconds":42,"returning":true,"feel":"meh","laggy":true}}"#
+            r#"{"event":"visit","visit":{"toy":"bats","seconds":42,"returning":true,"feel":"meh","laggy":true,"left":"away","screen":"small","touches":7,"fps":60}}"#
         );
     }
 

@@ -1,18 +1,11 @@
 // The reader's reaction to the open toy (toy-kit's chrome.rs `Reaction`; painting-company, Nov 30 2026: little
 // reaction buttons in the app, the signal for deciding which toys stay): a small glass button beside the info
 // button whose menu is iOS's own (a pull-down, as a tapback is a pick from a few), "Love it" or "Meh", and
-// apart from them "Feels laggy". Each time in a toy that ends is a visit (`Visit`), sent to Terra's visits
-// endpoint (tools/visits/worker.js): the toy, the seconds, whether it was opened on an earlier day too, the
-// reaction, the platform and the build. No id of anyone or of the device; the privacy manifest says so.
+// apart from them "Feels laggy". Each time in a toy that ends is a visit, and Terra notes a few things more
+// (a card raised, a time in front, a toy that couldn't open: toy-kit's play.rs), each sent to Terra's visits
+// endpoint (tools/visits/worker.js) as the kit wrote it, with the platform, the build and the system's major
+// version. No id of anyone or of the device; the privacy manifest says so.
 import UIKit
-
-struct Visit: Codable {
-    let toy: String
-    let seconds: Int
-    let returning: Bool
-    let feel: String?
-    let laggy: Bool
-}
 
 /// Sends visits, a few at once; a send that fails is kept (in memory, at most 16) and tried with the next.
 @MainActor enum Visits {
@@ -26,12 +19,13 @@ struct Visit: Codable {
     /// One ephemeral session: no cookies, no cache.
     private static let session = URLSession(configuration: .ephemeral)
 
-    static func send(_ v: Visit) {
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        waiting.append([
-            "toy": v.toy, "seconds": v.seconds, "returning": v.returning, "feel": v.feel ?? NSNull(),
-            "laggy": v.laggy, "platform": "ios", "build": build
-        ])
+    /// A visit or a note as the kit wrote it (`toy_events`), sent on with what only the frame knows.
+    static func send(_ v: [String: Any]) {
+        var v = v
+        v["platform"] = "ios"
+        v["build"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        v["os"] = UIDevice.current.systemVersion.split(separator: ".").first.map(String.init) ?? ""
+        waiting.append(v)
         if waiting.count > 16 {
             if sending { trimmed += waiting.count - 16 }
             waiting.removeFirst(waiting.count - 16)
