@@ -3,11 +3,13 @@
 # A raised ceiling or a new entry carries its reason after a `#` on its line.
 toys/carol/src/lib.rs 1345
 toys/crates/toy-kit/src/check.rs 1300  # the check marks itself headless, so a toy's warming runs whole there (Toy::warm)
-toys/crates/toy-kit/src/globe/mod.rs 1102
+toys/crates/toy-kit/src/globe/mod.rs 1100
+toys/crates/toy-kit/src/lib.rs 808  # the together line joined Toy and Ctx (Dec 28) on top of main's growth; split Toy's defaults out next
 toys/frost/src/lib.rs 1127  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/jam/src/lib.rs 1129
 toys/jam/src/town.rs 872
 toys/meander/src/toy.rs 889
 toys/murmuration/src/lib.rs 896  # Toy::museum, the museum card (Nov 30), its labels in museum.rs
 toys/taste/src/lib.rs 810
+toys/terra/src/lib.rs 809  # Terra lends the together line to the open toy (Dec 28); split its Toy impl next
 toys/whales/src/lib.rs 1088

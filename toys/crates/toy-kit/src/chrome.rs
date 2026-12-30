@@ -44,6 +44,8 @@ pub struct Chrome {
     pub music: bool,
     /// The senses the toy reads now (`Toy::senses`): the frame keeps the rest off, for the battery.
     pub senses: Senses,
+    /// Nothing on screen moves fast (`Toy::calm`): the frame draws at most 60 frames a second, for the battery.
+    pub calm: bool,
     /// The reader's reaction to what is open, while one can be given (`Toy::reaction`): a small control of the
     /// frame's own, by the mark, and `In::React` when it changes. None: no such control now.
     pub reaction: Option<Reaction>,
@@ -379,6 +381,9 @@ impl<T: Toy> Host<T> {
             .filter(|_| label.as_ref().is_none_or(|l| l.alpha < 0.05))
             .map(str::to_string)
             .or_else(|| self.toy.notice());
+        // (not while the sheet or a demo shows: a finger's demonstration, the sheet's own motion)
+        let calm = self.toy.calm() && sheet.is_none() && caption.is_none();
+        let (together, world) = self.together_chrome();
         Chrome {
             about: self.toy.about(&self.ctx),
             mark: Mark {
@@ -399,17 +404,19 @@ impl<T: Toy> Host<T> {
             back_shown: self.toy.back_shown(&self.ctx),
             music: self.toy.plays_music(),
             senses: self.toy.senses(),
+            calm,
             reaction: self.toy.reaction(),
-            together: self
-                .toy
-                .together()
-                .filter(|t| !t.world)
-                .map(|t| self.ctx.together.shown(&t)),
-            world: self
-                .toy
-                .together()
-                .filter(|t| t.world)
-                .and_then(|_| self.ctx.together.world_words()),
+            together,
+            world,
+        }
+    }
+
+    /// The together line as the frame shows it: a friends game's controls, or a world's quiet count.
+    fn together_chrome(&self) -> (Option<crate::together::Shown>, Option<String>) {
+        match self.toy.together() {
+            Some(t) if t.world => (None, self.ctx.together.world_words()),
+            Some(t) => (Some(self.ctx.together.shown(&t)), None),
+            None => (None, None),
         }
     }
 
