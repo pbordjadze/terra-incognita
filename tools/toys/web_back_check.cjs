@@ -6,7 +6,7 @@
 //   - the browser's Back inside a toy with its sheet open closes the sheet alone and leaves the reader in the
 //     toy, which keeps a history entry of its own, so the next Back goes to the Earth, still on the page
 //     (e58661ae, index.html `popstate` and `history_`; the kit's own Back closes the sheet first too).
-// Fails if the page stops ("Terraforma stopped here"), throws, or either way back goes somewhere else.
+// Fails if the page stops ("Terra Forma stopped here"), throws, or either way back goes somewhere else.
 //
 //     bash tools/toys/web_build.sh /tmp/web && python3 -m http.server -d /tmp/web 8765 &
 //     xvfb-run -a node tools/toys/web_back_check.cjs http://127.0.0.1:8765/ [toy id]
