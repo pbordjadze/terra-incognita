@@ -694,5 +694,25 @@ fn fire_and_reef() -> Vec<Door> {
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
         },
+        Door {
+            id: "dominoes",
+            name: "Dominoes",
+            place: "Centro Habana, Havana",
+            line: "Dominoes on a street table.",
+            at: [dominoes::PLACE.0, dominoes::PLACE.1],
+            tint: [0.96, 0.62, 0.30],
+            degree: 3,
+            open: rooms::open::<dominoes::Dominoes>,
+        },
+        Door {
+            id: "terni",
+            name: "Three in a Row",
+            place: "Basilica Julia, Rome",
+            line: "A game cut into the marble steps.",
+            at: [terni::PLACE.0, terni::PLACE.1],
+            tint: [0.86, 0.82, 0.72],
+            degree: 5,
+            open: rooms::open::<terni::Terni>,
+        },
     ]
 }
