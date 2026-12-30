@@ -342,15 +342,16 @@ impl Table {
         }
     }
 
-    /// The toy's hand picks `side`'s dice up to flick them: toward the board, a little to either hand.
+    /// The toy's hand picks `side`'s dice up to flick them across its end, to one hand or the other and a
+    /// little toward the board, so they tumble on the ground before it and never onto it.
     fn pick_up(&mut self, l: &Layout, side: usize, t: f64) {
         let from = l.dice_rest(side);
-        let a = (self.rand() - 0.5) * 1.4;
-        let reach = l.s * 0.55;
+        let a = (0.35 + 0.5 * self.rand()) * if self.rand() < 0.65 { 1.0 } else { -1.0 };
+        let reach = l.s * 0.7;
         let dir = if side == 0 { 1.0 } else { -1.0 };
         let to = [
-            from[0] + a.sin() * reach * 1.4,
-            from[1] + a.cos() * reach * dir,
+            from[0] + a.signum() * reach * if side == 0 { 1.0 } else { -1.0 },
+            from[1] + a.abs() * reach * 0.3 * dir,
         ];
         self.phase = Phase::Toss { since: t, from, to };
         self.cue(Cue::Rattle);
@@ -487,10 +488,11 @@ impl Table {
         let out = l.across * 1.3;
         for i in 0..4 {
             let d = &mut self.dice.d[i];
-            let mid = [out, (from[i][1] + to[i][1]) * 0.5];
-            let (a, b) = ((1.0 - e) * (1.0 - e), 2.0 * e * (1.0 - e));
-            d.at[0] = a * from[i][0] + b * mid[0] + e * e * to[i][0];
-            d.at[1] = a * from[i][1] + b * mid[1] + e * e * to[i][1];
+            // a cubic whose middle two points lie out past the board's side, level with each end
+            let f = 1.0 - e;
+            let (a, b, c, z) = (f * f * f, 3.0 * f * f * e, 3.0 * f * e * e, e * e * e);
+            d.at[0] = a * from[i][0] + (b + c) * out + z * to[i][0];
+            d.at[1] = (a + b) * from[i][1] + (c + z) * to[i][1];
             // carried up in a hand, and set down
             d.settle_on_floor();
             d.at[2] += (k * std::f64::consts::PI).sin() * l.s * 0.9;
