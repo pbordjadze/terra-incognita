@@ -1,11 +1,13 @@
-//! Where Terra's lights are: one line for each toy it holds.
+//! Where Terra's lights are: one line for each toy it holds (the music lights' groups are beside it, in music.rs).
 
+use super::music::{instruments, voices_and_water};
 use super::Door;
 use crate::rooms;
 
-/// Every toy Terra holds, one entry each. A new toy: its crate in Cargo.toml, its entry here (its name, where
-/// it is and one line for its postcard, where it opens, its colour, its note), and its name in
-/// tools/toys/terra/manifest.py. That is all: every light is the same plain light of its colour.
+/// Every toy Terra holds, one entry each. A new toy: its crate in Cargo.toml, its entry here or in music.rs (its
+/// name, where it is and one line for its postcard, where it opens, its colour, its note), and its name in
+/// tools/toys/terra/manifest.py (tools/toys/terra/register.py does all of it). Every light is the same plain light
+/// of its colour.
 pub fn doors() -> Vec<Door> {
     let mut all = globes();
     all.extend(scenes());
@@ -24,6 +26,7 @@ pub fn doors() -> Vec<Door> {
     all.extend(deserts_and_rain());
     all.extend(fire_and_reef());
     all.extend(instruments());
+    all.extend(voices_and_water());
     all
 }
 
@@ -694,52 +697,6 @@ fn fire_and_reef() -> Vec<Door> {
             tint: [0.30, 0.86, 0.78],
             degree: 8,
             open: rooms::open::<fakarava::Fakarava>,
-        },
-    ]
-}
-
-/// Instruments, played where they are played (Dec 29): a gamelan, taiko, a steelpan, the bells of Zeng.
-fn instruments() -> Vec<Door> {
-    vec![
-        Door {
-            id: "gamelan",
-            name: "The Gamelan",
-            place: "Yogyakarta, Java",
-            line: "The gong comes round, and every stroke is yours.",
-            at: [gamelan::PLACE.0, gamelan::PLACE.1],
-            tint: [0.84, 0.58, 0.26],
-            degree: 1,
-            open: rooms::open::<gamelan::Gamelan>,
-        },
-        Door {
-            id: "taiko",
-            name: "Taiko",
-            place: "Ogi, Sado Island, Japan",
-            line: "The big drum calls a bar. Answer it.",
-            at: [taiko::PLACE.0, taiko::PLACE.1],
-            tint: [0.66, 0.44, 0.90],
-            degree: 3,
-            open: rooms::open::<taiko::Taiko>,
-        },
-        Door {
-            id: "steelpan",
-            name: "Steelpan",
-            place: "Laventille, Port of Spain",
-            line: "An oil drum, hammered until it sings.",
-            at: [steelpan::PLACE.0, steelpan::PLACE.1],
-            tint: [0.98, 0.82, 0.30],
-            degree: 5,
-            open: rooms::open::<steelpan::Steelpan>,
-        },
-        Door {
-            id: "bianzhong",
-            name: "Bianzhong",
-            place: "Wuhan, Hubei, China",
-            line: "Bronze bells that each ring two notes.",
-            at: [bianzhong::PLACE.0, bianzhong::PLACE.1],
-            tint: [0.40, 0.74, 0.60],
-            degree: 7,
-            open: rooms::open::<bianzhong::Bianzhong>,
         },
     ]
 }

@@ -79,6 +79,12 @@ gamelan = { path = "../gamelan" }
 taiko = { path = "../taiko" }
 steelpan = { path = "../steelpan" }
 bianzhong = { path = "../bianzhong" }
+seaorgan = { path = "../seaorgan" }
+waterdrum = { path = "../waterdrum" }
+nyunga = { path = "../nyunga" }
+ringingrocks = { path = "../ringingrocks" }
+khoomei = { path = "../khoomei" }
+echowand = { path = "../echowand" }
 
 [[bin]]
 name = "terra-check"

@@ -195,7 +195,7 @@ randomness, and let it happen. Small and finished-feeling; safe to poke anywhere
   globe's and the held toys', merged (`tools/toys/terra/manifest.py`); CI checks it whenever any toy changes. It
   holds local toys only for now (a real place and a real phenomenon; Bell and Whales came off its map on Nov 13,
   2026). A toy added to Terra is a dependency in its `Cargo.toml`, a `Door` (a place, a colour, a line) in
-  `doors/places.rs`, and its name in the manifest tool.
+  `doors/places.rs` (or `doors/music.rs`, the instruments), and its name in the manifest tool.
 - `<toy>/`: one crate a toy (`src/lib.rs` the toy, `src/bin/check.rs` its check binary), `toy.json` (its
   app name and bundle id), `manifest.json` (the data it loads, by name, from where in this repository;
   its own built data under `<toy>/data/`, never hand-edited, built by a tool in `tools/toys/<toy>/`; every
