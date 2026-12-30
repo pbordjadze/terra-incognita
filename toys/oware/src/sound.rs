@@ -238,9 +238,9 @@ fn third_below(midi: f32) -> f32 {
     }
 }
 
-/// The loudest the toy is: a soft knee into a ceiling under −1.5 dBFS (the disc never quite clips).
+/// The loudest the toy is: a soft knee into a ceiling at about −3 dBFS (the disc never quite clips).
 fn ceiling(x: f32) -> f32 {
-    const TOP: f32 = 0.83;
+    const TOP: f32 = 0.708;
     TOP * (x / TOP).tanh()
 }
 
@@ -526,7 +526,7 @@ impl Synth for Voice {
             let hiss = self.noise.white() * 0.004 * self.surface;
             l = l * 1.5 + (rec[0] * 3.0 + hiss);
             r = r * 1.5 + (rec[1] * 3.0 + hiss);
-            put(frame, ceiling(l * 1.1), ceiling(r * 1.1));
+            put(frame, ceiling(l * 0.94), ceiling(r * 0.94));
         }
     }
 }

@@ -58,3 +58,18 @@ What was done:
    take every seed, Give seeds to an empty side).
 5. The stores' empty places are printed as seeds' outlines, so the panels read as 25 places to fill.
 6. Sound: a soft knee into a ceiling at 0.83 (−1.6 dBFS); peaks measured under −1.5.
+
+## Round 3 (critic, December 30, 2026)
+
+Verdict: passed. Polish asked: the master peak at about −3 dBFS, and the end's counts in the stores instead
+of over the houses.
+
+What was done (polish only; the loop is closed here, as round 3 passed):
+1. The counts at the end are printed in each side's store, the winner's large and dark filling its depth, the
+   other's small and pale, over the store's seeds faded back (the loser's furthest), instead of across the
+   houses. `plans/end.json`'s film and still refreshed.
+2. Sound: the ceiling lowered to 0.708 with the gain into it scaled to match, so the knee is the same curve;
+   peaks measured at −3.0 dBFS (listen: 0.706 at most; the end plan's mix −3.0 dBFS, −16 LUFS).
+
+Gates on the toy's own target: `cargo test -p oware` (43 passed), chaos seeds 1–3 and `--deep` ok, listen at
+48 and 44.1 kHz ok, flashes ok on every plan (at most 0.5 a second).

@@ -106,7 +106,7 @@ fn house(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, h: usize,
     let w = wet(t, s.fresh[h]);
     let mut dye = look.dye(side, 0.5, FRESH + 0.08);
     if let Some((_, since)) = look.end {
-        // the game over, what is left on the board fades under the counts
+        // the game over, what is left on the board fades, the counts printed in the stores
         dye += (0.2 - dye) * (since / 0.6).clamp(0.0, 1.0);
     }
     let falling = t - s.fresh[h];

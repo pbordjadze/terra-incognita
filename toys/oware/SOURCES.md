@@ -150,10 +150,10 @@ Ghana, Ntɔnso"; "Ntonso ... about 15 km north of Kumasi" (Wikipedia, "Ntonso").
   their shadow, one falling into each house; a capture's seeds lift out of their houses together, ringed,
   held half a second, then fly to the captor's store and land with a dry stamp's dent; a store's empty
   places are a seed's outline; at a game's end the winner's figure stands, both hands up, the other's
-  sinks, each side's count is printed across its houses with carved numerals (the winner's large and
-  dark, the other's small and pale; printers' wooden numeral stamps, ours), the winner's half is printed
-  over with adinkrahene, the chief, square by square out from their store, their store framed by the
-  comb, and the loser's store fades.
+  sinks, each side's count is printed in its store with carved numerals over its seeds faded back (the
+  winner's large and dark, the other's small and pale; printers' wooden numeral stamps, ours), the winner's
+  half is printed over with adinkrahene, the chief, square by square out from their store, their store
+  framed by the comb, and the loser's store fades furthest.
 
 **Invented.** The seed stamp, the house ring and how the game's marks are used are ours. The symbols are cut
 after published pictures, simplified to what a gouge leaves in our three shapes; nothing restricted is used.

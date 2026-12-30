@@ -3,7 +3,7 @@
 //! it loses; each side's seat, a figure on an Asante stool: leaning in, a hand out to the houses, when it is
 //! that side's turn, sitting back when it waits, standing at a win; the toy's player crowned with mate
 //! masie (wisdom), one to three, for its strength, a person's figure without; and at the end each side's
-//! count printed big across its houses.
+//! count printed big in its store, over its seeds faded back.
 
 use crate::draw::{wet, Look, FRESH, OLD};
 use crate::layout::Layout;
@@ -37,10 +37,11 @@ fn store(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, t: f64, side: u8)
     let w = wet(t, landed);
     let turn = if side == 0 { 0.0 } else { PI };
     let mut dye = look.dye(side, 0.55, FRESH + 0.08);
-    let lost = matches!(look.end, Some((Some(w), _)) if w != side);
-    if let (true, Some((_, since))) = (lost, look.end) {
-        // the side that lost: its store fades as the winner's is framed
-        dye += (0.2 - dye) * (since / 0.8).clamp(0.0, 1.0);
+    if let Some((w, since)) = look.end {
+        // the game over, the store's seeds fade back under its count: the loser's furthest, as the
+        // winner's is framed
+        let to = if w == Some(side) { 0.3 } else { 0.2 };
+        dye += (to - dye) * (since / 0.8).clamp(0.0, 1.0);
     }
     for i in 0..n.max(25) {
         let at = l.slot(side, i);
@@ -387,8 +388,8 @@ fn seat(
     }
 }
 
-/// At a game's end, each side's count printed big across its emptied houses, facing its player: the
-/// winner's large and freshly dipped, the other's small and pale (a draw, both the same).
+/// At a game's end, each side's count printed big in its store, facing its player: the winner's large and
+/// freshly dipped, filling the store's depth, the other's small and pale (a draw, both the same).
 pub fn counts(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, cuts: &mut Vec<Cut>) {
     let Some((w, since)) = look.end else {
         return;
@@ -401,8 +402,8 @@ pub fn counts(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, cuts: &mut V
     for side in 0..2u8 {
         let n = tb.shown.stores[side as usize];
         let (size, dye) = match w {
-            Some(w) if w == side => (1.0, FRESH),
-            Some(_) => (0.5, 0.36),
+            Some(w) if w == side => (0.95, FRESH),
+            Some(_) => (0.55, 0.4),
             None => (0.75, 0.6),
         };
         let digits: Vec<u8> = n.to_string().bytes().map(|b| b - b'0').collect();
@@ -410,7 +411,8 @@ pub fn counts(p: &mut Printer, l: &Layout, tb: &Table, look: &Look, cuts: &mut V
         let first = -0.5 * (digits.len() as f64 - 1.0) * pitch;
         let turn = if side == 0 { 0.0 } else { PI };
         for (i, &d) in digits.iter().enumerate() {
-            let q = [l.x0 + 3.0 * u + first + i as f64 * pitch, l.rule(0.5)];
+            let mid = l.store(0);
+            let q = [mid[0] + first + i as f64 * pitch, mid[1]];
             cuts.clear();
             stamps::digit(d, cuts);
             p.stamp(
