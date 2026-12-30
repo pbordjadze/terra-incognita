@@ -77,3 +77,40 @@ on every plan; lint clean but the iOS/wasm clippy steps (can't run here). Playte
 17 ms with sound; every bot's go ends at 0 (no bot beats trying; a game of skill). Touch to sound in the
 start film's audio: 0–38 ms after each scripted tap, which is the wait for the next 24 fps frame (a tap on a
 frame's time sounds in the same ms); the toy adds nothing past the frame. −16.5 LUFS, peak −3.6 dBFS.
+
+## Round 2 (Dec 30, 2026): close, not shippable; a blue ring the only unprinted thing
+
+**Verdict:** a clear step up: the small roped shime keeps the ji, the ō-daiko is yours with カ on the rim
+and ドン on the head, the sheet is read from the right with brush weight. Weakest: every tap leaves a glossy
+blue ring, the one unprinted thing on the page; then the sheet's figures one stamp in every cell. Ranked: a
+mark in the print's inks; a pose for each stroke (don, ka, rest); the colour block more off register and a
+less even key line; a miss inside its cell; the faint figures' meaning. Words: "The rules are above." read
+as line 3 of 4; a museum line garbled ("every drum is its modes"). Sound: −16.5 LUFS, weight under 200 Hz,
+clean transients. Couldn't judge: timbre by ear, latency, a miss's sound, two players.
+
+**Fixed:**
+- The blue ring (weakest) was the film's finger mark (`tools/toys/taiko/fingers.py`), not the toy's: it is
+  now a translucent grey fingertip pad with a fingerprint's ridges, 0.2 s down and gone in 0.15 s, so it
+  reads as a finger over the glass. The toy's own answer is in its inks: a don presses a grey dent into the
+  hide where it lands, filling back out with the rings.
+- Poses: each hand's don and ka has its own arms (a don with the far arm flung back, the other with the
+  near arm raised over the head; a ka from the wrist with the free hand at the hip, the other across the
+  body with the free arm held out behind); a rest prints the drummer upright in the grey block alone,
+  bachi lowered and crossed, beside the book's dot, so a rest is never mistaken for a step to play.
+- The tints slip 2–3.8 points off the key block (was 1.2–2.6); the key line sways and swells more.
+- A miss in its cell: a step gone by unplayed takes a sumi blot over its figure's drum with a smear run off
+  it as soon as the next slot sounds (a wrong stroke at once); the margin's blots stay.
+- The unplayed steps stay in fine black lines only: with rests now grey, the fine figure means "yours to
+  play here".
+- Words: "The rules are above." is the last line; the Kodo card says each drum's voice is made from the
+  ways its heads vibrate, struck where you touch.
+- Stills: alone, first-touch (the finger and the dent), miss (the blot in cell 五), grown.
+
+**Left, and why:** the figures are still simpler than Hokusai's brush. The playtest's hold (on the shime's
+half) still reads 333 ms in sight though heard at once (the small shime's ring is far from the finger).
+
+**Gates (own target, Dec 30):** play-all 6/6 with the tap check, 0 touches did nothing; chaos seeds 1–3 ok
+(frames 0.03 ms 1 in 100, slowest 0.3 ms, GPU flat at 23.6 MB, heap +0.6 MB at most); listen ok (blocks
+40–63 µs typical, at most 378 µs of 5333, no heap, no subnormals); flashes 0 a second on every plan; lint
+clean but the iOS/wasm clippy steps (can't run here). Playtest: tap and drag answer in 17 ms with sound;
+every bot's go ends at 0. The sound is unchanged: −16.5 LUFS, peak −3.6 dBFS.
